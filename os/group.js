@@ -751,7 +751,7 @@
     // 會主動說話的一位都沒有，也沒有 @ 人：說一聲，不然會以為壞掉了
     var gs = S.conv.settings || {}, listed = function (k, m) { return (gs[k] || []).indexOf(m) >= 0; };
     var able = (S.conv.members || []).filter(function (m) { return !listed('muted', m); });
-    if (able.length && able.every(function (m) { return listed('quietMembers', m); }) && !/[@＠]/.test(t)) toast('大家都在安靜，@ 一位試試');
+    if (gs.speakMode !== 'mention' && able.length && able.every(function (m) { return listed('quietMembers', m); }) && !/[@＠]/.test(t)) toast('大家都在安靜，@ 一位試試');
     try { var T = window.top; if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
     return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }).then(function (msg) {
       if (msg?.id) W.confirmMessage(operationId, owner);

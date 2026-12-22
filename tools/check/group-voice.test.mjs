@@ -26,5 +26,8 @@ assert.deepEqual(saved,[{turnIdx:2}]);
 saved.length=0;
 assert.deepEqual(who({speakMode:'turns',turnIdx:1,quietMembers:['c1']},'@青 你說'),['c1']);
 assert.deepEqual(saved,[],'點名不佔用輪流的順序');
+assert.deepEqual(who({speakMode:'turns',turnIdx:0},'@墨 你說'),['c2'],'輪流時 @ 了誰就由誰回，不會換別人搶答');
+assert.deepEqual(saved,[]);
+assert.deepEqual(who({speakMode:'turns',turnIdx:0,muted:['c2']},'@墨 你說'),['c0'],'禁言的被 @ 也不說，照輪流');
 assert.deepEqual(who({quietMembers:'壞資料',muted:null},'早安'),['c0','c1','c2'],'壞掉的設定不影響舊群組');
 console.log('✓ 群成員發言三段：正常、被 @ 才說、禁言');

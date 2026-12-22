@@ -241,6 +241,8 @@ async function run() {
   tb = await tabs(mf);
   await p.evaluate(([c, w]) => { const e = YWVecMemApp; e.db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES('m_unread1',?,?,'text','在忙嗎','{}',?)", c, w, Date.now() + 5); e.bus.publish({ type: 'refresh', scope: 'conversations' }); }, [main, who]);
   await sleep(1200); tb = await tabs(mf);
+  const tip = await mf.evaluate(() => { WOS.instance().flash('試一下'); return new Promise((r) => setTimeout(() => { const t = [...document.querySelectorAll('.gls')].find((x) => x.textContent.trim() === '試一下'), a = t.getBoundingClientRect(), b = document.querySelector('.xch-bar').getBoundingClientRect(); r(Math.round(a.top - b.bottom)); }, 900)); });
+  ok(tip >= -1, '短暫提示在分頁列下面，不蓋住分頁', tip);
   ok(tb[0].n !== '' && +tb[0].n >= 1 && tb[1].n === '', '主線有未讀：分頁上有數字', tb);
   await shot(p, 'two-tabs-unread');
   await tapTab(mf, '主線'); await sleep(500); tb = await tabs(mf);
@@ -381,6 +383,38 @@ async function run() {
   const back = await settings(p, keepId);
   ok(back.branchOf === main && back.topic === true && back.quiet === true && (await msgs(p, keepId)).some((m) => m.id === 'm_part2'), '重新打開之後頻道、記憶方式和搬過去的訊息都在', back);
   ok((await api(p, '/api/conversations')).body.find((c) => c.type === 'direct' && c.members[0] === who).id === main, '清單裡主線永遠排在頻道前面（其他 App 都取第一條）');
+
+  // ---- 主線的記憶方式也管通話；從隔離的頻道分出去仍然隔離；從消息列表刪頻道 ----
+  console.log('\n隔離的邊角');
+  const ringUp = async (said) => {
+    const c = (await api(p, '/api/calls', { body: { characterId: who } })).body.call; await api(p, '/api/calls/' + c.id + '/answer', { body: {} });
+    LLM.calls.length = 0; await api(p, '/api/calls/' + c.id + '/say', { body: { text: said } }); await sleep(1500);
+    const saw = LLM.calls.some((x) => /冬瓜茶拿鐵/.test(x.all)), n = LLM.calls.length; await api(p, '/api/calls/' + c.id + '/end', { body: {} }); await sleep(500);
+    return { n, saw, kept: (await q(p, "SELECT COUNT(*) n FROM memories WHERE source='call' AND content LIKE ?", '%' + said + '%'))[0].n };
+  };
+  let cr = await ringUp('你記得冬瓜茶嗎甲');
+  ok(cr.n > 0 && cr.saw && cr.kept === 1, '主線「會記住」：通話讀得到記憶，也會留下一條', cr);
+  await put(p, main, { settings: { quiet: true, noRecall: false } }); cr = await ringUp('你記得冬瓜茶嗎乙');
+  ok(cr.saw && cr.kept === 0, '主線「只看不記」：通話不留下記憶', cr);
+  await put(p, main, { settings: { noRecall: true } }); cr = await ringUp('你記得冬瓜茶嗎丙');
+  ok(cr.n > 0 && !cr.saw && cr.kept === 0, '主線「完全隔離」：通話不讀也不寫', cr);
+  await put(p, main, { settings: { quiet: false, noRecall: false } });
+  const iso = (await api(p, '/api/conversations/' + main + '/channels', { body: { title: '悄悄話', memory: 'off' } })).body.id;
+  await p.evaluate(([c]) => { const db = YWVecMemApp.db; db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES('m_iso',?,'user','text','這裡的事不要說出去','{\"noMem\":1}',?)", c, Date.now()); }, [iso]);
+  const ib = (await api(p, '/api/conversations/' + iso + '/branches', { body: { title: '悄悄話二', messageId: 'm_iso' } })).body.id, ibs = await settings(p, ib);
+  ok(ibs.quiet === true && ibs.noRecall === true, '從完全隔離的頻道建立分支：仍然完全隔離', ibs);
+  const mf2 = await page(p, 'Main.dc.html'); await sleep(1500);
+  await mf2.evaluate(() => { const I = WOS.instance(); I.setState({ view: 'inbox' }); }); await sleep(900);
+  await mf2.evaluate((id) => { const I = WOS.instance(), k = I.__live.keyOfConv[id], row = [...document.querySelectorAll('[data-wx="open"][data-k]')].find((x) => x.dataset.k === k); row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 300 })); }, ib); await sleep(700);
+  const face = await mf2.evaluate((id) => { const k = WOS.instance().__live.keyOfConv[id]; const a = document.querySelector('[data-wx="open"][data-k="' + k + '"] .av'); return a && [a.textContent, a.getAttribute('data-fwn')]; }, ib);
+  eq(face, ['雪', '小雪'], '消息列表：頻道的頭像還是 TA 本人（字和頭像框都對得上）');
+  await mf2.locator('.warmth-context [role="menuitem"]', { hasText: '刪除聊天' }).click(); await sleep(600);
+  ok(/悄悄話二/.test(await mf2.innerText('.wxm-card')) && /頻道會一起收掉/.test(await mf2.innerText('.wxm-card')), '消息列表刪頻道：說清楚是整條收掉', await mf2.innerText('.wxm-card'));
+  await shot(p, 'inbox-delete'); await mf2.click('.wxm-card [data-d="ok"]'); await sleep(1200);
+  ok(!(await q(p, 'SELECT id FROM conversations WHERE id=?', ib)).length && (await q(p, 'SELECT id FROM conversations WHERE id=?', iso)).length === 1, '那條頻道真的不在了，不會留一個空分頁；別條還在');
+  const people = await mf2.evaluate(async () => { document.querySelector('[data-wx-tab="contacts"]').click(); await new Promise((r) => setTimeout(r, 700)); return [...document.querySelectorAll('.wx-cgrp [data-wx="open"], .cs-cgrp [data-wx="open"]')].map((b) => b.querySelector('b').textContent); });
+  ok(people.filter((n) => /小雪/.test(n)).length === 1, '通訊錄：同一位只有一格', people);
+  await api(p, '/api/conversations/' + iso + '/channel/delete', { body: {} });
 
   // ---- 06 群組成員「被 @ 才說」 ----
   console.log('\n群組成員');

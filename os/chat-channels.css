@@ -19,6 +19,10 @@
 
 /* 浮在訊息上方的公告、置頂條往下讓出分頁列的高度 */
 html[data-xch] :is(.xm-banner, .xm-pinbar) { margin-top: 48px; }
+/* 短暫提示改在分頁列下面出現，不要蓋住分頁 */
+html[data-xch] { --cr-toast-top: 118px; }
+html[data-xch][data-chat-kit="scene"] { --cr-toast-top: 156px; }
+html[data-xch][data-chat-style="soda"] { --cr-toast-top: 138px; }
 
 /* 各排版 */
 html:not([data-chat-style="warmth"]) .xch-bar { margin: 0; padding: 0 2px 0 8px; background: var(--c-solid); box-shadow: 0 1px 0 var(--c-line); }
@@ -45,6 +49,7 @@ html[data-chat-style="custard"] .xch-bar { background: var(--cr-top); }
 .xch-mv { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; box-sizing: border-box; max-width: 100%; padding: 5px 13px 5px 11px; border-radius: var(--xch-r, 15px); background: var(--c-sheet); color: var(--c-ink-2); box-shadow: inset 0 0 0 1px var(--c-line-2); font: 500 12.5px/1.45 var(--c-sans); text-align: left; overflow-wrap: anywhere; }
 .xch-moved svg { flex: none; width: 13px; height: 13px; }
 .xch-mv b { min-width: 0; font-weight: inherit; }
+.xch-moved small:empty { display: none; }
 .xch-moved small { font-size: 11.5px; color: var(--c-ink-2); white-space: nowrap; }
 .xch-moved button:focus-visible { outline: none; }
 .xch-moved button:focus-visible .xch-mv { outline: 2px solid var(--c-acc); outline-offset: 2px; }

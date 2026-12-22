@@ -25560,6 +25560,7 @@ function ywBranchRows(db,source,messageId=null) {
 function ywSaveBranch(A,source,rows,messageId,name) {
     const id=Ze("c_"),now=A.now().getTime(),last=rows.at(-1).created_at;
     const settings={branchOf:source.id,branchPoint:messageId,quiet:!!source.settings?.quiet};
+    if(source.settings?.noRecall===true)settings.noRecall=true;   // 從完全隔離的頻道分出去，仍然是隔離的
     A.db.tx(()=>{
       A.db.run("INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at,last_read_at) VALUES(?,'direct',?,?,?,?,?,?)",
         id,name,JSON.stringify(source.members),JSON.stringify(settings),now,last,last);
@@ -25806,8 +25807,8 @@ async function ywDropChannel(e,id,{forget=false}={}) {
   const burst=ywBurstByDb.get(db), waiting=burst?.queue.get(id);
   if(waiting){clearTimeout(waiting.timer);burst.queue.delete(id);}
   ywMemoryChanged(e,owner,result.forgot.map(m=>m.id));
-  // 對話已經不在，向量索引查不到主人，逐則點名清掉
-  try {globalThis.YWVecMem&&ids.forEach(m=>globalThis.YWVecMem.forget("msg",m,owner));} catch {console.warn("[channels] 索引稍後重建");}
+  // 對話已經不在，向量索引查不到主人，點名清掉（整條一次刪，不要一則開一次索引交易）
+  if(ids.length)Promise.resolve().then(()=>globalThis.YWVecMem?.forgetHistory?.(e,owner,[],new Map([[owner,{messages:ids}]]))).catch(()=>console.warn("[channels] 索引稍後重建"));
   e.bus.publish({type:"messages_removed",conversationId:id,ids,purged:true});
   e.bus.publish({type:"channel_removed",conversationId:id,root});
   e.bus.publish({type:"refresh",scope:"conversations"});
@@ -31913,7 +31914,7 @@ async function DAA(e, A) {
   const i = Math.max(1, Math.round((t.endedAt - (t.startedAt ?? t.endedAt)) / 1e3)), n = Rt(e, t.characterId);
   Et(e, { conversationId: n.id, sender: t.kind === "user" ? "user" : t.characterId, kind: "call", content: `通話 ${cv(i)}`, meta: { durationSec: i, transcript: t.transcript, callId: t.id } }), Wi(e, t.characterId, "call", `和你通了 ${cv(i)} 的電話`);
   const s = t.transcript.filter((a) => a.who === "user").map((a) => a.text);
-  if (s.length && globalThis.localStorage?.getItem("yw_call_memory") !== "off") {
+  if (s.length && !ywQuietOn(e, n.id) && globalThis.localStorage?.getItem("yw_call_memory") !== "off") {
     const a = ot(e.db);
     $s(e, t.characterId, { content: `你們通了 ${cv(i)} 的電話。${a.nickname || "對方"}說了：「${s.join("」「").slice(0, 200)}」`, state: "通話已結束", importance: 2, source: "call" });
   }
@@ -31961,7 +31962,7 @@ async function OJ(e, A, t, ywO) {
     if (ywSee) g[g.length - 1] = { role: "user", content: [{ type: "image", mime: ywSee.mime, data: ywSee.data }, { type: "text", text: g[g.length - 1].content + "\n（對方開著鏡頭，上面那張是對方這一刻的畫面。可以自然地提一句你看到的，不用每句都提；看不清楚就別亂猜。）" }] };
     else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
-  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4), facts: QJ(e, i.id), careHints: CiA(e, i.id) });
+  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), ...(st(ywMainRow(e.db, i.id, "settings")?.settings, {})?.noRecall === true ? { memories: "", facts: null, careHints: "" } : { memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) });   // 主線完全隔離時，通話裡也不帶記憶
   if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
   try {
     const ywB = new Set(globalThis.__ywGen || []), ywP = e.llm.get({ characterId: A.characterId }).stream({ system: s + ywCallRules(e, i, ywO, A), context: C, messages: g, maxTokens: 320, fast: true, signal: ywO?.ac?.signal, purpose: "chat", mock: { nl: ywNL.code(i), kind: "call", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: [], callUser: i.data.speech.callUser || n.nickname, lastUser: t ?? "", extra: { opening: !t, callKind: A.kind } } }, ywO?.on), ywM = [...globalThis.__ywGen || []].filter((a10) => !ywB.has(a10));
@@ -34241,11 +34242,12 @@ async function PeA(e, A, t) {
   const i = e.now(), n = ryA(e, A), s = n ? { kind: "share", seed: n.seed, ref: n.ref, first: true } : { kind: "share", seed: "分享一件你今天遇到的、符合你生活的小事（你自己想一件具體的）" }, a = [{ kind: "timeOfDay", seed: bpA(i) }, s], r = await Cc(e, A);
   if (!ywMemoryReady(e,A)) return [];
   r && a.push({ kind: "schedule", seed: `你現在在：${r}。可以順手分享或問對方在幹嘛` });
-  const g = pc(e, A);
+  const alone = st(ywMainRow(e.db, A, "settings")?.settings, {})?.noRecall === true;   // 主線完全隔離：主動找你時也不提記得的事
+  const g = alone ? [] : pc(e, A);
   g.length && a.push({ kind: "unresolved", seed: `你們之間還沒結束的事：「${g[Math.floor(e.rand() * g.length)].content}」，問問後來怎樣了` });
-  const I = ywRecallRows(e, A).filter((f) => f.importance >= 3);
+  const I = alone ? [] : ywRecallRows(e, A).filter((f) => f.importance >= 3);
   I.length && a.push({ kind: "memory", seed: `你突然想起：${I[Math.floor(e.rand() * I.length)].content}` });
-  for (const f of ciA(e, A, "seed")) a.push({ kind: /計畫/.test(f) ? "plan" : "care", seed: f });
+  if (!alone) for (const f of ciA(e, A, "seed")) a.push({ kind: /計畫/.test(f) ? "plan" : "care", seed: f });
   if (t.unanswered > 0 && t.lastProactiveAt) {
     const f = Math.max(1, Math.round((i.getTime() - t.lastProactiveAt) / 36e5));
     a.push({ kind: "care", seed: `對方已經大約 ${f} 小時沒回你上一則訊息。${ywKinCalm(e, A) ? "對方大概在忙，這很正常：不要追問，也不要表現出被冷落；想分享就輕鬆說一件你自己的事。" : "依你的性格反應：黏人的會追問在幹嘛，口是心非的假裝不在意但還是想找話題"}` });
@@ -44677,8 +44679,8 @@ function ywPick(e, A, actors, text, roster, mode, options) {
   if (options.directorNote) return talkers;
   const md=cfg.speakMode;
   if (md==="turns") {
-    // 點名安靜的成員時由 TA 先回，不佔用輪流的順序
-    const asked=called?[]:roster.mentions(text,true).map(id=>byId.get(id)).filter(x=>x&&!talkers.includes(x));
+    // 明確 @ 了誰就由誰回（安靜的成員也一樣），不佔用輪流的順序
+    const asked=called?[]:roster.mentions(text,true).map(id=>byId.get(id)).filter(Boolean);
     if (asked.length) return asked.slice(0,max);
     if (!talkers.length) return called?active.slice(0,max):[];
     const k=Math.max(0,Math.trunc(Number(cfg.turnIdx)||0)) % talkers.length;
@@ -53717,7 +53719,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = await c.req.json().catch(() => null) ?? {}, so = E.song && typeof E.song == "object" && E.song.title ? E.song : null;
     if (!so || !E.from) return c.json({ ok: true, to: null });
     const last = A.db.get("SELECT m.conversation_id cid FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.type = 'direct' AND m.sender = 'user' AND m.deleted_at IS NULL AND m.created_at > ? ORDER BY m.created_at DESC LIMIT 1", A.now().getTime() - 30 * 6e4);
-    const cv = last ? Xn(A.db, last.cid) : null;
+    let cv = last ? Xn(A.db, last.cid) : null;
+    if (cv?.settings.branchOf) cv = Rt(A, cv.members[0]);   // 其他 App 的事都放主線
     if (!cv) return c.json({ ok: true, to: null });
     const title = String(so.title).slice(0, 80), artist = String(so.artist ?? "").slice(0, 60), from = String(E.from).slice(0, 80);
     if (title === from) return c.json({ ok: true, to: null });
