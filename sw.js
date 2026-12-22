@@ -1145,6 +1145,20 @@ function revalidated(sent, res, retry) {
 let shellC = null, pagesC = null;
 const shellCache = () => shellC || (shellC = caches.open(SHELL).catch((e) => { shellC = null; throw e; }));
 const pagesCache = () => pagesC || (pagesC = caches.open(PAGES).catch((e) => { pagesC = null; throw e; }));
+// CacheStorage can briefly return a stale Cache object across a named
+// cache replacement. Only retry the exact resource in this active shell.
+// Never consult a previous release, a partially downloaded body, arbitrary
+// caches on this origin, or content that varies by account.
+const restartAssets = new Set(REOPEN);
+async function reopenFromShell(key) {
+  if (!restartAssets.has(key)) return null;
+  try {
+    const entry = await caches.match(key, {cacheName:SHELL, ignoreVary:true});
+    if (entry?.url !== key || entry.type !== "basic" || !sharedFile(key,entry)) return null;
+    shellC = null;
+    return entry;
+  } catch { return null; }
+}
 async function lookup(url) {
   try {
     const opt = { ignoreVary: true };
@@ -1320,7 +1334,8 @@ async function page(event, req, url) {
     return asDoc(res, 0, same);
   } catch {
     const fallback=async name=>sharedFile(OFFLINE_URL,await caches.match(OFFLINE_URL,{cacheName:name}).catch(()=>null));
-    const back=hit || await fallback(SHELL) || await fallback(OFFLINE_CACHE);
+    const back=hit || (!key.startsWith(NO_KEEP) && await reopenFromShell(key)) ||
+      await fallback(SHELL) || await fallback(OFFLINE_CACHE);
     if (back) return asDoc(back, 200);
     return new Response("現在連不上餘溫，請確認網路之後再打開一次。", { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   }
@@ -1328,8 +1343,9 @@ async function page(event, req, url) {
 // 其他檔案（js、css、圖）：10 分鐘內存過的直接用（和 Pages 的快取時間一樣），之後先問網路，連不上才用存的
 async function asset(event, req, url) {
   const key = url.href, hit = await lookup(key);
-  if (!hit && self.navigator?.onLine===false) {
-    const other=await pairedAsset(key);
+  const offline=self.navigator?.onLine===false;
+  if (!hit && offline) {
+    const other=await reopenFromShell(key) || await pairedAsset(key);
     if (other) return other;
   }
   if (hit && (useLocal(key) || req.cache==="default" && fresh(hit,FRESH_MS) && !updating())) return hit;
@@ -1340,7 +1356,7 @@ async function asset(event, req, url) {
     // Never consult another worker, a partially installed release or a
     // different application's caches for a missing file.
     if (hit) return hit;
-    const back=await pairedAsset(key);
+    const back=!offline && (await reopenFromShell(key) || await pairedAsset(key));
     if (back) return back;
     throw err;
   }

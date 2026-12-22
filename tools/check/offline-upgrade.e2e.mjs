@@ -435,6 +435,37 @@ async function weeklyOffline() {
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
   pass('換版後立即斷網，指定每週六和明天的單日作息，再開網頁兩份設定都在');
 }
+// Keep the real Service Worker, Cache Storage and offline network. Simulate
+// the missing export from a failed deferred script on just one navigation.
+async function verifyBootRecovery() {
+  const path=base+'/os/moments-feed.js'
+  const received=[]
+  const observe=res=>{
+    if(res.url()===path && res.request().resourceType()==='script')
+      received.push([res.status(),res.fromServiceWorker()])
+  }
+  await page.addInitScript(()=>{
+    if(window!==top || sessionStorage.getItem('boot-test-drop')!=='once')return
+    sessionStorage.removeItem('boot-test-drop')
+    window.bootTestLoads=0
+    document.addEventListener('load',event=>{
+      if(event.target.tagName==='SCRIPT' && event.target.src===location.origin+'/os/moments-feed.js' &&
+        ++window.bootTestLoads===1)delete window.WarmthMomentsFeed
+    },true)
+  })
+  await page.evaluate(()=>sessionStorage.setItem('boot-test-drop','once'))
+  page.on('response',observe)
+  try{
+    await boot(build)
+    const state=await page.evaluate(()=>[
+      navigator.onLine,window.bootTestLoads,!!window.YWMomentsFeed?.backgroundEnabled,
+      YWVecMemApp.db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content
+    ])
+    assert.deepEqual(state,[false,2,true,message])
+    assert.deepEqual(received,[[200,true],[200,true]])
+  }finally{page.off('response',observe)}
+  pass('冷啟動缺少朋友圈元件，使用同版快取重讀一次，原訊息保留且沒有網路傳輸')
+}
 async function checkChat(expected) {
   offline=true;
   await context.setOffline(true);
@@ -456,6 +487,7 @@ async function checkChat(expected) {
       assert.deepEqual(state,{record:brokenPlan,jobs:[],online:false});
       pass('重複計畫的時間留空，舊版無法啟動，升級後離線打開並保留每個欄位，沒有建立提醒');
     }
+    if(expected===build&&process.env.OFFLINE_BOOT_RETRY==='1')await verifyBootRecovery();
     if (audio && expected===build) {
       report.audio=await audio.verify(page,auditCache,report.audioBefore);
       assert.deepEqual(report.audio.imported,report.audioBefore.imported);
