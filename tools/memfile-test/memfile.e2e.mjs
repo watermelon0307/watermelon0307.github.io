@@ -14,7 +14,7 @@ const night=on=>page.evaluate(v=>{localStorage.setItem('warmth.tone',v?'night':'
 try{
   await page.route('**/index.app.js*',async route=>{
     const r=await route.fetch();
-    await route.fulfill({response:r,body:await r.text()+'\n;window.mfT={Ul:typeof Ul==="function"?Ul:null,OJ:typeof OJ==="function"?OJ:null};'});
+    await route.fulfill({response:r,body:await r.text()+'\n;window.mfT={DAA,ru,OJ,ywListenLogDo,_GA,DB:dCA};'});
   });
   await page.addInitScript(origin=>{
     if(top!==window||location.origin!==origin)return;
@@ -119,6 +119,18 @@ try{
   await flags({mode:'novel'}); r=await turn('記住，我是公主'); assert.equal(r.cards.length,2,'小說不出卡'); assert.ok(!/對花生和蝦過敏/.test(r.text)); assert.equal(r.n,n0+1);
   step('只看不記、完全隔離、小說模式');
 
+  // ── 通話：帶檔案；不寫記憶的聊天裡說「記住」，掛斷後出一張卡，還沒按就沒寫；一起聽也不寫 ──
+  await flags({quiet:true});
+  const call=await page.evaluate(async()=>{
+    const {app,db}=T,mem=()=>db.get("SELECT count(*) n FROM memories WHERE character_id='chen'").n,now=Date.now(),m0=mem(),n0=T.n(),c0=T.cards('r_chen').length;
+    const c={id:'call_t1',characterId:'chen',kind:'user',status:'active',createdAt:now,startedAt:now-60000,transcript:[{who:'user',text:'我換到出版社上班了'},{who:'char',text:'恭喜你'},{who:'user',text:'幫我記住這件事'}]};
+    mfT.ru(app,c); T.calls.length=0; T.say='恭喜。'; await mfT.OJ(app,c,'我對什麼過敏',{}); const prompt=T.calls.map(x=>x.text).join('');
+    mfT.ru(app,{...c,status:'active'}); await mfT.DAA(app,c.id);
+    const cards=T.cards('r_chen'); mfT.ywListenLogDo(app,{id:'chen',name:'陳朔'},{songs:['河岸'],minutes:3,chat:[]});
+    return {prompt:prompt.length,file:prompt.includes('對花生和蝦過敏'),added:cards.length-c0,last:cards.at(-1),mem:mem()-m0,n:T.n()-n0};});
+  assert.ok(call.prompt>0&&call.file,'通話帶著檔案'); assert.deepEqual([call.added,call.last.content,call.last.why,call.last.st,call.mem,call.n],[1,'我換到出版社上班了','call','open',0,0]);
+  step('通話與一起聽：帶檔案、不偷寫、掛斷後才問');
+
   // ── 整理過去的聊天 ──
   await page.evaluate(()=>{let k=0;T.sums=0;T.sum=async()=>{T.sums++;k++;if(k===2)return new Promise((ok,no)=>setTimeout(()=>no(Error('連線中斷')),200));if(k===3)return '{"memories":[]}';await new Promise(r=>setTimeout(r,500));return JSON.stringify({memories:[{content:'常去河岸圖書館看書',kind:'preference',importance:3},{content:'第一次聊到河岸圖書館那天',kind:'event',importance:2}]});};});
   await page.evaluate(()=>WarmthOS.nav('MemFile.html#sum&c=mei')); f=await frame('MemFile.html');
@@ -145,6 +157,15 @@ try{
   // ── 平板 ──
   await page.setViewportSize({width:1024,height:1180}); await page.evaluate(()=>WarmthOS.nav('MemFile.html#c=mei')); f=await frame('MemFile.html'); await f.locator('.mf-it').first().waitFor(); await shot('30-file-ipad');
   await f.locator('.mf-it').first().click(); await shot('31-editor-ipad');
+  // ── 舊存檔遷移、備份還原、刪除角色、清除帳號資料 ──
+  const life=await page.evaluate(async()=>{
+    const {app,db}=T,out={},rows=()=>db.get('SELECT count(*) n FROM mem_file').n,has=()=>db.get("SELECT count(*) n FROM sqlite_master WHERE name IN ('mem_file','mem_file_log')").n;
+    const n=rows(); db.migrate(); out.again=rows()===n;
+    const dump=await fetch('/api/export').then(r=>r.json()); out.dump=JSON.stringify(dump).includes('對花生和蝦過敏');
+    const del=await fetch('/api/characters/chen',{method:'DELETE'}); out.del=del.ok&&db.get("SELECT count(*) n FROM mem_file WHERE instr(scope,'\"chen\"')").n===0&&rows()===n;
+    db.run('DROP TABLE mem_file_log'); db.run('DROP TABLE mem_file'); out.rolled=(await T.api('memfile')).status; db.migrate(); out.back=has()===2&&(await T.api('memfile')).entries.length===0;
+    await T.api('memfile',{content:'清除前的一條'}); await fetch('/api/data?confirm='+encodeURIComponent('清除'),{method:'DELETE'}); out.cleared=rows()===0; return out;});
+  assert.deepEqual(life,{again:true,dump:true,del:true,rolled:503,back:true,cleared:true}); step('遷移、回滾、匯出、刪除角色、清除資料');
   assert.deepEqual(errors,[]);
   console.log('ok memfile e2e');
 }catch(e){ if(shots)await page.screenshot({path:shots+'/zz-fail.png'}).catch(()=>{}); console.error('頁面錯誤',errors,await page.evaluate(()=>window.T&&{calls:T.calls.map(c=>[c.purpose,c.text.length]),last:T.db.all('SELECT id,conversation_id c,sender,kind,content,substr(meta,1,160) meta FROM messages ORDER BY created_at DESC LIMIT 6')}).catch(()=>'')); throw e; }

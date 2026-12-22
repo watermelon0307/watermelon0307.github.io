@@ -351,7 +351,7 @@
     else if (s.planErr) h += '<p class="mf-p">' + esc(s.planErr) + '</p>';
     else {
       const more = p.count - p.items.length, extra = [p.done && '跳過整理過的 ' + p.done + ' 則', p.held && p.held + ' 則看起來有密碼或你沒同意記的敏感內容，不會送出去', p.sealed && '封檔線以上的不算', more > 0 && '一次最多 ' + p.max + ' 則，剩下的 ' + more + ' 則存完再做一次'].filter(Boolean);
-      h += p.items.length ? '<p class="mf-big"><b class="wk-num">' + p.items.length + '</b> 則，分 <b class="wk-num">' + n + '</b> 批</p><p class="mf-p">會用 ' + times(n) + '模型，算在你自己接的 AI 用量裡。</p>' : '<p class="mf-p">這段時間沒有可以整理的訊息。</p>';
+      h += p.items.length ? '<p class="mf-big"><b class="wk-num">' + p.items.length + '</b> 則，分 <b class="wk-num">' + n + '</b> 批</p><p class="mf-p">會用 ' + times(n) + '模型，算進你的 AI 用量。</p>' : '<p class="mf-p">這段時間沒有可以整理的訊息。</p>';
       if (extra.length) h += '<ul class="mf-ex">' + extra.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>';
       if (p.items.length) h += p.ai ? '<button type="button" class="wk-btn mf-wide" data-m="start">開始整理</button>' : '<p class="mf-warn">' + svg('warn') + '還沒有接上 AI 模型，沒辦法整理。</p><button type="button" class="wk-btn-ghost mf-wide" data-m="ai">去接 AI 模型</button>';
     }
@@ -375,7 +375,7 @@
     const j = s.job, r = s.run, wait = left(j), op = open(j), on = op.reduce((n, b) => n + b.items.filter((x) => x.on && !x.ok).length, 0), all = j.batches.length, fin = !wait.length && !op.length;
     let h = '<section class="wk-card mf-box mf-run"><div class="mf-role as">' + (charOf(j.cid) ? face(charOf(j.cid), 's') : '') + '<b>' + esc(nameOf(j.cid)) + '</b><em>' + (j.from ? day(j.from) : '最早') + ' – ' + day(j.to - 1) + '</em></div>';
     if (r) h += '<div class="mf-mh"><b role="status">正在整理第 ' + ((r.i || 0) + 1) + '／' + all + ' 批</b></div><span class="wk-progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + r.all + '" aria-valuenow="' + r.n + '" aria-label="整理進度"><i style="width:' + Math.max(4, r.n / r.all * 100) + '%"></i></span><p class="mf-p">可以隨時停。已經送出的那一批可能還是會算用量，整理好的會留著。</p><button type="button" class="wk-btn-ghost mf-wide" data-m="stop">停在這裡</button>';
-    else if (fin) h += '<p class="mf-big">整理完了</p><p class="mf-p">' + (j.batches.some((b) => b.items.some((x) => x.ok)) ? '存了 ' + j.batches.reduce((n, b) => n + b.items.filter((x) => x.ok).length, 0) + ' 條。存進記憶的在記憶館看得到，存進檔案的在上一頁。' : '這次沒有存下任何一條。') + '</p><button type="button" class="wk-btn mf-wide" data-m="finish">再整理一段</button>';
+    else if (fin) h += '<p class="mf-big">整理完了</p><p class="mf-p">' + (j.batches.some((b) => b.items.some((x) => x.ok)) ? '存了 ' + j.batches.reduce((n, b) => n + b.items.filter((x) => x.ok).length, 0) + ' 條。存進記憶的在記憶館看得到，存進檔案的在「記憶檔案」。' : '這次沒有存下任何一條。') + '</p><button type="button" class="wk-btn mf-wide" data-m="finish">再整理一段</button><button type="button" class="wk-btn-ghost mf-wide" data-m="tofile">看記憶檔案</button>';
     else {
       h += '<p class="mf-big">' + (op.length ? '<b class="wk-num">' + on + '</b> 條草稿等你看' : '還有 ' + wait.length + ' 批沒整理') + '</p>' + (op.length ? '<p class="mf-p">' + svg('spark') + 'AI 整理的，可能不完全對。改好、挑好再存，沒勾的不會存。</p>' : '');
       if (s.note) h += '<p class="mf-p mf-note" role="status">' + esc(s.note) + '</p>';
@@ -441,6 +441,7 @@
     else if (m === 'redo') { const x = s.job.batches[+b.dataset.b]; Object.assign(x, { st: 'wait', items: [], err: '', stale: false }); go(); }
     else if (m === 'drop') sure('不要這份草稿？', '還沒存的草稿會清掉，已經存進去的不受影響。下次要再用模型整理。', '不要了', finish, true);
     else if (m === 'finish') finish();
+    else if (m === 'tofile') { S.direct = false; S.view = 'file'; S.who = charOf(s.cid) ? s.cid : ''; $('mf-scroll').scrollTop = 0; paint(); }
     else if (m === 'ck') { const x = draftOf(b); x.on = !x.on; keep(); paint(); const n = document.querySelector('[data-b="' + b.closest('[data-k]').dataset.b + '"][data-k="' + b.closest('[data-k]').dataset.k + '"] .mf-ck'); if (n) n.focus({ preventScroll: true }); }
     else if (m === 'to') { const x = draftOf(b); x.to = b.dataset.v; keep(); b.parentNode.querySelectorAll('button').forEach((y) => y.setAttribute('aria-checked', String(y === b))); }
   });
