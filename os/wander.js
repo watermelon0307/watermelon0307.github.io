@@ -15,6 +15,7 @@
   try { var c0 = localStorage.getItem(CKEY); if (c0 && D.cities[c0]) cityId = c0; } catch (e) { /* 略過 */ }
   var CDEF = D.cities[cityId], TX = window.WanderText.forCity ? window.WanderText.forCity(cityId) : window.WanderText;
   var LS = cityId === 'shanghai' ? 'warmth.wander.v1' : 'warmth.wander.v1.' + cityId, LSS = 'warmth.wander.shots', root = document.getElementById('wd');
+  var reading = false, readTimer = 0, readVisible = true;
   var city = null, cityDetail = 1, sim = null, S = null, V = null, lastReal = Date.now(), frameN = 0, hudT = 0, tickSig = '', marks = {}, labels = [], evDots = [], photoCache = {}, photoQ = [], shots = [];
   var ui = { sel: null, mode: 'follow', speed: 4, paused: false, tab: null, sub: 'album', day: 0, who: null, replay: null, wx: 'auto', season: 'auto', offline: 'real',
     layers: { buildings: true, avatars: true, trails: true, names: true, transit: false, shops: true, weather: true, history: false, crowd: true } };
@@ -134,10 +135,11 @@
     try {
       V = window.Wander3D.mount($('wd-stage'), city, { onTap: onTap, onFree: function () { ui.mode = 'free'; syncCtl(); }, onFrame: frame });
       buildLabels(); pushEnv(true); var c = sim.char(ui.sel); V.focus(c.x, c.y, c.z); V.setMode(ui.mode === 'free' ? 'follow' : ui.mode, { ms: 0 }); if (ui.mode === 'free') ui.mode = 'follow';
+      if (W && W.onVisibility) W.onVisibility(function (visible) { readVisible = visible; scheduleReading(); });
       for (var k in ui.layers) V.layer(k, ui.layers[k]); syncCtl();
       setTimeout(function () { var l = $('wd-load'); if (l) { l.classList.add('off'); setTimeout(function () { l.remove(); }, 900); } if (boot.sum && boot.sum.n > 4) showAway(boot.sum, boot.gap); }, 450);
     } catch (e) { try { console.error(e); } catch (e2) { /* 略過 */ } fail(); return; }
-    setInterval(save, 20000); window.addEventListener('pagehide', save); document.addEventListener('visibilitychange', function () { if (document.hidden) save(); });
+    setInterval(save, 20000); window.addEventListener('pagehide', save); document.addEventListener('visibilitychange', function () { if (document.hidden) save(); scheduleReading(); });
   }
   function fail() { var l = $('wd-load'); if (l) l.querySelector('i').textContent = '這台裝置開不了 3D 場景，旅行沒辦法顯示。'; }
   (function start() {
@@ -182,6 +184,28 @@
     [].forEach.call($('wd-crew').children, function (b) { b.classList.toggle('on', b.dataset.id === ui.sel); });
     [].forEach.call($('wd-tabs').children, function (b) { b.classList.toggle('on', b.dataset.t === ui.tab); });
     root.classList.toggle('tab', !!ui.tab);
+    readingMode();
+  }
+  // 軟體繪圖和低畫質裝置上，背景城市的一幀可能比手帳翻頁慢很多。
+  // 保留最後一幀。讀相簿和手帳時只推進旅程，仍尊重暫停、倍速與離線設定。
+  function scheduleReading() {
+    clearTimeout(readTimer);
+    if (!photoTimer && photoQ.length && readVisible && !document.hidden) photoTimer = setTimeout(pumpPhotos, 80);
+    if (reading && readVisible && !document.hidden) readTimer = setTimeout(function () {
+      if (!reading || !readVisible || document.hidden) return;
+      advanceClock(Date.now());
+      scheduleReading();
+    }, 500);
+  }
+  function readingMode() {
+    if (!V || !V.stage) return;
+    var engine = window.Wander3D.W3D;
+    var rest = ui.tab === 'mem' && (engine.gpu.soft || engine.Q.tier === 'low');
+    if (rest === reading) return;
+    reading = rest;
+    if (rest) V.stage.stop();
+    else V.stage.start();
+    scheduleReading();
   }
   $('wd-speed').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; ui.speed = +b.dataset.s; ui.paused = false; syncCtl(); });
   $('wd-play').addEventListener('click', function () { ui.paused = !ui.paused; syncCtl(); });
@@ -192,12 +216,18 @@
     var t = ui.replay != null ? ui.replay : S.t, w = wxNow(t), d = sim.dayOf(t);
     V.env({ hour: sim.hod(t), doy: D.dayOfYear(sim.dateOf(Math.max(0, d))), cloud: w.cloud, rain: w.rain, snow: w.snow, fog: w.fog, wind: w.wind, wet: ui.replay != null ? (w.rain > 0.2 ? 0.8 : 0) : S.wet, snowCover: ui.replay != null ? (w.snow > 0.2 ? 0.6 : 0) : S.cover, pace: ui.paused || ui.replay != null ? 0 : ui.speed, minutes: t }, hard);
   }
-  function frame(dt, st) {
-    var now = Date.now(), gap = (now - lastReal) / 1000; lastReal = now; frameN++;
+  function advanceClock(now) {
+    var gap = (now - lastReal) / 1000; lastReal = now;
     if (gap > 4) {   // 畫面被收到背景又回來（這段時間沒有畫面更新）：一次補算，離開得久就給一張摘要
       if (ui.offline !== 'pause' && !ui.paused && ui.replay == null) { var sum = sim.catchUp(Math.min(4320, ui.offline === 'speed' ? gap * ui.speed / 60 : gap / 60)); ui.cardSig = ''; if (ui.tab) renderTab(); if (gap > 90 && sum.n > 4 && !$('wd-pop').classList.contains('on')) showAway(sum, gap); }
     }
     else if (!ui.paused && ui.replay == null && !ui.hold) sim.advance(gap * ui.speed / 60);
+  }
+  function frame(dt, st) {
+    if (exposing) return;
+    var now = Date.now();
+    advanceClock(now);
+    frameN++;
     pushEnv(false);
     var ph = st.phase, late = st.night > 0.45; if (root.dataset.phase !== ph) root.dataset.phase = ph; root.classList.toggle('late', late);
     // 角色位置
@@ -436,13 +466,57 @@
   });
 
   // ---------- 相簿裡的照片：照當時的位置與天光真的拍一張 ----------
-  function photoURL(ph) { if (photoCache[ph.id]) return photoCache[ph.id]; if (!V || ph.kind === 'food') return ''; var url = V.snap({ pos: ph.pos, look: ph.look, fov: ph.fov, w: 400, h: 300, q: 0.78 }, ph.env); if (url) photoCache[ph.id] = url; return url; }
-  function pumpPhotos() { if (!photoQ.length) return; var it = photoQ.shift(); if (it.el.isConnected) { var u = photoURL(it.ph); if (u) it.el.style.backgroundImage = 'url(' + u + ')'; } if (photoQ.length) setTimeout(pumpPhotos, 60); }
-  function queuePhoto(el, ph) { if (photoCache[ph.id]) { el.style.backgroundImage = 'url(' + photoCache[ph.id] + ')'; return; } photoQ.push({ el: el, ph: ph }); if (photoQ.length === 1) setTimeout(pumpPhotos, 80); }
+  var exposing = false, cacheOrder = [], photoTimer = 0;
+  function photoURL(ph) {
+    if (photoCache[ph.id]) return photoCache[ph.id];
+    if (!V || ph.kind === 'food' || exposing) return '';
+    // A still uses the stored camera and daylight. Neither of its render
+    // passes is a live clock tick or a reason to replace the journal DOM.
+    exposing = true;
+    try {
+      var url = V.snap({ pos: ph.pos, look: ph.look, fov: ph.fov, w: 400, h: 300, q: 0.78 }, ph.env);
+      if (url) {
+        photoCache[ph.id] = url;
+        cacheOrder.push(ph.id);
+        if (cacheOrder.length > 72) delete photoCache[cacheOrder.shift()];
+      }
+      return url;
+    } finally { exposing = false; }
+  }
+  function fillPhoto(el, url) {
+    if (!el || !url) return;
+    el.textContent = '';
+    el.style.backgroundImage = 'url(' + url + ')';
+  }
+  function pumpPhotos() {
+    photoTimer = 0;
+    while (photoQ.length) {
+      var it = photoQ.shift();
+      if (!it.el.isConnected) continue;
+      if (!readVisible || document.hidden) { photoQ.unshift(it); return; }
+      try { fillPhoto(it.el, photoURL(it.ph)); } catch (_) { it.el.textContent = '點按重試'; }
+      break;
+    }
+    if (photoQ.length) photoTimer = setTimeout(pumpPhotos, 80);
+  }
+  function queuePhoto(el, ph) {
+    if (photoCache[ph.id]) return fillPhoto(el, photoCache[ph.id]);
+    if (reading) {
+      el.textContent = '點按看照片';
+      el.style.cssText += ';display:grid;place-items:center;color:#425269;font:500 13px system-ui';
+      return;
+    }
+    photoQ.push({ el: el, ph: ph });
+    if (!photoTimer) photoTimer = setTimeout(pumpPhotos, 80);
+  }
   function viewPhoto(url, f, cap, time) { var v = $('wd-viewer'); v.innerHTML = '<figure><img src="' + url + '" alt="" style="filter:' + (FILT[f] || 'none') + '"><figcaption><b>' + esc(time) + '</b>' + esc(cap) + '</figcaption></figure>'; v.classList.add('on'); v.onclick = function () { v.classList.remove('on'); v.innerHTML = ''; }; }
 
   // ---------- 分頁 ----------
   function openTab(t) { ui.tab = ui.tab === t ? null : t; if (ui.tab) { ui.day = ui.replay != null ? sim.dayOf(ui.replay) : sim.dayOf(); } syncCtl(); renderTab(); }
+  // Reaching back to the exposed map resumes the camera before its controls run.
+  function returnToMap() { if (reading) openTab('mem'); }
+  $('wd-stage').addEventListener('pointerdown', returnToMap, true);
+  $('wd-stage').addEventListener('wheel', returnToMap, {capture:true, passive:true});
   $('wd-tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) openTab(b.dataset.t); });
   $('wd-card').addEventListener('click', function () { openTab('bag'); });
   function head(title, extra) { return '<div class="wd-ph"><h2>' + title + '</h2><span class="sp"></span>' + (extra || '') + '<button class="x" type="button" data-close aria-label="收起">' + ico('x') + '</button></div>'; }
@@ -455,6 +529,9 @@
   function appendEv(e) { var b = $('wd-panel').querySelector('.wd-body'); if (!b || (ui.who && e.who.indexOf(ui.who) < 0)) return; var em = b.querySelector('.wd-empty'); if (em) em.remove(); b.insertAdjacentHTML('afterbegin', evHTML(e)); hookPhotos(b.firstChild); }
   function hookPhotos(scope) { [].forEach.call(scope.querySelectorAll ? scope.querySelectorAll('[data-ph]') : [], function (el) { var ph = S.photos.filter(function (p) { return p.id === +el.dataset.ph; })[0]; if (ph) queuePhoto(el, ph); }); if (scope.dataset && scope.dataset.ph) { var p2 = S.photos.filter(function (p) { return p.id === +scope.dataset.ph; })[0]; if (p2) queuePhoto(scope, p2); } }
   function renderTab() {
+    clearTimeout(photoTimer);
+    photoTimer = 0;
+    photoQ.length = 0;
     var P = $('wd-panel'); if (!ui.tab) { P.innerHTML = ''; return; }
     var c = sim.char(ui.sel), h = '';
     if (ui.tab === 'line') {
@@ -474,7 +551,11 @@
     if (b.dataset.sub) { ui.sub = b.dataset.sub; renderTab(); return; }
     if (b.dataset.ev) { var ev = S.events.filter(function (x) { return x.id === +b.dataset.ev; })[0]; if (!ev) return; if (e.target.dataset.ph) { var ph = S.photos.filter(function (p) { return p.id === +e.target.dataset.ph; })[0]; if (ph) { var u = photoURL(ph); if (u) viewPhoto(u, ph.filter, ph.cap, dayName(ph.d) + ' ' + sim.fmt(ph.t)); } return; }
       if (ev.d < sim.dayOf() - 1 || ev.d < 0) { toast('這一天的路線已經收進手帳，沒辦法回放了'); return; } ui.tab = null; syncCtl(); renderTab(); if (ev.who.indexOf(ui.sel) < 0) ui.sel = ev.who[0]; ui.replay = Math.min(ev.t, S.t - 1.01); ui.cardSig = ''; ui.mode = 'follow'; syncCtl(); pushEnv(true); hud(true); var p = sim.posAt(ui.sel, ui.replay); if (p) { V.focus(p[0], p[3] || 0.15, p[1]); V.setMode('follow', { ms: 900 }); } toast(sim.fmt(ev.t) + ' ' + ev.text); return; }
-    if (b.dataset.pid) { var ph2 = S.photos.filter(function (p) { return p.id === +b.dataset.pid; })[0]; if (ph2 && ph2.kind !== 'food') { var u2 = photoURL(ph2); if (u2) viewPhoto(u2, ph2.filter, ph2.cap + ' · ' + sim.char(ph2.by).name + '拍的', dayName(ph2.d) + ' ' + sim.fmt(ph2.t)); } return; }
+    if (b.dataset.pid) { var ph2 = S.photos.filter(function (p) { return p.id === +b.dataset.pid; })[0]; if (ph2 && ph2.kind !== 'food') { var u2;
+      try { u2 = photoURL(ph2); } catch (_) { u2 = ''; }
+      if (!u2) { toast('照片沒有載入，請再試一次'); return; }
+      fillPhoto(b.querySelector('[data-ph]'), u2);
+      viewPhoto(u2, ph2.filter, ph2.cap + ' · ' + sim.char(ph2.by).name + '拍的', dayName(ph2.d) + ' ' + sim.fmt(ph2.t)); } return; }
     if (b.dataset.shot) { var s = shots[+b.dataset.shot]; if (s) viewPhoto(s.url, s.f, s.cap + ' · 你拍的', dayName(s.d) + ' ' + sim.fmt(s.t)); return; }
     if (b.dataset.poi) { openPoi(b.dataset.poi); return; }
     if (b.dataset.jd) { ui.jd = +b.dataset.jd; renderTab(); return; }
@@ -523,19 +604,44 @@
     return '<div class="wd-btns" style="margin-top:10px"><button type="button" class="wd-btn' + (on ? '' : ' pri') + '" ' + (on ? 'data-seetrip' : 'data-keep="' + d + '"') + (keeping ? ' disabled' : '') + '>' + (keeping ? '收進去中…' : on ? '已收進遊記，去看看' : '收進遊記') + '</button></div>';
   }
   function keepDraw() { var b = $('wd-panel').querySelector('.wd-body'), y = b ? b.scrollTop : 0; renderTab(); b = $('wd-panel').querySelector('.wd-body'); if (b) b.scrollTop = y; }   // 重畫後留在原來的位置
-  function keepDay(d) {
-    if (keeping || !keeper) return; keeping = true; keepDraw();
-    var j = S.journal[d], ev = sim.eventsOf(d), people = S.chars.map(function (c) {
-      var mine = ev.filter(function (e) { return e.who.indexOf(c.id) >= 0 && e.poi && city.poi[e.poi]; }), shot = mine.filter(function (e) { var p = e.photo != null && S.photos.filter(function (x) { return x.id === e.photo; })[0]; return p && p.by === c.id && p.kind !== 'food'; }).slice(0, 4);
-      return { who: { id: c.id, name: c.name }, diary: j && j.by[c.id] ? j.by[c.id].diary : sim.diary(c, d), events: (shot.length ? shot : mine.filter(function (e) { return e.key; })).slice(0, 5).map(function (e) {
-        var p = e.photo != null ? S.photos.filter(function (x) { return x.id === e.photo; })[0] : null;
-        return { h: Math.floor(((e.t % 1440) + 1440) % 1440 / 60), place: poiName(e.poi), text: e.text + (e.q && e.q.by === c.id ? '「' + e.q.text + '」' : ''), photo: p && p.by === c.id && p.kind !== 'food' ? photoURL(p) : '' };
-      }) };
-    });
-    keeper.keep({ id: cityId, name: CDEF.name, en: String(CDEF.en).toLowerCase().replace(/\b[a-z]/g, function (x) { return x.toUpperCase(); }), country: CDEF.country, lat: CDEF.lat, lng: CDEF.lng }, dayAt(d), people)
-      .then(function (r) { toast(r.missed ? '收進遊記了，有 ' + r.missed + ' 張照片放不下' : '收進「旅行」的遊記了'); })
-      .catch(function (e) { toast(e && e.why === 'space' ? '這台裝置空間不夠，沒有收進去' : '沒有收進去，等一下再試'); })
-      .then(function () { keeping = false; if (ui.tab === 'mem' && ui.sub === 'journal') keepDraw(); });
+  async function keepDay(d) {
+    if (keeping || !keeper || !W.isCurrentProfile()) return;
+    var owner = W.draftOwner(), date = dayAt(d), photos = [];
+    var revoked = false;
+    var off = W.onOwnerChange(function () { revoked = true; });
+    function current() { return !revoked && W.isCurrentProfile() && W.draftOwner() === owner; }
+    keeping = true;
+    try {
+      keepDraw();
+      var j = S.journal[d], ev = sim.eventsOf(d), people = S.chars.map(function (c) {
+        var mine = ev.filter(function (e) { return e.who.indexOf(c.id) >= 0 && e.poi && city.poi[e.poi]; }), shot = mine.filter(function (e) { var p = e.photo != null && S.photos.filter(function (x) { return x.id === e.photo; })[0]; return p && p.by === c.id && p.kind !== 'food'; }).slice(0, 4);
+        return { who: { id: c.id, name: c.name }, diary: j && j.by[c.id] ? j.by[c.id].diary : sim.diary(c, d), events: (shot.length ? shot : mine.filter(function (e) { return e.key; })).slice(0, 5).map(function (e) {
+          var p = e.photo != null ? S.photos.filter(function (x) { return x.id === e.photo; })[0] : null;
+          var line = { h: Math.floor(((e.t % 1440) + 1440) % 1440 / 60), place: poiName(e.poi), text: e.text + (e.q && e.q.by === c.id ? '「' + e.q.text + '」' : ''), photo: '' };
+          if (p && p.by === c.id && p.kind !== 'food') photos.push({ line: line, ph: p });
+          return line;
+        }) };
+      });
+      // Yield after painting the busy state and between captures. The day,
+      // people and requested photos are fixed, even if another tab opens.
+      for (var i = 0; i < photos.length; i++) {
+        await new Promise(function (resolve) { setTimeout(resolve, 36); });
+        if (!current() || !readVisible || document.hidden) throw Error('cancelled');
+        var shot = photos[i];
+        shot.line.photo = photoURL(shot.ph);
+        if (!shot.line.photo) throw Error('no_photo');
+      }
+      if (!current()) return;
+      var r = await keeper.keep({ id: cityId, name: CDEF.name, en: String(CDEF.en).toLowerCase().replace(/\b[a-z]/g, function (x) { return x.toUpperCase(); }), country: CDEF.country, lat: CDEF.lat, lng: CDEF.lng }, date, people, current);
+      if (current()) toast(r.missed ? '收進遊記了，有 ' + r.missed + ' 張照片放不下' : '收進「旅行」的遊記了');
+    } catch (e) {
+      if (current()) toast(e && e.why === 'space' ? '遊記沒有存好，已存的照片會保留在相簿。請騰出空間後重試。' :
+        e && e.why === 'unreadable' ? e.message : '沒有收進去，等一下再試');
+    } finally {
+      off();
+      keeping = false;
+      if (current() && ui.tab === 'mem' && ui.sub === 'journal') keepDraw();
+    }
   }
   /* 手帳上的當日路線圖（簡化的平面圖：江、每個人的軌跡） */
   function routeSVG(tracks) {

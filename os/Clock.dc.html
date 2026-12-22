@@ -191,7 +191,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.45}
   </nav>
 
   <button aria-label="關閉" sc-camel-on-click="{{edCancel}}" style="position: absolute; inset: 0; background: var(--wk-scrim, rgba(3,6,16,.55)); opacity: {{ed.scrim}}; visibility: {{ed.vis}}; transition: opacity .35s, visibility .35s"></button>
-  <div role="dialog" aria-label="{{ed.title}}" class="gls" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 800px; padding: 10px 18px 26px; box-sizing: border-box; border-radius: 30px 30px 0 0; transform: {{ed.t}}; visibility: {{ed.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s; background: linear-gradient(var(--wk-surface-2, rgba(255,255,255,.08)), rgba(255,255,255,0) 90px), rgba(16,26,58,.94)">
+  <div role="dialog" id="ckEditor" aria-label="{{ed.title}}" class="gls" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: min(800px, calc(100% - 12px)); overflow-y: auto; overscroll-behavior: contain; border-bottom: 44px solid transparent; padding: 10px 18px 10px; box-sizing: border-box; border-radius: 30px 30px 0 0; transform: {{ed.t}}; visibility: {{ed.vis}}; transition: transform .5s cubic-bezier(.2,1,.3,1), visibility .5s; background: linear-gradient(var(--wk-surface-2, rgba(255,255,255,.08)), rgba(255,255,255,0) 90px), rgba(16,26,58,.94)">
     <div style="width: 40px; height: 4px; margin: 0 auto 8px; border-radius: 2px; background: rgba(255,255,255,.22)"></div>
     <div style="display: flex; align-items: center; justify-content: space-between">
       <button sc-camel-on-click="{{edCancel}}" style="height: 40px; padding: 0 8px; font-size: 15px; color: var(--wk-ink-2, #AEBCDC)">取消</button>
@@ -458,6 +458,10 @@ class Component extends DCLogic {
     this.flash(label + ' · ' + this.p2(a.h) + ':' + this.p2(a.m) + ' 響');
   }
   openEd(a) {
+    // The dial, character list and actions can exceed the available height.
+    // Start each visit at the time controls without moving the wheel positions.
+    const sheet = document.getElementById('ckEditor');
+    if (sheet) sheet.scrollTop = 0;
     const n = new Date(Date.now() + 60000), snds = this.SNDS.map((o) => o.k);
     const ed = a ? Object.assign({}, a, { rep: a.rep.slice(), who: this.WHO[a.who] ? a.who : 'sys', snd: snds.indexOf(a.snd) >= 0 ? a.snd : snds[0] }) : { id: null, h: n.getHours(), m: n.getMinutes(), label: '', rep: [1, 2, 3, 4, 5], who: this.defWho(), snd: snds[0], snz: true, on: true };
     this.setState({ ed, swipe: null, sx: 0 });

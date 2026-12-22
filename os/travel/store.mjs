@@ -2,16 +2,27 @@
 const KEY='warmth.travel.v1';
 const box=()=>globalThis.localStorage;
 const plain=o=>o&&typeof o==='object'&&!Array.isArray(o);
-export function read() {
+// A preview may open in an empty state. Before any write, reject unreadable
+// storage or partial records instead of replacing them with a filtered copy.
+export function read(strict=false) {
   let v=null;
-  try {v=JSON.parse(box().getItem(KEY)||'null');} catch {v=null;}
+  const invalid=()=>Object.assign(Error('無法讀取原本的遊記，沒有覆寫。'),{why:'unreadable',again:false});
+  try {
+    const raw=box().getItem(KEY);
+    if(raw!=null){
+      v=JSON.parse(raw);
+      if(strict&&!plain(v))throw invalid();
+    }
+  } catch {if(strict)throw invalid();v=null;}
   if (v&&v.v>1) throw Object.assign(Error('newer'),{why:'newer'});   // 比這一版新的存檔：不讀也不寫
-  return {v:1,trips:(Array.isArray(v?.trips)?v.trips:[]).filter(t=>plain(t)&&t.id&&plain(t.city)&&Array.isArray(t.stops)),set:plain(v?.set)?v.set:{}};
+  const trips=(Array.isArray(v?.trips)?v.trips:[]).filter(t=>plain(t)&&t.id&&plain(t.city)&&Array.isArray(t.stops));
+  if(strict&&v&&(!Array.isArray(v.trips)||v.trips.length!==trips.length||('set' in v&&!plain(v.set))))throw invalid();
+  return {...(strict?v:{}),v:1,trips,set:plain(v?.set)?v.set:{}};
 }
 export const uid=()=>'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 /** 每次都先讀最新的再寫：開兩個分頁也不會蓋掉對方的 */
 export function change(fn) {
-  const s=read(),r=fn(s);
+  const s=read(true),r=fn(s);
   try {box().setItem(KEY,JSON.stringify(s));}
   catch {throw Object.assign(Error('這台裝置的空間不夠，沒有存進去。先清掉一些不要的內容再試。'),{why:'space',again:false});}
   return r;

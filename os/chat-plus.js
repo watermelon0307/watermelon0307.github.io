@@ -340,7 +340,7 @@
       inst.send = function (override, cmd) {
         var s0 = inst.state || {}, who0 = s0.who, text = typeof override === 'string' ? override : String(s0.draft || '').trim();
         var r = prevSend.apply(this, arguments);
-        if (W.live && !cmd && text && chOf(who0) && singAsk(text)) {
+        if (W.live && !cmd && !r?.localCommand && text && chOf(who0) && singAsk(text)) {
           setTimeout(function () {
             var Y = null; try { Y = window.top.YWSing; } catch (e) { Y = null; }
             if (Y && inst.state.who === who0) { stopVoice(); stopSong(); Y.open({ characterId: chOf(who0).id, ask: text, autoTheme: 5 }); }

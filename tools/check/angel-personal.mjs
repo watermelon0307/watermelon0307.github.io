@@ -81,6 +81,23 @@ export async function verifyAvailability(page,reopen,{mode='ordinary',dir,width=
     await page.screenshot({path:join(dir,'clubday-'+width+'-'+label+'.png'),animations:'disabled',scale:'css'})
   }
   await open()
+  // Keep native semantics and hit the input itself at both edges, not
+  // just the larger label. Include WARMTH OS's scale on compact phones.
+  await check.scrollIntoViewIfNeeded()
+  const box=await check.boundingBox()
+  assert(box && box.width>=43.9 && box.height>=43.9,JSON.stringify(box))
+  const touch=await page.evaluate(()=>navigator.maxTouchPoints>0)
+  const point=(x,y)=>touch?page.touchscreen.tap(x,y):page.mouse.click(x,y)
+  await point(box.x+3,box.y+3)
+  assert(await check.isChecked(),'top-left of personal calendar control')
+  await point(box.x+box.width-3,box.y+box.height-3)
+  assert(!await check.isChecked(),'bottom-right of personal calendar control')
+  await check.focus()
+  await check.press('Space')
+  assert(await check.isChecked())
+  await check.press('Space')
+  assert(!await check.isChecked())
+  console.log('✓ Calendar control, pointer edges and keyboard',width,box.width,box.height)
   if(mode==='access'){
     // Observe one real lookup in the panel so we can exercise revocation
     // even if a delayed submit still has a reference to an older result.

@@ -130,6 +130,10 @@ window.ywDraftImage = function (id, preview, warn, many) {
     dialog.showModal();
   }
   function saveNote(text, notify) {
+    if (window.WOS?.isCurrentProfile?.() === false || window.YWIdn?.isCurrent?.() === false) {
+      notify('帳號已變更，請重新開啟聊天再儲存');
+      return false;
+    }
     if (!text) { notify('請在 /note 後輸入筆記內容，將存入未上鎖的備忘錄'); return false; }
     try {
       const raw = localStorage.getItem('warmth.notes');
@@ -203,11 +207,16 @@ window.ywDraftImage = function (id, preview, warn, many) {
     choices[next]?.focus({preventScroll:true});
     choices[next]?.scrollIntoView({block:'nearest'});
   },true);
-  window.ywChatCommand = (text, actions, warn) => {
+  // The composer loads with the page. A note does not need the chat menu,
+  // which can still be loading when the user submits the first command.
+  window.ywLocalDraftNote = (text, warn) => dispatch(text, {}, warn, true);
+  window.ywChatCommand = (text, actions, warn) => dispatch(text, actions, warn, false);
+  function dispatch(text, actions, warn, noteOnly) {
     const match = /^\/(\S*)(?:\s+([\s\S]*))?$/.exec(text.trim());
     if (!match) return false;
     const token = match[1].toLowerCase(), map = aliases();
     const name = map.get(token) || token, arg = match[2] || '';
+    if (noteOnly && name !== 'note') return false;
     if (!entries.some(([n]) => n === name)) {
       if (![...map.keys()].some(n => n.startsWith(token)) && !entries.some(([n, label]) => n.startsWith(name) || label.includes(name))) return false;
       warn('請先選擇完整指令');
@@ -224,7 +233,7 @@ window.ywDraftImage = function (id, preview, warn, many) {
     close();
     try { localStorage.setItem(key, JSON.stringify([name, ...recent().filter(n => n !== name)].slice(0, 5))); } catch {}
     return name === 'translate' || name === 'scene' ? 'keep' : true;
-  };
+  }
   function show(box) {
     close();
     if (!box.matches('#draft,#gdraft') || !box.value.startsWith('/')) return;
