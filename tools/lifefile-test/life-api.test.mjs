@@ -575,24 +575,51 @@ try {
     ok(/ywHid = new Set\(ywLifeHidden\(e, A\)\.map\(\(g\) => g\.id\)\)[\s\S]{0,260}!ywHid\.has\(g\.id\)/.test(src.slice(src.indexOf('\nasync function vxA('), src.indexOf('\n}', src.indexOf('\nasync function vxA(') + 1))), '回來時的話題（vxA 從最近的足跡挑）跳過拿掉的');
     // Run the production deletion transaction. Exact ownership matters
     // when imported ids contain ':' or a complete sibling id.
+    // 使用正式的附件清理及 SQLite 查詢。只替換計時器和虛擬上傳目錄，
+    // 讓交易失敗、回來重試與排程真的執行分別可驗證。
+    const files = new Set(['fd_only.txt','va_only.webm','fd_shared.txt','va_retry.webm','cover.png']);
+    let sweep = null;
+    const uploadEnv = {
+      Lo:crypto, ywMemoryChanged(){}, ywTpChanged(){}, ywGuestChanged(){},
+      clearTimeout(){ sweep = null; }, setTimeout(fn){ sweep = fn; return 1; },
+      gF:false, ywRestoreTransaction:false, ywLoadOk:true, ywBurstCurrent:e=>e.db===local,
+      ywUpFresh:new Set(['/uploads/va_retry.webm']),
+      Xs:{join:(root,name)=>root+'/'+name},
+      Dn:{
+        existsSync:path=>path==='test/uploads', readdirSync:()=>[...files],
+        unlinkSync:path=>files.delete(path.slice('test/uploads/'.length))
+      }
+    };
     const remove=vm.runInNewContext([
+      line('let ywUpTimer = '),fn('ywUpSweep'),
       line('function ywWeekKey('),line('function ywOncePrefix('),line('const ywTpLinkPrefix='),
       ...['st','Ze','ywDayRevision','ywDreamRoleKey','ywTpForget','IMA','ywForgetRoleSettings','CMA'].map(name=>fn(name)),
       'CMA'
-    ].join('\n'),{Lo:crypto,ywMemoryChanged(){},ywTpChanged(){},ywGuestChanged(){}});
+    ].join('\n'),uploadEnv);
     const own='life:hidden:c1', keep=['life:hidden:c1:other','life:hidden:other:c1','custom:life:hidden:c1'];
     const local=mkDb();
     for(const id of ['c1','c1:other','other:c1'])seed(local,'characters',{id});
+    const env={db:local,cfg:{dataDir:'test'}};
+    for (const [id,role,docs] of [['drop','c1',['only','shared']],['branch','other:c1',['shared']]]) {
+      seed(local,'conversations',{id,type:'direct',members:J([role]),created_at:T0});
+      const meta={files:docs.map(name=>({url:'/uploads/fd_'+name+'.txt'}))};
+      if(id==='drop')meta.audio={url:'/uploads/va_only.webm'};
+      seed(local,'messages',{id:'m_'+id,conversation_id:id,sender:'user',content:'文件',created_at:T0,meta:J(meta)});
+    }
     for(const key of [own,...keep])local.setSetting(key,[{id:'fp_sea',at:1}]);
     local.raw.exec("CREATE TRIGGER cut_life BEFORE DELETE ON characters BEGIN SELECT RAISE(ABORT,'test rollback'); END");
     let aborted=false;
-    try { remove({db:local},'c1'); } catch(err) { aborted=/test rollback/.test(err.message); }
+    try { remove(env,'c1'); } catch(err) { aborted=/test rollback/.test(err.message); }
     ok(aborted && local.getSetting(own)?.[0]?.id==='fp_sea','刪除中斷時保留原先的隱藏清單');
+    ok(sweep===null && files.size===5 && local.get("SELECT id FROM messages WHERE id='m_drop'"),'刪除回滾不清附件、不排清理任務');
     local.raw.exec('DROP TRIGGER cut_life');
-    remove({db:local},'c1');
+    remove(env,'c1');
     ok(!local.get('SELECT id FROM characters WHERE id=?','c1') && !local.get('SELECT key FROM settings WHERE key=?',own),
       '刪掉角色時連拿掉的清單一起刪');
     ok(keep.every(k=>local.getSetting(k)?.[0]?.id==='fp_sea'),'保留同前綴與同後綴角色的隱藏清單及自訂設定');
+    ok(typeof sweep==='function' && files.size===5,'交易成功後排程核對附件');
+    sweep();
+    eq([...files].sort(),['cover.png','fd_shared.txt','va_retry.webm'],'只清失去引用的文件和原聲，分支共用、待重送及其他檔案都留下');
     local.raw.close();
   }
 } catch (e) {
