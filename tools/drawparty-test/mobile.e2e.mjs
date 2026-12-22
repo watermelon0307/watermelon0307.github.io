@@ -63,6 +63,11 @@ try{
   }
   await p.mouse.up();
   assert.equal(await ops(),1);
+  // Validate the color and ordered stroke coordinates after every resize.
+  const readStrokes=()=>p.evaluate(()=>driver.drawing().ops);
+  const original=await readStrokes();
+  assert.equal(original[0].c.toUpperCase(),(await color.getAttribute('data-c')).toUpperCase());
+  assert.ok(original[0].pts.length>2);
   await shot('phone');
   await a('focusboard').tap();
   await a('enlarge').tap();
@@ -80,7 +85,10 @@ try{
   await a('focusboard').tap();
   for(const [w,h,min] of [[320,568,273],[390,844,355],[568,320,273],[844,390,398],[820,1180,740],[1180,820,580]]) {
     await size(w,h);
-    await p.waitForFunction(m=>document.querySelector('.dpc-stage').clientWidth>=m,min);
+    await p.waitForFunction(m=>{
+      const stage=document.querySelector('.dpc-stage'), cv=stage.querySelector('.dpc-cv');
+      return stage.clientWidth>=m && stage.clientWidth===cv.clientWidth && stage.clientHeight===cv.clientHeight;
+    },min);
     await reachable(p.locator('.dpc-bar [data-act=undo]'));
     await reachable(p.locator('.dpc-colors .dpc-sw').first());
     await reachable(a('focusboard'));
@@ -101,12 +109,12 @@ try{
       assert.equal(await msg.inputValue(),'保留草稿');
       if(w===568)await shot('landscape');
     }
-    assert.equal(await ops(),1);
+    assert.deepEqual(await readStrokes(),original,'轉向後保留筆畫和顏色 '+w+'×'+h);
   }
   await p.locator('.dpc-bar [data-act=undo]').tap();
   assert.equal(await ops(),0);
   await p.locator('.dpc-bar [data-act=redo]').tap();
-  assert.equal(await ops(),1);
+  assert.deepEqual(await readStrokes(),original,'重做後保留筆畫和顏色');
   console.log('✓ 畫家選色、觸控縮放、暫停、聊天與轉向保留筆畫');
   // Switch the drawer to another seat. The engine itself must redact the word
   // and any messages exchanged by players who know the answer.

@@ -1,4 +1,4 @@
-// Local Chromium only. No real account, public post or payment.
+// Loopback only, in Chromium or mobile WebKit. No real account, public post or payment.
 import assert from 'node:assert/strict';
 import {localBrowser} from './browser-fixture.mjs';
 const {browser,page,base,srv}=await localBrowser({width:390,height:844},['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);
@@ -119,9 +119,17 @@ try {
   await page.waitForSelector('.dpc-cv');
   for(const [width,height,min] of [[320,568,230],[390,844,350],[820,1180,750],[1180,820,600],[390,844,350]]) {
     await page.setViewportSize({width,height});
-    await page.waitForFunction(min=>document.querySelector('.dpc-stage').clientWidth>=min,min);
-    await page.waitForTimeout(150);
-    assert.ok(await page.locator('.dpc-stage').evaluate((el,min)=>el.clientWidth>=min,min));
+    // 平板轉回手機時，舊畫布也符合最小寬度。等外框和畫布都完成重排，
+    // 避免 WebKit 還在縮小時，拿到跑出螢幕的下筆座標。
+    await page.waitForFunction(([w,h,min])=>{
+      if(innerWidth!==w || innerHeight!==h) return false;
+      const stage=document.querySelector('.dpc-stage'), cv=stage?.querySelector('.dpc-cv');
+      if(!cv || stage.clientWidth<min || cv.clientWidth!==stage.clientWidth ||
+          cv.clientHeight!==stage.clientHeight) return false;
+      const b=cv.getBoundingClientRect();
+      return b.left>=0 && b.top>=0 && b.right<=w+1 && b.bottom<=h+1 &&
+        document.elementFromPoint(b.left+90,b.top+90)===cv;
+    },[width,height,min]);
     assert.ok(await page.locator('.dpc-bar').evaluate(el=>el.clientHeight>=44));
     if(width===320){
       await page.click('.dp-drawer-chat');
