@@ -315,6 +315,14 @@
 /* 行事曆：週／月切換、一天一格（寬 40px：手機螢幕只放得下七格 40px；高至少 44px）、這天的事（每一筆都有來源標示） */
 .tp-tabs.two { grid-template-columns: repeat(2, 1fr); }
 .k-date { --k: #E2477F; } .k-remind { --k: #4A7BE8; } .k-todo { --k: #1E9BAE; } .k-plan { --k: #2DB55E; } .k-day { --k: #E5A21F; } .k-listen { --k: #9D7BFF; } .k-diary { --k: #9C7A4E; }
+.tp-clocks { display:flex; align-items:center; gap:8px; width:calc(100% - 24px); min-height:44px; margin:4px 12px; padding:6px 10px; border-radius:13px; background:var(--tp-paper,#fff); color:#30374c; text-align:start; font-size:13px; line-height:1.5 }
+.tp-clocks b { flex:none }
+.tp-clocks span { flex:1; font-size:12px; overflow-wrap:anywhere }
+.tp-clocks i { flex:none; width:30px; height:18px; border-radius:16px; background:#858c9d; display:flex; align-items:center; padding:2px }
+.tp-clocks i::before { content:""; width:14px; height:14px; border-radius:50%; background:white }
+.tp-clocks[aria-checked=true] { background:#e4edfc; color:#274992 }
+.tp-clocks[aria-checked=true] i { justify-content:flex-end; background:#365bb1 }
+.tp-cag .tp-twin,.tp-csch .tp-twin { display:block; margin:4px 0 0; font-size:12px; line-height:1.55; font-weight:600; color:#3156a6; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
 .tp-chead { display: flex; align-items: center; gap: 8px; margin: 10px 12px 0; }
 .tp-chead .tp-tabs { flex: 1; margin: 0; }
 .tp-ctoday { flex: none; min-width: 72px; min-height: 50px; padding: 0 12px; border-radius: 14px; font-size: 13.5px; font-weight: 800; text-align: center; color: #3B62C4; background: #E6E8EF; }
