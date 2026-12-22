@@ -20,16 +20,57 @@ function album() {
   const ready=window.WarmthAlbum?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='album-store.js';s.onload=ok;s.onerror=()=>no(Error('相簿沒有載入'));document.head.append(s);});
   return ready.then(async()=>{await window.WarmthAlbum.all();return window.WarmthAlbum;});
 }
-/** 存進去。收過的不會再放一次；照片放不下就只留文字，回報少了幾張 */
-export async function keep(city,at,people) {
-  const have=new Set(read().trips.map(t=>t.id)),list=people.map(p=>build({city,at,...p})).filter(t=>!have.has(t.id));
+// Serialize the read, asynchronous album writes and final update across
+// same-origin windows. Older web views still serialize calls in this realm.
+let tail=Promise.resolve();
+export async function keep(city,at,people,allowed=()=>true) {
+  const run=()=>save(city,at,people,allowed);
+  if(globalThis.navigator?.locks?.request) return navigator.locks.request('warmth.travel.keep.v1',run);
+  const work=tail.then(run);
+  tail=work.catch(()=>{});
+  return work;
+}
+async function photoKey(trip,index,u){
+  if(!globalThis.crypto?.subtle)return '';
+  const bytes=new TextEncoder().encode(JSON.stringify([trip,index,u]));
+  const hash=await crypto.subtle.digest('SHA-256',bytes);
+  return 'tw_'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function save(city,at,people,allowed) {
+  const check=()=>{if(allowed()!==true)throw Error('profile_changed');};
+  check();
+  const have=new Set(read(true).trips.map(t=>t.id)),list=people.map(p=>build({city,at,...p})).filter(t=>!have.has(t.id));
   if (!list.length) return {added:0,missed:0};
   let missed=0,a=null;
-  for (const t of list) for (const s of t.stops) {
-    const u=s.shot;delete s.shot;if (!u) continue;
-    try {a||=await album();const b=await (await fetch(u)).blob(),p=await a.add(b,{at,kind:['travel'],src:'travel',chars:[{id:t.cid,name:t.name}],place:t.city.zh,name:t.city.zh+'・'+s.place,note:'平行漫遊裡的 3D 畫面'});if (p?.id) s.photo={id:p.id,w3d:true};else missed++;}
-    catch {missed++;}
+  for (const t of list) for (const [index,s] of t.stops.entries()) {
+    const u=s.shot;
+    delete s.shot;
+    if (!u) continue;
+    check();
+    try {
+      if(typeof u!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(u))throw Error('photo');
+      a||=await album();
+      check();
+      const id=await photoKey(t.id,index,u);
+      check();
+      // A previous attempt may already have saved the exact photograph
+      // before running out of local text storage. Never replace that file.
+      let p=id&&a.byId(id);
+      if(!p){
+        const b=await (await fetch(u)).blob();
+        check();
+        p=await a.add(b,{id,at,kind:['travel'],src:'travel',chars:[{id:t.cid,name:t.name}],
+          place:t.city.zh,name:t.city.zh+'・'+s.place,note:'平行漫遊裡的 3D 畫面'},undefined,allowed);
+      }
+      if(p?.id&&!p.priv&&!p.del&&p.src==='travel')s.photo={id:p.id,w3d:true};
+      else missed++;
+    } catch {check();missed++;}
   }
-  change(s=>{const now=new Set(s.trips.map(t=>t.id));s.trips.push(...list.filter(t=>!now.has(t.id)));});
-  return {added:list.length,missed};
+  check();
+  return change(s=>{
+    const now=new Set(s.trips.map(t=>t.id));
+    let added=0;
+    for(const t of list)if(!now.has(t.id)){s.trips.push(t);now.add(t.id);added++;}
+    return {added,missed};
+  });
 }
