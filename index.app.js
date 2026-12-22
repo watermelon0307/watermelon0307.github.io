@@ -49892,6 +49892,14 @@ function ywV1List(e, moved) {
 // from native domain operations to the local inbox. A replay never calls
 // the producer, an external tool, a model, a notification or the wallet.
 const ywCoreHandles=new WeakMap();
+// Match Memory's default retention even if the hall hasn't been
+// reopened yet to write its device-local per-item expiry.
+function ywCoreMemoryExpiry(meta,ref,createdAt) {
+  let value=meta.exp?.[ref];
+  if (!value && meta.defExp && createdAt>(meta.seen||0))value=createdAt+meta.defExp*864e5;
+  if(value==null||value===0)return null;
+  return Number.isSafeInteger(value)&&value>0?value:-1;
+}
 function ywCoreAllowed(e,topic,id,ref,onVisit) {
   if (topic==='agenda.change') return true;
   if (topic==='journey.stamp')return ywWorldTrips(e,ywCoreHandle(e)).visible(id,ref);
@@ -49902,10 +49910,12 @@ function ywCoreAllowed(e,topic,id,ref,onVisit) {
   if (!ch || ch.data.sandbox || ywBlkOn(e,ch)) return false;
   if (topic==='memory.change') {
     const prefs=ywMP(e,id);
-    if (!prefs.longTerm || ywMemLocal(id)?.locks?.[ref])return false;
-    const row=e.db.get(`SELECT kind FROM memories WHERE character_id=? AND id=? AND superseded_by IS NULL
+    const local=ywMemLocal(id);
+    if (!prefs.longTerm || local.locks?.[ref])return false;
+    const row=e.db.get(`SELECT kind,created_at FROM memories WHERE character_id=? AND id=? AND superseded_by IS NULL
       AND retracted_at IS NULL AND COALESCE(state,'')<>'待你同意' ${e.db.memorySourceFilter}`,id,ref);
-    return !!row && (row.kind!=='preference' || prefs.prefs);
+    const expiry=row&&ywCoreMemoryExpiry(local,ref,row.created_at);
+    return !!row && (expiry===null || expiry>Date.now()) && Of(row.kind) && (row.kind!=='preference' || prefs.prefs);
   }
   if (ywSoulPermission(e,ch)!=='running' || pi(ch) && !QS('schedule',bg(e,ch,true,false).stage,true)) return false;
   if (topic==='life.day') return true;
@@ -49953,6 +49963,63 @@ function ywCoreVisitTicket(e,h,id,body) {
   issued.set(token,{id,revision,stamp,now,wall});
   return {token};
 }
+// Private, short-lived navigation from the receipt to a single current
+// correction. Only the original row owns the text. Recheck source consent,
+// event version, device lock, role incarnation and file lease at each step.
+function ywCoreMemoryReview(e,h,id,b,signal) {
+  const fail=status=>{throw Object.assign(new Error('unavailable'),{status});};
+  const current=()=>!signal?.aborted && h.current() && !globalThis.document?.hidden &&
+    globalThis.YWIdn?.isCurrent?.()!==false;
+  if(!current())return fail(409);
+  const wall=Date.now(), now=e.now().getTime(), issued=h.memoryReceipts??=new Map();
+  for(const [key,r] of issued) {
+    if(wall<r.wall || wall>=r.until || now<r.now || now-r.now>=r.until-r.wall)issued.delete(key);
+  }
+  let old, revision;
+  const op=id===null?b.op:'read';
+  if(id===null){
+    if(Object.keys(b).length!==2 || typeof b.token!=='string' ||
+        !['check','edit','take','resolve','discard'].includes(op))return fail(400);
+    if(op==='discard'){issued.delete(b.token);return {ok:true};}
+    old=issued.get(b.token);
+    if(!old)return fail(409);
+    if(op!=='check')issued.delete(b.token);
+    const stage=op==='take'?'handoff':op==='resolve'?'destination':'preview';
+    if(old.stage!==stage)return fail(409);
+    ({id,revision}=old);
+  }else{
+    if(Object.keys(b).length!==1 || !Number.isSafeInteger(id) || id<1 ||
+        !Number.isSafeInteger(b.revision) || b.revision<1)return fail(400);
+    revision=b.revision;
+  }
+  const {actor,ref,createdAt}=h.events.memory(id,revision);
+  const role=zA(e.db,actor);
+  const m=e.db.get(`SELECT kind,content,created_at,state,importance,pinned,resolved_at
+    FROM memories WHERE character_id=? AND id=? AND source='user' AND created_at<=?
+    AND superseded_by IS NULL AND retracted_at IS NULL AND COALESCE(state,'')<>'待你同意'
+    ${e.db.memorySourceFilter}`,actor,ref,createdAt);
+  if(!m||!role||role.kind==='npc'||!Number.isSafeInteger(role.createdAt)||role.createdAt>m.created_at||
+     !Of(m.kind)||typeof m.content!=='string'||!m.content.trim()||m.content.length>500||!current())return fail(404);
+  const expiry=ywCoreMemoryExpiry(ywMemLocal(actor),ref,m.created_at);
+  if(expiry!==null && expiry<=Date.now())return fail(404);
+  const stamp=Lo.createHash('sha256').update(JSON.stringify(
+    [actor,role.createdAt,role.name,ref,m.content,m.state,m.kind,m.importance,m.pinned,m.resolved_at,m.created_at,expiry]
+  )).digest('hex');
+  if(old && old.stamp!==stamp){issued.delete(b.token);return fail(409);}
+  const issue=(stage,life)=>{
+    const token=Lo.randomBytes(20).toString('hex');
+    const until=Math.min(wall+life,expiry||Infinity,old?.until||Infinity);
+    if(until<=wall)return fail(409);
+    while(issued.size>=16)issued.delete(issued.keys().next().value);
+    issued.set(token,{stage,id,revision,now,wall,until,stamp});
+    return {token,until};
+  };
+  if(op==='read')return {...issue('preview',120000),content:m.content,at:m.created_at,expiry,label:role.name.slice(0,48)};
+  if(op==='check')return {current:true};
+  if(op==='edit')return issue('handoff',30000);
+  if(op==='take')return {...issue('destination',30000),actor};
+  return {actor,id:ref,content:m.content,state:m.state||'',kind:m.kind,importance:m.importance,createdAt:m.created_at};
+}
 function ywCoreHandle(e) {
   const api=globalThis.YWCoreEvents;
   if (!api || !e?.db || !ywBurstCurrent(e) || gF || ywRestoreTransaction) return null;
@@ -49967,7 +50034,7 @@ function ywCoreHandle(e) {
     allowed:(t,id,ref,onVisit)=>ywCoreAllowed(source,t,id,ref,onVisit),
     name:id=>zA(e.db,id)?.name,
     changed:privateChange=>{
-      if(privateChange && h){h.visits.clear();h.preview=null;}
+      if(privateChange && h){h.visits.clear();h.preview=null;h.memoryReceipts?.clear();}
       refresh(privateChange?'core:privacy':'core:changes');
     },
     delivered:ev=>source.bus.publish({type:'core',topic:ev.topic,receipt:ev.id})
@@ -50639,6 +50706,14 @@ function ywCoreApp(e) {
     return h.events.list({source:c.req.query('source')||null,before:before?Number(before):null});
   }));
   api.get('/api/core/events/:id',run((c,h)=>({log:h.events.history(Number(c.req.param('id')))})));
+  api.post('/api/core/events/:id/memory',run((c,h,b)=>{
+    c.header('Cache-Control','private, no-store');
+    return ywCoreMemoryReview(A,h,Number(c.req.param('id')),b,c.req.raw.signal);
+  }));
+  api.post('/api/core/sources/memory',run((c,h,b)=>{
+    c.header('Cache-Control','private, no-store');
+    return ywCoreMemoryReview(A,h,null,b,c.req.raw.signal);
+  }));
   api.post('/api/core/events/:id/source',run((c,h,b)=>{
     c.header('Cache-Control','no-store');
     return ywCoreVisitTicket(A,h,Number(c.req.param('id')),b);

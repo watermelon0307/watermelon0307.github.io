@@ -263,6 +263,14 @@
       if(r.revision!==revision)throw problem(409,'revision');
       return {topic:r.topic,actor:r.actor,ref:r.ref};
     }
+    // This projection is for the in-process memory adapter only. It is
+    // never part of a list, audit, workspace receipt or delivery payload.
+    function memory(id,revision) {
+      const r=visible(id);
+      if(r.topic!=='memory.change'||r.status==='cancelled')throw problem(404,'unavailable');
+      if(r.revision!==revision)throw problem(409,'revision');
+      return {actor:r.actor,ref:r.ref,createdAt:r.created_at};
+    }
     function history(id){
       visible(id);
       return db.all('SELECT at,op,revision FROM core_audit WHERE event_id=? ORDER BY revision',id);
@@ -273,7 +281,7 @@
       db.tx(()=>forget('actor=?',actor));
       wake(true);
     }
-    return Object.freeze({post,drain,list,latest,history,configure,dispatch,revoke,visit,focus});
+    return Object.freeze({post,drain,list,latest,history,configure,dispatch,revoke,visit,focus,memory});
   }
   const api=Object.freeze({open,topics,sources});
   if (typeof module==='object' && module.exports)module.exports=api;
