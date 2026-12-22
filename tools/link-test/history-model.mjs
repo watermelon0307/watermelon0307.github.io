@@ -74,6 +74,8 @@ const topicPrompts=word=>{
 // addressee. Only the focus and form of address are known to be theirs.
 const nameMode=process.argv.includes('--names')
 const mixed=process.argv.includes('--mixed')
+const inviterMode=process.argv.includes('--inviter')
+assert(!inviterMode||!mixed&&!topicMode&&!nameMode,'use one benchmark at a time')
 assert(!mixed||!topicMode&&!nameMode,'use one benchmark at a time')
 const nameSource=()=>[
   ...tasks.slice(0,10).map((task,i)=>({actor:i%2?'小文（帶你來的人）':'小文（成員3）（其他成員）',
@@ -103,6 +105,39 @@ function paired(word){
     target:last.actor,message:last.text,after:'',quote:'',crisis:'',history})
   assert(prompt.pr.includes(place)&&prompt.pr.includes(question))
   return {...prompt,rows,place}
+}
+// Only the inviter varies, never infer an identity from a quoted name.
+// This benchmark is in memory. The same model answers both variants.
+const invites=[
+  ['小麥','阿澄，是誰帶你進群的？',false,false],
+  ['春生','阿澄，我是你的主人嗎？',false,true],
+  ['小竹','阿澄，群主是你的邀請人嗎？',true,false],
+]
+function invitationPrompts(word){
+  const [mine,message,host,owner]=invites.find(a=>a[0]===word)
+  const target=owner?mine+'（帶你來的人）':host?'小文（其他成員）':'小夏（群主）'
+  const rows=nameSource().slice(0,-1).map(x=>({...x,
+    actor:x.actor.includes('帶你')?mine+'（帶你來的人）':'小文（其他成員）'}))
+  const last={text:message,actor:target}
+  rows.push(last)
+  const speaker={self:'阿澄',mine,persona:'喜歡摺紙船的手作社美術組員，口吻簡短。',
+    book:'',nickname:'',away:host,minor:true,
+    focus:'這次的對象是「'+target+'」，'+(owner?'邀請人。':'其他真人。初識，別叫對方主人。'),
+    voices:'本群語氣：用繁體中文。'+(host?'你的邀請人也是群主。':''),others:[],
+    run:0,target,message,crisis:'',quote:'',after:''}
+  function make(focused){
+    const {history,invitation}=ywLinkHistory(rows,{target:last,anchors:[last],crisis:false,
+      directName:{self:speaker.self,nickname:'',text:message,inviter:focused?{name:mine,host,owner}:undefined},
+      quote:()=>undefined,speech:x=>x.actor+'：'+x.text,same:()=>false,ours:()=>false})
+    assert.equal(!!invitation,focused)
+    return {...ywLinkTurn({...speaker,history,invitation}),rows,owner}
+  }
+  const full=make(false),clipped=make(true)
+  for(const prompt of [full,clipped])for(const part of [word,speaker.persona,message,speaker.focus,'在場有未成年人'])
+    assert((prompt.sys+prompt.pr).includes(part))
+  assert.match(full.pr,/社團輪值/)
+  assert.doesNotMatch(clipped.pr,/社團輪值/)
+  return {full,clipped}
 }
 function namePrompts(word){
   const rows=nameSource(),last=rows.at(-1)
@@ -143,8 +178,8 @@ try{
         onToken:tokens=>{if(tokens.length)first??=Math.round(performance.now()-start);}});
       const total=Math.round(performance.now()-start);
       const input=seq.tokenMeter.usedInputTokens,output=seq.tokenMeter.usedOutputTokens;
-      const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏']),false,
-        topicMode?[]:(mixed?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
+      const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏',...(inviterMode?[word]:[])]),!!prompt.owner,
+        topicMode?[]:(inviterMode||mixed?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
         {...prompt.address,otherNames:mixed||nameMode?['文姐','文仔']:['文姐','阿文']});
       assert.ok(input>0&&output>0&&first>0&&input+output<ctx.contextSize,
         JSON.stringify({input,output,first,window:ctx.contextSize}));
@@ -159,12 +194,12 @@ try{
       results.push(result);
     }finally{await ctx.dispose();}
   }
-  // Same prompt except for the selected history or book. Fresh contexts keep
+  // Only change the selected history, question focus or book. Fresh contexts keep
   // a prefix cache from favoring the second variant of a pair.
-  const words=mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
+  const words=inviterMode?invites.map(x=>x[0]):mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
   for(const [i,word] of words.entries()){
     if(mixed){await run(paired(word),'mixed',word);continue}
-    const p=nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
+    const p=inviterMode?invitationPrompts(word):nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
     for(const arm of i%2?['clipped','full']:['full','clipped'])await run(p[arm],arm,word);
     assert.ok(results.find(x=>x.word===word&&x.arm==='clipped').input<
       results.find(x=>x.word===word&&x.arm==='full').input);
