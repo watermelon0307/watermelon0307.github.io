@@ -284,9 +284,9 @@
 
   /* ---------- 匯入 ---------- */
   function pickFiles(){const inp=document.createElement("input");inp.type="file";inp.accept="audio/*,.lrc";inp.multiple=true;inp.onchange=()=>importFiles([...inp.files]);inp.click();}
-  async function importFiles(files){const audios=files.filter(f=>f.type.startsWith("audio/")||/\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name));const lrcs=files.filter(f=>/\.lrc$/i.test(f.name));if(!audios.length)return toast("請選擇音檔，也可以一起選 .lrc 歌詞",true);toast(`正在匯入 ${audios.length} 首…`);let n=0;
+  async function importFiles(files){const audios=files.filter(f=>f.type.startsWith("audio/")||/\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name));const lrcs=files.filter(f=>/\.lrc$/i.test(f.name));if(!audios.length){toast("請選擇音檔，也可以一起選 .lrc 歌詞",true);return {n:0,message:"請選擇音檔，也可以一起選 .lrc 歌詞"};}toast(`正在匯入 ${audios.length} 首…`);let n=0;
     for(const f of audios){try{const base=f.name.replace(/\.[^.]+$/,"");let name=base,artist="本機音樂";const parts=base.split(" - ");if(parts.length>=2){artist=parts.shift().trim();name=parts.join(" - ").trim();}const lrc=lrcs.find(l=>l.name.replace(/\.lrc$/i,"")===base);const lyricsText=lrc?await lrc.text():"";await idbPut({id:"tr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,artist,source:"local",blob:f,lyricsText,createdAt:Date.now()+n});n++;}catch(e){console.warn(e);}}
-    await refreshTracks();toast(`已匯入 ${n} 首，音檔只保存在這台裝置`);
+    await refreshTracks();const miss=audios.length-n,message=n?`已匯入 ${n} 首，音檔只保存在這台裝置`+(miss?`；${miss} 首沒有存進去（空間不夠或檔案讀不到）`:""):"沒有存進去：這台裝置的空間不夠，或檔案讀不到";toast(message,!n);return {n,message};
   }
   function parseShare(text,source){const tracks=[];String(text).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>{let name="",artist="未知歌手";let m=line.match(/分享(.+?)的(?:单曲|單曲)《([^》]+)》/)||line.match(/《([^》]+)》/);if(m){if(m[2]){artist=m[1].trim();name=m[2].trim();}else{name=m[1].trim();artist=line.split("《")[0].replace(/^分享/,"").trim()||"未知歌手";}}else if(line.includes(" - ")){const p=line.split(" - ");artist=p.shift().trim();name=p.join(" - ").trim();}else if(line.includes("-")){const p=line.split("-");artist=p.shift().trim();name=p.join("-").trim();}else if(/^https?:\/\//.test(line)){return;}else{name=line.replace(/分享.*?(单曲|單曲)/,"").trim();}if(name)tracks.push({name:name.slice(0,100),artist:artist.slice(0,80),source});});return tracks;}
   async function importShare(){const text=$("#ywmShareText")?.value.trim();const found=parseShare(text,S.importSource);if(!found.length)return toast("沒有讀到歌曲，請貼上分享文字或「歌手 - 歌名」",true);for(let i=0;i<found.length;i++)await idbPut(Object.assign(found[i],{id:"tr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i,lyricsText:"",createdAt:Date.now()+i}));S.importing=false;await refreshTracks();toast(`已匯入 ${found.length} 首歌曲資訊；播放時會尋找公開試聽`);}
@@ -359,8 +359,9 @@
     get open(){return S.open},get playing(){return S.playing},get current(){return currentTrack()},get ownerId(){return ownerId},
     get tracks(){return S.tracks.map(track=>({...track}))},
     // TA 唱的歌存進私人歌單（yw-sing.js 呼叫）
-    saveSongTrack:async(o)=>{const now=Date.now();const t={id:"tr_sg_"+now.toString(36)+Math.random().toString(36).slice(2,6),name:String(o.name||"TA 唱的歌").slice(0,40),artist:String(o.artist||"TA"),source:"sing",blob:o.blob,lyricsText:o.lyricsText||"",duration:o.duration||0,characterId:o.characterId||"",favorite:true,createdAt:now};await idbPut(t);await refreshTracks();return t;},
-    audioEl:audio,playTrack,refreshTracks,toggleFavorite,currentChatId:()=>chatId(),back:backToChat,openPanel:(tab,opts)=>open(tab,opts),openVoiceSettings:(hash)=>goVoiceSettings(hash||""),
+    saveSongTrack:async(o)=>{const now=Date.now();const t={id:"tr_sg_"+now.toString(36)+Math.random().toString(36).slice(2,6),name:String(o.name||"TA 唱的歌").slice(0,40),artist:String(o.artist||"TA"),source:o.source==="piano"?"piano":"sing",blob:o.blob,lyricsText:o.lyricsText||"",duration:o.duration||0,characterId:o.characterId||"",favorite:true,createdAt:now};await idbPut(t);await refreshTracks();return t;},
+    audioEl:audio,playTrack,refreshTracks,toggleFavorite,importFiles,   // importFiles：音樂 App 的「本機」分頁（os/music-local.js）選檔後交過來存
+    currentChatId:()=>chatId(),back:backToChat,openPanel:(tab,opts)=>open(tab,opts),openVoiceSettings:(hash)=>goVoiceSettings(hash||""),
     readOutputSpectrum:()=>{if(!analyser||!freqData)return null;analyser.getByteFrequencyData(freqData);return new Uint8Array(freqData);}
   };
   document.addEventListener("yowen:authenticated",event=>activateAccount(event.detail?.id).catch(error=>toast(error.message,true)));

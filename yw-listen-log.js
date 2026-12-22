@@ -12,7 +12,7 @@
 
    畫面（iframe）用的介面：
      YWListenLog.map({ 代號: 角色 id })    聊天室、音樂頁載入角色後告訴這裡「代號 → 角色」（一起聽的狀態只存代號）
-     YWListenLog.song(歌名, 歌手)          音樂頁自己在放的歌（外殼的播放器看不到的那種）
+     YWListenLog.song(歌名, 歌手, 聽感)    音樂頁自己在放的歌（外殼的播放器看不到的那種）
      YWListenLog.solo(歌名, 歌手)          沒有一起聽、自己在聽的歌：換了一首就告訴正在聊天的 TA（/api/listen/swap）
      YWListenLog.chat([{ k: 'me'|'them', t }])  一起聽房間裡的對話（最後幾句，聽完一起寫進記憶） */
 (() => {
@@ -36,13 +36,18 @@
   }
 
   let nowSent = "";
-  function addSong(s, title, artist) {
+  let feelNow = "";
+  function addSong(s, title, artist, feel) {
     title = clip(title, 80); artist = clip(artist, 60);
     if (!title) return false;
     if (s.songs.indexOf(title) < 0) s.songs = s.songs.concat([title]).slice(-30);
     s.last = { title, artist };
     write(SESS, s);
-    if (nowSent !== s.cid + ":" + title) { nowSent = s.cid + ":" + title; post("/api/listen/now", { characterId: s.cid, song: { title, artist } }); }
+    // 音樂頁在這台裝置上量出來的節奏、響度（os/music-feel.js）；量好得比較晚就補送一次，你中途關掉就送一次空的把它收回
+    // 外殼自己看到的歌不帶這一項（undefined）：同一首沿用原來的，不清掉
+    const same = nowSent === s.cid + ":" + title;
+    feel = feel === undefined ? (same ? feelNow : "") : clip(feel, 200);
+    if (!same || feel !== feelNow) { nowSent = s.cid + ":" + title; feelNow = feel; post("/api/listen/now", { characterId: s.cid, song: { title, artist, feel } }); }
     return true;
   }
   /** 一段結束：送出去、清掉（先清再送：兩個分頁同時結束也只會送一次） */
@@ -114,7 +119,7 @@
       write(CIDS, m);
       setTimeout(tick, 50);
     },
-    song(title, artist) { const s = session(); return s ? addSong(s, title, artist) : false; },
+    song(title, artist, feel) { const s = session(); return s ? addSong(s, title, artist, feel) : false; },
     /** 音樂頁自己在放的歌（沒有一起聽的時候）：換歌時告訴正在聊天的 TA */
     solo(title, artist) { return session() ? false : soloSong(title, artist); },
     chat(list) {

@@ -11,7 +11,7 @@
     ['social', '聊天與社交', ['chat', 'moments', 'mail', 'sms', 'forum', 'world', 'couple', 'buddy']],
     ['life', '生活', ['me', 'mood', 'cycle', 'diary', 'notes', 'clock', 'ledger', 'wallet', 'store', 'closet', 'weather', 'academy', 'timelab', 'workspace', 'widgets', 'knowledge']],
     ['world', '世界與遊戲', ['worldbook', 'atlas', 'manor', 'neon', 'map', 'travel', 'wander', 'space', 'roundtable', 'debate', 'werewolf', 'boardclub', 'cardclub', 'drawparty', 'hop', 'play', 'casebook', 'voyage', 'isles', 'tycoon', 'gamecreator', 'scripts', 'mystery']],
-    ['create', '創作與回憶', ['photos', 'camera', 'music', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream', 'quill', 'festival']],
+    ['create', '創作與回憶', ['photos', 'camera', 'music', 'nocturne', 'paint', 'gallery', 'memory', 'theater', 'anima', 'dream', 'quill', 'festival']],
     ['system', '系統', ['settings', 'connect', 'agent', 'developer']]
   ];
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

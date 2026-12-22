@@ -8,7 +8,7 @@ ncm_web 雲端唯讀版（給餘溫網站的「雲端音樂」公開播放器用
 和本機版 server.py 的差別
   - 聽 0.0.0.0:$PORT，放在雲端平台（Render、Zeabur、Railway、自己的主機＋Docker）後面
   - 接口：/api/health、/api/status、/api/search、/api/playurl、/api/lyric、/api/pal（封面取色）、
-    /api/discover（網友歌單附頭像、精品歌單、排行榜）、/api/radar（雷達歌單）、/api/heart（心動模式）、/api/comments，
+    /api/discover（網友歌單附頭像、精品歌單、排行榜）、/api/radar（雷達歌單）、/api/heart（心動模式）、/api/fm（私人 FM）、/api/me（名片的等級與聽歌數）、/api/comments（hot／new／rec），
     以及各自登入用的 /api/unikey、/api/check（掃碼）、/api/cookie（貼 Cookie 備援）
     沒有遙控、目前播放——這些只在本機版
   - 只回應白名單網站（NCM_ALLOW_ORIGINS）的跨來源請求；每個 IP、整台各有頻率上限；相同查詢短暫快取
@@ -516,11 +516,20 @@ def _heart(q):
     return S.api_heart({"id": sid if sid.isdigit() and len(sid) <= 14 else ""})
 
 
+def _fm(_q):
+    """私人 FM：每次都不一樣，不快取。"""
+    return _need_login() or S.api_fm({})
+
+
+def _me(_q):
+    return _need_login() or S.api_me({})
+
+
 def _comments(q):
     sid = str(q.get("id", "")).strip()
     if not sid.isdigit() or len(sid) > 14:
         return {"comments": [], "error": "id 不正確"}
-    sort = "new" if q.get("sort") == "new" else "hot"
+    sort = q.get("sort") if q.get("sort") in ("new", "rec") else "hot"
     offset = max(0, min(int(q.get("offset", 0) or 0), 2000))
     return _cached("/api/comments", "%s|%s|%d" % (sid, sort, offset), lambda: S.api_comments({"id": sid, "sort": sort, "offset": offset, "limit": 20}))
 
@@ -541,10 +550,12 @@ ROUTES = {
     "/api/discover": _discover,
     "/api/radar": _radar,
     "/api/heart": _heart,
+    "/api/fm": _fm,
+    "/api/me": _me,
     "/api/comments": _comments,
 }
 # 伺服器版本：打開 /health 就知道 Render 上跑的是不是最新的（2026.12.03＝有掃碼登入、逐字歌詞、封面取色）
-REV = "2026.12.03f"
+REV = "2026.12.23a"
 OPEN_PATHS = ("/api/health", "/health", "/")   # 不用白名單來源也能看（平台的健康檢查、自己用瀏覽器確認）
 
 

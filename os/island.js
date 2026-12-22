@@ -28,6 +28,8 @@
   const writeObj = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); } catch { /* 存不了就只影響這次 */ } };
   const enabled = () => readObj(FX_KEY).island !== false;
   const srcOn = (k) => readObj(SRC_KEY)[k] !== false;
+  // 離開音樂後的顯示方式選了「小唱機」或「歌名膠囊」（os/music-mini.js）：靈動島就不再重複顯示正在播放
+  const musicHere = () => srcOn("music") && (!window.WarmthMini || window.WarmthMini.mode() === "island");
   const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("warmth.lowpower") === "1"; } catch { return false; } };
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const fmt = (sec) => { const t = Math.max(0, Math.floor(sec)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(s).padStart(2, "0"); };
@@ -167,7 +169,7 @@
     const O = OS(), cur2 = O ? O.current : "";
     const list = [];
     for (const a of acts.values()) {
-      if (a.kind === "music" && (!srcOn("music") || (O && O.music && O.music.state.open))) continue;
+      if (a.kind === "music" && (!musicHere() || (O && O.music && O.music.state.open))) continue;
       if (a.kind === "timer" && (!srcOn("timer") || cur2 === "Clock")) continue;
       if (a.kind === "call" && !srcOn("call")) continue;
       if (a.kind === "media") continue;   // 小燈另外畫
@@ -915,6 +917,7 @@
         if (!b) return;
         const x = b.getAttribute("data-x");
         if (x === "close") closeSettings();
+        else if (x === "mini") { closeSettings(); window.WarmthMini.settings(); }
         else if (x === "test") { closeSettings(); setTimeout(() => pushAlert({ kind: "note", text: "靈動島運作正常", ttl: 2600 }), 380); }
       });
       panel.addEventListener("change", (e) => {
@@ -962,6 +965,7 @@
     panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效、靈動島與開場</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
       `<h3>靈動島</h3><div class="fxp-group"><label class="fxp-row"><span><b>顯示靈動島</b><small>在頂端顯示來電、正在播放、計時器與提醒</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="island"${on ? " checked" : ""} aria-label="顯示靈動島"></label></div>` +
       `<h3>要顯示的內容</h3><div class="fxp-group">${rows}</div>` +
+      (window.WarmthMini ? `<button type="button" class="fxp-test" data-x="mini">離開音樂後的顯示方式：${window.WarmthMini.MODES.find((m) => m.id === window.WarmthMini.mode()).name}</button>` : "") +
       `<h3>介面效果</h3><div class="fxp-group">` + FX_TOGGLES.map(([k, t, d]) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${fxOn(k) ? " checked" : ""} aria-label="${t}"></label>`).join("") + `</div>` +
       homeRows() +
       `<p class="fxp-note"><b>點一下</b>打開對應的 App；有好幾個活動時，<b>點旁邊的小圓</b>切換；<b>長按</b>展開細節與控制；<b>往上滑</b>收合；<b>往下滑</b>打開通知中心。最多同時顯示 3 個活動。</p>` +
@@ -1084,7 +1088,7 @@
     /** 來電由靈動島負責（開著、來電來源也開著） */
     handlesCalls: () => enabled() && srcOn("call") && started,
     /** 正在播放由靈動島顯示（左下角的播放膠囊就不重複出現） */
-    showsMusic: () => enabled() && srcOn("music") && started,
+    showsMusic: () => enabled() && musicHere() && started,
     wrapMedia,
     timer: {
       sync: timerSync,

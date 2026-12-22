@@ -170,6 +170,12 @@ async function openChatWith(p, name) {
   return { mf, k };
 }
 
+// 送出後聊天開在書頁旁邊（os/read-side.js），不跳走；按「聊天室」才過去
+async function beside(fr, where) {
+  await fr.waitForSelector('#rd.talk .rs-side .rs-seg', { timeout: 15000 });
+  ok(await fr.evaluate(() => { const b = document.querySelector('.rd-body').getBoundingClientRect(); return b.height > 150 && b.width > 200; }), where + '：聊天開在書頁旁邊，沒有跳走');
+  await fr.click('[data-rs="full"]');
+}
 async function phone() {
   console.log('\n手機 390×844');
   const { ctx, p, errs } = await open(390, 844);
@@ -217,6 +223,7 @@ async function phone() {
   await shot(p, 'phone-ask-mock');
   let t0 = Date.now();
   await fr.click('#rd-sheet [data-r="go"]');
+  await beside(fr, '沒有模型');
   const openedMock = await until(async () => (await mainWho(p)) === cx, '「記進聊天」打開小雪的聊天室');
   ok(openedMock, '沒有模型：打開的是小雪的聊天室');
   let list = await until(async () => { const l = await msgs(p, cx); return l.some((m) => m.kind === 'action' && m.content.includes(q)) ? l : null; }, '聊天裡有這一段');
@@ -255,6 +262,7 @@ async function phone() {
   await shot(p, 'phone-ask-ai');
   t0 = Date.now(); LLM.calls.length = 0;
   await fr.click('#rd-sheet [data-r="go"]');
+  await beside(fr, '有模型');
   ok(await until(async () => (await mainWho(p)) === cx, '「帶去聊天」打開小雪的聊天室'), '有模型：打開的是小雪的聊天室');
   list = await until(async () => { const l = await msgs(p, cx); return npcAfter(l, t0).length ? l : null; }, 'TA 回了（read_start）', 20000);
   const startMsg = list && list.find((m) => m.kind === 'action' && m.createdAt >= t0 && m.content.includes(q2));
@@ -278,6 +286,7 @@ async function phone() {
   await fr.fill('#rd-say', '你覺得貓為什麼睡著了？');
   t0 = Date.now(); LLM.calls.length = 0;
   await fr.click('#rd-sheet [data-r="go"]');
+  await beside(fr, '第二次');
   ok(await until(async () => (await mainWho(p)) === cx, '聊天室從阿樹換到小雪'), '聊天室已經開著：換到小雪那裡（不是停在阿樹）');
   list = await until(async () => { const l = await msgs(p, cx); return npcAfter(l, t0).some((m) => m.content === REPLY.say) ? l : null; }, 'TA 回了你說的話', 20000);
   if (list) {
@@ -342,6 +351,7 @@ async function phone() {
 
   // ---- 8 書架加一本書、換角色、不選了 ----
   fr = await page(p, 'Read.html');
+  if (await fr.$('#rd.talk')) { await fr.click('[data-rs="shut"]'); await sleep(200); ok(!!(await fr.isVisible('#rd-strip')), '收起聊天：陪讀列回來了'); }
   await fr.click('#rd-books'); await fr.waitForSelector('#rd-sheet.on [data-add]');
   await fr.click('#rd-sheet [data-add]'); await sleep(200);
   await fr.fill('#rd-nt', '我的小書'); await fr.fill('#rd-nx', '第一段。\n第二段。');
@@ -383,6 +393,7 @@ async function pad() {
   await shot(p, 'pad-ask');
   const t0 = Date.now();
   await fr.click('#rd-sheet [data-r="go"]');
+  await beside(fr, 'iPad');
   ok(await until(async () => (await mainWho(p)) === cx, 'iPad：打開小雪的聊天室'), 'iPad：打開小雪的聊天室');
   await until(async () => npcAfter(await msgs(p, cx), t0).some((m) => m.content === REPLY.start), 'iPad：TA 回了', 20000);
   const mf = await waitFrame(p, 'Main.dc.html');

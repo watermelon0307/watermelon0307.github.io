@@ -1,5 +1,6 @@
 /* 音樂平台清單（WARMTH OS · 音樂，os/music-src.js；window.WarmthMusicSrc，由 adapters.js 的網易雲卡片載入）
    音樂頁上方的平台切換照這份清單畫。每個平台寫清楚：
+   - 本機（local）：這台裝置匯入的音檔、TA 唱的歌、TA 寫的琴曲，以及餘溫自己的紅心與歌單
    - ready：有沒有搜尋與播放介面；Spotify 另外在 music-spotify.js 檢查裝置端的 MCP 設定
    - why：不能的話，原因（照實寫，畫面上直接給玩家看）
    - parse(text)：把玩家貼上的分享文字讀成 [{ title, artist }]（找同一首歌用）
@@ -43,6 +44,7 @@
   function set(id) { if (!get(id)) return; try { localStorage.setItem(KEY, id); } catch (e) { /* 存不了就只在這次有效 */ } }
 
   register({ id: 'netease', order: 1, name: '網易雲音樂', short: '網易雲', ready: true, parse: parseShare });
+  register({ id: 'local', order: 1.5, name: '本機', short: '本機', ready: true });   // 這台裝置的音檔與餘溫自己的收藏（os/music-local.js）
   register({ id: 'spotify', order: 2, name: 'Spotify', short: 'Spotify', ready: true });
   register({
     id: 'qq', order: 3, name: 'QQ 音樂', short: 'QQ 音樂', ready: false, parse: parseShare,

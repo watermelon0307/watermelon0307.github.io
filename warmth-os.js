@@ -24,7 +24,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -71,6 +71,7 @@
   NAMES.Schedule = "TA 的一天";   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
   NAMES.Theater = "小劇場";   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
   NAMES.TaPhone = "TA 的手機";   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
+  NAMES.Nocturne = "琴譜";   // 琴譜（os/Nocturne.html）：TA 寫的鋼琴小品；譜與琴聲 os/nocturne.js、五線譜 os/nocturne-staff.js，收藏在 localStorage 的 warmth.nocturnes.v1
   NAMES.LifeFile = "生命檔案";   // 角色生命檔案（os/LifeFile.html）：人生故事、成長、經歷、興趣與目標、夢；從聊天室資料卡、角色搜尋、記憶館進來；後端 GET /api/characters/:id/life（只讀）
   NAMES.Alts = "TA 的小號";   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
   NAMES.AppLab = "APP 工坊"; NAMES.MyApp = "我的 App";   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
@@ -3596,7 +3597,7 @@
       if (carry && !carry.remote) carryStop();
       carry = { remote: info.remote, together: String(info.together || "").slice(0, 40), page: info.page || "Music.dc.html", duration: Number(info.duration) || 0 };
       state = { song: songOf(info.song || {}), at: Number(info.at) || 0, duration: carry.duration, playing: info.playing !== false };
-      caps = ["toggle"];
+      caps = ["toggle", "next", "prev"].filter((c) => typeof info.remote[c] === "function");
       build(); emit();
       return true;
     }
@@ -3608,9 +3609,9 @@
       emit();
     }
     function carryStart(info) {
-      if (carry?.radio && info && (typeof info.remote?.toggle === "function" || /^https?:\/\//.test(info.src))) stopRadio();
+      if (carry?.radio && info && (typeof info.remote?.toggle === "function" || /^(https?:\/\/|blob:)/.test(info.src))) stopRadio();
       if (info && info.remote && typeof info.remote.toggle === "function") return carryRemote(info);
-      if (!info || typeof info.src !== "string" || !/^https?:\/\//.test(info.src)) return false;
+      if (!info || typeof info.src !== "string" || !/^(https?:\/\/|blob:)/.test(info.src)) return false;   // blob：「本機」的歌（os/music-local.js 在這一層建立的位址，頁面關掉也還在）
       if (frame2) return false;   // 自己的雲端播放器正在用：不搶
       const a = carryEl();
       const so = info.song || {};
@@ -3625,7 +3626,7 @@
         const p = a.play();
         const me = carry;
         // 沒點擊過、iPhone 不讓外殼開始播：把歌還給原本的頁面（它留在背景還能自己播），不要整個靜音
-        if (p && p.then) p.then(() => { carryOk = true; }, () => { if (carry !== me) return; if (typeof info.fail === "function") { carryStop(); try { info.fail(); } catch { /* 略過 */ } } else { state = { ...state, playing: false }; emit(); } });
+        if (p && p.then) p.then(() => { carryOk = true; }, (error) => { if (carry !== me) return; if (typeof info.fail === "function") { carryStop(); try { info.fail(error); } catch { /* 略過 */ } } else { state = { ...state, playing: false }; emit(); } });
       } catch { carry = null; return false; }
       build();
       emit();
@@ -3737,7 +3738,7 @@
 #wos-mpill[hidden]{display:none}
 #wos-mstop{position:fixed;z-index:10011;left:220px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);width:44px;height:44px;padding:0;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--wk-ink);background:var(--wk-glass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--wk-edge),var(--wk-float-shadow);cursor:pointer}
 #wos-mstop[hidden]{display:none}
-#wos-mpill img,#wos-mpill .cv{width:40px;height:40px;border-radius:20px;object-fit:cover;flex:none;background:var(--wk-surface-2)}
+#wos-mpill .cv{display:grid;place-items:center;color:var(--wk-ink-2)}#wos-mpill img,#wos-mpill .cv{width:40px;height:40px;border-radius:20px;object-fit:cover;flex:none;background:var(--wk-surface-2)}
 #wos-mpill.pl img{animation:wosspin 9s linear infinite}
 @keyframes wosspin{to{transform:rotate(360deg)}}
 #wos-mpill span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
@@ -3763,6 +3764,7 @@
       mpill.hidden = true;
       mpill.addEventListener("click", () => show());
       document.body.appendChild(mpill);
+      pillPut = window.WarmthMini?.dragPill(mpill, positionStop) || null;
       const stop = document.createElement("button");
       stop.id = "wos-mstop"; stop.type = "button"; stop.hidden = true;
       stop.setAttribute("aria-label", "停止播放");
@@ -3771,23 +3773,25 @@
       document.body.appendChild(stop);
     }
     // timeupdate 只改變進度，不應重建封面、重啟旋轉動畫或觸發版面測量。
-    let lastPill = "", positionFrame = 0;
+    let lastPill = "", positionFrame = 0, pillPut = null;
     function positionStop() {
       if (positionFrame || !mpill || mpill.hidden || !carry) return;
       positionFrame = requestAnimationFrame(() => {
         positionFrame = 0;
         const stop = document.getElementById("wos-mstop");
         if (!stop || stop.hidden) return;
-        const left = Math.round(mpill.getBoundingClientRect().right + 6) + "px";
+        // 膠囊可以拖（os/music-mini.js）：停止鍵跟著走，靠右邊時換到膠囊左側
+        const r = mpill.getBoundingClientRect(), left = Math.round(r.right + 50 > window.innerWidth ? r.left - 50 : r.right + 6) + "px", top = Math.round(r.top + r.height / 2 - 22) + "px";
         if (stop.style.left !== left) stop.style.left = left;
+        if (stop.style.top !== top) { stop.style.top = top; stop.style.bottom = "auto"; }
       });
     }
     window.addEventListener("resize", positionStop);
     function renderPill() {
       if (!mpill) return;
       const s = state.song;
-      const hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
-      if (mpill.hidden !== hidden) mpill.hidden = hidden;
+      const hidden = open || !s || !(frame2 || carry) || window.WarmthMini?.mode() === "deck" || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
+      if (mpill.hidden !== hidden) { mpill.hidden = hidden; if (!hidden && pillPut) requestAnimationFrame(pillPut); }
       const stop = document.getElementById("wos-mstop"), hideStop = hidden || !carry;
       if (stop && stop.hidden !== hideStop) { stop.hidden = hideStop; positionStop(); }
       if (!s) {
@@ -3799,7 +3803,7 @@
       if (key === lastPill) return;
       lastPill = key;
       mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);
-      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
+      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v11M9 18a2.6 2.6 0 1 1-5.2 0A2.6 2.6 0 0 1 9 18zM19 15a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z"/></svg></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
       positionStop();
     }
     function setupHtml(cfg, msg) {
@@ -3858,8 +3862,8 @@
     function quit() { stopRadio(); if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
     function control(cmd) {
       if (carry && !frame2) {
-        if (cmd !== "toggle") return false;
-        if (carry.remote) { try { carry.remote.toggle(); } catch { /* 略過 */ } return true; }
+        if (cmd !== "toggle" && caps.indexOf(cmd) < 0) return false;
+        if (carry.remote) { try { carry.remote[cmd](); } catch { /* 略過 */ } return true; }
         const a = carryEl();
         if (a.paused || a.ended) { if (a.ended) { try { a.currentTime = 0; } catch { /* 略過 */ } carry.ended = false; } const p = a.play(); if (p && p.catch) p.catch(() => {}); } else a.pause();
         return true;
@@ -3989,6 +3993,7 @@
       carry: carryStart, carryUpdate, takeBack: carryTake, stopCarry: carryStop, unlock: carryUnlock,
       get carrying() { return !!carry; },
       get caps() { return caps.slice(); },
+      repaint: renderPill,   // 換了顯示方式（os/music-mini.js）：膠囊重新判斷要不要出現
       open: show, setup: () => show("setup"), minimize, quit, share: shareFlow, control,
       // 內建的雲端音樂（ncm_web 公開播放器，網易雲 App 掃碼登入）：還沒連自己的播放器時用這個
       cloud: openCloud,
