@@ -64,6 +64,7 @@ async function mockModel(ctx) {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     if (/\/models/.test(req.url())) return route.fulfill({ status: 200, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ object: 'list', data: [{ id: 'char-test', object: 'model' }] }) });
+    if (LLM.down) return route.fulfill({ status: 402, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ error: { message: 'insufficient balance', code: 'insufficient_quota' } }) });
     if (!/\/chat\/completions/.test(req.url())) return route.fulfill({ status: 404, headers: cors, body: '{}' });
     let body = {}; try { body = JSON.parse(req.postData() || '{}'); } catch (e) { body = {}; }
     const msgs = body.messages || [], sys = msgs.filter((m) => m.role === 'system').map((m) => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
@@ -241,7 +242,7 @@ async function run() {
   tb = await tabs(mf);
   await p.evaluate(([c, w]) => { const e = YWVecMemApp; e.db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES('m_unread1',?,?,'text','在忙嗎','{}',?)", c, w, Date.now() + 5); e.bus.publish({ type: 'refresh', scope: 'conversations' }); }, [main, who]);
   await sleep(1200); tb = await tabs(mf);
-  const tip = await mf.evaluate(() => { WOS.instance().flash('試一下'); return new Promise((r) => setTimeout(() => { const t = [...document.querySelectorAll('.gls')].find((x) => x.textContent.trim() === '試一下'), a = t.getBoundingClientRect(), b = document.querySelector('.xch-bar').getBoundingClientRect(); r(Math.round(a.top - b.bottom)); }, 900)); });
+  const tip = await tipGap(mf);
   ok(tip >= -1, '短暫提示在分頁列下面，不蓋住分頁', tip);
   ok(tb[0].n !== '' && +tb[0].n >= 1 && tb[1].n === '', '主線有未讀：分頁上有數字', tb);
   await shot(p, 'two-tabs-unread');
@@ -384,6 +385,25 @@ async function run() {
   ok(back.branchOf === main && back.topic === true && back.quiet === true && (await msgs(p, keepId)).some((m) => m.id === 'm_part2'), '重新打開之後頻道、記憶方式和搬過去的訊息都在', back);
   ok((await api(p, '/api/conversations')).body.find((c) => c.type === 'direct' && c.members[0] === who).id === main, '清單裡主線永遠排在頻道前面（其他 App 都取第一條）');
 
+  // 從備份還原：備份之後刪掉的頻道會回來
+  const bk = await p.evaluate(async () => { await __yuwenLocal.backupNow(); const l = await __yuwenLocal.backups(); return (Array.isArray(l) ? l : l.items || [])[0]; });
+  await api(p, '/api/conversations/' + keepId + '/channel/delete', { body: {} }); ok(!(await settings(p, keepId)).branchOf, '（準備）備份之後把頻道刪掉');
+  const yes = (d) => d.accept().catch(() => {}); p.on('dialog', yes);
+  await p.evaluate((id) => { __yuwenLocal.restoreBackup(id).catch((e) => { window.__rbErr = e.message; }); }, bk && bk.id).catch(() => {});
+  await sleep(4000); await boot(p); p.off('dialog', yes);
+  const rb = await settings(p, keepId);
+  ok(rb.branchOf === main && rb.quiet === true && (await msgs(p, keepId)).some((m) => m.id === 'm_part2'), '從備份還原：頻道、記憶方式和裡面的話都回來', rb);
+
+  // 額度不足：話留在原本的頻道，不會跑到主線，也不會假裝 TA 回了
+  LLM.down = true; const mainBefore = (await msgs(p, main)).length;
+  await api(p, '/api/conversations/' + keepId + '/messages', { body: { text: '額度用完的時候說的話' } }); await sleep(4000); LLM.down = false;
+  const km = await msgs(p, keepId), said = km.findIndex((m) => m.content === '額度用完的時候說的話');
+  ok(said >= 0 && !km.slice(said + 1).some((m) => m.sender === who && m.content) && (await msgs(p, main)).length === mainBefore, '額度不足：話留在這條頻道，主線沒有多出東西', km.slice(-3).map((m) => [m.sender, m.content]));
+
+  // 剛在頻道裡說過話，自己換了一首歌：小卡放主線
+  const swap = (await api(p, '/api/listen/swap', { body: { song: { title: '新的歌', artist: '某人' }, from: '舊的歌' } })).body;
+  ok(swap.to === main && !(await msgs(p, keepId)).some((m) => /新的歌/.test(JSON.stringify(m))), '換歌小卡放在主線，不插進頻道', swap);
+
   // ---- 主線的記憶方式也管通話；從隔離的頻道分出去仍然隔離；從消息列表刪頻道 ----
   console.log('\n隔離的邊角');
   const ringUp = async (said) => {
@@ -445,6 +465,9 @@ async function run() {
   await ctx.close();
 }
 
+/** 短暫提示和分頁列的距離（負的就是蓋住了） */
+const tipGap = (mf) => mf.evaluate(() => { WOS.instance().flash('試一下'); return new Promise((r) => setTimeout(() => { const t = [...document.querySelectorAll('.gls')].find((x) => x.textContent.trim() === '試一下'), a = t.getBoundingClientRect(), b = document.querySelector('.xch-bar').getBoundingClientRect(); r(Math.round(a.top - b.bottom)); }, 900)); });
+
 /** 只拍圖：六種差異最大的排版日夜各一，加上 320 寬與 iPad */
 async function looks() {
   const only = (process.env.LOOK_IDS || '').split(',').filter(Boolean);
@@ -462,7 +485,17 @@ async function looks() {
       await sleep(1300);
       eq(await mf.evaluate(() => document.documentElement.getAttribute('data-chat-style')), id, '（準備）換成 ' + id);
       okFit(await fit(mf), id + (night ? ' 夜' : ' 日') + ' ' + w + '：分頁列放得下');
+      if (!night) { const g = await tipGap(mf); ok(g >= -7, id + ' ' + w + '：提示不蓋住分頁', g); await sleep(3200); }
       await shot(p, id + '-' + w + (night ? '-night' : '-day'));
+    }
+    // 大正通信帖是角色專屬的版面（看角色 id），這裡只借它的外觀來量分頁列
+    if (w === 390) for (const night of [false, true]) {
+      await mf.evaluate((n) => { window.WCS.set('warmth'); const I = WOS.instance(), k = I.state.who, L = I.__live; L.charOf[k] = { ...L.charOf[k], id: 'official_tanjiro' }; document.documentElement.classList.toggle('wk-night', n); I.setState({}); }, night);
+      await sleep(1500);
+      ok(await mf.evaluate(() => !!document.querySelector('.cr-room.ts-on')), '（準備）換成大正通信帖');
+      okFit(await fit(mf), '大正通信帖' + (night ? ' 夜' : ' 日') + '：分頁列放得下');
+      if (!night) { const g = await tipGap(mf); ok(g >= -7, '大正通信帖：提示不蓋住分頁', g); await sleep(3200); }
+      await shot(p, 'taisho' + (night ? '-night' : '-day'));
     }
     eq(errs, [], '沒有程式錯誤'); await ctx.close();
   }

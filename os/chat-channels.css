@@ -23,6 +23,7 @@ html[data-xch] :is(.xm-banner, .xm-pinbar) { margin-top: 48px; }
 html[data-xch] { --cr-toast-top: 118px; }
 html[data-xch][data-chat-kit="scene"] { --cr-toast-top: 156px; }
 html[data-xch][data-chat-style="soda"] { --cr-toast-top: 138px; }
+html[data-xch][data-ts] { --cr-toast-top: 132px; }
 
 /* 各排版 */
 html:not([data-chat-style="warmth"]) .xch-bar { margin: 0; padding: 0 2px 0 8px; background: var(--c-solid); box-shadow: 0 1px 0 var(--c-line); }
