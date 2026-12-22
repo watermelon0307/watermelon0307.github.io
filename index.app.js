@@ -45313,13 +45313,15 @@ async function ywGuestReply(A,c,E,d,L) {
     // A provider may still be processing the prompt after its client
     // disconnects. Hold the replacement until text actually starts.
     // Nothing from this private draft is streamed into the room.
-    let writing=false;
-    const onPiece=draft?piece=>{
-      if(!writing && !inference.signal.aborted && typeof piece==='string' && piece.trim()){
-        writing=true;
-        draft.started();
+    // Measure only the first non-empty callback of this attempt. A
+    // provider with no chunks has no first-output measurement.
+    let firstOutputMs;
+    const onPiece=piece=>{
+      if(firstOutputMs===undefined && !inference.signal.aborted && typeof piece==='string' && piece.trim()){
+        firstOutputMs=Math.max(0,Math.round(performance.now()-startedModel));
+        if(draft)draft.started();
       }
-    }:undefined;
+    };
     const startedModel=performance.now();
     try {
       out = String(await L.stream({ signal:inference.signal, purpose: "chat", ywK: "link", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, onPiece, { onFinish: () => {} }) ?? "");
@@ -45341,7 +45343,7 @@ async function ywGuestReply(A,c,E,d,L) {
     const stamp=typeof scope.stamp==="string"&&/^[0-9a-f]{64}$/.test(scope.stamp)?scope.stamp:undefined;
     const directId=claimed && asked?.to_me===true && !asked.bot && asked.member &&
       Number.isSafeInteger(asked.id) && asked.id>trig.id ? asked.id : undefined;
-    return c.json({ epoch: scope.epoch, stamp, modelMs, directId, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
+    return c.json({ epoch: scope.epoch, stamp, modelMs, firstOutputMs, directId, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
   } catch(err) {
     if (!current()) return skip();
     throw err;
