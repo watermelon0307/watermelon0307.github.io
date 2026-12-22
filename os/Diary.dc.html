@@ -230,7 +230,7 @@ body{margin:0}
 .rings i{display:block;width:34px;height:12px;border-radius:7px;background:linear-gradient(180deg,#F4F4F8,#A8A8B8 55%,#E8E8F0);box-shadow:0 2px 3px rgba(0,0,0,.45),inset 0 1px 0 #fff}
 .stitch{position:absolute;left:40px;top:10px;bottom:10px;width:2px;background:repeating-linear-gradient(180deg,rgba(120,80,60,.55) 0 7px,rgba(0,0,0,0) 7px 12px);z-index:6;pointer-events:none}
 .band{position:absolute;left:330px;top:0;bottom:0;width:10px;border-radius:3px;z-index:7;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),2px 0 4px rgba(0,0,0,.3);pointer-events:none}
-.rbn{position:absolute;right:30px;top:-8px;width:12px;height:520px;border-radius:0 0 2px 2px;clip-path:polygon(0 0,100% 0,100% 100%,50% 96%,0 100%);z-index:7;pointer-events:none;box-shadow:inset -2px 0 0 rgba(0,0,0,.15)}
+.rbn{position:absolute;left:348px;top:-8px;width:12px;height:520px;border-radius:0 0 2px 2px;clip-path:polygon(0 0,100% 0,100% 100%,50% 96%,0 100%);z-index:7;pointer-events:none;box-shadow:inset -2px 0 0 rgba(0,0,0,.15)}
 .chm{position:absolute;left:4px;top:-2px;width:28px;height:28px;z-index:8;pointer-events:none;filter:drop-shadow(0 3px 2px rgba(0,0,0,.45));animation:sway 3.5s ease-in-out infinite;transform-origin:50% 0}
 @keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 .surf{position:absolute;inset:0;touch-action:none;overflow:hidden;border-radius:2px 12px 12px 2px}
@@ -1039,7 +1039,7 @@ class Component extends DCLogic {
     document.addEventListener('visibilitychange', this._vis);
     const W = window.WOS;
     if (W && W.onVisibility) this._offVis = W.onVisibility((on) => this.onHide(!on || document.hidden));
-    if (W && W.onOwnerChange) W.onOwnerChange(() => { this._vk = {}; });
+    if (W && W.onOwnerChange) W.onOwnerChange(() => { this._vk = {}; this.setState((s) => ({ view: 'shelf', bid: '', sheet: '', cv: null, txt: '', hist: {}, fut: {}, data: this.shut(s.data) })); });
     this.later(400, () => this.hashOldPins());
   }
   // 在書架上解開（改封面）又沒有真的打開：關掉那張單子就鎖回去
@@ -1060,7 +1060,11 @@ class Component extends DCLogic {
     });
     return this._svQ;
   }
+  // 最後一道：這次解開過、手上又沒有金鑰的，只准帶著密文出去，解開的內容不能寫進硬碟
+  _seen = {};
+  shut(d) { const bare = (b) => b.vault && !this._vk[b.id] && this._seen[b.id] && ((b.pages || []).length || (b.versions || []).length); return d.books.some(bare) ? Object.assign({}, d, { books: d.books.map((b) => (bare(b) ? Object.assign({}, b, { pages: [], versions: [] }) : b)) }) : d; }
   writeOut(d) {
+    d = this.shut(d);
     try { const l = this.ls(); if (l) l.setItem('warmth.diary', JSON.stringify(d)); this.setState({ saved: 'saved' }); return true; } catch (e) { this.setState({ saved: 'full' }); this.toastMsg('裝置空間不夠，這次的變更沒存到（照片太多時容易發生）'); return false; }
   }
   // ---------- 密碼日記本（os/diary-vault.js） ----------
@@ -1085,6 +1089,7 @@ class Component extends DCLogic {
     this._locking = true;
     try {
       if (this.state.kbT) this.doneText();
+      if (this.state.cv && this.state.cv.id === id) this.setState({ sheet: '', cv: null });   // 設定那張單子一起收，免得拿鎖上的空殼去存
       if (this.state.view === 'book' && this.state.bid === id) this.setState({ view: 'shelf', bid: '', sel: [], sheet: '', cv: null, cf: null, tool: 'hand', kbT: '', kb: Object.assign({}, this.state.kb, { on: false }) });
       await new Promise((ok) => setTimeout(ok, 30));   // 等這次的 setState 落地
       const ok = await this.flush(), k = this._vk[id], b = this.book(id);
@@ -1109,6 +1114,7 @@ class Component extends DCLogic {
   vaultReady(id, k, data) {   // 解開了：放進記憶體
     const b = this.book(id); if (!b) return;
     const left = Array.isArray(b.pages) ? b.pages : [], pages = left.length ? data.pages.concat(left) : data.pages;   // 理論上硬碟那份是空的；萬一有就接在後面，不丟
+    this._seen[id] = true;
     this._vk[id] = left.length ? { k } : { k, out: b.vault, pages, vers: data.versions };
     this.markPrivate(true);
     this.setState((s) => ({ unlocked: Object.assign({}, s.unlocked, { [id]: true }), kbc: this.kbHush(s.kbc), data: Object.assign({}, s.data, { books: s.data.books.map((x) => (x.id === id ? Object.assign({}, x, { pages, versions: data.versions }) : x)) }) }));
@@ -1260,10 +1266,12 @@ class Component extends DCLogic {
     if (setNew) { this.setState({ cv: Object.assign({}, cv, { busy: true }) }); try { k = await V.derive(cv.p1); } catch (e) { this.setState({ cv: Object.assign({}, cv, { busy: false }) }); this.toastMsg(String((e && e.message) || '加密沒有成功')); return; } }
     const id = cv.id || this.uid('b'), old = cv.id ? this.book(cv.id) : null, oldK = this._vk[id];
     if (cv.id && !old) return;
+    // 放太久自動鎖上了：手上沒有內容，這時候換密碼或取消密碼會把整本變成空的
+    if (old && old.vault && !oldK) { this.setState({ sheet: '', cv: null }); this.toastMsg('這本已經自動鎖上，沒有改動。打開後再改一次'); return; }
     const b = old ? Object.assign({}, old, meta) : Object.assign({ id, pages: [this.newPage(cv.tpl, cv.theme)], pg: 0, created: Date.now(), opened: Date.now(), versions: [], pin: '' }, meta);
     if (setNew) {
       // 先加密、再自己解開一次對過，才換掉原本那份
-      try { const out = await V.seal(k, { pages: b.pages, versions: b.versions || [] }), back = await V.read(k, out); if (JSON.stringify(back.pages) !== JSON.stringify(b.pages)) throw new Error('加密後對不上，沒有改動'); b.vault = out; b.versions = b.versions || []; this._vk[id] = { k, out, pages: b.pages, vers: b.versions }; }
+      try { const out = await V.seal(k, { pages: b.pages, versions: b.versions || [] }), back = await V.read(k, out); if (JSON.stringify(back.pages) !== JSON.stringify(b.pages)) throw new Error('加密後對不上，沒有改動'); b.vault = out; b.versions = b.versions || []; this._seen[id] = true; this._vk[id] = { k, out, pages: b.pages, vers: b.versions }; }
       catch (e) { this.setState({ cv: Object.assign({}, cv, { busy: false }) }); this.toastMsg(String((e && e.message) || '加密沒有成功')); return; }
       b.pin = ''; delete b.pinh; b.np = b.pages.length;
     } else if (!cv.priv) { delete b.vault; delete b.pinh; delete b.np; b.pin = ''; if (cv.was === 'vault') delete this._vk[id]; }

@@ -25698,7 +25698,9 @@ function ywAlbumPictures(db, { what, since, before, now }) {
      WHERE m.rowid < ? AND m.rowid >= ? AND m.created_at >= ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)
        AND m.sender != 'system' AND m.kind NOT IN ('sticker','voice','audio') AND (m.kind IN ('image','photo') OR m.meta LIKE '%/uploads/%')
      ORDER BY m.rowid DESC LIMIT ?`, top, low, since, size);
-  return { now, next: rows.length === size ? Number(rows[size - 1].pos) : low > 1 ? low : 0, items: rows.map(ea).filter((m) => !m.meta.recalled) };
+  // 只收新的時候，更早的那些裡沒有符合時間的就不用再翻（聊得久的人不必每次打開相簿都翻完整份）
+  const more = low > 1 && (!since || !!db.get("SELECT 1 FROM messages WHERE rowid < ? AND created_at >= ? LIMIT 1", low, since));
+  return { now, next: rows.length === size ? Number(rows[size - 1].pos) : more ? low : 0, items: rows.map(ea).filter((m) => !m.meta.recalled) };
 }
 function ywMessagePage(e, A, t, i, beforeId) {
   // 同毫秒按 SQLite 插入順序翻頁。只接受本對話且時間一致的錨點。

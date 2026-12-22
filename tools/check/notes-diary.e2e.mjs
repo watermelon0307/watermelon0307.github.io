@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 日記：請 TA 留言／請 TA 寫一篇，真的備忘錄頁面＋真的 /api 路由；模型用攔截的假供應商（不連外）
-   PLAYWRIGHT_MODULE=… node tools/check/notes-diary.e2e.mjs ；SHOTS=資料夾、SIZE=ipad、TONE=night */
+   PLAYWRIGHT_MODULE=… node tools/check/notes-diary.e2e.mjs ；SHOTS=資料夾、SIZE=ipad／small、TONE=night */
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {withAngel} from './angel-fixture.mjs';
@@ -35,7 +35,7 @@ await withAngel(async page=>{
   await page.evaluate(()=>{sessionStorage.setItem('warmth.notes.open',JSON.stringify({id:'today',at:Date.now()}));WarmthOS.nav('Notes.dc.html');});
   let d;for(let i=0;i<100&&!(d=page.frames().find(x=>x.url().includes('/Notes.dc.html')));i++)await page.waitForTimeout(100);
   await d.waitForFunction(()=>window.WOS?.instance?.()?.state.scr==='edit');
-  const shot=async n=>{if(dir){await page.waitForTimeout(700);await page.screenshot({path:dir+'/'+n+(ipad?'-ipad':'')+(tone==='night'?'-night':'')+'.png'});}};
+  const shot=async n=>{if(dir){await page.waitForTimeout(700);await page.screenshot({path:dir+'/'+n+(ipad?'-ipad':process.env.SIZE==='small'?'-small':'')+(tone==='night'?'-night':'')+'.png'});}};
   const book=()=>d.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')));
   const dlg=d.locator('dialog.nr-dialog');
   await d.getByRole('button',{name:'請 TA 留言'}).scrollIntoViewIfNeeded();
@@ -57,7 +57,7 @@ await withAngel(async page=>{
   assert.equal((await book()).notes.find(n=>n.id==='today').cmts.length,0,'沒按留下就不存');
   await shot('xi3-answer');
   await dlg.getByRole('button',{name:'留在這篇底下'}).click();
-  await d.getByText('AI 生成').first().waitFor();
+  await dlg.waitFor({state:'detached'});await d.getByText('AI 生成').first().waitFor();
   assert.equal(calls.length,1);
   const sent=JSON.stringify(calls[0]);
   assert.ok(sent.includes('橘貓')&&!sent.includes('PRIVATE'),'只有這一篇');
@@ -100,4 +100,4 @@ await withAngel(async page=>{
   await d.getByRole('button',{name:'刪掉這則留言'}).click();
   await d.waitForFunction(()=>!WOS.instance().note().cmts.length);
   console.log('notes-diary e2e: OK '+tone+(ipad?' ipad':' phone'));
-},ipad?{width:820,height:1180}:{width:390,height:844});
+},ipad?{width:820,height:1180}:process.env.SIZE==='small'?{width:320,height:640}:{width:390,height:844});

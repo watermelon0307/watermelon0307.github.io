@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* 相簿自動收／補收（os/album-auto.js、GET /api/album/pictures）：真的 App、拋棄式資料、只連本機
-   PLAYWRIGHT_MODULE=… node tools/check/album-auto.e2e.mjs ；SHOTS=資料夾、SIZE=ipad、TONE=night */
+   PLAYWRIGHT_MODULE=… node tools/check/album-auto.e2e.mjs ；SHOTS=資料夾、SIZE=ipad／small、TONE=night */
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {withAngel} from './angel-fixture.mjs';
@@ -35,7 +35,7 @@ await withAngel(async page=>{
     await a.waitForFunction(()=>window.WarmthAlbum&&window.WarmthAlbumAuto&&document.querySelector('#al-nav button'));return a;};
   const a=await nav();
   const rows=()=>a.evaluate(async()=>(await WarmthAlbum.all()).map(p=>({id:p.id,o:p.origin,ai:p.ai,priv:p.priv,del:!!p.del,src:p.src,name:p.name,at:p.at})));
-  const shot=async n=>{if(dir){await page.waitForTimeout(900);await page.screenshot({path:dir+'/'+n+(ipad?'-ipad':'')+(tone==='night'?'-night':'')+'.png'});}};
+  const shot=async n=>{if(dir){await page.waitForTimeout(900);await page.screenshot({path:dir+'/'+n+(ipad?'-ipad':process.env.SIZE==='small'?'-small':'')+(tone==='night'?'-night':'')+'.png'});}};
   await a.waitForTimeout(1600);
   assert.equal((await rows()).length,0,'預設不會自己收');
   // 1) 打開前先講清楚
@@ -97,5 +97,7 @@ await withAngel(async page=>{
   // 路由只讀、不列其他東西
   const raw=await page.evaluate(()=>api('album/pictures'));
   assert.ok(raw.items.every(m=>m.kind!=='sticker'));
+  const tip=await page.evaluate(async()=>[(await api('album/pictures?since='+(Date.now()-864e5))).next,(await api('album/pictures?since=1')).next]);
+  assert.equal(tip[0],0,'更早的都不符合時間就不再翻');assert.ok(tip[1]>0,'還有符合的要繼續翻');
   console.log('album-auto e2e: OK '+tone+(ipad?' ipad':' phone'));
-},ipad?{width:820,height:1180}:{width:390,height:844});
+},ipad?{width:820,height:1180}:process.env.SIZE==='small'?{width:320,height:640}:{width:390,height:844});

@@ -114,6 +114,12 @@
     function rows() {
       const t = today(), lv = local(), up = [], past = [];
       for (const x of (S.days && S.days.items) || []) (x.in < 0 ? past : up).push({ k: x.kind, id: x.key, date: x.next, title: x.show, sub: daySub(x), day: x });
+      // 在一起的整百天：月曆那邊有，清單也要有
+      for (const x of (S.days && S.days.items) || []) {
+        if (x.from !== 'start' || x.date > t) continue;
+        const n = Math.ceil((diff(x.date, t) + 1) / 100) * 100, at = add(x.date, n - 1);
+        if (at <= add(t, 90)) up.push({ k: 'anniversary', id: x.key + ':day' + n, date: at, title: T('dayN', '在一起第 {n} 天', { n }), sub: '和' + x.charName + '・情侶空間', day: x });
+      }
       for (const r of S.cal) up.push(r);
       if (lv.notes) up.push(...noteRows(t, add(t, 90)));
       const c = lv.cycle ? cycleOf(t, add(t, 90)) : null;
@@ -205,7 +211,7 @@
     function drawMeet() {
       const el = o.meet, p = S.pair;
       if (S.dead || !el || !p) return;
-      if (p.err) { el.innerHTML = ''; return; }
+      if (p.err) { el.innerHTML = '<section class="db-meet" aria-label="' + T('meet', '相遇紀念') + '"><div class="db-empty">' + T('meetErr', '讀不到你和 TA 的資料。') + '<br><button type="button" class="db-btn" data-a="pair">' + T('again', '再讀一次') + '</button></div></section>'; return; }
       if (p.none) { el.innerHTML = '<section class="db-meet" aria-label="' + T('meet', '相遇紀念') + '"><p class="db-empty">還沒有 TA。加了角色之後，這裡會從你們認識那天開始數。</p></section>'; return; }
       const list = ((S.days && S.days.items) || []).filter((x) => x.char === p.id), couple = list.find((x) => x.from === 'start');
       const own = window.WarmthTogether ? window.WarmthTogether.get(p.id) : '', start = own || (couple ? couple.date : ''), from = start || ymd(new Date(p.since)), n = diff(ymd(new Date()), from) * -1 + 1;
@@ -312,6 +318,7 @@
       else if (a === 'day') { const d = b.getAttribute('data-d'); S.day = S.day === d ? '' : d; drawList(); }
       else if (a === 'all') { S.all = true; drawList(); }
       else if (a === 'past') { S.past = !S.past; drawList(); }
+      else if (a === 'pair') loadPair();
       else if (a === 'retry') { S.err = ''; load(); }
       else if (a === 'add') { if (live()) edit(null, b); else W && W.toast && W.toast('要從餘溫主畫面打開才能新增'); }
       else if (a === 'duo') openDuo();

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* 日程總表＋相遇紀念卡（os/daybook.js，設定 › 待辦與行事曆）：真的 App、拋棄式資料、只連本機
    PLAYWRIGHT_MODULE=… node tools/check/daybook.e2e.mjs
-   SHOTS=資料夾 時另存截圖；SIZE=ipad 用平板尺寸；TONE=night 用夜色 */
+   SHOTS=資料夾 時另存截圖；SIZE=ipad 平板、SIZE=small 320 寬；TONE=night 用夜色 */
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {withAngel} from './angel-fixture.mjs';
@@ -50,12 +50,13 @@ await withAngel(async page=>{
   assert.match(await text(),/回診要帶健保卡/);assert.doesNotMatch(await text(),/上鎖的祕密/);
   assert.deepEqual(await fr.evaluate(()=>window.seen),[]);
   assert.doesNotMatch(await page.evaluate(async()=>JSON.stringify(await api('life/calendar?limit=500'))),/經期|回診/);
-  const shot=async n=>{if(dir){await page.waitForTimeout(700);await page.screenshot({path:dir+'/'+n+(ipad?'-ipad':'')+(tone==='night'?'-night':'')+'.png'});}};
+  const shot=async n=>{if(dir){await page.waitForTimeout(700);await page.screenshot({path:dir+'/'+n+(ipad?'-ipad':process.env.SIZE==='small'?'-small':'')+(tone==='night'?'-night':'')+'.png'});}};
   await fr.evaluate(()=>{document.querySelector('#stpage').scrollTop=0;});
   await shot('xi8-meet');
   await list.evaluate(e=>e.scrollIntoView({block:'start'}));
   await fr.evaluate(()=>{document.querySelector('#stpage').scrollTop-=70;});
   await shot('xi5-list');
+  assert.match(await text(),/在一起第 100 天/,'整百天清單裡也有');
   // 新增：和沈硯的紀念日（進情侶空間）、媽媽的生日（自己記、TA 不知道）
   await list.locator('[data-a=add]').click();
   const dlg=f.locator('dialog.yw-db');
@@ -93,9 +94,26 @@ await withAngel(async page=>{
   await list.locator('.db-day.now').waitFor();
   await list.locator('.db-day em').first().waitFor();
   await shot('xi5-month');
-  const box=await list.evaluate(e=>[e.scrollWidth-e.clientWidth,...Array.from(e.querySelectorAll('button'),b=>Math.round(b.getBoundingClientRect().height))]);
-  assert.ok(box[0]<=0,'不左右溢出');assert.ok(box.slice(1).every(h=>h>=40),'點擊區至少 40px '+box);
-  // 聊天提示詞：當天與前幾天
+  const box=await list.evaluate(e=>[e.scrollWidth-e.clientWidth,...Array.from(e.querySelectorAll('button'),b=>b.offsetHeight)]);
+  assert.ok(box[0]<=0,'不左右溢出');assert.ok(box.slice(1).every(h=>h>=40),'點擊區至少 40px（320 寬時整個 App 會一起縮小，看縮小前的） '+box);
+  // 真的送一則訊息：情侶空間的日子進得了這一位的提示；只在本機疊的、別人的日子、沒說要讓 TA 知道的絕對不進
   assert.equal(await page.evaluate(()=>sim.calls),0);
+  const prompts=await page.evaluate(async()=>{
+    const db=YWVecMemApp.db,out={};
+    localStorage.setItem('warmth.diary',JSON.stringify({v:1,books:[{id:'v',title:'鎖著',priv:true,vault:{v:1,iter:600000,salt:'QQ==',iv:'QQ==',ct:'密文密文'},pages:[],versions:[]}]}));
+    await api('life/days',{kind:'birthday',title:'不給看的阿姨',date:'1970'+(await api('life/days')).items.find(x=>x.title==='第一次看海').next.slice(4)});
+    angelAdd('other',{relation:'朋友'});db.run("UPDATE characters SET name='林予安' WHERE id='other'");
+    for(const id of ['shen','other']){
+      const conv='c_'+id;out[id]=[];
+      db.run("INSERT INTO conversations(id,type,title,members,settings,created_at,last_message_at) VALUES(?,'direct','',?,'{}',?,?)",conv,JSON.stringify([id]),sim.now,sim.now);
+      sim.model={name:'mock',model:'mock',stream(req){out[id].push(JSON.stringify(req));throw Error('captured');}};
+      await api('conversations/'+conv+'/messages',{text:'今天過得怎麼樣？'});
+      for(let i=0;i<100&&!out[id].some(x=>x.includes('今天過得怎麼樣'));i++)await new Promise(r=>setTimeout(r,150));
+    }
+    return {shen:out.shen.join('\n'),other:out.other.join('\n')};
+  });
+  assert.match(prompts.shen,/再 3 天[^"]{0,20}你們的紀念日「第一次看海」/);assert.match(prompts.shen,/在一起第 100 天/);
+  assert.match(prompts.other,/今天過得怎麼樣/);assert.doesNotMatch(prompts.other,/第一次看海|在一起第 100 天|一起養貓/,'別的 TA 不知道');
+  for(const x of [prompts.shen,prompts.other])assert.doesNotMatch(x,/回診要帶|上鎖的祕密|預計經期|不給看的阿姨|密文密文/);
   console.log('Daybook OK',tone,ipad?'ipad':'phone');
-},ipad?{width:834,height:1112}:{width:390,height:844});
+},ipad?{width:834,height:1112}:process.env.SIZE==='small'?{width:320,height:640}:{width:390,height:844});

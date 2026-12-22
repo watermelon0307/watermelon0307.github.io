@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* 密碼日記本（os/Diary.dc.html）：真的 App、拋棄式資料、只連本機
    PLAYWRIGHT_MODULE=… node tools/check/diary-vault.e2e.mjs
-   SHOTS=資料夾 另存截圖；SIZE=ipad 平板；TONE=night 夜色 */
+   SHOTS=資料夾 另存截圖；SIZE=ipad 平板、SIZE=small 320 寬；TONE=night 夜色 */
 import assert from 'node:assert/strict';
 import {mkdirSync} from 'node:fs';
 import {withAngel} from './angel-fixture.mjs';
@@ -21,7 +21,7 @@ await withAngel(async page=>{
   let d;for(let i=0;i<100&&!(d=page.frames().find(x=>x.url().includes('/Diary.dc.html')));i++)await page.waitForTimeout(100);
   await d.waitForFunction(()=>window.WOS?.instance?.()?.newVault);
   const disk=()=>d.evaluate(()=>localStorage.getItem('warmth.diary')),st=()=>d.evaluate(()=>{const s=WOS.instance().state;return{view:s.view,sheet:s.sheet,bid:s.bid,toast:s.toast};});
-  const shot=async n=>{if(dir){await page.waitForTimeout(900);await page.screenshot({path:dir+'/'+n+(ipad?'-ipad':'')+(tone==='night'?'-night':'')+'.png'});}};
+  const shot=async n=>{if(dir){await page.waitForTimeout(900);await page.screenshot({path:dir+'/'+n+(ipad?'-ipad':process.env.SIZE==='small'?'-small':'')+(tone==='night'?'-night':'')+'.png'});}};
   const pad=async p=>{for(const c of p)await d.locator('.pad button',{hasText:new RegExp('^'+c+'$')}).click();};
   const book=t=>d.locator('.slot',{hasText:t});
   const saved=()=>d.waitForFunction(()=>WOS.instance().state.saved==='saved'&&!WOS.instance()._svBusy);
@@ -112,5 +112,25 @@ await withAngel(async page=>{
   await d.evaluate(()=>{const i=WOS.instance();i.onHide(true);i._hidAt-=61000;i.onHide(false);});
   await d.waitForFunction(()=>WOS.instance().state.view==='shelf'&&!Object.keys(WOS.instance()._vk).length);
   assert.equal(await d.evaluate(()=>document.documentElement.hasAttribute('data-yw-private')),false);
+  // 9) 在書架上解開來改密碼，放著超過一分鐘自動鎖上：設定那張單子要一起收掉，再存也不能把內容換成空的
+  await d.waitForFunction(()=>!WOS.instance()._locking);
+  await book('舊的私人手帳').getByRole('button',{name:'選項'}).click();await d.getByRole('button',{name:'編輯封面與密碼'}).click();
+  await pad('483920');await d.getByRole('dialog',{name:'封面工作室'}).waitFor();
+  const kept=await disk();
+  for(const patch of [{chg:true,p1:'918273',p2:'918273',ack:true},{priv:false}]){
+    const stale=await d.evaluate(patch=>Object.assign(WOS.instance().coverDraft('old'),patch),patch);
+    await d.evaluate(()=>{const i=WOS.instance();i.onHide(true);i._hidAt=Date.now()-61000;i.onHide(false);});
+    await d.waitForFunction(()=>!Object.keys(WOS.instance()._vk).length&&!WOS.instance()._locking);
+    assert.equal((await st()).sheet,'','鎖上時設定也收掉');
+    await d.evaluate(async cv=>{const i=WOS.instance();i.setState({cv,sheet:'cover'});await new Promise(r=>setTimeout(r,60));await i.saveCover();},stale);
+    await d.waitForTimeout(900);
+    const now=JSON.parse(await disk()).books.find(x=>x.id==='old'),was=JSON.parse(kept).books.find(x=>x.id==='old');
+    assert.deepEqual(now.vault,was.vault,'鎖著的時候不能換密碼或取消密碼');assert.equal(now.np,1);
+    await d.evaluate(()=>WOS.instance().setState({sheet:'',cv:null}));
+  }
+  // 10) 開著的時候換了帳號：金鑰丟掉，解開的內容也不能再寫回去
+  await book('舊的私人手帳').locator('.bk3').click();await pad('483920');await d.waitForFunction(()=>WOS.instance().state.view==='book');
+  await d.evaluate(()=>{WOS.instance()._vk={};return WOS.instance().flush();});
+  assert.ok(!(await disk()).includes('舊的內容'));assert.ok(JSON.parse(await disk()).books.find(x=>x.id==='old').vault);
   console.log('diary-vault e2e: OK '+tone+(ipad?' ipad':' phone'));
-},ipad?{width:820,height:1180}:{width:390,height:844});
+},ipad?{width:820,height:1180}:process.env.SIZE==='small'?{width:320,height:640}:{width:390,height:844});
