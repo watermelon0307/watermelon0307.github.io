@@ -3973,6 +3973,7 @@
 
   // 螢幕感知（screen-chat.js）：加號面板「給 TA 看畫面」；畫面與傳送在外殼的 yw-screen.js（docs/app/screen-sense.md）
   W.adapt('Main', function () { if (LIVE) loadScript('screen-chat.js'); });
+  W.adapt('Main', function () { if (LIVE) loadScript('chat-travel.js'); });   // 加號面板「位置」（行跡；os/chat-travel.js）
 
   // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換
   W.adapt('Moments', function () {
