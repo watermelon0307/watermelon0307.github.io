@@ -14,9 +14,54 @@ await withTravel(async({page})=>{
   await f.evaluate(()=>{const set=Storage.prototype.setItem,v=JSON.parse(localStorage.getItem('warmth.wander.v1'));v.at-=40*36e5;set.call(localStorage,'warmth.wander.v1',JSON.stringify(v));Storage.prototype.setItem=function(k,x) {if (k!=='warmth.wander.v1') set.call(this,k,x);};location.reload();});
   await page.waitForTimeout(3000);f=page.frames().find(x=>x.url().includes('/Wander.html'));
   await f.waitForFunction(()=>/你不在的時候/.test(document.body.textContent),null,{timeout:90000});await f.evaluate(()=>document.querySelector('.wd-pop [data-ok],.wd-pop button,#wd-pop button')?.click());
-  await page.waitForTimeout(500);await f.click('#wd-tabs [data-t=mem]');await f.click('[data-sub=journal]');
+  await page.waitForTimeout(500);
+  await f.click('#wd-tabs [data-t=mem]');
+  if (process.env.READING_PROOF) {
+    const state=()=>f.evaluate(()=>({
+      low: Wander3D.W3D.gpu.soft||Wander3D.W3D.Q.tier==='low',
+      running: Wander.V.stage.running, frames: Wander.V.stage.frame, minutes: Wander.sim.S.t
+    }));
+    const a=await state();
+    await page.waitForTimeout(1250);
+    const b=await state();
+    if(a.low) {
+      assert.equal(a.running,false);
+      assert.equal(a.frames,b.frames,'background renderer stayed quiet');
+      assert.ok(b.minutes>a.minutes,'the traveller clock still advanced');
+      const paused=await f.evaluate(()=>{Wander.ui.paused=true;return Wander.sim.S.t;});
+      await page.waitForTimeout(720);
+      assert.equal((await state()).minutes,paused,'pause is still respected');
+      const resumed=await f.evaluate(()=>{
+        Wander.ui.paused=false;
+        document.querySelector('#wd-panel [data-close]').click();
+        const active=Wander.V.stage.running;
+        document.querySelector('#wd-tabs [data-t=mem]').click();
+        return active;
+      });
+      assert.equal(resumed,true,'closing the album resumes the 3D stage');
+      assert.equal((await state()).running,false);
+    }
+    console.log('Reading clock and renderer',a,b);
+  }
+  const start=Date.now();
+  await f.click('[data-sub=journal]');
+  console.log('Journal tab clicked in ms',Date.now()-start);
   await f.waitForFunction(()=>document.querySelectorAll('[data-jd]').length>1);await f.evaluate(()=>[...document.querySelectorAll('[data-jd]')].at(-1).click());
-  const b=f.locator('[data-keep]');await b.waitFor({timeout:20000});await b.scrollIntoViewIfNeeded();await shot('journal');await b.click();
+  const b=f.locator('[data-keep]');await b.waitFor({timeout:20000});await b.scrollIntoViewIfNeeded();await shot('journal');
+  if (process.env.READING_PROOF) {
+    // No trip or album write when a requested camera capture fails.
+    await f.evaluate(()=>{
+      const snap=Wander.V.snap;
+      Wander.V.snap=function(){Wander.V.snap=snap;window.cameraFailed=true;return '';};
+    });
+    await b.click();
+    await f.waitForFunction(()=>window.cameraFailed&&!document.querySelector('[data-keep]')?.disabled);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.travel.v1')||'{}').trips?.length||0),0);
+    await b.scrollIntoViewIfNeeded();
+  }
+  const clicked=Date.now();
+  await b.click();
+  console.log('Keep click acknowledged in ms',Date.now()-clicked);
   await f.waitForSelector('[data-seetrip]:not([disabled])',{timeout:40000});await shot('kept');
   const trips=await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.travel.v1')).trips);
   assert.equal(trips.length,2);for (const t of trips) {assert.equal(t.copied,true);assert.equal(t.city.zh,'上海');assert.ok(t.stops.every(s=>s.text&&s.place));}
