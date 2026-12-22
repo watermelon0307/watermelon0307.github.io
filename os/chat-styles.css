@@ -315,6 +315,8 @@ html.wos-wide .cs-nav[data-kind="float"] { left: 0 !important; right: 0 !importa
 .cs-gal .wxt-link { color: var(--c-ink-2); }
 
 /* 小預覽：左邊是列表、右邊是聊天室，用的就是那一種排版的色票與形狀 */
+.cs-gsect { display: flex; align-items: baseline; gap: 8px; margin: 18px 2px 8px; font: 600 13px/18px var(--c-sans); letter-spacing: .04em; color: var(--c-ink-2); }
+.cs-gsect small { font-weight: 500; font-size: 12px; color: var(--c-ink-3); font-variant-numeric: tabular-nums; }
 .cs-pv { flex: none; display: flex; gap: 6px; width: 148px; height: 88px; }
 .cs-pv > span { position: relative; flex: 1; min-width: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--c-line-2); display: flex; flex-direction: column; }
 .cs-pv i { display: block; font-style: normal; }
@@ -1117,3 +1119,9 @@ html[data-chat-style="dusk"] .cs-chips > .wk-cap { background: var(--c-fill-2); 
   line-height: 1.5;
   overflow-y: auto;
 }
+
+/* 篩選膠囊（os/friends.js 的 .wf-tabs，底子在 wx.css）：預設的餘溫跟系統色調；其他排版用自己的配色，不要冒出系統的藍 */
+html[data-chat-style]:not([data-chat-style="warmth"]) .wx-pane .wf-tabs { background: var(--c-fill-2); }
+html[data-chat-style]:not([data-chat-style="warmth"]) .wx-pane .wf-tabs button[aria-pressed="true"] { background: var(--c-btn, var(--c-acc)); color: var(--c-btn-ink, var(--c-on-acc)); }
+html[data-chat-style]:not([data-chat-style="warmth"]) .wx-pane .wf-type { background: var(--c-acc-soft); color: var(--c-acc-ink); }
+html[data-chat-style]:not([data-chat-style="warmth"]) .wx-pane .wf-request { color: var(--c-acc-ink); }
