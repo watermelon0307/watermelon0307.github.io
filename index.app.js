@@ -2924,10 +2924,12 @@ class FIA {
   messageRevision = 0;
   listRevision = 0;
   findRevision = 0;
+  taskFindRevision = 0;
   roleRevision = 0;
   sqlChanged = true;
   dirty(sql, deviceOnly=false) {
     if (!deviceOnly) this.sqlChanged=true;
+    if (!sql || /\b(todos|yw_todo_revisions|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.taskFindRevision;
     if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
     if (!sql || /\b(messages|turns|rollback)\b/i.test(sql)) {
@@ -50343,7 +50345,7 @@ function ywCoreApp(e) {
         h.find??=openFinder({
           db:A.db,current:h.current,now:()=>A.now().getTime(),clock:()=>performance.now(),
           titles:id=>globalThis.YWFiles.findTitles({db:A.db,current:h.current},id),stamp:id=>ywDreamScope(A,id),
-          fold:ywSearchFold,hash:ywDayRevision,token:()=>Lo.randomBytes(20).toString('hex'),
+          fold:ywSearchFold,displayHans:window.YWHans?.conv,hash:ywDayRevision,token:()=>Lo.randomBytes(20).toString('hex'),
           yield:()=>new Promise(resolve=>setTimeout(resolve,0))
         });
       }

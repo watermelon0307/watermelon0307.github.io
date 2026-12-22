@@ -4,8 +4,8 @@
 import {roster as groupRoster} from '../group-turns.mjs'
 
 const LIMIT=12, BATCH=192, TTL=120000, MAX_TICKETS=300
-const GROUPS=['roles','files','messages','groups']
-const target={roles:'LifeFile',files:'Files',messages:'Main',groups:'Group'}
+const GROUPS=['roles','files','messages','groups','tasks']
+const target={roles:'LifeFile',files:'Files',messages:'Main',groups:'Group',tasks:'Workspace'}
 const validId=id=>typeof id==='string' && id.length>0 && id.length<=256
 const safe=value=>typeof value==='string' && value.length<=160 && value.trim().length>0
 const at=n=>Number.isSafeInteger(n)&&n>=0
@@ -271,10 +271,67 @@ function textRow(row,channels){
   if(text)return {room,text,visible}
 }
 
+// Personal task lookup only reads the title and dates. An opaque visit
+// opens the same record reader as the calendar editor, after a user action.
+const taskProjection=`SELECT rowid AS pos,id,title,created_at AS created,due_at AS due,done_at AS done
+  FROM todos WHERE created_by='user' AND length(CAST(title AS BLOB))<=480
+  AND length(CAST(id AS BLOB))<=640`
+const taskDate=n=>at(n)&&n<=8640000000000000
+function validTask(item){
+  return item&&safe(item.id)&&!/[\p{Cc}\p{Cs}]/u.test(item.id)&&safe(item.title)&&
+    Number.isSafeInteger(item.pos)&&taskDate(item.created)&&
+    (item.due===null||taskDate(item.due))&&(item.done===null||taskDate(item.done))
+}
+async function scanTasks(host,request,start,needle,matches,checkCurrent){
+  const {db,fold}=host
+  // Compare both the stored title and the text shown by the simplified
+  // interface. Never convert an identifier, an editor value or a receipt.
+  const convert=/\p{Script=Han}/u.test(needle)&&host.displayHans
+  const alternative=convert&&fold(convert(needle))
+  const titleMatches=title=>{
+    const key=fold(title)
+    if(key.includes(needle))return true
+    if(!alternative)return false
+    const shown=fold(convert(key))
+    return shown.includes(needle)||shown.includes(alternative)
+  }
+  // Walk by rowid within each completion state, including imported lists.
+  // No OFFSET or sort of the archive and no retained copy of the text.
+  let done=start?.done??request.status==='done',before=start?.before
+  let beat=host.clock(),chunks=0
+  for(;;){
+    const rows=db.all(taskProjection+(done?' AND done_at IS NOT NULL':' AND done_at IS NULL')+
+      (before==null?'':' AND rowid<=?')+' ORDER BY rowid DESC LIMIT '+BATCH,...(before==null?[]:[before]))
+    for(const item of rows){
+      if(!validTask(item))continue
+      const title=plain(item.title)
+      if(!titleMatches(title))continue
+      if(matches.length===LIMIT)return {done,before:item.pos}
+      matches.push({id:item.id,item,view:{kind:'task',title,done,due:item.due,at:item.done??item.created}})
+    }
+    if(rows.length<BATCH){
+      if(done||request.status==='open')break
+      before=null
+      done=true
+    }else{
+      const last=rows.at(-1).pos
+      if(!Number.isSafeInteger(last)||last<=Number.MIN_SAFE_INTEGER)throw denied()
+      before=last-1
+    }
+    if(host.clock()-beat>=5||++chunks>=8){
+      await host.yield()
+      checkCurrent()
+      beat=host.clock()
+      chunks=0
+    }
+  }
+  return null
+}
+
 export function openFinder(host){
   const {db,fold,hash,stamp,token}=host
   const tickets=new Map()
-  const revision=()=>db.raw.findRevision
+  const revision=group=>group==='tasks'?db.raw.taskFindRevision:db.raw.findRevision
   const now=()=>host.clock()
   const purge=()=>{
     const t=now()
@@ -306,6 +363,7 @@ export function openFinder(host){
       Array.from(room.members.values(),identity)]))
   }
   function proof(group,entry) {
+    if(group==='tasks')return hash(key(group,entry.id,[entry.pos,entry.title,entry.due,entry.done,entry.created,revision(group)]))
     if(group==='roles')return hash(key(group,entry.id,identity(entry)))
     if(group==='files')return hash(key(group,entry.id,[entry.kind,entry.rev,entry.title,entry.parent,entry.dir]))
     const {row,room}=entry
@@ -320,6 +378,10 @@ export function openFinder(host){
     let row,match,payload
     if(group==='roles'){
       match=actors(db,host.now(),id).get(id)
+      payload={id}
+    }else if(group==='tasks'){
+      const item=db.get(taskProjection+' AND id=?',id)
+      if(validTask(item))match=item
       payload={id}
     }else if(group==='files'){
       match=host.titles(id)[0]
@@ -349,25 +411,28 @@ export function openFinder(host){
     check(GROUPS.includes(group)&&typeof q==='string'&&q.length<=96)
     check(only==null||multi&&validId(only))
     check(day==null||!!only)
+    check(request.status===undefined||group==='tasks'&&['open','done'].includes(request.status))
     const range=day==null?null:localRange(day)
     const needle=fold(plain(q))
     check((range||needle.length>0)&&needle.length<=120)
-    const fingerprint=hash(key('query',group,[needle,only,range]))
+    const fingerprint=hash(key('query',group,[needle,only,range,request.status]))
     let start=0,history=null
     if(after!=null){
       const ref=take(after,'next')
-      if(ref.fingerprint!==fingerprint||ref.rev!==revision())throw denied()
+      if(ref.fingerprint!==fingerprint||ref.rev!==revision(group))throw denied()
       start=ref.start
       history=ref.history
     }
-    const rev=revision()
+    const rev=revision(group)
     const checkCurrent=()=>{
       cancel(signal)
-      if(rev!==revision())throw denied()
+      if(rev!==revision(group))throw denied()
     }
     const matches=[]
     let next=null
-    if(!multi&&group!=='messages'){
+    if(group==='tasks'){
+      next=await scanTasks(host,request,start,needle,matches,checkCurrent)
+    }else if(!multi&&group!=='messages'){
       const entries=group==='roles'?[...actors(db,host.now()).values()]:host.titles()
       for(let i=start;i<entries.length;i++){
         const item=entries[i],title=plain(item.name??item.title)
@@ -433,7 +498,7 @@ export function openFinder(host){
     const page=(start,history)=>keep({type:'next',batch,rev,fingerprint,start,history})
     const more=next===null?null:page(next,{start,history})
     const back=history?page(history.start,history.history):null
-    return {items,batch,more,back,review:keep({type:'check',batch,rev})}
+    return {items,batch,more,back,review:keep({type:'check',batch,rev,group})}
   }
   return async function find(body,signal){
     cancel(signal)
@@ -446,8 +511,11 @@ export function openFinder(host){
         return {released:true}
       }
       case 'check':{
-        check(Array.isArray(body.tokens)&&body.tokens.length>=1&&body.tokens.length<=4)
-        return {current:body.tokens.every(k=>take(k,'check').rev===revision())}
+        check(Array.isArray(body.tokens)&&body.tokens.length>=1&&body.tokens.length<=GROUPS.length)
+        return {current:body.tokens.every(k=>{
+          const ref=take(k,'check')
+          return ref.rev===revision(ref.group)
+        })}
       }
       case 'open':{
         const ref=take(body.ticket,'row')
@@ -460,7 +528,8 @@ export function openFinder(host){
         if(body.page!==target[ref.group])throw denied()
         tickets.delete(body.token)
         const intent=resolve(ref)
-        if(ref.group==='groups')intent.ready=keep({type:'check',rev:revision()},30000)
+        if(ref.group==='groups'||ref.group==='tasks')
+          intent.ready=keep({type:'check',group:ref.group,rev:revision(ref.group)},30000)
         if(intent.mid){
           intent.review=keep({type:'source',group:ref.group,id:ref.id,fingerprint:ref.fingerprint},30000)
         }
