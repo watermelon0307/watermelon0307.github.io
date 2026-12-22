@@ -117,6 +117,7 @@ async function open(w, h, opt) {
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   const ls = { 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', 'warmth.guide.offer.v1': '1', 'warmth.beta.welcome.v1': '1', yowen_session: JSON.stringify({ id: 'u_test', login: 'tester', nick: '測試' }) };
   await p.addInitScript((ls) => { try { if (window.top === window) { if (!sessionStorage.getItem('__seeded')) { for (const k in ls) localStorage.setItem(k, ls[k]); sessionStorage.setItem('__seeded', '1'); } sessionStorage.setItem('warmth.intro.session', '1'); } Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get() { return {}; }, set() {}, configurable: false }); } catch (e) { /* 略過 */ } }, ls);
+  if (process.env.TAPHONE_AT) await p.clock.install({ time: new Date(process.env.TAPHONE_AT) });
   await p.goto(BASE + '/index.html?from=intro');
   await p.waitForFunction(() => window.__yuwenLocal && window.WarmthOS && window.YWVecMemApp && YWVecMemApp.db && document.getElementById('root') && document.getElementById('root').children.length, null, { timeout: 90000 });
   await sleep(1500);
@@ -324,11 +325,22 @@ async function offline() {
 
   // ---- 相冊 ----
   await app(fr2, 'photos');
-  await fr2.waitForFunction(() => document.querySelector('.tp-album img[src^="blob:"]') && document.querySelector('.pic.broken'), null, { timeout: 20000 }).catch(() => {});
+  // 00:30–00:59：甜點在今天，夕陽在昨天，跨日標題會把夕陽推到預載區外。
+  // 跟使用者一樣捲到該張，再等瀏覽器成功解碼，不能只看 blob 網址。
+  const photo = fr2.locator('.tp-pol').filter({ hasText: '下班路上的夕陽' });
+  await photo.scrollIntoViewIfNeeded();
+  await fr2.waitForFunction(() => {
+    const card = [...document.querySelectorAll('.tp-pol')].find(el => el.textContent.includes('下班路上的夕陽'));
+    const img = card?.querySelector('img[src^="blob:"]');
+    return img?.complete && img.naturalWidth === 320 && img.naturalHeight === 320;
+  }, null, { timeout: 20000 });
+  const gone = fr2.locator('.tp-pol').filter({ hasText: '這張的網址已經失效了' });
+  await gone.scrollIntoViewIfNeeded();
+  await gone.locator('.pic.broken').waitFor({ state: 'visible', timeout: 20000 });
   t = await bodyText(fr2); seenText.push(t);
   const pols = await fr2.$$eval('.tp-pol', (bs) => bs.map((b) => ({ chip: !!b.querySelector('.tp-chip.ai'), img: !!b.querySelector('img[src^="blob:"]'), broken: !!b.querySelector('.pic.broken'), txt: (b.querySelector('.pic .txt') || {}).textContent || '', cap: b.querySelector('.cap').textContent, tag: (b.querySelector('.chips .tag') || {}).textContent || '' })));
   ok(pols.length === 5 && pols.every((x) => x.chip), '相冊：5 張（照片、文字照片），每一張都標「AI 生成」', pols);
-  ok(pols.some((x) => x.img && /夕陽/.test(x.cap)), '生圖服務畫的照片：從外殼讀進來，是真的圖片');
+  ok(pols.some((x) => x.img && /夕陽/.test(x.cap)), '生圖服務畫的照片：從外殼讀進來，確實解碼成 320×320 像素', pols);
   ok(pols.some((x) => x.broken && x.txt === '這張圖讀不到了'), '網址失效的圖片：說「這張圖讀不到了」，不留破圖示');
   ok(pols.some((x) => x.txt === '文字描述・沒有實際影像' && /抹茶戚風/.test(x.cap)), '聊天裡的文字照片：寫明「文字描述・沒有實際影像」');
   ok(pols.some((x) => x.tag === '食物' && /麵店/.test(x.cap)) && pols.some((x) => x.tag === '風景'), '手機裡 AI 寫的文字照片：標出種類');
