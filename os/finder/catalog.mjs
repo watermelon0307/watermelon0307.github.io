@@ -97,7 +97,8 @@ function numberDuplicates(entries,title){
 }
 function rooms(db,people,primaryOnly=false){
   const found=new Map(),main=new Set()
-  for(const row of db.all(`SELECT id,members,created_at,title,
+  // Primary-room history checks do not need conversation titles, including hidden ones.
+  for(const row of db.all(`SELECT id,members,created_at,${primaryOnly?'NULL':'title'} AS title,
       CASE WHEN json_type(CASE WHEN json_valid(settings) THEN settings END)='object' THEN
         json_extract(settings,'$.branchOf','$.quiet','$.sealAt','$.hidden','$.locked','$.archived','$.deleted','$.mode')
       END AS flags
