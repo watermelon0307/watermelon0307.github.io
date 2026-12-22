@@ -7,6 +7,7 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['TASK_FIND','task-find','v1652'],
   ['RESTORE_ITEMS','restore-items','v1651'],
   ['LINK_FIND','link-find','v1650'],
   ['ROOM_FIND','room-find','v1649'],
