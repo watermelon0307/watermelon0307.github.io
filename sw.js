@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23h-home-icons";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23i-calls";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -86,7 +86,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",124395,"b915b93fec864ec35dd9e9c66072d83d5a6d4bd5e640c6c24403aafd23f588bd"],
+  ["os/bridge.js",124403,"55780ebd9bc09ab4de7bfe96a5c11ceb1eb678b457ffef6d32220e47ad2a8902"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -500,7 +500,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23h-home-icons";
+const STARTUP_VERSION = "2026-12-23i-calls";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -519,9 +519,9 @@ const STARTUP_COPIES = [
   ["yw-call-avatar.js",17166,"8f0f7d30a6789d851fe36c15e50039736ecb635c001d84fed5481dc2b10f5307"],
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
-  ["yw-call-monitor.css",15137,"1b37f0f1b35dfda3079e8d1a0e175121c510045b4ed10c32169dda4d3cbbbd7b"],
-  ["yw-call-monitor.js",99734,"5efc7482dc25d8f911c2f171b53d801a0bb363f0fbd94f7581696003588fd4bf"],
-  ["yw-call-turn.js",24799,"9c331ff8a08091115f43e575983a5b840f0faf2ec013d75869ad0692b61f17b1"],
+  ["yw-call-monitor.css",15392,"73072d15fcd4335978b86cf59e5bd99e2af70d7e58c6023d53797b5771f0c8bd"],
+  ["yw-call-monitor.js",102814,"8e84b5499850d96dcd4492f5613d8ac02f2a4f3a57c31eeee29c9f0a46eb0192"],
+  ["yw-call-turn.js",25538,"db4a59e7e69b346330e48bd29cdcd47971e9e5ff023fca37c0cb1c66a2b484f7"],
   ["yw-say.js",33508,"7683aa90b7c12dd20f24e7f730eb1b320daf6223028721c70cca7749cce0827d"],
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",92725,"56afdf89e4b7dc22d2096f90fb1eda55a7fe294d59ef06b98764b7ba1f580ff2"],
@@ -536,10 +536,10 @@ const STARTUP_COPIES = [
   ["os/fonts/jost-400.woff2",9404,"f94cffda16515fbb1667a2662d6b46f5610a942fd02fe88d67ff98f776288962"],
   ["os/fonts/jost-500.woff2",10476,"98dce4f076fe71a123a7cd44470e6f05e969cb6d7c9b2717766ad103e3597297"],
   ["os/badge.js",7236,"a4de7078e15a8a14d75f86e1288b7e417f407ea0768b4faa816275bbfa53b05c"],
-  ["os/bond.js",39551,"4ca740c7772d038d60052155763bfe7e0466a94bf9cb039576c047c771b1e6e7"],
+  ["os/bond.js",39573,"40c56bdf869570c368d21a8f927c4a3cc990d463db92a021c2f26702c359b023"],
   ["os/char-alts.js",33241,"2fa9a57c4c9e7e72a2f6923abd0fd48c08422da54c5a546120f20a11731821d9"],
   ["os/char-gone.js",10966,"7faf0ef3e5468ee1482b22ee50c4b6df7b3df5651a092a927246f9752e712f62"],
-  ["os/chat-vfx.js",11957,"73703900b391ccf3e9dc27e3bae5f7098c391fbd730cb8e66c5e8fd71487ed15"],
+  ["os/chat-vfx.js",12743,"49084048263ddd6b9934935eb7bc7c4d5f3d9473258d097022037aa30a31da77"],
   ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],
   ["os/chat-visit.js",10588,"45ee16580d182ab94cfdbfb08df94cf1fbf04a0fb54b9ffc04aa659ff9818bd9"],
   ["os/douyin-together.js",67150,"4e935cd832e5933ef0b725577cf7a8f693385d15d272c1d68f1c7510c2823bb6"],
@@ -554,7 +554,7 @@ const STARTUP_COPIES = [
   ["os/pet.js",46823,"8f1c7906d86080394848b23fa505f0bfd6abd9c00b71ef41f9f386897aed5c4e"],
   ["os/pinch-view.js",11840,"addbd8dda3e2bef5fc0921c0d3b91975fcf2a5db9bc506d048e7491f205ed491"],
   ["os/screen-chat.js",3040,"9a559bd62e95dba4025cf36ba284b621261be5db9218ee1322d5f7edadce303f"],
-  ["os/shop-agent.js",38081,"52c29c04a806f40fb2d6c793bedf9aeae54093f004496363133b7e11f3d6bd8e"],
+  ["os/shop-agent.js",38269,"bdf69eeeb67cbe1eb7af6d7f0019dd364add26c91877fa9bff78809a8e2c33b1"],
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
   ["os/stk-plus.js",86812,"a0a93d908a6fc70f076f70dee93a77a81b30a16e751d02bd0d9af5ee434d395a"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
@@ -590,7 +590,7 @@ const STARTUP_COPIES = [
   ["yw-discover.js",3520,"8186ad90b5962b25ab5d0cb806e4ece6080e7612b5ec0e54ec63918928313a99"],
   ["yw-gift.js",10213,"ecc706ca5ad1ba61d14e829a5e44c26faeae5425be0539fb7edf31e589946be5"],
   ["yw-listen-log.js",7978,"5f85277a4b0b7c8596e17be7053444d362a2843da19e7e3e711a7e17fa10bd4f"],
-  ["yw-moss-live.js",29816,"e1379c09b4583dedd52ba61891bbcc4691e3121e8505b9ef1209c1c4be7255ee"],
+  ["yw-moss-live.js",30065,"4cf0ba785d96b8b36a4bfdb38ed862008c1770743dab0b692863cbce1f5b8b7c"],
   ["yw-music-account.js",6355,"afedc9e39dcc49c32b878faefe5af3a459eba9e2ec3b920b5a64275612c2ef8b"],
   ["yw-music-companion.css",3882,"e2c9e388fd957db039efdc4115a839eebff28256c3ef62c4e18b462ba78000ea"],
   ["yw-music-companion.js",17462,"f1b9c8ed9c27f40fdbfc261c22f99173e2fafcef7647f016cf6c1920f3c3f19a"],
@@ -605,7 +605,7 @@ const STARTUP_COPIES = [
   ["yw-timelab.js",69220,"4f5e8cd26e6884e5486464544c42ec6802fbd1bf0f43f0ee67a7e4acf40883b4"],
   ["yw-tutorial.css",15968,"6e0550d0d416f0b816cbfde3eb4ee27886c82720866f6a88e5da78d524905fa4"],
   ["yw-tutorial.js",39810,"89018714062aba2836dc48f954741df60d2117b3a60de6814aee20051f67ae2d"],
-  ["yw-vfx.js",11474,"26d95a9210f6ba04a7f8a8e9fdcd5b817c0a1567f3f856697f5f12cfceee2c4a"],
+  ["yw-vfx.js",21126,"884d4fc432de1005597cf343df8a08c50219b45f0cfdb670f75cfeb55103a303"],
   ["yw-visit.js",5246,"6d5a1f443403adf0e1134d3985600707b960ea7d277afd0e3cece24bd39c1d4e"],
   ["yw-visual.css",9338,"c1b7dcecb34cc90586de8677b69c683731f33a9565d6a29be07e27a58007843f"],
   ["yw-websearch.js",6177,"c5f14418adecf232aa90f572a9385e0a9723ed71c843ff6388a15abb1c3360dc"]
