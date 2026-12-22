@@ -25689,6 +25689,17 @@ function ta(e, A, t, i, beforeId) {
   try { return ywMessagePage(e, A, t, i, beforeId); }
   finally { metrics?.note("db", performance.now()-start); }
 }
+// 相簿收圖用：從新到舊，每次最多看 4000 則訊息、回 80 則有圖的。rowid 只在這一輪翻頁用，不存起來。
+function ywAlbumPictures(db, { what, since, before, now }) {
+  if (what === "drawn") return { now, next: 0, items: db.all(`SELECT p.url,p.caption,p.created_at,p.character_id,c.name FROM ai_photos p JOIN characters c ON c.id=p.character_id
+     WHERE p.created_at>=? ORDER BY p.created_at DESC LIMIT 2000`, since).map((r) => ({ url: String(r.url), caption: String(r.caption ?? ""), createdAt: Number(r.created_at), characterId: String(r.character_id), name: String(r.name) })) };
+  const top = before || Number(db.get("SELECT MAX(rowid) n FROM messages")?.n ?? 0) + 1, low = Math.max(0, top - 4000), size = 80;
+  const rows = db.all(`SELECT m.*, m.rowid AS pos FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
+     WHERE m.rowid < ? AND m.rowid >= ? AND m.created_at >= ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)
+       AND m.sender != 'system' AND m.kind NOT IN ('sticker','voice','audio') AND (m.kind IN ('image','photo') OR m.meta LIKE '%/uploads/%')
+     ORDER BY m.rowid DESC LIMIT ?`, top, low, since, size);
+  return { now, next: rows.length === size ? Number(rows[size - 1].pos) : low > 1 ? low : 0, items: rows.map(ea).filter((m) => !m.meta.recalled) };
+}
 function ywMessagePage(e, A, t, i, beforeId) {
   // 同毫秒按 SQLite 插入順序翻頁。只接受本對話且時間一致的錨點。
   const anchor = beforeId && e.get("SELECT rowid AS pos FROM messages WHERE id=? AND conversation_id=? AND created_at=?", beforeId, A, t);
@@ -55651,6 +55662,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       if (d instanceof ok) throw d;
       return c.json({ error: String(d && d.message || "生成失敗").slice(0, 200) }, 502);
     }
+  }), i.get("/api/album/pictures", (c) => {
+    // 相簿自動收／補收（os/album-auto.js）：只列有圖的訊息，一次看一段，回 next 給下一頁；什麼都不寫
+    c.header("Cache-Control", "private, no-store");
+    const q = (k) => { const v = Number(c.req.query(k)); return Number.isSafeInteger(v) && v > 0 ? v : 0; };
+    return c.json(ywAlbumPictures(A.db, { what: c.req.query("what"), since: q("since"), before: q("before"), now: A.now().getTime() }));
   }), i.get("/api/characters/:id/photos", (c) => {
     const E = c.req.param("id");
     return zA(A.db, E) ? c.json(HvA(A, E)) : c.json({ error: "not found" }, 404);

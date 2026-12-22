@@ -29,7 +29,7 @@ const NOTES_BUNDLE = ["os/Notes.dc.html", "os/notes-merge.js", "os/skin/Notes.cs
 // 升級時依過去已快取的入口選取完整相依檔。只搬程式，使用者的相片與筆記仍在原本的儲存區。
 const ALBUM_BUNDLE = [
   "os/Album.html", "os/album.css", "os/album-store.js", "os/album-cloud.js", "os/album-sync.mjs",
-  "os/album.js", "os/album-tools.js", "os/album-studio.js"
+  "os/album.js", "os/album-tools.js", "os/album-studio.js", "os/album-auto.js"
 ];
 const WORLD_BUNDLE = ["os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css"];
 const SETTINGS_BUNDLE = [
