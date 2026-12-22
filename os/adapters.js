@@ -233,7 +233,7 @@
         } else if (ty === 'card' || ty === 'bill') {
           out = base({ from: 'sys', text: text, icon: 'none', pay: act });   // WARMTH PAY：角色給的卡、記帳建議（chat-menu.js 畫成卡片）
         } else if (ty === 'photo') {
-          out = base({ pic: String(act.url || ''), picCap: String(act.caption || ''), picGrad: Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null, text: '' });
+          out = base({ pic: String(act.url || act.image || ''), picCap: String(act.caption || ''), picGrad: Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null, text: '' });
         } else if (ty === 'poke') {
           out = base({ from: 'sys', text: text, icon: 'care' });
         } else if (ty === 'bond') {
