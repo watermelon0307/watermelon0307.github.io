@@ -423,6 +423,7 @@
       ed.p = c.p; ed.ep = c.ep; ed.kind = sv.kind || c.p.kind || 'openai';
       ed.model = sv.model || '';
       ed.think = sv.extra && (sv.extra.thinking === true || sv.extra.thinking === false || sv.extra.thinking === 'auto') ? sv.extra.thinking : (c.ep === 'ling' ? 'auto' : null);
+      ed.effort = (sv.extra && sv.extra.effort) || '';
       if (c.p.epInput && /^ep-/.test(ed.model)) { ed.epid = ed.model; }
       var f = c.p.groups ? findModel(c.p, sv.model) : null;
       ed.mobj = f ? f.m : null;
@@ -559,6 +560,7 @@
         h += '<label class="fld"><span>思考模式<em>會先思考再回答的模型才有作用；關掉回覆比較快</em></span><div class="chips" role="group" aria-label="思考模式" data-wk-capsule="ai-think">' +
           [['auto', '自動：聊天關、辯論與圓桌開'], ['true', '一律開'], ['false', '一律關'], ['none', '照模型預設']].map(function (x) { return '<button type="button" class="chip" data-act="think" data-v="' + x[0] + '" aria-pressed="' + (tk === x[0]) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div></label>';
       }
+      h += '<div class="fld" id="ed-effort">' + effortHtml() + '</div>';
       h += '<label class="switch"><span>設為預設<small>所有角色都用這一家回覆</small></span><input class="sw" id="ed-def" type="checkbox" role="switch"' + (ed.makeDef ? ' checked' : '') + '></label>';
       h += '<div class="row2"><button type="button" class="btn" data-act="ed-test">' + ico('pulse') + '只測試</button><button type="button" class="btn p" data-act="ed-save">測試並儲存</button></div><div id="ed-res" aria-live="polite">' + resultHtml(ed.test) + '</div></div>';
       if (e && e.local) h += '<p class="note">本機和自架的模型不會使用「外部服務（MCP）」的工具，避免模型不支援時整段回覆失敗。</p>';
@@ -572,7 +574,44 @@
     var back = sameStep && keepFocus ? el.querySelector(keepFocus) : null;
     if (back) back.focus({ preventScroll: true });
     else if (!sameStep) { var t = $('#ed-title'); if (t) t.focus({ preventScroll: true }); }
+    loadEffort();
   }
+  // ---------- 推理強度 ----------
+  // 檔位由主程式照「網址＋模型」給（ywLv：只有各家文件寫明的才有），這裡不自己猜；選了但換到不支援的模型時，會當作沒選
+  var EF_N = { minimal: '極低', low: '低', medium: '中', high: '高', xhigh: '很高', max: '最高' }, efMap = {}, efT = 0;
+  function efKey() { return [ed.kind, baseNow(), ed.epid || ed.model].join('|'); }
+  function loadEffort() {
+    if (!ed || ed.step !== 2) return;
+    var k = efKey();
+    if (efMap[k]) { paintEffort(); return; }
+    clearTimeout(efT);
+    efT = setTimeout(function () {
+      if (!ed || efKey() !== k) return;
+      api('/api/providers/effort?kind=' + ed.kind + '&baseUrl=' + encodeURIComponent(baseNow()) + '&model=' + encodeURIComponent(ed.epid || ed.model)).then(function (r) {
+        efMap[k] = r && Array.isArray(r.levels) ? r : { levels: [] };
+        if (ed && efKey() === k) paintEffort();
+      }, function () { if (ed && efKey() === k) paintEffort(true); });
+    }, 260);
+  }
+  function effortHtml(fail) {
+    var L = efMap[efKey()], h = '<span><b style="font:inherit;white-space:nowrap">推理強度</b><em>回答前先想多久；想得越多越慢，用掉的 token 也越多</em></span>', eff = ed.effort || '';
+    if (!L) return h + '<p class="epnote">' + (fail ? '讀不到這個模型支援哪些檔位，先照預設。' : ed.model || ed.epid ? '正在看這個模型支援哪些檔位…' : '先選模型，才知道有哪些檔位。') + '</p>';
+    if (L.official) return h + '<p class="epnote">官方服務想多少由伺服器固定，這裡不用選。虹幣照 TA 實際寫出來的字數算，思考的部分不會另外扣。</p>';
+    if (!L.levels.length) return h + '<p class="epnote">這個模型沒有可以選的強度，或還沒確認它收哪些檔位，先照預設。</p>';
+    var off = ed.kind !== 'anthropic' && ed.think === false;
+    if (off) return h + '<p class="epnote">上面的思考模式選了「一律關」，強度就不會用到。</p>';
+    var sup = L.levels.indexOf(eff) >= 0, cur = eff === 'def' || sup ? eff : '';
+    var items = [['', '預設'], ['def', '照模型預設']].concat(L.levels.map(function (v) { return [v, EF_N[v] || v]; }));
+    h += '<div class="chips" role="group" aria-label="推理強度" data-wk-capsule="ai-effort">' + items.map(function (x) {
+      return '<button type="button" class="chip" data-act="effort" data-v="' + x[0] + '" aria-pressed="' + (cur === x[0]) + '">' + esc(x[1]) + (EF_N[x[0]] ? '<i>' + x[0] + '</i>' : '') + '</button>';
+    }).join('') + '</div>';
+    var t = cur === '' ? '聊天時盡量少想，回得比較快；辯論、圓桌那些照模型自己的預設。' : cur === 'def' ? '什麼都不帶，聊天也照模型自己的預設，可能會慢一點。' : '聊天也會照這一檔想。' + (ed.kind !== 'anthropic' && ed.think === 'auto' ? '不過思考模式是「自動」，一般聊天還是關著。' : '') + '費用由服務商照 token 算，思考的部分通常也算在內。';
+    if (eff && eff !== 'def' && !sup) t = '原本選的「' + (EF_N[eff] || eff) + '」這個模型沒有，先照預設。' + t;
+    if (sup && (L.rejected || []).indexOf(eff) >= 0) t = '服務商退回過這一檔，現在實際上照模型預設在回。換一檔試試。';
+    else if (cur && cur !== 'def' && !L.sure) t += '這不是官方網址，中轉的服務可能不理會這個設定。';
+    return h + '<p class="epnote">' + esc(t) + '</p>';
+  }
+  function paintEffort(fail) { var box = $('#ed-effort'); if (box) box.innerHTML = effortHtml(fail); }
   function liveModels() {
     if (!ed.live || !ed.live.length) return '';
     var list = ed.live.filter(function (x) { return !NOT_CHAT.test(x); }).slice(0, 24);
@@ -625,6 +664,8 @@
       if (e && e.id === 'ling') { x.temperature = 1; x.top_p = 0.95; x.top_k = 20; }
       b.extra = x;
     }
+    if (ed.kind === 'anthropic') b.extra = {};
+    if (ed.effort) b.extra.effort = ed.effort;
     return b;
   }
   function validate() {
@@ -731,6 +772,7 @@
     else if (a === 'icon-pick') { readInputs(); pickIcon(b.getAttribute('data-p')); }
     else if (a === 'icon-reset') { readInputs(); var o2 = icons(); delete o2[b.getAttribute('data-p')]; try { localStorage.setItem(ICON_KEY, JSON.stringify(o2)); } catch (er) {} renderEditor(); renderMain(); }
     else if (a === 'think') { readInputs(); var tv = b.getAttribute('data-v'); ed.think = tv === 'true' ? true : tv === 'false' ? false : tv === 'auto' ? 'auto' : 'none'; renderEditor(); }
+    else if (a === 'effort') { readInputs(); ed.effort = b.getAttribute('data-v') || ''; paintEffort(); var fb = document.querySelector('#ed-effort [data-v="' + ed.effort + '"]'); if (fb) fb.focus({ preventScroll: true }); }
     else if (a === 'live') { readInputs(); ed.model = b.getAttribute('data-v'); ed.test = null; renderEditor(true); }
     else if (a === 'ed-test') runTest();
     else if (a === 'ed-save') save();
@@ -779,6 +821,7 @@
   });
   // 打模型名稱時，「看得懂圖片」跟著猜（還沒實測、也沒自己切過才會跟）
   document.addEventListener('input', function (e) {
+    if (ed && e.target && /^ed-(model|base|epid)$/.test(e.target.id)) { readInputs(); paintEffort(); loadEffort(); }
     if (e.target && e.target.id === 'ed-model' && ed && ed.vis && ed.vis.by === 'guess') { ed.vis.on = VISION_RE.test(e.target.value || ''); paintVis(); }
   });
   document.addEventListener('keydown', function (e) {

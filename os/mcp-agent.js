@@ -392,7 +392,7 @@
       const dy = r.ok && !builtin && DY() ? DY().pick(r) : [];
       if (dy.length) return { label, st: "done", text: DY().summary(dy, RES_MAX - 60), small: name + " 用了「" + label + "」：找到 " + dy.length + " 支抖音影片", args, dy, tool: t.name };
       // Never persist private memory content in the system line.
-      return { label, st: r.ok ? "done" : "fail", text: clip(txt, RES_MAX) || "（沒有回傳內容）", small: r.ok ? name + " 用了「" + label + "」" : "「" + label + "」回報失敗", args };
+      return { label, st: r.ok ? "done" : "fail", text: clip(txt, RES_MAX) || "（沒有回傳內容）", hide: builtin || !!pii, small: r.ok ? name + " 用了「" + label + "」" : "「" + label + "」回報失敗", args };
     } catch (e) {
       const ms = Math.round(performance.now() - t0), why = "工具呼叫失敗或權限已變更，請先核對紀錄";
       M.log({ kind: "call", sid: s.id, tool: t.name, need: t.need, ok: false, note: "聊天：" + name + "。執行失敗" });
@@ -414,8 +414,9 @@
       (anyOk ? "照你的性格，把對對方有用的重點自然地告訴他，一到幾句、口語；不要整段照念，不要編回傳內容裡沒有的東西。" : "照你的性格自然地讓對方知道沒做成（可以換個方式幫忙，或之後再試），一兩句就好；不要假裝有結果。") +
       "不要提「導演」「系統」「提示」「工具標記」這些字，也不要在這次回覆再加同一個標記。";
   }
-  async function send(convId, small, text, card, expectedCharacter) {
+  async function send(convId, small, text, card, expectedCharacter, ops) {
     const body = { type: "mcp_tool", system: small, text,expectedCharacter };
+    if (ops && ops.length) body.ops = ops;   // 聊天裡那一行可以點開看參數與結果（chat-live.js 的操作卡片；主程式會先遮掉敏感內容再存）
     if (card) body.card = card;   // 抖音影片卡（os/douyin-together.js 的 card）：主程式存成 TA 傳的一張卡片
     const r = await window.fetch("/api/conversations/" + encodeURIComponent(convId) + "/action", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error("沒有送出去");
@@ -503,7 +504,8 @@
     const dyAll = res.reduce((a, r) => (r.dy ? a.concat(r.dy) : a), []), dyTool = (res.filter((r) => r.dy)[0] || {}).tool || "";
     const card = dyAll.length && DY() ? DY().card(dyAll, dyTool) : null;
     if (card) { try { DY().push(cid, card.items); } catch (e) { console.warn("[mcp-agent] 抖音", e); } }
-    await send(convId, small, directorText(res), card, cid).catch((e) => toast((e && e.message) || "工具結果沒有送回聊天"));
+    const ops = res.map((r) => ({ n: r.label, st: r.st, hide: !!r.hide, a: r.hide ? null : r.args, r: r.hide ? "" : r.st === "denied" ? "你沒有答應，所以沒有執行。" : r.text || r.why || "" }));
+    await send(convId, small, directorText(res), card, cid, ops).catch((e) => toast((e && e.message) || "工具結果沒有送回聊天"));
   }
 
   /* ---------- 外部記憶只在記憶查詢時暫用 ---------- */

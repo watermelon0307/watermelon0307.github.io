@@ -656,6 +656,7 @@
   }
   // New lines do not replace the transcript or disturb an older batch.
   function appendLine(m) {
+    finishReveal();   // 下一則到了：上一則立刻補齊
     const box=$('#gmsgs'), end=box?.querySelector('#gtyping'), n=S.msgs.length;
     if(!end||box.__count!==n-1||n===120||m.sender==='user'&&box.querySelector('.g-errw'))return repaintMsgs();
     const near=box.scrollHeight-box.scrollTop-box.clientHeight<160;
@@ -681,6 +682,20 @@
     box.__count=n;box.__messages=null;
     end.innerHTML=typingLine();updateStop();
     if(STK)STK.follow();else if(near)scrollEnd();
+    revealLine(m,near);
+  }
+  // 逐字出現（chat-reveal.js）：整句已經排好，只換最新那一顆泡泡裡的文字節點，不重畫訊息區。
+  // 有 @、轉發、中文對照的（不只一段純文字）照樣整句；往上翻舊訊息時也不跑，省得底下一直在動。
+  let revealEnd=null;
+  function finishReveal(){if(revealEnd){const f=revealEnd;revealEnd=null;f();}}
+  function revealLine(m,near) {
+    const R=window.YWReveal;
+    if(!R||!near||m.kind!=='text'||m.sender==='user'||m.sender==='system'||m.meta?.partial||m.meta?.sub||S.conv?.settings?.typing==='whole'||!R.ok(m.content))return;
+    const bub=document.querySelector('#gmsgs .g-bub[data-mid="'+CSS.escape(m.id)+'"]'),node=bub?.lastChild;
+    if(node?.nodeType!==3||node.data!==m.content)return;
+    let done=false;
+    const end=R.run(m.content,text=>{node.data=text;},()=>{done=true;node.data=m.content;});
+    if(!done)revealEnd=end;
   }
   function repaintMsgs(typingOnly) {
     var box = $('#gmsgs'); if (!box) return;
@@ -1215,7 +1230,7 @@
     if (a === 'send') { send(); return; }
     if (a === 'unreply') { S.reply = null; $('#greply').hidden = true; return; }
     if (a === 'ai') { W.go('AI.html', b); return; }
-    if (a === 'stop') { api('/api/generation/stop', { body: { conversationId: S.conv?.id } }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
+    if (a === 'stop') { finishReveal(); api('/api/generation/stop', { body: { conversationId: S.conv?.id } }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
     if (a === 'atmenu') { var m = $('#gment'); $('#gtools').hidden = true; if (m) m.hidden = !m.hidden; return; }
     if (a === 'tools') { var tl = $('#gtools'); $('#gment').hidden = true; if (tl) tl.hidden = !tl.hidden; b.classList.toggle('on', !tl.hidden); return; }
     if (a === 'at') {

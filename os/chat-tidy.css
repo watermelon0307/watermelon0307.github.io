@@ -35,6 +35,11 @@ html.wk-night .xz-os-tx { color: rgba(236, 241, 251, .92); }
 
 /* ---------- 生成記憶的草稿 ---------- */
 .xz-memo { margin-top: 2px; }
+/* 超過 60 則分批時：每一批的標題、整理失敗的那一批 */
+.xz-mp { margin: 16px 2px 0; font-size: 12.5px; font-weight: 700; color: var(--c-ink-2, #BFD0F3); }
+.xz-me { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 10px 12px; border-radius: 16px; background: var(--c-fill, rgba(255, 255, 255, .05)); font-size: 13px; line-height: 1.5; color: var(--c-ink-2, #BFD0F3); }
+.xz-me span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.xz-me .xm-btn { flex: none; min-height: 40px; }
 .xz-mi { margin-top: 12px; padding: 10px; border-radius: 18px; background: var(--c-fill, rgba(255, 255, 255, .05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190, 215, 255, .1)); }
 .xz-mi .xm-ta { display: block; resize: none; line-height: 1.55; }
 .xz-mk { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
