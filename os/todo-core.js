@@ -175,7 +175,7 @@
       note.value=row.note||'';
       due.value=localMinute(row.dueAt);
       download.hidden=row.doneAt!=null || !row.dueAt;
-      info.textContent=(row.doneAt!=null?'已完成。':'')+(row.meetingMinutes?'揪團行程，長度 '+row.meetingMinutes+' 分鐘。修改只影響個人副本，不會分享給角色或行事曆訂閱。':fromNote?'從筆記加入。修改不會更動原稿，也不會分享給角色或行事曆訂閱。':'有時間的待辦會顯示在餘溫行事曆。');
+      info.textContent=(row.doneAt!=null?'已完成。':'')+(row.meetingMinutes?'揪團行程，長度 '+row.meetingMinutes+' 分鐘。修改只影響個人副本，不會分享給角色或行事曆訂閱。':fromNote?'個人待辦。修改不會更動原稿，也不會分享給角色或行事曆訂閱。':'有時間的待辦會顯示在餘溫行事曆。');
       recover.hidden=true;
       invalid=false;
       status.textContent='';

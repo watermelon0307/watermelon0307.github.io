@@ -75,6 +75,19 @@ const earlierWords={
   historyChanged:["這份舊存檔已移除或變更。請返回並重新開啟舊版清單。","这份旧存档已移除或更改。请返回并重新打开旧版列表。","以前のセーブが削除または変更されました。一覧を開き直してください。","이전 저장본이 사라지거나 변경되었습니다. 목록을 다시 열어 주세요.","This earlier save changed or is no longer available. Reopen the list of earlier saves."],
   currentRequired:["無法核對目前的雲端存檔和筆記權限，暫時不能逐則取回。這台的資料沒有變更。","无法核对当前云端存档和笔记权限，暂时不能逐条取回。本机资料没有更改。","現在のセーブとメモの権限を確認できないため、個別に取り込めません。変更はありません。","현재 클라우드 저장본과 메모 권한을 확인할 수 없어 개별 복구할 수 없습니다. 변경 사항이 없습니다.","A current cloud save is required to check note privacy before restoring individual notes. Nothing was changed."],
 };
+const earlierItems={
+  title:['從舊版挑選文字檔與待辦','从旧版挑选文本文件和待办','以前の文書とタスクを選ぶ','이전 문서 및 할 일 선택','Choose earlier files and tasks'],
+  cloud:earlierWords.cloud,
+  historyChanged:earlierWords.historyChanged,
+  currentRequired:['需要目前的雲端版本才能核對。尚未加入任何項目。','需要当前云端版本才能核对。尚未添加任何项目。','確認には現在のクラウド版が必要です。何も追加していません。','현재 클라우드 버전이 필요합니다. 추가된 항목이 없습니다.','A current cloud save is required. Nothing was added.'],
+  hint:['只另存副本。原檔與雲端版本都保留。','只另存副本。原件和云端版本都保留。','コピーを追加します。元の文書とクラウドの内容は残ります。','사본만 추가합니다. 원본과 클라우드는 바뀌지 않습니다.','Add separate copies. Keep the originals and cloud saves.'],
+  scope:['只列出本機與最新雲端仍有的文字檔和自建待辦。略過回收站與備忘錄行程。','只列出本机和最新云端仍有的文本文件和自建待办。跳过回收站与备忘录日程。','端末と最新のクラウド版の両方にあるテキストと自分のタスクのみ。ゴミ箱やメモの予定は除きます。','기기와 최신 클라우드에 모두 남아 있는 텍스트와 직접 만든 할 일만 표시합니다. 휴지통과 메모 일정은 제외합니다.','Only text files and your own tasks still present here and in the latest cloud save. Trash and tasks from notes are excluded.'],
+  where:['文字檔另存到根目錄。待辦副本保留完成狀態，預設不帶期限，不分享給角色或行事曆訂閱。','文本文件另存到根目录。待办副本保留完成状态，默认不带期限，不分享给角色或日历订阅。','文書は最上位に保存します。タスクのコピーは完了状態を保ち、通常は期限を除きます。キャラクターや購読カレンダーには共有しません。','문서는 최상위에 저장됩니다. 할 일 사본은 완료 상태를 유지하며 기한은 기본적으로 제외합니다. 캐릭터나 캘린더 구독자에게 공유하지 않습니다.','Files go in the root folder. Task copies keep completion status. Dates are off by default. Copies stay out of character tools and calendar subscriptions.'],
+  dates:['一併帶回原到期時間，可能在行事曆或提醒中出現','一并带回原到期时间，可能在日历或提醒中出现','元の期限も追加する。カレンダーや通知に表示される場合があります','원래 기한 포함. 캘린더나 알림에 표시될 수 있습니다','Include original due dates. They may appear in calendars or reminders.'],
+  find:noteWords.find,
+  clear:noteWords.clear,
+  noResults:['沒有相符的標題。已勾選的項目仍會保留。','没有匹配的标题。已勾选的项目仍会保留。','該当するタイトルはありません。選択済みの項目は保持されます。','일치하는 제목이 없습니다. 이전 선택은 유지됩니다.','No matching titles. Your selection is kept.']
+};
 const css=`
 #ywcm {
   --base:#faf8f5;--ink:#202d38;--muted:#5e666e;--accent:#22675c;--shade:#e2eeeb;--paper:#fff;
@@ -111,17 +124,18 @@ const css=`
 #ywcm p{margin:8px 0;font:inherit;color:inherit}
 #ywcm article{margin:10px 0;border:1px solid var(--border);background:var(--paper);border-radius:16px;padding:10px 14px}
 #ywcm article:has(:checked){border-color:var(--accent)}
+#ywcm .restore-dates{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;margin:8px 0}
 #ywcm article label{display:flex;align-items:center;gap:11px;min-height:44px;cursor:pointer}
-#ywcm article input{flex:none;display:grid;place-items:center;-webkit-appearance:none;appearance:none;
+#ywcm .restore-dates input,#ywcm article input{flex:none;display:grid;place-items:center;-webkit-appearance:none;appearance:none;
   width:22px;height:22px;margin:0;padding:0;border:2px solid var(--muted);border-radius:7px;cursor:pointer;background:var(--paper)}
-#ywcm article input:checked{background:var(--accent);border-color:var(--accent)}
-#ywcm article input:checked:after{content:'';width:10px;height:5px;border:solid var(--paper);border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
+#ywcm .restore-dates input:checked,#ywcm article input:checked{background:var(--accent);border-color:var(--accent)}
+#ywcm .restore-dates input:checked:after,#ywcm article input:checked:after{content:'';width:10px;height:5px;border:solid var(--paper);border-width:0 0 2.5px 2.5px;transform:translateY(-1px) rotate(-45deg)}
 #ywcm summary{list-style:none}
 #ywcm summary::-webkit-details-marker{display:none}
 #ywcm summary:before{content:'';display:inline-block;vertical-align:2px;margin:0 9px 0 4px;width:7px;height:7px;
   border-style:solid;border-width:0 2px 2px 0;transform:rotate(-45deg)}
 #ywcm details[open] summary:before{transform:rotate(45deg)}
-@media(forced-colors:active){#ywcm article input{-webkit-appearance:checkbox;appearance:auto}}
+@media(forced-colors:active){#ywcm .restore-dates input,#ywcm article input{-webkit-appearance:checkbox;appearance:auto}}
 #ywcm b{font-weight:680}
 #ywcm article strong,#ywcm summary{color:var(--accent);font-weight:680}
 #ywcm summary{cursor:pointer;min-height:40px;line-height:1.7;padding:9px 0 6px}
@@ -152,8 +166,9 @@ const css=`
 
 export function openChoice({lang,back,retry,apply,notes=false,earlier=false,syncOn=true,visit}) {
   const locale=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
-  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:words;
-  if(notes && earlier && !syncOn)labels.next=earlierWords.whenOff;
+  const archive=earlier&&!notes,searchable=notes||archive;
+  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:archive?{...words,...earlierItems}:words;
+  if(earlier&&!syncOn)labels.next=earlierWords.whenOff;
   const t=k=>labels[k][locale]||labels[k][0];
   const date=d=>new Date(d).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
   const format=new TextEncoder();
@@ -257,8 +272,12 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
   function showList() {
     const records=data().entries;
     subset=folder?records.filter(r=>r.branch.some(d=>d.id===folder)):records;
-    if(notes&&query)subset=records.filter(r=>normalized(r.remote.title).includes(normalized(query)));
-    const filters=notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
+    if(searchable&&query){
+      const term=normalized(query);
+      subset=records.filter(r=>normalized(r.remote.title).includes(term)||
+        archive&&r.local&&normalized(r.local.title).includes(term));
+    }
+    const filters=archive?['all','text','task']:notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
     const accept=(r,k)=>k==='all'||r.kind===k||(k==='diff'&&r.conflict);
     const bar=filters.map(k=>h`<button class="${filter===k?'selected':''}" aria-pressed="${filter===k?'true':'false'}"
       data-filter="${k}">${t(k)} ${subset.filter(r=>accept(r,k)).length}</button>`);
@@ -274,12 +293,14 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
         h`${!tree&&h`<p>${t('hint')}</p>`}<small>${t(tree?'scopeTree':'scope')}</small>
           ${modes()}
           <aside>${t('same')} ${data().same} · ${t('skipped')} ${data().skipped}</aside>
-          ${notes&&!!records.length&&h`<form class="note-query" autocomplete="off">
+          ${searchable&&!!records.length&&h`<form class="note-query" autocomplete="off">
             <input type="search" maxlength="160" aria-label="${t('find')}" placeholder="${t('find')}"
               autocomplete="off" autocapitalize="off" spellcheck="false" value="${query}">
             <button type="submit">${t('find')}</button>${!!query&&h`<button type="button" data-do="reset">${t('clear')}</button>`}
           </form>`}
-          ${!!records.length&&h`<div class="row filters">${bar}${(tree&&pages>1||notes&&entries.length>0)&&h`<button data-do="page"></button>`}</div>`}`}
+          ${!!records.length&&h`<div class="row filters">${bar}${(tree&&pages>1||searchable&&entries.length>0)&&h`<button data-do="page"></button>`}</div>`}`}
+      ${archive&&confirm&&entries.some(r=>r.kind==='task'&&r.remote.due)&&h`<label class="restore-dates">
+        <input type="checkbox" autocomplete="off" data-dates><span>${t('dates')}</span></label>`}
       ${shown.length?entries.map(article):h`<p role="status">${t(query?'noResults':'empty')}</p>`}
       ${!confirm&&pages>1&&nav}
       <aside>${confirm?t('next'):t(tree?'whereTree':'where')}</aside>`,
@@ -305,7 +326,7 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
     count();
   }
   function syncChecks() {
-    for(const box of content.querySelectorAll('input[type=checkbox]'))box.checked=selected.has(entries[Number(box.value)].stamp);
+    for(const box of content.querySelectorAll('article input[type=checkbox]'))box.checked=selected.has(entries[Number(box.value)].stamp);
   }
   function clear() {
     model=null;
@@ -321,7 +342,7 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
   }
   content.addEventListener('submit',e=>{
     e.preventDefault();
-    if(!notes || writing || confirm || !model || !e.target.matches('.note-query'))return;
+    if(!searchable || writing || confirm || !model || !e.target.matches('.note-query'))return;
     query=e.target.querySelector('input').value.trim().slice(0,160);
     filter='all';page=0;
     showList();
@@ -336,7 +357,7 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
       content.querySelector('select[data-folder]').focus();
       return;
     }
-    if(!e.target.matches('input[type=checkbox]'))return;
+    if(!e.target.matches('article input[type=checkbox]'))return;
     const r=entries[Number(e.target.value)];
     if(!r||e.target.checked===selected.has(r.stamp))return;
     if(e.target.checked)selected.add(r.stamp);
@@ -356,8 +377,8 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
       selected.clear();folder='';page=0;filter='all';
       tree=act==='tree';
       if(tree&&!folders.length)folders=listFolders(model.tree.entries);
-    }else if(act==='reset'&&notes&&!confirm){query='';filter='all';page=0;}
-    else if((act==='batch'&&folder&&tree||act==='page'&&(tree||notes))&&!confirm){
+    }else if(act==='reset'&&searchable&&!confirm){query='';filter='all';page=0;}
+    else if((act==='batch'&&folder&&tree||act==='page'&&(tree||searchable))&&!confirm){
       const rows=act==='batch'?subset:entries;
       const clear=allChecked(rows);
       for(const r of rows)if(clear)selected.delete(r.stamp);else selected.add(r.stamp);
@@ -369,10 +390,11 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
     else if(act==='more')page++;
     else if(act==='review'&&selected.size&&!cap())confirm=true;
     else if(act==='revise')confirm=false;
-    else if(act==='add'&&confirm&&selected.size&&!cap())return apply(notes?entries.map(r=>r.stamp):[...selected],tree);
+    else if(act==='add'&&confirm&&selected.size&&!cap())return apply(notes?entries.map(r=>r.stamp):[...selected],tree,
+      archive&&content.querySelector('input[data-dates]')?.checked===true);
     else return;
     showList();
-    if((tree||notes)&&!confirm&&(k||act==='more'||act==='prev')){
+    if((tree||searchable)&&!confirm&&(k||act==='more'||act==='prev')){
       const first=content.querySelector('article input');
       if(first){
         first.focus({preventScroll:true});
