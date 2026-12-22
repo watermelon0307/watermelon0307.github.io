@@ -78,15 +78,36 @@
     document.getElementById?.('ywcn')?.remove();
     clearTimeout(tickTimer);
     clearTimeout(hookTimer);
+    clearTimeout(visibilityTimer);
   }
   function checkOwner() { if (!current()) revoke(); }
+  // A navigation can hide the document before or after pagehide. A fetch
+  // started while WebKit is detaching the old page can fail outside the
+  // normal promise chain. Leave the persisted queue to the next writer.
+  var suspended=false, pageVersion=0, visibilityTimer;
+  function available(){
+    return !suspended && W.navigator?.onLine!==false && current() && W.ywLock?.ready?.()!==false;
+  }
+  W.addEventListener?.('pagehide',function(){
+    suspended=true;
+    pageVersion++;
+    clearTimeout(visibilityTimer);
+  });
   document.addEventListener('yw:owner-leaving',revoke);
   document.addEventListener('yowen:logout',revoke);
   document.addEventListener('yowen:authenticated',checkOwner);
   W.addEventListener?.('storage',function(e) {
     if (!e.key || e.key==='yowen_session' || e.key==='yowen_supabase_auth_v1') checkOwner();
   });
-  W.addEventListener?.('pageshow',function(e) { if(e.persisted) checkOwner(); });
+  W.addEventListener?.('pageshow',function(e) {
+    if (!e.persisted) return;
+    checkOwner();
+    suspended=false;
+    if (available()) flush();
+  });
+  W.addEventListener?.('online',function(){
+    if (available()) flush();
+  });
 
   // 角色名字、對話種類：從頁內後端讀（/api/characters、/api/conversations），讀不到就只送代碼
   var names=Object.create(null), convs=Object.create(null), lookAt=0, looking=null;
@@ -141,11 +162,12 @@
   // ---------- 送出 ----------
   var busy = false, backoff = 0;
   function flush() {
-    if (!current() || W.ywLock?.ready?.()===false || busy || !Q.length || !base()) return Promise.resolve(false);
+    if (!available() || busy || !Q.length || !base()) return Promise.resolve(false);
+    var version=pageVersion;
     if (noticeOn() && !acked()) return Promise.resolve(false);              // 告知打開而且還沒按「我知道了」：先不送
     busy = true;
     return token().then(function (tk) {
-      if (!tk || !current() || tk!==readLogin()?.token) return false;
+      if (!tk || version!==pageVersion || !available() || tk!==readLogin()?.token) return false;
       // 等待憑證時可能已刪除對話或撤回告知確認。
       if (!Q.length || (noticeOn() && !acked())) return false;
       var batch = Q.slice(0, 60);
@@ -212,7 +234,15 @@
     if (++tries < 600) hookTimer=setTimeout(hook, 500);
   })();
   if (current() && base()) tickTimer=setTimeout(loop, EVERY);
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+  document.addEventListener('visibilitychange',function(){
+    clearTimeout(visibilityTimer);
+    if (document.visibilityState==='hidden' && !suspended && !revoked) {
+      // A backgrounded tab can still flush. A departing page must not.
+      visibilityTimer=setTimeout(function(){
+        if (document.visibilityState==='hidden' && available()) flush();
+      },150);
+    }
+  });
 
   // 使用者刪除一段聊天：還在這台裝置排隊、沒送出的那段訊息一起丟掉（已經送到伺服器的營運備份不在這裡處理，照告知的天數保留）
   function drop(conv) {
