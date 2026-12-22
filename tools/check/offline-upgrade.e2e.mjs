@@ -171,6 +171,22 @@ async function boot(expected) {
         if(!sample.text.includes('海藍')||sample.text.includes('遠洋')||sample.matches.length!==1)return false;
         const correction=await import('/os/link-correction.mjs'),fix=await import('/os/link-correction-panel.mjs');
         const plans=await import('/os/link-plans.mjs'),poll=await import('/os/link-plans-panel.mjs');
+        const proposals=await import('/os/link-agenda-panel.mjs');
+        if(typeof proposals.proposalPanel!=='function'||typeof plans.optionsFor!=='function')return false;
+        // The device may open a cached room shell without any authority
+        // to read a group or compare private calendar data.
+        let consulted=0;
+        const unavailable=meeting.open({
+          clock:Date.now,current:()=>true,
+          read:async()=>{throw Error('offline')},
+          calendar:()=>{consulted++}
+        });
+        const now=Date.parse('2030-01-08T14:00:00Z');
+        try{
+          await unavailable.request({action:'suggest',room:'00000000-0000-4000-8000-000000000001',
+            audienceVersion:'1'.repeat(32),minutes:60,starts:[now,now+86400000]});
+          return false;
+        }catch(error){ if(error.message!=='plan_unavailable'||consulted!==0)return false; }
         const history=await import('/os/finder/link.mjs'),lookup=await import('/os/finder/link-panel.mjs');
         if(typeof history.searchPage!=='function'||typeof lookup.mountLookup!=='function')return false;
         return typeof trial.open==='function'&&typeof panel.open==='function'&&typeof plans.board==='function'&&typeof poll.open==='function'&&typeof meeting.open==='function'&&typeof correction.open==='function'&&typeof fix.open==='function'&&typeof book.selectBook==='function'&&typeof topics.open==='function'&&typeof profile.open==='function';
