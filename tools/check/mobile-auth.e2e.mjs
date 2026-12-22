@@ -417,6 +417,24 @@ async function run(){
         el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
     }));
     await capture(web.p,'auth-'+width);
+    const overlap=await web.p.evaluate(()=>{
+      const root=document.documentElement,prev=root.getAttribute('data-theme');
+      const bounds=sel=>document.querySelector(sel).getBoundingClientRect();
+      const form=document.querySelector('#authCard');
+      try {
+        for(const theme of ['vapor','valentine','christmas','gothic','abyss']){
+          root.dataset.theme=theme;
+          const forum=bounds('#openGuestForum'),lang=bounds('#authCard [data-l=zh-Hant]');
+          if(form.scrollWidth>form.clientWidth+1 || forum.right>lang.left+1 ||
+              Math.max(forum.bottom,lang.bottom)>bounds('#authMethod').top+1) return theme;
+        }
+        return '';
+      } finally {
+        if(prev===null) root.removeAttribute('data-theme');
+        else root.setAttribute('data-theme',prev);
+      }
+    });
+    assert.equal(overlap,'','no overlapping login controls at '+width);
     await web.social.scrollIntoViewIfNeeded();
     await web.social.click({trial:true});
     await web.p.locator('#agreeRow .box').click({trial:true});

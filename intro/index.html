@@ -1144,7 +1144,12 @@ html.official #auth.stage { top:var(--auth-top,0px); bottom:auto; height:var(--a
 html.official #auth .waterline { left:0; right:0; }
 html.official #auth #panes { overflow:clip; }
 html.official #auth .card { width:min(390px,calc(100vw - 28px)); max-height:calc(var(--auth-room,100dvh) - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom))); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scroll-padding-block:18px; }
-html.official #auth .card-head { min-height:44px; gap:10px; padding-right:100px; justify-content:flex-start; }
+/* 穿透卡片的水面高光與蒸氣波主題的負邊距，會遮住訪客和語言控制。 */
+html.official #authCard { background-color:rgba(var(--c-deep2),.68); }
+html.official #auth .card-head { margin:0; min-height:44px; gap:10px; padding:0 100px 0 0; justify-content:flex-start; }
+html.official[data-theme=vapor] #auth .card-head { background:none; border-radius:0; }
+html.official[data-theme=vapor] #auth .mark { gap:2px; }
+html.official[data-theme=vapor] #auth .mark i { flex:none; width:5px; height:5px; }
 html.official #authCard > .yw-lang { z-index:5; transform:none; top:11px; border-radius:25px; }
 html.official #authCard > .yw-lang button { min-width:44px; height:44px; border-radius:22px; }
 html.official #auth .kicker { display:block; color:var(--crystal); font-size:13px; font-weight:500; letter-spacing:.14em; }
