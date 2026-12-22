@@ -19,10 +19,19 @@ export async function fit(area){
   // The shared press effect briefly scales a tapped button down. Measure
   // the resting hitbox after finite button animations finish.
   await area.evaluate(async el=>{
-    const buttons=[...el.querySelectorAll('button')]
-    await Promise.allSettled(buttons.flatMap(b=>b.getAnimations?.()||[])
-      .filter(a=>a.playState==='running'&&Number.isFinite(a.effect?.getComputedTiming().endTime))
-      .map(a=>a.finished))
+    const paint=()=>new Promise(requestAnimationFrame)
+    // WebKit can resolve finished before the compositor has applied the
+    // final frame. A quick second tap can also replace the first spring.
+    // Observe two consecutive frames without an active finite animation.
+    let quiet=0
+    for(let n=0;n<6&&quiet<2;n++){
+      await paint()
+      const active=[...el.querySelectorAll('button')].flatMap(b=>b.getAnimations?.()||[])
+        .filter(a=>(a.pending||a.playState==='running')&&Number.isFinite(a.effect?.getComputedTiming().endTime))
+      if(!active.length){quiet++;continue}
+      quiet=0
+      await Promise.allSettled(active.map(a=>a.finished))
+    }
   })
   const bad=await area.evaluate(el=>{
     const r=el.getBoundingClientRect()
