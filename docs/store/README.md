@@ -2,7 +2,8 @@
 
 | 檔案 | 內容 |
 |---|---|
-| [使用者待辦.md](使用者待辦.md) | **從這裡開始**：只有本人能做的事（帳號、付費、金鑰），照順序 |
+| [testflight.md](testflight.md) | **第一步**。Apple 團隊簽署、內部測試上傳、真機驗收 |
+| [使用者待辦.md](使用者待辦.md) | 其他商店管道及日後公開上架的準備工作 |
 | [listing.md](listing.md) | 商店名稱、副標、簡短／完整說明（繁中、簡中、英文）、關鍵字、截圖文字 |
 | [privacy-labels.md](privacy-labels.md) | Google Play「資料安全」、內容分級；Apple「App 隱私」、年齡分級——逐題建議答案 |
 | [review-notes.md](review-notes.md) | 審核會卡的地方：已有的、這次補的、還缺的；給審核員的英文備註 |

@@ -124,3 +124,44 @@
 .ac-toast { position: absolute; z-index: 30; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 40px); padding: 10px 16px; border-radius: 14px; font-size: 13px; color: var(--btnink); background: var(--btn); box-shadow: var(--float); opacity: 0; transform: translate(-50%, 10px); transition: opacity .2s, transform .25s var(--ease); pointer-events: none; }
 .ac-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #ac *, #ac *::before { animation: none !important; transition: none !important; } }
+
+/* 跨裝置接續 */
+.ac-move { margin-top:14px; padding:10px 16px 2px; border-radius:var(--r); background:linear-gradient(135deg,var(--accsoft),transparent 72%),var(--surf); box-shadow:var(--edge),var(--shadow); overflow-wrap:anywhere }
+.ac-move-head,.ac-move h2 { display:flex; align-items:center; gap:8px }
+.ac-move-head { justify-content:space-between }
+.ac-move h2 { margin:0; font:600 16px/1.4 var(--sans) }
+.ac-move h2 svg { color:var(--acc) }
+.ac-move-head button,.ac-move details button { min-height:44px; font-size:13px; color:var(--acc); flex:none }
+.ac-move p { margin:4px 0; color:var(--ink2); font-size:13px }
+#acMoveState { color:var(--ink); font-weight:550; margin-top:0 }
+#acMoveState::before { display:inline-block; content:''; width:8px; height:8px; border-radius:50%; background:var(--ink3); margin:0 7px 1px 0 }
+.ac-move[data-state="saved"] #acMoveState::before { background:var(--ok) }
+.ac-move:is([data-state="pending"],[data-state="wait"],[data-state="syncing"]) #acMoveState::before { background:var(--warn) }
+.ac-move[data-state="error"] #acMoveState::before { background:var(--bad) }
+.ac-move-actions { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr)); gap:8px; margin:14px 0 2px }
+.ac-move-actions button { margin:0; font-size:14px; padding:4px }
+.ac-move summary { cursor:pointer; min-height:44px; padding:12px 0; color:var(--ink2); font-size:13px }
+.ac-move ol { padding-inline-start:19px; margin:0 0 10px; font-size:13px }
+.ac-move li + li { margin-top:6px }
+#ac button,#ac summary { touch-action:manipulation }
+#ac .ac-top { height:calc(60px + env(safe-area-inset-top,0px)); padding-inline:max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right)) }
+#ac .ac-round { width:44px; height:44px }
+#ac .ac-view { padding-inline:max(clamp(12px,4vw,20px),env(safe-area-inset-left)) max(clamp(12px,4vw,20px),env(safe-area-inset-right)); overscroll-behavior:contain }
+.ac-view > :is(.ac-sec,.ac-foot) { margin-inline:auto; padding-inline:4px }
+#ac .ac-eye { min-height:36px; min-width:44px; font-size:12px; border-radius:13px }
+#ac .ac-in { font-size:16px }
+#ac .ac-sheet { overscroll-behavior:contain; scroll-padding-block:12px }
+@media (max-width:355px) {
+  .ac-move,.ac-id,.ac-row { padding-inline:12px }
+  .ac-move-head,.ac-move h2,.ac-id { gap:6px }
+  .ac-av { width:44px; height:44px }
+  .ac-row .ac-ic { width:28px; height:28px }
+}
+@media (min-width:760px) and (min-height:540px) {
+  #ac .ac-sheetwrap { align-items:center }
+  #ac .ac-sheet { border-radius:var(--r); padding:24px }
+}
+.ac-move summary { display:flex; gap:9px; align-items:center; list-style:none }
+.ac-move summary::-webkit-details-marker { display:none }
+.ac-move summary::before { content:''; border:solid currentColor; border-width:0 1.5px 1.5px 0; width:6px; height:6px; transform:rotate(-45deg); margin-inline:1px 2px }
+.ac-move details[open] summary::before { transform:rotate(45deg) }

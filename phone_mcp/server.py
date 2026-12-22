@@ -302,3 +302,15 @@ app = CORSMiddleware(
     expose_headers=["mcp-session-id"],
     max_age=600,
 )
+
+# The native app's summary uses its own transport, CORS policy, credentials
+# and tool list. The existing server is unchanged if the feature is disabled.
+read_token = os.getenv("PHONE_MCP_READ_TOKEN", "").strip()
+if read_token:
+    if read_token == TOKEN:
+        raise RuntimeError("PHONE_MCP_READ_TOKEN must use a different credential")
+    if __package__:
+        from .phone_summary import with_summary
+    else:
+        from phone_summary import with_summary
+    app = with_summary(app, DATA, read_token, SECURITY.allowed_hosts, ALLOWED_ORIGINS)

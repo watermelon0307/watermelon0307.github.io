@@ -1,5 +1,33 @@
 {
   "common": ["os/bridge.js", "os/bridge.css", "os/ai.css", "os/phone-theme.css"],
+  "account": [
+    "os/Account.dc.html", "os/account.js", "os/account.css",
+    "yowen-supabase.js", "yowen-auth-config.js", "yw-cloud-save.js"
+  ],
+  "games": [
+    "os/Tycoon.html", "os/claude-shim.js", "os/tycoon.css", "os/skin/Tycoon.css",
+    "os/tycoon-data.js", "os/tycoon-engine.js", "os/tabletop-ai.js", "os/tycoon-ai.js",
+    "os/tycoon-map.js", "os/tycoon-app.js", "os/tycoon-rose.webp", "os/tycoon-ocean.webp",
+    "os/tycoon-neon.webp", "os/CardClub.html", "os/cardclub.css", "os/card-hand.css",
+    "os/chroma-engine.js", "os/chroma-ai.js", "os/chroma-cards.js", "os/chroma-lines.js",
+    "os/chroma-sfx.js", "os/chroma-call.js", "os/card-hand.js", "os/cardclub.js",
+    "os/CatPanic.html", "os/panic-cards.css", "os/catpanic.css", "os/panic-engine.js",
+    "os/panic-ai.js", "os/panic-cards.js", "os/panic-lines.js", "os/panic-sfx.js",
+    "os/panic-fx.js", "os/catpanic.js", "os/Werewolf.html", "os/werewolf.css",
+    "os/werewolf-engine.js", "os/werewolf-ai.js", "os/werewolf-sfx.js", "os/werewolf-cards.js",
+    "os/werewolf.js", "os/EternalNight.html", "os/eternal.css", "os/eternal-engine.js",
+    "os/eternal-lines.js", "os/eternal-ai.js", "os/eternal-art.js", "os/eternal-fx.js",
+    "os/eternal-sfx.js", "os/eternal.js", "os/DrawParty.html", "os/drawparty.css",
+    "os/brush-engine.js", "os/brush-trial.js", "os/bg-ai-core.js", "os/dp-engine.js",
+    "os/dp-words.js", "os/dp-shapes.js", "os/dp-doodle.js", "os/dp-canvas.js",
+    "os/dp-ai.js", "os/dp-art.js", "os/dp-sfx.js", "os/dp-gif.js",
+    "os/dp-app.js", "os/dp-room.js", "os/dp-chain.js", "os/dp-guess.js",
+    "os/dp-album.js", "os/dp-online.js", "os/drawparty.js", "os/Hop.html",
+    "os/hop.css", "os/hop-engine.js", "os/hop-data.js", "os/hop-sfx.js",
+    "os/hop-game.js", "os/hop.js", "os/hop-visual.js", "os/hop-flat.js",
+    "os/play/app.mjs", "os/tycoon-3d.js", "os/werewolf-3d.js", "os/werewolf-theater.js",
+    "os/w3d-tabletop.js", "os/hop-scene.js"
+  ],
   "workspace": [
     "os/Workspace.html", "os/workspace.js", "os/workspace.css", "os/skin/Workspace.css",
     "os/todo-core.js", "os/mood-store.js", "os/album-store.js"

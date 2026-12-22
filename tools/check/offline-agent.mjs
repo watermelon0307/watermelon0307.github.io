@@ -75,7 +75,7 @@ export async function rollback(page) {
   return status(frame,'WaitingApproval');
 }
 export async function verify(page,build,restart){
-  const files=['os/Flow.html','os/mcp-agent.js','os/mcp.js?v=20261216-mobile1','vendor/fflate/fflate.umd.js',
+  const files=['os/Flow.html','os/mcp-agent.js','os/mcp.js?v=20261222-mobile2','vendor/fflate/fflate.umd.js',
     ...(await readdir(new URL('../../os/flow/',import.meta.url))).filter(f=>/\.(mjs|css)$/.test(f)).map(f=>'os/flow/'+f)];
   const hash=await page.evaluate(async({files,build,text,draft})=>{
     if(navigator.onLine)throw Error('Agent must be offline');

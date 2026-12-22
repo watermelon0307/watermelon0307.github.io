@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#010208">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
@@ -1031,7 +1031,18 @@ html.official.handing #welcome { visibility: hidden !important; }
     check: async function () { return { status: 'pending' }; }
   };
   // 點了信裡的登入連結（不是輸入驗證碼）：換到登入狀態後重新整理，直接到「歡迎回來」
-  if (q.get('code') && provider) { provider.restore().then(function (a) { if (a && !a.offline) location.replace(location.pathname + '?next=' + encodeURIComponent(NEXT)); }, function () {}); }
+  function onReturnError() {
+    history.replaceState(null,'',location.pathname + '?next=' + encodeURIComponent(NEXT));
+    function notify() { document.getElementById('socialError').textContent = '授權未完成，請重試或使用郵箱驗證碼。'; }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',notify,{once:true}); else notify();
+  }
+  if (q.has('error') || new URLSearchParams(location.hash.slice(1)).has('error')) onReturnError();
+  // iOS／Android 可能在授權期間回收 App，重開時由外掛讀取這次啟動的回跳。
+  else if (provider && (q.get('code') || (window.Capacitor?.isNativePlatform?.() &&
+      ls?.getItem('yowen_oauth_return_v1')))) provider.restore().then(function (a) {
+    if (a && !a.offline) location.replace(location.pathname + '?next=' + encodeURIComponent(NEXT));
+    else onReturnError();
+  },onReturnError);
 
   // ---- 先把 WARMTH OS 抓進快取：開場播著、輸入信箱的時候順便載，銜接時等比較少
   var warmed = false;
@@ -1110,7 +1121,40 @@ html.official.handing #welcome { visibility: hidden !important; }
 #auth .sent-to { font-size: 12px; }
 #auth .agree { margin-top: 8px; gap: 8px; font-size: 10.5px; line-height: 1.5; }
 #auth .agree .box { width: 15px; height: 15px; border-radius: 5px; }
-/* 正式模式：只有真的能用的登入方式（郵箱驗證碼、密碼）；手機號、微信、QQ 寫「即將開放」。?demo 示範模式照原型的四個分頁 */
+/* 正式模式依後台設定顯示可用的登入方式。?demo 保留示範分頁。 */
+/* 登入卡可在橫向和軟鍵盤下捲動，放大輸入欄避免 iPhone 聚焦時自動縮放。 */
+@media (max-height:470px) and (max-width:490px) { html.official #app[data-state=auth] #gear { visibility:hidden; } }
+html.official #auth.stage { top:var(--auth-top,0px); bottom:auto; height:var(--auth-room,100dvh); padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)); }
+html.official #auth .waterline { left:0; right:0; }
+html.official #auth #panes { overflow:clip; }
+html.official #auth .card { width:min(390px,calc(100vw - 28px)); max-height:calc(var(--auth-room,100dvh) - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom))); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scroll-padding-block:18px; }
+html.official #auth .card-head { justify-content:flex-start; gap:10px; }
+html.official #auth .kicker { display:block; color:var(--crystal); font-size:13px; font-weight:500; letter-spacing:.14em; }
+@media (prefers-reduced-motion:reduce) {
+  html.official #auth .card,html.official #auth .card > *,html.official #auth .pane { transition:none!important; animation:none!important; }
+}
+html.official #auth .seg button { min-height:44px; font-size:13px; }
+html.official #auth .field input { font-size:16px; min-height:44px; }
+html.official #auth .cta { min-height:46px; }
+html.official #auth .agree { min-height:44px; font-size:12px; align-items:center; }
+html.official #auth .agree .box { width:19px; height:19px; margin-top:0; }
+html.official #auth .auth-hint { font-size:12px; color:rgba(var(--c-silver),.76); }
+html.official #auth button { touch-action:manipulation; }
+#auth .gmail-field { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:5px; }
+#auth .gmail-field input { min-width:0; }
+#gmailSuffix { color:var(--crystal); font:500 13px var(--sans); min-height:44px; padding:0 4px; }
+#gmailSuffix[hidden],#auth .social-btn[hidden],#socialLogin[hidden] { display:none; }
+#socialLogin { display:grid; gap:8px; margin-top:14px; }
+#auth .social-btn { display:flex; align-items:center; justify-content:center; border:1px solid #747775; min-height:46px; padding:8px 16px; border-radius:23px; background:#fff; color:#1f1f1f; font:500 15px var(--sans); letter-spacing:.01em; }
+#auth .social-btn:disabled { opacity:.55; }
+#auth .social-btn[data-provider="apple"] { color:white; background:#080808; border-color:#a3a3a3; }
+#auth .social-btn:focus-visible,#auth #gmailSuffix:focus-visible { outline:2px solid var(--crystal); outline-offset:2px; }
+#auth:has(#panes .pane.on:not(#pane-email,#pane-pass)) #socialLogin { display:none; }
+@media (max-height:470px) {
+  html.official #auth.stage { padding-top:6px; padding-bottom:max(6px,env(safe-area-inset-bottom)); }
+  html.official #auth .card { width:min(540px,max(min(360px,calc(100vw - 28px)),calc(100vw - 128px))); }
+  #socialLogin { grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); }
+}
 html:not(.official) .pw-only { display: none !important; }
 html.official .demo-only, html.official #authSeg { display: none !important; }
 #auth .auth-mseg .seg-thumb { width: calc(50% - 4px); transition: transform .45s cubic-bezier(.2, .8, .2, 1); }
@@ -1202,7 +1246,7 @@ html:not(.phone-on) #auth .auth-mseg [data-am="phone"] { display: none; }
         <span class="waterline" aria-hidden="true"></span>
         <header class="card-head">
           <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="kicker">登入 · 註冊</span>
+          <span class="kicker">餘溫 · 登入</span>
         </header>
         <div class="verse" id="verse" aria-live="polite"><p class="verse-cn" id="verseCn"></p><p class="verse-en" id="verseEn"></p></div>
         <p class="expired-note pw-only" id="expiredNote" role="status" hidden>登入已過期，請重新登入。這台裝置上的資料都還在。</p>
@@ -1222,15 +1266,15 @@ html:not(.phone-on) #auth .auth-mseg [data-am="phone"] { display: none; }
         </div>
         <div class="panes" id="panes" role="tabpanel">
           <form class="pane on" id="pane-email" data-pane="email" novalidate>
-            <label class="field">
-              <span class="field-label">郵箱</span>
-              <input id="emailInput" type="email" inputmode="email" autocomplete="email" placeholder="輸入郵箱" enterkeyhint="send" autocapitalize="off" spellcheck="false">
+            <div class="field">
+              <label for="emailInput" class="field-label">郵箱</label>
+              <span class="gmail-field"><input id="emailInput" type="email" inputmode="email" autocomplete="email" placeholder="Gmail 或其他郵箱" enterkeyhint="send" autocapitalize="off" spellcheck="false"><button id="gmailSuffix" class="pw-only" type="button" aria-label="補上 Gmail 網域">@gmail.com</button></span>
               <i class="field-line" aria-hidden="true"></i>
-            </label>
+            </div>
             <div class="suggest" id="emailSuggest" aria-label="常用郵箱"></div>
             <p class="error" id="emailError" role="alert"></p>
             <button class="cta" id="sendCode" type="submit"><span class="cta-label">發送驗證碼</span><i class="spin" aria-hidden="true"></i></button>
-            <p class="auth-hint">未註冊的郵箱，驗證後會自動建立帳號。只輸入 QQ 號也可以，驗證碼會寄到「QQ 號@qq.com」。</p>
+            <p class="auth-hint">首次驗證會建立帳號。換機請使用原本的信箱。</p>
           </form>
           <form class="pane" id="pane-code" data-pane="code" aria-label="輸入驗證碼" novalidate>
             <p class="sent-to"><span id="sentVia">驗證碼已寄至</span> <b id="sentTo"></b><button type="button" class="link" id="changeEmail">更換</button></p>
@@ -1322,7 +1366,11 @@ html:not(.phone-on) #auth .auth-mseg [data-am="phone"] { display: none; }
             <p class="soon-note">掃碼登入即代表你同意《用戶協議》與《隱私政策》</p>
           </div>
         </div>
-        <p class="soon-line pw-only" id="soonLine">手機號、微信、QQ 登入即將開放</p>
+        <div id="socialLogin" class="pw-only" hidden>
+          <button type="button" class="social-btn" data-provider="google" data-label="使用 Google 帳號登入" hidden>使用 Google 帳號登入</button>
+          <button type="button" class="social-btn" data-provider="apple" data-label="使用 Apple 登入" hidden>使用 Apple 登入</button>
+        </div>
+        <p id="socialError" class="error pw-only" role="alert"></p>
         <label class="agree" id="agreeRow">
           <input type="checkbox" id="agree">
           <span class="box" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.4 8.4l2.9 2.9 6.2-6.6"/></svg></span>

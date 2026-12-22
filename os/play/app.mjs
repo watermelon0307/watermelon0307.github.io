@@ -1,3 +1,4 @@
+import {quickRoute} from './art.mjs';
 import {tickKitchen} from './kitchen-view.mjs';
 import {h,set} from '../shared/markup.mjs';
 import {t,lang} from './strings.mjs';
@@ -258,9 +259,13 @@ async function perform(a,id,b){
       if(s.pending){await s.open();if(s.pending)return;}
       return start(d.next);
     }
-    case 'app':
-      if(['Casebook','Table','Farm','Hop','Link','DrawParty','Files'].includes(id))W.go(id+'.html',b);
+    case 'app':{
+      const route=quickRoute(id);
+      if(route)W.go(route,b);
+      else if(id==='Dice')W.go('Tycoon.html#dice',b);
+      else if(['Casebook','Table','Farm','Link','DrawParty','Files'].includes(id))W.go(id+'.html',b);
       return;
+    }
     case 'friend':{
       const p=d.list.find(p=>p.id===id);
       if(!p||duplicate(d.list,p))throw fault('DUPLICATE');

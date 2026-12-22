@@ -1,7 +1,7 @@
 /* 餘溫 WARMTH OS · ANGEL TALK 玩家論壇的資料層（連網）
  *
  * 後端：Supabase Edge Function「llm」的 /forum/*（supabase/functions/llm/index.ts），資料表在 supabase/migrations/20261229_warmth_forum.sql。
- *   沒登入：看得到公開的貼文與留言；登入之後才能發文、留言、按讚、檢舉、刪自己的、看「回覆我的」。
+ *   訪客也能發文、留言、刪自己的。按讚、檢舉、看「回覆我的」要登入。
  *   專案網址：YOWEN_AUTH_CONFIG；登入憑證：外殼（最上層頁面）的 YowenID.accessToken()（跟 os/char-lib.js 一樣）。
  *   後端還沒開通（遷移沒套、llm 沒部署）→ code 'not_ready'；這個版本沒有雲端 → 'nocloud'；連不上 → 'offline'。畫面照實說，絕不放假資料。
  *
@@ -32,6 +32,20 @@
   function account() {
     try { var Y = yid(), a = Y && Y.session ? Y.session() : null; return a && typeof a === 'object' && a.id ? a : null; } catch (e) { return null; }
   }
+  var guestKey = '';
+  function guestToken(create) {
+    if (guestKey) return guestKey;
+    // warmth.local.* 不隨餘溫的雲端存檔上傳及還原。
+    var key = 'warmth.local.forumGuest.v1';
+    try { guestKey = localStorage.getItem(key) || ''; } catch (_) {}
+    if (/^[a-f0-9]{64}$/.test(guestKey)) return guestKey;
+    guestKey = '';
+    if (!create) return '';
+    var bytes = root.crypto.getRandomValues(new Uint8Array(32));
+    guestKey = Array.from(bytes, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    try { localStorage.setItem(key, guestKey); } catch (_) {}
+    return guestKey;
+  }
   function signedIn() { return token().then(function (t) { return !!t; }); }
   function nick() { var a = account(); return String((a && (a.nick || a.login)) || '').replace(/@.*$/, '').trim().slice(0, 24); }
   function fail(code, msg) { var e = new Error(msg); e.code = code; return e; }
@@ -46,6 +60,14 @@
       if (opt.auth === 'need' && !tk) throw fail('login', '要登入餘溫帳號才能這樣做（設定 → 帳號與身分）');
       var h = { 'Content-Type': 'application/json' };
       if (tk) h.Authorization = 'Bearer ' + tk;
+      else {
+        if (opt.method === 'POST' && yid() && yid().mode === 'supabase' && account()) throw fail('login', '登入已過期，請重新登入再送出');
+        var guest = guestToken(opt.method === 'POST' || !!opt.mine);
+        if (guest) {
+          h['x-warmth-forum-guest'] = guest;
+          if (opt.body && 'author_name' in opt.body) opt.body.author_name = '';
+        }
+      }
       return fetch(c.url + '/functions/v1/llm' + path, { method: opt.method || 'GET', headers: h, body: opt.body === undefined ? undefined : JSON.stringify(opt.body), cache: 'no-store' })
         .then(function (r) {
           return r.text().then(function (txt) {
@@ -75,11 +97,11 @@
   var api = {
     v: 1,
     account: account, signedIn: signedIn, nick: nick,
-    list: function (o) { o = o || {}; return req('/forum/list' + qs({ board: o.board, kind: o.kind, sort: o.sort, q: o.q, mine: !!o.mine, offset: o.offset || 0, limit: o.limit || 20 }), { auth: o.mine ? 'need' : 'try' }); },
+    list: function (o) { o = o || {}; return req('/forum/list' + qs({ board: o.board, kind: o.kind, sort: o.sort, q: o.q, mine: !!o.mine, offset: o.offset || 0, limit: o.limit || 20 }), { auth: 'try', mine: !!o.mine }); },
     get: function (id) { return req('/forum/post' + qs({ id: id })); },
-    post: function (o) { return req('/forum/post', { method: 'POST', auth: 'need', body: Object.assign({ author_name: nick() }, o) }); },
-    comment: function (o) { return req('/forum/comment', { method: 'POST', auth: 'need', body: Object.assign({ author_name: nick() }, o) }); },
-    del: function (o) { return req('/forum/delete', { method: 'POST', auth: 'need', body: o }); },
+    post: function (o) { return req('/forum/post', { method: 'POST', auth: 'try', body: Object.assign({ author_name: nick() }, o) }); },
+    comment: function (o) { return req('/forum/comment', { method: 'POST', auth: 'try', body: Object.assign({ author_name: nick() }, o) }); },
+    del: function (o) { return req('/forum/delete', { method: 'POST', auth: 'try', body: o }); },
     like: function (post, on) { return req('/forum/like', { method: 'POST', auth: 'need', body: { post: post, on: !!on } }); },
     report: function (o) { return req('/forum/report', { method: 'POST', auth: 'need', body: o }); },
     inbox: function () { return req('/forum/inbox', { auth: 'need' }); },

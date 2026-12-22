@@ -572,7 +572,14 @@
 /* 休閒模式的蓄力條（只在「休閒模式顯示落點」開著時） */
 .hop-meter { position: absolute; left: 50%; bottom: calc(96px + var(--safe-b)); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 20px; background: var(--glass); box-shadow: var(--shadow); font-size: 12px; font-weight: 800; color: var(--ink2); opacity: 0; transition: opacity .2s; }
 .hop-meter.on { opacity: 1; }
-.hop-meter i { position: relative; width: 150px; height: 10px; border-radius: 5px; background: var(--lockBg); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.hop-meter.on ~ .hop-hint { visibility: hidden; }
+.hop-meter span { min-width: 4em; text-align: center; }
+.hop-meter strong { min-width: 3.3em; font-variant-numeric: tabular-nums; text-align: right; }
+.hop-meter i em { position: absolute; inset-block: 0; border-radius: 6px; background: #55dba459; box-shadow: inset 0 0 0 2px #168962; }
+.hop-meter[data-aim="land"] span, .hop-meter[data-aim="perfect"] span { color: white; background: #147459; border-radius: 10px; }
+.hop-meter[data-aim="perfect"] i b { background: linear-gradient(90deg, #34c594, #ffd258); }
+.hop-meter[data-aim="far"] i b, .hop-meter[data-aim="slip"] i b { background: #e77367; }
+.hop-meter i { position: relative; width: min(150px, 43vw); height: 10px; border-radius: 5px; background: var(--lockBg); overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
 .hop-meter b { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(90deg, var(--acc2), var(--acc)); transform-origin: left center; transform: scaleX(var(--k, 0)); }
 
 /* 玩法 */
@@ -669,3 +676,58 @@
 @keyframes hopFadeOut { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 #hop.hop-reduce .hop-pop { animation: hopFadeOut 1.2s linear forwards !important; transform: translate(-50%, -100%); }
 @media (prefers-reduced-motion: reduce) { #hop .hop-pop { animation: hopFadeOut 1.2s linear forwards !important; transform: translate(-50%, -100%); } }
+
+/* 單人用的蓄力鍵。留出 iPhone 的底邊與橫向安全區，畫面其他地方仍能操作。 */
+.hop-hud .hop-press {
+  --power: 0;
+  position: absolute;
+  right: calc(16px + var(--safe-r));
+  bottom: calc(18px + var(--safe-b));
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-width: 152px; min-height: 64px; padding: 8px 20px 8px 12px;
+  text-align: left; touch-action: none; border-radius: 36px;
+  background: linear-gradient(120deg, var(--acc), var(--acc2)); color: var(--accInk);
+  border: 2px solid rgba(255,255,255,.9);
+  box-shadow: 0 4px 0 rgba(65,38,90,.13),var(--shadow);
+  -webkit-tap-highlight-color: transparent;
+}
+.hop-press > i {
+  display: grid; width: 42px; height: 42px; border-radius: 100%; place-items: center; flex: none;
+  background: conic-gradient(var(--accInk) calc(1turn * var(--power)),rgba(255,255,255,.52) 0);
+}
+.hop-press > i::before,.hop-press > i svg { grid-area:1/1; }
+.hop-press > i::before { content: ""; width: 34px; height: 34px; border-radius: 50%; background: #FFFCF7; }
+.hop-press > i svg { position: relative; color: #513852; width: 23px; height: 23px; }
+.hop-press b,.hop-press small { display: block; line-height: 1.35; font-weight: 900; }
+.hop-press b { font-size: 17px; letter-spacing: .04em; }
+.hop-press small { font-size: 12px; letter-spacing: .08em; }
+.hop-press[aria-pressed=true] { box-shadow: inset 0 3px 6px rgba(80,20,64,.12), var(--shadow); }
+.hop-hud[data-hand=left] .hop-press { left: calc(16px + var(--safe-l)); right: auto; }
+.hop-hud:has(.hop-press):not([data-hand=left]) .hop-ctl { right:auto;left:calc(16px + var(--safe-l)); }
+.hop-hud:has(.hop-press) .hop-ctl { bottom:calc(26px + var(--safe-b)); }
+.hop-hud:has(.hop-press) .hop-hint { display: none; }
+.hop-hud:has(.hop-press) .hop-meter { bottom:calc(105px + var(--safe-b)); }
+@media (min-width:761px) and (hover:hover) and (pointer:fine) {
+  .hop-hud[data-hand=auto] .hop-press { display:none; }
+  .hop-hud[data-hand=auto]:has(.hop-press) .hop-hint { display:inline-flex; }
+  .hop-hud[data-hand=auto]:has(.hop-press) .hop-ctl { left:auto;right:calc(16px + var(--safe-r)); }
+}
+@media (max-height:490px) and (orientation:landscape) {
+  .hop-hud .hop-press { min-height:54px;min-width:130px;padding:4px 14px 4px 8px;bottom:calc(9px + var(--safe-b)); }
+  .hop-hud:has(.hop-press) .hop-ctl { bottom:calc(14px + var(--safe-b)); }
+  .hop-hud:has(.hop-press) .hop-meter {
+    max-width:calc(100% - 348px - var(--safe-l) - var(--safe-r));
+    bottom:calc(18px + var(--safe-b));left:calc(50% + (var(--safe-l) - var(--safe-r))/2);
+    gap:5px;padding:8px;
+  }
+  .hop-hud:has(.hop-press) .hop-meter i { min-width:46px; }
+  .hop-hud:not(.split) .hop-score > b { font-size:36px; }
+  .hop-hud:not(.split) .hop-hudtop { padding-top:calc(5px + var(--safe-t)); }
+  #hop[data-screen="play"] .hop-toast {
+    top:calc(9px + var(--safe-t)); left:calc(66px + var(--safe-l)); transform:none;
+    max-width:calc(40% - 73px - var(--safe-l)); padding:6px 9px; white-space:normal; font-size:12px;
+  }
+}
+@media (max-height:490px) and (max-width:510px) {
+  .hop-hud:has(.hop-press) .hop-meter { max-width:none;bottom:calc(71px + var(--safe-b)); }
+}

@@ -1,0 +1,122 @@
+// Three independent browser profiles share only a loopback cloud fixture.
+// Exercise the actual Account iframe and controller, including their ownership boundary.
+import assert from 'node:assert/strict';
+import { localBrowser } from '../check/browser-fixture.mjs';
+import Tycoon from '../../os/tycoon-engine.js';
+import { cloud, mockCloud } from './local-cloud.mjs';
+const {browser,base,srv}=await localBrowser();
+const db=cloud(),errors=[],owner='00000000-0000-4000-8000-000000000916';
+const choice=(p,name)=>p.locator('#ywcl [data-a="'+name+'"]').last();
+const games=['warmth.cardclub.live','warmth.catpanic.live','warmth.werewolf.live',
+  'warmth.eternal.live','warmth.hop.v1','warmth.profile'];
+async function openDevice(name,width,height) {
+  const ctx=await browser.newContext({serviceWorkers:'block',locale:'zh-TW',viewport:{width,height},hasTouch:true,isMobile:true});
+  const network={app:true};
+  const pause=await mockCloud(ctx,base,db,network);
+  await ctx.route(base+'/sync-test',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="margin:0"></body>'}));
+  await ctx.route(base+'/api/home/summary**',r=>r.fulfill({json:{chars:1,convs:1,last:1,fresh:false}}));
+  const p=await ctx.newPage();
+  p.on('pageerror',e=>errors.push(e.message));
+  p.setDefaultTimeout(8000);
+  await p.goto(base+'/sync-test');
+  await p.evaluate(({owner,name,games})=>{
+    window.YOWEN_AUTH_CONFIG={supabaseUrl:location.origin};
+    localStorage.setItem('yowen_session',JSON.stringify({id:owner}));
+    localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify({user:{id:owner},refresh_token:'fixture'}));
+    localStorage.setItem('warmth.cloud.dev',JSON.stringify({name,id:'dev-'+name}));
+    localStorage.setItem('warmth.local.test',name);
+    localStorage.setItem('yw.device.v1',name);
+    for(const k of games)localStorage.setItem(k,JSON.stringify({from:name}));
+    window.YowenID={provider:()=>({user:async()=>({id:owner,email:'test@example.invalid',nick:'冬日旅人'})}),
+      mode:'supabase',status:()=>({signedIn:true}),accessToken:async()=>'.'+btoa(JSON.stringify({sub:owner}))+'.'};
+    window.__yuwenLocal={files:new Map([['sqlite:main',new TextEncoder().encode(name)]]),flush:async()=>{},
+      put:async(k,v)=>__yuwenLocal.files.set(k,v),restoreFiles:async files=>{
+        __yuwenLocal.files=new Map(files);
+        sessionStorage.setItem('restored',new TextDecoder().decode(__yuwenLocal.files.get('sqlite:main')));
+      }};
+  },{owner,name,games});
+  await p.addScriptTag({url:base+'/yw-idn.js'});
+  await p.addScriptTag({url:base+'/yw-cloud-save.js'});
+  await p.evaluate(()=>{
+    const f=document.createElement('iframe'); f.src='/os/Account.dc.html';
+    f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0';
+    document.body.append(f);
+  });
+  const account=p.frameLocator('iframe').first();
+  const button=a=>account.locator('[data-a="'+a+'"]');
+  await button('send').waitFor();
+  await p.evaluate(()=>YWCloud.syncNow());
+  const state=()=>p.evaluate(()=>YWCloud.status());
+  return {ctx,p,account,button,state,network,pause};
+}
+try {
+  const a=await openDevice('iPhone',390,844),b=await openDevice('平板',820,1024);
+  // A real mid-game save must resume on a second device, without copying its GPU preference or thumbnails.
+  const S=Tycoon.create({world:'ocean',seed:1,players:[{kind:'human',name:'夏日'},{kind:'ai',name:'墨水'}]});
+  assert.ok(Tycoon.act(S,'roll').ok);
+  const lot=S.pending.i;
+  assert.ok(Tycoon.act(S,'buy').ok);
+  await a.p.evaluate(S=>{
+    localStorage.setItem('tycoon-v3',JSON.stringify({S,t:Date.now()}));
+    localStorage.setItem('tycoon-slot-1',JSON.stringify({S,t:Date.now()}));
+    localStorage.setItem('tycoon-thumb-v1-rose','old cached preview');
+    localStorage.setItem('warmth.local.tycoon.renderer','"3d"');
+  },S);
+  await b.button('receive').click();
+  await b.account.locator('#actoast').filter({hasText:'尚無雲端存檔'}).waitFor();
+  assert.equal(db.uploads,0);
+  await a.button('send').click();
+  await choice(a.p,'enable').waitFor();
+  assert.equal(db.uploads,0,'must ask first');
+  await choice(a.p,'enable').click();
+  await a.p.waitForFunction(()=>YWCloud.status().current);
+  assert.equal(db.commits,1);
+  for(const size of [[320,568],[568,320],[390,844],[844,390],[820,1180],[1280,768]]){
+    await a.p.setViewportSize({width:size[0],height:size[1]});
+    await a.account.locator('.ac-move').evaluate(el=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    const ok=await a.account.locator('.ac-move').evaluate(el=>
+      el.scrollWidth<=el.clientWidth+1 && [...el.querySelectorAll('.ac-move-actions button')].every(b=>b.offsetHeight>=44));
+    assert.ok(ok,'account layout '+size);
+    if(process.env.SHOTS)await a.p.screenshot({path:process.env.SHOTS+'/account-'+size[0]+'.png'});
+  }
+  await b.button('receive').click();
+  await choice(b.p,'use-cloud').waitFor();
+  assert.equal(db.commits,1,'read-only review');
+  assert.equal((await b.state()).on,false);
+  await choice(b.p,'later').click();
+  assert.equal(await b.p.evaluate(()=>sessionStorage.getItem('restored')),null);
+  await b.button('receive').click();
+  await choice(b.p,'use-cloud').click();
+  assert.equal(await b.p.evaluate(()=>sessionStorage.getItem('restored')),null);
+  await Promise.all([b.p.waitForEvent('domcontentloaded'),choice(b.p,'yes').click()]);
+  assert.equal(await b.p.evaluate(()=>sessionStorage.getItem('restored')),'iPhone');
+  assert.deepEqual(await b.p.evaluate(keys=>keys.map(k=>JSON.parse(localStorage.getItem(k)).from),games),games.map(()=>'iPhone'));
+  assert.deepEqual(await b.p.evaluate(()=>['warmth.local.test','yw.device.v1'].map(k=>localStorage.getItem(k))),['平板','平板']);
+  assert.equal(db.commits,1);
+  assert.deepEqual(await b.p.evaluate(()=>[
+    JSON.parse(localStorage.getItem('tycoon-slot-1')).S.seed,
+    localStorage.getItem('tycoon-thumb-v1-rose'),localStorage.getItem('warmth.local.tycoon.renderer')
+  ]),[S.seed,null,null]);
+  await b.p.goto(base+'/os/Tycoon.html#board');
+  await b.p.locator('[data-a=resume]').click();
+  await b.p.locator('[data-a=opt][data-v=end]').waitFor();
+  assert.deepEqual(await b.p.evaluate(i=>[__tycoon.S.B.ocean.own[i],__tycoon.S.players[0].cash,
+    __tycoon.S.players[0].name,__tycoon.S.r,__tycoon.scene.flat],lot),[0,S.players[0].cash,'夏日',S.r,true]);
+  const c=await openDevice('桌面',1280,760);
+  c.network.offline=true;
+  await c.button('receive').click();
+  await c.p.waitForFunction(()=>YWCloud.status().state==='error');
+  assert.equal(db.commits,1);
+  c.network.offline=false;
+  const gate=c.pause('warmth_save_list');
+  await c.button('receive').click();
+  await gate.entered();
+  await c.p.evaluate(()=>document.dispatchEvent(new CustomEvent('yowen:logout')));
+  gate.resume();
+  await c.account.getByText('請重新登入').waitFor();
+  assert.equal((await c.state()).state,'signedout');
+  assert.equal(await c.account.locator('.ac-move,.ac-id').count(),0);
+  assert.equal(db.commits,1);
+  assert.deepEqual(errors,[]);
+  console.log('✓ Account transfer, local privacy, consent, offline and logout on 3 isolated devices, 6 viewport sizes');
+}finally{await browser.close();srv.close();}

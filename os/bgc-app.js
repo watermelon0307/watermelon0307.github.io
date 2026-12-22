@@ -3,7 +3,7 @@
  *
  * 四個分頁（ARCH g.4）：
  *   遊戲  首頁：陳列櫃（九大類）→ AI 狀態 → 推薦對局 → 最近存檔 → 角色邀請 → 桌遊工坊 → 遊戲庫（每一類、每一款、老實狀態）
- *   房間  草稿、進行中、暫停、已完成（可搜尋、過濾、刪除、繼續、看重播）；狼人殺與大富翁原型的存檔只顯示公開的進度
+ *   房間  草稿、進行中、暫停、已完成（可搜尋、過濾、刪除、繼續、看重播）；狼人殺與大富翁的存檔只顯示公開的進度
  *   工坊  桌遊工坊的入口與真實進度
  *   成就  只來自 BGStore.profiles（BGPlay 在對局結束、用種子重跑驗證過才寫）；沒有資料就是空狀態，不放假數字
  */
@@ -34,8 +34,10 @@
       }
     } catch (e) { /* 讀不懂就當沒有 */ }
     try {
-      var t = JSON.parse(localStorage.getItem('tycoon-save') || 'null'), G = t && t.G;
-      if (G && !G.over) out.push({ ext: 'tycoon', id: 'ext:tycoon', title: '餘溫大富翁（原型）', sub: (TY_WORLD[G.wk] || '世界地圖') + (G.round ? '・第 ' + G.round + (G.maxRounds ? ' / ' + G.maxRounds : '') + ' 輪' : '') + (Array.isArray(G.players) ? '・' + G.players.length + ' 人' : ''), at: +G.t0 || 0, href: 'Tycoon.html', category: 'economy' });
+      var t = JSON.parse(localStorage.getItem('tycoon-v3') || 'null');
+      if (!t || !t.S) t = JSON.parse(localStorage.getItem('tycoon-save') || 'null');
+      var G = t && (t.S || t.G), world = G && (G.wk || (G.worlds && G.worlds[0]));
+      if (G && !G.over) out.push({ ext: 'tycoon', id: 'ext:tycoon', title: '餘溫大富翁', sub: (G.mode === 'linked' ? '三界連動' : TY_WORLD[world] || '世界地圖') + (G.round ? '・第 ' + G.round + (G.maxRounds ? ' / ' + G.maxRounds : '') + ' 輪' : '') + (Array.isArray(G.players) ? '・' + G.players.length + ' 人' : ''), at: +t.t || +G.t0 || 0, href: 'Tycoon.html#board', category: 'economy' });
     } catch (e) { /* 讀不懂就當沒有 */ }
     return out;
   }
@@ -490,7 +492,7 @@
   doc.addEventListener('wos:shown', resync);
   doc.addEventListener('visibilitychange', function () { if (!doc.hidden) resync(); });
   room.onChange(function (why) { if (booted && !room.isPlaying()) refresh(why); });
-  root.addEventListener('storage', function (e) { if (e && /^(warmth\.werewolf\.live|tycoon-save)$/.test(e.key || '')) refresh(); });
+  root.addEventListener('storage', function (e) { if (e && /^(warmth\.werewolf\.live|tycoon-save|tycoon-v3)$/.test(e.key || '')) refresh(); });
 
   var castP = A() && A().cast ? A().cast().catch(function () { return []; }) : Promise.resolve([]);
   var detP = A() && A().detect ? A().detect().catch(function () { return null; }) : Promise.resolve(null);

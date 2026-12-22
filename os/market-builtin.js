@@ -9,7 +9,7 @@
     { id: 'buddy', n: '遊戲搭子', href: 'Buddy.html', s: '你玩遊戲，角色坐在旁邊陪你：看得到畫面、會吐槽會安慰、卡關給提示，還能連麥聊天。', tags: ['陪玩', '連麥', '遊戲'] },
     { id: 'roundtable', n: '圓桌會議', href: 'RoundTable.html', s: '把好幾個角色請到同一張圓桌，丟一個題目，大家一起討論。', tags: ['多角色', '討論'] },
     { id: 'paint', n: '流光畫室', href: 'Paint.html', img: 'lumina/lumina-icon-256.webp', s: '筆刷、圖層與繪畫回放；畫好的作品收在自己的作品庫。', tags: ['繪畫', '圖層'] },
-    { id: 'boardclub', n: '桌遊俱樂部', href: 'BoardClub.html', s: '跟角色一起玩牌、下棋和各種桌遊。', tags: ['桌遊', '牌', '棋類'] },
+    { id: 'boardclub', n: '桌遊俱樂部', href: 'BoardClub.html', s: '跟角色一起玩牌、下棋和各種桌遊。', tags: ['桌遊', '卡牌遊戲', '大富翁', '狼人殺', '阿瓦隆', '永夜圓桌', '棋類', '虹色失序', '失控貓咪'] },
     { id: 'timelab', n: '時光研究所', en: 'TIME LAB', feat: 1, href: 'TimeLab.html', s: '手繪治癒系的專注研究室：十種計時模式、黑貓和白兔監督員、陪讀角色；音境工作室有 150 多種能自由混音的環境音和 3D 空間聲場；任務、時間區塊、習慣打卡。專注換時光露珠，在花園種花、養寵物、布置 3D 房間，每月還有限定生物，手帳幫你記下每一天。', tags: ['番茄鐘', '專注', '任務', '環境音', '花園', '手帳'] },
     { id: 'developer', n: '開發者控制台', en: 'WARMTH Developer', href: 'Developer.html', s: '試寫與預覽 SDK 應用，核對版本、權限和操作紀錄。每次新增檔案或待辦都由你決定。', tags: ['開發者','擴充','SDK','程式','創作','APP 工坊'] },
     { id: 'quill', n: '雙人創作室', en: 'ANGEL Studio', href: 'Quill.html', s: '邀請一位真人好友一起寫作。比對段落與台詞、逐筆合併提案，另存自己的版本。', tags: ['共同創作','編劇','寫作','文字','社交','劇場','虛擬檔案','雙人'] },
@@ -18,9 +18,9 @@
     { id: 'isles', n: '渡星群島', en: 'WARMTH WORLD · Starferry Isles', href: 'Isles.html', s: '在五座島上自由探索、布置風景，獨自旅行或邀請同群夥伴一起點燈。', tags: ['島嶼','燈會','化身','旅行','群組','地圖','聯機','3D','VR'] },
     { id: 'voyage', n: '旅途手帳', en: 'WARMTH WORLD', href: 'Voyage.html', s: '選擇一位角色與一條世界線。往白瀨町寄信，從新霓市帶回印章，替每段旅程布置自己的小屋。', tags: ['夢境','旅遊','冒險','世界線','新霓市','小屋','印章'] },
     { id: 'casebook', n: '霧港調查社', en: 'WARMTH PLAY · Mist Harbour', href: 'Casebook.html', s: '與好友或群組夥伴一起破解三宗原創案件。各自打開密封證物，向證人提問，推理後秘密投票。', tags: ['聯機','解謎','真人','推理','海龜湯','案件'] },
-    { id: 'play', n: '遊戲中心', en: 'WARMTH PLAY', href: 'Play.html', s: '與真人好友一起經營晴田小舖、在月台烘焙屋分工，或輪流為花園引水。邀請與進度跟著帳號，通關後可以回放每一步。', tags: ['聯機','遊戲','好友','雙人合作','農場','解謎'] },
+    { id: 'play', n: '遊戲中心', en: 'WARMTH PLAY', href: 'Play.html', s: '快速開啟狼人殺、永夜圓桌、兔兔跳跳、你畫我猜、虹色失序與失控貓咪。也能邀好友一起種菜、烘焙、引水或做便當，雙人進度跟著帳號，通關後可以回放。', tags: ['聯機','遊戲','好友','雙人合作','農場','解謎','跳一跳','你畫我猜','卡牌遊戲','狼人殺','阿瓦隆','永夜圓桌'] },
     { id: 'drawparty', n: '傳話遊戲', en: 'DRAW PARTY', href: 'DrawParty.html', s: '日系手帳風的畫畫派對：畫畫傳話十二種玩法（經典傳話、動畫接龍、漫畫接龍、一筆到底…）和你畫我猜；AI 角色會一筆一筆畫、會看圖猜。可以和角色在這台裝置上玩，也能用房間碼和真人朋友聯機；畫冊回放、表情、留言、投票，匯出 GIF、PNG。', tags: ['派對', '畫畫', '你畫我猜', '聯機', 'AI 角色'] },
-    { id: 'hop', n: '兔兔跳跳', href: 'Hop.html', s: '按住蓄力、放開就跳的療癒 3D 小遊戲：九種玩法、六個主題世界，角色會陪你跳、幫你加油；同一支手機能跟朋友輪流比，用挑戰碼還能跟好友隔空對決。', tags: ['遊戲', '休閒', '陪玩'] }
+    { id: 'hop', n: '兔兔跳跳', href: 'Hop.html', s: '按住蓄力、放開就跳的療癒 3D 小遊戲：九種玩法、六個主題世界，角色會陪你跳、幫你加油；同一支手機能跟朋友輪流比，用挑戰碼還能跟好友隔空對決。', tags: ['遊戲', '休閒', '陪玩', '跳一跳'] }
   ];
   function read() { try { var a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   function write(a) { try { localStorage.setItem(KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }

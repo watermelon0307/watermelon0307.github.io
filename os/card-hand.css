@@ -1,0 +1,104 @@
+/* 兩款卡牌共用。手牌區可以垂直捲動，捲動不出牌。 */
+:is(.cc-hand, .cp-hand).spread {
+  display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 10px;
+  padding: 12px 10px calc(12px + var(--safe-b)); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  height: auto; max-height: min(30vh, calc(var(--ch) * 2 + 36px + var(--safe-b)));
+  border-top: 1px solid var(--line);
+}
+:is(.cc-hand, .cp-hand).spread .hc { position: relative; inset: auto; transform: none; touch-action: pan-y; }
+:is(.cc-hand, .cp-hand).spread .hc.sel { transform: translateY(-5px); outline: 2px solid var(--selected-ring, #ffe19a); outline-offset: 2px; }
+:is(.cc-hand, .cp-hand) .hc:focus-visible { outline: 3px solid var(--focus-ring, #fff); outline-offset: 2px; z-index: 55 !important; }
+@media (max-width: 370px) {
+  :is(.cc-hand, .cp-hand).spread { --cw: 50px; --ch: 71px; gap: 8px; padding-block: 9px calc(9px + var(--safe-b)); }
+}
+
+/* 座位層只在頭像上接收點擊，留出桌心的抽牌按鈕。 */
+.cc-seats, .cp-seats { pointer-events: none; }
+.cc-seatb, .cp-seatb { pointer-events: auto; }
+.cp-hand.spread .pc-card.sel { translate: none; }
+.cp-center { width: min(calc(100% - 148px), 310px); top: 59%; transform: translate(-50%, -50%); }
+.cc-arena, .cp-arena { container-type: size; }
+@container (max-height: 330px) {
+  .cp-center { --bw: 90px; gap: 5px; top: 64%; }
+  .cp-meter { padding: 3px 8px; }
+  .cp-meter > small, .cc-bub, .cp-bub { display: none; }
+  .cp-cchips { gap: 2px; }
+  .cp-chipi { padding-inline: 4px; }
+  .cp-center:has(.cp-pending) .cp-cchips { display: none; }
+  .cp-pending { padding: 5px 8px 7px; }
+  .cp-pending b, .cp-pending span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cc-center { --pw: 57px; --ph: 81px; top: 63%; max-width: calc(100% - 128px); }
+  .cc-info { gap: 4px; }
+  .cc-info > span { height: 22px; padding: 0 7px; }
+  .cc-seat .cc-av, .cp-seatb .cp-av { width: 42px; height: 42px; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 500px) {
+  .cc-table:not(.spec), .cp-table:not(.spec) {
+    display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 43%);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'top status' 'arena hand' 'arena actions';
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    padding-bottom: var(--safe-b);
+  }
+  .cc-top.tbl, .cp-top.tb { grid-area: top; padding-inline: 6px; gap: 5px; }
+  .cc-top.tbl .cc-tt small, .cp-top.tb .cp-tt small { letter-spacing: .04em; }
+  .cc-arena, .cp-arena { grid-area: arena; }
+  .cc-status, .cp-status { grid-area: status; align-self: center; padding-inline: 5px; }
+  .cc-acts, .cp-acts { grid-area: actions; gap: 5px; padding: 4px 6px; }
+  .cc-acts { flex-wrap: nowrap; overflow-x: auto; justify-content: flex-start; }
+  .cc-acts > button { flex-shrink: 0; }
+  .cc-hand, .cp-hand { grid-area: hand; align-self: center; min-height: 0; --safe-b: 0px; }
+  :is(.cc-hand,.cp-hand).spread { max-height: 100%; align-self: stretch; align-content: safe center; --cw: 50px; --ch: 71px; gap: 8px; padding: 10px 6px; }
+  .cc-emotes, .cp-emo { bottom: 56px; left: auto; max-width: min(42%, 280px); }
+}
+
+/* 牌名、狀態、確認動作同列。窄橫屏仍然能在不滑動的情況下取消或出牌。 */
+.cc-acts:has(.wh-selection),.cp-acts:has(.wh-selection){overflow:visible;flex-wrap:nowrap;min-width:0;padding-block:4px}
+.wh-selection{
+  --wh-stroke:var(--line);--wh-tone:#e1daff;--wh-on:#251d43;
+  display:flex;align-items:center;gap:6px;width:100%;min-width:0;max-width:620px;margin:auto;
+}
+.cp-acts .wh-selection{--wh-stroke:color-mix(in srgb,var(--ink) 55%,transparent);--wh-tone:var(--shuffle);--wh-on:var(--ink)}
+.wh-selection button{
+  display:flex;align-items:center;justify-content:center;min-height:44px;
+  padding:0;border:1px solid var(--wh-stroke);border-radius:22px;color:inherit;
+  background:transparent;font:700 14px/1.25 system-ui,sans-serif;touch-action:manipulation;
+}
+.wh-selection .wh-cancel{flex:0 0 44px;font:400 24px/1 system-ui}
+.wh-selection .wh-inspect{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;flex:1;min-width:0;border:0;text-align:left;border-radius:10px;padding:3px 6px;column-gap:4px;row-gap:1px}
+.wh-selection .wh-inspect::after{content:'ⓘ';font:600 15px/1 system-ui;opacity:.85;grid-column:2;grid-row:1/3}
+.wh-inspect b,.wh-inspect small{grid-column:1;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wh-inspect small{font:500 12px/1.3 system-ui;color:inherit;opacity:.88}
+.cc-acts .wh-inspect{background:rgba(184,177,255,.12)}
+.cp-acts .wh-inspect{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.wh-selection .wh-commit{flex:none;background:var(--wh-tone);color:var(--wh-on);padding-inline:clamp(14px,5vw,28px);font-weight:800}
+.cp-acts .wh-commit{border:1.6px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.wh-selection button:active{transform:scale(.96)}
+.wh-selection button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.cc-inspection{display:flex;flex-direction:column;align-items:center;text-align:center;gap:20px;padding-top:12px;--cw:min(46vw,190px);--ch:calc(var(--cw)*1.42)}
+.cc-inspection p{max-width:30em;line-height:1.65}
+.cc-inspection .sub{color:#e1daff}
+.cc-table .cc-ib,.cc-acts .cc-btn,.cp-table .cp-ib,.cp-acts .cp-btn{min-width:44px;min-height:44px}
+:is(.cc-hand,.cp-hand) .hc{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+@media (max-width:360px) {
+  .cc-top.tbl,.cp-top.tb{padding-inline:5px;gap:4px}
+  .cc-top.tbl :is(.cc-tt b,.cc-tt small),.cp-top.tb :is(.cp-tt b,.cp-tt small){letter-spacing:.02em}
+  .wh-inspect small{font-size:11.5px}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .wh-selection{gap:3px}
+  .wh-selection .wh-commit{padding-inline:10px}
+  .wh-selection .wh-inspect{padding-inline:4px}
+  .wh-inspect small{font-size:11px}
+  .cc-inspection{flex-direction:row;text-align:left;--cw:min(29vh,132px);padding-top:0}
+  .cp-detail{display:flow-root}
+  .cp-detail .cp-big{--cw:min(34vh,140px);float:left;margin:0 14px 8px 0}
+  .cp-detail p{text-align:left}
+}
+@media (orientation:landscape) and (max-height:520px) and (max-width:680px) {
+  .wh-selection .wh-inspect::after{display:none}
+  .wh-selection .wh-inspect{font-size:13px}
+  .cc-top.tbl .cc-ib.txt,.cp-top.tb .cp-ib.txt{padding-inline:7px;font-size:12px}
+}
+
+.cc-toast,.cp-toast{width:max-content;text-wrap:balance}

@@ -334,9 +334,14 @@
     var g = (ls('warmth.catpanic.history') || [])[i]; if (!g) return;
     openSheet('<h3>' + esc(modeName(g.mode)) + '・' + fmtDate(g.t) + '</h3><p class="sub">' + g.n + ' 人・' + g.turns + ' 回合・' + fmtDur(g.dur) + '</p><ol class="cp-rlist">' + (g.order || []).map(function (o) { return '<li>' + esc(o) + '</li>'; }).join('') + '</ol><div class="cp-loglist">' + (g.log || []).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '</div><div class="cp-sacts"><button type="button" class="cp-btn" data-a="x">關閉</button></div>', function () { closeSheet(); });
   }
-  function detailSheet(k) {
+  function detailSheet(k, done) {
     var M = PC.META && PC.META[k] || {};
-    openSheet('<div class="cp-detail"><div class="cp-big">' + card({ id: 'd_' + k, k: k }, { size: 'l', idle: true }) + '</div><h3>' + esc(ZH[k]) + '<small>' + esc(EN[k]) + '</small></h3><p>' + esc(textOf(k)) + '</p>' + (M.quote ? '<p class="cp-q">' + esc(M.quote) + '</p>' : '') + '<p class="sub">標準牌組 ' + E.COUNT[k] + ' 張</p></div><div class="cp-sacts"><button type="button" class="cp-btn" data-a="x">關閉</button></div>', function () { closeSheet(); });
+    return openSheet('<div class="cp-detail"><div class="cp-big">' + card({ id: 'd_' + k, k: k }, { size: 'l', idle: true }) + '</div><h3>' + esc(ZH[k]) + '<small>' + esc(EN[k]) + '</small></h3><p>' + esc(textOf(k)) + '</p>' + (M.quote ? '<p class="cp-q">' + esc(M.quote) + '</p>' : '') + '<p class="sub">標準牌組 ' + E.COUNT[k] + ' 張</p></div><div class="cp-sacts"><button type="button" class="cp-btn" data-a="x">關閉</button></div>', done || closeSheet);
+  }
+
+  function inspectCard(c) {
+    if (!S.run || !c || S.run.mode === 'target' || sheetLock) return;
+    window.WarmthCardHand.inspect(view, S.run, pause, function (done) { return detailSheet(c.k,done); }, closeSheet);
   }
 
   // ───────── 設定面板 ─────────
@@ -391,6 +396,13 @@
     var seats = resume ? resume.seats : seatsFor(room), spectate = room.mode === 'watch';
     var run = { room: room, seats: seats, spectate: spectate, human: spectate ? -1 : 0, timers: [], log: resume ? (resume.log || []) : [], sel: [], mode: null, pending: null, t0: Date.now() - (resume ? resume.elapsed || 0 : 0), speed: 1, paused: false, ended: false, chat: [], fxUntil: 0, aiKey: '', humanKey: '', winKey: '', reactT: [], winT: 0, turnT: 0, turnEnd: 0, turnFor: '', my: { catKinds: {} } };
     run.s = resume ? resume.s : E.create({ players: seats.map(function (p) { return { id: p.id, name: p.name }; }), rules: rulesOf(room), seed: (Math.random() * 4294967296) >>> 0 });
+    timerTxt = '';
+    if (resume && resume.turnFor === 't' + run.s.turnNo && resume.turnEnd > 0) {
+      run.turnFor = resume.turnFor; run.turnEnd = resume.turnEnd;
+    }
+    if (resume && run.s.phase === 'react' && resume.winEnd > 0) {
+      run.restoreWindow = true; run.winEnd = resume.winEnd;
+    }
     S.run = run; S.screen = 'table'; root.setAttribute('data-screen', 'table');
     closeSheet();
     tableShell(); layoutSeats(); renderAll();
@@ -400,16 +412,18 @@
       seats.forEach(function (p, i) { if (i !== run.human) later(function () { speak(i, 'start'); }, 500 + i * 380); });
       ST.modes[room.mode] = (ST.modes[room.mode] || 0) + 1; saveSt();
     } else toast('接著上一局繼續');
-    later(schedule, resume ? 300 : 1100);
+    if (resume) schedule(); else later(schedule, 1100);
+    if (!visible) pause(true);
+    save();
   }
   function whoName(i) { var r = S.run; if (!r || i == null || i < 0 || !r.seats[i]) return ''; return i === r.human ? '你' : r.seats[i].name; }
   function endRun() {
     var r = S.run; if (!r) return;
+    save(); endDrag(null, true); root.classList.remove('paused');
     clearAll(r); r.ended = true;
     try { FX.cancel(); } catch (e) { /* 略過 */ }
     try { SFX.stop(); } catch (e) { /* 略過 */ }
     stopSay();
-    if (!r.spectate && r.s.winner < 0) ls('warmth.catpanic.live', { s: r.s, seats: r.seats, room: r.room, log: r.log.slice(-160), elapsed: Date.now() - r.t0, at: Date.now() });
     S.run = null;
   }
   function clearAll(r) {
@@ -419,10 +433,15 @@
     r.aiKey = ''; r.humanKey = ''; r.winKey = '';
   }
   function later(fn, ms) { var r = S.run; if (!r) return 0; var t = setTimeout(function () { var i = r.timers.indexOf(t); if (i >= 0) r.timers.splice(i, 1); if (S.run === r && !r.ended) fn(); }, ms); r.timers.push(t); return t; }
+  // 所有玩家倒數共用局內時間。切離畫面的時間不算進回合、反應窗或私人選牌。
+  function elapsed(r) { return Math.max(0, (r.pausedAt || Date.now()) - r.t0); }
   function save() {
-    var r = S.run; if (!r || r.spectate) return;
+    var r = S.run; if (!r || r.spectate || r.ended) return;
     if (r.s.winner >= 0) { ls('warmth.catpanic.live', null); return; }
-    ls('warmth.catpanic.live', { s: r.s, seats: r.seats, room: r.room, log: r.log.slice(-160), elapsed: Date.now() - r.t0, at: Date.now() });
+    var saved = ls('warmth.catpanic.live', { s: r.s, seats: r.seats, room: r.room, log: r.log.slice(-160),
+      elapsed: elapsed(r), turnFor: r.turnFor, turnEnd: r.turnEnd, winEnd: r.winEnd, at: Date.now() });
+    if (!saved && !r.saveError) toast('無法儲存進度，請確認裝置有可用空間', 4000);
+    r.saveError = !saved;
   }
 
   // ───────── 牌桌骨架與繪製 ─────────
@@ -430,7 +449,7 @@
     var r = S.run;
     view.innerHTML = '<div class="cp-table' + (r.spectate ? ' spec' : '') + '">' +
       '<header class="cp-top tb"><button type="button" class="cp-ib" data-a="leave" aria-label="離開">' + ic('back') + '</button><div class="cp-tt"><b>失控貓咪</b><small>' + esc(modeName(r.room.mode)) + '・' + r.seats.length + ' 人</small></div>' +
-      (r.spectate ? '<button type="button" class="cp-ib txt" data-a="speed">1×</button>' : '') +
+      (r.spectate ? '<button type="button" class="cp-ib txt" data-a="speed">1×</button>' : '<button type="button" class="cp-ib txt cp-spread" data-a="spread" aria-controls="cphand">攤開</button>') +
       '<button type="button" class="cp-ib" data-a="log" aria-label="出牌紀錄與聊天">' + ic('log') + '</button><button type="button" class="cp-ib" data-a="settings" aria-label="設定">' + ic('gear') + '</button></header>' +
       '<div class="cp-arena"><div class="cp-rug" aria-hidden="true"><i class="cp-dir"></i></div><div id="cpseats" class="cp-seats"></div><div id="cpcenter" class="cp-center"></div></div>' +
       '<div id="cpstatus" class="cp-status" aria-live="polite"></div>' +
@@ -504,7 +523,7 @@
       var cancelled = R.chain.length % 2 === 1;
       h += '<div class="cp-pending' + (cancelled ? ' x' : '') + '"><b>' + esc(whoName(R.by)) + '：' + esc(pk) + tg + '</b>' +
         (R.chain.length ? '<span>' + R.chain.map(function (c) { return esc(whoName(c.by)) + '：才不要喵！'; }).join(' → ') + '</span>' : '') +
-        '<i class="cp-wbar" style="--ms:' + Math.max(400, r.winEnd - Date.now()) + 'ms"></i></div>';
+        '<i class="cp-wbar" style="--ms:' + Math.max(400, r.winEnd - elapsed(r)) + 'ms"></i></div>';
     }
     el.innerHTML = h;
   }
@@ -526,8 +545,7 @@
     el.innerHTML = '<span>' + esc(t) + '</span>' + (timerTxt && s.turn === me && s.phase === 'play' ? '<b>' + timerTxt + '</b>' : '');
   }
   function selInfo() {
-    var r = S.run, s = r.s, me = r.human, h = s.players[me] ? s.players[me].hand : [];
-    var cards = r.sel.map(function (id) { return h.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean);
+    var r = S.run, cards = selectedCards(r);
     if (!cards.length) return null;
     var ks = cards.map(function (c) { return c.k; });
     if (cards.length === 1 && E.ACTIVE[ks[0]]) return { t: 'play', card: cards[0] };
@@ -538,29 +556,57 @@
     if (same && cards.length === 3) return { t: 'triple', ids: r.sel.slice() };
     var uniq = ks.filter(function (k, i) { return ks.indexOf(k) === i; });
     if (cards.length === 5 && uniq.length === 5) return { t: 'five', ids: r.sel.slice() };
-    return { t: 'cats', n: cards.length, same: same };
+    return { t:'cats', n:cards.length, same:same, different:uniq.length, card:cards[0] };
+  }
+  function selectedCards(r) {
+    var h = r.s.players[r.human].hand;
+    return r.sel.map(function (id) { return h.find(function (c) { return c.id === id; }); }).filter(Boolean);
+  }
+  function catChoice(r, info, mine) {
+    var s = r.s, card = selectedCards(r)[0], hand = s.players[r.human].hand;
+    var title = r.sel.length > 1 ? '已選 ' + r.sel.length + ' 張' : ZH[card.k], tip, action, cta;
+    var canTarget = s.players.some(function (p,i) { return i !== r.human && p.alive && p.hand.length; });
+    if (!mine) tip = '等候你的回合';
+    else if (info.t === 'play') {
+      var k = card.k === 'clone' ? s.lastFn : card.k;
+      if (!k) tip = '尚無可複製的效果';
+      else if (k === 'favor' && !canTarget) tip = '對手都沒有手牌';
+      else {
+        action = 'playsel'; cta = E.NEEDS_TARGET[k] ? '選對手' : '打出';
+        tip = card.k === 'clone' ? '複製' + ZH[k] : '點此看效果';
+      }
+    } else if (info.t === 'pair' || info.t === 'triple' || info.t === 'five') {
+      title = {pair:'同貓一對',triple:'三貓組合',five:'五貓集合'}[info.t];
+      if (info.t !== 'five' && !canTarget) tip = '對手都沒有手牌';
+      else {
+        action = 'combo'; cta = info.t === 'five' ? '翻牌' : '選對手';
+        tip = {pair:'隨機拿一張',triple:'指定一種牌',five:'從棄牌堆取回一張'}[info.t];
+      }
+    } else if (info.t === 'cats') {
+      if (r.sel.length === 1 && hand.some(function (c) { return c.k === card.k && c.id !== card.id; })) {
+        tip = '手上有同款貓咪'; action = 'matchpair'; cta = '湊一對';
+      } else if (info.different === info.n && info.n > 1) tip = '再選 ' + (5 - info.n) + ' 種不同的貓';
+      else tip = info.n === 1 ? '湊兩張相同或五種貓' : '點掉重複的貓咪';
+    } else tip = card.k === 'calm' ? '抽到失控貓咪時使用' : card.k === 'nope' ? '反制時使用' : '暫時不能使用';
+    return {title:title,tip:tip,action:action,cta:cta};
   }
   function renderActs() {
     var r = S.run, s = r.s, me = r.human, el = $('#cpacts'); if (!el) return;
     if (me < 0) { el.innerHTML = '<span class="cp-watchl">觀戰中・' + (s.winner >= 0 ? '對局結束' : '第 ' + s.turnNo + ' 回合') + '</span>'; return; }
     var h = '', myTurn = s.turn === me && s.phase === 'play' && s.winner < 0 && s.players[me].alive;
     var canNope = s.phase === 'react' && E.reactors(s).indexOf(me) >= 0;
+    var info = selInfo();
+    if (info && !r.mode && s.phase === 'play' && s.players[me].alive) {
+      window.WarmthCardHand.selection(el, catChoice(r,info,myTurn));
+      return;
+    }
     if (canNope) {
       var R = s.react, undo = R.chain.length % 2 === 1 && (R.chain.length ? R.chain[R.chain.length - 1].by : R.by) !== me;
-      h += '<button type="button" class="cp-nopebtn" data-a="nope" style="--ms:' + Math.max(400, r.winEnd - Date.now()) + 'ms"><b>才不要喵！</b><small>' + (undo ? '反制回去' : '反制這張') + '</small><i></i></button>';
+      h += '<button type="button" class="cp-nopebtn" data-a="nope" style="--ms:' + Math.max(400, r.winEnd - elapsed(r)) + 'ms"><b>才不要喵！</b><small>' + (undo ? '反制回去' : '反制這張') + '</small><i></i></button>';
     }
     if (r.mode === 'target') h += '<button type="button" class="cp-btn sm" data-a="cancel">取消</button>';
     else if (myTurn) {
-      var info = selInfo();
       h += '<button type="button" class="cp-btn pri draw" data-a="draw">' + ic('cards') + '抽一張</button>';
-      if (info) {
-        if (info.t === 'play') h += '<button type="button" class="cp-btn go" data-a="playsel">打出「' + esc(ZH[info.card.k]) + '」</button>';
-        else if (info.t === 'pair') h += '<button type="button" class="cp-btn go" data-a="combo">組合技：偷一張</button>';
-        else if (info.t === 'triple') h += '<button type="button" class="cp-btn go" data-a="combo">組合技：指名索取</button>';
-        else if (info.t === 'five') h += '<button type="button" class="cp-btn go" data-a="combo">五貓集合：翻棄牌堆</button>';
-        else if (info.t === 'cats') h += '<span class="cp-tip">' + (info.same ? '再選一張相同的貓咪（三張可以指名）' : '選兩張相同，或五種不同的貓咪') + '</span>';
-        else h += '<span class="cp-tip">' + (info.card.k === 'calm' ? '救命罐罐在抽到失控貓咪時才會用' : info.card.k === 'nope' ? '才不要喵在別人出牌時才能用' : '這張現在不能出') + '</span>';
-      }
     } else if (!canNope && s.players[me] && !s.players[me].alive) h += '<span class="cp-tip">你已經在紙箱裡休息了・觀戰中</span>';
     h += '<span class="cp-sp"></span><button type="button" class="cp-ib sm" data-a="sorttog" aria-label="排序">' + ic('sort') + '</button><button type="button" class="cp-ib sm" data-a="emo" aria-label="表情">' + ic('chat') + '</button>';
     el.innerHTML = h;
@@ -571,7 +617,10 @@
     var r = S.run, s = r.s, me = r.human;
     if (s.phase === 'react') return c.k === 'nope' && E.reactors(s).indexOf(me) >= 0;
     if (s.phase !== 'play' || s.turn !== me) return false;
-    if (E.ACTIVE[c.k]) { if (c.k === 'clone') return !!s.lastFn; return true; }
+    if (E.ACTIVE[c.k]) {
+      var k = c.k === 'clone' ? s.lastFn : c.k;
+      return !!k && (k !== 'favor' || s.players.some(function (p,i) { return i !== me && p.alive && p.hand.length; }));
+    }
     if (CATS.indexOf(c.k) >= 0) { var h = s.players[me].hand, n = h.filter(function (x) { return x.k === c.k; }).length; if (n >= 2) return true; var m = {}; h.forEach(function (x) { if (CATS.indexOf(x.k) >= 0) m[x.k] = 1; }); return Object.keys(m).length >= 5; }
     return false;
   }
@@ -581,15 +630,18 @@
     var s = r.s, h = sorted(s.players[r.human].hand);
     r.sel = r.sel.filter(function (id) { return h.some(function (c) { return c.id === id; }); });
     el.classList.toggle('out', !s.players[r.human].alive);
-    el.innerHTML = h.map(function (c) {
+    var html = h.map(function (c) {
       var sel = r.sel.indexOf(c.id) >= 0, can = canUse(c);
       return '<div class="hc' + (sel ? ' sel' : '') + (can ? ' can' : '') + (r.fresh && r.fresh[c.id] ? ' new' : '') + '" data-id="' + c.id + '">' + card(c, { size: 's', sel: sel, can: can }) + '</div>';
     }).join('');
     r.fresh = null;
-    layoutHand();
+    window.WarmthCardHand.render(el, $('[data-a=spread]'), html, {
+      spread: SET.spread, reveal: r.sel[r.sel.length-1], layout: layoutHand,
+      label: function (c) { return ZH[c.firstElementChild.dataset.k] + (c.classList.contains('can') ? '，可以使用' : ''); }
+    });
   }
   function layoutHand() {
-    var el = $('#cphand'); if (!el) return;
+    var el = $('#cphand'); if (!el || el.classList.contains('spread')) return;
     var cards = $$('.hc', el), n = cards.length; if (!n) return;
     var W0 = el.clientWidth || 360, cw = cards[0].offsetWidth || 62;
     var step = n > 1 ? Math.min(cw * (W0 >= 700 ? 0.88 : 0.72), (W0 - cw - 28) / (n - 1)) : 0;
@@ -638,16 +690,16 @@
     var r = S.run, s = r.s, key = 't' + s.turnNo;
     clearInterval(r.turnT); r.turnT = 0; timerTxt = '';
     if (!r.room.timer) { renderStatus(); return; }
-    if (r.turnFor !== key || !(r.turnEnd > Date.now())) { r.turnEnd = Date.now() + r.room.timer * 1000; r.turnFor = key; }
+    if (r.turnFor !== key || !r.turnEnd) { r.turnEnd = elapsed(r) + r.room.timer * 1000; r.turnFor = key; }
     var tick = function () {
-      var left = Math.ceil((r.turnEnd - Date.now()) / 1000);
+      var left = Math.ceil((r.turnEnd - elapsed(r)) / 1000);
       if (S.run !== r || r.paused) { clearInterval(r.turnT); return; }
       if (r.s.phase !== 'play' || r.s.turn !== r.human) { clearInterval(r.turnT); r.turnT = 0; return; }
       timerTxt = left + ' 秒'; renderStatus();
       if (left <= 5 && left > 0) sfx('tick');
       if (left <= 0) { clearInterval(r.turnT); r.turnT = 0; timerTxt = ''; r.mode = null; r.pending = null; toast('時間到，自動抽一張'); act(-1, { t: 'timeout' }); }
     };
-    tick(); r.turnT = setInterval(tick, 1000);
+    r.turnT = setInterval(tick, 1000); tick();
   }
   /** 反應窗：誰都可以出才不要喵；時間到送 resolve */
   function openWindow() {
@@ -658,8 +710,13 @@
     r.reactT.forEach(clearTimeout); r.reactT = []; clearTimeout(r.winT);
     var reactors = E.reactors(s), canMe = r.human >= 0 && reactors.indexOf(r.human) >= 0;
     var ms = (canMe ? SET.react * 1000 : 1200) / (canMe ? 1 : r.speed);
-    r.winEnd = Date.now() + ms;
-    if (r.turnEnd && s.turn === r.human) r.turnEnd += ms;   // 等反應的時間不算你的回合時間
+    if (r.restoreWindow) {
+      ms = Math.max(1, r.winEnd - elapsed(r));
+      r.restoreWindow = false;
+    } else {
+      r.winEnd = elapsed(r) + ms;
+      if (r.turnEnd && s.turn === r.human) r.turnEnd += ms;   // 等反應的時間不算你的回合時間
+    }
     reactors.forEach(function (i) {
       if (!isAI(i)) return;
       var plan = AI.nopePlan(E.view(s, i), seatOpts(i));
@@ -667,7 +724,7 @@
       r.reactT.push(setTimeout(function () {
         if (S.run !== r || r.paused || r.winKey !== key || E.reactors(r.s).indexOf(i) < 0) return;
         act(i, { t: 'nope' });
-      }, Math.min(plan.delay / r.speed, ms - 160)));
+      }, Math.min(plan.delay / r.speed, Math.max(0, ms - 160))));
     });
     r.winT = setTimeout(function () { if (S.run !== r || r.paused || r.winKey !== key) return; act(-1, { t: 'resolve' }); }, ms);
     renderCenter(); renderActs(); renderStatus(); renderHand();
@@ -678,12 +735,12 @@
     var r = S.run, s = r.s, me = r.human, v = myView();
     var hand = s.players[me].hand;
     function timed(sec, el) {
-      var end = Date.now() + sec * 1000, bar = $('.cp-sbar', el);
+      var end = elapsed(r) + sec * 1000, bar = $('.cp-sbar', el);
       if (bar) bar.style.setProperty('--ms', sec * 1000 + 'ms');
       clearInterval(sheetTick);
       sheetTick = setInterval(function () {
         if (S.run !== r || r.paused) return;
-        if (Date.now() >= end) { clearInterval(sheetTick); sheetTick = 0; closeSheet(); act(-1, { t: 'timeout' }); }
+        if (elapsed(r) >= end) { clearInterval(sheetTick); sheetTick = 0; closeSheet(); act(-1, { t: 'timeout' }); }
       }, 250);
     }
     if (phase === 'panic') {
@@ -748,9 +805,9 @@
     stk.addEventListener('pointerup', function () { dragging = false; });
     stk.addEventListener('pointercancel', function () { dragging = false; });
     setPos(rem ? Math.min(max, rem + 1) : 1);
-    var end = Date.now() + 25000; clearInterval(sheetTick);
+    var end = elapsed(r) + 25000; clearInterval(sheetTick);
     $('.cp-sbar', el).style.setProperty('--ms', '25000ms');
-    sheetTick = setInterval(function () { if (S.run !== r || r.paused) return; if (Date.now() >= end) { clearInterval(sheetTick); closeSheet(); act(me, { t: 'bury', pos: pos - 1 }); } }, 250);
+    sheetTick = setInterval(function () { if (S.run !== r || r.paused) return; if (elapsed(r) >= end) { clearInterval(sheetTick); closeSheet(); act(me, { t: 'bury', pos: pos - 1 }); } }, 250);
   }
   function fateSheet(v) {
     var r = S.run, me = r.human, cards = (v.fate && v.fate.cards) || [], ord = cards.slice(), sel = -1;
@@ -763,22 +820,22 @@
     }, { lock: true });
     function paint() { $('[data-o="row"]', el).innerHTML = ord.map(function (c, i) { return '<button type="button" class="cp-fc' + (sel === i ? ' on' : '') + '" data-a="f" data-v="' + i + '"><em>' + (i === 0 ? '最上面' : '第 ' + (i + 1) + ' 張') + '</em>' + card({ id: c.id, k: c.k }, { size: 's' }) + '</button>'; }).join(''); }
     paint();
-    var end = Date.now() + 30000; clearInterval(sheetTick);
+    var end = elapsed(r) + 30000; clearInterval(sheetTick);
     $('.cp-sbar', el).style.setProperty('--ms', '30000ms');
-    sheetTick = setInterval(function () { if (S.run !== r || r.paused) return; if (Date.now() >= end) { clearInterval(sheetTick); closeSheet(); act(-1, { t: 'timeout' }); } }, 250);
+    sheetTick = setInterval(function () { if (S.run !== r || r.paused) return; if (elapsed(r) >= end) { clearInterval(sheetTick); closeSheet(); act(-1, { t: 'timeout' }); } }, 250);
   }
 
   // ───────── 套用動作 ─────────
   function act(seat, a) {
-    var r = S.run; if (!r || r.ended) return null;
+    var r = S.run; if (!r || r.ended || r.paused) return null;
     var res = E.apply(r.s, seat, a);
     if (!res.ok) { if (seat === r.human && seat >= 0) { toast(reason(res.code)); sfx('error'); } return res; }
     if (seat === r.human) { r.sel = []; r.mode = null; r.pending = null; }
     if (r.s.phase !== 'react') { r.reactT.forEach(clearTimeout); r.reactT = []; clearTimeout(r.winT); r.winKey = ''; }
     handle(res.events);
     renderAll();
-    save();
     schedule();
+    save();
     return res;
   }
   function reason(code) {
@@ -1066,14 +1123,18 @@
   var drag = null, press = 0;
   view.addEventListener('pointerdown', function (e) {
     var c = e.target.closest('.hc'); if (!c || !S.run || S.run.human < 0) return;
+    if (e.button !== 0 || drag || S.run.paused) return;
     drag = { el: c, id: c.getAttribute('data-id'), x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false, pid: e.pointerId };
     clearTimeout(press);
-    press = setTimeout(function () { if (drag && !drag.on) { var d = drag; drag = null; d.el._noclick = true; setTimeout(function () { d.el._noclick = false; }, 400); var cc = S.run.s.players[S.run.human].hand.filter(function (x) { return x.id === d.id; })[0]; if (cc) { buzz(8); detailSheet(cc.k); } } }, 520);
+    press = setTimeout(function () { if (drag && !drag.on && S.run && drag.el.isConnected) { var d = drag; drag = null; d.el._noclick = true; setTimeout(function () { d.el._noclick = false; }, 400); var cc = S.run.s.players[S.run.human].hand.filter(function (x) { return x.id === d.id; })[0]; if (cc) { buzz(8); inspectCard(cc); } } }, 520);
   });
   view.addEventListener('pointermove', function (e) {
     if (!drag || e.pointerId !== drag.pid) return;
     drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y;
-    if (!drag.on && Math.hypot(drag.dx, drag.dy) > 10) { clearTimeout(press); drag.on = true; drag.el.classList.add('drag'); try { drag.el.setPointerCapture(drag.pid); } catch (er) { /* 略過 */ } }
+    if (!drag.on && Math.hypot(drag.dx, drag.dy) > 10) {
+      clearTimeout(press);
+      if (drag.el.closest('.spread')) { drag = null; return; }
+      drag.on = true; drag.el.classList.add('drag'); try { drag.el.setPointerCapture(drag.pid); } catch (er) { /* 略過 */ } }
     if (drag.on) { drag.el.style.transform = 'translate(' + drag.dx + 'px,' + drag.dy + 'px) rotate(' + (drag.dx / 20) + 'deg) scale(1.08)'; var hd = $('#cphand'); if (hd) hd.classList.toggle('aim', drag.dy < -70); }
   });
   function endDrag(e, cancel) {
@@ -1084,7 +1145,7 @@
     d.el.classList.remove('drag');
     d.el._noclick = true; setTimeout(function () { d.el._noclick = false; }, 60);
     d.el.style.transform = '';
-    if (!cancel && d.dy < -70) {
+    if (!cancel && d.el.isConnected && S.run && !S.run.paused && d.dy < -70) {
       var r = S.run, s = r.s, c = s.players[r.human].hand.filter(function (x) { return x.id === d.id; })[0];
       if (!c) return;
       if (s.phase === 'react' && c.k === 'nope') { act(r.human, { t: 'nope' }); return; }
@@ -1095,10 +1156,15 @@
   view.addEventListener('pointerup', function (e) { endDrag(e, false); });
   view.addEventListener('pointercancel', function (e) { endDrag(e, true); });
 
+  view.addEventListener('lostpointercapture', function (e) { endDrag(e, true); });
+  view.addEventListener('keydown', function (e) {
+    if (S.run && !S.run.paused) window.WarmthCardHand.keydown(e);
+  });
+
   // ───────── 點擊 ─────────
   view.addEventListener('click', function (e) {
     var c = e.target.closest('.hc');
-    if (c && S.run) { if (!c._noclick) tapCard(c.getAttribute('data-id')); return; }
+    if (c && S.run) { if (!S.run.paused && !c._noclick) tapCard(c.getAttribute('data-id')); return; }
     var b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     var a = b.getAttribute('data-a'), v = b.getAttribute('data-v');
     if (a !== 'tgl') sfx('tap');
@@ -1110,7 +1176,11 @@
     S.sub[k] = t.checked; ROOM[k] = t.checked; saveRoom();
     if (k !== 'voices') draw();
   });
-  function onAction(a, v, b) {
+  function onAction(a, v, b, confirmed) {
+    if (!confirmed && (a === 'quick' || (a === 'start' && S.sub && S.sub.mode !== 'watch'))) {
+      window.WarmthCardHand.confirmNew('cp', ls('warmth.catpanic.live'), openSheet, closeSheet, function () { onAction(a, v, b, true); });
+      return;
+    }
     var r = S.run;
     switch (a) {
       case 'back': if (S.screen === 'lobby') W.back(); else go('lobby'); return;
@@ -1121,7 +1191,7 @@
       case 'hist': histSheet(+v); return;
       case 'detail': detailSheet(v); return;
       case 'calc': S.calcN = +v; draw(); return;
-      case 'quick': ls('warmth.catpanic.live', null); loadChars().then(function () { startRun(presetRoom('classic')); }); return;
+      case 'quick': loadChars().then(function () { startRun(presetRoom('classic')); }); return;
       case 'resume': { var L = ls('warmth.catpanic.live'); if (!L) { draw(); return; } loadChars().then(function () { startRun(L.room || presetRoom('classic'), L); }); return; }
       case 'mode': loadChars().then(function () { S.sub = presetRoom(v); S.screen = 'setup'; draw(); }); return;
       case 'set': {
@@ -1139,12 +1209,21 @@
       }
       case 'resetcounts': S.sub.counts = null; ROOM.counts = null; saveRoom(); draw(); return;
       case 'seat': seatSheet(+v); return;
-      case 'start': { var room = Object.assign({}, S.sub), seats = room._seats; delete room._seats; ls('warmth.catpanic.live', null); if (seats) { room.seats = seats.filter(function (q) { return !q.me; }).map(function (q) { return { kind: q.kind, id: q.id, persona: q.persona, diff: q.diff }; }); } startRun(room); return; }
+      case 'start': { var room = Object.assign({}, S.sub), seats = room._seats; delete room._seats; if (seats) { room.seats = seats.filter(function (q) { return !q.me; }).map(function (q) { return { kind: q.kind, id: q.id, persona: q.persona, diff: q.diff }; }); } startRun(room); return; }
       // 牌桌
       case 'leave': leaveSheet(); return;
       case 'log': logSheet(); return;
       case 'speed': if (r) { r.speed = r.speed >= 4 ? 1 : r.speed * 2; b.textContent = r.speed + '×'; } return;
       case 'draw': if (r && r.human >= 0 && r.s.turn === r.human && r.s.phase === 'play') { r.sel = []; act(r.human, { t: 'draw' }); } else if (r && r.human >= 0 && r.s.phase === 'play' && r.s.turn !== r.human) toast('還沒輪到你'); return;
+      case 'deselect': if (r) { r.sel = []; renderHand(); renderActs(); } return;
+      case 'inspect': if (r) inspectCard(selectedCards(r)[0]); return;
+      case 'matchpair':
+        if (r && !r.paused && r.sel.length === 1) {
+          var first = selectedCards(r)[0];
+          var other = first && r.s.players[r.human].hand.find(function (c) { return c.k === first.k && c.id !== first.id; });
+          if (other && CATS.indexOf(first.k) >= 0) tapCard(other.id);
+        }
+        return;
       case 'playsel': if (r && r.sel.length === 1) tryPlay(r.sel[0]); return;
       case 'combo': tryCombo(); return;
       case 'nope': if (r) act(r.human, { t: 'nope' }); return;
@@ -1152,6 +1231,11 @@
       case 'seattap':
         if (r && r.mode === 'target') { onTarget(+v); return; }
         if (r) seatInfo(+v);
+        return;
+      case 'spread':
+        if (!r || r.spectate || r.paused) return;
+        SET.spread = !SET.spread; saveSet(); renderHand(); layoutSeats(); renderSeats();
+        if (SET.spread) toast('點選手牌組合，長按看說明');
         return;
       case 'sorttog': SET.sort = !SET.sort; saveSet(); toast(SET.sort ? '手牌自動排序' : '照拿到的順序'); renderHand(); return;
       case 'emo': toggleEmotes(); return;
@@ -1227,7 +1311,7 @@
     var H = ls('warmth.catpanic.history') || [];
     H.unshift({ t: Date.now(), mode: r.room.mode, n: s.players.length, place: place, win: meWin, spectate: me < 0, turns: s.turnNo, dur: Date.now() - r.t0, order: s.place.map(function (i, k) { return (k + 1) + '. ' + whoName(i); }), log: r.log.slice(-60) });
     ls('warmth.catpanic.history', H.slice(0, 20));
-    ls('warmth.catpanic.live', null);
+    if (!r.spectate) ls('warmth.catpanic.live', null);
     var lines = [s.turnNo + ' 回合・' + fmtDur(Date.now() - r.t0)];
     if (me >= 0) lines.push('安撫 ' + g.calm + ' 次・反制 ' + g.nope + ' 次・功能牌 ' + g.fn + ' 張');
     try { FX.victory({ host: fxHost(), who: whoName(win), coat: coatOf(win), lines: lines, mode: fxMode() }); } catch (x) { /* 略過 */ }
@@ -1258,30 +1342,33 @@
   }
 
   // ───────── 暫停與續玩 ─────────
+  var visible = true;
   function pause(on) {
-    var r = S.run; if (!r) return;
+    var r = S.run; if (!r || r.s.winner >= 0) return;
     if (on) {
       if (r.paused) return;
-      r.paused = true; r.pauseLeft = r.turnEnd ? r.turnEnd - Date.now() : 0;
-      clearAll(r); stopSay();
-    } else if (r.paused && !r.holdPause && !document.hidden) {
-      r.paused = false;
-      if (r.pauseLeft > 0) r.turnEnd = Date.now() + r.pauseLeft;
-      // 私人階段的視窗如果被關掉了，重新打開
+      r.paused = true; r.pausedAt = Date.now();
+      root.classList.add('paused'); endDrag(null, true);
+      r.restoreWindow = r.s.phase === 'react' && !!r.winEnd;
+      var prompt = sheetLock && !sheetWrap.hidden ? r.humanKey : '';
+      save(); clearAll(r); stopSay();
+      r.humanKey = prompt;
+    } else if (r.paused && !r.holdPause && visible && !document.hidden) {
+      r.t0 += Date.now() - r.pausedAt; r.pausedAt = 0; r.paused = false;
+      root.classList.remove('paused');
       if (sheetWrap.hidden || !sheetLock) r.humanKey = '';
       schedule();
     }
   }
-  document.addEventListener('visibilitychange', function () { pause(document.hidden); });
-  window.addEventListener('wos:park', function () { pause(true); });
-  window.addEventListener('wos:unpark', function () { pause(false); });
-  window.addEventListener('pagehide', function () { var r = S.run; if (r && !r.ended && r.s.winner < 0 && !r.spectate) ls('warmth.catpanic.live', { s: r.s, seats: r.seats, room: r.room, log: r.log.slice(-160), elapsed: Date.now() - r.t0, at: Date.now() }); });
+  if (W.onVisibility) W.onVisibility(function (on) { visible = on; pause(!on); });
+  else document.addEventListener('visibilitychange', function () { pause(document.hidden); });
+  window.addEventListener('pagehide', save);
   var rsT = 0;
   window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(function () { if (S.run) { layoutSeats(); renderSeats(); layoutHand(); } }, 120); });
 
   function entry() {
     var h = (location.hash || '').replace('#', '');
-    if (h === 'quick') { loadChars().then(function () { startRun(presetRoom('classic')); }); return; }
+    if (h === 'quick') { S.screen = 'lobby'; draw(); onAction('quick'); return; }
     if (h === 'rules' || h === 'ach' || h === 'records') { S.screen = h; draw(); return; }
     S.screen = 'lobby'; draw();
     loadChars();

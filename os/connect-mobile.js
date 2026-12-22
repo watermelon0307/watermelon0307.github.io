@@ -17,6 +17,9 @@ window.WarmthMobileTools = function ({ M, esc, live, openSheet, sheetOpen, openS
   const find = id => M.servers().find(s => id === 'baidu' ? M.baidu.is(s) :
     s.marketId === id && s.via === 'direct' && s.authType === 'bearer' && /^https:\/\//.test(s.url));
   function panel(id) {
+    if (id === 'phone') return '<div class="cn-reader cn-phone-entry"><div><b>我的手機 <small>唯讀 MCP</small></b>' +
+      '<p>查詢使用時間與回報狀態，不儲存權杖。</p></div>' +
+      '<button type="button" class="cn-mini go" data-a="mobile-tool" data-id="phone">查看摘要</button></div>';
     const item = entries.get(id);
     if (!item) return '';
     const s = find(id);
@@ -24,6 +27,152 @@ window.WarmthMobileTools = function ({ M, esc, live, openSheet, sheetOpen, openS
       !s.on ? '已停用 · 管理' : live(s) ? '打開工具' : '重新連接';
     return '<div class="cn-reader"><div><b>' + item.title + '</b><p>' + item.hint + '</p></div>' +
       '<button type="button" class="cn-mini go" data-a="mobile-tool" data-id="' + id + '">' + action + '</button></div>';
+  }
+  // A short-lived, user-initiated read. Do not add this credential to the
+  // general server catalog, chat, cloud saves, task history or a relay.
+  function phone() {
+    const life = new AbortController();
+    let form, peer, pending, verified = '';
+    function clear() {
+      pending?.abort();
+      verified = '';
+      if (peer) { peer.auth = ''; peer.session = ''; peer = null; }
+      if (form) {
+        form.elements.key.value = '';
+        form.querySelector('output').replaceChildren();
+      }
+    }
+    function dispose() { clear(); life.abort(); }
+    openSheet('<h3 class="cn-sh3">手機摘要</h3>' +
+      '<p class="cn-p">僅向你的 Phone MCP 查詢最近回報時間與總分鐘數。內容只在這個視窗顯示，不會交給角色。</p>' +
+      '<form class="cn-form cn-phone" id="cn-phone" autocomplete="off">' +
+      '<label>個人服務網址<input name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="off" spellcheck="false" required placeholder="https://你的網域:8443"></label>' +
+      '<div class="cn-phone-key" hidden><label>唯讀權杖<input name="key" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="256"></label>' +
+      '<p class="cn-note">請核對上方網域。只使用 PHONE_MCP_READ_TOKEN，切到背景或關閉後即清除。</p></div>' +
+      '<output hidden></output><p role="status" class="cn-err"></p>' +
+      '<button class="cn-btn wide" type="submit">檢查網址</button>' +
+      '<button class="cn-btn ghost wide" type="reset" hidden>更換網址</button>' +
+      '<a class="cn-link" target="_blank" rel="noopener noreferrer" href="https://github.com/watermelon0307/watermelon0307.github.io/blob/main/phone_mcp/README.md#mobile-summary">唯讀服務設定說明 ↗</a></form>',
+      '手機摘要',null,dispose);
+    form = document.getElementById('cn-phone');
+    const url = form.elements.url, key = form.elements.key, status = form.querySelector('[role=status]');
+    const details = form.querySelector('.cn-phone-key'), output = form.querySelector('output');
+    const submit = form.querySelector('[type=submit]'), reset = form.querySelector('[type=reset]');
+    const active = () => !life.signal.aborted && form.isConnected && sheetOpen();
+    function restart(message) {
+      clear();
+      reset.textContent='更換網址';
+      status.textContent = message || '';
+      output.hidden = details.hidden = reset.hidden = true;
+      url.readOnly = key.required = submit.disabled = false;
+      submit.textContent = '檢查網址';
+    }
+    form.onreset = ev => { ev.preventDefault(); restart(); url.focus(); };
+    function background() {
+      if (active() && (key.value || peer || submit.disabled))
+        restart('已中斷連線並清除權杖。要再查詢，請重新連接。');
+    }
+    window.addEventListener('pagehide',dispose,{signal:life.signal});
+    document.addEventListener('visibilitychange',()=>{ if (document.hidden) background(); },{signal:life.signal});
+    function checkPermission() {
+      if (active() && !M.gate('read').ok) restart('已停止讀取並清除這次連線。');
+    }
+    window.addEventListener('storage',checkPermission,{signal:life.signal});
+    const permissionChange = window.WOS?.listenHost?.('yw-mcp-permission-change',checkPermission);
+    const detach = window.WOS?.onVisibility?.(visible=>{ if (!visible) background(); });
+    const owner = window.WOS?.onOwnerChange?.(()=>{ restart('帳號已切換，請重新開啟。'); dispose(); });
+    life.signal.addEventListener('abort',()=>{permissionChange?.(); detach?.(); owner?.();},{once:true});
+    function date(raw) {
+      if (!raw || typeof raw!=='string' || !Number.isFinite(Date.parse(raw))) return '尚未回報';
+      return new Date(raw).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+    }
+    function render(report) {
+      const minutes = report?.minutes;
+      if (!report || !['report_at','activity_at','minutes'].every(k=>Object.hasOwn(report,k)) ||
+          (minutes !== null && (!Number.isInteger(minutes) || minutes<0 || minutes>1440))) throw Error();
+      output.replaceChildren();
+      for (const [label,value] of [
+        ['最近一次使用時間',minutes == null || !report.report_at ? '尚無分鐘數' : Math.floor(minutes/60)+' 小時 '+(minutes%60)+' 分'],
+        ['報表更新',date(report.report_at)],['活動更新',date(report.activity_at)]
+      ]) {
+        const line=document.createElement('span'), num=document.createElement('b');
+        num.textContent=value;
+        line.append(label,num);
+        output.append(line);
+      }
+      output.hidden=false;
+    }
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      if (!active() || submit.disabled) return;
+      const request = pending = new AbortController();
+      const opt = {signal:request.signal};
+      const valid = () => active() && !request.signal.aborted && pending===request;
+      function requireRead() {
+        if (!valid() || !M.gate('read').ok) throw Error();
+      }
+      const first = !url.readOnly;
+      let message = '連線失敗，請檢查服務和專用權杖。';
+      submit.disabled=true;
+      status.textContent='';
+      try {
+        requireRead();
+        if (first) {
+          message='請填自己的 HTTPS 網域，不要包含查詢參數、帳號或密碼。';
+          const endpoint = bridgeURL(url.value.trim().replace(/\/readonly\/mcp\/?$/i,'/')).replace(/\/mcp$/, '/readonly/mcp');
+          url.readOnly = true;
+          url.value=endpoint;
+          submit.textContent='檢查服務中…';
+          message='找不到受保護的唯讀服務，請檢查網址、網路與伺服器設定。未送出權杖。';
+          await requireAuth(endpoint,request.signal);
+          requireRead();
+          verified=endpoint;
+          details.hidden=reset.hidden=false;
+          key.required=true;
+          key.focus();
+          return;
+        }
+        if (!verified || verified !== url.value) { message='網址已變更，請再檢查一次。'; throw Error(); }
+        if (!peer) {
+          const secret=key.value.trim();
+          key.value='';
+          if (!/^[A-Za-z0-9._~-]{24,256}$/.test(secret)) {
+            status.textContent='請貼上專用的唯讀權杖（24–256 字元）。'; return;
+          }
+          peer={url:verified,auth:secret,protocol:'legacy',authType:'bearer',via:'direct',transport:'http',ms:12};
+          submit.textContent='核對服務中…';
+          const info=await M.connect(peer,opt);
+          requireRead();
+          if (info?.name !== 'Warmth Phone Summary') { message='服務身分不符，已中斷。'; throw Error(); }
+          const tools=await M.list(peer,opt);
+          requireRead();
+          const tool=tools[0];
+          if (tools.length!==1 || tool?.name!=='get_phone_summary' ||
+              tool.ann?.readOnlyHint!==true || tool.ann?.destructiveHint!==false) {
+            message='工具清單不符合唯讀模式，已中斷。'; throw Error();
+          }
+        }
+        submit.textContent='讀取中…';
+        const result=await M.call(peer,'get_phone_summary',{},opt);
+        requireRead();
+        message='無法辨識摘要，請確認服務版本。';
+        if (!result?.ok) throw Error();
+        render(result.structured || JSON.parse(result.text));
+        key.required=false;
+        details.hidden=true;
+        reset.textContent='中斷並清除';
+      } catch (e) {
+        if (valid()) {
+          const permission=M.gate('read');
+          restart(!permission.ok ? permission.why : e?.status===401 ? '唯讀權杖無效，請重新核對。' : message);
+        }
+      } finally {
+        if (valid()) {
+          submit.disabled=false;
+          submit.textContent = peer ? '重新整理' : url.readOnly ? '連線並查詢' : '檢查網址';
+        }
+      }
+    };
   }
   function moments() {
     let plugin, nav = navigator;
@@ -170,6 +319,7 @@ window.WarmthMobileTools = function ({ M, esc, live, openSheet, sheetOpen, openS
       '<button class="cn-btn wide" data-a="go" data-p="mcp">管理連線</button>', '管理連線');
   }
   function begin(id, bridge, sid) {
+    if (id === 'phone') return phone();
     if (!entries.has(id)) return;
     if (id === 'wechat-moments' && !bridge) return moments();
     const s = sid ? M.server(sid) : find(id);

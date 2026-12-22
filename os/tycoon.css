@@ -456,3 +456,100 @@ html[data-world=ocean] .ty-toast{background:#0f2f44;color:#E6F5F6}
 @media (max-width:480px){.ty-seat:not(.me){grid-template-columns:auto minmax(0,1fr) auto}.ty-seat select{grid-row:2;max-width:none;width:100%}.ty-seat select[data-a=arch]{grid-column:1/3}.ty-seat select[data-a=diff]{grid-column:3}.ty-seat .ty-ib{grid-row:1;grid-column:3;justify-self:end}}
 @media (max-width:400px){.ty-trade{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.ty *,.ty *::before,.ty *::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}.ty-wcard .pv img,.ty-wcard .pv-art,.ty-wcard .bd{transform:none!important}}
+
+/* 觸控平面棋盤。捲動只發生在標題、玩家列與操作區之間。 */
+.ty-game.is-map{touch-action:auto;background:radial-gradient(ellipse at 20% 24%,var(--wbg2),var(--wbg) 78%)}
+.ty-game.is-map .ty-views button{height:44px}
+.ty-game.is-map .ty-pls{top:calc(max(8px,env(safe-area-inset-top,0px)) + 57px)}
+.ty-game.is-map .ty-tools,.ty-game.is-map .ty-pls{overscroll-behavior:contain}
+.ty-game.is-map .ty-says{pointer-events:none}
+.ty-m-board{
+  position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;
+  margin:0 max(10px,env(safe-area-inset-right,0px)) 8px max(10px,env(safe-area-inset-left,0px));
+  border-radius:var(--wr);border:1px solid var(--wline);background:var(--wpan);
+  font:500 14px/1.3 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;
+  font-variant-numeric:tabular-nums;--mat:var(--wpan2);
+}
+.ty-m-board[data-surface=wood]{--mat:color-mix(in srgb,#b4724b 12%,var(--wpan2))}
+.ty-m-board[data-surface=glass]{--mat:color-mix(in srgb,#58bade 12%,var(--wpan2))}
+.ty-m-board[data-surface=marble]{--mat:color-mix(in srgb,#b3addc 10%,var(--wpan2))}
+.ty-m-board[data-surface=felt]{--mat:color-mix(in srgb,#299487 15%,var(--wpan2))}
+.ty-m-badge{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:36px;padding:4px 12px;font-size:13px;color:var(--wink);border-bottom:1px solid var(--wline)}
+.ty-m-where,.ty-m-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ty-m-roll{color:color-mix(in srgb,var(--wacc2) 70%,var(--wink));font-weight:700;flex:none}
+.ty-m-scroll{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--wedge) transparent}
+.ty-m-grid{display:grid;gap:8px;padding:10px;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));max-width:1180px;margin:auto}
+.ty .ty-m-tile{
+  position:relative;display:grid;grid-template-rows:21px auto 18px;gap:3px;align-items:center;
+  min-height:91px;padding:5px 4px 6px;border:1px solid var(--wline);border-top:3px solid var(--area);
+  color:var(--wink);background:linear-gradient(160deg,color-mix(in srgb,var(--area) 23%,var(--mat)),var(--mat) 85%);
+  border-radius:12px;text-align:center;box-shadow:0 2px 0 color-mix(in srgb,var(--area) 35%,var(--wline));
+  transition:box-shadow .16s,background-color .16s;touch-action:pan-y;
+}
+.ty .ty-m-tile[data-kind=land]{background:var(--mat)}
+.ty-m-line,.ty-m-detail{display:flex;align-items:center;gap:3px}
+.ty-m-line{justify-content:space-between;padding-inline:2px;font-size:12px;color:var(--wsub)}
+.ty-m-id{font-size:11.5px;font-weight:650}
+.ty-m-arrow{font:700 15px/1 system-ui}
+.ty-m-name{font-size:13px;line-height:1.18;overflow-wrap:anywhere;text-wrap:balance}
+.ty-m-detail{justify-content:center;min-height:18px;font-size:11.5px;font-weight:650;white-space:nowrap;color:var(--wsub)}
+.ty-m-icon{display:grid;place-items:center;color:color-mix(in srgb,var(--area) 56%,var(--wink))}
+.ty .ty-m-icon svg{width:16px;height:16px}
+.ty-m-tile.owned .ty-m-detail{font-size:12px;color:color-mix(in srgb,var(--owner) 55%,var(--wink))}
+.ty-m-tile.owned .ty-m-icon{flex:none;width:9px;height:9px;border-radius:50%;background:var(--owner)}
+.ty-m-tile.owned svg,.ty-m-tile.occupied .ty-m-id,.ty-m-tile.occupied .ty-m-arrow{display:none}
+.ty-m-tile.reach .ty-m-id::after{content:'';display:inline-block;width:5px;height:5px;margin:0 0 2px 4px;background:var(--wacc2);border-radius:50%}
+.ty-m-pawns{display:flex;align-items:center;justify-content:center;isolation:isolate;flex:1}
+.ty-m-pawns:empty{display:none}
+.ty-m-pawn{display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:50%;color:#171218;background:var(--pawn);box-shadow:0 0 0 2px var(--wpan),0 3px 4px #0004;font-size:12px;font-weight:850}
+.ty-m-pawn+.ty-m-pawn{margin-left:-4px}
+.ty-m-more{font-size:10.5px;font-weight:700;margin-left:3px;flex:none}
+.ty .ty-m-tile.current{background:color-mix(in srgb,var(--wacc) 25%,var(--mat));box-shadow:0 0 0 2px var(--wacc2),0 0 15px -3px var(--wglow)}
+.ty .ty-m-tile.eligible,.ty .ty-m-tile.picked,.ty .ty-m-tile:focus-visible{outline:2px solid var(--wink);outline-offset:2px}
+.ty .ty-m-tile:active{transform:scale(.97)}
+.ty-m-emoji{position:absolute;z-index:2;inset:4px 0 auto;font-size:32px;filter:drop-shadow(0 2px 3px #0007)}
+.ty-m-end{text-align:center;color:var(--wsub);padding:8px 0 16px;font-size:12px}
+@media (hover:hover){.ty .ty-m-tile:hover{border-color:var(--wacc2)}}
+@media (max-height:680px){
+  .ty-game.is-map .ty-bar{gap:5px;padding:7px}
+  .ty-game.is-map .ty-main,.ty-game.is-map .ty-tools button{min-height:44px}
+  .ty-game.is-map .ty-now{font-size:13px}
+  .ty-m-badge{min-height:29px;font-size:12px}
+  .ty .ty-m-tile{min-height:79px;padding:4px;gap:2px}
+}
+@media (min-width:540px) and (max-height:520px) and (orientation:landscape),
+       (min-width:1000px) and (orientation:landscape){
+  .ty-game.is-map .ty-bar{
+    --map-side:1;left:auto;right:max(8px,env(safe-area-inset-right,0px));transform:none;
+    width:clamp(228px,32vw,360px);max-height:calc(100% - var(--plsb,130px) - 12px);overflow:auto;
+    overscroll-behavior:contain;
+  }
+  .ty-game.is-map .ty-tools button{min-width:48px;padding:3px 5px}
+  .ty-game.is-map .ty-m-board{margin-right:8px}
+}
+@media (min-width:1000px) and (orientation:landscape){
+  .ty-game.is-map .ty-pls{max-height:calc(100% - 88px);overflow-y:auto;padding:8px 4px 12px max(14px,env(safe-area-inset-left,0px))}
+  .ty-game.is-map .ty-bar{max-height:calc(100% - 100px)}
+  .ty-game.is-map .ty-m-board{margin-left:0;margin-top:8px}
+}
+@media (max-height:520px) and (orientation:landscape){
+  .ty-game.is-map .ty-top{padding-top:max(2px,env(safe-area-inset-top,0px))}
+  .ty-game.is-map .ty-pls{top:calc(max(2px,env(safe-area-inset-top,0px)) + 52px);padding-block:2px 4px}
+  .ty-game.is-map .ty-says{display:none}
+  .ty-game.is-map .ty-m-name{font-size:12.5px}
+  .ty-game.is-map .ty-bar{max-height:calc(100% - var(--plsb,120px) - 10px - env(safe-area-inset-bottom,0px))}
+  .ty-game.is-map .ty-tools button{min-height:44px}
+  .ty-game.is-map .ty-m-board{margin-bottom:max(6px,env(safe-area-inset-bottom,0px))}
+}
+.ty-deed.compact li .th{display:grid;place-items:center;flex-basis:24px;height:24px;font:700 12px/1 system-ui;color:var(--wink);background:color-mix(in srgb,var(--d) 26%,var(--wpan2))}
+.ty-deed.compact .band{padding-block:10px}
+.ty-deed.compact p{padding-block:8px}
+.ty-deed.compact .band b{font-size:21px}
+.ty-game.is-map .ty-pls .ty-pl.on{transform:none}
+.ty-game.is-map .ty-tools{gap:2px}
+.ty-game.is-map .ty-tools button{flex:1 0 44px;min-width:44px;padding-inline:4px}
+@media (max-height:620px){
+  .ty-panel.deed:has(.compact){padding:14px 14px max(12px,env(safe-area-inset-bottom,0px));max-height:94%}
+  .ty-panel.deed .compact li{padding-block:3px}
+  .ty-panel.deed .ty-opts{position:sticky;bottom:-1px;background:var(--wpan);padding-block:4px}
+}

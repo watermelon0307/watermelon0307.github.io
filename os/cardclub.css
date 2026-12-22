@@ -506,3 +506,12 @@ a.cc-game:active { background: rgba(255, 255, 255, .06); }
 /* 減少動態效果 */
 #cc.reduce *, #cc.reduce *::before, #cc.reduce *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 #cc.reduce .cc-ring { animation: none !important; }
+
+/* 手牌攤開後，捲動只發生在手牌區，不會拖動出牌。 */
+.cc-top .cc-spread { font-size: 12px; font-family: inherit; padding: 0 10px; min-height: 44px; }
+.cc-spread[aria-pressed="true"] { background: #413865; border-color: #c7b6ff; }
+.cc-hand.spread { background: linear-gradient(180deg, #b399ff0e, #b399ff04); }
+@media (max-width: 370px) {
+  .cc-top.tbl { gap: 4px; padding-inline: 5px; }
+  .cc-top.tbl .cc-tt small { letter-spacing: .05em; }
+}

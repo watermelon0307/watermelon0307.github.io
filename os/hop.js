@@ -67,6 +67,10 @@
     return d;
   }
   var ST = load();
+  // 慣用手、這台裝置的繪圖能力和挑戰成績分開保存。
+  var hand = 'auto';
+  try { hand = localStorage.getItem('warmth.local.hop.hand') || 'auto'; } catch (ignore) {}
+  if (!/^(auto|left|right|off)$/.test(hand)) hand = 'auto';
   function save() { ls(KEY, ST); }
   function owns(cat, id) { var it = (D.SHOP[cat] || []).filter(function (x) { return x.id === id; })[0]; return !!it && (!it.price || ST.own[cat].indexOf(id) >= 0); }
   function ownedCount() { var n = 0; Object.keys(D.SHOP).forEach(function (c) { D.SHOP[c].forEach(function (it) { if (it.price && owns(c, it.id)) n++; }); }); return n; }
@@ -214,49 +218,132 @@
       tapFrozen: function () { var b = $('.hop-banner [data-a="go"]'); if (b) b.click(); }
     }
   };
-  /** 開 3D 畫面。打不開時主畫面說明原因、可以「重試」（例如在設定把畫質調低之後） */
-  function boot() {
-    if (SC || BOOT.busy) return Promise.resolve();
-    var q = ST.set.quality, retry = BOOT.tries > 0;
-    BOOT.busy = true; BOOT.tries++;
-    if (retry && VIEW.name === 'home') render();
-    return import('./hop-scene.js').then(function (mod) {
-      return mod.create(canvas, { quality: q, reduce: reduced(), theme: ST.eq.theme, look: ST.eq.look });
-    }).then(function (scene) {
-      SC = scene; GM = HG.create(SC, envG);
-      BOOT.busy = false; BOOT.err = ''; BOOT.detail = '';
-      SC.onQuality = function (lvl, auto) { if (auto) toast('畫面有點卡，畫質自動調成' + ({ mid: '中', low: '低' }[lvl] || lvl)); };
-      setThemeCss(ST.eq.theme); applySet(); frameShift(true);
-      attract();
-      if (!BOOT.loop) { BOOT.loop = true; requestAnimationFrame(loop); }
-      window.__hop.S = SC; window.__hop.G = GM;
-      if (retry) { toast('3D 畫面開起來了'); if (VIEW.name === 'home') render(); }
-    }).catch(function (e) {
-      BOOT.busy = false;
-      BOOT.err = '這台裝置暫時打不開 3D 畫面';
-      BOOT.detail = String((e && e.message) || 'WebGL').slice(0, 300);
-      if (VIEW.name === 'home') render();
-      if (retry) toast('還是打不開 3D 畫面，可以換一個瀏覽器試試');
-      console.warn('[hop] boot', e);
-    });
+  var display = 'auto';
+  try { display = localStorage.getItem('warmth.local.hop.display') || 'auto'; } catch (ignore) {}
+  if (!/^(flat|3d|auto)$/.test(display)) display = 'auto';
+  function preferFlat() {
+    return display === 'flat' || (display === 'auto' && (navigator.connection && navigator.connection.saveData ||
+      (navigator.deviceMemory && navigator.deviceMemory <= 2)));
   }
-  var lastTs = 0;
+  function updateDisplay() {
+    var label = sheetWrap.querySelector('[data-rendered]');
+    if (label && SC) label.textContent = SC.flat ? '使用輕量畫面。兩種畫面的落點與分數相同。' : '使用 3D 畫面。裝置發熱時可改用輕量畫面。';
+  }
+  async function createScene(flat) {
+    var mod = flat ? await import('./hop-flat.js') : await import('./hop-scene.js?v=20261222-mobile4');
+    var fresh = canvas.cloneNode(false);
+    fresh.removeAttribute('id');
+    fresh.style.visibility = 'hidden';
+    canvas.after(fresh);
+    try {
+      var next = await mod.create(fresh, { quality: ST.set.quality, reduce: reduced(), theme: themeFor(), look: ST.eq.look });
+      if (GM) GM.replaceScene(next);
+      var old = SC;
+      SC = next;
+      canvas.replaceWith(fresh);
+      canvas = fresh; canvas.id = 'hopc'; canvas.style.visibility = '';
+      if (old) { try { old.dispose(); } catch (ignore) {} }
+    } catch (error) {
+      fresh.remove(); if (next) next.dispose();
+      throw error;
+    }
+    if (!flat) canvas.addEventListener('webglcontextlost', function (ev) {
+      ev.preventDefault();
+      if (ev.target !== canvas || BOOT.busy) return;
+      if (GM && GM.busy && !GM.match.paused) openPause();
+      boot(true);
+    }, { once:true });
+    root.dataset.renderer = flat ? 'flat' : '3d';
+    SC.onQuality = function (lvl, auto) { if (auto) toast('畫面有點卡，畫質自動調成' + ({ mid: '中', low: '低' }[lvl] || lvl)); };
+    if (!GM) { GM = HG.create(SC, envG); attract(); }
+    window.__hop.S = SC; window.__hop.G = GM;
+    pausedFrame = false;
+    setThemeCss(SC.themeId); applySet(); frameShift(true); updateDisplay();
+    if (!BOOT.loop) { BOOT.loop = true; requestAnimationFrame(loop); }
+  }
+  /** 在有空間尺寸的替代畫布建立場景，失敗不動舊畫面。 */
+  async function boot(lost) {
+    if (BOOT.busy) return;
+    var flat = !!(lost || preferFlat()), retry = BOOT.tries > 0;
+    if (SC && !!SC.flat === flat) { updateDisplay(); return; }
+    BOOT.busy = true; BOOT.tries++;
+    var selector = sheetWrap.querySelector('[data-local=display]');
+    if (selector) selector.disabled = true;
+    try {
+      var fallback = !!lost;
+      try { await createScene(flat); }
+      catch (err) {
+        if (flat) throw err;
+        fallback = true;
+        if (!SC || !SC.flat) await createScene(true);
+      }
+      BOOT.err = ''; BOOT.detail = '';
+      if (fallback) toast('3D 暫時無法使用，已切換為輕量畫面');
+      else if (retry) toast(SC.flat ? '已切換為輕量畫面' : '已切換為 3D 畫面');
+    } catch (error) {
+      if (!SC) {
+        BOOT.err = '這台裝置暫時打不開遊戲畫面';
+        BOOT.detail = String((error && error.message) || '').slice(0, 180);
+      }
+      toast('無法切換畫面，請稍後再試');
+    } finally {
+      BOOT.busy = false;
+      selector = sheetWrap.querySelector('[data-local=display]');
+      if (selector) selector.disabled = false;
+      if ((retry || BOOT.err) && VIEW.name === 'home') render();
+    }
+  }
+  var lastTs = 0, pausedFrame = false;
   function loop(ts) {
     requestAnimationFrame(loop);
     var dt = lastTs ? (ts - lastTs) / 1000 : 1 / 60; lastTs = ts;
-    if (document.hidden || !GM) return;
+    if (document.hidden || !GM || AWAY.park || AWAY.cover) return;
+    // 暫停後只補最後一幀，旋轉螢幕時再重畫。
+    if (GM.match && GM.match.paused) {
+      if (pausedFrame) return;
+      pausedFrame = true;
+    } else pausedFrame = false;
     GM.frame(dt);
     if (VIEW.name === 'play') playExtras();
   }
   /** 遊戲中每一幀的小東西：休閒模式的蓄力條、第一次遇到特殊平台的說明 */
   var XTRA = { k: -1, tipAt: 0 };
+  // 固定平台用同一套落點判定找出可落地區間。移動、旋轉平台只顯示當下預測。
+  function landingBand(bar, P, t) {
+    var zone = bar.querySelector('em'), lo = 101, hi = -1;
+    zone.hidden = true;
+    var from = E.plat(P.tr, P.run.idx), to = E.plat(P.tr, P.run.idx + 1);
+    if (!from || !to || [from.special, to.special].some(function (s) { return s === 'move' || s === 'spin'; })) return;
+    for (var i = 1; i <= 100; i++) {
+      if (E.predict(P.tr, P.run, i / 100, t).kind === 'land') { lo = Math.min(lo, i); hi = i; }
+    }
+    if (hi > lo) { zone.style.left = lo + '%'; zone.style.width = (hi - lo) + '%'; zone.hidden = false; }
+  }
   function playExtras() {
     var M = GM.match; if (!M || M.attract || M.over) return;
     var P = M.me;
-    var bar = hudEl.querySelector('.hop-meter');
+    if (XTRA.btn) {
+      var charging = P && P.st === 'charge';
+      pressUI(charging);
+      if (charging) XTRA.btn.style.setProperty('--power', clamp((M.t - P.c0) / E.T_FULL, 0, 1).toFixed(3));
+    }
+    var bar = XTRA.meter;
     if (bar) {
       var k = P && P.st === 'charge' ? clamp((M.t - P.c0) / E.T_FULL, 0, 1) : 0;
-      if (Math.abs(k - XTRA.k) > 0.01) { XTRA.k = k; bar.classList.toggle('on', k > 0); bar.style.setProperty('--k', k.toFixed(3)); }
+      if (k > 0 && XTRA.k <= 0) landingBand(bar, P, M.t);
+      if (k !== XTRA.k) {
+        XTRA.k = k; bar.classList.toggle('on', k > 0); bar.style.setProperty('--k', k.toFixed(3));
+        bar.querySelector('strong').textContent = Math.round(k * 100) + '%';
+      }
+      var pr = k > 0 && P.preview;
+      if (pr) {
+        var state = pr.perfect ? 'perfect' : pr.kind === 'land' ? 'land' : pr.kind === 'slip' || pr.slide ? 'slip' :
+          pr.kind === 'edge' && pr.on !== P.run.idx ? 'edge' : pr.kind === 'fall' && !pr.short ? 'far' : 'short';
+        if (bar.dataset.aim !== state) {
+          bar.dataset.aim = state;
+          bar.querySelector('span').textContent = { perfect: '正中心！', land: '放開跳', short: '再蓄力', far: '太遠了', slip: '會滑落', edge: '在邊緣' }[state];
+        }
+      }
     }
     var now = Date.now();
     if (now - XTRA.tipAt < 900 || M.frozen || M.paused || !P || P.kind === 'ai' || P.kind === 'ghost' || !P.tr || !P.run) return;
@@ -268,7 +355,13 @@
     seen[sp] = 1; save();
     toast('新平台・' + D.SPECIAL_ZH[sp], 3200);
   }
-  window.addEventListener('resize', function () { if (SC) { SC.resize(); frameShift(true); } });
+  function resizeScene() {
+    pausedFrame = false;
+    if (SC) { SC.resize(); frameShift(true); }
+  }
+  window.addEventListener('resize', resizeScene);
+  // 外殼旋轉到新尺寸後才會調整 iframe 內的實際可用空間。
+  if (window.ResizeObserver) new ResizeObserver(resizeScene).observe(root);
   document.addEventListener('visibilitychange', function () {
     var S2 = SFX();
     if (document.hidden) { if (GM && GM.busy && (!GM.match.paused || !SHEET.open)) openPause(); if (S2 && AUD.unlocked) S2.pause(true); lastTs = 0; }
@@ -378,7 +471,7 @@
   // ───────── 主畫面 ─────────
   function homeHTML() {
     var c = compNow(), sk = c ? skillOf(c.persona) : null, achNew = Object.keys(ST.ach).length > (ST.seen.achN || 0);
-    var off = !!BOOT.err && !SC, dis = off ? ' aria-disabled="true" data-why="3D 畫面打不開，暫時不能開始遊戲"' : '';
+    var off = !!BOOT.err && !SC, dis = off ? ' aria-disabled="true" data-why="畫面打不開，暫時不能開始遊戲"' : '';
     var pal = c ? '<button type="button" class="hop-pal" data-a="pal">' + avHTML(c) + '<span><small>夥伴</small><b>' + esc(c.name) + guestTag(c) + '</b><em>' + esc(personaZh(c.persona)) + '・' + esc(sk.zh) + '</em></span>' + ic('refresh', 'sm') + '</button>'
       : '<button type="button" class="hop-pal none" data-a="pal"><span class="hop-av empty">' + ic('plus') + '</span><span><small>夥伴</small><b>找一位角色陪你跳</b><em>每個人格有不同的技能</em></span></button>';
     var modes = D.MODES.filter(function (m) { return m.id !== 'classic'; }).map(function (m) {
@@ -390,7 +483,7 @@
     var err = '';
     if (off) {
       err = '<div class="hop-err" role="alert"><b>' + ic('cube') + esc(BOOT.err) + '</b>' +
-        '<p>遊戲要用 3D 畫面（WebGL）。可以換一個瀏覽器，或先到「設定」把畫質調低，再按「重試」。收藏、排行、成就照常可以看。</p>' +
+        '<p>請先確認遊戲檔案已載入，然後按「重試」。收藏、排行、成就照常可以看。</p>' +
         '<div class="hop-row"><button type="button" class="hop-btn pri" data-a="retryBoot"' + (BOOT.busy ? ' disabled' : '') + '>' + ic('refresh') + (BOOT.busy ? '正在重試…' : '重試') + '</button><button type="button" class="hop-btn" data-a="settings">' + ic('gear') + '設定</button></div>' +
         (BOOT.detail ? '<details><summary>技術細節</summary><code>' + esc(BOOT.detail) + '</code></details>' : '') + '</div>';
     }
@@ -398,7 +491,7 @@
       '<div class="hop-logo"><h1 aria-label="' + GAME_NAME + '"><span>兔兔</span><span>跳跳</span></h1><p>按住蓄力・放開就跳</p></div>' +
       err +
       '<section class="hop-panel" aria-label="開始遊戲">' + pal + themeChips(ST.eq.theme) +
-      '<button type="button" class="hop-go" data-a="mode" data-m="classic" data-focus' + dis + '><span class="hop-go-i">' + ic('play') + '</span><b>開始</b><small>' + (off ? '需要 3D 畫面' : '經典・' + (best ? '最高 ' + best : '掉下去就結束')) + '</small></button>' +
+      '<button type="button" class="hop-go" data-a="mode" data-m="classic" data-focus' + dis + '><span class="hop-go-i">' + ic('play') + '</span><b>開始</b><small>' + (off ? '畫面載入失敗' : '經典・' + (best ? '最高 ' + best : '掉下去就結束')) + '</small></button>' +
       '<div class="hop-modes">' + modes + '</div>' +
       '<nav class="hop-dock" aria-label="更多">' +
       '<button type="button" data-a="rules">' + ic('help') + '<span>玩法</span></button>' +
@@ -603,6 +696,7 @@
     closeSheet();
     show('play');
     buildHud(cfg);
+    resetInput();
     GM.start(cfg);
     setThemeCss(GM.match.tracks[0].theme); bgm(GM.match.tracks[0].theme);
     var M = GM.match;
@@ -623,7 +717,9 @@
   function buildHud(cfg) {
     var split = cfg.mode === 'race' || !!cfg.ghost, local = cfg.mode === 'race' && cfg.rival && cfg.rival.kind === 'local';
     var meter = cfg.mode === 'casual' && !!ST.set.guide;
+    var solo = !split && ['classic','casual','level','dream','timed'].indexOf(cfg.mode) !== -1;
     hudEl.className = 'hop-hud' + (split ? ' split' : '') + (local ? ' local' : '');
+    hudEl.dataset.hand = hand;
     hudEl.innerHTML = '<div class="hop-hudtop">' +
       '<button type="button" class="hop-ib" data-a="pause" aria-label="暫停">' + ic('pause') + '</button>' +
       '<div class="hop-score" aria-live="off"><b>0</b><small></small><div class="hop-order" aria-hidden="true"></div></div>' +
@@ -633,8 +729,12 @@
       '<div class="hop-combo" aria-hidden="true"></div>' +
       '<div class="hop-bubble" aria-live="polite"></div>' +
       '<div class="hop-ctl"></div>' +
-      (meter ? '<div class="hop-meter" aria-hidden="true"><span>蓄力</span><i><b></b></i></div>' : '') +
+      (solo && hand !== 'off' ? '<button type="button" class="hop-press" aria-label="按住蓄力，放開起跳。向上滑取消" aria-pressed="false">' +
+        '<i>' + ic('up') + '</i><span><b>按住蓄力</b><small>放開就跳</small></span></button>' : '') +
+      (meter ? '<div class="hop-meter" aria-hidden="true"><span>再蓄力</span><i><b></b><em hidden></em></i><strong>0%</strong></div>' : '') +
       (!ST.seen.hint ? '<div class="hop-hint">' + ic('up', 'sm') + '按住螢幕蓄力，放開就跳</div>' : '');
+    XTRA.k = -1; XTRA.meter = hudEl.querySelector('.hop-meter');
+    XTRA.btn = hudEl.querySelector('.hop-press'); XTRA.pressed = false;
     HUDC.order = ''; HUDC.lanes = '';
     if (local) { var z = $('.hop-zones', hudEl); setTimeout(function () { if (z && z.isConnected) z.classList.add('out'); }, 4200); setTimeout(function () { if (z && z.isConnected) z.remove(); }, 4800); }
   }
@@ -1019,6 +1119,7 @@
   }
   function openPause() {
     if (!GM || !GM.busy) return;
+    resetInput();
     GM.pause(true);
     openSheet('<h3>暫停</h3><div class="hop-col">' +
       '<button type="button" class="hop-btn pri big" data-a="resume" data-focus>' + ic('play') + '繼續</button>' +
@@ -1041,17 +1142,27 @@
     opt = opt || {};
     var fp = fromPause(), s = ST.set, tg = function (k, label, desc, icn) { return '<label class="hop-tg">' + ic(icn) + '<span><b>' + esc(label) + '</b>' + (desc ? '<small>' + esc(desc) + '</small>' : '') + '</span><input type="checkbox" data-set="' + k + '"' + (s[k] ? ' checked' : '') + '><i></i></label>'; };
     var sl = function (k, label) { return '<label class="hop-sl"><span>' + esc(label) + '</span><input type="range" min="0" max="1" step="0.05" value="' + (+s[k]) + '" data-set="' + k + '"></label>'; };
-    openSheet('<h3>' + ic('gear') + '設定</h3>' + (BOOT.err && !SC ? '<p class="hop-note warn">3D 畫面打不開：可以把「畫質」調成「低（省電）」，再回主畫面按「重試」。</p>' : '') + '<div class="hop-set">' +
+    openSheet('<h3>' + ic('gear') + '設定</h3>' + (BOOT.err && !SC ? '<p class="hop-note warn">請選擇輕量畫面後再試一次。</p>' : '') + '<div class="hop-set">' +
       tg('sfx', '音效', '', 'volume') + sl('vSfx', '音效音量') + tg('music', '背景音樂', '', 'music') + sl('vMusic', '音樂音量') +
       tg('voice', '夥伴說話的聲音', '用裝置的語音唸夥伴的台詞', 'voice') +
       tg('ai', '夥伴用 AI 模型聊天', '開始和結束時讓角色自己說一句，會記在你們的聊天裡（會用到 AI 額度）', 'chat') +
       tg('haptics', '震動', '落地、Perfect 時輕輕震一下', 'vibrate') +
       tg('guide', '休閒模式顯示落點', '', 'eye') +
+      '<label class="hop-field"><span>單人蓄力鍵</span><select data-local="hand">' +
+      [['auto','自動（手機右側）'],['left','左手'],['right','右手'],['off','隱藏按鍵']].map(function (a) {
+        return '<option value="' + a[0] + '"' + (a[0] === hand ? ' selected' : '') + '>' + a[1] + '</option>';
+      }).join('') + '</select></label>' +
+      '<p class="hop-note">按住蓄力鍵時，上滑可取消。也能直接按住遊戲畫面，放開就跳。</p>' +
       tg('reduce', '減少動態', '少一點粒子和閃光', 'leaf') +
+      '<label class="hop-field"><span>這台裝置的畫面</span><select data-local="display"' + (BOOT.busy ? ' disabled' : '') + '>' +
+      [['auto','自動'],['3d','3D'],['flat','輕量']].map(function (a) {
+        return '<option value="' + a[0] + '"' + (a[0] === display ? ' selected' : '') + '>' + a[1] + '</option>';
+      }).join('') + '</select></label><p class="hop-note" data-rendered></p>' +
       '<label class="hop-field"><span>畫質</span><select data-set="quality">' + [['auto', '自動'], ['high', '高'], ['mid', '中'], ['low', '低（省電）']].map(function (q) { return '<option value="' + q[0] + '"' + (s.quality === q[0] ? ' selected' : '') + '>' + q[1] + '</option>'; }).join('') + '</select></label>' +
       '<label class="hop-field"><span>你的名字（挑戰碼、派對裡顯示）</span><input type="text" maxlength="12" data-set="name" value="' + esc(s.name || '') + '" placeholder="你"></label>' +
       '</div>', 'settings', fp ? { a: 'pause', label: '返回暫停選單' } : null);
     if (fp) backToPause();
+    updateDisplay();
     if (opt.focus === 'name') {
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         var f = $('[data-set="name"]', sheetWrap); if (!f) return;
@@ -1226,6 +1337,10 @@
       else ST.set[k] = el.value;
       save(); applySet();
       if (k === 'music' || k === 'vMusic') { if (k === 'music') AUD.cur = ''; bgm(AUD.want || ST.eq.theme); }
+      if (k === 'guide' && GM && GM.busy && GM.match.mode === 'casual') {
+        GM.match.cfg.guide = ST.set.guide;
+        buildHud(GM.match.cfg);
+      }
       if (k === 'ai' && !el.checked) palEnd();
       if (k === 'voice' && !el.checked) try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (er) { /* 略過 */ }
       return;
@@ -1235,37 +1350,100 @@
     if (dk === 'pname') { var kind = VIEW.name, L = teamList(kind), it = L[+el.getAttribute('data-i')]; if (it) { it.name = el.value.slice(0, 12); ST.ui[kind] = L; save(); } }
     if (dk === 'code') readCode(el.value);
   });
-  root.addEventListener('change', function (e) { var el = e.target; if (el.tagName === 'SELECT' && el.getAttribute('data-set')) { ST.set[el.getAttribute('data-set')] = el.value; save(); if (SC) SC.setQuality(el.value); else if (BOOT.err) toast('畫質改好了，回主畫面按「重試」'); } });
+  root.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.tagName !== 'SELECT') return;
+    if (el.dataset.local === 'display') {
+      display = el.value;
+      try { localStorage.setItem('warmth.local.hop.display', display); } catch (ignore) {}
+      boot();
+    } else if (el.dataset.local === 'hand') {
+      hand = el.value;
+      try { localStorage.setItem('warmth.local.hop.hand', hand); } catch (ignore) {}
+      if (GM && GM.busy) buildHud(GM.match.cfg);
+    } else if (el.getAttribute('data-set') === 'quality') {
+      ST.set.quality = el.value; save(); pausedFrame = false;
+      if (SC) SC.setQuality(el.value);
+      else if (BOOT.err) toast('畫質改好了，回主畫面按「重試」');
+    }
+  });
 
   // ═════════════════════════ 按住、放開 ═════════════════════════
-  var PTR = {};
+  var PTR = {}, KEYS = {}, assistCharge = false;
+  function pressUI(on) {
+    var b = XTRA.btn;
+    if (!b || on === XTRA.pressed) return;
+    XTRA.pressed = on;
+    b.setAttribute('aria-pressed', String(!!on));
+    b.querySelector('b').textContent = on ? (assistCharge ? '再按起跳' : '放開起跳') : '按住蓄力';
+    b.querySelector('small').textContent = on ? (assistCharge ? '暫停取消' : '上滑取消') : '放開就跳';
+    if (!on) b.style.removeProperty('--power');
+  }
+  function resetInput() {
+    KEYS = {}; PTR = {}; assistCharge = false; pressUI(false);
+  }
   function slotFor(y) { var M = GM && GM.match; if (M && M.kind === 'race' && M.rival && M.rival.kind === 'local') return y < window.innerHeight / 2 ? 1 : 0; return 0; }
   function blocked(t) { return !!(t.closest && t.closest('button, a, input, textarea, select, label, .hop-sheetwrap, .hop-banner, [data-noplay]')); }
   root.addEventListener('pointerdown', function (e) {
-    if (VIEW.name !== 'play' || !GM || SHEET.open || blocked(e.target)) return;
+    var pad = e.target.closest('.hop-press');
+    if (VIEW.name !== 'play' || !GM || SHEET.open || (!pad && blocked(e.target))) return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     var slot = slotFor(e.clientY);
-    if (GM.press(slot, true)) { PTR[e.pointerId] = slot; e.preventDefault(); try { root.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } }
+    if (GM.press(slot, true)) {
+      PTR[e.pointerId] = { slot: slot, cancelY: pad ? e.clientY - clamp(innerHeight * 0.085, 42, 72) : null };
+      if (slot === 0) pressUI(true);
+      e.preventDefault();
+      try { root.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
+    }
   });
-  function ptrUp(e) { var slot = PTR[e.pointerId]; if (slot == null) return; delete PTR[e.pointerId]; if (GM) GM.press(slot, false); }
-  root.addEventListener('pointerup', ptrUp);
-  root.addEventListener('pointercancel', ptrUp);
+  function ptrCancel(e) {
+    var active = PTR[e.pointerId]; if (!active) return;
+    delete PTR[e.pointerId];
+    if (GM) GM.cancelPress(active.slot);
+    if (active.slot === 0) pressUI(false);
+  }
+  function swipeCancel(e) {
+    var active = PTR[e.pointerId];
+    if (!active || active.cancelY == null || e.clientY > active.cancelY) return false;
+    ptrCancel(e); toast('已取消蓄力', 820); return true;
+  }
+  root.addEventListener('pointermove', swipeCancel);
+  root.addEventListener('pointerup', function (e) {
+    var active = PTR[e.pointerId];
+    if (!active || swipeCancel(e)) return;
+    delete PTR[e.pointerId];
+    if (GM) GM.press(active.slot, false);
+    if (active.slot === 0) pressUI(false);
+  });
+  // VoiceOver 的按鈕啟用沒有長按與放開事件，改用分次啟用。
+  root.addEventListener('click', function (e) {
+    if (e.detail || !e.target.closest('.hop-press') || VIEW.name !== 'play' || SHEET.open || !GM) return;
+    if (assistCharge) { GM.press(0, false); assistCharge = false; }
+    else assistCharge = GM.press(0, true);
+    pressUI(assistCharge);
+  });
+  root.addEventListener('pointercancel', ptrCancel);
+  root.addEventListener('lostpointercapture', ptrCancel);
   root.addEventListener('contextmenu', function (e) { if (VIEW.name === 'play') e.preventDefault(); });
-  var KEYS = {};
   document.addEventListener('keydown', function (e) {
     if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.key === 'Escape') { if (SHEET.open) closeSheet(); else if (VIEW.name === 'play' && GM && GM.busy) openPause(); else if (VIEW.name !== 'home') act('home', root); return; }
     if (VIEW.name !== 'play' || SHEET.open || !GM) return;
+    if (e.target.closest && e.target.closest('button:not(.hop-press),a,[contenteditable="true"]')) return;
     var two = GM.match && GM.match.kind === 'race' && GM.match.rival && GM.match.rival.kind === 'local';
     var slot = e.code === 'Space' ? 0 : (e.code === 'Enter' || e.code === 'NumpadEnter') ? (two ? 1 : 0) : -1;
     if (slot < 0) return;
     e.preventDefault();
-    if (e.repeat || KEYS[e.code]) return;
+    if (e.repeat || KEYS[e.code] != null) return;
     var bn = $('.hop-banner [data-a="go"]'); if (bn) { bn.click(); return; }
     if (GM.press(slot, true)) KEYS[e.code] = slot;
   });
   document.addEventListener('keyup', function (e) { if (KEYS[e.code] == null) return; var slot = KEYS[e.code]; delete KEYS[e.code]; if (GM) GM.press(slot, false); });
-  window.addEventListener('blur', function () { Object.keys(KEYS).forEach(function (k) { var s = KEYS[k]; delete KEYS[k]; if (GM) GM.press(s, false); }); });
+  window.addEventListener('blur', function () {
+    if (GM && GM.busy && (Object.keys(KEYS).length || Object.keys(PTR).length)) GM.cancel();
+    if (assistCharge && GM) GM.cancelPress(0);
+    resetInput();
+  });
 
   // ═════════════════════════ 夥伴用模型說話（選用） ═════════════════════════
   var PAL = { sid: '', conv: null, cid: '', at: 0, games: 0, best: 0, notes: [], ended: true, ch: null, modes: {} };

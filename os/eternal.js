@@ -252,7 +252,7 @@
       '<section class="en-hero"><div class="en-hero-art" aria-hidden="true"><div class="en-hero-disc">' + (A ? A.table(SET.theme) : '') + '</div><i class="en-hero-moon"></i></div>' +
       '<p class="en-kicker">ETERNAL NIGHT</p><h1>永夜圓桌</h1><p class="en-lore">' + esc(LORE) + '</p>' +
       '<div class="en-cta"><button type="button" class="en-btn gold big" data-a="new">' + ic('crown') + '開設圓桌</button><button type="button" class="en-btn big" data-a="quick">' + ic('play') + '快速開局</button></div>' + resume +
-      '<p class="en-meta"><span>5–10 人</span><span>20–45 分鐘</span><span>原創陣營推理</span><span>勝率 ' + lit + '</span></p></section>' +
+      '<p class="en-meta"><span>5–10 人</span><span>20–45 分鐘</span><span>阿瓦隆式陣營推理</span><span>勝率 ' + lit + '</span></p></section>' +
       '<section class="en-tiles">' +
       tile('story', 'compass', '星燈遠征', '劇情模式・五個章節、多重結局') + tile('watch', 'eye', '全 AI 觀戰', '看 AI 角色們互相推理') +
       tile('rank', 'trophy', '排位模式', tierOf(RANK.pts)[1] + '・' + RANK.pts + ' 分') + tile('friends', 'users', '好友房', '線上連線還沒開放', true) +
@@ -423,13 +423,17 @@
     sheetLock = !!o.lock;
     sheetWrap.innerHTML = '<div class="en-scrim"' + (o.lock ? '' : ' data-a="__close"') + '></div><div class="en-sheet' + (o.cls ? ' ' + o.cls : '') + '" role="dialog" aria-modal="true">' + html + '</div>';
     sheetWrap.hidden = false; sheetCb = cb;
-    requestAnimationFrame(function () { sheetWrap.classList.add('on'); });
-    return sheetWrap.querySelector('.en-sheet');
+    var sheet = sheetWrap.querySelector('.en-sheet');
+    requestAnimationFrame(function () { if (sheet.isConnected && !sheetWrap.hidden && !sheet.inert) sheetWrap.classList.add('on'); });
+    return sheet;
   }
   function closeSheet() {
     if (sheetWrap.hidden) return;
+    var sheet = sheetWrap.querySelector('.en-sheet');
+    if (sheet) sheet.inert = true;
+    viewEl.inert = false;
     sheetWrap.classList.remove('on'); sheetCb = null; sheetLock = false;
-    setTimeout(function () { if (!sheetWrap.classList.contains('on')) { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; } }, 260);
+    setTimeout(function () { if (sheet && sheet.isConnected && !sheetWrap.classList.contains('on')) { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; } }, 260);
   }
   sheetWrap.addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
@@ -470,21 +474,22 @@
     }
     var run = { room: room, seats: seats, spectate: spectate, human: human, s: s, timers: [], queue: [], playing: false, t0: Date.now() - (resume ? resume.elapsed || 0 : 0), speed: 1, paused: false, ended: false,
       notes: resume && resume.notes ? resume.notes : { sus: {}, tag: {}, text: '' }, lines: resume && resume.lines ? resume.lines.slice(-200) : [], sums: resume && resume.sums ? resume.sums : {}, turns: resume && resume.turns ? resume.turns : [],
-      sel: [], key: '', auto: false, tab: 'log', heraldTried: {}, hinted: false, freeSkip: false, thinking: -1, booted: !!resume, dealt: !!resume, ranked: !!room.ranked,
+      sel: [], key: '', restore: resume && resume.turn, epoch: 0, auto: false, tab: 'log', heraldTried: {}, hinted: false, freeSkip: false, thinking: -1, booted: !!resume, dealt: !!resume, ranked: !!room.ranked,
       lights: {}, bub: {}, vshow: null, mshow: null, draft: '', checking: false, crownAt: resume ? s.leader : null, susp: null, suspOf: 0 };
     run.meProf = AI.profile('steady', 4, hash('me|' + s.seed));
     S.run = run; S.screen = 'table'; root.setAttribute('data-screen', 'table');
     closeSheet();
     tableShell(); layout(); renderAll(); renderPanel();
     amb(true);
-    if (!resume) { ST.modes[room.mode] = (ST.modes[room.mode] || 0) + 1; saveSt(); intro(); }
-    else { toast('接著上一局繼續'); later(schedule, 500); }
+    if (!resume) { ST.modes[room.mode] = (ST.modes[room.mode] || 0) + 1; saveSt(); saveLive(); intro(); }
+    else { toast('接著上一局繼續'); schedule(); }
+    if (!visible) pause(true);
   }
   /** drop：放棄這一局（不留存檔） */
   function endRun(drop) {
     var r = S.run; if (!r) return;
     clearTimeout(svT);
-    if (drop || r.s.phase === 'over') { if (!r.spectate) ls('warmth.eternal.live', null); }
+    if (drop || r.s.phase === 'over') { if (!r.spectate && !r.ranked) ls('warmth.eternal.live', null); }
     else saveLive();
     r.ended = true; clearAll(r); stopSay(); amb(false); stopTimer();
     if (r.ro) try { r.ro.disconnect(); } catch (e) { /* 略過 */ }
@@ -494,11 +499,24 @@
   }
   var svT = 0;
   function saveSoon() { clearTimeout(svT); svT = setTimeout(saveLive, 900); }
+  // 局面和操作進度分開保存。未確認的牌不寫進引擎，私密獨白也不能帶進下一輪發言。
+  function turnState(r) {
+    var key = phaseKey(r.s);
+    if (r.restore && r.restore.key === key) return r.restore;
+    if (r.auto) {
+      if (!r.manualTurn || r.manualTurn.key !== key) return null;
+      var used = Math.max(0, (r.pausedAt || Date.now()) - r.t0 - r.autoSince);
+      return Object.assign({}, r.manualTurn, { left: r.manualTurn.left ? Math.max(1, r.manualTurn.left - used) : 0 });
+    }
+    if (r.key !== key || r.spectate) return null;
+    return { key: key, sel: r.sel.slice(), checking: r.checking, priorTeam: r.priorTeam, ballot: r.ballot, draft: r.draft,
+      hinted: r.hinted, skipped: r.skipKey === key, left: r.turnEnd ? Math.max(1, r.turnEnd - Date.now()) : 0 };
+  }
   function saveLive() {
     var r = S.run; if (!r || r.ended || r.spectate || r.s.phase === 'over' || r.ranked) return;
     var s = Object.assign({}, r.s, { log: [], boot: null });
     ls('warmth.eternal.live', { s: s, human: r.human, seats: r.seats.map(function (p) { var o = Object.assign({}, p); delete o.prof; delete o._x; delete o._y; delete o._k; delete o._a; delete o._d; return o; }), room: r.room, notes: r.notes,
-      elapsed: Date.now() - r.t0, lines: r.lines.slice(-200), sums: r.sums, turns: r.turns, at: Date.now() });
+      elapsed: (r.pausedAt || Date.now()) - r.t0, turn: turnState(r), lines: r.lines.slice(-200), sums: r.sums, turns: r.turns, at: Date.now() });
   }
   function clearAll(r) { r.timers.forEach(clearTimeout); r.timers = []; clearInterval(r.tick); r.tick = 0; }
   function pace() { var r = S.run; return (r ? r.speed || 1 : 1) * (+SET.pace || 1); }
@@ -523,7 +541,11 @@
   // 畫面用的局面：規則引擎一次可能往前跑好幾步（最後一票投下就直接開票、否決、王冠交出），
   // 畫面跟著事件動畫一步步更新這份副本，佇列播完再和引擎對齊——開票動畫還沒播完，不會先看到結果。
   function dv() { var r = S.run; if (!r) return null; if (!r.dv) r.dv = E.view(r.s, r.human); return r.dv; }
-  function resync() { var r = S.run; if (r) r.dv = E.view(r.s, r.human); }
+  function resync() {
+    var r = S.run; if (!r) return;
+    r.dv = E.view(r.s, r.human);
+    if (r.tab === 'book') refreshRecords(r.dv);
+  }
   function reduce(v, e) {
     var i;
     switch (e.t) {
@@ -642,7 +664,7 @@
     if (again) { host.querySelector('.en-mycard').classList.add('flip'); return; }
     sfx('card-rub');
     later(function () { var c = $('.en-mycard'); if (c && !c.classList.contains('flip')) flipMine(); }, 2600);
-    if (r.auto) later(function () { if (r.cardOpen && !r.booted) closeMyCard(); }, 4200);
+    if (r.auto) later(function () { if (r.auto && r.cardOpen && !r.booted) closeMyCard(); }, 4200);
   }
   function flipMine() {
     var r = S.run, card = $('.en-mycard'); if (!card || card.classList.contains('flip')) return;
@@ -690,6 +712,7 @@
     if (ph0 === 'quest' && ((a.t === 'quest' && E.pending(s).length === 1) || (seat === -1 && a.t === 'timeout'))) snapSums();
     var res = E.apply(s, seat, a);
     if (res.ok) {
+      if (seat === r.human || s.phase !== ph0) r.manualTurn = null;
       if (s.phase !== ph0 && (s.phase === 'quest' || s.phase === 'judge')) snapSusp();
       handle(res.events); saveSoon();
     }
@@ -710,7 +733,21 @@
     if (s.phase === 'over') { if (!r.finKey) { r.finKey = 1; later(finish, 300); } return; }
     var key = phaseKey(s);
     if (r.key === key) return;
-    r.key = key; stopTimer(); r.sel = []; r.thinking = -1;
+    var turn = r.restore && r.restore.key === key && !r.auto ? r.restore : null;
+    r.restore = null; r.key = key; stopTimer(); r.thinking = -1;
+    r.checking = !!(turn && turn.checking && E.legal(s, r.human).indexOf('check') >= 0);
+    r.priorTeam = r.checking && s.pick && Array.isArray(turn.priorTeam) ? turn.priorTeam.filter(function (i) {
+      return Number.isInteger(i) && i >= 0 && i < s.n && s.pick.fixed.indexOf(i) < 0;
+    }).slice(0, s.pick.count) : [];
+    r.hinted = !!(turn && turn.hinted); r.skipKey = turn && turn.skipped ? key : '';
+    r.composing = false; r.draft = turn && typeof turn.draft === 'string' ? turn.draft : '';
+    r.ballot = turn && typeof turn.ballot === 'boolean' ? turn.ballot : null;
+    r.sel = [];
+    if (turn && Array.isArray(turn.sel)) {
+      var options = candidates(actMode(), dv());
+      r.sel = turn.sel.filter(function (i, k, a) { return options.indexOf(i) >= 0 && a.indexOf(i) === k; }).slice(0, !r.checking && s.pick ? s.pick.count : 1);
+    }
+    r.restoreLeft = turn && turn.left;
     heraldBots();
     var ph = s.phase;
     if (ph === 'pick' || ph === 'pick2') {
@@ -727,6 +764,7 @@
     else if (ph === 'mark') startMarkPhase();
     else if (ph === 'note') startNotePhase();
     else if (ph === 'judge') startJudgePhase();
+    r.restoreLeft = 0;
     renderAll();
   }
   function speakSec() {
@@ -769,16 +807,36 @@
     stopTimer();
     if (E.pending(s).indexOf(me) >= 0 || E.actor(s) === me) act(-1, { t: 'timeout' });
   }
+  // 切換託管時階段可能完全相同。用排程版本區分過期的 AI 決策，不打斷桌上的動畫。
+  function botLater(fn, ms) {
+    var r = S.run, epoch = r.epoch;
+    return later(function () { if (r.epoch === epoch) fn(); }, ms);
+  }
+  function setAuto(on) {
+    var r = S.run; if (!r || r.ended || r.spectate || r.paused || r.auto === on || r.s.phase === 'over') return;
+    if (on) {
+      r.manualTurn = turnState(r);
+      r.autoSince = Date.now() - r.t0;
+    } else {
+      r.restore = turnState(r);
+      r.manualTurn = null;
+    }
+    r.epoch++; r.auto = on; r.key = ''; r.talking = 0; r.thinking = -1;
+    r.sel = []; r.checking = false; stopTimer();
+    if (r.cardOpen && !r.booted && on && $('.en-mycard')) closeMyCard();
+    else if (r.booted) schedule();
+    renderAll();
+  }
   function heraldBots() {
     var r = S.run, s = r.s, H = s.herald; if (!H || H.seat < 0 || H.used || !isBot(H.seat) || r.heraldTried[s.q]) return;
     if (E.legal(s, H.seat).indexOf('check') < 0) return;
     r.heraldTried[s.q] = 1;
     var c = AI.check(vOf(H.seat), profOf(H.seat), Math.random, names());
-    if (c >= 0) later(function () { if (S.run === r && E.legal(r.s, H.seat).indexOf('check') >= 0) act(H.seat, { t: 'check', target: c }); }, 500 + Math.random() * 1200);
+    if (c >= 0) botLater(function () { if (S.run === r && E.legal(r.s, H.seat).indexOf('check') >= 0) act(H.seat, { t: 'check', target: c }); }, 500 + Math.random() * 1200);
   }
   function botPick(i) {
     var r = S.run, key = r.key; r.thinking = i;
-    later(function () {
+    botLater(function () {
       if (!alive(r, key)) return;
       r.thinking = -1;
       var v = vOf(i), P = profOf(i), a = AI.act(v, P, Math.random, names());
@@ -792,7 +850,10 @@
     var r = S.run, P = profOf(i), rnd = Math.random, fall = function () { return AI.line(it, P, rnd, names()); };
     if (useLLM() && it.keys[0] !== 'quiet' && i !== r.human) {
       var v = vOf(i);
-      llmCall(AI.prompt(v, P, it, names())).then(function (txt) { cb(AI.parse(txt, vOf(i)) || fall()); });
+      var epoch = r.epoch;
+      llmCall(AI.prompt(v, P, it, names())).then(function (txt) {
+        if (S.run === r && !r.paused && r.epoch === epoch) cb(AI.parse(txt, v) || fall());
+      });
     } else cb(fall());
   }
   function botSpeak(i) {
@@ -800,7 +861,7 @@
     r.thinking = i;
     var v = vOf(i), it = AI.speech(v, P, Math.random, null, names()), tags = AI.tags(it), t0 = Date.now(), minT = 650 + Math.random() * 900;
     botText(i, it, function (text) {
-      later(function () {
+      botLater(function () {
         if (!alive(r, key)) return;
         r.thinking = -1;
         var res = text ? act(i, { t: 'say', text: text, tags: tags }) : { ok: false };
@@ -813,13 +874,13 @@
     var r = S.run, s = r.s, key = r.key;
     var humanCan = r.human >= 0 && !r.auto && s.free.left[r.human] > 0;
     r.freeSkip = !humanCan || r.skipKey === key;   // 切走再回來：已經選「不補充了」就不再問
-    if (humanCan) startTimer(Math.min(+r.room.speak || 60, 60), function () { if (S.run === r && r.s.phase === 'free') { flushDraft(); act(-1, { t: 'endTalk' }); } });
+    if (!r.freeSkip) startTimer(Math.min(+r.room.speak || 60, 60), function () { if (S.run === r && r.s.phase === 'free') { flushDraft(); act(-1, { t: 'endTalk' }); } });
     var bots = []; for (var i = 0; i < s.n; i++) if (isBot(i) && s.free.left[i] > 0) bots.push(i);
     bots = shuffled(bots);
     var rounds = s.free.debate ? 2 : 1, t = 800;
     r.freeLeft = bots.length * rounds;
-    for (var k = 0; k < rounds; k++) bots.forEach(function (j) { t += 600 + Math.random() * 1300; later(function () { botTalk(j, key, function () { r.freeLeft--; freeCheck(key); }); }, t); });
-    if (!bots.length) later(function () { freeCheck(key); }, 500);
+    for (var k = 0; k < rounds; k++) bots.forEach(function (j) { t += 600 + Math.random() * 1300; botLater(function () { botTalk(j, key, function () { r.freeLeft--; freeCheck(key); }); }, t); });
+    if (!bots.length) botLater(function () { freeCheck(key); }, 500);
   }
   function botTalk(i, key, done) {
     var r = S.run; if (!r || r.s.phase !== 'free' || r.key !== key) { done(); return; }
@@ -835,13 +896,13 @@
   function freeCheck(key) {
     var r = S.run; if (!r || r.s.phase !== 'free' || r.key !== key) return;
     if (r.freeLeft > 0 || r.talking > 0 || !r.freeSkip) return;
-    later(function () { if (S.run === r && r.s.phase === 'free' && r.key === key && !r.talking) act(-1, { t: 'endTalk' }); }, 1400);
+    botLater(function () { if (S.run === r && r.s.phase === 'free' && r.key === key && !r.talking) act(-1, { t: 'endTalk' }); }, 1400);
   }
   function startVote() {
     var r = S.run, s = r.s, key = r.key, pend = E.pending(s);
     pend.forEach(function (i) {
       if (!isBot(i)) return;
-      later(function () { if (!alive(r, key) || E.pending(r.s).indexOf(i) < 0) return; act(i, { t: 'vote', approve: AI.vote(vOf(i), profOf(i), Math.random, names()) }); }, 700 + Math.random() * 2300);
+      botLater(function () { if (!alive(r, key) || E.pending(r.s).indexOf(i) < 0) return; act(i, { t: 'vote', approve: AI.vote(vOf(i), profOf(i), Math.random, names()) }); }, 700 + Math.random() * 2300);
     });
     if (r.human >= 0 && !r.auto && pend.indexOf(r.human) >= 0) { sfx('cue'); startTimer(40, humanTimeout); }
   }
@@ -849,7 +910,7 @@
     var r = S.run, s = r.s, key = r.key, pend = E.pending(s);
     pend.forEach(function (i) {
       if (!isBot(i)) return;
-      later(function () { if (!alive(r, key) || E.pending(r.s).indexOf(i) < 0) return; act(i, { t: 'quest', success: AI.quest(vOf(i), profOf(i), Math.random) }); }, 900 + Math.random() * 1900);
+      botLater(function () { if (!alive(r, key) || E.pending(r.s).indexOf(i) < 0) return; act(i, { t: 'quest', success: AI.quest(vOf(i), profOf(i), Math.random) }); }, 900 + Math.random() * 1900);
     });
     if (r.human >= 0 && !r.auto && pend.indexOf(r.human) >= 0) { sfx('cue'); buzz(20); startTimer(30, humanTimeout); }
   }
@@ -857,7 +918,7 @@
     var r = S.run, s = r.s, key = r.key, pend = E.pending(s);
     pend.forEach(function (i) {
       if (!isBot(i)) return;
-      later(function () { if (!alive(r, key) || E.pending(r.s).indexOf(i) < 0) return; act(i, { t: 'mark', target: AI.mark(vOf(i), profOf(i), Math.random, names()) }); }, 800 + Math.random() * 2200);
+      botLater(function () { if (!alive(r, key) || E.pending(r.s).indexOf(i) < 0) return; act(i, { t: 'mark', target: AI.mark(vOf(i), profOf(i), Math.random, names()) }); }, 800 + Math.random() * 2200);
     });
     if (r.human >= 0 && !r.auto && pend.indexOf(r.human) >= 0) startTimer(35, humanTimeout);
   }
@@ -865,27 +926,26 @@
     var r = S.run, s = r.s, key = r.key, pend = E.pending(s);
     pend.forEach(function (i) {
       if (!isBot(i)) return;
-      later(function () { if (!alive(r, key) || E.pending(r.s).indexOf(i) < 0) return; act(i, { t: 'note', text: AI.note(vOf(i), profOf(i), Math.random, names()) }); }, 1000 + Math.random() * 2600);
+      botLater(function () { if (!alive(r, key) || E.pending(r.s).indexOf(i) < 0) return; act(i, { t: 'note', text: AI.note(vOf(i), profOf(i), Math.random, names()) }); }, 1000 + Math.random() * 2600);
     });
     if (r.human >= 0 && !r.auto && pend.indexOf(r.human) >= 0) startTimer(60, humanTimeout);
   }
   function startJudgePhase() {
     var r = S.run, s = r.s, key = r.key, J = s.judgeSeat;
-    r.hinted = false;
     for (var i = 0; i < s.n; i++) {
       if (i === J || !isBot(i) || E.legal(s, i).indexOf('hint') < 0) continue;
-      (function (h) { later(function () { if (!alive(r, key)) return; act(h, { t: 'hint', target: AI.hint(vOf(h), profOf(h), Math.random, names()) }); }, 900 + Math.random() * 1800); })(i);
+      (function (h) { botLater(function () { if (!alive(r, key)) return; act(h, { t: 'hint', target: AI.hint(vOf(h), profOf(h), Math.random, names()) }); }, 900 + Math.random() * 1800); })(i);
     }
     var humanHint = r.human >= 0 && !r.auto && r.human !== J && E.legal(s, r.human).indexOf('hint') >= 0;
     if (isBot(J)) {
       var t0 = Date.now();
       var go = function () {
         if (!alive(r, key)) return;
-        if (humanHint && !r.hinted && Date.now() - t0 < 15000) { later(go, 600); return; }
+        if (humanHint && !r.hinted && Date.now() - t0 < 15000) { botLater(go, 600); return; }
         var v = vOf(J), tg = AI.guess(v, profOf(J), Math.random, names());
         act(J, { t: 'guess', target: tg });
       };
-      later(go, 4600);
+      botLater(go, 4600);
     } else startTimer(60, humanTimeout);
     if (humanHint) sfx('cue');
   }
@@ -893,7 +953,8 @@
   // ───────── 計時 ─────────
   function startTimer(sec, onEnd) {
     var r = S.run; if (!r) return;
-    clearInterval(r.tick); r.turnEnd = Date.now() + sec * 1000; r.turnSec = sec; r.onEnd = onEnd;
+    var duration = r.restoreLeft > 0 ? Math.min(sec * 1000, r.restoreLeft) : sec * 1000;
+    clearInterval(r.tick); r.turnEnd = Date.now() + duration; r.turnSec = sec; r.onEnd = onEnd;
     r.tick = setInterval(tickTimer, 250); tickTimer();
   }
   function stopTimer() { var r = S.run; if (!r) return; clearInterval(r.tick); r.tick = 0; r.turnEnd = 0; r.onEnd = null; var t = $('.en-timer'); if (t) t.hidden = true; }
@@ -903,6 +964,7 @@
     if (t) {
       t.hidden = false;
       var sec = Math.ceil(left / 1000); t.querySelector('b').textContent = sec;
+      var timer = $('.en-picktime'); if (timer && timer.textContent !== sec + ' 秒') timer.textContent = sec + ' 秒';
       t.querySelector('circle.p').style.strokeDashoffset = String(97.4 * (1 - left / (r.turnSec * 1000)));
       t.classList.toggle('hot', sec <= 10);
       if (sec <= 5 && sec > 0 && sec !== r.lastTick) { r.lastTick = sec; sfx('tick', { gain: 0.5 }); }
@@ -915,13 +977,12 @@
     var r = S.run; if (!r || r.ended) return;
     if (on) {
       if (r.paused) return;
-      r.paused = true; r.pauseLeft = r.turnEnd ? r.turnEnd - Date.now() : 0; r.pauseKey = phaseKey(r.s);
+      r.restore = turnState(r); r.paused = true; r.pausedAt = Date.now(); r.epoch++;
       clearAll(r); stopSay(); amb(false); saveLive();
       var F = FX(); try { if (F && F.cancel) F.cancel(); } catch (e) { /* 略過 */ }
     } else if (r.paused && !document.hidden) {
-      r.paused = false; amb(true);
+      r.t0 += Date.now() - r.pausedAt; r.pausedAt = 0; r.paused = false; amb(true);
       // 被打斷的動畫與 AI 動作重新排程；自己的時間接著剩下的算
-      var left = r.pauseLeft, same = r.pauseKey === phaseKey(r.s), onEnd = r.onEnd;
       r.key = ''; r.thinking = -1; r.talking = 0;
       if (r.chapterOpen && r.chapterDone) r.chapterDone();
       if (r.cardOpen) {
@@ -932,18 +993,25 @@
         }
         return;
       }
+      if (!r.booted) { boot(); return; }
       // 開票／翻任務牌做到一半被切走：回來時整段重播（結果還沒寫進紀錄，桌上的牌也還沒收）
       var ce = r.curE; r.curE = null;
       if (ce && !ce._fin && (ce.t === 'tally' || ce.t === 'result')) { ce._re = 1; r.queue.unshift(ce); }
       if (r.playing || r.queue.length) { r.playing = false; playQueue(); } else schedule();
-      if (same && left > 1000 && r.turnEnd) { r.turnEnd = Date.now() + left; }
       if (r.s.phase === 'over' && !r.done) finish();
-      void onEnd;
     }
   }
-  document.addEventListener('visibilitychange', function () { pause(document.hidden); });
-  window.addEventListener('wos:park', function () { pause(true); var S2 = SFX(); if (!S.run || S.run.ended) try { if (S2) S2.stop(); } catch (e) { /* 略過 */ } });
-  window.addEventListener('wos:unpark', function () { pause(false); });
+  var visible = !document.hidden;
+  function setVisibility(on) {
+    visible = on; pause(!on);
+    if (!on && (!S.run || S.run.ended)) { var S2 = SFX(); try { if (S2) S2.stop(); } catch (e) { /* 略過 */ } }
+  }
+  if (W.onVisibility) W.onVisibility(setVisibility);
+  else {
+    document.addEventListener('visibilitychange', function () { setVisibility(!document.hidden); });
+    window.addEventListener('wos:park', function () { setVisibility(false); });
+    window.addEventListener('wos:unpark', function () { setVisibility(!document.hidden); });
+  }
   window.addEventListener('pagehide', function () { saveLive(); var S2 = SFX(); try { if (S2) S2.stop(); } catch (e) { /* 略過 */ } });
   var rsT = 0;
   window.addEventListener('resize', function () { layoutMode(); clearTimeout(rsT); rsT = setTimeout(function () { if (S.run && S.screen === 'table') layout(); }, 120); });
@@ -1030,19 +1098,24 @@
     if (!Wd || !Ht) return;
     var sz = n > 8 ? 40 : 44;
     if (Wd < 430 && n > 7) sz = 38;
+    if (Ht < 285 && n >= 9) sz = 34;
     if (Wd >= 560 && Ht >= 520) sz += 8;   // 平板、桌機：座位大一點
-    var lab = 46, padX = sz * 0.3, padY0 = (sz / 2 + 22) / COS, extraB = god() ? 16 : 0, topPad = 30;
+    // 玩家坐在最下方，名字下還有一列身份牌。橫放時縮小桌緣留白，保留可點的座位。
+    var lab = 46, padX = sz * 0.3, padY0 = (sz / 2 + (Ht < 350 ? 10 : 22)) / COS;
+    var extraB = god() || !r.spectate ? 22 : 0, topPad = Ht < 280 ? 18 : 30;
     var need = function (ry) { var kb = PD / (PD - ry * SIN), kt = PD / (PD + ry * SIN); return ry * COS * (kb + kt) + sz + 52 + extraB + topPad; };
     var fits = function (tw, ry) { return tw / 2 + padX + lab <= Wd / 2 && need(ry) <= Ht - 6; };
     var tw = 680;
     while (tw > 120 && !fits(tw, tw / 2 + padY0)) tw -= 8;
     var ry = tw / 2 + padY0;
+    while (ry > 72 && need(ry) > Ht - 6) ry -= 4;
     while (ry < tw / 2 + padY0 * 1.6 && fits(tw, ry + 6)) ry += 6;
-    var rx = tw / 2 + padX;
+    var rx = Math.max(tw / 2 + padX, Math.min(Wd / 2 - lab, ry * .98));
     var kb = PD / (PD - ry * SIN), kt = PD / (PD + ry * SIN);
     var top = ry * COS * kt + sz / 2 + 24 + topPad, bot = ry * COS * kb + sz / 2 + 28 + extraB;
     var cy = Math.round(top + Math.max(0, Ht - top - bot) / 2);
     GEO = { tw: tw, cx: Wd / 2, cy: cy, rx: rx, ry: ry, n: n, sz: sz, W: Wd, H: Ht };
+    st.classList.toggle('en-short', Ht < 295 || (n > 8 && Ht < 380));
     st.style.setProperty('--tw', tw + 'px'); st.style.setProperty('--cy', cy + 'px'); st.style.setProperty('--sz', sz + 'px');
     seatOrder().forEach(function (i, k) {
       var ang = 90 + k * 360 / n, rad = ang * Math.PI / 180;
@@ -1203,12 +1276,13 @@
     if (v.phase === 'over') return 'over';
     if (r.spectate) return 'spec';
     if (r.auto) return 'auto';
-    if (r.cardOpen) return 'wait';
+    if (r.cardOpen || r.key !== phaseKey(r.s)) return 'wait';
     var L = v.me ? v.me.legal : [];
-    // 正在打字（發言／補充發言／月下獨白）時，別人說話的動畫不要把輸入框換掉（iPad 會收鍵盤、看起來像重開）
+    // 別人出牌的動畫不打斷自己的選牌或輸入。已交出的牌則立即鎖定。
     if (r.playing) {
-      var keep = r.actMode === 'say' ? 'say' : r.actMode === 'talk' && !r.freeSkip ? 'talk' : r.actMode === 'note' ? 'note' : '';
-      return keep && L.indexOf(keep) >= 0 ? keep : 'wait';
+      var keep = r.actMode;
+      if (keep === 'talk' && r.freeSkip) return 'wait';
+      return L.indexOf(keep) >= 0 && E.legal(r.s, r.human).indexOf(keep) >= 0 ? keep : 'wait';
     }
     if (r.checking && L.indexOf('check') >= 0) return 'check';
     if (L.indexOf('pick') >= 0) return 'pick';
@@ -1301,7 +1375,7 @@
     else if (v.phase === 'mark' && v.mark) info = '已指出 ' + v.mark.done.length + ' / ' + v.n;
     else if (v.phase === 'judge') info = '裁決者 ' + tagOf(v.judge);
     else if (v.phase !== 'over') info = '遠征 ' + v.need + ' 人' + (v.needFails > 1 ? '・需兩張失敗' : '');
-    h = '<b>' + esc(phaseZh(v)) + '</b>' + (info ? '<small>' + esc(info) + '</small>' : '');
+    h = '<b>' + esc(phaseZh(v).split('・').pop()) + '</b>' + (info ? '<small>' + esc(info) + '</small>' : '');
     if (box.innerHTML !== h) box.innerHTML = h;
     var qn = $('.en-qn'); if (qn) qn.textContent = v.phase === 'over' ? '落幕' : '第 ' + (Math.min(4, v.q) + 1) + ' 座星燈・' + E.QUESTS[Math.min(4, v.q)].name;
     var ph = $('.en-ph'); if (ph) ph.textContent = E.MODES[v.mode].zh + '・' + phaseZh(v) + (v.attempt > 1 && v.phase !== 'over' ? '・第 ' + v.attempt + ' 次提案' : '');
@@ -1315,13 +1389,20 @@
   function renderAct() {
     var r = S.run, box = $('.en-act'); if (!r || !box) return;
     var v = dv(), mode = actMode(), sig = mode + '|' + [v.phase, v.q, v.attempt, v.pass ? v.pass.ctx + v.pass.idx : '', v.pick ? v.pick.by + ':' + v.pick.fixed.length : '', r.sel.join(','), r.hinted ? 1 : 0, r.speed, SET.god ? 1 : 0, v.vote ? v.vote.done.length : '', v.play ? v.play.done.length : '', r.thinking, v.me && v.me.legal.indexOf('check') >= 0 ? 1 : 0].join('|');
+    if (mode !== 'pick' && viewEl.inert && $('.en-picker')) closeSheet();
     // 打字中不重畫輸入框（只換提示），免得游標跑掉
     if ((mode === 'say' || mode === 'talk' || mode === 'note') && r.actMode === mode && $('.en-act .en-in')) { r.actSig = sig; var hb = $('.en-act .en-ahint'); if (hb) hb.innerHTML = actHint(mode, v); return; }
+    // 其他人投票的進度在桌面上更新，不替換玩家正按下的按鈕。
+    if ((mode === 'vote' || mode === 'quest') && mode === r.actMode && r.ballotKey === r.key && $('.en-act .en-pair')) { paintBallot(mode); return; }
     if (sig === r.actSig) return;
     r.actSig = sig; r.actMode = mode;
     box.innerHTML = actHtml(mode, v);
     box.setAttribute('data-m', mode);
-    if (mode === 'say' || mode === 'talk') { var inp = $('.en-act .en-in'); if (inp && r.draft) inp.value = r.draft; }
+    if (mode === 'say' || mode === 'talk' || mode === 'note') {
+      var inp = $('.en-act .en-in');
+      if (inp && r.draft) inp.value = r.draft.slice(0, inp.maxLength);
+    }
+    if (mode === 'vote' || mode === 'quest') { r.ballotKey = r.key; paintBallot(mode); }
   }
   function actHint(mode, v) {
     var r = S.run, P = v.pass;
@@ -1361,31 +1442,42 @@
     if (mode === 'auto') return '<div class="en-abar"><span class="en-ahint"><b>' + ic('robot') + 'AI 託管中</b><small>' + esc(waitText(v)) + '</small></span><button type="button" class="en-btn gold" data-a="auto">取消託管</button></div>';
     if (mode === 'over') return '<div class="en-abar"><span class="en-ahint"><b>' + ic('hourglass') + '落幕</b><small>正在揭曉所有身份</small></span></div>';
     if (mode === 'pick') {
-      var P = v.pick, k = r.sel.length;
-      return '<div class="en-abar"><span class="en-ahint"><b>' + (v.phase === 'pick2' ? '雙重王冠：再選 ' : '挑選 ') + P.count + ' 位隊員</b><small>已選 ' + k + '／' + P.count + (P.fixed.length ? '・已在隊上 ' + P.fixed.map(tagOf).join('、') : '') + (v.tornActive ? '・不能和撕毀的名單相同' : '') + '</small></span>' +
+      var P = v.pick, k = r.sel.length, full = k === P.count;
+      var fixed = P.fixed.map(function (i) { return '<span title="已在隊上">' + esc(who(i)) + '</span>'; });
+      var selected = r.sel.map(function (i) {
+        return '<button type="button" data-a="unpick" data-v="' + i + '" aria-label="移除 ' + esc(who(i)) + '"><b>' + esc(who(i)) + '</b>×</button>';
+      });
+      var torn = full && v.tornActive && v.torn && v.torn.every(function (i) { return P.fixed.indexOf(i) >= 0 || r.sel.indexOf(i) >= 0; });
+      return '<div class="en-proposal"><div class="en-abar"><span class="en-ahint"><b>' + (v.phase === 'pick2' ? '雙重王冠' : '挑選隊員') + ' ・ ' + k + ' / ' + P.count + '</b><small>' +
+        (torn ? '與撕毀的名單重複，請換人' : full ? '確認前可移除隊員' : '點座位或＋選人') + '</small></span>' +
         heraldBtn + (P.canYield ? '<button type="button" class="en-btn sm" data-a="yield">放棄組隊權</button>' : '') +
-        '<button type="button" class="en-btn gold" data-a="pickok"' + (k === P.count ? '' : ' disabled') + '>' + ic('check') + '確認組隊</button></div>';
+        '<button type="button" class="en-btn gold" data-a="pickok"' + (full && !torn ? '' : ' disabled') + '>' + ic('check') + '確認組隊</button></div>' +
+        '<div class="en-myteam" role="group" aria-label="遠征隊名單">' + fixed.concat(selected).join('') +
+        Array.from({ length: P.count - k }, function (_, i) {
+          return '<button type="button" data-a="picklist" aria-label="挑選第 ' + (P.fixed.length + k + i + 1) + ' 位隊員" aria-haspopup="dialog">＋</button>';
+        }).join('') + '</div></div>';
     }
     if (mode === 'check') return '<div class="en-abar"><span class="en-ahint"><b>' + ic('eye') + '黎明信使・查驗</b><small>點一位玩家，只有你會知道他的陣營（一局一次）</small></span><button type="button" class="en-btn sm" data-a="checkx">取消</button><button type="button" class="en-btn gold" data-a="checkok"' + (r.sel.length === 1 ? '' : ' disabled') + '>確認查驗</button></div>';
     if (mode === 'say' || mode === 'talk') {
       var max = mode === 'say' && v.pass ? v.pass.maxLen : v.rules.maxLen, oath = mode === 'say' && v.pass && v.pass.oath === r.human;
-      return '<div class="en-sayw"><div class="en-quick" role="group" aria-label="快速發言">' + QUICK.map(function (q, i) { return '<button type="button" class="en-qk" data-a="quick" data-v="' + i + '">' + esc(q) + '</button>'; }).join('') + '</div>' +
+      return '<div class="en-sayw"><div class="en-quick" role="group" aria-label="快速發言">' + QUICK.map(function (q, i) { return '<button type="button" class="en-qk" data-a="phrase" data-v="' + i + '">' + esc(q) + '</button>'; }).join('') + '</div>' +
         '<div class="en-abar"><span class="en-ahint">' + actHint(mode, v) + '</span>' + heraldBtn + '</div>' +
         '<div class="en-row"><input class="en-in" type="text" maxlength="' + max + '" placeholder="' + (mode === 'talk' ? '想補充什麼？' : '說說你的推理…') + '" enterkeyhint="send" autocomplete="off">' +
         (mode === 'say' ? '<button type="button" class="en-btn sm" data-a="pass"' + (oath ? ' disabled' : '') + '>沉默</button>' : '<button type="button" class="en-btn sm" data-a="freeskip">不補充了</button>') +
         '<button type="button" class="en-send" data-a="send" aria-label="送出">' + ic('send') + '</button></div></div>';
     }
-    if (mode === 'vote') {
-      var lead = v.vote && v.vote.team ? v.vote.team : v.team;
-      return '<div class="en-choose"><span class="en-ahint"><b>這支隊伍可以出發嗎？</b><small>隊長 ' + who(v.leader) + '・隊伍 ' + esc(lead.map(tagOf).join('、')) + (v.vote && v.vote.anon ? '・匿名投票' : '') + (v.attempt >= 5 ? '・這是最後一次，否決永夜就贏了' : '') + '</small></span>' +
-        '<div class="en-pair"><button type="button" class="en-cbtn yes" data-a="vote" data-v="1"><span class="en-cart">' + (A ? A.vote(true, SET.theme) : '') + '</span><b>贊成</b></button>' +
-        '<button type="button" class="en-cbtn no" data-a="vote" data-v="0"><span class="en-cart">' + (A ? A.vote(false, SET.theme) : '') + '</span><b>反對</b></button></div></div>';
-    }
-    if (mode === 'quest') {
-      var dawn = v.me.side === 'dawn';
-      return '<div class="en-choose"><span class="en-ahint"><b>交出你的任務牌</b><small>' + (dawn ? '晨曦只能交出成功' : '永夜可以交出失敗；本座星燈需要 ' + v.needFails + ' 張失敗才會熄滅') + '</small></span>' +
-        '<div class="en-pair"><button type="button" class="en-cbtn yes" data-a="quest" data-v="1"><span class="en-cart">' + (A ? A.quest(true, SET.theme) : '') + '</span><b>成功</b></button>' +
-        '<button type="button" class="en-cbtn no" data-a="quest" data-v="0"' + (dawn ? ' disabled aria-disabled="true"' : '') + '><span class="en-cart">' + (A ? A.quest(false, SET.theme) : '') + '</span><b>失敗</b></button></div></div>';
+    if (mode === 'vote' || mode === 'quest') {
+      var vote = mode === 'vote', dawn = v.me.side === 'dawn', team = vote ? v.vote.team : v.play.team;
+      var title = vote ? '隊長 ' + tagOf(v.leader) + ' ・ ' + (Math.floor(v.n / 2) + 1) + ' 票通過' : '任務牌 ・ ' + v.needFails + ' 張失敗熄燈';
+      var detail = vote ? (v.vote.anon === 'delay' ? '延後公開' : v.vote.anon ? '匿名投票' : '公開投票') : (dawn ? '晨曦只能選成功' : '秘密出牌');
+      if (vote && v.attempt >= 5) detail = '最後提案，否決則永夜獲勝';
+      function card(yes, label) {
+        return '<button type="button" class="en-cbtn ' + (yes ? 'yes' : 'no') + '" data-a="' + mode + '" data-v="' + (yes ? '1' : '0') + '"' +
+          (!vote && !yes && dawn ? ' disabled aria-disabled="true"' : '') + '><span class="en-cart" aria-hidden="true">' + (A ? A[mode](yes, SET.theme) : '') + '</span><b>' + label + '</b></button>';
+      }
+      return '<div class="en-choose"><div class="en-abar"><span class="en-ahint"><b>' + title + '</b><small>隊伍 ' + team.map(tagOf).join('、') + ' ・ ' + detail + '</small></span>' +
+        '<button type="button" class="en-btn gold" data-a="ballotok" data-v="' + mode + '" aria-live="polite" disabled>請選牌</button></div>' +
+        '<div class="en-pair" role="group" aria-label="' + (vote ? '選擇是否贊成出發' : '選擇任務牌') + '">' + card(true, vote ? '贊成' : '成功') + card(false, vote ? '反對' : '失敗') + '</div></div>';
     }
     if (mode === 'mark') {
       var tr = v.mark && v.mark.kind === 'trust';
@@ -1435,6 +1527,24 @@
     r.lines.push(x); if (r.lines.length > 400) r.lines.splice(0, r.lines.length - 400);
     if (r.tab === 'log' && S.screen === 'table') { var box = $('.en-log'); if (box) { box.insertAdjacentHTML('beforeend', lineHtml(x)); scrollLog(); } }
   }
+  // 只加總已揭曉的公開資料，不從引擎讀取未公布的個別投票或任務牌。
+  function playerRecord(v, seat) {
+    var votes = v.history.filter(function (h) { return h.votes && typeof h.votes[seat] === 'boolean'; });
+    var yes = votes.filter(function (h) { return h.votes[seat]; }).length;
+    var missions = v.results.filter(function (q) { return q.team.indexOf(seat) >= 0; });
+    var teamLosses = missions.filter(function (q) { return !q.ok; }).length;
+    var parts = [];
+    if (votes.length) parts.push('公開票 ' + yes + ' 贊成、' + (votes.length - yes) + ' 反對');
+    if (missions.length) parts.push('出隊 ' + missions.length + ' 次，其中 ' + teamLosses + ' 次熄燈');
+    return parts.join(' ・ ');
+  }
+  function recordKey(v) { return v.results.length + '|' + v.history.map(function (h) { return h.votes ? 'v' : '-'; }).join(''); }
+  function refreshRecords(v) {
+    var el = $('.en-records');
+    if (!el || el.dataset.key === recordKey(v)) return;
+    el.dataset.key = recordKey(v); el.innerHTML = publicRecordsHtml(v);
+    $$('.en-player-record').forEach(function (row) { row.textContent = playerRecord(v, +row.dataset.i); });
+  }
   function bookHtml() {
     var r = S.run, v = dv(), N = r.notes;
     var rows = r.seats.map(function (p, i) {
@@ -1442,8 +1552,15 @@
       var s = N.sus[i] != null ? N.sus[i] : 50, tg = N.tag[i] || '';
       return '<div class="en-nb"><div class="en-nbh">' + avatar(p) + '<b>' + (i + 1) + ' ' + esc(nameOf(i)) + '</b><span class="en-nbt" role="group" aria-label="陣營標記">' +
         [['dawn', '晨曦'], ['night', '永夜'], ['', '未定']].map(function (t) { return '<button type="button" data-a="ntag" data-i="' + i + '" data-v="' + t[0] + '" aria-pressed="' + (tg === t[0]) + '" class="' + (t[0] || 'none') + '">' + t[1] + '</button>'; }).join('') + '</span></div>' +
+        '<small class="en-player-record" data-i="' + i + '">' + playerRecord(v, i) + '</small>' +
         '<label class="en-sus"><small>懷疑度</small><input type="range" min="0" max="100" step="5" value="' + s + '" data-sus="' + i + '" aria-label="' + esc(who(i)) + ' 的懷疑度"><output>' + s + '%</output></label></div>';
     }).join('');
+    return '<div class="en-book"><p class="en-disclaim">懷疑度是你自己標記的主觀懷疑程度，不代表系統提供的真實身份機率。</p>' + rows +
+      '<div class="en-records" data-key="' + recordKey(v) + '">' + publicRecordsHtml(v) + '</div>' +
+      '<h5>筆記</h5><textarea data-note="1" rows="3" maxlength="400" placeholder="寫下你的推理…">' + esc(N.text || '') + '</textarea></div>';
+  }
+  function publicRecordsHtml(v) {
+    var r = S.run;
     // 投票紀錄表：誰當隊長、誰在隊上、誰投了什麼
     var H = v.history, mat = '';
     if (H.length) {
@@ -1456,9 +1573,7 @@
         }).join('') + '</tbody></table></div><p class="en-note">✓ 贊成　✕ 反對　· 匿名　♛ 隊長　底色＝在隊伍裡。欄位上方是「星燈-提案次數」，綠色通過、紅色否決。</p>';
     }
     var res = v.results.length ? '<div class="en-resl">' + v.results.map(function (x) { return '<span class="' + (x.ok ? 'ok' : 'bad') + '"><b>' + (x.q + 1) + '</b>' + x.team.map(function (t) { return t + 1; }).join('・') + '<em>' + (x.fails ? x.fails + ' 失敗' : '全成功') + '</em></span>'; }).join('') + '</div>' : '';
-    return '<div class="en-book"><p class="en-disclaim">懷疑度是你自己標記的主觀懷疑程度，不代表系統提供的真實身份機率。</p>' + rows +
-      (res ? '<h5>星燈結果</h5>' + res : '') + (mat ? '<h5>投票紀錄</h5>' + mat : '') +
-      '<h5>筆記</h5><textarea data-note="1" rows="3" maxlength="400" placeholder="寫下你的推理…">' + esc(N.text || '') + '</textarea></div>';
+    return (res ? '<h5>星燈結果</h5>' + res : '') + (mat ? '<h5>投票紀錄</h5>' + mat : '');
   }
   function meHtml() {
     var r = S.run, v = dv(), A = ART();
@@ -1833,7 +1948,6 @@
     }
     res.mvp = pickMvp(r, rev);
     S.last = { res: res, run: r, view: v, rev: rev, names: nm };
-    ls('warmth.eternal.live', null);
     endRun();
     S.screen = 'result'; draw();
     if (res.ach.length) setTimeout(function () { sfx('choir', { gain: 0.5 }); toast('解鎖成就：' + res.ach.map(function (id) { return ACH.filter(function (a) { return a.id === id; })[0].name; }).join('、'), 3600); }, 900);
@@ -1913,11 +2027,62 @@
     return res;
   }
   function inputVal() { var i = $('.en-act .en-in'); return i ? String(i.value || '').trim() : ''; }
-  function insertMention(i) {
-    var inp = $('.en-act .en-in'); if (!inp) return;
-    var tag = (i + 1) + '號', v = inp.value || '', at = typeof inp.selectionStart === 'number' ? inp.selectionStart : v.length;
-    inp.value = (v.slice(0, at) + tag + v.slice(at)).slice(0, +inp.maxLength || 80); S.run.draft = inp.value;
-    try { inp.focus({ preventScroll: true }); inp.setSelectionRange(at + tag.length, at + tag.length); } catch (e) { /* 略過 */ }
+  function insertMention(i) { insertText((i + 1) + '號'); }
+  function insertText(text) {
+    var inp = $('.en-act .en-in'); if (!inp || !S.run || S.run.composing) return;
+    var v = inp.value, at = inp.selectionStart == null ? v.length : inp.selectionStart, end = inp.selectionEnd == null ? at : inp.selectionEnd;
+    if (v.length + text.length - (end - at) > inp.maxLength) { toast('剩下的字數不夠，請先刪減一些文字'); return; }
+    inp.setRangeText(text, at, end, 'end');
+    S.run.draft = inp.value; saveSoon();
+    try { inp.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+  }
+  function paintBallot(mode) {
+    var r = S.run, confirm = $('.en-act [data-a="ballotok"]');
+    if (!confirm) return;
+    if (mode === 'quest' && dv().me.side === 'dawn' && r.ballot === false) r.ballot = null;
+    $$('.en-act .en-cbtn').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(r.ballot === (button.getAttribute('data-v') === '1')));
+    });
+    confirm.disabled = typeof r.ballot !== 'boolean';
+    confirm.textContent = confirm.disabled ? '請先選牌' : '確認' + (mode === 'vote' ? (r.ballot ? '贊成' : '反對') : (r.ballot ? '成功' : '失敗'));
+  }
+  // 小螢幕下也能從全名與公開紀錄挑選。這裡只改暫選名單，最後仍要由隊長確認。
+  function openTeamPicker() {
+    var r = S.run; if (!r || r.paused || actMode() !== 'pick') return;
+    var key = r.key, v = dv(), pick = v.pick;
+    var rows = r.seats.map(function (seat, i) {
+      var fixed = pick.fixed.indexOf(i) >= 0, record = playerRecord(v, i);
+      return '<button type="button" data-a="member" data-i="' + i + '"' + (fixed ? ' disabled' : '') + '>' +
+        avatar(seat) + '<span><b>' + esc(who(i)) + '</b>' + (record ? '<small>' + record + '</small>' : '') +
+        '</span><em>' + (fixed ? '已指定' : '') + '</em></button>';
+    }).join('');
+    var sheet = openSheet('<div class="en-pickhead"><h3>挑選隊員</h3><span class="en-picktime"></span></div>' +
+      '<div class="en-picklist">' + rows + '</div><div class="en-pickfoot"><span role="status"></span>' +
+      '<button type="button" class="en-btn gold" data-a="__close">回到圓桌</button></div>', function (a, button) {
+      if (S.run !== r || r.key !== key || actMode() !== 'pick') { closeSheet(); return; }
+      if (a === '__close') {
+        var next = $('.en-myteam [data-a=picklist]') || $('.en-proposal [data-a=pickok]:enabled') || $('.en-myteam [data-a=unpick]');
+        if (next) next.focus({ preventScroll: true });
+      } else if (a === 'member' && !r.paused) {
+        seatTap(+button.dataset.i); paint();
+      }
+    }, { cls: 'en-picker' });
+    sheet.setAttribute('aria-label', '挑選隊員');
+    viewEl.inert = true;
+    function paint() {
+      $$('.en-picklist button', sheet).forEach(function (b) {
+        var on = b.disabled || r.sel.indexOf(+b.dataset.i) >= 0;
+        b.setAttribute('aria-pressed', String(on));
+        if (!b.disabled) $('em', b).textContent = on ? '✓' : '＋';
+      });
+      $('.en-pickfoot span', sheet).textContent = '已選 ' + r.sel.length + ' / ' + pick.count + (r.sel.length === pick.count ? '，可再改選' : '');
+    }
+    paint();
+    $('.en-picktime', sheet).textContent = r.turnEnd ? Math.max(0, Math.ceil((r.turnEnd - Date.now()) / 1000)) + ' 秒' : '';
+    sheet.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); $('[data-a=__close]', sheet).click(); }
+    });
+    $('.en-picklist button:enabled', sheet).focus({ preventScroll: true });
   }
   function seatTap(i) {
     var r = S.run, v = dv(), mode = actMode();
@@ -1929,10 +2094,11 @@
       else if (r.sel.length >= max) { if (max === 1) r.sel = [i]; else { toast('已經選滿 ' + max + ' 位，先點掉一位'); return; } }
       else r.sel.push(i);
     } else r.sel = r.sel[0] === i ? [] : [i];
-    sfx('toggle'); buzz(8); renderSeats(); renderAct();
+    sfx('toggle'); buzz(8); renderSeats(); renderAct(); saveSoon();
   }
   function sendSpeech() {
     var r = S.run, mode = actMode(), text = inputVal();
+    if (!r || r.composing || (mode !== 'say' && mode !== 'talk')) return;
     if (!text) { toast('先說點什麼，或選「' + (mode === 'say' ? '沉默' : '不補充了') + '」'); return; }
     var tags = AI.mentions(text, names(), r.s.n), res = humanAct(mode === 'talk' ? { t: 'talk', text: text, tags: tags } : { t: 'say', text: text, tags: tags });
     if (!res.ok) return;
@@ -2021,23 +2187,31 @@
       case 'chapterx': if (r && r.chapterDone) r.chapterDone(); return;
       case 'auto':
         if (!r || r.spectate) return;
-        r.auto = !r.auto; r.key = ''; r.sel = []; r.checking = false; stopTimer(); sfx('toggle');
+        setAuto(!r.auto); sfx('toggle');
         toast(r.auto ? 'AI 暫時替你行動（推理只用你看得到的資訊）' : '換你自己來');
-        if (r.auto && r.cardOpen && !r.booted) closeMyCard(); else schedule();
-        renderAll(); return;
+        return;
       case 'speed': if (r) { r.speed = +v || 1; sfx('toggle'); renderAct(); } return;
       case 'godv': SET.god = !SET.god; saveSet(); sfx('toggle'); if (r) { layout(); renderAll(); renderPanel(); } return;
+      case 'picklist': openTeamPicker(); return;
+      case 'unpick': if (r && actMode() === 'pick' && r.sel.indexOf(+v) >= 0) seatTap(+v); return;
       case 'pickok': if (r && r.sel.length) { var t0 = r.sel.slice(); var ok0 = humanAct({ t: 'pick', team: t0 }); if (ok0.ok) { stopTimer(); r.sel = []; sfx('crown', { gain: 0.6 }); } renderAll(); } return;
       case 'yield': if (humanAct({ t: 'yield' }).ok) { stopTimer(); r.sel = []; } return;
-      case 'check': if (r) { r.checking = true; r.sel = []; sfx('tap'); renderAll(); } return;
-      case 'checkx': if (r) { r.checking = false; r.sel = []; renderAll(); } return;
-      case 'checkok': if (r && r.sel.length === 1) { if (humanAct({ t: 'check', target: r.sel[0] }).ok) { r.checking = false; r.sel = []; } renderAll(); } return;
-      case 'quick': { var inp = $('.en-act .en-in'); if (inp) { inp.value = QUICK[+v] || ''; r.draft = inp.value; sfx('tap'); try { inp.focus({ preventScroll: true }); } catch (x) { /* 略過 */ } } return; }
+      case 'check': if (r) { r.priorTeam = actMode() === 'pick' ? r.sel : []; r.checking = true; r.sel = []; sfx('tap'); renderAll(); saveSoon(); } return;
+      case 'checkx': if (r) { r.checking = false; r.sel = r.priorTeam; renderAll(); saveSoon(); } return;
+      case 'checkok': if (r && r.sel.length === 1) { if (humanAct({ t: 'check', target: r.sel[0] }).ok) { r.checking = false; r.sel = r.priorTeam; } renderAll(); } return;
+      case 'phrase': if (r && QUICK[+v] && ['talk', 'say'].indexOf(actMode()) >= 0) { insertText(QUICK[+v]); sfx('tap'); } return;
       case 'send': sendSpeech(); return;
       case 'pass': if (humanAct({ t: 'pass' }).ok) { stopTimer(); r.draft = ''; } return;
       case 'freeskip': if (r) { r.freeSkip = true; r.skipKey = r.key; r.draft = ''; stopTimer(); sfx('tap'); freeCheck(r.key); r.actSig = ''; renderAll(); } return;
-      case 'vote': if (humanAct({ t: 'vote', approve: v === '1' }).ok) { stopTimer(); buzz(12); } return;
-      case 'quest': if (humanAct({ t: 'quest', success: v === '1' }).ok) { stopTimer(); buzz(12); } return;
+      case 'vote': case 'quest':
+        if (r && !r.paused && actMode() === a) { r.ballot = v === '1'; paintBallot(a); saveSoon(); sfx('tap'); }
+        return;
+      case 'ballotok':
+        if (!r || r.paused || r.ballotKey !== r.key || v !== actMode() || typeof r.ballot !== 'boolean') return;
+        if (humanAct(v === 'vote' ? { t: 'vote', approve: r.ballot } : { t: 'quest', success: r.ballot }).ok) {
+          stopTimer(); r.ballot = null; buzz(12); renderAct(); saveLive();
+        }
+        return;
       case 'markok': if (r && r.sel.length === 1 && humanAct({ t: 'mark', target: r.sel[0] }).ok) { stopTimer(); r.sel = []; renderAll(); } return;
       case 'noteok': case 'noteskip': if (humanAct({ t: 'note', text: a === 'noteok' ? inputVal() : '' }).ok) { stopTimer(); r.draft = ''; } return;
       case 'guessok': if (r && r.sel.length === 1 && humanAct({ t: 'guess', target: r.sel[0] }).ok) { stopTimer(); r.sel = []; } return;
@@ -2045,9 +2219,12 @@
       case 'ntag': if (r) { var ni = +b.getAttribute('data-i'); r.notes.tag[ni] = v || ''; if (!v) delete r.notes.tag[ni]; $$('.en-nbt button[data-i="' + ni + '"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x.getAttribute('data-v') === (v || ''))); }); sfx('toggle'); renderSeats(); saveLive(); } return;
     }
   });
+  function composition(e) { if (S.run && e.target.classList.contains('en-in')) S.run.composing = e.type === 'compositionstart'; }
+  root.addEventListener('compositionstart', composition);
+  root.addEventListener('compositionend', composition);
   root.addEventListener('keydown', function (e) {
-    var t = e.target; if (!t || !t.classList || !t.classList.contains('en-in') || e.key !== 'Enter' || e.isComposing) return;
-    e.preventDefault(); var m = actMode(); if (m === 'note') { if (humanAct({ t: 'note', text: inputVal() }).ok) stopTimer(); } else sendSpeech();
+    var t = e.target; if (!t || !t.classList || !t.classList.contains('en-in') || e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || !S.run || S.run.composing) return;
+    e.preventDefault(); var m = actMode(); if (m === 'note') { if (humanAct({ t: 'note', text: inputVal() }).ok) { S.run.draft = ''; stopTimer(); } } else sendSpeech();
   });
   root.addEventListener('keydown', function (e) {
     var t = e.target; if (!t || !t.classList || !t.classList.contains('en-seat') || (e.key !== 'Enter' && e.key !== ' ')) return;
@@ -2055,7 +2232,7 @@
   });
   root.addEventListener('input', function (e) {
     var t = e.target, r = S.run; if (!t || !t.getAttribute || !r) return;
-    if (t.classList.contains('en-in')) { r.draft = t.value; return; }
+    if (t.classList.contains('en-in')) { r.draft = t.value; saveSoon(); return; }
     var si = t.getAttribute('data-sus'); if (si != null) { r.notes.sus[+si] = +t.value; var o = t.parentNode.querySelector('output'); if (o) o.textContent = t.value + '%'; renderList(); return; }
     if (t.getAttribute('data-note')) r.notes.text = String(t.value).slice(0, 400);
   });
@@ -2079,7 +2256,7 @@
     act: function (seat, a) { return act(seat, a); },
     start: function (o) { return play(Object.assign(presetRoom((o && o.mode) || 'classic'), o || {})); },
     watch: function (o) { var w = Object.assign(presetRoom((o && o.mode) || 'classic'), o || {}); w.spectate = true; return play(w); },
-    auto: function (on) { var r = S.run; if (!r || r.spectate) return; r.auto = on !== false; r.key = ''; stopTimer(); if (r.auto && r.cardOpen && !r.booted) closeMyCard(); else schedule(); renderAll(); },
+    auto: function (on) { setAuto(on !== false); },
     speed: function (x) { if (S.run) S.run.speed = +x || 1; }
   };
   entry();

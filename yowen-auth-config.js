@@ -2,7 +2,9 @@
    怎麼設定：docs/deploy/README.md「登入與帳號」、docs/phone-login.md（手機號登入）。 */
 window.YOWEN_AUTH_CONFIG = Object.freeze(window.YOWEN_AUTH_CONFIG ?? {
   provider: "supabase",
-  googleOAuthEnabled: false,
+  // 開場會先讀取專案公開的登入方式，未啟用的供應商不會顯示。
+  googleOAuthEnabled: true,
+  appleOAuthEnabled: true,
   siteUrl: "https://watermelon0307.github.io",   // App（Capacitor）裡寄出的確認信、重設密碼信，連結回到這個網站
   supabaseUrl: "https://lsgxrixqabdtlabjqyuz.supabase.co",
   supabasePublishableKey: "sb_publishable_a2uhQo-ZoX7coK5-bk_RRw_JVDyamdb",

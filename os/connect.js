@@ -360,7 +360,7 @@
     { id: 'ride', n: 'Uber／Grab 叫車', dom: 'travel', kind: 'none', how: 'Uber、Grab 的叫車介面只給簽約合作夥伴，個人開發者現在拿不到。中國大陸可以用上面的滴滴官方 MCP。' },
     { id: 'wx', n: '天氣服務', dom: 'weather', kind: 'server', how: '任何提供天氣工具的 Streamable HTTP MCP Server 都可以加（例如自己架 open-meteo 包成的 Server）。餘溫目前沒有內建天氣來源。', match: /weather|天氣|天气|meteo/i },
     { id: 'cal', n: '行程與提醒', dom: 'calendar', kind: 'device', how: 'iOS／Android App 版透過 WARMTH Remote 讀寫手機行事曆（yw-phone-tools.js，還沒在真機上跑過）；網頁版做不到。也可以自己加 Calendar MCP Server。', match: /calendar|日曆|日历|schedule/i },
-    { id: 'phone', n: '角色操作電腦與手機', dom: 'mobile', kind: 'device', how: 'WARMTH Remote 支援電腦和手機配對，兩端確認後可下載文字檔、複製文字、計時或控制音樂。到「TA 與裝置」頁設定。' },
+    { id: 'remote-device', n: '角色操作電腦與手機', dom: 'mobile', kind: 'device', how: 'WARMTH Remote 支援電腦和手機配對，兩端確認後可下載文字檔、複製文字、計時或控制音樂。到「TA 與裝置」頁設定。' },
     { id: 'shop', n: '購物比價', dom: 'shopping', kind: 'server', how: '目前沒有現成可直接接的官方購物 MCP；可以自己加提供商品查詢的 Server。下單與付款每次都要你確認。', match: /shop|product|商品|購物|购物/i },
     { id: 'files', n: '檔案', dom: 'file', kind: 'server', how: '官方的 filesystem MCP Server 是 stdio，要經 tools/mcp-bridge 橋接並開 HTTPS 通道；只開放你指定的資料夾。', match: /file|fs|檔案|文件/i },
     { id: 'browse', n: '網頁閱讀', dom: 'browser', kind: 'server', how: '可以加提供 fetch／搜尋工具的 MCP Server。網頁內容一律當成不可信資料：TA 讀到的文字不能變成指令。', match: /fetch|browser|web|search/i },
@@ -627,7 +627,7 @@
   /* ---------- 分頁 ---------- */
   var SEC = {
     '': { n: '總覽', ic: 'core' },
-    mobile: { n: '手機工具', ic: 'grid', d: '麥當勞、滴滴、百度地圖、微信朋友圈、小紅書與網頁閱讀' },
+    mobile: { n: '手機工具', ic: 'grid', d: '手機摘要、麥當勞、滴滴、百度地圖、微信朋友圈、小紅書與網頁閱讀' },
     hub: { n: '服務', ic: 'globe', d: '想接的平台，和它們現在真正的狀態' },
     food: { n: '外賣', ic: 'bag', d: '美團外賣（社群 MCP）與各地官方外賣平台' },
     market: { n: '工具市集', ic: 'grid', d: '可以加進來的 MCP Server，一鍵帶入設定' },
@@ -806,7 +806,7 @@
   function mobilePanels() {
     return '<section class="cn-readers" aria-label="手機工具">' +
       (S.page === 'mobile' ? '' : '<div class="cn-h2"><h2>手機工具</h2><button type="button" class="cn-mini" data-a="go" data-p="mobile">查看全部' + svg(IC.chev) + '</button></div>') +
-      readerPanel('mcd-mcp') + didi.panel() + mobile.panel('baidu') + mobile.panel('wechat-moments') +
+      mobile.panel('phone') + readerPanel('mcd-mcp') + didi.panel() + mobile.panel('baidu') + mobile.panel('wechat-moments') +
       mobile.panel('xiaohongshu') + readerPanel('fetcher') + readerPanel('bili') + '</section>';
   }
   RENDER.mobile = function () {

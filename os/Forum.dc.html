@@ -12,7 +12,7 @@
 <script src="adapters.js"></script>
 <script src="../yowen-auth-config.js"></script><!-- 雲端專案網址（玩家論壇要連雲端） -->
 <script src="lib/dc-runtime.js"></script>
-<script src="forum-api.js"></script><!-- 玩家論壇的資料層 -->
+<script src="forum-api.js?v=20270303"></script><!-- 玩家論壇的資料層 -->
 <script src="char-alts.js"></script><!-- 角色的小號：「讓 TA 發一篇／留言」可以選小號身分 -->
 </head>
 <body>
@@ -403,7 +403,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
             <span style="width: 36px; height: 36px; flex: none; border-radius: {{T.avR}}; background: {{cp.aC}}; color: {{cp.aI}}; display: flex; align-items: center; justify-content: center; font-weight: 900">{{cp.aM}}</span>
             <span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
               <span style="font-size: 14.5px; font-weight: 800">匿名發布</span>
-              <span style="font-size: 12px; line-height: 17px; color: {{T.muted}}">別人看不到你的名字，也連不到你的其他貼文。營運處理檢舉時看得到是哪個帳號。</span>
+              <span style="font-size: 12px; line-height: 17px; color: {{T.muted}}">{{cp.anonNote}}</span>
             </span>
             <button role="switch" aria-checked="{{cp.anonOn}}" aria-label="匿名發布" sc-camel-on-click="{{toggleAnon}}" style="position: relative; width: 52px; height: 32px; flex: none; border-radius: 16px; background: {{cp.swBg}}; transition: background .3s"><span style="position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.25); transform: {{cp.swT}}; transition: transform .35s cubic-bezier(.3,1.4,.5,1)"></span></button>
           </div>
@@ -912,7 +912,6 @@ class Component extends DCLogic {
   sendCmt = () => {
     const s = this.state, t = s.cdraft.trim(), id = s.open;
     if (!t || id === null || s.sending || s.cgen) return;
-    if (this.needLogin()) return;
     this.setState({ sending: true });
     const ch = s.cchar;
     this.F().comment({ post: id, body: t, anon: s.canon, kind: ch ? 'character' : 'player', char_name: ch ? ch.name : '' }).then((r) => {
@@ -1012,9 +1011,8 @@ class Component extends DCLogic {
   openCompose = () => this.setState({ compose: true, cprev: false, bpick: false, emo: false, cboard: this.state.board || this.state.cboard });
   publish = () => {
     const s = this.state, title = s.ctitle.trim(), body = s.cbody.trim();
-    if (s.pub || s.gen) return;
+    if (s.pub || s.gen || s.cimgBusy) return;
     if (!title && !body) { this.flash('先寫點什麼吧'); return; }
-    if (this.needLogin()) return;
     const ch = s.cmode === 'char' ? s.pchar : null;
     if (s.cmode === 'char' && !ch) { this.flash('先選一個角色'); return; }
     this.setState({ pub: true });
@@ -1026,7 +1024,7 @@ class Component extends DCLogic {
       else this.flash('已發布到「' + bd.n + '」');
       this.setState({ tab: 'home' });
       this.setFeed({ feed: 'new', board: null, mine: false });
-      this.loadInbox();
+      if (s.signed) this.loadInbox();
     }, (e) => { this.setState({ pub: false }); this.flash(e.message); });
   };
   // ---------- 選單：不想看、封鎖、檢舉、刪除 ----------
@@ -1086,14 +1084,13 @@ class Component extends DCLogic {
   }
   doDel(target) {
     this.setState({ sheet: null });
-    if (this.needLogin()) return;
     const body = target.comment ? { comment: target.comment } : { post: target.post };
     this.F().del(body).then(() => {
       if (target.comment) { this.flash('留言刪掉了'); this.fetchDet(target.post); return; }
       const s = this.state, f = (p) => p.id !== target.post;
       this.setState({ posts: s.posts.filter(f), hot: s.hot.filter(f), open: s.open === target.post ? null : s.open });
       this.flash('貼文刪掉了');
-      this.loadInbox();
+      if (s.signed) this.loadInbox();
     }, (e) => this.flash(e.message));
   }
   // ---------- 畫面數值 ----------
@@ -1120,7 +1117,7 @@ class Component extends DCLogic {
     const inbox = (s.inbox && Array.isArray(s.inbox.list) ? s.inbox.list : []).filter((n) => this.shown(n));
     const unread = s.signed ? inbox.filter((n) => this.at(n.created_at) > s.seen).length : 0;
     const stats = (s.inbox && s.inbox.stats) || {};
-    const nick = this.nick();
+    const nick = s.signed ? this.nick() : '訪客';
     // 首頁頂部：有熱門貼文就輪播前三篇；沒有就放一張說明卡（不放假數字）
     const heroes = hot.slice(0, 3).map((p) => {
       const a = this.who(p);
@@ -1158,7 +1155,7 @@ class Component extends DCLogic {
         typing: s.cgen, typingTxt: s.cchar ? '「' + s.cchar.name + '」正在想要說什麼…' : '',
         noCmt: !s.cgen && cms.length === 0,
         noCmtTxt: s.detErr ? (this.errNote(s.detErr).t + '：' + (s.detErr.message || '')) : (!full ? '讀取留言中…' : '還沒有留言，說第一句話吧。'),
-        ph: s.cchar ? '以角色「' + s.cchar.name + '」留言…' : (!s.signed ? '登入後才能留言' : (s.canon ? '匿名留言…' : '以「' + (nick || '你') + '」留言…')),
+        ph: s.cchar ? '以角色「' + s.cchar.name + '」留言…' : (s.canon ? '匿名留言…' : '以「' + (nick || '你') + '」留言…'),
         idC: cid.c, idI: cid.i, idM: cid.m, idAria: '切換匿名留言，目前是 ' + cid.n,
         asChar: !!s.cchar, asCharTxt: s.cchar ? (s.cgen ? '正在用你的 AI 寫「' + s.cchar.name + '」的留言…' : '角色留言：「' + s.cchar.name + '」（送出後會標「角色留言」，可以先改）') : ''
       };
@@ -1170,7 +1167,7 @@ class Component extends DCLogic {
     const cp = {
       scrim: s.compose ? 1 : 0, pe: s.compose ? 'auto' : 'none', t: s.compose ? 'none' : 'translateY(105%)', vis: s.compose ? 'visible' : 'hidden',
       prevOn: s.cprev ? 'true' : 'false', prevLabel: s.cprev ? '編輯' : '預覽', edit: !s.cprev, prev: s.cprev,
-      needLogin: !s.signed, loginTxt: '要登入餘溫帳號才能發文。沒登入也可以先看大家的貼文。',
+      needLogin: !s.signed, loginTxt: '你可以用訪客身分發文和留言。清除瀏覽器資料後，就無法管理這些發言。',
       types: [['me', '我自己發'], ['char', '讓 TA 發一篇']].map((x) => { const on = x[0] === 'char' ? isChar : !isChar; return { name: x[1], on: on ? 'true' : 'false', bg: on ? T.surface : 'transparent', ink: on ? T.text : T.muted, sh: on ? '0 2px 8px rgba(0,0,0,.12)' : 'none', pick: () => { if (x[0] === 'me') this.setState({ cmode: 'me', pchar: null }); else this.pickChar('post'); } }; }),
       isChar, chName: isChar ? s.pchar.name : '', chM: isChar ? (Array.from(s.pchar.name)[0] || '?') : '', chC: T.accent, chI: T.accentInk,
       chNote: s.gen ? '正在用你的 AI 想 TA 會寫什麼…' : '用你的 AI 照角色設定寫的草稿，可以改。發出去會標「角色發文」。',
@@ -1182,15 +1179,16 @@ class Component extends DCLogic {
       photoNote: s.cimgBusy ? '圖片壓縮中…' : (s.cimg ? '有附圖的貼文要等營運看過才公開' : '可以附一張圖'),
       emo: s.emo, emoOn: s.emo ? 'true' : 'false', emoC: s.emo ? T.accent : T.text,
       emojis: this.EMOJI.map((e) => ({ e, add: () => this.setState({ cbody: (this.state.cbody + e).slice(0, 2000) }) })),
+      anonNote: s.signed ? '別人看不到你的名字，也連不到你的其他貼文。營運處理檢舉時看得到是哪個帳號。' : '匿名發布後，其他玩家無法從訪客代號連到你的其他貼文。',
       anonOn: s.canonPost ? 'true' : 'false', swBg: s.canonPost ? T.accent : T.line, swT: s.canonPost ? 'translateX(20px)' : 'none',
       aC: isChar ? T.accent : (s.canonPost ? '#E6E9F0' : T.surface), aI: isChar ? T.accentInk : (s.canonPost ? '#4A5068' : T.accent), aM: Array.from(aN)[0] || '?', aN: aN + (isChar && s.canonPost ? '（匿名玩家的角色）' : ''),
       pvTitle: s.ctitle.trim() || '（沒有標題）', pvBody: s.cbody.trim() || '（還沒有內容）',
-      pubOp: (s.ctitle.trim() || s.cbody.trim()) && !s.pub && !s.gen ? 1 : 0.45, pubLabel: s.pub ? '發布中…' : '發布到「' + bd.n + '」'
+      pubOp: (s.ctitle.trim() || s.cbody.trim()) && !s.pub && !s.gen && !s.cimgBusy ? 1 : 0.45, pubLabel: s.pub ? '發布中…' : '發布到「' + bd.n + '」'
     };
     const qres = s.qres ? s.qres.filter((p) => !s.hidden[p.id] && this.shown(p)) : [];
     const sheetOn = s.sheet !== null, L = s.lst || { items: [] };
     const blockKeys = Object.keys(s.blocked).filter((k) => s.blocked[k]);
-    const me = s.signed ? { m: Array.from(nick || '我')[0], n: nick || '玩家', tag: '已登入', sig: '發文會用這個名字；每篇都可以選匿名。', c: T.fab, i: T.accentInk } : { m: '?', n: '訪客', tag: '未登入', sig: '沒登入也能看；登入後才能發文、留言、按讚', c: T.surface2, i: T.muted };
+    const me = s.signed ? { m: Array.from(nick || '我')[0], n: nick || '玩家', tag: '已登入', sig: '發文會用這個名字；每篇都可以選匿名。', c: T.fab, i: T.accentInk } : { m: '?', n: '訪客', tag: '未登入', sig: '可以發文、留言。登入後還能按讚和查看回覆。', c: T.surface2, i: T.muted };
     const num = (v) => (s.signed && s.inbox ? this.fmt(v) : '—');
     return {
       T, I, pane: {
@@ -1235,7 +1233,7 @@ class Component extends DCLogic {
       me, meLogin: !s.signed, goLogin: this.goLogin,
       st: { posts: num(stats.posts), likes: num(stats.likes), cmts: num(stats.comments) },
       menu: [
-        { n: '我的貼文', v: s.signed && s.inbox ? this.fmt(stats.posts) + ' 篇' : '', icon: I.doc, run: () => { if (this.needLogin()) return; this.setState({ tab: 'home' }); this.setFeed({ mine: true, board: null, feed: 'new' }); } },
+        { n: '我的貼文', v: s.signed && s.inbox ? this.fmt(stats.posts) + ' 篇' : '', icon: I.doc, run: () => { this.setState({ tab: 'home' }); this.setFeed({ mine: true, board: null, feed: 'new' }); } },
         { n: '封鎖名單', v: blockKeys.length ? blockKeys.length + ' 人' : '', icon: I.block, run: () => this.setState({ sheet: 'priv' }) },
         { n: '主題皮膚', v: T.name, icon: I.palette, run: () => this.setState({ sheet: 'theme' }) },
         { n: '論壇守則', v: '', icon: I.shield, run: () => this.setState({ sheet: 'rules' }) },
@@ -1256,7 +1254,7 @@ class Component extends DCLogic {
       onCKey: (e) => { if (e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); this.sendCmt(); } },
       sendCmt: this.sendCmt, sendOp: s.cdraft.trim() && !s.sending && !s.cgen ? 1 : 0.4,
       toggleCAnon: () => { const on = !s.canon; this.setState({ canon: on }); this.flash(on ? '改用匿名留言' : '改用自己的名字留言'); },
-      charCmt: () => { if (this.needLogin()) return; this.pickChar('cmt'); },
+      charCmt: () => this.pickChar('cmt'),
       redoCmt: () => { if (s.cchar && !s.cgen) this.genCmt(s.cchar); },
       dropCChar: () => this.setState({ cchar: null, cgen: false }),
       cp, closeCompose: () => this.setState({ compose: false, bpick: false }),

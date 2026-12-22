@@ -202,7 +202,7 @@
       var P = humanFor(slot || 0); if (!P || !P.active || P.done) return false;
       if (down) {
         if (P.st !== 'ready' || !P.run.alive || M.timeUp) return false;
-        P.st = 'charge'; P.c0 = M.t; M.idleAt = M.t;
+        P.st = 'charge'; P.preview = null; P.c0 = M.t; M.idleAt = M.t;
         P.guideOn = !!(M.cfg.guide && M.mode === 'casual') || P.guideNext || (P.skill === 'guard' && P.run.jumps < 3) || (P.skill === 'calc' && P.run.jumps > 0 && P.run.jumps % 10 === 0);
         if (P.guideOn && (P.skill === 'calc' || P.skill === 'guard') && M.mode !== 'casual' && (P.guideNext || P.run.jumps === 0 || P.skill === 'calc')) companion('skill', { skill: P.skill });
         P.guideNext = false;
@@ -211,9 +211,25 @@
       if (P.st === 'charge') { release(P, E.powerOf(M.t - P.c0)); return true; }
       return false;
     }
+    function resetCharge(P) {
+      if (!P || P.st !== 'charge' || !isHuman(P)) return;
+      if (P.guideOn && M.mode !== 'casual') P.guideNext = true;
+      P.st = 'ready'; P.guideOn = false; P.preview = null;
+      if (P.R) P.R.setCharge(0);
+    }
+    // 系統手勢、失焦或失去 pointer capture 不等於放開起跳。分屏時只取消對應玩家。
+    function cancelPress(slot) {
+      if (!M || M.over || M.attract) return;
+      resetCharge(humanFor(slot));
+      S.guide(false);
+      if (!M.players.some(function (x) { return x.st === 'charge' && isHuman(x); })) {
+        if (env.chargeStop) env.chargeStop();
+        M.humming = false;
+      }
+    }
     function cancelCharges() {
       if (!M) return;
-      M.players.forEach(function (P) { if (P.st === 'charge' && isHuman(P)) { P.st = 'ready'; if (P.R) P.R.setCharge(0); } });
+      M.players.forEach(resetCharge);
       if (env.chargeStop) env.chargeStop(); M.humming = false; S.guide(false);
     }
     function release(P, p, t0) {
@@ -455,6 +471,7 @@
           if (nx && nx.special === 'hidden') S.reveal(P.tr, P.run.idx + 1, 0.12 + 0.88 * Math.min(1, k * 1.4));
           if (P.guideOn) {
             var pr = E.predict(P.tr, P.run, E.powerOf(M.t - P.c0), M.t), pt = pr.slide || pr.edge || pr.to;
+            P.preview = pr;
             S.guide(true, pt.x, pr.kind === 'fall' ? 0 : pr.top1, pt.z, pr.kind === 'land');
           }
         }
@@ -631,8 +648,35 @@
     }
     function setSpeed(k) { if (M) { M.speed = clamp(+k || 1, 0.5, 4); hud(true); } }
 
+    // 切換顯示模式或 iOS 回收 WebGL 時，保留時鐘、賽道、選手、分數和事件佇列。
+    // 先建立替代畫面，成功後才替換選手身上的繪圖物件。
+    function replaceScene(next) {
+      if (!M) { S = next; return; }
+      var previous = S;
+      next.setViews(S.views);
+      next.setTheme(S.themeId);
+      M.tracks.forEach(function (tr) { next.addTrack(tr); tr._sk = ''; });
+      var actors = M.players.filter(function (p) { return !!p.R; }).map(function (p) {
+        var old = p.R, fresh = next.addRunner(old.o);
+        fresh.stand(old.idx, old.rel);
+        ['mode', 'charge', 'seq', 'drop', 'down', 'q', 'qv', 'ofs', 'ofsA'].forEach(function (k) { fresh[k] = old[k]; });
+        fresh.setVisible(old.root ? old.root.visible : old.visible);
+        return { player: p, actor: fresh };
+      });
+      S = next;
+      try {
+        cams(); syncAll();
+        next.frame(M.t, 0);
+      } catch (err) {
+        M.tracks.forEach(function (tr) { tr._sk = ''; });
+        S = previous; throw err;
+      }
+      actors.forEach(function (a) { a.player.R = a.actor; });
+    }
+
     return {
-      start: start, stop: stop, go: go, press: press, cancel: cancelCharges, pause: pause, frame: frame, finish: finish, skip: skipTurn, setSpeed: setSpeed,
+      replaceScene: replaceScene,
+      start: start, stop: stop, go: go, press: press, cancelPress: cancelPress, cancel: cancelCharges, pause: pause, frame: frame, finish: finish, skip: skipTurn, setSpeed: setSpeed,
       get match() { return M; }, get busy() { return !!(M && !M.attract && !M.over); }
     };
   }

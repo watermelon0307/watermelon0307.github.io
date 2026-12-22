@@ -413,24 +413,148 @@
       return profileFrom(result.data?.user);
     }
 
-    async function linkGoogle({ redirect = "" } = {}) {
-      const data = unwrap(await (await client()).auth.linkIdentity({ provider: "google", options: { redirectTo: clean(redirect) || redirectTo } }));
-      return { url: clean(data.url) };
+    // A Gmail address always works with the existing email flow. Only offer
+    // federated login when this project actually advertises the provider.
+    // The settings request carries the public project key, never a session.
+    const cap = window.Capacitor;
+    const native = cap?.isNativePlatform?.() === true;
+    const callback = "io.github.watermelon0307.warmth://auth/callback";
+    const pendingKey = "yowen_oauth_return_v1";
+    const oauthLifetime = 10 * 60 * 1000;
+    let providers, activeLogin = null;
+    async function socialLogins() {
+      if (!configuration.googleOAuthEnabled && !configuration.appleOAuthEnabled) return {};
+      if (native && (!cap.Plugins?.Browser?.open || !cap.Plugins?.App?.addListener)) return {};
+      if (!providers) providers = (async () => {
+        const r = await timedFetch(url + "/auth/v1/settings", {
+          headers: { apikey:key }, credentials:"omit", redirect:"error", cache:"no-store"
+        });
+        if (!r.ok) throw Error();
+        const { external } = await r.json();
+        const apple = configuration.appleOAuthEnabled === true && external?.apple === true;
+        // Keep an equivalent private email sign-in on the iOS sign-in screen.
+        const google = configuration.googleOAuthEnabled === true && external?.google === true &&
+          (!native || cap.getPlatform?.() !== "ios" || apple);
+        return Object.freeze({google, apple});
+      })().catch(() => { providers = null; return {}; });
+      return providers;
     }
-
-    async function loginGoogle() {
-      const data = unwrap(await (await client()).auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo },
-      }));
-      if (!clean(data.url)) throw new Error("Google 登入沒有回傳授權網址");
-      return { url: clean(data.url) };
+    function pendingFlow() {
+      try {
+        const flow = JSON.parse(window.localStorage.getItem(pendingKey));
+        const age = Date.now() - flow?.started;
+        if (Number.isFinite(age) && age >= 0 && age < oauthLifetime &&
+            ["google","apple"].includes(flow.provider) && typeof flow.owner === "string") return flow;
+      } catch { /* Private storage or no pending request. */ }
+      return null;
     }
+    function clearFlow() {
+      try { window.localStorage.removeItem(pendingKey); } catch { /* No credential in this record. */ }
+    }
+    function parseReturn(value) {
+      try {
+        const u = new URL(value);
+        if (u.protocol !== "io.github.watermelon0307.warmth:" || u.host !== "auth" || u.pathname !== "/callback" ||
+            u.username || u.password || u.hash) return null;
+        const codes = u.searchParams.getAll("code");
+        if (u.searchParams.has("error") || codes.length !== 1 || !codes[0] || codes[0].length > 2048) return {cancelled:true};
+        return {code:codes[0]};
+      } catch { return null; }
+    }
+    const cancelled = () => kindError("cancelled", "已取消授權，可以重新選擇登入方式。");
+    async function finishNative(ret, flow) {
+      const current = pendingFlow();
+      if (!current || current.provider !== flow.provider || current.started !== flow.started ||
+          current.owner !== flow.owner || (storedSession()?.user?.id || "") !== current.owner) throw cancelled();
+      clearFlow();
+      if (!ret?.code) throw cancelled();
+      // The SDK owns the PKCE verifier. Only an exchanged session can log in.
+      const data = unwrap(await (await client()).auth.exchangeCodeForSession(ret.code));
+      const user = data?.session?.user;
+      const account = accountFrom(user);
+      if (!account || (flow.owner && flow.owner !== account.id)) throw kindError("session","登入資料已變更，請重新登入。");
+      return {account,profile:profileFrom(user),native:true};
+    }
+    async function resumeNative() {
+      const pending = native && !activeLogin && pendingFlow();
+      if (!pending || !cap.Plugins?.App?.getLaunchUrl) return;
+      const launch = await cap.Plugins.App.getLaunchUrl().catch(() => null);
+      const ret = parseReturn(launch?.url);
+      if (ret) await finishNative(ret,pending);
+    }
+    async function openAuthorization(target, provider, owner) {
+      const {Browser,App} = cap.Plugins;
+      const flow = {provider,owner,started:Date.now()};
+      const listeners = [];
+      let done = false, timeout, cancelTimer;
+      const response = new Promise((resolve,reject) => {
+        const complete = (ret) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timeout);
+          clearTimeout(cancelTimer);
+          if (ret) resolve(ret); else reject(cancelled());
+        };
+        activeLogin = () => complete(null);
+        (async () => {
+          const listen = async (plugin, event, handler) => {
+            const handle = await plugin.addListener(event,handler);
+            if (done) await handle.remove(); else listeners.push(handle);
+          };
+          await listen(App,"appUrlOpen",event => {
+            const ret = parseReturn(event?.url);
+            if (ret) complete(ret);
+          });
+          if (done) return;
+          await listen(Browser,"browserFinished",() => {
+            // Android can resume just before delivering appUrlOpen.
+            if (!done) cancelTimer = setTimeout(() => complete(null),650);
+          });
+          if (done) return;
+          window.localStorage.setItem(pendingKey,JSON.stringify(flow));
+          timeout = setTimeout(() => complete(null),oauthLifetime);
+          await Browser.open({url:target});
+        })().catch(() => complete(null));
+      });
+      try { return await finishNative(await response,flow); }
+      finally {
+        clearFlow();
+        activeLogin = null;
+        for (const handle of listeners) await Promise.resolve(handle.remove()).catch(()=>{});
+        try { await Browser.close(); } catch { /* Android closes the tab on return. */ }
+      }
+    }
+    let authorizing = false;
+    async function authorize(provider, link = false) {
+      if (authorizing) throw kindError("busy","正在等候授權，請稍候。");
+      authorizing = true;
+      try {
+        if (!(await socialLogins())[provider]) throw kindError("off","目前無法使用這個登入方式，請改用郵箱驗證碼。");
+        const owner = storedSession()?.user?.id || "";
+        if (link !== !!owner) throw kindError("session","帳號狀態已改變，請重新整理。");
+        const auth = (await client()).auth;
+        const options = {redirectTo:native ? callback : redirectTo, skipBrowserRedirect:true};
+        if (provider === "google") options.queryParams = {prompt:"select_account"};
+        const request = {provider,options};
+        const data = unwrap(await (link ? auth.linkIdentity(request) : auth.signInWithOAuth(request)));
+        const target = new URL(data.url);
+        const origin = provider === "google" ? "https://accounts.google.com" : "https://appleid.apple.com";
+        if (target.username || target.password || (target.origin !== parsed.origin && target.origin !== origin))
+          throw kindError("off","授權網址無效，請改用郵箱驗證碼。");
+        if (native) return await openAuthorization(target.href,provider,owner);
+        window.location.assign(target.href);
+        return {redirected:true};
+      } finally { authorizing = false; }
+    }
+    const loginGoogle = () => authorize("google");
+    const loginApple = () => authorize("apple");
+    const linkGoogle = () => authorize("google",true);
 
     // 恢復登入。連不上網路或登入元件載不進來、但這台還存著登入：回傳 offline:true 的帳號，App 先用這台的資料打開
     async function restore() {
       let result;
       try {
+        if (native) await resumeNative();
         // 存著的登入過期了要先跟登入服務換新的；對方不回應時最多等 RESTORE_MS，之後先用這台存的登入打開（上方會提示離線、可以重試）
         let timer = 0;
         const late = new Promise((_, reject) => { timer = setTimeout(() => reject(kindError("network", "連不上登入服務，請檢查網路後再試。")), RESTORE_MS); });
@@ -463,9 +587,9 @@
       return () => result?.data?.subscription?.unsubscribe?.();
     }
 
-    async function logout() { unwrap(await (await client()).auth.signOut({ scope: "local" })); }
+    async function logout() { activeLogin?.(); clearFlow(); unwrap(await (await client()).auth.signOut({ scope: "local" })); }
     // 登出所有裝置：所有裝置的登入憑證都失效（別台下次換憑證時會被登出）
-    async function logoutAll() { unwrap(await (await client()).auth.signOut({ scope: "global" })); }
+    async function logoutAll() { activeLogin?.(); clearFlow(); unwrap(await (await client()).auth.signOut({ scope: "global" })); }
 
     // 給後端（例如圖片文字辨識）用的登入憑證；快過期時 Supabase 會自己換新的
     // One authenticated subscription shared by the inbox and embedded chat.
@@ -548,7 +672,7 @@
     }
 
     return Object.freeze({
-      requestCode, register, loginPassword, loginCode, loginGoogle, restore, subscribe, logout, watchFriends, accessToken, refresh, refreshSessionResult,
+      requestCode, register, loginPassword, loginCode, loginGoogle, loginApple, socialLogins, restore, subscribe, logout, watchFriends, accessToken, refresh, refreshSessionResult,
       sendEmailCode, verifyEmailCode, passwordLogin, sendRecovery, verifyRecovery, setPassword, reauthenticate,
       changeEmail, verifyEmailChange, updateProfile, user, linkGoogle, logoutAll, storedSession,
       sendPhoneCode, verifyPhoneCode, changePhone, verifyPhoneChange,

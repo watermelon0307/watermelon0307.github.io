@@ -445,7 +445,7 @@
 .en-icard.flip.s-night .f { box-shadow: 0 0 0 1.5px var(--en-night), 0 0 16px color-mix(in srgb, var(--en-night) 60%, transparent); }
 
 /* 桌心的提示、星燈進度、事件牌 */
-.en-center { position: absolute; left: 50%; top: var(--cy); z-index: 2; max-width: calc(var(--tw) * .44); transform: translate(-50%, -50%); text-align: center; pointer-events: none; transition: opacity .3s ease; }
+.en-center { position: absolute; left: 50%; top: var(--cy); z-index: 2; max-width: max(80px, calc(var(--tw) * .44)); transform: translate(-50%, -50%); text-align: center; pointer-events: none; transition: opacity .3s ease; }
 .en-center b { display: block; font: 700 12.5px/1.35 var(--serif); letter-spacing: .12em; color: var(--en-gold2); text-shadow: 0 1px 8px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9); }
 .en-center small { display: block; font-size: 10.5px; line-height: 1.4; color: var(--en-text); text-shadow: 0 1px 6px rgba(0, 0, 0, .9); }
 #en.en-light .en-center b, #en.en-light .en-center small { text-shadow: 0 0 6px rgba(255, 255, 255, .95), 0 0 2px rgba(255, 255, 255, .9); }
@@ -502,6 +502,7 @@
 .en-seat.sel { --ring: var(--en-gold2); --rw: 3px; }
 .en-seat.sel .en-av { transform: scale(1.08); }
 .en-seat.sel .en-ring::before { opacity: 1; animation: none; }
+.en-seat.sel .en-nm span { background: var(--en-gold2); color: var(--en-ink); }
 .en-seat.torn { --ring: color-mix(in srgb, var(--en-fail) 70%, transparent); }
 .en-seat:not(.lit) .en-av { opacity: .26; }
 .en-seat:not(.lit) .en-nm, .en-seat:not(.lit) .en-aib { opacity: .35; }
@@ -730,6 +731,33 @@
 .en-cbtn.yes b { color: var(--en-ok); }
 .en-cbtn.no { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--en-fail) 55%, transparent), 0 10px 24px rgba(0, 0, 0, .3); }
 .en-cbtn.no b { color: var(--en-fail); }
+.en-choose .en-btn { min-width: 92px; padding: 0 12px; }
+.en-choose .en-ahint small { display: block; overflow: visible; font-size: 12px; }
+.en-cbtn[aria-pressed="true"] { background: color-mix(in srgb, var(--en-gold) 15%, var(--en-panel)); box-shadow: inset 0 0 0 2px var(--en-gold); }
+.en-cbtn[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 4px; right: 8px; color: var(--en-gold2); font: 700 15px/1.2 var(--sans); }
+.en-proposal { display: grid; gap: 6px; }
+.en-proposal .en-abar { flex-wrap: wrap; }
+.en-proposal .en-ahint { flex-basis: 120px; }
+.en-myteam { display: flex; gap: 5px; min-width: 0; }
+.en-myteam > * { display: flex; align-items: center; justify-content: center; gap: 4px; height: 38px; flex: 1; min-width: 0; padding: 0 6px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+.en-myteam > button { background: color-mix(in srgb, var(--en-gold) 10%, var(--en-panel)); color: var(--en-gold2); box-shadow: inset 0 0 0 1px var(--en-gold); }
+.en-myteam > [data-a=picklist] { color: var(--en-gold2); background: var(--en-bg2); box-shadow: none; font-size: 18px; border: 1px dashed var(--en-line); }
+.en-myteam b, .en-myteam > span { overflow: hidden; text-overflow: ellipsis; }
+.en-myteam > span { display: block; line-height: 38px; text-align: center; background: var(--en-bg2); color: var(--en-mute); }
+.en-sheet.en-picker { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.en-picker::before { margin-bottom: 0; flex: none; }
+.en-pickhead, .en-pickfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.en-pickhead h3 { margin: 0; }
+.en-picktime { color: var(--en-gold2); font-variant-numeric: tabular-nums; }
+.en-picklist { display: grid; gap: 6px; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
+.en-picklist button { display: flex; gap: 10px; align-items: center; min-height: 50px; padding: 8px 10px; border: 1px solid var(--en-line); border-radius: 12px; text-align: left; }
+.en-picklist button[aria-pressed=true] { background: color-mix(in srgb, var(--en-gold) 12%, var(--en-panel)); border-color: var(--en-gold); }
+.en-picklist button:focus-visible { outline-offset: -3px; }
+.en-picklist .en-av { width: 32px; height: 32px; }
+.en-picklist b { display: block; overflow-wrap: anywhere; font-size: 14px; }
+.en-picklist small { display: block; margin-top: 2px; color: var(--en-mute); line-height: 1.45; }
+.en-picklist em { flex: none; margin-left: auto; color: var(--en-gold2); font: 700 14px/1 var(--sans); }
+@media (min-width: 510px) { .en-picklist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (pointer: coarse) { .en-in, .en-book textarea { font-size: 16px; } }
 
 /* 覆蓋層：身份牌、章節 */
@@ -856,3 +884,23 @@
 #en.en-reduce *, #en.en-reduce *::before, #en.en-reduce *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
 #en.en-reduce .en-bg::before, #en.en-reduce .en-hero-disc .ena-table { animation: none !important; }
 #en.en-noflash .en-ring::after, #en.en-noflash .en-lamp[data-s="current"] .en-lhalo, #en.en-noflash .en-timer.hot b { animation: none !important; }
+
+/* 牌桌縮短時將座號與名字貼在頭像下緣，避免遮住下一排。 */
+.en-stage.en-short .en-seat:not(.me) .en-aib { display: none; }
+.en-stage.en-short .en-seat:not(.me) .en-nm { top: calc(100% - 7px); max-width: 65px; border-radius: 10px; background: var(--en-panel); padding: 0 4px; font-size: 10px; }
+.en-stage.en-short .en-seat:not(.me) .en-role { top: calc(100% + 10px); }
+.en-player-record { display: block; line-height: 1.5; font-size: 11.5px; color: var(--en-mute); }
+.en-player-record:empty, .en-records:empty { display: none; }
+.en-records { display: grid; gap: 8px; min-width: 0; }
+.en-book { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 710px) and (orientation: landscape) {
+  #en .en-tabs button :is(.ena-ic, .en-gly) { display: none; }
+  #en .en-tabs button { padding: 0 2px; font-size: 11.5px; }
+  #en .en-cbtn { padding: 5px; gap: 5px; }
+  #en .en-cbtn b { font-size: 15px; letter-spacing: .08em; padding-left: 0; white-space: nowrap; }
+  #en .en-cbtn[aria-pressed="true"]::after { right: 4px; top: 2px; font-size: 12px; }
+  #en .en-choose .en-ahint b { font-size: 12px; letter-spacing: 0; }
+  #en .en-choose .en-btn { min-width: 76px; padding-inline: 7px; font-size: 13px; }
+  #en .en-proposal .en-ahint { flex-basis: 92px; }
+  #en .en-proposal .en-btn { padding-inline: 8px; font-size: 13px; }
+}

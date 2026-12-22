@@ -342,12 +342,14 @@
       w = Math.floor(w); h = Math.floor(h);
       var d2 = Math.min(2, root.devicePixelRatio || 1);
       if (w === cssW && h === cssH && d2 === dpr && RW && P.sw === r.width && P.sh === r.height) return true;
+      // 轉動裝置或開關工具時，讓原本放大的位置留在中央。
+      var v = st.view, x0 = cssW ? (P.sw / 2 - v.x) / cssW : 0.5, y0 = cssH ? (P.sh / 2 - v.y) / cssH : 0.5;
       cssW = w; cssH = h; dpr = d2; P.sw = r.width; P.sh = r.height;
       cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px';
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
       var want = clamp(Math.round(Math.max(cssW * dpr * 1.25, 1200)), 1200, 1600);
       if (want !== RW) { RW = want; RH = Math.round(RW * ASPECT); rebuild(); }
-      centerView();
+      v.x = r.width / 2 - x0 * w; v.y = r.height / 2 - y0 * h; clampView();
       dirty = true; return true;
     }
     function centerView() { var r = box(); st.view.x = (r.width - cssW * st.view.z) / 2; st.view.y = (r.height - cssH * st.view.z) / 2; clampView(); }
@@ -517,10 +519,10 @@
       // 「更多」開著的時候點紙：只把面板收起來，不畫、不倒色、不用掉一筆到底的那一筆（第二根手指下來照樣能縮放）
       if (moreOpen) { setMore(false); e.preventDefault(); return; }
       if (e.pointerType === 'touch' && touches().length >= 2 && !(P.live && P.live.pen)) {   // 兩指：縮放／平移；剛下筆的那一筆取消
-        cancelLive(); P.shape = null; P.lasso = null; startPinch(); e.preventDefault(); return;
+        cancelLive(); P.shape = null; P.lasso = null; P.pan = null; if (P.sel) P.sel.drag = null; startPinch(); redraw(); e.preventDefault(); return;
       }
       if (e.pointerType === 'touch' && Date.now() - penSeen < 1500) return;   // 有在用觸控筆：手掌不畫
-      if (e.button === 1 || st.tool === 'hand' || P.space) { P.pan = { x: e.clientX, y: e.clientY, vx: st.view.x, vy: st.view.y }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ } e.preventDefault(); return; }
+      if (e.button === 1 || st.tool === 'hand' || P.space) { P.pan = { pid: e.pointerId, x: e.clientX, y: e.clientY, vx: st.view.x, vy: st.view.y }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ } e.preventDefault(); return; }
       if (e.button > 0 || opts.readonly) return;
       try { cv.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ }
       e.preventDefault();
@@ -547,7 +549,7 @@
       if (pinch) { doPinch(); e.preventDefault(); return; }
       var p = toCanvas(e);
       if (opts.blind) { P.tip = p; redraw(); }
-      if (P.pan) { st.view.x = P.pan.vx + e.clientX - P.pan.x; st.view.y = P.pan.vy + e.clientY - P.pan.y; clampView(); redraw(); return; }
+      if (P.pan && P.pan.pid === e.pointerId) { st.view.x = P.pan.vx + e.clientX - P.pan.x; st.view.y = P.pan.vy + e.clientY - P.pan.y; clampView(); redraw(); return; }
       if (P.shape && P.shape.pid === e.pointerId) {
         var x1 = clamp(p[0], 0, 1), y1 = clamp(p[1], 0, 1);
         if (e.shiftKey && P.shape.k !== 'line') { var dd = Math.max(Math.abs(x1 - P.shape.x0), Math.abs(y1 - P.shape.y0) / ASPECT); x1 = P.shape.x0 + Math.sign(x1 - P.shape.x0 || 1) * dd; y1 = P.shape.y0 + Math.sign(y1 - P.shape.y0 || 1) * dd * ASPECT; }
@@ -563,7 +565,7 @@
     function up(e) {
       delete pointers[e.pointerId];
       if (pinch) { if (touches().length < 2) pinch = null; return; }
-      if (P.pan) { P.pan = null; return; }
+      if (P.pan && P.pan.pid === e.pointerId) { P.pan = null; return; }
       if (P.shape && P.shape.pid === e.pointerId) {
         var s = P.shape; P.shape = null; delete s.pid;
         if (Math.hypot(s.x1 - s.x0, (s.y1 - s.y0) / ASPECT) < 0.004) { redraw(); return; }
@@ -957,7 +959,7 @@
       if (!ui.bar) return;
       ui.bar.querySelectorAll('[data-tool]').forEach(function (b) {
         var t = b.getAttribute('data-tool'), on = t === st.tool || (t === 'shape' && ['line', 'rect', 'ellipse'].indexOf(st.tool) >= 0);
-        b.classList.toggle('on', on);
+        b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
         if (t === 'brush') b.querySelector('span').textContent = (BY[st.brush] || BY.pencil).zh;
       });
       if (ui.mb) {
@@ -968,7 +970,12 @@
       }
       var u = ui.bar.querySelector('[data-act="undo"]'), r = ui.bar.querySelector('[data-act="redo"]');
       if (u) u.disabled = !draw.ops.length; if (r) r.disabled = !redo.length;
-      ui.side.querySelectorAll('.dpc-sw').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-c').toUpperCase() === st.color); });
+      ui.side.querySelectorAll('.dpc-sw').forEach(function (b) {
+        var color = b.getAttribute('data-c').toUpperCase(), active = color === st.color;
+        b.classList.toggle('on', active); b.setAttribute('aria-pressed', String(active));
+        b.setAttribute('aria-label', '選擇顏色 ' + color);
+      });
+      ui.side.querySelector('.dpc-cur').setAttribute('aria-label', '色盤，目前顏色 ' + st.color);
       var cur = ui.side.querySelector('.dpc-cur i'); if (cur) cur.style.background = st.color;
       var si = ui.side.querySelector('[data-k="size"]'), ai = ui.side.querySelector('[data-k="alpha"]');
       if (si && +si.value !== st.size) si.value = st.size; if (ai && Math.round(+ai.value) !== Math.round(st.alpha * 100)) ai.value = Math.round(st.alpha * 100);
@@ -976,11 +983,26 @@
       var dot = ui.side.querySelector('.dpc-dot'); if (dot) { var px = Math.max(2, st.size * (cssW || 600) / LOGIC * (st.tool === 'eraser' ? 1.2 : 1)); dot.style.width = dot.style.height = Math.min(44, px) + 'px'; dot.style.background = st.tool === 'eraser' ? 'transparent' : st.color; dot.style.opacity = st.alpha; dot.classList.toggle('er', st.tool === 'eraser'); }
       wrap.classList.toggle('dpc-locked', !!st.locked);
     }
-    function refreshZoom() { /* 預留：顯示縮放比例 */ }
+    var zoomReset;
+    function refreshZoom() {
+      if (opts.onZoom) opts.onZoom(st.view.z);
+      if (!zoomReset && st.view.z > 1) {
+        zoomReset = el('button', 'dpc-zoom-reset');
+        zoomReset.type = 'button';
+        zoomReset.onclick = function () { st.view.z = 1; centerView(); redraw(); refreshZoom(); };
+        stage.appendChild(zoomReset);
+      }
+      if (!zoomReset) return;
+      zoomReset.hidden = st.view.z <= 1;
+      var percent = Math.round(st.view.z * 100) + '%';
+      zoomReset.textContent = percent + ' ↙';
+      zoomReset.setAttribute('aria-label', '目前放大至 ' + percent + '，還原畫布大小');
+    }
 
     // ── 鍵盤 ──
     function key(e) {
-      if (destroyed || opts.readonly) return;
+      if (destroyed || opts.readonly || wrap.closest('[inert]')) return;
+      if (e.target && e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
       var tag = (e.target && e.target.tagName) || ''; if (/INPUT|TEXTAREA|SELECT/.test(tag) || (e.target && e.target.isContentEditable)) return;
       if (!wrap.isConnected || wrap.offsetParent === null) return;
       var k = e.key.toLowerCase();
@@ -991,7 +1013,7 @@
       if (k === 'enter' && P.sel) { commitSel(); return; }
       if (k === 'escape') { if (P.sel) dropSel(); closePop(); setMore(false); return; }
       if (k === '[') { setSize(st.size - 2); return; } if (k === ']') { setSize(st.size + 2); return; }
-      if (k === '=' || k === '+') { zoomBy(1.25); return; } if (k === '-') { zoomBy(0.8); return; } if (k === '0') { st.view.z = 1; centerView(); redraw(); return; }
+      if (k === '=' || k === '+') { zoomBy(1.25); return; } if (k === '-') { zoomBy(0.8); return; } if (k === '0') { st.view.z = 1; centerView(); redraw(); refreshZoom(); return; }
       for (var i = 0; i < TOOLS.length; i++) if (TOOLS[i].key === k) { setTool(TOOLS[i].id); return; }
     }
     function keyUp(e) { if (e.key === ' ') { P.space = false; stage.style.cursor = st.tool === 'hand' ? 'grab' : 'crosshair'; } }
@@ -999,7 +1021,19 @@
     cv.addEventListener('pointerdown', down);
     cv.addEventListener('pointermove', move);
     cv.addEventListener('pointerup', up);
-    cv.addEventListener('pointercancel', function (e) { delete pointers[e.pointerId]; if (P.live && P.live.pid === e.pointerId) finishLive(); pinch = null; P.pan = null; });
+    function interrupted(e) {
+      if (!pointers[e.pointerId]) return;
+      delete pointers[e.pointerId];
+      if (P.live && P.live.pid === e.pointerId) cancelLive();
+      if (P.shape && P.shape.pid === e.pointerId) P.shape = null;
+      if (P.lasso && P.lasso.pid === e.pointerId) P.lasso = null;
+      if (P.pan && P.pan.pid === e.pointerId) P.pan = null;
+      if (P.sel && P.sel.drag) P.sel.drag = null;
+      if (touches().length < 2) pinch = null;
+      redraw();
+    }
+    cv.addEventListener('pointercancel', interrupted);
+    cv.addEventListener('lostpointercapture', interrupted);
     cv.addEventListener('pointerleave', function () { if (opts.blind) { P.tip = null; redraw(); } });
     cv.addEventListener('wheel', wheel, { passive: false });
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -1027,7 +1061,8 @@
       if (stage.style.width !== sw) stage.style.width = sw;
       if (stage.style.height !== sh) stage.style.height = sh;
       wrap.classList.toggle('dpc-sidemode', side);
-      if (moreOpen) placeMore();
+      if (moreOpen && ui.mb && !ui.mb.offsetWidth) setMore(false);
+      else if (moreOpen) placeMore();
     }
     var ro = root.ResizeObserver ? new ResizeObserver(function () { if (fit()) redraw(); edges(); }) : null;
     if (ro) ro.observe(stage); else root.addEventListener('resize', function () { sizeStage(); if (fit()) redraw(); edges(); });
@@ -1043,6 +1078,10 @@
 
     var api = {
       el: wrap,
+      zoom: function (scale) {
+        if (typeof scale === 'number' && isFinite(scale) && !destroyed) zoomBy(clamp(scale, 1, 6) / st.view.z);
+        return st.view.z;
+      },
       toJSON: function (packed) { var d = { v: 1, bg: draw.bg, layers: draw.layers, ops: draw.ops.slice() }; return packed ? pack(d) : d; },
       load: function (d) { api.stopPlay(); draw = unpack(d); redo.length = 0; LC = {}; if (RW) rebuild(); fixLayer(); st.locked = !!(opts.oneStroke && strokesNow() >= 1); redraw(); refreshUI(); },
       image: function (o) { return image(api.toJSON(), o); },

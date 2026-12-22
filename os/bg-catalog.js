@@ -8,7 +8,7 @@
  *   - 「可遊玩」不是這裡寫的：只有 BG.games 真的登錄、而且有牌桌畫面的遊戲才會變成可遊玩。
  *     所以五子棋、黑白棋的 id 用遊戲登錄的 id（gomoku、othello）：遊戲檔還沒載入時老實顯示「製作中」，載入後自動變成「可遊玩」。
  *   - 現有商業桌遊的名稱只當「類型參考」（原文就寫「UNO 類玩法」「阿瓦隆類玩法」），不用它們的商標、美術或規則書文字。
- * 狼人殺 → Werewolf.html#lobby（獨立頁面）；大富翁類棋盤 → Tycoon.html（原型）；傳情畫意 → DrawParty.html（App 名稱是「傳話遊戲」，使用者 2026-12-18 定的；目錄名稱照原文）；兔兔跳跳 → Hop.html（使用者 2026-12-19 要求放進來，原文 31 款以外的追加項）。只開頁面，不讀它們的秘密存檔。
+ * 狼人殺 → Werewolf.html#lobby（獨立頁面）；大富翁類棋盤 → Tycoon.html#board（獨立頁面）；傳情畫意 → DrawParty.html（App 名稱是「傳話遊戲」，使用者 2026-12-18 定的；目錄名稱照原文）；兔兔跳跳 → Hop.html（使用者 2026-12-19 要求放進來，原文 31 款以外的追加項）。只開頁面，不讀它們的秘密存檔。
  */
 (function (root) {
   'use strict';
@@ -112,10 +112,10 @@
     { id: 'rpg-coop', category: 'rpg', name: '合作劇情', en: 'Co-op story', status: 'planned',
       blurb: '大家共享資源、一起做決定，把故事推到結局。', hint: '排在第三階段。' },
     // ── 經營競爭 ──
-    { id: 'tycoon', category: 'economy', name: '餘溫大富翁', en: 'Property board', status: 'prototype', href: 'Tycoon.html',
-      seats: [2, 6], minutes: [30, 90],
-      blurb: '餘溫大富翁：薔薇夜宴、深海夢遊、新霓市三張世界地圖。現在是早期原型。',
-      hint: '原型在自己的頁面裡玩；規則與 3D 微縮棋盤正在用新引擎重做。' },
+    { id: 'tycoon', category: 'economy', name: '餘溫大富翁', en: 'Property board', status: 'external', href: 'Tycoon.html#board',
+      seats: [2, 8], minutes: [30, 90],
+      blurb: '餘溫大富翁：薔薇夜宴、深海夢遊、新霓市三張世界地圖。買地、蓋房、解謎，也能搭列車穿越三界。',
+      hint: '平面棋盤與 3D 城市共用進度。開局前可在大廳選擇顯示方式。' },
     { id: 'economy-city', category: 'economy', name: '城市開發', en: 'City building', status: 'research',
       blurb: '買地、蓋房、用卡牌改變整座城市：升級、天氣、節慶都是規則決定的。',
       hint: '想玩城市經營，先開「薔薇夜宴・城市夜話」（3D 牌桌可以玩）。城市開發自己的規則（分區、交通、人口）還在研究。' },

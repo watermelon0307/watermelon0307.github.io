@@ -28,7 +28,7 @@ try {
     localStorage.setItem('warmth.lowpower','1')
     navigator.share=async data=>window.shared=data
   })
-  await page.route('**/forum-api.js',route=>route.fulfill({contentType:'text/javascript',body:`
+  await page.route('**/forum-api.js*',route=>route.fulfill({contentType:'text/javascript',body:`
     window.WarmthForum={
       nick:()=>'測試',signedIn:async()=>!localStorage.guest,inbox:async()=>({list:[],stats:{}}),
       list:async()=>({list:[{id:17,title:'春天',excerpt:'花開了',author_tag:'tester',anon:true,status:'visible'},

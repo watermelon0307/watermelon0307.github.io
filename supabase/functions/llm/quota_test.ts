@@ -34,7 +34,7 @@ assert.deepEqual(PRICES, {
   premium: T(12.9, 98, 288, 1068), pro: T(21.9, 168, 488, 1828), infinity: T(38.9, 298, 868, 3248),
 });
 // 越高級越貴（每一種期限都是）
-const order = ["lite", "plus", "twilight", "premium", "pro", "infinity"];
+const order = ["lite", "plus", "twilight", "premium", "pro", "infinity"] as const;
 for (const k of ["day", "month", "quarter", "year"] as const) for (let i = 1; i < order.length; i++) assert.ok(PRICES[order[i]][k] > PRICES[order[i - 1]][k], k + " " + order[i]);
 assert.equal(repliesFor("premium", 600), 250);
 assert.equal(repliesFor("twilight", 600), 175);

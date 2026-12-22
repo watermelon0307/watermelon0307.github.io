@@ -19,6 +19,7 @@ ios/App/build/
 ios/DerivedData/
 **/xcuserdata/
 *.ipa
+/Warmth-TestFlight*.zip
 *.dSYM.zip
 *.xcarchive/
 

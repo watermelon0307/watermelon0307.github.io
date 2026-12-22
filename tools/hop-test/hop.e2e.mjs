@@ -1,6 +1,6 @@
 /* 兔兔跳跳（os/Hop.html）的瀏覽器驗收
    用法：node tools/hop-test/hop.e2e.mjs（HOP_SHOTS=資料夾 會存截圖；PLAYWRIGHT_MODULE 可以指定 Playwright 的位置；HOP_NO_GL=1 試沒有 WebGL 的情況）
-   一、單獨打開遊戲頁（手機 390×844）：3D 畫面開起來、主畫面九種玩法都在；經典一局用滑鼠真的按住、放開，跳到結算；
+   一、單獨打開遊戲頁（手機 390×844）：遊戲畫面開起來、主畫面九種玩法都在；經典一局用滑鼠真的按住、放開，跳到結算；
        結算有挑戰碼，紀錄、糖果存進 warmth.hop.v1；不在餘溫裡時「分享」只能複製文字；被蓋住時合成音樂停、遊戲中會開暫停；
        挑戰碼前後夾著別的字也讀得懂，貼回去跟幽靈比；本機雙人競速是上下分割，按上半邊是玩家 2 在跳；
        派對：輪到你要按「準備好了」，摔下去換 AI，AI 自己會跳，可以跳過。
@@ -16,7 +16,7 @@ import { localBrowser } from '../check/browser-fixture.mjs';
 
 const SHOTS = process.env.HOP_SHOTS ? resolve(process.env.HOP_SHOTS) : '';
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-// HOP_NO_GL=1：關掉 WebGL，試沒有 3D 的機器上遊戲怎麼說
+// HOP_NO_GL=1：關掉 WebGL，試沒有 3D 的裝置也能使用輕量畫面
 const SWIFT = process.env.HOP_NO_GL ? ['--disable-3d-apis'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
 const NOISE = /Failed to load resource|ERR_FAILED|ERR_ABORTED|GPU stall|ReadPixels|WebGL: INVALID|swiftshader/i;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -73,22 +73,15 @@ async function phone() {
   const { page, base } = L;
   try {
     await page.goto(base + '/os/Hop.html');
-    // 這個瀏覽器根本沒有 WebGL（例如某些 CI 機器）：不是遊戲壞了，只檢查遊戲照實說打不開 3D、沒有程式錯誤，3D 的部分略過
-    GL = await page.evaluate(() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } });
-    if (!GL) {
-      console.log('  · 這個瀏覽器沒有 WebGL：3D 的部分略過');
-      await page.waitForSelector('.hop-err', { timeout: 20000 }).catch(() => {});
-      ok(/打不開 3D/.test(await page.evaluate(() => (document.querySelector('.hop-err') || {}).textContent || '')), '沒有 WebGL：主畫面照實說這台裝置打不開 3D 畫面');
-      const ng = await page.evaluate(() => ({ retry: !!document.querySelector('.hop-err [data-a="retryBoot"]'), off: document.querySelectorAll('[data-a="mode"][aria-disabled="true"]').length }));
-      ok(ng.retry && ng.off === 9, '沒有 WebGL：有「重試」按鈕，九種玩法都標成暫時不能按', ng);
-      await page.click('[data-a="retryBoot"]');
-      await page.waitForFunction(() => /還是打不開/.test(document.getElementById('hoptoast').textContent), null, { timeout: 15000 }).catch(() => {});
-      ok(/還是打不開/.test(await page.evaluate(() => document.getElementById('hoptoast').textContent)), '沒有 WebGL：按「重試」真的再開一次，打不開照實說');
-      return L;
-    }
+    // 不支援 WebGL2 時仍然跑完整的操作、分享與版面流程。
+    GL = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'));
     const up = await booted(page).then(() => true, () => false);
-    ok(up, '3D 畫面開起來（WebGL、場景、遊戲都就緒）', await page.evaluate(() => document.body.innerText.slice(0, 200)));
+    ok(up, '場景和遊戲開起來', await page.evaluate(() => document.body.innerText.slice(0, 200)));
     if (!up) return L;
+    if (!GL) {
+      ok(await page.evaluate(()=>__hop.S.flat && !document.querySelector('[data-a=mode][aria-disabled=true]')),
+        '沒有 WebGL 會啟用輕量畫面，九種玩法仍可進入');
+    } else ok(await page.evaluate(()=>!!__hop.S.renderer),'有 WebGL 時使用 3D 畫面');
     await sleep(600);
     ok(await page.title() === '兔兔跳跳', '頁面標題是「兔兔跳跳」');
     const home = await page.evaluate(() => ({ screen: document.getElementById('hop').getAttribute('data-screen'), modes: window.__hop.D.MODES.map((m) => m.id),
@@ -239,10 +232,9 @@ async function tablet() {
   const L = await open({ width: 1180, height: 820 }, '平板');
   const { page, base } = L;
   try {
-    if (!GL) { console.log('  · 沒有 WebGL，略過'); return L; }
     await page.goto(base + '/os/Hop.html');
     const up = await booted(page).then(() => true, () => false);
-    ok(up, '3D 畫面開起來');
+    ok(up, '遊戲畫面開起來');
     if (!up) return L;
     await sleep(500);
     const box = await page.evaluate(() => { const r = document.querySelector('#hopui .hop-panel').getBoundingClientRect(); return { left: Math.round(r.left), right: Math.round(r.right) }; });
@@ -300,12 +292,7 @@ async function shell() {
     await shot(page, 'shell-home');
     await home.$eval('a.app[href="Hop.html"]', (a) => a.click());
     let hop = await frameOf(page, /\/os\/Hop\.html/);
-    if (!GL) {
-      await hop.waitForSelector('.hop-err', { timeout: 20000 }).catch(() => {});
-      ok(/打不開 3D/.test(await hop.evaluate(() => (document.querySelector('.hop-err') || {}).textContent || '')), '點圖示打開遊戲（沒有 WebGL：照實說打不開 3D，分享的部分略過）');
-      return L;
-    }
-    ok(await booted(hop).then(() => true, () => false), '點圖示打開遊戲，3D 畫面開起來');
+    ok(await booted(hop).then(() => true, () => false), '點圖示打開遊戲，遊戲畫面開起來');
     ok(await page.evaluate(() => (document.querySelector('.wos-win[data-page="Hop"] iframe') || {}).title || '') === '兔兔跳跳', '外殼視窗名稱是「兔兔跳跳」');
     await sleep(500);
 
@@ -410,9 +397,8 @@ async function layout(vpName, viewport) {
     await page.waitForFunction(() => document.getElementById('hopsheet').hidden, null, { timeout: 15000 });
   };
   try {
-    if (!GL) { console.log('  · 沒有 WebGL，略過'); return L; }
     await page.goto(base + '/os/Hop.html');
-    if (!await booted(page).then(() => true, () => false)) { ok(false, '3D 畫面開起來'); return L; }
+    if (!await booted(page).then(() => true, () => false)) { ok(false, '遊戲畫面開起來'); return L; }
     await sleep(500);
     await look('home');
     // 玩法：九種玩法、九種特殊平台都有說明

@@ -65,6 +65,15 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 所有遷移都寫成可以重複執行（`if not exists`、`create or replace`、`drop policy if exists`），
 所以就算以前在 SQL Editor 手動貼過其中幾份，再套用一次也不會壞資料。
 
+### 訪客發言與新手禮包限購
+
+1. 先依序套用既有的商城、虹幣、論壇遷移，再執行 [20270303_warmth_forum_guests.sql](../../supabase/migrations/20270303_warmth_forum_guests.sql) 和 [20270304_warmth_purchase_limits.sql](../../supabase/migrations/20270304_warmth_purchase_limits.sql)。保留原有的貼文、權益和交易紀錄。
+2. 重新部署 `llm`，再發布網頁與 `sw.js`。查不到限購函式時，商城會暫停建立限購訂單和扣除虹幣。
+3. 用未登入的瀏覽器發文、留言，再到「我的貼文」刪除測試內容。訪客管理權限綁定這個瀏覽器的隨機憑證。清除網站資料、換裝置或更換後端服務金鑰後，訪客會失去原有的管理權限。按讚、檢舉和收件匣仍須登入。
+4. 在測試環境以同一帳號開兩個分頁，確認新手禮包和每件永久素材只能成功購買一次。待付款可取消再訂，確認中不能重訂。若新舊兩筆訂單都收到實付通知，第二筆會標為待核對，營運方需向支付平台核對並辦理退款。系統不會自動退款。
+
+本機驗證可用 `node tools/check/forum-purchases.test.mjs`（需要 PostgreSQL、`pg` 和非 root 使用者），以及 `node tools/check/games-forum-store.e2e.mjs` 與 `node tools/check/deduction-games.e2e.mjs`（需要 Playwright 和 Chromium）。測試會建立臨時資料庫或使用模擬訂單，不會在正式站發文或扣款。
+
 ### 正式站 Web Push
 
 部署 `push` 函式後，到 GitHub Actions 的[餘溫推送通知](../../.github/workflows/push-notifications.yml)，在 main 執行 `install`。這個流程使用原有的 Supabase 部署權杖，只執行 [push.sql](../../supabase/sql/push.sql)，未套用的其他遷移不會一起執行。重跑會保留 VAPID 金鑰與訂閱。專案代號必須和 SQL 裡的排程網址一致。
@@ -90,12 +99,7 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 ## 6. 邀請內測者
 
-見 [`docs/beta/README.md`](../beta/README.md)：網頁連結、Android APK（GitHub Releases 最新一版）、iPhone（TestFlight 還沒接上，先用網頁版加到主畫面）。
-
-### iPhone 要上 TestFlight 的話
-
-需要 Apple Developer Program（每年 US$99）的帳號、App Store Connect 建 App、簽章憑證與描述檔，
-再把 `.github/workflows/app-build.yml` 的 iOS 工作改成簽章並上傳。這一步要用你自己的 Apple 帳號，做之前再一起設定。
+iPhone 和 iPad 請先完成 [TestFlight 內部測試](../store/testflight.md)。團隊用 Xcode 或 GitHub Actions 的「商店上架打包」發佈，從 App Store Connect 核對處理狀態後再加入測試群組。網頁與 Android 另見[內測說明](../beta/README.md)。
 
 ## 7. 登入與帳號（Supabase Auth 後台設定）
 
@@ -150,9 +154,9 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
   - `https://watermelon0307.github.io/**`
   - 本機開發才要：`http://localhost:*/**`、`http://127.0.0.1:*/**`
 - Android、iPhone 的 App：信裡的連結一律回到**網站**（`yowen-auth-config.js` 的 `siteUrl` + `/intro/`），因為 App 自己的 `https://localhost`、`capacitor://localhost` 從信裡打不開。
-  用驗證碼登入（建議的方式）完全不需要跳回 App。未來要在 App 裡用 Google 登入的話，要另外加 App 的網址協定 `io.github.watermelon0307.warmth://**`，並在 App 裡處理回來的連結（還沒做）。
+  信箱驗證碼直接在 App 輸入。使用系統瀏覽器登入 Google 或 Apple 時，另將完整的 `io.github.watermelon0307.warmth://auth/callback` 加入 Supabase 的 Redirect URLs。
 
-### 7.6 Google 登入（選用；Authentication → Sign In / Providers → Google）
+### 7.6 Google 與 Apple 登入
 
 1. Google Cloud Console → APIs & Services → Credentials → **Create OAuth client ID**（類型 Web application）。
    - Authorized JavaScript origins：`https://watermelon0307.github.io`
@@ -160,7 +164,8 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
    - OAuth consent screen 填好 App 名稱、隱私權政策網址。
 2. Supabase 的 Google provider 打開，貼上 Client ID 與 Client Secret（secret 只放這裡）。
 3. 想讓已經有郵箱帳號的人在「帳號與安全」連結 Google：Authentication → Sign In / Providers 打開 **Allow manual linking**。
-4. 都好了之後，`yowen-auth-config.js` 改 `googleOAuthEnabled: true`。沒改之前畫面上不會出現 Google。
+4. Apple 在 Developer 後台設定主要 App ID、Services ID 和登入網域，回應地址同上。於 Supabase 設定 Apple 供應商並管理密鑰期限。
+5. `yowen-auth-config.js` 已開啟兩個公開前端開關。按鈕同時依據 Supabase 公開設定，iOS 只在 Apple 也已就緒時顯示 Google。完整驗收見 [TestFlight 服務設定](../store/testflight.md)。
 
 ### 7.7 刪除帳號（App Store、Google Play 都要求）
 

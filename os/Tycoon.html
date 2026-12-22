@@ -81,7 +81,7 @@ svg{width:20px;height:20px;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;transition-duration:.01s!important}}
 
 </style>
-<link rel="stylesheet" href="tycoon.css">
+<link rel="stylesheet" href="tycoon.css?v=20261222">
 <script>/* 簡體中文時載入 yw-hans.js */ try { if (localStorage.getItem('warmth.lang') === 'zh-Hans') { var _h = document.createElement('script'); _h.src = '../yw-hans.js'; document.head.appendChild(_h); } } catch (e) {}</script>
 <link rel="stylesheet" href="skin/kit.css"><link rel="stylesheet" href="skin/Tycoon.css"><script>document.documentElement.classList.add('wk')</script><script src="skin/motion.js" async></script><!-- 流體膠囊（模式切換）；這頁沒有 bridge.js，所以自己載 --><!-- WARMTH OS：統一介面（深夜藍玻璃） -->
 </head>
@@ -192,7 +192,8 @@ svg{width:20px;height:20px;flex:none}
 <script src="tycoon-engine.js"></script>
 <script src="tabletop-ai.js"></script>
 <script src="tycoon-ai.js"></script>
-<script src="tycoon-app.js"></script>
+<script src="tycoon-map.js?v=20261222"></script>
+<script src="tycoon-app.js?v=20261222"></script>
 <script>
 {
 // Rigid-body physics for rounded dice (edge = 1 unit). A whole throw is simulated up front and recorded,
@@ -870,8 +871,7 @@ function startApp(hot) {
   }
 
   // ---------- stage ----------
-  let stage = null;
-  try { stage = new Dice.Stage($('#cv')); } catch (e) { stage = null; console.warn('webgl', e); }
+  let stage = null, triedStage = false;
   const COLORS = [
     { k: 'red', name: '透紅', body: '#c8101c', alpha: 0.74, pip: '#fbf8f2' },
     { k: 'black', name: '墨黑', body: '#17171b', alpha: 0.9, pip: '#f7f3ec' },
@@ -886,7 +886,13 @@ function startApp(hot) {
     const n = parseInt((PREF.custom || '#c8101c').slice(1), 16), l = (0.299 * (n >> 16 & 255) + 0.587 * (n >> 8 & 255) + 0.114 * (n & 255)) / 255;
     return { body: PREF.custom, alpha: l > 0.72 ? 0.95 : 0.82, pip: l > 0.62 ? '#151515' : '#f7f3ec', pipR: '#d1121b', tw: false };
   }
-  if (stage) {
+  function initDice() {
+    if (triedStage) return;
+    triedStage = true;
+    try { stage = new Dice.Stage($('#cv')); } catch (e) {
+      $('#swatches').hidden = true;
+      return;
+    }
     stage.setLook(lookFor());
     stage.onImpact = (im) => Snd.hit(im.s, im.k);
   }
@@ -920,15 +926,17 @@ function startApp(hot) {
     requestAnimationFrame(step);
   }
   function rollDice(opt = {}) {
-    if (rolling || !stage || PREF.mode !== 'dice') return;
+    if (rolling || PREF.mode !== 'dice') return;
     if (!opt.silent) Snd.unlock();
     rolling = true;
     $('#btnRoll').classList.add('busy'); $('#rollT').textContent = '擲骰中…';
     const vd = $('#vDice').getBoundingClientRect(), rb = $('#reels').getBoundingClientRect();
     const walls = { x0: vd.left + 4, x1: vd.right - 4, y0: vd.top + 2, y1: vd.bottom - 6 };
     const band = { x0: rb.left + 8, x1: rb.right - 8, y0: rb.top, y1: rb.bottom };
-    const res = stage.roll(PREF.n, walls, band, null, { fresh: stage.dice.length !== PREF.n });
-    const t0 = stage.play.t0;
+    const cols = Array.from({length:PREF.n}, (_, i) => i);
+    const res = stage ? stage.roll(PREF.n, walls, band, null, { fresh: stage.dice.length !== PREF.n })
+      : {cols, values:cols.map(() => 1 + Math.floor(Math.random() * 6)), settle:cols.map(i => .28 + .09 * i)};
+    const t0 = stage ? stage.play.t0 : performance.now();
     reels.spin();
     let left = PREF.n;
     const fin = () => {
@@ -938,7 +946,7 @@ function startApp(hot) {
       PREF.hist.unshift({ v: res.values.slice(), s: res.values.reduce((a, b) => a + b, 0) }); PREF.hist = PREF.hist.slice(0, 12); savePrefs(); histUI();
     };
     for (let i = 0; i < PREF.n; i++) reels.stop(res.cols[i], res.values[res.cols[i]], t0 + res.settle[i] * 1000 + 70, () => { Snd.lock(); if (--left === 0) fin(); });
-    if (opt.instant) { stage.play.t0 = -1e9; reels.finishAll(); }
+    if (opt.instant || (reduced && !stage)) { if (stage) stage.play.t0 = -1e9; reels.finishAll(); }
   }
   function setCount(n) {
     n = clamp(n, 1, 6); if (n === PREF.n || rolling) return;
@@ -964,8 +972,9 @@ function startApp(hot) {
     modeInit = true;
     const was = PREF.mode;
     PREF.mode = m; savePrefs();
-    if (stage && was !== m && stage.play && !stage.play.done) { stage.play.t0 = -1e9; reels.finishAll(); }
-    $('#vDice').hidden = m !== 'dice'; $('#vMono').hidden = m !== 'mono'; $('#cv').hidden = m !== 'dice';
+    if (was !== m && rolling) { if (stage && stage.play) stage.play.t0 = -1e9; reels.finishAll(); }
+    if (m === 'dice') initDice();
+    $('#vDice').hidden = m !== 'dice'; $('#vMono').hidden = m !== 'mono'; $('#cv').hidden = m !== 'dice' || !stage;
     $$('.modes button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.mode === m)));
     tycoon(m === 'mono');
     layout();
@@ -973,13 +982,14 @@ function startApp(hot) {
     if (was !== m) Snd.ui();
   }
   function layout() {
-    if (!stage || PREF.mode !== 'dice') return;
+    if (PREF.mode !== 'dice') return;
     const vw = innerWidth, vh = innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
     const band = $('#band').getBoundingClientRect(), n = PREF.n;
     const availW = Math.min(band.width - 24, 1180), availH = band.height;
     const fs = clamp(Math.min(availW / n / (DIGIT + 0.16), availH * 0.6, 330), 36, 330);
     const re = $('#reels'); re.style.setProperty('--fs', fs.toFixed(1) + 'px'); re.style.setProperty('--cw', (fs * (DIGIT + 0.16)).toFixed(1) + 'px');
     reels.measure(); reels.paint();
+    if (!stage) return;
     const old = stage.dice.map((d) => stage.toScreen(d.p)), oldWH = [stage.w, stage.h];
     stage.resize(vw, vh, dpr, clamp(fs * 0.33, 32, 96));
     if (old.length && (oldWH[0] !== vw || oldWH[1] !== vh)) relocate(old, oldWH);
@@ -992,7 +1002,14 @@ function startApp(hot) {
 
   // ---------- events ----------
   function bind() {
-    $$('.modes button').forEach((b) => b.addEventListener('click', () => { Snd.unlock(); setMode(b.dataset.mode); }));
+    $$('.modes button').forEach(b => b.addEventListener('click', () => {
+      Snd.unlock(); setMode(b.dataset.mode);
+      try { history.replaceState(history.state, '', b.dataset.mode === 'mono' ? '#board' : '#dice'); } catch {}
+    }));
+    window.addEventListener('hashchange', () => {
+      if (location.hash === '#board') setMode('mono');
+      if (location.hash === '#dice') setMode('dice');
+    });
     $('#btnSound').addEventListener('click', () => {
       PREF.sound = !PREF.sound; savePrefs(); Snd.unlock();
       $('#btnSound').setAttribute('aria-pressed', String(PREF.sound)); $('#btnSound').innerHTML = `<svg><use href="#${PREF.sound ? 'i-sound' : 'i-mute'}"/></svg>`;
@@ -1034,15 +1051,14 @@ function startApp(hot) {
   if (last) sumUI(last, false);
   bind();
   measureDigit();
-  const mode0 = PREF.mode === 'mono' ? 'mono' : 'dice';
+  const mode0 = location.hash === '#dice' ? 'dice' : location.hash === '#board' || PREF.mode === 'mono' ? 'mono' : 'dice';
   PREF.mode = 'dice';
   setMode(mode0);
-  if (!stage) { $('#rollT').textContent = '這個瀏覽器不支援 3D'; }
-  const intro = () => { measureDigit(); layout(); if (PREF.mode === 'dice' && stage) rollDice({ silent: true, instant: reduced }); };
+  const intro = () => { measureDigit(); layout(); if (PREF.mode === 'dice') rollDice({ silent: true, instant: reduced }); };
   if (document.fonts && document.fonts.ready) Promise.race([document.fonts.ready, sleep(1200)]).then(intro); else setTimeout(intro, 400);
   // 第一個畫面畫好了：告訴 WARMTH OS 外殼可以把視窗滑進來
   try { const host = window.parent !== window && window.parent.WarmthOS; if (host && host.screenReady) requestAnimationFrame(() => requestAnimationFrame(() => host.screenReady('Tycoon', document.title, window))); } catch (e) { /* 不在外殼裡 */ }
-  window.__dice = { PREF, stage, rollDice, setMode, reels, get rolling() { return rolling; } };
+  window.__dice = { PREF, get stage() { return stage; }, rollDice, setMode, reels, get rolling() { return rolling; } };
 }
 {
   const H = window.claude && window.claude.hot;

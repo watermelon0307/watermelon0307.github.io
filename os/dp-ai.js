@@ -783,7 +783,7 @@
    */
   function guessTurn(o) {
     var stopped = false, checks = [0.28, 0.46, 0.64, 0.82], ci = 0, lastOps = -1, busy = false, perception = null, wrongMine = {};
-    var R = rngOf(hash('turn|' + o.start));
+    var start = o.start, R = rngOf(hash('turn|' + start));
     var plans = o.seats.map(function (x) { return { idx: x.idx, seat: x.seat, tries: 0, next: 0, done: false, close: false }; });
     function perceiveNow(frac) {
       var d = o.drawing(), n = d && d.ops ? d.ops.length : 0;
@@ -813,17 +813,18 @@
       plans.forEach(function (pl) {
         if (pl.done || pl.tries >= pl.seat.persona.tries) return;
         var p = pl.seat.persona, base = (1500 + R() * 4000) * p.tempo;
-        pl.next = t + base;
+        pl.plannedAt = t; pl.next = t + base;
       });
     }
     function act(pl, t) {
       if (!perception || pl.done) return;
+      pl.plannedAt = t;
       var p = pl.seat.persona, hint = o.hint(pl.idx);
       if (!hint || hint.open) { pl.done = true; return; }
       var wrong = (o.wrong() || []).concat(Object.keys(wrongMine));
       var opts = perception.list.filter(function (g) { return wrong.indexOf(g.w) < 0 && maskOk(g.w, hint); });
       if (!opts.length) { pl.next = 0; return; }
-      var conf = opts[0].p, frac = (t - o.start) / (o.drawSecs * 1000);
+      var conf = opts[0].p, frac = (t - start) / (o.drawSecs * 1000);
       // 沒把握的時候：大膽的人照樣猜，謹慎的人等更多線索（越接近時間到越敢猜）
       var dare = p.bold + frac * 0.6 + (perception.source === 'shapes' ? -0.15 : 0);
       if (conf < 0.25 && R() > dare) { pl.next = t + 2500 * p.tempo; return; }
@@ -837,11 +838,19 @@
     function tick(t) {
       if (stopped) return;
       t = t || Date.now();
-      var frac = (t - o.start) / (o.drawSecs * 1000);
+      var frac = (t - start) / (o.drawSecs * 1000);
       if (!busy && ci < checks.length && frac >= checks[ci]) { ci++; perceiveNow(frac); }
       plans.forEach(function (pl) { if (pl.next && t >= pl.next && !busy) { pl.next = 0; act(pl, t); } });
     }
-    return { tick: tick, stop: function () { stopped = true; }, _plans: plans };
+    // 本機暫停時，思考進度和下一次猜題時間也要停住。
+    function resumeAfter(ms) {
+      start += ms;
+      var now = Date.now();
+      plans.forEach(function (pl) {
+        if (pl.next) pl.next += Math.min(ms, Math.max(0, now - pl.plannedAt));
+      });
+    }
+    return { tick: tick, resumeAfter: resumeAfter, stop: function () { stopped = true; }, _plans: plans };
   }
 
   // ───────── 說話 ─────────

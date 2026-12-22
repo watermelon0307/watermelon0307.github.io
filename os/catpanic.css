@@ -439,3 +439,14 @@
 .pc-card.fb small { font-size: 8px; color: var(--sub); }
 .pc-back.fb { display: block; width: var(--cw); height: var(--ch); border-radius: 6px; background: var(--grape); box-shadow: 0 0 0 1.6px var(--ink); }
 .pc-box.fb { display: grid; place-items: center; width: var(--bw); height: calc(var(--bw) * .75); border-radius: 8px; background: #DCA86E; box-shadow: 0 0 0 2px var(--ink); font-weight: 900; font-size: 20px; }
+
+.cp-top.tb .cp-spread { width: auto; min-width: 58px; min-height: 44px; padding: 0 9px; border-radius: 16px; }
+.cp-spread[aria-pressed="true"] { background: var(--shuffle); }
+.cp-hand { --selected-ring: var(--crisis); --focus-ring: var(--grape); }
+.cp-hand.spread { background: var(--paper2); margin-top: 0; }
+#cp.paused .cp-sbar { animation-play-state: paused; }
+@media (max-width: 370px) {
+  .cp-top.tb { gap: 5px; padding-inline: 7px; }
+  .cp-top.tb .cp-tt small { letter-spacing: .04em; }
+  .cp-top.tb .cp-tt b { font-size: 15px; }
+}

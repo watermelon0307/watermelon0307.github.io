@@ -50,6 +50,16 @@ html.wos-flex .wos-fit {
   height: var(--wos-h, 100%) !important;
   max-width: none !important;
 }
+/* 旋轉時 CSS 會先切換橫直版，WebView 的 resize 可能隔幾幀才送達。
+   讓自適應遊戲的牌桌、畫布與觸控區在同一次排版使用新的視窗高度。 */
+html.wos-flex :is(#cc, #cp, #en, #dp, #hop).wos-fit {
+  --wos-h: 100vh;
+}
+@supports (height: 100dvh) {
+  html.wos-flex :is(#cc, #cp, #en, #dp, #hop).wos-fit {
+    --wos-h: 100dvh;
+  }
+}
 
 /* ---------- 每個 App 共用的細節（2026-12 統一風格）：字邊更銳利、不出現捲軸、輸入框與按鈕用同一種字 ---------- */
 .wos-fit { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }

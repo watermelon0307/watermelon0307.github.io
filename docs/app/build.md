@@ -18,7 +18,7 @@
 | 發布 Android／iPhone 新版 | `ubuntu-24.04` | **只有 `main`**：上面編成功的 APK、.ipa 各發一個新的「預先發行版」`android-b<編號>`、`ios-b<編號>`（倉庫開了「不可變發行版」，發出去的版本不能換檔，所以不能再覆蓋 `android-latest`／`ios-latest`；只留最近 5 版）。網站的 `/android/`、`/ios/` 安裝頁用 GitHub API 找最新那一版連過去，手機瀏覽器點了就下載，不用登入 GitHub。Android 的版本說明會寫這一版是「固定簽章」還是「臨時簽章」，`/android/` 頁照它說更新要不要先備份、移除舊版。只有這兩個工作有寫入權限（`contents: write`） |
 
 > 原本 `wt-app` 那條線另外有 `android.yml`、`ios.yml`：測試、權限檢查、.ipa、預先發行版這些步驟都併進 `app-build.yml`，那兩個檔拿掉了，不會兩套同時跑。
-> 沒有併進來的：用 Actions 快取保存 debug 金鑰（快取任何能跑 workflow 的人都拿得到，固定簽章請用下面的 Secrets）、TestFlight 上傳工作（等她有付費帳號再照檔尾的註解接）。
+> TestFlight 請另用 [商店上架打包](../store/testflight.md)。正式簽章資料請保存在團隊管理的安全儲存區，切勿放進建置快取。
 
 公開倉庫用 GitHub 提供的標準機器不收費。
 

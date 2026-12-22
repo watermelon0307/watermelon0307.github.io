@@ -225,7 +225,8 @@
   古風 7 位共用的世界規則：雲州的「傳字鏡」經玄月山靈泉裡的「泉中匣」中繼，和新霓市的手機互通（只能傳字、聲音、照片；朔月那晚收不到）。頭像在 `avatars/`。
 - `RoundTable.html`＋`roundtable*.js`／`roundtable.css`：圓桌會議（大廳、四步建立、會議室五種視圖、觀點地圖、WARMTH ARCHIVE 成果與封存、紀錄、收藏）。localStorage `warmth.roundtable.*`。
 - `Werewolf.html`＋`werewolf-engine.js`（規則引擎 `window.WWEngine`）／`werewolf-ai.js`（AI 玩家 `window.WWAI`，只拿得到自己該知道的資訊）／`werewolf.js`（介面）／`werewolf-sfx.js`／`werewolf.css`。
-  hash `#quick #create #watch #roles #academy #history` 可直接開到某頁；localStorage `warmth.werewolf.settings`／`history`／`career`／`live`。測試：`node tools/werewolf-test/run.js [每種板子×難度的局數]`。
+  hash `#quick #create #watch #roles #academy #history` 可直接開到某頁。localStorage `warmth.werewolf.live` 保存玩家對局，`warmth.werewolf.watchLive` 單獨保存觀戰，另有 `settings`／`history`／`career`。規則測試用 `node tools/werewolf-test/run.js`。
+- `EternalNight.html` 是永夜圓桌（阿瓦隆式陣營推理）。一般對局用 `warmth.eternal.live` 保存組隊、尚未確認的選牌、剩餘秒數和發言草稿，觀戰與排位不會覆寫。規則測試用 `node tools/eternal-test/run.js`。兩款遊戲共用的操作測試見 `tools/check/deduction-games.e2e.mjs`。
 - `World.html`＋`world-ch.js`／`world-ch.css`（統一介面 `skin/World.css`）：**世界頻道**。這台裝置上的小世界：你的角色是主角，官方角色（都會、科幻類、20 歲以上、沒有親情鎖與 `virtualSelf`、不是學生、不是二創）和新霓市的居民 NPC 是鄰居，名牌照實標「官方角色」「新霓市居民」，不假裝是真人；「N 人在線」算的是這一刻醒著的角色（依 `routine` 的作息）。
   五個分頁：頻道（角色們的閒聊、招募卡「初級區探索・招募・1/3・查看隊伍」、置中的播報；你也可以在底下的輸入框說話，見下面）／排行（戰力＝100＋與你的好感＋探索經驗（最多 300）＋背包前五件道具＋官方角色的年資，頁面上有說明）／委託・黑市（虛擬道具，只用虹幣 `warmth.coins`，扣款記在 `warmth.coinlog`）／論壇（ANGEL TALK 入口＋冒險者版；有情侶空間的角色發文時用 `GET /api/couple` 的 `forumAvatar`：`char.image` 用 App 的 fetch 讀成 blob 再顯示（靜態伺服器直接讀 `/uploads` 會 404），沒有就把 `avatar` 疊上 `frame`＋`hole`，再沒有用 `ring`／`bg`；`sig` 當快取鍵；404 或空陣列就用一般頭像）／漂流瓶（一天撈 6 個，可以讓你的角色回一句）。右下「好友」打開通訊錄：最前面的「我」可以私訊居民；切到你的角色，好友申請由被邀請的角色自己決定（約 40 秒後回覆，也會婉拒）、私聊、「一鍵組隊探索」、「♡ 送禮」（禮物目錄與價格跟送禮功能一致）、禮物記錄。
   三區：初級（海堤礁岸，建議戰力 260）、中級（舊巷地下廢線 420）、高級（霧港禁區 620）；中、高級可能遇到精英，打贏掉稀有道具；隊伍最多 3 人，成功率由隊伍戰力對建議戰力算。兩個你的角色成為好友時，會在 `relations` 寫一行「在世界頻道認識的朋友…」（`uf()`，先過 `ywKinRelBad`，已有關係就不寫），主聊天就知道；探索會留足跡（`kind: 'world'`）。

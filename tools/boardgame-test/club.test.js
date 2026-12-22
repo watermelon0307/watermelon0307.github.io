@@ -60,7 +60,7 @@ module.exports = function (t) {
   t.section('外部 App');
   const ww = BG.catalog.get('werewolf'), ty = BG.catalog.get('tycoon');
   t.eq([ww.status, ww.href, ww.category], ['external', 'Werewolf.html#lobby', 'deduction'], '狼人殺 → Werewolf.html#lobby（獨立頁面）');
-  t.eq([ty.status, ty.href, ty.category], ['prototype', 'Tycoon.html', 'economy'], '餘溫大富翁 → Tycoon.html（原型）');
+  t.eq([ty.status, ty.href, ty.category], ['external', 'Tycoon.html#board', 'economy'], '餘溫大富翁 → Tycoon.html#board（獨立頁面）');
   t.eq(BG.catalog.get('workshop').href, 'BoardWorkshop.html', '原創工坊 → 桌遊工坊');
   const cw = BG.catalog.get('chess-western');
   t.eq([cw.status, cw.href, cw.name], ['external', 'ChessClub.html', '西洋棋'], '西洋棋 → ChessClub.html（獨立頁面，名稱不變）');

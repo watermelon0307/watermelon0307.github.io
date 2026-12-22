@@ -53,6 +53,20 @@
 #play .micro b{width:8px;height:8px;margin-right:7px;display:inline-block;background:currentColor}
 #play .hero h1{font-size:clamp(28px,4vw,40px);margin:8px 0 5px;letter-spacing:.02em}
 #play .hero p{font-size:15px;font-weight:540;margin-bottom:16px}
+#play .quick{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(5px,1.4vw,12px);margin-top:18px}
+#play .quick button{display:flex;align-items:center;justify-content:center;gap:12px;padding:10px 4px;
+  border:1px solid var(--fine);border-radius:15px;background:var(--card);box-shadow:0 2px var(--fine);line-height:1.3}
+#play .quick .pixel{width:40px;filter:drop-shadow(0 2px #30492d22)}
+#play .quick button:active{box-shadow:none;transform:translateY(2px);background:var(--light)}
+@media(max-width:1280px){
+  #play .quick button{flex-direction:column;justify-content:flex-start;gap:6px;font-size:clamp(13px,3.4vw,15px)}
+  #play .quick .pixel{width:34px}
+}
+@media(max-width:800px){
+  #play .quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #play .quick button{padding-block:8px;gap:4px;overflow-wrap:anywhere;text-wrap:balance}
+  #play .quick button span{letter-spacing:-.02em}
+}
 #play .section{justify-content:space-between;flex-wrap:wrap;margin:26px 0 14px}
 #play .section:first-child{margin-top:4px}
 #play .section small{font:750 12px/1.5 system-ui,sans-serif;letter-spacing:.14em}

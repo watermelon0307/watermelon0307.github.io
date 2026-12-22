@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-22-chat-themes";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-22-v1656-mobile-themes";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -54,9 +54,9 @@ const WEATHER_CORE = "os/weather-bottle/wb-core.js";
 const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottle/wb-shapes.js", "os/weather-bottle/wb-2d.js"];
 // 這兩頁使用帶版本參數的實際網址。只在舊版已快取該入口時保留完整相依檔。
 const CONNECT_BUNDLE = [
-  "os/Connect.html", "os/connect.css?v=20261216-mobile1", "os/mcp.js?v=20261216-mobile1",
+  "os/Connect.html", "os/connect.css?v=20261222-mobile2", "os/mcp.js?v=20261222-mobile2",
   "os/mcp-cards.js?v=20261215-flow3", "os/didi.js?v=20261216-mobile1",
-  "os/connect-mobile.js?v=20261216-mobile1", "os/connect.js?v=20261216-mobile1"
+  "os/connect-mobile.js?v=20261222-mobile2", "os/connect.js?v=20261222-mobile2"
 ];
 const IDENTITY_BUNDLE = ["os/Identity.html", "os/identity.css?v=20261207b", "os/identity.js?v=20261208a"];
 // 工作空間的專用檔只保留給用過的人。待辦由設定共用，心情、相簿統計各有自己的相依檔。
@@ -87,7 +87,7 @@ const SDK_PLAYER_COPIES = [
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
   ["os/bridge.js",124374,"398ec6e2d2acf3fccf680aac311e5a7933be7959d24f2d57c944bfd0e4c037d7"],
-  ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
+  ["os/bridge.css",26668,"bdc532179dae69c60f5ec63c352fc906e8575b5d5da127316de118eab7a9b0a5"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
@@ -267,12 +267,74 @@ const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-inf
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
+// 遊戲與帳號頁按實際使用保留，不將登入頁、OAuth 回跳或帳號資料寫入快取。
+// 先保留可離線執行的輕量介面。曾用過的 3D 模組才會另行搬移。
+const MOBILE_BUNDLES = [
+  [
+    "os/Account.dc.html", "os/account.css?v=20261222b", "os/account.js?v=20261222b"
+  ],
+  [
+    "os/Tycoon.html", "os/claude-shim.js", "os/tycoon.css?v=20261222",
+    "os/skin/Tycoon.css", "os/tycoon-data.js", "os/tycoon-engine.js",
+    "os/tabletop-ai.js", "os/tycoon-ai.js", "os/tycoon-map.js?v=20261222",
+    "os/tycoon-app.js?v=20261222", "os/tycoon-rose.webp", "os/tycoon-ocean.webp",
+    "os/tycoon-neon.webp"
+  ],
+  [
+    "os/CardClub.html", "os/cardclub.css?v=20261222-mobile3", "os/card-hand.css?v=20261222-mobile3",
+    "os/chroma-engine.js", "os/chroma-ai.js", "os/chroma-cards.js",
+    "os/chroma-lines.js", "os/chroma-sfx.js", "os/chroma-call.js",
+    "os/card-hand.js?v=20261222-mobile3", "os/cardclub.js?v=20261222-mobile3"
+  ],
+  [
+    "os/CatPanic.html", "os/panic-cards.css", "os/catpanic.css?v=20261222-mobile3",
+    "os/card-hand.css?v=20261222-mobile3", "os/panic-engine.js", "os/panic-ai.js",
+    "os/panic-cards.js", "os/panic-lines.js", "os/panic-sfx.js",
+    "os/panic-fx.js", "os/card-hand.js?v=20261222-mobile3", "os/catpanic.js?v=20261222-mobile3"
+  ],
+  [
+    "os/Werewolf.html", "os/werewolf.css?v=20261222-rotate2", "os/werewolf-engine.js",
+    "os/werewolf-ai.js", "os/werewolf-sfx.js", "os/werewolf-cards.js",
+    "os/werewolf.js?v=20261222-rotate2"
+  ],
+  [
+    "os/EternalNight.html", "os/eternal.css?v=20270304", "os/eternal-engine.js",
+    "os/eternal-lines.js", "os/eternal-ai.js", "os/eternal-art.js",
+    "os/eternal-fx.js", "os/eternal-sfx.js", "os/eternal.js?v=20270304"
+  ],
+  [
+    "os/DrawParty.html", "os/drawparty.css?v=20261222-mobile3", "os/brush-engine.js?v=20261202b",
+    "os/brush-trial.js?v=20261202a", "yw-hans.js", "os/tabletop-ai.js",
+    "os/bg-ai-core.js", "os/dp-engine.js?v=20261218a", "os/dp-words.js?v=20261218a",
+    "os/dp-shapes.js?v=20261218a", "os/dp-doodle.js?v=20261218a", "os/dp-canvas.js?v=20261222-mobile3",
+    "os/dp-ai.js?v=20270304", "os/dp-art.js?v=20261218a", "os/dp-sfx.js?v=20261218a",
+    "os/dp-gif.js?v=20261218a", "os/dp-app.js?v=20261222-mobile3", "os/dp-room.js?v=20261219vis",
+    "os/dp-chain.js?v=20261219vis", "os/dp-guess.js?v=20261222-mobile3", "os/dp-album.js?v=20261219vis",
+    "os/dp-online.js?v=20261219vis", "os/drawparty.js?v=20261218a"
+  ],
+  [
+    "os/Hop.html", "os/hop.css?v=20261222-mobile4", "os/hop-engine.js",
+    "os/hop-data.js", "os/hop-sfx.js", "os/hop-game.js?v=20261222-mobile4",
+    "os/hop.js?v=20261222-mobile4", "os/hop-visual.js", "os/hop-flat.js"
+  ]
+];
+const GAME_3D_CORE = ["os/w3d.js", "os/w3d-light.js", "os/w3d-gpu.js", "vendor/three/three.min.js"];
+const GAME_3D = [
+  ["os/tycoon-3d.js", "os/w3d-tabletop.js", ...GAME_3D_CORE],
+  ["os/werewolf-3d.js", ...GAME_3D_CORE],
+  ["os/werewolf-theater.js", "os/w3d-tabletop.js", ...GAME_3D_CORE],
+  ["os/hop-scene.js?v=20261222-mobile4", "os/hop-visual.js", "vendor/three/three.min.js"]
+];
+const MOBILE_PATHS = new Set([...MOBILE_BUNDLES.flat(), ...GAME_3D.flat()]);
+// 共用的引擎和字形轉換已列在既有清單，沿用其預載策略。
+for (const path of [...GAME_3D_CORE, "yw-hans.js"]) MOBILE_PATHS.delete(path);
 const APP_REOPEN = [
+  ...MOBILE_BUNDLES,
   [...LINK_BUNDLE, SHARED_REVIEW],
   [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js"],
   [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js"],
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
-  [...FLOW_BUNDLE, "os/mcp.js?v=20261216-mobile1"], FLOW_RUNNER,
+  [...FLOW_BUNDLE, "os/mcp.js?v=20261222-mobile2"], FLOW_RUNNER,
   THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
   OST_BUNDLE, SHORTCUTS_BUNDLE, [...NOTES_BUNDLE, ...NOTE_REVIEW, SHARED_REVIEW, "os/notes/book.mjs"], [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js", ...FILES_BUNDLE],
@@ -316,7 +378,7 @@ const CHAT_REOPEN = [
   ["os/chat-topics.js"],
   ["os/topics-data.js", "os/chat-topics.js", "yw-hans.js"]
 ];
-const LAZY_REOPEN = [...CHAT_REOPEN, RENDER_2D, RENDER_3D, [WEATHER_CORE], WEATHER_CODE];
+const LAZY_REOPEN = [...CHAT_REOPEN, ...GAME_3D, ["os/play/art.mjs"], RENDER_2D, RENDER_3D, [WEATHER_CORE], WEATHER_CODE];
 const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"];
 const SHELL_LIST = [
   "os/topics-data.js",
@@ -369,7 +431,7 @@ const SHELL_LIST = [
   ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS,
   ...CASE_BUNDLE, SHARED_ROOM, SHARED_REVIEW,
   ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...VOYAGE_3D, ...COAST_3D, ...COAST_TEAM,
-  ...WIDGET_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
+  ...MOBILE_PATHS, ...WIDGET_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
   ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...SCHEDULE_BUNDLE, ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
@@ -389,6 +451,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
   // The cloud save picker imports this helper before any optional app opens.
   if (path === "os/shared/markup.mjs") return true;
+  if (MOBILE_PATHS.has(path)) return false;
   if (OST_BUNDLE.includes(path) || SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
   if (STUDIO_PATH.includes(path) || RENDER_2D.includes(path) || RENDER_3D.includes(path)) return false;
   if (FLOW_BUNDLE.includes(path)) return false;
@@ -439,7 +502,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-22-chat-themes";
+const STARTUP_VERSION = "2026-12-22-v1656-mobile-themes";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -1227,7 +1290,7 @@ async function pairedAsset(key) {
 }
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
-const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,SCHEDULE_BUNDLE,LIFE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
+const retryDocuments=new Set([...MOBILE_BUNDLES, ANGEL_BUNDLE,WORKSPACE_BUNDLE,SCHEDULE_BUNDLE,LIFE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
   ACADEMY_BUNDLE,CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,VOYAGE_3D,COAST_3D,COAST_TEAM,FLOW_BUNDLE,WIDGET_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();

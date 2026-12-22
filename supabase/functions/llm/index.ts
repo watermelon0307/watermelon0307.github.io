@@ -120,7 +120,7 @@
 //   ── ANGEL TALK 玩家論壇（要先執行 20261229_warmth_forum.sql）
 //   GET  /llm/forum/list?board=daily|chars|help|create&kind=player|character&sort=new|hot&q=&offset=&limit=&mine=1   貼文清單（不用登入；有登入會標 mine、liked）
 //   GET  /llm/forum/post?id=           一篇貼文（完整內文、原圖）＋留言（不用登入）
-//   POST /llm/forum/post               { board, title, body, image, thumb, anon, kind: player|character, char_name, author_name } 發文（要登入）
+//   POST /llm/forum/post               { board, title, body, image, thumb, anon, kind: player|character, char_name, author_name } 發文（支援訪客）
 //   POST /llm/forum/comment            { post, body, anon, kind, char_name, author_name } 留言；POST /llm/forum/like { post, on }；POST /llm/forum/report { post, comment, kind, reason }
 //   POST /llm/forum/delete             { post } 或 { comment } 刪自己的（或自己貼文底下的留言）；GET /llm/forum/inbox 別人在我貼文底下的留言、我的數字
 //   POST /llm/forum/purge-char         { char_name } 刪掉角色時用：自己用這個角色名字發的貼文和留言全部刪除（遷移 20270102）
@@ -1082,7 +1082,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   const allowed = (o: string) => originOk(o, siteList(get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
   function cors(req: Request) {
     const o = req.headers.get("origin") || "";
-    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-admin-name, x-warmth-device, x-warmth-voice-id", "Access-Control-Expose-Headers": "x-should-retry, x-warmth-fallback, x-warmth-voice-coins, x-warmth-voice-rc, x-warmth-voice-id, x-warmth-voice-left, x-warmth-voice-error, x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle, x-warmth-flow", "Access-Control-Max-Age": "86400" };
+    const h: Record<string, string> = { "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-admin-token, x-admin-name, x-warmth-device, x-warmth-forum-guest, x-warmth-voice-id", "Access-Control-Expose-Headers": "x-should-retry, x-warmth-fallback, x-warmth-voice-coins, x-warmth-voice-rc, x-warmth-voice-id, x-warmth-voice-left, x-warmth-voice-error, x-warmth-used, x-warmth-limit, x-warmth-cat, x-warmth-cost, x-warmth-len, x-warmth-rc, x-warmth-coins, x-warmth-src, x-warmth-pack, x-warmth-settle, x-warmth-flow", "Access-Control-Max-Age": "86400" };
     if (allowed(o)) h["Access-Control-Allow-Origin"] = o;
     return h;
   }
@@ -2012,7 +2012,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     }
     if (kind === "bundle") {
       const bd = BUNDLES[sku];
-      if (!bd) return { error: "沒有這個禮包", status: 400 };
+      if (!Object.hasOwn(BUNDLES, sku)) return { error: "沒有這個禮包", status: 400 };
       const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent("bundle-" + sku) + "&select=sku");
       if (own && own.length) return { error: bd.title + "每個帳號只能買一次，你已經買過了", status: 409 };
       return { amount: bd.price, title: bd.title };
@@ -2025,7 +2025,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     if (kind === "item") {
       if (isChatTheme(sku)) return { error: CHAT_FREE_MSG, status: 410 };
       const it = ITEM[sku];
-      if (!it) return { error: "沒有這個商品", status: 400 };
+      if (!Object.hasOwn(ITEM, sku)) return { error: "沒有這個商品", status: 400 };
       const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
       if (own && own.length) return { error: "你已經擁有這個素材了", status: 409 };
       return { amount: it.price, title: it.name };
@@ -2091,6 +2091,14 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       return r && r.ok === false && (r.why === "device" || r.why === "network") ? r.why : "";
     } catch (e: any) { if (e && e.http === 404) return ""; throw e; }
   }
+  class LimitsUnavailable extends Error {}
+  async function limitedRpc(fn: string, args: unknown) {
+    try { return await rpc(fn, args); }
+    catch (e: any) {
+      if (e?.http === 404) throw new LimitsUnavailable();
+      throw e;
+    }
+  }
   async function order(req: Request, who: { uid: string }) {
     const b = await req.json().catch(() => ({}));
     const kind = String(b.kind || ""), sku = String(b.sku || ""), mobile = b.mobile === true;
@@ -2108,8 +2116,17 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const block = await capBlock(who.uid, pr.amount);
     if (block) return json(req, 403, { error: block + "。可以到「餘溫商城 → 充值 → 消費上限」查看。", cap: true });
     const method = ch.startsWith("tip_") ? "tip" : ch;
-    const rows = await db("warmth_orders", { method: "POST", body: JSON.stringify({ code: genCode(), user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method, channel: ch }) });
-    const o = rows && rows[0];
+    const code = genCode();
+    let o;
+    if (kind === "bundle" || kind === "item") {
+      o = await limitedRpc("warmth_limited_order", {
+        p_user: who.uid, p_code: code, p_kind: kind, p_sku: sku, p_title: pr.title,
+        p_price: pr.amount, p_method: method, p_channel: ch,
+      });
+    } else {
+      const rows = await db("warmth_orders", { method: "POST", body: JSON.stringify({ code, user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method, channel: ch }) });
+      o = rows && rows[0];
+    }
     const pay: Record<string, unknown> = { channel: ch, note: info.note };
     try {
       if (ch === "stripe") pay.url = await stripeCheckout({ code: o.code, title: pr.title, amount: pr.amount });
@@ -2118,7 +2135,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       else if (ch.startsWith("tip_")) { pay.tip = ch.slice(4); pay.name = info.tipName; if (ch === "tip_wechat" && !info.tipWechatImg && tipCodesOn()) pay.code = tipWxCode(); }
     } catch (e: any) {
       console.error("[llm] 付款頁面：", ch, Number(e?.http) || 0);
-      await db("warmth_orders?code=eq." + o.code, { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: "付款頁面建立失敗" }) }).catch(() => null);
+      await db("warmth_orders?code=eq." + encodeURIComponent(o.code) + "&status=eq.pending", { method: "PATCH", body: JSON.stringify({ status: "cancelled", note: "付款頁面建立失敗" }) }).catch(() => null);
       return json(req, 502, { error: "付款頁面沒有建立成功，請稍後再試，或換一種付款方式" });
     }
     return json(req, 200, { order: { code: o.code, kind, sku, title: pr.title, amount: pr.amount, status: "pending", channel: ch, created_at: o.created_at }, pay });
@@ -2145,7 +2162,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const rows = await db("warmth_orders?code=eq." + encodeURIComponent(String(b.code || "")) + "&user_id=eq." + who.uid + "&select=code,status,channel,amount_cny");
     const o = rows && rows[0];
     if (!o) return json(req, 404, { error: "找不到這筆訂單" });
-    if (o.status === "paid") return json(req, 200, { status: "paid" });
+    if (o.status === "paid" || o.status === "review") return json(req, 200, { status: o.status });
     let q: { paid: boolean; amount?: number; ref?: string; currency?: string; scanned?: boolean; payer?: string } = { paid: false };
     try {
       if (o.channel === "alipay" && aliOn()) q = await alipayQuery(o.code);
@@ -2153,6 +2170,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     } catch (e: any) { console.error("[llm] 查詢付款：", Number(e?.http) || 0); }
     if (q.paid) {
       const r = await gatewayPaid(o.code, Number(q.amount), (o.channel === "wechat" ? "wechat " : "alipay ") + (q.ref || "query"), q.currency, q.payer);
+      if (r === "review") return json(req, 200, { status: "review" });
       if (r === "ok" || r === "already") return json(req, 200, { status: "paid" });
     }
     return json(req, 200, { status: o.status, scanned: !!q.scanned });   // scanned：已經掃了碼、正在手機上付款
@@ -2305,9 +2323,13 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     if ("error" in pr) return json(req, pr.status, { error: pr.error });
     const cost = pr.amount * RATE, code = genCode();
     const C = await capsOf(who.uid);
-    const r = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: cost, p_kind: "spend", p_ref: code, p_note: pr.title, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
+    const r = kind === "item" ? await limitedRpc("warmth_item_spend", {
+      p_user: who.uid, p_sku: sku, p_code: code, p_title: pr.title, p_price: pr.amount, p_cost: cost,
+      p_cap: C.caps.day_rc || null, p_since: dayStartIso(),
+    }) : await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: cost, p_kind: "spend", p_ref: code, p_note: pr.title, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
     if (r && r.cap) return json(req, 402, { error: `超過你設定的每日虹幣上限（${Number(C.caps.day_rc).toLocaleString("en-US")}）`, cap: true, coins: r.coins });
     if (!r || !r.ok) return json(req, 402, { error: `虹幣不夠：要 ${cost.toLocaleString("en-US")}，你有 ${Number(r && r.coins || 0).toLocaleString("en-US")}`, coins: r && r.coins || 0, need: cost });
+    if (kind === "item") return json(req, 200, { ok: true, code, title: pr.title, coins: r.coins });
     try {
       await grant(who.uid, kind, sku);
     } catch (e: any) {
@@ -2322,14 +2344,24 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     return json(req, 410, { error: CHAT_FREE_MSG, code: "themes_free" });
   }
   async function orders(req: Request, who: { uid: string }) {
-    const list = await db("warmth_orders?user_id=eq." + who.uid + "&select=code,kind,sku,title,amount_cny,status,method,channel,note,created_at,paid_at&order=created_at.desc&limit=30");
+    const base = "warmth_orders?user_id=eq." + who.uid + "&select=code,kind,sku,title,amount_cny,status,method,channel,note,created_at,paid_at&order=created_at.desc";
+    const [recent, active] = await Promise.all([db(base + "&limit=30"), db(base + "&kind=in.(item,bundle)&status=in.(pending,review)")]);
+    const list = [...recent, ...active.filter((o: any) => !recent.some((x: any) => x.code === o.code))];
     const items = await db("warmth_entitlements?user_id=eq." + who.uid + "&select=sku,created_at");
     return json(req, 200, { orders: list || [], items: items || [], ...(await balanceOf(who.uid)), online: stripeOn() || aliOn() || wxOn(), pay: get("WARMTH_PAY_NOTE") || "" });
   }
 
   // ---------- 開通（管理員確認收款、Stripe 付款成功都走這裡） ----------
-  // 先把訂單從 pending 改成 paid（只有一個請求改得成功），再開通；開通失敗就改回 pending
-  async function fulfillOrder(code: string, note: string, force = false, payer?: string) {
+  async function fulfillOrder(code: string, note: string, force = false, payer?: string, kind?: string) {
+    // 限購商品由資料庫一次完成核銷及發放，避免付款後只寫入禮包標記。
+    if (!kind) kind = (await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=kind"))?.[0]?.kind;
+    if (!kind) return { ok: false, missing: true };
+    if (kind === "bundle" || kind === "item") {
+      return await limitedRpc("warmth_limited_fulfill", {
+        p_code: code, p_force: force, p_note: note, p_bundles: BUNDLES,
+        p_payer_key: payer && /:.+/.test(payer) ? await mac("payer:" + payer) : null,
+      });
+    }
     // force：付款平台（支付寶、微信、Stripe）確認收到錢了：訂單就算被取消，也要開通
     const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + (force ? "&status=neq.paid" : "&status=in.(pending,review)"), { method: "PATCH", body: JSON.stringify({ status: "paid", paid_at: new Date().toISOString(), note: note ? note.slice(0, 200) : null }) });
     const o = rows && rows[0];
@@ -2491,12 +2523,12 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   }
   // 付款平台說收到錢了：金額、幣別都對得上才開通
   async function gatewayPaid(code: string, paidCny: number, note: string, currency?: string, payer?: string) {
-    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status");
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status,kind");
     const o = rows && rows[0];
     if (!o) { console.error("[llm] 付款通知：找不到訂單"); return "missing"; }
     if ((currency && String(currency).toUpperCase() !== "CNY") || !(Math.abs(Number(o.amount_cny) - paidCny) < 0.005)) { console.error("[llm] 付款通知：金額對不上"); return "mismatch"; }
-    const r = await fulfillOrder(code, note, true, payer);
-    return r.ok ? "ok" : r.already ? "already" : "missing";
+    const r = await fulfillOrder(code, note, true, payer, o.kind);
+    return r.ok ? "ok" : r.already ? "already" : r.duplicate ? "review" : "missing";
   }
 
   // ---------- 打賞收款碼、通知營運方 ----------
@@ -2629,7 +2661,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   }
 
   // ---------- ANGEL TALK 玩家論壇（要先執行 20261229_warmth_forum.sql）----------
-  // 讀（清單、一篇）不用登入；發文、留言、按讚、檢舉、刪除、訊息要登入。資料庫函式只給 service role，這裡驗過登入才把帳號帶進去。
+  // 訪客可以發文、留言和管理自己的發言。按讚、檢舉、訊息仍要登入。
   // 內容規則：這裡先用 forumCheck() 擋一次、講清楚；資料庫的觸發器是最後一道（同一份規則），頻率限制也在資料庫。
   async function forumDb(req: Request, run: () => Promise<unknown>) {
     try { return json(req, 200, await run()); } catch (e) {
@@ -2639,7 +2671,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
         return json(req, st, { error: hit[2].trim(), code: "FORUM_" + k });
       }
       if (/warmth_forum_posts_img_ck/.test(m)) return json(req, 400, { error: "圖片格式不對或太大", code: "FORUM_IMAGE" });
-      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "玩家論壇還沒開通：要先套用 20261229_warmth_forum.sql（後端部署 → apply），再重新部署 llm", code: "not_ready" });
+      if ((e as any).http === 404 || /PGRST202|PGRST205|42883|42P01|Could not find the function/.test(m)) return json(req, 503, { error: "玩家論壇尚未更新完成。請先套用 20261229_warmth_forum.sql 和 20270303_warmth_forum_guests.sql，再重新部署 llm", code: "not_ready" });
       throw e;
     }
   }
@@ -2659,27 +2691,43 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const kind = b.kind === "character" ? "character" : "player", char = kind === "character" ? str(b.char_name, 24) : "";
     return { kind, char, anon: !!b.anon, name: b.anon ? "" : str(b.author_name, 24) };
   }
+  // 訪客代碼只用在論壇。拒絕把失效的會員憑證悄悄降為訪客發言。
+  async function forumGuest(req: Request) {
+    const key = req.headers.get("x-warmth-forum-guest") || "";
+    if (req.headers.has("authorization") || !/^[a-f0-9]{64}$/.test(key) || !service()) return null;
+    const id = await mac("forum-guest:" + key);
+    return { uid: id.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-"), guest: true };
+  }
   async function forumRead(req: Request, path: string) {
     const u = new URL(req.url), me = await userOf(req).catch(() => null);
+    const reader = me || await forumGuest(req);
     if (path === "/forum/list") {
       const board = u.searchParams.get("board") || "", kind = u.searchParams.get("kind") || "", sort = u.searchParams.get("sort") === "hot" ? "hot" : "new";
       const mine = u.searchParams.get("mine") === "1";
-      if (mine && !me) return json(req, 401, { error: "要先登入餘溫帳號", code: "FORUM_AUTH" });
+      if (mine && !reader) return json(req, 401, { error: "要先登入餘溫帳號", code: "FORUM_AUTH" });
       return await forumDb(req, () => rpc("warmth_forum_list", {
-        p_user: me ? me.uid : null, p_board: FORUM_BOARDS.includes(board) ? board : "", p_kind: kind === "player" || kind === "character" ? kind : "", p_sort: sort,
+        p_user: reader?.uid || null, p_board: FORUM_BOARDS.includes(board) ? board : "", p_kind: kind === "player" || kind === "character" ? kind : "", p_sort: sort,
         p_q: (u.searchParams.get("q") || "").replace(/[%_\\]/g, "").trim().slice(0, 40), p_mine: mine,
         p_offset: Math.max(0, Math.min(intOf(u.searchParams.get("offset")), 2000)), p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 20, 50)),
       }).then((list) => ({ list, signedIn: !!me })));
     }
     const id = idOf(u.searchParams.get("id"));
     if (!id) return json(req, 400, { error: "缺少貼文編號" });
-    return await forumDb(req, () => rpc("warmth_forum_get", { p_user: me ? me.uid : null, p_id: id }).then((r) => r || Promise.reject(new Error("FORUM_GONE: 這篇貼文已經不在了（可能被刪掉或隱藏）"))));
+    return await forumDb(req, () => rpc("warmth_forum_get", { p_user: reader?.uid || null, p_id: id }).then((r) => r || Promise.reject(new Error("FORUM_GONE: 這篇貼文已經不在了（可能被刪掉或隱藏）"))));
   }
-  async function forumWrite(req: Request, path: string, who: { uid: string }) {
+  async function forumWrite(req: Request, path: string, who: { uid: string; guest?: boolean }) {
     if (path === "/forum/inbox" && req.method === "GET") return await forumDb(req, () => rpc("warmth_forum_inbox", { p_user: who.uid, p_limit: 50 }));
     if (req.method !== "POST") return json(req, 405, { error: "不支援" });
     if (forumBurst(who.uid)) return json(req, 429, { error: "太頻繁了，等一下再試", code: "FORUM_RATE" });
     const b = await req.json().catch(() => ({})) || {};
+    const guestWrite = (post: number | null, body: string, board = "", title = "", image = null, thumb = null) => forumDb(req, async () => {
+      const ip = clientIp(req), w = who4forum(b);
+      return await rpc("warmth_forum_guest_write", {
+        p_guest: who.uid, p_network: ip ? await mac("forum-net:" + ipKey(ip)) : null,
+        p_post: post, p_anon: w.anon, p_kind: w.kind, p_char_name: w.char,
+        p_board: board, p_title: title, p_body: body, p_image: image, p_thumb: thumb,
+      });
+    });
     if (path === "/forum/post") {
       const w = who4forum(b), title = str(b.title, 60), body = str(b.body, 3000), board = FORUM_BOARDS.includes(b.board) ? b.board : "";
       if (!board) return json(req, 400, { error: "選一個版塊", code: "FORUM_BOARD" });
@@ -2690,6 +2738,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const image = b.image == null || b.image === "" ? null : b.image, thumb = b.thumb == null || b.thumb === "" ? null : b.thumb;
       if (image !== null && !okImg(image, 450_000)) return json(req, 400, { error: "圖片格式不對或太大（壓縮後要小於 300KB）", code: "FORUM_IMAGE" });
       if (thumb !== null && (!image || !okImg(thumb, 80_000))) return json(req, 400, { error: "縮圖格式不對", code: "FORUM_IMAGE" });
+      if (who.guest) return await guestWrite(null, body, board, title, image, thumb);
       return await forumDb(req, () => rpc("warmth_forum_post", { p_user: who.uid, p_author_name: w.name, p_anon: w.anon, p_kind: w.kind, p_char_name: w.char, p_board: board, p_title: title, p_body: body, p_image: image, p_thumb: thumb }));
     }
     if (path === "/forum/comment") {
@@ -2700,6 +2749,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const bad = forumCheck([body, w.name, w.char].join(" "));
       if (bad) return json(req, 400, { error: FORUM_MSG[bad], code: "FORUM_TEXT", why: bad });
       if (forumNeedsReview(body)) return json(req, 400, { error: "留言不能放連結或聯絡方式", code: "FORUM_LINK" });
+      if (who.guest) return await guestWrite(post, body);
       return await forumDb(req, () => rpc("warmth_forum_comment", { p_user: who.uid, p_post: post, p_author_name: w.name, p_anon: w.anon, p_kind: w.kind, p_char_name: w.char, p_body: body }));
     }
     if (path === "/forum/purge-char") {
@@ -3284,6 +3334,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     if (path === "/admin/fulfill") {
       const r = await fulfillOrder(String(b.code || ""), b.note ? String(b.note) : "營運方確認收款");
       if (r.missing) return json(req, 404, { error: "找不到這筆訂單" });
+      if (r.duplicate) return json(req, 409, { error: "已達限購上限，請核對是否需要退款" });
       if (!r.ok) return r.already ? json(req, 200, { ok: true, already: true }) : json(req, 409, { error: "這筆訂單已經取消了，不能開通；請使用者重新下單，或用「送禮」直接送" });
       return json(req, 200, { ok: true, order: r.order.code, title: r.order.title });
     }
@@ -3364,7 +3415,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const ss = ev.data && ev.data.object || {};
     if (ss.payment_status !== "paid") return json(req, 200, { received: true, waiting: true });   // 非同步付款：等 async_payment_succeeded
     const code = String(ss.metadata && ss.metadata.code || ss.client_reference_id || "");
-    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status");
+    const rows = await db("warmth_orders?code=eq." + encodeURIComponent(code) + "&select=amount_cny,status,kind");
     const o = rows && rows[0];
     if (!o) { console.error("[llm] stripe: 找不到訂單"); return json(req, 200, { received: true, missing: true }); }
     const cur = (get("STRIPE_CURRENCY") || "cny").toLowerCase(), rate = cur === "cny" ? 1 : Number(get("STRIPE_RATE")) || 1;
@@ -3372,7 +3423,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       console.error("[llm] stripe: 金額對不上");
       return json(req, 200, { received: true, mismatch: true });
     }
-    const r = await fulfillOrder(code, "stripe " + String(ss.id || ""), true);
+    const r = await fulfillOrder(code, "stripe " + String(ss.id || ""), true, undefined, o.kind);
     return json(req, 200, { received: true, ...r, order: undefined });
   }
 
@@ -3392,14 +3443,6 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const p = PACK[sku]; if (!p) throw new Error("沒有這個充值方案");
       const first = ref ? await firstOf(uid, sku, ref) : false, bonus = first ? p.coins : p.bonus;
       await rpc("warmth_coins_add", { p_user: uid, p_amount: p.coins, p_bonus: bonus, p_kind: "topup", p_ref: ref || null, p_note: "充值 ¥" + p.cny + (first ? "（首充雙倍）" : p.pct ? `（加贈 ${p.pct}%）` : "") });
-      return;
-    }
-    if (kind === "bundle") {
-      const bd = BUNDLES[sku]; if (!bd) throw new Error("沒有這個禮包");
-      const mark = await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: "bundle-" + sku, source: "order" }) });
-      if (!mark || !mark.length) return;                                // 已經開通過（重送）：不重複給
-      if (bd.coins) await rpc("warmth_coins_add", { p_user: uid, p_amount: bd.coins, p_bonus: 0, p_kind: "topup", p_ref: ref || "bundle-" + sku, p_note: bd.title });
-      for (const x of bd.items) await db("warmth_entitlements", { method: "POST", headers: { Prefer: "resolution=ignore-duplicates,return=representation" }, body: JSON.stringify({ user_id: uid, sku: x, source: "bundle" }) });
       return;
     }
     if (kind === "space") {
@@ -3631,6 +3674,10 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       }
 
       const who = await userOf(req);
+      if (!who && req.method === "POST" && ["/forum/post", "/forum/comment", "/forum/delete"].includes(path)) {
+        const guest = await forumGuest(req);
+        if (guest) return await forumWrite(req, path, guest);
+      }
       if (!who && path.startsWith("/forum/")) return json(req, 401, { error: "要先登入餘溫帳號（設定 → 帳號與身分）", code: "FORUM_AUTH" });
       if (!who && path.startsWith("/market/")) return json(req, 401, { error: "要先登入餘溫帳號（設定 → 帳號與身分）", code: "MARKET_AUTH" });
       if (!who) return oaiErr(req, 401, "auth", "要先登入餘溫，才能用餘溫官方的對話服務");
@@ -3667,6 +3714,9 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (path.startsWith("/market/")) return await marketWrite(req, path, who);
       return json(req, 404, { error: "沒有這個路徑" });
     } catch (e: any) {
+      if (e instanceof LimitsUnavailable) return json(req, 503, { code: "limits_unavailable", error: "暫時無法確認限購資格，請稍後再試" });
+      if (e?.message?.includes("LIMIT_OWNED")) return json(req, 409, { code: "LIMIT_OWNED", error: "每個帳號限購一次，你已經擁有這個商品" });
+      if (e?.message?.includes("LIMIT_PENDING")) return json(req, 409, { code: "LIMIT_PENDING", error: "已有待付款或確認中的訂單，請到「我的」查看，請勿重複付款" });
       if (e instanceof RightsUnavailable) return oaiErr(req,503,"rights_unavailable","暫時無法確認會員權益，請稍後重新整理");
       if (e instanceof CapsUnavailable) return oaiErr(req,503,"caps_unavailable","無法確認消費上限，請稍後再試");
       if (e instanceof AuthServiceUnavailable) return oaiErr(req, 503, "auth_unavailable", "登入服務暫時無法驗證帳號，請稍後再試");

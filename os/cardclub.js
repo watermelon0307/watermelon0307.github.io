@@ -288,8 +288,7 @@
   }
 
   // ───────── 規則 ─────────
-  function rulesHtml() {
-    var fx = [
+  var EFFECTS = [
       ['rev', '時序逆流 TIME REVERSE', '立即反轉出牌方向。雙人對局改為自己再次行動。'],
       ['seal', '靜默結界 SILENT SEAL', '下一位玩家失去本輪出牌機會。'],
       ['mirror', '鏡面折射 MIRROR REFLECTION', '複製上一張可複製的功能牌效果；不能複製鏡面折射或萬象牌。'],
@@ -298,6 +297,8 @@
       ['rift', '虹色裂隙 CHROMATIC RIFT', '無色萬象牌：無視當前顏色，重新指定場上顏色。'],
       ['echo', '虹色共鳴 RAINBOW RESONANCE', '無色萬象牌：指定顏色後，所有人各選一張手牌，按目前方向同時傳給下一位。']
     ];
+  function rulesHtml() {
+    var fx = EFFECTS;
     var fac = [['crimson', '火焰・激情・進攻・混亂'], ['azure', '時間・理性・秩序・控制'], ['verdant', '自然・循環・生命・交換'], ['amber', '光芒・命運・變化・幸運']];
     return '<div class="cc-scroll">' + topbar('規則與卡牌', 'C01 虹色失序') +
       '<section class="cc-panel prose"><h3>世界觀</h3><p>在名為「虹界」的異次元世界中，所有事物皆由四種原初色彩構成。維持世界運轉的虹色稜鏡突然破碎，色彩、時間與空間陷入混亂。你是「色彩操縱者」，用手中的色彩碎片重新編織世界秩序，干擾對手，爭奪虹界的掌控權。</p></section>' +
@@ -401,8 +402,15 @@
   // ═════════════════════════ 對局 ═════════════════════════
   function startRun(room, resume) {
     var spectate = room.mode === 'watch';
-    var run = { room: room, spectate: spectate, human: spectate ? -1 : 0, timers: [], log: [], sel: null, mode: null, picks: null, t0: Date.now(), speed: 1, paused: false, aiBusy: false, callT: {}, catchT: {}, turnT: 0, turnEnd: 0, chat: [], ended: false, hint: null, maxHand: 0 };
-    if (resume) { run.s = resume.s; run.seats = resume.seats; run.log = resume.log || []; run.t0 = Date.now() - (resume.elapsed || 0); }
+    var run = { room: room, spectate: spectate, human: spectate ? -1 : 0, timers: [], log: [], sel: null, mode: null, picks: null, t0: Date.now(), speed: 1, paused: false, aiBusy: false, callT: {}, callEnd: {}, catchT: {}, turnT: 0, turnEnd: 0, chat: [], ended: false, hint: null, maxHand: 0 };
+    if (S.run) endRun();
+    if (resume) {
+      run.s = resume.s; run.seats = resume.seats; run.log = resume.log || []; run.t0 = Date.now() - (resume.elapsed || 0);
+      if (resume.remaining > 0 && room.timer) {
+        run.turnFor = (run.s.phase === 'pass' ? 'p' : 't') + run.s.turnNo;
+        run.turnEnd = Date.now() + Math.min(resume.remaining, room.timer * 1000);
+      }
+    }
     else {
       run.seats = seatsFor(room);
       var rules = { hand: room.hand, resonance: room.resonance, resN: room.resN, call: room.call, swap: room.swap, chaos: room.chaos, teams: room.mode === 'team' };
@@ -416,16 +424,17 @@
     if (!resume) {
       SFX.play('shuffle'); logLine('新的一局：' + modeName(room.mode) + '，' + run.seats.length + ' 人。起始牌 ' + E.label(E.view(run.s, -1).top) + '。');
       dealIn();
-      run.seats.forEach(function (p, i) { if (p.kind !== 'me' && Math.random() < 0.4) setTimeout(function () { bubble(i, LINES.line(p.persona, 'start')); }, 600 + i * 260); });
-      setTimeout(function () { logLine(whoName(run.s.turn) + '先出牌。'); schedule(); }, REDUCE ? 200 : 1100);
-    } else { logLine('回到牌桌，繼續上一局。'); schedule(); }
-    save();
+      run.seats.forEach(function (p, i) { if (p.kind !== 'me' && Math.random() < 0.4) later(function () { bubble(i, LINES.line(p.persona, 'start')); }, 600 + i * 260); });
+      later(function () { logLine(whoName(run.s.turn) + '先出牌。'); schedule(); }, REDUCE ? 200 : 1100);
+    } else { logLine('回到牌桌，繼續上一局。'); restoreCalls(run, resume.callLeft); schedule(); }
+    if (!visible) pause(true);
+    saveNow();
   }
   function modeName(m) { return (MODES.filter(function (x) { return x[0] === m; })[0] || MODES[0])[1]; }
   function whoName(i) { var r = S.run; if (!r || i == null || i < 0 || !r.seats[i]) return ''; return i === r.human ? '你' : r.seats[i].name; }
   function endRun() {
     var r = S.run; if (!r) return;
-    r.ended = true; clearAll(r); stopSay();
+    r.ended = true; root.classList.remove('calldim'); clearAll(r); clearTimeout(saveT); endDrag(null, true); stopSay();
     if (window.ChromaCall && window.ChromaCall.cancel) try { window.ChromaCall.cancel(); } catch (e) { /* 略過 */ }
     S.run = null;
   }
@@ -437,20 +446,24 @@
   }
   function later(fn, ms) { var r = S.run; if (!r) return 0; var t = setTimeout(function () { var i = r.timers.indexOf(t); if (i >= 0) r.timers.splice(i, 1); if (S.run === r && !r.ended) fn(); }, ms); r.timers.push(t); return t; }
   var saveT = 0;
+  function saveNow() {
+    var r = S.run; if (!r || r.spectate || r.ended || r.s.winner >= 0) return;
+    var at = Date.now(), left = r.paused ? r.pauseLeft : r.turnEnd ? r.turnEnd - at : 0;
+    var saved = ls('warmth.cardclub.live', { s: r.s, seats: r.seats, room: r.room, log: r.log.slice(-120),
+      elapsed: (r.pausedAt || at) - r.t0, remaining: Math.max(0, left), callLeft: remainingCalls(r), at: at });
+    if (!saved && !r.saveError) toast('無法儲存進度，請確認裝置有可用空間', 4000);
+    r.saveError = !saved;
+  }
   function save() {
     clearTimeout(saveT);
-    saveT = setTimeout(function () {
-      var r = S.run; if (!r || r.ended) return;
-      if (r.s.winner >= 0) { ls('warmth.cardclub.live', null); return; }
-      ls('warmth.cardclub.live', { s: r.s, seats: r.seats, room: r.room, log: r.log.slice(-120), elapsed: Date.now() - r.t0, at: Date.now() });
-    }, 300);
+    saveT = setTimeout(saveNow, 300);
   }
 
   function tableShell() {
     var r = S.run;
-    return '<div class="cc-table">' +
+    return '<div class="cc-table' + (r.spectate ? ' spec' : '') + '">' +
       '<header class="cc-top tbl"><button type="button" class="cc-ib" data-a="leave" aria-label="離開">' + ic('back') + '</button><div class="cc-tt"><b>虹色失序</b><small>' + modeName(r.room.mode) + '・' + r.seats.length + ' 人</small></div>' +
-      (r.spectate ? '<button type="button" class="cc-ib txt" data-a="speed">1×</button>' : '') +
+      (r.spectate ? '<button type="button" class="cc-ib txt" data-a="speed">1×</button>' : '<button type="button" class="cc-ib txt cc-spread" data-a="spread" aria-controls="cchand">攤開</button>') +
       '<button type="button" class="cc-ib" data-a="log" aria-label="出牌紀錄與聊天">' + ic('log') + '</button><button type="button" class="cc-ib" data-a="settings" aria-label="設定">' + ic('gear') + '</button></header>' +
       '<div class="cc-arena"><div class="cc-felt" aria-hidden="true"><i class="cc-aura"></i><i class="cc-ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" /><path d="M50 4l4 -3M50 4l4 3M96 50l3 4M96 50l-3 4M50 96l-4 3M50 96l-4 -3M4 50l-3 -4M4 50l3 -4" /></svg></i></div>' +
       '<div class="cc-seats" id="ccseats"></div>' +
@@ -526,14 +539,54 @@
     else if (s.turn === r.human) {
       cls = 'me';
       txt = s.phase === 'extra' ? (s.extraSrc === 'res' ? '共鳴連擊：可以再出一張' : '雙重幻彩：可以再出一張符合的牌') : s.phase === 'drawn' ? '抽到能出的牌：要打出嗎？' : s.resRight === r.human && !s.comboArm ? '你拿到共鳴權：連擊或轉色' : s.comboArm ? '共鳴連擊：出完這張可以再出一張' : '輪到你了';
+      if (s.phase === 'play' && SET.hints && !s.comboArm && s.resRight !== r.human) {
+        var count = E.legal(s, r.human).filter(function (a) { return a.t === 'play'; }).length;
+        txt = count ? '輪到你了・可出 ' + count + ' 張' : '沒有能接的牌，請抽一張';
+      }
       if (r.turnEnd) txt += '・剩餘 <b data-tl>' + Math.max(0, Math.ceil((r.turnEnd - Date.now()) / 1000)) + '</b> 秒';
     } else txt = whoName(s.turn) + (r.aiBusy ? ' 思考中…' : '');
     el.className = 'cc-status ' + cls; el.innerHTML = txt;
+  }
+  function selectedCard(r) {
+    return r.human >= 0 && r.s.players[r.human].hand.find(function (c) { return c.id === r.sel; });
+  }
+  function cardAction(r, card) {
+    var s = r.s, me = r.human;
+    var a = E.legal(s, me).find(function (a) { return (a.t === 'play' || a.t === 'pick') && a.id === card.id; });
+    var tip;
+    if (!a) {
+      if (s.phase === 'pass') tip = '等待其他人傳牌';
+      else if (s.turn !== me) tip = '等候你的回合';
+      else if (s.phase === 'drawn') tip = '只能出剛抽到的牌';
+      else tip = '需同色或相同符號';
+    } else if (a.t === 'pick') tip = '傳給' + whoName(E.next(s, me, 1));
+    else if (a.wild) tip = '下一步選顏色';
+    else if (a.target) tip = '下一步選對手';
+    else tip = card.k === 'num' ? '可以接牌' : '可出 · 點此看效果';
+    return {title:E.label(card),tip:tip,action:a && (a.t === 'pick' ? 'give' : 'playsel'),
+      cta:a && a.t === 'pick' ? '傳牌' : a && a.wild ? '選顏色' : a && a.target ? '選對手' : '打出'};
+  }
+  function inspectCard(card) {
+    var r = S.run;
+    if (!r || !card || r.mode === 'target') return;
+    var fx = EFFECTS.find(function (item) { return item[0] === card.k; });
+    var text = fx ? fx[2] : '打出和桌面相同顏色或相同數字的牌。';
+    var choice = cardAction(r, card);
+    window.WarmthCardHand.inspect(view, r, pause, function (done) {
+      return openSheet('<div class="cc-inspection">' + CARDS.html(card) +
+        '<div><h3>' + esc(choice.title) + '</h3><p>' + esc(text) + '</p><p class="sub">' + esc(choice.tip) +
+        '</p></div></div><div class="cc-sacts"><button type="button" class="cc-btn pri" data-a="x">回到牌桌</button></div>',done);
+    }, closeSheet);
   }
   function renderActs() {
     var r = S.run, s = r.s, me = r.human, el = $('#ccacts'), h = '';
     if (r.spectate || s.winner >= 0) { el.innerHTML = ''; return; }
     var my = s.turn === me && s.phase !== 'pass';
+    var card = selectedCard(r);
+    if (card && !r.mode && !(s.calls[me] && s.calls[me].st === 'open')) {
+      window.WarmthCardHand.selection(el, cardAction(r, card));
+      return;
+    }
     if (r.mode === 'target') h += '<button type="button" class="cc-btn sm" data-a="cancel">取消</button><span class="cc-hintl">點一位對手交換手牌</span>';
     else if (s.phase === 'pass' && s.pass.need[me] && !(me in s.pass.picks)) h += '<button type="button" class="cc-btn pri sm" data-a="give"' + (r.sel ? '' : ' disabled') + '>傳出這張</button>';
     else if (my) {
@@ -565,12 +618,16 @@
     var callOpen = s.winner < 0 && s.calls[me] && s.calls[me].st === 'open';
     el.classList.toggle('call', !!callOpen);
     el.classList.toggle('mine', myTurn);
-    el.innerHTML = hand.map(function (c) { return CARDS.html(c, { cls: 'hc', sel: r.sel === c.id, lift: myTurn && can[c.id] && SET.hints, dim: myTurn && !can[c.id] }); }).join('') +
+    var html = hand.map(function (c) { return CARDS.html(c, { cls: 'hc', sel: r.sel === c.id, lift: myTurn && can[c.id] && SET.hints, dim: myTurn && !can[c.id] }); }).join('') +
       (callOpen ? '<button type="button" class="cc-callbtn" data-a="call"><i class="cc-callring"></i><span>✧ ' + esc(SET.callText) + '</span><small>' + esc(SET.callSub) + '</small></button>' : '');
-    layoutHand();
+    window.WarmthCardHand.render(el, $('[data-a=spread]'), html, {
+      spread: SET.spread, locked: callOpen, reveal: r.sel, layout: layoutHand,
+      label: function (c) { return c.getAttribute('aria-label') + (myTurn ? (can[c.dataset.id] ? '，可以選擇' : '，不能出') : ''); }
+    });
   }
   function layoutHand() {
     var el = $('#cchand'); if (!el) return;
+    if (el.classList.contains('spread')) return;
     var cards = $$('.hc', el), n = cards.length; if (!n) return;
     var W0 = el.clientWidth || 360, cw = cards[0].offsetWidth || 62;
     var step = n > 1 ? Math.min(cw * (W0 >= 700 ? (n <= 8 ? 0.9 : 0.78) : 0.7), (W0 - cw - 16) / (n - 1)) : 0;
@@ -802,13 +859,27 @@
 
   // ───────── 虹色宣言 ─────────
   var CALL_MS = 3000;
-  function onCallOpen(i) {
-    var r = S.run;
+  function remainingCalls(r) {
+    var left = {}, at = r.pausedAt || Date.now();
+    Object.keys(r.s.calls).forEach(function (k) {
+      if (r.s.calls[k].st === 'open') left[k] = Math.max(1, (r.callEnd[k] || at + CALL_MS) - at);
+    });
+    return left;
+  }
+  function restoreCalls(r, left) {
+    Object.keys(r.s.calls).forEach(function (k) {
+      if (r.s.calls[k].st === 'open') onCallOpen(+k, left && left[k]);
+      else if (r.s.calls[k].st === 'missed') planCatch(+k);
+    });
+  }
+  function onCallOpen(i, left) {
+    var r = S.run, ms = clamp(+left || CALL_MS, 1, CALL_MS);
+    r.callEnd[i] = Date.now() + ms;
     clearTimeout(r.callT[i]);
     if (i === r.human) {
       buzz(18);
       root.classList.add('calldim');
-      r.callT[i] = setTimeout(function () { if (S.run !== r) return; root.classList.remove('calldim'); if (r.s.calls[i] && r.s.calls[i].st === 'open') act(-1, { t: 'lapse', target: i }); }, CALL_MS);
+      r.callT[i] = setTimeout(function () { if (S.run !== r) return; root.classList.remove('calldim'); if (r.s.calls[i] && r.s.calls[i].st === 'open') act(-1, { t: 'lapse', target: i }); }, ms);
       return;
     }
     var plan = AI.callPlan(seatOpts(i));
@@ -816,7 +887,7 @@
       if (S.run !== r || !r.s.calls[i] || r.s.calls[i].st !== 'open') return;
       if (plan.will && plan.delay < CALL_MS) act(i, { t: 'call' });
       else act(-1, { t: 'lapse', target: i });
-    }, plan.will ? Math.min(plan.delay, CALL_MS - 150) : CALL_MS);
+    }, plan.will ? Math.min(plan.delay, ms) : ms);
   }
   function callAnim(i, fail, by) {
     var r = S.run, CC = window.ChromaCall;
@@ -870,7 +941,8 @@
 
   // ───────── 你的操作 ─────────
   function tryPlay(id, fromEl, fromR) {
-    var r = S.run, s = r.s, me = r.human; if (!r || me < 0) return;
+    var r = S.run; if (!r || r.paused || r.human < 0 || r.mode === 'target') return;
+    var s = r.s, me = r.human;
     var card = s.players[me].hand.filter(function (c) { return c.id === id; })[0]; if (!card) return;
     if (s.phase === 'pass') {
       if (!s.pass.need[me] || (me in s.pass.picks)) return;
@@ -897,38 +969,54 @@
   }
 
   // 拖曳出牌：往上拖過手牌區上緣放開就出牌；點一下抬起、再點一下出牌
-  var drag = null;
+  var drag = null, press = 0;
   view.addEventListener('pointerdown', function (e) {
     var c = e.target.closest('.hc'); if (!c || !S.run || S.run.human < 0) return;
+    if (e.button !== 0 || drag || S.run.paused || S.run.mode === 'target') return;
     drag = { el: c, id: c.getAttribute('data-id'), x: e.clientX, y: e.clientY, dx: 0, dy: 0, on: false, pid: e.pointerId };
+    var run = S.run;
+    press = setTimeout(function () {
+      if (!drag || drag.on || S.run !== run || !drag.el.isConnected) return;
+      var held = drag; drag = null;
+      inspectCard(run.s.players[run.human].hand.find(function (x) { return x.id === held.id; }));
+    }, 500);
   });
   view.addEventListener('pointermove', function (e) {
     if (!drag || e.pointerId !== drag.pid) return;
     drag.dx = e.clientX - drag.x; drag.dy = e.clientY - drag.y;
-    if (!drag.on && Math.hypot(drag.dx, drag.dy) > 10) { drag.on = true; drag.el.classList.add('drag'); try { drag.el.setPointerCapture(drag.pid); } catch (er) { /* 略過 */ } }
+    if (!drag.on && Math.hypot(drag.dx, drag.dy) > 10) {
+      clearTimeout(press);
+      if (drag.el.closest('.spread')) { drag = null; return; }
+      drag.on = true; drag.el.classList.add('drag'); try { drag.el.setPointerCapture(drag.pid); } catch (er) { /* 略過 */ } }
     if (drag.on) { drag.el.style.transform = 'translate(' + drag.dx + 'px,' + drag.dy + 'px) rotate(' + (drag.dx / 20) + 'deg) scale(1.08)'; $('#cchand').classList.toggle('aim', drag.dy < -70); }
   });
   function endDrag(e, cancel) {
     if (!drag || (e && e.pointerId !== drag.pid)) return;
+    clearTimeout(press);
     var d = drag; drag = null; $('#cchand') && $('#cchand').classList.remove('aim');
     if (!d.on) return;   // 沒拖動：交給 click
     d.el.classList.remove('drag');
     d.el._noclick = true; setTimeout(function () { d.el._noclick = false; }, 60);
-    if (!cancel && d.dy < -70) { var from = d.el.getBoundingClientRect(); d.el.style.transform = ''; tryPlay(d.id, d.el, from); }
+    if (!cancel && d.el.isConnected && d.dy < -70) { var from = d.el.getBoundingClientRect(); d.el.style.transform = ''; tryPlay(d.id, d.el, from); }
     else d.el.style.transform = '';
   }
   view.addEventListener('pointerup', function (e) { endDrag(e, false); });
   view.addEventListener('pointercancel', function (e) { endDrag(e, true); });
 
+  view.addEventListener('lostpointercapture', function (e) { endDrag(e, true); });
+  view.addEventListener('keydown', function (e) {
+    if (S.run && !S.run.paused) window.WarmthCardHand.keydown(e);
+  });
+
   // ───────── 點擊 ─────────
   view.addEventListener('click', function (e) {
     var c = e.target.closest('.hc');
     if (c && S.run) {
-      if (c._noclick) return;
+      if (c._noclick || S.run.paused || S.run.mode === 'target') return;
       var r = S.run, id = c.getAttribute('data-id');
       if (r.s.phase === 'pass') { tryPlay(id, c); return; }
       if (r.sel === id) tryPlay(id, c);
-      else { r.sel = id; SFX.play('tap'); renderHand(); }
+      else { r.sel = id; SFX.play('tap'); renderHand(); renderActs(); }
       return;
     }
     var b = e.target.closest('[data-a]'); if (!b) return;
@@ -942,7 +1030,11 @@
     if (S.sub.mode === 'custom' || t.getAttribute('data-k') === 'voices') { ROOM[t.getAttribute('data-k')] = t.checked; saveRoom(); }
   });
 
-  function onAction(a, v, b) {
+  function onAction(a, v, b, confirmed) {
+    if (!confirmed && (a === 'quick' || (a === 'start' && S.sub && S.sub.mode !== 'watch'))) {
+      window.WarmthCardHand.confirmNew('cc', ls('warmth.cardclub.live'), openSheet, closeSheet, function () { onAction(a, v, b, true); });
+      return;
+    }
     var r = S.run;
     switch (a) {
       case 'back': if (S.screen === 'lobby') W.back(); else go('lobby'); return;
@@ -951,7 +1043,7 @@
       case 'ach': go('ach'); return;
       case 'records': go('records'); return;
       case 'hist': histSheet(+v); return;
-      case 'quick': ls('warmth.cardclub.live', null); loadChars().then(function () { startRun(presetRoom('classic')); }); return;
+      case 'quick': loadChars().then(function () { startRun(presetRoom('classic')); }); return;
       case 'resume': { var L = ls('warmth.cardclub.live'); if (!L) { draw(); return; } loadChars().then(function () { startRun(L.room || presetRoom('classic'), L); }); return; }
       case 'mode': loadChars().then(function () { S.sub = presetRoom(v); S.screen = 'setup'; draw(); }); return;
       case 'set': if (!S.sub) return; S.sub[b.getAttribute('data-k')] = isNaN(+v) ? v : +v; if (S.sub.mode === 'custom' || b.getAttribute('data-k') === 'diff') { ROOM[b.getAttribute('data-k')] = S.sub[b.getAttribute('data-k')]; saveRoom(); } draw(); return;
@@ -959,7 +1051,7 @@
       case 'seat': seatSheet(+v); return;
       case 'copyroom': copyRoom(); return;
       case 'pasteroom': pasteRoom(); return;
-      case 'start': { var room = Object.assign({}, S.sub); delete room._seats; ls('warmth.cardclub.live', null); startRun(room); return; }
+      case 'start': { var room = Object.assign({}, S.sub); delete room._seats; startRun(room); return; }
       // 牌桌
       case 'leave': leaveSheet(); return;
       case 'log': logSheet(); return;
@@ -969,6 +1061,11 @@
       case 'end': if (r) act(r.human, { t: 'end' }); return;
       case 'combo': if (r) act(r.human, { t: 'combo' }); return;
       case 'tint': if (r) colorSheet('共鳴轉色：重新指定場上顏色', function (c) { act(r.human, { t: 'tint', color: c }); }); return;
+      case 'inspect': if (r) inspectCard(selectedCard(r)); return;
+      case 'deselect': if (r) { r.sel = null; renderHand(); renderActs(); } return;
+      case 'playsel':
+        if (r && selectedCard(r) && !r.paused) tryPlay(r.sel, $('#cchand .sel'));
+        return;
       case 'give': if (r && r.sel) act(r.human, { t: 'pick', id: r.sel }); return;
       case 'call': if (r) { SFX.unlock(); act(r.human, { t: 'call' }); } return;
       case 'catch': if (r) act(r.human, { t: 'catch', target: +v }); return;
@@ -977,6 +1074,11 @@
         if (r && r.mode === 'target' && +v !== r.human && r.pending) { var p = r.pending; r.mode = null; r.pending = null; act(r.human, { t: 'play', id: p.id, color: p.color, target: +v }, p.from); }
         else if (r) seatInfo(+v);
         return;
+      case 'spread':
+        if (!r || r.human < 0) return;
+        SET.spread = !SET.spread; saveSet(); renderHand(); layoutSeats(); renderSeats();
+        if (SET.spread) toast('點選手牌，長按看效果');
+        return;
       case 'sort': SET.sort = SET.sort === 'color' ? 'num' : SET.sort === 'num' ? 'none' : 'color'; saveSet(); toast(SET.sort === 'color' ? '依顏色排序' : SET.sort === 'num' ? '依數字排序' : '不排序（照拿到的順序）'); renderHand(); renderActs(); return;
       case 'hint': showHint(); return;
       case 'emo': toggleEmotes(); return;
@@ -984,10 +1086,11 @@
     }
   }
   function showHint() {
-    var r = S.run, me = r.human; if (!r || r.s.turn !== me) return;
+    var r = S.run; if (!r || r.human < 0 || r.s.turn !== r.human) return;
+    var me = r.human;
     var a = AI.decide(E.view(r.s, me), { persona: 'rational', diff: 4 }, E.legal(r.s, me));
     if (!a) return;
-    if (a.t === 'play') { r.sel = a.id; renderHand(); toast('建議出這張' + (a.color ? '，指定' + ZH[a.color] : '')); }
+    if (a.t === 'play') { r.sel = a.id; renderHand(); renderActs(); toast('建議出「' + E.label(r.s.players[me].hand.find(function (c) { return c.id === a.id; })) + '」' + (a.color ? '，指定' + ZH[a.color] : '')); }
     else toast({ draw: '建議抽一張', pass: '建議留著', end: '建議結束回合', combo: '建議用共鳴連擊', tint: '建議共鳴轉色成' + ZH[a.color] }[a.t] || '');
   }
   function seatInfo(i) {
@@ -1037,7 +1140,7 @@
     if (!r || r.s.winner >= 0) { go('lobby'); return; }
     r.holdPause = true; pause(true);
     openSheet('<h3>離開牌桌？</h3><p class="sub">' + (r.spectate ? '觀戰會直接結束。' : '這局會保存下來，回到大廳可以「繼續上一局」。') + '</p><div class="cc-sacts"><button type="button" class="cc-btn" data-a="stay">繼續玩</button><button type="button" class="cc-btn pri" data-a="go">離開</button></div>', function (a) {
-      if (a === 'go') { if (!r.spectate) { ls('warmth.cardclub.live', { s: r.s, seats: r.seats, room: r.room, log: r.log.slice(-120), elapsed: Date.now() - r.t0, at: Date.now() }); } else ls('warmth.cardclub.live', null); clearTimeout(saveT); endRun(); S.screen = 'lobby'; closeSheet(); draw(); }
+      if (a === 'go') { saveNow(); endRun(); S.screen = 'lobby'; closeSheet(); draw(); }
       else { closeSheet(); r.holdPause = false; pause(false); }
     });
   }
@@ -1065,7 +1168,7 @@
     var H = ls('warmth.cardclub.history') || [];
     H.unshift({ at: Date.now(), mode: modeName(r.room.mode), n: n, win: meWin, place: place, spectate: me < 0, winner: s.rules.teams ? (s.winTeam ? '藍隊' : '紅隊') : whoName(s.winner), turns: s.turnNo, dur: Date.now() - r.t0, log: r.log.slice(-200) });
     ls('warmth.cardclub.history', H.slice(0, 20));
-    ls('warmth.cardclub.live', null);
+    if (!r.spectate) ls('warmth.cardclub.live', null);
     SFX.play(meWin || me < 0 ? 'win' : 'lose');
     if (meWin) buzz(40);
     // 角色台詞
@@ -1114,21 +1217,26 @@
   }
 
   // ───────── 停放、背景、尺寸 ─────────
+  var visible = true;
   function pause(on) {
-    var r = S.run; if (!r) return;
-    if (on) { if (r.paused) return; r.paused = true; r.pauseLeft = r.turnEnd ? r.turnEnd - Date.now() : 0; clearAll(r); r.aiBusy = false; stopSay(); }
-    else if (r.paused && !r.holdPause && !document.hidden) {
-      r.paused = false;
-      // 宣言窗在背景時被打斷：回來時還開著的，當作時間到（不罰，要被指出才罰）；已經錯過的重新看誰會指出
-      Object.keys(r.s.calls).forEach(function (k) { if (r.s.calls[k].st === 'open') act(-1, { t: 'lapse', target: +k }); else if (r.s.calls[k].st === 'missed') planCatch(+k); });
+    var r = S.run; if (!r || r.done) return;
+    if (on) {
+      if (r.paused) return;
+      r.paused = true; r.pausedAt = Date.now(); endDrag(null, true);
+      r.pauseLeft = r.turnEnd ? Math.max(1, r.turnEnd - r.pausedAt) : 0;
+      saveNow(); clearAll(r); r.aiBusy = false; stopSay();
+    }
+    else if (r.paused && !r.holdPause && visible && !document.hidden) {
+      var left = remainingCalls(r);
+      r.t0 += Date.now() - r.pausedAt; r.pausedAt = 0; r.paused = false;
+      restoreCalls(r, left);
       if (r.pauseLeft > 0) { r.turnFor = (r.s.phase === 'pass' ? 'p' : 't') + r.s.turnNo; r.turnEnd = Date.now() + r.pauseLeft; }
       schedule();
     }
   }
-  document.addEventListener('visibilitychange', function () { pause(document.hidden); });
-  window.addEventListener('wos:park', function () { pause(true); });
-  window.addEventListener('wos:unpark', function () { pause(false); });
-  window.addEventListener('pagehide', function () { var r = S.run; if (r && !r.ended && r.s.winner < 0 && !r.spectate) ls('warmth.cardclub.live', { s: r.s, seats: r.seats, room: r.room, log: r.log.slice(-120), elapsed: Date.now() - r.t0, at: Date.now() }); });
+  if (W.onVisibility) W.onVisibility(function (on) { visible = on; pause(!on); });
+  else document.addEventListener('visibilitychange', function () { pause(document.hidden); });
+  window.addEventListener('pagehide', saveNow);
   var rsT = 0;
   window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(function () { if (S.run) { layoutSeats(); renderSeats(); layoutHand(); } }, 120); });
 
@@ -1136,7 +1244,7 @@
   function entry() {
     var h = (location.hash || '').replace('#', '');
     try { var e2 = sessionStorage.getItem('warmth.cardclub.entry'); if (e2) { h = e2; sessionStorage.removeItem('warmth.cardclub.entry'); } } catch (e) { /* 略過 */ }
-    if (h === 'quick') { loadChars().then(function () { startRun(presetRoom('classic')); }); return; }
+    if (h === 'quick') { S.screen = 'lobby'; draw(); onAction('quick'); return; }
     if (h === 'rules' || h === 'ach' || h === 'records') { S.screen = h; draw(); return; }
     S.screen = 'lobby'; draw();
     loadChars();

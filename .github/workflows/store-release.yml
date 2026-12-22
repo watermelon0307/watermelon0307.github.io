@@ -20,22 +20,37 @@
 #     ASC_KEY_ID                    App Store Connect → 使用者與存取權限 → 整合 → App Store Connect API → 金鑰 ID
 #     ASC_ISSUER_ID                 同一頁上方的 Issuer ID
 #     ASC_KEY_P8_BASE64             下載的 AuthKey_XXXX.p8 轉成一行 base64（.p8 只能下載一次，自己備份）；金鑰權限選「管理」(Admin)
-#     → 四個都設好才會跑 iOS；少一個就跳過（不算失敗）。
+#     → 只有勾選上傳才使用這四項設定。未勾選時驗證未簽署的封存。
 name: 商店上架打包
 
 on:
   workflow_dispatch:
     inputs:
+      platform:
+        description: "建置平台"
+        type: choice
+        required: true
+        default: ios
+        options: [ios, android, both]
       version_name:
         description: "版本名稱（給人看的，例如 1.0.0）"
         required: true
         default: "1.0.0"
+      ios_build:
+        description: "iOS 組建編號（留空使用執行編號與嘗試次數，曾用 Xcode 上傳時可填更高編號）"
+        type: string
+        required: false
+        default: ""
       upload_play:
         description: "有設定 PLAY_SERVICE_ACCOUNT_JSON 時，上傳到 Google Play 內部測試"
         type: boolean
         default: false
       upload_testflight:
-        description: "有設定 App Store Connect 金鑰時，上傳到 TestFlight"
+        description: "上傳 TestFlight（不勾選時只驗證 iOS 封存）"
+        type: boolean
+        default: false
+      internal_only:
+        description: "限 TestFlight 內部測試（此外的測試需另建新版本）"
         type: boolean
         default: true
 
@@ -52,6 +67,7 @@ defaults:
 
 jobs:
   android:
+    if: ${{ inputs.platform != 'ios' }}
     name: Android（Google Play AAB）
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -129,11 +145,14 @@ jobs:
           if [ "${{ steps.key.outputs.signed }}" = "true" ]; then "$BT/apksigner" verify --print-certs "$APK" | grep "certificate SHA-256" || true; fi
 
       - name: 整理
+        env:
+          VERSION: ${{ inputs.version_name }}
         run: |
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || { echo "::error::版本名稱格式錯誤"; exit 1; }
           mkdir -p out
           S=$([ "${{ steps.key.outputs.signed }}" = "true" ] && echo signed || echo unsigned)
-          cp native/android/app/build/outputs/bundle/release/app-release.aab "out/warmth-${{ inputs.version_name }}-${S}.aab"
-          cp $(ls native/android/app/build/outputs/apk/release/*.apk | head -1) "out/warmth-${{ inputs.version_name }}-${S}.apk"
+          cp native/android/app/build/outputs/bundle/release/app-release.aab "out/warmth-$VERSION-${S}.aab"
+          cp $(ls native/android/app/build/outputs/apk/release/*.apk | head -1) "out/warmth-$VERSION-${S}.apk"
           ls -lh out
 
       - uses: actions/upload-artifact@v7
@@ -153,104 +172,120 @@ jobs:
           status: draft
 
   ios:
-    name: iOS（上傳 TestFlight）
+    name: iOS（TestFlight）
+    if: ${{ inputs.platform != 'android' }}
     runs-on: xcode-27
     timeout-minutes: 75
+    env:
+      VERSION: ${{ inputs.version_name }}
+      BUILD: ${{ inputs.ios_build || format('{0}.{1}', github.run_number, github.run_attempt) }}
+      UPLOAD: ${{ inputs.upload_testflight }}
     steps:
-      - name: 檢查 App Store Connect 金鑰
-        id: chk
+      - name: 核對版本號與 Xcode
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::版本名稱請用三段數字，例如 1.0.0"; exit 1; }
+          [[ "$BUILD" =~ ^[1-9][0-9]{0,3}(\.[0-9]{1,2}){0,2}$ ]] || { echo "::error::請填可用的組建編號，例如 42 或 42.1"; exit 1; }
+          echo "iOS $VERSION ($BUILD)"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: 上傳前檢查簽署設定
+        if: inputs.upload_testflight
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KID: ${{ secrets.ASC_KEY_ID }}
           ISS: ${{ secrets.ASC_ISSUER_ID }}
           P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
         run: |
-          if [ -n "$TEAM" ] && [ -n "$KID" ] && [ -n "$ISS" ] && [ -n "$P8" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
-          else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "::notice::還沒設定 APPLE_TEAM_ID／ASC_KEY_ID／ASC_ISSUER_ID／ASC_KEY_P8_BASE64，跳過 iOS（見 docs/store/使用者待辦.md）"; fi
+          if [[ ! "$TEAM" =~ ^[A-Z0-9]{10}$ || ! "$KID" =~ ^[A-Z0-9]{10}$ || ! "$ISS" =~ ^[0-9A-Fa-f-]{36}$ || -z "$P8" ]]; then
+            echo "::error::尚未上傳。請核對 APPLE_TEAM_ID、ASC_KEY_ID、ASC_ISSUER_ID 和 ASC_KEY_P8_BASE64，或取消勾選上傳來測試封存。"
+            exit 1
+          fi
 
       - uses: actions/checkout@v7
-        if: steps.chk.outputs.ok == 'true'
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
-        if: steps.chk.outputs.ok == 'true'
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: native/package-lock.json
 
-      - name: 安裝、複製網站（商店版）、同步 iOS 專案
-        if: steps.chk.outputs.ok == 'true'
+      - name: 同步及核對商店版 iOS 資源
         working-directory: native
         env:
           WARMTH_STORE_BUILD: "1"
         run: |
           npm ci --no-audit --no-fund
-          node scripts/copy-web.mjs
-          npx cap sync ios
+          npm run sync:ios
+          python3 scripts/testflight_check.py
 
-      - name: 放好 API 金鑰（只在這台暫時機器上）
-        if: steps.chk.outputs.ok == 'true'
+      - name: 暫存 Apple 簽署金鑰
+        if: inputs.upload_testflight
         env:
           P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
           KID: ${{ secrets.ASC_KEY_ID }}
         run: |
+          umask 077
           mkdir -p "$RUNNER_TEMP/asc"
-          printf '%s' "$P8" | base64 -d > "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
-          chmod 600 "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
+          printf '%s' "$P8" | base64 -D > "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
+          openssl pkey -in "$RUNNER_TEMP/asc/AuthKey_$KID.p8" -noout -passin pass:
 
-      # 自動簽章＋雲端管理的發布憑證：Xcode 用 API 金鑰自己去 Apple 建描述檔（主 App 與三個擴充、App Group），不用匯出 .p12
-      - name: 封存（Release、自動簽章）
-        if: steps.chk.outputs.ok == 'true'
+      - name: 封存 Release
         working-directory: native/ios/App
         env:
-          TEAM: ${{ secrets.APPLE_TEAM_ID }}
-          KID: ${{ secrets.ASC_KEY_ID }}
-          ISS: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ inputs.upload_testflight && secrets.APPLE_TEAM_ID || '' }}
+          KID: ${{ inputs.upload_testflight && secrets.ASC_KEY_ID || '' }}
+          ISS: ${{ inputs.upload_testflight && secrets.ASC_ISSUER_ID || '' }}
         run: |
-          set -o pipefail
+          if [[ "$UPLOAD" == "true" ]]; then
+            signing=(-allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
+              -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
+              DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic)
+          else
+            signing=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="")
+          fi
           xcodebuild archive -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Warmth.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
-            MARKETING_VERSION="${{ inputs.version_name }}" CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            "${signing[@]}" MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD" \
             > "$RUNNER_TEMP/archive.log" 2>&1 || { grep -E "error:|ARCHIVE FAILED" "$RUNNER_TEMP/archive.log" | head -n 80; exit 1; }
-          echo "封存完成"
 
-      - name: 匯出並上傳 TestFlight
-        if: steps.chk.outputs.ok == 'true'
+      - name: 核對封存的 App、擴充、隱私清單與打包資源
+        run: |
+          python3 native/scripts/testflight_check.py --archive "$RUNNER_TEMP/Warmth.xcarchive" --version "$VERSION" --build "$BUILD"
+          if [[ "$UPLOAD" == "true" ]]; then
+            codesign --verify --deep --strict "$RUNNER_TEMP/Warmth.xcarchive/Products/Applications/App.app"
+          else
+            echo "iOS $VERSION ($BUILD) 封存檢查完成，未簽署、未上傳。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: 上傳至 App Store Connect 的 TestFlight
+        if: inputs.upload_testflight
         env:
           TEAM: ${{ secrets.APPLE_TEAM_ID }}
           KID: ${{ secrets.ASC_KEY_ID }}
           ISS: ${{ secrets.ASC_ISSUER_ID }}
-          UPLOAD: ${{ inputs.upload_testflight }}
+          INTERNAL: ${{ inputs.internal_only }}
         run: |
-          DEST=$([ "$UPLOAD" = "true" ] && echo upload || echo export)
           cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>$DEST</string>
+            <key>destination</key><string>upload</string>
             <key>teamID</key><string>$TEAM</string>
             <key>signingStyle</key><string>automatic</string>
+            <key>testFlightInternalTestingOnly</key><${INTERNAL}/>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
+          plutil -lint "$RUNNER_TEMP/export.plist"
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Warmth.xcarchive" -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS"
-          [ "$DEST" = "upload" ] && echo "已上傳到 App Store Connect：約 10–30 分鐘後出現在 TestFlight" || ls -l "$RUNNER_TEMP/export"
+          echo "iOS $VERSION ($BUILD) 已交給 App Store Connect 處理。僅限內部測試 $INTERNAL。請在 TestFlight 核對處理狀態與測試群組。" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: 收尾（刪掉金鑰檔）
-        if: always()
+      - name: 清除暫存金鑰
+        if: always() && inputs.upload_testflight
         run: rm -rf "$RUNNER_TEMP/asc"
-
-      - name: 失敗時保留紀錄
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: warmth-ios-store-log-${{ github.run_number }}
-          path: ${{ runner.temp }}/archive.log
-          retention-days: 7
-          if-no-files-found: ignore

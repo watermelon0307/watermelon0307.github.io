@@ -32,7 +32,6 @@
   var CFG = window.YOWEN_AUTH_CONFIG || {}, phoneOn = CFG.phoneEnabled === true;
   var cc = $('ccSel');
   if (phoneOn) {
-    var soon = $('soonLine'); if (soon) soon.textContent = '微信、QQ 登入即將開放';
     var allow = Array.isArray(CFG.phoneRegions) && CFG.phoneRegions.length ? CFG.phoneRegions.map(String) : null;
     if (cc && allow) Array.prototype.slice.call(cc.options).forEach(function (o) { if (allow.indexOf(o.value) < 0) o.remove(); });
   }
@@ -103,6 +102,78 @@
       if (UI && typeof UI.finish === 'function') UI.finish(z);
       else location.replace(location.pathname + '?next=' + encodeURIComponent(I.next || '/'));
     }, 650);
+  }
+
+  // Gmail 是一般信箱。補上網域仍須按發送、勾選條款和驗證，不會替使用者傳送。
+  var mail = $('emailInput'), suffix = $('gmailSuffix');
+  function showSuffix() { suffix.hidden = mail.value.includes('@'); }
+  mail.addEventListener('input',showSuffix);
+  suffix.addEventListener('click',function () {
+    var prefix = mail.value.trim();
+    if (prefix && !prefix.includes('@')) {
+      mail.value = prefix + '@gmail.com';
+      mail.dispatchEvent(new Event('input',{bubbles:true}));
+    } else if (!prefix) {
+      mail.placeholder = '先輸入 Gmail 名稱，再點右側補齊';
+    }
+    mail.focus();
+  });
+  showSuffix();
+
+  var socials = $('socialLogin'), socialError = $('socialError');
+  var options = Array.from(socials.querySelectorAll('[data-provider]'));
+  function available() {
+    if (!I.provider?.socialLogins) return;
+    I.provider.socialLogins().then(function (enabled) {
+      options.forEach(function (b) { b.hidden = !enabled[b.dataset.provider]; });
+      socials.hidden = options.every(function (b) { return b.hidden; });
+    });
+  }
+  available();
+  window.addEventListener('online',available);
+  options.forEach(function (button) {
+    button.addEventListener('click',async function () {
+      if (button.hidden || button.disabled) return;
+      socialError.textContent = '';
+      if (!agreed(socialError)) {
+        $('agreeRow').scrollIntoView({block:'nearest'});
+        return;
+      }
+      var label = button.textContent;
+      options.forEach(function (b) { b.disabled = true; });
+      button.textContent = '等候授權…';
+      window.__warmthSelfAuth = Date.now();
+      try {
+        var r = await (button.dataset.provider === 'google' ? need().loginGoogle() : need().loginApple());
+        if (r?.native && r.account) {
+          if (!r.account.phone) remember(r.account.login);
+          finish(r,button);
+        }
+      } catch (err) {
+        window.__warmthSelfAuth = 0;
+        socialError.textContent = err?.kind ? err.message : '未完成登入，請再試一次或使用郵箱驗證碼。';
+        options.forEach(function (b) { b.disabled = false; });
+        button.textContent = label;
+      }
+    });
+  });
+  window.addEventListener('pageshow',function (e) {
+    if (e.persisted) {
+      window.__warmthSelfAuth = 0;
+      options.forEach(function (b) { b.disabled = false; b.textContent = b.dataset.label; });
+    }
+  });
+  if (window.visualViewport) {
+    var fit = function () {
+      var vv = window.visualViewport;
+      if (vv.scale !== 1) return;
+      $('auth').style.setProperty('--auth-room',Math.floor(vv.height)+'px');
+      $('auth').style.setProperty('--auth-top',Math.floor(vv.offsetTop)+'px');
+      if (app.dataset.state === 'auth' && $('auth').contains(d.activeElement))
+        d.activeElement.scrollIntoView({block:'nearest'});
+    };
+    window.visualViewport.addEventListener('resize',fit);
+    fit();
   }
 
   // ---------- 密碼登入 ----------

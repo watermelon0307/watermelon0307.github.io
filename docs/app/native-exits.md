@@ -62,13 +62,11 @@
 - **兩者都要後端**：App 拿到的是一次性的 `code`，要用 AppSecret 換成使用者資料——**AppSecret 絕不能放在 App 裡**。Supabase 沒有內建微信／QQ 的登入方式，要寫一個 Supabase Edge Function 換 code、建立或對應使用者，再發 Supabase 的登入憑證。
 - 中國大陸的帳號註冊、審核需要她本人（或公司）的身分資料，這部分只有她能做。
 
-## App 內的 Google 登入
+## App 內的 Google 和 Apple 登入
 
-網站的 Google 登入目前是關著的（`yowen-auth-config.js` 的 `googleOAuthEnabled: false`）。要在 App 裡打開，因為 Google 不允許在 App 內嵌的瀏覽器（WebView）登入（會出現 `403 disallowed_useragent`），要改成：
-1. `npm i @capacitor/browser` → `npx cap sync`。
-2. 她到 **Supabase 後台 → Authentication → URL Configuration → Redirect URLs**，加上 `io.github.watermelon0307.warmth://auth/callback`。（`capacitor://localhost`、`https://localhost` 已經在白名單裡，那是給 App 內 email 登入用的。）
-3. App 版的 `loginGoogle`：`signInWithOAuth({ provider: 'google', options: { redirectTo: 'io.github.watermelon0307.warmth://auth/callback', skipBrowserRedirect: true } })` → 用 `Browser.open({ url })` 開系統瀏覽器 → `App.addListener('appUrlOpen')` 接住回跳網址裡的 `code` → `exchangeCodeForSession(code)` → `Browser.close()`。網站版維持原樣，用 `YWNative.native` 判斷。
-4. 自訂網址 `io.github.watermelon0307.warmth://` 已經在 Android（`AndroidManifest.xml` 的 intent-filter）與 iOS（`Info.plist` 的 `CFBundleURLTypes`）註冊好了。
+使用 `@capacitor/browser` 打開系統瀏覽器。Supabase SDK 以 PKCE 啟動授權，`@capacitor/app` 的 `appUrlOpen` 和冷啟動 `getLaunchUrl` 接收 `io.github.watermelon0307.warmth://auth/callback`。只有當前裝置上仍有效的登入請求會交換授權碼。取消、回跳錯誤和逾時不會把登入網址或碼寫入紀錄。
+
+`yowen-auth-config.js` 和 Supabase 供應商設定共同決定按鈕是否顯示。iOS 要同時啟用 Apple 才顯示 Google。請參照 [TestFlight 服務設定](../store/testflight.md) 設定回跳網址、Google、Apple 與帳號連結。Gmail 也可以直接走信箱驗證碼登入。
 
 ## 區網裡的模型（例如家裡的 Ollama）
 

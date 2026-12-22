@@ -51,7 +51,7 @@
   const SURF = [['wood', '木紋'], ['glass', '玻璃'], ['marble', '大理石'], ['felt', '絨布']];
   const EMO = ['😆', '😮', '😭', '👏', '😤', '🙏', '❤️', '🤔'];
 
-  const app = { el: null, ctx: {}, screen: 'menu', S: null, meta: [], opt: {}, scene: null, sceneP: null, looping: false, speed: 1, lobby: null, logN: 0, talkAt: 0, talkBusy: false, wait: null, visible: false };
+  const app = { el: null, ctx: {}, screen: 'menu', S: null, meta: [], opt: {}, scene: null, looping: false, speed: 1, lobby: null, logN: 0, talkAt: 0, talkBusy: false, wait: null, visible: false };
   window.__tycoon = app;
   const Snd = () => (window.__tySnd || { ui() {}, lock() {}, coin() {}, chime() {}, card() {}, bad() {}, win() {}, step() {}, hit() {}, unlock() {} });
 
@@ -98,6 +98,10 @@
     el.addEventListener('pointermove', (e) => { if (pressT && Math.hypot(e.clientX - px0, e.clientY - py0) > 10) { clearTimeout(pressT); pressT = 0; } });
     ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => { clearTimeout(pressT); pressT = 0; }, true));
     el.addEventListener('contextmenu', (e) => { if (e.target.closest('.ty-pl')) e.preventDefault(); });
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(() => requestAnimationFrame(insets));
+      ['#tyPls', '#tyBar', '#tyTop'].forEach(s => ro.observe($(s)));
+    }
     toolsUI([]);
     menu();
   }
@@ -105,7 +109,18 @@
     if (app.hooked) return; app.hooked = true;
     window.addEventListener('wos:cover', () => { document.documentElement.classList.add('wos-covered'); document.dispatchEvent(new CustomEvent('wos:covered')); });
     window.addEventListener('wos:uncover', () => { document.documentElement.classList.remove('wos-covered'); document.dispatchEvent(new CustomEvent('wos:uncovered')); });
-    window.addEventListener('pagehide', () => { save(); if (app.scene) { try { app.scene.dispose(); } catch (e) { /* 略過 */ } app.scene = null; app.sceneP = null; } });
+    const pause = () => { save(); if (app.scene) app.scene.stage.stop(); };
+    const resume = () => {
+      if (isActive() && app.scene && !app.loading) { app.scene.stage.start(); insets(); if (!app.looping && !app.S.over) loop(); }
+    };
+    document.addEventListener('visibilitychange', () => document.hidden ? pause() : resume());
+    document.addEventListener('wos:covered', pause);
+    document.addEventListener('wos:uncovered', resume);
+    window.addEventListener('pagehide', e => { pause(); if (!e.persisted) releaseScene(); });
+    window.addEventListener('pageshow', resume);
+  }
+  function isActive() {
+    return !!(app.visible && app.S && app.screen === 'game' && !document.hidden && !document.documentElement.classList.contains('wos-covered'));
   }
   function worldAttr() {
     const h = document.documentElement;
@@ -138,7 +153,7 @@
       <div class="ty-mhead"><p class="kick">餘溫・世界大富翁</p><h1>TYCOON WORLD</h1><p class="sub">三座微縮世界陳列在收藏館裡。選一座，走進去。</p></div>
       <div class="ty-worlds" id="tyWorlds">${WK.map((wk) => { const w = D.byKey[wk], m = META[wk], n = (st[wk] && st[wk].p) || 0; return `
         <button type="button" class="ty-wcard w-${wk}" data-a="world" data-v="${wk}" aria-label="${esc(w.name)}：${esc(m.tag)}">
-          <span class="pv"><span class="pv-art"></span><span class="pv-ic">${ico(m.icon)}</span><span class="pv-sheen"></span><span class="chip"><i>${w.n} 格</i><i>${w.districts.length} 區</i></span></span>
+          <span class="pv"><img alt="" decoding="async" src="tycoon-${wk}.webp"><span class="pv-art"></span><span class="pv-ic">${ico(m.icon)}</span><span class="pv-sheen"></span><span class="chip"><i>${w.n} 格</i><i>${w.districts.length} 區</i></span></span>
           <span class="bd"><span class="en">${m.en}</span><b>${esc(w.name)}</b><span class="tag">${esc(m.tag)}</span><span class="note">${esc(m.note)}</span>
             <span class="go"><span>${n ? '玩過 ' + n + ' 局・' : ''}走進去</span>${ico('i-arrow')}</span></span>
         </button>`; }).join('')}</div>
@@ -181,35 +196,19 @@
     const i0 = WK.indexOf(app.menuOn || 'rose');
     if (i0 > 0 && slide()) box.scrollLeft = cards[i0].offsetLeft - (box.clientWidth - cards[i0].offsetWidth) / 2;
     upd();
-    thumbs();
+    for (const img of $$('.pv img', box)) {
+      const loaded = () => { if (img.naturalWidth) img.classList.add('on'); };
+      img.addEventListener('load', loaded, {once:true});
+      loaded();
+    }
   }
-  /* 卡片上的微縮城市：用 3D 場景離屏拍一張（新霓市拍夜景），存在 localStorage，之後直接用 */
-  const THUMB = 'tycoon-thumb-v1-';
-  const thumbGet = (wk) => { try { return localStorage.getItem(THUMB + wk) || ''; } catch (e) { return ''; } };
-  const thumbSet = (wk, url) => { try { localStorage.setItem(THUMB + wk, url); } catch (e) { /* 存不下就算了，下次再拍 */ } };
-  function thumbShow(wk, url) {
-    const pv = $('#tyMenu .ty-wcard.w-' + wk + ' .pv'); if (!pv || !url) return;
-    let img = pv.querySelector('img');
-    if (!img) { img = new Image(); img.alt = ''; img.decoding = 'async'; pv.insertBefore(img, pv.firstChild); }
-    img.onload = () => img.classList.add('on'); img.src = url;
-  }
-  function thumbs() {
-    const miss = WK.filter((wk) => { const u = thumbGet(wk); if (u) thumbShow(wk, u); return !u; });
-    if (!miss.length || app.thumbJob || !app.visible) return;
-    const cn = navigator.connection; if (cn && cn.saveData) return;
-    app.thumbStop = false;
-    app.thumbJob = (async () => {
-      await sleep(600);
-      for (const wk of miss) {
-        if (app.thumbStop || app.screen !== 'menu' || !app.visible) break;
-        const sc = await sceneObj(); sc.stage.stop();
-        if (sc.world !== wk) { sc.surface = null; await sc.load(wk); }
-        if (app.thumbStop) break;
-        await sleep(50);
-        const url = sc.snapshot ? sc.snapshot(640, 520) : '';
-        if (url && url.length > 3000) { thumbSet(wk, url); thumbShow(wk, url); }
-      }
-    })().catch((e) => { console.warn('[tycoon] 世界預覽', e && e.message); }).finally(() => { app.thumbJob = null; });
+  // 預覽由同一套 3D 場景預先拍攝，開啟收藏館無需 WebGL 或本機圖片快取。
+  const RENDERER = 'warmth.local.tycoon.renderer';
+  let renderPref = ls(RENDERER) || 'auto';
+  function wantsMap() {
+    if (renderPref !== 'auto') return renderPref === 'flat';
+    return REDUCE || Math.min(innerWidth, innerHeight) < 600 || matchMedia('(pointer:coarse)').matches
+      || (navigator.deviceMemory || 8) <= 4 || navigator.connection?.saveData;
   }
 
   /* ───── 大廳 ───── */
@@ -247,6 +246,7 @@
         <section class="ty-card">
           <h3>世界</h3>
           <div class="ty-seg" role="radiogroup">${['rose', 'ocean', 'neon'].map((k) => `<button type="button" role="radio" aria-checked="${k === L.wk}" data-a="lw" data-v="${k}">${esc(D.byKey[k].name)}</button>`).join('')}</div>
+          <label class="ty-row"><span>棋盤顯示</span><select data-a="renderer">${[['auto', '自動（依裝置）'], ['flat', '平面棋盤'], ['3d', '3D 城市']].map(([k,n]) => `<option value="${k}" ${renderPref === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <label class="ty-sw"><input type="checkbox" data-a="linked" ${L.linked ? 'checked' : ''}><span>三界連動：同時經營三個世界，搭跨界列車往返</span></label>
         </section>
         <section class="ty-card">
@@ -286,9 +286,11 @@
     else { const gi = +v.slice(2), g = guest(gi); L.seats.push(Object.assign(g, { gi, arch: 'auto', diff: 2 })); }
     lobbyUI();
   }
-  function startFromLobby() {
+  async function startFromLobby() {
     const L = app.lobby;
     if (L.seats.length < 2) { toast('至少要兩個人'); return; }
+    if (savedGame() && !await confirmSheet('要開始新局嗎？', '這會取代上一局的自動存檔。手動存檔會保留。')) return;
+    if (app.screen !== 'lobby' || app.lobby !== L) return;
     ls('tycoon-lobby', { me: L.seats[0].name, rounds: L.rounds, bankrupt: L.bankrupt, surface: L.surface, ai: L.seats.slice(1).map((s) => (s.charId ? { charId: s.charId, name: s.name, avatar: s.avatar, arch: s.arch, diff: s.diff } : { guest: s.gi, arch: s.arch, diff: s.diff })) });
     const players = L.seats.map((s, i) => {
       if (s.me) return { name: s.name || '你', kind: 'human', color: E.COLORS[i % E.COLORS.length] };
@@ -303,7 +305,9 @@
   /* ───── 對局 ───── */
   async function begin(S, meta, opt) {
     app.S = S; app.meta = meta || S.players.map(() => ({})); app.opt = Object.assign({ surface: '', view: 'follow' }, opt || {});
-    app.logN = S.log.length; app.cashSeen = null;
+    app.logN = S.log.length; app.cashSeen = null; app.sheetInset = app.sheetSide = 0;
+    app.flat = !!wantsMap();
+    if (app.scene && (!!app.scene.flat !== app.flat || app.scene.busy)) releaseScene();
     show('game');
     $('#tyActs').innerHTML = ''; $('#tyNow').textContent = ''; toolsUI([]);
     const wk = curWorld();
@@ -317,40 +321,56 @@
     loop();
   }
   function curWorld() { const S = app.S, a = E.actor(S), p = S.players[a >= 0 ? a : 0]; return S.mode === 'linked' ? (p && p.w) || S.start : S.worlds[0]; }
-  function sceneObj() {
-    if (!app.sceneP) {
-      app.sceneP = import('./tycoon-3d.js').then((m) => {
-        const T3 = m.default || window.Tycoon3D;
-        const sc = T3.create($('#tyStage'), { surface: app.opt.surface || null });
-        sc.onSound = (k, v) => { const s = Snd(); if (k === 'dice') s.hit(v * 9, 'die'); else if (k === 'step') s.step(Math.random() * 4 | 0); else if (k === 'coin') s.coin(); else if (k === 'build') s.chime(); };
-        sc.onTile = (i) => tileTap(i);
-        sc.onEvent = (e) => onScEvent(e);
-        app.scene = sc; insets();
-        if (window.ResizeObserver) { const ro = new ResizeObserver(() => requestAnimationFrame(insets)); ['#tyPls', '#tyBar'].forEach((s) => ro.observe($(s))); }
-        return sc;
-      });
-      app.sceneP.catch(() => { app.sceneP = null; });
-    }
-    return app.sceneP;
+  function releaseScene() {
+    if (app.scene) { try { app.scene.dispose(); } catch (e) { /* 上一個繪圖環境已失效 */ } }
+    app.scene = null;
+    $('#tyStage')?.replaceChildren();
+  }
+  async function sceneObj() {
+    if (app.scene) return app.scene;
+    const host = $('#tyStage');
+    const factory = app.flat ? window.TycoonMap : ((await import('./tycoon-3d.js')).default || window.Tycoon3D);
+    const sc = factory.create(host, { surface: app.opt.surface || null, ico, kfmt, reduce: REDUCE });
+    sc.onSound = (k, v) => { const s = Snd(); if (k === 'dice') s.hit(v * 9, 'die'); else if (k === 'step') s.step(Math.random() * 4 | 0); else if (k === 'coin') s.coin(); else if (k === 'build') s.chime(); };
+    sc.onTile = i => { if (app.scene === sc && (!sheetClose || app.pickTile)) tileTap(i); };
+    sc.onEvent = e => { if (app.scene === sc) onScEvent(e); };
+    sc.speed = app.speed;
+    app.scene = sc;
+    $('#tyGame').classList.toggle('is-map', !!sc.flat);
+    insets();
+    return sc;
   }
   async function ensureScene(wk) {
-    const ld = $('#tyLoad');
-    const cover = (t) => { ld.hidden = false; $('#tyLoadW').textContent = D.byKey[wk].name; if (t) { $('#tyLoadB').style.width = '4%'; $('#tyLoadT').textContent = t; } };
-    if (app.thumbJob) { cover('準備 3D 引擎'); app.thumbStop = true; try { await app.thumbJob; } catch (e) { /* 略過 */ } }
-    if (!app.scene) cover('準備 3D 引擎');
-    let sc;
-    try { sc = await sceneObj(); } catch (e) { console.error(e); ld.hidden = false; $('#tyLoadT').textContent = '這台裝置無法建立 3D 畫面（' + (e && e.message || e) + '）'; throw e; }
-    if (sc.world !== wk) {
-      cover();
-      const t0 = performance.now();
-      if (!app.opt.surface) sc.surface = null;                       // 世界預設的桌面（不要沿用上一個世界的）
-      await sc.load(wk, (k, t) => { $('#tyLoadB').style.width = Math.round(6 + k * 94) + '%'; if (t) $('#tyLoadT').textContent = t; });
-      app.loadMs = Math.round(performance.now() - t0);
+    const ld = $('#tyLoad'), start = performance.now();
+    app.loading = true;
+    $('#tyLoadW').textContent = D.byKey[wk].name;
+    $('#tyLoadT').textContent = app.flat ? '準備棋盤' : '準備 3D 城市';
+    $('#tyLoadB').style.width = '4%';
+    ld.hidden = app.flat;
+    try {
+      let sc;
+      try {
+        sc = await sceneObj();
+        if (sc.world !== wk) {
+          if (!app.opt.surface) sc.surface = null;
+          await sc.load(wk, (k, t) => { $('#tyLoadB').style.width = Math.round(6 + k * 94) + '%'; if (t) $('#tyLoadT').textContent = t; });
+        }
+      } catch (e) {
+        if (app.flat) throw e;
+        releaseScene();
+        app.flat = true;
+        sc = await sceneObj();
+        await sc.load(wk);
+        toast('這台裝置暫時無法顯示 3D，已切換為平面棋盤', 3500);
+      }
+      if (app.opt.surface && sc.surface !== app.opt.surface) sc.setSurface(app.opt.surface);
+      app.loadMs = Math.round(performance.now() - start);
       worldAttr();
+      if (!ld.hidden && !REDUCE) { ld.classList.add('out'); await sleep(220); }
+      return sc;
+    } finally {
+      ld.hidden = true; ld.classList.remove('out'); app.loading = false;
     }
-    if (app.opt.surface && sc.surface !== app.opt.surface) sc.setSurface(app.opt.surface);
-    if (!ld.hidden) { ld.classList.add('out'); await sleep(260); ld.hidden = true; ld.classList.remove('out'); }
-    return sc;
   }
   /** 3D 畫面被介面蓋住的四邊：上（頂列＋玩家列）、下（操作列或資訊卡）、左（iPad 橫式的玩家直欄）、右（橫式時靠右的資訊卡） */
   function insets() {
@@ -358,7 +378,11 @@
     const g = $('#tyGame').getBoundingClientRect(), pl = $('#tyPls'), top = pl.getBoundingClientRect(), bar = $('#tyBar').getBoundingClientRect();
     const col = getComputedStyle(pl).flexDirection === 'column', tb = col ? $('#tyTop').getBoundingClientRect().bottom : top.bottom;
     $('#tyGame').style.setProperty('--plsb', Math.round(top.bottom - g.top) + 'px');
-    app.scene.setInsets(Math.max(0, tb - g.top), Math.max(0, g.bottom - bar.top, app.sheetInset || 0), col ? Math.max(0, top.right - g.left + 8) : 0, app.sheetSide || 0);
+    const side = app.scene.flat && getComputedStyle($('#tyBar')).getPropertyValue('--map-side').trim() === '1';
+    const footer = side ? 0 : g.bottom - bar.top;
+    // 平面棋盤在彈窗下保持原來的格寬與捲動位置。
+    app.scene.setInsets(Math.max(0, tb - g.top), Math.max(0, footer, app.scene.flat ? 0 : app.sheetInset || 0),
+      col ? Math.max(0, top.right - g.left + 8) : 0, side ? g.right - bar.left : app.scene.flat ? 0 : app.sheetSide || 0);
   }
   /** 資訊卡打開時：直式畫面卡片在下面，鏡頭的取景要扣掉卡片的高度（被點的格子才不會被蓋住）；橫的寬螢幕卡片靠右，不必扣 */
   function infoInset(on) {
@@ -368,19 +392,23 @@
     insets();
   }
   async function goWorld(wk) {
-    const sc = app.scene; if (!sc || sc.world === wk) return;
-    await ensureScene(wk);
+    if (!app.scene || app.scene.world === wk) return;
+    const sc = await ensureScene(wk);
+    viewUI();
     sc.setPlayers(app.S.players.map((p, i) => ({ id: p.id, name: p.name, color: p.color, avatar: (app.meta[i] || {}).avatar || '' })));
     sc.sync(app.S); sc.setView(app.opt.view || 'follow');
   }
 
   async function loop() {
-    if (app.looping) return; app.looping = true;
+    if (app.looping || !isActive()) return;
+    const session = app.S;
+    app.looping = true;
     try {
-      while (app.S && !app.S.over && app.screen === 'game' && app.visible) {
+      while (isActive() && app.S === session && !app.S.over) {
         const S = app.S, pid = E.actor(S); if (pid < 0) break;
         const p = S.players[pid];
         if (S.mode === 'linked' && p.w && app.scene.world !== p.w) await goWorld(p.w);
+        if (!isActive() || session !== app.S) break;
         hud();
         let choice;
         if (p.kind === 'human') { choice = await human(S, pid); if (app.S !== S || !choice) continue; }
@@ -388,17 +416,23 @@
           const L = E.legal(S), trivial = L.length === 1 || (L.every((o) => /^(roll|end|pass|trade|item|sellLv|mort|redeem|exhibit|build)/.test(o.id)) && !S.pending && L.length && (L[0].id === 'roll' || L[0].id === 'end'));
           setNow(p, trivial ? '' : '思考中…', true);
           await sleep((trivial ? 380 : clamp(AI.thinkMs(S, pid), 500, 2400)) / app.speed);
-          if (app.S !== S || app.screen !== 'game') break;
+          if (app.S !== S || !isActive()) break;
+          if (sheetClose) continue;
           choice = AI.decide(S);
         }
         const r = E.act(S, choice);
         if (!r.ok) { if (p.kind === 'human') { toast(r.err || '現在不能這樣做'); continue; } const L = E.legal(S); if (L[0]) { const r2 = E.act(S, L[0].id); if (r2.ok) await play(r2.ev); } continue; }
+        save();
         await play(r.ev);
+        if (app.S !== S) break;
         react(r.ev, pid);
-        hud(); save();
+        hud();
       }
     } catch (e) { console.error('[tycoon] loop', e); toast('出了點狀況：' + (e && e.message || e)); }
-    finally { app.looping = false; }
+    finally {
+      app.looping = false;
+      if (app.S !== session && isActive() && !app.loading) loop();
+    }
     if (app.S && app.S.over && app.screen === 'game') result();
   }
   async function play(ev) {
@@ -422,7 +456,7 @@
       s.card();
       const P0 = S.players[e.pid], txt = e.text && e.text !== e.title ? e.title + '：' + e.text : e.title;
       if (P0) setNow(P0, txt, false, 'g-fate');
-      if (!app.visible || !app.scene) banner(e.title, e.text || '', e.t === 'hidden' ? 'gold' : '', 'g-fate');
+      if (!app.visible || !app.scene || app.scene.flat) banner(e.title, e.text || '', e.t === 'hidden' ? 'gold' : '', 'g-fate');
     } else if (e.t === 'buy') s.lock();
     else if (e.t === 'goal') banner('達成目標', (e.text || ''), 'gold', 'i-star');
     else if (e.t === 'broke') { s.bad(); banner(S.players[e.pid].name + (e.mode === 'rebuild' ? ' 向銀行借錢重建' : ' 破產出局'), '', 'bad', 'i-flag'); }
@@ -501,7 +535,27 @@
     $('#tyTools').innerHTML = (acts || []).map((x) => btn(x, 'act')).join('') + (acts && acts.length ? '<i class="sep"></i>' : '') +
       [['assets', 'i-assets', '資產'], ['bag', 'i-bag', '收藏'], ['log', 'i-list', '記錄']].map((x) => btn(x)).join('');
   }
-  function viewUI() { $$('#tyTop .ty-views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === app.opt.view))); }
+  function viewUI() {
+    const map = !!app.scene?.flat;
+    for (const b of $$('#tyTop .ty-views button')) {
+      const v = b.dataset.v;
+      b.hidden = map && v === 'tilt';
+      if (map) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', String(v === app.opt.view));
+      if (v !== 'tilt') {
+        b.title = v === 'top' ? (map ? '地區索引' : '俯視') : (map ? '定位棋子' : '跟隨棋子');
+        b.setAttribute('aria-label', b.title);
+      }
+    }
+  }
+  async function mapIndex() {
+    const sc = app.scene, w = D.byKey[sc.world];
+    const stops = w.districts.map((district, d) => {
+      const i = w.board.findIndex(t => t.d === d);
+      return `<button type="button" class="ty-btn" data-v="${i}">${ico(district.icon)}${esc(district.name)} · ${i}</button>`;
+    });
+    const v = await sheet(`<p class="kick">${esc(w.name)} · ${w.n} 格</p><h3>地區索引</h3><p class="ty-hint">沿箭頭前進。亮點標出擲骰後可能抵達的格子，點地塊可查詳情。</p><div class="ty-opts many">${stops.join('')}</div>`);
+    if (v != null && sc === app.scene) sc.jump(+v);
+  }
 
   /* ───── 你的回合：從合法選項做按鈕 ───── */
   function human(S, pid) {
@@ -549,12 +603,13 @@
   function antName(a) { const x = (D.ANTIQUES || []).find((q) => q.id === a.id); return x ? x.name : a.id; }
   function deedHTML(wk, i, extra, nx) {
     const w = D.byKey[wk], t = w.board[i], d = w.districts[t.d], S = app.S, B = S ? S.B[wk] : null, own = B ? B.own[i] : -1, lv = B ? B.lv[i] : 0;
-    const rows = w.levels.map((nm, L) => `<li class="${L === lv && own >= 0 ? 'on' : nx && L === nx ? 'nx' : ''}"><i class="th" data-th="${L}"></i><span>${esc(nm)}</span><b>${$n(t.base * D.LV[L])}</b></li>`).join('');
+    const flat = app.scene?.flat;
+    const rows = w.levels.map((nm, L) => `<li class="${L === lv && own >= 0 ? 'on' : nx && L === nx ? 'nx' : ''}"><i class="th" data-th="${L}">${flat ? L : ''}</i><span>${esc(nm)}</span><b>${$n(t.base * D.LV[L])}</b></li>`).join('');
     const pips = own >= 0 ? `<span class="pips" aria-label="${esc(w.levels[lv])}">${w.levels.map((x, L) => `<i class="${L <= lv ? 'on' : ''}"></i>`).join('')}</span>` : '';
     const q = own >= 0 && S ? S.players[own] : null;
     const owner = q ? `<div class="own">${avatarHTML({ name: q.name, avatar: (app.meta[own] || {}).avatar }, 26, q.color)}<span>${esc(q.name)}${B.mort[i] ? '（已抵押）' : ''}</span><small>${esc(w.levels[lv])}</small></div>` : '';
     if (app.scene && app.scene.thumbs && app.scene.world === wk) requestAnimationFrame(fillThumbs);
-    return `<div class="ty-deed" style="--d:${d.color}"><div class="band"><small>${esc(d.name)}</small><b>${esc(t.name)}</b>${pips}</div>${owner}<ul>${rows}</ul><p>地價 <b>${$n(t.price)}</b>${extra ? ' · ' + esc(extra) : ''}</p></div>`;
+    return `<div class="ty-deed${flat ? ' compact' : ''}" style="--d:${d.color}"><div class="band"><small>${esc(d.name)}</small><b>${esc(t.name)}</b>${pips}</div>${owner}<ul>${rows}</ul><p>地價 <b>${$n(t.price)}</b>${extra ? ' · ' + esc(extra) : ''}</p></div>`;
   }
   /** 地契卡上每一級的小縮圖（3D 場景畫的，一個世界畫一次） */
   function fillThumbs() {
@@ -672,9 +727,14 @@
     if (!v) return;
     if (v.startsWith('spd:')) { app.speed = +v.slice(4) || 1; if (app.scene) app.scene.speed = app.speed; toast('速度 ' + app.speed + '×'); return; }
     if (v.startsWith('surf:')) { app.opt.surface = v.slice(5); app.scene.setSurface(app.opt.surface); save(); return; }
-    if (v.startsWith('slot:')) { ls('tycoon-slot-' + v.slice(5), { S: app.S, meta: app.meta, opt: app.opt, t: Date.now() }); toast('已存到欄位 ' + v.slice(5)); return; }
+    if (v.startsWith('slot:')) {
+      const slot = v.slice(5), key = 'tycoon-slot-' + slot;
+      if (ls(key)?.S && !await confirmSheet('覆蓋欄位 ' + slot + '？', '原有的手動存檔會被取代。')) return;
+      if (save(key)) toast('已存到欄位 ' + slot);
+      return;
+    }
     if (v === 'rules') { rulesSheet(); return; }
-    if (v === 'quit') { save(); leaveGame(); menu(); return; }
+    if (v === 'quit') { if (save() || await confirmSheet('離開這一局？', '無法存檔，最新進度會遺失。')) { leaveGame(); menu(); } return; }
     if (v === 'end') { if (await confirmSheet('放棄這一局？', '進度會刪除，不會留下戰績。')) { ls('tycoon-v3', null); ls('tycoon-save', null); leaveGame(); menu(); } }
   }
   function rulesSheet() {
@@ -695,7 +755,8 @@
     const rows = [1, 2, 3].map((k) => { const s = ls('tycoon-slot-' + k); return `<button type="button" class="ty-btn" data-v="${k}" ${s && s.S ? '' : 'disabled'}>${s && s.S ? `欄位 ${k} · ${esc(D.byKey[s.S.worlds[0]].name)}${s.S.mode === 'linked' ? '（三界）' : ''} 第 ${s.S.round} 輪 · ${new Date(s.t).toLocaleDateString()}` : '欄位 ' + k + ' · 空的'}</button>`; }).join('');
     const v = await sheet(`<h3>讀取存檔</h3><div class="ty-opts many">${rows}</div>`);
     if (!v) return;
-    const s = ls('tycoon-slot-' + v); if (s && s.S) begin(s.S, s.meta, s.opt);
+    const s = ls('tycoon-slot-' + v);
+    if (s && s.S && (!savedGame() || await confirmSheet('要讀取欄位 ' + v + ' 嗎？', '這會取代上一局的自動存檔。'))) begin(s.S, s.meta, s.opt);
   }
   function recordsSheet() {
     const rec = ls('tycoon-records') || { games: [], stats: {} }, st = rec.stats || {};
@@ -734,7 +795,13 @@
     rec.games = [{ t: Date.now(), world: S.mode === 'linked' ? '三界連動' : D.byKey[key].name, winner: (S.players[S.winner] || {}).name || '', myRank: me ? me.rank : null, rounds: S.round, reason: S.reason, players: S.players.map((p) => ({ name: p.name, rank: p.rank, worth: E.worth(S, p.id), human: p.kind === 'human' })) }].concat(rec.games || []).slice(0, 40);
     ls('tycoon-records', rec);
   }
-  function save() { if (app.S && !app.S.over) ls('tycoon-v3', { S: app.S, meta: app.meta, opt: app.opt, t: Date.now() }); }
+  function save(key = 'tycoon-v3') {
+    if (!app.S || app.S.over) return false;
+    const ok = ls(key, { S: app.S, meta: app.meta, opt: app.opt, t: Date.now() });
+    if (!ok && (key !== 'tycoon-v3' || !app.saveError)) toast('存檔失敗，請確認裝置有可用空間', 4000);
+    app.saveError = !ok;
+    return ok;
+  }
 
   /* ───── AI 的台詞與表情 ───── */
   const KIND = { buy: 'buy', build: 'build', rent: 'payRent', broke: 'broke', trade: 'trade' };
@@ -848,6 +915,7 @@
     else if (a === 'log') logSheet();
     else if (a === 'pl') { if (Date.now() - (app.pressAt || 0) > 700) playerSheet(+v); }
     else if (a === 'react') { sendEmote(v); closeReact(); }
+    else if (a === 'view' && app.scene?.flat) { if (v === 'top') mapIndex(); else app.scene.setView('follow'); }
     else if (a === 'view') { app.opt.view = v; if (app.scene) app.scene.setView(v); viewUI(); save(); }
   }
   /** 長按自己的頭像：頭像下面冒出一排小表情 */
@@ -877,6 +945,7 @@
     else if (a === 'goal') { L.goal = t.value; lobbyUI(); }
     else if (a === 'rounds') L.rounds = +t.value;
     else if (a === 'bankrupt') L.bankrupt = t.value;
+    else if (a === 'renderer') { renderPref = t.value; ls(RENDERER, renderPref); }
     else if (a === 'surface') L.surface = t.value;
     else if (a === 'arch') L.seats[+t.dataset.i].arch = t.value;
     else if (a === 'diff') L.seats[+t.dataset.i].diff = +t.value;
@@ -889,8 +958,8 @@
   shellHooks();
   window.TycoonApp = {
     mount,
-    show() { app.visible = true; worldAttr(); if (app.screen === 'menu') thumbs(); if (app.screen === 'game') { document.documentElement.classList.add('ty-playing'); if (app.scene) app.scene.stage.start(); if (!app.looping && app.S && !app.S.over) loop(); } },
-    hide() { app.visible = false; worldAttr(); document.documentElement.classList.remove('ty-playing'); if (app.scene) app.scene.stage.stop(); },
+    show() { app.visible = true; worldAttr(); if (app.screen === 'game') { document.documentElement.classList.add('ty-playing'); if (app.scene) app.scene.stage.start(); if (!app.looping && app.S && !app.S.over) loop(); } },
+    hide() { save(); app.visible = false; worldAttr(); document.documentElement.classList.remove('ty-playing'); if (app.scene) app.scene.stage.stop(); },
     state: app, begin, save, menu
   };
 })();

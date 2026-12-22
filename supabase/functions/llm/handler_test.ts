@@ -469,6 +469,7 @@ for (const how of ["offline", "invalid", "no-body", "old-column", "empty", "miss
   const { calls, call, raw } = setup({ env: { WARMTH_ADMIN_TOKEN: T }, rpc: {
     warmth_forum_list: (a) => [{ id: 1, title: "嗨", mine: a.p_user === "11111111-2222-3333-4444-555555555555" }],
     warmth_forum_get: (a) => a.p_id === 1 ? { post: { id: 1 }, comments: [] } : null,
+    warmth_forum_guest_write: () => ({ id: 8, status: "visible" }),
     warmth_forum_post: (a) => { posted.push(a); return { id: 9, status: a.p_image ? "pending" : "visible" }; },
     warmth_forum_comment: () => { throw new Error('db 400 {"code":"P0001","message":"FORUM_RATE: 留言太快了，等幾秒再送"}'); },
     warmth_forum_like: (a) => ({ liked: a.p_on, likes: 3 }),
@@ -480,7 +481,7 @@ for (const how of ["offline", "invalid", "no-body", "old-column", "empty", "miss
     warmth_admin_forum_review: (a) => ({ ok: true, ...a }),
   } });
   const anon = (m: string, p: string, body?: unknown) => raw(m, p, { "content-type": "application/json", origin: "https://watermelon0307.github.io" }, body === undefined ? undefined : JSON.stringify(body));
-  // 沒登入：讀得到清單與一篇，不能寫
+  // 沒有登入憑證也沒有訪客代碼：讀得到清單與一篇，不能寫
   const l = await anon("GET", "/forum/list?board=chars&sort=hot&q=%25雨_天&limit=999");
   assert.equal(l.status, 200);
   const lj: any = await l.json();
@@ -495,6 +496,25 @@ for (const how of ["offline", "invalid", "no-body", "old-column", "empty", "miss
   const nw = await anon("POST", "/forum/post", { board: "daily", title: "x" });
   assert.equal(nw.status, 401);
   assert.equal(((await nw.json()) as any).code, "FORUM_AUTH");
+  const guest = (path: string, b?: unknown, key = "a".repeat(64)) => raw(b ? "POST" : "GET", "/forum/" + path,
+    { "x-warmth-forum-guest": key, "x-forwarded-for": "192.0.2.1" }, JSON.stringify(b));
+  assert.equal((await guest("post", { board: "daily", title: "嗨", author_name: "冒名" })).status, 200);
+  assert.equal(calls.at(-1)!.fn, "warmth_forum_guest_write");
+  const who = calls.at(-1)!.args;
+  assert.match(who.p_guest, /^[a-f0-9-]{36}$/);
+  assert.notEqual(who.p_network, "192.0.2.1");
+  assert.equal(who.p_author_name, undefined);
+  assert.equal((await guest("comment", { post: 8, body: "早安" })).status, 200);
+  assert.equal(calls.at(-1)!.args.p_guest, who.p_guest);
+  assert.equal(calls.at(-1)!.args.p_post, 8);
+  assert.equal((await guest("list?mine=1")).status, 200);
+  assert.equal(calls.at(-1)!.args.p_user, who.p_guest);
+  assert.equal((await guest("delete", { post: 8 }, "b".repeat(64))).status, 200);
+  assert.notEqual(calls.at(-1)!.args.p_user, who.p_guest);
+  assert.equal((await guest("comment", { post: 8, body: "https://test.com" })).status, 400);
+  assert.equal((await guest("post", { board: "daily", title: "x" }, "bad")).status, 401);
+  for (const path of ["like", "report", "purge-char"]) assert.equal((await guest(path, { post: 8 })).status, 401);
+  assert.equal((await guest("inbox")).status, 401);
   // 有登入：清單帶帳號
   const l2: any = await (await call("GET", "/forum/list?mine=1")).json();
   assert.equal(l2.list[0].mine, true);
@@ -1168,6 +1188,50 @@ console.log("paid content & grant ok");
   o = await (await call("POST", "/order", { kind: "member", sku: "lite:quarter", channel: "manual" })).json(); assert.equal(o.order.amount, 78);
 }
 console.log("tiers ok");
+
+{
+  const order = { channel: "manual", kind: "bundle", sku: "starter" };
+  const { call, calls } = setup({ rpc: {
+    warmth_limited_order: a => ({ code: a.p_code, created_at: "2026-12-09T00:00:00Z" })
+  } });
+  const placed = await call("POST", "/order", { ...order, price: 0, user_id: "untrusted" });
+  assert.equal(placed.status, 200);
+  const value: any = await placed.json();
+  const args = calls.at(-1)!.args;
+  assert.equal(args.p_user, "11111111-2222-3333-4444-555555555555");
+  assert.equal(args.p_price, 12);
+  assert.equal(args.p_sku, "starter");
+  assert.equal(value.order.code, args.p_code);
+  assert.equal(value.order.status, "pending");
+  const unavailable = await setup().call("POST", "/order", order);
+  assert.equal(unavailable.status, 503);
+  const spendUnavailable = await setup().call("POST", "/spend", { kind: "item", sku: "desk-dawn" });
+  assert.equal(spendUnavailable.status, 503);
+  assert.equal(((await spendUnavailable.json()) as any).code, "limits_unavailable");
+  for (const reason of ["LIMIT_PENDING", "LIMIT_OWNED"]) {
+    const conflict = setup({rpc: {warmth_limited_order: () => { throw new Error("db 400 " + reason); }}});
+    const res = await conflict.call("POST", "/order", order);
+    assert.equal(res.status, 409);
+    assert.equal(((await res.json()) as any).code, reason);
+  }
+}
+
+{
+  const admin = "test-operator".repeat(3);
+  const { call, raw, calls } = setup({
+    env: { WARMTH_ADMIN_TOKEN: admin, WARMTH_TIP_CODES: "off" },
+    tables: { warmth_orders: [{ kind: "bundle" }], warmth_entitlements: [{ sku: "bundle-starter" }] },
+    rpc: { warmth_limited_fulfill: () => ({ ok: false, duplicate: true }) },
+  });
+  const order = { channel: "manual", kind: "bundle", sku: "starter" };
+  assert.equal((await call("POST", "/order", order)).status, 409);
+  assert.equal((await call("POST", "/spend", order)).status, 400);
+  assert.equal((await raw("POST", "/admin/fulfill", { "x-admin-token": admin }, JSON.stringify({code:"old"}))).status, 409);
+  assert.equal(calls.at(-1)!.fn, "warmth_limited_fulfill");
+  assert.equal(calls.at(-1)!.args.p_bundles.starter.coins, 5000);
+  assert.equal(calls.at(-1)!.args.p_payer_key, null);
+  assert.equal(calls.at(-1)!.args.p_force, false);
+}
 
 {
   // App 的來源（審計 H4）：iOS 的 capacitor://localhost、Android 的 https://localhost 都拿得到 CORS 標頭；別的網站拿不到

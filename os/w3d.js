@@ -1758,7 +1758,15 @@ function stage(el, o) {
   function makeRenderer() {
     let r;
     aaNow = !!(Q.aa && o.aa !== false);
-    try { r = new T.WebGLRenderer({ antialias: aaNow, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.preserve, stencil: false }); }
+    try {
+      // 背景的 OffscreenCanvas 有 WebGL2 也不保證頁面可以建立。直接取得要用的那一個 context，
+      // 讓不支援的裝置走各遊戲的平面模式，避免引擎再建立一次失敗的 context。
+      const canvas = document.createElement('canvas');
+      const attrs = { antialias: aaNow, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: !!o.preserve, stencil: false };
+      const context = canvas.getContext('webgl2', attrs);
+      if (!context) throw new Error('此畫布無法使用 WebGL2');
+      r = new T.WebGLRenderer({ ...attrs, canvas, context });
+    }
     catch (er) { const e = new Error('W3D.stage：無法建立 WebGL 繪圖環境（' + ((er && er.message) || er) + '）'); e.code = 'W3D_NO_WEBGL'; throw e; }
     r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = o.exposure == null ? 1 : o.exposure;
     r.shadowMap.type = T.PCFShadowMap; r.info.autoReset = false;

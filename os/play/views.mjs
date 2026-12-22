@@ -1,7 +1,7 @@
 import {kitchenBoard} from './kitchen-view.mjs';
 import {recipes} from './kitchen.mjs';
 import {h} from '../shared/markup.mjs';
-import {stamp,icon,crest,seeds,baking,canal} from './art.mjs';
+import {quick,stamp,icon,crest,seeds,baking,canal} from './art.mjs';
 import {t} from './strings.mjs';
 import {modes,title,name,detail,phase,crop,ingredient,direction,action,place,needed,station,date} from './game.mjs';
 
@@ -16,7 +16,7 @@ export function header(page,connected){
 }
 const prompts={farm:'把當季作物裝進野餐籃。',bake:'為末班列車烤一盤點心。',canal:'讓乾涸的小花園再度盛開。',kitchen:'一人一道配菜，裝好港邊的便當。'};
 const other=[['Casebook','霧港調查社','2–6 人協力推理'],['DrawParty','傳話遊戲','房間碼聯機'],['Link','圈圈叉叉與共畫','好友私聊'],['Table','跑團大廳','好友戰役'],
-  ['Farm','農場','單機'],['Hop','兔兔跳跳','同機輪流']];
+  ['Farm','農場','單機'],['Dice','擲骰子','單機']];
 export function home(friend,connected){
   return h`<section class="hero">
     <div class="hero-text"><small class="micro"><b></b> CO-OP EXPRESS</small>
@@ -24,6 +24,8 @@ export function home(friend,connected){
       <p>${friend?h`${t('已選擇好友')} · <bdi>${friend}</bdi>`:t('和好友分工，一起完成四種挑戰。')}</p>
       ${friend?button('clear',t('更換好友'),'light','','group'):button('rooms',connected?t('我的房間'):t('連接好友大廳'),'light','','group')}
     </div></section>
+    <nav class="quick" aria-label="${t('快速開玩')}">${quick.map(([id,label,pic])=>h`<button type="button" data-act="app" data-id="${id}">
+      ${stamp(pic)}<span>${t(label)}</span></button>`)}</nav>
     <div class="section"><h2>${t('一起玩')}</h2><small>2P · 4 × 3</small></div>
     <div class="trio">${modes.map((mode,i)=>h`<button type="button" data-act="choose" data-id="${mode}" class="box cover ${mode}">
       <span class="art"><span class="ticket">0${i+1}</span>${crest(mode)}${icon('spark')}</span>

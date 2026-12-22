@@ -435,6 +435,20 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 .ww-act .btns.n3 .ww-btn { padding: 0 8px; letter-spacing: .06em; font-size: 14px; }
 .ww-act.tight { gap: 6px; }
 .ww-act.tight .prompt { font-size: 14px; }
+.ww-prompt-row { display: flex; gap: 8px; align-items: center; }
+.ww-prompt-row .prompt { flex: 1; min-width: 0; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .05em; }
+.ww-prompt-row button { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--gold-hi); background: var(--glass); padding: 0 11px; height: 42px; border: 1px solid var(--line2); border-radius: 12px; font-size: 13px; }
+.ww-prompt-row svg, .ww-roster svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ww-roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.ww-roster button { display: flex; gap: 9px; align-items: center; padding: 9px; min-height: 56px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.ww-roster i { font: 600 20px/1 var(--latin); color: var(--gold); }
+.ww-roster span { flex: 1; min-width: 0; }
+.ww-roster b, .ww-roster small, .ww-roster em { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ww-roster em, .ww-roster small, .ww-voterow small { font: 400 12px/1.5 var(--sans); color: var(--sub); }
+.ww-roster em { color: var(--gold); }
+.ww-roster [aria-pressed="true"], .ww-roster button:active, .ww-prompt-row button:active { color: var(--gold-hi); border-color: var(--gold); background: var(--float); }
+.ww-voterow { display: grid; grid-template-columns: 5.2em 6em 1fr; gap: 4px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.ww-voterow b { color: var(--gold); }
 .ww-wolfch.tight .msgs { max-height: 68px; }
 .ww-wolfch.tight { padding: 8px 12px; }
 .ww-wolfch.tight .in { margin-top: 6px; }
@@ -1152,4 +1166,65 @@ button.ww-chip::before { content: ""; position: absolute; inset: -5px -3px; }
 @media (prefers-reduced-motion: reduce) {
   .ww-th > canvas, .ww-thload, .ww-thop::after, #ww .ww-over.thop, .ww-thop .cap { transition-duration: .01s !important; }
   .ww-thnote { animation: wwFadeOnly .3s ease both !important; }
+}
+
+/* 橫放手機把操作區移到圓桌旁，避免整局縮成不到半個螢幕。 */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 580px) {
+  #ww.ww-ingame {
+    --side: clamp(266px, 44vw, 460px);
+    width: 100% !important; height: 100% !important; transform: none !important;
+  }
+  #ww .ww-game .ww-top { right: var(--side); height: 54px; padding-top: 4px; }
+  #ww .ww-game .ww-tablewrap { right: var(--side); top: 54px; bottom: 2px; }
+  #ww .ww-game .ww-stage {
+    left: auto; top: 0; bottom: 0; width: var(--side); height: auto; justify-content: center;
+    padding: 10px 12px; gap: 12px; border-left: 1px solid var(--line); background: #100d15ed;
+  }
+  #ww .ww-stage::before, #ww .ww-stage::after { display: none; }
+  #ww .ww-stage .ww-host-line { min-height: 30px; }
+  #ww .ww-stage .ww-slot { flex: 1; justify-content: center; }
+  #ww .ww-stage .ww-slot > .ww-act, #ww .ww-stage .ww-slot > .ww-compose { margin-top: auto; margin-bottom: auto; }
+  #ww .ww-stage .ww-slot > .ww-act:not(:first-child) { margin: 0; }
+  #ww .ww-stage .ww-act .hint { display: block; }
+  #ww .ww-stage .ww-act .ww-btn { min-width: 0; padding-inline: 6px; font-size: 14px; letter-spacing: .02em; }
+  #ww .ww-prompt-row .prompt { font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
+  #ww .ww-prompt-row button { padding: 0 9px; }
+  #ww.ww-ingame .ww-toast { top: 12px; left: calc(100% - var(--side) / 2); max-width: calc(var(--side) - 12px); }
+  #ww.ww-ingame .ww-over { zoom: var(--wos-s, .65); }
+  .ww-sheet { max-height: 98%; }
+  .ww-roster { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ww-roster button { min-height: 48px; padding-block: 6px; }
+  .ww-wolfch.tight { min-height: 0; }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 690px) {
+  #ww .ww-stage .ww-voice .st { display: none; }
+  #ww .ww-stage .ww-act .btns { gap: 5px; }
+  #ww .ww-stage .ww-act .btns.n3 .ww-btn { font-size: 12.5px; }
+  #ww .ww-stage .ww-spec { gap: 4px; }
+  #ww .ww-stage .ww-spec .ww-seg button { padding-inline: 5px; }
+  #ww .ww-tablewrap .ww-center { transform: translate(-50%, -50%) scale(.73); }
+}
+/* 不在旋轉時插補寬高、四邊偏移或座位座標，以免短暫遮住可點擊的區域。 */
+@media (prefers-reduced-motion: reduce) {
+  #ww .ww-game, #ww .ww-game * { transition-property: none !important; }
+}
+@media (orientation: portrait) and (min-height: 540px) {
+  #ww.ww-ingame {
+    width: min(100%, 820px) !important;
+    height: 100% !important;
+    transform: translateX(max(0px, (100vw - 820px) / 2)) !important;
+    --stage-h: clamp(230px, 42vh, 352px);
+  }
+}
+@media (orientation: portrait) and (min-width: 600px) and (min-height: 900px) {
+  #ww.ww-ingame {
+    width: min(calc(100% / 1.25), 820px) !important;
+    height: 80% !important;
+    transform: translateX(max(0px, (100vw - 1025px) / 2)) scale(1.25) !important;
+  }
+}
+/* 十二人座位相鄰時，姓名下方的透明範圍不可蓋住隔壁座位的頭像。 */
+@media (max-width: 360px), (orientation: landscape) and (max-width: 650px) {
+  #ww .ww-game:not(.th) .ww-seat { width: 54px; margin-left: -27px; }
+  #ww .ww-game:not(.th) .ww-seat .nm { max-width: 54px; }
 }

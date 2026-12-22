@@ -74,6 +74,62 @@
     if (U.phone) return reveal ? U.phone : maskPhone(U.phone);
     return '';
   }
+  // 密鑰、裝置授權與本機備份都留在原機。只交給最上層的雲端控制器核對版本與執行還原。
+  var moving = false, googleReady = false;
+  function migrationCard() {
+    if (!TOP.YWCloud?.transfer) return '';
+    return '<section class="ac-move" aria-labelledby="acMoveTitle">' +
+      '<div class="ac-move-head"><h2 id="acMoveTitle">' + svg('all') + '跨裝置接續</h2>' +
+      '<button type="button" data-a="cloud">管理存檔</button></div>' +
+      '<p id="acMoveState" role="status"></p><p id="acMoveSource"></p>' +
+      '<div class="ac-move-actions"><button class="ac-btn" type="button" data-a="send"></button>' +
+      '<button class="ac-btn ghost" type="button" data-a="receive">從雲端取回</button></div>' +
+      '<details><summary>換機步驟與同步範圍</summary>' +
+      '<ol><li>先在舊裝置儲存遊戲，開啟雲端存檔並同步，確認雲端版本的裝置與時間。</li>' +
+      '<li>在新手機、平板或電腦登入同一帳號，切到相同身分，按「從雲端取回」。</li>' +
+      '<li>核對兩邊的版本再選「用雲端的存檔」。確認資料齊全後，再清除舊機資料。</li></ol>' +
+      '<p>角色、聊天、記憶、已儲存的遊戲進度和多數偏好會同步。相簿需另行同步。裝置權限、連線密鑰和本機備份不會移轉。雲端存檔沒有端對端加密。</p>' +
+      '<button type="button" data-a="cloud-history">查看歷史版本</button></details></section>';
+  }
+  function paintTransfer() {
+    var card = view.querySelector('.ac-move');
+    if (!card || !U || !TOP.YWCloud) return;
+    var st = TOP.YWCloud.status(), meta = st.cloud;
+    var blocked = moving || st.state === 'syncing';
+    var send = card.querySelector('[data-a="send"]');
+    send.textContent = st.state === 'wait' ? '選擇存檔' : st.on ? '立即同步' : '開啟雲端存檔';
+    card.querySelectorAll('button').forEach(function (btn) { btn.disabled = blocked; });
+    card.dataset.state = !navigator.onLine ? 'error' : st.current ? 'saved' : st.state;
+    $('acMoveState').textContent = !navigator.onLine ? '目前離線，連上網路後再同步。' :
+      st.state === 'signedout' && !offline ? '可檢查這個帳號的雲端存檔' : st.label;
+    var date = meta && new Date(meta.at);
+    var when = date && !isNaN(date.getTime()) ? date.toLocaleString('zh-TW', {
+      month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false
+    }) : '';
+    $('acMoveSource').textContent = meta ? ['雲端版本 ' + meta.rev, meta.device, when].filter(Boolean).join(' · ') :
+      '舊裝置先同步，新裝置登入同一帳號後取回。';
+  }
+  async function transfer(direction) {
+    var c = TOP.YWCloud;
+    if (moving || !c || !U) return;
+    if (!navigator.onLine) return toast('請連上網路後再試');
+    if (TOP.YWIdn?.isCurrent?.() === false || (TOP.YWIdn?.account && TOP.YWIdn.account !== U.id))
+      return toast('帳號已變更，請重新開啟這一頁');
+    if (direction === 'cloud') return c.open();
+    if (direction === 'cloud-history') return c.history();
+    moving = true;
+    paintTransfer();
+    var user = U.id;
+    try {
+      var result = await c.transfer(direction);
+      if (U?.id !== user || TOP.YWIdn?.isCurrent?.() === false) return;
+      var messages = {saved:'同步完成，可在其他裝置取回',pending:'仍有新變更，請等同步完成',
+        busy:'請等目前的操作完成',signedout:'登入已過期，請重新登入',unavailable:'雲端服務尚未就緒，請稍後再試',
+        empty:'尚無雲端存檔。請先在舊裝置開啟雲端存檔。',error:'無法確認雲端版本，請稍後重試'};
+      if (messages[result]) toast(messages[result]);
+    } catch (_) { toast('同步未完成，請稍後重試'); }
+    finally { moving = false; paintTransfer(); }
+  }
   function render() {
     if (!U) return;
     var lp = localProfile();
@@ -86,6 +142,7 @@
     if (offline) h += '<p class="ac-note warn">目前連不上登入服務，下面顯示的是這台裝置記得的資料；改密碼、換郵箱這些要連上網路才能做。</p>';
     if (!U.email && U.phone) h += '<div class="ac-note"><b>加上郵箱比較安心。</b>換了手機號或收不到簡訊時，還能用郵箱找回帳號，也能設定密碼。<div><button type="button" class="ac-link" data-a="email">加上郵箱</button></div></div>';
 
+    h += migrationCard();
     // 登入方式
     h += '<h2 class="ac-sec">登入方式</h2><div class="ac-list">';
     if (U.email) {
@@ -102,7 +159,7 @@
       var psub = U.password === true ? '已設定。可以用郵箱＋密碼登入' : U.password === false ? '還沒設定：現在用驗證碼登入' : '如果還沒設定過，可以在這裡設定';
       h += row('password', 'key', '密碼', psub, U.password === true ? '更改' : '設定');
     } else h += row('password-need-email', 'key', '密碼', '密碼登入用郵箱：先加上郵箱才能設定', { t: '—', dim: true });
-    if (CFG.googleOAuthEnabled) h += row('google', 'g', 'Google', U.google ? '已連結，可以用 Google 登入' : '連結後可以用 Google 登入', U.google ? { t: '已連結', dim: true } : '連結');
+    if (googleReady) h += row('google', 'g', 'Google', U.google ? '已連結，可以用 Google 登入' : '連結後可以用 Google 登入', U.google ? { t: '已連結', dim: true } : '連結');
     h += '</div>';
 
     // 個人資料
@@ -127,6 +184,7 @@
     // 隱私權政策與使用條款（商店規定 App 內要找得到）：開在瀏覽器，不離開餘溫
     h += '<p class="ac-foot"><a href="https://watermelon0307.github.io/legal/privacy.html" target="_blank" rel="noopener">隱私權政策</a> · <a href="https://watermelon0307.github.io/legal/terms.html" target="_blank" rel="noopener">使用條款</a></p>';
     view.innerHTML = h;
+    paintTransfer();
   }
 
   function stateOnly(title, body, actions) {
@@ -161,7 +219,17 @@
     return { stop: function () { clearInterval(t); } };
   }
   function refresh() {
-    return Promise.resolve(P.user()).then(function (u) { if (u) { U = u; offline = !!u.offline; } render(); }, function () { render(); });
+    var owner = U?.id;
+    return Promise.resolve(P.user()).then(function (u) {
+      if (!U || U.id !== owner) return;
+      if (!u || u.id !== owner) return clearAccount();
+      U = u; offline = !!u.offline; render();
+    }, function (e) { if (e?.kind === 'session') clearAccount(); else render(); });
+  }
+  function clearAccount() {
+    U = null; reveal = false;
+    closeSheet();
+    stateOnly('請重新登入', '帳號已變更或登入已結束。');
   }
 
   // 密碼：新密碼 → 儲存；要先驗證時改問驗證碼（Secure password change）
@@ -415,6 +483,7 @@
     if (a === 'back') { if (view.querySelector('.ac-del')) { render(); return; } if (W && W.back) W.back(); else history.back(); return; }
     if (!U) { if (a === 'relogin' && ID && ID.logout) ID.logout(); return; }
     if (a === 'reveal') { reveal = !reveal; render(); return; }
+    if (/^(send|receive|cloud|cloud-history)$/.test(a)) return transfer(a);
     if (offline && /^(email|phone|password|google|nick|logout-all|email-pending|phone-pending)$/.test(a)) { toast('要連上網路才能改'); return; }
     if (a === 'email') return sheetEmail('');
     if (a === 'email-pending') return sheetEmail(U.newEmail);
@@ -422,7 +491,14 @@
     if (a === 'phone-pending') return sheetPhone(U.newPhone);
     if (a === 'password') return sheetPassword();
     if (a === 'password-need-email') return sheetEmail('');
-    if (a === 'google') { if (U.google) return; Promise.resolve(P.linkGoogle()).then(function (r) { if (r && r.url) TOP.location.assign(r.url); }, function (x) { toast(msgOf(x)); }); return; }
+    if (a === 'google') {
+      if (U.google || !googleReady || b.disabled) return;
+      busy(b,true);
+      Promise.resolve(P.linkGoogle()).then(function (r) {
+        if (r?.native) return refresh();
+      }).catch(function (x) { toast(x?.kind ? x.message : '無法連結，請稍後再試'); }).finally(function () { busy(b,false); });
+      return;
+    }
     if (a === 'nick') return sheetNick();
     if (a === 'avatar') { toast('頭像在「我」頁換；開了雲端存檔就會同步到別台'); return; }
     if (a === 'logout') return logoutHere();
@@ -451,6 +527,11 @@
       if (!st.signedIn) { stateOnly('還沒登入', '登入之後，這裡可以改密碼、換郵箱、刪除帳號。'); return; }
       return Promise.resolve(P.user()).then(function (u) {
         U = u; offline = !!(u && u.offline);
+        if (P.socialLogins) P.socialLogins().then(function (options) {
+          if (!U || U.id !== u?.id) return;
+          googleReady = !!options.google;
+          if (googleReady && view.querySelector('.ac-id')) render();
+        });
         if (!U) { stateOnly('還沒登入', '登入之後，這裡可以改密碼、換郵箱、刪除帳號。'); return; }
         render();
       }, function (x) {
@@ -460,6 +541,15 @@
     }, function (x) { stateOnly('登入元件沒有載入', msgOf(x)); });
   }
   // 別的分頁或外殼登出／換帳號：重新讀一次
-  try { (W?.listenHost || TOP.addEventListener.bind(TOP))('yowen:status', function () { if (P && U) refresh(); }); } catch (e) { /* 略過 */ }
+  try {
+    var listen = W?.listenHost || TOP.addEventListener.bind(TOP);
+    listen('yowen:status', function () { if (P && U) refresh(); });
+    listen('yw-cloud-change', paintTransfer);
+    listen('online', paintTransfer);
+    listen('offline', paintTransfer);
+    var clear = function () { if (U && !view.querySelector('.ac-done')) clearAccount(); };
+    if (W?.onOwnerChange) W.onOwnerChange(clear);
+    else TOP.document.addEventListener('yowen:logout',clear,{once:true});
+  } catch (e) { /* 略過 */ }
   start();
 })();

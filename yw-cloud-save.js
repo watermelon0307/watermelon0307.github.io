@@ -34,7 +34,7 @@
   // 裝置權限、感知開關、位置圍欄、歷史和紙條由這台裝置管理。讀舊存檔也不能自動授權。
   // 通知排程綁定裝置代號。手機操作權與兩種本機鎖的驗證值不能從別台移入或被其他存檔清除。
   // 讀不到身分模組時，不匯出或還原其他帳號和分身的實體儲存鍵。
-  const EXCL = /^(yw\.percept\.|yw\.device\.(id|v1)$|yw\.push\.|yw\.screen\.|yw\.android\.notifApps$|yw\.visit\.lock$|yw_phone_v1$|warmth\.(gallery\.pin|archive\.lock\.v1)$|yw\.inbox\.|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.workspace\.(?!v1$)|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|acct:|__)|(_migration_|_legacy_)/;
+  const EXCL = /^(tycoon-thumb-v1-|yw\.percept\.|yw\.device\.(id|v1)$|yw\.push\.|yw\.screen\.|yw\.android\.notifApps$|yw\.visit\.lock$|yw_phone_v1$|warmth\.(gallery\.pin|archive\.lock\.v1)$|yw\.inbox\.|warmth\.membership\.v1$|dc\.tpl\.same$|warmth\.(bottle\.wx|chargone\.forum)$|warmth\.(livewall|intro)\.auto$|yw\.phonetools\.v1$|warmth\.cycle\.(share|v1bak)$|warmth\.market\.handoff$|warmth\.connect\.(tasks|log|perms)$|warmth\.mcp\.(calls|roles|chat|mem|flows)$|yw_mcp_agent_v1$|warmth\.workspace\.(?!v1$)|warmth\.desktops\.names\.v1$|warmth\.openConv$|yw\.localDraft\.|warmth\.os\.(desktop|geometry|resume)\.|warmth\.chat\.look\.character\.|warmth\.cloud\.|warmth\.diag\.|warmth\.ops\.|warmth\.push\.|warmth\.local\.|warmth\.ncm\.auth$|warmth\.shellRev$|warmth\.session$|idn:|acct:|__)|(_migration_|_legacy_)/;
   // 設定照樣同步、但裡面的金鑰只留在這台：上傳前拿掉這些欄位，取回時補回這台原本的值（雲端那份就算有，也不拿來用）
   const SECRET = {
     'warmth.connect.servers': { list: true, fields: ['auth', 'session', 'vaultRef', 'connectionId', 'memSrc', 'memWrite', 'tools', 'err', 'info'] }, // MCP 網址裡的金鑰另由 mcpPublicUrl 處理
@@ -764,7 +764,14 @@
     if (dirty) return t('st_pending');
     return r ? t('st_idle', { t: fmtTime(r.at) }) : t('st_ready');
   }
-  function status() { const r = rec(); return { on: isOn(), state: isOn() && dirty && S.state === 'idle' ? 'pending' : S.state, at: r ? r.at : null, label: label(), cloud: S.cloud ? { rev: S.cloud.rev, size: S.cloud.size, device: S.cloud.device_name, at: S.cloud.updated_at } : null }; }
+  function status() {
+    const r = rec(), on = isOn(), cloud = S.cloud;
+    const state = on && dirty && S.state === 'idle' ? 'pending' : S.state;
+    const current = !!(on && state === 'idle' && r?.sig && cloud && r.rev === cloud.rev &&
+      (!r.updated || r.updated === cloud.updated_at) && !heldForReview());
+    return { on, state, current, at: r ? r.at : null, label: label(),
+      cloud: cloud ? { rev: cloud.rev, size: cloud.size, device: cloud.device_name, at: cloud.updated_at } : null };
+  }
   function set(state, pct, msg) {
     S.state = state; S.pct = pct || 0; S.msg = msg || '';
     try { W.dispatchEvent(new CustomEvent('yw-cloud-change', { detail: status() })); } catch (e) { /* 略過 */ }
@@ -968,6 +975,16 @@
     assertSession(epoch);
     if (scope() !== sc || S.uid !== uid) throw mkErr('SAVE_AUTH');
     S.cloud = meta;
+    // The receiving device only looks up the head. Never infer a push (even
+    // when the server is empty) or an automatic pull from a migration check.
+    if (reason === 'receive' || (reason === 'send' && !isOn())) {
+      S.snooze = true;
+      if (meta) return choose(rec() ? 'conflict' : 'first', meta, null, 'manual');
+      S.pending = null;
+      set(isOn() ? 'idle' : 'off');
+      if (reason === 'send') show({mode:'enable'});
+      return;
+    }
     if (!isOn()) { set('off'); if (reason === 'boot') return offer(meta); return; }
     const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
     if (heldForReview()) {
@@ -993,7 +1010,7 @@
     // Deleting and recreating a save starts at revision one. Even an unchanged
     // device must confirm a replacement that did not advance its revision.
     if (cloudRev <= r.rev) return choose('conflict', meta, snap, reason);
-    if (snap.sig === r.sig && edits === snap.generation && settingsSignature(snap.lsObj) === settingsSignature(lsExport())) return safeAutoPull(meta, reason, snap);
+    if (reason !== 'send' && snap.sig === r.sig && edits === snap.generation && settingsSignature(snap.lsObj) === settingsSignature(lsExport())) return safeAutoPull(meta, reason, snap);
     // A prior commit can succeed even if its response never arrived. Only
     // reconcile the same owner, scope, revision and exact snapshot. No write.
     const full = await rpc('warmth_save_get', { p_scope: sc });
@@ -1769,7 +1786,7 @@
       const v = { mode: 'choose', kind, recheck, cloud: metadata, local: sum, basis: localVersion(snap) };
       S.pending = v; set(isOn() ? 'wait' : 'off');
       if (V && V.mode !== 'main') return;                       // 使用者正在看別的確認步驟
-      if (reason === 'manual' || reason === 'open' || V) return show(v);
+      if (reason === 'manual' || reason === 'open' || reason === 'send' || V) return show(v);
       if (S.snooze) return;
       if (reason === 'boot') return show(v);
       S.snooze = true;                                           // 用到一半才發現：先用一條提示，不突然擋住畫面
@@ -1787,14 +1804,14 @@
         assertSession(epoch);
         const v = { mode: 'choose', kind: 'first', cloud: meta, local: sum, basis };
         S.pending = v;
-        setTimeout(function () { if (epoch === sessionEpoch && !V && !isOn()) show(v); },2500);
+        setTimeout(function () { if (epoch === sessionEpoch && S.pending === v && !V && !isOn()) show(v); },2500);
       });
     }
     const other = jget(K_REC); if (other && other.uid && other.uid !== S.uid) return;   // 這台的資料跟過別的帳號：不主動邀請，免得把別人的資料傳上來（設定裡仍可手動開）
     // A timer can offer cloud save, but only an explicit choice can upload data.
     S.snooze = true;
     setTimeout(function () {
-      if (epoch === sessionEpoch && !V && !isOn() && S.uid && lsGet(K_OPT) !== S.uid && lsGet(K_ASK) !== S.uid)
+      if (epoch === sessionEpoch && !V && !isOn() && S.uid && !S.cloud && lsGet(K_OPT) !== S.uid && lsGet(K_ASK) !== S.uid)
         toast(t('lead'), { a: 't-on', n: t('b_review'), pri: true, stay: true, b: { a: 't-no', n: t('b_later') } });
     }, 6000);
   }
@@ -1821,6 +1838,24 @@
     const epoch = sessionEpoch;
     if (!SB || !uidOf(await token()) || epoch !== sessionEpoch) return null;
     try { const a = await rpc('warmth_save_history_list', { p_scope: scope() }); return (Array.isArray(a) ? a : []).filter(function (x) { return (Number(x && x.summary && x.summary.chars) || 0) > 0; })[0] || null; } catch (e) { return null; }
+  }
+  // Account screen. Serialize with a background write and revalidate the
+  // account and identity once it finishes, before opening any choice.
+  async function transfer(direction) {
+    if (!['send','receive'].includes(direction) || !SB || !local()) return 'unavailable';
+    const epoch = sessionEpoch, sc = scope();
+    if (comparison || V || throttledUntil > Date.now()) return 'busy';
+    let result = 'error';
+    await queue(async () => {
+      if (comparison || V || throttledUntil > Date.now()) { result = 'busy'; return; }
+      if (sc !== scope()) throw mkErr('SAVE_AUTH');
+      set('syncing');
+      await doSync(direction, {force:true});
+      assertSession(epoch);
+      if (!S.uid || sc !== scope()) throw mkErr('SAVE_AUTH');
+      result = V ? 'review' : !S.cloud ? 'empty' : status().current ? 'saved' : 'pending';
+    }, busy);
+    return epoch === sessionEpoch ? result : 'signedout';
   }
   function enable() { if (!S.uid) return; lsDel(K_OPT); lsSet(K_ON, S.uid); S.snooze = false; set('idle'); return run('manual', { force: true }); }
   function disable() {
@@ -1916,5 +1951,5 @@
   }, 30000);
   setInterval(function () { if (isOn() && !busy && document.visibilityState === 'visible') run('tick'); }, 300000);
 
-  W.YWCloud = { open: open, history: function () { mount(); return histView(false); }, goodHistory: goodHistory, signedIn: function () { return !!SB && !!S.uid; }, status: status, enable: enable, disable: disable, syncNow: function () { return run('manual', { force: true }); } };
+  W.YWCloud = { open: open, history: function () { mount(); return histView(false); }, goodHistory: goodHistory, signedIn: function () { return !!SB && !!S.uid; }, status: status, transfer, enable: enable, disable: disable, syncNow: function () { return run('manual', { force: true }); } };
 })();

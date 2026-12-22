@@ -42,7 +42,7 @@
 | Capacitor | 9.0.0（2026-11-30 發佈） | 目前的正式版；需要 Node 24 以上 |
 | Android | minSdk 26（Android 8）、target／compile 37 | Capacitor 9 的預設 |
 | iOS | 16.0 以上、Xcode 27 以上 | Capacitor 9 的要求 |
-| 方向 | 手機直向；iPad、Android 平板直橫都可以 | WARMTH OS 是直式手機的設計 |
+| 方向 | 手機支援直向與左右橫向，iPad 支援四個方向 | 依系統旋轉設定與可用尺寸排版 |
 
 ## 專案結構
 
@@ -57,7 +57,7 @@ native/                         App 專案（Capacitor）
     ios-add-device.rb           把「這台手機」（外掛、捷徑動作、分享擴充、小工具）接進 Xcode 專案（跑完上一支再跑）
   android/                      Android Studio 專案
     app/src/main/java/io/github/watermelon0307/warmth/
-      MainActivity.java         註冊本地外掛、手機鎖直向
+      MainActivity.java         註冊本地外掛、配合系統旋轉
       screen/                   螢幕感知（Kotlin）：外掛、擷取服務、無障礙讀字、共用狀態
       device/                   這台手機（Java）：WarmthDevice 外掛、通知監聽、使用時間與提醒、懸浮泡泡；core/ 是純邏輯（JUnit 在 app/src/test）
     app/src/main/res/           圖示、啟動畫面、中文字串、無障礙設定檔、備份排除規則（xml/data_extraction_rules.xml）

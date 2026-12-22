@@ -275,9 +275,6 @@
   .cn-readers .cn-h2 { grid-column: 1 / -1; }
   .cn-readers .cn-reader { flex-direction: column; align-items: stretch; }
   .cn-readers .cn-reader > div { flex-basis: auto; }
-  .cn-readers .cn-reader:last-child { grid-column: 1 / -1; }
-  .cn-p-mobile .cn-readers .cn-reader:last-child { flex-direction: row; align-items: center; }
-  .cn-p-mobile .cn-readers .cn-reader:last-child > div { flex-basis: 140px; }
 }
 @media (max-width: 759px) {
   .cn-p-mobile { padding-inline: 14px; }
@@ -548,3 +545,26 @@
 #cnrelay[hidden] { display: none; }
 .cn-p-qq .cn-mcp a.cn-btn { color: var(--wk-btn-ink); text-decoration: none; }
 .cn-p-qq .cn-mcp a.cn-btn.ghost { color: var(--wk-ink); }
+
+/* A separate, short-lived phone summary, with no chat share action. */
+.cn-phone-entry small { display:inline-block; margin-left:4px; padding:2px 7px; border-radius:10px; font-size:11px; font-weight:550; color:var(--wk-acc); background:var(--wk-acc-soft) }
+#cn-phone [hidden] { display:none!important }
+#cn-phone input { font-size:16px; min-width:0 }
+#cn-phone input:read-only { color:var(--wk-ink-2); font-size:14px }
+#cn-phone output { display:grid; gap:8px; background:var(--wk-surface-2); margin:14px 0; border-radius:var(--wk-r-sm); padding:14px }
+#cn-phone output span { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:3px 8px; color:var(--wk-ink-2); font-size:13px }
+#cn-phone output b { color:var(--wk-ink); font-size:14px; font-variant-numeric:tabular-nums }
+#cn-phone output span:first-child b { color:var(--wk-acc); font-size:19px }
+#cn-phone .cn-link { display:flex; min-height:44px; align-items:center; justify-content:center }
+#cn-phone .cn-btn { margin-top:10px; min-height:46px }
+#cn-phone .cn-btn:disabled { opacity:.65 }
+
+@media (min-width:310px) {
+  .cn-readers .cn-reader { min-width:0; justify-content:space-between }
+  .cn-readers .cn-reader > div { flex-grow:1 }
+  .cn-readers .cn-reader .cn-mini { width:100% }
+}
+@media (min-width:990px) { .cn-p-mobile .cn-readers { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+#cnroot .cn-sheet { background:var(--wk-surface-solid,#fff); scroll-padding-block:16px }
+#cnroot .cn-err:empty { display:none }
+#cnroot .cn-sheet .cn-form :is(input,textarea,select) { font-size:16px }

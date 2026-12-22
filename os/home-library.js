@@ -187,7 +187,8 @@
     window.addEventListener('storage',function(e){if(!e.key||e.key.includes('warmth.local.widget-view.')||e.key.includes('warmth.vdesk.'))pin();});
     pin();
     // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面
-    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = themes.hidden = hide; var off=!pinned||hide||!!st.edit||!!st.page; if(shortcut.hidden!==off)shortcut.hidden=off; }
+    var syncCompact;
+    function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = themes.hidden = hide; var off=!pinned||hide||!!st.edit||!!st.page; if(shortcut.hidden!==off)shortcut.hidden=off; if(syncCompact)syncCompact(); }
     setInterval(sync, 300);
 
     var pane = document.createElement('div');
@@ -197,12 +198,140 @@
     function tile(id) {
       var a = app(id); if (!a || !a.href || off[id]) return '';   // 不放主畫面的 App（錢包、還沒從應用市場取得的）不列出來
       var col = solid(a.glow);
-      return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
+      return '<button type="button" class="hl-app" data-id="' + esc(id) + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
     var off = {};
+    // Lazy-load only public game labels and pixel icons. Opening a library must
+    // never start a game, install an app or create a cloud session.
+    var playArt, loadingPlay;
+    function canPlay(blocked) {
+      return app('play')?.href==='Play.html' && !blocked.play;
+    }
+    function loadPlay() {
+      if (!loadingPlay) loadingPlay=import('./play/art.mjs').then(function(m){
+        playArt=m;
+      }).catch(function(){ loadingPlay=null; });
+      return loadingPlay;
+    }
+    function gameTiles() {
+      if (!playArt || !canPlay(off)) return '';
+      var colors={Tycoon:'#99c7aa',CardClub:'#9fd4d6',CatPanic:'#ffbf91',Guess:'#ebd579',Werewolf:'#a3aeea',EternalNight:'#d9aeeb'};
+      return Object.keys(colors).map(function(id){
+        var entry=playArt.quick.find(function(item){return item[0]===id;});
+        if (!entry) return '';
+        var icon=playArt.stamp(entry[2]).html;
+        return '<button type="button" class="hl-app" data-play="'+id+'" data-n="'+esc(entry[1]+' '+entry[4])+'">'+
+          '<span class="hl-ic" style="--c:'+colors[id]+'">'+icon+'</span><b>'+esc(entry[1])+'</b></button>';
+      }).join('');
+    }
+    function destination(button) {
+      var blocked=inst.offHome ? inst.offHome() : {};
+      if (button.dataset.play) return canPlay(blocked) && playArt?.quickRoute(button.dataset.play);
+      var id=button.dataset.id;
+      return id && !blocked[id] && app(id)?.href;
+    }
+    // 矮螢幕不縮小 844 高的桌面。重用資料庫的圖示和安裝狀態，不重排已儲存的桌面。
+    if (window.matchMedia) {
+      var landscape = matchMedia('(min-width:480px) and (max-width:980px) and (max-height:540px) and (min-aspect-ratio:5/4)');
+      var shelf, restore, area, compactTab='apps', compactClosed=false, wasInert=false;
+      function drawShelf() {
+        if (!shelf || shelf.hidden) return;
+        var state=inst.state||{}, layout=state.L||{}, folders=state.F||{};
+        var order=(layout.dock||[]).concat(...(layout.pages||[])).flatMap(function(id) {
+          return folders[id]?.apps || [id];
+        });
+        var worlds=GROUPS.find(function(g){return g[0]==='world';})[2];
+        var games=['play','hop','drawparty','tycoon','boardclub','cardclub','werewolf','farm'].concat(worlds,['market']);
+        var all=order.concat(Object.keys(inst.A),['widgets','atlas','manor','worldbook','agent']);
+        var ids=compactTab==='games'?games:all;
+        off=inst.offHome ? inst.offHome() : {};
+        var cards=Array.from(new Set(ids)).filter(function(id){
+          var a=app(id);
+          return a && a.href && !/^tel:/.test(a.href);
+        }).map(tile).join('');
+        area.innerHTML=gameTiles()+cards;
+        if(canPlay(off) && !playArt)loadPlay().then(function(){
+          if (!playArt || shelf.hidden || area.querySelector('[data-play]')) return;
+          // Keep the current input, app buttons and keyboard focus in place.
+          area.insertAdjacentHTML('afterbegin',gameTiles());
+          filterShelf();
+        });
+        shelf.querySelectorAll('[data-shelf]').forEach(function(b) {
+          b.setAttribute('aria-pressed', String(b.dataset.shelf===compactTab));
+        });
+        filterShelf();
+      }
+      function filterShelf(){
+        var q=fold(shelf.querySelector('input').value.trim()), hits=0;
+        area.querySelectorAll('.hl-app').forEach(function(b) {
+          b.hidden=q ? !fold(b.dataset.n).includes(q) : !!b.dataset.play && compactTab!=='games';
+          if (!b.hidden) hits++;
+        });
+        shelf.querySelector('p').hidden=!!hits;
+      }
+      function createShelf(){
+        shelf=document.createElement('section');
+        shelf.className='hl-land';shelf.hidden=true;shelf.setAttribute('aria-label','橫向 App 列表');
+        shelf.innerHTML='<header><button type="button" data-shelf="apps">我的 App</button>'+
+          '<button type="button" data-shelf="games">遊戲</button><i></i>'+
+          '<label>'+btn.innerHTML+'<input type="search" aria-label="搜尋 App" placeholder="搜尋" enterkeyhint="search"></label>'+
+          '<button type="button" data-origin>桌面</button></header><div class="hl-list"><div class="hl-grid"></div>'+
+          '<p hidden>找不到這個 App</p></div>';
+        area=shelf.querySelector('.hl-grid');
+        var input=shelf.querySelector('input');
+        input.addEventListener('input',filterShelf);
+        shelf.addEventListener('click',function(e){
+          var b=e.target.closest('button');if(!b)return;
+          if(b.hasAttribute('data-origin')) {
+            compactClosed=true;syncShelf();restore.focus({preventScroll:true});return;
+          }
+          if(b.dataset.shelf){
+            compactTab=b.dataset.shelf;input.value='';drawShelf();area.parentNode.scrollTop=0;return;
+          }
+          if((b.dataset.id || b.dataset.play) && !b.hidden) {
+            var href=destination(b);
+            if (!href) {drawShelf();return;}
+            W.go(href,b);
+          }
+        });
+        restore=document.createElement('button'); restore.type='button'; restore.className='hl-land-back';
+        restore.textContent='App 列表';restore.hidden=true;
+        restore.onclick=function(){ compactClosed=false;syncShelf();shelf.querySelector('[aria-pressed=true]').focus({preventScroll:true}); };
+        document.body.append(shelf,restore);
+      }
+      function syncShelf(){
+        if (!landscape.matches && !shelf) return;
+        var st=inst.state||{}, eligible=landscape.matches && !btn.hidden && !st.edit && !st.libOn && !st.wed && pane.hidden;
+        if (!shelf && eligible) createShelf();
+        if (!shelf) return;
+        restore.hidden=!eligible || !compactClosed;
+        var visible=eligible && !compactClosed;
+        if (visible===!shelf.hidden) return;
+        shelf.hidden=!visible;
+        if (visible) {
+          wasInert=root.inert;root.inert=true;drawShelf();
+          document.dispatchEvent(new Event('wos:library'));
+        }
+        else root.inert=wasInert;
+      }
+      syncCompact=syncShelf;
+      landscape.addEventListener('change',function(){
+        compactClosed=false;
+        if (shelf) shelf.querySelector('input').value='';
+        syncShelf();
+      });
+      document.addEventListener('wos:uncovered',drawShelf);
+      document.addEventListener('wos:shown',drawShelf);
+      window.addEventListener('storage',function(e){
+        if(!e.key || /warmth\.(?:market\.builtin|myapps|home\.)/.test(e.key))drawShelf();
+      });
+      syncShelf();
+    }
+
     function build() {
       off = inst.offHome ? inst.offHome() : {};
       var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" aria-label="搜尋 App" spellcheck="false" autocorrect="off" autocapitalize="none" maxlength="96" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
+      if (canPlay(off)) html+='<section class="hl-g" data-g="quick" hidden><h4>快速開玩</h4><div class="hl-grid"></div></section>';
       GROUPS.forEach(function (g) {
         var t = g[2].map(function (id) { used[id] = 1; return tile(id); }).join('');
         if (t) html += '<section class="hl-g" data-g="' + g[0] + '"><h4>' + g[1] + '</h4><div class="hl-grid">' + t + '</div></section>';
@@ -212,11 +341,19 @@
       html += '<p class="hl-none">找不到這個 App</p></div>';
       pane.innerHTML = html;
       pane.querySelector('input').addEventListener('input', filter);
+      var grid=pane.querySelector('[data-g=quick] .hl-grid');
+      if (grid) loadPlay().then(function(){
+        if (!grid.isConnected || pane.hidden) return;
+        grid.innerHTML=gameTiles(); filter();
+      });
+    }
+    function fold(value) {
+      return window.top.WarmthSearch?.fold ? window.top.WarmthSearch.fold(value) : value.normalize('NFKC').toLowerCase();
     }
     function filter() {
-      var fold = window.top.WarmthSearch?.fold || function (s) { return s.normalize('NFKC').toLowerCase(); };
       var q = fold(pane.querySelector('input').value.trim()), any = false;
       Array.prototype.forEach.call(pane.querySelectorAll('.hl-g'), function (g) {
+        if (g.dataset.g==='quick' && !q) {g.hidden=true;return;}
         var n = 0;
         Array.prototype.forEach.call(g.querySelectorAll('.hl-app'), function (b) { var on = !q || fold(b.getAttribute('data-n')).indexOf(q) >= 0; b.hidden = !on; if (on) n++; });
         g.hidden = !n; if (n) any = true;
@@ -283,10 +420,10 @@
       if (!pane.classList.contains('on')) return;
       if (e.target.closest('.hl-close')) { close(true); return; }
       var b = e.target.closest('.hl-app'); if (!b || b.hidden) return;
-      var a = app(b.getAttribute('data-id')); if (!a) return;
+      var href=destination(b); if (!href) return;
       // 讓外殼在面板收合前取得正確的圖示位置。收合動效可與開窗同時進行。
       returnFocus = e.detail === 0;
-      try { if (W.go) W.go(a.href, b); else location.href = a.href; }
+      try { if (W.go) W.go(href, b); else location.href = href; }
       finally { close(); }
     });
     document.addEventListener('wos:uncovered', function () {
@@ -369,6 +506,34 @@
 .hl-pages .hl-next{margin-inline-start:auto}`,
       '@media (prefers-reduced-motion:reduce){.hl-pane{transition:none}}'
     ].join('\n');
+    s.textContent += `.hl-land,.hl-land-back{
+  position:fixed;z-index:100;box-sizing:border-box;color:var(--wk-ink,#2B3F54);
+  font:500 14px/1.3 var(--wk-sans,system-ui,sans-serif);
+}
+.hl-land{inset:0;display:flex;flex-direction:column;
+  padding:calc(5px + env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) 0 max(14px,env(safe-area-inset-left,0px));
+  background:var(--wk-bg,var(--wk-bg1,#F1F6FD));}
+.hl-land-back{right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));
+  min-height:46px;padding:0 16px;border:0;border-radius:24px;background:var(--wk-surface-solid);box-shadow:var(--wk-shadow);}
+.hl-land[hidden],.hl-land-back[hidden]{display:none}
+.hl-land header{display:flex;align-items:center;gap:6px;flex:none;padding-bottom:6px}
+.hl-land header i{flex:1;min-width:84px}
+.hl-land header button,.hl-land header label{
+  display:flex;align-items:center;justify-content:center;min-height:44px;font:600 14px/1 var(--wk-sans);color:inherit;
+  background:var(--wk-surface);border:0;box-shadow:var(--wk-edge);border-radius:23px;padding:0 14px;white-space:nowrap;}
+.hl-land header button[aria-pressed=true]{background:var(--wk-ink);color:var(--wk-bg1)}
+.hl-land header label{gap:6px;min-width:0;flex:0 1 150px;padding:0 12px;}
+.hl-land input{width:100%;min-width:0;border:0;background:none;color:inherit;font:inherit;font-size:16px;padding:0}
+.hl-land header label svg{flex:none}
+.hl-land .hl-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 0 calc(16px + env(safe-area-inset-bottom,0px))}
+.hl-ic svg.pixel{width:33px;height:33px;stroke:none;display:block}
+.hl-land .hl-grid{grid-template-columns:repeat(auto-fit,minmax(82px,1fr));row-gap:10px}
+.hl-land .hl-app{gap:6px;min-width:0;min-height:84px}
+.hl-land .hl-app b{font-size:13px;max-width:min(96%,102px);}
+.hl-land .hl-ic{background:linear-gradient(140deg,color-mix(in srgb,var(--c) 18%,var(--wk-surface-solid)),var(--wk-surface-solid))}
+.hl-land p{text-align:center}
+@media(max-width:650px){.hl-land header button{padding:0 10px;font-size:13px}.hl-land header i{min-width:76px}.hl-land header label{flex-basis:100px}}
+`;
     document.head.appendChild(s);
   }
 })();

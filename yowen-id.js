@@ -34,7 +34,7 @@
     configured.apiBase ?? document.querySelector('meta[name="yowen-auth-api"]')?.content ?? "",
   ).trim().replace(/\/+$/, "");
   const supabase = configured.provider === "supabase";
-  const googleOAuth = supabase && configured.googleOAuthEnabled === true;
+  let googleOAuth = false, appleOAuth = false;
   const remote = Boolean(API_BASE) || supabase;
   const authMode = supabase ? "supabase" : API_BASE ? "remote" : "demo";
   let cloudReady = !supabase;
@@ -371,6 +371,7 @@
       ["password", "密碼"], ["code", "驗證碼"],
       ...(remote ? [] : [["qq", "QQ 示範"], ["wx", "微信示範"]]),
       ...(googleOAuth ? [["google", "Google"]] : []),
+      ...(appleOAuth ? [["apple", "Apple"]] : []),
     ].map(([key, text]) => `<button type="button" data-method="${key}" aria-pressed="${G.method === key}" class="${key === "qq" ? "yid-qq" : key === "wx" ? "yid-wx" : key === "google" ? "yid-google" : ""} ${G.method === key ? "on" : ""}" ${G.busy ? "disabled" : ""}>${text}</button>`).join("");
     let body = "";
     if (G.method === "password") {
@@ -414,7 +415,7 @@
     }));
     card.querySelectorAll("[data-method]").forEach((button) => button.addEventListener("click", () => {
       const method = button.dataset.method;
-      if (method === "google") { onGoogle(); return; }
+      if (method === "google" || method === "apple") { onSocial(method); return; }
       if (method === "qq" || method === "wx") {
         if (remote) return;   // 正式模式不顯示這兩個按鈕；保險起見也不做任何事
         G.oauth = method; G.msg = ""; render(); return;
@@ -580,13 +581,15 @@
     }
   }
 
-  async function onGoogle() {
-    if (G.busy || !cloudReady || !googleOAuth) return;
+  async function onSocial(method) {
+    const apple = method === "apple";
+    if (G.busy || !cloudReady || !(apple ? appleOAuth : googleOAuth)) return;
     G.busy = true;
-    setMsg("正在前往 Google 授權…", true);
+    setMsg(apple ? "正在前往 Apple 授權…" : "正在前往 Google 授權…", true);
     render();
     try {
-      await (await cloudProvider()).loginGoogle();
+      const p = await cloudProvider();
+      await (apple ? p.loginApple() : p.loginGoogle());
     } catch (error) {
       setMsg(error?.message ?? String(error));
     } finally {
@@ -874,6 +877,11 @@
     try {
       const provider = await cloudProvider();
       const account = await provider.restore();
+      if (!account && !window.YOWEN_GATE_URL && provider.socialLogins) provider.socialLogins().then(options => {
+        googleOAuth = !!options.google;
+        appleOAuth = !!options.apple;
+        if (G.el && !session() && (googleOAuth || appleOAuth)) render();
+      });
       cloudReady = true;
       if (account) {
         const previous = readJson(LS_SESSION, null);

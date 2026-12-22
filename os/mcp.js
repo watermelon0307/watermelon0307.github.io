@@ -148,10 +148,13 @@
   }
   var sseModule;
   function abortPending() { if(sseModule)sseModule.disconnectAll();requests.forEach(function(c){c.abort();}); requests.clear(); }
+  function permissionChanged() {
+    try { TOP.dispatchEvent(new CustomEvent('yw-mcp-permission-change')); } catch (_) { /* no UI */ }
+  }
   function stop(on) {
     if(initialOwner!==owner())throw Error('帳號已切換');
     authorityRevision++;
-    if(on){blocked.add(stopRef);abortPending();}
+    if(on){blocked.add(stopRef);abortPending();permissionChanged();}
     try {ls().setItem(stopKey,on?'1':'0');} catch (_) {return false;}
     blocked.delete(stopRef);
     log({kind:'perm',note:on?'已緊急停用裝置 MCP':'已解除裝置 MCP 停用'});
@@ -791,7 +794,9 @@
     var p = perms();
     if (!Object.hasOwn(p,k)) return false;
     if (on) p[k] = true; else delete p[k]; // 部分設定內的缺省項一律關閉
-    return grantSave(PK,p,k,!on);
+    const saved=grantSave(PK,p,k,!on);
+    permissionChanged();
+    return saved;
   }
   // 現在可不可以跑這個工具：{ ok, need, confirm, why }
   function gate(need,snapshot) {

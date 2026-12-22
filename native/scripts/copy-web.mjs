@@ -44,13 +44,20 @@ const DRY = process.argv.includes('--dry');
 
 const SKIP_TOP_DIRS = new Set([
   '.git', '.github', '.claude', '.preview', 'node_modules',
-  'native', 'preview', 'docs', 'tools', 'supabase', 'music-server', 'ops', 'deploy',
+  'native', 'preview', 'docs', 'tools', 'supabase', 'music-server', 'ops', 'deploy', 'phone_mcp',
 ]);
 const SKIP_TOP_FILES = new Set([
   'HANDOVER.md', 'ROADMAP.md', 'README.md', 'CLAUDE.md', 'render.yaml', '.gitignore', '.nojekyll',
 ]);
 const SKIP_ANY_NAME = new Set(['Dockerfile', 'Caddyfile', 'README.md', 'report.json', '.gitignore', '.dockerignore', '.DS_Store', 'Thumbs.db']);
-const SKIP_ANY_EXT = new Set(['.py', '.sh', '.pyc', '.blend', '.blend1', '.psd', '.map']);
+const SKIP_ANY_EXT = new Set([
+  '.py', '.sh', '.pyc', '.blend', '.blend1', '.psd', '.map', '.bat', '.cmd', '.ps1',
+  '.pem', '.p8', '.p12', '.pfx', '.key', '.jks', '.keystore', '.cer', '.mobileprovision',
+  '.provisionprofile', '.xcuserstate', '.ipa', '.apk', '.aab',
+]);
+// Only the two public desktop companion downloads are used by the web client.
+// Never nest a local TestFlight export or backup in a subsequent build.
+const PUBLIC_PACKAGES = new Set(['connect-local/warmth-connect.zip', 'oc-studio/oc-bridge.zip']);
 
 // 網站一定要有的檔案：少了就是排除清單寫錯，直接失敗，不要做出一個打不開的 App
 // 延後載入的頁面不會出現在首頁。複製前和成品驗收共用同一份必要檔案清單。
@@ -60,6 +67,7 @@ const MUST_HAVE = [
   'index.html', 'index.app.js', 'index.app.css', 'yw-sqlite.wasm', 'manifest.webmanifest', 'warmth-os.js', 'warmth-os.css',
   'yw-native-runtime.js', 'yw-native.css', 'yw-screen.js', 'yw-screen.css',
   // 帳號隔離、同步和離線還原要一起進入手機副本。
+  'intro/index.html', 'intro/auth-more.js',
   'sw.js', 'yw-idn.js', 'yw-lock.js', 'yw-cloud-save.js',
   'yowen-supabase.js', 'yowen-auth-config.js', 'vendor/supabase-js.2.119.2.js',
   'os/adapters.js', 'os/Main.dc.html', 'os/screen-chat.js', 'icons/icon-512.png',
@@ -78,6 +86,9 @@ const MUST_HAVE = [
 
 function keep(rel) {
   const parts = rel.split('/');
+  if (parts.some(p => p.startsWith('.') || p.endsWith('.xcarchive') || p === 'xcuserdata')) return false;
+  if (rel.toLowerCase().endsWith('.zip') && !PUBLIC_PACKAGES.has(rel)) return false;
+  if (rel === 'ncm_web/docker-compose.yml') return false;
   if (parts.length > 1 && SKIP_TOP_DIRS.has(parts[0])) return false;
   if (parts.length === 1 && (SKIP_TOP_FILES.has(parts[0]) || SKIP_TOP_DIRS.has(parts[0]))) return false;
   if (rel.startsWith('connect-local/xhs/') && rel.endsWith('.gz')) return false;

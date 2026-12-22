@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const src=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
 const scope='https://test.invalid/path/';
-const source=scope+'os/connect.js', alias=source+'?v=20261216-mobile1';
+const source=scope+'os/connect.js', alias=source+'?v=20261222-mobile2';
 const frame=scope+'os/Angel.html';
 function resource(url,{status=503,type='basic',redirected=false,headers={},body='test'}={}) {
   const mime=url.endsWith('.html')?'text/html':url.endsWith('.css')?'text/css':'application/javascript';
