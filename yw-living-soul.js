@@ -256,7 +256,7 @@
     return text[action] || null;
   }
   // Simulated gauges. No inferences about the user's behaviour or health.
-  function snapshot({ life, mood, now, dims, base, names, status, showMood }) {
+  function snapshot({ life, mood, now, dims, base, names, status, showMood }, view) {
     const out = { version:1, status, asOf:null, activity:null, intention:null, metrics:null, state:null, curve:[], history:[] };
     if (status !== 'running' || !life || !time(life.steppedAt) || !time(now) ||
         life.steppedAt > now || life.resumedAt === life.steppedAt || now-life.steppedAt >= 2*HOUR || !actions.has(life.doing) ||
@@ -268,13 +268,21 @@
     const name = key => names[key]?.label || key;
     out.asOf = life.steppedAt;
     out.activity = { action:life.doing, label:name(life.doing) };
-    out.history = trail(life.trail,life.steppedAt).filter(r=>r.at>=now-DAY)
+    // Optional read-side policy. Do not feed edits to the profile back
+    // into the scheduler, change decisions or rewrite the stored trail.
+    const hidden = view?.hidden;
+    const rows = trail(life.trail,life.steppedAt).filter(r=>r.at>=now-DAY);
+    out.history = rows.filter(row=>!hidden?.at(row.at))
       .map(x => ({ at:x.at,action:x.action,energy:x.energy,reason:!showMood && x.reason==='mood' ? 'need' : x.reason, label:name(x.action) }));
     const last=out.history.at(-1);
-    if (last && last.action===life.doing && life.steppedAt-last.at<=HOUR)
+    if (rows.length!==out.history.length) out.filtered=true;
+    if (hidden && rows.length && rows.at(-1).at!==last?.at) out.activity=null;
+    if (out.activity && last && last.action===life.doing && life.steppedAt-last.at<=HOUR)
       out.intention=intention(last.action,last.reason);
-    const week=days(life.week,life.steppedAt,life.day);
-    out.days=week.filter(d=>now-d.through<7*DAY).map(d=>({
+    const recentDays=days(life.week,life.steppedAt,life.day).filter(d=>now-d.through<7*DAY);
+    const week=recentDays.filter(d=>(!view?.days || view.days.has(d.day)) && !hidden?.day(d.day));
+    if(hidden && recentDays.length!==week.length)out.filtered=true;
+    out.days=week.map(d=>({
       day:d.day, activities:Object.entries(d.minutes).map(([key,minutes])=>({key,label:name(key),minutes}))
         .sort((a,b)=>b.minutes-a.minutes),
       ...(showMood && d.n ? {mood:Math.round(d.v/d.n),samples:d.n} : {})
@@ -293,7 +301,9 @@
       satisfaction:pct(.5*met+.35*v+.15*energy),
       stress:pct(.4*fatigue+.35*(1-v)+.25*a*(1-v))
     };
-    const series=samplesOf(mood,now).filter(s=>!time(life.moodSince) || s.at>=life.moodSince);
+    const samples=samplesOf(mood,now).filter(s=>!time(life.moodSince) || s.at>=life.moodSince);
+    const series=samples.filter(s=>!hidden?.at(s.at));
+    if(series.length!==samples.length)out.filtered=true;
     const recent=series.filter(s=>s.at>=now-6*HOUR);
     out.state={
       label:Object.hasOwn(moods,mood.label) ? mood.label : null,
@@ -303,6 +313,27 @@
     const trend=temperament(week,now);
     if (trend) out.state.trend={mood:pct(trend.v),days:trend.days};
     out.curve=series.map(s=>({at:s.at,mood:pct(s.v)}));
+    return out;
+  }
+  // A reading belongs to a simulated activity only when a single
+  // recorded [start, end) interval actually covers that instant. Samples
+  // at the frontier, overlaps and old steps without offsets stay unlabelled.
+  function visibleSnapshot(input, view) {
+    const out=snapshot(input,view);
+    if(!out.curve.length)return out;
+    const {life,now}=input;
+    const steps=trail(life.trail,life.steppedAt).filter(x=>x.at>=now-DAY && x.span);
+    const visible=new Set(out.history.map(x=>x.at));
+    out.curveThrough=now;
+    for(const sample of out.curve){
+      const matches=steps.filter(x=>x.at<=sample.at && sample.at<x.at+x.span*60000);
+      if(matches.length!==1)continue;
+      const step=matches[0];
+      if(!visible.has(step.at))continue;
+      const stamp=daySlot(sample.at,step.offset,1);
+      if(!stamp||view?.hidden?.day(stamp.day))continue;
+      sample.role={...stamp,offset:step.offset};
+    }
     return out;
   }
   // A day is a civil date on the character's clock. Sunday is zero,
@@ -421,7 +452,7 @@
     return result;
   }
   const week=Object.freeze({kinds:weekKinds,day:weekDay,addDays,rule:weekRule,slots:weekSlots,rows:weekRows,effects:weekEffects});
-  const api = Object.freeze({ week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays, dayReview });
+  const api = Object.freeze({ visibleSnapshot, week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays, dayReview });
   if (typeof module === 'object' && module.exports) module.exports=api;
   else host.YWLivingSoul=api;
 })(globalThis);
