@@ -185,7 +185,8 @@
 
   // ---------- 套用 ----------
   const chatPrefs = window.YWPreferences.chat;
-  var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', chatPrefs.keys.layout, SBCUR];
+  var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', chatPrefs.keys.layout, SBCUR,
+    'warmth.os.skin', 'warmth.chat.look', 'warmth.player', 'warmth.bubbles'];   // 後四個：算好的成品、聊天室自己的外觀、播放器、氣泡原稿（os/look-kit.js 套用時會一起換）
   function snapshot(label) {
     var o = { at: Date.now(), label: label, keys: {} }, n = 0;
     SNAP_KEYS.forEach(function (k) { var v = lsGet(k); o.keys[k] = v; n += v ? v.length : 0; });
@@ -210,7 +211,8 @@
   }
   function lightOf(hex) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return false; var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return (r * 0.299 + g * 0.587 + b * 0.114) > 160; }
   var put = {
-    tokens: function (tok, base) { var t = Object.assign({}, tok); if (!t.tpl) t.tpl = base || 'star-glass'; lsSet('warmth.theme', t.tpl); lsSet('warmth.tokens', JSON.stringify(t)); poke('warmth.tokens'); },
+    // 跟介面工作室按「套用」是同一條路（字體、聊天室、播放器都會換）；主畫面桌布只在作品真的帶桌布時才換，由 put.wallpaper 處理
+    tokens: function (tok, base) { var t = Object.assign({}, tok); if (!t.tpl) t.tpl = base || 'star-glass'; return window.YWLook.apply(t, { wallpaper: false }); },
     tone: function (k) { if (TONES.indexOf(k) < 0) return; if (k === 'mist') lsDel('warmth.ui.tone'); else lsSet('warmth.ui.tone', k); poke('warmth.ui.tone'); },
     wallpaper: function (w) {
       var bg = wallCss(w); if (!bg) return false;
@@ -247,7 +249,7 @@
     snapshot(opt.title || KIND_N[kind]);
     if (kind === 'theme') {
       var P = opt.parts || {}, on = function (k) { return P[k] !== false; };
-      if (on('tokens')) { put.tokens(x.tokens, x.base); done.push('介面配色'); }
+      if (on('tokens')) { var tk = put.tokens(x.tokens, x.base); if (!tk.ok) return { ok: false, msg: tk.msg }; done.push('介面配色'); }
       if (x.tone && on('tone')) { put.tone(x.tone); done.push('系統配色'); }
       if (x.wallpaper && on('wallpaper') && put.wallpaper(x.wallpaper) !== false) done.push('桌布');
       if (x.icons && on('icons')) { put.icons(x.icons); done.push('圖示'); }

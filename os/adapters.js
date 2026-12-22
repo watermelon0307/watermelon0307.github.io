@@ -2398,42 +2398,13 @@
   });
 
   // ============================================================
-  // 介面工作室：套用時把主題真的送到主畫面桌布、聊天室與全部畫面的字體；
+  // 介面工作室：套用時把主題送到主畫面桌布、聊天室與全部畫面的字體（os/look-kit.js 的 apply）；
   // 組件工具從這裡進去（分頁列尾巴的捷徑）。圖示、鍵盤已經是工作室自己的分頁（Studio.dc.html#icons／#keyboard），不再另外加入口
   // ============================================================
   var SKIN_KEY = 'warmth.os.skin';
-  function fontHref(f) { return f && f.g ? 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(f.g).replace(/%20/g, '+') + '&display=swap' : ''; }
   W.adapt('Studio', function (inst) {
     var root = W.root();
     if (!root) return;
-    function saveSkin() {
-      var t = inst.state.tok, T = inst.T(), g = { chat: t.chat, bubble: t.bubble, own: false };
-      var base = inst.chatBase(g, T), bc = inst.bubbleCss(g.bubble, base);
-      var fUI = inst.fontById ? inst.fontById(t.font) : null, fCh = inst.fontById ? inst.fontById(t.chatFont || t.font) : null;
-      var cr = t.bubble.tail === 'corner' ? 5 : t.bubble.tail === 'sharp' ? Math.min(bc.bR, 6) : Math.max(4, Math.round(bc.bR * 0.38));
-      var wall = String(T.wall || '');
-      if (wall.length > 150000) wall = T.bg;   // 太大的照片桌布不重複存
-      var skin = {
-        v: 1, at: Date.now(), tpl: t.tpl, name: (inst.tplOf(t.tpl) || {}).n || '',
-        ui: { font: fUI && fUI.id !== 'sys' ? inst.fontOf(t.font).ff : '', href: fontHref(fUI), fscale: t.fscale || 1 },
-        chat: {
-          active: true, wall: String(base.wall || '').length > 150000 ? base.b0 : base.wall, dark: !!base.dark,
-          surf: base.surf, bf: base.bf, tx: base.tx, muted: base.muted, ac: base.ac,
-          send: 'linear-gradient(135deg, ' + base.ac + ', ' + inst.mix(base.ac, '#FFFFFF', 0.2) + ')', sendInk: inst.inkOn(base.ac),
-          font: fCh && fCh.id !== 'sys' ? base.font : '', href: fontHref(fCh), fscale: t.fscale || 1,
-          r: bc.bR, cr: cr, thBg: bc.thBg, thInk: bc.thInk, thSh: bc.thSh, thOl: bc.thOl, miBg: bc.miBg, miInk: bc.miInk, miSh: bc.miSh, miOl: bc.miOl, bBf: bc.bBf
-        }
-      };
-      try { localStorage.setItem(SKIN_KEY, JSON.stringify(skin)); } catch (e) {}
-      // 主畫面桌布
-      if (wall) { try { localStorage.setItem('warmth.wallpaper', JSON.stringify({ v: 2, id: 'studio:' + t.tpl, bg: wall, light: !T.wallDark && (t.wDim || 0) < 30, blur: t.wBlur || 0, dim: t.wDim || 0, orb: false })); } catch (e) {} }
-    }
-    var origApply = inst.apply;
-    inst.apply = function () {
-      var r = origApply.apply(inst, arguments);
-      try { saveSkin(); } catch (e) { console.warn('[WOS] 套用到聊天室失敗', e); }
-      return r;
-    };
     W.refresh();
 
     // 快速美化的分頁列後面加上「組件」（完整的編輯器，打開後按返回回到這裡）
