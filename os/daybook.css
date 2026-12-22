@@ -1,5 +1,6 @@
 /* 日程總表＋相遇紀念卡（os/daybook.js，設定 › 待辦與行事曆）。
    顏色全部用 kit.css 的變數，日夜與四種色調一起成立；五類各有一個記號色，只用在小圓點和日期塊的細邊。 */
+.db-meet,.db-list,.yw-td-editor.yw-db{--db-hit:max(44px,calc(44px / var(--wos-s,1)))}
 .db-meet{position:relative;overflow:hidden;margin-bottom:14px;padding:22px 20px 0;border-radius:var(--wk-r,24px);color:var(--wk-ink);background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);-webkit-backdrop-filter:var(--wk-blur);backdrop-filter:var(--wk-blur)}
 .db-meet::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(70% 90% at 12% 0,color-mix(in srgb,var(--wk-acc) 17%,transparent),transparent 72%),radial-gradient(60% 80% at 100% 12%,color-mix(in srgb,#E3A25B 15%,transparent),transparent 74%)}
 .db-meet>*{position:relative}
@@ -9,7 +10,7 @@
 .db-av+.db-av{margin-left:-15px}
 .db-who{flex:1;min-width:0}
 .db-who b{display:block;font:600 15px/22px var(--wk-sans,sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.db-since{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:-2px 0 -8px;padding:0;border:0;background:none;color:var(--wk-ink-2);font:400 13px/18px var(--wk-sans,sans-serif);text-align:start;cursor:pointer}
+.db-since{display:inline-flex;align-items:center;gap:6px;min-height:var(--db-hit);max-width:100%;margin:-2px 0 -8px;padding:0;border:0;background:none;color:var(--wk-ink-2);font:400 13px/18px var(--wk-sans,sans-serif);text-align:start;cursor:pointer}
 .db-since svg{flex:none;opacity:.7}
 .db-count{display:flex;align-items:baseline;gap:10px;margin:16px 0 18px}
 .db-count strong{font:500 clamp(46px,15vw,64px)/.95 var(--wk-serif,"Noto Serif TC",serif);letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
@@ -65,13 +66,16 @@ button.db-row:active{background:var(--wk-surface-2)}
 .db-msg{padding:18px 20px;font-size:13.5px;line-height:21px;color:var(--wk-ink-2);text-align:center}
 .db-msg .db-btn{margin-top:10px}
 .db-ov{margin:6px 14px 4px;padding:4px 14px;border-radius:16px;background:var(--wk-surface-2)}
-.db-ov label{display:flex;align-items:center;gap:12px;min-height:52px;padding:9px 0;box-sizing:border-box;cursor:pointer}
+.db-ov label{display:flex;align-items:center;gap:12px;min-height:max(52px,var(--db-hit));padding:9px 0;box-sizing:border-box;cursor:pointer}
 .db-ov label+label{box-shadow:inset 0 1px 0 var(--wk-line)}
 .db-ov span{flex:1;min-width:0;font-size:14px;line-height:20px}
 .db-ov small{display:block;font-size:12px;line-height:17px;color:var(--wk-ink-2)}
-.db-ov input,.yw-db .db-ck input{flex:none;appearance:none;-webkit-appearance:none;width:46px;height:28px;margin:0;padding:0;min-height:0;border:0;border-radius:14px;background:var(--wk-well,rgba(60,84,110,.16));box-shadow:var(--wk-inset-deep,inset 0 1px 3px rgba(0,0,0,.2));position:relative;cursor:pointer;transition:background .2s}
-.db-ov input::after,.yw-db .db-ck input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:var(--wk-cap,#fff);box-shadow:var(--wk-puff,0 1px 3px rgba(0,0,0,.3));transition:transform .25s}
-.db-ov input:checked,.yw-db .db-ck input:checked{background:var(--wk-acc)}
+/* 保留 46×28 的滑軌。整列標籤都能按，縮放後原生開關仍至少 44×44。 */
+.db-ov input,.yw-db .db-ck input{flex:none;appearance:none;-webkit-appearance:none;box-sizing:border-box;width:46px;min-width:var(--db-hit);height:var(--db-hit);min-height:44px;margin:0;padding:0;border:0;border-radius:14px;background:none;box-shadow:none;position:relative;cursor:pointer}
+.db-ov input{margin:-8px 0}
+.db-ov input::before,.yw-db .db-ck input::before{content:"";position:absolute;left:calc(50% - 23px);top:calc(50% - 14px);width:46px;height:28px;border-radius:14px;background:var(--wk-well,rgba(60,84,110,.16));box-shadow:var(--wk-inset-deep,inset 0 1px 3px rgba(0,0,0,.2));transition:background .2s}
+.db-ov input::after,.yw-db .db-ck input::after{content:"";position:absolute;left:calc(50% - 20px);top:calc(50% - 11px);width:22px;height:22px;border-radius:11px;background:var(--wk-cap,#fff);box-shadow:var(--wk-puff,0 1px 3px rgba(0,0,0,.3));transition:transform .25s}
+.db-ov input:checked::before,.yw-db .db-ck input:checked::before{background:var(--wk-acc)}
 .db-ov input:checked::after,.yw-db .db-ck input:checked::after{transform:translateX(18px)}
 .db-meet :focus-visible,.db-list :focus-visible{outline:2px solid var(--wk-acc);outline-offset:2px}
 /* 新增／修改的面板：沿用 todo-editor.css 的 dialog.yw-td-editor */
@@ -82,7 +86,6 @@ button.db-row:active{background:var(--wk-surface-2)}
 .yw-td-editor.yw-db label.db-ck{display:flex;align-items:center;gap:12px;min-height:44px;color:var(--wk-ink)}
 .yw-db .db-ck span{flex:1;min-width:0}
 .yw-db .db-ck small{display:block;font-size:12px;line-height:17px;font-weight:400;color:var(--wk-ink-2)}
-.yw-td-editor.yw-db .db-ck input{display:block;width:46px;min-width:46px;min-height:0;height:28px;padding:0;margin:0}
 .yw-td-editor.yw-db button.db-del{color:var(--wk-bad,#a83332);background:var(--wk-bad-soft,#fbeceb)}
 @media (min-width:700px){.db-meet{padding:26px 28px 0}.db-next{margin:0 -28px}.db-next>div:first-child{padding-left:28px}.db-av{width:68px;height:68px}}
-@media (prefers-reduced-motion:reduce){.db-ov input,.db-ov input::after,.yw-db .db-ck input,.yw-db .db-ck input::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.db-ov input::before,.db-ov input::after,.yw-db .db-ck input::before,.yw-db .db-ck input::after{transition:none}}

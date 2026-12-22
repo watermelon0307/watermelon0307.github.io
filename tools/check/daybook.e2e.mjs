@@ -36,6 +36,17 @@ await withAngel(async page=>{
   const list=f.locator('[data-daybook=list]'),meet=f.locator('[data-daybook=meet]');
   await list.locator('.db-row').first().waitFor();
   await meet.locator('.db-count strong').waitFor();
+  // Check the actual native controls and edge taps. A large label
+  // alone must not hide a tiny checkbox or a clipped date button.
+  async function target(control){
+    await control.scrollIntoViewIfNeeded();
+    const box=await control.evaluate(el=>{
+      const r=el.getBoundingClientRect(),label=el.closest('label')?.getBoundingClientRect();
+      return [r.width,r.height,!label||r.top>=label.top-.5&&r.bottom<=label.bottom+.5];
+    });
+    assert.ok(box[0]>=43.5&&box[1]>=43.5&&box[2],'44px tap area inside its row '+box.join(' × '));
+  }
+  await target(meet.locator('.db-since'));
   assert.match(await meet.innerText(),/小滿 和 沈硯/);
   assert.equal(await meet.locator('.db-count strong').innerText(),'98');
   const text=()=>list.innerText();
@@ -44,9 +55,14 @@ await withAngel(async page=>{
   // 只在本機疊：打開之後不能有任何 API 帶到內容
   const fr=page.frames().find(x=>x.url().includes('/Settings.dc.html'));
   await fr.evaluate(()=>{window.seen=[];const api=window.WOS.api;window.WOS.api=(p,o)=>{window.seen.push(p+' '+JSON.stringify(o||{}));return api(p,o);};});
-  await list.locator('[data-ov=cycle]').check();
+  const cycle=list.locator('[data-ov=cycle]'),notes=list.locator('[data-ov=notes]');
+  await target(cycle);
+  await cycle.check({position:{x:23,y:3}});
+  assert.equal(await notes.isChecked(),false);
   await list.locator('.db-row[data-k=cycle]').first().waitFor();
-  await list.locator('[data-ov=notes]').check();
+  await target(notes);
+  await notes.check({position:{x:23,y:41}});
+  assert.equal(await cycle.isChecked(),true);
   assert.match(await text(),/回診要帶健保卡/);assert.doesNotMatch(await text(),/上鎖的祕密/);
   assert.deepEqual(await fr.evaluate(()=>window.seen),[]);
   assert.doesNotMatch(await page.evaluate(async()=>JSON.stringify(await api('life/calendar?limit=500'))),/經期|回診/);
@@ -82,7 +98,9 @@ await withAngel(async page=>{
   assert.match(await list.locator('.db-row').filter({hasText:'媽媽'}).innerText(),/TA 不知道/);
   // 改、刪
   await list.locator('.db-row').filter({hasText:'媽媽'}).click();
-  await dlg.locator('[name=tell]').check();
+  const tell=dlg.locator('[name=tell]');
+  await target(tell);
+  await tell.check({position:{x:23,y:41}});
   await dlg.locator('[type=submit]').click();
   await list.getByText('TA 也知道').waitFor();
   await list.locator('.db-row').filter({hasText:'媽媽'}).click();
