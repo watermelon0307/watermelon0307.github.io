@@ -1166,8 +1166,7 @@ try {
     await page.goto(base+'/check.html');
     pass(path+' 中斷時，仍可離線開啟上一版手帳的印章及既有旅程');
   }
-  if(play){
-    drop='os/play/game.mjs';
+  if(play)for(drop of ['os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs']){
     const state=await update();
     assert.equal(state,'redundant','不能啟用不完整的遊戲中心');
     assert.deepEqual(await shell(old),report.original);

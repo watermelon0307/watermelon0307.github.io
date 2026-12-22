@@ -4,19 +4,21 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
-const files=['os/Play.html',...['app.mjs','session.mjs','views.mjs','art.mjs','game.mjs','strings.mjs',
+const files=['os/Play.html',...['app.mjs','session.mjs','views.mjs','art.mjs','game.mjs','kitchen.mjs','kitchen-view.mjs','strings.mjs',
   'styles.css','valley.svg'].map(n=>'os/play/'+n)];
 const shared=['os/link-api.js','os/shared/live.mjs','os/shared/markup.mjs','os/shared/uuid.mjs'];
-async function visit(page,offline){
+async function visit(page,offline,current=false){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
   await page.evaluate(()=>{if(WarmthOS.depth)WarmthOS.home();});
   await page.waitForFunction(()=>!WarmthOS.depth&&!document.querySelector('.wos-moving'));
   await page.evaluate(()=>WarmthOS.nav('Play.html',{}));
   const f=page.frameLocator('.wos-win.top.ready[data-page="Play"] iframe');
   await f.locator('.hero').waitFor();
-  assert.equal(await f.locator('.trio .cover').count(),3);
+  const n=await f.locator('.trio .cover').count();
+  if(current)assert.equal(n,4);
+  else assert([3,4].includes(n));
   assert.equal(await page.evaluate(()=>!navigator.onLine),offline);
-  await f.locator('[data-act="choose"][data-id=canal]').click();
+  await f.locator('[data-act="choose"][data-id='+(current?'kitchen':'canal')+']').click();
   assert.equal(await f.locator('dialog .level').count(),3);
   await f.locator('[data-act="dismiss"]').click();
   assert.equal(await f.locator('.match,.lobby').count(),0);
@@ -53,8 +55,8 @@ export async function verify(page,build,boot){
     const body=await readFile(new URL('../../'+path,import.meta.url));
     assert.equal(hash,createHash('sha256').update(body).digest('hex'),path);
   }
-  await visit(page,true);
+  await visit(page,true,true);
   await boot();
-  await visit(page,true);
+  await visit(page,true,true);
   return {checked:Object.keys(hashes).length};
 }
