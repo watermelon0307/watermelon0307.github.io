@@ -34929,15 +34929,21 @@ function ab(e) {
   return e.db.all("SELECT * FROM plans ORDER BY active DESC, time").map(sp);
 }
 function htA(e, A) {
-  const [t, i] = e.time.split(":").map(Number);
+  // The calendar accepts all-day plans. A blank or unreadable local
+  // clock has no reminder time, including during startup and restore.
+  const hm=ywLifeCalHm(e.time);
+  if (!hm || !Number.isFinite(A.getTime())) return null;
+  const [t,i]=hm;
   if (e.repeat === "once") {
-    if (!e.date) return null;
-    const [n, s, a] = e.date.split("-").map(Number), r = new Date(n, s - 1, a, t, i);
+    const r=ywLifeCalYmd(e.date);
+    if (!r) return null;
+    r.setHours(t,i,0,0);
     return r.getTime() > A.getTime() ? r : null;
   }
+  if (!["daily","weekdays","weekly"].includes(e.repeat)) return null;
   for (let n = 0; n < 8; n++) {
     const s = new Date(A);
-    if (s.setDate(s.getDate() + n), s.setHours(t, i, 0, 0), s.getTime() <= A.getTime()) continue;
+    if (s.setDate(s.getDate() + n), s.setHours(t, i, 0, 0), !(s.getTime() > A.getTime())) continue;
     const a = s.getDay();
     if (!(e.repeat === "weekdays" && (a === 0 || a === 6)) && !(e.repeat === "weekly" && a !== e.weekday)) return s;
   }
@@ -34950,19 +34956,55 @@ function J1(e, A) {
   const i = sp(t);
   if (!i.active) return;
   const n = htA(i, e.now());
-  n && $t(e, "plan", n.getTime(), { planId: A }, i.characterId);
+  if (n && Number.isSafeInteger(n.getTime())) $t(e, "plan", n.getTime(), { planId: A }, i.characterId);
 }
 // Local change notification for the device worker. No title, word, definition
 // or worldbook data is copied onto the application event stream.
 function ywFlowSource(app,source,actor) {
   try { app.bus.publish({ type: "flow_source", source, actor, ref: crypto.randomUUID() }); } catch {}
 }
+function ywValidPlan(p) {
+  if(!p || typeof p.characterId!=="string" || !p.characterId ||
+     typeof p.title!=="string" || !p.title.trim() ||
+     typeof p.time!=="string" || (p.time!=="" && !ywLifeCalHm(p.time)) ||
+     (p.id!=null && (typeof p.id!=="string" || !p.id)) ||
+     (p.active!==undefined && typeof p.active!=="boolean") ||
+     (p.date!=null && typeof p.date!=="string") ||
+     (p.weekday!=null && !Number.isInteger(p.weekday)) ||
+     !["message","call"].includes(p.kind??"message"))return false;
+  switch(p.repeat??"daily"){
+    case "once": return !!ywLifeCalYmd(p.date);
+    case "weekly": return Number.isInteger(p.weekday) && p.weekday>=0 && p.weekday<=6;
+    case "weekdays": case "daily": return true;
+    default: return false;
+  }
+}
 function FSA(e, A) {
-  const t = A.id ?? Ze("pl_");
-  return e.db.get("SELECT id FROM plans WHERE id = ?", t) ? e.db.run("UPDATE plans SET character_id=?, title=?, repeat=?, time=?, date=?, weekday=?, kind=?, active=? WHERE id=?", A.characterId, A.title, A.repeat ?? "daily", A.time, A.date ?? null, A.weekday ?? null, A.kind ?? "message", A.active === false ? 0 : 1, t) : e.db.run("INSERT INTO plans(id, character_id, title, repeat, time, date, weekday, kind, created_at) VALUES(?,?,?,?,?,?,?,?,?)", t, A.characterId, A.title.slice(0, 80), A.repeat ?? "daily", A.time, A.date ?? null, A.weekday ?? null, A.kind ?? "message", e.now().getTime()), J1(e, t), ywFlowSource(e,"plans",A.characterId), sp(e.db.get("SELECT * FROM plans WHERE id = ?", t));
+  const id=A.id??Ze("pl_");
+  // Write both sides together. A failed reminder must never leave a plan
+  // the UI thinks was rejected, or cancel the previous valid reminder.
+  const saved=e.db.tx(()=>{
+    const old=e.db.get("SELECT id FROM plans WHERE id = ?",id);
+    const args=[A.characterId,old?A.title:A.title.slice(0,80),A.repeat??"daily",A.time.trim(),
+      A.date??null,A.weekday??null,A.kind??"message",A.active===false?0:1];
+    if(old)e.db.run("UPDATE plans SET character_id=?, title=?, repeat=?, time=?, date=?, weekday=?, kind=?, active=? WHERE id=?",...args,id);
+    else e.db.run("INSERT INTO plans(id, character_id, title, repeat, time, date, weekday, kind, active, created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",id,...args,e.now().getTime());
+    J1(e,id);
+    return sp(e.db.get("SELECT * FROM plans WHERE id = ?",id));
+  });
+  ywFlowSource(e,"plans",saved.characterId);
+  ywCalendarChanged(e);
+  return saved;
 }
 function xSA(e, A) {
-  e.db.run("DELETE FROM plans WHERE id = ?", A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type = 'plan' AND json_extract(payload, '$.planId') = ?", A);
+  const old=e.db.get("SELECT character_id FROM plans WHERE id = ?",A);
+  if(!old)return;
+  e.db.tx(()=>{
+    e.db.run("DELETE FROM plans WHERE id = ?",A);
+    J1(e,A);
+  });
+  ywFlowSource(e,"plans",old.character_id);
+  ywCalendarChanged(e);
 }
 async function GSA(e, A) {
   const t = e.db.get("SELECT * FROM plans WHERE id = ?", A);
@@ -34978,6 +35020,8 @@ async function USA(e, A) {
   const t = e.db.get("SELECT * FROM plans WHERE id = ?", A);
   if (!t) return;
   const i = sp(t);
+  // A job queued on another version or before an edit may still wake.
+  if (!i.active || !ywLifeCalHm(i.time)) return;
   if (i.kind === "call") {
     const { startCall: n } = await _i(async () => {
       const { startCall: s } = await Promise.resolve().then(() => ByA);
@@ -54142,7 +54186,15 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const r=ywLifeSharePut(A,change);
     if(!r.error && !r.todoReplies)ywCancelTodoResponses(A);
     return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
-  }), i.post("/api/life/plans", async (c) => c.json(FSA(A, await c.req.json()))), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
+  }), i.post("/api/life/plans", async (c) => {
+    const owner=ywSessionOwner(), epoch=Go(A), file=ywFileEpoch;
+    const plan=await c.req.json().catch(()=>null);
+    if(!ywBurstCurrent(A) || owner!==ywSessionOwner() || epoch!==Go(A) || file!==ywFileEpoch || gF || ywRestoreTransaction)
+      return c.json({error:"使用中的身分已變更，請重新開啟計畫。"},409);
+    if(!ywValidPlan(plan))return c.json({error:"請確認計畫名稱、角色、日期與時間。時間留空可建立全天計畫。"},400);
+    if(!zA(A.db,plan.characterId))return c.json({error:"找不到計畫中的角色。"},404);
+    return c.json(FSA(A,plan));
+  }), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
     const E = await c.req.json();
     return c.json(YSA(A, E.kind === "workout" ? "workout" : "water", Number(E.value) || 1, E.note));
   }), i.get("/api/life/wallet", (c) => c.json(Pw(A))), i.get("/api/wallet/paid", (c) => c.json(Zf(A))), i.get("/api/wallet/paid/check", (c) => {
@@ -61394,8 +61446,8 @@ function BHA() {
     r();
   }, [r]), o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "監督計畫", right: o.jsx("button", { className: "icon-btn", "aria-label": "新增", onClick: () => n(true), children: o.jsx(ks, { size: 22 }) }) }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [A.length === 0 && o.jsx(so, { icon: "⏰", children: "想早起、健身、搶購、按時吃藥？設好時間，TA 會準時來督促你（也可以打電話）。" }), A.map((g) => {
     const I = e.characters.find((B) => B.id === g.characterId), C = g.doneDates.includes(ZC());
-    return o.jsxs("div", { className: "card row", children: [o.jsx(Xi, { ch: I, size: 38 }), o.jsxs("div", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 600 }, children: g.title }), o.jsxs("div", { className: "small muted", children: [{ once: g.date ?? "一次", daily: "每天", weekdays: "平日", weekly: `每週${"日一二三四五六"[g.weekday ?? 0]}` }[g.repeat], " ", g.time, "・", g.kind === "call" ? "打電話" : "傳訊息", "・", I?.name, g.streak > 0 ? `・連續 ${g.streak} 次` : ""] })] }), C ? o.jsx("span", { className: "tag", children: "今天完成" }) : o.jsxs("button", { className: "btn sm", onClick: () => oA.post(`/api/life/plans/${g.id}/done`).then(r), children: [o.jsx(Sc, { size: 14 }), " 打卡"] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除", onClick: () => confirm("刪除這個計畫？") && oA.del(`/api/life/plans/${g.id}`).then(r), children: o.jsx(Vs, { size: 15, color: "var(--ink-3)" }) })] }, g.id);
-  })] }), o.jsxs(Ot, { open: i, onClose: () => n(false), title: "新增監督計畫", children: [o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "要做什麼" }), o.jsx("input", { className: "input", value: s.title, onChange: (g) => a({ ...s, title: g.target.value }), placeholder: "例：晚上九點健身三十分鐘、十點搶演唱會門票" })] }), o.jsxs("div", { className: "row", children: [o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "時間" }), o.jsx("input", { className: "input", type: "time", value: s.time, onChange: (g) => a({ ...s, time: g.target.value }) })] }), o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "誰來監督" }), o.jsx("select", { className: "select", value: s.characterId, onChange: (g) => a({ ...s, characterId: g.target.value }), children: e.characters.map((g) => o.jsx("option", { value: g.id, children: g.name }, g.id)) })] })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "重複" }), o.jsx(fs, { value: s.repeat, onChange: (g) => a({ ...s, repeat: g }), options: [{ value: "once", label: "一次" }, { value: "daily", label: "每天" }, { value: "weekdays", label: "平日" }, { value: "weekly", label: "每週" }] })] }), s.repeat === "once" && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "日期" }), o.jsx("input", { className: "input", type: "date", value: s.date, onChange: (g) => a({ ...s, date: g.target.value }) })] }), s.repeat === "weekly" && o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "星期" }), o.jsx("div", { className: "chips", children: "日一二三四五六".split("").map((g, I) => o.jsx("button", { className: `chip ${s.weekday === I ? "on" : ""}`, onClick: () => a({ ...s, weekday: I }), children: g }, g)) })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "提醒方式" }), o.jsx(fs, { value: s.kind, onChange: (g) => a({ ...s, kind: g }), options: [{ value: "message", label: "傳訊息" }, { value: "call", label: "打電話" }] })] }), o.jsx("button", { className: "btn primary block", disabled: !s.title.trim() || !s.characterId, onClick: async () => {
+    return o.jsxs("div", { className: "card row", children: [o.jsx(Xi, { ch: I, size: 38 }), o.jsxs("div", { className: "grow", children: [o.jsx("div", { style: { fontWeight: 600 }, children: g.title }), o.jsxs("div", { className: "small muted", children: [{ once: g.date ?? "一次", daily: "每天", weekdays: "平日", weekly: `每週${"日一二三四五六"[g.weekday ?? 0]}` }[g.repeat], " ", !ywLifeCalHm(g.time) ? "全天・不提醒" : g.time + (g.kind === "call" ? "・打電話" : "・傳訊息"), "・", I?.name, g.streak > 0 ? `・連續 ${g.streak} 次` : ""] })] }), C ? o.jsx("span", { className: "tag", children: "今天完成" }) : o.jsxs("button", { className: "btn sm", onClick: () => oA.post(`/api/life/plans/${g.id}/done`).then(r), children: [o.jsx(Sc, { size: 14 }), " 打卡"] }), o.jsx("button", { className: "icon-btn", "aria-label": "刪除", onClick: () => confirm("刪除這個計畫？") && oA.del(`/api/life/plans/${g.id}`).then(r), children: o.jsx(Vs, { size: 15, color: "var(--ink-3)" }) })] }, g.id);
+  })] }), o.jsxs(Ot, { open: i, onClose: () => n(false), title: "新增監督計畫", children: [o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "要做什麼" }), o.jsx("input", { className: "input", value: s.title, onChange: (g) => a({ ...s, title: g.target.value }), placeholder: "例：晚上九點健身三十分鐘、十點搶演唱會門票" })] }), o.jsxs("div", { className: "row", children: [o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "時間" }), o.jsx("input", { className: "input", type: "time", value: s.time, onChange: (g) => a({ ...s, time: g.target.value }) }), o.jsx("small", { className:"muted",children:"留空為全天，不發提醒" })] }), o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "誰來監督" }), o.jsx("select", { className: "select", value: s.characterId, onChange: (g) => a({ ...s, characterId: g.target.value }), children: e.characters.map((g) => o.jsx("option", { value: g.id, children: g.name }, g.id)) })] })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "重複" }), o.jsx(fs, { value: s.repeat, onChange: (g) => a({ ...s, repeat: g }), options: [{ value: "once", label: "一次" }, { value: "daily", label: "每天" }, { value: "weekdays", label: "平日" }, { value: "weekly", label: "每週" }] })] }), s.repeat === "once" && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "日期" }), o.jsx("input", { className: "input", type: "date", value: s.date, onChange: (g) => a({ ...s, date: g.target.value }) })] }), s.repeat === "weekly" && o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "星期" }), o.jsx("div", { className: "chips", children: "日一二三四五六".split("").map((g, I) => o.jsx("button", { className: `chip ${s.weekday === I ? "on" : ""}`, onClick: () => a({ ...s, weekday: I }), children: g }, g)) })] }), s.time && o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "提醒方式" }), o.jsx(fs, { value: s.kind, onChange: (g) => a({ ...s, kind: g }), options: [{ value: "message", label: "傳訊息" }, { value: "call", label: "打電話" }] })] }), o.jsx("button", { className: "btn primary block", disabled: !ywValidPlan(s), onClick: async () => {
     await oA.post("/api/life/plans", s), n(false), a({ ...s, title: "" }), r();
   }, children: "建立" })] })] });
 }

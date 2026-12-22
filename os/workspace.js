@@ -401,7 +401,8 @@
     if (plans.length) html += '<p class="ws-sub">你請 TA 盯的計畫</p><ul class="ws-evs">' + plans.slice(0, 8).map((p) => {
       const doneT = Array.isArray(p.doneDates) && p.doneDates.indexOf(k) >= 0;
       const rep = p.repeat === 'weekly' ? '每週' + WD[+p.weekday || 0] : p.repeat === 'once' ? (p.date ? mdOf(p.date) : '一次') : REP[p.repeat] || '';
-      return '<li class="ws-ev"><span class="ws-ev-t wk-num">' + esc(p.time) + '</span><div class="ws-ev-m"><span>' + esc(p.title) + '</span><small>' + esc([rep, nm(p.characterId) + (p.kind === 'call' ? '會打電話' : '會傳訊息'), p.streak > 0 ? '連續 ' + p.streak + ' 次' : ''].filter(Boolean).join(' · ')) + '</small></div>' + (doneT ? tag('今天完成', 'done') : tag('依資料整理', 'data')) + '</li>';
+      const timed = /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(String(p.time || '').trim());
+      return '<li class="ws-ev"><span class="ws-ev-t wk-num">' + (timed ? esc(p.time) : '全天') + '</span><div class="ws-ev-m"><span>' + esc(p.title) + '</span><small>' + esc([rep, nm(p.characterId) + (!timed ? '・不提醒' : p.kind === 'call' ? '會打電話' : '會傳訊息'), p.streak > 0 ? '連續 ' + p.streak + ' 次' : ''].filter(Boolean).join(' · ')) + '</small></div>' + (doneT ? tag('今天完成', 'done') : tag('依資料整理', 'data')) + '</li>';
     }).join('') + '</ul>';
     set('remind', html);
   }
