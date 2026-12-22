@@ -5,6 +5,14 @@ import {withNotes} from './notes-fixture.mjs';
 
 await withNotes({count:5},async({frame,page,home,launch})=>{
   const observe=process.env.NOTE_OBSERVE==='1';
+  const cold=process.env.NOTE_COLD==='1';
+  let resume,waiting=false;
+  const gate=new Promise(resolve=>{resume=resolve});
+  if(cold)await page.route(/\/os\/chat-menu\.js(?:\?.*)?$/,async route=>{
+    waiting=true;
+    await gate;
+    await route.continue().catch(()=>{});
+  });
   const text='週日讀書會\n15 時一起校稿';
   await page.evaluate(async()=>{
     const {db,now}=YWVecMemApp, at=now().getTime();
@@ -22,12 +30,40 @@ await withNotes({count:5},async({frame,page,home,launch})=>{
   await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
   await page.waitForFunction(()=>document.querySelector('.wos-win.top.ready[data-page="Main"]'));
   const chat=await (await page.locator('.wos-win.top.ready iframe').elementHandle()).contentFrame();
-  await chat.waitForFunction(()=>WOS.instance()?.__xm && WOS.instance().__live.keyOfConv.note_chat);
+  await chat.waitForFunction(cold=>!!WOS.instance()?.__live?.keyOfConv?.note_chat &&
+    (cold||!!WOS.instance().__xm),cold);
   await chat.evaluate(()=>WOS.instance().__openConv('note_chat'));
   await chat.waitForFunction(()=>WOS.instance().__viewingConv?.()==='note_chat');
-  await chat.locator('#draft').fill('/note '+text);
-  await chat.locator('.cr-send').click();
-  await chat.waitForFunction(()=>WOS.instance().state.draft==='');
+  try{
+    if(cold){
+      for(let tries=0;!waiting&&tries<150;tries++)await page.waitForTimeout(50);
+      assert.ok(waiting,'Chat menu request is still in flight');
+      assert.equal(await chat.evaluate(()=>!!WOS.instance().__xm),false);
+      const keep=async cmd=>{
+        await chat.locator('#draft').fill(cmd);
+        await chat.locator('.cr-send').click();
+        assert.equal(await chat.locator('#draft').inputValue(),cmd);
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).notes.length),5);
+      };
+      await keep('/note');
+      await keep('/search 這是本機查詢');
+      await chat.evaluate(()=>{
+        const native=Storage.prototype.setItem;
+        window.endWriteFailure=()=>{Storage.prototype.setItem=native};
+        Storage.prototype.setItem=function(k,v){
+          if(String(k).endsWith('warmth.notes'))throw new DOMException('Quota exceeded','QuotaExceededError');
+          return native.call(this,k,v);
+        };
+      });
+      await keep('/note '+text);
+      await chat.evaluate(()=>endWriteFailure());
+    }
+    await chat.locator('#draft').fill('/note '+text);
+    await chat.locator('.cr-send').click();
+    await chat.waitForFunction(()=>WOS.instance().state.draft==='',null,{timeout:7500});
+    if(cold)assert.equal(await chat.evaluate(()=>!!WOS.instance().__xm),false);
+  }finally{ resume(); }
+  if(cold)await chat.waitForFunction(()=>!!WOS.instance().__xm);
   const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).notes);
   const created=(await read())[0];
   assert.equal(created.blocks[0].v,text);

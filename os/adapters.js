@@ -3437,6 +3437,14 @@
     var origSend = inst.send;
     inst.send = function (override, cmd) {
       var s0 = inst.state, who = s0.who, conv = convOf[who];
+      // 只有本機備忘錄不依賴聊天選單。選單接手後會在呼叫這層之前處理。
+      if (!cmd && typeof override !== 'string' && /^\s*\//.test(s0.draft || '')) {
+        var saved = window.ywLocalDraftNote?.(String(s0.draft), function (message) { W.toast(message); });
+        if (saved) {
+          if (saved === true) inst.setState({draft:''});
+          return {localCommand:true};
+        }
+      }
       // 指令面板尚未載入時，保留草稿，避免把查詢傳給角色。
       if (!cmd && typeof override !== 'string' && (/^\/(?:search|model|memory|note|worldbook|translate|scene|game)(?:\s|$)/i.test(String(s0.draft || '').trim()) || window.ywIsAlias?.(s0.draft || ''))) {
         W.toast('指令尚未就緒，請稍後再試');
