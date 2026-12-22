@@ -70,6 +70,38 @@ const topicPrompts=word=>{
   return {full,clipped};
 };
 
+// --names uses two other members with the same display name as the
+// addressee. Only the focus and form of address are known to be theirs.
+const nameMode=process.argv.includes('--names')
+const nameSource=()=>[
+  ...tasks.slice(0,10).map((task,i)=>({actor:i%2?'小文（帶你來的人）':'小文（成員3）（其他成員）',
+    text:'社團輪值第'+(i+1)+'組負責'+task+'。週六早上在南門集合，先去簽到，帶好各組的美術用品和器材。'})),
+  {actor:'小文（成員2）（其他成員）',text:'阿澄，你平常怎麼叫我？'}
+]
+function namePrompts(word){
+  const rows=nameSource(),last=rows.at(-1)
+  const speaker={self:'阿澄',mine:'小文',persona:'喜歡摺紙船的手作社美術組員，口吻簡短。',
+    book:'',nickname:word,away:false,minor:true,focus:'這次的對象是「'+last.actor+'」，其他真人。關係與稱呼"新同學，叫「'+word+'」"。',
+    run:0,target:last.actor,message:last.text,after:'',quote:'',crisis:'',others:[]}
+  function make(focused){
+    const selection=ywLinkHistory(rows,{target:last,anchors:[last,last,last],crisis:false,
+      directName:focused?{self:speaker.self,nickname:word,text:last.text}:undefined,
+      quote:()=>undefined,speech:x=>x.actor+'：'+x.text,same:()=>false,ours:()=>false})
+    const voices=['你的說話傾向：惜字如金，幾個字能接住就停','本群語氣："用繁體中文。"']
+    if(!selection.nameOnly)voices.push('「小文」是你的邀請人："帶你入社的搭檔，叫「文姐」"',
+      '「小文（成員3）」是其他真人："鄰班同學，叫「文仔」"')
+    return ywLinkTurn({...speaker,nameOnly:selection.nameOnly,history:selection.history,voices:voices.join('\n')})
+  }
+  const full=make(false),clipped=make(true)
+  assert.equal(full.address.asked,true)
+  assert.equal(clipped.address.asked,true)
+  for(const prompt of [full,clipped])for(const field of [word,speaker.focus,speaker.persona,last.text,'在場有未成年人'])
+    assert((prompt.sys+prompt.pr).includes(field))
+  assert.match(full.pr,/社團輪值/)
+  assert.doesNotMatch(clipped.pr+clipped.sys,/文姐|文仔|社團輪值/)
+  return {full,clipped}
+}
+
 try{
   const model=await llama.loadModel({modelPath});
   console.log(model.fileInfo.metadata.general?.name||'Local GGUF');
@@ -86,18 +118,20 @@ try{
       const total=Math.round(performance.now()-start);
       const input=seq.tokenMeter.usedInputTokens,output=seq.tokenMeter.usedOutputTokens;
       const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏']),false,
-        topicMode?[]:source(word).map(x=>({text:x.text,ours:!!x.me})),{...prompt.address,otherNames:['文姐','阿文']});
+        topicMode?[]:(nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
+        {...prompt.address,otherNames:nameMode?['文姐','文仔']:['文姐','阿文']});
       assert.ok(input>0&&output>0&&first>0&&input+output<ctx.contextSize,
         JSON.stringify({input,output,first,window:ctx.contextSize}));
-      const result={arm,word,input,output,first,total,correct:answer.includes(word),answer};
+      const result={arm,word,input,output,first,total,correct:answer.includes(word)&&(!nameMode||!/文姐|文仔/.test(answer)),answer};
       console.log(JSON.stringify(result));
       results.push(result);
     }finally{await ctx.dispose();}
   }
   // Same prompt except for the selected history or book. Fresh contexts keep
   // a prefix cache from favoring the second variant of a pair.
-  for(const [i,word] of ['晨霧','秋葉','流星'].entries()){
-    const p=topicMode?topicPrompts(word):prompts(word);
+  const words=nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
+  for(const [i,word] of words.entries()){
+    const p=nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
     for(const arm of i%2?['clipped','full']:['full','clipped'])await run(p[arm],arm,word);
     assert.ok(results.find(x=>x.word===word&&x.arm==='clipped').input<
       results.find(x=>x.word===word&&x.arm==='full').input);
