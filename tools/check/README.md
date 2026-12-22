@@ -535,3 +535,19 @@ Pages 部署與公開圖鑑驗收同時啟動。先比對首頁、快取腳本�
 要真的「檢查沒過就不上線」：到 GitHub 的 **Settings → Pages → Build and deployment → Source** 選 **GitHub Actions**。
 之後 main 的網站由這個工作流程發佈，而且要檢查通過才發佈；沒通過，線上維持上一版。
 來源還是「Deploy from a branch」時，網站照舊由 GitHub 直接發佈（不經過檢查）。
+
+## 手機、平板和 iOS 商店版
+
+使用 Node.js 24、Python 3、Playwright 及對應的瀏覽器。從專案根目錄執行。登入、存檔和手機 MCP 使用本機測試資料，不會寄信、建立訂單、簽署或上傳。若本機已有 Playwright，只需安裝缺少的瀏覽器。
+
+```bash
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium webkit
+node tools/check/mobile-release.mjs
+(cd native && npm ci && WARMTH_STORE_BUILD=1 npm run sync:ios)
+node tools/check/mobile-release.mjs --ios --webkit
+```
+
+- 預設用 Chromium 測試網站，包括論壇與商店的網頁購買介面。加上 `--webkit` 可改用 WebKit。
+- `--ios` 會先核對打包內容，使用 `native/ios/App/App/public/` 開啟主畫面、錢包、登入、帳號接續、手機 MCP 和七款遊戲。打包後變更原始碼時，請重新同步再測。
+- WebKit 的觸控網頁測試無法代替 iOS 原生測試。模擬器啟動、TestFlight 簽署與真機的網路授權、裝置權限等驗收方式見[內部測試說明](../../docs/store/testflight.md)。

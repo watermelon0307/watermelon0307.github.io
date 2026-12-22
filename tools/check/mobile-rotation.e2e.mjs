@@ -19,6 +19,18 @@ try{
   });
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal&&window.WarmthOS?.homeReady,null,{timeout:60000});
+  if(process.env.CHECK_PACKAGED_IOS==='1'){
+    // Let the packaged shell, rather than a page mock, set the store flag.
+    assert.equal(await page.evaluate(()=>window.__YW_STORE_BUILD__),true);
+    await page.evaluate(()=>{WarmthOS.nav('Store.html#topup',{});});
+    const wallet=page.frameLocator('.wos-win.top[data-page=Store] iframe');
+    await wallet.locator('#stview [data-s=limits]').first().waitFor();
+    assert.equal(await wallet.locator('.st-tier,.st-pay,[data-kind=coins],[data-kind=bundle],[data-s=exchange]').count(),0);
+    assert.doesNotMatch(await wallet.locator('#stview').innerText(),/充值中心|支付寶|微信支付|¥|兌換碼/);
+    await page.evaluate(()=>WarmthOS.home());
+    await page.waitForFunction(()=>!WarmthOS.depth && !document.querySelector('.wos-moving'));
+    console.log('✓ 打包後的主畫面開啟錢包時使用商店版設定');
+  }
   const home=page.frames().find(f=>/\/os\/Home(\.dc)?\.html/.test(f.url()));
   await home.waitForSelector('a.app[href="Hop.html"]',{state:'attached',timeout:25000});
   const shelf=home.locator('.hl-land');

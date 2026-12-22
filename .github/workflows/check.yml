@@ -26,7 +26,8 @@ jobs:
   connect:
     name: 萬物互聯、協議與工作流
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    # 下載瀏覽器與中文字型可能需要十幾分鐘，請保留執行 MCP 測試的時間。
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: tools/warmth-connect

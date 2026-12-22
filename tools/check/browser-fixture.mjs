@@ -5,7 +5,15 @@ import {readFile} from 'node:fs/promises';
 import {extname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root=fileURLToPath(new URL('../../',import.meta.url));
+// Select only the fixed Capacitor output, never an arbitrary directory.
+// A missing or side-loaded bundle must not count as a store test.
+const packaged=process.env.CHECK_PACKAGED_IOS==='1';
+const root=fileURLToPath(new URL(packaged?'../../native/ios/App/App/public/':'../../',import.meta.url));
+if(packaged) {
+  const runtime=await readFile(resolve(root,'yw-native-runtime.js'),'utf8');
+  if(!runtime.startsWith('window.__YW_STORE_BUILD__ = true;\n'))
+    throw Error('請先在 native 執行 WARMTH_STORE_BUILD=1 npm run sync:ios');
+}
 const types={
   '.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html',
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg',
