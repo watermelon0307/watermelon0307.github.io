@@ -44665,12 +44665,33 @@ function ywLinkNickname(tie) {
   return names.length === 1 ? names[0] : "";
 }
 
+// Limit a self-contained name question to the verified relationship.
+// Never infer a tie from the speaker's words or use a clipped question.
+// Callers pass the full text only for a direct, unquoted human invitation.
+function ywLinkNameQuestion(self, text) {
+  if (!self || typeof text !== "string" || text.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+  let q = text.trim();
+  for (const prefix of ["@"+self, "＠"+self, self]) {
+    if (q.startsWith(prefix) && /^[，,、:：\s]/u.test(q.slice(prefix.length))) {
+      q = q.slice(prefix.length).replace(/^[，,、:：\s]+/u, "");
+      break;
+    }
+  }
+  return /^(?:(?:你|妳|您)?(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:怎[麼么樣样]|如何)(?:叫|喊|稱呼|称呼)我|(?:你|妳|您)(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:叫|喊|稱呼|称呼)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)是什[麼么])(?:呢|呀|啊)?[？?。!！]?$/u.test(q) ||
+    /^what do you (?:usually )?call me[?？]?$/iu.test(q);
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
 // identities reconstructed from names or authored text.
 function ywLinkHistory   (lines, opts) {
-  const { target, ahead, quote, speech } = opts;
+  const { target, ahead, quote, speech, directName } = opts;
+  if (directName?.nickname && !opts.crisis && !ahead && lines.at(-1) === target &&
+      opts.anchors.every(x => x === undefined || x === target) && quote(target) === undefined &&
+      ywLinkNameQuestion(directName.self, directName.text)) {
+    return { history: [], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly: true };
+  }
   // In an explicitly addressed turn, don't train the next line on a
   // different character's concurrent Q&A. Keep ordinary conversation,
   // our own replies and immediate references. Never filter a crisis.
@@ -44747,7 +44768,7 @@ function ywLinkTurn(t) {
   const { self, mine, voices, others, target } = t;
   // Use a form of address only if this person's consent-bound room tie
   // actually supplies one. A question in the transcript is not a tie.
-  const askingName = !!t.nickname && /(?:(?:怎[麼么樣样]|如何|平[常時时]|都|會|会)(?:稱呼|称呼|叫|喊)我(?:[啊呢嗎吗呀嘛]?[!！?？。~～]|$)|(?:叫|喊)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)(?:是|[?？])|what do you call me\b)/iu.test(t.message);
+  const askingName = !!t.nickname && (t.nameOnly || /(?:(?:怎[麼么樣样]|如何|平[常時时]|都|會|会)(?:稱呼|称呼|叫|喊)我(?:[啊呢嗎吗呀嘛]?[!！?？。~～]|$)|(?:叫|喊)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)(?:是|[?？])|what do you call me\b)/iu.test(t.message));
   const detail = askingName ? `你平時叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。` :
     /[？?]|嗎|吗|怎[麼么]|什[麼么]|為什|为什/u.test(t.message) ?
       "照你的喜好具體回答。" : "接一個細節，不必反問。";
@@ -44960,7 +44981,7 @@ async function ywGuestReply(A,c,E,d,L) {
       p_origin:E.origin??E.messageId,p_trigger:E.messageId});
     let res=await (claimed ? reserve() : legacy());
     if(claimed && res.status===404 && (await res.json().catch(()=>null))?.code==="PGRST202"){
-      if(!current())return skip();
+      if(!current() || E.replaceAfter!==undefined)return skip();
       claimed=false;
       res=await legacy();
     }
@@ -45022,12 +45043,23 @@ async function ywGuestReply(A,c,E,d,L) {
     // been recalled, or another device may have answered before this read.
     if (scope.epoch !== E.epoch || !trig || !Number.isSafeInteger(origin) || origin < 1 || origin > trig.id ||
         !initial || initial.to_me===false || trig.to_me===false || lines.some(x => x.id >= origin && x.bot && x.me)) return skip();
+    // An interrupted draft never grants permission to use a supplement.
+    // Re-read the transcript under the same room, seat and epoch. Require
+    // the entire new span to belong to the person who actually asked.
+    if(E.replaceAfter!==undefined && (!claimed || !Number.isSafeInteger(E.replaceAfter) ||
+       E.replaceAfter<origin || E.replaceAfter>=trig.id || !initial.member || initial.bot ||
+       initial.to_me!==true || !lines.some(x=>x.id===E.replaceAfter) ||
+       lines.some((x,i)=>!Number.isSafeInteger(x.id) || i && x.id<=lines[i-1].id ||
+         x.id>E.replaceAfter && (x.member!==initial.member || !!x.me!==!!initial.me ||
+           x.bot || x.reply || x.to_me!=null))))return skip();
     // 角色之間互相接話有上限：最後一句真人的話之後已經連著 4 句是角色說的，就等真人（外殼 os/link-guests.js 的 BOT_RUN 也是 4）
     let run = 0; for (let i = lines.length - 1; i >= 0 && lines[i].bot; i--) run++;
     if (run >= 4) return skip();
     const self = String(d.name).slice(0, 24);
     const context=globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,scope.epoch,lines,scope.guests);
     if (E.guestKey !== undefined && (!context || context.key !== E.guestKey)) return skip();
+    if(E.replaceAfter!==undefined && (!Number.isSafeInteger(context?.authors?.[origin]) ||
+       context.authors[origin]!==context.authors[trig.id]))return skip();
     // 每句都回只決定要不要開口。多人插話時，點名或引用的優先權
     // 高於旁人的閒聊。已確認是同一個人的補充，才沿用同一份關係。
     // Recipient hints come only from the current consent-scoped RPC.
@@ -45041,7 +45073,10 @@ async function ywGuestReply(A,c,E,d,L) {
     const {mine,people,roles,others,speaker,speech,quote,style,focus,reference,cited,same,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
     const ahead = lines.filter(x => x.id > last.id && x.bot && !x.me && x.to_me!==false).at(-1);
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
-    const {history,used,omitted}=ywLinkHistory(lines,{
+    const nick=nickname(last);
+    const {history,used,omitted,nameOnly}=ywLinkHistory(lines,{
+      directName:claimed && !last.bot && last.to_me===true && !!last.member &&
+        !last.reply && !context?.replies?.[last.id] ? {self,nickname:nick,text:last.text} : undefined,
       target:last,ahead,anchors:[initial,trig,asked],crisis:!!ck,quote:cited,speech,
       parallel:initial.to_me===true||target.to_me===true||last.to_me===true?
         x=>x.to_me===false || refreshedDirect && !x.bot && x.id>last.id : undefined,
@@ -45057,24 +45092,54 @@ async function ywGuestReply(A,c,E,d,L) {
     } catch { return bookFailure(); }
     if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
-      self, mine, others, nickname:nickname(last), away:false, minor:ywMinorOn(A), run,
+      self, mine, others:nameOnly?[]:others, nickname:nick, nameOnly, away:false, minor:ywMinorOn(A), run,
       persona:String(d.data?.persona||"").slice(0,1200),book:groupBook,
-      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), roles(used,last,omitted)].filter(Boolean).join("\n"),
+      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly?"":roles(used,last,omitted)].filter(Boolean).join("\n"),
       focus:focus(last), target:speaker(last), message:quote(last,300), quote:reference(last),
       history,
       after:ahead ? `${speaker(ahead)}已經先接了「${quote(ahead,300)}」，補充你的觀點。` : "",
       crisis:ck ? ywCrisisNote(ck) : ""
     });
     let out = "";
+    const seen=lines.at(-1)?.id;
+    const draft=claimed && E.messageId===origin && Number.isSafeInteger(E.draft) &&
+      initial.to_me===true && !initial.bot && initial.member && asked===initial &&
+      last.member===initial.member && !ahead && !ck && !signal.aborted &&
+      globalThis.WarmthGuests?.watchDraft?.(E.roomId,d.id,E.guestKey,E.epoch,origin,seen,initial.member,E.draft);
+    // Abort inference alone. Account, character, route and logout changes
+    // still invalidate the whole request, even while the stream unwinds.
+    const inference=draft?new AbortController():ctrl;
+    const stop=()=>inference.abort();
+    if(draft){
+      signal.addEventListener("abort",stop,{once:true});
+      draft.signal.addEventListener("abort",stop,{once:true});
+    }
+    // A provider may still be processing the prompt after its client
+    // disconnects. Hold the replacement until text actually starts.
+    // Nothing from this private draft is streamed into the room.
+    let writing=false;
+    const onPiece=draft?piece=>{
+      if(!writing && !inference.signal.aborted && typeof piece==='string' && piece.trim()){
+        writing=true;
+        draft.started();
+      }
+    }:undefined;
     const startedModel=performance.now();
     try {
-      out = String(await L.stream({ signal, purpose: "chat", ywK: "link", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, void 0, { onFinish: () => {} }) ?? "");
+      out = String(await L.stream({ signal:inference.signal, purpose: "chat", ywK: "link", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, onPiece, { onFinish: () => {} }) ?? "");
     } catch (x) {
       if (!current()) return skip();
-      return c.json({ text: null, error: String(x && x.message || "").slice(0, 120) });
+      if(!draft?.signal?.aborted || x?.name!=="AbortError")
+        return c.json({ text: null, error: String(x && x.message || "").slice(0, 120) });
+    } finally {
+      if(draft){
+        signal.removeEventListener("abort",stop);
+        draft.signal.removeEventListener("abort",stop);
+      }
     }
     const modelMs=Math.max(0,Math.round(performance.now()-startedModel));
     if (!current()) return skip();
+    if(draft?.signal?.aborted)return c.json({epoch:scope.epoch,seen,modelMs,interrupted:true});
     out = ywLinkText(rf(out),self,people,!!last.me,ck ? null : lines.map(x=>({text:x.text,ours:!!x.bot&&!!x.me})),{...address,otherNames});
     // seen：模型這次看過的最後一則；頁面把這之前的都算回過了，不會為同一批話再回第二次
     const stamp=typeof scope.stamp==="string"&&/^[0-9a-f]{64}$/.test(scope.stamp)?scope.stamp:undefined;
@@ -64745,7 +64810,8 @@ function ywMergeAccess() {
       copy=new _y.Database(bytes);
       copy.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON');
       if(copy.exec('PRAGMA quick_check(1)')[0]?.values?.[0]?.[0]!=='ok')throw new Error('invalid db');
-      return inspect({all(query) {
+      return inspect({all(query,...args) {
+        if(args.length)return new RIA({db:copy},query).all(...args);
         const result=copy.exec(query)[0];
         return result?result.values.map(r=>Object.fromEntries(result.columns.map((k,i)=>[k,r[i]]))):[];
       }});
@@ -64763,12 +64829,16 @@ function ywMergeAccess() {
     if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
     return open(await earlier(),rev,scope);
   }
-  async function open(bytes,rev,scope) {
-    const {compare}=await import('./yw-cloud-merge.mjs');
-    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+  function copyHost(){
     let library;
     const events=[];
-    const host={db,current,now,hash:s=>Lo.createHash("sha256").update(s).digest("hex"),
+    return {db,current,now,hash:s=>Lo.createHash("sha256").update(s).digest("hex"),
+      allow(text) {
+        try {
+          const filtered=ywPM()?.secrets(text);
+          return !!filtered && !filtered.hard && filtered.clean===text && !ywSens.test(text);
+        } catch {return false;}
+      },
       file(data) {
         library??=globalThis.YWFiles.open({db,current,now,changed:row=>events.push(row)});
         library.write(data);
@@ -64781,16 +64851,30 @@ function ywMergeAccess() {
         if(result.files||result.folders)e.bus.publish({type:'refresh',scope:'files:change'});
       }
     };
-    return readOnly(bytes,remote=>compare(host,remote,rev,scope));
+  }
+  async function open(bytes,rev,scope) {
+    const {compare}=await import('./yw-cloud-merge.mjs');
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    return readOnly(bytes,remote=>compare(copyHost(),remote,rev,scope));
+  }
+  async function fromMessages(head,earlier,rev) {
+    const {messageScope,compareMessages}=await import('./yw-cloud-text.mjs');
+    if(!ywPM()?.secrets)throw Object.assign(new Error('update required'),{code:'SAVE_OLD'});
+    const host=copyHost();
+    const eligible=readOnly(await head(),remote=>messageScope(host,remote));
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    return readOnly(await earlier(),remote=>compareMessages(host,remote,rev,eligible));
   }
   // Subscribe only while an older version is on screen. No document data
   // leaves the owner and a file put in Trash disappears before the next tap.
-  function watchHistory(changed) {
+  function watchHistory(changed,messages=false) {
     return e.bus.subscribe(event=>{
-      if(event.type==='refresh' && ['todos','core:privacy','files:change'].includes(event.scope))changed();
+      if(messages){
+        if(['refresh','message_update','messages_removed','conversation_update','character_update'].includes(event.type))changed();
+      }else if(event.type==='refresh' && ['todos','core:privacy','files:change'].includes(event.scope))changed();
     });
   }
-  return {key:db.raw.key,current,open,fromHistory,watchHistory};
+  return {key:db.raw.key,current,open,fromHistory,fromMessages,watchHistory};
 }
 function uKA() {
   window.__yuwenLocal = { mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {

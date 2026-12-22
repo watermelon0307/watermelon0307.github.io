@@ -95,28 +95,36 @@ function numberDuplicates(entries,title){
     }
   }
 }
-function rooms(db,people){
+function rooms(db,people,primaryOnly=false){
   const found=new Map(),main=new Set()
   for(const row of db.all(`SELECT id,members,created_at,title,
       CASE WHEN json_type(CASE WHEN json_valid(settings) THEN settings END)='object' THEN
-        json_extract(settings,'$.branchOf','$.quiet','$.sealAt','$.hidden','$.locked')
+        json_extract(settings,'$.branchOf','$.quiet','$.sealAt','$.hidden','$.locked','$.archived','$.deleted','$.mode')
       END AS flags
       FROM conversations WHERE type='direct' ORDER BY pinned DESC,last_message_at DESC,rowid`)){
     const members=parse(row.members),flags=parse(row.flags)
     if(!at(row.created_at)||!Array.isArray(members)||members.length!==1||!Array.isArray(flags)||!validId(row.id))continue
     const actor=people.get(members[0])
     if(!actor?.dm)continue
-    const [branch,quiet,seal,hidden,locked]=flags
+    const [branch,quiet,seal,hidden,locked,archived,deleted,mode]=flags
+    if(primaryOnly&&branch!=null)continue
     // The inbox exposes only one primary direct room for a character.
     if(!branch){
       if(main.has(actor.id))continue
       main.add(actor.id)
     }
+    if(primaryOnly&&(archived||deleted||mode==='novel'))continue
     if(quiet||hidden||locked||seal!=null&&!at(seal))continue
     found.set(row.id,{id:row.id,actor,born:row.created_at,seal:seal??0,
       branch:branch&&safe(row.title)?plain(row.title):''})
   }
   return found
+}
+
+// Historical copies follow exactly the same person, room and pause
+// restrictions as Home search. Do not offer an alternate world line.
+export function primaryChannels(db,now){
+  return rooms(db,actors(db,now),true)
 }
 
 // Local AI group rooms live in the same SQLite store as direct messages.
