@@ -299,6 +299,14 @@ async function run() {
   await mf.evaluate(async (b) => { const dt = new DataTransfer(); for (const x of b) dt.items.add(new File([await (await fetch('data:image/jpeg;base64,' + x)).blob()], 'a.jpg', { type: 'image/jpeg' })); document.getElementById('draft').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, (await photos(p, [1, 2])).map((x) => x.buffer.toString('base64')));
   await mf.waitForSelector('.pk-sheet.xp-in', { timeout: 5000 }).catch(() => {}); await ready(mf, 2); ok(true, '貼上兩張會一起進面板'); await mf.evaluate(() => document.querySelector('.pk-sheet [data-x="close"]').click()); await sleep(400);
 
+  console.log('\n長按圖片記進記憶');
+  await mf.evaluate(() => { const I = WOS.instance(), m = (I.state.threads[I.state.who] || []).filter((x) => x.pic && x.sid && !x.vid).pop(), e = I.__xmExt.find((x) => x.key === 'imgmem'), c = { who: I.state.who, m, sid: m.sid }; window.__im = [e.label(c), e.label({ who: c.who, m: { text: '只有字' } }), e.label({ who: c.who, m: { ...m, vid: { dur: 2 } } })]; e.run(c); });
+  eq(await mf.evaluate(() => window.__im), ['圖片記進記憶', '', ''], '只有照片才有這一格，文字和影片沒有');
+  await mf.waitForSelector('.ywim [data-x="ok"]', { timeout: 8000 }); await mf.waitForSelector('.ywim [data-c="' + cid + '"][aria-checked="true"]', { timeout: 5000 }).catch(() => {});
+  ok(await mf.$('.ywim [data-c="' + cid + '"][aria-checked="true"]'), '小卡已經選好這一位'); await mf.fill('.ywim .nm', '路口的照片'); await mf.fill('.ywim .ct', '一起走過的那個路口'); await shot(p, 'image-memory');
+  await mf.click('.ywim [data-x="ok"]'); await mf.waitForSelector('.ywim', { state: 'detached', timeout: 10000 }).catch(() => {});
+  ok(/一起走過的那個路口/.test(JSON.stringify(await api(p, '/api/characters/' + cid + '/memories').then((r) => r.body))), '真的存進 TA 的記憶');
+
   console.log('\n相簿「傳給 TA」');
   await api(p, '/api/providers', { body: { id: pid, kind: 'openai', vision: true } });
   const al = await page(p, 'Album.html'); await al.waitForFunction(() => window.WarmthAlbum && window.WOS && WOS.live, null, { timeout: 15000 }); await sleep(1500);
@@ -327,6 +335,7 @@ async function run() {
   // 把聊天圖片收進相簿：影片取的畫面、本來就從相簿傳的，不會又變成一堆照片
   const expect = await api(p, '/api/conversations/' + cid + '/messages?limit=100').then((r) => { const l = r.body.filter((m) => m.kind === 'image'), fr = new Set(l.flatMap((m) => m.meta.video ? [m.content, ...m.meta.video.frames] : m.meta.album ? [m.content] : [])); return [...fr]; });
   await al.evaluate(() => { const b = document.createElement('button'); b.setAttribute('data-a', 'impChat'); document.getElementById('al').appendChild(b); b.click(); b.remove(); });
+  await al.click('[data-x="go"]');   // 補收前先說清楚，按了才開始
   await until(() => al.evaluate(() => WarmthAlbum.all().then((l) => l.some((x) => /^chat:/.test(x.origin) && x.src === 'chat'))), '聊天圖片收進相簿'); await sleep(6000);
   const org = await al.evaluate(() => WarmthAlbum.all().then((l) => l.map((x) => x.origin.replace('chat:', '')))); ok(expect.length > 4 && !expect.some((u) => org.includes(u) && u !== origin), '收聊天圖片時不收影片畫面和相簿傳的', expect.filter((u) => org.includes(u)));
 
