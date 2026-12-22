@@ -27,7 +27,7 @@
 | 建表 | `PostgreSQL passes` | [supabase/migrations/20270201_warmth_studio_takes.sql#L7](../supabase/migrations/20270201_warmth_studio_takes.sql#L7)、[supabase/migrations/20270202_warmth_coast.sql#L122](../supabase/migrations/20270202_warmth_coast.sql#L122) |
 | 建表 | `PostgreSQL seats` | [supabase/migrations/20270126_warmth_isles.sql#L67](../supabase/migrations/20270126_warmth_isles.sql#L67)、[supabase/migrations/20270127_warmth_casebook.sql#L38](../supabase/migrations/20270127_warmth_casebook.sql#L38) |
 | 儲存寫入 | `sessionStorage setItem warmth.charset.open` | [os/Mood.dc.html#L356](../os/Mood.dc.html#L356)、[os/char-plus.js#L75](../os/char-plus.js#L75)、[os/chat-menu.js#L196](../os/chat-menu.js#L196)、[os/hub-ui.js#L784](../os/hub-ui.js#L784)、[os/lifefile.js#L743](../os/lifefile.js#L743)、[os/proactive.js#L504](../os/proactive.js#L504)、[os/recovery.js#L96](../os/recovery.js#L96)、[os/ta-phone.js#L1287](../os/ta-phone.js#L1287) |
-| 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L1978](../os/Home.dc.html#L1978)、[os/IconStudio.html#L248](../os/IconStudio.html#L248)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/adapters.js#L2487](../os/adapters.js#L2487)、[os/album.js#L1700](../os/album.js#L1700)、[os/gallery-archive.js#L465](../os/gallery-archive.js#L465)、[warmth-os.js#L964](../warmth-os.js#L964) |
+| 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L1979](../os/Home.dc.html#L1979)、[os/IconStudio.html#L248](../os/IconStudio.html#L248)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/adapters.js#L2487](../os/adapters.js#L2487)、[os/album.js#L1700](../os/album.js#L1700)、[os/gallery-archive.js#L465](../os/gallery-archive.js#L465)、[warmth-os.js#L964](../warmth-os.js#L964) |
 | 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapters.js#L1970](../os/adapters.js#L1970)、[os/island.js#L701](../os/island.js#L701)、[os/notify-center.js#L305](../os/notify-center.js#L305)、[yw-device-android.js#L110](../yw-device-android.js#L110)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L478](../yw-device-web.js#L478)、[yw-tutorial.js#L211](../yw-tutorial.js#L211) |
 | 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1052](../intro/index.html#L1052)、[os/amethyst.js#L267](../os/amethyst.js#L267)、[warmth-os.js#L219](../warmth-os.js#L219)、[warmth-os.js#L762](../warmth-os.js#L762)、[warmth-os.js#L909](../warmth-os.js#L909)、[warmth-os.js#L3318](../warmth-os.js#L3318) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.char` | [os/char-plus.js#L118](../os/char-plus.js#L118)、[os/chat-real.js#L138](../os/chat-real.js#L138)、[os/create.js#L2066](../os/create.js#L2066)、[os/hub-views.js#L703](../os/hub-views.js#L703)、[os/memory-eyes.js#L381](../os/memory-eyes.js#L381)、[os/universe.js#L233](../os/universe.js#L233) |
@@ -40,7 +40,7 @@
 | 儲存寫入 | `localStorage setItem warmth.chat.look` | [os/IconStudio.html#L254](../os/IconStudio.html#L254)、[os/IconStudio.html#L320](../os/IconStudio.html#L320)、[os/Main.dc.html#L1924](../os/Main.dc.html#L1924) |
 | 儲存寫入 | `localStorage setItem warmth.chat.wallimg.` | [os/Main.dc.html#L1990](../os/Main.dc.html#L1990)、[os/Main.dc.html#L2004](../os/Main.dc.html#L2004)、[os/create.js#L1460](../os/create.js#L1460) |
 | 儲存寫入 | `localStorage setItem warmth.fontfav` | [os/Music.dc.html#L1417](../os/Music.dc.html#L1417)、[os/Studio.dc.html#L893](../os/Studio.dc.html#L893)、[os/StudioPro.dc.html#L741](../os/StudioPro.dc.html#L741) |
-| 儲存寫入 | `localStorage setItem warmth.home.widgets` | [os/Home.dc.html#L1823](../os/Home.dc.html#L1823)、[os/IconStudio.html#L326](../os/IconStudio.html#L326)、[os/album-studio.js#L723](../os/album-studio.js#L723) |
+| 儲存寫入 | `localStorage setItem warmth.home.widgets` | [os/Home.dc.html#L1824](../os/Home.dc.html#L1824)、[os/IconStudio.html#L326](../os/IconStudio.html#L326)、[os/album-studio.js#L723](../os/album-studio.js#L723) |
 | 儲存寫入 | `sessionStorage setItem warmth.create.session` | [os/create.js#L2030](../os/create.js#L2030)、[os/create.js#L2191](../os/create.js#L2191)、[warmth-os.js#L247](../warmth-os.js#L247) |
 | 儲存寫入 | `sessionStorage setItem warmth.dream.char` | [os/char-plus.js#L107](../os/char-plus.js#L107)、[os/lifefile.js#L638](../os/lifefile.js#L638)、[os/theater.js#L695](../os/theater.js#L695) |
 | 儲存寫入 | `sessionStorage setItem warmth.gallery.char` | [os/gallery.js#L671](../os/gallery.js#L671)、[os/memory-eyes.js#L380](../os/memory-eyes.js#L380)、[os/memory.js#L376](../os/memory.js#L376) |
@@ -52,13 +52,13 @@
 | 儲存寫入 | `localStorage setItem warmth.coins` | [os/Main.dc.html#L1620](../os/Main.dc.html#L1620)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
 | 儲存寫入 | `localStorage setItem warmth.gallery` | [os/gallery-atelier.js#L1896](../os/gallery-atelier.js#L1896)、[os/gallery.js#L84](../os/gallery.js#L84) |
 | 儲存寫入 | `localStorage setItem warmth.gallery.halls` | [os/gallery-archive.js#L77](../os/gallery-archive.js#L77)、[os/gallery.js#L55](../os/gallery.js#L55) |
-| 儲存寫入 | `localStorage setItem warmth.icons` | [os/icons.js#L571](../os/icons.js#L571)、[warmth-os.js#L970](../warmth-os.js#L970) |
+| 儲存寫入 | `localStorage setItem warmth.icons` | [os/icons.js#L570](../os/icons.js#L570)、[warmth-os.js#L970](../warmth-os.js#L970) |
 | 儲存寫入 | `localStorage setItem warmth.studio.open` | [os/Me.dc.html#L287](../os/Me.dc.html#L287)、[os/settings-hub.js#L89](../os/settings-hub.js#L89) |
 | 儲存寫入 | `sessionStorage setItem an:compose` | [os/files.mjs#L324](../os/files.mjs#L324)、[os/hop.js#L967](../os/hop.js#L967) |
 | 儲存寫入 | `sessionStorage setItem warmth.alts.open` | [os/alts-moments.js#L176](../os/alts-moments.js#L176)、[os/alts-world.js#L21](../os/alts-world.js#L21) |
 | 儲存寫入 | `sessionStorage setItem warmth.avatar.char` | [os/char-plus.js#L98](../os/char-plus.js#L98)、[os/stage/app.mjs#L509](../os/stage/app.mjs#L509) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.tab` | [os/chat-real.js#L138](../os/chat-real.js#L138)、[os/memory-eyes.js#L381](../os/memory-eyes.js#L381) |
-| 儲存寫入 | `sessionStorage setItem warmth.schedule.char` | [os/Home.dc.html#L2254](../os/Home.dc.html#L2254)、[os/char-plus.js#L115](../os/char-plus.js#L115) |
+| 儲存寫入 | `sessionStorage setItem warmth.schedule.char` | [os/Home.dc.html#L2255](../os/Home.dc.html#L2255)、[os/char-plus.js#L115](../os/char-plus.js#L115) |
 | 儲存寫入 | `sessionStorage setItem warmth.shadow.char` | [os/char-plus.js#L103](../os/char-plus.js#L103)、[os/shadow.js#L34](../os/shadow.js#L34) |
 | 儲存寫入 | `sessionStorage setItem warmth.taphone.char` | [os/snoop-chat.js#L28](../os/snoop-chat.js#L28)、[os/ta-phone.js#L183](../os/ta-phone.js#L183) |
 | 儲存寫入 | `sessionStorage setItem warmth.watch.char` | [os/chat-plus.js#L317](../os/chat-plus.js#L317)、[os/watch.js#L1718](../os/watch.js#L1718) |
