@@ -137,7 +137,7 @@ const COAST_MAP=["os/city/app.mjs","os/city/grid.mjs","os/city/engine.mjs","os/c
   "os/city/tide-grid.mjs","os/city/tide-work.mjs","os/city/tide-engine.mjs","os/city/tide-journal.mjs","os/city/tide-art.mjs","os/city/tide-panels.mjs"];
 // Entering a group lobby loads these static modules. Account and session
 // responses stay on the authenticated POST path, never in shell storage.
-const COAST_TEAM=["os/city/company.mjs","os/city/company-map.mjs","os/city/relay.mjs","os/city/meet-model.mjs","os/city/meet.mjs","os/city/outing.mjs","os/city/plan.mjs","os/city/glass.mjs","os/city/glass-grid.mjs",
+const COAST_TEAM=["os/city/company.mjs","os/city/company-map.mjs","os/city/relay.mjs","os/city/meet-model.mjs","os/city/meet.mjs","os/city/garden-model.mjs","os/city/garden.mjs","os/city/outing.mjs","os/city/plan.mjs","os/city/glass.mjs","os/city/glass-grid.mjs",
   "os/city/harbor-model.mjs","os/city/harbor.mjs"];
 const COAST_3D=["os/city/street.mjs","os/city/miniature.mjs","os/city/districts.mjs","os/city/commuter.mjs","os/city/tide-street.mjs"];
 const VOYAGE_BUNDLE=["os/Voyage.html","os/voyage/app.mjs","os/voyage/views.mjs","os/voyage/art.mjs",
