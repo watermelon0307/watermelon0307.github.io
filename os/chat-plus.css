@@ -162,6 +162,14 @@
 .xp-mic-tap { position: absolute; left: 16px; right: 16px; bottom: 186px; display: none; gap: 8px; }
 .xp-micov.xp-tap .xp-mic-tap { display: flex; }
 .xp-mic-tap button { flex: 1; height: 48px; border: 0; border-radius: 16px; font-size: 14.5px; font-weight: 750; background: rgba(255, 255, 255, .14); color: #fff; }
+/* 只錄音、不辨識（這台裝置沒有語音辨識，或辨識服務連不上） */
+.xp-mic-tx .xp-rec { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xp-mic-tx .xp-rec.on::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: #C2272B; animation: xprec 1.2s ease-in-out infinite; }
+.xp-mic-tx .xp-recn { display: block; margin-top: 4px; font-size: 13.5px; line-height: 20px; font-weight: 500; opacity: .82; }
+@keyframes xprec { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .xp-mic-tx .xp-rec.on::before { animation: none; } }
+.xp-micov.xp-only :is(.xp-z-t, .xp-mic-lang, .xp-mic-tap [data-x="text"]) { display: none; }
+.xp-micov.xp-only .xp-mic-zones { justify-content: flex-end; }
 .xp-mic-tap .xp-tgo { flex: 1.3; background: #95E06C; color: #10240A; }
 
 /* ---------- 紅包：信封（照微信的配色）→ 翻金幣 → 從弧線拆開 → 詳情頁 ---------- */

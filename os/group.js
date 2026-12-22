@@ -69,7 +69,7 @@
       if (S.conv) { var fresh = S.groups.filter(function (g) { return g.id === S.conv.id; })[0]; if (fresh) S.conv = fresh; }
     });
   }
-  var drafts = W.draftStore('group', 2000);
+  var drafts = W.draftStore('group', 4000);
   var loadSeq = 0, olderCursor = null, fetchingOlder = false;
   function active(id) { return S.conv && S.conv.id === id; }
   function loadMsgs(older) {
@@ -438,6 +438,7 @@
     else if (m.kind === 'image') { var u = /^\/uploads\//.test(String(m.content).trim()) ? String(m.content).trim() : (meta.url || meta.image || ''); body = u ? '<img class="g-img" src="' + esc(u) + '" alt="圖片" loading="lazy">' + (meta.caption ? '<span class="g-cap">' + esc(meta.caption) + '</span>' : '') : '［圖片］'; }
     else if (m.kind === 'sticker' && meta.sticker && meta.sticker.url) body = '<img class="g-stk" src="' + esc(meta.sticker.url) + '" alt="' + esc(meta.sticker.name || '表情') + '">';
     else if (m.kind === 'voice') body = '<span class="g-voice">' + ico('M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2') + esc(meta.transcript || m.content) + '</span>';
+    else if (Array.isArray(meta.files) && meta.files.length && window.YWDocSend) body = filesHtml(m, meta);
     else body = esc(m.content).replace(/@([^\s@，。！？,.!?]{1,12})/g, '<span class="g-at">@$1</span>').replace(/^［轉發自「([^」]+)」］/, '<span class="g-fw">轉發自「$1」</span>');
     // 只說原文的成員：原文標上語言（字形、斷行），泡泡裡第二行是中文字幕（跟私聊一樣；私聊長按「只看原文」的開關這裡也照用）
     var nlc = !mine && (m.kind === 'text' || m.kind === 'voice') ? nlTag(c) : '';
@@ -451,6 +452,47 @@
     var col = NAMEC[Math.max(0, g.members.indexOf(m.sender)) % NAMEC.length], title = (s.titles || {})[m.sender], role = (s.roles || {})[m.sender] === 'admin';
     return head + '<div class="g-msg' + (same ? ' cont' : '') + '" style="--nc:' + col + '" data-mid="' + esc(m.id) + '">' + (same ? '<span class="g-avsp"></span>' : '<button type="button" class="g-avbtn" data-g="who" data-id="' + esc(m.sender) + '" aria-label="' + esc(senderLabel(m.sender)) + ' 的資料">' + av(c, 36) + '</button>') +
       '<div class="g-col">' + (same ? '' : '<span class="g-nameline"><b class="g-name">' + esc(senderLabel(m.sender)) + '</b>' + (role ? '<i class="g-role">管理員</i>' : '') + (title ? '<i class="g-title-b">' + esc(title) + '</i>' : '') + '</span>') + '<div class="g-bub" tabindex="0" aria-haspopup="menu" data-mid="' + esc(m.id) + '">' + q + body + '</div>' + foot + '</div></div>';
+  }
+  // ---------- 檔案（chat-files.js）：泡泡裡的檔案卡、送出、點開 ----------
+  function filesHtml(m, meta) {
+    var D = window.YWDocSend, L = meta.files;
+    return L.map(function (f, i) { return '<button type="button" class="xf-gcard" data-g="gfile" data-id="' + esc(m.id) + '" data-i="' + i + '" aria-label="' + esc('打開文件 ' + f.name) + '"><span class="xf-b xf-t-' + D.tone(f) + '" aria-hidden="true">' + esc(D.badge(f)) + '</span><span class="xf-tx"><b>' + esc(f.name) + '</b><small>' + esc(meta.fdHead ? '只帶開頭' : D.meta(f)) + '</small></span></button>'; }).join('') +
+      (meta.caption ? '<span class="xf-gcap">' + esc(meta.caption) + '</span>' : '');
+  }
+  function docHost() { return { attr: 'data-sx', row: 'g-row2', btn: 'g-btn', go: 'g-btn p', ta: 'g-ta', wrap: 'g-sbody', who: '大家', toast: toast, open: function (html, name, on) { $('#gtoast').classList.remove('on'); return sheet(html, name, on); }, close: closeSheet, head: sheetHead }; }
+  function openFiles(m) {
+    if (!m || !window.YWDocSend) return;
+    var url = '/api/messages/' + encodeURIComponent(m.id) + '/files', own = m.packed;
+    window.YWDocSend.view(docHost(), { copy: copy, load: function () { return own ? Promise.resolve({ head: false, files: own }) : api(url); }, setHead: own ? null : function (on) { return api(url, { method: 'PUT', body: { head: on } }); } });
+  }
+  // 貼上的文字超過一則 4,000 字：改用文件傳，不默默截掉後面（私聊的做法在 chat-files.js）
+  document.addEventListener('paste', function (e) {
+    var ta = e.target, D = window.YWDocSend; if (!ta || ta.id !== 'gdraft' || !D || !S.conv || !e.clipboardData || e.defaultPrevented || (e.clipboardData.files || []).length) return;
+    var t = (e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n'), keep = ta.value.length - Math.abs((ta.selectionEnd || 0) - (ta.selectionStart || 0));
+    if (keep + t.length <= 4000) return;
+    e.preventDefault();
+    var gid = S.conv.id, h = docHost();
+    D.compose(h, { to: S.conv.title || '群組', ready: [{ name: '貼上的文字.txt', kind: 'txt', size: new Blob([t]).size, total: t.length, text: t }], send: function (packed, cap) {
+      if (!S.conv || S.conv.id !== gid) { closeSheet(); toast('群組已切換，文件沒有送出'); return; }
+      return sendFiles(packed, cap);
+    } });
+    toast('這段有 ' + t.length.toLocaleString('en-US') + ' 字，一則最多 4,000 字，改用文件傳');
+  });
+  function sendFiles(packed, cap) {
+    var id = S.conv && S.conv.id, owner = W.draftOwner();
+    if (!id) return Promise.reject(new Error('群組已經關閉'));
+    var op = window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'gf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14);
+    var local = { id: 'local_' + op, sender: 'user', kind: 'text', content: '［文件］' + packed.map(function (f) { return '《' + f.name + '》'; }).join('') + (cap ? '\n' + cap : ''), createdAt: Date.now(), local: true, packed: packed,
+      meta: { caption: cap, files: packed.map(function (f) { return { name: f.name, kind: f.kind, size: f.size, chars: f.text.length, total: f.total }; }) } };
+    S.msgs.push(local); repaintMsgs(); scrollEnd();
+    return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: { text: cap, files: packed, operationId: op } }).then(function (msg) {
+      if (!active(id) || owner !== W.draftOwner()) return;
+      var i = S.msgs.indexOf(local);
+      if (i >= 0 && msg && msg.id) { if (S.msgs.some(function (x) { return x.id === msg.id; })) S.msgs.splice(i, 1); else S.msgs[i] = msg; repaintMsgs(); }
+    }, function (e) {
+      var i = S.msgs.indexOf(local); if (i >= 0) { S.msgs.splice(i, 1); if (active(id)) repaintMsgs(); }
+      throw e;
+    });
   }
   // ---------- 群紅包（WARMTH PAY）：從你的錢包發，群裡的角色陸續領；沒人領的 24 小時後退回 ----------
   var GPMODE = { random: '拼手氣', equal: '平均', target: '指定成員' };
@@ -532,7 +574,7 @@
     h += '<div class="g-mention" id="gment" hidden>' + g.members.map(function (id) { return '<button type="button" data-g="at" data-id="' + esc(id) + '">' + av(S.byId[id], 26) + esc(labels?.mentionLabel(id)||nameOf(id)) + '</button>'; }).join('') + '<button type="button" data-g="at" data-id="*">所有人</button></div>';
     h += '<div class="g-tools" id="gtools" hidden>' + [['t-photo', '照片', I.photo], ['t-rp', '群紅包', 'M5 4h14v16H5zM5 9.5c4 2.6 10 2.6 14 0M12 12.5a1.8 1.8 0 1 0 0 .01'], ['t-chain', '接龍', I.chain], ['t-act', '群活動', I.act], ['ann', '公告', I.ann], ['t-story', '推進劇情', I.story], ['mem', '群組記憶', I.mem], ['search', '搜尋', I.search], ['t-sing', '一起唱歌', 'M9 18V6l10-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM19 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z']].map(function (x) { return '<button type="button" data-g="' + x[0] + '"><span>' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '<input type="file" accept="image/*" data-in="t-file" hidden></div>';
     h += '<div class="g-replying" id="greply" hidden></div>';
-    h += '<footer class="g-composer"><button type="button" class="g-cbtn" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" aria-label="群聊訊息" rows="1" maxlength="2000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea><button type="button" class="g-cbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="g-send" data-g="send" aria-label="送出">' + ico(I.send) + '</button></footer>';
+    h += '<footer class="g-composer"><button type="button" class="g-cbtn" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" aria-label="群聊訊息" rows="1" maxlength="4000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea><button type="button" class="g-cbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="g-send" data-g="send" aria-label="送出">' + ico(I.send) + '</button></footer>';
     return h;
   }
   // ---------- AI 回覆沒送出的錯誤卡 ----------
@@ -878,7 +920,7 @@
       items.push(action('mem','記進群記憶','◇'),action('rel','搜尋相關','⌕'));
     }
     if (real && mine && !m.meta?.recalled) {
-      if (m.kind==='text') items.push(action('edit','編輯','✎'));
+      if (m.kind==='text') items.push(action('edit',m.meta?.files?'編輯說明':'編輯','✎'));
       const fresh = () => Date.now() - m.createdAt < 120000;
       items.push(action('recall','撤回','↶',{disabled:fresh()?'':'已超過兩分鐘',valid:()=>valid()&&fresh(),confirm:'撤回這則群組訊息？'}));
     }
@@ -916,10 +958,11 @@
     if (k === 'fwd') { forward(txt, m); return; }
     if (k === 'tr') { translate(txt); return; }
     if (k === 'edit') {
-      sheet(sheetHead('編輯訊息', '改完 TA 們會看到新的內容') + '<div class="g-sbody"><textarea class="g-ta" data-in="edit" rows="4" maxlength="2000" data-first>' + esc(m.content) + '</textarea><div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="save">儲存</button></div></div>', '編輯訊息', function (kk) {
-        if (kk !== 'save') return; var t = ($('[data-in="edit"]') || {}).value || ''; if (!t.trim()) { toast('內容不能是空的'); return; }
+      const docs = Array.isArray(m.meta?.files), was = docs ? String(m.meta.caption || '') : m.content;   // 文件訊息只改說明，檔案不動
+      sheet(sheetHead(docs ? '編輯說明' : '編輯訊息', '改完 TA 們會看到新的內容') + '<div class="g-sbody"><textarea class="g-ta" data-in="edit" rows="4" maxlength="4000" data-first>' + esc(was) + '</textarea><div class="g-row2"><button type="button" class="g-btn" data-sx="close">取消</button><button type="button" class="g-btn p" data-sx="save">儲存</button></div></div>', '編輯訊息', function (kk) {
+        if (kk !== 'save') return; var t = ($('[data-in="edit"]') || {}).value || ''; if (!t.trim() && !docs) { toast('內容不能是空的'); return; }
         if (!valid()) return toast('訊息已有變動，請先核對');
-        if (t.trim()===m.content) return closeSheet();
+        if (t.trim()===was) return closeSheet();
         if (!confirm('用編輯後的內容覆蓋這則群組訊息？') || !valid()) return;
         const submit=$('[data-sx="save"]'), field=$('[data-in="edit"]');
         submit.disabled=true; field.readOnly=true;
@@ -956,7 +999,10 @@
       if (k !== 'to') return;
       var id = b.getAttribute('data-id'), who = m.sender === 'user' ? '我' : realName(m.sender);
       closeSheet();
-      api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: { text: '［轉發自「' + from + '」］' + who + '：' + txt } }).then(function () { toast('已轉發'); }, function (e) { toast('轉發失敗：' + e.message); });
+      var note = '［轉發自「' + from + '」］' + who + '：';
+      (Array.isArray(m.meta && m.meta.files) && !m.local
+        ? api('/api/messages/' + encodeURIComponent(m.id) + '/files').then(function (r) { return { text: note + (m.meta.caption || '傳了文件'), files: r.files.map(function (f) { return { name: f.name, kind: f.kind, size: f.size, total: f.total, text: f.text }; }) }; })
+        : Promise.resolve({ text: note + txt })).then(function (body) { return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }); }).then(function () { toast('已轉發'); }, function (e) { toast('轉發失敗：' + e.message); });
     });
   }
   var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
@@ -1226,6 +1272,7 @@
     if (a === 'search') { if ($('#gtools')) $('#gtools').hidden = true; openSearch(''); return; }
     if (a === 't-photo') { var fi = $('[data-in="t-file"]'); if (fi) fi.click(); return; }
     if (a === 't-rp') { $('#gtools').hidden = true; gpSheet(); return; }
+    if (a === 'gfile') { openFiles(msgById(b.getAttribute('data-id'))); return; }
     if (a === 'gp') { gpDetail(b.getAttribute('data-id')); return; }
     if (a === 't-chain') { $('#gtools').hidden = true; startChain(); return; }
     if (a === 'chain') { chainSheet(b.getAttribute('data-id')); return; }
@@ -1269,7 +1316,7 @@
     $: $, $$: $$, esc: esc, api: api, toast: toast, ico: ico, av: av, gIcon: gIcon, st: st, theme: theme, typeOf: typeOf, groupNo: groupNo,
     nameOf: nameOf, realName: realName, render: render, bar: bar, backBtn: backBtn, sw: sw, sheet: sheet, closeSheet: closeSheet, sheetHead: sheetHead,
     groupTurns:()=>import('./group-turns.mjs'), editTies:()=>editTies(false), saveSettings: saveSettings, addHistory: addHistory, groupEvent: groupEvent, loadAll: loadAll, loadMsgs: loadMsgs, findRow: findRow, repaintMsgs: repaintMsgs,
-    uploadImage: uploadImage, openSearch: openSearch, openGroup: openGroup, send: send, tone: tone, annTop: annTop, dayLabel: dayLabel, hm: hm, copy: copy
+    docHost: docHost, sendFiles: sendFiles, uploadImage: uploadImage, openSearch: openSearch, openGroup: openGroup, send: send, tone: tone, annTop: annTop, dayLabel: dayLabel, hm: hm, copy: copy
   });
 
   if (!W || !W.api) { $('#gview').innerHTML = '<p class="g-empty" style="margin-top:120px">請從 WARMTH OS 打開群聊</p>'; return; }

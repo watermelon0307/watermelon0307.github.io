@@ -78,16 +78,29 @@
   function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function files() {
     fAll(g().id).then(function (list) {
-      G.sheet(G.sheetHead('群文件', '存在這台裝置；文字檔可以分享給 TA 們讀') + '<div class="g-sbody"><label class="g-upl"><input type="file" data-in="fi-file" hidden><span>' + ico(I.plus) + ' 上傳文件（10MB 以內）</span></label><div class="g-files">' +
+      G.sheet(G.sheetHead('群文件', '存在這台裝置，可以分享給大家讀') + '<div class="g-sbody"><label class="g-upl"><input type="file" data-in="fi-file" hidden><span>' + ico(I.plus) + ' 上傳文件（10MB 以內）</span></label><div class="g-files">' +
         (list.length ? list.map(function (f) { return '<div class="g-file"><span class="fic">' + esc((f.name.split('.').pop() || 'FILE').slice(0, 4).toUpperCase()) + '</span><span class="t"><b>' + esc(f.name) + '</b><small>' + kb(f.size) + ' · ' + G.dayLabel(f.at) + '</small></span><button type="button" data-sx="dl" data-id="' + esc(f.id) + '" aria-label="下載">' + ico('M12 4v11M7 10l5 5 5-5M5 20h14') + '</button><button type="button" data-sx="share" data-id="' + esc(f.id) + '" aria-label="分享到群">' + ico('M15 5l5 5-5 5M20 10H9a5 5 0 0 0-5 5v4') + '</button><button type="button" data-sx="rm" data-id="' + esc(f.id) + '" aria-label="刪除">' + ico('M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13') + '</button></div>'; }).join('') : '<p class="g-hint">還沒有文件</p>') + '</div></div>', '群文件', function (k, b) {
         var id = b.getAttribute('data-id'), f = list.filter(function (x) { return x.id === id; })[0]; if (!f) return;
         if (k === 'dl') { var u = URL.createObjectURL(f.blob), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); }
         if (k === 'rm') { fDel(id).then(files); }
         if (k === 'share') {
-          var isText = /^text\/|json|xml|markdown/.test(f.type) || /\.(txt|md|csv|json)$/i.test(f.name);
-          (isText ? f.blob.text() : Promise.resolve('')).then(function (t) {
-            G.closeSheet();
-            G.send('分享了文件《' + f.name + '》（' + kb(f.size) + '）' + (t ? '：\n' + t.slice(0, 1500) + (t.length > 1500 ? '\n……（後面省略）' : '') : ''));
+          var D = window.YWDocSend, gid = g().id;
+          if (!D) { G.toast('讀檔工具還沒載入，請重新打開群聊'); return; }
+          G.toast('正在讀《' + f.name + '》…');
+          D.read(new File([f.blob], f.name, { type: f.type })).then(function (d) {
+            if (!g() || g().id !== gid) return;
+            var h = G.docHost();
+            D.compose(h, { to: g().title || '群組', ready: [d], send: function (packed, cap) {
+              if (!g() || g().id !== gid) { h.close(); G.toast('群組已切換，文件沒有送出'); return; }
+              return G.sendFiles(packed, cap).then(function () { G.toast('已經分享到群裡'); });
+            } });
+          }, function (e) {   // 讀不到文字（影片、壓縮檔、掃描的 PDF…）：照實說，要不要只告訴大家檔名由使用者決定
+            if (!g() || g().id !== gid) return;
+            G.docHost().open(G.sheetHead('讀不到這個檔案的內容', f.name) + '<div class="g-sbody"><p class="g-hint">' + esc((e && e.message) || '讀不出來') + '</p><p class="g-hint">可以只告訴大家有這個檔案，TA 們會知道檔名，看不到內容。</p><div class="g-row2"><button type="button" class="g-btn" data-sx="back" data-first>返回</button><button type="button" class="g-btn p" data-sx="name">只傳檔名</button></div></div>', '讀不到內容', function (k2) {
+              if (k2 === 'back') { files(); return; }
+              if (k2 !== 'name') return;
+              G.closeSheet(); G.send('分享了文件《' + f.name + '》（' + kb(f.size) + '，讀不到內容，只有檔名）');
+            });
           });
         }
       });

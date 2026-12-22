@@ -51,7 +51,7 @@
       function labelOf(m) {
         var t = X.textOf(m);
         if (m.pic) return (m.vid ? '［影片］' : '［照片］') + (t ? ' ' + t : '');
-        if (m.voice) return '［語音］' + (t || '');
+        if (m.voice) return '［語音］' + (t || (m.voice.noText ? '沒有轉成文字' : ''));
         if (m.type === 'stk') return '［表情］' + (m.stkName || '');
         if (m.type === 'rp') return '［紅包］' + (m.note || '');
         if (m.type === 'tf') return '［轉帳 ' + (m.amt || 0) + ' 元］';
@@ -466,7 +466,7 @@
         var sum = 0; log.forEach(function (x) { if (x && x[0] >= start && x[0] <= end + 60000) sum += +x[1] || 0; });
         return sum;
       }
-      function kindName(m) { return m.pic ? m.vid ? '影片' : '照片' : m.voice ? '語音' : m.type === 'stk' ? '表情' : m.type === 'rp' ? '紅包' : m.type === 'tf' ? '轉帳' : m.card ? '卡片' : '文字'; }
+      function kindName(m) { return m.files ? '文件' : m.pic ? m.vid ? '影片' : '照片' : m.voice ? '語音' : m.type === 'stk' ? '表情' : m.type === 'rp' ? '紅包' : m.type === 'tf' ? '轉帳' : m.card ? '卡片' : '文字'; }
       function info(c) {
         var m = c.m, mine = m.from === 'me', nm = nameOf(mine ? 'user' : 'char', c.ch), txt = X.textOf(m);
         var rows = [['發送者', nm], ['時間', full(m.ts)], ['類型', kindName(m)], ['字數', Array.from(String(txt).replace(/\s+/g, '')).length + ' 字']];

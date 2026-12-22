@@ -407,14 +407,14 @@
     function openInfo(who, m) {
       var x = X(), P = inst.__xpVoice;
       if (!x || !m || !m.voice) return;
-      var mine = m.from === 'me', tx = String(m.voice.tx || m.voice.raw || ''), dur = Math.max(1, Math.round(+m.voice.dur || 1));
+      var mine = m.from === 'me', own = mine && !!m.voice.audio, tx = String(m.voice.tx || m.voice.raw || ''), dur = Math.max(1, Math.round(+m.voice.dur || 1));
       function paint() {
         var rt = P && P.rate ? P.rate() : 1, row = function (k, v) { return '<div class="vk-irow"><span>' + k + '</span><b>' + v + '</b></div>'; };
         return '<div class="xm-peek"><b>語音資訊</b><p>' + esc(tx).slice(0, 120) + '</p></div><div class="vk-info">' +
-          row('誰說的', esc(mine ? '你' : nameOf(who))) + row('時間', fmtAt(m.ts)) + row('長度', dur + ' 秒 · ' + Array.from(tx.replace(/\s+/g, '')).length + ' 個字') +
-          row('聲音', mine ? '你傳的語音（文字轉成的，沒有音檔）' : esc(srcOf(who))) + '</div>' +
-          (mine ? '' : '<div class="xm-sec">播放速度<em>所有語音都用這個速度</em></div><div class="xm-chips vk-rates" role="group" aria-label="播放速度">' + RATES.map(function (r) { return '<button type="button" class="xm-chip" data-xm="rate" data-v="' + r + '" aria-pressed="' + (Math.abs(rt - r) < 0.01) + '">' + r + '×</button>'; }).join('') + '</div>') +
-          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>關閉</button>' + (mine ? '' : '<button type="button" class="xm-btn p" data-xm="replay">從頭播放</button>') + '</div>';
+          row('誰說的', esc(mine ? '你' : nameOf(who))) + row('時間', fmtAt(m.ts)) + row('長度', dur + ' 秒' + (tx ? ' · ' + Array.from(tx.replace(/\s+/g, '')).length + ' 個字' : ' · 沒有轉成文字')) +
+          row('聲音', mine ? (own ? '你錄的原聲，只存在這台裝置' : '你傳的語音，只留了文字') : esc(srcOf(who))) + '</div>' +
+          (mine && !own ? '' : '<div class="xm-sec">播放速度<em>所有語音都用這個速度</em></div><div class="xm-chips vk-rates" role="group" aria-label="播放速度">' + RATES.map(function (r) { return '<button type="button" class="xm-chip" data-xm="rate" data-v="' + r + '" aria-pressed="' + (Math.abs(rt - r) < 0.01) + '">' + r + '×</button>'; }).join('') + '</div>') +
+          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>關閉</button>' + (mine && !own ? '' : '<button type="button" class="xm-btn p" data-xm="replay">從頭播放</button>') + '</div>';
       }
       var el = x.openSheet(paint(), '語音資訊', function (k, b) {
         if (k === 'rate' && P && P.rate) { P.rate(+b.getAttribute('data-v')); el.querySelector('.xm-card').innerHTML = paint(); flash('播放速度 ' + P.rate() + '×'); }
@@ -429,10 +429,10 @@
       saving = true; flash('準備音檔中…');
       P.blob(m, who).then(function (blob) {
         saving = false;
-        if (!blob) { flash(nameOf(who) + ' 現在用的是裝置朗讀，沒有音檔可以存；到聲音設定換成雲端聲音就能存'); return; }
+        if (!blob) { if (m.from === 'me') { flash('這則只有文字，沒有錄音可以存'); return; } flash(nameOf(who) + ' 現在用的是裝置朗讀，沒有音檔可以存；到聲音設定換成雲端聲音就能存'); return; }
         try { if (inst.__vkBlob) inst.__vkBlob(m, blob); } catch (e) { /* 略過 */ }
-        var ext = /wav/.test(blob.type) ? 'wav' : /ogg|opus/.test(blob.type) ? 'ogg' : 'mp3', d = new Date(m.ts || Date.now());
-        var name = (nameOf(who) + '-語音-' + (d.getMonth() + 1) + '-' + d.getDate() + '-' + d.getHours() + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes()).replace(/[\\/:*?"<>|\s]+/g, '') + '.' + ext;
+        var ext = /wav/.test(blob.type) ? 'wav' : /ogg|opus/.test(blob.type) ? 'ogg' : /webm/.test(blob.type) ? 'webm' : /mp4|m4a/.test(blob.type) ? 'm4a' : 'mp3', d = new Date(m.ts || Date.now());
+        var name = ((m.from === 'me' ? '我' : nameOf(who)) + '-語音-' + (d.getMonth() + 1) + '-' + d.getDate() + '-' + d.getHours() + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes()).replace(/[\\/:*?"<>|\s]+/g, '') + '.' + ext;
         var ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), file = null;
         try { file = new File([blob], name, { type: blob.type || 'audio/mpeg' }); } catch (e) { file = null; }
         if (ios && file && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).catch(function () { /* 使用者關掉分享 */ }); return; }
@@ -443,7 +443,7 @@
       }, function () { saving = false; flash('音檔沒有拿到，等一下再試'); });
     }
     // ---------- 聲音收藏：收藏起來的語音（存在收藏夾，這裡只列這一位的語音） ----------
-    function favRec(who, m) { var ch = chOf(who), tx = String(m.voice.tx || m.voice.raw || ''); return { text: tx, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: ch && ch.name, at: m.ts, kind: 'voice', dur: m.voice.dur, raw: m.voice.raw || m.voice.tx }; }
+    function favRec(who, m) { var ch = chOf(who), tx = String(m.voice.tx || m.voice.raw || '') || (m.voice.audio ? '（沒有轉成文字的錄音）' : ''); return { text: tx, audio: m.voice.audio, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: ch && ch.name, at: m.ts, kind: 'voice', dur: m.voice.dur, raw: m.voice.raw || m.voice.tx }; }
     function openAlbum(who, m) {
       var x = X(), F = window.WarmthFavorites, P = inst.__xpVoice, ch = chOf(who), timer = 0;
       if (!x) return;
@@ -472,9 +472,9 @@
         else if (k === 'aplay') {
           var it = items().filter(function (z) { return z.id === id; })[0];
           if (!it || !P || !P.restart) return;
-          if (it.from === 'me') { flash('這是你傳的語音，沒有音檔；文字在下面'); return; }
+          if (it.from === 'me' && !it.audio) { flash('這是你傳的語音，只留了文字，在下面'); return; }
           var st = P.state();
-          if (st && st.id === 'fav-' + id) P.stop(); else P.restart({ id: 'fav-' + id, sid: '', voice: { raw: it.raw || it.text, tx: it.text, dur: it.dur }, from: 'npc' }, who);
+          if (st && st.id === 'fav-' + id) P.stop(); else P.restart({ id: 'fav-' + id, sid: '', voice: { raw: it.raw || it.text, tx: it.text, dur: it.dur, audio: it.audio }, from: it.from === 'me' ? 'me' : 'npc' }, who);
           mark();
         }
       });
@@ -497,10 +497,10 @@
     function isV(c) { return !!(c.m && c.m.voice); }
     function shut() { var x = X(); if (x) x.closeSheet(); }
     inst.__xmExt = (inst.__xmExt || []).concat([
-      { key: 'vplay', top: 1, icon: 'M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.4-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z', label: function (c) { return isV(c) && !c.mine ? '從頭播放' : ''; }, run: function (c) { shut(); var P = inst.__xpVoice; if (P && P.restart) P.restart(c.m, c.who); } },
+      { key: 'vplay', top: 1, icon: 'M8.5 5.6v12.8a.8.8 0 0 0 1.2.7l10.4-6.4a.8.8 0 0 0 0-1.4L9.7 4.9a.8.8 0 0 0-1.2.7z', label: function (c) { return isV(c) && (!c.mine || c.m.voice.audio) ? '從頭播放' : ''; }, run: function (c) { shut(); var P = inst.__xpVoice; if (P && P.restart) P.restart(c.m, c.who); } },
       { key: 'vtx', top: 1, icon: 'M4 6h16M4 12h10M4 18h13', label: function (c) { return isV(c) ? '轉成文字' : ''; }, run: function (c) { shut(); var P = inst.__xpVoice; if (P && P.tx) P.tx(c.m, true); } },
       { key: 'valbum', top: 1, icon: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.600-7 10-7 10z', label: function (c) { return isV(c) ? '聲音收藏' : ''; }, run: function (c) { shut(); setTimeout(function () { openAlbum(c.who, c.m); }, 60); } },
-      { key: 'vsave', top: 1, icon: 'M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 19.500h14', label: function (c) { return isV(c) && !c.mine ? '儲存音訊' : ''; }, run: function (c) { shut(); saveAudio(c.who, c.m); } },
+      { key: 'vsave', top: 1, icon: 'M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 19.500h14', label: function (c) { return isV(c) && (!c.mine || c.m.voice.audio) ? '儲存音訊' : ''; }, run: function (c) { shut(); saveAudio(c.who, c.m); } },
       { key: 'vskin', top: 1, icon: 'M4 12v0M8 8v8M12 4.5v15M16 8v8M20 11v2', label: function (c) { return isV(c) ? '語音條樣式' : ''; }, run: function (c) { shut(); setTimeout(function () { openPicker(c.who); }, 60); } },
       { key: 'vinfo', top: 1, icon: 'M12 11v6M12 7.500v.1M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', label: function (c) { return isV(c) ? '語音資訊' : ''; }, run: function (c) { shut(); setTimeout(function () { openInfo(c.who, c.m); }, 60); } }
     ]);

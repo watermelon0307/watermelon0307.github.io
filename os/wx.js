@@ -84,6 +84,7 @@
       if (m.type === 'tf') return '[轉帳] ' + (m.amt || 0) + ' 虹幣';
       if (m.type === 'stk') return '[貼圖] ' + (m.stkName || '');
       if (m.voice) return '[語音] ' + (m.voice.dur || 1) + '″' + (m.sub ? ' ' + m.sub : '');   // 只說原文的角色：預覽給中文字幕，一眼看得懂
+      if (m.files) return '[文件] ' + m.files.map(function (f) { return f.name; }).join('、') + (m.text ? ' ' + m.text : '');
       if (m.pic || m.picGrad || m.picCap) return (m.vid ? '[影片]' : '[照片]') + (m.text || m.picCap ? ' ' + (m.text || m.picCap) : '');
       if (m.card) return ({ music: '[歌曲] ', location: '[位置] ', order: '[外賣] ', remind: '[提醒] ', poke: '' })[m.card.kind] + (m.card.title || m.card.place || (m.card.items || []).join('、') || m.card.note || m.card.content || '');
       return String(m.sub || m.text || '');
@@ -170,7 +171,7 @@
     function msgText(m) {
       if (!m) return '';
       var cd = m.card || {};
-      return [m.text, m.voice && m.voice.tx, m.picCap, m.type === 'rp' || m.type === 'tf' ? m.note : '', m.stkName, cd.title, cd.artist, cd.place, (cd.items || []).join('、'), cd.note].filter(Boolean).join(' ');
+      return [m.text, m.files && m.files.map(function (f) { return f.name; }).join(' '), m.voice && m.voice.tx, m.picCap, m.type === 'rp' || m.type === 'tf' ? m.note : '', m.stkName, cd.title, cd.artist, cd.place, (cd.items || []).join('、'), cd.note].filter(Boolean).join(' ');
     }
     function hl(text, query) {
       var t = String(text || ''), lq = lc(query).trim();
