@@ -47,6 +47,9 @@
 .call.yc-on .subs{display:flex;flex-direction:column;align-items:center;align-self:stretch}
 .call.yc-on .subs>div{max-width:100%}
 .call.yc-on .subs .me{order:-1;margin:0 0 10px;font-size:13px;line-height:1.65;letter-spacing:.02em;opacity:.56}
+.call.yc-on .subs>div:first-child{order:1}
+/* 外語角色：原文小一號在上、中文在下，兩行並列 */
+.call.yc-on .subs .yc-orig{order:0;margin:0 0 4px;font-size:14px;line-height:1.55;letter-spacing:.01em;opacity:.72;overflow-wrap:anywhere}
 .call.yc-think .subs>div:first-child:empty::after{content:"";display:block;width:5px;height:5px;margin:14px auto 0;border-radius:50%;background:#fff;box-shadow:-12px 0 0 #fff,12px 0 0 #fff;opacity:.5;animation:ycDots 1.3s ease-in-out infinite}
 @keyframes ycDots{0%,100%{opacity:.22}50%{opacity:.72}}
 

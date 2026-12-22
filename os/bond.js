@@ -289,7 +289,7 @@
       }
       else if (a === 'later') { var iv2 = lsGet(invKey(ch)); if (iv2) { iv2.st = 'declined'; iv2.at = Date.now(); lsSet(invKey(ch), iv2); act(ch, 'bond_decline', iv2.t); } invUI = 'no'; refresh(); go('inv'); }
       else if (a === 'perk' || a === 'ann' || a === 'log') go(a);
-      else if (a === 'gift') { close(); try { W.go('Wallet.dc.html#local'); } catch (er) { /* 略過 */ } }
+      else if (a === 'gift') { close(); try { W.go('Gifts.html?to=' + encodeURIComponent(ch.id)); } catch (er) { /* 略過 */ } }
       else if (a === 'ck') {
         var c = lsGet('warmth.bond.chk.' + ch.id) || { last: '', n: 0 };
         if (c.last === today()) return;                                   // 一天只算一次

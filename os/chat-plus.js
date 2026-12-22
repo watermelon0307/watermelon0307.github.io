@@ -195,6 +195,7 @@
     };
     function cardVM(cd, m, who) {
       var k = cd.kind, nm = nameOf(who);
+      if (k === 'gift' && inst.__giftVM) return inst.__giftVM(cd, m, who);   // 禮物（chat-gift.js）
       if (k === 'music') {
         var sg = cd.song || {}, art = sg.artwork ? mediaURL(sg.artwork) : '', on = song.id === m.id;
         return { xCardCls: 'xp-music' + (on ? ' xp-on' : ''), xCardIc: on ? IC.pause : (sg.previewUrl ? IC.play : IC.music), xCardArt: art ? cssURL(art) + ' center/cover' : 'linear-gradient(135deg, #FF8FB1, #9D8CFF)',
@@ -233,7 +234,7 @@
       }
       if (k === 'remind') {
         var at = +cd.at || 0;
-        return { xCardCls: 'xp-remind', xCardIc: IC.alarm, xCardArt: '', xCardT: (cd.kind === 'call' ? '會打電話叫你' : '會提醒你') + (at ? ' · ' + hm(at) : ''), xCardS: cd.note || cd.content || '', xCardF: at && new Date(at).toDateString() !== new Date().toDateString() ? (new Date(at).getMonth() + 1) + '/' + new Date(at).getDate() : '提醒', xCardAria: '提醒：' + (cd.note || '') };
+        return { xCardCls: 'xp-remind', xCardIc: IC.alarm, xCardArt: '', xCardT: (cd.kind === 'call' ? cd.video ? '會打視訊給你' : '會打電話叫你' : '會提醒你') + (at ? ' · ' + hm(at) : ''), xCardS: cd.note || cd.content || '', xCardF: at && new Date(at).toDateString() !== new Date().toDateString() ? (new Date(at).getMonth() + 1) + '/' + new Date(at).getDate() : '提醒', xCardAria: '提醒：' + (cd.note || '') };
       }
       return { xCardCls: '', xCardIc: IC.music, xCardArt: '', xCardT: cd.content || '', xCardS: '', xCardF: '', xCardAria: cd.content || '' };
     }
@@ -441,7 +442,7 @@
         else flash('一起刷抖音要在餘溫裡打開');
       }
       else if (cd.kind === 'location') flash((cd.by === 'user' ? '你' : nameOf(who)) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
-      else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
+      else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打' + (cd.video ? '視訊' : '電話') + '給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
     }
 
     // ---------- 美團外賣清單（TA 配的；你自己到美團挑店、填地址、付款）----------
@@ -487,6 +488,7 @@
     }
 
     // ---------- 大圖 ----------
+    inst.__xpViewer = viewer;   // 通話留影（chat-call.js）也用這一個
     function viewer(o) {
       var bg = o.src ? '' : (o.grad && o.grad.length ? 'linear-gradient(160deg, ' + o.grad.join(', ') + ')' : 'linear-gradient(160deg, #3B4466, #1B2140)');
       var el = overlay('xp-view' + (o.stk ? ' xp-stk' : ''), '<div class="xp-view-bd" aria-hidden="true"></div><div class="xp-view-in"' + (o.src ? ' aria-label="兩指或雙擊放大，往下滑關閉"' : '') + '>' +
@@ -660,10 +662,10 @@
       var started = function () { if (vstate.tok !== tok || vstate.st === 'play') return; vstate.st = 'play'; refresh(); };
       var done = function () { if (vstate.tok !== tok) return; releaseVoice(); refresh(); if (!vfail[m.id]) playNext(m, who); };
       // 聲音效果〔輕笑〕：雲端聲音交給後端換成聽得懂的標籤；瀏覽器朗讀把標記拿掉，不唸出來
-      var VF = VFX(), spoken = VF ? VF.plain(text) : text;
-      if (vo && vo.provider === 'browser') { browserSpeak(ch, spoken, started, done); return; }
+      var VF = VFX(), spoken = VF ? VF.plain(text) : text, bch = VF ? VF.moodCh(ch, text) : ch;   // bch：裝置朗讀用語速與音高帶情緒
+      if (vo && vo.provider === 'browser') { browserSpeak(bch, spoken, started, done); return; }
       // 有唱的段落：一段一段做（唱的用 TA 的聲音清唱），照順序播
-      if (VF && VF.play(m, ch, { audio: a, host: host, tts: function (t) { return ttsServer(ch, voiceText(t)); }, speak: function (t, s0, e0) { browserSpeak(ch, t, s0, e0); }, alive: function () { return vstate.tok === tok; }, started: started, done: done, refresh: refresh })) return;
+      if (VF && VF.play(m, ch, { audio: a, host: host, tts: function (t) { return ttsServer(ch, voiceText(t)); }, speak: function (t, s0, e0) { browserSpeak(bch, t, s0, e0); }, alive: function () { return vstate.tok === tok; }, started: started, done: done, refresh: refresh })) return;
       var ctl = vstate.ctl = window.AbortController ? new AbortController() : null;
       var measured;
       function peaks(blob) {
@@ -673,7 +675,7 @@
       }
       function fallback(blob) {
         if (vstate.tok !== tok) return;
-        if (!blob || !blob.size) { browserSpeak(ch, spoken, started, done); return; }
+        if (!blob || !blob.size) { browserSpeak(bch, spoken, started, done); return; }
         peaks(blob);
         vstate.mode = 'audio';
         a.onplaying = started;
@@ -682,7 +684,7 @@
         try { a.defaultPlaybackRate = a.playbackRate = vrate; } catch (e) { /* 略過 */ }
         var p = a.play();
         if (p && p.catch) p.catch(function () {
-          if (vstate.tok === tok) browserSpeak(ch, spoken, started, done);
+          if (vstate.tok === tok) browserSpeak(bch, spoken, started, done);
         });
       }
       ttsServer(ch, text, ctl).then(function (result) {

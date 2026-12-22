@@ -125,7 +125,7 @@
       if (closed) return;
       if (!canDial()) return onPark();
       try {
-        const r=await W.api('/api/calls',{body:{characterId:o.ch.id},signal:dialScope?.signal});
+        const r=await W.api('/api/calls',{body:{characterId:o.ch.id,...(o.video?{video:true}:{})},signal:dialScope?.signal});
         call=r?.call || r;
         if (!call?.id) throw new Error('對方沒有接通');
         if (closed) return endQuiet(call.id,o.ch.id);
@@ -256,7 +256,7 @@
           out = base({ from: 'sys', xk: 'choice', text: '［選項卡］' + String(act.q || ''), choice: { q: String(act.q || ''), opts: Array.isArray(act.opts) ? act.opts.map(String).slice(0, 6) : [], multi: !!act.multi, st: String(act.st || 'open'), picked: Array.isArray(act.picked) ? act.picked : [], other: String(act.other || '') } });
         } else if (ty === 'checkin') {
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
-        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow') {
+        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow' || ty === 'gift') {   // gift：禮物卡片（chat-gift.js 畫）
           out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
         } else if (ty === 'read_start' || ty === 'read_tick' || ty === 'read_mark' || ty === 'read_end') {
           // 一起看書（os/Read.html）帶來的段落：置中一行字、不配預設的電話圖示；拿掉外層括號，「邀你一起看《書》 · 第 3／10 段：「…」」（存的內容不變，TA 看到的也不變）
@@ -266,7 +266,7 @@
       }
       case 'call': case 'system':
         // 通話（chat-call.js 畫成卡片，點開看這通電話說了什麼、再打一次）：後端存的是「通話 mm:ss」「未接來電」「對方已拒接」
-        if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, out: from === 'me' } }); break; }
+        if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, video: !!meta.video, out: from === 'me' } }); break; }
         // 搬到別的頻道（chat-channels.js 畫成一行，點了可以過去看或移回來）
         if (m.kind === 'system' && meta.moved) { out = base({ from: 'sys', xk: 'moved', text: text, moved: { to: String(meta.moved.to || ''), n: +meta.moved.n || 0 } }); break; }
         // 封檔線（chat-tidy.js 畫成一條線）：這條線以上的對話不再送給 TA
@@ -496,7 +496,7 @@
         if (!ch) return origDial.call(inst, k, num, video);
         if (inst.state.call) return;
         dialRing = ringOut({
-          ch: ch,
+          ch: ch, video: video === true,
           show: function () { inst.setState({ contact: null, outN: (inst.state.outN || 0) + 1, secs: 0, mute: false, spk: !!video, vid: !!video, qm: false, pipD: null, call: { k: k, num: num, dir: 'out', phase: 'ring' } }); },
           hide: function () { dialRing = null; inst.setState({ call: null, vid: false, qm: false }); },
           fail: function (m) { W.toast(m); },
@@ -3598,7 +3598,7 @@
       if (!ch) { W.toast('這位角色還不能通話'); return; }
       if (inst.state.call) return;
       mainRing = ringOut({
-        ch: ch,
+        ch: ch, video: video === true,
         show: function () { inst.setState({ call: { who: who, dir: 'out', phase: 'ring' }, secs: 0, mute: false, spk: !!video, vid: !!video, pipD: null, mini: false, prof: false, sheet: '' }); },
         hide: function () { mainRing = null; inst.setState({ call: null }); },
         fail: function (m) { W.toast(/就能/.test(m) ? m + '（不想等的話：點 TA 的頭像，關掉「養成模式」）' : m); inst.setState({ vid: false }); },
@@ -4078,6 +4078,8 @@
     // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
     var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
     loadScript('chat-call.js');
+    var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-gift.css'; document.head.appendChild(l15);   // 送禮物與禮物卡片（chat-gift.js；動畫點了才載）
+    loadScript('chat-gift.js');
     loadScript('chat-live.js');
     // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）
     var l7 = document.createElement('link'); l7.rel = 'stylesheet'; l7.href = 'chat-visit.css'; document.head.appendChild(l7);

@@ -23,7 +23,7 @@
   // ---------- 小工具 ----------
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function svg(d, cls) { return '<svg viewBox="0 0 24 24" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '><path d="' + d + '"/></svg>'; }
-  var IC = { tf: 'M4 9h14l-4-4M20 15H6l4 4', rp: 'M6 3.5h12v17H6zM6 8.5c3 2 9 2 12 0M12 11v.01', cards: 'M3.5 6.5h17v11h-17zM3.5 10h17', book: 'M5 4.5h11a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2zM9 8.5h5M9 12h5', l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', chev: 'M9 6l6 6-6 6' };
+  var IC = { gift: 'M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C9.6 7.5 7.4 6.6 7.4 4.9 7.4 3.7 8.3 3 9.3 3 11 3 12 5.2 12 7.5zM12 7.5c2.4 0 4.6-.9 4.6-2.6 0-1.2-.9-1.9-1.9-1.9C13 3 12 5.2 12 7.5z', tf: 'M4 9h14l-4-4M20 15H6l4 4', rp: 'M6 3.5h12v17H6zM6 8.5c3 2 9 2 12 0M12 11v.01', cards: 'M3.5 6.5h17v11h-17zM3.5 10h17', book: 'M5 4.5h11a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2zM9 8.5h5M9 12h5', l: 'M15 5l-7 7 7 7', r: 'M9 5l7 7-7 7', chev: 'M9 6l6 6-6 6' };
   var tT = 0;
   function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2600); }
   function sym() { return (S.d && S.d.profile && S.d.profile.symbol) || '¥'; }
@@ -96,7 +96,7 @@
     var d = S.d, m = d.month, h = head('Wallet.');
     if (!d.profile.setup) h += '<button type="button" class="py-alert bill" data-a="setup" style="width:100%;margin:0 0 12px"><span class="tx"><b>設定這個身分的錢包</b><small>持有人、職業、收入、初始資產和卡面</small></span>' + svg(IC.chev) + '</button>';
     h += myCard();
-    h += '<div class="py-acts">' + [['send', 'tf', IC.tf, '轉帳'], ['send', 'rp', IC.rp, '紅包'], ['tab', 'cards', IC.cards, '卡包'], ['ledger', '', IC.book, '記帳']].map(function (a) {
+    h += '<div class="py-acts">' + [['send', 'tf', IC.tf, '轉帳'], ['send', 'rp', IC.rp, '紅包'], ['tab', 'cards', IC.cards, '卡包'], ['mall', '', IC.gift, '送禮物'], ['ledger', '', IC.book, '記帳']].map(function (a) {
       return '<button type="button" class="py-act" data-a="' + a[0] + '" data-v="' + a[1] + '"' + (a[0] === 'tab' ? ' data-t="cards"' : '') + '><span>' + svg(a[2]) + '</span>' + a[3] + '</button>';
     }).join('') + '</div>';
     d.packets.forEach(function (p) {
@@ -492,6 +492,7 @@
     else if (!S.d) return;
     else if (a === 'bill') billSheet('out');
     else if (a === 'send') sendSheet(v);
+    else if (a === 'mall') W.go('Gifts.html');
     else if (a === 'ledger') { S.sub = 'ledger'; S.mtx = null; if (S.rng !== 'month') { S.st = null; loadStats(); } render(); view.scrollTop = 0; }
     else if (a === 'unsub') { S.sub = ''; render(); }
     else if (a === 'rng') { S.rng = v; S.off = 0; S.st = null; if (v === 'month') S.mtx = null; render(); if (v !== 'month') loadStats(); }

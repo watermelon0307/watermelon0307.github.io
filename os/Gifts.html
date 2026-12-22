@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>禮物商城</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Gifts" data-fit="flex"></script>
+<link rel="stylesheet" href="gifts.css">
+</head>
+<body>
+<!-- 禮物商城（os/Gifts.html）：五檔會動的心意禮物、商城的全部商品、自己做一個、我的物品。
+     商品與扣款是本來就有的後端（/api/life/mall、/api/life/mall/buy、/api/life/inventory），以前只有舊版介面有頁面；
+     心意禮物走 /api/life/gift-live，畫面在 yw-gifts-live.js（進這一頁才載）。每次送出都帶操作編號，連按不會重複扣款。
+     網址：Gifts.html?to=角色id 直接選好送給誰；#bag 直接開「我的物品」。從主畫面、餘溫錢包、聊天的「＋ → 送禮物」、關係卡的「送禮」進來。 -->
+<div id="gf" data-wos-root>
+  <header class="gf-top">
+    <button type="button" class="wk-round" id="gf-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <h1>禮物商城</h1>
+    <button type="button" class="gf-bal" id="gf-bal" aria-label="打開餘溫錢包" hidden></button>
+  </header>
+  <main class="gf-scroll" id="gf-scroll">
+    <div class="wk-seg gf-tabs" role="tablist" aria-label="禮物商城">
+      <button type="button" role="tab" id="gf-t-shop" data-tab="shop" aria-controls="gf-main" aria-selected="true">逛商城</button>
+      <button type="button" role="tab" id="gf-t-bag" data-tab="bag" aria-controls="gf-main" aria-selected="false">我的物品</button>
+    </div>
+    <div id="gf-main" role="tabpanel" aria-labelledby="gf-t-shop"></div>
+  </main>
+  <div class="gf-scrim" id="gf-scrim" hidden></div>
+  <section class="gf-sheet" id="gf-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="gf-sheet-t">
+    <div class="gf-sheet-h"><h2 id="gf-sheet-t"></h2><button type="button" class="wk-round" id="gf-sheet-x" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+    <div id="gf-sheet-b"></div>
+  </section>
+</div>
+<script src="gifts.js"></script>
+</body>
+</html>

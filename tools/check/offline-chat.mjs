@@ -5,11 +5,11 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 
 const features={
-  'chat-call':'__kc','chat-voice':'__ywcv','chat-more':'__xmo','chat-forms':'__fm',
+  'chat-call':'__kc','chat-gift':'__gf','chat-voice':'__ywcv','chat-more':'__xmo','chat-forms':'__fm',
   'chat-real':'__chatReal','chat-topics':'__tp','chat-whisper':'__xwh','chat-tidy':'__xz'
 };
 const scripts=Object.keys(features).map(name=>'os/'+name+'.js');
-const styles=['chat-call','chat-voice','voice-skin','chat-more','chat-forms','chat-tidy'].map(name=>'os/'+name+'.css');
+const styles=['chat-call','chat-gift','chat-voice','voice-skin','chat-more','chat-forms','chat-tidy'].map(name=>'os/'+name+'.css');
 const library='os/topics-data.js';
 const topics=process.env.OFFLINE_CHAT==='topics';
 const support=['os/mood-store.js','os/state-engine.js','os/voice-skin.js'];

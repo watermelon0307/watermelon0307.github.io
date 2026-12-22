@@ -221,10 +221,10 @@
     const c = who(a.characterId), w = WIDE();
     let muted = false;
     try { const R = window.YWRing; muted = !!(R && R.inDnd() && R.settings().dndSilent && R.settings().inOn && !(a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")); } catch { muted = false; }
-    const sub = muted ? "勿擾中，已靜音" : (a.reason || "WARMTH 語音通話");
-    return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar + (muted ? "m" : ""), label: `${c.name || "TA"} 來電${muted ? "（勿擾中，已靜音）" : ""}`, html:
+    const sub = muted ? (a.video ? "靜音視訊" : "勿擾中，已靜音") : (a.video ? "視訊來電" : a.reason || "WARMTH 語音通話");
+    return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar + (muted ? "m" : "") + (a.video ? "v" : ""), label: `${c.name || "TA"} ${a.video ? "視訊來電" : "來電"}${muted ? "（勿擾中，已靜音）" : ""}`, html:
       `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(sub)}</small><b>${esc(c.name || "來電")}</b></span>` +
-      `<span class="isl-acts"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="接聽">${I.phone}</button></span></div>` };
+      `<span class="isl-acts${a.video ? " three" : ""}"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="${a.video ? "只用語音接聽" : "接聽"}">${I.phone}</button>${a.video ? `<button type="button" class="isl-btn green" data-a="answerVideo" aria-label="開鏡頭接聽">${camIcon()}</button>` : ""}</span></div>` };
   }
   function alertSpec(n) {
     const w = WIDE();
@@ -534,6 +534,7 @@
   function act(name) {
     const v = view(), a = v && v.act;
     if (name === "answer" && a) answer(a);
+    if (name === "answerVideo" && a) answer(a, true);
     else if (name === "decline" && a) decline(a);
     else if (name === "hangup" && a) hangup(a);
     else if (name === "callopen" && a) { collapse(); openCall(a); }
@@ -596,11 +597,11 @@
     if (!ev || !ev.callId || !current()) return;
     const id = "call:" + ev.callId;
     let a = acts.get(id);
-    if (!a) { a = { id, kind: "call", pri: 100, since: Date.now(), callId: String(ev.callId), characterId: ev.characterId, reason: ev.reason || "", status: "ringing", startedAt: 0, folded: false }; acts.set(id, a); }
+    if (!a) { a = { id, kind: "call", pri: 100, since: Date.now(), callId: String(ev.callId), characterId: ev.characterId, reason: ev.reason || "", video: ev.video === true, status: "ringing", startedAt: 0, folded: false }; acts.set(id, a); }
     a.tap = () => openCall(a);
     ensureChar(a.characterId).then(render);
     render();
-    announce(`${who(a.characterId).name || "TA"} 來電`);
+    announce(`${who(a.characterId).name || "TA"} ${a.video ? "視訊來電" : "來電"}`);
     if (ev.kind) a.callKind = ev.kind;
     startRing(a);
     poll();
@@ -617,6 +618,7 @@
         const c = await r.json();
         if (!current() || acts.get(a.id)!==a) return;
         const st = String(c.status || "");
+        a.video = c.video === true;
         if (c.kind && !a.callKind) { a.callKind = String(c.kind); if (a.ring && (a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")) { stopRing(a); startRing(a); } }
         if (st === "ringing") { a.status = "ringing"; startRing(a); }
         else if (st === "active") { stopRing(a); a.status = "active"; a.pri = 90; a.startedAt = Number(c.startedAt) || a.startedAt || Date.now(); a.folded = true; }
@@ -655,7 +657,7 @@
     expandedId = null;
     O.openApp("#/call/" + encodeURIComponent(a.callId));
   }
-  function answer(a) {
+  function answer(a, video) {
     const O = OS();
     if (!O) return;
     haptic(12);
@@ -664,7 +666,7 @@
     try { window.YWRing && window.YWRing.hush(5000); } catch { /* 略過 */ }
     // 用舊 App 自己的通話畫面接聽：它會處理麥克風、語音與鈴聲
     O.openApp("#/call/" + encodeURIComponent(a.callId));
-    whenButton(a, /接聽/, (b) => b.click(), () => { O.toast && O.toast("請在通話畫面按接聽"); });
+    whenButton(a, video ? /視訊接聽/ : /接聽/, (b) => b.click(), () => { O.toast && O.toast("請在通話畫面按接聽"); });
   }
   function decline(a) {
     haptic(12);
@@ -733,7 +735,7 @@
       return;
     }
     if (document.hidden || viewingConv() === m.conversationId) return;
-    let text = String(meta.sub || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 只說原文的角色：通知顯示中文字幕
+    let text = String(meta.sub || (window.YWVfx ? window.YWVfx.display(m.content) : m.content) || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 〔開心〕這類語氣記號不給人看；只說原文的角色：通知顯示中文字幕
     if (m.kind === "voice") { const vt = meta.sub || meta.transcript; text = "語音訊息" + (vt ? "：" + String(vt) : ""); }
     else if (m.kind === "image") text = "傳了一張圖片" + (meta.caption ? "：" + String(meta.caption) : "");
     else if (m.kind === "sticker") text = "傳了貼圖" + (meta.name ? "「" + String(meta.name) + "」" : "");

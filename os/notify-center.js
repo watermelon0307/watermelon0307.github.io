@@ -158,7 +158,7 @@
   // ---------------------------------------------------------------- 事件 → 紀錄
   function textOf(m) {
     const meta = m.meta || {};
-    let t = String(meta.sub || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim();
+    let t = String(meta.sub || (window.YWVfx ? window.YWVfx.display(m.content) : m.content) || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/\s+/g, " ").trim();
     if (m.kind === "voice") { const vt = meta.sub || meta.transcript; t = "語音訊息" + (vt ? "：" + String(vt) : ""); }
     else if (m.kind === "image") t = "傳了一張圖片" + (meta.caption ? "：" + String(meta.caption) : "");
     else if (m.kind === "sticker") t = "傳了貼圖" + (meta.name ? "「" + String(meta.name) + "」" : "");
@@ -189,7 +189,7 @@
   }
   function onCall(ev) {
     if (!ev.callId || !current() || !prefs().notify) return;
-    named(add({ kind: "call", key: "call:" + ev.callId, callId: String(ev.callId), charId: String(ev.characterId || ""), ck: String(ev.kind || ""), st: "ringing", at: Date.now() }));
+    named(add({ kind: "call", key: "call:" + ev.callId, callId: String(ev.callId), charId: String(ev.characterId || ""), ck: String(ev.kind || ""), video: ev.video === true, st: "ringing", at: Date.now() }));
   }
   function onCallGone(ev) {
     load();
@@ -461,7 +461,7 @@
       label = title + "：" + body;
     } else if (e.kind === "call") {
       title = name || "TA";
-      const kindTxt = e.ck === "wake" ? "叫醒電話" : e.ck === "reminder" ? "提醒電話" : "語音來電";
+      const kindTxt = e.ck === "wake" ? "叫醒電話" : e.ck === "reminder" ? "提醒電話" : e.video ? "視訊來電" : "語音來電";
       body = e.st === "ringing" ? kindTxt + "，正在響" : e.st === "active" ? "通話中，點一下回到通話" : "未接來電 · " + kindTxt;
       label = title + "：" + body;
     } else if (e.kind === "todo") {

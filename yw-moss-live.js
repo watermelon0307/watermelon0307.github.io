@@ -323,7 +323,7 @@ registerProcessor('yw-moss-cap',P);`;
   function hook() {
     const C = window.YWCall;
     if (!C || C.__moss) return !!C;
-    const orig = { toggleMic: C.toggleMic, stop: C.stop, send: C.send };
+    const orig = { toggleMic: C.toggleMic, stop: C.stop, send: C.send, gift: C.gift };
     C.toggleMic = function (x) {
       if (!enabled() || !x || failed.has(x.id)) return orig.toggleMic.apply(this, arguments);
       if (sess && sess.id === x.id) { sess.x = x; sess.setMute(!sess.muted); return; }
@@ -352,6 +352,10 @@ registerProcessor('yw-moss-cap',P);`;
     C.send = function (x) {
       if (sess && x && sess.id === x.id) sess.stopAll();   // 打字時先讓 MOSS 停下來，文字照舊走原本的流程
       return orig.send.apply(this, arguments);
+    };
+    C.gift = function () {
+      if (sess) sess.stopAll();   // 送禮物的那一句也走原本的流程：先讓 MOSS 停下來，不要兩個聲音一起說
+      return orig.gift ? orig.gift.apply(this, arguments) : false;
     };
     C.__moss = true;
     return true;
