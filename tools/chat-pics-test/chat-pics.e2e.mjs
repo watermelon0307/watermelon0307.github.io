@@ -353,11 +353,18 @@ async function run() {
   console.log('\n二十四種排版');
   await mf.waitForSelector('.pk-stack', { timeout: 15000 }); const bad = [], ids = await mf.evaluate(() => WCS.list ? WCS.list.map((x) => x.id) : []);
   for (const id of ids) for (const nt of [false, true]) {
-    await night(p, nt); await mf.evaluate((id) => WCS.set(id), id); await sleep(nt ? 350 : 700);
-    const g = await mf.evaluate(() => { const L = document.querySelector('#msglist').getBoundingClientRect(), e = [...document.querySelectorAll('.pk-stack')].pop(); e.scrollIntoView({ block: 'center' });
+    await night(p, nt);
+    await mf.evaluate((id) => WCS.set(id), id);
+    const measure = () => { const L = document.querySelector('#msglist').getBoundingClientRect(), e = [...document.querySelectorAll('.pk-stack')].pop(); e.scrollIntoView({ block: 'center' });
       const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number), f = (v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return .2126 * f(m[0]) + .7152 * f(m[1]) + .0722 * f(m[2]); };
       const r = [...e.querySelectorAll('.pk-p0,.pk-p1,.pk-p2,.pk-b,.pk-t')].map((x) => x.getBoundingClientRect()), y = lum(getComputedStyle(e.querySelector('.pk-ft'), '::before').backgroundColor), ct = Math.min(...['.pk-t', '.pk-n', '.pk-b'].map((q) => { const x = lum(getComputedStyle(e.querySelector(q)).color); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }));
-      return { in: r.every((q) => q.left >= L.left - 1 && q.right <= L.right + 1), size: [...e.querySelectorAll('.pk-b,.pk-t')].every((q) => q.offsetHeight >= 40 && q.offsetWidth >= 40), ct: +ct.toFixed(1) }; });
+      return { in: r.every((q) => q.left >= L.left - 1 && q.right <= L.right + 1), size: [...e.querySelectorAll('.pk-b,.pk-t')].every((q) => q.offsetHeight >= 40 && q.offsetWidth >= 40), ct }; };
+    // The footer changes its background immediately. Measure the transition
+    // as well as the settled layout so an unreadable first frame fails here.
+    const initial = await mf.evaluate(measure);
+    await sleep(nt ? 350 : 700);
+    const g = await mf.evaluate(measure);
+    if (initial.ct < 4.5) bad.push([id, nt ? '夜' : '日', '切換時', initial]);
     if (!g.in || !g.size || g.ct < 4.5) bad.push([id, nt ? '夜' : '日', g]); if (process.env.CHAT_ALL) await shot(p, 'all-' + id + (nt ? '-night' : ''));
   }
   ok(ids.length === 24 && !bad.length, '每一種日夜都不超出、按得到、換張和展開看得清楚', { n: ids.length, bad }); await mf.evaluate(() => WCS.set('warmth')); await night(p, false);
