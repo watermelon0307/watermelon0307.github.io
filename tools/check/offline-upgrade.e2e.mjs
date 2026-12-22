@@ -36,6 +36,7 @@ async function visitLink() {
 }
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
+const layouts=process.env.OFFLINE_LAYOUTS==='1'?await import('./offline-layouts.mjs'):null;
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
 const startupFiles=startup?.setup(current);
 let release=old,offline=false,drop='',loaded=0;
@@ -80,6 +81,7 @@ async function serve(req,res,path,type){
   // A response from a pending GET cannot cross the simulated disconnect.
   if(offline){req.socket.destroy();return true;}
   if (startup && version===old) body=startup.oldVersion(path,body);
+  if (layouts && version===old) body=layouts.previous(path,body);
   if (path==='sw.js' && version===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
   // Even a CI run with a single checkout needs two distinguishable bundles.
@@ -721,6 +723,10 @@ async function checkChat(expected) {
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
     }
     const chat=await openOfflineChat();
+    if(layouts){
+      await layouts.verify(chat,expected===build);
+      if(expected===build)pass('八套聊天排版可直接切換，保留原本選擇與已用底圖，未載入其他底圖');
+    }
     if(startup && expected===build){
       report.startup=await startup.verify(chat,startupFiles,auditCache);
       pass('立即離線後朗讀程式可用，未變更時無需再下載');
@@ -1022,7 +1028,8 @@ try {
     });
   }
   if(direct)await visitLink();
-  await warmCache(old,[...complete,...directFiles,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  if(layouts)await layouts.prepare(page);
+  await warmCache(old,[...complete,...directFiles,...(layouts?.required||[]),...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
   if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
@@ -1571,8 +1578,16 @@ try {
     pass('相簿工具 503 時舊版仍能離線搜尋照片、世界書與設定');
     await page.goto(base+'/check.html');
   }
+  if(layouts){
+    drop=layouts.edited;
+    assert.equal(await update(),'redundant','已使用的主題更新中斷時必須保留原版');
+    assert.equal((await shell(build)).files,0);
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('新版樣式缺檔，舊版聊天紀錄、主題與底圖仍可在斷網後打開');
+  }
   drop='';
-  if(chatApps||audio||startup)chatRequests=[];
+  if(chatApps||audio||startup||layouts)chatRequests=[];
   // Exercise missed updatefound deterministically, independent of machine load.
   const race=process.env.OFFLINE_RACE;
   if(race) {
@@ -1597,6 +1612,7 @@ try {
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
   assert.equal(active,'activated');
+  if(layouts)report.layoutRequests=layouts.requests(chatRequests);
   if(audio)audio.checkDownloads(chatRequests);
   if(startup)report.startupRequests=startup.requests(chatRequests,startupFiles,report.startupBefore);
   if(chatApps)report.chatRequests=await chatApps.checkRequests(chatRequests,previous);

@@ -139,7 +139,30 @@ const stamped=main.slice(0,begin)+JSON.stringify(version)+';\nconst STARTUP_COPI
 const entry='const SDK_PLAYER_COPIES = [\n',endPlayer=']; // sdk player copies';
 assert.equal(stamped.split(entry).length,2);
 assert.equal(stamped.split(endPlayer).length,2);
-const next=stamped.slice(0,stamped.indexOf(entry)+entry.length)+pinned.join(',\n')+'\n'+stamped.slice(stamped.indexOf(endPlayer));
+const developer=stamped.slice(0,stamped.indexOf(entry)+entry.length)+pinned.join(',\n')+'\n'+stamped.slice(stamped.indexOf(endPlayer));
+// Only pin the shipped layout CSS and images referenced by it. Exclude
+// imported user themes, URL parameters, data URIs and unlisted files.
+const lookFiles=new Set(['scene','chapel','custard','pocket','soda'].map(name=>'os/chat-styles/'+name+'.css'));
+for(const path of [...lookFiles]){
+  const css=await readFile(new URL(path,root),'utf8');
+  for(const [,name] of css.matchAll(/url\(\s*["']?(img\/[a-z0-9-]+\.webp)["']?\s*\)/g)){
+    lookFiles.add('os/chat-styles/'+name);
+  }
+}
+const looks=[];
+let lookSize=0;
+for(const path of [...lookFiles].sort()){
+  const body=await readFile(new URL(path,root));
+  assert(body.length>0 && body.length<=256*1024,path);
+  lookSize+=body.length;
+  looks.push('  '+JSON.stringify([path,body.length,createHash('sha256').update(body).digest('hex')]));
+}
+assert(lookSize<2*1024*1024,'Chat layout files exceed the local verification budget');
+const lookStart='const CHAT_STYLE_COPIES = [\n',lookEnd=']; // chat style copies';
+assert.equal(developer.split(lookStart).length,2);
+assert.equal(developer.split(lookEnd).length,2);
+const next=developer.slice(0,developer.indexOf(lookStart)+lookStart.length)+looks.join(',\n')+'\n'+developer.slice(developer.indexOf(lookEnd));
+console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
