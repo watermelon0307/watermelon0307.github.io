@@ -1041,10 +1041,46 @@ class Component extends DCLogic {
     if (W && W.onVisibility) this._offVis = W.onVisibility((on) => this.onHide(!on || document.hidden));
     if (W && W.onOwnerChange) W.onOwnerChange(() => { this._vk = {}; this.setState((s) => ({ view: 'shelf', bid: '', sheet: '', cv: null, txt: '', hist: {}, fut: {}, data: this.shut(s.data) })); });
     this.later(400, () => this.hashOldPins());
+    this._tvs = (e) => { if (e.key === this.TVK && e.newValue) this.later(200, () => this.takeTravel()); };
+    window.addEventListener('storage', this._tvs); this.later(500, () => this.takeTravel());
+  }
+  // 旅行頁按「存進日記」：遊記先放在這台裝置的收件匣，這裡排成手帳頁、寫進日記成功後才把收件匣清掉。同一站不會放兩次。
+  TVK = 'warmth.local.diary.inbox';
+  async takeTravel() {
+    const box = this.lsGet(this.TVK), list = box && box.v === 1 && Array.isArray(box.list) ? box.list : [];
+    if (!list.length || this._tvB || !this.state.data) return;
+    this._tvB = true;
+    try {
+      const old = this.state.data, books = old.books.slice(), have = new Set(); let bid = '', first = -1, n = 0;
+      books.forEach((b) => (b.pages || []).forEach((p) => p.from && have.add(p.from)));
+      let k = books.findIndex((b) => b.src === 'travel' && !b.priv && !b.vault);
+      if (k < 0) { const now = Date.now(); books.push({ id: this.uid('b'), src: 'travel', title: '旅行遊記', sub: '', theme: 'teddy', cat: '旅行相冊', charm: this.thm('teddy')[8], ribbon: this.thm('teddy')[5], bind: 'ring', priv: false, pin: '', pages: [], pg: 0, created: now, opened: now, versions: [] }); k = books.length - 1; }
+      const pages = (books[k].pages || []).slice(); bid = books[k].id;
+      list.forEach((x) => (Array.isArray(x.pages) ? x.pages : []).forEach((g, i, all) => this.travelPages(x, g, i, all.length).forEach((p) => { if (have.has(p.from)) return; have.add(p.from); if (first < 0) first = pages.length; pages.push(p); n++; })));
+      if (!n) { this.ls().removeItem(this.TVK); return; }
+      books[k] = Object.assign({}, books[k], { pages, pg: first, opened: Date.now() });
+      await new Promise((ok) => this.setState({ data: Object.assign({}, old, { books }) }, ok));
+      if (await this.flush()) { this.ls().removeItem(this.TVK); this.toastMsg('遊記放進「' + books[k].title + '」了'); if (this.state.view === 'shelf' && !this.state.sheet) this.openBook(bid); }
+      else { this.setState({ data: old }); this.toastMsg('裝置空間不夠，遊記還沒放進日記。清掉一些照片後再打開日記，會自動再試一次'); }
+    } finally { this._tvB = false; }
+  }
+  travelPages(x, g, i, total) {
+    const SF = "'Noto Serif TC',serif", HF = "'LXGW WenKai TC','Zen Maru Gothic',serif", C = '#3A2E2A', from = x.from + ':' + i, S = (v, m) => String(v == null ? '' : v).slice(0, m);
+    const T = (o) => this.I('text', Object.assign({ w: 288, h: 30, t: '', font: HF, fs: 14, c: C, align: 'left' }, o));
+    const mk = (id, items) => { const p = this.newPage('blank', 'teddy'), pa = this.paper('vintage'); return Object.assign(p, { from: id, paper: pa[0], pp: Object.assign({}, pa[3]), items: p.items.concat(items) }); };
+    // 一頁放得下多少字就放多少，剩下的接到下一頁，不截掉
+    const wrap = (t, w) => { const out = []; String(t || '').split('\n').forEach((ln) => { let s = '', u = 0; for (const c of ln) { const d = /[\x00-\xff]/.test(c) ? 0.55 : 1; if (u + d > w && !/[，。、！？；：）」』]/.test(c)) { out.push(s); s = ''; u = 0; } s += c; u += d; } out.push(s); }); return out; };
+    const body = S(g.text, 3000) + (g.mine ? '\n\n我說：' + S(g.mine, 600) : '') + (i === total - 1 && x.end ? '\n\n' + S(x.end, 800) : ''), L = wrap(body, 19), top = i ? 0 : 36, room = 9 - (i ? 0 : 2), out = [];
+    const head = i ? [] : [T({ x: 170, y: 30, h: 34, t: S(x.city, 30), fs: 23, align: 'center', font: SF }), T({ x: 170, y: 56, h: 18, t: S(x.when, 40) + '　' + S(x.who, 30) + (x.together ? '和我' : ''), fs: 11, align: 'center', c: '#8A7466' })];
+    const img = /^data:image\/(jpeg|png|webp);base64,/.test(g.img || '') ? g.img : '';
+    out.push(mk(from, head.concat([this.I('photo', { x: 170, y: 134 + top, w: 236, h: 196, src: img, frame: 'polaroid', zoom: 100, px: 50, py: 50, cap: S(g.cap, 24), r: i % 2 ? 1.6 : -1.8 }), this.I('tape', { x: 170, y: 40 + top, w: 72, h: 20, r: i % 2 ? 4 : -5, pat: 'stripe', c: '#E8CFA8' }), T({ x: 170, y: 250 + top + room * 10.5, h: room * 21, t: L.slice(0, room).join('\n') })])));
+    for (let a = room, j = 1; a < L.length; a += 19, j++) { const t = L.slice(a, a + 19); out.push(mk(from + '+' + j, [T({ x: 170, y: 34 + t.length * 10.5, h: t.length * 21, t: t.join('\n') })])); }
+    if (i === total - 1) out[out.length - 1].items.push(T({ x: 170, y: 462, h: 16, t: '文字由 AI 以' + S(x.who, 30) + '的口吻寫成', fs: 9, c: '#A08C7C', align: 'center' }));
+    return out;
   }
   // 在書架上解開（改封面）又沒有真的打開：關掉那張單子就鎖回去
   componentDidUpdate() { const s = this.state; if (this._rlk || s.view === 'book' || s.sheet || s.cf || s.opening || !Object.keys(this._vk).length) return; this._rlk = this.later(1200, () => { this._rlk = 0; const n = this.state; if (n.view !== 'book' && !n.sheet && !n.cf && !n.opening) Object.keys(this._vk).forEach((id) => this.lockBook(id, true)); }); }
-  componentWillUnmount() { document.removeEventListener('visibilitychange', this._vis); if (typeof this._offVis === 'function') this._offVis(); this._vk = {}; this.markPrivate(false); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); }
+  componentWillUnmount() { document.removeEventListener('visibilitychange', this._vis); window.removeEventListener('storage', this._tvs); if (typeof this._offVis === 'function') this._offVis(); this._vk = {}; this.markPrivate(false); clearInterval(this._clk); this.timers.forEach(clearTimeout); clearTimeout(this._kbpt); clearTimeout(this._kbslp); }
   // ---------- persistence ----------
   loadData() { const sv = this.lsGet('warmth.diary'); if (sv && sv.v === 1 && Array.isArray(sv.books)) return this.markLegacySamples(Object.assign({ moods: {}, favs: [] }, sv)); return this.seed(); }
   persist() { clearTimeout(this._svT); this.setState({ saved: 'saving' }); this._svT = this.later(600, () => { this.flush(); }); }
