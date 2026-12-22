@@ -983,6 +983,11 @@
       nameOf: function (id) { var A = null; try { A = window.top.WarmthTaMusic; } catch (e) { A = null; } return A && A.nameOf ? A.nameOf(id) : 'TA'; },
       current: function () { return shelfOf(inst && inst.song(nowId())); },
       play: function (list, s) { if (!inst) return; unlock(); var ids = list.map(addSong); inst.play(-Number(s.id), ids); render(); } };
+    // 帳號名片、私人 FM、轉發評論（畫面在 os/music-net.js）
+    var NET = window.WarmthMusicNet || null;
+    var netCtx = { esc: esc, big: function (n) { return big(n); }, me: function () { return me; }, lists: function () { return lists; }, call: function (p, q) { return call(p, q); }, refresh: function () { render(); }, unlock: function () { unlock(); }, add: function (r) { return addSong(r); },
+      now: function () { return nowId(); }, queue: function () { return inst.state.queue; }, play: function (id, ids) { inst.play(id, ids); }, append: function (ids) { inst.setState({ queue: inst.state.queue.concat(ids) }); }, api: function (p, o) { return W.api(p, o); }, toast: W.toast,
+      chat: function (conv) { if (W.conversationIntent) W.conversationIntent.send(conv); W.go('Main.dc.html'); } };
     function shelfOf(so) { return so && so.ncm ? { id: so.ncm, t: so.t, a: (so.a || []).join(' / '), al: so.al, pic: so.pic, d: so.dm || so.d, local: isLoc(so.ncm) && LOC().trackOf(so.ncm) ? LOC().trackOf(so.ncm).id : '' } : null; }
     if (window.WarmthShelf) window.WarmthShelf.onChange(function () { likedFromShelf(); render(); });
     // 紅心：畫面上的「喜歡」跟餘溫自己的收藏同一份（以前只存在記憶體，重開就不見）
@@ -1049,7 +1054,7 @@
     function sec(t, sub, inner) { return '<section class="nsec"><h4>' + esc(t) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h4>' + inner + '</section>'; }
     function discHtml() {
       var so = inst.song(inst.state.cur), from = so && so.ncm && !isLoc(so.ncm) ? '從《' + so.t + '》出發' : '從「我喜歡的音樂」出發';
-      var h = '<button type="button" class="nheart" data-n="heart"><span class="hh" aria-hidden="true">♥</span><span><b>心動模式</b><small>' + esc(me ? from + '，推一串你會心動的歌' : '登入網易雲後，照你的紅心推歌') + '</small></span><span class="go" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.6v8.8L10.4 6z" fill="currentColor"/></svg></span></button>';
+      var h = (NET ? NET.cardHtml(netCtx) : '') + '<button type="button" class="nheart" data-n="heart"><span class="hh" aria-hidden="true">♥</span><span><b>心動模式</b><small>' + esc(me ? from + '，推一串你會心動的歌' : '登入網易雲後，照你的紅心推歌') + '</small></span><span class="go" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.6v8.8L10.4 6z" fill="currentColor"/></svg></span></button>';
       if (nmsg) h += '<p class="qst" role="status">' + esc(nmsg) + '</p>';
       if (!disc) return h;
       dlists = {};
@@ -1099,17 +1104,18 @@
     }
     // ---------- 評論：正在播的這首，網友的頭像、暱稱、讚數 ----------
     function cmtHtml() {
+      if (NET) NET.css();
       var so = inst.song(inst.state.cur);
       if (!so || !so.ncm) return '<p class="qst">先播一首網易雲的歌，這裡就會出現大家的評論</p>';
       if (isLoc(so.ncm)) return '<p class="qst">《' + esc(so.t) + '》是本機的歌，沒有網友評論</p>';
       if (cmtFor !== so.ncm + cmtSort) setTimeout(function () { if (view === 'cmt') loadCmts(false); }, 0);   // 換歌了：換成這首的評論
       var h = '<div class="nph"><b>《' + esc(so.t) + '》的評論</b>' + (cmts && cmts.total ? '<small>' + big(cmts.total) + ' 則</small>' : '') + '</div>' +
-        '<div class="nsort">' + [['hot', '熱門'], ['new', '最新']].map(function (t) { return '<button type="button" class="' + (cmtSort === t[0] ? 'on' : '') + '" data-cs="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+        '<div class="nsort">' + [['rec', '推薦'], ['hot', '熱門'], ['new', '最新']].map(function (t) { return '<button type="button" class="' + (cmtSort === t[0] ? 'on' : '') + '" data-cs="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
       if (!cmts || !cmts.comments) return h;
-      return h + '<div class="ncm">' + cmts.comments.map(function (c) {
+      return h + '<div class="ncm">' + cmts.comments.map(function (c, i) {
         return '<div class="nc1">' + (c.avatar ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + img(c.avatar, 80) + '">' : '<i></i>') +
           '<div><p class="nn"><b>' + esc(c.nickname || '網友') + '</b><span>' + esc([c.timeStr, c.location].filter(Boolean).join(' · ')) + '</span><em>' + (c.liked ? big(c.liked) : '') + '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.7 1.2-1.6 2.8-2.7 4.8-2.7 3.6 0 5.7 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="currentColor"/></svg></em></p>' +
-          '<p class="nt">' + esc(c.content) + '</p>' + (c.repliedTo ? '<p class="nr">' + esc((c.repliedName ? '@' + c.repliedName + '：' : '') + c.repliedTo) + '</p>' : '') + '</div></div>';
+          '<p class="nt">' + esc(c.content) + '</p>' + (c.repliedTo ? '<p class="nr">' + esc((c.repliedName ? '@' + c.repliedName + '：' : '') + c.repliedTo) + '</p>' : '') + (NET ? '<button type="button" class="mfw" data-fw="' + i + '">轉發給 TA</button>' : '') + '</div></div>';
       }).join('') + (cmts.more ? '<button type="button" class="nmore" data-n="cmore">載入更多</button>' : '') + '</div>';
     }
     function loadCmts(more) {
@@ -1121,6 +1127,7 @@
       cmtFor = key; render();
       call('/api/comments', { id: so.ncm, sort: cmtSort, offset: off }).then(function (d) {
         if (cmtFor !== key || my !== viewSeq) return;
+        if (cmtSort === 'rec' && d.sort !== 'rec') { cmts = null; nmsg = '推薦評論：現在的音樂伺服器還沒有這個功能，要等它更新。可以先看熱門或最新'; render(); return; }   // 舊伺服器會回熱門：不拿來冒充推薦
         var list = (more && cmts ? cmts.comments : []).concat(d.comments || []);
         cmts = { total: d.total || 0, more: !!d.more, comments: list }; nmsg = list.length ? '' : '這首還沒有評論'; render();
       }).catch(function (er) { if (cmtFor === key) { cmtFor = 0; nmsg = er.message; render(); } });
@@ -1135,6 +1142,9 @@
       if (dl) { var L = dlists[dl.getAttribute('data-dl')]; if (L) openList({ id: L.id, name: L.name, count: L.count }, 'disc'); return; }
       var cs = e.target.closest('[data-cs]');
       if (cs) { cmtSort = cs.getAttribute('data-cs'); loadCmts(false); return; }
+      var fw = e.target.closest('[data-fw]');
+      if (fw && NET && cmts) { NET.openForward(netCtx, shelfOf(inst.song(nowId())), cmts.comments[+fw.getAttribute('data-fw')]); return; }
+      if (e.target.closest('[data-net="fm"]')) { NET.startFm(netCtx); return; }
       var it = e.target.closest('.ni[data-i]');
       if (it) { playNcm(+it.getAttribute('data-i')); return; }
       var sb = e.target.closest('.nsrc [data-src]');
