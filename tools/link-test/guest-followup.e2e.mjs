@@ -12,10 +12,11 @@ assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)
 const live=process.env.LOCAL_GENERATION==='1',mode=process.env.PRACTICE_MODE||'peer'
 const late=['late','prefill','buffered','noOutput','drain','lateOwner','lateMore','lateAbort','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode),book=mode==='book'
 const streamChunks=process.env.LOCAL_STREAM==='1'
+const naming=['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
 const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
 assert.ok(!live||!late||mode==='late','Controlled drain tests use a counting adapter')
 const name='阿澄',key='followup-seat',charId='test_sail'
-assert(late||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
+assert(late||naming||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
 
 async function run(lab){
   const a=await account('小文'),b=await account('小文'),c=await account('小文')
@@ -65,7 +66,7 @@ async function run(lab){
     p.on('request',r=>{
       if(r.method()==='POST' && r.url().endsWith('/rpc/warmth_link_send_checked'))posts.push(r.postDataJSON())
     })
-    const user=['owner','lateOwner'].includes(mode)?a:b
+    const user=['owner','lateOwner','nameOwner'].includes(mode)?a:b
     const secondAsk=['again','overlap','concurrent'].includes(mode)
     const tie=secondAsk?'文仔':user===a?'文姐':'阿文'
     await p.evaluate(async ({room,key,name,charId,id,second,live,tie,late,mode})=>{
@@ -76,6 +77,7 @@ async function run(lab){
       db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",charId,name,JSON.stringify(data),now,now)
       const cast=WarmthGuests.roomPeers(await WarmthLink.room(room))
       const ties=Object.fromEntries(cast.filter(x=>!x.bot).map(x=>[x.key,x.me?'帶你入社的搭檔，叫「文姐」':x.id===second?'新同學，叫「阿文」':'鄰班同學，叫「文仔」']))
+      if(mode==='nameNone')for(const x of cast)if(x.id===second)delete ties[x.key]
       const cfg={charId,key,name,every:false,away:false}
       if(!WarmthGuests.localProfile(id,room,cfg,{wpm:0,style:'用繁體中文。',ties}))throw Error('no local profile')
       localStorage.setItem('warmth.link.guest.'+id,JSON.stringify({[room]:cfg}))
@@ -132,7 +134,13 @@ async function run(lab){
     const say=(u,p_body)=>u.rpc('send',{...args,p_kind:'text',p_body,p_client_id:randomUUID()})
     const read=async()=> (await user.rpc('messages',{...args,p_after:first.id})).messages.filter(x=>x.kind==='bot')
     const arrived=m=>p.waitForFunction(([r,c,e,id])=>Number.isInteger(WarmthGuests.roomContext(r,c,e,[])?.authors[id]),[room,charId,epoch,m.id],{timeout:18000})
-    first=await directed(a,'阿澄，週六手作社要摺紙船。')
+    if(naming){
+      // Three members use exactly the same screen name. The history is
+      // authorized, but irrelevant to a standalone form-of-address query.
+      for(let i=1;i<=6;i++)await say(i%2?c:a,'社團輪值第'+i+'組，聯展集合地點在南門，請把週末的器材清單帶去簽到處。')
+    }
+    const direct=naming&&mode!=='nameMore'
+    first=await directed(a,direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
     await until(()=>waiting||errors.length>0)
     if(errors.length)throw errors[0]
     let last=first,invitation=first
@@ -141,7 +149,7 @@ async function run(lab){
       invitation=await c.rpc('direct_guest',{...args,p_owner:a.me.id,p_key:key,p_body:'也問我一下，你平常怎麼叫我？',p_epoch:epoch,p_client_id:randomUUID()})
       last=mode==='overlap'?await say(c,'補充一下，你平常怎麼叫我？'):invitation
       await arrived(last)
-    }else if(mode!=='solo'){
+    }else if(mode!=='solo'&&!direct){
       last=mode==='elsewhere'?await directed(c,'給另一組的問題。'):await say(mode==='twin'?c:user,'補充一下，你平常怎麼叫我？')
       await arrived(last)
     }
@@ -223,7 +231,7 @@ async function run(lab){
     await until(async()=>(await read()).length>0)
     const rows=await read(),elapsed=Date.now()-start
     const prompts=live?lab.requests.map(x=>JSON.stringify(x.messages)):await p.evaluate(()=>generations)
-    const grouped=mode!=='solo'&&mode!=='twin'&&mode!=='elsewhere',fresh=grouped||mode==='twin'
+    const grouped=!direct&&mode!=='solo'&&mode!=='twin'&&mode!=='elsewhere',fresh=grouped||mode==='twin'
     console.log('Turn',mode,live?'local model':'counting adapter',{reads:claims.length,models:prompts.length,writes:posts.length,elapsed})
     assert.equal(prompts.length,late?2:1)
     assert.equal(claims.length,late?3:fresh&&mode!=='concurrent'?2:1)
@@ -261,6 +269,20 @@ async function run(lab){
       assert.match(prompt,/週六在美術室/)
       assert.match(prompt,/手作社的旗子是淺紫色/)
       assert.doesNotMatch(prompt,/向日葵/)
+    }
+    if(naming){
+      const focused=mode==='name'||mode==='nameOwner'
+      assert.match(prompt,/怎麼叫我/)
+      assert.ok(prompt.includes('聯展集合地點')!==focused,'only an isolated verified address question omits unrelated history')
+      if(focused){
+        assert.doesNotMatch(prompt,/鄰班同學|文仔/)
+        assert.ok(!prompt.includes(user===a?'阿文':'文姐'))
+        assert(prompt.includes(tie))
+        assert(rows[0].body.includes(tie))
+      }
+      if(mode==='nameNone')assert(!prompt.includes('阿文'))
+      if(mode==='nameMore')assert(prompt.includes('週六手作社'))
+      console.log('Name prompt characters',Array.from(prompt).length)
     }
     if(mode==='twin'){
       assert.doesNotMatch(prompt,/怎麼叫我/)
