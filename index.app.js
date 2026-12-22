@@ -44643,12 +44643,33 @@ function ywLinkNickname(tie) {
   return names.length === 1 ? names[0] : "";
 }
 
+// Limit a self-contained name question to the verified relationship.
+// Never infer a tie from the speaker's words or use a clipped question.
+// Callers pass the full text only for a direct, unquoted human invitation.
+function ywLinkNameQuestion(self, text) {
+  if (!self || typeof text !== "string" || text.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+  let q = text.trim();
+  for (const prefix of ["@"+self, "＠"+self, self]) {
+    if (q.startsWith(prefix) && /^[，,、:：\s]/u.test(q.slice(prefix.length))) {
+      q = q.slice(prefix.length).replace(/^[，,、:：\s]+/u, "");
+      break;
+    }
+  }
+  return /^(?:(?:你|妳|您)?(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:怎[麼么樣样]|如何)(?:叫|喊|稱呼|称呼)我|(?:你|妳|您)(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:叫|喊|稱呼|称呼)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)是什[麼么])(?:呢|呀|啊)?[？?。!！]?$/u.test(q) ||
+    /^what do you (?:usually )?call me[?？]?$/iu.test(q);
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
 // identities reconstructed from names or authored text.
 function ywLinkHistory   (lines, opts) {
-  const { target, ahead, quote, speech } = opts;
+  const { target, ahead, quote, speech, directName } = opts;
+  if (directName?.nickname && !opts.crisis && !ahead && lines.at(-1) === target &&
+      opts.anchors.every(x => x === undefined || x === target) && quote(target) === undefined &&
+      ywLinkNameQuestion(directName.self, directName.text)) {
+    return { history: [], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly: true };
+  }
   // In an explicitly addressed turn, don't train the next line on a
   // different character's concurrent Q&A. Keep ordinary conversation,
   // our own replies and immediate references. Never filter a crisis.
@@ -44725,7 +44746,7 @@ function ywLinkTurn(t) {
   const { self, mine, voices, others, target } = t;
   // Use a form of address only if this person's consent-bound room tie
   // actually supplies one. A question in the transcript is not a tie.
-  const askingName = !!t.nickname && /(?:(?:怎[麼么樣样]|如何|平[常時时]|都|會|会)(?:稱呼|称呼|叫|喊)我(?:[啊呢嗎吗呀嘛]?[!！?？。~～]|$)|(?:叫|喊)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)(?:是|[?？])|what do you call me\b)/iu.test(t.message);
+  const askingName = !!t.nickname && (t.nameOnly || /(?:(?:怎[麼么樣样]|如何|平[常時时]|都|會|会)(?:稱呼|称呼|叫|喊)我(?:[啊呢嗎吗呀嘛]?[!！?？。~～]|$)|(?:叫|喊)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)(?:是|[?？])|what do you call me\b)/iu.test(t.message));
   const detail = askingName ? `你平時叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。` :
     /[？?]|嗎|吗|怎[麼么]|什[麼么]|為什|为什/u.test(t.message) ?
       "照你的喜好具體回答。" : "接一個細節，不必反問。";
@@ -45030,7 +45051,10 @@ async function ywGuestReply(A,c,E,d,L) {
     const {mine,people,roles,others,speaker,speech,quote,style,focus,reference,cited,same,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
     const ahead = lines.filter(x => x.id > last.id && x.bot && !x.me && x.to_me!==false).at(-1);
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
-    const {history,used,omitted}=ywLinkHistory(lines,{
+    const nick=nickname(last);
+    const {history,used,omitted,nameOnly}=ywLinkHistory(lines,{
+      directName:claimed && !last.bot && last.to_me===true && !!last.member &&
+        !last.reply && !context?.replies?.[last.id] ? {self,nickname:nick,text:last.text} : undefined,
       target:last,ahead,anchors:[initial,trig,asked],crisis:!!ck,quote:cited,speech,
       parallel:initial.to_me===true||target.to_me===true||last.to_me===true?
         x=>x.to_me===false || refreshedDirect && !x.bot && x.id>last.id : undefined,
@@ -45046,9 +45070,9 @@ async function ywGuestReply(A,c,E,d,L) {
     } catch { return bookFailure(); }
     if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
-      self, mine, others, nickname:nickname(last), away:false, minor:ywMinorOn(A), run,
+      self, mine, others:nameOnly?[]:others, nickname:nick, nameOnly, away:false, minor:ywMinorOn(A), run,
       persona:String(d.data?.persona||"").slice(0,1200),book:groupBook,
-      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), roles(used,last,omitted)].filter(Boolean).join("\n"),
+      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly?"":roles(used,last,omitted)].filter(Boolean).join("\n"),
       focus:focus(last), target:speaker(last), message:quote(last,300), quote:reference(last),
       history,
       after:ahead ? `${speaker(ahead)}已經先接了「${quote(ahead,300)}」，補充你的觀點。` : "",

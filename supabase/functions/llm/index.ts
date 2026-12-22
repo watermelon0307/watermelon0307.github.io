@@ -147,6 +147,7 @@ type LinkTurn = {
   self: string; mine: string; persona: string; book: string; voices: string; others: string[];
   away: boolean; minor: boolean; focus: string; target: string; message: string;
   quote: string; history: string[]; after: string; run: number; crisis: string; nickname: string;
+  nameOnly?: boolean;
 };
 type LinkRecent = { text: string; ours: boolean };
 type LinkAddress = { nickname: string; target: string; asked: boolean; otherNames: string[] };
@@ -155,6 +156,7 @@ type LinkWindow<T> = {
   target: T; ahead?: T; anchors: (T | undefined)[]; crisis: boolean;
   quote: (x: T) => T | undefined; same: (x: T) => boolean; ours: (x: T) => boolean;
   speech: (x: T) => string; parallel?: (x: T) => boolean;
+  directName?: {self: string; nickname: string; text: unknown};
 };
 
 // BEGIN shared room dialogue
@@ -173,12 +175,33 @@ function ywLinkNickname(tie: string) {
   return names.length === 1 ? names[0] : "";
 }
 
+// Limit a self-contained name question to the verified relationship.
+// Never infer a tie from the speaker's words or use a clipped question.
+// Callers pass the full text only for a direct, unquoted human invitation.
+function ywLinkNameQuestion(self: string, text: unknown) {
+  if (!self || typeof text !== "string" || text.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+  let q = text.trim();
+  for (const prefix of ["@"+self, "＠"+self, self]) {
+    if (q.startsWith(prefix) && /^[，,、:：\s]/u.test(q.slice(prefix.length))) {
+      q = q.slice(prefix.length).replace(/^[，,、:：\s]+/u, "");
+      break;
+    }
+  }
+  return /^(?:(?:你|妳|您)?(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:怎[麼么樣样]|如何)(?:叫|喊|稱呼|称呼)我|(?:你|妳|您)(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:叫|喊|稱呼|称呼)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)是什[麼么])(?:呢|呀|啊)?[？?。!！]?$/u.test(q) ||
+    /^what do you (?:usually )?call me[?？]?$/iu.test(q);
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
 // identities reconstructed from names or authored text.
 function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
-  const { target, ahead, quote, speech } = opts;
+  const { target, ahead, quote, speech, directName } = opts;
+  if (directName?.nickname && !opts.crisis && !ahead && lines.at(-1) === target &&
+      opts.anchors.every(x => x === undefined || x === target) && quote(target) === undefined &&
+      ywLinkNameQuestion(directName.self, directName.text)) {
+    return { history: [] as string[], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly: true };
+  }
   // In an explicitly addressed turn, don't train the next line on a
   // different character's concurrent Q&A. Keep ordinary conversation,
   // our own replies and immediate references. Never filter a crisis.
@@ -255,7 +278,7 @@ function ywLinkTurn(t: LinkTurn) {
   const { self, mine, voices, others, target } = t;
   // Use a form of address only if this person's consent-bound room tie
   // actually supplies one. A question in the transcript is not a tie.
-  const askingName = !!t.nickname && /(?:(?:怎[麼么樣样]|如何|平[常時时]|都|會|会)(?:稱呼|称呼|叫|喊)我(?:[啊呢嗎吗呀嘛]?[!！?？。~～]|$)|(?:叫|喊)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)(?:是|[?？])|what do you call me\b)/iu.test(t.message);
+  const askingName = !!t.nickname && (t.nameOnly || /(?:(?:怎[麼么樣样]|如何|平[常時时]|都|會|会)(?:稱呼|称呼|叫|喊)我(?:[啊呢嗎吗呀嘛]?[!！?？。~～]|$)|(?:叫|喊)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)(?:是|[?？])|what do you call me\b)/iu.test(t.message));
   const detail = askingName ? `你平時叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。` :
     /[？?]|嗎|吗|怎[麼么]|什[麼么]|為什|为什/u.test(t.message) ?
       "照你的喜好具體回答。" : "接一個細節，不必反問。";
@@ -3511,7 +3534,10 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const previous = quote(x);
       return previous ? "（引用"+actor(previous)+"「"+Array.from(line(previous.text)).slice(0,60).join("")+"」）" : "";
     };
-    const { history, used } = ywLinkHistory(lines, {
+    const nickname = ywLinkNickname(line(last.owner ? c.owner_tie : last.tie).slice(0,80));
+    const { history, used, nameOnly } = ywLinkHistory(lines, {
+      directName: !last.bot && last.to_me === true && !last.reply && (last.owner || seat(last))
+        ? { self, nickname, text:last.text } : undefined,
       target: last, ahead, anchors: [trig], crisis: !!crisis, quote,
       parallel: trig.to_me === true || last.to_me === true ? x => x.to_me === false : undefined,
       same: x => !!seat(x) && seat(x) === seat(last) && !!x.bot === !!last.bot,
@@ -3528,9 +3554,8 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     }
     const ownerTie = line(c.owner_tie).slice(0,80), style = line(c.style).slice(0,180);
     const extra = [style ? "這個群的說話習慣："+JSON.stringify(style) : "",
-      ownerTie && !last.owner ? "邀請人與你："+JSON.stringify(ownerTie) : "",
+      ownerTie && !last.owner && !nameOnly ? "邀請人與你："+JSON.stringify(ownerTie) : "",
       c.owner_host ? "你的邀請人也是群主。" : "", ...roles].filter(Boolean).join("\n");
-    const nickname = ywLinkNickname(line(last.owner ? c.owner_tie : last.tie).slice(0,80));
     const focus = relation(last.owner ? {...last,tie:ownerTie} : last);
     let book = "";
     try {
@@ -3540,7 +3565,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       return json(req, 409, { code: "link_book", error: "群世界書格式已變動，請重新核對。" });
     }
     const { sys, pr, address } = ywLinkTurn({
-      self, mine, others, nickname, away: true, minor: !!c.minor, voices: extra, run, crisis,
+      self, mine, others: nameOnly ? [] : others, nickname, nameOnly, away: true, minor: !!c.minor, voices: extra, run, crisis,
       persona: String(c.persona || "").slice(0,1200), book,
       focus: "這次的對象是"+focus+"。", target: actor(last), message: Array.from(line(last.text)).slice(0,300).join(""),
       quote: reference(last), history,
