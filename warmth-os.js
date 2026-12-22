@@ -4489,13 +4489,39 @@
     const KEY = "warmth.reloadFor";
     const mine = new Date(document.lastModified).getTime();
     if (!Number.isFinite(mine) || !/^https?:$/.test(location.protocol)) return;
-    let hiddenAt = 0, bar = null, asking = false;
-    async function newest() {
+    let hiddenAt = 0, bar = null, pending = null, left = false, closed = false;
+    let touched = false, deferred = false;
+    const interaction = ["pointerdown", "keydown", "input", "touchstart", "compositionstart"];
+    function stopListening() {
+      for (const event of interaction) document.removeEventListener(event, markInteraction, true);
+    }
+    function markInteraction() {
+      touched = true;
+      stopListening();
+    }
+    for (const event of interaction)
+      document.addEventListener(event, markInteraction, { capture: true, passive: true });
+    function available() {
+      return !left && !closed && !document.hidden && navigator.onLine !== false;
+    }
+    function stopCheck() {
+      const request = pending;
+      pending = null;
+      request?.abort();
+    }
+    async function newest(signal) {
       try {
-        const r = await window.fetch(location.pathname, { method: "HEAD", cache: "no-store", credentials: "same-origin" });
+        const r = await window.fetch(location.pathname, { method: "HEAD", cache: "no-store", credentials: "same-origin", signal });
         const t = r.ok ? Date.parse(r.headers.get("last-modified") || "") : NaN;
         return Number.isFinite(t) ? t : 0;
       } catch { return 0; }
+    }
+    // The response can arrive well after opening another OS app or
+    // typing in a child frame. Only replace a freshly opened idle Home.
+    function untouchedHome() {
+      return !touched && !navigator.userActivation?.hasBeenActive && window.__yuwenLocal?.ok &&
+        window.WarmthOS?.homeReady && window.WarmthOS.visible && window.WarmthOS.depth === 0 &&
+        !document.querySelector('dialog[open],input:focus,textarea:focus,[contenteditable]:focus');
     }
     function showBar() {
       if (bar) return;
@@ -4508,27 +4534,51 @@
       document.body.appendChild(bar);
     }
     async function check(atStart) {
-      if (asking || bar) return;
-      asking = true;
-      const t = await newest();
-      asking = false;
-      if (!t || t - mine < 60000) return;
+      if (pending || bar || closed || left) return;
+      if (!available()) { deferred = true; return; }
+      deferred = false;
+      const job = pending = new AbortController();
+      const timer = setTimeout(() => { if (pending === job) stopCheck(); }, 8000);
+      const t = await newest(job.signal);
+      clearTimeout(timer);
+      if (pending !== job) return;
+      pending = null;
+      stopListening();
+      if (!t || !available() || job.signal.aborted || t - mine < 60000) return;
       let done = "";
       try { done = sessionStorage.getItem(KEY) || ""; } catch { /* 略過 */ }
-      if (atStart && done !== String(t)) {
+      if (atStart && untouchedHome() && done !== String(t)) {
         try { sessionStorage.setItem(KEY, String(t)); } catch { showBar(); return; }
         location.reload();
         return;
       }
       showBar();
     }
+    let first = setTimeout(() => { first = null; check(true); }, 1500);
+    function pause() {
+      if (pending || first != null) deferred = true;
+      clearTimeout(first);
+      first = null;
+      markInteraction();
+      stopCheck();
+    }
+    function end() {
+      closed = true;
+      pause();
+      bar?.remove();
+    }
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) { hiddenAt = Date.now(); return; }
-      if (hiddenAt && Date.now() - hiddenAt > 600000) check(false);
+      if (document.hidden) { hiddenAt = Date.now(); pause(); return; }
+      if (deferred || (hiddenAt && Date.now() - hiddenAt > 600000)) check(false);
       hiddenAt = 0;
     });
-    window.addEventListener("pageshow", (e) => { if (e.persisted) check(false); });
-    setTimeout(() => check(true), 1500);
+    document.addEventListener("yw:owner-leaving", end);
+    document.addEventListener("yowen:logout", end);
+    window.addEventListener("warmth:startup-failed", end);
+    window.addEventListener("pagehide", () => { left = true; pause(); });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) { left = false; check(false); } });
+    window.addEventListener("offline", pause);
+    window.addEventListener("online", () => { if (deferred) check(false); });
   })();
 
   // ---------- 沒網路也打得開：頁面載好、閒下來之後，請 service worker 把外殼（主畫面、聊天要的檔案）整批存一份 ----------
