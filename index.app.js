@@ -43617,7 +43617,8 @@ function ywPriorOperation(db, conversation, id, sender) {
 const ywFdMax = 6e4, ywFdCount = 4, ywFdHead = 300;
 const ywVaRe = /^\/uploads\/(va_[a-z0-9_]+\.(?:webm|m4a|mp3|ogg|wav|aac))$/i;
 const ywVaNoText = "（傳了一段語音，沒有轉成文字）";
-const ywUpFresh = /* @__PURE__ */ new Map();   // 剛存好、還沒掛到訊息上的檔案：清理時先跳過
+const ywUpFresh = /* @__PURE__ */ new Set();   // 這次開著 App 時存好、還沒掛到訊息上的檔案（等重送的也算）：清理時先跳過；掛上訊息就拿掉，之後刪訊息才會馬上清
+function ywUpHeld(meta) { for (const x of [...meta?.files || [], meta?.audio]) x?.url && ywUpFresh.delete(x.url); }
 function ywFdCut(t, n) { return t.length <= n ? t : t.slice(0, n).replace(/[\uD800-\uDBFF]$/, ""); }
 function ywFdName(v) {
   const t = String(v || "").replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069《》<>]/g, " ").replace(/\s+/g, " ").trim();
@@ -43650,7 +43651,7 @@ async function ywFdSave(e, files, lease) {
   for (const f of files) {
     const name = `${Ze("fd_")}.txt`, url = `/uploads/${name}`;
     await ywCommitMedia(Xs.join(e.cfg.dataDir, "uploads", name), new TextEncoder().encode(f.text), lease);
-    ywUpFresh.set(url, Date.now());
+    ywUpFresh.add(url);
     out.push({ name: f.name, kind: f.kind, size: f.size, chars: f.text.length, total: f.total, url, head: ywFdCut(f.text, ywFdHead) });
   }
   return out;
@@ -43692,14 +43693,14 @@ function ywUpSweep(e) {
   clearTimeout(ywUpTimer);
   ywUpTimer = setTimeout(() => {
     try {
-      if (globalThis.ywLock?.writable?.() === false || globalThis.YWIdn?.isCurrent?.() === false) return;
+      // 正在還原備份、存檔沒有讀完、換了身分時不清：手上的資料庫對不上檔案，會把還要用的刪掉
+      if (gF || ywRestoreTransaction || !ywLoadOk || !ywBurstCurrent(e)) return;
       const dir = Xs.join(e.cfg.dataDir, "uploads"), names = (Dn.existsSync(dir) ? Dn.readdirSync(dir) : []).map(String).filter((n) => /^(fd|va)_/.test(n));
       if (!names.length) return;
       const used = new Set();
       for (const row of e.db.all("SELECT meta FROM messages WHERE deleted_at IS NULL AND (instr(meta,'/uploads/fd_')>0 OR instr(meta,'/uploads/va_')>0)"))
         for (const m of String(row.meta).matchAll(/\/uploads\/((?:fd|va)_[a-z0-9_]+\.[a-z0-9]+)/gi)) used.add(m[1]);
-      const now = Date.now();
-      for (const n of names) if (!used.has(n) && !(now - (ywUpFresh.get(`/uploads/${n}`) || 0) < 6e5)) Dn.unlinkSync(Xs.join(dir, n));
+      for (const n of names) if (!used.has(n) && !ywUpFresh.has(`/uploads/${n}`)) Dn.unlinkSync(Xs.join(dir, n));
     } catch (err) { console.warn("[文件] 清理沒有完成", err && err.message); }
   }, 1500);
 }
@@ -43711,9 +43712,10 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   r && e.db.setSetting(c1, e.now().getTime());
   ywSpaceAsk(t) && ywSpaceSet(e);
   const ywMn = ywMinorCheck(e, t);
-  const ywFlowCmd = xm2?.composer && a.type==="direct" && !r && !ywMn && !n && !tc2 && !wh2 && !xm2.fwd && i==="text" &&
+  const ywFlowCmd = xm2?.composer && a.type==="direct" && !r && !ywMn && !n && !tc2 && !wh2 && !xm2.fwd && !xm2.more && i==="text" &&
     /^\/(?:工作流|執行流程|建立流程)\s+\S/.test(t) && typeof globalThis.YWMcpAgent?.runFlow==="function";
   const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...ywFlowCmd ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {}, ...xm2?.more ?? {} }, C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: xm2?.body ?? t.slice(0, 4e3), kind: i, meta: I });
+  ywUpHeld(xm2?.more);
   if (a.type === "group") {
     if (r) for (const m of a.members) await T3(e, m, "", { crisis: true }).catch((p) => console.error("[emotion]", p));
     return bQ(e, a, null, {sourceId:C.id}).catch((m) => console.error("[group]", m)), C;
@@ -54209,7 +54211,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (op !== undefined) {
       if (typeof op !== "string" || !/^[a-zA-Z0-9_-]{12,80}$/.test(op)) return c.json({error:"無效的操作識別碼"},400);
     }
-    if (op || ywCid) {
+    const ywPrior = () => {
+      if (!op && !ywCid) return;
       const id=c.req.param("id");
       const prior = ywPriorOperation(A.db,id,op || ywCid,"user") ||
         (ywCid && ywSentByCid(A,id,ywCid));
@@ -54219,7 +54222,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
           return c.json({error:"這次操作已有紀錄，請先核對對話"},409);
         return c.json({...ea(prior),dup:true});
       }
-    }
+    }, ywHit = ywPrior();
+    if (ywHit) return ywHit;
     // 引用：quoteId（一則）、quoteIds（多重引用，最多 5 則）、quoteText（只引用選取的一段，要是原文的一部分）
     const ywIds = Array.isArray(E.quoteIds) ? E.quoteIds : typeof E.quoteId == "string" ? [E.quoteId] : [], f = ywIds.some((x) => typeof x == "string" && /^m_[\w-]+$/.test(x)) ? { ids: ywIds, part: typeof E.quoteText == "string" ? E.quoteText : "" } : void 0;
     // replyAs：這一則想要 TA 怎麼回（給 TA 看畫面的「打字／說話」）。voice＝TA 接下來這一次回覆都用語音訊息；text＝都打字（5 分鐘內有效，用一次就清掉）
@@ -54227,6 +54231,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const ywSec = E.kind === "voice" ? Math.min(600, Math.round(Number(E.audio?.dur ?? E.dur) || 0)) : 0;
     const ywMore = ywFl ? { files: await ywFdSave(A, ywFl, ywMediaLease(c.req.raw.signal)), ...E.text ? { caption: E.text } : {}, ...E.fdHead === true ? { fdHead: true } : {} } :
       E.kind === "voice" ? { ...ywSec > 0 ? { durationSec: ywSec } : {}, ...ywVa ? { audio: { url: ywVa[0] } } : {}, ...ywMute ? { noText: true } : {} } : void 0;
+    // 存檔案要等：等的時候同一則可能已經由重送收下，或對話被刪掉
+    const ywLate = ywFl && (ywPrior() || !Xn(A.db, c.req.param("id")) && c.json({ error: "找不到對話" }, 404));
+    if (ywLate) return ywUpHeld(ywMore), ywUpSweep(A), ywLate;
     return c.json(await nnA(A, c.req.param("id"), ywMute ? "" : (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), { fwd:ywFw?.meta, operationId:op, cid:ywCid, composer:true, more:ywMore, body:ywFl ? ywFdContent(ywFl, E.text) : ywMute ? ywVaNoText : void 0 }));   // whisper：悄悄話（只影響 TA 這一次的回覆）
   }), i.post("/api/conversations/:id/typing", async (c) => {
     // 連發：你還在打字，TA 先別回（只有「自動」模式會等；最多從你上一則算起 20 秒）
@@ -55865,7 +55872,7 @@ async function Uv(e, A, t, lease, i = 5 * 1024 * 1024, pre = "u_") {
   }
   const g = `${Ze(pre)}.${r}`;
   await ywCommitMedia(Xs.join(A,g),b,lease);
-  pre === "va_" && ywUpFresh.set(`/uploads/${g}`, Date.now());
+  pre === "va_" && ywUpFresh.add(`/uploads/${g}`);
   return `/uploads/${g}`;
 }
 var jv = { exports: {} }, dh = {};

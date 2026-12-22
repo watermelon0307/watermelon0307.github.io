@@ -20,10 +20,10 @@
 .xf-bad .xf-b { filter: grayscale(1); opacity: .6; }
 .xf-in .xf-bad small, .xf-in .xf-warn { color: var(--c-bad, #C4473F); }
 html.wk-night .xf-in:not(.xf-chat) .xf-warn, html.wk-night .xf-in:not(.xf-chat) .xf-bad small { color: #FFA79C; }
-.xf-pre { grid-column: 1 / -1; box-sizing: border-box; width: calc(100% - 4px); max-height: 190px; margin: 8px 0 2px; padding: 10px 12px; overflow: auto; overscroll-behavior: contain; border-radius: 12px; background: var(--xf-fill); font-family: inherit; font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; -webkit-user-select: text; user-select: text; outline: 0; }
+.xf-pre { grid-column: 1 / -1; box-sizing: border-box; width: calc(100% - 4px); max-height: 190px; margin: 8px 0 2px; padding: 10px 12px; overflow: auto; border-radius: 12px; background: var(--xf-fill); font-family: inherit; font-size: 13px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; -webkit-user-select: text; user-select: text; outline: 0; }
 .xf-pre:focus-visible { box-shadow: 0 0 0 2px var(--xf-acc); }
 .xf-pre.xf-full { width: 100%; max-height: min(44vh, 420px); font-size: 14px; line-height: 1.75; box-shadow: inset 0 0 0 1px var(--xf-line); }
-.xf-k-code .xf-pre, .xf-hd:has(.xf-t-code) ~ .xf-pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+.xf-pre.xf-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
 .xf-in .xf-add { display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: 100%; min-height: 46px; margin-top: 8px; padding: 0 14px; border: 1.5px dashed var(--c-line-2, rgba(127, 140, 165, .45)); border-radius: 16px; background: none; color: var(--xf-acc); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .18s, border-color .18s; }
 .xf-in .xf-add[hidden] { display: none; }
 .xf-in .xf-add.xf-big { min-height: 104px; margin-top: 2px; flex-direction: column; font-size: 15px; }
@@ -52,6 +52,11 @@ html.wk-night .xf-in:not(.xf-chat) .xf-warn, html.wk-night .xf-in:not(.xf-chat) 
 .xm-card > .xf-in { display: flex; flex-direction: column; min-height: 0; }
 .xm-card .xf-scroll { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -4px; padding: 2px 4px; }
 .xm-card .xf-in > .xm-row, .xm-card .xf-peek { flex: none; }
+/* 看內容時：內文自己縮短讓出位置，下面的「回覆時帶上文件內容」不用捲就看得到 */
+.xm-card .xf-body { display: flex; flex-direction: column; }
+.xm-card .xf-body > * { flex: none; }
+.xm-card .xf-body > .xf-pre { flex: 0 1 auto; min-height: 120px; }
+.g-scard .xf-pre.xf-full { max-height: min(34vh, 380px); }
 .xf-in :is(button, textarea):focus-visible { outline: 2px solid var(--xf-acc); outline-offset: 2px; }
 
 /* ---- 聊天裡的檔案卡 ---- */
@@ -62,14 +67,14 @@ html.wk-night .xf-in:not(.xf-chat) .xf-warn, html.wk-night .xf-in:not(.xf-chat) 
 .xp-card.xf-file .xp-cic path { clip-path: none; }
 .xp-card.xf-file .xp-ctx { padding-bottom: 0; }
 .xp-card.xf-file .xp-ctx b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.35; overflow-wrap: anywhere; }
-.xp-card.xf-file .xp-ctx small { opacity: .8; }
+.xp-card.xf-file .xp-ctx small { opacity: .9; }
 .xp-card.xf-k-many .xp-ctx small { white-space: pre-line; -webkit-line-clamp: 4; overflow-wrap: anywhere; }
-.xp-card.xf-file .xp-cft { left: 62px; right: 12px; bottom: 9px; font-size: 11px; font-weight: 500; letter-spacing: .01em; opacity: .72; font-variant-numeric: tabular-nums; }
+.xp-card.xf-file .xp-cft { left: 62px; right: 12px; bottom: 9px; font-size: 11px; font-weight: 500; letter-spacing: .01em; opacity: .88; font-variant-numeric: tabular-nums; }
 
 /* ---- 群聊泡泡裡的檔案 ---- */
 .xf-gcard { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: min(230px, 58vw); min-height: 56px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: normal; cursor: pointer; }
 .xf-gcard + .xf-gcap { display: block; margin-top: 6px; }
-.xf-gcard .xf-tx small { color: inherit; opacity: .78; }
+.xf-gcard .xf-tx small { color: inherit; opacity: .86; }
 .xf-gcard .xf-tx b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .xf-gcard:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { .xf-in *, .xf-in *::after { transition: none !important; } }

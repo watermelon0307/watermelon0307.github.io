@@ -775,11 +775,12 @@
       r.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     } catch (e) { off(); return null; }
     var done = new Promise(function (res) {
-      r.onstop = r.onerror = function () { if (!asked) cutOff = true; if (!t1) t1 = performance.now(); off(); res(); };
+      r.onstop = r.onerror = function () { r.onstop = r.onerror = null; if (!asked) cutOff = true; if (!t1) t1 = performance.now(); off(); res(); };
     });
     try { r.start(1000); t0 = performance.now(); } catch (e) { off(); return null; }
     timer = setTimeout(function () { asked = true; t1 = performance.now(); try { r.stop(); } catch (e) { /* 略過 */ } }, 600000);
-    function halt() { if (r.state !== 'inactive') { asked = true; t1 = performance.now(); try { r.stop(); } catch (e) { /* 略過 */ } } return done; }
+    // 有的裝置停了也不通知：最多等 2.5 秒，不能讓那句話卡著送不出去（這時最後一段可能不完整，照 cut 處理）
+    function halt() { if (r.state !== 'inactive') { asked = true; t1 = performance.now(); try { r.stop(); } catch (e) { /* 略過 */ } } return Promise.race([done, new Promise(function (res) { setTimeout(function () { if (r.onstop) { cutOff = true; off(); } res(); }, 2500); })]); }
     return {
       get alive() { return r.state === 'recording'; },
       // cut＝錄到一半被系統停掉，不是完整的一段

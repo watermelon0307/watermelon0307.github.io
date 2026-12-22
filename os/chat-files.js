@@ -42,7 +42,7 @@
     if (window.YWDocRead) return Promise.resolve(window.YWDocRead);
     return loading || (loading = new Promise(function (ok, no) {
       var s = document.createElement('script'); s.src = new URL('doc-read.js', here).href; s.async = true;
-      s.onload = function () { if (window.YWDocRead) ok(window.YWDocRead); else no(new Error('讀檔工具沒有載入，請再試一次')); };
+      s.onload = function () { if (window.YWDocRead) { ok(window.YWDocRead); return; } loading = null; s.remove(); no(new Error('讀檔工具沒有載入，請再試一次')); };
       s.onerror = function () { loading = null; s.remove(); no(new Error('讀檔工具載入失敗，請確認網路後再試一次')); };
       document.head.appendChild(s);
     }));
@@ -93,7 +93,7 @@
         return '<div class="xf-row' + (x.err ? ' xf-bad' : '') + '" role="listitem"><span class="xf-b xf-t-' + tone(f) + '" aria-hidden="true">' + esc(badge(f)) + '</span><span class="xf-tx"><b>' + esc(x.name) + '</b><small' + (d && x.take < d.total ? ' class="xf-warn"' : '') + '>' +
           esc(x.err ? x.err : d ? meta(f) : x.page ? '正在讀第 ' + x.page + ' 頁…' : '正在讀…') + '</small></span>' +
           (d ? '<button type="button" class="xf-i" ' + A + '="xf-look" data-i="' + x.id + '" aria-expanded="' + !!x.open + '" aria-label="' + (x.open ? '收起' : '預覽') + ' ' + esc(x.name) + '">' + svg(IC.eye) + '</button>' : '') +
-          '<button type="button" class="xf-i" ' + A + '="xf-del" data-i="' + x.id + '" aria-label="拿掉 ' + esc(x.name) + '">' + svg(IC.x) + '</button>' + (x.open && d ? '<pre class="xf-pre" tabindex="0" aria-label="' + esc(x.name) + ' 的內容"></pre>' : '') + '</div>';
+          '<button type="button" class="xf-i" ' + A + '="xf-del" data-i="' + x.id + '" aria-label="拿掉 ' + esc(x.name) + '">' + svg(IC.x) + '</button>' + (x.open && d ? '<pre class="xf-pre' + (tone(f) === 'code' ? ' xf-mono' : '') + '" tabindex="0" aria-label="' + esc(x.name) + ' 的內容"></pre>' : '') + '</div>';
       }).join('');
       items.filter(function (x) { return x.open && x.doc; }).forEach(function (x, i) { list.querySelectorAll('.xf-pre')[i].textContent = cut(x.doc.text, x.take); });
       add.hidden = items.length >= CAP; add.classList.toggle('xf-big', !items.length); add.querySelector('span').textContent = items.length ? '再加一個（還能加 ' + (CAP - items.length) + ' 個）' : '選擇檔案';
@@ -148,7 +148,7 @@
       body.innerHTML = (data.files.length > 1 ? '<div class="xf-tabs" role="tablist" aria-label="檔案">' + data.files.map(function (x, i) { return '<button type="button" role="tab" class="xf-tab" ' + A + '="xf-tab" data-i="' + i + '" aria-selected="' + (i === cur) + '">' + esc(x.name) + '</button>'; }).join('') + '</div>' : '') +
         '<div class="xf-row xf-hd"><span class="xf-b xf-t-' + tone(f) + '" aria-hidden="true">' + esc(badge(f)) + '</span><span class="xf-tx"><b>' + esc(f.name) + '</b><small>' + esc([LABEL[tone(f)], f.size ? size(f.size) : '', num(f.total) + ' 字'].filter(Boolean).join(' · ')) + '</small></span></div>' +
         (f.lost ? '<p class="xf-sum xf-warn">這份文件的內容已經不在這台裝置上，只剩開頭這一段。</p>' : part ? '<p class="xf-sum xf-warn">原檔共 ' + num(f.total) + ' 字，只帶了前 ' + num(f.text.length) + ' 字給 TA；後面的沒有存下來。</p>' : '') +
-        '<pre class="xf-pre xf-full" tabindex="0"></pre>' +
+        '<pre class="xf-pre xf-full' + (tone(f) === 'code' ? ' xf-mono' : '') + '" tabindex="0" aria-label="' + esc(f.name) + ' 的內容"></pre>' +
         (o.setHead ? '<button type="button" class="xf-sw" role="switch" ' + A + '="xf-head" aria-checked="' + !data.head + '"><span><b>回覆時帶上文件內容</b><small>' + (data.head ? '現在只帶檔名和開頭 300 字，比較省額度' : '最近的文件合計最多帶 ' + num(MAX) + ' 字，更早的只帶開頭') + '</small></span><i aria-hidden="true"></i></button>' : '');
       body.querySelector('.xf-pre').textContent = f.text;
       cp.disabled = false;
@@ -236,6 +236,7 @@
         setHead: url ? function (on) { return api(url, { method: 'PUT', body: { head: on } }); } : null });
     }
     root.addEventListener('click', function (e) {
+      if (e.defaultPrevented) return;   // 長按開了選單，放開時的那一下不算點（chat-menu.js 先收到）
       var b = e.target.closest && e.target.closest('.xp-card.xf-file[data-xmid]');
       if (!b || !root.contains(b) || (inst.__xops && inst.__xops.multiOn && inst.__xops.multiOn())) return;
       var id = b.getAttribute('data-xmid'), m = ((inst.state.threads && inst.state.threads[inst.state.who]) || []).filter(function (x) { return String(x.id) === id; })[0];
@@ -274,11 +275,17 @@
       e.preventDefault(); e.stopPropagation();
       pasted(inst.state.who, el, t);
     }, true);
+    // 聊天畫面任何地方都能放：不攔 dragover 的話，瀏覽器會離開 App 直接把檔案打開
+    function dragFiles(e) { return inst.state.view === 'chat' && e.dataTransfer && Array.from(e.dataTransfer.types || []).indexOf('Files') >= 0 && !(e.target && e.target.closest && e.target.closest('.xm-sheet')); }
+    document.addEventListener('dragover', function (e) { if (dragFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
     document.addEventListener('drop', function (e) {
-      var fs = e.dataTransfer && Array.from(e.dataTransfer.files || []);
-      if (!e.target || e.target.id !== 'draft' || !fs || !fs.length || fs.every(function (f) { return /^image\//.test(f.type); })) return;
-      e.preventDefault(); e.stopPropagation(); open(inst.state.who, fs);
-    }, true);
+      if (!dragFiles(e) || e.defaultPrevented) return;
+      e.preventDefault();
+      var fs = Array.from(e.dataTransfer.files || []);
+      if (!fs.length) return;
+      if (fs.every(function (f) { return /^image\//.test(f.type); })) { flash('照片請從「＋ → 照片」傳給 TA'); return; }
+      open(inst.state.who, fs);
+    });
     var told = 0;
     document.addEventListener('input', function (e) {
       if (!e.target || e.target.id !== 'draft' || e.target.value.length < DRAFT || Date.now() - told < 6000) return;

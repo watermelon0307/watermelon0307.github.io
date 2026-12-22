@@ -1117,9 +1117,9 @@
       if (!ses || !ses.el) return;
       ses.el.classList.toggle('xp-only', !!ses.only);
       if (ses.only) {
-        var tx0 = ses.el.querySelector('.xp-mic-tx'), sec = ses.rt0 ? Math.floor((Date.now() - ses.rt0) / 1000) : 0, on0 = ses.rt0 && !ses.fatal;
+        var tx0 = ses.el.querySelector('.xp-mic-tx'), sec = ses.rt0 ? Math.floor(((ses.rt1 || Date.now()) - ses.rt0) / 1000) : 0, on0 = ses.rt0 && !ses.fatal && !ses.rt1;
         if (ses.zone === 'text') ses.zone = '';
-        var h0 = '<b class="xp-rec' + (on0 ? ' on' : '') + '">' + (ses.fatal ? '沒有錄到' : on0 ? '正在錄音 ' + Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2) : '正在打開麥克風…') + '</b><span class="xp-recn">' + esc(ses.fatal ? ses.err : ses.note) + '</span>';
+        var h0 = '<b class="xp-rec' + (on0 ? ' on' : '') + '">' + (ses.fatal ? '沒有錄到' : on0 || ses.rt1 ? (on0 ? '正在錄音 ' : '錄到 ') + Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2) : '正在打開麥克風…') + '</b><span class="xp-recn">' + esc(ses.fatal ? ses.err : ses.note) + '</span>';
         if (tx0.__h !== h0) { tx0.__h = h0; tx0.innerHTML = h0; }
         ses.el.classList.toggle('xp-zc', ses.zone === 'cancel'); ses.el.classList.remove('xp-zt');
         ses.el.classList.toggle('xp-talk', !!ses.talk); ses.el.classList.toggle('xp-tap', ses.mode === 'tap');
@@ -1198,7 +1198,7 @@
     function onlyWatch(me) {
       var Y = sttHost();
       clearInterval(me.lvT);
-      me.lvT = setInterval(function () { if (ses !== me) { clearInterval(me.lvT); return; } me.talk = Y.level() > 0.02; paintMic(); }, 160);
+      me.lvT = setInterval(function () { if (ses !== me) { clearInterval(me.lvT); return; } me.talk = Y.level() > 0.02; if (me.rt0 && !me.rt1 && me.clip && !me.clip.alive) { me.rt1 = Date.now(); me.talk = false; me.note = (me.rt1 - me.rt0 > 595000 ? '一次最多錄 10 分鐘，後面的沒有錄到。' : '錄音被系統停掉了，只錄到這裡。') + '前面的可以送出，' + ONLY; } paintMic(); }, 160);
       onlyHint(me); paintMic();
     }
     // 辨識中途用不了：有在錄就接著錄；沒有在錄就改成錄音，請使用者從頭說。已經聽出一些字的照舊放進輸入框，不改
