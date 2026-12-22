@@ -1888,7 +1888,7 @@ class Component extends DCLogic {
     const okPair = (p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string' && x.length < 200);
     if (!okPair(o.pkM)) { delete o.pkM; if (o.mine === 'pk') o.mine = 'theme'; } if (!okPair(o.pkT)) { delete o.pkT; if (o.theirs === 'pk') o.theirs = 'theme'; }
     if (['circle', 'round', 'square'].indexOf(o.avs) < 0) o.avs = 'circle'; if (o.pk && !this.CTH.some((x) => x[0] === o.pk)) delete o.pk;
-    ['all', 'yan', 'bai', 'zhou'].forEach((k) => { try { const v = window.localStorage.getItem('warmth.chat.wallimg.' + k); if (v) this.imgs['w_' + k] = v; } catch (x) {} });
+    Array.from(new Set(['all'].concat(Object.keys(o.wall)))).forEach((k) => { try { const v = window.localStorage.getItem('warmth.chat.wallimg.' + k); if (v) this.imgs['w_' + k] = v; } catch (x) {} });
     try { const v = window.localStorage.getItem('warmth.chat.meav'); if (v) this.imgs.meav = v; } catch (x) {}
     return o;
   }

@@ -494,6 +494,14 @@
       return { ok: true, text: lines.join("\n"), ids: seen };
     }
 
+    /* 對方現在在哪個城市（查天氣用）：沒開放、沒資料、只知道「換了城市」都回空字串 */
+    function cityFor(characterId) {
+      var d = load(), c = d.cur.city;
+      if (!d.set.on || paused() || !mayRead(d, characterId) || !srcOn(d, "city") || !c || nowFn() - c.at > 3 * DAY) return "";
+      var name = str(c.v && c.v.city, 30);
+      return name === "另一座城市" ? "" : name;
+    }
+
     /* 聊天時給 TA 的一行近況（不叫醒、不計入讀取紀錄的細節；只說現在的狀態） */
     function now1(characterId) {
       var d = load(), now = nowFn(), out = [];
@@ -619,7 +627,7 @@
     return {
       VERSION: 2, SOURCES: SOURCES.map(function (s) { return { id: s.id, name: s.name, eg: s.eg, group: s.group, wake: s.wake }; }),
       report: report, position: position, setPlace: setPlace, removePlace: removePlace, places: places,
-      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, note: now1,
+      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, cityFor: cityFor, note: now1,
       settings: settings, configure: configure, deviceChanged: deviceChanged, enabled: enabled, status: status, wipe: wipe, on: on,
     };
   }

@@ -392,7 +392,7 @@
     else if (m.kind === 'image') { o.pic = PIC_RE.test(text) ? text : String(meta.url || meta.image || ''); o.text = String(meta.caption || ''); }
     else if (m.kind === 'sticker') { var st = meta.sticker || {}; o.stk = { url: String(st.url || ''), name: String(st.name || meta.name || text).replace(/（[^）]*）$/, '') }; o.text = ''; }
     else if (m.kind === 'action') {
-      if (act.type === 'photo') { o.pic = String(act.url || ''); o.picCap = String(act.caption || ''); o.picGrad = Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null; o.text = ''; }
+      if (act.type === 'photo') { o.pic = String(act.url || act.image || ''); o.picCap = String(act.caption || ''); o.picGrad = Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null; o.text = ''; }
       else if (act.type === 'redpacket' || act.type === 'transfer') o.money = { type: act.type === 'redpacket' ? 'rp' : 'tf', amt: +act.amount || 0, note: String(act.note || ''), st: String(act.status || '') };
       else if (act.type === 'music' || act.type === 'location' || act.type === 'order' || act.type === 'remind' || act.type === 'mtplan' || act.type === 'dyfeed') o.card = Object.assign({}, act, { kind: act.type, content: text, song: meta.song || null });
       else o.from = 'sys';

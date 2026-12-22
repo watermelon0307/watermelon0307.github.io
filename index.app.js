@@ -22867,7 +22867,7 @@ class wdA {
       return t?.onTool?.(I, C, B), B;
     }, r = [];
     if (/天氣|下雨|會不會冷|氣溫|帶傘/.test(i) && s("get_weather")) {
-      const I = i.match(/([\u4e00-\u9fff]{2,3})(?:的|今天|明天)?(?:天氣|會下雨)/)?.[1]?.replace(/^(今天|明天|現在|那邊)/, "") || "台北", C = await a("get_weather", { city: /今天|明天|現在/.test(I) ? "台北" : I });
+      const I = i.match(/([\u4e00-\u9fff]{2,3})(?:的|今天|明天)?(?:天氣|會下雨)/)?.[1]?.replace(/^(今天|明天|現在|那邊)/, "") || "", C = await a("get_weather", /今天|明天|現在/.test(I) ? {} : { city: I });
       C.isError || r.push(C.content.split(`
 `)[0], /雨/.test(C.content) ? "記得帶傘" : "出門前多穿一件");
     }
@@ -40995,11 +40995,16 @@ async function iRA(e) {
   return r.join(`
 `);
 }
+// 對方現在在哪個城市：只讀使用者開放給這位 TA 的感知，沒有就回空字串
+function ywCityNow(charId) {
+  try { return String(globalThis.YWPercept?.cityFor?.(charId) || "").trim(); } catch { return ""; }
+}
 async function nRA(e, A, t) {
   const wakeTools = !A.data.toolsOff && t?.type==="direct" && t.members?.[0]===A.id && globalThis.WarmthExtras?.prefs(A.id).model && ip(e,A.id)>0
     ? globalThis.WarmthExtras.nextTool(A.id,minutes=>ur(e,A.id,null,minutes)) : [];
-  return A.data.toolsOff ? [] : [...wakeTools,...t && t.type === "direct" && ywOptOn(t, "web") && globalThis.YWWebSearch ? [{ name: "web_search", description: "上網搜尋。對方問到新聞、最近發生的事、你不確定的事實、價格、上映或營業時間時用；閒聊不要用。回覆裡用到第幾條結果，就在那則訊息最後加 [[ref n=編號]]。", schema: { type: "object", properties: { query: { type: "string", description: "要搜尋的關鍵字（簡短，例如：台北 今天 天氣、某部電影 上映日期）" } }, required: ["query"] }, run: async (n) => ywWebSearch(String(n.query ?? "")) }] : [], ...[{ name: "get_weather", description: "查某個城市現在與未來三天的天氣。對方提到出門、下雨、穿什麼、冷不冷時可以用。", schema: { type: "object", properties: { city: { type: "string", description: "城市名稱，例如 台北、上海、東京" } }, required: ["city"] }, run: async (n) => {
-    const s = String(n.city ?? "台北");
+  return A.data.toolsOff ? [] : [...wakeTools,...t && t.type === "direct" && ywOptOn(t, "web") && globalThis.YWWebSearch ? [{ name: "web_search", description: "上網搜尋。對方問到新聞、最近發生的事、你不確定的事實、價格、上映或營業時間時用；閒聊不要用。回覆裡用到第幾條結果，就在那則訊息最後加 [[ref n=編號]]。", schema: { type: "object", properties: { query: { type: "string", description: "要搜尋的關鍵字（簡短，例如：台北 今天 天氣、某部電影 上映日期）" } }, required: ["query"] }, run: async (n) => ywWebSearch(String(n.query ?? "")) }] : [], ...[{ name: "get_weather", description: "查某個城市現在與未來三天的天氣。對方提到出門、下雨、穿什麼、冷不冷時可以用。", schema: { type: "object", properties: { city: { type: "string", description: "城市名稱，例如 台北、上海、東京。對方沒說在哪個城市就留空，不要猜" } } }, run: async (n) => {
+    const s = String(n.city ?? "").trim() || ywCityNow(A.id);
+    if (!s) return { content: "不知道對方在哪個城市。先問一句再查，不要自己猜。", isError: true, chip: "想查天氣，但不知道你在哪個城市" };
     try {
       return { content: await iRA(s), chip: `查了${s}的天氣` };
     } catch {
