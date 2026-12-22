@@ -50208,6 +50208,18 @@ function ywNoteSource(h){
     valid:book=>globalThis.WarmthNoteMerge?.valid(book)
   };
 }
+function ywCalendarImport(e,h,engine){
+  if(!h.calendarImport){
+    const {current,writable}=ywNoteSource(h);
+    h.calendarImport=engine.open({
+      current,writable,clock:Date.now,tasks:ywTodoStore(e),
+      zone:()=>Intl.DateTimeFormat().resolvedOptions().timeZone,
+      hash:s=>Lo.createHash('sha256').update(s).digest('hex'),
+      uuid:()=>Array.from(globalThis.crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join('')
+    });
+  }
+  return h.calendarImport;
+}
 function ywNoteTasks(e,h,engine){
   if(!h.noteTasks)h.noteTasks=engine.open({
     ...ywNoteSource(h),clock:Date.now,tasks:ywTodoStore(e),
@@ -50467,16 +50479,18 @@ function ywCoreApp(e) {
   // Keep local search and explicit one-shot model approvals off URL history.
   // Recheck the caller after every asynchronous boundary, including imports.
   const reviewedTask=feature=>async c=>{
+    const importing=feature==='calendar-import';
+    if(importing)c.header('Cache-Control','private, no-store');
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
       const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',practice=feature==='link-practice',agenda=feature==='link-agenda',correction=feature==='link-correction';
       if(notes||toDo)await import('./os/notes-merge.js');
-      const engine=correction?await import('./os/link-correction.mjs'):agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const engine=importing?await import('./os/agenda-import.mjs'):correction?await import('./os/link-correction.mjs'):agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
       if(signal?.aborted)return c.json({error:'stopped'},409);
-      const client=correction?ywLinkCorrection(A,h,engine):agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const client=importing?ywCalendarImport(A,h,engine):correction?ywLinkCorrection(A,h,engine):agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -50485,6 +50499,7 @@ function ywCoreApp(e) {
       return c.json({error:status===503?'unavailable':err.message},status);
     }
   };
+  api.post('/api/core/calendar-import',reviewedTask('calendar-import'));
   api.post('/api/core/academy',reviewedTask('academy'));
   api.post('/api/core/knowledge',reviewedTask('knowledge'));
   api.post('/api/core/note-assist',reviewedTask('notes'));

@@ -184,19 +184,39 @@
     // removed source. Its previous revision must never become current again.
     function addFromNote(rows,check){return addPrivate(rows,check,false);}
     function addMeeting(row,check){return addPrivate([row],check,true);}
-    function addPrivate(rows,check,meeting){
+    // Calendar copies share the private task namespace. An event cannot be
+    // added twice by changing the UID or by issuing a new export of a task.
+    function calendarStates(rows){
+      const prior=noteStates(rows);
+      if(!rows.length)return prior;
+      const values=rows.map(()=>'(?,?)').join(',');
+      // The iCalendar exporter drops fractional seconds. Match its precision
+      // so a round trip cannot recreate a task with its milliseconds missing.
+      const hits=db.all("SELECT DISTINCT title,due_at-due_at%1000 AS due_at FROM todos WHERE created_by='user' "+
+        "AND (title,due_at-due_at%1000) IN (VALUES "+values+")",...rows.flatMap(r=>[r.title,r.dueAt]));
+      const key=(n,t)=>JSON.stringify([n,t]);
+      const existing=new Set(hits.map(t=>key(t.title,t.due_at)));
+      return prior.map((v,i)=>
+        (v.state==='ready'||v.state==='removed')&&existing.has(key(rows[i].title,rows[i].dueAt))?
+          {state:'exists'}:v);
+    }
+    function addFromCalendar(rows,check){return addPrivate(rows,check,false,true);}
+    function addPrivate(rows,check,meeting,calendar=false){
       active();
       if(!Array.isArray(rows)||rows.length<1||rows.length>20||
         new Set(rows.map(r=>r?.id)).size!==rows.length||typeof check!=='function')conflict();
       const prepared=rows.map(r=>{
         if(!r || typeof r.id!=='string')conflict();
-        if(meeting){
+        if(calendar){
+          if(!/^td_note_ics_[a-f0-9]{48}$/.test(r.id)||!Number.isSafeInteger(r.dueAt)||r.dueAt%1000)conflict();
+        }else if(meeting){
           if(!meetingMinutes(r.id)||!/_\d+_[a-f0-9]{48}$/.test(r.id)||!Number.isSafeInteger(r.dueAt))conflict();
         }else if(!/^td_note_[a-f0-9]{48}$/.test(r.id))conflict();
         return {id:r.id,title:title(r.title),dueAt:date(r.dueAt)};
       });
+      if(calendar&&new Set(prepared.map(r=>JSON.stringify([r.title,r.dueAt]))).size!==prepared.length)conflict();
       const first=db.tx(()=>{
-        const prior=noteStates(prepared);
+        const prior=calendar?calendarStates(prepared):noteStates(prepared);
         const at=now();
         for(let i=0;i<prepared.length;i++){
           const {state,rev,removed}=prior[i],expected=rows[i].prior;
@@ -262,7 +282,7 @@
       return {ok:true,...(!r.changed?{duplicate:true}:{})};
     }
     function read(id){active();return select(id)?.task??null;}
-    return Object.freeze({list,query,add,update,remove,read,noteStates,addFromNote,addMeeting});
+    return Object.freeze({list,query,add,update,remove,read,noteStates,addFromNote,addMeeting,calendarStates,addFromCalendar});
   }
   const api=Object.freeze({open,meetingMinutes});
   if(typeof module==='object'&&module.exports)module.exports=api;
