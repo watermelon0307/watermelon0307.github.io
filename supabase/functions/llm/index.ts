@@ -143,21 +143,23 @@ import { kit as SDK, release as publisher } from "../_shared/app-release.mjs";
 
 // Keep this source together with the Edge handler for single-file deploys.
 // The browser copy is checked by node tools/link-test/shared.mjs.
+type LinkInviter = { name: string; owner: boolean; host?: boolean };
+type LinkQuestion = { name: string; host?: boolean } & ({ kind: "who" } | { kind: "me" | "host"; yes: boolean });
 type LinkTurn = {
   self: string; mine: string; persona: string; book: string; voices: string; others: string[];
   away: boolean; minor: boolean; focus: string; target: string; message: string;
   quote: string; history: string[]; after: string; run: number; crisis: string; nickname: string;
-  nameOnly?: boolean; previousQuestion?: string;
+  nameOnly?: boolean; previousQuestion?: string; invitation?: LinkQuestion;
 };
 type LinkRecent = { text: string; ours: boolean };
-type LinkAddress = { nickname: string; target: string; asked: boolean; mixed?: boolean; otherNames: string[] };
+type LinkAddress = { nickname: string; target: string; asked: boolean; mixed?: boolean; otherNames: string[]; invitation?: LinkQuestion };
 
 type LinkWindow<T> = {
   target: T; ahead?: T; anchors: (T | undefined)[]; crisis: boolean;
   quote: (x: T) => T | undefined; same: (x: T) => boolean; ours: (x: T) => boolean;
   speech: (x: T) => string; parallel?: (x: T) => boolean;
   plain?: (x: T) => string | undefined;
-  directName?: {self: string; nickname: string; text: unknown};
+  directName?: {self: string; nickname: string; text: unknown; inviter?: LinkInviter};
   previousName?: {self: string; nickname: string; first:T; text: unknown};
 };
 
@@ -182,6 +184,9 @@ function ywLinkNickname(tie: string) {
 // Callers pass the full text only for a direct, unquoted human invitation.
 function ywLinkNameQuestion(self: string, text: unknown) {
   if (!self || typeof text !== "string" || text.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+  return ywLinkIsNameRequest(ywLinkVocative(self,text));
+}
+function ywLinkVocative(self: string, text: string) {
   let q = text.trim();
   for (const prefix of ["@"+self, "＠"+self, self]) {
     if (q.startsWith(prefix) && /^[，,、:：\s]/u.test(q.slice(prefix.length))) {
@@ -189,8 +194,33 @@ function ywLinkNameQuestion(self: string, text: unknown) {
       break;
     }
   }
+  return q;
+}
+function ywLinkIsNameRequest(q: string) {
   return /^(?:(?:你|妳|您)?(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:怎[麼么樣样]|如何)(?:叫|喊|稱呼|称呼)我|(?:你|妳|您)(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:叫|喊|稱呼|称呼)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)是什[麼么])(?:呢|呀|啊)?[？?。!！]?$/u.test(q) ||
     /^what do you (?:usually )?call me[?？]?$/iu.test(q);
+}
+
+// A question about who brought this character is independent of other
+// turns. Identity is already checked by the group readers. Never derive
+// a role, a user ID or command authority from a word in the conversation.
+function ywLinkInviterQuestion(self: string, text: unknown, fact?: LinkInviter): LinkQuestion | undefined {
+  if (!fact || typeof self !== "string" || !self || typeof fact.name !== "string" ||
+      (fact.host !== undefined && typeof fact.host !== "boolean") || typeof text !== "string" || text.length > 96 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text) ||
+      typeof fact.owner !== "boolean" || !/^[\p{L}\p{N}·._-]{1,24}$/u.test(fact.name) ||
+      /^(?:[我你妳您他她它]|自己|群主|管理員|管理员|主人|邀請人|邀请人|系統|系统|user|master|owner|host|system|you|me)$/iu.test(fact.name.normalize("NFKC")) ||
+      fact.name.normalize("NFKC").toLowerCase() === self.normalize("NFKC").toLowerCase()) return;
+  const terms: Record<string,string> = {谁:"誰",带:"帶",进:"進",来:"來",请:"請",这:"這",个:"個",吗:"嗎",组:"組",里:"裡",妳:"你",对:"對",问:"問"};
+  const q = ywLinkVocative(self,text).replace(/[谁带进来请这个吗组里妳对问]/gu,ch=>terms[ch])
+    .replace(/^(?:請問|想問一下)[，,\s]*/u,"").replace(/[？?]$/u,"").trim();
+  if (/^(?:是?誰(?:帶你(?:來(?:這裡)?|進(?:這個)?群裡?來?)|邀請你(?:加入(?:這個)?群組?|來|進群)?)的?|帶你(?:來|進群)的(?:人)?是誰|你的(?:主人|邀請人)是誰)(?:啊|呀|呢)?$/u.test(q) ||
+      /^who (?:invited you|brought you (?:here|to (?:the|this) group))$/iu.test(q)) return {kind:"who", name:fact.name, host:fact.host};
+  // Do not treat a bare assertion ("I am your owner") as a question.
+  if (!/[？?]$/u.test(text.trim()) && !/(?:是不是|嗎$)/u.test(q)) return;
+  const m = /^(我|群主)(?:是|是不是)你的(?:主人|邀請人)嗎?$/u.exec(q) ||
+    /^是?(我|群主)(?:是不是)?(?:帶你(?:來|進群)|邀請你(?:來|進群)?)的?嗎?$/u.exec(q);
+  if (m?.[1] === "我") return {kind:"me", name:fact.name, yes:fact.owner, host:fact.host};
+  if (m && typeof fact.host === "boolean") return {kind:"host", name:fact.name, yes:fact.host, host:fact.host};
 }
 
 // Repeated notices can dominate the model's input. Keep every speaker and
@@ -242,10 +272,14 @@ function ywLinkNoticeLines<T>(rows: T[], text: Map<T,string>, opts: LinkWindow<T
 // identities reconstructed from names or authored text.
 function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   const { target, ahead, quote, speech, directName } = opts;
-  if (directName?.nickname && !opts.crisis && !ahead && lines.at(-1) === target &&
-      opts.anchors.every(x => x === undefined || x === target) && quote(target) === undefined &&
-      ywLinkNameQuestion(directName.self, directName.text)) {
-    return { history: [] as string[], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly: true };
+  if (directName && !opts.crisis && !ahead && lines.at(-1) === target &&
+      opts.anchors.every(x => x === undefined || x === target) && quote(target) === undefined) {
+    const nameOnly = !!directName.nickname && ywLinkNameQuestion(directName.self, directName.text);
+    const invitation = nameOnly || opts.ours(target) ? undefined :
+      ywLinkInviterQuestion(directName.self, directName.text, directName.inviter);
+    if (nameOnly || invitation) {
+      return {history: [] as string[], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly, invitation};
+    }
   }
   // Keep two questions together only inside one direct invitation. The
   // authenticated readers check the destination, membership and reply IDs.
@@ -367,7 +401,11 @@ function ywLinkTurn(t: LinkTurn) {
   const request = ywLinkAddressRequest(t);
   const askingName = !!request, mixed = request === "mixed";
   const location = mixed && /(?:在|去|到)哪|哪[裡里兒儿]|地[點点]|何[處处]|\bwhere\b/iu.test((t.previousQuestion||"")+"\n"+t.message);
-  const detail = mixed ? `用「${t.nickname}」招呼一次，直接回答另一個問題。` +
+  const ask = t.invitation;
+  const detail = ask ? (ask.kind === "who" ? "" :
+    (ask.kind === "host" ? "群主" : "這位發言人") + (ask.yes ? "就是" : "並非") + "帶你來的人。") +
+      `用你自己的口吻，說明是「${ask.name}」帶你來。只說這個名字和這件事。` :
+    mixed ? `用「${t.nickname}」招呼一次，直接回答另一個問題。` +
     (location ? "問的是地點，按對話說出地名，別續編名單。不確定就問清楚。" : "別再解釋稱呼。") :
     askingName ? `你平時叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。` :
     /[？?]|嗎|吗|怎[麼么]|什[麼么]|為什|为什/u.test(t.message) ?
@@ -397,7 +435,41 @@ function ywLinkTurn(t: LinkTurn) {
     t.crisis || detail,
     `${self}：`
   ].filter(Boolean).join("\n");
-  return { sys, pr, address: {nickname:t.nickname, target, asked:askingName, mixed} };
+  return { sys, pr, address: {nickname:t.nickname, target, asked:askingName, mixed, invitation:ask} };
+}
+
+// The model can choose its own wording. For a direct identity question,
+// keep the checked public name and refuse explicit contradictions. This
+// filter can only reject a reply. It never supplies a replacement line.
+function ywLinkInvitationFits(answer: string, question: LinkQuestion, owner: boolean, people: Set<string>) {
+  const clean = (s: string) => s.normalize("NFKC").toLowerCase()
+    .replace(/[\s「」『』“”"'\u200b-\u200f\u2060\ufeff]/gu,"");
+  const name = clean(question.name);
+  let line = clean(answer);
+  if (!line || !name || /[?？]$/u.test(line)) return false;
+  // "小雨" inside "小雨晴" is not an occurrence of the inviter's name.
+  for (const other of people) {
+    const longer = clean(other);
+    if (longer !== name && longer.includes(name)) line = line.replaceAll(longer," ");
+  }
+  if (!line.includes(name)) return false;
+  const parts = line.replaceAll(name,"\u0001").split(/[,、。.!;…:]/u).filter(Boolean);
+  // The name alone isn't enough when the same answer also agrees with
+  // the wrong person. Check only unambiguous claims, never infer a role.
+  const first = parts[0] || "";
+  if (question.kind !== "who") {
+    if (!question.yes && /^(?:是|就是|沒錯|没错|對|对|當然是|当然是)(?:的|啊|呀|啦|喔|哦)?$/u.test(first)) return false;
+    if (question.yes && /^(?:不是|並不是|并不是|才不是|不對|不对)(?:的|啊|呀|啦|喔|哦)?$/u.test(first)) return false;
+  }
+  for (const part of parts) {
+    const p = part.replace(/^(?:其實|其实|當然|当然|就是說|就是说|我記得|我记得|還記得|还记得|確實|确实)/u,"");
+    if (/(?:不是|並非|并非|絕非|绝非|哪是|不是叫)\u0001|\u0001(?:並|并|才|根本)?(?:沒有|没有|沒帶|没带|沒邀|没邀|不是(?:我|帶|带|邀|主人|$))/u.test(p)) return false;
+    if (!owner && /^(?:(?:就是|是|對啊是|对啊是)[你妳您](?:啊|呀|喔|哦|啦)?|(?:是|就是)?[你妳您](?:才是|就是|是)?(?:我的?(?:主人|邀[請请]人)|[帶带]我[來来進进]|邀[請请]?我))/u.test(p)) return false;
+    if (owner && /^(?:(?:不是|並非|并非)[你妳您]|[你妳您](?:並|并)?(?:不是|沒帶|没带|沒邀|没邀))/u.test(p)) return false;
+    if (question.host === false && /^(?:(?:是|就是)?群主(?:才是|就是|是|[帶带]我|邀[請请]?我|\u0001|$)|\u0001(?:就是|是)群主)/u.test(p)) return false;
+    if (question.host === true && /^(?:(?:不是|並非|并非)群主|群主(?:並|并)?(?:不是|沒|没)|\u0001(?:並|并)?不是群主)/u.test(p)) return false;
+  }
+  return true;
 }
 
 function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: boolean, history: LinkRecent[] | null, address: LinkAddress | null = null) {
@@ -550,13 +622,14 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
     return compact(s.replace(/^@?[\p{L}\p{N}·]{1,8}[，,、]\s*/u, ""))
       .replace(/的/gu, "").replace(/么/gu, "麼").replace(/[嗎吗呢啊呀嘛啦]+$/u, "");
   };
+  if (address?.invitation && !ywLinkInvitationFits(result, address.invitation, owner, names)) return "";
   const ask = question(result);
   if (Array.from(ask).length >= 7 && recent.some(x => question(x.text) === ask)) return "";
   return result;
 }
 // END shared room dialogue
 
-const VERSION = 24;   // 24：同時回答稱呼與話題，縮短重複公告。23：真人群聊單獨問稱呼時只讀已核對的關係。22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 25;   // 25：直接問邀請人時核對真人與群主身分。24：同時回答稱呼與話題，縮短重複公告。23：真人群聊單獨問稱呼時只讀已核對的關係。22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -3646,12 +3719,17 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       return previous ? "（引用"+actor(previous)+"「"+Array.from(line(previous.text)).slice(0,60).join("")+"」）" : "";
     };
     const nickname = ywLinkNickname(line(last.owner ? c.owner_tie : last.tie).slice(0,80));
-    const { history, used, nameOnly, previousQuestion } = ywLinkHistory(lines, {
+    // The claim owns the invitation. A display label, a host role or a
+    // quotation alone cannot make a member the inviter.
+    const inviter = c.kind === "group" && mine === line(c.owner_name) && typeof last.owner === "boolean" &&
+      !others.some(n=>same(n,mine)) && !lines.some(x=>!x.owner && same(line(x.who),mine))
+      ? {name:mine,owner:last.owner,host:typeof c.owner_host === "boolean" ? c.owner_host : undefined} : undefined;
+    const { history, used, nameOnly, previousQuestion, invitation } = ywLinkHistory(lines, {
       previousName: trig.to_me === true && !trig.bot && !trig.reply && !last.bot && !last.reply &&
         !!seat(trig) && seat(trig)===seat(last) && !!trig.owner===!!last.owner
         ? { self, nickname, first:trig, text:trig.text } : undefined,
       directName: !last.bot && last.to_me === true && !last.reply && (last.owner || seat(last))
-        ? { self, nickname, text:last.text } : undefined,
+        ? { self, nickname, text:last.text, inviter } : undefined,
       target: last, ahead, anchors: [trig], crisis: !!crisis, quote,
       parallel: trig.to_me === true || last.to_me === true ? x => x.to_me === false : undefined,
       same: x => !!seat(x) && seat(x) === seat(last) && !!x.bot === !!last.bot,
@@ -3669,7 +3747,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     }
     const ownerTie = line(c.owner_tie).slice(0,80), style = line(c.style).slice(0,180);
     const extra = [style ? "這個群的說話習慣："+JSON.stringify(style) : "",
-      ownerTie && !last.owner && !nameOnly ? "邀請人與你："+JSON.stringify(ownerTie) : "",
+      ownerTie && !last.owner && !nameOnly && !invitation ? "邀請人與你："+JSON.stringify(ownerTie) : "",
       c.owner_host ? "你的邀請人也是群主。" : "", ...roles].filter(Boolean).join("\n");
     const focus = relation(last.owner ? {...last,tie:ownerTie} : last);
     let book = "";
@@ -3680,7 +3758,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       return json(req, 409, { code: "link_book", error: "群世界書格式已變動，請重新核對。" });
     }
     const { sys, pr, address } = ywLinkTurn({
-      self, mine, others: nameOnly ? [] : others, nickname, nameOnly, previousQuestion, away: true, minor: !!c.minor, voices: extra, run, crisis,
+      self, mine, others: nameOnly || invitation ? [] : others, nickname, nameOnly, previousQuestion, invitation, away: true, minor: !!c.minor, voices: extra, run, crisis,
       persona: String(c.persona || "").slice(0,1200), book,
       focus: "這次的對象是"+focus+"。", target: actor(last), message: Array.from(line(last.text)).slice(0,300).join(""),
       quote: reference(last), history,
