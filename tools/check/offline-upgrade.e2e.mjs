@@ -171,6 +171,22 @@ async function boot(expected) {
         if(!sample.text.includes('海藍')||sample.text.includes('遠洋')||sample.matches.length!==1)return false;
         const correction=await import('/os/link-correction.mjs'),fix=await import('/os/link-correction-panel.mjs');
         const plans=await import('/os/link-plans.mjs'),poll=await import('/os/link-plans-panel.mjs');
+        const proposals=await import('/os/link-agenda-panel.mjs');
+        if(typeof proposals.proposalPanel!=='function'||typeof plans.optionsFor!=='function')return false;
+        // The device may open a cached room shell without any authority
+        // to read a group or compare private calendar data.
+        let consulted=0;
+        const unavailable=meeting.open({
+          clock:Date.now,current:()=>true,
+          read:async()=>{throw Error('offline')},
+          calendar:()=>{consulted++}
+        });
+        const now=Date.parse('2030-01-08T14:00:00Z');
+        try{
+          await unavailable.request({action:'suggest',room:'00000000-0000-4000-8000-000000000001',
+            audienceVersion:'1'.repeat(32),minutes:60,starts:[now,now+86400000]});
+          return false;
+        }catch(error){ if(error.message!=='plan_unavailable'||consulted!==0)return false; }
         const history=await import('/os/finder/link.mjs'),lookup=await import('/os/finder/link-panel.mjs');
         if(typeof history.searchPage!=='function'||typeof lookup.mountLookup!=='function')return false;
         return typeof trial.open==='function'&&typeof panel.open==='function'&&typeof plans.board==='function'&&typeof poll.open==='function'&&typeof meeting.open==='function'&&typeof correction.open==='function'&&typeof fix.open==='function'&&typeof book.selectBook==='function'&&typeof topics.open==='function'&&typeof profile.open==='function';
@@ -640,6 +656,18 @@ async function checkChat(expected) {
       await boot(build);
     }
     if (weekApp && expected===build) await weeklyOffline();
+    if (process.env.OFFLINE_FREE_TIME==='1' && expected===build) {
+      const {prepareAngel}=await import('./angel-fixture.mjs');
+      const {verifyAvailability}=await import('./angel-personal.mjs');
+      assert.deepEqual(await page.evaluate(async build=>{
+        const cache=await caches.open('yw-shell-'+build);
+        return Promise.all(['os/agenda-availability.mjs','os/Angel.html','os/Link.html'].map(async path=>!!(await cache.match('/'+path))?.ok));
+      },build),[true,true,false]);
+      await prepareAngel(page);
+      await verifyAvailability(page,()=>boot(build),{mode:'access'});
+      assert(await page.evaluate(()=>!navigator.onLine));
+      pass('社團共同空檔離線比對與取消授權，發起及改期後立即重開仍只有第二版');
+    }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
       if(process.env.OFFLINE_OUTINGS==='1'){
@@ -1044,6 +1072,16 @@ try {
     await page.waitForFunction(async()=>(await caches.match('/os/Memory.html'))?.ok);
     await boot(old);
   }
+  if (process.env.OFFLINE_FREE_TIME==='1') {
+    await page.evaluate(()=>WarmthOS.nav('Angel.html',{}));
+    const social=page.frameLocator('iframe[src*="Angel.html"]').last();
+    await social.getByRole('button',{name:'ANGEL.NET 設定',exact:true}).first().waitFor();
+    await page.waitForFunction(async()=>(await caches.match('/os/Angel.html'))?.ok);
+    // A previously opened virtual club must work without visiting a
+    // separate human chat room or downloading its optional client.
+    assert.equal(await page.evaluate(async()=>!!await caches.match('/os/Link.html')),false);
+    await boot(old);
+  }
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -1095,6 +1133,14 @@ try {
     }finally{ offline=false;await context.setOffline(false); }
   }
   await page.goto(base+'/check.html');
+  if(process.env.OFFLINE_FREE_TIME==='1'){
+    for(drop of ['os/agenda-availability.mjs','os/angel/an-club.js']){
+      assert.equal(await update(),'redundant','missing '+drop);
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    pass('行程比對和社團程式分別中斷，保留舊版');
+  }
   if(finder){
     for(drop of ['os/finder/panel.mjs','os/finder/catalog.mjs','os/workspace.js','os/todo-core.js']){
       assert.equal(await update(),'redundant',drop+' 缺檔不可切換新版');
