@@ -181,6 +181,23 @@ export async function offlineImport(page) {
   await choose(page,reload,input(text))
   await reload.locator('[data-state="linked"]').waitFor()
   await ics(reload,'close').click()
+  if(process.env.OFFLINE_SERIES==='1'){
+    const repeat=await start(w)
+    const file=calendar(event('observatory','每週星圖',':20330430T203000Z',
+      'RRULE:FREQ=WEEKLY;COUNT=4\r\nEXDATE:20330507T203000Z'))
+    await choose(page,repeat,input(file))
+    await ics(repeat,'range').click()
+    await repeat.locator('[name=fromDay]').fill('2033-04-30')
+    await repeat.locator('[name=throughDay]').fill('2033-05-31')
+    await ics(repeat,'expand').click()
+    await repeat.locator('[data-slot="2"][data-state="ready"]').waitFor()
+    assert.equal(await repeat.locator('[type=checkbox]').count(),3)
+    await repeat.locator('[data-slot="1"] input').check()
+    await ics(repeat,'review').click()
+    await ics(repeat,'add').click()
+    await ics(repeat,'show').waitFor()
+    await ics(repeat,'close').click()
+  }
   await page.evaluate(()=>WarmthOS.home())
   assert.equal(await page.evaluate(()=>sim.calls),0)
 }
@@ -194,8 +211,15 @@ export async function restoredImport(page) {
         if(req.url.includes('/api/core/calendar-import')||req.url.includes('PRIVATE-EVENT-'))leaks.push(name)
       }
     }
-    return {saved:list.filter(t=>t.title==='森林觀察手冊'),other:list.some(t=>t.title==='沒有勾選的行程'),leaks,online:navigator.onLine}
+    return {series:list.filter(t=>t.title==='每週星圖'),saved:list.filter(t=>t.title==='森林觀察手冊'),other:list.some(t=>t.title==='沒有勾選的行程'),leaks,online:navigator.onLine}
   })
+  if(process.env.OFFLINE_SERIES==='1'){
+    assert.equal(result.series.length,1)
+    assert.match(result.series[0].id,/^td_note_ics_/)
+    assert.equal(result.series[0].dueAt,Date.UTC(2033,4,14,20,30))
+    assert.equal(result.series[0].note,'')
+    console.log('✓ Reopened offline. Exactly the selected week was saved after EXDATE')
+  }
   assert.equal(result.saved.length,1)
   assert.match(result.saved[0].id,/^td_note_ics_/)
   assert.equal(result.saved[0].dueAt,Date.UTC(2033,3,30,13,10))
