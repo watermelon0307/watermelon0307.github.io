@@ -50,6 +50,7 @@ html body .cr-room.ct-active.ct-wall:not(#ob1) { background: none !important; }
 html body .cr-room.ct-active.ct-wall:not(#ob1) > [aria-hidden=true] { visibility: visible; }
 html body .cr-room.ct-active.ct-wall:not(#ob1) .cr-meta { color: #28303c !important; text-shadow: 0 0 5px rgba(255, 255, 255, .9); }
 html body .cr-room.ct-active.ct-wall.ct-wd:not(#ob1) .cr-meta { color: #eef2fa !important; text-shadow: 0 0 5px rgba(0, 0, 0, .8); }
+html body .cr-room.ts-lt.lk-wd:not(#ob1) .cr-meta, html body .cr-room.ts-lt.lk-wd:not(#ob1) .cr-div { color: #F1EADB !important; text-shadow: 0 0 5px rgba(0, 0, 0, .8); }
 
 /* 快速美化裡這一批新的零件 */
 .lk-own { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 6px 6px 6px 14px; min-height: 44px; border-radius: 16px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12)); font-size: 12.5px; line-height: 18px; font-weight: 600; color: var(--c-ink-2, #AEBCDC); }

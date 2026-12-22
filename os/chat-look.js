@@ -103,6 +103,8 @@
         // 自己替這位選的背景，和角色固定主題可以一起用（主題只留氣泡、邊框與字）
         var w = (s.look && s.look.wall || {})[who], ws = whoSkin(who);
         if (/\bct-active\b/.test(cs.form || '') && v.wp && v.wp.on && ((w && w.own) || (ws && ws.hasWall))) cs = v.cs = Object.assign({}, cs, { form: cs.form + ' ct-wall' + (v.wp.tone === 'dark' ? ' ct-wd' : '') });
+        // 大正通信帖（後面才加上 ts-on）：替這位選了深色背景時，時間和日期改用淺字
+        else if (v.wp && v.wp.on && v.wp.tone === 'dark' && w && w.own) cs = v.cs = Object.assign({}, cs, { form: (cs.form || '') + ' lk-wd' });
         var cls = paint(inst, v, who);
         if (cls) v.cs = Object.assign({}, cs, { form: (cs.form || '') + cls }, / ob-def/.test(cls) ? { shape: 'def' } : / ob-r/.test(cls) ? { shape: 'custom' } : {});
       } catch (e) { console.warn('[chat-look] 專屬氣泡', e); }
