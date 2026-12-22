@@ -6,7 +6,7 @@ import {localBrowser} from '../check/browser-fixture.mjs';
 const shots=process.env.MEMFILE_SHOTS; if(shots)mkdirSync(shots,{recursive:true});
 const {browser,context,page,base,srv}=await localBrowser({width:390,height:844});
 const errors=[]; page.on('pageerror',e=>errors.push(e.message));
-const shot=async(name)=>{ if(!shots)return; await page.waitForTimeout(450); await page.screenshot({path:`${shots}/${name}.png`}); };
+const shot=async(name)=>{ if(!shots)return; await page.waitForTimeout(450); await page.evaluate(()=>{for(const e of document.elementsFromPoint(110,52)){const c=getComputedStyle(e);if(c.position==='fixed'&&e.offsetHeight<130&&/現在/.test(e.textContent)){e.style.visibility='hidden';e.querySelectorAll('*').forEach(x=>x.style.visibility='hidden');}}}); await page.screenshot({path:`${shots}/${name}.png`}); };
 const step=t=>console.log('ok '+t);
 async function until(fn,what,ms=20000){const t=Date.now();let v;while(Date.now()-t<ms){try{v=await fn();}catch{v=null;}if(v)return v;await new Promise(r=>setTimeout(r,120));}throw Error('等不到：'+what);}
 const frame=name=>until(()=>page.frames().filter(f=>f.url().includes('/os/'+name)).at(-1),name);
