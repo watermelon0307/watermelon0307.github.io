@@ -88,6 +88,16 @@ const earlierItems={
   clear:noteWords.clear,
   noResults:['沒有相符的標題。已勾選的項目仍會保留。','没有匹配的标题。已勾选的项目仍会保留。','該当するタイトルはありません。選択済みの項目は保持されます。','일치하는 제목이 없습니다. 이전 선택은 유지됩니다.','No matching titles. Your selection is kept.']
 };
+const earlierMessages={
+  title:['我改過的私聊訊息','我改过的私聊消息','自分が編集したメッセージ','내가 수정한 개인 메시지','Messages I edited'],
+  hint:['只找這台裝置改過的文字。用角色名或日期查找，展開可對照兩版。','只找这台设备改过的文字。用角色名或日期查找，展开可对照两版。','この端末で編集した本文が対象です。キャラクター名や日付で検索し、開いて比較できます。','이 기기에서 수정한 메시지입니다. 캐릭터 이름이나 날짜로 찾아서 두 버전을 비교하세요.','Find text edited on this device by character or date. Expand a message to compare both versions.'],
+  scope:['僅限你在角色主線私聊寫的普通文字，且三份存檔都能讀取。略過撤回、封檔、隱藏、悄悄話和標記不納入記憶的訊息。','仅限你在角色主线私聊写的普通文字，且三份存档都能读取。跳过撤回、封存、隐藏、悄悄话和标记不纳入记忆的消息。','3つのセーブすべてで読める、メインの個別チャットで自分が書いたテキストのみ。撤回、封印、非表示、ささやき、記憶対象外の文は除きます。','세 저장본에서 모두 볼 수 있는 캐릭터 기본 대화의 내 일반 텍스트만 표시됩니다. 회수, 보관, 숨김, 귓속말, 기억 제외 메시지는 건너뜁니다.','Only plain text you wrote in the main character chat, visible in all three saves. Recalled, sealed, hidden, whispered or memory-excluded messages are skipped.'],
+  where:['每則舊文另存為「虛擬檔案」根目錄的文字檔。檔案可被搜尋與同步，不會發送訊息、改寫聊天或加入角色記憶。','每条旧文另存为「虚拟文件」根目录的文本文件。文件可被搜索和同步，不会发送消息、改写聊天或加入角色记忆。','以前の本文を1件ずつ仮想ファイルの最上位に保存します。ファイルは検索・同期の対象です。送信、会話の変更、記憶の追加は行いません。','이전 내용을 가상 파일 최상위에 개별 텍스트 파일로 저장합니다. 파일을 검색하거나 동기화할 수 있습니다. 메시지 전송, 대화 변경, 기억 추가는 하지 않습니다.','Save each older text as a new file at the top of Files. Copies can be searched and synced. Nothing is sent, no chats are changed and no character memories are added.'],
+  find:['找角色或日期','找角色或日期','キャラクター名・日付','캐릭터 또는 날짜','Character or date'],
+  noResults:['找不到這個角色或日期。已勾選的項目會保留。','找不到这个角色或日期。已勾选的项目会保留。','該当する名前・日付がありません。選択は保持されます。','일치하는 캐릭터나 날짜가 없습니다. 선택은 유지됩니다.','No matching character or date. Your selections are kept.'],
+  empty:['沒有可取回的舊文。內容相同、已取回或無法核對權限的項目都不會列出。','没有可取回的旧文。内容相同、已取回或无法核对权限的项目都不会列出。','復元できる旧版がありません。同じ本文、復元済み、権限を確認できない項目は表示されません。','가져올 이전 내용이 없습니다. 내용이 같거나 이미 가져온 항목, 권한을 확인할 수 없는 항목은 제외됩니다.','No earlier text to copy. Identical, previously copied or unverifiable messages are omitted.'],
+  add:['確認另存為文字檔','确认另存为文本文件','テキストとして保存','텍스트 파일로 저장','Save as text files']
+};
 const css=`
 #ywcm {
   --base:#faf8f5;--ink:#202d38;--muted:#5e666e;--accent:#22675c;--shade:#e2eeeb;--paper:#fff;
@@ -164,10 +174,10 @@ const css=`
   --paper:#1d2b34;--border:rgba(180,209,211,.27);--warn:#ffb099;color-scheme:dark}
 }`;
 
-export function openChoice({lang,back,retry,apply,notes=false,earlier=false,syncOn=true,visit}) {
+export function openChoice({lang,back,retry,apply,notes=false,messages=false,earlier=false,syncOn=true,visit}) {
   const locale=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
   const archive=earlier&&!notes,searchable=notes||archive;
-  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:archive?{...words,...earlierItems}:words;
+  const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:archive?{...words,...earlierItems,...(messages?earlierMessages:{})}:words;
   if(earlier&&!syncOn)labels.next=earlierWords.whenOff;
   const t=k=>labels[k][locale]||labels[k][0];
   const date=d=>new Date(d).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
@@ -277,7 +287,7 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
       subset=records.filter(r=>normalized(r.remote.title).includes(term)||
         archive&&r.local&&normalized(r.local.title).includes(term));
     }
-    const filters=archive?['all','text','task']:notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
+    const filters=messages?['all']:archive?['all','text','task']:notes?['all','diff']:['all','diff','text',...(tree?['folder']:[]),...(folder?[]:['task'])];
     const accept=(r,k)=>k==='all'||r.kind===k||(k==='diff'&&r.conflict);
     const bar=filters.map(k=>h`<button class="${filter===k?'selected':''}" aria-pressed="${filter===k?'true':'false'}"
       data-filter="${k}">${t(k)} ${subset.filter(r=>accept(r,k)).length}</button>`);
@@ -423,7 +433,7 @@ export function openChoice({lang,back,retry,apply,notes=false,earlier=false,sync
     },
     done({files,tasks,folders:created,notes:count}) {
       clear();writing=false;
-      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${notes?h`${t('note')} ${count}`:h`${t('text')} ${files} · ${t('task')} ${tasks}`}</p>
+      frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${notes?h`${t('note')} ${count}`:messages?h`${t('text')} ${files}`:h`${t('text')} ${files} · ${t('task')} ${tasks}`}</p>
         <p>${t('next')}</p>`,h`<div class="row"><button class="${notes&&visit?'':'action'}" data-do="back">${t('dismiss')}</button>
           ${notes&&visit&&h`<button class="action" data-do="visit">${t('visit')}</button>`}</div>`);
     },
