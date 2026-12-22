@@ -149,3 +149,6 @@ html.wk .DD .sw[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--wk-surface-so
 html.wk .DD .tile .fv { color: var(--wk-ink-3); }
 html.wk .DD .tile .fv[aria-pressed="true"] { color: var(--wk-acc); }
 html.wk .DD .tile .fv::after { content: ""; position: absolute; inset: -6px -6px -10px -10px; }
+/* 選取物件時的小工具列：亮色時底是白的，字原本也是白的，看不到 */
+html.wk .DD .qbar button { color: var(--wk-ink); height: 40px; }
+html.wk .DD .qbar button[style] { color: var(--wk-bad) !important; }
