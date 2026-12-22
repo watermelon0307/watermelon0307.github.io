@@ -1,0 +1,71 @@
+from pathlib import Path
+import plistlib
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import ios_simulator as smoke
+
+RUNTIME = 'com.apple.CoreSimulator.SimRuntime.iOS-27-0'
+MODEL = 'com.apple.CoreSimulator.SimDeviceType.'
+ID = '7BB254A9-F50B-4DC3-8075-22E7D29A03A1'
+
+
+def device(name):
+    return {'name': 'private name', 'deviceTypeIdentifier': MODEL + name, 'udid': 'never-use-this-id'}
+
+
+class SimulatorChecks(unittest.TestCase):
+    def test_match_installed_sdk(self):
+        chosen = smoke.choose_devices({
+            'com.apple.CoreSimulator.SimRuntime.iOS-27-2': [device('iPhone-18')],
+            'com.apple.CoreSimulator.SimRuntime.tvOS-27-1': [device('iPhone-18')],
+            RUNTIME: [device('iPhone-17e'), device('iPhone-17-Pro'), device('iPad-A16')],
+            'com.apple.CoreSimulator.SimRuntime.iOS-27-1': [dict(device('iPad'), isAvailable=False)]
+        }, '27.1')
+        self.assertEqual(chosen, {'iPhone': (RUNTIME, MODEL+'iPhone-17e'), 'iPad': (RUNTIME, MODEL+'iPad-A16')})
+
+    def test_missing_tablet(self):
+        with self.assertRaises(ValueError):
+            smoke.choose_devices({RUNTIME: [device('iPhone-17')]}, '27.1')
+
+    def test_cleanup_after_failed_install(self):
+        calls = []
+
+        def run(cmd, *args, **options):
+            calls.append((cmd, *args))
+            if cmd == 'create':
+                return ID
+            if cmd == 'install':
+                raise RuntimeError('fixture')
+
+        with patch.object(smoke, 'simctl', side_effect=run), self.assertRaisesRegex(RuntimeError, 'fixture'):
+            smoke.exercise('iPhone', RUNTIME, MODEL + 'iPhone-17', Path('App.app'), Path('Test'))
+        self.assertEqual(calls[-2:], [('shutdown', ID), ('delete', ID)])
+        self.assertTrue(all(call[1] == ID for call in calls[1:]))
+
+    def test_bad_id_never_touches_devices(self):
+        with patch.object(smoke, 'simctl', return_value='booted') as run, self.assertRaises(ValueError):
+            smoke.exercise('iPad', RUNTIME, MODEL+'iPad', Path('App.app'), Path('Test'))
+        self.assertEqual(run.call_count, 1)
+
+    def test_wrong_platform_or_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)
+            (folder/'public').mkdir()
+            (folder/'public/index.html').touch()
+            (folder/'public/yw-native-runtime.js').write_text('window.__YW_STORE_BUILD__ = true;\n')
+            info={'CFBundleIdentifier':smoke.APP_ID,'CFBundleSupportedPlatforms':['iPhoneOS']}
+            (folder/'Info.plist').write_bytes(plistlib.dumps(info))
+            with self.assertRaisesRegex(ValueError,'模擬器'):
+                smoke.verify_installed(folder)
+            info['CFBundleSupportedPlatforms']=['iPhoneSimulator']
+            (folder/'Info.plist').write_bytes(plistlib.dumps(info))
+            smoke.verify_installed(folder)
+            (folder/'public/yw-native-runtime.js').write_bytes(b'// Web')
+            with self.assertRaisesRegex(ValueError,'商店'):
+                smoke.verify_installed(folder)
+
+
+if __name__ == '__main__':
+    unittest.main()

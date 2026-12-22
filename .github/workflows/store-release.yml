@@ -31,7 +31,7 @@ on:
         type: choice
         required: true
         default: ios
-        options: [ios, android, both]
+        options: [ios, android, both, ios-simulator]
       version_name:
         description: "版本名稱（給人看的，例如 1.0.0）"
         required: true
@@ -58,7 +58,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: store-release
+  group: ${{ inputs.platform == 'ios-simulator' && 'warmth-ios-simulator' || 'store-release' }}
   cancel-in-progress: false
 
 defaults:
@@ -67,7 +67,7 @@ defaults:
 
 jobs:
   android:
-    if: ${{ inputs.platform != 'ios' }}
+    if: inputs.platform == 'android' || inputs.platform == 'both'
     name: Android（Google Play AAB）
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -176,7 +176,7 @@ jobs:
   # still validate an unsigned store archive from the same commit.
   ios_settings:
     name: TestFlight 簽署設定
-    if: inputs.platform != 'android' && inputs.upload_testflight
+    if: (inputs.platform == 'ios' || inputs.platform == 'both') && inputs.upload_testflight
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions: {}
@@ -203,7 +203,7 @@ jobs:
   ios:
     needs: ios_settings
     name: ${{ inputs.upload_testflight && needs.ios_settings.result == 'success' && 'iOS（TestFlight）' || 'iOS（未簽署封存驗證）' }}
-    if: ${{ !cancelled() && inputs.platform != 'android' }}
+    if: ${{ !cancelled() && (inputs.platform == 'ios' || inputs.platform == 'both') }}
     runs-on: xcode-27
     timeout-minutes: 75
     env:
@@ -319,3 +319,49 @@ jobs:
       - name: 清除暫存金鑰
         if: always() && env.UPLOAD == 'true'
         run: rm -rf "$RUNNER_TEMP/asc"
+
+  # Independent opt-in simulator run. No distribution credentials or uploads
+  # to Apple, even if a publishing checkbox was left checked.
+  ios_simulator:
+    name: iPhone、iPad 模擬器啟動檢查
+    if: inputs.platform == 'ios-simulator'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - name: 同步商店版資源
+        working-directory: native
+        env:
+          WARMTH_STORE_BUILD: "1"
+        run: |
+          npm ci --no-audit --no-fund
+          npm run sync:ios
+          python3 scripts/testflight_check.py
+      - name: 編譯 iOS 模擬器版本
+        working-directory: native/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild build -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/WarmthSim" \
+            ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- \
+            > "$RUNNER_TEMP/simulator.log" 2>&1 || { grep -E 'error:|BUILD FAILED' "$RUNNER_TEMP/simulator.log" | head -n 60; exit 1; }
+      - name: 在全新 iPhone 與 iPad 模擬器安裝、啟動、關閉並重新開啟
+        run: |
+          python3 -m unittest discover -s tools/store -p 'test_*.py'
+          python3 tools/store/ios_simulator.py \
+            "$RUNNER_TEMP/WarmthSim/Build/Products/Release-iphonesimulator/App.app" \
+            "$RUNNER_TEMP/ios-screens"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: warmth-simulator-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ios-screens/*.png
+          retention-days: 7
+          if-no-files-found: ignore
