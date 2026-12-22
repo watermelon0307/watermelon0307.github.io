@@ -16,7 +16,7 @@ export async function withInference(run,{maxTokens=120}={}){
   const model=await llama.loadModel({modelPath});
   const cors={'access-control-allow-origin':'*','access-control-allow-methods':'*','access-control-allow-headers':'*'};
   let gate=null,release=null;
-  async function infer(body){
+  async function infer(body,signal,onChunk){
     requests.push(body);
     const system=body.messages.filter(x=>x.role==='system').map(x=>x.content).join('\n');
     const user=body.messages.filter(x=>x.role==='user').map(x=>x.content).join('\n');
@@ -26,16 +26,25 @@ export async function withInference(run,{maxTokens=120}={}){
       return null;
     }
     const ctx=await model.createContext({contextSize:4096,threads:2,batchSize:128});
-    let text;
-    try{
-      const chat=new LlamaChatSession({contextSequence:ctx.getSequence(),systemPrompt:system});
-      text=await chat.prompt(user,{temperature:0,maxTokens});
-    }finally{await ctx.dispose();}
-    answers.push(text);
-    if(release)await release();
+    let text,emitted=false;
     const chunk=(delta,finish_reason=null)=>'data: '+JSON.stringify({id:'local',object:'chat.completion.chunk',
       model:body.model,choices:[{index:0,delta,finish_reason}]})+'\n\n';
-    if(body.stream)return {type:'text/event-stream',body:chunk({content:text})+chunk({},'stop')+'data: [DONE]\n\n'};
+    const onTextChunk=body.stream&&onChunk?content=>{
+      if(!content||signal?.aborted)return;
+      emitted=true;
+      onChunk(chunk({content}));
+    }:undefined;
+    try{
+      const chat=new LlamaChatSession({contextSequence:ctx.getSequence(),systemPrompt:system});
+      text=await chat.prompt(user,{temperature:0,maxTokens,signal,onTextChunk});
+    }catch(err){
+      if(signal?.aborted)return null;
+      throw err;
+    }finally{await ctx.dispose();}
+    if(signal?.aborted)return null;
+    answers.push(text);
+    if(release)await release();
+    if(body.stream)return {type:'text/event-stream',body:(emitted?'':chunk({content:text}))+chunk({},'stop')+'data: [DONE]\n\n'};
     return {type:'application/json',body:JSON.stringify({model:body.model,choices:[
       {message:{role:'assistant',content:text},finish_reason:'stop'}]})};
   }

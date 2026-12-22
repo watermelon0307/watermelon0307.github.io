@@ -302,6 +302,8 @@
       if (!m.recalled && own(R, m) && (!R.posting || R.posting !== m.cid)) covered(R, awaySeen(m) || m.id);
     });
     if (R.skip) return;                                    // App 剛從背景回來：還在確認哪些是離開時的舊話
+    const draft=R.draft;
+    if(draft?.writing && !draft.stop.signal.aborted && nextSentence(R,draft))draft.stop.abort();
     var P = R.pending;
     if (P && !P.revised && fresher(R, P.seen)) revise(R, P);
     const waiting = R.want;
@@ -378,20 +380,22 @@
     write(R, R.job, want, false);
   }
   /** 請模型寫一句（revised：打字到一半看到新的話，重寫的那一次） */
-  function write(R, job, target, revised) {
+  function write(R, job, target, revised, replaceAfter) {
     var cfg = cfgOf(R), g = R.mine, t0 = Date.now();
     if (!cfg || profileKey(cfg) !== R.profileKey || !permitted(R.scope) || botRun(R) >= BOT_RUN ||
         !R.msgs.some(m => m.id === R.origin && calls(R, m, cfg)) ||
         !R.msgs.some(m => m.id === target && !m.recalled)) return finish(R, job);
     if (R.reader) R.reader.abort();
-    R.reader = new AbortController();
+    R.draft = null;
+    const reader = R.reader = new AbortController();
     R.jobEpoch = R.scope.epoch;
     R.jobTarget = target;
     setTyping(R, g.name);                                  // 聊天室標題下面顯示「… 正在輸入…」
-    api('/api/link/reply', { characterId: cfg.charId, guestKey: g.key, roomId: R.id, origin: R.origin, messageId: target, epoch: R.jobEpoch }, R.reader.signal).then(function (r) {
-      if (R.job !== job) return;
-      if (!authorized(R, job) || (r?.text && r.epoch !== R.jobEpoch)) return finish(R, job);
-      if (!r || !r.text) {
+    api('/api/link/reply', { characterId: cfg.charId, guestKey: g.key, roomId: R.id, origin: R.origin, messageId: target, epoch: R.jobEpoch,
+      draft: revised ? undefined : job, replaceAfter }, reader.signal).then(function (r) {
+      if (R.job !== job || R.reader !== reader) return;
+      if (!authorized(R, job) || ((r?.text || r?.interrupted) && r.epoch !== R.jobEpoch)) return finish(R, job);
+      if (!r?.text && !r?.interrupted) {
         if (r?.mock) note(R,'mock','還沒設定 AI，你在的時候 ' + g.name + ' 沒辦法用這台回話');
         else if (r?.filtered) note(R,'filtered',g.name + ' 這次的回覆沒有可用內容、重複或混入別人的台詞，已略過。');
         else if (r?.error) note(R,'model','這次模型沒有產生回覆，請確認模型連線與額度。');
@@ -401,6 +405,18 @@
       const model = Math.min(elapsed,Math.max(0,Math.round(Number(r.modelMs)||0)));
       R.timing.model += model;
       R.timing.prepare += elapsed-model;
+      const draft=R.draft;
+      if (r.interrupted) {
+        // Wait for the first stream to settle. Revalidate after abort,
+        // consume the one allowed rewrite and read a new server snapshot.
+        const next=!revised && draft?.stop.signal.aborted &&
+          draft.seen===r.seen && nextSentence(R,draft);
+        if (!next) return finish(R,job);
+        R.done=Math.max(R.done,next);
+        if (R.want<=R.done) R.want=0;
+        return write(R,job,next,true,draft.seen);
+      }
+      R.draft=null;
       var seen = Math.max(Number(r.seen) || 0, target);
       if (seen > R.done) R.done = seen;                      // 模型已經看過的話（例如剛好先到的其他角色那句）算回過了
       if (R.want && R.want <= R.done) R.want = 0;
@@ -413,7 +429,7 @@
       if (!revised && fresher(R, seen)) return revise(R, P);  // 寫的時候就有人先說了
       P.t = setTimeout(function () { ready(R, P); }, Math.max(typingMs(P.text, cfg) - (Date.now() - t0), R.at + (P.stamp ? 6000 : BOT_GAP) - Date.now(), 0));
     }, function (e) {
-      if (R.job !== job) return;
+      if (R.job !== job || R.reader !== reader) return;
       if (active(R) && e && /找不到這個角色|拉黑/.test(e.message || '')) note(R, 'err', g.name + ' 沒辦法回話：' + e.message);
       finish(R, job);
     });
@@ -455,6 +471,41 @@
     }
     return null;
   }
+  // A first, directly addressed draft can be interrupted by its author.
+  // This signal is local to one read. A second call or a rewritten draft
+  // must never inherit the listener or trigger another rewrite.
+  function watchDraft(room, character, key, epoch, origin, seen, member, job) {
+    const R=rooms[room];
+    if(!R || R.draft || R.job!==job || R.jobTarget!==origin || R.origin!==origin ||
+       R.charId!==character || !R.mine || R.mine.key!==key || R.mine.owner!==me?.id ||
+       !member || R.jobEpoch!==epoch || !Number.isSafeInteger(seen) || seen<origin ||
+       !authorized(R,job) || !R.reader || R.reader.signal.aborted ||
+       R.skip || R.checking || document.hidden || R.posting || R.pending ||
+       !R.msgs.some(m=>m.id===origin && !m.recalled && m.kind==='text' &&
+         m.sender===member && destination(m,R.mine)===true))return null;
+    const stop=new AbortController();
+    const draft=R.draft={job,seen,member,stop,writing:false};
+    return {signal:stop.signal,started(){
+      // Some providers cannot interrupt prompt evaluation. Wait for
+      // output to prove that the first request has left this stage.
+      // The marker carries no text and cannot start a second model.
+      if(R.draft!==draft || draft.writing)return;
+      draft.writing=true;
+      if(nextSentence(R,draft))stop.abort();
+    }};
+  }
+  function nextSentence(R, draft) {
+    if(!draft || R.draft!==draft || R.skip || R.checking || document.hidden ||
+       !authorized(R,draft.job) || R.pending || R.posting || R.jobTarget!==R.origin ||
+       !R.reader || R.reader.signal.aborted)return 0;
+    const added=R.msgs.filter(m=>m.id>draft.seen);
+    // Another author, a quote, recall, new invitation or bot can change
+    // the turn. Leave these cases to the regular checked reply path.
+    if(!added.length || added.some(m=>m.kind!=='text' || m.sender!==draft.member ||
+        !Number.isSafeInteger(m.id) || m.recalled || m.reply || destination(m,R.mine)!=null ||
+        directCall(R,m)))return 0;
+    return added[added.length-1].id;
+  }
   function fresher(R, seen) { return !!followUp(R,seen); }
   function revise(R, P) {
     clearTimeout(P.t); if (R.pending === P) R.pending = null;
@@ -494,7 +545,7 @@
   }
   function finish(R, job) {
     if (R.job !== job) return;
-    R.job = 0; R.origin = 0; R.posting = null; R.timing = null;
+    R.job = 0; R.origin = 0; R.posting = null; R.timing = null; R.draft=null;
     if (R.reader) { R.reader.abort(); R.reader = null; }
     if (R.pending) { clearTimeout(R.pending.t); R.pending = null; }
     if (R.retry) R.retry();
@@ -937,7 +988,7 @@
   });
 
   window.WarmthGuests = {
-    roomPeers, roomContext, localProfile, profileChanged, pendingTurnUpdate,
+    roomPeers, roomContext, localProfile, profileChanged, pendingTurnUpdate, watchDraft,
     // A practice line is not an incoming turn. Check the invitation without
     // touching the message queue, the typing indicator or away delivery.
     practiceSeat(room,member,character,key,epoch) {
