@@ -435,6 +435,7 @@
     var c = S.byId[m.sender], same = !head && prev && prev.sender === m.sender && prev.kind !== 'system' && !(prev.meta && prev.meta.recalled) && m.createdAt - prev.createdAt < 300000;
     var body, gpa = m.kind === 'action' && meta.action && meta.action.type === 'gpacket' ? meta.action : null;
     if (gpa) body = gpHtml(gpa);
+    else if (fwdOf(m)) body = fwdHtml(m);
     else if (m.kind === 'image') { var u = /^\/uploads\//.test(String(m.content).trim()) ? String(m.content).trim() : (meta.url || meta.image || ''); body = u ? '<img class="g-img" src="' + esc(u) + '" alt="圖片" loading="lazy">' + (meta.caption ? '<span class="g-cap">' + esc(meta.caption) + '</span>' : '') : '［圖片］'; }
     else if (m.kind === 'sticker' && meta.sticker && meta.sticker.url) body = '<img class="g-stk" src="' + esc(meta.sticker.url) + '" alt="' + esc(meta.sticker.name || '表情') + '">';
     else if (m.kind === 'voice') body = '<span class="g-voice">' + ico('M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2') + esc(meta.transcript || m.content) + '</span>';
@@ -451,6 +452,23 @@
     var col = NAMEC[Math.max(0, g.members.indexOf(m.sender)) % NAMEC.length], title = (s.titles || {})[m.sender], role = (s.roles || {})[m.sender] === 'admin';
     return head + '<div class="g-msg' + (same ? ' cont' : '') + '" style="--nc:' + col + '" data-mid="' + esc(m.id) + '">' + (same ? '<span class="g-avsp"></span>' : '<button type="button" class="g-avbtn" data-g="who" data-id="' + esc(m.sender) + '" aria-label="' + esc(senderLabel(m.sender)) + ' 的資料">' + av(c, 36) + '</button>') +
       '<div class="g-col">' + (same ? '' : '<span class="g-nameline"><b class="g-name">' + esc(senderLabel(m.sender)) + '</b>' + (role ? '<i class="g-role">管理員</i>' : '') + (title ? '<i class="g-title-b">' + esc(title) + '</i>' : '') + '</span>') + '<div class="g-bub" tabindex="0" aria-haspopup="menu" data-mid="' + esc(m.id) + '">' + q + body + '</div>' + foot + '</div></div>';
+  }
+  // ---------- 轉發來的聊天記錄：一張卡，點開看全部（私聊那邊是 chat-more.js） ----------
+  function fwdOf(m) { var f = m && m.meta && !m.meta.edited && m.meta.fwd; return f && Array.isArray(f.items) && f.items.length ? f : null; }
+  function fwdPart(f) { return Array.isArray(f.part) && f.part[1] > 1 ? '第 ' + (+f.part[0]) + '／' + (+f.part[1]) + ' 張 · ' : ''; }
+  function fwdWho(f, x) { return String(x.n || (x.s === 'me' ? f.a : f.b) || ''); }
+  function fwdHtml(m) {
+    var f = fwdOf(m), t = f.a + ' 與 ' + f.b + ' 的聊天記錄', n = f.items.length;
+    return '<button type="button" class="g-fwc" data-g="fwd-open" data-id="' + esc(m.id) + '" aria-label="' + esc(t) + '，' + esc(fwdPart(f)) + '共 ' + n + ' 則，點一下看全部"><b>' + esc(t) + '</b>' +
+      f.items.slice(0, 2).map(function (x) { return '<span>' + esc(fwdWho(f, x) + '：' + String(x.t || '').slice(0, 40)) + '</span>'; }).join('') + '<small>' + esc(fwdPart(f)) + '共 ' + n + ' 則 · 點開看全部</small></button>';
+  }
+  function openFwd(m) {
+    var f = fwdOf(m), last = ''; if (!f) return;
+    sheet(sheetHead('聊天記錄', f.a + ' 與 ' + f.b + ' · ' + fwdPart(f) + '共 ' + f.items.length + ' 則') + '<div class="g-sbody"><ol class="g-fwl">' + f.items.map(function (x) {
+      var d = x.at ? new Date(+x.at) : null, day = d ? d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() : '', head = day && day !== last ? '<li class="d"><span>' + day + '</span></li>' : '';
+      if (day) last = day;
+      return head + '<li class="' + (x.s === 'me' ? 'me' : '') + '"><b>' + esc(fwdWho(f, x)) + (d ? '<time>' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '</time>' : '') + '</b><p>' + esc(x.t) + '</p></li>';
+    }).join('') + '</ol></div>', '聊天記錄', function () {});
   }
   // ---------- 群紅包（WARMTH PAY）：從你的錢包發，群裡的角色陸續領；沒人領的 24 小時後退回 ----------
   var GPMODE = { random: '拼手氣', equal: '平均', target: '指定成員' };
@@ -893,7 +911,7 @@
       items.push(action('mem','記進群記憶','◇'),action('rel','搜尋相關','⌕'));
     }
     if (real && mine && !m.meta?.recalled) {
-      if (m.kind==='text') items.push(action('edit','編輯','✎'));
+      if (m.kind==='text' && !fwdOf(m)) items.push(action('edit','編輯','✎'));
       const fresh = () => Date.now() - m.createdAt < 120000;
       items.push(action('recall','撤回','↶',{disabled:fresh()?'':'已超過兩分鐘',valid:()=>valid()&&fresh(),confirm:'撤回這則群組訊息？'}));
     }
@@ -1199,6 +1217,7 @@
       return;
     }
     if (a === 'exit') { W.back(); return; }
+    if (a === 'fwd-open') { openFwd(msgById(b.getAttribute('data-id'))); return; }
     if (a === 'new') { cd = newDraft(); S.view = 'create'; render(); return; }
     if (cd?.busy && S.view==='create')return;
     if (a === 'cancel-new') { cd = null; S.view = 'list'; render(); return; }

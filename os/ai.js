@@ -701,7 +701,9 @@
       var e = curEp(), m = ed.mobj, b = body();
       b.name = nameNow();
       b.vision = ed.p.groups ? !!(m && m.vision) : !!ed.vis.on;
-      b.tools = !(e && e.local);
+      // 只是回來改推理強度之類的：同一個服務原本能用工具（聯網搜索、查天氣…）就照舊，不要存一次就悄悄關掉
+      var old = ed.editId && savedById(ed.editId);
+      b.tools = old && old.baseUrl === b.baseUrl ? (typeof old.tools === 'boolean' ? old.tools : old.preset !== 'vcp') : !(e && e.local);
       b.makeDefault = ed.makeDef;
       var visBy = ed.vis && ed.vis.by, custom = !ed.p.groups;
       return api('/api/providers', { body: b }).then(function (res) {

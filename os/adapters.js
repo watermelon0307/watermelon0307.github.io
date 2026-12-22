@@ -276,7 +276,7 @@
       case 'tool':
         if (!meta.search || typeof meta.search !== 'object') {
           if (meta.tool === 'block_user' || !text.trim()) return null;   // 拉黑另外有自己的提示
-          out = base({ from: 'sys', xk: 'op', text: text, op: { ok: meta.ok !== false, items: meta.op && typeof meta.op === 'object' ? [meta.op] : [] } });
+          out = base({ from: 'sys', xk: 'op', text: text, op: { tool: true, ok: meta.ok !== false, items: meta.op && typeof meta.op === 'object' ? [meta.op] : [] } });
           break;
         }
         out = base({ from: 'sys', xk: 'search', search: meta.search, searchOk: meta.ok !== false });

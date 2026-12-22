@@ -472,7 +472,8 @@
       // 每則訊息只在內容變了才重新換算（長對話、串流時不會每次整段重算）
       messages: function () {
         var who = inst.state.who, ch = L().charOf[who], list = (inst.state.threads && inst.state.threads[who]) || [];
-        return list.map(function (m) {
+        // TA 用工具的操作卡片（os/chat-live.js）不當成旁白，跟群聊一樣
+        return list.filter(function (m) { return !(m.xk === 'op' && m.op && m.op.tool); }).map(function (m) {
           if (!memo) return mapOne(m, ch, who);
           var sig = sigOf(m), c = memo.get(m);
           if (c && c.sig === sig && c.ch === ch) return c.o;

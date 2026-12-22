@@ -85,8 +85,8 @@
     function fwdVM(vm, m) {
       var f = m.fwd, it = f.items || [], pv = it.slice(0, 2).map(function (x) { return (x.n || (x.s === 'me' ? f.a : f.b)) + '：' + cut(x.t, 18); }).join('\n');
       Object.assign(vm, { xCard: true, bub: false, isImg: false, xPic: false, xVoice: false, hasQuote: false, xCardCls: 'xmo-fwd', xCardIc: IC_FWD, xCardArt: '',
-        xCardT: f.a + ' 與 ' + f.b + ' 的聊天記錄' + partOf(f), xCardS: pv, xCardF: '共 ' + (f.n || it.length) + ' 則 · 點開看全部',
-        xCardAria: f.a + ' 與 ' + f.b + ' 的聊天記錄，共 ' + (f.n || it.length) + ' 則，點一下看全部' });
+        xCardT: f.a + ' 與 ' + f.b + ' 的聊天記錄', xCardS: pv, xCardF: f.part && f.part[1] > 1 ? '第 ' + f.part[0] + '／' + f.part[1] + ' 張 · 共 ' + (f.n || it.length) + ' 則' : '共 ' + (f.n || it.length) + ' 則 · 點開看全部',   // 卡片底下只放得下一行
+        xCardAria: f.a + ' 與 ' + f.b + ' 的聊天記錄' + partOf(f) + '，共 ' + (f.n || it.length) + ' 則，點一下看全部' });
     }
     function openFwd(m) {
       var X = inst.__xmApi, f = m.fwd;

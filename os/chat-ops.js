@@ -345,7 +345,7 @@
         var tm = X.msgById(multi.who, id); if (tm && tm.xk === 'seal') return;   // 封檔線（chat-tidy.js）不是訊息，不能勾
         var i = multi.sel.indexOf(id);
         if (i >= 0) multi.sel.splice(i, 1); else multi.sel.push(id);
-        multi.anchor = id;   // 「選到這裡」從最後親手點的那一則算起
+        multi.anchor = i < 0 ? id : multi.sel[multi.sel.length - 1] || null;   // 「選到這裡」從最後親手點的那一則算起；取消勾選就退回還勾著的那一則
         paintSel(); paintBar(); reach();
       }
       function canPick(x) { return (x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled; }
@@ -479,9 +479,10 @@
         }
         if (k === 'fwd' || k === 'merge') {
           // 一張最多 60 則、大約 3400 字；超過就照順序分成好幾張，一則都不丟
-          var packs = [], room = 0;
+          var packs = [], room = 0, day = '';
           if (k === 'merge') ms.forEach(function (m) {
-            var it = { s: m.from === 'me' ? 'me' : 'npc', n: m.from === 'me' ? '' : nm, t: m.sub ? labelOf(m) + '（' + m.sub + '）' : labelOf(m), at: m.ts }, len = Math.min(it.t.length, 512) + 32;
+            var it = { s: m.from === 'me' ? 'me' : 'npc', n: m.from === 'me' ? '' : nm, t: m.sub ? labelOf(m) + '（' + m.sub + '）' : labelOf(m), at: m.ts }, len = Math.min(it.t.length, 512) + 32, d0 = new Date(m.ts).toDateString();
+            if (d0 !== day) { len += 20; day = d0; }   // 換了一天會多一行日期
             if (!packs.length || packs[packs.length - 1].length >= 60 || room + len > 3400) { packs.push([]); room = 0; }
             packs[packs.length - 1].push(it); room += len;
           });
