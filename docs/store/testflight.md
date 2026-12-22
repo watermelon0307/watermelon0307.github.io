@@ -30,6 +30,7 @@
 - 工作流程是 `.github/workflows/store-release.yml`（**商店上架打包**）。請在已審查、含本次修改的可信任版本執行，並確認預設分支已有 workflow_dispatch。公開網站和後端須另行部署。請留意合併至網站分支可能同時更新公開網站。
 - 有權限的團隊管理員在 GitHub Actions Secrets 安全設定 `APPLE_TEAM_ID`、`ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_KEY_P8_BASE64`。使用可管理必要識別碼、描述檔和簽署並能上傳此 App 的團隊 API 金鑰，最後一項為對應 .p8 的單行 Base64。請勿把金鑰、密碼或驗證碼貼進聊天、程式碼、工單或建置紀錄。
 - Actions → 商店上架打包 → Run workflow。平台選 `ios`，版本用三段數字。建議第一次保留「上傳 TestFlight」未勾選，確認未簽署的 Release 封存通過檢查。此模式不需要 Apple 金鑰，也不會產生可安裝版本。
+- GitHub 若回報 Apple Silicon 主機容量不足，先確認前一次沒有送出組建，再手動勾選「改用 Intel Mac」（`ios_intel`）重試。這會在 Intel Mac 使用 Xcode 26，實機 App 仍編譯為 arm64。上傳前要確認 Apple 當時仍接受該 SDK。預設的實機封存使用 Xcode 27。
 - 實際發佈時勾選「上傳 TestFlight」，**保留「限 TestFlight 內部測試」**。組建預設使用執行編號和重跑次數，如 `12.1`。先核對這個數字比 App Store Connect 同版本的既有編號大，曾用 Xcode 上傳時，可在「iOS 組建編號」手動填入更高的編號。
 - 工作流程會先核對四個簽署設定是否存在，這一步只接收「有或沒有」的結果。若缺少設定，該步驟會列出缺少的名稱並標記為失敗。此時 macOS 仍會嘗試封存及驗證商店版，不能簽署或上傳。補齊設定後請重新執行整個工作流程。
 - 成功送出只代表交給 Apple 處理。`app-build.yml` 的未簽署 IPA 不能代替這個流程。

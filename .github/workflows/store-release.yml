@@ -36,6 +36,10 @@ on:
         description: "版本名稱（給人看的，例如 1.0.0）"
         required: true
         default: "1.0.0"
+      ios_intel:
+        description: "Apple Silicon 主機額滿時改用 Intel Mac（Xcode 26，產出的實機 App 仍是 arm64）"
+        type: boolean
+        default: false
       ios_build:
         description: "iOS 組建編號（留空使用執行編號與嘗試次數，曾用 Xcode 上傳時可填更高編號）"
         type: string
@@ -204,7 +208,7 @@ jobs:
     needs: ios_settings
     name: ${{ inputs.upload_testflight && needs.ios_settings.result == 'success' && 'iOS（TestFlight）' || 'iOS（未簽署封存驗證）' }}
     if: ${{ !cancelled() && (inputs.platform == 'ios' || inputs.platform == 'both') }}
-    runs-on: xcode-27
+    runs-on: ${{ inputs.ios_intel && 'macos-26-intel' || 'xcode-27' }}
     timeout-minutes: 75
     env:
       VERSION: ${{ inputs.version_name }}
@@ -325,7 +329,7 @@ jobs:
   ios_simulator:
     name: iPhone、iPad 模擬器啟動檢查
     if: inputs.platform == 'ios-simulator'
-    runs-on: macos-26
+    runs-on: ${{ inputs.ios_intel && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

@@ -161,10 +161,21 @@ async function run(){
   await link.p.evaluate(()=>{mock.linking=WARMTH_INTRO.provider.linkGoogle().then(x=>x.account.id,e=>e.kind)});
   await link.p.waitForFunction(()=>mock.opened);
   assert.equal(new URL(await link.p.evaluate(()=>mock.opened)).origin,'https://accounts.google.com');
-  await link.p.evaluate(url=>mock.events.get('appUrlOpen')({url:url+'?code=google-link'}),deepLink);
-  assert.equal(await link.p.evaluate(()=>mock.linking),user.id);
+  // This fixture invokes the account API directly on the signed-out gate.
+  // Its cross-tab SIGNED_IN listener can legitimately navigate immediately.
+  // Check both IDs in the same callback, then verify persistence independently.
+  const verified=await link.p.evaluate(async url=>{
+    mock.events.get('appUrlOpen')({url:url+'?code=google-link'});
+    const id=await mock.linking;
+    return [id,WARMTH_INTRO.provider.storedSession()?.user?.id];
+  },deepLink);
+  assert.deepEqual(verified,[user.id,user.id]);
   assert.deepEqual(link.trace.token,[['google-link',true]]);
-  assert.equal(await link.p.evaluate(()=>WARMTH_INTRO.provider.storedSession()?.user?.id),user.id);
+  const peer=await link.ctx.newPage();
+  const check=base+'/test-session';
+  await peer.route(check,r=>r.fulfill({contentType:'text/html',body:'<!doctype html><title>Session</title>'}));
+  await peer.goto(check);
+  assert.equal(await peer.evaluate(()=>JSON.parse(localStorage.getItem('yowen_supabase_auth_v1'))?.user?.id),user.id);
   await link.ctx.close();
   console.log('✓ Existing account links Google without changing the user ID. Disabled linking preserves the account.');
   const b=await open('android',{email:true,google:true});

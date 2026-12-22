@@ -2,7 +2,7 @@
 #
 # - Android：Ubuntu，編出 release APK（不可偵錯、R8 縮減），放在這次執行的「Artifacts」裡給你下載安裝。
 #   有在 Secrets 設定固定金鑰就用它簽（新版能直接覆蓋）；沒有就用這台雲端機器一次性的金鑰簽。
-# - iOS：Xcode 27 的 macOS，不簽章，只確認編得過（不簽章的版本裝不到 iPad／iPhone）。
+# - iOS：預設 Xcode 27，手動打包可選 Intel Mac 跑 Xcode 26，不簽章，只確認編得過（不簽章的版本裝不到 iPad／iPhone）。
 #   TestFlight 另用手動工作流程 store-release.yml，見 docs/store/testflight.md。
 # - 什麼時候跑：任何分支推送時，改到 App 專案（native/）、這個檔案、或 App 專屬的網站檔案（螢幕感知那幾支）；
 #   網站其他檔案（index.html、os/ 等）改了不會自動跑——另一個帳號在 main 上常改網站，不要每次都觸發 App 編譯。
@@ -18,6 +18,11 @@ name: 餘溫 App 編譯
 
 on:
   workflow_dispatch:
+    inputs:
+      ios_intel:
+        description: "Apple Silicon 主機額滿時改用 Intel Mac（Xcode 26，產出的實機 App 仍是 arm64）"
+        type: boolean
+        default: false
   push:
     branches: ["**"]
     paths:
@@ -152,7 +157,7 @@ jobs:
 
   ios:
     name: iOS（不簽章，確認編得過）
-    runs-on: xcode-27
+    runs-on: ${{ inputs.ios_intel && 'macos-26-intel' || 'xcode-27' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
