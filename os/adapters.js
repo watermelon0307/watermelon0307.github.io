@@ -2216,6 +2216,7 @@
             ks.forEach(function (k) { top.localStorage.removeItem(k); });
           } catch (er) {}
           try { top.indexedDB.deleteDatabase('anima'); } catch (er) {}
+          try { top.indexedDB.deleteDatabase('warmth-chat-video'); } catch (er) {}   // 聊天裡傳過的影片本體（chat-pics.js）
           setTimeout(function () { top.location.reload(); }, 300);
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };

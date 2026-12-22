@@ -1049,6 +1049,7 @@
   }
   function upPaths(m) {
     var out = [], RE = /^\/uploads\/[\w.-]+$/;
+    if (m.kind === 'image' && m.meta && (m.meta.video || m.meta.album)) return out;   // 影片只有取給 TA 看的幾格畫面，不當照片收；本來就從相簿傳的不再收一次
     function scan(v, d) {
       if (d > 3 || v == null) return;
       if (typeof v === 'string') { if (RE.test(v)) out.push(v); return; }
@@ -1525,7 +1526,7 @@
     }
     try{await verify();}catch(e){saveError(e);return;}
     if (!(W && W.live)) { toast('從 WARMTH 主畫面打開相簿才能傳給 TA'); return; }
-    var done = {};   // 每段聊天已經傳了幾個：中途失敗再按一次，只補還沒傳的
+    var done = {}, made = {};   // done：每段聊天已經傳了幾個，中途失敗再按一次只補還沒傳的；made：上傳好的那一批，重按時用同一份和同一個編號，已經送到的不會再多一批
     var s = sheet('<h3>傳給誰</h3><p class="lead">' + ids.length + ' 個會傳進聊天' + (ids.length > 9 ? '，每 9 個一批' : ids.length > 1 ? '，疊成一疊，TA 看完整批再回你' : '') + '。' + (ids.some(function (id) { return (DB.byId(id) || {}).video; }) ? '影片只取幾格畫面給 TA，本體留在這台裝置。' : '') + '</p><label class="fld"><span class="sr">想說的話</span><input class="inp" id="sc-say" maxlength="300" placeholder="想說的話（可以不填）" enterkeyhint="done"></label><label class="fld" style="display:flex;align-items:center;gap:12px;min-height:44px;margin-top:10px"><span style="flex:1;font-size:14px;line-height:20px">一起帶上名字、時間、備註和當時的對話</span><input type="checkbox" id="sc-rec" style="width:22px;height:22px;flex:none"' + (ids.some(function (id) { return (DB.byId(id) || {}).priv; }) ? '' : ' checked') + '></label><div class="chips" id="sc-who" style="flex-wrap:wrap;margin-top:14px"><span class="muted" style="font-size:13px">讀取聊天…</span></div>', { focus: false });
     Promise.all([W.api('/api/conversations'), W.api('/api/characters').catch(function () { return []; })]).then(function (rs) {
       var conv = (rs[0] || []).filter(function (c) { return c && c.type === 'direct' && c.members && c.members.length; }), chs = {};
@@ -1537,7 +1538,7 @@
     s.el.addEventListener('click', function (e) {
       var b = e.target.closest('[data-c]'); if (!b || b.disabled) return;
       b.disabled = true; b.textContent = '傳送中…';
-      var cid = b.getAttribute('data-c'), nm = b.getAttribute('data-n'), say = $('#sc-say', s.el).value.trim(), rec = $('#sc-rec', s.el).checked, V = null, sent = done[cid] || 0;
+      var cid = b.getAttribute('data-c'), who = b.getAttribute('data-ch'), nm = b.getAttribute('data-n'), say = $('#sc-say', s.el).value.trim(), rec = $('#sc-rec', s.el).checked, V = null, sent = done[cid] || 0;
       var batches = []; for (var k = sent; k < ids.length; k += 9) batches.push(ids.slice(k, k + 9));
       // 一批一個請求（最多 9 個），TA 看完整批只回一次；影片在這台裝置取畫面
       async function one(id, small) {
@@ -1552,16 +1553,22 @@
         } else o.url = await upload(bl, function () { return verify(id); }, small ? 1280 : 0);
         if (rec) {
           var org = String(p.origin || '').replace(/^chat:/, ''), near = await W.api('/api/conversations/' + encodeURIComponent(cid) + '/photo-context?at=' + (+p.at || 0) + (/^\/uploads\//.test(org) ? '&image=' + encodeURIComponent(org) : '')).catch(function () { return null; });
-          o.album = { name: V.realName(p, [nm]), at: p.at, added: p.added, place: p.place || '', note: p.note || '', ctx: (near && near.lines || []).map(function (l) { return l.id; }) };
+          var r = V.record(p, [nm], who);
+          o.album = { name: r.name, at: p.at, added: p.added, place: p.place || '', note: r.note, ctx: (near && near.lines || []).map(function (l) { return l.id; }) };
         }
         await verify(id);
         return o;
       }
       picsLib().then(function (lib) { V = lib; return batches.reduce(function (pr, ids9) {
         return pr.then(async function () {
-          var out = [];
-          for (var n = 0; n < ids9.length; n++) out.push(await one(ids9[n], ids9.length > 4));
-          await W.api('/api/conversations/' + encodeURIComponent(cid) + '/messages', { method: 'POST', body: { images: out, text: sent === 0 ? say : '', operationId: V.rid('a_') } });
+          var key = cid + '|' + sent + '|' + rec, job = made[key];
+          if (job) for (var v = 0; v < ids9.length; v++) await verify(ids9[v]);
+          else {
+            job = { out: [], op: V.rid('a_') };
+            for (var n = 0; n < ids9.length; n++) job.out.push(await one(ids9[n], ids9.length > 4));
+            made[key] = job;
+          }
+          await W.api('/api/conversations/' + encodeURIComponent(cid) + '/messages', { method: 'POST', body: { images: job.out, text: sent === 0 ? say : '', operationId: job.op } });
           done[cid] = sent += ids9.length;
         });
       }, Promise.resolve()); }).then(function () {

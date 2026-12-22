@@ -4,7 +4,6 @@
 .pk-stack { display: flex; flex-direction: column; gap: 6px; max-width: 100%; min-width: 0; align-items: flex-start; }
 .pk-stack.pk-me { align-items: flex-end; }
 .pk-deck { position: relative; width: 206px; height: 224px; max-width: 100%; touch-action: pan-y; }
-.pk-me:not(.pk-open) .pk-deck { margin-right: 6px; }
 .pk-card.xp-pic { position: absolute; left: 0; top: 6px; width: 176px; height: 212px; border-radius: 16px; background-size: cover; transform-origin: 50% 90%; transition: transform .34s cubic-bezier(.2, .85, .25, 1), opacity .24s; will-change: transform; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .pk-me .pk-card.xp-pic { left: auto; right: 0; }
 .pk-card.pk-p0 { z-index: 4; }
@@ -18,12 +17,14 @@
 .pk-card.pk-p1::before, .pk-card.pk-p2::before { content: ""; position: absolute; inset: 0; background: rgba(10, 14, 28, .16); }
 .pk-card.pk-drag { transition: none; cursor: grabbing; }
 .pk-up .pk-deck { opacity: .72; }
-.pk-ft { display: flex; align-items: center; gap: 0; height: 40px; }
-.pk-b, .pk-t { height: 40px; min-width: 40px; padding: 0; border: 0; background: none; color: var(--cr-ink-2, var(--c-ink-2, #C5D2F0)); font: 600 13px/1 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-grid; place-items: center; border-radius: 14px; }
+/* 換張和展開放在同一條實色的膠囊上：有些排版的底是照片，字直接壓上去會看不清楚 */
+.pk-ft { position: relative; z-index: 0; display: flex; align-items: center; gap: 0; height: 40px; }
+.pk-ft::before { content: ""; position: absolute; z-index: -1; inset: 4px 0; border-radius: 999px; background: var(--c-sheet, #1A2240); box-shadow: inset 0 0 0 1px var(--c-line-2, rgba(190, 215, 255, .22)); }
+.pk-b, .pk-t { height: 40px; min-width: 40px; padding: 0; border: 0; background: none; color: var(--c-ink, #EAF1FF); font: 600 13px/1 -apple-system, "PingFang TC", "Noto Sans TC", system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; display: inline-grid; place-items: center; border-radius: 20px; }
 .pk-b svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.pk-n { min-width: 34px; text-align: center; font: 600 12px/1 -apple-system, "PingFang TC", sans-serif; font-variant-numeric: tabular-nums; color: var(--cr-ink-2, var(--c-ink-2, #C5D2F0)); }
-.pk-t { position: relative; padding: 0 14px; color: var(--c-ink, #EAF1FF); z-index: 0; }
-.pk-t::before { content: ""; position: absolute; z-index: -1; inset: 5px 2px; border-radius: 999px; background: var(--c-sheet, #1A2240); box-shadow: inset 0 0 0 1px var(--c-line-2, rgba(190, 215, 255, .22)); }
+.pk-n { min-width: 34px; text-align: center; font: 600 12px/1 -apple-system, "PingFang TC", sans-serif; font-variant-numeric: tabular-nums; color: var(--c-ink, #EAF1FF); }
+.pk-t { position: relative; padding: 0 14px; color: var(--c-ink, #EAF1FF); }
+.pk-b ~ .pk-t::before { content: ""; position: absolute; left: 0; top: 13px; width: 1px; height: 14px; background: var(--c-line-2, rgba(190, 215, 255, .22)); }
 .pk-b:active, .pk-t:active { opacity: .6; }
 .pk-b:focus-visible, .pk-t:focus-visible, .pk-card:focus-visible { outline: 2px solid var(--c-acc, #9FCAFF); outline-offset: 1px; }
 /* 展開成格子 */

@@ -90,7 +90,8 @@
     v.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0';
     document.body.appendChild(v);
     try {
-      var meta = once(v, 'loadeddata', 20000);
+      // iPhone 沒開始播就只給長度和尺寸（loadedmetadata），不一定會有 loadeddata，所以不能等它
+      var meta = once(v, 'loadedmetadata', 20000);
       v.src = url; v.load();
       await meta;
       var dur = v.duration;
@@ -104,7 +105,11 @@
       var n = dur < 1.5 ? 1 : dur < 4 ? 2 : FRAMES, k = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight)), out = [];
       var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k));
       for (var i = 0; i < n; i++) {
-        var s = once(v, 'seeked', 8000); v.currentTime = Math.min(dur - 0.05, dur * (i + 0.4) / n) || 0.01; await s;
+        try {
+          var s = once(v, 'seeked', 8000); v.currentTime = Math.min(dur - 0.05, dur * (i + 0.4) / n) || 0.01; await s;
+          for (var t = 0; v.readyState < 2 && t < 30; t++) await sleep(50);   // 跳到了但這一格還沒解出來，這時畫會是全黑
+          if (v.readyState < 2) throw new Error('decode');
+        } catch (er2) { if (out.length) break; throw er2; }   // 後面讀不到（檔尾壞掉、解碼太慢）：已經取到的照用
         await sleep(40);
         c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
         var b = await new Promise(function (r) { c.toBlob(r, 'image/jpeg', 0.78); });
@@ -122,9 +127,15 @@
     if (!n || /^我傳給 /.test(n) || names.indexOf(n) >= 0 || /^(IMG|DSC|DSCN|PXL|MVIMG|VID|WP|P|image|photo|screenshot|螢幕快照|截圖|album|download|unnamed)?[\s_-]*[\d_\-.\s()（）:]*$/i.test(n) || /^[0-9a-f-]{20,}$/i.test(n)) return '';
     return n.slice(0, 60);
   }
+  // 帶給 TA 的名字和備註。別的角色傳的、拍的照片：自動名字寫著那個人，備註是那個人私下寫的，都不能拿給這一位看
+  function record(p, names, charId) {
+    var cs = p.chars || [], ours = !cs.length || cs.some(function (c) { return String(c.id) === String(charId); });
+    var hide = !ours && (p.src === 'char' || p.src === 'chat' && p.ai);
+    return { name: hide ? '' : realName(p, names), note: hide && p.src === 'char' ? '' : String(p.note || '').slice(0, 200) };
+  }
 
   // 相簿「傳給 TA」也用同一套（os/album.js）
-  window.WarmthChatPics = { MAX: MAX, FRAMES: FRAMES, grab: grab, keep: function (blob, name) { var k = rid('v_'); return VID.put(k, blob, name).then(function () { return k; }); }, realName: realName, rid: rid };
+  window.WarmthChatPics = { MAX: MAX, FRAMES: FRAMES, grab: grab, keep: function (blob, name) { var k = rid('v_'); return VID.put(k, blob, name).then(function () { return k; }); }, record: record, rid: rid };
 
   W.adapt('Main', function (inst) {
     if (!inst || typeof inst.renderVals !== 'function' || inst.__pics || !inst.__xpKit) return;
@@ -204,7 +215,7 @@
           var c = Object.assign({ id: 'c' + (++seq), st: 'wait', kind: isVideo(f) ? 'vid' : 'pic', file: f, ctx: [] }, extra ? extra[i] : null);
           cells.push(c);
           // 一張一張轉（長邊 2400 的 JPEG、拿掉定位資訊）：手機同時解好幾張大圖會被系統關掉
-          chain = chain.then(function () { return c.gone || el.__closing ? null : ready(c); }).then(paint);
+          chain = chain.then(function () { return c.gone || el.__closing ? null : ready(c); }).then(function () { if (c.url && (c.gone || el.__closing && !el.__sent)) URL.revokeObjectURL(c.url); paint(); });
         });
         paint();
       }
@@ -217,9 +228,10 @@
         }, function () { c.st = 'bad'; c.text = '這張圖讀不出來'; });
       }
       function fromLib(ps) {
-        var conv = K.convOf(who), names = [nm, conv && conv.title].filter(Boolean);
+        var conv = K.convOf(who), names = [nm, conv && conv.title].filter(Boolean), chId = conv && conv.members && conv.members[0];
+        if (!conv) { flash('這段聊天還沒有接上'); return; }
         var ex = ps.map(function (x) {
-          var p = x.p, o = { ctxLoad: true, alb: { name: realName(p, names), at: p.at, added: p.added, place: String(p.place || '').slice(0, 60), note: String(p.note || '').slice(0, 200) } };
+          var p = x.p, r = record(p, names, chId), o = { ctxLoad: true, alb: { name: r.name, at: p.at, added: p.added, place: String(p.place || '').slice(0, 60), note: r.note } };
           var org = String(p.origin || '').replace(/^chat:/, '');
           W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/photo-context?at=' + (+p.at || 0) + (/^\/uploads\//.test(org) ? '&image=' + encodeURIComponent(org) : '')).then(function (r) { return r && r.lines || []; }, function () { return []; })
             .then(function (l) { var c = cells.find(function (y) { return y.alb === o.alb; }); if (c) { c.ctx = l; c.ctxLoad = false; paintAlb(); } });
