@@ -1,6 +1,6 @@
 // Read-through adapter for the current profile. The remote read only
 // carries the room id. Calendar data, conflicts and receipts stay local.
-import { board } from './link-plans.mjs'
+import { board, isProposal, optionsFor } from './link-plans.mjs'
 import { availability } from './agenda-availability.mjs'
 export { conflicts } from './agenda-availability.mjs'
 
@@ -28,7 +28,7 @@ export function open(host) {
     const now = host.clock()
     for (const [id, review] of approvals) if (now >= review.until || now < review.time) approvals.delete(id)
   }
-  async function inspect(room, id, signal) {
+  async function roomBoard(room, signal) {
     active(signal)
     let value
     try {
@@ -40,7 +40,47 @@ export function open(host) {
       )
     }
     active(signal)
-    const p = board(value, room).items.find((item) => item.id === id)
+    return board(value, room)
+  }
+  async function suggest(b, signal) {
+    if (
+      !uuid(b.room) ||
+      typeof b.audienceVersion !== 'string' ||
+      !/^[a-f0-9]{32}$/.test(b.audienceVersion) ||
+      Object.keys(b).length !== 5 ||
+      !isProposal(b.starts, b.minutes)
+    ) fail('invalid', 400)
+    // Validate before using the network. Do not depend on the client
+    // wall clock for the five-minute lead time or maximum booking date.
+    const { room, audienceVersion, minutes } = b
+    const starts = [...b.starts]
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    const remote = await roomBoard(room, signal)
+    active(signal)
+    check(remote.audience >= 2 && remote.audienceVersion === audienceVersion, 'plan_changed')
+    check(zone && zone === Intl.DateTimeFormat().resolvedOptions().timeZone, 'plan_changed')
+    const options = optionsFor(starts, minutes, remote.now)
+    check(options, 'time_changed')
+    const query = [...new Set([...starts, ...options.flat()])].sort((a, b) => a - b)
+    const counts = availability(q => host.calendar(q), query, minutes)
+    active(signal)
+    const busy = new Map(query.map((at, i) => [at, counts[i]]))
+    const rows = starts.map((at, i) => {
+      const { overlap, day } = busy.get(at)
+      const free = overlap ? options[i].filter(time => !busy.get(time).overlap) : []
+      return {
+        at,
+        overlap: !!overlap,
+        day: !!day,
+        alternatives: free.slice(0, 2).map(start => ({ start, day: !!busy.get(start).day })),
+      }
+    })
+    return { rows, minutes, zone, now: remote.now }
+  }
+  async function inspect(room, id, signal) {
+    const value = await roomBoard(room, signal)
+    active(signal)
+    const p = value.items.find((item) => item.id === id)
     check(p && p.ends > value.now, 'plan_missing')
     let row = null
     if (p.chosen) {
@@ -64,6 +104,7 @@ export function open(host) {
     prune()
     if (!b || typeof b !== 'object' || Array.isArray(b)) fail('invalid', 400)
     const action = b.action
+    if (action === 'suggest') return suggest(b, signal)
     if (action === 'drop' || action === 'add') {
       if (
         typeof b.ticket !== 'string' ||

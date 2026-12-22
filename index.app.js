@@ -50296,7 +50296,7 @@ function ywLinkAgenda(e,h,engine){
   const client=engine.open({
     current,writable:()=>globalThis.ywLock?.writable?.()!==false,
     read:(room,signal)=>link.rpc('plans',{p_room:room,p_action:'list',p_input:{}},signal),
-    tasks:ywTodoStore(e),calendar:q=>ywLifeCalendar(e,q),clock:Date.now,
+    tasks:ywTodoStore(e),calendar:q=>ywLifeCalendar(e,{...q,busyOnly:true}),clock:Date.now,
     hash:s=>Lo.createHash('sha256').update(s).digest('hex'),
     uuid:()=>globalThis.crypto.randomUUID()
   });
@@ -50709,7 +50709,7 @@ function ywCoreApp(e) {
   // Recheck the caller after every asynchronous boundary, including imports.
   const reviewedTask=feature=>async c=>{
     const importing=feature==='calendar-import';
-    if(importing)c.header('Cache-Control','private, no-store');
+    if(importing||feature==='link-agenda')c.header('Cache-Control','private, no-store');
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
