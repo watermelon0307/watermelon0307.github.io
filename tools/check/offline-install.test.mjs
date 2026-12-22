@@ -94,6 +94,7 @@ const chatFiles=[
   ['os/chat-forms.js','os/chat-forms.css'],
   ['os/chat-real.js','os/mood-store.js','os/state-engine.js'],
   ['os/chat-call.js','os/chat-call.css'],
+  ['os/chat-gift.js','os/chat-gift.css'],
   ['os/chat-voice.js','os/chat-voice.css','os/voice-skin.js','os/voice-skin.css','yw-voice-out.js'],
   ['os/chat-whisper.js'],
   ['os/chat-topics.js']
@@ -408,7 +409,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,routine,phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,street,company,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,routine,'os/Gifts.html',phone,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,cottage,street,company,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);

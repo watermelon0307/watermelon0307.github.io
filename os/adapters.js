@@ -246,7 +246,7 @@
           out = base({ from: 'sys', xk: 'choice', text: '［選項卡］' + String(act.q || ''), choice: { q: String(act.q || ''), opts: Array.isArray(act.opts) ? act.opts.map(String).slice(0, 6) : [], multi: !!act.multi, st: String(act.st || 'open'), picked: Array.isArray(act.picked) ? act.picked : [], other: String(act.other || '') } });
         } else if (ty === 'checkin') {
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
-        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow') {
+        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow' || ty === 'gift') {   // gift：禮物卡片（chat-gift.js 畫）
           out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
         } else if (ty === 'read_start' || ty === 'read_tick' || ty === 'read_mark' || ty === 'read_end') {
           // 一起看書（os/Read.html）帶來的段落：置中一行字、不配預設的電話圖示；拿掉外層括號，「邀你一起看《書》 · 第 3／10 段：「…」」（存的內容不變，TA 看到的也不變）
@@ -3950,6 +3950,8 @@
     // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
     var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
     loadScript('chat-call.js');
+    var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-gift.css'; document.head.appendChild(l15);   // 送禮物與禮物卡片（chat-gift.js；動畫點了才載）
+    loadScript('chat-gift.js');
     loadScript('chat-live.js');
     // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）
     var l7 = document.createElement('link'); l7.rel = 'stylesheet'; l7.href = 'chat-visit.css'; document.head.appendChild(l7);

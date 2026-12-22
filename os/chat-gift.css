@@ -1,0 +1,8 @@
+/* 聊天裡的禮物卡片（os/chat-gift.js）。底色、字色跟著氣泡主題，這裡只管小圖與排版 */
+.xp-card.xp-gift .xp-cart { color: #fff; background: linear-gradient(150deg, #E9A79A, #B8707F); }
+.xp-card.xp-gift .xp-ctx small { opacity: .82; }
+.xp-card.xp-glive { align-items: stretch; padding: 8px 12px 8px 8px; }
+.xp-card.xp-glive .xp-cart { width: 66px; height: 78px; border-radius: 12px; background-color: #20202f; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.xp-card.xp-glive .xp-cic { width: 22px; height: 22px; fill: #fff; stroke: none; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .55)); }
+.xp-card.xp-glive .xp-ctx { justify-content: center; gap: 4px; padding-bottom: 16px; }
+.xp-card.xp-glive .xp-ctx b { font-size: 15.5px; }

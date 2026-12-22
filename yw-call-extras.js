@@ -8,6 +8,7 @@
    留影：相機鍵拍下自己這一格 → /api/upload → /api/calls/:id/shot，隨下一句送出；同時放一張到相簿。
          照片在通話紀錄（聊天裡的通話卡片）看得到，可以刪；從這裡刪會連相簿那一張一起刪。
    TA 抓拍：開了「TA 可以抓拍」（yw_call_snap，預設關）而且看得到你時，TA 的回覆帶 [[snap]] 才會拍，拍了一定看得到、可以馬上刪。
+   送禮：掛斷鍵右邊一顆，語音、視訊都有。五檔心意禮物在通話畫面上演完，這份禮物當成你這一輪說的話交給 TA。
    來源事件：yw-call-monitor.js 的 yw:call-talk（誰說了什麼）、yw:call-view（通話畫面有變）、yw:call-end。 */
 (() => {
   "use strict";
@@ -23,6 +24,7 @@
     off: '<path d="M4 4l16 16M9.6 6.2A9.6 9.6 0 0 1 12 5.8c6 0 9.5 6.2 9.5 6.2a16 16 0 0 1-3 3.6M6.4 7.8A15.6 15.6 0 0 0 2.5 12S6 18.2 12 18.2c1.4 0 2.7-.3 3.8-.9M10.2 10.2a2.6 2.6 0 0 0 3.6 3.6"/>',
     cam: '<path d="M4 8.2h3.2L8.8 6h6.4l1.6 2.2H20v10.3H4z"/><circle cx="12" cy="13" r="3.3"/>',
     x: '<path d="M7 7l10 10M17 7L7 17"/>',
+    gift: '<path d="M4.5 11h15v9h-15zM3.5 7.5h17V11h-17zM12 7.5V20M12 7.5C9.6 7.5 7.4 6.6 7.4 4.9 7.4 3.7 8.3 3 9.3 3 11 3 12 5.2 12 7.5zM12 7.5c2.4 0 4.6-.9 4.6-2.6 0-1.2-.9-1.9-1.9-1.9C13 3 12 5.2 12 7.5z"/>',
   };
 
   const C = { el: null, id: "", chId: "", name: "", vision: null, shots: [], busy: false, on: false };
@@ -159,6 +161,23 @@
     C.el.appendChild(e); void e.offsetWidth; e.classList.add("in");
   }
 
+  // ---------- 送禮（心意禮物；畫面與底板在 yw-gifts-live.js，按了才載） ----------
+  function gifts() {
+    if (window.YWGifts) return Promise.resolve(window.YWGifts);
+    return gifts.p || (gifts.p = new Promise((ok, no) => {
+      const s = make("script"); s.src = new URL("yw-gifts-live.js", document.baseURI).href;
+      s.onload = () => ok(window.YWGifts); s.onerror = () => { gifts.p = null; s.remove(); no(new Error("禮物沒有載入，網路好一點再試一次")); };
+      document.head.appendChild(s);
+    }));
+  }
+  function give() {
+    const id = C.id, chId = C.chId, name = C.name || "TA"; if (!id || !chId) return;
+    gifts().then((G) => {
+      if (C.id !== id || !C.el) return;
+      G.sheet({ host: C.el, dark: true, name, characterId: chId, callId: id, onSent: (r) => { if (C.id === id && r.say && !r.again) window.YWCall.gift(r.say); } });
+    }, (e) => tip(e.message));
+  }
+
   // ---------- 彈幕 ----------
   // 每一句是一顆泡泡，從最下面出來，慢慢往上飄；新的一句把舊的往上推，不會疊在一起。只動 transform／opacity。
   const D = { box: null, list: [], raf: 0, last: 0, now: null };
@@ -252,6 +271,7 @@
     if (calm()) run();
   }
   const KEY = '<button type="button" class="cbtn yx-cam" data-yx="shot"><span class="c">' + svg(I.cam, 26) + "</span><em>拍一張</em></button>";
+  const GIVE = '<button type="button" class="cbtn yx-give" data-yx="gift" aria-label="送 TA 一份禮物"><span class="c">' + svg(I.gift, 26) + "</span><em>送禮</em></button>";
   function paint() {
     const el = C.el; if (!el) return;
     const on = camOn();
@@ -262,7 +282,7 @@
     }
     // 掛斷那一排：左邊是相機鍵（鏡頭沒開就空著，掛斷鍵不會跑掉）
     const rows = el.querySelectorAll(".ctrls>.row3"), row = rows[rows.length - 1];
-    if (row && row.querySelector(".red") && rows.length > 1 && !row.querySelector(".yx-cam")) row.insertAdjacentHTML("beforeend", KEY);
+    if (row && row.querySelector(".red") && rows.length > 1 && !row.querySelector(".yx-cam")) row.insertAdjacentHTML("beforeend", KEY + GIVE);
     const cam = el.querySelector(".yx-cam");
     if (cam) { cam.classList.toggle("none", !on); cam.disabled = !on || C.busy; cam.setAttribute("aria-label", "拍下自己這一格，隨下一句送出"); }
     el.classList.toggle("yx-danmu", on && opt.danmu());
@@ -284,6 +304,7 @@
     const a = b.dataset.yx;
     if (a === "see") toggleSee();
     else if (a === "shot") snapMine();
+    else if (a === "gift") give();
     else if (a === "drop") {
       const s = C.shots[+b.dataset.i]; if (!s) return;
       b.disabled = true;
@@ -312,7 +333,7 @@
     cancelAnimationFrame(D.raf); D.raf = 0; D.list = []; D.box = null; D.wait = D.now = null; D.mood = "";
     if (C.el) {
       C.el.removeEventListener("click", onClick);
-      C.el.querySelectorAll(".yx-see,.yx-dm,.yx-tray,.yx-snap,.yx-tip,.yx-flash,.yx-cam").forEach((n) => n.remove());
+      C.el.querySelectorAll(".yx-see,.yx-dm,.yx-tray,.yx-snap,.yx-tip,.yx-flash,.yx-cam,.yx-give,.ywgs,.ywg").forEach((n) => n.remove());
       C.el.classList.remove("yx-video", "yx-danmu");
     }
     C.shots.forEach((s) => URL.revokeObjectURL(s.src));

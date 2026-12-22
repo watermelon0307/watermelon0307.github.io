@@ -363,6 +363,7 @@
     if (G.on && !S.hangAfter) { songEnter(); return; }      // 答應要唱的歌：話說完就唱
     if (G.lyr) { const l = G.lyr; G.lyr = null; if (!S.hangAfter) songLyrics(l); }   // 唱不成：原因說完了，歌詞留在畫面上
     setPhase("idle");
+    if (S.gift && !S.hangAfter) { const g = S.gift; S.gift = ""; ask(g); return; }
     if (S.hangAfter) { S.hangAfter = ""; songStop(); startGrace(); return; }
     armIdle();
   }
@@ -650,7 +651,7 @@
     if (!S.x || !S.id) return;
     const idleMin = o.idle || 0, bye = idleMin ? (o.bye || "") : "";
     const rejoin = !idleMin && (!!S.prefix || !!o.again);
-    if (!idleMin) { text = join(S.prefix, String(text || "").trim()); if (!text) return; S.prefix = ""; }
+    if (!idleMin) { text = join(S.prefix, String(text || "").trim()); if (S.gift) { text = S.gift + text; S.gift = ""; } if (!text) return; S.prefix = ""; }
     // 想聽歌：這一輪 TA 只要自然地回一句，歌同時開始準備。歌還在準備時對方又說了別的：照常回話，回完再唱（說不要了就不唱）
     const Y = YS(), midSong = (G.on && G.st === "play") || (S.songCut && Date.now() - S.songCut < 5000);
     let wantSing = !idleMin && Y && Y.wants ? Y.wants(text) : null;
@@ -966,7 +967,7 @@
       try { a.pause(); a.removeAttribute("src"); a.load(); } catch { /* 略過 */ }
     }
     if (silent) { URL.revokeObjectURL(silent); silent = ""; }
-    S.said = []; S.lineAll = ""; S.orig = ""; S.x = null; S.id = ""; S.voice = null; S.phase = "idle"; S.cardSing = false;
+    S.said = []; S.lineAll = ""; S.orig = ""; S.gift = ""; S.x = null; S.id = ""; S.voice = null; S.phase = "idle"; S.cardSing = false;
     document.dispatchEvent(new Event("yw:call-end"));
   }
 
@@ -1509,8 +1510,15 @@
       scheduleView();
   });
 
+  /** 通話裡送了禮物（yw-call-extras.js）：TA 正在說話就等這句說完，不打斷；對方先開口了就跟那一句一起送 */
+  function gift(text) {
+    text = String(text || "").trim(); if (!text || !S.id || !S.x) return false;
+    S.gift = (S.gift || "") + text;
+    if (S.phase === "idle" && !talking() && !G.on && !S.userVoice && !S.acc) { const g = S.gift; S.gift = ""; ask(g); }
+    return true;
+  }
   window.YWCall = {
-    speak, send, toggleMic, stop, unlock, splitter, interrupt, sing, view, appearance,
+    gift, speak, send, toggleMic, stop, unlock, splitter, interrupt, sing, view, appearance,
     get viewHidden() { return viewHidden; },
     get viewNode() { return callView; },
     get turns() { return turns; }, get last() { return turns[turns.length - 1] || null; },

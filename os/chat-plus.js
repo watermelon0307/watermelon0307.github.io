@@ -195,6 +195,7 @@
     };
     function cardVM(cd, m, who) {
       var k = cd.kind, nm = nameOf(who);
+      if (k === 'gift' && inst.__giftVM) return inst.__giftVM(cd, m, who);   // 禮物（chat-gift.js）
       if (k === 'music') {
         var sg = cd.song || {}, art = sg.artwork ? mediaURL(sg.artwork) : '', on = song.id === m.id;
         return { xCardCls: 'xp-music' + (on ? ' xp-on' : ''), xCardIc: on ? IC.pause : (sg.previewUrl ? IC.play : IC.music), xCardArt: art ? cssURL(art) + ' center/cover' : 'linear-gradient(135deg, #FF8FB1, #9D8CFF)',
