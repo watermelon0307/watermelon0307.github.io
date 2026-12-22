@@ -579,7 +579,7 @@ try {
       line('function ywWeekKey('),line('function ywOncePrefix('),line('const ywTpLinkPrefix='),
       ...['st','Ze','ywDayRevision','ywDreamRoleKey','ywTpForget','IMA','ywForgetRoleSettings','CMA'].map(name=>fn(name)),
       'CMA'
-    ].join('\n'),{Lo:crypto,ywMemoryChanged(){},ywTpChanged(){},ywGuestChanged(){}});
+    ].join('\n'),{Lo:crypto,ywMemoryChanged(){},ywTpChanged(){},ywGuestChanged(){},ywUpSweep(){}});
     const own='life:hidden:c1', keep=['life:hidden:c1:other','life:hidden:other:c1','custom:life:hidden:c1'];
     const local=mkDb();
     for(const id of ['c1','c1:other','other:c1'])seed(local,'characters',{id});
