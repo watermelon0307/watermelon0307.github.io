@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在 ANGEL.NET 發起社團活動時，自選避開餘溫行程，核對空檔、送出並改期。">
+<title>餘溫｜社團約時間</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#385992}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#edf1f9;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#option">開啟比對</a><a href="#list">找空檔</a><a href="#choice">選時間</a><a href="#race">有衝突</a><a href="#posted">發起活動</a><a href="#updated">改期</a>
+</div></nav>
+<main>
+<section id="option">
+<header><span>餘溫　ANGEL.NET</span><span>01 / 06</span></header>
+<h1>約一場交換讀書會</h1>
+<p>在 ANGEL.NET 進入自己加入的社團，選「活動 → 發起活動」。寫好名稱、選 90 分鐘，再勾選「避開我的餘溫行程」。</p>
+<figure><img src="warmth-free-time/option.png" width="390" height="844" alt="交換一本書，活動長度 90 分鐘。比對接下來 24 小時，已勾選避開我的餘溫行程。"></figure>
+<p class="note">每次開啟表單都預設關閉。只比對餘溫裡的行程，不會讀取手機系統的行事曆。</p>
+<footer><span>社團約時間 · 手機操作圖</span><a href="#list">看空檔</a></footer>
+</section>
+<section id="list">
+<header><span>餘溫　ANGEL.NET</span><span>02 / 06</span></header>
+<h2>哪些時段適合大家</h2>
+<p>按「找共同空檔」。這次我的 15 點有安排，第一個可選的時段從 16 點開始。三位角色都有空。</p>
+<figure><img src="warmth-free-time/list.png" width="390" height="844" alt="三個建議時段，首選為 16 點至 17 點半，另有私人全天事項的標記。"></figure>
+<p class="note">全天事項只作提醒。建議中的人數來自已授權角色的作息。若寫著「含作息估算」，請等對方表態。</p>
+<footer><span>社團約時間 · 手機操作圖</span><a href="#choice">選一個時段</a></footer>
+</section>
+<section id="choice">
+<header><span>餘溫　ANGEL.NET</span><span>03 / 06</span></header>
+<h2>送出前先看一次</h2>
+<p>點選 16 點那一列，開始時間就會填好。要換時間可直接選別列。想手填時間，先取消勾選個人比對。</p>
+<figure><img src="warmth-free-time/choice.png" width="390" height="844" alt="16 點到 17 點半已打勾，送出按鈕上方列出完整時段。"></figure>
+<p class="note">活動貼文會公開。將要分享的資訊寫進名稱和說明就好，別把私人行程寫進去。</p>
+<footer><span>社團約時間 · 手機操作圖</span><a href="#race">遇到衝突</a></footer>
+</section>
+<section id="race">
+<header><span>餘溫　ANGEL.NET</span><span>04 / 06</span></header>
+<h2>剛才的空檔變了</h2>
+<p>送出前碰到新的行程，系統會清掉衝突的建議並保留草稿。按「找共同空檔」更新，再挑一次。</p>
+<figure><img src="warmth-free-time/race.png" width="390" height="844" alt="表單末端顯示沒有發起，共同空檔已變更。送出按鈕暫時停用。"></figure>
+<p class="note">本例改選 16 點半。建議最多保留 5 分鐘，切到背景或關閉表單後請重新比對。</p>
+<footer><span>社團約時間 · 手機操作圖</span><a href="#posted">核對活動</a></footer>
+</section>
+<section id="posted">
+<header><span>餘溫　ANGEL.NET</span><span>05 / 06</span></header>
+<h2>核對時間與出席</h2>
+<p>按「發起活動」後，回到活動卡確認 16 點半和 90 分鐘。發起人預設會到，其他成員各自表態。</p>
+<figure><img src="warmth-free-time/posted.png" width="390" height="844" alt="活動卡列出發起人和三位角色的出席選擇，底下有「改時間」。"></figure>
+<p class="note">這是餘溫裡的虛擬社團。角色回覆會標示來源，這一場的三位角色都採用規則模擬。</p>
+<footer><span>社團約時間 · 手機操作圖</span><a href="#updated">活動要改期</a></footer>
+</section>
+<section id="updated">
+<header><span>餘溫　ANGEL.NET</span><span>06 / 06</span></header>
+<h2>改期後再確認</h2>
+<p>在原卡片按「改時間」，需要時再開啟個人比對。選 17 點並儲存後，同一張卡會標出「第 2 版」。</p>
+<figure><img src="warmth-free-time/updated.png" width="390" height="844" alt="活動改到 17 點，顯示三位成員會到。自己的舊表態已標示為改期前。"></figure>
+<p class="note">改期前的回覆會分開列出。請重新表態。如果裝置空間不足，先保持頁面開啟，用原內容重試。</p>
+<footer><span>社團約時間 · 手機操作圖</span><a href="#option">回到第一步</a></footer>
+</section>
+</main>
+</body>
+</html>

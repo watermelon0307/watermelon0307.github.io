@@ -285,6 +285,7 @@
     if (Number.isFinite(next)) eventTimer=setTimeout(refreshEvents,Math.max(10,Math.min(2147483000,next-now+50)));
   }
   if (AN.W?.on)AN.W.on(ev=>{
+    if(ev?.type==='refresh' && slotDraft?.personal && /^(?:life:calendar|todos?|plans?|reminders?)(?:$|:)/.test(ev.scope))forgetSlots();
     if(ev?.type==='refresh' && /^(?:all|an:events|an:contacts|an:cfg|privacy|relationship|schedule|characters?)(?:$|:)/.test(ev.scope))forgetSlots();
     if (ev?.type==='refresh' && (ev.scope==='an:events'||ev.scope==='all')) { ++eventVersion;refreshEvents(); }
   });
@@ -399,6 +400,8 @@
   function forgetSlots() {slotDraft?.invalidate();}
   function wireSlots(box,c,e,atIn,paint,showErr,isSending,prior) {
     const find=box.querySelector('[data-find-slots]'), list=box.querySelector('[data-slot-list]');
+    const mine=box.querySelector('[data-slot-personal]');
+    mine.checked=false;
     const info=box.querySelector('[data-slot-info]'),length=box.querySelector('#an-ev-length');
     const summary=box.querySelector('[data-slot-summary]'),accept=box.querySelector('[data-slot-accept]');
     const day=box.querySelector('[data-slot-day]'), now=new Date();
@@ -432,11 +435,14 @@
       });
     }
     const duration=()=>e?e.durationMin:Number(length.value);
-    let choice,typed,request,expiration,review=false;
+    let choice,typed,request,calendarAccess,expiration,review=false;
     const clear=(preserve=false,message='')=>{
       if(slotDraft?.box===box)slotDraft=null;
       clearTimeout(expiration);
       request?.abort();request=null;
+      // The in-page API can recheck this particular result at submit.
+      // Revoke that access as soon as the user clears the suggestions.
+      calendarAccess?.abort();calendarAccess=null;
       if(choice&&!preserve)atIn.value=typed;
       choice=null;
       info.textContent=message;
@@ -460,23 +466,29 @@
       if(choice && typed)review=true;
       clear();showErr('');
       const signal=(request=new AbortController()).signal,span=duration(),when=day.value;
-      slotDraft={box,invalidate};
+      const personal=mine.checked;
+      if(personal)calendarAccess=request;
+      slotDraft={box,invalidate,personal};
       find.disabled=true;find.setAttribute('aria-busy','true');
       info.textContent=again?'正在比對上次到場角色的作息…':'正在比對社團成員的作息…';paint();
       try {
         const data=await AN.api('/api/an/community/'+encodeURIComponent(c.id)+'/slots',
-          {durationMin:span,...(when?{day:when}:{}),...(again?{again}:{}),...(e?{event:e.id,ver:e.ver}:{})},'POST',signal);
+          {durationMin:span,...(personal?{personal:true}:{}),...(when?{day:when}:{}),...(again?{again}:{}),...(e?{event:e.id,ver:e.ver}:{})},'POST',signal);
         if(signal.aborted)return;
-        if(!active() || duration()!==span || day.value!==when){clear();return;}
+        if(!active() || duration()!==span || day.value!==when || personal!==mine.checked){clear();return;}
+        if(personal && data?.personal!==true)throw Error('未能確認個人行事曆，請更新後再試。');
         if(!Array.isArray(data?.slots) || !!again!==(data.returning===true) || (data.day??'')!==when || data.durationMin!==span || !Number.isFinite(data.ttlMs))throw Error('請重新開啟社團。');
+        if(personal && !data.slots.length){clear(false,period()+' 沒有同時合適的時段。請換一天或縮短活動時間。');return;}
         if(!data.slots.length){clear(false,period()+' 找不到合適的時段，可以換一天、縮短活動或'+(again?'改發一般活動。':'手動選時間。'));return;}
         for(const s of data.slots){
+          if(personal && typeof s.allDay!=='boolean')throw Error('無法確認個人行事曆。');
           if(!s.ticket || !Number.isSafeInteger(s.startsAt) || !Number.isInteger(s.available) || s.available<2 ||
               parseLocal(localVal(s.startsAt))!==s.startsAt)throw Error('時段格式已變更，請重新查詢。');
           const button=document.createElement('button'),title=document.createElement('b'),note=document.createElement('span');
           button.type='button';button.className='an-slot';button.setAttribute('aria-pressed','false');
           title.textContent=label(s.startsAt,s.startsAt+span*60000);
           note.textContent=(again?'上次到場的 ':'')+s.available+' 位角色有空 · '+(s.estimated?'含作息估算':'依已排行程');
+          if(personal && s.allDay)note.textContent+=' · 我有全天事項';
           button.append(title,note);
           button.addEventListener('click',()=>{
             if(!active() || signal.aborted || !button.isConnected || isSending())return;
@@ -492,7 +504,7 @@
           list.append(button);
         }
         find.textContent='重新查詢';
-        info.textContent=period()+' · 選一個時段填入，僅供參考。出席以活動頁為準。';
+        info.textContent=period()+(personal?' · 已避開餘溫行事曆中的定時項目。送出前會重新比對。':' · 選一個時段填入，僅供參考。出席以活動頁為準。');
         expiration=setTimeout(()=>invalidate('建議已過期，請重新查詢。'),Math.min(data.ttlMs,300000));
       } catch(err){
         if(!signal.aborted)clear(false,AN.why(err));
@@ -504,20 +516,25 @@
       atIn.addEventListener(event,()=>{if(!choice || atIn.value!==localVal(choice.startsAt)){review=false;clear(true);}});
       for(const target of [length,day])target?.addEventListener(event,()=>{if(choice&&typed)review=true;clear();});
     }
+    mine.addEventListener('change',()=>{
+      if(choice && typed)review=true;
+      clear(false,mine.checked?'按「找共同空檔」後選一個時段。要手動輸入，請先取消勾選。':'已關閉個人比對。可重新查詢或手動輸入。');
+      showErr('');
+    });
     find.addEventListener('click',search);
     return {
       option:()=>choice?{slot:choice.ticket,...(again?{again}:{})}:{},
-      busy:()=>!!request||review||!!(again&&!choice),
+      busy:()=>!!request||review||!!((again||mine.checked)&&!choice),
       returning:()=>!!again,
       invalidate,
       paint(){
         const at=parseLocal(atIn.value),span=duration();
         const caption=at&&span?(again?'下一場 · ':review?'原先時間 · ':'')+label(at,at+span*60000):'';
         if(summary.textContent!==caption)summary.textContent=caption;
-        accept.hidden=!review;
+        accept.hidden=!review||mine.checked;
         accept.disabled=isSending();
         find.disabled=!!request||isSending();
-        for(const el of [atIn,length,day,normal,...list.children])if(el)el.disabled=isSending();
+        for(const el of [atIn,length,day,mine,normal,...list.children])if(el)el.disabled=isSending();
       }
     };
   }
@@ -535,6 +552,8 @@
         [30,60,90,120,180].map(n=>'<option value="'+n+'"'+(n===(prior?.durationMin||60)?' selected':'')+'>'+n+' 分鐘</option>').join('')+'</select></div>')+
       '<div class="an-ev-slots"><div class="an-field"><label for="an-slot-day">比對哪一天</label>'+
       '<select id="an-slot-day" data-slot-day class="an-ev-at"><option value="">接下來 24 小時</option></select></div>'+
+      '<label class="an-slot-personal"><input type="checkbox" autocomplete="off" data-slot-personal aria-describedby="an-slot-note"><span>避開我的餘溫行程</span></label>'+
+      '<small class="an-hint" id="an-slot-note">只在本機比對有時間的待辦和行程。全天事項只提示，個人內容不公開。</small>'+
       '<button class="an-btn ghost" type="button" data-find-slots>找共同空檔</button>'+
       '<small class="an-hint" data-slot-audience'+(prior?' hidden':'')+'>比對最多 12 位已授權的自有角色。只顯示人數，未排的日子用作息估算，不會自動報名。</small>'+
       '<p class="an-hint" data-slot-info role="status"></p><div data-slot-list></div></div>'+
@@ -579,7 +598,8 @@
         if (!box.isConnected) return;
         paint();
         if (er?.status===409 && slots.option().slot)slots.invalidate();
-        showErr('沒有' + (e ? '改成' : '發起') + '：' + AN.why(er), er && er.data && er.data.field === 'startsAt' ? atIn : null);
+        if(er?.status===507)showErr(er.message || '請先別離開。確認儲存空間後用原內容再試一次。');
+        else showErr('沒有' + (e ? '改成' : '發起') + '：' + AN.why(er), er && er.data && er.data.field === 'startsAt' ? atIn : null);
         if (er && er.status === 409 && done) done();   // 別處先改過：背後的社團頁先換成最新的
       });
     });
