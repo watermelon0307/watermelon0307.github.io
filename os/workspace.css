@@ -13,6 +13,10 @@
 #ws [hidden] { display: none !important; }
 .ws-vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+.ws-task-opening{position:absolute;z-index:5;top:calc(56px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:18px;padding:2px 12px 2px 18px;max-width:calc(100% - 20px);border-radius:18px;
+  background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}
+.ws-task-opening button{min-width:48px;min-height:44px;text-align:center;color:var(--wk-acc)}
 #ws-receipt { display:flex; align-items:center; gap:10px; margin:0 18px 12px; width:calc(100% - 36px); min-height:44px; border-radius:14px; padding:9px 14px; font-size:13px; color:var(--wk-ink,#27313D); background:var(--wk-card,#fff); box-shadow:var(--wk-shadow,0 1px 6px #1018300a) }
 #ws-receipt b { flex:none; font-weight:600 }
 #ws-receipt span { overflow-wrap:anywhere }

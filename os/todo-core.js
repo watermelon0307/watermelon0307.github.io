@@ -37,8 +37,8 @@
       return r.todos;
     });
   }
-  async function query(W,options){
-    const result=await W.api('/api/todos/query',{method:'POST',body:options});
+  async function query(W,options,signal){
+    const result=await W.api('/api/todos/query',{method:'POST',body:options,signal});
     if(!Array.isArray(result?.todos) || (options.view!=='record' &&
        !['open','done','openPage','donePage','openTotal','size'].every(k=>Number.isSafeInteger(result[k]))))
       throw Error('待辦查詢沒有完整載入。');

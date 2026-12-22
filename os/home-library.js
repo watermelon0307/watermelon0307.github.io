@@ -330,11 +330,20 @@
       '.hl-none{display:none;margin:40px 0;text-align:center;font-size:13px;color:var(--wk-ink-2)}.hl-none.on{display:block}',
       `.hl-pane[data-find-mode]:not([data-find-mode=apps]){background:var(--wk-bg1)}
 .hl-pane.on .hl-q input:focus-visible{outline:none!important}
-.hl-filters{display:flex;gap:2px;margin-top:12px;flex:none;overflow-x:auto;scrollbar-width:none}
-.hl-pane .hl-filters button,.hl-results button,.hl-clear{border:0;background:none;font:500 13px/1.4 var(--wk-sans);color:var(--wk-acc);min-height:44px;min-width:44px;cursor:pointer;border-radius:14px;padding:0 8px}
-.hl-pane .hl-filters button{color:var(--wk-ink-2);flex:1 0 auto;white-space:nowrap;padding:0 4px}
-.hl-pane .hl-filters button[aria-pressed=true]{color:var(--wk-ink);background:var(--wk-surface);box-shadow:inset 0 0 0 1px var(--wk-line);font-weight:650}
-.hl-pane .hl-filters button:focus-visible,.hl-pane .hl-results button:focus-visible,.hl-clear:focus-visible,.hl-q:focus-within{outline:2px solid var(--wk-acc);outline-offset:-2px}
+.hl-filters,.hl-task-filters{display:flex;gap:2px;margin-top:12px;flex:none;flex-wrap:wrap;overflow-x:auto;scrollbar-width:none}
+.hl-pane{--hl-hit-size:max(44px,calc(44px / var(--wos-s,1)))}
+.hl-pane .hl-q,.hl-pane .hl-close{min-height:var(--hl-hit-size)}
+.hl-pane .hl-close{min-width:var(--hl-hit-size)}
+.hl-pane .hl-q input{font-size:max(16px,calc(16px / var(--wos-s,1)))}
+.hl-task-filters[hidden]{display:none}
+.hl-task-filters:not([hidden]){margin-top:6px;margin-inline:2px}
+.hl-hit .hl-task-info{display:flex;flex-wrap:wrap;gap:4px 16px;font:400 12px/1.55 var(--wk-sans);color:var(--wk-ink-2);font-variant-numeric:tabular-nums}
+.hl-hit .hl-task-state{font:500 12px/1.5 var(--wk-sans);color:var(--wk-acc);flex:none}
+.hl-pane :is(.hl-filters,.hl-task-filters) button,.hl-results button,.hl-clear{border:0;background:none;font:500 13px/1.4 var(--wk-sans);color:var(--wk-acc);min-height:var(--hl-hit-size);min-width:var(--hl-hit-size);cursor:pointer;border-radius:14px;padding:0 8px}
+.hl-pane :is(.hl-filters,.hl-task-filters) button{color:var(--wk-ink-2);flex:1 0 auto;white-space:nowrap;padding:0 4px}
+@media(max-width:365px){.hl-pane .hl-filters button{flex-basis:22%}}
+.hl-pane :is(.hl-filters,.hl-task-filters) button[aria-pressed=true]{color:var(--wk-ink);background:var(--wk-surface);box-shadow:inset 0 0 0 1px var(--wk-line);font-weight:650}
+.hl-pane :is(.hl-filters,.hl-task-filters) button:focus-visible,.hl-pane .hl-results button:focus-visible,.hl-clear:focus-visible,.hl-q:focus-within{outline:2px solid var(--wk-acc);outline-offset:-2px}
 .hl-pane[data-find-mode]:not([data-find-mode=apps]) .hl-none,.hl-pane[data-find-mode]:not([data-find-mode=apps]):not([data-find-mode=all]) .hl-g,.hl-clear[hidden]{display:none}
 .hl-clear{padding:0;margin:0 -12px 0 -6px;font-size:22px;color:var(--wk-ink-2)}
 .hl-live{position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap}

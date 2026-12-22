@@ -891,7 +891,7 @@
   window.addEventListener('pagehide', () => { if (valid()) scratchSave(true); else retirePage(); });
   if (W && W.on) W.on((ev) => {
     if (!ev || ev.type !== 'refresh' || !valid()) return;
-    if (ev.scope === 'todos') { loadTodos(); loadWeek(); }
+    if (ev.scope === 'todos') { if(taskVisit)taskVisit.changed=true; loadTodos(); loadWeek(); }
     else if (ev.scope === 'life:share') loadShare();
     else if (ev.scope === 'all' || ev.scope === 'characters') { S.chars = null; loadAll(); }
   });
@@ -930,7 +930,69 @@
     W.receiptIntent?.send(receiptToken);
     W.go('Universe.html',receipt);
   };
-  W?.onVisibility?.(v=>{onScreen=v;if(v)loadReceipt();else clearReceipt();});
+  // A Home result never takes over an editor or a sheet. Only the visible
+  // Workspace may redeem it, and only for the active profile and saved row.
+  let taskVisit=null;
+  async function openFoundTask(){
+    if(!valid()||!live()||!onScreen)return;
+    const token=W.findIntent?.take();
+    if(!token)return;
+    taskVisit?.stop();
+    const controller=new AbortController(),{signal}=controller;
+    let banner;
+    const visit=taskVisit={changed:false,stop(){
+      if(taskVisit!==visit)return;
+      taskVisit=null;
+      clearTimeout(delay);
+      clearTimeout(timeout);
+      controller.abort();
+      banner?.remove();
+    }};
+    const delay=setTimeout(()=>{
+      if(!current()||occupied())return;
+      banner=document.createElement('div');
+      banner.className='ws-task-opening';
+      const label=document.createElement('span'),cancel=document.createElement('button');
+      label.setAttribute('role','status');
+      label.textContent=window.WarmthI18n.t('find.opening');
+      cancel.textContent=window.WarmthI18n.t('common.cancel');
+      cancel.type='button';
+      cancel.onclick=visit.stop;
+      banner.append(label,cancel);
+      $('ws').append(banner);
+    },220);
+    const timeout=setTimeout(()=>{if(current())warn('failed');visit.stop();},15000);
+    const current=()=>taskVisit===visit&&valid()&&onScreen&&!document.hidden;
+    const occupied=()=>sheetMode||document.querySelector('dialog[open],.yw-td-editor');
+    const warn=key=>toast(window.WarmthI18n.t('find.'+key));
+    const check=()=>{
+      if(!current())return false;
+      if(occupied()){warn('taskDraft');return false;}
+      if(visit.changed)throw Error('find_changed');
+      return true;
+    };
+    try{
+      if(!check())return;
+      const hit=await W.findIntent.resolve(token,signal);
+      if(!check())return;
+      if(!hit.ready)throw Error('find_changed');
+      const {todos}=await TC.query(W,{view:'record',id:hit.id},signal);
+      if(!check())return;
+      const task=todos[0];
+      if(!task?.revision||task.id!==hit.id||task.createdBy!=='user')throw Error('find_changed');
+      const proof=await api('/api/core/find',{body:{op:'check',tokens:[hit.ready]},signal});
+      if(!check())return;
+      if(!proof?.current)throw Error('find_changed');
+      TC.edit(W,task,()=>{if(valid()){loadTodos();loadWeek();}});
+    }catch(error){
+      if(current())warn(error?.status===409||error?.message==='find_changed'?'expired':'failed');
+    }finally{visit.stop();}
+  }
+  W?.onVisibility?.(v=>{
+    onScreen=v;
+    if(v){loadReceipt();openFoundTask();}
+    else{taskVisit?.stop();clearReceipt();}
+  });
   W?.on?.(ev=>{
     if(!ev || !valid())return;
     if(ev.type==='memory_change' || ev.type==='refresh' && /^(?:core:privacy|an:|character|proactive|relationship|life:outings|privacy|pause|all$)/.test(ev.scope||'')){
@@ -944,6 +1006,7 @@
   function retirePage() {
     if (retired) return;
     retired = true;
+    taskVisit?.stop();
     clearReceipt();
     agenda.stop();
     clearTimeout(scratchT);

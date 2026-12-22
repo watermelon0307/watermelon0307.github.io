@@ -1366,14 +1366,14 @@
     send({page,token}={}){
       const owner=draftOwner();
       if(!host || PAGE!=='Home' || !owner || !validVisit(token) ||
-          !['Files','LifeFile','Main','Group'].includes(page))return false;
+          !['Files','LifeFile','Main','Group','Workspace'].includes(page))return false;
       try{
         TOP[findKey]=JSON.stringify({owner,page,token,at:Date.now()});
         return true;
       }catch{return false;}
     },
     take(){
-      if(!host || !['Files','LifeFile','Main','Group'].includes(PAGE))return null;
+      if(!host || !['Files','LifeFile','Main','Group','Workspace'].includes(PAGE))return null;
       try {
         const raw=TOP[findKey];
         if(typeof raw!=='string')return null;
@@ -1384,10 +1384,10 @@
           Number.isSafeInteger(age)&&age>=0&&age<30000 ? token : null;
       }catch{return null;}
     },
-    async resolve(token){
+    async resolve(token,signal){
       const owner=draftOwner();
       if(!host||!owner||!validVisit(token))throw Error('find_changed');
-      const found=await api('/api/core/find',{body:{op:'take',token,page:PAGE}});
+      const found=await api('/api/core/find',{body:{op:'take',token,page:PAGE},signal});
       if(owner!==draftOwner()||!found?.id||detached)throw Error('find_changed');
       return found;
     }

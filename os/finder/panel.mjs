@@ -4,7 +4,7 @@ import '../i18n.js'
 
 const i18n=window.WarmthI18n
 const t=k=>i18n.t('find.'+k)
-const scopes=['roles','files','messages','groups']
+const scopes=['roles','files','tasks','messages','groups']
 const queryText=s=>s.replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu,' ').replace(/\s+/gu,' ').trim()
 function el(tag,name,text){
   const node=document.createElement(tag)
@@ -24,6 +24,7 @@ function action(name,label,fn){
 async function offlineReady(page){
   if(navigator.onLine!==false||page==='Main')return true
   const docs=page==='Group'?['Group.html','group.js','group-info.js','group.css','finder/group.mjs']:
+    page==='Workspace'?['Workspace.html','workspace.js','workspace.css','todo-core.js','todo-editor.css']:
     page==='LifeFile'?['LifeFile.html','lifefile.js?v=20261221find']:['Files.html','files.mjs']
   try{
     if(window.top.document.querySelector('.wos-win.ready[data-page="'+page+'"] iframe'))return true
@@ -55,7 +56,21 @@ export function mount({W,pane,esc,visit}){
   pane.querySelector('.hl-close').textContent=t('cancel')
   input.after(clear)
   scroll.before(filters,live)
-  scroll.prepend(results)
+  const statusBar=el('div','hl-task-filters')
+  statusBar.setAttribute('aria-label',t('taskStatus'))
+  statusBar.setAttribute('role','group')
+  scroll.prepend(statusBar,results)
+  let taskStatus
+  function state(value,refresh){
+    taskStatus=value
+    for(const b of statusBar.children)b.setAttribute('aria-pressed',String(b.dataset.status===(value||'any')))
+    if(refresh)run({instant:true})
+  }
+  for(const [key,word] of [[undefined,'taskAny'],['open','taskOpen'],['done','taskDone']]){
+    const b=action('hl-status',t(word),()=>state(key,true))
+    b.dataset.status=key||'any'
+    statusBar.append(b)
+  }
   let scope='apps',version=0,active=true,composing=false,opening=false
   let timer,watch,inflight,batches=[]
   const hasText=()=>queryText(input.value)
@@ -140,10 +155,19 @@ export function mount({W,pane,esc,visit}){
     const b=action('hl-hit',null,e=>open(item,b,e.detail===0))
     const message=item.kind==='message'||item.kind==='group'
     const name=el('span','hl-name'),first=el('span','hl-first')
-    name.append(mark(item.title,message?'':q))
+    if(item.kind==='task'&&i18n.lang()==='zh-Hans'&&window.top.YWHans?.conv){
+      // Convert before marking so that inserting markup cannot split a word.
+      const convert=window.top.YWHans.conv
+      const title=convert(item.title)
+      const folded=window.top.WarmthSearch?.fold
+      const label=mark(title,folded&&folded(title).includes(folded(q))?q:convert(q))
+      label.setAttribute('data-no-hans','')
+      name.append(label)
+    }else name.append(mark(item.title,message?'':q))
     if(item.ordinal)name.append(el('small','hl-ordinal',' #'+i18n.number(item.ordinal)))
     first.append(name)
-    if(item.at)first.append(el('time','hl-time',i18n.chatDate(item.at,'detail')))
+    if(item.kind==='task')first.append(el('span','hl-task-state',t(item.done?'taskDone':'taskOpen')))
+    else if(item.at)first.append(el('time','hl-time',i18n.chatDate(item.at,'detail')))
     b.append(first)
     if(message){
       const preview=el('span','hl-text')
@@ -152,6 +176,12 @@ export function mount({W,pane,esc,visit}){
       preview.append(mark(item.text,q))
       b.append(preview)
       if(item.branch)b.append(el('bdi','hl-path',item.branch))
+    }else if(item.kind==='task'){
+      const info=el('span','hl-task-info')
+      const date=(label,at)=>t(label)+' '+i18n.chatDate(at,'full')
+      info.append(el('span','',date(item.done?'taskDone':'taskAdded',item.at)))
+      info.append(el('span','',item.due==null?t('taskNone'):date('taskDue',item.due)))
+      b.append(info)
     }else if(item.kind==='room'){
       b.append(el('bdi','hl-path',t('members').replace('{n}',i18n.number(item.members))))
     }else{
@@ -196,7 +226,7 @@ export function mount({W,pane,esc,visit}){
             const state=await api({op:'check',tokens:[reuse.review]},signal)
             if(!state.current)throw Object.assign(Error('find_changed'),{status:409})
             page=reuse
-          }else page=await api({op:'search',group,q,after},signal)
+          }else page=await api({op:'search',group,q,after,status:group==='tasks'?taskStatus:undefined},signal)
         }catch(error){
           if(reuse)release([reuse])
           if(!present(id))return
@@ -231,7 +261,7 @@ export function mount({W,pane,esc,visit}){
     clear.hidden=!input.value
     if(scope==='apps')return
     if(!q||composing){
-      if(!q)notice(({roles:'people',files:'titles',messages:'privacy',groups:'groupHint'})[scope]||'hint')
+      if(!q)notice(({roles:'people',files:'titles',messages:'privacy',groups:'groupHint',tasks:'taskHint'})[scope]||'hint')
       return
     }
     results.setAttribute('aria-busy','true')
@@ -245,7 +275,9 @@ export function mount({W,pane,esc,visit}){
     // short-lived reference instead of scanning the same messages twice.
     const reuse=scope==='all'&&!composing&&hasText()&&batches.find(b=>b.group===group)
     if(reuse)batches=batches.filter(b=>b!==reuse)
+    if(scope!==group)state(undefined,false)
     scope=group
+    statusBar.hidden=scope!=='tasks'
     pane.dataset.findMode=group
     for(const b of filters.children)b.setAttribute('aria-pressed',String(b.dataset.find===group))
     const label=t('search')+' '+t(group)
@@ -274,6 +306,7 @@ export function mount({W,pane,esc,visit}){
       reset()
       delete pane.dataset.findMode
       filters.remove()
+      statusBar.remove()
       results.remove()
       live.remove()
       clear.remove()
