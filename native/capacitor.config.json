@@ -2,6 +2,7 @@
   "appId": "io.github.watermelon0307.warmth",
   "appName": "餘溫",
   "webDir": "www",
+  "server": { "appStartPath": "/native/launch.html" },
   "backgroundColor": "#050817",
   "loggingBehavior": "none",
   "android": {

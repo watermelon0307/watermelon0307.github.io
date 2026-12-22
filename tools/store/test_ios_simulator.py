@@ -58,6 +58,17 @@ class SimulatorChecks(unittest.TestCase):
             with patch.object(smoke.time, 'monotonic', side_effect=[0, 1, 2]), patch.object(smoke.time, 'sleep'):
                 self.assertFalse(smoke.wait_ready(folder, '11', timeout=2))
 
+    def test_intermediate_stages_do_not_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder/'tmp').mkdir()
+            marker = folder/'tmp/warmth-ready-123'
+            steps = [bytes([s]) for s in range(2,len(smoke.STAGES))] + [b'not-a-stage', bytes([1,1])]
+            for stage in steps:
+                marker.write_bytes(stage)
+                with patch.object(smoke.time, 'monotonic', side_effect=[0, 1, 2]), patch.object(smoke.time, 'sleep'):
+                    self.assertFalse(smoke.wait_ready(folder, '123', timeout=2))
+
     def test_loading_screen_fails_even_with_running_process(self):
         def run(cmd, *args, **options):
             if cmd == 'create':
@@ -80,6 +91,11 @@ class SimulatorChecks(unittest.TestCase):
             folder=Path(tmp)
             (folder/'public').mkdir()
             (folder/'public/index.html').touch()
+            (folder/'public/intro').mkdir()
+            (folder/'public/intro/index.html').touch()
+            (folder/'public/native').mkdir()
+            (folder/'public/native/launch.html').touch()
+            (folder/'capacitor.config.json').write_text('{"server":{"appStartPath":"/native/launch.html"}}')
             (folder/'public/yw-native-runtime.js').write_text('window.__YW_STORE_BUILD__ = true;\n')
             info={'CFBundleIdentifier':smoke.APP_ID,'CFBundleSupportedPlatforms':['iPhoneOS']}
             (folder/'Info.plist').write_bytes(plistlib.dumps(info))

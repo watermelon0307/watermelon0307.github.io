@@ -18,7 +18,7 @@ OFFLINE_ASSETS = {name for group in OFFLINE_GROUPS.values() for name in group}
 REQUIRED = OFFLINE_ASSETS | {
     'index.html', 'index.app.js', 'sw.js',
     # Native-only. The web worker must never cache the OAuth landing page.
-    'intro/index.html', 'intro/auth-more.js',
+    'native/launch.html', 'intro/index.html', 'intro/auth-more.js',
     'vendor/tesseract/lang/chi_tra.traineddata.gz',
     'vendor/tesseract/lang/eng.traineddata.gz',
 }

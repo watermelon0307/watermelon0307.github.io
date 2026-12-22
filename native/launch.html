@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050817">
+  <title>餘溫 · WARMTH</title>
+  <style>
+    :root{background:#050817;color:#eff5ff;color-scheme:dark}
+    body{font:16px -apple-system,BlinkMacSystemFont,sans-serif;text-align:center;margin:0;
+      display:grid;place-items:center;min-height:100vh;min-height:100dvh}
+    main{padding:22px}
+    h1{font:300 25px Georgia,serif;letter-spacing:.32em;margin:0 0 12px .32em}
+    p{margin:0;color:#b6c9ec;font-size:14px;letter-spacing:.12em}
+    a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;
+      padding:0 20px;border-radius:24px;border:1px solid #829ccc;margin-top:24px;color:inherit}
+    [hidden]{display:none}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>WARMTH</h1>
+    <p>正在開啟餘溫</p>
+    <a id="retry" href="/index.html" hidden>重新開啟</a>
+  </main>
+  <script>
+    // Only choose the first local document. Authentication and per-account
+    // storage are established by the destination just as on a normal reload.
+    // Do not preload the entire desktop, databases or game code for sign-in.
+    (function () {
+      var signedIn = false;
+      try {
+        var stored = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null');
+        signedIn = !!(stored && (stored.refresh_token || (stored.currentSession && stored.currentSession.refresh_token)));
+      } catch (_) {}
+      var target = signedIn ? '/index.html' : '/intro/index.html?next=%2F';
+      var retry = document.getElementById('retry');
+      retry.href = target;
+      setTimeout(function () { retry.hidden = false; }, 8000);
+      location.replace(target);
+    })();
+  </script>
+</body>
+</html>

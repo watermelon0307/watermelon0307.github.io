@@ -1,6 +1,7 @@
 // Exercise the bundled Supabase client and the real login page. Only the
 // network and Capacitor are fixtures. No external accounts or messages.
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {localBrowser} from './browser-fixture.mjs';
 const {browser,base,srv}=await localBrowser({width:390,height:844},['--enable-unsafe-swiftshader'],{mobileTouch:true,
   serve(req,res,path) {
@@ -11,13 +12,46 @@ const {browser,base,srv}=await localBrowser({width:390,height:844},['--enable-un
     return true;
   }
 });
+const cfg=process.env.CHECK_PACKAGED_IOS==='1'?'ios/App/App/capacitor.config.json':'capacitor.config.json';
+const launch=JSON.parse(readFileSync(new URL('../../native/'+cfg,import.meta.url),'utf8')).server.appStartPath;
+assert.equal(launch,'/native/launch.html');
 const deepLink='io.github.watermelon0307.warmth://auth/callback';
 const errors=[];
 const user={id:'00000000-0000-4000-8000-000000000077',email:'alex@gmail.com',user_metadata:{nick:'冬日旅人'}};
 const jwt=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
 const session={user,expires_in:3600,token_type:'bearer',refresh_token:'fixture',
   access_token:[jwt({alg:'HS256',typ:'JWT'}),jwt({sub:user.id,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600}),'bG9jYWw'].join('.')};
-async function open(platform,external) {
+// No desktop preloading for a signed-out user. Neither the incoming URL
+// nor a legacy/invalid storage value may send the WebView off this origin.
+async function launchRoutes() {
+  for(const [stored,home] of [[null,false],['{',false],['blocked',false],
+    ['{"user":{}}',false],[JSON.stringify(session),true],[JSON.stringify({currentSession:session}),true]]) {
+    const ctx=await browser.newContext({serviceWorkers:'block'});
+    const p=await ctx.newPage(), paths=[];
+    try{
+      p.setDefaultTimeout(8000);
+      await p.addInitScript(({launch,stored})=>{
+        if(location.pathname!==launch)return;
+        if(stored==='blocked')Object.defineProperty(window,'localStorage',{get(){throw Error('blocked')}});
+        else if(stored)localStorage.setItem('yowen_supabase_auth_v1',stored);
+      },{launch,stored});
+      await p.route('**/*',r=>{
+        const u=new URL(r.request().url());
+        paths.push(u.origin===base?u.pathname:'offsite');
+        if(u.origin!==base)return r.abort();
+        if(u.pathname===launch)return r.continue();
+        return r.fulfill({contentType:'text/html',body:'<!doctype html><p>fixture</p>'});
+      });
+      const dest=home?'/index.html':'/intro/index.html?next=%2F';
+      await p.goto(base+launch+'?next=https://example.invalid/#other',{waitUntil:'commit'});
+      await p.waitForURL(base+dest);
+      assert.deepEqual(paths.filter(x=>x!=='/favicon.ico'),[launch,dest.split('?')[0]]);
+      assert.equal(await p.evaluate(()=>localStorage.getItem('yowen_supabase_auth_v1')),stored==='blocked'?null:stored);
+    }finally{await ctx.close()}
+  }
+  console.log('✓ Native startup handles signed-out, saved and legacy sessions, blocked storage and invalid local records');
+}
+async function open(platform,external,shell=false) {
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-TW',
     reducedMotion:'reduce',serviceWorkers:'block'});
   const p=await ctx.newPage();
@@ -63,14 +97,17 @@ async function open(platform,external) {
     if(u.pathname==='/auth/v1/user')return r.fulfill({json:user});
     return r.continue();
   });
-  // Enter from the real shell. A directory URL would route back to the
-  // shell under Capacitor, even though an HTTP server can serve /intro/.
+  // Exercise both the native launch document and a direct shell reload.
+  // A directory URL would route back to the shell under Capacitor.
   const gate=base+'/intro/index.html?next=%2F';
   if(platform==='web')await p.goto(gate,{waitUntil:'domcontentloaded'});
   else {
-    await p.goto(base+'/index.html',{waitUntil:'commit'});
+    const main=[];
+    p.on('request',r=>{if(['/index.html','/index.app.js'].includes(new URL(r.url()).pathname))main.push(r.url());});
+    await p.goto(base+(shell?'/index.html':launch),{waitUntil:'commit'});
     await p.waitForURL(gate,{waitUntil:'domcontentloaded',timeout:30000});
     assert.equal(new URL(p.url()).searchParams.get('next'),'/');
+    if(!shell)assert.equal(main.length,0,'signed-out startup should not fetch the desktop');
   }
   await p.locator('#app[data-state="auth"] #emailInput').waitFor();
   await p.waitForFunction(()=>!!window.WARMTH_INTRO?.provider && !!window.__warmthAuthUI);
@@ -82,7 +119,48 @@ async function open(platform,external) {
 async function capture(p,name){
   if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+name+'.png',scale:'css'});
 }
+async function directEntry(){
+  const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
+    locale:'zh-TW',reducedMotion:'no-preference',serviceWorkers:'block'});
+  try{
+    const p=await ctx.newPage();
+    p.on('pageerror',e=>errors.push(e.message));
+    p.setDefaultTimeout(25000);
+    await p.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+    await p.addInitScript(()=>{
+      window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{}};
+    });
+    await p.goto(base+launch,{waitUntil:'commit'});
+    await p.waitForURL(base+'/intro/index.html?next=%2F');
+    await p.waitForFunction(()=>document.querySelector('#app[data-state="gate"] #gateSound:not(.wait)'));
+    const key='warmth.intro.settings';
+    const prefs=()=>p.evaluate(k=>{
+      const {intro,sound,reduce}=JSON.parse(localStorage.getItem(k));
+      return [intro,sound,reduce];
+    },key);
+    const before=await prefs();
+    for(const [width,height] of [[320,568],[568,320],[844,390],[820,1024],[390,844]]){
+      await p.setViewportSize({width,height});
+      await p.waitForFunction(h=>innerHeight===h && ['gateSound','gateQuiet','gateDirect'].every(id=>{
+        const el=document.getElementById(id),r=el.getBoundingClientRect();
+        return r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
+          el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      }),height);
+      if(width===390||width===568)await capture(p,'start-'+width);
+    }
+    await p.locator('#gateDirect').tap();
+    await p.locator('#app[data-state="auth"] #emailInput').waitFor();
+    assert.deepEqual(await prefs(),before);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('yowen_supabase_auth_v1')),null);
+    assert.equal(await p.locator('#agree').isChecked(),false);
+    await p.locator('#emailInput').tap();
+    await p.waitForFunction(()=>document.activeElement===document.getElementById('emailInput'));
+    console.log('✓ Cold start offers the normal, quiet and direct paths on 5 sizes. Direct entry still requires login.');
+  }finally{await ctx.close()}
+}
 async function run(){
+  await launchRoutes();
+  await directEntry();
   const fallback=await open('ios',{email:true,google:true,apple:false});
   const {p}=fallback;
   assert.equal(await fallback.social.isVisible(),false);
@@ -126,7 +204,7 @@ async function run(){
   assert.equal(await a.p.evaluate(()=>WARMTH_INTRO.provider.storedSession()?.user?.id),user.id);
   await a.ctx.close();
   console.log('✓ iOS PKCE, callbacks, cancellation, duplicate event and listener cleanup');
-  const apple=await open('ios',{email:true,apple:true,google:false});
+  const apple=await open('ios',{email:true,apple:true,google:false},true);
   await apple.agree();
   const signInWithApple=apple.p.locator('[data-provider=apple]');
   assert.ok(!await apple.social.isVisible());
@@ -183,7 +261,8 @@ async function run(){
   await b.social.click();
   await b.p.waitForFunction(()=>mock.opened);
   await b.p.evaluate(url=>sessionStorage.setItem('mock-launch',url+'?code=cold'),deepLink);
-  await b.p.reload({waitUntil:'domcontentloaded'});
+  await b.p.goto(base+launch,{waitUntil:'commit'});
+  await b.p.waitForURL(base+'/intro/index.html?next=%2F',{waitUntil:'domcontentloaded'});
   await b.p.waitForFunction(()=>!!localStorage.getItem('yowen_supabase_auth_v1') && !localStorage.getItem('yowen_oauth_return_v1'));
   assert.deepEqual(b.trace.token,[['cold',true]]);
   await b.ctx.close();

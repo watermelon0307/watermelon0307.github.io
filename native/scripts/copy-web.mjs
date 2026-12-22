@@ -8,7 +8,7 @@
  *
  * 排除的東西與理由：
  *   preview/        以前的第二份副本，現在只剩轉址頁，App 用不到
- *   native/         App 專案自己（不然會把自己包進自己）
+ *   native/         App 專案自己，只另外複製原生 App 的入口 native/launch.html
  *   docs/           說明文件，App 執行用不到
  *   tools/          Blender 建模腳本、測試腳本、本機伺服器原始碼——只在開發時用
  *   supabase/       雲端函式的原始碼，部署在 Supabase，不在手機上跑
@@ -62,7 +62,9 @@ const PUBLIC_PACKAGES = new Set(['connect-local/warmth-connect.zip', 'oc-studio/
 // 網站一定要有的檔案：少了就是排除清單寫錯，直接失敗，不要做出一個打不開的 App
 // 延後載入的頁面不會出現在首頁。複製前和成品驗收共用同一份必要檔案清單。
 const offlineAssets = JSON.parse(fs.readFileSync(path.join(HERE, 'offline-assets.json'), 'utf8'));
+const LAUNCH = 'native/launch.html';
 const MUST_HAVE = [
+  LAUNCH,
   ...Object.values(offlineAssets).flat(),
   'index.html', 'index.app.js', 'index.app.css', 'yw-sqlite.wasm', 'manifest.webmanifest', 'warmth-os.js', 'warmth-os.css',
   'yw-native-runtime.js', 'yw-native.css', 'yw-screen.js', 'yw-screen.css',
@@ -124,7 +126,9 @@ function listTracked() {
 }
 
 const { via, files } = listTracked();
-const picked = files.filter(keep).filter((rel) => {
+// Native project folders remain excluded. Include only the tiny entry page,
+// also when copying from a source archive without a .git directory.
+const picked = files.filter(keep).concat(LAUNCH).filter((rel) => {
   try { return fs.statSync(path.join(ROOT, rel)).isFile(); } catch { return false; }   // git 記得但已經刪掉的檔案
 });
 

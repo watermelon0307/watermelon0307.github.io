@@ -90,6 +90,7 @@ def check_public(app):
     require({'AppPlugin','CAPBrowserPlugin'} <= set(cfg.get('packageClassList', [])), '缺少系統登入外掛，請重新 cap sync ios')
     public = app / 'public'
     require((public/'yw-native-runtime.js').read_bytes().startswith(STORE_HEADER),'非商店版，請設定 WARMTH_STORE_BUILD=1')
+    require(cfg.get('server', {}).get('appStartPath') == '/native/launch.html', '請重新同步手機啟動頁')
     expected = web_files(NATIVE/'www', NATIVE.parent)
     files = web_files(public)
     for stub in ('cordova.js','cordova_plugins.js'):

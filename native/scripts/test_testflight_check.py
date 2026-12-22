@@ -87,6 +87,13 @@ class TestFlightCheck(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Bundle ID'):
             check.check_public(self.app)
 
+    def test_stale_start_path(self):
+        (self.app/'capacitor.config.json').write_text('{"appId":"io.github.watermelon0307.warmth","server":{"appStartPath":"/"},"packageClassList":["AppPlugin","CAPBrowserPlugin"]}')
+        (self.app/'public').mkdir()
+        (self.app/'public/yw-native-runtime.js').write_bytes(check.STORE_HEADER)
+        with self.assertRaisesRegex(ValueError,'啟動頁'):
+            check.check_public(self.app)
+
     def test_plain_web(self):
         (self.app/'capacitor.config.json').write_text('{"appId":"io.github.watermelon0307.warmth","packageClassList":["AppPlugin","CAPBrowserPlugin"]}')
         (self.app/'public').mkdir()

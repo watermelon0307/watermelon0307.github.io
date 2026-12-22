@@ -63,7 +63,7 @@ class VerifyAssets(unittest.TestCase):
         (self.web / 'index.html').write_bytes(self.contents['index.html'])
 
     def test_missing_from_both_copy_and_app(self):
-        for name in ['yw-cloud-save.js', 'yw-sqlite.wasm', 'os/notes.css', 'os/mcp-vault.js']:
+        for name in ['native/launch.html', 'intro/index.html', 'yw-cloud-save.js', 'yw-sqlite.wasm', 'os/notes.css', 'os/mcp-vault.js']:
             with self.subTest(name=name):
                 (self.web / name).unlink()
                 body = self.contents.pop(name)

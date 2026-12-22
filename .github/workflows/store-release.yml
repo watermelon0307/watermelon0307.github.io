@@ -330,7 +330,7 @@ jobs:
     name: iPhone、iPad 模擬器啟動檢查
     if: inputs.platform == 'ios-simulator'
     runs-on: ${{ inputs.ios_intel && 'macos-26-intel' || 'macos-26' }}
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v7
         with:

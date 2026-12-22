@@ -6,6 +6,7 @@ captured. No developer team, App Store Connect credentials or login required.
 import argparse
 import json
 from pathlib import Path
+import platform
 import plistlib
 import re
 import subprocess
@@ -15,6 +16,15 @@ from uuid import UUID
 
 APP_ID = 'io.github.watermelon0307.warmth'
 FAMILIES = ('iPhone', 'iPad')
+# Intel hosted runners may take minutes to start a fresh WebKit subprocess.
+# Never relax the last check that the control can be tapped.
+INTEL = platform.machine() == 'x86_64'
+STAGES = (
+    'waiting for app', 'ready', 'native bridge', 'waiting for WebKit',
+    'blank document', 'launch document', 'desktop', 'other document',
+    'loading intro', 'no login provider', 'preparing controls', 'reload offered',
+    'controls not tappable', 'opening login', 'email not tappable', 'script unavailable'
+)
 
 
 def version(text):
@@ -63,17 +73,26 @@ def verify_installed(folder):
     with (folder / 'public/yw-native-runtime.js').open('rb') as source:
         if source.readline() != b'window.__YW_STORE_BUILD__ = true;\n':
             raise ValueError('需要商店版資源')
-    if not (folder / 'public/index.html').is_file():
-        raise ValueError('缺少入口網頁')
+    with (folder / 'capacitor.config.json').open() as stream:
+        if json.load(stream).get('server', {}).get('appStartPath') != '/native/launch.html':
+            raise ValueError('請檢查手機啟動路徑')
+    for name in ('native/launch.html', 'index.html', 'intro/index.html'):
+        if not (folder / 'public' / name).is_file():
+            raise ValueError('缺少入口網頁 ' + name)
 
 
-def wait_ready(data, pid, timeout=100):
+def wait_ready(data, pid, timeout=300 if INTEL else 120):
     # Each launch has a different PID. A screenshot of a running process on
     # the loading screen is not sufficient proof that the app can be used.
     marker = data / 'tmp' / ('warmth-ready-' + pid)
-    limit = time.monotonic() + timeout
-    while time.monotonic() < limit:
-        if marker.is_file() and marker.read_bytes() == bytes([1]):
+    start, last = time.monotonic(), -1
+    while (elapsed := time.monotonic() - start) < timeout:
+        raw = marker.read_bytes() if marker.is_file() else b''
+        stage = raw[0] if len(raw) == 1 and raw[0] < len(STAGES) else 0
+        if stage != last:
+            print(f'{elapsed:.0f}s · {STAGES[stage]}', flush=True)
+            last = stage
+        if stage == 1:
             return True
         time.sleep(1)
     return False
@@ -85,8 +104,11 @@ def exercise(family, runtime, identifier, app, output):
     created = simctl('create', 'Warmth Smoke ' + family, identifier, runtime)
     udid = str(UUID(created)).upper()
     try:
-        simctl('bootstatus', udid, '-b', timeout=360)
-        simctl('install', udid, app, timeout=240)
+        begin = time.monotonic()
+        simctl('bootstatus', udid, '-b', timeout=600 if INTEL else 360)
+        print(f'{family} booted at {time.monotonic() - begin:.0f}s', flush=True)
+        simctl('install', udid, app, timeout=360 if INTEL else 240)
+        print(f'{family} installed at {time.monotonic() - begin:.0f}s', flush=True)
         installed = Path(simctl('get_app_container', udid, APP_ID, 'app'))
         verify_installed(installed)
         data = Path(simctl('get_app_container', udid, APP_ID, 'data'))
@@ -96,6 +118,7 @@ def exercise(family, runtime, identifier, app, output):
             process = re.search(re.escape(APP_ID) + r':\s*([1-9]\d*)', launched)
             if not process:
                 raise RuntimeError(f'{family} 啟動失敗')
+            print(f'{family} {attempt} launched at {time.monotonic() - begin:.0f}s', flush=True)
             ready = wait_ready(data, process.group(1))
             if ready:
                 time.sleep(2)  # let the entrance transition finish
