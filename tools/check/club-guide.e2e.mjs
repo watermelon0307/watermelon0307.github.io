@@ -7,6 +7,7 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['TURN_SPEED','turn-speed','v1673'],
   ['STATION_MEET','station-meet','v1672'],
   ['FLOW_TIMING','flow-timing','v1670'],
   ['SAVED_MEMORY','saved-memory','v1667'],
