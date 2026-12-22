@@ -1737,7 +1737,9 @@
         var c = (Array.isArray(cs) ? cs : []).filter(function (x) { return x && x.owner === g.owner && x.key === g.key; })[0];
         if(S.chat!==C)return;
         if(C.info.kind==='group'){
-          tip.textContent = plain + (c ? '已開啟離線代答。邀請人不在時，官方模型會用群內角色設定回覆。' : '未開啟離線代答。');
+          tip.textContent = plain + (c
+            ? '已開啟離線代答。邀請人不在時，由餘溫官方模型照 TA 的角色設定代 TA 說話。只有你或你帶來的角色叫到 TA 並觸發代答，才會扣你自己的對話額度。其他群友叫到 TA，不會扣你的額度。'
+            : '未開啟離線代答。');
           return;
         }
         tip.textContent = !c ? plain : '叫「' + g.name + '」的名字（或引用 TA 說的話）TA 就會回' + (c.every && C.info.kind === 'direct' ? '；這裡是一對一聊天，你說的每句 TA 都會回' : '') + '。' +

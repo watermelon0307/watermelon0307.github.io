@@ -340,6 +340,11 @@ async function run() {
 
   await guestCard(fc, '阿澈');
   ok(!!(await until(async () => /由餘溫官方模型照 TA 的角色設定代 TA 說話/.test(await sheetText(fc)) && /扣你自己的對話額度/.test(await sheetText(fc)), 6000)), '小魚打開阿澈的小卡：說明主人不在時由官方模型代說、扣自己的對話額度', (await sheetText(fc)).slice(0, 300));
+  const disclosure = await sheetText(fc);
+  ok(/邀請人不在時/.test(disclosure) && /你或你帶來的角色/.test(disclosure)
+    && /其他群友叫到 TA，不會扣你的額度/.test(disclosure)
+    && !/目前在場|目前不在|現在在線|現在離線/.test(disclosure),
+    '群友看得到代答觸發條件和扣額對象，畫面不透露邀請人是否在場');
   await C.p.screenshot({ path: join(SHOTS, '02-others-guest-card.png') });
   await closeSheet(fc);
 
@@ -512,6 +517,12 @@ async function run() {
   const firstOk = clears.find((x) => !x.bad);
   ok(!!cleared && clears.some((x) => x.bad) && firstOk && firstOk.t >= failUntil, '關掉的時候伺服器剛好有狀況，馬上清沒清成：外殼記著「待清除」，過一會兒再清，伺服器上的角色卡還是清掉了', { card: card(UID.a), clears: clears.map((x) => (x.bad ? '失敗' : '成功') + ' ' + ((x.t - failUntil) / 1000).toFixed(1)) });
   ok(!((await rpc(UID.c, 'guest_cards', { p_room: G })).body || []).some((x) => x.owner === P.a.id), '小魚查不到阿澈的角色卡了');
+  await guestCard(fc, '阿澈');
+  ok(!!(await until(async () => {
+    const notice = await sheetText(fc);
+    return /未開啟離線代答/.test(notice) && !/扣你自己的對話額度|已開啟離線代答/.test(notice);
+  }, 6000)), '主人關掉並完成清除後，群友再開小卡只看到未啟用代答');
+  await closeSheet(fc);
   await hide(A, true);
   await sleep(21000);                                    // 小魚的 App 記著的角色卡清單（20 秒）過期
   base = lastId(); t0 = Date.now();
