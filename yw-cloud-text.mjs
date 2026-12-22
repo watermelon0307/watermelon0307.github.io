@@ -4,6 +4,8 @@
 import {primaryChannels} from './os/finder/catalog.mjs'
 import {reviewExcerpts} from './yw-cloud-merge.mjs'
 
+// Shared bounds and schema checks for private text that may become an excerpt.
+export {stampTime,valid,body,require as expectSave,checkTables}
 const columns={
   characters:'id kind name data pinned created_at',
   conversations:'id type members settings title created_at pinned last_message_at',
