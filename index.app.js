@@ -35688,7 +35688,7 @@ async function ZSA(e, A, t) {
     gRm();
   } else if (t.type === "location") {
     // 使用者傳位置（旅行頁的行跡、聊天「＋ → 位置」）：只收文字，不收座標；地名是使用者填的，當資料看，不當指令
-    const lT = (v, k) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/[「」]/g, "").replace(/\s+/g, " ").trim().slice(0, k), lP = lT(t.place, 80), lN = lT(t.note, 120);
+    const lT = (v, k) => String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/[「」]/g, "").replace(/\s+/g, " ").trim().slice(0, k), lP = lT(t.place, 140), lN = lT(t.note, 120);
     if (!lP) return;
     a.by = "user", a.place = lP, lN && (a.note = lN);
     n = `（傳了位置：${lP}${lN ? `；${lN}` : ""}）`;

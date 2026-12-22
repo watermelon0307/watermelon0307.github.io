@@ -18,6 +18,7 @@ function renderRail() {
   set(rail,h`<button class="wk-round" data-a="search" aria-label="搜尋城市">${ic('search')}</button><button class="wk-round" data-a="style" aria-label="地圖樣式">${ic('brush')}</button>
     <button class="wk-round" data-a="in" aria-label="放大">${ic('plus')}</button><button class="wk-round" data-a="out" aria-label="縮小">${ic('minus')}</button>
     ${map?.isFlat&&map.hasGlobe?h`<button class="wk-round" data-a="globe" aria-label="回到地球儀">${ic('globe')}</button>`:''}`);
+  fit();
 }
 const at=(a,b)=>a.zh===b.zh||Math.abs(a.lat-b.lat)<.06&&Math.abs(a.lng-b.lng)<.06;
 function pins() {
@@ -55,7 +56,8 @@ export function renderDock() {
 function fit() {   // 底下的卡片蓋住多少，地球就往上讓多少
   if (!map) return;
   const b=stage.getBoundingClientRect(),d=dock.getBoundingClientRect(),t=$('.tv-tabs').getBoundingClientRect(),pad=wide()?[24,24,24,24]:[Math.max(0,t.bottom-b.top),8,Math.max(20,b.bottom-d.top+4),8];
-  if (String(map.pad)!==String(pad)) {map.pad=pad;map.dirty();}
+  const r=rail.getBoundingClientRect(),block=r.width?[r.left-b.left-4,r.top-b.top-4,r.right-b.left+30,r.bottom-b.top+4]:null;
+  if (String(map.pad)!==String(pad)||String(map.block)!==String(block)) {map.pad=pad;map.block=block;map.dirty();}
 }
 function pick(p,fly=true) {
   S.city=p?{zh:p.zh,en:p.en||'',iso:p.iso||'',lat:p.lat,lng:p.lng}:null;

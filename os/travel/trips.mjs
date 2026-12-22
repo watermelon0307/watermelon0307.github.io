@@ -19,11 +19,12 @@ const strip=(t,i0=0,big=false)=>h`<div class="tv-strip${big?' big':''}" data-str
   ${s.photo?h`<span class="tv-ai">${s.photo.ai?'AI 生成':s.photo.w3d?'平行漫遊':'你的照片'}</span>`:''}</figure>`)}</div>
   ${t.stops.length>1?h`<div class="tv-dots" aria-hidden="true">${t.stops.map((_,i)=>h`<i class="${i===i0?'on':''}"></i>`)}</div>`:''}</div>`;
 const drawn=new WeakSet();
-const watch=new IntersectionObserver(es=>es.forEach(e=>{if (e.isIntersecting) {watch.unobserve(e.target);paint(e.target);}}),{rootMargin:'240px'});
+// 看得到才畫，滑遠了就把畫布還回去：遊記一多，iPhone 的畫布記憶體會不夠
+const watch=new IntersectionObserver(es=>es.forEach(e=>{const c=e.target;if (e.isIntersecting) paint(c);else if (drawn.has(c)&&c.isConnected) {drawn.delete(c);c.width=c.height=0;}}),{rootMargin:'480px'});
 async function paint(c) {
   const [id,i]=c.dataset.scene.split(':'),t=store.trip(id),s=t?.stops[+i];
   if (!s||drawn.has(c)) return;
-  drawn.add(c);
+  drawn.add(c);c.width=720;c.height=540;
   const g=c.getContext('2d');
   if (s.photo) {
     const u=await photo(s.photo.id),img=u&&await pic(u);
@@ -58,7 +59,7 @@ export function renderLog() {
   const show=ids.filter(id=>!S.who||id===S.who);
   set(log,h`${ids.length>1?h`<div class="tv-chips" role="group" aria-label="看誰的遊記"><button class="${S.who?'':'on'}" aria-pressed="${!S.who}" data-a="who" data-id="">全部</button>${ids.map(id=>h`<button class="${S.who===id?'on':''}" aria-pressed="${S.who===id}" data-a="who" data-id="${id}">${face(id,26,all.find(t=>t.cid===id).name)}${char(id)?.name||all.find(t=>t.cid===id).name}</button>`)}</div>`:''}
     ${show.map(id=>{const l=all.filter(t=>t.cid===id),n=nameOf(l[0]),c=new Set(l.filter(t=>t.status==='done').map(t=>t.city.zh)).size;
-      return h`<section class="tv-group" aria-label="${n}的遊記"><header>${face(id,44,n)}<div><h2>${n}</h2><p>${l.length} 篇 · 去過 ${c} 座城市${char(id)?'':' · 這位角色已經不在了'}</p></div></header><div class="tv-grid">${l.map(cardOf)}</div></section>`;})}
+      return h`<section class="tv-group" aria-label="${n}的遊記"><header>${face(id,44,n)}<div><h2>${n}</h2><p>${l.length} 篇${c?' · 去過 '+c+' 座城市':' · 還在路上'}${char(id)?'':' · 這位角色已經不在了'}</p></div></header><div class="tv-grid">${l.map(cardOf)}</div></section>`;})}
     <p class="tv-foot">遊記由 AI 以 TA 的口吻寫成，不是真的發生過。史實與店家請另外查證。</p>`);
   hydrate(log);
 }
@@ -204,11 +205,12 @@ export async function pageAction(a,el) {
 
 // ---- 出發 ----
 let D=null;
+const goers=()=>(S.chars||[]).filter(c=>!c.blocked);
 const eraOf=y=>y<=-1200?'上古':y<=-221?'先秦前後':y<=220?'秦漢與羅馬前後':y<=600?'中古早期':y<=1000?'唐與中古盛期':y<=1300?'宋元與中世紀':y<=1600?'明與文藝復興':y<=1840?'清與啟蒙時代':y<=1911?'蒸汽時代':y<=1949?'二十世紀前半':'現代';
 export async function openDepart(city) {
-  if (!S.chars?.length) return toast(S.charErr||'還沒有角色。先去認識一位，再一起出門。');
-  const last=store.trips()[0];
-  D={cid:S.who&&char(S.who)?S.who:last&&char(last.cid)?last.cid:S.chars[0].id,city:city||null,era:'now',year:1900,together:false,wish:'',photos:!!store.setting('photos'),route:null,find:false,q:''};
+  if (!goers().length) return toast(S.charErr||(S.chars?.length?'角色都在黑名單裡，解除拉黑後才能一起出門。':S.chars?'還沒有角色。先去認識一位，再一起出門。':'角色名單還在讀，再按一次。'));
+  const last=store.trips()[0],able=id=>goers().some(c=>c.id===id);
+  D={cid:able(S.who)?S.who:able(last?.cid)?last.cid:goers()[0].id,city:city||null,era:'now',year:1900,together:false,wish:'',photos:!!store.setting('photos'),route:null,find:false,q:''};
   openSheet(departBody(),{label:'出發',wide:true,close:()=>{D=null;}});
   look();
 }
@@ -226,7 +228,7 @@ const footer=()=>{const r=D.route,n=char(D.cid)?.name;
   <button class="wk-btn tv-wide" type="submit" ${!r||r.mode==='demo'||r.mode==='err'?'disabled':''}>${D.together?'和'+sp(n)+'一起出發':'讓'+sp(n)+'出發'}</button>`;};
 const foot=()=>{const f=$('#tv-dfoot');if (f) set(f,footer());};
 const departBody=()=>h`<form data-form="depart"><h2 class="tv-h2">出發</h2>
-  <div class="tv-people" role="radiogroup" aria-label="誰去">${S.chars.map(c=>h`<button type="button" role="radio" aria-checked="${c.id===D.cid}" data-a="d-who" data-id="${c.id}">${face(c.id,54)}<span>${c.name}</span></button>`)}</div>
+  <div class="tv-people" role="radiogroup" aria-label="誰去">${goers().map(c=>h`<button type="button" role="radio" aria-checked="${c.id===D.cid}" data-a="d-who" data-id="${c.id}">${face(c.id,54)}<span>${c.name}</span></button>`)}</div>
   <h3 class="tv-h3">去哪裡</h3>
   ${D.find?h`<input class="wk-input tv-wide" id="tv-dq" type="search" autocomplete="off" placeholder="城市名，中文或英文" value="${D.q}" aria-label="搜尋城市"><div class="tv-list" id="tv-dlist"></div>`:
   h`<div class="tv-opts" role="radiogroup" aria-label="去哪裡"><button type="button" role="radio" aria-checked="${!D.city}" data-a="d-any">TA 自己挑</button><button type="button" role="radio" aria-checked="${!!D.city}" data-a="d-find">${D.city?h`${D.city.zh}<small>換一座</small>`:'指定城市'}</button></div>`}
@@ -265,7 +267,7 @@ function bindYear() {
   const upd=(y,from)=>{D.year=y===0?1:y;if (from!=='i') i.value=Math.abs(D.year);if (from!=='r') r.value=D.year;$('.tv-bc').textContent=D.year<0?'公元前':'公元';$('.tv-bc').setAttribute('aria-pressed',D.year<0);$('#tv-era').textContent=eraOf(D.year);r.setAttribute('aria-valuetext',ai.yearText(D.year));};
   r.oninput=()=>upd(+r.value,'r');
   i.oninput=()=>{const n=+i.value.replace(/\D/g,'');if (n) {const y=D.year<0?-n:n;if (ai.okYear(y)) upd(y,'i');}};
-  i.onblur=()=>upd(D.year);
+  i.onblur=()=>{const n=+i.value.replace(/\D/g,'');if (n&&ai.okYear(D.year<0?-n:n)) upd(D.year);};   // 打錯的年份留著，出發時會說；不要偷偷換成別的年份
 }
 export function submitDepart() {
   keep();

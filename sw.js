@@ -529,7 +529,7 @@ const STARTUP_COPIES = [
   ["os/badge.js",7236,"a4de7078e15a8a14d75f86e1288b7e417f407ea0768b4faa816275bbfa53b05c"],
   ["os/bond.js",39551,"4ca740c7772d038d60052155763bfe7e0466a94bf9cb039576c047c771b1e6e7"],
   ["os/char-alts.js",33241,"2fa9a57c4c9e7e72a2f6923abd0fd48c08422da54c5a546120f20a11731821d9"],
-  ["os/char-gone.js",10589,"e241e3c17f28eeac560f9e26fcdeedd528fc2905b85f3dc971db88021f3ce7ce"],
+  ["os/char-gone.js",10966,"7faf0ef3e5468ee1482b22ee50c4b6df7b3df5651a092a927246f9752e712f62"],
   ["os/chat-vfx.js",11957,"73703900b391ccf3e9dc27e3bae5f7098c391fbd730cb8e66c5e8fd71487ed15"],
   ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],
   ["os/chat-visit.js",10588,"45ee16580d182ab94cfdbfb08df94cf1fbf04a0fb54b9ffc04aa659ff9818bd9"],

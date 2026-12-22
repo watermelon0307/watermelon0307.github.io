@@ -18,7 +18,7 @@ await withTravel(async({page,nav})=>{
   // 示範模式：說清楚沒有接 AI，不拿內建句子當遊記
   await page.waitForTimeout(400);await f.click('[data-a=depart]');await f.waitForFunction(()=>/AI/.test(document.querySelector('#tv-dfoot')?.textContent||''));await page.waitForTimeout(500);
   assert.equal(await f.locator('#tv-dfoot .wk-btn[type=submit]').isDisabled(),true);assert.deepEqual(await small(f),[]);await shot(page,'demo');
-  await page.keyboard.press('Escape');await f.click('#tab-log');await shot(page,'empty');await f.click('#tab-steps');await shot(page,'steps-empty');assert.deepEqual(await small(f),[]);
+  await page.keyboard.press('Escape');await f.click('#tab-log');await shot(page,'empty');await f.click('#tab-steps');await shot(page,'steps-empty');await page.waitForTimeout(500);assert.deepEqual(await small(f),[]);
 },{size:[320,640],ai:false});
 await withTravel(async({page,nav})=>{
   const f=await nav();await page.waitForTimeout(1500);

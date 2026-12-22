@@ -4,12 +4,14 @@ import {style,paintGlobe,flatPaths,paintFlat} from './styles.mjs';
 import {Globe} from './globe.mjs';
 
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),ease=t=>1-(1-t)**3;
+const pale=c=>{const n=parseInt(String(c).slice(1,7),16);return (n>>16)*.3+(n>>8&255)*.59+(n&255)*.11>165;};   // 淺色圖釘上的數字要用深色
 export class MapStage {
   constructor(el,{places=[],onTap=()=>{},onMode=()=>{},reduced=()=>false,lite=false}={}) {
     this.el=el;this.places=places;this.onTap=onTap;this.onMode=onMode;this.reduced=reduced;this.lite=lite;
     [this.cg,this.cf,this.co]=['tv-gl','tv-flat','tv-over'].map(c=>{const n=document.createElement('canvas');n.className=c;n.setAttribute('aria-hidden','true');el.append(n);return n;});
     this.f=this.cf.getContext('2d');this.o=this.co.getContext('2d');
-    this.lat=26;this.lng=112;this.z=1;this.v=[0,0];this.pins=[];this.route=null;this.pick=null;this.pad=[0,0,0,0];
+    this.lat=26;this.lng=112;this.z=1;this.v=[0,0];this.pins=[];this.route=null;this.pick=null;this.pad=[0,0,0,0];this.block=null;   // block＝被右邊那排按鈕蓋住的範圍，城市名不放進去
+   
     this.styleId='porcelain';this.night=false;this.s=style(this.styleId,false);
     try {this.globe=new Globe(this.cg);} catch {this.globe=null;this.cg.remove();}
     if (!this.globe) this.z=1;
@@ -145,7 +147,7 @@ export class MapStage {
     g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,this.w,this.h);
     g.lineJoin='round';g.textBaseline='middle';
     this.hits=[];
-    const boxes=[],free=(x,y,w,h)=>{const b=[x,y,x+w,y+h];if (boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1])) return false;boxes.push(b);return true;};
+    const boxes=this.block?[this.block]:[],free=(x,y,w,h)=>{const b=[x,y,x+w,y+h];if (boxes.some(o=>o[0]<b[2]&&o[2]>b[0]&&o[1]<b[3]&&o[3]>b[1])) return false;boxes.push(b);return true;};
     const text=(str,x,y,font,color,alpha=1)=>{g.font=font;g.globalAlpha=alpha;g.lineWidth=3.4;g.strokeStyle=s.halo;g.strokeText(str,x,y);g.fillStyle=color;g.fillText(str,x,y);g.globalAlpha=1;};
     const serif='"Songti TC","Noto Serif TC","Source Han Serif TC",serif',sans='-apple-system,"PingFang TC","Noto Sans TC",sans-serif';
     // 路線
@@ -187,7 +189,7 @@ export class MapStage {
       else {
         g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-3,-7,-10,-10,-10,-18);g.arc(0,-18,10,Math.PI,0);g.bezierCurveTo(10,-10,3,-7,0,0);
         g.fillStyle=col;g.fill();g.strokeStyle='#fff';g.lineWidth=1.6;g.stroke();
-        g.fillStyle='#fff';g.font='600 11px '+sans;g.textAlign='center';g.fillText(p.n>1?String(p.n):(p.mark||''),0,-17.5);
+        g.fillStyle=pale(col)?'#1b2430':'#fff';g.font='600 11px '+sans;g.textAlign='center';g.fillText(p.n>1?String(p.n):(p.mark||''),0,-17.5);
         if (!p.mark&&!(p.n>1)) {g.beginPath();g.arc(0,-18,3.4,0,7);g.fill();}
       }
       g.restore();
@@ -250,7 +252,10 @@ export class MapStage {
       if (m) this.move(...m);else if (e.key==='+'||e.key==='=') this.glide(1.5);else if (e.key==='-') this.glide(1/1.5);else return;
       e.preventDefault();
     });
-    this.cg.addEventListener('webglcontextlost',e=>{e.preventDefault();});
+    this.cg.addEventListener('webglcontextlost',e=>{   // 系統收走了繪圖資源：等它還回來，等不到就改用平面圖
+      e.preventDefault();clearTimeout(this.lostT);
+      this.lostT=setTimeout(()=>{if (this.dead||!this.globe?.lost||document.hidden) return;this.globe=null;this.cg.remove();this.z=Math.max(this.z,this.zmin());this.wasFlat=null;this.dirty();},5000);
+    });
     this.cg.addEventListener('webglcontextrestored',()=>{try {this.globe.setup();this.repaint();} catch {this.globe=null;this.cg.remove();this.dirty();}});
   }
   /** 按鈕或點兩下：平順地放大縮小 */
@@ -260,7 +265,7 @@ export class MapStage {
     this.fx={t0:performance.now(),ms:320,step:t=>{const e=ease(t)*total;const raf=this.raf;this.raf=1;this.zoom(Math.exp(e-done),...(at||[]));this.raf=raf;done=e;}};
     this.dirty();
   }
-  destroy() {this.dead=true;cancelAnimationFrame(this.raf);this.ro.disconnect();this.globe?.dispose();}
+  destroy() {this.dead=true;clearTimeout(this.lostT);cancelAnimationFrame(this.raf);this.ro.disconnect();this.globe?.dispose();}
 }
 // 地球儀最遠的時候也標出來的幾個城市，讓人認得方向
 const BIG=new Set(['Tokyo','Beijing','Paris','London','New York','Cairo','Moscow','Sydney','São Paulo','Mumbai','Los Angeles','Cape Town','Reykjavik','Istanbul','Nairobi','Buenos Aires','Singapore']);

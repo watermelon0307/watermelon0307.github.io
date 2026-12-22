@@ -7,6 +7,8 @@ const listeners=new Set();
 export const onTrip=fn=>{listeners.add(fn);};
 const tell=id=>listeners.forEach(f=>f(id));
 export const busy=id=>S.busy.get(id)||'';
+// 還在寫或還在拍的時候離開這一頁，請外殼先別收掉這個畫面；不然已經送出去的 AI 用量會白花
+if (typeof window!=='undefined') window.__wosKeep=()=>S.busy.size>0||S.shot.size>0;
 const mark=(id,what)=>{what?S.busy.set(id,what):S.busy.delete(id);tell(id);};
 
 /** 這位 TA 現在會用哪個 AI。不叫模型、不計費 */
@@ -41,8 +43,9 @@ export async function advance(id) {
     const r0=await route(t.cid);
     if (r0.mode==='demo') throw demo();
     const who=await person(t.cid);
+    if (who.data?.blocked) throw Object.assign(Error('你已經把 TA 拉黑了，解除拉黑後才能一起旅行。'),{why:'blocked',again:false});
     if (!t.stops.length) {
-      const been=store.trips().filter(x=>x.cid===t.cid&&x.city.zh&&x.id!==id).map(x=>x.city.zh);
+      const been=store.trips().filter(x=>x.cid===t.cid&&x.city.zh&&x.id!==id&&!x.copied).map(x=>x.city.zh);
       const r=await call(t.cid,ai.planAsk({who,together:t.mode==='together',userName:S.user.name,year:t.year,city:t.want,wish:t.wish,been:[...new Set(been)]}));
       const p=ai.readPlan(r.text,{list:S.places,city:t.want,year:t.year});
       t=store.patch(id,x=>{Object.assign(x,{city:p.city,order:p.order,stops:p.stops,model:r.model});if (x.year!=null) {x.sure=p.sure;x.unsure=p.unsure;x.old=p.old;}});
@@ -101,7 +104,7 @@ const WEEK=7*864e5;
 export function dueToLeave(now=Date.now()) {
   const auto=store.setting('auto')||{},all=store.trips();
   if (all.some(t=>t.status!=='done')) return null;
-  return (S.chars||[]).filter(c=>auto[c.id]).map(c=>({c,last:Math.max(0,+auto[c.id]||0,...all.filter(t=>t.cid===c.id&&!t.copied).map(t=>t.at))})).filter(x=>now-x.last>=WEEK).sort((a,b)=>a.last-b.last)[0]?.c||null;
+  return (S.chars||[]).filter(c=>auto[c.id]&&!c.blocked).map(c=>({c,last:Math.max(0,+auto[c.id]||0,...all.filter(t=>t.cid===c.id&&!t.copied).map(t=>t.at))})).filter(x=>now-x.last>=WEEK).sort((a,b)=>a.last-b.last)[0]?.c||null;
 }
 
 // ---- 讓 TA 記得 ----

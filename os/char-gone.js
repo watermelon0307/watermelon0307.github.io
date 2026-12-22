@@ -143,6 +143,11 @@
           keys.push('warmth.chat.wallimg.' + slot);
       }
     } catch (e) { /* keep ambiguous keys */ }
+    // 行跡（os/travel-steps.js）：給過 TA 看的那幾行地點跟著拿掉，行跡本身是使用者的，不動
+    try {
+      var steps = lsGet('warmth.local.travel.share', null);
+      if (steps && steps.by && Object.prototype.hasOwnProperty.call(steps.by, id)) { delete steps.by[id]; lsSet('warmth.local.travel.share', steps); }
+    } catch (e) { /* 略過 */ }
     keys.forEach(function (key) { try { localStorage.removeItem(key); } catch (e) { /* 略過 */ } });
   }
 

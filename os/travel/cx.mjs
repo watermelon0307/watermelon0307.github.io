@@ -8,7 +8,13 @@ export const S={tab:'map',chars:null,charErr:'',places:[],city:null,user:{name:'
 export const night=()=>document.documentElement.classList.contains('wk-night');
 export const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const lite=(navigator.deviceMemory&&navigator.deviceMemory<=4)||navigator.connection?.saveData===true;
-export const toast=m=>W.toast(m,3200);
+/** 面板開著時，頁面的提示會被面板蓋住：改放在面板裡 */
+export function toast(m) {
+  if (!sheet.open) return W.toast(m,3200);
+  let n=$('.tv-tip',sheet);
+  if (!n) {n=document.createElement('div');n.className='tv-tip';n.setAttribute('role','status');n.append(document.createElement('span'));sheet.prepend(n);}
+  n.firstChild.textContent=m;clearTimeout(n.t);n.t=setTimeout(()=>n.remove(),3200);
+}
 const P={
   back:'M14.5 5.5L8 12l6.5 6.5',more:'M5.5 12h.01M12 12h.01M18.5 12h.01',x:'M6.5 6.5l11 11M17.5 6.5l-11 11',plus:'M12 5.5v13M5.5 12h13',minus:'M5.5 12h13',
   globe:'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.7 12h16.6M12 3.5c2.6 2.4 3.6 5.2 3.6 8.5S14.6 18.1 12 20.5C9.4 18.1 8.4 15.3 8.4 12S9.4 5.9 12 3.500z',
@@ -27,7 +33,7 @@ export async function loadChars() {
   if (!W.live) {S.chars=[];S.charErr='要從餘溫主畫面打開，才看得到你的角色。';return;}
   try {
     const l=await W.api('/api/characters');
-    S.chars=(Array.isArray(l)?l:l?.characters||[]).filter(c=>c?.id&&c.name&&c.kind!=='npc').map(c=>({id:String(c.id),name:String(c.name),avatar:String(c.avatar||c.data?.avatar||'')}));
+    S.chars=(Array.isArray(l)?l:l?.characters||[]).filter(c=>c?.id&&c.name&&c.kind!=='npc').map(c=>({id:String(c.id),name:String(c.name),avatar:String(c.avatar||c.data?.avatar||''),blocked:!!c.data?.blocked}));
     S.charErr='';
   } catch {S.chars=S.chars||[];S.charErr='角色名單沒有載到，等一下再試。';}
   W.api('/api/user').then(u=>{S.user={name:String(u?.nickname||u?.name||''),avatar:String(u?.avatar||'')};}).catch(()=>{});
@@ -79,7 +85,7 @@ export function openSheet(body,{label='',wide=false,close=null}={}) {
 export const redraw=body=>set($('.tv-sheet-in',sheet),body);
 export const sheetOpen=()=>sheet.open;
 export function closeSheet() {if (sheet.open) sheet.close();}
-sheet.addEventListener('close',()=>{const f=onClose;onClose=null;sheet.replaceChildren();f?.();});
+sheet.addEventListener('close',()=>{if (sheet.open) return;const f=onClose;onClose=null;sheet.replaceChildren();f?.();});
 sheet.addEventListener('click',e=>{if (e.target===sheet) sheet.close();});
 /** 要使用者確認的事（刪除之類） */
 export function ask({title,body,yes,no='取消',danger=true}) {

@@ -82,16 +82,21 @@ export function edit(id,fresh=false) {
 }
 const preview=b=>{const i=$('#tv-spi');if (!i||!b) return;i.src=URL.createObjectURL(b);i.hidden=false;};
 export async function submitStep(form) {
-  const s=find(E?.id);if (!s) return closeSheet();
+  if (!find(E?.id)) return closeSheet();
+  if (await keepStep(form)) {closeSheet();render();changed();}
+}
+/** 把表單裡打的字存進這一筆。拆開、併回、傳給 TA 之前也先存，剛打的字才不會不見 */
+async function keepStep(form,more={}) {
+  const s=find(E?.id);if (!s||!form) return null;
   const f=new FormData(form),v=k=>String(f.get(k)||'');
   try {
     let photo=E.gone?'':s.photo;
     if (E.blob) {photo='i'+Date.now().toString(36);await photoPut(photo,E.blob);}
     const city=v('city');
-    Y.put({...s,city,iso:city===s.city?s.iso:'',area:v('area'),door:v('door'),note:v('note'),photo:photo||undefined});
+    const now=Y.put({...s,city,iso:city===s.city?s.iso:'',area:v('area'),door:v('door'),note:v('note'),photo:photo||undefined,...more});
     if (s.photo&&s.photo!==photo) photoDel(s.photo).catch(()=>{});
-    closeSheet();render();changed();
-  } catch {toast('空間不夠，沒有存進去。');}
+    return now;
+  } catch {toast('空間不夠，沒有存進去。');return null;}
 }
 function pickPhoto() {
   const f=document.createElement('input');f.type='file';f.accept='image/*';
@@ -107,7 +112,7 @@ function shareSheet(cid) {
   const s=openSheet(h`<h2 class="tv-h2">要讓${zh(c.name)}知道多細？</h2><div class="tv-lv" role="radiogroup" aria-label="精細度">
     ${[['','不給',''],...Y.LV.map(k=>[k,Y.LVN[k],hint[k]])].map(([k,n,d])=>h`<button type="button" role="radio" aria-checked="${k===cur}" data-lv="${k}" ${k&&k!=='city'&&!lv[k]&&k!==cur?'disabled':''}><b>${n}</b>${d?h`<span>${k!=='city'&&!lv[k]?'最近的行跡沒填這一項':d}</span>`:h`<span>預設</span>`}</button>`)}</div>
     <div id="tv-prev" class="tv-well">${show(cur)}</div><p class="tv-small">改了馬上算數。${W.live?'':'要從餘溫主畫面打開才會用到。'}</p>`,{label:'給'+zh(c.name)+'看多少',close:render});
-  $('.tv-lv',s).onclick=e=>{const b=e.target.closest('[data-lv]');if (!b||b.disabled) return;Y.share(cid,b.dataset.lv);s.querySelectorAll('[data-lv]').forEach(x=>x.setAttribute('aria-checked',x===b));set($('#tv-prev'),show(b.dataset.lv));};
+  $('.tv-lv',s).onclick=e=>{const b=e.target.closest('[data-lv]');if (!b||b.disabled) return;try {Y.share(cid,b.dataset.lv);} catch {return toast('空間不夠，沒有改成功。現在還是照原本的設定給。');}s.querySelectorAll('[data-lv]').forEach(x=>x.setAttribute('aria-checked',x===b));set($('#tv-prev'),show(b.dataset.lv));};
 }
 // ---- 傳進聊天 ----
 export async function sendPlace(cid,place,note='') {
@@ -153,7 +158,7 @@ function importAll() {
       }
       Y.save(have.concat(add).sort((a,b)=>a.at-b.at));render();changed();
       toast(add.length?'匯入 '+add.length+' 筆，重複的跳過了':'這些都已經有了');
-    } catch {toast('檔案讀不了，沒有改動任何東西。');}
+    } catch (e) {toast(/quota/i.test(e?.name+e?.message)?'空間不夠，沒有匯入。原本的行跡沒有動。':'檔案讀不了，原本的行跡沒有動。');}
   };
   f.click();
 }
@@ -172,7 +177,8 @@ export async function action(a,b) {
   const s=find(E.id);if (!s) return;
   if (a==='s-photo') return pickPhoto();
   if (a==='s-nophoto') {E.gone=true;E.blob=null;$('#tv-spi').hidden=true;b.hidden=true;return;}
-  if (a==='s-cut'||a==='s-join') {Y.put({...s,cut:a==='s-cut'});closeSheet();open='';render();changed();return;}
-  if (a==='s-send') return sendSheet(s);
+  const form=b.closest('form');
+  if (a==='s-cut'||a==='s-join') {if (await keepStep(form,{cut:a==='s-cut'})) {closeSheet();open='';render();changed();}return;}
+  if (a==='s-send') {const now=await keepStep(form);if (now) {render();changed();sendSheet(now);}return;}
   if (a==='s-del') {if (await ask({title:'刪掉這一筆？',body:'位置、備註和照片都會刪掉。',yes:'刪掉'})) {if (s.photo) photoDel(s.photo).catch(()=>{});Y.remove(s.id);render();changed();}}
 }
