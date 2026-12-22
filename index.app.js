@@ -64761,7 +64761,8 @@ function ywMergeAccess() {
       copy=new _y.Database(bytes);
       copy.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON');
       if(copy.exec('PRAGMA quick_check(1)')[0]?.values?.[0]?.[0]!=='ok')throw new Error('invalid db');
-      return inspect({all(query) {
+      return inspect({all(query,...args) {
+        if(args.length)return new RIA({db:copy},query).all(...args);
         const result=copy.exec(query)[0];
         return result?result.values.map(r=>Object.fromEntries(result.columns.map((k,i)=>[k,r[i]]))):[];
       }});
@@ -64779,12 +64780,16 @@ function ywMergeAccess() {
     if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
     return open(await earlier(),rev,scope);
   }
-  async function open(bytes,rev,scope) {
-    const {compare}=await import('./yw-cloud-merge.mjs');
-    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+  function copyHost(){
     let library;
     const events=[];
-    const host={db,current,now,hash:s=>Lo.createHash("sha256").update(s).digest("hex"),
+    return {db,current,now,hash:s=>Lo.createHash("sha256").update(s).digest("hex"),
+      allow(text) {
+        try {
+          const filtered=ywPM()?.secrets(text);
+          return !!filtered && !filtered.hard && filtered.clean===text && !ywSens.test(text);
+        } catch {return false;}
+      },
       file(data) {
         library??=globalThis.YWFiles.open({db,current,now,changed:row=>events.push(row)});
         library.write(data);
@@ -64797,16 +64802,30 @@ function ywMergeAccess() {
         if(result.files||result.folders)e.bus.publish({type:'refresh',scope:'files:change'});
       }
     };
-    return readOnly(bytes,remote=>compare(host,remote,rev,scope));
+  }
+  async function open(bytes,rev,scope) {
+    const {compare}=await import('./yw-cloud-merge.mjs');
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    return readOnly(bytes,remote=>compare(copyHost(),remote,rev,scope));
+  }
+  async function fromMessages(head,earlier,rev) {
+    const {messageScope,compareMessages}=await import('./yw-cloud-text.mjs');
+    if(!ywPM()?.secrets)throw Object.assign(new Error('update required'),{code:'SAVE_OLD'});
+    const host=copyHost();
+    const eligible=readOnly(await head(),remote=>messageScope(host,remote));
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    return readOnly(await earlier(),remote=>compareMessages(host,remote,rev,eligible));
   }
   // Subscribe only while an older version is on screen. No document data
   // leaves the owner and a file put in Trash disappears before the next tap.
-  function watchHistory(changed) {
+  function watchHistory(changed,messages=false) {
     return e.bus.subscribe(event=>{
-      if(event.type==='refresh' && ['todos','core:privacy','files:change'].includes(event.scope))changed();
+      if(messages){
+        if(['refresh','message_update','messages_removed','conversation_update','character_update'].includes(event.type))changed();
+      }else if(event.type==='refresh' && ['todos','core:privacy','files:change'].includes(event.scope))changed();
     });
   }
-  return {key:db.raw.key,current,open,fromHistory,watchHistory};
+  return {key:db.raw.key,current,open,fromHistory,fromMessages,watchHistory};
 }
 function uKA() {
   window.__yuwenLocal = { mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
