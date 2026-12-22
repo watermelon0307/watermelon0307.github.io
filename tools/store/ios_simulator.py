@@ -67,6 +67,18 @@ def verify_installed(folder):
         raise ValueError('缺少入口網頁')
 
 
+def wait_ready(data, pid, timeout=100):
+    # Each launch has a different PID. A screenshot of a running process on
+    # the loading screen is not sufficient proof that the app can be used.
+    marker = data / 'tmp' / ('warmth-ready-' + pid)
+    limit = time.monotonic() + timeout
+    while time.monotonic() < limit:
+        if marker.is_file() and marker.read_bytes() == bytes([1]):
+            return True
+        time.sleep(1)
+    return False
+
+
 def exercise(family, runtime, identifier, app, output):
     print('Testing', family, runtime, identifier, flush=True)
     # Never use, erase, or shut down any of the developer's existing devices.
@@ -77,12 +89,16 @@ def exercise(family, runtime, identifier, app, output):
         simctl('install', udid, app, timeout=240)
         installed = Path(simctl('get_app_container', udid, APP_ID, 'app'))
         verify_installed(installed)
+        data = Path(simctl('get_app_container', udid, APP_ID, 'data'))
         for attempt in ('first', 'reopen'):
-            launched = simctl('launch', udid, APP_ID)
-            if not re.search(re.escape(APP_ID) + r':\s*[1-9]\d*', launched):
+            probe = '--warmth-check-gate' if attempt == 'first' else '--warmth-check-login'
+            launched = simctl('launch', udid, APP_ID, probe)
+            process = re.search(re.escape(APP_ID) + r':\s*([1-9]\d*)', launched)
+            if not process:
                 raise RuntimeError(f'{family} 啟動失敗')
-            # Allow the WebView to render, including a cold start on busy hosts.
-            time.sleep(16 if attempt == 'first' else 10)
+            ready = wait_ready(data, process.group(1))
+            if ready:
+                time.sleep(2)  # let the entrance transition finish
             screen = output / f'{family}-{attempt}.png'
             simctl('io', udid, 'screenshot', '--type=png', screen)
             with screen.open('rb') as raw:
@@ -90,7 +106,9 @@ def exercise(family, runtime, identifier, app, output):
                     raise ValueError('模擬器截圖無效')
             # Returns an error if the app has already crashed or exited.
             simctl('terminate', udid, APP_ID)
-            print(f'{family} {attempt} launch OK, review {screen.name}', flush=True)
+            if not ready:
+                raise RuntimeError(f'{family} {attempt} 未進入可操作的開場或登入介面，請檢查 {screen.name}')
+            print(f'{family} {attempt} ready, review {screen.name}', flush=True)
     finally:
         try:
             simctl('shutdown', udid, check=False)

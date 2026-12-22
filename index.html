@@ -80,7 +80,10 @@
   try {
     if (window.top !== window) return;
     var base = location.pathname.replace(/[^/]*$/, "") || "/";
-    window.YOWEN_GATE_URL = "/intro/?next=" + encodeURIComponent(base);
+    // Capacitor maps paths without an extension (including /intro/) to
+    // the root shell. Request the actual file so first launch reaches login.
+    var packaged = /^(capacitor|ionic):$/.test(location.protocol) || location.hostname === "localhost" || !!window.Capacitor;
+    window.YOWEN_GATE_URL = (packaged ? "/intro/index.html" : "/intro/") + "?next=" + encodeURIComponent(base);
     var ls = localStorage, ss = sessionStorage, q = location.search, d = document.documentElement;
     if (!ls.getItem("warmth.intro.v2")) {
       ls.removeItem("warmth.intro.seen");

@@ -49,6 +49,32 @@ class SimulatorChecks(unittest.TestCase):
             smoke.exercise('iPad', RUNTIME, MODEL+'iPad', Path('App.app'), Path('Test'))
         self.assertEqual(run.call_count, 1)
 
+    def test_only_current_launch_can_signal_ready(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder/'tmp').mkdir()
+            (folder/'tmp/warmth-ready-10').write_bytes(bytes([1]))
+            self.assertTrue(smoke.wait_ready(folder, '10'))
+            with patch.object(smoke.time, 'monotonic', side_effect=[0, 1, 2]), patch.object(smoke.time, 'sleep'):
+                self.assertFalse(smoke.wait_ready(folder, '11', timeout=2))
+
+    def test_loading_screen_fails_even_with_running_process(self):
+        def run(cmd, *args, **options):
+            if cmd == 'create':
+                return ID
+            if cmd == 'get_app_container':
+                return 'fixture'
+            if cmd == 'launch':
+                return smoke.APP_ID + ': 123'
+            if cmd == 'io':
+                args[-1].write_bytes(b'\x89PNG\r\n\x1a\n')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(smoke, 'simctl', side_effect=run), \
+                patch.object(smoke, 'verify_installed'), patch.object(smoke, 'wait_ready', return_value=False) as ready:
+            with self.assertRaisesRegex(RuntimeError, '未進入可操作'):
+                smoke.exercise('iPhone', RUNTIME, MODEL+'iPhone-17', Path('Fixture.app'), Path(tmp))
+            ready.assert_called_once_with(Path('fixture'), '123')
+            self.assertTrue((Path(tmp)/'iPhone-first.png').is_file())
+
     def test_wrong_platform_or_build(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder=Path(tmp)

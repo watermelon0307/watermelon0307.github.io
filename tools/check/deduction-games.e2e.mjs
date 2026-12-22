@@ -63,10 +63,16 @@ async function eternal(){
   const held=(await saved(enLive)).turn;
   assert.deepEqual(held.sel,[1]);
   await p.waitForTimeout(450);
-  await visibility(true);
+  // Compare the actual deadline with the instant of the resume event in
+  // the same page. Playwright IPC can itself take longer than the pause.
+  const resumed=await p.evaluate(()=>{
+    const before=Date.now();
+    window.dispatchEvent(new Event('wos:uncover'));
+    return {before,after:Date.now(),end:EternalNight.state().run.turnEnd};
+  });
   assert.deepEqual(await team(),[1]);
-  const restored=await p.evaluate(()=>EternalNight.state().run.turnEnd-Date.now());
-  assert.ok(restored>0&&restored<=held.left&&restored>held.left-450);
+  assert.ok(held.left>0 && resumed.end>=resumed.before+held.left && resumed.end<=resumed.after+held.left,
+    JSON.stringify({...resumed,remaining:held.left}));
   await click('[data-a=leave]'); await click('[data-a=keep]');
   await click('[data-a=resume]'); await wait('[data-a=unpick]');
   assert.deepEqual(await team(),[1]);

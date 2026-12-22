@@ -472,7 +472,10 @@
     var wipe = DEL.wipe;
     try { if (ID && ID.forgetAccount) ID.forgetAccount(); } catch (e) { /* 略過 */ }
     (wipe ? wipeDevice() : Promise.resolve()).then(function () {
-      setTimeout(function () { try { TOP.location.replace(new URL('../intro/', location.href).href); } catch (e) { location.href = '../intro/'; } }, 1600);
+      setTimeout(function () {
+        try { TOP.location.replace(TOP.YOWEN_GATE_URL || new URL('../intro/index.html', location.href).href); }
+        catch (e) { location.href = '../intro/index.html'; }
+      }, 1600);
     });
   }
 

@@ -63,7 +63,15 @@ async function open(platform,external) {
     if(u.pathname==='/auth/v1/user')return r.fulfill({json:user});
     return r.continue();
   });
-  await p.goto(base+'/intro/index.html?next=%2F',{waitUntil:'domcontentloaded'});
+  // Enter from the real shell. A directory URL would route back to the
+  // shell under Capacitor, even though an HTTP server can serve /intro/.
+  const gate=base+'/intro/index.html?next=%2F';
+  if(platform==='web')await p.goto(gate,{waitUntil:'domcontentloaded'});
+  else {
+    await p.goto(base+'/index.html',{waitUntil:'commit'});
+    await p.waitForURL(gate,{waitUntil:'domcontentloaded',timeout:30000});
+    assert.equal(new URL(p.url()).searchParams.get('next'),'/');
+  }
   await p.locator('#app[data-state="auth"] #emailInput').waitFor();
   await p.waitForFunction(()=>!!window.WARMTH_INTRO?.provider && !!window.__warmthAuthUI);
   await p.evaluate(()=>WARMTH_INTRO.provider.socialLogins());
