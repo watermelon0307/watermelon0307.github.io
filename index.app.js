@@ -26039,8 +26039,8 @@ function ywListenLogDo(A, d, E) {
   ywConvSet(A, cv.id, { listenNow: null, lastListen: { at: now, songs, minutes, chat }, listenHist: hist });
   const list = songs.slice(0, 5).map((x) => `《${x}》`).join("、") + (songs.length > 5 ? ` 等 ${songs.length} 首` : "");
   Et(A, { conversationId: cv.id, sender: "system", kind: "system", content: `🎧 你和${d.name}${wth ? `、${wth}` : ""}${where ? `在${where}` : ""}一起聽了${minutes ? ` ${minutes} 分鐘的` : ""}歌：${list}`, meta: { listenLog: true } });
-  // 只看不記／完全隔離：聊天室那一行照樣留，不寫進 TA 的記憶
-  if (!ywQuietOn(A, cv.id)) try { $s(A, d.id, { reviewed: null, kind: "event", content: `和對方${wth ? `（還有${wth}）` : ""}${where ? `在${where}` : "在「一起聽」裡"}一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 4 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
+  // 只看不記、完全隔離、小說模式：聊天室那一行照樣留，不寫進 TA 的記憶
+  if (!ywNoMemWhy(A, cv.id)) try { $s(A, d.id, { reviewed: null, kind: "event", content: `和對方${wth ? `（還有${wth}）` : ""}${where ? `在${where}` : "在「一起聽」裡"}一起聽了${list}${minutes ? `（${minutes} 分鐘）` : ""}${chat.length ? `，聊到：${chat.slice(-3).map((x) => `${x.k === "me" ? "對方" : "我"}說「${x.t.slice(0, 30)}」`).join("，")}` : ""}`, source: "listen", importance: 4 }); } catch (x) { /* 記憶關著或寫不進去：聊天室的紀錄還在 */ }
   return A.bus.publish({ type: "refresh", scope: "conversations" }), { ok: true };
 }
 function ywListenCtx(e, t) {
@@ -32309,7 +32309,7 @@ async function DAA(e, A) {
   const i = Math.max(1, Math.round((t.endedAt - (t.startedAt ?? t.endedAt)) / 1e3)), n = Rt(e, t.characterId);
   Et(e, { conversationId: n.id, sender: t.kind === "user" ? "user" : t.characterId, kind: "call", content: `通話 ${cv(i)}`, meta: { durationSec: i, transcript: t.transcript, callId: t.id } }), Wi(e, t.characterId, "call", `和你通了 ${cv(i)} 的電話`);
   const s = t.transcript.filter((a) => a.who === "user").map((a) => a.text);
-  if (s.length && !ywQuietOn(e, n.id) && globalThis.localStorage?.getItem("yw_call_memory") !== "off") {
+  if (s.length && !ywNoMemWhy(e, n.id) && globalThis.localStorage?.getItem("yw_call_memory") !== "off") {
     const a = ot(e.db);
     $s(e, t.characterId, { reviewed: null, content: `你們通了 ${cv(i)} 的電話。${a.nickname || "對方"}說了：「${s.join("」「").slice(0, 200)}」`, state: "通話已結束", importance: 2, source: "call" });
   }
@@ -38781,7 +38781,7 @@ async function skA(e, A, t, guard) {
   const notice = g ? "" : r ? `${n.name} 同意讓你看${yv[t]}` : `${n.name} 這次沒有答應讓你看${yv[t]}`;
   Et(e, { conversationId: B.id, sender: "system", kind: "system", content: `你問 ${n.name}：可以看你的${yv[t]}嗎？` }), g ? Et(e, { conversationId: B.id, sender: A, content: g }) : Et(e, { conversationId: B.id, sender: "system", kind: "system", content: notice });
   const c = `privacy_mem:${A}:${t}`, E = Ye(new Date(a));
-  return !ywQuietOn(e, B.id) && e.db.getSetting(c, "") !== E && (e.db.setSetting(c, E), $s(e, A, { reviewed: null, content: `對方問能不能看我的${yv[t]}，我${r ? "答應了" : "沒有答應"}`, state: "", importance: 2, kind: "event", source: "chat" })), { granted: r, reply: g ? ywNL.show(g) : "", notice, state: ac(e, A, t) };
+  return !ywNoMemWhy(e, B.id) && e.db.getSetting(c, "") !== E && (e.db.setSetting(c, E), $s(e, A, { reviewed: null, content: `對方問能不能看我的${yv[t]}，我${r ? "答應了" : "沒有答應"}`, state: "", importance: 2, kind: "event", source: "chat" })), { granted: r, reply: g ? ywNL.show(g) : "", notice, state: ac(e, A, t) };
 }
 const DiA = (e, A, t) => Math.min(t, Math.max(A, e)), nq = (e) => {
   const A = new Date(e);
@@ -47493,7 +47493,7 @@ ${y}` }], mock: { kind: "summary" } }), b = MRA(ms(S), n);
   }
   B || (B = [...(I.filter((y) => !/^（.*）$/.test(y.content.trim())).reduce((y, S) => S.content.length > y.length ? S.content : y, "") || I[I.length - 1].content).replace(/\s+/g, " ")].slice(0, n.lineMaxChars).join(""));
   const E = SRA(C, n), d = pi(t) && E !== 0 ? XE(e, A, "date", E, t.data.familyLock ? "一起出門，玩得很開心" : void 0).applied : 0, f = Ye(e.now());
-  return ywQuietOn(e, s.id) || $s(e, A, { kind: "milestone", content: `${t.data.familyLock ? `和對方一起去「${r}」：` : `和對方去「${r}」約會：`}${B}`, state: "", importance: C === "A" ? 5 : 4, source: "chat", card: { title: t.data.familyLock ? `在${r}的一天` : `在${r}的約會`, date: f, line: B, conversationId: s.id } }), Et(e, { conversationId: s.id, sender: "system", kind: "system", content: `「${r}」的${t.data.familyLock ? "出門" : "約會"}結束了・${C}`, meta: { date: { sceneId: i.state.sceneId, phase: "end", grade: C } } }), { grade: C, points: d, line: B, sceneName: r };
+  return ywNoMemWhy(e, s.id) || $s(e, A, { kind: "milestone", content: `${t.data.familyLock ? `和對方一起去「${r}」：` : `和對方去「${r}」約會：`}${B}`, state: "", importance: C === "A" ? 5 : 4, source: "chat", card: { title: t.data.familyLock ? `在${r}的一天` : `在${r}的約會`, date: f, line: B, conversationId: s.id } }), Et(e, { conversationId: s.id, sender: "system", kind: "system", content: `「${r}」的${t.data.familyLock ? "出門" : "約會"}結束了・${C}`, meta: { date: { sceneId: i.state.sceneId, phase: "end", grade: C } } }), { grade: C, points: d, line: B, sceneName: r };
 }
 function Yx(e, A = "romance") {
   return A === "bond" ? "" : e === 52 ? "吾愛" : e === 131.4 ? "一生一世" : e === 520 ? "我愛你" : e === 1314 ? "一生一世" : "";

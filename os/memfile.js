@@ -43,8 +43,12 @@
   let turn = 0;
   async function load() {
     const my = ++turn;
-    try { const d = await api('/api/memfile'); if (my !== turn || S.dead) return; S.d = d; S.err = ''; if (S.who && !charOf(S.who)) S.who = ''; }
-    catch (e) { if (my !== turn || S.dead) return; S.err = why(e); }
+    try {
+      const d = await api('/api/memfile'), sig = JSON.stringify(d); if (my !== turn || S.dead) return;
+      const same = S.sig === sig && S.view === 'file';
+      S.d = d; S.err = ''; S.sig = sig; if (S.who && !charOf(S.who)) S.who = '';
+      if (same) return;   // 內容沒變就不重畫：手指正按著的按鈕不會被換掉
+    } catch (e) { if (my !== turn || S.dead) return; S.err = why(e); S.sig = ''; }
     paint();
   }
   /* ───────── 畫面：檔案 ───────── */
