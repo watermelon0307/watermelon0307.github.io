@@ -302,7 +302,7 @@
 
     function openMenu(id, el) {
       var who = inst.state.who, m = msgById(who, id);
-      if (inst.__xops && inst.__xops.multiOn()) { inst.__xops.toggle(id); return; }   // 多選中：長按也只是勾選
+      if (inst.__xops && inst.__xops.multiOn()) { if (!inst.__xops.pickTo || !inst.__xops.pickTo(id)) inst.__xops.toggle(id); return; }   // 多選中長按另一則：從最後點的那一則一路選到它；沒有可以多選的就當作勾選
       if (m && m.from === 'sys' && m.err) { errMenu(who, m); return; }
       if (!m || m.from === 'sys') return;
       var sid = m.sid && /^m_/.test(String(m.sid)) ? m.sid : null, mine = m.from === 'me', txt = textOf(m), ch = chOf(who);
@@ -864,9 +864,9 @@
         inst.setState({});
         var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, callUser: d.speech?.callUser || '', compact: st.compactHistory === true ? 'on' : 'off', prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on', fit: d.speech && d.speech.fit === 'strict' ? 'strict' : 'std',
           // 連發、思路、選項卡、聯網搜索（chat-live.js；12/11）：存在對話的 settings，沒設定＝開／自動
-          burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
+          burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', typing: st.typing === 'whole' ? 'whole' : 'char', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
           voiceMessages: st.voiceMessages === false ? 'off' : 'inherit', vkeep: inst.__voiceKeep && !inst.__voiceKeep() ? 'off' : 'on',
-          os: st.os === false ? 'off' : 'on', quiet: st.noRecall === true ? 'iso' : st.quiet === true ? 'on' : 'off' };   // 內心獨白、記憶方式（chat-tidy.js、chat-channels.js）
+          os: st.os === false ? 'off' : 'on', ops: st.ops === false ? 'off' : 'on', quiet: st.noRecall === true ? 'iso' : st.quiet === true ? 'on' : 'off' };   // 內心獨白、記憶方式（chat-tidy.js、chat-channels.js）
         const original = {...draft};
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
@@ -885,6 +885,7 @@
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">長對話節錄<em>閒聊時保留最近十段，較早文字超過八千字才節錄長文首尾。原始紀錄不變。</em></div>' + chips('compact', [['off','完整'],['on','節錄']], draft.compact) +
             '<div class="xm-sec">連發<em>' + (draft.burst === 'manual' ? '你傳完幾則按「說完了」，TA 才一起回' : draft.burst === 'off' ? '你每傳一則 TA 就回一則' : 'TA 看你最後一句像不像說完了、還在不在打字，自動決定等多久再一起回') + '</em></div>' + chips('burst', [['auto', '自動判斷'], ['manual', '按「說完了」才回'], ['off', '每則都回']], draft.burst) +
+            '<div class="xm-sec">泡泡出現的方式<em>' + (draft.typing === 'whole' ? 'TA 的每一則一次整句出現' : 'TA 的字一個一個出來；語音、有中文對照的，和系統開了減少動態時整句出現') + '</em></div>' + chips('typing', [['char', '逐字'], ['whole', '整句']], draft.typing) +
             '<div class="xm-sec">思路<em>回覆上方折起來的「TA 心裡怎麼想、想起了什麼」</em></div>' + chips('think', [['on', '顯示'], ['off', '不要']], draft.think) +
             (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +
             '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
@@ -895,6 +896,7 @@
             (inst.__voiceSkin ? '<div class="xm-sec">語音條樣式<em>語音訊息那一條的樣子：皮膚、角色色系，或自己調</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="vskin">' + esc(inst.__voiceSkinName ? inst.__voiceSkinName(who) : '選樣式') + ' ›</button></div>' : '') +
             '<div class="xm-sec">選項卡<em>TA 有時會出題讓你選</em></div>' + chips('choices', [['on', '開'], ['off', '關']], draft.choices) +
             '<div class="xm-sec">聯網搜索<em>' + (draft.web === 'on' ? '問到新聞、事實時 TA 會上網查，卡片寫清楚引用了哪條' : 'TA 不會上網查資料') + '</em></div>' + chips('web', [['on', '開'], ['off', '關']], draft.web) +
+            '<div class="xm-sec">操作卡片<em>TA 查天氣、記事情、用工具時，在泡泡旁邊留一行，點開看做了什麼</em></div>' + chips('ops', [['on', '顯示'], ['off', '不顯示']], draft.ops) +
             '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', proItems(), draft.pro) +
             (proLocked() && draft.pro === 'more' ? '<p class="xm-nlnote">「常常」是會員功能：你現在是' + esc(proTier.name || '初見') + '，TA 實際每天最多主動找你 4 次；開通會員就照這個設定。</p>' : '') +
             // 人設貼合：標準＝回覆的小毛病（禁用詞、markdown、不該有的 emoji…）就地修；嚴格＝突然講英文、像客服、太長時再重寫一次（多用一次額度）
@@ -955,7 +957,7 @@
           if ((draft.fit === 'strict') !== (d.speech && d.speech.fit === 'strict')) cdata.speech = Object.assign({}, d.speech || {}, { fit: draft.fit === 'strict' ? 'strict' : undefined });
           if (draft.callUser.trim() !== (d.speech?.callUser || ''))
             cdata.speech = Object.assign({},d.speech,cdata.speech,{callUser:draft.callUser.trim()});
-          var settings = { mode: draft.mode, voiceMessages: draft.voiceMessages !== 'off', contextSize: draft.ctx, compactHistory: draft.compact === 'on', burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet !== 'off', noRecall: draft.quiet === 'iso' };
+          var settings = { mode: draft.mode, voiceMessages: draft.voiceMessages !== 'off', contextSize: draft.ctx, compactHistory: draft.compact === 'on', burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', typing: draft.typing, choices: draft.choices !== 'off', web: draft.web !== 'off', ops: draft.ops !== 'off', os: draft.os !== 'off', quiet: draft.quiet !== 'off', noRecall: draft.quiet === 'iso' };
           if (el.getAttribute('aria-busy')==='true') return;
           for (const key of Object.keys(settings)) {
             const input = ({contextSize:'ctx',compactHistory:'compact',noRecall:'quiet'})[key] || key;

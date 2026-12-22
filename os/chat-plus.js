@@ -799,6 +799,7 @@
     root.appendChild(stopBtn);
     stopBtn.addEventListener('click', function () {
       stopBtn.disabled = true;
+      inst.__finishReveal?.();   // 正在逐字露出的那一則直接補齊
       W.api('/api/generation/stop', { body: { conversationId: convOf(inst.state.who)?.id } }).then(function (r) {
         flash(r && r.stopped ? '已停止，這次回覆到這裡為止' : 'TA 已經回完了');
       }).catch(function () { flash('停不下來，請再試一次'); }).then(function () { stopBtn.disabled = false; });

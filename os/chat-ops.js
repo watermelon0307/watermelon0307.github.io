@@ -327,11 +327,15 @@
         if (c.m) toggle(String(c.m.id));
         showBar(c.shot);
         var list = document.getElementById('msglist');
-        if (list && window.MutationObserver) { mo = new MutationObserver(function () { requestAnimationFrame(paintSel); }); mo.observe(list, { childList: true, subtree: true }); }
+        if (list) { list.addEventListener('scroll', reach, { passive: true }); multi.list = list; }
+        if (list && window.MutationObserver) { mo = new MutationObserver(function () { requestAnimationFrame(paintSel); reach(); });   // 滑很快時那幾則還沒畫出來，畫好了要再算一次「選到這裡」
+        mo.observe(list, { childList: true, subtree: true }); }
         tut('multi_select');
       }
       function endMulti() {
+        if (multi && multi.list) multi.list.removeEventListener('scroll', reach);
         multi = null; root.classList.remove('xo-multi');
+        if (pill) { pill.remove(); pill = null; }
         root.querySelectorAll('.xo-sel').forEach(function (x) { x.classList.remove('xo-sel'); });
         if (mo) { mo.disconnect(); mo = null; }
         if (bar) { bar.remove(); bar = null; }
@@ -342,7 +346,63 @@
         var tm = X.msgById(multi.who, id); if (tm && tm.xk === 'seal') return;   // 封檔線（chat-tidy.js）不是訊息，不能勾
         var i = multi.sel.indexOf(id);
         if (i >= 0) multi.sel.splice(i, 1); else multi.sel.push(id);
-        paintSel(); paintBar();
+        multi.anchor = i < 0 ? id : multi.sel[multi.sel.length - 1] || null;   // 「選到這裡」從最後親手點的那一則算起；取消勾選就退回還勾著的那一則
+        paintSel(); paintBar(); reach();
+      }
+      function canPick(x) { return (x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled; }
+      // 從最後點的那一則，選到指定的那一則（中間的一起；順序照整串訊息，不看畫面上有沒有畫出來）
+      function rangeTo(id) {
+        var l = X.thread(multi.who), at = function (x) { return l.findIndex(function (m) { return String(m.id) === String(x); }); };
+        var i = at(multi.anchor), j = at(id);
+        return i < 0 || j < 0 ? [] : l.slice(Math.min(i, j), Math.max(i, j) + 1).filter(canPick);
+      }
+      function pickTo(id) {
+        if (!multi) return false;
+        var add = rangeTo(id).filter(function (x) { return multi.sel.indexOf(String(x.id)) < 0; });
+        if (!add.length) return false;
+        add.forEach(function (x) { multi.sel.push(String(x.id)); });
+        multi.anchor = String(id);
+        paintSel(); paintBar(); reach();
+        flash('多選了 ' + add.length + ' 則，一共 ' + multi.sel.length + ' 則');
+        return true;
+      }
+      // ---- 滑遠了浮出「選到這裡 · N 則」：往上滑貼在列表上緣、往下滑貼在下緣；點了從最後點的那一則選到畫面邊緣那一則 ----
+      var pill = null, reachT = 0, reachId = '';
+      function reach() {
+        if (reachT) return;
+        reachT = requestAnimationFrame(function () { reachT = 0; paintReach(); });
+      }
+      function paintReach() {
+        var list = document.getElementById('msglist'), found = null, up = false;
+        if (multi && multi.anchor && list && bar) {
+          var box = list.getBoundingClientRect(), foot = Math.min(box.bottom, bar.getBoundingClientRect().top), a = root.querySelector('[data-xmid="' + cssId(multi.anchor) + '"],[data-window-mid="' + cssId(multi.anchor) + '"]');
+          var ar = a && a.getBoundingClientRect();
+          if (ar && ar.height && (ar.bottom < box.top + 8 || ar.top > foot - 8)) {
+            up = ar.top > foot - 8;
+            var l = X.thread(multi.who), row = {}, seen = [];
+            l.forEach(function (m) { if (canPick(m)) row[String(m.id)] = 1; });
+            list.querySelectorAll('.cr-row [data-xmid]').forEach(function (el) {
+              var id = el.getAttribute('data-xmid'); if (!row[id]) return;
+              var r = el.getBoundingClientRect(), k = Math.min(24, r.height);
+              if (r.height && r.bottom >= box.top + k && r.top <= foot - k) seen.push({ id: id, y: r.top });
+            });
+            seen.sort(function (x, y) { return x.y - y.y; });
+            found = seen.length ? (up ? seen[0] : seen[seen.length - 1]).id : null;
+          }
+        }
+        var n = found ? rangeTo(found).filter(function (x) { return multi.sel.indexOf(String(x.id)) < 0; }).length : 0;
+        if (!n) { reachId = ''; if (pill) { pill.remove(); pill = null; } return; }
+        reachId = found;
+        if (!pill) {
+          pill = document.createElement('button'); pill.type = 'button'; pill.className = 'xo-reach';
+          pill.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (reachId) pickTo(reachId); });
+          root.appendChild(pill);
+        }
+        pill.classList.toggle('up', up);
+        pill.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (up ? 'M12 19V5M6 11l6-6 6 6' : 'M12 5v14M6 13l6 6 6-6') + '"/></svg><span>選到這裡 · ' + n + ' 則</span>';
+        pill.setAttribute('aria-label', '從最後點的那一則選到這裡，再多選 ' + n + ' 則');
+        var pr = (pill.offsetParent || root).getBoundingClientRect(), z = pr.width && pill.offsetParent ? pr.width / (pill.offsetParent.offsetWidth || pr.width) : 1;
+        pill.style.top = Math.round((up ? box.top + 10 - pr.top : foot - 10 - pr.top) / z - (up ? 0 : pill.offsetHeight)) + 'px';
       }
       function paintSel() {
         if (!multi) return;
@@ -355,8 +415,9 @@
         var l = X.thread(c.who), i = l.indexOf(c.m);
         if (i < 0) i = l.findIndex(function (x) { return String(x.id) === String(c.m && c.m.id); });
         if (i < 0) return;
-        l.slice(i).forEach(function (x) { if ((x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled && multi.sel.indexOf(String(x.id)) < 0) multi.sel.push(String(x.id)); });
-        paintSel(); paintBar();
+        l.slice(i).forEach(function (x) { if (canPick(x) && multi.sel.indexOf(String(x.id)) < 0) multi.sel.push(String(x.id)); });
+        multi.anchor = String(l[i].id);
+        paintSel(); paintBar(); reach();
         flash('選了 ' + multi.sel.length + ' 則，可以再點訊息調整；要連上面的一起選，按「↑ 往上」');
       }
       // 往上／往下全選（12/13）：從已經選到的最上面（最下面）那一則，一路選到目前載入的第一則（最新一則）
@@ -366,8 +427,9 @@
         l.forEach(function (x, i) { if (multi.sel.indexOf(String(x.id)) >= 0) idx.push(i); });
         if (!idx.length) return;
         var a = dir === 'up' ? 0 : idx[idx.length - 1], b = dir === 'up' ? idx[0] : l.length - 1;
-        for (var i = a; i <= b; i++) { var x = l[i]; if ((x.from === 'me' || x.from === 'npc') && !x.xk && !x.recalled && multi.sel.indexOf(String(x.id)) < 0) { multi.sel.push(String(x.id)); add++; } }
-        paintSel(); paintBar();
+        for (var i = a; i <= b; i++) { var x = l[i]; if (canPick(x) && multi.sel.indexOf(String(x.id)) < 0) { multi.sel.push(String(x.id)); add++; } }
+        if (add) multi.anchor = String(l[dir === 'up' ? a : b].id);
+        paintSel(); paintBar(); reach();
         flash(add ? (dir === 'up' ? '往上' : '往下') + '多選了 ' + add + ' 則，一共 ' + multi.sel.length + ' 則' : (dir === 'up' ? '上面' : '下面') + '的都已經選了');
       }
       function picked() {
@@ -417,14 +479,24 @@
           return;
         }
         if (k === 'fwd' || k === 'merge') {
-          pickTarget(k === 'merge' ? '把 ' + ms.length + ' 則合成一張聊天記錄' : '逐則轉發 ' + ms.length + ' 則', function (cid, tn) {
+          // 一張最多 60 則、大約 3400 字；超過就照順序分成好幾張，一則都不丟
+          var packs = [], room = 0, day = '';
+          if (k === 'merge') ms.forEach(function (m) {
+            var it = { s: m.from === 'me' ? 'me' : 'npc', n: m.from === 'me' ? '' : nm, t: m.sub ? labelOf(m) + '（' + m.sub + '）' : labelOf(m), at: m.ts }, len = Math.min(it.t.length, 512) + 32, d0 = new Date(m.ts).toDateString();
+            if (d0 !== day) { len += 20; day = d0; }   // 換了一天會多一行日期
+            if (!packs.length || packs[packs.length - 1].length >= 60 || room + len > 3400) { packs.push([]); room = 0; }
+            packs[packs.length - 1].push(it); room += len;
+          });
+          pickTarget(k === 'merge' ? (packs.length > 1 ? '把 ' + ms.length + ' 則合成 ' + packs.length + ' 張聊天記錄（一張裝不下，照順序分開）' : '把 ' + ms.length + ' 則合成一張聊天記錄') : '逐則轉發 ' + ms.length + ' 則', function (cid, tn) {
             var send = function (body) { return api('/api/conversations/' + encodeURIComponent(cid) + '/messages', { body: body }); };
             // 合併轉發：對方聊天室收到一張「A 與 B 的聊天記錄」卡片（chat-more.js 畫），TA 讀得到每一句
             // 你的名字由後端照「我的資料」的暱稱補上（沒填就是「我」）
+            // 分成好幾張時一張一張送（前面幾張 TA 先不回，最後一張到了才一起回）；中途失敗就停，照實說送到第幾張
+            var sent = 0, total = packs.length;
             var job = k === 'merge'
-              ? send({ fwd: { b: nm, items: ms.map(function (m) { return { s: m.from === 'me' ? 'me' : 'npc', n: m.from === 'me' ? '' : nm, t: m.sub ? labelOf(m) + '（' + m.sub + '）' : labelOf(m), at: m.ts }; }) } })
+              ? packs.reduce(function (p, items, i) { return p.then(function () { return send({ fwd: Object.assign({ b: nm, items: items }, total > 1 ? { part: [i + 1, total] } : {}) }); }).then(function () { sent++; if (total > 1 && sent < total) flash('正在轉發 ' + sent + '/' + total); }); }, Promise.resolve())
               : lines.reduce(function (p, l) { return p.then(function () { return send({ text: '［轉發自和' + nm + '的聊天］' + l }); }); }, Promise.resolve());
-            job.then(function () { flash(k === 'merge' ? '已轉發給' + (tn || '對方') + '：一張聊天記錄' : '已轉發 ' + ms.length + ' 則'); }, function (e) { flash('轉發失敗：' + e.message); });
+            job.then(function () { flash(k === 'merge' ? '已轉發給' + (tn || '對方') + '：' + (total > 1 ? total + ' 張' : '一張') + '聊天記錄' : '已轉發 ' + ms.length + ' 則'); }, function (e) { flash(total > 1 && sent ? '只送到第 ' + sent + ' 張（一共 ' + total + ' 張）：' + e.message : '轉發失敗：' + e.message); });
             endMulti();
           });
           return;
@@ -646,7 +718,7 @@
 
       // ================= 給長按選單（chat-menu.js）用 =================
       inst.__xops = {
-        multiOn: multiOn, toggle: toggle, jump: jump, canCont: canCont,
+        multiOn: multiOn, toggle: toggle, pickTo: pickTo, jump: jump, canCont: canCont,
         part: part, info: info, cont: cont, nomem: nomem,
         mem: function (c) { remember(c, ''); },
         multi: function (c) { startMulti(c); },

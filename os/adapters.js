@@ -271,6 +271,7 @@
         if (m.kind === 'system' && meta.moved) { out = base({ from: 'sys', xk: 'moved', text: text, moved: { to: String(meta.moved.to || ''), n: +meta.moved.n || 0 } }); break; }
         // 封檔線（chat-tidy.js 畫成一條線）：這條線以上的對話不再送給 TA
         if (m.kind === 'system' && meta.seal) { out = base({ from: 'sys', xk: 'seal', text: text || '以上的對話已封檔', seal: { n: +meta.n || 0, by: +meta.by || 0 } }); break; }
+        if (m.kind === 'system' && Array.isArray(meta.ops) && meta.ops.length) { out = base({ from: 'sys', xk: 'op', text: text, op: { ok: meta.ops.every(function (x) { return x && x.st === 'done'; }), items: meta.ops.slice(0, 6) } }); break; }
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」
         if (meta.payNote) out.icon = meta.icon === 'rp' ? 'rp' : 'tf';
@@ -283,9 +284,13 @@
       case 'thinking':
         out = base({ from: 'sys', xk: 'think', think: { label: text, thinking: String(meta.thinking || ''), note: String(meta.note || ''), mems: Array.isArray(meta.mems) ? meta.mems.map(String).slice(0, 5) : [], memIds: meta.memIds && typeof meta.memIds === 'object' ? meta.memIds : {}, memMark: meta.memMark && typeof meta.memMark === 'object' ? meta.memMark : {}, memWhy: meta.memWhy && typeof meta.memWhy === 'object' ? meta.memWhy : {}, ms: +meta.ms || 0 } });
         break;
-      // 工具：只有聯網搜索畫成卡片（搜了什麼、引用了哪條），其他工具照舊不顯示
+      // 工具：聯網搜索畫成搜索卡（搜了什麼、引用了哪條）；其他工具是一行可以點開的操作卡片（chat-live.js；參數與結果在 meta.op）
       case 'tool':
-        if (!meta.search || typeof meta.search !== 'object') return null;
+        if (!meta.search || typeof meta.search !== 'object') {
+          if (meta.tool === 'block_user' || !text.trim()) return null;   // 拉黑另外有自己的提示
+          out = base({ from: 'sys', xk: 'op', text: text, op: { tool: true, ok: meta.ok !== false, items: meta.op && typeof meta.op === 'object' ? [meta.op] : [] } });
+          break;
+        }
         out = base({ from: 'sys', xk: 'search', search: meta.search, searchOk: meta.ok !== false });
         break;
       default: return null;
@@ -302,7 +307,11 @@
     if (meta.gen) out.gen = meta.gen;            // 訊息詳情：哪個模型寫的
     if (from === 'npc' && meta.usage && typeof meta.usage === 'object') out.usage = meta.usage;   // 這次回覆的上下文用量、快取（長按看；chat-more.js）
     // 轉發的聊天記錄：畫成一張卡片，點開看全部（chat-more.js）
-    if (meta.fwd && typeof meta.fwd === 'object' && Array.isArray(meta.fwd.items)) out.fwd = { a: String(meta.fwd.a || '我'), b: String(meta.fwd.b || 'TA'), n: +meta.fwd.n || meta.fwd.items.length, items: meta.fwd.items.slice(0, 60).map(function (x) { return { s: x && x.s === 'me' ? 'me' : 'npc', n: String((x && x.n) || ''), t: String((x && x.t) || ''), at: +(x && x.at) || 0 }; }) };
+    if (meta.fwd && typeof meta.fwd === 'object' && Array.isArray(meta.fwd.items)) out.fwd = { part: Array.isArray(meta.fwd.part) ? meta.fwd.part.slice(0, 2).map(Number) : null, a: String(meta.fwd.a || '我'), b: String(meta.fwd.b || 'TA'), n: +meta.fwd.n || meta.fwd.items.length, items: meta.fwd.items.slice(0, 60).map(function (x) { return { s: x && x.s === 'me' ? 'me' : 'npc', n: String((x && x.n) || ''), t: String((x && x.t) || ''), at: +(x && x.at) || 0 }; }) };
+    if (from === 'npc' && Array.isArray(meta.refs)) {   // 句尾的引用號：這一則用到哪幾條搜尋結果（chat-live.js 畫、點開看來源）
+      var rfs = meta.refs.filter(function (x) { return x && +x.n > 0 && /^https:\/\//.test(String(x.u || '')); }).slice(0, 8);
+      if (rfs.length) out.refs = rfs.map(function (x) { return { n: +x.n, t: String(x.t || ''), u: String(x.u), src: String(x.src || ''), s: String(x.s || '') }; });
+    }
     if (meta.noMem) out.noMem = true;            // 不納入記憶
     if (meta.memId) out.memId = String(meta.memId);   // 已加進長期記憶
     if (meta.original && meta.edited) out.orig = String(meta.original);
@@ -2870,6 +2879,34 @@
       };
       streams.set(m.id, store);
     }
+    // 逐字出現：整句已經到了，畫面上一個字一個字擺出來（chat-reveal.js）。只換那一顆泡泡裡的字，不重畫整串。
+    // 語音、只說外文的角色（泡泡裡有中文那一行）、別的聊天室、設定選「整句」的一次出現；同一間同時只有一顆在跑。
+    const revealing = new Map();
+    function revealText(key, m, mm) {
+      const conv = convOf[key], R = window.YWReveal, nl = charOf[key]?.data?.nativeLang, lang = nl && (typeof nl === 'string' ? nl : nl.code);
+      if (!R || !conv || m.kind !== 'text' || mm.from !== 'npc' || mm.type || mm.sub || mm.voice || mm.card || mm.xk || m.meta?.partial || streams.has(m.id) ||
+          lang && !/^zh/i.test(lang) || conv.settings?.typing === 'whole' || inst.state.view !== 'chat' || inst.state.who !== key || !R.ok(mm.text)) return;
+      const listeners = new Set();
+      const store = { reveal:true, id:m.conversationId, seq:0, text:mm.text,
+        subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+        read() { return store.snapshot; },
+        reset() { store.finish(); }, accept() {},
+        finish() {}
+      };
+      const tell = () => { for (const fn of listeners) fn(); };
+      streams.set(m.id, store);
+      store.finish = R.run(mm.text, text => { store.snapshot = { text }; tell(); }, () => {
+        // 露完就換回原本那一則的文字；下一次重畫時這顆泡泡自然變回一般的樣子，不另外重畫整串
+        store.snapshot = undefined;
+        if (mm.refs) queueMicrotask(() => inst.setState({}));   // 字露完了，句尾的引用號這時才出現
+        if (streams.get(m.id) === store) streams.delete(m.id);
+        if (revealing.get(key) === store) revealing.delete(key);
+        tell();
+      });
+      if (streams.get(m.id) === store) revealing.set(key, store);
+    }
+    // 立刻補齊：下一則到了、按了停止、離開聊天室
+    inst.__finishReveal = function (key) { for (const [k, store] of Array.from(revealing)) if (key == null || k === key) store.finish(); };
     var drafts = W.draftStore('direct', 4000);
     inst.__editDraft = function (value) {
       var state = inst.state, conv = convOf[state.who];
@@ -3573,6 +3610,8 @@
           }
         }
         beginText(m, ev.generation);
+        inst.__finishReveal(key);
+        revealText(key, m, mm);
         if (mm.from === 'npc') stopTyping(m.conversationId,ev.generation);
         inst.push(key, [mm]);
         if (mm.from === 'npc' && inst.state.typing === key && !inst.__isTyping(key)) inst.setState({ typing: null });
@@ -3590,18 +3629,23 @@
           if (ev.generation && ev.generation === stream.generation && stream.id === ev.message.conversationId &&
               stream.turn === ev.message.turnId && stream.sender === ev.message.sender && ev.message.kind === 'text' &&
               !ev.message.meta?.recalled && !ev.message.meta?.edited && inst.state.view === 'chat' && inst.state.who === key2) return;
-          if (ev.message.meta?.recalled || ev.message.meta?.edited || ev.message.kind !== 'text') streams.delete(ev.message.id);
+          if (stream.reveal) {
+            // 還在逐字露出時補了表情、內心獨白：字沒變就讓它露完；字變了、撤回了就直接換成新的
+            const now = ev.message.kind === 'text' && !ev.message.meta?.recalled && !ev.message.meta?.sub && mapMsg(ev.message);
+            if (!now || now.text !== stream.text) stream.finish();
+          }
+          else if (ev.message.meta?.recalled || ev.message.meta?.edited || ev.message.kind !== 'text') streams.delete(ev.message.id);
           else stream.reset();
         }
         var mm2 = key2 && mapMsg(ev.message);
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb', 'files', 'fdHead', 'moved'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'op', 'refs', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb', 'files', 'fdHead', 'moved'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.grp && p.grp) p.grp = old.grp;   // 剛傳的那一批還用這台裝置的編號，別拆開
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
-        }, !!stream);
+        }, !!stream && !stream.reveal);
       } else if (ev.type === 'typing') {
         var key3 = keyOfConv[ev.conversationId];
         if (ev.generation) {
@@ -3628,7 +3672,7 @@
         if (current.view === 'inbox' || current.typing !== value) inst.setState({typing:value});
       } else if (ev.type === 'messages_removed') {
         var key4 = keyOfConv[ev.conversationId];
-        for (const id of ev.ids || []) streams.delete(id);
+        for (const id of ev.ids || []) { const store = streams.get(id); if (store?.reveal) store.finish(); streams.delete(id); }
         if (key4) refreshAff(key4);
         if (key4) loadThread(key4).catch(function () {});
       } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
@@ -3938,7 +3982,7 @@
   }
   W.loadScript = loadScript;
   // 聊天自動捲動（chat-scroll.js）：送出跳到最新、停在最新就跟著回覆、看舊訊息時顯示「↓ N 則新訊息」；示範模式也要
-  W.adapt('Main', function () { loadScript('chat-scroll.js'); });
+  W.adapt('Main', function () { loadScript('chat-scroll.js'); loadScript('chat-reveal.js'); });
   // 話題中心（chat-topics.js）：輸入框旁的「話題」鍵；題庫 topics-data.js 第一次打開面板才載入。示範模式也要
   W.adapt('Main', function () { loadScript('chat-topics.js'); });
   // 舊的「角色庫」圓形入口（char-lib-ui.js，在「＋新角色」旁邊）2026-12 拿掉了：改成聊天底部「消息」右邊的「角色」分頁（上面的 W.hubTab）

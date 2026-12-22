@@ -435,6 +435,7 @@
     var c = S.byId[m.sender], same = !head && prev && prev.sender === m.sender && prev.kind !== 'system' && !(prev.meta && prev.meta.recalled) && m.createdAt - prev.createdAt < 300000;
     var body, gpa = m.kind === 'action' && meta.action && meta.action.type === 'gpacket' ? meta.action : null;
     if (gpa) body = gpHtml(gpa);
+    else if (fwdOf(m)) body = fwdHtml(m);
     else if (m.kind === 'image') { var u = /^\/uploads\//.test(String(m.content).trim()) ? String(m.content).trim() : (meta.url || meta.image || ''); body = u ? '<img class="g-img" src="' + esc(u) + '" alt="圖片" loading="lazy">' + (meta.caption ? '<span class="g-cap">' + esc(meta.caption) + '</span>' : '') : '［圖片］'; }
     else if (m.kind === 'sticker' && meta.sticker && meta.sticker.url) body = '<img class="g-stk" src="' + esc(meta.sticker.url) + '" alt="' + esc(meta.sticker.name || '表情') + '">';
     else if (m.kind === 'voice') body = '<span class="g-voice">' + ico('M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2') + esc(meta.transcript || m.content) + '</span>';
@@ -493,6 +494,23 @@
       var i = S.msgs.indexOf(local); if (i >= 0) { S.msgs.splice(i, 1); if (active(id)) repaintMsgs(); }
       throw e;
     });
+  }
+  // ---------- 轉發來的聊天記錄：一張卡，點開看全部（私聊那邊是 chat-more.js） ----------
+  function fwdOf(m) { var f = m && m.meta && !m.meta.edited && m.meta.fwd; return f && Array.isArray(f.items) && f.items.length ? f : null; }
+  function fwdPart(f) { return Array.isArray(f.part) && f.part[1] > 1 ? '第 ' + (+f.part[0]) + '／' + (+f.part[1]) + ' 張 · ' : ''; }
+  function fwdWho(f, x) { return String(x.n || (x.s === 'me' ? f.a : f.b) || ''); }
+  function fwdHtml(m) {
+    var f = fwdOf(m), t = f.a + ' 與 ' + f.b + ' 的聊天記錄', n = f.items.length;
+    return '<button type="button" class="g-fwc" data-g="fwd-open" data-id="' + esc(m.id) + '" aria-label="' + esc(t) + '，' + esc(fwdPart(f)) + '共 ' + n + ' 則，點一下看全部"><b>' + esc(t) + '</b>' +
+      f.items.slice(0, 2).map(function (x) { return '<span>' + esc(fwdWho(f, x) + '：' + String(x.t || '').slice(0, 40)) + '</span>'; }).join('') + '<small>' + esc(fwdPart(f)) + '共 ' + n + ' 則 · 點開看全部</small></button>';
+  }
+  function openFwd(m) {
+    var f = fwdOf(m), last = ''; if (!f) return;
+    sheet(sheetHead('聊天記錄', f.a + ' 與 ' + f.b + ' · ' + fwdPart(f) + '共 ' + f.items.length + ' 則') + '<div class="g-sbody"><ol class="g-fwl">' + f.items.map(function (x) {
+      var d = x.at ? new Date(+x.at) : null, day = d ? d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() : '', head = day && day !== last ? '<li class="d"><span>' + day + '</span></li>' : '';
+      if (day) last = day;
+      return head + '<li class="' + (x.s === 'me' ? 'me' : '') + '"><b>' + esc(fwdWho(f, x)) + (d ? '<time>' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + '</time>' : '') + '</b><p>' + esc(x.t) + '</p></li>';
+    }).join('') + '</ol></div>', '聊天記錄', function () {});
   }
   // ---------- 群紅包（WARMTH PAY）：從你的錢包發，群裡的角色陸續領；沒人領的 24 小時後退回 ----------
   var GPMODE = { random: '拼手氣', equal: '平均', target: '指定成員' };
@@ -698,6 +716,7 @@
   }
   // New lines do not replace the transcript or disturb an older batch.
   function appendLine(m) {
+    finishReveal();   // 下一則到了：上一則立刻補齊
     const box=$('#gmsgs'), end=box?.querySelector('#gtyping'), n=S.msgs.length;
     if(!end||box.__count!==n-1||n===120||m.sender==='user'&&box.querySelector('.g-errw'))return repaintMsgs();
     const near=box.scrollHeight-box.scrollTop-box.clientHeight<160;
@@ -723,6 +742,20 @@
     box.__count=n;box.__messages=null;
     end.innerHTML=typingLine();updateStop();
     if(STK)STK.follow();else if(near)scrollEnd();
+    revealLine(m,near);
+  }
+  // 逐字出現（chat-reveal.js）：整句已經排好，只換最新那一顆泡泡裡的文字節點，不重畫訊息區。
+  // 有 @、轉發、中文對照的（不只一段純文字）照樣整句；往上翻舊訊息時也不跑，省得底下一直在動。
+  let revealEnd=null;
+  function finishReveal(){if(revealEnd){const f=revealEnd;revealEnd=null;f();}}
+  function revealLine(m,near) {
+    const R=window.YWReveal;
+    if(!R||!near||m.kind!=='text'||m.sender==='user'||m.sender==='system'||m.meta?.partial||m.meta?.sub||S.conv?.settings?.typing==='whole'||!R.ok(m.content))return;
+    const bub=document.querySelector('#gmsgs .g-bub[data-mid="'+CSS.escape(m.id)+'"]'),node=bub?.lastChild;
+    if(node?.nodeType!==3||node.data!==m.content)return;
+    let done=false;
+    const end=R.run(m.content,text=>{node.data=text;},()=>{done=true;node.data=m.content;});
+    if(!done)revealEnd=end;
   }
   function repaintMsgs(typingOnly) {
     var box = $('#gmsgs'); if (!box) return;
@@ -924,7 +957,7 @@
       items.push(action('mem','記進群記憶','◇'),action('rel','搜尋相關','⌕'));
     }
     if (real && mine && !m.meta?.recalled) {
-      if (m.kind==='text') items.push(action('edit',m.meta?.files?'編輯說明':'編輯','✎'));
+      if (m.kind==='text' && !fwdOf(m)) items.push(action('edit',m.meta?.files?'編輯說明':'編輯','✎'));
       const fresh = () => Date.now() - m.createdAt < 120000;
       items.push(action('recall','撤回','↶',{disabled:fresh()?'':'已超過兩分鐘',valid:()=>valid()&&fresh(),confirm:'撤回這則群組訊息？'}));
     }
@@ -1234,6 +1267,7 @@
       return;
     }
     if (a === 'exit') { W.back(); return; }
+    if (a === 'fwd-open') { openFwd(msgById(b.getAttribute('data-id'))); return; }
     if (a === 'new') { cd = newDraft(); S.view = 'create'; render(); return; }
     if (cd?.busy && S.view==='create')return;
     if (a === 'cancel-new') { cd = null; S.view = 'list'; render(); return; }
@@ -1265,7 +1299,7 @@
     if (a === 'send') { send(); return; }
     if (a === 'unreply') { S.reply = null; $('#greply').hidden = true; return; }
     if (a === 'ai') { W.go('AI.html', b); return; }
-    if (a === 'stop') { api('/api/generation/stop', { body: { conversationId: S.conv?.id } }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
+    if (a === 'stop') { finishReveal(); api('/api/generation/stop', { body: { conversationId: S.conv?.id } }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
     if (a === 'atmenu') { var m = $('#gment'); $('#gtools').hidden = true; if (m) m.hidden = !m.hidden; return; }
     if (a === 'tools') { var tl = $('#gtools'); $('#gment').hidden = true; if (tl) tl.hidden = !tl.hidden; b.classList.toggle('on', !tl.hidden); return; }
     if (a === 'at') {

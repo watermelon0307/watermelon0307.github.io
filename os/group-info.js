@@ -42,6 +42,7 @@
     h += '<div class="g-icard">' + row('i-mynick', '我的群暱稱', esc(s.myNick || '還沒設定')) +
       '<div class="g-irow static"><span class="t"><b>聊天主題</b><small>' + esc(t.n) + '</small></span><span class="g-ithemes">' + G.THEMES.map(function (x) { return '<button type="button" data-g="i-theme" data-v="' + x.id + '" aria-pressed="' + (t.id === x.id) + '" aria-label="' + x.n + '" style="background:linear-gradient(150deg,' + x.a + ',' + x.b + ')"></button>'; }).join('') + '</span></div>' +
       swRow('i-dnd', '訊息免打擾', '不響提示音、不顯示未讀數字', s.dnd) + swRow('i-top', '置頂聊天', '在群聊列表的最上面', c.pinned) +
+      swRow('i-typing', '泡泡逐字出現', '關掉就一次整句出現；系統開了減少動態時也是整句', s.typing !== 'whole') +
       row('i-tone', '專屬提示音', (TONES.filter(function (x) { return x[0] === (s.tone || ''); })[0] || TONES[0])[1]) + '</div>';
     h += sec('進階管理');
     var md = G.MODES.filter(function (x) { return x.id === (s.speakMode || 'natural'); })[0] || G.MODES[1];
@@ -509,6 +510,7 @@
     else if (a === 'i-theme') save({ theme: b.getAttribute('data-v') }, '');
     else if (a === 'i-dnd') save({ dnd: !st(c).dnd }, st(c).dnd ? '已取消免打擾' : '已開啟免打擾');
     else if (a === 'i-top') save({}, c.pinned ? '已取消置頂' : '已置頂', { pinned: !c.pinned });
+    else if (a === 'i-typing') save({ typing: st(c).typing === 'whole' ? 'char' : 'whole' }, st(c).typing === 'whole' ? 'TA 們的字會一個一個出來' : '改成一次整句出現');
     else if (a === 'i-tone') tones();
     else if (a === 'i-ai') aiSet();
     else if (a === 'i-perm') perms();

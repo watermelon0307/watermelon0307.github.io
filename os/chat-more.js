@@ -78,22 +78,34 @@
     }, true);
 
     // ================= 轉發的聊天記錄 =================
+    // 超過一張裝得下的（60 則或太長）會分成好幾張，標題後面寫第幾張
+    function partOf(f) { return Array.isArray(f.part) && f.part[1] > 1 ? '（' + f.part[0] + '/' + f.part[1] + '）' : ''; }
+    function dayOf(ts) { var d = new Date(ts); return d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate(); }
+    function clock(ts) { var d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
     function fwdVM(vm, m) {
       var f = m.fwd, it = f.items || [], pv = it.slice(0, 2).map(function (x) { return (x.n || (x.s === 'me' ? f.a : f.b)) + '：' + cut(x.t, 18); }).join('\n');
       Object.assign(vm, { xCard: true, bub: false, isImg: false, xPic: false, xVoice: false, hasQuote: false, xCardCls: 'xmo-fwd', xCardIc: IC_FWD, xCardArt: '',
-        xCardT: f.a + ' 與 ' + f.b + ' 的聊天記錄', xCardS: pv, xCardF: '共 ' + (f.n || it.length) + ' 則 · 點開看全部',
-        xCardAria: f.a + ' 與 ' + f.b + ' 的聊天記錄，共 ' + (f.n || it.length) + ' 則，點一下看全部' });
+        xCardT: f.a + ' 與 ' + f.b + ' 的聊天記錄', xCardS: pv, xCardF: f.part && f.part[1] > 1 ? '第 ' + f.part[0] + '／' + f.part[1] + ' 張 · 共 ' + (f.n || it.length) + ' 則' : '共 ' + (f.n || it.length) + ' 則 · 點開看全部',   // 卡片底下只放得下一行
+        xCardAria: f.a + ' 與 ' + f.b + ' 的聊天記錄' + partOf(f) + '，共 ' + (f.n || it.length) + ' 則，點一下看全部' });
     }
     function openFwd(m) {
       var X = inst.__xmApi, f = m.fwd;
       if (!X || !f) return;
+      var last = '';
       var rows = (f.items || []).map(function (x) {
-        var nm = x.n || (x.s === 'me' ? f.a : f.b);
-        return '<li class="xmo-fi ' + (x.s === 'me' ? 'xmo-me' : 'xmo-npc') + '"><span class="xmo-fh"><b>' + esc(nm) + '</b>' + (x.at ? '<time>' + esc(hm(x.at)) + '</time>' : '') + '</span><p>' + esc(x.t) + '</p></li>';
+        var nm = x.n || (x.s === 'me' ? f.a : f.b), d = x.at ? dayOf(x.at) : '', head = d && d !== last ? '<li class="xmo-fd">' + d + '</li>' : '';
+        if (d) last = d;
+        return head + '<li class="xmo-fi ' + (x.s === 'me' ? 'xmo-me' : 'xmo-npc') + '"><span class="xmo-fh"><b>' + esc(nm) + '</b>' + (x.at ? '<time>' + esc(clock(x.at)) + '</time>' : '') + '</span><p>' + esc(x.t) + '</p></li>';
       }).join('');
-      X.openSheet('<div class="xm-peek"><b>聊天記錄</b><p>' + esc(f.a + ' 與 ' + f.b + ' 的聊天記錄・共 ' + (f.n || (f.items || []).length) + ' 則') + '</p></div><ol class="xmo-flist">' + rows + '</ol>' +
+      X.openSheet('<div class="xm-peek"><b>聊天記錄</b><p>' + esc(f.a + ' 與 ' + f.b + ' 的聊天記錄' + partOf(f) + '・共 ' + (f.n || (f.items || []).length) + ' 則') + '</p></div><ol class="xmo-flist">' + rows + '</ol>' +
         '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>關閉</button><button type="button" class="xm-btn" data-xm="cp">複製全部</button></div>', '聊天記錄', function (k) {
-          if (k === 'cp') X.copyText((f.items || []).map(function (x) { return (x.n || (x.s === 'me' ? f.a : f.b)) + '：' + x.t; }).join('\n'));
+          if (k !== 'cp') return;
+          var day = '';
+          X.copyText((f.items || []).map(function (x) {
+            var d = x.at ? dayOf(x.at) : '', h = d && d !== day ? d + '\n' : '';
+            if (d) day = d;
+            return h + (x.at ? clock(x.at) + ' ' : '') + (x.n || (x.s === 'me' ? f.a : f.b)) + '：' + x.t;
+          }).join('\n'));
         });
     }
     root.addEventListener('click', function (e) {
