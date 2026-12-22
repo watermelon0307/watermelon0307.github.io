@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-22-v1651-restore-items";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-22-v1652-task-find";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -86,12 +86,12 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",122266,"a56d8ccd7fc722887c645906ad7cbd54d5dba072e67fbb4fd21f2f78a61c47b6"],
+  ["os/bridge.js",122304,"1929997a9d89e6af77c3eba5a6c2ccf2fb2fd48953c81283ba9f6058989c2f5b"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",191634,"8d987c2b2ea86e712a6927b769a4643fa1fd7220e318858241ef3c806b814490"],
+  ["os/i18n.js",193475,"9179e646a3fcde46f189e502986beab2f1c8ac3af39648703a9e048efcc2669c"],
   ["yw-idn.js",32861,"666a5a75926aff9d09764bf0239e4974b18c33ab7dceca5b242acb5e0cca3ed3"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
@@ -439,7 +439,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-22-v1651-restore-items";
+const STARTUP_VERSION = "2026-12-22-v1652-task-find";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
