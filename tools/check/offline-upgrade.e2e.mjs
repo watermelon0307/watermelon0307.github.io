@@ -195,7 +195,7 @@ async function boot(expected) {
   }
   if(offline && process.env.OFFLINE_PICKER==='1'){
     const files=['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-save.js','yw-files.js','os/shared/markup.mjs'];
-    if(expected===build)files.push('yw-cloud-notes.mjs','os/notes/book.mjs');
+    if(expected===build)files.push('yw-cloud-text.mjs','yw-cloud-notes.mjs','os/notes/book.mjs');
     const found=await page.evaluate(async({files,expected})=>{
       const cache=await caches.open('yw-shell-'+expected);
       const hashes={};
@@ -208,6 +208,7 @@ async function boot(expected) {
       if(files.some(f=>!hashes[f]))return hashes;
       const {openChoice}=await import('/yw-cloud-choice.mjs');
       const {compare}=await import('/yw-cloud-merge.mjs');
+      if(files.includes('yw-cloud-text.mjs') && typeof (await import('/yw-cloud-text.mjs')).compareMessages!=='function')return {};
       if(files.includes('yw-cloud-notes.mjs') && typeof (await import('/yw-cloud-notes.mjs')).compareNotes!=='function')return {};
       if(typeof openChoice!=='function'||typeof compare!=='function'||typeof window.YWFiles?.open!=='function')return {};
       return hashes;
@@ -718,6 +719,7 @@ async function checkChat(expected) {
         }));
       },{build,files:guestScripts});
       assert.deepEqual(cached,expectedGuests);
+      if(roomScripts.length)assert.equal(await page.evaluate(()=>typeof window.WarmthGuests.watchDraft),'function');
       report.guestScripts=Object.fromEntries(guestScripts.map((path,i)=>[path,cached[i]]));
       pass('離線啟動已載入即時訂閱、聯機與群聊角色程式，三個快取檔案內容均符合新版');
       assert.equal(await page.evaluate(()=>!!(window.WarmthChatHUD?.status && window.WarmthExtras?.prefs &&
@@ -754,6 +756,12 @@ async function checkChat(expected) {
     if (process.env.OFFLINE_SHOT && expected===build) await page.screenshot({path:process.env.OFFLINE_SHOT,animations:'disabled'});
     if (process.env.OFFLINE_SEND==='1' && expected===build) await sendWhileOffline(chat);
     if (checkNotes && expected===build) await verifyNotes();
+    if (process.env.OFFLINE_LETTERS==='1' && expected===build) {
+      const {verify}=await import('./offline-history-messages.mjs');
+      report.letters=await verify(page,()=>boot(build));
+      pass('斷網比對本機測試存檔，取回自己寫的舊文，重開時原訊息與文字檔分開保存');
+      await openOfflineChat();
+    }
     if (process.env.OFFLINE_ITEMS==='1' && expected===build) {
       const {verify}=await import('./offline-history-items.mjs');
       report.items=await verify(page,()=>boot(build));
@@ -1482,7 +1490,7 @@ try {
     pass('角色、模型與群聊更新分別中斷，舊版 '+roomFiles.length+' 份資源保持不變，另測 '+trialFiles.length+' 份試句、群世界書、代答核對、更正和揪團檔案');
   }
   if(process.env.OFFLINE_PICKER==='1'){
-    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
+    for(const file of ['yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-notes.mjs','os/notes/book.mjs',...(checkNotes?noteTools:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' 缺檔不可啟用半套更新');
       assert.equal((await shell(build)).files,0);
@@ -1490,7 +1498,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('雲端存檔選取頁和合併程式分別中斷，舊版五個相關模組仍可離線載入');
+    pass('雲端存檔選取頁和合併程式分別中斷，舊版相關模組仍可離線載入');
   }
   if(process.env.OFFLINE_CLOUD==='1'){
     drop='yw-cloud-save.js';

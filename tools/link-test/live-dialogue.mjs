@@ -13,7 +13,8 @@ const key='gtest23',cfg={key,charId:'test_craft',name:'阿澄',every:false,away:
 const base=process.env.LOCAL_SUPABASE_URL;
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/);
 const mode=process.argv[2]||'live';
-assert.ok(['live','away','long','long-away'].includes(mode));
+const naming=mode==='name-away';
+assert.ok(naming||['live','away','long','long-away'].includes(mode));
 const long=mode.startsWith('long');
 await withLocalEdge(async lab=>{
   const host=await account('小夏'),owner=await account('小文'),peer=await account('小文');
@@ -71,6 +72,13 @@ await withLocalEdge(async lab=>{
     assert.match(system,/一律全年齡/);
     assert.doesNotMatch(all,/PRIVATE|【親情設定】|【風格偏好】|51[～\-–]300/);
     assert.ok(!all.includes('是使用者的家人'),'do not pull an unrelated private namesake into a room');
+    if(naming){
+      assert.doesNotMatch(all,/輪值|文姐|夏社長/);
+      assert.match(system,/是你的邀請人/);
+      assert.match(system,/現在不在/);
+      assert.match(system,/小文（成員\d+）/);
+      assert.match(system,/阿文/);
+    }
     if(long){
       assert.match(user,/晨霧/);
       assert.match(user,/【略去部分訊息】/);
@@ -98,8 +106,10 @@ await withLocalEdge(async lab=>{
       return r.json();
     }
     await owner.rpc('guest_alive',{p_rooms:[room]});
-    const text=long?question:'阿澄，手作社今天要用彩紙做什麼？';
-    const msg=await say(peer,text,await seed());
+    if(naming)for(let i=1;i<=6;i++)await say(i%2?owner:host,'聯展輪值第'+i+'組，下午提早到會場布置手作社攤位。');
+    const text=naming?'阿澄，你平常怎麼叫我？':long?question:'阿澄，手作社今天要用彩紙做什麼？';
+    const msg=naming?await peer.rpc('direct_guest',{...args,p_owner:owner.me.id,p_key:key,p_body:text,p_epoch:epoch,p_client_id:randomUUID()}):
+      await say(peer,text,await seed());
     const wait=await speak(peer,msg);
     assert.ok(wait.skip&&wait.again>0);
     await owner.rpc('guest_alive',{p_rooms:[room],p_off:true});
@@ -112,7 +122,7 @@ await withLocalEdge(async lab=>{
     console.log('away',Date.now()-start,'ms',size,'characters',sent.length,'posts',JSON.stringify(lab.answers[0]).slice(0,180));
     assert.equal(sent.length,1,'one real model reply should reach the room');
     assert.equal(concurrent.filter(x=>x.skip).length,1);
-    assert.match(sent[0].msg.body,long?/晨[霧雾]/u:/[紙纸船摺折]/u);
+    assert.match(sent[0].msg.body,naming?/阿文/u:long?/晨[霧雾]/u:/[紙纸船摺折]/u);
     assert.ok((await speak(peer,msg)).skip);
     assert.equal((await posts(msg.id)).length,1);
     await host.rpc('ai',{...args,p_consent:false,p_expected:epoch});

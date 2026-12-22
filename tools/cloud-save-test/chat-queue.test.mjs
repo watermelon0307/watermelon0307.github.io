@@ -9,7 +9,9 @@ function boot(n = 1, opts = {}){
     YOWEN_AUTH_CONFIG:{supabaseUrl:'https://test.invalid',chatMonitorNotice:true},
     YowenID:{accessToken:async ()=>'test'},document:{addEventListener(k,f){win.listeners[k]=f;}},listeners:{},
     WarmthOS:{subscribe(f){win.publish=f;return ()=>{win.unsubscribe=true;};}},
-    setTimeout(){},clearTimeout(){},AbortController,account:'ownerA',login:'test',
+    setTimeout(f,delay){if(delay===150)win.delayed=f;return f},
+    clearTimeout(f){if(win.delayed===f)win.delayed=null},
+    addEventListener(k,f){win.listeners[k]=f},AbortController,account:'ownerA',login:'test',
     localStorage:{
       getItem(k){
         if(k==='yowen_session')return JSON.stringify({id:win.account});
@@ -103,5 +105,58 @@ for(const action of ['account','refresh','revoke','drop','offline']){
   send('1','room','定稿');
   assert.equal(q.pending(),41);
   assert.equal(w.saved[0].text,'定稿');
+}
+// Hiding a tab is distinct from page teardown. Only a live writer can
+// start sending a batch. Restored pages must recheck the same owner.
+for(const order of ['hide-first','unload-first','background','visible','online']){
+  const w=boot()
+  w.document.visibilityState='hidden'
+  w.navigator={onLine:order!=='online'}
+  if(order==='unload-first')w.listeners.pagehide()
+  w.listeners.visibilitychange()
+  const background=w.delayed
+  if(order==='hide-first')w.listeners.pagehide()
+  if(order==='visible'){
+    w.document.visibilityState='visible'
+    w.listeners.visibilitychange()
+  }
+  background?.()
+  await new Promise(setImmediate)
+  assert.equal(w.sent,order==='background'?1:0,order)
+  if(order.endsWith('first')){
+    assert.equal(await w.YWChatSync.flush(),false)
+    assert.equal(w.YWChatSync.pending(),1)
+    w.listeners.pageshow({persisted:true})
+    await new Promise(setImmediate)
+    assert.equal(w.sent,1)
+    assert.equal(w.YWChatSync.pending(),0)
+  }
+  if(order==='online'){
+    assert.equal(w.YWChatSync.pending(),1)
+    w.navigator.onLine=true
+    w.listeners.online()
+    w.listeners.online()
+    await new Promise(setImmediate)
+    assert.equal(w.sent,1)
+    assert.equal(w.YWChatSync.pending(),0)
+  }
+}
+for(const change of ['reload','restore','switch','notice','no-lock','offline']){
+  const w=boot()
+  let resume
+  w.YowenID.accessToken=()=>new Promise(resolve=>resume=resolve)
+  const sending=w.YWChatSync.flush()
+  if(change==='no-lock')w.ywLock={ready:()=>false}
+  else if(change==='offline')w.navigator={onLine:false}
+  else{
+    w.listeners.pagehide()
+    if(change==='switch')w.account='ownerB'
+    if(change==='notice')w.ack=()=>false
+    if(change!=='reload')w.listeners.pageshow({persisted:true})
+  }
+  resume('test')
+  assert.equal(await sending,false)
+  assert.equal(w.sent,0,change)
+  assert.equal(w.YWChatSync.pending(),change==='switch'?0:1,change)
 }
 console.log('chat queue ok');
