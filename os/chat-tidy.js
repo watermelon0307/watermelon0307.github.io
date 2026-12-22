@@ -20,7 +20,8 @@
   var IC = {
     seal: 'M5 8.5h14v11H5zM8.5 8.5V5h7v3.5M10 13h4',
     add: 'M5 5h14v10H9l-4 4zM12 7.5v5M9.5 10h5',
-    cal: 'M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17h.01M12 17h.01'
+    cal: 'M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17h.01M12 17h.01',
+    pic: 'M4.5 6h15v12h-15zM4.5 15.5l4-4 3.5 3.5 2.5-2.5 5 4.5M15.5 9.2h.01'
   };
   var WD = ['日', '一', '二', '三', '四', '五', '六'];
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -374,10 +375,21 @@
     inst.__chatCalendar = openCalendar;
     inst.__chatInsert = openInsert;
 
-    // ---------- 長按選單多出來的兩格（chat-menu.js 的 inst.__xmExt） ----------
+    // ---------- 圖片記進記憶（image-memory.js；相簿、記憶館用同一張小卡） ----------
+    function picOf(m) { var u = m && !m.vid ? String(m.picSrv || m.pic || '') : ''; return /^\/uploads\/[\w.-]+$/.test(u) ? u : ''; }
+    function rememberPic(who, m) {
+      var x = X(), L = live(), ch = L && L.charOf && L.charOf[who], alb = m.alb || {}; if (x) x.closeSheet();
+      (window.WarmthImageMemory ? Promise.resolve() : W.loadScript('image-memory.js')).then(function () {
+        if (!window.WarmthImageMemory) { var t = document.querySelector('script[data-wos-src="image-memory.js"]'); if (t) t.remove(); throw new Error('沒有載入成功，再試一次'); }
+        return window.WarmthImageMemory.open({ image: picOf(m), characterId: ch ? ch.id : '', name: alb.name || '', content: m.text || m.picCap || '' });
+      }).then(function (r) { if (r) flash(r.characterName + ' 記住這張了'); }, function (er) { flash('沒有記成功：' + (er && er.message || '再試一次')); });
+    }
+
+    // ---------- 長按選單多出來的幾格（chat-menu.js 的 inst.__xmExt） ----------
     inst.__xmExt = (inst.__xmExt || []).concat([
       { key: 'seal', icon: IC.seal, label: function (c) { return c.sid && convOf(c.who) ? (sealedAt(c.who) ? '封檔線移到這' : '封檔到這裡') : ''; }, run: function (c) { doSeal(c.who, c.m); } },
-      { key: 'ins', icon: IC.add, label: function (c) { return c.sid && convOf(c.who) ? '後面補一則' : ''; }, run: function (c) { var x = X(); if (x) x.closeSheet(); openInsert(c.who, c.m); } }
+      { key: 'ins', icon: IC.add, label: function (c) { return c.sid && convOf(c.who) ? '後面補一則' : ''; }, run: function (c) { var x = X(); if (x) x.closeSheet(); openInsert(c.who, c.m); } },
+      { key: 'imgmem', icon: IC.pic, label: function (c) { return picOf(c.m) && convOf(c.who) ? '圖片記進記憶' : ''; }, run: function (c) { rememberPic(c.who, c.m); } }
     ]);
   });
 })();
