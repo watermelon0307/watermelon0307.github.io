@@ -30,6 +30,8 @@
      暫時性的問題安靜重試；只有需要你處理時才說一次，並直接切到打字讓通話繼續。
    設定（localStorage，語音設定頁「通話」可以改）：
      yw_call_fast="off" 關掉低延遲／yw_call_barge="off" 開口不打斷／yw_call_wait="off" 不讓模型判斷說完沒有／yw_call_hum="off" 不要「嗯」
+     yw_call_sub="zh|orig" 外語角色的字幕只顯示中文／只顯示原文（預設兩種並列）
+     yw_call_danmu="off" 視訊時字幕不往上飄／yw_call_see="off" 視訊時不讓 TA 看見我／yw_call_snap="on" TA 可以抓拍（這三個在 yw-call-extras.js）
      yw_call_idle="off" 安靜時不自己找話說／yw_call_idle_pace="more" 多一點（預設少一點）／yw_call_bye="7|10|15|30|off" 安靜幾分鐘後道別（預設 10）
    除錯與測試：yw_call_sing_max="毫秒" 唱歌準備的上限；yw_call_debug="1" 把時間標記印在 console；yw_call_idle_scale="0.02" 把安靜時間表加速；yw_call_night="1|0" 強制夜裡／白天。
    時間標記（講完 → 辨識回來 → 送出 → 模型第一個字 → 第一段語音開始播）記在 YWCall.turns。 */
@@ -57,6 +59,7 @@
     wait: () => !!T && lsGet("yw_call_wait") !== "off",
     hum: () => !!T && lsGet("yw_call_hum") !== "off",
     idle: () => !!T && lsGet("yw_call_idle") !== "off",
+    sub: () => { const v = lsGet("yw_call_sub"); return v === "zh" || v === "orig" ? v : "both"; },
     pace: () => (lsGet("yw_call_idle_pace") === "more" ? "more" : "calm"),
     byeMin: () => { const v = lsGet("yw_call_bye"); if (v === "off") return 0; const n = parseFloat(v); return n > 0 ? n : 10; },
     scale: () => { const n = parseFloat(lsGet("yw_call_idle_scale")); return n > 0 ? n : 1; },
@@ -319,10 +322,13 @@
   function enqueue(raw, o) {
     raw = stripAll(raw);
     if (S.carry) { raw = S.carry + raw; S.carry = ""; }
-    const text = clean(raw), st = style();
+    const text = clean(raw), st = style(), F = window.YWVfx;
+    // 〔溫柔〕這類情緒語氣：寫在句首，沒有換就一路帶到這一輪說完（一句一句合成，每一句都要帶著）
+    if (F && F.mood) { const m = F.mood(raw); if (m) S.mood = m; }
+    const mood = o && o.quiet ? "" : S.mood || "";
     if (!core(text)) { if (st && /[\[(<]/.test(raw)) S.carry = raw.trim() + " "; return; }     // 只有語氣標記（例如單獨一個 [sighs]）：併到下一句前面
     // text＝給人看的；say＝送去合成的（這個聲音聽得懂語氣標記時才保留標記）
-    const it = { text, say: st ? raw.trim() : text, prev: S.lineAll, quiet: !!(o && o.quiet), nl: !(o && o.quiet) && wantsSub(text), first: !S.lineAll && !!turn && turn.t.seg1 == null, state: "", prep: null, env: null };
+    const it = { text, say: (mood && !(st && F.mood(raw)) ? "〔" + mood + "〕" : "") + (st ? raw.trim() : text), mood, prev: S.lineAll, quiet: !!(o && o.quiet), nl: !(o && o.quiet) && wantsSub(text), first: !S.lineAll && !!turn && turn.t.seg1 == null, state: "", prep: null, env: null };
     if (it.first) mark("seg1");
     S.lineAll = glue(S.lineAll, text);
     if (!it.quiet) (S.zq || (S.zq = [])).push(it);     // 等字幕標記（只說原文的角色）
@@ -366,6 +372,7 @@
       if (!it.quiet) {
         songAfterOff();
         S.said.push(it.text); S.sit = S.said.length === 1 ? [it] : (S.sit || []).concat(it);
+        talk("char", { it });
         capLine();                                            // 字幕跟著唸到的句子出現（只說原文的角色：顯示中文字幕）
       }
       setPhase("speak");
@@ -404,7 +411,7 @@
   }
   let ssDead = false;
   function speakBrowser(me, finish) {
-    const ss = window.speechSynthesis, text = me.it.text, v = voiceOf();
+    const ss = window.speechSynthesis, text = me.it.text, VF = window.YWVfx, v = VF && VF.moodVoice && me.it.mood ? VF.moodVoice(me.it.mood, voiceOf(), "shape").voice : voiceOf();
     const natural = 350 + Array.from(text).length * 210;
     let started = false;
     const serial = me.ssSerial = (me.ssSerial || 0) + 1;
@@ -475,7 +482,26 @@
   const ZH_MARK = /\[\[\s*(?:zh(?:-[A-Za-z]{2,4})?(?![a-z])|中文|字幕)\s*(?:text\s*=|[:：=])?\s*((?:(?!\]\]|\[\[)[^\n])*?)\s*\]\]/i;
   const PAIR = { "「": "」", "『": "』", '"': '"', "“": "”" };
   const unq = (z) => { z = String(z || "").trim(); const c = z.charAt(0), e = PAIR[c], m = z.slice(1, -1); return e && z.length > 1 && z.slice(-1) === e && m.indexOf(c) < 0 && m.indexOf(e) < 0 ? m.trim() : z; };
-  const capLine = () => { if (S.x) S.x.line((S.sit || []).map((o) => (o.sub != null ? o.sub : o.nl ? "" : o.text)).filter(Boolean).reduce(glue, "")); };
+  /** 畫面上的字：外語角色預設原文一行（小字）、中文一行；設定可以只看中文或只看原文。中文還沒到時先看得到原文 */
+  const capLine = () => {
+    if (!S.x) return;
+    const sit = S.sit || [], mode = opt.sub(), abroad = (o) => o.sub != null || o.nl;
+    S.x.line(sit.map((o) => (mode === "orig" ? o.text : o.sub != null ? o.sub : o.nl ? "" : o.text)).filter(Boolean).reduce(glue, ""));
+    origLine(mode === "both" ? sit.filter(abroad).map((o) => o.text).reduce(glue, "") : "");
+    talk("sub");
+  };
+  /** 原文那一行：接在 React 管的字幕後面，用順序排到中文上面。沒有字就整行拿掉 */
+  function origLine(t) {
+    const box = $(".subs", callView || document); if (!box) return;
+    let el = $(".yc-orig", box);
+    if (!t) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("div"); el.className = "yc-orig"; box.appendChild(el); }
+    if (el.textContent !== t) el.textContent = t;
+    try { const c = window.ywNL && window.ywNL.code(S.ch); if (c) el.lang = c; } catch { /* 略過 */ }
+  }
+  const clearLine = () => { if (S.x) S.x.line(""); origLine(""); };
+  /** 告訴通話畫面的其他部分（彈幕、禮物……yw-call-extras.js）現在說了什麼 */
+  function talk(who, d) { try { document.dispatchEvent(new CustomEvent("yw:call-talk", { detail: Object.assign({ who, id: S.id }, d) })); } catch { /* 略過 */ } }
   const subFor = (z) => { const q = S.zq || []; S.zq = []; z = clean(unq(z)); if (!q.length || !z) return; q.forEach((o, k) => { o.sub = k === 0 ? z : ""; }); if (q.some((o) => (S.sit || []).indexOf(o) >= 0)) capLine(); };
   /** TA 已經說出口的話（被打斷時交給後端改通話紀錄）：有字幕的句子帶著字幕標記，紀錄裡才留得住中文 */
   const saidRaw = () => (S.sit && S.sit.length === S.said.length ? S.sit.map((o) => o.text + (o.sub ? " [[zh " + o.sub + "]]" : "")) : S.said).reduce(glue, "");
@@ -510,7 +536,7 @@
 
   // ---------- 分句：邊收字邊切，第一句盡量早點出來 ----------
   function splitter(onSeg) {
-    let buf = "", n = 0; S.zq = [];
+    let buf = "", n = 0; S.zq = []; S.mood = "";
     const HARD = "。！？!?；;\n", SOFT = "，、,：:", CLOSE = "」』”’）)》】";
     function scan(final) {
       for (;;) {
@@ -604,7 +630,7 @@
     if (!adopt(x, ch)) return;
     cut();
     S.said = []; S.lineAll = ""; S.genDone = true; S.lastEnd = 0; turn = null;
-    if (x) x.line("");
+    clearLine();
     const sp = splitter(enqueue); sp.feed(stripCtrl(line)); sp.end(); fillSubs();
     if (!Q.items.length && !Q.busy) { if (x) x.line(clean(line)); idle(); }
   }
@@ -647,7 +673,8 @@
     newTurn(); mark("sent");
     S.said = []; S.lineAll = ""; S.genDone = false; S.lastEnd = 0;
     S.asked = idleMin ? "" : text; S.hangAfter = bye ? "bye" : "";
-    S.x.mine(idleMin ? "" : text); S.x.line("");
+    S.x.mine(idleMin ? "" : text); clearLine();
+    if (!idleMin) talk("user", { text });
     setPhase("think");
     if (!idleMin) armHum(my, may ? HUM_MAY_MS : HUM_MS);                    // 可能還沒說完（讓模型判斷）時多等一下：模型多半在 2 秒內就說「等」，你在想，TA 就安靜地等
     const body = { stream: true, night: opt.night() };
@@ -717,7 +744,8 @@
   function onWait(text) {
     dbg("wait", text);
     S.prefix = text; S.patient = true; S.asked = "";
-    if (S.x) { S.x.mine(text); S.x.line(""); }
+    if (S.x) S.x.mine(text);
+    clearLine();
     setPhase("idle");
     armGiveUp(GIVE_UP);
   }
@@ -765,7 +793,7 @@
     const h = cut(); if (S.cutHeard == null) S.cutHeard = h == null ? "" : h;
     S.hangAfter = ""; S.asked = "";
     if (asked) { S.prefix = asked; if (S.x) S.x.mine(join(asked, S.acc)); armGiveUp(8000); }
-    if (S.x) S.x.line("");
+    clearLine();
     dbg("abandon", asked);
     setPhase("idle");
   }
@@ -1114,7 +1142,7 @@
     // 通話中不跳提示：TA 已經用自己的話說了原因；白話的原因與怎麼解決寫在通話紀錄那一筆，打開唱歌卡片也看得到
   }
   /** 唱完或停了：字幕不要回到唱之前的那句（「好啊，等我想一下」看起來像又要唱了），安靜地回到聆聽 */
-  function songClearSubs() { S.said = []; S.lineAll = ""; if (S.x) { try { S.x.line(""); S.x.mine(""); } catch { /* 略過 */ } } }
+  function songClearSubs() { S.said = []; S.lineAll = ""; if (S.x) { try { clearLine(); S.x.mine(""); } catch { /* 略過 */ } } }
   function songAfterOff(now) {
     const af = G.after; if (!af) return;
     clearTimeout(af.t); G.after = null;

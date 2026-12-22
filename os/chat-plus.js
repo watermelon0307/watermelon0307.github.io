@@ -751,10 +751,10 @@
       var started = function () { if (vstate.tok !== tok || vstate.st === 'play') return; vstate.st = 'play'; refresh(); };
       var done = function () { if (vstate.tok !== tok) return; releaseVoice(); refresh(); if (!vfail[m.id]) playNext(m, who); };
       // 聲音效果〔輕笑〕：雲端聲音交給後端換成聽得懂的標籤；瀏覽器朗讀把標記拿掉，不唸出來
-      var VF = VFX(), spoken = VF ? VF.plain(text) : text;
-      if (vo && vo.provider === 'browser') { browserSpeak(ch, spoken, started, done); return; }
+      var VF = VFX(), spoken = VF ? VF.plain(text) : text, bch = VF ? VF.moodCh(ch, text) : ch;   // bch：裝置朗讀用語速與音高帶情緒
+      if (vo && vo.provider === 'browser') { browserSpeak(bch, spoken, started, done); return; }
       // 有唱的段落：一段一段做（唱的用 TA 的聲音清唱），照順序播
-      if (VF && VF.play(m, ch, { audio: a, host: host, tts: function (t) { return ttsServer(ch, voiceText(t)); }, speak: function (t, s0, e0) { browserSpeak(ch, t, s0, e0); }, alive: function () { return vstate.tok === tok; }, started: started, done: done, refresh: refresh })) return;
+      if (VF && VF.play(m, ch, { audio: a, host: host, tts: function (t) { return ttsServer(ch, voiceText(t)); }, speak: function (t, s0, e0) { browserSpeak(bch, t, s0, e0); }, alive: function () { return vstate.tok === tok; }, started: started, done: done, refresh: refresh })) return;
       var ctl = vstate.ctl = window.AbortController ? new AbortController() : null;
       var measured;
       function peaks(blob) {
@@ -764,7 +764,7 @@
       }
       function fallback(blob) {
         if (vstate.tok !== tok) return;
-        if (!blob || !blob.size) { browserSpeak(ch, spoken, started, done); return; }
+        if (!blob || !blob.size) { browserSpeak(bch, spoken, started, done); return; }
         peaks(blob);
         vstate.mode = 'audio';
         a.onplaying = started;
@@ -773,7 +773,7 @@
         try { a.defaultPlaybackRate = a.playbackRate = vrate; } catch (e) { /* 略過 */ }
         var p = a.play();
         if (p && p.catch) p.catch(function () {
-          if (vstate.tok === tok) browserSpeak(ch, spoken, started, done);
+          if (vstate.tok === tok) browserSpeak(bch, spoken, started, done);
         });
       }
       ttsServer(ch, text, ctl).then(function (result) {

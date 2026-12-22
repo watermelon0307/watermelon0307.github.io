@@ -1,5 +1,6 @@
 /* 聊天室：語音訊息的聲音效果與唱的段落（WARMTH OS · 聊天，os/chat-vfx.js；由 chat-plus.js 載入，window.__xpVfx）
    - 語音條上方的小標籤：TA 在這則語音裡笑、嘆氣、哼……的位置（標記與詞彙在外殼的 yw-vfx.js）
+   - TA 這一句的情緒（〔撒嬌〕〔委屈〕……18 種）：同一排的第一個小標籤；裝置朗讀沒有情緒標籤，用語速與音高帶（moodCh）
    - 唱的段落〔唱〕…〔/唱〕：語音條下方寫「這段是唱的」，有「重唱」。唱的那段用 TA 自己的 ElevenLabs 聲音清唱
      （外殼後端 /api/sing/voice：eleven_v3＋[sings]，實驗功能、沒有伴奏，所以也沒有「彈唱」）；念的那段照常走 /api/tts。
      唱成的音檔存在這台裝置（IndexedDB warmth-sing-cache，最多 60 段），重播不會再花額度；按「重唱」才換一個版本重做。
@@ -75,12 +76,13 @@
   function vm(m, ch, mine) {
     var Y = F(), raw = m && m.voice ? String(m.voice.raw || m.voice.tx || '') : '';
     if (!Y || !raw || !Y.has(raw)) return null;
-    var P = Y.parse(raw), o = {};
+    var P = Y.parse(raw), o = {}, last = -100;
+    // 這一句的情緒（〔委屈〕……，外殼 yw-vfx.js 的 18 種）：放在最前面
+    if (P.mood) { o.xVfxOn = true; o.xVfx = [{ t: P.mood, x: 7 }]; last = 7; }
     if (P.fx.length) {
-      var last = -100;
       o.xVfxOn = true;
       // 位置照標記在整段字裡的位置；兩個標籤太近就往後推一點（擠不下的不畫）
-      o.xVfx = P.fx.slice(0, 4).map(function (f) { var x = Math.max(4, Math.round(f.x * 100)); if (x < last + 30) x = last + 30; last = x; return { t: f.t, x: x }; }).filter(function (f) { return f.x <= 100; });
+      o.xVfx = (o.xVfx || []).concat(P.fx.slice(0, 4).map(function (f) { var x = Math.max(4, Math.round(f.x * 100)); if (x < last + 30) x = last + 30; last = x; return { t: f.t, x: x }; }).filter(function (f) { return f.x <= 100; }));
       if (!o.xVfx.length) delete o.xVfxOn;
     }
     if (P.segs.some(function (g) { return g.sing; })) {
@@ -95,6 +97,14 @@
         : '♪ 這段是唱的 · TA 的聲音清唱（實驗功能，沒有伴奏）';
     }
     return o;
+  }
+
+  /** 裝置朗讀聽不懂情緒標籤：回一份換過語速與音高的角色（原本的不動） */
+  function moodCh(ch, raw) {
+    var Y = F(), nm = Y && Y.mood ? Y.mood(raw) : '';
+    if (!nm) return ch;
+    var d = (ch && ch.data) || {}, v = Y.moodVoice(nm, d.voice || { provider: 'browser' }, 'shape').voice;
+    return Object.assign({}, ch, { data: Object.assign({}, d, { voice: v }) });
   }
 
   // ---------- 唱好的音檔：存在這台裝置 ----------
@@ -193,6 +203,7 @@
     play: play,
     /** 瀏覽器朗讀要念的字：標記拿掉、唱的段落照念 */
     plain: function (t) { var Y = F(); return Y && Y.has(t) ? Y.toTts(t, '') : t; },
+    moodCh: moodCh,
     redo: function (m) { if (!m) return; newSeed(m); delete notes[keyOf(m)]; },
     hook: function (host, refresh) { hostRef = host || hostRef; bumpFn = refresh || bumpFn; }
   };

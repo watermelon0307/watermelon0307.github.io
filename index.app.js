@@ -31764,6 +31764,14 @@ function ywTtsText(x, v) {
   }
   return Y ? Y.forTts(String(x ?? ""), v) : N ? N.norm(cMA(String(x ?? "")), { lang: v && v.language }) : cMA(String(x ?? ""));
 }
+// 18 種情緒語氣〔溫柔〕（yw-vfx.js）：換成這個聲音聽得懂的方式。ElevenLabs v3 的標籤在 ywTtsText 換好；OpenAI 寫進說話方式；
+// Fish 在字前面加標籤；不會演的只調語速、音高、穩定度。回傳 { voice, text }，沒有情緒就原樣
+function ywTtsMood(t, x, v) {
+  const F = globalThis.YWVfx, Y = globalThis.YWTurn, raw = String(x ?? ""), m = F?.mood ? F.mood(raw) : "";
+  if (!m) return { voice: v, text: ywTtsText(x, v) };
+  const ev = ywElZh(ywElFix(v || {}), raw) || v, k = F.moodKind(ev, Y?.tagStyle ? Y.tagStyle(ev) : "", t.keys().openaiTtsModel), o = F.moodVoice(m, v, k);
+  return { voice: o.voice, text: o.pre + ywTtsText(x, o.voice) };
+}
 // 送去合成的字最多 600 字：截在句子結束的地方（以前是直接切，常常停在半句話中間）
 function ywTtsCut(x) {
   const N = globalThis.YWSay;
@@ -41822,11 +41830,11 @@ function ywVfxStyle(ch) {
   if (!v || !Y?.tagStyle) return "";
   return Y.tagStyle(ywElZh(ywElFix(v), /^(ja|ko)/i.test(v.language || "") ? "あ" : "中") || v);
 }
-function ywVfxSys(ch, conv, mode, crisis, sys) {
+function ywVfxSys(ch, conv, mode, crisis, sys, db) {
   try {
     const F = globalThis.YWVfx;
     if (!F || crisis || mode !== "chat" || conv.type !== "direct") return sys;
-    const v = ch?.data?.voice || {}, r = F.rule({ fx: ywVfxStyle(ch), sing: v.provider === "elevenlabs" && !!v.voiceId });
+    const v = ch?.data?.voice || {}, r = F.rule({ fx: ywVfxStyle(ch), sing: v.provider === "elevenlabs" && !!v.voiceId, mood: !!v.provider && ywCanSendVoice(db, conv.id) });
     return r ? `${sys}\n\n${r}` : sys;
   } catch (ywE) {
     return sys;
@@ -41864,7 +41872,7 @@ function ywSoftCut(s) {
 }
 // Ul 用：寫成文章的回覆風格才接上文風模組；閒聊、危機關懷照原本的寫法
 function ywStyleWrap(e, ch, conv, mode, cfg, user, crisis, sys) {
-  sys = ywVfxSys(ch, conv, mode, crisis, sys);
+  sys = ywVfxSys(ch, conv, mode, crisis, sys, e.db);
   try {
     if (crisis || mode === "chat" && conv.type !== "story") return sys;
     const st = ywStyleFor(e, ch.id);
@@ -42297,6 +42305,11 @@ ${A.extraContext}` : "") + aRA(e, t, i, A) + (c && !A.crisis && globalThis.YWAng
           const Fe = { ...vA, kind: "voice", meta: Ae };
           e.bus.publish({ type: "message_update", message: Fe }), EA(Fe);
         }
+      }
+      // 情緒語氣〔溫柔〕只給語音用：最後還是文字的那幾則，把它拿掉再存
+      if (ywVF?.mood) for (const vA of nA.filter((x) => x.kind === "text" && ywVF.noMood(x.content) !== x.content)) {
+        const txt = ywVF.noMood(vA.content).replace(/[ \t]{2,}/g, " ").trim();
+        txt && EA(pa(e, vA.id, txt, vA.meta));
       }
       !A.ywVisit && t.settings?.replyVoice && ywConvSet(e, t.id, { replyVoice: null });
       ywCut && nA.push(ywCutCard(e, t, i, I, C, ywCut));
@@ -55067,7 +55080,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = await c.req.json(), ywVo = E.voice && typeof E.voice === "object" && !Array.isArray(E.voice) ? E.voice : null, d = E.characterId ? zA(A.db, E.characterId) : null;
     if (!d && !ywVo) return c.body(null, 404);
     try {
-      const ywV = ywVo ? { ...(d ? d.data.voice : {}), ...ywVo } : d.data.voice, ywTx = ywTtsCut(ywTtsText(E.text, ywV)), ywPv = typeof E.prev == "string" && E.prev ? ywTtsText(E.prev, ywV).slice(-240) : "", ywAl = E.align ? await ywTtsAlign(t, ywTx, ywV) : null, f = ywAl ? null : await t.synthesize(ywTx, E.fast ? { ...ywV, ywFast: true, ywPrev: ywPv } : ywPv ? { ...ywV, ywPrev: ywPv } : ywV, { stream: E.stream === true && !E.align, signal: c.req.raw.signal });
+      const ywV0 = ywVo ? { ...(d ? d.data.voice : {}), ...ywVo } : d.data.voice, ywMd = ywTtsMood(t, E.text, ywV0), ywV = ywMd.voice, ywTx = ywTtsCut(ywMd.text), ywPv = typeof E.prev == "string" && E.prev ? ywTtsText(E.prev, ywV).slice(-240) : "", ywAl = E.align ? await ywTtsAlign(t, ywTx, ywV) : null, f = ywAl ? null : await t.synthesize(ywTx, E.fast ? { ...ywV, ywFast: true, ywPrev: ywPv } : ywPv ? { ...ywV, ywPrev: ywPv } : ywV, { stream: E.stream === true && !E.align, signal: c.req.raw.signal });
       if (f?.body) return new Response(f.body, { headers: { "content-type": f.mime, "cache-control": "no-store", "x-yw-tts-stream": "1" } });
       return ywAl ? c.json(ywAl) : f ? new Response(Dn.readFileSync(f.file), { headers: { "content-type": f.mime, "cache-control": "private, max-age=86400" } }) : c.body(null, 204);
     } catch (f) {
