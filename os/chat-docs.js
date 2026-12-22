@@ -47,7 +47,7 @@
       var el = X.openSheet('<div class="xm-peek xf-peek"><b>' + esc(cd.name) + '</b><p>AI 產生，請自己核對內容</p></div><div class="xf-in xd-in"><div class="xf-body xf-scroll"><p class="xf-tip" role="status">正在讀…</p></div>' +
         (html ? '<div class="xm-row"><button type="button" class="xm-btn" data-xm="xd-run" disabled>在沙盒裡執行</button></div>' : '') +
         '<div class="xm-row"><button type="button" class="xm-btn" data-xm="xd-go">到檔案打開</button><button type="button" class="xm-btn p" data-xm="xd-save" disabled>下載</button></div></div>', '檔案：' + (cd.name || ''), function (k, b) {
-          if (k === 'xd-go') { X.closeSheet(); W.go('Files.html#open=' + encodeURIComponent(cd.id), b); return; }
+          if (k === 'xd-go') { try { sessionStorage.setItem('warmth.files.open', JSON.stringify({ id: cd.id, owner: W.draftOwner ? W.draftOwner() : '', at: Date.now() })); } catch (e) { /* 只打開檔案頁 */ } X.closeSheet(); W.go('Files.html', b); return; }
           if (!row) return;
           if (k === 'xd-run') { try { sessionStorage.setItem('warmth.applab.open', JSON.stringify({ name: row.title, code: view.text, at: Date.now() })); } catch (e) { flash('這份檔案太大，沒辦法帶過去'); return; } X.closeSheet(); W.go('AppLab.html', b); return; }
           if (k === 'xd-save') { b.disabled = true; kit().then(function (K) { return K.blob(row, get).then(function (x) { K.save(row.title, x); }); }).catch(function (e) { flash('沒有下載：' + ((e && e.message) || '請再試一次')); }).then(function () { b.disabled = false; }); }
