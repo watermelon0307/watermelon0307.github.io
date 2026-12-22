@@ -2077,12 +2077,48 @@
       if (check === changeId) root.classList.remove('al-checking');
     }
   }
+  // A background repaint replaces the pressed button. Browsers then
+  // dispatch pointerup to its replacement without dispatching a click.
+  // Only hold an ordinary refresh of locked navigation, never a lock,
+  // account/visibility change or external permission check. No synthetic
+  // clicks: moving away from the button must still cancel the tap.
+  var navPress = null;
+  function endNavPress() {
+    var item = navPress;
+    if (!item) return;
+    navPress = null;
+    clearTimeout(item.timer);
+    if (item.pending) refresh();
+  }
+  document.addEventListener('pointerdown', function (e) {
+    endNavPress();
+    if (!e.isTrusted || !e.isPrimary || e.button !== 0 || !albumVisible ||
+        privacyGate || activePin || V || S.sel || !DB || DB.isUnlocked()) return;
+    var button = e.target.closest('button[data-a="back"],button[data-a="go"]');
+    if (!button || !button.closest('.al-tab.on,.pg.on') || button.closest('.sheet,.vw')) return;
+    navPress = { button: button, id: e.pointerId, timer: setTimeout(endNavPress, 1500), pending: false };
+  }, true);
+  document.addEventListener('pointerup', function (e) {
+    if (!navPress || navPress.id !== e.pointerId) return;
+    // A cancelled drag may produce an up with no click.
+    clearTimeout(navPress.timer);
+    navPress.timer = setTimeout(endNavPress, 360);
+  }, true);
+  document.addEventListener('click', endNavPress, true);
+  document.addEventListener('pointercancel', endNavPress, true);
+  window.addEventListener('blur', endNavPress);
+  function deferForNavPress() {
+    if (!navPress || !navPress.button.isConnected || !albumVisible || privacyGate || DB.isUnlocked()) return false;
+    navPress.pending = true;
+    return true;
+  }
   function refresh() {
     clearTimeout(rT);
     if (privacyGate) return;
     rT = setTimeout(function () {
+      if (deferForNavPress()) return;
       Promise.all([DB.all(), DB.albums(), DB.prefs()]).then(function (r) {
-        if (privacyGate) return;
+        if (privacyGate || deferForNavPress()) return;
         S.P = albumRows(r[0]); S.A = r[1]; S.PR = r[2];
         renderTab(S.tab);
         if (stack.length) renderPage(stack[stack.length - 1]);
@@ -2248,7 +2284,7 @@
   }
   function albumVisibility(visible) {
     albumVisible = visible;
-    if (!visible) guardAlbum();
+    if (!visible) { endNavPress(); guardAlbum(); }
     else if (privacyGate) $('button', privacyGate)?.focus({preventScroll:true});
   }
   if (W?.onVisibility) W.onVisibility(albumVisibility);
@@ -2283,6 +2319,7 @@
   }
   if (!DB) { unavailable('這個瀏覽器不能存照片。'); return; }
   DB.on(function (what) {
+    if (what === 'lock' || what === 'external-lock' || what === 'external-pin' || what === 'external') endNavPress();
     if (what === 'external-lock') { guardAlbum(true); return; }
     if (what === 'external-pin') {
       ++pinEpoch;
