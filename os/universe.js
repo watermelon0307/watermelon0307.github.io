@@ -255,6 +255,7 @@
     const date=text('time',(row.visitedAt?T('loggedAt')+' ':'')+time(row.createdAt)+' · '+T(row.status));
     date.dateTime=new Date(row.createdAt).toISOString();
     el.append(date,text('h3',(row.label?row.label+' · ':'')+T(row.topic)));
+    if(row.day)el.append(text('p',L.t('soul.localDay')+' '+row.day));
     if(row.visitedAt){
       const arrival=text('time',T('visitedAt')+' '+time(row.visitedAt));
       arrival.dateTime=new Date(row.visitedAt).toISOString();
@@ -275,6 +276,15 @@
     if(row.topic==='club.visit'||row.topic==='world.visit')open.textContent=T('visitSource');
     if(row.topic==='memory.change')open.textContent=T('reviewMemory');
     actions.append(b);
+    if(row.topic==='life.day' && row.day && row.status!=='cancelled' && window.WarmthSoulDay){
+      const review=button('dayReview',()=>{
+        if(!active() || busy || !review.isConnected)return;
+        window.WarmthSoulDay.open({event:row.id,revision:row.revision},active);
+      });
+      review.dataset.noPress='';
+      review.textContent=L.t('soul.review');
+      actions.append(review);
+    }
     if(row.topic!=='memory.change'||row.status!=='cancelled')actions.append(open);
     el.append(actions,log);
     return el;

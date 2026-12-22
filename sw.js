@@ -39,7 +39,7 @@ const SETTINGS_BUNDLE = [
 ];
 // 更新完成後即使馬上斷線，也必須能從設定撤回權限，不依賴曾經開過這些頁面。
 const PRIVACY_BUNDLE = [
-  "os/Universe.html", "os/universe.js", "os/universe.css",
+  "os/Universe.html", "os/universe.js", "os/universe.css", "os/soul-day.js", "os/soul-day.css",
   "os/Proactive.html", "os/proactive.css?v=20261217b", "os/proactive.js?v=20261217b",
   "os/Percept.html", "os/liquid-glass.css", "os/liquid-glass.js",
   "os/Device.html", "os/ai.css", "os/device.css", "os/device-page.js", "os/skin/Device.css"

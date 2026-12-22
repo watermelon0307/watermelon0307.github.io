@@ -12,6 +12,8 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
+const dayReview=process.env.OFFLINE_SOUL_DAY==='1'?await import('./soul-day-browser.mjs'):null;
+const dayProfile=!!dayReview && !process.env.OFFLINE_DAY_COLD;
 const memoryReview=process.env.OFFLINE_MEMORY_REVIEW==='1'?await import('./core-memory.mjs'):null;
 const weekApp=process.env.OFFLINE_WEEK==='1';
 const direct=process.env.OFFLINE_DIRECT==='1';
@@ -616,6 +618,11 @@ async function checkChat(expected) {
         pass('斷網時改期、另存衝突草稿與撤銷待辦回應，冷啟動後沒有恢復已刪除的內容');
       }
     }
+    if (dayReview && expected===build){
+      report.dayReview=await dayReview.verifyOffline(page,()=>boot(build),dayProfile);
+      pass('斷網後由實際排程器產生兩筆跨日紀錄，冷啟動後保留原本的活動時段');
+      await boot(build);
+    }
     if (memoryReview && expected===build){
       const {prepareAngel}=await import('./angel-fixture.mjs');
       await prepareAngel(page);
@@ -1027,6 +1034,11 @@ try {
   }
   // Like other optional apps, the hall travels with its previously
   // visited entry point. A fresh installation can still review text.
+  if(dayProfile){
+    await dayReview.frame(page,'LifeFile',true);
+    await page.waitForFunction(async()=>(await caches.match('/os/LifeFile.html'))?.ok);
+    await boot(old);
+  }
   if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){
     await memoryReview.frameFor(page,'Memory',true);
     await page.waitForFunction(async()=>(await caches.match('/os/Memory.html'))?.ok);
@@ -1359,6 +1371,18 @@ try {
     await checkChat(old);
     await page.goto(base+'/check.html');
     pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
+  }
+  if(dayProfile){
+    for(const file of ['yw-events.js','yw-living-soul.js','os/Universe.html','os/universe.js',
+        'os/soul-day.js','os/soul-day.css','os/LifeFile.html','os/lifefile.js','os/i18n.js']){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' missing must keep the previous app');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('回顧、生命檔案及事件簿九項更新各自中斷，舊版仍可離線讀取既有聊天');
   }
   if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){
     for(const file of ['yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/bridge.js',
