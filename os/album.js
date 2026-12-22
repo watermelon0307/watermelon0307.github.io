@@ -1330,6 +1330,7 @@
       mrow('m:widget', '設為桌面拍立得', '放到主畫面的相框小組件', 'pol', '#E9D9B8', '#8A7A5A') +
       mrow('m:wall', '設為主畫面桌布', '', 'wall', '#7FA8E0', '#34507F') +
       mrow('m:cover', '設為相冊封面', '', 'photo', '#CDB58A', '#7A6030') +
+      (p.video ? '' : mrow('m:remember', '記進 TA 的記憶', '取個名字、寫一句話，TA 之後會想起這張圖', 'heart', '#CDB9F4', '#5B4A8A')) +
       mrow('m:mem', p.noMem ? '在回憶中出現' : '不在回憶中出現', p.noMem ? '目前被排除在自動回顧外' : '自動回顧不會再放這張', 'mem', '#8FD6C3', '#2F7A6A') +
       mrow('m:priv', p.priv ? '移出私密相冊' : '移到私密相冊', p.priv&&S.PR.cloudOwner?'若雲端已標為私密，同步時會再次隱藏':'', 'lock', '#8A93AA', '#3A4256') +
       (p.priv ? mrow('m:visibleCopy','另存一般副本','保留私密原件，不帶入備註或日記','photo','#CDB58A','#7A6030') : '') +
@@ -1343,6 +1344,7 @@
       else if (a === 'm:widget') { if (window.AL) AL.widget('polaroid', [p.id]); }
       else if (a === 'm:wall') setWallpaper(p);
       else if (a === 'm:cover') pickAlbum('當哪本相冊的封面').then(function (id) { if (!id) return; var al = albumOf(id); al.cover = p.id; if (p.albums.indexOf(id) < 0) DB.patch([p.id], function (x) { x.albums.push(id); }).catch(saveError); DB.saveAlbums(S.A).then(function () { toast('已設為「' + al.n + '」的封面'); }).catch(saveError); });
+      else if (a === 'm:remember') rememberPhoto(p);
       else if (a === 'm:mem') { DB.put({...p,noMem:!p.noMem}).then(function () { toast(p.noMem ? '不會再出現在回憶裡' : '會出現在回憶裡'); }).catch(saveError); }
       else if(a==='m:visibleCopy'){
         (async()=>{
@@ -1377,6 +1379,29 @@
       else if (a === 'm:revert') confirmBox('還原成原圖？', '編輯後的版本會被拿掉。', '還原').then(function (ok) { if (ok) DB.revert(p.id).then(function () { if (V) vSlides(); toast('已還原成原圖'); }).catch(saveError); });
       else if (a === 'm:dl') DB.blob('o:' + p.id).then(function (b2) { download(b2, p.name || ('warmth-' + ymd(p.at) + '.' + ((p.type || 'image/jpeg').split('/')[1] || 'jpg'))); });
     });
+  }
+  // 記進 TA 的記憶：存一份縮過的副本給記憶用，相簿原圖不動。私密照片先問清楚
+  var imgMemory = null;
+  function loadImageMemory() {
+    if (window.WarmthImageMemory) return Promise.resolve(window.WarmthImageMemory);
+    return imgMemory = imgMemory || new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'image-memory.js';
+      s.onload = function () { window.WarmthImageMemory ? ok(window.WarmthImageMemory) : no(new Error('沒有載入成功，再試一次')); };
+      s.onerror = function () { imgMemory = null; s.remove(); no(new Error('沒有載入成功，再試一次')); };
+      document.head.appendChild(s);
+    });
+  }
+  async function rememberPhoto(p) {
+    try {
+      var verify = DB.permission([p.id]);
+      if (p.priv && !await confirmBox('把私密照片記進記憶？', '會另存一份給記憶用，在記憶館不用密碼就看得到，開啟備份時也會一起備份。私密原件不變。', '記進去')) return;
+      var IM = await loadImageMemory();
+      await verify();
+      var b = await DB.fullBlob(p.id);
+      await verify();
+      var m = await IM.open({ blob: b, name: p.note && Array.from(p.note).length <= 24 ? p.note : '', content: p.note || '', characterId: p.chars.length ? p.chars[0].id : '', mount: $('#al-layer'), verify: verify });
+      if (m) toast(m.characterName + ' 記住這張了');
+    } catch (e) { toast(e && e.message ? e.message : '沒有記成功，再試一次'); }
   }
   function infoSheet(p) {
     var albs = p.albums.map(albumOf).filter(Boolean).map(function (a) { return a.n; });

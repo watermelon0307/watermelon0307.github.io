@@ -208,3 +208,22 @@ html.wk #mroot .mm-old { color: var(--wk-ink-3); }
 html.wk #mroot .mm-when { color: var(--wk-ink-2); background: var(--wk-surface-2); box-shadow: none; font-family: var(--wk-sans); }
 html.wk #mroot .mm-bond .bar { background: var(--wk-well); box-shadow: var(--wk-inset); }
 html.wk #mroot .mm-bond .bar i { background: var(--wk-acc); opacity: 1; }
+/* 標題、標籤、可見範圍、待審核、附圖 */
+html.wk #mroot .mm-ex .tt { font-family: var(--wk-serif); }
+html.wk #mroot .mm-ex .ct.sm, html.wk #mroot .mm-kws { color: var(--wk-ink-2); }
+html.wk #mroot .mm-tag.scp { color: var(--wk-acc); }
+html.wk #mroot .mm-tag.rev { color: #4A3208; background: #F6DFA9; }
+html.wk #mroot .mm-revbox { background: var(--wk-surface-2); box-shadow: none; border-radius: var(--wk-r-sm); }
+html.wk #mroot .mm-revbar p, html.wk #mroot :is(.mm-revbox p, .mm-scopehint) { color: var(--wk-ink-2); }
+html.wk #mroot .mm-revbox p b { color: var(--wk-ink); }
+html.wk #mroot .mm-revline { width: calc(100% - 40px); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); border-radius: var(--wk-r); }
+html.wk #mroot :is(.mm-thumb, .mm-fig .pic, .mm-field .mm-imgpick) { background: var(--wk-well); box-shadow: none; }
+html.wk #mroot .mm-check { box-shadow: inset 0 0 0 1.5px var(--wk-ink-3); }
+html.wk #mroot [aria-checked="true"] > .mm-check { background: var(--wk-acc-fill); box-shadow: none; }
+html.wk #mroot [aria-checked="true"] > .mm-check::after { border-color: #fff; }
+/* 海岸線：和記憶核心一樣是一扇展示窗，不同的是它跟著日夜換天色 */
+html.wk #mroot .mm-corev .mm-shore { margin: 6px 20px 0; border-radius: var(--wk-r); background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); }
+html.wk #mroot .mm-shore + .mm-core { margin-top: 14px; }
+html.wk #mroot .mm-rcb { background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); border-radius: var(--wk-r-sm); }
+html.wk #mroot :is(#me-scope, #mm-recall .mm-seg) .mm-chip { height: 40px; border-radius: 20px; }
+html.wk #mroot .mm-revbar { margin-bottom: 14px; padding: 14px 16px; }

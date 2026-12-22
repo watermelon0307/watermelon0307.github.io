@@ -262,7 +262,7 @@ const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 // components already in REOPEN don't need to be requested a second time.
 // The notebook is usable offline with text and navigation alone. Do not
 // require the optional 3D runtime for reviewing or deleting a correction.
-const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"];
+const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"];
 const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/finder/group.mjs","os/skin/Group.css"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
@@ -274,7 +274,7 @@ const APP_REOPEN = [
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
   [...FLOW_BUNDLE, "os/mcp.js?v=20261216-mobile1"], FLOW_RUNNER,
   THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
-  OST_BUNDLE, SHORTCUTS_BUNDLE, [...NOTES_BUNDLE, ...NOTE_REVIEW, SHARED_REVIEW, "os/notes/book.mjs"], [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
+  OST_BUNDLE, SHORTCUTS_BUNDLE, [...NOTES_BUNDLE, ...NOTE_REVIEW, SHARED_REVIEW, "os/notes/book.mjs"], [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js", "os/image-memory.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js", ...FILES_BUNDLE],
   [...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   [...WIDGET_BUNDLE, "os/shared/markup.mjs"],
@@ -476,7 +476,7 @@ const STARTUP_COPIES = [
   ["os/fonts/jost-500.woff2",10476,"98dce4f076fe71a123a7cd44470e6f05e969cb6d7c9b2717766ad103e3597297"],
   ["os/badge.js",7236,"a4de7078e15a8a14d75f86e1288b7e417f407ea0768b4faa816275bbfa53b05c"],
   ["os/bond.js",39551,"4ca740c7772d038d60052155763bfe7e0466a94bf9cb039576c047c771b1e6e7"],
-  ["os/char-alts.js",33221,"d0ee07d70b8cf8889fa4654892cb2ad71bf3841ca48fbb88d56d1af25888ab85"],
+  ["os/char-alts.js",33241,"2fa9a57c4c9e7e72a2f6923abd0fd48c08422da54c5a546120f20a11731821d9"],
   ["os/char-gone.js",10589,"e241e3c17f28eeac560f9e26fcdeedd528fc2905b85f3dc971db88021f3ce7ce"],
   ["os/chat-vfx.js",11957,"73703900b391ccf3e9dc27e3bae5f7098c391fbd730cb8e66c5e8fd71487ed15"],
   ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],

@@ -218,7 +218,7 @@
   }
   function memFor(c) {
     return api('/api/characters/' + encodeURIComponent(c.id) + '/memories').then(function (r) {
-      var list = ((r && r.memories) || []).filter(function (m) { return m && !m.retracted && m.kind !== 'dream' && m.content; });
+      var list = ((r && r.memories) || []).filter(function (m) { return m && !m.retracted && m.scope !== 'me' && m.kind !== 'dream' && m.content; });
       list.sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.importance || 0) - (a.importance || 0) || (b.createdAt || 0) - (a.createdAt || 0); });
       var out = list.slice(0, 18).map(function (m) { return '・' + String(m.content).slice(0, 160); });
       return out.length ? '【' + c.name + '記得的事】\n' + out.join('\n') : '';

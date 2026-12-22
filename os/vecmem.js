@@ -1087,8 +1087,8 @@
           allowed(cid) && !HOLD[cid] && !expired && (Number(conv.settings?.sealAt)||0)===seal;
         // Use the actual keyword picks from this turn, including pinned entries
         // and flashbacks. The UI and model see the very same selected evidence.
-        const select=ids=>{
-          const picked=valid()?evidence.filter(x=>x.type!=='mem'||!ids?.has(x.id)):[];
+        const select=(ids,max=3)=>{
+          const picked=valid()?evidence.filter(x=>x.type!=='mem'||!ids?.has(x.id)).slice(0,Math.max(0,max)):[];
           const lines=picked.map(x=>x.line);
           snapshot.lines=lines;
           return {evidence:picked,text:lines.length?

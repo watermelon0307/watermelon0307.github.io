@@ -40,14 +40,15 @@ try {
     CREATE TABLE messages(id TEXT PRIMARY KEY,conversation_id TEXT,meta TEXT,turn_id TEXT,variant INT,deleted_at INT,created_at INT);
     CREATE TABLE turns(id TEXT PRIMARY KEY,active_variant INT);
     CREATE TABLE memories(id TEXT PRIMARY KEY,character_id TEXT,source_message_id TEXT,created_at INT,
-      kind TEXT,state TEXT,pinned INT,retracted_at INT,superseded_by TEXT);
+      kind TEXT,state TEXT,pinned INT,retracted_at INT,superseded_by TEXT,scope TEXT);
     CREATE INDEX idx_memories_char ON memories(character_id,retracted_at);
+    CREATE TABLE rules(id TEXT PRIMARY KEY,character_id TEXT,content TEXT,created_at INT,source TEXT,ooc_room TEXT,ooc_message TEXT);
     CREATE TABLE unresolved(id TEXT PRIMARY KEY,character_id TEXT,content TEXT,created_at INT,due_at INT,closed_at INT);
     WITH RECURSIVE n(k) AS (VALUES(1) UNION ALL SELECT k+1 FROM n WHERE k<20000)
       INSERT INTO messages SELECT 's'||k,'room','{}',NULL,0,NULL,k FROM n;
     ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text';
     ALTER TABLE messages ADD COLUMN sender TEXT NOT NULL DEFAULT 'user';
-    INSERT INTO memories SELECT 'm'||created_at,'A',id,created_at,'event','',0,NULL,NULL FROM messages;
+    INSERT INTO memories(id,character_id,source_message_id,created_at,kind,state,pinned,retracted_at,superseded_by) SELECT 'm'||created_at,'A',id,created_at,'event','',0,NULL,NULL FROM messages;
     INSERT INTO unresolved SELECT 'u'||created_at,'A','讀書會',created_at,NULL,NULL FROM messages;
   `);
   store.migrate();
