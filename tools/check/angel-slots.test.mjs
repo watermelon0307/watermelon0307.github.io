@@ -395,3 +395,83 @@ test('opening an older club upgrades in place, even when only the schema marker 
   assert.deepEqual(db.get('SELECT title,body,starts_at,ends_at,ver FROM an_events WHERE id=?',e.event),old);
   assert.deepEqual(db.all('SELECT * FROM an_visits ORDER BY account'),arrivals);
 });
+
+test('the calendar filter runs before ranking, only on opt-in and after club permission',t=>{
+  const {env,db,D,settings,club,start,input}=fixture(t);
+  const requests=[];
+  const review=(times,mins,except)=>{
+    requests.push({times,mins,except});
+    return times.map((s,i)=>({busy:s<start+4*H,allDay:i===8,private:'not a public reason'}));
+  };
+  const arg={durationMin:60,personal:true};
+  const changes=db.get('SELECT total_changes() AS n').n;
+  assert.equal(input().slots[0].startsAt,start);
+  assert.equal(A.clubSlots(D,club,{...arg,personal:false},review).personal,undefined);
+  assert.equal(A.clubSlots(D,club,{...arg,personal:'true'},review).status,400);
+  assert.equal(A.clubSlots(D,'missing',arg,review).status,403);
+  assert.equal(A.clubSlots(D,club,arg).status,409);
+  assert.equal(requests.length,0);
+  const result=A.clubSlots(D,club,arg,review);
+  assert.deepEqual(result.slots.map(s=>s.startsAt),[start+4*H,start+5*H,start+6*H]);
+  assert.deepEqual(result.slots.map(s=>s.allDay),[true,false,false]);
+  assert.equal(result.personal,true);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].except,'');
+  assert.equal(requests[0].mins,60);
+  assert.doesNotMatch(JSON.stringify(result),/private|public reason|busy|calendar/);
+  assert.equal(changes,db.get('SELECT total_changes() AS n').n);
+  assert.deepEqual(env.requests,[]);
+  settings({participate:false});
+  assert.equal(A.clubSlots(D,club,arg,review).status,403);
+  assert.equal(requests.length,1);
+});
+test('a broken or incomplete calendar cannot silently return unfiltered recommendations',t=>{
+  const {D,club}=fixture(t);
+  const arg={durationMin:60,personal:true};
+  for(const check of [()=>null,()=>false,()=>[],()=>{throw Error('PRIVATE')},
+    times=>new Array(times.length),times=>times.map(()=>({busy:0})),times=>times.map(()=>({allDay:false}))]){
+    const res=A.clubSlots(D,club,arg,check);
+    assert.equal(res.status,409);
+    assert.doesNotMatch(JSON.stringify(res),/PRIVATE|slots|ticket/);
+  }
+  assert.deepEqual(A.clubSlots(D,club,arg,times=>times.map(()=>({busy:true,allDay:false}))).slots,[]);
+});
+test('recheck just the selected time when posting or moving, then deduplicate the receipt',t=>{
+  const {D,db,club,posts,send}=fixture(t);
+  const checks=[];
+  let busy=false,allDay=false,fail=false;
+  const preview=(more={})=>A.clubSlots(D,club,{durationMin:60,personal:true,...more},(times,minutes,except)=>{
+    checks.push({times,minutes,except});
+    if(fail)throw Error('PRIVATE');
+    return times.map(()=>({busy,allDay}));
+  }).slots[0];
+  const at=preview();
+  busy=true;
+  assert.equal(send(at,{personal:false}).status,409);
+  assert.deepEqual(checks.at(-1),{times:[at.startsAt],minutes:60,except:''});
+  busy=false;allDay=true;
+  assert.equal(send(at).status,409);
+  allDay=false;fail=true;
+  assert.equal(send(at).status,409);
+  assert.equal(posts(),0);
+  fail=false;
+  const sent=send(at);
+  assert.ok(sent.event);
+  const {event}=sent;
+  const n=checks.length;
+  fail=true;
+  assert.ok(send(at).duplicate);
+  assert.equal(checks.length,n);
+  fail=false;
+  const move=preview({event,ver:1});
+  assert.equal(checks.at(-1).except,event);
+  const save=()=>db.tx(()=>A.reschedule(D,event,{ver:1,startsAt:move.startsAt,slot:move.ticket}));
+  busy=true;
+  assert.equal(save().status,409);
+  assert.equal(A.event(D,event).startsAt,at.startsAt);
+  busy=false;
+  assert.ok(!save().error);
+  assert.equal(A.event(D,event).startsAt,move.startsAt);
+  assert.equal(posts(),1);
+  assert.doesNotMatch(JSON.stringify(db.all('SELECT * FROM an_posts')),/allDay|personal|PRIVATE|calendar/);
+});
