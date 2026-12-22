@@ -1,6 +1,6 @@
 // Local comparison is deliberately separate from voting. The private
 // result never becomes a payload for a group action, a model or analytics.
-import { describe, phase } from './link-plans.mjs'
+import { describe, phase, localMinute, minute, proposedTimes, optionsFor } from './link-plans.mjs'
 
 const states = {
   linked: '已經加入個人行事曆，這次不會重複新增。',
@@ -212,4 +212,160 @@ export function appointmentPanel({
     active: () => !!current,
     title: () => (current?.counts || current?.action === 'check' ? '對照我的行事曆' : '個人行事曆'),
   }
+}
+
+// Read-only before a poll exists. An alternative changes only the local
+// form. A subsequent create uses the normal review and audience checks.
+export function proposalPanel({ W, room, el, button, acts, lead, text, form, latest, now, live, draw, warn, wake }) {
+  let current
+  const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+  function stop() {
+    const old = current
+    current = null
+    if (!old) return
+    clearTimeout(old.timer)
+    old.controller.abort()
+  }
+  function back(message = '') {
+    if (!current) return false
+    stop()
+    draw(message)
+    return true
+  }
+  function compatible() {
+    const op = current
+    if (!op) return true
+    if (latest()?.audienceVersion !== op.version || !form() || op.zone !== zone()) {
+      back('成員或時區有變動，請重新比對。')
+      return false
+    }
+    return true
+  }
+  function valid(op) {
+    return current === op && live() && compatible()
+  }
+  function failed(op, e) {
+    if (!valid(op)) return
+    const reason = e?.message
+    const message = reason === 'time_changed' ? '時段已經太近或超出範圍，請調整時間。'
+      : reason === 'plan_changed' ? '群組成員或時區已變更，請稍後重新比對。'
+      : Object.hasOwn(problems, reason) ? problems[reason] : '目前無法比對，請稍後再試。'
+    back(message + ' 未送出投票。')
+    wake()
+  }
+  async function start() {
+    if (!live() || !form() || current) return
+    if (latest().audience < 2) return warn('需要另一位可接收邀請的真人群友才能發起。')
+    let input
+    try {
+      input = proposedTimes(form(), now())
+    } catch (error) {
+      return warn(error.code === 'PLAN_FORMAT' ? error.message : '請檢查時段。')
+    }
+    const op = {
+      controller: new AbortController(), version: latest().audienceVersion,
+      zone: zone(), time: performance.now(), ...input,
+    }
+    current = op
+    op.timer = setTimeout(() => failed(op), 18000)
+    draw()
+    try {
+      const reply = await W.api('/api/link/agenda', {
+        method: 'POST',
+        body: { action: 'suggest', room, audienceVersion: op.version, ...input },
+        signal: op.controller.signal,
+      })
+      if (!valid(op)) return
+      clearTimeout(op.timer)
+      const starts = op.starts
+      const options = optionsFor(starts, op.minutes, reply?.now)
+      if (
+        !Number.isSafeInteger(reply?.now) || !options ||
+        reply.minutes !== op.minutes || reply.zone !== op.zone ||
+        !Array.isArray(reply.rows) || reply.rows.length !== starts.length ||
+        !reply.rows.every((row, i) =>
+          row?.at === starts[i] && typeof row.day === 'boolean' && typeof row.overlap === 'boolean' &&
+          Array.isArray(row.alternatives) && row.alternatives.length <= (row.overlap ? 2 : 0) &&
+          row.alternatives.every(item => options[i].includes(item?.start) && typeof item.day === 'boolean')
+        )
+      ) throw Error('calendar_unavailable')
+      op.rows = reply.rows
+      op.selected = starts.slice()
+      op.timer = setTimeout(() => {
+        if (valid(op)) back('兩分鐘已過，請重新比對。原本填的時段已保留。')
+      }, Math.max(0, 120000 - (performance.now() - op.time)))
+      draw()
+    } catch (e) {
+      failed(op, e)
+    }
+  }
+  function apply(op) {
+    if (!valid(op)) return
+    if (performance.now() - op.time >= 120000) return back('結果已過期，請重新比對。')
+    if (new Set(op.selected).size !== op.selected.length) return warn('有兩個時段改到了同一時間，請另選一個。')
+    // Map by the original timestamp. The user's fields can be out of
+    // chronological order, whereas comparisons are always sorted.
+    const original = form().starts
+    const choices = new Map(op.starts.map((at, i) => [at, op.selected[i]]))
+    const starts = original.map(s => localMinute(choices.get(minute(s))))
+    try {
+      proposedTimes({ starts, minutes: form().minutes }, now())
+    } catch {
+      return back('時段有變動，請檢查草稿再比對。')
+    }
+    form().starts = starts
+    back('已更新草稿，還沒發起投票。')
+  }
+  function view() {
+    const op = current
+    if (!op.rows) return [
+      text('正在確認群組並比對這部裝置的餘溫行程⋯'),
+      acts(button('back', '取消比對', () => back())),
+    ]
+    const count = op.rows.filter(row => row.overlap).length
+    const fields = [
+      lead(count ? count + ' 個時段有衝突' : '目前沒有撞期', op.zone + ' · 每次 ' + op.minutes + ' 分鐘'),
+      text('結果只有你看得到。全天事項只作提醒。行程可能改變，這裡不會預約時間。'),
+    ]
+    const use = button('use-times', '套用到草稿', () => apply(op), 'wk-btn', true)
+    const day = flag => flag ? ' · 有全天事項' : ''
+    let editable = false
+    op.rows.forEach(({ at, day: allDay, overlap, alternatives }, i) => {
+      const when = describe(at, op.minutes)
+      if (!alternatives.length) {
+        fields.push(el('div.lk-plan-card', null, [
+          el('b', {text:when}),
+          el('span.lk-plan-meta', {text:(overlap?'有衝突，附近找不到替代時段':'沒有撞期') + day(allDay)}),
+        ]))
+        return
+      }
+      editable = true
+      const label = '時段 ' + (form().starts.findIndex(s => minute(s) === at) + 1) + ' 有衝突'
+      const group = el('div', { role: 'radiogroup', 'aria-label': label }, [el('h3', {text:label})])
+      const choices = [{ start: at, day: allDay }, ...alternatives]
+      choices.forEach(({ start, day: all }, j) => {
+        const input = el('input', { type:'radio', name:'proposed-' + i, 'data-option':i + '-' + j })
+        input.checked = start === op.selected[i]
+        input.onchange = () => {
+          if (!input.isConnected || !input.checked || !valid(op)) return
+          op.selected[i] = start
+          use.disabled = op.selected.every((time, index) => time === op.starts[index])
+        }
+        const delta = (start - at) / 60000
+        const offset = !j ? '保留原時段' : delta > 90 ? '隔天同一時間' :
+          (delta > 0 ? '晚 ' : '早 ') + Math.abs(delta) + ' 分鐘'
+        group.append(el('label.lk-plan-choice', null, [
+          input, el('span', null, [
+            el('b', { text: describe(start, op.minutes) }),
+            el('small', { text: offset + day(all) }),
+          ]),
+        ]))
+      })
+      fields.push(group)
+    })
+    const exit = button('back', '返回草稿', () => back())
+    fields.push(editable ? acts(exit, use) : acts(exit))
+    return fields
+  }
+  return { start, back, stop, compatible, view, active:()=>!!current, busy:()=>!!current && !current.rows }
 }
