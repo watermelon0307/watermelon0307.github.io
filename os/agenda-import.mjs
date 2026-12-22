@@ -11,7 +11,9 @@ const shapes = {
 function checkShape(b) {
   if (!b || typeof b !== 'object' || Array.isArray(b) || !Object.hasOwn(b, 'op')
     || typeof b.op !== 'string' || !Object.hasOwn(shapes, b.op)) fail('input')
-  const keys = shapes[b.op]
+  const withRange = Object.hasOwn(b,'range')
+  if (withRange && (b.op === 'discard' || b.range === undefined)) fail('input')
+  const keys = withRange ? [...shapes[b.op], 'range'] : shapes[b.op]
   if (Object.keys(b).length !== keys.length + 1 || keys.some(k => !Object.hasOwn(b, k))) fail('input')
 }
 function guard(ok) {
@@ -21,10 +23,13 @@ function eligible(row) {
   return row.prior && ['ready', 'removed'].includes(row.prior.state)
 }
 function display(r) {
-  const {slot, reason, title, day, dueAt, allDay, source} = r
-  if (reason === 'time') return {slot, reason, title, day, allDay}
-  if (reason) return {slot, reason}
-  return {slot, title, dueAt, allDay, source, state: r.prior.state}
+  const {slot, reason, title, day, dueAt, allDay, source, occurrence} = r
+  if (r.expandable) return {slot, reason, title, expandable:true}
+  if (reason === 'outside') return {slot, reason, title}
+  const key = occurrence ? {slot, occurrence} : {slot}
+  if (reason === 'time') return {...key, reason, title, day, allDay}
+  if (reason) return {...key, reason}
+  return {...key, title, dueAt, allDay, source, state: r.prior.state}
 }
 
 export function open(host) {
@@ -47,13 +52,17 @@ export function open(host) {
     tickets.set(ticket, {at, until, version, slots, proof})
     return slots ? {ticket, until, proof} : {ticket, until}
   }
-  function inspect({text, time}, zone) {
+  function inspect({text, time, range}, zone) {
     if (typeof time !== 'string') fail('time')
     const tasks = []
-    const rows = parse(text, zone, time).map(event => {
+    const rows = parse(text, zone, time, range).map(event => {
       const {uid, ...row} = event
       if (row.reason) return row
-      row.id = 'td_note_ics_' + digest(['ics/v1', uid]).slice(0, 48)
+      // A supported rule has at most one occurrence per source day.
+      // Keep that identity across overlapping ranges, title, reminder-time
+      // or device-zone changes. Never change IDs for existing single events.
+      const identity = row.occurrence ? ['ics/series/v1',uid,row.occurrence] : ['ics/v1',uid]
+      row.id = 'td_note_ics_' + digest(identity).slice(0, 48)
       tasks.push(row)
       return row
     })
@@ -61,7 +70,8 @@ export function open(host) {
     tasks.forEach((row, i) => { row.prior = prior[i] })
     // Bind both the complete source and the SQLite comparison (including
     // deletion revisions) so skipped rows cannot change after review.
-    return {rows, version: digest([host.hash(text), time, zone, rows])}
+    const window = range && [range.from,range.through]
+    return {rows, version: digest([host.hash(text), time, zone, rows, window])}
   }
   function request(b, signal) {
     checkShape(b)
