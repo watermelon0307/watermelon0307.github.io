@@ -4504,6 +4504,14 @@
     function available() {
       return !left && !closed && !document.hidden && navigator.onLine !== false;
     }
+    // A new document can be loading for several seconds before pagehide.
+    // Never prompt or block departure. Only listen during an update check.
+    function watchDeparture() {
+      window.addEventListener("beforeunload", pause);
+    }
+    function stopDeparture() {
+      window.removeEventListener("beforeunload", pause);
+    }
     function stopCheck() {
       const request = pending;
       pending = null;
@@ -4511,7 +4519,7 @@
     }
     async function newest(signal) {
       try {
-        const r = await window.fetch(location.pathname, { method: "HEAD", cache: "no-store", credentials: "same-origin", signal });
+        const r = await window.fetch(location.pathname, { method: "HEAD", cache: "no-store", mode: "same-origin", redirect: "error", credentials: "same-origin", signal });
         const t = r.ok ? Date.parse(r.headers.get("last-modified") || "") : NaN;
         return Number.isFinite(t) ? t : 0;
       } catch { return 0; }
@@ -4535,7 +4543,8 @@
     }
     async function check(atStart, canRetry = true) {
       if (pending || bar || closed || left) return;
-      if (!armed || !available()) { deferred = true; return; }
+      if (!armed || !available()) { deferred = true; stopDeparture(); return; }
+      watchDeparture();
       clearTimeout(scheduled);
       scheduled = null;
       deferred = false;
@@ -4546,12 +4555,13 @@
         // A slow startup must never cause an automatic replacement later.
         // Only retry an actual timeout, once, while still on this page.
         if (canRetry && available()) scheduled = setTimeout(() => check(false, false), 1000);
-        else stopListening();
+        else { stopDeparture(); stopListening(); }
       }, 8000);
       const t = await newest(job.signal);
       clearTimeout(timer);
       if (pending !== job) return;
       pending = null;
+      stopDeparture();
       stopListening();
       if (!t || !available() || job.signal.aborted || t - mine < 60000) return;
       let done = "";
@@ -4575,9 +4585,13 @@
       armed = true;
       stopWaiting();
       if (deferred) check(false);
-      else scheduled = setTimeout(() => check(true), 1500);
+      else {
+        watchDeparture();
+        scheduled = setTimeout(() => check(true), 1500);
+      }
     }
     function pause() {
+      stopDeparture();
       if (!armed || pending || scheduled != null) deferred = true;
       clearTimeout(scheduled);
       scheduled = null;
