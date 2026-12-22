@@ -127,6 +127,7 @@ async function originalLayout(p,legacy){
     return {v:1,L,F,lib,fseq};
   });
   assert.equal(view.L.pages.flat().filter(id=>id==='workspace').length,1);
+  assert.equal(view.L.pages.flat().filter(id=>id==='nocturne').length,1);
   if(!legacy)return null;
   view.L.dock.reverse();
   view.L.pages=view.L.pages.map(row=>row.filter(id=>!['workspace','notes','diary','weather'].includes(id)));
@@ -145,6 +146,7 @@ async function checkLayout(p,raw){
     return {v:1,L,F,lib,fseq};
   });
   assert.equal(view.L.pages.flat().filter(id=>id==='workspace').length,1);
+  assert.equal(view.L.pages.flat().filter(id=>id==='nocturne').length,1);
   assert.equal(await layout(p),raw,'rendering the desktop must not create an edit');
   if(raw){
     view.L.pages=view.L.pages.map(row=>row.filter(id=>id!=='workspace'));
@@ -226,6 +228,26 @@ async function scenario(divergent){
       assert.deepEqual(saved.F,JSON.parse(original).F);
       assert.ok(!saved.L.pages.flat().includes('workspace'));
       console.log('✓ 舊排版只讀補上工作空間，保留 Dock、資料夾與收起的 App，實際操作才存檔');
+      // A second user choice must survive subsequent reconciliation too.
+      await frame.evaluate(()=>WOS.instance().removeApp('nocturne'));
+      const hidden=await layout(b.page);
+      assert.deepEqual(JSON.parse(hidden).lib,['weather','workspace','nocturne']);
+      const reconcile=()=>frame.evaluate(()=>{
+        const {L,F,lib,fseq}=WOS.instance().loadLay();
+        return {v:1,L,F,lib,fseq};
+      });
+      const absent=await reconcile();
+      assert.deepEqual(absent,JSON.parse(hidden),'an intentionally hidden score stays in the library');
+      const beforeMusic=JSON.parse(hidden);
+      beforeMusic.lib=beforeMusic.lib.filter(id=>id!=='nocturne');
+      const legacy=JSON.stringify(beforeMusic);
+      await b.page.evaluate(([k,v])=>localStorage.setItem(k,v),[layoutKey,legacy]);
+      const migrated=await reconcile();
+      assert.equal(migrated.L.pages.flat().filter(id=>id==='nocturne').length,1);
+      migrated.L.pages=migrated.L.pages.map(row=>row.filter(id=>id!=='nocturne'));
+      assert.deepEqual(migrated,beforeMusic);
+      assert.equal(await layout(b.page),legacy,'showing a new score app is not an edit');
+      console.log('✓ 琴譜在全新、舊版和收起後的桌面都只出現一次，還原不會改寫存檔');
     }
     report.scenarios.push({divergent,action,stale,commits:server.commits,retries:1,rev:server.meta.rev,elapsedMs:Date.now()-started});
     if(divergent&&process.env.STUDY_LEDGER==='1'){
