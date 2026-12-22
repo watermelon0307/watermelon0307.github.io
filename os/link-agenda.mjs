@@ -1,6 +1,8 @@
 // Read-through adapter for the current profile. The remote read only
 // carries the room id. Calendar data, conflicts and receipts stay local.
-import { board, localMinute } from './link-plans.mjs'
+import { board } from './link-plans.mjs'
+import { availability } from './agenda-availability.mjs'
+export { conflicts } from './agenda-availability.mjs'
 
 const fail = (code, status = 409) => {
   throw Object.assign(new Error(code), { status })
@@ -10,60 +12,10 @@ const check = (ok, code) => {
 }
 const uuid = (value) =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)
-const source = 'todo,plan,date,reminder,event'
-const personal = (it) => {
-  if (!it || it.done || it.state === 'failed' || it.state === 'cancelled' || it.state === 'done') return false
-  if (it.src === 'event') {
-    const e = it.event
-    return (
-      !!e &&
-      !e.continued &&
-      (e.checkedIn === true || e.answer === 'yes' || ['book', 'group'].includes(e.origin))
-    )
-  }
-  return ['todo', 'plan', 'reminder', 'date'].includes(it.src)
-}
 
-// Half-open intervals. An undated task is absent. A deadline with no end
-// is a single point, not a guessed half-hour meeting. Count all-day notes
-// separately so a reminder for the day doesn't mark every slot as busy.
-export function conflicts(items, slots, minutes, except) {
-  return slots.map((start) => {
-    const end = start + minutes * 60000
-    let overlap = 0,
-      day = 0
-    const seen = new Set()
-    for (const it of items) {
-      if (!personal(it) || it.id === except || seen.has(it.id)) continue
-      check(
-        typeof it.id === 'string' &&
-          Number.isSafeInteger(it.at) &&
-          (it.end == null || Number.isSafeInteger(it.end)),
-        'calendar_unavailable',
-      )
-      seen.add(it.id)
-      const after = it.end > it.at ? it.end : it.at + 1
-      if (it.at < end && start < after) {
-        if (it.allDay) day++
-        else overlap++
-      }
-    }
-    return { overlap, day }
-  })
-}
 function summary(host, p, row) {
   const slots = p.chosen ? [p.starts[p.chosen - 1]] : p.starts
-  // The previous day includes a late group event crossing midnight.
-  const d = new Date(slots[0])
-  d.setDate(d.getDate() - 1)
-  const from = localMinute(d).slice(0, 10),
-    to = localMinute(slots.at(-1) + p.minutes * 60000 - 1).slice(0, 10)
-  const value = host.calendar({ from, to, all: true, src: source })
-  check(
-    value && !value.error && Array.isArray(value.items) && !value.next && value.total === value.items.length,
-    'calendar_unavailable',
-  )
-  return conflicts(value.items, slots, p.minutes, row ? 'todo:' + row.id : null)
+  return availability(q=>host.calendar(q), slots, p.minutes, row ? 'todo:' + row.id : null)
 }
 
 export function open(host) {

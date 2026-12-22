@@ -40348,7 +40348,7 @@ function ywLifeCalWall(date, time, tz) {
 // 沒有 starts_at 的舊資料庫回 []。社團活動只列你現在還是成員的社團（退社了就不在你的行事曆），note 寫社團名稱和你的表態。
 // 群活動存在群聊設定（conversations.settings.activities，os/group-info.js 寫 startsAt）；兩邊分開讀，一邊讀不到不影響另一邊。
 // 活動採讀取投影。只取本人的回覆和當版報到，絕不為了打開行事曆而跑遷移、排程或模型。
-function ywLifeCalAngel(e, t0, t1, nowMs = e.now ? e.now().getTime() : Date.now()) {
+function ywLifeCalAngel(e, t0, t1, nowMs = e.now ? e.now().getTime() : Date.now(), strict = false) {
   const out = [];
   try {
     const db = e.db, tables = new Set(db.all("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'an_%'").map((r) => r.name));
@@ -40402,6 +40402,7 @@ function ywLifeCalAngel(e, t0, t1, nowMs = e.now ? e.now().getTime() : Date.now(
       }
     }
   } catch {
+    if(strict)throw Error('calendar_unavailable');
     /* 讀不到 ANGEL 的活動：只少這一段 */
   }
   try {
@@ -40419,6 +40420,7 @@ function ywLifeCalAngel(e, t0, t1, nowMs = e.now ? e.now().getTime() : Date.now(
       }
     }
   } catch {
+    if(strict)throw Error('calendar_unavailable');
     /* 沒有群聊表（測試、舊資料庫）：略過 */
   }
   try {
@@ -40443,6 +40445,7 @@ function ywLifeCalAngel(e, t0, t1, nowMs = e.now ? e.now().getTime() : Date.now(
       }
     }
   } catch {
+    if(strict)throw Error('calendar_unavailable');
     /* 讀不到讀書會：只少這一段 */
   }
   return out.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
@@ -40494,6 +40497,14 @@ function ywLifeCalendar(e, q = {}) {
     const until = it.allDay ? it.end ?? it.at + 864e5 : it.src === "event" ? it.end ?? it.at : it.at;
     if (open && (it.done || (it.event?.answer === "no" && !it.event?.checkedIn) || (it.src !== "todo" && until <= nowMs))) return;
     const d = new Date(it.at), time = it.allDay ? "" : p2(d.getHours()) + ":" + p2(d.getMinutes());
+    if (q.busyOnly) {
+      // Protected in-process view for a scheduling request. No title,
+      // editable reference, role name, note or profile leaves this view.
+      items.push({id:it.id,src:it.src,at:it.at,end:it.end??null,done:!!it.done,state:it.state,
+        allDay:!!it.allDay,event:it.event&&{origin:it.event.origin,answer:it.event.answer,
+          checkedIn:!!it.event.checkedIn,continued:!!it.event.continued}});
+      return;
+    }
     if (q.finder) {
       // A large title search never needs private notes, role records, local
       // time-zone metadata or the rest of an event's participation history.
@@ -40517,7 +40528,8 @@ function ywLifeCalendar(e, q = {}) {
   };
   // 待辦（/api/todos）：有到期日的才排得進日子；TA 幫你加的（created_by 是角色）who 還是你，char 是那位 TA
   if (want("todo")) for (const row of e.db.all(
-    (q.finder || q.weekPreview ? "SELECT id,title,due_at,done_at,created_by,created_at" : "SELECT *") +
+    (q.busyOnly ? "SELECT id,due_at,done_at" :
+      q.finder || q.weekPreview ? "SELECT id,title,due_at,done_at,created_by,created_at" : "SELECT *") +
     " FROM todos WHERE due_at >= ? AND due_at < ?" + (open ? " AND done_at IS NULL" : "") +
     (charId ? " AND created_by = ?" : ""), t0, t1, ...(charId ? [charId] : []))) {
     const td = im(row);
@@ -40530,7 +40542,8 @@ function ywLifeCalendar(e, q = {}) {
   // 停掉的重複計畫不列；停掉的一次性計畫只在那天已經過了才列（跟 TA 的手機一樣）。open：只要還在進行、還沒到、還沒打卡的
   if (want("plan")) {
     const todayS = Ye(now);
-    for (const r of e.db.all("SELECT id, character_id, title, repeat, time, date, weekday, done_dates, active, created_at FROM plans ORDER BY time, id")) {
+    const fields=q.busyOnly ? "id" : "id, character_id, title";
+    for (const r of e.db.all("SELECT "+fields+", repeat, time, date, weekday, done_dates, active, created_at FROM plans ORDER BY time, id")) {
       const rep = String(r.repeat ?? ""), active = Number(r.active) === 1, doneD = st(r.done_dates, []), hm = ywLifeCalHm(r.time);
       if (open ? !active : !active && (rep !== "once" || String(r.date ?? "") > todayS)) continue;
       const cid = r.character_id ? String(r.character_id) : null, since = r.created_at ? Ye(new Date(Number(r.created_at))) : "";
@@ -40611,7 +40624,7 @@ function ywLifeCalendar(e, q = {}) {
     });
   }
   // 個人行事曆預設按開始日分頁。工作空間和本週可以要求跨日延續，使用不同 id，不改原始開始時間或重複可報到紀錄。
-  if (!only && want("event")) for (const ev of ywLifeCalAngel(e, q.carry ? t0 - 108e5 : t0, t1, nowMs)) {
+  if (!only && want("event")) for (const ev of ywLifeCalAngel(e, q.carry ? t0 - 108e5 : t0, t1, nowMs, q.busyOnly)) {
     put(ev);
     if (q.carry && ev.end != null) {
       const next = new Date(ev.at);
@@ -50943,10 +50956,36 @@ function ywAnApp(e) {
   // as（配 author）：用別人的角度看（我的空間的訪客預覽「載入更早的」），規則是 yw-angel.js 的 allows／visFor
   t.get("/api/an/feed", wrap((c, N, D) => out(c, N.feed(D, { tab: c.req.query("tab") || "", beforeId: c.req.query("beforeId") || "", before: c.req.query("before") || "", author: c.req.query("author") || "", community: c.req.query("community") || "", as: c.req.query("as") || "" }))));
   t.get("/api/an/post/:id", wrap((c, N, D) => out(c, N.post(D, c.req.param("id")))));
+  // These explicit user actions may be followed immediately by a reload.
+  // Do not announce success before the IndexedDB transaction completes.
+  // Both publication and time changes have stable idempotency keys.
+  const commitActivity = async (c, D, write, render) => {
+    const epoch=ywFileEpoch, raw=D.db.raw;
+    const valid=()=>D.current() && D.db===A.db && raw===D.db.raw &&
+      epoch===ywFileEpoch && !gF && !ywRestoreTransaction;
+    const stale=()=>c.json({error:"存檔或使用身分已變更，請重新開啟活動確認。"},409);
+    if(!valid())return stale();
+    if(!JE || !ywLoadOk || !raw?.key || typeof raw.flush!=="function" || raw.inTx)
+      return c.json({error:"這部裝置目前無法儲存，請先確認網站資料與儲存空間。"},503);
+    const result=D.db.tx(write);
+    if(result && !result.error){
+      try { await raw.flush(); }
+      catch {
+        if(!valid())return stale();
+        return c.json({error:"活動變更仍在記憶體中。請先別離開，確認儲存空間後用原內容再試一次。"},507);
+      }
+      if(!valid())return stale();
+    }
+    return render(c,result);
+  };
   t.post("/api/an/post", wrap(async (c, N, D) => {
-    const input=await body(c), r=D.db.tx(() => N.write(D, input));
-    if (r?.event && !r.error && !r.duplicate && D.current()) ywCalendarChanged(A);
-    return r.error ? out(c, r) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
+    const input=await body(c);
+    const render=(c,r)=>{
+      if (r?.event && !r.error && D.current()) ywCalendarChanged(A);
+      return r.error ? out(c, r) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
+    };
+    return input?.event ? commitActivity(c,D,()=>N.write(D,input),render) :
+      render(c,D.db.tx(()=>N.write(D,input)));
   }));
   t.delete("/api/an/post/:id", wrap((c, N, D) => out(c, D.db.tx(() => N.remove(D, c.req.param("id"))))));
   // 改你自己一則貼文的可見範圍（公開／熟人／只有自己）：別人的 403、活動和超過原文的引用 400（yw-angel.js 的 setVis）
@@ -51012,20 +51051,42 @@ function ywAnApp(e) {
   const evOut = (c, r) => r == null ? c.json({ error: "找不到這個活動，可能已經取消了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "", ver: r.ver ?? null }, r.status || 400) : c.json(r);
   t.post("/api/an/community/:id/slots", wrap(async (c, N, D) => {
     const input=await c.req.json().catch(()=>null);
-    return out(c,N.clubSlots(D,c.req.param("id"),input));
+    const personal=input?.personal===true;
+    if(!personal)return out(c,N.clubSlots(D,c.req.param("id"),input));
+
+    // Only this foreground request can opt into the calendar. Never
+    // place a calendar reader on the shared actor/simulation bridge.
+    const epoch=ywFileEpoch, signal=c.req.raw.signal;
+    const available=()=>D.current() && !document.hidden && !signal.aborted && epoch===ywFileEpoch &&
+      !gF && !ywRestoreTransaction && typeof globalThis.YWTaskList?.meetingMinutes==="function";
+    const stopped=()=>c.json({error:"目前無法完整比對餘溫行事曆，請重新查詢。"},409);
+    if(!available())return stopped();
+    let availability;
+    try { ({availability}=await import('./os/agenda-availability.mjs')); }
+    catch { return stopped(); }
+    if(!available()||typeof availability!=="function")return stopped();
+    const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Five-minute private capability. Only the candidate starts and
+    // duration enter, and only clash and all-day flags leave this scope.
+    const check=(starts,minutes,except)=>{
+      if(!available()||!zone||zone!==Intl.DateTimeFormat().resolvedOptions().timeZone)return null;
+      const rows=availability(q=>ywLifeCalendar(A,{...q,busyOnly:true}),starts,minutes,except?"event:"+except:null);
+      return available()?rows.map(row=>({busy:row.overlap>0,allDay:row.day>0})):null;
+    };
+    return out(c,N.clubSlots(D,c.req.param("id"),input,check));
   }));
   t.get("/api/an/event/:id", wrap((c, N, D) => evOut(c, N.event(D, c.req.param("id")))));
   t.post("/api/an/event/:id/time", wrap(async (c, N, D) => {
     const b = await body(c);
-    return evOut(c, D.db.tx(() => N.reschedule(D, c.req.param("id"), b)));
+    return commitActivity(c,D,()=>N.reschedule(D,c.req.param("id"),b),evOut);
   }));
   t.post("/api/an/event/:id/checkin", wrap(async (c, N, D) => {
     const b=await body(c);
-    return evOut(c,D.db.tx(()=>N.checkIn(D,c.req.param("id"),b)));
+    return commitActivity(c,D,()=>N.checkIn(D,c.req.param("id"),b),evOut);
   }));
   t.post("/api/an/event/:id/rsvp", wrap(async (c, N, D) => {
     const b = await body(c);
-    return evOut(c, D.db.tx(() => N.rsvp(D, c.req.param("id"), b)));
+    return commitActivity(c,D,()=>N.rsvp(D,c.req.param("id"),b),evOut);
   }));
   t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
   t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
