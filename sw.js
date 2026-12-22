@@ -270,7 +270,7 @@ const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js"
 const APP_REOPEN = [
   [...LINK_BUNDLE, SHARED_REVIEW],
   [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js"],
-  [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js"],
+  [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js","os/chat-files.js","os/chat-files.css"],
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
   [...FLOW_BUNDLE, "os/mcp.js?v=20261216-mobile1"], FLOW_RUNNER,
   THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
@@ -308,6 +308,7 @@ const APP_REOPEN = [
 const CHAT_REOPEN = [
   ["os/chat-tidy.js", "os/chat-tidy.css"],
   ["os/chat-more.js", "os/chat-more.css"],
+  ["os/chat-files.js", "os/chat-files.css"],
   ["os/chat-forms.js", "os/chat-forms.css"],
   ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
   ["os/chat-call.js", "os/chat-call.css"],
@@ -324,7 +325,7 @@ const SHELL_LIST = [
   ...NOTES_BUNDLE, ...NOTE_REVIEW, ...ALBUM_BUNDLE, ...GROUP_BUNDLE, ...MEMORY_BUNDLE,
   "os/chat-err.js", "os/home-chat.js", "yw-chat-sync.js", "yw-gift.js", "yw-call-avatar.js", "os/char-alts.js", "os/char-gone.js",
   "os/dream-store.js", "os/ledger-agent.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js",
-  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-more.css", "os/chat-more.js",
+  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-more.css", "os/chat-more.js", "os/chat-files.css", "os/chat-files.js",
   "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-visit.css", "os/chat-visit.js",
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",

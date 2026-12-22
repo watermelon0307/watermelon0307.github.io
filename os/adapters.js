@@ -183,7 +183,7 @@
     var base = function (o) {
       // A recall can arrive before the POST acknowledgement. Keep its link
       // to the optimistic row without retaining any of the recalled text.
-      if (from === 'me' && m.kind === 'text' && typeof meta.operationId === 'string') o.operationId = meta.operationId;
+      if (from === 'me' && (m.kind === 'text' || m.kind === 'voice') && typeof meta.operationId === 'string') o.operationId = meta.operationId;
       return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number(m.createdAt) || Date.now(), turn: m.turnId || null, srvKind: m.kind, reacts: meta.reactions || null, edited: !!meta.edited }, o);
     };
     // 撤回的訊息只顯示一行提示，不顯示原文（以前角色撤回的內容會照樣出現）
@@ -198,12 +198,20 @@
       return base({ xk: 'song', type: 'song', text: noMark(text), sng: { url: String(cv.url), title: String(cv.title || ''), sec: +cv.sec || 0, peaks: Array.isArray(cv.peaks) ? cv.peaks.slice(0, 48).map(Number) : [] } });
     }
     switch (m.kind) {
-      case 'text': out = base({ text: vfxShow(noMark(text)) }); break;
+      case 'text':
+        // 傳給 TA 的文件（chat-files.js 畫成檔案卡）：泡泡裡只放你說的那句話，檔名和字數在卡片上，全文點開才讀
+        if (Array.isArray(meta.files) && meta.files.length) {
+          out = base({ text: String(meta.caption || ''), files: meta.files.slice(0, 4).map(function (f) { f = f || {}; return { name: String(f.name || '未命名檔案'), kind: String(f.kind || 'txt'), size: +f.size || 0, chars: +f.chars || 0, total: +f.total || +f.chars || 0, head: String(f.head || '') }; }), fdHead: !!meta.fdHead });
+          break;
+        }
+        out = base({ text: vfxShow(noMark(text)) }); break;
       case 'voice': {
         var vraw = noMark(meta.transcript || text), vt = vfxShow(vraw);
         // 自動轉成語音的普通回覆，原本已經顯示過文字。重讀舊紀錄時也沿用這個判斷。
         var autoText = from === 'npc' && !!m.turnId && !!meta.gen && !meta.asked && !meta.sing;
-        out = base({ voice: { tx: vt, raw: vraw, autoText: autoText, sing: !!meta.sing, dur: Math.max(1, Math.min(60, Math.round(+meta.durationSec || Array.from(vt).length / 4) || 1)) } });
+        out = base({ voice: { tx: vt, raw: vraw, autoText: autoText, sing: !!meta.sing, dur: Math.max(1, Math.min(meta.audio ? 600 : 60, Math.round(+meta.durationSec || Array.from(vt).length / 4) || 1)) } });
+        // 自己按住說話時留下的原聲；noText＝當時沒有轉成文字
+        if (from === 'me' && meta.audio && /^\/uploads\/va_[\w.]+$/.test(String(meta.audio.url || ''))) { out.voice.audio = String(meta.audio.url); if (meta.noText) { out.voice.noText = true; out.voice.tx = out.voice.raw = ''; } }
         break;
       }
       case 'image': {
@@ -279,7 +287,7 @@
       default: return null;
     }
     if (!out) return null;
-    if (!String(out.text || '').trim() && !out.pic && !out.picGrad && !out.picCap && !out.voice && !out.type && !out.card && !out.xk) return null;
+    if (!String(out.text || '').trim() && !out.pic && !out.picGrad && !out.picCap && !out.voice && !out.files && !out.type && !out.card && !out.xk) return null;
     // 引用：發言者、選取的一段、多重引用、原訊息撤回／刪除（後端 meta.quote／meta.quotes；畫法在 chat-ops.js）
     var qs = Array.isArray(meta.quotes) && meta.quotes.length > 1 ? meta.quotes : meta.quote ? [meta.quote] : [];
     if (qs.length && qs[0]) {
@@ -2815,7 +2823,7 @@
     }
     function unsaved(m) {
       return m.failed || (m.from === 'me' && !m.srv && !m.sid &&
-        (m.text || m.voice || m.pic || m.upl || m.type));
+        (m.text || m.voice || m.pic || m.upl || m.files || m.type));
     }
     // 僅存活於這個視窗和這一輪。正式訊息仍由資料庫提供。
     const streams = inst.__textStreams = new Map(), generating = new Map();
@@ -2857,10 +2865,10 @@
       };
       streams.set(m.id, store);
     }
-    var drafts = W.draftStore('direct', 300);
+    var drafts = W.draftStore('direct', 4000);
     inst.__editDraft = function (value) {
       var state = inst.state, conv = convOf[state.who];
-      var draft = value.slice(0, 300);
+      var draft = value.slice(0, 4000);
       if (!conv || state.view !== 'chat') return false;
       const changed = !!draft.trim() !== !!state.draft.trim();
       if (changed && !inst.__refreshComposer) return false;
@@ -3395,6 +3403,7 @@
       if (cmd || !conv) return origSend(override, cmd);
       var text = typeof override === 'string' ? override : String(s0.draft || '').trim();
       if (!text) return;
+      if (text.length > 4000) { W.toast('一則最多 4,000 字，這段有 ' + text.length + ' 字。分成幾則，或從「＋ → 文件」傳'); return; }
       var owner = W.draftOwner(), operationId = W.beginMessage(text);
       if (!operationId) return;
       var r = s0.replyTo;
@@ -3539,7 +3548,7 @@
           var th = (inst.state.threads[key] || []), dup = null, kind = m.kind;
           // Identical strings can be separate sends. Use the operation ID
           // across the whole thread; retain the heuristic for older events.
-          if (kind === 'text' && mm.operationId) {
+          if ((kind === 'text' || kind === 'voice') && mm.operationId) {
             dup = th.find(x=>x.from==='me' && !x.srv && !x.sidLock && x.operationId===mm.operationId);
           } else for (var i = th.length - 1; i >= 0 && i >= th.length - 8; i--) {
             var x = th[i];
@@ -3580,7 +3589,7 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'files', 'fdHead'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
         }, !!stream);
@@ -3953,7 +3962,7 @@
     loadScript('chat-live.js');
     // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）
     var l7 = document.createElement('link'); l7.rel = 'stylesheet'; l7.href = 'chat-visit.css'; document.head.appendChild(l7);
-    var l8 = document.createElement('link'); l8.rel = 'stylesheet'; l8.href = 'chat-more.css'; document.head.appendChild(l8);   // 回覆版本、轉發的聊天記錄、用量（chat-more.js）
+    var l8 = document.createElement('link'); l8.rel = 'stylesheet'; l8.href = 'chat-more.css'; document.head.appendChild(l8); var lcf = document.createElement('link'); lcf.rel = 'stylesheet'; lcf.href = 'chat-files.css'; document.head.appendChild(lcf);   // 回覆版本、轉發的聊天記錄、用量（chat-more.js）
     loadScript('chat-visit.js');
     loadScript('chat-whisper.js');
     var l11 = document.createElement('link'); l11.rel = 'stylesheet'; l11.href = 'voice-skin.css'; document.head.appendChild(l11);   // 語音條樣式：六款皮膚、角色色系、自己調（voice-skin.js）
@@ -3965,7 +3974,7 @@
         'bond.js','emoji-art.js','emoji.js','ocr.js','pinch-view.js',
         'chat-plus.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
       ].map(function (src) { return loadScript(src, true); }));
-    }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
+    }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-files.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
       // 請 TA 唱你選的歌（自己架的唱歌服務）：要在 chat-plus.js、chat-voice.js 之後接上（「歌」的卡片蓋過它們畫的泡泡）
       .then(function () { return loadScript('sing-client.js'); }).then(function () { return loadScript('chat-sing.js'); });
     var l9 = document.createElement('link'); l9.rel = 'stylesheet'; l9.href = 'chat-sing.css'; document.head.appendChild(l9);

@@ -66,8 +66,9 @@
     if (rec.messageId) item.messageId = String(rec.messageId);
     if (rec.kind === 'voice') {
       item.kind = 'voice';
-      item.dur = Math.max(1, Math.min(60, Math.round(+rec.dur) || Math.ceil(Array.from(item.text).length / 4) || 1));
+      item.dur = Math.max(1, Math.min(600, Math.round(+rec.dur) || Math.ceil(Array.from(item.text).length / 4) || 1));
       if (rec.raw && String(rec.raw) !== item.text) item.raw = String(rec.raw).slice(0, 4000);
+      if (/^\/uploads\/va_[\w.]+$/.test(String(rec.audio || ''))) item.audio = String(rec.audio);   // 自己錄的原聲（檔案跟著那則訊息）
     }
     if (!item.text.trim()) return null;   // 純空白不收
     var a = read();
