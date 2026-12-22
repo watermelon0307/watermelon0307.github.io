@@ -135,6 +135,7 @@ jobs:
           # 記憶更正；也走生命檔案「查看來源」：更正記憶後聊天召回新的說法、「這段不對」拿掉與復原（tools/check/memory-lifefile.mjs，手機與 iPad）
           node tools/check/memory-correction.e2e.mjs
           node tools/memfile-test/memfile.e2e.mjs
+          node tools/memfile-test/memfile-edge.e2e.mjs
           node tools/check/feedback-sql.test.mjs
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs
           node tools/check/flow-wallet.test.mjs

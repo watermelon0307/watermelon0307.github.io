@@ -31,14 +31,14 @@
       var head = !open ? { saved: '已經記下來', no: '沒有記', gone: '這一條已經清掉了' }[st] || '' : a.why ? '要記住這件事嗎？' : up ? nm + ' 想更新一條記憶' : nm + ' 想記住這件事';
       Object.assign(vm, {
         isSys: false, xMf: true, xid: String(m.id), mfCls: 'xmf-' + st + (b ? ' xmf-busy' : ''), mfT: head,
-        mfWhyOn: open && !!a.why, mfWhy: a.why === 'call' ? '通話裡你說要記住的' : '這段聊天設成不寫進記憶，按了只會記下這一件',
+        mfWhyOn: open && (a.why === 'call' || a.why === 'said'), mfWhy: a.why === 'call' ? '通話裡你說要記住的' : '這段聊天設成不寫進記憶，按了只會記下這一件',
         mfOldOn: open && up && !!a.before, mfOld: a.before || '',
         mfTxOn: st !== 'gone', mfName: a.name || '', mfNameOn: !!a.name, mfTx: a.content || '',
         mfTags: [TAB[a.tab] || TAB.you, LEVEL[a.level] || LEVEL.topic].concat(a.aliases && a.aliases.length ? ['也叫 ' + a.aliases.join('、')] : []).map(function (t) { return { t: t }; }),
         mfTagOn: st === 'open' || st === 'saved',
         mfErrOn: !!fail[k], mfErr: fail[k] || '',
         mfOpen: open, mfSaveT: b ? '正在記…' : '記下來', mfOff: b ? 'true' : 'false',
-        mfSeeOn: st === 'saved', mfNoteOn: open, mfNote: '還沒寫進去。按「記下來」後只有 ' + nm + ' 看得到。',
+        mfSeeOn: st === 'saved', mfNoteOn: open, mfNote: up ? '還沒改。按「記下來」會換掉原本的寫法，誰看得到不變。' : '還沒寫進去。按「記下來」後只有 ' + nm + ' 看得到。',
         mfAria: head + '：' + (a.content || '')
       });
     }
@@ -93,7 +93,7 @@
     function editor(who, m) {
       var X = inst.__xmApi, a = m.mf || {}; if (!X) { flash('還在載入，等一下再按'); return; }
       var d = { tab: TAB[a.tab] ? a.tab : 'you', level: LEVEL[a.level] ? a.level : 'topic' }, run = false;
-      var el = X.openSheet('<div class="xm-peek"><b>改一下再記</b><p>按「記下來」才會寫進檔案，只有 ' + X.esc(nameOf(who)) + ' 看得到。要給別人看，到記憶檔案裡加。</p></div>' +
+      var el = X.openSheet('<div class="xm-peek"><b>改一下再記</b><p>按「記下來」才會寫進檔案，' + (a.op === 'update' ? '誰看得到不變' : '只有 ' + X.esc(nameOf(who)) + ' 看得到') + '。要改給誰看，到記憶檔案裡選。</p></div>' +
         '<label class="xm-fld"><span>要記的事</span><textarea class="xm-ta xmf-ta" data-in="content" rows="3" maxlength="300">' + X.esc(a.content || '') + '</textarea></label>' +
         '<label class="xm-fld"><span>主題（可以不填）</span><input data-in="name" maxlength="24" placeholder="例如：小狗、面試" value="' + X.esc(a.name || '') + '"></label>' +
         '<label class="xm-fld"><span>其他叫法（用、分開）</span><input data-in="aliases" maxlength="160" placeholder="例如：豆豆、那隻柴犬" value="' + X.esc((a.aliases || []).join('、')) + '"></label>' +

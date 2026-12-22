@@ -45,7 +45,7 @@
     const my = ++turn;
     try {
       const d = await api('/api/memfile'), sig = JSON.stringify(d); if (my !== turn || S.dead) return;
-      const same = S.sig === sig && S.view === 'file';
+      const same = S.sig === sig;
       S.d = d; S.err = ''; S.sig = sig; if (S.who && !charOf(S.who)) S.who = '';
       if (same) return;   // 內容沒變就不重畫：手指正按著的按鈕不會被換掉
     } catch (e) { if (my !== turn || S.dead) return; S.err = why(e); S.sig = ''; }
@@ -60,16 +60,16 @@
       (it.aliases.length ? '<span class="mf-al">也叫 ' + esc(it.aliases.join('、')) + '</span>' : '') +
       '<span class="mf-ft">' + (who.length ? '<span class="mf-avs">' + who.slice(0, 4).map((c) => face(c, 's')).join('') + '</span><span>' + esc(who.length === 1 ? who[0].name + ' 看得到' : who.length <= 2 ? who.map((c) => c.name).join('、') + ' 看得到' : who.length + ' 位角色看得到') + '</span>'
         : '<span class="mf-warn">' + svg('eye') + '還沒選誰看得到</span>') +
-      (over ? '<span class="mf-warn">' + svg('warn') + '超過字數，這次不會帶</span>' : '') + '</span></button></li>';
+      (over ? '<span class="mf-warn">' + svg('warn') + '放不下，提到時才會帶</span>' : '') + '</span></button></li>';
   }
   function meterCard() {
     if (!S.who) return '';
-    const c = charOf(S.who), m = S.d.meters[S.who] || { used: 0, max: S.d.budget, over: [] }, pct = Math.min(100, Math.round(m.used / m.max * 100));
-    return '<section class="mf-meter wk-card"><div class="mf-mh"><b>每次聊天會放進去</b><span class="wk-num">' + m.used + '／' + m.max + ' 字</span></div>' +
-      '<span class="wk-progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + m.max + '" aria-valuenow="' + m.used + '" aria-label="每次聊天會放進去的字數"><i style="width:' + pct + '%"></i></span>' +
+    const c = charOf(S.who), m = S.d.meters[S.who] || { used: 0, max: S.d.budget, over: [] }, cap = m.cap || Math.floor(m.max * .7), pct = Math.min(100, Math.round(m.used / cap * 100));   // 「每次都帶」最多用七成，剩下的留給聊到才帶的
+    return '<section class="mf-meter wk-card"><div class="mf-mh"><b>每次聊天會放進去</b><span class="wk-num">' + m.used + '／' + cap + ' 字</span></div>' +
+      '<span class="wk-progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + cap + '" aria-valuenow="' + m.used + '" aria-label="每次聊天會放進去的字數"><i style="width:' + pct + '%"></i></span>' +
       '<p>' + (c && !c.longTerm ? esc(c.name) + ' 的長期記憶關著，這份檔案不會帶給 TA。到角色設定打開就會。'
         : m.over.length ? '有 ' + m.over.length + ' 條「每次都帶」放不下。把次要的改成「相關才帶」，或到右上角把字數調高。'
-        : '剩下的字數留給「相關才帶」和「問到才帶」，提到時才放進去。') + '</p></section>';
+        : '另外留 ' + (m.max - cap) + ' 字給「相關才帶」和「問到才帶」，提到時才放進去。') + '</p></section>';
   }
   function paintFile() {
     const box = $('mf-file'), d = S.d;
@@ -180,7 +180,7 @@
       await api('/api/memfile' + (f.id ? '/' + enc(f.id) : ''), { method: f.id ? 'PUT' : 'POST', body: f.id ? Object.assign(body, force ? {} : { rev: f.rev }) : Object.assign(body, { opId: f.opId }) });
       if (S.form !== f) { load(); return; }
       S.tab = f.tab; if (S.who && !f.scope.includes(S.who)) S.who = '';
-      S.stale = false; shut(); toast(f.scope.length ? '存好了' : '存好了，還沒有選誰看得到'); load();
+      S.stale = false; shut(); toast(f.scope.length ? '存好了' : '存好了，還沒有選誰看得到'); paint(); load();
     } catch (e) {
       f.busy = false; if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = '存起來'; }
       const d = (e && e.data) || {};
@@ -206,7 +206,7 @@
         const w = x.was || {}, who = (w.scope || []).map(charOf).filter(Boolean).map((c) => c.name);
         return '<li><b>' + esc(ACT[x.act] || '改過') + '</b><time>' + when(x.at) + '</time><p class="mf-q">' + (w.name ? '<strong>' + esc(w.name) + '</strong>　' : '') + esc(w.content) + '</p><small>' + esc([TAB[w.tab], LEVEL[w.level], who.length ? who.join('、') + ' 看得到' : '沒有人看得到'].concat((w.aliases || []).length ? ['也叫 ' + w.aliases.join('、')] : []).filter(Boolean).join(' · ')) + '</small>' +
           (i ? '<button type="button" class="wk-btn-ghost" data-m="undo" data-id="' + esc(x.id) + '">回到這個寫法</button>' : '<em>現在的寫法</em>') + '</li>';
-      }).join('') + '</ol><p class="mf-er" id="mf-er" role="alert" hidden></p><p class="mf-src">最多留最近 30 次。</p>');
+      }).join('') + '</ol><p class="mf-er" id="mf-er" role="alert" hidden></p><p class="mf-src">最多留最近 30 次。回到舊的寫法時，誰看得到維持現在的設定。</p>');
     } catch (e) { fail(why(e)); }
   }
   async function act(p, o, ok) {
@@ -244,12 +244,13 @@
     try {
       const l = await api('/api/conversations'); if (s.cid !== id) return;
       s.rooms = (Array.isArray(l) ? l : []).filter((c) => c.type === 'direct' && (c.members || []).length === 1 && c.members[0] === id);
-      s.room = (s.rooms[0] || {}).id || '';
+      s.room = (s.rooms.find((r) => r.id === s.keepRoom) || s.rooms[0] || {}).id || '';
       if (!s.room) s.planErr = '跟 ' + nameOf(id) + ' 還沒有聊過';
     } catch (e) { s.planErr = why(e); }
     await count();
   }
   function span(s) {
+    if (s.span === 'next' && s.next) return s.next;
     if (s.span === 'all') return [0, Date.now()];
     if (s.span !== 'pick') { const d = new Date(); d.setHours(0, 0, 0, 0); return [d.getTime() - (+s.span - 1) * DAY, Date.now()]; }
     const a = new Date(s.from + 'T00:00:00').getTime(), b = new Date(s.to + 'T00:00:00'); b.setDate(b.getDate() + 1);
@@ -276,31 +277,37 @@
     const s = S.sum, p = s.plan; if (!p || !p.items.length || !p.ai || s.run) return;
     const room = s.rooms.find((r) => r.id === s.room) || {}, batches = [];
     for (let i = 0; i < p.items.length; i += SIZE) { const g = p.items.slice(i, i + SIZE); batches.push({ ids: g.map((x) => x[0]), a: g[0][1], b: g[g.length - 1][1], st: 'wait', items: [] }); }
-    s.job = { v: 1, id: rid(), room: s.room, cid: s.cid, title: room.title || '', from: p.from, to: p.to, at: Date.now(), batches: batches }; s.drafts = {}; s.note = '';
+    s.job = { v: 1, id: rid(), room: s.room, cid: s.cid, title: room.title || '', from: p.from, to: p.to, at: Date.now(), batches: batches, more: p.count - p.items.length }; s.drafts = {}; s.note = '';
     go();
   }
   async function go() {
     const s = S.sum, j = s.job; if (!j || s.run) return;
     const list = left(j), run = s.run = { ctrl: new AbortController(), n: 0, all: list.length }; s.note = ''; paint(); $('mf-scroll').scrollTop = 0;
     await keep();
+    let miss = 0;
     for (const b of list) {
       if (run.ctrl.signal.aborted) break;
       const i = j.batches.indexOf(b); run.i = i; paint();
       try {
+        // 排好之後才刪掉、收回的訊息先拿掉，不然這一批怎麼重試都不會成功（只在本機算，不用模型）
+        const now = await api('/api/conversations/' + enc(j.room) + '/memo-range?from=' + b.a + '&to=' + (b.b + 1) + '&skip=0'), ok = new Set(now.items.map((x) => x[0]));
+        b.ids = b.ids.filter((x) => ok.has(x));
+        if (!b.ids.length) { b.st = 'gone'; b.err = ''; run.n++; await keep(); paint(); continue; }
         const r = await api('/api/conversations/' + enc(j.room) + '/memorize', { body: { ids: b.ids, strict: true }, signal: run.ctrl.signal });
         if (run.ctrl.signal.aborted) break;   // 你按了停止：這一批的結果不收，之後再做
-        b.stamp = r.stamp; b.at = Date.now(); b.err = '';
+        b.stamp = r.stamp; b.at = Date.now(); b.err = ''; miss = 0;
         if (r.empty) b.st = 'empty';
         else { b.st = 'draft'; b.items = r.draft.map((x) => ({ content: x.content, kind: x.kind, importance: x.importance, on: true, to: 'mem', tab: (F.guessTab || (() => 'you'))(x.content) })); s.drafts[i] = r.draftId; }
       } catch (e) {
         if (run.ctrl.signal.aborted) break;
-        b.st = 'fail'; b.err = why(e);
+        b.st = 'fail'; b.err = why(e); miss++;
       }
       run.n++; await keep(); paint();
       if (S.dead) return;
+      if (miss >= 2) break;   // 沒網路、額度用完時不要一批一批撞下去
     }
     const stop = run.ctrl.signal.aborted; s.run = null;
-    if (!s.note) s.note = stop ? '停下來了。整理好的還在，其餘的可以之後接著做。' : '';
+    if (!s.note) s.note = miss >= 2 ? '連續兩批沒有成功，先停下來。看一下網路或 AI 額度，再接著做。' : stop ? '停下來了。整理好的還在，其餘的可以之後接著做。' : '';
     paint();
   }
   // 草稿的領取券過期、或重開過：訊息都沒變就換一張新的，不再用模型
@@ -334,12 +341,14 @@
     }
     s.saving = false;
     if (bad) s.note = '有 ' + bad + ' 批沒有存成，原因寫在下面。';
-    load();
+    paint(); load();
   }
-  async function finish() {
-    const s = S.sum;
+  async function finish(next) {
+    const s = S.sum, j = s.job, last = j && j.batches[j.batches.length - 1];
     try { await api('/api/memfile/sum', { method: 'DELETE' }); } catch (e) { toast('沒有清掉：' + why(e)); return; }
-    S.sum = Object.assign(NEW(), { ready: true, cid: s.cid }); shut(); $('mf-scroll').scrollTop = 0; await pickRole(s.cid);
+    // 接著整理後面的：從上次最後一則之後開始，沒存的那些不會又從頭算一次
+    const go = next === true && last ? { span: 'next', next: [last.b + 1, j.to], keepRoom: j.room } : {};
+    S.sum = Object.assign(NEW(), { ready: true, cid: s.cid }, go); shut(); $('mf-scroll').scrollTop = 0; await pickRole(s.cid);
   }
   function setup() {
     const s = S.sum, c = charOf(s.cid), p = s.plan, n = p ? Math.ceil(p.items.length / SIZE) : 0;
@@ -347,14 +356,14 @@
     let h = '<p class="mf-lead">把以前聊過的一段時間整理成幾條記憶。整理完是草稿，你看過、改過、挑過才會存。</p><div class="wk-card mf-box">' +
       '<div class="mf-f"><span>跟誰聊的</span><button type="button" class="mf-role" data-m="roles">' + (c ? face(c, 's') + '<b>' + esc(c.name) + '</b>' : '<b>選一位角色</b>') + '<em>換一位</em></button></div>';
     if (s.rooms && s.rooms.length > 1) h += '<div class="mf-f"><span>哪段聊天</span><div class="mf-chips" role="radiogroup" aria-label="哪段聊天">' + s.rooms.map((r) => '<button type="button" role="radio" data-m="room" data-id="' + esc(r.id) + '" aria-checked="' + (r.id === s.room) + '">' + esc(r.title || '主要聊天') + '</button>').join('') + '</div></div>';
-    h += '<div class="mf-f"><span>哪段時間</span><div class="mf-chips" role="radiogroup" aria-label="哪段時間">' + [['7', '最近 7 天'], ['30', '最近 30 天'], ['all', '全部'], ['pick', '自己選']].map((x) => '<button type="button" role="radio" data-m="span" data-v="' + x[0] + '" aria-checked="' + (s.span === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' +
+    h += '<div class="mf-f"><span>哪段時間</span><div class="mf-chips" role="radiogroup" aria-label="哪段時間">' + (s.next ? [['next', '接著上次的']] : []).concat([['7', '最近 7 天'], ['30', '最近 30 天'], ['all', '全部'], ['pick', '自己選']]).map((x) => '<button type="button" role="radio" data-m="span" data-v="' + x[0] + '" aria-checked="' + (s.span === x[0]) + '">' + x[1] + '</button>').join('') + '</div>' +
       (s.span === 'pick' ? '<div class="mf-dates"><label>從<input class="wk-input" type="date" id="mf-from" value="' + s.from + '" max="' + ymd(Date.now()) + '"></label><label>到<input class="wk-input" type="date" id="mf-to" value="' + s.to + '" max="' + ymd(Date.now()) + '"></label></div>' : '') + '</div>' +
       '<div class="mf-sw"><span id="mf-skip-l"><b>跳過整理過的</b><small>已經變成記憶的訊息不再整理一次</small></span><button type="button" class="wk-switch" role="switch" data-m="skip" aria-labelledby="mf-skip-l" aria-checked="' + s.skip + '"></button></div></div>';
     h += '<div class="wk-card mf-box mf-cost" role="status">';
     if (s.counting || (!p && !s.planErr)) h += '<p class="mf-p">' + (s.room || !s.rooms ? '正在算有幾則…' : '選好就會算有幾則') + '</p>';
     else if (s.planErr) h += '<p class="mf-p">' + esc(s.planErr) + '</p>';
     else {
-      const more = p.count - p.items.length, extra = [p.done && '跳過整理過的 ' + p.done + ' 則', p.held && p.held + ' 則看起來有密碼或你沒同意記的敏感內容，不會送出去', p.sealed && '封檔線以上的不算', more > 0 && '一次最多 ' + p.max + ' 則，剩下的 ' + more + ' 則存完再做一次'].filter(Boolean);
+      const more = p.count - p.items.length, extra = [p.done && '跳過整理過的 ' + p.done + ' 則', p.held && p.held + ' 則看起來有密碼或你沒同意記的敏感內容，不會送出去', p.sealed && '封檔線以上的不算', more > 0 && '一次最多 ' + p.max + ' 則，後面還有 ' + more + ' 則' + (p.over ? '以上' : '') + '，做完可以接著整理'].filter(Boolean);
       h += p.items.length ? '<p class="mf-big"><b class="wk-num">' + p.items.length + '</b> 則，分 <b class="wk-num">' + n + '</b> 批</p><p class="mf-p">會用 ' + times(n) + '模型，算進你的 AI 用量。</p>' : '<p class="mf-p">這段時間沒有可以整理的訊息。</p>';
       if (extra.length) h += '<ul class="mf-ex">' + extra.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>';
       if (p.items.length) h += p.ai ? '<button type="button" class="wk-btn mf-wide" data-m="start">開始整理</button>' : '<p class="mf-warn">' + svg('warn') + '還沒有接上 AI 模型，沒辦法整理。</p><button type="button" class="wk-btn-ghost mf-wide" data-m="ai">去接 AI 模型</button>';
@@ -364,6 +373,7 @@
   function batchHtml(b, i, busy) {
     const j = S.sum.job, head = '<div class="mf-bh"><b>第 ' + (i + 1) + ' 批</b><span>' + (day(b.a) === day(b.b) ? day(b.a) : day(b.a) + ' – ' + day(b.b)) + ' · ' + b.ids.length + ' 則</span></div>';
     if (b.st === 'wait') return '<li class="wk-card mf-b">' + head + '<p class="mf-p">還沒整理</p></li>';
+    if (b.st === 'gone') return '<li class="wk-card mf-b">' + head + '<p class="mf-p">這一批的訊息已經刪掉，或現在不能整理了。</p></li>';
     if (b.st === 'empty') return '<li class="wk-card mf-b">' + head + '<p class="mf-p">看過了，沒有值得記的事。</p></li>';
     if (b.st === 'fail') return '<li class="wk-card mf-b">' + head + '<p class="mf-warn">' + svg('warn') + esc(b.err || '沒有整理成功') + '</p></li>';
     const saved = b.st === 'saved', kept = b.items.filter((x) => x.ok);
@@ -377,9 +387,17 @@
     if (!s || !s.ready || !S.d) { box.innerHTML = S.err && !S.d ? '<div class="mf-empty"><p>' + esc(S.err) + '</p></div>' : '<p class="mf-wait" role="status">讀取中…</p>'; return; }
     if (!s.job) { box.innerHTML = setup(); return; }
     const j = s.job, r = s.run, wait = left(j), op = open(j), on = op.reduce((n, b) => n + b.items.filter((x) => x.on && !x.ok).length, 0), all = j.batches.length, fin = !wait.length && !op.length;
+    // 整理中只換進度和清單：「停在這裡」那顆按鈕不能每批重畫一次，手指按到一半會按空
+    const live = r && box.querySelector('.mf-run [data-m="stop"]');
+    if (live) {
+      box.querySelector('.mf-run [role="status"]').textContent = '正在整理第 ' + ((r.i || 0) + 1) + '／' + all + ' 批';
+      const bar = box.querySelector('.mf-run [role="progressbar"]'); bar.setAttribute('aria-valuenow', r.n); bar.firstElementChild.style.width = Math.max(4, r.n / r.all * 100) + '%';
+      box.querySelector('.mf-bs').innerHTML = j.batches.map((b, i) => batchHtml(b, i, true)).join(''); box.querySelectorAll('textarea').forEach(grow);
+      return;
+    }
     let h = '<section class="wk-card mf-box mf-run"><div class="mf-role as">' + (charOf(j.cid) ? face(charOf(j.cid), 's') : '') + '<b>' + esc(nameOf(j.cid)) + '</b><em>' + (j.from ? day(j.from) : '最早') + ' – ' + day(j.to - 1) + '</em></div>';
     if (r) h += '<div class="mf-mh"><b role="status">正在整理第 ' + ((r.i || 0) + 1) + '／' + all + ' 批</b></div><span class="wk-progress" role="progressbar" aria-valuemin="0" aria-valuemax="' + r.all + '" aria-valuenow="' + r.n + '" aria-label="整理進度"><i style="width:' + Math.max(4, r.n / r.all * 100) + '%"></i></span><p class="mf-p">可以隨時停。已經送出的那一批可能還是會算用量，整理好的會留著。</p><button type="button" class="wk-btn-ghost mf-wide" data-m="stop">停在這裡</button>';
-    else if (fin) h += '<p class="mf-big">整理完了</p><p class="mf-p">' + (j.batches.some((b) => b.items.some((x) => x.ok)) ? '存了 ' + j.batches.reduce((n, b) => n + b.items.filter((x) => x.ok).length, 0) + ' 條。存進記憶的在記憶館看得到，存進檔案的在「記憶檔案」。' : '這次沒有存下任何一條。') + '</p><button type="button" class="wk-btn mf-wide" data-m="finish">再整理一段</button><button type="button" class="wk-btn-ghost mf-wide" data-m="tofile">看記憶檔案</button>';
+    else if (fin) h += '<p class="mf-big">整理完了</p><p class="mf-p">' + (j.batches.some((b) => b.items.some((x) => x.ok)) ? '存了 ' + j.batches.reduce((n, b) => n + b.items.filter((x) => x.ok).length, 0) + ' 條。存進記憶的在記憶館看得到，存進檔案的在「記憶檔案」。' : '這次沒有存下任何一條。') + '</p>' + (j.more > 0 ? '<button type="button" class="wk-btn mf-wide" data-m="next">接著整理後面的</button>' : '') + '<button type="button" class="' + (j.more > 0 ? 'wk-btn-ghost' : 'wk-btn') + ' mf-wide" data-m="finish">再整理一段</button><button type="button" class="wk-btn-ghost mf-wide" data-m="tofile">看記憶檔案</button>';
     else {
       h += '<p class="mf-big">' + (op.length ? '<b class="wk-num">' + on + '</b> 條草稿等你看' : '還有 ' + wait.length + ' 批沒整理') + '</p>' + (op.length ? '<p class="mf-p">' + svg('spark') + 'AI 整理的，可能不完全對。改好、挑好再存，沒勾的不會存。</p>' : '');
       if (s.note) h += '<p class="mf-p mf-note" role="status">' + esc(s.note) + '</p>';
@@ -395,19 +413,24 @@
   const draftOf = (el) => { const li = el.closest('[data-k]'); return li && S.sum.job ? S.sum.job.batches[+li.dataset.b].items[+li.dataset.k] : null; };
 
   /* ───────── 事件 ───────── */
+  // 寫到一半想關掉：先說一聲，再按一次才真的不要
+  function holdForm() {
+    const f = S.form; if (S.sheet !== 'form' || !f || f.busy || f.leave || !dirty()) return false;
+    f.leave = true; $('mf-sheet-f').insertAdjacentHTML('afterbegin', '<p class="mf-er" id="mf-leave" role="alert">還沒存。再關一次就不要這次寫的</p>'); return true;
+  }
   function back() {
-    if (shut()) return true;
+    if (holdForm() || shut()) return true;
     if (S.view === 'sum' && !S.direct) { S.view = 'file'; paint(); $('mf-scroll').scrollTop = 0; return true; }
     return false;
   }
   $('mf-back').addEventListener('click', () => { if (back()) return; if (W && W.back) W.back(); else history.back(); });
   if (W && typeof W.handleBack === 'function') { const o = W.handleBack; W.handleBack = function () { return back() || o.apply(this, arguments); }; }
   $('mf-set').addEventListener('click', settings);
-  $('mf-scrim').addEventListener('click', shut);
+  $('mf-scrim').addEventListener('click', () => { if (!holdForm()) shut(); });
   $('mf').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-m]'); if (!b || b.disabled) return;
     const m = b.dataset.m, f = S.form, s = S.sum;
-    if (m === 'x') { if (S.sheet === 'log' && S.log) { reopen(S.log); return; } shut(); }
+    if (m === 'x') { if (S.sheet === 'log' && S.log) { reopen(S.log); return; } if (!holdForm()) shut(); }
     else if (m === 'retry') load();
     else if (m === 'tab') { S.tab = b.dataset.t; paint(); $('mf-t-' + S.tab).focus({ preventScroll: true }); }
     else if (m === 'who') { S.who = b.dataset.id; paint(); }
@@ -433,7 +456,7 @@
     else if (m === 'ask') setOne({ ask: b.getAttribute('aria-checked') !== 'true' });
     else if (m === 'sum') sumOpen('');
     else if (m === 'roles') sheet('roles', '跟誰聊的', '<div class="mf-roles one">' + chars().map((c) => '<button type="button" data-m="role" data-id="' + esc(c.id) + '" aria-pressed="' + (s.cid === c.id) + '">' + face(c, 's') + '<span>' + esc(c.name) + '</span><i>' + svg('check') + '</i></button>').join('') + '</div>');
-    else if (m === 'role') { shut(); pickRole(b.dataset.id); }
+    else if (m === 'role') { shut(); if (s.next) { s.next = null; s.keepRoom = ''; s.span = '30'; } pickRole(b.dataset.id); }
     else if (m === 'room') { s.room = b.dataset.id; count(); }
     else if (m === 'span') { s.span = b.dataset.v; count(); }
     else if (m === 'skip') { s.skip = !s.skip; count(); }
@@ -445,6 +468,7 @@
     else if (m === 'redo') { const x = s.job.batches[+b.dataset.b]; Object.assign(x, { st: 'wait', items: [], err: '', stale: false }); go(); }
     else if (m === 'drop') sure('不要這份草稿？', '還沒存的草稿會清掉，已經存進去的不受影響。下次要再用模型整理。', '不要了', finish, true);
     else if (m === 'finish') finish();
+    else if (m === 'next') finish(true);
     else if (m === 'tofile') { S.direct = false; S.view = 'file'; S.who = charOf(s.cid) ? s.cid : ''; $('mf-scroll').scrollTop = 0; paint(); }
     else if (m === 'ck') { const x = draftOf(b); x.on = !x.on; keep(); paint(); const n = document.querySelector('[data-b="' + b.closest('[data-k]').dataset.b + '"][data-k="' + b.closest('[data-k]').dataset.k + '"] .mf-ck'); if (n) n.focus({ preventScroll: true }); }
     else if (m === 'to') { const x = draftOf(b); x.to = b.dataset.v; keep(); b.parentNode.querySelectorAll('button').forEach((y) => y.setAttribute('aria-checked', String(y === b))); }
@@ -452,6 +476,7 @@
   function reopen(id) { const it = S.d.entries.find((x) => x.id === id); if (it) form(it); else { shut(); toast('這一條已經刪掉了'); } }
   $('mf').addEventListener('input', (e) => {
     const t = e.target;
+    if (S.form && S.form.leave) { S.form.leave = false; const n = $('mf-leave'); if (n) n.remove(); }
     if (t.id === 'mf-content') { $('mf-count').textContent = len(t.value) + '／300'; fail(''); }
     else if (t.closest('.mf-drafts')) { const x = draftOf(t); if (x) x.content = t.value; grow(t); }
   });
@@ -463,7 +488,7 @@
   });
   $('mf').addEventListener('keydown', (e) => {
     if (e.target.id === 'mf-alias' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); read(); addAlias(); return; }
-    if (e.key === 'Escape' && S.sheet) { e.stopPropagation(); shut(); return; }
+    if (e.key === 'Escape' && S.sheet) { e.stopPropagation(); if (!holdForm()) shut(); return; }
     const t = e.target.closest && e.target.closest('[role="tab"]');
     if (t && /^Arrow(Left|Right)$/.test(e.key)) { const k = Object.keys(TAB), i = (k.indexOf(S.tab) + (e.key === 'ArrowRight' ? 1 : 2)) % 3; S.tab = k[i]; paint(); $('mf-t-' + S.tab).focus({ preventScroll: true }); }
   });

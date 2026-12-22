@@ -35864,7 +35864,7 @@ async function ZSA(e, A, t) {
     if (!sC || !sT) return;
     sS && Et(e, { conversationId: A, sender: "system", kind: "system", content: sS });
     try {
-      sM && !ywHushRoom(i) && $s(e, sC.id, { content: sM, state: "", importance: 2, kind: "event", source: "chat" });
+      sM && !ywHushRoom(i) && !ywNoMemWhy(e, A) && $s(e, sC.id, { content: sM, state: "", importance: 2, kind: "event", source: "chat" });
     } catch {
     }
     Ul(e, { conv: i, character: sC, directorNote: `（導演提示）${sT}` }).catch((er) => console.error("[snoop]", er));
@@ -35877,7 +35877,7 @@ async function ZSA(e, A, t) {
     if (!gC || !gS) return;
     Et(e, { conversationId: A, sender: "system", kind: "system", content: gS });
     try {
-      gM && !ywHushRoom(i) && $s(e, gC.id, { content: gM, state: "", importance: 2, kind: "event", source: "chat" });
+      gM && !ywHushRoom(i) && !ywNoMemWhy(e, A) && $s(e, gC.id, { content: gM, state: "", importance: 2, kind: "event", source: "chat" });
     } catch {
     }
     return;
@@ -43316,19 +43316,20 @@ function ywMemoRange(e, room, {from,to,skip}) {
   if(at.why)return {status:409,code:"MEMSUM_"+at.why.toUpperCase(),error:ywMemoWhy[at.why]};
   if(![from,to].every(Number.isFinite)||from<0||to<=from)return {status:400,error:"時間範圍不對"};
   const {cid,ch,pref,seal}=at, low=Math.max(seal,from-1);
-  const rows=db.all(`SELECT src.*, EXISTS (SELECT 1 FROM memory_inputs mi JOIN memories m ON m.id=mi.memory_id
-      WHERE mi.message_id=src.id AND m.character_id=?) AS ywDone
-    FROM messages src LEFT JOIN turns t ON t.id=src.turn_id
-    WHERE src.conversation_id=? AND src.created_at>? AND src.created_at<? AND ${ywMemoSql(db)}
-    ORDER BY src.created_at,src.id LIMIT 6000`,cid,room,low,to,cid,cid,cid);
-  const all=[]; let done=0, held=0;
+  // 整理過的在資料庫裡就跳過、另外數，不佔這次要看的 6000 則（不然聊得多的人永遠輪不到後面）
+  const used=`EXISTS (SELECT 1 FROM memory_inputs mi JOIN memories m ON m.id=mi.memory_id WHERE mi.message_id=src.id AND m.character_id=?)`;
+  const scope=`FROM messages src LEFT JOIN turns t ON t.id=src.turn_id
+    WHERE src.conversation_id=? AND src.created_at>? AND src.created_at<? AND ${ywMemoSql(db)}`;
+  const args=[room,low,to,cid,cid,cid];
+  const rows=db.all(`SELECT src.* ${scope} ${skip?`AND NOT ${used}`:""} ORDER BY src.created_at,src.id LIMIT 6000`,...args,...(skip?[cid]:[]));
+  const done=skip?db.get(`SELECT count(*) n ${scope} AND ${used}`,...args,cid).n:0;
+  const all=[]; let held=0;
   for(const row of rows){
-    if(skip&&row.ywDone){done++;continue;}
     const m=ea(row);
     ywMemoLine(m,pref) ? all.push([m.id,m.createdAt]) : held++;
   }
   const model=e.llm.get({characterId:cid});
-  return {ok:true,character:{id:cid,name:ch.name},items:all.slice(0,ywMemoRangeMax),count:all.length,max:ywMemoRangeMax,size:60,
+  return {ok:true,character:{id:cid,name:ch.name},items:all.slice(0,ywMemoRangeMax),count:all.length,over:rows.length>=6000,max:ywMemoRangeMax,size:60,
     done,held,sealed:seal>from,ai:!!model&&model.name!=="mock"};
 }
 function ywMemoSelection(e, room, ids) {
@@ -43416,14 +43417,16 @@ async function ywMemoDraft(e, room, ids, signal, strict=false) {
       }
     }catch(x){
       // The local quotation fallback is also subject to the recheck below.
-      failed=String(x?.message||"").slice(0,120);
+      // 額度用完、金鑰不對、沒網路：用聊天室錯誤卡同一套說法，原始錯誤先遮掉金鑰再給
+      const E=globalThis.YWErr, raw=String(x?.message||"");
+      failed=E?.say?.(x)||(E?.scrub?E.scrub(raw):"").trim().slice(0,120);
     }
     if(!reader.current()||ywMemoSelection(e,room,ids)?.stamp!==stamp)return ywMemoStale();
     const ai=draft.length>0;
     // 記憶總結不拿原句湊數：沒有值得記的就說沒有，模型沒回好就說沒有成功
     if(strict&&!ai)return replied ? {ok:true,ai:true,empty:true,count:rows.length,draft:[],stamp} :
       {status:502,code:"MEMSUM_MODEL",error:!model||model.name==="mock" ? "還沒有接上 AI 模型，沒辦法整理" :
-        "這一批沒有整理成功，可以再試一次"+(failed?"（"+failed+"）":"")};
+        "這一批沒有整理成功，可以再試一次"+(failed?"："+failed:"")};
     if(!ai)draft=[{content:`${Ye(new Date(rows[0].createdAt))} 聊到：${lines.join("／")}`.slice(0,300),kind:"event",importance:3}];
     const draftId=ywMemoTicket(e,{room,cid,stamp,owner,epoch});
     if(!draftId)return {status:429,error:"正在儲存其他草稿，請稍後再試。"};
@@ -47716,7 +47719,7 @@ function GFA(e) {
   return e.db.all("SELECT * FROM inventory ORDER BY created_at DESC, rowid DESC LIMIT 300").map((A) => DnA(e, A));
 }
 function bnA(e, A, t, i, n, s) {
-  $s(e, A, { kind: "milestone", content: i, state: "", importance: 4, source: "chat", card: { title: t, date: Ye(e.now()), line: i, conversationId: n, sourceMessageId: s } });
+  ywNoMemWhy(e, n) || $s(e, A, { kind: "milestone", content: i, state: "", importance: 4, source: "chat", card: { title: t, date: Ye(e.now()), line: i, conversationId: n, sourceMessageId: s } });
 }
 function UFA(e, A) {
   const t = A ?? {}, i = e.data.tuning.living.mall, n = typeof t.to == "string" && t.to && t.to !== "me" ? t.to : "me", s = n === "me" ? null : bY(e, n), a = mi(e);

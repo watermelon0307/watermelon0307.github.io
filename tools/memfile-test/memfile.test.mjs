@@ -56,8 +56,18 @@ ok('只認明確的請求',()=>{
   assert.equal(F.wants('幫我記住，我對花生過敏').content,'我對花生過敏');
   assert.equal(F.wants('記住這件事').content,'');
   assert.equal(F.wants('Please remember this: I hate cilantro').content,'I hate cilantro');
-  for(const t of ['你記住了嗎','我記住了','不要記住這個','記得帶傘','記不住啦'])assert.equal(F.wants(t),null,t);
+  for(const t of ['你記住了嗎','我記住了','不要記住這個','記得帶傘','記不住啦',
+    '別忘了吃藥','老師說要記住公式','我把它記下來了','你有記住這件事嗎','記住這件事了嗎','希望你能記住今天','我記一下','他叫我記住這件事','Do you remember this?'])assert.equal(F.wants(t),null,t);
+  // 記下來的要是完整的話，不能剩半句
+  for(const [t,c] of [['可以幫我記一下嗎，下週一面試','下週一面試'],['把這個記下來：我家的貓叫咪咪','我家的貓叫咪咪'],['我對花生過敏記住','我對花生過敏'],['阿哲記住，我不吃辣','我不吃辣'],
+    ['別忘了我明天考試','我明天考試'],['别忘了，明天面试','明天面试'],['請你把這件事記下來',''],['你要記住：我不吃香菜','我不吃香菜']])assert.equal(F.wants(t)?.content,c,t);
 });
+ok('英文單字要整個字才算在問；「哪怕」不是在問',()=>{
+  const b=[{id:'c',tab:'you',level:'asked',name:'生日',content:'三月五號',aliases:[],createdAt:1}];
+  for(const t of ['the whole 生日 thing','哪怕是生日也要上班'])assert.equal(F.pick(b,{text:t}).list.length,0,t);
+  assert.equal(F.pick(b,{text:'我生日是哪天'}).list.length,1);
+});
+ok('編號尾巴一樣的兩條，給模型看的編號不會撞在一起',()=>assert.notEqual(F.code('mf_sum_aaaaaa_0_1'),F.code('mf_sum_bbbbba_0_1')));
 ok('TA 的提議',()=>{
   const p=F.parse('好呀\n[[memfile tab=you name=小狗 text=養了一隻柴犬，叫豆豆 alias=豆豆|Bean]]');
   assert.deepEqual([p.length,p[0].tab,p[0].name,p[0].content,p[0].aliases],[1,'you','小狗','養了一隻柴犬，叫豆豆',['豆豆','Bean']]);
@@ -130,6 +140,26 @@ const say=(t,i='u1')=>[{id:i,sender:'user',kind:'text',content:t,meta:{}}];
   await w.call('DELETE','/'+r.entry.id); await w.call('DELETE','/'+r.entry.id+'?hard=1');
   assert.ok(!JSON.stringify(w.db.all("SELECT content,meta FROM messages WHERE id=?",id)).includes('豆豆'));   // 徹底清掉時卡片也不留內容
   n+=8;
+}
+{ // 一般聊天：TA 沒照格式提議，你明說「記住」也有卡；關掉「TA 可以提議」之後只剩你明說的
+  const w=world(),plain='好，我記著。',raw='[[memfile text=TA 自己想記的事]]';
+  let c=F.card(w.e,w.D,w.conv,{id:'A'},say('記住，我對花生過敏','k1'),plain);
+  assert.deepEqual([c.meta.action.why,c.meta.action.content,w.count()],['asked','我對花生過敏',0]);
+  assert.equal(F.card(w.e,w.D,w.conv,{id:'A'},say('今天好累','k2'),plain),null);
+  await w.call('PUT','/settings',{ask:false});
+  assert.equal(F.hint(w.e,w.D,w.conv,say('今天好累','k3')),'');
+  assert.equal(F.card(w.e,w.D,w.conv,{id:'A'},say('今天好累','k3'),raw),null,'關掉提議：TA 不能自己提');
+  assert.ok(!/不寫進記憶/.test(F.hint(w.e,w.D,w.conv,say('記住，我不吃辣','k4'))));
+  c=F.card(w.e,w.D,w.conv,{id:'A'},say('記住，我不吃辣','k4'),raw); assert.equal(c.meta.action.content,'我不吃辣');
+  const id=w.post(c); assert.equal((await w.call('POST','/card/'+id,{act:'save'})).card.meta.action.st,'saved'); assert.equal(w.count(),1);
+  // 拿掉過的角色，回到舊的寫法也不會又看得到
+  const e0=(await w.call('GET','')).entries[0],lg=(await w.call('GET','/'+e0.id+'/log')).log;
+  await w.call('PUT','/'+e0.id,{content:'不吃辣，也不吃酸',scope:[]});
+  const back=await w.call('POST','/'+e0.id+'/undo',{logId:lg[0].id}); assert.deepEqual([back.entry.content,back.entry.scope],['我不吃辣',[]]);
+  // 刪掉的全部列得出來，不會藏起來清不掉
+  for(let i=0;i<65;i++){const r=await w.call('POST','',{content:'第 '+i+' 條'});await w.call('DELETE','/'+r.entry.id);}
+  assert.equal((await w.call('GET','')).deleted.length,65);
+  n+=6;
 }
 for(const [name,set] of [['只看不記',{quiet:true}],['完全隔離',{quiet:true,noRecall:true}]]){
   const w=world(set),raw='[[memfile text=TA 自己想記的事]]';

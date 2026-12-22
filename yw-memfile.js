@@ -112,7 +112,7 @@
   }
 
   // ═════════ 挑哪幾條、字數預算 ═════════
-  var ASK = /[?？]|記得|记得|還記|还记|記不記|记不记|是誰|是谁|哪|什麼時候|什么时候|幾號|几号|幾歲|几岁|有沒有(?:跟|和|告訴)|有没有(?:跟|和|告诉)|叫什麼|叫什么|跟你說過|跟你说过|[嗎吗呢]\s*$|remember|who|what|when|where|did i/i;
+  var ASK = /[?？]|記得|记得|還記|还记|記不記|记不记|是誰|是谁|哪(?!怕)|什麼時候|什么时候|幾號|几号|幾歲|几岁|有沒有(?:跟|和|告訴)|有没有(?:跟|和|告诉)|叫什麼|叫什么|跟你說過|跟你说过|[嗎吗呢]\s*$|\b(?:remember|who|what|when|where|did i)\b/i;
   function asking(text) { return ASK.test(str(text)); }
   function line(it, hit) {
     var also = names(it).slice(it.name && !aliasIssue(it.name) ? 1 : 0).map(function (n) { return n.raw; }).filter(function (x) { return x !== flat(it.name); });
@@ -121,7 +121,12 @@
     if (hit && it.name && fold(hit) !== fold(flat(it.name))) t += '（對方這次說的「' + hit + '」就是' + flat(it.name) + '）';
     return t;
   }
-  function code(id) { return str(id).slice(-5); }
+  // 給模型看的短編號：整個編號算出來的，不取尾巴（整理草稿存進來的幾條尾巴長得一樣，會改錯條）
+  function code(id) {
+    var h = 2166136261, t = str(id);
+    for (var i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619) >>> 0;
+    return ('00000' + h.toString(36)).slice(-6);
+  }
   /* o：{ text 這次說的話, recent 最近幾句, max 總字數 }
    * 「每次都帶」最多用掉七成，剩下留給這次聊到的；放不下的「每次都帶」改成聊到才帶（畫面會標出來）。 */
   function pick(entries, o) {
@@ -167,25 +172,40 @@
   }
 
   // ═════════ 「記住這件事」 ═════════
-  // 只認得明確的請求。問句（你記住了嗎）、已經完成（我記住了）、提醒自己或對方做事（記得帶傘）都不算。
-  var KEEP = /(?:(?:請|请|麻煩|麻烦|拜託|拜托)?(?:你|妳)?(?:要|一定要|可以|能不能)?(?:幫我|帮我|替我)?)(?:記住|记住|記下來|记下来|記一下|记一下|記好|记好|牢記|牢记|別忘記|别忘记|別忘了|别忘了|不要忘記|不要忘了)(?:這件事|这件事|這個|这个|這點|这点|這一點|这一点|喔|哦|啊|吧|囉|咯|好嗎|好吗|好不好|了哦|了喔)*/g;
+  // 只認得明確的請求。問句（你記住了嗎）、已經完成（我記住了）、轉述（老師說要記住公式）、提醒去做事（別忘了吃藥）都不算。
+  var KEEP = /(?:(?:請|请|麻煩|麻烦|拜託|拜托)?(?:你|妳)?(?:要|一定要|可以|可不可以|能不能|能)?(?:幫我|帮我|替我)?)(?:(?:把)?(?:這件事|这件事|這個|这个|這點|这点|它))?(記住|记住|記下來|记下来|記一下|记一下|記好|记好|牢記|牢记|記著|记着|別忘記|别忘记|別忘了|别忘了|不要忘記|不要忘记|不要忘了)(?:這件事|这件事|這個|这个|這點|这点|這一點|这一点)*/;
   var KEEP_EN = /(?:^|[.!?。！？,，]\s*)(?:please\s+|pls\s+)?(?:remember (?:this|that)|keep (?:this|that) in mind|don'?t forget (?:this|that))[:,]?\s*/i;
-  var NOTKEEP = /(?:我|都|已經|已经|早就|會|会|沒|没|有沒有|有没有|怎麼|怎么|才)(?:會|会|都|已經|已经|有|能)?(?:記住|记住|記下來|记下来|記好|记好)|(?:記住|记住|記下來|记下来|記好|记好)了?(?:嗎|吗|沒|没)|不(?:要|用|必|想)(?:你|妳)?(?:幫我|帮我)?(?:記住|记住|記下|记下|記一下)|(?:別|别)(?:記|记)(?!了)|記不住|记不住|記住了[。.!！]?$|记住了[。.!！]?$/;
+  var NOTKEEP = /不(?:要|用|必|想|准|許|许)(?:你|妳)?(?:幫我|帮我)?(?:把(?:這件事|这件事|這個|这个|它))?(?:記住|记住|記下|记下|記一下|记一下|記著|记着)|(?:別|别)(?:記|记)|沒(?:有)?(?:記|记)|没(?:有)?(?:記|记)/;
+  // 請求前面還留著的字裡有這些，就不是在請對方記：我記住了、老師說要記住、你有記住嗎、希望能記住今天
+  var OTHERS = /[我他她它說说講讲讓让叫有都會会才想把將将被]|已經|已经|早就|怎麼|怎么|希望|如果/;
+  var POLITE = /^(?:了)?(?:喔|哦|噢|啊|吧|囉|咯|呀|啦|哈|好嗎|好吗|好不好|可以嗎|可以吗|行嗎|行吗|謝謝|谢谢)*(?=[\s，,。.！!？?：:；;~～、]|$)/;
   /* 回傳 null（沒有要記）或 { content }：要記的那件事，照你的原話；只說「記住這件事」時 content 是空的，由呼叫的地方拿上一句 */
   function wants(text) {
     var t = flat(text);
     if (!t || len(t) > 1000) return null;
     var en = KEEP_EN.exec(t);
     if (en) return { content: tidy(t.slice(0, en.index) + ' ' + t.slice(en.index + en[0].length)) };
-    KEEP.lastIndex = 0;
     var m = KEEP.exec(t);
-    if (!m || !m[0]) return null;
-    // 只看請求前後那一小段，整句別的地方有「不會」不影響
-    if (NOTKEEP.test(t.slice(Math.max(0, m.index - 6), m.index + m[0].length + 2).replace(/[幫帮替]我/g, ''))) return null;
-    return { content: tidy(t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)) };
+    if (!m) return null;
+    var before = t.slice(0, m.index), after = t.slice(m.index + m[0].length), ask = /可以|能/.test(m[0]);
+    if (NOTKEEP.test(t.slice(Math.max(0, m.index - 6), m.index + m[0].length))) return null;
+    // 後面接「了嗎、嗎」是在問有沒有記住；「可以幫我記一下嗎」是客氣的請求
+    var q = /^(?:了|過|过)?(?:嗎|吗|沒|没)/.exec(after);
+    if (q) { if (!ask || /^[了過过]/.test(q[0])) return null; after = after.slice(q[0].length); }
+    else after = after.replace(POLITE, '');
+    if (/^了(?![解不])/.test(after)) return null;                      // 我把它記下來了
+    // 別忘了吃藥：是在提醒，不是要記。別忘了我對花生過敏、別忘了，明天考試：要記
+    if (/忘/.test(m[1]) && after && !/^[\s，,。.！!？?：:；;]/.test(after) && !/我|^(?:這|这|那)/.test(after)) return null;
+    // 同一句裡、請求前面還有字：後面也有內容就看是不是在叫對方（「阿哲記住，…」），後面沒有就是要記的內容（「我對花生過敏記住」）
+    var lead = /[^\s，,。.！!？?：:；;~～、]*$/.exec(before)[0], rest = tidy(after);
+    if (lead) {
+      if (rest || len(lead) < 4) { if (OTHERS.test(lead) || len(lead) > 6) return null; before = before.slice(0, before.length - lead.length); }
+      else if (/(?:說|说|叫我|讓我|让我|想|希望|會|会|都|已經|已经)$/.test(lead)) return null;
+    }
+    return { content: tidy(before + ' ' + after) };
   }
   function tidy(s) {
-    var t = flat(s).replace(/^[\s，,。.！!：:；;、～~—-]+|[\s，,：:；;、～~—-]+$/g, '').replace(/\s*[，,]\s*(?=[。.！!]|$)/g, '');
+    var t = flat(s).replace(/^[\s，,。.！!？?：:；;、～~—-]+|[\s，,：:；;、～~—-]+$/g, '').replace(/\s*[，,]\s*(?=[。.！!]|$)/g, '');
     return len(t.replace(/[^\p{L}\p{N}]/gu, '')) >= 2 && !/^(?:這件事|这件事|這個|这个|this|that|好嗎|好吗|喔|哦|啊|吧)$/i.test(t) ? Array.from(t).slice(0, MAX.content).join('') : '';
   }
   // 照內容猜放哪一頁：猜錯也沒關係，卡片上按「改一下」就能換
@@ -213,8 +233,9 @@
   function askNote() {
     return '【記憶檔案】對方有一份自己管的檔案。對方說了關於自己、以後一直用得到的事（家人寵物的名字、習慣、忌諱、正在煩惱的事），或檔案裡某一條已經不對了，可以在回覆最後單獨一行寫 [[memfile tab=you name=主題 text=一句完整的話 alias=別名|別名]]（tab：you 關於對方、mind 最近掛心、past 以前的事；要改檔案裡已經有的那條，加 ref=方括號裡的編號）。這只是提議：對方會看到一張卡，按了才會寫，所以不要說已經記好了。對方明說「記住」「別忘了」時要提；寒暄、你自己的事、檔案裡已經有的都不用寫，一則回覆最多一個；對方按過「不要」的別再提。';
   }
-  function keepNote(blocked) {
+  function keepNote(blocked, how) {
     if (blocked) return '【記住】對方請你記住的內容看起來有密碼、驗證碼、金鑰、卡號或證件號碼。為了安全不會寫下來，畫面會說明；不要說已經記好了。';
+    if (how === 'said') return '【記住】對方請你記住一件事。你回覆之後，畫面會出現一張確認卡，問對方要不要寫進記憶檔案；所以可以說好，但不要說已經寫好了。';
     return '【記住】對方請你記住一件事，但這段聊天設成不寫進記憶。你回覆之後，畫面會出現一張確認卡，對方按了才會記下那一件；所以可以說好，但不要說已經記好了。';
   }
 
@@ -350,7 +371,9 @@
     var r = e.db.get('SELECT * FROM mem_file_log WHERE id=? AND entry_id=?', str(logId), id), it = one(e, id);
     if (!r || !it) return { status: 404, error: '找不到這個版本' };
     if (it.deletedAt) { var b = restore(e, D, id); if (b.error) return b; }
-    return edit(e, D, id, json(r.snapshot, {}), 'undo');
+    // 只換回寫法；誰看得到維持現在的設定，不會因為回到舊版又給了你已經拿掉的角色
+    var was = json(r.snapshot, {}); delete was.scope;
+    return edit(e, D, id, was, 'undo');
   }
   function forgetCharacter(e, cid) {
     if (!ready(e)) return;
@@ -375,12 +398,13 @@
   /* 這段聊天現在能做什麼：
    *   ask   一般聊天，TA 可以提議（要確認）
    *   keep  只看不記、完全隔離：只有你明確說「記住」才出卡
+   *   said  一般聊天，但你關掉了「TA 可以提議」：也是你明確說「記住」才出卡
    *   ''    小說、故事、群聊、章節、長期記憶關著：不寫 */
   function mode(e, D, conv) {
     if (!conv || conv.type !== 'direct' || !ready(e) || conv.settings && conv.settings.chapterId) return '';
     var s = conv.settings || {}, w = D.why(e, conv.id);
     if (s.mode === 'novel' || w === 'fiction' || w === 'memoryOff') return '';
-    return s.quiet === true || s.noRecall === true || w === 'quiet' ? 'keep' : asksOn(e) ? 'ask' : '';
+    return s.quiet === true || s.noRecall === true || w === 'quiet' ? 'keep' : asksOn(e) ? 'ask' : 'said';
   }
   // TA 還沒回之前你連著說的那幾句（舊的在前）
   function lastSaid(history) {
@@ -410,9 +434,9 @@
   }
   function hint(e, D, conv, history) {
     var m = mode(e, D, conv);
-    if (m !== 'keep') return m === 'ask' ? askNote() : '';
-    var k = keepOf(history);
-    return k ? keepNote(!D.safe(k.content)) : '';
+    if (m === 'ask') return askNote();
+    var k = m ? keepOf(history) : null;
+    return k ? keepNote(!D.safe(k.content), m) : '';
   }
   function norm(t) { return fold(t).replace(/[^\p{L}\p{N}]/gu, ''); }
   // 回覆之後該出哪張卡（最多一張）；回傳要交給主程式新增的訊息，或 null
@@ -420,22 +444,22 @@
     var how = mode(e, D, conv);
     if (!how) return null;
     var P, src = '', why = '';
-    if (how === 'keep') {
+    // 一般聊天裡 TA 沒照格式提議，但你明明說了「記住」：照你的原話出卡，不靠模型記不記得寫那一行
+    P = how === 'ask' ? parse(raw)[0] : null;
+    if (!P) {
       var k = keepOf(history);
       if (!k) return null;
-      P = { tab: guessTab(k.content), name: '', content: k.content, aliases: [], ref: '' }; src = k.m.id; why = 'said';
+      P = { tab: guessTab(k.content), name: '', content: k.content, aliases: [], ref: '' }; src = k.m.id; why = how === 'keep' ? 'said' : 'asked';
     } else {
-      P = parse(raw)[0];
-      if (!P) return null;
       var last = lastSaid(history).slice(-1)[0]; src = last ? last.id : '';
     }
     var c = clean({ tab: P.tab, name: Array.from(flat(P.name)).slice(0, MAX.name).join(''), content: P.content, aliases: P.aliases });
     if (c.error) return null;
     // 你明說要記、內容卻不能記：照實說沒有寫，不要讓你以為有一張卡
     if (bad(D, c.v)) return why ? { kind: 'system', sender: 'system', content: SECRET, meta: { noMem: e.now().getTime() } } : null;
-    var mine = seenBy(e, ch.id), old = P.ref ? mine.filter(function (it) { return code(it.id) === P.ref; })[0] : null, key = norm(c.v.content);
+    var mine = seenBy(e, ch.id), hit = P.ref ? mine.filter(function (it) { return code(it.id) === P.ref; }) : [], old = hit.length === 1 ? hit[0] : null, key = norm(c.v.content);
     // 已經寫過、或同一句正在等你按、或你按過「不要」：不再出一張
-    if (!why && mine.some(function (it) { return norm(it.content) === key; })) return null;
+    if (why !== 'said' && mine.some(function (it) { return norm(it.content) === key; })) return null;
     var prior = e.db.all("SELECT meta FROM messages m WHERE conversation_id=? AND kind='action' AND deleted_at IS NULL AND created_at>? AND json_valid(meta) AND json_extract(meta,'$.action.type')='memfile'" +
       " AND (json_extract(meta,'$.action.st')<>'open' OR turn_id IS NULL OR variant=(SELECT active_variant FROM turns t WHERE t.id=m.turn_id)) ORDER BY created_at DESC LIMIT 40", conv.id, e.now().getTime() - 30 * 864e5).map(function (r) { return json(r.meta, {}).action || {}; });
     if (prior.some(function (a) { return why ? a.src && a.src === src : (a.st === 'no' || a.st === 'open') && norm(a.content) === key; })) return null;
@@ -449,7 +473,7 @@
   }
   // 通話裡沒有地方按卡片：你明說「記住」的那句，掛斷後在聊天室出一張卡（一通最多一張）
   function callCard(e, D, conv, lines) {
-    if (!mode(e, D, conv) && !(asksOn(e) === false && conv && conv.type === 'direct' && ready(e) && !D.why(e, conv.id) && (conv.settings || {}).mode !== 'novel')) return null;
+    if (!mode(e, D, conv)) return null;
     var said = (lines || []).filter(function (x) { return x && x.who === 'user' && flat(x.text); }).map(function (x) { return flat(x.text); });
     for (var i = said.length - 1; i >= 0; i--) {
       var w = wants(said[i]);
@@ -480,7 +504,7 @@
     var conv = D.conv(e, m.conversationId), how = mode(e, D, conv);
     if (!conv || conv.type !== 'direct') return { status: 404, error: '這段聊天已經不在了' };
     // 卡片出來之後才改成小說模式、關掉長期記憶：照現在的設定擋下
-    if (!how && !(asksOn(e) === false && !D.why(e, conv.id))) return { status: 409, error: '這段聊天現在是小說模式，或長期記憶關著，沒有寫進去' };
+    if (!how) return { status: 409, error: '這段聊天現在是小說模式，或長期記憶關著，沒有寫進去' };
     var cid = m.sender, x = b.edit && typeof b.edit === 'object' ? b.edit : {}, v = {};
     ['tab', 'level', 'name', 'content', 'aliases'].forEach(function (k) { v[k] = x[k] !== undefined ? x[k] : a[k]; });
     if (x.scope !== undefined) v.scope = x.scope;
@@ -530,7 +554,7 @@
     list.forEach(function (it) { it.scope.forEach(function (c) { (by[c] = by[c] || []).push(it); }); });
     var chars = D.chars(e), meters = {};
     chars.forEach(function (c) { if (by[c.id]) meters[c.id] = meter(by[c.id], max); });
-    return { entries: list, deleted: all(e, true).slice(0, 60), budget: max, budgets: BUDGETS, ask: asksOn(e), chars: chars, meters: meters };
+    return { entries: list, deleted: all(e, true), budget: max, budgets: BUDGETS, ask: asksOn(e), chars: chars, meters: meters };
   }
   async function handle(e, c, D) {
     var path = new URL(c.req.url).pathname.replace(/^\/api\/memfile\/?/, '').split('/').filter(Boolean).map(decodeURIComponent), how = c.req.method;
