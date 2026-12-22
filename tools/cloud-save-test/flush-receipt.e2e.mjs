@@ -58,4 +58,29 @@ await withDevices(async open=>{
   assert.equal(hits('commit'),3)
   assert.equal(await a.page.evaluate(()=>YWVecMemApp.db.get("SELECT COUNT(*) n FROM todos WHERE id IN ('td_save_1','td_save_2','td_save_3')").n),3)
   console.log('✓ A further edit while committing stayed pending and auto-synced to a third revision.')
+
+  // A real change of settings during an upload must not get coalesced
+  // with the previous snapshot either. Opening the notice stores a receipt.
+  let read=false
+  a.intercept=async (route,path)=>{
+    if(read||!path.includes('/rpc/warmth_save_commit'))return false
+    read=await a.page.evaluate(async()=>{
+      const old=localStorage.getItem('warmth.notice.seen')
+      await YWNotice.open()
+      return old!==localStorage.getItem('warmth.notice.seen')
+    })
+    return false
+  }
+  const result=await a.page.evaluate(async()=>{
+    YWVecMemApp.db.run("UPDATE todos SET title=? WHERE id=?",'整理行事曆','td_save_3')
+    await YWCloud.syncNow()
+    const {state,cloud}=YWCloud.status()
+    return [state,cloud.rev]
+  })
+  assert(read)
+  assert.deepEqual(result,['pending',4])
+  await a.page.waitForFunction(()=>YWCloud.status().cloud?.rev===5&&YWCloud.status().state==='idle',null,{timeout:30000})
+  assert.equal(hits('commit'),5)
+  assert.equal(await a.page.evaluate(()=>YWVecMemApp.db.get("SELECT title FROM todos WHERE id='td_save_3'").title),'整理行事曆')
+  console.log('✓ Opening a notice during the fourth upload scheduled a fifth revision and preserved the edit.')
 })
