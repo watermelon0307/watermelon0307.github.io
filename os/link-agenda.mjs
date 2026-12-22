@@ -1,6 +1,8 @@
 // Read-through adapter for the current profile. The remote read only
 // carries the room id. Calendar data, conflicts and receipts stay local.
-import { board, localMinute } from './link-plans.mjs'
+import { board, isProposal, optionsFor } from './link-plans.mjs'
+import { availability } from './agenda-availability.mjs'
+export { conflicts } from './agenda-availability.mjs'
 
 const fail = (code, status = 409) => {
   throw Object.assign(new Error(code), { status })
@@ -10,60 +12,10 @@ const check = (ok, code) => {
 }
 const uuid = (value) =>
   typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)
-const source = 'todo,plan,date,reminder,event'
-const personal = (it) => {
-  if (!it || it.done || it.state === 'failed' || it.state === 'cancelled' || it.state === 'done') return false
-  if (it.src === 'event') {
-    const e = it.event
-    return (
-      !!e &&
-      !e.continued &&
-      (e.checkedIn === true || e.answer === 'yes' || ['book', 'group'].includes(e.origin))
-    )
-  }
-  return ['todo', 'plan', 'reminder', 'date'].includes(it.src)
-}
 
-// Half-open intervals. An undated task is absent. A deadline with no end
-// is a single point, not a guessed half-hour meeting. Count all-day notes
-// separately so a reminder for the day doesn't mark every slot as busy.
-export function conflicts(items, slots, minutes, except) {
-  return slots.map((start) => {
-    const end = start + minutes * 60000
-    let overlap = 0,
-      day = 0
-    const seen = new Set()
-    for (const it of items) {
-      if (!personal(it) || it.id === except || seen.has(it.id)) continue
-      check(
-        typeof it.id === 'string' &&
-          Number.isSafeInteger(it.at) &&
-          (it.end == null || Number.isSafeInteger(it.end)),
-        'calendar_unavailable',
-      )
-      seen.add(it.id)
-      const after = it.end > it.at ? it.end : it.at + 1
-      if (it.at < end && start < after) {
-        if (it.allDay) day++
-        else overlap++
-      }
-    }
-    return { overlap, day }
-  })
-}
 function summary(host, p, row) {
   const slots = p.chosen ? [p.starts[p.chosen - 1]] : p.starts
-  // The previous day includes a late group event crossing midnight.
-  const d = new Date(slots[0])
-  d.setDate(d.getDate() - 1)
-  const from = localMinute(d).slice(0, 10),
-    to = localMinute(slots.at(-1) + p.minutes * 60000 - 1).slice(0, 10)
-  const value = host.calendar({ from, to, all: true, src: source })
-  check(
-    value && !value.error && Array.isArray(value.items) && !value.next && value.total === value.items.length,
-    'calendar_unavailable',
-  )
-  return conflicts(value.items, slots, p.minutes, row ? 'todo:' + row.id : null)
+  return availability(q=>host.calendar(q), slots, p.minutes, row ? 'todo:' + row.id : null)
 }
 
 export function open(host) {
@@ -76,7 +28,7 @@ export function open(host) {
     const now = host.clock()
     for (const [id, review] of approvals) if (now >= review.until || now < review.time) approvals.delete(id)
   }
-  async function inspect(room, id, signal) {
+  async function roomBoard(room, signal) {
     active(signal)
     let value
     try {
@@ -88,7 +40,47 @@ export function open(host) {
       )
     }
     active(signal)
-    const p = board(value, room).items.find((item) => item.id === id)
+    return board(value, room)
+  }
+  async function suggest(b, signal) {
+    if (
+      !uuid(b.room) ||
+      typeof b.audienceVersion !== 'string' ||
+      !/^[a-f0-9]{32}$/.test(b.audienceVersion) ||
+      Object.keys(b).length !== 5 ||
+      !isProposal(b.starts, b.minutes)
+    ) fail('invalid', 400)
+    // Validate before using the network. Do not depend on the client
+    // wall clock for the five-minute lead time or maximum booking date.
+    const { room, audienceVersion, minutes } = b
+    const starts = [...b.starts]
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    const remote = await roomBoard(room, signal)
+    active(signal)
+    check(remote.audience >= 2 && remote.audienceVersion === audienceVersion, 'plan_changed')
+    check(zone && zone === Intl.DateTimeFormat().resolvedOptions().timeZone, 'plan_changed')
+    const options = optionsFor(starts, minutes, remote.now)
+    check(options, 'time_changed')
+    const query = [...new Set([...starts, ...options.flat()])].sort((a, b) => a - b)
+    const counts = availability(q => host.calendar(q), query, minutes)
+    active(signal)
+    const busy = new Map(query.map((at, i) => [at, counts[i]]))
+    const rows = starts.map((at, i) => {
+      const { overlap, day } = busy.get(at)
+      const free = overlap ? options[i].filter(time => !busy.get(time).overlap) : []
+      return {
+        at,
+        overlap: !!overlap,
+        day: !!day,
+        alternatives: free.slice(0, 2).map(start => ({ start, day: !!busy.get(start).day })),
+      }
+    })
+    return { rows, minutes, zone, now: remote.now }
+  }
+  async function inspect(room, id, signal) {
+    const value = await roomBoard(room, signal)
+    active(signal)
+    const p = value.items.find((item) => item.id === id)
     check(p && p.ends > value.now, 'plan_missing')
     let row = null
     if (p.chosen) {
@@ -112,6 +104,7 @@ export function open(host) {
     prune()
     if (!b || typeof b !== 'object' || Array.isArray(b)) fail('invalid', 400)
     const action = b.action
+    if (action === 'suggest') return suggest(b, signal)
     if (action === 'drop' || action === 'add') {
       if (
         typeof b.ticket !== 'string' ||

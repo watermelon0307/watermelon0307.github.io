@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在真人群聊發起揪團前，先比對個人行事曆、套用替代時段，核對草稿和群友可見的內容。">
+<title>餘溫｜揪團前比對行程</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#385992}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#edf1f9;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#draft">填時間</a><a href="#picked">選時間</a><a href="#applied">看草稿</a><a href="#free">再比對</a><a href="#check">核對</a><a href="#friend">群友端</a>
+</div></nav>
+<main>
+<section id="draft">
+<header><span>餘溫　LINK</span><span>01 / 06</span></header>
+<h1>發起前先找空檔</h1>
+<p>在真人群聊按「＋ → 揪團約時間 → 發起揪團」。選時長，填 2 至 6 個時段，再按「比對我的行程」。</p>
+<figure><img src="warmth-time-check/draft.png" width="390" height="844" alt="放學手作社的發起表單。先填 12 月 24 日，再填 23 日，兩個時段都從晚上 7 點開始。"></figure>
+<p class="note">這一步可以先留白活動名稱。需要連線核對群組身分，個人行程只在這台裝置比對。</p>
+<footer><span>揪團前比對行程 · 手機操作圖</span><a href="#picked">選替代時間</a></footer>
+</section>
+<section id="picked">
+<header><span>餘溫　LINK</span><span>02 / 06</span></header>
+<h2>把衝突的時間往後挪</h2>
+<p>第 2 個時段剛好有事。這裡勾選「晚 30 分鐘」，再按「套用到草稿」。也可以保留原時段。</p>
+<figure><img src="warmth-time-check/picked.png" width="390" height="844" alt="23 日 19 點有衝突。已勾選 19 點半，另有 20 點可選。24 日沒有撞期。"></figure>
+<p class="note">會試附近的半小時、1 小時、1 個半小時，以及隔天同一時間，最多列出兩項建議。</p>
+<footer><span>揪團前比對行程 · 手機操作圖</span><a href="#applied">核對草稿</a></footer>
+</section>
+<section id="applied">
+<header><span>餘溫　LINK</span><span>03 / 06</span></header>
+<h2>改到正確的那一格</h2>
+<p>草稿保留原本的欄位順序。第 2 個時段改成 23 日 19 點半，24 日仍是原來的 19 點。</p>
+<figure><img src="warmth-time-check/applied.png" width="390" height="844" alt="已更新草稿，還沒發起投票。兩個日期仍依照填寫順序排列。"></figure>
+<p class="note">選「返回草稿」就不會套用這次建議。還想確認是否撞期，可以再按一次「比對我的行程」。</p>
+<footer><span>揪團前比對行程 · 手機操作圖</span><a href="#free">比對一次</a></footer>
+</section>
+<section id="free">
+<header><span>餘溫　LINK</span><span>04 / 06</span></header>
+<h2>確認目前的安排</h2>
+<p>兩個時段都顯示沒有撞期。按「返回草稿」，填好活動名稱，再按「核對揪團」。</p>
+<figure><img src="warmth-time-check/free.png" width="390" height="844" alt="目前沒有撞期。23 日 19 點半至 20 點半，24 日 19 點至 20 點。"></figure>
+<p class="note">全天事項只作提醒。比對不會預約時間，也不會持續追蹤。兩分鐘後請重新比對。</p>
+<footer><span>揪團前比對行程 · 手機操作圖</span><a href="#check">確認對象</a></footer>
+</section>
+<section id="check">
+<header><span>餘溫　LINK</span><span>05 / 06</span></header>
+<h2>投票前確認可見範圍</h2>
+<p>確認名稱、群組、時區和可見人數。這裡的時間按照先後排列。確定願意讓群友看見時，才按「發起投票」。</p>
+<figure><img src="warmth-time-check/check.png" width="390" height="844" alt="確認發起投票，放學手作社，一起做手工書，每次 60 分鐘，3 位真人可查看。"></figure>
+<p class="note">按下後，投票會存到餘溫雲端。原本的衝突、其他候選時間和私人行程不會附在投票中。</p>
+<footer><span>揪團前比對行程 · 手機操作圖</span><a href="#friend">看群友收到的內容</a></footer>
+</section>
+<section id="friend">
+<header><span>餘溫　LINK</span><span>06 / 06</span></header>
+<h2>群友自己選時間</h2>
+<p>群友從「揪團約時間」打開投票，可自行對照行事曆、勾選能參加的時段，或選「這些時間都不行」。</p>
+<figure><img src="warmth-time-check/friend.png" width="390" height="844" alt="群友看見兩個時段，還沒有人投票。沒有列出發起人的原始衝突。"></figure>
+<p class="note">發起不會替任何人投票。只顯示統計和自己的選擇，人數少時仍可能推測他人的選項。</p>
+<footer><span>揪團前比對行程 · 手機操作圖</span><a href="#draft">回到第一步</a></footer>
+</section>
+</main>
+</body>
+</html>

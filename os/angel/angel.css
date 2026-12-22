@@ -635,6 +635,9 @@ button.an-lv-m:active { background: var(--s2); }
 .an-field .an-ev-at { min-height: 46px; }
 .an-ev-slots { display: grid; gap: 7px; margin-bottom: 14px; min-width: 0; }
 .an-ev-slots > .an-btn { justify-self: start; min-height: 44px; }
+.an-slot-personal { display:flex; align-items:center; min-height:44px; gap:10px; font-weight:600; line-height:1.45; cursor:pointer; }
+.an-slot-personal input[type=checkbox] { width:19px; height:19px; flex:0 0 auto; margin:0 0 0 2px; accent-color:var(--acc); }
+.an-slot-personal input:focus-visible { outline:2px solid var(--acc); outline-offset:3px; }
 .an-slot-summary { margin: 10px auto; font-size: 14px; line-height: 1.6; font-weight: 600; color: var(--ink); }
 .an-slot-summary:empty,.an-ev-slots [data-slot-info]:empty,.an-ev-slots [data-slot-list]:empty { display: none; }
 .an-ev-slots [data-slot-list] { display: grid; gap: 7px; }

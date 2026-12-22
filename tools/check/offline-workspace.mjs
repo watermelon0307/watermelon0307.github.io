@@ -91,9 +91,34 @@ export async function verify(page,build,restart){
   const before=await state(frame);
   assert.deepEqual(before,start);
   await scratch(frame,second);
+  // Leave the actual SQLite PUT and IndexedDB write intact. Hold the
+  // request first so even the fastest browser sees an unresolved toggle.
+  await frame.evaluate(() => {
+    const original=WOS.api;
+    const held=window.qaTask={puts:0};
+    const proceed=new Promise(resolve=>{ held.release=resolve; });
+    WOS.api=async function(path,opts){
+      if(opts?.method==='PUT' && path.startsWith('/api/todos/')){
+        held.puts++;
+        await proceed;
+      }
+      return original.apply(this,arguments);
+    };
+    held.restore=()=>{WOS.api=original;};
+  });
   await frame.click('[data-block="pins"] [data-a="todo-tog"]');
-  await frame.waitForFunction(()=>document.querySelector('[data-block="pins"] [data-a="todo-tog"][aria-checked="true"]'));
-  await page.evaluate(()=>window.__yuwenLocal.flush());
+  await frame.waitForFunction(()=>window.qaTask.puts>0);
+  const pending=await frame.evaluate(()=>{
+    const boxes=[...document.querySelectorAll('[data-a="todo-tog"]')];
+    for(const el of boxes)el.click();
+    return {puts:qaTask.puts,boxes:boxes.map(b=>[
+      b.disabled,b.getAttribute('aria-checked'),b.getAttribute('aria-busy')
+    ])};
+  });
+  assert.deepEqual(pending,{puts:1,boxes:Array(2).fill([true,'false','true'])});
+  await frame.evaluate(()=>{qaTask.restore();qaTask.release();});
+  await frame.waitForFunction(()=>document.querySelector('[data-block="pins"] [data-a="todo-tog"][aria-checked="true"]:not(:disabled)'));
+  // No explicit flush here. Success in the UI must survive a fresh session.
   await restart();
   const after=await state(await enter(page));
   assert.deepEqual(after,{...start,done:true,scratch:'updated'});

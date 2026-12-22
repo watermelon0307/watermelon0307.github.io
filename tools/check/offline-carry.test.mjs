@@ -28,7 +28,7 @@ try{
   const header=await readFile(new URL('index.html',root),'utf8');
   const build=source.match(/^const VERSION = "([^"]+)"/m)[1];
   const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies'),
-    ...rows(source,'SDK_PLAYER_COPIES','sdk player copies')];
+    ...rows(source,'SDK_PLAYER_COPIES','sdk player copies'),...rows(source,'CHAT_STYLE_COPIES','chat style copies')];
   const lessons=rows(source,'ACADEMY_COPIES','academy copies');
   for(const path of [script,'sw.js','index.html','os/academy-index.js',...[...files,...lessons].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
@@ -42,6 +42,24 @@ try{
   run(['--write']);
   assert.equal(await read(),source);
   console.log('✓ active file lists reproduce the worker, even from another working directory');
+
+  const layouts=rows(source,'CHAT_STYLE_COPIES','chat style copies');
+  assert.equal(layouts.filter(([name])=>name.endsWith('.css')).length,5);
+  assert.equal(layouts.filter(([name])=>name.endsWith('.webp')).length,36);
+  assert(layouts.every(([name])=>/^os\/chat-styles\/(?:[a-z]+\.css|img\/[\da-z-]+\.webp)$/.test(name)));
+  assert.equal(new Set(layouts.map(([name])=>name)).size,layouts.length);
+  const [picture,,originalDigest]=layouts.find(([name])=>name.endsWith('.webp'));
+  const art=await readFile(join(temp,picture)),other=Buffer.from(art);
+  other[other.length-1]^=1;
+  await writeFile(join(temp,picture),other);
+  run([],/Optional offline assets changed/);
+  assert.equal(await read(),source);
+  run(['--write']);
+  assert.equal(await read(),source.replace(originalDigest,sha(other)));
+  await writeFile(join(temp,picture),art);
+  run(['--write']);
+  assert.equal(await read(),source);
+  console.log('✓ all layout images and styles are versioned, including same-length edits');
 
   const lang=join(temp,lessons[0][0]);
   const textbook=await readFile(lang);

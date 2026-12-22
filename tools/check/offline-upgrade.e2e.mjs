@@ -36,6 +36,7 @@ async function visitLink() {
 }
 const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
+const layouts=process.env.OFFLINE_LAYOUTS==='1'?await import('./offline-layouts.mjs'):null;
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
 const startupFiles=startup?.setup(current);
 let release=old,offline=false,drop='',loaded=0;
@@ -80,6 +81,7 @@ async function serve(req,res,path,type){
   // A response from a pending GET cannot cross the simulated disconnect.
   if(offline){req.socket.destroy();return true;}
   if (startup && version===old) body=startup.oldVersion(path,body);
+  if (layouts && version===old) body=layouts.previous(path,body);
   if (path==='sw.js' && version===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
   // Even a CI run with a single checkout needs two distinguishable bundles.
@@ -118,7 +120,20 @@ const shell=async (name,files=complete)=>page.evaluate(async({name,files})=>{
   const c=await caches.open(id),paths=new Set((await c.keys()).map(r=>new URL(r.url).pathname.slice(1)));
   return {missing:files.filter(p=>!paths.has(p)),files:paths.size};
 },{name,files});
+// A canceled preload from the preceding document is not evidence of a
+// failed script in this one. Only report local names, without query data.
+await page.addInitScript(()=>{
+  const missing=[]
+  window.__offlineScriptFailures=missing
+  window.addEventListener('error',e=>{
+    const tag=e.target
+    if(tag?.tagName!=='SCRIPT'||!tag.src||missing.length>=20)return
+    const u=new URL(tag.src)
+    if(u.origin===location.origin)missing.push(u.pathname)
+  },true)
+})
 async function boot(expected) {
+  loadFailures.length=0
   const response=await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   assert.equal(response.status(),200);
   if(offline) assert.ok(response.fromServiceWorker(),'必須由離線快取載入');
@@ -129,6 +144,8 @@ async function boot(expected) {
     report.boot=await page.evaluate(()=>({
       sqlite:window.__yuwenLocal?.ok||false,os:!!window.WarmthOS,home:!!window.WarmthOS?.homeReady,visible:!!window.WarmthOS?.visible,
       startupStage:document.getElementById('boot')?.dataset.startupStage,failed:document.getElementById('boot')?.dataset.startupFailed==='yes',
+      scripts:window.__offlineScriptFailures,local:!!window.__yuwenLocal,
+      routes:[!!window.WarmthMomentsFeed?.install,!!window.YWMusicAPI?.install,!!window.YWCohabCore?.normalizeState,!!window.YWCohabAPI?.install],
       app:!!window.YWVecMemApp,bundle:window.offlineBundle,body:document.body.innerText.slice(0,100)
     }));
     console.log(report.boot);
@@ -171,6 +188,22 @@ async function boot(expected) {
         if(!sample.text.includes('海藍')||sample.text.includes('遠洋')||sample.matches.length!==1)return false;
         const correction=await import('/os/link-correction.mjs'),fix=await import('/os/link-correction-panel.mjs');
         const plans=await import('/os/link-plans.mjs'),poll=await import('/os/link-plans-panel.mjs');
+        const proposals=await import('/os/link-agenda-panel.mjs');
+        if(typeof proposals.proposalPanel!=='function'||typeof plans.optionsFor!=='function')return false;
+        // The device may open a cached room shell without any authority
+        // to read a group or compare private calendar data.
+        let consulted=0;
+        const unavailable=meeting.open({
+          clock:Date.now,current:()=>true,
+          read:async()=>{throw Error('offline')},
+          calendar:()=>{consulted++}
+        });
+        const now=Date.parse('2030-01-08T14:00:00Z');
+        try{
+          await unavailable.request({action:'suggest',room:'00000000-0000-4000-8000-000000000001',
+            audienceVersion:'1'.repeat(32),minutes:60,starts:[now,now+86400000]});
+          return false;
+        }catch(error){ if(error.message!=='plan_unavailable'||consulted!==0)return false; }
         const history=await import('/os/finder/link.mjs'),lookup=await import('/os/finder/link-panel.mjs');
         if(typeof history.searchPage!=='function'||typeof lookup.mountLookup!=='function')return false;
         return typeof trial.open==='function'&&typeof panel.open==='function'&&typeof plans.board==='function'&&typeof poll.open==='function'&&typeof meeting.open==='function'&&typeof correction.open==='function'&&typeof fix.open==='function'&&typeof book.selectBook==='function'&&typeof topics.open==='function'&&typeof profile.open==='function';
@@ -640,6 +673,18 @@ async function checkChat(expected) {
       await boot(build);
     }
     if (weekApp && expected===build) await weeklyOffline();
+    if (process.env.OFFLINE_FREE_TIME==='1' && expected===build) {
+      const {prepareAngel}=await import('./angel-fixture.mjs');
+      const {verifyAvailability}=await import('./angel-personal.mjs');
+      assert.deepEqual(await page.evaluate(async build=>{
+        const cache=await caches.open('yw-shell-'+build);
+        return Promise.all(['os/agenda-availability.mjs','os/Angel.html','os/Link.html'].map(async path=>!!(await cache.match('/'+path))?.ok));
+      },build),[true,true,false]);
+      await prepareAngel(page);
+      await verifyAvailability(page,()=>boot(build),{mode:'access'});
+      assert(await page.evaluate(()=>!navigator.onLine));
+      pass('社團共同空檔離線比對與取消授權，發起及改期後立即重開仍只有第二版');
+    }
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
       if(process.env.OFFLINE_OUTINGS==='1'){
@@ -693,6 +738,10 @@ async function checkChat(expected) {
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
     }
     const chat=await openOfflineChat();
+    if(layouts){
+      await layouts.verify(chat,expected===build);
+      if(expected===build)pass('八套聊天排版可直接切換，保留原本選擇與已用底圖，未載入其他底圖');
+    }
     if(startup && expected===build){
       report.startup=await startup.verify(chat,startupFiles,auditCache);
       pass('立即離線後朗讀程式可用，未變更時無需再下載');
@@ -994,7 +1043,8 @@ try {
     });
   }
   if(direct)await visitLink();
-  await warmCache(old,[...complete,...directFiles,...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  if(layouts)await layouts.prepare(page);
+  await warmCache(old,[...complete,...directFiles,...(layouts?.required||[]),...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
   if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
@@ -1042,6 +1092,16 @@ try {
   if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){
     await memoryReview.frameFor(page,'Memory',true);
     await page.waitForFunction(async()=>(await caches.match('/os/Memory.html'))?.ok);
+    await boot(old);
+  }
+  if (process.env.OFFLINE_FREE_TIME==='1') {
+    await page.evaluate(()=>WarmthOS.nav('Angel.html',{}));
+    const social=page.frameLocator('iframe[src*="Angel.html"]').last();
+    await social.getByRole('button',{name:'ANGEL.NET 設定',exact:true}).first().waitFor();
+    await page.waitForFunction(async()=>(await caches.match('/os/Angel.html'))?.ok);
+    // A previously opened virtual club must work without visiting a
+    // separate human chat room or downloading its optional client.
+    assert.equal(await page.evaluate(async()=>!!await caches.match('/os/Link.html')),false);
     await boot(old);
   }
   if (roleApps) report.roleBefore=await roleApps.visit(page);
@@ -1095,6 +1155,14 @@ try {
     }finally{ offline=false;await context.setOffline(false); }
   }
   await page.goto(base+'/check.html');
+  if(process.env.OFFLINE_FREE_TIME==='1'){
+    for(drop of ['os/agenda-availability.mjs','os/angel/an-club.js']){
+      assert.equal(await update(),'redundant','missing '+drop);
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    pass('行程比對和社團程式分別中斷，保留舊版');
+  }
   if(finder){
     for(drop of ['os/finder/panel.mjs','os/finder/catalog.mjs','os/workspace.js','os/todo-core.js']){
       assert.equal(await update(),'redundant',drop+' 缺檔不可切換新版');
@@ -1525,8 +1593,16 @@ try {
     pass('相簿工具 503 時舊版仍能離線搜尋照片、世界書與設定');
     await page.goto(base+'/check.html');
   }
+  if(layouts){
+    drop=layouts.edited;
+    assert.equal(await update(),'redundant','已使用的主題更新中斷時必須保留原版');
+    assert.equal((await shell(build)).files,0);
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('新版樣式缺檔，舊版聊天紀錄、主題與底圖仍可在斷網後打開');
+  }
   drop='';
-  if(chatApps||audio||startup)chatRequests=[];
+  if(chatApps||audio||startup||layouts)chatRequests=[];
   // Exercise missed updatefound deterministically, independent of machine load.
   const race=process.env.OFFLINE_RACE;
   if(race) {
@@ -1551,6 +1627,7 @@ try {
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
   assert.equal(active,'activated');
+  if(layouts)report.layoutRequests=layouts.requests(chatRequests);
   if(audio)audio.checkDownloads(chatRequests);
   if(startup)report.startupRequests=startup.requests(chatRequests,startupFiles,report.startupBefore);
   if(chatApps)report.chatRequests=await chatApps.checkRequests(chatRequests,previous);
