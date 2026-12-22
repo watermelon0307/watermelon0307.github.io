@@ -53541,7 +53541,7 @@ function zUA(e) {
     if (chat !== undefined) {
       const conv = typeof chat?.id === "string" && Xn(A.db,chat.id);
       if (conv?.type !== "direct" || conv.members[0] !== d.id) return c.json({error:"角色與對話不符"},409);
-      const allowed = ["mode","contextSize","compactHistory","burst","think","memShow","choices","web","os","quiet","voiceMessages"];
+      const allowed = ["mode","contextSize","compactHistory","burst","think","memShow","choices","web","os","quiet","noRecall","voiceMessages"];
       if (!chat.patch || typeof chat.patch !== "object" || Array.isArray(chat.patch) ||
           Object.keys(chat.patch).some(k => !allowed.includes(k))) return c.json({error:"無效的聊天設定"},400);
       for (const [k,value] of Object.entries(chat.patch)) {
@@ -53553,6 +53553,7 @@ function zUA(e) {
         if (chat.previous && JSON.stringify(chat.previous[k]) !== JSON.stringify(conv.settings?.[k]))
           return c.json({error:"其他視窗已修改聊天設定，請重新開啟核對"},409);
       }
+      if (chat.patch.noRecall === true) chat.patch.quiet = true;   // 完全隔離一定也不寫
       if (chat.previousCharacter !== undefined) {
         if (!chat.previousCharacter || typeof chat.previousCharacter !== "object" || Array.isArray(chat.previousCharacter))
           return c.json({error:"請重新核對角色設定"},400);

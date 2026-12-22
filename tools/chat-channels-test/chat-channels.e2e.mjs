@@ -424,6 +424,15 @@ async function run() {
   const ib = (await api(p, '/api/conversations/' + iso + '/branches', { body: { title: '悄悄話二', messageId: 'm_iso' } })).body.id, ibs = await settings(p, ib);
   ok(ibs.quiet === true && ibs.noRecall === true, '從完全隔離的頻道建立分支：仍然完全隔離', ibs);
   const mf2 = await page(p, 'Main.dc.html'); await sleep(1500);
+  for (const [v, quiet, noRecall] of [['iso', true, true], ['on', true, false], ['off', false, false]]) {   // 聊天設定裡的「這條對話的記憶」
+    await mf2.evaluate((id) => { const I = WOS.instance(); I.__openConv(id); I.__chatSettings(I.state.who); }, main);
+    await mf2.waitForSelector('.xm-sheet.in [data-k="quiet"][data-v="' + v + '"]', { timeout: 8000 });
+    await mf2.evaluate((v) => { const S = document.querySelector('.xm-sheet.in'); S.querySelector('[data-k="quiet"][data-v="' + v + '"]').click(); }, v); await sleep(200);
+    if (v === 'iso') { await mf2.evaluate(() => document.querySelector('.xm-sheet.in [data-k="quiet"]').scrollIntoView({ block: 'center' })); await shot(p, 'chat-settings'); }
+    await mf2.evaluate(() => document.querySelector('.xm-sheet.in [data-xm="save"]').click()); await sleep(900);
+    const got = await settings(p, main);
+    ok(got.quiet === quiet && got.noRecall === noRecall, '聊天設定改記憶方式存得進去：' + v, got);
+  }
   await mf2.evaluate(() => { const I = WOS.instance(); I.setState({ view: 'inbox' }); }); await sleep(900);
   await mf2.evaluate((id) => { const I = WOS.instance(), k = I.__live.keyOfConv[id], row = [...document.querySelectorAll('[data-wx="open"][data-k]')].find((x) => x.dataset.k === k); row.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 300 })); }, ib); await sleep(700);
   const face = await mf2.evaluate((id) => { const k = WOS.instance().__live.keyOfConv[id]; const a = document.querySelector('[data-wx="open"][data-k="' + k + '"] .av'); return a && [a.textContent, a.getAttribute('data-fwn')]; }, ib);
