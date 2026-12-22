@@ -302,10 +302,10 @@ async function run() {
   console.log('\n長按圖片記進記憶');
   await mf.evaluate(() => { const I = WOS.instance(), m = (I.state.threads[I.state.who] || []).filter((x) => x.pic && x.sid && !x.vid).pop(), e = I.__xmExt.find((x) => x.key === 'imgmem'), c = { who: I.state.who, m, sid: m.sid }; window.__im = [e.label(c), e.label({ who: c.who, m: { text: '只有字' } }), e.label({ who: c.who, m: { ...m, vid: { dur: 2 } } })]; e.run(c); });
   eq(await mf.evaluate(() => window.__im), ['圖片記進記憶', '', ''], '只有照片才有這一格，文字和影片沒有');
-  await mf.waitForSelector('.ywim [data-x="ok"]', { timeout: 8000 }); await mf.waitForSelector('.ywim [data-c="' + cid + '"][aria-checked="true"]', { timeout: 5000 }).catch(() => {});
-  ok(await mf.$('.ywim [data-c="' + cid + '"][aria-checked="true"]'), '小卡已經選好這一位'); await mf.fill('.ywim .nm', '路口的照片'); await mf.fill('.ywim .ct', '一起走過的那個路口'); await shot(p, 'image-memory');
+  await mf.waitForSelector('.ywim [data-x="ok"]', { timeout: 8000 }); await mf.waitForSelector('.ywim [data-c="' + conv.members[0] + '"][aria-checked="true"]', { timeout: 5000 }).catch(() => {});
+  ok(await mf.$('.ywim [data-c="' + conv.members[0] + '"][aria-checked="true"]'), '小卡已經選好這一位'); await mf.fill('.ywim .nm', '路口的照片'); await mf.fill('.ywim .ct', '一起走過的那個路口'); await shot(p, 'image-memory');
   await mf.click('.ywim [data-x="ok"]'); await mf.waitForSelector('.ywim', { state: 'detached', timeout: 10000 }).catch(() => {});
-  ok(/一起走過的那個路口/.test(JSON.stringify(await api(p, '/api/characters/' + cid + '/memories').then((r) => r.body))), '真的存進 TA 的記憶');
+  ok(/一起走過的那個路口/.test(JSON.stringify(await api(p, '/api/characters/' + conv.members[0] + '/memories').then((r) => r.body))), '真的存進 TA 的記憶');
 
   console.log('\n相簿「傳給 TA」');
   await api(p, '/api/providers', { body: { id: pid, kind: 'openai', vision: true } });

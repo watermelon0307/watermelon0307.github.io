@@ -181,3 +181,5 @@ html[data-chat-style="night"] .xq-out .xq-who { color: var(--cr-name, inherit); 
 
 /* 原訊息已撤回／已刪除：沒有發言者名字，名字後面的「：」「的訊息」也不顯示 */
 .xq .xq-who:empty, .xq.xq-gone .xq-who { display: none !important; }
+/* 輸入框窄的時候，提示字留在一行（名字長就用 … 收尾），不要折成兩行 */
+.cr-input::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
