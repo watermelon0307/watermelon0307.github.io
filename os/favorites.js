@@ -66,8 +66,9 @@
     if (rec.messageId) item.messageId = String(rec.messageId);
     if (rec.kind === 'voice') {
       item.kind = 'voice';
-      item.dur = Math.max(1, Math.min(60, Math.round(+rec.dur) || Math.ceil(Array.from(item.text).length / 4) || 1));
+      item.dur = Math.max(1, Math.min(600, Math.round(+rec.dur) || Math.ceil(Array.from(item.text).length / 4) || 1));
       if (rec.raw && String(rec.raw) !== item.text) item.raw = String(rec.raw).slice(0, 4000);
+      if (/^\/uploads\/va_[\w.]+$/.test(String(rec.audio || ''))) item.audio = String(rec.audio);   // 自己錄的原聲（檔案跟著那則訊息）
     }
     if (!item.text.trim()) return null;   // 純空白不收
     var a = read();
@@ -128,6 +129,13 @@
     });
     if ([...checked.values()].some(Boolean) && !write(next)) throw Error('珍藏同步失敗');
   }
+  // 訊息搬到別的話題頻道：記著原對話的收藏改記新的那一條，之後照樣跳得過去
+  function followMoved(ids, to) {
+    const rows=read(), stale=rows.filter(item=>item.conversationId && item.conversationId!==to && ids.has(item.messageId));
+    if (!stale.length) return;
+    stale.forEach(item=>{item.conversationId=to;});
+    write(rows);
+  }
   function watchMessages(ctx, warn) {
     // 切換回覆版本也會發送 messages_removed，只有資料庫已標記刪除才處理。
     const sync=(ids,purged=false)=>{
@@ -140,6 +148,7 @@
     };
     ctx.bus.subscribe(event=>{
       if (event.type==='messages_removed' && Array.isArray(event.ids)) sync(event.ids,event.purged===true);
+      if (event.type==='messages_moved' && Array.isArray(event.ids)) followMoved(new Set(event.ids),event.to);
     });
     sync(null);
   }

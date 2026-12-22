@@ -59,6 +59,11 @@ const result=await memoFixture(async()=>{
   }
   const positive=h.seed('permitted'),a=await positive.draft([positive.ids[1],...positive.ids]);
   const valid={status:a.status,ticket:!!a.draftId,n:a.count,ai:a.ai,call:h.calls.at(-1)};
+  // 貼圖不寫進記憶，但不能讓同一批的其他訊息整批退回；只選貼圖就沒有東西可整理
+  const stk=h.seed('sticker');
+  db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES('s_stk',?,?,'sticker','人生唉','{}',?)",stk.room,stk.role,h.at+3);
+  const sd=await stk.draft([...stk.ids,'s_stk']),so=await stk.draft(['s_stk']),sv=await stk.put({...stk.body(sd),ids:[...stk.ids,'s_stk']});
+  valid.sticker={status:sd.status,n:sd.count,only:so.status,save:sv.status,stored:stk.count()};
   h.model='mock';
   const local=await positive.draft();
   valid.local=local.ai===false&&local.draft?.length===1&&local.draft[0].content.includes('圖書館');
@@ -122,7 +127,7 @@ for(const [key,row] of Object.entries(result.blocked)){
   assert.ok([400,403,404,409].includes(row.status)&&!row.shown&&row.calls===0,key+' must stop before model');
   assert.ok(row.save>=400&&row.save<500&&row.stored===0,key+' must not become an independent memory');
 }
-assert.deepEqual(result.valid,{status:200,ticket:true,n:2,ai:true,call:{asked:true,second:true},local:true});
+assert.deepEqual(result.valid,{status:200,ticket:true,n:2,ai:true,call:{asked:true,second:true},sticker:{status:200,n:2,only:400,save:200,stored:2},local:true});
 for(const [key,row] of Object.entries(result.delay)){
   assert.ok(row.entered,key);
   if(key==='other'){

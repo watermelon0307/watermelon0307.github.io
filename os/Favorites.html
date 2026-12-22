@@ -766,6 +766,17 @@ body.archive-locked > :not(#ar-gate) {display:none!important}
       u.onend = u.onerror = function () { if (vp.id === id) stopV(); };
       try { S.cancel(); S.speak(u); } catch (e) { stopV(); }
     }
+    // 自己錄的原聲（檔案跟著那則訊息）：先播錄音，檔案不在了才用系統朗讀
+    if (it.audio && top && top.fetch) {
+      top.fetch(it.audio).then(function (r) { if (!r || !r.ok) throw new Error('lost'); return r.arrayBuffer(); }).then(function (b) {
+        if (vp.id !== id) return;
+        var x = (/\.(\w+)$/.exec(it.audio) || [])[1], a = new Audio();
+        vp.a = a; vp.u = URL.createObjectURL(new Blob([b], { type: x === 'm4a' ? 'audio/mp4' : 'audio/' + (x || 'webm') }));
+        a.onended = function () { if (vp.id === id) stopV(); };
+        a.src = vp.u; return a.play();
+      }).catch(function () { if (vp.id === id) { vp.a = null; speak(); } });
+      return;
+    }
     // 自己的語音、或找不到聊天的後端：用系統朗讀
     if (it.from === 'me' || !it.charId || !top || !top.fetch) { speak(); return; }
     top.fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: raw, characterId: it.charId }) })

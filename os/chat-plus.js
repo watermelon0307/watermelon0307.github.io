@@ -259,10 +259,10 @@
       }
       // 語音
       if (m.voice) {
-        var dur = Math.max(1, Math.min(60, Math.round(+m.voice.dur || 1))), on = vstate.id === m.id, opn = transcriptOpen(m);
+        var dur = Math.max(1, Math.min(m.voice.audio ? 600 : 60, Math.round(+m.voice.dur || 1))), on = vstate.id === m.id, opn = transcriptOpen(m), own = mine && !m.voice.audio;   // own：自己傳的、沒有留原聲
         Object.assign(o, { xVoice: true, bub: false, vkOn: false, vkBars: [], xVoiceW: Math.round(Math.min(212, 82 + dur * 5)), xVoiceDur: dur, xVoiceCls: (mine ? 'xp-me' : 'xp-npc') + (on ? (vstate.st === 'load' ? ' xp-load' : vstate.st === 'pause' ? ' xp-pause' : ' xp-play') : '') + (vfail[m.id] ? ' xp-fail' : ''),
-          xVoiceNew: !mine && !heard[keyOf(m)] && !on, xVoiceTx: m.voice.tx || '（沒有文字）', xVoiceTxOn: opn, xVoiceTtT: opn ? '收起' : '轉文字', xVoiceTtA: opn ? '收起文字' : '把語音轉成文字',
-          xVoiceAria: (mine ? '我的語音 ' : nameOf(who) + ' 的語音 ') + dur + ' 秒，' + (mine ? '點一下看文字' : on ? '點一下停止' : '點一下播放') });
+          xVoiceNew: !mine && !heard[keyOf(m)] && !on, xVoiceTx: m.voice.tx || (m.voice.noText ? '這段語音沒有轉成文字，TA 只知道你傳了語音' : '（沒有文字）'), xVoiceTxOn: opn, xVoiceTtT: opn ? '收起' : '轉文字', xVoiceTtA: opn ? '收起文字' : '把語音轉成文字',
+          xVoiceAria: (mine ? '我的語音 ' : nameOf(who) + ' 的語音 ') + dur + ' 秒，' + (own ? '點一下看文字' : on ? '點一下停止' : '點一下播放') });
         if (VFX()) { try { var vx = VFX().vm(m, chOf(who), mine); if (vx) { if (vx.xVfxOn) { o.xVoiceCls += ' xp-hasfx'; o.xVoiceAria += '（' + vx.xVfx.map(function (f) { return f.t; }).join('、') + '）'; } Object.assign(o, vx); } } catch (e) { /* 標籤畫不出來就照舊 */ } }
       }
       // 分享卡
@@ -405,18 +405,20 @@
       var m = msgOf(b.getAttribute('data-xmid')), who = inst.state.who;
       if (!m) return;
       if (b.classList.contains('xp-pic')) {
+        if (inst.__pics && inst.__pics.tap(m, who)) return;   // 一疊裡的、影片：可以左右看、可以播放
         var u = m.pic ? mediaURL(m.pic) : '';
         if (u) viewer({ src: u, cap: m.text || m.picCap || '', mine: m.from === 'me' });
         else if (m.picCap) viewer({ src: '', grad: m.picGrad, cap: m.picCap });
       } else if (b.classList.contains('xp-voice')) {
-        if (m.from === 'me') { setTranscript(m); }
+        if (m.from === 'me' && !m.voice.audio) { setTranscript(m); }
         else playVoice(m, who);
       } else if (b.classList.contains('xp-vredo')) {   // 重唱：換一個版本再唱一次（唱的段落）
         if (VFX()) VFX().redo(m);
         if (vstate.id === m.id) stopVoice();
         playVoice(m, who);
       } else if (b.classList.contains('xp-vtt')) {
-        setTranscript(m);
+        if (m.voice && m.voice.noText && !transcriptOpen(m)) lateText(m, who);
+        else setTranscript(m);
       } else if (b.classList.contains('xp-card')) {
         cardTap(m, who);
       }
@@ -530,9 +532,9 @@
       });
       return T.__wsLoad;
     }
-    function prepPic(file, purpose) {
+    function prepPic(file, purpose, more) {
       return seeLib().then(function (S) {
-        if (S) return S.prep(file, { purpose: purpose });
+        if (S) return S.prep(file, Object.assign({ purpose: purpose }, more));
         return shrink(file, purpose === 'doc' ? 2400 : 1600, purpose === 'doc' ? 0.9 : 0.85).then(function (b) { return { ok: true, blob: b }; }, function (e) { return { ok: false, text: e && e.message || '這張圖讀不出來' }; });
       });
     }
@@ -570,109 +572,15 @@
         return r.text().then(function (t) { var d = null; try { d = JSON.parse(t); } catch (e) { d = null; } if (!r.ok || !d || !d.url) throw new Error((d && d.error) || '上傳沒有成功'); return d.url; });
       });
     }
-    var OCR_ASK = '請把這張圖片裡的文字完整讀出來（照原本的段落和換行，看不清楚的地方標「？」），讀完再告訴我你的想法。';
+    // 傳照片的面板、一次好幾張、影片、疊成一疊都在 chat-pics.js；這裡只留共用的工具
+    inst.__xpKit = { overlay: overlay, closeOv: closeOv, esc: esc, svgI: svgI, cssURL: cssURL, flash: flash, nameOf: nameOf, chOf: chOf, convOf: convOf, mediaURL: mediaURL,
+      refresh: refresh, seeLib: seeLib, prepPic: prepPic, sees: sees, upload: upload, stopVoice: function () { stopVoice(); }, REDUCE: REDUCE };
     window.ywDraftImage?.('draft', function (image) {
       picSheet(inst.state.who, 'look', '', image);
-    }, flash);
+    }, flash, function (files) { picSheet(inst.state.who, 'look', '', files); });
     function picSheet(who, mode, src, image) {
-      var nm = nameOf(who), file = null, blobURL = '', seq = 0;
-      var el = overlay('xp-sheet xp-pick', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document">' +
-        '<div class="xp-grab" aria-hidden="true"></div><h3>傳照片給 ' + esc(nm) + '</h3>' +
-        '<div class="xp-pv" data-x="album"><div class="xp-pv-empty">' + svgI('M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8', 30) + '<b>選一張照片</b><small>從相簿選，或用相機拍</small></div></div>' +
-        '<div class="xp-modes" role="radiogroup" aria-label="要 TA 做什麼">' +
-          '<button type="button" role="radio" data-x="mode" data-v="look">' + svgI('M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 17) + '讓 TA 看看</button>' +
-          '<button type="button" role="radio" data-x="mode" data-v="ocr">' + svgI('M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9.5h8M8 12.5h8M8 15.5h5', 17) + '讀出圖片文字</button></div>' +
-        '<label class="xp-field"><span class="sr">想說的話</span><input id="xp-cap" maxlength="300" autocomplete="off" placeholder="想說的話（可以不填）"></label>' +
-        '<div class="xp-row"><button type="button" class="xp-b2" data-x="album">' + svgI('M4.5 5.5h15v13h-15zM19.5 15l-4.5-4.5-7.5 8', 18) + '相簿</button><button type="button" class="xp-b2" data-x="camera">' + svgI('M4 8h3l1.6-2.5h6.8L17 8h3v11H4zM12 16.6a3.4 3.4 0 1 0 0-6.8 3.4 3.4 0 0 0 0 6.8z', 18) + '拍照</button><button type="button" class="xp-go" data-x="send" disabled>傳送</button></div>' +
-        '<p class="xp-note" data-note></p>' +
-        '<input type="file" accept="image/*" data-in="album" hidden><input type="file" accept="image/*" capture="environment" data-in="camera" hidden></div>', '傳照片');
-      var note = el.querySelector('[data-note]'), sendB = el.querySelector('[data-x="send"]'), pv = el.querySelector('.xp-pv'), cap = el.querySelector('#xp-cap');
-      function setMode(v) {
-        mode = v;
-        Array.prototype.forEach.call(el.querySelectorAll('[data-x="mode"]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-v') === v)); });
-        note.textContent = v === 'ocr' ? nm + ' 會把圖裡的字一字一句打出來（截圖、菜單、筆記、文件都可以），再說說看法。' : nm + ' 會看這張照片，用自己的方式回你。';
-        // TA 的模型看不到圖：老實說只會收到什麼（讀字設定允許自動讀時，還有圖上的字）
-        if (v === 'look') sees(who).then(function (ok) {
-          if (ok || mode !== 'look' || el.__closing) return;
-          var O = window.WarmthOCR, ocr = !!O && O.ready && O.ready('novision');
-          note.textContent = nm + ' 的模型看不到圖，只會收到你寫的話' + (ocr ? '和圖上的字' : '') + '。';
-        });
-        cap.placeholder = v === 'ocr' ? '想問的事（可以不填，例如：幫我翻成中文）' : '想說的話（可以不填）';
-      }
-      setMode(mode === 'ocr' ? 'ocr' : 'look');
-      function pick(kind) { var inp = el.querySelector('[data-in="' + kind + '"]'); if (inp) { inp.value = ''; inp.click(); } }
-      // 選好就先轉好（長邊 2400 的 JPEG、拿掉 EXIF）：HEIC 在這台解不開時，當場講真話，不要等按了傳送才失敗
-      Array.prototype.forEach.call(el.querySelectorAll('input[type=file]'), function (inp) {
-        inp.addEventListener('change', function () {
-          if (inp.files[0]) prepare(inp.files[0]);
-        });
-      });
-      function prepare(f) {
-          var my = ++seq;
-          file = null; sendB.disabled = true; note.hidden = false;
-          if (blobURL) { URL.revokeObjectURL(blobURL); blobURL = ''; }
-          pv.classList.remove('xp-has', 'xp-bad');
-          pv.innerHTML = '<div class="xp-pv-empty" role="status"><span class="xp-pv-spin" aria-hidden="true"></span><small>準備照片…</small></div>';
-          prepPic(f, 'doc').then(function (r) {
-            if (my !== seq || el.__closing) return;
-            if (!r || !r.ok) {
-              pv.classList.add('xp-bad'); note.hidden = true;
-              pv.innerHTML = '<div class="xp-pv-empty" role="alert">' + svgI('M12 8v5M12 16.5v.01M4.5 19.5h15L12 5z', 26) + '<b>這張傳不了</b><small>' + esc((r && r.text) || '這張圖讀不出來') + '</small><small class="xp-pv-again">點這裡換一張</small></div>';
-              return;
-            }
-            file = r.blob;
-            blobURL = URL.createObjectURL(r.blob);
-            pv.innerHTML = '<img alt="要傳的照片" src="' + esc(blobURL) + '"><button type="button" class="xp-pv-x" data-x="clear" aria-label="換一張">' + svgI('M6 6l12 12M18 6L6 18', 16) + '</button>';
-            pv.classList.add('xp-has'); sendB.disabled = false;
-          });
-      }
-      if (image) prepare(image);
-      el.__esc = function () { closeOv(el, function () { if (blobURL && !el.__sent) URL.revokeObjectURL(blobURL); }); };
-      el.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-x]'); if (!b) return;
-        var x = b.getAttribute('data-x');
-        if (x === 'close') el.__esc();
-        else if (x === 'mode') setMode(b.getAttribute('data-v'));
-        else if (x === 'album' || x === 'camera') { if (x === 'album' && file && b.classList.contains('xp-pv')) return; pick(x); }
-        else if (x === 'clear') { file = null; seq++; note.hidden = false; pv.classList.remove('xp-has', 'xp-bad'); pv.innerHTML = '<div class="xp-pv-empty">' + svgI('M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8', 30) + '<b>選一張照片</b><small>從相簿選，或用相機拍</small></div>'; sendB.disabled = true; }
-        else if (x === 'send' && file && !el.__sent) {
-          if (inst.state.who !== who) { el.__esc(); flash('聊天已切換，照片未送出'); return; }
-          el.__sent = true; sendPic(who, file, blobURL, cap.value.trim(), mode); closeOv(el); }
-      });
-      if (src === 'camera') pick('camera');
-    }
-    // file 是選好時已經轉好的 JPEG（長邊 2400）。讓 TA 看看：再縮成 1600；讀出圖片文字：照原樣送 2400
-    function sendPic(who, file, blobURL, caption, mode) {
-      var conv = convOf(who);
-      if (!conv) { flash('這段聊天還沒有接上'); return; }
-      var text = mode === 'ocr' ? (caption ? caption + '\n' : '') + OCR_ASK : caption;
-      var add = inst.push(who, [{ from: 'me', pic: blobURL, text: caption || (mode === 'ocr' ? '（請 TA 讀出圖片文字）' : ''), upl: true }]);
-      var local = add && add[0];
-      var O = window.WarmthOCR, kind = mode === 'ocr' ? 'doc' : 'photo';
-      var blobP = mode === 'ocr' ? Promise.resolve(file) : prepPic(file, 'chat').then(function (r) { return r && r.ok ? r.blob : file; });
-      Promise.all([blobP, sees(who)]).then(function (r0) {
-        var blob = r0[0], seeOK = r0[1];
-        // 讀圖上的字（OCR）什麼時候做、要不要等（讀字的「什麼時候讀」在設定 → AI 與語音 → 圖片文字辨識）：
-        //  - 讀出圖片文字：一定讀；最多等 45 秒（沒有後端或金鑰時用瀏覽器內建的離線辨識）
-        //  - TA 看得懂圖：不等讀字，照片直接送出；設定是「每張都讀」就在背景讀，讀好再補進這則訊息（PUT …/ocr）
-        //  - TA 看不懂圖：設定允許（需要時、每張）就最多等 9 秒，這時讀到的字是 TA「看」這張照片的唯一辦法
-        var want = !!O && (mode === 'ocr' || O.ready(seeOK ? 'photo' : 'novision'));
-        if (want && mode === 'ocr' && !(O.engineReady ? O.engineReady() : O.ready()) && !(O.localWarm && O.localWarm())) flash('第一次讀字要下載辨識資料，請稍等一下');
-        var job = want ? O.read(blob, { kind: kind, noLocal: mode !== 'ocr' }).then(function (x) { return x && x.text || ''; }, function () { return ''; }) : Promise.resolve('');   // 自動讀字不偷偷下載離線辨識資料
-        var wait = mode === 'ocr' ? 45000 : want && !seeOK ? 9000 : 0;
-        var oc = wait ? Promise.race([job, new Promise(function (res) { setTimeout(function () { res(null); }, wait); })]) : Promise.resolve(null);
-        return Promise.all([upload(blob), oc]).then(function (r) {
-          var body = { image: r[0], text: text }, later = want && r[1] == null;
-          if (r[1]) body.ocr = r[1];
-          return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).then(function (msg) {
-            // 字晚到：補進這則訊息，之後的對話與記憶整理都拿得到
-            if (later && msg && msg.id) job.then(function (t) { if (t) W.api('/api/messages/' + encodeURIComponent(msg.id) + '/ocr', { method: 'PUT', body: { ocr: t } }).catch(function () { /* 補不進去就算了 */ }); });
-            return msg;
-          });
-        });
-      }).catch(function (e) {
-        if (local) inst.msgUpd(who, local.id, { sidLock: true, upl: false }, [{ from: 'sys', text: '照片沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
-      });
+      if (inst.__pics) inst.__pics.open(who, mode, src, image);
+      else flash('傳照片的畫面還在載入，等一下再按一次');
     }
 
     // ============================================================
@@ -742,6 +650,7 @@
       rememberChat();
       if (inst.__stopReadAloud) inst.__stopReadAloud();
       delete vfail[m.id]; rateNow = vrate;
+      if (m.voice && m.voice.audio) { playOwn(m); return; }
       var text = voiceText(m.voice && (m.voice.raw || m.voice.tx));
       if (!text) { setTranscript(m, true); return; }
       var a = unlock(), tok = {}, ch = chOf(who), vo = ch && ch.data && ch.data.voice;
@@ -792,12 +701,60 @@
         });
       });
     }
+    // ---------- 自己錄的原聲 ----------
+    var ownBlobs = new Map();
+    function ownBlob(m) {
+      var u = String((m.voice && m.voice.audio) || '');
+      if (!u) return Promise.resolve(null);
+      if (ownBlobs.has(u)) return ownBlobs.get(u);
+      var ext = (/\.([a-z0-9]+)$/.exec(u) || [])[1], type = { m4a: 'audio/mp4', mp4: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', mp3: 'audio/mpeg' }[ext] || 'audio/webm';
+      var p = Promise.resolve(/^blob:/.test(u) || !host || !host.fetch ? fetch(u) : host.fetch(u)).then(function (r) { if (!r || !r.ok) throw new Error('lost'); return /^blob:/.test(u) ? r.blob() : r.arrayBuffer().then(function (b) { return new Blob([b], { type: type }); }); });
+      ownBlobs.set(u, p);
+      if (ownBlobs.size > 12) ownBlobs.delete(ownBlobs.keys().next().value);
+      p.catch(function () { ownBlobs.delete(u); });
+      return p;
+    }
+    function playOwn(m) {
+      var a = unlock(), tok = {};
+      vstate = { id: m.id, st: 'load', tok: tok, mode: 'audio' };
+      refresh();
+      var done = function () { if (vstate.tok !== tok) return; releaseVoice(); refresh(); };
+      var bad = function (t) { if (vstate.tok !== tok) return; vfail[m.id] = true; done(); flash(t); };
+      ownBlob(m).then(function (b) {
+        if (vstate.tok !== tok) return;
+        try { if (inst.__vkBlob) inst.__vkBlob(m, b); } catch (e) { /* 聲波照估算的畫 */ }
+        a.onplaying = function () { if (vstate.tok === tok && vstate.st !== 'play') { vstate.st = 'play'; refresh(); } };
+        a.onended = done;
+        a.onerror = function () { bad('這段錄音在這台裝置上播不出來'); };
+        a.src = vstate.url = URL.createObjectURL(b);
+        try { a.defaultPlaybackRate = a.playbackRate = vrate; } catch (e) { /* 略過 */ }
+        var p = a.play();
+        if (p && p.catch) p.catch(function (e) { if (e && e.name === 'AbortError') return; bad('這段錄音沒播成，點一下再試'); });
+      }, function () { bad(m.voice.tx ? '錄音已經不在這台裝置上，文字還在' : '錄音已經不在這台裝置上'); });
+    }
+    // 之前沒有轉成文字的錄音：有雲端聽寫時可以補轉，TA 之後就看得到內容
+    var lating = {};
+    function lateText(m, who) {
+      var Y = sttHost();
+      if (!m.sid || !Y || !Y.transcribe || !Y.configured) { setTranscript(m, true); return; }
+      if (lating[m.sid]) return;
+      lating[m.sid] = true; flash('正在轉成文字…');
+      ownBlob(m).then(function (b) { return Y.transcribe(b, { hints: hintsOf(who, Y), pri: 1, secs: +m.voice.dur || 0 }); }).then(function (t) {
+        t = finish(Y.cleanFinal ? Y.cleanFinal(t) : t, asrLang());
+        if (!t) { flash('這段聽不出說了什麼'); return; }
+        return W.api('/api/messages/' + encodeURIComponent(m.sid) + '/transcript', { method: 'PUT', body: { text: t } }).then(function () {
+          inst.msgUpd(who, m.id, { voice: Object.assign({}, m.voice, { tx: t, raw: t, noText: false }) });
+          setTranscript(m, true); flash('轉好了，TA 下次回覆就看得到');
+        });
+      }).catch(function (e) { flash('沒有轉成功：' + (e && e.message && e.message !== 'lost' ? e.message : '找不到錄音')); }).then(function () { delete lating[m.sid]; });
+    }
+
     // 語音條樣式（voice-skin.js）要知道現在播的是哪一則、播到哪：只給讀
     inst.__xpVoice = { state: function () { return vstate; }, audio: function () { return aud; },
       // 給長按選單用：從頭播、停、打開文字、拿音檔（裝置朗讀沒有音檔 → null）、倍速
       restart: function (m, who) { playVoice(m, who, true); }, stop: stopVoice,
       tx: setTranscript,
-      blob: function (m, who) { var t = voiceText(m.voice && (m.voice.raw || m.voice.tx)); return t ? ttsServer(chOf(who), t) : Promise.resolve(null); },
+      blob: function (m, who) { if (m.voice && m.voice.audio) return ownBlob(m); var t = voiceText(m.voice && (m.voice.raw || m.voice.tx)); return t ? ttsServer(chOf(who), t) : Promise.resolve(null); },
       heard: function (m) { return !!heard[keyOf(m)]; }, failed: function (m) { return !!vfail[m.id]; },
       rate: function (v) { if (v != null) { vrate = Math.max(0.75, Math.min(2, +v || 1)); try { window.localStorage.setItem('warmth.voice.rate', String(vrate)); } catch (e) { /* 略過 */ } if (vstate.id) { rateNow = vrate; if (aud && vstate.mode === 'audio') { try { aud.playbackRate = vrate; } catch (e) { /* 略過 */ } } } } return vrate; } };
     function playNext(m, who) {
@@ -842,6 +799,7 @@
     root.appendChild(stopBtn);
     stopBtn.addEventListener('click', function () {
       stopBtn.disabled = true;
+      inst.__finishReveal?.();   // 正在逐字露出的那一則直接補齊
       W.api('/api/generation/stop', { body: { conversationId: convOf(inst.state.who)?.id } }).then(function (r) {
         flash(r && r.stopped ? '已停止，這次回覆到這裡為止' : 'TA 已經回完了');
       }).catch(function () { flash('停不下來，請再試一次'); }).then(function () { stopBtn.disabled = false; });
@@ -1037,7 +995,17 @@
     // 雲端語音辨識（外殼的 yw-stt.js）：iPhone 上瀏覽器辨識常常收不到時，有 ElevenLabs／OpenAI 金鑰就改用它
     function cloudSTT() { try { var Y = (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT); return Y && Y.use() ? Y : null; } catch (e) { return null; } }
     // 麥克風鍵要不要出現：外殼的雲端辨識（有金鑰）或瀏覽器內建辨識，有一個能用就出現
-    function canMic() { try { var Y = (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT); if (Y && 'canListen' in Y) return !!Y.canListen; } catch (e) { /* 略過 */ } return !!SR; }
+    // 都不能用時，只要能錄音也出現：直接傳錄音（不轉文字）
+    function canMic() { var Y = sttHost(); return canHear(Y) || canClip(Y); }
+    function sttHost() { try { return (window.top && window.top.YWSTT) || (window.parent && window.parent.YWSTT) || null; } catch (e) { return null; } }
+    function canHear(Y) { return Y && 'canListen' in Y ? !!Y.canListen : !!SR; }
+    function canClip(Y) { return !!(Y && Y.canClip && Y.capture && keepVoice()); }
+    // 要不要留下自己的原聲（這台裝置的設定，預設要）
+    function keepVoice(on) {
+      if (on != null) try { if (on) LS.removeItem('warmth.voice.keep'); else LS.setItem('warmth.voice.keep', '0'); } catch (e) { /* 存不了就不換 */ }
+      try { return LS.getItem('warmth.voice.keep') !== '0'; } catch (e) { return true; }
+    }
+    inst.__voiceKeep = keepVoice;
     // 名字提示：角色名、TA 怎麼叫你、你的暱稱、最近對話裡的專有名詞（外殼向後端拿名字庫，快取 5 分鐘）
     function hintsOf(who, Y) { var ch = chOf(who); if (Y && Y.hints) return Y.hints(ch && ch.id, [nameOf(who)]); return [nameOf(who)]; }
     // 中文錯誤說明（外殼 yw-stt.js 的 YWSTT.hint，依 iPhone／Android／電腦給不同的開啟方式）
@@ -1055,6 +1023,16 @@
     function micErrText(code) { return CHAT_ERR[code] || hintText(code); }
     function paintMic() {
       if (!ses || !ses.el) return;
+      ses.el.classList.toggle('xp-only', !!ses.only);
+      if (ses.only) {
+        var tx0 = ses.el.querySelector('.xp-mic-tx'), sec = ses.rt0 ? Math.floor(((ses.rt1 || Date.now()) - ses.rt0) / 1000) : 0, on0 = ses.rt0 && !ses.fatal && !ses.rt1;
+        if (ses.zone === 'text') ses.zone = '';
+        var h0 = '<b class="xp-rec' + (on0 ? ' on' : '') + '">' + (ses.fatal ? '沒有錄到' : on0 || ses.rt1 ? (on0 ? '正在錄音 ' : '錄到 ') + Math.floor(sec / 60) + ':' + ('0' + sec % 60).slice(-2) : '正在打開麥克風…') + '</b><span class="xp-recn">' + esc(ses.fatal ? ses.err : ses.note) + '</span>';
+        if (tx0.__h !== h0) { tx0.__h = h0; tx0.innerHTML = h0; }
+        ses.el.classList.toggle('xp-zc', ses.zone === 'cancel'); ses.el.classList.remove('xp-zt');
+        ses.el.classList.toggle('xp-talk', !!ses.talk); ses.el.classList.toggle('xp-tap', ses.mode === 'tap');
+        return;
+      }
       var t = ses.el.querySelector('.xp-mic-tx'), all = tidy(ses.segs.concat([ses.cur]), ses.lang);
       t.innerHTML = all || ses.live ? esc(all) + (ses.live ? '<i>' + esc((all ? ' ' : '') + ses.live) + '</i>' : '') + (ses.fatal && ses.err ? '<span class="ph" style="display:block;margin-top:6px;font-size:14px;line-height:20px">' + esc(ses.err) + '</span>' : '') : '<span class="ph">' + (ses.err ? esc(ses.err) : '正在聽…') + '</span>';   // 收音已經停了：字留著，下面說原因
       t.scrollTop = t.scrollHeight;
@@ -1080,7 +1058,7 @@
           if (ses !== me || me.started) return;
           me.fatal = true; me.err = hintText('no-start');
           try { rec.onend = null; rec.abort(); } catch (e) { /* 略過 */ }
-          paintMic();
+          if (!goOnly(me)) paintMic();
         }, 4500);
       }
       rec.onstart = rec.onaudiostart = function () { if (ses === me) { me.started = true; clearTimeout(me.wd); } };
@@ -1101,6 +1079,7 @@
         ses.fatal = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'].indexOf(code) >= 0;
         if (!ses.fatal) { ses.netTries = (ses.netTries || 0) + 1; if (ses.netTries >= 3) { ses.fatal = true; code = 'network-repeat'; } }
         ses.err = code === 'language-not-supported' ? '這個瀏覽器不支援「' + langName(ses.lang) + '」，點下面換一個語言' : hintText(code);
+        if (ses.fatal && (code === 'service-not-allowed' || code === 'network-repeat')) { try { rec.onend = null; rec.abort(); } catch (e) { /* 略過 */ } if (goOnly(ses)) return; }
         paintMic();
       };
       // 停頓太久時瀏覽器會自己結束：還在按著就接著聽，前面的字留著
@@ -1113,17 +1092,61 @@
       };
       try { rec.start(); } catch (e) { ses.err = '沒辦法開始語音辨識'; paintMic(); }
     }
+    // ---------- 只錄音 ----------
+    var ONLY = 'TA 只會知道你傳了一段語音，聽不到內容。';
+    function onlyHint(s) { var h = s.el && s.el.querySelector('.xp-mic-hint'); if (h) h.textContent = s.mode === 'tap' ? '說完按「送出錄音」' : '鬆開 送出錄音　·　上滑 取消'; var g = s.el && s.el.querySelector('.xp-tgo'); if (g) g.textContent = '送出錄音'; }
+    function recOnly(me, note) {
+      var Y = sttHost();
+      me.only = true; me.fatal = false; me.err = ''; me.note = note; me.rt0 = 0; me.talk = false;
+      if (me.clip) me.clip.cancel();
+      me.clip = Y.capture();
+      me.clip.ready.then(function (ok) { if (ses === me && ok) { me.rt0 = Date.now(); paintMic(); } }, function (er) { if (ses !== me) return; me.fatal = true; me.err = hintText(Y.errCode ? Y.errCode(er) : 'unknown'); paintMic(); });
+      onlyWatch(me);
+    }
+    function onlyWatch(me) {
+      var Y = sttHost();
+      clearInterval(me.lvT);
+      me.lvT = setInterval(function () { if (ses !== me) { clearInterval(me.lvT); return; } me.talk = Y.level() > 0.02; if (me.rt0 && !me.rt1 && me.clip && !me.clip.alive) { me.rt1 = Date.now(); me.talk = false; me.note = (me.rt1 - me.rt0 > 595000 ? '一次最多錄 10 分鐘，後面的沒有錄到。' : '錄音被系統停掉了，只錄到這裡。') + '前面的可以送出，' + ONLY; } paintMic(); }, 160);
+      onlyHint(me); paintMic();
+    }
+    // 辨識中途用不了：有在錄就接著錄；沒有在錄就改成錄音，請使用者從頭說。已經聽出一些字的照舊放進輸入框，不改
+    function goOnly(me) {
+      var Y = sttHost();
+      if (ses !== me || !canClip(Y) || me.segs.length || me.cur) return false;
+      if (me.clip && me.clip.alive) { me.only = true; me.fatal = false; me.err = ''; me.rt0 = me.t0; me.note = '語音辨識現在用不了，錄音還在繼續。' + ONLY; onlyWatch(me); }
+      else recOnly(me, '語音辨識現在用不了，改成錄音，請從頭再說一次。' + ONLY);
+      return true;
+    }
+    // 辨識沒有成功、但錄音完整：問要不要直接傳錄音
+    function offerClip(who, clip, why) {
+      var X = inst.__xmApi;
+      if (!X || !X.openSheet) { flash(why); return; }
+      var a = null, url = URL.createObjectURL(clip.blob), el = X.openSheet('<div class="xm-peek"><b>沒有轉成文字</b><p>' + esc(why) + '</p></div><p class="xm-note">錄音還在（' + Math.max(1, Math.round(clip.secs)) + ' 秒）。可以直接傳錄音，但 ' + ONLY + '</p><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">不傳</button><button type="button" class="xm-btn" data-xm="vhear">先聽聽看</button><button type="button" class="xm-btn p" data-xm="vsend" data-first>傳錄音</button></div>', '沒有轉成文字', function (k) {
+        if (k === 'vhear') { a = a || new Audio(url); a.currentTime = 0; a.play().catch(function () { flash('這段錄音播不出來'); }); }
+        else if (k === 'vsend') { if (a) a.pause(); X.closeSheet(); sendVoice(who, '', clip.secs, clip); }
+      });
+      var gone = setInterval(function () { if (el && el.isConnected && el.classList.contains('in')) return; if (el && el.isConnected && !el.__seen) { el.__seen = true; return; } clearInterval(gone); if (a) a.pause(); setTimeout(function () { URL.revokeObjectURL(url); }, 500); }, 800);
+    }
+    // 要送出的原聲：完整、而且使用者要留
+    function takeClip(s) {
+      var c = s.clip, d = s.dict; s.clip = null;
+      if (!keepVoice()) { if (c) c.cancel(); return Promise.resolve(null); }
+      if (c) return c.stop().then(function (r) { return r && !r.cut ? r : null; }, function () { return null; });
+      return Promise.resolve(d && d.audio ? function () { var w = d.audio(); return w && w.size > 2000 && w.size < 4e6 ? { blob: w, secs: (w.size - 44) / 32000 } : null; } : null);
+    }
     function micStart(e) {
       if (ses) return;
-      var Y = cloudSTT();
+      var Y = cloudSTT(), H = sttHost();
       if (!window.isSecureContext) { flash(hintText('insecure')); return; }
-      if (!SR && !Y) { flash(hintText('unsupported') + ' 也可以到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。'); return; }
+      var only = !Y && !canHear(H) && canClip(H);
+      if (!SR && !Y && !only) { flash(hintText('unsupported') + ' 也可以到「設定 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。'); return; }
       try { var TT = window.top; if (TT && TT.YWAudioUnlock) TT.YWAudioUnlock(); } catch (er) { /* 略過 */ }
       var who = inst.state.who;
       if (!convOf(who)) { flash('這段聊天還沒有接上'); return; }
       stopVoice(); stopSong();
       ses = { who: who, t0: Date.now(), x0: e.clientX, y0: e.clientY, pid: e.pointerId, mode: 'hold', zone: '', segs: [], cur: '', live: '', err: '', lang: asrLang() };
       ses.el = micUI();
+      if (only) { recOnly(ses, '這台裝置沒有語音辨識。' + ONLY); return; }
       if (Y) {
         var me = ses;
         me.cloud = true;
@@ -1136,6 +1159,7 @@
             onError: function (code) {
               if (ses !== me) return;
               me.err = micErrText(code); me.fatal = true; me.live = '';
+              if (/^cloud-/.test(code) && goOnly(me)) return;
               var hn = me.el && me.el.querySelector('.xp-mic-hint');   // 收音停了：放開不會送出，提示跟著改
               if (hn) hn.textContent = me.segs.length ? '鬆開 放進輸入框　·　上滑 取消' : '鬆開 關閉';
               paintMic();
@@ -1146,17 +1170,32 @@
           me.dict = { level: rec.level, cancel: rec.cancel, stop: function () { return rec.stop().then(function (t) { return { parts: t ? [t] : [], redo: false }; }); } };
           rec.ready.catch(function (er) { if (ses !== me) return; me.err = hintText(Y.errCode ? Y.errCode(er) : 'unknown'); me.fatal = true; paintMic(); });
         }
+        if (keepVoice() && Y.canClip && Y.tap) me.clip = Y.tap();   // 同一條麥克風另外留一份原聲
         me.lvT = setInterval(function () { if (ses !== me) { clearInterval(me.lvT); return; } var on = me.dict.level() > 0.02; if (on !== !!me.talk) { me.talk = on; paintMic(); } }, 120);
         paintMic();
         return;
       }
       paintMic();
       listen();
+      if (canClip(H) && H.clipBeside) ses.clip = H.capture({ quiet: true });
     }
     function micEnd(how) {
       if (!ses) return;
       var s = ses; ses = null;
       s.stop = true;
+      if (s.only) {
+        clearInterval(s.lvT); clearTimeout(s.talkT); clearTimeout(s.wd);
+        closeOv(s.el);
+        if (s.dict) s.dict.cancel();
+        if (how !== 'send') { if (s.clip) s.clip.cancel(); return; }
+        if (s.fatal || !s.rt0) { if (s.clip) s.clip.cancel(); flash(s.fatal ? s.err : '還沒開始錄，再按一次'); return; }
+        s.clip.stop().then(function (c) {
+          if (!c || c.secs < 0.6) { flash('錄音太短了，再說一次'); return; }
+          if (c.cut) { offerClip(s.who, c, '錄音中途被系統停掉了，只錄到前面這一段。'); return; }
+          sendVoice(s.who, '', c.secs, c);
+        });
+        return;
+      }
       if (s.cloud) {
         clearInterval(s.lvT);
         var dur0 = Math.max(1, Math.min(60, Math.round((Date.now() - s.t0) / 1000)));
@@ -1166,8 +1205,9 @@
           inst.setState({ draft: (d1 ? d1 + ' ' : '') + text });
           setTimeout(function () { var inp = document.getElementById('draft'); if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (er) { /* 略過 */ } } }, 60);
         };
-        if (how === 'cancel') { s.dict.cancel(); return; }
-        if (s.fatal) {   // 收音中途停了：已經聽出來的字放進輸入框，不送出少一截的話，也不整個丟掉
+        if (how === 'cancel') { s.dict.cancel(); if (s.clip) s.clip.cancel(); return; }
+        if (s.fatal) {
+          if (s.clip) s.clip.cancel();   // 收音中途停了：已經聽出來的字放進輸入框，不送出少一截的話，也不整個丟掉
           var got = finish(tidy(s.dict.parts || s.segs || [], s.lang), s.lang);
           s.dict.cancel();
           if (got) toDraft(got);
@@ -1175,19 +1215,20 @@
           return;
         }
         var slowT = setTimeout(function () { flash('辨識中…'); }, 700);   // 最後一段通常一秒內就回來；久一點才說
+        var clipP = how === 'text' ? (s.clip && s.clip.cancel(), Promise.resolve(null)) : takeClip(s);   // 先收好錄音，再讓辨識關麥克風
         s.dict.stop().then(function (r) {
           clearTimeout(slowT);
           var text = finish(tidy(r.parts, s.lang), s.lang);
           if (!text) { flash('沒有聽到聲音，再說一次'); return; }
           if (how === 'text') { toDraft(text); return; }
-          sendVoice(s.who, text, dur0);
+          clipP.then(function (c) { if (typeof c === 'function') c = c(); sendVoice(s.who, text, c ? c.secs : dur0, c); });
         }, function (er) {
           clearTimeout(slowT);
           // 整段重新辨識也失敗：已經聽出來的字放進輸入框，不送出少一截的話
           var part = finish(tidy((er && er.parts) || [], s.lang), s.lang);
           if (part) { toDraft(part); flash('有一段沒聽清楚，先放進輸入框，改好再送'); return; }
-          var code = er && er.code;
-          flash(code && code !== 'partial' ? micErrText(code) : '語音沒有辨識成功：' + (er && er.message ? er.message : '連線失敗'));
+          var code = er && er.code, why = code && code !== 'partial' ? micErrText(code) : '語音沒有辨識成功：' + (er && er.message ? er.message : '連線失敗');
+          clipP.then(function (c) { if (typeof c === 'function') c = c(); if (c && c.secs >= 0.6) offerClip(s.who, c, why); else flash(why); });
         });
         return;
       }
@@ -1196,25 +1237,58 @@
       try { if (s.rec) { s.rec.onend = null; s.rec.stop(); } } catch (e) { /* 略過 */ }
       var text = finish(tidy(s.segs.concat(s.live ? [s.live] : []), s.lang), s.lang), dur = Math.max(1, Math.min(60, Math.round((Date.now() - s.t0) / 1000)));
       closeOv(s.el);
+      if (how !== 'send' && s.clip) s.clip.cancel();
       if (how === 'cancel') return;
-      if (!text) { flash(s.err || '沒有聽到聲音，再說一次'); return; }
+      if (!text) {
+        if (s.err && how === 'send') { takeClip(s).then(function (c) { if (c && c.secs >= 0.6) offerClip(s.who, c, s.err); else flash(s.err); }); return; }
+        if (s.clip) s.clip.cancel();
+        flash(s.err || '沒有聽到聲音，再說一次'); return;
+      }
       if (how === 'text') {
         var d0 = String(inst.state.draft || '');
         inst.setState({ draft: (d0 ? d0 + ' ' : '') + text });
         setTimeout(function () { var inp = document.getElementById('draft'); if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { /* 略過 */ } } }, 60);
         return;
       }
-      sendVoice(s.who, text, dur);
+      takeClip(s).then(function (c) { sendVoice(s.who, text, c ? c.secs : dur, c); });
     }
-    function sendVoice(who, text, dur) {
+    // clip＝{ blob, secs }：原聲。先存進這台裝置再送；存不進去時，有文字就照舊只送文字，沒有文字就不送
+    function upClip(clip) {
+      var fd = new FormData(), t = clip.blob.type, x = /mp4|aac/.test(t) ? 'm4a' : /ogg/.test(t) ? 'ogg' : /wav/.test(t) ? 'wav' : 'webm';
+      fd.append('file', new File([clip.blob], 'voice.' + x, { type: t }));
+      return Promise.resolve(host.fetch('/api/upload/audio?for=voice', { method: 'POST', body: fd })).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j || !j.url) throw new Error((j && j.error) || '錄音沒有存成功'); return j.url; }); });
+    }
+    function sendVoice(who, text, dur, clip) {
       var conv = convOf(who);
       if (!conv) return;
+      dur = Math.max(1, Math.min(clip ? 600 : 60, Math.round(dur)));
+      if (clip && host && host.fetch) { sendClip(who, conv, text, dur, clip); return; }
+      if (!text) return;
       // 悄悄話（chat-whisper.js）：語音訊息也可以帶著一起送
       var wh = inst.__whTake ? inst.__whTake(who) : '', body = { text: text, kind: 'voice' };
       if (wh) body.whisper = wh;
       var add = inst.push(who, [wh ? { from: 'me', voice: { tx: text, dur: dur }, wh: { t: wh, keep: false } } : { from: 'me', voice: { tx: text, dur: dur } }]), local = add && add[0];
       W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).catch(function (e) {
         if (local) inst.msgUpd(who, local.id, { sidLock: true }, [{ from: 'sys', text: '語音沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
+      });
+    }
+    function sendClip(who, conv, text, dur, clip) {
+      var op = window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14);
+      var wh = inst.__whTake ? inst.__whTake(who) : '', body = { text: text, kind: 'voice', dur: dur, operationId: op, cid: op }, owner = W.draftOwner ? W.draftOwner() : undefined;
+      if (!text) body.noText = true;
+      if (wh) body.whisper = wh;
+      var v = { tx: text, raw: text, dur: dur, audio: URL.createObjectURL(clip.blob), noText: !text }, out = { from: 'me', voice: v, operationId: op };
+      if (wh) out.wh = { t: wh, keep: false };
+      var add = inst.push(who, [out]), local = add && add[0];
+      upClip(clip).then(function (url) { body.audio = { url: url, dur: dur }; }, function (e) {
+        if (!text) throw e;
+        if (local) inst.msgUpd(who, local.id, { voice: { tx: text, raw: text, dur: Math.min(60, dur) } });
+        flash('原聲沒有存成功，這則只留下文字');
+      }).then(function () { return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }); }).then(function (msg) {
+        if (local && msg && msg.id) inst.msgUpd(who, local.id, { sid: msg.id, srv: true });
+      }).catch(function (e) {
+        var patch = body.audio || text ? { failed: true, failBody: body, failOwner: owner } : { failed: true };
+        if (local) inst.msgUpd(who, local.id, patch, [{ from: 'sys', failed: true, text: '語音沒有送出：' + (e && e.message ? e.message : '連線失敗') + (patch.failBody ? '（長按那則語音可以重送）' : '') }]);
       });
     }
     root.addEventListener('pointerdown', function (e) {
@@ -1225,13 +1299,13 @@
     });
     document.addEventListener('pointermove', function (e) {
       if (!ses || ses.mode !== 'hold' || e.pointerId !== ses.pid) return;
-      var dx = e.clientX - ses.x0, dy = e.clientY - ses.y0, z = dy < -64 ? 'cancel' : dx < -64 ? 'text' : '';
+      var dx = e.clientX - ses.x0, dy = e.clientY - ses.y0, z = dy < -64 ? 'cancel' : dx < -64 && !ses.only ? 'text' : '';
       if (z !== ses.zone) { ses.zone = z; paintMic(); if (z && navigator.vibrate) try { navigator.vibrate(8); } catch (er) { /* 略過 */ } }
     });
     function up(e) {
       if (!ses || ses.mode !== 'hold' || e.pointerId !== ses.pid) return;
       // 只是點一下：改成點著說，說完按「送出語音」
-      if (Date.now() - ses.t0 < 450 && !ses.segs.length && !ses.cur && !ses.live) { ses.mode = 'tap'; ses.el.querySelector('.xp-mic-hint').textContent = '說完按「送出語音」，或轉成文字再改'; paintMic(); return; }
+      if (Date.now() - ses.t0 < 450 && !ses.segs.length && !ses.cur && !ses.live) { ses.mode = 'tap'; if (ses.only) onlyHint(ses); else ses.el.querySelector('.xp-mic-hint').textContent = '說完按「送出語音」，或轉成文字再改'; paintMic(); return; }
       micEnd(ses.zone === 'cancel' ? 'cancel' : ses.zone === 'text' ? 'text' : 'send');
     }
     document.addEventListener('pointerup', up);

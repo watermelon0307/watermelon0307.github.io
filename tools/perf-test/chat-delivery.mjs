@@ -27,7 +27,8 @@ export async function verifyDelivery(page,frame,baseline){
     f.turn=()=>f.Ul(a,{live:true,conv:f.Xn(db,cid),character:actor,allowActions:false});
     return test;
   });
-  const tick=()=>frame.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))));
+  // 泡泡會逐字出現（os/chat-reveal.js）；這裡看的是訊息送到之後的內容，先讓正在露的那顆補齊
+  const tick=()=>frame.evaluate(()=>new Promise(done=>{const i=WOS.instance();if(i.__finishReveal)i.__finishReveal();requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)));}));
   const read=async id=>page.waitForFunction(id=>{
     return YWVecMemApp.db.get('SELECT m.created_at<=c.last_read_at AS seen FROM messages m JOIN conversations c ON c.id=m.conversation_id WHERE m.id=?',id)?.seen;
   },id);

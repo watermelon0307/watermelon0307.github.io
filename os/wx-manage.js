@@ -5,7 +5,7 @@
    - 不顯示：從列表藏起來，不刪任何東西；有新訊息、或從通訊錄／搜尋點進去，就會再出現。
      名單存在 localStorage「warmth.wx.hidden」＝{ 對話 id: 藏起來的時間 }（warmth.* 會跟著雲端存檔走）。
    - 刪除聊天：二次確認後 POST /api/conversations/:id/wipe（index.app.js 的 ywWipeConv）——這段對話的訊息全部清掉、刪了不能復原；
-     角色本身不會被刪。可以勾「也讓 TA 忘掉從這段對話記住的事」。訊息與記憶的向量索引（os/vecmem.js）跟著刪。刪完順便從列表藏起來。
+     話題頻道（settings.branchOf）改走 /channel/delete，連那條頻道一起收掉。角色本身不會被刪。可以勾「也讓 TA 忘掉從這段對話記住的事」。訊息與記憶的向量索引（os/vecmem.js）跟著刪。刪完順便從列表藏起來。
    消息、主題版、Liquid UI、聊天介面排版（chat-styles.js）四種畫法都吃 wx.js 的 convs()，這裡只負責：哪些要藏、置頂排前面、手勢與選單。
    手勢：滑鼠和觸控都用 pointer 事件；往左滑時列加了 touch-action:pan-y，上下捲動照常交給瀏覽器（一開始往上下走就不算滑）。 */
 (function () {
@@ -139,7 +139,22 @@
       try { on = !!(CS && (CS.active ? CS.active() : true)); } catch (e) { on = false; }
       return on ? '<p class="wxm-ops" style="margin-top:8px;font-size:12px;opacity:.75">已經送到餘溫伺服器、給安全審核與客服用的聊天備份不會跟著刪除，會依「聊天內容與安全」的說明保留（預設 180 天後自動清除）；還沒送出的部分會一起刪掉。</p>' : '';
     }
+    function channelOf(c) { var L = inst.__live, v = L && L.convOf[c.key]; return v && v.settings && v.settings.branchOf ? v : null; }
+    // 話題頻道：整條刪掉（主線和其他頻道不動），不會留下一條空的分頁
+    function dropChannel(c, forget) {
+      return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/channel/delete', { body: { forget: !!forget } }).then(function (r) {
+        var CS = syncOf(); if (CS && CS.drop) { try { CS.drop(c.id); } catch (er) { /* 略過 */ } }
+        unhide(c.id);
+        var L = inst.__live, s = inst.state, root = L.keyOfConv[r.root];
+        if (s.view !== 'chat' && s.who === c.key && root) inst.setState({ who: root });
+        return L.reload().then(function () {
+          setTimeout(repaint, 30);
+          W.toast('已刪除「' + c.name + '」' + (r.forgot ? '，也忘掉了 ' + r.forgot + ' 則記憶' : ''));
+        });
+      });
+    }
     function doDelete(c, forget) {
+      if (channelOf(c)) return dropChannel(c, forget);
       return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/wipe', { body: { forget: !!forget } }).then(function (r) {
         if (r && r.ok === false) throw new Error(r.error || '刪除失敗');
         var CS = syncOf(); if (CS && CS.drop) { try { CS.drop(c.id); } catch (er) { /* 略過 */ } }   // 還沒送出的營運備份一起丟掉
@@ -208,9 +223,10 @@
       menuModule.then(({openMenuFor})=>openMenuFor(back,()=>conversationActions(c,back)));
     }
     function confirmDel(c, back) {
+      var room = channelOf(c);
       var el = openModal('<div class="wxm-card" role="alertdialog" aria-modal="true" aria-labelledby="wxm-dh" aria-describedby="wxm-dp">' +
-        '<h3 id="wxm-dh">刪除和 ' + esc(c.name) + ' 的聊天？</h3>' +
-        '<p id="wxm-dp">這段對話的 ' + (c.count || '所有') + (c.count ? ' 則' : '') + '訊息會全部清掉，<strong>刪了不能復原</strong>。<br>' + esc(c.name) + ' 這個角色不會被刪，之後從通訊錄點 TA 就能重新開始聊。</p>' + opsNote() +
+        '<h3 id="wxm-dh">' + (room ? '刪除「' + esc(c.name) + '」？' : '刪除和 ' + esc(c.name) + ' 的聊天？') + '</h3>' +
+        '<p id="wxm-dp">這段對話的 ' + (c.count || '所有') + (c.count ? ' 則' : '') + '訊息會全部清掉，<strong>刪了不能復原</strong>。<br>' + (room ? '這條頻道會一起收掉，主線和其他頻道不受影響。' : esc(c.name) + ' 這個角色不會被刪，之後從通訊錄點 TA 就能重新開始聊。') + '</p>' + opsNote() +
         '<label class="wxm-chk"><input type="checkbox" id="wxm-fg"><span>也讓 TA 忘掉從這段對話記住的事<small>不勾的話，「記憶」裡 TA 記得的事會留著</small></span></label>' +
         '<div class="wxm-btns"><button type="button" data-d="x">取消</button><button type="button" class="red" data-d="ok">刪除</button></div></div>', true, back);
       el.addEventListener('click', function (e) {

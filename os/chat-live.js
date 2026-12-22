@@ -37,7 +37,7 @@
     function burstMode(who) { var v = setOf(who).burst; return v === 'manual' || v === 'off' ? v : 'auto'; }
     function cut(s, n) { var a = Array.from(String(s || '')); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); }
 
-    var openT = {}, openW = {}, pick = {}, busy = {}, known = {}, fresh = {};
+    var openT = {}, openW = {}, openO = {}, pick = {}, busy = {}, known = {}, fresh = {};
 
     // ============================================================
     // 畫面欄位
@@ -60,23 +60,49 @@
       vm.xid = String(m.id);
       var S = m.search || {}, k = keyOf(m), items = Array.isArray(S.items) ? S.items : [], cited = (Array.isArray(S.cited) ? S.cited : []).filter(function (n) { return n >= 1 && n <= items.length; });
       var op = !!openW[k], c0 = cited.length ? items[cited[0] - 1] : null, note = '';
-      if (!items.length) note = S.err === 'off' ? '這台裝置現在不能上網查資料' : /official:daily/.test(S.err || '') ? '今天的搜尋次數用完了，明天再查' : /official:too_fast/.test(S.err || '') ? '查得太頻繁了，等一下再試' : /official:login/.test(S.err || '') ? '登入餘溫後才能搜尋' : S.err ? '搜尋服務暫時連不上' : '沒有找到結果';
+      var b0 = +S.base || 0;
+      if (!items.length && S.dup) note = '找到的都是上面已經列過的';
+      else if (!items.length) note = S.err === 'off' ? '這台裝置現在不能上網查資料' : /official:daily/.test(S.err || '') ? '今天的搜尋次數用完了，明天再查' : /official:too_fast/.test(S.err || '') ? '查得太頻繁了，等一下再試' : /official:login/.test(S.err || '') ? '登入餘溫後才能搜尋' : S.err ? '搜尋服務暫時連不上' : '沒有找到結果';
       else if (!S.done) note = '正在看結果…';
       else if (!c0) note = '看了 ' + items.length + ' 條結果，沒有直接引用哪一條';
       Object.assign(vm, {
         isSys: false, xSearch: true, xwCls: (S.done ? '' : 'xw-wait') + (items.length ? '' : ' xw-none'),
         xwWho: nameOf(who) + (S.auto ? ' 自己去查了' : ' 搜了'), xwQ: S.q || '', xwEngine: S.engine || '',
-        xwCiteOn: !!c0, xwCiteN: c0 ? '引用了第 ' + cited[0] + ' 條' + (cited.length > 1 ? '（共 ' + cited.length + ' 條）' : '') : '',
+        xwCiteOn: !!c0, xwCiteN: c0 ? '引用了第 ' + (b0 + cited[0]) + ' 條' + (cited.length > 1 ? '（共 ' + cited.length + ' 條）' : '') : '',
         xwCiteT: c0 ? c0.t : '', xwCiteS: c0 ? cut(c0.s, 90) : '', xwCiteSrc: c0 ? (c0.src || '') + (c0.d ? ' · ' + c0.d : '') : '', xwCiteU: c0 ? c0.u : '',
         xwCiteAria: c0 ? '引用的來源：' + c0.t + '，' + (c0.src || '') + '，點一下打開網頁' : '',
         xwNoteOn: !!note, xwNote: note,
         xwMoreOn: items.length > 0, xwOpen: op && items.length > 0, xwOpenA: op ? 'true' : 'false', xwMoreT: op ? '收起' : '全部 ' + items.length + ' 條結果',
         xwItems: items.map(function (x, j) {
           var on = cited.indexOf(j + 1) >= 0;
-          return { n: j + 1, t: x.t || '', s: cut(x.s, 80), src: (x.src || '') + (x.d ? ' · ' + x.d : '') + (on ? ' · 有引用' : ''), u: x.u || '', cls: on ? 'xw-c' : '', aria: '第 ' + (j + 1) + ' 條：' + (x.t || '') + (on ? '（有引用）' : '') + '，點一下打開網頁' };
+          return { n: b0 + j + 1, t: x.t || '', s: cut(x.s, 80), src: (x.src || '') + (x.d ? ' · ' + x.d : '') + (on ? ' · 有引用' : ''), u: x.u || '', cls: on ? 'xw-c' : '', aria: '第 ' + (b0 + j + 1) + ' 條：' + (x.t || '') + (on ? '（有引用）' : '') + '，點一下打開網頁' };
         }),
         xwAria: nameOf(who) + ' 搜了「' + (S.q || '') + '」' + (c0 ? '，引用了「' + c0.t + '」' : '')
       });
+    }
+    // 操作卡片：TA 這一步用了什麼工具；一行小卡，點開看參數與結果（沒有細節的舊紀錄只有那一行）
+    var OPST = { done: '完成', fail: '沒有做成', denied: '你沒有答應', blocked: '沒有執行' };
+    function paintOp(vm, m, who) {
+      vm.xid = String(m.id);
+      if (!optOn(who, 'ops')) { Object.assign(vm, { isSys: false, xOp: false }); return; }
+      var O = m.op || {}, items = Array.isArray(O.items) ? O.items : [], k = keyOf(m), op = !!openO[k] && items.length > 0;
+      Object.assign(vm, {
+        isSys: false, xOp: true, xaCls: (O.ok ? '' : 'xa-bad') + (items.length ? '' : ' xa-flat'), xaT: String(m.text || ''), xaIc: O.ok ? 'M5 12.5l4.4 4.4L19 7.3' : 'M12 6.5v7M12 17.2v.3',
+        xaMore: items.length > 0, xaOpen: op, xaOpenA: op ? 'true' : 'false', xaAria: String(m.text || '') + (items.length ? '，' + (op ? '點一下收起' : '點一下看做了什麼') : ''),
+        xaItems: op ? items.map(function (x) {
+          var a = Array.isArray(x.a) ? x.a : [], st = x.st || (O.ok ? 'done' : 'fail');
+          return { n: String(x.n || '工具'), st: OPST[st] || '', stc: st === 'done' ? '' : 'bad', aOn: a.length > 0, a: a.map(function (p) { return { k: String(p[0] || ''), v: String(p[1] == null ? '' : p[1]) }; }), rOn: !!x.r, r: String(x.r || ''), noneOn: !a.length && !x.r };
+        }) : []
+      });
+    }
+    // 句尾的引用號：點了列出這一則用到的來源，再點才打開網頁
+    function openRefs(m) {
+      var X = inst.__xmApi, l = m.refs || [];
+      if (!l.length) return;
+      if (!X || !X.openSheet) { openUrl(l[0].u); return; }
+      X.openSheet('<div class="xm-peek"><b>這一則用到的來源</b><p>TA 上網查到的，點一下打開原網頁</p></div><div class="xrf-list">' + l.map(function (r, i) {
+        return '<button type="button" class="xrf-it" data-xm="go" data-i="' + i + '"><i>' + r.n + '</i><span><b>' + X.esc(r.t || r.src) + '</b>' + (r.s ? '<small>' + X.esc(cut(r.s, 80)) + '</small>' : '') + '<em>' + X.esc(r.src) + '</em></span></button>';
+      }).join('') + '</div>', '引用來源', function (k, b) { if (k === 'go') { var r = l[+b.getAttribute('data-i')]; if (r) openUrl(r.u); } });
     }
     var LETTER = 'ABCDEF';
     function paintChoice(vm, m, who) {
@@ -121,7 +147,10 @@
             vm.xlCls = fr ? 'xm-rise' : '';
             if (m.xk === 'think') paintThink(vm, m, who);
             else if (m.xk === 'search') paintSearch(vm, m, who);
+            else if (m.xk === 'op') paintOp(vm, m, who);
             else if (m.xk === 'choice') paintChoice(vm, m, who);
+            vm.xRefOn = !!(m.refs && m.refs.length && vm.bub !== false && !vm.xStream);
+            if (vm.xRefOn) { vm.xRefs = m.refs.map(function (r) { return { n: r.n }; }); vm.xRefA = '看來源：' + m.refs.map(function (r) { return '第 ' + r.n + ' 條 ' + (r.src || r.t); }).join('、'); }
           });
         }
         if (who !== lastWho) { lastWho = who; syncBurst(who); }
@@ -154,6 +183,10 @@
         void r;
       }, function (e) { delete busy[k]; refresh(); flash('沒有送出：' + (e && e.message ? e.message : '連線失敗')); });
     }
+    // 引用號是泡泡（按鈕）裡的小字，不能再放一顆按鈕：鍵盤的 Enter、空白鍵另外接
+    root.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('xrf')) { e.preventDefault(); e.stopPropagation(); e.target.click(); }
+    }, true);
     root.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-xl]');
       if (!b || !root.contains(b)) return;
@@ -162,6 +195,8 @@
       if (a === 'open') { openUrl(b.getAttribute('data-u')); return; }
       if (!m) return;
       if (a === 'think') { openT[keyOf(m)] = !openT[keyOf(m)]; refresh(); return; }
+      if (a === 'op') { openO[keyOf(m)] = !openO[keyOf(m)]; refresh(); return; }
+      if (a === 'refs') { openRefs(m); return; }
       if (a === 'list') { openW[keyOf(m)] = !openW[keyOf(m)]; refresh(); return; }
       if (a === 'pick') {
         var C = m.choice || {}, kk = keyOf(m), j = +b.getAttribute('data-k');

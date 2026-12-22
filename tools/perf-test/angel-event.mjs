@@ -12,7 +12,8 @@ export async function verifyEvents({p,api,f,shot}) {
   const db=(sql,...a)=>p.evaluate(([sql,a])=>YWVecMemApp.db.all(sql,...a),[sql,a]);
   const fit=sel=>f.evaluate(sel=>{
     const b=document.querySelector(sel), d=document.documentElement;
-    const small=[...b.querySelectorAll('button, input, textarea')].filter(x=>x.offsetParent && (x.offsetHeight<44 || (x.tagName==='BUTTON' && x.offsetWidth<44)) && !x.closest('.an-post'))
+    // 勾選框點整列都算（label 包著），量那一列；沒有 label 的照量勾選框本身
+    const small=[...b.querySelectorAll('button, input, textarea')].map(x=>/^(checkbox|radio)$/.test(x.type)&&x.closest('label')||x).filter(x=>x.offsetParent && (x.offsetHeight<44 || (x.tagName==='BUTTON' && x.offsetWidth<44)) && !x.closest('.an-post'))
       .map(x=>(x.textContent||x.id||x.getAttribute('aria-label')||'').trim().slice(0,20)+' '+x.offsetWidth+'×'+x.offsetHeight);
     return {small,over:b.scrollWidth>b.clientWidth+1,page:d.scrollWidth>d.clientWidth+1,he:/[他她]/.test(b.innerText.replace(/其他/g,''))};
   },sel);

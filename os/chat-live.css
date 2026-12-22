@@ -1,7 +1,7 @@
 /* 聊天室：連發、思路、聯網搜索、動效、選項卡（chat-live.js；模板在 Main.dc.html 的 xt-／xw-／xc- 區塊） */
 
 /* ---------- 共用 ---------- */
-.xt-wrap, .xw-card, .xc-card { margin-left: 38px; max-width: calc(84% - 38px); box-sizing: border-box; }
+.xt-wrap, .xa-wrap, .xw-card, .xc-card { margin-left: 38px; max-width: calc(84% - 38px); box-sizing: border-box; }
 .xl-chev { flex: none; transition: transform .25s ease; opacity: .7 }
 [aria-expanded="true"] > .xl-chev { transform: rotate(180deg) }
 
@@ -125,3 +125,45 @@
   animation: xl-shim 2.4s cubic-bezier(.4, 0, .2, 1) infinite; }
 @keyframes xl-shim { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 @media (prefers-reduced-motion: reduce) { .cr-typing .cr-tybub::after { animation: none; background: none; } }
+
+/* ---------- 操作卡片：一行小卡，點開看參數與結果 ---------- */
+.xa-wrap { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.xa-hd { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; padding: 0 13px 0 10px; border: 0; border-radius: 20px; font: inherit; font-size: 12.5px; font-weight: 600; line-height: 17px; color: inherit; text-align: left; cursor: pointer; }
+.xa-hd > span { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.xa-ic { flex: none; width: 20px; height: 20px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, currentColor 16%, transparent); }
+.xa-bad .xa-ic { background: color-mix(in srgb, var(--c-bad, #E5647A) 24%, transparent); color: var(--c-bad, #E5647A); }
+.xa-flat .xa-hd { cursor: default; }
+.xa-body { width: 100%; min-width: 220px; box-sizing: border-box; padding: 11px 13px 12px; border-radius: 16px; font-size: 13px; line-height: 20px; animation: xl-unfold .3s cubic-bezier(.2,.9,.25,1) both; transform-origin: top left; }
+.xa-it + .xa-it { margin-top: 12px; padding-top: 12px; border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent); }
+.xa-it h4 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0; font-size: 13px; }
+.xa-it h4 b { min-width: 0; overflow-wrap: anywhere; }
+.xa-it h4 em { flex: none; font-style: normal; font-weight: 600; font-size: 11.5px; opacity: .7; }
+.xa-it h4 em.bad { color: var(--c-bad, #E5647A); opacity: 1; }
+.xa-args { margin: 6px 0 0; }
+.xa-args div { display: flex; gap: 10px; }
+.xa-args dt { flex: none; min-width: 48px; font-size: 12px; }
+.xa-args dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.xa-res { margin: 8px 0 0; max-height: 200px; overflow: auto; padding: 8px 10px; border-radius: 12px; font-size: 12.5px; line-height: 19px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xa-wrap.xm-rise { animation: xl-rise .3s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .xa-wrap.xm-rise, .xa-body { animation: none; } }
+
+/* ---------- 句尾的引用號：看起來小小的，按得到的範圍有 40px ---------- */
+.xrf { position: relative; display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: 2px; cursor: pointer; }
+.xrf::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 40px); height: 40px; transform: translate(-50%, -50%); }
+.xrf i { min-width: 17px; height: 17px; box-sizing: border-box; padding: 0 4px; border-radius: 9px; font-style: normal; font-size: 10.5px; font-weight: 750; line-height: 17px; text-align: center; font-variant-numeric: tabular-nums; background: color-mix(in srgb, currentColor 16%, transparent); }
+.xrf:active { opacity: .6; }
+.xrf-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.xm-card .xrf-it { display: flex; align-items: flex-start; gap: 11px; width: 100%; min-height: 48px; padding: 11px 13px; border: 0; border-radius: 16px; font: inherit; text-align: left; color: inherit; background: var(--c-fill, rgba(255, 255, 255, .06)); cursor: pointer; }
+.xrf-it i { flex: none; min-width: 22px; height: 22px; border-radius: 11px; font-style: normal; font-size: 12px; font-weight: 750; line-height: 22px; text-align: center; background: color-mix(in srgb, currentColor 16%, transparent); }
+.xrf-it span { min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.xrf-it b { font-size: 14px; line-height: 20px; }
+.xrf-it small { font-size: 12.5px; line-height: 18px; opacity: .8; }
+.xrf-it em { font-style: normal; font-size: 11.5px; opacity: .65; }
+
+/* ---------- 思路標題的流光：剛想完冒出來的時候，光從左到右掃兩遍就停，之後不再動（舊訊息不掃） ---------- */
+.xt-hd { position: relative; overflow: hidden; }
+.xt-wrap.xm-rise .xt-hd::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: linear-gradient(100deg, transparent 32%, color-mix(in srgb, currentColor 10%, transparent) 42%, color-mix(in srgb, currentColor 34%, transparent) 50%, color-mix(in srgb, currentColor 10%, transparent) 58%, transparent 68%) 120% 0 / 220% 100% no-repeat;
+  animation: xt-sheen .95s cubic-bezier(.4, 0, .2, 1) 2; }
+@keyframes xt-sheen { 0% { background-position: 120% 0; opacity: 1; } 100% { background-position: -20% 0; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .xt-wrap.xm-rise .xt-hd::after { animation: none; content: none; } }

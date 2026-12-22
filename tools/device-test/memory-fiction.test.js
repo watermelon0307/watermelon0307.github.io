@@ -33,7 +33,7 @@ module.exports = function (t) {
     t.eq(F.ywNoMemWhy({ db: { get: () => null } }, 'c'), '', '找不到對話時不擋');
     t.ok(/ywNM && \(A = \{ \.\.\.A, meta: \{ \.\.\.A\.meta \?\? \{\}, noMem: e\.now\(\)\.getTime\(\), \[ywNM\]: true \} \}\)/.test(src), '新訊息照原因標上不納入記憶');
     t.ok(src.includes('if (ywNoMemWhy(I, C)) {'), '虛構與靜默的這一輪不累計整理次數');
-    t.ok(src.includes('.filter((ywT) => ywT.name !== "remember" || !ywNoMemWhy(e, t.id))'), '虛構與靜默時不給「記下來」工具');
+    t.ok(src.includes('.filter((ywT) => ywT.name === "search_memory" ? !ywIso : ywT.name !== "remember" || !ywNoMemWhy(e, t.id))'), '虛構與靜默時不給「記下來」工具');
     t.ok(src.includes('conv?.type === "story") return 0;'), '故事對話的整理工作直接略過');
   }
 

@@ -143,7 +143,7 @@
     Object.keys(loc).forEach(function (k) { if (!ART[k]) ART[k] = loc[k]; });
     return W.api('/api/conversations').then(function (list) {
       (Array.isArray(list) ? list : []).forEach(function (c) {
-        if (c && c.type === 'direct' && c.members && c.members.length === 1) { var id = c.members[0]; ART_CONV[id] = c.id; if (c.settings && c.settings.vnArt) ART[id] = c.settings.vnArt; }
+        if (c && c.type === 'direct' && c.members && c.members.length === 1 && !(c.settings && c.settings.branchOf)) { var id = c.members[0]; ART_CONV[id] = c.id; if (c.settings && c.settings.vnArt) ART[id] = c.settings.vnArt; }
       });
     }).catch(function () {});
   }
@@ -388,8 +388,8 @@
     var from = m.sender === 'user' ? 'me' : (m.sender === 'system' || m.kind === 'system' || m.kind === 'call') ? 'sys' : 'npc';
     var o = { key: 's:' + m.id, sid: m.id, id: m.id, from: from, speaker: from === 'npc' ? m.sender : null, ts: Number(m.createdAt) || Date.now(), text: text };
     if (meta.recalled) { o.from = 'sys'; o.text = (from === 'me' ? '你' : '對方') + '撤回了一則訊息'; return o; }
-    if (m.kind === 'voice') { o.voice = { tx: String(meta.transcript || text), dur: Math.max(1, Math.round(+meta.durationSec || 0) || 1) }; o.text = o.voice.tx; }
-    else if (m.kind === 'image') { o.pic = PIC_RE.test(text) ? text : String(meta.url || meta.image || ''); o.text = String(meta.caption || ''); }
+    if (m.kind === 'voice') { o.voice = { tx: String(meta.transcript || text), dur: Math.max(1, Math.round(+meta.durationSec || 0) || 1), audio: m.sender === 'user' && meta.audio && /^\/uploads\/va_[\w.]+$/.test(String(meta.audio.url || '')) ? meta.audio.url : '' }; o.text = o.voice.tx; }
+    else if (m.kind === 'image') { o.pic = PIC_RE.test(text) ? text : String(meta.url || meta.image || ''); o.text = String(meta.caption || ''); o.vid = meta.video || null; }
     else if (m.kind === 'sticker') { var st = meta.sticker || {}; o.stk = { url: String(st.url || ''), name: String(st.name || meta.name || text).replace(/（[^）]*）$/, '') }; o.text = ''; }
     else if (m.kind === 'action') {
       if (act.type === 'photo') { o.pic = String(act.url || act.image || ''); o.picCap = String(act.caption || ''); o.picGrad = Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null; o.text = ''; }
@@ -397,7 +397,8 @@
       else if (act.type === 'music' || act.type === 'location' || act.type === 'order' || act.type === 'remind' || act.type === 'mtplan' || act.type === 'dyfeed') o.card = Object.assign({}, act, { kind: act.type, content: text, song: meta.song || null });
       else o.from = 'sys';
     }
-    if (!String(o.text || '').trim() && !o.pic && !o.picGrad && !o.picCap && !o.voice && !o.stk && !o.money && !o.card) return null;
+    if (m.kind === 'text' && Array.isArray(meta.files) && meta.files.length) { o.files = meta.files; o.text = String(meta.caption || ''); }
+    if (!String(o.text || '').trim() && !o.files && !o.pic && !o.picGrad && !o.picCap && !o.voice && !o.stk && !o.money && !o.card) return null;
     return o;
   }
 
@@ -418,7 +419,7 @@
     var mk = function (kind, text, k) { return { key: m.key + '#' + k, sid: m.sid || null, id: m.id, from: m.from, speaker: m.speaker || null, ts: m.ts, m: m, kind: kind, text: text, emo: 'normal', part: k }; };
     var out;
     if (m.from === 'sys') out = [mk('narr', String(m.text || ''), 0)];
-    else if (m.pic || m.picGrad || m.picCap) out = [mk('pic', m.from === 'me' ? '你傳了一張照片' : who + '傳來一張照片', 0)];
+    else if (m.pic || m.picGrad || m.picCap) out = [mk('pic', m.from === 'me' ? m.vid ? '你傳了一段影片' : '你傳了一張照片' : who + '傳來一張照片', 0)];
     else if (m.stk) out = [mk('stk', (m.from === 'me' ? '你傳了貼圖' : who + '傳來貼圖') + (m.stk.name ? '「' + m.stk.name + '」' : ''), 0)];
     else if (m.voice) {
       // 語音訊息的逐字稿裡也可能帶著（動作）：一樣拆成旁白頁，說出口的部分才掛名牌、配播放鈕
@@ -427,6 +428,7 @@
     }
     else if (m.money) out = [mk('money', m.from === 'me' ? '你傳了一個' + (m.money.type === 'rp' ? '紅包' : '轉帳') + (m.money.note ? '「' + m.money.note + '」' : '') : (m.money.type === 'rp' ? who + '傳來一個紅包' : who + '轉帳 ' + m.money.amt + ' 給你') + (m.money.note ? '「' + m.money.note + '」' : ''), 0)];
     else if (m.card) out = [mk('narr', who + ' ' + cardText(m.card), 0)];
+    else if (m.files) out = [mk('narr', who + '傳了' + (m.files.length > 1 ? ' ' + m.files.length + ' 個檔案：' : '檔案：') + m.files.map(function (f) { return '《' + f.name + '》'; }).join('') + (m.text ? '　' + m.text : ''), 0)];
     else {
       var text = String(m.text || '');
       var parts = split ? splitActs(text) : [{ a: false, s: text }];
@@ -449,11 +451,12 @@
     function sigOf(m) { return [m.text, m.sid, m.pic, m.picSrv, m.picCap, m.type, m.failed ? 1 : 0, m.voice ? m.voice.tx : '', m.st, m.img ? 1 : 0, m.card ? 1 : 0, m.stkUrl, m.inv ? 1 : 0].join('\u0001'); }
     function mapOne(m, ch, who) {
       var o = { key: m.sid ? 's:' + m.sid : 'l:' + m.id, sid: m.sid || null, id: m.id, from: m.from === 'me' ? 'me' : m.from === 'sys' ? 'sys' : 'npc', speaker: ch ? ch.id : who, ts: m.ts, text: String(m.text || ''), failed: !!m.failed };
-      if (m.voice) o.voice = { tx: String(m.voice.tx || ''), dur: m.voice.dur || 1 };
-      if (m.pic || m.picGrad || m.picCap) { o.pic = /^blob:/.test(m.pic || '') ? m.pic : (m.picSrv || m.pic || ''); o.picCap = m.picCap || ''; o.picGrad = m.picGrad || null; }
+      if (m.voice) o.voice = { tx: String(m.voice.tx || ''), dur: m.voice.dur || 1, audio: m.voice.audio || '' };
+      if (m.pic || m.picGrad || m.picCap) { o.pic = /^blob:/.test(m.pic || '') ? m.pic : (m.picSrv || m.pic || ''); o.picCap = m.picCap || ''; o.picGrad = m.picGrad || null; o.vid = m.vid || null; }
       if (m.type === 'stk') { var st = null; try { st = inst.stkGet ? inst.stkGet(m.stkId || m.sid) : null; } catch (e) { st = null; } o.stk = { url: m.stkUrl || (st && st.u) || '', name: m.stkName || (st && st.n) || '' }; o.text = ''; }
       if (m.type === 'rp' || m.type === 'tf') o.money = { type: m.type, amt: m.amt, note: m.note || '', st: m.st || '', mid: m.id };
       if (m.card) o.card = m.card;
+      if (m.files) o.files = m.files;
       if (m.img && !o.pic) { o.picGrad = ['#7B86B8', '#3B4470']; o.picCap = ''; }
       if (m.type === 'inv' || m.inv) { o.from = m.from === 'me' ? 'me' : 'npc'; o.text = o.text || '（一起聽的邀請）'; }
       return o;
@@ -472,7 +475,8 @@
       // 每則訊息只在內容變了才重新換算（長對話、串流時不會每次整段重算）
       messages: function () {
         var who = inst.state.who, ch = L().charOf[who], list = (inst.state.threads && inst.state.threads[who]) || [];
-        return list.map(function (m) {
+        // TA 用工具的操作卡片（os/chat-live.js）不當成旁白，跟群聊一樣
+        return list.filter(function (m) { return !(m.xk === 'op' && m.op && m.op.tool); }).map(function (m) {
           if (!memo) return mapOne(m, ch, who);
           var sig = sigOf(m), c = memo.get(m);
           if (c && c.sig === sig && c.ch === ch) return c.o;
@@ -2152,9 +2156,23 @@
     voiceCache[id] = { at: Date.now(), p: p };
     return p;
   }
+  // 自己錄的原聲：播錄音，不用 TA 的聲音念
+  function speakOwn(v, line) {
+    var u = String(line.m.voice.audio), x = (/\.(\w+)$/.exec(u) || [])[1], a = new Audio(), url = '';
+    var h = v.voice = { line: line, playing: true, h: { stop: function () { a.pause(); if (url) URL.revokeObjectURL(url); } }, sys: false };
+    var b = v.q('.vn-media[data-a="voice"]'); if (b) b.setAttribute('aria-pressed', 'true');
+    if (v.amb) v.amb.duck(true);
+    var end = function () { if (V === v && v.voice === h) stopVoice(v); };
+    Promise.resolve(/^blob:/.test(u) || !W.host ? fetch(u) : W.host.fetch(u)).then(function (r) { if (!r || !r.ok) throw new Error('lost'); return r.arrayBuffer(); }).then(function (d) {
+      if (V !== v || v.voice !== h) return;
+      url = URL.createObjectURL(new Blob([d], { type: x === 'm4a' ? 'audio/mp4' : 'audio/' + (x && x.length < 5 ? x : 'webm') }));
+      a.onended = end; a.src = url; return a.play();
+    }).catch(function () { if (V === v && v.voice === h) { end(); toast('這段錄音播不出來'); } });
+  }
   function speak(line, pageText) {
     var v = V; if (!v) return;
     stopVoice(v);
+    if (line.from === 'me' && line.m && line.m.voice && line.m.voice.audio) { speakOwn(v, line); return; }
     var ch = v.src.char(line.speaker) || v.src.char(), text = voiceText(pageText != null ? pageText : line.kind === 'voice' && line.m.voice ? line.m.voice.tx : line.text);
     if (!ch || !text) return;
     var h = v.voice = { line: line, playing: true, h: null, sys: false };

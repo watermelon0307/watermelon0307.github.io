@@ -29,7 +29,7 @@
     function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else W.toast(t); }
     function thread(who) { return (inst.state.threads && inst.state.threads[who]) || []; }
     function msgById(who, id) { var l = thread(who); for (var i = 0; i < l.length; i++) if (String(l[i].id) === String(id)) return l[i]; return null; }
-    function textOf(m) { if (!m) return ''; if (m.voice) return String(m.voice.tx || ''); return String(m.text || '').trim(); }
+    function textOf(m) { if (!m) return ''; if (m.voice) return String(m.voice.tx || '') || (m.voice.noText ? '（一段沒有轉成文字的語音）' : ''); var t = String(m.text || '').trim(); return m.files ? '［文件］' + m.files.map(function (f) { return '《' + f.name + '》'; }).join('') + (t ? '\n' + t : '') : t; }
     function api(path, opts) { return W.api(path, opts); }
     function reload(who) { if (inst.__loadThread) return inst.__loadThread(who); return Promise.resolve(); }
 
@@ -103,6 +103,7 @@
           if (m.memId) bits.push('已記住');
           if (m.noMem) bits.push('不納入記憶');
           if (m.failed && m.from === 'me') bits.push('沒送出 · 長按重送');
+          if (vm.pkMeta) bits.push(vm.pkMeta);   // 一疊照片、從相簿附上的紀錄（chat-pics.js）
           vm.xMetaOn = bits.length > 0;
           vm.xMeta = bits.join(' · ');
           vm.xMetaCls = (m.from === 'me' ? 'xm-me' : 'xm-npc') + (m.failed || m.rejected ? ' xm-bad' : '');
@@ -301,7 +302,7 @@
 
     function openMenu(id, el) {
       var who = inst.state.who, m = msgById(who, id);
-      if (inst.__xops && inst.__xops.multiOn()) { inst.__xops.toggle(id); return; }   // 多選中：長按也只是勾選
+      if (inst.__xops && inst.__xops.multiOn()) { if (!inst.__xops.pickTo || !inst.__xops.pickTo(id)) inst.__xops.toggle(id); return; }   // 多選中長按另一則：從最後點的那一則一路選到它；沒有可以多選的就當作勾選
       if (m && m.from === 'sys' && m.err) { errMenu(who, m); return; }
       if (!m || m.from === 'sys') return;
       var sid = m.sid && /^m_/.test(String(m.sid)) ? m.sid : null, mine = m.from === 'me', txt = textOf(m), ch = chOf(who);
@@ -341,7 +342,7 @@
       if (sid) acts.push(act('del', '刪除訊息', IC.del, 'bad'));
       var mineReact = m.reacts && m.reacts.user;
       var pk = !mine && nlOf(ch) ? ' lang="' + NLTAG[nlOf(ch).code] + '"' : '';
-      var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p' + pk + '>' + esc(String(txt || (m.pic ? '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
+      var html = '<div class="xm-peek"><b>' + esc(name) + '</b><p' + pk + '>' + esc(String(txt || (m.pic ? m.vid ? '［影片］' : '［照片］' : m.type === 'stk' ? '［表情］' : '［訊息］')).slice(0, 160)) + '</p>' + (m.sub && !mine ? '<p class="xm-sub" lang="zh-Hant-TW">' + esc(String(m.sub).slice(0, 160)) + '</p>' : '') + '</div>' +
         (sid ? '<div class="xm-reacts" role="group" aria-label="表情回應">' + REACTS.map(function (r, i) { return '<button type="button" data-xm="react" data-r="' + r + '" aria-pressed="' + (mineReact === r) + '"' + (i === 0 ? ' data-first' : '') + '>' + r + '</button>'; }).join('') + '</div>' : '') +
         '<div class="xm-variants" hidden></div>' +
         '<div class="xm-acts">' + head.concat(acts).join('') + '</div>' +
@@ -540,7 +541,7 @@
       if (k === 'fav') {
         closeSheet();
         // 語音訊息收成「語音」：收藏夾畫成語音條（播放、波形、秒數），可以直接播
-        var fv = m.voice ? { kind: 'voice', dur: m.voice.dur, raw: m.voice.raw || m.voice.tx } : {};
+        var fv = m.voice ? { kind: 'voice', dur: m.voice.dur, raw: m.voice.raw || m.voice.tx, audio: m.voice.audio } : {};
         var F = window.WarmthFavorites, ok = F && F.add(Object.assign({ text: m.sub ? txt + '\n（' + m.sub + '）' : txt, from: m.from === 'me' ? 'me' : 'char', charId: ch && ch.id, charName: ch && ch.name, at: m.ts, messageId:sid }, fv));
         if (sid && m.from !== 'me') api('/api/messages/' + mid + '/keep', { body: {} }).catch(function () {});
         flash(ok ? '已收藏，在「收藏夾」可以看到' : F ? F.lastError || '這則已經收藏過了' : '收藏夾還沒載入，再試一次');
@@ -628,12 +629,12 @@
     function edit(m, mid) {
       // 這則帶著悄悄話（chat-whisper.js）：多一格可以一起改；清空＝拿掉悄悄話
       var wh = m.wh && m.wh.t ? String(m.wh.t) : '';
-      var el = openSheet('<div class="xm-peek"><b>編輯訊息</b><p>若後面還有可見的私聊文字，修改正文時會將編輯前的文字對話另存為分支。</p></div><textarea class="xm-ta" data-in="t" rows="4" maxlength="4000">' + esc(m.text || '') + '</textarea>' +
+      var el = openSheet('<div class="xm-peek"><b>' + (m.files ? '編輯文件下面那句話' : '編輯訊息') + '</b><p>' + (m.files ? '檔案不會變。' : '') + '若後面還有可見的私聊文字，修改正文時會將編輯前的文字對話另存為分支。</p></div><textarea class="xm-ta" data-in="t" rows="4" maxlength="4000">' + esc(m.text || '') + '</textarea>' +
         (wh ? '<label class="xm-fld xm-whf"><span>悄悄話（只有 TA 看得到；清空就是拿掉）</span><textarea class="xm-ta" data-in="wh" rows="2" maxlength="300">' + esc(wh) + '</textarea></label>' : '') +
         '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">取消</button><button type="button" class="xm-btn p" data-xm="save">儲存</button></div>', '編輯訊息', function (k, button) {
           if (k !== 'save' || button.disabled || sheet!==el) return;
           var t = String((sheet.querySelector('[data-in="t"]') || {}).value || '').trim(), wEl = sheet.querySelector('[data-in="wh"]');
-          if (!t) { flash('內容不能是空的'); return; }
+          if (!t && !m.files) { flash('內容不能是空的'); return; }
           var body = { text: t };
           if (wEl) body.whisper = String(wEl.value || '').replace(/\s+/g, ' ').trim();
           button.disabled=true;
@@ -671,12 +672,14 @@
     function forward(who, m, txt, ch) {
       api('/api/conversations').then(function (convs) {
         var cur = convOf(who), list = (Array.isArray(convs) ? convs : []).filter(function (c) { return (c.type === 'direct' || c.type === 'group') && (!cur || c.id !== cur.id); });
-        var L = live(), nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? chOf(k) : null; return (cc && cc.name) || c.title || '聊天'; };
+        var L = live(), nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? chOf(k) : null; var bn = c.settings && c.settings.branchOf ? ' · ' + c.title : ''; return ((cc && cc.name) || c.title || '聊天') + (cc ? bn : ''); };
         openSheet('<div class="xm-peek"><b>轉發給…</b><p>' + esc(txt.slice(0, 80)) + '</p></div><div class="xm-results">' + (list.length ? list.map(function (c) { return '<button type="button" class="xm-hit" data-xm="to" data-id="' + esc(c.id) + '"><span><b>' + esc(nm(c)) + '</b><em>' + (c.type === 'group' ? '群組' : '私聊') + '</em></span></button>'; }).join('') : '<p class="xm-wait">沒有其他聊天可以轉發</p>') + '</div>', '轉發', function (k, b) {
           if (k !== 'to') return;
           var from = (ch && ch.name) || 'TA', whoS = m.from === 'me' ? '我' : from;
           closeSheet();
-          api('/api/conversations/' + encodeURIComponent(b.getAttribute('data-id')) + '/messages', { body: { text: '［轉發自和' + from + '的聊天］' + whoS + '：' + txt } }).then(function () { flash('已轉發'); }, function (e) { flash('轉發失敗：' + e.message); });
+          // 帶著文件的訊息：連檔案的內容一起轉，不是只轉檔名
+          var to = '/api/conversations/' + encodeURIComponent(b.getAttribute('data-id')) + '/messages', tag = '［轉發自和' + from + '的聊天］' + whoS + '：';
+          (m.files && m.sid ? api('/api/messages/' + encodeURIComponent(m.sid) + '/files').then(function (r) { return api(to, { body: { text: tag + String(m.text || ''), files: r.files.map(function (f) { return { name: f.name, kind: f.kind, size: f.size, total: f.total, text: f.text }; }) } }); }) : api(to, { body: { text: tag + txt } })).then(function () { flash('已轉發'); }, function (e) { flash('轉發失敗：' + e.message); });
         });
       });
     }
@@ -861,9 +864,9 @@
         inst.setState({});
         var nl0 = nlOf(ch), draft = { mode: st.mode || 'chat', ctx: Number(st.contextSize) || 40, callUser: d.speech?.callUser || '', compact: st.compactHistory === true ? 'on' : 'off', prov: mm.providerId || '', model: mm.model || '', pro: proLevel(d), nl: nl0 ? nl0.code : 'zh', subs: subsHidden(ch) ? 'off' : 'on', fit: d.speech && d.speech.fit === 'strict' ? 'strict' : 'std',
           // 連發、思路、選項卡、聯網搜索（chat-live.js；12/11）：存在對話的 settings，沒設定＝開／自動
-          burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
-          voiceMessages: st.voiceMessages === false ? 'off' : 'inherit',
-          os: st.os === false ? 'off' : 'on', quiet: st.quiet === true ? 'on' : 'off' };   // 內心獨白、靜默模式（chat-tidy.js；12/13）
+          burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', typing: st.typing === 'whole' ? 'whole' : 'char', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
+          voiceMessages: st.voiceMessages === false ? 'off' : 'inherit', vkeep: inst.__voiceKeep && !inst.__voiceKeep() ? 'off' : 'on',
+          os: st.os === false ? 'off' : 'on', ops: st.ops === false ? 'off' : 'on', quiet: st.noRecall === true ? 'iso' : st.quiet === true ? 'on' : 'off' };   // 內心獨白、記憶方式（chat-tidy.js、chat-channels.js）
         const original = {...draft};
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
@@ -882,15 +885,18 @@
             '<div class="xm-sec">記得多少對話<em>越多越懂上下文，也越花用量</em></div>' + chips('ctx', CTX, draft.ctx) +
             '<div class="xm-sec">長對話節錄<em>閒聊時保留最近十段，較早文字超過八千字才節錄長文首尾。原始紀錄不變。</em></div>' + chips('compact', [['off','完整'],['on','節錄']], draft.compact) +
             '<div class="xm-sec">連發<em>' + (draft.burst === 'manual' ? '你傳完幾則按「說完了」，TA 才一起回' : draft.burst === 'off' ? '你每傳一則 TA 就回一則' : 'TA 看你最後一句像不像說完了、還在不在打字，自動決定等多久再一起回') + '</em></div>' + chips('burst', [['auto', '自動判斷'], ['manual', '按「說完了」才回'], ['off', '每則都回']], draft.burst) +
+            '<div class="xm-sec">泡泡出現的方式<em>' + (draft.typing === 'whole' ? 'TA 的每一則一次整句出現' : 'TA 的字一個一個出來；語音、有中文對照的，和系統開了減少動態時整句出現') + '</em></div>' + chips('typing', [['char', '逐字'], ['whole', '整句']], draft.typing) +
             '<div class="xm-sec">思路<em>回覆上方折起來的「TA 心裡怎麼想、想起了什麼」</em></div>' + chips('think', [['on', '顯示'], ['off', '不要']], draft.think) +
             (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +
             '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
-            '<div class="xm-sec">靜默模式<em>' + (draft.quiet === 'on' ? '開著：接下來說的話都不會整理進長期記憶' : '想聊點不想被記住的事時打開') + '</em></div>' + chips('quiet', [['off', '關'], ['on', '開，先不要記']], draft.quiet) +
+            '<div class="xm-sec">這條對話的記憶<em>' + (draft.quiet === 'iso' ? 'TA 想不起別處的事，這裡聊的也不會帶出去' : draft.quiet === 'on' ? 'TA 記得以前的事，接下來聊的不會留下來' : 'TA 記得你們的事，這裡聊的也會記住') + '</em></div>' + chips('quiet', [['off', '會記住'], ['on', '只看不記'], ['iso', '完全隔離']], draft.quiet) +
             '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「設定 → 陪伴與聊天」。</em></div>' +
             chips('voiceMessages', [['inherit','跟隨總開關'], ['off','禁止']], draft.voiceMessages) +
+            (inst.__voiceKeep ? '<div class="xm-sec">你傳的語音<em>' + (draft.vkeep === 'on' ? '錄音留在這台裝置，點一下就能重聽。給 TA 的還是文字' : '送出後只留文字，不存錄音') + '。所有聊天共用這個設定</em></div>' + chips('vkeep', [['on', '保留原聲'], ['off', '只留文字']], draft.vkeep) : '') +
             (inst.__voiceSkin ? '<div class="xm-sec">語音條樣式<em>語音訊息那一條的樣子：皮膚、角色色系，或自己調</em></div><div class="xm-chips"><button type="button" class="xm-chip" data-xm="vskin">' + esc(inst.__voiceSkinName ? inst.__voiceSkinName(who) : '選樣式') + ' ›</button></div>' : '') +
             '<div class="xm-sec">選項卡<em>TA 有時會出題讓你選</em></div>' + chips('choices', [['on', '開'], ['off', '關']], draft.choices) +
             '<div class="xm-sec">聯網搜索<em>' + (draft.web === 'on' ? '問到新聞、事實時 TA 會上網查，卡片寫清楚引用了哪條' : 'TA 不會上網查資料') + '</em></div>' + chips('web', [['on', '開'], ['off', '關']], draft.web) +
+            '<div class="xm-sec">操作卡片<em>TA 查天氣、記事情、用工具時，在泡泡旁邊留一行，點開看做了什麼</em></div>' + chips('ops', [['on', '顯示'], ['off', '不顯示']], draft.ops) +
             '<div class="xm-sec">主動找你<em>可隨時改；深夜與你說晚安後不會打擾</em></div>' + chips('pro', proItems(), draft.pro) +
             (proLocked() && draft.pro === 'more' ? '<p class="xm-nlnote">「常常」是會員功能：你現在是' + esc(proTier.name || '初見') + '，TA 實際每天最多主動找你 4 次；開通會員就照這個設定。</p>' : '') +
             // 人設貼合：標準＝回覆的小毛病（禁用詞、markdown、不該有的 emoji…）就地修；嚴格＝突然講英文、像客服、太長時再重寫一次（多用一次額度）
@@ -951,10 +957,10 @@
           if ((draft.fit === 'strict') !== (d.speech && d.speech.fit === 'strict')) cdata.speech = Object.assign({}, d.speech || {}, { fit: draft.fit === 'strict' ? 'strict' : undefined });
           if (draft.callUser.trim() !== (d.speech?.callUser || ''))
             cdata.speech = Object.assign({},d.speech,cdata.speech,{callUser:draft.callUser.trim()});
-          var settings = { mode: draft.mode, voiceMessages: draft.voiceMessages !== 'off', contextSize: draft.ctx, compactHistory: draft.compact === 'on', burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' };
+          var settings = { mode: draft.mode, voiceMessages: draft.voiceMessages !== 'off', contextSize: draft.ctx, compactHistory: draft.compact === 'on', burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', typing: draft.typing, choices: draft.choices !== 'off', web: draft.web !== 'off', ops: draft.ops !== 'off', os: draft.os !== 'off', quiet: draft.quiet !== 'off', noRecall: draft.quiet === 'iso' };
           if (el.getAttribute('aria-busy')==='true') return;
           for (const key of Object.keys(settings)) {
-            const input = ({contextSize:'ctx',compactHistory:'compact'})[key] || key;
+            const input = ({contextSize:'ctx',compactHistory:'compact',noRecall:'quiet'})[key] || key;
             if (draft[input] === original[input]) delete settings[key];
           }
           const previous=Object.fromEntries(Object.keys(settings).map(key=>[key,st[key]]));
@@ -969,6 +975,7 @@
             convOf(who).settings=result.settings;
             chOf(who).data=result.character.data;
             if (draft.nl!=='zh') setSubsHidden(ch,draft.subs==='off');
+            if (inst.__voiceKeep && draft.vkeep !== original.vkeep) inst.__voiceKeep(draft.vkeep === 'on');
             if (sheet===el) closeSheet();
             flash('聊天設定已儲存到本機');
             inst.setState({});

@@ -1,0 +1,72 @@
+/* 聊天室：話題頻道（os/chat-channels.js；模板在 Main.dc.html 的 xch、m.xMoved 區塊）
+   顏色全部走 --c-*，每一頁都是不透明底，換了聊天背景圖也讀得到。點擊區 44px，看得到的膠囊 30px。 */
+.xch-bar { position: relative; z-index: 2; flex: none; display: flex; align-items: center; gap: 2px; margin: 6px 10px 0; min-width: 0; color: var(--c-ink-2); }
+.xch-row { position: relative; flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 0 16px 0 2px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); }   /* 右緣淡出：看得出後面還有 */
+.xch-row::-webkit-scrollbar { display: none; }
+.xch-bar button { flex: none; height: 44px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.xch-pill { display: flex; align-items: center; gap: 5px; height: 30px; box-sizing: border-box; padding: 0 13px; border-radius: var(--xch-r, 15px); background: var(--c-sheet); color: var(--c-ink-2); box-shadow: inset 0 0 0 1px var(--c-line-2);
+  font: 500 13px/1 var(--c-sans); letter-spacing: .02em; white-space: nowrap; transition: background .2s, color .2s; }
+.xch-pill b { max-width: 9em; overflow: hidden; text-overflow: ellipsis; font-weight: inherit; line-height: 1.35; }
+.xch-pill svg { flex: none; width: 13px; height: 13px; }
+.xch-tab.on .xch-pill { background: var(--c-btn); color: var(--c-btn-ink); box-shadow: none; font-weight: 650; }
+.xch-tab.on .xch-more { width: 11px; height: 11px; margin-right: -4px; opacity: .75; }
+.xch-n { min-width: 16px; height: 16px; box-sizing: border-box; margin-right: -5px; padding: 0 4px; border-radius: 8px; background: var(--c-badge); color: var(--c-badge-ink); font: 700 10.5px/16px var(--c-sans); text-align: center; font-variant-numeric: tabular-nums; }
+.xch-bar .xch-add { width: 44px; display: flex; align-items: center; justify-content: center; }
+.xch-add .xch-pill { width: 30px; padding: 0; justify-content: center; }
+.xch-bar button:active .xch-pill { background: var(--c-fill-3); }
+.xch-bar button:focus { outline: none; }
+.xch-bar button:focus-visible .xch-pill { outline: 2px solid var(--c-acc); outline-offset: 2px; }
+
+/* 浮在訊息上方的公告、置頂條往下讓出分頁列的高度 */
+html[data-xch] :is(.xm-banner, .xm-pinbar) { margin-top: 48px; }
+/* 短暫提示改在分頁列下面出現，不要蓋住分頁 */
+html[data-xch] { --cr-toast-top: 118px; }
+html[data-xch][data-chat-kit="scene"] { --cr-toast-top: 156px; }
+html[data-xch][data-chat-style="soda"] { --cr-toast-top: 138px; }
+html[data-xch][data-ts] { --cr-toast-top: 132px; }
+
+/* 各排版 */
+html:not([data-chat-style="warmth"]) .xch-bar { margin: 0; padding: 0 2px 0 8px; background: var(--c-solid); box-shadow: 0 1px 0 var(--c-line); }
+html:is([data-chat-kit="scene"], [data-chat-style="glass"], [data-chat-style="rain"], [data-chat-style="mono"]) .xch-bar { margin: 4px 8px 0; padding: 0 2px; background: none; box-shadow: none; }
+html[data-chat-kit="scene"] .cr-room .xch-bar ~ .cr-list { margin-top: 0; padding-top: 14px !important; --s-fade: linear-gradient(180deg, transparent, #000 14px, #000 calc(100% - 62px), transparent calc(100% - 30px)); }
+html[data-chat-kit="scene"] .xch-pill { background: var(--s-cap-solid); color: var(--s-cap-ink); box-shadow: var(--s-edge); }
+html[data-chat-kit="scene"] .xch-tab.on .xch-pill { background: var(--s-go); color: var(--s-go-ink); }
+html:is([data-chat-style="chapel"], [data-chat-style="pixel"], [data-chat-style="pocket"]) .cr-room { --xch-r: 0px; }
+html[data-chat-style="letter"] .cr-room { --xch-r: 4px; }
+html[data-chat-style="chapel"] .xch-bar { margin-top: 5px; }
+html[data-chat-style="chapel"] .xch-pill { font: 600 14px/1 var(--h-serif); letter-spacing: .06em; box-shadow: inset 0 0 0 1px var(--h-line); }
+html[data-chat-style="pixel"] .xch-pill { box-shadow: var(--x-up), 0 0 0 1px var(--x-dark); }
+html[data-chat-style="pixel"] .xch-tab.on .xch-pill { box-shadow: 0 0 0 1px var(--x-dark); }
+html[data-chat-style="pocket"] .xch-bar { margin-top: 3px; }
+html[data-chat-style="pocket"] .xch-pill { background: var(--k-key); box-shadow: var(--k-up); font-weight: 700; }
+html[data-chat-style="pocket"] .xch-tab.on .xch-pill { background: var(--k-pk); color: var(--k-pi); box-shadow: var(--k-pup); }
+html[data-chat-style="soda"] .xch-bar { margin: 5px 8px 0; background: none; box-shadow: none; }
+html[data-chat-style="soda"] .xch-pill { box-shadow: inset 0 0 0 1px var(--c-line-2), inset 0 1.5px 0 var(--c-search); font-weight: 600; }
+html[data-chat-style="custard"] .xch-bar { background: var(--cr-top); }
+
+/* 「N 則移到「名稱」」：跟封檔線同一個位置與大小，兩側沒有線 */
+.xch-moved { align-self: center; display: flex; justify-content: center; max-width: 100%; min-height: 44px; align-items: center; }
+.xch-moved button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; max-width: 100%; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.xch-mv { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; box-sizing: border-box; max-width: 100%; padding: 5px 13px 5px 11px; border-radius: var(--xch-r, 15px); background: var(--c-sheet); color: var(--c-ink-2); box-shadow: inset 0 0 0 1px var(--c-line-2); font: 500 12.5px/1.45 var(--c-sans); text-align: left; overflow-wrap: anywhere; }
+.xch-moved svg { flex: none; width: 13px; height: 13px; }
+.xch-mv b { min-width: 0; font-weight: inherit; }
+.xch-moved small:empty { display: none; }
+.xch-moved small { font-size: 11.5px; color: var(--c-ink-2); white-space: nowrap; }
+.xch-moved button:focus-visible { outline: none; }
+.xch-moved button:focus-visible .xch-mv { outline: 2px solid var(--c-acc); outline-offset: 2px; }
+
+/* 抽屜：記憶三段 */
+.xch-mem { display: grid; gap: 6px; }
+.xm-sheet .xch-opt { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border-radius: 16px; background: var(--c-fill); text-align: left; color: var(--c-ink); }
+.xch-opt i { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid var(--c-ink-3); }
+.xch-opt b { display: block; font-size: 14.5px; font-weight: 600; line-height: 1.4; }
+.xch-opt small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--c-ink-2); }
+.xm-sheet .xch-opt[aria-checked="true"] { background: var(--c-acc-soft); box-shadow: inset 0 0 0 1.5px var(--c-acc); }
+.xch-opt[aria-checked="true"] i { border: 5.5px solid var(--c-acc); }
+.xch-hit { min-height: 52px; }
+.xm-sheet .xch-hit b { font-size: 14.5px; color: var(--c-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.xch-hit em { flex: none; }
+.xch-fg { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 10px; padding: 0 12px; border-radius: 14px; background: var(--c-fill); font-size: 14px; line-height: 1.5; color: var(--c-ink); cursor: pointer; }
+.xch-fg input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--c-acc); }
+
+@media (prefers-reduced-motion: reduce) { .xch-pill { transition: none; } }

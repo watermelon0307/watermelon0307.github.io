@@ -765,6 +765,66 @@
     };
   }
 
+  // ---------- 聊天語音的原聲 ----------
+  // 錄一份壓縮過的（約 32kbps，最長 10 分鐘）。開不起來就回 null，不影響辨識
+  function clipOf(src, own) {
+    var mt = mimeType(), r = null, chunks = [], cutOff = false, asked = false, t0 = 0, t1 = 0, timer = 0;
+    function off() { clearTimeout(timer); if (own) src.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* 略過 */ } }); }
+    try {
+      r = new MediaRecorder(src, mt ? { mimeType: mt, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 });
+      r.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    } catch (e) { off(); return null; }
+    var done = new Promise(function (res) {
+      r.onstop = r.onerror = function () { r.onstop = r.onerror = null; if (!asked) cutOff = true; if (!t1) t1 = performance.now(); off(); res(); };
+    });
+    try { r.start(1000); t0 = performance.now(); } catch (e) { off(); return null; }
+    timer = setTimeout(function () { asked = true; t1 = performance.now(); try { r.stop(); } catch (e) { /* 略過 */ } }, 600000);
+    // 有的裝置停了也不通知：最多等 2.5 秒，不能讓那句話卡著送不出去（這時最後一段可能不完整，照 cut 處理）
+    function halt() { if (r.state !== 'inactive') { asked = true; t1 = performance.now(); try { r.stop(); } catch (e) { /* 略過 */ } } return Promise.race([done, new Promise(function (res) { setTimeout(function () { if (r.onstop) { cutOff = true; off(); } res(); }, 2500); })]); }
+    return {
+      get alive() { return r.state === 'recording'; },
+      // cut＝錄到一半被系統停掉，不是完整的一段
+      stop: function () { return halt().then(function () { var b = new Blob(chunks, { type: (r.mimeType || mt || 'audio/webm').split(';')[0] }); return b.size > 600 ? { blob: b, secs: (t1 - t0) / 1000, cut: cutOff } : null; }); },
+      cancel: function () { halt(); chunks = []; }
+    };
+  }
+  // 跟著辨識一起錄：等辨識那邊把麥克風開好就接上，不會多開一條。
+  // iPhone 用同一條軌（複製出來的軌常常沒有聲音）；其他裝置用複製的，辨識中途停掉時還能繼續錄
+  function tap() {
+    var c = null, n = 0, gone = false, t = setInterval(function () {
+      if (gone || ++n > 250) { clearInterval(t); return; }
+      if (!stream || !stream.active) return;
+      clearInterval(t);
+      var s = stream, own = false;
+      if (!IOS) try { s = stream.clone(); own = true; } catch (e) { s = stream; }
+      c = clipOf(s, own);
+    }, 40);
+    return {
+      get alive() { return !!(c && c.alive); },
+      stop: function () { gone = true; clearInterval(t); return c ? c.stop() : Promise.resolve(null); },
+      cancel: function () { gone = true; clearInterval(t); if (c) c.cancel(); }
+    };
+  }
+  // 只錄音，不辨識。quiet＝旁邊還有瀏覽器的辨識在聽，狀態由那邊說
+  function capture(opts) {
+    var quiet = !!(opts && opts.quiet), c = null, gone = false, freed = false;
+    function free() { if (freed) return; freed = true; closeMic(); if (!quiet) status('ended'); }
+    var ready = openMic().then(function (s) {
+      if (gone) { free(); return false; }
+      c = clipOf(s, false);
+      if (!c) { free(); throw new Error('錄音沒有開始'); }
+      if (!quiet) status('listening');
+      return true;
+    });
+    ready.catch(function () { /* 由呼叫的地方處理 */ });
+    return {
+      ready: ready, level: rms,
+      get alive() { return !!(c && c.alive); },
+      stop: function () { return ready.then(function () { return c ? c.stop() : null; }, function () { return null; }).then(function (r) { if (c) free(); return r; }); },
+      cancel: function () { gone = true; if (c) { c.cancel(); free(); } }
+    };
+  }
+
   // ---------- 按住說話（聊天）：跟通話同一套斷句，邊說邊出字；放開只等最後一段 ----------
   // o：hints、pri（預設 1）、onText(段落陣列, '…'＝正在說)、onError(code)＝需要使用者處理、收音已經停了的錯誤（麥克風權限、金鑰…）。
   // 分段辨識失敗不會走 onError：按住期間照常收音，放開時整段重新辨識（listen 的 soft 模式）
@@ -787,6 +847,7 @@
     function oops(code, msg) { var er = new Error(msg || code); er.code = code; er.parts = parts.slice(); return er; }
     return {
       level: function () { return rms(); },
+      audio: function () { return fn.audio ? fn.audio() : null; },   // 整段錄音（WAV），給不能用 MediaRecorder 的裝置留原聲
       get parts() { return parts.slice(); },
       stop: function () {
         if (gone) return Promise.resolve({ parts: [], redo: false });
@@ -856,6 +917,11 @@
     get canListen() { return ((HAS_REC || HAS_PCM) && configured() && mode() !== 'browser') || (HAS_SR && mode() !== 'cloud'); },
     cleanFinal: cleanFinal,
     record: record,
+    get canClip() { return HAS_REC && !!window.isSecureContext; },
+    // 瀏覽器內建辨識的同時能不能錄音：手機上兩邊會搶麥克風，只在電腦版 Chrome／Edge 這樣做
+    get clipBeside() { return HAS_REC && !IOS && !/Android|Mobile/i.test(navigator.userAgent) && /Chrome\//.test(navigator.userAgent); },
+    tap: tap,
+    capture: capture,
     dictate: dictate,
     hints: hintsFor,
     get headset() { return headset(); },

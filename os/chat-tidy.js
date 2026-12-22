@@ -20,7 +20,8 @@
   var IC = {
     seal: 'M5 8.5h14v11H5zM8.5 8.5V5h7v3.5M10 13h4',
     add: 'M5 5h14v10H9l-4 4zM12 7.5v5M9.5 10h5',
-    cal: 'M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17h.01M12 17h.01'
+    cal: 'M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4M8.5 14h.01M12 14h.01M15.5 14h.01M8.5 17h.01M12 17h.01',
+    pic: 'M4.5 6h15v12h-15zM4.5 15.5l4-4 3.5 3.5 2.5-2.5 5 4.5M15.5 9.2h.01'
   };
   var WD = ['日', '一', '二', '三', '四', '五', '六'];
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -263,49 +264,79 @@
     }
     // ---------- 多選 → 生成記憶（多選列的「生成記憶」；chat-ops.js 呼叫） ----------
     var KN = [['event', '發生的事'], ['fact', '關於你'], ['preference', '喜好'], ['promise', '約定']];
+    // 一次最多整理 60 則（後端的上限）；選得更多就照順序分成好幾批，每批各請 AI 整理一次，草稿放在同一張面板一起看、一起存
     function memorize(who, ms) {
       var x = X(), conv = convOf(who);
       if (!x || !conv) { flash('這段聊天還沒有接上'); return; }
       var ids = (ms || []).map(realSid).filter(Boolean);
       if (!ids.length) { flash('先選幾則已經送出的訊息'); return; }
-      var nm = nameOf(who), draft = null, draftId = null, busy = false, url = '/api/conversations/' + encodeURIComponent(conv.id) + '/memorize';
-      var el = x.openSheet('<div class="xm-peek"><b>生成記憶</b><p>把選的 ' + ids.length + ' 則整理成 ' + esc(nm) + ' 的長期記憶。先給你看草稿，改好再存。</p></div><div class="xz-memo"><p class="xm-wait">整理中…</p></div>', '生成記憶', function (k, b) {
-        if (!draft) return;
+      var nm = nameOf(who), draft = null, busy = false, url = '/api/conversations/' + encodeURIComponent(conv.id) + '/memorize', packs = [];
+      for (var p0 = 0; p0 < ids.length; p0 += 60) packs.push({ ids: ids.slice(p0, p0 + 60), from: p0 + 1, to: Math.min(ids.length, p0 + 60), id: null, ai: false, err: '', done: 0 });
+      var many = packs.length > 1, saved = 0, refused = 0;
+      var el = x.openSheet('<div class="xm-peek"><b>生成記憶</b><p>把選的 ' + ids.length + ' 則整理成 ' + esc(nm) + ' 的長期記憶。' + (many ? '一次最多整理 60 則，所以分成 ' + packs.length + ' 批，會請 AI 整理 ' + packs.length + ' 次。' : '') + '先給你看草稿，改好再存。</p></div><div class="xz-memo"><p class="xm-wait">整理中…</p></div>', '生成記憶', function (k, b) {
+        if (k === 'again') { var pk = packs[+b.getAttribute('data-p')]; if (pk && pk.err && !busy) { sync(); pk.err = ''; paint(true); load(pk).then(function () { if (el.isConnected) { sync(); paint(); } }); } return; }
+        if (!draft || busy) return;
         var i = +b.getAttribute('data-i');
         if (k === 'kind') { draft[i].kind = b.getAttribute('data-v'); b.parentNode.querySelectorAll('[data-xm="kind"]').forEach(function (c) { c.setAttribute('aria-pressed', String(c === b)); }); return; }
         if (k === 'drop') { sync(); draft.splice(i, 1); paint(); return; }
-        if (k !== 'ok' || busy) return;
+        if (k !== 'ok') return;
         sync();
-        var items = draft.filter(function (d) { return String(d.content || '').trim(); }).map(function (d) {
-          // 內容改過，AI 取的標題可能就不對了，不帶
-          return { content: d.content, kind: d.kind, importance: d.importance, title: d.content === d.from ? d.title || '' : '', keys: d.keys || [] };
-        });
-        if (!items.length) { flash('寫點什麼再存'); return; }
+        if (!draft.some(function (d) { return String(d.content || '').trim(); })) { flash('寫點什麼再存'); return; }
         busy = true; b.disabled = true;
-        W.api(url, { body: { save: true, ids: ids, items: items, draftId: draftId } }).then(function (r) {
+        // 一批一批存：存好的就從草稿拿掉，中途失敗時剩下的還在面板上，可以直接再按一次
+        packs.reduce(function (job, pk) {
+          return job.then(function () {
+            var items = draft.filter(function (d) { return d.pack === pk && String(d.content || '').trim(); }).map(function (d) {
+              // 內容改過，AI 取的標題可能就不對了，不帶
+              return { content: d.content, kind: d.kind, importance: d.importance, title: d.content === d.from ? d.title || '' : '', keys: d.keys || [] };
+            });
+            if (!items.length) return;
+            return W.api(url, { body: { save: true, ids: pk.ids, items: items, draftId: pk.id } }).then(function (r) {
+              saved += r && r.saved ? r.saved.length : 0; refused += r && r.refused ? r.refused.length : 0;
+              draft = draft.filter(function (d) { return d.pack !== pk; }); pk.done = 1;
+            });
+          });
+        }, Promise.resolve()).then(function () {
           x.closeSheet();
-          var n = (r && r.saved ? r.saved.length : 0), no = (r && r.refused ? r.refused.length : 0);
-          flash(n ? '記下了 ' + n + ' 條，記憶館裡看得到' + (no ? '（' + no + ' 條沒記：' + nm + ' 的長期記憶關著，或內容不適合記）' : '') : '沒有記下來：' + nm + ' 的長期記憶關著，或內容不適合記');
-        }, function (er) { busy = false; b.disabled = false; flash('沒有存成功：' + er.message); });
+          flash(saved ? '記下了 ' + saved + ' 條，記憶館裡看得到' + (refused ? '（' + refused + ' 條沒記：' + nm + ' 的長期記憶關著，或內容不適合記）' : '') : '沒有記下來：' + nm + ' 的長期記憶關著，或內容不適合記');
+        }, function (er) { busy = false; b.disabled = false; if (el.isConnected && many) paint(); flash((saved ? '前面 ' + saved + ' 條記下了，剩下的沒有存成功：' : '沒有存成功：') + er.message); });
       });
-      function sync() { el.querySelectorAll('.xz-memo textarea').forEach(function (t) { var d = draft[+t.getAttribute('data-i')]; if (d) d.content = t.value; }); }
-      function paint() {
-        var box = el.querySelector('.xz-memo'); if (!box) return;
-        box.innerHTML = (draft.length ? draft.map(function (d, i) {
-          return '<div class="xz-mi"><textarea class="xm-ta" data-i="' + i + '" rows="3" maxlength="300" aria-label="第 ' + (i + 1) + ' 條記憶">' + esc(d.content) + '</textarea>' +
-            '<div class="xz-mk"><div class="xm-chips" role="group" aria-label="這是哪一種記憶">' + KN.map(function (kn) { return '<button type="button" class="xm-chip" data-xm="kind" data-i="' + i + '" data-v="' + kn[0] + '" aria-pressed="' + (d.kind === kn[0]) + '">' + kn[1] + '</button>'; }).join('') + '</div>' +
-            '<button type="button" class="xz-mx" data-xm="drop" data-i="' + i + '" aria-label="不要這一條">' + x.ico('M6 6l12 12M18 6 6 18') + '</button></div></div>';
-        }).join('') : '<p class="xm-wait">草稿都拿掉了。</p>') +
-          '<p class="xm-note">' + (el.__ai ? 'AI 整理的草稿，可能有出入，存之前看一下。' : '這次沒有用到 AI（沒接上或沒回應），先放原話，你可以自己改短。') + '</p>' +
-          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">不存</button><button type="button" class="xm-btn p" data-xm="ok"' + (draft.length ? '' : ' disabled') + '>記下來' + (draft.length > 1 ? '（' + draft.length + ' 條）' : '') + '</button></div>';
+      function sync() { el.querySelectorAll('.xz-memo textarea').forEach(function (t) { var d = draft && draft[+t.getAttribute('data-i')]; if (d) d.content = t.value; }); }
+      function row(d) {
+        var i = draft.indexOf(d);
+        return '<div class="xz-mi"><textarea class="xm-ta" data-i="' + i + '" rows="3" maxlength="300" aria-label="第 ' + (i + 1) + ' 條記憶">' + esc(d.content) + '</textarea>' +
+          '<div class="xz-mk"><div class="xm-chips" role="group" aria-label="這是哪一種記憶">' + KN.map(function (kn) { return '<button type="button" class="xm-chip" data-xm="kind" data-i="' + i + '" data-v="' + kn[0] + '" aria-pressed="' + (d.kind === kn[0]) + '">' + kn[1] + '</button>'; }).join('') + '</div>' +
+          '<button type="button" class="xz-mx" data-xm="drop" data-i="' + i + '" aria-label="不要這一條">' + x.ico('M6 6l12 12M18 6 6 18') + '</button></div></div>';
       }
-      W.api(url, { body: { ids: ids } }).then(function (r) {
+      function paint(wait) {
+        var box = el.querySelector('.xz-memo'); if (!box || !draft) return;
+        var left = packs.filter(function (p) { return !p.done; }), noAi = left.filter(function (p) { return !p.err && !p.ai; }).length;
+        box.innerHTML = (many ? left.map(function (p) {
+          var mine = draft.filter(function (d) { return d.pack === p; });
+          return '<p class="xz-mp">第 ' + p.from + '–' + p.to + ' 則' + (p.err ? '' : mine.length ? '' : '：' + (p.id ? '草稿都拿掉了' : '整理中…')) + '</p>' + (p.err ? '<div class="xz-me"><span>這一批整理不出來：' + esc(p.err) + '</span><button type="button" class="xm-btn" data-xm="again" data-p="' + packs.indexOf(p) + '">再試一次</button></div>' : mine.map(row).join(''));
+        }).join('') : draft.length ? draft.map(row).join('') : '<p class="xm-wait">草稿都拿掉了。</p>') +
+          '<p class="xm-note">' + (noAi ? (many && noAi < left.length ? '有 ' + noAi + ' 批' : '這次') + '沒有用到 AI（沒接上或沒回應），先放原話，你可以自己改短。' : 'AI 整理的草稿，可能有出入，存之前看一下。') + '</p>' +
+          '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">不存</button><button type="button" class="xm-btn p" data-xm="ok"' + (draft.length && !wait ? '' : ' disabled') + '>記下來' + (draft.length > 1 ? '（' + draft.length + ' 條）' : '') + '</button></div>';
+      }
+      function load(pk) {
+        return W.api(url, { body: { ids: pk.ids } }).then(function (r) {
+          pk.id = r && r.draftId; pk.ai = !!(r && r.ai);
+          var add = (r && Array.isArray(r.draft) ? r.draft : []).map(function (d) { return { pack: pk, content: String(d.content || ''), kind: d.kind || 'event', importance: d.importance || 3, title: d.title || '', keys: Array.isArray(d.keys) ? d.keys : [], from: String(d.content || '') }; });
+          draft = (draft || []).concat(add);
+        }, function (er) { pk.err = er.message || '連線失敗'; });
+      }
+      packs.reduce(function (job, pk, i) {
+        return job.then(function () {
+          if (!el.isConnected) return;   // 面板關掉了：後面的批次不再送
+          if (many) { var w = el.querySelector('.xz-memo .xm-wait'); if (w) w.textContent = '整理中…第 ' + (i + 1) + ' 批，一共 ' + packs.length + ' 批'; }
+          return load(pk);
+        });
+      }, Promise.resolve()).then(function () {
         if (!el.isConnected) return;
-        draftId = r && r.draftId;
-        draft = (r && Array.isArray(r.draft) ? r.draft : []).map(function (d) { return { content: String(d.content || ''), kind: d.kind || 'event', importance: d.importance || 3, title: d.title || '', keys: Array.isArray(d.keys) ? d.keys : [], from: String(d.content || '') }; });
-        el.__ai = !!(r && r.ai);
-        paint();
-      }, function (er) { var box = el.querySelector('.xz-memo'); if (box) box.innerHTML = '<p class="xm-wait">整理不出來：' + esc(er.message) + '</p><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button></div>'; });
+        var bad = packs.filter(function (p) { return p.err; });
+        if (bad.length === packs.length && !many) { var box = el.querySelector('.xz-memo'); if (box) box.innerHTML = '<p class="xm-wait">整理不出來：' + esc(bad[0].err) + '</p><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button></div>'; return; }
+        draft = draft || []; paint();
+      });
     }
     inst.__xzMemorize = memorize;
 
@@ -344,10 +375,21 @@
     inst.__chatCalendar = openCalendar;
     inst.__chatInsert = openInsert;
 
-    // ---------- 長按選單多出來的兩格（chat-menu.js 的 inst.__xmExt） ----------
+    // ---------- 圖片記進記憶（image-memory.js；相簿、記憶館用同一張小卡） ----------
+    function picOf(m) { var u = m && !m.vid ? String(m.picSrv || m.pic || '') : ''; return /^\/uploads\/[\w.-]+$/.test(u) ? u : ''; }
+    function rememberPic(who, m) {
+      var x = X(), L = live(), ch = L && L.charOf && L.charOf[who], alb = m.alb || {}; if (x) x.closeSheet();
+      (window.WarmthImageMemory ? Promise.resolve() : W.loadScript('image-memory.js')).then(function () {
+        if (!window.WarmthImageMemory) { var t = document.querySelector('script[data-wos-src="image-memory.js"]'); if (t) t.remove(); throw new Error('沒有載入成功，再試一次'); }
+        return window.WarmthImageMemory.open({ image: picOf(m), characterId: ch ? ch.id : '', name: alb.name || '', content: m.text || m.picCap || '' });
+      }).then(function (r) { if (r) flash(r.characterName + ' 記住這張了'); }, function (er) { flash('沒有記成功：' + (er && er.message || '再試一次')); });
+    }
+
+    // ---------- 長按選單多出來的幾格（chat-menu.js 的 inst.__xmExt） ----------
     inst.__xmExt = (inst.__xmExt || []).concat([
       { key: 'seal', icon: IC.seal, label: function (c) { return c.sid && convOf(c.who) ? (sealedAt(c.who) ? '封檔線移到這' : '封檔到這裡') : ''; }, run: function (c) { doSeal(c.who, c.m); } },
-      { key: 'ins', icon: IC.add, label: function (c) { return c.sid && convOf(c.who) ? '後面補一則' : ''; }, run: function (c) { var x = X(); if (x) x.closeSheet(); openInsert(c.who, c.m); } }
+      { key: 'ins', icon: IC.add, label: function (c) { return c.sid && convOf(c.who) ? '後面補一則' : ''; }, run: function (c) { var x = X(); if (x) x.closeSheet(); openInsert(c.who, c.m); } },
+      { key: 'imgmem', icon: IC.pic, label: function (c) { return picOf(c.m) && convOf(c.who) ? '圖片記進記憶' : ''; }, run: function (c) { rememberPic(c.who, c.m); } }
     ]);
   });
 })();

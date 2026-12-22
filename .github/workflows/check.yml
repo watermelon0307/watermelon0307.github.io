@@ -85,6 +85,7 @@ jobs:
           node tools/check/recall-scope.test.mjs
           node tools/check/group-memory.test.mjs
           node tools/check/group-turns.test.mjs
+          node tools/check/group-voice.test.mjs
           node tools/link-test/inbox-session.test.mjs
           for test in tools/link-test/guest-*.test.mjs; do node "$test"; done
           node tools/chat-more-test/recall.test.mjs
