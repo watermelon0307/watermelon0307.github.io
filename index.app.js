@@ -64710,8 +64710,16 @@ function uKA() {
 // the database. The same path lets the active worker serve its own copy.
 function ywRecoverBootAssets() {
   const paths = [];
-  const feedReady = () => typeof window.WarmthMomentsFeed?.install === "function";
-  if (!feedReady()) paths.push("os/moments-feed.js");
+  // Route installers are required synchronously in zUA. Check all
+  // their dependencies before opening a writable profile. The installers
+  // read the core only at install time, so downloads can run in parallel.
+  const required = [
+    ["os/moments-feed.js", () => typeof window.WarmthMomentsFeed?.install === "function"],
+    ["yw-cohab-core.js", () => typeof window.YWCohabCore?.normalizeState === "function"],
+    ["yw-cohab-api.js", () => typeof window.YWCohabAPI?.install === "function"],
+    ["yw-music-api.js", () => typeof window.YWMusicAPI?.install === "function"]
+  ];
+  for (const [path, ready] of required) if (!ready()) paths.push(path);
   if (!window.WarmthMomentsStories?.publicItems) paths.push("os/moments-stories.js");
   if (!window.WarmthFavorites?.watchMessages) paths.push("os/favorites.js");
   if (!paths.length) return null;
@@ -64742,7 +64750,7 @@ function ywRecoverBootAssets() {
   return Promise.all(paths.map(reload)).then(() => {
     // The feed enforces per-character background permissions. Never
     // start without it, or retry any part of app setup that can write.
-    if (left || file !== ywFileEpoch || owner !== ywSessionOwner() || !feedReady())
+    if (left || file !== ywFileEpoch || owner !== ywSessionOwner() || !required.every(([, ready]) => ready()))
       throw new Error("Required local component unavailable");
   }).finally(() => {
     for (const event of leaveEvents) document.removeEventListener(event, stop);

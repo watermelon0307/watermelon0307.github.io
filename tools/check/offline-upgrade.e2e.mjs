@@ -120,7 +120,20 @@ const shell=async (name,files=complete)=>page.evaluate(async({name,files})=>{
   const c=await caches.open(id),paths=new Set((await c.keys()).map(r=>new URL(r.url).pathname.slice(1)));
   return {missing:files.filter(p=>!paths.has(p)),files:paths.size};
 },{name,files});
+// A canceled preload from the preceding document is not evidence of a
+// failed script in this one. Only report local names, without query data.
+await page.addInitScript(()=>{
+  const missing=[]
+  window.__offlineScriptFailures=missing
+  window.addEventListener('error',e=>{
+    const tag=e.target
+    if(tag?.tagName!=='SCRIPT'||!tag.src||missing.length>=20)return
+    const u=new URL(tag.src)
+    if(u.origin===location.origin)missing.push(u.pathname)
+  },true)
+})
 async function boot(expected) {
+  loadFailures.length=0
   const response=await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   assert.equal(response.status(),200);
   if(offline) assert.ok(response.fromServiceWorker(),'必須由離線快取載入');
@@ -131,6 +144,8 @@ async function boot(expected) {
     report.boot=await page.evaluate(()=>({
       sqlite:window.__yuwenLocal?.ok||false,os:!!window.WarmthOS,home:!!window.WarmthOS?.homeReady,visible:!!window.WarmthOS?.visible,
       startupStage:document.getElementById('boot')?.dataset.startupStage,failed:document.getElementById('boot')?.dataset.startupFailed==='yes',
+      scripts:window.__offlineScriptFailures,local:!!window.__yuwenLocal,
+      routes:[!!window.WarmthMomentsFeed?.install,!!window.YWMusicAPI?.install,!!window.YWCohabCore?.normalizeState,!!window.YWCohabAPI?.install],
       app:!!window.YWVecMemApp,bundle:window.offlineBundle,body:document.body.innerText.slice(0,100)
     }));
     console.log(report.boot);
