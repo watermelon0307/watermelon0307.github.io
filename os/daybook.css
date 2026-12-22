@@ -1,0 +1,87 @@
+/* 日程總表＋相遇紀念卡（os/daybook.js，設定 › 待辦與行事曆）。
+   顏色全部用 kit.css 的變數，日夜與四種色調一起成立；五類各有一個記號色，只用在小圓點和日期塊的細邊。 */
+.db-meet{position:relative;overflow:hidden;margin-bottom:14px;padding:22px 20px 0;border-radius:var(--wk-r,24px);color:var(--wk-ink);background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow);-webkit-backdrop-filter:var(--wk-blur);backdrop-filter:var(--wk-blur)}
+.db-meet::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(70% 90% at 12% 0,color-mix(in srgb,var(--wk-acc) 17%,transparent),transparent 72%),radial-gradient(60% 80% at 100% 12%,color-mix(in srgb,#E3A25B 15%,transparent),transparent 74%)}
+.db-meet>*{position:relative}
+.db-top{display:flex;align-items:center;gap:16px}
+.db-pair{flex:none;display:flex;align-items:center;min-height:64px;padding:0;border:0;background:none;color:inherit;cursor:pointer;border-radius:34px}
+.db-av{width:60px;height:60px;box-sizing:border-box;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 22px/1 var(--wk-serif,serif);color:var(--wk-ink-2);background:var(--wk-surface-solid-2,#eef2f6) center/cover no-repeat;box-shadow:0 0 0 3px var(--wk-surface-solid,#fff),0 8px 18px -10px rgba(30,44,62,.6)}
+.db-av+.db-av{margin-left:-15px}
+.db-who{flex:1;min-width:0}
+.db-who b{display:block;font:600 15px/22px var(--wk-sans,sans-serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-since{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin:-2px 0 -8px;padding:0;border:0;background:none;color:var(--wk-ink-2);font:400 13px/18px var(--wk-sans,sans-serif);text-align:start;cursor:pointer}
+.db-since svg{flex:none;opacity:.7}
+.db-count{display:flex;align-items:baseline;gap:10px;margin:16px 0 18px}
+.db-count strong{font:500 clamp(46px,15vw,64px)/.95 var(--wk-serif,"Noto Serif TC",serif);letter-spacing:-.02em;font-variant-numeric:lining-nums tabular-nums}
+.db-count span{font-size:14px;line-height:20px;color:var(--wk-ink-2)}
+.db-next{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:0 -20px;border-top:1px solid var(--wk-line);background:color-mix(in srgb,var(--wk-surface-solid,#fff) 40%,transparent)}
+.db-next>div{min-width:0;padding:12px 14px 14px 20px}
+.db-next>div+div{padding-left:14px;border-inline-start:1px solid var(--wk-line)}
+.db-next small,.db-next b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.db-next small{font-size:12px;line-height:17px;color:var(--wk-ink-2)}
+.db-next b{margin-top:2px;font-size:14px;line-height:20px;font-weight:600}
+.db-meet .db-empty{padding:2px 0 20px}
+
+.db-list{padding:14px 0 8px;border-radius:22px;color:var(--wk-ink)}
+.db-head{display:flex;align-items:center;gap:8px;padding:0 14px 0 18px}
+.db-head>div{flex:1;min-width:0}
+.db-head b{display:block;font-size:16px;line-height:22px}
+.db-head small{display:block;font-size:12px;line-height:17px;color:var(--wk-ink-2)}
+.db-btn{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;font:600 14px/1 var(--wk-sans,sans-serif);color:var(--wk-ink);background:var(--wk-surface-solid,#fff);box-shadow:inset 0 0 0 1px var(--wk-line-2);cursor:pointer}
+.db-btn.pri{color:var(--wk-btn-ink,#fff);background:var(--wk-btn,#476887);box-shadow:var(--wk-btn-shadow,none)}
+.db-chips{display:flex;gap:6px;margin-top:12px;padding:0 14px 2px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.db-chips::-webkit-scrollbar{display:none}
+.db-chip{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border:0;border-radius:20px;font:500 13.5px/1 var(--wk-sans,sans-serif);color:var(--wk-ink-2);background:var(--wk-surface-2,rgba(60,84,110,.07));cursor:pointer}
+.db-chip[aria-pressed=true]{color:var(--sel-ink,var(--wk-ink));background:var(--wk-acc-soft,#edf4ff);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--wk-acc) 40%,transparent)}
+.db-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+[data-k=anniversary]{--c:#D9668B}[data-k=birthday]{--c:#D8923F}[data-k=plan]{--c:#5B8DD9}[data-k=memo]{--c:#4FA387}[data-k=cycle]{--c:#A77BD0}
+.db-seg{display:flex;align-items:center;gap:4px;margin:10px 14px 0}
+.db-seg b{flex:1;text-align:center;font:600 15px/44px var(--wk-sans,sans-serif)}
+.db-ib{flex:none;width:44px;height:44px;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--wk-ink-2);background:none;cursor:pointer}
+.db-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;padding:0 10px 6px}
+.db-grid i{font:500 11px/24px var(--wk-sans,sans-serif);text-align:center;color:var(--wk-ink-3)}
+.db-day{position:relative;height:48px;padding:6px 0 0;border:0;border-radius:14px;font:500 15px/20px var(--wk-sans,sans-serif);font-variant-numeric:tabular-nums;color:var(--wk-ink);background:none;cursor:pointer}
+.db-day.now{box-shadow:inset 0 0 0 1px var(--wk-line-2);font-weight:700}
+.db-day[aria-pressed=true]{color:var(--sel-ink,var(--wk-ink));background:var(--wk-acc-soft,#edf4ff)}
+.db-day span{display:flex;justify-content:center;gap:3px;height:6px;margin-top:5px}
+.db-day span em{width:5px;height:5px;border-radius:50%;background:var(--c)}
+.db-day.wash{background:color-mix(in srgb,#A77BD0 13%,transparent)}
+.db-rows{margin:8px 0 0;padding:0;list-style:none}
+.db-row{display:flex;align-items:center;gap:13px;width:100%;min-height:62px;box-sizing:border-box;padding:9px 16px 9px 14px;border:0;background:none;color:inherit;font:inherit;text-align:start}
+button.db-row{cursor:pointer}
+button.db-row:active{background:var(--wk-surface-2)}
+.db-rows li+li .db-row{box-shadow:inset 0 1px 0 var(--wk-line)}
+.db-date{flex:none;width:44px;height:44px;box-sizing:border-box;padding-top:5px;border-radius:13px;text-align:center;background:color-mix(in srgb,var(--c) 14%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 34%,transparent)}
+.db-date b,.db-date small{display:block;font-variant-numeric:tabular-nums}
+.db-date b{font:600 17px/20px var(--wk-sans,sans-serif)}
+.db-date small{font-size:10.5px;line-height:13px;color:var(--wk-ink-2)}
+.db-tx{flex:1;min-width:0}
+.db-tx b{display:block;font-size:15px;line-height:21px;font-weight:500;overflow-wrap:anywhere}
+.db-tx small{display:block;font-size:12px;line-height:17px;color:var(--wk-ink-2);overflow-wrap:anywhere}
+.db-in{flex:none;max-width:34%;font-size:13px;line-height:18px;text-align:end;color:var(--wk-ink-2);font-variant-numeric:tabular-nums}
+.db-in.hot{color:var(--sel-ink,var(--wk-ink));font-weight:600}
+.db-more{display:block;width:calc(100% - 28px);min-height:44px;margin:6px 14px 4px;border:0;border-radius:14px;font:500 14px/1.4 var(--wk-sans,sans-serif);color:var(--wk-ink-2);background:var(--wk-surface-2);cursor:pointer}
+.db-msg{padding:18px 20px;font-size:13.5px;line-height:21px;color:var(--wk-ink-2);text-align:center}
+.db-msg .db-btn{margin-top:10px}
+.db-ov{margin:6px 14px 4px;padding:4px 14px;border-radius:16px;background:var(--wk-surface-2)}
+.db-ov label{display:flex;align-items:center;gap:12px;min-height:52px;padding:9px 0;box-sizing:border-box;cursor:pointer}
+.db-ov label+label{box-shadow:inset 0 1px 0 var(--wk-line)}
+.db-ov span{flex:1;min-width:0;font-size:14px;line-height:20px}
+.db-ov small{display:block;font-size:12px;line-height:17px;color:var(--wk-ink-2)}
+.db-ov input,.yw-db .db-ck input{flex:none;appearance:none;-webkit-appearance:none;width:46px;height:28px;margin:0;padding:0;min-height:0;border:0;border-radius:14px;background:var(--wk-well,rgba(60,84,110,.16));box-shadow:var(--wk-inset-deep,inset 0 1px 3px rgba(0,0,0,.2));position:relative;cursor:pointer;transition:background .2s}
+.db-ov input::after,.yw-db .db-ck input::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:11px;background:var(--wk-cap,#fff);box-shadow:var(--wk-puff,0 1px 3px rgba(0,0,0,.3));transition:transform .25s}
+.db-ov input:checked,.yw-db .db-ck input:checked{background:var(--wk-acc)}
+.db-ov input:checked::after,.yw-db .db-ck input:checked::after{transform:translateX(18px)}
+.db-meet :focus-visible,.db-list :focus-visible{outline:2px solid var(--wk-acc);outline-offset:2px}
+/* 新增／修改的面板：沿用 todo-editor.css 的 dialog.yw-td-editor */
+.yw-db .db-seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:16px;background:var(--wk-surface-2,#eef3f8)}
+.yw-td-editor.yw-db .db-seg2 button{background:none;color:var(--wk-ink-2)}
+.yw-td-editor.yw-db .db-seg2 button[aria-pressed=true]{color:var(--wk-ink);font-weight:600;background:var(--wk-surface-solid,#fff);box-shadow:0 1px 4px rgba(30,44,62,.18)}
+.yw-db select{display:block;box-sizing:border-box;width:100%;min-height:44px;margin:5px 0 0;padding:9px 11px;font:400 16px/1.4 var(--wk-sans,system-ui);border-radius:12px;border:1px solid var(--wk-line-2,#cdd6de);color:var(--wk-ink);background:var(--wk-surface-solid-2,#f1f4f8)}
+.yw-td-editor.yw-db label.db-ck{display:flex;align-items:center;gap:12px;min-height:44px;color:var(--wk-ink)}
+.yw-db .db-ck span{flex:1;min-width:0}
+.yw-db .db-ck small{display:block;font-size:12px;line-height:17px;font-weight:400;color:var(--wk-ink-2)}
+.yw-td-editor.yw-db .db-ck input{display:block;width:46px;min-width:46px;min-height:0;height:28px;padding:0;margin:0}
+.yw-td-editor.yw-db button.db-del{color:var(--wk-bad,#a83332);background:var(--wk-bad-soft,#fbeceb)}
+@media (min-width:700px){.db-meet{padding:26px 28px 0}.db-next{margin:0 -28px}.db-next>div:first-child{padding-left:28px}.db-av{width:68px;height:68px}}
+@media (prefers-reduced-motion:reduce){.db-ov input,.db-ov input::after,.yw-db .db-ck input,.yw-db .db-ck input::after{transition:none}}

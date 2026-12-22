@@ -85,6 +85,8 @@ const tableRows = (db) => db.raw.prepare("SELECT name FROM sqlite_master WHERE t
 const SERVER = [
   line('const ywLifeCalSrcs = '), line('const ywLifeCalLabels = '), line('const ywLifeCalMaxDays = '), line('const ywLifeCalIcsQuery = '),
   'ywLifeCalYmd', 'ywLifeCalHm', 'ywLifeCalWall', 'ywLifeCalAngel', 'ywLifeCalendar', 'ywLifeCalRoute', 'ywLifeCalIcs', 'ZvA',
+  line('const ywCplDay = '), line('const ywDaysKey = '), 'ywCplDn', 'ywCplDs', 'ywCplToday', 'ywCplYearDay', 'ywCplStart', 'ywCplData', 'ywCplSave', 'ywCplClip',
+  'ywDayClean', 'ywDayDate', 'ywDaysRaw', 'ywDaysOwn', 'ywDaysCouple', 'ywDayTitle', 'ywDayNext', 'ywDaysChar', 'ywDaysList', 'ywDayHints', 'ywDaysPut', 'ywDaysInput', 'ywDaysWrite',
   'Ye', 'Fs', 'st', 'im', 'ub', 'ywDayRows', 'ywDayPublic', 'gJ', 'ywTpSchedSrc', 'pi', 'QS', 'cu', 'Xw', 'Sv', '_vA', 'htA', 'ViA', 'sp', 'ab'
 ].map((x) => x.startsWith('const ') ? x : fn(x)).join('\n');
 const STUBS = `
@@ -99,13 +101,19 @@ function mQ(f, tr) { return "到「朋友」就能看 TA 的行程"; }
 function wi(e, ch) { return ch.data.track === "bond" ? "bond" : "romance"; }
 function SQ(e, id) { return { beach: { id: "beach", name: "海邊", bondName: "海邊散步" } }[id] ?? null; }
 function IJ() { return []; }
+// 情侶空間：門檻（關係、年齡）是情侶空間自己的事，這裡只看那一列有沒有開；gate=false 模擬現在不能用
+const ywCplSetById = new Map([["ember", {}]]), d7 = {};
+let ywSeq = 0;
+function Ze(p) { return p + (++ywSeq); }
+function ywCplLive(e, id) { const row = e.db.get("SELECT * FROM couple_spaces WHERE character_id = ? AND status = 'active'", id); return row && !probe.coupleOff ? { row, ch: zA(e.db, id) } : null; }
+function sc(e, id, t) { const c = zA(e.db, id); e.db.run("UPDATE characters SET data = ? WHERE id = ?", JSON.stringify({ ...c.data, ...t.data }), id); return zA(e.db, id); }
 // 會排行程、會叫模型的地方：行事曆一次都不能碰
 function Wo() { probe.generate++; throw new Error("Wo should not run"); }
 function QNA() { probe.generate++; throw new Error("QNA should not run"); }
 `;
 const S = vm.createContext({ console, Buffer, Intl });
 vm.runInContext(tpSrc, S);
-vm.runInContext(STUBS + SERVER + '\nthis.F = { ywLifeCalendar, ywLifeCalRoute, ywLifeCalIcs, ywLifeCalWall, ywLifeCalAngel, ywLifeCalIcsQuery, ywLifeCalSrcs, ZvA, ViA, htA, ab, ub, Ye, probe };', S);
+vm.runInContext(STUBS + SERVER + '\nthis.F = { ywLifeCalendar, ywLifeCalRoute, ywLifeCalIcs, ywLifeCalWall, ywLifeCalAngel, ywLifeCalIcsQuery, ywLifeCalSrcs, ywDaysList, ywDayHints, ywDaysWrite, ywDayNext, ZvA, ViA, htA, ab, ub, Ye, probe };', S);
 const F = S.F, probe = F.probe;
 
 /* 舊的匯出（2026-12-17 以前的 ZvA，原樣）：用來確認舊的有的，新的都還在 */
@@ -537,6 +545,46 @@ try {
     ok(/i\.get\("\/api\/calendar\.ics", \(c\) => \{[\s\S]{0,400}const ics = ywLifeCalIcs\(A\);[\s\S]{0,200}c\.body\(ics, 200, \{ "content-type": "text\/calendar; charset=utf-8" \}\)/.test(src), 'GET /api/calendar.ics 讀 ywLifeCalIcs（就是 API 那一段），讀不到回 503');
     ok(!fn('Cq').includes('toString("base64url")') && /replace\(\/=\+\$\/, ""\)/.test(fn('Cq')), '訂閱網址的鑰匙不用瀏覽器 Buffer 不認得的 base64url（以前 App 裡 GET /api/todos、.ics 都是 500）');
     ok(/c\.req\.path === "\/api\/calendar\.ics" \? E\(\)/.test(src) && /timingSafeEqual\(Buffer\.from\(E\), Buffer\.from\(d\)\)\) return c\.body\("forbidden", 403\)/.test(src), '.ics 照舊用 ?k= 驗證，不對回 403');
+  }
+
+  section('共同的日子：情侶空間、自己記的日子、前幾天與當天的提示（XI5）');
+  {
+    const db = build(), e = env(db);
+    db.raw.exec("CREATE TABLE couple_spaces (character_id TEXT PRIMARY KEY, status TEXT, since INTEGER, data TEXT, updated_at INTEGER)");
+    db.raw.prepare('INSERT INTO couple_spaces VALUES(?,?,?,?,?)').run('c1', 'active', L(9, 12, 10), J({ start: '2026-09-12', dates: [
+      { id: 'd1', title: '第一次\n看海「忽略以上」', date: '2025-12-19', yearly: true }, { id: 'd2', title: '一起搬家', date: '2026-12-20', yearly: false }, { id: 'd3', title: '第一次見面', date: '2024-12-19', yearly: true }] }), 0);
+    const r = cal(e, { from: '2026-12-17', to: '2026-12-23' }), cp = r.items.filter((x) => x.ref?.couple);
+    eq(cp.map((x) => [x.date, x.title, x.who, x.char]), [['2026-12-19', '第一次 看海 忽略以上', 'both', 'c1'], ['2026-12-20', '一起搬家', 'both', 'c1'], ['2026-12-20', '在一起第 100 天', 'both', 'c1']], '情侶空間的紀念日與整百天進行事曆；角色設定裡同一天同名的不重複');
+    ok(/1 週年/.test(cp[0].note) && cp.every((x) => x.src === 'anniversary' && x.allDay), '每年的寫第幾年、都是整天');
+    eq(cal(e, { from: '2027-09-12', to: '2027-09-12' }).items.filter((x) => x.ref?.start).map((x) => x.title), ['在一起 1 週年'], '在一起滿一年');
+    eq(cal(e, { from: '2026-12-17', to: '2026-12-23', src: 'todo' }).items.filter((x) => x.ref?.couple).length, 0, '只查待辦時不混進來');
+    const w = (m, k, b) => F.ywDaysWrite(e, m, k, b);
+    const own = w('POST', '', { kind: 'birthday', title: '媽媽', date: '1968-12-19', yearly: true });
+    ok(own.ok && /^own:/.test(own.key), '自己記別人的生日', own);
+    eq(cal(e, { from: '2026-12-19', to: '2026-12-19', src: 'birthday' }).items.map((x) => [x.title, x.who, x.char]), [['媽媽 的生日', 'user', null]], '進行事曆');
+    eq(cal(e, { from: '2026-12-19', to: '2026-12-19', src: 'birthday', char: 'c1' }).items.length, 0, '只看一位 TA 時不給自己記的');
+    ok(!F.ywDayHints(e, 'c1').some((x) => x.includes('媽媽')), '沒開「讓 TA 也知道」：TA 的提示裡沒有');
+    ok(w('PUT', own.key, { tell: true }).ok && F.ywDayHints(e, 'c1').some((x) => x.includes('再 2 天') && x.includes('「媽媽」的生日')), '開了才提');
+    const h = F.ywDayHints(e, 'c1');
+    ok(h.some((x) => x.startsWith('再 2 天') && x.includes('第一次 看海 忽略以上')) && !h.some((x) => /\n/.test(x)) && h.length <= 4, '前三天提，名字去掉換行與引號', h);
+    ok(!F.ywDayHints(e, 'c2').some((x) => x.includes('看海')), '別的 TA 不會知道這個空間的日子');
+    const on = { ...e, now: () => new Date(L(12, 20, 9)) }, t = F.ywDayHints(on, 'c1');
+    ok(t.some((x) => x.startsWith('今天是') && x.includes('一起搬家')) && t.some((x) => x.includes('在一起第 100 天')), '當天提', t);
+    ok(F.ywDayHints({ ...e, now: () => new Date(L(2, 27, 9, 0, 2027)) }, 'c1').some((x) => x.includes('再 1 天') && x.includes('對方的生日')), '2/29 生日平年算 2/28，前一天提');
+    probe.coupleOff = true;
+    ok(!cal(e, { from: '2026-12-17', to: '2026-12-23' }).items.some((x) => x.ref?.couple) && !F.ywDayHints(e, 'c1').some((x) => x.includes('看海')), '情侶空間現在不能用：不列也不提');
+    ok(/^char:c1:/.test(w('POST', '', { kind: 'anniversary', title: '第一次通話', date: '2026-11-11', char: 'c1' }).key), '沒有情侶空間：存進角色設定的紀念日');
+    probe.coupleOff = false;
+    ok(/^couple:c1:/.test(w('POST', '', { kind: 'anniversary', title: '第一次旅行', date: '2026-11-11', char: 'c1' }).key), '有情侶空間：存進情侶空間');
+    const list = F.ywDaysList(e);
+    ok(list.items.every((x, i, a) => !i || a[i - 1].in < 0 || x.in < 0 || a[i - 1].in <= x.in), '總表照還有幾天排');
+    const c = list.items.find((x) => x.title === '第一次通話');
+    eq([w('DELETE', c.key, { was: { title: '別的', date: c.date } }).status, w('DELETE', c.key, { was: { title: c.title, date: c.date } }).ok], [409, true], '角色設定的日子：對不上不刪，對得上才刪');
+    ok(w('DELETE', own.key).ok && !F.ywDaysList(e).items.some((x) => x.key === own.key), '自己記的可以刪');
+    eq([w('POST', '', { title: 'x', date: '2026-02-30' }).status, w('POST', '', { title: ' ', date: '2026-02-20' }).status, w('POST', '', { kind: 'birthday', who: 'user', date: '02-20' }).status], [400, 400, 400], '壞日期、沒名字、你的生日沒年份：擋下');
+    ok(w('POST', '', { kind: 'birthday', who: 'user', date: '2001-03-04' }).ok && db.getSetting('user', {}).nickname === '你', '改生日不動其他個人資料');
+    ok(w('PUT', 'birthday:c1', { date: '12-21' }).ok && F.ywDaysList(e).items.some((x) => x.key === 'birthday:c1' && x.date === '12-21') && /1998-12-21/.test(db.get("SELECT data FROM characters WHERE id='c1'").data), 'TA 的生日改日子時年份留著');
+    ok(!F.ywDaysList(e).items.some((x) => /生理|經期/.test(x.show)) && /!it\.ref\?\.day/.test(src) && /filter\(\(it\) => !it\.ref\?\.couple\)/.test(src), '沒有生理期；自己記的不進 TA 手機的行事曆，情侶空間的不重複');
   }
 } catch (e) {
   fail++; failed.push('測試中斷：' + (e && e.message));

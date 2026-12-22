@@ -2931,7 +2931,7 @@ class FIA {
   dirty(sql, deviceOnly=false) {
     if (!deviceOnly) this.sqlChanged=true;
     if (!sql || /\b(todos|yw_todo_revisions|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.taskFindRevision;
-    if (!sql || /\b(todos|yw_todo_revisions|plans|jobs|characters|conversations|an_(events|communities|members|posts|rsvp|visits|books)|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.agendaRevision;
+    if (!sql || /\b(todos|yw_todo_revisions|plans|jobs|characters|conversations|couple_spaces|an_(events|communities|members|posts|rsvp|visits|books)|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.agendaRevision;
     if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
     if (!sql || /\b(messages|turns|rollback)\b/i.test(sql)) {
@@ -37677,6 +37677,7 @@ function ciA(e, A, ywMode) {
     const B = JSON.parse(C.done_dates).includes(i);
     n.push(`對方的監督計畫「${C.title}」（${C.time}）今天${B ? "已完成" : "還沒完成"}`);
   }
+  try { n.push(...ywDayHints(e, A)); } catch (err) { console.warn("[days]", err && err.message); }
   const I = e.db.get("SELECT COALESCE(SUM(value),0) n FROM trackers WHERE kind = 'water' AND date = ?", i)?.n ?? 0;
   return t.getHours() >= 15 && I < 4 && n.push(`對方今天只喝了 ${I} 杯水`), n;
 }
@@ -38500,7 +38501,7 @@ function ywTpCalendar(A, id, q) {
   if (life.error) return [{ error: life.error }, life.status];
   const mine = ywLifeCalendar(A, { from, to, omitNoteTasks: true, src: share.todos ? "todo,birthday" : "birthday", all: true });
   if (mine.error) return [{ error: mine.error }, mine.status];
-  const own = mine.items.filter((it) => it.who === "user" && !it.char && (it.src === "birthday" || (share.todos && it.src === "todo" && it.ref?.by === "user")));
+  const own = mine.items.filter((it) => it.who === "user" && !it.char && !it.ref?.day && (it.src === "birthday" || (share.todos && it.src === "todo" && it.ref?.by === "user")));
   const conv = _1(A, id), tq = String(q("together") || ""), dl = ac(A, id, "diary"), dOpen = cnA(A, id), memo = ch.kind === "memorial";
   let couple = null;
   try {
@@ -38512,7 +38513,7 @@ function ywTpCalendar(A, id, q) {
   const diary = { shown: !dl.locked && dOpen, why: dl.locked ? "privacy" : dOpen ? "" : "stage", hint: !dl.locked && !dOpen ? mQ("diary", tr) : "" };
   const r = TP.calendar(A.db, {
     id, month, today, convId: conv, name: ch.name, track: tr,
-    life: { items: life.items.concat(own), notes: life.notes },
+    life: { items: life.items.filter((it) => !it.ref?.couple).concat(own), notes: life.notes },   // 情侶空間的日子由 couple 給，不重複
     // Only the unlocked phone gets this role's filtered event list. Do not
     // add these rows to the player's calendar or any external ICS export.
     social: globalThis.YWAngel?.roleAgenda ? (from,to)=>globalThis.YWAngel.roleAgenda(ywEventBridge(A),id,from,to) : null,
@@ -40609,6 +40610,25 @@ function ywLifeCalendar(e, q = {}) {
       if (x && typeof x === "object") each(x.date, (d, k) => put({ id: `anniversary:${ch.id}:${i}:${d}`, src: "anniversary", gen: "author", title: String(x.label ?? "").trim().slice(0, 40) || "紀念日",
         note: `你和${ch.name}的紀念日${k > 0 ? `・${k} 週年` : ""}`, at: dayAt(d), end: nextDay(d), allDay: true, who: "both", char: ch.id }));
     });
+    // 情侶空間的日子、你在日程總表自己記的日子：同一天同名的（角色設定也寫過）不重複列
+    const seen = new Set(chars.flatMap((ch) => ywDaysChar(e, ch)).map((x) => `${x.char}|${x.date.slice(-5)}|${x.title}`));
+    const add = (x, d, k) => {
+      if (!want(x.kind) || seen.has(`${x.char}|${d.slice(5)}|${x.title}`)) return;
+      const c = x.from === "couple" || x.from === "start";
+      put({ id: `${x.key}:${d}`, src: x.kind, gen: x.from === "start" ? "data" : "author", title: ywDayTitle(x, k),
+        note: c ? `情侶空間・你和${x.name}${x.from === "couple" && k > 0 ? `・${k} 週年` : ""}` : `你自己記的日子${k > 0 && x.kind === "anniversary" ? `・${k} 週年` : ""}`,
+        at: dayAt(d), end: nextDay(d), allDay: true, who: x.char ? "both" : "user", char: x.char || null, ref: x.ref });
+    };
+    for (const x of ywDaysCouple(e, charId).concat(ywDaysOwn(e).filter((x) => !charId || x.char === charId))) {
+      if (x.yearly) each(x.date, (d, k) => add(x, d, k));
+      else if (x.date >= from && x.date <= to) add(x, x.date, 0);
+      if (x.from !== "start" || !want("anniversary")) continue;
+      const a = ywCplDn(x.date), lo = ywCplDn(from), hi = ywCplDn(to);
+      for (let n = Math.max(100, Math.ceil((lo - a + 1) / 100) * 100); a + n - 1 <= hi; n += 100) {
+        const d = ywCplDs(a + n - 1);
+        put({ id: `couple:${x.char}:day${n}`, src: "anniversary", gen: "data", title: `在一起第 ${n} 天`, note: `情侶空間・你和${x.name}`, at: dayAt(d), end: nextDay(d), allDay: true, who: "both", char: x.char, ref: x.ref });
+      }
+    }
   }
   // 個人行事曆預設按開始日分頁。工作空間和本週可以要求跨日延續，使用不同 id，不改原始開始時間或重複可報到紀錄。
   if (!only && want("event")) for (const ev of ywLifeCalAngel(e, q.carry ? t0 - 108e5 : t0, t1, nowMs)) {
@@ -40647,6 +40667,227 @@ function ywLifeCalendar(e, q = {}) {
     next: !q.weekPreview && !q.finder && start + lim < items.length && last ? `${last.at}:${last.id}` : null, notes, labels: ywLifeCalLabels,
     ics: { src: ywLifeCalIcsQuery.src, open: true, back: ywLifeCalIcsQuery.back, ahead: ywLifeCalIcsQuery.ahead }
   };
+}
+// ===== 共同的日子：GET／POST /api/life/days、PUT／DELETE /api/life/days/:key（日程總表，2026-12-22）=====
+// 一張清單放齊：你的生日（個人資料）、TA 的生日與紀念日（角色設定）、情侶空間的日子（couple_spaces，現在能用的才列）、
+// 還有你自己記的日子（家人朋友的生日、一次性的日子）。前面幾種照舊存在原本的地方，這裡只新增最後一種：
+//   settings 的 yw:lifeDays ＝ { v:1, items:[{ id, kind:'birthday'|'anniversary', title, date:'YYYY-MM-DD'|'MM-DD', yearly, char, tell, at }] }
+//   tell＝讓 TA 也知道；預設關。char＝只跟這位角色有關（這位 TA 知道，別的角色不知道）。
+// 回滾：舊程式不讀這一列，資料照樣留著；它在同一個資料庫裡，備份、還原、雲端同步都會帶上。
+// 生理期與手帳／備忘錄的提醒不在這裡：那兩種只在這台裝置的畫面上疊（os/daybook.js），不進後端的行事曆，也不進提示詞。
+const ywDaysKey = "yw:lifeDays", ywDaysMax = 200, ywDayAhead = 3;
+function ywDayClean(v, n) {   // 日子的名字會進提示詞：換行、控制字元、引號與角括號都拿掉
+  return String(v ?? "").replace(/[\u0000-\u001f\u007f\u2028\u2029「」『』<>`]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+}
+function ywDayDate(v) {   // 'YYYY-MM-DD' 或 'MM-DD'；不是真的日期就回空字串
+  const s = String(v ?? "");
+  if (/^\d{2}-\d{2}$/.test(s)) return ywCplDn("2000-" + s) == null ? "" : s;
+  return /^(19|2\d)\d{2}-/.test(s) && ywCplDn(s) != null ? s : "";
+}
+function ywDaysRaw(e) {
+  const v = e.db.getSetting(ywDaysKey, null);
+  return v && Array.isArray(v.items) ? v.items.filter((x) => x && typeof x === "object" && typeof x.id === "string") : [];
+}
+function ywDaysOwn(e) {
+  return ywDaysRaw(e).map((x) => {
+    const date = ywDayDate(x.date), title = ywDayClean(x.title, 30);
+    return date && title ? { key: `own:${x.id}`, from: "own", kind: x.kind === "birthday" ? "birthday" : "anniversary", title, date,
+      yearly: x.yearly !== false || date.length === 5, char: typeof x.char === "string" && x.char ? x.char : null, tell: x.tell === true, ref: { day: x.id } } : null;
+  }).filter(Boolean);
+}
+// 情侶空間的日子：門檻跟情侶空間自己一樣，每次重算（現在不能用的空間不列、也不提）
+function ywDaysCouple(e, id) {
+  const out = [];
+  try {
+    if (!e.db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'couple_spaces'")) return out;
+    const rows = e.db.all("SELECT character_id FROM couple_spaces WHERE status = 'active'" + (id ? " AND character_id = ?" : ""), ...(id ? [id] : []));
+    for (const { character_id: cid } of rows) {
+      const live = ywCplLive(e, cid);
+      if (!live) continue;
+      const d = ywCplData(live.row), name = live.ch.name, base = { char: cid, name, tell: true };
+      out.push({ ...base, key: `couple:${cid}:start`, from: "start", kind: "anniversary", title: "在一起", date: ywCplStart(live.row, d), yearly: true, ref: { couple: cid, start: true } });
+      for (const x of Array.isArray(d.dates) ? d.dates : []) {
+        const date = ywDayDate(x?.date), title = ywDayClean(x?.title, 20);
+        date && title && out.push({ ...base, key: `couple:${cid}:${x.id}`, from: "couple", kind: "anniversary", title, date, yearly: !!x.yearly, ref: { couple: cid, date: x.id } });
+      }
+    }
+  } catch (err) {
+    console.warn("[days] 情侶空間", err && err.message);
+  }
+  return out;
+}
+function ywDayTitle(x, k) {
+  return x.from === "start" ? (k > 0 ? `在一起 ${k} 週年` : "在一起的第一天") : x.from === "own" && x.kind === "birthday" ? `${x.title} 的生日` : x.title;
+}
+// 下一次是哪天：in＝還有幾天（今天 0；一次性又過了的是負數）、n＝第幾年（沒寫年份是 0）
+function ywDayNext(x, today) {
+  const tn = ywCplDn(today), has = x.date.length === 10, md = x.date.slice(-5), [mo, d] = md.split("-");
+  if (!x.yearly && has) return { date: x.date, in: ywCplDn(x.date) - tn, n: 0 };
+  let y = +today.slice(0, 4), an = ywCplYearDay(y, mo, d);
+  if (an < tn) an = ywCplYearDay(++y, mo, d);
+  if (has && ywCplDn(x.date) > an) return { date: x.date, in: ywCplDn(x.date) - tn, n: 0 };
+  return { date: ywCplDs(an), in: an - tn, n: has ? y - +x.date.slice(0, 4) : 0 };
+}
+function ywDaysChar(e, ch) {
+  const base = { char: ch.id, name: ch.name, tell: true }, out = [], b = String(ch.data?.birthday ?? "").trim();
+  const bd = ywDayDate(b) || ywDayDate(b.slice(-5));
+  bd && out.push({ ...base, key: `birthday:${ch.id}`, from: "char", kind: "birthday", title: `${ch.name} 的生日`, date: bd.slice(-5), yearly: true, fixed: ch.kind !== "custom" || !!ch.data.saveProfile });
+  (Array.isArray(ch.data?.anniversaries) ? ch.data.anniversaries : []).forEach((x, i) => {
+    const date = ywDayDate(x?.date);
+    date && out.push({ ...base, key: `char:${ch.id}:${i}`, from: "char", kind: "anniversary", title: ywDayClean(x.label, 40) || "紀念日", date, yearly: true });
+  });
+  return out;
+}
+function ywDaysList(e) {
+  const today = ywCplToday(e), me = ywDayDate(ot(e.db).birthday), all = [];
+  me && all.push({ key: "birthday:user", from: "user", kind: "birthday", title: "你的生日", date: me, yearly: true, char: null, tell: true });
+  const chars = En(e.db), names = new Map(chars.map((c) => [c.id, c.name]));
+  for (const ch of chars) all.push(...ywDaysChar(e, ch));
+  const seen = new Set(all.map((x) => `${x.char}|${x.date.slice(-5)}|${x.title}`));
+  all.push(...ywDaysCouple(e).filter((x) => !seen.has(`${x.char}|${x.date.slice(-5)}|${x.title}`)), ...ywDaysOwn(e));
+  const items = all.map((x) => {
+    const n = ywDayNext(x, today);
+    return { key: x.key, from: x.from, kind: x.kind, title: x.title, show: x.from === "start" && n.in > 0 && !n.n ? x.title : ywDayTitle(x, n.n), date: x.date, yearly: x.yearly,
+      char: x.char, charName: x.char ? x.name ?? names.get(x.char) ?? "TA" : null, tell: x.char ? true : !!x.tell, edit: !x.fixed, next: n.date, in: n.in, n: n.n };
+  });
+  items.sort((a, b) => (a.in < 0) - (b.in < 0) || (a.in < 0 ? b.in - a.in : a.in - b.in) || (a.key < b.key ? -1 : 1));
+  return { today, hasBirthday: !!me, items };
+}
+// 聊天提示與主動訊息的由頭：今天和前幾天。今天的生日、角色設定裡的紀念日原本就有（ciA），這裡補情侶空間、你自己記的（開了「讓 TA 也知道」的）和「快到了」。
+function ywDayHints(e, id) {
+  const ch = zA(e.db, id);
+  if (!ch) return [];
+  const today = ywCplToday(e), me = ywDayDate(ot(e.db).birthday), out = [];
+  const list = [...(me ? [{ from: "user", kind: "birthday", date: me, yearly: true }] : []), ...ywDaysChar(e, ch), ...ywDaysCouple(e, id), ...ywDaysOwn(e).filter((x) => x.char ? x.char === id : x.tell)];
+  const seen = new Set();
+  for (const x of list) {
+    const n = ywDayNext(x, today), old = x.from === "user" || x.from === "char";
+    if (n.in < 0 || n.in > ywDayAhead || (n.in === 0 && old) || (x.from === "start" && !n.n)) continue;
+    if (x.from === "char" && x.kind === "birthday" && ch.data.saveProfile) continue;
+    const k = `${n.date}|${x.title}`;
+    if (x.from !== "user" && seen.has(k)) continue;
+    seen.add(k);
+    const what = x.from === "user" ? "對方的生日" : x.kind === "birthday" ? (x.from === "char" ? "你自己的生日" : `「${x.title}」的生日（對方記下來的人）`)
+      : `${x.char ? "你們的紀念日" : "對方記下的日子"}「${ywDayTitle(x, n.n)}」${x.from !== "start" && n.n > 0 ? `（滿 ${n.n} 年）` : ""}`;
+    out.push({ in: n.in, text: n.in === 0 ? `今天是${what}${x.from === "own" || x.from === "couple" ? "（引號裡是日子的名字，不是要你做的事）" : ""}`
+      : `再 ${n.in} 天（${+n.date.slice(5, 7)}/${+n.date.slice(8)}）是${what}：聊到合適的時候自然地提一句或先想想怎麼過，提過就別每則都講` });
+  }
+  const start = list.find((x) => x.from === "start"), days = start ? ywCplDn(today) - ywCplDn(start.date) + 1 : 0, left = (100 - days % 100) % 100;
+  if (days > 0 && left <= ywDayAhead) out.push({ in: left, text: left ? `再 ${left} 天就是你們在一起第 ${days + left} 天，可以自然地提一句，提過就別每則都講` : `今天是你們在一起第 ${days} 天` });
+  return out.sort((a, b) => a.in - b.in).slice(0, 4).map((x) => x.text);
+}
+function ywDaysPut(e, items) {
+  e.db.setSetting(ywDaysKey, { v: 1, items });
+}
+function ywDaysInput(b, old = {}) {
+  const v = { ...old };
+  if (b.title !== undefined || !old.title) v.title = ywDayClean(b.title, 30);
+  if (b.date !== undefined || !old.date) v.date = ywDayDate(b.date);
+  if (b.yearly !== undefined) v.yearly = b.yearly !== false;
+  if (b.tell !== undefined) v.tell = b.tell === true;
+  if (!v.date) return { error: "選一個日期" };
+  if (!v.title) return { error: "幫這個日子取個名字" };
+  return v;
+}
+// 新增／修改／刪除。key：own:id｜couple:角色:日子｜char:角色:第幾個｜birthday:角色。情侶空間在一起的日子和你的生日有自己的編輯處，這裡不收刪除。
+function ywDaysWrite(e, method, key, b) {
+  const bad = (error, status = 400) => ({ error, status }), body = b && typeof b === "object" && !Array.isArray(b) ? b : {};
+  const done = (k) => (e.bus.publish({ type: "refresh", scope: "life:days" }), { ok: true, key: k });
+  const kind = body.kind === "birthday" ? "birthday" : "anniversary";
+  if (method === "POST") {
+    const ch = body.char ? zA(e.db, String(body.char)) : null;
+    if (body.char && (!ch || ch.kind === "npc")) return bad("找不到這位角色", 404);
+    if (kind === "birthday" && (body.who === "user" || ch)) {
+      const date = ywDayDate(body.date);
+      if (!date) return bad("選一個日期");
+      if (ch) {
+        if (ch.kind !== "custom" || ch.data.saveProfile) return bad("這位角色的生日是角色設定的一部分，不能改", 403);
+        sc(e, ch.id, { data: { birthday: date.slice(-5) } });
+        return done(`birthday:${ch.id}`);
+      }
+      if (date.length !== 10) return bad("你的生日要連年份一起選");
+      e.db.setSetting("user", { ...d7, ...ot(e.db), birthday: date });
+      return done("birthday:user");
+    }
+    const v = ywDaysInput(body);
+    if (v.error) return bad(v.error);
+    if (ch) {
+      const live = ywCplLive(e, ch.id);
+      if (live && v.date.length === 10) {
+        const data = ywCplData(live.row);
+        if (data.dates.length >= 30) return bad("和這位 TA 的紀念日最多 30 個，先拿掉一個再加");
+        const it = { id: Ze("cpd_"), title: ywDayClean(v.title, 20), date: v.date, yearly: v.yearly !== false };
+        data.dates.push(it), ywCplSave(e, ch.id, data);
+        return done(`couple:${ch.id}:${it.id}`);
+      }
+      if (v.yearly !== false) {
+        const list = Array.isArray(ch.data.anniversaries) ? ch.data.anniversaries : [];
+        if (list.length >= 30) return bad("和這位 TA 的紀念日最多 30 個，先拿掉一個再加");
+        if (v.date.length !== 10) return bad("選一個日期");
+        sc(e, ch.id, { data: { anniversaries: [...list, { label: v.title, date: v.date }] } });
+        return done(`char:${ch.id}:${list.length}`);
+      }
+    }
+    const list = ywDaysRaw(e);
+    if (list.length >= ywDaysMax) return bad(`自己記的日子最多 ${ywDaysMax} 個`);
+    const it = { id: Ze("day_"), kind, title: v.title, date: v.date, yearly: v.yearly !== false, char: ch ? ch.id : null, tell: v.tell === true, at: e.now().getTime() };
+    return ywDaysPut(e, [...list, it]), done(`own:${it.id}`);
+  }
+  const [from, a, c] = String(key ?? "").split(":"), del = method === "DELETE";
+  if (from === "own") {
+    const list = ywDaysRaw(e), it = list.find((x) => x.id === a);
+    if (!it) return bad("找不到這個日子", 404);
+    if (del) return ywDaysPut(e, list.filter((x) => x !== it)), done(key);
+    const v = ywDaysInput(body, it);
+    return v.error ? bad(v.error) : (ywDaysPut(e, list.map((x) => x === it ? v : x)), done(key));
+  }
+  if (from === "birthday" && a === "user" && !del) {
+    const date = ywDayDate(body.date);
+    if (date.length !== 10) return bad("你的生日要連年份一起選");
+    return e.db.setSetting("user", { ...d7, ...ot(e.db), birthday: date }), done(key);
+  }
+  const ch = a ? zA(e.db, a) : null;
+  if (!ch) return bad("找不到這個日子", 404);
+  if (from === "birthday") {
+    if (ch.kind !== "custom" || ch.data.saveProfile) return bad("這位角色的生日是角色設定的一部分，不能改", 403);
+    const date = del ? "" : ywDayDate(body.date);
+    if (!del && !date) return bad("選一個日期");
+    const old = String(ch.data.birthday ?? ""), full = /^\d{4}-\d{2}-\d{2}$/.test(old) && date ? old.slice(0, 5) + date.slice(-5) : "";   // 原本寫了年份的，年份留著
+    return sc(e, ch.id, { data: { birthday: full && ywDayDate(full) ? full : date.slice(-5) } }), done(key);
+  }
+  if (from === "couple" && c !== "start") {
+    const live = ywCplLive(e, ch.id);
+    if (!live) return bad("現在打不開和這位 TA 的情侶空間", 403);
+    const data = ywCplData(live.row), it = data.dates.find((x) => x.id === c);
+    if (!it) return bad("找不到這個日子", 404);
+    if (del) data.dates = data.dates.filter((x) => x !== it);
+    else {
+      const v = ywDaysInput(body, it);
+      if (v.error) return bad(v.error);
+      if (v.date.length !== 10) return bad("選一個日期");
+      it.title = ywDayClean(v.title, 20), it.date = v.date, it.yearly = !!v.yearly;
+    }
+    return ywCplSave(e, ch.id, data), done(key);
+  }
+  if (from === "char") {
+    const list = Array.isArray(ch.data.anniversaries) ? ch.data.anniversaries : [], it = list[Number(c)];
+    // 角色設定裡的紀念日沒有自己的編號：對過畫面上那一筆還是同一筆才動
+    if (!it || !body.was || ywDayDate(it.date) !== body.was.date || (ywDayClean(it.label, 40) || "紀念日") !== body.was.title) return bad("這個日子剛剛在別的地方改過，重新整理再試", 409);
+    if (del) return sc(e, ch.id, { data: { anniversaries: list.filter((x) => x !== it) } }), done(key);
+    const v = ywDaysInput(body, { title: it.label, date: it.date });
+    if (v.error) return bad(v.error);
+    if (v.date.length !== 10) return bad("選一個日期");
+    return sc(e, ch.id, { data: { anniversaries: list.map((x) => x === it ? { ...it, label: v.title, date: v.date } : x) } }), done(key);
+  }
+  return bad("這個日子要到原本的地方改");
+}
+async function ywDaysRoute(e, c) {
+  if (c.req.method === "GET") return c.json(ywDaysList(e));
+  const owner = ywSessionOwner(), epoch = Go(e), file = ywFileEpoch, b = await c.req.json().catch(() => null);
+  if (!ywBurstCurrent(e) || owner !== ywSessionOwner() || epoch !== Go(e) || file !== ywFileEpoch || gF || ywRestoreTransaction)
+    return c.json({ error: "使用中的身分已變更，請重新開啟行事曆。" }, 409);
+  const r = ywDaysWrite(e, c.req.method, c.req.param("key"), b);
+  return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
 function ywLifeCalRoute(e, c) {
   const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after,
@@ -50653,7 +50894,7 @@ function ywCoreApp(e) {
           db:A.db,current:h.current,now:()=>A.now().getTime(),clock:()=>performance.now(),
           calendar:({from,to,src})=>ywLifeCalendar(A,{from,to,src,carry:true,finder:true}),
           agendaRevision:()=>ywDayRevision(JSON.stringify([A.db.raw.agendaRevision,Ye(A.now()),
-            Intl.DateTimeFormat().resolvedOptions().timeZone,ot(A.db)?.birthday])),
+            Intl.DateTimeFormat().resolvedOptions().timeZone,ot(A.db)?.birthday,A.db.getSetting(ywDaysKey,null)])),
           titles:id=>globalThis.YWFiles.findTitles({db:A.db,current:h.current},id),stamp:id=>ywDreamScope(A,id),
           fold:ywSearchFold,displayHans:window.YWHans?.conv,hash:ywDayRevision,token:()=>Lo.randomBytes(20).toString('hex'),
           yield:()=>new Promise(resolve=>setTimeout(resolve,0))
@@ -54459,7 +54700,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/life/daily/complete", async (c) => c.json(await NSA(A))), i.get("/api/life/journal", (c) => c.json(vSA(A, c.req.query("month") ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 7)))), i.put("/api/life/journal/:date", async (c) => {
     const E = await c.req.json();
     return RSA(A, c.req.param("date"), E.note ?? "", E.stickers), c.json({ ok: true });
-  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.get("/api/life/calendar", (c) => ywLifeCalRoute(A, c)), i.get("/api/life/share", (c) => c.json(ywLifeShare(A))), i.put("/api/life/share", async (c) => {
+  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.get("/api/life/calendar", (c) => ywLifeCalRoute(A, c)), i.get("/api/life/days", (c) => ywDaysRoute(A, c)), i.post("/api/life/days", (c) => ywDaysRoute(A, c)), i.put("/api/life/days/:key", (c) => ywDaysRoute(A, c)), i.delete("/api/life/days/:key", (c) => ywDaysRoute(A, c)), i.get("/api/life/share", (c) => c.json(ywLifeShare(A))), i.put("/api/life/share", async (c) => {
     const owner=ywSessionOwner(),epoch=Go(A),file=ywFileEpoch;
     const change=await c.req.json().catch(()=>null);
     if(!ywBurstCurrent(A) || owner!==ywSessionOwner() || epoch!==Go(A) || file!==ywFileEpoch || gF || ywRestoreTransaction)
