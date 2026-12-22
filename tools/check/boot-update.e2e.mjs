@@ -10,14 +10,27 @@ let request,proceed,finish,docs=0,heads=0,abandoned=false
 const asked=new Promise(resolve=>request=resolve)
 const hold=new Promise(resolve=>proceed=resolve)
 const sent=new Promise(resolve=>finish=resolve)
+const engine=Promise.withResolvers(),retry=Promise.withResolvers(),stopped=Promise.withResolvers()
+let engineHeld=false
 const {browser,page,base,srv}=await localBrowser({width:390,height:844},[],{
   mobileTouch:true,
   async serve(req,res,path){
+    if(path==='yw-sqlite.wasm'&&mode==='engine'&&docs<2){
+      engineHeld=true
+      await engine.promise
+    }
     if(path!=='index.html')return
     const headers={'content-type':'text/html; charset=utf-8','cache-control':'no-store'}
     if(req.method==='HEAD'){
       ++heads
-      res.on('close',()=>{if(!res.writableEnded)abandoned=true})
+      if(heads===2)retry.resolve()
+      const number=heads
+      res.on('close',()=>{
+        if(!res.writableEnded){
+          abandoned=true
+          if(number===2)stopped.resolve()
+        }
+      })
       request()
       await hold
       if(!res.destroyed)res.writeHead(200,{...headers,'last-modified':later}).end()
@@ -71,6 +84,16 @@ try{
   })
   const ready=()=>page.waitForFunction(()=>window.__yuwenLocal?.ok&&window.WarmthOS?.homeReady&&WarmthOS.visible,null,{timeout:45000})
   await page.goto(base+'/index.html?fixture=update',{waitUntil:'domcontentloaded'})
+  if(mode==='engine'){
+    // Real SQLite bytes are held until the startup window has elapsed.
+    // Nothing may probe for a release or replace a partially opened save.
+    await page.waitForFunction(()=>window.WarmthOS&&document.getElementById('boot')?.dataset.startupStage==='engine')
+    await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,2000)))
+    assert.equal(engineHeld,true)
+    assert.equal(heads,0,'no update request while the local engine is still starting')
+    assert.equal(docs,1)
+    engine.resolve()
+  }
   let guard
   const initial=await Promise.race([idlePage,new Promise((_,reject)=>{guard=setTimeout(()=>reject(Error('Home did not appear')),45000)})])
   clearTimeout(guard)
@@ -81,7 +104,20 @@ try{
   const outcome=()=>page.waitForFunction(value=>window.didBoot!==value||
     [...document.querySelectorAll('button[role=status]')].some(b=>b.innerText.includes('餘溫更新了')),initial)
   let field,draft
-  if(mode==='write'){
+  const slow=['slow','slowleave','twice'].includes(mode)
+  if(slow){
+    await Promise.race([retry.promise,new Promise((_,reject)=>{watchdog=setTimeout(()=>reject(Error('No bounded retry')),16500)})])
+    clearTimeout(watchdog)
+    assert.equal(heads,2)
+    if(mode==='slowleave')await page.evaluate(()=>document.dispatchEvent(new Event('yw:owner-leaving')))
+    if(mode==='twice'){
+      await Promise.race([stopped.promise,new Promise((_,reject)=>{watchdog=setTimeout(()=>reject(Error('Retry never stopped')),15000)})])
+      clearTimeout(watchdog)
+      // Let a third, unintended retry reach the server before checking.
+      await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,1800)))
+      assert.equal(heads,2)
+    }
+  }else if(mode==='write'){
     await page.evaluate(()=>WarmthOS.nav('Workspace.html',{}))
     field=page.frameLocator('.wos-win.top.ready iframe[src*="Workspace.html"]').locator('#ws-s')
     draft='未寫完的隨手記'
@@ -95,7 +131,7 @@ try{
   }else if(mode==='reconnect'){
     await page.context().setOffline(true)
     await page.waitForFunction(()=>navigator.onLine===false)
-  }else if(mode==='home'){
+  }else if(mode==='home'||mode==='engine'){
     await page.keyboard.press('Tab')
   }else if(mode==='leave'){
     await page.evaluate(()=>document.dispatchEvent(new Event('yw:owner-leaving')))
@@ -106,9 +142,9 @@ try{
     assert.equal(docs,1)
     await page.context().setOffline(false)
   }
-  if(mode==='leave'){
+  if(mode==='leave'||mode==='slowleave'||mode==='twice'){
     // A HEAD may have already finished at the network boundary. Neither
-    // outcome should initiate another navigation after an owner handoff.
+    // outcome should navigate after an owner handoff or the final timeout.
     await page.waitForFunction(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))))
     assert.equal(await banner.count(),0)
     assert.equal(await page.evaluate(()=>window.didBoot),initial)
@@ -127,7 +163,7 @@ try{
       assert.equal(docs,1)
       assert.equal(await page.evaluate(()=>window.didBoot),initial)
       if(field)assert.equal(await field.inputValue(),draft)
-      if(mode==='reconnect')assert.equal(heads,2)
+      if(mode==='reconnect'||mode==='slow')assert.equal(heads,2)
       await banner.waitFor()
       await banner.click()
       await page.waitForFunction(value=>window.didBoot!==value,initial)
@@ -146,6 +182,7 @@ try{
   throw e
 }finally{
   clearTimeout(watchdog)
+  engine.resolve()
   proceed()
   await browser.close()
   srv.close()

@@ -4490,7 +4490,7 @@
     const mine = new Date(document.lastModified).getTime();
     if (!Number.isFinite(mine) || !/^https?:$/.test(location.protocol)) return;
     let hiddenAt = 0, bar = null, pending = null, left = false, closed = false;
-    let touched = false, deferred = false;
+    let touched = false, deferred = false, armed = false, scheduled = null;
     const interaction = ["pointerdown", "keydown", "input", "touchstart", "compositionstart"];
     function stopListening() {
       for (const event of interaction) document.removeEventListener(event, markInteraction, true);
@@ -4533,12 +4533,21 @@
       bar.addEventListener("click", () => location.reload());
       document.body.appendChild(bar);
     }
-    async function check(atStart) {
+    async function check(atStart, canRetry = true) {
       if (pending || bar || closed || left) return;
-      if (!available()) { deferred = true; return; }
+      if (!armed || !available()) { deferred = true; return; }
+      clearTimeout(scheduled);
+      scheduled = null;
       deferred = false;
       const job = pending = new AbortController();
-      const timer = setTimeout(() => { if (pending === job) stopCheck(); }, 8000);
+      const timer = setTimeout(() => {
+        if (pending !== job) return;
+        stopCheck();
+        // A slow startup must never cause an automatic replacement later.
+        // Only retry an actual timeout, once, while still on this page.
+        if (canRetry && available()) scheduled = setTimeout(() => check(false, false), 1000);
+        else stopListening();
+      }, 8000);
       const t = await newest(job.signal);
       clearTimeout(timer);
       if (pending !== job) return;
@@ -4554,16 +4563,30 @@
       }
       showBar();
     }
-    let first = setTimeout(() => { first = null; check(true); }, 1500);
+    function stopWaiting() {
+      window.removeEventListener("warmth:startup-ready", arm);
+      document.removeEventListener("wos:home-ready", arm);
+    }
+    // Home and the local store can finish in either order. Do not start
+    // the network deadline while the app is still opening or recovering.
+    function arm() {
+      if (armed || closed || !window.__yuwenLocal || !window.WarmthOS?.homeReady ||
+          document.getElementById("boot")) return;
+      armed = true;
+      stopWaiting();
+      if (deferred) check(false);
+      else scheduled = setTimeout(() => check(true), 1500);
+    }
     function pause() {
-      if (pending || first != null) deferred = true;
-      clearTimeout(first);
-      first = null;
+      if (!armed || pending || scheduled != null) deferred = true;
+      clearTimeout(scheduled);
+      scheduled = null;
       markInteraction();
       stopCheck();
     }
     function end() {
       closed = true;
+      stopWaiting();
       pause();
       bar?.remove();
     }
@@ -4579,6 +4602,9 @@
     window.addEventListener("pageshow", (e) => { if (e.persisted) { left = false; check(false); } });
     window.addEventListener("offline", pause);
     window.addEventListener("online", () => { if (deferred) check(false); });
+    window.addEventListener("warmth:startup-ready", arm);
+    document.addEventListener("wos:home-ready", arm);
+    arm();
   })();
 
   // ---------- 沒網路也打得開：頁面載好、閒下來之後，請 service worker 把外殼（主畫面、聊天要的檔案）整批存一份 ----------

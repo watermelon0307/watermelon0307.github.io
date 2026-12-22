@@ -64574,6 +64574,7 @@ async function hKA() {
     BKA();
   } finally { clearTimeout(ywStuck); }
   document.getElementById("boot")?.remove();
+  window.dispatchEvent(new Event("warmth:startup-ready"));
   if (A) QKA(), setTimeout(() => ywBackupBoot(), 1500), setInterval(() => ywBackupBoot(), 36e5);
   else if (ywWhy === "timeout" || ywWhy === "interrupted") {
     const why = ywWhy === "timeout" ? "存檔讀取逾時" : "存檔讀取中斷";
