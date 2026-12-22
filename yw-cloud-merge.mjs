@@ -111,6 +111,54 @@ function list(db,hash,local) {
   const linked=new Set(links.map(r=>r.target));
   return {docs,tasks,names,taken,seen,skipped,dirs,chains,parents,held,linked};
 }
+// A historical preview is limited to the same live user items on all three
+// sides. A later schema can add privacy flags, so do not infer visibility
+// from an older subset of the columns. A primary key precludes duplicate IDs.
+const columns={
+  os_documents:new Set(['id','parent','kind','title','title_key','rev','updated','removed','size','body']),
+  todos:new Set(['id','title','note','due_at','done_at','created_by','created_at'])
+};
+function historySchema(db) {
+  for(const table of Object.keys(columns))if(has(db,table)){
+    const fields=db.all('PRAGMA table_xinfo('+table+')');
+    check(fields.length===columns[table].size&&fields.every(r=>
+      columns[table].has(r.name)&&r.pk===(r.name==='id'?1:0)),'SAVE_OLD');
+  }
+}
+
+// Only these sets survive closing the latest, read-only database. No old
+// or new chat, document body or task note is needed to compute eligibility.
+export function historyScope(db) {
+  historySchema(db);
+  const files=new Set(),folders=new Set(),tasks=new Map();
+  if(has(db,'os_documents')){
+    bound(db,'os_documents',['id','parent','kind','title','removed'],'');
+    const rows=db.all(`SELECT id,parent,kind,title FROM os_documents
+      WHERE removed IS NULL AND kind IN ('text','folder') LIMIT 2001`);
+    const live=new Map(rows.map(r=>[r.id,r]));
+    check(live.size===rows.length&&rows.length<=2000,'SAVE_MERGE_LIMIT');
+    const valid=r=>r&&typeof r.id==='string'&&textId.test(r.id)&&filename(r.title);
+    for(const item of rows){
+      if(!valid(item))continue;
+      let r=item,depth=Number(item.kind==='folder');
+      while(r.parent!==''){
+        r=live.get(r.parent);
+        if(!valid(r)||r.kind!=='folder'||++depth>12){r=null;break;}
+      }
+      if(r)(item.kind==='folder'?folders:files).add(item.id);
+    }
+  }
+  if(has(db,'todos')){
+    bound(db,'todos',['id','created_at']," WHERE created_by='user'");
+    for(const t of db.all("SELECT id,created_at FROM todos WHERE created_by='user' LIMIT 5001")){
+      if(typeof t.id!=='string'||!taskId.test(t.id)||t.id.startsWith('td_note_')||
+          !t.created_at||!validTime(t.created_at))continue;
+      tasks.set(t.id,t.created_at);
+    }
+  }
+  return {files,folders,tasks};
+}
+
 function label(title,suffix,max) {
   const characters=Array.from(title);
   while(characters.length && characters.join('').length+suffix.length>max)characters.pop();
@@ -131,7 +179,7 @@ function namePool(keys,max,rev) {
     return next;
   };
 }
-function plan(local,other,rev,hash,tree) {
+function plan(local,other,rev,hash,tree,history) {
   const entries=[];
   const titles=new Map(Array.from(local.tasks.values(),r=>[folded(r.title),r]));
   const copied=new Set(),folders=new Map();
@@ -174,7 +222,10 @@ function plan(local,other,rev,hash,tree) {
     // A second copy gets a new identity but keeps the event duration and
     // the private prefix used by role tools and auto-subscription feeds.
     const meeting=src.kind==='task' && /^td_note_meet_(15|30|45|60|90|120|150|180)_/.exec(src.id);
-    const prefix=meeting?meeting[0]+'merge_':src.id.startsWith('td_note_')?'td_note_merge_':'td_merge_';
+    // A historical draft may contain text removed before sharing was
+    // enabled. Even opting into a date cannot grant readers new access.
+    const prefix=history?'td_note_restore_':meeting?meeting[0]+'merge_':
+      src.id.startsWith('td_note_')?'td_note_merge_':'td_merge_';
     const issued=(src.kind==='text'?'merge_':prefix)+src.stamp.slice(0,40);
     const id=local.taken.has(src.id)||copied.has(src.id)?issued:src.id;
     if(local.taken.has(id)||copied.has(id)){skipped++;return;}
@@ -188,6 +239,10 @@ function plan(local,other,rev,hash,tree) {
   }
   for(const src of other.docs.values()){
     const chain=other.chains.get(src.id);
+    if(history&&(!local.docs.has(src.id)||!history.files.has(src.id)||
+        !chain.every(id=>local.dirs.has(id)&&history.folders.has(id)))){
+      skipped++;continue;
+    }
     if(!visible(chain)||local.taken.has(src.id)&&!local.docs.has(src.id)){skipped++;continue;}
     const match=local.docs.get(src.id)||(!(tree&&chain.length)&&local.docs.get(local.names.get(folded(src.title))));
     if(local.seen.has(src.stamp)||match?.text===src.text&&match.title===src.title){same++;continue;}
@@ -206,6 +261,10 @@ function plan(local,other,rev,hash,tree) {
       conflict:path.some(d=>d.renamed),branch:path});
   }
   for(const src of other.tasks.values()){
+    if(history&&(src.id.startsWith('td_note_')||local.tasks.get(src.id)?.created!==src.created||
+        history.tasks.get(src.id)!==src.created)){
+      skipped++;continue;
+    }
     const match=local.tasks.get(src.id)||titles.get(folded(src.title));
     if(local.taken.has(src.id)&&!local.tasks.has(src.id)){skipped++;continue;}
     if(local.seen.has(src.stamp)||match?.title===src.title && match.text===src.text && match.due===src.due && match.done===src.done){same++;continue;}
@@ -230,22 +289,33 @@ function present({entries,same,skipped}) {
     branch:r.branch.map(({id,parent,title})=>({id,parent,title}))})),same,skipped};
 }
 
-export function compare(host,remote,rev) {
+export function compare(host,remote,rev,history=null) {
   const {db,hash}=host;
   check(Number.isSafeInteger(rev)&&rev>0);
   check(host.current(),'SAVE_STALE');
+  if(history){historySchema(remote);historySchema(db);}
   const other=list(remote,hash,false);
   const local=list(db,hash,true);
-  const flat=plan(local,other,rev,hash,false);
-  const nested=other.dirs.size?plan(local,other,rev,hash,true):null;
+  const flat=plan(local,other,rev,hash,false,history);
+  const nested=!history&&other.dirs.size?plan(local,other,rev,hash,true):null;
   const sig=signature(flat,hash);
   const treeSig=nested?.entries.some(r=>r.branch.length)?signature(nested,hash):null;
   let used=false;
-  function apply(stamps,tree=false) {
+  function recheck(tree) {
+    if(history)historySchema(db);
+    const fresh=plan(list(db,hash,true),other,rev,hash,tree,history);
+    check(signature(fresh,hash)===(tree?treeSig:sig),'SAVE_STALE');
+    return fresh;
+  }
+  function current() {
+    if(used||!host.current())return false;
+    try {recheck(false);return true;} catch {return false;}
+  }
+  function apply(stamps,tree=false,dates=false) {
     check(!used&&host.current()&&(tree===false||tree===true&&treeSig),'SAVE_STALE');
     check(Array.isArray(stamps)&&stamps.length>0&&stamps.length<=50&&new Set(stamps).size===stamps.length,'SAVE_MERGE_LIMIT');
-    const fresh=plan(list(db,hash,true),other,rev,hash,tree);
-    check(signature(fresh,hash)===(tree?treeSig:sig),'SAVE_STALE');
+    check(dates===false||history&&dates===true,'SAVE_STALE');
+    const fresh=recheck(tree);
     const wanted=new Set(stamps);
     const picked=fresh.entries.filter(r=>wanted.has(r.stamp));
     check(picked.length===stamps.length,'SAVE_STALE');
@@ -275,7 +345,7 @@ export function compare(host,remote,rev) {
           files++;
         }else if(r.kind==='task'){
           db.run("INSERT INTO todos(id,title,note,due_at,done_at,created_by,created_at) VALUES(?,?,?,?,?,'user',?)",
-            id,title,r.text,r.due,r.done,r.created);
+            id,title,r.text,history&&!dates?null:r.due,r.done,r.created);
           tasks++;
         }
       }
@@ -286,5 +356,5 @@ export function compare(host,remote,rev) {
     try{host.changed?.(result);}catch{/* refresh on next load */}
     return result;
   }
-  return {...present(flat),tree:treeSig?present(nested):null,apply};
+  return {...present(flat),tree:treeSig?present(nested):null,apply,...(history?{current}:{})};
 }

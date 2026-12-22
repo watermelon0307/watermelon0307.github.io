@@ -64229,7 +64229,32 @@ function ywMergeAccess() {
   const current=()=>owner===ywSessionOwner() && epoch===Go(e) && file===ywFileEpoch &&
     !gF && !ywRestoreTransaction && ywBurstCurrent(e);
   const now=()=>e.now().getTime();
-  return {key:db.raw.key,current,async open(bytes,rev) {
+  function readOnly(bytes,inspect) {
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    let copy;
+    try {
+      copy=new _y.Database(bytes);
+      copy.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON');
+      if(copy.exec('PRAGMA quick_check(1)')[0]?.values?.[0]?.[0]!=='ok')throw new Error('invalid db');
+      return inspect({all(query) {
+        const result=copy.exec(query)[0];
+        return result?result.values.map(r=>Object.fromEntries(result.columns.map((k,i)=>[k,r[i]]))):[];
+      }});
+    } catch(error) {
+      if(error?.code)throw error;
+      throw Object.assign(new Error('invalid save'),{code:'SAVE_CORRUPT'});
+    } finally { copy?.close(); }
+  }
+  async function fromHistory(head,earlier,rev) {
+    const {historyScope}=await import('./yw-cloud-merge.mjs');
+    if(typeof historyScope!=='function')throw Object.assign(new Error('update required'),{code:'SAVE_OLD'});
+    // Inspect just one portable SQLite database at a time. Only IDs and
+    // creation stamps from the latest save are kept for the next read.
+    const scope=readOnly(await head(),historyScope);
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    return open(await earlier(),rev,scope);
+  }
+  async function open(bytes,rev,scope) {
     const {compare}=await import('./yw-cloud-merge.mjs');
     if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
     let library;
@@ -64247,21 +64272,16 @@ function ywMergeAccess() {
         if(result.files||result.folders)e.bus.publish({type:'refresh',scope:'files:change'});
       }
     };
-    let copy;
-    try {
-      copy=new _y.Database(bytes);
-      copy.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON');
-      if(copy.exec('PRAGMA quick_check(1)')[0]?.values?.[0]?.[0]!=='ok')throw new Error('invalid db');
-      const remote={all(query) {
-        const result=copy.exec(query)[0];
-        return result?result.values.map(r=>Object.fromEntries(result.columns.map((k,i)=>[k,r[i]]))):[];
-      }};
-      return compare(host,remote,rev);
-    } catch(error) {
-      if(error?.code)throw error;
-      throw Object.assign(new Error('invalid save'),{code:'SAVE_CORRUPT'});
-    } finally { copy?.close(); }
-  }};
+    return readOnly(bytes,remote=>compare(host,remote,rev,scope));
+  }
+  // Subscribe only while an older version is on screen. No document data
+  // leaves the owner and a file put in Trash disappears before the next tap.
+  function watchHistory(changed) {
+    return e.bus.subscribe(event=>{
+      if(event.type==='refresh' && ['todos','core:privacy','files:change'].includes(event.scope))changed();
+    });
+  }
+  return {key:db.raw.key,current,open,fromHistory,watchHistory};
 }
 function uKA() {
   window.__yuwenLocal = { mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
