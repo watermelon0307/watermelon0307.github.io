@@ -38,5 +38,22 @@
 #universe ol {margin-bottom:0;padding-inline-start:22px}
 #universe time {font-variant-numeric:tabular-nums}
 #universe nav {justify-content:center}
+#universe .core-memory {
+  width:min(420px,calc(100vw - 26px)); max-width:none;
+  max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px);
+  border:1px solid var(--wk-line,#dfe2ea); border-radius:21px; margin:auto; padding:20px;
+  background:var(--wk-surface-solid,var(--paper)); color:var(--ink);
+  overflow:auto; overscroll-behavior:contain; box-shadow:var(--wk-float-shadow);
+}
+#universe .core-memory::backdrop {background:rgba(24,30,49,.45)}
+#universe .core-memory p {margin-top:8px}
+#universe .core-memory p[role=status] {color:var(--ink);font-size:15px}
+#universe .core-memory blockquote {
+  white-space:pre-wrap; font:500 17px/1.55 var(--wk-sans,system-ui); margin:15px 0;
+  padding-inline-start:13px; border-inline-start:3px solid var(--accent);
+}
+#universe .core-memory .actions {margin-top:18px;gap:8px}
+#universe .core-memory button {flex:1 0 auto;max-width:100%;min-height:max(44px,calc(44px / var(--wos-s,1)))}
+#universe .core-memory [data-cmd=memoryEdit] {background:var(--wk-btn,#425580);color:var(--wk-btn-ink,#fff)}
 @media (max-width:350px) {#universe :is(main,header){padding-inline:10px}}
 @media (prefers-color-scheme:dark){#universe{--paper:var(--wk-panel,#262a3b);--ink:var(--wk-ink,#f3f2ff);--hint:var(--wk-ink-2,#c1c3d9);--accent:var(--wk-acc,#c7c1ff);background:var(--wk-bg,#171823)}}

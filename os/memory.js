@@ -147,15 +147,21 @@
   }
 
   // ---------- 載入 ----------
+  function readCharacters(signal) {
+    return api('/api/characters',{signal}).then(function (r) {
+      var list = r?.characters || r;
+      if (!Array.isArray(list)) throw new Error('角色清單格式錯誤');
+      return list.filter(function (c) { return c && c.id && c.kind !== 'npc'; });
+    });
+  }
   function loadChars() {
     var owner = W.draftOwner();
     S.error = '';
-    return api('/api/characters').then(function (r) {
-      if (S.revoked || owner !== W.draftOwner()) return;
-      var list = r?.characters || r;
-      if (!Array.isArray(list)) throw new Error('角色清單格式錯誤');
-      S.chars = list.filter(function (c) { return c && c.id && c.kind !== 'npc'; });
-    }).catch(function () { S.chars = []; S.error = '無法取得角色清單'; });
+    return readCharacters().then(function (list) {
+      if (!S.revoked && owner === W.draftOwner()) S.chars = list;
+    }).catch(function () {
+      if (!S.revoked && owner === W.draftOwner()) { S.chars = []; S.error = '無法取得角色清單'; }
+    });
   }
   function pickInitial() {
     var want = null;
@@ -165,20 +171,23 @@
     return c;
   }
   var loadSequence = 0, refreshTimer, refreshPending = false;
-  function load(cid) {
+  function readBundle(cid,signal) {
+    var id = encodeURIComponent(cid);
+    return Promise.all([
+      api('/api/characters/' + id + '/memories?all=1',{signal}).catch(function () { return null; }),
+      api('/api/facts?characterId=' + id,{signal}).catch(function () { return []; }),
+      api('/api/characters/' + id + '/relationship',{signal}).catch(function () { return null; }),
+      api('/api/characters/' + id + '/album',{signal}).catch(function () { return null; }),
+      api('/api/conversations',{signal}).catch(function () { return null; }),
+      api('/api/providers',{signal}).catch(function () { return null; })
+    ]);
+  }
+  function load(cid,prepared) {
     var sequence = ++loadSequence, owner = W.draftOwner();
     if (!cid || owner !== S.owner) return Promise.resolve(false);
     clearTimeout(refreshTimer); refreshPending = false;
     S.loading = true; S.error = '';
-    var id = encodeURIComponent(cid);
-    return Promise.all([
-      api('/api/characters/' + id + '/memories?all=1').catch(function () { return null; }),
-      api('/api/facts?characterId=' + id).catch(function () { return []; }),
-      api('/api/characters/' + id + '/relationship').catch(function () { return null; }),
-      api('/api/characters/' + id + '/album').catch(function () { return null; }),
-      api('/api/conversations').catch(function () { return null; }),
-      api('/api/providers').catch(function () { return null; })
-    ]).then(function (r) {
+    return (prepared ? Promise.resolve(prepared) : readBundle(cid)).then(function (r) {
       if (S.revoked || sequence !== loadSequence || cid !== S.cid || owner !== W.draftOwner()) return false;
       var mem = r[0];
       if (!Array.isArray(mem?.memories)) {
@@ -260,7 +269,7 @@
     var img = event.target;
     if (img.matches?.('.mm-face img[src], #mav[src]') && !img.naturalWidth) img.removeAttribute('src');
   },true);
-  function setChar(c, dir) {
+  function setChar(c, dir, prepared) {
     if (!c) return;
     if (S.cid !== c.id) {
       window.MM?.cancelObservations?.();
@@ -273,16 +282,16 @@
       S.owner = W.draftOwner();
     }
     S.cid = c.id; S.ch = c;
-    try { sessionStorage.setItem('warmth.memory.char', c.id); } catch (e) { /* 略過 */ }
+    if (!prepared) try { sessionStorage.setItem('warmth.memory.char', c.id); } catch (e) { /* 略過 */ }
     document.getElementById('mname').textContent = c.name + ' 的記憶館';
     var av = document.getElementById('mav');
     av.parentElement.dataset.initial=initial(c);
     av.alt='';
     if (c.avatar) av.src=c.avatar;
     else av.removeAttribute('src');
-    var op = load(c.id);
+    var op = load(c.id, prepared);
     if (!view.firstChild) render();
-    return op.then(function (ready) { if (!ready) return; render(true, dir); if (!S.error && window.WarmthState) window.WarmthState.capture(c.id, '打開記憶館').catch(function () {}); });
+    return op.then(function (ready) { if (!ready) return; render(true, dir); if (!prepared && !S.error && window.WarmthState) window.WarmthState.capture(c.id, '打開記憶館').catch(function () {}); });
   }
   function step(d) {
     if (S.chars.length < 2) return;
@@ -1683,8 +1692,110 @@
     return setChar(c);
     });
   }
-  start();
+  // A receipt opens the normal version-checked editor. Receiving it never
+  // falls back to the first character or closes an unfinished form.
+  var receiptJob=null, receiptVisible=false, started=false;
+  var receiptText=function(k){return window.WarmthI18n.t('core.'+k);};
+  function stopReceipt() {
+    if (!receiptJob) return;
+    receiptJob.abort();
+    receiptJob=null;
+    view.removeAttribute('aria-busy');
+  }
+  function receiptNotice(key) {
+    if (S.revoked || !receiptVisible) return;
+    var msg=receiptText(key);
+    if (S.cid || !sheetWrap.hidden) return toast(msg);
+    S.loading=false;
+    view.innerHTML='<div class="mm-empty" role="status" style="margin-top:150px">'+esc(msg)+
+      '<div><button class="mm-btn" data-m="back">'+esc(receiptText('back'))+'</button></div></div>';
+  }
+  async function openCorrection(token) {
+    var route='/api/core/sources/memory', owner=W.draftOwner();
+    var blocked=function(){return !sheetWrap.hidden || !!sheetCtx.pending ||
+      !!view.querySelector('#mq')?.value || !!view.querySelector('textarea,[contenteditable=true],input:not(#mq):not([type=hidden]):not([type=checkbox]):not([type=range])');};
+    var release=function(key){if(key && owner===W.draftOwner())api(route,{body:{op:'discard',token:key}}).catch(()=>{});};
+    if (!token || !owner) return receiptNotice('memoryGone');
+    if (blocked()) { release(token); return receiptNotice('memoryInUse'); }
+    var job=receiptJob=new AbortController(), savedSequence=loadSequence;
+    var live=function(){return job===receiptJob && !job.signal.aborted && receiptVisible && !document.hidden &&
+      !S.revoked && owner===W.draftOwner() && W.isCurrentProfile();};
+    var call=function(op,key){return api(route,{body:{op,token:key},signal:job.signal});};
+    var timer=setTimeout(function(){
+      if (live()) {stopReceipt();receiptNotice('error');}
+    },15000);
+    view.setAttribute('aria-busy','true');
+    if (!S.cid) view.innerHTML='<div class="mm-empty" role="status" style="margin-top:150px">'+esc(receiptText('memoryChecking'))+'</div>';
+    var pass;
+    try {
+      var found=await call('take',token);
+      pass=found.token;
+      if (!live()) return;
+      // Stage a normal Memory load without selecting a character, recording
+      // a visit, applying expiry or replacing a draft until final validation.
+      var chars=await readCharacters(job.signal);
+      if (!live()) return;
+      if (savedSequence!==loadSequence || blocked()) return receiptNotice('memoryInUse');
+      var actor=chars.find(c=>c.id===found.actor);
+      if (!actor || !pass) return receiptNotice('memoryGone');
+      var prepared=await readBundle(actor.id,job.signal);
+      if (!live()) return;
+      if (!Array.isArray(prepared[0]?.memories)) return receiptNotice('error');
+      if (savedSequence!==loadSequence || blocked()) return receiptNotice('memoryInUse');
+      var exact=await call('resolve',pass);
+      pass=null;
+      if (!live()) return;
+      if (savedSequence!==loadSequence || blocked()) return receiptNotice('memoryInUse');
+      var m=prepared[0].memories.find(item=>item.id===exact.id);
+      var mt=ls('warmth.mem.meta.'+actor.id)||{}, expiry=mt.exp?.[exact.id];
+      if (!m || m.characterId!==actor.id || exact.actor!==actor.id || m.supersededBy || m.retracted ||
+        m.state==='待你同意' || mt.locks?.[m.id] || expiry>0 && expiry<=Date.now() ||
+        ['content','state','kind','importance','createdAt'].some(k=>m[k]!==exact[k]))return receiptNotice('memoryGone');
+      S.chars=chars;
+      var loading=setChar(actor,0,prepared);
+      savedSequence=loadSequence;
+      await loading;
+      if (!live() || S.cid!==actor.id || savedSequence!==loadSequence) return;
+      if (blocked()) return receiptNotice('memoryInUse');
+      if (byId(m.id)!==m || m.retracted || locked(m)) return receiptNotice('memoryGone');
+      openEdit(m);
+    } catch(e) {
+      if (live()) receiptNotice([404,409].includes(e?.status)?'memoryGone':'error');
+    } finally {
+      clearTimeout(timer);
+      release(pass);
+      if(job===receiptJob)stopReceipt();
+    }
+  }
+  function interruptReceipt() {
+    if (!receiptJob) return;
+    stopReceipt();
+    receiptNotice('memoryGone');
+  }
+  window.addEventListener('storage',function(ev) {
+    if(!ev.key || ev.key.includes('warmth.mem.meta.'))interruptReceipt();
+  });
+  function activateReceipt(show) {
+    receiptVisible=show;
+    if(!show){stopReceipt();return;}
+    if(S.revoked)return;
+    const token=W.memoryIntent?.take()??null;
+    if(token!==null){
+      started=true;
+      stopReceipt();
+      openCorrection(token);
+    }else if(!started){
+      started=true;
+      start();
+    }else if(!S.cid && S.loading && !receiptJob){
+      receiptNotice('memoryGone');
+    }
+  }
+  if (W.onVisibility) W.onVisibility(activateReceipt);
+  else activateReceipt(true);
+  window.addEventListener('pagehide',stopReceipt);
   function revoke() {
+    stopReceipt();
     if (S.revoked) return;
     S.revoked = true;
     window.MM?.cancelObservations?.(true);
@@ -1703,7 +1814,10 @@
   }
   W.onOwnerChange?.(revoke);
   if (W.on) W.on(function (ev) {
-    if (!ev || !S.cid) return;
+    if (!ev) return;
+    if (ev.type==='memory_change' || ev.type==='refresh' &&
+        /^(?:core:privacy|character|memories|privacy|pause|all$)/.test(ev.scope||'')) interruptReceipt();
+    if (!S.cid) return;
     if ((ev.type === 'refresh' && (!ev.scope || ev.scope === 'memories' || ev.scope === 'characters')) ||
         (ev.type === 'memory_change' && ev.characterId === S.cid) ||
         (ev.type === 'message' && ev.message?.sender === S.cid)) {
