@@ -889,7 +889,8 @@
             '<div class="xm-sec">思路<em>回覆上方折起來的「TA 心裡怎麼想、想起了什麼」</em></div>' + chips('think', [['on', '顯示'], ['off', '不要']], draft.think) +
             (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +
             '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
-            '<div class="xm-sec">這條對話的記憶<em>' + (draft.quiet === 'iso' ? 'TA 想不起別處的事，這裡聊的也不會帶出去' : draft.quiet === 'on' ? 'TA 記得以前的事，接下來聊的不會留下來' : 'TA 記得你們的事，這裡聊的也會記住') + '</em></div>' + chips('quiet', [['off', '會記住'], ['on', '只看不記'], ['iso', '完全隔離']], draft.quiet) +
+            '<div class="xm-sec">這條對話的記憶<em>' + (draft.quiet === 'iso' ? 'TA 想不起別處的事，這裡聊的也不會帶出去。你說「記住這件事」會先出一張卡問你' : draft.quiet === 'on' ? 'TA 記得以前的事，接下來聊的不會留下來。你說「記住這件事」會先出一張卡問你' : 'TA 記得你們的事，這裡聊的也會記住') + '</em></div>' + chips('quiet', [['off', '會記住'], ['on', '只看不記'], ['iso', '完全隔離']], draft.quiet) +
+            '<div class="xm-row"><button type="button" class="xm-btn" data-xm="memfile">記憶檔案</button><button type="button" class="xm-btn" data-xm="memsum">整理過去的聊天</button></div>' +
             '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「設定 → 陪伴與聊天」。</em></div>' +
             chips('voiceMessages', [['inherit','跟隨總開關'], ['off','禁止']], draft.voiceMessages) +
             (inst.__voiceKeep ? '<div class="xm-sec">你傳的語音<em>' + (draft.vkeep === 'on' ? '錄音留在這台裝置，點一下就能重聽。給 TA 的還是文字' : '送出後只留文字，不存錄音') + '。所有聊天共用這個設定</em></div>' + chips('vkeep', [['on', '保留原聲'], ['off', '只留文字']], draft.vkeep) : '') +
@@ -922,6 +923,7 @@
         onAction = function (k, b) {
           if (k === 'set' && b.getAttribute('data-k') === 'pro' && b.getAttribute('data-v') === 'more' && proLocked() && draft.pro !== 'more') { flash('「常常」（每天超過 4 次）是會員功能，開通會員（晨曦以上）就能用'); return; }
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); mountName(sheet); return; }
+          if (k === 'memfile' || k === 'memsum') { closeSheet(); W.go('MemFile.html#' + (k === 'memsum' ? 'sum&' : '') + 'c=' + encodeURIComponent(ch.id)); return; }
           if (k === 'vskin') { closeSheet(); inst.__voiceSkin(who); return; }
           if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }

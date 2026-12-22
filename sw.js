@@ -183,6 +183,7 @@ const TRPG_BUNDLE = ["os/TrpgClub.html", "os/trpg.css", "os/trpg.js", "os/trpg-m
   "os/trpg-rules.js", "os/trpg-gm.js", "os/trpg-scenes.js"];
 // Only migrate the weekly editor for people who opened TA's schedule.
 const SCHEDULE_BUNDLE = ["os/Schedule.html", "os/schedule.css?v=20261221impact", "os/schedule.js?v=20261221impact", "os/schedule-week.mjs", "os/skin/Schedule.css"];
+const MEMFILE_BUNDLE = ["os/MemFile.html", "os/memfile.css", "os/memfile.js"];   // 記憶檔案（聊天室的確認卡、記憶館、聊天設定進來）
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261221topic", "os/lifefile.js?v=20261221find", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
 const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261221grant", "os/dream.js?v=20261221grant", "os/dream-sharing.mjs", "os/skin/Dream.css"];
@@ -300,7 +301,7 @@ const APP_REOPEN = [
   // Upgrading a previously opened ANGEL also keeps its receipt entry in
   // Workspace usable immediately offline, without preloading either app on first install.
   [...ANGEL_BUNDLE,VOICE_OUTPUT,"os/air/music.mjs","os/shared/uuid.mjs",...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js"],
-  SCHEDULE_BUNDLE, LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js",...VOYAGE_NOTES]
+  SCHEDULE_BUNDLE, LIFE_BUNDLE, MEMFILE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js",...VOYAGE_NOTES]
 ];
 // 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
 // 回覆版本等功能。第一個檔案是各組的入口，舊版已存過才保留這組。
@@ -411,14 +412,14 @@ const SHELL_LIST = [
   // 聊天
   "os/Main.dc.html", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["scene","chapel","custard","pocket","soda"].map(id => "os/chat-styles/" + id + ".css"), "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
   "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
-  "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
+  "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/chat-memfile.js", "os/chat-memfile.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
   ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS,
   ...CASE_BUNDLE, SHARED_ROOM, SHARED_REVIEW,
   ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...VOYAGE_3D, ...COAST_3D, ...COAST_TEAM,
   ...WIDGET_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
-  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...SCHEDULE_BUNDLE, ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
+  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...SCHEDULE_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js", "os/mood-store.js",
@@ -625,7 +626,7 @@ const REOPEN = [
   "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
   "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
   "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
-  "os/chat-live.css", "os/chat-live.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
+  "os/chat-live.css", "os/chat-live.js", "os/chat-memfile.css", "os/chat-memfile.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);
 // A failed upgrade may already have downloaded the large public bundle.
@@ -1286,7 +1287,7 @@ async function pairedAsset(key) {
 }
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
-const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,SCHEDULE_BUNDLE,LIFE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
+const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,SCHEDULE_BUNDLE,LIFE_BUNDLE,MEMFILE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
   ACADEMY_BUNDLE,CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,VOYAGE_3D,COAST_3D,COAST_TEAM,FLOW_BUNDLE,WIDGET_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();

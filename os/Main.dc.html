@@ -437,6 +437,20 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
             <div class="xc-ft"><span style="color: {{t.muted}}">{{m.xcHint}}</span><sc-if value="{{m.xcSendOn}}" hint-placeholder-val="{{true}}"><button type="button" class="xc-send {{m.xcSendCls}}" data-xl="send" data-xid="{{m.xid}}" aria-disabled="{{m.xcSendDis}}" style="background: {{t.sendBg}}; color: {{t.sendInk}}">{{m.xcSendT}}</button></sc-if></div>
           </div>
         </sc-if>
+        <!-- 記憶檔案的確認卡（os/chat-memfile.js 填欄位、chat-memfile.css 畫樣式）：沒按「記下來」就沒有寫 -->
+        <sc-if value="{{m.xMf}}" hint-placeholder-val="{{false}}">
+          <div class="in xmf {{m.xlCls}} {{m.mfCls}}" data-xmid="{{m.xid}}" role="group" aria-label="{{m.mfAria}}" style="margin-top: {{m.mt}}; background: {{t.theirs}}; color: {{t.theirsText}}; border: {{t.theirsBd}}; box-shadow: {{t.theirsSh}}">
+            <div class="xmf-hd"><i aria-hidden="true" style="background: {{t.quoteBg}}"><svg width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h9l3.5 3.5v13.5H6zM14.5 3.5V7.5h4M9 11.5h6.5M9 15h4.5"></path></svg></i><b>{{m.mfT}}</b></div>
+            <sc-if value="{{m.mfWhyOn}}" hint-placeholder-val="{{false}}"><p class="xmf-why">{{m.mfWhy}}</p></sc-if>
+            <sc-if value="{{m.mfOldOn}}" hint-placeholder-val="{{false}}"><p class="xmf-old" aria-label="原本寫的" style="background: {{t.quoteBg}}">{{m.mfOld}}</p></sc-if>
+            <sc-if value="{{m.mfTxOn}}" hint-placeholder-val="{{true}}"><p class="xmf-tx" style="background: {{t.quoteBg}}"><sc-if value="{{m.mfNameOn}}" hint-placeholder-val="{{false}}"><b>{{m.mfName}}</b></sc-if>{{m.mfTx}}</p></sc-if>
+            <sc-if value="{{m.mfTagOn}}" hint-placeholder-val="{{true}}"><div class="xmf-tags"><sc-for list="{{m.mfTags}}" as="g" hint-placeholder-count="2"><span style="background: {{t.quoteBg}}">{{g.t}}</span></sc-for></div></sc-if>
+            <sc-if value="{{m.mfErrOn}}" hint-placeholder-val="{{false}}"><p class="xmf-err" role="alert">{{m.mfErr}}</p></sc-if>
+            <sc-if value="{{m.mfOpen}}" hint-placeholder-val="{{true}}"><div class="xmf-act"><button type="button" class="p" data-xmf="save" data-xid="{{m.xid}}" aria-disabled="{{m.mfOff}}" style="background: {{t.sendBg}}; color: {{t.sendInk}}">{{m.mfSaveT}}</button><button type="button" data-xmf="edit" data-xid="{{m.xid}}" aria-disabled="{{m.mfOff}}" style="background: {{t.quoteBg}}; color: {{t.theirsText}}">改一下</button><button type="button" data-xmf="no" data-xid="{{m.xid}}" aria-disabled="{{m.mfOff}}" style="background: {{t.quoteBg}}; color: {{t.theirsText}}">不要</button></div></sc-if>
+            <sc-if value="{{m.mfNoteOn}}" hint-placeholder-val="{{true}}"><p class="xmf-note">{{m.mfNote}}</p></sc-if>
+            <sc-if value="{{m.mfSeeOn}}" hint-placeholder-val="{{false}}"><button type="button" class="xmf-see" data-xmf="see" data-xid="{{m.xid}}">看記憶檔案</button></sc-if>
+          </div>
+        </sc-if>
         <sc-if value="{{m.xVisit}}" hint-placeholder-val="{{false}}">
           <div class="in xv-row {{m.xvCls}}" role="group" aria-label="{{m.xvAria}}" style="margin-top: {{m.mt}}; color: {{t.text}}">
             <sc-if value="{{m.xvHead}}" hint-placeholder-val="{{false}}"><div class="xv-hd"><span class="xv-avs" aria-hidden="true"><i class="xv-av xv-a" style="background: {{m.xvBgA}}">{{m.xvMkA}}</i><i class="xv-av xv-b" style="background: {{m.xvBgB}}">{{m.xvMkB}}</i></span><span class="xv-ht"><b>{{m.xvLabel}}</b><small style="color: {{t.muted}}">{{m.xvSub}}</small></span><sc-if value="{{m.xvStopOn}}" hint-placeholder-val="{{false}}"><button type="button" class="xv-stop" data-xv="stop" data-xid="{{m.xid}}" aria-label="{{m.xvStopAria}}">{{m.xvStopT}}</button></sc-if></div></sc-if>
