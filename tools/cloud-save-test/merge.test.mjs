@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-import {compare} from '../../yw-cloud-merge.mjs';
+import {compare,historyScope} from '../../yw-cloud-merge.mjs';
 import '../../yw-files.js';
 function fixture(t){
   const c=new DatabaseSync(':memory:');
@@ -373,4 +373,108 @@ test('A conflict copy of a private appointment keeps duration and never overwrit
     assert.equal(row.due_at,due);
     assert.equal(a.db.get('SELECT note FROM todos WHERE id=?',source).note,'本機備註');
   }
+});
+
+const recover=(a,b,latest,rev=17)=>compare(a.h,b.db,rev,historyScope(latest.db));
+
+test('an old save can add reviewed copies only, with the original deadline disabled by default',t=>{
+  const a=fixture(t),b=fixture(t),latest=fixture(t);
+  const due=1999100000000,done=1896100000000;
+  for(const [d,name] of [[a,'local'],[b,'old'],[latest,'new']]){
+    d.add(dir,'社刊','','','folder');
+    d.add(id,name+'.txt',name+' | 文稿',dir);
+    d.task(td,'校稿',name+' | 備註',due,done);
+    d.task('td_note_meet_30_hidden','不公開',name+' | 私人會議',due);
+    d.task('td_note_private','私人',name+' | 備忘錄');
+    d.task('td_role_12345','角色',name+' | 角色任務',null,null,'someone');
+  }
+  const m=recover(a,b,latest);
+  assert.ok(m.current());
+  assert.equal(m.tree,null);
+  assert.deepEqual(m.entries.map(r=>r.remote.title),['old.txt','校稿']);
+  assert.deepEqual(m.entries[0].remote.path,['社刊']);
+  assert.equal(m.entries[0].local.title,'local.txt');
+  assert.equal(m.entries[0].remote.text,'old | 文稿');
+  assert.equal(m.entries[1].remote.due,due);
+  assert.ok(m.entries.every(r=>r.title.endsWith('(r17)')&&r.id!==r.remote.id));
+  assert.doesNotMatch(JSON.stringify(m),/new \||不公開|私人|角色任務|備忘錄/);
+  assert.throws(()=>m.apply(stamps(m),true),/SAVE_STALE/);
+  assert.deepEqual(m.apply(stamps(m)),{files:1,tasks:1});
+  assert.equal(a.db.get('SELECT body FROM os_documents WHERE id=?',id).body,'local | 文稿');
+  assert.equal(a.db.get('SELECT body FROM os_documents WHERE title=? AND parent=?',m.entries[0].title,'').body,'old | 文稿');
+  const copy=a.db.get('SELECT * FROM todos WHERE id=?',m.entries[1].id);
+  assert.equal(copy.due_at,null);
+  assert.equal(copy.done_at,done);
+  assert.equal(copy.note,'old | 備註');
+  assert.match(copy.id,/^td_note_restore_[a-f0-9]{40}$/);
+  assert.equal(a.db.get('SELECT note FROM todos WHERE id=?',td).note,'local | 備註');
+  assert.deepEqual(a.events,[{files:1,tasks:1}]);
+  assert.equal(m.current(),false);
+  assert.throws(()=>m.apply(stamps(m)),/SAVE_STALE/);
+  assert.deepEqual(recover(a,b,latest,18).entries,[]);
+});
+
+test('explicit selection can carry a task deadline, while forged rows and stale reviews cannot write',t=>{
+  const a=fixture(t),b=fixture(t),latest=fixture(t);
+  const due=1935200000000;
+  for(const [d,name] of [[a,'local'],[b,'old'],[latest,'new']])d.task(td,name,'內容',due);
+  const m=recover(a,b,latest);
+  m.entries[0].remote.title='forged';
+  assert.throws(()=>m.apply(['forged'],false,true),/SAVE_STALE/);
+  assert.throws(()=>m.apply(stamps(m),false,'true'),/SAVE_STALE/);
+  a.db.run('UPDATE todos SET created_at=created_at+1');
+  assert.equal(m.current(),false);
+  assert.throws(()=>m.apply(stamps(m)),/SAVE_STALE/);
+  assert.equal(recover(a,b,latest).entries.length,0);
+  a.db.run('UPDATE todos SET created_at=created_at-1');
+  const fresh=recover(a,b,latest);
+  assert.equal(fresh.apply(stamps(fresh),false,true).tasks,1);
+  const restored=a.db.get('SELECT * FROM todos WHERE id=?',fresh.entries[0].id);
+  assert.equal(restored.due_at,due);
+  assert.equal(restored.title,'old (r17)');
+  assert.equal(restored.created_by,'user');
+});
+
+test('removed, orphaned and replaced archive entries never match by name or ID alone',t=>{
+  for(const side of [0,1,2]){
+    const a=fixture(t),b=fixture(t),latest=fixture(t);
+    for(const [d,name] of [[a,'local'],[b,'old'],[latest,'new']]){
+      d.add(dir,'圖書館','','','folder');
+      d.add(id,'讀書筆記',name,dir);
+      d.task(td,'同名',name);
+    }
+    const changed=[a,b,latest][side];
+    changed.db.run('UPDATE os_documents SET removed=1 WHERE id=?',dir);
+    changed.db.run('UPDATE todos SET created_by=?','role');
+    assert.deepEqual(recover(a,b,latest).entries,[]);
+    changed.db.run('UPDATE os_documents SET removed=NULL,parent=? WHERE id=?',dir,dir);
+    changed.db.run("UPDATE todos SET created_by='user',created_at=created_at+1");
+    assert.deepEqual(recover(a,b,latest).entries,[]);
+    changed.db.run("UPDATE os_documents SET parent='' WHERE id=?",dir);
+    changed.db.run('DELETE FROM os_documents WHERE id=?',id);
+    changed.add('different_doc1','讀書筆記','new name',dir);
+    changed.db.run('DELETE FROM todos');
+    changed.task('td_other_0001','同名','private');
+    assert.deepEqual(recover(a,b,latest).entries,[]);
+  }
+});
+
+test('history gates use bounded metadata, reject an unknown schema and fail closed on late local changes',t=>{
+  const a=fixture(t),b=fixture(t),latest=fixture(t);
+  for(const [d,name] of [[a,'local'],[b,'old'],[latest,'new']]){
+    d.add(id,'文稿',name);
+    d.task(td,'任務',name);
+  }
+  const reads=[],view=historyScope({all:q=>{reads.push(q);return latest.db.all(q);}});
+  assert.ok(view.files.has(id)&&view.tasks.has(td));
+  assert.ok(reads.filter(q=>/FROM (?:os_documents|todos)/.test(q)).every(q=>!/\b(?:body|note)\b/i.test(q)));
+  const m=recover(a,b,latest);
+  a.db.run("UPDATE os_documents SET body='late edit'");
+  assert.equal(m.current(),false);
+  assert.throws(()=>m.apply(stamps(m)),/SAVE_STALE/);
+  assert.equal(a.events.length,0);
+  latest.db.run('ALTER TABLE todos ADD COLUMN private INTEGER DEFAULT 1');
+  assert.throws(()=>recover(a,b,latest),/SAVE_OLD/);
+  b.db.run('ALTER TABLE os_documents ADD COLUMN locked INTEGER DEFAULT 1');
+  assert.throws(()=>compare(a.h,b.db,17,view),/SAVE_OLD/);
 });

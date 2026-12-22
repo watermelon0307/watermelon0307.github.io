@@ -642,6 +642,12 @@ async function checkChat(expected) {
     if (process.env.OFFLINE_SHOT && expected===build) await page.screenshot({path:process.env.OFFLINE_SHOT,animations:'disabled'});
     if (process.env.OFFLINE_SEND==='1' && expected===build) await sendWhileOffline(chat);
     if (checkNotes && expected===build) await verifyNotes();
+    if (process.env.OFFLINE_ITEMS==='1' && expected===build) {
+      const {verify}=await import('./offline-history-items.mjs');
+      report.items=await verify(page,()=>boot(build));
+      pass('斷網核對本機測試存檔，文字檔與待辦副本重開仍在，原件及到期時間不變');
+      await openOfflineChat();
+    }
     if (applications) {
       const result=await applications.checkApps(page,expected,expected===build);
       (report.applications??=[]).push({expected,...result});

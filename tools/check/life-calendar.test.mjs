@@ -444,6 +444,11 @@ try {
     const doneUid = `pl_daily-${L(12, 18, 7, 30)}@yuwen`;
     ok(oldU.length > 10 && oldU.filter((u) => u !== doneUid).every((u) => newU.has(u)), `舊匯出的 ${oldU.length} 筆 UID 新的都有（已經訂閱的手機不會整批重建）`, oldU.filter((u) => !newU.has(u)));
     ok(oldU.includes(doneUid) && !newU.has(doneUid), '唯一的差別：那天已經打過卡的計畫，新的不再跳提醒');
+    const privateId='td_note_restore_'+'a'.repeat(40);
+    seed(db,'todos',{id:privateId,title:'舊版待辦副本',note:'私人筆記',due_at:L(12,18,10),created_by:'user',created_at:L(12,1)});
+    const personal=all(e,{from:F.Ye(a),to:F.Ye(b),src:Q.src.join(','),open:true});
+    ok(ids(personal).includes('todo:'+privateId),'個人行事曆可以看見取回的待辦日期');
+    eq(F.ywLifeCalIcs(e),ics,'舊版待辦副本即使保留日期，也不改變自動訂閱內容');
     // 沒有 YWTaPhone（腳本沒載入）：API 回 503、.ics 回 null（路由回 503），不會回一份少東西的行事曆
     const keep = S.YWTaPhone;
     S.YWTaPhone = undefined;
