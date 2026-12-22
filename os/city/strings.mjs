@@ -1,5 +1,25 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+月臺花園|月台花园|ホームの花園|승강장 정원|Platform garden
+我種的花|我种的花|自分の花|내가 심은 꽃|My flowers
+曙光鈴|曙光铃|朝の鈴|새벽종|Dawn bell
+金星菊|金星菊|星の菊|금별국화|Star daisy
+薄暮鳶尾|薄暮鸢尾|宵のアヤメ|저녁붓꽃|Dusk iris
+確認種下|确认种下|この花を植える|꽃 심기 확인|Confirm planting
+確認收回|确认收回|取り下げる|회수 확인|Confirm removal
+收回這盆花|收回这盆花|この花を取り下げる|이 꽃 회수|Remove this plant
+離場後，在群組同行大廳打開「我種的花」就能收回。退群時會一併移除。|离场后，在群组同行大厅打开“我种的花”就能收回。退群时会一并移除。|退出後は同行ロビーの「自分の花」から取り下げられます。グループを抜けると自動的に消えます。|나간 뒤 동행 로비의 ‘내가 심은 꽃’에서 회수할 수 있어요. 그룹을 탈퇴하면 사라져요.|After your outing, open My flowers in the lobby to remove a plant. Leaving the group removes your plants.
+花圃已更新，請重新選擇。|花圃已更新，请重新选择。|花壇が変わりました。選び直してください。|화단이 바뀌었어요. 다시 골라 주세요.|The garden changed. Please choose again.
+這盆花會留到下次同行。只有本場開場時的群友才能在同行中看到花種與數量。|这盆花会留到下次同行。只有本场开场时的群友才能在同行中看到花种与数量。|花は次の同行にも残ります。この回の開始時にいたグループメンバーだけが、同行中に花の種類と数を見ることができます。|다음 동행에도 꽃이 남아요. 이번 동행을 시작할 때 그룹에 있던 사람만 동행 중 꽃의 종류와 수를 볼 수 있어요.|The plant stays for future outings. Only people in the group when this outing opened can see its variety and count during outings.
+不列種植者姓名。人少時，群友仍可能猜到是誰種的。|不列种植者姓名。人少时，群友仍可能猜到是谁种的。|植えた人の名前は出ませんが、少人数では誰が植えたか分かることがあります。|이름은 표시되지 않지만 인원이 적으면 누가 심었는지 짐작할 수 있어요.|Names are hidden. In a small group, others might still guess who planted it.
+走到月臺就可以種花。每人每站一盆。|走到月台就可以种花。每人每站一盆。|ホームに着いたら、駅ごとに一人一鉢まで植えられます。|승강장에 도착하면 역마다 한 사람당 한 화분씩 심을 수 있어요.|Walk to a platform to plant a flower. One plant per person at each station.
+選一種花，下一步確認分享範圍。每人每站一盆。|选一种花，下一步确认分享范围。每人每站一盆。|好きな花を選び、次の画面で公開範囲を確認します。各駅に一人一鉢まで。|꽃을 고르고 다음 화면에서 공개 범위를 확인하세요. 역마다 한 사람당 한 화분이에요.|Choose a flower, then review who can see it. One plant per person at each station.
+只顯示你能看到的花。其他人看到的花圃可能不同。|只显示你能看到的花。其他人看到的花圃可能不同。|あなたが見られる花だけを表示しています。他の人には違う花壇が見える場合があります。|내게 공개된 꽃만 보여요. 다른 사람에게는 다르게 보일 수 있어요.|Only flowers shared with you appear here. Others may see a different garden.
+收回後，群友重新整理就看不到這盆花。下次到本站可以重新種植。|收回后，群友重新加载就看不到这盆花。下次到本站可以重新种植。|取り下げるとメンバーの画面を更新した時に消えます。次にこの駅を訪れたときにまた植えられます。|회수하면 그룹 멤버가 새로 고칠 때 이 꽃이 사라져요. 다음에 이 역에서 다시 심을 수 있어요.|The plant disappears when others refresh. You can plant again next time you visit this station.
+只有你能查看這份清單。不必等群主開場就能收回。|只有你能查看这份清单。不必等群主开场就能收回。|この一覧は自分だけに表示されます。同行が始まる前でも取り下げられます。|이 목록은 나만 볼 수 있어요. 동행이 없어도 회수할 수 있어요.|Only you see this list. You can remove a plant even when no outing is open.
+花已種在月臺。|花已种在月台。|ホームに花を植えました。|승강장에 꽃을 심었어요.|Flower planted on the platform.
+已收回這盆花。|已收回这盆花。|花を取り下げました。|꽃을 회수했어요.|Plant removed.
+你已在本站種過花。|你已在本站种过花。|この駅にはすでに植えています。|이미 이 역에 꽃을 심었어요.|You already have a plant at this station.
 下次可邀請|下次可邀请|次の招待まで|다음 초대까지|Next invite in
 六站會合|六站会合|六駅めぐり|여섯 역 만남|Six-station meetup
 查看邀請|查看邀请|招待を見る|초대 보기|View invite
