@@ -49,10 +49,11 @@ async function local() {
   ok(say && /現在唱到：「第[一二]步」/.test(say.all), '也有唱到哪一句');
   // 中途關掉「聽得出節奏」：已經交給聊天的那份也要收回，再打開才又有
   const heard = async () => { const l = (await T.api('/api/conversations')).body.find((x) => x.settings && x.settings.listenNow); return l ? l.settings.listenNow : null; };
-  const n0 = await heard();
+  // 機器忙時寫進聊天會慢，等到為止（最多 20 秒），不用固定秒數
+  const until = async (good) => { let v = null; for (let i = 0; i < 40; i++) { v = await heard(); if (good(v)) break; await sleep(500); } return v; };
+  const n0 = await until((v) => v && v.feel);
   await f.evaluate(() => document.querySelector('.mlf [data-ml="feel"]').click());   // 一起聽的房間蓋在上面，直接按底下那顆
-  await sleep(6500);
-  const n1 = await heard();
+  const n1 = await until((v) => v && !v.feel);
   ok(n0 && n0.title === '慢慢走' && /拍/.test(n0.feel || '') && n1 && n1.title === '慢慢走' && !n1.feel, '關掉聽得出節奏：聊天那邊的聽感也收回，歌名還在', [n0, n1]);
   // 離開：小唱機
   await p.evaluate(() => WarmthMini.setMode('deck'));
