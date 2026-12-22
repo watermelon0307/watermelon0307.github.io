@@ -234,4 +234,22 @@ t("同身分其他頁的撤銷立即生效，其他鍵和值更新不觸發權�
   assert.deepEqual(events,["sync","settings"]);
 });
 
+t("查天氣用的城市：沒開放、過期、只知道換了城市都不回", () => {
+  const { k, adv } = kit();
+  k.configure({ on: true, src: { ...ALL, city: { on: false } } });
+  assert.equal(k.cityFor("c1"), "");
+  k.configure({ src: ALL });
+  k.report({ source: "city", value: { city: "上海" } });
+  assert.equal(k.cityFor("c1"), "上海");
+  k.configure({ src: { city: { on: false } } });
+  assert.equal(k.cityFor("c1"), "");
+  k.configure({ src: { city: { on: true } } });
+  k.report({ source: "city", value: { city: "另一座城市" } });
+  assert.equal(k.cityFor("c1"), "");
+  adv(60); k.report({ source: "city", value: { city: "杭州" } });
+  assert.equal(k.cityFor("c1"), "杭州");
+  adv(4 * 24 * 60);
+  assert.equal(k.cityFor("c1"), "");
+});
+
 console.log(`\n${n} 項全部通過`);
