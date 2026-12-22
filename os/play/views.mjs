@@ -1,3 +1,5 @@
+import {kitchenBoard} from './kitchen-view.mjs';
+import {recipes} from './kitchen.mjs';
 import {h} from '../shared/markup.mjs';
 import {stamp,icon,crest,seeds,baking,canal} from './art.mjs';
 import {t} from './strings.mjs';
@@ -12,20 +14,20 @@ export function header(page,connected){
   <div class="head-actions">${page==='home'?button('rooms',connected?t('我的房間'):t('好友聯機'),'tint','','group'):
     h`${tool('home',t('遊戲中心'),'menu')}${tool('refresh',t('重新整理'),'repeat')}`}</div></div>`;
 }
-const prompts={farm:'把當季作物裝進野餐籃。',bake:'為末班列車烤一盤點心。',canal:'讓乾涸的小花園再度盛開。'};
+const prompts={farm:'把當季作物裝進野餐籃。',bake:'為末班列車烤一盤點心。',canal:'讓乾涸的小花園再度盛開。',kitchen:'一人一道配菜，裝好港邊的便當。'};
 const other=[['Casebook','霧港調查社','2–6 人協力推理'],['DrawParty','傳話遊戲','房間碼聯機'],['Link','圈圈叉叉與共畫','好友私聊'],['Table','跑團大廳','好友戰役'],
   ['Farm','農場','單機'],['Hop','兔兔跳跳','同機輪流']];
 export function home(friend,connected){
   return h`<section class="hero">
     <div class="hero-text"><small class="micro"><b></b> CO-OP EXPRESS</small>
       <h1>${t('雙人小旅行')}</h1>
-      <p>${friend?h`${t('已選擇好友')} · <bdi>${friend}</bdi>`:t('和好友分工，一起完成三種挑戰。')}</p>
+      <p>${friend?h`${t('已選擇好友')} · <bdi>${friend}</bdi>`:t('和好友分工，一起完成四種挑戰。')}</p>
       ${friend?button('clear',t('更換好友'),'light','','group'):button('rooms',connected?t('我的房間'):t('連接好友大廳'),'light','','group')}
     </div></section>
-    <div class="section"><h2>${t('一起玩')}</h2><small>2P · 3 × 3</small></div>
+    <div class="section"><h2>${t('一起玩')}</h2><small>2P · 4 × 3</small></div>
     <div class="trio">${modes.map((mode,i)=>h`<button type="button" data-act="choose" data-id="${mode}" class="box cover ${mode}">
       <span class="art"><span class="ticket">0${i+1}</span>${crest(mode)}${icon('spark')}</span>
-      <span class="copy"><small>${mode==='bake'?t('同時分工'):t('輪流操作')}</small><strong>${title(mode)}</strong><span>${t(prompts[mode])}</span></span>
+      <span class="copy"><small>${mode==='bake'||mode==='kitchen'?t('同時分工'):t('輪流操作')}</small><strong>${title(mode)}</strong><span>${t(prompts[mode])}</span></span>
       <span class="jump">${icon('arrow')}</span></button>`)}</div>
     <div class="section"><h2>${t('更多遊戲')}</h2></div>
     <div class="others">${other.map(([id,note,info])=>h`<button class="box row" data-act="app" data-id="${id}"><span>${t(note)}<small>${t(info)}</small></span>${icon('arrow')}</button>`)}</div>
@@ -40,7 +42,7 @@ const modeInfo=mode=>h`<div class="sheet-art ${mode}">${crest(mode)}<p>${detail(
 export function variations(mode){
   return h`${modeInfo(mode)}<h3>${t('選擇關卡')}</h3>
     <div class="stack">${[0,1,2].map(i=>h`<button type="button" data-act="layout" data-id="${i}" class="box row level">
-    <b>0${i+1}</b><span>${name(mode,i)}</span>${icon('arrow')}</button>`)}</div>`;
+    <b>0${i+1}</b><span>${name(mode,i)}${mode==='kitchen'&&h`<small>${t('便當')} × ${recipes[i]}</small>`}</span>${icon('arrow')}</button>`)}</div>`;
 }
 export const label=p=>(p.remark&&p.remark!==p.name?p.remark+' · '+p.name:p.name);
 export function people(list,selected){
@@ -125,6 +127,7 @@ function garden(g,on,dir){
 function board(g,options,on){
   const {seed,dir,now}=options;
   const free=on&&(g.turn===0||g.turn===g.me);
+  if(g.mode==='kitchen')return kitchenBoard(g,free,now);
   if(g.mode==='bake')return ovens(g,free,now);
   if(g.mode==='canal')return garden(g,free,dir);
   return field(g,free,seed);

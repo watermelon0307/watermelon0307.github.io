@@ -1,5 +1,43 @@
 // Traditional Chinese is the canonical key. Translations are loaded with play only.
 const rows=`
+潮汐食堂|潮汐食堂|潮風食堂|바닷가 식당|Tide Kitchen
+海邊野餐|海边野餐|渚のピクニック|해변 소풍|Seaside Picnic
+港口早市|港口早市|港の朝市|아침 어시장|Harbour Market
+燈塔晚班|灯塔晚班|灯台の夜勤|등대 야간 근무|Lighthouse Shift
+一人一道配菜，裝好港邊的便當。|一人一道配菜，装好港边的便当。|おかずを一つずつ詰めて、港のお弁当を作ろう。|한 사람당 한 가지씩, 항구 도시락을 채워요.|Pack seaside lunches, one side each.
+每鍋煮兩份。兩人各放一道不同的配菜，裝滿便當就能送出。暫停會停止倒數。|每锅煮两份。两人各放一道不同的配菜，装满便当就能送出。暂停会停止倒计时。|一鍋で二食分。二人で違うおかずを一つずつ詰めると、お弁当が出発します。一時停止でタイマーも止まります。|한 번에 두 인분을 만들어요. 한 명씩 다른 반찬을 담으면 도시락이 나가요. 일시 정지하면 시간도 멈춰요.|Each pan makes two portions. Add one different side each to send out a lunch. Pausing stops both timers.
+這個伺服器還沒開放潮汐食堂，沒有傳送邀請。|这个服务器还没开放潮汐食堂，没有发送邀请。|このサーバーは潮風食堂に未対応です。招待は送っていません。|이 서버에서는 아직 바닷가 식당을 이용할 수 없어 초대를 보내지 않았어요.|Tide Kitchen is not yet available here. No invite was sent.
+配菜還在煮，請稍候。|配菜还在煮，请稍候。|まだ調理中です。|아직 조리 중이에요.|That side is still cooking.
+先把鍋裡的配菜裝入便當。|先把锅里的配菜装入便当。|今のおかずを先に詰めてください。|먼저 조리된 반찬을 담아 주세요.|Pack the current batch first.
+配菜或空位已經改變，請核對便當。|配菜或空位已经改变，请核对便当。|おかずか空きが変わりました。お弁当を確認してください。|반찬이나 빈칸이 바뀌었어요. 도시락을 확인해 주세요.|Check the lunch again. The sides or spaces changed.
+便當|便当|お弁当|도시락|Lunches
+玉子燒|玉子烧|卵焼き|달걀말이|Omelet
+甜椒|甜椒|パプリカ|파프리카|Pepper
+花椰菜|西兰花|ブロッコリー|브로콜리|Broccoli
+香菇|香菇|しいたけ|표고버섯|Shiitake
+你的鍋|你的锅|あなたの鍋|내 냄비|Your pan
+隊友的鍋|队友的锅|相手の鍋|친구 냄비|Partner’s pan
+空鍋|空锅|空の鍋|빈 냄비|Empty
+準備開鍋|准备开锅|調理できます|시작 가능|Free
+開鍋|开锅|調理|조리|Cook
+裝入|装入|詰める|담기|Add
+裝盒|装盒|詰める|담기|Pack
+已送出|已送出|お届け済み|전달 완료|Served
+等隊友|等队友|相手待ち|친구 차례|Waiting
+待備料|待备料|準備中|준비 중|Needed
+尚缺|还缺|未追加|필요|Needed
+選一份便當，按「裝盒」。|选一份便当，按“装盒”。|お弁当を選んで「詰める」を押してください。|도시락을 골라 ‘담기’를 눌러요.|Choose a lunch and tap Pack.
+可裝盒|可装盒|調理済み|완성|Ready
+可換菜|可换菜|変更可能|교체 가능|Can switch
+備料鍋數|备料锅数|調理回数|조리 횟수|Batches
+最少備料鍋數|最少备料锅数|最少調理回数|최소 조리 횟수|Fewest batches
+用最少的鍋數完成了！|用最少的锅数完成了！|最少回数でできました！|최소 횟수로 완성했어요!|A perfect batch plan!
+今天的便當都送出了。|今天的便当都送出了。|今日のお弁当はすべて出発しました。|오늘 도시락을 모두 보냈어요.|Every lunch is on its way.
+這道菜已經夠了，換一道吧。|这道菜已经够了，换一道吧。|このおかずは揃いました。次を選びましょう。|이 반찬은 충분해요. 다른 반찬을 골라요.|That side is covered. Choose another.
+選一道菜，一鍋兩份。|选一道菜，一锅两份。|一鍋で二食分。おかずを選びましょう。|한 번에 두 인분씩 만들 반찬을 골라요.|Choose a side. Each pan makes two portions.
+倒數結束後，選一份便當裝盒。|倒计时结束后，选一份便当装盒。|タイマーが終わったらお弁当に詰めましょう。|시간이 다 되면 도시락을 골라 담아요.|Choose a lunch to pack when the timer ends.
+你這一邊已裝好，等隊友放菜。|你这一边已装好，等队友放菜。|あなたの分は完了。相手の分を待ちましょう。|내 몫은 끝났어요. 이제 친구가 담을 차례예요.|Your sides are packed. Your partner can finish.
+每份便當兩道菜，兩人各放一道。可以先準備不同餐點。|每份便当两道菜，两人各放一道。可以先准备不同餐点。|お弁当は一人一品ずつ。別のお弁当を先に詰めても大丈夫です。|도시락마다 한 명씩 다른 반찬을 담아요. 서로 다른 도시락을 먼저 준비해도 돼요.|Pack one side each per lunch. You can work on different lunches.
 霧港調查社|雾港调查社|霧港探偵社|안개항 조사단|Mist Harbour
 2–6 人協力推理|2–6 人合作推理|2–6人で協力推理|2–6인 협력 추리|Co-op mystery for 2–6
 帳號已切換或登入失效，請重新開啟。|账号已切换或登录失效，请重新开启。|アカウントが変わったかログインが切れました。開き直してください。|계정이 변경되었거나 로그인이 만료되었습니다. 다시 여세요.|Account changed or session expired. Reopen this page.
@@ -114,7 +152,7 @@ const rows=`
 同機輪流|同机轮流|同じ端末で交代|한 기기에서 번갈아|Pass and play
 雙人小旅行|双人小旅行|ふたり旅|둘만의 여행|A trip for two
 已選擇好友|已选择好友|選んだ相手|선택한 친구|Playing with
-和好友分工，一起完成三種挑戰。|和好友分工，一起完成三种挑战。|フレンドと三つの挑戦を楽しもう。|친구와 힘을 합쳐 세 가지 도전을 즐겨요.|Pair up for three co-op challenges.
+和好友分工，一起完成四種挑戰。|和好友分工，一起完成四种挑战。|フレンドと四つの挑戦を楽しもう。|친구와 힘을 합쳐 네 가지 도전을 즐겨요.|Pair up for four co-op challenges.
 更換好友|更换好友|フレンドを変更|친구 변경|Change friend
 連接好友大廳|连接好友大厅|ロビーに接続|친구 로비 연결|Connect to lobby
 一起玩|一起玩|いっしょに遊ぶ|같이 하기|Play together
