@@ -2925,11 +2925,13 @@ class FIA {
   listRevision = 0;
   findRevision = 0;
   taskFindRevision = 0;
+  agendaRevision = 0;
   roleRevision = 0;
   sqlChanged = true;
   dirty(sql, deviceOnly=false) {
     if (!deviceOnly) this.sqlChanged=true;
     if (!sql || /\b(todos|yw_todo_revisions|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.taskFindRevision;
+    if (!sql || /\b(todos|yw_todo_revisions|plans|jobs|characters|conversations|an_(events|communities|members|posts|rsvp|visits|books)|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.agendaRevision;
     if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
     if (!sql || /\b(messages|turns|rollback)\b/i.test(sql)) {
@@ -40398,6 +40400,7 @@ function ywLifeCalendar(e, q = {}) {
   if (t < f) return { status: 400, error: "to 不能比 from 早" };
   const span = Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(f.getFullYear(), f.getMonth(), f.getDate())) / 864e5) + 1;
   if (span > ywLifeCalMaxDays) return { status: 400, error: `一次最多查 ${ywLifeCalMaxDays} 天` };
+  if (q.weekPreview && (span > 7 || q.after)) return { status: 400, error: "預覽一次最多七天，不支援翻頁" };
   let srcs = ywLifeCalSrcs;
   if (q.src != null && q.src !== "") {
     const asked = (Array.isArray(q.src) ? q.src : String(q.src).split(",")).map((x) => String(x).trim());
@@ -40429,10 +40432,22 @@ function ywLifeCalendar(e, q = {}) {
     // open：做完的不要；除了待辦（過期沒做還是要做），已經過去的也不要
     const until = it.allDay ? it.end ?? it.at + 864e5 : it.src === "event" ? it.end ?? it.at : it.at;
     if (open && (it.done || (it.event?.answer === "no" && !it.event?.checkedIn) || (it.src !== "todo" && until <= nowMs))) return;
-    const d = new Date(it.at), cn = it.char ? nameOf(it.char) ?? "TA" : null;
+    const d = new Date(it.at), time = it.allDay ? "" : p2(d.getHours()) + ":" + p2(d.getMinutes());
+    if (q.finder) {
+      // A large title search never needs private notes, role records, local
+      // time-zone metadata or the rest of an event's participation history.
+      items.push({
+        id: it.id, src: it.src, gen: it.gen, title: it.title,
+        at: it.at, end: it.end ?? null, date: Ye(d), time,
+        editable: !!it.editable, done: !!it.done, ref: it.ref || null,
+        event: it.event ? { origin: it.event.origin, continued: !!it.event.continued } : null
+      });
+      return;
+    }
+    const cn = it.char ? nameOf(it.char) ?? "TA" : null;
     items.push({
       id: it.id, src: it.src, gen: it.gen, label: ywLifeCalLabels[it.gen], title: it.title, note: it.note || "",
-      at: it.at, end: it.end ?? null, allDay: !!it.allDay, date: Ye(d), time: it.allDay ? "" : p2(d.getHours()) + ":" + p2(d.getMinutes()),
+      at: it.at, end: it.end ?? null, allDay: !!it.allDay, date: Ye(d), time,
       who: it.who, whoName: it.who === "user" ? "你" : it.who === "both" ? `你和${cn ?? "TA"}` : it.who === "world" ? "ANGEL.NET" : cn ?? "TA",
       char: it.char ?? null, charName: cn, editable: !!it.editable, done: !!it.done, state: it.state || "", ref: it.ref || null,
       ...(it.event ? { event: it.event } : {}),
@@ -40441,7 +40456,8 @@ function ywLifeCalendar(e, q = {}) {
   };
   // 待辦（/api/todos）：有到期日的才排得進日子；TA 幫你加的（created_by 是角色）who 還是你，char 是那位 TA
   if (want("todo")) for (const row of e.db.all(
-    "SELECT * FROM todos WHERE due_at >= ? AND due_at < ?" + (open ? " AND done_at IS NULL" : "") +
+    (q.finder || q.weekPreview ? "SELECT id,title,due_at,done_at,created_by,created_at" : "SELECT *") +
+    " FROM todos WHERE due_at >= ? AND due_at < ?" + (open ? " AND done_at IS NULL" : "") +
     (charId ? " AND created_by = ?" : ""), t0, t1, ...(charId ? [charId] : []))) {
     const td = im(row);
     if (!td.dueAt || (q.omitNoteTasks && td.id.startsWith('td_note_'))) continue;
@@ -40549,17 +40565,31 @@ function ywLifeCalendar(e, q = {}) {
   for (const s of srcs) counts[s] = 0;
   for (const it of items) counts[it.src]++;
   const start = cur ? (() => { const k = items.findIndex((it) => it.at > cur.at || (it.at === cur.at && it.id > cur.id)); return k < 0 ? items.length : k; })() : 0;
-  const lim = q.all ? ywLifeCalMaxItems : Math.min(500, Math.max(1, Math.floor(Number(q.limit)) || 200)), page = items.slice(start, start + lim), last = page[page.length - 1];
+  // Preview up to 12 items *per day*. A busy Monday must not crowd all
+  // later days out of the workspace. The finder filters the local projection
+  // before paging. Neither internal option expands the ICS or HTTP limit.
+  const dayCounts = q.weekPreview || q.dayCounts ? {} : null;
+  const lim = q.all ? ywLifeCalMaxItems : Math.min(500, Math.max(1, Math.floor(Number(q.limit)) || 200));
+  let page;
+  if (q.weekPreview) page = [];
+  if (dayCounts) for (const it of items) {
+    const n = dayCounts[it.date] = (dayCounts[it.date] || 0) + 1;
+    if (q.weekPreview && n <= 12) page.push(it);
+  }
+  if (!q.weekPreview) page = q.finder ? items : items.slice(start, start + lim);
+  const last = page[page.length - 1];
   let tz = null;
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { tz = null; }
   return {
     from, to, tz, now: nowMs, char: charId || null, src: srcs, open, items: page, total: items.length, counts,
-    next: start + lim < items.length && last ? `${last.at}:${last.id}` : null, notes, labels: ywLifeCalLabels,
+    ...(dayCounts ? {dayCounts} : {}),
+    next: !q.weekPreview && !q.finder && start + lim < items.length && last ? `${last.at}:${last.id}` : null, notes, labels: ywLifeCalLabels,
     ics: { src: ywLifeCalIcsQuery.src, open: true, back: ywLifeCalIcsQuery.back, ahead: ywLifeCalIcsQuery.ahead }
   };
 }
 function ywLifeCalRoute(e, c) {
-  const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after });
+  const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after,
+    weekPreview: q.summary === 'week', dayCounts: q.summary === 'counts' });
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
 // 訂閱的行事曆：ywLifeCalendar 那一段（ywLifeCalIcsQuery）省略筆記轉入的個人待辦，寫成 iCalendar。UID 沿用舊的寫法（待辦 id、提醒的 job id、計畫 id-時間），
@@ -50388,6 +50418,9 @@ function ywCoreApp(e) {
         if(!h.current()||signal?.aborted)return c.json({error:'profile_changed'},409);
         h.find??=openFinder({
           db:A.db,current:h.current,now:()=>A.now().getTime(),clock:()=>performance.now(),
+          calendar:({from,to,src})=>ywLifeCalendar(A,{from,to,src,carry:true,finder:true}),
+          agendaRevision:()=>ywDayRevision(JSON.stringify([A.db.raw.agendaRevision,Ye(A.now()),
+            Intl.DateTimeFormat().resolvedOptions().timeZone,ot(A.db)?.birthday])),
           titles:id=>globalThis.YWFiles.findTitles({db:A.db,current:h.current},id),stamp:id=>ywDreamScope(A,id),
           fold:ywSearchFold,displayHans:window.YWHans?.conv,hash:ywDayRevision,token:()=>Lo.randomBytes(20).toString('hex'),
           yield:()=>new Promise(resolve=>setTimeout(resolve,0))
