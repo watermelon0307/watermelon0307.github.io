@@ -77,11 +77,11 @@
   async function gChats(charId) {
     const list = await getJSON("/api/conversations");
     const since = Date.now() - 14 * 864e5;
-    const convs = (Array.isArray(list) ? list : []).filter((c) => c && c.type === "direct" && c.members && c.members[0] && c.members[0] !== charId && Number(c.lastMessageAt) > since).slice(0, 8);
+    const convs = (Array.isArray(list) ? list : []).filter((c) => c && c.type === "direct" && c.members && c.members[0] && c.members[0] !== charId && !(c.settings && (c.settings.noRecall || (c.settings.branchOf && c.settings.quiet))) && Number(c.lastMessageAt) > since).slice(0, 8);
     const out = [];
     for (const c of convs) {
       const ms = await getJSON("/api/conversations/" + encodeURIComponent(c.id) + "/messages?limit=14");
-      const name = String(c.title || who(c.members[0]).name || "某人");
+      const name = String((c.settings && c.settings.branchOf ? "" : c.title) || who(c.members[0]).name || "某人");
       const lines = (Array.isArray(ms) ? ms : []).filter((m) => m && (m.sender === "user" || m.sender === c.members[0]) && /^(text|voice|image|sticker)$/.test(String(m.kind))).slice(-6).map((m) => {
         const t = m.kind === "image" ? "［照片］" : m.kind === "sticker" ? "［貼圖］" : clip(noMarks((m.meta && m.meta.transcript) || m.content), 46);
         return { me: m.sender === "user", t };

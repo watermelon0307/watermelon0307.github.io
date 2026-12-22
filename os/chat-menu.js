@@ -672,7 +672,7 @@
     function forward(who, m, txt, ch) {
       api('/api/conversations').then(function (convs) {
         var cur = convOf(who), list = (Array.isArray(convs) ? convs : []).filter(function (c) { return (c.type === 'direct' || c.type === 'group') && (!cur || c.id !== cur.id); });
-        var L = live(), nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? chOf(k) : null; return (cc && cc.name) || c.title || '聊天'; };
+        var L = live(), nm = function (c) { if (c.type === 'group') return c.title || '群組'; var k = null; if (L && L.convOf) Object.keys(L.convOf).forEach(function (x) { if (L.convOf[x] && L.convOf[x].id === c.id) k = x; }); var cc = k ? chOf(k) : null; var bn = c.settings && c.settings.branchOf ? ' · ' + c.title : ''; return ((cc && cc.name) || c.title || '聊天') + (cc ? bn : ''); };
         openSheet('<div class="xm-peek"><b>轉發給…</b><p>' + esc(txt.slice(0, 80)) + '</p></div><div class="xm-results">' + (list.length ? list.map(function (c) { return '<button type="button" class="xm-hit" data-xm="to" data-id="' + esc(c.id) + '"><span><b>' + esc(nm(c)) + '</b><em>' + (c.type === 'group' ? '群組' : '私聊') + '</em></span></button>'; }).join('') : '<p class="xm-wait">沒有其他聊天可以轉發</p>') + '</div>', '轉發', function (k, b) {
           if (k !== 'to') return;
           var from = (ch && ch.name) || 'TA', whoS = m.from === 'me' ? '我' : from;
@@ -866,7 +866,7 @@
           // 連發、思路、選項卡、聯網搜索（chat-live.js；12/11）：存在對話的 settings，沒設定＝開／自動
           burst: st.burst === 'manual' || st.burst === 'off' ? st.burst : 'auto', think: st.think === false ? 'off' : 'on', memShow: st.memShow === false ? 'off' : 'on', choices: st.choices === false ? 'off' : 'on', web: st.web === false ? 'off' : 'on',
           voiceMessages: st.voiceMessages === false ? 'off' : 'inherit', vkeep: inst.__voiceKeep && !inst.__voiceKeep() ? 'off' : 'on',
-          os: st.os === false ? 'off' : 'on', quiet: st.quiet === true ? 'on' : 'off' };   // 內心獨白、靜默模式（chat-tidy.js；12/13）
+          os: st.os === false ? 'off' : 'on', quiet: st.noRecall === true ? 'iso' : st.quiet === true ? 'on' : 'off' };   // 內心獨白、記憶方式（chat-tidy.js、chat-channels.js）
         const original = {...draft};
         var NLS = [['zh', '中文']].concat(NLO.map(function (c) { return [c, NLN[c][0]]; }));
         var list = (pr && pr.providers) || [];
@@ -888,7 +888,7 @@
             '<div class="xm-sec">思路<em>回覆上方折起來的「TA 心裡怎麼想、想起了什麼」</em></div>' + chips('think', [['on', '顯示'], ['off', '不要']], draft.think) +
             (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +
             '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
-            '<div class="xm-sec">靜默模式<em>' + (draft.quiet === 'on' ? '開著：接下來說的話都不會整理進長期記憶' : '想聊點不想被記住的事時打開') + '</em></div>' + chips('quiet', [['off', '關'], ['on', '開，先不要記']], draft.quiet) +
+            '<div class="xm-sec">這條對話的記憶<em>' + (draft.quiet === 'iso' ? 'TA 想不起別處的事，這裡聊的也不會帶出去' : draft.quiet === 'on' ? 'TA 記得以前的事，接下來聊的不會留下來' : 'TA 記得你們的事，這裡聊的也會記住') + '</em></div>' + chips('quiet', [['off', '會記住'], ['on', '只看不記'], ['iso', '完全隔離']], draft.quiet) +
             '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「設定 → 陪伴與聊天」。</em></div>' +
             chips('voiceMessages', [['inherit','跟隨總開關'], ['off','禁止']], draft.voiceMessages) +
             (inst.__voiceKeep ? '<div class="xm-sec">你傳的語音<em>' + (draft.vkeep === 'on' ? '錄音留在這台裝置，點一下就能重聽。給 TA 的還是文字' : '送出後只留文字，不存錄音') + '。所有聊天共用這個設定</em></div>' + chips('vkeep', [['on', '保留原聲'], ['off', '只留文字']], draft.vkeep) : '') +
@@ -955,10 +955,10 @@
           if ((draft.fit === 'strict') !== (d.speech && d.speech.fit === 'strict')) cdata.speech = Object.assign({}, d.speech || {}, { fit: draft.fit === 'strict' ? 'strict' : undefined });
           if (draft.callUser.trim() !== (d.speech?.callUser || ''))
             cdata.speech = Object.assign({},d.speech,cdata.speech,{callUser:draft.callUser.trim()});
-          var settings = { mode: draft.mode, voiceMessages: draft.voiceMessages !== 'off', contextSize: draft.ctx, compactHistory: draft.compact === 'on', burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet === 'on' };
+          var settings = { mode: draft.mode, voiceMessages: draft.voiceMessages !== 'off', contextSize: draft.ctx, compactHistory: draft.compact === 'on', burst: draft.burst, think: draft.think !== 'off', memShow: draft.memShow !== 'off', choices: draft.choices !== 'off', web: draft.web !== 'off', os: draft.os !== 'off', quiet: draft.quiet !== 'off', noRecall: draft.quiet === 'iso' };
           if (el.getAttribute('aria-busy')==='true') return;
           for (const key of Object.keys(settings)) {
-            const input = ({contextSize:'ctx',compactHistory:'compact'})[key] || key;
+            const input = ({contextSize:'ctx',compactHistory:'compact',noRecall:'quiet'})[key] || key;
             if (draft[input] === original[input]) delete settings[key];
           }
           const previous=Object.fromEntries(Object.keys(settings).map(key=>[key,st[key]]));

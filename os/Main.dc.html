@@ -351,6 +351,17 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <button sc-camel-on-click="{{endListen}}" aria-label="結束一起聽" style="width: 26px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; color: rgba(244,244,246,.55)"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
       </div>
     </sc-if>
+    <!-- 話題頻道的分頁（os/chat-channels.js 填欄位、chat-channels.css 畫樣式）：同一位 TA 有兩條以上的對話才出現 -->
+    <sc-if value="{{xch.on}}" hint-placeholder-val="{{false}}">
+      <div class="xch-bar">
+        <div class="xch-row" role="tablist" aria-label="話題頻道">
+          <sc-for list="{{xch.tabs}}" as="c" hint-placeholder-count="0">
+            <button type="button" role="tab" class="xch-tab {{c.cls}}" data-xch="{{c.id}}" aria-selected="{{c.sel}}" tabindex="{{c.tab}}" aria-label="{{c.aria}}"><span class="xch-pill"><sc-if value="{{c.mark}}" hint-placeholder-val="{{false}}"><svg aria-hidden="true" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{c.icon}}"></path></svg></sc-if><b>{{c.title}}</b><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i class="xch-n">{{c.n}}</i></sc-if><sc-if value="{{c.cur}}" hint-placeholder-val="{{false}}"><svg class="xch-more" aria-hidden="true" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.5l6 6 6-6"></path></svg></sc-if></span></button>
+          </sc-for>
+        </div>
+        <button type="button" class="xch-add" data-xch="+" aria-label="新增頻道"><span class="xch-pill"><svg aria-hidden="true" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5v13M5.5 12h13"></path></svg></span></button>
+      </div>
+    </sc-if>
     <sc-if value="{{threadStatus.visible}}" hint-placeholder-val="{{false}}">
       <div role="status" class="ct-thread-status">
         <span>{{threadStatus.label}}</span>
@@ -422,6 +433,10 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
             <sc-if value="{{m.xvLine}}" hint-placeholder-val="{{false}}"><div class="xv-ln {{m.xvSide}}"><i class="xv-dot" aria-hidden="true" style="background: {{m.xvDotBg}}">{{m.xvDotMk}}</i><span class="xv-lt"><b class="xv-who">{{m.xvWho}}</b><span class="xv-tx">{{m.xvText}}</span></span></div></sc-if>
             <sc-if value="{{m.xvEnd}}" hint-placeholder-val="{{false}}"><div class="xv-end" style="color: {{t.muted}}"><span class="xv-avs xv-mini" aria-hidden="true"><i class="xv-av xv-a" style="background: {{m.xvBgA}}">{{m.xvMkA}}</i><i class="xv-av xv-b" style="background: {{m.xvBgB}}">{{m.xvMkB}}</i></span><span class="xv-et">{{m.xvEndT}}</span></div></sc-if>
           </div>
+        </sc-if>
+        <!-- 搬到別的頻道之後留下的一行（os/chat-channels.js） -->
+        <sc-if value="{{m.xMoved}}" hint-placeholder-val="{{false}}">
+          <div class="in xch-moved" data-xmid="{{m.xid}}" style="margin-top: {{m.mt}}"><button type="button" data-xch="moved" aria-label="{{m.xvAria}}"><span class="xch-mv"><svg aria-hidden="true" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h11M11 7l5 5-5 5M19 6v12"></path></svg><b>{{m.xvLabel}}</b><small>{{m.xvSub}}</small></span></button></div>
         </sc-if>
         <!-- 封檔線（os/chat-tidy.js 填欄位、chat-tidy.css 畫樣式）：這條線以上的對話不再送給 TA；點一下可以解除 -->
         <sc-if value="{{m.xSeal}}" hint-placeholder-val="{{false}}">

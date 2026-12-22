@@ -2,7 +2,7 @@
    群組資訊頁與各子頁在 group-info.js（共用 window.GR）。
    資料都存在後端的群組對話（type: group）裡：settings 的 type、intro、tags、theme、cover、avatar、privacy、number、
    speakMode（natural／mention／turns／story）、sharedMemory、groupMemory、announcements、rules、world、nicknames、titles、
-   roles、muted、myNick、perms、album、pins、chains、activities、activity（定時活動）、dnd、tone。
+   roles、muted、quietMembers（被 @ 才說）、myNick、perms、album、pins、chains、activities、activity（定時活動）、dnd、tone。
    後端會把群資訊、群規、公告、群暱稱、頭銜、群組記憶寫進 AI 看到的設定，依發言模式決定誰開口（index.html 的 ywGI／ywPick），
    群活動、接龍、公告確認用 POST /api/conversations/:id/event 觸發。 */
 (function () {
@@ -790,6 +790,10 @@
     var local = { id: 'local_' + Date.now(), sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
     S.reply = null; var rp = $('#greply'); if (rp) rp.hidden = true;
     S.msgs.push(local); repaintMsgs(); scrollEnd();
+    // 會主動說話的一位都沒有，也沒有 @ 人：說一聲，不然會以為壞掉了
+    var gs = S.conv.settings || {}, listed = function (k, m) { return (gs[k] || []).indexOf(m) >= 0; };
+    var able = (S.conv.members || []).filter(function (m) { return !listed('muted', m); });
+    if (gs.speakMode !== 'mention' && able.length && able.every(function (m) { return listed('quietMembers', m); }) && !/[@＠]/.test(t)) toast('大家都在安靜，@ 一位試試');
     try { var T = window.top; if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
     return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }).then(function (msg) {
       if (msg?.id) W.confirmMessage(operationId, owner);

@@ -106,7 +106,7 @@
 .g-sec:first-child { margin-top: 2px; }
 .g-sec em { font-style: normal; font-size: 11px; font-weight: 600; color: var(--dim); }
 .g-seg3 { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 16px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px var(--card-bd); }
-.g-seg3 button { min-height: 38px; border-radius: 12px; font-size: 13px; font-weight: 700; color: var(--sub); }
+.g-seg3 button { min-height: 44px; border-radius: 12px; font-size: 13px; font-weight: 700; color: var(--sub); }
 .g-seg3 button[aria-pressed="true"] { color: var(--gink); background: var(--ga); }
 .g-emos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
 .g-emos[hidden] { display: none; }

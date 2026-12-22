@@ -351,7 +351,7 @@
       return fn('go', 'Link.html', I.people, t('link'), t('linkSub'), n ? '<i class="cs-badge">' + (n > 99 ? '99+' : n) + '</i>' : '');
     }
     function contacts() {
-      var list = x.convs(true), groups = {};
+      var list = x.convs(true).filter(function (c) { return !c.room; }), groups = {};   // 一位一格，話題頻道不另外算
       list.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); }).forEach(function (c) { var L = x.initial(c.name); (groups[L] = groups[L] || []).push(c); });
       var h = '<div class="cs-group cs-fn">' + linkFn() + fn('go', 'Create.html', I.addc, t('newChar'), t('newCharSub')) + fn('groups', '', IC.bubble2, t('groups'), t('groupsSub')) +
         fn('go', 'Moments', I.moments, t('moments'), '') + fn('go', 'Letters', I.mail, t('letters'), '') + fn('go', 'Photos', I.photo, t('photos'), '') + '</div>';

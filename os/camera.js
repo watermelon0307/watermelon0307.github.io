@@ -424,7 +424,7 @@
       if (!box) return;
       if (!conv.length) { box.innerHTML = '<span style="grid-column:1/-1;color:#A3B0D4;font-size:13px">還沒有可以聊天的角色。先到「角色創建」做一個吧。</span>'; return; }
       box.innerHTML = conv.map(function (c) {
-        var ch = chars[c.members[0]] || {}, nm = c.title || ch.name || '角色';
+        var ch = chars[c.members[0]] || {}, nm = c.settings && c.settings.branchOf ? (ch.name || '角色') + ' · ' + c.title : c.title || ch.name || '角色';
         return '<button type="button" data-c="' + esc(c.id) + '" data-n="' + esc(nm) + '"><i class="cm-av" data-av="' + esc(ch.avatar || '') + '">' + esc(String(nm).slice(0, 1)) + '</i><span>' + esc(nm) + '</span></button>';
       }).join('');
       Array.prototype.forEach.call(box.querySelectorAll('[data-av]'), function (el) {

@@ -30,8 +30,10 @@
     var PLAY = 'M7 4.5v15a1 1 0 0 0 1.52.85l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z', PAUSE = 'M6.5 4h3.5v16H6.5zM14 4h3.5v16H14z';
     var NEXT = 'M3 6.2v11.6a.8.8 0 0 0 1.24.66L12 13v4.8a.8.8 0 0 0 1.24.66l8.3-5.8a.8.8 0 0 0 0-1.32l-8.3-5.8A.8.8 0 0 0 12 6.2V11L4.24 5.54A.8.8 0 0 0 3 6.2z';
     var PREV = 'M21 6.2v11.6a.8.8 0 0 1-1.24.66L12 13v4.8a.8.8 0 0 1-1.24.66l-8.3-5.8a.8.8 0 0 1 0-1.32l8.3-5.8A.8.8 0 0 1 12 6.2V11l7.76-5.46A.8.8 0 0 1 21 6.2z';
+    var faceOf = Object.create(null);   // 「小雪 · 旅行」這種頻道的名稱 → 角色本人的名字（頭像的字、頭像框都看本人）
     function avatar(name, src, cls) {
       var s = okImg(src);
+      name = faceOf[name] || name;
       return '<span class="av ' + (cls || 'sm') + '" data-fwn="' + esc(name || '') + '"' + (s ? ' data-fws="' + esc(s) + '"' : '') + '>' + (s ? '<img loading="lazy" alt="" src="' + esc(s) + '">' : esc(Array.from(name || '?').slice(-1)[0] || '?')) + '</span>';
     }
     // 頭像框：有裝備才載入畫框的程式；角色用名字對回 id
@@ -73,7 +75,9 @@
         var c = L.convOf[k], ch = L.charOf[k] || {}, th = (s.threads && s.threads[k]) || [], last = null;
         for (var i = th.length - 1; i >= 0; i--) if (th[i].from !== 'sys') { last = th[i]; break; }
         var sig = inst.CH && inst.CH[k] && inst.CH[k].sigs ? inst.CH[k].sigs[0] : '';
-        return { isGroup: c.type === 'group', key: k, id: c.id, name: ch.name || (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
+        var room = !!(c.settings && c.settings.branchOf), full = ch.name && room ? ch.name + ' · ' + c.title : ch.name;
+        if (ch.name && room) faceOf[full] = ch.name;
+        return { isGroup: c.type === 'group', room: room, key: k, id: c.id, name: full ? full : (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: (s.unread && s.unread[k]) || 0, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
       }).sort(function (a, b) { return b.ts - a.ts; });
       return window.WXM ? window.WXM.arrange(list, !!all) : list;
     }
@@ -459,6 +463,7 @@
     function contactsHtml() {
       var list = convs(true), now = new Date(), start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), today = 0;
       list.forEach(function (c) { c.threads.forEach(function (m) { if (m.ts >= start && m.from !== 'sys') today++; }); });
+      list = list.filter(function (c) { return !c.room; });   // 通訊錄是一位一格；同一位的話題頻道不另外算一個人
       var groups = {};
       list.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); }).forEach(function (c) { var L = initial(c.name); (groups[L] = groups[L] || []).push(c); });
       var h = '<div class="wx-top"><button type="button" class="wx-ib wx-glass" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button><span class="wx-title">通訊錄</span><span class="wx-ib" aria-hidden="true"></span></div>';

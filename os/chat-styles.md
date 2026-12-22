@@ -18,6 +18,7 @@
 | `os/chat-styles.css` | 每一種排版 × 淺色／夜色一組完整的變數（`--c-*` 列表與外框、`--cr-*` 聊天室），規則只用變數；後半是各排版的版面差異。 |
 | `os/chat-styles-art.css` | 餘溫自己的六種美術排版（清透、紙間、蕾絲、像素、雨霧、黑白）：變數與版面都在這裡，排在 `chat-styles.css` 後面載入。紙片、膠帶、星空、愛心都是檔案裡自己畫的 SVG。 |
 | `os/chat-styles/<id>.css` | 美化主題（登記表裡有 `css` 的）：每一種自己一個檔，變數與版面都在裡面。**選到才載入**：開頁時目前的那一種由 `chat-styles.js` 直接寫進 `<head>`（不會閃一下），打開選擇器時才載其餘的（小預覽要用）；都插在 `chat-styles-art.css` 後面，疊層順序固定。檔案列在 `sw.js` 的離線清單。 |
+| `os/chat-channels.*` | 話題頻道的分頁列（`.xch-bar`，`html[data-xch]` 時才有）與新增、管理、移動面板。顏色只吃 `--c-*`／`--cr-*`，圓角吃 `--xch-r`；加新排版時跑 `CHAT_LOOKS=1 LOOK_IDS=<id> node tools/chat-channels-test/chat-channels.e2e.mjs` 看分頁列放不放得下。 |
 | `os/wx.js` | 列表四頁的繪製。排版不是「餘溫」，或「餘溫」沒有套美術主題時，走新的繪製路徑（`.cs-on`）。 |
 | `os/Main.dc.html` | 聊天室。氣泡、頭像、時間、狀態都加了語意 class（`cr-row`、`cr-meta[data-st]`、`cr-div`…），顏色改吃 `--cr-*`。 |
 | `os/Moments.dc.html`、`os/skin/Moments.css` | 朋友圈跟著目前的排版配色。 |
