@@ -12,6 +12,9 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
+const dayReview=process.env.OFFLINE_SOUL_DAY==='1'?await import('./soul-day-browser.mjs'):null;
+const dayProfile=!!dayReview && !process.env.OFFLINE_DAY_COLD;
+const memoryReview=process.env.OFFLINE_MEMORY_REVIEW==='1'?await import('./core-memory.mjs'):null;
 const weekApp=process.env.OFFLINE_WEEK==='1';
 const direct=process.env.OFFLINE_DIRECT==='1';
 const roomScripts=direct||process.env.OFFLINE_LINK==='1'?['os/link-guests.js','yw-official.js','yw-cores.js']:[];
@@ -615,6 +618,27 @@ async function checkChat(expected) {
         pass('斷網時改期、另存衝突草稿與撤銷待辦回應，冷啟動後沒有恢復已刪除的內容');
       }
     }
+    if (dayReview && expected===build){
+      report.dayReview=await dayReview.verifyOffline(page,()=>boot(build),dayProfile);
+      pass('斷網後由實際排程器產生兩筆跨日紀錄，冷啟動後保留原本的活動時段');
+      await boot(build);
+    }
+    if (memoryReview && expected===build){
+      const {prepareAngel}=await import('./angel-fixture.mjs');
+      await prepareAngel(page);
+      if(process.env.OFFLINE_MEMORY_COLD){
+        await memoryReview.cold(page);
+        pass('首次斷網仍可核對原文，沒有下載過記憶館時保留原頁');
+      }else{
+        const receipt=await memoryReview.verifyCorrection(page,{offline:true});
+        await page.evaluate(()=>__yuwenLocal.flush());
+        await boot(build);
+        await prepareAngel(page);
+        await memoryReview.reopened(page,receipt);
+        pass('離線核對同名角色的記憶，手動儲存更正後冷啟動，新舊事件只顯示正確的現行版本');
+      }
+      await boot(build);
+    }
     if (weekApp && expected===build) await weeklyOffline();
     if (roleApps && expected===build) {
       report.roleApps=await roleApps.visit(page,build);
@@ -1008,6 +1032,18 @@ try {
     await page.waitForFunction(async()=>(await caches.match('/os/Schedule.html'))?.ok,{},{timeout:15000});
     await boot(old);
   }
+  // Like other optional apps, the hall travels with its previously
+  // visited entry point. A fresh installation can still review text.
+  if(dayProfile){
+    await dayReview.frame(page,'LifeFile',true);
+    await page.waitForFunction(async()=>(await caches.match('/os/LifeFile.html'))?.ok);
+    await boot(old);
+  }
+  if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){
+    await memoryReview.frameFor(page,'Memory',true);
+    await page.waitForFunction(async()=>(await caches.match('/os/Memory.html'))?.ok);
+    await boot(old);
+  }
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
@@ -1335,6 +1371,30 @@ try {
     await checkChat(old);
     await page.goto(base+'/check.html');
     pass('已選取的聊天擴充逐一中斷，清除半成品後仍能斷網開舊版聊天室');
+  }
+  if(dayProfile){
+    for(const file of ['yw-events.js','yw-living-soul.js','os/Universe.html','os/universe.js',
+        'os/soul-day.js','os/soul-day.css','os/LifeFile.html','os/lifefile.js','os/i18n.js']){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' missing must keep the previous app');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('回顧、生命檔案及事件簿九項更新各自中斷，舊版仍可離線讀取既有聊天');
+  }
+  if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){
+    for(const file of ['yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/bridge.js',
+      'os/Memory.html','os/memory.js','os/i18n.js','os/memory.css']){
+      drop=file;
+      assert.equal(await update(),'redundant',file+' missing must keep the previous app');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+    }
+    await checkChat(old);
+    await page.goto(base+'/check.html');
+    pass('九項事件簿和記憶館資源逐一中斷，舊版仍可離線讀取既有聊天');
   }
   if(weekApp){
     for(const file of ['os/Schedule.html','os/schedule.js','os/schedule.css','os/schedule-week.mjs']){

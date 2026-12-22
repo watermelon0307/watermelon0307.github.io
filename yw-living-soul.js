@@ -181,9 +181,63 @@
     const rows = new Map();
     for (const v of input.slice(-LIMIT*2)) if (v && time(v.at) && v.at >= until-DAY && v.at < until &&
       actions.has(v.action) && reasons.has(v.reason) && Number.isFinite(v.energy)) {
-      rows.set(v.at, { at:v.at, action:v.action, reason:v.reason, energy:Math.round(Math.max(0,Math.min(100,v.energy))) });
+      const step={at:v.at,action:v.action,reason:v.reason,energy:Math.round(Math.max(0,Math.min(100,v.energy)))};
+      if(daySlot(v.at,v.offset,v.span) && v.at+v.span*60000<=until)Object.assign(step,{offset:v.offset,span:v.span});
+      rows.set(v.at,step);
     }
     return Array.from(rows.values()).sort((a,b) => a.at-b.at).slice(-LIMIT);
+  }
+  // Keep the offset which was actually observed at each step. A later
+  // timezone change must never move an earlier step into another day.
+  // Old rows have no offset. They still count in the existing weekly
+  // totals but cannot be assigned a wall time retroactively.
+  function daySlot(at,offset,span) {
+    if (!time(at)||!Number.isSafeInteger(offset)||offset< -720||offset>840||
+        !Number.isSafeInteger(span)||span<1||span>60||!time(at+span*60000))return null;
+    const epoch=at+offset*60000;
+    if(!time(epoch))return null;
+    const wall=new Date(epoch).toISOString();
+    return {day:wall.slice(0,10),clock:wall.slice(11,16)};
+  }
+  function dayReview({life,day,today,now,born,showMood=false}={}) {
+    const on=dayStamp(day), current=dayStamp(today);
+    if (!time(now)||!time(born)||born>now || !time(life?.steppedAt) || life.steppedAt>now ||
+        !Number.isFinite(on)||!Number.isFinite(current)||current<on||current-on>=7*DAY)return null;
+    const d=days(life.week,life.steppedAt,life.day).find(row=>row.day===day);
+    if (!d||d.through>now||d.through<=born||now-d.through>=7*DAY)return null;
+    const totals=Object.entries(d.minutes).map(([action,minutes])=>({action,minutes})).sort((a,b)=>b.minutes-a.minutes);
+    const minutes=totals.reduce((n,item)=>n+item.minutes,0);
+    const result={day,through:d.through,minutes,totals,blocks:[]};
+    if(showMood && d.n && (!time(life.moodSince)||life.moodSince<=d.through)){
+      result.average=Math.round(d.v/d.n);
+      result.samples=d.n;
+    }
+    // Never infer activities from the schedule or extrapolate missing
+    // time. Coalesce adjacent steps with matching origin and offset only.
+    let end=0;
+    const used=new Map();
+    for(const step of trail(life.trail,life.steppedAt)){
+      const {at,action,energy,span,offset}=step;
+      if(at<born||at<now-DAY||at<end||at+span*60000>d.through)continue;
+      const slot=daySlot(at,offset,span);
+      if(!slot||slot.day!==day)continue;
+      const total=(used.get(action)||0)+span;
+      if(!d.minutes[action]||total>d.minutes[action])continue;
+      used.set(action,total);
+      // Do not relabel a private decision as a need. Hide both groups
+      // together so a missing label does not identify a mood-based step.
+      const mask=!showMood||at<life.moodSince;
+      const reason=mask && (step.reason==='mood'||step.reason==='need') ? null : step.reason;
+      const last=result.blocks.at(-1);
+      if(last && end===at && last.action===action && last.reason===reason && last.offset===offset){
+        last.minutes+=span;
+        last.energy=energy;
+      }else{
+        result.blocks.push({clock:slot.clock,offset,minutes:span,action,reason,energy});
+      }
+      end=at+span*60000;
+    }
+    return result;
   }
   // A local description of the simulated decision, never a private thought,
   // a chat quote, or a new memory. It is also safe to omit when time is stale.
@@ -215,7 +269,7 @@
     out.asOf = life.steppedAt;
     out.activity = { action:life.doing, label:name(life.doing) };
     out.history = trail(life.trail,life.steppedAt).filter(r=>r.at>=now-DAY)
-      .map(x => ({ ...x, reason:!showMood && x.reason==='mood' ? 'need' : x.reason, label:name(x.action) }));
+      .map(x => ({ at:x.at,action:x.action,energy:x.energy,reason:!showMood && x.reason==='mood' ? 'need' : x.reason, label:name(x.action) }));
     const last=out.history.at(-1);
     if (last && last.action===life.doing && life.steppedAt-last.at<=HOUR)
       out.intention=intention(last.action,last.reason);
@@ -367,7 +421,7 @@
     return result;
   }
   const week=Object.freeze({kinds:weekKinds,day:weekDay,addDays,rule:weekRule,slots:weekSlots,rows:weekRows,effects:weekEffects});
-  const api = Object.freeze({ week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays });
+  const api = Object.freeze({ week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays, dayReview });
   if (typeof module === 'object' && module.exports) module.exports=api;
   else host.YWLivingSoul=api;
 })(globalThis);

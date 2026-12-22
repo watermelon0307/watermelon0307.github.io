@@ -29629,11 +29629,17 @@ function I0A(e, A, t, i, n) {
   let C = { ...e, needs: { ...e.needs } };
   const B = [];
   let c = 0;
+  // A local midnight or repeated hour belongs to the character's
+  // calendar. Reuse the formatter for all completed steps in this pass.
+  const clocks=t.captureDay ? new Map() : null;
   for (let p = 0; p < g; p++) {
-    const y = I + p * s, S = Dg(y, t.timeZone);
+    const y = I + p * s;
+    let wall=null;
+    if(clocks)try{wall=Fs(new Date(y),t.timeZone,clocks,true);}catch{/* old invalid timezone */}
+    const S = wall ? wall.toISOString().slice(0,10) : Dg(y, t.timeZone);
     S !== C.day && (C = { ...C, day: S, footprintsToday: 0, copyToday: 0 }), C.hold && y >= C.hold.until && (C = { ...C, hold: null });
-    const b = Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), plan:t.plan, hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
-    C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood, ...(t.captureDay ? {day:S} : {}), ...(L.visit ? { visit:L.visit } : {}) });
+    const b = wall ? wall.getUTCHours() : Fs(new Date(y), t.timeZone).getHours(), L = l0A(C, { now: y, moment: t.at(y), plan:t.plan, hour: b, dims: t.dims }, i, n), x = v$(C, L.action, i, t.recoverMul ?? 1);
+    C = x.state, c += x.mood, B.push({ at: y, action: L.action, reason: L.reason, energy: C.energy, mood: x.mood, ...(t.captureDay ? {day:S} : {}), ...(wall ? {offset:Math.round((wall.getTime()-y)/60000),span:i.stepMin} : {}), ...(L.visit ? { visit:L.visit } : {}) });
   }
   const E = r === g ? e.doing : null, d = R$(B, { day: e.day, footprints: e.footprintsToday, copy: e.copyToday, continuing: E }, t.timeZone, i), f = C.day === e.day, m = d.filter((p) => p.day === C.day);
   return C = { ...C, steppedAt: e.steppedAt + r * s, footprintsToday: (f ? e.footprintsToday : 0) + m.length, copyToday: (f ? e.copyToday : 0) + m.filter((p) => p.copy).length }, { state: C, steps: B, moodImpulse: gf(c, -i.moodCap, i.moodCap), footprints: d };
@@ -30543,10 +30549,19 @@ function YwA(e, A, t, i) {
   return g && n.push(`${s$(`昨晚做了一個夢：${g.dream}`)}（這只是夢，不是真的發生過的事；要寫就寫成「夢到」，不要寫成真的）`), n;
 }
 const jJ = 6e4, PD = 60 * jJ, TwA = "心裡好像還擱著一件事，沒有完全放下。", eZ = { conflict: "和對方吵的那一架", loss: "對方讓我失望的那件事", slighted: "被對方晾在一邊的那件事" };
+// A save from a faster device may already contain completed steps.
+// vS normalises future times for read-only projections. Never commit
+// that projection over a valid timeline, or repeat its local work.
+function ywSoulAhead(raw,now) {
+  const life=raw?.life,at=life?.steppedAt;
+  return Number.isSafeInteger(at)&&at>now&&at<864e13&&g0A(life)?at:0;
+}
 function OwA(e, A) {
   const t = zA(e.db, A);
   if (!t || !hc(t)) return null;
-  const i = e.data.tuning.inner, n = e.now().getTime(), s = Hm(e, A), a = _m(s), r = !a || typeof a != "object" || Array.isArray(a), g = r ? e.db.get("SELECT MAX(date) d FROM daily WHERE kind = 'diary' AND ref = ?", A)?.d ?? "" : "", I = vS(a, n, { timeZone: t.data.timezone, likes: t.data.likes, latestDiaryDate: g }, i);
+  const i = e.data.tuning.inner, n = e.now().getTime(), s = Hm(e, A), a = _m(s);
+  if(ywSoulAhead(a,n))return null;
+  const r = !a || typeof a != "object" || Array.isArray(a), g = r ? e.db.get("SELECT MAX(date) d FROM daily WHERE kind = 'diary' AND ref = ?", A)?.d ?? "" : "", I = vS(a, n, { timeZone: t.data.timezone, likes: t.data.likes, latestDiaryDate: g }, i);
   let C = null;
   const B = () => {
     if (!C) {
@@ -30623,6 +30638,10 @@ function WwA(e) {
       today:I.state.day, since:g.moodSince, state:t.data.emotion?.showMood===false ? null : agenda.observed()
     });
   }
+  if(I.steps.length && agenda.captureDay) {
+    const previous=new Map((g.week||[]).map(row=>[row.day,row.through]));
+    e.completedDays=(I.state.week||[]).filter(row=>row.through>(previous.get(row.day)||0)).map(row=>row.day);
+  }
   i.life = I.state, e.lifeSteps = I.steps.length, I.moodImpulse !== 0 && e.impulses.push(I.moodImpulse), iAA(e, I.footprints, e.sched()), vwA(e, g, I.steps, e.sched()), RwA(e), I.steps.length && xwA(e), UwA(e), (e.fresh || a.steps > 0) && _wA(e), n - i.cursor >= r && (i.cursor = n);
 }
 function KwA(e) {
@@ -30664,7 +30683,7 @@ function qwA(e, A) {
     t.bus.publish({type:"refresh",scope:"an:events"});
   } else if (r!==A) P$(t,i.id,r,n);
   if (e.lifeSteps>0 && globalThis.YWCoreEvents) {
-    ywCorePost(t,'life.day',a.life.day,i.id);
+    for(const day of e.completedDays??[a.life.day])ywCorePost(t,'life.day',day,i.id);
     for(const v of e.visits||[]) ywCorePost(t,v.world?'world.visit':'club.visit',v.id+':'+v.ver,i.id);
   }
   for (const g of e.impulses) Y3(t, i.id, { valence: g });
@@ -30988,6 +31007,40 @@ function ywSoulPermission(e, ch) {
   if (!ywInitOf(e, ch).ok || !ywRelOf(e, ch).proactive) return "off";
   return "running";
 }
+// Build the set on demand, once per permitted character per event page.
+// Use only the local calendar and retained steps. No post, thought or
+// experience text goes into the event log or a new storage bucket.
+function ywSoulAvailableDays(e,ch,raw,now) {
+  const soul=globalThis.YWLivingSoul,life=raw?.life;
+  if(!ch || !soul || !g0A(life) || !Number.isSafeInteger(ch.createdAt) ||
+      !Number.isSafeInteger(raw.bornAt)||raw.bornAt<ch.createdAt||raw.bornAt>now||
+      !Number.isSafeInteger(life.steppedAt)||life.steppedAt>now)return null;
+  const formats=new Map(),actor=ch.id;
+  const date=at=>Fs(new Date(at),ch.data.timezone,formats,true).toISOString().slice(0,10);
+  let today;
+  try{today=date(now);}catch{return null;}
+  const candidates=soul.days(life.week,life.steppedAt,life.day);
+  const days=new Set(soul.days(candidates,now,today)
+    .filter(d=>d.through>ch.createdAt&&now-d.through<7*864e5).map(d=>d.day));
+  if(!days.size)return null;
+  // A hidden experience must not be identifiable again from its time,
+  // neighbours or aggregate. Do not try to subtract an unknown interval.
+  const ids=ywLifeHidden(e,actor).map(r=>r.id);
+  if(ids.length){
+    const hidden=e.db.all("SELECT created_at FROM footprints WHERE character_id=? AND kind='life' AND "+
+      "id IN (SELECT value FROM json_each(?))",actor,JSON.stringify(ids));
+    const recorded=new Map(soul.trail(life.trail,life.steppedAt).map(x=>[x.at,x.offset]));
+    for(const row of hidden){
+      const at=row.created_at;
+      if(!Number.isSafeInteger(at))return null;
+      const original=recorded.get(at);
+      if(Number.isInteger(original))days.delete(new Date(at+original*60000).toISOString().slice(0,10));
+      try{days.delete(date(at));}catch{return null;}
+      if(Array.isArray(raw.lifeLog))for(const log of raw.lifeLog)if(log?.at===at)days.delete(log.day);
+    }
+  }
+  return days.size?{days,today}:null;
+}
 function ywSoulView(e, ch, stored) {
   const soul = globalThis.YWLivingSoul;
   if (!soul) return null;
@@ -30996,10 +31049,18 @@ function ywSoulView(e, ch, stored) {
   if (status !== "running") return soul.snapshot({ status });
   const raw = stored === undefined ? _m(Hm(e,ch.id)) : stored;
   if (!g0A(raw?.life)) return soul.snapshot({ status:"pending" });
+  const until=ywSoulAhead(raw,e.now().getTime());
+  if(until)return {...soul.snapshot({status:"clock"}),until};
   const tu = e.data.tuning, showMood = ch.data.emotion?.showMood !== false;
   const mood = showMood ? mc(e, ch.id)?.state : null;
-  return soul.snapshot({ status, life:raw.life, mood, showMood, now:e.now().getTime(), dims:ywDimsN(ch.data.dims),
+  const snapshot=soul.snapshot({ status, life:raw.life, mood, showMood, now:e.now().getTime(), dims:ywDimsN(ch.data.dims),
     base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions });
+  if(snapshot.days?.length){
+    const available=ywSoulAvailableDays(e,ch,raw,e.now().getTime())?.days;
+    snapshot.days=snapshot.days.filter(row=>available?.has(row.day));
+    if(snapshot.days.length)snapshot.born=ch.createdAt;
+  }
+  return snapshot;
 }
 // 生命檔案只在本人開啟抽屜時讀取。授權隨這份角色存檔，確認碼只存於本次連線。
 // 這個設定永遠不授予角色手機、發文、模型或現實工具權限。
@@ -44767,20 +44828,68 @@ async function ywGuestReply(A,c,E,d,L) {
     const legacy=()=>readRoom("ai",{p_context:true});
     let claimed=E.guestKey!==undefined;
     if(claimed && (typeof E.guestKey!=="string" || !E.guestKey || E.guestKey.length>80))return skip();
-    let res=await (claimed ? readRoom("begin_turn",{p_key:E.guestKey,p_epoch:E.epoch,
-      p_origin:E.origin??E.messageId,p_trigger:E.messageId}) : legacy());
+    const reserve=()=>readRoom("begin_turn",{p_key:E.guestKey,p_epoch:E.epoch,
+      p_origin:E.origin??E.messageId,p_trigger:E.messageId});
+    let res=await (claimed ? reserve() : legacy());
     if(claimed && res.status===404 && (await res.json().catch(()=>null))?.code==="PGRST202"){
       if(!current())return skip();
       claimed=false;
       res=await legacy();
     }
     if (!res.ok) return c.json({ error: "請確認所有成員同意 AI 讀取本聊天室" }, 403);
-    const scope = await res.json();
-    if (!current() || scope?.consent !== true || scope.enabled !== true ||
-      claimed && (scope.claimed!==true || !/^[0-9a-f]{64}$/.test(scope.stamp||""))) return skip();
+    const validScope=s=>s?.consent===true && s.enabled===true && s.epoch===E.epoch &&
+      (!claimed || s.claimed===true && typeof s.stamp==='string' && /^[0-9a-f]{64}$/.test(s.stamp));
+    let scope=await res.json();
+    if(!current() || !validScope(scope))return skip();
+
+    // Load the local selector before checking for a follow-up. A cold
+    // module load can outlast the interval between two messages. Defer
+    // picking any topic until we know which authorised line to answer.
+    const bookFailure=()=>!current() || signal.aborted ? skip()
+      : c.json({ text:null, error:"讀不到這份群世界書，請重新載入並核對內容。" },409);
+    let selectBook;
+    if(scope.book_parts){
+      try { ({selectBook}=await import('./os/link-book.mjs')); }
+      catch { return bookFailure(); }
+      if(!current())return skip();
+    }
+
+    // A follow-up can arrive over Realtime while the first authorised
+    // snapshot is travelling back. Re-read the *same* invitation once,
+    // before inference. Do not send local message text or a member ID.
+    const origin=E.origin??E.messageId;
+    let refreshedDirect=false;
+    if(claimed && origin===E.messageId && Number.isSafeInteger(origin) && origin>0 && Array.isArray(scope.lines)){
+      const initial=scope.lines.find(x=>x.id===origin);
+      const seen=scope.lines.at(-1)?.id;
+      if(initial && !initial.bot && initial.member && initial.to_me!==false &&
+         Number.isSafeInteger(seen) && seen>=origin && !scope.lines.some(x=>x.id>=origin && x.bot && x.me)){
+        const hint=(id,member)=>globalThis.WarmthGuests?.pendingTurnUpdate?.(
+          E.roomId,d.id,E.guestKey,E.epoch,origin,seen,initial.member,id,member);
+        const update=hint(),extra=update?.id;
+        if(Number.isSafeInteger(extra) && extra>seen && typeof update.addition==='boolean'){
+          const invited=update.invited===true;
+          const refreshed=await reserve();
+          if(!current() || !refreshed.ok)return skip();
+          const next=await refreshed.json();
+          if(!current() || !validScope(next) || next.stamp===scope.stamp || !Array.isArray(next.lines))return skip();
+          const first=next.lines.find(x=>x.id===origin), follow=next.lines.find(x=>x.id===extra);
+          const confirmed=hint(extra,follow?.member),through=next.lines.at(-1)?.id;
+          if(!first || !follow?.member || first.bot || follow.bot || first.member!==initial.member ||
+             confirmed?.id!==extra || confirmed.addition!==update.addition || (confirmed.invited===true)!==invited ||
+             (follow.member===initial.member)!==update.addition || first.me!==initial.me ||
+             (update.addition ? follow.me!==initial.me : !invited && initial.to_me!==true) ||
+             first.to_me!==initial.to_me || (invited ? follow.to_me!==true : follow.to_me!=null) ||
+             follow.reply && follow.reply!==origin ||
+             !Number.isSafeInteger(through) || through<extra || !!scope.book_parts!==!!next.book_parts)return skip();
+          refreshedDirect=initial.to_me===true;
+          scope=next;
+        }
+      }
+    }
     // 觸發這次回話的那一句：真人的文字，或別人帶來的角色說的話（自己帶來的角色說的不接）
     const lines = Array.isArray(scope.lines) ? scope.lines : [], trig = lines.find(x => x.id === E.messageId);
-    const origin = E.origin ?? E.messageId, initial = lines.find(x => x.id === origin);
+    const initial = lines.find(x => x.id === origin);
     // A rewrite still belongs to the original invitation. It may have
     // been recalled, or another device may have answered before this read.
     if (scope.epoch !== E.epoch || !trig || !Number.isSafeInteger(origin) || origin < 1 || origin > trig.id ||
@@ -44806,7 +44915,8 @@ async function ywGuestReply(A,c,E,d,L) {
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
     const {history,used,omitted}=ywLinkHistory(lines,{
       target:last,ahead,anchors:[initial,trig,asked],crisis:!!ck,quote:cited,speech,
-      parallel:initial.to_me===true||target.to_me===true||last.to_me===true?x=>x.to_me===false:undefined,
+      parallel:initial.to_me===true||target.to_me===true||last.to_me===true?
+        x=>x.to_me===false || refreshedDirect && !x.bot && x.id>last.id : undefined,
       same:x=>same(x,last),ours:x=>x.me&&x.bot
     });
     // Only validated, public room data can contribute. An optional topic
@@ -44814,12 +44924,9 @@ async function ywGuestReply(A,c,E,d,L) {
     let groupBook;
     try {
       groupBook = scope.book_parts
-        ? (await import('./os/link-book.mjs')).selectBook(scope,last.text,cited(last)?.text).text
+        ? selectBook(scope,last.text,cited(last)?.text).text
         : Array.from(String(scope.book||"")).slice(0,1500).join("");
-    } catch {
-      if (!current() || signal.aborted) return skip();
-      return c.json({ text:null, error:"讀不到這份群世界書，請重新載入並核對內容。" },409);
-    }
+    } catch { return bookFailure(); }
     if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
       self, mine, others, nickname:nickname(last), away:false, minor:ywMinorOn(A), run,
@@ -44843,7 +44950,9 @@ async function ywGuestReply(A,c,E,d,L) {
     out = ywLinkText(rf(out),self,people,!!last.me,ck ? null : lines.map(x=>({text:x.text,ours:!!x.bot&&!!x.me})),{...address,otherNames});
     // seen：模型這次看過的最後一則；頁面把這之前的都算回過了，不會為同一批話再回第二次
     const stamp=typeof scope.stamp==="string"&&/^[0-9a-f]{64}$/.test(scope.stamp)?scope.stamp:undefined;
-    return c.json({ epoch: scope.epoch, stamp, modelMs, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
+    const directId=claimed && asked?.to_me===true && !asked.bot && asked.member &&
+      Number.isSafeInteger(asked.id) && asked.id>trig.id ? asked.id : undefined;
+    return c.json({ epoch: scope.epoch, stamp, modelMs, directId, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
   } catch(err) {
     if (!current()) return skip();
     throw err;
@@ -46761,6 +46870,7 @@ async function LY(e,A,active) {
     const check=role=>(!active || active()) && ywSoulPermission(e,role)==="running" && ywDayCharacter(role)===signature;
     // 以角色為單位合併同時抵達的背景整理。撤權先取消目前的讀者，手動排作息的其他讀者不受影響。
     return await ywBackgroundWrite(e,A,["soul","daily"],check,async (signal,current)=>{
+      if(ywSoulAhead(_m(Hm(e,A)),e.now().getTime()))return;
       if (iZ(e,A)) await Wo(e,A,Mg(e,A),{ signal }).catch(()=>{});
       if (!current()) return;
       await RS(e,A);
@@ -49892,7 +50002,15 @@ function ywV1List(e, moved) {
 // from native domain operations to the local inbox. A replay never calls
 // the producer, an external tool, a model, a notification or the wallet.
 const ywCoreHandles=new WeakMap();
-function ywCoreAllowed(e,topic,id,ref,onVisit) {
+// Match Memory's default retention even if the hall hasn't been
+// reopened yet to write its device-local per-item expiry.
+function ywCoreMemoryExpiry(meta,ref,createdAt) {
+  let value=meta.exp?.[ref];
+  if (!value && meta.defExp && createdAt>(meta.seen||0))value=createdAt+meta.defExp*864e5;
+  if(value==null||value===0)return null;
+  return Number.isSafeInteger(value)&&value>0?value:-1;
+}
+function ywCoreAllowed(e,topic,id,ref,onVisit,createdAt) {
   if (topic==='agenda.change') return true;
   if (topic==='journey.stamp')return ywWorldTrips(e,ywCoreHandle(e)).visible(id,ref);
   if (topic==='file.change'||topic==='table.saved'||topic==='stage.saved'||topic==='stage.finished') {
@@ -49902,13 +50020,15 @@ function ywCoreAllowed(e,topic,id,ref,onVisit) {
   if (!ch || ch.data.sandbox || ywBlkOn(e,ch)) return false;
   if (topic==='memory.change') {
     const prefs=ywMP(e,id);
-    if (!prefs.longTerm || ywMemLocal(id)?.locks?.[ref])return false;
-    const row=e.db.get(`SELECT kind FROM memories WHERE character_id=? AND id=? AND superseded_by IS NULL
+    const local=ywMemLocal(id);
+    if (!prefs.longTerm || local.locks?.[ref])return false;
+    const row=e.db.get(`SELECT kind,created_at FROM memories WHERE character_id=? AND id=? AND superseded_by IS NULL
       AND retracted_at IS NULL AND COALESCE(state,'')<>'待你同意' ${e.db.memorySourceFilter}`,id,ref);
-    return !!row && (row.kind!=='preference' || prefs.prefs);
+    const expiry=row&&ywCoreMemoryExpiry(local,ref,row.created_at);
+    return !!row && (expiry===null || expiry>Date.now()) && Of(row.kind) && (row.kind!=='preference' || prefs.prefs);
   }
   if (ywSoulPermission(e,ch)!=='running' || pi(ch) && !QS('schedule',bg(e,ch,true,false).stage,true)) return false;
-  if (topic==='life.day') return true;
+  if (topic==='life.day') return Number.isSafeInteger(ch.createdAt) && ch.createdAt<=createdAt;
   const visit=ywCoreVisit(e,topic,id,ref,ch);
   if(visit)onVisit?.(visit.at);
   return !!visit;
@@ -49953,6 +50073,101 @@ function ywCoreVisitTicket(e,h,id,body) {
   issued.set(token,{id,revision,stamp,now,wall});
   return {token};
 }
+// Private, short-lived navigation from the receipt to a single current
+// correction. Only the original row owns the text. Recheck source consent,
+// event version, device lock, role incarnation and file lease at each step.
+function ywCoreMemoryReview(e,h,id,b,signal) {
+  const fail=status=>{throw Object.assign(new Error('unavailable'),{status});};
+  const current=()=>!signal?.aborted && h.current() && !globalThis.document?.hidden &&
+    globalThis.YWIdn?.isCurrent?.()!==false;
+  if(!current())return fail(409);
+  const wall=Date.now(), now=e.now().getTime(), issued=h.memoryReceipts??=new Map();
+  for(const [key,r] of issued) {
+    if(wall<r.wall || wall>=r.until || now<r.now || now-r.now>=r.until-r.wall)issued.delete(key);
+  }
+  let old, revision;
+  const op=id===null?b.op:'read';
+  if(id===null){
+    if(Object.keys(b).length!==2 || typeof b.token!=='string' ||
+        !['check','edit','take','resolve','discard'].includes(op))return fail(400);
+    if(op==='discard'){issued.delete(b.token);return {ok:true};}
+    old=issued.get(b.token);
+    if(!old)return fail(409);
+    if(op!=='check')issued.delete(b.token);
+    const stage=op==='take'?'handoff':op==='resolve'?'destination':'preview';
+    if(old.stage!==stage)return fail(409);
+    ({id,revision}=old);
+  }else{
+    if(Object.keys(b).length!==1 || !Number.isSafeInteger(id) || id<1 ||
+        !Number.isSafeInteger(b.revision) || b.revision<1)return fail(400);
+    revision=b.revision;
+  }
+  const {actor,ref,createdAt}=h.events.memory(id,revision);
+  const role=zA(e.db,actor);
+  const m=e.db.get(`SELECT kind,content,created_at,state,importance,pinned,resolved_at
+    FROM memories WHERE character_id=? AND id=? AND source='user' AND created_at<=?
+    AND superseded_by IS NULL AND retracted_at IS NULL AND COALESCE(state,'')<>'待你同意'
+    ${e.db.memorySourceFilter}`,actor,ref,createdAt);
+  if(!m||!role||role.kind==='npc'||!Number.isSafeInteger(role.createdAt)||role.createdAt>m.created_at||
+     !Of(m.kind)||typeof m.content!=='string'||!m.content.trim()||m.content.length>500||!current())return fail(404);
+  const expiry=ywCoreMemoryExpiry(ywMemLocal(actor),ref,m.created_at);
+  if(expiry!==null && expiry<=Date.now())return fail(404);
+  const stamp=Lo.createHash('sha256').update(JSON.stringify(
+    [actor,role.createdAt,role.name,ref,m.content,m.state,m.kind,m.importance,m.pinned,m.resolved_at,m.created_at,expiry]
+  )).digest('hex');
+  if(old && old.stamp!==stamp){issued.delete(b.token);return fail(409);}
+  const issue=(stage,life)=>{
+    const token=Lo.randomBytes(20).toString('hex');
+    const until=Math.min(wall+life,expiry||Infinity,old?.until||Infinity);
+    if(until<=wall)return fail(409);
+    while(issued.size>=16)issued.delete(issued.keys().next().value);
+    issued.set(token,{stage,id,revision,now,wall,until,stamp});
+    return {token,until};
+  };
+  if(op==='read')return {...issue('preview',120000),content:m.content,at:m.created_at,expiry,label:role.name.slice(0,48)};
+  if(op==='check')return {current:true};
+  if(op==='edit')return issue('handoff',30000);
+  if(op==='take')return {...issue('destination',30000),actor};
+  return {actor,id:ref,content:m.content,state:m.state||'',kind:m.kind,importance:m.importance,createdAt:m.created_at};
+}
+// One private projection shared by the event log and LifeFile. Read the
+// existing weekly totals and the short activity trace. Never run a tick,
+// fetch prose, hydrate a conversation or generate a replacement schedule.
+function ywCoreSoulDay(e,h,b,signal) {
+  const fail=status=>{throw Object.assign(new Error('unavailable'),{status});};
+  const live=()=>!signal?.aborted && !globalThis.document?.hidden && h.current() &&
+    globalThis.YWIdn?.isCurrent?.()!==false;
+  if(!live())return fail(409);
+  const receipt=Object.hasOwn(b,'event'),checking=Object.hasOwn(b,'stamp');
+  const keys=receipt?['event','revision']:['actor','born','day'];
+  if(checking)keys.push('stamp');
+  if(Object.keys(b).length!==keys.length||keys.some(k=>!Object.hasOwn(b,k))||
+      checking&&(typeof b.stamp!=='string'||!/^[0-9a-f]{64}$/.test(b.stamp)))return fail(400);
+  if(receipt){
+    if(!Number.isSafeInteger(b.event)||b.event<1||!Number.isSafeInteger(b.revision)||b.revision<1)return fail(400);
+  }else if(typeof b.actor!=='string'||!b.actor||b.actor.length>256||!Number.isSafeInteger(b.born)||
+           typeof b.day!=='string'||!/^\d{4}-\d\d-\d\d$/.test(b.day))return fail(400);
+  const {actor,day,createdAt}=receipt?h.events.lifeDay(b.event,b.revision):b;
+  const ch=zA(e.db,actor),now=e.now().getTime();
+  if(!ch||!Number.isSafeInteger(ch.createdAt)||ch.createdAt>now||
+     (receipt?ch.createdAt>createdAt:ch.createdAt!==b.born)||
+     !ywCoreAllowed(e,'life.day',actor,day,null,now))return fail(404);
+  const raw=_m(Hm(e,actor)),calendar=ywSoulAvailableDays(e,ch,raw,now);
+  if(!calendar?.days.has(day))return fail(404);
+  const report=globalThis.YWLivingSoul?.dayReview?.({
+    life:raw.life,day,today:calendar.today,now,born:ch.createdAt,showMood:ch.data.emotion?.showMood!==false
+  });
+  if(!report)return fail(404);
+  const label=String(ch.name||'').slice(0,48);
+  const stamp=Lo.createHash('sha256').update(JSON.stringify([
+    h.dayKey??=Lo.randomBytes(20).toString('hex'),actor,ch.createdAt,raw.bornAt,day,label,
+    receipt?b.event:null,receipt?b.revision:null,report
+  ])).digest('hex');
+  if(!live()||checking&&b.stamp!==stamp)return fail(409);
+  if(checking)return {current:true};
+  const {through,...data}=report;
+  return {label,stamp,...data};
+}
 function ywCoreHandle(e) {
   const api=globalThis.YWCoreEvents;
   if (!api || !e?.db || !ywBurstCurrent(e) || gF || ywRestoreTransaction) return null;
@@ -49964,10 +50179,11 @@ function ywCoreHandle(e) {
     !gF && !ywRestoreTransaction && ywBurstCurrent(e);
   const refresh=scope=>source.bus.publish({type:'refresh',scope});
   const events=api.open({db:e.db,current,now:()=>source.now().getTime(),
-    allowed:(t,id,ref,onVisit)=>ywCoreAllowed(source,t,id,ref,onVisit),
+    allowed:(t,id,ref,onVisit,createdAt)=>ywCoreAllowed(source,t,id,ref,onVisit,createdAt),
     name:id=>zA(e.db,id)?.name,
+    lifeDays:(id,now)=>ywSoulAvailableDays(source,zA(e.db,id),_m(Hm(e,id)),now)?.days,
     changed:privateChange=>{
-      if(privateChange && h){h.visits.clear();h.preview=null;}
+      if(privateChange && h){h.visits.clear();h.preview=null;h.dayKey=null;h.memoryReceipts?.clear();}
       refresh(privateChange?'core:privacy':'core:changes');
     },
     delivered:ev=>source.bus.publish({type:'core',topic:ev.topic,receipt:ev.id})
@@ -50639,6 +50855,18 @@ function ywCoreApp(e) {
     return h.events.list({source:c.req.query('source')||null,before:before?Number(before):null});
   }));
   api.get('/api/core/events/:id',run((c,h)=>({log:h.events.history(Number(c.req.param('id')))})));
+  api.post('/api/core/soul-day',run((c,h,b)=>{
+    c.header('Cache-Control','private, no-store');
+    return ywCoreSoulDay(A,h,b,c.req.raw.signal);
+  }));
+  api.post('/api/core/events/:id/memory',run((c,h,b)=>{
+    c.header('Cache-Control','private, no-store');
+    return ywCoreMemoryReview(A,h,Number(c.req.param('id')),b,c.req.raw.signal);
+  }));
+  api.post('/api/core/sources/memory',run((c,h,b)=>{
+    c.header('Cache-Control','private, no-store');
+    return ywCoreMemoryReview(A,h,null,b,c.req.raw.signal);
+  }));
   api.post('/api/core/events/:id/source',run((c,h,b)=>{
     c.header('Cache-Control','no-store');
     return ywCoreVisitTicket(A,h,Number(c.req.param('id')),b);

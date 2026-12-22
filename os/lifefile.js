@@ -181,7 +181,10 @@
     const rows=s.days.slice().reverse().map(d=>{
       const mean=Number.isInteger(d.mood) ? txt('mean','平均心情 {v}%（{n} 筆）',d.samples,d.mood) : '';
       const work=d.activities.map(x=>x.label+' '+txt('duration','{n} 分鐘',x.minutes)).join(' · ');
-      return '<p class="lf-note"><b>'+esc(d.day)+'</b>'+esc(mean ? ' · '+mean : '')+'<br>'+esc(work)+'</p>';
+      const review=window.WarmthSoulDay&&Number.isSafeInteger(s.born)?
+        '<button type="button" class="lf-link" data-no-press data-a="soul-review" data-day="'+esc(d.day)+'">'+
+        esc(txt('review','回看這一天'))+'</button>':'';
+      return '<p class="lf-note"><b>'+esc(d.day)+'</b>'+esc(mean ? ' · '+mean : '')+'<br>'+esc(work)+'</p>'+review;
     });
     return '<details data-part="week" class="lf-week"><summary>'+esc(txt('week','近 7 天的生活紀錄'))+'</summary>'+
       '<p class="lf-note">'+esc(txt('note','按角色當地日期整理。只計入已模擬的時段，缺少取樣時不估算心情。'))+'</p>'+
@@ -190,6 +193,11 @@
   }
   function soulHtml(s) {
     if (!s || s.status==='off') return '';
+    if (s.status==='clock' && Number.isSafeInteger(s.until)) {
+      const value=new Date(s.until).toLocaleString();
+      const note=window.WarmthI18n?.t('soul.clock') || '裝置時間早於已儲存的生活紀錄（{at}）。請核對時間，校時後再開啟。';
+      return '<p class="lf-note" role="status" data-soul-clock>'+esc(note.replace('{at}',value))+'</p>';
+    }
     const note = { locked:'行程尚未開放，生活狀態保密。', paused:'自主生活已暫停。', pending:'尚未有近期的模擬紀錄。' }[s.status];
     if (note) return '<p class="lf-note">'+note+'</p>';
     if (!s.metrics || !s.activity) return '';
@@ -1333,6 +1341,11 @@
     else if (a === 'more') { if (S.ex) { S.ex.err = ''; loadMore(); } }
     else if (a === 'gfp-retry') { S.gfp = null; renderPanel(true); }
     else if (a === 'chat') goChat(b);
+    else if (a === 'soul-review') {
+      const actor=S.id,day=b.dataset.day,born=S.d?.soul?.born;
+      if(!actor||!Number.isSafeInteger(born)||!S.d.soul.days?.some(r=>r.day===day))return;
+      window.WarmthSoulDay?.open({actor,born,day},()=>valid()&&S.id===actor&&S.d?.soul?.born===born);
+    }
     else if (a === 'soul-relation') setTab('growth');
     else if (a === 'soul-schedule' || a === 'soul-phone') {
       const schedule = a === 'soul-schedule';

@@ -25,6 +25,7 @@
     select.setAttribute('aria-label',T('all'));
   }
   function reset(){
+    dismissMemory?.();
     ++sequence; view=null; cursors=[null]; picked=null;
     feed.replaceChildren(); perms.replaceChildren(); select.replaceChildren();
     $('prev').hidden=$('next').hidden=true;
@@ -91,14 +92,147 @@
       if(active() && seq!==sequence)load();
     }
   }
+  // A correction never appears in the feed, preview metadata or audit.
+  // Reveal exactly one current body after a fresh, foreground-only check.
+  let dismissMemory;
+  function reviewMemory(row,b){
+    if(dismissMemory || !active() || busy || !b.isConnected)return;
+    const owner=W.draftOwner(), seq=++sequence;
+    if(!owner)return;
+    const endpoint='/api/core/sources/memory';
+    const dialog=W.ui.dialog(T('memoryNow'),'core-memory');
+    const status=text('p',T('memoryChecking'));
+    status.setAttribute('role','status');
+    const body=document.createElement('div');
+    const controlsRow=document.createElement('div');
+    controlsRow.className='actions';
+    const edit=button('memoryEdit',startEdit), cancel=button('memoryClose',()=>close());
+    edit.hidden=true;
+    controlsRow.append(cancel,edit);
+    const heading=text('h2',T('memoryNow'));
+    dialog.append(heading,status,body,controlsRow);
+    let closed=false,token='',watch,expiry,timeout,pending,phase='';
+    const current=()=>!closed&&dialog.open&&active()&&!document.hidden&&
+      seq===sequence&&W.draftOwner()===owner&&b.isConnected;
+    function stop(){
+      clearTimeout(timeout);
+      clearTimeout(watch);
+      pending?.abort();
+      pending=null;
+    }
+    function release(value){
+      if(value&&W.draftOwner()===owner)W.api(endpoint,{body:{op:'discard',token:value}}).catch(()=>{});
+    }
+    function clear(){
+      stop();
+      clearTimeout(expiry);
+      release(token);
+      token='';
+      body.replaceChildren();
+      edit.hidden=true;
+    }
+    function close(){
+      if(closed)return;
+      closed=true;
+      clear();
+      dismissMemory=null;
+      window.removeEventListener('pagehide',close);
+      document.removeEventListener('warmth:lang',close);
+      controls(false);
+      if(dialog.open)dialog.close();
+      dialog.replaceChildren();
+      dialog.remove();
+      if(active()&&phase!=='opening')queueMicrotask(load);
+    }
+    function error(reason){
+      if(!current())return close();
+      clear();
+      status.textContent=T(reason);
+      status.setAttribute('role','alert');
+      cancel.focus({preventScroll:true});
+    }
+    async function request(op){
+      stop();
+      phase=op;
+      const controller=pending=new AbortController();
+      timeout=setTimeout(()=>{if(pending===controller)error('error');},12000);
+      const reading=op==='read';
+      try{
+        const result=await W.api(reading?api+'/'+row.id+'/memory':endpoint,{
+          body:reading?{revision:row.revision}:{op,token},signal:controller.signal
+        });
+        if(!current()||controller.signal.aborted){release(result?.token);return;}
+        return result;
+      }catch(e){
+        if(!controller.signal.aborted)error([404,409].includes(e?.status)?'memoryGone':'error');
+      }finally{
+        if(pending===controller){clearTimeout(timeout);pending=null;}
+      }
+    }
+    async function verify(){
+      const checked=await request('check');
+      if(checked?.current!==true||!current()||phase!=='check'||!token)return false;
+      watch=setTimeout(()=>{if(current())verify();else close();},10000);
+      return true;
+    }
+    async function show(){
+      const r=await request('read');
+      if(!r||!current())return;
+      token=r.token;
+      if(!token||!r.content||!Number.isSafeInteger(r.until)||r.until<=Date.now())return error('memoryGone');
+      expiry=setTimeout(()=>error('memoryGone'),r.until-Date.now());
+      // If reading the original was delayed, recheck without returning text.
+      if(!await verify()||!current())return;
+      const format=at=>new Date(at).toLocaleString(L.lang(),{dateStyle:'medium',timeStyle:'short'});
+      status.textContent=r.label;
+      const value=text('blockquote',r.content);
+      value.setAttribute('dir','auto');
+      value.setAttribute('data-no-hans','');
+      body.append(value,text('p',T('memoryTime')+' '+format(r.at)));
+      if(r.expiry)body.append(text('p',T('memoryUntil')+' '+format(r.expiry)));
+      body.append(text('p',T('memoryHint')));
+      const ready=await W.memoryIntent?.available();
+      if(!current()||!token)return;
+      if(ready)edit.hidden=false;
+      else body.append(text('p',T('memoryOffline')));
+    }
+    async function startEdit(){
+      if(!current()||!token||edit.hidden||edit.disabled)return;
+      edit.disabled=true;
+      if(navigator.onLine===false && !await W.memoryIntent.available()){
+        if(current()&&token){
+          edit.hidden=true;
+          body.append(text('p',T('memoryOffline')));
+        }
+        return;
+      }
+      if(!current()||!token)return;
+      status.textContent=T('memoryChecking');
+      const r=await request('edit');
+      if(!r||!current()||!token)return;
+      if(!W.memoryIntent?.send(r.token,r.until)){release(r.token);return error('memoryGone');}
+      phase='opening';
+      close();
+      W.go('Memory.html',b);
+    }
+    controls(true);
+    dismissMemory=close;
+    dialog.oncancel=e=>{e.preventDefault();close();};
+    dialog.onclose=close;
+    window.addEventListener('pagehide',close,{once:true});
+    document.addEventListener('warmth:lang',close);
+    ui.append(dialog);
+    dialog.showModal();
+    show().catch(()=>error('error'));
+  }
   function openSource(row,b){
     if(!active() || busy || !view?.items.includes(row))return;
     let path='Workspace.html';
-    if(row.topic==='life.day'||row.topic==='memory.change'){
-      const memory=row.topic==='memory.change';
-      try{sessionStorage.setItem(memory?'warmth.memory.char':'warmth.life.char',row.actor);}
+    if(row.topic==='memory.change')return reviewMemory(row,b);
+    if(row.topic==='life.day'){
+      try{sessionStorage.setItem('warmth.life.char',row.actor);}
       catch {report();return;}
-      path=memory?'Memory.html':'LifeFile.html';
+      path='LifeFile.html';
     }
     if(['club.visit','world.visit'].includes(row.topic))return visit(row,b);
     if(['table.saved','file.change'].includes(row.topic))path='Files.html';
@@ -121,6 +255,7 @@
     const date=text('time',(row.visitedAt?T('loggedAt')+' ':'')+time(row.createdAt)+' · '+T(row.status));
     date.dateTime=new Date(row.createdAt).toISOString();
     el.append(date,text('h3',(row.label?row.label+' · ':'')+T(row.topic)));
+    if(row.day)el.append(text('p',L.t('soul.localDay')+' '+row.day));
     if(row.visitedAt){
       const arrival=text('time',T('visitedAt')+' '+time(row.visitedAt));
       arrival.dateTime=new Date(row.visitedAt).toISOString();
@@ -139,7 +274,18 @@
     b.setAttribute('aria-expanded','false');
     const open=button('open',ev=>openSource(row,ev.currentTarget));
     if(row.topic==='club.visit'||row.topic==='world.visit')open.textContent=T('visitSource');
-    actions.append(b,open);
+    if(row.topic==='memory.change')open.textContent=T('reviewMemory');
+    actions.append(b);
+    if(row.topic==='life.day' && row.day && row.status!=='cancelled' && window.WarmthSoulDay){
+      const review=button('dayReview',()=>{
+        if(!active() || busy || !review.isConnected)return;
+        window.WarmthSoulDay.open({event:row.id,revision:row.revision},active);
+      });
+      review.dataset.noPress='';
+      review.textContent=L.t('soul.review');
+      actions.append(review);
+    }
+    if(row.topic!=='memory.change'||row.status!=='cancelled')actions.append(open);
     el.append(actions,log);
     return el;
   }
@@ -232,7 +378,7 @@
   W.on(ev=>{
     if(ev.type==='refresh' && ev.scope==='core:changes')invalidate(false);
     if(ev.type==='memory_change'||ev.type==='refresh' &&
-      /^(?:core:privacy|an:|character|proactive|relationship|life:outings|privacy|pause|all$)/.test(ev.scope||''))invalidate(true);
+      /^(?:core:privacy|an:|character|memories|proactive|relationship|life:outings|privacy|pause|all$)/.test(ev.scope||''))invalidate(true);
   });
   // Discard any old filter. Only a fresh, validated workspace handoff can
   // start deeper in history. Returning via Settings always shows recent items.

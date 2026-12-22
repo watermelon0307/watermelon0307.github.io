@@ -507,6 +507,15 @@
         });
         hintObserver.observe(view,{attributes:true,attributeFilter:['data-view']});
       }
+      if(page==='Memory'){
+        var doc=frameWin()?.document, sheet=doc?.getElementById('msheet'), hall=doc?.getElementById('mview');
+        if(!sheet||!hall||!sheet.hidden||hall.getAttribute('aria-busy')==='true')return;
+        hintObserver=new MutationObserver(function(){
+          if(!sheet.hidden||hall.getAttribute('aria-busy')==='true')hideHint();
+        });
+        hintObserver.observe(sheet,{attributes:true,attributeFilter:['hidden']});
+        hintObserver.observe(hall,{attributes:true,attributeFilter:['aria-busy']});
+      }
       hintEl = el('div', 'ywt-hint', '<p>' + esc(h.text) + '</p><div>' + (h.ch && CH[h.ch] ? '<button type="button" data-h="go">看教學</button>' : '') + '<button type="button" data-h="x">知道了</button></div>');
       document.body.appendChild(hintEl);
       hintEl.addEventListener('click', function (e) { var b = e.target.closest('[data-h]'); if (!b) return; var k = b.getAttribute('data-h'); hideHint(); if (k === 'go') start(h.ch); });
@@ -522,14 +531,16 @@
         setTimeout(function(){h.remove();},300);
       }
     }
-    return { show: show, hide: hide, ok: ok, done: done, say: say, pill: pillShow, hint: hint };
+    return { show: show, hide: hide, ok: ok, done: done, say: say, pill: pillShow, hint: hint, hideHint: hideHint };
   })();
 
   // ---------- 看畫面換到哪：page:頁名 事件、第一次來的小提示 ----------
   var lastPage = '';
   setInterval(function () {
-    var p = curPage(); if (!p || p === lastPage) return;
+    var p = curPage(); if (p === lastPage) return;
+    ui.hideHint();
     lastPage = p;
+    if (!p) return;
     emit('page:' + p);
     if (!C || run || st.off || st.hints === false) return;
     var h = C.hints && C.hints[p];
