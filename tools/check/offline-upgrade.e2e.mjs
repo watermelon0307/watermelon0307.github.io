@@ -559,6 +559,11 @@ async function checkChat(expected) {
         if(process.env.OFFLINE_CALENDAR==='1'){
           const {verifyCalendarFile}=await import('./calendar-file.mjs');
           await verifyCalendarFile(page,{offline:true});
+          if(process.env.OFFLINE_AGENDA==='1'){
+            const {verifyCalendarSearch}=await import('./calendar-browse.mjs');
+            await verifyCalendarSearch(page,{offline:true});
+            pass('斷網時跨日搜尋，勾選匯出、改期後在設定頁核對新日期');
+          }
           pass('斷網時核對行程與待辦，匯出選取項目及備註，舊選取不可重用');
         }
         await boot(build);
@@ -1220,6 +1225,7 @@ try {
   if(workspace){
     if(todoEditor){
       const files=['yw-todo.js','os/todo-core.js','os/todo-editor.css'];
+      if(process.env.OFFLINE_AGENDA==='1')files.push('os/agenda-browser.mjs');
       if(process.env.OFFLINE_CALENDAR==='1')files.push('os/agenda-sheet.mjs','os/agenda-export.mjs','os/flow/calendar-file.mjs');
       for(const file of files){
         drop=file;
