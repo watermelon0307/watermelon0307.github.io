@@ -13397,6 +13397,18 @@ class dCA {
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_memories_source ON memories(source_message_id,character_id) WHERE source_message_id IS NOT NULL");
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_unresolved_source ON unresolved(source_message_id,character_id) WHERE source_message_id IS NOT NULL");
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_unresolved_open ON unresolved(character_id,created_at) WHERE closed_at IS NULL");
+    // 記憶檔案（yw-memfile.js）：使用者自己管的檔案和每條的紀錄。舊存檔、還原回來的備份打開時自動補上這兩張表；
+    // 跟著整份存檔走，所以備份、雲端同步、清除全部資料都不用另外處理。
+    // 回滾：舊版程式不讀這兩張表，留著沒有影響；真的要拿掉：DROP TABLE mem_file_log; DROP TABLE mem_file;
+    this.raw.exec(`CREATE TABLE IF NOT EXISTS mem_file (
+        id TEXT PRIMARY KEY, tab TEXT NOT NULL, level TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', content TEXT NOT NULL,
+        aliases TEXT NOT NULL DEFAULT '[]', scope TEXT NOT NULL DEFAULT '[]', source TEXT NOT NULL DEFAULT 'user',
+        source_message_id TEXT, by_character TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER
+      );
+      CREATE TABLE IF NOT EXISTS mem_file_log (
+        id TEXT PRIMARY KEY, entry_id TEXT NOT NULL, at INTEGER NOT NULL, act TEXT NOT NULL, snapshot TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_mem_file_log ON mem_file_log(entry_id,at);`);
   }
   all(A, ...t) {
     const measure = window.ywMeasureSQL;
@@ -32300,6 +32312,11 @@ async function DAA(e, A) {
     const a = ot(e.db);
     $s(e, t.characterId, { reviewed: null, content: `你們通了 ${cv(i)} 的電話。${a.nickname || "對方"}說了：「${s.join("」「").slice(0, 200)}」`, state: "通話已結束", importance: 2, source: "call" });
   }
+  // 通話裡你明說「記住這件事」：掛斷後在聊天室出一張確認卡，按了才寫進記憶檔案
+  try {
+    const card = globalThis.YWMemFile?.callCard(e, ywMfDeps, n, t.transcript);
+    card && Et(e, { conversationId: n.id, sender: t.characterId, ...card });
+  } catch (x) { console.error("[memfile] call", x); }
   return t;
 }
 async function bAA(e, A) {
@@ -32324,6 +32341,10 @@ async function SAA(e, A) {
   const s = e.data.tuning.reminders;
   t.kind === "wake" || t.kind === "reminder" ? (await ki(e, t.characterId, `你打電話叫對方（${t.reason}），TA沒接。傳訊息叫TA，語氣要符合你的性格（第 ${t.attempt} 次）。`), t.attempt < s.wakeMaxRetries && $t(e, "call_retry", e.now().getTime() + s.wakeRetryMin * 6e4, { reason: t.reason, kind: t.kind, attempt: t.attempt + 1 }, t.characterId)) : i && i.data.personality.clingy >= 70 && !i.data.virtualSelf && await ki(e, t.characterId, "你剛剛打電話給對方，TA沒接。傳一則訊息（符合你的性格，不要太長）。"), i && await tu(e, { title: `${i.name} 的未接來電`, body: t.kind === "wake" ? "TA 在叫你起床" : "回撥給 TA？", url: `/chat/${n.id}`, tag: `missed-${t.id}`, icon: i.avatar });
 }
+function ywMfText(note) {
+  return note?.text ? `
+${note.text}` : "";
+}
 async function OJ(e, A, t, ywO) {
   const i = zA(e.db, A.characterId), n = ot(e.db), s = Zl({ character: i, user: n, rules: mr(e, i.id).map((B) => B.content), relations: dc(e.db, i.id), allowActions: false, scene: "call", oocNotes: ywCallFeedback(e, i.id), stageLines: ywTone.add((GtA(e, i) ?? "").split(`
 `).map((B) => B.replace(/^[-・\s]+/, "").trim()).filter(Boolean), i, ywToneOk(e, i), "call"), speechLine: oi(e), worldLine: Lg(e, i) }), a = fAA(e, A)?.seed ?? A.reason, g = [{ role: "user", content: A.kind === "user" ? "（導演提示）對方打電話給你，你剛接起來。" : `（導演提示）你打電話給對方，TA剛接起來。你打這通電話的原因：${a}` }];
@@ -32345,7 +32366,7 @@ async function OJ(e, A, t, ywO) {
     else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
   const ywNoMem = st(ywMainRow(e.db, i.id, "settings")?.settings, {})?.noRecall === true, ywRs = ywNoMem ? [] : ywRecallRows(e, i.id), ywKeep = ywResident(ywRs);
-  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), ...(ywNoMem ? { memories: "", facts: null, careHints: "" } : { resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) });   // 主線完全隔離時，通話裡也不帶記憶（收藏的那幾條也不帶）
+  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), ...(ywNoMem ? { memories: "", facts: null, careHints: "" } : { resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) }) + (ywNoMem || !ywMP(e, i.id).longTerm ? "" : ywMfText(globalThis.YWMemFile?.note(e, i.id, { text: t ?? "", recent: `${A.transcript.slice(-6).map((B) => B.text).join("\n")} ${a}` })));   // 主線完全隔離時，通話裡也不帶記憶（收藏的那幾條、記憶檔案也不帶）
   if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
   try {
     const ywB = new Set(globalThis.__ywGen || []), ywP = e.llm.get({ characterId: A.characterId }).stream({ system: s + ywCallRules(e, i, ywO, A), context: C, messages: g, maxTokens: 320, fast: true, signal: ywO?.ac?.signal, purpose: "chat", mock: { nl: ywNL.code(i), kind: "call", name: i.name, catchphrases: i.data.speech.catchphrases, emojis: [], callUser: i.data.speech.callUser || n.nickname, lastUser: t ?? "", extra: { opening: !t, callKind: A.kind } } }, ywO?.on), ywM = [...globalThis.__ywGen || []].filter((a10) => !ywB.has(a10));
@@ -36560,6 +36581,7 @@ function CMA(e, A) {
     for (const i of ["stickers_ai", "ai_photos", "letters", "letter_dispatch", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     ywTpForget(e,A);
     ywForgetRoleSettings(e.db,A);
+    globalThis.YWMemFile?.forgetCharacter(e,A);
     e.db.setSetting(ywDreamRoleKey(A),Ze("dream_role_"));
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
@@ -42593,6 +42615,12 @@ function ywDreamTurn(e,room,character) {
     return {text:grant.text,start,close,current,stream};
   } catch { return null; }
 }
+// 你這次說的話：TA 還沒回之前連著傳的那幾則
+function ywMfSaid(list) {
+  const said = [];
+  for (let k = list.length - 1; k >= 0 && list[k].sender === "user"; k--) if (list[k].kind === "text" || list[k].kind === "voice") said.unshift(list[k].content);
+  return said.join("\n");
+}
 async function Ul(e, A) {
   const { conv: t, character: i } = A, n = e.data.tuning.chat, s = ot(e.db), a = s.nickname || s.name || "你", ywIso = t.type === "direct" && t.settings.noRecall === true, r = A.ywVisit ? "chat" : t.settings.mode ?? (t.type === "story" ? "novel" : "chat"), g = n.modes[r], I = A.turnId ?? A.burstTurn?.id ?? Ze("t_"), C = A.variant ?? 0;
   const contact = A.contact;
@@ -42687,6 +42715,13 @@ async function Ul(e, A) {
     trace.valid = validRecall;
     if (note) A = { ...A, extraContext: ((A.extraContext ?? "") + note).trim() };
   }
+  // 記憶檔案：你允許這位角色看的那幾條。完全隔離、關掉長期記憶、小說、劇情章節、危機時都不帶
+  const ywMf = mayRecall && r !== "novel" && !A.crisis && !t.settings.chapterId ? globalThis.YWMemFile?.note(e, i.id, {
+    text: ywMfSaid(d) || A.directorNote || "", recent: d.filter((hA) => hA.kind === "text" || hA.kind === "voice").slice(-6).map((hA) => hA.content).join("\n") }) : null;
+  // TA 能不能提議寫進檔案：只在你剛說完話的一般回覆裡，主動訊息、串門、危機都不提
+  const ywMfAsk = c && r === "chat" && !A.crisis && !A.ywVisit && !contact && !A.directorNote && d.at(-1)?.sender === "user";
+  if (ywMf?.text || ywMfAsk) A = { ...A, extraContext: ((A.extraContext ?? "") + ywMfText(ywMf) + (ywMfAsk ? `
+${globalThis.YWMemFile?.hint(e, ywMfDeps, t, d) || ""}` : "")).trim() || void 0 };
   const dream=A.live && B && mayRecall && !A.crisis && !contact ? ywDreamTurn(e,t,i) : null;
   const x = y$({ now: L, weekday: SJ[L.getDay()], activity, memories,
     resident: resident.text, profile: mayRecall ? ywPMProfile(e, i.id, {rows:loose,skip:memories}) : "",
@@ -42781,6 +42816,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
       // 思路（12/11）：這一輪想起的記憶先放進折疊卡片；模型的思考、[[think]] 那一行之後併進同一張
       if (!contact && !A.crisis && !A.ywVisit && ywOptOn(t, "think")) {
         const details = ywTurnMems(trace,R);
+        for (const hit of ywMf?.hits || []) if (details.mems.length < 5 && !details.mems.includes(hit.t)) details.mems.push(hit.t), details.memWhy[hit.t] = hit.why;
         if (details.mems.length) mA.ywThink(details);
       }
       // 聯網搜索：你明說要查（ask），或這句在問要查證的事（auto：新聞、日期、價格、「誰是…」；問 TA 自己的事不查）
@@ -43020,6 +43056,13 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
   }
   if (contact && !contact.current()) return nA;
   if (c && rA && !A.crisis && !A.ywVisit && ywOptOn(t, "choices")) for (const hA of ywChoicesAll(rA, ywMA)) nA.push(Et(e, { conversationId: t.id, sender: i.id, kind: "action", content: `［選項卡］${hA.q}：${hA.opts.join("／")}`, meta: { action: { type: "choice", q: hA.q, opts: hA.opts, multi: hA.multi, st: "open" } }, turnId: I, variant: C })), BA = true;
+  // 記憶檔案的確認卡：只是提議，你按了「記下來」才會寫
+  if (ywMfAsk && rA && t.type === "direct") try {
+    const hA = globalThis.YWMemFile?.card(e, ywMfDeps, t, i, d, rA);
+    hA && nA.push(Et(e, { conversationId: t.id, sender: i.id, turnId: I, variant: C, ...hA })), hA && (BA = true);
+  } catch (hA) {
+    console.error("[memfile]", hA);
+  }
   if (c && rA && !A.turnId && !A.burstTurn?.resume && !A.ywVisit) try {
     const hA = await Vi.afterReply(e, t, i, rA, I, C, { crisis: !!A.crisis, contact });
     hA.length && (nA.push(...hA), BA = true);
@@ -43196,6 +43239,16 @@ function ywMemoClean(list, pref) {
 }
 // Only the current local file can redeem a preview. Keep no draft text,
 // quotes, prompts or provider responses in the ticket cache.
+// 記憶檔案（yw-memfile.js）要用到的主程式工具。沒載入那支檔案時一律當作沒有檔案，聊天照舊。
+const ywMfDeps={
+  id:Ze, msg:ea, edit:pa, why:ywNoMemWhy, conv:(e,id)=>Xn(e.db,id),
+  find:(e,id)=>{const r=e.db.get("SELECT * FROM messages WHERE id=? AND deleted_at IS NULL",id);return r?ea(r):null;},
+  // 沒有隱私檢查模組就當成不安全，寧可不寫
+  safe(text){try{return ywPM()?.secrets(String(text)).hard===false;}catch{return false;}},
+  chars:e=>e.db.all("SELECT id,name,avatar,data FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,created_at").map(r=>
+    ({id:r.id,name:r.name,avatar:r.avatar||"",longTerm:st(r.data,{})?.memoryPrefs?.longTerm!==false})),
+  flush:e=>Promise.resolve().then(()=>e.db.raw.flush()).then(()=>true,()=>false)
+};
 const ywMemoDrafts=new WeakMap();
 function ywMemoDigest(data) {
   return Lo.createHash("sha256").update(JSON.stringify(data)).digest("hex");
@@ -43223,7 +43276,7 @@ function ywMemoSelection(e, room, ids) {
     ids.some(id=>typeof id!=="string" || !id || id.length>200))return null;
   const {db}=e;
   // 貼圖和通話紀錄本來就不寫進記憶：選到就略過，不要讓整批退回（TA 會自己附貼圖）
-  const aside=new Set(db.all("SELECT id FROM messages WHERE id IN (SELECT value FROM json_each(?)) AND conversation_id=? AND kind IN ('sticker','call')",JSON.stringify(ids),room).map(r=>r.id));
+  const aside=new Set(db.all("SELECT id FROM messages WHERE id IN (SELECT value FROM json_each(?)) AND conversation_id=? AND (kind IN ('sticker','call') OR kind='action' AND json_valid(meta) AND json_extract(meta,'$.action.type')='memfile')",JSON.stringify(ids),room).map(r=>r.id));
   const selected=[...new Set(ids)].filter(id=>!aside.has(id));
   if(!selected.length)return null;
   const conv=db.get("SELECT type,members,settings FROM conversations WHERE id=?",room);
@@ -54498,6 +54551,7 @@ async function ywDreamSharing(A,c,op) {
 
 function zUA(e) {
   const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
+  const ywMfRoute=c=>globalThis.YWMemFile?globalThis.YWMemFile.handle(e.ctx,c,ywMfDeps):c.json({error:"記憶檔案沒有載入，重新打開餘溫再試"},503);
   const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
     if (!c) return false;
     const E = A.data.dressup, d = [...E.frames, ...E.bubbles, ...E.backgrounds].find((f) => f.id === c);
@@ -55775,7 +55829,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       ywSourceChanged(A,f.conversationId,f.id);
     }
     return c.json(updated);
-  }), i.post("/api/conversations/:id/memorize", async (c) => {
+  }), i.all("/api/memfile", ywMfRoute), i.all("/api/memfile/*", ywMfRoute), i.post("/api/conversations/:id/memorize", async (c) => {
     // 多選生成記憶。只有這份存檔裡仍有效的草稿能以原來的選取確認一次。
     const E=await c.req.json().catch(()=>null)??{}, room=c.req.param("id"), signal=c.req.raw.signal;
     const d=E.save ? await ywMemoSave(A,room,E,signal) : await ywMemoDraft(A,room,E.ids,signal);
@@ -57266,7 +57320,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "footprints", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);   // footprints：TA 的足跡（生命檔案的「經歷」，2026-12-17 起一起匯出）
-    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d==="os_documents" || d==="os_revisions" || d==="os_stage" || d==="world_journals") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d.startsWith("mem_file") || d==="os_documents" || d==="os_revisions" || d==="os_stage" || d==="world_journals") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
     Object.assign(E, ywDreamDB(A).exportRows());   // 夢境（dl_lines、dl_msgs）：不符合上面的前綴，要自己帶；還沒搬進資料庫的夢在 localStorage，用夢境的「匯出 JSON」
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
