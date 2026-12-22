@@ -43128,7 +43128,11 @@ function ywMemoDisplayName(value,pref,defaultName) {
 function ywMemoSelection(e, room, ids) {
   if(!Array.isArray(ids) || !ids.length || ids.length>60 ||
     ids.some(id=>typeof id!=="string" || !id || id.length>200))return null;
-  const {db}=e, selected=[...new Set(ids)];
+  const {db}=e;
+  // 貼圖和通話紀錄本來就不寫進記憶：選到就略過，不要讓整批退回（TA 會自己附貼圖）
+  const aside=new Set(db.all("SELECT id FROM messages WHERE id IN (SELECT value FROM json_each(?)) AND conversation_id=? AND kind IN ('sticker','call')",JSON.stringify(ids),room).map(r=>r.id));
+  const selected=[...new Set(ids)].filter(id=>!aside.has(id));
+  if(!selected.length)return null;
   const conv=db.get("SELECT type,members,settings FROM conversations WHERE id=?",room);
   if(conv?.type!=="direct")return null;
   const members=st(conv.members,null), cfg=st(conv.settings??"{}",null);
