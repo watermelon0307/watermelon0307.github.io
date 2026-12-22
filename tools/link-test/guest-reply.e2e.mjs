@@ -304,4 +304,92 @@ try {
   }
   assert.deepEqual(errors,[]);
   console.log('✓ 完整啟用時只讀一次，僅明確缺少新 RPC 才走舊版。授權錯誤、忙碌、票據異常、換角、斷線都不會啟動模型');
+  // Hold a second claim to the stricter rules of the original read.
+  // A failed refresh cannot fall back to the first transcript or a
+  // legacy read, even when the old claim was fully authorised.
+  const supplement=await page.evaluate(async()=>{
+    const base=window.replyConfig.supabaseUrl+'/rest/v1/rpc/warmth_link_',all={}
+    const initialFetch=window.fetch,initialContext=WarmthGuests.roomContext,initialGet=YWVecMemApp.llm.get
+    const initialHint=WarmthGuests.pendingTurnUpdate
+    const original={id:14,who:'小魚',bot:false,me:false,member:'private-first',text:'讀者，明天開門嗎？',to_me:true}
+    const extra={id:15,who:'小魚',bot:false,me:false,member:'private-first',text:'我是問東館。'}
+    const old={epoch:'test',consent:true,enabled:true,claimed:true,stamp:'45'.repeat(32),lines:[original],guests:[]}
+    try{
+      for(const step of ['ok','withdrawn','oldStamp','closed','epoch','noConsent','recalled','sameName','otherGuest',
+        'changedSeat','newOwner','initialGone','moved','busy','missing','down','later','expired','uncertain','noHint','alreadyCurrent',
+        'sameSeat','otherCall','foreign','noAuthor','newName','changedCall','newBook','noTarget','fakeSeat','badIndex','missingIndex','bot']){
+        const next={...old,stamp:'af'.repeat(32),lines:[{...original},{...extra}]}
+        const [first,follow]=next.lines
+        if(step==='oldStamp')next.stamp=old.stamp
+        if(step==='closed')next.enabled=false
+        if(step==='epoch')next.epoch='another'
+        if(step==='noConsent')next.consent=false
+        if(step==='recalled')next.lines.pop()
+        if(step==='sameName')follow.member='private-twin'
+        if(step==='changedSeat')first.member='private-twin'
+        if(step==='newOwner')follow.me=true
+        if(step==='initialGone')next.lines.shift()
+        if(step==='otherGuest')follow.to_me=false
+        const called=step==='sameSeat'||step==='otherCall'||step==='changedCall'||step==='noTarget'
+        if(called&&step!=='noTarget'||step==='fakeSeat')follow.to_me=true
+        if(step==='noAuthor')delete follow.member
+        if(step==='bot')follow.bot=true
+        if(step==='newName')first.member='private-new'
+        if(step==='newBook')next.book_parts={base:'',topics:[]}
+        if(step==='badIndex')next.lines.push({id:'16'})
+        if(step==='missingIndex')next.lines.push({})
+        if(step==='otherCall'||step==='foreign')follow.member='private-other'
+        if(step==='moved')first.to_me=false
+        if(step==='busy')next.claimed=false
+        if(step==='later')follow.reply=11
+        if(step==='expired')delete next.stamp
+        let reads=0,models=0,legacy=0,shape=true,used=false
+        window.fetch=async(url,init)=>{
+          if(url===base+'begin_turn'){
+            reads++
+            const a=JSON.parse(init.body)
+            if(Object.keys(a).length!==5||a.p_epoch!=='test'||a.p_room!=='room'||a.p_key!=='key'||a.p_origin!==14||a.p_trigger!==14)shape=false
+            if(reads===1)return Response.json(step==='alreadyCurrent'?next:old)
+            if(step==='missing')return Response.json({code:'PGRST202'},{status:404})
+            if(step==='down')return Response.json({code:'busy'},{status:503})
+            if(step==='uncertain')throw Error('Test interruption')
+            return Response.json(next)
+          }
+          if(url===base+'ai'){legacy++;return Response.json(old)}
+          return initialFetch(url,init)
+        }
+        WarmthGuests.pendingTurnUpdate=(room,id,key,epoch,origin,seen,member,required)=>{
+          if(step==='noHint'||seen>=15||step==='withdrawn'&&required)return 0
+          return room==='room'&&id==='reader_group_scene'&&key==='key'&&epoch==='test'&&origin===14&&seen===14&&member==='private-first'?
+            {id:15,addition:step!=='otherCall',invited:called&&!(required&&step==='changedCall')}:null
+        }
+        WarmthGuests.roomContext=()=>({key:'key',cast:[],authors:{14:2,15:2},replies:{},addressed:{14:true}})
+        YWVecMemApp.llm.get=()=>({name:'test',stream:async request=>{
+          models++
+          const content=JSON.stringify([request.system,request.messages])
+          if(content.includes('private-'))shape=false
+          used=content.includes('東館')
+          return '九點開門。'
+        }})
+        const reply=await initialFetch('/api/link/reply',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({characterId:'reader_group_scene',roomId:'room',origin:14,messageId:14,guestKey:'key',epoch:'test'})}).catch(()=>null)
+        const data=await reply?.json().catch(()=>null)
+        all[step]={reads,models,legacy,shape,used,seen:data?.seen||null,directId:data?.directId||null,reply:data?.text||null}
+      }
+    }finally{
+      window.fetch=initialFetch
+      WarmthGuests.roomContext=initialContext
+      WarmthGuests.pendingTurnUpdate=initialHint
+      YWVecMemApp.llm.get=initialGet
+    }
+    return all
+  })
+  for(const [step,r] of Object.entries(supplement)){
+    const called=step==='sameSeat'||step==='otherCall'
+    const normal=step==='noHint',used=called||step==='ok'||step==='alreadyCurrent',accepted=normal||used
+    assert.deepEqual(r,{reads:normal||step==='alreadyCurrent'?1:2,models:Number(accepted),legacy:0,shape:true,used,
+      seen:used?15:normal?14:null,directId:called?15:null,reply:accepted?'九點開門。':null},step)
+  }
+  assert.deepEqual(errors,[])
+  console.log('✓ Late additions, new invitations and 28 stop conditions. No prompt before consent, no fallback on a failed second read')
 }finally{await browser.close();srv.close();}
