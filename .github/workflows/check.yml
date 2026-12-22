@@ -143,7 +143,8 @@ jobs:
           OFFLINE_APPS=1 OFFLINE_NOTES=1 OFFLINE_SEND=1 OFFLINE_WARM=1 node tools/check/offline-upgrade.e2e.mjs
           ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs
           node tools/check/review-2027.e2e.mjs
-          for test in shared-ui preferences character-theme recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
+          node tools/check/chat-styles.test.mjs
+          for test in shared-ui preferences character-theme chat-styles recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node --check os/app-switcher.js
           node --check os/notify-center.js
           # 視窗測試也涵蓋手機寬度（390×844 觸控）的多工切換器與工作區；寬螢幕的長按 Home 條照舊
