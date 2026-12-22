@@ -455,7 +455,7 @@ html[data-world=ocean] .ty-toast{background:#0f2f44;color:#E6F5F6}
 @keyframes tyTin{from{opacity:0;transform:translateY(-8px)}}
 @media (max-width:480px){.ty-seat:not(.me){grid-template-columns:auto minmax(0,1fr) auto}.ty-seat select{grid-row:2;max-width:none;width:100%}.ty-seat select[data-a=arch]{grid-column:1/3}.ty-seat select[data-a=diff]{grid-column:3}.ty-seat .ty-ib{grid-row:1;grid-column:3;justify-self:end}}
 @media (max-width:400px){.ty-trade{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){.ty *,.ty *::before,.ty *::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}.ty-wcard .pv img,.ty-wcard .pv-art,.ty-wcard .bd{transform:none!important}}
+@media (prefers-reduced-motion:reduce){.ty *,.ty *::before,.ty *::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:0s!important}.ty-wcard .pv img,.ty-wcard .pv-art,.ty-wcard .bd{transform:none!important}}
 
 /* 觸控平面棋盤。捲動只發生在標題、玩家列與操作區之間。 */
 .ty-game.is-map{touch-action:auto;background:radial-gradient(ellipse at 20% 24%,var(--wbg2),var(--wbg) 78%)}

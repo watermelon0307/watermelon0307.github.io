@@ -24,7 +24,13 @@ try {
   assert.equal(await p.locator('[data-tile]').count(),88);
   assert.equal(await p.locator('.ty-m-tile.reach').count(),11);
   assert.equal(await p.evaluate(()=>__dice.stage),null);
-  for(const [width,height] of [[390,844],[320,568],[568,320],[844,390],[820,1180],[1280,780]]) {
+  // An implicit transition on width/inset can briefly collapse the board
+  // when a tablet switches between horizontal and vertical player bars.
+  assert.ok(await p.evaluate(()=>['#tyPls','#tyBar','.ty-m-board','.ty-m-grid'].every(q=>{
+    const s=getComputedStyle(document.querySelector(q));
+    return s.transitionProperty==='none' || s.transitionDuration.split(',').every(v=>parseFloat(v)===0);
+  })), 'Reduced motion keeps tablet layout measurements synchronous');
+  for(const [width,height] of [[390,844],[320,568],[568,320],[844,390],[820,1180],[1280,780],[820,1180],[1280,780]]) {
     await p.setViewportSize({width,height});
     await p.waitForFunction(w=>innerWidth===w,width);
     await p.waitForFunction(()=>document.querySelector(".ty-m-board").offsetWidth > 190);
