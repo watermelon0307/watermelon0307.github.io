@@ -19,7 +19,7 @@ sql.exec(`CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, creat
   INSERT INTO conversations VALUES('chat','direct','["A"]','{}');
   INSERT INTO conversations VALUES('different','direct','["B"]','{}');
   CREATE TABLE memories(id TEXT PRIMARY KEY,character_id TEXT,source TEXT,source_message_id TEXT,content TEXT,kind TEXT,
-    pinned INT,state TEXT,created_at INT,flash_at INT,importance INT,retracted_at INT,superseded_by TEXT);
+    pinned INT,state TEXT,created_at INT,flash_at INT,importance INT,retracted_at INT,superseded_by TEXT,scope TEXT);
   INSERT INTO turns VALUES('t',1);`);
 sql.exec(section(app,'CREATE TABLE IF NOT EXISTS memory_inputs (','`);'));
 const db={
@@ -43,7 +43,7 @@ vm.runInNewContext([
 const runtime={db,enabled:true,bus:{publish(){}}};
 const message=sql.prepare(`INSERT INTO messages (id,conversation_id,created_at,sender,content,deleted_at,turn_id,variant,meta)
   VALUES(?,?,?,?,?,?,?,?,?)`);
-const save=sql.prepare('INSERT INTO memories VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)');
+const save=sql.prepare('INSERT INTO memories(id,character_id,source,source_message_id,content,kind,pinned,state,created_at,flash_at,importance,retracted_at,superseded_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)');
 const ids=['active','other','quiet','recall','draft','old','archived','removed','branch','dream','visit','broken'];
 for(const id of ids){
   message.run(id,'chat',20,'user','我喜歡這本書',id==='removed'?30:null,'t',id==='branch'?0:1,
@@ -59,6 +59,13 @@ const rows=()=>Array.from(ctx.ywRecallRows(runtime,'A'),m=>m.id);
 assert.deepEqual(rows(),['active','independent']);
 assert.deepEqual(Array.from(await ctx.activeMems('A'),m=>m.id),rows());
 assert.deepEqual(Array.from(ctx.ywPMKeep(runtime,'A')),['active']);
+// 「只有我看得到」：關鍵字、向量索引、語氣例句都拿不到
+sql.exec("UPDATE memories SET scope='me' WHERE id IN ('active','independent')");
+assert.deepEqual(rows(),[]);
+assert.deepEqual(Array.from(await ctx.activeMems('A'),m=>m.id),[]);
+assert.equal(ctx.ywPMKeep(runtime,'A').length,0);
+sql.exec("UPDATE memories SET scope='all' WHERE id='active'; UPDATE memories SET scope=NULL WHERE id='independent'");
+assert.deepEqual(rows(),['active','independent']);
 sql.exec(`UPDATE conversations SET settings='{"sealAt":20}' WHERE id='chat'`);
 assert.deepEqual(rows(),['independent']);
 sql.exec(`UPDATE conversations SET settings='{}' WHERE id='chat'`);

@@ -329,11 +329,11 @@
         var dirty = false;
         var notes = db.notes.filter(function (n) { if (gone(n)) { dirty = true; return false; } return true; }).map(function (n) {
           var sh = n.share || {}, cm = n.cmts || [], sg = n.sugs || [];
-          var bad = Object.keys(sh).some(function (k) { return !keys[k]; }) || cm.some(function (c) { return c.who && !keys[c.who]; }) || sg.some(function (x) { return x.who && !keys[x.who]; });
+          var bad = Object.keys(sh).some(function (k) { return !keys[k]; }) || cm.some(function (c) { return c.who && !keys[c.who] && c.src !== 'ai'; }) || sg.some(function (x) { return x.who && !keys[x.who]; });
           if (!bad) return n;
           dirty = true;
           var sh2 = {}; Object.keys(sh).forEach(function (k) { if (keys[k]) sh2[k] = sh[k]; });
-          return Object.assign({}, n, { share: sh2, cmts: cm.filter(function (c) { return !c.who || keys[c.who]; }), sugs: sg.filter(function (x) { return !x.who || keys[x.who]; }) });
+          return Object.assign({}, n, { share: sh2, cmts: cm.filter(function (c) { return !c.who || keys[c.who] || c.src === 'ai'; }), sugs: sg.filter(function (x) { return !x.who || keys[x.who]; }) });
         });
         if (dirty) { inst.setState({ db: Object.assign({}, db, { notes: notes }) }); if (typeof inst.persist === 'function') setTimeout(function () { inst.persist(); }, 0); }
         var pr = inst.state.presence;

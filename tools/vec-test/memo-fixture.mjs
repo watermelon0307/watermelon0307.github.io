@@ -13,6 +13,7 @@ export async function memoFixture(run,reopen) {
       const hook=`
         window.testMemo={
           sc,ywRecallRows,ywTidyCands,pc,
+          nRA,Gm,Xn,ywSharedRows,ywResident,ywTurnMems,ywExtractBatch,ywMP,ywMemPut,
           readers:db=>(ywMemoryReaders.get(db)?.size||0)+ywReaderStops.size,
           tickets:db=>typeof ywMemoDrafts==='undefined'?-1:ywMemoDrafts.get(db)?.size||0
         };`;

@@ -1358,6 +1358,9 @@
       var body = { content: content, kind: KINDS.indexOf(String(args.kind || '')) >= 0 ? String(args.kind) : 'event', importance: Math.max(1, Math.min(5, args.importance | 0 || 3)), state: String(args.state || '').slice(0, 120), source: 'chat' };
       return api('/api/characters/' + encodeURIComponent(cid) + '/memories', { body: body,signal }).then(function (m) {
         if (!m || m.id === 'mem_off') return { ok: false, text: '這位角色的長期記憶是關著的，沒有記下來（記憶館裡可以打開）' };
+        if (m.id === 'mem_refused') return { ok: false, text: '這件事沒有記下來：對方更正過，或設成不讓這位角色想起' };
+        if (m.result === 'held') return { ok: false, text: '這件事比較敏感，還沒有記下來：要等對方在記憶館按同意才算數' };
+        if (m.result === 'same') return { ok: true, text: '這件事本來就記得，沒有另外再記一條', structured: { id: m.id, content: m.content } };
         if (!signal?.aborted && !options.localOnly) mirror(cid, content);
         return { ok: true, text: '記下了：「' + content + '」', structured: { id: m.id, content: m.content } };
       });

@@ -134,7 +134,7 @@
   /* ───────── 狀態 ───────── */
   const S = {
     doc: readDoc().doc, today: null, todos: null, names: {}, week: null, weekDay: 0, remind: null, journal: null, share: null, layouts: null,
-    files: null, album: null, todoBusy: {}, todoInput: '', addOpen: false, jText: null, jSaved: 0, jBusy: false, shareBusy: '', chars: null
+    files: null, album: null, todoBusy: Object.create(null), todoInput: '', addOpen: false, jText: null, jSaved: 0, jBusy: false, shareBusy: '', chars: null
   };
   const BLOCKS = [
     ['todos', '待辦', 'check'], ['pins', '釘選', 'pin'], ['week', '接下來 7 天', 'cal'], ['remind', 'TA 的提醒', 'bell'],
@@ -217,9 +217,9 @@
   const TODO_SHOW = 8;
   function todoRow(t, pinBtn) {
     const done = t.doneAt != null, by = TC.byText(t, S.names), late = TC.late(t), due = t.dueAt ? TC.whenText(t.dueAt) : '', busy = !!S.todoBusy[t.id];
-    const meta = [due ? '<span' + (late ? ' class="late"' : '') + '>' + esc(due + (late ? ' · 過期了' : '')) + '</span>' : '', by ? '<span class="by">' + esc(by) + '</span>' : ''].filter(Boolean).join('');
+    const meta = [busy ? '<span role="status">儲存中…</span>' : '', due ? '<span' + (late ? ' class="late"' : '') + '>' + esc(due + (late ? ' · 過期了' : '')) + '</span>' : '', by ? '<span class="by">' + esc(by) + '</span>' : ''].filter(Boolean).join('');
     return '<li class="ws-td' + (done ? ' done' : '') + '" data-id="' + esc(t.id) + '">' +
-      '<button type="button" class="ws-ck" role="checkbox" aria-checked="' + done + '" data-a="todo-tog" data-id="' + esc(t.id) + '"' + (busy ? ' disabled' : '') + ' aria-label="' + esc((done ? '改回還沒做：' : '做完了：') + t.title) + '"><i>' + svg('check') + '</i></button>' +
+      '<button type="button" class="ws-ck" role="checkbox" aria-checked="' + done + '" data-a="todo-tog" data-id="' + esc(t.id) + '"' + (busy ? ' disabled aria-busy="true"' : '') + ' aria-label="' + esc((done ? '改回還沒做：' : '做完了：') + t.title) + '"><i>' + svg('check') + '</i></button>' +
       '<button type="button" class="ws-td-m" data-a="todo-edit" aria-label="' + esc('編輯 ' + t.title) + '" data-id="' + esc(t.id) + '"' + (busy ? ' disabled' : '') + '><span class="ws-td-t">' + esc(t.title) + '</span>' + (meta ? '<span class="ws-td-s">' + meta + '</span>' : '') + '</button>' +
       (pinBtn ? '<button type="button" class="ws-pinb" data-a="pin-todo" data-id="' + esc(t.id) + '" aria-pressed="' + isPinned('todo', t.id) + '" aria-label="' + esc((isPinned('todo', t.id) ? '取消釘選：' : '釘選：') + t.title) + '">' + svg('pin') + '</button>' : '') + '</li>';
   }
@@ -244,6 +244,9 @@
   }
   async function loadTodos() {
     if (!live()) { renderTodos(); renderPins(); return; }
+    // Multiple views (including a pin) can refer to the same row. Do
+    // not expose a SQLite change before its device save has settled.
+    if (Object.values(S.todoBusy).includes('saving')) return;
     const ok = guard('todos');
     try {
       const pins=S.doc.pins.filter(p=>p.type==='todo' && typeof p.ref==='string' && p.ref && p.ref.length<=160).slice(0,PIN_MAX).map(p=>p.ref);
@@ -252,6 +255,7 @@
       S.names = await TC.names(W, list, S.names); if (!ok()) return;
       S.todos = { list,open:result.open,done:result.done };
     } catch (e) { if (!ok()) return; S.todos = { err: msg(e) }; }
+    S.todoBusy = Object.create(null);
     renderTodos(); renderPins(); hero();
   }
   async function todoTog(id) {
@@ -259,9 +263,19 @@
     const t = S.todos && S.todos.list && S.todos.list.find((x) => x.id === id);
     if (!t || S.todoBusy[id]) return;
     const done = t.doneAt == null;
-    S.todoBusy[id] = true; t.doneAt = done ? Date.now() : null; renderTodos(); renderPins();
-    try { await TC.setDone(W, id, done, t.revision); } catch (e) { if(valid())toast('沒有改成功，請核對清單。' + msg(e)); }
-    delete S.todoBusy[id];
+    guard('todos'); // Invalidate reads started before this change.
+    S.todoBusy[id] = 'saving';
+    renderTodos(); renderPins();
+    try {
+      const saved = await TC.setDone(W, id, done, t.revision);
+      if (saved?.id !== id || !saved.revision || (saved.doneAt != null) !== done) throw Error('待辦狀態未確認。');
+    } catch (e) {
+      if (valid()) toast(e.status === 507 ? msg(e) : '沒有改成功，請核對清單。' + msg(e));
+    }
+    if (!valid()) return;
+    // Keep both controls disabled through the authoritative reread, even
+    // if a second edit or a delayed refresh arrives in the meantime.
+    S.todoBusy[id] = 'reading';
     loadTodos(); loadWeek();
   }
   async function todoAdd(input) {
@@ -662,7 +676,7 @@
     const books = dy.books || [];
     const isSample = (b) => typeof b.sample === 'string';
     html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Diary.dc.html"><span class="ws-file-i">' + svg('book') + '</span><span><b>手帳</b><small>' + esc(dy.err ? dy.err : dy.books == null ? '還沒打開過手帳' : books.length ? books.length + ' 本' : '還沒有手帳') + '</small></span>' + svg('right') + '</button>';
-    if (books.length) html += '<ul class="ws-file-l">' + books.slice(0, 3).map((b) => '<li><button type="button" data-go="Diary.dc.html"><span>' + esc(b.priv ? '上鎖的手帳' : String(b.title || '沒有名字的手帳')) + '</span>' + (isSample(b) ? tag('範例', 'sample') : '<time>' + esc((Array.isArray(b.pages) ? b.pages.length : 0) + ' 頁') + '</time>') + '</button></li>').join('') + '</ul>';
+    if (books.length) html += '<ul class="ws-file-l">' + books.slice(0, 3).map((b) => '<li><button type="button" data-go="Diary.dc.html"><span>' + esc(b.vault ? '密碼日記本' : b.priv ? '上鎖的手帳' : String(b.title || '沒有名字的手帳')) + '</span>' + (isSample(b) ? tag('範例', 'sample') : '<time>' + esc(b.vault ? '已加密' : (Array.isArray(b.pages) ? b.pages.length : 0) + ' 頁') + '</time>') + '</button></li>').join('') + '</ul>';
     html += '</div>';
     // 相簿
     const al = S.album;

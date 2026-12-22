@@ -276,7 +276,10 @@
         if (k === 'drop') { sync(); draft.splice(i, 1); paint(); return; }
         if (k !== 'ok' || busy) return;
         sync();
-        var items = draft.filter(function (d) { return String(d.content || '').trim(); });
+        var items = draft.filter(function (d) { return String(d.content || '').trim(); }).map(function (d) {
+          // 內容改過，AI 取的標題可能就不對了，不帶
+          return { content: d.content, kind: d.kind, importance: d.importance, title: d.content === d.from ? d.title || '' : '', keys: d.keys || [] };
+        });
         if (!items.length) { flash('寫點什麼再存'); return; }
         busy = true; b.disabled = true;
         W.api(url, { body: { save: true, ids: ids, items: items, draftId: draftId } }).then(function (r) {
@@ -299,7 +302,7 @@
       W.api(url, { body: { ids: ids } }).then(function (r) {
         if (!el.isConnected) return;
         draftId = r && r.draftId;
-        draft = (r && Array.isArray(r.draft) ? r.draft : []).map(function (d) { return { content: String(d.content || ''), kind: d.kind || 'event', importance: d.importance || 3 }; });
+        draft = (r && Array.isArray(r.draft) ? r.draft : []).map(function (d) { return { content: String(d.content || ''), kind: d.kind || 'event', importance: d.importance || 3, title: d.title || '', keys: Array.isArray(d.keys) ? d.keys : [], from: String(d.content || '') }; });
         el.__ai = !!(r && r.ai);
         paint();
       }, function (er) { var box = el.querySelector('.xz-memo'); if (box) box.innerHTML = '<p class="xm-wait">整理不出來：' + esc(er.message) + '</p><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button></div>'; });
@@ -310,7 +313,7 @@
     function recallSheet(who, m, text) {
       var x = X(), sid = realSid(m);
       if (!x || !sid) return;
-      var nm = nameOf(who), mk = (m.think.memMark || {})[text] || '', busy = false;
+      var nm = nameOf(who), mk = (m.think.memMark || {})[text] || '', why = String((m.think.memWhy || {})[text] || ''), busy = false;
       var send = function (verdict, done) {
         if (busy) return; busy = true;
         W.api('/api/messages/' + encodeURIComponent(sid) + '/mem-mark', { body: { text: text, verdict: verdict } }).then(function (r) {
@@ -324,7 +327,7 @@
       var row = function (k, t, sub, bad) {
         return '<button type="button" class="xz-rc' + (bad ? ' bad' : '') + '" data-xm="' + k + '"><b>' + t + '</b><span>' + sub + '</span></button>';
       };
-      x.openSheet('<div class="xm-peek"><b>' + esc(nm) + ' 想起的這一段</b><p class="xz-rq">' + esc(text) + '</p></div>' +
+      x.openSheet('<div class="xm-peek"><b>' + esc(nm) + ' 想起的這一段</b><p class="xz-rq">' + esc(text) + '</p>' + (why ? '<p class="xz-rw">為什麼想起：' + esc(why) + '</p>' : '') + '</div>' +
         (mk ? '<p class="xm-note xz-rn">已經標成「' + MK[mk] + '」：' + (mk === 'stale' ? '這條記憶收回了，' + esc(nm) + ' 不會再提。' : '這條記憶留著，七天內 ' + esc(nm) + ' 先不主動想起。') + '</p>' +
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">關閉</button><button type="button" class="xm-btn p" data-xm="undo">復原</button></div>'
           : '<div class="xz-rcs">' +

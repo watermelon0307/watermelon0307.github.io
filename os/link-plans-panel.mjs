@@ -12,7 +12,7 @@ import {
   phase,
   stillValid,
 } from './link-plans.mjs'
-import { appointmentPanel } from './link-agenda-panel.mjs'
+import { appointmentPanel, proposalPanel } from './link-agenda-panel.mjs'
 
 const labels = { open: '投票中', closed: '待敲定', confirmed: '已敲定', past: '時段已過', ended: '已結束' }
 const sendLabel = {
@@ -58,6 +58,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     received,
     focusId,
     form,
+    held,
     selection,
     review,
     failure,
@@ -107,7 +108,11 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       draw('已在這台裝置勾選 ' + slots.length + ' 個時段，尚未送出。')
     },
   })
+  const proposal = proposalPanel({
+    W, room, el, button, acts, lead, text, form:()=>form, latest:()=>latest, now, live, draw, warn, wake,
+  })
   const goList = () => {
+    proposal.stop()
     agenda.stop()
     focusId = form = selection = review = null
     draw()
@@ -120,7 +125,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
   }
   function back() {
     if (stopped || failure) return false
-    if (writing || checking || agenda.back()) return true
+    if (writing || checking || proposal.back() || agenda.back()) return true
     if (review) {
       review = null
       draw()
@@ -234,6 +239,8 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
         ),
       )
     fields.push(
+      acts(button('suggest', '比對我的行程', proposal.start)),
+      text('只向伺服器核對群組資格。比對使用這部裝置的餘溫行事曆，草稿和結果只有你看得到。'),
       acts(
         button('back', '返回清單', goList),
         button(
@@ -444,6 +451,10 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       view = 'agenda'
       title = agenda.title()
       children = agenda.view()
+    } else if (form && proposal.active()) {
+      title = '比對我的行程'
+      view = proposal.busy() ? 'comparing' : 'alternatives'
+      children = proposal.view()
     } else if (form) {
       title = '發起揪團'
       view = 'compose'
@@ -456,7 +467,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     const banner = el('p.lk-plan-note', { 'data-notice': true, tabindex: '-1', role: 'status', text: note })
     heading.textContent = title
     content.dataset.plans = view
-    content.setAttribute('aria-busy', String(writing))
+    content.setAttribute('aria-busy', String(writing || proposal.busy()))
     content.replaceChildren(banner, ...children)
     let focus
     if (keep) {
@@ -481,8 +492,18 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       selection = plan()?.choices?.slice() ?? null
       return draw(success[action])
     }
+    // A temporary list failure hides a draft while we cannot verify
+    // the room. Only this same live sheet may restore it, never an
+    // approval, selected suggestion or a previous submit payload.
+    if (held) {
+      form = held
+      held = null
+      review = checking = null
+      return draw('已重新連線。保留原草稿，請重新核對時段和成員。')
+    }
     const current = plan()
     agenda.compatible(current)
+    if (!proposal.compatible()) return
     if (checking) {
       const message = checking
       checking = null
@@ -522,6 +543,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       draw(manual ? '已更新清單。' : '', !!previous && !manual)
   }
   function reject(error, action) {
+    proposal.stop()
     agenda.stop()
     const code = String(error?.code || '')
     if ((code === 'LINK_STALE' || code === 'LINK_GONE') && action !== 'list') {
@@ -543,13 +565,15 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       return
     }
     const denied = code === 'MISSING' || code === 'AUTH' || code.startsWith('LINK_')
+    if (denied || action !== 'list') held = null
+    else if (form) held = form
     failure =
       code === 'MISSING'
         ? '揪團服務尚未開通，請稍後再試。'
         : denied
           ? error.message
           : action === 'list'
-            ? '無法讀取揪團，請檢查網路。'
+            ? held ? '無法讀取揪團。請留在這個視窗重試，草稿會保留到關閉為止。' : '無法讀取揪團，請檢查網路。'
             : '無法確認是否已儲存。請先重新讀取清單並核對，避免重複送出。'
     latest = focusId = form = review = selection = null
     pending = false
@@ -648,12 +672,13 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
   function stop() {
     if (stopped) return
     stopped = true
+    proposal.stop()
     agenda.stop()
     clearTimeout(wakeTimer)
     clearInterval(loop)
     abort()
     for (const off of disposers) off?.()
-    latest = selection = review = form = focusId = checking = null
+    latest = selection = review = form = held = focusId = checking = null
     content.replaceChildren()
   }
   queueMicrotask(() => {

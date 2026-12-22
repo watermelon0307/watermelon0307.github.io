@@ -252,7 +252,7 @@
       var c = charOf(cid);
       if (!c) throw new Error('找不到這位角色');
       var mem = api('/api/characters/' + encodeURIComponent(cid) + '/memories').then(function (r) {
-        var l = ((r && r.memories) || []).filter(function (m) { return m && !m.retracted && m.kind !== 'dream' && m.content; });
+        var l = ((r && r.memories) || []).filter(function (m) { return m && !m.retracted && m.scope !== 'me' && m.kind !== 'dream' && m.content; });
         l.sort(function (a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.importance || 0) - (a.importance || 0); });
         return l.slice(0, 8).map(function (m) { return '・' + clip(m.content, 100); }).join('\n');
       }, function () { return ''; });

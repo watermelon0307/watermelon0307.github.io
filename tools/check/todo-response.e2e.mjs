@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 const src=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
 const start='e.scheduler.start(5e3)';
 assert.equal(src.split(start).length,2);
-const body=src.replace(start,'(window.probe={ywContacting,PiA,zA,Rt,sc,Dc,ywSoulPermission,ywTodoStore})');
+const body=src.replace(start,'(window.probe={ywContacting,PiA,zA,Rt,sc,Dc,ywSoulPermission,ywTodoStore,UhA})');
 const run=local=>withAngel(async page=>{
   const before=await page.evaluate(async()=>{
     const e=YWVecMemApp,{db}=e,p=probe;
@@ -84,6 +84,39 @@ const run=local=>withAngel(async page=>{
     const noRev=await request('life/share',{todoReplies:true});
     const both=await request('life/share',{todoReplies:true,todos:true,replyRev:fresh.replyRev});
     const on=await allow(true);
+    // Neither a failed device write nor a later retry may start a new
+    // generation. Crossing a profile epoch while saving invalidates the
+    // receipt and must not grant a pending background reply to the new user.
+    const pending=add(),raw=db.raw,normal=raw.writeSnapshot;
+    try{
+      raw.writeSnapshot=async()=>{throw new DOMException('full device','QuotaExceededError');};
+      const failed=await request('todos/'+pending.id,{done:true,revision:pending.revision});
+      if(failed!==507||mock.calls||active())throw Error('unconfirmed completion triggered a reply');
+      raw.writeSnapshot=normal;
+      const repeated=await finish(pending);
+      if(!repeated.duplicate||raw.saveFailed||mock.calls||active())throw Error('retried completion started another reply');
+      for(const open of [false,true]){
+        await allow(open);
+        const changed=add();
+        raw.writeSnapshot=async function(){
+          const result=await normal.apply(this,arguments);
+          raw.writeSnapshot=normal;
+          if(open)await allow(false);
+          await allow(true);
+          return result;
+        };
+        const saved=await finish(changed);
+        if(!saved.doneAt||mock.calls||active())throw Error('a new opt-in cannot cover a previous completion');
+      }
+      const changed=add();
+      raw.writeSnapshot=async function(){
+        const result=await normal.apply(this,arguments);
+        p.UhA(e);
+        return result;
+      };
+      const stale=await request('todos/'+changed.id,{done:true,revision:changed.revision});
+      if(stale!==409||mock.calls||active())throw Error('profile epoch changed during completion');
+    }finally{raw.writeSnapshot=normal;}
     await finish(await change(a,{done:false}));
     await finish(await api('todos',{title:'自己的事'}));
     await api('todos/'+add().id,{done:true},'PUT');

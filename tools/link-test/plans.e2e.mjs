@@ -334,6 +334,217 @@ async function interrupt() {
   assert.equal(host.errors, 0)
   console.log('✓ keyboard back, teardown, pending badge after withdrawal, cleared after cancellation')
 }
+async function proposalInterrupt() {
+  const { tap, stage, area, q, page, shot } = await launch(host)
+  await tap('new')
+  const name = q('#lk-plan-title')
+  const dates = area.locator('input[type=datetime-local]')
+  const fields = await dates.evaluateAll(all => all.map(el => el.value))
+  await name.fill('尚未送出_PRIVATE_')
+  await page.evaluate(()=>{
+    const {db}=YWVecMemApp, all=db.all
+    window.localReads=0
+    db.all=function(sql,...args){
+      if(/SELECT id,due_at,done_at\b/.test(sql))window.localReads++
+      return all.call(this,sql,...args)
+    }
+  })
+  let round='delay', release, ack, resume
+  const received=new Promise(r=>{ack=r})
+  const barrier=new Promise(r=>{release=r})
+  const finished=new Promise(r=>{resume=r})
+  await page.route(base+'/rest/v1/rpc/warmth_link_plans',async route=>{
+    const request=route.request()
+    if(request.method()!=='POST'||request.postDataJSON().p_action!=='list')return route.continue()
+    if(round==='delay'){
+      round='waiting'
+      const response=await route.fetch()
+      ack()
+      await barrier
+      try{await route.fulfill({response})}catch{/* browser has already aborted */}
+      finally{await response.dispose();resume()}
+      return
+    }
+    if(round==='drop')return route.abort('failed')
+    return route.continue()
+  })
+  await tap('suggest')
+  try {
+    await stage('comparing')
+    await received
+    await tap('back')
+    await stage('compose')
+    await name.fill('第二份草稿')
+  } finally { release() }
+  await finished
+  await stage('compose')
+  assert.equal(await name.inputValue(),'第二份草稿')
+  assert.equal(await page.evaluate(()=>window.localReads),0)
+  console.log('✓ a late reply after cancel did not read the calendar, change the title or open results')
+  // Lose both the immediate read and the polling read it requests. Stay
+  // in this same room sheet, retry twice before restoring connectivity.
+  round='drop'
+  await tap('suggest')
+  await stage('error')
+  assert.doesNotMatch(await area.innerText(),/第二份草稿|私人行程/)
+  await shot('disconnected')
+  await tap('retry')
+  await stage('error')
+  round='ok'
+  await tap('retry')
+  await stage('compose')
+  assert.equal(await name.inputValue(),'第二份草稿')
+  assert.deepEqual(await dates.evaluateAll(all=>all.map(el=>el.value)),fields)
+  assert.equal(await page.evaluate(()=>window.localReads),0)
+  await shot('reconnect')
+  await tap('suggest')
+  await stage('alternatives')
+  assert.equal(await page.evaluate(()=>window.localReads),1)
+  await tap('back')
+  await stage('compose')
+  assert.equal((await rpc(host)).items.length,0)
+  assert.equal(await q('#lkroot').evaluate(()=>Object.entries(localStorage).some(([,v])=>v.includes('第二份草稿'))),false)
+  await q('[data-a=sheet-close]').tap()
+  await q('button[data-p=plus]').tap()
+  await q('[data-a=group-plans]').tap()
+  await stage('list')
+  await tap('new')
+  await stage('compose')
+  assert.equal(await name.inputValue(),'')
+  assert.equal(host.errors,0)
+  assert.deepEqual(await history(),before)
+  console.log('✓ lost reads, hidden draft, second retry, exact values, no automatic rematch and nothing on reopen')
+}
+
+async function proposalAudience() {
+  const { tap, stage, area, q, page } = await launch(alice)
+  await tap('new')
+  await q('#lk-plan-title').fill('成員確認前')
+  let changed=false
+  await page.evaluate(()=>{
+    const {db}=YWVecMemApp, all=db.all
+    window.localReads=0
+    db.all=function(sql,...args){
+      if(/SELECT id,due_at,done_at\b/.test(sql))window.localReads++
+      return all.call(this,sql,...args)
+    }
+  })
+  await page.route(base+'/rest/v1/rpc/warmth_link_plans',async route=>{
+    const request=route.request()
+    if(!changed&&request.method()==='POST'&&request.postDataJSON().p_action==='list'){
+      changed=true
+      await host.rpc('block',{p_user:alice.me.id})
+    }
+    return route.continue()
+  })
+  await tap('suggest')
+  await area.getByText(/無法查看|成員或時區|已變更|無法讀取|目前無法|群組成員|群組權限|沒有權限|封鎖|不在|找不到/).first().waitFor({timeout:12000})
+  assert.equal(changed,true)
+  assert.equal(await page.evaluate(()=>window.localReads),0)
+  assert.equal(await area.locator('[data-option]').count(),0)
+  assert.ok(!actions.some(([,v])=>['create','vote','unexpected'].includes(v.p_action)))
+  assert.deepEqual(await history(),before)
+  assert.equal((await rpc(host)).items.length,0)
+  assert.equal(alice.errors,0)
+  console.log('✓ a group change during verification prevented any local calendar read or vote')
+}
+
+async function proposal() {
+  const { tap, stage, area, op, q, page, shot } = await launch(host)
+  await tap('new')
+  const dates = area.locator('input[type=datetime-local]')
+  const fields = await dates.evaluateAll(all => all.map(el => el.value))
+  const starts = await dates.evaluateAll(all => all.map(el => new Date(el.value).getTime()))
+  // Enter later option first. Results are sorted, edits must still go
+  // into the right field. A point on an end boundary leaves that slot free.
+  await dates.first().fill(fields[1])
+  await dates.last().fill(fields[0])
+  await q('#lkroot').evaluate(async (_, starts) => {
+    for (const due of [starts[0] + 300000, starts[1] + 3600000])
+      await WOS.api('/api/todos', {method:'POST',body:{ title:'私人行程_PRIVATE_',due }})
+  },starts)
+  const requests = []
+  page.on('request', r => {
+    if (r.method()==='POST') requests.push([new URL(r.url()).pathname,r.postData()||''])
+  })
+  const hidden = actions.length
+  await q('#lk-plan-title').fill(title)
+  await q('#lk-plan-title').blur()
+  await shot('draft')
+  await q('#lk-plan-title').fill('草稿_DRAFT_')
+  await tap('suggest')
+  await stage('alternatives')
+  await shot('alternatives')
+  assert.match(await area.innerText(), /1 個時段有衝突/)
+  assert.match(await area.innerText(), /時段 2 有衝突/)
+  assert.doesNotMatch(await area.innerText(), /PRIVATE|DRAFT/)
+  assert.equal(await op('use-times').isDisabled(), true)
+  const alternative = area.locator('[data-option="0-1"]')
+  await alternative.check()
+  assert.equal(await op('use-times').isEnabled(), true)
+  await tap('back')
+  await stage('compose')
+  assert.equal(await dates.last().inputValue(), fields[0])
+  await q('#lk-plan-title').fill('')
+  await tap('suggest')
+  await stage('alternatives')
+  await alternative.check()
+  await shot('picked')
+  await tap('use-times')
+  await stage('compose')
+  assert.match(await area.innerText(), /已更新草稿/)
+  const revised = await dates.evaluateAll(all=>all.map(el=>new Date(el.value).getTime()))
+  assert.deepEqual(revised,[starts[1],starts[0]+1800000])
+  await q('#lk-plan-title').fill(title)
+  await shot('applied')
+  await tap('suggest')
+  await stage('alternatives')
+  assert.match(await area.innerText(), /目前沒有撞期/)
+  assert.equal(await op('use-times').count(),0)
+  await shot('free')
+  await tap('back')
+  await stage('compose')
+  await tap('preview')
+  await stage('review')
+  await shot('check')
+  assert.equal((await rpc(alice)).items.length,0)
+  assert.equal((await rpc(bob)).items.length,0)
+  const remote = actions.slice(hidden).map(([,v])=>v)
+  assert.ok(remote.some(v=>v.p_action==='list'))
+  assert.ok(remote.every(v=>['list','counts'].includes(v.p_action)&&Object.keys(v.p_input||{}).length===0))
+  for(const [url,body] of requests){
+    assert(!url.endsWith('/api/link/agenda'))
+    assert.doesNotMatch(body,/DRAFT|PRIVATE|overlap|alternatives|一起做手工書/)
+    assert(![...starts,...revised].some(at=>body.includes(String(at))),url)
+  }
+  console.log('✓ unsorted drafts, local proposals, back, empty title, choose, verify again. Group saw no values')
+  await tap('submit')
+  await stage('detail')
+  await shot('sent')
+  const writes = actions.slice(hidden).map(([,v])=>v).filter(v=>v.p_action==='create')
+  assert.equal(writes.length,1)
+  assert.deepEqual(Object.keys(writes[0].p_input).sort(),['audienceVersion','id','minutes','starts','title'])
+  assert.doesNotMatch(JSON.stringify(writes),/PRIVATE|DRAFT|overlap|alternatives/)
+  for (const user of [alice,bob]){
+    const rows=(await rpc(user)).items
+    assert.equal(rows.length,1)
+    assert.equal(rows[0].title,title)
+    assert.deepEqual(rows[0].starts,[starts[0]+1800000,starts[1]])
+    assert.equal(rows[0].responses,0)
+    assert.doesNotMatch(JSON.stringify(rows),/PRIVATE|DRAFT|overlap|alternatives/)
+    const peer=await launch(user,true)
+    await peer.view(rows[0].id)
+    await peer.stage('detail')
+    const view=await peer.area.innerText()
+    assert.ok(view.includes(title))
+    assert.doesNotMatch(view,/PRIVATE|DRAFT|時段 2 有衝突|套用到草稿|保留原時段/)
+    assert.equal(await peer.area.locator('[data-choice]:checked').count(),0)
+    await peer.shot(user===alice?'friend':'member')
+  }
+  assert.deepEqual(await history(),before)
+  assert.equal(host.errors+alice.errors+bob.errors,0)
+  console.log('✓ two peers see only selected options. One confirmed create, no automatic vote, chat, or model request')
+}
 async function calendar() {
   const owner = await launch(host)
   const { tap, stage, area, op, choice, q, page, shot } = owner
@@ -519,6 +730,9 @@ async function lostAccess(block) {
 }
 try {
   if (mode === 'cancelled' || mode === 'removed') await lostAccess(mode === 'removed')
+  else if (mode === 'proposal') await proposal()
+  else if (mode === 'network') await proposalInterrupt()
+  else if (mode === 'audience') await proposalAudience()
   else if (mode === 'calendar') await calendar()
   else if (mode === 'interrupt') await interrupt()
   else await run()

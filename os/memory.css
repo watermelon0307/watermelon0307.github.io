@@ -1,5 +1,7 @@
 /* 餘溫・記憶館 MEMORY ARCHIVE — 深空光學玻璃
    #090E19 主背景／#131B2B 次級／#E8EDF6 主文字／#9AAAC3 輔助／#AEC8F5 記憶光效／#CDB58A 收藏 */
+/* 窄手機上 390 寬的畫布是縮小顯示的，版面大小沒跟著縮；body 要用 clip，不然聚焦輸入框會把整頁推歪 */
+body { overflow: clip; }
 #mroot {
   --bg: #090E19; --bg2: #131B2B; --ink: #E8EDF6; --sub: #9AAAC3; --dim: #6F7E98; --glow: #AEC8F5; --gold: #CDB58A;
   --line: rgba(174, 200, 245, .12); --line2: rgba(174, 200, 245, .22);
@@ -417,3 +419,86 @@ html[data-mm3d^="lite"] .mm-only3d { display: none; }
 .mm-portrait .fr .mm-face { display: block; width: 100%; height: 100%; border-radius: 36px 36px 9px 9px; }
 .mm-portrait .fr .mm-face::before { font-size: 28px; }
 .mm-other .mm-face { width: 28px; height: 28px; }
+
+/* ---------- 標題、標籤、附圖、可見範圍、待審核 ---------- */
+.mm-ex .tt { display: block; margin: 10px 0 0; font: 600 16.5px/1.5 var(--serif); letter-spacing: .03em; color: var(--ink); overflow-wrap: anywhere; }
+.mm-ex .ct.sm { margin-top: 4px; font-size: 14px; line-height: 1.75; color: var(--sub); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mm-ex .ft { flex-wrap: wrap; row-gap: 6px; }
+.mm-thumb { float: right; width: 72px; height: 72px; margin: 10px 0 6px 12px; border-radius: 14px; overflow: hidden; background: rgba(174, 200, 245, .08); }
+.mm-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.mm-thumb.gone, .mm-fig.gone .pic { display: grid; place-items: center; font-size: 11px; line-height: 1.4; text-align: center; color: var(--dim); }
+.mm-ex .mm-kws, .mm-ex .ft, .mm-ex .why { clear: none; }
+.mm-kws { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 8px 0 0; font-size: 12px; line-height: 1.7; color: var(--sub); }
+.mm-kws i { font-style: normal; overflow-wrap: anywhere; }
+.mm-tag svg { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mm-tag { max-width: 100%; }
+.mm-tag.scp { color: var(--glow); }
+.mm-tag.rev { color: #0B1222; background: #F0D9A8; box-shadow: none; font-weight: 600; }
+.mm-dt { margin: 8px 0 0; font: 600 22px/1.45 var(--serif); letter-spacing: .03em; color: var(--ink); overflow-wrap: anywhere; }
+.mm-db { margin: 6px 0 0; font-size: 14px; line-height: 1.7; color: var(--sub); }
+.mm-big.sm { font-size: 16.5px; line-height: 1.85; }
+.mm-fig { margin: 16px 0 0; }
+.mm-fig .pic { display: block; border-radius: 18px; overflow: hidden; background: rgba(174, 200, 245, .08); min-height: 96px; }
+.mm-fig img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
+.mm-fig figcaption { margin: 8px 2px 0; font-size: 13px; color: var(--sub); }
+.mm-revbox { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 16px 0 0; padding: 14px; border-radius: 16px; background: rgba(240, 217, 168, .1); box-shadow: inset 0 0 0 1px rgba(240, 217, 168, .35); }
+.mm-revbox p { flex: 1 1 170px; margin: 0; font-size: 13px; line-height: 1.65; color: var(--sub); }
+.mm-revbox p b { display: block; font-size: 14px; color: var(--ink); }
+.mm-revbox > div { display: flex; gap: 8px; }
+.mm-revline { display: flex; align-items: center; gap: 10px; width: calc(100% - 40px); min-height: 52px; margin: 14px 20px 0; padding: 8px 14px; border-radius: 18px; text-align: left; font-size: 13.5px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+.mm-revline .tx { flex: 1; min-width: 0; line-height: 1.5; }
+.mm-revline > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--dim); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mm-revbar { margin-bottom: 12px; padding: 14px 16px; }
+.mm-revbar p { margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: var(--sub); }
+
+/* 編輯頁：圖片、誰看得到 */
+.mm-imgf { display: flex; gap: 12px; align-items: flex-start; }
+.mm-imgf .r { flex: 1; min-width: 0; }
+.mm-imgf .r p { margin: 6px 2px 0; font-size: 12px; line-height: 1.6; color: var(--dim); }
+.mm-imgf .r .mm-link { min-height: 40px; }
+.mm-imgf input:disabled { opacity: .5; }
+.mm-field .mm-imgpick { flex: none; width: 92px; height: 92px; border-radius: 16px; overflow: hidden; display: grid; place-items: center; color: var(--sub); background: rgba(255, 255, 255, .045); box-shadow: inset 0 0 0 1px var(--line2); }
+.mm-imgpick img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mm-imgpick svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.mm-imgpick.busy { opacity: .5; }
+#me-scope .mm-chip, #mm-recall .mm-seg .mm-chip { height: 40px; border-radius: 20px; }
+#me-scope .mm-chip:disabled { opacity: .45; }
+.mm-scopehint { margin: 10px 2px 0; font-size: 12.5px; line-height: 1.7; color: var(--sub); }
+.mm-scopeto { margin-top: 8px; max-height: 230px; overflow-y: auto; }
+.mm-scopeto[hidden] { display: none; }
+.mm-pick > span { flex: 1; min-width: 0; }
+.mm-check { flex: none; width: 24px; height: 24px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--line2); display: grid; place-items: center; }
+[aria-checked="true"] > .mm-check { background: var(--glow); box-shadow: none; }
+[aria-checked="true"] > .mm-check::after { content: ""; width: 11px; height: 6px; margin-top: -3px; border: solid #0B1222; border-width: 0 0 2px 2px; transform: rotate(-45deg); }
+
+/* ---------- 最上面的海岸線（os/memory-shore.js） ---------- */
+.mm-shore { margin: 0 20px; border-radius: 20px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); background: var(--glass); }
+.mm-corev .mm-shore + .mm-core { margin-top: 0; }
+.mm-corev .mm-shore + .mm-core .mm-hint { top: 18px; }
+.mm-shore .sea { display: block; height: 150px; cursor: pointer; touch-action: pan-y; outline-offset: -3px; }
+#mroot .mm-shore .sea:focus-visible { outline: 2px solid var(--glow); outline-offset: -3px; }
+.mm-shore canvas { display: block; width: 100%; height: 150px; }
+.mm-shore .cap { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 8px 8px 16px; }
+.mm-shore .cap p { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.5; color: var(--sub); }
+.mm-shore .cap small { display: block; font-size: 12px; color: var(--sub); }
+.mm-shore .cap b { display: block; font: 600 14.5px/1.5 var(--serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 最近想起的 ---------- */
+.mm-rc { min-height: 68px; }
+.mm-rcs { display: flex; gap: 8px; padding: 2px 20px; overflow-x: auto; scrollbar-width: none; }
+.mm-rcs::-webkit-scrollbar { display: none; }
+.mm-rcb { flex: none; min-width: 104px; min-height: 60px; padding: 9px 14px; border-radius: 16px; text-align: left; background: var(--glass); box-shadow: inset 0 0 0 1px var(--line); }
+.mm-rcb:active { background: rgba(174, 200, 245, .12); }
+.mm-rcb b { display: block; font: 600 14px/1.45 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.mm-rcb small { display: block; font-size: 12px; color: var(--sub); }
+.mm-rcn { margin: 0 20px; font-size: 13px; line-height: 1.7; color: var(--sub); }
+.mm-rcn .mm-link { min-height: 40px; padding: 0 8px; }
+.mm-rcsaid { margin: 8px 0 0; font-size: 13.5px; line-height: 1.7; color: var(--sub); overflow-wrap: anywhere; }
+.mm-rcl { list-style: none; margin: 10px 0 0; padding: 0; }
+.mm-rcl li { padding: 14px 0; border-top: 1px solid var(--line); }
+.mm-rcl li:first-child { border-top: 0; }
+.mm-rcl b { display: block; font: 600 15.5px/1.5 var(--serif); }
+.mm-rcl p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.75; overflow-wrap: anywhere; }
+.mm-rcl small { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.6; color: var(--sub); }
+.mm-rcl .mk { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.mm-rcl .mk em { flex: 1; min-width: 0; font-style: normal; font-size: 12.5px; color: var(--sub); }

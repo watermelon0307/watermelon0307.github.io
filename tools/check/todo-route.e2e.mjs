@@ -55,6 +55,60 @@ await withAngel(async page=>{
   assert.equal(outcome.agenda.length,4);
   assert.doesNotMatch(JSON.stringify(outcome),/PRIVATE_|td_add_|bbbbbbbb/);
   console.log('✓ Concurrent retries, compare-and-save, private agenda updates, no deleted task resurrection');
+  const durable=await page.evaluate(async()=>{
+    const raw=YWVecMemApp.db.raw;
+    await raw.flush();
+    const original=raw.writeSnapshot,normal=raw.flush;
+    let started,release,done=false,forced=0;
+    const entered=new Promise(resolve=>{started=resolve;});
+    const hold=new Promise(resolve=>{release=resolve;});
+    const send=async(path,method,body)=>{
+      const r=await fetch('/api/todos'+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      return {status:r.status,data:await r.json()};
+    };
+    try{
+      raw.flush=function(automatic){
+        if(!automatic)forced++;
+        return normal.apply(this,arguments);
+      };
+      // Stall the real local writer at the IndexedDB boundary, then fill
+      // the device. A successful retry must acknowledge the same SQL row.
+      raw.writeSnapshot=async function(bytes,automatic){
+        if(automatic)return original.apply(this,arguments);
+        started();
+        await hold;
+        throw new DOMException('test full device','QuotaExceededError');
+      };
+      const draft={title:'PRIVATE_RECEIPT',operationId:'d'.repeat(32)};
+      const create=send('','POST',draft).then(r=>{done=true;return r;});
+      await Promise.race([entered,create]);
+      const early=done;
+      release();
+      const failed=await create;
+      const warning=!!document.getElementById('yw-write-failure');
+      raw.writeSnapshot=original;
+      const next=await send('','POST',draft);
+      const cleared=!document.getElementById('yw-write-failure')&&!raw.saveFailed;
+      const before=forced;
+      const list=await send('','GET');
+      const compact=await send('/query','POST',{view:'workspace',pins:[]});
+      const reads=forced-before;
+      const rows=list.data.todos.filter(x=>x.title===draft.title);
+      const task=rows[0];
+      const update=await send('/'+task.id,'PUT',{done:true,revision:task.revision});
+      const remove=await send('/'+task.id,'DELETE',{revision:update.data.revision});
+      return {early,status:[failed.status,next.status,compact.status,update.status,remove.status],
+        warning,cleared,private:JSON.stringify(failed.data).includes('PRIVATE_'),reads,
+        rows:rows.length,matched:next.data.id===task.id&&next.data.revision===task.revision,forced};
+    }finally{
+      release();
+      raw.writeSnapshot=original;
+      raw.flush=normal;
+    }
+  });
+  assert.deepEqual(durable,{early:false,status:[507,200,200,200,200],warning:true,cleared:true,
+    private:false,reads:0,rows:1,matched:true,forced:4});
+  console.log('✓ Device save is awaited. Full storage warns and a retry saves one row. Queries need no write.');
   const costs=await page.evaluate(async()=>{
     const db=YWVecMemApp.db;
     const before=(await api('todos')).todos.length;

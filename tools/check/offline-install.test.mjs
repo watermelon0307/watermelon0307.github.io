@@ -74,7 +74,7 @@ const cottageFiles=[cottage,'os/w3d.js','os/w3d-light.js','os/w3d-gpu.js','vendo
 const play='os/Play.html',sharedLive='os/shared/live.mjs';
 const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
   'os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
-const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
+const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
 const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs'];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/finder/group.mjs','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
@@ -190,7 +190,7 @@ const outage={
   'documents-outage':'os/files.mjs','files-core-outage':'yw-files.js',
   'finder-outage':'os/finder/catalog.mjs','finder-ui-outage':'os/finder/panel.mjs',
   'people-outage':'os/angel/an-people.js?v=20261217contacts1',
-  'angel-outage':'os/angel/an-settings.js?v=20261221slots','club-outage':'os/angel/an-club.js?v=20261221return',
+  'angel-outage':'os/angel/an-settings.js?v=20261221slots','club-outage':'os/angel/an-club.js?v=20261222myday',
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
   'device-style-outage':'os/skin/Device.css','weather-outage':weather,
@@ -519,7 +519,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     const angelReceipt=APP_REOPEN.find(b=>b[0]===angel);
     for(const path of [...dedicated,'os/album-store.js','os/mood-store.js'])
       assert.ok(angelReceipt.includes(path),'offline social receipt needs '+path);
-    for(const path of ['os/todo-core.js','os/todo-editor.css','yw-todo.js','os/agenda-sheet.mjs','os/agenda-export.mjs','os/agenda-browser.mjs','os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs','os/flow/calendar-file.mjs'])assert.ok(REOPEN.includes(scope+path),path);
+    for(const path of ['os/todo-core.js','os/todo-editor.css','yw-todo.js','os/agenda-sheet.mjs','os/agenda-export.mjs','os/agenda-availability.mjs','os/agenda-browser.mjs','os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs','os/flow/calendar-file.mjs'])assert.ok(REOPEN.includes(scope+path),path);
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html',
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/soul-day.js','os/soul-day.css'];
     for(const asset of [...controls,'yw-stage.js','yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',

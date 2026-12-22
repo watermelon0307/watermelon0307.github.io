@@ -207,7 +207,7 @@
     return out;
   }
   function order(scores) { return Object.keys(scores).sort(function (a, b) { return scores[b] - scores[a] || (a < b ? -1 : 1); }); }
-  function docText(m) { return str(m.content) + ' ' + str(m.state) + (Array.isArray(m.keys) && m.keys.length ? ' ' + m.keys.join(' ') : ''); }
+  function docText(m) { return (m.title ? str(m.title) + ' ' : '') + str(m.content) + ' ' + str(m.state) + (m.imageName ? ' ' + str(m.imageName) : '') + (Array.isArray(m.keys) && m.keys.length ? ' ' + m.keys.join(' ') : ''); }
   // 多路關鍵字排名 → RRF 合併 → 0.6×相關 + 0.25×新近 + 0.15×重要，再乘上原本的加權（為什麼記得、已解決、情緒共鳴）
   // 只有至少一路命中的記憶才會被排進來（新近、重要只負責「命中的之間誰先」，不會把無關的拉進來）
   // mems：[{ id, content, state, why, importance(1–5), createdAt, keys? }]；opts：{ now, boost(m)→倍數, limit, k, focus（現在正在聊的那一句） }
@@ -260,6 +260,38 @@
       return { m: m, s: s };
     }).sort(function (a, b) { return b.s - a.s || num(b.m.createdAt, 0) - num(a.m.createdAt, 0); });
     return scored.slice(0, opts.limit || scored.length).map(function (x) { return x.m; });
+  }
+  // 為什麼想起這一條：給人看的一句話，全部從這條記憶和這次說的話算出來，不猜、不編。
+  // o：{ query 最近說的幾句, focus 最後那一句, now, how: ''｜'past'｜'flashback'｜'vector' }
+  var DULL = /^(今天|昨天|明天|我們|你們|他們|她們|一個|一下|什麼|甚麼|這個|那個|就是|還是|可以|不是|沒有|因為|所以|喜歡|覺得|知道|時候|真的|好像|怎麼|現在|已經|最近|一直|然後|對方|自己|這樣|那樣|不要|不會|想要|應該|如果|但是|可是|而且|起來|出來|看到|說話|事情|有點|是不是|為什麼)$/;
+  function sharedWord(a, b) {
+    var x = norm(a), y = norm(b), n, i, w;
+    var en = (str(b).toLowerCase().match(/[a-z0-9]{3,}/g) || []).filter(function (k) { return x.indexOf(k) >= 0; }).sort(function (p, q) { return q.length - p.length; })[0];
+    if (en) return en;
+    for (n = 5; n >= 2; n--) for (i = 0; i + n <= y.length; i++) {
+      w = y.slice(i, i + n);
+      if (!/^[㐀-鿿]+$/.test(w) || x.indexOf(w) < 0 || DULL.test(w)) continue;
+      if (n === 2 ? STOP[w[0]] || STOP[w[1]] : STOP[w[0]] && STOP[w[n - 1]]) continue;
+      return w;
+    }
+    return '';
+  }
+  function recallWhy(m, o) {
+    o = o || {};
+    var out = [], q = norm(str(o.focus) + ' ' + str(o.query)), text = [m.title, m.content, m.state, m.imageName].map(str).join('，');
+    var tag = (Array.isArray(m.keys) ? m.keys : []).filter(function (k) { var w = norm(k); return w.length >= 2 && q.indexOf(w) >= 0; })[0];
+    if (tag) out.push('標籤對上了「' + tag + '」');
+    else {
+      var w = o.focus && sharedWord(text, o.focus) || o.query && sharedWord(text, o.query);
+      if (w) out.push('你提到「' + w + '」');
+    }
+    if (o.how === 'past') out.push('你問到那段時間');
+    if (o.how === 'vector' && !out.length) out.push('意思相近');
+    if (o.how === 'flashback' && !out.length) out.push('忽然想起');
+    var age = num(o.now, Date.now()) - num(m.createdAt, 0);
+    if (num(m.createdAt, 0) && age >= 0 && age < 7 * DAY) out.push('7 天內剛寫');
+    if (!out.length) out.push(num(m.importance, 3) >= 5 ? '很重要的事' : '和這幾句話有關');
+    return out.slice(0, 2).join('、');
   }
   // 提示詞的字數預算：整條整條地拿掉，不從句子中間切。先丟閃回，再丟往事，最後丟排名最後的相關回憶；第一條一定留著。
   function lineLen(m) { return 14 + Array.from(str(m.content)).length + (m.state ? 6 + Array.from(str(m.state)).length : 0); }
@@ -514,9 +546,11 @@
   }
   // 一條回憶在提示詞裡的樣子。過去式的（已經改變或已經有結果）會標出來；兩週以前寫的狀態改說「當時」，免得把舊狀態當成現在。
   function memLine(m, now, prefix) {
-    var at = num(m.createdAt, now), old = now - at > 14 * DAY, st = str(m.state).trim();
+    // 一條就是一行：內容裡的換行收成空格，不會被看成提示詞裡的另一段
+    var flat = function (x) { return str(x).replace(/\s+/g, ' ').trim(); };
+    var at = num(m.createdAt, now), old = now - at > 14 * DAY, st = flat(m.state);
     var tail = m.resolved ? '（過去的事了）' : st ? (old ? '（當時：' + st + '）' : '（現在：' + st + '）') : '';
-    return '- ' + (prefix || '') + '[' + stamp(at, now) + '] ' + str(m.content) + tail;
+    return '- ' + (prefix || '') + '[' + stamp(at, now) + '] ' + flat(m.content) + (m.image ? '（附圖' + (m.imageName ? '「' + flat(m.imageName) + '」' : '') + '）' : '') + tail;
   }
 
   // ---- 秘密：密碼、金鑰、卡號、身分證號不寫進記憶；精確地址和電話只留路名 ----
@@ -916,7 +950,7 @@
   var api = {
     v: 1, norm: norm, terms: terms, findQuote: findQuote,
     candidates: candidates, candidateBlock: candidateBlock, parseCorrections: parseCorrections, dependsOn: dependsOn, fixNote: fixNote, FIX_WORD: FIX_WORD,
-    rank: rank, budgetRecall: budgetRecall,
+    rank: rank, budgetRecall: budgetRecall, recallWhy: recallWhy,
     loops: loops, loopLines: loopLines, parseLoop: parseLoop,
     bondInit: bondInit, bondSeed: bondSeed, bondValid: valid, bondDecay: bondDecay, appraise: appraise, bondAdvance: bondAdvance, bondNote: bondNote, bondView: bondView,
     pm: pm

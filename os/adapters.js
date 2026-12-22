@@ -269,7 +269,7 @@
         break;
       // 思路（chat-live.js 畫成折疊）：這一輪想起的記憶、模型的思考、TA 心裡的盤算
       case 'thinking':
-        out = base({ from: 'sys', xk: 'think', think: { label: text, thinking: String(meta.thinking || ''), note: String(meta.note || ''), mems: Array.isArray(meta.mems) ? meta.mems.map(String).slice(0, 5) : [], memIds: meta.memIds && typeof meta.memIds === 'object' ? meta.memIds : {}, memMark: meta.memMark && typeof meta.memMark === 'object' ? meta.memMark : {}, ms: +meta.ms || 0 } });
+        out = base({ from: 'sys', xk: 'think', think: { label: text, thinking: String(meta.thinking || ''), note: String(meta.note || ''), mems: Array.isArray(meta.mems) ? meta.mems.map(String).slice(0, 5) : [], memIds: meta.memIds && typeof meta.memIds === 'object' ? meta.memIds : {}, memMark: meta.memMark && typeof meta.memMark === 'object' ? meta.memMark : {}, memWhy: meta.memWhy && typeof meta.memWhy === 'object' ? meta.memWhy : {}, ms: +meta.ms || 0 } });
         break;
       // 工具：只有聯網搜索畫成卡片（搜了什麼、引用了哪條），其他工具照舊不顯示
       case 'tool':

@@ -11,7 +11,7 @@ const files=new Set(['os/Group.html','os/finder/group.mjs','os/finder/catalog.mj
 
 const oldText='只有本機可讀的語氣回饋';
 for(const file of ['os/Memory.html','os/memory.css','os/memory-tidy.css','os/skin/Memory.css','os/memory.js',
-  'os/memory-eyes.js','os/memory-vec.js','os/memory-tidy.js','os/memory-3d.js','os/memory-3d-lite.js','os/chat-menu.js'])files.add(file);
+  'os/memory-shore.js','os/image-memory.js','os/memory-eyes.js','os/memory-vec.js','os/memory-tidy.js','os/memory-3d.js','os/memory-3d-lite.js','os/chat-menu.js'])files.add(file);
 
 export async function notebook(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));

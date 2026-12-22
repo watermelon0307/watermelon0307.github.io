@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23-testflight-mobile2";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23-testflight-mobile3";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -24,16 +24,16 @@ const OFFLINE_URL = new URL("offline.html", SCOPE).href;
 const KEEP = /\.(?:html|js|mjs|css|json|webmanifest|svg|png|webp|jpg|jpeg|gif|woff2?|wasm)$/i;
 // 開場／登入頁不存：沒網路時它什麼都做不了（登入要網路），給「現在連不上餘溫」比較誠實，也省 2 MB 空間
 const NO_KEEP = new URL("intro/", SCOPE).href;
-const NOTE_REVIEW = ["os/notes/panel.mjs","os/notes/assistant.mjs","os/notes/dialog.mjs","os/notes/task-panel.mjs","os/notes/tasks.mjs"];
+const NOTE_REVIEW = ["os/notes/panel.mjs","os/notes/assistant.mjs","os/notes/dialog.mjs","os/notes/task-panel.mjs","os/notes/tasks.mjs","os/notes/diary.mjs","os/notes/diary-panel.mjs"];
 const NOTES_BUNDLE = ["os/Notes.dc.html", "os/notes-merge.js", "os/skin/Notes.css", "os/demo-chars.js"];
 // 升級時依過去已快取的入口選取完整相依檔。只搬程式，使用者的相片與筆記仍在原本的儲存區。
 const ALBUM_BUNDLE = [
   "os/Album.html", "os/album.css", "os/album-store.js", "os/album-cloud.js", "os/album-sync.mjs",
-  "os/album.js", "os/album-tools.js", "os/album-studio.js"
+  "os/album.js", "os/album-tools.js", "os/album-studio.js", "os/album-auto.js"
 ];
 const WORLD_BUNDLE = ["os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css"];
 const SETTINGS_BUNDLE = [
-  "os/Settings.dc.html", "os/preferences.js", "os/todo-core.js", "os/todo-editor.css", "os/agenda-browser.mjs", "os/agenda-ics.mjs", "os/agenda-import.mjs", "os/agenda-import-panel.mjs", "os/agenda-sheet.mjs", "os/agenda-export.mjs", "os/settings-hub.js", "os/tasks.js", "os/fluid.js",
+  "os/Settings.dc.html", "os/preferences.js", "os/todo-core.js", "os/todo-editor.css", "os/agenda-availability.mjs", "os/agenda-browser.mjs", "os/agenda-ics.mjs", "os/agenda-import.mjs", "os/agenda-import-panel.mjs", "os/agenda-sheet.mjs", "os/agenda-export.mjs", "os/settings-hub.js", "os/tasks.js", "os/fluid.js", "os/daybook.js", "os/daybook.css", "os/duo-cfg.js",
   "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
   "os/skin/Settings.css", "os/sing-settings.js"
 ];
@@ -91,7 +91,7 @@ const SDK_PLAYER_COPIES = [
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",224106,"8a860e196afcadc2c456b84378d1238e8a08ffc16fbd7ce0c0f93cc3ae717623"],
+  ["os/i18n.js",230282,"66e07e5659f073b2c58a2eafa9a979d4f336f33313d1370b82af6ed5a211c189"],
   ["yw-idn.js",32861,"666a5a75926aff9d09764bf0239e4974b18c33ab7dceca5b242acb5e0cca3ed3"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
@@ -189,11 +189,11 @@ const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-sto
 const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
 // 用過 ANGEL.NET 才保留整套程式，斷網可管理分享權限。無影音串流、使用者貼文或 API 快取。
 const ANGEL_BUNDLE = [
-  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261221return",
+  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261222myday",
   "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
   "os/air/carry.mjs", "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs","os/air/offline-story.mjs","os/air/original.mjs",
   "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
-  "os/angel/an-club.js?v=20261221return", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs","os/angel/partners.mjs", "os/angel/relay.mjs", "os/angel/relay-engine.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/angel/an-fm.js?v=20261221dial",
+  "os/angel/an-club.js?v=20261222myday", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs","os/angel/partners.mjs", "os/angel/relay.mjs", "os/angel/relay-engine.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/angel/an-fm.js?v=20261221dial",
   "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit"
 ];
 // 聊天朗讀和 ANGEL FM 共用外殼的播放程式。用過其中一個入口時，
@@ -262,7 +262,7 @@ const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 // components already in REOPEN don't need to be requested a second time.
 // The notebook is usable offline with text and navigation alone. Do not
 // require the optional 3D runtime for reviewing or deleting a correction.
-const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"];
+const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"];
 const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/finder/group.mjs","os/skin/Group.css"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
@@ -336,7 +336,7 @@ const APP_REOPEN = [
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
   [...FLOW_BUNDLE, "os/mcp.js?v=20261222-mobile2"], FLOW_RUNNER,
   THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
-  OST_BUNDLE, SHORTCUTS_BUNDLE, [...NOTES_BUNDLE, ...NOTE_REVIEW, SHARED_REVIEW, "os/notes/book.mjs"], [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
+  OST_BUNDLE, SHORTCUTS_BUNDLE, [...NOTES_BUNDLE, ...NOTE_REVIEW, SHARED_REVIEW, "os/notes/book.mjs"], [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js", "os/image-memory.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js", ...FILES_BUNDLE],
   [...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
   [...WIDGET_BUNDLE, "os/shared/markup.mjs"],
@@ -379,6 +379,52 @@ const CHAT_REOPEN = [
   ["os/topics-data.js", "os/chat-topics.js", "yw-hans.js"]
 ];
 const LAZY_REOPEN = [...CHAT_REOPEN, ...GAME_3D, ["os/play/art.mjs"], RENDER_2D, RENDER_3D, [WEATHER_CORE], WEATHER_CODE];
+// Public files for optional chat layouts. Never enumerate the previous
+// cache or request the other layouts just because one was opened.
+// Generated by tools/check/offline-carry.mjs.
+const CHAT_STYLE_COPIES = [
+  ["os/chat-styles/chapel.css",45890,"6b456d8bbc5fdea56f0b84143e9c68aad82d26b0e39c892db323187fe4d91cbd"],
+  ["os/chat-styles/custard.css",40270,"7fe30aea91295edb41e57168498ea31c7f956a25d2f15c2e9e81e1a579da4c4d"],
+  ["os/chat-styles/img/chapel-day-p.webp",100144,"ad9c70a1dce1c6bf1ece861ed64fd020e39ad914e7705c33e7904231f7aac236"],
+  ["os/chat-styles/img/chapel-day-w.webp",107368,"13466a74e3b7dc02cfbd0d2bc8934c877800bd55cf37d154b3d61995ed01e53b"],
+  ["os/chat-styles/img/chapel-night-p.webp",107256,"d2e4298df64f7d0033ebbfa7ad9bc16b2734323095d9bff3df72c5ac9c4273c9"],
+  ["os/chat-styles/img/chapel-night-w.webp",107252,"bda17e2998d53e02ebb27f0bebf4b653f894580a858dc32be8cf8358309b1b9f"],
+  ["os/chat-styles/img/curtain-day-b.webp",2018,"5fdcf61fa6eafa5b7da63c087fa7f0161cd8d91df255e2fb13f189680301f4aa"],
+  ["os/chat-styles/img/curtain-day-p.webp",57276,"5bc33254546cf2e4c29be168bf4866d07f2133afe3597cff2db1366d10518074"],
+  ["os/chat-styles/img/curtain-day-w.webp",54558,"5e2877c1337b88c58d4c9bb54d577c9b8dcd5255303bdbb66ecdd7de3f0b6f20"],
+  ["os/chat-styles/img/curtain-night-b.webp",1754,"e8d0337e8d3906169632b022bf5f30057e07bb974290b17566f8ed6728979126"],
+  ["os/chat-styles/img/curtain-night-p.webp",72688,"5105eb782de7d52fc939f6c40cee7e3015542114146cac14dd9e45aa3f37caf3"],
+  ["os/chat-styles/img/curtain-night-w.webp",68258,"ccd6da99624cb7c81020873e562e2de6fdda25950e12b66cfa2ea45b36f14268"],
+  ["os/chat-styles/img/curtain-pv-night.webp",1384,"1a67eb76bd3c4e5cd20bf62d609e80d221bb951745db6d58cda50ace614ae1bc"],
+  ["os/chat-styles/img/curtain-pv.webp",1912,"0d71abd45cdf80d9363603ba53bbfdd5c4adcf64ad0dc8b5b71ad3fb9d3cc4e6"],
+  ["os/chat-styles/img/grove-day-b.webp",2982,"c30c9bcf74ec76d4aafe7b08d9797a0846cc3f4529902abc60a53b9baa918cdf"],
+  ["os/chat-styles/img/grove-day-p.webp",88428,"be8c677d59d8744a7aa481bc6eeed0b5581482b69bf4be7750be9c1963520355"],
+  ["os/chat-styles/img/grove-day-w.webp",86486,"a386b8e30199a37b88d25862a099d7e6d0b2529da9da75c74ca09b23550fb555"],
+  ["os/chat-styles/img/grove-night-b.webp",2278,"5eec12bcc6e9b07ac7c64908b1e5449aa3a04b53b9e0335a53b4372cf7960a7b"],
+  ["os/chat-styles/img/grove-night-p.webp",85848,"447a72e28b9bdb02ab36bf59af9b8af0bd4482527ae9caf01f2c36a44c8e8784"],
+  ["os/chat-styles/img/grove-night-w.webp",96520,"1b13930cd6e59638af1124ebc82084ca6f1f0ab28db2f14df678da6717595e77"],
+  ["os/chat-styles/img/grove-pv-night.webp",2010,"570510cbd23719af655a6c6339209c98999c6aef4323e342a5322974a592fb61"],
+  ["os/chat-styles/img/grove-pv.webp",2548,"b693fdd5f140c9454965a7c00c1562b2394b7d2fcbbd674d00a52626ec5a31ec"],
+  ["os/chat-styles/img/snow-day-b.webp",1634,"493183acfead55b98890df2ff56cd92b827d99916287a0e4e7d5b186e0b0907a"],
+  ["os/chat-styles/img/snow-day-p.webp",60838,"a42f92aaa455894ccfe470a696556a7b913c7fc7ed6d0bbaf6e1f5ffc809d7bf"],
+  ["os/chat-styles/img/snow-day-w.webp",63522,"d28afe2040a09fdb3f851e150bf5f40dba6769c307b109d812ad9c1bebf55d5f"],
+  ["os/chat-styles/img/snow-night-b.webp",2156,"7244b2ba7e68de3b32046697471d20002567b0b1197a4ba4289b2779fa13b3aa"],
+  ["os/chat-styles/img/snow-night-p.webp",92796,"e4792a744a06a0e46206f8f2f4354ba4b7e9231a9f89adb3bbf3b679bbe5224f"],
+  ["os/chat-styles/img/snow-night-w.webp",83394,"0be4c5c63662c32a8abbfd9ab75dd1eeb3f6e99ea17ab09c9922c5a30f1072c3"],
+  ["os/chat-styles/img/snow-pv-night.webp",1588,"f926c0b1f579aba13ddb7b8e713de7caf83f78f0e3449316829f7cb26ca64e73"],
+  ["os/chat-styles/img/snow-pv.webp",1624,"ed2be0ec1378d47b41a036993756b6bdb8b6187e51fbdc242294c1d19187e245"],
+  ["os/chat-styles/img/street-day-b.webp",2646,"6adfa224a91fc62bc5dc3cf6a2fb325125d6d1fdb6549a0e40f4955207112467"],
+  ["os/chat-styles/img/street-day-p.webp",86822,"cfb46d6823023cda0e7fb840cc5930a6e509710011c5396cd68f06cddab1506b"],
+  ["os/chat-styles/img/street-day-w.webp",93604,"d1e038cccdab764ffde42abbc26c0e81e81f7aeebe1756ab5d86e9ae944a780b"],
+  ["os/chat-styles/img/street-night-b.webp",2090,"32cd57ae54be48064bdcb45cad68741c1368e2af705d5230fe7271948a3fdfe8"],
+  ["os/chat-styles/img/street-night-p.webp",77086,"ffda23d1ab3c296711f7c6bbeca7980fa17eb2eaf41c6f10298b328f5cc38c3e"],
+  ["os/chat-styles/img/street-night-w.webp",85412,"d65ca72ac94627c21603a9202c6c5eee59ccdb393ff640416e58783c49949ed5"],
+  ["os/chat-styles/img/street-pv-night.webp",2334,"347c7f468fee520e72a11412ff4687d91f514c676ad866171274aff70e820fb1"],
+  ["os/chat-styles/img/street-pv.webp",2500,"dfcbd73fba61839806d9531db19aa623042f98ac5b54186da813c4a421ee5830"],
+  ["os/chat-styles/pocket.css",45895,"cbdcb271c9a7f1c7888e7d1dcf1e19e232f05e3b72c95a10b68faed8a07a9968"],
+  ["os/chat-styles/scene.css",45428,"6f0a1d46a472970c0bb67b2d7a36099f1585fa4654d1d60da32d65b7b0ba35a7"],
+  ["os/chat-styles/soda.css",46047,"071901a42d6d4fdcbc4af9452c700defc3680b329c4eb185b55e401179436ccd"]
+]; // chat style copies
 const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"];
 const SHELL_LIST = [
   "os/topics-data.js",
@@ -438,7 +484,7 @@ const SHELL_LIST = [
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js", "os/mood-store.js",
   "os/Moments.dc.html", "os/skin/Moments.css",
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
-  "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js", "os/ime/hw-worker.js",
+  "os/diary-vault.js", "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js", "os/ime/hw-worker.js",
   ...FLOW_BUNDLE, "os/mcp-vault.js",
   ...IDENTITY_BUNDLE, ...CONNECT_BUNDLE, "os/didi.js", "os/connect-mobile.js", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
   "os/Creator.html", "os/creator.css", "os/creator.js", "os/market-settle.js",   // 創作者收益（創作者商城分潤）
@@ -502,7 +548,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23-testflight-mobile2";
+const STARTUP_VERSION = "2026-12-23-testflight-mobile3";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -539,7 +585,7 @@ const STARTUP_COPIES = [
   ["os/fonts/jost-500.woff2",10476,"98dce4f076fe71a123a7cd44470e6f05e969cb6d7c9b2717766ad103e3597297"],
   ["os/badge.js",7236,"a4de7078e15a8a14d75f86e1288b7e417f407ea0768b4faa816275bbfa53b05c"],
   ["os/bond.js",39551,"4ca740c7772d038d60052155763bfe7e0466a94bf9cb039576c047c771b1e6e7"],
-  ["os/char-alts.js",33221,"d0ee07d70b8cf8889fa4654892cb2ad71bf3841ca48fbb88d56d1af25888ab85"],
+  ["os/char-alts.js",33241,"2fa9a57c4c9e7e72a2f6923abd0fd48c08422da54c5a546120f20a11731821d9"],
   ["os/char-gone.js",10589,"e241e3c17f28eeac560f9e26fcdeedd528fc2905b85f3dc971db88021f3ce7ce"],
   ["os/chat-vfx.js",11957,"73703900b391ccf3e9dc27e3bae5f7098c391fbd730cb8e66c5e8fd71487ed15"],
   ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],
@@ -755,10 +801,14 @@ async function installShell() {
     return checked(await prior.match(url, {ignoreVary:true})) ||
       checked(await priorPages?.match(url, {ignoreVary:true})) || null;
   }
-  const entries = new Map(await Promise.all(LAZY_REOPEN.map(async ([path]) => {
+  const layoutPins = new Map(CHAT_STYLE_COPIES.map(row=>[new URL(row[0], SCOPE).href,row]));
+  const entries = new Map(await Promise.all([...LAZY_REOPEN,...CHAT_STYLE_COPIES].map(async ([path]) => {
     const url = new URL(path, SCOPE).href;
     return [url, await previousFile(url)];
   })));
+  // Keep only the files already present on this device. A shared
+  // stylesheet does not mean all of its day/night images were cached.
+  for (const url of layoutPins.keys()) if (entries.get(url)) selected.add(url);
   for (const bundle of LAZY_REOPEN) {
     if (!entries.get(new URL(bundle[0], SCOPE).href)) continue;
     for (const path of bundle) selected.add(new URL(path, SCOPE).href);
@@ -776,6 +826,13 @@ async function installShell() {
   const voicePin=VERSION===STARTUP_VERSION && self.crypto?.subtle &&
     STARTUP_COPIES.find(row=>row[0]===VOICE_OUTPUT);
   async function download(url) {
+    const style=layoutPins.get(url);
+    if (style && VERSION===STARTUP_VERSION && self.crypto?.subtle) {
+      const pair=await resolvePinnedFile(style,key=>entries.get(key),controller.signal);
+      if (!pair || controller.signal.aborted) throw Error("Offline chat layout incomplete");
+      await cache.put(...pair);
+      return;
+    }
     const lesson=ACADEMY_PINS.get(url);
     if (lesson) {
       const pair=await resolvePinnedFile(lesson,previousFile,controller.signal);
