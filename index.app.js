@@ -52118,6 +52118,7 @@ function ywCalendarImport(e,h,engine){
     const {current,writable}=ywNoteSource(h);
     h.calendarImport=engine.open({
       current,writable,clock:Date.now,tasks:ywTodoStore(e),
+      calendar:q=>ywLifeCalendar(e,{...q,busyOnly:true}),
       zone:()=>Intl.DateTimeFormat().resolvedOptions().timeZone,
       hash:s=>Lo.createHash('sha256').update(s).digest('hex'),
       uuid:()=>Array.from(globalThis.crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join('')

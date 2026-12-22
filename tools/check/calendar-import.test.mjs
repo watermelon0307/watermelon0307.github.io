@@ -199,3 +199,117 @@ test('Preview 200 events in SQLite and enforce the 20-task cap before entering a
   assert.equal(f.add(f.review(slots.slice(1))).created,20)
   assert.equal(f.read().items.filter(r=>r.state==='linked').length,20)
 })
+
+test('Calendar comparison is opt-in and private. Changing count requires another approval', t => {
+  const f = session(t)
+  let reads = 0
+  const rows = [
+    {id:'hidden-trip',src:'event',at:at-500000,end:at+1,event:{origin:'group'},title:'secret-id'},
+    {id:'hidden-day',src:'plan',at:at-900000,end:at+900000,allDay:true,note:'private-note'},
+    {id:'hidden-next',src:'todo',at:at+60_000,title:'private-next'},
+    {id:'hidden-done',src:'todo',at,done:true}
+  ]
+  f.host.calendar = q => {
+    reads++
+    assert.deepEqual(Object.keys(q).sort(),['all','from','src','to'])
+    assert.equal(q.src,'todo,plan,date,reminder,event')
+    return {items:rows,total:rows.length}
+  }
+  const preview = f.review()
+  assert.equal(reads,0)
+  const check = ({ticket,proof},minutes) => f.request({op:'compare',text:sample,time:'',ticket,proof,minutes})
+  const first = check(preview,1)
+  assert.equal(first.changed,false)
+  assert.equal(first.until,preview.until)
+  assert.equal(reads,1,'two simultaneous entries use one local lookup')
+  assert.ok(first.items.every(r=>r.busy.overlap===1 && r.busy.day===1 && r.busy.peers===1))
+  assert.throws(()=>f.add(preview),conflict)
+  f.data.now+=45_000
+  const second = check(first,30)
+  assert.equal(second.until,preview.until,'changing the window cannot refresh the lease')
+  assert.ok(second.items.every(r=>r.busy.overlap===2))
+  rows.push({id:'hidden-new',src:'reminder',at})
+  const changed = f.add(second)
+  assert.equal(changed.changed,true)
+  assert.equal(changed.minutes,30)
+  assert.equal(changed.until,preview.until)
+  assert.ok(changed.items.every(r=>r.busy.overlap===3))
+  assert.equal(f.list.list().length,0)
+  assert.throws(()=>f.add(second),conflict)
+  assert.doesNotMatch(JSON.stringify([first,second,changed]),/hidden-|private-|secret-id|DO-NOT-PERSIST|PRIVATE/)
+  assert.deepEqual(f.add(changed),{created:2,scheduled:2})
+  assert.equal(reads,4)
+  assert.equal(f.data.changes.length,1)
+  assert.throws(()=>f.add(changed),conflict)
+})
+test('Comparisons bind to the reviewed file, times, active profile and choices', t => {
+  const f=session(t)
+  let reads=0
+  f.host.calendar=()=>{reads++;return {items:[],total:0}}
+  function request({ticket,proof},changes={},signal) {
+    return f.request({op:'compare',text:sample,time:'',ticket,proof,minutes:1,...changes},signal)
+  }
+  for(const patch of [{proof:'wrong'},{time:'08:30'},{text:sample.replace('看海','活動')},
+    {chosen:[2]},{minutes:'30'},{minutes:0},{minutes:600},{minutes:null}])
+    assert.throws(()=>request(f.review(),patch))
+  assert.throws(()=>request(f.read()),conflict)
+  assert.throws(()=>request(f.review(),{},AbortSignal.abort()),conflict)
+  assert.equal(reads,0)
+  const v=request(f.review(),{minutes:60})
+  assert.throws(()=>f.add(v,{minutes:1}),errors('input'))
+  f.data.now=v.until
+  assert.throws(()=>f.add(v),conflict)
+  assert.equal(reads,1)
+  f.host.calendar=()=>{f.data.ok=false;return {items:[],total:0}}
+  assert.throws(()=>request(f.review()),errors('profile_changed'))
+  assert.equal(f.raw.prepare('SELECT COUNT(*) AS n FROM todos').get().n,0)
+})
+test('Skip only a reviewed occurrence, keep expiry, recalculate peers, require approval again', t => {
+  const f = session(t)
+  let reads = 0
+  f.host.calendar = () => { reads++; return {items:[], total:0} }
+  const compare = ({ticket, proof}) => f.request({op:'compare', text:sample, time:'', ticket, proof, minutes:60})
+  const omit = ({ticket, proof}, slot, extra={}) =>
+    f.request({op:'omit', text:sample, time:'', ticket, proof, slot, ...extra})
+  assert.throws(() => omit(f.review(), 0), errors('selection'))
+  assert.equal(reads, 0)
+  for (const slot of [null, '0', -1, 0.5, 2, 3, [0]]) {
+    const p = compare(f.review())
+    const before = reads
+    assert.throws(() => omit(p, slot), errors('selection'))
+    assert.equal(reads, before)
+    assert.throws(() => f.add(p), conflict)
+  }
+  assert.throws(() => omit(compare(f.review()), 1, {proof:'stale'}), conflict)
+  assert.throws(() => omit(compare(f.review()), 1, {minutes:30}), errors('input'))
+  const p = compare(f.review())
+  assert.equal(p.items[1].busy.peers, 1)
+  f.data.now += 38000
+  const narrow = omit(p, 0)
+  assert.equal(narrow.until, p.until)
+  assert.equal(narrow.minutes, 60)
+  assert.deepEqual(narrow.items.map(i => [i.slot,i.title,i.busy.peers]), [[1,'調琴',0]])
+  assert.throws(() => f.add(p), conflict)
+  assert.throws(() => omit(narrow, 1), errors('selection'))
+  assert.equal(f.list.list().length, 0)
+  const one = omit(compare(f.review()), 1)
+  assert.deepEqual(f.add(one), {created:1,scheduled:1})
+  assert.deepEqual(f.list.list().map(i => i.title), ['看海'])
+})
+test('An incomplete or unreadable calendar cannot silently become an unchecked import', t => {
+  const f=session(t)
+  const compare=({ticket,proof})=>f.request({op:'compare',ticket,proof,text:sample,time:'',minutes:120})
+  for(const bad of [undefined,()=>{throw Error('PRIVATE')},()=>({items:[],total:1}),()=>({items:[],total:0,next:'page'}),
+    ()=>({items:[{src:'todo',id:'secret'}],total:1})]) {
+    f.host.calendar=()=>({items:[],total:0})
+    const ready=compare(f.review())
+    f.host.calendar=bad
+    assert.throws(()=>f.add(ready),errors('calendar_unavailable'))
+    assert.throws(()=>f.add(ready),conflict)
+    assert.throws(()=>compare(f.review()),errors('calendar_unavailable'))
+  }
+  assert.deepEqual(f.data.changes,[])
+  const unchecked=f.review()
+  assert.ok(unchecked.items.every(row=>!('busy' in row)))
+  assert.deepEqual(f.add(unchecked),{created:2,scheduled:2})
+})
