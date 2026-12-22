@@ -405,11 +405,11 @@ const SHELL_LIST = [
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
   ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
-  "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
+  "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
-  "os/Main.dc.html", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["scene","chapel","custard","pocket","soda"].map(id => "os/chat-styles/" + id + ".css"), "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
+  "os/Main.dc.html", "os/look-kit.js", "os/chat-look.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["scene","chapel","custard","pocket","soda"].map(id => "os/chat-styles/" + id + ".css"), "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
   "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
   "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
@@ -622,9 +622,9 @@ const REOPEN = [
   "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/bridge.js", "os/bridge.css",
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
-  "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
+  "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/tone-text.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
   "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
-  "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
+  "os/look-kit.js", "os/chat-look.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
   "os/chat-live.css", "os/chat-live.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);

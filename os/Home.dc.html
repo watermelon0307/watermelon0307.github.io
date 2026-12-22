@@ -14,6 +14,7 @@
 <script src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
 <script src="home-library.js"></script>
 <script src="home-sticky.js"></script>
+<script src="tone-text.js"></script><!-- 跟著明暗換的句子：日期下面那句問候 -->
 <script src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
 <script src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
 <script src="statusbar.js" data-mount></script><!-- 主畫面最上面的狀態欄（應用市場可以裝、自己做；沒開就什麼都不畫） -->
@@ -1015,6 +1016,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
       </div></sc-for>
       <div style="position: absolute; left: 0; right: 0; top: 50px; display: flex; flex-direction: column; align-items: center; text-align: center; pointer-events: none">
         <div class="dl" style="font-size: 14px; line-height: 18px; font-weight: 500; letter-spacing: .02em; color: var(--hsub); text-shadow: var(--hsh)">{{dateLine}}</div>
+        <sc-if value="{{moodLine}}" hint-placeholder-val="{{false}}"><div class="hmood">{{moodLine}}</div></sc-if>
         <div class="tm" style="font-size: 82px; line-height: 88px; font-weight: 300; letter-spacing: -1px; font-variant-numeric: tabular-nums; color: var(--hink)">{{time}}</div>
       </div>
       <sc-for list="{{wgs}}" as="x" hint-placeholder-count="2">
@@ -3154,6 +3156,7 @@ class Component extends DCLogic {
       stars: this.STARS, wp: wpv, par: (stripX * 0.06).toFixed(1),
       time: this.p2(d.getHours()) + ':' + this.p2(d.getMinutes()),
       dateLine: (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()],
+      moodLine: window.WarmthTone ? window.WarmthTone.greet(d) : '',
       hpd: this.hpd, hpm: this.hpm, hpu: this.hpu, hlost: this.hlost,
       csPg: this.csHomeVals(), csGoHref: s.csGoHref || 'Components.dc.html',
       stripX,

@@ -55,6 +55,8 @@ html.wk .hroot.wdef:not(.lt) .fmini svg[stroke^="url(#g"] { stroke: var(--hw-sub
 
 /* ── 大時鐘上的日期：小一點、字距開一點，像印刷品的副標 ── */
 html.wk .hroot .dl { letter-spacing: .12em !important; }
+/* 日期下面那句問候（os/tone-text.js）：不佔高度，大時鐘和小組件的位置不變 */
+.hroot .hmood { box-sizing: border-box; max-width: 250px; height: 16px; margin: 1px 0 -17px; overflow: hidden; font-size: 12px; line-height: 16px; letter-spacing: .04em; white-space: nowrap; text-overflow: ellipsis; color: var(--hsub); text-shadow: var(--hsh); }
 
 /* ── 小組件（預設玻璃）：夜裡的玻璃偏中性灰，不帶藍；邊緣一條很淡的上緣光 ── */
 html.wk .hroot:not(.lt) { --hw-rgb: 34, 39, 47; --hglass: rgba(34, 39, 47, .5); --htile: rgba(34, 39, 47, .55); --hw-edge: inset 0 0 0 1px rgba(214, 224, 236, .1), inset 0 1px 0 rgba(255, 255, 255, .06); }

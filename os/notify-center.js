@@ -446,7 +446,7 @@
   const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
   function clockHtml() {
     const d = new Date();
-    return '<div class="wos-nc-clock" data-pull><b>' + hm(d.getTime()) + '</b><span>' + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 星期" + WEEK[d.getDay()] + "</span></div>";
+    return '<div class="wos-nc-clock" data-pull><b>' + hm(d.getTime()) + '</b><span>' + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 星期" + WEEK[d.getDay()] + "</span>" + (window.WarmthTone ? "<em>" + esc(window.WarmthTone.text("lock")) + "</em>" : "") + "</div>";
   }
 
   // ---- 一則通知
