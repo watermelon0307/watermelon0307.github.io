@@ -90,7 +90,7 @@
   function draw() {
     if (!F) return; var esc = F.c.esc, me = F, to = (F.list || []).filter(function (x) { return x.id === me.to; })[0], h;
     if (F.done) h = '<h3>傳給' + esc(F.done) + '了</h3><p>評論已經在你們的聊天裡。</p><div class="mfb"><button type="button" data-f="x">繼續聽歌</button><button type="button" class="p" data-f="go">去聊天</button></div>';
-    else h = '<h3>把這則評論給誰看</h3><blockquote>' + esc(clean(F.cm.content, 160)) + '<small>' + esc((F.cm.nickname || '網友') + ' · 《' + F.song.t + '》') + '</small></blockquote>' +
+    else h = '<h3>把這則評論給誰看</h3><blockquote>' + esc(clean(F.cm.content, 160)) + '<small>' + esc((clean(F.cm.nickname, 24) || '網友') + ' · 《' + F.song.t + '》') + '</small></blockquote>' +
       (F.list === null ? '<p>讀取中…</p>' : !F.list.length ? '<p>' + esc(F.err || '還沒有可以傳的對象，先建立一位角色。') + '</p>' :
         '<div class="mfl" role="radiogroup" aria-label="傳給誰">' + F.list.map(function (x) { return '<button type="button" role="radio" data-to="' + esc(x.id) + '" aria-checked="' + (x.id === me.to) + '">' + (/^(https?:|data:image\/|blob:|\/|\.)/.test(x.av || '') ? '<img alt="" src="' + esc(x.av) + '">' : '<i>' + esc(Array.from(x.name || 'T')[0]) + '</i>') + '<span>' + esc(x.name) + '</span></button>'; }).join('') + '</div>' +
         '<textarea maxlength="300" rows="2" aria-label="想跟 TA 說什麼" placeholder="想說什麼？不寫也可以">' + esc(F.say) + '</textarea>') +
@@ -108,8 +108,10 @@
     else if (k === 'go') { var c = F.c, id = F.conv; close(); c.chat(id); }
     else if (k === 'send' && !F.busy) {
       var me = F, to = F.list.filter(function (x) { return x.id === me.to; })[0]; if (!to) return;
+      var text = wrap(F.song, F.cm, F.say), key = to.conv + '|' + text;
+      if (me.key !== key) { me.key = key; me.cid = 'mf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }   // 同一份內容重送用同一個編號：後端認得，不會多一則、也不會多花一次回覆
       F.busy = true; F.err = ''; draw();
-      F.c.api('/api/conversations/' + encodeURIComponent(to.conv) + '/messages', { body: { text: wrap(F.song, F.cm, F.say) } }).then(function () { me.busy = false; me.done = to.name; me.conv = to.conv; if (F === me) draw(); else me.c.toast('傳給' + to.name + '了'); })
+      F.c.api('/api/conversations/' + encodeURIComponent(to.conv) + '/messages', { body: { text: text, cid: me.cid } }).then(function () { me.busy = false; me.done = to.name; me.conv = to.conv; if (F === me) draw(); else me.c.toast('傳給' + to.name + '了'); })
         .catch(function (er) { me.busy = false; me.err = '沒有傳出去：' + ((er && er.message) || '等一下再試'); if (F === me) draw(); else me.c.toast(me.err); });
     }
   }
@@ -120,7 +122,7 @@
     st.textContent = '.wos-ncm .mnc{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:18px;background:var(--wk-well,rgba(255,255,255,.06));box-shadow:var(--wk-inset,none)}' +
       '.wos-ncm .mnh{display:flex;align-items:center;gap:12px}.wos-ncm .mnh>img,.wos-ncm .mnh>i{width:52px;height:52px;flex:none;border-radius:50%;object-fit:cover;background:var(--wk-acc-soft,#5A6AA8);display:grid;place-items:center;font-style:normal;font-size:20px;color:var(--wk-ink,#fff)}.wos-ncm .mnh>div{min-width:0;flex:1}.wos-ncm .mnh b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
       '.wos-ncm .mnh p{margin:3px 0 0;display:flex;gap:6px;font-size:12.5px;color:var(--wk-ink-2,#C9D5F2)}.wos-ncm .mnh p span{padding:1px 8px;border-radius:9px;background:var(--wk-acc-soft,rgba(180,156,255,.2));color:var(--wk-sel-ink,inherit)}' +
-      '.wos-ncm .mnc dl{margin:0;display:flex;gap:4px}.wos-ncm .mnc dl div{flex:1;min-width:0;display:flex;flex-direction:column-reverse;text-align:center}.wos-ncm .mnc dd{margin:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--wk-ink,#fff)}.wos-ncm .mnc dt{font-size:11.5px;color:var(--wk-ink-2,#C9D5F2)}' +
+      '.wos-ncm .mnc dl{margin:0;display:flex;gap:4px}.wos-ncm .mnc dl div{flex:1;min-width:0;display:flex;flex-direction:column-reverse;text-align:center}.wos-ncm .mnc dd{margin:0;font-size:17px;line-height:24px;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums;color:var(--wk-ink,#fff)}.wos-ncm .mnc dt{font-size:11.5px;color:var(--wk-ink-2,#C9D5F2)}' +
       '.wos-ncm .mnb{display:flex;gap:8px}.wos-ncm .mnb button{flex:1;min-width:0;height:42px;padding:0 6px;border-radius:21px;white-space:nowrap}' +
       '.wos-ncm .mfw{height:40px;margin:2px 0 -6px -10px;padding:0 10px!important;border-radius:20px;background:none!important;box-shadow:none!important;font-size:12.5px;color:var(--wk-ink-2,#C9D5F2)}' +
       '#mnf{position:fixed;inset:0;z-index:400;display:flex;align-items:flex-end;justify-content:center;background:rgba(12,16,26,.46);font:500 15px/1.6 var(--wk-sans,system-ui)}#mnf[hidden]{display:none}#mnf .c{width:min(520px,100%);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));border-radius:26px 26px 0 0;background:var(--wk-surface-solid,#fff);color:var(--wk-ink,#1d2430);box-shadow:var(--wk-float-shadow)}@media(min-width:620px){#mnf{align-items:center}#mnf .c{border-radius:26px}}' +

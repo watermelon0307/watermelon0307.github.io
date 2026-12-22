@@ -90,6 +90,8 @@ export async function boot({ width = 390, height = 844, dark = false, llm, ncm, 
   };
   return T;
 }
+/** 下一次傳訊息：後端真的收到了，但回應在路上斷掉（弱網路最常見的重複來源） */
+export const dropNext = (T) => T.p.evaluate(() => { const real = window.fetch; window.fetch = function (u, o) { const url = String((u && u.url) || u), m = String((o && o.method) || (u && u.method) || 'GET'); if (!/\/api\/conversations\/[^/]+\/messages/.test(url) || m.toUpperCase() !== 'POST') return real.apply(this, arguments); window.fetch = real; return real.apply(this, arguments).then(() => { throw new TypeError('Failed to fetch'); }); }; });
 /** 接上假的 AI、建一位角色；回 { id, conv } */
 export async function role(T, name = '沈嶼', extra = {}) {
   const pr = await T.api('/api/providers', { body: { kind: 'openai', name: '測試', baseUrl: 'https://mock-ai.test/v1', apiKey: 'test', model: 'm1', makeDefault: true } });

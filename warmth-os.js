@@ -3624,7 +3624,7 @@
         const p = a.play();
         const me = carry;
         // 沒點擊過、iPhone 不讓外殼開始播：把歌還給原本的頁面（它留在背景還能自己播），不要整個靜音
-        if (p && p.then) p.then(() => { carryOk = true; }, () => { if (carry !== me) return; if (typeof info.fail === "function") { carryStop(); try { info.fail(); } catch { /* 略過 */ } } else { state = { ...state, playing: false }; emit(); } });
+        if (p && p.then) p.then(() => { carryOk = true; }, (error) => { if (carry !== me) return; if (typeof info.fail === "function") { carryStop(); try { info.fail(error); } catch { /* 略過 */ } } else { state = { ...state, playing: false }; emit(); } });
       } catch { carry = null; return false; }
       build();
       emit();
@@ -3736,7 +3736,7 @@
 #wos-mpill[hidden]{display:none}
 #wos-mstop{position:fixed;z-index:10011;left:220px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);width:44px;height:44px;padding:0;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--wk-ink);background:var(--wk-glass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--wk-edge),var(--wk-float-shadow);cursor:pointer}
 #wos-mstop[hidden]{display:none}
-#wos-mpill img,#wos-mpill .cv{width:40px;height:40px;border-radius:20px;object-fit:cover;flex:none;background:var(--wk-surface-2)}
+#wos-mpill .cv{display:grid;place-items:center;color:var(--wk-ink-2)}#wos-mpill img,#wos-mpill .cv{width:40px;height:40px;border-radius:20px;object-fit:cover;flex:none;background:var(--wk-surface-2)}
 #wos-mpill.pl img{animation:wosspin 9s linear infinite}
 @keyframes wosspin{to{transform:rotate(360deg)}}
 #wos-mpill span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
@@ -3801,7 +3801,7 @@
       if (key === lastPill) return;
       lastPill = key;
       mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);
-      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
+      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v11M9 18a2.6 2.6 0 1 1-5.2 0A2.6 2.6 0 0 1 9 18zM19 15a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z"/></svg></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
       positionStop();
     }
     function setupHtml(cfg, msg) {

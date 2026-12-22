@@ -34,7 +34,7 @@
   function need(b, beats) { var s = slots(b), w = 14; s.forEach(function (x, i) { var d = (i + 1 < s.length ? s[i + 1].t : beats) - x.t; w += Math.max(14, 21 * Math.pow(d, 0.5)) + (x.acc ? 5 : 0); }); return Math.max(w, Array.from(b.w || '').length * 13 + 16, 64); }
 
   function drawBar(s, b, bi, x0, w, out, hands) {
-    var N = NC(), sl = slots(b), base = need(b, s.beats) - 14, k = (w - 14) / base, X = {}, x = x0 + 12;
+    var N = NC(), sl = slots(b), base = need(b, s.beats) - 14, k = (w - 14) / base, X = {}, x = x0 + 12, deep = 0, deepX = 0;
     sl.forEach(function (q, i) { var d = (i + 1 < sl.length ? sl[i + 1].t : s.beats) - q.t; if (q.acc) x += 5 * Math.min(k, 1.4); X[q.t] = x; x += Math.max(14, 21 * Math.pow(d, 0.5)) * ((w - 14) / base); });
     hands.forEach(function (h) {
       var alt = {}, t = 0, items = b[h].map(function (n) { var it = { t: t, d: n.d, ps: n.p.map(N.pitch) }; t = Math.round((t + n.d) * 100) / 100; return it; }), S = STAFF[h];
@@ -65,7 +65,8 @@
         if (G.a.length < 2) return; var a = G.a[0], z = G.a[G.a.length - 1], dir = G.up ? -1 : 1, dy = Math.max(-7, Math.min(7, z.y2 - a.y2)), line = function (x) { return a.y2 + dy * (x - a.sx) / Math.max(1, z.sx - a.sx); }, push = 0;
         G.a.forEach(function (i) { var over = (line(i.sx) - i.y2) * -dir; if (over > push) push = over; });   // 連桿太靠近音頭就往外推
         G.a.forEach(function (i, n) {
-          var y = line(i.sx) + dir * push; i.o.push('<line x1="' + f1(i.sx) + '" x2="' + f1(i.sx) + '" y1="' + i.y1 + '" y2="' + f1(y) + '" class="st"/>');
+          var y = line(i.sx) + dir * push; if (h === 'r' && i.t < 1) { deep = Math.max(deep, y); deepX = i.sx; }   // 第一拍的連桿很低：強弱記號放到它右邊，不壓在一起
+           i.o.push('<line x1="' + f1(i.sx) + '" x2="' + f1(i.sx) + '" y1="' + i.y1 + '" y2="' + f1(y) + '" class="st"/>');
           var nx = G.a[n + 1], bar = function (xa, xb, off) { var ya = line(xa) + dir * push - dir * off, yb = line(xb) + dir * push - dir * off; return '<path d="M' + f1(xa) + ' ' + f1(ya) + 'L' + f1(xb) + ' ' + f1(yb) + 'l0 ' + -3.6 * dir + 'L' + f1(xa) + ' ' + f1(ya - 3.6 * dir) + 'z" fill="currentColor"/>'; };
           if (nx) { i.o.push(bar(i.sx, nx.sx, 0)); if (i.d === 0.25 && nx.d === 0.25) i.o.push(bar(i.sx, nx.sx, 5.6)); }
           if (i.d === 0.25 && !(nx && nx.d === 0.25) && !(n && G.a[n - 1].d === 0.25)) i.o.push(bar(nx ? i.sx : i.sx - 6, nx ? i.sx + 6 : i.sx, 5.6));
@@ -73,7 +74,7 @@
       });
       items.forEach(function (it) { if (it.o) out[it.idx] = '<g class="nt" data-b="' + bi + '" data-t="' + it.t + '" data-h="' + h + '" data-e="' + Math.round((it.t + it.d) * 100) / 100 + '">' + it.o.join('') + '</g>'; });
     });
-    if (b.v) out.push('<text class="dy" x="' + f1(X[sl[0].t]) + '" y="' + (TOP + 55) + '" text-anchor="middle">' + b.v + '</text>');
+    if (b.v) out.push('<text class="dy" x="' + f1(deep > TOP + 43 ? deepX + 11 : X[sl[0].t]) + '" y="' + (TOP + 55) + '" text-anchor="middle">' + b.v + '</text>');
   }
   function keyAlt(f, letter) { var sh = [3, 0, 4, 1, 5, 2, 6]; return f > 0 ? (sh.slice(0, f).indexOf(letter) >= 0 ? 1 : 0) : f < 0 ? (sh.slice().reverse().slice(0, -f).indexOf(letter) >= 0 ? -1 : 0) : 0; }
 

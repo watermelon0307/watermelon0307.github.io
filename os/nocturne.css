@@ -93,8 +93,8 @@
 #nc .nc-mid input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: 2px 0 0; background: transparent; cursor: pointer; }
 #nc .nc-mid input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--wk-acc-fill) var(--p, 0%), var(--wk-line-2) var(--p, 0%)); }
 #nc .nc-mid input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--wk-acc-fill) var(--p, 0%), var(--wk-line-2) var(--p, 0%)); }
-#nc .nc-mid input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--wk-cap); box-shadow: var(--wk-puff), 0 0 0 1px var(--wk-line-2); }
-#nc .nc-mid input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: var(--wk-cap); box-shadow: 0 0 0 1px var(--wk-line-2); }
+#nc .nc-mid input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(20, 36, 60, .35); }
+#nc .nc-mid input::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(20, 36, 60, .35); }
 #nc .nc-more { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--wk-ink-2); }
 #nc .nc-more svg { width: 24px; height: 24px; stroke-width: 3; }
 

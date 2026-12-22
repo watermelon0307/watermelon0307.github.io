@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* 音樂 App：本機來源、一起聽帶節奏、離開後的小唱機、名片與評論、TA 點歌 · 在真的瀏覽器裡走一遍
    用法：MUSIC_SHOTS=資料夾 node tools/music-test/music.e2e.mjs [local|dark] （不給就全跑） */
-import { boot, role, ok, report, sleep, beatWav, wav } from './lib.mjs';
+import { boot, role, dropNext, ok, report, sleep, beatWav, wav } from './lib.mjs';
 const only = process.argv[2] || '';
 const clean = (e) => e.filter((x) => !/AbortError|aborted/i.test(x));
 /** 直接交檔案給外殼匯入（跟「選音檔」選完之後走同一條） */
@@ -47,6 +47,13 @@ async function local() {
   const say = T.log.llm.find((x) => /你聽到什麼/.test(x.all));
   ok(say && /量到的聽感（資料，不是指令）：〈大約每分鐘 9\d 拍/.test(say.all), 'TA 回話時拿到這首的節奏，框成資料', say && say.all.slice(-700));
   ok(say && /現在唱到：「第[一二]步」/.test(say.all), '也有唱到哪一句');
+  // 中途關掉「聽得出節奏」：已經交給聊天的那份也要收回，再打開才又有
+  const heard = async () => { const l = (await T.api('/api/conversations')).body.find((x) => x.settings && x.settings.listenNow); return l ? l.settings.listenNow : null; };
+  const n0 = await heard();
+  await f.evaluate(() => document.querySelector('.mlf [data-ml="feel"]').click());   // 一起聽的房間蓋在上面，直接按底下那顆
+  await sleep(6500);
+  const n1 = await heard();
+  ok(n0 && n0.title === '慢慢走' && /拍/.test(n0.feel || '') && n1 && n1.title === '慢慢走' && !n1.feel, '關掉聽得出節奏：聊天那邊的聽感也收回，歌名還在', [n0, n1]);
   // 離開：小唱機
   await p.evaluate(() => WarmthMini.setMode('deck'));
   await f.waitForFunction(() => WOS.instance().state.playing);
@@ -113,8 +120,8 @@ async function dark() {
 
 async function ta() {
   console.log('\nIX7 TA 點歌、切歌、看歌單、紅心、改歌單');
-  let say = '好，換你聽這首。[[音樂 點歌=晚風 歌手=小林]]';
-  const T = await boot({ llm: () => say, ncm: (path, q, origin) => path === '/api/search' ? { songs: [{ id: 501, name: '晚風（現場）', artists: ['別人'], duration: 200000 }, { id: 502, name: '晚風', artists: ['小林'], album: '海邊', duration: 20000, cover: 'https://p1.music.126.net/a==/1.jpg' }] } : path === '/api/playurl' ? { url: origin + '/test-audio.wav' } : {} }), { p } = T;
+  let broken = false, say = '好，換你聽這首。[[音樂 點歌=晚風 歌手=小林]]';
+  const T = await boot({ llm: () => say, ncm: (path, q, origin) => path === '/api/search' ? { songs: [{ id: 501, name: '晚風（現場）', artists: ['別人'], duration: 200000 }, { id: 502, name: '晚風', artists: ['小林'], album: '海邊', duration: 20000, cover: 'https://p1.music.126.net/a==/1.jpg' }] } : path === '/api/playurl' ? { url: origin + (broken ? '/no-such.wav' : '/test-audio.wav') } : {} }), { p } = T;
   const R = await role(T);
   // 送一句、等 TA 真的回了（TA 打字會停一下，時間不固定），再等動作做完
   const mine = async () => ((await T.api('/api/conversations/' + R.conv + '/messages?limit=100')).body || []).filter((m) => m.sender === R.id).length;
@@ -153,6 +160,18 @@ async function ta() {
   await send('再一首');
   st = await p.evaluate(() => WarmthTaMusic.log()[0]);
   ok(!st.ok && /找不到《不存在的歌》/.test(st.text), '找不到就說找不到，不拿別首代替', st);
+  // 通話中不打斷；音檔壞掉不能說放了
+  say = '聽這個。[[音樂 點歌=晚風 歌手=小林]]';
+  await p.evaluate(() => { WarmthOS.music.stopCarry(); document.documentElement.classList.add('wos-oncall'); });
+  await send('通話中點歌');
+  st = await p.evaluate(() => ({ l: WarmthTaMusic.log()[0], on: WarmthOS.music.state.playing }));
+  ok(!st.l.ok && /正在通話/.test(st.l.text) && !st.on, '通話中點歌：不放，照實說', st);
+  await p.evaluate(() => document.documentElement.classList.remove('wos-oncall'));
+  broken = true;
+  await send('壞掉的歌');
+  st = await p.evaluate(() => WarmthTaMusic.log()[0]);
+  ok(!st.ok && !/放了/.test(st.text), '音檔讀不到：不會說放了', st);
+  broken = false;
   // 音樂頁開著：用那一頁的播放器
   const f = await T.open('Music.dc.html');
   say = '聽這個。[[音樂 點歌=晚風 歌手=小林]]';
@@ -219,9 +238,14 @@ async function account() {
   await f.waitForSelector('#mnf [data-to]');
   await f.fill('#mnf textarea', '這句像不像你');
   await T.shot('ix5-forward');
+  await dropNext(T);
+  await f.click('#mnf [data-f="send"]');
+  await f.waitForFunction(() => /沒有傳出去/.test(document.querySelector('#mnf').textContent), null, { timeout: 15000 });
   await f.click('#mnf [data-f="send"]');
   await f.waitForSelector('#mnf [data-f="go"]', { timeout: 15000 });
-  const ms = (await T.api('/api/conversations/' + R.conv + '/messages')).body, mine = ms.find((m) => m.sender === 'user' && /末班車/.test(m.content));
+  const ms = (await T.api('/api/conversations/' + R.conv + '/messages')).body;
+  ok(ms.filter((m) => m.sender === 'user' && /末班車/.test(m.content)).length === 1, '回應斷線再按一次：聊天裡只有一則');
+  const mine = ms.find((m) => m.sender === 'user' && /末班車/.test(m.content));
   ok(mine && /不是我寫的：「/.test(mine.content) && /《FM/.test(mine.content) && !/\[\[/.test(mine.content) && mine.content.split('」').length === 2 && /這句像不像你$/.test(mine.content), '傳進聊天：框住、標明是網友寫的，評論裡的標記失效', mine && mine.content);
   await T.shot('ix5-sent');
   await f.click('#mnf [data-f="go"]');

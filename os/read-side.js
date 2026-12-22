@@ -104,8 +104,9 @@
   }
   function close() { K.on = false; K.no++; document.getElementById('rd').classList.remove('talk'); if (K.host && K.host.resized) K.host.resized(); }
   function say(ta) {
-    var t = ta.value.trim(); if (!t || K.busy) return; K.busy = true; ta.disabled = true;
-    W.api('/api/conversations/' + encodeURIComponent(K.conv.id) + '/messages', { body: { text: t, clientId: 'rs' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) } }).then(function () { ta.value = ''; grow(ta); return load(); }, function (e) { if (W.toast) W.toast(T('read.err.send', '沒有送出去') + '：' + String((e && e.message) || '').slice(0, 80)); }).then(function () { K.busy = false; ta.disabled = false; ta.focus({ preventScroll: true }); });
+    var t = ta.value.trim(); if (!t || K.busy) return; K.busy = true; ta.disabled = true; var key = K.conv.id + '|' + t;
+    if (K.key !== key) { K.key = key; K.cid = 'rs' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }   // 沒收到回應再按一次：同一個編號，不會多一則
+    W.api('/api/conversations/' + encodeURIComponent(K.conv.id) + '/messages', { body: { text: t, cid: K.cid } }).then(function () { K.key = ''; ta.value = ''; grow(ta); return load(); }, function (e) { if (W.toast) W.toast(T('read.err.send', '沒有送出去') + '：' + String((e && e.message) || '').slice(0, 80)); }).then(function () { K.busy = false; ta.disabled = false; ta.focus({ preventScroll: true }); });
   }
   function grow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(104, Math.max(42, ta.scrollHeight)) + 'px'; }
   if (W && W.on) W.on(function (ev) {

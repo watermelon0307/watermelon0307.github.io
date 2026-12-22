@@ -101,7 +101,7 @@
 #wos-mdeck.snap{transition:left .22s cubic-bezier(.22,.78,.22,1),top .22s cubic-bezier(.22,.78,.22,1)}
 #wos-mdeck button{font:inherit;color:inherit;border:0;margin:0;padding:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #wos-mdeck svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
-.wmd-body{position:absolute;inset:0;display:block;border-radius:24px;background:linear-gradient(155deg,var(--wk-surface-solid),var(--wk-surface-solid-2,var(--wk-surface-solid)));box-shadow:var(--wk-edge),var(--wk-float-shadow);cursor:grab;-webkit-user-select:none;user-select:none}
+#wos-mdeck .wmd-body{position:absolute;inset:0;display:block;border-radius:24px;background:linear-gradient(155deg,var(--wk-surface-solid),var(--wk-surface-solid-2,var(--wk-surface-solid)));box-shadow:var(--wk-edge),var(--wk-float-shadow);cursor:grab;-webkit-user-select:none;user-select:none}
 #wos-mdeck.drag .wmd-body{cursor:grabbing}
 .wmd-plate{position:absolute;left:8px;top:8px;width:76px;height:76px;border-radius:50%;background:conic-gradient(var(--wk-acc) calc(var(--p,0)*1turn),var(--wk-line-2) 0);display:grid;place-items:center}
 .wmd-disc{position:relative;width:70px;height:70px;border-radius:50%;overflow:hidden;background:

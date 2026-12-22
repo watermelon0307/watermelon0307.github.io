@@ -1680,7 +1680,9 @@
             alive: function () { return !gone; },
             active: function () { return remote || (!carried && !document.documentElement.matches('.wos-parked')); },
             now: function () { var st = inst.state, so = inst.song(st.cur); return so && so.ncm ? { id: so.ncm, t: so.t, a: (so.a || []).join(' / '), al: so.al || '', pic: so.pic || '', d: so.d || 0, playing: !!st.playing } : null; },
-            play: function (r) { var id = addSong(r), q = inst.state.queue.slice(), at = q.indexOf(inst.state.cur); if (q.indexOf(id) < 0) q.splice(at + 1, 0, id); if (!inst.state.cur) q = [id]; inst.play(id, q); setTimeout(pushRemote, 400); },
+            play: function (r) { if (failFor === Number(r.id)) failFor = 0; var id = addSong(r), q = inst.state.queue.slice(), at = q.indexOf(inst.state.cur); if (q.indexOf(id) < 0) q.splice(at + 1, 0, id); if (!inst.state.cur) q = [id]; inst.play(id, q); setTimeout(pushRemote, 400); },
+            // 點的那首真的出聲了嗎："ok"、放不出來的原因，或空字串（還在載）
+            how: function (id) { id = Number(id); if (auFor === id && !AU.paused && AU.currentTime > 0.1) return 'ok'; var x = inst.song(-id); return x && x.nc ? '這首現在不能播' : failFor === id ? '音樂來源暫時放不出來' : ''; },
             next: function () { inst.next(); setTimeout(pushRemote, 400); }, prev: function () { inst.prev(); setTimeout(pushRemote, 400); },
             toggle: function (on) { inst.setState({ playing: !!on }); if (on && auFor) tryPlay(); else { try { AU.pause(); } catch (e) { /* 略過 */ } } setTimeout(pushRemote, 50); }
           });

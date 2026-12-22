@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* 一起看書：挑一篇自己寫的當書、聊天在書頁旁不跳走（os/read-side.js）。不連外。
    node tools/music-test/read-side.e2e.mjs [phone|night|pad] */
-import { boot, role, ok, report, sleep } from './lib.mjs';
+import { boot, role, dropNext, ok, report, sleep } from './lib.mjs';
 const only = process.argv[2], now = Date.now(), D = 864e5, today = new Date(now - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const NOTES = { v: 2, folders: [], tags: [], notes: [
   { id: 'n1', title: '海邊那天', smart: 'diary', at: now - D, made: now - D, blocks: [{ id: 'a', t: 'h2', v: '下午三點' }, { id: 'b', t: 'p', v: '風很大，我們沒有說話，只是走。' }, { id: 'c', t: 'p', v: '後來下雨了，傘是你撐的。' }] },
@@ -36,9 +36,9 @@ async function phone() {
   await chat(T, f); await sleep(900);
   ok(!T.frame('Main.dc.html') && await f.evaluate(() => { const r = document.querySelector('.rs-side').getBoundingClientRect(), b = document.querySelector('.rd-body').getBoundingClientRect(); return r.height > 250 && b.height > 200 && b.bottom <= r.top + 2; }), '聊天開在書頁下方，沒有跳走，書還看得到');
   const last = T.log.llm.slice(calls).map((x) => x.all).join('\n'); ok(/我自己寫的《海邊那天》/.test(last) && !/冰室|窗簾|祕密/.test(last), 'TA 只拿到你帶的那一段'); await T.shot('x5-side');
-  await f.fill('.rs-side textarea', '下次還去嗎'); await f.press('.rs-side textarea', 'Enter'); await f.waitForFunction(() => document.querySelectorAll('.rs-side .rs-b:not(.me):not(.rs-dots)').length >= 2, null, { timeout: 30000 });
+  await f.fill('.rs-side textarea', '下次還去嗎'); await dropNext(T); await f.press('.rs-side textarea', 'Enter'); await f.waitForFunction(() => { const t = document.querySelector('.rs-side textarea'); return !t.disabled && t.value === '下次還去嗎'; }, null, { timeout: 15000 }); await f.press('.rs-side textarea', 'Enter'); await f.waitForFunction(() => document.querySelectorAll('.rs-side .rs-b:not(.me):not(.rs-dots)').length >= 2, null, { timeout: 30000 });
   ok(await f.evaluate(() => [...document.querySelectorAll('.rs-side .rs-b.me')].some((b) => /下次還去嗎/.test(b.textContent))), '在旁邊直接回話，TA 也在旁邊回');
-  const ms = (await T.api('/api/conversations/' + R.conv + '/messages?limit=50')).body; ok(ms.some((m) => /下次還去嗎/.test(m.content)), '是同一個聊天室的訊息');
+  const ms = (await T.api('/api/conversations/' + R.conv + '/messages?limit=50')).body; ok(ms.filter((m) => m.sender === 'user' && /下次還去嗎/.test(m.content)).length === 1, '是同一個聊天室的訊息；斷線再送一次也只有一則', ms.map((m) => m.content));
   await f.click('[data-rs="shut"]'); ok(await f.evaluate(() => !document.querySelector('#rd').classList.contains('talk') && getComputedStyle(document.querySelector('.rs-side')).display === 'none'), '收得起來');
   await T.p.evaluate(() => { const d = JSON.parse(localStorage['warmth.notes']); d.notes[0].lock = true; localStorage.setItem('warmth.notes', JSON.stringify(d)); });
   await f.click('#rd-books'); ok(await f.evaluate(() => !/海邊那天/.test(document.querySelector('#rd-cardbody').textContent)), '原本那篇鎖上後，書架跟著看不到'); await T.shot('x5-shelf');

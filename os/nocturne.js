@@ -157,7 +157,7 @@
   }
   function write(o) { if (o.broken) return { ok: false, why: '存著的譜讀不懂，為了不蓋掉它，這次沒有存' }; try { root.localStorage.setItem(KEY, JSON.stringify(o)); return { ok: true }; } catch (e) { return { ok: false, why: '這台裝置的空間不夠，沒有存起來' }; } }
   var store = {
-    KEY: KEY, list: function () { return read().list.filter(valid); }, broken: function () { return !!read().broken; }, get: function (id) { return store.list().filter(function (s) { return s.id === id; })[0] || null; },
+    KEY: KEY, list: function () { return read().list.filter(valid); }, broken: function () { return !!read().broken; }, full: function () { return read().list.length >= MAX; }, MAX: MAX, get: function (id) { return store.list().filter(function (s) { return s.id === id; })[0] || null; },
     save: function (s) { var o = read(), i = -1; o.list.forEach(function (x, k) { if (x && x.id === s.id) i = k; }); if (i >= 0) o.list[i] = s; else { if (o.list.length >= MAX) return { ok: false, why: '最多留 ' + MAX + ' 首，先刪掉幾首' }; o.list.unshift(s); } return write(o); },
     remove: function (id) { var o = read(); o.list = o.list.filter(function (x) { return !x || x.id !== id; }); return write(o); },
     /** 最近在看／在放的：主畫面的琴譜掛件讀這個 */

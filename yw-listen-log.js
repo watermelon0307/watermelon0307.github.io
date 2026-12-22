@@ -43,8 +43,11 @@
     if (s.songs.indexOf(title) < 0) s.songs = s.songs.concat([title]).slice(-30);
     s.last = { title, artist };
     write(SESS, s);
-    feel = clip(feel, 200);   // 音樂頁在這台裝置上量出來的節奏、響度（os/music-feel.js）；量好得比較晚就補送一次
-    if (nowSent !== s.cid + ":" + title || (feel && feel !== feelNow)) { nowSent = s.cid + ":" + title; feelNow = feel; post("/api/listen/now", { characterId: s.cid, song: { title, artist, feel } }); }
+    // 音樂頁在這台裝置上量出來的節奏、響度（os/music-feel.js）；量好得比較晚就補送一次，你中途關掉就送一次空的把它收回
+    // 外殼自己看到的歌不帶這一項（undefined）：同一首沿用原來的，不清掉
+    const same = nowSent === s.cid + ":" + title;
+    feel = feel === undefined ? (same ? feelNow : "") : clip(feel, 200);
+    if (!same || feel !== feelNow) { nowSent = s.cid + ":" + title; feelNow = feel; post("/api/listen/now", { characterId: s.cid, song: { title, artist, feel } }); }
     return true;
   }
   /** 一段結束：送出去、清掉（先清再送：兩個分頁同時結束也只會送一次） */

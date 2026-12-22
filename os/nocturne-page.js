@@ -36,7 +36,7 @@
       h += '<button type="button" class="nc-sw" role="switch" data-a="chat" aria-checked="' + UI.chat + '"><span><b>帶上最近的聊天</b><small>最近 12 則會一起給 TA 參考</small></span><i aria-hidden="true"></i></button>';
       if (UI.fail) h += '<p class="nc-err" role="alert">' + esc(UI.fail.text) + (UI.fail.ai ? '<button type="button" data-a="ai">去設定</button>' : '') + '</p>';
       if (c && mockFor(c)) h += '<p class="nc-note">還沒設定 AI 模型，TA 現在寫不了譜。</p><button type="button" class="wk-btn nc-go" data-a="ai">去設定 AI</button>';
-      else h += '<button type="button" class="wk-btn nc-go" data-a="write"' + (c ? '' : ' disabled') + '>' + (c ? '請 ' + esc(c.name) + ' 寫' : '先選一位角色') + '</button><p class="nc-note">寫的時候用一次 AI 額度。存下來的是譜，之後重聽都在這台裝置上彈，不再花額度。</p>';
+      else h += '<button type="button" class="wk-btn nc-go" data-a="write"' + (c ? '' : ' disabled') + '>' + (c ? '請 ' + esc(c.name) + ' 寫' : '先選一位角色') + '</button><p class="nc-note">寫一首用一次 AI 額度；第一份譜拍數或音名不對時會請 TA 重寫，最多用兩次。之後重聽都在這台裝置上彈，不再花額度。</p>';
     }
     h += '</section><div class="nc-shelf-h"><h3 class="nc-h">寫好的</h3><small>' + (list.length ? list.length + ' 首' : '') + '</small></div>';
     if (S.broken()) h += '<p class="nc-err">存著的譜讀不出來。為了不蓋掉它，先不會存新的；可以用備份還原。</p>';
@@ -61,16 +61,23 @@
   }
   function data(t) { return '<資料>\n' + String(t).replace(/<\/?\s*資料\s*>/g, '').slice(0, 2400) + '\n</資料>'; }
   function pull(t) { t = String(t || ''); var a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b <= a) return null; try { return JSON.parse(t.slice(a, b + 1)); } catch (e) { try { return JSON.parse(t.slice(a, b + 1).replace(/,\s*([}\]])/g, '$1').replace(/[\u0000-\u001f]+/g, ' ')); } catch (e2) { return null; } } }
+  // /api/ai/design 不會自己帶角色設定：要在這裡交代 TA 是誰，不然每個角色寫出來都一樣
+  var WHO = [['gender', '性別'], ['occupation', '職業'], ['tagline', '一句話介紹'], ['personality', '個性'], ['tags', '特質'], ['persona', '人設'], ['speech', '說話方式'], ['likes', '喜歡'], ['relation', '和使用者的關係'], ['background', '背景']];
+  function flat(v) { return v == null || typeof v === 'boolean' ? '' : typeof v === 'string' || typeof v === 'number' ? String(v).trim() : Array.isArray(v) ? v.map(flat).filter(Boolean).join('、') : typeof v === 'object' ? ['core', 'style', 'tone', 'catchphrases', 'callUser', 'habits'].map(function (k) { return flat(v[k]); }).filter(Boolean).join('、') : ''; }
+  function who(c) { var d = c.data || {}; return ['名字：' + c.name].concat(WHO.map(function (p) { var t = flat(d[p[0]]); return t ? p[1] + '：' + Array.from(t).slice(0, 260).join('') : ''; }).filter(Boolean)).join('\n'); }
   function recent(cid) {
     return W.api('/api/conversations').then(function (r) { var L = (r && r.conversations) || r || [], v = L.filter(function (x) { return x.type === 'direct' && (x.members || [])[0] === cid; })[0]; return v ? W.api('/api/conversations/' + encodeURIComponent(v.id) + '/messages?limit=12') : []; }).then(function (r) {
-      return ((r && r.messages) || r || []).map(function (m) { var t = String(m.content || m.text || '').replace(/\[\[[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim(); return t ? (m.role === 'user' ? '使用者：' : '你：') + t.slice(0, 120) : ''; }).filter(Boolean).slice(-12).join('\n');
+      return ((r && r.messages) || r || []).filter(function (m) { return m && /^(text|voice)$/.test(m.kind || 'text') && m.sender !== 'system' && !(m.meta && m.meta.recalled); }).map(function (m) { var t = String((m.meta && m.meta.transcript) || m.content || '').replace(/\[\[[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim(); return t ? (m.sender === 'user' ? '使用者：' : '你：') + t.slice(0, 120) : ''; }).filter(Boolean).slice(-12).join('\n');
     });
   }
   function write() {
     var c = chr(UI.cid); if (!c || UI.busy) return;
     if (S.broken()) { UI.fail = { text: '存著的譜讀不出來，先不寫新的。' }; return side(); }
+    if (S.full()) { UI.fail = { text: '已經留了 ' + S.MAX + ' 首，先刪掉幾首再請 TA 寫，免得花了額度卻存不下來。' }; return side(); }
+    if (c.data && c.data.blocked) { UI.fail = { text: '你把 ' + c.name + ' 拉黑了，解除之後才能請 TA 寫。' }; return side(); }
     var job = UI.busy = { text: c.name + ' 正在寫…大約要半分鐘到兩分鐘', ac: new AbortController() }, ask = [];
     UI.fail = null; side(); $('#nc-side').scrollTop = 0;
+    ask.push('你是誰（照這個人的個性、經歷和說話方式來寫）：\n' + data(who(c)));
     if (UI.mood) ask.push('想要的感覺：' + UI.mood); if (UI.wish.trim()) ask.push('對方說想聽：\n' + data(UI.wish.trim()));
     (UI.chat ? recent(c.id).catch(function () { return null; }) : Promise.resolve('')).then(function (t) {
       if (t === null) toast('讀不到最近的聊天，這次沒有帶上'); if (t) ask.push('你們最近的聊天（只當成靈感，不要把原句抄進歌詞）：\n' + data(t));
@@ -186,7 +193,8 @@
     });
   }
   function shellAu() { try { return window.top !== window && window.top.__ywAudio ? window.top.__ywAudio.audioEl : null; } catch (e) { return null; } }
-  function hush() { var a = shellAu(); try { if (a && !a.paused) a.pause(); } catch (e) { /* 略過 */ } try { var P = window.top !== window && window.top.WarmthPlayer; if (P && P.pause && P.playing) P.pause(); } catch (e) { /* 略過 */ } }
+  function hush() { var a = shellAu(); try { if (a && !a.paused) a.pause(); } catch (e) { /* 略過 */ } try { var M = shellMusic(); if (M && M.state && M.state.playing) M.control('toggle'); } catch (e) { /* 略過 */ } }
+  function shellMusic() { try { return window.top !== window && window.top.WarmthOS ? window.top.WarmthOS.music || null : null; } catch (e) { return null; } }   // 音樂頁留在背景放的歌、外殼接著播的歌、電台
   var SIL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=', busy = false;
   function toggle(from) {
     var s = UI.cur; if (!s || busy) return; if (!au.paused && from == null) { au.pause(); return; }
@@ -215,8 +223,10 @@
   function follow(el) { if (Date.now() - userAt < 3500) return; var m = $('#nc-main'), r = el.getBoundingClientRect(), q = m.getBoundingClientRect(); if (r.top >= q.top + 10 && r.bottom <= q.bottom - 120 && r.top < q.top + q.height * 0.62) return; m.scrollTo({ top: m.scrollTop + r.top - q.top - q.height * 0.2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   function loop() { raf = 0; if (au.paused || !au.__k) return; paint(); raf = requestAnimationFrame(loop); }
   au.addEventListener('play', function () { bar(); if (au.__k && !raf) raf = requestAnimationFrame(loop); }); au.addEventListener('pause', function () { if (UI.cur) S.now(Object.assign(S.now() || {}, { id: UI.cur.id, on: false })); bar(); }); au.addEventListener('ended', function () { bar(); lastBar = -2; });
-  document.addEventListener('wos:hidden', function () { if (!au.paused) au.pause(); }); window.addEventListener('pagehide', function () { try { au.pause(); } catch (e) { /* 略過 */ } var a = shellAu(); if (a) a.removeEventListener('play', yield_); });
+  document.addEventListener('wos:hidden', function () { if (!au.paused) au.pause(); }); window.addEventListener('pagehide', function () { try { au.pause(); } catch (e) { /* 略過 */ } var a = shellAu(); if (a) a.removeEventListener('play', yield_); if (offM) offM(); });
   function yield_() { if (!au.paused && au.__k) au.pause(); } if (shellAu()) shellAu().addEventListener('play', yield_);
+  // 別的歌開始放（例如 TA 在聊天裡點了歌）：琴聲讓出來，不要兩邊一起響
+  var offM = null, mOn = false; try { var MU = shellMusic(); if (MU && MU.on) { mOn = !!(MU.state && MU.state.playing); offM = MU.on(function () { var p = !!(MU.state && MU.state.playing); if (p && !mOn) yield_(); mOn = p; }); } } catch (e) { /* 略過 */ }
 
   // ---------- 抽屜 ----------
   function sheet(h) { $('#nc-sheet').innerHTML = h; $('#nc-sheet').hidden = $('#nc-scrim').hidden = false; var f = $('#nc-sheet').querySelector('input,button'); if (f) f.focus({ preventScroll: true }); }
@@ -228,15 +238,16 @@
   function lrc(s, t) { return NC.lyrics(s).map(function (l) { var x = t[l.bar]; return '[' + ('0' + Math.floor(x / 60)).slice(-2) + ':' + ('0' + (x % 60).toFixed(2)).slice(-5) + ']' + l.t; }).join('\n'); }
   function keep() {
     var s = UI.cur, A = null; try { A = window.top.__ywAudio; } catch (e) { A = null; } closeSheet(); if (!A || !A.saveSongTrack || window.top === window) { toast('要從餘溫主畫面打開，才能放進音樂'); return; }
-    var mode = UI.mode === 'song' && UI.sing && UI.sing.ready ? 'song' : 'piano'; toast('正在把琴聲存成一首歌…');
-    make(s, mode).then(function (m) { return A.saveSongTrack({ name: s.title, artist: (chr(s.by) || {}).name || s.byName || 'TA', blob: m.blob, lyricsText: lrc(s, m.times), duration: m.times[m.times.length - 1], characterId: s.by, source: 'piano' }); }).then(function () { toast('放好了，在音樂的「本機」裡'); }, function () { toast('沒有存成，可能是這台裝置的空間不夠'); });
+    var mode = UI.mode === 'song' && UI.sing && UI.sing.ready ? 'song' : 'piano'; if (UI.keeping) return; UI.keeping = true; toast('正在把琴聲存成一首歌…');
+    make(s, mode).then(function (m) { var L = m.times[m.times.length - 1]; if ((A.tracks || []).some(function (t) { return t.source === 'piano' && t.name === s.title && t.characterId === s.by && Math.abs((t.duration || 0) - L) < 0.01; })) throw { had: 1 }; return A.saveSongTrack({ name: s.title, artist: (chr(s.by) || {}).name || s.byName || 'TA', blob: m.blob, lyricsText: lrc(s, m.times), duration: m.times[m.times.length - 1], characterId: s.by, source: 'piano' }); }).then(function () { UI.keeping = false; toast('放好了，在音樂的「本機」裡'); }, function (e) { UI.keeping = false; toast(e && e.had ? '這首已經在音樂的「本機」裡了' : '沒有存成，可能是這台裝置的空間不夠'); });
   }
   function talk() {
-    var s = UI.cur, ly = NC.lyrics(s).map(function (l) { return l.t; }).join('／'); closeSheet();
+    var s = UI.cur, ly = NC.lyrics(s).map(function (l) { return l.t; }).join('／'); closeSheet(); if (UI.talking) return; UI.talking = true;
+    if (!UI.tk || UI.tk.id !== s.id + s.title) UI.tk = { id: s.id + s.title, cid: 'nc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) };   // 沒傳成再按一次：同一個編號，不會多一則
     var find = function () { return W.api('/api/conversations').then(function (r) { return ((r && r.conversations) || r || []).filter(function (x) { return x.type === 'direct' && (x.members || [])[0] === s.by; })[0]; }); };
     find().then(function (v) { return v || W.api('/api/characters/' + encodeURIComponent(s.by) + '/memories').then(find); }).then(function (v) {
-      if (!v || !v.id) throw 0; return W.api('/api/conversations/' + encodeURIComponent(v.id) + '/messages', { body: { text: '剛剛在聽你寫給我的琴曲《' + s.title + '》。' + (ly ? '歌詞是：「' + ly + '」' : '') } }).then(function () { stop(); if (W.conversationIntent) W.conversationIntent.send(v.id); W.go('Main.dc.html'); });
-    }).catch(function () { toast('沒有傳出去，等一下再試'); });
+      if (!v || !v.id) throw 0; return W.api('/api/conversations/' + encodeURIComponent(v.id) + '/messages', { body: { text: '剛剛在聽你寫給我的琴曲《' + s.title + '》。' + (ly ? '歌詞是：「' + ly + '」' : ''), cid: UI.tk.cid } }).then(function () { UI.talking = false; UI.tk = null; stop(); if (W.conversationIntent) W.conversationIntent.send(v.id); W.go('Main.dc.html'); });
+    }).catch(function () { UI.talking = false; toast('沒有傳出去，等一下再試'); });
   }
 
   // ---------- 接起來 ----------

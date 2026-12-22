@@ -79,8 +79,13 @@
     return { song: pick };
   }
   /** 真的放出來 → { ok, why, tap? }；tap＝瀏覽器要你按一下才肯出聲 */
+  const inCall = () => /^#\/call\//.test(location.hash) || document.documentElement.classList.contains("wos-oncall");
+  /** 等到真的有聲音才說「放了」：test() 回 "ok"、錯誤的原因，或空字串（還在載） */
+  const until = (test, ms) => new Promise((res) => { const t0 = Date.now(), go = () => { const r = test(); if (r) return res(r); if (Date.now() - t0 > ms) return res(""); setTimeout(go, 200); }; setTimeout(go, 200); });
+  const heard = (r) => (r === "ok" ? { ok: true } : r ? { ok: false, why: r } : { ok: true, slow: true });
   async function playSong(s) {
-    const P = live(); if (P) { P.play(s); return { ok: true }; }
+    if (inCall()) return { ok: false, why: "正在通話，沒有打斷" };
+    const P = live(); if (P) { P.play(s); return heard(await until(() => (P.how ? P.how(s.id) : "ok"), 8000)); }
     const m = M(); if (!m || !m.carry) return { ok: false, why: "播放器還沒準備好" };
     let src = "", trial = false;
     if (s.local) { const L = await local(), r = L ? await L.answer("/api/playurl", { id: s.id }) : null; src = (r && r.url) || ""; if (!src) return { ok: false, why: "音檔不在這台裝置" }; }
@@ -91,9 +96,9 @@
       const took = m.carry({ src, at: 0, duration: Math.round((s.duration || 0) / 1000), ncm: s.id, trial, page: "Music.dc.html",
         song: { songId: s.id, name: s.name, artist: (s.artists || []).join(" / "), album: s.album || "", cover: cover ? cover + "?param=300y300" : "" },
         meta: { id: s.id, name: s.name, artists: s.artists || [], album: s.album || "", duration: s.duration || 0, cover, urlAt: Date.now() },
-        fail: () => end({ ok: false, tap: true, why: "瀏覽器要你按一下才能出聲" }) });
+        fail: (e) => end(e && e.name && e.name !== "NotAllowedError" ? { ok: false, why: "音檔讀不到" } : { ok: false, tap: true, why: "瀏覽器要你按一下才能出聲" }) });
       if (!took) return end({ ok: false, why: "另一個播放器正在用" });
-      setTimeout(() => end({ ok: true }), 900);
+      until(() => { const st = m.state, me = st.song && Number(st.song.songId) === Number(s.id); return done ? "ok" : !me ? "換成別的歌了" : st.at > 0.1 ? "ok" : !st.playing ? "音檔讀不到" : ""; }, 8000).then((r) => end(heard(r)));
     });
   }
   function skip(what) {
@@ -103,6 +108,7 @@
     if (!cmd) return { ok: false, why: "看不懂要怎麼切" };
     if (cmd === "pause" || cmd === "resume") {
       const want = cmd === "resume";
+      if (want && inCall()) return { ok: false, why: "正在通話，沒有繼續放" };
       if (!!cur.playing !== want) { if (P) P.toggle(want); else m.control("toggle"); }
       return { ok: true, text: want ? "繼續放《" + cur.t + "》" : "先停下《" + cur.t + "》" };
     }
@@ -138,7 +144,7 @@
     if (a.act === "play") {
       const f = await find(a.title, a.artist); if (!f.song) return { ok: false, text: f.why };
       const r = await playSong(f.song), t = "《" + f.song.name + "》" + ((f.song.artists || [])[0] ? " · " + f.song.artists[0] : "");
-      return r.ok ? { ok: true, text: "放了" + t } : r.tap ? { ok: false, text: "想放" + t + "，" + r.why, tap: f.song } : { ok: false, text: t + "沒有放出來：" + r.why };
+      return r.ok ? { ok: true, text: r.slow ? "點了" + t + "，還在載入" : "放了" + t } : r.tap ? { ok: false, text: "想放" + t + "，" + r.why, tap: f.song } : { ok: false, text: t + "沒有放出來：" + r.why };
     }
     if (a.act === "skip") { const r = skip(a.what); return { ok: r.ok, text: r.ok ? r.text : r.why }; }
     const S = SH(); if (!S) return { ok: false, text: "收藏還沒準備好" };
@@ -223,13 +229,13 @@
 #wos-mts .c{width:min(520px,100%);max-height:min(86dvh,760px);display:flex;flex-direction:column;box-sizing:border-box;padding:18px 18px calc(16px + env(safe-area-inset-bottom,0px));border-radius:26px 26px 0 0;background:var(--wk-surface-solid,#fff);color:var(--wk-ink,#1d2430);box-shadow:var(--wk-float-shadow)}
 @media(min-width:620px){#wos-mts{align-items:center}#wos-mts .c{border-radius:26px}}
 #wos-mts h3{margin:0;font:700 19px/1.4 var(--wk-serif,serif)}#wos-mts p{margin:4px 0 12px;font-size:13.5px;color:var(--wk-ink-2,#5b6678)}
-#wos-mts .b{overflow:auto;-webkit-overflow-scrolling:touch;margin:0 -4px;padding:0 4px}
-#wos-mts .r{width:100%;display:flex;align-items:center;gap:12px;padding:10px 0;min-height:60px;text-align:left;background:none;color:inherit;border-bottom:1px solid var(--wk-line,rgba(20,30,50,.1))}#wos-mts .r span.x{flex:1;min-width:0}#wos-mts .r b{display:block;font-weight:600}#wos-mts .r small{display:block;font-size:12.5px;color:var(--wk-ink-2,#5b6678)}
+#wos-mts .b{overflow:auto;-webkit-overflow-scrolling:touch;margin:0 -8px;padding:0 8px}
+#wos-mts .r{width:calc(100% + 16px);margin:0 -8px;display:flex;align-items:center;gap:12px;padding:10px 8px;min-height:60px;text-align:left;background:none;color:inherit;border-bottom:1px solid var(--wk-line,rgba(20,30,50,.1))}#wos-mts .r span.x{flex:1;min-width:0}#wos-mts .r b{display:block;font-weight:600}#wos-mts .r small{display:block;font-size:12.5px;color:var(--wk-ink-2,#5b6678)}
 #wos-mts .s{flex:none;width:48px;height:30px;border-radius:15px;background:var(--wk-line-2,rgba(80,95,120,.3));position:relative;transition:background .2s}#wos-mts .s::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:transform .2s}#wos-mts [aria-checked=true] .s{background:var(--wk-acc-fill,#5b7fae)}#wos-mts [aria-checked=true] .s::after{transform:translateX(18px)}
 #wos-mts h4{margin:18px 0 4px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:600}#wos-mts h4 button{height:40px;padding:0 4px;background:none;color:var(--wk-ink-2);font-size:13px}
 #wos-mts .l{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 0;font-size:13.5px;border-bottom:1px solid var(--wk-line,rgba(20,30,50,.08))}#wos-mts .l div{flex:1;min-width:0;overflow-wrap:anywhere}#wos-mts .l small{display:block;color:var(--wk-ink-2);font-size:12px}#wos-mts .l.no div{color:var(--wk-ink-2)}#wos-mts .l button{flex:none;height:40px;padding:0 12px;border-radius:20px;background:var(--wk-surface-2);color:var(--wk-ink)}
 #wos-mts .k{flex:none;margin-top:14px;height:48px;border-radius:24px;background:var(--wk-btn,#2d3a4e);color:var(--wk-btn-ink,#fff);font-weight:600}
-#wos-mts button:focus-visible,#wos-mtc button:focus-visible{outline:2px solid var(--wk-acc,#5b7fae);outline-offset:2px}
+#wos-mts button:focus-visible,#wos-mtc button:focus-visible{outline:2px solid var(--wk-acc,#5b7fae);outline-offset:2px}#wos-mts .r:focus-visible{outline-offset:-2px;border-radius:12px}
 @media (prefers-reduced-motion:reduce){#wos-mtc,#wos-mts .s,#wos-mts .s::after{transition:none}}`;
     document.head.appendChild(st);
   }
@@ -256,7 +262,7 @@
   function draw() {
     if (!sheet || sheet.hidden) return;
     const D = load(), y = (sheet.querySelector(".b") || {}).scrollTop || 0, f = document.activeElement && sheet.contains(document.activeElement) ? document.activeElement.getAttribute("data-a") : "";
-    sheet.innerHTML = '<div class="c" role="dialog" aria-modal="true" aria-labelledby="mts-t"><h3 id="mts-t">TA 可以動我的音樂嗎</h3><p>預設都關著。紅心和歌單只存在餘溫，不動網易雲。</p><div class="b">' +
+    sheet.innerHTML = '<div class="c" role="dialog" aria-modal="true" aria-labelledby="mts-t"><h3 id="mts-t">TA 可以動我的音樂嗎</h3><p>預設都關著。打開任何一個，TA 就會知道播放器現在放的是哪首。紅心和歌單只存在餘溫，不動網易雲。</p><div class="b">' +
       ACTS.map((a) => '<button type="button" class="r" role="switch" data-a="' + a[0] + '" aria-checked="' + (D.on[a[0]] === true) + '"><span class="x"><b>' + a[1] + "</b><small>" + a[2] + '</small></span><span class="s" aria-hidden="true"></span></button>').join("") +
       "<h4>TA 動過的" + (D.log.length ? '<button type="button" data-clear>清掉紀錄</button>' : "") + "</h4>" +
       (D.log.length ? D.log.map((e) => '<div class="l' + (e.ok ? "" : " no") + '"><div>' + esc((e.by === "me" ? "" : nameOf(e.by) + " ") + e.text) + "<small>" + when(e.at) + (e.ok ? "" : " · 沒有成功") + "</small></div>" + (e.undo ? '<button type="button" data-u="' + esc(e.id) + '">復原</button>' : "") + "</div>").join("") : '<p style="margin:6px 0 0">還沒有。TA 每動一次都會記在這裡。</p>') +
