@@ -64375,6 +64375,50 @@ function uKA() {
     return ywLoadOk;
   }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }
+// Deferred scripts in the document head normally finish before this
+// module. A transient fetch failure must not run BKA on a half-open
+// profile. Retry only the known local resources once, before oGA opens
+// the database. The same path lets the active worker serve its own copy.
+function ywRecoverBootAssets() {
+  const paths = [];
+  const feedReady = () => typeof window.WarmthMomentsFeed?.install === "function";
+  if (!feedReady()) paths.push("os/moments-feed.js");
+  if (!window.WarmthMomentsStories?.publicItems) paths.push("os/moments-stories.js");
+  if (!window.WarmthFavorites?.watchMessages) paths.push("os/favorites.js");
+  if (!paths.length) return null;
+  function reload(path) {
+    return new Promise(resolve => {
+      const tag = document.createElement("script");
+      const timer = setTimeout(finish, 5000);
+      function finish() {
+        clearTimeout(timer);
+        tag.onload = tag.onerror = null;
+        tag.remove();
+        resolve();
+      }
+      try {
+        tag.async = true;
+        tag.referrerPolicy = "no-referrer";
+        tag.onload = tag.onerror = finish;
+        tag.src = new URL("./" + path, location.href).href;
+        document.head.append(tag);
+      } catch { finish(); }
+    });
+  }
+  const owner = ywSessionOwner(), file = ywFileEpoch;
+  let left = false;
+  const stop = () => { left = true; };
+  const leaveEvents = ["yw:owner-leaving", "yw:writer-paused", "yowen:logout"];
+  for (const event of leaveEvents) document.addEventListener(event, stop);
+  return Promise.all(paths.map(reload)).then(() => {
+    // The feed enforces per-character background permissions. Never
+    // start without it, or retry any part of app setup that can write.
+    if (left || file !== ywFileEpoch || owner !== ywSessionOwner() || !feedReady())
+      throw new Error("Required local component unavailable");
+  }).finally(() => {
+    for (const event of leaveEvents) document.removeEventListener(event, stop);
+  });
+}
 function BKA() {
   document.addEventListener("yw:writer-paused",ywStopMediaWrites);
   document.addEventListener("yw:owner-leaving",ywStopMediaWrites);
@@ -64509,7 +64553,11 @@ async function hKA() {
   } catch {
   }
   ywStartupStage("app");
-  try { BKA(); } finally { clearTimeout(ywStuck); }
+  try {
+    const recovery = ywRecoverBootAssets();
+    if (recovery) await recovery;
+    BKA();
+  } finally { clearTimeout(ywStuck); }
   document.getElementById("boot")?.remove();
   if (A) QKA(), setTimeout(() => ywBackupBoot(), 1500), setInterval(() => ywBackupBoot(), 36e5);
   else if (ywWhy === "timeout" || ywWhy === "interrupted") {
