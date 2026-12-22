@@ -31007,15 +31007,59 @@ function ywSoulPermission(e, ch) {
   if (!ywInitOf(e, ch).ok || !ywRelOf(e, ch).proactive) return "off";
   return "running";
 }
+// One filter for the profile, day view and event list. A hidden life
+// experience affects the whole recorded day. Aggregates do not retain
+// enough information to subtract exactly one experience.
+function ywSoulHiddenDays(e,ch,raw) {
+  const ids=ywLifeHidden(e,ch.id).map(x=>x.id);
+  if(!ids.length)return null;
+  const hidden=e.db.all("SELECT created_at FROM footprints WHERE character_id=? AND kind='life' AND "+
+    "id IN (SELECT value FROM json_each(?))",ch.id,JSON.stringify(ids));
+  if(!hidden.length)return null;
+  const reject={day:()=>true,at:()=>true};
+  const soul=globalThis.YWLivingSoul,life=raw.life,formats=new Map();
+  const blocked=new Set(), dates=new Map(), recorded=new Map();
+  const trail=soul.trail(life.trail,life.steppedAt);
+  for(const step of trail)if(Number.isInteger(step.offset))recorded.set(step.at,step.offset);
+  const logs=new Map();
+  if(Array.isArray(raw.lifeLog))for(const item of raw.lifeLog){
+    if(!Number.isSafeInteger(item?.at)||typeof item.day!=="string")continue;
+    if(!logs.has(item.at))logs.set(item.at,new Set());
+    logs.get(item.at).add(item.day);
+  }
+  function daysAt(at){
+    if(dates.has(at))return dates.get(at);
+    if(!Number.isSafeInteger(at))throw Error("Invalid life step");
+    const current=Fs(new Date(at),ch.data.timezone,formats,true).toISOString().slice(0,10);
+    const days=new Set([current,...(logs.get(at)||[])]);
+    // An emotional sample can belong inside a recorded step. Only use
+    // an offset actually observed in that interval, never extrapolate.
+    const offset=recorded.get(at)??trail.find(x=>x.at<at && at<x.at+x.span*60000)?.offset;
+    if(Number.isInteger(offset))days.add(new Date(at+offset*60000).toISOString().slice(0,10));
+    dates.set(at,days);
+    return days;
+  }
+  try{
+    for(const {created_at:at} of hidden)for(const day of daysAt(at))blocked.add(day);
+  }catch{return reject;}
+  return {
+    day:day=>blocked.has(day),
+    at:at=>{
+      try{for(const day of daysAt(at))if(blocked.has(day))return true;}
+      catch{return true;}
+      return false;
+    }
+  };
+}
 // Build the set on demand, once per permitted character per event page.
 // Use only the local calendar and retained steps. No post, thought or
 // experience text goes into the event log or a new storage bucket.
-function ywSoulAvailableDays(e,ch,raw,now) {
+function ywSoulAvailableDays(e,ch,raw,now,hidden) {
   const soul=globalThis.YWLivingSoul,life=raw?.life;
   if(!ch || !soul || !g0A(life) || !Number.isSafeInteger(ch.createdAt) ||
       !Number.isSafeInteger(raw.bornAt)||raw.bornAt<ch.createdAt||raw.bornAt>now||
       !Number.isSafeInteger(life.steppedAt)||life.steppedAt>now)return null;
-  const formats=new Map(),actor=ch.id;
+  const formats=new Map();
   const date=at=>Fs(new Date(at),ch.data.timezone,formats,true).toISOString().slice(0,10);
   let today;
   try{today=date(now);}catch{return null;}
@@ -31023,22 +31067,8 @@ function ywSoulAvailableDays(e,ch,raw,now) {
   const days=new Set(soul.days(candidates,now,today)
     .filter(d=>d.through>ch.createdAt&&now-d.through<7*864e5).map(d=>d.day));
   if(!days.size)return null;
-  // A hidden experience must not be identifiable again from its time,
-  // neighbours or aggregate. Do not try to subtract an unknown interval.
-  const ids=ywLifeHidden(e,actor).map(r=>r.id);
-  if(ids.length){
-    const hidden=e.db.all("SELECT created_at FROM footprints WHERE character_id=? AND kind='life' AND "+
-      "id IN (SELECT value FROM json_each(?))",actor,JSON.stringify(ids));
-    const recorded=new Map(soul.trail(life.trail,life.steppedAt).map(x=>[x.at,x.offset]));
-    for(const row of hidden){
-      const at=row.created_at;
-      if(!Number.isSafeInteger(at))return null;
-      const original=recorded.get(at);
-      if(Number.isInteger(original))days.delete(new Date(at+original*60000).toISOString().slice(0,10));
-      try{days.delete(date(at));}catch{return null;}
-      if(Array.isArray(raw.lifeLog))for(const log of raw.lifeLog)if(log?.at===at)days.delete(log.day);
-    }
-  }
+  if(hidden===undefined)hidden=ywSoulHiddenDays(e,ch,raw);
+  if(hidden)for(const day of days)if(hidden.day(day))days.delete(day);
   return days.size?{days,today}:null;
 }
 function ywSoulView(e, ch, stored) {
@@ -31053,10 +31083,15 @@ function ywSoulView(e, ch, stored) {
   if(until)return {...soul.snapshot({status:"clock"}),until};
   const tu = e.data.tuning, showMood = ch.data.emotion?.showMood !== false;
   const mood = showMood ? mc(e, ch.id)?.state : null;
-  const snapshot=soul.snapshot({ status, life:raw.life, mood, showMood, now:e.now().getTime(), dims:ywDimsN(ch.data.dims),
-    base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions });
+  const now=e.now().getTime(),hidden=ywSoulHiddenDays(e,ch,raw);
+  const available=ywSoulAvailableDays(e,ch,raw,now,hidden)?.days;
+  // Do not render hidden records if a partially updated client is
+  // still using the old simulation module.
+  if(hidden && !soul.visibleSnapshot)return soul.snapshot({status:"pending"});
+  const snapshot=(soul.visibleSnapshot || soul.snapshot)({ status, life:raw.life, mood, showMood, now, dims:ywDimsN(ch.data.dims),
+    base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions },
+    {hidden,days:available||new Set()});
   if(snapshot.days?.length){
-    const available=ywSoulAvailableDays(e,ch,raw,e.now().getTime())?.days;
     snapshot.days=snapshot.days.filter(row=>available?.has(row.day));
     if(snapshot.days.length)snapshot.born=ch.createdAt;
   }
@@ -31087,9 +31122,13 @@ function ywOutingIdentity(e,id) {
   }
   return {name:ch.name,since,version,hidden};
 }
-function ywOutingChanged(e) {
+function ywOutingChanged(e,historyActor) {
   ywTpReview(e);
-  try { if(ywBurstCurrent(e))e.bus?.publish({type:"refresh",scope:"life:outings"}); }
+  try {
+    if(!ywBurstCurrent(e))return;
+    if(historyActor)e.bus?.publish({type:"refresh",scope:"life:history:"+historyActor});
+    e.bus?.publish({type:"refresh",scope:"life:outings"});
+  }
   catch { /* 設定已提交 */ }
 }
 async function ywOutingRoute(e,c,operation="read") {
@@ -55354,7 +55393,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!E) return c.json({ error: "not found" }, 404);
     try {
       const r = ywLifeHide(A, E.id, b.fp, b.note);
-      if(r.ok && !r.already)ywOutingChanged(A);
+      if(r.ok && !r.already)ywOutingChanged(A,E.id);
       return r.status ? c.json({ error: r.error }, r.status) : c.json(r);
     } catch (d) {
       if (d instanceof ZE) return c.json({ error: d.message }, 400);
@@ -55364,7 +55403,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = zA(A.db, c.req.param("id")), b = await c.req.json().catch(() => null) ?? {};
     if(!E)return c.json({error:"not found"},404);
     const r=ywLifeUnhide(A,E.id,String(b.fp ?? ""));
-    if(r.ok && !r.already)ywOutingChanged(A);
+    if(r.ok && !r.already)ywOutingChanged(A,E.id);
     return c.json(r);
   }), i.post("/api/characters/:id/self/:version/veto", async (c) => {
     const E = c.req.param("id");

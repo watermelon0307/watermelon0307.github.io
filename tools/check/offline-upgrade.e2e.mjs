@@ -1436,7 +1436,8 @@ try {
   }
   if(dayProfile){
     for(const file of ['yw-events.js','yw-living-soul.js','os/Universe.html','os/universe.js',
-        'os/soul-day.js','os/soul-day.css','os/LifeFile.html','os/lifefile.js','os/i18n.js']){
+        'os/soul-day.js','os/soul-day.css','os/LifeFile.html','os/lifefile.js','os/i18n.js',
+        ...(process.env.OFFLINE_READINGS==='1'?['os/lifefile.css']:[])]){
       drop=file;
       assert.equal(await update(),'redundant',file+' missing must keep the previous app');
       assert.equal((await shell(build)).files,0);
@@ -1444,7 +1445,7 @@ try {
     }
     await checkChat(old);
     await page.goto(base+'/check.html');
-    pass('回顧、生命檔案及事件簿九項更新各自中斷，舊版仍可離線讀取既有聊天');
+    pass('回顧、生命檔案及事件簿的資源各自中斷，舊版仍可離線讀取既有聊天');
   }
   if(memoryReview && !process.env.OFFLINE_MEMORY_COLD){
     for(const file of ['yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/bridge.js',
