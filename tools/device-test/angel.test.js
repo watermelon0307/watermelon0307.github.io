@@ -1993,7 +1993,10 @@ module.exports = async function (t) {
     t.ok(/label: '活動'/.test(src) && /\/api\/an\/event\/' \+ encodeURIComponent\(e\.id\) \+ '\/rsvp'/.test(src) && /'\/time'/.test(src) && /startsAt: at/.test(src), '社團頁有「活動」分頁，表態、改時間、發起都打真的路由');
     t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
-    t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}D\.db\.tx\(\(\) => N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
+    const commit = app.slice(app.indexOf('const commitActivity = async'), app.indexOf('t.post("/api/an/post", wrap'));
+    t.ok(/const result=D\.db\.tx\(write\);[\s\S]*await raw\.flush\(\);[\s\S]*return render\(c,result\);/.test(commit), '活動寫入先執行交易，等儲存完成才回應');
+    t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
+    t.ok(/t\.post\("\/api\/an\/event\/:id\/checkin", wrap[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.checkIn/.test(app) && /input\?\.event \? commitActivity\(c,D,\(\)=>N.write\(D,input\),render\)/.test(app), '發起活動和報到也要完成交易和儲存');
     t.ok(/an-club\.js\?v=20261222myday/.test(html) && /angel\.css\?v=20261222myday/.test(html), '活動分頁載入有出席功能的版本');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
