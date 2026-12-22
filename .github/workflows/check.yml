@@ -68,6 +68,8 @@ jobs:
         run: |
           node tools/percept-test/percept.test.mjs
           node tools/percept-test/percept-wake.test.mjs
+          node tools/check/diary-vault.test.mjs
+          node tools/check/notes-diary.test.mjs
       - name: 一起刷抖音：從 MCP 工具結果挑影片、給 TA 的清單、卡片
         run: node tools/douyin-test/douyin.test.mjs
       - name: 聊天錯誤提示、同步與記憶隱私

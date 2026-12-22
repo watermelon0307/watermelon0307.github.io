@@ -279,9 +279,11 @@ module.exports = async function (t) {
   })();
   const CAL_FNS = [
     cutLine('const Fx = '), cutLine('const ywLifeShareKey = '),
-    cutLine('const ywLifeCalSrcs = '), cutLine('const ywLifeCalLabels = '), cutLine('const ywLifeCalMaxDays = '), cutLine('const ywLifeCalIcsQuery = ')
+    cutLine('const ywLifeCalSrcs = '), cutLine('const ywLifeCalLabels = '), cutLine('const ywLifeCalMaxDays = '), cutLine('const ywLifeCalIcsQuery = '),
+    cutLine('const ywCplDay = '), cutLine('const ywDaysKey = ')
   ].concat(['ywTpCalendar', 'ac', 'ZNA', 'Mg', '_1', 'pi', 'ywLifeCalYmd', 'ywLifeCalHm', 'ywLifeCalWall', 'ywLifeCalAngel', 'ywLifeCalendar',
-    'Ye', 'Fs', 'st', 'im', 'ub', 'ywDayRows', 'ywDayPublic', 'gJ', 'ywTpSchedSrc', 'QS', 'cu'].map(cut)).join('\n');
+    'Ye', 'Fs', 'st', 'im', 'ub', 'ywDayRows', 'ywDayPublic', 'gJ', 'ywTpSchedSrc', 'QS', 'cu',
+    'ywCplDn', 'ywCplDs', 'ywCplToday', 'ywCplYearDay', 'ywCplClip', 'ywDayClean', 'ywDayDate', 'ywDaysRaw', 'ywDaysOwn', 'ywDaysCouple', 'ywDayTitle', 'ywDayNext', 'ywDaysChar', 'ywDaysList'].map(cut)).join('\n');
   // 其他的用最少的替身：角色、使用者資料、關係階段、養成門檻（ba）、日記解鎖（cnA）、情侶空間、約會地點
   const CAL_STUBS = `
 const WE = { schedule: 2 };
