@@ -203,12 +203,19 @@ async function run() {
   const full = () => mf.evaluate(() => { const I = WOS.instance(); return (I.state.threads[I.state.who] || []).map((m) => ({ id: m.id, sid: m.sid, from: m.from, text: m.text || (m.voice && m.voice.tx) || '', xk: m.xk || '', os: m.os || '', manual: !!m.manual, seal: m.seal || null, ts: m.ts })); });
 
   // ---- 00 思考中的流光 ----
-  await mf.evaluate(() => { const I = WOS.instance(); I.setState({ typing: I.state.who }); }); await sleep(700);
+  // Feed the same event as an active reply. A background refresh can
+  // legitimately clear a synthetic setState without a matching generation.
+  const typingSignal = on => p.evaluate(({cid,on}) => {
+    YWVecMemApp.bus.publish({type:'typing',conversationId:cid,on,generation:'test-shimmer'});
+  },{cid,on});
+  await typingSignal(true);
+  await mf.waitForSelector('.cr-typing .cr-tybub',{timeout:10000});
   const shim = await mf.evaluate(() => { const b = document.querySelector('.cr-typing .cr-tybub'); if (!b) return null; const c = getComputedStyle(b, '::after'); return { anim: c.animationName, over: getComputedStyle(b).overflow, dots: [...b.children].some((x) => getComputedStyle(x).animationName !== 'none') }; });
   // 自己畫泡泡尾巴或外框的排版（照片主題、聖堂、掌機）不能把超出的部分裁掉，也可以只用跳動的點
   ok(shim && (shim.anim === 'xl-shim' && shim.over === 'hidden' || ['curtain', 'snow', 'street', 'grove', 'chapel', 'pocket'].includes(process.env.CHAT_STYLE) && (shim.anim === 'xl-shim' || shim.dots)), 'TA 輸入中的泡泡有一道流光掃過', shim);
   await shot(p, 'typing-shimmer');
-  await mf.evaluate(() => WOS.instance().setState({ typing: null })); await sleep(200);
+  await typingSignal(false);
+  await mf.waitForSelector('.cr-typing .cr-tybub',{state:'hidden',timeout:10000});
 
   // ---- 01 內心獨白 ----
   console.log('\n內心獨白');
@@ -380,14 +387,25 @@ async function run() {
 
   // ---- 04c 多選 → 生成記憶 ----
   console.log('\n生成記憶');
+  const generateMemo = async () => {
+    await mf.click('.xo-bar [data-xo="mem"]');
+    await mf.waitForSelector('.xm-sheet.in .xz-memo textarea', { timeout: 15000 }).catch(async err => {
+      const state = await mf.evaluate(() => ({
+        open:!!document.querySelector('.xm-sheet.in'),selected:!!document.querySelector('.xo-bar'),
+        note:document.querySelector('.xm-sheet.in .xz-memo .xm-wait')?.innerText?.slice(0,100),
+        alert:window.__flashLog?.slice(-1)[0]?.slice(0,80)
+      }));
+      console.warn('生成記憶未就緒',state);
+      throw err;
+    }); await sleep(300);
+  };
   const xue = await byName(p, '小雪');
   LLM.memo = JSON.stringify({ memories: [{ content: '測試今天很累，我叫對方先去喝水。', kind: 'event', importance: 4 }, { content: '測試晚餐吃了咖哩。', kind: 'fact', importance: 2 }] });
   await menu(mf, open1); await act(mf, '選到這裡'); await sleep(400);
   const bar7 = await mf.evaluate(() => [...document.querySelectorAll('.xo-bacts button')].map((b) => ({ t: b.innerText.trim(), over: b.scrollWidth > b.clientWidth + 1, dis: b.disabled })));
   ok(bar7.length === 7 && bar7.some((b) => b.t === '生成記憶' && !b.dis) && !bar7.some((b) => b.over), '多選列多了「生成記憶」，七顆一排放得下', bar7);
   await shot(p, 'multi-bar');
-  await mf.click('.xo-bar [data-xo="mem"]');
-  await mf.waitForSelector('.xm-sheet.in .xz-memo textarea', { timeout: 15000 }); await sleep(300);
+  await generateMemo();
   let memo = await mf.evaluate(() => ({ tas: [...document.querySelectorAll('.xz-memo textarea')].map((t) => t.value), note: document.querySelector('.xz-memo .xm-note').innerText, ok: document.querySelector('.xm-sheet.in [data-xm="ok"]').innerText, kinds: [...document.querySelectorAll('.xz-mi')].map((d) => d.querySelector('[data-xm="kind"][aria-pressed="true"]').innerText) }));
   ok(memo.tas.length === 2 && /喝水/.test(memo.tas[0]) && /咖哩/.test(memo.tas[1]) && /AI 整理的草稿/.test(memo.note) && memo.ok === '記下來（2 條）', 'AI 整理出兩條草稿，先給你看、還沒存', memo);
   eq(memo.kinds, ['發生的事', '關於你'], '每條標著是哪一種記憶');
@@ -406,8 +424,7 @@ async function run() {
   // 沒有 AI（或 AI 沒回）：先放原話
   LLM.memo = null;
   await menu(mf, rice); await act(mf, '多選'); await sleep(300);
-  await mf.click('.xo-bar [data-xo="mem"]');
-  await mf.waitForSelector('.xm-sheet.in .xz-memo textarea', { timeout: 15000 }); await sleep(300);
+  await generateMemo();
   memo = await mf.evaluate(() => ({ tas: [...document.querySelectorAll('.xz-memo textarea')].map((t) => t.value), note: document.querySelector('.xz-memo .xm-note').innerText }));
   ok(memo.tas.length === 1 && /聊到：小雪：/.test(memo.tas[0]) && /沒有用到 AI/.test(memo.note), 'AI 沒整理出來：草稿先放原話，說清楚這次沒用到 AI', memo);
   await mf.click('.xz-memo [data-xm="drop"]'); await sleep(250);
