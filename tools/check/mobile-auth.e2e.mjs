@@ -63,6 +63,22 @@ async function open(platform,external,{shell=false,account=false}={}) {
     localStorage.setItem('warmth.intro.settings',JSON.stringify({v:2,intro:'short',quality:'low',reduce:true,theme:'abyss',sound:false}));
     for(const k of ['warmth.intro.v2','warmth.intro.v3','warmth.intro.seen'])localStorage.setItem(k,'1');
     if(platform==='web')return;
+    // A new account has no saves or other linked services. Resolve those
+    // background reads in the desktop itself. A WebView reload would
+    // otherwise abort outstanding Playwright requests to unrelated APIs.
+    // Supabase Auth always goes through the bundled SDK and HTTP below.
+    if(location.pathname==='/' || location.pathname==='/index.html'){
+      const fetch=window.fetch.bind(window);
+      window.fetch=async(input,init)=>{
+        const u=new URL(input?.url||input,location.href);
+        if(u.origin===base){
+          if(/^\/rest\/v1\/rpc\/warmth_(save_list|save_history_list|idn_list)$/.test(u.pathname))
+            return Response.json([]);
+          if(u.pathname.startsWith('/functions/v1/'))return Response.json({}, {status:404});
+        }
+        return fetch(input,init);
+      };
+    }
     const events=new Map();
     const addListener=async(name,fn)=>{events.set(name,fn);return {remove:async()=>events.delete(name)}};
     window.mock={events,opened:'',closed:0};
@@ -80,7 +96,6 @@ async function open(platform,external,{shell=false,account=false}={}) {
     }
     // Capacitor resolves the root after the intro to the packaged desktop.
     if(u.pathname==='/')return r.continue({url:base+'/index.html'});
-    if(u.pathname==='/functions/v1/llm/gifts')return r.fulfill({json:{list:[]}});
     if(u.pathname==='/auth/v1/settings'){
       assert.equal(req.headers().authorization,undefined);
       return r.fulfill({json:{external}});
@@ -154,17 +169,11 @@ async function open(platform,external,{shell=false,account=false}={}) {
 // unlocked under the right account or that the next launch will find it.
 async function checkSession({p,trace}){
   async function home(){
-    // Let the desktop's first account request finish before restarting
-    // the WebView. Also verify that it used this session's access token.
-    const [inbox]=await Promise.all([
-      p.waitForResponse(base+'/functions/v1/llm/gifts',{timeout:45000}),
-      p.waitForURL(u=>u.origin===base && ['/', '/index.html'].includes(u.pathname),
-        {waitUntil:'load',timeout:30000})
-    ]);
-    assert.ok(inbox.request().headers().authorization==='Bearer '+session.access_token);
-    assert.deepEqual(await inbox.json(),{list:[]});
+    await p.waitForURL(u=>u.origin===base && ['/', '/index.html'].includes(u.pathname),
+      {waitUntil:'load',timeout:30000});
     await p.waitForFunction(()=>window.WarmthOS?.homeReady && window.YowenID?.status().signedIn &&
       window.__yuwenLocal?.ok,null,{timeout:60000});
+    assert.ok(await p.evaluate(async token=>await YowenID.accessToken()===token,session.access_token));
     const ids=await p.evaluate(()=>[window.YWIdn?.account,YowenID.session()?.id,
       JSON.parse(localStorage.getItem('yowen_supabase_auth_v1'))?.user?.id,
       JSON.parse(localStorage.getItem('yowen_session'))?.id]);
