@@ -24,7 +24,7 @@ const OFFLINE_URL = new URL("offline.html", SCOPE).href;
 const KEEP = /\.(?:html|js|mjs|css|json|webmanifest|svg|png|webp|jpg|jpeg|gif|woff2?|wasm)$/i;
 // 開場／登入頁不存：沒網路時它什麼都做不了（登入要網路），給「現在連不上餘溫」比較誠實，也省 2 MB 空間
 const NO_KEEP = new URL("intro/", SCOPE).href;
-const NOTE_REVIEW = ["os/notes/panel.mjs","os/notes/assistant.mjs","os/notes/dialog.mjs","os/notes/task-panel.mjs","os/notes/tasks.mjs"];
+const NOTE_REVIEW = ["os/notes/panel.mjs","os/notes/assistant.mjs","os/notes/dialog.mjs","os/notes/task-panel.mjs","os/notes/tasks.mjs","os/notes/diary.mjs","os/notes/diary-panel.mjs"];
 const NOTES_BUNDLE = ["os/Notes.dc.html", "os/notes-merge.js", "os/skin/Notes.css", "os/demo-chars.js"];
 // 升級時依過去已快取的入口選取完整相依檔。只搬程式，使用者的相片與筆記仍在原本的儲存區。
 const ALBUM_BUNDLE = [

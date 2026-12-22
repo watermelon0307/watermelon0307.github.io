@@ -50716,6 +50716,37 @@ function ywNoteAssistant(e,h,engine){
   });
   return h.noteAssistant;
 }
+// XI3：在自己的日記底下請 TA 留言、請 TA 寫一篇（os/notes/diary.mjs）。使用者每次親手選人、看過要送出的字才送；
+// 不帶聊天、記憶、背景，寫好也不進 TA 的記憶。who＝備忘錄裡的角色代號，跟 os/demo-chars.js 的 keyOf 一樣。
+function ywNoteDiary(e,h,engine){
+  if(h.noteDiary)return h.noteDiary;
+  const base=ywPrivateModelHost(e,h,'note-diary');
+  const text=(s,n)=>typeof s==='string'?Array.from(s.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu,' ').trim()).slice(0,n).join(''):'';
+  const slot={'沈硯':'yan','江逾白':'bai','顧聞舟':'zhou'};
+  const reader=ch=>{
+    if(!ch || !/^[A-Za-z0-9_-]{1,96}$/.test(ch.id) || hg(ch.kind) || ch.data.sandbox || ywBlkOn(e,ch))return null;
+    const rel=ywRelOf(e,ch);
+    if(!rel.dm || rel.hidden || rel.muted)return null;
+    const name=text(ch.name,40);
+    if(!name)return null;
+    const sheet=ywPMSheet(ch);
+    const style={姓名:name,自稱:text(sheet?.selfRef,16),稱呼對方:text(ch.data.speech?.callUser,30),個性:text(ch.data.persona,300),
+      職業:text(ch.data.occupation,60),說話方式:text(ywGuestTone(ch.data),150),語氣:text(sheet?.speech,160),關係:ywKinOn(ch)?'家人':''};
+    const who=slot[ch.name]||'c'+String(ch.id).replace(/[^\w]/g,'').slice(-12);
+    return {id:ch.id,name,who,key:base.hash(JSON.stringify([ch.id,ch.createdAt,style])),style};
+  };
+  h.noteDiary=engine.open({
+    ...base,...ywNoteSource(h),
+    generate:({system,prompt,long},r,signal)=>r.client.stream({
+      purpose:'task',tag:'note-diary',maxTokens:long?1200:500,priority:true,signal,
+      system,messages:[{role:'user',content:prompt}]
+    }),
+    readers:()=>En(e.db).map(reader).filter(Boolean).map(({id,name,key})=>({id,name,key})),
+    reader:id=>reader(zA(e.db,id)),
+    save:raw=>globalThis.localStorage.setItem('warmth.notes',raw)
+  });
+  return h.noteDiary;
+}
 function ywKnowledge(e,h,engine) {
   if(!h.knowledge)h.knowledge=engine.open({
     ...ywPrivateModelHost(e,h,'knowledge'),
@@ -50946,13 +50977,13 @@ function ywCoreApp(e) {
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
-      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',practice=feature==='link-practice',agenda=feature==='link-agenda',correction=feature==='link-correction';
-      if(notes||toDo)await import('./os/notes-merge.js');
-      const engine=importing?await import('./os/agenda-import.mjs'):correction?await import('./os/link-correction.mjs'):agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
+      const knowledge=feature==='knowledge',academy=feature==='academy',notes=feature==='notes',toDo=feature==='note-tasks',diary=feature==='note-diary',practice=feature==='link-practice',agenda=feature==='link-agenda',correction=feature==='link-correction';
+      if(notes||toDo||diary)await import('./os/notes-merge.js');
+      const engine=importing?await import('./os/agenda-import.mjs'):correction?await import('./os/link-correction.mjs'):agenda?await import('./os/link-agenda.mjs'):practice?await import('./os/link-practice.mjs'):diary?await import('./os/notes/diary.mjs'):toDo?await import('./os/notes/tasks.mjs'):notes?await import('./os/notes/assistant.mjs'):academy?await import('./os/academy/core.mjs'):knowledge?await import('./os/knowledge/core.mjs'):await import('./os/casebook/guide.mjs');
       const request=await c.req.json().catch(()=>null);
       if(!h.current())return c.json({error:'profile_changed'},409);
       if(signal?.aborted)return c.json({error:'stopped'},409);
-      const client=importing?ywCalendarImport(A,h,engine):correction?ywLinkCorrection(A,h,engine):agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
+      const client=importing?ywCalendarImport(A,h,engine):correction?ywLinkCorrection(A,h,engine):agenda?ywLinkAgenda(A,h,engine):practice?ywLinkPractice(A,h,engine):diary?ywNoteDiary(A,h,engine):toDo?ywNoteTasks(A,h,engine):notes?ywNoteAssistant(A,h,engine):academy?ywExamService(A,h,engine):knowledge?ywKnowledge(A,h,engine):ywCasebook(A,h,engine);
       const output=await client.request(request,signal);
       if(!h.current())return c.json({error:'profile_changed'},409);
       return c.json(output);
@@ -50966,6 +50997,7 @@ function ywCoreApp(e) {
   api.post('/api/core/knowledge',reviewedTask('knowledge'));
   api.post('/api/core/note-assist',reviewedTask('notes'));
   api.post('/api/core/note-tasks',reviewedTask('note-tasks'));
+  api.post('/api/core/note-diary',reviewedTask('note-diary'));
   api.post('/api/link/practice',reviewedTask('link-practice'));
   api.post('/api/link/agenda',reviewedTask('link-agenda'));
   api.post('/api/link/correction',reviewedTask('link-correction'));

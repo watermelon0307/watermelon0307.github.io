@@ -131,3 +131,14 @@ html.wk .sc-host[data-sc-name="Notes"] :is(.ta, .clamp3) { text-autospace: norma
  .nr-dialog .nr-top,.nr-dialog .nr-foot {padding-block:5px}
  .nr-dialog .nr-body {padding-block:9px}
 }
+/* 日記：請 TA 留言／寫一篇（os/notes/diary-panel.mjs） */
+.nr-dialog .nr-people {display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.nr-dialog .nr-people button {display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 12px 6px 8px;border-radius:15px;text-align:left}
+.nr-dialog .nr-people i {flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 14px/1 var(--wk-serif,serif);color:var(--wk-ink);background:var(--wk-acc-soft,#dbe6f4)}
+.nr-dialog .nr-people span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+.nr-dialog .nr-people button[aria-checked="true"] {box-shadow:inset 0 0 0 2px var(--wk-ink)}
+.nr-dialog .nr-lead {font-size:15px;line-height:1.65}
+.nr-dialog .nr-entry {max-height:38vh;overflow:auto;font-family:var(--wk-serif,serif);line-height:1.8;overscroll-behavior:contain}
+.nr-dialog .nr-more summary {min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:650;color:var(--wk-ink-2);cursor:pointer}
+.nr-dialog .nr-more summary::before {content:"›";margin-right:8px;font:normal 20px/1 system-ui}
+.nr-dialog .nr-more[open] summary::before {transform:rotate(90deg)}
