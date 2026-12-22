@@ -188,7 +188,8 @@
     pin();
     // 打開電話、App、資料夾或來電時，放大鏡不要浮在那些畫面上面
     function sync() { var st = inst.state || {}; var hide = !!(st.phone || st.aon || st.fo != null || st.call); if (btn.hidden !== hide) btn.hidden = map.hidden = themes.hidden = hide; var off=!pinned||hide||!!st.edit||!!st.page; if(shortcut.hidden!==off)shortcut.hidden=off; }
-    setInterval(sync, 300);
+    if (typeof inst.watchHomeOverlays === 'function') inst.watchHomeOverlays(sync);
+    else setInterval(sync, 300); // An older cached Home can load a newer adapter.
 
     var pane = document.createElement('div');
     pane.className = 'hl-pane'; pane.setAttribute('role', 'dialog'); pane.setAttribute('aria-modal','true'); pane.setAttribute('aria-label', '搜尋與 App 資料庫'); pane.hidden = true;
