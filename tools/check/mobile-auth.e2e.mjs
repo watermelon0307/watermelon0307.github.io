@@ -407,7 +407,7 @@ async function run(){
     // Check the actual hit targets before Playwright can scroll the form.
     // The card header used to cover the language selector on smaller screens.
     await web.p.waitForFunction(()=>[
-      '#authCard [data-l=zh-Hans]','#authCard [data-l=zh-Hant]','#emailInput','#gmailSuffix',
+      '#openGuestForum','#authCard [data-l=zh-Hans]','#authCard [data-l=zh-Hant]','#emailInput','#gmailSuffix',
       '#sendCode','#socialLogin [data-provider=google]','#socialLogin [data-provider=apple]','#agreeRow'
     ].every(selector=>{
       const el=document.querySelector(selector);

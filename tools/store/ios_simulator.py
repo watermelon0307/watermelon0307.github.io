@@ -24,7 +24,8 @@ STAGES = (
     'waiting for app', 'ready', 'native bridge', 'waiting for WebKit',
     'blank document', 'launch document', 'desktop', 'other document',
     'loading intro', 'no login provider', 'preparing controls', 'reload offered',
-    'controls not tappable', 'opening login', 'email not tappable', 'script unavailable'
+    'controls not tappable', 'opening login', 'email not tappable', 'script unavailable',
+    'guest forum not tappable', 'language picker not tappable'
 )
 
 

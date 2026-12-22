@@ -549,6 +549,7 @@ node tools/check/mobile-release.mjs --ios --webkit
 ```
 
 - 預設用 Chromium 測試網站，包括論壇與商店的網頁購買介面。加上 `--webkit` 可改用 WebKit。
+- 可用 `node tools/check/guest-forum.e2e.mjs` 單獨測試登入頁的「訪客論壇」。本機模擬發文、留言與刪帖，核對草稿、橫放與鍵盤遮擋、訪客和既有帳號隔離。
 - 只測登入可執行 `node tools/check/mobile-auth.e2e.mjs`。用本機模擬信箱驗證、Google 和 Apple 的授權回應，核對進入主畫面與重新開啟後，登入資料和本機資料庫指向同一個帳號。這項檢查不會連上正式授權服務。
 - `--ios` 會先核對打包內容，使用 `native/ios/App/App/public/` 開啟主畫面、錢包、登入、帳號接續、手機 MCP 和七款遊戲。打包後變更原始碼時，請重新同步再測。
 - 只測換機可以執行 `node tools/cloud-save-test/account-transfer.e2e.mjs`。三組隔離的瀏覽器資料共用本機模擬服務，從手機上傳，再用平板取回。會在遊戲內核對地產、兩組手牌、狼人殺目標、圓桌隊伍、測試用跳躍分數及畫室筆跡，並確認第三台裝置離線或登出時不會覆寫存檔。

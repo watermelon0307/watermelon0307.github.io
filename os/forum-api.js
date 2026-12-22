@@ -23,7 +23,12 @@
     c = c || {};
     return { url: String(c.supabaseUrl || '').replace(/\/+$/, '') };
   }
-  function yid() { try { return top().YowenID || root.YowenID || null; } catch (e) { return root.YowenID || null; } }
+  // 在登入頁開啟的訪客視窗固定使用訪客代號，即使另一頁復原了帳號。
+  var publicView = root.frameElement?.id === 'guestForumView';
+  function yid() {
+    if (publicView) return null;
+    try { return top().YowenID || root.YowenID || null; } catch (e) { return root.YowenID || null; }
+  }
   function token() {
     var Y = yid();
     if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve('');

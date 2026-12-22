@@ -50,15 +50,15 @@ html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] 
 
 /* ---------- 頂部：圓鈕、標題 ---------- */
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #athome a[aria-label="回主畫面"] {
-  width: 36px !important; height: 36px !important; margin-left: 0 !important; margin-right: 8px; border-radius: 18px !important;
+  width: 44px !important; height: 44px !important; margin-left: 0 !important; margin-right: 4px; border-radius: 22px !important;
   background: var(--wk-surface-2); box-shadow: none;
 }
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #athome :is(button[aria-label="搜尋"], button[aria-label="訊息中心"]) {
-  width: 36px !important; height: 36px !important; margin: 0 0 0 8px !important; border-radius: 18px !important;
+  width: 44px !important; height: 44px !important; margin: 0 0 0 4px !important; border-radius: 22px !important;
   background: var(--wk-surface-2); box-shadow: none;
 }
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #athome button[aria-label="訊息中心"] > span { top: 4px !important; right: 5px !important; box-shadow: 0 0 0 2px var(--wk-scrim) !important; background: var(--wk-bad) !important; }
-html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #athome > div:first-child > div:first-child > div:nth-child(2) { font-size: 26px !important; font-weight: 600 !important; letter-spacing: 0; }
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #athome > div:first-child > div:first-child > div:nth-child(2) { font-size: clamp(18px, 6.4vw, 26px) !important; font-weight: 600 !important; letter-spacing: 0; }
 
 /* ---------- 底部分頁：浮在內容上的玻璃列；選中＝白字＋杏色短線 ---------- */
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] > nav {
@@ -103,6 +103,10 @@ html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] 
 /* 發文類型（圖文／提問／投票／長文）：凹槽＋鼓起的白膠囊 */
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [data-wk-capsule="forum-ptype"] { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; border-radius: 999px !important; }
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [data-wk-capsule="forum-ptype"] > button { border-radius: 999px !important; }
+/* 留言欄是半透明的凹槽，底下也要使用同一個色調的實色。 */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #atdetail .at-reply {
+  color: var(--wk-ink); background: var(--wk-surface-solid) !important; box-shadow: inset 0 1px 0 var(--wk-line) !important;
+}
 /* 搜尋列、留言、發文標題／內文、設定欄位：凹槽 */
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] :is(div:has(> #atq), #atcin, #atctitle, #atcbody, input[autocomplete="off"][style*="border-radius: 14px"]) { background: var(--wk-well) !important; box-shadow: var(--wk-inset) !important; }
 /* 開關（匿名發布、設定）：深凹軌道、打開＝主色填色、鼓起的圓鈕、彈簧 */
@@ -113,9 +117,8 @@ html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] 
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] :is(button[aria-label="發布新貼文"], button[style*="font-weight: 900"][style*="width: 100%"]) { background: var(--wk-btn) !important; color: var(--wk-btn-ink) !important; box-shadow: var(--wk-btn-shadow) !important; border-radius: var(--wk-btn-r) !important; }
 
 /* ---------- v2.2 逐頁細修（2026-12）：手感與可讀性；開場動畫與使用者選的其他論壇主題不動 ---------- */
-/* 觸控範圍 ≥ 44：頂部三顆 36 的圓鈕、首頁的排序分頁、訊息中心的分類與「全部已讀」（外觀不變，延伸互不重疊） */
-html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #athome :is(a[aria-label="回主畫面"], button[aria-label="搜尋"], button[aria-label="訊息中心"]), html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #atfeed.wk-capbox > button, html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] button:is([style*="height: 36px"], [style*="height: 38px"]), html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [data-wk-capsule="forum-ntabs"] > button { position: relative; }
-html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #athome :is(a[aria-label="回主畫面"], button[aria-label="搜尋"], button[aria-label="訊息中心"])::after { content: ""; position: absolute; inset: -4px; }
+/* 頂部三顆圓鈕本身已有 44px。排序分頁、訊息分類等其餘小按鈕延伸可點範圍。 */
+html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #atfeed.wk-capbox > button, html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] button:is([style*="height: 36px"], [style*="height: 38px"]), html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [data-wk-capsule="forum-ntabs"] > button { position: relative; }
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] #atfeed.wk-capbox > button::after, html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] button:is([style*="height: 36px"], [style*="height: 38px"])::after { content: ""; position: absolute; inset: -4px 0; }
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] button[role="switch"]::after { content: ""; position: absolute; inset: -6px 0; }
 html.wk [data-sc-name="Forum"] > .wos-fit[style*="background: rgb(18, 20, 24)"] [data-wk-capsule="forum-ntabs"] > button::after { content: ""; position: absolute; inset: -3px 0; }

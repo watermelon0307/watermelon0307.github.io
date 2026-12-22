@@ -964,7 +964,7 @@ html.calm .tbrand .tb-line, html.calm .tbrand .tb-tag span { filter: none !impor
 <script src="../yw-visit.js" defer></script>
 <script src="../vendor/supabase-js.2.119.2.js"></script>
 <script src="../yowen-supabase.js"></script>
-<script src="auth-more.js?v=20261223-login" defer></script><!-- 密碼登入、忘記密碼、記住郵箱、登入過期的提示（正式模式） -->
+<script src="auth-more.js?v=20261223-forum" defer></script><!-- 密碼登入、忘記密碼、記住郵箱、登入過期的提示（正式模式） -->
 <script src="../yw-hans.js"></script>
 <style>
 html.official #desktop { visibility: hidden !important; }
@@ -1144,10 +1144,28 @@ html.official #auth.stage { top:var(--auth-top,0px); bottom:auto; height:var(--a
 html.official #auth .waterline { left:0; right:0; }
 html.official #auth #panes { overflow:clip; }
 html.official #auth .card { width:min(390px,calc(100vw - 28px)); max-height:calc(var(--auth-room,100dvh) - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom))); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scroll-padding-block:18px; }
-html.official #auth .card-head { justify-content:flex-start; min-height:44px; gap:10px; }
+html.official #auth .card-head { min-height:44px; gap:10px; padding-right:100px; justify-content:flex-start; }
 html.official #authCard > .yw-lang { z-index:5; transform:none; top:11px; border-radius:25px; }
 html.official #authCard > .yw-lang button { min-width:44px; height:44px; border-radius:22px; }
 html.official #auth .kicker { display:block; color:var(--crystal); font-size:13px; font-weight:500; letter-spacing:.14em; }
+#openGuestForum { color:var(--crystal); min-height:44px; margin-left:auto; padding:0 8px; white-space:nowrap; font:500 13px var(--sans); text-decoration:underline; text-decoration-color:rgba(var(--c-silver),.55); text-underline-offset:4px; }
+@media (max-width:370px) {
+  html.official #auth .card-head { gap:4px; }
+  html.official #auth .mark { display:none; }
+  html.official #auth .kicker { font-size:12px; letter-spacing:.05em; }
+  #openGuestForum { padding-inline:4px; }
+}
+#guestForum {
+  position:fixed; inset:auto; left:50%; transform:translateX(-50%); top:var(--guest-top,0px);
+  width:min(100vw,820px); height:var(--guest-height,100dvh); max-width:none; max-height:none;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  margin:0; border:none; background:rgb(var(--c-deep2)); color:var(--crystal); overflow:hidden;
+}
+#guestForum::backdrop { background:rgba(2,6,16,.92); }
+#guestForum[open] { display:flex; flex-direction:column; }
+#guestForum header { padding:2px 14px 2px 8px; display:flex; align-items:center; justify-content:space-between; gap:8px; font:500 13px var(--sans); }
+#guestForum button { min-height:44px; padding:0 8px; font-size:14px; }
+#guestForum iframe { min-height:0; flex:1; width:100%; display:block; border:0; background:#121418; }
 @media (prefers-reduced-motion:reduce) {
   html.official #auth .card,html.official #auth .card > *,html.official #auth .pane,
   html.official #auth .suggest,html.official #auth .sg,html.official #auth .field-line { transition:none!important; animation:none!important; }
@@ -1310,6 +1328,7 @@ html:not(.phone-on) #auth .auth-mseg [data-am="phone"] { display: none; }
         <header class="card-head">
           <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
           <span class="kicker">餘溫 · 登入</span>
+          <button type="button" class="pw-only" id="openGuestForum" aria-haspopup="dialog" aria-controls="guestForum">訪客論壇</button>
         </header>
         <div class="verse" id="verse" aria-live="polite"><p class="verse-cn" id="verseCn"></p><p class="verse-en" id="verseEn"></p></div>
         <p class="expired-note pw-only" id="expiredNote" role="status" hidden>登入已過期，請重新登入。這台裝置上的資料都還在。</p>
@@ -1625,6 +1644,9 @@ html:not(.phone-on) #auth .auth-mseg [data-am="phone"] { display: none; }
 
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
+<dialog id="guestForum" aria-labelledby="guestForumLabel">
+  <header><button type="button" id="closeGuestForum" autofocus>← 返回登入</button><span id="guestForumLabel">訪客論壇 · 公開討論</span></header>
+</dialog>
 <!-- 晶心開場：深藍夢境的新開場，蓋在原本的開場上播（os/crystal-boot.js）。要在主程式之前載入，才接得到開場開始的那一刻 -->
 <script src="../os/abyss-render.js?v=20261216a"></script>
 <script src="../os/crystal-boot.js?v=20261216a"></script>

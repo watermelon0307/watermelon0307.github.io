@@ -59,7 +59,14 @@ class WarmthBridgeViewController: CAPBridgeViewController {
                   e.contains(document.elementFromPoint(b.x + b.width/2, b.y + b.height/2));
               };
               const email = document.querySelector('#app[data-state="auth"] #emailInput');
-              if (email) return visible(email) ? 1 : 14;
+              if (email) {
+                if (!visible(email)) return 14;
+                // Hit-test without opening the public forum or sending network requests.
+                if (!visible(document.getElementById('openGuestForum'))) return 16;
+                if (!['zh-Hant', 'zh-Hans'].every(lang =>
+                  visible(document.querySelector('#authCard [data-l="' + lang + '"]')))) return 17;
+                return 1;
+              }
               if (window.__warmthGateTapped) return 13;
               const gate = document.querySelector('#gateSound:not(.wait):not([aria-disabled="true"])');
               if (!gate) return 10;
@@ -75,7 +82,7 @@ class WarmthBridgeViewController: CAPBridgeViewController {
             view.evaluateJavaScript(script) { [weak self] result, _ in
                 guard let self = self else { return }
                 let stage = (result as? NSNumber)?.intValue ?? 15
-                let code = stage == 1 || (4...14).contains(stage) ? UInt8(stage) : 15
+                let code = stage == 1 || (4...17).contains(stage) ? UInt8(stage) : 15
                 self.reportStartup(code)
                 if self.lastStartup != 1 {
                     self.checkStartup(enter: enter, attempts: attempts - 1)

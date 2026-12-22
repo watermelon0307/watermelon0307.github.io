@@ -100,6 +100,43 @@
   });
   d.addEventListener('visibilitychange', function () { if (d.hidden) hidePasswords(); });
   window.addEventListener('pagehide', hidePasswords);
+
+  // 訪客只能進入公開論壇。按下才載入，關閉即卸載，保留登入表單。
+  var guest = $('guestForum'), guestButton = $('openGuestForum');
+  if (guest && guestButton && guest.showModal) {
+    var hold;
+    var fitGuest = function () {
+      var vv = window.visualViewport;
+      if (!vv || vv.scale !== 1) return;
+      guest.style.setProperty('--guest-height', Math.floor(vv.height) + 'px');
+      guest.style.setProperty('--guest-top', Math.floor(vv.offsetTop) + 'px');
+    };
+    guestButton.addEventListener('click', function () {
+      if (guest.open || guest.querySelector('iframe') || app.dataset.state !== 'auth') return;
+      hidePasswords();
+      var frame = d.createElement('iframe');
+      frame.id = 'guestForumView';
+      frame.title = '公開論壇';
+      frame.src = '../os/Forum.dc.html';
+      frame.referrerPolicy = 'no-referrer';
+      guest.showModal();
+      hold = window.__ywGLHold;
+      window.__ywGLHold = true;
+      fitGuest();
+      window.visualViewport?.addEventListener('resize', fitGuest);
+      window.visualViewport?.addEventListener('scroll', fitGuest);
+      guest.appendChild(frame);
+    });
+    $('closeGuestForum').addEventListener('click', function () { guest.close(); });
+    guest.addEventListener('close', function () {
+      window.visualViewport?.removeEventListener('resize', fitGuest);
+      window.visualViewport?.removeEventListener('scroll', fitGuest);
+      guest.querySelector('iframe')?.remove();
+      window.__ywGLHold = hold;
+      guestButton.focus({preventScroll:true});
+    });
+    window.addEventListener('pagehide', function () { if (guest.open) guest.close(); });
+  } else if (guestButton) guestButton.hidden = true;
   // 登入完成：交給開場原本的流程（名字與頭像，或歡迎回來）
   function finish(r, btn) {
     btn.classList.remove('busy'); btn.classList.add('done');

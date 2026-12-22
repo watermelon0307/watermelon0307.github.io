@@ -19,7 +19,8 @@ const run=(command,argv)=>{
 console.log(ios?'iOS 商店版網頁資源':'網站原始檔',wk?'WebKit':'Chromium');
 if(ios) run('python3',['native/scripts/testflight_check.py']);
 const tests=[
-  'check/mobile-rotation','check/mobile-auth','cloud-save-test/account-transfer',
+  'check/mobile-rotation','check/mobile-auth','check/guest-forum',
+  'cloud-save-test/account-transfer',
   'mcp-bridge/phone-summary','tycoon-test/mobile','check/card-selection',
   'check/deduction-games','drawparty-test/mobile','hop-test/mobile',
   'check/store-build'

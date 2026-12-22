@@ -69,7 +69,7 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 1. 先依序套用既有的商城、虹幣、論壇遷移，再執行 [20270303_warmth_forum_guests.sql](../../supabase/migrations/20270303_warmth_forum_guests.sql) 和 [20270304_warmth_purchase_limits.sql](../../supabase/migrations/20270304_warmth_purchase_limits.sql)。保留原有的貼文、權益和交易紀錄。
 2. 重新部署 `llm`，再發布網頁與 `sw.js`。查不到限購函式時，商城會暫停建立限購訂單和扣除虹幣。
-3. 用未登入的瀏覽器發文、留言，再到「我的貼文」刪除測試內容。訪客管理權限綁定這個瀏覽器的隨機憑證。清除網站資料、換裝置或更換後端服務金鑰後，訪客會失去原有的管理權限。按讚、檢舉和收件匣仍須登入。
+3. 從未登入的瀏覽器打開「登入頁 → 訪客論壇」，發文、留言，返回登入後再次進入。到「我的 → 我的貼文」刪除測試內容，確認已登入帳號的收藏與封鎖名單未受影響。訪客管理權限綁定這個瀏覽器的隨機憑證。清除網站資料、換裝置或更換後端服務金鑰後，訪客會失去原有的管理權限。按讚、檢舉和收件匣仍須登入。
 4. 在測試環境以同一帳號開兩個分頁，確認新手禮包和每件永久素材只能成功購買一次。待付款可取消再訂，確認中不能重訂。若新舊兩筆訂單都收到實付通知，第二筆會標為待核對，營運方需向支付平台核對並辦理退款。系統不會自動退款。
 
 本機驗證可用 `node tools/check/forum-purchases.test.mjs`（需要 PostgreSQL、`pg` 和非 root 使用者），以及 `node tools/check/games-forum-store.e2e.mjs` 與 `node tools/check/deduction-games.e2e.mjs`（需要 Playwright 和 Chromium）。測試會建立臨時資料庫或使用模擬訂單，不會在正式站發文或扣款。
