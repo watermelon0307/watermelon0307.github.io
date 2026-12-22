@@ -1,5 +1,27 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+下次可邀請|下次可邀请|次の招待まで|다음 초대까지|Next invite in
+六站會合|六站会合|六駅めぐり|여섯 역 만남|Six-station meetup
+查看邀請|查看邀请|招待を見る|초대 보기|View invite
+收回邀請|收回邀请|招待を取り消す|초대 취소|Withdraw
+確認會合|确认会合|合流する|만남 확인|Meet here
+發出邀請|发出邀请|ここで招待|초대하기|Invite here
+我的站章|我的站章|駅スタンプ|내 역 도장|My stamps
+已集到|已收集|取得済み|수집 완료|Collected
+尚未集到|尚未收集|未取得|미수집|Missing
+請先到月臺|请先到站台|まずホームへ|승강장으로 이동하세요|Go to a platform
+打開同行旅人，選六站會合。兩位旅人可以在同一座車站集章。|打开同行旅人，选六站会合。两位旅人可以在同一座车站集章。|同行者から六駅めぐりを選びます。二人で同じ駅のスタンプを集められます。|동행 명단에서 여섯 역 만남을 선택하세요. 두 사람이 같은 역에서 도장을 모을 수 있어요.|Open the travel party and choose Six-station meetup. Two visitors can collect a stamp at the same station.
+邀請已失效，請重新查看車站。|邀请已失效，请重新查看车站。|招待は終了しました。駅を確認してください。|초대가 만료됐어요. 역을 다시 확인하세요.|This invitation has ended. Check the stations again.
+確認後，雙方各得一枚本站的站章。每站只算一次。|确认后，双方各得一枚本站的站章。每站只算一次。|確認すると二人ともこの駅のスタンプをもらえます。各駅一つまでです。|확인하면 두 사람 모두 이 역의 도장을 받아요. 역마다 한 번만 인정돼요.|Confirm to give both of you this station’s stamp. Each station counts once.
+只有你能查看自己的站章。站章只在本場有效。|只有你能查看自己的站章。站章只在本场有效。|今回の同行でのみ有効なスタンプです。自分にだけ見えます。|내 도장은 나만 볼 수 있고 이번 동행에서만 유효해요.|Only you see your stamps. They expire at the end of this outing.
+只另存下方站章文字，不含群組或旅人資料。副本在本場結束後仍會保留。|只另存下方站章文字，不含群组或旅人资料。副本在本场结束后仍会保留。|下のスタンプのテキストだけを保存します。グループや旅人の情報は含まれません。同行が終わってもファイルは残ります。|아래 도장 글만 저장해요. 그룹이나 여행자 정보는 포함하지 않아요. 이번 동행이 끝나도 사본은 남아요.|Save only the stamp text below. Group and visitor details stay out of the file. The copy remains after the outing.
+站章已更新，請返回並重新預覽。|站章已更新，请返回并重新预览。|スタンプが更新されました。戻ってもう一度確認してください。|도장이 바뀌었어요. 돌아가서 다시 미리 보세요.|Your stamps changed. Go back and preview them again.
+正在等人會合。要接受另一張邀請，請先收回自己的邀請。|正在等人会合。要接受另一张邀请，请先收回自己的邀请。|合流を待っています。別の招待を受けるには先に自分の招待を取り消してください。|동행을 기다리고 있어요. 다른 초대를 받으려면 먼저 내 초대를 취소하세요.|Waiting for someone to join. Withdraw your invitation before accepting another.
+到同一個月臺，一人發出邀請，另一人確認。搭車和步行都不會自動接受。|到同一个站台，一人发出邀请，另一人确认。搭车和步行都不会自动接受。|同じホームで一人が招待し、もう一人が確認します。移動だけでは招待を受けません。|같은 승강장에서 한 사람이 초대하고 다른 사람이 확인해요. 이동만으로 초대가 수락되지는 않아요.|Meet on the same platform. One person invites and the other confirms. Arriving by train or on foot won’t accept an invitation.
+六站都到了！還能陪其他旅人集章。|六站都到了！还能陪其他旅人集章。|六駅制覇！ほかの旅人のスタンプ集めも手伝えます。|여섯 역을 모두 방문했어요! 다른 여행자의 도장 모으기도 도울 수 있어요.|All six stations complete! You can still help other visitors collect stamps.
+同一張地圖的旅人都能看到邀請。最長九十秒，移動或離場即收回。|同一张地图的旅人都能看到邀请。最长九十秒，移动或离场即收回。|同じ地図の同行者に招待が見えます。最長90秒で、移動や退出で取り消されます。|같은 지도의 동행자에게 초대가 보여요. 최대 90초 동안 유지되며 이동하거나 나가면 취소돼요.|Your party on this map can see your invitation for up to 90 seconds. Moving or leaving withdraws it.
+會合成功，已集到本站的站章。|会合成功，已收集本站的站章。|合流しました。この駅のスタンプを取得しました。|만났어요. 이 역의 도장을 받았어요.|You met up and collected this station’s stamp.
+移動會收回目前的會合邀請。繼續嗎？|移动会收回目前的会合邀请。继续吗？|移動すると合流の招待は取り消されます。続けますか？|이동하면 만남 초대가 취소돼요. 계속할까요?|Moving will withdraw your meetup invitation. Continue?
 接駁船會送你回到出發的車站。|接驳船会送你回到出发的车站。|連絡船で出発した駅に戻ります。|배를 타고 출발했던 역으로 돌아가요.|The ferry takes you back to the station you left from.
 雙岸修復|双岸修复|ふたりの修復|두 사람의 복원|Restore together
 起點調查|起点调查|出発地点の調査|출발지 조사|Field survey
