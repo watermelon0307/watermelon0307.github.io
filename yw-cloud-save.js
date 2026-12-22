@@ -116,7 +116,8 @@
     b_stop: ['關閉自動同步','关闭自动同步','自動同期をオフ','자동 동기화 끄기','Turn off automatic sync'],
     n_absent: ['個人副本留在這台。若想繼續同步，可以另行建立雲端存檔。','个人副本保留在本机。要继续同步，可以另建云端存档。','コピーは端末に残ります。同期する場合は新しいセーブを作成できます。','사본은 이 기기에 남습니다. 동기화하려면 새 저장본을 만들 수 있습니다.','Your copies stay on this device. To resume sync, you can create a new cloud save.'],
     cf_create: ['要將這台目前的角色、聊天、記憶和設定一起存到雲端，並恢復自動同步嗎？如果另一台先建立了存檔，會請你重新選擇。','要把这台当前的角色、聊天、记忆和设置一起存到云端，并恢复自动同步吗？如果另一台先创建了存档，会请你重新选择。','端末のキャラクター、チャット、記憶と設定をクラウドに保存して、自動同期を再開しますか？別の端末が先に保存した場合はもう一度確認します。','이 기기의 캐릭터, 대화, 기억과 설정을 클라우드에 저장하고 자동 동기화를 다시 시작할까요? 다른 기기에서 먼저 저장하면 다시 확인합니다.','Save the characters, chats, memories and settings on this device to the cloud and resume automatic sync? If another device saves first, you will be asked to review it.'],
-    h_choose: ['挑選項目會保留現有資料。挑選文字檔與待辦時，會下載新舊兩版資料庫在本機比對。整份還原會替換這台裝置的資料。','挑选项目会保留现有数据。挑选文本文件和待办时，会下载新旧两版数据库在本机比对。整份恢复会替换这台设备上的资料。','個別に選ぶと今のデータが残ります。文書とタスクの選択時は新旧のデータベースをダウンロードして端末で比較します。全体の復元はこの端末の内容を置き換えます。','항목을 선택하면 현재 자료를 유지합니다. 문서와 할 일은 최신 및 이전 데이터베이스를 내려받아 이 기기에서 비교합니다. 전체 복원은 이 기기의 데이터를 교체합니다.','Pick items to keep your work. For files and tasks, both the latest and older databases are downloaded for comparison on this device. Restoring a full save replaces local data.'],
+    h_choose: ['挑選項目會保留現有資料。挑選文字檔、待辦或私聊訊息時，會下載新舊兩版資料庫在本機比對。整份還原會替換這台裝置的資料。','挑选项目会保留现有数据。挑选文本文件、待办或私聊消息时，会下载新旧两版数据库在本机比对。整份恢复会替换这台设备上的资料。','個別に選ぶと今のデータが残ります。文書、タスク、個別チャットの選択時は新旧のデータベースをダウンロードして端末で比較します。全体の復元はこの端末の内容を置き換えます。','항목을 선택하면 현재 자료를 유지합니다. 문서, 할 일, 개인 메시지는 최신 및 이전 데이터베이스를 내려받아 이 기기에서 비교합니다. 전체 복원은 이 기기의 데이터를 교체합니다.','Pick items to keep your work. For files, tasks and chat messages, both the latest and older databases are downloaded for comparison on this device. Restoring a full save replaces local data.'],
+    h_messages: ['挑選我寫的訊息','挑选我写的消息','自分が書いたメッセージ','내가 쓴 메시지 선택','Choose my messages'],
     h_items: ['挑選文字檔與待辦','挑选文本文件和待办','文書とタスクを選ぶ','문서 및 할 일 선택','Choose files and tasks'],
     h_notes: ['挑選備忘錄','挑选备忘录','メモを選ぶ','메모 선택','Choose notes'],
     h_all: ['整份還原','整份恢复','全体を復元','전체 복원','Restore full save'],
@@ -1364,7 +1365,7 @@
         h += '<div class="hv'+(good?' g':'')+'">'+(good?'<em>'+esc(t('h_good'))+'</em>':'')+
           '<b>'+esc(label)+'</b><small><bdi>'+esc(x.device_name || t('unknown'))+'</bdi> · '+
           esc(t('counts', {c:x.summary?.chars||0,v:x.summary?.convs||0}))+' · '+fmtSize(x.size)+'</small>'+
-          '<div class="hv-actions">'+(notes?pick('hist-notes','h_notes','pri')+pick('hist-items','h_items',''):'')+pick('hist-pick','h_all','')+'</div></div>';
+          '<div class="hv-actions">'+(notes?pick('hist-notes','h_notes','pri')+pick('hist-items','h_items','')+pick('hist-messages','h_messages',''):'')+pick('hist-pick','h_all','')+'</div></div>';
       });
       h += '<div class="bs">' + btn(V.prev ? 'back' : 'close', t(V.prev ? 'b_cancel' : 'b_close'), 'txt') + '</div>';
     } else if (V.mode === 'enable') {
@@ -1407,7 +1408,7 @@
     old.release?.();
     old.sheet?.dispose();
   }
-  async function compareCloud(notes=false,earlier=null) {
+  async function compareCloud(notes=false,earlier=null,messages=false) {
     const available=()=>earlier ? canUseHistory() && V.items?.includes(earlier) : canCompare();
     if (comparison || !available())return;
     const prior=V, L=local(), access=L.mergeAccess();
@@ -1423,7 +1424,7 @@
       if (V===prior) {
         if ((!earlier||(committed&&isOn())) && S.pending?.mode==='choose')V=S.pending;
         paint();
-        const trigger=earlier && V===prior?'[data-a='+(notes?'hist-notes':'hist-items')+'][data-i="'+V.items.indexOf(earlier)+'"]':
+        const trigger=earlier && V===prior?'[data-a='+(notes?'hist-notes':messages?'hist-messages':'hist-items')+'][data-i="'+V.items.indexOf(earlier)+'"]':
           notes?'[data-a=compare-notes]':'[data-a=compare]';
         root.querySelector(trigger)?.focus({preventScroll:true});
       }
@@ -1435,7 +1436,7 @@
       if (comparison!==ticket || V!==prior)throw mkErr('SAVE_SKIP');
       assertReceipt(receipt);
     }
-    // The notebook path reads settings only. File and task comparisons
+    // The notebook path reads settings only. Other comparisons
     // read just this profile's main SQLite part. Neither fetches attachments.
     async function readPart(full) {
       if(!Array.isArray(full.manifest?.files))throw mkErr('SAVE_CORRUPT');
@@ -1507,10 +1508,11 @@
       };
       const unwatch=notes?null:access.watchHistory?.(()=>{
         if(!waiting && !committed && comparison===ticket && ticket.sheet && preview){
+          if(messages&&preview.current())return;
           clearPreview();
           ticket.sheet.fail('SAVE_STALE');
         }
-      });
+      },messages);
       if(notes)W.addEventListener('storage',changed);
       document.addEventListener('visibilitychange',hidden);
       W.addEventListener('pagehide',back);
@@ -1570,8 +1572,9 @@
       }else source=full;
       let plan;
       if(earlier&&!notes){
-        if(typeof access.fromHistory!=='function')throw mkErr('SAVE_OLD');
-        plan=await access.fromHistory(()=>readPart(full),()=>readPart(source),source.rev);
+        const compare=messages?access.fromMessages:access.fromHistory;
+        if(typeof compare!=='function')throw mkErr('SAVE_OLD');
+        plan=await compare(()=>readPart(full),()=>readPart(source),source.rev);
       } else {
         const part=await readPart(source);
         plan=notes?await compareBook(part,source.rev,
@@ -1659,7 +1662,7 @@
     try {
       const {openChoice}=await import('./yw-cloud-choice.mjs');
       if(ticket!==comparison)return;
-      ticket.sheet=openChoice({lang:lang(),back,notes,earlier:!!earlier,syncOn:isOn(),
+      ticket.sheet=openChoice({lang:lang(),back,notes,messages,earlier:!!earlier,syncOn:isOn(),
         visit:notes&&typeof W.WarmthOS?.nav==='function'?visit:null,
         retry:()=>action(()=>download(true)),
         apply:(selected,tree,dates)=>action(()=>add(selected,tree,dates),true)});
@@ -1695,12 +1698,12 @@
     if (a === 'use-cloud' || a === 'pull') return confirmStep({ title: t('b_cloud'), body: t('cf_pull'), safe: true, yes: t('b_cloud'), sync: true, run: confirmVersion('cloud') });
     if (a === 'use-local') { const v = V; return confirmStep({ title: t('b_local'), body: t('cf_local') + (v && localEmpty(v.local) && cloudHas(v.cloud) ? ' ' + t('cf_empty') : ''), yes: t('b_local'), sync: true, run: confirmVersion('local') }); }
     if (a === 'hist') return histView(true);
-    if (a === 'hist-notes' || a === 'hist-items' || a === 'hist-pick') {
+    if (a === 'hist-notes' || a === 'hist-items' || a === 'hist-messages' || a === 'hist-pick') {
       if (V?.mode!=='hist' || V.uid!==S.uid || V.epoch!==sessionEpoch || V.identity!==scope())return;
       const index=Number(el.getAttribute('data-i'));
       const x=V.items?.[index];
       if(!x || !Number.isSafeInteger(index) || !Number.isSafeInteger(x.id) || x.id<1)return;
-      if(a==='hist-notes'||a==='hist-items')return compareCloud(a==='hist-notes',x);
+      if(a==='hist-notes'||a==='hist-items'||a==='hist-messages')return compareCloud(a==='hist-notes',x,a==='hist-messages');
       return confirmStep({ title: t('b_hist'), body: t('cf_hist', { t: fmtTime(x.created_at) }), safe: true, yes: t('b_hist'), sync: true, run: confirmVersion('history', x.id) });
     }
     if (a === 'del') {

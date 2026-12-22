@@ -392,4 +392,76 @@ try {
   }
   assert.deepEqual(errors,[])
   console.log('✓ Late additions, new invitations and 28 stop conditions. No prompt before consent, no fallback on a failed second read')
+  const restarted=await page.evaluate(async()=>{
+    const base=window.replyConfig.supabaseUrl+'/rest/v1/rpc/warmth_link_',all={}
+    const initialFetch=window.fetch,initialContext=WarmthGuests.roomContext,initialGet=YWVecMemApp.llm.get
+    try{
+      for(const step of ['ok','hidden','denied','recalled','newSeat','legacy','service','gone','busy',
+        'mixed','changed','called','other','peer','bot','botFirst','noAuthor','noTarget','history',
+        'newMember','changedRole','wrongOwner','wrongSeen','duplicate','order','unknown','index','badId','quote']){
+        const invitation={id:14,who:'小魚',bot:false,me:false,member:'private-first',text:'讀者，明天開門嗎？',to_me:true}
+        const extra={id:15,who:'小魚',bot:false,me:false,member:'private-first',text:'我是問東館。'}
+        const scope={epoch:'test',consent:true,enabled:true,claimed:true,stamp:'45'.repeat(32),lines:[invitation,extra],guests:[]}
+        if(step==='hidden')scope.enabled=false
+        if(step==='denied')scope.consent=false
+        if(step==='recalled')scope.lines.pop()
+        if(step==='newSeat')scope.epoch='closed'
+        if(step==='gone')scope.lines.shift()
+        if(step==='busy')scope.claimed=false
+        if(step==='mixed')scope.lines.push({...extra,member:'private-other',id:16})
+        if(step==='changed')extra.member='private-other'
+        if(step==='called')extra.to_me=true
+        if(step==='other')extra.to_me=false
+        if(step==='peer')invitation.to_me=false
+        if(step==='bot')extra.bot=true
+        if(step==='botFirst')invitation.bot=true
+        if(step==='noAuthor')delete invitation.member
+        if(step==='noTarget')delete invitation.to_me
+        if(step==='history')delete extra.member
+        if(step==='changedRole')invitation.me=true
+        if(step==='wrongOwner')extra.me=true
+        if(step==='duplicate')scope.lines.push({...extra})
+        if(step==='order')scope.lines.reverse()
+        if(step==='badId')scope.lines.push({...extra,id:'16'})
+        if(step==='quote')extra.reply=14
+        let reads=0,models=0,legacy=0,shape=true
+        window.fetch=async(url,init)=>{
+          if(url===base+'begin_turn'){
+            reads++
+            const body=JSON.parse(init.body)
+            if(body.p_origin!==14||body.p_trigger!==15||'replaceAfter' in body||'draft' in body)shape=false
+            if(step==='legacy')return Response.json({code:'PGRST202'},{status:404})
+            if(step==='service')return Response.json({},{status:503})
+            return Response.json(scope)
+          }
+          if(url===base+'ai'){legacy++;return Response.json(scope)}
+          return initialFetch(url,init)
+        }
+        WarmthGuests.roomContext=()=>step==='unknown'?null:{
+          key:'key',cast:[],authors:step==='index'?{}:{14:2,15:step==='newMember'?3:2},replies:{},addressed:{14:true}}
+        YWVecMemApp.llm.get=()=>({name:'test',stream:async request=>{
+          models++
+          const content=JSON.stringify([request.system,request.messages])
+          if(content.includes('private-')||!content.includes('東館'))shape=false
+          return '九點開門。'
+        }})
+        const reply=await initialFetch('/api/link/reply',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({characterId:'reader_group_scene',roomId:'room',origin:14,messageId:15,epoch:'test',
+            guestKey:'key',replaceAfter:step==='wrongSeen'?15:14})})
+        const data=await reply.json()
+        all[step]={reads,models,legacy,shape,seen:data.seen||null,text:data.text||null}
+      }
+    }finally{
+      window.fetch=initialFetch
+      WarmthGuests.roomContext=initialContext
+      YWVecMemApp.llm.get=initialGet
+    }
+    return all
+  })
+  for(const [step,r] of Object.entries(restarted)){
+    const ok=step==='ok'
+    assert.deepEqual(r,{reads:1,models:Number(ok),legacy:0,shape:true,seen:ok?15:null,text:ok?'九點開門。':null},step)
+  }
+  assert.deepEqual(errors,[])
+  console.log('✓ A stopped draft can use only a fresh, consented and uninterrupted addition by the verified speaker')
 }finally{await browser.close();srv.close();}
