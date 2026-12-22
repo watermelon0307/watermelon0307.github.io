@@ -397,6 +397,7 @@
         ks.forEach(function (k) { ls.removeItem(k); });
       } catch (e) { /* 略過 */ }
       try { TOP.indexedDB.deleteDatabase('anima'); } catch (e) { /* 略過 */ }
+      try { TOP.indexedDB.deleteDatabase('warmth-chat-video'); } catch (e) { /* 略過 */ }   // 聊天裡傳過的影片本體（chat-pics.js）
     });
   }
   function deleted(j) {

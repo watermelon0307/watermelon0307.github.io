@@ -209,6 +209,8 @@
       case 'image': {
         var pic = PIC_RE.test(text.trim()) ? text.trim() : String(meta.url || meta.image || '');
         out = pic ? base({ pic: pic, text: String(meta.caption || '') }) : base({ text: '［圖片］' + (meta.caption ? ' ' + meta.caption : '') });
+        // 一次傳好幾張（grp）、影片（vid）、從餘溫相簿挑的（alb）：chat-pics.js 畫成一疊
+        if (pic) { out.grp = meta.grp && +meta.grp.n > 1 ? meta.grp : null; out.vid = meta.video || null; out.alb = meta.album || null; }
         break;
       }
       case 'sticker': {
@@ -2214,6 +2216,7 @@
             ks.forEach(function (k) { top.localStorage.removeItem(k); });
           } catch (er) {}
           try { top.indexedDB.deleteDatabase('anima'); } catch (er) {}
+          try { top.indexedDB.deleteDatabase('warmth-chat-video'); } catch (er) {}   // 聊天裡傳過的影片本體（chat-pics.js）
           setTimeout(function () { top.location.reload(); }, 300);
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };
@@ -3438,6 +3441,7 @@
     inst.__resend = function (who, localId) {
       var conv = convOf[who], list = (inst.state.threads && inst.state.threads[who]) || [], m = null;
       list.forEach(function (x) { if (x.id === localId) m = x; });
+      if (m && m.failBody && m.failBody.pics && inst.__pics) return inst.__pics.resend(who, m);   // 整批照片一起重送
       if (!conv || !m || !m.failBody || (m.failOwner !== undefined && m.failOwner !== W.draftOwner())) return Promise.reject(new Error('找不到要重送的訊息'));
       return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: m.failBody }).then(function (msg) {
         if (m.failOwner !== undefined && m.failOwner !== W.draftOwner()) return;
@@ -3541,6 +3545,8 @@
           // across the whole thread; retain the heuristic for older events.
           if (kind === 'text' && mm.operationId) {
             dup = th.find(x=>x.from==='me' && !x.srv && !x.sidLock && x.operationId===mm.operationId);
+          } else if (kind === 'image' && inst.__pics && (dup = inst.__pics.match(th, mm))) {
+            // 一整批照片照順序對，不能從最後一張往回猜
           } else for (var i = th.length - 1; i >= 0 && i >= th.length - 8; i--) {
             var x = th[i];
             if (x.from !== 'me' || x.srv || x.sidLock) continue;
@@ -3550,7 +3556,7 @@
             var patch = { sid: m.id, srv: true };
             if (kind === 'sticker') { patch.stkId = dup.stkId || dup.sid; if (patch.stkId) localMapPut('stk', m.id, patch.stkId); }
             if (mm.type === 'rp' || mm.type === 'tf') { if (dup.skin) localMapPut('skin', m.id, { skin: dup.skin, mimg: dup.mimg || '' }); patch.st = mm.st === 'got' || mm.st === 'back' ? mm.st : dup.st; }
-            if (kind === 'image') patch.picSrv = mm.pic;
+            if (kind === 'image') { patch.picSrv = mm.pic; if (mm.vid) patch.vid = mm.vid; if (mm.alb) patch.alb = mm.alb; }
             patchMsg(key, function (y) { return y.id === dup.id; }, patch);
             return;
           }
@@ -3580,7 +3586,8 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          if (old.grp && p.grp) p.grp = old.grp;   // 剛傳的那一批還用這台裝置的編號，別拆開
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
         }, !!stream);
@@ -3956,6 +3963,7 @@
     var l8 = document.createElement('link'); l8.rel = 'stylesheet'; l8.href = 'chat-more.css'; document.head.appendChild(l8);   // 回覆版本、轉發的聊天記錄、用量（chat-more.js）
     loadScript('chat-visit.js');
     loadScript('chat-whisper.js');
+    var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-pics.css'; document.head.appendChild(l15);   // 一次傳好幾張、疊成一疊、影片、從餘溫相簿挑（chat-pics.js）
     var l11 = document.createElement('link'); l11.rel = 'stylesheet'; l11.href = 'voice-skin.css'; document.head.appendChild(l11);   // 語音條樣式：六款皮膚、角色色系、自己調（voice-skin.js）
     var l10 = document.createElement('link'); l10.rel = 'stylesheet'; l10.href = 'chat-tidy.css'; document.head.appendChild(l10);   // 封檔線、內心獨白、補記、聊天日曆（chat-tidy.js）
     loadScript('wx-themes.js').then(function () {
@@ -3963,7 +3971,7 @@
       // 第一個長按就要能引用和多選，別串行等待十一次網路往返。
       return Promise.all([
         'bond.js','emoji-art.js','emoji.js','ocr.js','pinch-view.js',
-        'chat-plus.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
+        'chat-plus.js','chat-pics.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
       ].map(function (src) { return loadScript(src, true); }));
     }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
       // 請 TA 唱你選的歌（自己架的唱歌服務）：要在 chat-plus.js、chat-voice.js 之後接上（「歌」的卡片蓋過它們畫的泡泡）

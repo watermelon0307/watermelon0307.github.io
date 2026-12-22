@@ -38,6 +38,7 @@
       if (typeof v === 'object') Object.keys(v).forEach(function (k) { if (!/avatar|sticker|voice|audio/i.test(k)) scan(v[k], d + 1); });
     }
     if (/sticker|voice|audio/.test(m.kind || '')) return out;
+    if (m.kind === 'image' && m.meta && (m.meta.video || m.meta.album)) return out;   // 影片只有取給 TA 看的幾格畫面，不當照片收；本來就從相簿傳的不再收一次
     scan(m.meta, 0);
     if (/image|photo/.test(m.kind || '') && RE.test(m.content)) out.push(m.content);
     return out;

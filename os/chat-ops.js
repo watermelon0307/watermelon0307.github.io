@@ -50,7 +50,7 @@
       function hm(ts) { var d = new Date(ts || Date.now()); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
       function labelOf(m) {
         var t = X.textOf(m);
-        if (m.pic) return '［照片］' + (t ? ' ' + t : '');
+        if (m.pic) return (m.vid ? '［影片］' : '［照片］') + (t ? ' ' + t : '');
         if (m.voice) return '［語音］' + (t || '');
         if (m.type === 'stk') return '［表情］' + (m.stkName || '');
         if (m.type === 'rp') return '［紅包］' + (m.note || '');
@@ -134,7 +134,7 @@
             if (!active()) return;
             var el = root.querySelector('[data-xmid="' + cssId(m.id) + '"]');
             if (!el) {
-              const placeholder = root.querySelector('[data-window-mid="' + cssId(m.id) + '"]');
+              const placeholder = root.querySelector('[data-window-mid="' + cssId(inst.__pics ? inst.__pics.rowOf(key, m.id) : m.id) + '"]');
               if (placeholder) { canScroll = unstick(); scrollToEl(placeholder); }
             }
             if (!el) { if ((tries || 0) < 4) { go(m, (tries || 0) + 1); return; } if (m.from === 'sys' && m.recalled) flash('原訊息已撤回'); else preview(); return; }
@@ -225,7 +225,7 @@
       root.addEventListener('pointerdown', function (e) {
         if (multiOn() || inst.state.view !== 'chat' || (e.button && e.button !== 0) || e.isPrimary === false) return;
         var t = e.target.closest && e.target.closest('[data-xmid]');
-        if (!t || !root.contains(t) || t.closest('.xm-sheet') || t.closest('.xp-ov') || t.closest('.xo-bar') || t.classList.contains('xp-meta')) return;
+        if (!t || !root.contains(t) || t.closest('.xm-sheet') || t.closest('.xp-ov') || t.closest('.xo-bar') || t.closest('.pk-deck') || t.classList.contains('xp-meta')) return;   // 一疊照片的左右撥是換張，不是引用
         sq = { x0: e.clientX, y0: e.clientY, id: e.pointerId, el: t, row: t.closest('.cr-row') || t, on: false, dx: 0 };
       }, true);
       root.addEventListener('pointermove', function (e) {
@@ -323,7 +323,7 @@
       function startMulti(c) {
         X.closeSheet();
         multi = { who: c.who, sel: [] };
-        root.classList.add('xo-multi');
+        root.classList.add('xo-multi'); if (inst.__pics) inst.__pics.redraw();   // 疊著的照片先鋪開，才能一張一張勾
         if (c.m) toggle(String(c.m.id));
         showBar(c.shot);
         var list = document.getElementById('msglist');
@@ -335,6 +335,7 @@
         root.querySelectorAll('.xo-sel').forEach(function (x) { x.classList.remove('xo-sel'); });
         if (mo) { mo.disconnect(); mo = null; }
         if (bar) { bar.remove(); bar = null; }
+        if (inst.__pics) inst.__pics.redraw();
       }
       function toggle(id) {
         if (!multi) return;
@@ -465,7 +466,7 @@
         var sum = 0; log.forEach(function (x) { if (x && x[0] >= start && x[0] <= end + 60000) sum += +x[1] || 0; });
         return sum;
       }
-      function kindName(m) { return m.pic ? '照片' : m.voice ? '語音' : m.type === 'stk' ? '表情' : m.type === 'rp' ? '紅包' : m.type === 'tf' ? '轉帳' : m.card ? '卡片' : '文字'; }
+      function kindName(m) { return m.pic ? m.vid ? '影片' : '照片' : m.voice ? '語音' : m.type === 'stk' ? '表情' : m.type === 'rp' ? '紅包' : m.type === 'tf' ? '轉帳' : m.card ? '卡片' : '文字'; }
       function info(c) {
         var m = c.m, mine = m.from === 'me', nm = nameOf(mine ? 'user' : 'char', c.ch), txt = X.textOf(m);
         var rows = [['發送者', nm], ['時間', full(m.ts)], ['類型', kindName(m)], ['字數', Array.from(String(txt).replace(/\s+/g, '')).length + ' 字']];

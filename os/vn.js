@@ -389,7 +389,7 @@
     var o = { key: 's:' + m.id, sid: m.id, id: m.id, from: from, speaker: from === 'npc' ? m.sender : null, ts: Number(m.createdAt) || Date.now(), text: text };
     if (meta.recalled) { o.from = 'sys'; o.text = (from === 'me' ? '你' : '對方') + '撤回了一則訊息'; return o; }
     if (m.kind === 'voice') { o.voice = { tx: String(meta.transcript || text), dur: Math.max(1, Math.round(+meta.durationSec || 0) || 1) }; o.text = o.voice.tx; }
-    else if (m.kind === 'image') { o.pic = PIC_RE.test(text) ? text : String(meta.url || meta.image || ''); o.text = String(meta.caption || ''); }
+    else if (m.kind === 'image') { o.pic = PIC_RE.test(text) ? text : String(meta.url || meta.image || ''); o.text = String(meta.caption || ''); o.vid = meta.video || null; }
     else if (m.kind === 'sticker') { var st = meta.sticker || {}; o.stk = { url: String(st.url || ''), name: String(st.name || meta.name || text).replace(/（[^）]*）$/, '') }; o.text = ''; }
     else if (m.kind === 'action') {
       if (act.type === 'photo') { o.pic = String(act.url || act.image || ''); o.picCap = String(act.caption || ''); o.picGrad = Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null; o.text = ''; }
@@ -418,7 +418,7 @@
     var mk = function (kind, text, k) { return { key: m.key + '#' + k, sid: m.sid || null, id: m.id, from: m.from, speaker: m.speaker || null, ts: m.ts, m: m, kind: kind, text: text, emo: 'normal', part: k }; };
     var out;
     if (m.from === 'sys') out = [mk('narr', String(m.text || ''), 0)];
-    else if (m.pic || m.picGrad || m.picCap) out = [mk('pic', m.from === 'me' ? '你傳了一張照片' : who + '傳來一張照片', 0)];
+    else if (m.pic || m.picGrad || m.picCap) out = [mk('pic', m.from === 'me' ? m.vid ? '你傳了一段影片' : '你傳了一張照片' : who + '傳來一張照片', 0)];
     else if (m.stk) out = [mk('stk', (m.from === 'me' ? '你傳了貼圖' : who + '傳來貼圖') + (m.stk.name ? '「' + m.stk.name + '」' : ''), 0)];
     else if (m.voice) {
       // 語音訊息的逐字稿裡也可能帶著（動作）：一樣拆成旁白頁，說出口的部分才掛名牌、配播放鈕
@@ -450,7 +450,7 @@
     function mapOne(m, ch, who) {
       var o = { key: m.sid ? 's:' + m.sid : 'l:' + m.id, sid: m.sid || null, id: m.id, from: m.from === 'me' ? 'me' : m.from === 'sys' ? 'sys' : 'npc', speaker: ch ? ch.id : who, ts: m.ts, text: String(m.text || ''), failed: !!m.failed };
       if (m.voice) o.voice = { tx: String(m.voice.tx || ''), dur: m.voice.dur || 1 };
-      if (m.pic || m.picGrad || m.picCap) { o.pic = /^blob:/.test(m.pic || '') ? m.pic : (m.picSrv || m.pic || ''); o.picCap = m.picCap || ''; o.picGrad = m.picGrad || null; }
+      if (m.pic || m.picGrad || m.picCap) { o.pic = /^blob:/.test(m.pic || '') ? m.pic : (m.picSrv || m.pic || ''); o.picCap = m.picCap || ''; o.picGrad = m.picGrad || null; o.vid = m.vid || null; }
       if (m.type === 'stk') { var st = null; try { st = inst.stkGet ? inst.stkGet(m.stkId || m.sid) : null; } catch (e) { st = null; } o.stk = { url: m.stkUrl || (st && st.u) || '', name: m.stkName || (st && st.n) || '' }; o.text = ''; }
       if (m.type === 'rp' || m.type === 'tf') o.money = { type: m.type, amt: m.amt, note: m.note || '', st: m.st || '', mid: m.id };
       if (m.card) o.card = m.card;
