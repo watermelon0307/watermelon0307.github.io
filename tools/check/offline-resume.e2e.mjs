@@ -1,5 +1,6 @@
 // Interrupt a real service worker twice after downloading the main program.
-// The HTTP cache is cleared between attempts. The old release must remain usable.
+// Chromium clears its HTTP cache between attempts. WebKit uses a disposable
+// profile. Both must issue the expected conditional requests to the server.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -15,10 +16,11 @@ const core=await readFile(new URL('index.app.js',source));
 const starting=Buffer.from("/* initial app */");
 const replacement=Buffer.concat([core,Buffer.from('\n/* later representation */')]);
 const replace=process.env.REPLACE_STAGED==='1';
+const evict=process.env.EVICT_STAGED==='1';
 let attempt=0, offline=false;
 const requests=[], markers=[], items=new Map();
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{
-  serviceWorkers:'allow',
+  serviceWorkers:'allow',persistentWebKit:!evict,
   async serve(req,res,path,type) {
     if (path==='probe.html') {
       res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><title>Offline upgrade test</title>');
@@ -112,7 +114,7 @@ async function verify(key,build,data) {
   } finally {offline=false;}
 }
 try {
-  const session=await context.newCDPSession(page);
+  const session=process.env.CHECK_WEBKIT==='1'?null:await context.newCDPSession(page);
   await page.goto(base+'/probe.html');
   await page.evaluate(async key=>{
     await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
@@ -122,7 +124,15 @@ try {
   },oldShell);
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   for (attempt=1;attempt<=3;attempt++) {
-    await session.send('Network.clearBrowserCache');
+    await session?.send('Network.clearBrowserCache');
+    if (attempt>1&&evict) {
+      // Exercise the same loss on either engine, independent of when a
+      // particular browser decides to release an unused cache.
+      await page.evaluate(async()=>{
+        const names=await caches.keys();
+        for(const name of names) if(name.startsWith('yw-update-core-v1:'))await caches.delete(name);
+      });
+    }
     const status=await update();
     if(attempt<3) {
       assert.equal(status,'redundant');
@@ -135,13 +145,13 @@ try {
     }
   }
   const total=requests.reduce((n,r)=>n+r.bytes,0);
-  console.log(JSON.stringify({version,browser:browser.version(),replace,requests,total,bytes:core.length}));
+  console.log(JSON.stringify({version,browser:browser.version(),replace,evict,requests,total,bytes:core.length}));
   assert.deepEqual(markers,[1,2]);
   assert.deepEqual(requests.map(r=>r.attempt),[1,2,3]);
-  assert.deepEqual(requests.map(r=>r.status),replace ? [200,304,200] : [200,304,304]);
-  assert.deepEqual(requests.map(r=>r.conditional),[etag(starting),etag(core),etag(core)]);
-  assert.equal(total,core.length+(replace?replacement.length:0));
-  console.log('✓ 兩次中斷均保留可用的舊版，重新確認已下載的主程式，啟用後清除續傳檔');
+  assert.deepEqual(requests.map(r=>r.status),evict ? [200,200,200] : replace ? [200,304,200] : [200,304,304]);
+  assert.deepEqual(requests.map(r=>r.conditional),evict ? Array(3).fill(etag(starting)) : [etag(starting),etag(core),etag(core)]);
+  assert.equal(total,evict?2*core.length+(replace?replacement:core).length:core.length+(replace?replacement.length:0));
+  console.log(evict?'✓ 暫存被清除仍能保留舊版，取得完整新檔後才更新':'✓ 兩次中斷均保留可用的舊版，重新確認已下載的主程式，啟用後清除續傳檔');
   if(replace)console.log('✓ 同版主程式內容改變時使用最新檔案');
 }finally{
   await browser.close();
