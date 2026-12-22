@@ -145,7 +145,7 @@ const VOYAGE_BUNDLE=["os/Voyage.html","os/voyage/app.mjs","os/voyage/views.mjs",
 // Preserve the W3D dependencies only for a previous 3D preview.
 const VOYAGE_3D=["os/voyage/room3d.mjs","os/w3d.js","os/w3d-light.js"];
 const PLAY_BUNDLE = ["os/Play.html", "os/play/app.mjs", "os/play/session.mjs", "os/play/views.mjs",
-  "os/play/art.mjs", "os/play/game.mjs", "os/play/strings.mjs", "os/play/styles.css", "os/play/valley.svg"];
+  "os/play/art.mjs", "os/play/game.mjs", "os/play/kitchen.mjs", "os/play/kitchen-view.mjs", "os/play/strings.mjs", "os/play/styles.css", "os/play/valley.svg"];
 const SHARED_AUDIO = "os/shared/voice.mjs";
 // Entering a group broadcast only retains static assets. Never cache
 // rosters, transcripts, signalling, authentication or permission decisions.
