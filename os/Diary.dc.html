@@ -1075,7 +1075,7 @@ class Component extends DCLogic {
     const img = /^data:image\/(jpeg|png|webp);base64,/.test(g.img || '') ? g.img : '';
     out.push(mk(from, head.concat([this.I('photo', { x: 170, y: 134 + top, w: 236, h: 196, src: img, frame: 'polaroid', zoom: 100, px: 50, py: 50, cap: S(g.cap, 24), r: i % 2 ? 1.6 : -1.8 }), this.I('tape', { x: 170, y: 40 + top, w: 72, h: 20, r: i % 2 ? 4 : -5, pat: 'stripe', c: '#E8CFA8' }), T({ x: 170, y: 250 + top + room * 10.5, h: room * 21, t: L.slice(0, room).join('\n') })])));
     for (let a = room, j = 1; a < L.length; a += 19, j++) { const t = L.slice(a, a + 19); out.push(mk(from + '+' + j, [T({ x: 170, y: 34 + t.length * 10.5, h: t.length * 21, t: t.join('\n') })])); }
-    if (i === total - 1) out[out.length - 1].items.push(T({ x: 170, y: 462, h: 16, t: '文字由 AI 以' + S(x.who, 30) + '的口吻寫成', fs: 9, c: '#A08C7C', align: 'center' }));
+    if (i === total - 1) out[out.length - 1].items.push(T({ x: 170, y: 462, h: 16, t: x.copied ? '收自平行漫遊' : '文字由 AI 以' + S(x.who, 30) + '的口吻寫成', fs: 9, c: '#A08C7C', align: 'center' }));
     return out;
   }
   // 在書架上解開（改封面）又沒有真的打開：關掉那張單子就鎖回去

@@ -1,7 +1,7 @@
 // 旅行頁的瀏覽器測試共用：拋棄式資料、只連本機、AI 換成固定回覆（記下每次送出去的提示詞）
 import {withAngel} from '../check/angel-fixture.mjs';
 export const GL=['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--enable-unsafe-swiftshader'];
-export async function withTravel(run,{size=[390,844],tone='mist',options={},ai=true}={}) {
+export async function withTravel(run,{size=[390,844],tone='mist',options={},ai=true,prepare}={}) {
   await withAngel(async(page,base)=>{
     await page.evaluate(({tone,ai})=>{
       localStorage.setItem('warmth.ui.tone',tone);
@@ -31,5 +31,5 @@ export async function withTravel(run,{size=[390,844],tone='mist',options={},ai=t
       await f.waitForSelector('#tv-stage.on',{timeout:30000});return f;
     };
     await run({page,base,nav});
-  },{width:size[0],height:size[1]},undefined,{...options});
+  },{width:size[0],height:size[1]},prepare,{...options});
 }

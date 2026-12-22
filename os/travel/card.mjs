@@ -74,6 +74,6 @@ export async function souvenir(trip,{cover=null,who,userName='',faces=[],styleId
   names.forEach((n,i)=>round(g,112+i*74,1368-14,40,faces[i],n,i?'#7f93a5':'#b48a72'));
   g.textBaseline='middle';g.fillStyle='#3d362d';g.font='600 31px '+SANS;g.fillText(names.join(' ＆ '),112+(names.length-1)*74+62,1340);
   g.fillStyle='#978b7a';g.font='400 24px '+SANS;g.fillText((trip.mode==='together'?'一起去的 · ':'一個人去的 · ')+date,112+(names.length-1)*74+62,1378);
-  g.textAlign='right';g.font='400 22px '+SANS;g.fillText('餘溫 · 文字由 AI 生成',1008,1378);
+  g.textAlign='right';g.font='400 22px '+SANS;g.fillText(trip.copied?'餘溫 · 平行漫遊':'餘溫 · 文字由 AI 生成',1008,1378);
   return c;
 }

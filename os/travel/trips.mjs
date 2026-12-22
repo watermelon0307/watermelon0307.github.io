@@ -16,7 +16,7 @@ const SURE={high:'TA 對這段史實比較有把握',mid:'這段史實 TA 只有
 // ---- 照片：左右撥 ----
 const strip=(t,i0=0,big=false)=>h`<div class="tv-strip${big?' big':''}" data-strip="${t.id}"><div class="tv-reel" tabindex="0" role="group" aria-label="${t.city.zh}的 ${t.stops.length} 個停留點，左右滑動">
   ${t.stops.map((s,i)=>h`<figure data-stop="${i}"><canvas data-scene="${t.id}:${i}" width="720" height="540" role="img" aria-label="${s.place}，${s.time}（地圖畫面）"></canvas>
-  ${s.photo?h`<span class="tv-ai">${s.photo.ai?'AI 生成':'你的照片'}</span>`:''}</figure>`)}</div>
+  ${s.photo?h`<span class="tv-ai">${s.photo.ai?'AI 生成':s.photo.w3d?'平行漫遊':'你的照片'}</span>`:''}</figure>`)}</div>
   ${t.stops.length>1?h`<div class="tv-dots" aria-hidden="true">${t.stops.map((_,i)=>h`<i class="${i===i0?'on':''}"></i>`)}</div>`:''}</div>`;
 const drawn=new WeakSet();
 const watch=new IntersectionObserver(es=>es.forEach(e=>{if (e.isIntersecting) {watch.unobserve(e.target);paint(e.target);}}),{rootMargin:'240px'});
@@ -148,7 +148,7 @@ async function toDiary(t) {
     if (p) img=shrink(p,560,.78).url();else {await scene(c.getContext('2d'),720,540,t,i,styleNow());img=shrink(c,560,.8).url();}
     pages.push({place:s.place,time:s.time,text:s.text,mine:s.mine||'',img,cap:s.place});
   }
-  const item={from:'travel:'+t.id,book:'旅行遊記',at:t.doneAt||t.at,city:t.city.zh,when:whenText(t),who:nameOf(t),together:t.mode==='together',order:t.order,card:t.card,end:t.end,pages};
+  const item={from:'travel:'+t.id,copied:!!t.copied,book:'旅行遊記',at:t.doneAt||t.at,city:t.city.zh,when:whenText(t),who:nameOf(t),together:t.mode==='together',order:t.order,card:t.card,end:t.end,pages};
   const box=JSON.parse(localStorage.getItem(INBOX)||'null')||{v:1,list:[]};
   box.list=box.list.filter(x=>x.from!==item.from).concat(item);
   try {localStorage.setItem(INBOX,JSON.stringify(box));} catch {throw Error('這台裝置的空間不夠，沒有存進日記。先清掉一些不要的內容再試。');}

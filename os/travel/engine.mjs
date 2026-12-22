@@ -100,7 +100,7 @@ const WEEK=7*864e5;
 export function dueToLeave(now=Date.now()) {
   const auto=store.setting('auto')||{},all=store.trips();
   if (all.some(t=>t.status!=='done')) return null;
-  return (S.chars||[]).filter(c=>auto[c.id]).map(c=>({c,last:Math.max(0,+auto[c.id]||0,...all.filter(t=>t.cid===c.id).map(t=>t.at))})).filter(x=>now-x.last>=WEEK).sort((a,b)=>a.last-b.last)[0]?.c||null;
+  return (S.chars||[]).filter(c=>auto[c.id]).map(c=>({c,last:Math.max(0,+auto[c.id]||0,...all.filter(t=>t.cid===c.id&&!t.copied).map(t=>t.at))})).filter(x=>now-x.last>=WEEK).sort((a,b)=>a.last-b.last)[0]?.c||null;
 }
 
 // ---- 讓 TA 記得 ----

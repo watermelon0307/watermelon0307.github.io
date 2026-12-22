@@ -478,6 +478,8 @@
     if (b.dataset.shot) { var s = shots[+b.dataset.shot]; if (s) viewPhoto(s.url, s.f, s.cap + ' · 你拍的', dayName(s.d) + ' ' + sim.fmt(s.t)); return; }
     if (b.dataset.poi) { openPoi(b.dataset.poi); return; }
     if (b.dataset.jd) { ui.jd = +b.dataset.jd; renderTab(); return; }
+    if (b.dataset.keep != null) { keepDay(+b.dataset.keep); return; }
+    if (b.hasAttribute('data-seetrip')) { save(); W.go('Travel'); return; }
   });
   function memHTML() {
     if (ui.sub === 'album') {
@@ -508,7 +510,32 @@
       '<div class="nums"><div><b>' + (dist / 1000).toFixed(1) + '</b>公里</div><div><b>' + places.length + '</b>個地方</div><div><b>' + photos + '</b>張照片</div><div><b>' + Math.round(spend) + '</b>花費 ' + city.def.currency + '</div></div>' +
       (places.length ? '<p><b>路線</b>　' + places.map(poiName).map(esc).join(' → ') + '</p>' : '') +
       (meals.length ? '<p><b>餐桌</b>　' + meals.map(function (m) { return esc(poiName(m.poi) + '的' + m.item + ' ' + m.r + '★'); }).join('、') + '</p>' : '') +
-      (buys.length ? '<p><b>帶回來的</b>　' + buys.map(function (r) { return esc(r.n); }).join('、') + '</p>' : '') + diary + '</div><p class="wd-hint" style="margin-top:10px">手帳是照當天真的發生過的事件整理的。封面、貼紙與排版還在製作中。</p>';
+      (buys.length ? '<p><b>帶回來的</b>　' + buys.map(function (r) { return esc(r.n); }).join('、') + '</p>' : '') + diary + '</div>' + keepHTML(d, live) + '<p class="wd-hint" style="margin-top:10px">手帳是照當天真的發生過的事件整理的。封面、貼紙與排版還在製作中。</p>';
+  }
+  /* 收進遊記：複製到「旅行 → 遊記」（os/travel/from-wander.mjs）。只複製文字與照片，不寫角色記憶；重新開始也還在 */
+  var keeper = null, keeping = false;
+  function dayAt(d) { return S.journal[d] && S.journal[d].date || sim.dateOf(d).getTime(); }
+  function keepHTML(d, live) {
+    if (!W || !W.live) return '';
+    if (live) return '<p class="wd-hint" style="margin-top:10px">這一天過完，就能把手帳收進「旅行」的遊記。</p>';
+    if (!keeper) { import('./travel/from-wander.mjs').then(function (m) { keeper = m; if (ui.tab === 'mem' && ui.sub === 'journal') renderTab(); }).catch(function () { /* 沒載到就不顯示按鈕 */ }); return ''; }
+    var on = keeper.kept(cityId, dayAt(d), S.chars.map(function (c) { return c.id; }));
+    return '<div class="wd-btns" style="margin-top:10px"><button type="button" class="wd-btn' + (on ? '' : ' pri') + '" ' + (on ? 'data-seetrip' : 'data-keep="' + d + '"') + (keeping ? ' disabled' : '') + '>' + (keeping ? '收進去中…' : on ? '已收進遊記，去看看' : '收進遊記') + '</button></div>';
+  }
+  function keepDraw() { var b = $('wd-panel').querySelector('.wd-body'), y = b ? b.scrollTop : 0; renderTab(); b = $('wd-panel').querySelector('.wd-body'); if (b) b.scrollTop = y; }   // 重畫後留在原來的位置
+  function keepDay(d) {
+    if (keeping || !keeper) return; keeping = true; keepDraw();
+    var j = S.journal[d], ev = sim.eventsOf(d), people = S.chars.map(function (c) {
+      var mine = ev.filter(function (e) { return e.who.indexOf(c.id) >= 0 && e.poi && city.poi[e.poi]; }), shot = mine.filter(function (e) { var p = e.photo != null && S.photos.filter(function (x) { return x.id === e.photo; })[0]; return p && p.by === c.id && p.kind !== 'food'; }).slice(0, 4);
+      return { who: { id: c.id, name: c.name }, diary: j && j.by[c.id] ? j.by[c.id].diary : sim.diary(c, d), events: (shot.length ? shot : mine.filter(function (e) { return e.key; })).slice(0, 5).map(function (e) {
+        var p = e.photo != null ? S.photos.filter(function (x) { return x.id === e.photo; })[0] : null;
+        return { h: Math.floor(((e.t % 1440) + 1440) % 1440 / 60), place: poiName(e.poi), text: e.text + (e.q && e.q.by === c.id ? '「' + e.q.text + '」' : ''), photo: p && p.by === c.id && p.kind !== 'food' ? photoURL(p) : '' };
+      }) };
+    });
+    keeper.keep({ id: cityId, name: CDEF.name, en: String(CDEF.en).toLowerCase().replace(/\b[a-z]/g, function (x) { return x.toUpperCase(); }), country: CDEF.country, lat: CDEF.lat, lng: CDEF.lng }, dayAt(d), people)
+      .then(function (r) { toast(r.missed ? '收進遊記了，有 ' + r.missed + ' 張照片放不下' : '收進「旅行」的遊記了'); })
+      .catch(function (e) { toast(e && e.why === 'space' ? '這台裝置空間不夠，沒有收進去' : '沒有收進去，等一下再試'); })
+      .then(function () { keeping = false; if (ui.tab === 'mem' && ui.sub === 'journal') keepDraw(); });
   }
   /* 手帳上的當日路線圖（簡化的平面圖：江、每個人的軌跡） */
   function routeSVG(tracks) {

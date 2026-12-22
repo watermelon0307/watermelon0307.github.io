@@ -137,7 +137,7 @@
 .tv-writing span{margin-left:6px}
 @keyframes tv-w{0%,70%,100%{opacity:.25}35%{opacity:1}}
 .tv-note{padding:15px 17px;border-radius:var(--wk-r-sm,16px);background:var(--wk-well);font-size:13.5px;line-height:1.7;margin-block:4px 18px!important}
-.tv-note.bad{box-shadow:inset 3px 0 var(--wk-bad,#b3454a)}
+.tv-note.bad p{color:var(--wk-ink)}
 .tv-note :is(.wk-btn,.wk-btn-ghost){margin-top:12px}
 .tv-talk{display:grid;gap:10px;margin-bottom:20px}
 .tv-talk label{font:600 15px/1.5 var(--wk-serif,serif)}

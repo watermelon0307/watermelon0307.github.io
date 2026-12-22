@@ -86,7 +86,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",124374,"398ec6e2d2acf3fccf680aac311e5a7933be7959d24f2d57c944bfd0e4c037d7"],
+  ["os/bridge.js",124383,"9ebd4edda5cd7d01069adfe9c5d8aa59357ca22c33609601210fdf4ef7c2a722"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -145,7 +145,7 @@ const VOYAGE_BUNDLE=["os/Voyage.html","os/voyage/app.mjs","os/voyage/views.mjs",
 // Preserve the W3D dependencies only for a previous 3D preview.
 // 旅行（os/Travel.html）：打開過才留；地圖資料用到才載，不進啟動清單
 const TRAVEL_BUNDLE=["os/Travel.html","os/travel-steps.js","os/travel/app.mjs","os/travel/cx.mjs","os/travel/store.mjs","os/travel/engine.mjs","os/travel/ai.mjs",
-  "os/travel/trips.mjs","os/travel/steps.mjs","os/travel/card.mjs","os/travel/geo.mjs","os/travel/styles.mjs","os/travel/globe.mjs","os/travel/map.mjs",
+  "os/travel/trips.mjs","os/travel/steps.mjs","os/travel/from-wander.mjs","os/travel/card.mjs","os/travel/geo.mjs","os/travel/styles.mjs","os/travel/globe.mjs","os/travel/map.mjs",
   "os/travel/land-110.mjs","os/travel/land-50.mjs","os/travel/places.mjs","os/travel/travel.css"];
 const VOYAGE_3D=["os/voyage/room3d.mjs","os/w3d.js","os/w3d-light.js"];
 const PLAY_BUNDLE = ["os/Play.html", "os/play/app.mjs", "os/play/session.mjs", "os/play/views.mjs",
@@ -446,7 +446,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (FLOW_BUNDLE.includes(path)) return false;
   if (NOTE_REVIEW.includes(path) || CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
-  if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || TRAVEL_BUNDLE.includes(path) || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
+  if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
   if (LINK_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
@@ -576,7 +576,7 @@ const STARTUP_COPIES = [
   ["yw-cohab.css",43213,"39f7188af56e758aae8c7a8ec66d8faf3fb75b2497483b76c07e0c1baf710955"],
   ["yw-cohab.js",52979,"f65190e2d2b3ed49585efab66e57696ee890d1679cbe4b63b2578d9341a54317"],
   ["yw-cover-api.js",3344,"fb875dff272a1dc80a9d645974f1173aea6ecdccd16da2ed804a9ef23355e800"],
-  ["yw-diag.js",10245,"2b6587ab784f707f8d4d521a7e22029576d3aac2c8cde43fc0c161ff6ddc2c34"],
+  ["yw-diag.js",10252,"f2f3b013cb16843921d14023b5e2183f3aca0ac79c1e43194a90e0b18fc8a612"],
   ["yw-discover.css",1202,"9513b1a83dd0f56e84b9fc2c09373752830f7ae0a22df372a678c323d38bdcbf"],
   ["yw-discover.js",3520,"8186ad90b5962b25ab5d0cb806e4ece6080e7612b5ec0e54ec63918928313a99"],
   ["yw-gift.js",10213,"ecc706ca5ad1ba61d14e829a5e44c26faeae5425be0539fb7edf31e589946be5"],

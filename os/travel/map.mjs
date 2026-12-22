@@ -237,7 +237,7 @@ export class MapStage {
       }
       const a=trail[0],b=trail.at(-1);
       if (a&&b&&b[2]-a[2]>8&&e.timeStamp-b[2]<60&&!this.reduced()) {
-        const m=clamp(1/(b[2]-a[2]),0,1),v=[(b[0]-a[0])*m,(b[1]-a[1])*m],n=Math.hypot(...v),c=n>3?3/n:1;
+        const m=clamp(1/(b[2]-a[2]),0,1),v=[(b[0]-a[0])*m,(b[1]-a[1])*m],n=Math.hypot(...v),top=this.isFlat?3:this.radius()*.0055,c=n>top?top/n:1;   // 再用力甩，也只會轉大約半圈
         this.v=[v[0]*c,v[1]*c*.7];
       }
       this.last=0;this.dirty();

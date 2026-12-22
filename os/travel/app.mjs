@@ -47,7 +47,7 @@ export function renderDock() {
       ${leaving?h`<p class="tv-meta">${leaving}</p>`:''}
       ${going?h`<button class="tv-go" data-a="open" data-id="${going.id}">${face(going.cid,44,going.name)}<span><b>${nameOf(going)}${going.city.zh?'在'+going.city.zh:''}</b><em>${engine.busy(going.id)==='plan'?'正在排行程…':engine.busy(going.id)==='write'?'正在寫遊記…':going.err?'停在半路，點進來接著走':going.mode==='together'&&going.stops.some(s=>s.text)?'在等你說話':'還沒寫完，點進來接著走'}</em></span>${ic('back')}</button>`
       :last?h`<p class="tv-meta">一起收集了 ${cities} 座城市</p><button class="tv-go" data-a="open" data-id="${last.id}">${face(last.cid,44,last.name)}<span><b>${nameOf(last)}的${last.city.zh}</b><em>${last.card||last.stops[0]?.text||''}</em></span>${ic('back')}</button>`
-      :h`<h2>想讓 TA 去哪裡？</h2><p class="tv-p">撥一撥地球儀挑座城市，或讓 TA 自己決定。回來會寫遊記，還有一張紀念卡。</p>`}
+      :h`<h2>想讓 TA 去哪裡？</h2><p class="tv-p">撥一撥${map&&!map.hasGlobe?'地圖':'地球儀'}挑座城市，或讓 TA 自己決定。回來會寫遊記，還有一張紀念卡。</p>`}
       <button class="wk-btn tv-wide" data-a="depart">讓 TA 去旅行</button></div>`);
   }
   fit();
@@ -77,7 +77,7 @@ async function startMap() {
   mapErr='';
   try {
     S.places=await places();
-    if (!map) {map=new MapStage(stage,{places:S.places,onTap:tapped,onMode:f=>{stage.setAttribute('aria-label',(f?'平面地圖。':'地球儀。')+'用手指撥動，或用方向鍵移動、加減鍵放大縮小');renderRail();},reduced,lite});}
+    if (!map) {map=new MapStage(stage,{places:S.places,onTap:tapped,onMode:f=>{stage.setAttribute('aria-label',(f?'平面地圖。':'地球儀。')+'用手指撥動，或用方向鍵移動、加減鍵放大縮小');renderRail();},reduced,lite});stage.map=map;}
     map.styleId=trips.styleNow();map.night=night();map.s=style(map.styleId,map.night);
     const t=store.trips().find(x=>x.city.lat!=null);
     fit();if (!map.hasGlobe) map.z=Math.max(map.zmin(),1.2);
