@@ -24,26 +24,26 @@ html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine.g
 html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-typing .cr-tybub { border-radius: var(--ob-r) !important; }
 html body .cr-room.ob-leaf:not(#ob1):not(#ob2) .cr-list .cr-their.cr-their:not(.ts-narr) :is(.xp-bub, .xp-card, .xp-voice:not(.vk-on)) { border-radius: var(--ob-c) var(--ob-r) var(--ob-r) var(--ob-r) !important; }
 html body .cr-room.ob-leaf:not(#ob1):not(#ob2) .cr-list .cr-mine.cr-mine :is(.xp-bub, .xp-card, .xp-voice:not(.vk-on)) { border-radius: var(--ob-r) var(--ob-c) var(--ob-r) var(--ob-r) !important; }
-html body .cr-room.ob-p:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub { padding: var(--ob-pv) var(--ob-ph) !important; }
+html:not([data-chat-style="pocket"]) body .cr-room.ob-p:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub { padding: var(--ob-pv) var(--ob-ph) !important; }
 
 /* 原本排版的角飾、膠帶、尖角先收起來；大正通信帖的署名留著，字色跟著氣泡 */
 html body .cr-room.ob-r:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub::after,
-html body .cr-room.ob-r:not(.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row .xp-bub::before,
-html body .cr-room.ob-r:not(#ob1):not(#ob2) .cr-list .cr-tail { content: none !important; display: none !important; }
+html:not([data-chat-style="pocket"]) body .cr-room.ob-r:not(.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row .xp-bub::before,
+html:not([data-chat-style="pocket"]) body .cr-room.ob-r:not(#ob1):not(#ob2) .cr-list .cr-tail { content: none !important; display: none !important; }
 html body .cr-room.ob-t.ts-on:not(.ob-g):not(#ob1):not(#ob2) .cr-list .cr-their.g-first:not(.ts-narr) .xp-bub::before { color: inherit !important; border-color: currentColor !important; opacity: .8; }
 
-/* 尾巴：只有每組的最後一則（小尖角在第一則） */
-html body .cr-room.ob-x-dot:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-last:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; inset: auto !important; bottom: 1px !important; width: 9px !important; height: 9px !important; margin: 0; border: 0; border-radius: 50% !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
-html body .cr-room.ob-x-sharp:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-last:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; inset: auto !important; bottom: 0 !important; width: 10px !important; height: 13px !important; margin: 0; border: 0; border-radius: 0 !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
-html body .cr-room.ob-x-beak:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-first:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; inset: auto !important; top: 12px !important; width: 7px !important; height: 11px !important; margin: 0; border: 0; border-radius: 0 !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
+/* 尾巴：只有每組的最後一則（小尖角在第一則）。掌機排版的框是滿版的，名牌用 ::before 佔位，不畫尾巴也不收它 */
+html:not([data-chat-style="pocket"]) body .cr-room.ob-x-dot:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-last:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; top: auto !important; bottom: 1px !important; width: 9px !important; height: 9px !important; margin: 0; border: 0; border-radius: 50% !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
+html:not([data-chat-style="pocket"]) body .cr-room.ob-x-sharp:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-last:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; top: auto !important; bottom: 0 !important; width: 10px !important; height: 13px !important; margin: 0; border: 0; border-radius: 0 !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
+html:not([data-chat-style="pocket"]) body .cr-room.ob-x-beak:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row.g-first:not(.ts-narr) .xp-bub::after { content: "" !important; display: block !important; position: absolute; box-sizing: border-box; bottom: auto !important; top: 12px !important; width: 7px !important; height: 11px !important; margin: 0; border: 0; border-radius: 0 !important; transform: none; opacity: 1; box-shadow: none; pointer-events: none; }
 html body .cr-room.ob-on:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-their .xp-bub::after { background: var(--ob-tt) !important; }
 html body .cr-room.ob-on:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-mine .xp-bub::after { background: var(--ob-mt) !important; }
-html body .cr-room.ob-x-dot:not(#ob1):not(#ob2) .cr-list .cr-their.g-last .xp-bub::after { left: -11px !important; }
-html body .cr-room.ob-x-dot:not(#ob1):not(#ob2) .cr-list .cr-mine.g-last .xp-bub::after { right: -11px !important; }
-html body .cr-room.ob-x-sharp:not(#ob1):not(#ob2) .cr-list .cr-their.g-last .xp-bub::after { left: -7px !important; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
-html body .cr-room.ob-x-sharp:not(#ob1):not(#ob2) .cr-list .cr-mine.g-last .xp-bub::after { right: -7px !important; clip-path: polygon(0 0, 100% 100%, 0 100%); }
-html body .cr-room.ob-x-beak:not(#ob1):not(#ob2) .cr-list .cr-their.g-first .xp-bub::after { left: -6px !important; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
-html body .cr-room.ob-x-beak:not(#ob1):not(#ob2) .cr-list .cr-mine.g-first .xp-bub::after { right: -6px !important; clip-path: polygon(0 0, 0 100%, 100% 50%); }
+html body .cr-room.ob-x-dot:not(#ob1):not(#ob2) .cr-list .cr-their.g-last .xp-bub::after { left: -11px !important; right: auto !important; }
+html body .cr-room.ob-x-dot:not(#ob1):not(#ob2) .cr-list .cr-mine.g-last .xp-bub::after { right: -11px !important; left: auto !important; }
+html body .cr-room.ob-x-sharp:not(#ob1):not(#ob2) .cr-list .cr-their.g-last .xp-bub::after { left: -7px !important; right: auto !important; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+html body .cr-room.ob-x-sharp:not(#ob1):not(#ob2) .cr-list .cr-mine.g-last .xp-bub::after { right: -7px !important; left: auto !important; clip-path: polygon(0 0, 100% 100%, 0 100%); }
+html body .cr-room.ob-x-beak:not(#ob1):not(#ob2) .cr-list .cr-their.g-first .xp-bub::after { left: -6px !important; right: auto !important; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+html body .cr-room.ob-x-beak:not(#ob1):not(#ob2) .cr-list .cr-mine.g-first .xp-bub::after { right: -6px !important; left: auto !important; clip-path: polygon(0 0, 0 100%, 100% 50%); }
 
 /* 角色固定主題＋自己替 TA 選的背景：主題只留氣泡、頂欄與字，底用自己的那張 */
 html body .cr-room.ct-active.ct-wall:not(#ob1) { background: none !important; }

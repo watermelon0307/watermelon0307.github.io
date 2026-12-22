@@ -11,7 +11,7 @@
   'use strict';
   var W = window.WOS, SKIN = 'warmth.os.skin';
   if (!W || !W.adapt || window.YWChatLook) return;
-  var CT_DARK = /\bct-(velvet|trial|film|metro)\b/, TAILS = { dot: 1, sharp: 1, corner: 1, beak: 1 };
+  var CT_DARK = /\bct-(velvet|trial|film|metro)\b/, PHOTO = { curtain: 1, snow: 1, street: 1, grove: 1, chapel: 1 }, TAILS = { dot: 1, sharp: 1, corner: 1, beak: 1 };
 
   function json(k) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } }
   var skinRaw = '', skinVal = null;
@@ -37,6 +37,7 @@
     if (/\bct-active\b/.test(form) && !/\bct-wall\b/.test(form)) return CT_DARK.test(form) ? 'd' : 'l';
     if (tone === 'img' || H.getAttribute('data-ts')) return 'p';
     if (tone) return tone === 'dark' ? 'd' : 'l';
+    if (PHOTO[(window.WCS && window.WCS.get()) || '']) return 'p';
     var l = lumOf(v.t && v.t.text);
     return l >= 0 ? (l > 0.55 ? 'd' : 'l') : H.classList.contains('wk-night') ? 'd' : 'l';
   }

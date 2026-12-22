@@ -483,8 +483,15 @@
       if (o.fill === 'line') {   // 描邊：沒有底色，字用聊天背景的字色，不必調
         return { b: o, notes };
       }
-      [['theirs', 'thInk', '對方的字'], ['mine', 'miInk', '你的字']].forEach((x) => {
-        const S = this.seen(o, x[0], grounds), ink = o[x[1]] || this.inkOn(S[0]);
+      [['theirs', 'thInk', '對方的字', 'th', '對方的底色'], ['mine', 'miInk', '你的字', 'mi', '你的底色']].forEach((x) => {
+        const S = this.seen(o, x[0], grounds), ink = o[x[1]] || this.inkOn(S[0]), bad = (c, A) => Math.min.apply(null, A.map((q) => this.contrast(c, q))) < 4.5;
+        // 白字配中等深淺的底（常見的彩色氣泡）：底色加深一點點比改成黑字好看，最多加深兩成
+        if (o.fill !== 'glass' && bad(ink, S) && this.lum(ink) > 0.6) {
+          for (let i = 1; i <= 10; i++) {
+            const t = Object.assign({}, o); t[x[3]] = this.mix(o[x[3]], '#000000', i * 0.025); if (x[0] === 'mine' && o.mi2) t.mi2 = this.mix(o.mi2, '#000000', i * 0.025);
+            if (!bad(ink, this.seen(t, x[0], grounds))) { Object.assign(o, t); o[x[1]] = ink; notes.push(x[4]); return; }
+          }
+        }
         const n = this.inkFor(ink, S, 4.5);
         if (n !== ink) notes.push(x[2]);
         o[x[1]] = n;
