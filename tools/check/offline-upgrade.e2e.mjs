@@ -40,6 +40,8 @@ const versions=new Map();
 let chatRequests=null, attempt=null;
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
 const message='週日去圖書館，記得帶書。';
+let brokenPlan;
+const recoverPlan=process.env.OFFLINE_PLAN_RECOVERY==='1';
 const draft='我會帶上讀書筆記。';
 const pass=label=>{report.checks.push(label);console.log('✓',label);};
 async function serve(req,res,path,type){
@@ -444,6 +446,16 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if (recoverPlan && expected===build) {
+      const state=await page.evaluate(()=>{
+        const {db}=YWVecMemApp;
+        return {record:db.get("SELECT * FROM plans WHERE id='pl_offline_day'"),
+          jobs:db.all("SELECT run_at FROM jobs WHERE type='plan' AND status='pending' AND json_extract(payload,'$.planId')='pl_offline_day'"),
+          online:navigator.onLine};
+      });
+      assert.deepEqual(state,{record:brokenPlan,jobs:[],online:false});
+      pass('重複計畫的時間留空，舊版無法啟動，升級後離線打開並保留每個欄位，沒有建立提醒');
+    }
     if (audio && expected===build) {
       report.audio=await audio.verify(page,auditCache,report.audioBefore);
       assert.deepEqual(report.audio.imported,report.audioBefore.imported);
@@ -980,6 +992,29 @@ try {
   assert.equal((await shell(build)).files,0,'清除未完成的暫存版本');
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
+  if(recoverPlan){
+    // Only run with a known affected checkout. Reproduce the broken
+    // write with that version's API. Never alter the store out of band.
+    assert.notEqual(previous,root,'use OFFLINE_BASE with an affected prior build');
+    offline=true;
+    await context.setOffline(true);
+    try{
+      const oldWrite=await page.evaluate(async()=>{
+        const res=await fetch('/api/life/plans',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id:'pl_offline_day',title:'整理讀書筆記',characterId:'offline_char',repeat:'daily',time:''})});
+        const row=YWVecMemApp.db.get("SELECT * FROM plans WHERE id='pl_offline_day'");
+        await __yuwenLocal.flush();
+        return {row,status:res.status};
+      });
+      assert.equal(oldWrite.status,500);
+      brokenPlan=oldWrite.row;
+      assert.equal(brokenPlan.time,'');
+      await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>document.querySelector('#boot[data-startup-failed]'),null,{timeout:40000});
+      assert.deepEqual(await page.evaluate(()=>[window.offlineBundle,document.querySelector('#boot').dataset.startupStage]),[old,'app']);
+      pass('舊版實際寫入空白時間後在應用程式啟動階段中止');
+    }finally{ offline=false;await context.setOffline(false); }
+  }
   await page.goto(base+'/check.html');
   if(finder){
     for(drop of ['os/finder/panel.mjs','os/finder/catalog.mjs','os/workspace.js','os/todo-core.js']){
