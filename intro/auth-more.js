@@ -41,6 +41,7 @@
   function show(name, dir) {
     var target = panes.querySelector('[data-pane="' + name + '"]'), cur = panes.querySelector('.pane.on');
     if (!target || target === cur) return;
+    hidePasswords();
     var h0 = panes.offsetHeight;
     if (cur) { cur.style.setProperty('--x', (-(dir || 1) * 30) + 'px'); cur.classList.remove('on'); cur.inert = true; }
     target.style.transition = 'none'; target.style.setProperty('--x', ((dir || 1) * 30) + 'px'); void target.offsetWidth; target.style.transition = '';
@@ -53,6 +54,7 @@
   function legacy(kind) { var b = d.querySelector('#authSeg [data-m="' + kind + '"]'); if (b) { b.click(); return true; } return false; }
   function method(m, focus) {
     if (m === 'phone' && !phoneOn) m = 'code';
+    if (m !== seg.dataset.on) hidePasswords();
     seg.dataset.on = m;
     Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) { var on = b.dataset.am === m; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     var cur = panes.querySelector('.pane.on');
@@ -85,13 +87,19 @@
   }
   function busy(btn, on) { btn.classList.toggle('busy', on); btn.disabled = on; }
   function shake(form) { form.classList.remove('bad'); void form.offsetWidth; form.classList.add('bad'); }
-  Array.prototype.forEach.call(d.querySelectorAll('#auth .pw-eye'), function (b) {
-    b.addEventListener('click', function () {
-      var inp = $(b.dataset.eye); if (!inp) return;
-      var on = inp.type === 'password'; inp.type = on ? 'text' : 'password';
-      b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? '隱藏密碼' : '顯示密碼');
-    });
+  function reveal(b, on) {
+    var inp = $(b.dataset.eye); if (!inp) return;
+    inp.type = on ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(on)); b.setAttribute('aria-label', on ? '隱藏密碼' : '顯示密碼');
+  }
+  function hidePasswords() {
+    d.querySelectorAll('#auth .pw-eye[aria-pressed="true"]').forEach(function (b) { reveal(b, false); });
+  }
+  d.querySelectorAll('#auth .pw-eye').forEach(function (b) {
+    b.addEventListener('click', function () { reveal(b, b.getAttribute('aria-pressed') !== 'true'); });
   });
+  d.addEventListener('visibilitychange', function () { if (d.hidden) hidePasswords(); });
+  window.addEventListener('pagehide', hidePasswords);
   // 登入完成：交給開場原本的流程（名字與頭像，或歡迎回來）
   function finish(r, btn) {
     btn.classList.remove('busy'); btn.classList.add('done');
@@ -105,16 +113,25 @@
   }
 
   // Gmail 是一般信箱。補上網域仍須按發送、勾選條款和驗證，不會替使用者傳送。
-  var mail = $('emailInput'), suffix = $('gmailSuffix');
+  var mail = $('emailInput'), suffix = $('gmailSuffix'), suggestions = $('emailSuggest');
+  var mailHint = mail.placeholder;
   function showSuffix() { suffix.hidden = mail.value.includes('@'); }
-  mail.addEventListener('input',showSuffix);
+  mail.addEventListener('input',function () { mail.placeholder = mailHint; showSuffix(); });
+  mail.addEventListener('change',showSuffix);
+  // 開場的建議按鈕會直接寫入 value，不會觸發 input。
+  suggestions.addEventListener('click',function (e) {
+    if (!e.target.closest('.sg') || !mail.value.includes('@')) return;
+    suggestions.classList.remove('has');
+    suggestions.replaceChildren();
+    showSuffix();
+  });
   suffix.addEventListener('click',function () {
     var prefix = mail.value.trim();
     if (prefix && !prefix.includes('@')) {
       mail.value = prefix + '@gmail.com';
       mail.dispatchEvent(new Event('input',{bubbles:true}));
     } else if (!prefix) {
-      mail.placeholder = '先輸入 Gmail 名稱，再點右側補齊';
+      mail.placeholder = '先輸入 Gmail 名稱';
     }
     mail.focus();
   });

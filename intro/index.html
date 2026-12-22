@@ -277,11 +277,14 @@ img { display: block; }
 #gateDirect::before { content: ""; position: absolute; left: 0; top: 15px; height: 14px; width: 1px; background: rgba(var(--c-silver), .3); }
 html:not(.official) #gateDirect { display: none; }
 #gateSound.wait ~ .gate-actions #gateDirect { visibility: hidden; }
+#gate > .yw-lang { margin-top:0; border-radius:25px; }
+#gate > .yw-lang button { height:44px; border-radius:22px; }
 @media(max-height: 440px) {
   #gate { gap: 8px; padding: max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); }
   #gate .gate-orb { width: min(20vh,76px); height: min(20vh,76px); margin-bottom: 5px; }
 }
-.gate-hint { font: 400 12px/1.5 var(--sans); letter-spacing: .14em; color: rgba(var(--c-silver), .42); }
+@media(max-height:330px) { #gate { gap:5px; } }
+.gate-hint { font: 400 12px/1.5 var(--sans); letter-spacing: .14em; color: rgba(var(--c-silver), .75); }
 
 /* ----------------------------------------------------------------- hud --- */
 .hud-btn { display: inline-grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px; border-radius: 999px; color: var(--silver);
@@ -961,7 +964,7 @@ html.calm .tbrand .tb-line, html.calm .tbrand .tb-tag span { filter: none !impor
 <script src="../yw-visit.js" defer></script>
 <script src="../vendor/supabase-js.2.119.2.js"></script>
 <script src="../yowen-supabase.js"></script>
-<script src="auth-more.js" defer></script><!-- 密碼登入、忘記密碼、記住郵箱、登入過期的提示（正式模式） -->
+<script src="auth-more.js?v=20261223-login" defer></script><!-- 密碼登入、忘記密碼、記住郵箱、登入過期的提示（正式模式） -->
 <script src="../yw-hans.js"></script>
 <style>
 html.official #desktop { visibility: hidden !important; }
@@ -1141,21 +1144,41 @@ html.official #auth.stage { top:var(--auth-top,0px); bottom:auto; height:var(--a
 html.official #auth .waterline { left:0; right:0; }
 html.official #auth #panes { overflow:clip; }
 html.official #auth .card { width:min(390px,calc(100vw - 28px)); max-height:calc(var(--auth-room,100dvh) - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom))); overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scroll-padding-block:18px; }
-html.official #auth .card-head { justify-content:flex-start; gap:10px; }
+html.official #auth .card-head { justify-content:flex-start; min-height:44px; gap:10px; }
+html.official #authCard > .yw-lang { z-index:5; transform:none; top:11px; border-radius:25px; }
+html.official #authCard > .yw-lang button { min-width:44px; height:44px; border-radius:22px; }
 html.official #auth .kicker { display:block; color:var(--crystal); font-size:13px; font-weight:500; letter-spacing:.14em; }
 @media (prefers-reduced-motion:reduce) {
-  html.official #auth .card,html.official #auth .card > *,html.official #auth .pane { transition:none!important; animation:none!important; }
+  html.official #auth .card,html.official #auth .card > *,html.official #auth .pane,
+  html.official #auth .suggest,html.official #auth .sg,html.official #auth .field-line { transition:none!important; animation:none!important; }
 }
 html.official #auth .seg button { min-height:44px; font-size:13px; }
+html.official #auth .seg button[aria-selected=false],
+html.official #auth .field-label,
+html.official #auth .field input::placeholder,
+html.official #auth .pw-rules,
+html.official #auth .sent-to { color:rgba(var(--c-silver),.83); opacity:1; }
+html.official #auth .field-label { font-size:12px; }
 html.official #auth .field input { font-size:16px; min-height:44px; }
+html.official #auth .field:focus-within .field-line { transform:scaleX(1); }
+html.official #auth .field input:focus { border-bottom-color:var(--crystal); }
+html.official #auth .resend-row .link, html.official #auth .sent-to .link { display:inline-block; min-width:44px; min-height:44px; }
+html.official #auth .sent-to b { overflow-wrap:anywhere; }
+html.official #auth .sg { min-height:44px; min-width:0; padding-inline:8px; justify-content:center; white-space:nowrap; color:var(--silver); }
+html.official #auth .sg b { flex:none; color:var(--crystal); }
+html.official #auth .suggest { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+html.official #auth .suggest.has { max-height:144px; overflow-y:auto; }
+html.official #auth .pw-eye { width:44px; height:44px; color:var(--silver); }
+html.official #auth .pw-eye[aria-pressed=true] { color:var(--crystal); background:rgba(var(--c-silver),.16); }
 html.official #auth .cta { min-height:46px; }
-html.official #auth .agree { min-height:44px; font-size:12px; align-items:center; }
-html.official #auth .agree .box { width:19px; height:19px; margin-top:0; }
-html.official #auth .auth-hint { font-size:12px; color:rgba(var(--c-silver),.76); }
+html.official #auth .agree { min-height:44px; font-size:12px; align-items:center; color:rgba(var(--c-silver),.86); }
+html.official #auth .agree .box { width:20px; height:20px; margin-top:0; }
+html.official #auth .agree input:not(:checked) + .box { box-shadow:inset 0 0 0 1px rgba(var(--c-silver),.78); }
+html.official #auth .auth-hint { font-size:12px; color:rgba(var(--c-silver),.86); }
 html.official #auth button { touch-action:manipulation; }
 #auth .gmail-field { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:5px; }
 #auth .gmail-field input { min-width:0; }
-#gmailSuffix { color:var(--crystal); font:500 13px var(--sans); min-height:44px; padding:0 4px; }
+#gmailSuffix { color:var(--crystal); font:500 13px var(--sans); min-height:44px; padding:0 8px; border-radius:14px; background:rgba(var(--c-silver),.09); box-shadow:inset 0 0 0 1px rgba(var(--c-silver),.26); }
 #gmailSuffix[hidden],#auth .social-btn[hidden],#socialLogin[hidden] { display:none; }
 #socialLogin { display:grid; gap:8px; margin-top:14px; }
 #auth .social-btn { display:flex; align-items:center; justify-content:center; border:1px solid #747775; min-height:46px; padding:8px 16px; border-radius:23px; background:#fff; color:#1f1f1f; font:500 15px var(--sans); letter-spacing:.01em; }
@@ -1164,9 +1187,33 @@ html.official #auth button { touch-action:manipulation; }
 #auth .social-btn:focus-visible,#auth #gmailSuffix:focus-visible { outline:2px solid var(--crystal); outline-offset:2px; }
 #auth:has(#panes .pane.on:not(#pane-email,#pane-pass)) #socialLogin { display:none; }
 @media (max-height:470px) {
-  html.official #auth.stage { padding-top:6px; padding-bottom:max(6px,env(safe-area-inset-bottom)); }
-  html.official #auth .card { width:min(540px,max(min(360px,calc(100vw - 28px)),calc(100vw - 128px))); }
+  html.official #auth.stage { padding-top:max(6px,env(safe-area-inset-top)); padding-bottom:max(6px,env(safe-area-inset-bottom)); }
+  html.official #auth .card {
+    width:min(540px,max(min(360px,calc(100vw - 28px)),calc(100vw - 128px)));
+    max-height:calc(var(--auth-room,100dvh) - max(6px,env(safe-area-inset-top)) - max(6px,env(safe-area-inset-bottom)));
+    padding-block:8px;
+  }
+  html.official #authCard > .yw-lang { top:5px; }
+  html.official #auth .seg,html.official #auth .agree { margin-top:4px; }
+  html.official #auth .field { margin-top:5px; }
   #socialLogin { grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); }
+}
+/* 橫放時保留右上角的設定入口。短螢幕或鍵盤再縮小仍可在卡片內捲動。 */
+@media (min-width:560px) and (max-height:470px) {
+  html.official #auth.stage { padding-right:calc(54px + max(14px,env(safe-area-inset-right))); }
+  html.official #auth .tilt { min-width:0; max-width:100%; }
+  html.official #auth .card { max-width:100%; }
+  html.official #auth #authCard:has(#socialLogin:not([hidden])):has(#pane-email.on,#pane-pass.on) {
+    display:grid; width:min(680px,100vw); grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+    grid-template-rows:repeat(6,auto) 1fr; column-gap:16px; align-items:start;
+  }
+  html.official #auth .card-head { grid-area:1 / 1 / 2 / -1; }
+  html.official #auth #expiredNote { grid-area:2 / 1 / 3 / -1; }
+  html.official #auth #authMethod { grid-area:3 / 1 / 4 / 2; }
+  html.official #auth #panes { grid-area:4 / 1 / 8 / 2; min-width:0; }
+  html.official #auth #socialLogin { grid-area:3 / 2 / 5 / 3; grid-template-columns:1fr; margin-top:6px; }
+  html.official #auth #socialError { grid-area:5 / 2 / 6 / 3; overflow-wrap:anywhere; }
+  html.official #auth #socialLogin:not([hidden]) ~ #agreeRow { grid-area:6 / 2 / 7 / 3; margin-top:14px; }
 }
 html:not(.official) .pw-only { display: none !important; }
 html.official .demo-only, html.official #authSeg { display: none !important; }
@@ -1290,7 +1337,7 @@ html:not(.phone-on) #auth .auth-mseg [data-am="phone"] { display: none; }
             <div class="suggest" id="emailSuggest" aria-label="常用郵箱"></div>
             <p class="error" id="emailError" role="alert"></p>
             <button class="cta" id="sendCode" type="submit"><span class="cta-label">發送驗證碼</span><i class="spin" aria-hidden="true"></i></button>
-            <p class="auth-hint">首次驗證會建立帳號。換機請使用原本的信箱。</p>
+            <p class="auth-hint">首次驗證即註冊。換機請用原信箱。</p>
           </form>
           <form class="pane" id="pane-code" data-pane="code" aria-label="輸入驗證碼" novalidate>
             <p class="sent-to"><span id="sentVia">驗證碼已寄至</span> <b id="sentTo"></b><button type="button" class="link" id="changeEmail">更換</button></p>

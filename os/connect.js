@@ -814,6 +814,21 @@
       '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="go" data-p="mcp">管理連線</button>' +
       '<button type="button" class="cn-btn ghost" data-a="go" data-p="perm">工具權限</button></div>';
   };
+  // 轉送與憑證庫可能在手指按下後才就緒。只更新有變動的工具，
+  // 留住其他按鈕的觸控目標、鍵盤焦點和列表位置。
+  function refreshMobilePanels() {
+    var list = view.querySelector('.cn-p-mobile .cn-readers');
+    if (!list) return false;
+    var next = document.createElement('template');
+    next.innerHTML = mobilePanels();
+    var rows = Array.from(next.content.firstElementChild.children);
+    if (rows.length !== list.childElementCount) return false;
+    rows.forEach(function (row, i) {
+      var current = list.children[i];
+      if (!current.isEqualNode(row)) current.replaceWith(row);
+    });
+    return true;
+  }
 
   /* ===== 總覽 ===== */
   RENDER[''] = function () {
@@ -1914,7 +1929,9 @@
   }
   // 資料在背後變了（轉送檢查完、內建服務探測完、別的分頁改了 Server）：正在填表單時只更新側欄，不把你打到一半的字洗掉
   function soft() {
-    if ((S.page === 'mcp' && S.editing) || sheetOpen()) { sideEl.innerHTML = side(); relayChip(); return; }
+    if ((S.page === 'mcp' && S.editing) || sheetOpen() || (S.page === 'mobile' && refreshMobilePanels())) {
+      sideEl.innerHTML = side(); relayChip(); return;
+    }
     var a = document.activeElement;
     if (a && a.id === 'cnq') return;
     paint(true);
@@ -2143,7 +2160,12 @@
   });
   root.addEventListener('change', function (e) { if (e.target.closest && e.target.closest('#cnsf')) formSync(); });
   // 別的畫面（或別的分頁）改了 Server、權限：這頁跟著更新
-  window.addEventListener('storage', function (e) { if (e.key && /^warmth\.(connect|mcp)\./.test(e.key)) soft(); });
+  window.addEventListener('storage', function (e) {
+    if (!e.key) return;
+    var vault = window.WMCPVault;
+    var key = vault && vault.logicalKey ? vault.logicalKey(e.key) : e.key;
+    if (key && /^warmth\.(connect|mcp)\./.test(key)) soft();
+  });
 
   /* ---------- 開始 ---------- */
   if (C && !document.getElementById('wmc-css')) { var stl = document.createElement('style'); stl.id = 'wmc-css'; stl.textContent = C.css(); document.head.appendChild(stl); }

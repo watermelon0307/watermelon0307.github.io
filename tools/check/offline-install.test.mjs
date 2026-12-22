@@ -202,7 +202,7 @@ const outage={
   'week-outage':'os/schedule-week.mjs','routine-outage':'os/schedule.js?v=20261221impact',
   'life-outage':'os/lifefile.js?v=20261221find','phone-outage':'os/ta-phone.js','clock-outage':'os/clock3d.js',
   'agent-outage':'os/phone-agent.js','ring-outage':'yw-ring.js','taphone-outage':'yw-taphone.js','soul-outage':'yw-living-soul.js',
-  'connect-outage':'os/connect.js?v=20261222-mobile2','identity-outage':'os/identity.js?v=20261208a',
+  'connect-outage':'os/connect.js?v=20261223-mobile3','identity-outage':'os/identity.js?v=20261208a',
   'notes-outage':'os/notes-merge.js','notes-client-outage':'os/notes/panel.mjs',
   'notes-dialog-outage':'os/notes/dialog.mjs','notes-task-outage':'os/notes/tasks.mjs','notes-pick-outage':'os/notes/task-panel.mjs',
   'notes-review-outage':'os/notes/assistant.mjs','notes-model-outage':'os/shared/private-model.mjs','album-outage':'os/album-store.js',

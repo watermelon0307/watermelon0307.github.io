@@ -9,7 +9,7 @@ const files=[
   'yw-cloud-save.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-idn.js',
   'os/Connect.html','os/connect.css?v=20261222-mobile2','os/mcp.js?v=20261222-mobile2',
   'os/mcp-cards.js?v=20261215-flow3','os/didi.js?v=20261216-mobile1',
-  'os/connect-mobile.js?v=20261222-mobile2','os/connect.js?v=20261222-mobile2',
+  'os/connect-mobile.js?v=20261222-mobile2','os/connect.js?v=20261223-mobile3',
   'os/Identity.html','os/identity.css?v=20261207b','os/identity.js?v=20261208a',
   'os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/home-sticky.js','os/Settings.dc.html','os/skin/Settings.css','os/recovery.js',
   'os/recovery.css','os/sing-settings.js','os/settings-hub.js','os/fluid-panel.js','os/fluid-panel.css',

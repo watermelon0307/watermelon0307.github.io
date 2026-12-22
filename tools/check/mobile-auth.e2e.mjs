@@ -195,6 +195,58 @@ async function checkSession({p,trace}){
 async function capture(p,name){
   if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/'+name+'.png',scale:'css'});
 }
+async function loginFields(p){
+  const email=p.locator('#emailInput'), suffix=p.locator('#gmailSuffix');
+  const eye=p.locator('[data-eye=pwInput]'), pass=p.locator('#pwInput');
+  const hit=async locator=>{
+    await locator.tap({trial:true});
+    const r=await locator.boundingBox();
+    assert.ok(r && r.height>=44 && r.width>=44,String(locator));
+  };
+  await p.setViewportSize({width:320,height:568});
+  await hit(suffix);
+  await suffix.tap();
+  assert.equal(await email.inputValue(),'');
+  assert.ok(await email.evaluate(el=>document.activeElement===el));
+  await email.fill('alex');
+  const suggestion=p.locator('#emailSuggest .sg').filter({hasText:'@gmail.com'});
+  await hit(suggestion);
+  await capture(p,'email-suggestions');
+  await suggestion.tap();
+  assert.equal(await email.inputValue(),'alex@gmail.com');
+  assert.equal(await suffix.isVisible(),false);
+  assert.equal(await p.locator('#emailSuggest .sg').count(),0);
+  await p.locator('#authMethod [data-am=pass]').tap();
+  await p.locator('#pane-pass.on').waitFor();
+  assert.equal(await p.locator('#pwEmail').inputValue(),'alex@gmail.com');
+  await hit(eye);
+  await pass.fill('local-test-only');
+  await eye.tap();
+  assert.equal(await pass.getAttribute('type'),'text');
+  await p.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+  assert.equal(await pass.getAttribute('type'),'password');
+  await eye.tap();
+  assert.equal(await pass.getAttribute('type'),'text');
+  await p.setViewportSize({width:568,height:320});
+  await hit(p.locator('#forgotLink'));
+  await p.locator('#forgotLink').tap();
+  await p.locator('#pane-forgot.on').waitFor();
+  assert.equal(await pass.getAttribute('type'),'password');
+  assert.equal(await eye.getAttribute('aria-pressed'),'false');
+  assert.equal(await p.locator('#fgEmail').inputValue(),'alex@gmail.com');
+  const back=p.locator('#pane-forgot [data-back-pass]');
+  await hit(back);
+  await back.tap();
+  await p.locator('#pane-pass.on').waitFor();
+  await pass.fill('');
+  await p.locator('#authMethod [data-am=code]').tap();
+  await p.locator('#pane-email.on').waitFor();
+  await p.setViewportSize({width:390,height:844});
+  await email.fill('');
+  assert.equal(await suffix.isVisible(),true);
+  assert.equal(await p.locator('#agree').isChecked(),false);
+  console.log('✓ Gmail suggestions, password visibility and recovery controls on a small phone in both orientations');
+}
 async function directEntry(){
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
     locale:'zh-TW',reducedMotion:'no-preference',serviceWorkers:'block'});
@@ -217,8 +269,10 @@ async function directEntry(){
     const before=await prefs();
     for(const [width,height] of [[320,568],[568,320],[844,390],[820,1024],[390,844]]){
       await p.setViewportSize({width,height});
-      await p.waitForFunction(h=>innerHeight===h && ['gateSound','gateQuiet','gateDirect'].every(id=>{
-        const el=document.getElementById(id),r=el.getBoundingClientRect();
+      await p.waitForFunction(h=>innerHeight===h && ['#gateSound','#gateQuiet','#gateDirect','#gate [data-l=zh-Hans]','#gate [data-l=zh-Hant]'].every(selector=>{
+        const el=document.querySelector(selector);
+        if(!el)return false;
+        const r=el.getBoundingClientRect();
         return r.width>=44&&r.height>=44&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
           el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       }),height);
@@ -240,6 +294,7 @@ async function run(){
   const fallback=await open('ios',{email:true,google:true,apple:false});
   const {p}=fallback;
   assert.equal(await fallback.social.isVisible(),false);
+  await loginFields(p);
   await p.locator('#emailInput').fill('alex');
   await p.locator('#gmailSuffix').click();
   assert.equal(await p.locator('#emailInput').inputValue(),'alex@gmail.com');
@@ -349,6 +404,18 @@ async function run(){
     await web.p.setViewportSize({width,height});
     await web.p.locator('#authCard').evaluate(el=>{el.scrollTop=0;return new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok())))});
     assert.ok(await web.p.locator('#authCard').evaluate(el=>el.scrollWidth<=el.clientWidth+2),'no horizontal scroll at '+width);
+    // Check the actual hit targets before Playwright can scroll the form.
+    // The card header used to cover the language selector on smaller screens.
+    await web.p.waitForFunction(()=>[
+      '#authCard [data-l=zh-Hans]','#authCard [data-l=zh-Hant]','#emailInput','#gmailSuffix',
+      '#sendCode','#socialLogin [data-provider=google]','#socialLogin [data-provider=apple]','#agreeRow'
+    ].every(selector=>{
+      const el=document.querySelector(selector);
+      if(!el)return false;
+      const r=el.getBoundingClientRect();
+      return r.height>=44 && r.width>=44 && r.top>=0 && r.bottom<=innerHeight &&
+        el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
     await capture(web.p,'auth-'+width);
     await web.social.scrollIntoViewIfNeeded();
     await web.social.click({trial:true});

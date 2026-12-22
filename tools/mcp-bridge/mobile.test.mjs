@@ -71,11 +71,29 @@ try {
   await page.goto(origin+'/os/Connect.html#mobile');
   await $('.cn-p-mobile').waitFor();
   assert(await fits('#cnview'));
-  for (const id of ['mcd-mcp','didi','baidu','wechat-moments','xiaohongshu','fetcher']) {
+  for (const id of ['phone','mcd-mcp','didi','baidu','wechat-moments','xiaohongshu','fetcher','bili']) {
     const btn = $('.cn-readers [data-id="'+id+'"]');
     const box = await btn.boundingBox();
-    assert(box.height >= 44 && box.x >= 0 && box.x + box.width <= options.viewport.width + 1, id);
+    assert(box && box.height >= 44 && box.width >= 44 && box.x >= 0 && box.x + box.width <= options.viewport.width + 1, id);
   }
+  // A background refresh should fix stale cards without detaching the
+  // focused shortcut. Exercise the same refresh during a real touch.
+  const kept = await page.evaluate(() => {
+    const list=document.querySelector('#cnview');
+    const button=id=>list.querySelector('.cn-readers [data-id="'+id+'"]');
+    const refresh=()=>window.dispatchEvent(new StorageEvent('storage',{key:WMCPVault.keyFor('warmth.connect.perms')}));
+    const phone=button('phone'), title=button('baidu').textContent;
+    phone.focus({preventScroll:true});
+    list.scrollTop=32;
+    const y=list.scrollTop;
+    button('baidu').textContent='stale';
+    refresh();
+    button('wechat-moments').addEventListener('pointerdown',refresh,{once:true});
+    const ok=[phone.isConnected,document.activeElement===phone,list.scrollTop===y,button('baidu').textContent===title];
+    list.scrollTop=0;
+    return ok;
+  });
+  assert.deepEqual(kept,[true,true,true,true]);
   if (process.env.MOBILE_SCREENSHOT) await page.screenshot({path:process.env.MOBILE_SCREENSHOT});
   await open('wechat-moments');
   assert(await $('#cn-copy').isDisabled());
@@ -159,6 +177,31 @@ try {
   await page.evaluate(()=>localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify({user:{id:'userB'}})));
   await page.reload();
   assert.equal(await page.evaluate(()=>WMCP.servers().length),0);
+  // Exercise both the identity partition and the extra account prefix on
+  // upgraded devices where the vault already had a different first owner.
+  await page.evaluate(()=>localStorage.setItem('warmth.local.mcp-first-owner','userA'));
+  await page.reload();
+  assert.deepEqual(await page.evaluate(()=>{
+    WarmthConnect.go('mobile');
+    const key='warmth.connect.perms', own=WMCPVault.keyFor(key);
+    // Read the physical key as a second same-origin document would see it.
+    // A native storage event includes any account and identity prefixes.
+    localStorage.setItem(own,'{}');
+    const peer=document.createElement('iframe');
+    peer.hidden=true;
+    document.body.append(peer);
+    const physical=Object.keys(peer.contentWindow.localStorage).find(k=>k.endsWith(own));
+    peer.remove();
+    const row=()=>document.querySelector('.cn-readers [data-id="baidu"]');
+    const update=k=>window.dispatchEvent(new StorageEvent('storage',{key:k}));
+    const title=row().textContent;
+    row().textContent='stale';
+    update(key);
+    update(physical.slice(0,-own.length)+key);
+    const ignored=row().textContent==='stale';
+    update(physical);
+    return [own!==key,physical!==own,ignored,row().textContent===title];
+  }),[true,true,true,true]);
   assert.deepEqual(errors,[]);
   console.log('OK mobile dashboard, share/copy, Baidu consent, private bridge, XHS QR, vault and isolation');
 } catch (e) {
