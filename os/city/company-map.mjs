@@ -13,14 +13,17 @@ import {nearest,places} from './tide-panels.mjs';
 import {harborPlan,openSignals,survey} from './harbor-model.mjs';
 import * as harbor from './harbor.mjs';
 import * as team from './relay.mjs';
-import {action as consent,activeSign,meetingAction} from './meet-model.mjs';
+import {action as consent,activeSign,meetingAction,platform} from './meet-model.mjs';
 import {uuid} from '../shared/uuid.mjs';
 import {stationPanel,route,stampFile} from './meet.mjs';
+import {gardenPanel,stationBed} from './garden.mjs';
+import {preparePlant,bed} from './garden-model.mjs';
 
 const $=id=>document.getElementById('city-'+id);
 const shared=new Set(['back','exit','skip','close','mode','pad','step','minus','plus','left','right','north',
   'vista','zone','area','nearest','active','walk','ride','index','rail','jobs','job','crew','harbor','return','wave','spot','line','help','time']);
 const code={
+  LINK_GARDEN_GROWN:'你已在本站種過花。',
   LINK_GLASS_ACCESS:'目前沒有街區權限。',
   LINK_GLASS_HOST:'請由群主開啟街區。',
   LINK_GLASS_STALE:'街區已更新，請重新選窗。',
@@ -132,7 +135,7 @@ export class CompanyMap extends Coast{
       this.view.invalidate();
     }
     if(this.form?.action==='index')this.redrawMap?.();
-    else if(this.form&&!ack&&['jobs','job','crew','sort','spot','time','help','stations','check-sign'].includes(this.form.action)){
+    else if(this.form&&!ack&&['jobs','job','crew','sort','spot','time','help','stations','check-sign','garden','check-plant'].includes(this.form.action)){
       // Update only a live panel. Keep the player's answer, keyboard focus
       // and scroll position. An expired turn cannot select a replacement.
       const el=document.activeElement,was=el?.dataset?.city,k=el?.dataset?.key;
@@ -163,12 +166,13 @@ export class CompanyMap extends Coast{
       case 'job':return team.offer(d,this.now,jobs[f.id],this.paths.distance);
       case 'sort':return team.arrange(d,this.now,f);
       case 'stations':case 'check-sign':case 'file-stamps':return stationPanel(d,this.now,f);
+      case 'garden':case 'check-plant':return gardenPanel(d,f,this.net.seat.name);
       case 'crew':return team.crew(d,this.now);
       case 'wave':return team.greetings();
       case 'help':case 'time':return team.info(d,this.net.seat.name);
       case 'spot':{
         const m=super.model();
-        return {...m,body:[m.body,frameAt(d.gallery,f.id)]};
+        return {...m,body:[m.body,frameAt(d.gallery,f.id),stationBed(d,f.id)]};
       }
       case 'index':case 'rail':case 'line':return super.model();
       default:throw Error('unsupported');
@@ -184,7 +188,7 @@ export class CompanyMap extends Coast{
     if(this.atlas)op={walk:'hike',ride:'sail'}[op]||op;
     const sea=['hike','sail','land','light','repair','unlight'].includes(op);
     if(op!=='wave'){
-      if(this.atlas?!sea:!meetingAction(op)&&!['walk','ride','signal','stop','deliver','embark'].includes(op))return false;
+      if(this.atlas?!sea:!meetingAction(op)&&!['walk','ride','signal','stop','deliver','embark','plant'].includes(op))return false;
       if(sea||op==='embark')payload={...payload,map:harborPlan};
     }
     if(['walk','ride','embark','land','hike','sail'].includes(op)){
@@ -200,6 +204,10 @@ export class CompanyMap extends Coast{
       this.dismiss();
       if(['signal','deliver','light','repair'].includes(op))this.open('job',payload.job);
       if(meetingAction(op))this.open('stations');
+      if(op==='plant'){
+        this.open('garden');
+        this.message(t(bed(this.world,payload.area)[4]===payload.species?'花已種在月臺。':'花圃已更新，請重新選擇。'));
+      }
       if(op==='meet')this.message(t('會合成功，已集到本站的站章。'));
       if(op==='wave')this.message(t('已送出招呼。'));
       return true;
@@ -249,6 +257,21 @@ export class CompanyMap extends Coast{
     if(this.view.motion)this.view.finish();
     const f=this.form;
     switch(action){
+      case 'garden':
+        if(!this.atlas&&this.world.garden)return this.open('garden');
+        return;
+      case 'pick-flower':{
+        if(this.atlas||f?.action!=='garden'||!/^[012]$/.test(value))return;
+        const at=platform(team.self(this.world));
+        if(!preparePlant(this.world,at,+value))return this.show(true);
+        return this.open('check-plant',at,{seed:+value});
+      }
+      case 'plant':{
+        if(this.atlas||f?.action!=='check-plant'||String(f.seed)!==value)return;
+        const data=preparePlant(this.world,f.id,f.seed);
+        if(!data)return this.show(true);
+        return this.commit('plant',data);
+      }
       case 'stations':
         if(!this.atlas&&this.world.meet)return this.open('stations');
         return;

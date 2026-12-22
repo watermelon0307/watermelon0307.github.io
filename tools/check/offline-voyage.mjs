@@ -11,7 +11,7 @@ const streetFiles=[...['street','miniature','districts','commuter'].map(n=>'os/c
 const tideFiles=['islands','tide-grid','tide-work','tide-engine','tide-journal','tide-art','tide-panels'].map(n=>'os/city/'+n+'.mjs');
 const tideView='os/city/tide-street.mjs';
 const companyFiles=[...['company','company-map','relay','outing','plan'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
-const meetings=['os/city/meet.mjs','os/city/meet-model.mjs'];
+const meetings=['os/city/meet.mjs','os/city/meet-model.mjs','os/city/garden.mjs','os/city/garden-model.mjs'];
 const harbor=['os/city/harbor.mjs','os/city/harbor-model.mjs'];
 const panes=['os/city/glass.mjs','os/city/glass-grid.mjs'];
 let visited=false,used3d=false,team=false;
