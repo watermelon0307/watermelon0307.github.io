@@ -1,0 +1,70 @@
+// An existing role with a visible schedule, a second locked phone and a
+// real SW upgrade. Never grants a phone permission during the update.
+import assert from 'node:assert/strict'
+
+async function home(page){
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'))
+  await page.evaluate(()=>{if(WarmthOS.depth)WarmthOS.home()})
+  await page.waitForFunction(()=>!WarmthOS.depth && !document.querySelector('.wos-moving,.wos-slash') &&
+    document.querySelector('.wos-win.top.ready[data-page="Home"]'))
+}
+async function open(page){
+  await home(page)
+  await page.evaluate(()=>WarmthOS.nav('TaPhone.html?c=offline_clock',{}))
+  const phone=page.frameLocator('.wos-win.top.ready iframe[src*="TaPhone.html"]').last()
+  await phone.locator('[data-a=app][data-id=calendar]').first().click()
+  await phone.locator('.tp-csch').getByText('圖書館借書',{exact:true}).waitFor()
+  return phone
+}
+
+export async function prepare(page){
+  await page.evaluate(async()=>{
+    const {db}=YWVecMemApp, now=Date.now()
+    db.tx(()=>{
+      db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+        'offline_clock','日和',JSON.stringify({privacyLock:{phone:false,diary:true},timezone:'Asia/Kathmandu',
+          proactiveOff:true,growth:{enabled:false}}),now,now)
+      for(const i of [-1,0,1]){
+        const day=new Date(now+345*60000+i*86400000).toISOString().slice(0,10)
+        db.run("INSERT INTO daily(date,kind,ref,data) VALUES(?, 'schedule', 'offline_clock', ?)",day,JSON.stringify([
+          {time:'03:30',source:'weekly',activity:'圖書館借書',inner:'PRIVATE_THOUGHT'},
+          {time:'09:45',source:'weekly',activity:'課堂討論',inner:'PRIVATE_THOUGHT'}
+        ]))
+      }
+    })
+    await __yuwenLocal.flush()
+  })
+  await open(page)
+  await home(page)
+}
+
+export async function verify(page,updated){
+  assert.equal(await page.evaluate(()=>navigator.onLine),false)
+  const phone=await open(page)
+  const body=phone.locator('#tpbody')
+  assert.doesNotMatch(await body.innerText(),/PRIVATE_THOUGHT/)
+  if(updated){
+    const toggle=phone.getByRole('switch',{name:'兩地時間'})
+    assert.equal(await toggle.getAttribute('aria-checked'),'false')
+    await toggle.click()
+    const readings=phone.locator('.tp-csch .tp-twin')
+    await readings.first().waitFor()
+    assert.equal(await toggle.getAttribute('aria-checked'),'true')
+    const day=await phone.locator('.tp-cday.on').getAttribute('data-d')
+    const previous=new Date(Date.parse(day+'T00:00Z')-86400000).toISOString().slice(0,10)
+    const lines=await readings.allInnerTexts()
+    assert.deepEqual(lines.map(t=>t.replace(/\s+/g,' ')),[previous+' 21:45',day+' 04:00'].map(t=>
+      'TA UTC+5:45 · 你 UTC+0 你的裝置 '+t.replaceAll('-','/')))
+    const locked=await body.evaluate(()=>WOS.api('/api/characters/offline_char/phone/calendar?clock=role'))
+    assert.equal(locked.locked,true)
+    assert.equal(locked.items,undefined)
+    // Minimising WARMTH OS may legitimately resume the same calendar.
+    // Return to this role's phone desktop to close the app.
+    await phone.getByRole('button',{name:'回到桌面',exact:true}).last().click()
+    await phone.locator('[data-a=app][data-id=calendar]').first().click()
+    await phone.locator('.tp-csch').getByText('圖書館借書',{exact:true}).waitFor()
+    assert.equal(await toggle.getAttribute('aria-checked'),'false')
+    assert.equal(await readings.count(),0)
+  }
+  await home(page)
+}

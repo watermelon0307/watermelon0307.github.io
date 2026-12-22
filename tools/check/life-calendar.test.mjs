@@ -283,6 +283,12 @@ try {
   section('時區：TA 在別的時區、夏令時間');
   {
     process.env.TZ = 'America/New_York';
+    eq(new Date(F.ywLifeCalWall('2027-03-14','02:30','Asia/Taipei')).toISOString(),'2027-03-13T18:30:00.000Z','裝置跳過 02:30 不表示台北也跳過');
+    eq(F.ywLifeCalWall('2027-03-14','02:30','America/New_York'),null,'紐約不存在的 02:30 不冒充 03:30');
+    eq(F.ywLifeCalWall('2027-03-14','02:30',null),null,'當地沒有時區偏好也略過缺口');
+    eq(F.ywLifeCalWall('2027-11-07','01:30','America/New_York'),Date.parse('2027-11-07T05:30Z'),'重複時刻以較早一次為準');
+    eq(F.ywLifeCalWall('2027-04-04','01:45','Australia/Lord_Howe'),Date.parse('2027-04-03T14:45Z'),'半小時的重複時段也先取較早一次');
+    eq(F.ywLifeCalWall('2027-10-03','02:15','Australia/Lord_Howe'),null,'半小時的缺口不硬移一小時');
     const a = F.ywLifeCalWall('2026-03-08', '03:30', 'Asia/Tokyo'), b = F.ywLifeCalWall('2026-11-01', '15:00', 'Asia/Tokyo');
     eq([new Date(a).toISOString(), new Date(b).toISOString()], ['2026-03-07T18:30:00.000Z', '2026-11-01T06:00:00.000Z'], '裝置在紐約（夏令時間交界那天）：東京的時間換成真的時間點都對');
     process.env.TZ = 'Asia/Shanghai';

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在角色生命檔案核對取樣和每日平均，了解隱藏、復原生活經歷對軌跡與平均值的影響。">
+<title>餘溫｜心情取樣與經歷更正</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#385992}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#edf1f9;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#life">活動</a><a href="#samples">取樣</a><a href="#days">平均</a><a href="#confirm">拿掉</a><a href="#hidden">核對</a><a href="#restore">復原</a>
+</div></nav>
+<main>
+<section id="life">
+<header><span>餘溫　生命檔案</span><span>01 / 06</span></header>
+<h1>查看角色的模擬狀態</h1>
+<p>打開「生命檔案」，選擇一位已有生活紀錄的角色。展開「模擬活動」，往下找到近 24 小時心情。</p>
+<figure><img src="warmth-mood-log/life.png" width="390" height="844" alt="測試角色當下的心情、精力、專注力、社交意願、生活滿足感與壓力，曲線旁顯示最近取樣值。"></figure>
+<p class="note">這些數字來自角色模擬。功能關閉、暫停、權限不足或還沒有紀錄時，能看的內容會不同。</p>
+<footer><span>心情取樣與經歷更正 · 手機操作圖</span><a href="#samples">展開取樣</a></footer>
+</section>
+<section id="samples">
+<header><span>餘溫　生命檔案</span><span>02 / 06</span></header>
+<h2>每個點是什麼時候記下的</h2>
+<p>按「查看取樣紀錄」。最上面是最新一筆。先看你的裝置時間，再看下方有沒有「TA 當時」的對照。</p>
+<figure><img src="warmth-mood-log/samples.png" width="390" height="844" alt="19 筆取樣由新到舊排列。裝置時間 06:00 的那筆心情為 65%，角色當時是 19:00。"></figure>
+<p class="note">同一筆取樣用兩種時間表示。缺少時差的紀錄只列裝置時間。曲線留白的地方不會自動補點。</p>
+<footer><span>心情取樣與經歷更正 · 手機操作圖</span><a href="#days">看每日平均</a></footer>
+</section>
+<section id="days">
+<header><span>餘溫　生命檔案</span><span>03 / 06</span></header>
+<h2>一天有幾筆取樣</h2>
+<p>打開「近 7 天的生活紀錄」。這裡按角色日期列出活動時間、當天的平均心情與取樣筆數。</p>
+<figure><img src="warmth-mood-log/days.png" width="390" height="844" alt="12 月 17 日平均心情為 75%，來自 2 筆日統計取樣。16 日也有紀錄，上方顯示兩日平均。"></figure>
+<p class="note">日統計只計入該日活動中已記下的樣本，與即時取樣清單分開。至少有兩天可用，才列近期心境平均。</p>
+<footer><span>心情取樣與經歷更正 · 手機操作圖</span><a href="#confirm">更正經歷</a></footer>
+</section>
+<section id="confirm">
+<header><span>餘溫　生命檔案</span><span>04 / 06</span></header>
+<h2>發現一筆經歷不對</h2>
+<p>切到「經歷」，點那一筆的「查看來源 → 這段不對」。確認影響後，再決定要不要按「拿掉這筆」。</p>
+<figure><img src="warmth-mood-log/confirm.png" width="390" height="844" alt="送出前顯示可留白的更正欄位，並說明相關日期的回顧、軌跡和平均值會變動。"></figure>
+<p class="note">只想拿掉經歷，可以留白。填入更正內容會另存一筆記憶，即使復原經歷也會保留。</p>
+<footer><span>心情取樣與經歷更正 · 手機操作圖</span><a href="#hidden">核對結果</a></footer>
+</section>
+<section id="hidden">
+<header><span>餘溫　生命檔案</span><span>05 / 06</span></header>
+<h2>原先的兩日平均去哪了</h2>
+<p>相關日期的回顧、軌跡和心情取樣已收起。現在只剩 12 月 16 日有資料，所以不再列出兩日平均。</p>
+<figure><img src="warmth-mood-log/hidden.png" width="390" height="844" alt="生命檔案提示有經歷已拿掉。12 月 16 日可以繼續回看，當前的模擬數值仍會更新。"></figure>
+<p class="note">一筆生活經歷可能涵蓋好幾個時段。系統不猜這筆經歷對平均值的影響，會略過受影響日期。</p>
+<footer><span>心情取樣與經歷更正 · 手機操作圖</span><a href="#restore">找回經歷</a></footer>
+</section>
+<section id="restore">
+<header><span>餘溫　生命檔案</span><span>06 / 06</span></header>
+<h2>拿錯時可以復原</h2>
+<p>在「經歷」點「看拿掉的經歷」。確認名稱、日期，再按那一筆的「復原」，即可放回原來的位置。</p>
+<figure><img src="warmth-mood-log/restore.png" width="390" height="844" alt="拿掉的經歷列出 12 月 17 日的吃飯紀錄，下方可以按復原。"></figure>
+<p class="note">同一天拿掉多筆時，需全部復原才會再列入該日統計。只會顯示仍在保存期限內的取樣和回顧。</p>
+<footer><span>心情取樣與經歷更正 · 手機操作圖</span><a href="../index.html">回餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
