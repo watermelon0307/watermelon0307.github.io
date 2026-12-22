@@ -35877,7 +35877,7 @@ async function ZSA(e, A, t) {
   if (t.type === "mcp_tool") {
     // 萬物互聯（os/mcp-agent.js）：TA 在聊天裡用了 MCP 工具（含內建的「餘溫記憶」）。聊天裡留一則系統小字（結果、錯誤、被擋下、你沒答應），
     // 結果摘要當導演提示交給 TA 接著回（不存成訊息、不當成使用者說的話）；只有小字沒有 text 時，TA 不會被叫起來
-    const mC = i.type === "direct" ? zA(e.db, i.members[0]) : null, mS = String(t.system ?? "").replace(/\s+/g, " ").trim().slice(0, 200), mT = String(t.text ?? "").trim().slice(0, 4e3);
+    const mC = i.type === "direct" ? zA(e.db, i.members[0]) : null, mS = String(t.system ?? "").replace(/\s+/g, " ").trim().slice(0, 200), mT = String(t.text ?? "").trim().slice(0, 9e3);
     // 工具結果裡有抖音影片（os/douyin-together.js）：多存一張 TA 傳的「抖音」卡（聊天畫面由 os/chat-plus.js 畫，點開是一起刷的播放器）。只留認得的欄位
     const mQ = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n), mN = (v, mx) => Math.max(0, Math.min(mx, Math.round(+v) || 0)), mU = (v) => typeof v == "string" && /^https:\/\/[^\s"'<>\\]+$/.test(v) && v.length <= 1200 ? v : "";
     const mK = t.card && t.card.type === "dyfeed" && Array.isArray(t.card.items) ? t.card.items.map((x) => x && typeof x == "object" ? x : {}).filter((x) => /^\d{6,24}$/.test(String(x.id ?? ""))).slice(0, 24).map((x) => ({ id: String(x.id), d: mQ(x.d, 124), a: mQ(x.a, 26), l: mN(x.l, 1e12), c: mN(x.c, 1e12), t: mN(x.t, 86400), cv: mU(x.cv), w: mN(x.w, 1e5), h: mN(x.h, 1e5), img: x.img ? 1 : 0 })) : [];
@@ -36559,6 +36559,7 @@ function CMA(e, A) {
     for (const i of ["memories", "unresolved", "rules", "plans", "char_state", "relationship", "inner_state"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     for (const i of ["stickers_ai", "ai_photos", "letters", "letter_dispatch", "footprints", "character_fact_archive", "character_facts", "character_fact_suggestions"]) e.db.run(`DELETE FROM ${i} WHERE character_id = ?`, A);
     ywTpForget(e,A);
+    e.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='os_shares'") && e.db.run("DELETE FROM os_shares WHERE actor = ?", A);   // 分享給 TA 的項目
     ywForgetRoleSettings(e.db,A);
     e.db.setSetting(ywDreamRoleKey(A),Ze("dream_role_"));
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A),
@@ -44899,9 +44900,10 @@ function ywUpSweep(e) {
     try {
       // 正在還原備份、存檔沒有讀完、換了身分時不清：手上的資料庫對不上檔案，會把還要用的刪掉
       if (gF || ywRestoreTransaction || !ywLoadOk || !ywBurstCurrent(e)) return;
-      const dir = Xs.join(e.cfg.dataDir, "uploads"), names = (Dn.existsSync(dir) ? Dn.readdirSync(dir) : []).map(String).filter((n) => /^(fd|va)_/.test(n));
+      const dir = Xs.join(e.cfg.dataDir, "uploads"), names = (Dn.existsSync(dir) ? Dn.readdirSync(dir) : []).map(String).filter((n) => /^(fd|va|wf)_/.test(n));
       if (!names.length) return;
-      const used = new Set();
+      if (names.some((n) => n.startsWith("wf_")) && !globalThis.YWFiles?.assets) return;   // 工作區還沒載好就不清
+      const used = new Set([...globalThis.YWFiles?.assets?.(e.db) || []].map((u) => u.slice(9)));   // 工作區檔案的原檔（含舊版與回收筒）
       for (const row of e.db.all("SELECT meta FROM messages WHERE deleted_at IS NULL AND (instr(meta,'/uploads/fd_')>0 OR instr(meta,'/uploads/va_')>0)"))
         for (const m of String(row.meta).matchAll(/\/uploads\/((?:fd|va)_[a-z0-9_]+\.[a-z0-9]+)/gi)) used.add(m[1]);
       for (const n of names) if (!used.has(n) && !ywUpFresh.has(`/uploads/${n}`)) Dn.unlinkSync(Xs.join(dir, n));
@@ -51587,7 +51589,8 @@ function ywVirtualFiles(e,h) {
     changed:(row,op)=>{
       if (!h.current())return;
       const hidden=op==='trash'||op==='purge';
-      if (!hidden)ywCorePost(e,row.kind==='stage'?'stage.saved':row.kind==='table'&&op==='create'?'table.saved':'file.change',row.id+':'+row.rev);
+      if (op==='purge')ywUpSweep(e);   // 永久刪除的檔案：原檔（wf_）沒有別的版本在用就一起清
+      if (!hidden&&op!=='share')ywCorePost(e,row.kind==='stage'?'stage.saved':row.kind==='table'&&op==='create'?'table.saved':'file.change',row.id+':'+row.rev);
       e.bus.publish({type:'refresh',scope:hidden?'core:privacy':'files:change',
         ...(op==='knowledge'?{project:row.id,revision:row.rev}:{})});
     }
@@ -52217,6 +52220,55 @@ function ywCoreApp(e) {
   })));
   api.get('/api/core/files/:id',run((c,h)=>ywVirtualFiles(A,h).read(c.req.param('id'),Number(c.req.query('at')||0))));
   api.post('/api/core/files',run((c,h,b)=>ywVirtualFiles(A,h).write(b)));
+  // 工作區：把資料夾分享給一位角色（yw-files.js 的 os_shares，預設全關）
+  const wsRole=id=>{
+    const role=typeof id==='string'&&zA(A.db,id);
+    if(!role||role.kind==='npc'||role.data.sandbox||ywBlkOn(A,role))throw Object.assign(new Error('role_permission'),{status:409});
+    return role.id;
+  };
+  api.get('/api/core/files/:id/sharing',run((c,h)=>ywVirtualFiles(A,h).sharing(c.req.param('id'))));
+  api.post('/api/core/files/:id/sharing',run((c,h,b)=>ywVirtualFiles(A,h).share({id:c.req.param('id'),
+    actor:b.mode?wsRole(b.actor):b.actor,mode:b.mode})));
+  // TA 那一側（os/ws-tools.js）：路徑從分享的資料夾算起，範圍外的一律當作不存在
+  api.get('/api/core/workspace/:actor',run((c,h)=>ywVirtualFiles(A,h).agentList(wsRole(c.req.param('actor')),c.req.query('path')||'')));
+  api.get('/api/core/workspace/:actor/item',run((c,h)=>ywVirtualFiles(A,h).agentRead(wsRole(c.req.param('actor')),c.req.query('path')||'')));
+  api.get('/api/core/workspace/:actor/place',run((c,h)=>ywVirtualFiles(A,h).agentPlace(wsRole(c.req.param('actor')),c.req.query('path')||'')));
+  api.post('/api/core/workspace/:actor',run((c,h,b)=>ywVirtualFiles(A,h).agentWrite(wsRole(c.req.param('actor')),b)));
+  // 二進位檔（Word、Excel、PDF、圖片）：原檔放 uploads（跟著存檔與備份走），資料列只存收據。列寫不進去就把原檔拿掉
+  api.post('/api/core/files/asset',async c=>{
+    const fail=(m,s=400)=>Object.assign(new Error(m),{status:s});
+    let url='',kept=false;
+    try {
+      const lease=ywMediaLease(c.req.raw.signal),form=await c.req.parseBody(),file=form.file;
+      let meta;
+      try{meta=JSON.parse(form.meta);}catch{throw fail('invalid_request');}
+      if(!(file instanceof File)||!file.size||!meta||typeof meta!=='object')throw fail('invalid_request');
+      if(file.size>globalThis.YWFiles.assetLimit)throw fail('too_large');
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      lease.check();
+      const h=ywCoreHandle(A),files=h&&ywVirtualFiles(A,h);
+      if(!files)throw fail('unavailable',503);
+      const actor=meta.actor?wsRole(meta.actor):'';
+      const ext=/\.([a-z0-9]{1,8})$/i.exec(String(meta.title||meta.path||''))?.[1].toLowerCase()||'bin';
+      const name=`${Ze('wf_')}.${ext}`;
+      url=`/uploads/${name}`;
+      ywUpFresh.add(url);
+      await ywCommitMedia(Xs.join(A.cfg.dataDir,'uploads',name),bytes,lease);
+      if(!h.current())throw fail('profile_changed',409);
+      const asset={url,bytes:bytes.length,ext,mime:file.type,...(typeof meta.src==='string'?{src:meta.src}:{})};
+      const row=actor?files.agentAsset(actor,{...meta,asset}):files.commitFile({...meta,asset});
+      kept=true;
+      return c.json({id:row.id,title:row.title,rev:row.rev,...(row.path?{path:row.path}:{}),url,bytes:bytes.length,ext});
+    } catch(err) {
+      const status=[400,404,409,507].includes(err?.status)?err.status:503;
+      return c.json({error:err?.getResponse||status===503?(status===507?'out_of_space':status===409?'profile_changed':'unavailable'):err.message},status);
+    } finally {
+      if(url){
+        ywUpFresh.delete(url);
+        if(!kept)try{Dn.unlinkSync(Xs.join(A.cfg.dataDir,'uploads',url.slice(9)));}catch{}
+      }
+    }
+  });
   // Only a user-selected excerpt of an already saved, visible *fictional*
   // entry may enter a character's primary memory. No script/event subscriber.
   api.post('/api/core/files/:id/remember',run((c,h,b)=>{
@@ -57266,7 +57318,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/export", (c) => {
     const E = {};
     for (const d of ["characters", "relations", "conversations", "messages", "turns", "memories", "rules", "unresolved", "plans", "posts", "comments", "journal", "stickers", "period_logs", "trackers", "wallet_tx", "collection", "relationship", "char_state", "inner_state", "footprints", "user_facts", "lore", "stickers_ai", "ai_photos", "letters", "quotes", "npc_state"]) E[d] = A.db.all(`SELECT * FROM ${d}`);   // footprints：TA 的足跡（生命檔案的「經歷」，2026-12-17 起一起匯出）
-    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d==="os_documents" || d==="os_revisions" || d==="os_stage" || d==="world_journals") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
+    for (const d of A.db.all("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map((f) => f.name)) (d.startsWith("neon_") || d.startsWith("social_") || d.startsWith("couple_") || d.startsWith("an_") || d.startsWith("angel_") || d==="os_documents" || d==="os_revisions" || d==="os_stage" || d==="os_shares" || d==="os_edits" || d==="world_journals") && (E[d] = A.db.all(`SELECT * FROM "${d.replace(/"/g, '""')}"`));
     E.sticker_cats = A.db.all("SELECT * FROM sticker_cats");
     Object.assign(E, ywDreamDB(A).exportRows());   // 夢境（dl_lines、dl_msgs）：不符合上面的前綴，要自己帶；還沒搬進資料庫的夢在 localStorage，用夢境的「匯出 JSON」
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
