@@ -1,4 +1,6 @@
 from pathlib import Path
+import base64
+import subprocess
 import plistlib
 import tempfile
 import unittest
@@ -9,6 +11,9 @@ import ios_simulator as smoke
 RUNTIME = 'com.apple.CoreSimulator.SimRuntime.iOS-27-0'
 MODEL = 'com.apple.CoreSimulator.SimDeviceType.'
 ID = '7BB254A9-F50B-4DC3-8075-22E7D29A03A1'
+
+
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
 
 
 def device(name):
@@ -78,13 +83,47 @@ class SimulatorChecks(unittest.TestCase):
             if cmd == 'launch':
                 return smoke.APP_ID + ': 123'
             if cmd == 'io':
-                args[-1].write_bytes(b'\x89PNG\r\n\x1a\n')
+                args[-1].write_bytes(PNG)
         with tempfile.TemporaryDirectory() as tmp, patch.object(smoke, 'simctl', side_effect=run), \
                 patch.object(smoke, 'verify_installed'), patch.object(smoke, 'wait_ready', return_value=False) as ready:
             with self.assertRaisesRegex(RuntimeError, '未進入可操作'):
                 smoke.exercise('iPhone', RUNTIME, MODEL+'iPhone-17', Path('Fixture.app'), Path(tmp))
             ready.assert_called_once_with(Path('fixture'), '123')
             self.assertTrue((Path(tmp)/'iPhone-first.png').is_file())
+
+    def test_slow_capture_requires_complete_fresh_png(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            screen = Path(tmp) / 'iPhone-first.png'
+            def slow(*args, **options):
+                screen.write_bytes(PNG)
+                raise subprocess.TimeoutExpired('simctl', 300)
+            with patch.object(smoke, 'simctl', side_effect=slow) as run:
+                smoke.screenshot(ID, screen)
+                with self.assertRaisesRegex(RuntimeError, '已使用'):
+                    smoke.screenshot(ID, screen)
+                self.assertEqual(run.call_count, 1)
+            self.assertTrue(smoke.complete_png(screen))
+            for data in [PNG[:-1], PNG[:10], PNG + b'x', PNG[:45] + bytes([PNG[45] ^ 1]) + PNG[46:]]:
+                screen.write_bytes(data)
+                self.assertFalse(smoke.complete_png(screen))
+            screen.unlink()
+            with patch.object(smoke, 'simctl', side_effect=subprocess.TimeoutExpired('simctl', 300)), \
+                    self.assertRaises(subprocess.TimeoutExpired):
+                smoke.screenshot(ID, screen)
+            with patch.object(smoke, 'simctl', return_value=''), self.assertRaisesRegex(ValueError, '截圖無效'):
+                smoke.screenshot(ID, screen)
+
+    def test_both_devices_checked_after_failure(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            devices = {'iPhone': (RUNTIME, MODEL+'iPhone-17'), 'iPad': (RUNTIME, MODEL+'iPad')}
+            with patch.object(smoke, 'verify_installed'), patch.object(smoke, 'simctl', return_value='{"devices":{}}'), \
+                    patch.object(smoke.subprocess, 'check_output', return_value='27.0'), \
+                    patch.object(smoke, 'choose_devices', return_value=devices), \
+                    patch.object(smoke.sys, 'argv', ['smoke', 'app', tmp+'/shots']), \
+                    patch.object(smoke, 'exercise', side_effect=[RuntimeError('no controls'), None]) as run, \
+                    self.assertRaisesRegex(RuntimeError, 'iPhone: no controls'):
+                smoke.main()
+            self.assertEqual([call.args[0] for call in run.call_args_list], ['iPhone', 'iPad'])
 
     def test_wrong_platform_or_build(self):
         with tempfile.TemporaryDirectory() as tmp:

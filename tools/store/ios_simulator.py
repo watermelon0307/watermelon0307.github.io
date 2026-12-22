@@ -4,6 +4,7 @@ Uses an empty simulator for each device. Only the app's signed-out screen is
 captured. No developer team, App Store Connect credentials or login required.
 """
 import argparse
+import binascii
 import json
 from pathlib import Path
 import platform
@@ -59,7 +60,7 @@ def choose_devices(available, sdk):
     return {family: choices[family][1:] for family in FAMILIES}
 
 
-def simctl(*args, timeout=120, check=True):
+def simctl(*args, timeout=240 if INTEL else 120, check=True):
     result = subprocess.run(['xcrun', 'simctl', *map(str, args)], check=check,
                             stdout=subprocess.PIPE, text=True, timeout=timeout)
     return result.stdout.strip()
@@ -98,6 +99,47 @@ def wait_ready(data, pid, timeout=300 if INTEL else 120):
     return False
 
 
+def complete_png(path):
+    """Verify every chunk, including the final IEND, before accepting a capture."""
+    if not path.is_file():
+        return False
+    png = path.read_bytes()
+    if not png.startswith(b'\x89PNG\r\n\x1a\n'):
+        return False
+    pos, pixels = 8, False
+    while pos + 12 <= len(png):
+        size = int.from_bytes(png[pos:pos + 4], 'big')
+        kind = png[pos + 4:pos + 8]
+        end = pos + 8 + size
+        if end + 4 > len(png) or binascii.crc32(png[pos + 4:end]) != int.from_bytes(png[end:end + 4], 'big'):
+            return False
+        if pos == 8 and (kind != b'IHDR' or size != 13):
+            return False
+        if kind == b'IDAT' and size:
+            pixels = True
+        if kind == b'IEND':
+            return pixels and not size and end + 4 == len(png)
+        pos = end + 4
+    return False
+
+
+def screenshot(udid, screen):
+    # On a busy Intel Mac, simctl can take minutes to exit after writing
+    # the image. A complete new file is useful even if the process times
+    # out. The app must separately pass the control and liveness checks.
+    if screen.exists():
+        raise RuntimeError('截圖路徑已使用')
+    try:
+        simctl('io', udid, 'screenshot', '--type=png', screen, timeout=300 if INTEL else 120)
+    except subprocess.TimeoutExpired:
+        if not complete_png(screen):
+            raise
+        print(f'simctl timed out after writing {screen.name}', flush=True)
+        return
+    if not complete_png(screen):
+        raise ValueError('模擬器截圖無效')
+
+
 def exercise(family, runtime, identifier, app, output):
     print('Testing', family, runtime, identifier, flush=True)
     # Never use, erase, or shut down any of the developer's existing devices.
@@ -123,10 +165,8 @@ def exercise(family, runtime, identifier, app, output):
             if ready:
                 time.sleep(2)  # let the entrance transition finish
             screen = output / f'{family}-{attempt}.png'
-            simctl('io', udid, 'screenshot', '--type=png', screen)
-            with screen.open('rb') as raw:
-                if raw.read(8) != b'\x89PNG\r\n\x1a\n':
-                    raise ValueError('模擬器截圖無效')
+            screenshot(udid, screen)
+            print(f'{screen.name} captured at {time.monotonic() - begin:.0f}s', flush=True)
             # Returns an error if the app has already crashed or exited.
             simctl('terminate', udid, APP_ID)
             if not ready:
@@ -148,8 +188,17 @@ def main():
     sdk = subprocess.check_output(['xcrun', '--sdk', 'iphonesimulator', '--show-sdk-version'], text=True)
     devices = choose_devices(json.loads(simctl('list', 'devices', 'available', '-j'))['devices'], sdk)
     args.output.mkdir(parents=True, exist_ok=False)
+    failures = []
     for family, (runtime, identifier) in devices.items():
-        exercise(family, runtime, identifier, args.app.resolve(), args.output.resolve())
+        try:
+            exercise(family, runtime, identifier, args.app.resolve(), args.output.resolve())
+        except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
+            # One family's failure must not prevent testing the other.
+            failures.append(f'{family}: {error}')
+            print(failures[-1], flush=True)
+    if failures:
+        raise RuntimeError(' / '.join(failures))
+
 
 
 if __name__ == '__main__':
