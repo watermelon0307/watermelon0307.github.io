@@ -66286,16 +66286,28 @@ function ywMergeAccess() {
     if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
     return readOnly(await earlier(),remote=>compareMessages(host,remote,rev,eligible));
   }
+  async function fromMemories(head,earlier,rev) {
+    const {memoryScope,compareMemories}=await import('./yw-cloud-memory.mjs');
+    if(!ywPM()?.secrets)throw Object.assign(new Error('update required'),{code:'SAVE_OLD'});
+    const host=copyHost();
+    host.memoryMeta=cid=>globalThis.localStorage.getItem('warmth.mem.meta.'+cid);
+    const latestSettings=await head(true);
+    const eligible=readOnly(await head(false),remote=>memoryScope(host,remote,latestSettings));
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    const settings=await earlier(true);
+    return readOnly(await earlier(false),remote=>compareMemories(host,remote,settings,rev,eligible));
+  }
   // Subscribe only while an older version is on screen. No document data
   // leaves the owner and a file put in Trash disappears before the next tap.
-  function watchHistory(changed,messages=false) {
+  function watchHistory(changed,excerpts=false,memories=false) {
     return e.bus.subscribe(event=>{
-      if(messages){
+      if(excerpts){
+        if(memories&&event.type==='memory_change')return changed();
         if(['refresh','message_update','messages_removed','conversation_update','character_update'].includes(event.type))changed();
       }else if(event.type==='refresh' && ['todos','core:privacy','files:change'].includes(event.scope))changed();
     });
   }
-  return {key:db.raw.key,current,open,fromHistory,fromMessages,watchHistory};
+  return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,watchHistory};
 }
 function uKA() {
   window.__yuwenLocal = { mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
