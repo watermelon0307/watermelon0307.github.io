@@ -13,7 +13,7 @@ let names=new Map();
 const active=()=>!state.closed&&state.live&&W.isCurrentProfile();
 const time=at=>new Intl.DateTimeFormat(I.lang(),{dateStyle:'medium',timeStyle:'short'}).format(at);
 const mb=n=>(n/1048576).toLocaleString(I.lang(),{maximumFractionDigits:1})+' MiB';
-const kb=n=>n>=1048576?mb(n):(n/1024).toLocaleString(I.lang(),{maximumFractionDigits:1})+' KiB';
+const kb=n=>n>=1048576?mb(n):n<1024?n+' B':(n/1024).toLocaleString(I.lang(),{maximumFractionDigits:1})+' KiB';
 const extOf=name=>/\.([a-z0-9]{1,8})$/i.exec(name||'')?.[1].toLowerCase()||'';
 const TEXT=/^(txt|md|markdown|csv|tsv|json|html?|css|js|mjs|xml|ya?ml|log|srt)$/,BINARY=/^(docx|xlsx|pdf|png|jpe?g|webp|gif)$/;
 const kind=(k,title)=>k==='file'||k==='text'&&TEXT.test(extOf(title))?(extOf(title)||'file').toUpperCase():t(k==='knowledge'?'knowledge':k==='folder'?'folder':k==='table'?'table':k==='stage'?'stage':'text');
@@ -127,7 +127,7 @@ function render() {
   ${d.items.map(item=>h`<article>
     <button type="button" class="document" data-op="${state.trash?'restore':'open'}" data-id="${item.id}">
       ${icon(item)}
-      <span><b>${item.title}</b><small>${kind(item.kind,item.title)} · ${time(item.updated)} ${item.kind!=='folder'&&h` · <span class="n">${kb(item.size)}</span>`}${d.shares?.[item.id]&&h` · <em>${sharedCount(d.shares[item.id])}</em>`}</small></span>
+      <span><b>${item.title}</b><small>${!['folder','text','file'].includes(item.kind)&&h`${kind(item.kind,item.title)} · `}${time(item.updated)}${item.kind!=='folder'&&h` · <span class="n">${kb(item.size)}</span>`}${d.shares?.[item.id]&&h` · <em>${sharedCount(d.shares[item.id])}</em>`}</small></span>
     </button>
     ${state.trash?h`<div class="row">${button('restore',t('restore'),'plain',item.id)}${button('purge',t('purge'),'warn',item.id)}</div>`:
       h`<button type="button" class="more" aria-label="${t('actions')} · ${item.title}" data-op="actions" data-id="${item.id}">•••</button>`}

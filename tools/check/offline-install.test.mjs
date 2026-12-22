@@ -36,7 +36,7 @@ const lessons=['ja','ko','en','zh','fr','de','it','pt','ru','vi','id','th','es']
 const sdkEntries=['os/Developer.html','os/MyApp.html','os/AppLab.html'];
 const sdkAssets=[...sdkEntries,'yw-release.js','os/market-api.js','os/developer/editions.mjs','os/developer/keys.mjs','os/developer/handoff.mjs',
   'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
-  'os/myapps.js','os/myapp.js','os/applab.js','os/applab.css','os/applab-tpl.js',
+  'os/myapps.js','os/myapp.js','os/applab.js','os/lab-run.js','os/lab-run.css','os/applab.css','os/applab-tpl.js',
   ...['app.mjs','player.mjs','strings.mjs','example.mjs','styles.css'].map(name=>'os/developer/'+name)];
 const casebook='os/Casebook.html';
 const caseFiles=[casebook,...['app.mjs','art.mjs','casefiles.mjs','guide.mjs','session.mjs','sheets.mjs',

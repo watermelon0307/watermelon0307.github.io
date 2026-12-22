@@ -35901,7 +35901,7 @@ async function ZSA(e, A, t) {
     };
     if (!mC || (t.expectedCharacter && t.expectedCharacter !== mC.id) || !mS && !mT && !mK.length && !mD) return mRm();
     const mOp = ywOpList(t.ops);
-    mS && Et(e, { conversationId: A, sender: "system", kind: "system", content: mS, ...mOp.length ? { meta: { ops: mOp } } : {} });
+    mS && Et(e, { conversationId: A, sender: "system", kind: "system", content: mS, ...mOp.length ? { meta: { ops: mOp } } : t.mark === "file" ? { meta: { fileNote: true } } : {} });
     mK.length && Et(e, { conversationId: A, sender: mC.id, kind: "action", content: `抖音影片 ${mK.length} 支：${mK.slice(0, 3).map((x) => `《${x.d.slice(0, 24) || "沒有標題"}》`).join("、")}${mK.length > 3 ? "…" : ""}`, meta: { action: { type: "dyfeed", provider: "douyin", tool: mQ(t.card.tool, 40), items: mK } } });
     mD && Et(e, { conversationId: A, sender: mC.id, kind: "action", content: `${mD.act === "edit" ? "改好的檔案" : "做好的檔案"}《${mD.name}》`, meta: { action: mD } });
     if (!mT) return mRm();

@@ -244,15 +244,17 @@
     })});
     parent.postMessage({ywApp:tok,t:'sdk-ready'},'*',[port2]);
   }
-  function srcdoc(html, tok, d, info) {
-    var head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + CSP + '"><meta name="viewport" content="width=device-width,initial-scale=1"><script>' + shim(tok, d) + (info?'('+client.toString()+')('+js(tok)+','+js(info)+');':'') + '<\/script>';
+  function srcdoc(html, tok, d, info, probe) {
+    var head = '<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + CSP + '"><meta name="viewport" content="width=device-width,initial-scale=1"><script>' + shim(tok, d) + (info?'('+client.toString()+')('+js(tok)+','+js(info)+');':'') +
+      // 工坊預覽才有的探針（os/lab-run.js）：壓成一行，錯誤回報的行號才對得上使用者的檔案
+      (!info && typeof probe === 'function' ? '(' + String(probe).replace(/\s*\n\s*/g, ' ').replace(/<\//g, '<\\/') + ')(' + js(tok) + ');' : '') + '<\/script>';
     var h = String(html || '')
       .replace(/<meta[^>]*http-equiv\s*=\s*["']?\s*(content-security-policy|refresh)[^>]*>/gi, '')
       .replace(/<base\b[^>]*>/gi, '');
     var m = h.match(/^\s*<!doctype[^>]*>/i);
     return m ? m[0] + head + h.slice(m[0].length) : '<!DOCTYPE html>' + head + h;
   }
-  // 在 box 裡跑一個 App；opt＝{ id（有就把資料存起來；沒有就只存在記憶體，給預覽用）, data, onError(msg), onReady(title), onBlocked(uri) }
+  // 在 box 裡跑一個 App；opt＝{ id（有就把資料存起來；沒有就只存在記憶體，給預覽用）, data, onError(msg), onReady(title), onBlocked(uri), probe＋onProbe(m)（工坊預覽：在沙盒裡多放一段探針，收它回報的東西；SDK App 不放） }
   // 回傳 { frame, stop(), reload(html) }
   function run(box, html, opt) {
     opt = opt || {};
@@ -267,6 +269,7 @@
         port=e.ports[0]; opt.onChannel(port); return;
       }
       if (opt.sdk && m.t!=='ready' && m.t!=='err' && m.t!=='csp') return;
+      if (m.t === 'probe') { if (opt.probe && opt.onProbe) opt.onProbe(m); return; }
       if (m.t === 'set' && typeof m.k === 'string' && typeof m.v === 'string') { if (m.k.length > 200 || m.v.length > MAX_VAL) { if (opt.onError) opt.onError('有一筆資料太大，沒有存'); return; } store[m.k] = m.v; }
       else if (m.t === 'del' && typeof m.k === 'string') delete store[m.k];
       else if (m.t === 'clear') store = {};
@@ -289,7 +292,7 @@
       fr.setAttribute('title', opt.title || '我的 App');
       fr.className = 'yw-app-frame';
       fr.style.cssText = 'display:block;width:100%;height:100%;border:0;background:#fff';
-      fr.srcdoc = srcdoc(h, tok, store, opt.sdk);
+      fr.srcdoc = srcdoc(h, tok, store, opt.sdk, opt.probe);
       box.appendChild(fr);
     }
     window.addEventListener('message', onMsg);
@@ -297,6 +300,7 @@
     return {
       get frame() { return fr; },
       data: function () { return store; },
+      ask: function (m) { if (fr && !opt.sdk && opt.probe) fr.contentWindow.postMessage(Object.assign({}, m, { ywProbe: tok }), '*'); },
       reload: function (h) { if (h != null) html = h; mount(html); },
       reset: function () { store = {}; if (persist) setData(opt.id, store); mount(html); },
       stop: function () { disconnect(); window.removeEventListener('message', onMsg); if (timer) { clearTimeout(timer); flush(); } if (fr) fr.remove(); fr = null; }

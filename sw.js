@@ -76,11 +76,11 @@ const CASE_BUNDLE=["os/Casebook.html","os/casebook/app.mjs","os/casebook/art.mjs
 const SDK_BUNDLE=["os/Developer.html","yw-release.js","os/market-api.js","os/developer/editions.mjs","os/developer/keys.mjs","os/developer/handoff.mjs",
   "os/developer/app.mjs","os/developer/player.mjs","os/developer/example.mjs",
   "os/developer/strings.mjs","os/developer/styles.css","os/myapps.js","os/MyApp.html","os/myapp.js","os/applab.css","os/skin/MyApp.css",
-  "os/AppLab.html","os/applab.js","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
+  "os/AppLab.html","os/applab.js","os/lab-run.js","os/lab-run.css","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
 const SDK_PLAYER_COPIES = [
   ["os/MyApp.html",2463,"0b3201168a749c0aaa87012c0d03f0194954a360a7e53b87b6ee7acaa6b0453b"],
   ["os/myapp.js",3937,"396ede74cf2e082c4bd26d0a43723dfd655beb3278084d881f4cbfe6ae98f420"],
-  ["os/myapps.js",21245,"692e6c0d28cfab31e1feeb7f245eec133d28a61fefbde6af9bcb4060f4c7ced4"],
+  ["os/myapps.js",21870,"af93a52dbbf572ef1129519ad99906f781544d010b0ec9a7c5c423b06d7e73b7"],
   ["os/applab.css",9006,"ef9143fb02744e0d078fdc228262f61f204c05163d64277e70dd59a684d2aac1"],
   ["os/skin/MyApp.css",293,"0127a76e56713f4a6a6d6e560bd09615666946572b5a0e6502cc8a3e24eb1a2f"],
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
@@ -91,7 +91,7 @@ const SDK_PLAYER_COPIES = [
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",233592,"45645ec99517af6d037b419714df5a13f0af1a69394c66e339dfb29bfed7fc81"],
+  ["os/i18n.js",240987,"f020e5baccb62a50bd3d44ae8ef92b089223f1b5c8b024fe25cd197ac7b8587b"],
   ["yw-idn.js",32861,"666a5a75926aff9d09764bf0239e4974b18c33ab7dceca5b242acb5e0cca3ed3"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],

@@ -274,6 +274,7 @@
         if (m.kind === 'system' && Array.isArray(meta.ops) && meta.ops.length) { out = base({ from: 'sys', xk: 'op', text: text, op: { ok: meta.ops.every(function (x) { return x && x.st === 'done'; }), items: meta.ops.slice(0, 6) } }); break; }
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」
+        if (meta.fileNote) out.icon = 'file';   // 工作區的小字（圖示由 chat-docs.js 換）
         if (meta.payNote) out.icon = meta.icon === 'rp' ? 'rp' : 'tf';
         if (meta.versionNote) out.icon = 'ver';   // 換性格版本、換形態（糖糖開播變超天醬）：「…換成了…」那一句配一顆星星，不是電話
         if (meta.listenSwap) out.icon = 'music';   // 一起聽的時候你換了歌：「你換了《歌名》」（TA 下一次回覆就知道）   // WARMTH PAY 的系統訊息（領紅包、收卡、過期退回）

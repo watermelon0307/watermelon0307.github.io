@@ -199,7 +199,8 @@ try {
     const lab = await import('./lab.mjs').catch((e) => { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e; });
     if (lab) await lab.run({ p, nav, api, get, until, sleep, shot, ok, assert, conv, role, parent, calls, script, PAGE, file, idle, f: await nav('Files.html') });
   }
-  assert.deepEqual(errs, []);
+  // 沙盒裡故意弄壞的那幾個錯誤不算；serviceWorker 那句是 Playwright 自己在沙盒 iframe 裡碰到的
+  assert.deepEqual(errs.filter((e) => !/lacks the 'allow-same-origin' flag|^喝太多 is not defined$|^沒接住$/.test(e)), []);
   console.log('PASS 工作區與文件');
 } catch (e) {
   if (SHOTS) await p.screenshot({ path: join(SHOTS, 'zz-fail.png') }).catch(() => {});

@@ -32,6 +32,7 @@
       try {
         var who = inst.state.who, list = (inst.state.threads && inst.state.threads[who]) || [];
         if (v && Array.isArray(v.msgs)) v.msgs.forEach(function (vm, i) {
+          if (vm && list[i] && list[i].icon === 'file') vm.sysIc = DOC;
           var cd = vm && list[i] && list[i].card;
           if (!cd || cd.kind !== 'docfile') return;
           Object.assign(vm, { xCardCls: 'xf-file xf-k-' + tone(cd.name), xCardIc: DOC, xCardArt: '', xCardT: cd.name || '檔案', xCardS: ext(cd.name).toUpperCase() + (cd.bytes ? ' · ' + size(cd.bytes) : ''),

@@ -142,8 +142,9 @@
       if (!t.trim()) throw new Error('AI 沒有寫出內容，再試一次');
       if (r.truncated && old != null) throw new Error('這次改到一半就停了，為了不弄丟內容沒有套用。可以再寫一次，或把要改的範圍說小一點');
       t = long ? patch(old, t) : unfence(t);
+      if (old != null && /\n$/.test(old) && !/\n$/.test(t)) t += '\n';   // 只差最後一個換行，不算改動
       if (job.ext === 'json') { try { JSON.parse(t); } catch (e) { throw new Error('AI 寫出來的 JSON 格式不對，再試一次'); } }
-      if (old != null && t === old.replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '')) throw new Error('AI 說的內容和原本一樣，沒有要改的地方');
+      if (old != null && t.trim() === old.replace(/\r\n?/g, '\n').trim()) throw new Error('AI 說的內容和原本一樣，沒有要改的地方');
       return { text: t, cut: !!r.truncated };
     });
   }
@@ -352,7 +353,7 @@
     }).catch(function (e) { console.warn('[ws-tools]', e); toast('工作區沒有完成：' + clip((e && e.message) || '請再試一次', 40)); });
     return true;
   }
-  function send(conv, cid, small, text, card) { return call('/api/conversations/' + encodeURIComponent(conv) + '/action', { type: 'mcp_tool', system: small, text: text, expectedCharacter: cid, card: card }); }
+  function send(conv, cid, small, text, card) { return call('/api/conversations/' + encodeURIComponent(conv) + '/action', { type: 'mcp_tool', mark: 'file', system: small, text: text, expectedCharacter: cid, card: card }); }
 
   var started = false;
   function start() {

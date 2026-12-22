@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="AppLab"></script>
 <link rel="stylesheet" href="applab.css">
+<link rel="stylesheet" href="lab-run.css">
 </head>
 <body>
 <!-- APP 工坊（os/AppLab.html）：描述想要的小 App，AI 寫成一個單檔 HTML；在沙盒裡預覽、再描述一次修改、存成「我的 App」、放到主畫面。
@@ -17,8 +18,8 @@
   <header class="al-top">
     <button type="button" class="wk-round" id="al-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
     <div class="al-head"><span class="wk-kicker" data-no-hans>APP LAB</span><h1>APP 工坊</h1></div>
-    <button type="button" class="wk-round" id="al-imp" aria-label="匯入 App 檔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
-    <input type="file" id="al-impf" accept=".json,application/json" hidden>
+    <button type="button" class="wk-round" id="al-imp" aria-label="匯入 App 檔或網頁檔"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></svg></button>
+    <input type="file" id="al-impf" accept=".json,.html,.htm,application/json,text/html" hidden>
   </header>
   <div class="al-tabs"><div class="wk-seg" id="al-tab" data-wk-capsule role="tablist" aria-label="分頁"><button type="button" role="tab" data-v="make">做一個</button><button type="button" role="tab" data-v="mine">我的 App</button></div></div>
 
@@ -30,6 +31,7 @@
       <div class="al-chips" id="al-chips"></div>
       <p class="al-cost" id="al-cost" hidden></p>
       <button type="button" class="wk-btn al-go" id="al-go"><span class="al-spin" aria-hidden="true"></span><span id="al-gol">請 AI 做出來</span></button>
+      <div class="lr-in"><span>已經有網頁檔？</span><button type="button" id="lr-file">打開 .html</button><button type="button" id="lr-paste">貼上程式碼</button></div>
       <p class="al-err" id="al-err" role="alert" hidden></p>
 
       <div class="al-pv" id="al-pv" hidden>
@@ -41,6 +43,12 @@
           <button type="button" class="al-mini" id="al-reload" aria-label="重新開始預覽"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/></svg></button>
         </div>
         <div class="al-stage" id="al-stage"></div>
+        <div class="lr-bar" id="lr-bar">
+          <button type="button" id="lr-log" aria-expanded="false" aria-controls="lr-logs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5 9.5 12 5 16.5M12.5 17H19"/></svg><span>執行記錄</span><b id="lr-n" hidden></b></button>
+          <button type="button" id="lr-shot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M15.5 4H18a2 2 0 0 1 2 2v2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5M8.5 20H6a2 2 0 0 1-2-2v-2.5"/><circle cx="12" cy="12" r="3.2"/></svg><span>截圖</span></button>
+          <button type="button" id="lr-send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z"/></svg><span>給 TA 看</span></button>
+        </div>
+        <div class="lr-logs" id="lr-logs" hidden></div>
         <p class="al-warn" id="al-bug" hidden><span id="al-bugt"></span><button type="button" id="al-fix">請 AI 修好</button></p>
         <p class="al-note">預覽在沙盒裡跑：不能連網、不能打開別的頁面；預覽裡存的資料只是暫時的。</p>
 
@@ -79,6 +87,7 @@
 <script src="../yw-sdk.js"></script>
 <script src="myapps.js"></script>
 <script src="applab-tpl.js"></script>
+<script src="lab-run.js"></script>
 <script src="applab.js"></script>
 </body>
 </html>
