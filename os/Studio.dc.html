@@ -273,7 +273,12 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <sc-for list="{{swatches}}" as="w" hint-placeholder-count="12"><button sc-camel-on-click="{{w.pick}}" aria-label="強調色 {{w.c}}" aria-pressed="{{w.on}}" style="height: 44px; border-radius: 15px; background: {{w.c}}; box-shadow: {{w.ring}}; transform: scale({{w.s}})"></button></sc-for>
   </div>
   <div class="gc" style="margin-top: 14px; padding: 12px 14px 6px; border-radius: 14px">
-    <div style="display: flex; align-items: center; gap: 10px"><span class="tr6" style="width: 34px; height: 34px; flex: none; border-radius: 12px; background: {{pv.ac}}; box-shadow: 0 6px 16px -6px {{pv.ac}}"></span><span style="flex: 1; min-width: 0"><b style="font-size: 13.5px">自訂顏色</b><span style="display: block; font-size: 11.5px; color: var(--wk-ink-3); font-family: ui-monospace, Menlo, monospace">{{acHex}}</span></span><button sc-camel-on-click="{{pickWall}}" class="gbtn" style="height: 32px; padding: 0 12px; border-radius: 12px; font-size: 12px; font-weight: 600">從桌布取色</button></div>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <label style="position: relative; width: 48px; height: 48px; flex: none; border-radius: 16px; background: {{pv.ac}}; box-shadow: inset 0 0 0 1px var(--wk-line-2); cursor: pointer"><input type="color" value="{{pk.v}}" sc-camel-on-change="{{pk.on}}" aria-label="{{pk.t}}" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0"></label>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 13.5px">{{pk.t}}</b><span style="display: block; margin-top: 1px; font-size: 11.5px; color: var(--wk-ink-2)">{{pk.d}}</span></span>
+      <input value="{{pk.hex}}" sc-camel-on-change="{{pk.onHex}}" sc-camel-on-blur="{{pk.blur}}" aria-label="{{pk.hexL}}" aria-invalid="{{pk.bad}}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width: 104px; height: 44px; flex: none; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 13px; text-align: center; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px {{pk.line}}; color: var(--wk-ink); font: 600 16px/1 ui-monospace, Menlo, monospace">
+    </div>
+    <div style="display: flex; gap: 8px; margin-top: 12px"><sc-if value="{{pk.eye}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{pk.drop}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 13px; font-size: 13px; font-weight: 600">{{pk.eyeT}}</button></sc-if><button sc-camel-on-click="{{pickWall}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 13px; font-size: 13px; font-weight: 600">{{pk.wallT}}</button></div>
     <sc-for list="{{colSl}}" as="s" hint-placeholder-count="3"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700"><span style="color: var(--wk-ink-2)">{{s.n}}</span><span style="color: var(--wk-ink); font-variant-numeric: tabular-nums">{{s.txt}}</span></div><input type="range" class="rng" min="{{s.min}}" max="{{s.max}}" step="{{s.step}}" value="{{s.v}}" sc-camel-on-change="{{s.set}}" aria-label="{{s.n}}" style="--trk: {{s.trk}}"></div></sc-for>
   </div>
   <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">第二色</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">漸層、次要按鈕和波形會用到</div>
@@ -287,6 +292,15 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <div style="display: flex; justify-content: space-between"><span>按鈕文字／強調色</span><b style="color: {{ctd.c2}}">{{ctd.t2}}</b></div>
     <div style="display: flex; justify-content: space-between"><span>次要文字／背景</span><b style="color: {{ctd.c3}}">{{ctd.t3}}</b></div>
   </div>
+  <!-- 整個 App 的面板與強調色（warmth.ui.surface，os/surface.js）：動了就生效，不用按套用 -->
+  <section aria-labelledby="sdsf-h">
+    <div style="display: flex; align-items: center; gap: 8px; margin: 26px 2px 10px"><b id="sdsf-h" style="flex: 1; font-size: 13px; font-weight: 500; color: var(--wk-ink-2)">{{sf.title}}</b><sc-if value="{{sf.any}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{sf.reset}}" style="min-height: 40px; margin: -10px 0; padding: 0 4px; font-size: 12.5px; color: var(--wk-ink-2)">{{sf.resetT}}</button></sc-if></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-2); margin: -4px 2px 12px">{{sf.sub}}</div>
+    <div class="gc" style="padding: 4px 14px 14px; border-radius: 16px">
+      <sc-for list="{{sf.sl}}" as="s" hint-placeholder-count="2"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700"><span style="color: var(--wk-ink-2)">{{s.n}}</span><span style="color: var(--wk-ink); font-variant-numeric: tabular-nums">{{s.txt}}</span></div><input type="range" class="rng" min="{{s.min}}" max="{{s.max}}" step="{{s.step}}" value="{{s.v}}" sc-camel-on-change="{{s.set}}" aria-label="{{s.n}}" style="--trk: {{s.trk}}"></div></sc-for>
+      <sc-if value="{{sf.solid}}" hint-placeholder-val="{{false}}"><div style="margin-top: 8px; font-size: 12px; line-height: 18px; color: var(--wk-ink-2)">{{sf.solidT}}</div></sc-if>
+      <sc-for list="{{sf.sw}}" as="w" hint-placeholder-count="1"><div style="display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; box-shadow: 0 -1px 0 var(--wk-line)"><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 13.5px">{{w.n}}</b><span style="display: block; margin-top: 1px; font-size: 12px; line-height: 17px; color: var(--wk-ink-2)">{{w.d}}</span></span><button role="switch" aria-checked="{{w.on}}" aria-label="{{w.n}}" sc-camel-on-click="{{w.tog}}" class="yw-hit" style="width: 50px; height: 30px; flex: none; border-radius: 15px; padding: 3px; box-sizing: border-box; background: {{w.bg}}; transition: background .3s"><span style="display: block; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 4px rgba(0,0,0,.3); transform: translateX({{w.x}}px); transition: transform .3s cubic-bezier(.2,.8,.2,1)"></span></button></div></sc-for>
+    </div>
+  </section>
 </div></sc-if>
 
 <sc-if value="{{pn.wall}}" hint-placeholder-val="{{false}}"><div class="in">
@@ -534,8 +548,9 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 </div></sc-if>
 
 <sc-if value="{{pn.scheme}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">我的方案</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">把現在的樣子存起來，隨時換回來</div>
-  <sc-if value="{{noSchemes}}" hint-placeholder-val="{{false}}"><div class="gc" style="padding: 18px; border-radius: 14px; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2); text-align: center">還沒有存過方案。<br>調到喜歡的樣子，就存一份。</div></sc-if>
+  <div id="sd-slots" style="min-height: 120px"></div><!-- 整套方案與美化碼：os/look-slots.js 畫在這裡 -->
+  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">只換介面主題</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">以前存的方案、從市場裝的主題都在這裡；換上後按「套用」才會換到手機</div>
+  <sc-if value="{{noSchemes}}" hint-placeholder-val="{{false}}"><div class="gc" style="padding: 18px; border-radius: 14px; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2); text-align: center">還沒有存過介面主題。<br>調到喜歡的樣子，就存一份。</div></sc-if>
   <div style="display: flex; flex-direction: column; gap: 10px">
     <sc-for list="{{schemes}}" as="s" hint-placeholder-count="2">
       <div class="gc in" style="display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 14px">
@@ -1124,6 +1139,63 @@ class Component extends DCLogic {
     if (tj !== this._draftJ || this.state.applied !== this._draftA) { this._draftJ = tj; this._draftA = this.state.applied; clearTimeout(this._dt); this._dt = setTimeout(() => this.writeDraft(), 600); }
     // dc-runtime 只傳 prevProps。依當下的材質參數去重，勿等待不存在的 prevState。
     this.scheduleMap();
+    this.slotsIn(); this.surfIn();
+    const o = this.state.sf;   // 開著「用到全部畫面」時，換了強調色就跟著換
+    if (o && o.acc && o.acc.toUpperCase() !== this.state.tok.accent.toUpperCase()) this.surfSet({ acc: this.state.tok.accent.toUpperCase() });
+  }
+  // 整套方案與美化碼（os/look-slots.js）：切到「方案」才載入
+  slotsIn() {
+    const s = this.state, W = window.WOS;
+    if (s.mode !== 'creator' || s.ctab !== 'scheme') return;
+    const el = document.getElementById('sd-slots');
+    if (!el || el.childElementCount || this._slotWait) return;
+    const go = () => window.YWLookSlots.mount(el, { toast: (t) => this.toastMsg(t), changed: () => this.reTok(), draft: () => JSON.stringify(this.state.tok) !== (this.state.applied || this._base) });
+    if (window.YWLookSlots) return go();
+    if (!W || !W.loadScript) return;
+    this._slotWait = true;
+    ['icons.js', 'preferences.js', 'market-kit.js', 'surface.js', 'look-slots.js'].reduce((p, f) => p.then(() => W.loadScript(f)), Promise.resolve()).then(() => {
+      if (window.YWLookSlots && window.YWMarket) { this._slotWait = false; this.slotsIn(); return; }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'gbtn'; b.style.cssText = 'width:100%;min-height:48px;border-radius:14px;font-size:13px'; b.textContent = '整套方案沒載入成功，點這裡再試一次';
+      b.onclick = () => { document.querySelectorAll('script[data-wos-src="look-slots.js"],script[data-wos-src="market-kit.js"],script[data-wos-src="icons.js"],script[data-wos-src="surface.js"],script[data-wos-src="preferences.js"]').forEach((x) => x.remove()); b.remove(); this._slotWait = false; this.slotsIn(); };
+      el.append(b);
+    });
+  }
+  // 面板透明度、模糊、全站強調色（os/surface.js）：切到「配色」才載入，動了就寫，其他畫面收到 storage 事件自己換
+  surfIn() {
+    const s = this.state, W = window.WOS;
+    if (s.mode !== 'quick' || s.qtab !== 'color' || s.sf) return;
+    if (window.YWSurface) { this.setState({ sf: window.YWSurface.get() }); return; }
+    if (this._sfWait || !W || !W.loadScript) return;
+    this._sfWait = true; W.loadScript('surface.js').then(() => { this._sfWait = false; if (window.YWSurface) this.surfIn(); });
+  }
+  surfSet(patch) {
+    const X = window.YWSurface; if (!X) { this.toastMsg(this.tr('sf.wait', '還在載入，等一下再試')); return; }
+    this._sfP = Object.assign({}, this._sfP, patch); this.setState({ sf: Object.assign({}, this.state.sf, patch) });
+    clearTimeout(this._sfT); this._sfT = setTimeout(() => { const p = this._sfP; this._sfP = null; if (!X.set(p)) this.toastMsg(this.tr('tone.unsaved', '配色未保存，請檢查儲存空間')); this.setState({ sf: X.get() }); }, 90);
+  }
+  surfVals() {
+    const o = this.state.sf || {}, X = window.YWSurface, L = (k, z) => this.tr(k, z), a = this.state.tok.accent, auto = L('sf.auto', '照系統配色');
+    return { title: L('sf.title', '全站面板'), sub: L('sf.sub', '所有畫面一起換，拉了就生效，不用按套用'), any: o.op != null || o.blur != null || !!o.acc, resetT: L('sf.reset', '回到原本'), reset: () => this.surfSet({ op: null, blur: null, acc: null }),
+      sl: this.sliders([{ k: 'op', n: L('sf.op', '面板不透明度'), min: 50, max: 100, v: o.op != null ? o.op : 72, txt: o.op != null ? o.op + '%' : auto }, { k: 'blur', n: L('sf.blur', '背景模糊'), min: 0, max: 36, v: o.blur != null ? o.blur : 22, txt: o.blur != null ? o.blur + ' px' : auto }], (k, v) => this.surfSet({ [k]: v })),
+      solid: !!(X && X.solid()), solidT: L('sf.solid', '你開了「簡化特效」或系統的「減少透明度」，面板會維持實色，這兩個設定先不生效。'),
+      sw: this.switches([{ n: L('sf.acc', '強調色用到全部畫面'), d: o.acc ? (X && X.note(a)) || L('sf.acc.on', '按鈕、開關、選中的地方都用你選的顏色') : L('sf.acc.d', '按鈕、開關、選中的地方換成上面選的顏色，太淺或太深會自動調到看得清楚'), on: !!o.acc, tog: () => this.surfSet({ acc: this.state.sf && this.state.sf.acc ? null : this.state.tok.accent }) }]) };
+  }
+  pickVals() {
+    const s = this.state, a = s.tok.accent.toUpperCase(), put = (c) => this.edit((x) => { x.accent = c; }, 'pick'), full = (v) => { let h = String(v).trim().replace(/^#/, ''); if (/^[0-9a-f]{3}$/i.test(h)) h = h.replace(/./g, '$&$&'); return /^[0-9a-f]{6}$/i.test(h) ? '#' + h.toUpperCase() : ''; };
+    const d = s.hexIn, bad = d != null && !full(d);
+    return { v: a.toLowerCase(), t: this.tr('pick.t', '自訂顏色'), d: this.tr('pick.d', '點色塊挑，或輸入色碼'), on: (e) => { this.setState({ hexIn: null }); put(e.target.value.toUpperCase()); }, hex: d != null ? d : a, hexL: this.tr('pick.hex', '色碼，例如 #6FB4FF'), bad: String(bad), line: bad ? 'var(--wk-bad)' : 'var(--wk-line)',
+      onHex: (e) => { const v = e.target.value; this.setState({ hexIn: v }); if (String(v).replace(/^#/, '').trim().length === 6 && full(v)) put(full(v)); },
+      blur: () => { const v = this.state.hexIn; if (v == null) return; const f = full(v); if (f) put(f); else this.toastMsg(this.tr('pick.bad', '色碼是 # 加六位英數，例如 #6FB4FF')); this.setState({ hexIn: null }); },
+      eye: typeof window.EyeDropper === 'function', eyeT: this.tr('pick.eye', '用吸管取色'), wallT: this.tr('pick.wall', '從桌布取色'), drop: () => { try { new window.EyeDropper().open().then((x) => put(String(x.sRGBHex).toUpperCase()), () => {}); } catch (e) { this.toastMsg(this.tr('pick.noeye', '這個瀏覽器不能用吸管')); } } };
+  }
+  // 外觀在別處換過了（方案、美化碼、市場）：讀回套用中的主題
+  reTok() {
+    let tok = null; try { tok = this.sanitize(JSON.parse(this.ls().getItem('warmth.tokens') || 'null') || {}).tok; } catch (e) { tok = null; }
+    if (!tok) return;
+    const j = JSON.stringify(tok); if (j === JSON.stringify(this.state.tok) && j === this.state.applied) return;
+    clearTimeout(this._dt); this._dt = 0; this._forked = false; this._base = j;
+    try { this.ls().removeItem('warmth.studio.draft'); } catch (e) { /* 略過 */ }
+    this.setState({ tok, applied: j, hist: [], dnOn: false, sf: null }); this.showTone(this.curTone()); this.fontLoad(tok.font); if (tok.chatFont) this.fontLoad(tok.chatFont);
   }
   mapKey(m) { return [m.shape,m.bevel,m.thick].join('|'); }
   needsMap() {
@@ -2046,7 +2118,7 @@ class Component extends DCLogic {
       toast: { t: tst ? 'translateY(0)' : 'translateY(-24px)', op: tst ? 1 : 0, text: tst ? tst.text : s.toastLast },
       pv, cv, pl, cp, dk,
       pn: { theme: quick && tab === 'theme', color: quick && tab === 'color', wall: quick && tab === 'wall', font: quick && tab === 'font', chat: quick && tab === 'chat', bubble: !quick && tab === 'bubble', material: !quick && tab === 'material', comp: !quick && tab === 'comp', desk: !quick && tab === 'desk', player: !quick && tab === 'player', asset: !quick && tab === 'asset', scheme: !quick && tab === 'scheme' },
-      tn, dn: { on: !!s.dnOn, drop: () => this.dropDraft(), x: () => this.setState({ dnOn: false }) }, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
+      tn, dn: { on: !!s.dnOn, drop: () => this.dropDraft(), x: () => this.setState({ dnOn: false }) }, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pk: this.pickVals(), sf: this.surfVals(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
       walls, wallSl, fontTargets, clockFonts, fontCard, fl, fontSl, icStyle, icShape,
       bindChips, subs, subX: subIdx * 100, sub: { style: s.chatSub === 'style', bubble: s.chatSub === 'bubble', frame: s.chatSub === 'frame', bg: s.chatSub === 'bg' }, chatNote,
       cstyles, cbubbles, frames, cbgs, goBubble: () => { this.setState({ mode: 'creator', ctab: 'bubble' }); this.goSlide(0); this.panelTop(); },

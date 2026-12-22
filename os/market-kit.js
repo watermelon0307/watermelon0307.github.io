@@ -186,7 +186,7 @@
   // ---------- 套用 ----------
   const chatPrefs = window.YWPreferences.chat;
   var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', chatPrefs.keys.layout, SBCUR,
-    'warmth.os.skin', 'warmth.chat.look', 'warmth.player', 'warmth.bubbles'];   // 後四個：算好的成品、聊天室自己的外觀、播放器、氣泡原稿（os/look-kit.js 套用時會一起換）
+    'warmth.os.skin', 'warmth.chat.look', 'warmth.player', 'warmth.bubbles', 'warmth.ui.surface'];   // 後五個：算好的成品、聊天室自己的外觀、播放器、氣泡原稿（os/look-kit.js 套用時會一起換）、面板透明度與強調色（os/surface.js）
   function snapshot(label) {
     var o = { at: Date.now(), label: label, keys: {} }, n = 0;
     SNAP_KEYS.forEach(function (k) { var v = lsGet(k); o.keys[k] = v; n += v ? v.length : 0; });
@@ -295,7 +295,7 @@
 
   window.YWMarket = {
     KINDS: KINDS, KIND_N: KIND_N, TONE_N: TONE_N, SPEC: SPEC, WX: WX, CHAT: CHAT,
-    clean: clean, scanApp: scanApp, install: install, uninstall: uninstall, installed: installed, findInst: findInst, contentOf: contentOf,
+    SNAP_KEYS: SNAP_KEYS, iconsChanged: iconsChanged, clean: clean, scanApp: scanApp, install: install, uninstall: uninstall, installed: installed, findInst: findInst, contentOf: contentOf,
     apply: apply, appliedKey: appliedKey, canUndo: canUndo, undo: undo, wallCss: wallCss,
     sbList: sbList, sbCurrent: sbCurrent, sbSave: sbSave, statusbarOff: statusbarOff,
     currentTheme: currentTheme, currentWallpaper: currentWallpaper, currentIcons: currentIcons, currentBubble: currentBubble,

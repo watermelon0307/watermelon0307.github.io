@@ -1,0 +1,61 @@
+/* 整套方案與美化碼（os/look-slots.js）：放在介面工作室「創作者 › 方案」最上面。顏色只用 os/skin/kit.css 的變數。 */
+.ls-host { color: var(--wk-ink); }
+.ls-host button, .ls button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.ls-host button:focus-visible, .ls button:focus-visible, .ls textarea:focus-visible, .ls input:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 2px; }
+.ls-t { display: flex; align-items: baseline; gap: 6px; margin: 4px 2px 2px; font-size: 14px; font-weight: 600; }
+.ls-t span { font-size: 12px; font-weight: 400; color: var(--wk-ink-2); font-variant-numeric: tabular-nums; }
+.ls-d { margin: 0 2px 12px; font-size: 12px; line-height: 18px; color: var(--wk-ink-2); }
+.ls-prev { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 8px 8px 8px 14px; border-radius: 16px; background: var(--wk-surface-2); font-size: 13px; }
+.ls-prev span { flex: 1; min-width: 0; }
+.ls-prev small { display: block; font-size: 11.5px; color: var(--wk-ink-2); }
+.ls-host .ls-prev button { height: 40px; padding: 0 16px; border-radius: 13px; background: var(--wk-surface-solid); font-weight: 600; font-size: 13px; }
+.ls-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 14px 10px; }
+.ls-c { position: relative; min-width: 0; }
+.ls-host .ls-pick { display: block; width: 100%; text-align: left; }
+.ls-ph { position: relative; display: block; aspect-ratio: 3 / 4.2; border-radius: 18px; overflow: hidden; background: var(--w, #DDE5EE) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--wk-line-2), 0 8px 20px -14px rgba(40, 54, 72, .5); }
+.ls-ph::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16); }
+.ls-ph b { position: absolute; left: 0; right: 0; top: 12%; text-align: center; font: 300 19px/1 var(--wk-sans, sans-serif); color: var(--h, #FFFFFF); letter-spacing: .01em; }
+.ls-ph i { position: absolute; height: 15px; border-radius: 8px; }
+.ls-ph i:nth-of-type(1) { left: 9px; width: 52%; bottom: 58px; background: var(--tb); }
+.ls-ph i:nth-of-type(2) { right: 9px; width: 42%; bottom: 38px; background: var(--mb); }
+.ls-ph i:nth-of-type(3) { left: 9px; right: 9px; bottom: 10px; height: 18px; border-radius: 9px; background: var(--s); }
+.ls-ph i:nth-of-type(4) { left: 15px; bottom: 15px; width: 8px; height: 8px; border-radius: 4px; background: var(--a); box-shadow: 13px 0 0 var(--a2), 26px 0 0 var(--k); }
+.ls-pick[aria-pressed=true] .ls-ph { box-shadow: 0 0 0 2.5px var(--wk-acc), 0 8px 20px -14px rgba(40, 54, 72, .5); }
+.ls-n { display: block; margin-top: 7px; padding-right: 34px; font-size: 13px; font-weight: 600; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-n + small { display: block; font-size: 11.5px; line-height: 16px; color: var(--wk-ink-2); }
+.ls-host .ls-m { position: absolute; right: -4px; bottom: 0; width: 40px; height: 40px; border-radius: 20px; display: grid; place-items: center; color: var(--wk-ink-2); }
+.ls-host .ls-add { width: 100%; aspect-ratio: 3 / 4.2; border-radius: 18px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1.5px var(--wk-line-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-size: 12.5px; font-weight: 600; line-height: 17px; text-align: center; }
+.ls-code { display: flex; gap: 10px; margin-top: 4px; }
+.ls-host .ls-code button { flex: 1; min-height: 46px; padding: 0 10px; border-radius: 14px; background: var(--wk-surface); box-shadow: inset 0 0 0 1px var(--wk-line-2); font-size: 13.5px; font-weight: 600; }
+.ls-host .ls-t.g { margin-top: 26px; }
+
+/* 底部面板 */
+.ls { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: flex-end; justify-content: center; font-family: var(--wk-sans, system-ui, sans-serif); color: var(--wk-ink); }
+.ls[hidden] { display: none; }
+.ls-dim { position: absolute; inset: 0; background: var(--wk-scrim); animation: ls-fade .22s both; }
+.ls-sheet { position: relative; width: 100%; max-width: 520px; max-height: min(90vh, 90dvh); overflow-y: auto; border-radius: 26px 26px 0 0; background: var(--wk-bg0); outline: 0; padding: 20px 20px calc(18px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; animation: ls-up .34s var(--wk-ease-sheet, cubic-bezier(.32, .72, 0, 1)) both; }
+.ls.out .ls-dim { opacity: 0; animation: none; transition: opacity .18s; }
+.ls.out .ls-sheet { transform: translateY(100%); animation: none; transition: transform .2s ease-in; }
+@keyframes ls-fade { from { opacity: 0; } }
+@keyframes ls-up { from { transform: translateY(100%); } }
+.ls h2 { margin: 0; font: 600 19px/26px var(--wk-serif, serif); }
+.ls h2 + p { margin: 4px 0 14px; font-size: 13px; line-height: 20px; color: var(--wk-ink-2); }
+.ls input, .ls textarea { width: 100%; box-sizing: border-box; border: 0; border-radius: 16px; padding: 13px 14px; background: var(--wk-surface-solid); color: var(--wk-ink); box-shadow: inset 0 0 0 1px var(--wk-line-2); font: 16px/22px var(--wk-sans, sans-serif); }
+.ls textarea { height: 104px; resize: none; font: 13px/19px ui-monospace, Menlo, monospace; word-break: break-all; }
+.ls input::placeholder, .ls textarea::placeholder { color: var(--wk-ink-3); opacity: 1; }
+.ls-act { display: flex; gap: 10px; margin-top: 16px; }
+.ls .ls-act button { flex: 1; height: 48px; border-radius: 16px; font-size: 15px; font-weight: 600; background: var(--wk-surface-2); }
+.ls .ls-act .p { flex: 1.6; background: var(--wk-btn); color: var(--wk-btn-ink); }
+.ls button:disabled { opacity: .5; cursor: default; }
+.ls-list button { display: block; width: 100%; min-height: 50px; text-align: left; font-size: 15px; box-shadow: 0 -1px 0 var(--wk-line); }
+.ls-list button:first-child { box-shadow: none; }
+.ls .ls-bad { color: var(--wk-bad); }
+.ls-msg { margin: 10px 2px 0; font-size: 13px; line-height: 19px; color: var(--wk-ink-2); }
+.ls-msg:empty { display: none; }
+.ls-pv { display: flex; gap: 16px; align-items: center; margin-top: 14px; }
+.ls-pv .ls-ph { width: 116px; flex: none; }
+.ls-pv ul { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 21px; color: var(--wk-ink-2); }
+.ls-pv b.t { display: block; margin-bottom: 4px; font-size: 15px; }
+@media (min-width: 720px) { .ls { align-items: center; } .ls-sheet { border-radius: 26px; animation-name: ls-in; } .ls.out .ls-sheet { transform: none; opacity: 0; transition: opacity .16s; } }
+@keyframes ls-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .ls-dim, .ls-sheet { animation: none; } }

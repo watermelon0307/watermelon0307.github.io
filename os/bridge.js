@@ -190,8 +190,29 @@
       if (k === 'auto') return mq && mq.matches ? 'night' : 'mist';
       return k === 'night' || k === 'deep' || k === 'graphite' || Object.prototype.hasOwnProperty.call(PROFILE_MODES, k) || /^(violet|sakura|amber|mint|ocean|aero|lagoon)$/.test(k) ? k : 'mist';   // deep＝深夜（原本比較黑的夜）、graphite＝灰（黑白灰階）：一樣加 wk-night，kit.css 再把變數換成各自那組
     }
+    // 面板透明度、背景模糊、全站強調色（介面工作室 › 配色；localStorage warmth.ui.surface，值由 os/surface.js 算好）。warmth-os.js 有同一段。
+    // 只改 <html> 上的變數；簡化特效與系統的「減少透明」時，透明度與模糊不套用（kit.css 的實色才會生效）。不動 --wk-blur。
+    var surfOn = [], mqT = null;
+    try { mqT = window.matchMedia('(prefers-reduced-transparency: reduce)'); } catch (e) { mqT = null; }
+    function surface() {
+      var o = null, de = document.documentElement, out = {}, lite = false;
+      try { o = JSON.parse(localStorage.getItem('warmth.ui.surface') || 'null'); lite = localStorage.getItem('yw_fx') === 'lite'; } catch (e) { o = null; }
+      if (o && o.v === 1) {
+        var night = de.classList.contains('wk-night'), c = o.c && (night ? o.c.d : o.c.l), op = Number(o.op), bl = Number(o.blur), mixOk = window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in srgb, red 50%, blue)');
+        if (o.acc && c) Object.keys(c).forEach(function (k) { if (/^--wk-(acc(-2|-soft|-fill|-grad|-ink)?|btn(-ink|-shadow)?)$/.test(k) && /^[#a-z0-9(),.%\s-]{4,220}$/i.test(c[k]) && !/url|var|expression/i.test(c[k])) out[k] = c[k]; });
+        if (!lite && !(mqT && mqT.matches)) {
+          var pane = function (n) { return mixOk ? 'color-mix(in srgb, var(--wk-surface-solid) ' + n + '%, transparent)' : (night ? 'rgba(44,52,66,' : 'rgba(255,255,255,') + n / 100 + ')'; };
+          // 浮在內容上面的那一層（選單、提示）疊著字，背景不夠模糊時不能太透
+          if (o.op != null && op >= 50 && op <= 100) { out['--wk-surface'] = pane(op); out['--wk-glass'] = pane(Math.max(op, o.blur != null && bl < 12 ? 86 : 68)); }
+          if (o.blur != null && bl >= 0 && bl <= 36) out['--wk-glass-blur'] = bl ? 'blur(' + bl + 'px) saturate(1.3)' : 'none';
+        }
+      }
+      surfOn.forEach(function (k) { if (!(k in out)) de.style.removeProperty(k); });
+      surfOn = Object.keys(out);
+      surfOn.forEach(function (k) { if (de.style.getPropertyValue(k) !== out[k]) de.style.setProperty(k, out[k]); });
+    }
     function apply() {
-      var k = key(), de = document.documentElement;
+      var k = key(), de = document.documentElement, was = de.classList.contains('wk-night');
       var profile = PROFILE_MODES[k];
       if (profile) loadProfiles();
       if (de.getAttribute('data-wos-tone') === k) return;
@@ -199,10 +220,15 @@
       else de.removeAttribute('data-wos-profile');
       de.setAttribute('data-wos-tone', k);
       if (de.classList) de.classList.toggle('wk-night', k === 'night' || k === 'deep' || k === 'graphite' || profile === 'dark');
+      surface();
+      // 明暗真的換了：照明暗換句子的地方（i18n.js 的 toneText）跟著更新
+      if (toned && was !== de.classList.contains('wk-night')) try { document.dispatchEvent(new CustomEvent('wos:night', { detail: { night: !was } })); } catch (e) { /* 略過 */ }
     }
-    apply();
+    var toned = false;
+    apply(); surface(); toned = true;
     window.addEventListener('online', function () { if (PAGE === 'Studio' || PROFILE_MODES[key()]) loadProfiles(); });
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone' || e.key === null) apply(); });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone' || e.key === null) apply(); if (e.key === 'warmth.ui.surface' || e.key === 'yw_fx' || e.key === null) surface(); });
+    try { if (mqT) mqT.addEventListener('change', surface); } catch (e) { /* 舊瀏覽器 */ }
     try { if (mq) mq.addEventListener('change', apply); } catch (e) { /* 舊瀏覽器 */ }
   })();
   // 錯誤回報的診斷資訊：這一頁的程式錯誤也記到外殼（yw-diag.js），使用者回報時才會附上
