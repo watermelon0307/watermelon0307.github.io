@@ -90,9 +90,30 @@
   function unread(m) { return m.reviewed === 0 && status(m) === 'active'; }
   function revTag(m) { return unread(m) ? '<span class="mm-tag rev">待審核</span>' : ''; }
   // 誰看得到這一條。指定的角色被刪掉就不算在內
-  function scopeNames(m) { return (m.scopeTo || []).map(function (id) { return S.chars.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean).map(function (c) { return c.name; }); }
+  // Keep the same name labels across the picker, grant list and copy dialog.
+  // The identifier, never the label, is used for the actual operation.
+  var recipientLabels = new WeakMap();
+  function recipientName(c) {
+    if (!recipientLabels.has(S.chars)) {
+      var groups = new Map(), labels = new Map();
+      S.chars.forEach(function (row) {
+        var key = (row.name || '').trim().normalize('NFKC');
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(row);
+      });
+      groups.forEach(function (group) {
+        group.forEach(function (row,i) {
+          var label = group.length > 1 ? '（同名 ' + (i+1) + '/' + group.length + '）' : '';
+          labels.set(row.id, label + (row.roleStamp?.revision ? '（已重建）' : ''));
+        });
+      });
+      recipientLabels.set(S.chars, labels);
+    }
+    return c.name + (recipientLabels.get(S.chars).get(c.id) || '');
+  }
+  function scopeNames(m) { return liveRecipients(m).map(function (id) { return S.chars.filter(function (c) { return c.id === id; })[0]; }).filter(Boolean).map(function (c) { return recipientName(c); }); }
   function scopeText(m) {
-    var me = S.ch ? S.ch.name : 'TA';
+    var me = S.ch ? recipientName(S.ch) : 'TA';
     if (m.scope === 'me') return '只有你看得到';
     if (m.scope === 'all') return '所有角色都知道';
     if (m.scope === 'some') { var n = scopeNames(m); return n.length ? me + '、' + n.slice(0, 2).join('、') + (n.length > 2 ? ' 等 ' + (n.length + 1) + ' 位' : '') : '只有 ' + me; }
@@ -171,7 +192,7 @@
 
   // ---------- 載入 ----------
   function readCharacters(signal) {
-    return api('/api/characters',{signal}).then(function (r) {
+    return api('/api/characters?view=memory-picker',{signal}).then(function (r) {
       var list = r?.characters || r;
       if (!Array.isArray(list)) throw new Error('角色清單格式錯誤');
       return list.filter(function (c) { return c && c.id && c.kind !== 'npc'; });
@@ -697,7 +718,8 @@
   function snapshot(m) {
     if (!m) return undefined;
     var {kind, content, state, importance, pinned, resolved, title, brief, scope, image, imageName} = m;
-    return {kind, content, state:state || '', importance, pinned, resolved, title, brief, scope, image, imageName};
+    return {kind, content, state:state || '', importance, pinned, resolved, title, brief, scope, image, imageName,
+      scopeTo:m.scopeTo||[],scopeRoles:m.scopeRoles||[]};
   }
   function openMerge(m) {
     if (!mergeable(m,meta())) return toast('請選擇未鎖定的使用中記憶');
@@ -729,15 +751,23 @@
       v === '' ? '只有 ' + n + ' 記得，其他角色不會知道。' :
       (v === 'all' ? '你的每一位角色聊到相關的事時都可能想起。' : '選到的角色聊到相關的事時可能想起。') + 'TA 們知道這是從 ' + n + ' 那裡來的，不會當成自己經歷過。';
   }
+  function liveRecipients(m) {
+    return (m?.scopeTo || []).filter(function (id) {
+      var ch = S.chars.find(function (c) { return c.id === id; });
+      if (!ch) return false;
+      var saved = m.scopeRoles?.find(function (r) { return r.id === id; })?.roleStamp;
+      return ['v','profile','born','revision'].every(function (k) { return saved?.[k] === ch.roleStamp?.[k]; });
+    });
+  }
   function scopeField(m) {
-    var on = prefs().share, others = S.chars.filter(function (c) { return c.id !== S.cid; }), v = (m && m.scope) || '', to = (m && m.scopeTo) || [];
+    var on = prefs().share, others = S.chars.filter(function (c) { return c.id !== S.cid; }), v = (m && m.scope) || '', to = liveRecipients(m);
     return '<div class="mm-seg" id="me-scope" role="radiogroup" aria-label="誰看得到">' + SCOPES.map(function (s) {
       var off = (s[0] === 'some' || s[0] === 'all') && s[0] !== v && (!on || !others.length);
       return '<button type="button" class="mm-chip' + (s[0] === v ? ' on' : '') + '" role="radio" aria-checked="' + (s[0] === v) + '" data-v="' + s[0] + '"' + (off ? ' disabled' : '') + '>' + (s[0] ? s[1] : '只有 ' + esc(S.ch.name)) + '</button>';
     }).join('') + '</div><p class="mm-scopehint" id="me-scopehint">' + esc(scopeHint(v)) + '</p>' +
       (!others.length ? '<p class="mm-scopehint">還沒有其他角色，所以現在只能選這兩種。</p>' : !on ? '<p class="mm-scopehint">要讓別的角色也知道，先到「記憶管理」打開「跨角色記憶共享」。</p>' : '') +
       '<div class="mm-scopeto" id="me-scopeto"' + (v === 'some' ? '' : ' hidden') + '>' + others.map(function (c) {
-        return '<button type="button" class="mm-pick" role="checkbox" aria-checked="' + to.includes(c.id) + '" data-to="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(c.name) + '</b></span><i class="mm-check" aria-hidden="true"></i></button>';
+        return '<button type="button" class="mm-pick" role="checkbox" aria-checked="' + to.includes(c.id) + '" data-to="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(recipientName(c)) + '</b></span><i class="mm-check" aria-hidden="true"></i></button>';
       }).join('') + '</div>';
   }
   function bindScope() {
@@ -753,7 +783,9 @@
   function readScope() {
     var on = document.querySelector('#me-scope .on'); if (!on) return {};
     var v = on.dataset.v;
-    return { scope: v, scopeTo: v === 'some' ? Array.from(document.querySelectorAll('#me-scopeto [aria-checked="true"]')).map(function (b) { return b.dataset.to; }) : [] };
+    var scopeTo = v === 'some' ? Array.from(document.querySelectorAll('#me-scopeto [aria-checked="true"]')).map(function (b) { return b.dataset.to; }) : [];
+    var scopeRoles = S.chars.filter(c=>c.roleStamp && scopeTo.includes(c.id)).map(c=>({id:c.id,roleStamp:c.roleStamp}));
+    return { scope:v, scopeTo, scopeRoles };
   }
   function openScope(m) {
     openSheet('<p class="mm-st">這段記憶誰看得到？</p><div class="mm-quote">' + esc(m.title || m.content) + '</div><div class="mm-field">' + scopeField(m) + '</div>' +
@@ -886,8 +918,8 @@
       return;
     }
     var others = S.chars.filter(function (c) { return c.id !== S.cid; });
-    var h = '<p class="mm-st">讓誰也記得這件事？</p><p class="mm-note" style="margin:8px 0 4px">只會分享這一段，對方收到的是「你親自告訴 TA 的」版本。</p>';
-    h += others.map(function (c) { return '<button class="mm-pick" data-m="share-to" data-id="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(c.name) + '</b><small>選擇並核對</small></span></button>'; }).join('') || '<p class="mm-note">還沒有其他角色。</p>';
+    var h = '<p class="mm-st">讓誰也記得這件事？</p><p class="mm-note" style="margin:8px 0 4px">這會複製一份獨立記憶。日後關閉共享，對方仍會保有副本。</p>';
+    h += others.map(function (c) { return '<button class="mm-pick" data-m="share-to" data-id="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(recipientName(c)) + '</b><small>選擇並核對</small></span></button>'; }).join('') || '<p class="mm-note">還沒有其他角色。</p>';
     openSheet(h, '分享記憶');
     sheetCtx = { mem: m };
   }
@@ -1673,7 +1705,7 @@
       case 'scope-save': {
         var sc = readScope();
         if (sc.scope === 'some' && !sc.scopeTo.length) { document.getElementById('me-error').textContent = '請選至少一位看得到的角色。'; return; }
-        return mutateMemory(b, m, '', { method: 'PUT', body: { characterId: S.cid, original: snapshot(m), scope: sc.scope, scopeTo: sc.scopeTo } }, r => r.scope === 'me' ? '收起來了，只有你看得到' : '現在' + scopeText(r) + (r.scope === 'all' ? '' : '知道這件事'));
+        return mutateMemory(b, m, '', { method: 'PUT', body: { characterId: S.cid, original: snapshot(m), ...sc } }, r => r.scope === 'me' ? '收起來了，只有你看得到' : '現在' + scopeText(r) + (r.scope === 'all' ? '' : '知道這件事'));
       }
       case 'review': return mutateMemory(b, m, '', { method: 'PUT', body: { characterId: S.cid, reviewed: true } }, () => '看過了');
       case 'review-all': {
@@ -1722,9 +1754,9 @@
       case 'share-to':
         var to = S.chars.filter(function (c) { return c.id === id; })[0];
         if (!prefs().share || !to) return toast('分享權限或接收角色已更動');
-        if (!confirm('把這段記憶複製給「' + to.name + '」？\\n' + m.content + (m.state ? '\\n' + m.state : ''))) return;
-        return mutateMemory(b,m,'/share',{body:{characterId:S.cid,recipient:id,confirmed:true,original:snapshot(m)}},
-          r=>r.duplicate?'對方已有相同記憶':'已分享給 '+to.name);
+        if (!confirm('把這段記憶複製給「' + recipientName(to) + '」？\n關閉共享不會收回副本。\n' + m.content + (m.state ? '\n' + m.state : ''))) return;
+        return mutateMemory(b,m,'/share',{body:{characterId:S.cid,recipient:id,recipientStamp:to.roleStamp,confirmed:true,original:snapshot(m)}},
+          r=>r.duplicate?'對方已有相同記憶':'已複製給 '+recipientName(to));
       case 'expiry': openExpiry(m); return;
       case 'exp-set':
         var mt = meta(); mt.exp = mt.exp || {};
@@ -1820,7 +1852,7 @@
   }
   function pickChar() {
     var h = '<p class="mm-st">要走進誰的記憶館？</p>' + S.chars.map(function (c) {
-      return '<button class="mm-pick' + (c.id === S.cid ? ' on' : '') + '" data-m="pick-char" data-id="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(c.name) + '</b><small>' + (c.id === S.cid ? '你在這裡' : '走進去') + '</small></span></button>';
+      return '<button class="mm-pick' + (c.id === S.cid ? ' on' : '') + '" data-m="pick-char" data-id="' + esc(c.id) + '">' + pickPortrait(c) + '<span><b>' + esc(recipientName(c)) + '</b><small>' + (c.id === S.cid ? '你在這裡' : '走進去') + '</small></span></button>';
     }).join('');
     openSheet(h, '選擇角色');
   }

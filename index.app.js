@@ -25681,14 +25681,52 @@ function uh(e, A, t) {
 function ea(e) {
   return { id: String(e.id), conversationId: String(e.conversation_id), turnId: e.turn_id ?? null, variant: Number(e.variant ?? 0), sender: String(e.sender), kind: e.kind, content: String(e.content), meta: st(e.meta, {}), createdAt: Number(e.created_at) };
 }
+// Before role generations, scope_to was a list of ids. Keep that shape
+// for original roles. After id reuse require explicit consent for the new
+// generation. Older readers see no ids in a versioned grant (fail closed).
+function ywScopeList(raw) {
+  const value=st(raw,null);
+  const ids=Array.isArray(value)?value:value?.v===1?value.ids:null;
+  const scopeTo=Array.isArray(ids)?ids.filter(id=>typeof id==="string"&&id).slice(0,60):[];
+  const roles=value?.v===1 && Array.isArray(value.roles) ?
+    value.roles.filter(r=>scopeTo.includes(r?.id)&&r.roleStamp).slice(0,60) : [];
+  return roles.length?{scopeTo,scopeRoles:roles}:{scopeTo};
+}
+function ywPackScope(ids,roles) {
+  const saved=Array.isArray(roles)?roles.filter(r=>ids.includes(r?.id)&&r.roleStamp):[];
+  return JSON.stringify(saved.length?{v:1,ids,roles:saved}:ids);
+}
+function ywScopeRole(e,id,stamp,grants) {
+  if(!stamp)return false;
+  const saved=Array.isArray(grants)&&grants.find(r=>r?.id===id);
+  return saved ? ywRoleIdentity(e).matches(stamp,saved) : !stamp.revision;
+}
+function ywRecipientList(db,list) {
+  const current=ywRoleReviewRows(db,list.map(c=>c.id),false);
+  return list.map(c=>{
+    const stamp=current.get(c.id)?.scope;
+    return stamp?.revision ? {...c,roleStamp:stamp} : c;
+  });
+}
+// Called inside the character deletion transaction, including archived
+// versions. Other recipients and the contents of the memory are untouched.
+function ywRetireRecipient(db,id) {
+  const owners=new Set();
+  for(const m of db.all("SELECT id,character_id,scope_to FROM memories WHERE scope='some' AND character_id<>?",id)){
+    const {scopeTo,scopeRoles}=ywScopeList(m.scope_to);
+    if(!scopeTo.includes(id))continue;
+    const keep=scopeTo.filter(item=>item!==id);
+    db.run("UPDATE memories SET scope=?,scope_to=? WHERE id=?",keep.length?"some":null,
+      keep.length?ywPackScope(keep,scopeRoles):null,m.id);
+    owners.add(m.character_id);
+  }
+  return owners;
+}
 function ec(e) {
   return { id: String(e.id), characterId: String(e.character_id), kind: String(e.kind), content: String(e.content), state: String(e.state ?? ""), importance: Number(e.importance), hits: Number(e.hits), pinned: !!e.pinned, source: String(e.source), retracted: e.retracted_at != null, createdAt: Number(e.created_at), valence: e.valence == null ? null : Number(e.valence), arousal: e.arousal == null ? null : Number(e.arousal), why: e.why ?? null, resolved: e.resolved_at != null, card: st(e.card, null), sourceMessageId: e.source_message_id ?? null, supersededBy: e.superseded_by ?? null, sourceQuote: e.source_quote ?? null, fixKind: e.fix_kind ?? null, fixQuote: e.fix_quote ?? null, fixedAt: e.fixed_at == null ? null : Number(e.fixed_at), keys: (() => {
     const k = st(e.kwords, []);
     return Array.isArray(k) ? k.map(String).slice(0, 8) : [];
-  })(), title: e.title ?? "", brief: e.brief ?? "", scope: ["some", "all", "me"].includes(e.scope) ? e.scope : "", scopeTo: (() => {
-    const k = st(e.scope_to, []);
-    return Array.isArray(k) ? k.map(String).slice(0, 60) : [];
-  })(), reviewed: e.reviewed_at == null ? null : Number(e.reviewed_at), image: e.image ?? "", imageName: e.image_name ?? "" };
+  })(), title: e.title ?? "", brief: e.brief ?? "", scope: ["some", "all", "me"].includes(e.scope) ? e.scope : "", ...ywScopeList(e.scope_to), reviewed: e.reviewed_at == null ? null : Number(e.reviewed_at), image: e.image ?? "", imageName: e.image_name ?? "" };
 }
 // 記憶的可見範圍（四種）：""＝只有 TA（預設）；some＝TA 和你指定的角色；all＝所有角色；me＝只有你看得到，TA 不會想起。
 const ywMemScopes = ["", "some", "all", "me"];
@@ -28027,6 +28065,8 @@ function ywMemLocal(cid) {
   catch { throw new ZE("讀不到本機記憶鎖定狀態，請稍後重試"); }
 }
 function ywMemStale(m,original) {
+  if (original && ["scopeTo","scopeRoles"].some(k=>Object.hasOwn(original,k) &&
+      JSON.stringify(original[k]??[])!==JSON.stringify(m[k]??[]))) return true;
   return !!original && ["content","state","kind","importance","resolved","pinned","title","brief","scope","image","imageName"].some(k=>
     Object.hasOwn(original,k) && original[k]!==m[k]);
 }
@@ -28175,8 +28215,8 @@ ${[...C.uref].map(([r, u]) => `- [${r}] ${ywTidyCut(u.content, 100)}（${Ye(new 
 }
 // 幾條合成一條：圖留第一張；範圍全部一樣才沿用，不一樣就收回成只有 TA，不會因為整理多給人看
 function ywMergeKeep(list) {
-  const pic = list.find((m) => m.image), key = (m) => JSON.stringify([m.scope, m.scopeTo]), same = list.every((m) => key(m) === key(list[0]));
-  return { image: pic?.image, imageName: pic?.imageName, scope: same ? list[0].scope : "", scopeTo: same ? list[0].scopeTo : [] };
+  const pic = list.find((m) => m.image), key = (m) => JSON.stringify([m.scope, m.scopeTo, m.scopeRoles]), same = list.every((m) => key(m) === key(list[0]));
+  return { image: pic?.image, imageName: pic?.imageName, scope: same ? list[0].scope : "", scopeTo: same ? list[0].scopeTo : [], scopeRoles:same ? list[0].scopeRoles : undefined };
 }
 function ywTidyApply(e, cid, planId, accept) {
   const P = ywTidyPlans.get(String(planId || ""));
@@ -28363,7 +28403,7 @@ function $s(e, A, t) {
   const i = Ze("mem_"), n = (s) => typeof s == "number" && Number.isFinite(s) ? Math.min(1, Math.max(0, s)) : null;
   // TA 自己寫的先標成待審核（0）；你自己寫的、匯入的、收藏的，和程式照事實記的（第一次聊天、關係升階、通話紀錄…）不用審核（NULL）
   const x = ywMemExtra(t), rv = t.reviewed !== void 0 ? t.reviewed : ["chat", "call", "listen"].includes(t.source ?? "chat") && t.state !== "待你同意" ? 0 : null;
-  return e.db.run("INSERT INTO memories(title, brief, kwords, scope, scope_to, reviewed_at, image, image_name, id, character_id, kind, content, state, importance, pinned, source, source_message_id, created_at, card, valence, arousal, why, source_quote) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", x.title || null, x.brief || null, x.keys.length ? JSON.stringify(x.keys) : null, x.scope || null, x.scope === "some" ? JSON.stringify(x.scopeTo) : null, rv, x.image || null, x.image && x.imageName || null, i, A, t.kind ?? "event", t.content.slice(0, 500), (t.state ?? "").slice(0, 200), Math.min(5, Math.max(1, Math.round(t.importance ?? 3))), t.pinned ? 1 : 0, t.source ?? "chat", t.sourceMessageId ?? null, t.at ?? e.now().getTime(), t.card ? JSON.stringify({ ...t.card, title: t.card.title.slice(0, 30), line: t.card.line.slice(0, 40) }) : null, n(t.valence), n(t.arousal), typeof t.why == "string" && t.why.trim() ? t.why.trim().slice(0, 80) : null, typeof t.sourceQuote == "string" && t.sourceQuote.trim() ? t.sourceQuote.trim().slice(0, 200) : null), ec(e.db.get("SELECT * FROM memories WHERE id = ?", i));
+  return e.db.run("INSERT INTO memories(title, brief, kwords, scope, scope_to, reviewed_at, image, image_name, id, character_id, kind, content, state, importance, pinned, source, source_message_id, created_at, card, valence, arousal, why, source_quote) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", x.title || null, x.brief || null, x.keys.length ? JSON.stringify(x.keys) : null, x.scope || null, x.scope === "some" ? ywPackScope(x.scopeTo,t.scopeRoles) : null, rv, x.image || null, x.image && x.imageName || null, i, A, t.kind ?? "event", t.content.slice(0, 500), (t.state ?? "").slice(0, 200), Math.min(5, Math.max(1, Math.round(t.importance ?? 3))), t.pinned ? 1 : 0, t.source ?? "chat", t.sourceMessageId ?? null, t.at ?? e.now().getTime(), t.card ? JSON.stringify({ ...t.card, title: t.card.title.slice(0, 30), line: t.card.line.slice(0, 40) }) : null, n(t.valence), n(t.arousal), typeof t.why == "string" && t.why.trim() ? t.why.trim().slice(0, 80) : null, typeof t.sourceQuote == "string" && t.sourceQuote.trim() ? t.sourceQuote.trim().slice(0, 200) : null), ec(e.db.get("SELECT * FROM memories WHERE id = ?", i));
 }
 function a$(e, A, t, i) {
   if (!Of(t.kind)) return "refused";
@@ -28448,10 +28488,10 @@ function g$(e, A, t, i, importance, prior, other, extra={}) {
   // 內容改了而沒有重寫標題、概述：舊的可能已經不對，寧可空著。
   // 範圍只沿用目前這一版的；合併時取比較窄的那一個，不會因為合併多給人看。
   const same=t===original.content, old=ec(original), pic=s.image?s:other?.image?other:old;
-  const scope=!other||other.scope===s.scope&&JSON.stringify(other.scopeTo)===JSON.stringify(s.scopeTo)?s.scope:[s.scope,other.scope].includes("me")?"me":"";
+  const scope=!other||other.scope===s.scope&&JSON.stringify(other.scopeTo)===JSON.stringify(s.scopeTo)&&JSON.stringify(other.scopeRoles)===JSON.stringify(s.scopeRoles)?s.scope:[s.scope,other.scope].includes("me")?"me":"";
   const next=$s(e,s.characterId,{content:t,state:i,importance:importance??original.importance,
     kind:original.kind,source:"user",pinned:s.pinned||other?.pinned,
-    title:same?old.title:"",brief:same?old.brief:"",scope,scopeTo:s.scopeTo,image:pic.image,imageName:pic.imageName,...extra});
+    title:same?old.title:"",brief:same?old.brief:"",scope,scopeTo:s.scopeTo,scopeRoles:s.scopeRoles,image:pic.image,imageName:pic.imageName,...extra});
   // Corrections, restores and merges inherit the complete selection. A
   // replacement must not turn a private source into an independent fact.
   e.db.run(`INSERT INTO memory_inputs(memory_id,message_id,conversation_id,sent_at,edited_at)
@@ -28496,19 +28536,32 @@ function ywMemPatch(e, cid, E, current) {
   if (E.scope !== undefined) {
     if (!ywMemScopes.includes(E.scope)) return bad("請重新選擇可見範圍");
     const to = E.scope === "some" ? [...new Set(Array.isArray(E.scopeTo) ? E.scopeTo.filter((x) => typeof x === "string") : [])] : [];
-    const changed = !current || current.scope !== E.scope || JSON.stringify([...current.scopeTo].sort()) !== JSON.stringify([...to].sort());
+    const roles=[];
+    if (E.scope==="some") {
+      if (!to.length || to.length>60) return bad("請重新選擇看得到這條記憶的角色");
+      const rows=ywRoleReviewRows(e.db,to,false);
+      for(const id of to){
+        const ch=id!==cid && zA(e.db,id);
+        if(!ch || ch.kind==="npc")return bad("請重新選擇看得到這條記憶的角色");
+        const stamp=rows.get(id)?.scope;
+        if(!ywScopeRole(e,id,stamp,E.scopeRoles))return bad("接收角色已變更，請重新開啟記憶館再選擇",409);
+        if(stamp.revision)roles.push({id,roleStamp:stamp});
+      }
+    }
+    const changed = !current || current.scope !== E.scope ||
+      JSON.stringify([...current.scopeTo].sort()) !== JSON.stringify([...to].sort()) ||
+      JSON.stringify(current.scopeRoles||[])!==JSON.stringify(roles);
     if (changed && (E.scope === "some" || E.scope === "all")) {
       if (!ywMP(e, cid).share) return bad("要先在「記憶管理」打開「跨角色記憶共享」", 403);
-      if (E.scope === "some" && (!to.length || to.length > 60 || to.some((id) => { const ch = id !== cid && zA(e.db, id); return !ch || ch.kind === "npc"; }))) return bad("請重新選擇看得到這條記憶的角色");
     }
-    if (changed) extra.scope = E.scope, extra.scopeTo = to;
+    if (changed) extra.scope = E.scope, extra.scopeTo = to, extra.scopeRoles=roles;
   }
   return { extra };
 }
 function ywMemPatchRow(e, id, x) {
   const set = [], args = [], put = (c, v) => { set.push(`${c}=?`), args.push(v); };
   "title" in x && put("title", x.title || null), "brief" in x && put("brief", x.brief || null), "keys" in x && put("kwords", JSON.stringify(x.keys));
-  "scope" in x && (put("scope", x.scope || null), put("scope_to", x.scope === "some" ? JSON.stringify(x.scopeTo) : null));
+  "scope" in x && (put("scope", x.scope || null), put("scope_to", x.scope === "some" ? ywPackScope(x.scopeTo,x.scopeRoles) : null));
   "image" in x && put("image", x.image || null), "imageName" in x && put("image_name", x.imageName || null);
   set.length && e.db.run(`UPDATE memories SET ${set.join(", ")} WHERE id=?`, ...args, id);
 }
@@ -29213,6 +29266,9 @@ function ywRecallRows(e, id, ids=null) {
 // 不混進 ywRecallRows：整理、更正、去重、日記題目、向量索引都只看 TA 自己的記憶。
 function ywSharedRows(e, id) {
   if (!ywMP(e,id).longTerm) return [];
+  let identity;
+  const selected=m=>m.scopeTo.includes(id) &&
+    ywScopeRole(e,id,identity??=ywRoleIdentity(e).get(id),m.scopeRoles);
   const owners = new Map(), open = (cid) => {
     if (!owners.has(cid)) {
       const ch = zA(e.db, cid), P = ch && ywMP(e, cid);
@@ -29225,7 +29281,7 @@ function ywSharedRows(e, id) {
   return e.db.all(`SELECT memories.* FROM memories WHERE scope IN ('some','all') AND character_id<>? AND retracted_at IS NULL
     AND superseded_by IS NULL AND COALESCE(state,'')<>'待你同意' ${e.db.memorySourceFilter} ORDER BY created_at DESC LIMIT 300`,id)
     .map(ec).filter(m=>{
-      const own=Of(m.kind) && (m.scope==="all" || m.scopeTo.includes(id)) && open(m.characterId);
+      const own=Of(m.kind) && (m.scope==="all" || selected(m)) && open(m.characterId);
       return own && !own.locks[m.id];
     }).map(m=>({...m,pinned:false,owner:owners.get(m.characterId).name}));
 }
@@ -36840,7 +36896,10 @@ function ywForgetRoleSettings(db,id) {
       prefix,prefix,prefix);
 }
 function CMA(e, A) {
+  let affected, wasShared;
   e.db.tx(() => {
+    wasShared=!!e.db.get("SELECT 1 FROM memories WHERE character_id=? AND scope IN ('some','all') LIMIT 1",A);
+    affected=ywRetireRecipient(e.db,A);
     const t = e.db.all("SELECT id, members FROM conversations");
     for (const i of t) {
       const n = JSON.parse(i.members);
@@ -36859,7 +36918,8 @@ function CMA(e, A) {
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
       e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type IN ('char_post','char_comment','letter_delivery') AND character_id = ?", A);
   });
-  try { ywMemoryChanged(e,A); } catch {}
+  try { ywMemoryChanged(e,A,[],wasShared || !!affected?.size); } catch {}
+  for(const owner of affected || [])try {e.bus.publish({type:"memory_change",characterId:owner});}catch{}
   try { if(e.db.getSetting('core.permissions.v1',null))ywCoreHandle(e)?.events.revoke(A); } catch { /* 已刪角色也不能通過讀取檢查 */ }
   ywTpChanged(e,A,["phone","diary"],true);
   ywGuestChanged(e,A);
@@ -55786,6 +55846,11 @@ function zUA(e) {
     return c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
     const view=c.req.query("view");
+    if (view==="memory-picker") {
+      c.header("Cache-Control","private, no-store");
+      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      return c.json(ywRecipientList(A.db,En(A.db)));
+    }
     if (view==="avatar") {
       // The editor needs a picker once and a single identity check for each
       // preview. Keep private character fields out of the iframe, including
@@ -56513,7 +56578,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     try { indexed = await globalThis.YWVecMem.forgetMemories(owner,[id]); } catch {}
     return c.json({ ok: true, affected: 1, indexed });
   }), i.post("/api/memories/:id/share",async c=>{
-    const id=c.req.param("id"), {characterId:cid,recipient,original,confirmed}=await c.req.json();
+    const id=c.req.param("id"), {characterId:cid,recipient,original,confirmed,recipientStamp}=await c.req.json();
     if(typeof cid!=="string")return c.json({error:"請指定來源角色"},400);
     const src=A.db.get("SELECT * FROM memories WHERE id=? AND character_id=? AND retracted_at IS NULL",id,cid);
     if(!src || src.superseded_by || src.state==="待你同意" || !Of(src.kind))
@@ -56522,6 +56587,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({error:"記憶分享未獲授權，請檢查角色和本機鎖定設定"},403);
     const dst=typeof recipient==="string"&&zA(A.db,recipient);
     if(!dst || recipient===cid || dst.kind==="npc")return c.json({error:"請重新選擇接收角色"},400);
+    if(!ywScopeRole(A,recipient,ywRoleIdentity(A).get(recipient),recipientStamp?[{id:recipient,roleStamp:recipientStamp}]:[]))
+      return c.json({error:"接收角色已變更，請重新開啟記憶館再選擇"},409);
     const m=ec(src);
     if(!original || original.content!==m.content || ywMemStale(m,original))return c.json({error:"記憶已變更，請先核對要分享的內容"},409);
     const kind=m.kind==="milestone"?"event":m.kind;

@@ -32,7 +32,10 @@ try {
   await page.evaluate(async()=>{
     const app=YWVecMemApp,{db}=app,D=864e5,now=Date.now();
     db.setSetting('yw:initMode','none'); db.setSetting('angel:sim',false); YWVecMem.setCfg({mode:'local'});
-    for(const [id,name] of [['mira','米拉'],['noel','諾爾'],['vera','薇拉']]){
+    db.run("INSERT INTO characters(id,name,data,created_at,updated_at) VALUES('vera','薇拉','{}',?,?)",now-90*D,now)
+    const removed=await fetch('/api/characters/vera',{method:'DELETE'})
+    if(!removed.ok)throw new Error('test character not retired')
+    for(const [id,name] of [['mira','米拉'],['noel','諾爾'],['vera','薇拉'],['namesake','薇拉']]){
       db.run('INSERT INTO characters(id,name,data,created_at,updated_at) VALUES(?,?,?,?,?)',id,name,JSON.stringify({proactiveOff:true,memoryPrefs:{longTerm:true}}),now-90*D,now);
       db.run("INSERT INTO conversations(id,type,members,settings,created_at) VALUES(?,'direct',?,'{}',?)",'room_'+id,JSON.stringify([id]),now-90*D);
     }
@@ -138,6 +141,23 @@ try {
   await $('[data-m="scope-save"]').click(); await wait(()=>MM.byId('m1')?.scope==='some');
   assert.deepEqual([(await row('m1')).scope,(await row('m1')).scope_to],['some','["noel"]']);
   await wait(()=>/米拉、諾爾/.test(document.querySelector('[data-m="mem"][data-id="m1"]')?.textContent||'')); ok('誰看得到');
+
+  // Reusing an identifier never preselects the new recipient. Explicit
+  // selection records the current lifetime alongside the named audience.
+  await detail('m1'); await tap('[data-m="scope"]'); await wait(()=>document.querySelector('#me-scope'))
+  const revived=$('[data-to="vera"]'), namesake=$('[data-to="namesake"]')
+  assert.match(await revived.textContent(),/同名 [12]\/2.*已重建/)
+  assert.doesNotMatch(await namesake.textContent(),/已重建/)
+  assert.notEqual(await revived.textContent(),await namesake.textContent())
+  assert.equal(await revived.getAttribute('aria-checked'),'false')
+  await revived.evaluate(e=>e.click())
+  await $('[data-m="scope-save"]').click()
+  await wait(()=>MM.byId('m1')?.scopeRoles?.some(c=>c.id==='vera'))
+  const saved=JSON.parse((await row('m1')).scope_to)
+  assert.deepEqual(saved.ids.sort(),['noel','vera'])
+  assert.deepEqual(saved.roles,[{id:'vera',roleStamp:await page.evaluate(()=>YWRoleIdentity.get('vera'))}])
+  await wait(()=>document.getElementById('msheet').hidden)
+  ok('同名角色與重建後重新指定')
 
   // ---- V1／V7 修改與新增：標題、標籤、圖片
   await detail('m1'); await tap('.mm-acts [data-m="edit"]'); await wait(()=>document.querySelector('#me-tt'));
