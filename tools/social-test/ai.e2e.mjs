@@ -14,7 +14,7 @@ const ok = (t) => console.log('✓', t);
 const A = await account('小安'), B = await account('藍瀨'), room = await befriend(A, B); await model({ mode: 'ok', wait: 0, clear: 1, env: {} }); rich(A, 150); rich(B, 0);
 for (const [p, t] of [[B, '週六要不要去看海'], [A, '好啊，九點車站集合'], [B, '我先買來回車票'], [A, '那我查退潮時間']]) await say(p, room, t);
 await open(A); await open(B); const f = await chat(A, room), g = await chat(B, room);
-const sheet = f.locator('.so-sheet').last(), press = (name, exact = true) => f.getByRole('button', { name, exact }).last().click(), back = async () => { await f.evaluate(() => WarmthLinkExt.over.back()); await sleep(450); }, home = () => f.evaluate(() => WarmthLinkExt.call('ai-menu'));
+const sheet = f.locator('.so-sheet:not(.out)').last(), press = (name, exact = true) => f.getByRole('button', { name, exact }).last().click(), back = async () => { await f.evaluate(() => WarmthLinkExt.over.back()); await sleep(450); }, home = () => f.evaluate(() => WarmthLinkExt.call('ai-menu'));
 
 // 1 只有一方同意：送不出去，也沒有扣款；邀請對方，對方從聊天裡的卡片同意
 await home(); await press(/整理聊天/, false); await press('開始整理'); await press('同意授權'); await f.getByText('尚有 1 位成員未同意').waitFor(); assert.equal((await model()).seen.length, 0); assert.equal(coins(A), 150);

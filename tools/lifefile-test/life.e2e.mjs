@@ -75,7 +75,7 @@ async function page(p, name) {
   let fr = null;
   for (let i = 0; i < 100 && !fr; i++) { fr = frameOf(p, name); if (!fr) await sleep(100); }
   if (!fr) throw new Error('找不到頁面 ' + name);
-  await sleep(1200);
+  await fr.waitForLoadState('load', { timeout: 30000 }); await sleep(1200);   // 機器忙的時候，程式檔可能還沒載完
   return fr;
 }
 let shotN = 0;

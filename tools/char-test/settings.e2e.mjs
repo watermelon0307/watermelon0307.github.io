@@ -108,7 +108,7 @@ async function page(p, name) {
   let fr = null;
   for (let i = 0; i < 100 && !fr; i++) { fr = frameOf(p, name); if (!fr) await sleep(100); }
   if (!fr) throw new Error('找不到頁面 ' + name);
-  await sleep(1200);
+  await fr.waitForLoadState('load', { timeout: 30000 }); await sleep(1200);   // 機器忙的時候，程式檔可能還沒載完
   return fr;
 }
 async function waitFrame(p, name) { let fr = null; for (let i = 0; i < 100 && !fr; i++) { fr = frameOf(p, name); if (!fr) await sleep(100); } if (!fr) throw new Error('沒有打開 ' + name); return fr; }
@@ -574,7 +574,8 @@ async function desktop() {
   await lf.waitForFunction(() => window.YWHub && YWHub.S.st.mine === 'ready', null, { timeout: 15000 });
   const dId = await lf.evaluate(() => (YWHub.S.list.find((c) => c.src === 'mine' && /桌機測試改/.test(c.name)) || {}).id);
   await lf.evaluate((id) => YWHub.openDetail(id), dId);
-  await lf.waitForSelector('.hb-page [data-a="cset"]', { timeout: 10000 }); await sleep(700);   // 等角色頁滑進來（滑的時候整頁會暫時比較寬）
+  await lf.waitForSelector('.hb-page [data-a="cset"]', { timeout: 10000 }); await sleep(700);
+  await lf.waitForFunction(() => { const r = document.querySelector('#lbroot'); return r.scrollWidth <= r.clientWidth + 1; }, null, { timeout: 8000 }).catch(() => {});   // 等角色頁滑進來（滑的時候整頁會暫時比較寬）
   ok(await lf.evaluate(() => { const r = document.querySelector('#lbroot'), b = document.querySelector('.hb-page [data-a="cset"]'); return r.scrollWidth <= r.clientWidth + 1 && b.offsetHeight >= 44; }), '桌機・角色搜尋的角色頁不溢出，「角色設定」至少 44px');
   await shot(p, 'desktop-library');
   eq(errs, [], '桌機：沒有程式錯誤');
