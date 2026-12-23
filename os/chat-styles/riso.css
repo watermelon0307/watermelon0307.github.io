@@ -284,10 +284,12 @@ html[data-chat-style="riso"] .cr-room .cr-tybub > .d2{width:8px!important;height
 /* ===== 四、輸入列：快捷紙條貼在海報上，下面一張撕下來的報名表 ===== */
 html[data-chat-style="riso"] .cr-room .cr-foot{background:none;box-shadow:none}
 html[data-chat-style="riso"] .cr-room .cr-chips{padding:6px 14px 16px!important;gap:11px!important}
-html[data-chat-style="riso"] .cr-room :is(.cr-chip,.cr-fbtn){height:34px!important;padding:0 12px!important;border-radius:2px!important;background:var(--r-b)!important;color:var(--r-bi)!important;box-shadow:3px 3px 0 var(--r-bs)!important;font-weight:700!important;transform:rotate(1.1deg)}
+html[data-chat-style="riso"] .cr-room :is(.cr-chip,.cr-fbtn){height:36px!important;padding:0 12px!important;border-radius:2px!important;background:var(--r-b)!important;color:var(--r-bi)!important;box-shadow:3px 3px 0 var(--r-bs)!important;font-weight:700!important;transform:rotate(1.1deg)}
 html[data-chat-style="riso"] .cr-room .cr-chip:nth-child(3n+1){background:var(--r-a)!important;color:var(--r-ai)!important;box-shadow:3px 3px 0 var(--r-as)!important;transform:rotate(-1.3deg)}
 html[data-chat-style="riso"] .cr-room .cr-chip:nth-child(3n){background:var(--r-c)!important;color:var(--r-ci)!important;box-shadow:3px 3px 0 var(--r-cs)!important;transform:rotate(-.8deg)}
 html[data-chat-style="riso"] .cr-room .cr-chip svg{color:inherit!important;stroke-width:2}
+html[data-chat-style="riso"] :is(.cr-chip,.cr-fbtn,.wf-tabs button){position:relative}
+html[data-chat-style="riso"] :is(.cr-chip,.cr-fbtn,.wf-tabs button)::before{content:"";position:absolute;inset:-4px 0}
 html[data-chat-style="riso"] .cr-room .cr-reply{margin:0 12px 12px!important;border-radius:2px!important;background:var(--r-b)!important;box-shadow:inset 4px 0 0 var(--c-acc),3px 3px 0 var(--r-bs)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-chat-style="riso"] .cr-room .cr-inbar{position:relative;z-index:1;gap:3px!important;padding:8px 10px 18px!important;background:var(--r-pp)!important}
 html[data-chat-style="riso"] .cr-room .cr-inbar::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:12px;margin-bottom:-1px;background:var(--r-pp);-webkit-mask:var(--r-u2) 0 0 / 360px 100% repeat-x;mask:var(--r-u2) 0 0 / 360px 100% repeat-x;pointer-events:none}
@@ -323,6 +325,9 @@ html.wos-wide[data-chat-style="riso"] .cr-room .cr-row{max-width:72%!important}
 html.wos-wide[data-chat-style="riso"] .cr-room .cr-top{padding-left:max(14px,calc(50% - 384px))!important;padding-right:max(14px,calc(50% - 384px))!important}
 html.wos-wide[data-chat-style="riso"] .cr-room .cr-inbar{padding-left:max(14px,calc(50% - 370px))!important;padding-right:max(14px,calc(50% - 370px))!important}
 html.wos-wide[data-chat-style="riso"] .cr-room :is(.cr-chips,.emop,.stkp){padding-left:max(18px,calc(50% - 370px))!important;padding-right:max(18px,calc(50% - 370px))!important}
+html.wos-wide[data-chat-style="riso"] .cs-on .wx-scroll{overflow-x:clip}
+html.wos-wide[data-chat-style="riso"] .cs-top{background:linear-gradient(90deg,transparent calc(100% - 170px),var(--c-top) calc(100% - 20px)),var(--r-ht) no-repeat right 40px top / 290px auto,var(--c-top);box-shadow:-300px 0 0 var(--c-top),300px 0 0 var(--c-top)}
+html.wos-wide[data-chat-style="riso"] .cs-top::before,html.wos-wide[data-chat-style="riso"] .cs-top::after{left:-360px;right:-360px}
 html.wos-wide[data-chat-style="riso"] .cs-nav[data-kind="bar"]{padding-left:max(8px,calc(50% - 300px));padding-right:max(8px,calc(50% - 300px))}
 @media (max-width:350px){
   html[data-chat-style="riso"] .cr-room .cr-who-av{display:none!important}
