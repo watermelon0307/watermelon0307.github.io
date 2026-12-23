@@ -20,6 +20,11 @@ const fflate = createRequire(import.meta.url)(join(ROOT, 'vendor/fflate/fflate.u
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.wasm': 'application/wasm', '.woff2': 'font/woff2' };
 const srv = createServer((req, res) => {
+  // Playwright's serviceWorkers: 'block' reads navigator.serviceWorker in
+  // every frame. The opaque preview must throw on that read, so its real
+  // error counter saw an extra failure. Reject worker installs at the
+  // test origin instead. Keep the sandbox, probe and CSP unchanged.
+  if (req.headers['service-worker'] === 'script') { res.writeHead(403).end(); return; }
   let f; try { f = resolve(ROOT, '.' + decodeURIComponent(new URL(req.url, 'http://x').pathname)); if (statSync(f).isDirectory()) f = join(f, 'index.html'); } catch { res.writeHead(404).end(); return; }
   if (!f.startsWith(ROOT + sep)) { res.writeHead(403).end(); return; }
   const type = MIME[extname(f)] || 'application/octet-stream';
@@ -48,7 +53,7 @@ async function model(ctx) {
   });
 }
 const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });   // 沒有 UTF-8 語系時，中文檔名會變成 download
-const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, locale: 'zh-TW', colorScheme: process.env.WORK_OS || (DARK ? 'dark' : 'light'), serviceWorkers: 'block', acceptDownloads: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, locale: 'zh-TW', colorScheme: process.env.WORK_OS || (DARK ? 'dark' : 'light'), acceptDownloads: true, deviceScaleFactor: SHOTS ? 2 : 1 });
 await model(ctx);
 const p = await ctx.newPage(), errs = [];
 p.setDefaultTimeout(12000);
@@ -223,8 +228,9 @@ try {
     const lab = await import('./lab.mjs').catch((e) => { if (e.code === 'ERR_MODULE_NOT_FOUND') return null; throw e; });
     if (lab) await lab.run({ p, nav, api, get, until, sleep, shot, ok, assert, conv, role, parent, calls, script, PAGE, file, idle, f: await nav('Files.html') });
   }
-  // 沙盒裡故意弄壞的那幾個錯誤不算；serviceWorker 那句是 Playwright 自己在沙盒 iframe 裡碰到的
-  assert.deepEqual(errs.filter((e) => !/lacks the 'allow-same-origin' flag|^喝太多 is not defined$|^沒接住$/.test(e)), []);
+  // Only the two errors deliberately raised by the sample are expected.
+  assert.equal(await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0);
+  assert.deepEqual(errs.filter((e) => !/^喝太多 is not defined$|^沒接住$/.test(e)), []);
   console.log('PASS 工作區與文件');
 } catch (e) {
   if (SHOTS) await p.screenshot({ path: join(SHOTS, 'zz-fail.png') }).catch(() => {});

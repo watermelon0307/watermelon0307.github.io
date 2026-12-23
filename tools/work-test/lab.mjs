@@ -72,10 +72,43 @@ export async function run({ p, nav, get, until, sleep, shot, ok, assert, conv, r
   await page.locator('#t').waitFor();
   const inner = await until(async () => { for (const x of p.frames()) if (await x.evaluate(() => !!document.getElementById('t') && typeof n === 'number').catch(() => false)) return x; }, '沙盒');
   const count = () => inner.evaluate(() => [n, document.getAnimations().filter((a) => a.playState === 'running').length]);
-  await nav('Files.html'); await sleep(800);
-  const [n1, run1] = await count(); await sleep(600); const [n2] = await count(); assert.equal(n2, n1, '離開後還在跑'); assert.equal(run1, 0);
-  await nav('AppLab.html'); await sleep(800); const [n3, run3] = await count(); assert.ok(n3 > n1); assert.equal(run3, 1);
-  ok('離開工坊時，預覽的動畫和計時器都停下來，回來接著跑');
+  await until(async () => { const [value, running] = await count(); return value > 1 && running === 1; }, '預覽開始');
+  for (let round = 0; round < 3; round++) {
+    await nav('Files.html');
+    // Loading Files can take longer than one animation under load. Start
+    // measuring once the preview is actually parked, not on navigation.
+    await until(async () => {
+      const [start, active] = await count();
+      if (active) return false;
+      await sleep(150);
+      return (await count())[0] === start;
+    }, '預覽停下');
+    const [n1, run1] = await count();
+    await inner.evaluate(() => {
+      window.checkPreview = { cancelled: 0, frames: 0, repeats: 0 };
+      const c = window.checkPreview;
+      const dropped = requestAnimationFrame(() => c.cancelled++);
+      cancelAnimationFrame(dropped);
+      const discarded = setInterval(() => c.cancelled++, 10);
+      clearTimeout(discarded);
+      requestAnimationFrame(() => c.frames++);
+      const timer = setInterval((value) => { c.repeats += value; clearInterval(timer); }, 30, 2);
+    });
+    await sleep(600);
+    const [n2, run2] = await count();
+    assert.equal(n2, n1, '離開後還在跑');
+    assert.equal(run1 + run2, 0);
+    assert.deepEqual(await inner.evaluate(() => window.checkPreview), { cancelled: 0, frames: 0, repeats: 0 });
+    await nav('AppLab.html');
+    await until(async () => {
+      const [value, active] = await count();
+      return active && value > n1 && await inner.evaluate(() => checkPreview.frames && checkPreview.repeats);
+    }, '預覽接著跑');
+    await sleep(180);
+    assert.equal((await count())[1], 1, '重開後多跑了一份動畫');
+    assert.deepEqual(await inner.evaluate(() => window.checkPreview), { cancelled: 0, frames: 1, repeats: 2 });
+  }
+  ok('三次離開工坊都停下動畫與計時器，回來只跑一份，取消過的工作不重啟');
 
   // 還沒存的草稿不會被默默換掉
   await nav('AppLab.html');

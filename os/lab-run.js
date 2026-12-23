@@ -9,7 +9,7 @@
   var W = window.WOS || {}, $ = function (id) { return document.getElementById(id); };
   var MAX_LINES = 200, MAX_TEXT = 500, MAX_RATE = 40, MAX_PNG = 8e6;
   var K = { err: '錯誤', warn: '警告', log: '記錄' };
-  var H = null, logs = [], over = 0, rate = { t: 0, n: 0, e: 0 }, wait = null, seq = 0;
+  var H = null, resting = false, logs = [], over = 0, rate = { t: 0, n: 0, e: 0 }, wait = null, seq = 0;
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function clip(s, n) { var a = Array.from(String(s == null ? '' : s)); return a.length > n ? a.slice(0, n - 1).join('') + '…' : a.join(''); }
@@ -110,11 +110,54 @@
       var b = await new Promise(function (ok, no) { try { cv.toBlob(function (x) { if (x) { ok(x); } else { no(new Error('draw')); } }, 'image/png'); } catch (e) { no(e); } });
       return b.arrayBuffer();
     };
-    var rest = false, held = [], sound = [], media = [], still = [];
-    var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), every = window.setInterval.bind(window);
-    window.requestAnimationFrame = function (f) { if (rest) { held.push(f); return -held.length; } return raf(f); };
-    window.cancelAnimationFrame = function (n) { if (n < 0) { held[-n - 1] = null; } else { caf(n); } };
-    window.setInterval = function (f, t) { if (typeof f !== 'function') { return every(f, t); } var a = Array.prototype.slice.call(arguments, 2); return every(function () { if (!rest) { f.apply(window, a); } }, t); };
+    var rest = false, frames = new Map(), intervals = new Map(), sound = [], media = [], still = [];
+    var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
+    var every = window.setInterval.bind(window), clear = window.clearInterval.bind(window);
+    /* Keep the original browser ID as the caller's handle across pauses.
+       Stop the native repeaters as well as skipping pending callbacks. */
+    function armFrame(item) {
+      item.handle = raf(function (time) {
+        if (rest || frames.get(item.id) !== item) return;
+        frames.delete(item.id);
+        item.run.call(window, time);
+      });
+    }
+    window.requestAnimationFrame = function (f) {
+      if (typeof f !== 'function') return raf(f);
+      var item = { run: f };
+      armFrame(item);
+      item.id = item.handle;
+      frames.set(item.id, item);
+      if (rest) caf(item.handle);
+      return item.id;
+    };
+    window.cancelAnimationFrame = function (id) {
+      var item = frames.get(Number(id));
+      if (!item) return caf(id);
+      frames.delete(item.id);
+      caf(item.handle);
+    };
+    function armInterval(item) {
+      item.handle = every(function () {
+        if (!rest && intervals.get(item.id) === item) item.run.apply(window, item.args);
+      }, item.delay);
+    }
+    window.setInterval = function (f, t) {
+      if (typeof f !== 'function') return every.apply(window, arguments);
+      var item = { run: f, delay: Number(t) || 0, args: Array.prototype.slice.call(arguments, 2) };
+      armInterval(item);
+      item.id = item.handle;
+      intervals.set(item.id, item);
+      if (rest) clear(item.handle);
+      return item.id;
+    };
+    /* Browser timeouts and intervals share the same ID space. */
+    window.clearInterval = window.clearTimeout = function (id) {
+      var item = intervals.get(Number(id));
+      if (!item) return clear(id);
+      intervals.delete(item.id);
+      clear(item.handle);
+    };
     ['AudioContext', 'webkitAudioContext'].forEach(function (k) { var A = window[k]; if (A) { window[k] = new Proxy(A, { construct: function (T, a) { var c = new T(a[0]); sound.push(c); return c; } }); } });
     var play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () { if (media.indexOf(this) < 0) { media.push(this); } return play.apply(this, arguments); };
@@ -123,13 +166,24 @@
       rest = on;
       if (on) {
         still = [];
-        try { document.getAnimations().forEach(function (a) { if (a.playState === 'running') { a.pause(); still.push(a); } }); } catch (e) { still = []; }
+        frames.forEach(function (item) { caf(item.handle); });
+        intervals.forEach(function (item) { clear(item.handle); });
+        try {
+          document.getAnimations().forEach(function (a) {
+            if (a.playState !== 'running') return;
+            a.pause();
+            /* Removing a hidden frame from layout can cancel the old CSS
+               animation. Calling play() on an idle one duplicates its replacement. */
+            still.push({ play: function () { if (a.playState === 'paused') a.play(); } });
+          });
+        } catch (e) { /* Media and timers still follow visibility. */ }
         Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (x) { if (media.indexOf(x) < 0) { media.push(x); } });
         media.forEach(function (x) { if (!x.paused) { x.pause(); still.push(x); } });
         sound.forEach(function (c) { if (c.state === 'running') { c.suspend(); still.push({ play: function () { c.resume(); } }); } });
       } else {
         still.forEach(function (x) { try { var r = x instanceof HTMLMediaElement ? play.call(x) : x.play(); if (r && r.catch) { r.catch(function () { return; }); } } catch (e) { return; } }); still = [];
-        held.splice(0).forEach(function (f) { if (f) { raf(f); } });
+        frames.forEach(armFrame);
+        intervals.forEach(armInterval);
       }
     };
     window.addEventListener('message', function (e) {
@@ -139,6 +193,7 @@
       var id = e.data.id;
       shoot().then(function (buf) { send({ k: 'shot', id: id, png: buf }, [buf]); }, function (x) { send({ k: 'shot', id: id, bad: x && x.message === 'too_big' ? 'big' : 'draw' }); });
     });
+    send({ k: 'ready' });
   }
 
   // ---------- 記錄 ----------
@@ -170,6 +225,12 @@
 
   // ---------- 截圖（按了才做） ----------
   function onProbe(m) {
+    // A newly loaded preview may have missed the initial visibility event.
+    if (m.k === 'ready') {
+      var runner = resting && H && H.runner();
+      if (runner) runner.ask({ k: 'rest', on: true });
+      return;
+    }
     if (m.k === 'log') add(m.v === 'err' || m.v === 'warn' ? m.v : 'log', typeof m.m === 'string' ? m.m : '', Math.max(0, Math.floor(Number(m.l) || 0)));
     else if (m.k === 'shot' && wait && m.id === wait.id) {
       if (m.png instanceof ArrayBuffer && m.png.byteLength > 60 && m.png.byteLength < MAX_PNG) wait.ok(m.png);
@@ -350,7 +411,12 @@
       else if (navigator.clipboard) navigator.clipboard.writeText(text()).then(function () { H.toast('已複製'); }, function () { H.toast('這裡不能複製，請長按選取文字'); });
       else H.toast('這裡不能複製，請長按選取文字');
     });
-    if (W.onVisibility) W.onVisibility(function (on) { var r = H.runner(); if (r) r.ask({ k: 'rest', on: !on }); if (on) pick(); });
+    if (W.onVisibility) W.onVisibility(function (on) {
+      resting = !on;
+      var r = H.runner();
+      if (r) r.ask({ k: 'rest', on: resting });
+      if (on) pick();
+    });
   }
   window.YWLabRun = { probe: probe, onProbe: onProbe, reset: reset, mount: mount, openFile: openFile, pick: pick, state: function () { return { logs: logs.slice(), over: over }; } };
 })();

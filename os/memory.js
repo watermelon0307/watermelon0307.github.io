@@ -143,7 +143,11 @@
     try {
       var key = 'warmth.mem.meta.' + S.cid, value = JSON.stringify(m);
       localStorage.setItem(key,value);
-      return localStorage.getItem(key) === value;
+      // Storage events reach other windows only. Discard a stale backup
+      // preview in this window too, without sharing an id or the lock data.
+      if (localStorage.getItem(key) !== value) return false;
+      try { window.dispatchEvent(new Event('warmth:memory-policy')); } catch {}
+      return true;
     } catch { return false; }
   }
   function transferExpiry(replacements) {
