@@ -27,6 +27,8 @@
 :where(.so) :where(img, video, canvas) { display: block; max-width: 100%; }
 :where(.so) :where(b, strong) { font-weight: 600; }
 .so :is(button, a, input, textarea, select, [tabindex="0"]):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+/* 標題只是讓讀屏知道換頁了（程式把焦點放上去），不是可以按的東西，不畫框 */
+.so [tabindex="-1"]:focus-visible { outline: none !important; }
 .so [hidden] { display: none !important; }
 .so [aria-disabled="true"], .so :is(button, input, textarea, select):disabled { opacity: .45; pointer-events: none; }
 .so .so-num, .so time { font-variant-numeric: tabular-nums; }
@@ -195,7 +197,7 @@ html.wos-wide .so-sheet { left: max(0px, calc((100% - 560px) / 2)); right: max(0
 .so-sh h2 { flex: 1; min-width: 0; font: 700 19px/1.4 var(--serif); letter-spacing: .03em; outline: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .so-sb { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 8px 24px calc(env(safe-area-inset-bottom, 0px) + 36px); } .so-sb::-webkit-scrollbar { display: none; }
 .so-sb > .so-sec, .so-sb > .so-in > .so-sec { margin-left: 0; margin-right: 0; }
-.so-sheet .so-list:not(.flat) { background: var(--solid2); box-shadow: none; } .so-sb .so-note, .so-sb .so-h { margin-left: 4px; margin-right: 4px; }
+.so-sheet .so-list:not(.flat) { background: var(--solid2); box-shadow: none; } .so-sb .so-note, .so-sb .so-h { margin-left: 0; margin-right: 0; }
 .so-sheet .so-find { margin-left: 0; margin-right: 0; }
 .so-sf { flex: none; display: flex; gap: 12px; padding: 8px 24px calc(env(safe-area-inset-bottom, 0px) + 32px); } .so-sf > * { flex: 1; } .so-sf > .fit { flex: none; }
 .so-sheet:has(> .so-sf) > .so-sb { padding-bottom: 16px; }
