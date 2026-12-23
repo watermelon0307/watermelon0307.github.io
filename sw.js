@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-24a-voices";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23-v1702-offline-reader";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -637,7 +637,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-24a-voices";
+const STARTUP_VERSION = "2026-12-23-v1702-offline-reader";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -741,7 +741,7 @@ const STARTUP_COPIES = [
   ["yw-theme-tokens.css",32550,"212dac55da91e0d2647d1fa804fef30cfad17f8482356532a09974f1a0916892"],
   ["yw-timelab.js",69220,"4f5e8cd26e6884e5486464544c42ec6802fbd1bf0f43f0ee67a7e4acf40883b4"],
   ["yw-tutorial.css",15968,"6e0550d0d416f0b816cbfde3eb4ee27886c82720866f6a88e5da78d524905fa4"],
-  ["yw-tutorial.js",40771,"e65f0d3faa9c58703e76cc5741a614b2f170da0d847b2cdceb073b54de3d3b51"],
+  ["yw-tutorial.js",41770,"d24036a71e0732eed7d90e0b484fca10389938c87d1c5f0b9dfc2fc60fce433c"],
   ["yw-vfx.js",24434,"0980d7dd43596246b178ae7bdf7175396016e4e7aac553c99d5b67897d9e6b76"],
   ["yw-visit.js",5246,"6d5a1f443403adf0e1134d3985600707b960ea7d277afd0e3cece24bd39c1d4e"],
   ["yw-visual.css",9338,"c1b7dcecb34cc90586de8677b69c683731f33a9565d6a29be07e27a58007843f"],
@@ -1360,10 +1360,14 @@ const pagesCache = () => pagesC || (pagesC = caches.open(PAGES).catch((e) => { p
 // caches on this origin, or content that varies by account.
 const restartAssets = new Set(REOPEN);
 async function reopenFromShell(key) {
-  if (!restartAssets.has(key)) return null;
+  // A visited app can depend on an optional script that's already in this
+  // shell. Retrying that exact read doesn't add any install-time requests.
+  const startup=restartAssets.has(key);
+  if (!startup && (!IN_SHELL.has(key) || key.includes("?") || !/\.(?:m?js|css|wasm)$/i.test(key))) return null;
   try {
     const entry = await caches.match(key, {cacheName:SHELL, ignoreVary:true});
     if (entry?.url !== key || entry.type !== "basic" || !sharedFile(key,entry)) return null;
+    if (!startup && !variesByEncoding(entry)) return null;
     shellC = null;
     return entry;
   } catch { return null; }

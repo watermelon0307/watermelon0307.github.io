@@ -2834,12 +2834,76 @@ let gF = false;
 async function bD() {
   await Promise.all([...DD].map((e) => e.flush()));
 }
+// A large SQLite value can still be pending in the browser when a frame
+// is discarded, even after commit(). Start while navigation is beginning.
+// Do not request confirmation. Keep pagehide/visibilitychange for phones that
+// skip beforeunload, and don't keep a clean page out of the back cache.
+let ywExitWatching = false;
+function ywSaveBeforeLeave() { bD().catch(() => {}); }
+function ywWatchSaveExit(changed = false) {
+  if (changed === ywExitWatching && !gF) return;
+  const needed = !gF && (changed || [...DD].some(db => db.changed || db.pendingSave));
+  if (needed === ywExitWatching) return;
+  if (needed) window.addEventListener("beforeunload", ywSaveBeforeLeave);
+  else window.removeEventListener("beforeunload", ywSaveBeforeLeave);
+  ywExitWatching = needed;
+}
+// A same-app document navigation can outrun a queued IDB transaction.
+// Only defer script-initiated GETs to this same entry point. Never take
+// over links, forms, downloads, browser history, reloads or SPA changes.
+let ywMoveEpoch = 0, ywResumingMove = false;
+function ywForgetMove() { ++ywMoveEpoch; }
+function ywWaitForSave(event) {
+  if (!event.isTrusted) return;
+  // The router can initialise history.state while the first disk write
+  // is pending. Replacing state at the identical URL isn't a new trip.
+  if (event.destination.sameDocument && event.navigationType === "replace" &&
+      event.destination.url === location.href) return;
+  // WebKit can mark a location.assign from a tap as user-initiated.
+  // Links and forms always keep their native behavior.
+  const epoch = ++ywMoveEpoch;
+  if (ywResumingMove || !ywExitWatching || gF || !ywLoadOk || ywRestoreTransaction ||
+      !event.canIntercept || !event.cancelable || event.defaultPrevented ||
+      (event.userInitiated && !globalThis.navigator?.userActivation?.isActive) ||
+      event.sourceElement || event.formData || event.downloadRequest != null || event.info != null ||
+      event.destination.sameDocument || !["push","replace"].includes(event.navigationType) ||
+      event.destination.getState?.() != null) return;
+  const to = new URL(event.destination.url), from = location.href;
+  if (!/^https?:$/.test(to.protocol) || to.origin !== location.origin || to.pathname !== location.pathname ||
+      to.username || to.password) return;
+  const db = JE, files = ywFileEpoch, owner = ywSessionOwner(), replace = event.navigationType === "replace";
+  const active = () => epoch === ywMoveEpoch && !gF && !ywRestoreTransaction && JE === db &&
+    files === ywFileEpoch && from === location.href && owner === ywSessionOwner() &&
+    globalThis.YWIdn?.isCurrent?.() !== false &&
+    globalThis.ywLock?.writable?.() !== false;
+  if (!db || !owner || !active() || [...DD].some(db => db.inTx)) return;
+  event.preventDefault();
+  if (!event.defaultPrevented) return;
+  const resume = async () => {
+    // Edits can arrive while a previous transaction is in flight. Drain
+    // those edits too, yielding between snapshots. A newer navigation,
+    // restore, writer handoff or change of account supersedes this request.
+    while (active() && ywExitWatching) {
+      try { await bD(); }
+      catch { return; } // The failed writer offers retry and export.
+      if (active() && ywExitWatching) await new Promise(resolve => setTimeout(resolve, 32));
+    }
+    if (!active()) return;
+    ywResumingMove = true;
+    try {
+      if (replace) location.replace(to.href);
+      else location.assign(to.href);
+    } finally { ywResumingMove = false; }
+  };
+  resume().catch(() => console.warn("[存檔] 已取消這次換頁，請重新開啟。"));
+}
 // 寫入型 API 只要求排入存檔。備份、換帳號、離開頁面仍然走 bD 的立即快照。
 function ywAutoSave() {
   for (const db of DD) db.autoFlush();
 }
 function bz() {
   gF = true;
+  ywWatchSaveExit();
   ywStopMediaWrites();
   for (const e of DD) e.cancel();
 }
@@ -2949,6 +3013,7 @@ class FIA {
     // already requested the next copy, further edits share it.
     if (this.pendingSave && this.changed) return;
     this.changed = true;
+    if (this.key && !gF && DD.has(this)) ywWatchSaveExit(true);
     if (this.key && !this.inTx && !gF && !this.timer && this.idleSave === null) {
       this.timer = window.setTimeout(() => {
         this.timer = null;
@@ -3066,6 +3131,7 @@ class FIA {
     } finally {
       if (writing && this.pendingSave === writing) {
         this.pendingSave = null;
+        ywWatchSaveExit();
         // A new write already has a deadline. Keep it, unless an explicit API
         // save or the timer requested a flush while this copy was in flight.
         if (this.changed && !this.timer && !this.saveFailed && DD.has(this)) this.autoFlush();
@@ -3075,6 +3141,7 @@ class FIA {
   close() {
     this.chatIndex?.close();
     this.characterRows.clear(), this.flush().catch(() => {}), DD.delete(this), this.db.close();
+    ywWatchSaveExit();
   }
 }
 var tk = { exports: {} }, Bt = {};
@@ -25171,8 +25238,12 @@ function ywRecallMaxOf(v) {
   const n = Math.round(Number(v));
   return n >= 1 && n <= 3 ? n : 0;
 }
+function ywMemoryPrefs(p) {
+  return { longTerm: p.longTerm !== false, prefs: p.prefs !== false, share: p.share === true,
+    sensitive: p.sensitive !== false, trace: p.trace !== false, recallMax: ywRecallMaxOf(p.recallMax) };
+}
 function BS(e) {
-  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false, recallMax: ywRecallMaxOf(e.memoryPrefs.recallMax) } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone !== false, diary: !!e.privacyLock?.diary }, busyReplies: e.busyReplies === true, autoOff: ywAutoOffN(e.autoOff), quietOff: e.quietOff === true || void 0, emotionBase: ywEmoBaseN(e.emotionBase), dims: ywDimsN(e.dims), homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, proactiveVideoOff: e.proactiveVideoOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
+  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? ywMemoryPrefs(e.memoryPrefs) : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone !== false, diary: !!e.privacyLock?.diary }, busyReplies: e.busyReplies === true, autoOff: ywAutoOffN(e.autoOff), quietOff: e.quietOff === true || void 0, emotionBase: ywEmoBaseN(e.emotionBase), dims: ywDimsN(e.dims), homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, proactiveVideoOff: e.proactiveVideoOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
 }
 // 拉黑（2026-12）：blocked＝你把 TA 拉黑（TA 的訊息、主動來找你都收不到，你也傳不出去）；blockedMe＝TA 把你拉黑（block_user 工具，到 until 自動解除；
 // 這段時間你傳的訊息會被拒收）。兩個都只能從專用的路由或工具改，PUT /api/characters/:id 會把它們拿掉。
@@ -25614,14 +25685,52 @@ function uh(e, A, t) {
 function ea(e) {
   return { id: String(e.id), conversationId: String(e.conversation_id), turnId: e.turn_id ?? null, variant: Number(e.variant ?? 0), sender: String(e.sender), kind: e.kind, content: String(e.content), meta: st(e.meta, {}), createdAt: Number(e.created_at) };
 }
+// Before role generations, scope_to was a list of ids. Keep that shape
+// for original roles. After id reuse require explicit consent for the new
+// generation. Older readers see no ids in a versioned grant (fail closed).
+function ywScopeList(raw) {
+  const value=st(raw,null);
+  const ids=Array.isArray(value)?value:value?.v===1?value.ids:null;
+  const scopeTo=Array.isArray(ids)?ids.filter(id=>typeof id==="string"&&id).slice(0,60):[];
+  const roles=value?.v===1 && Array.isArray(value.roles) ?
+    value.roles.filter(r=>scopeTo.includes(r?.id)&&r.roleStamp).slice(0,60) : [];
+  return roles.length?{scopeTo,scopeRoles:roles}:{scopeTo};
+}
+function ywPackScope(ids,roles) {
+  const saved=Array.isArray(roles)?roles.filter(r=>ids.includes(r?.id)&&r.roleStamp):[];
+  return JSON.stringify(saved.length?{v:1,ids,roles:saved}:ids);
+}
+function ywScopeRole(e,id,stamp,grants) {
+  if(!stamp)return false;
+  const saved=Array.isArray(grants)&&grants.find(r=>r?.id===id);
+  return saved ? ywRoleIdentity(e).matches(stamp,saved) : !stamp.revision;
+}
+function ywRecipientList(db,list) {
+  const current=ywRoleReviewRows(db,list.map(c=>c.id),false);
+  return list.map(c=>{
+    const stamp=current.get(c.id)?.scope;
+    return stamp?.revision ? {...c,roleStamp:stamp} : c;
+  });
+}
+// Called inside the character deletion transaction, including archived
+// versions. Other recipients and the contents of the memory are untouched.
+function ywRetireRecipient(db,id) {
+  const owners=new Set();
+  for(const m of db.all("SELECT id,character_id,scope_to FROM memories WHERE scope='some' AND character_id<>?",id)){
+    const {scopeTo,scopeRoles}=ywScopeList(m.scope_to);
+    if(!scopeTo.includes(id))continue;
+    const keep=scopeTo.filter(item=>item!==id);
+    db.run("UPDATE memories SET scope=?,scope_to=? WHERE id=?",keep.length?"some":null,
+      keep.length?ywPackScope(keep,scopeRoles):null,m.id);
+    owners.add(m.character_id);
+  }
+  return owners;
+}
 function ec(e) {
   return { id: String(e.id), characterId: String(e.character_id), kind: String(e.kind), content: String(e.content), state: String(e.state ?? ""), importance: Number(e.importance), hits: Number(e.hits), pinned: !!e.pinned, source: String(e.source), retracted: e.retracted_at != null, createdAt: Number(e.created_at), valence: e.valence == null ? null : Number(e.valence), arousal: e.arousal == null ? null : Number(e.arousal), why: e.why ?? null, resolved: e.resolved_at != null, card: st(e.card, null), sourceMessageId: e.source_message_id ?? null, supersededBy: e.superseded_by ?? null, sourceQuote: e.source_quote ?? null, fixKind: e.fix_kind ?? null, fixQuote: e.fix_quote ?? null, fixedAt: e.fixed_at == null ? null : Number(e.fixed_at), keys: (() => {
     const k = st(e.kwords, []);
     return Array.isArray(k) ? k.map(String).slice(0, 8) : [];
-  })(), title: e.title ?? "", brief: e.brief ?? "", scope: ["some", "all", "me"].includes(e.scope) ? e.scope : "", scopeTo: (() => {
-    const k = st(e.scope_to, []);
-    return Array.isArray(k) ? k.map(String).slice(0, 60) : [];
-  })(), reviewed: e.reviewed_at == null ? null : Number(e.reviewed_at), image: e.image ?? "", imageName: e.image_name ?? "" };
+  })(), title: e.title ?? "", brief: e.brief ?? "", scope: ["some", "all", "me"].includes(e.scope) ? e.scope : "", ...ywScopeList(e.scope_to), reviewed: e.reviewed_at == null ? null : Number(e.reviewed_at), image: e.image ?? "", imageName: e.image_name ?? "" };
 }
 // 記憶的可見範圍（四種）：""＝只有 TA（預設）；some＝TA 和你指定的角色；all＝所有角色；me＝只有你看得到，TA 不會想起。
 const ywMemScopes = ["", "some", "all", "me"];
@@ -27904,6 +28013,22 @@ class ZE extends Error {
 }
 const DJ = { onFlashback: (e, A, t) => {
 } };
+// The memory window only needs the selected actor's settings. Neither
+// its picker nor its timeline needs inbox rows, provider keys or images
+// from the rest of the character library. Never call Rt or ZD here.
+function ywMemoryHall(e, actor, direct) {
+  const { memoryPrefs, persona, personality, occupation, background, relation, speech } = actor.data;
+  const rel = _o(e, actor.id, false);
+  let mock = false;
+  try { mock = e.llm.providerStatus("group")?.active?.provider === "mock"; } catch {}
+  return {
+    characterId: actor.id, roleStamp: ywRoleIdentity(e).get(actor.id), conversationId: direct?.id ?? null, mock,
+    data: { memoryPrefs, persona, personality, occupation, background, relation,
+      speech: { callUser: speech?.callUser, notes: speech?.notes, catchphrases: speech?.catchphrases, length: speech?.length } },
+    facts: ywFactEditorRows(e, actor.id),
+    relationship: { days: bMA(e, actor.id), log: rel?.enabled ? CfA(rel, e.data.tuning.relationship.logView) : [] }
+  };
+}
 function Kl(e, A, t = false) {
   return e.db.all(`SELECT * FROM memories WHERE character_id = ? ${t ? "" : "AND retracted_at IS NULL"} ORDER BY pinned DESC, created_at DESC`, A).map(ec);
 }
@@ -27960,6 +28085,8 @@ function ywMemLocal(cid) {
   catch { throw new ZE("讀不到本機記憶鎖定狀態，請稍後重試"); }
 }
 function ywMemStale(m,original) {
+  if (original && ["scopeTo","scopeRoles"].some(k=>Object.hasOwn(original,k) &&
+      JSON.stringify(original[k]??[])!==JSON.stringify(m[k]??[]))) return true;
   return !!original && ["content","state","kind","importance","resolved","pinned","title","brief","scope","image","imageName"].some(k=>
     Object.hasOwn(original,k) && original[k]!==m[k]);
 }
@@ -28108,8 +28235,8 @@ ${[...C.uref].map(([r, u]) => `- [${r}] ${ywTidyCut(u.content, 100)}（${Ye(new 
 }
 // 幾條合成一條：圖留第一張；範圍全部一樣才沿用，不一樣就收回成只有 TA，不會因為整理多給人看
 function ywMergeKeep(list) {
-  const pic = list.find((m) => m.image), key = (m) => JSON.stringify([m.scope, m.scopeTo]), same = list.every((m) => key(m) === key(list[0]));
-  return { image: pic?.image, imageName: pic?.imageName, scope: same ? list[0].scope : "", scopeTo: same ? list[0].scopeTo : [] };
+  const pic = list.find((m) => m.image), key = (m) => JSON.stringify([m.scope, m.scopeTo, m.scopeRoles]), same = list.every((m) => key(m) === key(list[0]));
+  return { image: pic?.image, imageName: pic?.imageName, scope: same ? list[0].scope : "", scopeTo: same ? list[0].scopeTo : [], scopeRoles:same ? list[0].scopeRoles : undefined };
 }
 function ywTidyApply(e, cid, planId, accept) {
   const P = ywTidyPlans.get(String(planId || ""));
@@ -28296,7 +28423,7 @@ function $s(e, A, t) {
   const i = Ze("mem_"), n = (s) => typeof s == "number" && Number.isFinite(s) ? Math.min(1, Math.max(0, s)) : null;
   // TA 自己寫的先標成待審核（0）；你自己寫的、匯入的、收藏的，和程式照事實記的（第一次聊天、關係升階、通話紀錄…）不用審核（NULL）
   const x = ywMemExtra(t), rv = t.reviewed !== void 0 ? t.reviewed : ["chat", "call", "listen"].includes(t.source ?? "chat") && t.state !== "待你同意" ? 0 : null;
-  return e.db.run("INSERT INTO memories(title, brief, kwords, scope, scope_to, reviewed_at, image, image_name, id, character_id, kind, content, state, importance, pinned, source, source_message_id, created_at, card, valence, arousal, why, source_quote) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", x.title || null, x.brief || null, x.keys.length ? JSON.stringify(x.keys) : null, x.scope || null, x.scope === "some" ? JSON.stringify(x.scopeTo) : null, rv, x.image || null, x.image && x.imageName || null, i, A, t.kind ?? "event", t.content.slice(0, 500), (t.state ?? "").slice(0, 200), Math.min(5, Math.max(1, Math.round(t.importance ?? 3))), t.pinned ? 1 : 0, t.source ?? "chat", t.sourceMessageId ?? null, t.at ?? e.now().getTime(), t.card ? JSON.stringify({ ...t.card, title: t.card.title.slice(0, 30), line: t.card.line.slice(0, 40) }) : null, n(t.valence), n(t.arousal), typeof t.why == "string" && t.why.trim() ? t.why.trim().slice(0, 80) : null, typeof t.sourceQuote == "string" && t.sourceQuote.trim() ? t.sourceQuote.trim().slice(0, 200) : null), ec(e.db.get("SELECT * FROM memories WHERE id = ?", i));
+  return e.db.run("INSERT INTO memories(title, brief, kwords, scope, scope_to, reviewed_at, image, image_name, id, character_id, kind, content, state, importance, pinned, source, source_message_id, created_at, card, valence, arousal, why, source_quote) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", x.title || null, x.brief || null, x.keys.length ? JSON.stringify(x.keys) : null, x.scope || null, x.scope === "some" ? ywPackScope(x.scopeTo,t.scopeRoles) : null, rv, x.image || null, x.image && x.imageName || null, i, A, t.kind ?? "event", t.content.slice(0, 500), (t.state ?? "").slice(0, 200), Math.min(5, Math.max(1, Math.round(t.importance ?? 3))), t.pinned ? 1 : 0, t.source ?? "chat", t.sourceMessageId ?? null, t.at ?? e.now().getTime(), t.card ? JSON.stringify({ ...t.card, title: t.card.title.slice(0, 30), line: t.card.line.slice(0, 40) }) : null, n(t.valence), n(t.arousal), typeof t.why == "string" && t.why.trim() ? t.why.trim().slice(0, 80) : null, typeof t.sourceQuote == "string" && t.sourceQuote.trim() ? t.sourceQuote.trim().slice(0, 200) : null), ec(e.db.get("SELECT * FROM memories WHERE id = ?", i));
 }
 function a$(e, A, t, i) {
   if (!Of(t.kind)) return "refused";
@@ -28381,10 +28508,10 @@ function g$(e, A, t, i, importance, prior, other, extra={}) {
   // 內容改了而沒有重寫標題、概述：舊的可能已經不對，寧可空著。
   // 範圍只沿用目前這一版的；合併時取比較窄的那一個，不會因為合併多給人看。
   const same=t===original.content, old=ec(original), pic=s.image?s:other?.image?other:old;
-  const scope=!other||other.scope===s.scope&&JSON.stringify(other.scopeTo)===JSON.stringify(s.scopeTo)?s.scope:[s.scope,other.scope].includes("me")?"me":"";
+  const scope=!other||other.scope===s.scope&&JSON.stringify(other.scopeTo)===JSON.stringify(s.scopeTo)&&JSON.stringify(other.scopeRoles)===JSON.stringify(s.scopeRoles)?s.scope:[s.scope,other.scope].includes("me")?"me":"";
   const next=$s(e,s.characterId,{content:t,state:i,importance:importance??original.importance,
     kind:original.kind,source:"user",pinned:s.pinned||other?.pinned,
-    title:same?old.title:"",brief:same?old.brief:"",scope,scopeTo:s.scopeTo,image:pic.image,imageName:pic.imageName,...extra});
+    title:same?old.title:"",brief:same?old.brief:"",scope,scopeTo:s.scopeTo,scopeRoles:s.scopeRoles,image:pic.image,imageName:pic.imageName,...extra});
   // Corrections, restores and merges inherit the complete selection. A
   // replacement must not turn a private source into an independent fact.
   e.db.run(`INSERT INTO memory_inputs(memory_id,message_id,conversation_id,sent_at,edited_at)
@@ -28429,19 +28556,32 @@ function ywMemPatch(e, cid, E, current) {
   if (E.scope !== undefined) {
     if (!ywMemScopes.includes(E.scope)) return bad("請重新選擇可見範圍");
     const to = E.scope === "some" ? [...new Set(Array.isArray(E.scopeTo) ? E.scopeTo.filter((x) => typeof x === "string") : [])] : [];
-    const changed = !current || current.scope !== E.scope || JSON.stringify([...current.scopeTo].sort()) !== JSON.stringify([...to].sort());
+    const roles=[];
+    if (E.scope==="some") {
+      if (!to.length || to.length>60) return bad("請重新選擇看得到這條記憶的角色");
+      const rows=ywRoleReviewRows(e.db,to,false);
+      for(const id of to){
+        const ch=id!==cid && zA(e.db,id);
+        if(!ch || ch.kind==="npc")return bad("請重新選擇看得到這條記憶的角色");
+        const stamp=rows.get(id)?.scope;
+        if(!ywScopeRole(e,id,stamp,E.scopeRoles))return bad("接收角色已變更，請重新開啟記憶館再選擇",409);
+        if(stamp.revision)roles.push({id,roleStamp:stamp});
+      }
+    }
+    const changed = !current || current.scope !== E.scope ||
+      JSON.stringify([...current.scopeTo].sort()) !== JSON.stringify([...to].sort()) ||
+      JSON.stringify(current.scopeRoles||[])!==JSON.stringify(roles);
     if (changed && (E.scope === "some" || E.scope === "all")) {
       if (!ywMP(e, cid).share) return bad("要先在「記憶管理」打開「跨角色記憶共享」", 403);
-      if (E.scope === "some" && (!to.length || to.length > 60 || to.some((id) => { const ch = id !== cid && zA(e.db, id); return !ch || ch.kind === "npc"; }))) return bad("請重新選擇看得到這條記憶的角色");
     }
-    if (changed) extra.scope = E.scope, extra.scopeTo = to;
+    if (changed) extra.scope = E.scope, extra.scopeTo = to, extra.scopeRoles=roles;
   }
   return { extra };
 }
 function ywMemPatchRow(e, id, x) {
   const set = [], args = [], put = (c, v) => { set.push(`${c}=?`), args.push(v); };
   "title" in x && put("title", x.title || null), "brief" in x && put("brief", x.brief || null), "keys" in x && put("kwords", JSON.stringify(x.keys));
-  "scope" in x && (put("scope", x.scope || null), put("scope_to", x.scope === "some" ? JSON.stringify(x.scopeTo) : null));
+  "scope" in x && (put("scope", x.scope || null), put("scope_to", x.scope === "some" ? ywPackScope(x.scopeTo,x.scopeRoles) : null));
   "image" in x && put("image", x.image || null), "imageName" in x && put("image_name", x.imageName || null);
   set.length && e.db.run(`UPDATE memories SET ${set.join(", ")} WHERE id=?`, ...args, id);
 }
@@ -29146,6 +29286,9 @@ function ywRecallRows(e, id, ids=null) {
 // 不混進 ywRecallRows：整理、更正、去重、日記題目、向量索引都只看 TA 自己的記憶。
 function ywSharedRows(e, id) {
   if (!ywMP(e,id).longTerm) return [];
+  let identity;
+  const selected=m=>m.scopeTo.includes(id) &&
+    ywScopeRole(e,id,identity??=ywRoleIdentity(e).get(id),m.scopeRoles);
   const owners = new Map(), open = (cid) => {
     if (!owners.has(cid)) {
       const ch = zA(e.db, cid), P = ch && ywMP(e, cid);
@@ -29158,7 +29301,7 @@ function ywSharedRows(e, id) {
   return e.db.all(`SELECT memories.* FROM memories WHERE scope IN ('some','all') AND character_id<>? AND retracted_at IS NULL
     AND superseded_by IS NULL AND COALESCE(state,'')<>'待你同意' ${e.db.memorySourceFilter} ORDER BY created_at DESC LIMIT 300`,id)
     .map(ec).filter(m=>{
-      const own=Of(m.kind) && (m.scope==="all" || m.scopeTo.includes(id)) && open(m.characterId);
+      const own=Of(m.kind) && (m.scope==="all" || selected(m)) && open(m.characterId);
       return own && !own.locks[m.id];
     }).map(m=>({...m,pinned:false,owner:owners.get(m.characterId).name}));
 }
@@ -29501,13 +29644,26 @@ function ZD(e, A) {
   if (!ywMP(e,A).longTerm) return null;
   const t = e.db.getSetting(`firstmeet:${A}`, false);
   if (t === true || typeof t == "string" && e.db.get("SELECT id FROM messages WHERE id = ? AND deleted_at IS NULL", t)) return null;
-  const i = Rt(e, A), n = e.db.get("SELECT * FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL AND kind IN ('text','voice') ORDER BY created_at LIMIT 1", i.id);
+  // Imported chats can predate the first-meeting card. Never open a new
+  // thread, look in a side conversation, or use an isolated main thread.
+  const i = ywMainRow(e.db, A, "id, settings");
+  if (!i || st(i.settings, {})?.noRecall === true) return null;
+  const n = e.db.get("SELECT * FROM messages WHERE conversation_id = ? AND sender = 'user' AND deleted_at IS NULL AND kind IN ('text','voice') ORDER BY created_at, rowid LIMIT 1", i.id);
   if (!n) return null;
   const s = ea(n);
-  if (s.meta?.noMem || s.meta?.visit || s.meta?.recalled || s.meta?.error) return null;
-  if (e.db.setSetting(`firstmeet:${A}`, s.id), B$(e, A, "初遇")) return null;
+  if (s.meta?.noMem || s.meta?.visit || s.meta?.recalled || s.meta?.error || s.meta?.crisis) return null;
+  // Screen the full source before truncation. The card's line is also
+  // displayed on its own, outside the redacted text of a memory.
+  if (!s.content?.trim() || ywSensHold(e, A, s.content) || ywPMSecret(s.content) !== s.content) return null;
   const a = ot(e.db), r = s.content.replace(/\s+/g, " ").slice(0, 40);
-  return $s(e, A, { reviewed: null, kind: "milestone", content: `第一次聊天，${a.nickname || a.name || "對方"}說：「${r}」`, state: "", importance: 5, source: "chat", sourceMessageId: s.id, at: s.createdAt, card: { title: "初遇", date: Ye(new Date(s.createdAt)), line: r, sourceMessageId: s.id, conversationId: i.id } });
+  const content = `第一次聊天，${a.nickname || a.name || "對方"}說：「${r}」`;
+  if (ywPMSecret(content) !== content) return null;
+  const card = B$(e, A, "初遇") ? null : $s(e, A, {
+    reviewed: null, kind: "milestone", content, state: "", importance: 5, source: "chat", sourceMessageId: s.id, at: s.createdAt,
+    card: { title: "初遇", date: Ye(new Date(s.createdAt)), line: r, sourceMessageId: s.id, conversationId: i.id }
+  });
+  e.db.setSetting(`firstmeet:${A}`, s.id);
+  return card;
 }
 function E$(e, A) {
   const t = e.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", A);
@@ -36774,7 +36930,10 @@ function ywForgetRoleSettings(db,id) {
       prefix,prefix,prefix);
 }
 function CMA(e, A) {
+  let affected, wasShared;
   e.db.tx(() => {
+    wasShared=!!e.db.get("SELECT 1 FROM memories WHERE character_id=? AND scope IN ('some','all') LIMIT 1",A);
+    affected=ywRetireRecipient(e.db,A);
     const t = e.db.all("SELECT id, members FROM conversations");
     for (const i of t) {
       const n = JSON.parse(i.members);
@@ -36793,7 +36952,8 @@ function CMA(e, A) {
       e.db.run("DELETE FROM comments WHERE post_id IN (SELECT id FROM posts WHERE author_type = 'character' AND author_id = ?)", A), e.db.run("DELETE FROM posts WHERE author_type = 'character' AND author_id = ?", A), e.db.run("DELETE FROM comments WHERE author_type = 'character' AND author_id = ?", A),
       e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND type IN ('char_post','char_comment','letter_delivery') AND character_id = ?", A);
   });
-  try { ywMemoryChanged(e,A); } catch {}
+  try { ywMemoryChanged(e,A,[],wasShared || !!affected?.size); } catch {}
+  for(const owner of affected || [])try {e.bus.publish({type:"memory_change",characterId:owner});}catch{}
   try { if(e.db.getSetting('core.permissions.v1',null))ywCoreHandle(e)?.events.revoke(A); } catch { /* 已刪角色也不能通過讀取檢查 */ }
   ywTpChanged(e,A,["phone","diary"],true);
   ywGuestChanged(e,A);
@@ -39221,6 +39381,28 @@ function _kA(e, A, t) {
 // 每一塊記 src（'ai'／'template'）、why（no-model／failed）；track 記寫的時候是戀愛線還是親情線（相冊用來分開「偷拍你」）。
 // 範本只留在快取裡，不給畫面（zkA、qkA、PkA、相冊都會濾掉）。opt.regen（「重試」）：只重寫還是範本的那幾塊，'ai' 的不動；
 // 同一位角色同一天同時只跑一次。舊快取沒有 src 的，ywTpExtraSrc 用同樣的種子重算範本比對。
+// Use only the bounded, already visible list to decide who needs a suffix.
+// Contact and permission views may have different members. A display label
+// is never a capability, a model input or a key for changing a grant.
+function ywTpLabels(from,visible) {
+  const match=name=>String(name).normalize("NFKC").replace(/\s+/gu,"").toLowerCase();
+  const own=match(from.name), counts=new Map([[own,1]]), used=new Set([own]), labels=new Map();
+  for(const peer of visible){
+    const key=match(peer.name);
+    counts.set(key,(counts.get(key)||0)+1);
+    used.add(key);
+  }
+  for(const peer of visible){
+    let name=peer.name;
+    if(counts.get(match(name))>1){
+      name+=" · "+AM(JSON.stringify([peer.id,peer.createdAt])).toString(36).slice(-4).toUpperCase();
+      while(used.has(match(name)))name+="·";
+      used.add(match(name));
+    }
+    labels.set(peer.id,name);
+  }
+  return labels;
+}
 // 聯絡人與 App 紀錄共用手機鎖。只讀取本機已經存在的關係與活動，
 // 不會開起其他 App、產生日程或對話，也不會把點閱動作寫回角色生活。
 function ywTpDirectory(A,id,mode) {
@@ -39252,11 +39434,14 @@ function ywTpDirectory(A,id,mode) {
       for(const r of db.all("SELECT a,b FROM social_friends WHERE status='friends' AND (a=? OR b=?) "+
           "ORDER BY updated_at DESC,a,b LIMIT 32",id,id))add(r.a===id?r.b:r.a,"friend");
     }
-    const relations=db.all("SELECT b,description FROM relations WHERE a=? ORDER BY b LIMIT 32",id);
-    for(const r of relations)add(r.b,"relation");
+    const descriptions=new Map();
+    for(const r of db.all("SELECT b,description FROM relations WHERE a=? ORDER BY b LIMIT 32",id)){
+      add(r.b,"relation");
+      descriptions.set(r.b,r.description);
+    }
     for(const peer of globalThis.YWAngel?.phonePeers?.(ywEventBridge(A),id)||[])add(peer,"meeting");
     if(!sources.size)return [empty,200];
-    const peers=db.all("SELECT id,name,data,kind FROM characters c WHERE c.id IN (SELECT value FROM json_each(?))"+
+    const peers=db.all("SELECT id,name,data,kind,created_at FROM characters c WHERE c.id IN (SELECT value FROM json_each(?))"+
       (blocks?" AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=c.id)":"")+
       (tables.has("an_accounts")?" AND NOT EXISTS(SELECT 1 FROM an_accounts a WHERE a.id=c.id AND a.active=0)":""),
       JSON.stringify([...sources.keys()]));
@@ -39264,16 +39449,17 @@ function ywTpDirectory(A,id,mode) {
     for(const row of peers){
       const peer=Q7(row);
       if(!visible(peer))continue;
-      const desc=relations.find(x=>x.b===peer.id)?.description;
+      const desc=descriptions.get(peer.id);
       if(desc && (ch.data.familyLock || peer.data.familyLock) && (u7(desc) || ywKinRomRe.test(desc)))continue;
-      allowed.set(peer.id,peer.name);
+      allowed.set(peer.id,{id:peer.id,name:peer.name,createdAt:peer.createdAt});
     }
-    const items=[];
-    for(const [peer,source] of sources){
-      if(allowed.has(peer))items.push({name:allowed.get(peer),source});
-      if(items.length===32)break;
+    const list=[];
+    for(const peer of sources.keys()){
+      if(allowed.has(peer))list.push(allowed.get(peer));
+      if(list.length===32)break;
     }
-    return [{contacts:items},200];
+    const labels=ywTpLabels(ch,list);
+    return [{contacts:list.map(p=>({name:labels.get(p.id),source:sources.get(p.id)}))},200];
   }
   // 依本地曆日（今天及前六天），不將存取時間、範本或角色未曾參與的排程算成 App 使用。
   const date=A.now(), now=date.getTime(), start=new Date(now);
@@ -39544,16 +39730,8 @@ function ywTpLinks(e,id) {
       version:saved||"",born:Math.max(from.createdAt,peer.createdAt)});
     if(out.size===64)break;
   }
-  // Match the same locally disambiguated name in both the approval card and
-  // the thread. An opaque suffix is a display cue only, never a lookup key.
-  const counts=new Map([[from.name,1]]), used=new Set();
-  for(const x of out.values())counts.set(x.peer.name,1+(counts.get(x.peer.name)||0));
-  for(const x of out.values()){
-    let label=x.peer.name;
-    if(counts.get(label)>1)label+=" · "+AM(JSON.stringify([x.peer.id,x.peer.createdAt])).toString(36).slice(-4).toUpperCase();
-    while(used.has(label))label+="·";
-    used.add(label);x.label=label;
-  }
+  const labels=ywTpLabels(from,Array.from(out.values(),x=>x.peer));
+  for(const x of out.values())x.label=labels.get(x.b);
   return out;
 }
 function ywTpLinkStamp(e,x,brief=false) {
@@ -55783,16 +55961,26 @@ function zUA(e) {
       if (view==="phone") fields+=`,CASE WHEN json_valid(data) THEN COALESCE(json_extract(data,'$.presence'),json_extract(data,'$.status')) END AS presence`;
       return c.json(A.db.all("SELECT "+fields+" FROM characters WHERE kind<>'npc' ORDER BY pinned DESC, kind='official',created_at"));
     }
-    if (view==="schedule") {
+    if (view==="schedule" || view==="hall") {
+      if (view==="hall") {
+        c.header("Cache-Control","no-store");
+        if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      }
       const picks=c.req.queries("avatar");
       if (picks) {
         if (picks.length>24) return c.json({error:"請分批讀取頭像"},400);
         return c.json(A.db.all(`SELECT id,avatar FROM characters WHERE kind <> 'npc' AND id IN (${picks.map(()=>"?").join(",")})`,...picks));
       }
-      return c.json(A.db.all(`SELECT id,name,kind,pinned,
+      const fields=view==="hall" ? "id,name" : "id,name,kind,pinned";
+      const list=A.db.all(`SELECT ${fields},
         CASE WHEN length(avatar)<=4096 THEN avatar END AS avatar,
         CASE WHEN length(avatar)>4096 THEN 1 ELSE 0 END AS deferred
-        FROM characters WHERE kind <> 'npc' ORDER BY pinned DESC, kind = 'official', created_at`));
+        FROM characters WHERE kind <> 'npc' ORDER BY pinned DESC, kind = 'official', created_at`);
+      if (view==="hall") {
+        for(const item of list) if (!item.deferred) delete item.deferred;
+        return c.json(ywRecipientList(A.db,list));
+      }
+      return c.json(list);
     }
     return c.json(En(A.db,{includeNpc:true}));
   }), i.post("/api/messages/:id/subtitle", async (c) => {
@@ -55850,6 +56038,39 @@ function zUA(e) {
       return c.json({id:E.id, name:E.name, data:{personality}});
     }
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
+  }), i.put("/api/characters/:id/memory-preferences", async (c) => {
+    // 一次只動使用者選中的開關。另一個視窗可能剛收回分享或自動記憶的許可。
+    c.header("Cache-Control","no-store");
+    const cid=c.req.param("id"), owner=ywSessionOwner(), epoch=Go(A), file=ywFileEpoch;
+    const request=await c.req.json().catch(()=>null);
+    if(!owner || owner!==ywSessionOwner() || request?.owner!==JSON.parse(owner)[0] ||
+        epoch!==Go(A) || file!==ywFileEpoch || c.req.raw.signal?.aborted ||
+        gF || ywRestoreTransaction || !ywBurstCurrent(A))
+      return c.json({error:"請重新確認帳號或儲存狀態"},409);
+    const {key,previous,value}=request;
+    const valid=v=>key==="recallMax" ? [0,1,2,3].includes(v) :
+      ["longTerm","prefs","share","sensitive","trace"].includes(key) && typeof v==="boolean";
+    if(!valid(previous) || !valid(value) ||
+        Object.keys(request).some(k=>!["owner","roleStamp","key","previous","value"].includes(k)))
+      return c.json({error:"請核對記憶設定"},400);
+    const actor=zA(A.db,cid);
+    if(!actor || actor.kind==="npc") return c.json({error:"not found"},404);
+    if(!request.roleStamp || !ywRoleIdentity(A).owns(cid,request))
+      return c.json({error:"角色資料已變更，請重新讀取",code:"role_changed"},409);
+    const prefs=actor.data.memoryPrefs ?? ywMemoryPrefs({});
+    if(prefs[key]!==value){
+      if(prefs[key]!==previous) return c.json({error:"這項設定已變更，請重新確認"},409);
+      // 保留未選取的設定、匯入角色的擴充資料和較新版本的欄位。
+      const row=A.db.get(`SELECT CASE WHEN json_valid(data) AND json_type(data)='object'
+          THEN COALESCE(json_type(data,'$.memoryPrefs'),'null') END AS kind
+        FROM characters WHERE id=?`,cid);
+      if(!["null","object"].includes(row?.kind)) return c.json({error:"無法確認原有設定"},409);
+      A.db.run(`UPDATE characters SET data=json_set(
+        CASE WHEN ?='null' THEN json_set(data,'$.memoryPrefs',json('{}')) ELSE data END,
+        ?,json(?)), updated_at=? WHERE id=?`,row.kind,"$.memoryPrefs."+key,JSON.stringify(value),A.now().getTime(),cid);
+      ywMemoryChanged(A,cid);
+    }
+    return c.json({characterId:cid,memoryPrefs:{...prefs,[key]:value}});
   }), i.put("/api/characters/:id", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
@@ -56008,36 +56229,51 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 聯機好友（os/Link.html）：你帶進聯機聊天室的角色，用你自己的模型、看著最近的對話回一兩句（外殼的 os/link-guests.js 再把這幾句以角色的名義發到聊天室）。
     // 人設只在這台裝置上組成提示詞、送給你自己設定的模型；聯機伺服器只收到角色說出來的話。沒設定 AI 時回 { text: null, mock: true }，角色就不接話。
     // 聊天室裡有別的真人，所以一律全年齡（不套 18+ 模式、不寫戀愛親密內容），不提你私下跟 TA 說過的事；有人說到想傷害自己或被傷害時照 App 原本的求助提示回。
-    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
-    if (!d || d.kind === "npc" || d.data?.sandbox) return c.json({ error: "找不到這個角色" }, 404);
-    if (d.data.blocked) return c.json({ error: "你拉黑了 TA，TA 不會說話" }, 403);
-    let L = A.llm.forRoom(d.id);
-    if (L.name === "mock" && !A.llm.forceMock && E.guestKey && globalThis.YWOfficial?.prepareLink &&
-        !d.data?.model?.providerId && !A.llm.configs().length && ywRelOf(A,d).group) {
-      // Only wait for first-run setup BEFORE any claim or model call. Bind
-      // this wait to the original room, character, account and loaded save.
-      const db = A.db, epoch = ywFileEpoch, owner = ywSessionOwner(), auth = window.YowenID?.session?.()?.id;
-      const live = () => {
-        if (!owner || !auth || c.req.raw.signal.aborted || gF || ywRestoreTransaction ||
-            db !== A.db || epoch !== ywFileEpoch || owner !== ywSessionOwner() || !ywBurstCurrent(A) ||
-            window.YowenID?.mode !== "supabase" || window.YowenID?.session?.()?.id !== auth || A.llm.forceMock ||
-            globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,E.epoch,[])?.key !== E.guestKey) return false;
-        const now=zA(db,d.id);
-        return now && now.createdAt === d.createdAt && now.updatedAt === d.updatedAt && now.name === d.name &&
-          !now.data?.blocked && !now.data?.sandbox && ywRelOf(A,now).group && !now.data?.model?.providerId;
-      };
-      if (!live()) return c.json({text:null});
-      let alarm, waiting = true;
-      try {
-        await Promise.race([globalThis.YWOfficial.prepareLink(() => waiting && live() && !A.llm.configs().length),
-          new Promise(resolve => {alarm=setTimeout(resolve,2500);})]);
-      } finally { waiting=false; clearTimeout(alarm); }
-      if (!live()) return c.json({text:null});
-      const next = A.llm.forRoom(d.id);
-      if (next.ywSrc?.official) L=next;
+    // The body can finish parsing under a different login. Capture the
+    // reader before the first await, including logout and immediate sign-in.
+    const db = A.db, epoch = ywFileEpoch, owner = ywSessionOwner(), auth = window.YowenID?.session?.()?.id;
+    let left = false;
+    const logout = () => { left = true; };
+    const sameReader = () => !left && owner && auth && !c.req.raw.signal.aborted &&
+      !gF && !ywRestoreTransaction && db === A.db && epoch === ywFileEpoch &&
+      owner === ywSessionOwner() && ywBurstCurrent(A) && window.YowenID?.mode === "supabase" &&
+      window.YowenID.session?.()?.id === auth;
+    if (!sameReader()) return c.json({text:null});
+    document.addEventListener("yowen:logout",logout);
+    try {
+      const E = await c.req.json().catch(() => null) ?? {};
+      if (!sameReader()) return c.json({text:null});
+      const d = zA(db, String(E.characterId ?? ""));
+      if (!d || d.kind === "npc" || d.data?.sandbox) return c.json({ error: "找不到這個角色" }, 404);
+      if (d.data.blocked) return c.json({ error: "你拉黑了 TA，TA 不會說話" }, 403);
+      let L = A.llm.forRoom(d.id);
+      if (L.name === "mock" && !A.llm.forceMock && E.guestKey && globalThis.YWOfficial?.prepareLink &&
+          !d.data?.model?.providerId && !A.llm.configs().length && ywRelOf(A,d).group) {
+        // Only wait for first-run setup BEFORE any claim or model call. Bind
+        // this wait to the original room, character, account and loaded save.
+        const live = () => {
+          if (!sameReader() || A.llm.forceMock ||
+              globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,E.epoch,[])?.key !== E.guestKey) return false;
+          const now=zA(db,d.id);
+          return now && now.createdAt === d.createdAt && now.updatedAt === d.updatedAt && now.name === d.name &&
+            !now.data?.blocked && !now.data?.sandbox && ywRelOf(A,now).group && !now.data?.model?.providerId;
+        };
+        if (!live()) return c.json({text:null});
+        let alarm, waiting = true;
+        try {
+          await Promise.race([globalThis.YWOfficial.prepareLink(() => waiting && live() && !A.llm.configs().length),
+            new Promise(resolve => {alarm=setTimeout(resolve,2500);})]);
+        } finally { waiting=false; clearTimeout(alarm); }
+        if (!live()) return c.json({text:null});
+        const next = A.llm.forRoom(d.id);
+        if (next.ywSrc?.official) L=next;
+      }
+      if (L.name === "mock") return c.json({ text: null, mock: true });
+      return ywGuestReply(A,c,E,d,L);
+    } finally {
+      // ywGuestReply installs its own cancellation listeners synchronously.
+      document.removeEventListener("yowen:logout",logout);
     }
-    if (L.name === "mock") return c.json({ text: null, mock: true });
-    return ywGuestReply(A,c,E,d,L);
   }), i.post("/api/link/card", async (c) => {
     // 聯機好友「我不在時也能聊」：外殼的 os/link-guests.js 要存到伺服器的角色卡（人設，和上面回話用的同一段，1200 字內），
     // 以及這台裝置會不會自己回話（設定了 AI 才會；不會就不報「我在」，別人的 App 會請官方模型代說）。拉黑了 TA：角色卡是空的（伺服器上的會清掉）。
@@ -56241,8 +56477,31 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         FROM memories WHERE character_id = ? AND retracted_at IS NULL`, Date.now()-864e5, E);
       return c.json({activity});
     }
-    const d = Rt(A, E);
-    return c.json({ thread: DS(A, d.id), threadStale: DS(A, d.id) != null && ywMindThread(A, d.id) == null, memories: Kl(A, E, c.req.query("all") === "1"), rules: KD(A, E), unresolved: ywMindLoopView(A, E), bond: ywMindBondView(A, E), profile: ywPMProfile(A, E, { all: true }) || [], episodes: ywAvailableSummaries(A,d.id,ywPMEpisodeList(A,d.id)).slice(-14), resident: [...ywResident(ywRecallRows(A,E)).ids] });
+    const hall = c.req.query("view") === "hall";
+    let actor;
+    if (hall) {
+      c.header("Cache-Control", "no-store");
+      if (globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"已切換帳號"},409);
+      actor = zA(A.db, E);
+      if (!actor || actor.kind === "npc") return c.json({error:"not found"},404);
+    }
+    // Older callers still expect the main chat to exist after this read.
+    // The hall is a viewer. It may legitimately have no main thread.
+    const d = hall ? ywMainRow(A.db,E) : Rt(A,E);
+    // The gallery used to load /album. Preserve its one-time backfill
+    // before computing the list and recall results, without the extra read.
+    if (hall && d) ZD(A,E);
+    const thread = d ? DS(A,d.id) : null;
+    const rows = ywRecallRows(A,E);
+    const resident = [...ywResident(rows).ids];
+    return c.json({
+      thread, threadStale: thread != null && ywMindThread(A,d.id) == null,
+      memories: Kl(A,E,c.req.query("all") === "1"), rules: KD(A,E),
+      unresolved: ywMindLoopView(A,E), bond: ywMindBondView(A,E),
+      profile: ywPMProfile(A,E,{all:true,rows}) || [],
+      episodes: d ? ywAvailableSummaries(A,d.id,ywPMEpisodeList(A,d.id)).slice(-14) : [],
+      resident, ...(hall ? { hall: ywMemoryHall(A,actor,d) } : {})
+    });
   }), i.get("/api/characters/:id/recalls", (c) => {
     if (globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"已切換帳號"},409);
     if (!zA(A.db, c.req.param("id"))) return c.json({error:"找不到角色"},404);
@@ -56427,7 +56686,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     try { indexed = await globalThis.YWVecMem.forgetMemories(owner,[id]); } catch {}
     return c.json({ ok: true, affected: 1, indexed });
   }), i.post("/api/memories/:id/share",async c=>{
-    const id=c.req.param("id"), {characterId:cid,recipient,original,confirmed}=await c.req.json();
+    const id=c.req.param("id"), {characterId:cid,recipient,original,confirmed,recipientStamp}=await c.req.json();
     if(typeof cid!=="string")return c.json({error:"請指定來源角色"},400);
     const src=A.db.get("SELECT * FROM memories WHERE id=? AND character_id=? AND retracted_at IS NULL",id,cid);
     if(!src || src.superseded_by || src.state==="待你同意" || !Of(src.kind))
@@ -56436,6 +56695,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({error:"記憶分享未獲授權，請檢查角色和本機鎖定設定"},403);
     const dst=typeof recipient==="string"&&zA(A.db,recipient);
     if(!dst || recipient===cid || dst.kind==="npc")return c.json({error:"請重新選擇接收角色"},400);
+    if(!ywScopeRole(A,recipient,ywRoleIdentity(A).get(recipient),recipientStamp?[{id:recipient,roleStamp:recipientStamp}]:[]))
+      return c.json({error:"接收角色已變更，請重新開啟記憶館再選擇"},409);
     const m=ec(src);
     if(!original || original.content!==m.content || ywMemStale(m,original))return c.json({error:"記憶已變更，請先核對要分享的內容"},409);
     const kind=m.kind==="milestone"?"event":m.kind;
@@ -67667,7 +67928,13 @@ async function hKA() {
   const t = () => {
     bD().catch(() => {});
   };
-  document.addEventListener("visibilitychange", () => document.hidden && t()), window.addEventListener("pagehide", t);
+  if (window.navigation?.addEventListener) {
+    window.navigation.addEventListener("navigate", ywWaitForSave);
+    for (const name of ["yw:guest-changed", "yowen:logout", "yw:writer-paused"])
+      document.addEventListener(name, ywForgetMove);
+  }
+  window.addEventListener("pagehide", () => { ywForgetMove(); t(); });
+  document.addEventListener("visibilitychange", () => document.hidden && t());
   try {
     navigator.storage?.persist && navigator.storage.persist().catch(() => {
     });
