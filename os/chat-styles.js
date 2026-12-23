@@ -155,7 +155,7 @@
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
     // 2026-12-23 第三批（照使用者給的十六張參考圖的感覺重新創作）：css: 'dream'／'scrap' 各有兩種共用一份；font：選到這一種才載的字型（os/fonts/<名字>/）
-    { id: 'sprout', n: ['萌芽', '萌芽', 'ふたば', '새싹', 'Sprout'], s: ['小芽頭像與連在一起的膠囊 · 白天天空，夜裡黑軟糖', '小芽头像与连在一起的胶囊 · 白天天空，夜里黑软糖', 'ふたばのアイコン · 昼は空、夜は黒いグミ', '새싹 아바타 · 낮엔 하늘, 밤엔 검은 젤리', 'Sprouting avatars · sky by day, black gummy by night'], art: true, css: true, fresh: true,
+    { id: 'sprout', n: ['萌芽', '萌芽', 'ふたば', '새싹', 'Sprout'], s: ['小芽頭像與連在一起的膠囊 · 白天天空，夜裡黑軟糖', '小芽头像与连在一起的胶囊 · 白天天空，夜里黑软糖', 'ふたばのアイコン · 昼は空、夜は黒いグミ', '새싹 아바타 · 낮엔 하늘, 밤엔 검은 젤리', 'Sprouting avatars · sky by day, black gummy by night'], art: true, css: true, fresh: true, font: 'hand',
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true, stories: true },
     { id: 'doodle', n: ['塗鴉', '涂鸦', 'らくがき', '낙서', 'Doodle'], s: ['點點本上的手繪線 · 歪歪的泡泡與手寫字', '点点本上的手绘线 · 歪歪的泡泡与手写字', 'ドット方眼の落書き · ゆがんだ吹き出し', '도트 노트 낙서 · 삐뚤한 말풍선', 'Dotted notebook · wobbly ink bubbles, handwriting'], art: true, css: true, fresh: true, font: 'hand',
