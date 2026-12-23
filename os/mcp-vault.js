@@ -196,6 +196,28 @@
     revision++
     await transaction(ref, () => null)
   }
+  // 不屬於任何萬物互聯服務的單獨金鑰（目前只有 os/GitHub.html 的 Token）。同一把裝置金鑰、同一個庫：
+  // 只在這台的 IndexedDB，不進 localStorage，所以存檔、匯出、雲端同步都帶不走。用途名稱一起驗證，不能換給別的用途。
+  const sealed = (name) => {
+    if (!/^[a-z][a-z0-9-]{1,30}$/.test(name || '')) throw Error('金鑰名稱不對')
+    return { id: 'secret:' + name, additionalData: encoder.encode(JSON.stringify([initial, 'secret', name])) }
+  }
+  async function putSecret(name, value) {
+    const { id, additionalData } = sealed(name)
+    if (!crypto.subtle) throw Error('憑證加密需要 HTTPS 或 localhost')
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, await deviceKey(), encoder.encode(JSON.stringify(value)))
+    await transaction(id, () => ({ iv, cipher, version: 2 }))
+  }
+  async function getSecret(name) {
+    const { id, additionalData } = sealed(name)
+    const record = await transaction(id)
+    if (!record) return null
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv, additionalData }, await deviceKey(), record.cipher)
+    if (!here()) throw Error('帳號已切換')
+    return JSON.parse(decoder.decode(plain))
+  }
+  const dropSecret = async (name) => { await transaction(sealed(name).id, () => null) }
   function here() {
     return !!initial && owner() === initial && window.YWIdn?.isCurrent?.() !== false
   }
@@ -287,6 +309,9 @@
     restore,
     strip,
     remove,
+    putSecret,
+    getSecret,
+    dropSecret,
     ready,
     hydrate,
     get revision() {

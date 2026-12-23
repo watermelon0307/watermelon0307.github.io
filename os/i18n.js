@@ -229,6 +229,8 @@
     'files.imported': { 'zh-Hant':"已放入 {n} 個檔案。", 'zh-Hans':"已放入 {n} 个文件。", ja:"{n} 件を追加しました。", ko:"파일 {n}개를 추가했습니다.", en:"Added {n} files." },
     'files.importMissed': { 'zh-Hant':"沒有放進來：", 'zh-Hans':"没有放进来：", ja:"追加できませんでした：", ko:"추가하지 못함:", en:"Not added:" },
     'files.importMax': { 'zh-Hant':"一次最多 20 個。", 'zh-Hans':"一次最多 20 个。", ja:"一度に 20 件までです。", ko:"한 번에 최대 20개입니다.", en:"20 at a time." },
+    'github.title': { 'zh-Hant':"GitHub 倉庫", 'zh-Hans':"GitHub 仓库", ja:"GitHub リポジトリ", ko:"GitHub 저장소", en:"GitHub" },
+    'github.sub': { 'zh-Hant':"把檔案帶進來改，確認後再推回去", 'zh-Hans':"把文件带进来改，确认后再推回去", ja:"ファイルを取り込んで編集し、確認してからプッシュ", ko:"파일을 가져와 고치고, 확인한 뒤 푸시", en:"Bring files in, edit, review, then push" },
     'files.title': { 'zh-Hant':"虛擬檔案", 'zh-Hans':"虚拟文件", ja:"仮想ファイル", ko:"가상 파일", en:"Files" },
     'files.sub': { 'zh-Hant':"資料夾、文件、戰役紀錄與回收站", 'zh-Hans':"文件夹、文档、战役记录与回收站", ja:"フォルダ、文書、冒険の記録、ゴミ箱", ko:"폴더, 문서, 캠페인 기록, 휴지통", en:"Folders, documents, campaigns and trash" },
     'files.scope': { 'zh-Hant':"資料保存在此餘溫存檔內。已開啟雲端備份時會隨存檔備份。", 'zh-Hans':"数据保存在此余温存档内。已开启云端备份时会随存档备份。", ja:"このセーブ内に保存します。クラウドバックアップが有効な場合はその対象になります。", ko:"이 저장 파일에 보관합니다. 클라우드 백업을 켜면 함께 백업됩니다.", en:"Stored in this WARMTH save. Included in cloud backups when enabled." },
