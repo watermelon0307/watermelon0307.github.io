@@ -118,8 +118,11 @@ html[data-chat-style="ink"] .cr-room .mcard[style*="(251, 123, 92)"]{background:
 html[data-chat-style="ink"] .cr-room .mcard[style*="(248, 176, 103)"]{background:var(--k-pay)!important;color:var(--k-payi)!important}
 html[data-chat-style="ink"] .cr-room span:has(+ .mcard[style*="(251, 123, 92)"]){background:var(--k-gift)!important}
 html[data-chat-style="ink"] .cr-room span:has(+ .mcard[style*="(248, 176, 103)"]){background:var(--k-pay)!important}
-html[data-chat-style="ink"] .cr-room .cr-list[data-shape="def"] .xp-voice{border:0!important;background:var(--cr-their)!important;color:var(--cr-their-ink)!important;box-shadow:var(--cr-their-sh)!important}
-html[data-chat-style="ink"] .cr-room .cr-list[data-shape="def"] .cr-mine .xp-voice{background:var(--cr-mine)!important;color:var(--cr-mine-ink)!important;box-shadow:var(--cr-mine-sh)!important}
+html[data-chat-style="ink"] .cr-room .cr-list[data-shape="def"] .xp-voice{border:0!important}
+/* 自己選過氣泡顏色時，語音條與尾巴都跟著那個顏色 */
+html[data-chat-style="ink"] .cr-room .cr-list[data-shape="def"] :is(.cr-mine :is(.xp-bub,.xp-voice):not([style*="--cr-mine)"]),.cr-their :is(.xp-bub,.xp-voice):not([style*="--cr-their)"]))::before{background:inherit!important}
+html[data-chat-style="ink"] .cr-room.ob-m .cr-list[data-shape="def"] .cr-mine :is(.xp-bub,.xp-voice)::before{background:var(--ob-mt)!important}
+html[data-chat-style="ink"] .cr-room.ob-t .cr-list[data-shape="def"] .cr-their :is(.xp-bub,.xp-voice)::before{background:var(--ob-tt)!important}
 html[data-chat-style="ink"] .cr-room .xp-vdot{background:var(--k-bad)!important}
 html[data-chat-style="ink"] .cr-room .xp-vtt{background:var(--k-pill);color:var(--c-ink-2)!important;box-shadow:var(--k-ps);border-radius:var(--k-pr)}
 html[data-chat-style="ink"] .cr-room .xp-vtx{border-radius:var(--k-r2)!important;background:var(--k-solid)!important;color:var(--c-ink)!important;box-shadow:var(--k-csh)!important}
