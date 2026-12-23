@@ -7,6 +7,8 @@ import { CROPS, SIZES, TRADES, grown, look } from '../../os/mini/farm-data.mjs'
 import { SPECIES } from '../../os/mini/pet-draw.mjs'
 
 const ok = (t) => console.log('✓ ' + t), HOUR = 3600000
+// 當地現在是幾點的時區。半夜 0–3 點會撿到月亮碎片、清晨 5–6 點是晨露，所以平常的測試固定在當地中午，不管這支什麼時候跑
+const at = (hour) => { const n = ((new Date().getUTCHours() - hour + 36) % 24) - 12; return 'Etc/GMT' + (n > 0 ? '+' + n : n || '') }
 await withRoomDatabase(null, async ({ db, person, session }) => {
   const fails = (p, code) => assert.rejects(p, (e) => (e.message.startsWith(code) ? true : assert.fail(`${code} ← ${e.message}`)))
   const run = async (sql, ...v) => (await db.query(sql, v)).rows
@@ -28,7 +30,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   }
   const friend = async (x, y) => { await x.call('request', y.code); return (await y.call('respond', (await y.call('requests')).incoming[0].id, true)).room }
   const a = await join('藍瀨'), b = await join('阿落'), c = await join('Haru'), z = await join('路人')
-  const ab = await friend(a, b); await friend(a, c)
+  const ab = await friend(a, b), ac = await friend(a, c)
   const group = (await a.call('group_create', '一起養', [b.id, c.id])).room
 
   // ---------- 前端跟伺服器的目錄要一樣 ----------
@@ -51,7 +53,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await fails(a.rpc('pet_adopt', { p_room: ab, p_id: pid, p_name: '麻糬', p_sp: 'unicorn' }), 'LINK_BAD')
   await fails(a.rpc('pet_adopt', { p_room: ab, p_id: pid, p_name: '麻糬', p_sp: 'cat', p_coat: 9 }), 'LINK_BAD')
   await fails(z.rpc('pet_adopt', { p_room: ab, p_id: pid, p_name: '闖入', p_sp: 'cat' }), 'LINK_FORBIDDEN')
-  await a.rpc('pet_adopt', { p_room: ab, p_id: pid, p_name: '麻糬', p_sp: 'cat', p_coat: 1, p_zone: 'Asia/Taipei' })
+  await a.rpc('pet_adopt', { p_room: ab, p_id: pid, p_name: '麻糬', p_sp: 'cat', p_coat: 1, p_zone: at(12) })
   await a.rpc('pet_adopt', { p_room: ab, p_id: pid, p_name: '再一次', p_sp: 'dog' })
   let pet = (await b.all(ab, 'pet', 'pet'))[0]
   assert.equal((await b.all(ab, 'pet', 'pet')).length, 1); assert.equal(pet.title, '麻糬'); assert.equal(pet.data.sp, 'cat'); assert.equal(pet.data.full, 60); assert.equal(pet.data.bond, 0); assert.equal(pet.author, undefined)
@@ -67,6 +69,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   assert.equal(day.data.who[a.id].feed, 1); assert.equal(day.data.who[b.id].play, 1); assert.equal(day.data.both, true); assert.equal(day.data.came, a.id)
   await fails(a.care(pid, 'fly'), 'LINK_BAD'); await fails(a.care(pid, 'wash', null, -5).then((x) => { if (x.done) throw new Error('LINK_OK') }), 'LINK_OK')
   await fails(z.care(pid, 'pat'), 'LINK_FORBIDDEN'); await fails(a.care(id(), 'pat'), 'LINK_GONE')
+  for (const [hour, found] of [[1, 'moon'], [5, 'dew']]) { const it = id(); await a.rpc('pet_adopt', { p_room: ac, p_id: it, p_name: '夜貓', p_sp: 'cat', p_zone: at(hour) }); assert.equal((await a.care(it, 'feed')).found, found, hour + ' 點來看牠') }
   ok('領養、餵、玩、洗、摸：重送不會多一隻，飽了不算，輪流與同一天都來有加成')
 
   // ---------- 時間由伺服器算 ----------
