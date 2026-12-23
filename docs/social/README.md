@@ -58,6 +58,8 @@
 15. **斷開來往之後，名字和大頭貼停在那一刻**。解除好友、封鎖都一樣，留著聊天的那一邊看不出差別，也不會知道對方後來換了什麼（`warmth_link_rooms.was`）。要顯示「某人在這個聊天室叫什麼」，一律用 `warmth_link__called(我, 聊天室, 他)`，不要自己去查名片。`social-gaps.sql.test.mjs` 會用被封鎖的人的身分把每一支開放的函式都叫一遍。
 16. **管理者刪掉的，只有管理者放得回來**（`warmth_mini_items.pulled`：0 自己刪的、1 管理者、2 平台下架）。平台下架的在聊天室裡誰都放不回來。
 17. **沒有逐筆通知就消失的東西，要讓手機整個重新拿**：有人註銷（`warmth_mini_rooms.wiped`）、我封鎖或解除了誰（`mini()` 回的 `veil`）。退群之後，小程式留在這台的那一份由 `os/social/last.mjs` 的 `sweep` 刪掉。
+18. **別人存的資料，畫面只能當文字用**。該是字的地方可能被塞成 `{ onclick:…, style:… }`，直接交給 `h()` 就會變成屬性、在看的人那裡執行。伺服器回來的物件都有記號（`os/link-api.js`、`os/social/dom.mjs` 的 `asContent`），`h()` 看到就不當屬性；複製要用 `clone()`，不要用 `structuredClone` 或 `JSON.parse(JSON.stringify(…))`，記號會不見。從快取、即時連線自己拿出來的，要再標一次。`content.test.mjs` 會檢查。
+19. **畫面先變、伺服器後存**。`store.save()` 一按下去畫面就是新的；接著要跟伺服器拿結果的（揭曉、結算），先看那一筆的 `busy`（`store.get(編號).busy`），存好了再問，不然網路慢的時候會拿到舊的。
 
 ## 容量
 

@@ -1,6 +1,6 @@
 // 作品牆：openWorks(stage, { user, mine }) 全部、openWork(stage, { id }) 看一件、openWorkEdit(stage, { work, done }) 新增與編輯。
 // 圖片用本來的比例；可以從 OC 圖鑑、長文章、流光畫室帶進來（本人自己選，帶進來之後還能改）。
-import { h, icon, btn, iconBtn, textBtn, list, row, section, field, input, area, chips, segmented, stepper, empty, waiting, broken, name, nameOf, pic, css, time } from '../social/kit.mjs';
+import { h, icon, btn, iconBtn, textBtn, list, row, section, field, input, area, chips, segmented, stepper, empty, waiting, broken, name, nameOf, pic, css, time, clone } from '../social/kit.mjs';
 import { rpc, uuid, minor, pid } from '../social/net.mjs';
 import { mediaURL, putMedia, pickPhotos } from '../social/media.mjs';
 import { go } from '../social/go.mjs';
@@ -68,7 +68,7 @@ async function bring(stage) {
 }
 
 export function openWorkEdit(stage, { work, done } = {}) {
-  const d = work ? { ...structuredClone(work), media: work.media.filter((f) => !f.gone) } : { kind: 'art', title: '', body: '', link: '', media: [], prog: {}, tags: [], own: 'orig', see: 'all', src: {} }, id = work?.id || uuid();
+  const d = work ? { ...clone(work), media: work.media.filter((f) => !f.gone) } : { kind: 'art', title: '', body: '', link: '', media: [], prog: {}, tags: [], own: 'orig', see: 'all', src: {} }, id = work?.id || uuid();
   return stage.push((v) => {
     let was = JSON.stringify(d), up = 0; v.title(work ? '編輯作品' : '新增作品'); const dirty = () => JSON.stringify(d) !== was;
     v.guard(async () => { if (!dirty()) return true; return stage.confirm({ title: '還沒儲存', text: '離開後這次的修改不會保留。', ok: '不儲存', danger: true }); });

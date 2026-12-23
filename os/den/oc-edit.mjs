@@ -1,5 +1,5 @@
 // 編輯一位 OC，與以前的版本。每次儲存會把原本的樣子留成一個版本（最多 20 個）。
-import { h, icon, iconBtn, btn, row, list, section, field, input, area, toggle, empty, time, css } from '../social/kit.mjs';
+import { h, icon, iconBtn, btn, row, list, section, field, input, area, toggle, empty, time, css, clone } from '../social/kit.mjs';
 import { den } from './store.mjs';
 import { art, photo } from './made.mjs';
 import { ocs, oc, blank, saveOc, pasts, restore } from './ocs.mjs';
@@ -9,7 +9,7 @@ await css(import.meta.url, './oc.css');
 const swap = (l, i, j) => { [l[i], l[j]] = [l[j], l[i]]; };
 export function openEdit(stage, { id } = {}) {
   return stage.push((v) => {
-    const was = id ? oc(id) : null, d = was ? { ...structuredClone({ ...was, raw: null }) } : blank(), cast = ocs().filter((x) => x.id !== id); let dirty = false, err = '';
+    const was = id ? oc(id) : null, d = was ? { ...clone({ ...was, raw: null }) } : blank(), cast = ocs().filter((x) => x.id !== id); let dirty = false, err = '';
     v.title(id ? '編輯 OC' : '新增 OC'); v.guard(async () => (dirty ? stage.confirm({ title: '放棄這次的內容？', text: '離開後不會保留。', ok: '放棄', danger: true }) : true));
     const set = (k) => (t) => { d[k] = t; dirty = true; }, touch = () => { dirty = true; v.redraw(); }, add = (k, x) => () => { d[k].push(x); touch(); requestAnimationFrame(() => [...v.el.querySelectorAll('.oc-ed-' + k + ' input')].at(k === 'pay' ? -4 : -2)?.focus({ preventScroll: false })); }, tools = (k, i) => [d[k].length > 1 && k === 'line' && i > 0 && iconBtn('arrow-up', '往上移', () => { swap(d[k], i, i - 1); touch(); }), iconBtn('x', '刪除這一項', () => { d[k].splice(i, 1); touch(); })];
     const pickRel = async (r) => { const got = await stage.choose({ title: '對象', items: [...cast.map((x) => ({ id: x.id, title: x.name, sub: x.world })), { id: '', title: '其他人', icon: 'pencil' }] }); if (got == null) return; if (got) { r.id = got; r.n = cast.find((x) => x.id === got).name; } else { const t = await stage.ask({ title: '對象', value: r.id ? '' : r.n, max: 30, allowEmpty: false, ok: '確定', placeholder: '輸入名字' }); if (!t) return; r.n = t; delete r.id; } touch(); };

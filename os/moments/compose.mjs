@@ -2,7 +2,7 @@
 //   type：post（文字＋照片或影片）story voice music mood game oc progress article
 //   data：遊戲、收藏等頁面帶進來的內容；遊戲成績帶 from:'app' 時分數不能手改。
 // 每一種自己的版面；底下固定一列：誰可以看、發布。內容隨時存成草稿（IndexedDB，不進雲端存檔）。
-import { h, btn, iconBtn, icon, input, area, field, row, list, section, chips, switchRow, stepper, name, nameOf, css } from '../social/kit.mjs';
+import { h, btn, iconBtn, icon, input, area, field, row, list, section, chips, switchRow, stepper, name, nameOf, css, clone } from '../social/kit.mjs';
 import { uid, uuid } from '../social/net.mjs';
 import { vault, record, mediaURL } from '../social/media.mjs';
 import { pickFriends } from '../social/share.mjs';
@@ -34,7 +34,7 @@ export async function openCompose(stage, o = {}) {
   const type0 = o.type === 'text' || o.type === 'image' || o.type === 'video' ? 'post' : o.type || 'post';
   let d = blank(TYPES[type0] ? type0 : 'post'), aim = null, circle = null, busy = 0, touched = false, key = uuid(), src = null;
   const slot = (t) => 'moments:draft:' + uid() + ':' + t;
-  if (o.edit) { src = await D.one(o.edit).catch((e) => { stage.fail(e); return null; }); if (!src) return null; d = { type: ['text', 'image', 'video'].includes(src.type) ? 'post' : src.type, text: src.text || '', files: src.media.map((f, i) => ({ ...f, key: f.id, cap: src.data?.caps?.[i] || '', th: src.data?.th?.[i], tint: src.data?.tint?.[i] })), data: structuredClone(src.data || {}), men: [] }; d.place = src.data?.place || ''; }
+  if (o.edit) { src = await D.one(o.edit).catch((e) => { stage.fail(e); return null; }); if (!src) return null; d = { type: ['text', 'image', 'video'].includes(src.type) ? 'post' : src.type, text: src.text || '', files: src.media.map((f, i) => ({ ...f, key: f.id, cap: src.data?.caps?.[i] || '', th: src.data?.th?.[i], tint: src.data?.tint?.[i] })), data: clone(src.data || {}), men: [] }; d.place = src.data?.place || ''; }
   else if (o.text || o.photos?.length || o.data) { d.text = o.text || ''; Object.assign(d.data, o.data || {}); touched = true; for (const p of (o.photos || []).slice(0, 9)) { try { d.files.push(await photo(p)); } catch { /* 少一張 */ } } }
   else { const old = await vault.get('kv', slot(d.type)); if (old) { d = { ...d, ...old, files: (old.files || []).map(wake) }; o.resumed = true; touched = true; } }
 
