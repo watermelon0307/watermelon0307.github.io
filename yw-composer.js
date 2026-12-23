@@ -68,8 +68,17 @@ window.ywDraftImage = function (id, preview, warn, many) {
     ['game', '開啟遊戲選單', ''],
     ['memory', '管理記憶', ''],
     ['worldbook', '查看已啟用世界書', ''],
-    ['model', '查看與設定對話模型', '']
+    ['model', '查看與設定對話模型', ''],
+    // 以下只給單聊（os/quick-chat.js 提供動作）；第四格＝可以不可以接參數
+    ['theme', '更換聊天主題', '', 0], ['name', '修改角色備註', '新的備註（選填）', 1], ['sign', '修改個人簽名', '新的簽名（選填）', 1],
+    ['avatar', '更換頭像', '', 0], ['status', '設定角色狀態', '狀態（選填）', 1], ['voice', '調整音色', '', 0],
+    ['save', '建立聊天存檔', '存檔名稱（選填）', 1], ['branch', '從最新一則開分支', '', 0], ['export', '匯出聊天', '', 0],
+    ['tools', '打開快捷中心', '', 0], ['balance', '查看虹幣餘額', '', 0], ['mute', '免打擾', '幾小時（選填）', 1], ['help', '所有指令', '', 0]
   ];
+  // 中文也能直接打；使用者自訂的別名優先
+  const zh = { 搜尋:'search', 搜索:'search', 場景:'scene', 场景:'scene', 翻譯:'translate', 翻译:'translate', 筆記:'note', 笔记:'note', 遊戲:'game', 游戏:'game', 記憶:'memory', 记忆:'memory', 世界書:'worldbook', 世界书:'worldbook', 模型:'model',
+    主題:'theme', 主题:'theme', 備註:'name', 备注:'name', 簽名:'sign', 签名:'sign', 頭像:'avatar', 头像:'avatar', 狀態:'status', 状态:'status', 音色:'voice', 存檔:'save', 存档:'save', 分支:'branch', 匯出:'export', 导出:'export', 工具:'tools', 餘額:'balance', 余额:'balance', 免打擾:'mute', 免打扰:'mute', 說明:'help', 说明:'help' };
+  const canon = (token, map) => map.get(token) || (Object.hasOwn(zh, token) ? zh[token] : token);
   const key = 'warmth.chat.recentCommands';
   const aliasKey = 'warmth.chat.commandAliases';
   const validName = n => typeof n === 'string' && /^[\p{L}][\p{L}\p{N}_-]{0,15}$/u.test(n)
@@ -84,7 +93,7 @@ window.ywDraftImage = function (id, preview, warn, many) {
     } catch {}
     return map;
   }
-  window.ywIsAlias = text => aliases().has(text.trim().split(/\s/)[0].slice(1).toLowerCase()) && text.trim().startsWith('/');
+  window.ywIsAlias = text => { const token = text.trim().split(/\s/)[0].slice(1).toLowerCase(); return text.trim().startsWith('/') && (aliases().has(token) || Object.hasOwn(zh, token)); };
   function manage(box) {
     close();
     const dialog = document.createElement('dialog');
@@ -215,7 +224,7 @@ window.ywDraftImage = function (id, preview, warn, many) {
     const match = /^\/(\S*)(?:\s+([\s\S]*))?$/.exec(text.trim());
     if (!match) return false;
     const token = match[1].toLowerCase(), map = aliases();
-    const name = map.get(token) || token, arg = match[2] || '';
+    const name = canon(token, map), arg = match[2] || '';
     if (noteOnly && name !== 'note') return false;
     if (!entries.some(([n]) => n === name)) {
       if (![...map.keys()].some(n => n.startsWith(token)) && !entries.some(([n, label]) => n.startsWith(name) || label.includes(name))) return false;
@@ -227,9 +236,10 @@ window.ywDraftImage = function (id, preview, warn, many) {
       window.ywTranslateDraft(arg);
     } else if (name === 'note') {
       if (!saveNote(arg, warn)) return 'keep';
-    } else if (arg && name !== 'search' && name !== 'scene') { warn('這個指令不需要參數'); return 'keep'; }
+    } else if (arg && name !== 'search' && name !== 'scene' && !entries.find(([n]) => n === name)[3]) { warn('這個指令不需要參數'); return 'keep'; }
     else if (name === 'game') window.ywGameMenu();
-    else if (!actions[name] || actions[name](arg) === false) { warn('功能尚未就緒'); return 'keep'; }
+    else if (!actions[name]) { warn(entries.find(([n]) => n === name).length > 3 ? '這個指令只能在和角色的單聊裡用，剛進來的話等一下再試' : '功能尚未就緒'); return 'keep'; }
+    else if (actions[name](arg) === false) { if (entries.find(([n]) => n === name).length < 4) warn('功能尚未就緒'); return 'keep'; }
     close();
     try { localStorage.setItem(key, JSON.stringify([name, ...recent().filter(n => n !== name)].slice(0, 5))); } catch {}
     return name === 'translate' || name === 'scene' ? 'keep' : true;
@@ -244,7 +254,7 @@ window.ywDraftImage = function (id, preview, warn, many) {
       const [,label,hint] = entries.find(([n]) => n === id);
       return [alias,label + ' · /' + id,hint && hint + ' · /' + id];
     });
-    const choices = entries.concat(custom).filter(([n,label]) => n.startsWith(token) || label.includes(token))
+    const choices = entries.filter(e => e.length < 4 || box.id === 'draft').concat(custom).filter(([n,label]) => n.startsWith(token) || label.includes(token) || (token && Object.keys(zh).some(k => zh[k] === n && k.startsWith(token))))
       .sort(([a],[b]) => rank(a)-rank(b));
     if (!choices.length) return;
     trigger=box;
