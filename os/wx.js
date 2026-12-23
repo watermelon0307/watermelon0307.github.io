@@ -803,16 +803,18 @@
       if (LQ) LQ.after(k, el);
     }
     function paint(force) { render(tab, force); badge(); if (CS) CS.navBuild(tab === 'hub' ? hubFrom : tab); }
-    // 分頁上的數字：訊息＝沒讀的；通訊錄＝新的好友申請＋陌生訊息
-    function counts() { return { inbox: convs().reduce(function (a, c) { return a + c.unread; }, 0) + (friends?.count() || 0), contacts: friends?.asks() || 0 }; }
+    // 分頁上的數字：訊息＝沒讀的；通訊錄＝新的好友申請＋陌生訊息；發現＝朋友圈的讚與留言（好友有新動態只點一個點，見 moments/badge.mjs）
+    function counts() { return { inbox: convs().reduce(function (a, c) { return a + c.unread; }, 0) + (friends?.count() || 0), contacts: friends?.asks() || 0, discover: +(document.documentElement.dataset.moN || 0) }; }
     function badge() {
       var C = counts();
       Object.keys(C).forEach(function (k) {
         var n = C[k], b = nav.querySelector('[data-wx-tab="' + k + '"]'), bd = b && b.querySelector('.bd'); if (!b) return;
-        if (n && !bd) { bd = document.createElement('span'); bd.className = 'bd'; b.appendChild(bd); }
-        if (bd) { if (n) bd.textContent = n > 99 ? '99+' : String(n); else bd.remove(); }
+        var dot = !n && k === 'discover' && document.documentElement.hasAttribute('data-mo-new');
+        if ((n || dot) && !bd) { bd = document.createElement('span'); bd.className = 'bd'; b.appendChild(bd); }
+        if (bd) { if (n || dot) { bd.textContent = dot ? '' : n > 99 ? '99+' : String(n); bd.classList.toggle('dot', dot); } else bd.remove(); }
       });
     }
+    window.addEventListener('warmth:moments', badge);
     var ORDER = ['inbox', 'contacts', 'discover', 'me'], liq = null, hubFrom = 'contacts';
     function setTab(k) {
       var from = ORDER.indexOf(tab), to = ORDER.indexOf(k);
@@ -869,7 +871,7 @@
       if (LQ && /^th-lq/.test(a)) { if (CS && CS.id() !== 'warmth') WCS.set('warmth'); if (LQ.act(a, b)) { lookKey = ''; tone(); paint(true); openGallery(); } return; }
       if (LQ && /^lq-/.test(a) && LQ.inAct(a, b)) return;
       if (friends && /^(bk-|ftag)/.test(a)) { if (friends.act(a, b) === 'q') bookQ(''); return; }
-      if (a === 'friends') { if (friends) friends.open(null,b.dataset.f); else W.go('Link.html'); return; }
+      if (a === 'friends') { if (friends) friends.open(null,b.dataset.f); else W.go('Social.html'); return; }
       if (a === 'open' && b.dataset.k?.startsWith('aigroup:')) {
         const group=inst.__inboxGroups?.find(g=>g.key===b.dataset.k);
         if (group) {

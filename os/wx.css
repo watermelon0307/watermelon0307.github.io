@@ -164,6 +164,7 @@ html body .wos-pane.wx-pane.wx-themed, .wx-floor.wx-themed { background-size: co
 .wos-chatnav.wx [data-wx-tab] svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .wos-chatnav.wx [data-wx-tab].on { color: #fff; background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
 .wos-chatnav.wx [data-wx-tab] .bd { position: absolute; top: 6px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #111; background: #fff; }
+.wos-chatnav.wx [data-wx-tab] .bd.dot { top: 8px; min-width: 9px; width: 9px; height: 9px; padding: 0; border-radius: 50%; }
 
 @media (prefers-reduced-motion: reduce) {
   .wx-wave.live i.on { animation: none; }

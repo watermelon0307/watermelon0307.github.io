@@ -4135,7 +4135,7 @@
       var root = feed.closest('[data-wos-root]') || document.body;
       function scan() {
         // 動態卡片上的頭像
-        each('button.av[aria-label^="查看 "]', function (b) { window.FrameWear.apply(b, whoOf(b.getAttribute('aria-label').slice(3)), {}); });
+        each('button.av[aria-label^="查看 "]', function (b) { window.FrameWear.apply(b, b.classList.contains('mvx-real') ? null : whoOf(b.getAttribute('aria-label').slice(3)), {}); });   // mvx-real：真人好友，同名也不戴角色的頭像框
         each('button.ch > span.av', function (a) { var c = a.parentNode.querySelector('.cn'); window.FrameWear.apply(a, c ? whoOf(c.textContent.trim()) : null, {}); });
         // 封面上的大頭像（自己的、點進朋友的朋友圈時朋友的）會動
         each('button.pav[aria-label="編輯頭像與名字"]', function (b) { window.FrameWear.apply(b, 'me', { live: true }); });

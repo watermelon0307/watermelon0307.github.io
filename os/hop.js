@@ -947,7 +947,7 @@
   function share(res) {
     try {
       var img = resultCard(res);
-      sessionStorage.setItem('warmth.moments.compose', JSON.stringify({ imgs: [img], text: shareText(res), t: Date.now() }));
+      sessionStorage.setItem('warmth.moments.compose', JSON.stringify({ imgs: [img], text: shareText(res), t: Date.now(), game: res.score > 0 ? { game: GAME_NAME, score: String(res.score), unit: '分', best: !!res.record, note: res.kind === 'solo' && res.level ? '第 ' + res.level + ' 關' : modeZh(res.mode) } : null }));
     } catch (e) { toast('結算圖太大，存不下來'); return; }
     if (W.live && W.go) { palEnd(); W.go('Moments'); } else toast('要在餘溫裡打開才能分享到朋友圈');
   }
