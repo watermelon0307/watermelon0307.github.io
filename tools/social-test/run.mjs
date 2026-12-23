@@ -22,7 +22,8 @@ if (!env.PGHOST) {
 }
 const psql = (name, file, sql) => { const r = spawnSync(join(bin, 'psql'), ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', name, ...(file ? ['-f', file] : ['-c', sql])], { env, encoding: 'utf8' }); if (r.status) throw new Error((file || sql).slice(-80) + '\n' + r.stderr.slice(0, 600)); };
 const NAME = 'warmth_social_' + process.pid; psql('postgres', '', `create database ${NAME} encoding 'UTF8' lc_collate 'C' lc_ctype 'C' template template0`); psql(NAME, join(HERE, 'supabase-stub.sql'));
-const MIG = join(REPO, 'supabase/migrations'); for (const f of readdirSync(MIG).filter((x) => x.endsWith('.sql')).sort()) psql(NAME, join(MIG, f));
+const MIG = join(REPO, 'supabase/migrations'); // LINK_DRAFTS=1：好幾個人同時在寫的時候用。還沒上線的 202703xx 檔案寫到一半會套用失敗，跳過它、印出原因，其他人的測試照跑
+for (const f of readdirSync(MIG).filter((x) => x.endsWith('.sql')).sort()) try { psql(NAME, join(MIG, f)); } catch (e) { if (!process.env.LINK_DRAFTS || !/^202703[123]\d_warmth_link_/.test(f)) throw e; console.log('⚠ 跳過寫到一半的 ' + f + '：' + String(e.message).split('\n').slice(1, 4).join(' ').slice(0, 400)); }
 const W = await free(), A = await free(); Object.assign(env, { DEV_DB: NAME, WEB_PORT: String(W), API_PORT: String(A), LOCAL_WEB_URL: 'http://127.0.0.1:' + W, LOCAL_SUPABASE_URL: 'http://127.0.0.1:' + A });
 web = spawn(process.execPath, [join(HERE, 'server.mjs')], { env, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((ok, no) => { web.stdout.once('data', ok); web.once('exit', () => no(new Error('本機伺服器沒有開起來'))); });
 let bad = 0;

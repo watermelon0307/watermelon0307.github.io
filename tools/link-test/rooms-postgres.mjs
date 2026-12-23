@@ -11,7 +11,11 @@ export async function withRoomDatabase(file, run) {
     await load(new URL('stub-auth.sql', import.meta.url))
     for (const item of (await readdir(dir)).sort())
       if ((file === null || item < file) && /^\d+_warmth_(link|friends)(_[a-z_]+)?\.sql$/.test(item))
-        await load(new URL(item, dir))
+        try { await load(new URL(item, dir)) } catch (error) {
+          // LINK_DRAFTS=1: several people edit the undeployed files at once; a half-written one is skipped, loudly.
+          if (!process.env.LINK_DRAFTS || !/^202703[123]\d_/.test(item)) throw error
+          await db.query('rollback'); console.log('⚠ skipped draft ' + item + ': ' + error.message)
+        }
     const one = async (c, sql, ...args) => (await c.query(sql, args)).rows[0].v
     // A second device uses its own connection and the same test identity.
     async function session({uid}) {
