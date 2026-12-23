@@ -71,8 +71,30 @@ await withAngel(async page=>{
     return out;
   });
 
-  // ---------- 六種主題 × 日夜 ----------
+  // ---------- 每一款：列表有標題與返回，篩選有用；聊天室的搜尋、更多、@ 是自己的圖示，不是私聊那幾顆 ----------
+  await ev(()=>{const g=GR.S.groups;while(g.length<4)g.push({...g[0],id:'pad'+g.length,title:'湊數',unread:0,pinned:false});g[0].unread=2;g[1].unread=0;GR.render();});
+  await q('[data-g=l-filter][data-v=unread]').click();
+  assert.equal(await q('.gk-list .cs-row').count(),1,'未讀：只剩有未讀的群');
+  assert.equal(await q('[data-g=l-filter][data-v=unread]').getAttribute('aria-pressed'),'true');
+  await q('[data-g=l-filter][data-v=pinned]').click();assert.equal(await q('.gk-list .cs-row').count(),0);await q('.gk-list .cs-empty').waitFor();
+  await q('[data-g=l-filter][data-v=all]').click();assert.equal(await q('.gk-list .cs-row').count(),4);
+  const ALL=await ev(()=>WCS.list.map(x=>x.id)),shown=sel=>ev((el,sel)=>sel.filter(s=>{const n=el.querySelector(s),r=n&&n.getBoundingClientRect(),b=el.getBoundingClientRect(),c=n&&getComputedStyle(n);return !r||r.width<8||r.height<8||c.visibility==='hidden'||r.left<b.left-1||r.right>b.right+1;}),sel);
+  assert(ALL.length>=30);
+  for(const s of ALL) {await style(s);assert.deepEqual(await shown(['.gk-list .cs-title span','.gk-list .cs-home','.gk-list .cs-add','.gk-list .wf-tabs']),[],s+'：群聊列表的標題、返回、發起、篩選');}
   await enter('theme');
+  for(const s of ALL) {
+    await style(s);
+    // 主題把圖示換成自己畫的小圖時，圖示會收起來、改用 ::before 的遮罩；群裡這三顆的意思跟私聊不同，不能沿用
+    const wrong=await ev(el=>['.gk-find','.cr-top > .cr-video','.cr-inbar > .stkbtn:not(.gk-qt)'].filter(k=>{
+      const n=el.querySelector(k),v=n.querySelector('svg'),c=getComputedStyle(v),b=getComputedStyle(n,'::before'),mask=b.content!=='none'&&(b.maskImage||b.webkitMaskImage||'none')!=='none';
+      return document.documentElement.dataset.chatStyle==='pixel'?false:!v.getClientRects().length||c.visibility==='hidden'||mask;
+    }));
+    assert.deepEqual(wrong,[],s+'：搜尋、更多、@ 的圖示');
+    const tools=await ev(el=>[...el.querySelectorAll('.gk-qt')].filter(n=>n.getClientRects().length).map(n=>n.dataset.g));
+    assert.deepEqual(tools,s==='sky'?['t-photo','t-rp']:[],s+'：輸入框下面那一排工具只有晴藍有');
+  }
+
+  // ---------- 六種主題 × 日夜 ----------
   await q('#gdraft').fill('寫到一半');
   const looks=new Map();
   for(const s of STYLES){
@@ -140,4 +162,4 @@ await withAngel(async page=>{
   const last=await saved('own');assert.equal(last.theme,'rose');assert.equal(last.themeOwn,true);
   assert.equal((await saved('theme')).themeOwn,undefined,'別的群不受影響');
 });
-console.log('群聊跟著聊天主題：'+STYLES.length+' 種 × 日夜、即時換、自己選色、群設定、自己的氣泡，通過');
+console.log('群聊跟著聊天主題：每一款的列表與圖示、'+STYLES.length+' 種 × 日夜、即時換、自己選色、群設定、自己的氣泡，通過');
