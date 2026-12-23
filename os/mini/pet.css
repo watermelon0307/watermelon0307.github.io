@@ -34,7 +34,7 @@ html.wk-night .mpt-scene:not([data-tone="night"])::after { content: ""; position
 /* 領養 */
 .mpt-form { padding-bottom: 8px; }
 .mpt-form > .so-fld { margin-left: var(--pad); margin-right: var(--pad); }
-.mpt-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px var(--pad) 0; }
+.mpt-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px var(--pad) 16px; }
 .mpt-kinds > button { display: grid; place-items: center; min-height: 62px; border-radius: 18px; background: var(--surface); box-shadow: var(--edge); }
 .mpt-kinds > button[aria-checked="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
 .mpt.new .mpt-scene { height: 348px; }

@@ -37,24 +37,24 @@ export const APPS = {
   pet: A('共同寵物', 'paw', 't5', 'play', '一起養育像素寵物', { pet: '寵物' }, () => import('./pet.mjs')),
   farm: A('像素農場', 'sprout', 't2', 'play', '播種・澆水・收成', { farm: '農場' }, () => import('./farm.mjs')),
   nest: A('共享空間', 'sofa', 't1', 'play', '裝飾專屬好友房間', { room: '房間' }, () => import('./nest.mjs')),
-  tacit: A('默契問答', 'heart', 't3', 'play', '各自作答，都寫完才看得到對方的', { round: '一輪問答' }, () => import('./tacit.mjs')),
+  tacit: A('默契問答', 'heart', 't3', 'play', '各自作答，寫完一起看', { round: '一輪問答' }, () => import('./tacit.mjs')),
   host: A('AI 主持人', 'drama', 't4', 'play', '海龜湯・猜詞・話題', { game: '一局' }, () => import('./host-game.mjs')),
   music: A('一起聽', 'headphones', 't0', 'play', '同一首歌，同一秒', { deck: '音樂台', track: '歌' }, () => import('./music.mjs')),
-  cinema: A('一起看', 'clapperboard', 't7', 'play', '同步播放，一起發彈幕', { show: '放映' }, () => import('./cinema.mjs')),
+  cinema: A('一起看', 'clapperboard', 't7', 'play', '同步播放與彈幕', { show: '放映' }, () => import('./cinema.mjs')),
   draw: A('共同畫板', 'brush', 't5', 'play', '同一張紙，同時畫', { canvas: '畫' }, () => import('./draw.mjs')),
-  cowrite: A('共同創作', 'feather', 't6', 'play', '接力小說、設定集、一起養 OC', { work: '作品', part: '一段' }, () => import('./cowrite.mjs')),
+  cowrite: A('共同創作', 'feather', 't6', 'play', '小說、設定集與 OC', { work: '作品', part: '一段' }, () => import('./cowrite.mjs')),
   live: A('直播間', 'radio', 't3', 'play', '分享畫面給大家看', { live: '直播' }, () => import('./live.mjs')),
-  arcade: A('小遊戲', 'gamepad', 't2', 'play', '一起玩，成績並排；交換問卷', { round: '一局', score: '成績', paper: '交換問卷' }, () => import('./arcade.mjs')),
+  arcade: A('小遊戲', 'gamepad', 't2', 'play', '一起玩，成績並排', { round: '一局', score: '成績', paper: '交換問卷' }, () => import('./arcade.mjs')),
 
-  library: A('共同坑單', 'library', 't4', 'fandom', '誰看過、誰想看、一起補', { work: '作品', pitch: '安利' }, () => import('./library.mjs')),
+  library: A('共同坑單', 'library', 't4', 'fandom', '誰看過、誰想看', { work: '作品', pitch: '安利' }, () => import('./library.mjs')),
   watch: A('觀影清單', 'film', 't7', 'fandom', '想看、在看、看完', { film: '片子' }, () => import('./watch.mjs')),
   books: A('閱讀清單', 'book', 't1', 'fandom', '進度、畫線、短評', { book: '書', note: '書摘' }, () => import('./books.mjs')),
-  swap: A('交換片單', 'repeat', 't2', 'fandom', '互相出一份，兩邊都交了才打開', { round: '一次交換' }, () => import('./swap.mjs')),
-  talk: A('作品討論室', 'messages', 't0', 'fandom', '看到哪裡就看到哪裡的討論，不怕被雷', { topic: '討論', post: '發言' }, () => import('./talk.mjs')),
-  ranking: A('年度榜單', 'trophy', 't1', 'fandom', '各自投，截止後一起揭曉', { year: '榜單' }, () => import('./ranking.mjs')),
+  swap: A('交換片單', 'repeat', 't2', 'fandom', '各交一份，一起打開', { round: '一次交換' }, () => import('./swap.mjs')),
+  talk: A('作品討論室', 'messages', 't0', 'fandom', '依進度看，不怕劇透', { topic: '討論', post: '發言' }, () => import('./talk.mjs')),
+  ranking: A('年度榜單', 'trophy', 't1', 'fandom', '各自投票，一起揭曉', { year: '榜單' }, () => import('./ranking.mjs')),
 
   works: A('工坊', 'wand', 't4', 'room', '放作品與自己做的小工具', { work: '作品', say: '留言' }, () => import('./works.mjs'), { only: 'group' }),
   poll: A('投票', 'vote', 't0', 'room', '記名、匿名、限時', { poll: '投票' }, () => import('./poll.mjs')),
-  faq: A('問答區', 'circle-help', 't6', 'room', '提問、回答、選出最有用的那一個', { ask: '問題', reply: '回答' }, () => import('./faq.mjs'))
+  faq: A('問答區', 'circle-help', 't6', 'room', '提問、回答、選解答', { ask: '問題', reply: '回答' }, () => import('./faq.mjs'))
 };
 export const kindName = (app, kind) => APPS[app]?.kinds?.[kind] || APPS[app]?.name || '內容';

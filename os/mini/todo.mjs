@@ -26,7 +26,7 @@ export default {
         const all = on === 'me' ? my : on ? every.filter((x) => x.parent === on) : every, todo = all.filter((x) => !isDone(x)).sort(order), done = all.filter(isDone).sort((a, b) => doneAt(b) - doneAt(a));
         return [lockBar(app),
           lists.length || my.length && my.length < every.length ? h('div.mt-tabs', { key: 'tabs' }, chips([[null, '全部'], my.length ? ['me', '我的 ' + my.filter((x) => !isDone(x)).length] : null, ...lists.map((x) => [x.id, x.title])].filter(Boolean), on, (id) => { on = id; more = 0; v.redraw(); }, { line: true, label: '清單' })) : null,
-          !all.length ? empty({ icon: 'list-checks', title: '還沒有待辦', action: locked(app) ? null : { label: '新增待辦', onclick: () => quick.focus() } }) : null,
+          !all.length ? empty({ icon: 'list-checks', title: '還沒有待辦' }) : null,
           all.length && !todo.length ? h('p.mt-clear', { key: 'clear' }, icon('check', 20), '都做好了') : null,
           todo.length ? section(null, { key: 'todo', tight: true }, h('div.so-list', todo.map(one))) : null,
           done.length ? section(null, { key: 'done', tight: true }, h('div.so-list', h('button.so-row.bare', { 'aria-expanded': !!more, onclick: () => { more = more ? 0 : PAGE; v.redraw(); } }, h('span.so-row-x', h('b.mt-done', '已完成 ' + done.length)), icon(more ? 'chevron-up' : 'chevron-down', 'chev')), done.slice(0, more).map(one),
