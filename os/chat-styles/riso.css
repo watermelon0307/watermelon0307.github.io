@@ -323,7 +323,7 @@ html.wos-wide[data-chat-style="riso"] .cs-nav[data-kind="bar"]{padding-left:max(
 @media (max-width:350px){
   html[data-chat-style="riso"] .cr-room .cr-who-av{display:none!important}
   html[data-chat-style="riso"] .cr-room .cr-top{gap:4px!important;padding-left:8px!important;padding-right:8px!important}
-  html[data-chat-style="riso"] .cr-room .stkbtn{width:32px}
+  html[data-chat-style="riso"] .cr-room .stkbtn{width:34px}
 }
 
 /* ===== 六、選擇器小預覽 ===== */
