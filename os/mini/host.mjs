@@ -62,22 +62,23 @@ export class MiniHost {
   async ready() { if (!this.room.info) await this.room.load(); return this.room; }
 
   /** 抽屜：這個聊天室在用的放上面，其他照分類列出來 */
-  drawer() {
+  drawer(only = null) {   // only：只看某一類（＋面板的「一起玩」）
     const mem = cache('mini.' + this.at); let data = mem.get(), error = null;
     this.stage.push((v) => {
-      v.title('小程式', { sub: this.room.title });
+      const label = GROUPS.find(([g]) => g === only)?.[1] || '小程式';
+      v.title(label, { sub: this.room.title });
       const read = async () => { try { data = mem.set(await rpc('mini_apps', { p_room: this.room.id })); error = null; } catch (e) { error = e; } v.redraw?.(); };
       const fits = ([, a]) => !a.only || (a.only === 'direct') === this.room.direct;
       v.draw(() => {
         if (!data) return error ? broken(error, read) : waiting();
-        const on = data.apps.filter((a) => APPS[a.app]), used = new Set(on.map((a) => a.app));
+        const on = data.apps.filter((a) => APPS[a.app] && (!only || APPS[a.app].group === only)), used = new Set(on.map((a) => a.app));
         return [
           on.length ? section('正在用', list(on.map((a) => row({ key: a.app, icon: APPS[a.app].icon, tone: APPS[a.app].tone, title: APPS[a.app].name, sub: a.last ? '最近更新 ' + time.ago(a.last) : APPS[a.app].sub, value: a.n ? String(a.n) : '', onclick: () => this.open(a.app) })))) : null,
-          GROUPS.map(([g, label]) => { const rest = Object.entries(APPS).filter(fits).filter(([k, a]) => a.group === g && !used.has(k)); return rest.length ? section(label, h('div.mi-tiles', rest.map(([k, a]) => h('button.mi-tile', { key: k, onclick: () => this.open(k), 'aria-label': a.name + '，' + a.sub }, h('span.so-tile', { class: a.tone }, icon(a.icon)), h('b', a.name))))) : null; }),
+          GROUPS.filter(([g]) => !only || g === only).map(([g, label]) => { const rest = Object.entries(APPS).filter(fits).filter(([k, a]) => a.group === g && !used.has(k)); return rest.length ? section(only ? (on.length ? '還可以玩' : null) : label, h('div.mi-tiles', rest.map(([k, a]) => h('button.mi-tile', { key: k, onclick: () => this.open(k), 'aria-label': a.name + '，' + a.sub }, h('span.so-tile', { class: a.tone }, icon(a.icon)), h('b', a.name))))) : null; }),
           h('p.so-note', { style: { margin: '24px 24px 0' } }, this.room.direct ? '這裡的內容只有你們兩個人看得到。' : '這裡的內容只有群組成員看得到。')
         ];
       });
-      this.ready().then(() => { v.title('小程式', { sub: this.room.title }); return read(); }, (e) => { error = e; v.redraw(); });
+      this.ready().then(() => { v.title(label, { sub: this.room.title }); return read(); }, (e) => { error = e; v.redraw(); });
       v.onShow(read);
     });
   }

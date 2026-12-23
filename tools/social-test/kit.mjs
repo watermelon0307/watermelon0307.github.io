@@ -14,6 +14,8 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const SHOTS = process.env.SHOTS || join(tmpdir(), 'warmth-social-shots');
 mkdirSync(SHOTS, { recursive: true });
 import { take, give } from './slots.mjs';
+import { audit } from './audit.mjs';
+export { audit };
 let browser = null;
 export async function launch() { if (!browser) await take(); browser ||= await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }); return browser; }
 export async function done() { await browser?.close(); browser = null; give(); }
@@ -57,6 +59,13 @@ export async function open(a, { width = 390, height = 844, scale = 1, seed, redu
   await p.addLocatorHandler(p.locator('#ywn footer [data-n="close"]'), (l) => l.click());
   a.nav = async (page, params) => { await p.evaluate(([x, y]) => WarmthOS.nav(x, y || {}), [page, params]); await sleep(700); };
   a.frame = (part) => p.frames().filter((f) => f.url().includes(part)).at(-1);
+  /** 換色調：'mist' 霧、'night' 夜、'sakura' 粉、'mint' 薄荷、'deep'、'graphite' */
+  a.tone = async (t) => { await p.evaluate((t) => { const old = localStorage.getItem('warmth.ui.tone'); if (t === 'mist') localStorage.removeItem('warmth.ui.tone'); else localStorage.setItem('warmth.ui.tone', t); window.dispatchEvent(new StorageEvent('storage', { key: 'warmth.ui.tone', oldValue: old, newValue: t })); }, t); await sleep(260); };
+  a.size = async (w, hh) => { await p.setViewportSize({ width: w, height: hh }); await sleep(500); };
+  /** 同一個畫面在幾種色調下的樣子，拼成一張 <name>.png；看完回到霧 */
+  a.tones = async (name, list = ['mist', 'night', 'sakura', 'mint']) => { const fs = []; for (const t of list) { await a.tone(t); fs.push(await a.shot(name + '~' + t)); } await a.tone('mist'); const out = await sheet(fs, SHOTS + '/' + name + '.png'); const { unlinkSync } = await import('node:fs'); fs.forEach((f) => unlinkSync(f)); return out; };
+  /** 現在這個畫面的檢查（超出、切字、按不到、字太小、對比）；part＝哪一頁，例如 'Social.html' */
+  a.audit = async (part) => audit(part ? a.frame(part) : p);
   a.shot = async (name) => { const f = SHOTS + '/' + name + '.png'; await p.screenshot({ path: f }); return f; };
   a.api = (path, body, method) => p.evaluate(async ([path, body, method]) => { const r = await fetch(path, body || method ? { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined } : undefined); return r.json(); }, [path, body, method]);
   return a;

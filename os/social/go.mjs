@@ -30,6 +30,10 @@ const S = {
   favorites: () => import('./favorites.mjs').then((m) => m.openFavorites),      // 我的收藏
   bookmarks: () => import('./bookmarks.mjs').then((m) => m.openBookmarks),      // { room }：書籤目錄
   group: () => import('./group.mjs').then((m) => m.openGroup),                  // { room }：群組設定、頻道、身分組、審核
+  join: () => import('./join.mjs').then((m) => m.openJoin),                     // { code }：用邀請連結加入群聊
+  thread: () => import('./thread.mjs').then((m) => m.openThread),               // { room, id }：一則訊息底下的回覆串
+  bundle: () => import('./bundle.mjs').then((m) => m.openBundle),               // { id }：合併轉發的聊天記錄
+  schedule: () => import('./schedule.mjs').then((m) => m.openSchedule),         // { room }：定時訊息與提醒
   // ---- 帳號與安全（os/social）----
   ai: () => import('./aiaccess.mjs').then((m) => m.openAccess),
   notify: () => import('./notify.mjs').then((m) => m.openNotify),
@@ -44,8 +48,12 @@ const S = {
   cardedit: () => import('../profile/cardedit.mjs').then((m) => m.openCardEdit),// { id }
   kept: () => import('../profile/kept.mjs').then((m) => m.openKept),            // 收藏的名片
   outfit: () => import('../profile/outfit.mjs').then((m) => m.openOutfit),      // { tab }：頭像框、氣泡、背景、進場特效、像素形象、表情包
-  workshop: () => import('../profile/workshop.mjs').then((m) => m.openWorkshop),
+  workshop: () => import('../profile/workshop.mjs').then((m) => m.openWorkshop),// { id }：主題工坊；id＝看一套主題
+  guestbook: () => import('../profile/guestbook.mjs').then((m) => m.openGuestbook),  // { user }：留言板
+  visitors: () => import('../profile/visitors.mjs').then((m) => m.openVisitors),    // 最近來訪
+  gifts: () => import('../profile/gifts.mjs').then((m) => m.openGifts),         // { user }：禮物櫃
   // ---- 朋友圈（os/moments）----
+  feed: () => import('../moments/feed.mjs').then((m) => m.openFeed),            // { user }：好友動態；user＝只看一個人的
   moment: () => import('../moments/post.mjs').then((m) => m.openMoment),        // { id }：看一則真人動態
   compose: () => import('../moments/compose.mjs').then((m) => m.openCompose),   // { type, … }：發動態（遊戲成績、OC、進度會帶內容進來）
   anon: () => import('../moments/anon.mjs').then((m) => m.openAnon),            // { user }：匿名箱
@@ -53,13 +61,14 @@ const S = {
   // ---- 次元小窩（os/den）----
   library: () => import('../den/library.mjs').then((m) => m.openLibrary),       // 我的坑單
   list: () => import('../den/list.mjs').then((m) => m.openList),                // { id | code }：一份坑單（自己的或別人公開的）
+  work: () => import('../den/work.mjs').then((m) => m.openWork),                // { id }：一部作品和我的進度
   recognise: () => import('../den/recognise.mjs').then((m) => m.openRecognise), // { text | images | file }：辨識成坑單，一定要本人確認
   archive: () => import('../den/archive.mjs').then((m) => m.openArchive),       // 個人興趣檔案
-  oshi: () => import('../den/oshi.mjs').then((m) => m.openOshi),                // 推角圖鑑
-  goods: () => import('../den/goods.mjs').then((m) => m.openGoods),             // 周邊、記帳
+  oshi: () => import('../den/oshi.mjs').then((m) => m.openOshi),                // { id, user }：推角圖鑑；id＝直接看一位
+  goods: () => import('../den/goods.mjs').then((m) => m.openGoods),             // { id, user }：周邊、記帳；id＝直接看一件
   vault: () => import('../den/vault.mjs').then((m) => m.openVault),             // 虛擬收藏：痛包、書櫃、票根、郵票…
   match: () => import('../den/match.mjs').then((m) => m.openMatch),             // 同好匹配
-  arcade: () => import('../den/arcade.mjs').then((m) => m.openArcade)           // 二次元小遊戲
+  arcade: () => import('../den/arcade.mjs').then((m) => m.openArcade)           // { game }：二次元小遊戲
 };
 /** 開一個畫面；回傳它回傳的東西（通常是那一頁的 View）。打不開回 null */
 export async function go(stage, key, params) {

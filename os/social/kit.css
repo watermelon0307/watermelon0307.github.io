@@ -238,3 +238,10 @@ html.wos-wide .so-sheet { left: max(0px, calc((100% - 560px) / 2)); right: max(0
 
 @media (prefers-reduced-motion: reduce) { .so-view.in, .so-view.out, .so-sheet, .so-sheet.out, .so-menu, .so-dim { animation-duration: .01s; } }
 html.wk-lite :is(.so-view.in, .so-view.out, .so-sheet, .so-sheet.out, .so-menu, .so-dim) { animation-duration: .01s; }
+
+/* ── 連到別的內容的卡片（os/link/cards.mjs 的 linkCard：動態、收藏、搜尋結果） ── */
+.so-linkcard { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; border-radius: var(--r-sm); text-align: left; background: var(--surface2); }
+.so-linkcard > .x { flex: 1; min-width: 0; }
+.so-linkcard small { display: block; font-size: 12px; line-height: 1.45; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-linkcard b { display: block; font-size: 15px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-linkcard .so-tile { width: 44px; height: 44px; border-radius: 12px; }

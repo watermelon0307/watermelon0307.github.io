@@ -11,11 +11,13 @@ export default function (X) {
     return (stage) => (host && host.stage === stage ? host : (host = new MiniHost({ stage, room: C.id, info: C.info, chat: { sent: () => C.watcher?.now() } })));
   };
   /** X.mini('calendar', 項目編號)；不給名字就開抽屜 */
-  X.mini = async (app, item, then) => {
+  X.mini = async (app, item, then, group) => {
     const C = X.S.chat; if (!C?.info) return;
-    try { const make = await get(C); if (!make || X.S.chat !== C) return; X.setPanel(''); X.over.open((stage) => { const m = make(stage); if (app) m.open(app, item).then((a) => a && then?.(a)); else m.drawer(); }, { onClose: () => { host?.destroy(); host = null; } }); } catch (e) { X.fail(e); }
+    try { const make = await get(C); if (!make || X.S.chat !== C) return; X.setPanel(''); X.over.open((stage) => { const m = make(stage); if (app) m.open(app, item).then((a) => a && then?.(a)); else m.drawer(group); }, { onClose: () => { host?.destroy(); host = null; } }); } catch (e) { X.fail(e); }
   };
   X.act('mini', () => X.mini());
+  // 一起玩：先給這個聊天室玩得起來的小程式，再給原本就有的遊戲（雙人棋、群組電台…在＋面板的下一頁）
+  X.act('play-menu', () => { const C = X.S.chat; if (!C?.info) return; X.mini(null, null, null, 'play'); });
   for (const k of ['calendar', 'music', 'draw', 'todo', 'poll']) X.act('mini-' + k, () => X.mini(k));
   X.act('mini-open', (b) => X.mini(b.dataset.app, b.dataset.item || null));
   X.card('mini', (m) => {

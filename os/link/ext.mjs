@@ -2,7 +2,7 @@
 //
 //   export default function (X) {
 //     X.act('poll-new', (按鈕) => …);                     // <button data-a="poll-new"> 被點
-//     X.card('card:person', (m, C) => 節點);              // kind 'card' 看 meta.card.t；kind 'activity' 看 meta.type（鍵不加 card:）
+//     X.card('card:person', (m, C) => 節點);              // kind 'card' 看 meta.card.t；kind 'activity' 看 meta.type（鍵不加 card:）。一般的卡片在 cards.mjs 加一行就好
 //     X.menu(({ C, m, push }) => push('書籤', () => …));  // 長按一則訊息
 //     X.info((info, C) => ({ at: 'main', node }));        // 聊天資訊；at：head（最上面）main（成員下面）tail（清空、退出的上面）
 //     X.head((C, info) => 節點 或 null);                  // 頂列下面的一條
@@ -22,6 +22,7 @@ import over from './over.mjs';
 
 const MODULES = [
   () => import('./tools.mjs'),      // ＋面板
+  () => import('./cards.mjs'),      // 卡片的共用畫法（名片、坑單、動態、主題…）
   () => import('./mini.mjs'),       // 小程式：抽屜、卡片
   () => import('./person.mjs'),     // 名片卡片、點頭像看名片
   () => import('./chat.mjs'),       // 引用轉發、書籤、提醒、翻譯、訊息串、定時、搜尋
