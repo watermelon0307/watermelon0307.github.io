@@ -1472,7 +1472,7 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 | `warmth.link.badge` | 未讀、申請、聊天室數量，外殼用它決定要不要載入真人訊息提醒 | 會（只有數字） |
 | `warmth.link.bg.<帳號>`、`warmth.link.guest.<帳號>` | 每個好友的聊天背景、帶進聊天室的角色 | 會 |
 | `warmth.acct.closing` | 註銷倒數（橫幅用） | 不會 |
-| `warmth.acct.link.plans`、`warmth.acct.link.widget` | 揪團與主畫面小組件的副本 | 不會 |
+| `warmth.acct.link.plans`、`warmth.acct.link.widget` | 好友約定、紀念日、寵物的副本（日程總表與主畫面小組件用）；小組件顯示哪一個聊天室 | 不會；登出時前者整份刪掉 |
 | `warmth.arcade.*`、`warmth.goods.cur`、`warmth.goods.view`、`warmth.group.open`、`warmth.cardfx`、`warmth.moments.card` | 小遊戲最佳成績、周邊的幣別與版面、收合的頻道、名片動態開關、朋友圈頂端名片收合 | 會 |
 | `yowen_invite`（local）、`warmth.link.then`（session） | 從連結進來要打開的畫面，登入後用掉 | 不會 |
 | IndexedDB `warmth-den`、`warmth-social`、`warmth-files`、`warmth-dav`、`warmth-travel` | 坑單、頭像與圖片和最近的聊天、檔案庫快取（最多 200 MB）、WebDAV 帳密（只在這台）、旅行手帳的照片 | 不會；「清除全部資料」與登出的清單在 `os/account.js`、`os/adapters.js`，加了新的庫要兩邊一起加 |

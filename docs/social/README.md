@@ -30,7 +30,7 @@
 
 ### 新增一個小程式
 
-1. `os/mini/apps.mjs` 登記（名稱、圖示、適合的聊天室），`os/mini/<名稱>.mjs` 匯出畫面。
+1. `os/mini/apps.mjs` 登記（名稱、圖示、適合的聊天室），`os/mini/<名稱>.mjs` 匯出畫面。沒有伺服器資料的寫 `local: true`（例：共同小組件 `widget.mjs`）。
 2. 新的 migration 在 `warmth_mini_kinds` 登記資料種類與限制；需要特別檢查的內容，用觸發器在伺服器擋。
 3. 資料庫測試放 `tools/link-test/mini-<名稱>.sql.test.mjs`，兩個帳號的瀏覽器測試放 `tools/social-test/mini-<名稱>.e2e.mjs`。CI 會自己找到。
 4. `node tools/check/social-files.mjs --write` 更新離線清單。
@@ -55,6 +55,9 @@
 12. **一筆怪內容不能弄壞別人的畫面**。伺服器先擋，畫面也要撐得住：小程式畫不出來時會找出是哪幾筆、先收起來（`os/mini/store.mjs` 的 `heal`），其他照常。
 13. **資料庫的文字規則照正式站**（ICU `en-US`，並開著 `safeupdate`）：每個 UPDATE／DELETE 都要有 WHERE；不寫 `\d \w \m \y` 和 `[[:digit:]]` 這類，它們會把全形數字、貼在英文旁邊的中文也算進去，改寫成 `[0-9]`、`(?<![a-z0-9_])`。`safe-update.test.mjs` 會擋下來。
 14. **沒有網路也看得到最近的聊天**（`os/social/last.mjs`）：聊天列表和最近打開過的 30 個聊天室在這台裝置留一份，打開就先畫，連上之後一律換成伺服器的。退群、刪除好友、在別台清空過的，列表一更新就刪；登出就把好友寫的內容整份刪掉（`os/social/left.mjs`）。連不上（`NET`）和登入失效（`AUTH`）要分開：連不上不可以叫人重新登入，也不可以說「還沒有聊天」。
+15. **斷開來往之後，名字和大頭貼停在那一刻**。解除好友、封鎖都一樣，留著聊天的那一邊看不出差別，也不會知道對方後來換了什麼（`warmth_link_rooms.was`）。要顯示「某人在這個聊天室叫什麼」，一律用 `warmth_link__called(我, 聊天室, 他)`，不要自己去查名片。`social-gaps.sql.test.mjs` 會用被封鎖的人的身分把每一支開放的函式都叫一遍。
+16. **管理者刪掉的，只有管理者放得回來**（`warmth_mini_items.pulled`：0 自己刪的、1 管理者、2 平台下架）。平台下架的在聊天室裡誰都放不回來。
+17. **沒有逐筆通知就消失的東西，要讓手機整個重新拿**：有人註銷（`warmth_mini_rooms.wiped`）、我封鎖或解除了誰（`mini()` 回的 `veil`）。退群之後，小程式留在這台的那一份由 `os/social/last.mjs` 的 `sweep` 刪掉。
 
 ## 容量
 
@@ -67,8 +70,28 @@
 | `room` | 60 | 每個聊天室的小程式圖片（日記、相冊…） |
 | `chat` | 120 | 每個人在聊天裡傳的附件 |
 | `files`／`files_person` | 100／200 | 每個聊天室的檔案庫／每個人放進檔案庫的總量 |
+| `day` | 80 | 每個人 24 小時內總共能放多少（所有功能加起來，刪掉的、舊版本、垃圾桶也算） |
 
 免費方案的資料庫上限是 500 MB，超過會變成唯讀，所以預設值抓得小。升級方案之後再調高。
+
+**快滿的時候先停大的**：圖片與檔案先停；純文字多給 15%（`day` 到 92、`database` 到 460）；刪除、收回、設定多給 50%，永遠做得了。
+另外照「實際寫進磁碟多少」每小時計一次，一直改同一份、一直失敗的請求也算（失敗的會整個退回，但是已經占了磁碟）。
+要看誰放得最多，在 SQL Editor 執行：
+
+```sql
+select user_id, pg_size_pretty(sum(n)) from public.warmth_link_rate where what = 'bytes' and at > now() - interval '1 day' group by 1 order by sum(n) desc limit 20;
+```
+
+**加東西的時候**
+
+- 放得下大段內容的新表、舊表新加的大欄位，都加進 `20270505` 的秤重清單（`warmth_weigh`），才算得到 `day`。`space-abuse.sql.test.mjs` 會列出漏掉的。刪除、封鎖、解除好友時順手存的東西也算：滿了就少存一點，動作本身一定要做得成（例：`warmth_link__drop_direct`）。
+- 一次會改很多列、或沒有秤重的函式，用 `warmth_link__hit` 限次數；每個功能用自己的名字，不然次數會互相占用。
+- 欄位指向訊息、小程式內容、動態、討論主題時要有索引。沒有的話，刪一個聊天室就會從頭找好幾萬遍，超過時間整個退回，永遠刪不掉。
+- 刪聊天室一律用 `warmth_link__room_drop`：馬上誰都進不去，內容由 `warmth_link__dust` 每五分鐘分批清。
+- 每分鐘的排程：一筆出錯只跳過那一筆、不等別人占住的聊天室、一輪有時間上限，沒輪到的下一輪接著做。要叫醒很多人時先把 `warmth.wakes` 設成 `;`，最後用 `warmth_link__wake_all()` 一起叫；替某個人發的通知先設 `warmth.from`，才算在他頭上。
+- 一個人的內容引起的通知，10 分鐘最多 2,000 則、一天 10,000 則，超過的不排（聊天訊息不算在內）。推播全站一分鐘只送得出 100 則（`supabase/functions/push` 的 `TICK_MAX`），所以一個人一分鐘最多排 50 則，多的往後排，別人的才插得進來。叫醒別人的裝置（`warmth_link__wake`）10 分鐘最多 90,000 人次，「正在輸入」「看到哪裡」到 20,000 就先停；內容照樣存好。
+- 算「最近一分鐘」時不要直接寫 `created_at > clock_timestamp() - …`，用不到索引；寫 `(select clock_timestamp() - interval '1 minute')`。索引有 `where data ? 'key'` 這種條件的，查的時候也要寫上同一個條件。
+- 列表函式裡的 `warmth_link__me()` 寫成 `(select public.warmth_link__me() as id offset 0)`，不然每一列都會重查一次；頭像用 `p_known` 帶上手上有的短碼（`face`），沒變就不再傳。
 
 ## 上線
 

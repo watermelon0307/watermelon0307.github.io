@@ -13,8 +13,12 @@
 | `warmth_link_privacy` | `p_options jsonb default null` |  |
 | `warmth_link_hello` | `p_nick text default null, p_avatar text default null` |  |
 | `warmth_link_profile_set` | `p_nick text default null, p_avatar text default null, p_sign text default null` |  |
-| `warmth_link_handle_set` | `p_handle text` | 虹信號：第一次改不限時間，之後 30 天改一次；不分大小寫，全站唯一。已經有人用回 `{ taken: true }`（不是錯誤，次數才算得到） |
+| `warmth_link_handle_set` | `p_handle text` | 虹信號：第一次改不限時間，之後 30 天改一次；不分大小寫，全站唯一。已經有人用回 { taken: true }（不是錯誤，次數才算得到） |
 | `warmth_link_mood` | `p_mood jsonb` | 個人狀態：學習中、遊戲中、忙碌、休息或自己寫；可以設多久後自動消失 |
+| `warmth_link_block` | `p_user uuid` |  |
+| `warmth_link_unblock` | `p_user uuid` | 解除封鎖：封鎖期間對方送的申請不會冒出來，但可以重新申請。0502 會換成也認得同好匹配名單的那一支（改這裡時那邊要一起改）。之後由 20270502 改寫 |
+| `warmth_link_unfriend` | `p_friend uuid` | 0104 的兩支加上同一把鎖：對方正在封鎖或刪除好友的時候點開聊天，不會又把已經離開的人放回私聊 |
+| `warmth_link_direct` | `p_friend uuid` |  |
 | `warmth_link_lookup` | `p_by text, p_key text` | 找人。p_by：auto（虹信號、UID、好友碼、手機號碼自己判斷）、code、qr（掃到的好友碼）、invite、member（名片編號，或「名片編號:聊天室」）、card（訊息編號）找不到時 why：closed 對方沒開放這個方式；邀請另外分 gone 停用或打錯、expired 過期、used 用完 |
 | `warmth_link_search` | `p_query text` | 暱稱搜尋也留下「從哪裡看到」的紀錄，之後才能打開名片 |
 | `warmth_link_phones` | `p_phones text[]` | 手機聯絡人：只比對、不保存。只回自己打開「可用手機號碼找到我」的人 |
@@ -43,10 +47,10 @@
 | `warmth_link_pair_nick` | `p_friend uuid, p_action text, p_nick text default ''` | 共同暱稱：一個人提議，另一個人同意之後兩邊都看得到 |
 | `warmth_link_day` | `p_friend uuid, p_action text, p_id uuid default null, p_data jsonb default '{}'::jsonb` | 紀念日與時間軸：自己看的直接存；共享的要對方同意 |
 | `warmth_link_days` | `p_friend uuid default null` |  |
-| `warmth_link_friends` | 無 | 舊版的好友清單多回新欄位；label 改成第一個標籤，舊畫面的分組照常能用 |
+| `warmth_link_friends` | `p_known jsonb default '{}'::jsonb` | 舊版的好友清單多回新欄位；label 改成第一個標籤，舊畫面的分組照常能用。p_known 跟 contacts 一樣：手上有的頭像不再傳 |
 | `warmth_link_preferences` | `p_friend uuid, p_options jsonb` |  |
 
-內部函式 23 個。
+內部函式 29 個。
 
 ## [20270404_warmth_link_base.sql](../../supabase/migrations/20270404_warmth_link_base.sql)
 
@@ -63,7 +67,7 @@
 | `warmth_link_ai_scope` | `p_room uuid, p_feature text, p_on boolean default null, p_past boolean default false` |  |
 | `warmth_link_ai_scopes` | `p_clear boolean default false` | 我同意過的全部（AI 權限中心）；p_clear＝全部收回 |
 
-內部函式 10 個。
+內部函式 15 個。
 
 ## [20270405_warmth_link_chat.sql](../../supabase/migrations/20270405_warmth_link_chat.sql)
 
@@ -102,7 +106,7 @@
 | `warmth_link_badge` | 無 | 主畫面「聊天」圖示的數字：會出聲的聊天裡還沒看的則數（免打擾、隱藏的不算），加上等我回覆的申請。取代 0403 的那一支 |
 | `warmth_link_news` | `p_after bigint default null` | 現在有哪些聊天有新訊息（一個聊天室只給最新的一則，最多 8 則）。p_after＝已經提醒過的最後一個編號，沒給就只回現在到哪裡。該不該出聲在這裡就決定好：免打擾（特別關注照樣響）、靜音傳送、隱藏、封鎖、沒有在跟的訊息串都不會出現。call＝還在等人接的通話 |
 
-內部函式 28 個。
+內部函式 33 個。
 
 ## [20270406_warmth_link_friend.sql](../../supabase/migrations/20270406_warmth_link_friend.sql)
 
@@ -119,7 +123,7 @@
 | `warmth_link_groups` | `p_known jsonb default '{}'::jsonb` | p_known：{群編號: 頭像指紋}，沒變就不再傳一次。頻道不算，只列主群 |
 | `warmth_link_friend_export` | 無 |  |
 
-內部函式 18 個。
+內部函式 19 個。
 
 ## [20270407_warmth_link_mini.sql](../../supabase/migrations/20270407_warmth_link_mini.sql)
 
@@ -127,7 +131,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 
 | 函式 | 參數 | 說明 |
 |---|---|---|
-| `warmth_link_mini` | `p_room uuid, p_app text default null, p_since bigint default 0` | 從 p_since 之後變過的東西。p_app 空白＝這個聊天室的全部小程式 |
+| `warmth_link_mini` | `p_room uuid, p_app text default null, p_since bigint default 0` | 從 p_since 之後變過的東西。p_app 空白＝這個聊天室的全部小程式。回傳 json（不是 jsonb）：一頁四百件，少把整份搬兩次，快一半 |
 | `warmth_link_mini_get` | `p_ids uuid[]` |  |
 | `warmth_link_mini_put` | `p_room uuid, p_app text, p_kind text, p_id uuid, p_item jsonb, p_ver integer default null` | 新增或修改。p_ver＝我看到的版本；對不上就回最新內容，不蓋掉別人的修改 |
 | `warmth_link_mini_drop` | `p_id uuid, p_back boolean default false` |  |
@@ -141,7 +145,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_mini_mine` | `p_from timestamptz, p_to timestamptz` | 我所有聊天室裡的活動與指派給我的待辦：給行事曆與桌面小組件 |
 | `warmth_link_mini_stats` | `p_room uuid, p_from timestamptz, p_to timestamptz` | 一段時間的統計，只有數量沒有內容：共同週報、足跡、年度回顧 |
 
-內部函式 11 個。
+內部函式 18 個。
 
 ## [20270408_warmth_link_moments.sql](../../supabase/migrations/20270408_warmth_link_moments.sql)
 
@@ -170,7 +174,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_moment_read` | `p_feed bigint default null, p_note bigint default null` | 記下看到哪裡。只往前，不往回（兩台裝置不會互相蓋掉） |
 | `warmth_link_moment_report` | `p_id bigint, p_reason text, p_note text default '', p_comment bigint default null` | 檢舉一則動態，或底下的一則留言（p_comment）。看不到的不能檢舉。3 個不同的人檢舉就先收起來，只剩作者自己看得到，等人處理 |
 
-內部函式 35 個。
+內部函式 36 個。
 
 ## [20270409_warmth_link_den.sql](../../supabase/migrations/20270409_warmth_link_den.sql)
 
@@ -186,7 +190,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_den_same` | `p_user uuid` | 我和這個人的作品：都有的、對方有我沒有的。只看對方讓我看得到的坑單；同一部作品的不同改編算同一部，但各自寫出來只比作品；周邊、店家、地點、人物這些坑單不算進來。之後由 20270501 改寫 |
 | `warmth_link_den_report` | `p_id uuid, p_reason text, p_note text default '', p_code text default null` |  |
 
-內部函式 16 個。
+內部函式 17 個。
 
 ## [20270411_warmth_link_cards.sql](../../supabase/migrations/20270411_warmth_link_cards.sql)
 
@@ -219,7 +223,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_card_sheet` | `p_id uuid, p_msg bigint default null` | 出題的人：題目、我的回答、每個人填的。填的人：先看到題目，填完才看得到對方（有公開的）回答；別人填了什麼不會告訴你 |
 | `warmth_link_card_sheet_fill` | `p_id uuid, p_answers jsonb, p_msg bigint default null` |  |
 
-內部函式 31 個。
+內部函式 35 個。
 
 ## [20270412_warmth_ai_actions.sql](../../supabase/migrations/20270412_warmth_ai_actions.sql)
 
@@ -239,7 +243,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 
 | 函式 | 參數 | 說明 |
 |---|---|---|
-| `warmth_link_rooms` | 無 | 頻道不自己占一列：最新的一則、未讀都算在主群那一列上。單獨關掉通知的頻道不算 |
+| `warmth_link_rooms` | `p_known jsonb default '{}'::jsonb` | 頻道不自己占一列：最新的一則、未讀都算在主群那一列上。單獨關掉通知的頻道不算。p_known：{編號: 頭像的短碼 face}，手上有的頭像不再傳。這一支每 20 秒、每來一則訊息就問一次，幾百位好友的頭像一次是十幾 MB |
 | `warmth_link_room` | `p_room uuid` |  |
 | `warmth_link_group_create` | `p_name text, p_ids uuid[]` |  |
 | `warmth_link_trio` | `p_user uuid, p_name text, p_avatar text default null, p_key text default ''` | 三人小群：我、一位好友、我帶的一個角色。新開一個群，原本的私聊不動；角色要等兩個人都同意 AI 讀這個小群才會開口 |
@@ -267,7 +271,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_join_apply` | `p_code text, p_note text default '', p_answers text[] default '{}'` |  |
 | `warmth_link_join_cancel` | `p_code text` |  |
 | `warmth_link_joins` | `p_room uuid` |  |
-| `warmth_link_join_answer` | `p_id uuid, p_ok boolean, p_ban boolean default false` | `state`：yes、no；off＝被邀的人已不接受邀請人的邀請，沒有加入 |
+| `warmth_link_join_answer` | `p_id uuid, p_ok boolean, p_ban boolean default false` | 回 state：yes、no；off＝被邀的人已不接受邀請人的邀請，沒有加入 |
 | `warmth_link_mute` | `p_room uuid, p_user uuid, p_minutes integer default null, p_why text default ''` | p_minutes：0＝解除；null＝直到解除 |
 | `warmth_link_bans` | `p_room uuid` |  |
 | `warmth_link_ban_off` | `p_room uuid, p_user uuid` |  |
@@ -284,7 +288,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_room_voice` | `p_room uuid, p_action text, p_session uuid, p_after bigint default 0, p_to uuid default null, p_body jsonb default '{}'::jsonb` | 跟 os/shared/voice.mjs 的 VoiceChannel 說同一套話（enter／sync／signal／leave）。這裡只交換連線信號，聲音是成員之間直接傳的。互相封鎖的兩個人在同一個頻道裡也不會連在一起 |
 | `warmth_link_voice_route` | `p_kind text,p_room uuid,p_session uuid default null` | 通話中繼的短期憑證：跟 0125 的那一支一樣，多認得群組的語音頻道（p_kind＝'room'）。改那邊的規則時，這裡要一起改。之後由 20270429 改寫 |
 
-內部函式 44 個。
+內部函式 47 個。
 
 ## [20270414_warmth_link_outfit.sql](../../supabase/migrations/20270414_warmth_link_outfit.sql)
 
@@ -294,7 +298,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 |---|---|---|
 | `warmth_link_outfit` | 無 | 裝扮頁要的全部 |
 | `warmth_link_wear` | `p_patch jsonb, p_tz text default null` | 穿上：p_patch 只放要改的；null＝脫掉那一項。穿了之後「白天晚上自動換」會關掉，不然馬上又被換走 |
-| `warmth_link_worn` | `p_ids uuid[], p_room uuid default null` | 別人（與我）現在的樣子。看不到的人不會出現在結果裡，不說為什麼 |
+| `warmth_link_worn` | `p_ids uuid[], p_room uuid default null` | 別人（與我）現在的樣子。看不到的人不會出現在結果裡，不說為什麼；同一個聊天室裡封鎖的給空的，跟沒打扮的人一樣 |
 | `warmth_link_wear_room` | `p_room uuid, p_what text, p_bg jsonb default null, p_set uuid default null` | 這個聊天室的背景（p_bg）與綁哪一套（p_set）。p_what：'bg' 或 'set'；給 null＝拿掉 |
 | `warmth_link_backdrop` | `p_id uuid, p_yes boolean default null` | p_yes 不給＝只問現在怎麼樣 |
 | `warmth_link_fest_claim` | `p_fest text` |  |
@@ -314,7 +318,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_theme_drop` | `p_id uuid` |  |
 | `warmth_link_theme_mark` | `p_id uuid, p_do text, p_on boolean default true` | p_do：like（p_on）、use（套用過，一個人只算一次） |
 
-內部函式 27 個。
+內部函式 36 個。
 
 ## [20270415_warmth_link_ties.sql](../../supabase/migrations/20270415_warmth_link_ties.sql)
 
@@ -330,14 +334,14 @@ AI 能讀什麼、讀過什麼，以及 AI 主持人（小程式 host）。
 
 | 函式 | 參數 | 說明 |
 |---|---|---|
-| `warmth_link_ai_read` | `p_room uuid, p_feature text, p_app text default 'chat', p_ids uuid[] default null, p_from timestamptz default null, p_to timestamptz default null, p_max integer default 400` | 自己接模型的人：同一份規則、同一份內容，由自己的 App 拿去問自己的模型。用途和內容是綁定的：digest、assist 只能讀聊天（p_app='chat'），memory 只能讀 'memory'，memoir、theme 只能讀小程式，translate、host 不能用這支；不符合是 LINK_BAD。之後由 20270505 改寫 |
+| `warmth_link_ai_read` | `p_room uuid, p_feature text, p_app text default 'chat', p_ids uuid[] default null, p_from timestamptz default null, p_to timestamptz default null, p_max integer default 400` | 自己接模型的人：同一份規則、同一份內容，由自己的 App 拿去問自己的模型。之後由 20270505 改寫 |
 | `warmth_link_ai_view` | `p_room uuid` | 這個聊天室的 AI 權限一覽：每個用途誰同意了、最近誰用過 |
 | `warmth_link_ai_history` | `p_before timestamptz default null, p_drop uuid default null` | 我用過的付費 AI：花了多少、結果還在不在（留 30 天）。p_drop＝刪掉那一份結果（扣款紀錄留著） |
 | `warmth_link_host_deal` | `p_room uuid, p_id uuid, p_type text` | 不花虹幣的一局：從原創題庫抽一題沒玩過的。海龜湯、猜詞由開局的人當主持人 |
 | `warmth_link_host_mine` | `p_game uuid` | 只給我一個人看的：真人主持人的謎底、我拿到的詞、我這一輪投了什麼 |
 | `warmth_link_host_do` | `p_game uuid, p_do text, p_id uuid default null, p_v jsonb default '{}'::jsonb` | 遊戲裡的一個動作（不經過 AI 的都在這裡） |
 
-內部函式 16 個。
+內部函式 17 個。
 
 ## [20270417_warmth_link_mini_calendar.sql](../../supabase/migrations/20270417_warmth_link_mini_calendar.sql)
 
@@ -380,7 +384,7 @@ ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友�
 
 | 函式 | 參數 | 說明 |
 |---|---|---|
-| `warmth_link_mini_blob` | `p_id uuid` | 跟 20270407 的一樣，多一件事：還封著的膠囊，裡面的照片與錄音誰都拿不到（寫的人自己知道編號，也不行） |
+| `warmth_link_mini_blob` | `p_id uuid` | 跟 20270407 的一樣，多一件事：還封著的膠囊，裡面的照片與錄音誰都拿不到（寫的人自己知道編號，也不行）。只算寫信的人自己放的檔案：不能把別人的照片寫進膠囊，讓大家都打不開 |
 | `warmth_link_mini_trail` | `p_room uuid, p_before timestamptz default null, p_type text default null, p_month text default null, p_tz text default 'Asia/Taipei', p_limit integer default 40` | 新的在前面，一次 p_limit 件。next 不是空的，就拿它當下一次的 p_before。月份與類型的數量只在第一頁給 |
 
 內部函式 13 個。
@@ -396,8 +400,8 @@ ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友�
 | `warmth_link_album_move` | `p_ids uuid[], p_album uuid default null` | 一次搬很多張。只搬我可以改的，回傳搬了幾張 |
 | `warmth_link_album_drop` | `p_ids uuid[], p_back boolean default false` | 一次刪很多張（或一次復原）：不能刪的跳過 |
 | `warmth_link_album_close` | `p_id uuid, p_all boolean default false` | 拿掉一本相冊。照片留在「全部」；p_all＝連照片一起刪，但別人放的、我不能刪的還是留著 |
-| `warmth_link_album_bin` | `p_room uuid` | 最近刪除：30 天內刪掉的照片。自己放的，管理者看得到全部 |
-| `warmth_link_album_purge` | `p_ids uuid[]` | 永久刪除：空間馬上還回來。拼貼、回憶冊還在用的檔案留著 |
+| `warmth_link_album_bin` | `p_room uuid` | 最近刪除：30 天內刪掉的照片。自己放的（管理者拿掉的不算，自己放不回來），管理者看得到全部 |
+| `warmth_link_album_purge` | `p_ids uuid[]` | 永久刪除：空間馬上還回來。拼貼、回憶冊、筆記、聊天室外觀還在用的檔案留著；別人放的檔案只有管理者刪得掉 |
 | `warmth_link_book_who` | `p_id uuid` | 這本書要等誰同意（畫面上列名字用） |
 | `warmth_link_weekly_finds` | `p_room uuid, p_from timestamptz, p_to timestamptz` | 一段時間裡這個聊天室做過的事：週報、回憶冊挑材料用。只有我本來就看得到的（封起來的日記、膠囊不在裡面）。每一種最多 120 件 |
 | `warmth_link_weekly_mine` | `p_from timestamptz, p_to timestamptz` | 我交過的每一份稿（各個聊天室都算）：年度回顧用 |
@@ -460,6 +464,20 @@ ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友�
 
 內部函式 21 個。
 
+## [20270426_warmth_link_gifts.sql](../../supabase/migrations/20270426_warmth_link_gifts.sql)
+
+虛擬禮物：聊天裡送的免費小東西，拆開、回謝、收進「收到的禮物」。
+
+| 函式 | 參數 | 說明 |
+|---|---|---|
+| `warmth_link_gift_look` | `p_ids uuid[]` | 畫面上那幾張卡片現在怎麼樣。看不到的不回，也不說它存在 |
+| `warmth_link_gift_open` | `p_id uuid` |  |
+| `warmth_link_gift_thank` | `p_id uuid, p_text text` |  |
+| `warmth_link_gifts` | `p_user uuid default null, p_before timestamptz default null` | 不給 p_user：我的，連同今天還能送幾份、好友看不看得到。給 p_user：好友打開了才有，只有種類與數量 |
+| `warmth_link_gift_drop` | `p_id uuid, p_on boolean default true` |  |
+
+內部函式 10 個。
+
 ## [20270427_warmth_link_moments_more.sql](../../supabase/migrations/20270427_warmth_link_moments_more.sql)
 
 朋友圈的往來：投票、問答動態、匿名箱、共同動態、年度回顧。
@@ -490,7 +508,7 @@ ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友�
 | `warmth_link_yearbook_save` | `p_year integer, p_data jsonb, p_media uuid[] default '{}'` |  |
 | `warmth_link_moment_desk` | 無 | 匿名箱未讀、有人回覆我、等我回的共同動態 |
 
-內部函式 23 個。
+內部函式 24 個。
 
 ## [20270429_warmth_link_mini_stage.sql](../../supabase/migrations/20270429_warmth_link_mini_stage.sql)
 
@@ -504,6 +522,18 @@ ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友�
 | `warmth_link_voice_route` | `p_kind text,p_room uuid,p_session uuid default null` | 通話中繼的短期憑證：跟 0413 的那一支一樣，多認得直播（p_kind＝'live'）。改那邊的規則時，這裡要一起改；單獨重跑 0413 之後也要再跑一次這個檔 |
 
 內部函式 9 個。
+
+## [20270430_warmth_link_mini_club.sql](../../supabase/migrations/20270430_warmth_link_mini_club.sql)
+
+ANGEL CLUB：共同坑單、作品討論室、年度榜單、交換片單、問答區的伺服器規則。
+
+| 函式 | 參數 | 說明 |
+|---|---|---|
+| `warmth_link_club_share` | `p_room uuid, p_put jsonb default '[]'::jsonb, p_off jsonb default '[]'::jsonb` | 分享與收回。p_put：[{ k 比對鍵, t 名字, c 類別, s 狀態, n, of, r 評分 }]；p_off：[比對鍵…] 或 'all'。收回在解除好友之後也可以 |
+| `warmth_link_club_peek` | `p_id uuid` | 我自己要先看這一則（防劇透擋住的）。只對我打開這一則，別人不會知道 |
+| `warmth_link_club_result` | `p_id uuid` | 年度榜單的總票數。揭曉之前誰都拿不到，開榜單的人也一樣；揭曉之後也不說誰投給誰 |
+
+內部函式 26 個。
 
 ## [20270501_warmth_link_oshi.sql](../../supabase/migrations/20270501_warmth_link_oshi.sql)
 
@@ -529,14 +559,40 @@ ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友�
 | `warmth_link_match_ask` | `p_token uuid, p_note text, p_answer text default null` | 送一句話：就是一般的好友申請，來源是「同好匹配」。對方有驗證問題會回 { state:'ask', question } |
 | `warmth_link_match_report` | `p_token uuid, p_reason text, p_note text default ''` |  |
 | `warmth_link_blocks` | 無 |  |
+| `warmth_link_unblock` | `p_user uuid` |  |
 
-內部函式 18 個。
+內部函式 19 個。
 
 ## [20270503_warmth_link_studio.sql](../../supabase/migrations/20270503_warmth_link_studio.sql)
 
 名片美化工坊：外觀設定的檢查（自由排版、背景、粒子、音樂、自訂樣式），與別人看得到哪些零件。
 
 內部函式 9 個。
+
+## [20270504_warmth_link_home.sql](../../supabase/migrations/20270504_warmth_link_home.sql)
+
+個人主頁：版面與模組、徽章、作品牆、留言板。
+
+| 函式 | 參數 | 說明 |
+|---|---|---|
+| `warmth_link_badges` | 無 | 我的徽章。剛拿到的在這裡記下日期（之後把內容刪了也不收回），new＝這一次才出現的 |
+| `warmth_link_home` | `p_user uuid default null, p_as text default null, p_draft boolean default false` |  |
+| `warmth_link_home_brief` | `p_user uuid default null` | 朋友圈頂部、好友頁用：同一張封面 |
+| `warmth_link_home_save` | `p_doc jsonb, p_publish boolean default false, p_rev integer default null` | p_doc null＝丟掉草稿，回到發布過的。p_rev：我看到的是第幾次；別的裝置改過就回 newer，不蓋掉 |
+| `warmth_link_home_see` | `p_see text` |  |
+| `warmth_link_home_cover` | `p_cover jsonb` | 只換封面（朋友圈頂部也是這一張）：馬上生效，草稿裡的也一起換 |
+| `warmth_link_works` | `p_user uuid default null, p_skip integer default 0` |  |
+| `warmth_link_work` | `p_id uuid` |  |
+| `warmth_link_work_save` | `p_id uuid, p_work jsonb` |  |
+| `warmth_link_work_drop` | `p_id uuid` |  |
+| `warmth_link_work_sort` | `p_ids uuid[]` |  |
+| `warmth_link_work_like` | `p_id uuid, p_on boolean default true` |  |
+| `warmth_link_wall` | `p_user uuid, p_before bigint default null` |  |
+| `warmth_link_wall_say` | `p_user uuid, p_text text` |  |
+| `warmth_link_wall_drop` | `p_id bigint` | 留言的人收回自己的；主人可以刪任何一則，也可以回一句（p_back） |
+| `warmth_link_wall_back` | `p_id bigint, p_text text` |  |
+
+內部函式 25 個。
 
 ## [20270505_warmth_link_safety.sql](../../supabase/migrations/20270505_warmth_link_safety.sql)
 
@@ -549,14 +605,15 @@ ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友�
 | `warmth_link_ai_stop` | `p_room uuid default null, p_feature text default null, p_results boolean default false` | 收回。p_room 空＝全部聊天室；p_feature 空＝全部用途（'chars'＝聊天室裡的 AI 角色）；p_results＝連同 AI 為我寫好的內容 |
 | `warmth_link_ai_read` | `p_room uuid, p_feature text, p_app text default 'chat', p_ids uuid[] default null, p_from timestamptz default null, p_to timestamptz default null, p_max integer default 400` |  |
 | `warmth_link_devices` | 無 |  |
-| `warmth_link_device_drop` | `p_id uuid default null, p_device text default null` | p_id 空＝除了這台以外全部；p_device＝這台的推播裝置編號（只有它會留著） |
+| `warmth_link_device_drop` | `p_id uuid default null, p_device text default null` | p_id 空＝除了這台以外全部；p_device＝這台的推播裝置編號（只有它會留著）。空字串＝這台沒有開通知；沒帶＝不動通知（註銷流程自己會清） |
 | `warmth_link_standing` | `p_read boolean default false` |  |
 | `warmth_link_desk` | `p_state text default 'open', p_before timestamptz default null, p_who uuid default null` |  |
 | `warmth_link_desk_do` | `p_src text, p_id bigint, p jsonb` | p：{ act:'keep'／'remove', level?, days?, reason?, lift? }；days 0＝沒有期限 |
 | `warmth_link_safety_sweep` | 無 | 每天整理一次：結案 180 天後清掉證據；到期的「不公開」解除 |
 | `warmth_link_export` | `p_part text default null` | 不帶 p_part：開始一次匯出，回傳有哪些部分；之後六小時內一份一份拿 |
+| `warmth_link_export_read` | `p_what text, p jsonb` | 匯出時讀聊天與檔案：看得到什麼完全照原本的函式，差別只有好友功能停用時也讀得到自己的 |
 
-內部函式 29 個。
+內部函式 37 個。
 
 ## [20270506_warmth_account_closing.sql](../../supabase/migrations/20270506_warmth_account_closing.sql)
 
@@ -568,11 +625,11 @@ ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友�
 | `warmth_account_keep` | `p_user uuid` |  |
 | `warmth_account_closing` | `p_user uuid` | 給本人與 llm 查：沒有在註銷就是 null |
 | `warmth_account_state` | 無 |  |
-| `warmth_account_due` | `p_max integer default 5` | 到期的帳號，一次拿幾個；拿走的 15 分鐘內別人不會重複處理 |
-| `warmth_account_begin` | `p_user uuid, p_marks text[] default '{}'` | 真的開始刪：再確認一次日期與欠款，留下雜湊。回 false 就什麼都不動 |
+| `warmth_account_due` | `p_max integer default 5` | 到期的帳號，一次拿幾個；拿走的 15 分鐘內別人不會重複處理。試過還清不掉的排後面，不會一直擋住別人 |
+| `warmth_account_begin` | `p_user uuid, p_marks text[] default '{}'` | 真的開始刪：再確認一次日期與欠款，留下雜湊。回 false 就先不要刪帳號（reason=busy：東西太多，下一輪接著清） |
 | `warmth_gone_hit` | `p_marks text[]` |  |
 | `warmth_account_sweep` | 無 |  |
 | `warmth_second_ok` | 無 |  |
 | `warmth_account_export` | 無 |  |
 
-內部函式 5 個。
+內部函式 6 個。
