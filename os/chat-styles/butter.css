@@ -55,8 +55,9 @@ html.wk-night[data-chat-style="butter"],html.wk-night [data-cs-pv="butter"]{
 }
 html.wos-wide[data-chat-style="butter"]{--k-img:url("img/butter-day-w.webp")}
 html.wk-night.wos-wide[data-chat-style="butter"]{--k-img:url("img/butter-night-w.webp")}
-/* 直放的平板：桌巾往上收，毛邊和麵包屑留在篩選列後面，不壓到第一位 */
+/* 平板：桌巾往上收，毛邊和麵包屑留在篩選列後面，不壓到第一位 */
 @media (orientation:portrait){html.wos-wide:not(.wk-night)[data-chat-style="butter"]{--k-pos:50% -62px/cover}}
+@media (orientation:landscape){html.wos-wide:not(.wk-night)[data-chat-style="butter"]{--k-pos:50% -62px/auto max(calc(100% + 62px),76vw)}}
 
 /* ===== 共通的零件（列表四頁） ===== */
 html[data-chat-style="butter"] .cs-on,html[data-chat-style="butter"] .cs-on > .wx-floor,html[data-chat-style="butter"] body .cs-on > .wos-pane.wx-pane[data-pane]{background:var(--k-img) var(--k-pos,50% 0/cover) no-repeat,var(--c-solid)!important}
