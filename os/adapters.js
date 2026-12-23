@@ -2304,6 +2304,8 @@
           try { top.WMCPVault.wipe(); } catch (er) {}   // 萬物互聯的金鑰與 GitHub Token（mcp-vault.js）
           try { top.indexedDB.deleteDatabase('warmth-look-slots'); } catch (er) {}   // 外觀方案裡的照片（look-slots.js）
           try { top.indexedDB.deleteDatabase('warmth-social'); } catch (er) {}   // 好友頭像、聊天室小程式與照片的快取（os/social/media.mjs）
+          try { top.indexedDB.deleteDatabase('warmth-files'); } catch (er) {}   // 檔案庫下載過的檔案（mini/files-store.mjs）
+          try { top.indexedDB.deleteDatabase('warmth-dav'); } catch (er) {}   // WebDAV 的網址與帳密、同步紀錄（mini/notes-dav.mjs）
           try { top.indexedDB.deleteDatabase('warmth-den'); } catch (er) {}   // 坑單、推角、周邊（os/den/store.mjs）
           try { top.localStorage.removeItem('yowen_invite'); } catch (er) {}   // 登入前點過的邀請（index.html）
           setTimeout(function () { top.location.reload(); }, 300);

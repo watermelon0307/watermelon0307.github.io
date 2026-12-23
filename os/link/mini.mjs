@@ -63,7 +63,7 @@ export default function (X) {
   // 長按一則訊息：轉成共同待辦，帶著出處（點了跳回那一則）
   X.menu(({ C, m, push }) => {
     const text = m.kind === 'text' && !m.meta?.to_guest ? String(m.body || '').replace(/\s+/g, ' ').trim() : ''; if (!text || !m.id || m.pending || m.recalled || C.info?.kind === 'direct' && C.info.peer && !C.info.peer.friend) return;
-    push('轉成待辦', async () => { try { await (await import('../mini/todo-from.mjs')).toTodo(X, C, m, text); } catch (e) { X.fail(e); } }, { id: 'todo', icon: 'list-checks' });
+    push('轉成待辦', async () => { try { await (await import('../mini/todo-from.mjs')).toTodo(X, C, m, text); } catch (e) { X.fail(e); } }, { id: 'todo', icon: 'circle-check' });
   });
   // 長按一則訊息：存到這個聊天室的筆記、收藏夾或檔案庫
   X.menu(({ C, m, push }) => {

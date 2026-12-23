@@ -1,0 +1,127 @@
+/* 共享筆記。類別以 nt- 開頭；內文的樣子在 os/social/markdown.css。 */
+.nt-pad { padding: 0 var(--pad) 14px; }
+.nt-more { display: flex; justify-content: center; margin: 20px var(--pad) 0; }
+.so-view:has(> .nt-fab) > .so-body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 120px); }
+.nt-fab { position: absolute; z-index: 3; right: var(--pad); bottom: calc(env(safe-area-inset-bottom, 0px) + 32px); display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 17px; border-radius: 26px; font: 600 15.5px/1 var(--sans); color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none), var(--float); }
+html.wos-wide .nt-fab { right: max(28px, calc((100% - 664px) / 2)); }
+
+/* ── 一列筆記 ── */
+.nt-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 16px; }
+.nt-row + .nt-row::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.nt-row-x { flex: 1; min-width: 0; }
+.nt-row-x > b { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; line-height: 1.45; } .nt-row-x > b > .so-i { color: var(--ink3); }
+.nt-row-x > small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.5; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-row-x > small > time { margin-right: 8px; color: var(--ink2); }
+.nt-row-x mark, .nt-toc mark { color: inherit; font-weight: 600; background: var(--acc-soft); border-radius: 4px; padding: 0 1px; }
+.nt-thumb { flex: none; width: 44px; height: 44px; border-radius: 10px; overflow: hidden; background: var(--surface2); } .nt-thumb > img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ── 書架：一排直立的薄本子 ── */
+.nt-shelves { display: flex; gap: 10px; margin: 0 0 4px; padding: 2px var(--pad) 10px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 var(--pad); scrollbar-width: none; } .nt-shelves::-webkit-scrollbar { display: none; }
+.nt-shelves > button { flex: none; scroll-snap-align: start; display: flex; flex-direction: column; width: 124px; height: 116px; padding: 13px 14px 12px; border-radius: 18px; background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.nt-shelves small { display: flex; align-items: center; gap: 5px; font-size: 12px; line-height: 1.4; color: var(--ink2); }
+.nt-shelves bdi { flex: 1; margin-top: 7px; font: 700 17px/1.35 var(--serif); letter-spacing: .02em; }
+.nt-shelves i { font-style: normal; font-size: 12px; line-height: 1.4; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.nt-shelves > .add { width: 76px; align-items: center; justify-content: center; gap: 4px; font-size: 13px; color: var(--ink2); background: none; box-shadow: inset 0 0 0 1px var(--line2); }
+.nt-shelves + .so-sec { margin-top: 18px; }
+
+/* ── Wiki：首頁、目錄、還沒寫的 ── */
+.nt-intro { margin: 0 var(--pad); padding-bottom: 4px; }
+.nt-toc { border-top: 1px solid var(--line2); }
+.nt-toc > li { border-bottom: 1px solid var(--line); }
+.nt-toc button { display: flex; align-items: baseline; gap: 14px; width: 100%; min-height: 62px; padding: 9px 4px; }
+.nt-toc i { flex: none; width: 22px; font: italic 500 15px/1.4 var(--latin); color: var(--ink3); font-variant-numeric: tabular-nums; }
+.nt-toc span { flex: 1; min-width: 0; } .nt-toc b { display: block; font: 700 17px/1.45 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .nt-toc small { display: block; margin-top: 1px; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.nt-lost { display: flex; flex-wrap: wrap; gap: 8px; }
+.nt-lost > button { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 14.5px; color: var(--ink2); box-shadow: inset 0 0 0 1px var(--line2); }
+
+/* ── FAQ ── */
+.nt-faq { margin: 0 var(--pad); border-radius: var(--r); background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.nt-faq > article + article { border-top: 1px solid var(--line); }
+.nt-faq .q { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 12px 16px 12px 20px; } .nt-faq .q > b { flex: 1; min-width: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; } .nt-faq .q > .so-i { color: var(--ink3); transition: transform .22s var(--ease); } .nt-faq .on > .q > .so-i { transform: rotate(180deg); }
+.nt-faq .a { padding: 0 20px 8px; } .nt-faq .a > .md { font-size: 15.5px; --md-bleed: 20px; }
+.nt-faq footer { display: flex; align-items: center; gap: 4px; margin: 10px -8px 0 0; } .nt-faq footer > small { flex: 1; font-size: 12.5px; color: var(--ink2); }
+
+/* ── 設定集 ── */
+.nt-lore { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 14px; margin: 0 var(--pad); }
+.nt-lore > button { display: block; min-width: 0; } .nt-lore .face { display: grid; place-items: center; aspect-ratio: 4 / 5; margin-bottom: 10px; border-radius: 18px; overflow: hidden; background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.nt-lore .face > img { width: 100%; height: 100%; object-fit: cover; } .nt-lore .face > i { font: 700 52px/1 var(--serif); color: var(--ink3); }
+.nt-lore b { display: block; font: 700 16.5px/1.45 var(--serif); letter-spacing: .02em; } .nt-lore small { display: block; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+
+/* ── 閱讀 ── */
+.nt-read .so-big { display: block; padding: 6px var(--pad) 20px; } .nt-read .so-big h1 { font-size: 27px; line-height: 1.4; overflow-wrap: anywhere; } .nt-read .so-big small { display: block; margin-top: 8px; }
+.nt-live { color: var(--sel); } .no-toc .nt-toc-b { display: none; }
+.nt-body { margin: 0 var(--pad); --md-bleed: 20px; } html.wos-wide .nt-body { --md-bleed: 0px; }
+.nt-hero { display: block; width: calc(100% - var(--pad) * 2); margin: 0 var(--pad) 24px; border-radius: 20px; overflow: hidden; background: var(--surface2); aspect-ratio: 4 / 3; } .nt-hero > img { width: 100%; height: 100%; object-fit: cover; }
+.nt-facts { margin: 0 var(--pad) 28px; border-top: 1px solid var(--line2); } .nt-facts > div { display: flex; gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.6; }
+.nt-facts dt { flex: none; width: 5em; color: var(--ink2); overflow-wrap: anywhere; } .nt-facts dd { flex: 1; min-width: 0; overflow-wrap: anywhere; } .nt-facts .md-wiki { color: var(--sel); text-decoration: underline; text-underline-offset: .24em; text-decoration-thickness: 1px; cursor: pointer; }
+.nt-taglist { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 24px calc(var(--pad) - 8px) 0; } .nt-taglist > button { min-height: 44px; padding: 0 8px; font-size: 14.5px; color: var(--sel); }
+.nt-end { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 24px var(--pad) 0; padding-top: 6px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink2); }
+.nt-end > button { display: flex; align-items: center; gap: 7px; min-width: 44px; min-height: 44px; max-width: 60%; } .nt-like[aria-pressed="true"] { color: var(--sel); }
+
+/* ── 編輯 ── */
+.nt-view .so-body { padding: 8px 0 40vh; }
+.so textarea.nt-title { display: block; width: calc(100% - var(--pad) * 2); margin: 0 var(--pad) 18px; padding: 0; border: 0; background: none; outline: none !important; resize: none; overflow: hidden; font: 700 27px/1.4 var(--serif); letter-spacing: .02em; color: var(--ink); }
+.nt-title::placeholder, .nt-in::placeholder, .nt-grid textarea::placeholder, .nt-cap::placeholder { color: var(--ink3); }
+.nt-u { position: relative; margin-top: 14px; padding: 2px var(--pad); --md-bleed: 0px; cursor: text; } .nt-u:first-child { margin-top: 0; } .nt-u.near { margin-top: 0; }
+.nt-u.is-h { margin-top: 26px; } .nt-u.is-h:first-child { margin-top: 0; } .nt-u.is-h + .nt-u:not(.is-h) { margin-top: 6px; }
+.so textarea.nt-in { display: block; width: 100%; min-height: 1.8em; margin: 0; padding: 0; border: 0; background: none; outline: none !important; resize: none; overflow: hidden; font: 400 16px/1.8 var(--sans); color: var(--ink); caret-color: var(--acc); overflow-wrap: anywhere; }
+.nt-u.on::before { content: ""; position: absolute; left: 8px; top: 6px; bottom: 6px; width: 2px; border-radius: 1px; background: var(--acc); }
+.so .nt-u.is-h textarea.nt-in { font-family: var(--serif); font-weight: 700; letter-spacing: .02em; } .so .nt-u.l1 textarea.nt-in { font-size: 24px; line-height: 1.45; } .so .nt-u.l2 textarea.nt-in { font-size: 20px; line-height: 1.5; } .so .nt-u.l3 textarea.nt-in { font-size: 17.3px; line-height: 1.6; }
+.so .nt-u.is-quote textarea.nt-in { padding-left: 1.15em; color: var(--ink2); box-shadow: inset 2px 0 0 var(--line2); }
+.so .nt-u:is(.is-code, .is-math, .is-raw) textarea.nt-in { padding: 14px 16px; border-radius: 16px; background: var(--surface2); font: 400 14px/1.7 ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 16px; }
+.nt-show { margin-top: 10px; min-height: 44px; }
+.nt-ph { color: var(--ink3); }
+.nt-li { display: flex; align-items: flex-start; padding-left: calc(var(--lv, 0) * 22px); } .nt-li > :last-child { flex: 1; min-width: 0; } .nt-li > .md { padding: 4px 0; } .so .nt-li > textarea.nt-in { padding: 4px 0; }
+.nt-dot { flex: none; min-width: 22px; padding: 4px 8px 0 0; font-size: 15px; line-height: 1.9; color: var(--ink2); font-variant-numeric: tabular-nums; } .nt-dot > i { display: block; width: 5px; height: 5px; margin: 12px 0 0 5px; border-radius: 50%; background: var(--ink3); }
+.nt-box { flex: none; position: relative; width: 32px; height: 36px; display: flex; align-items: center; } .nt-box::after { content: ""; position: absolute; inset: -4px -4px -4px -10px; }
+.nt-box > span { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.5px var(--ink3); --i: 14px; } .nt-box .so-i { stroke-width: 2.4; } .nt-box[aria-checked="true"] > span { color: var(--btn-ink); background: var(--btn); box-shadow: none; } .nt-box[aria-checked="true"] + .md { color: var(--ink2); text-decoration: line-through; text-decoration-color: var(--ink3); text-decoration-thickness: 1px; }
+.nt-hr { width: 72px; height: 1px; margin: 14px auto; border: 0; background: var(--line2); }
+.nt-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.nt-rest { display: block; width: 100%; min-height: 160px; cursor: text; } .nt-rest:focus-visible { outline: none !important; }
+/* 別人正在寫的那一段 */
+.nt-u.held { background: var(--acc-soft); } .nt-mate { position: absolute; right: 12px; top: -11px; max-width: 60%; padding: 0 8px; border-radius: 8px; font: 600 11.5px/20px var(--sans); color: var(--btn-ink); background: var(--btn); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/* 表格 */
+.nt-tblx { margin: 0 calc(var(--pad) * -1); padding: 1px var(--pad); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.nt-grid { display: grid; grid-template-columns: repeat(var(--n), minmax(112px, 1fr)); gap: 1px; background: var(--line2); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px var(--line2); }
+.nt-grid > textarea { min-width: 0; height: 44px; padding: 9px 12px; border: 0; border-radius: 0; background: var(--solid); outline: none !important; resize: none; overflow: hidden; font: 400 16px/26px var(--sans); color: var(--ink); } .nt-grid > .th { font-weight: 600; background: var(--solid2); } .nt-grid > textarea:focus { box-shadow: inset 0 0 0 2px var(--acc); }
+/* 圖片 */
+.nt-pics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .nt-pics.one { grid-template-columns: 1fr; } .nt-pics figure { position: relative; } .nt-pics img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; background: var(--surface2); } .nt-pics.one img { aspect-ratio: auto; min-height: 80px; max-height: 60vh; object-fit: contain; border-radius: 16px; }
+.nt-pics .so-ib { position: absolute; right: 0; top: 0; color: #fff; } .nt-pics .so-ib > .so-i { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: rgba(20, 28, 38, .62); }
+.nt-cap { display: block; width: 100%; height: 44px; padding: 0; border: 0; background: none; outline: none !important; font: 400 16px/1.5 var(--sans); text-align: center; color: var(--ink2); }
+/* 兩個人改到同一段 */
+.nt-clash { padding: 14px 16px 16px; border-radius: 18px; background: var(--solid); box-shadow: inset 0 0 0 1.5px var(--acc), var(--shadow); cursor: default; } .nt-clash > b { font-size: 15px; }
+.nt-side { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); } .nt-side > small { font-size: 12.5px; color: var(--ink2); } .nt-side > .md { font-size: 15.5px; } .nt-clash .nt-acts > * { flex: 1; padding: 0 6px; min-height: 44px; }
+/* 工具列：貼在鍵盤上面 */
+.nt-foot.so-foot { padding: 0; border-top: 1px solid var(--line); background: var(--solid); } .nt-foot.so-foot::before { display: none; }
+.nt-bar { min-width: 0; display: flex; align-items: center; height: 52px; margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); }
+.nt-bar-s { flex: 1; min-width: 0; display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); } .nt-bar-s::-webkit-scrollbar { display: none; }
+.nt-bar-e { flex: none; padding: 0 10px 0 6px; box-shadow: -1px 0 0 var(--line); }
+.nt-bar button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--ink2); } .nt-bar button[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); }
+
+/* ── 版本 ── */
+.nt-tally { flex: none; display: flex; gap: 8px; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; } .nt-tally .add { color: var(--ok); } .nt-tally .cut { color: var(--bad); } .nt-row > .so-i { color: var(--ink3); }
+.nt-diff { margin: 0 var(--pad); } .nt-d { position: relative; margin-top: 10px; padding: 8px 0 8px 14px; } .nt-d::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; }
+.nt-d.same { opacity: .62; } .nt-d.add::before { background: var(--ok); } .nt-d.cut::before { background: var(--bad); } .nt-d.edit::before { background: var(--acc); } .nt-d.cut > .md { color: var(--ink2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.nt-d small { font-size: 12.5px; color: var(--ink2); } .nt-d p { font-size: 16px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; } .nt-d ins { text-decoration: none; border-radius: 4px; color: var(--ink); background: color-mix(in srgb, var(--ok) 24%, transparent); } .nt-d del { color: var(--ink2); background: color-mix(in srgb, var(--bad) 12%, transparent); border-radius: 4px; }
+.nt-fold { margin: 14px 0; font-size: 13px; color: var(--ink2); }
+
+/* ── 面板 ── */
+.nt-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 52px; padding: 6px 8px; border-radius: 16px; background: var(--well); box-shadow: var(--inset); } .nt-tags > input { flex: 1; min-width: 96px; height: 40px; padding: 0 8px; border: 0; background: none; outline: none !important; font-size: 16px; } .nt-tags > input::placeholder { color: var(--ink3); } .nt-tags:focus-within { box-shadow: 0 0 0 2px var(--acc); }
+.nt-tag { display: inline-flex; align-items: center; gap: 5px; height: 40px; padding: 0 10px 0 13px; border-radius: 12px; font-size: 14.5px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line2); } .nt-tag > .so-i { color: var(--ink3); }
+.nt-known { display: flex; flex-wrap: wrap; margin: 4px -4px 0; } .nt-known > button { min-height: 44px; padding: 0 8px; font-size: 14px; color: var(--sel); }
+.nt-cover-pick { display: flex; align-items: center; gap: 12px; } .nt-cover-pick > :is(img, span) { width: 60px; height: 75px; border-radius: 12px; object-fit: cover; display: grid; place-items: center; background: var(--surface2); color: var(--ink3); }
+.nt-facts-edit > div { display: grid; grid-template-columns: 96px 1fr 44px; gap: 8px; margin-bottom: 8px; } .nt-facts-edit .so-in1 { padding: 0 12px; }
+.nt-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .nt-kinds > button { display: block; text-align: center; } .nt-kinds b { display: block; margin-top: 8px; font-size: 13.5px; font-weight: 500; color: var(--ink2); } .nt-kinds [aria-checked="true"] b { color: var(--sel); font-weight: 600; }
+.nt-sketch { display: flex; flex-direction: column; justify-content: center; gap: 7px; height: 92px; padding: 0 13px; border-radius: 14px; background: var(--surface2); } [aria-checked="true"] > .nt-sketch { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.nt-sketch i { display: block; height: 3px; border-radius: 2px; background: var(--ink3); opacity: .55; } .nt-sketch i.a { opacity: 1; height: 4px; } .nt-sketch span { display: flex; gap: 5px; } .nt-sketch .n { max-width: 7px; } .nt-sketch .g { gap: 6px; } .nt-sketch i.b { flex: 1; height: 26px; border-radius: 5px; opacity: .4; }
+.nt-ud { display: flex; }
+/* 匯出與同步 */
+.nt-busy { padding: 8px 0 20px; } .nt-busy > p { margin-bottom: 14px; font-size: 15px; color: var(--ink2); overflow-wrap: anywhere; } .nt-busy .so-prog { display: block; width: 100%; }
+.nt-rest { display: block; width: 100%; min-height: 48px; font-size: 15px; color: var(--sel); text-align: center; } .nt-go { padding: 12px 16px 16px; }
+.nt-say { font-size: 15.5px; line-height: 1.75; } .nt-head { margin: 14px 0 12px; padding: 14px 16px; border-radius: 14px; background: var(--surface2); font: 13px/1.75 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.so-sheet .so-sec > .so-seg { margin-bottom: 12px; }
+/* 影音轉筆記 */
+.nt-m { margin: 8px var(--pad) 24px; } .nt-m > .so-seg { margin-bottom: 20px; } .nt-m .so-list { margin: 0; } .nt-m > .so-list { margin-top: 24px; }
+.nt-player { margin: 4px var(--pad) 18px; border-radius: 18px; overflow: hidden; } .nt-player > :is(video, iframe) { display: block; width: 100%; aspect-ratio: 16/9; border: 0; background: #0d1117; } .nt-player > audio { display: block; width: 100%; } .nt-player.is-audio { border-radius: 27px; }
+.nt-m-tap { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; aspect-ratio: 16/9; padding: 0 40px; border-radius: 18px; background: var(--surface2); box-shadow: inset 0 0 0 1px var(--line); font-size: 16px; font-weight: 600; } .nt-m-tap > small { font-size: 13px; font-weight: 400; color: var(--ink2); } .nt-m-tap > .go { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 8px; border-radius: 50%; color: var(--btn-ink); background: var(--btn); } .nt-m-tap > .so-prog { width: 100%; }
+.is-audio > .nt-m-tap { aspect-ratio: auto; min-height: 150px; } .nt-m-no { padding: 26px 20px; border-radius: 18px; text-align: center; font-size: 15px; color: var(--ink2); background: var(--surface2); }
