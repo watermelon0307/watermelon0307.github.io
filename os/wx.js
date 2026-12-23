@@ -298,7 +298,7 @@
       if (!m) return '';
       var s = m.st.song;
       if (!s) {
-        return '<div class="wx-music wx-glass"><div class="r1"><span class="t"><b>還沒有播放的歌曲</b><small>' + (m.configured ? '網易雲播放器已連接' : '連上網易雲，和 TA 一起聽') + '</small></span><button type="button" class="open" data-wx="m-open">' + (m.configured ? '打開播放器' : '設定') + '</button></div>' + waveHtml('warmth', 0, false) + '</div>';
+        return '<div class="wx-music wx-glass"><div class="r1"><span class="t"><b>還沒有播放的歌曲</b><small>' + (m.configured ? '網易雲音樂已連接' : '連上網易雲，和 TA 一起聽') + '</small></span><button type="button" class="open" data-wx="m-open">' + (m.configured ? '打開播放器' : '設定') + '</button></div>' + waveHtml('warmth', 0, false) + '</div>';
       }
       var frac = m.st.duration ? m.st.at / m.st.duration : 0, caps = m.caps;
       var ctl = caps.length ? '<span class="wx-ctl">' +

@@ -82,7 +82,7 @@ try {
   const original=await state()
   await widget.press('Shift+F10')
   await menu.getByText('調整尺寸').click()
-  assert.equal(await menu.getByText(/大.*不支援/).getAttribute('aria-disabled'),'true')
+  assert.equal(await menu.getByRole('menuitem',{name:/大.*不支援/}).getAttribute('aria-disabled'),'true')
   await menu.getByText('中',{exact:true}).click()
   assert.equal((await state()).sz,'m')
   await widget.dispatchEvent('contextmenu')

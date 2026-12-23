@@ -300,7 +300,7 @@
       var m = x.musicState();
       if (!m) return '';
       var s = m.st.song;
-      if (!s) return '<button type="button" class="lq-music lq-glass lq-d" data-wx="m-open"><span class="cv">' + svg(I.music) + '</span><span class="t"><b>' + (m.configured ? '還沒有播放的歌曲' : '和 TA 一起聽歌') + '</b><small>' + (m.configured ? '點一下打開播放器' : '連上網易雲播放器') + '</small></span></button>';
+      if (!s) return '<button type="button" class="lq-music lq-glass lq-d" data-wx="m-open"><span class="cv">' + svg(I.music) + '</span><span class="t"><b>' + (m.configured ? '還沒有播放的歌曲' : '和 TA 一起聽歌') + '</b><small>' + (m.configured ? '點一下打開播放器' : '連上網易雲音樂') + '</small></span></button>';
       var frac = m.st.duration ? Math.min(1, m.st.at / m.st.duration) : 0, caps = m.caps, art = s.artwork || s.cover || s.picUrl || '';
       return '<div class="lq-music lq-glass lq-d"><button type="button" class="cv" data-wx="m-open" aria-label="打開播放器"' + (art ? ' style="background-image:url(&quot;' + esc(art) + '&quot;)"' : '') + '>' + (art ? '' : svg(I.music)) + '</button>' +
         '<span class="t"><b>' + esc(s.name) + '</b><small>' + esc(s.artist || '') + '</small><i class="pg"><i style="width:' + (frac * 100).toFixed(1) + '%"></i></i></span>' +
