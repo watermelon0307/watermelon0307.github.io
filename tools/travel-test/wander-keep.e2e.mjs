@@ -22,10 +22,13 @@ await withTravel(async({page})=>{
       running: Wander.V.stage.running, frames: Wander.V.stage.frame, minutes: Wander.sim.S.t
     }));
     const a=await state();
-    await page.waitForTimeout(1250);
+    // A busy software compositor may delay the first 500 ms timer. Wait
+    // for the real simulation clock, with a bound, without advancing it.
+    if (a.low) await f.waitForFunction(start=>Wander.sim.S.t>start,a.minutes,{polling:100,timeout:10000});
     const b=await state();
     if(a.low) {
       assert.equal(a.running,false);
+      assert.equal(b.running,false);
       assert.equal(a.frames,b.frames,'background renderer stayed quiet');
       assert.ok(b.minutes>a.minutes,'the traveller clock still advanced');
       const paused=await f.evaluate(()=>{Wander.ui.paused=true;return Wander.sim.S.t;});

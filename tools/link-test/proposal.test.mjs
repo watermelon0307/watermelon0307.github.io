@@ -42,6 +42,83 @@ function together(t) {
   return {...c,reads,days,proof}
 }
 
+
+// Both people can have a guest in the same room. A response must use
+// the recipient's verified seat and the authoritative published slots.
+function voting(t){
+  const c=together(t)
+  const {minutes,starts,guest,room,audienceVersion}=c.b
+  const plan={id:randomUUID(),mine:false,organizer:'遠星',title:'手作日',minutes,starts,
+    counts:[0,1],responses:1,audience:3,choices:null,vote:0,chosen:null,
+    canCancel:false,version:'d'.repeat(32),ends:starts[1]+minutes*min}
+  c.current.items.push(plan)
+  c.b={action:'checkGuest',guest,room,id:plan.id,audienceVersion,vote:0}
+  return {...c,plan}
+}
+test('a poll recipient can compare their own guest without voting or disclosing the schedule',async t=>{
+  const {client,b,plan,days,a,current,calls,reads,data,query,env}=voting(t)
+  const sig=new AbortController().signal
+  const first=new Uint8Array(1440).fill(2)
+  first[20*60+59]=0
+  days.set('2027-07-01',first)
+  data.push({src:'todo',at:a+day+min,id:'hidden',title:'PRIVATE'})
+  const before=structuredClone(current)
+  const result=await client.request(b,sig)
+  assert.deepEqual(current,before)
+  assert.deepEqual(calls,[[b.room,sig]])
+  assert.deepEqual(reads,[[b.room,sig]])
+  assert.equal(query.length,1)
+  assert.equal(result.id,plan.id)
+  assert.deepEqual(result.starts,plan.starts)
+  assert.deepEqual(result.counts,[{overlap:0,day:0,guest:'busy'},{overlap:1,day:0,guest:'routine'}])
+  assert.equal(result.zone,'Asia/Taipei')
+  assert.match(result.revision,/^[0-9a-f]{64}$/)
+  for(const value of [...Object.values(b.guest),'PRIVATE','hidden',b.room,'遠星',String(begin-1)])
+    assert(!JSON.stringify(result).includes(value),value)
+  // Another member's vote does not change my form.
+  plan.version='a'.repeat(32)
+  plan.responses++
+  plan.counts[0]++
+  assert.deepEqual(await client.request(b,sig),result)
+  first.fill(2)
+  assert.equal((await client.request(b,sig)).counts[0].guest,'saved')
+  env.seat=()=>begin-2
+  assert.notEqual((await client.request(b,sig)).revision,result.revision)
+  assert.equal(plan.choices,null)
+})
+test('a poll comparison refuses extra times, another seat, loss of consent and a stale vote',async t=>{
+  for(const why of ['extra','id','guest','vote','unknown','confirmed','changed','closed','audience','roster',
+      'mine','epoch','consent','abort','replaced','invalid','schedule','zone','late','missing','calendar']){
+    const {b,client,env,query,plan,current,proof,calls,reads}=voting(t)
+    const ctrl=new AbortController()
+    if(why==='extra')b.starts=plan.starts
+    if(why==='id')b.id=''
+    if(why==='guest')b.guest={...b.guest,private:true}
+    if(why==='vote')b.vote='0'
+    if(why==='unknown')b.id=randomUUID()
+    if(why==='confirmed'){plan.chosen=2}
+    if(why==='changed')plan.vote++
+    if(why==='closed')current.now=plan.starts[0]
+    if(why==='audience')current.audienceVersion='9'.repeat(32)
+    if(why==='roster')proof.info.me.id=randomUUID()
+    if(why==='mine')proof.info.guests[0].mine=false
+    if(why==='epoch')proof.scope.epoch=randomUUID()
+    if(why==='consent')proof.scope.consent=false
+    if(why==='abort')env.participants=async()=>{ctrl.abort();return proof}
+    if(why==='replaced')env.read=async()=>{env.seat=()=>begin;return current}
+    if(why==='invalid')env.read=async()=>{env.valid=false;return current}
+    if(why==='schedule')env.schedule=()=>null
+    if(why==='zone')env.read=async()=>{process.env.TZ='UTC';return current}
+    if(why==='late')env.participants=async()=>{current.now=plan.starts[0];return proof}
+    if(why==='missing')env.read=async()=>{throw Object.assign(Error('PRIVATE'),{code:'LINK_FORBIDDEN'})}
+    if(why==='calendar')env.calendar=()=>{env.seat=()=>null;return {items:[],total:0}}
+    await assert.rejects(client.request(b,ctrl.signal),e=>[400,409].includes(e.status)&&!e.message.includes('PRIVATE'),why)
+    assert.equal(query.length,0,why)
+    if(['extra','id','guest','vote'].includes(why))assert.equal(calls.length+reads.length,0)
+    assert.equal(plan.choices,null)
+  }
+})
+
 test('a fresh local role or profile invalidates the first read even when times and names match',async t=>{
   const {env,client,b}=together(t)
   const signal=new AbortController().signal
