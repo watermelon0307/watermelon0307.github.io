@@ -1,0 +1,61 @@
+// 起司測試共用：開瀏覽器（全機最多同時 5 個，多的排隊）、標準螢幕尺寸、收錯誤。
+import { createRequire } from 'node:module';
+import { mkdirSync, openSync, writeSync, closeSync, readFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { serve } from './serve.mjs';
+
+const require = createRequire(import.meta.url);
+const SLOTS = +process.env.CHIZU_BROWSERS || 5, LOCKS = join(tmpdir(), 'chizu-browser-slots');
+export const SIZES = {
+  phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
+  small: { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true },
+  tablet: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true },
+  desktop: { viewport: { width: 1440, height: 900 } }
+};
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+
+async function slot() {
+  mkdirSync(LOCKS, { recursive: true });
+  for (;;) {
+    for (let i = 0; i < SLOTS; i++) {
+      const f = join(LOCKS, 'slot-' + i);
+      try { const fd = openSync(f, 'wx'); writeSync(fd, String(process.pid)); closeSync(fd); return () => { try { unlinkSync(f); } catch { /* 已經清掉 */ } }; }
+      catch { try { const pid = +readFileSync(f, 'utf8'); if (pid && !alive(pid)) unlinkSync(f); } catch { /* 剛好被釋放 */ } }
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+}
+
+// fn({ browser, url, open })；open({size, dark, path, reduced, dsf, init}) → page（page.errors 收集錯誤）
+export async function withBrowser(fn, { args = [] } = {}) {
+  const free = await slot(), site = await serve();
+  const done = () => free();
+  process.once('exit', done);
+  for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { done(); process.exit(1); });
+  const { chromium } = require('playwright');
+  const browser = await chromium.launch({ args });
+  try {
+    const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [] } = {}) => {
+      const ctx = await browser.newContext({ ...(SIZES[size] || size), deviceScaleFactor: dsf, colorScheme: dark ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference', locale: 'zh-TW', timezoneId: 'Asia/Taipei', permissions, serviceWorkers: 'block' });
+      const page = await ctx.newPage();
+      page.setDefaultTimeout(15000);
+      page.errors = [];
+      page.on('pageerror', (e) => page.errors.push('例外 ' + (e.stack || e.message).slice(0, 600)));
+      page.on('console', (m) => { if (m.type() === 'error') page.errors.push('console ' + m.text().slice(0, 400)); });
+      page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(site.url)) page.errors.push(r.status() + ' ' + r.url().slice(site.url.length)); });
+      if (init) await page.addInitScript(init);
+      await page.goto(site.url + path, { waitUntil: 'load' });
+      return page;
+    };
+    return await fn({ browser, url: site.url, open });
+  } finally { await browser.close().catch(() => {}); await site.close(); done(); process.removeListener('exit', done); }
+}
+
+// 頁面有沒有左右捲動（含是哪個元素撐出去的）
+export const overflow = (page) => page.evaluate(() => {
+  const w = document.documentElement.clientWidth, bad = [];
+  if (document.documentElement.scrollWidth <= w + 1) return [];
+  for (const el of document.body.querySelectorAll('*')) { const r = el.getBoundingClientRect(); if (r.width && r.right > w + 1 && getComputedStyle(el).position !== 'fixed') { bad.push(`${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ').slice(0, 2).join('.')} 右緣 ${Math.round(r.right)}`); if (bad.length > 5) break; } }
+  return bad.length ? bad : ['捲動寬度 ' + document.documentElement.scrollWidth];
+});

@@ -1,0 +1,2 @@
+/* 英數字：選「粉圓」時英文配 Nunito（只放拉丁字母切片） */
+@font-face{font-family:'Nunito';font-style:normal;font-display:swap;font-weight:200 1000;src:url(latin/nunito.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212}

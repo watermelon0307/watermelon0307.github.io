@@ -1,0 +1,2 @@
+// 由 tools/chizu-icons/build.mjs 產生：brands.svg 裡有哪些標誌
+export const BRANDS = new Set("google-calendar gmail google-drive google gemini github gitlab git obsidian notion logseq evernote discord telegram line wechat x home-assistant rss ollama mcp anthropic claude deepseek mistral qwen huggingface openrouter nvidia dropbox icloud apple nextcloud synology cloudflare minio backblaze todoist ticktick trello linear anki zotero figma blender pinterest youtube bilibili spotify steam n8n zapier ifttt".split(' '));

@@ -1602,3 +1602,21 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 - 用在：`os/travel/land-110.mjs`、`os/travel/land-50.mjs`（海岸線與大湖，重新取樣後以差分編碼壓縮）、`os/travel/places.mjs`（城市名與大概座標）。由 `tools/travel/build-map.py` 產生；城市名另外整理過繁體用字與錯置的名稱，並手動補上約 100 個旅遊地點的座標。
 - 沒有使用國界資料。地球儀的著色程式、五款樣式與紀念卡都是餘溫自己畫的。
 - 產生繁簡對照時用了 `opencc-python-reimplemented`（Apache-2.0），只在產生資料時執行，不隨網站發布。
+
+## 芝芝 CHIZU（`chizu/`）用到的開源專案
+
+查核日期：2026-12-23。授權全文都放在 `chizu/vendor/licenses/`，隨檔案一起散佈；全部放在自己的網站上，執行時不連外部 CDN。
+
+| 專案 | 版本 | 授權 | 用在 |
+|---|---|---|---|
+| [Preact](https://github.com/preactjs/preact)（含 hooks） | 11.3.0 | MIT | 畫面元件（`chizu/vendor/preact.mjs`、`hooks.mjs`） |
+| [Preact Signals](https://github.com/preactjs/signals) | 2.12.0／core 1.15.0 | MIT | 資料變了自動更新畫面（`signals.mjs`、`signals-core.mjs`） |
+| [htm](https://github.com/developit/htm) | 3.1.1 | Apache-2.0 | 用樣板字串寫元件（`htm.mjs`） |
+| [Lucide](https://lucide.dev/)（部分圖示源自 Feather，MIT） | 1.95.0 | ISC | 全站線條圖示（`chizu/icons/sprite.svg`，由 `tools/chizu-icons/build.mjs` 產生） |
+| [Simple Icons](https://simpleicons.org/) | 16.41.0 | CC0-1.0 | 「連接應用程式」裡的服務標誌（`chizu/icons/brands.svg`）。標誌是各服務自己的商標，只用來指出連的是哪一個服務 |
+| [Inter](https://github.com/rsms/inter) | 5.3.2（Fontsource） | OFL-1.1 | 英文與數字 |
+| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | 5.3.1（Fontsource） | OFL-1.1 | 數據與程式碼 |
+| [Noto Sans TC](https://fonts.google.com/noto/specimen/Noto+Sans+TC) | Fontsource | OFL-1.1 | 中文預設字體（切成小片，用到才下載） |
+| [Huninn 粉圓](https://github.com/justfont/Huninn) | 5.3.2（Fontsource） | OFL-1.1 | 外觀 → 字體 |
+| [Iansui 芫荽](https://github.com/ButTaiwan/iansui) | 5.3.2（Fontsource） | OFL-1.1 | 外觀 → 字體 |
+| [Nunito](https://github.com/googlefonts/nunito) | 5.3.1（Fontsource） | OFL-1.1 | 搭配粉圓的英文 |
