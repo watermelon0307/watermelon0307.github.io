@@ -103,18 +103,23 @@ try {
     page.on('request', observed);
     const prior = await page.evaluate(async url => {
       const db = YWVecMemApp.db, raw = db.raw;
-      const put = IDBObjectStore.prototype.put;
-      let handle, token;
+      const put = IDBObjectStore.prototype.put, snapshot = raw.writeSnapshot;
+      let handle, token, completed;
       IDBObjectStore.prototype.put = function (value, key) {
-        if (key === raw.key) {
-          handle = this.transaction.db;
-          const step = token;
-          if (step) this.transaction.addEventListener('complete', () => {
-            sessionStorage.setItem('test:queued', step);
-          });
-        }
+        if (key === raw.key) handle = this.transaction.db;
         return put.apply(this, arguments);
       };
+      // Observe the real write receipt, for both the page and its worker.
+      // A second IDB completion listener can run AFTER the app resumes
+      // navigation. Register before the caller awaits the same promise.
+      raw.writeSnapshot = function () {
+        const step = token, receipt = snapshot.apply(this, arguments);
+        if (step) receipt.then(ok => { if (ok === true) completed = step; }, () => {});
+        return receipt;
+      };
+      window.addEventListener('pagehide', () => {
+        sessionStorage.setItem('test:queued', completed || 'none');
+      }, { once: true });
       db.setSetting('test:queued', 'start');
       await raw.flush();
       const before = history.length;
@@ -139,8 +144,10 @@ try {
     page.off('request', observed);
     assert.deepEqual(paths, ['last']);
     assert.equal(await page.evaluate(() => history.length), prior);
-    assert.equal(await page.evaluate(() => sessionStorage.getItem('test:queued')), 'last');
-    assert.equal(await read('test:queued'), 'last');
+    assert.deepEqual(await page.evaluate(() => ({
+      saved: YWVecMemApp.db.getSetting('test:queued', null),
+      completedBeforeLeaving: sessionStorage.getItem('test:queued')
+    })), { saved: 'last', completedBeforeLeaving: 'last' });
     console.log('✓ 交易排隊中再次改動和換頁，最後一次修改確定寫入才換頁，只執行最後一個目的地');
   }
   assert.deepEqual(r.errs, []); console.log('離開頁面時的存檔：通過');
