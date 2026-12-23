@@ -1,4 +1,4 @@
-// until 20270304
+// until 20270310
 // 新的畫面先上線、資料庫還沒更新：原本的聯機聊天照常能用，新的畫面說「等更新」，不會白掉、不會一直轉。
 import { strict as assert } from 'node:assert';
 import { account, befriend, open, sleep, done } from './kit.mjs';

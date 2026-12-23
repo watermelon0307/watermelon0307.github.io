@@ -2406,7 +2406,7 @@
   const owner=L.session()?.id, hostDoc=window.top.document;
   function accountChanged(e) {
     if (e.type==='yowen:authenticated' && owner===e.detail?.id) return;
-    stopAll(); closeViewer(); closeSheet(); root.hidden=true;
+    stopAll(); closeViewer(); closeSheet(); root.hidden=true; S.gate=null;
     location.replace(location.pathname+'#friends');
   }
   const authEvents=['yowen:logout','yowen:authenticated'];

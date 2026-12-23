@@ -17,13 +17,14 @@ export async function openMe(stage) {
     v.title('我'); v.right(iconBtn('qr', '我的二維碼', () => myCode(stage)));
     const to = (key, glyph, tone, title, o = {}) => row({ key, icon: glyph, tone, title, ...o, onclick: () => go(stage, key, o.params) });
     v.draw(() => {
-      const p = me(); if (!p) return null; const mood = moodText(p.mood);
+      const p = me(); if (!p) return null; const mood = moodText(p.mood), now = new Date(), m = now.getMonth();
+      const year = { season: m === 11 || m === 0, row: to('review', 'history', 't6', '年度回顧', { value: String(now.getFullYear() - (m === 0 ? 1 : 0)) }) };   // 十二月和一月放在最上面
       return [
         h('button.me-top', { key: 'top', onclick: () => openProfile(stage), 'aria-label': '我的資料：' + p.nickname }, avatar(p, 68), h('span.x', h('b', name(p.nickname)), h('small', '虹信號 ', name(p.handle || p.code)), p.sign && h('span.sg', { 'data-no-hans': '' }, p.sign)), icon('chevron-right', 'chev')),
         h('div.me-mood', { key: 'mood' }, h('button.so-chip', { onclick: () => go(stage, 'mood') }, icon(mood ? 'smile' : 'plus'), mood || '設定狀態')),
         list(to('home', 'house', 't0', '個人主頁'), to('cards', 'id-card', 't6', '我的名片'), to('outfit', 'shirt', 't4', '裝扮'), to('gifts', 'gift', 't3', '禮物櫃')),
         h('div.me-gap'),
-        list(to('den', 'library', 't4', '次元小窩'), to('feed', 'camera', 't2', '我的動態', { params: { user: p.id } }), to('anon', 'mail', 't5', '匿名箱'), to('favorites', 'bookmark', 't1', '收藏'), to('schedule', 'clock', 't7', '提醒與定時')),
+        list(year.season && year.row, to('den', 'library', 't4', '次元小窩'), to('feed', 'camera', 't2', '我的動態', { params: { user: p.id } }), to('anon', 'mail', 't5', '匿名箱'), to('favorites', 'bookmark', 't1', '收藏'), to('schedule', 'clock', 't7', '提醒與定時'), !year.season && year.row),
         h('div.me-gap'),
         list(to('privacy', 'lock', 'quiet', '隱私'), to('notify', 'bell', 'quiet', '通知'), to('ai', 'sparkles', 'quiet', 'AI 權限中心'), to('safety', 'shield', 'quiet', '帳號安全'), to('export', 'download', 'quiet', '匯出資料'))
       ];

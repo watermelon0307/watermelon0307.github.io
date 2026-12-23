@@ -463,9 +463,9 @@ html.wk-lite .lk-press { animation: none; }
 /* 聊天資訊（os/link/info.mjs）：元件用 os/social/kit.css 的，這裡只有最上面那一塊 */
 .lk-body.lk-info { position: relative; inset: auto; overflow: hidden auto; background: none; padding-left: 0; padding-right: 0; }
 .lk-info .lk-members { margin: 24px var(--pad) 0; }
-.lk-who { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 8px var(--pad) 0; text-align: center; }
-.lk-who > b { max-width: 100%; margin-top: 10px; font: 700 21px/1.35 var(--serif); letter-spacing: .02em; color: var(--ink); overflow-wrap: anywhere; }
-.lk-who > small { font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.lk-info .lk-who { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 8px var(--pad) 0; text-align: center; }
+.lk-info .lk-who > b { max-width: 100%; margin-top: 10px; font: 700 21px/1.35 var(--serif); letter-spacing: .02em; color: var(--ink); overflow-wrap: anywhere; }
+.lk-info .lk-who > small { font-size: 13px; line-height: 1.5; color: var(--ink2); }
 .lk-who-go { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-top: 4px; padding: 0 8px 0 14px; border-radius: 16px; font-size: 13px; font-weight: 500; color: var(--sel); background: var(--acc-soft); --i: 15px; }
 .lk-qs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 20px var(--pad) 0; }
 .lk-q { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 4px 0; border-radius: 16px; color: var(--ink2); }
