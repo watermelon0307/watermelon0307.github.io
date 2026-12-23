@@ -1,6 +1,6 @@
 // The only source is a file the user picked in this window. Keep its bytes
 // and the current approval local. Closing drops them even on cached pages.
-import { MAX_BYTES, MAX_SELECTED } from './agenda-ics.mjs'
+import { MAX_BYTES, MAX_SELECTED, MAX_SERIES_DAYS, windowOf } from './agenda-ics.mjs'
 
 function node(parent, tag, cls, text) {
   const el = document.createElement(tag)
@@ -38,7 +38,7 @@ export function openImport(W, {back, saved}) {
   picker.accept = '.ics,text/calendar'
   picker.hidden = true
   const chosen = new Set()
-  let text = '', time = '', page = null
+  let text = '', time = '', page = null, range, tooMany = false
   let visible = true, picking = false, closed = false, returningFile = null
   let off, offVisible, job, timer, expiry
   const current = () => W.isCurrentProfile() && W.draftOwner() === owner
@@ -60,6 +60,8 @@ export function openImport(W, {back, saved}) {
     discard(page)
     page = null
     text = time = picker.value = ''
+    range = undefined
+    tooMany = false
     chosen.clear()
     picking = false
     returningFile = null
@@ -106,6 +108,14 @@ export function openImport(W, {back, saved}) {
   }
   function fail(e, op) {
     const code = e?.message
+    // A dense file must not yield a partial list of apparently complete
+    // results. Return to single events and allow a fresh, narrower range.
+    if (op === 'read' && range && code === 'expansion') {
+      finish()
+      range = undefined
+      tooMany = true
+      return run('read')
+    }
     if (['limit','encoding','format','method','empty','zone'].includes(code)) return landing(code)
     if (e?.status === 409) return landing('stale')
     landing(op === 'add' ? 'check' : 'retry')
@@ -146,6 +156,7 @@ export function openImport(W, {back, saved}) {
         catch { return landing('encoding') }
       }
       const b = {op, text, time}
+      if (range) b.range = range
       if (op === 'read') {
         chosen.clear()
         discard(page)
@@ -209,6 +220,7 @@ export function openImport(W, {back, saved}) {
     // Browsing follows the chosen script. Show the exact source, including
     // names, at confirmation. Never change what is written to the task.
     if (row.title) node(info, 'bdi', '', onChange ? shown(row.title) : row.title).setAttribute('data-no-hans','')
+    if (row.occurrence) node(info, 'small', '', t('instance')+' '+row.occurrence)
     if (row.dueAt) {
       const d = new Date(row.dueAt)
       const pad = n => String(n).padStart(2,'0')
@@ -220,9 +232,65 @@ export function openImport(W, {back, saved}) {
       else if (row.source !== page.zone) node(info, 'small', '', t('from') + ' ' + row.source)
     } else if (row.day) node(info, 'time', '', row.day)
     if (row.state !== 'ready') {
-      const note = node(info, 'small', 'ci-note', (row.title ? '' : '#' + (row.slot+1) + ' · ') + t(row.reason === 'title' ? 'badTitle' : row.reason || row.state))
+      const note = node(info, 'small', 'ci-note', (row.title ? '' : '#' + (row.slot+1) + ' · ') + t(row.expandable ? 'canExpand' : row.reason === 'title' ? 'badTitle' : row.reason || row.state))
       if (row.state === 'removed') note.classList.add('ag-bad')
     }
+  }
+  function editRange() {
+    if (!alive() || job || !page) return
+    content.replaceChildren()
+    title.textContent = t('rangeTitle')
+    announce(t('rangeHint',MAX_SERIES_DAYS))
+    node(content, 'p', '', t('rangePolicy'))
+    const now = new Date()
+    const today = Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())
+    const fields = node(content,'div','ci-body')
+    const dateInput = (key,offset) => {
+      const label = node(fields,'label','ag-field',t(key))
+      const input = node(label,'input')
+      input.type = 'date'
+      input.name = key
+      input.required = true
+      input.min = '1970-01-01'
+      input.max = '2999-12-31'
+      input.value = range?.[key==='fromDay'?'from':'through'] || new Date(today+offset*86400000).toISOString().slice(0,10)
+      return input
+    }
+    const start = dateInput('fromDay',0)
+    const end = dateInput('throughDay',27)
+    const actions = node(content,'div','ag-options')
+    const apply = next => {
+      if (!alive() || job) return
+      range = next
+      run('read')
+    }
+    const read = () => {
+      const next = {from:start.value,through:end.value}
+      windowOf(next)
+      return next
+    }
+    const select = button(actions,'expand',t('expand'),()=>{
+      try { apply(read()) }
+      catch { announce(t('rangeInvalid',MAX_SERIES_DAYS),true) }
+    })
+    select.className = 'td-primary'
+    if (range) button(actions,'single',t('single'),()=>apply(undefined))
+    button(actions,'cancelRange',t('cancelRange'),()=>{
+      if (!alive() || job) return
+      content.replaceChildren()
+      browse()
+      status.focus({preventScroll:true})
+    })
+    const validate = () => {
+      try { read(); select.disabled=false; announce(t('rangeHint',MAX_SERIES_DAYS)) }
+      catch { select.disabled=true; announce(t('rangeInvalid',MAX_SERIES_DAYS),true) }
+    }
+    start.oninput=start.onchange=end.oninput=end.onchange=validate
+    validate()
+    status.focus({preventScroll:true})
+  }
+  function currentRange() {
+    if (range) node(content, 'p', 'ci-range', t('rangeTitle')+' · '+range.from+' – '+range.through)
   }
   function browse() {
     title.textContent = t('pick')
@@ -230,6 +298,13 @@ export function openImport(W, {back, saved}) {
     const all = page.items
     const eligible = all.filter(canPick)
     let editing = false
+    if (tooMany) {
+      announce(t('expansion'),true)
+      tooMany = false
+    }
+    currentRange()
+    const rangeBtn = (range || all.some(row=>row.expandable)) &&
+      button(content,'range',range?t('changeRange'):t('rangeTitle'),editRange)
     if (all.some(row => row.allDay) || time) {
       const group = node(content, 'div', 'ci-day')
       const label = node(group, 'label', 'ag-field', t('dayTime'))
@@ -280,6 +355,7 @@ export function openImport(W, {back, saved}) {
       const full = chosen.size === MAX_SELECTED
       reviewBtn.textContent = t('review', chosen.size)
       reviewBtn.disabled = !chosen.size || editing
+      if (rangeBtn) rangeBtn.disabled = editing
       count.textContent = editing ? t('reselect') : full ? t('full') :
         t('available',eligible.length) + ' · ' + t('unavailable',all.length - eligible.length)
       for (const input of list.querySelectorAll('input')) {
@@ -317,6 +393,7 @@ export function openImport(W, {back, saved}) {
   function review() {
     title.textContent = t('confirm')
     announce(t('zoneHint') + ' ' + page.zone)
+    if (page.items.some(row=>row.occurrence)) currentRange()
     node(content, 'p', '', t('copy'))
     const removed = page.items.filter(r => r.state === 'removed').length
     if (removed) node(content, 'p', 'ag-bad', t('restore', removed))

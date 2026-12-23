@@ -60,9 +60,13 @@ await withAngel(async(page,base)=>{
     }else if(mode==='rollback'){
       checks.push((await post({id:'existing',time:'22:15'}))[0])
       const before=take()
-      db.run("CREATE TEMP TRIGGER reject_plan BEFORE INSERT ON jobs WHEN NEW.type='plan' BEGIN SELECT RAISE(ABORT,'fixture unavailable'); END")
+      // sql.js reopens the database on export. A TEMP trigger can disappear
+      // between requests when an autosave runs on a slower device.
+      db.run("CREATE TRIGGER reject_plan BEFORE INSERT ON jobs WHEN NEW.type='plan' BEGIN SELECT RAISE(ABORT,'fixture unavailable'); END")
       try{
         for(const id of ['new','existing']){
+          await __yuwenLocal.flush()
+          if(!db.get("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='reject_plan'"))throw Error('rollback fixture lost')
           const [status]=await post({id,time:'20:00',title:'changed'})
           if(status<400||take()!==before||jobs().length!==1)throw Error('partial write '+status)
         }
@@ -85,6 +89,7 @@ await withAngel(async(page,base)=>{
     const data=await page.evaluate(async()=>{
       const {db}=YWVecMemApp
       await __yuwenLocal.flush()
+      if(db.get("SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='reject_plan'"))throw Error('test trigger survived reload')
       return {rows:db.all("SELECT * FROM plans ORDER BY id"),
         jobs:db.all("SELECT json_extract(payload,'$.planId') id,run_at FROM jobs WHERE type='plan' AND status='pending' ORDER BY id")}
     })
