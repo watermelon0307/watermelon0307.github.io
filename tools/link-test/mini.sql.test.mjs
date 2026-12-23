@@ -84,7 +84,9 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   const open = (await a.put(group, 'poll', 'poll', { title: '記名', data: { options: ['好', '不好'], many: true, until: new Date(Date.now() + 60000).toISOString() } })).item
   await b.mark(open.id, 'vote', { o: [0, 1], extra: 1 })
   assert.deepEqual((await a.one(group, 'poll', open.id)).marks.map((m) => [m.p, m.v]), [[b.id, { o: [0, 1] }]])
-  await a.put(group, 'poll', 'poll', { data: { until: new Date(Date.now() - 1000).toISOString() } }, { id: open.id, ver: 1 })
+  await fails(a.put(group, 'poll', 'poll', { data: { until: new Date(Date.now() - 1000).toISOString() } }, { id: open.id, ver: 1 }), 'LINK_BAD')
+  // 截止時間不能改到過去；這裡直接把資料庫裡的時間往前撥，等於真的過了
+  await db.query('begin'); await db.query("select set_config('warmth.cal', 'on', true)"); await db.query("update public.warmth_mini_items set data = data || jsonb_build_object('until', $2::text) where id = $1", [open.id, new Date(Date.now() - 1000).toISOString()]); await db.query('commit')
   await fails(c.mark(open.id, 'vote', { o: [0] }), 'LINK_TOO_LATE')
   ok('投票：匿名只給票數、記名給名字、單選多選、截止後不能投')
 

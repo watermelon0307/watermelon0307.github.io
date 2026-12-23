@@ -273,7 +273,7 @@ end $$;
 
 create or replace function public.warmth_link__cal_marked() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare i public.warmth_mini_items; m public.warmth_mini_marks; was boolean := false; yes boolean := false; cap integer; up uuid; r public.warmth_link_rooms;
+declare i public.warmth_mini_items; m public.warmth_mini_marks; was boolean := false; yes boolean := false; since timestamptz; cap integer; up uuid; r public.warmth_link_rooms;
 begin
   m := case when tg_op = 'DELETE' then old else new end;
   select * into i from public.warmth_mini_items where id = m.item;
@@ -283,12 +283,12 @@ begin
     return null;
   end if;
   if i.app <> 'calendar' or m.kind <> 'join' then return null; end if;
-  if tg_op <> 'INSERT' then was := old.value ->> 's' = 'yes'; end if;
+  if tg_op <> 'INSERT' then was := old.value ->> 's' = 'yes'; since := old.at; end if;   -- 改口的那一刻 at 會更新，看有沒有位子要用原本說「會到」的時間
   if tg_op <> 'DELETE' then yes := new.value ->> 's' = 'yes'; end if;
   cap := public.warmth_link__int(i.data, 'cap', 2, 999);
   -- 原本有位子的人退出：候補的第一個遞補
   if cap is not null and was and not yes and i.state = '' and i.due > now() - interval '1 day'
-    and (select count(*) from public.warmth_mini_marks where item = i.id and kind = 'join' and value ->> 's' = 'yes' and at < m.at) < cap then
+    and (select count(*) from public.warmth_mini_marks where item = i.id and kind = 'join' and value ->> 's' = 'yes' and at < since) < cap then
     select pid into up from public.warmth_mini_marks where item = i.id and kind = 'join' and value ->> 's' = 'yes' order by at, pid offset cap - 1 limit 1;
     if up is not null and exists (select from public.warmth_link_members where room_id = i.room_id and user_id = up) then
       select * into r from public.warmth_link_rooms where id = i.room_id;
@@ -367,6 +367,7 @@ begin
     end loop;
   end if;
   for o in select * from jsonb_array_elements(d -> 'options') loop
+    if jsonb_typeof(o) = 'string' then o := jsonb_build_object('t', o); end if;   -- 只給字也可以
     old_ := past -> n; t := public.warmth_link__line(o ->> 't', 60);
     if t = '' then raise exception 'LINK_BAD: 有一個選項還沒寫'; end if;
     if voted and old_ is not null and old_ ->> 't' is distinct from t then raise exception 'LINK_TOO_LATE: 已經有人投票，選項不能改字'; end if;
