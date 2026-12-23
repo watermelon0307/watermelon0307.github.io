@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="從手機選擇 .ics，在本機比對餘溫行程和同批時段，略過不想加入的場次，再確認私人待辦。">
+<title>餘溫｜匯入前比對行程</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#pick">勾選</a><a href="#review">比對</a><a href="#hour">時長</a><a href="#changed">變動</a><a href="#skip">略過</a><a href="#done">完成</a>
+</div></nav>
+<main>
+<section id="pick">
+<header><span>餘溫　WARMTH OS</span><span>01 / 06</span></header>
+<h1>匯入前，先看看會不會撞期</h1>
+<p>在「搜尋行事曆」點「匯入 .ics」選檔。勾選 09:00 的讀書會和 09:30 的地圖工作坊，點「核對 2 筆」。</p>
+<figure><img src="warmth-calendar-check/pick.png" width="390" height="844" alt="讀書會和地圖工作坊已勾選，核對按鈕顯示兩筆。"></figure>
+<p class="note">畫面以 UTC 示範。請依你畫面上方的時區核對，最多一次挑 20 筆。</p>
+<footer><span>比對行程 · 手機操作圖</span><a href="#review">看核對畫面</a></footer>
+</section>
+<section id="review">
+<header><span>餘溫　WARMTH OS</span><span>02 / 06</span></header>
+<h2>自己決定要不要比對</h2>
+<p>點「比對我的餘溫行程（選用）」。第一次只看開始的那一分鐘。這裡的兩場都沒有撞上已有行程。</p>
+<figure><img src="warmth-calendar-check/review.png" width="390" height="844" alt="核對私人待辦頁面有一個選用的餘溫行程比對按鈕。"></figure>
+<p class="note">比對只在本機進行。畫面顯示重疊筆數，不會透露已有行程的名稱。也可以跳過這一步。</p>
+<footer><span>比對行程 · 手機操作圖</span><a href="#hour">選時間長度</a></footer>
+</section>
+<section id="hour">
+<header><span>餘溫　WARMTH OS</span><span>03 / 06</span></header>
+<h2>試著把時段拉長</h2>
+<p>選「從開始起算 60 分鐘」。兩場各與餘溫行程重疊一筆，彼此也重疊半小時。</p>
+<figure><img src="warmth-calendar-check/hour.png" width="390" height="844" alt="讀書會和地圖工作坊各顯示一筆已存在的重疊，另有一筆同批重疊。"></figure>
+<p class="note">30、60、120 分鐘都從實際開始時間起算。這是試算，原檔時間不會改變，也不會替你預留時段。</p>
+<footer><span>比對行程 · 手機操作圖</span><a href="#changed">確認前再看一次</a></footer>
+</section>
+<section id="changed">
+<header><span>餘溫　WARMTH OS</span><span>04 / 06</span></header>
+<h2>有新行程時，先停下來</h2>
+<p>這時多了一筆 09:30 的行程。點「確認加入 2 筆」後，重疊筆數變了，兩筆都還沒存入。</p>
+<figure><img src="warmth-calendar-check/changed.png" width="390" height="844" alt="紅色文字提醒行程有變動，原先各一筆重疊變成各兩筆。"></figure>
+<p class="note">想保留兩場可以重新確認。這次先點讀書會旁的「略過這筆」，保留工作坊。</p>
+<footer><span>比對行程 · 手機操作圖</span><a href="#skip">看剩下的安排</a></footer>
+</section>
+<section id="skip">
+<header><span>餘溫　WARMTH OS</span><span>05 / 06</span></header>
+<h2>只確認要留下的那筆</h2>
+<p>現在只剩 09:30 的地圖工作坊。同批的重疊消失了，和原有行程的兩筆重疊仍在。</p>
+<figure><img src="warmth-calendar-check/skip.png" width="390" height="844" alt="畫面只列出地圖工作坊及原有行程重疊筆數，確認按鈕改為一筆。"></figure>
+<p class="note">重疊提醒不會阻止你加入待辦。想換場次就點「重新挑選」，確定要保留這場就點「確認加入 1 筆」。</p>
+<footer><span>比對行程 · 手機操作圖</span><a href="#done">查看結果</a></footer>
+</section>
+<section id="done">
+<header><span>餘溫　WARMTH OS</span><span>06 / 06</span></header>
+<h2>重開後只留下工作坊</h2>
+<p>看到「已儲存 1 筆」後，點「查看最早的一天」回到行事曆。之前的讀書會沒有加入。</p>
+<figure><img src="warmth-calendar-check/done.png" width="390" height="844" alt="已加入待辦畫面顯示儲存一筆，可查看最早的一天或再匯入一份。"></figure>
+<p class="note">只存標題和開始時間。私人待辦沿用個人備份設定，不會送出邀請，也不會開啟自動訂閱。</p>
+<footer><span>比對行程 · 手機操作圖</span><a href="../index.html">回餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

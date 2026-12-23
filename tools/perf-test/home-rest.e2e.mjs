@@ -1,0 +1,236 @@
+// Actual Home frame and renderer. No browser profile, geolocation or external weather service.
+import assert from 'node:assert/strict';
+import {localBrowser} from '../check/browser-fixture.mjs';
+const reduced=process.env.HOME_REST_REDUCED==='1';
+const behind=process.env.HOME_REST_LATE==='covered';
+const delayed=behind||process.env.HOME_REST_LATE==='1';
+const width=Number(process.env.HOME_REST_WIDTH||390);
+let release,pending=false,started;
+const loading=new Promise(resolve=>{started=resolve});
+const gate=new Promise(r=>{release=r});
+const {browser,page,base,srv}=await localBrowser({width,height:844},[],{
+  mobileTouch:true,
+  async serve(req,res,path){
+    if(delayed && path==='os/weather-bottle/wb.js'){
+      pending=true;
+      started();
+      await gate;
+    }
+    return false;
+  }
+});
+const errors=[];
+page.on('pageerror',e=>errors.push(e.message.slice(0,130)));
+let home;
+async function exercise(){
+  if(reduced)await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>{
+    if(window===top){
+      Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
+      sessionStorage.setItem('warmth.intro.session','1');
+      for(const [k,v] of Object.entries({'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1','warmth.guide.offer.v1':'1',
+        'warmth.create.auto':'off','warmth.ost':'{"on":false}',yowen_session:JSON.stringify({id:'u_desk_rest',login:'local',nick:'測試'}),
+        'warmth.bottle.v1':JSON.stringify({v:1,city:{name:'雲岸',lat:25.03,lon:121.57},quality:'2d',src:'real'})}))localStorage.setItem(k,v);
+      window.reportWeather=(temp,code)=>{
+        const t=Date.now(),start=new Date();
+        start.setHours(0,0,0,0);
+        localStorage.setItem('warmth.bottle.wx',JSON.stringify({'25.03,121.57':{at:t,seen:t,tried:t,fails:0,err:'',dust:null,dustAt:0,
+          data:{off:-start.getTimezoneOffset()*60,tz:'',cur:{t,temp,feels:temp,hum:70,code,precip:0,wind:8,gust:12,cloud:20,isDay:1},
+            hourly:[],daily:[{t:start.getTime(),hi:28,lo:15,code}]}}}));
+      };
+      reportWeather(22,3);
+      return;
+    }
+    // Chromium can run this init script before exposing the final frame URL.
+    window.tiles=[];
+    window.tileRefreshes=0;
+    Object.defineProperty(window,'WBCore',{configurable:true,set(core){
+      Object.defineProperty(window,'WBCore',{value:core,writable:true,configurable:true});
+      const makeWeather=core.makeWeather;
+      core.makeWeather=function(...args){
+        const wx=makeWeather.apply(this,args);
+        const refresh=wx.refresh;
+        wx.refresh=function(...args){ window.tileRefreshes++; return refresh.apply(this,args); };
+        return wx;
+      };
+    }});
+    // Observe real handles without introducing a new diagnostic API in Home.
+    Object.defineProperty(window,'WeatherBottle',{configurable:true,set(api){
+      Object.defineProperty(window,'WeatherBottle',{value:api,writable:true,configurable:true});
+      const mount=api.mount;
+      api.mount=function(host,options){
+        const ready=mount.apply(this,arguments);
+        if(host.classList.contains('wbt-b'))ready.then(h=>tiles.push(h),()=>{});
+        return ready;
+      };
+    }});
+    window.tile=()=>tiles.find(h=>h.canvas.isConnected && h.stats().running);
+    window.resting=()=>document.documentElement.hasAttribute('data-wos-home-rest');
+    window.snow=()=>document.getAnimations().filter(a=>a.animationName==='hsnFall'&&a.playState==='running').length;
+  });
+  await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.WarmthOS?.homeReady && WarmthOS.visible,null,{timeout:45000});
+  home=page.frames().find(f=>f.url().includes('/Home.dc.html'));
+  assert.ok(home);
+  const wait=(fn,arg=null)=>home.waitForFunction(fn,arg,{timeout:29500});
+  const read=()=>home.evaluate(()=>({rest:resting(),snow:snow(),frames:tile()?.stats().frames,temp:tile()?.info().temp,tiles:tiles.length}));
+  const wake=type=>home.evaluate(type=>document.dispatchEvent(new Event(type,{bubbles:true})),type);
+  if(reduced){
+    await wait(()=>tile()?.info().temp===22);
+    await wake('pointerdown');
+    const frozen=await read();
+    await page.waitForTimeout(500);
+    assert.equal(frozen.frames,0);
+    assert.equal((await read()).frames,0,'Reduced motion keeps a still Home tile from the first frame');
+    await page.evaluate(()=>reportWeather(17,61));
+    await wait(()=>tile()?.info().temp===17);
+    assert.equal((await read()).frames,0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await wake('keydown');
+    await wait(()=>tile()?.stats().frames>=2);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForTimeout(250);
+    const frames=(await read()).frames;
+    await wake('pointerdown');
+    await page.waitForTimeout(550);
+    assert.equal((await read()).frames,frames);
+    assert.deepEqual(errors,[]);
+    console.log('✓',browser.browserType().name(),width,'reduce on → off → on',frozen,await read());
+    return;
+  }
+  if(delayed){
+    let limit;
+    try{
+      await Promise.race([loading,new Promise((_,reject)=>{
+        limit=setTimeout(()=>reject(Error('Weather renderer did not start loading')),18000);
+      })]);
+    }finally{ clearTimeout(limit); }
+  }
+  if(behind){
+    assert.ok(delayed && pending,'Load started on a visible desktop');
+    await page.evaluate(()=>WarmthOS.openApp('#/life/todos'));
+    const covered=()=>document.documentElement.classList.contains('wos-covered')||document.documentElement.classList.contains('wos-parked');
+    await home.waitForFunction(covered,null,{polling:100,timeout:25000});
+    release();
+    // Bridge pauses animation frames while covered, so poll with a clock.
+    await home.waitForFunction(()=>tiles.some(h=>h.canvas.isConnected),null,{polling:100,timeout:24000});
+    await page.waitForTimeout(300);
+    const hidden=await home.evaluate(()=>tiles.filter(h=>h.canvas.isConnected).map(h=>[h.stats().running,h.stats().frames]));
+    assert.ok(hidden.length && hidden.every(([run,f])=>!run && !f),'Covered widget must not start its weather clock or animation: '+JSON.stringify(hidden));
+    assert.equal(await home.evaluate(()=>tileRefreshes),0,'No weather refresh while covered at mount');
+    if(process.env.HOME_REST_RACE==='1'){
+      await page.waitForFunction(()=>WarmthOS.depth===1&&!document.querySelector('.wos-moving'));
+      const state=await home.evaluate(()=>{
+        const cls=document.documentElement.classList;
+        const before=cls.contains('wos-covered');
+        top.WarmthOS.home();
+        // Deliver the iframe notification in the narrow interval between the
+        // return decision and the deferred uncover (even at high frame rates).
+        const during=cls.contains('wos-covered')&&!cls.contains('wos-home-obscured');
+        frameElement.dispatchEvent(new top.Event('load'));
+        return [before,during];
+      });
+      assert.deepEqual(state,[true,true],'The test hit the deferred uncover window');
+      await page.waitForTimeout(650);
+      assert.equal(await home.evaluate(covered),false,'Finishing the iframe load must not drop a pending uncover');
+    }else await page.evaluate(()=>WarmthOS.home());
+    await wait(()=>tile()?.info().temp===22 && tile().stats().frames>=2 && !resting());
+    assert.deepEqual(errors,[]);
+    assert.ok(await home.evaluate(()=>tileRefreshes>0),'The clock starts on return');
+    console.log('✓',browser.browserType().name(),width,'late mount under another app',hidden,'resumed',await read());
+    return;
+  }
+  if(delayed){
+    await wait(()=>resting());
+    assert.ok(pending,'The renderer really loaded after the desktop became idle');
+    release();
+  }else{
+    await wait(()=>tile()?.info().temp===22);
+    await wake('pointerdown');
+    await wait(()=>!resting()&&tile()?.stats().frames>=2);
+  }
+  const before=await read();
+  // Weather data can arrive before the 3D renderer. Require a real first frame even at rest.
+  await wait(()=>resting()&&tile()?.info().temp===22&&tile().stats().mode==='3d');
+  const held=await read();
+  assert.equal(held.snow,0);
+  if(delayed)assert.equal(held.frames,0);
+  else assert.ok(held.frames>before.frames);
+  await home.evaluate(()=>{
+    const c=tile().canvas;
+    window.heldImage=c.toDataURL();
+    window.heldPainted=c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((x,i)=>i%4===3&&x>0);
+  });
+  assert.ok(await home.evaluate(()=>heldPainted),'An idle tile must have an initial drawing');
+  // A changed report from a separate app must still update the real tile
+  // and its accessible label while the continuous animation is at rest.
+  await page.evaluate(()=>reportWeather(17,61));
+  await wait(()=>tile()?.info().temp===17 && document.querySelector('.wbt-n')?.textContent==='17°');
+  await page.waitForTimeout(900);
+  const updated=await read();
+  assert.equal(updated.frames,held.frames);
+  assert.equal(updated.rest,true);
+  assert.ok(await home.evaluate(()=>tile().canvas.toDataURL()!==heldImage),'Render a new still frame for new conditions');
+  assert.equal(updated.snow,0);
+  assert.match(await home.evaluate(()=>tile().canvas.getAttribute('aria-label')),/17/);
+  // Explicit interactive bottles and other pages retain their own lifecycle.
+  await home.evaluate(async()=>{
+    const box=document.createElement('div');
+    box.style.cssText='position:fixed;top:100px;left:80px;width:130px;height:170px';
+    document.body.append(box);
+    window.other=await WeatherBottle.mount(box,{interactive:true,quality:'2d'});
+  });
+  await wait(()=>other.stats().frames>=3);
+  assert.equal((await read()).frames,held.frames);
+  await home.evaluate(()=>{const host=other.canvas.parentElement;other.destroy();host.remove();});
+  await wake('keydown');
+  await wait(n=>!resting()&&tile()?.stats().frames>n,held.frames);
+  // Balanced mode can turn down effects during a busy frame, particularly
+  // on a tablet with software rendering. Check that policy before verifying
+  // resumption in a mode that keeps motion enabled.
+  const adaptive=await home.evaluate(()=>document.documentElement.hasAttribute('data-fluid-lite'));
+  if(adaptive){
+    assert.equal(await home.evaluate(()=>getComputedStyle(document.querySelector('.hatmo i')).display),'none');
+    assert.equal(await home.evaluate(()=>snow()),0);
+    assert.equal(await page.evaluate(()=>WarmthFluid.save(WarmthFluid.preset('fast'))),true);
+    console.log('✓ Adaptive mode hid decorations. Checking the return with motion enabled');
+  }
+  await wait(()=>!resting()&&snow()===document.querySelectorAll('.hatmo i').length&&snow()>0);
+  // The search buttons, desktop shortcut and sticky note are independent
+  // adapters. Check at React commit, without waiting for a polling interval.
+  const controls=await home.evaluate(async()=>{
+    const app=WOS.instance();
+    const state=()=>[...document.querySelectorAll('.hl-btn:not(.hl-widgets),.hl-atlas')].map(el=>el.hidden);
+    const change=phone=>new Promise(resolve=>app.setState({phone},()=>resolve(state())));
+    const first=state();
+    const inPhone=await change(true);
+    const returned=await change(false);
+    return {first,inPhone,returned,sticky:document.querySelector('.hs-note')?.hidden};
+  });
+  assert.ok(controls.first.length>=2);
+  assert.ok(controls.first.every(v=>!v));
+  assert.ok(controls.inPhone.every(Boolean));
+  assert.deepEqual(controls.returned,controls.first);
+  assert.equal(controls.sticky,true,'No note appears for an empty account');
+  await page.evaluate(()=>WarmthOS.openApp('#/life/todos'));
+  await wait(()=>resting()&&!tile());
+  const stopped=await home.evaluate(()=>tiles.map(h=>h.stats().frames));
+  await page.waitForTimeout(500);
+  assert.deepEqual(await home.evaluate(()=>tiles.map(h=>h.stats().frames)),stopped);
+  await page.evaluate(()=>WarmthOS.home());
+  await wait(()=>!resting()&&!!tile());
+  const resumed=await read();
+  await wait(n=>tile()?.stats().frames>n,resumed.frames);
+  assert.equal((await read()).temp,17);
+  assert.deepEqual(errors,[]);
+  console.log('✓',browser.browserType().name(),width,{delayed,before,held,updated,resumed});
+}
+try { await exercise(); } catch(e) {
+  console.error('Home lifecycle',await home?.evaluate(()=>({visibility:document.visibilityState,resting:window.resting?.(),
+    cls:document.documentElement.className,stats:window.tiles?.map(h=>[h.stats(),h.info().temp,h.canvas.isConnected])})).catch(()=>null),errors);
+  throw e;
+} finally {
+  release();
+  await browser.close();
+  srv.close();
+}

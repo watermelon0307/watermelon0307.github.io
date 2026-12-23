@@ -106,7 +106,16 @@ export function open(host) {
     const line = d.message.replace(/[\t\r\n]+/gu, ' ').trim()
     const selection = d.includeBook ? selectBook(scope, line) : null
     const book = selection?.text || ''
-    const voice = host.phrase({ role, cast, style, line, book })
+    // A visible seat's name may be unique in this pair but repeated
+    // elsewhere in the room. Do not expose the rest of the roster.
+    const key = (name) => String(name || '').normalize('NFKC').toLowerCase()
+    const uniqueInviter = !!owner.name && owner.label === owner.name &&
+      !roster.some((p) => p !== owner && key(p.name) === key(owner.name))
+    const voice = host.phrase({ role, cast, style, line, book, uniqueInviter, directText: d.message })
+    const focus = ['bond', 'inviter', 'name'].includes(voice.mode) ? voice.mode : ''
+    const relation = focus === 'bond' ? voice.relation : ''
+    if (focus) check(!target.bot && (!relation || text(relation, 32)) &&
+      (focus !== 'bond' || !!relation) && (focus !== 'inviter' || uniqueInviter))
     const person = cast.at(-1)
     return {
       input: voice.input,
@@ -120,10 +129,11 @@ export function open(host) {
         ...(selection && scope.book_parts ? { matchedTopics: selection.matches.length, bookTotal: selection.total } : {}),
         line,
         owner: owner.label,
-        mine: cast[0].tie,
+        mine: focus && !person.me ? '' : relation || cast[0].tie,
         ownerHost: cast[0].host,
+        ...(focus ? { focus, relation } : {}),
         target: person.label,
-        tie: person.tie,
+        tie: relation || person.tie,
         who: person.me ? 'me' : person.bot ? 'bot' : person.host ? 'host' : 'member',
         by: person.by,
         nickname: voice.nickname,

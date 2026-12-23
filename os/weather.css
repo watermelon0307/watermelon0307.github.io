@@ -55,6 +55,8 @@
 .wx-tip:empty { display: none; }
 .wx-status { display: inline-block; margin-top: 2px; padding: 9px 12px; font: 400 12px/1.3 var(--wk-sans); color: var(--wk-ink-3); cursor: pointer; }
 .wx-status:empty { display: none; }
+.wx-loc { margin: -4px 0 4px; font: 400 12px/1.4 var(--wk-sans); color: var(--wk-ink-3); }
+.wx-loc:empty { display: none; }
 .wx-read[data-state="offline"] .wx-status { color: var(--wk-warn, #8A6127); }
 #wx-pick { margin: 10px auto 4px; }
 #wx-pick[hidden] { display: none; }
@@ -164,6 +166,8 @@
 .wx-results span { font: 400 12px/1.3 var(--wk-sans); color: var(--wk-ink-2); }
 .wx-results .wx-fine { padding: 8px 4px; }
 #wx .wx-here { width: 100%; }
+#wx .wx-here[hidden] { display: none; }
+.wx-loc-panel { padding: 0 0 12px; border-bottom: 1px solid var(--wk-line); }
 
 /* 換外觀、看收藏 */
 .wx-buy, .wx-shotv { display: grid; justify-items: center; gap: 8px; text-align: center; }

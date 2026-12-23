@@ -14,7 +14,7 @@ const night=on=>page.evaluate(v=>{localStorage.setItem('warmth.tone',v?'night':'
 try{
   await page.route('**/index.app.js*',async route=>{
     const r=await route.fetch();
-    await route.fulfill({response:r,body:await r.text()+'\n;window.mfT={DAA,ru,OJ,ywListenLogDo,_GA,DB:dCA};'});
+    await route.fulfill({response:r,body:await r.text()+'\n;window.mfT={ywMemoSys,DAA,ru,OJ,ywListenLogDo,_GA,DB:dCA};'});
   });
   await page.addInitScript(origin=>{
     if(top!==window||location.origin!==origin)return;
@@ -32,7 +32,8 @@ try{
       cards:room=>app.db.all("SELECT id,meta FROM messages WHERE conversation_id=? AND kind='action' AND deleted_at IS NULL ORDER BY created_at",room).map(r=>({id:r.id,...JSON.parse(r.meta).action})).filter(a=>a.type==='memfile')};
     app.llm.get=()=>({name:'recording',stream:async(input,cb)=>{
       const text=JSON.stringify(input); T.calls.push({purpose:input.purpose,text});
-      if(input.mock?.kind==='extract'&&T.sum)return T.sum(input);
+      // Automatic extraction also uses mock.kind='extract'. Only intercept manual batches.
+      if(input.system===mfT.ywMemoSys&&T.sum)return T.sum(input);
       if(input.purpose&&input.purpose!=='chat'&&input.purpose!=='reply')return '{}';
       cb?.(T.say); return T.say;}});
   });

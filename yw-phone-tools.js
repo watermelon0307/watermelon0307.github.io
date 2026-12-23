@@ -398,7 +398,7 @@
           var col = env.YWPerceptCollect;
           if (!col || !col.locateFor) return ST("no", "這一頁拿不到位置（請從餘溫主畫面打開）");
           if (!col.canLocate()) return ST("no", "這台裝置不提供位置");
-          return ST("ready", id === "location.get" ? spotSay(col) : "你按了可以才拿一次大概的位置，向 Open-Meteo 查現在的天氣", { via: "web" });
+          return ST("ready", id === "location.get" ? spotSay(col) : "你按了可以才拿一次大概的位置，向 Open-Meteo 查現在的天氣" + openSay(col), { via: "web" });
         }
         case "app.open": {
           if (!d) return ST("no", "這一頁沒有接上「這台手機」");
@@ -544,8 +544,8 @@
           return ok("電量 " + pct + "%" + (b.charging ? "，充電中" : "，沒有在充電"), { level: pct, charging: !!b.charging });
         }, function () { return fail("unsupported", "這個瀏覽器不提供電量"); });
       },
-      "location.get": function (p, ctx) { return env.YWPerceptCollect.locateFor(ctx.by); },
-      "weather.here": function (p, ctx) { return env.YWPerceptCollect.weatherFor(ctx.by); },
+      "location.get": function (p, ctx) { return env.YWPerceptCollect.locateFor(ctx.by, { open: ctx.open, name: ctx.byName }); },
+      "weather.here": function (p, ctx) { return env.YWPerceptCollect.weatherFor(ctx.by, { open: ctx.open, name: ctx.byName }); },
       "app.open": function (p, ctx) {
         var d = D();
         return d.apps.open(p.app, { by: ctx.by, byName: ctx.byName }).then(function (r) {
@@ -695,12 +695,19 @@
     /* 同意之前要說清楚 TA 會知道什麼：開放了「常去的地方」，才會多說是不是在那裡、離家多遠 */
     function spotSay(col) {
       var more = false; try { more = !!(col.sharesPlace && col.sharesPlace()); } catch (e) { more = false; }
-      return "你按了可以才拿一次。TA 只會知道靠近哪個城市" + (more ? "、是不是在你記下的地方，或離家大約多遠" : "");
+      return "你按了可以才拿一次。TA 只會知道靠近哪個城市" + (more ? "、是不是在你記下的地方，或離家大約多遠" : "") + openSay(col);
     }
+    function openSay(col) { return col.sharesCity && col.sharesCity() ? "。你在自動定位開放了城市的角色，直接看，不再問" : ""; }
 
     /* --- 權限閘門：這一步能不能做、要不要先問她 --- */
     function setting(id) { var t = BY_ID[id], v = store().tools[id] || "ask"; if (t && v === "auto" && (t.risk === "sensitive" || t.gesture)) v = "ask"; return v; }
-    /** req：{ tool, params, by, origin:'ta'|'user', authorized（這位角色有沒有被授權操作真手機）, observation }
+    /** 「定位」「當地天氣」：她打開自動定位、也把城市開放給這位 TA，就直接用那座城市，不再每次問。
+        完全隔離的聊天室（shared 不是 true）不算，照舊先問。 */
+    function openCity(id, by, shared) {
+      var col = env.YWPerceptCollect;
+      return (id === "location.get" || id === "weather.here") && shared === true && !!(col && col.openTo && col.openTo(by));
+    }
+    /** req：{ tool, params, by, origin:'ta'|'user', authorized（這位角色有沒有被授權操作真手機）, shared（這個聊天室沒有完全隔離）, observation }
         回 { ok:false, code, text, halt? } 或 { ok:true, tool, params, confirm, line } */
     function gate(req) {
       var tool = BY_ID[req.tool], user = req.origin === "user";
@@ -726,7 +733,7 @@
         var h = haltCheck(tool, p, req.observation);
         if (h) return fail("halt", "這一步交給妳來：" + h.why + "。" + h.name + "一律由妳自己操作，TA 不碰", { halt: h });
       }
-      return { ok: true, tool: tool, params: p, line: describe(tool, p), confirm: !user && (tool.risk === "sensitive" || tool.gesture || setting(tool.id) !== "auto"), status: st };
+      return { ok: true, tool: tool, params: p, line: describe(tool, p), confirm: !user && !openCity(tool.id, req.by, req.shared) && (tool.risk === "sensitive" || tool.gesture || setting(tool.id) !== "auto"), status: st };
     }
 
     /* --- 看一眼當下的畫面（只有她正在分享畫面時才有；文字已經在裝置上遮過卡號、驗證碼） --- */
@@ -837,7 +844,7 @@
       var dropped = function () { if (step.state !== "stopped") { step.state = "stopped"; step.text = "已停止"; } emit("task"); return fail("stopped", "已停止，這一步沒有做也沒有回報給 TA", { task: publicTask(t) }); };
       return Promise.resolve(tool && !tool.blind ? observe() : null).then(function (obs) {
         if (!alive()) return dropped();
-        var g = gate({ tool: req.tool, params: req.params, by: by, origin: "ta", authorized: !!req.authorized, observation: obs });
+        var g = gate({ tool: req.tool, params: req.params, by: by, origin: "ta", authorized: !!req.authorized, shared: req.shared, observation: obs });
         if (!g.ok) {
           if (g.code === "halt") {
             say("handover", g);
@@ -852,7 +859,7 @@
         var asked = g.confirm ? (step.state = "confirm", emit("task"), Promise.resolve(say("confirm", { line: g.line, tool: g.tool, params: g.params, risk: g.tool.risk, status: g.status }))) : Promise.resolve(true);
         return asked.then(function (yes) {
           if (!alive()) return dropped();
-          var fresh = gate({ tool: req.tool, params: g.params, origin: "ta", observation: obs,
+          var fresh = gate({ tool: req.tool, params: g.params, by: by, origin: "ta", shared: req.shared, observation: obs,
             authorized: req.authorized && (!req.stillAllowed || req.stillAllowed()) });
           if (!fresh.ok || fresh.status.via !== g.status.via || (fresh.confirm && !g.confirm) || now() - t.startedAt >= TASK_MS) {
             var denied = !fresh.ok ? fresh : fail("expired", "授權或操作方式已變動，請重新提出");
@@ -866,12 +873,13 @@
             return finish(rn, "declined", obs, false);
           }
           step.state = "running"; emit("task");
-          return exec(g.tool, g.params, { by: by, byName: byName }).then(function (res) {
+          var open = !g.confirm && openCity(g.tool.id, by, req.shared);
+          return exec(g.tool, g.params, { by: by, byName: byName, open: open }).then(function (res) {
             if (!alive() || original !== owner() || (req.stillAllowed && !req.stillAllowed(true))) { logAdd({ by: by, byName: byName, tool: req.tool, line: g.line, ok: !!res.ok, code: "stopped", text: "授權失效或停止之後才回來的結果，沒有交給 TA：" + String(res.log || res.text || ""), task: t.id }); return dropped(); }
             // 做完再看一眼：有分享畫面的話，把動作之後的畫面一起交回去（驗證用）
             return Promise.resolve(g.tool.blind ? null : observe()).then(function (after) {
               if (!alive()) return dropped();
-              say("result", res);
+              if (!open) say("result", res);   // 已經開放的城市：查閱記在紀錄裡，不跳小卡
               return finish(res, res.ok ? "ok" : "fail", after || obs, false);
             });
           });
@@ -909,13 +917,14 @@
     }
 
     /** 給模型的清單：只列這台現在真的能用、而且沒有關掉的工具 */
-    function noteLines() {
+    function noteLines(who) {   // who：{ by, shared }，已開放城市的角色不寫「會先問」
+      var asks = !(who && openCity("location.get", who.by, who.shared));
       if (store().stopped || D()?.privacy?.paused) return [];
       var inf = platform(), L = [], ready = function (id) { return setting(id) !== "off" && status(id).state === "ready"; };
       var sysAlarm = function (id) { var st = status(id); return setting(id) !== "off" && st.state === "ready" && st.via !== "warmth"; };
       if (ready("device.getBattery")) L.push("看電量：[[手機 電量]]");
-      if (ready("weather.here")) L.push("查對方那裡現在的天氣（會先問對方，拿一次大概的位置）：[[手機 當地天氣]]");
-      if (ready("location.get")) L.push("問對方大概在哪個城市（會先問對方；拿不到就別猜）：[[手機 定位]]");
+      if (ready("weather.here")) L.push("查對方那裡現在的天氣（" + (asks ? "會先問對方，拿一次大概的位置" : "對方開放了所在城市，直接查") + "）：[[手機 當地天氣]]");
+      if (ready("location.get")) L.push("看對方大概在哪個城市（" + (asks ? "會先問對方" : "對方已經開放") + "；拿不到就別猜）：[[手機 定位]]");
       if (ready("file.saveText")) L.push("下載純文字（最多 800 字）：[[手機 文字檔=今天的讀書清單]]");
       if (ready("clipboard.writeText")) L.push("複製純文字（最多 800 字）：[[手機 複製=要複製的文字]]");
       if (ready("display.awake")) L.push("餘溫在前景時保持螢幕亮起 1–30 分鐘，0 結束：[[手機 常亮=10]]");
