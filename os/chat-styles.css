@@ -891,7 +891,7 @@ html:is([data-chat-style="butter"], [data-chat-style="lime"]) .cr-room .cr-row.g
 :where(html[data-chat-style] .cr-room:not(.cs-dark)) .xc-opts .xc-opt.on { box-shadow: 0 0 0 2px var(--c-acc) !important; }
 :where(html[data-chat-style] .cr-room:not(.cs-dark)) .xc-opts .xc-opt.on i { background: var(--c-btn); color: var(--c-btn-ink); }
 :where(html[data-chat-style] .cr-room:not(.cs-dark)) .xc-send { background: var(--c-btn) !important; color: var(--c-btn-ink) !important; }
-:where(html[data-chat-style] .cr-room:not(.cs-dark)) .xc-send.dis { opacity: 1; background: var(--c-fill-2) !important; color: var(--c-ink-2) !important; }
+html[data-chat-style] .cr-room:not(.cs-dark) .xc-send.xc-send.dis { opacity: 1; background: var(--c-fill-2) !important; color: var(--c-ink-2) !important; box-shadow: none !important; text-shadow: none; }
 :where(html[data-chat-style] .cr-room:not(.cs-dark)) .xc-tag { background: var(--c-acc-soft) !important; color: var(--c-acc-ink) !important; }
 /* 搜尋卡的圖示與引用線 */
 :where(html[data-chat-style] .cr-room:not(.cs-dark)) .xw-hd .xw-ic { background: var(--c-btn); color: var(--c-btn-ink); }
