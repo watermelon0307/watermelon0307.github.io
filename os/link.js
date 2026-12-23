@@ -616,7 +616,7 @@
         TOPW?.WarmthGuests?.retract?.(C.id,upto,true);
         C.msgs=C.msgs.filter(m=>m.id>upto); C.nodes={}; C.more=false;
         closeViewer();closeSheet();paintReply(C);paintList();scope(C).catch(()=>{});
-      }, onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; paintList(); }, onGone: function (e) { lastly(x=>x.drop(id)); if (S.chat !== C) return; toast((e && e.message) || '你已經不在這個聊天裡'); leaveToHome(); } });
+      }, onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; paintList(); }, onGone: function (e) { C.gone = true; lastly(x=>x.drop(id)); if (S.chat !== C) return; toast((e && e.message) || '你已經不在這個聊天裡'); leaveToHome(); } });
       C.opened = true; emit('open', C); keepSoon(C);
       if (S.gate?.lost) boot(true);
     }, async function (e) {
@@ -637,7 +637,7 @@
   }
   function keepNow(C) {
     if (!C.keeping) return; clearTimeout(C.keeping); C.keeping = 0;
-    lastly(x=>x.keepRoom(C.id, C));
+    if (!C.gone) lastly(x=>x.keepRoom(C.id, C));   // 已經被移出的：剛刪掉，不要又存回去
   }
   window.addEventListener('online', ()=>{ const C = S.chat; if (C?.old) { C.wait = 0; loadRoom(C); } });
   function setInfo(info) {
