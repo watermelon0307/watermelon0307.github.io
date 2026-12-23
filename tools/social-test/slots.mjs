@@ -2,7 +2,7 @@
 import { mkdirSync, openSync, closeSync, writeSync, readFileSync, unlinkSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-const DIR = join(tmpdir(), 'warmth-social-slots') + '/', MAX = +(process.env.BROWSER_SLOTS || 7); mkdirSync(DIR, { recursive: true });
+const DIR = join(tmpdir(), 'warmth-social-slots') + '/', MAX = +(process.env.BROWSER_SLOTS || 5); mkdirSync(DIR, { recursive: true });
 let mine = null;
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 export async function take() {

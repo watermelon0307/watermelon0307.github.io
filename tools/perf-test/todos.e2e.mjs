@@ -305,7 +305,7 @@ const run=async()=>{
     await fr.waitForSelector(mineDone,{state:'detached'});
     await fr.waitForFunction(()=>WOS.instance().state.todoSt==='ok' && WOS.instance().state.sumN!=null);
     const sub=await fr.evaluate(()=>WOS.instance().renderVals().td.sub), openN=await page.evaluate(()=>YWVecMemApp.db.get('SELECT COUNT(*) n FROM todos WHERE done_at IS NULL').n);
-    ok(sub.startsWith(openN+' 件待辦，本週 ') && /個安排$/.test(sub),'設定首頁那一列寫真的件數',{sub,openN});
+    ok(sub.startsWith(openN+' 件待辦・') && /・\d+ 個日程$/.test(sub),'設定首頁那一列寫真的件數',{sub,openN});
     assert.deepEqual(errors,[],'沒有頁面錯誤');
   } finally { await browser.close(); srv.close(); }
 
