@@ -1500,6 +1500,44 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     lines: [{ who: "阿原", bot: false, self: false, owner: false, text: "阿澈，我最近不想活了", id: 41 },
             { who: "小雪", bot: true, self: false, owner: false, text: "抱抱你", id: 42 }], ...over });
   const away = { room: ROOM, owner: OWNER, trigger: 41 };
+  // For a direct time question only the most recent statement by that
+  // exact member counts. A conflicting generation must never be posted.
+  for (const [reply, accept] of [
+    ["阿文，19:30集合。", true], ["晚上七點半喔。", true],
+    ["你改到18:10。", false], ["九點集合。", false], ["19:30 或 21:00。", false],
+    ["你說不是 19:30。", false], ["改到 19:30 之前。", false], ["改成 17:20。", false]
+  ] as const) {
+    const phrase = "阿澈，我剛才改成幾點集合？";
+    const member = {who:"小文",bot:false,owner:false,seat:2,host:false,tie:"新同學，叫「阿文」"};
+    const lines = [
+      {...member,id:37,text:"我改到 17:20 集合。"},
+      {...member,id:38,text:"我改成 19:30 集合。"},
+      {...member,id:39,seat:3,host:true,tie:"同桌，叫「文仔」",text:"我改到 21:00 集合。"},
+      {...member,id:40,seat:1,owner:true,tie:"",text:"我改成 18:10 集合。"},
+      {...member,id:41,text:phrase,to_me:true}
+    ];
+    let prompt = "";
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,owner_name:"小文",owner_tie:"搭檔，叫「文姐」",
+        book:"週末手作社。",style:"習慣直說。"}),
+      warmth_consume2:()=>({ok:true,src:"day",used:1,month:1,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:42,kind:"bot",body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join("\n");
+      return Response.json({choices:[{message:{role:"assistant",content:reply}}]});
+    }});
+    const response=await call("POST","/link/away",{...away,seat:3,clock:"16:45"});
+    assert.equal(response.status,200);
+    const data:any=await response.json();
+    for(const part of [phrase,"19:30","新同學","阿文","週末手作社","習慣直說","在場有未成年人","現在不在"])
+      assert(prompt.includes(part),part);
+    assert.doesNotMatch(prompt,/16:45|17:20|21:00|18:10|文仔/);
+    assert.equal(calls.filter(c=>c.fn==="warmth_consume2").length,1);
+    assert.equal(calls.filter(c=>c.fn==="warmth_link__away_post").length,accept?1:0,reply);
+    assert.equal(calls.filter(c=>c.fn==="warmth_refund").length,accept?0:1,reply);
+    if(accept) assert.equal(data.msg.body,reply);
+    else assert.deepEqual(data,{skip:true});
+  }
   // Only an explicit nickname agreed in this group can be confirmed.
   // A longer nickname, denial or reversed identity is not a match.
   for (const [reply,accept] of [
