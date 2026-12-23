@@ -182,13 +182,13 @@
     { id: 'scrapbow', n: ['黑白剪貼・緞帶', '黑白剪贴・缎带', '白黒スクラップ・リボン', '흑백 스크랩 · 리본', 'Scrapbook Bow'], s: ['條紋與橫過去的碎花緞帶 · 圓角泡泡', '条纹与横过去的碎花缎带 · 圆角泡泡', 'ストライプと小花のリボン · 丸い吹き出し', '줄무늬와 꽃무늬 리본 · 둥근 말풍선', 'Stripes and a floral ribbon · rounded bubbles'], art: true, css: 'scrap', fresh: true,
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'crystal', n: ['紫晶信箋', '紫晶信笺', '紫水晶の手紙', '자수정 편지', 'Amethyst Letter'], s: ['深夜書桌上的紫水晶 · 適合長文', '深夜书桌上的紫水晶 · 适合长文', '夜の机と紫水晶 · 長い文章に', '밤의 책상과 자수정 · 긴 글에 좋은', 'Amethyst on a night desk · made for long reading'], art: true, css: true, fresh: true,
+    { id: 'crystal', n: ['紫晶信箋', '紫晶信笺', '紫水晶の手紙', '자수정 편지', 'Amethyst Letter'], s: ['深夜書桌上的紫水晶 · 適合長文', '深夜书桌上的紫水晶 · 适合长文', '夜の机と紫水晶 · 長い文章に', '밤의 책상과 자수정 · 긴 글에 좋은', 'Amethyst on a night desk · made for long reading'], art: true, css: true, fresh: true, prose: true,
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'bluefly', n: ['藍蝶', '蓝蝶', '青い蝶', '푸른 나비', 'Blue Butterfly'], s: ['黑底一抹深藍 · 像詩集的排字', '黑底一抹深蓝 · 像诗集的排字', '黒に深い青 · 詩集のような組版', '검정에 짙은 파랑 · 시집 같은 조판', 'Black and deep blue · set like a book of poems'], art: true, css: true, fresh: true,
+    { id: 'bluefly', n: ['藍蝶', '蓝蝶', '青い蝶', '푸른 나비', 'Blue Butterfly'], s: ['黑底一抹深藍 · 像詩集的排字', '黑底一抹深蓝 · 像诗集的排字', '黒に深い青 · 詩集のような組版', '검정에 짙은 파랑 · 시집 같은 조판', 'Black and deep blue · set like a book of poems'], art: true, css: true, fresh: true, prose: true,
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'jadedesk', n: ['墨綠手稿', '墨绿手稿', '深緑の手稿', '초록 원고', 'Green Manuscript'], s: ['墨綠燈下的手稿與細框 · 適合長文', '墨绿灯下的手稿与细框 · 适合长文', '緑の灯りと手稿 · 長い文章に', '초록 불빛 아래 원고 · 긴 글에 좋은', 'Manuscripts under green light · made for long reading'], art: true, css: true, fresh: true,
+    { id: 'jadedesk', n: ['墨綠手稿', '墨绿手稿', '深緑の手稿', '초록 원고', 'Green Manuscript'], s: ['墨綠燈下的手稿與細框 · 適合長文', '墨绿灯下的手稿与细框 · 适合长文', '緑の灯りと手稿 · 長い文章に', '초록 불빛 아래 원고 · 긴 글에 좋은', 'Manuscripts under green light · made for long reading'], art: true, css: true, fresh: true, prose: true,
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
     { id: 'liquid', n: ['液態', '液态', 'リキッド', '리퀴드', 'Liquid'], s: ['透明的水珠泡泡 · 兩個人的頭像在上面', '透明的水珠泡泡 · 两个人的头像在上面', '透きとおる水の吹き出し · ふたりのアイコン', '투명한 물방울 말풍선 · 위에는 두 사람', 'Clear liquid bubbles · both of you on top'], art: true, css: true, fresh: true,
@@ -297,6 +297,13 @@
     l = document.createElement('link'); l.rel = 'stylesheet'; l.href = BASE.replace(/chat-styles\/$/, 'fonts/') + f + '/' + f + '.css'; l.setAttribute('data-wcs-font', f);
     l.onerror = function () { l.remove(); delete sheets['@' + f]; }; document.head.appendChild(l);
   }
+  // 適合長文的排版（prose: true）：回覆排成書頁、最前面有信頭的那支程式（os/chat-prose.js），真的在用才載
+  function prose(id, early) {
+    var l; if (!BY[id] || !BY[id].prose || sheets['@prose'] || window.YWProse) return; sheets['@prose'] = 1;
+    var src = BASE.replace(/chat-styles\/$/, 'chat-prose.js');
+    if (early) { document.write('<script defer src="' + src + '"><\/script>'); return; }   // 開頁時：等頁面自己的程式都跑完才執行
+    l = document.createElement('script'); l.src = src; l.onerror = function () { l.remove(); delete sheets['@prose']; }; document.head.appendChild(l);
+  }
   function needAll() { S.forEach(function (s) { need(s.id); }); }
 
   // ---------- 目前的選擇 ----------
@@ -304,11 +311,12 @@
     var v = prefs.layout();
     return BY[v] ? v : 'warmth';
   }
+  var booting = document.readyState === 'loading' && !!document.currentScript;
   function apply() {
     var id = get(), R = document.documentElement;
     if (R.getAttribute('data-chat-style') !== id) R.setAttribute('data-chat-style', id);
     if ((R.getAttribute('data-chat-kit') || '') !== sheetOf(id)) { if (sheetOf(id)) R.setAttribute('data-chat-kit', sheetOf(id)); else R.removeAttribute('data-chat-kit'); }   // 共用一份版面的排版用這個認
-    font(id);
+    font(id); prose(id, booting);
     if (R.getAttribute('data-chat-lang') !== lang()) R.setAttribute('data-chat-lang', lang());
     return id;
   }
@@ -322,7 +330,7 @@
     return true;
   }
   (function () {
-    var id = apply();
+    var id = apply(); booting = false;
     if (ready(id)) return;
     if (document.readyState !== 'loading' || !document.currentScript) { need(id); return; }
     var f = sheetOf(id); sheets[f] = 1;

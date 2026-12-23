@@ -170,6 +170,8 @@ jobs:
           node tools/look-test/look-safe.e2e.mjs
           node --check os/chat-cover.js
           node tools/check/chat-cover.e2e.mjs
+          node --check os/chat-prose.js
+          node tools/check/chat-prose.e2e.mjs
           node tools/look-test/bubble-shapes.test.mjs
           node tools/look-test/bubble-shapes.e2e.mjs
           # 介面工作室：舊連結、點預覽跳轉、聊天主題同一個設定；元件樣式真的換到各 App、沒選過零影響
