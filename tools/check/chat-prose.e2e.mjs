@@ -29,9 +29,9 @@ try {
 
   // 二、放一段對話：前天一則、今天幾則
   await page.evaluate(({ LONG, EVIL, MATH }) => {
-    const I = WOS.instance(), who = Object.keys(I.state.threads)[0], n = Date.now(), M = 60000; let id = 88000;
+    const I = WOS.instance(), who = Object.keys(I.state.threads)[0], n = Date.now(), D = new Date(n), noon = n - new Date(D.getFullYear(), D.getMonth(), D.getDate() - 2, 12).getTime(); let id = 88000;   // 前天中午：寫「48 小時前、47 小時前」的話，晚上 11 點多跑會分屬兩天
     const g = (from, text, ago) => ({ id: ++id, sid: 'pz' + id, srv: true, from, text, ts: n - ago });
-    window.src = [g('npc', '前天說過的話', 48 * 60 * M), g('me', '好。', 47 * 60 * M), g('npc', LONG, 4), g('me', EVIL, 3), g('npc', MATH, 2), g('npc', '明天見。', 1)];
+    window.src = [g('npc', '前天說過的話', noon), g('me', '好。', noon - 36e5), g('npc', LONG, 4), g('me', EVIL, 3), g('npc', MATH, 2), g('npc', '明天見。', 1)];
     I.setState((s) => ({ who, view: 'chat', typing: null, threads: Object.assign({}, s.threads, { [who]: window.src }) }));
     WCS.set('crystal');
   }, { LONG, EVIL, MATH });
