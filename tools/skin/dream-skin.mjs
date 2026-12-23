@@ -92,6 +92,8 @@ for (const id of Object.keys(T)) {
   for (const n of [0, 1]) {
     const v = vars(id, n ? T[id].n : T[id].d, n), p = all + (n ? '.wk-night' : ':not(.wk-night)'), h = n ? ':not(.lt)' : '.lt';
     css += `${p}{${Object.entries(v.o).map(([k, x]) => `${k}:${x}`).join(';')}}\n`;
+    // 平板：畫面兩旁還有空，右上角的光往中間收，到欄邊就淡完，不會被切一刀
+    css += `${p.replace('html.wk', 'html.wk.wos-wide')}{--wk-bg:${v.o['--wk-bg'].replace('90% 46% at 82% 0%', '66% 46% at 50% 0%')}}\n`;
     css += `${p} .hroot${h}{--hw-rgb:${v.hw};--hw-ink:${v.hi};--hw-sub:${v.hs}${n ? '' : `;--hink:${v.hi};--hsub:${v.hs}`};--hw-edge:var(--wk-edge);--hw-acc:var(--wk-acc);--hw-line:var(--wk-line)}\n`;
     css += `${p} .hroot${h} .gw[aria-hidden="true"]{background:var(--dm-dock),rgba(${v.hw},${n ? .62 : .7})}\n`;
   }

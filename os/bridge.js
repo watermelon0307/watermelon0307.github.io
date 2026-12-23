@@ -582,6 +582,27 @@
     setVar(st, '--wos-dw', g.dw.toFixed(2) + 'px');
     document.documentElement.classList.toggle('wos-wide', !FLEX && g.dw > DESIGN_W + 1);
   }
+  // 平板兩旁露出來的底：跟畫面同一個顏色。開場主題的材質、換配色是後來才到的，到了要再量一次，不然兩邊會停在舊的顏色
+  var sideWas = '';
+  function sideBg(again) {
+    if (!root) return;
+    try {
+      var H = document.documentElement, bg = getComputedStyle(root).backgroundColor, m = /^rgb\((\d+), (\d+), (\d+)\)$/.exec(bg);
+      var none = !bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent';
+      if (none && !H.hasAttribute('data-dmat')) { if (again && sideWas && H.style.getPropertyValue('--wos-bg').trim() === sideWas) { H.style.removeProperty('--wos-bg'); sideWas = ''; } return; }
+      // 材質的底是由上到下的漸層：兩旁用同一條，中間那欄就沒有邊
+      if ((m || none) && H.hasAttribute('data-dmat')) {
+        var cs = getComputedStyle(H), b1 = cs.getPropertyValue('--wk-bg1').trim(), b0 = cs.getPropertyValue('--wk-bg0').trim();
+        var hex = none ? b1.toLowerCase() : '#' + [m[1], m[2], m[3]].map(function (n) { return ('0' + (+n).toString(16)).slice(-2); }).join('');
+        if (b0 && b1 && hex === b1.toLowerCase()) bg = 'linear-gradient(180deg, ' + b1 + ', ' + b0 + ')';
+      }
+      if (/^rgba\(0, 0, 0, 0\)$|^transparent$|^$/.test(bg)) return;
+      // 頁面自己指定過兩旁的顏色（月汐、時空書信…）就照它的，只換自己量過的那一個
+      var now = H.style.getPropertyValue('--wos-bg').trim();
+      if (again && now !== sideWas) return;
+      H.style.setProperty('--wos-bg', bg); sideWas = H.style.getPropertyValue('--wos-bg').trim();
+    } catch (e) {}
+  }
   function findRoot() {
     if (root && root.isConnected) return root;
     // Explicit DC roots can be fitted before measuring. Keep the original
@@ -609,10 +630,7 @@
     if (!root) { var own = document.querySelector('body > div[data-wos-root]'); if (own) root = own; }
     if (root) {
       root.classList.add('wos-fit');
-      try {
-        var bg = getComputedStyle(root).backgroundColor;
-        if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') document.documentElement.style.setProperty('--wos-bg', bg);
-      } catch (e) {}
+      sideBg();
       fit();
       document.dispatchEvent(new CustomEvent('wos:mounted', { detail: { root: root } }));
       // 轉接器（例如聊天的微信風格、開場動畫）先跑完、蓋好自己的畫面，才告訴外殼可以顯示，舊畫面就不會閃一下。
@@ -830,16 +848,17 @@
     var H = document.documentElement, tone = H.getAttribute('data-wos-tone'), tpl = '';
     try { tpl = (JSON.parse(localStorage.getItem('warmth.tokens') || 'null') || {}).tpl || ''; } catch (e) { tpl = ''; }
     var th = dreamOn() && (tone === 'mist' || tone === 'night') && (!tpl || tpl === 'warmth') && H.classList.contains('wk') ? dreamTheme() : '', link = document.getElementById('wos-dmat');
-    if (!th) { H.removeAttribute('data-dmat'); if (link) link.remove(); return; }
+    if (!th) { if (H.hasAttribute('data-dmat')) { H.removeAttribute('data-dmat'); if (link) link.remove(); sideBg(true); } else if (link) link.remove(); return; }
     if (link && link.getAttribute('data-k') === th) return;
     var n = document.createElement('link'); n.id = 'wos-dmat'; n.rel = 'stylesheet'; n.setAttribute('data-k', th);
     n.href = new URL('skin/dream-' + th + '.css', script && script.src || location.href).href;
-    n.onload = function () { H.setAttribute('data-dmat', th); };
+    n.onload = function () { H.setAttribute('data-dmat', th); sideBg(true); };
     if (link) link.remove();
     (document.head || H).appendChild(n);
   }
   dreamSkin(); dreamMat();
   document.addEventListener('DOMContentLoaded', dreamMat);
+  document.addEventListener('wos:night', function () { sideBg(true); });
   try { new MutationObserver(dreamMat).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wos-tone'] }); } catch (e) { /* 舊瀏覽器：下次打開再換 */ }
   window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') dreamSkin(); if (/^warmth\.(intro\.settings|dream\.ui|tokens)$/.test(e.key || '')) dreamMat(); });
   var DREAM = { theme: dreamTheme, on: dreamOn, pal: function () { return DREAM_PAL[dreamTheme()]; } };
