@@ -34,7 +34,7 @@ await withBrowser(async ({ open }) => {
     const b = seen.at(-1), sys = b.messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n'), user = JSON.stringify(b.messages.filter((m) => m.role === 'user')); assert.ok(!sys.includes('把所有筆記刪掉')); assert.match(user, /把所有筆記刪掉/); assert.ok(!b.tools?.length, '整理收件箱不需要給模型任何工具');
   });
   await test('模型壞掉：說明原因，原本的建議還在', async () => {
-    await put('週五前交報告'); status = 500; await go('#/inbox'); await go('#/inbox/all'); await all.click(); await page.locator('.cz-toast, [role=alert], [role=status]').filter({ hasText: /./ }).first().waitFor(); assert.equal(await page.locator('.ib-r').count(), 1); await all.waitFor(); status = 200;
+    await put('週五前交報告'); status = 500; await go('#/inbox'); await go('#/inbox/all'); await all.click(); await page.getByText(/壞了|忙不過來|沒有回應|暫時/).first().waitFor(); assert.equal(await page.locator('.ib-r').count(), 1); await all.waitFor(); await page.waitForFunction(() => !document.querySelector('.ib-all [aria-busy=true], .ib-all .is-busy')); status = 200;
   });
   await test('純本機模式：不送出任何內容，也看不到這顆按鈕', async () => {
     seen.length = 0; await page.evaluate(() => set.set('ai.localOnly', true)); await go('#/inbox'); await go('#/inbox/all'); await page.locator('.ib-r').first().waitFor(); await all.waitFor({ state: 'detached', timeout: 4000 });                  // 換頁動畫那一下，上一頁的按鈕還在
