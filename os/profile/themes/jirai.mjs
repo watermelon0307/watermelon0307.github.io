@@ -16,13 +16,13 @@ export default {
   accent: '#D27493', papers: ['#FCF4F6', '#1D171A'], fixed: true,
   base: () => [h('div.ji-frame', { key: 'fr' }), lace()],
   build(card, p) {
-    const face = p.portrait(), d = dateOf(card), size = fit(p.name, widthOf(p.name) > 5 ? 300 : 168, 46, 19), id = at(p), tags = p.tags('tags', { max: 6, pop: true });
+    const face = p.portrait(), d = dateOf(card), size = fit(p.name, widthOf(p.name) > 5 ? 290 : 146, 46, 19), id = at(p), tags = p.tags('tags', { max: 6, pop: true });
     const rows = DOSE.filter(([, k]) => p.has(k)).slice(0, tags ? 1 : 3);
     return {
       cover: [
         ...this.base(), tube(), h('div.ji-iv', { key: 'iv' }, face && h('div.ph', { class: card.look?.frame && 'fr' }, face), bag(!!face), bow()), p.bg && h('div.ji-bg', { key: 'bg' }, p.shot(p.bg, { key: 'b' + p.bg })),
         h('p.ji-no', { key: 'no' }, h('b', '處方箋'), h('span', { 'data-no-hans': '' }, 'No.' + digits(card.id, 6))),
-        h('div.ji-to', { key: 'to' }, h('b.nm', { 'data-no-hans': '', data: { k: 'name' }, style: { fontSize: size + 'px' } }, p.name), h('i', '樣'), p.raw('roman', 'span.ro')),
+        h('div.ji-to', { key: 'to', class: widthOf(p.name) <= 5 && 'one' }, h('b.nm', { 'data-no-hans': '', data: { k: 'name' }, style: { fontSize: size + 'px' } }, p.name), h('i', '樣'), p.raw('roman', 'span.ro')),
         h('div.ji-form', { key: 'form' },
           p.has('line') && h('div.r', h('small', '用法'), p.text('line', 'p.ln')), tags && h('div.r', h('small', '成分'), tags),
           rows.map(([t, k]) => h('div.r', { key: k }, h('small', t), h('p', { data: { k }, 'data-no-hans': k === 'mbti' ? '' : null }, p.v(k)))), !p.has('line') && !tags && !rows.length && h('div.r', h('small', '用法'), h('p', '慢慢認識')),

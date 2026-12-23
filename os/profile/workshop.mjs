@@ -19,7 +19,7 @@ export function openWorkshop(stage) {
     let tab = minor() ? 'friends' : 'new', kid = minor(), err = null, busy = false; const got = new Map();
     v.title('主題工坊'); v.el.classList.add('ws'); v.right(iconBtn('plus', '發布主題', () => mine()));
     const mine = () => { const d = clean(outfit.get()?.now); if (!usable(d)) return stage.toast('先換上頭像框、氣泡或背景', { action: { label: '去換', run: () => go(stage, 'outfit') } }); publish(stage, { data: outfit.get().now }).done.then((r) => { if (r) { tab = 'mine'; got.clear(); load(); } }); };
-    const load = async (more) => { const t = tab, was = got.get(t); if (busy === t) return; busy = t; try { const [r] = await Promise.all([rpc('themes', { p_tab: t, p_skip: more ? was.list.length : 0 }), drawn()]); kid = r.kid; got.set(t, more ? { list: [...was.list, ...r.list.filter((x) => !was.list.some((y) => y.id === x.id))], more: r.more } : r); err = null; } catch (e) { if (!was) err = e; else stage.fail(e); } busy = false; if (v.alive) v.redraw(); if (t !== tab) load(); };
+    const load = async (more) => { const t = tab, was = got.get(t); if (busy === t) return; busy = t; try { const get = (skip) => rpc('themes', { p_tab: t, p_skip: skip }), [r] = await Promise.all([get(more ? was.list.length : 0), drawn()]); while (!more && was && r.more && r.list.length < was.list.length) { const x = await get(r.list.length), add = x.list.filter((y) => !r.list.some((z) => z.id === y.id)); if (!add.length) break; r.list.push(...add); r.more = x.more; }   /* 看完一套回來，原本看到哪裡就還在哪裡 */ kid = r.kid; got.set(t, more ? { list: [...was.list, ...r.list.filter((x) => !was.list.some((y) => y.id === x.id))], more: r.more } : r); err = null; } catch (e) { if (!was) err = e; else stage.fail(e); } busy = false; if (v.alive) v.redraw(); if (t !== tab) load(); };
     if (!outfit.get()) outfit.pull().catch(() => {});
     v.onShow(() => load());
     v.draw(() => {
@@ -58,8 +58,8 @@ export function publish(stage, o = {}) {
       if (!ok) return waiting();
       v.foot(btn(o.owner ? '儲存' : '發布', stage.run(send), { kind: 'main', disabled: !usable(data) }));
       return h('div.of-pb', { key: 'p' }, h('div.of-big', scene(data, {})), lost.length > 0 && h('p.of-nt', lost.join('和') + '不會一起發布'), !usable(data) && h('p.of-nt', '至少要有頭像框、氣泡或背景'),
-        field('名字', input({ value: nm, max: 20, placeholder: '例如：雨天的窗邊', label: '名字', oninput: (t) => { nm = t; if (err) { err = ''; v.redraw(); } } }), { error: err }), field('一句話', input({ value: nt, max: 80, placeholder: '選填', label: '一句話', oninput: (t) => { nt = t; } })),
-        !minor() && field('誰看得到', segmented([['friends', '好友'], ['all', '所有人']], see, (k) => { see = k; v.redraw(); }, { name: 'ws-see', label: '誰看得到' })), h('p.of-nt', see === 'all' ? '所有人都看得到你的暱稱和這套樣子' : '好友看得到，可以套用'));
+        field('名字', input({ value: nm, max: 20, placeholder: '例：雨天的窗邊', label: '名字', oninput: (t) => { nm = t; if (err) { err = ''; v.redraw(); } } }), { error: err }), field('一句話', input({ value: nt, max: 80, placeholder: '選填', label: '一句話', oninput: (t) => { nt = t; } })),
+        !minor() && field('誰看得到', segmented([['friends', '好友'], ['all', '所有人']], see, (k) => { see = k; v.redraw(); }, { name: 'ws-see', label: '誰看得到' })), see === 'all' && h('p.of-nt', '所有人都看得到你的暱稱和這套樣子'));
     });
   });
 }

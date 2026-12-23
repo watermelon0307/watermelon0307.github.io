@@ -20,7 +20,7 @@ export default {
   accent: '#6E9AA8', papers: ['#F1F4F2', '#1E2628'], fixed: true,
   base: () => [pattern(), h('header.id-top', { key: 'top' }, h('b', '像素身分證'), h('span', { 'data-no-hans': '' }, 'WARMTH'))],
   build(card, p) {
-    const spec = p.v('pix'), own = spec && typeof spec === 'object', d = dateOf(card), uid = !card.alias && card.owner?.uid ? String(card.owner.uid) : digits(card.id, 9), size = fit(p.name, widthOf(p.name) > 5 ? 290 : 146, 30, 15), sig = signature(own ? spec.sg : '');
+    const spec = p.v('pix'), own = spec && typeof spec === 'object', d = dateOf(card), uid = p.uid || digits(card.id, 9), size = fit(p.name, widthOf(p.name) > 5 ? 290 : 146, 30, 15), sig = signature(own ? spec.sg : '');
     const shot = (unit, key, cls) => { if (!own && p.hasFace && !card.look?.frame) { const x = pxPhoto(p.faceURL(), 68, { hh: 84, unit: unit / 2, levels: 8, key: key + (p.v('avatar')?.img || 'o'), cls }); p.hold(x.wait); return x.el; } return pxPix(pixelPix(own ? spec : DEFAULT, 'bust'), unit, cls, key + JSON.stringify(own ? { ...spec, sg: 0 } : 0)); };
     const rows = [['生日', p.has('birthday') && birthText(p.v('birthday')), 'birthday'], ['職業', p.v('job'), 'job'], ['類型', p.v('mbti'), 'mbti'], ['稱呼', p.v('call'), 'call']].filter((x) => x[1]).slice(0, widthOf(p.name) > 5 ? 0 : 1), tags = p.tags('tags', { max: 4, pop: true }), id = at(p);
     const mrz = (t, n) => (String(t).toUpperCase().replace(/[^A-Z0-9]+/g, '<') + '<'.repeat(n)).slice(0, n), latin = [p.v('roman'), p.v('at'), p.name].find((x) => /[a-z]{2}/i.test(x)) || 'TRAVELER';

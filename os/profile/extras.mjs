@@ -3,7 +3,7 @@
 //   qrPlate(code, 寬) 　musicDisc(st, music, live, 顏色)　 figure(st, live)
 // 粒子：整張卡只有一張畫布，最多 30 顆、每秒 30 格，看不到就停；減少動態、省電模式不播。看的人可以按一下關掉，這台裝置之後都不播。
 // 音樂：只在按下去之後才下載與播放；離開這一頁就停。
-import { h, svg, icon, css, qr, time, stageOf } from '../social/kit.mjs';
+import { h, svg, icon, css, qr, time, stageOf, btn } from '../social/kit.mjs';
 import { mediaURL } from '../social/media.mjs';
 import { qrReady } from '../social/add.mjs';
 await css(import.meta.url, './free.css');
@@ -70,10 +70,26 @@ export function qrPlate(code) { return h('div.fr-qr', { key: 'qr' + code, keep: 
 // ---------- Live2D（只有隨 App 附上、可以再散布的這一個） ----------
 const OS = new URL('../', import.meta.url), HOME = new URL('../assets/live2d/dafeiyu/', OS).href;
 let l2d = null; const engine = () => (l2d ||= (async () => { const k = document.createElement('link'); k.rel = 'stylesheet'; k.href = new URL('l2d.css', OS).href; document.head.append(k); if (!window.YWLive2D) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = new URL('l2d.js', OS).href; s.onload = ok; s.onerror = () => no(new Error('角色沒有載入，請檢查網路。')); document.head.append(s); }); return window.YWLive2D; })().catch((e) => { l2d = null; throw e; }));
+/** 在名片上播放。同意載入官方程式、下載進度、失敗原因都由這裡說：引擎自己的面板是給整頁用的，塞進卡片上這一小塊會擠壞 */
 export function figure(st, live) {
-  const start = async (e) => { const el = e.currentTarget, stage = stageOf(el); if (el.dataset.on) return; if (!(await stage?.confirm({ title: '播放 Live2D', text: '首次需下載約 14 MB，播放時較耗電。', ok: '播放' }))) return; el.dataset.on = 1; el.querySelector('.go')?.remove(); const host = document.createElement('span'); host.className = 'host'; el.append(host); try { const L = await engine(); L.mount(host, { characterId: 'dafeiyu', stage: { type: 'live2d', model: HOME + 'dafeiyu.model3.json', profile: HOME + 'profile.json', poster: HOME + 'poster.webp' }, framing: 'full', onState: (s) => { if (s === 'ready' || s?.state === 'ready') el.querySelector('img').style.visibility = 'hidden'; } }); } catch (x) { host.remove(); delete el.dataset.on; stage?.fail(x); } };
+  const start = async (e) => {
+    const el = e.currentTarget, stage = stageOf(el); if (el.dataset.on || !stage) return; el.dataset.on = 1; const tag = el.querySelector('.go'), img = el.querySelector('img'); let hd = null;
+    const say = (t) => { tag.hidden = !t; tag.textContent = t; }, off = (why) => { hd?.destroy?.(); el.querySelector('.host')?.remove(); delete el.dataset.on; el.__end = null; img.style.visibility = ''; say('點一下播放'); if (why) stage.toast(why); };
+    try {
+      say('準備中'); const L = await engine(); if (!L.supported()) return off('這台裝置無法播放 Live2D');
+      if (!L.consent.given()) {
+        const T = L.consent.terms, s = stage.sheet({ title: '播放 Live2D', body: [h('p.so-lead', '角色由 Live2D 公司的程式驅動，同意後從官方網站載入。首次下載約 12 MB，播放時較耗電。'), h('p.fr-terms', h('a', { href: T.zh, target: '_blank', rel: 'noopener noreferrer' }, '授權條款'), h('a', { href: T.en, target: '_blank', rel: 'noopener noreferrer' }, '英文版條款'))], foot: (l) => [btn('取消', () => l.close()), btn('同意並播放', () => l.close('ok'), { kind: 'main' })] });
+        if ((await s.done) !== 'ok') return off(); L.consent.grant();
+      }
+      if (!el.isConnected) return; const host = h('span.host'); el.append(host); say('載入中');
+      hd = L.mount(host, { characterId: 'dafeiyu', stage: { type: 'live2d', model: HOME + 'dafeiyu.model3.json', profile: HOME + 'profile.json', poster: HOME + 'poster.webp' }, framing: 'full', ui: false,
+        onProgress: (p) => say(p.building || !p.total ? '載入中' : '載入中 ' + Math.round(p.loaded / p.total * 100) + '%'),
+        onState: (x) => { if (x.state === 'ready') { img.style.visibility = 'hidden'; say(''); } else if (x.state === 'error' || x.state === 'lost') setTimeout(() => off({ core: '連不上 Live2D 官方網站，請稍後再試', offline: '網路中斷，角色沒有載入完成' }[x.reason] || '角色沒有載入，請稍後再試')); } });
+      el.__end = () => hd?.destroy?.();
+    } catch (x) { off(); stage.fail(x); }
+  };
   const kids = [h('img', { src: HOME + 'poster.webp', alt: '大肥魚', loading: live ? 'lazy' : null }), live && h('span.go', '點一下播放')];
-  return live ? h('div.fr-l2d', { key: 'l2d', keep: true, role: 'button', tabindex: '0', 'aria-label': '播放 Live2D', onclick: start, onkeydown: (e) => { if (e.key === 'Enter') start(e); } }, kids) : h('div.fr-l2d', { key: 'l2ds', keep: true }, kids);
+  return live ? h('div.fr-l2d', { key: 'l2d', keep: true, role: 'button', tabindex: '0', 'aria-label': '播放 Live2D', gone: (n) => n.__end?.(), onclick: start, onkeydown: (e) => { if (e.key === 'Enter') start(e); } }, kids) : h('div.fr-l2d', { key: 'l2ds', keep: true }, kids);
 }
 
 export function extras(c, p, st) {

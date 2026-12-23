@@ -38,7 +38,7 @@ html.wk-night .pc:not(.day) { --pt: var(--ptn, #B9C6DA); }
 /* 零件的基本排法 */
 .pc-tags .row { display: flex; flex-wrap: wrap; gap: 8px; } .pc-tags + .pc-tags, .pc-tags + dl { margin-top: 12px; }
 .pc-tag { position: relative; display: inline-block; max-width: 100%; }
-.is-live :is(button.pc-tag, button.it)::after { content: ""; position: absolute; inset: -9px -3px; }
+.is-live :is(button.pc-tag, button.it)::after { content: ""; position: absolute; inset: -9px -6px; }
 .pc-note { margin-top: 10px !important; font-size: 14px; line-height: 1.75; color: var(--pi2); animation: pc-open .26s var(--wk-ease, ease) both; }
 @keyframes pc-open { from { opacity: 0; transform: translate3d(0, -4px, 0); } }
 .pc-about { white-space: pre-line; } .pc-bounds .tx { white-space: pre-line; }

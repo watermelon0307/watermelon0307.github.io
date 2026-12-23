@@ -11,6 +11,7 @@ import { openNewCard } from './newcard.mjs';
 await css(import.meta.url, './cards.css');
 
 export function openCards(stage, o = {}) {
+  // want：等一下要停在哪一張。重畫時 ref 會先收到比對用的新節點、再收到畫面上那個，所以到下一格才捲、用 strip（最後那個）
   let d = null, error = null, at = 0, strip = null, want = '', off = false; const th = thumbs(276);
   const view = stage.push((v) => {
     v.title('我的名片', { big: true });
@@ -27,7 +28,7 @@ export function openCards(stage, o = {}) {
     ]);
     const sort = async () => {
       const l = d.cards.slice(); const s = stage.sheet({ title: '調整順序', body: () => list(l.map((c, i) => row({ key: c.id, title: c.title || purposeName(c), end: h('span', { style: { display: 'flex' } }, iconBtn('arrow-up', '上移', () => { l.splice(i - 1, 0, l.splice(i, 1)[0]); s.redraw(); }, { disabled: !i }), iconBtn('arrow-down', '下移', () => { l.splice(i + 1, 0, l.splice(i, 1)[0]); s.redraw(); }, { disabled: i === l.length - 1 })) }))), foot: btn('完成', () => s.close('ok'), { kind: 'main' }) });
-      if ((await s.done) !== 'ok') return; try { await rpc('card_sort', { p_ids: l.map((c) => c.id) }); at = 0; strip = null; load(); } catch (e) { stage.fail(e); }
+      if ((await s.done) !== 'ok') return; try { await rpc('card_sort', { p_ids: l.map((c) => c.id) }); want = d.cards[at]?.id || ''; load(); } catch (e) { stage.fail(e); }
     };
     const onscroll = () => { const w = 276 + 18, i = Math.round(strip.scrollLeft / w); if (i !== at) { at = i; v.redraw(); } };
     const links = () => [
@@ -46,7 +47,7 @@ export function openCards(stage, o = {}) {
       const c = d.cards[at];
       return [
         off && h('p.cv-tip', { key: 'off' }, icon('cloud-off', 15), '離線中，顯示上次的內容'),
-        h('div.cd-deck', { key: 'deck', onscroll, 'aria-label': '我的名片', ref: (el) => { strip = el; if (want) { const i = d.cards.findIndex((x) => x.id === want); if (i >= 0) { want = ''; at = i; requestAnimationFrame(() => { el.scrollLeft = i * 294; v.redraw(); }); } } } },
+        h('div.cd-deck', { key: 'deck', onscroll, 'aria-label': '我的名片', ref: (el) => { strip = el; if (want) { const i = d.cards.findIndex((x) => x.id === want); if (i >= 0) { want = ''; at = i; requestAnimationFrame(() => { strip.scrollLeft = i * 294; v.redraw(); }); } } } },
           d.cards.map((x) => h('button', { key: x.id, 'aria-label': '打開「' + (x.title || purposeName(x)) + '」', onclick: () => go(stage, 'card', { id: x.id }) }, th(x))),
           d.cards.length < d.max && h('button.cd-new', { key: 'new', onclick: () => make() }, icon('plus'), '新增名片')),
         h('div.cd-cap', { key: 'cap', 'aria-live': 'polite' }, c ? [h('h2.so-clip', c.title || purposeName(c)), h('p', icon(SEE[c.see].icon), h('i', c.see === 'picked' ? c.see_ids.length + ' 位好友' : SEE[c.see].t), c.main && h('i', '主要名片'), c.alias && h('i', '另一個身分'), c.hidden && h('i', '審核中'))] : [h('h2', '新增名片'), h('p', '還可以做 ' + (d.max - d.cards.length) + ' 張')]),

@@ -22,6 +22,7 @@
 // 名片是別人寫的東西：內容一律用 h() 當純文字放，不要拼 HTML，也不要把值直接塞進 style。
 import { h, svg, icon, name as nm, css, paint, okImg, time } from '../social/kit.mjs';
 import { mediaURL, voice } from '../social/media.mjs';
+import { me } from '../social/net.mjs';
 import { applyCSS } from './safecss.mjs';
 import { FIELDS, BLOCKS, NOW, RESUME, LANG_KIND, ZODIAC, val, field, listOf, blank, nameOn, birthText, dateText, blocksOf } from './fields.mjs';
 await css(import.meta.url, './render.css');
@@ -123,13 +124,15 @@ function partsOf(st) {
     if (thumb && !o.now && 'IntersectionObserver' in window) { const io = new IntersectionObserver((es) => { if (es.some((x) => x.isIntersecting)) { io.disconnect(); put(); } }, { rootMargin: '240px' }); io.observe(el); } else put();
     return el;
   }
-  const faceURL = () => { const a = val(card, 'avatar')?.img; if (a) return mediaURL(a); const f = card.alias ? '' : o.face || card.owner?.avatar; return Promise.resolve(okImg(f) ? f : ''); };
-  const hasFace = !!(val(card, 'avatar')?.img || (!card.alias && okImg(o.face || card.owner?.avatar)));
+  // 沒有另外放頭像就用帳號的。我自己的名片清單不帶頭像，從這台裝置補上，才會跟別人看到的一樣；另一個身分不補
+  const acct = card.alias ? '' : o.face || card.owner?.avatar || (card.owner?.id && card.owner.id === me()?.id && me().avatar) || '';
+  const faceURL = () => { const a = val(card, 'avatar')?.img; if (a) return mediaURL(a); return Promise.resolve(okImg(acct) ? acct : ''); };
+  const hasFace = !!(val(card, 'avatar')?.img || okImg(acct));
   /** 頭像：有框就畫成一整張（框會比照片大）；都沒有回 null，封面要自己有別的主角 */
   function portrait({ frame = true } = {}) {
     const f = frame && typeof card.look?.frame === 'string' ? card.look.frame : '', a = val(card, 'avatar')?.img || '';
     if (!hasFace && !f) return null;
-    const im = h('img', { alt: '' }), el = h('span.pc-face', { key: 'f' + f + '|' + a + '|' + (a ? '' : String(o.face || card.owner?.avatar || '').length), keep: true, class: f && 'framed', data: { k: 'avatar' } }, im);
+    const im = h('img', { alt: '' }), el = h('span.pc-face', { key: 'f' + f + '|' + a + '|' + (a ? '' : acct.length), keep: true, class: f && 'framed', data: { k: 'avatar' } }, im);
     const p = faceURL().then((u) => (f ? framed(f, u).then((x) => x || u) : u)).then((u) => { if (u) { im.src = u; im.classList.add('ok'); } else el.classList.add('lost'); }, () => el.classList.add('lost')).finally(() => st.wait.delete(p)); st.wait.add(p);
     return el;
   }
@@ -157,7 +160,7 @@ function partsOf(st) {
     traits: () => tags('traits'),
     now() {
       const x = X('now') || {}, it = x.items || []; if (!it.length && !x.mood) return null;
-      return h('div.pc-now', { data: { k: 'now' } }, x.mood && h('p.mood', [x.mood.emoji, x.mood.text || MOOD[x.mood.key]].filter(Boolean).join(' ')), h('ul', it.map((i, n) => h('li', { key: n }, h('i', NOW[i.c] || '最近'), h('b', i.t), i.s && h('small', i.s)))), x.at && h('time', '更新於' + time.ago(x.at)));
+      return h('div.pc-now', { data: { k: 'now' } }, x.mood && h('p.mood', [x.mood.emoji, x.mood.text || MOOD[x.mood.key]].filter(Boolean).join(' ')), h('ul', it.map((i, n) => h('li', { key: n }, h('i', NOW[i.c] || '最近'), h('b', i.t), i.s && h('small', i.s)))), x.at && h('time', '更新於' + time.ago(x.at).replace(/^(?=\d)/, ' ')));
     },
     bars: (k = 'bars') => h('ul.pc-bars', { data: { k } }, L(k).map((x, i) => h('li', { key: i }, tap(k, i, !!x.n, '.pc-bar', {}, h('span.lb', x.t), h('span.tr', { 'aria-hidden': 'true' }, h('i', { style: { transform: 'scaleX(' + Math.max(0, Math.min(100, +x.v || 0)) / 100 + ')', '--v': Math.max(0, Math.min(100, +x.v || 0)) + '%' } })), h('b.nu', Math.round(+x.v || 0))), isOpen(k, i) && h('p.pc-note', { key: 'n' }, x.n)))),
     like: () => h('dl.pc-like', ['anime', 'music', 'game', 'book'].filter(has).map((k) => { const l = L(k), i = l.findIndex((x, n) => isOpen(k, n)); return h('div', { key: k, data: { k } }, h('dt', FIELDS[k].t), h('dd', l.map((x, n) => tap(k, n, !!x.s, '.it', { key: n }, x.t)), i >= 0 && h('p.pc-note', { key: 'n' + i }, l[i].s))); })),
@@ -191,7 +194,8 @@ function partsOf(st) {
   const link = (url, ...kids) => (live && /^https:\/\/[^\s"'<>]+$/.test(url || '') ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, ...kids, icon('external-link', 14)) : h('span', ...kids));
   const flat = (x) => [].concat(x).flat(9).filter(Boolean);
   return {
-    name: nameOn(card), v: V, list: L, has, thumb, live, portrait, shot, tags, pop, flip, hasFace, st, faceURL, hold: (x) => { const y = Promise.resolve(x).catch(() => {}).finally(() => st.wait.delete(y)); st.wait.add(y); }, bg: card.look?.bg?.img || '', dim: Math.max(0, Math.min(90, +card.look?.bg?.dim || 0)) / 100,
+    name: nameOn(card), uid: card.alias ? '' : String(card.owner?.uid || (card.mine && me()?.uid) || ''),   // 證號：伺服器只在用身分證版型時給；自己挑版型時從手邊補，存檔前後才一樣
+    v: V, list: L, has, thumb, live, portrait, shot, tags, pop, flip, hasFace, st, faceURL, hold: (x) => { const y = Promise.resolve(x).catch(() => {}).finally(() => st.wait.delete(y)); st.wait.add(y); }, bg: card.look?.bg?.img || '', dim: Math.max(0, Math.min(90, +card.look?.bg?.dim || 0)) / 100,
     text: (k, sel, t = V(k)) => (t ? h(sel, { key: k, data: { k } }, t) : null), raw: (k, sel, t = V(k)) => (t ? h(sel, { key: k, 'data-no-hans': '', data: { k } }, t) : null),
     block: (b) => { try { const n = make[b]?.(); return n && flat(n).length ? n : null; } catch (e) { console.warn('[card] ' + b, e); return null; } },
     blocks() { return blocksOf(card).map((key) => ({ key, title: BLOCKS[key], body: this.block(key) })).filter((x) => x.body); }

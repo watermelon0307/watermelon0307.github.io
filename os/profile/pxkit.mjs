@@ -7,7 +7,7 @@
 import { h } from '../social/kit.mjs';
 const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "WenQuanYi Zen Hei", sans-serif', K = 4;
 const pen = (() => { let c = null; return (w, hh) => { c ||= document.createElement('canvas'); c.width = w; c.height = hh; return c.getContext('2d', { willReadFrequently: true }); }; })();
-const place = (cv, w, hh, unit) => { cv.width = w; cv.height = hh; cv.style.width = w * unit + 'px'; cv.style.height = hh * unit + 'px'; return cv.getContext('2d'); };
+const place = (cv, w, hh, unit) => { cv.width = w; cv.height = hh; cv.style.width = w * unit + 'px'; cv.style.height = hh * unit + 'px'; cv.style.imageRendering = 'pixelated'; return cv.getContext('2d'); };
 
 /** 把字排成幾行。wide：一行最多幾格 */
 function wrap(g, text, wide, max) {

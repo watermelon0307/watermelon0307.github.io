@@ -12,8 +12,8 @@ import { save } from '../social/media.mjs';
 import { go } from '../social/go.mjs';
 import { qrReady } from '../social/add.mjs';
 import { renderCard, hold } from './render.mjs';
-import { SEE, nameOn, purposeName } from './fields.mjs';
-import { offer, answer, decline, takeBack, thumbs } from './swap.mjs';
+import { SEE, nameOn, purposeName, linkAsk } from './fields.mjs';
+import { offer, answer, decline, takeBack, thumbs, withOwner } from './swap.mjs';
 await css(import.meta.url, './cards.css');
 
 export const cardLink = (code) => new URL('index.html?card=' + encodeURIComponent(code), new URL('..', new URL('.', document.baseURI))).href;
@@ -34,11 +34,11 @@ export async function saveImage(stage, card) {
 export async function cardQR(stage, card, changed) {
   if (!['public', 'link'].includes(card.see)) {
     if (minor()) { stage.toast('受保護的帳號，名片僅限好友查看'); return; }
-    if (!(await stage.confirm({ title: '開啟連結分享', text: '持有連結或二維碼的人都能查看這張名片。', ok: '開啟' }))) return;
+    if (!(await stage.confirm(linkAsk(card)))) return;
     try { card = await rpc('card_save', { p_id: card.id, p_card: { see: 'link' } }); changed?.(card); } catch (e) { stage.fail(e); return; }
   }
   try { await qrReady(); } catch (e) { stage.fail(e); return; }
-  const s = stage.sheet({ title: '名片二維碼', body: () => h('div.cv-qr', qr(cardLink(card.code), { label: '名片二維碼', level: 'M' }), h('p', name(card.code)), h('small', SEE[card.see].s)), foot: [btn('重設連結', stage.run(async () => {
+  const s = stage.sheet({ title: '名片二維碼', body: () => h('div.cv-qr', qr(cardLink(card.code), { label: '名片二維碼', level: 'M' }), h('p', name(card.code)), h('small', card.alias ? '持連結可看' : SEE[card.see].s)), foot: [btn('重設連結', stage.run(async () => {
     if (!(await stage.confirm({ title: '重設連結', text: '舊的連結與二維碼將失效，用舊連結收藏的人也會看不到。', ok: '重設', danger: true }))) return;
     card = { ...card, ...(await rpc('card_code', { p_id: card.id })) }; changed?.(card); s.redraw(); stage.toast('已換成新的連結');
   }), { class: 'fit' }), btn('複製連結', async () => stage.toast((await copy(cardLink(card.code))) ? '已複製連結' : '無法複製，請改用二維碼'), { kind: 'main', icon: 'link' })] });
@@ -67,6 +67,7 @@ export function openCard(stage, o = {}) {
       v.redraw();
     };
     const mine = () => !!c?.mine, who = () => c?.owner && { id: c.owner.id, name: nameOf(c.owner) };
+    const contact = () => go(stage, 'person', { id: c.owner.id, person: c.owner.state && c.owner.state !== 'friend' ? c.owner : undefined });   // 不是好友：伺服器跟著卡片給的那份聯絡資料才加得了，只給編號會被當成沒有開放
     const keep = stage.run(async () => {
       if (c.kept && !(await stage.confirm({ title: '移出名片夾', text: '備註與標籤會一起刪除，無法復原。', ok: '移出', danger: true }))) return;
       const r = await rpc('card_keep', { p_id: c.id, p_on: !c.kept, p_code: o.code || null, p_msg: o.msg || null }); c.kept = r.kept ? { id: r.id } : null; stage.toast(r.kept ? '已收進名片夾' : '已移出名片夾'); v.redraw();
@@ -77,7 +78,7 @@ export function openCard(stage, o = {}) {
       '-', { icon: 'trash', label: '刪除', bad: true, run: async () => { if (await dropCard(stage, c)) v.close(); } }
     ] : [
       { icon: 'image', label: '存成圖片', run: () => saveImage(stage, c) }, c.open && { icon: 'send', label: '轉傳給朋友', run: () => shareCard(stage, { t: 'profile', id: c.id }, '', { title: '轉傳給' }) },
-      c.owner && { icon: 'user', label: '聯絡名片', run: () => go(stage, 'person', { id: c.owner.id }) },
+      c.owner && { icon: 'user', label: '聯絡名片', run: () => contact() },
       c.swap?.dir === 'done' && { icon: 'undo', label: '收回交換', run: async () => { if (await takeBack(stage, c.swap, true)) load(); } },
       '-', { icon: 'flag', label: '檢舉', bad: true, run: () => report(stage, c) }
     ]);
@@ -89,7 +90,7 @@ export function openCard(stage, o = {}) {
       if (s?.dir === 'done') return [star];
       if (s?.dir === 'out') return [star, btn('等待回覆', async () => { if (await takeBack(stage, s)) load(); }, { icon: 'hourglass' })];
       if (!c.owner) return [btn(c.kept ? '已收藏' : '收藏', keep, { kind: c.kept ? '' : 'main', icon: c.kept ? 'check' : 'bookmark' })];
-      return [star, c.owner.state === 'friend' ? btn('交換名片', async () => { if (await offer(stage, who())) load(); }, { kind: 'main', icon: 'repeat' }) : btn('加好友', () => go(stage, 'person', { id: c.owner.id }), { kind: 'main', icon: 'user-plus' })];
+      return [star, c.owner.state === 'friend' ? btn('交換名片', async () => { if (await offer(stage, who())) load(); }, { kind: 'main', icon: 'repeat' }) : btn('加好友', () => contact(), { kind: 'main', icon: 'user-plus' })];
     };
     v.draw(() => {
       if (error) return broken(error, load);
@@ -104,7 +105,7 @@ export function openCard(stage, o = {}) {
         !mine() && c.kept?.changed && h('button.cv-tip', { key: 'chg', onclick: () => go(stage, 'keptone', { id: c.kept.id }) }, icon('refresh', 15), '對方更新過，選擇保留的版本', icon('chevron-right', 15)),
         c.swap?.dir === 'in' && c.swap.note && h('blockquote.cv-say', { key: 'say' }, h('p', c.swap.note)),
         hold(el, 'div.cv-full', { key: 'card' }),
-        others.length > 0 && section('其他名片', { key: 'oth' }, h('div.cv-more', others.map((x) => h('button', { key: x.id, onclick: () => openCard(stage, { id: x.id }) }, th(x), h('small.so-clip', x.title || purposeName(x))))))
+        others.length > 0 && section('其他名片', { key: 'oth' }, h('div.cv-more', others.map((x) => h('button', { key: x.id, onclick: () => openCard(stage, { id: x.id }) }, th(withOwner(x, c.owner)), h('small.so-clip', x.title || purposeName(x))))))
       ];
     });
     v.onShow(load); v.on(watch(['cards'], load, { live: 180000, poll: 60000 })); load(); meta = { get card() { return c; } }; v.meta = meta;

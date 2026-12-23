@@ -31,15 +31,15 @@ export default {
   build(card, p) {
     const line = p.v('line'), id = at(p), tags = p.list('tags').slice(0, 4), n = widthOf(p.name), size = n <= 5 ? 17 : n <= 9 ? 14 : 12, bg = p.bg ? pxPhoto(p.st && import('../../social/media.mjs').then((m) => m.mediaURL(p.bg)), 110, { hh: 147, unit: 4, levels: 6, key: 'bg' + p.bg, cls: 'px-bg' }) : null; if (bg) p.hold(bg.wait);
     let body; if (p.hasFace && card.look?.frame) body = h('div.fr', { key: 'fr' }, p.portrait()); else if (p.hasFace) { const x = pxPhoto(p.faceURL(), 64, { hh: 80, unit: U, key: 'face' + (p.v('avatar')?.img || String(card.owner?.avatar || '').length) }); p.hold(x.wait); body = x.el; } else body = h('span.mist', { key: 'mist', keep: true, ref: (el) => { if (el.dataset.on) return; el.dataset.on = 1; const w = import('../../mini/pet-draw.mjs').then((m) => el.append(pxPix(m.petBust({ sp: 'mist', coat: 0, stage: 2 }, 'happy'), U * 2))); p.hold(w); } });
-    const words = pxText(line || '……你好。', { size: 12, color: '#ffffff', unit: U, wide: 146, lines: 3, lead: 1.42 });
+    const said = line || '……你好。', big = widthOf(said) <= 19, words = pxText(said, { size: big ? 14 : 12, color: '#ffffff', unit: U, wide: 146, lines: big ? 2 : 3, lead: 1.42 });
     return {
       cover: [
         bg ? bg.el : this.base(card), hud(p),
-        h('div.px-mid', { key: 'mid' }, h('div.px-win.face', { data: { k: 'avatar' } }, body), tags.length > 0 && h('div.px-win.menu', { data: { k: 'tags' } }, tags.map((x, i) => { const t = pxText(x.t, { size: 11, color: i ? '#b9b6d6' : '#ffffff', unit: U, wide: 59 }); return x.n && p.live ? h('button', { key: i, onclick: () => p.flip('tags', i) }, !i && cursor(), t) : h('span', { key: i }, !i && cursor(), t); }))),
+        h('div.px-mid', { key: 'mid' }, h('div.px-win.face', { data: { k: 'avatar' } }, body), tags.length > 0 && h('div.px-win.menu', { data: { k: 'tags' } }, tags.map((x, i) => { const t = pxText(x.t, { size: 12, color: i ? '#c9c6e2' : '#ffffff', unit: U, wide: 60 }); return x.n && p.live ? h('button', { key: i, onclick: () => p.flip('tags', i) }, !i && cursor(), t) : h('span', { key: i }, !i && cursor(), t); }))),
         h('div.px-win.talk', { key: 'talk' }, h('b.who', { data: { k: 'name' } }, pxText(p.name, { size, color: '#1b1830', unit: U, wide: 134, weight: 700 })), h('p', { data: { k: 'line' } }, words), h('i.next', pxPix(sprite(['aaaaaaa', '.aaaaa.', '..aaa..', '...a...'], { a: 0xFFFFFFFF }), U, '', 'nx'))),
         p.pop('tags')
       ],
-      inside: [id && h('p.px-id', { key: 'id', data: { k: 'at' } }, pxText(id, { size: 11, color: '#b9b6d6', unit: U, wide: 160 })), secs(p, (b) => pxText(b.title, { size: 13, color: '#ffffff', unit: U, wide: 150 }))]
+      inside: [id && h('p.px-id', { key: 'id', data: { k: 'at' } }, pxText(id, { size: 12, color: '#c9c6e2', unit: U, wide: 158 })), secs(p, (b) => pxText(b.title, { size: 13, color: '#ffffff', unit: U, wide: 150 }))]
     };
   }
 };

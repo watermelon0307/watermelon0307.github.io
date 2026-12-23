@@ -1,11 +1,11 @@
 // 編輯名片：上面一直看得到真的卡，下面分內容、外觀、設定。改了什麼上面馬上變；按儲存才送出去。
 //   openCardEdit(stage, { id })
 // 別台裝置改過同一張（rev 對不上）：先問要用哪一份，不會默默蓋掉。
-import { h, icon, btn, iconBtn, textBtn, row, list, section, segmented, switchRow, chips, empty, waiting, broken, css, input, field } from '../social/kit.mjs';
+import { h, icon, btn, iconBtn, textBtn, row, list, section, segmented, switchRow, chips, empty, waiting, broken, css, input, field, live } from '../social/kit.mjs';
 import { rpc, cache, me, minor } from '../social/net.mjs';
 import { go } from '../social/go.mjs';
 import { pickFriends } from '../social/share.mjs';
-import { FIELDS, CATS, PURPOSES, SEE, blank, say, purposeName } from './fields.mjs';
+import { FIELDS, CATS, PURPOSES, SEE, blank, say, purposeName, linkAsk } from './fields.mjs';
 import { renderCard, THEMES, framed, frameKit, frameId, hold } from './render.mjs';
 import { openField, photo } from './fieldedit.mjs';
 import { thumbs } from './swap.mjs';
@@ -21,13 +21,14 @@ export function openCardEdit(stage, o = {}) {
   let c = null, d = null, base = '', tab = 'data', error = null, gone = false, peek = null; const th = thumbs(108);
   return stage.push((v) => {
     v.title('編輯名片'); v.el.classList.add('ce-view');
-    const top = h('div.ce-top', { hidden: true }); v.head.after(top);
+    const top = h('div.ce-top', { hidden: true }), tabs = h('div.ce-tabs', { hidden: true }); v.head.after(top, tabs);
+    const bar = live(tabs, () => segmented([['data', '內容'], ['look', '外觀'], ['set', '設定']], tab, (x) => { tab = x; bar(); v.body.scrollTop = 0; v.redraw(); }, { name: 'card-tab', label: '編輯名片' })); v.on(() => bar.stop());
     const face = me()?.avatar || '', dirty = () => d && keyOf(d) !== base;
     const take = (x) => { c = x; d = { title: x.title, purpose: x.purpose, data: x.data.map((f) => ({ ...f })), look: { ...x.look }, see: x.see, see_ids: x.see_ids || [], main: x.main, alias: x.alias }; base = keyOf(d); };
     const shown = () => ({ ...c, ...d, data: d.data.filter((f) => !blank(f.v)) });
     const draw = () => {
       if (!d) return; const x = shown();
-      if (!peek) { peek = renderCard(x, { size: 'thumb', width: 156, now: true }); top.replaceChildren(h('button.ce-peek', { 'aria-label': '放大預覽', onclick: full }, peek)); top.hidden = false; } else peek.update(x);
+      if (!peek) { peek = renderCard(x, { size: 'thumb', width: 156, now: true }); top.replaceChildren(h('button.ce-peek', { 'aria-label': '放大預覽', onclick: full }, peek)); top.hidden = tabs.hidden = false; } else peek.update(x);
       v.right(textBtn('儲存', store, { disabled: !dirty() })); v.redraw();
     };
     const load = async () => { try { const r = await rpc('card', { p_id: o.id }); if (!v.alive) return; error = null; if (r.gone || !r.mine) gone = true; else take(r); } catch (e) { error = e; } v.redraw(); draw(); };
@@ -62,7 +63,7 @@ export function openCardEdit(stage, o = {}) {
     };
     const opt = (x) => { const n = { ...d.look.opt, ...x }; for (const k in n) if (!n[k]) delete n[k]; look({ opt: Object.keys(n).length ? n : null }); };
     const pickTheme = async (k) => { if (!d.look.layout) return look({ theme: k }); if (await stage.confirm({ title: '改用版型', text: '自由排版的內容會移除，儲存前仍可放棄修改。', ok: '改用' })) look({ theme: k, layout: null, back: null }); };
-    const qrOn = async () => { if (d.look.opt?.qr) return opt({ qr: null }); if (!['public', 'link'].includes(d.see)) { if (minor()) return stage.toast('受保護的帳號，名片僅限好友查看'); if (!(await stage.confirm({ title: '開啟連結分享', text: '持有連結或二維碼的人都能查看這張名片。', ok: '開啟' }))) return; d.see = 'link'; } opt({ qr: true }); };
+    const qrOn = async () => { if (d.look.opt?.qr) return opt({ qr: null }); if (!['public', 'link'].includes(d.see)) { if (minor()) return stage.toast('受保護的帳號，名片僅限好友查看'); if (!(await stage.confirm(linkAsk(d)))) return; d.see = 'link'; } opt({ qr: true }); };
     const background = async (e) => { const swap = async () => { const p = await photo(stage, 1600); if (p) look({ bg: { img: p.img, dim: d.look.bg?.dim || 0 } }); }; if (!d.look.bg?.img) return swap(); stage.menu(e.currentTarget, [{ icon: 'image', label: '更換圖片', run: swap }, { icon: 'trash', label: '移除', bad: true, run: () => look({ bg: null }) }]); };
     const style = () => { const cur = d.look.theme || 'mist', acc = d.look.accent || '';
       return [section('版型', { key: 'th' }, h('div.ce-themes', { role: 'radiogroup', 'aria-label': '版型' }, Object.entries(THEMES).map(([k, T]) => h('button', { key: k, role: 'radio', 'aria-checked': k === cur && !d.look.layout, onclick: () => pickTheme(k) }, th({ ...shown(), id: k, look: { ...d.look, theme: k, layout: null, back: null } }), h('b', T.name))))),
@@ -74,7 +75,7 @@ export function openCardEdit(stage, o = {}) {
     const settings = () => [
       section(null, { key: 'a' }, list(row({ title: '名片名稱', value: d.title || '未命名', onclick: async () => { const t = await stage.ask({ title: '名片名稱', value: d.title, max: 24, placeholder: purposeName(d) }); if (t != null) { d.title = t; draw(); } } }),
         row({ title: '用途', value: purposeName(d), onclick: async () => { const p = await stage.choose({ title: '用途', value: d.purpose, items: Object.entries(PURPOSES).map(([k, x]) => ({ id: k, title: x.t })) }); if (p) { d.purpose = p; draw(); } } }))),
-      section('誰可以看', { key: 'see', note: d.alias ? '另一個身分僅能以連結分享。' : minor() ? '受保護的帳號僅能給好友查看。' : '' }, list(Object.entries(SEE).filter(([k]) => (d.alias ? ['link', 'private'].includes(k) : !(minor() && ['public', 'link'].includes(k)))).map(([k, x]) => row({ key: k, title: x.t, sub: k === 'picked' && d.see === 'picked' && d.see_ids.length ? '已選 ' + d.see_ids.length + ' 位' : x.s, checked: d.see === k, onclick: async () => { if (k === 'picked') { const l = await pickFriends(stage, { title: '指定好友', value: d.see_ids, max: 200 }); if (!l) return; d.see_ids = l; } d.see = k; draw(); } })))),
+      section('誰可以看', { key: 'see', note: d.alias ? '另一個身分僅能以連結分享。' : minor() ? '受保護的帳號僅能給好友查看。' : '' }, list(Object.entries(SEE).filter(([k]) => (d.alias ? ['link', 'private'].includes(k) : !(minor() && ['public', 'link'].includes(k)))).map(([k, x]) => row({ key: k, title: x.t, sub: k === 'picked' && d.see === 'picked' && d.see_ids.length ? '已選 ' + d.see_ids.length + ' 位' : k === 'link' && d.alias ? '持連結可看' : x.s, checked: d.see === k, onclick: async () => { if (k === 'picked') { const l = await pickFriends(stage, { title: '指定好友', value: d.see_ids, max: 200 }); if (!l) return; d.see_ids = l; } d.see = k; draw(); } })))),
       section(null, { key: 'b', note: d.alias ? '他人不會看到你的帳號，檢舉仍會連回本人。' : '' }, list(!d.alias && switchRow({ key: 'main', title: '主要名片', sub: '顯示在好友資料頁', on: d.main, onchange: (x) => { if (!x && c.main) { stage.toast('請將另一張設為主要名片'); throw Object.assign(new Error(), { code: 'CANCEL' }); } d.main = x; draw(); } }),
         switchRow({ key: 'alias', title: '另一個身分', sub: '不顯示你的帳號', on: d.alias, onchange: (x) => { d.alias = x; if (x) { d.main = false; if (d.see === 'public') d.see = 'link'; else if (d.see !== 'link') d.see = 'private'; } else if (d.see === 'private') d.see = 'friends'; draw(); } }))),
       section(null, { key: 'x' }, list(row({ title: '版本紀錄', onclick: async () => { const { openPast } = await import('./history.mjs'); if (dirty()) { stage.toast('請先儲存修改'); return; } openPast(stage, { id: c.id }); } }), row({ title: '刪除名片', bad: true, onclick: async () => { if (await dropCard(stage, c)) { v.ask = null; v.close(); } } })))
@@ -83,7 +84,7 @@ export function openCardEdit(stage, o = {}) {
     const full = () => { let el = null; stage.push((w) => { w.title('預覽'); w.el.classList.add('cv-page'); w.draw(() => { el ||= renderCard(shown(), { size: 'full', onfield: (k) => { if (FIELDS[k]) edit(k, () => el.update(shown())); } }); return [h('p.so-note.ce-hint', { key: 'n' }, '點卡片上的內容即可編輯'), hold(el, 'div.cv-full', { key: 'c' })]; }); w.onShow(() => el?.update(shown())); }); };
     v.draw(() => {
       if (error) return broken(error, load); if (gone) return empty({ icon: 'id-card', title: '找不到這張名片', action: { label: '返回', kind: 'ghost', onclick: () => stage.back() } }); if (!d) return waiting();
-      return [h('div.ce-tabs', { key: 'tabs' }, segmented([['data', '內容'], ['look', '外觀'], ['set', '設定']], tab, (x) => { tab = x; v.body.scrollTop = 0; v.redraw(); }, { name: 'card-tab', label: '編輯名片' })), h('div', { key: tab }, tab === 'data' ? content() : tab === 'look' ? style() : settings())];
+      return h('div', { key: tab }, tab === 'data' ? content() : tab === 'look' ? style() : settings());
     });
     v.onShow(() => { if (d && !dirty()) load(); }); load();
   });

@@ -72,7 +72,7 @@ const HOLE = /url\("?(data:image\/[^")]+|blob:[^")]+|https:[^")]+)"?\)/;
 /** 這個頭像現在該畫什麼：{ f 框, pic 照片, key }；不戴框就是 null */
 function plan(el, frame) {
   const host = el.parentNode, who = el.__who || {}; if (!host) return null;
-  const f = frame !== undefined ? frame : (who.id !== pid() && myWay().own ? null : lookOf(who.id)?.frame); if (!f) return null;
+  const f = frame !== undefined ? frame : (who.id !== pid() && myWay().own ? null : lookOf(who.id)?.frame || (who.spare ? { src: who.spare } : null)); if (!f) return null;
   const pic = host.querySelector(':scope > img')?.src || HOLE.exec(host.style.background || host.style.backgroundImage)?.[1] || '', d = el.__d || 44;
   return { f, pic, d, key: JSON.stringify(f) + pic.length + pic.slice(-40) + d };
 }
@@ -96,16 +96,25 @@ const eye = () => (io ||= new IntersectionObserver((list) => { for (const x of l
 const slot = (who, d, frame) => { const el = document.createElement('i'); el.className = 'wr'; el.setAttribute('aria-hidden', 'true'); el.dataset.p = who.id || ''; el.__who = { id: who.id }; el.__d = d; el.__f = frame; eye().observe(el); return el; };
 function repaint(ids) { for (const el of document.querySelectorAll('i.wr[data-p]')) if (el.__f === undefined && (!ids || ids.has(el.dataset.p))) put(el); }
 avatar.look = lookOf;
-avatar.wear = (who, size) => {
+avatar.wear = (who, size, spare) => {
   if (size < 26 || (who.id === undefined)) return null; listen();
   // 重畫時 kit 會沿用同一個 key 的節點，框不會重新載入
-  return h('i.wr', { key: 'wr' + who.id, keep: true, 'aria-hidden': 'true', data: { p: who.id }, ref: (el) => { el.__who = { id: who.id }; el.__d = size; if (el.isConnected) put(el); else eye().observe(el); }, gone: (el) => { el.__m?.destroy?.(); el.__m = null; } });
+  return h('i.wr', { key: 'wr' + who.id, keep: true, 'aria-hidden': 'true', data: { p: who.id }, ref: (el) => { el.__who = { id: who.id, spare }; el.__d = size; if (el.isConnected) put(el); else eye().observe(el); }, gone: (el) => { el.__m?.destroy?.(); el.__m = null; } });
 };
 /** 自己畫頭像的地方：把框掛到這個節點上（節點要是 position:relative、圖是直接的 <img>） */
 export function dress(el, who, d) { if (!el || !who?.id || d < 26) return el; listen(); el.querySelector(':scope > i.wr')?.remove(); el.classList.add('wr-host'); const i = slot(who, d); el.append(i); if (known(i)) io.unobserve(i); return el; }
 /** 用字串或樣板畫列表的頁面（聊天首頁、朋友圈）：真人頭像自動戴上框；列表重畫、同一格換了人也跟著。idOf(節點) → 這是誰（預設看 data-pid） */
 export function wearFaces(root = document.body, css = '.wf-av[data-pid]', idOf = (el) => el.dataset.pid) {
-  const go = () => { for (const el of root.querySelectorAll(css)) { const id = idOf(el), had = el.querySelector(':scope > i.wr'); const bg = el.style.background.length; if (!had && !id) continue; if (had && had.dataset.p === id) { if (had.__bg !== bg) { had.__bg = bg; el.__face = null; if (had.__k) put(had); } continue; } if (had) { strip(had); had.remove(); el.__face = null; } const d = el.offsetWidth; if (id && d >= 26) { dress(el, { id }, d); el.lastChild.__bg = bg; if (lookOf(id)) put(el.lastChild); } } };
+  // 先把每一格都量完再動手：邊量邊改的話，好友一多，每一格都會逼瀏覽器重新排版一次
+  const go = () => {
+    const todo = [];
+    for (const el of root.querySelectorAll(css)) {
+      const id = idOf(el), had = el.querySelector(':scope > i.wr'), bg = el.style.background.length; if (!had && !id) continue;
+      if (had && had.dataset.p === id) { if (had.__bg !== bg) { had.__bg = bg; el.__face = null; if (had.__k) put(had); } continue; }
+      todo.push([el, id, had, bg, el.offsetWidth]);
+    }
+    for (const [el, id, had, bg, d] of todo) { if (had) { strip(had); had.remove(); el.__face = null; } if (id && d >= 26) { dress(el, { id }, d); el.lastChild.__bg = bg; if (lookOf(id)) put(el.lastChild); } }
+  };
   let t = 0; new MutationObserver(() => { t ||= requestAnimationFrame(() => { t = 0; go(); }); }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] }); go();   // style：照片晚一點才到的（朋友圈把照片畫在底圖上）
 }
 /** 預覽用：指定要畫哪個框（null＝不戴） */

@@ -15,7 +15,9 @@ const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } 
 export function openWorks(stage, { user, mine } = {}) {
   return stage.push((v) => {
     let l = null, n = 0, err = null, more = false; const id = mine ? null : user?.id; v.title(mine ? '我的作品' : h('span', name(nameOf(user)), '的作品'), { big: true });
-    const load = async (add) => { try { const r = await rpc('works', { p_user: id, p_skip: add ? l.length : 0 }); l = add ? [...l, ...r.l.filter((x) => !l.some((y) => y.id === x.id))] : r.l; n = r.n; more = l.length < n && r.l.length > 0; err = null; } catch (e) { err = e; } if (v.alive) v.redraw(); };
+    const get = (skip) => rpc('works', { p_user: id, p_skip: skip });
+    // 從一件作品回來、或改完一件：原本看到第幾件就重讀到第幾件，不會縮回第一頁
+    const load = async (add) => { try { const r = await get(add ? l.length : 0); while (!add && l && r.l.length < Math.min(l.length, r.n)) { const x = await get(r.l.length), rest = x.l.filter((y) => !r.l.some((z) => z.id === y.id)); if (!rest.length) break; r.l.push(...rest); } l = add ? [...l, ...r.l.filter((x) => !l.some((y) => y.id === x.id))] : r.l; n = r.n; more = l.length < n && r.l.length > 0; err = null; } catch (e) { err = e; } if (v.alive) v.redraw(); };
     const make = () => openWorkEdit(stage, { done: () => load() });
     const sort = () => { const s = stage.sheet({ title: '排列作品', body: () => h('div.so-list', { role: 'group', key: 'sort', ref: sortable('.so-row', (ids) => { l.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); rpc('work_sort', { p_ids: ids }).catch((e) => stage.fail(e)); v.redraw(); }) }, l.map((w) => h('div.so-row', { key: w.id, 'data-id': w.id }, h('span.so-row-x', h('b.so-clip', { 'data-no-hans': '' }, w.title)), h('button.so-ib', { 'data-grip': '', 'aria-label': '拖曳排序' }, icon('grip-vertical'))))) }); return s; };
     v.onShow(() => load());

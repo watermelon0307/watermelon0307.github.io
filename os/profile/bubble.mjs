@@ -27,7 +27,7 @@ export function dressBubble({ row, col, bub }, b, { me = false, tone = 'light', 
 export function popIn(el, kind) { if (!Object.hasOwn(POP, kind)) return; el.classList.remove('bb-in'); el.dataset.pop = kind; void el.offsetWidth; el.classList.add('bb-in'); el.addEventListener('animationend', () => { el.classList.remove('bb-in'); delete el.dataset.pop; }, { once: true }); }
 /** 一小段對話。theirs：對方穿的氣泡（沒有就用 b 的 th，再沒有就是主題原本的樣子） */
 export function talk(b, lines, { tone = 'light', theirs, pop } = {}) {
-  return h('div.bt', { class: tone === 'light' ? '' : 'dk' }, lines.map(([me, text, lead], i) => {
+  return h('div.bt-box', { class: tone === 'light' ? '' : 'dk' }, lines.map(([me, text, lead], i) => {
     const row = h('div.bt-r', { key: i + (me ? 'm' : 't'), class: me && 'me', keep: true, ref: (el) => { const key = (K ? 1 : 0) + tone + JSON.stringify([b, theirs]); if (el.__key === key) return; el.__key = key; const parts = { row: el, col: el.querySelector('.bt-c'), bub: el.querySelector('.bt-b') }; dressBubble(parts, me ? b : theirs || (b?.th ? b : null), { me, tone, side: me || theirs ? 'mi' : 'th' }); if (me && pop && el.isConnected) popIn(parts.bub, b?.pop); } }, h('div.bt-c', h('div.bt-b', text)));
     return lead ? h('div.bt-l', { key: 'l' + i, class: me && 'me' }, lead, row) : row;
   }));

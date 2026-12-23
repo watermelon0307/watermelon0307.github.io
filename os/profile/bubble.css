@@ -1,8 +1,8 @@
 /* 聊天氣泡：預覽、聊天室共用。造型的畫法在 os/bubble-shapes.css，這裡只補「沒有特別造型」的底與尾巴、進場小動畫 */
-.bt { display: grid; gap: 8px; font-size: 15px; line-height: 1.5; } .bt-l { display: flex; align-items: flex-end; gap: 9px; } .bt-l.me { flex-direction: row-reverse; } .bt-l > .bt-r { flex: 1; min-width: 0; }
-.bt-r.bt-r { display: flex; width: auto; font-size: inherit; line-height: inherit; } .bt-r.me { justify-content: flex-end; } .bt-c { display: flex; max-width: 100%; } .bt-c.bsh-r { flex: none; } .bt .bt-b { max-width: 100%; }
+.bt-box { display: grid; gap: 8px; font-size: 15px; line-height: 1.5; } .bt-l { display: flex; align-items: flex-end; gap: 9px; } .bt-l.me { flex-direction: row-reverse; } .bt-l > .bt-r { flex: 1; min-width: 0; }
+.bt-r.bt-r { display: flex; width: auto; font-size: inherit; line-height: inherit; } .bt-r.me { justify-content: flex-end; } .bt-c { display: flex; max-width: 100%; } .bt-c.bsh-r { flex: none; } .bt-box .bt-b { max-width: 100%; }
 .bt-b:not(.bsh-b) { padding: 9px 14px; border-radius: 6px 18px 18px 18px; color: #22304a; background: rgba(255, 255, 255, .92); box-shadow: 0 0 0 .5px rgba(40, 60, 90, .1); } .bt-r.me .bt-b:not(.bsh-b) { border-radius: 18px 6px 18px 18px; color: var(--btn-ink, #fff); background: var(--btn, #3a5a88); }
-.bt.dk .bt-r:not(.me) .bt-b:not(.bsh-b) { color: #eef2f9; background: rgba(28, 38, 62, .82); }
+.bt-box.dk .bt-r:not(.me) .bt-b:not(.bsh-b) { color: #eef2f9; background: rgba(28, 38, 62, .82); }
 /* 尾巴：尖角、小圓點、收一個角 */
 .bb > .bsh-t.bsh-t { display: none; position: absolute; width: 10px; height: 10px; bottom: 2px; font-style: normal; pointer-events: none; }
 .bb-dot .bb > .bsh-t { display: block; width: 9px; height: 9px; border-radius: 50%; bottom: 0; background: var(--ob-tt); left: -9px; } .bb-dot .me > .bb > .bsh-t { left: auto; right: -9px; background: var(--ob-mt); }

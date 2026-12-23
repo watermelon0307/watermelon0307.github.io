@@ -29,5 +29,6 @@ export function setsPane({ stage, look, take, redraw }) {
   return [h('div.of-g.sets', { key: 'sets' }, h('button.of-new', { key: 'new', onclick: stage.run(store) }, icon('plus', 24), h('span', '存現在這套'), sets.length > 0 && h('small', sets.length + '/' + MAX)),
     sets.map((s) => h('div.of-set', { key: s.id, class: on === s.id && 'on' }, h('button.of-sb', { 'aria-pressed': on === s.id, 'aria-label': '換成' + s.name, onclick: stage.run(() => put(s)) }, preview(s.data)), h('div.of-sn', h('span', name(s.name), s.rooms?.length > 0 && h('small', icon('message', 12), String(s.rooms.length))), h('button.so-ib', { 'aria-label': s.name + '的更多動作', onclick: menu(s) }, icon('more', 18)))))),
   h('div.of-end', { key: 'auto' }, list(switchRow({ title: '白天晚上自動換', on: !!auto.on, onchange: (x) => flip(x).catch((e) => { stage.fail(e); redraw(); }) }), auto.on && [row({ key: 'd', icon: 'sun', title: '白天', value: name_(auto.day), onclick: () => choose('day').catch((e) => stage.fail(e)) }), row({ key: 'n', icon: 'moon', title: '晚上', value: name_(auto.night), onclick: () => choose('night').catch((e) => stage.fail(e)) }), row({ key: 't', icon: 'clock', title: '白天的時間', value: (auto.from || '07:00') + '–' + (auto.to || '19:00'), onclick: times })]),
-    list(row({ icon: 'store', title: '主題工坊', onclick: () => go(stage, 'workshop') })))];
+    list(row({ icon: 'store', title: '主題工坊', onclick: () => go(stage, 'workshop') }),   // 主題工坊放的是聊天裝扮；整個介面的配色在應用市場做、在那裡發布
+      row({ icon: 'palette', title: '介面主題', value: '應用市場', onclick: () => window.WOS?.go?.('Market.html') })))];
 }

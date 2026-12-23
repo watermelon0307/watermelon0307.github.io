@@ -14,6 +14,8 @@ await css(import.meta.url, './cards.css');
 
 /** 我的名片清單：先給這台裝置上次的，再更新 */
 export const myCards = (paint) => fresh(cache('cards', 1500000), () => rpc('cards'), paint || (() => {}));
+/** 清單裡的名片只帶主人的編號：配上手邊那個人的資料，沒有另外放頭像的卡才畫得出他的頭像 */
+export const withOwner = (card, who) => (card && who && card.owner?.id === who.id ? { ...card, owner: { ...card.owner, ...who } } : card);
 /** 縮圖：同一張卡的節點重複用，內容變了才重畫 */
 export function thumbs(width) {
   const got = new Map();

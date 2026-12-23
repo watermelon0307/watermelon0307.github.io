@@ -4,6 +4,7 @@
 import { h, btn, iconBtn, row, list, section, area, switchRow, waiting, broken, css } from '../social/kit.mjs';
 import { rpc, cache } from '../social/net.mjs';
 import { GROUPS, LIST } from './hundred-list.mjs';
+import { placeRow } from './oncard.mjs';
 await css(import.meta.url, './qa.css');
 
 const N = LIST.length;
@@ -14,7 +15,7 @@ export function openHundred(stage) {
   let got = null, error = null; const box = cache('hundred', 300000);
   const load = async () => { const w = pend().get(); if (w && Object.keys(w).length) { const r = await rpc('card_hundred', { p_patch: w }); pend().set({}); return r; } return rpc('card_hundred'); };
   return stage.push((v) => {
-    v.title('100 問', { big: true });
+    v.title('100 問', { big: true }); const place = placeRow(stage, v, 'hundred', { on: true });
     const read = async () => { try { const r = await load(); if (!v.alive) return; got = r.items || {}; box.set(got); error = null; } catch (e) { const old = box.get(); if (!got && old && e.code === 'NET') got = { ...old, ...pend().get() }; else if (!got) error = e; } if (v.alive) v.redraw(); };
     const done = (g) => g.q.filter((_, i) => got[g.k + String(i + 1).padStart(2, '0')]).length;
     const next = () => { const i = LIST.findIndex((x) => !got[x.id]); return i < 0 ? 0 : i; };
@@ -25,7 +26,7 @@ export function openHundred(stage) {
       return [h('div.hq-top', { key: 'top' }, h('p.so-num', h('b', n), h('i', '／' + N)), h('span', open ? '公開 ' + open + ' 題' : '尚未公開')),
         h('div.hq-map', { key: 'map', 'aria-hidden': 'true' }, LIST.map((x) => h('i', { key: x.id, class: got[x.id] ? (got[x.id].on ? 'pub' : 'on') : '' }))),
         section(null, { key: 'g' }, list(GROUPS.map((g, i) => row({ key: g.k, title: g.t, sub: g.s, value: done(g) + '／10', onclick: () => { const s = i * 10, k = LIST.slice(s, s + 10).findIndex((x) => !got[x.id]); answer(stage, got, s + (k < 0 ? 0 : k), box); } })))),
-        n > 0 && section(null, { key: 'all' }, list(row({ title: '選擇公開題目', value: open + ' 題', onclick: () => choose(stage, got, box) })))];
+        n > 0 && section(null, { key: 'all' }, list(row({ title: '選擇公開題目', value: open + ' 題', onclick: () => choose(stage, got, box) }), place()))];
     });
     read();
   });

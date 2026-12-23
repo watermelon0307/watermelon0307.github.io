@@ -115,8 +115,9 @@ const games = (m, ctx) => { const l = m.d?.l || m.x?.l; return l?.length ? h('di
 // ---------- 徽章、留言、最近、像素人 ----------
 const badges = (m, ctx) => { const l = (m.x?.l || []).filter(badgeName); return l.length ? h('div.hm-badges', { key: 'badges', class: 'n' + l.length }, l.map((id) => h(tapTag(ctx), { key: id, ...pick(ctx, badgeName(id), () => openBadge(ctx.stage, { id })) }, badgeArt(id), h('small', badgeName(id))))) : null; };
 export const guestNote = (g, ctx, o = {}) => h('li', { key: g.id }, avatar(g.who, 30), h('div', h('p', h('b', name(nameOf(g.who))), h('span', { 'data-no-hans': '' }, g.text)), g.back && h('p.back', h('b', '主人'), h('span', { 'data-no-hans': '' }, g.back)), h('time', time.ago(g.at))), o.end);
+const openWall = (ctx) => import('./guest.mjs').then((k) => k.openBoard(ctx.stage, { who: ctx.who, mine: ctx.mine, done: ctx.reload }), (e) => ctx.stage.fail(e));
 function board(m, ctx) {
-  const x = m.x; if (!x) return null; const see = () => import('./guest.mjs').then((k) => k.openBoard(ctx.stage, { who: ctx.who, mine: ctx.mine, done: ctx.reload }), (e) => ctx.stage.fail(e));
+  const x = m.x; if (!x) return null; const see = () => openWall(ctx);
   return h('div.hm-board', { key: 'board' }, x.l.length > 0 && h('ul', x.l.slice(0, m.w === 'h' ? 2 : 4).map((g) => guestNote(g, ctx))), x.can ? h(tapTag(ctx) + '.say', pick(ctx, '留言', see), x.l.length ? '留一句話' : '還沒有留言，寫下第一句') : !x.l.length && h('p.say.off', '僅好友可留言'));
 }
 const DAYFACE = { image: '照片', video: '影片', voice: '語音', music: '在聽', article: '長文', mood: '心情', game: '遊戲', oc: '角色', progress: '進度', poll: '投票', ask: '問答', anon: '匿名箱', joint: '共同動態' };
@@ -132,7 +133,7 @@ export const MODS = {
   oshi: { n: '推角', g: 'heart', w: 'f', one: true, draw: oshi, blank: '還沒有好友看得到的推角', to: ['看推角', (s) => go(s, 'oshi')] },
   song: { n: '正在聽', g: 'music', w: 'f', draw: song, blank: '放一首歌' }, badges: { n: '徽章', g: 'award', w: 'h', one: true, draw: badges, blank: '還沒有徽章' },
   likes: { n: '興趣', g: 'star', w: 'h', one: true, draw: likes, blank: '寫幾個喜歡的' }, notice: { n: '公告', g: 'pin', w: 'f', draw: notice, blank: '寫一則公告' }, quote: { n: '語錄', g: 'quote', w: 'f', draw: quote, bare: true, blank: '寫一句話' },
-  board: { n: '留言板', g: 'message', w: 'f', one: true, draw: board }, recent: { n: '最近動態', g: 'clock', w: 'f', one: true, draw: recent, blank: '還沒有好友看得到的動態', to: ['發動態', (s) => go(s, 'compose', {})], more: (m, c) => ['全部', () => go(c.stage, 'wall', { user: c.who.id })] },
+  board: { n: '留言板', g: 'message', w: 'f', one: true, draw: board, more: (m, c) => m.x?.n > (m.w === 'h' ? 2 : 4) && ['全部 ' + m.x.n, () => openWall(c)] }, recent: { n: '最近動態', g: 'clock', w: 'f', one: true, draw: recent, blank: '還沒有好友看得到的動態', to: ['發動態', (s) => go(s, 'compose', {})], more: (m, c) => ['全部', () => go(c.stage, 'wall', { user: c.who.id })] },
   chars: { n: 'AI 角色', g: 'sparkles', w: 'f', one: true, draw: chars, blank: '放上喜歡的角色' }, games: { n: '遊戲名片', g: 'gamepad', w: 'f', one: true, draw: games, blank: '放上在玩的遊戲' },
   count: { n: '倒數', g: 'calendar', w: 'h', draw: count, bare: true, blank: '選一個日子' }, photo: { n: '照片', g: 'image', w: 'h', draw: photo, bare: true, blank: '放一張照片' }, text: { n: '文字', g: 'align-left', w: 'f', draw: text, blank: '寫點什麼' },
   vault: { n: '收藏', g: 'gem', w: 'f', one: true, draw: vault, blank: '還沒有好友看得到的收藏', to: ['看收藏', (s) => go(s, 'vault')] }, pix: { n: '像素形象', g: 'smile', w: 'h', one: true, draw: pix, bare: true, blank: '還沒有像素形象', to: ['捏一個', (s) => go(s, 'outfit', { tab: 'pixel' })] }

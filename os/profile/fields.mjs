@@ -10,7 +10,7 @@
 //   resume [{ d:'2024'｜'2024-07', k:'in'｜'make'｜'go'｜'life', t, s }]
 //   pixel 像素人的設定（pixel.mjs 的 spec，加上 sg 手寫簽名）
 //   now、hundred、sheet：這一欄只是「要不要放」，內容（x）由伺服器在讀的時候補上
-// 圖片一律放在 img、聲音 snd、網址 url：伺服器只檢查這三個鍵。
+// 圖片一律放在 img、聲音 snd、網址 url：伺服器檢查這三個鍵。值是一整個 { } 的欄位（photo、talk、bounds…）要列在伺服器的 warmth_link__pc_fit，沒列的存不進去。
 //
 // 要加欄位：在 FIELDS 加一行就會出現在編輯頁；沒有對應的排法時，到 render.mjs 的 parts 補一支。
 
@@ -24,7 +24,7 @@ export const PURPOSES = {
 };
 export const SEE = {
   public: { t: '公開', icon: 'globe', s: '任何人可看' }, friends: { t: '好友', icon: 'users', s: '僅好友可看' }, picked: { t: '指定好友', icon: 'user-check', s: '僅選中的人' },
-  link: { t: '有連結的人', icon: 'link', s: '持連結可看' }, private: { t: '僅自己', icon: 'lock', s: '他人不可見' }
+  link: { t: '有連結的人', icon: 'link', s: '好友與持連結的人' }, private: { t: '僅自己', icon: 'lock', s: '他人不可見' }
 };
 export const CATS = [['basic', '基本資料'], ['self', '人格屬性'], ['lang', '語言'], ['like', '興趣'], ['fan', '二次元屬性'], ['make', '創作者'], ['seek', '交友偏好'], ['habit', '交流習慣'], ['bound', '互動界線'], ['show', '個人展示'], ['quote', '個人語錄'], ['rpg', '冒險者與像素'], ['link', '社交連結'], ['more', '動態與問答']];
 
@@ -111,6 +111,8 @@ const EMPTY = new Set(['', '[]', '{}', 'null']);
 export const blank = (v) => v == null || EMPTY.has(typeof v === 'string' ? v.trim() : JSON.stringify(v)) || (v && typeof v === 'object' && !Array.isArray(v) && 'tags' in v && !v.text && !v.tags.length);
 /** 卡上的名字：自己寫的 → 帳號暱稱（另一個身分不會退回帳號暱稱，不然就認出來了） */
 export const nameOn = (card) => String(val(card, 'name') || (card?.alias ? '' : card?.owner?.nickname) || (card?.alias || !card?.owner ? card?.title : '') || '').trim() || '沒有名字';
+/** 放二維碼、複製連結之前問一句：打開之後誰會看得到 */
+export const linkAsk = (card) => ({ title: '開啟連結分享', text: (card.alias ? '' : '好友與') + '持有連結或二維碼的人都能查看這張名片。', ok: '開啟' });
 export const purposeName = (card) => PURPOSES[card?.purpose]?.t || '名片';
 
 const MD = (s) => { const [m, d] = s.slice(-5).split('-'); return +m + ' 月 ' + +d + ' 日'; };
