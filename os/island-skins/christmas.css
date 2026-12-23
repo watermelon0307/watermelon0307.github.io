@@ -1,7 +1,17 @@
-/* 靈動島造型「冬日奇蹟之樹」（代號 christmas）：製作中，先用這個開場主題的深色玻璃 */
+/* 靈動島造型「冬日奇蹟之樹」：深松綠的夜，下緣垂著一串暖燈泡，左上角一顆金色的樹頂星，裡面是失焦的燈火 */
 .isk[data-skin="christmas"] {
-  --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(241,234,222, .12), transparent 55%), linear-gradient(160deg, rgb(19,36,30), rgb(14,23,20) 60%, rgb(5,7,11)); --isk-ink: rgb(252,248,240); --isk-ink-2: rgba(241,234,222, .9); --isk-dim: rgba(241,234,222, .72); --isk-line: rgba(245,232,205, .18);
-  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
-  --isk-accent: rgb(214,190,140); --isk-focus: rgb(214,190,140); --isk-btn: rgba(245,232,205, .15); --isk-hw: rgb(19,36,30);
-  --isk-shadow: inset 0 1px 0 rgba(252,248,240, .16), inset 0 0 0 1px var(--isk-line), 0 0 22px -8px rgba(214,190,140, .55), 0 12px 32px -14px rgba(5,7,11, .8); --isk-shadow-big: inset 0 1px 0 rgba(252,248,240, .2), inset 0 0 0 1px var(--isk-line), 0 0 36px -10px rgba(214,190,140, .55), 0 22px 48px -18px rgba(5,7,11, .9); --isk-shadow-b: var(--isk-shadow);
+  --isk-surface: radial-gradient(120% 120% at 50% 130%, rgba(214, 190, 140, .26), transparent 60%), linear-gradient(180deg, #1D4034, #10271F 70%, #0C1D18); --isk-ink: #FDF8EE; --isk-ink-2: #EFE6D5; --isk-dim: #CDBF9F; --isk-line: rgba(222, 194, 134, .55);
+  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #F0D494; --isk-timer: #F5DCA2; --isk-timer-soft: linear-gradient(180deg, #F3DCA6, #CFAE68); --isk-timer-track: rgba(240, 212, 148, .22); --isk-green: #9BE3B4; --isk-red: #FFB4AB; --isk-red-soft: rgba(160, 40, 48, .42);
+  --isk-btn: rgba(245, 232, 205, .14); --isk-bar: rgba(245, 232, 205, .18); --isk-bar-fg: linear-gradient(90deg, #C23B3F, #F0D494); --isk-ring-w: 2.4; --isk-hw: #12291F; --isk-focus: #F0D494;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 0 0 3px rgba(8, 20, 16, .55), 0 0 22px -8px rgba(245, 214, 140, .7), 0 12px 28px -14px rgba(5, 7, 11, .9); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow);
 }
+/* 樹上失焦的燈：幾顆柔柔的光斑，只靠邊放 */
+.isk[data-skin="christmas"] .isl::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 40% 100%, rgba(255, 214, 138, .2) 0 11px, transparent 13px), radial-gradient(circle at 47% 78%, rgba(255, 232, 186, .16) 0 5px, transparent 7px), radial-gradient(circle at 57% 14%, rgba(232, 96, 84, .22) 0 8px, transparent 10px), radial-gradient(circle at 68% 96%, rgba(255, 214, 138, .15) 0 15px, transparent 17px), radial-gradient(circle at 26% 0, rgba(255, 232, 186, .13) 0 12px, transparent 14px); }
+/* 燈串：一段 44px，剛好鋪滿整條下緣 */
+.isk[data-skin="christmas"] .ft::before { content: ""; position: absolute; left: 20px; right: 20px; bottom: -8px; height: 13px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='13'><path d='M0 2.5C7 6.5 15 6.5 22 2.5s15-4 22 0' fill='none' stroke='%23142A20' stroke-width='2.2'/><path d='M0 2.5Q11 8 22 2.5T44 2.5' fill='none' stroke='none'/><path d='M0 2.5C7 6.5 15 6.5 22 2.5 29 6.5 37 6.5 44 2.5' fill='none' stroke='%23D9BC7C' stroke-width='1'/><g><circle cx='11' cy='8.6' r='4.2' fill='%23FFD98A' opacity='.35'/><circle cx='33' cy='8.6' r='4.2' fill='%23FF7A6B' opacity='.35'/><ellipse cx='11' cy='8.8' rx='2.1' ry='2.8' fill='%23FFEFC2'/><ellipse cx='33' cy='8.8' rx='2.1' ry='2.8' fill='%23E5534F'/><path d='M9.9 5h2.2v1.5H9.9zM31.9 5h2.2v1.5h-2.2z' fill='%23D9BC7C'/></g></svg>") 0 0 / 44px 13px round; }
+/* 樹頂星 */
+.isk[data-skin="christmas"] .ft::after { content: ""; position: absolute; left: 12px; top: -7px; width: 17px; height: 17px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'><circle r='11' fill='%23FFE6A8' opacity='.22'/><path d='M0-11 2.2-3 8-6 4.5-1 11 1.5 4.3 2.7 5.5 9 0 5-5.5 9-4.3 2.7-11 1.5-4.5-1-8-6-2.2-3z' fill='%23FFE9B0' stroke='%23B8904A' stroke-width='1' stroke-linejoin='round'/></svg>") center / contain no-repeat; }
+.isk[data-skin="christmas"] .isl-txt b { font-weight: 500; letter-spacing: .04em; } .isk[data-skin="christmas"] .isl-txt small { letter-spacing: .07em; }
+.isk[data-skin="christmas"] .isl-av { background: linear-gradient(135deg, #A23A46, #5C1B2A); }
+.isk[data-skin="christmas"] .isl-pill.orange { color: #2B2210 !important; }

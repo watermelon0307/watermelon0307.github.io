@@ -1,7 +1,20 @@
-/* 靈動島造型「蒸汽夢境」（代號 vapor）：製作中，先用這個開場主題的深色玻璃 */
+/* 靈動島造型「蒸汽夢境」：薰衣草色的日落廣場。裡面是往遠處收的棋盤地板與半顆粉色的夕陽，外緣一道珠光，右上角浮著三階沒有盡頭的樓梯 */
 .isk[data-skin="vapor"] {
-  --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(243,226,240, .12), transparent 55%), linear-gradient(160deg, rgb(48,33,74), rgb(32,22,49) 60%, rgb(24,14,38)); --isk-ink: rgb(255,244,250); --isk-ink-2: rgba(243,226,240, .9); --isk-dim: rgba(243,226,240, .72); --isk-line: rgba(249,222,235, .18);
-  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
-  --isk-accent: rgb(240,184,218); --isk-focus: rgb(240,184,218); --isk-btn: rgba(249,222,235, .15); --isk-hw: rgb(48,33,74);
-  --isk-shadow: inset 0 1px 0 rgba(255,244,250, .16), inset 0 0 0 1px var(--isk-line), 0 0 22px -8px rgba(240,184,218, .55), 0 12px 32px -14px rgba(24,14,38, .8); --isk-shadow-big: inset 0 1px 0 rgba(255,244,250, .2), inset 0 0 0 1px var(--isk-line), 0 0 36px -10px rgba(240,184,218, .55), 0 22px 48px -18px rgba(24,14,38, .9); --isk-shadow-b: var(--isk-shadow);
+  --v-floor: rgba(236, 214, 246, .3); --v-sun: rgba(255, 178, 206, .5);
+  --isk-surface: radial-gradient(circle at 50% calc(100% - 7px), var(--v-sun) 0 14px, rgba(255, 178, 206, .18) 15px, transparent 36px), linear-gradient(180deg, #3A2759, #5A3D80 72%, #6D4A8E); --isk-surface-big: radial-gradient(circle at 50% calc(100% - 17px), rgba(255, 178, 206, .2) 0 27px, rgba(255, 178, 206, .08) 28px, transparent 90px), linear-gradient(180deg, #332150, #472F6B 66%, #4F3570);
+  --isk-ink: #FFF6FC; --isk-ink-2: #F3E3F1; --isk-dim: #DCC8E4; --isk-line: rgba(249, 214, 238, .42);
+  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #FFC4E2; --isk-timer: #FFD3E9; --isk-timer-soft: linear-gradient(100deg, #FFC9E2, #D9C2FA); --isk-timer-track: rgba(255, 211, 233, .24); --isk-green: #A5EDC6; --isk-red: #FFB9BE; --isk-red-soft: rgba(30, 14, 50, .42);
+  --isk-btn: rgba(30, 14, 50, .42); --isk-bar: rgba(30, 14, 50, .5); --isk-bar-fg: linear-gradient(90deg, #C9B2F5, #FFB9DA); --isk-ring-w: 2.4; --isk-hw: #2C1B47; --isk-focus: #FFC4E2;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 1.5px 0 rgba(255, 240, 250, .35), 0 0 20px -7px rgba(240, 184, 218, .75), 0 12px 28px -14px rgba(24, 14, 38, .9); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow);
 }
+/* 棋盤地板：用透視往遠處收，貼著下緣 */
+.isk[data-skin="vapor"] .isl::before { content: ""; position: absolute; left: -30%; right: -30%; bottom: -5px; height: 46px; transform: perspective(44px) rotateX(58deg); transform-origin: 50% 100%; background: repeating-conic-gradient(var(--v-floor) 0 25%, transparent 0 50%) 50% 100% / 32px 32px; -webkit-mask: linear-gradient(transparent, #000 80%); mask: linear-gradient(transparent, #000 80%); }
+.isk[data-skin="vapor"] .isl.big::before { height: 78px; transform: perspective(70px) rotateX(56deg); background-size: 54px 54px; opacity: .5; }
+/* 樓梯 */
+.isk[data-skin="vapor"] .ft::after { content: ""; position: absolute; right: 42px; top: -7px; width: 30px; height: 15px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 15'><g stroke='%23F9DEEB' stroke-width='.8' stroke-linejoin='round'><path d='M1 10.5 4 9h9l-3 1.500v3H1z' fill='%23A88BD6'/><path d='M10 6.5 13 5h9l-3 1.500v3h-9z' fill='%23C3A5E6'/><path d='M19 2.5 22 1h7l-3 1.500v3h-7z' fill='%23E9BFE2'/></g></svg>") center / contain no-repeat; }
+.isk[data-skin="vapor"][data-hw][data-state="compact"] .ft::after { right: 10px; }
+.isk[data-skin="vapor"] .isl-b { background: linear-gradient(160deg, #6D4A8E, #3A2759); }
+.isk[data-skin="vapor"] .isl-txt b { font-weight: 500; letter-spacing: .05em; } .isk[data-skin="vapor"] .isl-txt small { letter-spacing: .07em; }
+.isk[data-skin="vapor"] .isl-av { background: linear-gradient(135deg, #C480BE, #6A4AA0); }
+.isk[data-skin="vapor"] .isl-pill.orange { color: #3B1F57 !important; }

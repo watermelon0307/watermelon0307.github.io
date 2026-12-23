@@ -1,7 +1,19 @@
-/* 靈動島造型「薔薇夜宴」（代號 gothic）：製作中，先用這個開場主題的深色玻璃 */
+/* 靈動島造型「薔薇夜宴」：請柬上的名牌。四角內凹、外銀內紅的雙線框；左下一枝帶刺的薔薇，頂端尖飾 */
 .isk[data-skin="gothic"] {
-  --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(231,223,218, .12), transparent 55%), linear-gradient(160deg, rgb(26,10,18), rgb(16,7,12) 60%, rgb(6,4,7)); --isk-ink: rgb(246,240,236); --isk-ink-2: rgba(231,223,218, .9); --isk-dim: rgba(231,223,218, .72); --isk-line: rgba(231,223,218, .18);
-  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", sans-serif;
-  --isk-accent: rgb(180,76,99); --isk-focus: rgb(180,76,99); --isk-btn: rgba(231,223,218, .15); --isk-hw: rgb(26,10,18);
-  --isk-shadow: inset 0 1px 0 rgba(246,240,236, .16), inset 0 0 0 1px var(--isk-line), 0 0 22px -8px rgba(180,76,99, .55), 0 12px 32px -14px rgba(6,4,7, .8); --isk-shadow-big: inset 0 1px 0 rgba(246,240,236, .2), inset 0 0 0 1px var(--isk-line), 0 0 36px -10px rgba(180,76,99, .55), 0 22px 48px -18px rgba(6,4,7, .9); --isk-shadow-b: var(--isk-shadow);
+  --isk-surface: radial-gradient(90% 130% at 20% 120%, rgba(150, 26, 56, .55), transparent 62%), linear-gradient(180deg, #2B121C, #170910 70%, #100609); --isk-ink: #F8F1EC; --isk-ink-2: #EADFDA; --isk-dim: #C6B7B8;
+  --isk-font: "WarmthSans", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #EE9FB0; --isk-timer: #E9DFE0; --isk-timer-soft: #7E1D36; --isk-timer-track: rgba(233, 223, 224, .2); --isk-green: #9FDDB6; --isk-red: #FFAEB4; --isk-red-soft: rgba(233, 223, 224, .1);
+  --isk-btn: rgba(233, 223, 224, .12); --isk-pill-r: 3px; --isk-bar: rgba(233, 223, 224, .18); --isk-bar-fg: #C8546E; --isk-bar-r: 0; --isk-r: 0; --isk-b-r: 0; --isk-av-r: 50%; --isk-ring-w: 2; --isk-ring-cap: butt; --isk-hw: #240D16; --isk-focus: #E9DFE0;
+  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: none;
+  --g-cut: radial-gradient(circle at 0 0, transparent 8px, #000 8.5px) 0 0 / 51% 51% no-repeat, radial-gradient(circle at 0 100%, transparent 8px, #000 8.5px) 0 100% / 51% 51% no-repeat, radial-gradient(circle at 100% 0, transparent 8px, #000 8.5px) 100% 0 / 51% 51% no-repeat, radial-gradient(circle at 100% 100%, transparent 8px, #000 8.5px) 100% 100% / 51% 51% no-repeat;
 }
+.isk[data-skin="gothic"] :is(.isl, .isl-b) { -webkit-mask: var(--g-cut); mask: var(--g-cut); }
+.isk[data-skin="gothic"] :is(.isl, .isl-b)::before { content: ""; position: absolute; inset: 0; border: 13px solid transparent; border-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='30' height='30' fill='none'><path d='M8.7.6h12.6a8.2 8.2 0 0 0 8.1 8.1v12.6a8.2 8.2 0 0 0-8.1 8.1H8.7a8.2 8.2 0 0 0-8.1-8.1V8.7A8.2 8.2 0 0 0 8.7.6z' stroke='%23C9C2C8' stroke-width='1.2'/><path d='M11.5 3.2h7a11 11 0 0 0 8.3 8.3v7a11 11 0 0 0-8.3 8.3h-7a11 11 0 0 0-8.3-8.3v-7a11 11 0 0 0 8.3-8.3z' stroke='%23B34A63' stroke-width='.7' stroke-opacity='.8'/></svg>") 13 / 13px stretch; }
+.isk[data-skin="gothic"] .bk { filter: drop-shadow(0 0 6px rgba(150, 26, 56, .5)) drop-shadow(0 6px 7px rgba(6, 4, 7, .45)); }
+.isk[data-skin="gothic"] .bk::before { content: ""; position: absolute; inset: 0; background: #170910; -webkit-mask: var(--g-cut); mask: var(--g-cut); }
+.isk[data-skin="gothic"] .ft::before { content: ""; position: absolute; left: 28px; bottom: -8px; width: 72px; height: 18px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 72 18'><path d='M12 11c14 2 24-3 36-1 9 1.5 14 1 22-3' fill='none' stroke='%236C7A66' stroke-width='1.5' stroke-linecap='round'/><path d='M30 9.5l1-4 2.5 3.5zM44 10l3 3.5.5-3.5zM57 11l.5-4 2.5 4z' fill='%238C987F'/><path d='M20 11c3-5 8-5 11-4-2 4-6 6-11 4zM62 9.5c1-4 5-6 9-6-.5 4-4 7-9 6z' fill='%23495A45' stroke='%2393A088' stroke-width='.6'/><circle cx='10.5' cy='9' r='8' fill='%23701429'/><path d='M3 9C3 2 12-.5 16.5 4 11 2.5 7 5 6.5 10z' fill='%23B03454'/><path d='M18.5 8C20 14 13 18.5 7 15.5c5 0 8-2.5 8.5-7z' fill='%23982542'/><path d='M7 10C6 5.5 13 3.5 15 7.5c1 4-3 6.5-6 5.5z' fill='%23C84765'/><path d='M8.5 9.5c0-3 4.5-3.5 5-.5 0 2.5-3.5 2.5-3.2.4' fill='none' stroke='%235E0F24' stroke-width='1.1'/></svg>") center / contain no-repeat; }
+.isk[data-skin="gothic"][data-hw][data-state="compact"] .ft::before { left: 14px; }
+.isk[data-skin="gothic"] .ft::after { content: ""; position: absolute; left: 50%; top: -6px; width: 26px; height: 7px; translate: -50% 0; background: #C9C2C8; clip-path: polygon(50% 0, 58% 55%, 100% 100%, 0 100%, 42% 55%); }
+.isk[data-skin="gothic"] .isl-txt b, .isk[data-skin="gothic"] .isl-big { font-family: Palatino, "Songti TC", "Songti SC", serif; font-weight: 500; }
+.isk[data-skin="gothic"] .isl-av { background: linear-gradient(135deg, #8E2440, #35101E); box-shadow: 0 0 0 1px #C9C2C8; }
+.isk[data-skin="gothic"] .isl-pill { box-shadow: inset 0 0 0 1px rgba(201, 194, 200, .5); } .isk[data-skin="gothic"] .isl-pill.orange { color: #FFF1F0 !important; }

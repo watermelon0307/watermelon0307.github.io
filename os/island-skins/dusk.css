@@ -1,2 +1,21 @@
-/* 靈動島造型「晚霞」（代號 dusk）：製作中，先用經典黑加這一款的強調色 */
-.isk[data-skin="dusk"] { --isk-accent: #C79BFF; --isk-focus: #C79BFF; }
+/* 靈動島造型「晚霞」：天色一層一層換的那十分鐘。外面浮著一圈橘、粉、紫、藍的漸層光環，和膠囊隔著一道縫；下緣有太陽剛沉下去的餘光 */
+.isk[data-skin="dusk"] {
+  --isk-surface: radial-gradient(58% 90% at 50% 118%, #FFC9A3, rgba(255, 190, 214, .7) 46%, rgba(255, 255, 255, 0) 78%), #FFF; --isk-ink: #17131F; --isk-ink-2: #2B2536; --isk-dim: #594F6B; --isk-line: rgba(110, 70, 150, .16);
+  --isk-accent: #C02573; --isk-timer: #6236C4; --isk-timer-soft: linear-gradient(100deg, #A8358F, #6A44D6 55%, #2C62C9); --isk-timer-track: rgba(98, 54, 196, .16); --isk-green: #17693A; --isk-red: #BA1F3C; --isk-red-soft: #FFE7EA;
+  --isk-btn: rgba(98, 74, 140, .11); --isk-bar: rgba(98, 74, 140, .17); --isk-bar-fg: linear-gradient(90deg, #6E6BF5, #A45DF0 45%, #F0508A); --isk-ring-w: 2.4; --isk-focus: #6236C4; --isk-hw: #2B1238;
+  --isk-shadow: inset 0 0 0 .5px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: 0 8px 18px -10px rgba(100, 60, 160, .8);
+  --d-halo: linear-gradient(100deg, #FF9F4A, #F9566F 24%, #E0489E 42%, #A45DF0 63%, #5B74F6 83%, #3D9CF4); --d-drop: rgba(110, 60, 160, .55);
+}
+html.wk-night .isk[data-skin="dusk"], .isk[data-skin="dusk"][data-hw][data-state="compact"] {
+  --isk-surface: radial-gradient(60% 88% at 50% 120%, rgba(226, 78, 92, .75), rgba(134, 52, 160, .42) 50%, transparent 80%), #100C18; --isk-ink: #FAF5FF; --isk-ink-2: #EBE2F3; --isk-dim: #C9BCD8; --isk-line: rgba(220, 180, 255, .18);
+  --isk-accent: #FF9EC4; --isk-timer: #D3BBFF; --isk-timer-track: rgba(211, 187, 255, .22); --isk-green: #8FE3AF; --isk-red: #FFB0B8; --isk-red-soft: rgba(255, 120, 140, .19);
+  --isk-btn: rgba(226, 205, 255, .16); --isk-bar: rgba(226, 205, 255, .2); --isk-focus: #D3BBFF; --d-drop: rgba(20, 0, 30, .9);
+}
+.isk[data-skin="dusk"] .bk { box-shadow: 0 12px 26px -8px var(--d-drop); }
+/* 光環：只留外圈 2px；和膠囊之間那道縫看得到後面的頁面 */
+.isk[data-skin="dusk"] :is(.bk, .isl-b)::before { content: ""; position: absolute; inset: -4px; padding: 2.2px; border-radius: calc(var(--isk-r, var(--isl-r, 18px)) + 4px); background: var(--d-halo); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.isk[data-skin="dusk"] .isl-b::before { inset: 0; padding: 2px; border-radius: inherit; }
+/* 頭像也套同一圈 */
+.isk[data-skin="dusk"] .isl.big .isl-av { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #D94F9A; } html.wk-night .isk[data-skin="dusk"] .isl.big .isl-av { box-shadow: 0 0 0 2px #100C18, 0 0 0 4px #E05CA8; }
+.isk[data-skin="dusk"] .isl-pill.orange { color: #fff !important; }
+.isk[data-skin="dusk"] .isl-big { font-weight: 250; letter-spacing: -.01em; }
