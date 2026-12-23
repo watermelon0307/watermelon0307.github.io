@@ -226,6 +226,7 @@ html[data-chat-style="custard"] .cr-room .xw-card { border: 0 !important; border
 html[data-chat-style="custard"] .cr-room .xw-card :is(b, small, .xw-more) { font-weight: 400; }
 html[data-chat-style="custard"] .cr-room .xw-ic { background: var(--u-dot); color: var(--u-ib); }
 html[data-chat-style="custard"] .cr-room .xw-cite { border-radius: 2px 14px 14px 14px; background: var(--u-dot) !important; box-shadow: none; }
+html[data-chat-style="custard"] .cr-room :is(.hint, .xt-raw) { color: var(--c-ink-2) !important; }
 html[data-chat-style="custard"] .cr-room .cr-lb { background: var(--u-butter) !important; box-shadow: none !important; }
 /* 第三塊：淡粉的輸入區 */
 html[data-chat-style="custard"] .cr-room .cr-foot { background: var(--cr-bar); box-shadow: none; }
@@ -244,10 +245,11 @@ html[data-chat-style="custard"] .cr-room :is(.emop, .stkp) { background: var(--c
 
 /* ===== 換了桌布：掛在空白處的小字各自墊一張奶油色的紙 ===== */
 html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) :is(.cr-meta, .cr-hd, .cr-div, .xp-vtt, .xz-os, .xc-card) { background: var(--c-solid) !important; }
+html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) :is(.cr-meta, .cr-div, .xp-vtt, .xz-os) { color: var(--c-ink-2) !important; }
 html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .cr-meta { padding: 1px 8px !important; border-radius: 9px; }
 html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .cr-hd { padding: 2px 9px !important; border-radius: 10px; }
 html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .cr-div { width: max-content; align-self: center; padding: 4px 11px !important; border-radius: 15px; }
-html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .xc-card { box-sizing: border-box; padding: 12px 12px 10px; border-radius: 3px 24px 24px 24px; }
+html[data-chat-style="custard"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .xc-card { box-sizing: border-box; color: var(--c-ink) !important; padding: 12px 12px 10px; border-radius: 3px 24px 24px 24px; }
 
 /* ===== 「更多」與話題面板：同一組顏色、手寫字 ===== */
 html[data-chat-style="custard"] :is(.cr-sheet, .tp-ov, .tp-bar) { font-family: var(--c-sans); font-synthesis: none; }

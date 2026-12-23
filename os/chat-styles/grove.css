@@ -71,3 +71,5 @@ html[data-chat-style="grove"] .cr-room .cr-div span { max-width: none; padding: 
 [data-cs-pv="grove"] .pr .bt { border-radius: 6px 6px 6px 1px; }
 [data-cs-pv="grove"] .pr .bm::before, [data-cs-pv="grove"] .pr .bt.s::before { -webkit-mask: none; mask: none; width: 14px; height: 5px; bottom: -3px; border-radius: 50%; background: none; box-shadow: 0 0 0 .8px rgb(var(--s-rip) / .7); }
 [data-cs-pv="grove"] .pr .bm::before { right: -6px; } [data-cs-pv="grove"] .pr .bt.s::before { left: -6px; }
+/* 使用者換了淺色桌布：夜裡的小牌子改用不透的底，數字才讀得清楚 */
+html.wk-night[data-chat-style="grove"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-cap: linear-gradient(180deg, #56786D, #2F4841 56%, #3C5A52); }

@@ -164,7 +164,7 @@ html[data-chat-kit="scene"] .cr-room .xs-sub::before { content: none; }
 html[data-chat-kit="scene"] .cr-room .xp-vtx > .xs-sub { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; }
 
 /* 名字、時間、日期：直接浮在照片上，字後面墊一小塊邊緣乾淨的霧面標籤（不用暈開的光，才不會變成一團髒影）；使用者換了桌布（不知道多花）才加濃 */
-html[data-chat-kit="scene"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-fog: .88; --s-lab: var(--s-ink); --s-dim: rgb(var(--s-v) / .9); }
+html[data-chat-kit="scene"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-chip: .88; --s-fog: .88; --s-lab: var(--s-ink); --s-dim: rgb(var(--s-v) / .9); }
 html[data-chat-kit="scene"] .cr-room .cr-their.g-first .cr-hd { display: block; max-width: 240px; margin: 0 -600px 1px 8px; font: 400 12.5px/17px var(--c-sans); letter-spacing: .04em; }
 html[data-chat-kit="scene"] .cr-room .cr-hd .cr-name { font-weight: 400; }
 html[data-chat-kit="scene"] .cr-room .cr-hd .cr-ht { display: none; }
@@ -175,9 +175,9 @@ html[data-chat-kit="scene"] .cr-room .cr-mine .cr-meta { margin-right: 28px; }
 html[data-chat-kit="scene"] .cr-room .cr-div { margin: 22px auto 6px !important; padding: 0 !important; background: none !important; text-align: center; }
 html[data-chat-kit="scene"] .cr-room .cr-div span { display: block; max-width: 8.4em; font: 400 12px/18px var(--c-sans); letter-spacing: .06em; word-break: keep-all; }
 /* 逐則播放的小膠囊：移到泡泡右邊，泡泡才能一則貼著一則（負的右邊距＝同一欄其他小字不把欄位撐寬，膠囊才會貼著泡泡） */
-html[data-chat-kit="scene"] .cr-room .cr-col > .yvp { position: relative; left: calc(100% + 6px); top: 8px; height: 26px; margin: 0 -600px -30px 0; border-radius: 13px; background: rgb(var(--s-v) / .5); box-shadow: none; color: var(--s-lab) !important; font: 500 11px/1 var(--c-sans); }
+html[data-chat-kit="scene"] .cr-room .cr-col > .yvp { position: relative; left: calc(100% + 6px); top: 8px; height: 26px; margin: 0 -600px -30px 0; border-radius: 13px; background: rgb(var(--s-v) / var(--s-chip, .5)); box-shadow: none; color: var(--s-lab) !important; font: 500 11px/1 var(--c-sans); }
 html[data-chat-kit="scene"] .cr-room .cr-col > .yvp ~ :not(.xp-bub) { margin-right: -600px; }
-html[data-chat-kit="scene"] .cr-room .xp-vtt { background: rgb(var(--s-v) / .5); box-shadow: none; color: var(--s-lab) !important; font-weight: 500; }
+html[data-chat-kit="scene"] .cr-room .xp-vtt { background: rgb(var(--s-v) / var(--s-chip, .5)); box-shadow: none; color: var(--s-lab) !important; font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room .cr-sys { border-radius: 16px !important; background: var(--s-cap) !important; box-shadow: var(--s-edge) !important; color: var(--s-cap-ink) !important; }
 html[data-chat-kit="scene"] .cr-room .xp-meta { background: var(--s-cap); color: var(--s-cap-ink2); }
 /* 引用、心裡的話 */
@@ -197,6 +197,7 @@ html[data-chat-kit="scene"] .cr-room .xt-mem { border-radius: 12px; background: 
 html[data-chat-kit="scene"] .cr-room .xc-hd b { color: var(--s-ink) !important; font-weight: 600; letter-spacing: .03em; }
 html[data-chat-kit="scene"] .cr-room .xc-tag { background: var(--s-cap) !important; box-shadow: var(--s-edge) !important; color: var(--s-cap-ink); font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room :is(.xc-opt, .xw-card) { border: 0 !important; border-radius: 22px; background: var(--s-their) !important; color: var(--s-their-ink) !important; box-shadow: var(--cr-their-sh) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+html[data-chat-kit="scene"] .cr-room .hint { color: var(--c-ink-2) !important; }
 html[data-chat-kit="scene"] .cr-room .xc-opt span { font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room .xc-opt i { background: rgba(0,0,0,.08); font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room .xc-opt.on { background: var(--s-mine) !important; color: var(--s-mine-ink) !important; box-shadow: 0 12px 24px -14px rgb(var(--s-sh) / .8) !important; }

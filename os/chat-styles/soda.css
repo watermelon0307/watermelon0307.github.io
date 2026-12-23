@@ -277,8 +277,9 @@ html[data-chat-style="soda"] .cr-room :is(.emop,.stkp){margin:8px 0 0!important;
 
 /* 換了桌布：小字墊實色的糖 */
 html[data-chat-style="soda"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]){--cr-chip:var(--c-sheet);--c-surface:var(--c-sheet)}
-html[data-chat-style="soda"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) :is(.cr-meta,.cr-hd,.xp-vtt,.xz-os,.xc-card){padding:2px 9px!important;border-radius:12px;background:var(--c-sheet)!important}
-html[data-chat-style="soda"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) .xc-card{padding:12px!important;border-radius:24px}
+html[data-chat-style="soda"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) :is(.cr-meta,.cr-hd,.xp-vtt,.xz-os,.xc-card){padding:2px 9px!important;border-radius:12px;background:var(--c-sheet)!important;color:var(--c-ink-2)!important}
+html[data-chat-style="soda"] .cr-room :is(.hint,.xt-raw){color:var(--c-ink-2)!important}
+html[data-chat-style="soda"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) .xc-card{padding:12px!important;color:var(--c-ink)!important;border-radius:24px}
 /* 「更多」與話題面板 */
 html[data-chat-style="soda"] .cr-sheet .cr-tool-ic[style]{border-radius:50%!important;background:var(--s-bead)!important;box-shadow:var(--s-bead-sh)!important;color:#FFF!important}
 html[data-chat-style="soda"] .cr-sheet .cr-tool:nth-child(3n+2) .cr-tool-ic[style]{background:var(--s-rose)!important;box-shadow:var(--s-rs)!important}

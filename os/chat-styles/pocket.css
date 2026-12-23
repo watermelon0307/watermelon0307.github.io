@@ -289,6 +289,7 @@ html[data-chat-style="pocket"] .cr-room .xt-ic b{background:var(--k-ln)}
 html[data-chat-style="pocket"] .cr-room .xt-note{font-style:normal;color:var(--c-ink)}
 html[data-chat-style="pocket"] .cr-room .xt-mem{background:var(--c-fill)!important;box-shadow:inset 3px 0 0 var(--k-gln)}
 html[data-chat-style="pocket"] .cr-room :is(.xc-card,.xw-card){padding:5px 6px!important;border:8px solid transparent!important;border-image:var(--k-fg) 12 fill/12px/0!important;background:none!important;box-shadow:none!important;color:var(--c-ink)!important}
+html[data-chat-style="pocket"] .cr-room :is(.hint,.xt-raw,.xt-mems > b){color:var(--c-ink-2)!important}
 html[data-chat-style="pocket"] .cr-room .xc-tag{padding:3px 7px;background:var(--k-tag)!important;color:var(--c-acc-ink)!important;box-shadow:inset 0 0 0 1px var(--k-tl)!important;font-size:11px}
 html[data-chat-style="pocket"] .cr-room .xc-opts{flex-direction:column;gap:6px;margin:0;padding:1px;overflow:visible}
 html[data-chat-style="pocket"] .cr-room .xc-opt{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:42px;padding:6px 10px;border:0!important;color:var(--c-ink)!important}

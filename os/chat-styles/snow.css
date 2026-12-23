@@ -72,3 +72,5 @@ html[data-chat-style="snow"] .cr-room.cr-room.cr-room .cr-div span { max-width: 
 [data-cs-pv="snow"] .pr :is(.bt, .bm) { border-radius: 5px; box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
 [data-cs-pv="snow"] .pr .bm::before, [data-cs-pv="snow"] .pr .bt.s::before { bottom: -2px; width: 4px; height: 4px; border-radius: 50%; -webkit-mask: none; mask: none; }
 [data-cs-pv="snow"] .pr :is(.bt, .bm)::after { content: ""; position: absolute; top: -3px; right: 3px; width: 17px; height: 5px; background: var(--s-drift) center / 100% 100% no-repeat; }
+/* 使用者換了淺色桌布：夜裡的小牌子改用不透的底，數字和日期才讀得清楚 */
+html.wk-night[data-chat-style="snow"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-cap: linear-gradient(180deg, #56729F, #3B5180); }
