@@ -71,20 +71,104 @@
     container.scrollTop=0;
   }
 
+  // Both columns always refer to the same role and file. Changing either
+  // date (including a swap) fetches and revalidates a fresh pair.
+  function comparison(container,r,reload,settings){
+    const {base,other,dates}=r;
+    const title=el('h3',r.label,'sd-role');
+    title.append(el('small',tr('localDay')));
+    const group=el('div',undefined,'sd-days');
+    function calendar(side,chosen,opposite){
+      const block=el('div',undefined,'sd-day');
+      const label=el('label',tr(side+'Day'));
+      if(dates.length>2){
+        const picker=el('select');
+        picker.dataset.section=side;
+        for(const date of dates){
+          const option=el('option',date);
+          option.value=date;
+          option.selected=date===chosen.day;
+          option.disabled=date===opposite.day;
+          picker.append(option);
+        }
+        picker.onchange=()=>{
+          if(!picker.isConnected||!dates.includes(picker.value)||picker.value===opposite.day)return;
+          const first=side==='base';
+          reload(first?picker.value:base.day,first?other.day:picker.value,side);
+        };
+        label.append(picker);
+      }else label.append(el('time',chosen.day));
+      block.append(label,el('strong',duration(chosen.minutes)));
+      if(Number.isInteger(chosen.average)&&chosen.samples)
+        block.append(el('small',tr('mean',chosen.samples,chosen.average)));
+      group.append(block);
+    }
+    calendar('base',base,other);
+    calendar('other',other,base);
+    const swap=el('button',tr('swapDays'));
+    swap.type='button';
+    swap.dataset.section='swap';
+    swap.onclick=()=>{if(swap.isConnected)reload(other.day,base.day,'swap');};
+    const options=el('div',undefined,'sd-options');
+    const label=el('label'),filter=el('input');
+    filter.type='checkbox';
+    filter.checked=settings.only;
+    filter.dataset.section='changes';
+    label.append(filter,el('span',tr('different')));
+    options.append(swap,label);
+    const help=el('p',tr('pairNote'),'sd-explain');
+    if(base.minutes!==other.minutes)help.prepend(el('strong',tr('unequal')+' '));
+    const table=el('table',undefined,'sd-compare');
+    table.setAttribute('aria-label',tr('compare'));
+    const head=table.createTHead().insertRow();
+    for(const text of [tr('pairMinutes'),base.day.slice(5),other.day.slice(5),tr('pairDelta')]){
+      const th=el('th',text);
+      th.scope='col';
+      head.append(th);
+    }
+    const body=table.createTBody();
+    function entry(tbody,text,a,b,delta){
+      const row=tbody.insertRow(),th=el('th',text);
+      th.scope='row';
+      row.append(th,el('td',a),el('td',b),el('td',delta>0?'+'+delta:String(delta).replace('-','−')));
+      return row;
+    }
+    const same=[];
+    for(const {action:key,base:a,other:b,delta} of r.changes){
+      const row=entry(body,action(key),a,b,delta);
+      row.dataset.item=key;
+      if(!delta)same.push(row);
+    }
+    entry(table.createTFoot(),tr('pairTotal'),base.minutes,other.minutes,other.minutes-base.minutes);
+    const empty=el('p',tr('noChange'),'sd-explain');
+    empty.setAttribute('role','status');
+    function apply(){
+      settings.only=filter.checked;
+      for(const row of same)row.hidden=filter.checked;
+      empty.hidden=!(filter.checked&&same.length===r.changes.length);
+    }
+    filter.onchange=apply;
+    apply();
+    container.replaceChildren(title,group,options,help,table,empty);
+    container.scrollTop=0;
+    if(settings.focus)container.querySelector('[data-section="'+settings.focus+'"]')?.focus({preventScroll:true});
+  }
+
   let showing=false;
-  function open(source,valid){
+  function open(source,valid,pair=false){
     if(showing||!W?.live||!valid()||document.hidden)return;
     const owner=W.draftOwner();
     if(!owner)return;
     showing=true;
-    const dialog=W.ui.dialog(tr('heading'),'soul-review');
+    const heading=tr(pair?'compare':'heading'),settings={only:false,focus:''};
+    const dialog=W.ui.dialog(heading,'soul-review');
     dialog.dataset.noPress='';
     const head=el('header'),closeButton=el('button',tr('done'));
     closeButton.type='button';
     closeButton.dataset.section='close';
     closeButton.onclick=close;
-    head.append(el('h2',tr('heading')),closeButton);
-    const box=el('div',undefined,'sd-body'),status=el('p',tr('reviewing'),'sd-message');
+    head.append(el('h2',heading),closeButton);
+    const box=el('div',undefined,'sd-body'),status=el('p',tr(pair?'pairReading':'reviewing'),'sd-message');
     status.setAttribute('role','status');
     box.tabIndex=0;
     box.setAttribute('aria-busy','true');
@@ -129,6 +213,17 @@
       box.append(msg);
       closeButton.focus({preventScroll:true});
     }
+    function reload(day,compare,focus){
+      if(!current())return close();
+      if(!pair||failed||day===compare)return;
+      abort();
+      stamp='';
+      source={...source,day,compare};
+      settings.focus=focus;
+      box.setAttribute('aria-busy','true');
+      box.replaceChildren(status);
+      read();
+    }
     async function read(check=false){
       if(!current())return close();
       if(failed||pending)return;
@@ -140,7 +235,12 @@
         if(job!==pending)return;
         if(!current())return close();
         if(!check){
-          if(!result || !result.stamp || !result.totals?.length || !Array.isArray(result.blocks))return unavailable();
+          if(!result?.stamp)return unavailable();
+          if(pair){
+            if(!result.changes?.length||result.base?.day!==source.day||result.other?.day!==source.compare||
+               !Array.isArray(result.dates)||!result.dates.includes(source.day)||!result.dates.includes(source.compare))
+              return unavailable();
+          }else if(!result.totals?.length||!Array.isArray(result.blocks))return unavailable();
           stamp=result.stamp;
         }
         // A delayed read must still match the current file, role, permission
@@ -150,7 +250,8 @@
         if(!current())return close();
         if(!verified?.current)return unavailable();
         if(!check){
-          render(box,result);
+          if(pair)comparison(box,result,reload,settings);
+          else render(box,result);
           box.setAttribute('aria-busy','false');
         }
         watch=setTimeout(()=>read(true),10000);
@@ -189,5 +290,5 @@
       read();
     }catch{close();}
   }
-  window.WarmthSoulDay=Object.freeze({open});
+  window.WarmthSoulDay=Object.freeze({open,compare:(source,valid)=>open(source,valid,true)});
 })();

@@ -84,6 +84,23 @@ function fixture() {
   return Object.assign(x, { profile, bot, source, ask, load, change, ready, save, restore })
 }
 
+test('Review, correction and undo preserve a group bio without returning it to the correction form', async () => {
+  const x = fixture()
+  x.seat.profile.brief = '本群人設只留在本機'
+  const before = structuredClone(x.seat)
+  const opened = await x.load()
+  const changed = await x.change(opened.ticket)
+  const receipt = await x.save(opened.ticket, changed.proof)
+  assert.equal(x.seat.profile.brief, before.profile.brief)
+  await x.restore(receipt)
+  assert.deepEqual(x.seat, before)
+  assert.doesNotMatch(JSON.stringify({ opened, changed, receipt, rpc: x.queries }), /本群人設/)
+  for (const brief of ['', '\u2067', '語'.repeat(241)]) {
+    x.seat.profile.brief = brief
+    await assert.rejects(x.load(), /profile_invalid/)
+  }
+})
+
 test('bind only the selected tie and style to this device, never upload drafts, preserve other fields', async () => {
   const x = fixture()
   const { ticket, suggested, peers } = await x.load()

@@ -190,12 +190,13 @@ const css=`
   --paper:#1d2b34;--border:rgba(180,209,211,.27);--warn:#ffb099;color-scheme:dark}
 }`;
 
-export function openChoice({lang,back,retry,apply,notes=false,messages=false,memories=false,library=false,earlier=false,syncOn=true,visit}) {
+export function openChoice({lang,back,retry,apply,notes=false,messages=false,memories=false,library=false,earlier=false,syncOn=true,visit,boardView}) {
   const locale=['zh-Hant','zh-Hans','ja','ko','en'].indexOf(lang);
   const archive=earlier&&!notes,searchable=notes||archive;
   const labels=notes?{...words,...noteWords,...(earlier?earlierWords:{})}:archive?{...words,...earlierItems,...(library?earlierLibrary:memories?earlierMemories:messages?earlierMessages:{})}:words;
   if(earlier&&!syncOn)labels.next=earlierWords.whenOff;
-  const t=k=>labels[k][locale]||labels[k][0];
+  const options=boardView?{...labels,...boardView.words}:labels;
+  const t=k=>options[k][locale]||options[k][0];
   const date=d=>new Date(d).toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'});
   const format=new TextEncoder();
   const dialog=document.createElement('dialog');
@@ -204,7 +205,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
   dialog.setAttribute('data-no-hans','');
   dialog.lang=lang;
   const style=document.createElement('style');
-  style.textContent=css;
+  style.textContent=css+(boardView?.css||'');
   const content=document.createElement('div');
   dialog.append(style,content);
   const selected=new Set();
@@ -266,6 +267,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
     if(dialog.open)content.querySelector('h2').focus({preventScroll:true});
   }
   const exit=()=>h`<button type="button" data-do="back">${t('back')}</button>`;
+  const board=boardView?.create({content,frame,t,exit,apply,lang,syncOn});
   const legend=r=>h`<small>${t(r.kind)}${r.conflict?' · '+t('diff'):''}</small>`;
   function pane(r,kind) {
     return h`<div class="pane"><strong>${t(kind)}</strong>
@@ -355,6 +357,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
     for(const box of content.querySelectorAll('article input[type=checkbox]'))box.checked=selected.has(entries[Number(box.value)].stamp);
   }
   function clear() {
+    board?.reset();
     model=null;
     selected.clear();
     entries=[];
@@ -376,6 +379,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
   });
   content.addEventListener('change',e=>{
     if(writing||confirm||!model)return;
+    if(board)return board.change(e.target);
     if(e.target.matches('select[data-folder]')&&tree){
       folder=e.target.value;
       filter='all';page=0;
@@ -398,6 +402,7 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
     if(act==='visit'&&notes&&visit)return visit();
     if(act==='retry')return retry();
     if(!model)return;
+    if(board)return board.action(act);
     if((act==='tree'||act==='flat')&&model.tree&&!confirm){
       if(tree===(act==='tree'))return;
       selected.clear();folder='';page=0;filter='all';
@@ -441,21 +446,23 @@ export function openChoice({lang,back,retry,apply,notes=false,messages=false,mem
   document.body.append(dialog);
   try{dialog.showModal();}catch(err){dialog.remove();throw err;}
   return {
-    show(data) {clear();model=data;writing=false;showList();},
+    show(data) {clear();model=data;writing=false;if(board)return board.show(data.entries);showList();},
     busy(write) {
       writing=write;
       clear();
       frame('title',h`<p role="status">${t(write?'writing':'loading')}</p><div class="loading"></div>`,write?'':exit());
     },
-    done({files,tasks,folders:created,notes:count}) {
+    done(result) {
       clear();writing=false;
+      if(board)return board.done(result);
+      const {files,tasks,folders:created,notes:count}=result;
       frame('done',h`<p class="count" role="status">${created&&h`${t('directory')} ${created} · `}${notes?h`${t('note')} ${count}`:messages||memories||library?h`${t('text')} ${files}`:h`${t('text')} ${files} · ${t('task')} ${tasks}`}</p>
         <p>${t('next')}</p>`,h`<div class="row"><button class="${notes&&visit?'':'action'}" data-do="back">${t('dismiss')}</button>
           ${notes&&visit&&h`<button class="action" data-do="visit">${t('visit')}</button>`}</div>`);
     },
     fail(code) {
       clear();writing=false;
-      const msg=({SAVE_HISTORY_CHANGED:'historyChanged',SAVE_CURRENT_REQUIRED:'currentRequired',SAVE_NOTE_FORMAT:'memoFormat',SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
+      const msg=({board_changed:'stale',desk_changed:'stale',SAVE_HISTORY_CHANGED:'historyChanged',SAVE_CURRENT_REQUIRED:'currentRequired',SAVE_NOTE_FORMAT:'memoFormat',SAVE_STALE:'stale',SAVE_CONFLICT:'stale',SAVE_MERGE_LIMIT:'limit',SAVE_OLD:'broken',
         SAVE_GONE:'stale',SAVE_CORRUPT:'broken',SAVE_MISSING:'broken',SAVE_LOCAL:'space',out_of_space:'space',
         unconfirmed:'unconfirmed'})[code]||'error';
       frame('title',h`<p class="warning" role="alert">${t(msg)}</p>`,h`<div class="row">${exit()}
