@@ -11,11 +11,11 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp' };
 const row = (who, bg, ink) => `<div class="cr-row cr-${who} g-first g-last" style="display:flex;max-width:84%${who === 'mine' ? ';align-self:flex-end' : ''}"><span class="cr-col" style="display:flex;flex-direction:column"><button class="xp-bub" style="padding: 9px 14px; background: ${bg}; color: ${ink}; border: 0">一則訊息</button></span></div>`;
 const PAGE = `<!doctype html><html data-chat-style="tide"><head><meta charset="utf-8"><style>*{margin:0;box-sizing:border-box}</style>
-<link rel="stylesheet" href="chat-styles.css"><link rel="stylesheet" href="chat-styles/tide.css"><link rel="stylesheet" href="chat-styles/ribbon.css"></head>
+<link rel="stylesheet" href="chat-styles.css"><link rel="stylesheet" href="chat-styles/tide.css"><link rel="stylesheet" href="chat-styles/ribbon.css"><link rel="stylesheet" href="character-theme.css"></head>
 <body style="height:100vh"><div class="cr-room" style="position:relative;height:100vh;display:flex;flex-direction:column;overflow:hidden">
 <div class="cr-top" style="display:flex">${['cr-back', 'cr-who', 'cr-aff', 'cr-look', 'cr-call', 'cr-video'].map((c) => `<button class="${c}"${c === 'cr-who' ? ' style="flex:1"' : ''}>${c === 'cr-who' ? '名字' : '·'}</button>`).join('')}</div>
 <div id="msglist" class="cr-list" data-shape="def" style="position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column">${(row('their', 'var(--cr-their)', 'var(--cr-their-ink)') + row('mine', 'var(--cr-mine)', 'var(--cr-mine-ink)')).repeat(14)}${row('their', '#FFE08A', '#402A00')}${row('mine', '#123456', '#FFFFFF')}</div>
-<div class="cr-foot"><textarea id="draft" class="cr-input"></textarea></div></div>
+<div class="cr-foot"><textarea id="draft" class="cr-input" rows="1" style="border:0"></textarea></div></div>
 <script>var fit=null;window.WOS={adapt:function(n,f){fit=f}}</script><script src="chat-cover.js"></script>
 <script>window.data={signature:'下雨天比較安靜',tags:{core:['慢熱','愛看書','夜貓子','第四個']}};
 var inst={state:{who:'a'},setState:function(){this.renderVals()},__live:{charOf:{a:{data:data}}},renderVals:function(){return {npc:{name:'沈硯',bg:'#ABC',ink:'#123',mark:'硯'},dz:{meBg:'#FED',meInk:'#321',meMark:'我'}}}};
@@ -49,12 +49,21 @@ try {
   c = await card(); assert.deepEqual([c.sig, c.tags], [null, []], '沒有簽名與標籤就不顯示');
   // 自己選過的氣泡顏色不蓋掉
   const cols = () => page.evaluate(() => { const b = [...document.querySelectorAll('.xp-bub')].slice(-2); return b.map((x) => { const s = getComputedStyle(x); return [s.backgroundColor, s.color, s.borderImageSource]; }); });
+  // 輸入框的字要在正中；換了桌布，選項卡的問題與名牌要有底
+  const room = () => page.evaluate(() => {
+    const d = getComputedStyle(document.getElementById('draft')), f = document.querySelector('.cr-room'), w = document.createElement('div'), x = document.createElement('div');
+    w.setAttribute('style', 'position:absolute;inset:0;z-index:0;filter: none; opacity: 1'); f.prepend(w); x.className = 'xc-card'; document.getElementById('msglist').append(x);
+    const out = { off: Math.abs(parseFloat(d.height) - parseFloat(d.paddingTop) - parseFloat(d.paddingBottom) - parseFloat(d.lineHeight)), pad: [d.paddingTop, d.paddingBottom], q: getComputedStyle(x).backgroundColor, n: getComputedStyle(document.querySelector('.cr-row.g-first'), '::before').backgroundColor };
+    w.remove(); x.remove(); return out; });
+  const okRoom = (o, n) => { assert.ok(o.off <= 1 && o.pad[0] === o.pad[1], n + '：輸入框的字沒有置中 ' + JSON.stringify(o)); assert.ok(/^rgb\(/.test(o.q), n + '：換桌布後選項卡要有底 ' + o.q); };
+  okRoom(await room(), '水影');
   const own = [['rgb(255, 224, 138)', 'rgb(64, 42, 0)', 'none'], ['rgb(18, 52, 86)', 'rgb(255, 255, 255)', 'none']];
   assert.deepEqual(await cols(), own, '水影：自己選的氣泡顏色');
   // 換到別的排版：節點、屬性、變數都不留
   await page.evaluate(() => { document.documentElement.setAttribute('data-chat-style', 'ribbon'); dispatchEvent(new Event('wcs:change')); }); await page.waitForTimeout(300);
   assert.deepEqual(await page.evaluate(() => [document.querySelectorAll('.tc').length, document.documentElement.hasAttribute('data-tc'), /--tc-/.test(document.documentElement.getAttribute('style') || '')]), [0, false, false], '換走要拿乾淨');
   assert.deepEqual(await cols(), own, '緞帶：自己選的氣泡顏色');
+  const rb = await room(); okRoom(rb, '緞帶'); assert.ok(/^rgb\(/.test(rb.n), '緞帶：換桌布後名牌要有底 ' + rb.n);
   // 橫放的手機：太矮就只用頂欄
   await page.evaluate(() => { document.documentElement.setAttribute('data-chat-style', 'tide'); dispatchEvent(new Event('wcs:change')); }); await mode('open');
   await page.setViewportSize({ width: 844, height: 390 }); await mode('bar');
