@@ -84,6 +84,7 @@ export async function verifySettings(page, chat, baseline) {
   await dialog.getByRole('button').last().click();
   await dialog.waitFor({state:'detached'});
   const stored=await s.evaluate(()=>localStorage.getItem('warmth.lang'));
+  if(!baseline) await s.locator('#stmain.sh-mode-cat .sh-back').click();   // 搜尋框只在設定的第一頁
   const input=s.locator('.sh-hub input');
   await input.fill('語');
   const old=await s.evaluate(()=>{

@@ -6,7 +6,7 @@
 // 一定要成立的事：不邊打字邊查（查找一起算，每十分鐘 40 次）；二維碼永遠是白底深色。
 import { h, icon, btn, iconBtn, avatar, row, list, finder, name, qr, copy, css } from './kit.mjs';
 import { rpc, me, minor, watch, cache } from './net.mjs';
-import { openPerson } from './person.mjs';
+import { openPerson, seek } from './person.mjs';
 await css(import.meta.url, './add.css');
 
 /** 別人掃了、點了會打開 WARMTH 並看到我的名片 */
@@ -92,10 +92,10 @@ export function openAdd(stage, code) {
     const find = async (g) => {
       if (busy) return; busy = g.key; miss = null; v.redraw();
       try {
-        const r = await rpc('lookup', { p_by: 'auto', p_key: g.key }); if (!v.alive) return;
+        const r = await seek('auto', g.key); if (!v.alive) return;
         if (r.found) { openPerson(stage, { person: r.person }); return; }
         // 不是號碼、也不像虹信號的才當暱稱找：少用一次查找次數
-        const people = g.kind === 'word' && !/^[A-Za-z][A-Za-z0-9]*_\w+$/.test(g.key) ? await rpc('search', { p_query: g.key.slice(0, 36) }).catch(() => []) : [];
+        const people = r.people || (g.kind === 'word' && !/^[A-Za-z][A-Za-z0-9]*_\w+$/.test(g.key) ? await rpc('search', { p_query: g.key.slice(0, 36) }).catch(() => []) : []);
         if (!v.alive) return;
         if (people.length === 1) openPerson(stage, { person: people[0], from: { by: 'name' } }); else if (people.length) pickOne(people);
         else miss = { title: ['找不到「', name(g.kind === 'phone' ? phoneText(g.key) : g.key), '」'], text: g.kind === 'phone' ? '對方可能未開放手機號搜尋' : '請確認號碼，或對方未開放搜尋', invite: true };

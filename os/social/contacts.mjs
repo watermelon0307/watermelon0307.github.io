@@ -76,7 +76,7 @@ export function openBuddies(stage) {
       const a = D.all; if (!a) return D.error ? broken(D.error, D.sync) : waiting();
       const T = D.x.ties || {}, mine = new Set(inTag().map((f) => f.id)), at = (f) => Date.parse(T[f.id]?.played || 0) || 0, lately = (f) => at(f) > Date.now() - 30 * 864e5;
       const now = a.friends.filter((f) => f.mood?.key === 'game'), rest = a.friends.filter((f) => f.mood?.key !== 'game' && (mine.has(f.id) || lately(f))).sort((x, y) => at(y) - at(x));
-      v.right((now.length || rest.length) && iconBtn('user-plus', '加到遊戲搭子', add));
+      v.right(now.length + rest.length > 0 && iconBtn('user-plus', '加到遊戲搭子', add));
       if (!now.length && !rest.length) return empty({ icon: 'gamepad', title: '還沒有遊戲搭子', action: a.friends.length ? { label: '選擇好友', onclick: add } : { label: '加好友', onclick: () => go(stage, 'add') } });
       const talk = (f) => stage.run(async () => chat(f.room || (await rpc('direct', { p_friend: f.id })).room));
       return [now.length > 0 && section('正在玩', { key: 'now' }, list(now.map((f) => line(stage, f, { onclick: talk(f) })))),

@@ -329,6 +329,8 @@ end $$;
 do $$ begin
   if exists (select from pg_extension where extname = 'pg_cron') then
     execute $q$select cron.schedule('warmth-link-sweep', '41 19 * * *', 'select public.warmth_link__base_sweep()')$q$;
+    -- 排程工具自己的執行紀錄沒有人清：每分鐘的排程一天各一千多列，放著會慢慢把資料庫塞滿。留兩天，夠查問題（supabase/sql/flow-clock-health.sql 看 12 小時）。
+    execute $q$select cron.schedule('warmth-cron-log', '7 18 * * *', $c$delete from cron.job_run_details where start_time < now() - interval '2 days'$c$)$q$;
   end if;
 exception when others then raise notice 'cron 沒有開：%', sqlerrm;
 end $$;

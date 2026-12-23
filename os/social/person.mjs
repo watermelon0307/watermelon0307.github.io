@@ -59,14 +59,25 @@ export function extras(stage, f, person, redraw) {
 export const blank = (o) => ({ remark: '', tags: [], folder: null, see_me: false, ...o });
 export const optsOf = (f) => ({ remark: f.remark.trim(), tags: f.tags, ...(f.folder ? { folder: f.folder } : {}), see_me: f.see_me });
 
+/** 找人。網站先更新、後端還沒更新時，好友碼與公開暱稱改走舊的查找；old 記著：申請也走舊的，其他還沒有的先收起來 */
+export async function seek(by, key) {
+  try { return await rpc('lookup', { p_by: by, p_key: key }); } catch (e) {
+    const code = key.toUpperCase().replace(/[\s-]/g, '');
+    if (e.code !== 'MISSING' || !['auto', 'qr', 'code'].includes(by)) throw e;
+    if (/^[2-9A-HJ-NP-Z]{8}$/.test(code)) { const r = await rpc('find', { p_code: code }); return r.found ? { found: true, by: 'code', person: { ...r, id: r.id || '', old: true } } : r; }
+    if (by !== 'auto' || /^[+\d\s\-().]+$/.test(key)) throw e;   // 手機號、UID：舊的沒有
+    return { found: false, people: (await rpc('search', { p_query: key.slice(0, 36) })).map((p) => ({ ...p, old: true })) };
+  }
+}
 /** 送好友申請：驗證訊息、備註、標籤、分組。person.ask 是對方設的驗證問題。成功回傳 { state, room }，取消是 undefined */
 export async function apply(stage, person, { invite, note = '' } = {}) {
   const f = blank({ note, answer: '' }); let wrong = '';
   const s = stage.sheet({ title: invite?.auto ? '加好友' : '好友申請', body: () => [
     person.ask && !invite && field(name(person.ask), input({ value: f.answer, max: 60, placeholder: '輸入答案', oninput: (t) => { f.answer = t; if (wrong) { wrong = ''; s.redraw(); } } }), { key: 'ask', error: wrong }),
     !invite?.auto && field('驗證訊息', area({ value: f.note, max: 60, rows: 2, placeholder: '介紹一下自己', oninput: (t) => { f.note = t; } }), { key: 'note', hint: '申請時僅顯示訊息與名片' }),
-    ...extras(stage, f, person, () => s.redraw())
+    ...(person.old ? [] : extras(stage, f, person, () => s.redraw()))
   ], foot: btn(invite?.auto ? '加好友' : '送出申請', stage.run(async () => {
+    if (person.old) { s.close(await (person.code ? rpc('request', { p_code: person.code, p_note: f.note.trim() }) : rpc('request_id', { p_id: person.id, p_note: f.note.trim() }))); return; }
     const r = await rpc('apply', { p_user: person.id, p_note: f.note.trim(), p_opts: { ...optsOf(f), answer: f.answer.trim() } });
     if (r.state === 'wrong') { wrong = '答案不正確'; s.redraw(); return; }
     if (r.state === 'ask') { if (person.ask === r.question) wrong = '請先回答這個問題'; person = { ...person, ask: r.question }; invite = null; s.redraw(); s.body.scrollTop = 0; return; }
@@ -77,7 +88,7 @@ export async function apply(stage, person, { invite, note = '' } = {}) {
 /** 打開和這個人的聊天室：在聊天頁裡就直接換過去，不然開 Link */
 export function chat(room) { if (window.WarmthLinkExt) { window.WarmthLinkExt.over.close(); window.WarmthLinkExt.openRoom(room); } else window.WOS.go('Link.html#room=' + room); }
 /** 成為好友之後的那句提示：可以直接去聊天 */
-export const befriended = (stage, room) => stage.toast('你們是好友了', room ? { action: { label: '傳訊息', run: () => chat(room) } } : {});
+export const befriended = (stage, room) => { try { window.top.WarmthNews?.met(room); } catch { /* 單獨開這一頁 */ } stage.toast('你們是好友了', room ? { action: { label: '傳訊息', run: () => chat(room) } } : {}); };   // 自己按的，外殼不用再跳一次（news.mjs）
 /** 把名片傳給好友或群聊。自己的，或好友的（對方要開放「可以被推薦」；伺服器會再查一次） */
 export async function recommend(stage, p) {
   const { shareCard } = await import('./share.mjs');
@@ -107,11 +118,13 @@ export async function openPerson(stage, o = {}) {
   return stage.push((v) => {
     v.title('名片');
     const extra = (q) => {   // 主要名片的樣子、共同好友的頭像：慢一點補上，拿不到就不顯示
+      if (q.old) return;
       if (briefs) rpc('card_brief', { p_user: q.id }).then((c) => { if (c && v.alive) { card = c; look = c.look || null; v.redraw(); } }, (e) => { if (e.code === 'MISSING') briefs = false; });
       if (q.id !== pid() && q.state !== 'blocked') import('../den/room.mjs').then((m) => m.open(q.id)).then((x) => { hut = x; if (hut && v.alive) v.redraw(); }, () => {});   // 對方讓我看小窩才有這一列
       if (q.mutual > 0) maybe(rpc('mutuals', { p_user: q.id }), null).then((r) => { if (r && v.alive) { mutuals = r; v.redraw(); } }, () => {});
     };
     const settle = async () => {   // 換成更合適的那一頁
+      if (p.old) return false;
       if (p.state === 'friend') { const f = await friendPage(stage, p.id); if (f && v.alive) stage.pop(v); return !!f; }
       if (p.state === 'pending_in') { try { const m = await import('./requests.mjs'); if (v.alive) await m.showRequest(v, p.id, p); return true; } catch (e) { console.warn('[social]', e); } }
       return false;
@@ -119,7 +132,7 @@ export async function openPerson(stage, o = {}) {
     const load = async () => {
       error = null; v.redraw();
       try {
-        const r = o.key ? await rpc('lookup', { p_by: o.by || 'auto', p_key: String(o.key) }) : o.person ? null : await rpc('lookup', { p_by: 'member', p_key: o.id + (from?.room ? ':' + from.room : '') });
+        const r = o.key ? await seek(o.by || 'auto', String(o.key)) : o.person ? null : await rpc('lookup', { p_by: 'member', p_key: o.id + (from?.room ? ':' + from.room : '') });
         if (!v.alive) return;
         if (r && !r.found) gone = r.why || 'none';
         else { if (r) { p = r.person; invite = r.invite; if (!from && ['member', 'card', 'invite'].includes(r.by)) from = { by: r.by }; } if (!(await settle()) && v.alive) extra(p); }
@@ -153,6 +166,7 @@ export async function openPerson(stage, o = {}) {
       p.state !== 'blocked' && from?.by === 'member' && { icon: 'ban', label: '封鎖', bad: true, run: block }
     ]);
     const foot = () => {
+      if (p.old && ['friend', 'pending_out', 'blocked'].includes(p.state)) return btn({ friend: '已是好友', pending_out: '等待通過', blocked: '已封鎖' }[p.state], null, { block: true, disabled: true });
       if (p.state === 'friend') return btn('傳訊息', talk, { kind: 'main', block: true, icon: 'message' });
       if (p.state === 'pending_out') return [btn('撤回申請', undo, { class: 'fit' }), btn('等待通過', null, { disabled: true })];
       if (p.state === 'blocked') return btn('解除封鎖', unblock, { block: true });
@@ -163,11 +177,11 @@ export async function openPerson(stage, o = {}) {
       if (gone) return lost(gone, o.key && { label: '新增好友', kind: 'ghost', onclick: () => go(stage, 'add') });
       if (!p) return waiting();
       const me = p.id === pid() || p.state === 'self';
-      v.right(me ? iconBtn('share', '傳送名片', stage.run(() => recommend(stage, p))) : iconBtn('more', '更多', menu)); v.foot(me ? btn('我的二維碼', () => import('./add.mjs').then((m) => m.myCode(stage)), { block: true, icon: 'qr' }) : foot());
+      v.right(p.old ? null : me ? iconBtn('share', '傳送名片', stage.run(() => recommend(stage, p))) : iconBtn('more', '更多', menu)); v.foot(me ? btn('我的二維碼', () => import('./add.mjs').then((m) => m.myCode(stage)), { block: true, icon: 'qr' }) : foot());
       return [hero(p, { stage, look }), list(
         !me && p.mutual > 0 && row({ key: 'mutual', title: '共同好友', end: h('span.ps-mutual', mutuals && avatars(mutuals, 26, 3), h('span.so-row-v', p.mutual + ' 位')), chevron: true, onclick: () => openMutuals(stage, p, mutuals) }),
-        (card || me) && row({ key: 'card', title: '自我介紹卡', value: name(card?.title || ''), onclick: () => (me ? go(stage, 'cards') : go(stage, 'card', { user: p.id })) }),
-        row({ key: 'home', title: '個人空間', onclick: () => go(stage, 'home', { user: p.id }) }),
+        (card || me) && !p.old && row({ key: 'card', title: '自我介紹卡', value: name(card?.title || ''), onclick: () => (me ? go(stage, 'cards') : go(stage, 'card', { user: p.id })) }),
+        !p.old && row({ key: 'home', title: '個人空間', onclick: () => go(stage, 'home', { user: p.id }) }),
         hut && row({ key: 'nest', title: '次元小窩', onclick: () => go(stage, 'nest', { user: { id: p.id, nickname: nameOf(p) } }) }),
         from && !me && row({ key: 'from', title: '來源', value: name(sourceText(from)), chevron: false }))];
     });
