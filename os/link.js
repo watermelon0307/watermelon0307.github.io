@@ -220,7 +220,7 @@
     const i = S.chat.info, group = i?.kind === 'group';
     const pic = group ? el('span.sf', null, svg('people')) : el('span.sf', null, av(title, i?.peer?.avatar, 38));
     return el('header.lk-top.cr-top', null, [mark(iconBtn('back', 'back', '返回'), 'cr-back'),
-      el('div.lk-tt.cr-who', null, [el('span.cr-who-av.gk-gav', { 'aria-hidden': 'true' }, [el('span'), pic]), el('div.gk-who', null, [el('h1.cr-who-n', { text: title }), sub ? el('small.cr-who-s', { text: sub }) : null])]), mark(right, 'cr-video')]);
+      el('div.lk-tt.cr-who', null, [el('span.cr-who-av.gk-gav', { 'aria-hidden': 'true' }, [el('span'), pic]), el('span.gk-who', null, [el('h1.cr-who-n', { text: title }), sub ? el('small.cr-who-s', { text: sub }) : null])]), mark(right, 'cr-video')]);
   }
   function topbar(title, right, sub) {
     return el('header.lk-top', null, [iconBtn('back', 'back', '返回'), el('div.lk-tt', null, [el('h1', { text: title }), sub ? el('small', { text: sub }) : null]), right || el('span.lk-ib-sp', { 'aria-hidden': 'true' })]);
@@ -863,13 +863,17 @@
       if (!bot && group) { var ab = el('button.lk-avb', { 'data-a': 'member', 'data-id': m.sender, 'aria-label': name + ' 的資料' }, avn); avn = ab; }
     }
     if (LK) {
+      // 名字與時間：群裡一定寫；私聊跟自己這一側只有本來就會寫的主題（夜談、緞帶、掌機、照片底的幾款）才看得到
+      const at = el('span.cr-ht', { text: hm(+new Date(m.at) || Date.now()) });
+      if (mine) { who = el('div.cr-hd', null, [el('b.cr-name', { text: LK.meName() }), at]); avn = el('span.cr-av.cr-meav', { 'aria-hidden': 'true', style: LK.meShown() ? null : 'display: none' }, [el('span'), av(S.me.nickname || LK.meName(), S.me.avatar, 36)]); }
+      else if (who) who.appendChild(at); else who = el('div.cr-hd.gk-dm', null, [el('b', { text: name }), at]);
       mark(who, 'cr-hd'); mark(who?.firstChild, 'cr-name'); mark(st, 'cr-meta');
-      if (avn) { avn = el((bot || !group ? 'span' : 'button') + '.sf.cr-av', bot || !group ? { 'aria-hidden': 'true' } : { 'data-a': 'member', 'data-id': m.sender, 'aria-label': name + ' 的資料' }, [el('span', { 'aria-hidden': 'true' }), avn.matches('.lk-avb') ? avn.firstChild : avn]); }
+      if (avn && !mine) { avn = el((bot || !group ? 'span' : 'button') + '.sf.cr-av', bot || !group ? { 'aria-hidden': 'true' } : { 'data-a': 'member', 'data-id': m.sender, 'aria-label': name + ' 的資料' }, [el('span', { 'aria-hidden': 'true' }), avn.matches('.lk-avb') ? avn.firstChild : avn]); }
       // 這位好友自己選過氣泡顏色（氣泡工坊）：真人的那幾則不套主題的泡泡
       if (bub === null || bub?.classList.contains('lk-bub')) { const b = bub || kids.find(k => k.classList.contains('lk-bub')); if (b && !b.matches('.lk-invite,.dim') && (bot || !main.classList.contains('custom-bubbles'))) mark(b, 'xp-bub'); }
     }
     var a = { 'data-key': key }; if (m.id) a['data-id'] = m.id; if (m.cid && m.pending) a['data-cid'] = m.cid;
-    return el('div.lk-msg' + (mine ? '.me' : '') + (bot ? '.bot' : '') + (m.pending ? (m.state === 'failed' ? '.failed' : '.pending') : ''), a, [avn, el(LK ? 'div.lk-col.cr-col' : 'div.lk-col', null, [who].concat(kids, [st]))]);
+    return el('div.lk-msg' + (mine ? '.me' : '') + (bot ? '.bot' : '') + (m.pending ? (m.state === 'failed' ? '.failed' : '.pending') : ''), a, [mine ? null : avn, el(LK ? 'div.lk-col.cr-col' : 'div.lk-col', null, [who].concat(kids, [st])), mine ? avn : null]);
   }
 
   // ---------- 送出 ----------

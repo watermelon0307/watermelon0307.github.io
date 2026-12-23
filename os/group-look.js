@@ -135,12 +135,13 @@
     var x = document.createElement('script'); x.src = 'me-avatar.js'; x.onload = go; document.head.appendChild(x);
   }
   function myAvatar(last) {
-    var on = look().L.meShow !== false;   // 沒設過就是開著，跟私聊一樣
+    var on = meShown();   // 沒設過就是開著，跟私聊一樣
     if (!on && styleId() !== 'night') return '<span class="cr-av cr-meav" style="display: none"></span>';
     var img = raw('warmth.chat.meav'); if (!img) { askMe(); img = me.src; }
     return '<span class="cr-av cr-meav" aria-hidden="true" style="display:' + (on ? 'block' : 'none') + ';opacity:' + (last ? 1 : 0) + '"><span style="position:absolute;inset:0;border-radius:inherit;display:flex;align-items:center;justify-content:center;font-weight:800;color:#4A2A5A;background:' +
       (img ? 'url(&quot;' + esc(img.replace(/["\\\n]/g, '')) + '&quot;) center/cover' : 'linear-gradient(135deg, #FFD3DF, #C9BCFF)') + '">' + (img ? '' : esc(meName().slice(0, 1))) + '</span></span>';
   }
+  function meShown() { return look().L.meShow !== false; }
   function meName() { return String(window.WCS && window.WCS.meName || '我'); }
   /** o: { id, mine, who, first, last, name, tags, av, act, body, quote:{who,text}, foot, time, media, extra } → HTML */
   function row(o) {
@@ -179,7 +180,7 @@
   try { new MutationObserver(function () { if (night() !== dark) { dark = night(); changed(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* 略過 */ }
 
   window.YWRoomLook = {
-    t: t, follow: follow, row: row, dress: dress, wrap: wrap, unlast: unlast, avatar: avatar, typing: typing, shape: shape, styleId: styleId,
+    t: t, follow: follow, row: row, dress: dress, wrap: wrap, unlast: unlast, avatar: avatar, typing: typing, shape: shape, styleId: styleId, meName: meName, meShown: meShown,
     styleName: function () { var W = window.WCS, id = styleId(), x = W && W.list.filter(function (r) { return r.id === id; })[0]; return x ? W.nameOf(x) : ''; },
     /** 換聊天主題、換氣泡、換日夜時叫一次 */
     on: function (fn) { redraw = fn; if (window.WCS) window.WCS.on(function () { changed(); }); }
