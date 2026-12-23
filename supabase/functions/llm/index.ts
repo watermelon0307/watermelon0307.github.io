@@ -159,6 +159,7 @@ type LinkWindow<T> = {
   quote: (x: T) => T | undefined; same: (x: T) => boolean; ours: (x: T) => boolean;
   speech: (x: T) => string; parallel?: (x: T) => boolean;
   plain?: (x: T) => string | undefined;
+  together?: (a: T, b: T) => boolean;
   directName?: {self: string; nickname: string; text: unknown; inviter?: LinkInviter};
   previousName?: {self: string; nickname: string; first:T; text: unknown};
 };
@@ -266,6 +267,46 @@ function ywLinkNoticeLines<T>(rows: T[], text: Map<T,string>, opts: LinkWindow<T
   return output;
 }
 
+// Keep the selected text and its order. Only an authenticated run of
+// consecutive, plain human messages can share a single speaker label.
+// Colliding display names, skipped rows and quote boundaries never join.
+function ywLinkBursts<T>(lines: T[], rows: T[], output: string[], opts: LinkWindow<T>) {
+  if (!opts.together || !opts.plain || opts.crisis || opts.ahead !== undefined ||
+      rows.length<3 || lines.length>20 || lines.length!==new Set(lines).size) return output;
+  const position = new Map(lines.map((row,i)=>[row,i] as const));
+  const parts = rows.map((row,i)=>{
+    if (row===opts.target || opts.anchors.includes(row) || opts.ours(row) || opts.quote(row)!==undefined) return;
+    const raw=opts.plain!(row);
+    if (typeof raw!=="string" || !raw.trim() || raw.length>300 ||
+        /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}「」『』“”【】：:"]/u.test(raw) ||
+        !output[i].endsWith("："+raw)) return;
+    const tag=output[i].slice(0,-raw.length-1);
+    if (!tag || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}「」『』“”【】：:"]/u.test(tag)) return;
+    return {tag,raw};
+  });
+  const result:string[]=[];
+  for(let i=0;i<rows.length;){
+    const first=parts[i];
+    let end=i+1;
+    if(first){
+      const start=position.get(rows[i])!;
+      while(end<rows.length && position.get(rows[end])===start+end-i &&
+            parts[end]?.tag===first.tag && opts.together(rows[i],rows[end])) end++;
+      if(end-i>=3){
+        const joined=first.tag+"（連發"+(end-i)+"則）"+parts.slice(i,end).map(p=>"「"+p!.raw+"」").join("");
+        if(joined.length+6<output.slice(i,end).join("\n").length){
+          result.push(joined);
+          i=end;
+          continue;
+        }
+      }
+    }
+    result.push(...output.slice(i,end));
+    i=end;
+  }
+  return result;
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
@@ -317,7 +358,7 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   const focused = quoted !== undefined && text.has(quoted);
   const budget = focused ? 520 : 880;
   if (opts.crisis || total <= budget) {
-    return { history: history.concat(ywLinkNoticeLines(rows,text,opts,!!previousQuestion)), used: new Set(span), omitted, previousQuestion };
+    return { history: history.concat(ywLinkBursts(lines,rows,ywLinkNoticeLines(rows,text,opts,!!previousQuestion),opts)), used: new Set(span), omitted, previousQuestion };
   }
   const chosen = new Set<T>();
   let remaining = budget;
@@ -354,12 +395,19 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
     if (ref !== undefined && lines.includes(ref)) used.add(ref);
   }
   let gap = false;
+  const chunk:T[]=[];
+  const flush=()=>{
+    if(!chunk.length)return;
+    history.push(...ywLinkBursts(lines,chunk,chunk.map(x=>text.get(x)!),opts));
+    chunk.length=0;
+  };
   for (const x of rows) {
-    if (!chosen.has(x)) { gap = true; continue; }
+    if (!chosen.has(x)) { flush(); gap = true; continue; }
     if (gap) history.push("【略去部分訊息】");
     gap = false;
-    history.push(text.get(x)!);
+    chunk.push(x);
   }
+  flush();
   return { history, used, omitted, previousQuestion };
 }
 
@@ -629,7 +677,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
 }
 // END shared room dialogue
 
-const VERSION = 25;   // 25：直接問邀請人時核對真人與群主身分。24：同時回答稱呼與話題，縮短重複公告。23：真人群聊單獨問稱呼時只讀已核對的關係。22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 26;   // 26：群友連發時只列一次身分。25：直接問邀請人時核對真人與群主身分。24：同時回答稱呼與話題，縮短重複公告。23：真人群聊單獨問稱呼時只讀已核對的關係。22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -3733,6 +3781,8 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       target: last, ahead, anchors: [trig], crisis: !!crisis, quote,
       parallel: trig.to_me === true || last.to_me === true ? x => x.to_me === false : undefined,
       same: x => !!seat(x) && seat(x) === seat(last) && !!x.bot === !!last.bot,
+      together: c.kind==="group" ? (a,b)=>!!seat(a) && seat(a)===seat(b) &&
+        !a.bot && !b.bot && a.owner===b.owner && a.host===b.host : undefined,
       ours: x => !!x.self,
       plain: x => !x.bot && !x.reply && x.to_me == null && seat(x) ? x.text : undefined,
       speech: x => (x.bot || x.owner || x.host || seat(x) ? actor(x) : label(x))+(x.to_me===false&&!x.self?"（另一段問答）":x.to_me?"（點名你）":"")+reference(x)+"："+line(x.text).slice(0,300)
