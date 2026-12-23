@@ -871,6 +871,24 @@
     try { var mo = document.createElement('script'); mo.src = base + 'motion.js'; mo.async = true; mo.id = 'wk-motion'; document.head.appendChild(mo); } catch (e) { /* 略過 */ }
   })();
 
+  // ---------- 元件樣式（介面工作室 › 元件；localStorage warmth.ui.parts）：選過才載 os/ui-parts.js（它再載 ui-parts.css），沒選過什麼都不做 ----------
+  // 遊戲、3D 場景和有自己整套美術的頁面不套
+  var PARTS_OFF = /^(|Home|Abyss|Amethyst|Arrival|Atlas|Avatar|BoardClub|BoardWorkshop|CardClub|Casebook|CatPanic|ChessClub|Closet|Debate|DrawParty|Dream|EternalNight|Farm|Festival|Gallery|GameCreator|HeartPanic|Hop|Isles|Letters|LiarManor|Library|Manor|Mood|Mystery|NeonCity|Nocturne|OST|Pet|PetMaker|Play|Quill|RoundTable|Shadow|Space|Stage|Table|Theater|TrpgClub|Tycoon|Undercover|Universe|Voyage|Wander|Weather|Werewolf|XiangqiClub|Studio|StudioPro|IconStudio|Keyboard|Components|.*[Dd]emo|bg-.*|Bg.*|BG.*)$/;
+  (function () {
+    if (PARTS_OFF.test(PAGE || '')) return;
+    var asked = false;
+    function look() {
+      if (asked || window.YWParts) return;
+      var v = null; try { v = localStorage.getItem('warmth.ui.parts'); } catch (e) { v = null; }
+      if (!v || !document.head) return;
+      asked = true;
+      try { var el = document.createElement('script'); el.src = new URL('ui-parts.js', script && script.src ? script.src : location.href).href; el.async = false; el.id = 'ywp-js'; el.onerror = function () { asked = false; el.remove(); }; document.head.appendChild(el); } catch (e) { asked = false; }
+    }
+    look();
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.parts' || e.key === null) look(); });
+    window.addEventListener('online', look);
+  })();
+
   // ---------- 呼叫真後端 ----------
   function api(path, opts) {
     if (!host) return Promise.reject(new Error('offline'));

@@ -1599,7 +1599,7 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 
 - 來源：[Natural Earth](https://www.naturalearthdata.com/)，資料檔取自 [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector) `v5.1.2` 的 `geojson/`：`ne_110m_land`、`ne_50m_land`、`ne_50m_lakes`、`ne_10m_populated_places`。查核日期：2026-12-22。
 - 授權：公有領域（[Terms of Use](https://www.naturalearthdata.com/about/terms-of-use/)：可自由使用、修改、散布，不要求署名）。
-- 用在：`os/travel/land-110.mjs`、`os/travel/land-50.mjs`（海岸線與大湖，重新取樣後以差分編碼壓縮）、`os/travel/places.mjs`（城市名與大概座標）。由 `tools/travel/build-map.py` 產生；城市名另外整理過繁體用字與錯置的名稱，並手動補上約 100 個旅遊地點的座標。
+- 用在：`os/travel/land-110.mjs`、`os/travel/land-50.mjs`（海岸線與大湖，重新取樣後以差分編碼壓縮）、`os/travel/places.mjs`（城市名與大概座標）。由 `tools/travel/build-map.py` 產生；城市名另外整理過繁體用字與錯置的名稱，並手動補上約 100 個旅遊地點的座標。`os/travel/places-cn.mjs`（自動定位認城市用，補齊中國大陸的地級行政區）是自行整理的城市名與小數兩位以內的大概座標。
 - 沒有使用國界資料。地球儀的著色程式、五款樣式與紀念卡都是餘溫自己畫的。
 - 產生繁簡對照時用了 `opencc-python-reimplemented`（Apache-2.0），只在產生資料時執行，不隨網站發布。
 
