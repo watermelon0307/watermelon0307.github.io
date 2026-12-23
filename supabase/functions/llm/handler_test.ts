@@ -1546,6 +1546,9 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
   // exact member counts. A conflicting generation must never be posted.
   for (const [reply, accept] of [
     ["阿文，19:30集合。", true], ["晚上七點半喔。", true],
+    ["19:30，我已更新行事曆。",false], ["19:30，已设好闹钟。",false],
+    ["晚上七點半，我已替你通知大家。",false], ["19:30，已同步。",false],
+    ["19:30，提醒已設定。",false], ["19:30，我已訂位。",false],
     ["你改到18:10。", false], ["九點集合。", false], ["19:30 或 21:00。", false],
     ["你說不是 19:30。", false], ["改到 19:30 之前。", false], ["改成 17:20。", false]
   ] as const) {

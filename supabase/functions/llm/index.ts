@@ -422,6 +422,17 @@ function ywLinkClockChange(raw: string) {
   const literal=(fact[1]||fact[2]).trim();
   return ywLinkClockValue(literal)<0?"":literal.normalize("NFKC");
 }
+// A verified time change is a statement, not permission to edit a
+// calendar, set a reminder, contact someone or make a reservation.
+function ywLinkClaimsAction(answer:string,nickname:string) {
+  const normalize=(s:string)=>s.normalize("NFKC").replace(/[\s\p{Cf}]/gu,"");
+  const reply=normalize(answer), nick=normalize(nickname);
+  const body=nick && reply.startsWith(nick+",") ? reply.slice(nick.length+1) : reply;
+  const line=body.replace(/\p{P}/gu,"");
+  const tool=/(?:行事[曆歷历]|日[曆歷历]|[行日]程(?:表|本)|[鬧闹][鐘钟鈴铃]|提醒|待[辦办]|備忘錄|备忘录|[預预][訂订約约]|[訂订]位|[設设]好|已[經经]?(?:代|[幫帮替]|更新|同步|安排|排好|[設设]置|[記记][入到]|[發发傳传寄送]|通知)|[幫帮替](?:[你妳您]|大家|[他她][們们]?|主人)|[傳传發发寄送]出(?:了)?邀[請请]|通知(?:了)?(?:大家|群[員员友]|同[學学]))/u;
+  return tool.test(line) || /(?:calendar|reminder|invitesent|sentaninvite|ibooked|ialreadybooked)/iu.test(line);
+}
+
 function ywLinkClockFits(answer:string, expected:string) {
   const value=ywLinkClockValue(expected);
   const s=answer.normalize("NFKC").replace(/[\s\p{Cf}]/gu,"");
@@ -945,6 +956,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
     return compact(s.replace(/^@?[\p{L}\p{N}·]{1,8}[，,、]\s*/u, ""))
       .replace(/的/gu, "").replace(/么/gu, "麼").replace(/[嗎吗呢啊呀嘛啦]+$/u, "");
   };
+  if (address?.clock && ywLinkClaimsAction(result,address.nickname)) return "";
   if (address?.clock && !ywLinkClockFits(result,address.clock)) return "";
   if (address?.invitation && !ywLinkInvitationFits(result, address.invitation, owner, names)) return "";
   if (address?.bond && !ywLinkBondFits(result, address.bond, owner, address.nickname, address.otherNames)) return "";
