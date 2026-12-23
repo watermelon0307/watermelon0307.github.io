@@ -155,3 +155,12 @@ export function live(box, draw) {
   return redraw;
 }
 export const isNode = node;
+
+// ---------- 用到才載入的樣式 ----------
+const sheets = new Map();
+/** await css(import.meta.url, './profile.css')：同一份只載一次，載不到也不擋畫面 */
+export const css = (base, file) => {
+  const href = new URL(file, base).href;
+  if (!sheets.has(href)) sheets.set(href, [...document.styleSheets].some((s) => s.href === href) ? Promise.resolve() : new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = l.onerror = () => ok(); document.head.append(l); }));
+  return sheets.get(href);
+};

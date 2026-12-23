@@ -451,7 +451,9 @@ begin
     begin t := s::uuid; exception when others then t := null; end;
     select r.name into v_ref from public.warmth_link_members x join public.warmth_link_members y using (room_id) join public.warmth_link_rooms r on r.id = x.room_id
      where x.user_id = me and y.user_id = t and r.kind = 'group' order by r.created_at limit 1;
-    if not found or not public.warmth_link__can(t, 'group') then return jsonb_build_object('found', false, 'why', 'closed'); end if;
+    -- 自己、好友、申請中、我封鎖的人：本來就看得到名片，不用同群
+    if public.warmth_link__state(me, t) = 'none' and (v_ref is null or not public.warmth_link__can(t, 'group')) then return jsonb_build_object('found', false, 'why', 'closed'); end if;
+    v_ref := coalesce(v_ref, '');
   else
     if s !~ '^[0-9]{1,18}$' then return jsonb_build_object('found', false); end if;
     m := public.warmth_link__visible(s::bigint, me);

@@ -225,6 +225,11 @@ await withRoomDatabase('20270303_warmth_link_contacts.sql', async ({ db, person,
   await b.rpc('privacy', { p_options: { group: false } })
   assert.deepEqual(await look(c, b.id, 'member'), { found: false, why: 'closed' })
   assert.equal((await look(e, b.id, 'member')).found, false, '不在同一個群就看不到')
+  const f1 = await join('舊友一'), f2 = await join('舊友二')
+  await f1.call('request', f2.code, '')
+  assert.equal((await look(f2, f1.id, 'member')).person.state, 'pending_in', '有人來申請：可以先看對方名片')
+  await f2.call('respond', (await f2.call('requests')).incoming[0].id, true)
+  assert.equal((await look(f1, f2.id, 'member')).person.state, 'friend', '好友不用同群就能看名片')
   ok('群成員頭像可以看名片加好友，對方可以關掉')
 
   // ---------- 標籤、分組 ----------

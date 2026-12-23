@@ -27,7 +27,12 @@ export async function enter(stage, title, start) {
   const go = async () => {
     const gate = L() ? await L().ready(true) : { state: 'notDeployed', msg: '這個版本沒有接上雲端。' };
     if (!wait.alive) return;
-    if (gate.state === 'ok') { start(gate.me); if (stage.views.length > 1 && stage.views[0] === wait) { stage.views.shift(); wait.el.remove(); } return; }
+    if (gate.state === 'ok') {
+      await start(gate.me);   // 畫面是用到才載入的，要等它真的疊上去
+      if (stage.views.length > 1 && stage.views[0] === wait) { stage.views.shift(); wait.dead = true; wait.redraw.stop(); wait.el.remove(); }
+      else if (wait.alive && stage.top === wait) wait.draw(() => empty({ icon: 'refresh', title: '這一頁還沒載入', text: '可能是更新到一半，重新整理一次就好。', action: { label: '重新整理', onclick: () => location.reload() } }));
+      return;
+    }
     const W = window.WOS, out = gate.state === 'signedOut';
     wait.draw(() => h('div', { style: { paddingTop: '56px' } }, empty({ icon: out ? 'user' : gate.state === 'offline' ? 'cloud-off' : 'hourglass', title: out ? '先登入 WARMTH 帳號' : gate.state === 'offline' ? '連不上伺服器' : '聯機功能還沒開通', text: gate.msg,
       action: out ? { label: '帳號與登入', onclick: () => W?.go?.('Account') } : null }), h('div', { style: { textAlign: 'center' } }, btn('再試一次', stage.run(go), { kind: 'text', icon: 'refresh' }))));

@@ -32,7 +32,10 @@ export const APPS = {
   weekly: A('共同週報', 'newspaper', 't2', 'memory', '這一週一起做了什麼', { week: '週報' }, () => import('./weekly.mjs')),
   yearbook: A('回憶冊', 'book-marked', 't3', 'memory', '大家都同意之後做成一本', { book: '回憶冊' }, () => import('./yearbook.mjs')),
 
+  trail: A('好友足跡', 'footprints', 't6', 'memory', '一起做過的事，自己留下腳印', { step: '足跡' }, () => import('./trail.mjs')),
+
   pet: A('共同寵物', 'paw', 't5', 'play', '一起養，誰有空誰照顧', { pet: '寵物' }, () => import('./pet.mjs')),
+  farm: A('像素農場', 'sprout', 't2', 'play', '一塊田、一起種，不在的時候也會長', { farm: '農場' }, () => import('./farm.mjs')),
   nest: A('共享空間', 'sofa', 't1', 'play', '擺家具、掛照片，來過會留下腳印', { room: '房間' }, () => import('./nest.mjs')),
   tacit: A('默契問答', 'heart', 't3', 'play', '各自作答，都寫完才看得到對方的', { round: '一輪問答' }, () => import('./tacit.mjs')),
   host: A('AI 主持人', 'drama', 't4', 'play', '海龜湯、桌遊、話題，請 AI 帶一局', { game: '一局' }, () => import('./host-game.mjs')),
