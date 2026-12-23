@@ -88,6 +88,16 @@ for (const kit of ['riso', 'onyx']) {
   assert.ok(rs.some((r) => /\.cr-hello/.test(r.sel)), kit + ' 的空聊天室要有主題的樣子');
   for (const r of rs) if (/\.cr-list$/.test(parts(r.sel)[0]) && /mask-image\s*:(?!\s*none)|mask\s*:(?!\s*none)/.test(r.body)) assert.ok(r.sel.includes(':not(.wk-lite)'), kit + ' 的訊息淡出在低階機要關掉：' + r.sel.slice(0, 120));
 }
+/* 自己排「唸出來」膠囊的檔，要在共用那幾條的例外名單裡；兩邊都排的話，膠囊會被推到畫面外 */
+{
+  const share = rules(read('os/chat-styles.css')).filter((r) => r.sel && /^html:not\(:is\(/.test(r.sel) && r.sel.includes('.yvp'));
+  assert.ok(share.length, '找不到共用的「唸出來」擺法');
+  for (const [name, kit, group] of files) {
+    if (!/\.yvp\.yvp\s*\{\s*grid-column|\.yvp\s*\{\s*position:absolute/.test(read('os/chat-styles/' + name + '.css'))) continue;
+    const tags = ['[data-chat-kit="' + kit + '"]', '[data-chat-style="' + name + '"]'];
+    for (const r of share) assert.ok(tags.some((t) => r.sel.includes(t)) || group.every((id) => r.sel.includes('[data-chat-style="' + id + '"]')), name + ' 自己排了「唸出來」，要加進 os/chat-styles.css 的例外名單');
+  }
+}
 let pics = []; try { pics = readdirSync(ROOT + 'os/chat-styles/img'); } catch { /* 沒有底圖 */ }
 assert.deepEqual(pics.filter((x) => !used.has('img/' + x)), [], '沒有人用的底圖要刪掉');
 console.log('聊天排版：' + list.length + ' 種（' + files.length + ' 份獨立樣式檔、' + pics.length + ' 張底圖），檢查通過');

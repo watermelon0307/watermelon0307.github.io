@@ -41,7 +41,8 @@ try {
   for (const id of ids) await page.evaluate((id) => WCS.need(id), id);
   assert.deepEqual([...hits].sort(), [...new Set(ids.flatMap((x) => sheet[x]))].sort(), '每一份只下載一次');
   const looks = await page.evaluate((ids) => ids.map((id) => { document.documentElement.dataset.chatStyle = id; document.documentElement.dataset.chatKit = WCS.list.find((s) => s.id === id).css === true ? id : WCS.list.find((s) => s.id === id).css; const c = getComputedStyle(document.documentElement); return c.getPropertyValue('--cr-bg') + c.getPropertyValue('--cr-mine') + c.getPropertyValue('--c-ink'); }), ids);
-  assert.equal(new Set(looks).size, ids.length, '每一種的配色都不同');
+  // 黑白剪貼的緞帶款刻意跟圓點款同一組黑白，差在版面、框線與拼貼
+  assert.equal(new Set(looks.filter((_, i) => ids[i] !== 'scrapbow')).size, ids.length - 1, '每一種的配色都不同');
   // 共用版面＋自己一個檔的那幾種：只多載自己那兩份，現選、重開、再換到同組的另一種，都是共用的在前
   const pair = ids.filter((x) => sheet[x].length === 2); assert.ok(pair.length >= 2);
   await page.evaluate(() => localStorage.clear()); await page.goto(url); hits.length = 0;

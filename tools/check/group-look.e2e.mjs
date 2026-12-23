@@ -80,7 +80,14 @@ await withAngel(async page=>{
   await q('[data-g=l-filter][data-v=all]').click();assert.equal(await q('.gk-list .cs-row').count(),4);
   const ALL=await ev(()=>WCS.list.map(x=>x.id)),shown=sel=>ev((el,sel)=>sel.filter(s=>{const n=el.querySelector(s),r=n&&n.getBoundingClientRect(),b=el.getBoundingClientRect(),c=n&&getComputedStyle(n);return !r||r.width<8||r.height<8||c.visibility==='hidden'||r.left<b.left-1||r.right>b.right+1;}),sel);
   assert(ALL.length>=30);
-  for(const s of ALL) {await style(s);assert.deepEqual(await shown(['.gk-list .cs-title span','.gk-list .cs-home','.gk-list .cs-add','.gk-list .wf-tabs']),[],s+'：群聊列表的標題、返回、發起、篩選');}
+  // 按鈕的正中央點得到自己（沒有被輸入框或裝飾蓋住）；圖示用遮罩畫的，要真的有那張圖（沒給位置會變成一塊實心方塊）
+  const covered=sel=>ev((el,sel)=>[...el.querySelectorAll(sel)].filter(n=>n.getClientRects().length).map(n=>{
+    const r=n.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y),b=getComputedStyle(n,'::before'),name=n.getAttribute('aria-label')||n.className;
+    if(!hit||!n.contains(hit))return name+' 被 '+(hit?hit.className||hit.tagName:'畫面外')+' 蓋住';
+    const filled=b.content!=='none'&&b.display!=='none'&&parseFloat(b.width)>=14&&b.backgroundColor!=='rgba(0, 0, 0, 0)'&&b.backgroundImage==='none'&&b.position!=='absolute';
+    return filled&&(b.maskImage||b.webkitMaskImage||'none')==='none'?name+' 的圖示是實心方塊':'';
+  }).filter(Boolean),sel);
+  for(const s of ALL) {await style(s);assert.deepEqual(await shown(['.gk-list .cs-title span','.gk-list .cs-home','.gk-list .cs-add','.gk-list .wf-tabs']),[],s+'：群聊列表的標題、返回、發起、篩選');assert.deepEqual(await covered('.gk-list .cs-top button'),[],s+'：群聊列表頂上的按鈕');}
   await enter('theme');
   for(const s of ALL) {
     await style(s);
@@ -90,6 +97,7 @@ await withAngel(async page=>{
       return document.documentElement.dataset.chatStyle==='pixel'?false:!v.getClientRects().length||c.visibility==='hidden'||mask;
     }));
     assert.deepEqual(wrong,[],s+'：搜尋、更多、@ 的圖示');
+    assert.deepEqual(await covered('.cr-top button,.cr-inbar button'),[],s+'：頂欄與輸入列的按鈕');
     const tools=await ev(el=>[...el.querySelectorAll('.gk-qt')].filter(n=>n.getClientRects().length).map(n=>n.dataset.g));
     assert.deepEqual(tools,s==='sky'?['t-photo','t-rp']:[],s+'：輸入框下面那一排工具只有晴藍有');
   }

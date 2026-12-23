@@ -1,0 +1,22 @@
+/* 靈動島造型「淚滴」：兩支藍色蠟筆各圈一圈，兩圈沒對齊，縮小時是壓扁的橢圓；旁邊的小圓是一顆水滴 */
+.isk[data-skin="tears"] {
+  --isk-surface: #F4FBFF; --isk-ink: #1D2B4F; --isk-ink-2: #34466E; --isk-dim: #52638A; --isk-line: #2C66E2;
+  --isk-font: "Chalkboard SE", "Yuanti TC", "Yuanti SC", "Hiragino Maru Gothic ProN", "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #2C66E2; --isk-timer: #2250B8; --isk-timer-soft: #DFF1FE; --isk-timer-track: #BFE2F8; --isk-green: #1D6F78; --isk-red: #B03A58; --isk-red-soft: #FDE4EA;
+  --isk-btn: #DFF1FE; --isk-pill-r: 13px 15px 12px 16px; --isk-bar: #D3EBFA; --isk-bar-fg: #2C66E2; --isk-bar-r: 4px; --isk-av-r: 13px; --isk-r: 42px / 18px; --isk-ring-w: 2.6; --isk-focus: #2C66E2; --isk-hw: #14234C;
+  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: none; --t-a: #55C3EE; --t-w: 20px 44px;
+  --t-ring: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='100'><g fill='none' stroke='%23000' stroke-linecap='round'><defs><path id='a' d='M30 4.6C52 2.4 74 5.2 92 3.6 108 3.4 116.6 14 116 36 117.4 50 115.4 58 116.6 66 116 87 108 96.6 88 96 70 97.6 50 95 30 97 12 96.6 3.4 86 4 64 2.6 52 4.6 44 3.4 34 4 14 12 4 34 3.4L54 5.6'/></defs><use href='%23a' stroke-width='2.1'/><use href='%23a' x='1.1' y='1.2' stroke-width='.9' stroke-dasharray='9 3 4 5 14 4 2 3'/><use href='%23a' x='-1' y='-1.1' stroke-width='.8' stroke-dasharray='5 6 11 4 3 8'/></g></svg>");
+  --t-drop: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><path d='M19 .8C22 7.5 33.5 13.5 33.5 23 33.5 30.8 26.8 35.3 18.2 35.3 9 35.3 2.5 30.5 2.5 22.8 2.5 14 15 8 19 .8z'/></svg>");
+  --t-line: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><path d='M18.7 2.5C21.5 9 32 14.5 32 23 32 30 26 34 18.2 34 10 34 4 29.5 4 22.8 4 15 14.5 9.5 18 3.5' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'/></svg>");
+}
+.isk[data-skin="tears"][data-night], .isk[data-skin="tears"][data-hw][data-state="compact"] {
+  --isk-surface: #1A2D5F; --isk-ink: #EAF2FF; --isk-ink-2: #CBD9F5; --isk-dim: #A9BCE4; --isk-line: #7FA9FF; --isk-accent: #A9D6FF; --isk-timer: #C9F2FF; --isk-timer-soft: #2B4C90; --isk-timer-track: #35548F; --isk-green: #8FE0D8; --isk-red: #FFB3C5; --isk-red-soft: #4A3462;
+  --isk-btn: #264685; --isk-bar: #2F4A86; --isk-bar-fg: #8CCBFA; --isk-focus: #BFE3FF; --t-a: #7DE6F7;
+}
+.isk[data-skin="tears"] .ft::before, .isk[data-skin="tears"] .ft::after { content: ""; position: absolute; inset: -2px -1px -1px -3px; background: var(--t-a); -webkit-mask-box-image: var(--t-ring) 36 40 / var(--t-w) stretch; mask-border: var(--t-ring) 36 40 / var(--t-w) stretch; }
+.isk[data-skin="tears"] .ft::after { inset: 0 -3px -3px 0; rotate: 180deg; background: var(--isk-line); }
+.isk[data-skin="tears"]:not([data-state="compact"]) { --isk-r: 34px / 30px; --t-w: 34px 38px; }
+.isk[data-skin="tears"] .isl-b { border-radius: 0; -webkit-mask: var(--t-drop) center / 100%; mask: var(--t-drop) center / 100%; }
+.isk[data-skin="tears"] .isl-b::before { content: ""; position: absolute; inset: 0; background: var(--isk-line); -webkit-mask: var(--t-line) center / 100%; mask: var(--t-line) center / 100%; }
+.isk[data-skin="tears"] .isl-b > * { translate: 0 3px; scale: .9; }
+.isk[data-skin="tears"] :is(.isl-x .isl-av, .isl-top .isl-cv) { box-shadow: 0 0 0 1.5px var(--t-a), 1.5px 1.5px 0 2px var(--isk-line); }
