@@ -298,8 +298,8 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-mgrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px 0; }
 .lk-mem { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; min-height: 80px; padding: 4px 2px; border-radius: 14px; }
 .lk-mem > span:last-child { max-width: 100%; font-size: 11.5px; line-height: 1.3; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lk-mem.act .lk-av { color: var(--ink2); background: none; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line2); }
-.lk-mem.act[aria-pressed="true"] .lk-av { color: var(--btn-ink); background: var(--btn); box-shadow: none; }
+.lk-mem-i { width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--ink2); box-shadow: inset 0 0 0 1.5px var(--line2); }
+.lk-mem.act[aria-pressed="true"] .lk-mem-i { color: var(--btn-ink); background: var(--btn); box-shadow: none; }
 .lk-crown, .lk-kick { position: absolute; top: 0; left: calc(50% + 10px); width: 20px; height: 20px; border-radius: 10px; display: grid; place-items: center; color: var(--gold-ink); background: var(--solid); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 60%, transparent); }
 .lk-kick { color: #fff; background: var(--bad); box-shadow: none; }
 #lkroot :is(.lk-crown, .lk-kick) svg { width: 12px; height: 12px; stroke-width: 2; }
@@ -428,3 +428,43 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 .lk-minicard .so-tile.cv { width: 52px; height: 52px; }
 .so-tile.cv > img { width: 100%; height: 100%; object-fit: cover; }
 .lk-minicard small.s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 長按一則訊息（os/link/press.mjs）：一排表情、一格一格的動作。放在最上層的 dialog 裡，所以變數直接用 --wk-* */
+.lk-press { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; width: min(312px, calc(100vw - 16px)); max-width: none; max-height: none; overflow: visible; background: none; color: var(--wk-ink, #E8EDF6); font: 400 12.5px/1.35 var(--wk-sans, sans-serif); animation: lk-press-in var(--wk-t-fast, .16s) var(--wk-ease, ease) both; }
+.lk-press::backdrop { background: var(--wk-scrim, rgba(4, 8, 16, .5)); opacity: .55; }
+.lk-press button { appearance: none; border: 0; background: none; margin: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 14px; }
+.lk-press button:focus-visible { outline: 2px solid var(--wk-acc, #AEC8F5); outline-offset: -2px; }
+.lk-press-emo { display: flex; justify-content: space-between; margin-bottom: 8px; padding: 4px 8px; border-radius: 26px; background: var(--wk-surface-solid, #131B2B); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+.lk-press-emo button { width: 46px; height: 44px; border-radius: 22px; font-size: 24px; line-height: 44px; text-align: center; }
+.lk-press-emo button[aria-pressed="true"] { background: var(--wk-acc-soft, rgba(174, 200, 245, .14)); }
+.lk-press-box { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: calc(100dvh - 96px); overflow-y: auto; scrollbar-width: none; padding: 8px; border-radius: 20px; background: var(--wk-surface-solid, #131B2B); box-shadow: var(--wk-edge), var(--wk-float-shadow); --i: 21px; }
+.lk-press-box button { min-width: 0; height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.lk-press-box button > .so-i { color: var(--wk-ink-2, #9AAAC3); }
+.lk-press-box button.bad, .lk-press-box button.bad > .so-i { color: var(--wk-bad, #E58A80); }
+.lk-press-box button.wide { grid-column: 1 / -1; height: 46px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 0 14px; font-size: 15px; --i: 19px; }
+.lk-press-box button.from { font-weight: 600; padding-left: 10px; }
+.lk-press-ask { padding: 20px; border-radius: 20px; background: var(--wk-surface-solid, #131B2B); box-shadow: var(--wk-edge), var(--wk-float-shadow); }
+.lk-press-ask p { margin: 0 0 16px; font-size: 15px; line-height: 1.6; }
+.lk-press-ask > div { display: flex; gap: 12px; }
+.lk-press-ask button { flex: 1; height: 46px; border-radius: 23px; font-size: 15px; font-weight: 600; background: var(--wk-surface-2, rgba(174, 200, 245, .08)); text-align: center; }
+.lk-press-ask button.yes { color: var(--wk-bad, #E58A80); background: var(--wk-bad-soft, rgba(226, 153, 144, .14)); }
+.lk-msg.held .lk-bub { outline: 2px solid var(--wk-acc, #AEC8F5); outline-offset: 2px; }
+@keyframes lk-press-in { from { opacity: 0; transform: translate3d(0, 6px, 0); } }
+@media (hover: hover) { .lk-press button:not(.yes):hover { background: var(--wk-surface-2, rgba(174, 200, 245, .08)); } }
+@media (prefers-reduced-motion: reduce) { .lk-press { animation: none; } }
+html.wk-lite .lk-press { animation: none; }
+
+/* 聊天資訊（os/link/info.mjs）：元件用 os/social/kit.css 的，這裡只有最上面那一塊 */
+.lk-body.lk-info { position: relative; inset: auto; overflow: hidden auto; background: none; padding-left: 0; padding-right: 0; }
+.lk-info .lk-members { margin: 24px var(--pad) 0; }
+.lk-who { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 8px var(--pad) 0; text-align: center; }
+.lk-who > b { max-width: 100%; margin-top: 10px; font: 700 21px/1.35 var(--serif); letter-spacing: .02em; color: var(--ink); overflow-wrap: anywhere; }
+.lk-who > small { font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.lk-who-go { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-top: 4px; padding: 0 8px 0 14px; border-radius: 16px; font-size: 13px; font-weight: 500; color: var(--sel); background: var(--acc-soft); --i: 15px; }
+.lk-qs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 20px var(--pad) 0; }
+.lk-q { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 4px 0; border-radius: 16px; color: var(--ink2); }
+.lk-q > b { font: 500 12.5px/1.4 var(--sans); }
+.lk-q > span { position: relative; width: 50px; height: 50px; border-radius: 25px; display: grid; place-items: center; color: var(--ink); background: var(--surface); box-shadow: var(--edge), var(--shadow); --i: 21px; }
+.lk-q > span > .so-badge { position: absolute; top: -2px; right: -4px; }
+.lk-q[aria-checked="true"] { color: var(--ink); }
+.lk-q[aria-checked="true"] > span { color: var(--btn-ink); background: var(--btn); box-shadow: none; }

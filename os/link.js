@@ -231,7 +231,14 @@
 
   // ---------- 啟動 ----------
   const directRoute = /^#room=/.test(location.hash);
-  let first = { '#friends': 'contacts', '#requests': 'requests' }[location.hash];   // 舊的入口：直接打開那一頁
+  /** 網址要開哪裡：#room=聊天室、#friends 通訊錄、#requests 新的朋友。用過就清掉，下次點同一個通知才會再進來一次 */
+  function follow() {
+    const h = location.hash, id = /^#room=([0-9a-f-]{36})/i.exec(h)?.[1], key = { '#friends': 'contacts', '#requests': 'requests' }[h]; if (!id && !key) return;
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch { /* 網址改不了也照樣打開 */ }
+    if (key) page(key); else if (top().v === 'home' || S.chat?.id !== id) openRoom(id);
+  }
+  // 這一頁已經開著，又從通知、好友資料、共同日程點進某個聊天室
+  addEventListener('hashchange', function () { if (S.gate?.state !== 'ok') return; ext.over?.close(true); closeSheet(); follow(); });
   function boot(force) {
     return L.ready(force).then(function (g) {
       S.gate = g; S.me = g.me || null;
@@ -241,8 +248,7 @@
       loadFriends();
       payLoad().then(refundCheck, function () { /* 錢包讀不到就先不管 */ });
       render();
-      if (first && top().v === 'home') { page(first); first = ''; }
-      var m = /room=([0-9a-f-]{36})/i.exec(String(location.hash || '')); if (m && top().v === 'home') openRoom(m[1]);
+      if (top().v === 'home') follow();
     });
   }
   function stopAll() { if (S.listW) { S.listW.stop(); S.listW = null; } stopChat(); }
@@ -627,19 +633,23 @@
       return el(tag,{text:s.slice(skip,-skip)});
     });
   }
+  const FACES=['👍','❤️','😂','😮','😢','🙏'];
+  async function react(C,m,emoji) {
+    const next=await L.rpc('react',{p_id:m.id,p_emoji:m.reactions?.some(v=>v.mine&&v.emoji===emoji)?null:emoji});
+    if (C!==S.chat) return;
+    m.reactions=next;delete C.nodes['m'+m.id];paintList();
+  }
   function reactions(C,m) {
     openSheet('表情回應',el('div.lk-reactions.picker',null,
-      ['👍','❤️','😂','😮','😢','🙏'].map(emoji=>{
+      FACES.map(emoji=>{
         const mine=m.reactions?.some(v=>v.mine && v.emoji===emoji);
         const b=el('button',{'aria-pressed':String(!!mine),text:emoji});
         b.onclick=async()=>{
           if (C!==S.chat || b.disabled) return;
           b.disabled=true;
           try {
-            const next=await L.rpc('react',{p_id:m.id,p_emoji:mine?null:emoji});
-            if (C!==S.chat) return;
-            if (b.isConnected) closeSheet();
-            m.reactions=next;delete C.nodes['m'+m.id];paintList();
+            await react(C,m,emoji);
+            if (C===S.chat && b.isConnected) closeSheet();
           } catch(e){fail(e);} finally {b.disabled=false;}
         };
         return b;
@@ -1754,54 +1764,9 @@
   // ---------- 聊天資訊（私聊／群） ----------
   function vInfo() {
     var C = S.chat, i = C && C.info; if (!i) { back(); return; }
-    var body = el('div.lk-body'), hasBg = !!L.okImg(bgStore()[C.id]);
-    add(main, [topbar(i.kind === 'group' ? '群聊資訊' : '聊天資訊'), body]);
-    add(body,el('div.lk-list',null,[
-      kv('氣泡工坊',null,'bubble'),kv('本聊天室收藏', null, 'saved'),kv('匯出文字紀錄',null,'export'),kv('AI 授權與世界書',null,'scope'),
-      i.peer?.friend ? kv('好友資料與權限',null,'friend',{'data-id':i.peer.id}) : null,
-      i.peer ? kv('檢舉',null,'report',{'data-id':i.peer.id}) : null
-    ]));
-    var more = each(ext.infos, i, C), at = function (where) { return more.filter(function (x) { return (x.at || 'main') === where; }).map(function (x) { return x.node || x; }); };
-    add(body, at('head'));
-    if (i.kind === 'direct') {
-      var p = i.peer || {}, nm = p.remark || p.nickname || '聯機好友';
-      add(body, [
-        el('div.lk-who-card.big', null, [av(nm, p.avatar, 60), el('span.lk-tx', null, [el('b', { text: nm }), el('small', { text: p.remark ? '暱稱：' + p.nickname : '聯機好友' })])]),
-        el('div.lk-list', null, [rowBtn('people', '發起群聊', '拉 TA 和其他好友一起聊', 'group-with'), kv('備註', p.remark || '沒有', 'remark'), kv('查找聊天記錄', null, 'search')]), at('main'),
-        el('div.lk-list', null, [sw('消息免打擾', '有新訊息時不算進入口的數字', i.me.muted, 'tg-mute'), sw('置頂聊天', '', i.me.pinned, 'tg-pin')]),
-        el('div.lk-list', null, [kv('設置當前聊天背景', hasBg ? '已設定' : '', 'bg-set'), hasBg ? kv('恢復默認背景', null, 'bg-clear', null, { plain: true }) : null]),
-        at('tail'),
-        el('div.lk-list', null, [kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true }), kv('封鎖', null, 'block-peer', null, { danger: true, plain: true }), kv('刪除聯機好友', null, 'del-peer', null, { danger: true, plain: true })]),
-        el('p.lk-fine.center', { text: '清空只清你這邊看到的記錄，對方那邊不變。' })
-      ]);
-      return;
-    }
-    var own = i.me.owner, t = top(), ms = i.members || [], ownerM = ms.filter(function (m) { return m.owner; })[0];
-    add(body, [
-      el('section.lk-members', { 'aria-label': '群成員' }, [
-        el('div.lk-mgrid', null, ms.map(function (m) {
-          var nm = memName(m.id);
-          return el('button.lk-mem', { 'data-a': t.rm && !m.me ? 'kick' : 'member', 'data-id': m.id, 'aria-label': (t.rm && !m.me ? '移出 ' : '') + nm + (m.owner ? '，群主' : '') }, [av(nm, m.avatar, 48), m.owner ? el('i.lk-crown', { 'aria-hidden': 'true' }, svg('crown')) : null, t.rm && !m.me ? el('i.lk-kick', { 'aria-hidden': 'true' }, svg('minus')) : null, el('span', { text: m.me ? nm + '（我）' : nm })]);
-        }).concat([
-          el('button.lk-mem.act', { 'data-a': 'invite' }, [el('span.lk-av.grp', { style: '--d:48px', 'aria-hidden': 'true' }, svg('plus')), el('span', { text: '邀請' })]),
-          own && ms.length > 1 ? el('button.lk-mem.act', { 'data-a': 'rm-mode', 'aria-pressed': t.rm ? 'true' : 'false' }, [el('span.lk-av.grp', { style: '--d:48px', 'aria-hidden': 'true' }, svg(t.rm ? 'check' : 'minus')), el('span', { text: t.rm ? '完成' : '移出' })]) : null
-        ])),
-        t.rm ? el('p.lk-fine.center', { text: '點要移出的成員。' }) : null
-      ]), at('main'),
-      el('div.lk-list', null, [
-        kv('揪團約時間',C.planCounts?.pending ? C.planCounts.pending+' 場待回覆' : C.planCounts?.total ? C.planCounts.total+' 場揪團' : '時段投票','group-plans'),
-        own ? kv('群聊名稱', i.name, 'g-name') : kv('群聊名稱', i.name),
-        own ? el('button.lk-row.kv', { 'data-a': 'g-avatar' }, [el('span.lk-tx', null, el('b', { text: '群頭像' })), groupAv(i, 32), svg('chev')]) : null,
-        kv('群公告', i.notice ? chars(i.notice).slice(0, 14).join('') + (chars(i.notice).length > 14 ? '…' : '') : '沒有', own ? 'g-notice' : 'notice'),
-        kv('我在本群的暱稱', i.me.nick || '沒有', 'g-nick'),
-        own ? kv('群主', '我 · 轉讓', 'g-owner') : kv('群主', ownerM ? (ownerM.remark || ownerM.nick || ownerM.nickname) : '')
-      ]),
-      el('div.lk-list', null, [kv('查找聊天記錄', null, 'search'), sw('消息免打擾', '有新訊息時不算進入口的數字', i.me.muted, 'tg-mute'), sw('置頂聊天', '', i.me.pinned, 'tg-pin')]),
-      el('div.lk-list', null, [kv('設置當前聊天背景', hasBg ? '已設定' : '', 'bg-set'), hasBg ? kv('恢復默認背景', null, 'bg-clear', null, { plain: true }) : null]),
-      at('tail'),
-      el('div.lk-list', null, [kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true }), kv('退出群聊', null, 'leave', null, { danger: true, plain: true })]),
-      el('p.lk-fine.center', { text: '清空只清你這邊看到的記錄。群主退出時，最早進群的人會成為新的群主。' })
-    ]);
+    var body = el('div.lk-body.so.lk-info'); add(main, [topbar(i.kind === 'group' ? '群聊資訊' : '聊天資訊'), body]);
+    if (!ext.infoPage) { add(body, el('p.lk-loading', { text: '讀取中…' })); return; }   // 擴充還在載入，好了會重畫一次
+    var more = each(ext.infos, i, C); ext.infoPage(body, C, i, function (where) { return more.filter(function (x) { return (x.at || 'main') === where; }).map(function (x) { return x.node || x; }); });
   }
   function patchRoom(patch, msg) { var C = S.chat; return L.updateRoom(C.id, patch).then(function () { if (msg) toast(msg); if (S.listW) S.listW.now(); return refreshInfo(); }); }
   function memberSheet(id) {
@@ -2117,7 +2082,8 @@
       const next=await manage(m.id,'edit',v);
       if (valid()) {Object.assign(m,next);delete C.nodes['m'+m.id];paintList();}
     }));
-    push('表情回應',()=>reactions(C,m));
+    items.push({label:'表情回應',valid,resolveTarget,run:()=>reactions(C,m),
+      react:{list:FACES,mine:m.reactions?.find(v=>v.mine)?.emoji,pick:emoji=>react(C,m,emoji).catch(fail)}});
     push('收藏',async()=>{await manage(m.id,'save');toast('已加入本聊天室收藏');});
     if (C.info.kind==='direct'||C.info.me.owner) push(C.scope?.pin===m.id?'取消置頂':'置頂',async()=>{
       await manage(m.id,'pin'); await scope(C);
@@ -2308,6 +2274,7 @@
       if (S.friends) open(S.friends); else L.friends().then(function (f) { S.friends = f; open(f); }, fail);
     },
     'rm-mode': function () { var t = top(); t.rm = !t.rm; render(); },
+    'all-members': function () { top().all = true; render(); },
     kick: function (b) { var m = S.chat.mem[b.getAttribute('data-id')]; if (m) kick(m.id, m.remark || m.nick || m.nickname); },
     'g-name': function () { editSheet('群聊名稱', S.chat.info.name, { max: 30 }, function (v) { if (!v) throw new Error('群名不能空白'); return patchRoom({ name: v }, '群名改好了'); }); },
     'g-avatar': function () { pickImage(function (f) { return L.avatarFrom(f).then(function (d) { return patchRoom({ avatar: d }, '群頭像換好了'); }); }); },
@@ -2327,12 +2294,13 @@
   viewer.addEventListener('click', function (e) { if (e.target === viewer || e.target.tagName === 'IMG') closeViewer(); });
 
   // 長按（或右鍵、鍵盤 Enter）自己或別人的訊息：複製、撤回
+  const pressed=node=>{const items=messageActions(node);return ext.press&&items.length?{present:()=>ext.press(node,items)}:items;};
   import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
-    registerMenu('.lk-msg [data-menu]',messageActions);
+    registerMenu('.lk-msg [data-menu]',pressed);
     root.addEventListener('keydown',e=>{
       if ((e.key==='Enter' || e.key===' ') && e.target.matches('div[data-menu]')) {
         e.preventDefault();
-        openMenuFor(e.target,messageActions);
+        openMenuFor(e.target,pressed);
       }
     });
   }).catch(()=>toast('訊息選單載入失敗，請重新整理'));
@@ -2360,6 +2328,7 @@
     on:(name,fn)=>{(ext.subs[name] ||= []).push(fn);}, emit, each,
     el,add,clear,svg,av,groupAv,iconBtn,topbar,kv,sw,rowBtn,action,toggle,section,gateView,
     toast,fail,run,openSheet,closeSheet,confirmSheet,editSheet,pickSheet,copyText,ls,uid,top,go,back,render,
+    page,hasBackground:(id)=>!!L.okImg(bgStore()[id]),
     openRoom,leaveToHome,refreshInfo,patchRoom,loadFriends,setPanel,setInfo,memName,chatTitle,roomName,isMine,summary,reference,jumpTo,manage,
     queue,deliver,onIncoming,paintList,paintHead,paintReply,markRead,grow,draft,draftKey,scope,formatted,buildMsg,messageActions,media,together,calls,
     payLoad,payTx,money,pkDone,dayLabel,ago,hm,stickerChar,sendImage,openViewer,

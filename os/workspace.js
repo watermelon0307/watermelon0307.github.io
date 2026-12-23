@@ -3,7 +3,8 @@
    讀的地方（都是既有的，不另存第二份）：
      今天            GET /api/life/today（喝水、運動、每日小事）；「喝一杯」＝POST /api/life/trackers {kind:'water'}（跟舊版生活頁同一支，喝滿 8 杯時主要陪伴的 TA 會說一句）
      待辦            os/todo-core.js（和設定 › 待辦與行事曆同一份：/api/todos 的讀、加、勾，TA 幫你加的寫法）；刪除與完整清單在設定那一頁
-     接下來 7 天     GET /api/life/calendar（今天起 7 天；你的安排：todo,plan,reminder,date,birthday,anniversary,event）；每一筆標 API 給的 label
+     接下來 7 天     GET /api/life/calendar（今天起 7 天；你的安排：todo,plan,reminder,date,birthday,anniversary,event）；每一筆標 API 給的 label；
+                     另外疊上聊天室裡和朋友約好的（os/social/agenda.mjs，src＝room，只畫在這一頁）
      TA 的提醒       GET /api/life/plans（你請 TA 盯的監督計畫）＋行事曆的 reminder（TA 在聊天裡答應的提醒，還沒到的）
      日記            GET /api/life/journal?month=、PUT /api/life/journal/:date {note}（只改這一天的文字，貼紙不動）
      心情            os/mood-store.js（warmth.mood.v1；上鎖的那天不顯示那句話）
@@ -356,6 +357,7 @@
   /* ───────── 接下來 7 天（GET /api/life/calendar） ───────── */
   function evSub(it) {
     if (it.src === 'todo') return it.ref && it.ref.by && it.ref.by !== 'user' ? 'TA（' + (it.charName || 'TA') + '）幫你加的待辦' : '你的待辦';
+    if (it.src === 'room') return '和' + it.whoName + '的聊天室' + (it.late ? '，過期了' : '');
     if (it.src === 'event') return TC.eventText(it);
     if (it.src === 'plan') return '監督計畫' + (it.charName ? ' · ' + it.charName : '');
     return it.whoName || it.charName || '';
@@ -382,7 +384,7 @@
     const items = w.d.items.filter((x) => x.date === sel.k);
     let list;
     if (!items.length) list = '<p class="ws-muted ws-pad">' + (S.weekDay === 0 ? '今天' : (sel.d.getMonth() + 1) + '/' + sel.d.getDate()) + '沒有排定的安排。</p>';
-    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + tag(it.label || '依資料整理', it.gen) + (TC.canEditEvent(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="agenda-edit" data-id="' + esc(it.id) + '" aria-label="編輯' + esc(it.title) + '">編輯</button>' : TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>';
+    else list = '<ul class="ws-evs">' + items.slice(0, 12).map((it) => '<li class="ws-ev" data-src="' + esc(it.src) + '"><span class="ws-ev-t wk-num">' + esc(it.allDay ? '整天' : it.time || '') + '</span><div class="ws-ev-m"><span' + (it.done ? ' class="done"' : '') + '>' + esc(it.title) + '</span>' + (evSub(it) ? '<small>' + esc(evSub(it)) + '</small>' : '') + '</div>' + (it.src === 'room' ? go(it.go, '查看', 'wk-btn-ghost ws-act') : tag(it.label || '依資料整理', it.gen)) + (TC.canEditEvent(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="agenda-edit" data-id="' + esc(it.id) + '" aria-label="編輯' + esc(it.title) + '">編輯</button>' : TC.eventLink(it) ? '<button type="button" class="wk-btn-ghost ws-act" data-a="event" data-id="' + esc(it.id) + '" aria-label="開啟' + esc(it.title) + '">查看</button>' : '') + '</li>').join('') + '</ul>';
     const link=(key,day,label)=>'<button type="button" class="ws-link ws-calendar-link" data-a="'+key+'" data-day="'+day+'">'+esc(label)+'</button>';
     if(sel.n>12)list+='<p class="ws-more">'+link('calendar-search',sel.k,window.WarmthI18n.t('agenda.showDay').replace('{n}',sel.n))+'</p>';
     const more = !w.d.dayCounts && w.d.total > w.d.items.length ? '<p class="ws-more">這 7 天一共 ' + w.d.total + ' 筆，只載入了前 ' + w.d.items.length + ' 筆。</p>' : '';
@@ -400,6 +402,18 @@
       S.week = { d: { items: Array.isArray(d && d.items) ? d.items : [], total: Number(d && d.total) || 0, dayCounts:d?.dayCounts } };
       agenda.update(S.week.d.items, d?.now);
     } catch (e) { if (!ok()) return; S.week = { err: msg(e) }; }
+    renderWeek(); hero();
+    if (S.week.d) pals(S.week, t0, ok);
+  }
+  /* 聊天室裡和朋友約好的、交給我的待辦：另外讀，讀不到就當沒有 */
+  async function pals(week, t0, ok) {
+    let list; try { list = await (await import('./social/agenda.mjs')).mine(ymdOf(t0), ymdOf(addDays(t0, 6)), { carry: true }); } catch (e) { return; }
+    if (!list.length || !ok() || S.week !== week) return;
+    const now = ymdOf(t0), n = week.d.dayCounts ? Object.assign({}, week.d.dayCounts) : null;
+    const rows = list.map((x) => ({ id: 'room:' + x.id, src: 'room', date: x.late ? now : x.date, time: x.late ? '' : x.time, allDay: x.late || !x.time, late: x.late, title: x.title, whoName: x.room, go: x.go }));
+    if (n) rows.forEach((x) => { n[x.date] = (n[x.date] || 0) + 1; });
+    week.d.dayCounts = n || undefined; week.d.total += rows.length;
+    week.d.items = week.d.items.concat(rows).sort((p, q) => p.date.localeCompare(q.date) || (p.allDay ? '' : p.time || '').localeCompare(q.allDay ? '' : q.time || ''));
     renderWeek(); hero();
   }
 

@@ -5,6 +5,7 @@
    - 只在這台裝置的畫面上疊的兩種，預設關，你打開才讀：
        生理期＝月汐（warmth.cycle）的紀錄與估計；手帳／備忘錄提醒＝備忘錄（warmth.notes）裡設了提醒、沒上鎖的筆記。
      這兩種只在這個檔案裡讀 localStorage、直接畫出來：不呼叫任何 API、不進後端的行事曆、不進提示詞。
+   - 和朋友約好的：聊天室「共同日程」的活動、指派給我的待辦（os/social/agenda.mjs，讀雲端）。預設開；同樣只畫在畫面上，角色讀不到。
      開關存在 warmth.local.daybook（warmth.local.* 不跟雲端存檔走）。
    - 相遇紀念卡：跟主畫面「你和 TA」同一份資料（/api/home/pair、os/duo-cfg.js、os/together.js、os/me-avatar.js）。
    WarmthDaybook.mount({ meet, list, inst }) → { refresh(), stop() } */
@@ -26,7 +27,7 @@
   const svg = (d, s) => '<svg aria-hidden="true" width="' + (s || 18) + '" height="' + (s || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
 
   /* ───────── 只在這台裝置的畫面上疊的兩種 ───────── */
-  function local() { try { const o = JSON.parse(localStorage.getItem(LOCAL) || '{}'); return { cycle: o.cycle === true, notes: o.notes === true }; } catch (e) { return { cycle: false, notes: false }; } }
+  function local() { try { const o = JSON.parse(localStorage.getItem(LOCAL) || '{}'); return { cycle: o.cycle === true, notes: o.notes === true, pals: o.pals !== false }; } catch (e) { return { cycle: false, notes: false, pals: true }; } }
   function setLocal(v) { try { localStorage.setItem(LOCAL, JSON.stringify(Object.assign(local(), v))); return true; } catch (e) { return false; } }
   function noteRows(from, to) {
     let db = null;
@@ -40,6 +41,7 @@
     }
     return out;
   }
+  const palRow = (x) => ({ k: 'plan', id: 'pal:' + x.id, date: x.date, time: x.time, title: x.title, late: x.late, sub: T('palSub', '和{n}的聊天室', { n: x.room }) + (x.task ? '・' + T('palTask', '交給你的') : ''), go: x.go });
   function cycleOf(from, to) {
     const C = window.MoonCore;
     if (!C) return null;
@@ -74,10 +76,22 @@
   function when(n) { return n === 0 ? T('today', '今天') : n === 1 ? T('tomorrow', '明天') : n === 2 ? T('after', '後天') : n > 0 ? T('left', '還有 {n} 天', { n }) : T('ago', '{n} 天前', { n: -n }); }
 
   function mount(o) {
-    const W = window.WOS, inst = o.inst, S = { sel: 'all', view: 'list', month: '', day: '', all: false, past: false, days: null, cal: [], mon: null, err: '', pair: null, ver: 0, mver: 0, dead: false };
+    const W = window.WOS, inst = o.inst, S = { sel: 'all', view: 'list', month: '', day: '', all: false, past: false, days: null, cal: [], mon: null, pals: [], palMon: [], err: '', pair: null, ver: 0, mver: 0, dead: false };
     const live = () => !S.dead && W && W.live && W.isCurrentProfile?.() !== false;
     const today = () => (S.days && S.days.today) || ymd(new Date());
 
+    /* 和朋友約好的：另外讀，慢或讀不到都不擋住自己的日程 */
+    async function pals() {
+      if (!local().pals) return;
+      const t = ymd(new Date()), m = S.view === 'month' && S.month;
+      try {
+        const { mine } = await import('./social/agenda.mjs'), list = await (m ? mine(m + '-01', ymd(new Date(+m.slice(0, 4), +m.slice(5), 0))) : mine(t, add(t, 90), { carry: true }));
+        if (!live()) return;
+        if (m) { if (S.month !== m) return; S.palMon = list.map(palRow); }
+        else { const seen = new Set(); S.pals = list.filter((x) => { const id = x.id.split(':')[0]; if (x.repeat && seen.has(id)) return false; seen.add(id); return true; }).map(palRow); }   // 重複的只列最近一次
+        if (list.length) drawList();
+      } catch (e) { /* 伺服器或檔案還沒有：沒有這一類就好 */ }
+    }
     async function load() {
       if (!live()) return;
       const v = ++S.ver;
@@ -95,12 +109,12 @@
         if (v !== S.ver || !live()) return;
         S.err = String((e && e.message) || '讀不到日程').slice(0, 80);
       }
-      if (S.view === 'month') loadMonth(); else drawList();
+      if (S.view === 'month') loadMonth(); else { drawList(); pals(); }
       drawMeet();
     }
     async function loadMonth() {
       const m = S.month || (S.month = today().slice(0, 7)), from = m + '-01', d = dOf(from), to = ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)), v = ++S.mver;
-      drawList();
+      S.palMon = []; drawList(); pals();
       try {
         const r = await W.api('/api/life/calendar?from=' + from + '&to=' + to + '&src=todo,plan,reminder,date,birthday,anniversary,event&limit=500');
         if (v !== S.mver || !live()) return;
@@ -121,6 +135,7 @@
         if (at <= add(t, 90)) up.push({ k: 'anniversary', id: x.key + ':day' + n, date: at, title: T('dayN', '在一起第 {n} 天', { n }), sub: '和' + x.charName + '・情侶空間', day: x });
       }
       for (const r of S.cal) up.push(r);
+      if (lv.pals) up.push(...S.pals);
       if (lv.notes) up.push(...noteRows(t, add(t, 90)));
       const c = lv.cycle ? cycleOf(t, add(t, 90)) : null;
       if (c) up.push(...c.rows);
@@ -135,6 +150,7 @@
     function overlay(cycleEmpty) {
       const lv = local(), sel = S.sel, h = [];
       const one = (k, t, s) => '<label><span>' + t + '<small>' + s + '</small></span><input type="checkbox" role="switch" data-ov="' + k + '"' + (lv[k] ? ' checked' : '') + '></label>';
+      if ((sel === 'all' || sel === 'plan') && (!lv.pals || S.pals.length || S.palMon.length)) h.push(one('pals', T('ovPals', '疊上和朋友約好的'), T('ovPalsSub', '聊天室裡的共同日程、交給你的待辦。只畫在畫面上，TA 看不到')));
       if (sel === 'all' || sel === 'cycle') h.push(one('cycle', T('ovCycle', '疊上生理期'), lv.cycle && cycleEmpty ? T('ovCycleNone', '月汐裡還沒有紀錄') : T('ovLocal', '只畫在這台裝置的畫面上，不進行事曆，TA 也看不到')));
       if (sel === 'all' || sel === 'memo') h.push(one('notes', T('ovNotes', '疊上備忘錄的提醒'), T('ovNotesSub', '沒上鎖、設了提醒的筆記。同樣只畫在這台裝置')));
       return h.length ? '<div class="db-ov">' + h.join('') + '</div>' : '';
@@ -169,6 +185,7 @@
       const m = S.month, first = dOf(m + '-01'), len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), from = m + '-01', to = m + '-' + p2(len), lv = local(), ready = S.mon && S.mon.m === m;
       let list = ready ? S.mon.rows.slice() : [];
       const c = lv.cycle ? cycleOf(from, to) : null;
+      if (lv.pals) list = list.concat(S.palMon);
       if (lv.notes) list = list.concat(noteRows(from, to));
       list = list.filter((x) => S.sel === 'all' || x.k === S.sel);
       const by = {}; list.forEach((x) => (by[x.date] = by[x.date] || []).push(x));
@@ -345,6 +362,7 @@
       const k = e.target && e.target.getAttribute && e.target.getAttribute('data-ov');
       if (!k) return;
       if (!setLocal({ [k]: e.target.checked })) { W.toast('這台裝置存不了這個選擇'); drawList(); return; }
+      if (k === 'pals') pals();
       if (k === 'cycle' && e.target.checked && !window.MoonCore) script('cycle-core.js').then(() => { if (!window.MoonCore) W.toast('月汐的資料讀不到，稍後再試'); drawList(); }); else drawList();
     }
     function openDuo() {

@@ -381,13 +381,13 @@ async function run() {
   await say(fa, '這句打錯了');
   ok(await sees(fa, '這句打錯了') && await sees(fb, '這句打錯了'), '送出一句（兩邊都看到）');
   await menuOn(fa, '這句打錯了');
-  eq((await texts(fa, '.warmth-context [role=menuitem]')).join('|'), '引用|編輯|表情回應|收藏|置頂|轉發|複製|撤回', '自己的訊息可以編輯和撤回');
+  const own = await texts(fa, '.warmth-context [role=menuitem]'); ok(['引用', '複製', '轉發', '收藏', '編輯', '置頂', '撤回'].every((x) => own.includes(x)) && !own.includes('檢舉') && own.at(-1) === '撤回', '自己的訊息可以編輯和撤回，撤回放最後', own);
   await shot(A, 'message-menu');
   await menuAction(fa, '撤回'); await sheetGone(fa);
   ok(await until(async () => !(await bubbles(fa)).some((b) => /這句打錯了/.test(b.t)), 5000), '撤回：自己這邊那句不見了');
   ok(await until(async () => !(await bubbles(fb)).some((b) => /這句打錯了/.test(b.t)) && /撤回了一則訊息/.test((await sysLines(fb)).join()), 9000), '對方那邊也不見了，留一行「小禾 撤回了一則訊息」', await sysLines(fb));
   await menuOn(fb, '嗨，阿原');
-  eq((await texts(fb, '.warmth-context [role=menuitem]')).join('|'), '檢舉|引用|表情回應|收藏|置頂|轉發|複製', '別人的訊息可以檢舉、複製，不可編輯或撤回');
+  const his = await texts(fb, '.warmth-context [role=menuitem]'); ok(['引用', '複製', '轉發', '收藏', '檢舉'].every((x) => his.includes(x)) && !his.includes('編輯') && !his.includes('撤回') && his.at(-1) === '檢舉', '別人的訊息可以檢舉、複製，不可編輯或撤回', his);
   await menuAction(fb, '複製'); await sleep(300);
   ok(/複製好了/.test(await toast(fb)), '複製', await toast(fb));
   await say(fa, '這句留著');

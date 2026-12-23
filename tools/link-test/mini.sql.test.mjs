@@ -96,6 +96,11 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   assert.deepEqual(p.marks.map((m) => [m.p === b.id, !!m.v.stale]).sort(), [[false, false], [true, true]].sort())
   const mine = await b.rpc('mini_mine', { p_from: '2027-01-01T00:00:00Z', p_to: '2027-02-01T00:00:00Z' })
   assert.deepEqual(mine.items.map((x) => [x.title, x.name, x.answer ?? null]), [['線下聚會', '日系同好', 'yes']])
+  const wk = (await a.put(group, 'calendar', 'event', { title: '週六練舞', due: '2026-12-05T06:00:00Z', data: { start: '2026-12-05T06:00:00Z', repeat: 'week', tz: 'Asia/Taipei', 'x2027-01-09': 1, stop: '2027-01-30' } })).item
+  const span = async (from, to) => (await b.rpc('mini_mine', { p_from: from, p_to: to })).items.map((x) => x.title)
+  assert.deepEqual((await b.rpc('mini_mine', { p_from: '2027-01-01T00:00:00Z', p_to: '2027-02-01T00:00:00Z' })).items.find((x) => x.id === wk.id).data, { start: '2026-12-05T06:00:00Z', repeat: 'week', tz: 'Asia/Taipei', 'x2027-01-09': 1, stop: '2027-01-30' })
+  assert.deepEqual([await span('2027-03-01T00:00:00Z', '2027-03-08T00:00:00Z'), await span('2026-11-01T00:00:00Z', '2026-11-08T00:00:00Z')], [[], []])
+  await a.rpc('mini_drop', { p_id: wk.id })
   ok('活動改時間後，別人的報名標成需要重新確認；行程可以跨聊天室列出來')
 
   // ---------- 交換日記 ----------

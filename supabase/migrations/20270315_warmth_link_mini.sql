@@ -111,10 +111,14 @@ create index if not exists warmth_mini_blobs_room on public.warmth_mini_blobs (r
 /* ---------- 規則表 ---------- */
 insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, agree, history, most, body, data) values
   -- 生活
-  ('calendar', 'event',   'any', 'lead', 'lead', 'no', '{"join":{"size":300,"stale":["start","end","place"]},"like":{}}', false, false, 1500, 2000, 4000),
+  ('calendar', 'event',   'any', 'lead', 'lead', 'no', '{"join":{"size":500,"stale":["start","end","place"]},"free":{"size":300},"like":{}}', false, false, 1500, 2000, 6000),
+  ('calendar', 'day',     'any', 'author', 'author', 'no', '{}', false, false, 200, 200, 400),
+  ('calendar', 'cover',   'any', 'any',  'any',  'no', '{}', false, false, 240, 100, 400),
   ('todo',     'list',    'any', 'any',  'lead', 'no', '{}', false, false, 60, 500, 2000),
   ('todo',     'task',    'any', 'any',  'any',  'no', '{"done":{"size":60},"like":{}}', false, false, 3000, 2000, 4000),
-  ('notes',    'page',    'any', 'any',  'lead', 'no', '{"like":{},"star":{}}', false, true, 600, 60000, 20000),
+  ('notes',    'page',    'any', 'any',  'lead', 'no', '{"like":{},"star":{},"at":{"size":160}}', false, true, 600, 60000, 20000),
+  ('notes',    'spot',    'any', 'any',  'lead', 'no', '{}', false, false, 600, 200, 600),
+  ('notes',    'edition', 'any', 'lead', 'lead', 'no', '{}', false, false, 2000, 200, 800),
   ('table',    'sheet',   'any', 'any',  'lead', 'no', '{"star":{}}', false, true, 60, 2000, 20000),
   ('table',    'row',     'any', 'any',  'any',  'no', '{}', false, false, 5000, 2000, 12000),
   ('board',    'board',   'any', 'any',  'lead', 'no', '{"star":{}}', false, false, 60, 500, 4000),
@@ -123,47 +127,54 @@ insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, a
   ('project',  'card',    'any', 'any',  'any',  'no', '{"like":{}}', false, false, 4000, 8000, 12000),
   ('project',  'log',     'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 4000, 4000, 4000),
   ('files',    'folder',  'any', 'any',  'lead', 'no', '{}', false, false, 200, 200, 1000),
-  ('files',    'file',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{}}', false, false, 2000, 2000, 4000),
-  ('poll',     'poll',    'any', 'lead', 'lead', 'no', '{"vote":{"size":300,"secret":"opt","close":true},"like":{}}', false, false, 600, 1000, 8000),
+  ('files',    'file',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{}}', false, false, 2000, 2000, 6000),
+  ('files',    'version', 'any', 'lead', 'lead', 'no', '{}', false, false, 2000, 500, 6000),
+  ('poll',     'poll',    'any', 'lead', 'lead', 'no', '{"vote":{"size":300,"secret":"opt","close":true},"late":{"size":300,"secret":"late","close":true},"like":{}}', false, false, 600, 1000, 8000),
+  ('poll',     'option',  'any', 'author', 'lead', 'no', '{}', false, false, 3000, 200, 400),
   ('faq',      'ask',     'any', 'lead', 'lead', 'no', '{"up":{},"star":{}}', false, false, 1000, 8000, 6000),
   ('faq',      'reply',   'any', 'author', 'lead', 'no', '{"up":{"who":"other"}}', false, false, 6000, 8000, 6000),
   ('study',    'room',    'any', 'any',  'lead', 'no', '{"here":{"size":300}}', false, false, 20, 500, 6000),
-  ('study',    'log',     'any', 'author', 'author', 'no', '{"like":{}}', false, false, 5000, 500, 1000),
+  ('study',    'log',     'any', 'author', 'author', 'no', '{"like":{}}', false, false, 5000, 500, 8000),
   ('study',    'deck',    'any', 'any',  'lead', 'no', '{"star":{}}', false, false, 100, 1000, 2000),
   ('study',    'word',    'any', 'any',  'any',  'no', '{"know":{"size":200}}', false, false, 5000, 1000, 2000),
   ('study',    'quiz',    'any', 'author', 'lead', 'no', '{"score":{"size":600}}', false, false, 500, 4000, 40000),
-  ('forge',    'app',     'any', 'lead', 'lead', 'no', '{"like":{},"use":{"size":60}}', false, true, 60, 150000, 8000),
-  ('forge',    'store',   'any', 'any',  'lead', 'no', '{}', false, false, 400, 500, 60000),
+  ('study',    'sheet',   'any', 'author', 'lead', 'both', '{}', false, false, 3000, 100, 60000),
+  ('forge',    'app',     'any', 'lead', 'lead', 'no', '{"like":{},"use":{"size":60}}', false, true, 40, 150000, 8000),
+  ('forge',    'store',   'any', 'any',  'any',  'no', '{}', false, false, 3000, 500, 20000),
   ('flow',     'rule',    'lead', 'lead', 'lead', 'no', '{}', false, false, 60, 1000, 8000),
   ('flow',     'run',     'any', 'author', 'lead', 'no', '{}', false, false, 1000, 1000, 2000),
   -- 回憶
-  ('memory',   'memory',  'any', 'any',  'any',  'no', '{"agree":{},"like":{}}', true, true, 2000, 4000, 6000),
-  ('diary',    'book',    'any', 'lead', 'lead', 'no', '{"star":{}}', false, false, 40, 500, 4000),
-  ('diary',    'entry',   'any', 'author', 'author', 'swap', '{"like":{},"seen":{}}', false, false, 5000, 12000, 8000),
+  ('memory',   'memory',  'any', 'any',  'lead', 'no', '{"agree":{},"like":{}}', true, true, 2000, 4000, 24000),
+  ('diary',    'book',    'any', 'lead', 'lead', 'no', '{"star":{}}', false, false, 40, 500, 6000),
+  ('diary',    'entry',   'any', 'author', 'author', 'swap', '{"like":{},"seen":{}}', false, false, 5000, 12000, 24000),
   ('diary',    'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 10000, 1000, 1000),
   ('album',    'album',   'any', 'any',  'lead', 'no', '{"star":{}}', false, false, 200, 1000, 2000),
   ('album',    'photo',   'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 5000, 1000, 2000),
   ('album',    'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 10000, 500, 500),
-  ('capsule',  'capsule', 'any', 'author', 'author', 'until', '{"like":{},"seen":{}}', false, false, 300, 12000, 6000),
-  ('wish',     'wish',    'any', 'any',  'lead', 'no', '{"want":{},"like":{}}', false, false, 1000, 2000, 4000),
+  ('capsule',  'capsule', 'any', 'author', 'author', 'until', '{"like":{},"seen":{},"say":{"size":900}}', false, false, 300, 12000, 6000),
+  ('wish',     'wish',    'any', 'any',  'lead', 'no', '{"want":{},"like":{},"say":{"size":700}}', false, false, 1000, 2000, 4000),
   ('travel',   'trip',    'any', 'any',  'lead', 'no', '{"star":{}}', false, false, 80, 4000, 8000),
   ('travel',   'stop',    'any', 'any',  'any',  'no', '{"like":{},"been":{}}', false, false, 3000, 2000, 4000),
-  ('travel',   'cost',    'any', 'lead', 'lead', 'no', '{}', false, false, 3000, 500, 4000),
+  ('travel',   'day',     'any', 'any',  'lead', 'no', '{"line":{"size":500},"like":{}}', false, false, 1500, 1000, 4000),
+  ('travel',   'cost',    'any', 'lead', 'lead', 'no', '{"ok":{}}', false, false, 3000, 500, 4000),
   ('travel',   'pack',    'any', 'any',  'any',  'no', '{"done":{}}', false, false, 1000, 200, 1000),
   ('travel',   'photo',   'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 2000, 1000, 2000),
-  ('watch',    'film',    'any', 'any',  'lead', 'no', '{"score":{"size":300},"seen":{"size":100},"want":{}}', false, false, 2000, 2000, 6000),
+  ('watch',    'film',    'any', 'any',  'lead', 'no', '{"seen":{"size":100},"want":{}}', false, false, 2000, 2000, 6000),
+  ('watch',    'review',  'any', 'author', 'author', 'both', '{"like":{}}', false, false, 8000, 1000, 200),
   ('watch',    'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 6000, 2000, 1000),
-  ('books',    'book',    'any', 'any',  'lead', 'no', '{"page":{"size":200},"score":{"size":200},"want":{}}', false, false, 2000, 2000, 4000),
+  ('books',    'book',    'any', 'any',  'lead', 'no', '{"page":{"size":1800},"score":{"size":600},"want":{}}', false, false, 2000, 2000, 8000),
   ('books',    'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 6000, 4000, 1000),
-  ('clips',    'clip',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{}}', false, false, 3000, 8000, 6000),
-  ('collage',  'collage', 'any', 'any',  'lead', 'no', '{"like":{}}', false, false, 200, 1000, 40000),
-  ('weekly',   'week',    'any', 'any',  'lead', 'no', '{"like":{},"agree":{}}', false, false, 600, 12000, 20000),
+  ('clips',    'clip',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{},"seen":{}}', false, false, 3000, 8000, 6000),
+  ('clips',    'box',     'any', 'any',  'lead', 'no', '{}', false, false, 60, 500, 1000),
+  ('collage',  'collage', 'any', 'any',  'lead', 'no', '{"like":{},"here":{"size":120}}', false, false, 200, 1000, 40000),
+  ('weekly',   'week',    'any', 'any',  'lead', 'no', '{"like":{},"agree":{}}', true, false, 600, 12000, 20000),
   ('yearbook', 'book',    'any', 'any',  'lead', 'no', '{"agree":{},"like":{}}', true, true, 60, 8000, 60000),
-  ('trail',    'step',    'any', 'author', 'author', 'no', '{"like":{}}', false, false, 3000, 1000, 2000),
-  ('farm',     'farm',    'any', 'any',  'lead', 'no', '{"like":{}}', false, false, 3, 1000, 20000),
+  ('trail',    'step',    'any', 'any',  'lead', 'no', '{"like":{}}', false, false, 3000, 1000, 2000),
+  ('trail',    'print',   'any', 'author', 'author', 'no', '{"like":{}}', false, false, 9000, 1000, 1000),
+  ('farm',     'farm',    'any', 'any',  'lead', 'no', '{"like":{},"look":{}}', false, false, 3, 1000, 20000),
   ('farm',     'plot',    'any', 'any',  'any',  'no', '{}', false, false, 200, 100, 1000),
-  ('farm',     'log',     'any', 'author', 'author', 'no', '{}', false, false, 4000, 200, 600),
-  ('pet',      'pet',     'any', 'any',  'lead', 'no', '{"like":{}}', false, false, 6, 1000, 12000),
+  ('farm',     'log',     'any', 'author', 'author', 'no', '{"ate":{}}', false, false, 4000, 200, 1200),
+  ('pet',      'pet',     'any', 'any',  'lead', 'no', '{"like":{},"name":{"size":80},"touch":{"size":60}}', false, false, 6, 1000, 12000),
   ('pet',      'care',    'any', 'author', 'author', 'no', '{}', false, false, 8000, 200, 600),
   ('nest',     'room',    'any', 'any',  'lead', 'no', '{"like":{}}', false, true, 12, 1000, 60000),
   ('nest',     'visit',   'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 2000, 500, 600),
@@ -172,26 +183,31 @@ insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, a
   ('tacit',    'answer',  'any', 'author', 'author', 'both', '{}', false, false, 6000, 2000, 6000),
   ('host',     'game',    'any', 'lead', 'lead', 'no', '{"here":{"size":200},"like":{}}', false, false, 300, 8000, 20000),
   ('host',     'turn',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 20000, 2000, 4000),
-  ('music',    'deck',    'any', 'any',  'lead', 'no', '{"here":{"size":100}}', false, false, 12, 500, 8000),
-  ('music',    'track',   'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 2000, 1000, 4000),
-  ('cinema',   'show',    'any', 'any',  'lead', 'no', '{"here":{"size":100},"like":{}}', false, false, 300, 1000, 6000),
-  ('cinema',   'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 10000, 300, 400),
+  ('music',    'deck',    'lead', 'lead', 'lead', 'no', '{"here":{"size":100}}', false, false, 12, 500, 8000),   -- 播放由 warmth_link_play 改（20270336）
+  ('music',    'track',   'any', 'lead', 'lead', 'no', '{"like":{},"skip":{}}', false, false, 2500, 12000, 4000),
+  ('music',    'line',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 10000, 120, 200),
+  ('music',    'tape',    'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 200, 1000, 24000),
+  ('cinema',   'show',    'any', 'lead', 'lead', 'no', '{"here":{"size":100},"like":{},"seat":{"size":40},"ask":{}}', false, false, 300, 1000, 8000),
+  ('cinema',   'note',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 20000, 200, 200),
   ('draw',     'canvas',  'any', 'any',  'lead', 'no', '{"like":{}}', false, false, 300, 500, 4000),
   ('draw',     'ink',     'any', 'author', 'lead', 'no', '{}', false, false, 30000, 20, 24000),
   ('cowrite',  'work',    'any', 'lead', 'lead', 'no', '{"star":{},"like":{}}', false, true, 200, 8000, 20000),
   ('cowrite',  'part',    'any', 'author', 'lead', 'no', '{"like":{},"pick":{}}', false, false, 10000, 12000, 12000),
-  ('live',     'live',    'any', 'lead', 'lead', 'no', '{"here":{"size":200},"like":{}}', false, false, 300, 1000, 4000),
+  ('live',     'live',    'any', 'lead', 'lead', 'no', '{"like":{},"hand":{}}', false, false, 300, 1000, 6000),   -- 誰在場、誰是主播在 20270336
+  ('live',     'say',     'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 20000, 200, 200),
   -- 同好
-  ('library',  'work',    'any', 'any',  'lead', 'no', '{"mine":{"size":600},"want":{}}', false, false, 5000, 2000, 6000),
-  ('library',  'pitch',   'any', 'author', 'lead', 'no', '{"take":{"who":"other","size":300},"like":{}}', false, false, 2000, 4000, 4000),
-  ('swap',     'round',   'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 400, 1000, 12000),
-  ('swap',     'pick',    'any', 'author', 'author', 'both', '{"done":{"who":"other","size":600},"like":{}}', false, false, 4000, 4000, 12000),
+  ('library',  'work',    'any', 'any',  'lead', 'no', '{"mine":{"size":1800},"want":{}}', false, false, 5000, 2000, 6000),
+  ('library',  'pitch',   'any', 'author', 'lead', 'no', '{"take":{"who":"other","size":600},"like":{}}', false, false, 2000, 4000, 4000),
+  ('swap',     'round',   'any', 'lead', 'lead', 'no', '{"like":{},"join":{}}', false, false, 400, 1000, 12000),
+  ('swap',     'pick',    'any', 'author', 'author', 'both', '{"done":{"who":"other","size":2000},"like":{}}', false, false, 4000, 4000, 12000),
   ('talk',     'topic',   'any', 'lead', 'lead', 'no', '{"star":{},"pass":{"size":100}}', false, false, 1000, 4000, 4000),
-  ('talk',     'post',    'any', 'author', 'lead', 'no', '{"like":{}}', false, false, 20000, 4000, 3000),
+  ('talk',     'post',    'any', 'author', 'lead', 'close', '{"like":{"secret":"yes"}}', false, false, 20000, 4000, 3000),   -- 照看到第幾話打開：內容與回應走 20270332
   ('arcade',   'round',   'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 2000, 500, 24000),
   ('arcade',   'score',   'any', 'author', 'author', 'no', '{"like":{}}', false, false, 10000, 500, 6000),
   ('ranking',  'year',    'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 60, 1000, 8000),
-  ('ranking',  'ballot',  'any', 'author', 'author', 'close', '{}', false, false, 3000, 1000, 6000)
+  ('ranking',  'award',   'any', 'lead', 'lead', 'no', '{}', false, false, 1200, 300, 1000),
+  ('ranking',  'nominee', 'any', 'author', 'lead', 'no', '{}', false, false, 12000, 600, 2000),
+  ('ranking',  'ballot',  'any', 'author', 'author', 'close', '{}', false, false, 20000, 1000, 6000)   -- 選了誰放在 vault，開票才算：20270332
 on conflict (app, kind) do update set post = excluded.post, edit = excluded.edit, lose = excluded.lose, hide = excluded.hide,
   marks = excluded.marks, agree = excluded.agree, history = excluded.history, most = excluded.most, body = excluded.body, data = excluded.data;
 
@@ -207,6 +223,7 @@ begin
     perform public.warmth_link__member(r.parent, p_me);
     select * into r from public.warmth_link_rooms where id = r.parent;
   end if;
+  if p_write and r.kind = 'group' then perform public.warmth_link__mini_gate(r.id, p_me); end if;   -- 身分組不能用小程式、正被禁言的人只能看（20270314）
   if p_write and r.kind = 'direct' then
     peer := case when r.a_id = p_me then r.b_id else r.a_id end;
     if public.warmth_link__is_blocked(p_me, peer) or not public.warmth_link__is_friend(p_me, peer) then
@@ -575,13 +592,14 @@ create or replace function public.warmth_link_mini_mine(p_from timestamptz, p_to
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('now', now(), 'items', coalesce(jsonb_agg(x.j order by x.due), '[]'::jsonb)) from (
     select i.due, jsonb_build_object('id', i.id, 'room', i.room_id, 'app', i.app, 'kind', i.kind, 'title', i.title, 'due', i.due, 'state', i.state, 'mine', i.duty = me.id,
-        'data', jsonb_strip_nulls(jsonb_build_object('end', i.data -> 'end', 'allDay', i.data -> 'allDay', 'place', i.data -> 'place', 'repeat', i.data -> 'repeat')),
+        'data', (select coalesce(jsonb_object_agg(d.key, d.value), '{}'::jsonb) from jsonb_each(i.data) d where d.key in ('start', 'end', 'allDay', 'tz', 'place', 'repeat', 'stop') or d.key ~ '^x\d{4}-'),
         'answer', (select value ->> 's' from public.warmth_mini_marks where item = i.id and kind = 'join' and pid = me.id),
         'name', case when r.kind = 'group' then r.name else (select coalesce(nullif(f.remark, ''), p.nickname) from public.warmth_link_profiles p
            left join public.warmth_link_friends f on f.user_id = me.id and f.friend_id = p.id where p.id = case when r.a_id = me.id then r.b_id else r.a_id end) end) j
       from (select public.warmth_link__me() id) me join public.warmth_link_members m on m.user_id = me.id join public.warmth_link_rooms r on r.id = m.room_id
         join public.warmth_mini_items i on i.room_id = r.id and not i.gone and i.due is not null
-          and ((i.app = 'calendar' and i.kind = 'event' and i.state <> 'canceled' and (i.data ->> 'repeat' is not null or i.due between p_from - interval '7 days' and p_to))
+          and ((i.app = 'calendar' and i.kind = 'event' and i.state <> 'canceled' and (i.due between p_from - interval '32 days' and p_to
+            or (i.data ->> 'repeat' is not null and i.due <= p_to and coalesce(i.data ->> 'stop', '9999') >= to_char(p_from - interval '2 days', 'YYYY-MM-DD'))))
             or (i.app = 'todo' and i.kind = 'task' and i.duty = me.id and i.state <> 'done' and i.due < p_to))
      where not exists (select from public.warmth_link_blocks b where b.user_id = me.id and b.blocked_id = i.author)
      order by i.due limit 400) x

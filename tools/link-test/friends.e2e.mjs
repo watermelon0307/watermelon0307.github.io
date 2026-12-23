@@ -147,8 +147,7 @@ async function run(a,b) {
   await a.chat.getByText('好，來畫海邊的夏天。',{exact:true}).first().waitFor();
   await a.chat.getByText('已編輯',{exact:true}).first().waitFor();
   await a.chat.getByText('好，來畫海邊的夏天。',{exact:true}).first().press('Enter');
-  await a.chat.getByRole('menuitem',{name:'表情回應'}).click();
-  await a.chat.locator('.picker').getByText('👍',{exact:true}).click();
+  await a.chat.getByRole('group',{name:'表情回應'}).getByRole('button',{name:'👍'}).click();
   await b.chat.locator('.lk-reactions').getByText('👍 1',{exact:true}).waitFor();
   await b.chat.locator('[data-a=info]').click();
   await b.chat.locator('[data-a=search]').click();

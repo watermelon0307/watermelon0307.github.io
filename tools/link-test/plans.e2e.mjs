@@ -99,7 +99,7 @@ async function launch(user, info = false, size = width) {
   if (info) {
     await q('button[data-p=plus][data-plans-pending="1"]').waitFor()
     await q('[data-a=info]').tap()
-    assert.match(await q('[data-a=group-plans]').innerText(), /1 場待回覆/)
+    assert.match(await q('[data-a=group-plans]').getAttribute('aria-label'), /1 場待回覆/)
   } else {
     await q('button[data-p=plus]').tap()
     // 「揪團約時間」在＋面板的第二頁：先滑過去
