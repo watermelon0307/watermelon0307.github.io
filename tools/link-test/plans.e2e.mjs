@@ -102,7 +102,8 @@ async function launch(user, info = false, size = width) {
     assert.match(await q('[data-a=group-plans]').innerText(), /1 場待回覆/)
   } else {
     await q('button[data-p=plus]').tap()
-    await q('[data-a=group-plans]').waitFor()
+    // 「揪團約時間」在＋面板的第二頁：先滑過去
+    await q('[data-a=group-plans]').evaluate((b) => b.closest('.lk-pages')?.scrollTo({ left: b.closest('.lk-grid').offsetLeft, behavior: 'instant' }))
     await shot('entry', q('[data-a=group-plans]'))
   }
   await q('[data-a=group-plans]').tap()

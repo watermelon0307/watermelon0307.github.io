@@ -110,20 +110,21 @@ async function run(a,b) {
   await Promise.all([open(a,390),open(b,424)]);
   await a.main.getByText('晴子',{exact:true}).first().waitFor();
   await image(a,'home');
+  // 「＋」打開好友中心，對方的申請提示也開好友中心；加好友的每一步由 tools/social-test/people.e2e.mjs 測
   await a.main.locator('.wf-add').click();
-  await a.chat.locator('[data-a=add]').first().click();
-  await a.chat.locator('#lk-code').fill(b.me.code);
-  await a.chat.locator('[data-f=find]').click();
-  await a.chat.locator('#lk-note').fill('一起讀書嗎？');
-  await a.chat.locator('[data-f=req]').click();
+  await a.main.frameLocator('iframe[title="Social"]').locator('.so-view').first().waitFor();
+  await a.p.evaluate(()=>window.WarmthOS.back());
+  await a.rpc('request',{p_code:b.me.code,p_note:'一起讀書嗎？'});
   await b.main.locator('.wf-request').click({timeout:5000});
-  await b.chat.locator('[data-y="1"]').click();
+  await b.main.frameLocator('iframe[title="Social"]').locator('.so-view').first().waitFor();
+  await b.p.evaluate(()=>window.WarmthOS.back());
+  const {incoming:[asked]}=await b.rpc('requests');
+  await b.rpc('respond',{p_id:asked.id,p_accept:true});
   await row(a).waitFor({state:'attached',timeout:5000});
   assert.ok(a.pulses>0 && b.pulses>0,'Both clients must receive PostgreSQL changes over WebSocket');
   console.log('PASS request, acceptance and Realtime',a.pulses,b.pulses);
   const back=u=>u.chat.locator('.lk-top [data-a=back]').click();
-  await Promise.all([back(a),back(b)]);
-  await sleep(500);
+  await sleep(700);
   await row(a).click();
   const send=async(u,msg)=>{
     await u.chat.locator('#lk-in').fill(msg);

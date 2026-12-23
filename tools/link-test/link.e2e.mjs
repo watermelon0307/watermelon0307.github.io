@@ -180,11 +180,10 @@ const sfn = (fr, f, more) => fr.click('#lksheet [data-f="' + f + '"]' + (more ||
 const sheetOpen = (fr) => fr.waitForSelector('#lksheet.on', { timeout: 6000 }).then(() => sleep(420));
 const sheetGone = (fr) => until(() => fr.evaluate(() => document.getElementById('lksheet').hidden), 4000);
 const closeSheet = async (fr) => { if (await has(fr, '#lksheet.on')) { await fr.click('#lksheet [data-a="sheet-close"]'); await sheetGone(fr); } };
-const tab = async (fr, t) => { await fr.click('#lkroot .wk-seg [data-t="' + t + '"]'); await sleep(350); };
 const backBtn = async (fr) => { await fr.click('#lkmain .lk-top [data-a="back"]'); await sleep(450); };
 const view = (fr) => fr.evaluate(() => (/v-(\w+)/.exec(document.getElementById('lkmain').className) || [])[1] || '');
 const homeView = async (fr) => { for (let i = 0; i < 5 && (await view(fr)) !== 'home'; i++) await backBtn(fr); await sleep(200); };
-const openRoomRow = async (fr, id) => { await homeView(fr); await tab(fr, 'msgs'); await poke(fr); await fr.click('#lk-home .lk-row.room[data-id="' + id + '"]'); await fr.waitForSelector('#lk-in', { timeout: 8000 }); await until(() => fr.evaluate(() => !document.querySelector('#lk-msgs .lk-loading')), 6000); await sleep(350); };
+const openRoomRow = async (fr, id) => { await homeView(fr); await poke(fr); await fr.click('#lk-home .lk-row.room[data-id="' + id + '"]'); await fr.waitForSelector('#lk-in', { timeout: 8000 }); await until(() => fr.evaluate(() => !document.querySelector('#lk-msgs .lk-loading')), 6000); await sleep(350); };
 const say = async (fr, t) => { await fr.fill('#lk-in', t); await fr.click('#lkroot [data-a="send"]'); };
 const bubbles = (fr) => fr.evaluate(() => [...document.querySelectorAll('#lk-msgs .lk-msg')].map((m) => ({ id: Number(m.getAttribute('data-id')) || 0, me: m.classList.contains('me'), bot: m.classList.contains('bot'), cls: m.className, t: (m.querySelector('.lk-bub') || m.querySelector('.lk-pk') || m).innerText.trim(), who: (m.querySelector('.lk-who') || {}).innerText || '', st: (m.querySelector('.lk-st') || {}).innerText || '' })));
 const sees = (fr, t, ms) => until(async () => (await bubbles(fr)).some((b) => b.t.indexOf(t) >= 0 && !/pending|failed/.test(b.cls)), ms || 9000);
@@ -250,64 +249,37 @@ async function run() {
   await shot(A, 'gate-not-deployed');
   FAKE.deployed = true;
   await act(fa, 'retry');
-  await fa.waitForSelector('#lkroot .wk-seg', { timeout: 8000 }); await sleep(600);
+  await fa.waitForSelector('#lk-home', { timeout: 8000 }); await sleep(600);
   ok(!!prof(A), '開通之後按「再試一次」就進來了，伺服器上有了我的名片');
   ok(WIRE.every((w) => w.key === 'pk_test_link'), '每個請求都帶 apikey');
 
   /* ============ 二、我的好友碼、名片 ============ */
   console.log('\n我的好友碼');
-  ok(/還沒有聊天/.test(await text(fa, '#lk-home')), '還沒有聊天時：說明＋「添加聯機好友」', await text(fa, '#lk-home'));
+  ok(/還沒有聊天/.test(await text(fa, '#lk-home')), '還沒有聊天時：說明＋「新增好友」', await text(fa, '#lk-home'));
   await lay(fa, '消息（空的）'); await shot(A, 'home-empty');
-  await tab(fa, 'friends');
   const codeA = prof(A).code;
   ok(/^[2-9A-HJ-NP-Z]{8}$/.test(codeA), '好友碼是 8 碼（不含容易看錯的 0、1、I、O）', codeA);
-  eq((await text(fa, '#lk-mycode')).replace(/\s/g, ''), codeA, '聯絡人頁顯示我的好友碼（4＋4 分開顯示）');
-  await act(fa, 'copycode'); await sleep(300);
-  ok(/複製好了/.test(await toast(fa)), '複製好友碼', await toast(fa));
-  await act(fa, 'profile'); await sheetOpen(fa);
-  await fa.fill('#lk-nick', '小禾');
-  await sfn(fa, 'ok'); await sheetGone(fa);
-  eq(prof(A).nickname, '小禾', '改聯機暱稱');
-  await lay(fa, '聯絡人（沒有好友）');
+  srv(A, 'profile_set', { p_nick: '小禾' });
+  await act(fa, 'menu'); await sheetOpen(fa);
+  eq((await texts(fa, '#lksheet .lk-row b')).join('|'), '新增好友|發起群聊|掃一掃', '右上角「＋」：新增好友、發起群聊、掃一掃');
+  await lay(fa, '新增選單'); await closeSheet(fa);
 
-  /* ============ 三、用好友碼加好友 ============ */
-  console.log('\n用好友碼加好友');
+  /* ============ 三、成為好友 ============ */
+  console.log('\n成為好友');
   const B = await openUser('b', '阿原'); await setCfg(B); await signIn(B);
   srv(B, 'hello', { p_nick: '阿原' });
   const C = await openUser('c', '小魚'); await setCfg(C); await signIn(C);
   srv(C, 'hello', { p_nick: '<img src=x onerror="window.__xss=1">小魚' });
-  let fb = await page(B.p, 'Link.html'); await fb.waitForSelector('#lkroot .wk-seg', { timeout: 10000 });
-  let fc = await page(C.p, 'Link.html'); await fc.waitForSelector('#lkroot .wk-seg', { timeout: 10000 });
-  await act(fa, 'menu'); await sheetOpen(fa);
-  eq((await texts(fa, '#lksheet .lk-row b')).join('|'), '添加聯機好友|發起聯機群聊|我的好友碼', '右上角「＋」：添加聯機好友、發起聯機群聊、我的好友碼');
-  await sfn(fa, 'a'); await sleep(500);
-  await fa.fill('#lk-code', 'ZZZZ2222'); await sfn(fa, 'find'); await sleep(500);
-  ok(/找不到這個好友碼/.test(await text(fa, '#lk-found')), '打錯的好友碼：說找不到', await text(fa, '#lk-found'));
-  await fa.fill('#lk-code', prof(B).code.toLowerCase()); await sfn(fa, 'find');
-  await fa.waitForSelector('#lk-found .lk-who-card', { timeout: 5000 });
-  ok(/阿原/.test(await text(fa, '#lk-found .lk-who-card')), '輸入對的好友碼（小寫也可以）：看到對方的暱稱', await text(fa, '#lk-found'));
-  await fa.fill('#lk-note', '我是小禾');
-  await lay(fa, '添加聯機好友'); await shot2(A, 'add-friend');
-  await sfn(fa, 'req'); await sheetGone(fa);
-  ok(/申請送出了/.test(await toast(fa)), '送出好友申請', await toast(fa));
-  await poke(fa); await act(fa, 'reqs'); await sleep(400);
-  ok(/阿原/.test(await text(fa, '#lkmain')) && /等對方回覆/.test(await text(fa, '#lkmain')), '「新的好友」裡看得到我送出的申請：等對方回覆', await text(fa, '#lkmain'));
-  await backBtn(fa);
-  // 阿原那邊
-  await poke(fb);
-  ok(await until(() => has(fb, '#lkroot .wk-seg [data-t="friends"] .lk-dot'), 5000), '對方的「聯絡人」分頁出現小紅點');
-  await tab(fb, 'friends');
-  ok(/1 個人想加你/.test(await text(fb, '#lk-home')), '「新的好友」那一列寫有 1 個人想加你', (await text(fb, '#lk-home')).slice(0, 200));
-  await act(fb, 'reqs'); await sleep(400);
-  ok(/小禾/.test(await text(fb, '.lk-row.req')) && /我是小禾/.test(await text(fb, '.lk-row.req')), '申請裡有對方的暱稱和那句話', await text(fb, '.lk-row.req'));
-  await lay(fb, '新的好友'); await shot2(B, 'requests');
-  await fb.click('.lk-row.req [data-a="respond"][data-y="1"]'); await sleep(700);
-  ok(/聯機好友了/.test(await toast(fb)), '接受', await toast(fb));
-  await backBtn(fb); await poke(fb);
-  ok(await until(async () => /小禾/.test(await text(fb, '#lk-home')), 5000), '接受的人：好友列表有對方');
-  await poke(fa);
-  ok(await until(async () => (await count(fa, '#lk-home [data-a="friend"]')) === 1, 6000), '申請的人：好友列表也有對方了');
-  await lay(fa, '聯絡人'); await shot2(A, 'home-contacts');
+  let fb = await page(B.p, 'Link.html'); await fb.waitForSelector('#lk-home', { timeout: 10000 });
+  let fc = await page(C.p, 'Link.html'); await fc.waitForSelector('#lk-home', { timeout: 10000 });
+  // 加好友、申請、名片的畫面在 os/social，用真的資料庫測（tools/social-test/people.e2e.mjs）；這裡只看聊天首頁跟著變
+  srv(A, 'request', { p_code: prof(B).code, p_note: '我是小禾' }); await poke(fb);
+  ok(await until(() => has(fb, '#lkmain [data-a="contacts"] .lk-dot'), 5000), '對方的「通訊錄」按鈕出現小紅點');
+  ok(/1 個新的好友申請/.test(await fb.getAttribute('#lkmain [data-a="contacts"]', 'aria-label')), '讀屏念得出有 1 個申請');
+  await lay(fb, '首頁（有申請）'); await shot(B, 'home-request');
+  srv(B, 'respond', { p_id: FAKE.requests[FAKE.requests.length - 1].id, p_accept: true }); await poke(fb); await poke(fa);
+  ok(await until(async () => /小禾/.test(await text(fb, '#lk-home')) && !(await has(fb, '#lkmain [data-a="contacts"] .lk-dot')), 5000), '接受之後：兩個人的聊天出現在列表，紅點消失');
+  ok(await until(async () => /阿原/.test(await text(fa, '#lk-home')), 6000), '申請的人：列表也有對方了');
   const dAB = directOf(A, B);
   ok(!!dAB, '伺服器上有了兩個人的私聊');
 
@@ -317,7 +289,7 @@ async function run() {
   ok(/已經是聯機好友了/.test((await sysLines(fa)).join()), '聊天室一開始有一行「你們已經是聯機好友了」');
   await say(fa, '嗨，阿原');
   ok(await sees(fa, '嗨，阿原'), '小禾送出文字');
-  await homeView(fb); await tab(fb, 'msgs'); await poke(fb);
+  await homeView(fb); await poke(fb);
   eq(await text(fb, '#lk-home .lk-row.room .lk-badge'), '1', '阿原的列表：這個聊天有 1 則沒讀');
   ok(/嗨，阿原/.test(await text(fb, '#lk-home .lk-row.room')), '列表上看得到最後一句');
   const bdg = await fb.evaluate(() => JSON.parse(localStorage.getItem('warmth.link.badge') || 'null'));
@@ -462,7 +434,7 @@ async function run() {
   const xss = await fa.evaluate(() => ({ flag: window.__xss || window.top.__xss || 0, tags: document.querySelectorAll('#lk-msgs .lk-bub b, #lk-msgs .lk-bub img, #lk-msgs .lk-bub script').length, ext: [...document.querySelectorAll('#lkroot img')].filter((i) => !/^data:image\//.test(i.getAttribute('src') || '')).length, dim: [...document.querySelectorAll('#lk-msgs .lk-bub.dim')].map((e) => e.innerText) }));
   ok(!xss.flag && !xss.tags, '沒有任何一段被當成 HTML 執行', xss);
   ok(!xss.ext && xss.dim.length === 1 && NET.evil === 0, '不是 data: 的圖片不會載入（不對外連線），顯示「顯示不了」', { ...xss, evil: NET.evil });
-  await homeView(fa); await tab(fa, 'friends'); await poke(fa); await sleep(400);
+  await homeView(fa); await poke(fa); await sleep(400);
   eq(NET.evil, 0, '好友頭像如果是外部網址也不會去載');
   prof(B).avatar = null;
 
@@ -489,15 +461,15 @@ async function run() {
   console.log('\n聯機群：建群、邀請、改群資料');
   // 小魚和另外兩個人先成為好友（這一段直接對伺服器做，前面已經走過畫面）
   for (const U of [A, B]) { srv(C, 'request', { p_code: prof(U).code, p_note: '' }); srv(U, 'respond', { p_id: FAKE.requests[FAKE.requests.length - 1].id, p_accept: true }); }
-  await homeView(fa); await tab(fa, 'friends'); await poke(fa);
-  ok(await until(async () => (await count(fa, '#lk-home [data-a="friend"]')) === 2, 6000), '（準備）小禾現在有兩位好友');
+  await homeView(fa); await poke(fa);
+  ok(await until(async () => (await count(fa, '#lk-home .lk-row.room')) === 2, 6000), '（準備）小禾現在和兩位好友有聊天');
   ok(/<img src=x/.test(await text(fa, '#lk-home')) && !(await fa.evaluate(() => window.__xss || window.top.__xss)), '暱稱裡有 HTML 的好友：照原樣顯示成字');
   prof(C).nickname = '小魚';
-  await act(fa, 'newgroup'); await sheetOpen(fa);
+  await act(fa, 'menu'); await sheetOpen(fa); await fa.click('#lksheet [data-a="newgroup"]'); await fa.waitForSelector('#lk-gname'); await sleep(420);
   await fa.fill('#lk-gname', '週末小隊');
   await fa.click('#lksheet .lk-list.pick [data-id="' + pid(B) + '"]');
   ok(/建立群聊（1）/.test(await text(fa, '#lksheet [data-f="ok"]')), '選了一位好友：按鈕寫（1）', await text(fa, '#lksheet [data-f="ok"]'));
-  await lay(fa, '發起聯機群聊'); await shot2(A, 'group-new');
+  await lay(fa, '發起群聊'); await shot2(A, 'group-new');
   await sfn(fa, 'ok');
   await fa.waitForSelector('#lk-in', { timeout: 8000 }); await sleep(900);
   const G = [...FAKE.rooms.values()].find((r) => r.kind === 'group');
@@ -522,7 +494,7 @@ async function run() {
   ok(await has(fa, '#lk-chead .lk-notice'), '回到群聊：上面有群公告');
   await say(fa, '大家週末有空嗎');
   ok(await sees(fa, '大家週末有空嗎'), '群主發言');
-  await homeView(fb); await tab(fb, 'msgs'); await poke(fb);
+  await homeView(fb); await poke(fb);
   ok(/週末出遊小隊/.test(await text(fb, '#lk-home')) && /群聊/.test(await text(fb, '#lk-home .lk-row.room[data-id="' + G.id + '"] .lk-tag')), '阿原的列表出現這個群，標著「群聊」', await text(fb, '#lk-home'));
   await openRoomRow(fb, G.id);
   ok((await bubbles(fb)).some((b) => /大家週末有空嗎/.test(b.t) && /隊長/.test(b.who)), '群裡別人的訊息上面有名字（群暱稱「隊長」）', await bubbles(fb));
@@ -713,7 +685,7 @@ async function run() {
   await openRoomRow(fa, G.id); await act(fa, 'info'); await sleep(400);
   await act(fa, 'tg-pin'); await sleep(500); await act(fa, 'tg-mute'); await sleep(600);
   eq([G.members.get(pid(A)).pinned, G.members.get(pid(A)).muted], [true, true], '置頂、免打擾存到伺服器');
-  await homeView(fa); await tab(fa, 'msgs');
+  await homeView(fa);
   await say(fb, '（免打擾測試）有人在嗎');
   await sleep(500); await poke(fa); await sleep(500);
   const rowG = '#lk-home .lk-row.room[data-id="' + G.id + '"]';
@@ -727,24 +699,25 @@ async function run() {
   const goTab = async (label,tab) => {
     await mf.getByRole('button',{name:label,exact:true}).click();
     const pane = mf.locator('.wx-pane.on:not([inert])[data-pane="wx-'+tab+'"]');
-    await pane.locator('[data-p="Link.html"]').waitFor({state:'visible'});
-    return pane.locator('.wx-row:visible,.cs-row:visible').evaluateAll(rows=>{
+    const want=tab==='contacts'?'Social.html':'Profile.html#den';
+    await pane.locator('[data-p="'+want+'"]').first().waitFor({state:'visible'});
+    return pane.locator('.wx-row:visible,.cs-row:visible').evaluateAll((rows,want)=>{
       const visible=rows.filter(row=>getComputedStyle(row).visibility==='visible')
         .sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top);
-      return {rows:visible.filter(e=>e.dataset.p==='Link.html').map(e=>e.innerText.trim()),first:visible[0]?.dataset.p};
-    });
+      return {rows:visible.filter(e=>e.dataset.p===want).map(e=>e.innerText.trim()),first:visible[0]?.dataset.p};
+    },want);
   };
   const entry = {contacts:await goTab('通訊錄','contacts'),discover:await goTab('發現','discover')};
-  ok(entry.contacts.rows.length === 1 && /聯機好友/.test(entry.contacts.rows[0]) && entry.contacts.first === 'Link.html', '聊天的「通訊錄」最上面那一列是「聯機好友」', entry);
-  ok(entry.discover.rows.length === 1 && /聯機好友/.test(entry.discover.rows[0]), '「發現」裡也有「聯機好友」', entry);
+  ok(entry.contacts.rows.length === 1 && /好友/.test(entry.contacts.rows[0]) && entry.contacts.first === 'Social.html', '聊天的「通訊錄」最上面那一列是「好友」', entry);
+  ok(entry.discover.rows.length === 1 && /次元小窩/.test(entry.discover.rows[0]), '「發現」裡有「次元小窩」', entry);
   await mf.getByRole('button',{name:'通訊錄',exact:true}).click();
-  await mf.locator('[data-pane="wx-contacts"] [data-p="Link.html"]').waitFor({state:'visible'});
+  await mf.locator('[data-pane="wx-contacts"] [data-p="Social.html"]').waitFor({state:'visible'});
   await shot(A, 'entry-contacts');
-  await mf.locator('[data-pane="wx-contacts"].on [data-p="Link.html"]').click();
+  await A.p.evaluate(() => WarmthOS.nav('Link.html', {}));
   await sleep(1500);
-  eq(await A.p.evaluate(() => { const w = document.querySelector('.wos-win.top'); return w ? w.getAttribute('data-page') : ''; }), 'Link', '點那一列：打開聯機好友');
+  eq(await A.p.evaluate(() => { const w = document.querySelector('.wos-win.top'); return w ? w.getAttribute('data-page') : ''; }), 'Link', '從別的遊戲也打得開聯機好友');
   fa = frameOf(A.p, 'Link.html');
-  await fa.waitForSelector('#lkroot .wk-seg', { timeout: 8000 });
+  await fa.waitForSelector('#lk-home', { timeout: 8000 });
   // 移出、退出
   await openRoomRow(fa, G.id); await act(fa, 'info'); await sleep(400);
   await act(fa, 'rm-mode'); await sleep(300);
@@ -779,7 +752,7 @@ async function run() {
   await say(fa,'測試近期搜尋定位');
   ok(await sees(fa,'測試近期搜尋定位'),'近期訊息已送達');
   await act(fa, 'info'); await sleep(400);
-  eq((await texts(fa, '#lkmain .lk-body .lk-row b')).join('|'), '氣泡工坊|本聊天室收藏|匯出文字紀錄|AI 授權與世界書|好友分組與權限|檢舉|發起群聊|備註|查找聊天記錄|消息免打擾|置頂聊天|設置當前聊天背景|清空聊天記錄|封鎖|刪除聯機好友', '私聊的聊天資訊有這幾項');
+  eq((await texts(fa, '#lkmain .lk-body .lk-row b')).join('|'), '氣泡工坊|本聊天室收藏|匯出文字紀錄|AI 授權與世界書|好友資料與權限|檢舉|發起群聊|備註|查找聊天記錄|消息免打擾|置頂聊天|設置當前聊天背景|清空聊天記錄|封鎖|刪除聯機好友', '私聊的聊天資訊有這幾項');
   await lay(fa, '聊天資訊'); await shot2(A, 'direct-info');
   await act(fa, 'remark'); await sheetOpen(fa); await fa.fill('#lk-edit', '原原'); await sfn(fa, 'ok'); await sheetGone(fa);
   ok(await until(async () => /原原/.test(await text(fa, '.lk-who-card.big')), 5000) && /暱稱：阿原/.test(await text(fa, '.lk-who-card.big')), '設備註：顯示備註，底下留著原本的暱稱', await text(fa, '.lk-who-card.big'));
@@ -835,24 +808,14 @@ async function run() {
   await say(fa, '還在嗎'); await sleep(1500);
   ok(await until(async () => (await view(fa)) === 'home' || /不能|封鎖|不是聯機好友/.test(await text(fa, '#lk-msgs .lk-msg.failed .lk-st')), 8000), '被封鎖的人：訊息送不出去（寫明原因），不會假裝送到', { view: await view(fa), st: await text(fa, '#lk-msgs') });
   eq(dAB.msgs.filter((m) => m.body === '還在嗎').length, 0, '伺服器沒有收下那一句');
-  await homeView(fa); await tab(fa, 'friends'); await poke(fa);
-  ok(await until(async () => !(/原原|阿原/.test(await text(fa, '#lk-home .lk-sec:last-of-type'))), 6000), '被封鎖的人：好友列表裡沒有對方了');
-  await act(fa, 'add'); await sheetOpen(fa); await fa.fill('#lk-code', prof(B).code); await sfn(fa, 'find'); await sleep(600);
-  await sfn(fa, 'req').catch(() => {}); await sleep(600);
+  await homeView(fa); await poke(fa);
+  srv(A, 'request', { p_code: prof(B).code, p_note: '' }); await poke(fb);
   eq(FAKE.requests.filter((q) => q.to === pid(B) && q.from === pid(A) && q.status === 'pending').length, 0, '被封鎖的人再申請：對方收不到');
-  await closeSheet(fa);
-  await tab(fb, 'friends'); await act(fb, 'blocks'); await sheetOpen(fb);
-  ok(await until(async () => /小禾/.test(await text(fb, '#lksheet')), 4000), '封鎖名單裡有小禾');
-  await lay(fb, '封鎖名單'); await shot(B, 'blocks');
-  await fb.click('#lksheet [data-a="unblock"]'); await sleep(900);
-  ok(/沒有封鎖任何人/.test(await text(fb, '#lksheet')) && !FAKE.blocks.size, '解除封鎖', await text(fb, '#lksheet'));
-  await closeSheet(fb);
-  await fa.click('#lk-home [data-a="friend"][data-id="' + pid(C) + '"]'); await sheetOpen(fa);
-  await lay(fa, '好友名片'); await shot(A, 'friend-sheet');
-  await sfn(fa, 'del'); await sleep(600); await sfn(fa, 'ok'); await sheetGone(fa);
-  ok(await until(async () => (await count(fa, '#lk-home [data-a="friend"]')) === 0, 6000) && !FAKE.isFriend(pid(A), pid(C)), '刪除聯機好友：兩邊都解除');
-  await homeView(fc); await tab(fc, 'friends'); await poke(fc);
-  ok(await until(async () => (await count(fc, '#lk-home [data-a="friend"]')) === 1, 6000), '對方的好友列表也少了我', await count(fc, '#lk-home [data-a="friend"]'));
+  ok(!(await has(fb, '#lkmain [data-a="contacts"] .lk-dot')), '對方的通訊錄沒有紅點');
+  srv(B, 'unblock', { p_user: pid(A) }); ok(!FAKE.blocks.size, '解除封鎖');
+  // 刪除好友：從聊天資訊
+  const dAC = directOf(A, C); await openRoomRow(fa, dAC.id); await act(fa, 'info'); await sleep(400); await act(fa, 'del-peer'); await sheetOpen(fa); await sfn(fa, 'ok'); await sheetGone(fa);
+  ok(await until(async () => !FAKE.isFriend(pid(A), pid(C)) && !(await has(fa, '#lk-home .lk-row.room[data-id="' + dAC.id + '"]')), 6000), '刪除好友：兩邊都解除，聊天從列表消失');
 
   /* ============ 十、過期的紅包退回 ============ */
   console.log('\n過期沒領完的紅包');
@@ -861,10 +824,10 @@ async function run() {
   await fa.evaluate(() => location.reload());
   await sleep(1500);
   fa = await until(() => frameOf(A.p, 'Link.html'), 8000);
-  await fa.waitForSelector('#lkroot .wk-seg', { timeout: 10000 });
+  await fa.waitForSelector('#lk-home', { timeout: 10000 });
   ok(await until(async () => Math.abs((await balance(A)) - (a3 + 5)) < 0.051, 8000), '超過 24 小時沒人領的紅包：重新打開聯機好友時，5 退回遊戲錢包', await balance(A));
   await sleep(600); await fa.evaluate(() => location.reload()); await sleep(2500);
-  fa = await until(() => frameOf(A.p, 'Link.html'), 8000); await fa.waitForSelector('#lkroot .wk-seg', { timeout: 10000 }); await sleep(1200);
+  fa = await until(() => frameOf(A.p, 'Link.html'), 8000); await fa.waitForSelector('#lk-home', { timeout: 10000 }); await sleep(1200);
   near(await balance(A), a3 + 5, '只退一次');
 
   /* ============ 最後 ============ */

@@ -125,7 +125,7 @@
   }
 
   // ---------- 狀態 ----------
-  var S = { gate: null, me: null, tab: ls('warmth.link.tab') === 'friends' ? 'friends' : 'msgs', rooms: null, friends: null, reqs: { incoming: [], outgoing: [] }, nav: [{ v: 'home' }], chat: null, pay: null, listW: null };
+  var S = { gate: null, me: null, rooms: null, friends: null, reqs: { incoming: [], outgoing: [] }, nav: [{ v: 'home' }], chat: null, pay: null, listW: null };
   function top() { return S.nav[S.nav.length - 1]; }
   // ---------- 擴充 ----------
   // 新功能不寫進這個檔案，放在 os/link/*.mjs，用檔案最後面的 X 登記；怎麼寫看 os/link/ext.mjs 開頭。這裡只留掛勾。
@@ -230,7 +230,8 @@
   }
 
   // ---------- 啟動 ----------
-  const directRoute = /^#(room=|requests)/.test(location.hash);
+  const directRoute = /^#room=/.test(location.hash);
+  let first = { '#friends': 'contacts', '#requests': 'requests' }[location.hash];   // 舊的入口：直接打開那一頁
   function boot(force) {
     return L.ready(force).then(function (g) {
       S.gate = g; S.me = g.me || null;
@@ -239,19 +240,28 @@
       if (!S.listW) S.listW = L.watchList(onList, function () { /* 下一輪再試 */ });
       loadFriends();
       payLoad().then(refundCheck, function () { /* 錢包讀不到就先不管 */ });
-      if (location.hash === '#friends') S.tab='friends';
-      if (location.hash === '#requests' && top().v === 'home') S.nav.push({v:'reqs'});
       render();
+      if (first && top().v === 'home') { page(first); first = ''; }
       var m = /room=([0-9a-f-]{36})/i.exec(String(location.hash || '')); if (m && top().v === 'home') openRoom(m[1]);
     });
   }
   function stopAll() { if (S.listW) { S.listW.stop(); S.listW = null; } stopChat(); }
+  /** 通訊錄、名片、申請、隱私這些頁面都在 os/social：疊在這一頁上面開，返回就回來 */
+  function page(key, params) {
+    closeSheet();
+    const open = () => import('./social/go.mjs').then(m => ext.over.open(stage => m.go(stage, key, params), { onClose: freshen })).catch(fail);
+    if (ext.over) open(); else (ext.subs.ready ||= []).push(open);
+  }
+  /** 從那些頁面回來：暱稱、備註、好友可能都變了 */
+  function freshen() {
+    L.ready(true).then(function (g) { if (g.me) S.me = g.me; }, function () { /* 沿用原本的 */ });
+    loadFriends(); if (S.listW) S.listW.now(); if (S.chat && S.chat.info) refreshInfo();
+  }
   function loadFriends() { return L.friends().then(function (f) { S.friends = f; if (top().v === 'home') paintHome(); return f; }, function () { /* 下一輪 */ }); }
   function onList(d) {
     var n = (S.reqs.incoming || []).length;
     S.rooms = d.rooms; S.reqs = d.requests;
     if (top().v === 'home') paintHome();
-    if (top().v === 'reqs') render();
     if (!S.friends || (d.requests.incoming || []).length !== n || (S.friends.length !== d.rooms.filter(function (r) { return r.kind === 'direct' && r.peer && r.peer.friend; }).length)) loadFriends();
   }
   /** 我發的紅包、轉帳超過 24 小時沒領完：伺服器算出要退多少，這台的遊戲錢包入帳（每一包伺服器只會回一次） */
@@ -273,7 +283,7 @@
     stopLookup();
     var t = top();
     clear(main); main.className = 'lk-main v-' + t.v + (fwd ? ' in' : '');
-    var views = { home: vHome, chat: vChat, info: vInfo, reqs: vReqs, search: vSearch };
+    var views = { home: vHome, chat: vChat, info: vInfo, search: vSearch };
     (views[t.v] || ext.views[t.v] || vHome)(t);
     try { main.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
   }
@@ -281,15 +291,10 @@
   // ---------- 首頁 ----------
   function vHome() {
     var ok = S.gate && S.gate.state === 'ok';
-    add(main, topbar('聯機好友', ok ? iconBtn('plus', 'menu', '新增') : null));
+    add(main, topbar('聯機好友', ok ? el('span.lk-top-r', null, [iconBtn('people', 'contacts', '通訊錄'), iconBtn('plus', 'menu', '新增')]) : null));
     if (!S.gate) { add(main, el('p.lk-loading', { role: 'status', text: '打開中…' })); return; }
     if (!ok) { add(main, gateView()); return; }
-    var n = (S.reqs.incoming || []).length, unread = 0; (S.rooms || []).forEach(function (r) { if (!r.muted) unread += r.unread || 0; });
-    add(main, el('div.lk-segwrap', null, el('div.wk-seg', { role: 'tablist', 'aria-label': '聯機好友', 'data-wk-capsule': 'lk-home' }, [
-      el('button', { role: 'tab', 'data-a': 'tab', 'data-t': 'msgs', 'aria-selected': S.tab === 'msgs' ? 'true' : 'false', id: 'lk-tab-msgs' }, ['消息', unread ? el('i.lk-dot', { 'aria-label': '有 ' + unread + ' 則沒讀' }) : null]),
-      el('button', { role: 'tab', 'data-a': 'tab', 'data-t': 'friends', 'aria-selected': S.tab === 'friends' ? 'true' : 'false', id: 'lk-tab-friends' }, ['聯絡人', n ? el('i.lk-dot', { 'aria-label': '有 ' + n + ' 個新的好友申請' }) : null])
-    ])));
-    add(main, el('div.lk-body', { id: 'lk-home', role: 'tabpanel', 'aria-labelledby': 'lk-tab-' + S.tab }));
+    add(main, el('div.lk-body', { id: 'lk-home' }));
     paintHome(true);
   }
   function gateView() {
@@ -304,14 +309,11 @@
   }
   function paintHome(first) {
     var box = document.getElementById('lk-home'); if (!box) return;
-    var y = first ? 0 : box.scrollTop;
-    clear(box); box.setAttribute('aria-labelledby', 'lk-tab-' + S.tab);
-    add(box, S.tab === 'msgs' ? msgsPane() : friendsPane());
-    box.scrollTop = y;
-    var seg = main.querySelector('.wk-seg'); if (seg && !first) {
-      var n = (S.reqs.incoming || []).length, unread = 0; (S.rooms || []).forEach(function (r) { if (!r.muted) unread += r.unread || 0; });
-      [['msgs', unread], ['friends', n]].forEach(function (x) { var b = seg.querySelector('[data-t="' + x[0] + '"]'), d = b && b.querySelector('.lk-dot'); if (b && !x[1] && d) b.removeChild(d); else if (b && x[1] && !d) b.appendChild(el('i.lk-dot')); });
-    }
+    var y = first ? 0 : box.scrollTop, n = (S.reqs.incoming || []).length, b = main.querySelector('[data-a="contacts"]'), dot = b && b.querySelector('.lk-dot');
+    clear(box); add(box, msgsPane()); box.scrollTop = y;
+    if (!b) return;
+    b.setAttribute('aria-label', n ? '通訊錄，有 ' + n + ' 個新的好友申請' : '通訊錄');
+    if (n && !dot) b.appendChild(el('i.lk-dot')); else if (!n && dot) b.removeChild(dot);
   }
   function roomName(r) { return r.kind === 'direct' ? ((r.peer && (r.peer.remark || r.peer.nickname)) || '聯機好友') : (r.name || '聯機群聊'); }
   function lastLine(r) {
@@ -321,7 +323,7 @@
   }
   function msgsPane() {
     if (!S.rooms) return el('p.lk-loading', { role: 'status', text: '讀取中…' });
-    if (!S.rooms.length) return el('div.lk-empty', null, [el('h2', { text: '還沒有聊天' }), el('p', { text: '把你的好友碼給朋友，或輸入朋友的好友碼，加上之後就能在這裡聊天。' }), el('button.wk-btn', { 'data-a': 'add', text: '添加聯機好友' }), el('button.lk-link', { 'data-a': 'mycode', text: '看我的好友碼' })]);
+    if (!S.rooms.length) return el('div.lk-empty', null, [el('h2', { text: '還沒有聊天' }), el('p', { text: '用二維碼、好友碼或面對面加上朋友，就能在這裡聊天。' }), el('button.wk-btn', { 'data-a': 'add', text: '新增好友' })]);
     return el('div.lk-list.rooms', null, S.rooms.map(function (r) {
       var nm = roomName(r), un = r.unread || 0;
       return el('button.lk-row.room' + (r.pinned ? '.pinned' : ''), { 'data-a': 'room', 'data-id': r.id, 'aria-label': nm + (r.kind === 'group' ? '，群聊' : '') + (un ? '，' + un + ' 則沒讀' : '') }, [
@@ -334,119 +336,10 @@
       ]);
     }));
   }
-  function friendsPane() {
-    var me = S.me, n = (S.reqs.incoming || []).length, groups = (S.rooms || []).filter(function (r) { return r.kind === 'group'; }), fr = S.friends;
-    var out = [
-      el('section.lk-card', { 'aria-label': '我的好友碼' }, [
-        el('button.lk-card-me', { 'data-a': 'profile', 'aria-label': '改我的聯機名片' }, [av(me.nickname, me.avatar, 52), el('span.lk-tx', null, [el('b', { text: me.nickname }), el('small', { text: '點這裡改暱稱和頭像' })])]),
-        el('div.lk-code', null, [el('span.lk-code-l', { text: '我的好友碼' }), el('span.lk-code-v', { id: 'lk-mycode', text: code4(me.code), 'aria-label': chars(me.code).join(' ') })]),
-        el('div.lk-card-acts', null, [el('button.wk-btn-ghost', { 'data-a': 'copycode' }, [svg('copy'), '複製好友碼']), el('button.wk-btn-ghost', { 'data-a': 'sharecode' }, '複製邀請的話')])
-      ]),
-      el('div.lk-list', null, [
-        rowBtn('addp', '添加聯機好友', '好友碼、餘溫 ID 或完整暱稱', 'add'),
-        rowBtn('photo','好友二維碼','分享或辨識好友碼','qr'),
-        rowBtn('card', '隱私與在線狀態', '餘溫 ID · ' + me.id, 'privacy'),
-        rowBtn('bell', '新的好友', n ? n + ' 個人想加你' : '好友申請會出現在這裡', 'reqs', null, n ? el('i.lk-badge.wk-num', { text: String(n) }) : null),
-        rowBtn('people', '發起聯機群聊', '選幾位好友，一起聊', 'newgroup')
-      ])
-    ];
-    if (groups.length) out.push(section('聯機群聊', groups.map(function (r) {
-      return el('button.lk-row', { 'data-a': 'room', 'data-id': r.id }, [groupAv(r, 44), el('span.lk-tx', null, [el('b', { text: roomName(r) }), el('small', { text: r.n + ' 人' + (r.owner ? ' · 我是群主' : '') })]), svg('chev')]);
-    }), String(groups.length)));
-    if (!fr) out.push(el('p.lk-loading', { role: 'status', text: '讀取好友中…' }));
-    else if (!fr.length) out.push(el('div.lk-empty.small', null, [el('h2', { text: '還沒有聯機好友' }), el('p', { text: '把上面的好友碼傳給朋友，請對方在「添加聯機好友」輸入。' })]));
-    else out.push(section('好友', fr.map(function (f) {
-      return el('button.lk-row', { 'data-a': 'friend', 'data-id': f.id }, [av(f.remark || f.nickname, f.avatar, 44), el('span.lk-tx', null, [el('b', { text: f.remark || f.nickname }), el('small', { text: [f.label, f.remark ? f.nickname : ''].filter(Boolean).join(' · ') })]), svg('chev')]);
-    }), String(fr.length)));
-    out.push(el('div.lk-foot', null, [el('button.lk-link', { 'data-a': 'blocks', text: '封鎖名單' }), el('p.lk-fine', { text: '預設只能用好友碼申請。被打擾的話可以封鎖對方，或在名片裡換一組好友碼。' })]));
-    return out;
-  }
-
-  // ---------- 加好友、名片 ----------
-  function addSheet(pre) {
-    var inp = el('input.wk-input.lk-codein', { id: 'lk-code', type: 'text', maxlength: 40, placeholder: '好友碼、ID 或暱稱', 'aria-label': '朋友的好友碼', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'search' });
-    var res = el('div.lk-found', { id: 'lk-found', 'aria-live': 'polite' });
-    if (pre) inp.value = pre;
-    function clean() { return inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); }
-    function look(b) {
-      const q = inp.value.trim(), c = clean();
-      if (!q) return;
-      if (!/^[2-9A-HJ-NP-Z]{8}$/i.test(q.replace(/[ -]/g,'')) || mode.value === 'name') {
-        run(b,L.rpc('search',{p_query:q})).then(list => {
-          clear(res);
-          if (!list.length) add(res,el('p.lk-fine',{text:'查無公開名片。請確認完整暱稱或使用好友碼。'}));
-          list.forEach(p=>{
-            const item = rowBtn('people',p.nickname,p.id,'noop');
-            item.onclick=()=>show(null,p);
-            add(res,item);
-          });
-        },fail);
-        return;
-      }
-      run(b, L.find(c)).then(function (r) { show(c, r); }, function (e) { if (e && e.quiet) return; clear(res); add(res, el('p.lk-err', { text: e.message || '找不到' })); });
-    }
-    function show(c, r) {
-      clear(res);
-      var card = el('div.lk-who-card', null, [av(r.nickname, r.avatar, 52), el('span.lk-tx', null, [el('b', { text: r.nickname }), el('small.wk-num', { text: c ? code4(r.code) : r.id })])]);
-      if (r.state === 'self') return add(res, [card, el('p.lk-fine', { text: '這是你自己的好友碼。' })]);
-      if (r.state === 'friend') return add(res, [card, el('p.lk-fine', { text: '你們已經是聯機好友了。' })]);
-      if (r.state === 'blocked') return add(res, [card, el('p.lk-fine', { text: '你封鎖了這個人。要加回來，先到「封鎖名單」解除。' })]);
-      if (r.state === 'pending_out') return add(res, [card, el('p.lk-fine', { text: '已經送出申請，等對方回覆。' })]);
-      var note = el('input.wk-input', { id: 'lk-note', type: 'text', maxlength: 60, placeholder: '說一句話讓對方認得你（可以不填）', 'aria-label': '給對方的話', autocomplete: 'off' });
-      sheetFns.req = function (b2) {
-        run(b2, c ? L.request(c,note.value.trim()) : L.rpc('request_id',{p_id:r.id,p_note:note.value.trim()})).then(function (x) {
-          if (x.state==='not_found') return toast('這張名片目前不接受申請');
-          closeSheet();
-          if (x.state === 'friend') { toast('你們已經是聯機好友了'); loadFriends(); if (S.listW) S.listW.now(); if (x.room) openRoom(x.room); }
-          else { toast('申請送出了，等對方同意'); if (S.listW) S.listW.now(); }
-        }, function (e) { if (!e || !e.quiet) fail(e); });
-      };
-      add(res, [card, r.state === 'pending_in' ? el('p.lk-fine', { text: '對方已經先申請加你了，按下面就會直接成為好友。' }) : note,
-        el('div.lk-acts.one', null, el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'req', text: r.state === 'pending_in' ? '接受，成為好友' : '送出好友申請' }))]);
-      var fb = sheet.querySelector('[data-f="find"]'); if (fb) fb.className = 'wk-btn-ghost';
-    }
-    sheetFns.find = look;
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); look(sheet.querySelector('[data-f="find"]')); } });
-    const mode=el('select.wk-input',{'aria-label':'搜尋方式'},[el('option',{value:'auto',text:'自動辨識好友碼或 ID'}),el('option',{value:'name',text:'完整暱稱'})]);
-    inp.addEventListener('input',()=>clear(res));
-    openSheet('添加聯機好友', [el('p.lk-p', { text: '暱稱或餘溫 ID 只會找到同意公開的朋友。請先核對名片，勿在驗證訊息中提供個資。' }),mode, el('div.lk-inrow', null, [inp, el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'find', text: '查找' })]), res], { focus: '#lk-code' });
-    if (pre) look(null);
-  }
-  function profileSheet() {
-    var me = S.me, draft = { avatar: undefined };
-    var nick = el('input.wk-input', { id: 'lk-nick', type: 'text', maxlength: 24, 'aria-label': '聯機暱稱', autocomplete: 'off' }); nick.value = me.nickname;
-    var pv = el('span.lk-pv', null, av(me.nickname, me.avatar, 64));
-    sheetFns.pick = function () { pickImage(function (f) { return L.avatarFrom(f).then(function (d) { draft.avatar = d; clear(pv); add(pv, av(nick.value, d, 64)); }); }); };
-    sheetFns.ok = function (b) {
-      var v = nick.value.trim(); if (!v) { toast('暱稱不能空白'); return; }
-      run(b, L.setProfile(v, draft.avatar === undefined ? null : draft.avatar)).then(function (m) { S.me = m; closeSheet(); toast('名片改好了'); if (top().v === 'home') paintHome(); }, function (e) { if (!e || !e.quiet) fail(e); });
-    };
-    sheetFns.reset = function () {
-      confirmSheet('換一組好友碼', '換了之後，舊的好友碼就不能用了；已經加上的好友不受影響。一天最多換 3 次。', '換一組', false, function () { return L.resetCode().then(function (r) { S.me.code = r.code; toast('新的好友碼：' + code4(r.code)); if (top().v === 'home') paintHome(); }); });
-    };
-    openSheet('我的聯機名片', [
-      el('div.lk-prof', null, [pv, el('button.wk-btn-ghost', { 'data-a': 'sheet-fn', 'data-f': 'pick' }, [svg('photo'), '換頭像'])]),
-      el('label.lk-lab', { for: 'lk-nick', text: '暱稱' }), nick,
-      el('p.lk-fine', { text: '聯機好友看到的是這裡的暱稱和頭像，和你在 App 裡的個人資料分開。' }),
-      el('div.lk-acts.one', null, el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'ok', text: '儲存' })),
-      el('button.lk-link', { 'data-a': 'sheet-fn', 'data-f': 'reset', text: '換一組好友碼' })
-    ]);
-  }
   function pickImage(fn) {
     fileEl.value = '';
     fileEl.onchange = function () { var f = fileEl.files && fileEl.files[0]; fileEl.onchange = null; if (!f) return; Promise.resolve().then(function () { return fn(f); }).catch(fail); };
     fileEl.click();
-  }
-  function friendSheet(f) {
-    sheetFns.chat = function (b) { run(b, f.room ? Promise.resolve(f.room) : L.direct(f.id)).then(function (id) { closeSheet(); openRoom(id); }, function (e) { if (!e || !e.quiet) fail(e); }); };
-    sheetFns.remark = function () { editSheet('備註', f.remark, { max: 24, ph: '只有你看得到', hint: '備註只有你自己看得到。' }, function (v) { return L.remark(f.id, v).then(function () { toast('備註改好了'); return loadFriends(); }); }); };
-    sheetFns.del = function () { removeFriend(f.id, f.remark || f.nickname); };
-    sheetFns.block = function () { blockUser(f.id, f.remark || f.nickname); };
-    openSheet(f.remark || f.nickname, [
-      el('div.lk-who-card', null, [av(f.remark || f.nickname, f.avatar, 56), el('span.lk-tx', null, [el('b', { text: f.remark || f.nickname }), el('small', { text: f.remark ? '暱稱：' + f.nickname : '聯機好友' })])]),
-      el('div.lk-acts.one', null, el('button.wk-btn', { 'data-a': 'sheet-fn', 'data-f': 'chat', text: '傳訊息' })),
-      el('div.lk-list', null, [kv('分組與權限', f.label || '未分組', 'preferences', {'data-id':f.id}),kv('檢舉', null, 'report', {'data-id':f.id}),kv('備註', f.remark || '沒有', 'sheet-fn', { 'data-f': 'remark' }), kv('封鎖', null, 'sheet-fn', { 'data-f': 'block' }, { danger: true, plain: true }), kv('刪除聯機好友', null, 'sheet-fn', { 'data-f': 'del' }, { danger: true, plain: true })])
-    ]);
   }
   function removeFriend(id, name) {
     confirmSheet('刪除聯機好友', '刪除「' + name + '」之後，你們的聊天會從你的列表消失，也不能再互傳訊息。要再聊得重新加好友。', '刪除', true, function () {
@@ -459,34 +352,6 @@
     });
   }
   function leaveToHome() { stopChat(); if (directRoute && W?.back) { W.back(); return; } S.nav = [{ v: 'home' }]; render(); if (S.listW) S.listW.now(); }
-  function blocksSheet() {
-    var box = el('div.lk-list', null, el('p.lk-loading', { role: 'status', text: '讀取中…' }));
-    openSheet('封鎖名單', [box, el('p.lk-fine', { text: '解除封鎖之後不會自動變回好友，要重新用好友碼加。' })]);
-    L.blocks().then(function (list) {
-      clear(box);
-      if (!list.length) { add(box, el('p.lk-none', { text: '沒有封鎖任何人。' })); return; }
-      list.forEach(function (b) {
-        add(box, el('div.lk-row', null, [av(b.nickname, b.avatar, 40), el('span.lk-tx', null, el('b', { text: b.nickname })), el('button.lk-mini', { 'data-a': 'unblock', 'data-id': b.id, text: '解除封鎖' })]));
-      });
-    }, fail);
-  }
-
-  // ---------- 新的好友 ----------
-  function vReqs() {
-    add(main, topbar('新的好友'));
-    var inc = S.reqs.incoming || [], out = S.reqs.outgoing || [], body = el('div.lk-body');
-    if (!inc.length && !out.length) add(body, el('div.lk-empty', null, [el('h2', { text: '沒有新的申請' }), el('p', { text: '有人用你的好友碼加你時，會出現在這裡。' })]));
-    if (inc.length) add(body, section('想加你的人', inc.map(function (q) {
-      return el('div.lk-row.req', null, [av(q.from.nickname, q.from.avatar, 44), el('span.lk-tx', null, [el('b', { text: q.from.nickname }), el('small', { text: q.note || '想加你為聯機好友' }),el('button.lk-link',{'data-a':'report','data-id':q.from.id,text:'檢舉'}),el('button.lk-link',{'data-a':'block-request','data-id':q.from.id,text:'封鎖'})]),
-        el('span.lk-req-b', null, [el('button.lk-mini', { 'data-a': 'respond', 'data-id': q.id, 'data-y': '0', 'aria-label': '拒絕 ' + q.from.nickname, text: '拒絕' }), el('button.lk-mini.yes', { 'data-a': 'respond', 'data-id': q.id, 'data-y': '1', 'aria-label': '接受 ' + q.from.nickname, text: '接受' })])]);
-    })));
-    if (out.length) add(body, section('我送出的', out.map(function (q) {
-      return el('div.lk-row.req', null, [av(q.to.nickname, q.to.avatar, 44), el('span.lk-tx', null, [el('b', { text: q.to.nickname }), el('small', { text: q.status === 'accepted' ? '已經是好友了' : '等對方回覆' })]),
-        q.status === 'pending' ? el('button.lk-mini', { 'data-a': 'cancelreq', 'data-id': q.id, text: '收回' }) : null]);
-    })));
-    add(main, body);
-  }
-
   // ---------- 選好友（建群、邀請、轉讓群主、發起群聊） ----------
   function pickSheet(title, list, o, fn) {
     var sel = {}; (o.pre || []).forEach(function (id) { sel[id] = 1; });
@@ -509,7 +374,7 @@
   }
   function newGroup(pre) {
     var open = function (fr) {
-      pickSheet('發起聯機群聊', fr, { ok: '建立群聊', name: true, pre: pre, empty: '還沒有聯機好友。先加好友，才能建群。', note: '選一位以上的好友。群最多 50 人。' }, function (ids, name) {
+      pickSheet('發起群聊', fr, { ok: '建立群聊', name: true, pre: pre, empty: '還沒有好友。先加好友，才能建群。', note: '選一位以上的好友。群最多 50 人。' }, function (ids, name) {
         return L.createGroup(name, ids).then(function (id) { closeSheet(); if (S.listW) S.listW.now(); openRoom(id); });
       });
     };
@@ -1893,7 +1758,7 @@
     add(main, [topbar(i.kind === 'group' ? '群聊資訊' : '聊天資訊'), body]);
     add(body,el('div.lk-list',null,[
       kv('氣泡工坊',null,'bubble'),kv('本聊天室收藏', null, 'saved'),kv('匯出文字紀錄',null,'export'),kv('AI 授權與世界書',null,'scope'),
-      i.peer?.friend ? kv('好友分組與權限',null,'preferences',{'data-id':i.peer.id}) : null,
+      i.peer?.friend ? kv('好友資料與權限',null,'friend',{'data-id':i.peer.id}) : null,
       i.peer ? kv('檢舉',null,'report',{'data-id':i.peer.id}) : null
     ]));
     var more = each(ext.infos, i, C), at = function (where) { return more.filter(function (x) { return (x.at || 'main') === where; }).map(function (x) { return x.node || x; }); };
@@ -2136,45 +2001,6 @@
     };
     return row;
   }
-  async function privacy() {
-    const p=await L.rpc('privacy');
-    if (L.protectedMode()) p.protected=true;
-    const save=p_options=>L.rpc('privacy',{p_options});
-    openSheet('隱私與在線狀態',[
-      el('p.lk-fine',{text:'餘溫 ID · '+S.me.id}),
-      el('div.lk-list',null,[
-        action('複製餘溫 ID',()=>copyText(S.me.id,'已複製')),
-        toggle('接受好友申請',p.requests,v=>save({requests:v})),
-        p.protected ? el('p.lk-fine',{text:'未成年保護已開啟，僅限好友碼，保持隱身。'}) :
-          toggle('公開名片搜尋',p.searchable,v=>save({searchable:v}),'允許用完整暱稱或 ID 找到你的名片並申請好友')
-      ]),
-      p.protected ? null : section('向好友顯示狀態與輸入提示', ['hidden','online','busy'].map((presence,i)=>
-        action(['隱身','在線','忙碌'][i],async()=>{await save({presence});await privacy();},p.presence===presence?'✓':'')))
-    ]);
-  }
-  async function preferences(id) {
-    const f=(await L.friends()).find(x=>x.id===id);
-    if (!f) return toast('你們已經不是好友');
-    const save=async p_options=>{
-      await L.rpc('preferences',{p_friend:id,p_options});
-      await loadFriends();
-    };
-    openSheet(f.remark||f.nickname,el('div.lk-list',null,[
-      action('分組',()=>editSheet('好友分組',f.label,{max:16,ph:'同學、朋友、遊戲好友或自訂分組',hint:'留空可取消分組。'},label=>save({label})),f.label||'未分組'),
-      toggle('允許傳訊息',f.messages,v=>save({messages:v}),'僅影響私聊'),
-      toggle('允許邀請',f.invites,v=>save({invites:v}),'群聊和好友聯機')
-    ]));
-  }
-  function report(id,mid) {
-    openSheet('檢舉',[
-      el('p.lk-fine',{text:mid?'選取原因後送交管理員，附上這則訊息前 500 字供審查。':'選取原因後送交管理員，僅提供帳號和原因。'}),
-      el('div.lk-list',null,['騷擾','詐騙','不當內容','兒少安全','其他'].map(p_reason=>action(p_reason,async()=>{
-        await L.rpc('report',{p_user:id,p_reason,p_id:mid||null});
-        closeSheet();toast('已送出檢舉');
-      })))
-    ]);
-  }
-
   async function groupBook(C,data,editing) {
     const login=L.loginGuard(), user=uid();
     let panel;
@@ -2279,7 +2105,7 @@
   function messageExtras(C,m,items,valid,resolveTarget) {
     const push=(label,fn)=>items.push({label,valid,resolveTarget,run:()=>Promise.resolve().then(fn).catch(fail)});
     if(canCorrect(C,m)) push('更正稱呼與口吻',()=>correctReply(C,m,valid));
-    if (!isMine(m) && m.sender!==S.me.id) push('檢舉',()=>report(m.sender,m.id));
+    if (!isMine(m) && m.sender!==S.me.id) push('檢舉',()=>page('report',{kind:'message',ref:m.id,user:m.sender,name:memName(m.sender)}));
     each(ext.menus,{C,m,push,items,valid,resolveTarget});
     if (!['text','voice','asset','image','sticker','bot','card'].includes(m.kind)) return;
     push('引用',()=>{
@@ -2362,28 +2188,6 @@
       ]);
     };
   }
-  function qrCard() {
-    const qr=window.qrcode(0,'M');
-    qr.addData('warmth:friend:'+S.me.code);
-    qr.make();
-    const list=[el('img.lk-qr',{src:qr.createDataURL(6,24),alt:'好友碼 '+code4(S.me.code)}),
-      el('p.lk-fine.center',{text:'只和你信任的人分享。換一組好友碼後，舊二維碼會失效。'})];
-    if (window.BarcodeDetector) list.push(action('拍照或選擇二維碼',()=>{
-      const file=el('input',{type:'file',accept:'image/*'});
-      file.onchange=async()=>{
-        let bitmap;
-        try {
-          bitmap=await createImageBitmap(file.files[0]);
-          const codes=await new BarcodeDetector({formats:['qr_code']}).detect(bitmap);
-          const m=/^warmth:friend:([2-9A-HJ-NP-Z]{8})$/.exec(codes[0]?.rawValue);
-          if (m) addSheet(m[1]);else toast('找不到餘溫好友碼');
-        } catch {toast('無法讀取，請手動輸入好友碼');} finally {bitmap?.close();}
-      };
-      file.click();
-    }));
-    else list.push(el('p.lk-fine',{text:'此瀏覽器不支援掃碼，可直接輸入八位好友碼。'}));
-    openSheet('好友二維碼',list);
-  }
   // ---------- 點擊 ----------
   const calls=window.WarmthFriendCall({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,onIncoming});
   const media=window.WarmthLinkMedia({L,S,el,add,action,openSheet,closeSheet,fail,toast,queue,status,setPanel});
@@ -2425,21 +2229,17 @@
     'call-voice':()=>calls.create(false),
     'call-video':()=>calls.create(true),
     call:b=>calls.view(b.dataset.id).catch(fail),
-    qr:qrCard,
     activity:b=>together.open(b.dataset.id),
     files:media.files,
     record:media.record,
     asset:b=>media.view(b).catch(fail),
-    privacy:()=>privacy().catch(fail),
     'cancel-direct':()=>{ const C=S.chat; if(C){selectDirect(C,null);C.dom.inp.focus();} },
     'cancel-reply':()=>{ S.chat.reply=null;paintReply(S.chat); },
     saved:()=>saved().catch(fail),
     export:exportSheet,
     bubble:()=>bubble(S.chat)(),
     scope:()=>scope(S.chat,true).catch(fail),
-    preferences:b=>preferences(b.dataset.id).catch(fail),
-    report:b=>report(b.dataset.id),
-    'block-request':b=>blockUser(b.dataset.id,'這位申請者'),
+    report:b=>page('report',{kind:'user',ref:b.dataset.id,user:b.dataset.id,name:memName(b.dataset.id)}),
     back: function () { if (!closeTop()) { if (W && W.back) W.back(); else history.back(); } },
     'sheet-close': function () { if(!shOpen?.roleReview?.back()&&!shOpen?.book?.back())closeSheet(); },
     'sheet-fn': function (b) { var f = sheetFns[b.getAttribute('data-f')]; if (f) f(b); },
@@ -2447,27 +2247,15 @@
     noop: function () {},
     retry: function (b) { run(b, boot(true)).catch(function () {}); },
     account: function (b) { if (W && W.go) W.go('Account', b); },
-    tab: function (b) { S.tab = b.getAttribute('data-t'); ls('warmth.link.tab', S.tab); Array.prototype.forEach.call(b.parentNode.querySelectorAll('[role="tab"]'), function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); }); paintHome(true); },
     menu: function () {
-      sheetFns.a = function () { addSheet(); }; sheetFns.g = function () { newGroup(); }; sheetFns.c = function () { closeSheet(); S.tab = 'friends'; ls('warmth.link.tab', S.tab); render(); };
-      openSheet('新增', el('div.lk-list', null, [rowBtn('addp', '添加聯機好友', '輸入朋友的 8 碼好友碼', 'sheet-fn', { 'data-f': 'a' }), rowBtn('people', '發起聯機群聊', '選幾位好友，一起聊', 'sheet-fn', { 'data-f': 'g' }), rowBtn('card', '我的好友碼', code4(S.me.code), 'sheet-fn', { 'data-f': 'c' })]));
+      openSheet('新增', el('div.lk-list', null, [rowBtn('addp', '新增好友', '二維碼、好友碼、面對面', 'add'), rowBtn('people', '發起群聊', '選幾位好友一起聊', 'newgroup'), rowBtn('photo', '掃一掃', '加好友、進群、看名片', 'scan')]));
     },
-    add: function () { addSheet(); },
-    mycode: function () { S.tab = 'friends'; ls('warmth.link.tab', S.tab); render(); },
-    copycode: function () { copyText(S.me.code, '好友碼複製好了'); },
-    sharecode: function () { copyText('我在餘溫的聯機好友碼是 ' + code4(S.me.code) + '。打開「聯機好友 → 添加聯機好友」輸入就能加我。', '複製好了，貼給朋友吧'); },
-    profile: function () { profileSheet(); },
-    reqs: function () { go({ v: 'reqs' }); },
+    contacts: function () { page('contacts'); },
+    add: function () { page('add'); },
+    scan: function () { page('scan'); },
+    friend: function (b) { page('friend', { id: b.getAttribute('data-id') }); },
     newgroup: function () { newGroup(); },
-    blocks: function () { blocksSheet(); },
-    unblock: function (b) { run(b, L.unblock(b.getAttribute('data-id'))).then(function () { toast('解除封鎖了'); blocksSheet(); }, function (e) { if (!e || !e.quiet) fail(e); }); },
-    friend: function (b) { var id = b.getAttribute('data-id'), f = (S.friends || []).filter(function (x) { return x.id === id; })[0]; if (f) friendSheet(f); },
     room: function (b) { openRoom(b.getAttribute('data-id')); },
-    respond: function (b) {
-      var yes = b.getAttribute('data-y') === '1';
-      run(b, L.respond(Number(b.getAttribute('data-id')), yes)).then(function (r) { toast(yes ? '你們是聯機好友了' : '已拒絕'); loadFriends(); if (S.listW) S.listW.now(); S.reqs.incoming = (S.reqs.incoming || []).filter(function (q) { return String(q.id) !== b.getAttribute('data-id'); }); render(); if (yes && r && r.room) { /* 留在這一頁，讓使用者自己決定要不要馬上聊 */ } }, function (e) { if (!e || !e.quiet) fail(e); });
-    },
-    cancelreq: function (b) { run(b, L.cancelRequest(Number(b.getAttribute('data-id')))).then(function () { toast('收回了'); S.reqs.outgoing = (S.reqs.outgoing || []).filter(function (q) { return String(q.id) !== b.getAttribute('data-id'); }); render(); if (S.listW) S.listW.now(); }, function (e) { if (!e || !e.quiet) fail(e); }); },
     // 聊天室
     send: function () { sendText(); var C = S.chat; if (C && C.dom) try { C.dom.inp.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } },
     panel: function (b) { setPanel(b.getAttribute('data-p')); },

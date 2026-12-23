@@ -40,10 +40,13 @@ html.wos-wide #lkroot .lk-main { left: max(0px, (100% - 720px) / 2); right: max(
 #lkroot .lk-ib { width: 44px; height: 44px; border-radius: 22px; }
 #lkroot .lk-ib::before { display: none; }
 .lk-ib-sp { width: 44px; height: 44px; }
+.v-home .lk-top { grid-template-columns: 96px minmax(0, 1fr) 96px; }
+.lk-top-r { display: flex; justify-content: flex-end; gap: 8px; }
+#lkroot .lk-top-r .lk-ib { position: relative; }
+#lkroot .lk-top-r .lk-dot { position: absolute; top: 9px; right: 9px; box-shadow: 0 0 0 2px var(--bg, var(--solid)); }
 .lk-tt { min-width: 0; text-align: center; }
 .lk-tt h1 { font: 700 17px/1.3 var(--serif); letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lk-tt small { display: block; font-size: 11.5px; line-height: 1.3; color: var(--ink3); }
-.lk-segwrap { flex: none; padding: 4px 16px 12px; }
 #lkroot .wk-seg > button { position: relative; min-height: 44px; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .lk-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 16px calc(env(safe-area-inset-bottom, 0px) + 40px); scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .lk-body::-webkit-scrollbar { display: none; }
@@ -61,7 +64,7 @@ html.wos-wide #lkroot .lk-main { left: max(0px, (100% - 720px) / 2); right: max(
 
 /* 清單：一組一張表面，列和列之間一條細線 */
 .lk-list { border-radius: 20px; background: var(--surface); box-shadow: var(--edge), var(--shadow); overflow: hidden; }
-.lk-list + .lk-list, .lk-card + .lk-list, .lk-who-card + .lk-list, .lk-members + .lk-list { margin-top: 12px; }
+.lk-list + .lk-list, .lk-who-card + .lk-list, .lk-members + .lk-list { margin-top: 12px; }
 .lk-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px; text-align: left; }
 .lk-row + .lk-row::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 1px; background: var(--line); }
 .lk-row.kv { min-height: 52px; }
@@ -75,7 +78,7 @@ html.wos-wide #lkroot .lk-main { left: max(0px, (100% - 720px) / 2); right: max(
 .lk-row.kv .lk-tx b { font-weight: 500; }
 .lk-row.danger .lk-tx b { color: var(--bad); }
 .lk-row.off { opacity: .6; }
-.lk-tag { flex: none; padding: 1px 7px; border-radius: 8px; font: 500 11px/1.5 var(--sans); font-style: normal; color: var(--acc); background: var(--acc-soft); }
+.lk-tag { flex: none; padding: 1px 7px; border-radius: 8px; font: 500 11px/1.5 var(--sans); font-style: normal; color: color-mix(in srgb, var(--acc) 62%, var(--ink)); background: var(--acc-soft); }
 .lk-mi { flex: none; display: inline-grid; color: var(--ink3); }
 #lkroot .lk-mi svg { width: 14px; height: 14px; }
 .lk-rt { flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; }
@@ -87,12 +90,8 @@ html.wos-wide #lkroot .lk-main { left: max(0px, (100% - 720px) / 2); right: max(
 .lk-h small { font-size: 12px; color: var(--ink3); }
 .lk-fine { margin-top: 10px; font-size: 12px; line-height: 1.7; color: var(--ink3); }
 .lk-fine.center { text-align: center; padding: 0 12px; }
-.lk-foot { margin-top: 20px; text-align: center; }
 .lk-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; font-size: 13.5px; color: var(--acc); }
 .lk-none { padding: 20px 16px; text-align: center; font-size: 13px; color: var(--ink3); }
-.lk-mini { flex: none; min-width: 60px; min-height: 44px; padding: 0 14px; border-radius: 14px; font-size: 13.5px; font-weight: 500; text-align: center; color: var(--ink); background: var(--surface2); }
-.lk-mini.yes { color: var(--btn-ink); background: var(--btn); font-weight: 600; }
-.lk-req-b { flex: none; display: flex; gap: 8px; }
 
 /* 空的時候、進不來的時候 */
 .lk-empty { padding: 56px 20px 24px; text-align: center; }
@@ -110,15 +109,6 @@ html.wos-wide #lkroot .lk-main { left: max(0px, (100% - 720px) / 2); right: max(
 .lk-gate .wk-btn + .wk-btn-ghost { margin-top: 10px; }
 .lk-gate .lk-fine { margin-top: 24px; }
 
-/* 我的名片 */
-.lk-card { margin-bottom: 12px; padding: 6px 14px 14px; border-radius: var(--r); background: var(--surface); box-shadow: var(--edge), var(--shadow); }
-.lk-card-me { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; }
-.lk-code { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 0 12px; padding: 12px 16px; border-radius: var(--r-sm); background: var(--well); box-shadow: var(--inset); }
-.lk-code-l { font-size: 12.5px; color: var(--ink2); }
-.lk-code-v { font: 500 26px/1.1 var(--latin); letter-spacing: .14em; font-variant-numeric: lining-nums tabular-nums; color: var(--ink); white-space: nowrap; user-select: all; -webkit-user-select: all; }
-.lk-card-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-#lkroot .lk-card-acts > button { min-width: 0; padding: 0 10px; font-size: 14px; }
-#lkroot .lk-card-acts svg { width: 17px; height: 17px; }
 
 /* 面板 */
 .lk-scrim { position: absolute; z-index: 20; inset: 0; background: var(--scrim); opacity: 0; transition: opacity .24s var(--ease); }
@@ -172,17 +162,11 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-lab:first-child { margin-top: 0; }
 .lk-inrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 #lkroot .lk-inrow .wk-btn, #lkroot .lk-inrow .wk-btn-ghost { height: 46px; padding: 0 18px; }
-#lkroot .lk-codein { font: 500 20px/1.2 var(--latin); letter-spacing: .12em; text-transform: uppercase; }
-#lkroot .lk-codein::placeholder { font: 400 15px/1.2 var(--sans); letter-spacing: 0; text-transform: none; }
-.lk-found { margin-top: 14px; }
-.lk-found .wk-input { margin-top: 12px; }
 .lk-err { font-size: 13px; color: var(--bad); }
 .lk-ok { margin-top: 4px; text-align: center; font-size: 13px; color: var(--ok); }
 .lk-who-card { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 20px; background: var(--surface2); }
 .lk-who-card.big { padding: 16px; margin-bottom: 12px; background: var(--surface); box-shadow: var(--edge), var(--shadow); }
 .lk-who-card b { font-size: 16.5px; }
-.lk-prof { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
-.lk-pv { display: inline-grid; }
 .lk-sheet .lk-list { background: var(--surface2); box-shadow: none; }
 .lk-sheet .lk-list + .lk-list, .lk-sheet .lk-acts + .lk-list, .lk-sheet .lk-fine + .lk-list { margin-top: 14px; }
 .lk-sheet > .lk-sh-b > .lk-link { display: flex; margin: 6px auto 0; }
@@ -381,7 +365,6 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
   border-radius:var(--bubble-radius)
 }
 #lkroot .custom-bubbles .lk-msg.me .lk-bub {color:var(--bubble-mine-ink);background:color-mix(in srgb,var(--bubble-mine) var(--bubble-opacity),transparent)}
-.lk-qr {display:block;width:198px;max-width:100%;margin:auto;border-radius:14px;background:white}
 .lk-room-title,.lk-seats,.lk-stage {margin-bottom:14px}
 .lk-media video {max-height:200px;border-radius:14px}
 .lk-bub code {font-family:monospace;background:color-mix(in srgb,currentColor 10%,transparent);padding:.1em .3em;border-radius:.3em}
