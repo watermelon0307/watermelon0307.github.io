@@ -107,6 +107,7 @@
 .vp-load i { width: 16px; height: 16px; border: 2px solid var(--wk-acc); border-right-color: transparent; border-radius: 50%; animation: vpSpin .8s linear infinite; }
 
 /* 欄位 */
+.vp-nb { white-space: nowrap; }
 .vp-fld { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
 .vp-fld > span { font-size: 13px; color: var(--wk-ink-2); }
 .vp-in { width: 100%; min-height: 46px; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--wk-well); box-shadow: var(--wk-inset); color: var(--wk-ink); font: 16px/1.4 var(--wk-sans); }

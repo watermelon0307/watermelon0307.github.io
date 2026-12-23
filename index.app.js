@@ -32232,7 +32232,8 @@ function ywTtsText(x, v) {
   // 語音的聲音效果〔輕笑〕〔嘆氣〕、唱的段落〔唱〕…〔/唱〕（yw-vfx.js）：看這次實際會用哪個模型（中文沒選模型＝eleven_v3），換成它聽得懂的標籤，聽不懂就拿掉
   if (F && F.has(String(x ?? ""))) {
     const ev = ywElZh(ywElFix(v || {}), String(x ?? "")) || v;
-    x = F.toTts(String(x ?? ""), Y && Y.tagStyle ? Y.tagStyle(ev) : ""), v = ev;
+    const st = Y && Y.tagStyle ? Y.tagStyle(ev) : "";
+    x = F.toTts(String(x ?? ""), F.fxStyle ? F.fxStyle(ev, st) : st), v = ev;
   }
   return Y ? Y.forTts(String(x ?? ""), v) : N ? N.norm(cMA(String(x ?? "")), { lang: v && v.language }) : cMA(String(x ?? ""));
 }
@@ -42651,7 +42652,8 @@ function ywStylePreview(e, b) {
 function ywVfxStyle(ch) {
   const v = ch?.data?.voice, Y = globalThis.YWTurn;
   if (!v || !Y?.tagStyle) return "";
-  return Y.tagStyle(ywElZh(ywElFix(v), /^(ja|ko)/i.test(v.language || "") ? "あ" : "中") || v);
+  const st = Y.tagStyle(ywElZh(ywElFix(v), /^(ja|ko)/i.test(v.language || "") ? "あ" : "中") || v), F = globalThis.YWVfx;
+  return F?.fxStyle ? F.fxStyle(v, st) : st;
 }
 function ywVfxSys(ch, conv, mode, crisis, sys, db) {
   try {
@@ -49209,15 +49211,19 @@ class UxA {
   }
   available(providers) {
     const A = this.keys(providers);
-    return { elevenlabs: !!A.elevenlabsKey, fish: !!A.fishKey, openai: !!A.openaiKey };
+    return { elevenlabs: !!A.elevenlabsKey, fish: !!A.fishKey, openai: !!A.openaiKey, siliconflow: !!A.cloud?.siliconflow?.key, bailian: !!A.cloud?.bailian?.key };
   }
   async synthesize(A, t, { stream = false, signal } = {}) {
     if (t.provider === "browser" || !A.trim()) return null;
     t = ywElZh(ywElFix(t), A);
     t.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (t = { ...t, voiceId: t.voiceIdJa });
-    const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}${t.volume != null ? "|v" + t.volume : ""}${t.instruct ? "|i" + t.instruct : ""}|${YW_TTS_REV}`).digest("hex"), s = Xs.join(this.dir, `${n}.mp3`);
-    if (Dn.existsSync(s)) return { file: s, mime: "audio/mpeg" };
-    const i = this.keys();
+    const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}${t.volume != null ? "|v" + t.volume : ""}${t.instruct ? "|i" + t.instruct : ""}|${YW_TTS_REV}`).digest("hex");
+    let s = Xs.join(this.dir, `${n}.mp3`), ywExt = "mp3", ywMime = "audio/mpeg";
+    if (Dn.existsSync(s)) return { file: s, mime: ywMime };
+    // 阿里雲百煉回的是 WAV，不能存成 mp3（有的瀏覽器會照副檔名和格式解，放不出來）
+    const ywWav = Xs.join(this.dir, `${n}.wav`);
+    if (t.provider === "bailian" && Dn.existsSync(ywWav)) return { file: ywWav, mime: "audio/wav" };
+    const i = this.keys(), ywCl = i.cloud?.[t.provider];
     // 官方代理仍用原路徑，以 Accept 協商，舊版代理也能回傳完整 MP3。
     const directStream = stream && i.elevenlabsKey !== "warmth-official";
     let a = null;
@@ -49234,13 +49240,21 @@ class UxA {
       }
     } else if (t.provider === "fish" && i.fishKey && t.voiceId) a = await fetch("https://api.fish.audio/v1/tts", { method: "POST", signal, headers: { authorization: `Bearer ${i.fishKey}`, "content-type": "application/json", model: "s1" }, body: JSON.stringify({ text: A, reference_id: t.voiceId, format: "mp3", latency: t.ywFast ? "balanced" : "normal", prosody: { speed: t.rate || 1, ...typeof t.volume === "number" ? { volume: Math.max(-10, Math.min(10, t.volume)) } : {} } }) });
     else if (t.provider === "openai" && i.openaiKey) a = await fetch(`${i.openaiBaseUrl.replace(/\/$/, "")}/audio/speech`, { method: "POST", signal, headers: { authorization: `Bearer ${i.openaiKey}`, "content-type": "application/json" }, body: JSON.stringify({ model: i.openaiTtsModel, voice: t.voiceId || "alloy", input: A, speed: t.rate || 1, ...t.instruct && /gpt-4o|mini-tts/i.test(i.openaiTtsModel || "") ? { instructions: String(t.instruct).slice(0, 400) } : {}, response_format: "mp3" }) });
-    else return null;
+    else if (ywCl?.key && t.voiceId && globalThis.YWVoiceAPI?.speak) {
+      // 硅基流動、阿里雲百煉（yw-voice-api.js）：失敗時自己丟出「語音服務錯誤 <狀態碼>」
+      ({ res: a, ext: ywExt, mime: ywMime } = await globalThis.YWVoiceAPI.speak(t.provider, { key: ywCl.key, region: ywCl.region, text: A, voice: t, stream, signal }));
+      s = Xs.join(this.dir, `${n}.${ywExt}`);
+    } else return null;
     if (!a.ok && i.elevenlabsKey === "warmth-official" && t.provider === "elevenlabs") {
       try { globalThis.YWOfficial?.voiceFail?.(a.status,a.headers.get("x-warmth-voice-error")); } catch {}
       return null;
     }
-    if (!a.ok) throw Object.assign(new Error(`語音服務錯誤 ${a.status}: ${(await a.text()).slice(0, 200)}`), { status: a.status, handled: t.provider === "elevenlabs", retryAfter: a.headers?.get?.("retry-after") });
-    if (stream && a.body && typeof TransformStream === "function") {
+    if (!a.ok) {
+      // 額度用完時各家回的狀態碼不一樣（ElevenLabs 是 401，看起來像金鑰壞了）：統一成 402，畫面才說得對
+      const ywEt = (await a.text()).slice(0, 400), ywSt = globalThis.YWVoiceAPI?.cloudStatus?.(a.status, "", ywEt) || a.status;
+      throw Object.assign(new Error(`語音服務錯誤 ${ywSt}: ${ywEt.slice(0, 200)}`), { status: ywSt, handled: t.provider === "elevenlabs", retryAfter: a.headers?.get?.("retry-after") });
+    }
+    if (stream && ywExt === "mp3" && a.body && typeof TransformStream === "function") {
       // 逐塊送給播放器。只在正常結束時快取，取消或斷線不能留下半段錄音。
       const chunks = [];
       const body = a.body.pipeThrough(new TransformStream({
@@ -49251,13 +49265,13 @@ class UxA {
           }
         }
       }), signal ? { signal } : {});
-      return { body, mime: "audio/mpeg" };
+      return { body, mime: ywMime };
     }
     const bytes = await a.arrayBuffer();
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     if (!bytes.byteLength) throw new Error("語音服務未回傳音訊");
     Dn.writeFileSync(s, Buffer.from(bytes));
-    return { file: s, mime: "audio/mpeg" };
+    return { file: s, mime: ywMime };
   }
   async clone(A, t, i) {
     const n = this.keys(), s = new Blob([new Uint8Array(i.data)], { type: i.type || "audio/mpeg" });
@@ -49732,7 +49746,7 @@ weA("news", (e, A, t) => {
 function oGA(e, A = {}) {
   const t = new dCA(A.dbFile ?? Xs.join(e.dataDir, "yuwen.db")), i = kD.fromEnvOrFile(e.appSecret, e.dataDir), n = { db: t, box: i, llm: new LdA(t, e, i), bus: new RdA(), push: A.push === false ? null : new xdA(t, e.vapidSubject), cfg: e, data: shA(), now: A.now ?? (() => /* @__PURE__ */ new Date()), rand: A.rand ?? Math.random }, s = new UxA(e, (providers = n.llm.configs()) => {
     const I = t.getSetting("voice_keys", {}), C = providers.find((B) => B.kind === "openai" && /openai\.com/.test(B.baseUrl));
-    return { elevenlabsKey: i.decrypt(I.elevenlabsKey) || e.tts.elevenlabsKey || (globalThis.YWOfficial?.voiceOn?.() ? "warmth-official" : ""), fishKey: i.decrypt(I.fishKey) || e.tts.fishKey, openaiKey: C?.apiKey || e.llm.openaiKey, openaiBaseUrl: C?.baseUrl || e.llm.openaiBaseUrl, openaiTtsModel: e.tts.openaiTtsModel };
+    return { elevenlabsKey: i.decrypt(I.elevenlabsKey) || e.tts.elevenlabsKey || (globalThis.YWOfficial?.voiceOn?.() ? "warmth-official" : ""), fishKey: i.decrypt(I.fishKey) || e.tts.fishKey, openaiKey: C?.apiKey || e.llm.openaiKey, openaiBaseUrl: C?.baseUrl || e.llm.openaiBaseUrl, openaiTtsModel: e.tts.openaiTtsModel, cloud: globalThis.YWVoiceAPI?.cloudKeys?.(I, (B) => i.decrypt(B), providers) };
   });
   Vi.onUserReplied = KeA, Vi.onUserText = (I, C, B, c) => {
     try {
@@ -57477,12 +57491,15 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     return c.json({enabled:ywCanSendVoice(A.db)});
   }), i.get("/api/settings/voice", (c) => {
     const E = A.db.getSetting("voice_keys", {});
-    return c.json({ elevenlabsKey: kf(A.box.decrypt(E.elevenlabsKey)), fishKey: kf(A.box.decrypt(E.fishKey)), env: { elevenlabs: !!A.cfg.tts.elevenlabsKey, fish: !!A.cfg.tts.fishKey } });
+    // 硅基流動、阿里雲百煉：沒有另外填金鑰時，沿用「AI 服務」裡同一家的那一把（shared）
+    const cl = globalThis.YWVoiceAPI?.cloudKeys?.(E, (x) => A.box.decrypt(x), A.llm.configs()) || {};
+    return c.json({ elevenlabsKey: kf(A.box.decrypt(E.elevenlabsKey)), fishKey: kf(A.box.decrypt(E.fishKey)), siliconflowKey: kf(A.box.decrypt(E.siliconflowKey)), bailianKey: kf(A.box.decrypt(E.bailianKey)), shared: { siliconflow: !!cl.siliconflow?.shared, bailian: !!cl.bailian?.shared }, env: { elevenlabs: !!A.cfg.tts.elevenlabsKey, fish: !!A.cfg.tts.fishKey } });
   }), i.put("/api/settings/voice", async (c) => {
     const E=await c.req.json();
     return saveDevice(c,()=>{
       const d=A.db.getSetting("voice_keys", {}), f=(m,p)=>m===void 0 || m.includes("…") || m==="••••" ? p : m.trim() ? A.box.encrypt(m.trim()) : "";
-      A.db.setSetting("voice_keys",{elevenlabsKey:f(E.elevenlabsKey,d.elevenlabsKey),fishKey:f(E.fishKey,d.fishKey)});
+      const g=(k)=>E[k]==="intl" || E[k]==="cn" ? E[k] : d[k] || "cn";
+      A.db.setSetting("voice_keys",{elevenlabsKey:f(E.elevenlabsKey,d.elevenlabsKey),fishKey:f(E.fishKey,d.fishKey),siliconflowKey:f(E.siliconflowKey,d.siliconflowKey),siliconflowRegion:g("siliconflowRegion"),bailianKey:f(E.bailianKey,d.bailianKey),bailianRegion:g("bailianRegion")});
       return c.json({ok:true,tts:t.available()});
     });
   }), i.get("/api/mcp", (c) => c.json($w(A))), i.post("/api/mcp", async (c) => {

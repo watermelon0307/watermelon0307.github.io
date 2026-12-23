@@ -98,6 +98,8 @@ jobs:
           node tools/memfile-test/memfile.test.mjs
           # 封一章：提要帶多少、草稿、封檔／解開／回溯／清空／忘記／分支時章節有沒有跟著走（tools/chat-tidy-test/chapters.test.mjs）
           node tools/chat-tidy-test/chapters.test.mjs
+          # 雲端音色：硅基流動、阿里雲百煉（說話方式、分句、接 WAV、錯誤分類、國內站與國際站）（tools/cloud-voice-test/）
+          node tools/cloud-voice-test/cloud-voice.test.mjs
           node tools/check/group-turns.test.mjs
           node tools/check/group-voice.test.mjs
           # 群通話：話輪、導演設定、插話、掛斷卡（os/group-call.mjs）
@@ -152,6 +154,8 @@ jobs:
           node tools/memfile-test/memfile.e2e.mjs
           node tools/memfile-test/memfile-edge.e2e.mjs
           node tools/chat-tidy-test/chapters.e2e.mjs
+          # 雲端音色：連接、挑聲音、調聲、額度用完怎麼說、建角色時自動配（攔下兩家的網址，不用真的金鑰）
+          node tools/cloud-voice-test/voice.e2e.mjs
           node tools/group-call-test/group-call.e2e.mjs
           node tools/check/feedback-sql.test.mjs
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs

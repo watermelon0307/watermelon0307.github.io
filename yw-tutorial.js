@@ -516,6 +516,20 @@
         hintObserver.observe(sheet,{attributes:true,attributeFilter:['hidden']});
         hintObserver.observe(hall,{attributes:true,attributeFilter:['aria-busy']});
       }
+      // 聲音頁：抽屜（連接、挑聲音）一打開就收起來，不要蓋住底下的按鈕
+      if(page==='Voice'){
+        var vd=frameWin()?.document, open=function(){return !!vd.querySelector('#sheet:not([hidden]),.vp-ov');};
+        if(!vd||!vd.body||open())return;
+        hintObserver=new MutationObserver(function(){if(open())hideHint();});
+        hintObserver.observe(vd.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+      }
+      // 建立角色：講的是「三種方式」，選了其中一種（或直接打開編輯）就不用再講，也不要蓋住下面的按鈕
+      if(page==='Create'){
+        var cd=frameWin()?.document, entry=function(){return !!cd.querySelector('[data-act="quick"]');};
+        if(!cd||!cd.body||!entry())return;
+        hintObserver=new MutationObserver(function(){if(!entry())hideHint();});
+        hintObserver.observe(cd.body,{childList:true,subtree:true});
+      }
       hintEl = el('div', 'ywt-hint', '<p>' + esc(h.text) + '</p><div>' + (h.ch && CH[h.ch] ? '<button type="button" data-h="go">看教學</button>' : '') + '<button type="button" data-h="x">知道了</button></div>');
       document.body.appendChild(hintEl);
       hintEl.addEventListener('click', function (e) { var b = e.target.closest('[data-h]'); if (!b) return; var k = b.getAttribute('data-h'); hideHint(); if (k === 'go') start(h.ch); });
