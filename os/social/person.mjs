@@ -87,11 +87,16 @@ export async function apply(stage, person, { invite, note = '' } = {}) {
 }
 /** 打開和這個人的聊天室：在聊天頁裡就直接換過去，不然開 Link */
 export function chat(room) { if (window.WarmthLinkExt) { window.WarmthLinkExt.over.close(); window.WarmthLinkExt.openRoom(room); } else window.WOS.go('Link.html#room=' + room); }
-/** 剛和這個人斷開（刪除、黑名單）。正開著跟他的聊天：那一頁跟著收掉，並在下一頁說一聲，回傳 true；開著的是群聊：收起他說過的話 */
+/** 剛和這個人斷開（刪除、黑名單），而這裡正開著跟他的聊天：那一頁跟著收掉，並在下一頁說一聲，回傳 true */
 export function part(id, say) {
-  const X = window.WarmthLinkExt, C = X?.S?.chat; if (!C || !id) return false;
-  if (C.info?.peer?.id !== id) { X.dropFrom?.(id); return false; }
+  const X = window.WarmthLinkExt; if (!id || X?.S?.chat?.info?.peer?.id !== id) return false;
   X.over.close(true); X.leaveToHome(say); return true;
+}
+/** 封鎖了一個人：開著的群聊（別頁留著的也算）和這台留著的那幾份，他說過的話都收起來。伺服器本來就不會再給 */
+export function hush(id) {
+  const all = new Set([window]); try { for (const f of window.top.document.querySelectorAll('iframe')) all.add(f.contentWindow); } catch { /* 單獨開這一頁 */ }
+  for (const w of all) try { w.WarmthLinkExt?.dropFrom(id); } catch { /* 別的網域，或那一頁還沒好 */ }
+  import('./last.mjs').then((m) => m.last.hush(id)).catch(() => {});
 }
 /** 收掉這一頁再說一句：疊在聊天室上的那一層跟著收掉時，話由聊天室說 */
 export function closing(stage, v, say, result) { const X = window.WarmthLinkExt; v?.close(result); (X && X.over.stage !== stage ? X : stage).toast(say); }
@@ -166,8 +171,8 @@ export async function openPerson(stage, o = {}) {
     });
     const unblock = stage.run(async () => { await rpc('unblock', { p_user: p.id }); p = { ...p, state: 'none' }; v.redraw(); });
     const block = stage.run(async () => {
-      if (!(await stage.confirm({ title: '封鎖這個人？', text: '對方找不到你，也不能再申請或傳訊息。可在黑名單解除。', ok: '封鎖', danger: true }))) return;
-      await rpc('block', { p_user: p.id }); if (part(p.id, '已封鎖')) return; p = { ...p, state: 'blocked' }; v.redraw(); stage.toast('已封鎖');
+      if (!(await stage.confirm({ title: '封鎖這個人？', text: '對方找不到你，也不能再申請或傳訊息；群裡你也看不到對方說的話。可在黑名單解除。', ok: '封鎖', danger: true }))) return;
+      await rpc('block', { p_user: p.id }); hush(p.id); if (part(p.id, '已封鎖')) return; p = { ...p, state: 'blocked' }; v.redraw(); stage.toast('已封鎖');
     });
     const talk = stage.run(async () => chat((await rpc('direct', { p_friend: p.id })).room));
     // 沒有往來的人（只是搜尋看到）不用封鎖：對方本來就傳不了東西；真的有問題就檢舉，那一頁可以一起封鎖
@@ -189,7 +194,7 @@ export async function openPerson(stage, o = {}) {
       if (gone) return lost(gone, o.key && { label: '新增好友', kind: 'ghost', onclick: () => go(stage, 'add') });
       if (!p) return waiting();
       const me = p.id === pid() || p.state === 'self';
-      v.right(p.old ? null : me ? iconBtn('share', '傳送名片', stage.run(() => recommend(stage, p))) : iconBtn('more', '更多', menu)); v.foot(me ? btn('我的二維碼', () => import('./add.mjs').then((m) => m.myCode(stage)), { block: true, icon: 'qr' }) : foot());
+      v.right(p.old ? null : me ? iconBtn('share', '傳送名片', stage.run(() => recommend(stage, p))) : iconBtn('more', '更多', menu)); v.foot(me ? [btn('編輯資料', () => go(stage, 'me'), { class: 'fit' }), btn('我的二維碼', () => go(stage, 'code'), { icon: 'qr' })] : foot());
       return [hero(p, { stage, look }), list(
         !me && p.mutual > 0 && row({ key: 'mutual', title: '共同好友', end: h('span.ps-mutual', mutuals && avatars(mutuals, 26, 3), h('span.so-row-v', p.mutual + ' 位')), chevron: true, onclick: () => openMutuals(stage, p, mutuals) }),
         (card || me) && !p.old && row({ key: 'card', title: '自我介紹卡', value: name(card?.title || ''), onclick: () => (me ? go(stage, 'cards') : go(stage, 'card', { user: p.id })) }),

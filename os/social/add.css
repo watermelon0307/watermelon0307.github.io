@@ -5,6 +5,10 @@
 .ad-id { position: relative; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: var(--ink2); --i: 14px; }
 .ad-id b { color: var(--ink); font-weight: 600; letter-spacing: .02em; }
 .ad-id .so-i { color: var(--ink3); }
+/* 我的資料：頭像在最上面 */
+.ad-face { display: grid; justify-items: center; gap: 4px; margin: 6px 0 16px; }
+.ad-face > button:first-child { border-radius: 50%; }
+.ad-copy { --i: 15px; color: var(--ink3); }
 /* 找不到、查太多次 */
 .ad-miss { margin: 22px calc(var(--pad) + 4px) 0; }
 .ad-miss h2 { font: 700 19px/1.5 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }

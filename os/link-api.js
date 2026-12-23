@@ -208,7 +208,8 @@
   async function protect() {
     if (!protectedMode()) return;
     // Apply privacy choices without uploading an age or the user's original statement.
-    await rpc('privacy',{p_options:{presence:'hidden',searchable:false}});
+    // Same list as warmth_link__can() on the server: every way a stranger could find or write to this account.
+    await rpc('privacy',{p_options:{presence:'hidden',searchable:false,handle:false,uid:false,phone:false,group:false,card:false,strangers:false,mood:false}});
   }
   function host() { try { return window.WOS && window.WOS.live && window.WOS.api ? window.WOS : null; } catch (e) { return null; } }
   /** App 裡現有的暱稱與頭像（第一次用好友系統時帶過去；之後在個人資料裡自己改） */
@@ -243,6 +244,7 @@
         return rpc('hello', { p_nick: lp.nick || null, p_avatar: lp.avatar || null });
       }).then(function (me) {
         if (!current()) return signedOut();
+        protect().catch(function () { /* 下次打開再設 */ });   // 名片可能是現在才建立的：聊天首頁啟動時設的那一次還沒有名片
         keepMe(me); return { state: 'ok', me: me, msg: '' };
       }, function (e) {
         if (!current()) return signedOut();
@@ -547,7 +549,9 @@
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, imageOf: blobURL, clientId: cid,
     hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
     // 名片
-    setProfile: function (nick, avatar) { return rpc('profile_set', { p_nick: nick == null ? null : nick, p_avatar: avatar == null ? null : avatar }).then(keepMe); },
+    setProfile: function (nick, avatar, sign) { return rpc('profile_set', Object.assign({ p_nick: nick == null ? null : nick, p_avatar: avatar == null ? null : avatar }, sign == null ? {} : { p_sign: sign })).then(keepMe); },
+    /** 換虹信號。已經有人用回 { taken: true }，名片不變 */
+    setHandle: function (handle) { return rpc('handle_set', { p_handle: handle }).then(function (r) { return r && r.taken ? r : keepMe(r); }); },
     resetCode: function () { return rpc('code_reset', {}).then(function (r) { if (ME) ME.code = r.code; return r; }); },
     // 好友
     find: function (code) { return rpc('find', { p_code: code }).then(function (r) { if (!r || !r.found) throw err('LINK_NOT_FOUND', '找不到這個好友碼，確認一下有沒有打錯'); return r; }); },

@@ -532,7 +532,7 @@
     function meHtml() {
       var m = mine();
       return '<div class="wx-top"><button type="button" class="wx-ib wx-glass" data-wx="home" aria-label="回主畫面">' + svg(I.back) + '</button><span style="flex:1"></span><button type="button" class="wx-ib wx-glass" data-wx="go" data-p="Social#code" aria-label="' + word('myQr') + '">' + svg(I.qr) + '</button></div>' +
-        '<div class="wx-prof"><button type="button" class="wx-pcard" data-wx="go" data-p="Profile" aria-label="' + word('myHome') + '">' + avatar(m.own ? me.name : m.name, m.av, 'md') + '<div class="nm">' + esc(m.name) + '</div><div class="id" data-no-hans>' + esc(m.id) + '</div></button>' +
+        '<div class="wx-prof"><button type="button" class="wx-pcard" data-wx="go" data-p="' + (m.on ? 'Social#me' : 'Profile') + '" aria-label="' + word(m.on ? 'myInfo' : 'myHome') + '">' + avatar(m.own ? me.name : m.name, m.av, 'md') + '<div class="nm">' + esc(m.name) + '</div><div class="id" data-no-hans>' + esc(m.id) + '</div></button>' +
         (statusEdit && !m.on ? '<div class="wx-stin"><input id="wx-st" maxlength="24" value="' + esc(me.status) + '" placeholder="' + word('statusPh') + '" aria-label="' + word('yourNote') + '"><button type="button" data-wx="st-save">' + (me.status ? word('save') : word('done')) + '</button></div>' : statHtml('wx-stat')) + '</div>' + menuHtml('me');
     }
     // 帳號 ID 很長（UUID），只顯示前 8 碼

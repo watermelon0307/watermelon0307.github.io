@@ -3,8 +3,9 @@
 //   openAdd(stage)            新增好友
 //   openAdd(stage, 'CODE')    外面點進來的邀請碼或好友碼：直接看那個人的名片
 //   myCode(stage)             我的二維碼
+//   openMe(stage)             我的資料：頭像、暱稱、虹信號、個性簽名（別人在名片、聊天、通訊錄看到的那一份）
 // 一定要成立的事：不邊打字邊查（查找一起算，每十分鐘 40 次）；二維碼永遠是白底深色。
-import { h, icon, btn, iconBtn, avatar, row, list, finder, name, qr, copy, css } from './kit.mjs';
+import { h, icon, btn, iconBtn, avatar, row, list, field, input, finder, name, qr, copy, time, css } from './kit.mjs';
 import { rpc, me, minor, watch, cache } from './net.mjs';
 import { openPerson, seek } from './person.mjs';
 await css(import.meta.url, './add.css');
@@ -54,6 +55,45 @@ export function myCode(stage) {
   });
 }
 
+// ---------- 我的資料 ----------
+/** 換頭像：從相簿選一張，裁成正方形。回傳新的「我」，沒有選是 undefined */
+export async function changeFace(stage) {
+  const { pickPhotos } = await import('./media.mjs'), [f] = await pickPhotos({ multi: false, side: 256, bytes: 190000, square: true }); if (!f) return;
+  const p = await window.WarmthLink.setProfile(null, f.data); stage.toast('頭像已更新'); return p;
+}
+/** 換虹信號。30 天一次，還不能換的時候先說哪一天可以 */
+function changeHandle(stage, done) {
+  const p = me(), next = p.handle_at ? Date.parse(p.handle_at) + 30 * 864e5 : 0; let t = p.handle, err = '';
+  if (next > Date.now()) { stage.toast(time.date(next) + '後可再更換'); return; }
+  const save = stage.run(async () => {
+    t = t.trim(); if (t === p.handle) { s.close(); return; }
+    if (!/^[A-Za-z][A-Za-z0-9_]{3,19}$/.test(t)) { err = '英文字母開頭，4–20 個英文、數字或底線'; s.redraw(); return; }
+    const r = await window.WarmthLink.setHandle(t); if (r.taken) { err = '已有人使用'; s.redraw(); return; }
+    s.close(); stage.toast('虹信號已更新'); done();
+  });
+  const s = stage.sheet({ title: '虹信號', focus: true, body: () => field(null, input({ value: t, max: 20, raw: true, label: '虹信號', oninput: (x) => { t = x; if (err) { err = ''; s.redraw(); } }, onenter: save }), { hint: '30 天可更換一次', error: err }), foot: btn('儲存', save, { kind: 'main', block: true }) });
+}
+/** 我的資料。伺服器還沒更新（沒有虹信號、簽名）時，那幾列不出現 */
+export function openMe(stage) {
+  return stage.push((v) => {
+    const W = window.WarmthLink, again = () => { if (v.alive) v.redraw(); };
+    const face = stage.run(async () => { await changeFace(stage); again(); });
+    const text = (key, title, max, o) => stage.run(async () => { const t = await stage.ask({ title, value: me()[key] || '', max, ...o }); if (t == null || t === (me()[key] || '')) return; await (key === 'sign' ? W.setProfile(null, null, t) : W.setProfile(t, null)); again(); });
+    v.title('我的資料');
+    v.draw(() => {
+      const p = me(); if (!p) return null;
+      return [h('div.ad-face', { key: 'face' }, h('button', { 'aria-label': '更換頭像', onclick: face }, avatar(p, 96)), btn('更換頭像', face, { kind: 'text', small: true })),
+        list(row({ key: 'nick', title: '暱稱', value: name(p.nickname), onclick: text('nickname', '暱稱', 24, { allowEmpty: false }) }),
+          p.handle && row({ key: 'handle', title: '虹信號', value: name(p.handle), onclick: () => changeHandle(stage, again) }),
+          p.sign !== undefined && row({ key: 'sign', title: '個性簽名', value: p.sign ? h('span', { 'data-no-hans': '' }, p.sign) : '未填寫', onclick: text('sign', '個性簽名', 60) }),
+          p.uid && row({ key: 'uid', title: 'UID', value: String(p.uid), end: icon('copy', 'ad-copy'), onclick: async () => stage.toast((await copy(String(p.uid))) ? '已複製 UID' : '複製不了，請長按選取') })),
+        h('div', { key: 'gap', style: { height: '12px' } }),
+        list(row({ key: 'code', title: '我的二維碼', onclick: () => myCode(stage) }))];
+    });
+    v.onShow(again);
+  });
+}
+
 // ---------- 手機號 ----------
 const phoneLib = () => { try { return window.top.YowenSupabaseAuth?.phone || null; } catch { return null; } };
 export const regions = () => { const p = phoneLib(); let cc = null; try { cc = window.top.YOWEN_AUTH_CONFIG?.phoneRegions; } catch { cc = null; } return p ? (cc?.length ? cc : Object.keys(p.regions)).filter((x) => p.regions[x]).map((x) => [x, p.regions[x].name]) : []; };
@@ -77,8 +117,9 @@ const WAYS = [
 ];
 /** 這串字可以怎麼查：九位數是 UID，像手機號就補上國碼，其他當虹信號或暱稱 */
 export function guesses(text) {
-  const s = text.trim(), bare = s.replace(/[\s\-().]/g, ''), out = [];
+  const s = text.trim().replace(/^(?:我的)?(?:虹信[號号]|好友[碼码]|UID)\s*[:：]?\s*(?=\S)/i, ''), bare = s.replace(/[\s\-().]/g, ''), out = [];
   if (!s) return out;
+  const link = /https?:\/\/\S+[?&](?:add|card|group)=[\w-]+/i.exec(s); if (link) return [{ key: link[0], title: '開啟連結', kind: 'link' }];   // 朋友傳來的邀請連結，整段貼上也認得
   if (/^\d{9}$/.test(bare)) out.push({ key: bare, title: ['搜尋 ', name(bare)], sub: 'UID', kind: 'uid' });
   if (/^[+\d][\d\s\-().]+$/.test(s)) for (const p of phonesOf(s)) out.push({ key: p.e164, title: ['搜尋 ', name(phoneText(p.e164))], sub: p.name + '手機號', kind: 'phone' });
   return out.length ? out : [{ key: s.slice(0, 40), title: ['搜尋「', name(s), '」'], kind: /^[+\d\s\-().]+$/.test(s) ? 'number' : 'word' }];
@@ -92,6 +133,7 @@ export function openAdd(stage, code) {
     const find = async (g) => {
       if (busy) return; busy = g.key; miss = null; v.redraw();
       try {
+        if (g.kind === 'link') { const { readCode, openCode } = await import('./scan.mjs'); if (openCode(stage, readCode(g.key))) return; miss = { title: '無法開啟連結', text: '這不是餘溫的連結' }; return; }
         const r = await seek('auto', g.key); if (!v.alive) return;
         if (r.found) { openPerson(stage, { person: r.person }); return; }
         // 不是號碼、也不像虹信號的才當暱稱找：少用一次查找次數
@@ -106,7 +148,7 @@ export function openAdd(stage, code) {
     v.draw(() => {
       const p = me(), ways = guesses(q);
       return [
-        finder({ value: q, placeholder: '虹信號 / UID / 手機號', oninput: (t) => { q = t; miss = null; v.redraw(); }, onenter: () => ways.length === 1 && find(ways[0]) }),
+        finder({ value: q, placeholder: '虹信號 / UID / 手機號', oninput: (t) => { q = t; miss = null; v.redraw(); }, onenter: () => (ways.length === 1 || ways[0]?.kind === 'uid') && find(ways[0]) }),   // 手機號有好幾個國家可能時，讓人自己選
         miss ? h('div.ad-miss', { key: 'miss', role: 'status' }, h('h2', miss.title), h('p', miss.text), miss.invite && btn('改用邀請連結', go(WAYS[3][5]), { small: true, icon: 'link' }))
           : ways.length ? list(ways.map((g) => row({ key: g.key, icon: 'search', tone: 't0', title: g.title, sub: g.sub, value: busy === g.key ? '搜尋中…' : '', chevron: busy !== g.key, onclick: () => find(g) }))) : [
             p && h('div.ad-mine', { key: 'mine' }, h('button.ad-id', { 'aria-label': '複製我的虹信號', onclick: async () => stage.toast((await copy(p.handle || p.code)) ? '已複製虹信號' : '複製不了，請長按選取') }, h('span.so-clip', '我的虹信號：', h('b', name(p.handle || p.code))), icon('copy')), iconBtn('qr', '我的二維碼', () => myCode(stage))),

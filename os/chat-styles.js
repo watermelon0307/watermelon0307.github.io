@@ -69,6 +69,7 @@
     addPal: ['新增好友', '新增好友', '友だちを追加', '친구 추가', 'Add friend'],
     aiGroup: ['AI 群聊', 'AI 群聊', 'AI グループ', 'AI 그룹', 'AI group'],
     myHome: ['個人主頁', '个人主页', 'マイページ', '내 홈', 'My page'],
+    myInfo: ['我的資料', '我的资料', 'マイ情報', '내 정보 편집', 'My details'],
     myCards: ['我的名片', '我的名片', 'プロフィールカード', '내 명함', 'My cards'],
     myQr: ['我的二維碼', '我的二维码', 'マイ QR コード', '내 QR 코드', 'My QR code'],
     favs: ['我的收藏', '我的收藏', 'お気に入り', '내 보관함', 'Favourites'],
@@ -469,7 +470,8 @@
     function mePane() {
       var m = x.mine(), me = x.me;
       var edit = x.statusEdit() && !m.on ? '<span class="cs-stin"><input id="wx-st" maxlength="24" value="' + esc(me.status) + '" placeholder="' + esc(t('statusPh')) + '" aria-label="' + esc(t('yourNote')) + '"><button type="button" data-wx="st-save">' + esc(me.status ? t('save') : t('done')) + '</button></span>' : x.statHtml('cs-stat');
-      return head('me') + '<div class="cs-prof"><button type="button" class="cs-pcard" data-wx="go" data-p="Profile" aria-label="' + esc(t('myHome')) + '">' + av(m.own ? me.name : m.name, m.av, 'cs-av-xl') + '</button><div class="cs-pn"><b data-no-hans>' + esc(m.name) + '</b>' + (m.id ? '<small data-no-hans>' + esc(m.id) + '</small>' : '') + edit + '</div></div>' +
+      var to = ' data-wx="go" data-p="' + (m.on ? 'Social#me' : 'Profile') + '"';   // 頭像、名字、虹信號：點了就改
+      return head('me') + '<div class="cs-prof"><button type="button" class="cs-pcard"' + to + ' aria-label="' + esc(t(m.on ? 'myInfo' : 'myHome')) + '">' + av(m.own ? me.name : m.name, m.av, 'cs-av-xl') + '</button><div class="cs-pn"><button type="button" class="cs-pgo"' + to + '><b data-no-hans>' + esc(m.name) + '</b>' + (m.id ? '<small data-no-hans>' + esc(m.id) + '</small>' : '') + '</button>' + edit + '</div></div>' +
         x.menu('me').map(function (g, i) { return fnGroup(g, i === 0 ? 'cs-apps' : ''); }).join('');
     }
     function pane(k) { return k === 'discover' ? discover() : mePane(); }

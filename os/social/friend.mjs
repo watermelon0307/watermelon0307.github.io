@@ -9,7 +9,7 @@ import { cardPeek } from '../profile/brief.mjs';
 import { h, icon, btn, iconBtn, avatar, row, list, section, switchRow, field, area, input, chips, waiting, broken, empty, name, nameOf, time, copy } from './kit.mjs';
 import { rpc, pid, minor, watch, cache, prefs, maybe } from './net.mjs';
 import { contacts, shareCard, sendCard } from './share.mjs';
-import { chat, openPerson, part, closing } from './person.mjs';
+import { chat, openPerson, part, hush, closing } from './person.mjs';
 import { go } from './go.mjs';
 import { bondCard, lineOf, lineRows } from './bond.mjs';
 import { moodTag } from './mood.mjs';
@@ -120,7 +120,7 @@ export function openFriend(stage, { id, ask } = {}) {
           row({ key: 'bg', title: '聊天背景', value: wall || '預設', onclick: stage.run(async () => { await setBackground(stage, await room()); await paper(true); }) }),
           row({ key: 'find', title: '查找聊天記錄', onclick: stage.run(async () => { const I = meAs(); await go(stage, 'search', { room: await room(), people: [{ id: I.id, name: I.nickname, avatar: I.avatar, me: true }, { id, name: nameOf(f), avatar: f.avatar }] }); }) }))),
 
-        section('權限', { key: 'may' }, list(!old && switchRow({ key: 'a', title: '允許查看動態', on: f.see_me, onchange: (on) => set({ see_me: on }) }), !old && switchRow({ key: 'b', title: '查看對方動態', on: f.see_them, onchange: (on) => set({ see_them: on }) }),
+        section('權限', { key: 'may' }, list(!old && switchRow({ key: 'a', title: '允許查看動態', on: f.see_me, onchange: (on) => set({ see_me: on }) }), f.data !== undefined && switchRow({ key: 'e', title: '允許查看資料', sub: '個人空間、名片、坑單與狀態', on: f.data, onchange: (on) => set({ data: on }) }), !old && switchRow({ key: 'b', title: '查看對方動態', on: f.see_them, onchange: (on) => set({ see_them: on }) }),
           switchRow({ key: 'c', title: '允許傳訊息', on: f.messages, onchange: (on) => set({ messages: on }) }), switchRow({ key: 'd', title: '允許邀請入群', on: f.invites, onchange: (on) => set({ invites: on }) }))),
 
         !old && section(null, { key: 'share' }, list(row({ title: '推薦給朋友', value: f.card === false ? '對方未開放' : '', disabled: f.card === false, onclick: () => shareCard(stage, { t: 'person', id }, '', { title: '推薦給' }) }))),
@@ -223,6 +223,6 @@ async function remove(stage, f, v) {
   if (done) { dropFriend(f.id); if (!part(f.id, '已刪除好友')) closing(stage, v, '已刪除好友', 'gone'); }
 }
 export async function block(stage, f, v) {
-  const done = await danger(stage, f, { title: ['將「', name(nameOf(f)), '」加入黑名單？'], ok: '加入黑名單', text: '會同時解除好友關係。備註、標籤、紀念日、共同暱稱和你這邊的聊天記錄都會刪除，共用的小程式也不能再打開。無法復原。', more: '對方不能再傳訊息或申請好友，也不會收到通知。共同群聊不受影響。', run: () => rpc('block', { p_user: f.id }) });
-  if (done) { dropFriend(f.id); if (!part(f.id, '已加入黑名單')) closing(stage, v, '已加入黑名單', 'gone'); }
+  const done = await danger(stage, f, { title: ['將「', name(nameOf(f)), '」加入黑名單？'], ok: '加入黑名單', text: '會同時解除好友關係。備註、標籤、紀念日、共同暱稱和你這邊的聊天記錄都會刪除，共用的小程式也不能再打開。無法復原。', more: '對方不能再傳訊息或申請好友，也不會收到通知。共同群聊裡，你也看不到對方說的話。', run: () => rpc('block', { p_user: f.id }) });
+  if (done) { dropFriend(f.id); hush(f.id); if (!part(f.id, '已加入黑名單')) closing(stage, v, '已加入黑名單', 'gone'); }
 }

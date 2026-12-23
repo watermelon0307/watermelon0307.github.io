@@ -42,8 +42,8 @@ function setClass(el, next) {
 const tight = (v) => String(v).replace(/[\u0000-\u0020]+/g, '');
 // 樣式不准連到站外：別人填的「顏色」可能是 url(https://…)，一打開就把看的人的 IP 給了出去。圖只准 data:、blob: 和站內路徑；反斜線是 CSS 的跳脫寫法，正常的值用不到
 const away = (v) => typeof v === 'string' && /[(\\]/.test(v) && (/\\|\b(?:src|image|image-set|cross-fade)\(/i.test(v) || [...v.matchAll(/\burl\(\s*["']?([^"')]*)/gi)].some(([, u]) => !/^(?:data:image\/|blob:|(?!\/\/)[^:]*$)/i.test(tight(u))));
-// 連結不准是一段程式
-const LINK = new Set(['href', 'xlink:href', 'src', 'action', 'formaction']), PAINT = new Set(['fill', 'stroke', 'filter', 'mask', 'clip-path']), code = (v) => /^(?:java|vb)script:/i.test(tight(v));
+// 連結不准是一段程式，也不准是一整頁自己寫的網頁（data:text/html）；圖、聲音、影片的 data: 照用
+const LINK = new Set(['href', 'xlink:href', 'src', 'action', 'formaction']), PAINT = new Set(['fill', 'stroke', 'filter', 'mask', 'clip-path']), code = (v) => /^(?:(?:java|vb)script:|data:(?!(?:image|audio|video)\/))/i.test(tight(v));
 function setStyle(el, next) {
   const p = rec(el), a = p.sty || {}, b = {};
   for (const k in next || {}) if (!away(next[k])) b[k] = next[k];

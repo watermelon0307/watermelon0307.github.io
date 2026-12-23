@@ -50,5 +50,7 @@ export const last = {
     for (const x of ids.splice(ROOMS)) await cutOff(x[0]);
     await write('order', { ids });
   }),
-  drop: (id) => turn(() => cutOff(id))
+  drop: (id) => turn(() => cutOff(id)),
+  /** 封鎖了一個人：留著的群聊裡，他說過的話拿掉 */
+  hush: (who) => turn(async () => { for (const [id] of await order()) { const x = await read('room:' + id), msgs = x?.msgs.filter((m) => m.sender !== who || m.kind === 'system'); if (msgs && msgs.length < x.msgs.length) await write('room:' + id, { ...x, msgs }); } })
 };

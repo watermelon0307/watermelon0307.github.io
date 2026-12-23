@@ -358,6 +358,14 @@
     apply(comp, eng, eng.pick(i), '');
     tick(comp, 'ch'); bump(comp);
   };
+  /* 送出鈕在鍵盤外面的頁面（朋友圈的留言列、發布）：按下去先把還在組的字定下來，跟鍵盤上的傳送鍵一樣，不然最後幾個字會不見。
+     look＝只問有沒有在組字。韓文組到一半的字本來就在輸入框裡，不用管 */
+  IME.settle = function (comp, look) {
+    var st = comp && comp.__ime; if (!st) return false;
+    var m = eff(comp), eng = st.engines[m], on = m === 'hand' ? st.hw.strokes.length > 0 : !!(eng && !eng.inline && eng.composing && eng.composing());
+    if (on && !look) feed(comp, 'ENTER');
+    return on;
+  };
   var resetAll = function (comp) {
     var st = comp.__ime, k;
     for (k in st.engines) { try { if (st.engines[k].reset) st.engines[k].reset(); } catch (e) { /* 略過 */ } }

@@ -499,12 +499,13 @@
   }
   function blockUser(id, name) {
     confirmSheet('封鎖', '封鎖「' + name + '」之後，對方不能再加你、不能傳訊息給你；群裡 TA 說的話你也看不到。你們會解除好友關係。' + lost(), '封鎖', true, function () {
-      return L.block(id).then(function () { leaveToHome('已封鎖'); return loadFriends(); });
+      return L.block(id).then(function () { lastly(x=>x.hush(id)); leaveToHome('已封鎖'); return loadFriends(); });
     });
   }
   /** 離開這個聊天室。從聊天列表直接點進來的，這一頁馬上就收掉了：要說的話（已封鎖、被移出、沒打開）由外殼在下一頁說 */
   function leaveToHome(say) {
     const on = !!S.chat; stopChat(); closeViewer(); closeSheet(); S.nav = [{ v: 'home' }];   // 先收乾淨：外殼的返回會先問這一頁還有沒有疊著的東西，有的話只退一步
+    if (directRoute && W?.back && ['wos-parked', 'wos-covered'].some(x=>document.documentElement.classList.contains(x))) return;   // 人已經在看別的頁（還在打開時就離開了）：外殼的返回收的是最上面那一頁，不能動它；回到這裡時再重新打開
     if (directRoute && W?.back) { if (on) W.back(); if (say) setTimeout(() => { TOPW?.WarmthOS.toast?.(say); }, 480); return; }   // on：自己按了退出、伺服器也剛好說你不在了，只退一次
     render(); if (S.listW) S.listW.now(); if (say) toast(say);
   }
@@ -683,8 +684,9 @@
   }
   /** 封鎖了群裡的一個人：他說過的話從畫面和這台留著的那一份拿掉（伺服器本來就不會再給） */
   function dropFrom(id) {
-    const C = S.chat; if (!C?.opened || !C.msgs.some(m=>m.sender===id && m.kind!=='system')) return;
-    C.msgs = C.msgs.filter(m=>m.sender!==id || m.kind==='system'); C.nodes = {}; paintList(); keepSoon(C);
+    const C = S.chat; if (!C?.opened || C.info?.kind !== 'group') return;
+    C.msgs = C.msgs.filter(m=>m.sender!==id || m.kind==='system'); C.nodes = {}; if (C.pinned?.sender===id) C.pinned = null;
+    if (top().v==='chat') { paintHead(); paintList(); } keepSoon(C);
   }
   const gone = (C) => (C.info?.kind === 'group' ? '你已不在「' + chatTitle() + '」' : '這段聊天已經移除');   // 要在 stopChat 之前問
   function chatTitle() { var C = S.chat, i = C.info; if (!i) return '聊天'; return i.kind === 'direct' ? ((i.peer && (i.peer.remark || i.peer.nickname)) || '好友') : (i.name || '群聊'); }
@@ -3019,8 +3021,10 @@
   document.addEventListener('wos:shown', function () {
     if (S.gate && S.gate.state !== 'ok') { boot(true); return; }
     // 上次沒打開、或被移出去的聊天室：外殼會把這一頁留幾分鐘。又點進來就重新打開，不然是停在舊畫面、按什麼都沒反應
-    const to = directRoute && S.gate && !S.chat && route(); if (to) { openRoom(to.room); S.chat.want = to.want; }
+    reopen();
   });
+  const reopen = () => { const to = directRoute && S.gate && !S.chat && route(); if (to) { openRoom(to.room); S.chat.want = to.want; } };
+  document.addEventListener('wos:uncovered', reopen);   // 壓在別的頁下面時被移出去的也一樣
 
   // 給 os/link/*.mjs 用的把手：登記用的函式、畫面小工具、聊天室的動作。S.chat 是現在的聊天室（C）。
   const X=window.WarmthLinkExt={
