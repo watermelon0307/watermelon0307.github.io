@@ -52540,18 +52540,28 @@ function ywLinkPractice(e,h,engine){
     if(!current()||signal?.aborted)denied('profile_changed');
     return {info,scope};
   }
-  function phrase({role:d,cast,style,line,book}){
+  function phrase({role:d,cast,style,line,book,uniqueInviter,directText}){
     const self=d.name, recipient=cast.at(-1), msg={id:1,text:line,bot:recipient.bot,me:recipient.me,who:recipient.name};
-    const scene=ywGuestScene([msg],{guests:[]},{cast,authors:{1:cast.length-1},replies:{},style},self);
-    const crisis=ywCrisisKind(line);
+    // The trial is a single directed turn. Only the two verified seats
+    // reach the composer. Never load a real message to fill a gap.
+    const scene=ywGuestScene([msg],{guests:[]},{group:true,cast,authors:{1:cast.length-1},replies:{},style},self);
+    const crisis=ywCrisisKind(line), nickname=scene.nickname(msg);
+    const {nameOnly,invitation,bond}=ywLinkHistory([msg],{
+      target:msg,anchors:[msg],crisis:!!crisis,quote:scene.cited,speech:scene.speech,
+      same:()=>false,ours:()=>false,
+      directName:recipient.bot?undefined:{self,nickname,text:directText,
+        peer:scene.peerFor(msg),inviter:uniqueInviter?scene.invitationFor(msg):undefined}
+    });
+    const mode=bond?"bond":invitation?"inviter":nameOnly?"name":"";
     const {sys,pr,address}=ywLinkTurn({
-      self,mine:scene.mine,others:scene.others,nickname:scene.nickname(msg),away:false,minor:d.minor,run:0,
+      self,mine:scene.mine,others:mode?[]:scene.others,nickname,away:false,minor:d.minor,run:0,
+      nameOnly,invitation,bond,
       persona:d.persona,book,
-      voices:[d.tone&&"你的說話傾向："+d.tone,scene.style&&"本群語氣："+JSON.stringify(scene.style),scene.roles([msg],msg)].filter(Boolean).join("\n"),
+      voices:[d.tone&&"你的說話傾向："+d.tone,scene.style&&"本群語氣："+JSON.stringify(scene.style),mode?"":scene.roles([msg],msg)].filter(Boolean).join("\n"),
       focus:scene.focus(msg),target:scene.speaker(msg),message:scene.quote(msg,300),history:[],
       crisis:crisis?ywCrisisNote(crisis):""
     });
-    return {input:{system:sys,prompt:pr},nickname:address.nickname||"",
+    return {input:{system:sys,prompt:pr},nickname:address.nickname||"",mode,relation:bond?.role||"",
       clean:out=>ywLinkText(rf(out),self,scene.people,recipient.me,crisis?null:[{text:line,ours:false}],{...address,otherNames:scene.otherNames})};
   }
   const actor=engine.open({
