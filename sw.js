@@ -386,7 +386,7 @@ const CHAT_STYLE_COPIES = [
   ["os/chat-styles/img/street-pv.webp",2500,"dfcbd73fba61839806d9531db19aa623042f98ac5b54186da813c4a421ee5830"],
   ["os/chat-styles/pocket.css",45895,"cbdcb271c9a7f1c7888e7d1dcf1e19e232f05e3b72c95a10b68faed8a07a9968"],
   ["os/chat-styles/scene.css",45428,"6f0a1d46a472970c0bb67b2d7a36099f1585fa4654d1d60da32d65b7b0ba35a7"],
-  ["os/chat-styles/soda.css",47472,"889f8fce7c430fae53efd9110dbe18477799a292998c037d77a06f3dcc6b6341"]
+  ["os/chat-styles/soda.css",47471,"bc7d4025822c9e94e19fcad289e1c1b895648b437aa0afbebb8c038309781b5f"]
 ]; // chat style copies
 const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"];
 const SHELL_LIST = [
