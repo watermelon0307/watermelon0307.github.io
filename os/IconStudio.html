@@ -273,7 +273,7 @@ html.is-embed .toast { top: 14px; }
     return '<div class="hdp gc"><div class="hdp-h"><b>' + esc(P.name || '手繪灰套裝') + '</b>' + (P.credit ? '<small>' + esc(P.credit) + '</small>' : '<small>' + esc(P.own || '餘溫自己畫的小饅頭和小星星') + '</small>') + '<small>圖片只存在你的裝置：換成自己的圖不會上傳。</small></div>' +
       '<div class="hdgrid">' + (P.slots || HD_SLOTS).map(slot).join('') + '</div>' +
       '<button class="gbtn bigbtn" data-hdwalls="1" style="font-size:13.5px">換上配套的桌布和聊天背景</button>' +
-      '<p class="note">圖示換好要按「套用」；桌布和聊天背景點了就換。' + (P.theme ? '「換上配套」也會換上漫畫氣泡的聊天主題和漫畫網點小組件。' : '主畫面時鐘會自動換成粗襯線字（介面工作室 › 字體可以改）。') + '<br>你自己的圖只存在這台裝置：圖示存在瀏覽器裡、不會上傳；桌布和聊天背景跟原本的「上傳桌布」存在一起，開了雲端存檔的話會跟著備份到你自己的帳號。</p></div>';
+      '<p class="note">圖示換好要按「套用」；桌布和聊天背景點了就換。' + (P.theme ? '「換上配套」也會換上漫畫氣泡的聊天主題和漫畫網點小組件。' : '主畫面時鐘會自動換成粗襯線字（介面工作室 › 更多 › 字體可以改）。') + '<br>你自己的圖只存在這台裝置：圖示存在瀏覽器裡、不會上傳；桌布和聊天背景跟原本的「上傳桌布」存在一起，開了雲端存檔的話會跟著備份到你自己的帳號。</p></div>';
   }
   function hdRead(f, cb) {
     if (!/^image\//.test(f.type || '')) { toast('請選擇圖片檔'); return; }

@@ -68,7 +68,7 @@ try {
   await s.click('[aria-label="換上「原本」"]'); await sleep(900); await s.click('text=貼上美化碼'); await s.fill('.ls textarea', code.slice(0, -4)); await sleep(200); assert.match(await s.textContent('.ls-msg'), /不完整/);
   await s.fill('.ls textarea', code); await sleep(500); await s.click('.ls .p'); await sleep(1000); assert.equal(await s.evaluate(() => localStorage.getItem('warmth.theme')), 'strawberry-letter'); ok('美化碼：少字擋下來，貼好先預覽再換');
 
-  await s.evaluate(() => WOS.instance().setState({ mode: 'quick', qtab: 'color' })); await s.waitForSelector('#sdsf-h'); await sleep(500);
+  await s.evaluate(() => WOS.instance().go('color')); await s.waitForSelector('#sdsf-h'); await sleep(500);
   await s.evaluate(() => WOS.instance().surfSet({ op: 60, blur: 8 })); await sleep(300); await s.fill('input[maxlength="9"]', '#E0574F'); await sleep(200); await s.click('[aria-label="強調色用到全部畫面"]'); await sleep(400);
   const vars = (f) => f.evaluate(() => { const c = getComputedStyle(document.documentElement); return ['--wk-glass-blur', '--wk-btn', '--wk-surface', '--wk-blur'].map((k) => c.getPropertyValue(k).trim()); });
   const shell = await vars(r.page), inPage = await vars(m); assert.match(shell[0], /8px/); assert.match(inPage[0], /8px/); assert.equal(inPage[1], '#E0574F'); assert.match(inPage[2], /60%|0?\.6/);
