@@ -47033,7 +47033,9 @@ async function ywGuestReply(A,c,E,d,L) {
     if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
       self, mine, others:nameOnly||invitation||bond||taste?[]:others, nickname:nick, nameOnly, taste, previousQuestion, invitation, bond, away:false, minor:ywMinorOn(A), run,
-      persona:String(d.data?.persona||"").slice(0,1200),book:groupBook,
+      // The selected brief comes exclusively from this device's checked
+      // room and invitation. Never concatenate the private character bio.
+      persona:context?.group&&context.brief?context.brief:String(d.data?.persona||"").slice(0,1200),book:groupBook,
       voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly||invitation||bond?"":roles(used,last,omitted,taste)].filter(Boolean).join("\n"),
       focus:focus(last), target:speaker(last), message:quote(last,300), quote:reference(last),
       history,

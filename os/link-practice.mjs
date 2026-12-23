@@ -33,7 +33,8 @@ const codes = [
 ]
 function validate(d) {
   if (
-    !exact(d, [...codes, 'message', 'style', 'mine', 'tie', 'includeBook']) ||
+    !exact(d, [...codes, 'message', 'style', 'mine', 'tie', 'includeBook', ...(d && Object.hasOwn(d, 'brief') ? ['brief'] : [])]) ||
+    (Object.hasOwn(d, 'brief') && !text(d.brief, 240)) ||
     !codes.every((k) => text(d[k], k.endsWith('Key') ? 260 : 96)) ||
     d.guestKey.length > 80 ||
     !/^[a-zA-Z0-9_-]{1,96}$/.test(d.characterId) ||
@@ -101,7 +102,10 @@ export function open(host) {
     })
     const cast = [brief(owner, d.mine)]
     if (owner !== target) cast.push(brief(target, d.tie))
-    const role = host.role(d.characterId)
+    const original = host.role(d.characterId)
+    // Unsaved practice is still bound to a single reviewed draft. The
+    // local digest checks the original character without sending its bio.
+    const role = d.brief ? { ...original, persona: d.brief.trim() } : original
     const style = d.style.trim()
     const line = d.message.replace(/[\t\r\n]+/gu, ' ').trim()
     const selection = d.includeBook ? selectBook(scope, line) : null

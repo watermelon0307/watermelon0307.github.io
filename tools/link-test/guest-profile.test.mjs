@@ -27,9 +27,11 @@ test('Member, guest owner and invitation distinguish namesakes. The only upload 
   const { rows, changes, payload, version, shared } = read(r, {
     ...local,
     persona: 'private',
+    brief: 'Only on this device',
     memory: ['secret'],
     room: 'other',
   })
+  assert.doesNotMatch(JSON.stringify({ rows, changes, payload }), /Only on this device/)
   assert.equal(version, r.version)
   assert(shared)
   assert.equal(rows.length, 5)

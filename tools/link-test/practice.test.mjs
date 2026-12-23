@@ -106,6 +106,36 @@ function setup() {
   return { h, draft, gate, review, submit }
 }
 
+test('A short bio replaces the original for this rehearsal only. The approval binds both.', async () => {
+  const { h, draft, review, submit } = setup()
+  const persona = h.who.persona
+  const selected = { ...draft, brief: '  手作社的阿澄，最喜歡摺紙船。  ' }
+  const visible = selected.brief.trim()
+  const view = await review(selected)
+  assert.equal(view.persona, visible)
+  assert.equal(view.tone, h.who.tone)
+  assert.equal(h.sends.length, 0)
+  await assert.rejects(submit(view, draft), /approval_ended/)
+  await assert.rejects(submit(await review(selected), { ...selected, brief: '換了身分' }), /approval_ended/)
+  const next = await review(selected)
+  h.who.persona = '已經換人'
+  await assert.rejects(submit(next, selected), /role_changed/)
+  h.who.persona = persona
+  assert.equal(h.sends.length, 0)
+  await submit(await review(selected), selected)
+  assert.equal(h.sends.length, 1)
+  const sent = JSON.parse(h.sends[0].system.split('\n')[0])
+  assert.equal(sent.bio, visible)
+  assert.equal(sent.style, draft.style)
+  assert.equal(sent.cast.at(-1).tie, draft.tie)
+  assert.doesNotMatch(JSON.stringify([view, h.sends]), /做手工紙|PRIVATE_/)
+  assert.equal(h.who.persona, persona)
+  assert.equal((await review()).persona, persona)
+  for (const brief of ['', ' ', null, {}, '\u202e', '\ud800', '紙'.repeat(241)])
+    await assert.rejects(async () => review({ ...draft, brief }), /bad_input/)
+  assert.equal((await review({ ...draft, brief: '紙'.repeat(240) })).persona.length, 240)
+})
+
 test('A directed question reads one approved relationship and keeps the roster private', async () => {
   const { h, draft, review, submit } = setup()
   draft.message = '我們是什麼關係？'

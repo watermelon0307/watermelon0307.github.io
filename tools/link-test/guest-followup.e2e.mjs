@@ -14,7 +14,8 @@ assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)
 const live=process.env.LOCAL_GENERATION==='1',mode=process.env.PRACTICE_MODE||'peer'
 const late=['late','prefill','buffered','waitMore','noOutput','drain','lateOwner','lateMore','lateAbort','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode),book=mode==='book'
 const streamChunks=process.env.LOCAL_STREAM==='1'
-const taste=['tasteMember','tasteOwner','tasteHistory'].includes(mode)
+const compareBrief=mode==='tasteFull'||mode==='tasteBrief'
+const taste=compareBrief||['tasteMember','tasteOwner','tasteHistory'].includes(mode)
 if(taste)assert(live,'Preference scenarios require a local model')
 const bond=['bond','bondOwner','bondStory','bondNone'].includes(mode)
 const invite=['inviter','inviterSelf','inviterPeer','inviterHost','inviterOtherHost','inviterSame'].includes(mode)
@@ -83,6 +84,16 @@ async function run(lab){
       db.setSetting('yw:initMode','none')
       db.setSetting('angel:sim',false)
       const data={persona:'喜歡摺紙船的手作社美術組員，口吻簡短。',relation:'PRIVATE_RELATION',speech:{length:'short',notes:'PRIVATE_TONE'},proactiveOff:true}
+      if(mode==='tasteFull'||mode==='tasteBrief')data.persona=[
+        '阿澄是手作社的美術組員，最喜歡摺紙船。口吻簡短，喜歡用紙張來打比方。',
+        '從小住在燈塔旁的藍色小屋，每年夏天會去圖書館旁邊的教室教新生摺紙。',
+        '第一次去手作社是在春天，繞過開滿杜鵑花的操場，在木頭樓梯轉角看見社團的招募海報。',
+        '推開門，前輩遞來一張有金色波紋的方形色紙，從此學會了怎麼讓船底立起來。',
+        '社團的工作桌就在窗邊，習慣把工具按照長短排成一列，把裁下的紙條收進小盒子。',
+        '做完一件作品就拍張照片，寫下日期，記在藍色封面的筆記本。最愛在船帆上寫天氣。',
+        '初次聊天會有些害羞，說起手作就開朗起來。遇到自己不知道的事情會直接說還沒學過。',
+        '對手作社的夥伴很熱心，總是把花紋最美的紙片留給第一次來參加體驗的人。'
+      ].join('')
       db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",charId,name,JSON.stringify(data),now,now)
       const cast=WarmthGuests.roomPeers(await WarmthLink.room(room))
       const ties=Object.fromEntries(cast.filter(x=>!x.bot).map(x=>[x.key,x.me?'帶你入社的搭檔，叫「文姐」':x.id===second?'新同學，叫「阿文」':'鄰班同學，叫「文仔」']))
@@ -90,7 +101,9 @@ async function run(lab){
       if(mode==='bondStory')for(const x of cast)if(x.id===second)ties[x.key]='去年一起畫過月臺的同學，叫「阿文」'
       if(mode==='bondNone'||mode==='nameNone')for(const x of cast)if(x.id===second)delete ties[x.key]
       const cfg={charId,key,name,every:false,away:false}
-      if(!WarmthGuests.localProfile(id,room,cfg,{wpm:mode==='waitMore'?60:0,style:'用繁體中文。',ties}))throw Error('no local profile')
+      const brief=mode==='tasteBrief'?{brief:'阿澄是手作社美術組員，最喜歡摺紙船。話少，常用紙張來打比方。'}:{}
+      if(mode==='tasteBrief'&&!WarmthGuests.localProfile(id,room+'-elsewhere',cfg,{brief:'只在別群分享的紫藤花'}))throw Error('no alternate role')
+      if(!WarmthGuests.localProfile(id,room,cfg,{...brief,wpm:mode==='waitMore'?60:0,style:'用繁體中文。',ties}))throw Error('no local profile')
       localStorage.setItem('warmth.link.guest.'+id,JSON.stringify({[room]:cfg}))
       window.generations=[]
       window.lastGuestAlert=null
@@ -348,6 +361,16 @@ async function run(lab){
       console.log('Three people with the same display name, nine lines kept in order.',live?rows[0].body:'')
     }
     if(taste){
+      if(compareBrief){
+        assert.doesNotMatch(prompt,/紫藤花/)
+        assert.equal(prompt.includes('燈塔旁的藍色小屋'),mode==='tasteFull')
+        assert.equal(prompt.includes('話少，常用紙張'),mode==='tasteBrief')
+        const z=await p.evaluate(args=>WarmthGuests.pace(...args),[room,a.me.id,key])
+        assert.equal(z.count,1)
+        assert.equal(z.rate,0)
+        assert.equal(z.wpm,Math.round(Array.from(rows[0].body.trim()).length*120000/z.total)/10)
+        console.log('Measured turn',mode,JSON.stringify(z))
+      }
       const compact=mode!=='tasteHistory'
       assert.equal(prompt.includes('聯展集合地點'),!compact)
       assert.equal(prompt.includes('加個小細節'),compact)
