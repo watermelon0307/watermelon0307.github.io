@@ -47,7 +47,19 @@ const problems = {
 const lost = /^(consent_changed|profile_changed|role_changed|room_changed)$/
 const afterSend = '已送出的請求可能計費，不會自動重試。'
 
-export function open({ W, sheet, field, valid, owner, peers, characterId, payload, close, stale, preferred, names }) {
+// These selections stay in the editor. No query text, keyword list or
+// extra instruction goes into an approval, model request or saved profile.
+export function keptDetails(original, next, raw) {
+  const parts = [...new Set(raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean))]
+  if (parts.length > 4 || raw.length > 240) return { error: '最多四行，合計 240 個字元。' }
+  if (parts.some(s => !/[\p{L}\p{N}\p{S}]/u.test(s) || /\p{Cs}/u.test(s)))
+    return { error: '每行請填入要保留的字詞或符號。' }
+  if (parts.some(s => !original.includes(s))) return { error: '請逐字填入第一版裡的原文。' }
+  const missing = parts.filter(s => !next.includes(s))
+  return missing.length ? { error: '第二版還缺少「' + missing.join('」、「') + '」。' } : { parts }
+}
+
+export function open({ W, sheet, field, valid, owner, peers, characterId, payload, close, stale, preferred, names, shortBio }) {
   const editor = sheet.querySelector('.lk-sh-b'),
     heading = sheet.querySelector('#lksh-t')
   const oldTitle = heading.textContent,
@@ -137,6 +149,7 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
   const draft = () => ({
     ...payload(target(), line.value, include.checked),
     ...(pair ? { against: pair.id } : {}),
+    ...(pair?.version ? { variant: 'brief', brief: pair.version } : {}),
   })
   const unchanged = () => snapshot && JSON.stringify(snapshot) === JSON.stringify(draft())
   const again = button('review', '核對內容', () => start(false), 'wk-btn')
@@ -287,14 +300,16 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
     ]
     const cost = r.mode === 'own' ? '依自訂服務的費率計費。' : '使用你的聊天額度，依帳號設定可能扣虹幣。'
     show(
-      pair ? '核對第二次試句' : '核對試句',
+      pair?.version ? '核對第二版短人設' : pair ? '核對第二次試句' : '核對試句',
       'review',
       el('p', 'lk-p', '以下內容會交給模型。只用這句話和列出的設定，不帶入私聊、其他群或群內歷史訊息。'),
-      ...(pair ? [note('第二次只使用這位的設定與核對資料，不帶入第一次回覆。確認會另外使用一次模型。')] : []),
+      ...(pair ? [note(pair.version
+        ? '同一人、同一句。只帶入第二版短人設，不帶入第一版和前一次回答。確認後會再使用一次模型。'
+        : '第二次只使用這位的設定與核對資料，不帶入第一次回覆。確認會另外使用一次模型。')] : []),
       ...rows,
       note(cost + (pair ? '請在比較期限內確認。' : '請在兩分鐘內確認。') + '一次只試一句，送出後即使停止也可能計費。'),
       actions(
-        button('edit', '返回修改', () => form()),
+        button('edit', '返回修改', () => pair?.version ? editVersion() : form()),
         button('ask', '確認試一句', () => start(true), 'wk-btn'),
       ),
     )
@@ -318,6 +333,96 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
     include.checked = false
     form()
   }, 'wk-btn'))
+  // Hold both versions only in this open editor. Drafting or adopting
+  // text never calls a model, sends a message or saves either profile.
+  function editVersion() {
+    if (!check() || !pair || !reference || task) return
+    if (Date.now() >= reference.until) return form(problems.comparison_ended)
+    clearTimeout(expiry)
+    revoke(review?.ticket)
+    review = snapshot = null
+    const field = el('textarea', 'wk-input lk-area')
+    field.setAttribute('aria-label', '第二版短人設')
+    field.maxLength = 240
+    field.rows = 4
+    field.autocomplete = 'off'
+    field.spellcheck = false
+    field.dir = 'auto'
+    field.value = pair.version
+    const details = el('details')
+    const summary = el('summary')
+    summary.style.cssText = 'cursor:pointer;min-height:44px;padding:12px 2px;font-size:14px'
+    const keep = el('textarea', 'wk-input lk-area')
+    keep.setAttribute('aria-label', '要保留的原文')
+    keep.placeholder = '每行填入一段第一版的原文'
+    keep.rows = 2
+    keep.maxLength = 240
+    keep.autocomplete = 'off'
+    keep.spellcheck = false
+    keep.dir = 'auto'
+    keep.value = (pair.kept || []).join('\n')
+    details.open = !!keep.value
+    details.append(summary, note('每行一段，最多四行。兩版都要包含原文。只在本頁比字，不會要求模型照念。'), keep)
+    const hint = note('')
+    hint.setAttribute('role', 'status')
+    const status = () => keptDetails(pair.original, field.value, keep.value)
+    const next = button('versionReview', '核對第二版', () => {
+      if (!check() || !pair || task || !shortBio.valid(field.value)) return
+      const version = field.value.trim()
+      const result = status()
+      if (version === pair.original || result.error) return
+      pair.kept = result.parts
+      pair.version = version
+      start(false)
+    }, 'wk-btn')
+    const update = () => {
+      const same = field.value.trim() === pair.original
+      const ok = shortBio.valid(field.value)
+      const { parts, error } = status()
+      next.disabled = !ok || same || !!error
+      summary.textContent = !keep.value.trim() ? '核對要保留的原文（選填）'
+        : error ? '核對要保留的原文 · 待修正' : '已保留 ' + parts.length + ' 段原文'
+      hint.textContent = field.value.length + ' / 240 · ' + (!ok
+        ? '請填入可用的短人設。' : error || (same ? '改動一處就能比較。' : '核對不會使用模型。'))
+    }
+    field.addEventListener('input', update)
+    keep.addEventListener('input', update)
+    update()
+    show('試另一版短人設', 'version',
+      value(pair.speaker, pair.question),
+      value('第一版', pair.original),
+      el('b', 'lk-lab', '第二版短人設'), field, details, hint,
+      note('只改短人設。關係、語氣設定、模型和世界書選項都要維持相同。原本的草稿會保留。'),
+      actions(prev(), next))
+    expiry = setTimeout(() => form(problems.comparison_ended), Math.max(0, reference.until - Date.now()))
+  }
+  function versionResults(r, res, explain) {
+    const { original, version, speaker, question, line: firstLine, timing: firstTime, source } = pair
+    if (r.persona !== version || version === original || speaker !== speakingAs(target()))
+      return form(problems.comparison_ended)
+    const card = (title, bio, text, time) => {
+      const node = value(title + ' · ' + bio.length + ' 字元', text, 'spoken')
+      node.append(note(time), note(bio))
+      for (const detail of pair.kept || [])
+        node.append(note((text.includes(detail) ? '有提到' : '未逐字提到') + '「' + detail + '」'))
+      return node
+    }
+    const apply = button('adoptVersion', '帶第二版回草稿', () => {
+      if (!check() || task) return
+      if (JSON.stringify(payload(target(), line.value, include.checked)) !== source)
+        return form('原本的草稿已經變更，請回到人設重新核對。')
+      if (back() && !shortBio.adopt(original, version)) stale()
+    }, 'wk-btn')
+    show('兩版短人設的回覆', 'versions',
+      value(speaker, question),
+      card('第一版', original, firstLine, firstTime),
+      card('第二版', version, res.line, timing(res)),
+      ...(pair.kept?.length ? [note('只檢查回答中有沒有這段原文。請再讀一次，確認意思和人設一致。')] : []),
+      explain,
+      note('兩次各試一句，等待時間也受當下服務負載影響。帶回草稿不會自動儲存或更新代答卡。'),
+      actions(prev(), apply))
+    pair = reference = null
+  }
   // This is never a second model call by itself. The next review gets an
   // opaque handle and the other seat's own draft, not the previous result.
   function compareWith(r, res) {
@@ -332,6 +437,16 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
       opt.value = String(i)
       choose.append(opt)
     }
+    const original = draft()
+    const source = JSON.stringify(original)
+    const version = shortBio && original.brief && original.brief === r.persona
+      ? button('version', '試另一版短人設', () => {
+          if (!check() || task || pair) return
+          if (!reference || source !== JSON.stringify(draft())) return form(problems.comparison_ended)
+          pair = { id: reference.id, speaker: speakingAs(selected), original: original.brief, version: original.brief,
+            source, line: res.line, question: r.line, timing: timing(res) }
+          editVersion()
+        }) : null
     const launch = button('compare', '同一句換人問', () => {
       if (!check() || task || pair) return
       if (!reference || Date.now() >= reference.until) return form(problems.comparison_ended)
@@ -343,7 +458,9 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
       start(false)
     })
     return [
-      note('三分鐘內可換邀請人或另一名成員比較。每次都要確認，兩次分開計費。'),
+      note(version ? '三分鐘內可比較另一版短人設，或換一位群友問。每次都要確認，兩次分開計費。'
+        : '三分鐘內可換邀請人或另一名成員比較。每次都要確認，兩次分開計費。'),
+      ...(version ? [actions(version)] : []),
       ...(choices.length > 1 ? [choose] : [value('換誰說同一句話', speakingAs(choices[0]))]),
       actions(launch),
     ]
@@ -354,6 +471,7 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
     if (pair) {
       if (res.compared !== true || pair.question !== r.line || !reference || pair.id !== reference.id)
         return form(problems.comparison_ended)
+      if (pair.version) return versionResults(r, res, explain)
       const row = (speaker, label, line, time) => {
         const card = value(speaker + (label ? ' · ' + label : ''), line, 'spoken')
         card.append(note(time))
