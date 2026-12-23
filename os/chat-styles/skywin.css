@@ -67,7 +67,7 @@ html[data-chat-style="skywin"] svg:has(>[d^="M12 3.5a8.5 8.5 0 0 0"]){--pi:51}
 html[data-chat-style="skywin"] svg:has(>[d^="M13 2."]){--pi:52}
 html[data-chat-style="skywin"] svg:has(>[d^="M9 6l"]){--pi:53}
 html[data-chat-style="skywin"] svg:has(>[d^="M4 12.5l"]){--pi:54}
-html[data-chat-style="skywin"] :is(button,label,.cs-fi,.ic,.cs-chev,.cr-tool-ic,.xw-ic)>svg{background:var(--xs) calc(var(--pi)*100%/72) var(--xy)/7300% var(--xz) no-repeat;image-rendering:pixelated}
+html[data-chat-style="skywin"] :is(button,label,.cs-fi,.ic,.cs-chev,.cr-tool-ic,.xw-ic)>svg{background:var(--xs) calc(var(--pi)*100%/73) var(--xy)/7400% var(--xz) no-repeat;image-rendering:pixelated}
 html[data-chat-style="skywin"] :is(button,label,.cs-fi,.ic,.cs-chev,.cr-tool-ic,.xw-ic)>svg>*{opacity:calc(0 - var(--pi,-1))}
 html[data-chat-style="skywin"] :is(.cs-on,.cr-room,.cr-sheet,.tp-sheet,.xm-card,.gls){-webkit-font-smoothing:none;font-synthesis:none}
 html[data-chat-style="skywin"] :is(.cs-ib,.stkbtn,.cr-plus,.cr-send,.xp-mic,.cr-back,.cr-look,.cr-call,.cr-video)>svg{width:24px!important;height:24px!important}
@@ -136,7 +136,7 @@ html[data-chat-style="skywin"] .gls[style*="--cr-toast-top"]{border-radius:var(-
 html[data-chat-style="skywin"] :is(.yw-newmsg,.xp-stopgen,.yw-older){border-radius:var(--xr)!important;background:var(--xk)!important;color:var(--xi)!important;box-shadow:var(--xu)!important;font:14px/1 var(--xf)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-chat-style="skywin"] .yw-older{top:var(--cr-toast-top)!important}
 html[data-chat-style="skywin"] .xp-stopgen i{border-radius:0;background:currentColor;box-shadow:none}
-html[data-chat-style="skywin"] .cs-empty::before,html[data-chat-style="skywin"] .cr-room .cr-hello::before{content:"";display:block;width:64px;height:64px;margin:2px auto 10px;background:var(--xs) 1.389% var(--xy)/7300% var(--xz) no-repeat;image-rendering:pixelated}
+html[data-chat-style="skywin"] .cs-empty::before,html[data-chat-style="skywin"] .cr-room .cr-hello::before{content:"";display:block;width:64px;height:64px;margin:2px auto 10px;background:var(--xs) 1.370% var(--xy)/7400% var(--xz) no-repeat;image-rendering:pixelated}
 html[data-chat-style="skywin"] :is(.cs-time,.cs-pn small,.cs-title small){font-size:12px;color:var(--c-ink-2)}
 html[data-chat-style="skywin"] .cr-room .xz-os-lb{letter-spacing:0}
 /* 抽屜與話題面板 */
@@ -380,3 +380,4 @@ html[data-chat-style="skywin"] svg:has(>[d*="M13.744 17.736a"]){--pi:69}
 html[data-chat-style="skywin"] svg:has(>[d*="M6 12h9a4 4"]){--pi:70}
 html[data-chat-style="skywin"] svg:has(>[d*="M6 12h.01M12 12h.01M18 12h.01"]){--pi:71}
 html[data-chat-style="skywin"] svg:has(>[d*="M20 13c0 5-3.5 7.5"]){--pi:72}
+html[data-chat-style="skywin"] svg:has(>[d*="M4 11.2 12 4.8l8"]){--pi:73}
