@@ -4,15 +4,18 @@
 
 ## 從週期行程選擇場次
 
-[手機六步圖解](../warmth-calendar-series.html) · [v1.6.69 版本與限制](../warmth-v1.6.69-release.md) · [單次行程](#從檔案挑行程)
+[每月行程與閏日紀念日](../warmth-calendar-month.html) · [v1.6.77 說明](../warmth-v1.6.77-release.md) · [每週行程圖解](../warmth-calendar-series.html) · [v1.6.69 版本與限制](../warmth-v1.6.69-release.md) · [單次行程](#從檔案挑行程)
 
 每次匯入由使用者選檔、預覽、核對及確認。單次行程不受範圍篩選。初次預覽先列出可展開的系列，沒有預選或背景訂閱。若取消調整日期會保留原勾選，套用範圍或更改全天時間則清空勾選。
 
 - 選取範圍以原始日曆日期為準，含首尾最多 62 天。具名時區的週期每次重新換算。原時區存在夏令時間轉換時，裝置顯示時間可能不同。無法唯一判斷的場次不寫入。週期的全天日期仍是原本那一天，需另行指定當地提醒時刻。
-- 只接受單一 `RRULE` 的 `DAILY` 或 `WEEKLY`，可搭配 1 至 366 的 `INTERVAL`。週規則支援不含序號的 `BYDAY` 和 `WKST`，首日須符合指定星期。可設定 1 至 366 的 `COUNT` 或含截止日的 `UNTIL`，兩者互斥。具名時區需用 UTC 截止時刻。`EXDATE` 須和首日的日期類別及時區一致，最多 366 個。被排除的日期會占用次數，不另往後補。
-- 相同 UID 的個別場次覆寫、取消例外、`RDATE`、`EXRULE`、多重規則、每月和每年的系列都略過。超過 200 列或檢查 2,048 個候選時刻後仍無法完成時，整次展開失敗，保留原範圍供使用者縮小選取。沒有截止日的系列可直接跳到目標週期。
+- 只接受單一 `RRULE`，可搭配 1 至 366 的 `INTERVAL`。`DAILY` 依天計算。`WEEKLY` 支援不含序號的 `BYDAY` 和 `WKST`。首日須符合所有指定條件。
+- `MONTHLY` 預設沿用首日的日號，沒有這一天的月份不計次。`BYMONTHDAY` 可指定 1 至 31，或以負數從月底算起。`BYDAY` 可指定一週中的某幾天，或加 ±1 至 ±5 的序號。兩者同時指定時要同時符合。`BYSETPOS` 在當月篩選的日期中依序挑選，支援正負 1 至 31。例如 `BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1` 指當月最後一個平日，沒有扣除國定假日。
+- `YEARLY` 預設沿用開始月日，2 月 29 日只出現在閏年。以單一 `BYMONTH` 指定開始月時，可套用同一組月內篩選規則。跨多月、全年第幾個星期幾、`BYYEARDAY` 及 `BYWEEKNO` 仍在開發中。
+- 次數 `COUNT` 限 1 至 366，與包含截止時刻的 `UNTIL` 互斥。具名時區需用 UTC 截止時刻。`EXDATE` 須和首日的日期類別及時區一致，最多 366 個。被排除的日期會占用次數。無效日號和夏令時間跳過的原始排定時刻不占用次數。全天行程另選提醒時間，不因此改變計次。
+- 同一 UID 的個別場次覆寫與取消例外、`RDATE`、`EXRULE` 和多重規則會略過。單次預覽上限為 200 列、2,048 個候選時刻及 4,096 個月或年週期，包含規則篩完沒有符合日期的月份。超限時整次展開失敗並保留原範圍。無次數上限的規則可直接跳到選取的週期。有次數上限的規則算完最後一場即停止。
 - 每一筆沿用私人待辦。系列另外以 UID 和來源日期辨識場次。換檔順序、調整範圍或重新選時不會複製已保留場次。讀取、核對及新增會分別驗證同一範圍。權限、刪除紀錄、儲存失敗處理和回退方式沿用單次行程。
-- `node --test tools/check/calendar-series.test.mjs` 驗日期、規則、上限與票據。`node tools/check/calendar-series.e2e.mjs` 使用真正的檔案選取器和本機資料庫，包含跨時區、勾選、改範圍、重匯、登出和不呼叫模型。加上 `IMPORT_CASE=locale` 核對語言版本。執行 `OFFLINE_ICS=1 OFFLINE_SERIES=1 node tools/check/offline-upgrade.e2e.mjs` 會斷網重開並確認只留下選取的場次。
+- `node --test tools/check/calendar-series.test.mjs tools/check/calendar-month.test.mjs` 驗日期、規則、上限與票據。`node tools/check/calendar-series.e2e.mjs` 使用真正的檔案選取器和本機資料庫，包含跨時區、勾選、改範圍、重匯、登出和不呼叫模型。加上 `IMPORT_CASE=locale` 核對語言版本。`node tools/check/calendar-month.e2e.mjs` 驗每月 31 日、紐約最後一個週五、閏日、排除日、私人待辦、重開與分頁。執行 `OFFLINE_ICS=1 OFFLINE_SERIES=1 OFFLINE_MONTH=1 node tools/check/offline-upgrade.e2e.mjs` 會斷網重開並確認只留下選取的場次。
 
 ## 角色與裝置時差
 
