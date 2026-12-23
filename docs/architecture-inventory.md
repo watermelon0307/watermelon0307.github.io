@@ -44,7 +44,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.create.session` | [os/create.js#L2030](../os/create.js#L2030)、[os/create.js#L2191](../os/create.js#L2191)、[warmth-os.js#L245](../warmth-os.js#L245) |
 | 儲存寫入 | `sessionStorage setItem warmth.dream.char` | [os/char-plus.js#L107](../os/char-plus.js#L107)、[os/lifefile.js#L638](../os/lifefile.js#L638)、[os/theater.js#L695](../os/theater.js#L695) |
 | 儲存寫入 | `sessionStorage setItem warmth.gallery.char` | [os/gallery.js#L671](../os/gallery.js#L671)、[os/memory-eyes.js#L380](../os/memory-eyes.js#L380)、[os/memory.js#L376](../os/memory.js#L376) |
-| 儲存寫入 | `sessionStorage setItem warmth.notes.open` | [os/phone-agent.js#L364](../os/phone-agent.js#L364)、[os/workspace.js#L352](../os/workspace.js#L352)、[yw-cloud-save.js#L1508](../yw-cloud-save.js#L1508) |
+| 儲存寫入 | `sessionStorage setItem warmth.notes.open` | [os/phone-agent.js#L364](../os/phone-agent.js#L364)、[os/workspace.js#L352](../os/workspace.js#L352)、[yw-cloud-save.js#L1522](../yw-cloud-save.js#L1522) |
 | 儲存寫入 | `sessionStorage setItem warmth.persona.char` | [os/char-plus.js#L101](../os/char-plus.js#L101)、[os/dream.js#L1671](../os/dream.js#L1671)、[os/persona.js#L98](../os/persona.js#L98) |
 | 儲存寫入 | `localStorage setItem warmth.ai.rev` | [os/ai.js#L170](../os/ai.js#L170)、[yw-official.js#L593](../yw-official.js#L593) |
 | 儲存寫入 | `localStorage setItem warmth.boardgame.` | [os/bg-play.js#L35](../os/bg-play.js#L35)、[os/bg-table.js#L256](../os/bg-table.js#L256) |

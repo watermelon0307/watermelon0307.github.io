@@ -1321,6 +1321,10 @@
     '#ywclt{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));z-index:10085;display:none;align-items:center;flex-wrap:wrap;gap:10px 12px;width:min(92vw,440px);box-sizing:border-box;padding:12px 14px 12px 18px;border-radius:20px;background:var(--wk-surface-solid,#fff);box-shadow:0 12px 34px -16px rgba(0,0,0,.45),inset 0 0 0 1px var(--wk-line,rgba(30,42,56,.08));font-size:14px;line-height:1.45;transform:translate(-50%,16px);opacity:0;transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .2s ease}' +
     '#ywclt.on{display:flex}#ywclt.in{transform:translate(-50%,0);opacity:1}#ywclt span{flex:1 1 210px;min-width:0}#ywclt span+button{margin-left:auto}#ywclt:has(button+button) span{flex-basis:100%}' +
     '#ywclt button{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:12px;font:600 13.5px/1 inherit;cursor:pointer;color:var(--wk-ink,#1E2A38);background:var(--wk-surface-2,rgba(30,42,56,.06))}#ywclt button.pri{background:var(--wk-btn,#AFC6DD);color:var(--wk-btn-ink,#1F3650)}' +
+    // 只有首次開啟的邀請等到主畫面再顯示。進入 App 時先讓開，回來仍可決定，不影響存檔衝突、還原和手動確認。
+    'html:is(.wos-boot,.wos-dreaming,.wos-legacy,.wos-oncall) #ywclt.invite,' +
+    'body:has(.wos-win.top:not([data-page="Home"]),.wos-moving,.wos-inst-wrap.on,.wos-opening.front,.yid-gate,#ywlock,#ywn) #ywclt.invite{display:none}' +
+    '#ywclt.invite button{min-height:44px}' +
     '@media(prefers-reduced-motion:reduce){#ywcl .sh,#ywcl .sc,#ywclt,#ywcl .sw i,#ywcl .b{transition:none}}';
   let root = null, ov = null, tst = null, V = null, tT = 0;
   function mount() {
@@ -1342,12 +1346,22 @@
   }
   function toast(msg, act) {
     mount(); clearTimeout(tT);
+    tst.classList.toggle('invite', act?.a === 't-on');
     tst.innerHTML = '<span>' + esc(msg) + '</span>' + (act ? '<button type="button" class="' + (act.pri ? 'pri' : '') + '" data-a="' + act.a + '">' + esc(act.n) + '</button>' : '') + (act && act.b ? '<button type="button" data-a="' + act.b.a + '">' + esc(act.b.n) + '</button>' : '');
     tst.classList.add('on'); void tst.offsetWidth; tst.classList.add('in');
     if (!act || !act.stay) tT = setTimeout(hideToast, act ? 12000 : 4200);
   }
   function hideToast() { if (!tst) return; tst.classList.remove('in'); setTimeout(function () { tst.classList.remove('on'); }, 240); }
-  function show(v) { stopComparison(); mount(); V = v; paint(); root.classList.add('on'); void root.offsetWidth; root.classList.add('in'); try { root.lastChild.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
+  function show(v) {
+    stopComparison(); mount();
+    // 使用者可能從帳號頁直接開啟雲端面板。不要在回到主畫面時再顯示舊的邀請。
+    if (tst.classList.contains('invite')) {
+      tst.classList.remove('invite', 'on', 'in');
+      tst.replaceChildren();
+    }
+    V = v; paint(); root.classList.add('on'); void root.offsetWidth; root.classList.add('in');
+    try { root.lastChild.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
+  }
   function close() { stopComparison(); if (!root || !V) return; V = null; root.classList.remove('in'); setTimeout(function () { if (!V) root.classList.remove('on'); }, 320); }
   function countsLine(s) { return s && (s.chars != null || s.convs != null) ? t('counts', { c: s.chars || 0, v: s.convs || 0 }) : ''; }
   function cloudLine(c) { if (!c) return t('c_none'); return esc(c.device_name || t('unknown')) + ' · ' + esc(fmtTime(c.updated_at)) + ' · ' + fmtSize(c.size) + (countsLine(c.summary) ? '<br>' + esc(countsLine(c.summary)) : ''); }
@@ -1727,7 +1741,7 @@
     }
     if (a === 'undo' || a === 't-undo') { hideToast(); if (a === 't-undo' && !V) show({ mode: 'main' }); return confirmStep({ title: t('b_undo'), body: t('cf_undo'), yes: t('b_undo'), run: function () { guard(undoRestore); } }); }
     if (a === 't-res') { hideToast(); if (S.pending) show(S.pending); return; }
-    if (a === 't-on') { hideToast(); show({ mode: 'enable' }); return; }
+    if (a === 't-on') return show({ mode: 'enable' });
     if (a === 't-no') { hideToast(); lsSet(K_ASK, S.uid); return; }
   }
   // 使用者親手按的動作：跟自動同步排同一條隊，不會兩邊同時跑

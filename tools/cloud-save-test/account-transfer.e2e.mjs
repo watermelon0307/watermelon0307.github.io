@@ -42,7 +42,10 @@ async function openDevice(name,width,height) {
       localStorage.setItem('warmth.local.hop.display','flat');
       localStorage.setItem('warmth.local.forumGuest.v1','test-private-device-only');
     }
-    window.YowenID={provider:()=>({user:async()=>({id:owner,email:'test@example.invalid',nick:'冬日旅人'})}),
+    const user={id:owner,email:'test@example.invalid',nick:'冬日旅人'};
+    window.YowenID={provider:()=>({user:async()=>user,updateProfile:({nick})=>new Promise(resolve=>{
+      window.finishName=()=>resolve({...user,nick});
+    })}),
       mode:'supabase',status:()=>({signedIn:true}),accessToken:async()=>'.'+btoa(JSON.stringify({sub:owner}))+'.'};
     window.__yuwenLocal={files:new Map([['sqlite:main',new TextEncoder().encode(name)]]),flush:async()=>{},
       put:async(k,v)=>__yuwenLocal.files.set(k,v),restoreFiles:async files=>{
@@ -55,7 +58,9 @@ async function openDevice(name,width,height) {
   await p.evaluate(()=>{
     const f=document.createElement('iframe'); f.src='/os/Account.dc.html';
     f.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0';
-    document.body.append(f);
+    const win=document.createElement('div');
+    win.className='wos-win top ready'; win.dataset.page='Account';
+    win.append(f); document.body.append(win);
   });
   const account=p.frameLocator('iframe').first();
   const button=a=>account.locator('[data-a="'+a+'"]');
@@ -183,7 +188,27 @@ async function resumeGames(b,expected){
 
 try {
   const a=await openDevice('iPhone',390,844),b=await openDevice('平板',820,1024);
+  await a.p.evaluate(()=>document.dispatchEvent(new Event('yowen:authenticated')));
   const expected=await saveGames(a);
+  // A first sign-in invitation can arrive over a sheet, or already be
+  // showing when the user leaves Home. Neither should block another app.
+  await a.button('nick').tap();
+  const name=a.account.locator('#nkin');
+  await name.fill('海岸旅人');
+  const offer=a.p.locator('#ywclt.in [data-a="t-on"]');
+  await offer.waitFor({state:'attached',timeout:14000});
+  assert.equal(await offer.isVisible(),false,'backup invitation covered the editor');
+  assert.equal(await name.evaluate(el=>el.ownerDocument.defaultView.WOS.hasBack()),true,'extra shell back button');
+  await a.account.locator('#nkgo').tap({trial:true});
+  assert.equal(await name.inputValue(),'海岸旅人');
+  await a.account.locator('#acsheet [data-x]').tap();
+  const page=id=>a.p.locator('.wos-win.top').evaluate((el,id)=>el.dataset.page=id,id);
+  await page('Home');
+  await offer.waitFor();
+  await page('Tycoon');
+  assert.equal(await offer.isVisible(),false);
+  await page('Account');
+  assert.equal(await offer.isVisible(),false);
   // A real mid-game save must resume on a second device, without copying its GPU preference or thumbnails.
   const S=Tycoon.create({world:'ocean',seed:1,players:[{kind:'human',name:'夏日'},{kind:'ai',name:'墨水'}]});
   assert.ok(Tycoon.act(S,'roll').ok);
@@ -197,9 +222,29 @@ try {
   },S);
   await b.button('receive').click();
   await b.account.locator('#actoast').filter({hasText:'尚無雲端存檔'}).waitFor();
+  // Reopen the editor while the first save is in flight. A delayed
+  // success must not close the new sheet or replace a newer draft.
+  await b.button('nick').tap();
+  const input=b.account.locator('#nkin'),save=b.account.locator('#nkgo');
+  assert.equal(await b.account.locator('#actoast.on').count(),0);
+  await input.fill('雲朵');
+  await save.tap();
+  await b.account.locator('#acsheet [data-x]').tap();
+  await b.button('nick').tap();
+  await input.fill('保留這份草稿');
+  assert.equal(await save.isDisabled(),true);
+  await b.p.evaluate(()=>window.finishName());
+  await b.p.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.profile')).name==='雲朵');
+  assert.equal(await input.inputValue({timeout:2000}),'保留這份草稿');
+  assert.equal(await save.isEnabled(),true);
+  assert.equal(await b.account.locator('#actoast.on').count(),0);
+  await b.account.getByRole('dialog',{name:'名字'}).waitFor();
+  await input.press('Escape');
+  await input.waitFor({state:'hidden'});
   assert.equal(db.uploads,0);
   await a.button('send').click();
   await choice(a.p,'enable').waitFor();
+  assert.equal(await offer.count(),0,'manual review must retire the outstanding invitation');
   assert.equal(db.uploads,0,'must ask first');
   await choice(a.p,'enable').click();
   await a.p.waitForFunction(()=>YWCloud.status().current);

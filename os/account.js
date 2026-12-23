@@ -192,15 +192,35 @@
   }
 
   // ---------- 面板 ----------
+  var sheetOrigin = null;
   function openSheet(html, onMount) {
-    sheetWrap.innerHTML = '<div class="ac-sheet" role="dialog" aria-modal="true">' + html + '</div>';
+    clearTimeout(toastT);
+    toastEl.classList.remove('on');
+    toastEl.textContent = '';
+    if (sheetWrap.hidden) sheetOrigin = d.activeElement;
+    view.inert = d.querySelector('.ac-top').inert = true;
+    sheetWrap.innerHTML = '<div class="ac-sheet" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="acSheetTitle">' + html + '</div>';
     sheetWrap.hidden = false;
     var sh = sheetWrap.firstChild;
+    sh.querySelector('h2').id = 'acSheetTitle';
+    sh.focus({ preventScroll: true });
     if (onMount) onMount(sh);
-    var f = sh.querySelector('input'); if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 280);
+    var f = sh.querySelector('input');
+    if (f) setTimeout(function () {
+      if (f.isConnected && d.activeElement === sh) f.focus({ preventScroll: true });
+    }, 280);
     return sh;
   }
-  function closeSheet() { sheetWrap.hidden = true; sheetWrap.innerHTML = ''; }
+  function closeSheet() {
+    sheetWrap.hidden = true; sheetWrap.innerHTML = '';
+    view.inert = d.querySelector('.ac-top').inert = false;
+    if (sheetOrigin?.isConnected) sheetOrigin.focus({ preventScroll: true });
+    sheetOrigin = null;
+  }
+  sheetWrap.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+    e.preventDefault(); e.stopPropagation(); closeSheet();
+  });
   sheetWrap.addEventListener('click', function (e) { if (e.target === sheetWrap) closeSheet(); var c = e.target.closest && e.target.closest('[data-x]'); if (c) closeSheet(); });
   var CANCEL = '<button type="button" class="ac-btn ghost" data-x>取消</button>';
   function codeField(id) { return '<label class="ac-field"><span>6 位數驗證碼</span><input class="ac-in code" id="' + id + '" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*"></label>'; }
@@ -351,25 +371,35 @@
     });
   }
 
+  var savingNick = false;
   function sheetNick() {
     var lp = localProfile(), ownerId = U.id;
     openSheet('<h2>名字</h2><p class="sub">名字跟著帳號：換手機、換電腦登入，餘溫也記得怎麼叫你。</p>' +
       '<label class="ac-field"><span>你的名字</span><input class="ac-in" id="nkin" maxlength="24" autocomplete="nickname" value="' + esc(U.nick || lp.name || '') + '"></label>' +
       '<p class="ac-err" id="nkerr" role="alert"></p><button type="button" class="ac-btn" id="nkgo"><i class="spin"></i><span>儲存</span></button>' + CANCEL);
-    var go = $('nkgo');
-    go.addEventListener('click', function () {
-      var v = String($('nkin').value || '').trim().slice(0, 24);
+    var go = $('nkgo'), input = $('nkin');
+    busy(go, savingNick);
+    go.addEventListener('click', async function () {
+      if (savingNick || !go.isConnected || U?.id !== ownerId) return;
+      var v = input.value.trim().slice(0, 24);
       if (!v) { $('nkerr').textContent = '名字不能是空的。'; return; }
+      savingNick = true;
       busy(go, true);
-      Promise.resolve(P.updateProfile({ nick: v, ownerId: ownerId })).then(function (u) {
+      try {
+        var u = await P.updateProfile({ nick: v, ownerId: ownerId });
         if (!U || U.id !== ownerId || (u && u.id !== ownerId)) return;
         if (u) U = u;
         try { var p = localProfile(); p.name = v; localStorage.setItem('warmth.profile', JSON.stringify(p)); } catch (e) { /* 略過 */ }
-        closeSheet(); render(); toast('名字已儲存');
-      }, function (x) {
-        if (!go.isConnected || !U || U.id !== ownerId) return;
-        busy(go, false); $('nkerr').textContent = msgOf(x);
-      });
+        // 回應較慢時，可能已重新開啟表單或開始編輯下一個名字。
+        if (go.isConnected && input.value.trim() === v) {
+          closeSheet(); render(); toast('名字已儲存');
+        } else if (view.querySelector('.ac-id')) render();
+      } catch (x) {
+        if (go.isConnected && U?.id === ownerId) $('nkerr').textContent = msgOf(x);
+      } finally {
+        savingNick = false;
+        if (U?.id === ownerId) busy($('nkgo'), false);
+      }
     });
   }
 
