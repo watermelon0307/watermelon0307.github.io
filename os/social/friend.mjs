@@ -38,7 +38,7 @@ export function openFriend(stage, { id, ask } = {}) {
   let first = ask, all = box.get(), f = all?.friends.find((x) => x.id === id) || null, b = bonds.get()?.[id] || null, error = null, soon = false, lost = false;
   return stage.push((v) => {
     v.el.classList.add('big'); v.body.addEventListener('scroll', () => v.el.classList.toggle('stuck', v.body.scrollTop > 60), { passive: true });
-    const bind = () => { v.title(f ? name(nameOf(f)) : '好友'); if (f) v.right(iconBtn('star', f.starred ? '取消星標' : '設為星標', stage.run(() => set({ starred: !f.starred })), { on: f.starred, fill: f.starred })); };
+    const bind = () => { v.title(f ? name(nameOf(f)) : '好友'); if (f && !all?.old) v.right(iconBtn('star', f.starred ? '取消星標' : '設為星標', stage.run(() => set({ starred: !f.starred })), { on: f.starred, fill: f.starred })); };
     // 上面還疊著別的頁（剛送出檢舉）就先不動，等回到這一頁再換成名片
     const leave = () => { if (!v.alive || stage.top !== v) return; dropFriend(id); openPerson(stage, { id }); v.close(); };
     let mail = false; rpc('box_of', { p_user: id }).then((x) => { mail = !!x?.live; if (mail && v.alive && f) v.redraw(); }, () => {});   // 對方開了匿名箱才有這一列
@@ -57,7 +57,12 @@ export function openFriend(stage, { id, ask } = {}) {
     /** 先改畫面再送出，失敗就改回來 */
     const set = async (patch, sent = patch) => {
       const old = Object.fromEntries(Object.keys(patch).map((k) => [k, f[k]])); f = { ...f, ...patch }; patchFriend(id, patch); bind(); v.redraw();
-      try { await rpc('friend_set', { p_friend: id, p_patch: sent }); } catch (e) { f = { ...f, ...old }; patchFriend(id, old); bind(); v.redraw(); throw e; }
+      try { await (all?.old ? before(sent) : rpc('friend_set', { p_friend: id, p_patch: sent })); } catch (e) { f = { ...f, ...old }; patchFriend(id, old); bind(); v.redraw(); throw e; }
+    };
+    /** 後端還沒更新：備註、傳訊息與邀請入群的權限用舊的函式照樣改得了 */
+    const before = async (p) => {
+      if (typeof p.remark === 'string') await rpc('remark', { p_friend: id, p_remark: p.remark });
+      if ('messages' in p || 'invites' in p) await rpc('preferences', { p_friend: id, p_options: p });
     };
     const room = async () => (b?.room || f?.room || (await rpc('direct', { p_friend: id })).room);
     const roomSet = async (patch) => { const old = { muted: b.muted, pinned: b.pinned }; b = { ...b, ...patch }; v.redraw(); try { await rpc('room_update', { p_room: await room(), p_patch: patch }); keepBond(id, b); } catch (e) { b = { ...b, ...old }; v.redraw(); throw e; } };
@@ -76,7 +81,7 @@ export function openFriend(stage, { id, ask } = {}) {
 
     v.draw(() => {
       if (!f) return error ? broken(error, load) : waiting();
-      const days = b?.days || [], near = nextDay(days), nick = b?.nick || {}, mood = f.mood;
+      const days = b?.days || [], near = nextDay(days), nick = b?.nick || {}, mood = f.mood, old = !!all.old;
       const ask = [nick.want && !nick.mine && ['heart-handshake', name(nick.want), '共同暱稱提議', () => openNick(stage, f, b, load)],
         ...days.filter((d) => d.shared && d.state === 'wait' && !d.mine).map((d) => ['calendar', name(d.title), '邀請你一起留下', () => go(stage, 'line', { id, open: d.id })])].filter(Boolean);
       return [
@@ -88,8 +93,8 @@ export function openFriend(stage, { id, ask } = {}) {
         mood && h('div.fr-say', { key: 'mood' }, moodTag(mood)), f.sign && h('p.fr-sign', { key: 'sign', 'data-no-hans': '' }, f.sign),
         ask.length > 0 && section(null, { key: 'ask' }, list(ask.map(([glyph, title, sub, fn], i) => row({ key: i, icon: glyph, tone: 't3', title, sub, value: '待回覆', onclick: fn })))),
 
-        cardPeek(stage, id),
-        section('關係卡', { key: 'bond' }, b ? [bondCard(card()), h('div.fr-tools', h('button.so-tb', { onclick: shot }, icon('download'), '存成圖片'), h('button.so-tb', { onclick: post }, icon('send'), '傳給對方'))]
+        !old && cardPeek(stage, id),
+        !old && section('關係卡', { key: 'bond' }, b ? [bondCard(card()), h('div.fr-tools', h('button.so-tb', { onclick: shot }, icon('download'), '存成圖片'), h('button.so-tb', { onclick: post }, icon('send'), '傳給對方'))]
           : h('div.so-card.fb-wait', soon ? empty({ small: true, icon: 'hourglass', title: '關係卡尚未開通' }) : lost ? empty({ small: true, icon: 'cloud-off', title: '關係卡未載入', action: { label: '再試一次', kind: 'text', onclick: stage.run(load) } }) : waiting())),
         b && (b.groups.length > 0 || b.mutual > 0 || b.likes.length > 0) && list(
           b.likes.length > 0 && row({ key: 'likes', title: '共同興趣', value: b.likes.length + ' 個', onclick: () => stage.sheet({ title: '共同興趣', body: h('div.so-chips', b.likes.map((x) => h('span.so-chip', name(x)))) }) }),
@@ -99,21 +104,21 @@ export function openFriend(stage, { id, ask } = {}) {
         b && section('時間軸', { key: 'line', more: { label: '記一筆', onclick: () => go(stage, 'entry', { id, kind: 'event', done: load }) } }, h('div.so-card', lineRows(lineOf(b).slice(0, 4), (x) => go(stage, 'line', { id, open: x.key })), h('div.fl-more', btn('查看全部', () => go(stage, 'line', { id }), { kind: 'text', block: true })))),
 
         section('關於對方', { key: 'about' }, list(
-          row({ key: 'remark', title: '備註與標籤', value: f.tags.length > 2 ? f.tags.length + ' 個標籤' : f.tags.length ? f.tags.map((t) => all.tags.find((x) => x.id === t)?.name).filter(Boolean).join('、') : f.remark || f.memo ? '已設定' : '未設定', onclick: () => openRemark(stage, f, all, set) }),
+          row({ key: 'remark', title: old ? '備註' : '備註與標籤', value: f.tags.length > 2 ? f.tags.length + ' 個標籤' : f.tags.length ? f.tags.map((t) => all.tags.find((x) => x.id === t)?.name).filter(Boolean).join('、') : f.remark || f.memo ? '已設定' : '未設定', onclick: () => openRemark(stage, f, all, set) }),
           b && row({ key: 'nick', title: '共同暱稱', value: nick.want ? (nick.mine ? '待對方同意' : '待你同意') : nick.nick ? name(nick.nick) : '未設定', onclick: () => openNick(stage, f, b, load) }),
-          b && row({ key: 'days', title: '紀念日', value: near ? inDays(near.days) : '未設定', onclick: () => go(stage, 'days', { id }) }), row({ key: 'wall', title: '動態', onclick: () => go(stage, 'wall', { user: id }) }), mail && row({ key: 'anon', title: '匿名投稿', onclick: () => go(stage, 'anon', { user: id }) }), hut && row({ key: 'nest', title: '次元小窩', onclick: () => go(stage, 'nest', { user: { id, nickname: f.nickname, remark: f.remark } }) }), row({ key: 'library', title: '坑單', onclick: () => go(stage, 'library', { user: { id, nickname: f.nickname, remark: f.remark } }) }))),
+          b && row({ key: 'days', title: '紀念日', value: near ? inDays(near.days) : '未設定', onclick: () => go(stage, 'days', { id }) }), !old && row({ key: 'wall', title: '動態', onclick: () => go(stage, 'wall', { user: id }) }), mail && row({ key: 'anon', title: '匿名投稿', onclick: () => go(stage, 'anon', { user: id }) }), hut && row({ key: 'nest', title: '次元小窩', onclick: () => go(stage, 'nest', { user: { id, nickname: f.nickname, remark: f.remark } }) }), row({ key: 'library', title: '坑單', onclick: () => go(stage, 'library', { user: { id, nickname: f.nickname, remark: f.remark } }) }))),
 
-        section('聊天', { key: 'chat' }, h('div.fr-quick', { role: 'group', class: !b && 'two' },
+        section('聊天', { key: 'chat' }, !old && h('div.fr-quick', { role: 'group', class: !b && 'two' },
           b && quick('pin', '置頂', b.pinned, (on) => roomSet({ pinned: on })), b && quick('bell-off', '免打擾', b.muted, (on) => roomSet({ muted: on })),
           quick('heart', '特別關注', f.special, async (on) => { await set({ special: on }); if (on) stage.toast('免打擾時仍會提醒'); }), quick('eye-off', '隱藏聊天', f.hidden, async (on) => { await set({ hidden: on }); if (on) stage.toast('不顯示聊天，也不通知'); })),
         list(row({ key: 'ring', title: '專屬鈴聲', value: ringName(id), onclick: () => go(stage, 'rings', { id }) }),
           row({ key: 'bg', title: '聊天背景', value: bgOf(b?.room || f.room) ? '已設定' : '預設', onclick: stage.run(async () => { await setBackground(stage, await room()); v.redraw(); }) }),
           row({ key: 'find', title: '查找聊天記錄', onclick: stage.run(async () => { await go(stage, 'search', { room: await room() }); }) }))),
 
-        section('權限', { key: 'may' }, list(switchRow({ key: 'a', title: '允許查看動態', on: f.see_me, onchange: (on) => set({ see_me: on }) }), switchRow({ key: 'b', title: '查看對方動態', on: f.see_them, onchange: (on) => set({ see_them: on }) }),
+        section('權限', { key: 'may' }, list(!old && switchRow({ key: 'a', title: '允許查看動態', on: f.see_me, onchange: (on) => set({ see_me: on }) }), !old && switchRow({ key: 'b', title: '查看對方動態', on: f.see_them, onchange: (on) => set({ see_them: on }) }),
           switchRow({ key: 'c', title: '允許傳訊息', on: f.messages, onchange: (on) => set({ messages: on }) }), switchRow({ key: 'd', title: '允許邀請入群', on: f.invites, onchange: (on) => set({ invites: on }) }))),
 
-        section(null, { key: 'share' }, list(row({ title: '推薦給朋友', value: f.card === false ? '對方未開放' : '', disabled: f.card === false, onclick: () => shareCard(stage, { t: 'person', id }, '', { title: '推薦給' }) }))),
+        !old && section(null, { key: 'share' }, list(row({ title: '推薦給朋友', value: f.card === false ? '對方未開放' : '', disabled: f.card === false, onclick: () => shareCard(stage, { t: 'person', id }, '', { title: '推薦給' }) }))),
         section(null, { key: 'end', tight: true }, list(row({ key: 'r', title: '檢舉', onclick: () => go(stage, 'report', { user: id, kind: 'account', name: nameOf(f) }) }), row({ key: 'b', title: '加入黑名單', bad: true, onclick: () => block(stage, f, v) }), row({ key: 'd', title: '刪除好友', bad: true, onclick: () => remove(stage, f, v) }))),
         h('div.fr-gap', { key: 'gap' })
       ];
@@ -145,10 +150,10 @@ function openMutual(stage, ids, all) {
 export function openRemark(stage, f, all, set) {
   const d = { remark: f.remark || '', memo: f.memo || '', tags: [...f.tags], folder: f.folder || null }; let tags = all.tags;
   const path = (id) => { const x = all.folders.find((y) => y.id === id); return x ? (x.parent ? path(x.parent) + ' / ' : '') + x.name : ''; };
-  const s = stage.sheet({ title: '備註與標籤', body: () => [
+  const s = stage.sheet({ title: all.old ? '備註' : '備註與標籤', body: () => [
     field('備註（僅自己可見）', input({ value: d.remark, max: 24, raw: true, placeholder: f.nickname, oninput: (t) => { d.remark = t; } })),
-    field('描述', area({ value: d.memo, max: 200, rows: 2, placeholder: '喜好、忌口、約定', oninput: (t) => { d.memo = t; } })),
-    h('div.so-fld', { key: 'tags' }, h('div.lb', '標籤'), chips(tags.map((t) => [t.id, name(t.name)]), d.tags, (x) => { d.tags = x; s.redraw(); }, { multi: true, max: 20, label: '標籤',
+    !all.old && field('描述', area({ value: d.memo, max: 200, rows: 2, placeholder: '喜好、忌口、約定', oninput: (t) => { d.memo = t; } })),
+    !all.old && h('div.so-fld', { key: 'tags' }, h('div.lb', '標籤'), chips(tags.map((t) => [t.id, name(t.name)]), d.tags, (x) => { d.tags = x; s.redraw(); }, { multi: true, max: 20, label: '標籤',
       tail: h('button.so-chip', { key: '+', onclick: stage.run(async () => {
         const t = await stage.ask({ title: '新標籤', label: '名稱', placeholder: '同學、遊戲搭子', max: 16, allowEmpty: false, ok: '新增' }); if (!t) return;
         const r = await rpc('tag_save', { p_name: t }); tags = r.tags || tags; const id = r.id || tags.find((x) => x.name === t)?.id; if (id && !tags.some((x) => x.id === id)) tags = [...tags, { id, name: t, color: 0, n: 0 }]; all.tags = tags; if (id && !d.tags.includes(id)) d.tags.push(id); s.redraw();

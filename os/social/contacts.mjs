@@ -37,7 +37,7 @@ export function openContacts(stage) {
       const key = q.trim().toLowerCase(), hit = a.friends.filter((f) => !key || [f.remark, f.nick, f.nickname, f.handle, ...f.tags.map((t) => a.tags.find((x) => x.id === t)?.name)].some((s) => s && s.toLowerCase().includes(key))), stars = hit.filter((f) => f.starred);
       return [
         a.friends.length > 8 && finder({ value: q, placeholder: '搜尋好友、標籤', oninput: (t) => { q = t; v.redraw(); } }),
-        !key && list([['requests', 'user-plus', 't0', '新的朋友', a.requests], ['groups', 'users', 't2', '群聊'], ['tags', 'tag', 't1', '好友標籤'], ['stars', 'star', 't5', '星標朋友'], ['buddies', 'gamepad', 't4', '遊戲搭子']].map(([k, ic, tone, title, n]) => row({ key: k, icon: ic, tone, title, badge: n || 0, onclick: open(k) }))),
+        !key && list([['requests', 'user-plus', 't0', '新的朋友', a.requests], ['groups', 'users', 't2', '群聊'], ['tags', 'tag', 't1', '好友標籤'], ['stars', 'star', 't5', '星標朋友'], ['buddies', 'gamepad', 't4', '遊戲搭子']].filter((x) => !a.old || x[0] === 'requests' || x[0] === 'groups').map(([k, ic, tone, title, n]) => row({ key: k, icon: ic, tone, title, badge: n || 0, onclick: open(k) }))),
         !a.friends.length ? empty({ title: '還沒有好友', small: true, action: { label: '加好友', onclick: open('add') } }) : !hit.length && h('p.so-note', { key: 'no', style: { padding: '0 24px' } }, '沒有符合的好友'),
         stars.length > 0 && section('星標朋友', { key: '★', tight: true }, list(stars.map((f) => line(stage, f)))),
         sections(hit.filter((f) => !f.starred), nameOf).map(([l, fs]) => section(l, { key: l, tight: true }, list(fs.map((f) => line(stage, f)))))

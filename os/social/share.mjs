@@ -6,7 +6,12 @@ import { faces } from './media.mjs';
 /** 我的通訊錄（先給上次的，再更新）：await people() → { friends:[…], tags, folders, … }，頭像已經補好 */
 export async function contacts(paint) {
   const box = cache('contacts', 2500000), load = async () => { const c = await rpc('contacts', { p_known: await faces.known() }); await faces.fill(c.friends); return c; };
-  return fresh(box, load, paint || (() => {}));
+  return fresh(box, load, paint || (() => {})).catch(async (e) => { if (e?.code !== 'MISSING') throw e; const c = await before(); paint?.(c); return c; });
+}
+/** 網站先更新、後端還沒更新：用舊的好友名單湊出同樣的形狀。old 為真時，標籤、分組、關係卡這些先收起來；不寫進快取，更新後自然換成新的 */
+async function before() {
+  const r = await rpc('friends'), n = await rpc('badge').then((b) => b.requests || 0, () => 0);
+  return { old: true, me: null, tags: [], folders: [], requests: n, strangers: 0, groups: 0, friends: r.friends.map((f) => ({ memo: '', starred: false, hidden: false, special: false, mood: null, see_me: false, see_them: true, ...f, remark: f.remark || '', tags: [], messages: f.messages !== false, invites: f.invites !== false })) };
 }
 const FEW = 6;          // 這個數量以內一眼看得完：不放搜尋框，面板也不撐滿整頁
 const roomy = (s, n) => s.el.classList.toggle('full', n > FEW);

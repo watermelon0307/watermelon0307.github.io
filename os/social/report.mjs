@@ -33,7 +33,10 @@ export function openReport(stage, { user, kind = 'account', ref, name: label, se
     v.title('檢舉' + what);
     const put = stage.run(async () => {
       if (send) { await send({ reason: why, note: note.trim() }); if (block && user) await rpc('block', { p_user: user }); }
-      else await rpc('report_send', { p_user: user || null, p_kind: kind, p_ref: ref == null ? null : String(ref), p_reason: why, p_note: note.trim(), p_mids: mids.length ? mids : null, p_block: block });
+      else await rpc('report_send', { p_user: user || null, p_kind: kind, p_ref: ref == null ? null : String(ref), p_reason: why, p_note: note.trim(), p_mids: mids.length ? mids : null, p_block: block }).catch(async (e) => {
+        if (e.code !== 'MISSING' || !chat || !user) throw e;   // 後端還沒更新：檢舉帳號與訊息走舊的，不能因此送不出去
+        await rpc('report', { p_user: user, p_reason: why === '侵權' ? '其他' : why, p_id: mid || mids[0] || null }); if (block) await rpc('block', { p_user: user });
+      });
       done = true; v.foot(btn('完成', () => v.close(block ? 'blocked' : 'sent'), { kind: 'main' })); v.redraw(); v.body.scrollTop = 0;
     });
     const foot = () => v.foot(btn('送出檢舉', put, { kind: 'main', disabled: !why }));

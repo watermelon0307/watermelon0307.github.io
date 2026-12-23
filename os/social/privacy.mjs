@@ -33,7 +33,7 @@ export function openPrivacy(stage) {
     const setMore = async (patch) => { const old = more; more = { ...more, ...patch }; v.redraw(); try { more = await rpc('privacy_more', { p_options: patch }); } catch (e) { more = old; v.redraw(); throw e; } v.redraw(); };
     const seen = () => (p.presence === 'hidden' ? 'off' : more?.presence_to === 'all' ? 'all' : 'friends');
     const see = async (x) => { try { if (x !== 'off' && more) await setMore({ presence_to: x }); await set({ presence: x === 'off' ? 'hidden' : 'online' }); } catch (e) { stage.fail(e); } };
-    const sw = (key, title, o = {}) => switchRow({ key, title, sub: o.sub, on: p[key], onchange: (x) => set({ [key]: x }) });
+    const sw = (key, title, o = {}) => p[key] !== undefined && switchRow({ key, title, sub: o.sub, on: p[key], onchange: (x) => set({ [key]: x }) });
     v.draw(() => {
       if (!p) return error ? broken(error, load) : waiting();
       const lock = p.protected, now = seen(), [big, small] = SAY[now], mine = me() || {};
@@ -45,9 +45,9 @@ export function openPrivacy(stage) {
         section('好友申請', { key: 'add' }, list(
           sw('requests', '接受好友申請'),
           p.requests && more && row({ key: 'who', title: '誰可以申請', value: more.adds === 'mutual' ? '共同好友或同群' : '所有人', onclick: stage.run(async () => { const x = await stage.choose({ title: '誰可以申請', value: more.adds, items: [{ id: 'all', title: '所有人' }, { id: 'mutual', title: '共同好友或同群' }] }); if (x && x !== more.adds) await setMore({ adds: x }); }) }),
-          p.requests && row({ key: 'ask', title: '驗證問題', value: p.ask ? (p.ask.exact ? '需答對' : '已設定') : '未設定', onclick: stage.run(async () => { const x = await editAsk(stage, p.ask); if (!x) return; p = await rpc('ask', { p_question: x.q, p_answer: x.a || '' }); v.redraw(); stage.toast(x.q ? '驗證問題已更新' : '驗證問題已移除'); }) }),
+          p.requests && p.ask !== undefined && row({ key: 'ask', title: '驗證問題', value: p.ask ? (p.ask.exact ? '需答對' : '已設定') : '未設定', onclick: stage.run(async () => { const x = await editAsk(stage, p.ask); if (!x) return; p = await rpc('ask', { p_question: x.q, p_answer: x.a || '' }); v.redraw(); stage.toast(x.q ? '驗證問題已更新' : '驗證問題已移除'); }) }),
           sw('strangers', '接受陌生訊息', { sub: '對方最多先傳三句' }))),
-        section('好友看得到的', { key: 'see2' }, list(
+        p.mood !== undefined && section('好友看得到的', { key: 'see2' }, list(
           sw('receipts', '已讀回執'), sw('mutual', '共同好友'),
           row({ key: 'mood', title: '個人狀態', value: lock ? '僅自己' : whoText(more?.mood_to, !p.mood), disabled: lock, onclick: stage.run(async () => {
             const w = await pickWho(stage, p.mood ? more?.mood_to || { k: 'all' } : { k: 'none' }, { title: '誰可以看狀態', none: true }); if (!w) return;
