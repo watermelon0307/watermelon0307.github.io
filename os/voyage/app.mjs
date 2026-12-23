@@ -136,10 +136,28 @@ async function enterCompany(hint){
   const el=$('coast');
   $('toast').hidden=true;root.dataset.city='open';el.hidden=false;
   try{
+    let returning=false;
     const company=s.city=new Company(el,{current,toast,hint,flat:s.cityFlat,prefer:value=>{s.cityFlat=value;},
+      fromStation:V?.fromStation&&((district)=>{
+        if(!s.visible||s.busy||s.city!==company||!current()||!s.book||returning)return false;
+        if(!V.fromStation(window,district))return false;
+        returning=true;
+        return true;
+      }),
       close(){
         if(s.city!==company||!current())return;
-        closeCity();paint(false);
+        closeCity();
+        if(returning){
+          // Always let the user choose a line afresh. Contact permissions,
+          // archives and the selected profile may have changed in the city.
+          main.replaceChildren();
+          s.trip=s.book=null;s.who='';
+          return execute(async()=>{
+            await refresh();
+            main.querySelector('.arrival button')?.focus({preventScroll:true});
+          });
+        }
+        paint(false);
         main.querySelector('[data-act="meet"]')?.focus({preventScroll:true});
       }});
     company.start();

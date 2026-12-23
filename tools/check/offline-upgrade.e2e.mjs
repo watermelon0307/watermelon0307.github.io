@@ -322,6 +322,7 @@ const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festiv
 const casebook=process.env.OFFLINE_CASEBOOK==='1'?await import('./offline-casebook.mjs'):null;
 const knowledge=process.env.OFFLINE_KNOWLEDGE==='1'?await import('./offline-knowledge.mjs'):null;
 const isles=process.env.OFFLINE_ISLES==='1'?await import('./offline-isles.mjs'):null;
+const trips=process.env.OFFLINE_TRIPS==='1'?await import('./offline-travel.mjs'):null;
 const voyage=process.env.OFFLINE_VOYAGE==='1'?await import('./offline-voyage.mjs'):null;
 const play=process.env.OFFLINE_PLAY==='1'?await import('./offline-play.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
@@ -613,6 +614,10 @@ async function checkChat(expected) {
     if(isles&&expected===build){
       report.isles=await isles.verify(page,build,()=>boot(build));
       pass('群島保留化身和點燈進度，離線重開後可繼續旅程');
+    }
+    if(trips&&expected===build){
+      report.trips=await trips.verify(page,()=>boot(build));
+      pass('離線換版保留原有照片，新增遊記後重開，原圖內容及連結一致');
     }
     if(voyage&&expected===build){
       report.voyage=await voyage.verify(page,build,()=>boot(build));
@@ -1087,6 +1092,7 @@ try {
   if (stage) report.originalActor=await stage.prepare(page,old);
   if (casebook) await casebook.prepare(page,old);
   if (knowledge) await knowledge.prepare(page,old);
+  if (trips) await trips.prepare(page);
   if (voyage) await voyage.prepare(page,old);
   // Check TABLE's cold cache before visiting PLAY or Isles. Both legitimately
   // fetches their shared clock and refresh queue (os/shared/live.mjs).
@@ -1342,6 +1348,18 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass('群島地圖更新中斷時，仍可離線開啟上一版單人地圖');
+  }
+  if(trips)for(const path of trips.files){
+    drop=path;
+    assert.equal(await update(),'redundant',path);
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    offline=true;
+    await context.setOffline(true);
+    try {await boot(old);await trips.rollback(page);}
+    finally {offline=false;await context.setOffline(false);}
+    await page.goto(base+'/check.html');
+    pass(path+' 中斷時可離線開啟舊遊記及相簿原圖');
   }
   if(voyage)for(const path of voyage.partialFiles()){
     drop=path;

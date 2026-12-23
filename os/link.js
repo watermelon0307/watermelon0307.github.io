@@ -1888,6 +1888,18 @@
               remember();select.value=String(index);load();other.focus();
             },
           }:null,
+          shortBio:brief?{
+            valid:G.validBrief,
+            adopt:(from,to)=>{
+              if(!fresh() || briefValue()!==from || !G.validBrief(to))return false;
+              brief.value=to;
+              reflectBrief();
+              brief.focus({preventScroll:true});
+              brief.scrollIntoView({block:'nearest'});
+              toast('已把第二版帶回本頁，按「儲存」才會更新這台裝置。');
+              return true;
+            }
+          }:null,
           payload:(target,message,includeBook)=>({
             roomId:C.id,ownerId:user,epoch,guestKey:g.key,guestName:g.name,characterId:cfg.charId,
             ownerKey:owner.key,targetKey:target.key,ownerLabel:owner.label,targetLabel:target.label,

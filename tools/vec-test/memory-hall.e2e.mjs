@@ -32,7 +32,10 @@ try {
   await page.evaluate(async()=>{
     const app=YWVecMemApp,{db}=app,D=864e5,now=Date.now();
     db.setSetting('yw:initMode','none'); db.setSetting('angel:sim',false); YWVecMem.setCfg({mode:'local'});
-    for(const [id,name] of [['mira','米拉'],['noel','諾爾'],['vera','薇拉']]){
+    db.run("INSERT INTO characters(id,name,data,created_at,updated_at) VALUES('vera','薇拉','{}',?,?)",now-90*D,now)
+    const removed=await fetch('/api/characters/vera',{method:'DELETE'})
+    if(!removed.ok)throw new Error('test character not retired')
+    for(const [id,name] of [['mira','米拉'],['noel','諾爾'],['vera','薇拉'],['namesake','薇拉']]){
       db.run('INSERT INTO characters(id,name,data,created_at,updated_at) VALUES(?,?,?,?,?)',id,name,JSON.stringify({proactiveOff:true,memoryPrefs:{longTerm:true}}),now-90*D,now);
       db.run("INSERT INTO conversations(id,type,members,settings,created_at) VALUES(?,'direct',?,'{}',?)",'room_'+id,JSON.stringify([id]),now-90*D);
     }
@@ -63,8 +66,34 @@ try {
   const see=e=>{ let p=e.parentElement; while(p&&!(/auto|scroll/.test(getComputedStyle(p).overflowY)&&p.scrollHeight>p.clientHeight))p=p.parentElement;
     if(p){ const a=e.getBoundingClientRect(), b=p.getBoundingClientRect(), k=b.height/p.offsetHeight||1; p.scrollTop+=((a.top+a.height/2)-(b.top+b.height/2))/k; } };
   const row=id=>page.evaluate(id=>YWVecMemApp.db.get('SELECT * FROM memories WHERE id=?',id),id);
+  let late=false
+  if(process.env.MEMORY_LATE_SHORE==='1'){
+    // Hold the real script until the real data and header are visible.
+    // Only the network ordering changes. No synthetic model or panel.
+    await page.route(/\/os\/memory-shore\.js(?:\?|$)/,async route=>{
+      const frame=route.request().frame()
+      try{
+        await frame.waitForFunction(()=>window.MM?.S?.active?.length && !MM.S.loading &&
+          !!document.querySelector('#mview .mm-core'),null,{timeout:15000})
+        late=await frame.evaluate(()=>{
+          window.initialCore=document.querySelector('#mview .mm-core')
+          return !window.MMShore && !!document.getElementById('mm-wait-shore')
+        })
+      }catch{late=false}
+      finally{await route.continue()}
+    })
+  }
   const open=async()=>{ await page.evaluate(()=>WarmthOS.nav('Memory.html',{})); const f=await frame('Memory.html'); await f.waitForFunction(()=>window.MM?.S?.active?.length&&!MM.S.loading&&document.getElementById('mshore'),null,{timeout:45000}); return f; };
   const f=await open();
+  if(process.env.MEMORY_LATE_SHORE==='1'){
+    assert(late,'test requires the read to finish before the shoreline script')
+    assert.deepEqual(await f.evaluate(()=>[
+      window.initialCore===document.querySelector('#mview .mm-core'),
+      document.querySelectorAll('#mshore').length,document.querySelectorAll('#mrc').length,
+      document.querySelectorAll('#mm-wait-shore,#mm-wait-recalls').length
+    ]),[true,1,1,0])
+    ok('資料先到，保留同一個角色畫面，海岸線與最近想起的各補一次')
+  }
   const $=s=>f.locator(s), tap=async s=>{ await $(s).first().evaluate(see); await $(s).first().click(); };
   // 只捲真的能捲的那一層；外層是固定畫面，不能被帶著移動
   const wait=(fn,a)=>f.waitForFunction(fn,a,{timeout:15000});
@@ -138,6 +167,23 @@ try {
   await $('[data-m="scope-save"]').click(); await wait(()=>MM.byId('m1')?.scope==='some');
   assert.deepEqual([(await row('m1')).scope,(await row('m1')).scope_to],['some','["noel"]']);
   await wait(()=>/米拉、諾爾/.test(document.querySelector('[data-m="mem"][data-id="m1"]')?.textContent||'')); ok('誰看得到');
+
+  // Reusing an identifier never preselects the new recipient. Explicit
+  // selection records the current lifetime alongside the named audience.
+  await detail('m1'); await tap('[data-m="scope"]'); await wait(()=>document.querySelector('#me-scope'))
+  const revived=$('[data-to="vera"]'), namesake=$('[data-to="namesake"]')
+  assert.match(await revived.textContent(),/同名 [12]\/2.*已重建/)
+  assert.doesNotMatch(await namesake.textContent(),/已重建/)
+  assert.notEqual(await revived.textContent(),await namesake.textContent())
+  assert.equal(await revived.getAttribute('aria-checked'),'false')
+  await revived.evaluate(e=>e.click())
+  await $('[data-m="scope-save"]').click()
+  await wait(()=>MM.byId('m1')?.scopeRoles?.some(c=>c.id==='vera'))
+  const saved=JSON.parse((await row('m1')).scope_to)
+  assert.deepEqual(saved.ids.sort(),['noel','vera'])
+  assert.deepEqual(saved.roles,[{id:'vera',roleStamp:await page.evaluate(()=>YWRoleIdentity.get('vera'))}])
+  await wait(()=>document.getElementById('msheet').hidden)
+  ok('同名角色與重建後重新指定')
 
   // ---- V1／V7 修改與新增：標題、標籤、圖片
   await detail('m1'); await tap('.mm-acts [data-m="edit"]'); await wait(()=>document.querySelector('#me-tt'));

@@ -47,7 +47,16 @@ try{
       for(const [k,t,m] of [['a','阿宇怕冷','m_03'],['b','喜歡咖哩裡有馬鈴薯','m_12'],['c','生日在冬天',null]])db.run("INSERT INTO memories(id,character_id,kind,content,importance,source,source_message_id,created_at) VALUES(?,'snow','fact',?,3,'chat',?,?)",k,t,m,at);});
   });
   await page.evaluate(()=>WarmthOS.nav('Home.dc.html')); let m=await frame('Home.dc.html').catch(()=>null);
-  const enter=async()=>{const h=await until(()=>page.frames().filter(f=>f.url().includes('/os/')).at(-1),'任一頁'); await h.evaluate(()=>{WOS.conversationIntent.send('r_snow');WOS.go('Main.dc.html');}); let seen;
+  const enter=async()=>{
+    // A preloaded iframe may be last on a tablet, and WebKit can expose
+    // Home's URL before bridge.js has run. Check the home frame's
+    // readiness without sending the conversation intent more than once.
+    const h=await until(async()=>{
+      const current=page.frames().filter(f=>f.url().includes('/os/Home.dc.html')).at(-1);
+      if (current && await current.evaluate(()=>typeof window.WOS?.conversationIntent?.send==='function' &&
+          typeof window.WOS?.go==='function')) return current;
+    },'聊天室導覽就緒');
+    await h.evaluate(()=>{WOS.conversationIntent.send('r_snow');WOS.go('Main.dc.html');}); let seen;
     await until(async()=>{m=page.frames().filter(f=>f.url().includes('/os/Main.dc.html')).at(-1);seen=await m.evaluate(()=>{const I=WOS.instance();return {view:I.state.view,who:I.state.who,n:(I.state.threads[I.state.who]||[]).length,menu:!!I.__xmApi,chap:!!I.__chapters};});return seen.view==='chat'&&seen.n>=12&&seen.menu&&seen.chap;},'聊天室打開',40000).catch(e=>{throw Error(e.message+' '+JSON.stringify(seen));});
     await m.evaluate(()=>{const I=WOS.instance(),f=I.flash;window.__fl=[];I.flash=function(t){window.__fl.push(String(t));return f.apply(this,arguments);};});};
   await enter();
