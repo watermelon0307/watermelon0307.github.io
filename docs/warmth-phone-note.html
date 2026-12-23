@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在角色手機比對雙方的空檔，核對日期、時長和時區後，將預留時間加入自己的餘溫待辦。">
+<title>餘溫｜私人預留時間</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#role">空檔</a><a href="#optin">比對</a><a href="#find">清單</a><a href="#more">選擇</a><a href="#chosen">確認</a><a href="#editor">管理</a>
+</div></nav>
+<main>
+<section id="role">
+<header><span>餘溫　TA 的手機</span><span>01 / 06</span></header>
+<h1>私人預留時間</h1>
+<p>在「TA 的手機 → 行事曆」點「一起找時間」。先查黎安的空檔，看看哪個時段合適。</p>
+<figure><img src="warmth-phone-note/role.png" width="390" height="844" alt="黎安有 17 個可選的開始時間。畫面註明還沒查你的個人行程。"></figure>
+<p class="note">只限已開放手機和作息的角色。預設只查角色，所以這時還沒有預留按鈕。</p>
+<footer><span>私人預留時間 · 手機操作圖</span><a href="#optin">比對自己的時間</a></footer>
+</section>
+<section id="optin">
+<header><span>餘溫　TA 的手機</span><span>02 / 06</span></header>
+<h2>先選要留多久</h2>
+<p>開啟「比對我的餘溫行事曆」，選 30、60、90 或 120 分鐘，再按「找雙方的空檔」。</p>
+<figure><img src="warmth-phone-note/optin.png" width="390" height="844" alt="選中 60 分鐘，個人比對開關開啟，下面有找雙方的空檔按鈕。"></figure>
+<p class="note">從下一個整點或半點起查 24 小時。只在本機比對，沒有讀取手機系統的日曆。</p>
+<footer><span>私人預留時間 · 手機操作圖</span><a href="#find">查看比對結果</a></footer>
+</section>
+<section id="find">
+<header><span>餘溫　TA 的手機</span><span>03 / 06</span></header>
+<h2>避開自己的待辦</h2>
+<p>你下午 4 點有一件待辦。比對後，可選的開始時間從 17 個變成 15 個。按「下一頁」往後找。</p>
+<figure><img src="warmth-phone-note/find.png" width="390" height="844" alt="結果有 8 頁，第一頁的兩個時段分別從下午 2 點半和 3 點開始。"></figure>
+<p class="note">每列都是一種選擇。遇到整日事項時會特別標出，請自行判斷能否安排。</p>
+<footer><span>私人預留時間 · 手機操作圖</span><a href="#more">看下一頁</a></footer>
+</section>
+<section id="more">
+<header><span>餘溫　TA 的手機</span><span>04 / 06</span></header>
+<h2>留出下午一小時</h2>
+<p>第二頁有 16:30 到 17:30 的空檔。在這列點「預留這段時間」，先核對內容。</p>
+<figure><img src="warmth-phone-note/more.png" width="390" height="844" alt="第二頁列出 16:30 和 17:00 兩個開始時間，各有自己的預留按鈕。"></figure>
+<p class="note">「依當天行程」表示有當天的安排可供比對。若標成「依平常作息推估」，時間可能變動。</p>
+<footer><span>私人預留時間 · 手機操作圖</span><a href="#chosen">核對時間</a></footer>
+</section>
+<section id="chosen">
+<header><span>餘溫　TA 的手機</span><span>05 / 06</span></header>
+<h2>只加入你的待辦</h2>
+<p>確認「你」這一行的日期和時間，再按「確認加入私人待辦」。按「取消」不會留下待辦。</p>
+<figure><img src="warmth-phone-note/chosen.png" width="390" height="844" alt="確認頁顯示 1 月 31 日 16:30 到 17:30，標題為預留時間，共 60 分鐘。"></figure>
+<p class="note">不會發邀請或改動角色行程。確認最多保留一分鐘，過期或行程有變時要重新查詢。</p>
+<footer><span>私人預留時間 · 手機操作圖</span><a href="#editor">查看已存的待辦</a></footer>
+</section>
+<section id="editor">
+<header><span>餘溫　TA 的手機</span><span>06 / 06</span></header>
+<h2>回到待辦查看</h2>
+<p>在「待辦與行事曆」點開「預留時間」。這裡可以改標題、時間和備註。圖中的 04:30 PM 就是下午 4 點半。</p>
+<figure><img src="warmth-phone-note/editor.png" width="390" height="844" alt="編輯待辦顯示預留時間、空白備註、本機日期時間及私人行程長度 60 分鐘。"></figure>
+<p class="note">如果沒收到儲存結果，先來這裡查看。刪除後要重新加入，會再次請你確認。</p>
+<footer><span>私人預留時間 · 手機操作圖</span><a href="../index.html">回到餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
