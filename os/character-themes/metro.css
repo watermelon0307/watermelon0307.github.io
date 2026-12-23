@@ -3,7 +3,7 @@
 :is(html[data-ct="metro"], .ct-active.ct-metro) {
   --ct-img: url(img/metro-dp.webp); --ct-img-w: url(img/metro-dw.webp);
   --ct-paper: #f3fbf8; --ct-ink: #0f343f; --ct-edge: #4f9ba3; --ct-own: #4b3a9e; --ct-own-ink: #f7f3ff; --ct-own-edge: #8f7be0; --ct-radius: 3px 15px 3px 15px; --ct-own-radius: 15px 3px 15px 3px;
-  --ct-acc: #0b6a70; --ct-on-acc: #f3fffc; --ct-bar: #103d4b; --ct-bar-ink: #e9fffa; --ct-bar-love: #ffc4d9; --ct-field: #0a2c37; --ct-field-ink: #e9fffa; --ct-field-ln: #4f9ba3; --ct-focus: #66e6da; --ct-wall: #7fb2b9; --ct-wall-ink: #ecfffb; --ct-chip: rgba(13, 52, 64, .86); --ct-neon: #46d8cb; --ct-neon-2: #a991ff;
+  --ct-acc: #0b6a70; --ct-on-acc: #f3fffc; --ct-bar: #103d4b; --ct-bar-ink: #e9fffa; --ct-bar-love: #ffc4d9; --ct-field: #0a2c37; --ct-field-ink: #e9fffa; --ct-field-ln: #4f9ba3; --ct-focus: #66e6da; --ct-wall: #7fb2b9; --ct-wall-ink: #ecfffb; --ct-chip: rgba(10, 46, 58, .93); --ct-neon: #46d8cb; --ct-neon-2: #a991ff;
   --ct-font: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-title: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-track: .08em; --ct-pill: 2px 11px 2px 11px; --ct-chip-r: 2px 10px; --ct-card-r: 3px 16px; --ct-ring-r: 4px 28px; --ct-field-r: 3px 14px; --ct-tool-r: 4px 18px; --ct-av-r: 12px 3px;
   --ct-their-sh: 0 10px 18px -12px rgba(6, 34, 42, .85); --ct-mine-sh: 0 10px 18px -12px rgba(26, 14, 70, .9); --ct-lift: 0 12px 20px -14px rgba(6, 34, 42, .9);
   --ct-av-sh: 0 0 0 2px #103d4b, 0 0 0 3px #46d8cb; --ct-dot: #103d4b; --ct-sheet-r: 4px 28px 0 0; --ct-tool: #dcf0ee; --ct-tool-2: #e6e0fb; --ct-tool-sh: inset 0 0 0 1px rgba(79, 155, 163, .55); --ct-top-sh: 0 14px 24px -16px rgba(6, 34, 42, .95); --ct-send-r: 4px 16px;

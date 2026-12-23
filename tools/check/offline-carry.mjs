@@ -149,6 +149,13 @@ for(const path of [...lookFiles]){
     lookFiles.add('os/chat-styles/'+name);
   }
 }
+// 角色固定主題（os/character-theme.js 用到才載）：樣式檔與它們引用的底圖，換版本時一起搬過去
+const persona='os/character-themes/',personas=['base','letter','velvet','trial','film','campus','y2k','metro'];
+for(const id of personas){
+  lookFiles.add(persona+id+'.css');
+  const css=await readFile(new URL(persona+id+'.css',root),'utf8');
+  for(const [,name] of css.matchAll(/url\(\s*["']?(img\/[a-z0-9-]+\.webp)["']?\s*\)/g))lookFiles.add(persona+name);
+}
 const looks=[];
 let lookSize=0;
 for(const path of [...lookFiles].sort()){
@@ -157,7 +164,7 @@ for(const path of [...lookFiles].sort()){
   lookSize+=body.length;
   looks.push('  '+JSON.stringify([path,body.length,createHash('sha256').update(body).digest('hex')]));
 }
-assert(lookSize<2*1024*1024,'Chat layout files exceed the local verification budget');
+assert(lookSize<4*1024*1024,'Chat layout files exceed the local verification budget');
 const lookStart='const CHAT_STYLE_COPIES = [\n',lookEnd=']; // chat style copies';
 assert.equal(developer.split(lookStart).length,2);
 assert.equal(developer.split(lookEnd).length,2);

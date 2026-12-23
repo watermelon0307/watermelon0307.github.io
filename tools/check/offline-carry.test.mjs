@@ -44,9 +44,13 @@ try{
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 
   const layouts=rows(source,'CHAT_STYLE_COPIES','chat style copies');
-  assert.equal(layouts.filter(([name])=>name.endsWith('.css')).length,5);
-  assert.equal(layouts.filter(([name])=>name.endsWith('.webp')).length,36);
-  assert(layouts.every(([name])=>/^os\/chat-styles\/(?:[a-z]+\.css|img\/[\da-z-]+\.webp)$/.test(name)));
+  const persona=layouts.filter(([name])=>name.startsWith('os/character-themes/')),styles=layouts.filter(row=>!persona.includes(row));
+  assert.equal(styles.filter(([name])=>name.endsWith('.css')).length,5);
+  assert.equal(styles.filter(([name])=>name.endsWith('.webp')).length,36);
+  // 七款角色固定主題：共用骨架＋每款一檔，每款六張（日夜 × 直、橫、小卡）
+  assert.equal(persona.filter(([name])=>name.endsWith('.css')).length,8);
+  assert.equal(persona.filter(([name])=>name.endsWith('.webp')).length,42);
+  assert(layouts.every(([name])=>/^os\/(?:chat-styles|character-themes)\/(?:[a-z\d]+\.css|img\/[\da-z-]+\.webp)$/.test(name)));
   assert.equal(new Set(layouts.map(([name])=>name)).size,layouts.length);
   const [picture,,originalDigest]=layouts.find(([name])=>name.endsWith('.webp'));
   const art=await readFile(join(temp,picture)),other=Buffer.from(art);
