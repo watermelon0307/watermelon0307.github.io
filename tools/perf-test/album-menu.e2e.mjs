@@ -42,6 +42,9 @@ try {
   const tile=page.locator('.th[data-id="'+id+'"]:visible').first()
   const menu=page.locator('.warmth-context')
   await tile.press('Shift+F10')
+  await menu.getByText('查看引用').waitFor()
+  // A pending grid refresh can replace a thumbnail while its menu is open.
+  await tile.evaluate(button=>button.replaceWith(button.cloneNode(true)))
   await menu.getByText('查看引用').click()
   await page.getByText(/春日（封面）/).waitFor()
   await page.locator('.sheet.on button').click()

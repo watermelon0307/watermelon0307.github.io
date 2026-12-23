@@ -2229,8 +2229,13 @@
     var f = ACT[b.getAttribute('data-a')];
     if (f) { e.preventDefault(); f(b, e); }
   });
-  function imageRefs(p) {
-    const refs = S.A.filter(a => p.albums.includes(a.id) || a.cover === p.id)
+  async function imageRefs(id) {
+    const verify = DB.permission([id]);
+    const albums = await DB.albums();
+    await verify();
+    const p = DB.byId(id);
+    if (!p || !vis(p) || p.video || privacyGate || !albumVisible) throw new Error('照片狀態已變更');
+    const refs = albums.filter(a => p.albums.includes(a.id) || a.cover === p.id)
       .map(a => a.n + (a.cover === p.id ? '（封面）' : ''));
     return '相冊與封面：' + (refs.join('、') || '無') + '。角色標記：' + p.chars.length + '。未檢查其他應用。';
   }
@@ -2241,8 +2246,9 @@
     input.onchange = async () => {
       const file = input.files[0];
       if (!file) return;
-      if (!await confirmBox('替換圖片？', imageRefs(p) + '將以「' + file.name + '」覆蓋目前編輯版，原圖仍可還原。', '替換', true)) return;
       try {
+        const refs = await imageRefs(p.id);
+        if (!await confirmBox('替換圖片？', refs + '將以「' + file.name + '」覆蓋目前編輯版，原圖仍可還原。', '替換', true)) return;
         await DB.replaceImage(p.id, file, mt);
         toast('已替換圖片');
       } catch (err) { toast(err.message || '無法替換圖片'); }
@@ -2258,6 +2264,11 @@
         {label:'多選', icon:'✓', run:()=>{startSel(); if(S.sel) ACT.open(node);}}
       ];
       if (!vis(p) || p.video) return actions;
+      // Saving a cover can rebuild the grid while the menu is open. Only
+      // reattach the read-only lookup, and only to the same photo and view.
+      const view = node.dataset.ctx;
+      const sameTile = tile => tile.dataset.id === p.id && tile.dataset.ctx === view &&
+        !tile.closest('.sheet, [hidden], [inert]') && !!tile.getClientRects().length;
       const fav = window.WarmthFavorites;
       const saved = fav?.list().some(x=>x.photoId===p.id);
       return actions.concat([
@@ -2273,10 +2284,17 @@
           catch { toast('無法讀取圖片'); }
         }},
         {label:'替換', icon:'↻', disabled:p.raw ? '原始格式不支援替換' : '', run:()=>pickReplacement(p)},
-        {label:'查看引用', icon:'↗', run:()=>{
-          const box = sheet('<h3>查看引用</h3><p class="lead">'+esc(imageRefs(p))+'</p><button class="pill pri">關閉</button>');
-          box.el.querySelector('button').onclick = ()=>box.close();
-        }}
+        {label:'查看引用', icon:'↗',
+          resolveTarget:()=>$$('.th[data-a="open"]').find(sameTile),
+          valid:tile=>sameTile(tile) && !privacyGate && !S.sel && albumVisible,
+          run:async()=>{
+            const box = sheet('<h3>查看引用</h3><p class="lead" role="status">正在核對相冊…</p><button class="pill pri">關閉</button>');
+            box.el.querySelector('button').onclick = ()=>box.close();
+            const line = box.el.querySelector('.lead');
+            try { line.textContent = await imageRefs(p.id); }
+            catch { line.textContent = '無法確認這張照片的引用，請重新開啟選單。'; }
+          }
+        }
       ]);
     });
   });

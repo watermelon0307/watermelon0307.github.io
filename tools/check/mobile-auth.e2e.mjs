@@ -51,13 +51,17 @@ async function launchRoutes() {
   }
   console.log('✓ Native startup handles signed-out, saved and legacy sessions, blocked storage and invalid local records');
 }
-async function open(platform,external,{shell=false,account=false}={}) {
+async function open(platform,external,{shell=false,account=false,nameCard=false}={}) {
   const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,locale:'zh-TW',
     reducedMotion:'reduce',serviceWorkers:'block'});
   const p=await ctx.newPage();
   const trace={otp:[],verified:[],token:[],prefetch:[],redirect:null,link:null,allowLink:false};
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(11000);
+  if(nameCard)await p.addInitScript(()=>{
+    if(location.pathname==='/intro/index.html'&&!localStorage.getItem('yowen_supabase_auth_v1'))
+      localStorage.setItem('warmth.profile',JSON.stringify({name:'上一位使用者',preset:'butterfly'}));
+  });
   await p.addInitScript(({base,platform})=>{
     window.YOWEN_AUTH_CONFIG={supabaseUrl:base,supabasePublishableKey:'fixture-only',provider:'supabase',googleOAuthEnabled:true,appleOAuthEnabled:true};
     localStorage.setItem('warmth.intro.settings',JSON.stringify({v:2,intro:'short',quality:'low',reduce:true,theme:'abyss',sound:false}));
@@ -107,6 +111,7 @@ async function open(platform,external,{shell=false,account=false}={}) {
       if(token==='000000')return r.fulfill({status:403,headers:{'x-supabase-api-version':'2024-01-01'},
         json:{code:'otp_expired',error_code:'otp_expired',msg:'Token has expired or is invalid'}});
       if(trace.holdVerification)await trace.holdVerification;
+      if(nameCard)return r.fulfill({json:{...session,user:{...user,user_metadata:{},created_at:new Date().toISOString()}}});
       return r.fulfill({json:session});
     }
     if(u.pathname==='/auth/v1/user/identities/authorize'){
@@ -125,6 +130,10 @@ async function open(platform,external,{shell=false,account=false}={}) {
       return r.fulfill({json:session});
     }
     if(u.pathname==='/auth/v1/user'){
+      if(nameCard){
+        if(req.method()==='PUT')trace.updatedNick=req.postDataJSON().data.nick;
+        return r.fulfill({json:{...user,user_metadata:{nick:trace.updatedNick||''}}});
+      }
       const linked=account&&trace.token.some(([code,pkce])=>code==='google-link'&&pkce);
       return r.fulfill({json:linked?{...user,identities:[{provider:'google'}]}:user});
     }
@@ -291,7 +300,54 @@ async function directEntry(){
     console.log('✓ Cold start offers the normal, quiet and direct paths on 5 sizes. Direct entry still requires login.');
   }finally{await ctx.close()}
 }
+async function sharedDevice(){
+  for(const stale of [false,true]){
+    const {p,agree,ctx,trace}=await open('ios',{email:true},{nameCard:true});
+    try {
+      await p.locator('#emailInput').fill(user.email);
+      await agree();
+      await p.locator('#sendCode').tap();
+      await p.locator('#pane-code.on').waitFor();
+      await p.locator('#otpInput').fill('123456');
+      const name=p.locator('#app[data-state="login"] #nameInput');
+      await name.waitFor();
+      assert.equal(await name.inputValue(),'');
+      assert.equal(await p.locator('#presets [aria-checked=true]').getAttribute('data-id'),'moon');
+      await name.fill('新使用者');
+      await p.locator('#presets [data-id=lily]').tap();
+      if(stale){
+        const denied=await p.evaluate(async()=>{
+          try {await WARMTH_INTRO.provider.updateProfile({nick:'舊表單',ownerId:'other-user'})}
+          catch(e){return e.kind}
+          return '';
+        });
+        assert.equal(denied,'session');
+        // A sign-out in another tab can precede the storage event.
+        const blocked=await p.evaluate(()=>{
+          localStorage.removeItem('yowen_supabase_auth_v1');
+          const event=new Event('submit',{bubbles:true,cancelable:true});
+          document.querySelector('#loginCard').dispatchEvent(event);
+          return event.defaultPrevented && document.querySelector('#app').dataset.state==='login';
+        });
+        assert.ok(blocked);
+        await p.locator('#app[data-state="auth"] #emailInput').waitFor();
+        assert.equal(trace.updatedNick,undefined);
+        assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('warmth.profile')).name),'上一位使用者');
+      }else{
+        await p.locator('#toApi').tap();
+        await p.waitForURL(u=>u.origin===base&&['/','/index.html'].includes(u.pathname),{timeout:30000});
+        await p.waitForFunction(id=>window.YWIdn?.account===id&&window.WarmthOS?.homeReady,user.id,{timeout:45000});
+        const profile=await p.evaluate(()=>JSON.parse(localStorage.getItem('warmth.profile')));
+        assert.equal(profile.name,'新使用者');
+        assert.equal(profile.preset,'lily');
+        assert.equal(trace.updatedNick,profile.name);
+      }
+    } finally {await ctx.close()}
+  }
+  console.log('✓ 共用手機不預填上一位使用者的暱稱和頭像，登入過期不寫入');
+}
 async function run(){
+  await sharedDevice();
   await launchRoutes();
   await directEntry();
   const fallback=await open('ios',{email:true,google:true,apple:false});

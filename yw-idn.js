@@ -106,16 +106,33 @@
   var ST = readState();
   // 舊版留下的快取可能還有別的上鎖身分的完整資料：一載入就遮蔽、寫回去
   (function () { if (!ST || !Array.isArray(ST.list)) return; var b = JSON.stringify(ST.list); scrub(ST); if (JSON.stringify(ST.list) !== b) { try { rSet(SKEY, JSON.stringify(ST)); } catch (e) { /* 略過 */ } } })();
-  var SCOPE = '';
-  (function () {
-    if (!ST || !ST.active || !ST.origin) return;
-    var u = sessUser();
-    if (!u || ST.acct !== u) return;
-    var a = findIn(ST, ST.active);
-    if (!a || !LIVE[a.status] || !validId(ST.active)) return;
-    if (ST.active !== ST.origin) SCOPE = ST.active;
-  })();
+  function activeScope(st, uid) {
+    if (!uid || !st || st.acct !== uid || !st.origin || !validId(st.active) || st.active === st.origin) return '';
+    var a = findIn(st, st.active);
+    return a && LIVE[a.status] ? st.active : '';
+  }
+  var SCOPE = activeScope(ST, sessUser());
   var PFX = SCOPE ? 'idn:' + SCOPE + ':' : accountPrefix;
+
+  // The intro starts signed out. Bind only its two onboarding records after
+  // verification, leaving open DBs and the guest's storage namespace intact.
+  function loginStorage(id) {
+    var uid = validId(id);
+    if (!uid || uid !== sessUser() || leaving) return null;
+    var prefix = prefixOf(partitionOf(uid));
+    function scope() { return activeScope(readObject(prefix + 'yw.idn'), uid); }
+    var selected = scope(), slot = selected ? 'idn:' + selected + ':' : prefix;
+    function current() { return !leaving && uid === sessUser() && selected === scope(); }
+    function value(key, next) {
+      if ((key !== 'warmth.profile' && key !== 'warmth.session') || !current()) return null;
+      if (next === undefined) return readObject(slot + key);
+      invalidate();
+      if (next === null) rRem(slot + key);
+      else rSet(slot + key, JSON.stringify(next));
+      return next;
+    }
+    return { id: uid, current: current, value: value };
+  }
 
   function shared(k) { return SHARED.test(k) || ACCOUNT_SHARED.test(k); }
   function reserved(k) { return k===OWNER || k.indexOf('idn:')===0 || k.indexOf('acct:')===0; }
@@ -516,6 +533,7 @@
   W.YWIdn = {
     scope: SCOPE,
     isCurrent: isCurrent,
+    loginStorage: loginStorage,
     account: account,
     keys: function () { return vKeys(LS).slice(); },
     state: function () { return ST; },

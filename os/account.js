@@ -352,7 +352,7 @@
   }
 
   function sheetNick() {
-    var lp = localProfile();
+    var lp = localProfile(), ownerId = U.id;
     openSheet('<h2>名字</h2><p class="sub">名字跟著帳號：換手機、換電腦登入，餘溫也記得怎麼叫你。</p>' +
       '<label class="ac-field"><span>你的名字</span><input class="ac-in" id="nkin" maxlength="24" autocomplete="nickname" value="' + esc(U.nick || lp.name || '') + '"></label>' +
       '<p class="ac-err" id="nkerr" role="alert"></p><button type="button" class="ac-btn" id="nkgo"><i class="spin"></i><span>儲存</span></button>' + CANCEL);
@@ -361,11 +361,15 @@
       var v = String($('nkin').value || '').trim().slice(0, 24);
       if (!v) { $('nkerr').textContent = '名字不能是空的。'; return; }
       busy(go, true);
-      Promise.resolve(P.updateProfile({ nick: v })).then(function (u) {
+      Promise.resolve(P.updateProfile({ nick: v, ownerId: ownerId })).then(function (u) {
+        if (!U || U.id !== ownerId || (u && u.id !== ownerId)) return;
         if (u) U = u;
         try { var p = localProfile(); p.name = v; localStorage.setItem('warmth.profile', JSON.stringify(p)); } catch (e) { /* 略過 */ }
         closeSheet(); render(); toast('名字已儲存');
-      }, function (x) { busy(go, false); $('nkerr').textContent = msgOf(x); });
+      }, function (x) {
+        if (!go.isConnected || !U || U.id !== ownerId) return;
+        busy(go, false); $('nkerr').textContent = msgOf(x);
+      });
     });
   }
 

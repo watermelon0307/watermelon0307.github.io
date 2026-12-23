@@ -386,18 +386,25 @@
       return user ? profileFrom(user) : null;
     }
 
-    async function updateProfile({ nick }) {
+    async function updateProfile({ nick, ownerId = storedSession()?.user?.id }) {
       const value = clean(nick).slice(0, 24);
       const auth = (await client()).auth;
+      // The name card may remain open while another tab switches accounts.
+      // Re-check the session across both asynchronous operations.
+      function checkOwner(user) {
+        if (!ownerId || storedSession()?.user?.id !== ownerId || (user && user.id !== ownerId))
+          throw kindError("session", "帳號狀態已改變，請重新整理。");
+      }
+      checkOwner();
       // user_metadata 只合併這次給的鍵：只寫 nick；外殼的 yw-profile-sync.js 另存 warmth_profile，
       // 裡面有 name 時一起改成新名字（其他欄位原樣留著），兩邊才不會一個新一個舊
       const patch = { nick: value };
-      try {
-        const md = (await auth.getUser()).data?.user?.user_metadata ?? {};
-        const wp = md.warmth_profile;
-        if (wp && typeof wp === "object" && !Array.isArray(wp) && "name" in wp) patch.warmth_profile = { ...wp, name: value };
-      } catch { /* 讀不到就只改 nick */ }
+      const current = unwrap(await auth.getUser()).user;
+      checkOwner(current);
+      const wp = current?.user_metadata?.warmth_profile;
+      if (wp && typeof wp === "object" && !Array.isArray(wp) && "name" in wp) patch.warmth_profile = { ...wp, name: value };
       const data = unwrap(await auth.updateUser({ data: patch }));
+      checkOwner(data.user);
       return profileFrom(data.user);
     }
 

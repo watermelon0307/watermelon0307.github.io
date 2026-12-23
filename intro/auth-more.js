@@ -139,6 +139,7 @@
   } else if (guestButton) guestButton.hidden = true;
   // 登入完成：交給開場原本的流程（名字與頭像，或歡迎回來）
   function finish(r, btn) {
+    if (!I.bindLogin(r?.account?.id)) { I.restart(); return; }
     btn.classList.remove('busy'); btn.classList.add('done');
     var nick = r && r.profile && r.profile.nick;
     var z = { method: 'email', email: (r && r.account && r.account.login) || '', token: 'supabase', isNew: false, user: nick ? { name: nick } : null, at: Date.now() };
@@ -340,9 +341,19 @@
 
   // ---------- 名字存進帳號（換裝置也認得你）；頭像留在這台（開了雲端存檔會同步） ----------
   var card = $('loginCard');
-  if (card) card.addEventListener('submit', function () {
+  if (card) card.addEventListener('submit', function (event) {
+    var ownerId = I.owner();
+    if (!ownerId) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      I.restart();
+      return;
+    }
     var n = String(($('nameInput') || {}).value || '').trim();
-    if (n && I.provider) I.provider.updateProfile({ nick: n }).catch(function () { /* 下次在「帳號與安全」補上 */ });
+    if (n && I.provider) I.provider.updateProfile({ nick: n, ownerId: ownerId }).catch(function () { /* 下次在「帳號與安全」補上 */ });
+  }, true);
+  window.addEventListener('storage', function () {
+    if (app?.dataset.state === 'login' && !I.owner()) I.restart();
   });
 
   // ---------- 別的分頁登入了：這一頁跟著進去 ----------

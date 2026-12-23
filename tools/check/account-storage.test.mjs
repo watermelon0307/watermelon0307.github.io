@@ -238,6 +238,51 @@ assert.equal(visitor.open().localStorage.getItem('warmth.notes'),'匿名便箋')
 assert.deepEqual(await dbNames(visitor.open()),['anima']);
 visitor.auth(userA);
 assert.equal(visitor.open().localStorage.getItem('warmth.notes'),'帳號專用');
+// One login page can span a guest session and OTP verification. Only the
+// current account and identity may read or save the name card.
+{
+  const kiosk=makeStorage(), gate=kiosk.open();
+  const profile='warmth.profile', ticket='warmth.session';
+  gate.localStorage.setItem(profile,JSON.stringify({name:'本機訪客'}));
+  assert.equal(gate.YWIdn.loginStorage(userA),null);
+  kiosk.auth(userA,false,true);
+  assert.equal(gate.YWIdn.loginStorage(userB),null);
+  const first=gate.YWIdn.loginStorage(userA);
+  assert.equal(first.value(profile),null);
+  const picture={name:'小樹',preset:'leaf'};
+  first.value(profile,picture);
+  first.value(ticket,{user:{name:'小樹'}});
+  assert.equal(first.value('warmth.notes','不屬於開場的欄位'),null);
+  assert.equal(kiosk.open().localStorage.getItem(profile),JSON.stringify(picture));
+  assert.equal(kiosk.open().localStorage.getItem('warmth.notes'),null);
+  kiosk.auth(userB);
+  assert.equal(first.current(),false);
+  assert.equal(first.value(profile),null);
+  assert.equal(first.value(profile,{name:'已過期'}),null);
+  const second=gate.YWIdn.loginStorage(userB);
+  assert.equal(second.value(profile),null);
+  assert.equal(second.value(ticket),null);
+  second.value(profile,{name:'海風',preset:'moon'});
+  const other=identity(userB);
+  other.active=side;
+  kiosk.open().localStorage.setItem('yw.idn',JSON.stringify(other));
+  assert.equal(second.current(),false);
+  assert.equal(second.value(profile,null),null);
+  const sub=gate.YWIdn.loginStorage(userB);
+  assert.equal(sub.value(profile),null);
+  sub.value(profile,{name:'月光'});
+  assert.equal(JSON.parse(kiosk.open().localStorage.getItem(profile)).name,'月光');
+  kiosk.open().localStorage.setItem('yw.idn',JSON.stringify(identity(userB)));
+  assert.equal(sub.current(),false);
+  assert.equal(gate.YWIdn.loginStorage(userB).value(profile).name,'海風');
+  kiosk.auth('');
+  assert.equal(gate.YWIdn.loginStorage(userB),null);
+  assert.equal(JSON.parse(kiosk.open().localStorage.getItem(profile)).name,'本機訪客');
+  kiosk.auth(userA);
+  assert.equal(gate.YWIdn.loginStorage(userA).value(profile).name,'小樹');
+  assert.equal(gate.YWIdn.loginStorage(userA).value(ticket).user.name,'小樹');
+  console.log('✓ 同一登入頁的訪客、兩個帳號與副身分分別保留暱稱和頭像，過期頁面不能寫入');
+}
 const migration=makeStorage();
 migration.entries.set('warmth.cloud.sync',JSON.stringify({uid:userA}));
 migration.entries.set('warmth.notes','最初的存檔');
