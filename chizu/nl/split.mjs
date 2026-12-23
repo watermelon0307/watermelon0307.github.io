@@ -152,9 +152,9 @@ class Splitter {
     const kind = LABEL_KIND.find(([, re]) => re.test(raw)), head = !kind && HEADER.exec(alone ? `${raw.trim()}:` : raw.trimStart());
     if (kind) { from += kind[1].exec(raw)[0].length; if (!cur || this.gap) this.open(); this.cur.context.kind = kind[0]; if (from >= to) { this.context.kind = kind[0]; return; } p = { ...p, from, to }; }
     else if (head && (!cur || !this.hasCore(cur))) { from += raw.length - raw.trimStart().length + head[0].length; this.startSection(head[0]); if (from >= to) return; p = { ...p, from: Math.min(from, to), to }; }
-    const listed = !kind && !head && (!cur || !this.hasCore(cur) || this.gap?.line) && LISTED.exec(alone ? `${raw.trimEnd()}:` : raw);
+    const listed = !kind && !head && (!cur || !this.hasCore(cur) || this.gap?.line) && LISTED.exec(alone && !this.gap?.bullet ? `${raw.trimEnd()}:` : raw); // 條列裡的「2.買菜」是一件事，不是清單的標題
     if (listed) { this.startList(p, listed); return; }
-    const below = !kind && !head && !this.gap?.bullet && !this.form(cur) && this.bulletsBelow(parts, k + 1);
+    const below = !kind && !head && !this.gap?.bullet && !this.form(cur) && !at(BRING, raw, raw.length - raw.trimStart().length) && this.bulletsBelow(parts, k + 1); // 「要帶：」自己會接下面的清單
     if (below && this.isTopic(below, parts, from, to)) { this.context.topic = raw.trim(); this.context.kind = undefined; return; }
     if (below && !below.timed) { this.startChecklist(p); return; }
     if (this.inList === 'all' && this.gap) { if (this.core(from, to)) this.cur.bring.push({ from, to, list: true }); return; }

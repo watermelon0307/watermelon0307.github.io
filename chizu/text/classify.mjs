@@ -7,7 +7,7 @@
 import { fold } from './hans.mjs';
 import { wordClass } from './lexicon.mjs';
 import { termWeights, DOC_TYPE } from './keywords.mjs';
-import { evidenceOf, scoreName } from './tags.mjs';
+import { evidenceOf, scoreName, ENOUGH } from './tags.mjs';
 import { synonymsOfFolded } from './synonyms.mjs';
 
 const MAX_SAMPLES = 24; // 一個資料夾看最近幾篇就夠，再多只是變慢
