@@ -169,7 +169,7 @@ try {
   assert.equal(entryRef.kind,'worldEntry')
   assert.ok(entryRef.resourceId && entryRef.bookId && !entryRef.content && !entryRef.keys)
   await row.click({button:'right'})
-  assert.equal(await menu.getByText('已加入珍藏').getAttribute('aria-disabled'),'true')
+  assert.equal(await menu.getByRole('menuitem',{name:/已加入珍藏/}).getAttribute('aria-disabled'),'true')
   await menu.getByText('查看觸發紀錄').click()
   await studio.getByText('尚無可見的聊天觸發紀錄').waitFor()
   await page.keyboard.press('Escape')
