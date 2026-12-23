@@ -13284,7 +13284,7 @@ CREATE TABLE IF NOT EXISTS npc_state (
   npc_id TEXT PRIMARY KEY, affinity INTEGER NOT NULL DEFAULT 0, met INTEGER NOT NULL DEFAULT 0,
   flags TEXT NOT NULL DEFAULT '{}', last_seen_day INTEGER, updated_at INTEGER NOT NULL DEFAULT 0
 );
-`, QCA = [["turns","user_message_id","TEXT"], ["memories", "superseded_by", "TEXT"], ["memories", "title", "TEXT"], ["memories", "brief", "TEXT"], ["memories", "scope", "TEXT"], ["memories", "scope_to", "TEXT"], ["memories", "reviewed_at", "INTEGER"], ["memories", "image", "TEXT"], ["memories", "image_name", "TEXT"], ["posts", "images", "TEXT NOT NULL DEFAULT '[]'"], ["memories", "card", "TEXT"], ["rules", "source", "TEXT NOT NULL DEFAULT 'user'"], ["rules","ooc_room","TEXT"], ["rules","ooc_message","TEXT"], ["rules","ooc_tip","TEXT"], ["memories", "valence", "REAL"], ["memories", "arousal", "REAL"], ["memories", "why", "TEXT"], ["memories", "resolved_at", "INTEGER"], ["memories", "flash_at", "INTEGER"], ["usage", "cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"], ["usage", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"], ["posts", "category", "TEXT"], ["posts", "club_id", "TEXT"], ["posts", "repost_of", "TEXT"], ["posts", "saved", "INTEGER NOT NULL DEFAULT 0"], ["posts", "shares", "INTEGER NOT NULL DEFAULT 0"], ["posts", "art", "TEXT"], ["neon_ledger", "currency", "TEXT NOT NULL DEFAULT 'free'"], ["memories", "source_quote", "TEXT"], ["memories", "fix_kind", "TEXT"], ["memories", "fix_quote", "TEXT"], ["memories", "fixed_at", "INTEGER"], ["unresolved", "importance", "INTEGER"], ["unresolved", "arousal", "REAL"], ["unresolved", "source_message_id", "TEXT"], ["memories", "kwords", "TEXT"]];
+`, QCA = [["turns","user_message_id","TEXT"], ["memories", "superseded_by", "TEXT"], ["memories", "title", "TEXT"], ["memories", "brief", "TEXT"], ["memories", "scope", "TEXT"], ["memories", "scope_to", "TEXT"], ["memories", "reviewed_at", "INTEGER"], ["memories", "image", "TEXT"], ["memories", "image_name", "TEXT"], ["posts", "images", "TEXT NOT NULL DEFAULT '[]'"], ["memories", "card", "TEXT"], ["rules", "source", "TEXT NOT NULL DEFAULT 'user'"], ["rules","ooc_room","TEXT"], ["rules","ooc_message","TEXT"], ["rules","ooc_tip","TEXT"], ["memories", "valence", "REAL"], ["memories", "arousal", "REAL"], ["memories", "why", "TEXT"], ["memories", "resolved_at", "INTEGER"], ["memories", "flash_at", "INTEGER"], ["usage", "cache_read_tokens", "INTEGER NOT NULL DEFAULT 0"], ["usage", "cache_write_tokens", "INTEGER NOT NULL DEFAULT 0"], ["posts", "category", "TEXT"], ["posts", "club_id", "TEXT"], ["posts", "repost_of", "TEXT"], ["posts", "saved", "INTEGER NOT NULL DEFAULT 0"], ["posts", "shares", "INTEGER NOT NULL DEFAULT 0"], ["posts", "art", "TEXT"], ["neon_ledger", "currency", "TEXT NOT NULL DEFAULT 'free'"], ["memories", "source_quote", "TEXT"], ["memories", "fix_kind", "TEXT"], ["memories", "fix_quote", "TEXT"], ["memories", "fixed_at", "INTEGER"], ["unresolved", "importance", "INTEGER"], ["unresolved", "arousal", "REAL"], ["unresolved", "source_message_id", "TEXT"], ["memories", "kwords", "TEXT"], ["pay_drafts", "kind", "TEXT NOT NULL DEFAULT 'bill'"], ["pay_drafts", "note", "TEXT NOT NULL DEFAULT ''"], ["pay_drafts", "expires_at", "INTEGER"], ["pay_drafts", "done_at", "INTEGER"], ["pay_drafts", "src", "TEXT NOT NULL DEFAULT ''"]];
 class dCA {
   raw;
   // Keep the original in chat history and explicit searches. Do not turn it
@@ -36716,7 +36716,7 @@ function ywForgetRoleSettings(db,id) {
     "life:hidden:", "life:outings:v1:", "pstate:", "inner:chat-interest:", "firstmeet:",
     "mind:ep:", "mind:stale:", "mind:sources:", "mind:bond:", "mem:cool:",
     "taphone:retry:", "peek_anomaly_week:", "phone_clue:", "snoop:", "diarylock:",
-    "letters:log:", "letters:failed:", "letters:rolled:", "letters:together:",
+    "pay:forTa:", "letters:log:", "letters:failed:", "letters:rolled:", "letters:together:",
     "moments_done:", "visitLast:", "alive_notice_", "alive_regret_", "pet:adoptclock:",
     "room:", "home:", "redpacket_pending:", "date:", "gift_last:",
     "care_hist:", "later_day:", "intents_recent:", "jump_day:", "away_hist:", "away_card:", "recap_day:"
@@ -36746,6 +36746,7 @@ function CMA(e, A) {
     e.db.get("SELECT 1 FROM sqlite_master WHERE type='table' AND name='os_shares'") && e.db.run("DELETE FROM os_shares WHERE actor = ?", A);   // 分享給 TA 的項目
     ywForgetRoleSettings(e.db,A);
     globalThis.YWMemFile?.forgetCharacter(e,A);
+    globalThis.YWPayAsk && e.db.run("UPDATE pay_drafts SET status = 'expired' WHERE kind = 'request' AND status = 'ask' AND char_id = ?", A);   // 刪掉的角色不會留著等你付的單子
     e.db.setSetting(ywDreamRoleKey(A),Ze("dream_role_"));
     e.db.run("DELETE FROM quotes WHERE author = ?", A), e.db.run("DELETE FROM daily WHERE ref = ?", A), e.db.run("DELETE FROM ai_chats WHERE a = ? OR b = ?", A, A), e.db.run("DELETE FROM relations WHERE a = ? OR b = ?", A, A), e.db.run("UPDATE jobs SET status = 'cancelled' WHERE status = 'pending' AND character_id = ?", A), e.db.run("DELETE FROM characters WHERE id = ?", A), e.db.run("DELETE FROM pets WHERE owner = ?", A), IMA(e, A),
       // 刪角色連朋友圈一起清：TA 發的動態（底下的留言一起）、TA 在別人動態底下的留言
@@ -42887,7 +42888,7 @@ async function Ul(e, A) {
   // its revision after tools and character state have finished loading.
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f) + (c && r === "chat" && !A.crisis && !A.ywVisit ? ywRepeatNote(d, i.id) : "")).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c && !ywIso ? ywListenCtx(e, t) : ""), b = !contact && !A.burstTurn?.resume && !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name === "search_memory" ? !ywIso : ywT.name !== "remember" || !ywNoMemWhy(e, t.id)) : void 0, L = e.now(), activity = await Cc(e, i.id, A.live);
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c && !ywIso ? ywListenCtx(e, t) : ""), b = !contact && !A.burstTurn?.resume && !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name === "search_memory" ? !ywIso : ywT.name === "wallet_request_pay" ? !A.crisis : ywT.name !== "remember" || !ywNoMemWhy(e, t.id)) : void 0, L = e.now(), activity = await Cc(e, i.id, A.live);
   const nowBlock = A.crisis || !c || ywIso ? null : await zmA(e, i.id).catch(() => null);
   const recalled = await ywRecall;
   if (contact && !contact.current()) return [];
@@ -43444,6 +43445,18 @@ const ywMfDeps={
   safe(text){try{return ywPM()?.secrets(String(text)).hard===false;}catch{return false;}},
   chars:e=>e.db.all("SELECT id,name,avatar,data FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,created_at").map(r=>
     ({id:r.id,name:r.name,avatar:r.avatar||"",longTerm:st(r.data,{})?.memoryPrefs?.longTerm!==false})),
+  flush:e=>Promise.resolve().then(()=>e.db.raw.flush()).then(()=>true,()=>false)
+};
+// AI 付（yw-pay-ask.js：TA 請你付款、給 TA 的卡）要用到的主程式工具。沒載入那支檔案時一律當作沒有這個功能，聊天照舊。
+const ywPaDeps={
+  id:Ze, msg:Et, balance:mi, minor:e=>ywMinorOn(e), sys:(e,id,text)=>ypSys(e,id,text,{icon:"tf"}),
+  charge:(e,v,i)=>dr(e,-v,"pay_ask",{title:i.title,cat:i.cat,char:i.char,memo:i.memo,src:"manual"}),
+  edit(e,id,fn){const m=e.db.get("SELECT content, meta FROM messages WHERE id = ?",id);if(!m)return;const meta=st(m.meta,{});meta.action=fn(meta.action??{});pa(e,id,m.content,meta);},
+  char:(e,id)=>id?zA(e.db,id):null, chars:e=>En(e.db).slice(0,60), conv:(e,id)=>Xn(e.db,id), direct:(e,id)=>Rt(e,id),
+  cat:(c,title)=>c?ypCat(c):ypGuess("",title), sym:e=>ywPay.CUR[ypProfile(e).currency]??"¥",
+  // 小字一定留；要不要變成 TA 的記憶，看這個聊天室的設定
+  memory(e,conv,ch,text){try{!ywHushRoom(conv)&&!ywNoMemWhy(e,conv.id)&&$s(e,ch.id,{content:text,state:"",importance:2,kind:"event",source:"chat"});}catch{}},
+  reply(e,conv,ch,note){Ul(e,{conv,character:ch,directorNote:note}).catch(er=>console.error("[pay ask]",er));},
   flush:e=>Promise.resolve().then(()=>e.db.raw.flush()).then(()=>true,()=>false)
 };
 const ywMemoDrafts=new WeakMap();
@@ -44142,7 +44155,7 @@ function ywQText(n) {
   if (n.kind === "voice") return `[語音] ${m.transcript || c}`;
   if (n.kind === "call") return `[通話紀錄] ${c}`;
   if (n.kind === "action") {
-    const L = { redpacket: "紅包", transfer: "轉帳", photo: "照片", music: "分享音樂", location: "位置", order: "訂單", remind: "提醒", card: "卡片", bill: "記帳", docfile: "檔案" }[a.type];
+    const L = { redpacket: "紅包", transfer: "轉帳", photo: "照片", music: "分享音樂", location: "位置", order: "訂單", remind: "提醒", card: "卡片", bill: "記帳", payreq: "付款單", docfile: "檔案" }[a.type];
     return L ? `[${L}${a.amount ? ` ${a.amount} 元` : ""}] ${a.note || a.caption || c}`.trim() : `[動作] ${c}`;
   }
   return c;
@@ -44274,7 +44287,7 @@ function ywRefMerge(a, b) {
 }
 // 操作卡片：每一步工具動作做了什麼（名稱、參數、結果摘要），存進 meta.op 給聊天畫面折疊顯示。
 // 金鑰、電話、地址、信箱這類先遮掉，太長的截短；拉黑的原因、留言匣的紙條不劇透
-const ywOpNames = { web_search: "上網搜尋", get_weather: "查天氣", read_percept: "看近況", remember: "記下事情", search_memory: "翻事件簿", add_todo: "加待辦", list_todos: "看待辦清單", complete_todo: "勾掉待辦", set_my_avatar: "換頭像", decorate_home: "布置小家", leave_home_note: "留紙條", ai_life_set_next_wake: "安排下次問候" };
+const ywOpNames = { web_search: "上網搜尋", get_weather: "查天氣", read_percept: "看近況", wallet_request_pay: "請你付款", remember: "記下事情", search_memory: "翻事件簿", add_todo: "加待辦", list_todos: "看待辦清單", complete_todo: "勾掉待辦", set_my_avatar: "換頭像", decorate_home: "布置小家", leave_home_note: "留紙條", ai_life_set_next_wake: "安排下次問候" };
 const ywOpArgN = { query: "關鍵字", city: "城市", content: "內容", state: "狀態", importance: "重要程度", title: "標題", due: "時間", note: "備註", item: "物品", minutes: "幾分鐘後" };
 const ywOpHide = /pass|token|secret|auth|cookie|session|api_?key|^key$|credential|addr|consignee|receiver|recipient|phone|mobile|e?mail|card_?no|id_?(card|number)|密碼|密码|金鑰|密钥|地址|收件|收貨|收货|電話|电话|手機|手机|信箱|郵箱|邮箱|卡號|卡号|身分證|身份证/i;
 function ywOpText(s, max) {
@@ -44679,7 +44692,7 @@ function ypSweep(e) {
     const ch = zA(e.db, p.char_id);
     ch && ypSys(e, Rt(e, p.char_id).id, `${ch.name}的${p.kind === "redpacket" ? "紅包" : "轉帳"}超過 24 小時未領取，已退回`, { icon: p.kind === "redpacket" ? "rp" : "tf" });
   }
-  ypGSweep(e), ypFixedSweep(e);
+  ypGSweep(e), ypFixedSweep(e), globalThis.YWPayAsk?.sweep(e, ywPaDeps);
   const pf = e.db.getSetting("pay:profile", null);
   if (pf && pf.income && pf.income.kind === "salary" && Number(pf.income.amount) > 0) {
     const m = ypMonth(e), last = e.db.getSetting("pay:salary:last", m), day = Math.min(28, Math.max(1, Number(pf.income.day) || 1));
@@ -44858,6 +44871,7 @@ function ypView(e) {
     cards: e.db.all("SELECT * FROM pay_cards WHERE status NOT IN ('returned','revoked') ORDER BY created_at DESC").map((r) => ypCardRow(e, r)),
     drafts: e.db.all("SELECT * FROM pay_drafts WHERE status = 'pending' ORDER BY at DESC LIMIT 20").map((r) => ({ id: r.id, at: Number(r.at), amount: Number(r.amount), dir: r.dir, cat: r.cat, title: r.title, charId: r.char_id, charName: r.char_id ? names(r.char_id) : null })),
     packets: e.db.all("SELECT * FROM pay_packets WHERE status = 'pending' ORDER BY created_at DESC").map((p) => ({ id: p.id, charId: p.char_id, charName: names(p.char_id), kind: p.kind, amount: Number(p.amount), note: p.note, expiresAt: Number(p.expires_at) })),
+    ask: globalThis.YWPayAsk?.view(e, ywPaDeps) ?? null,
     chars, cats: [...ywPay.CATS, ...(e.db.getSetting("pay:cats", []) || [])], types: ywPay.TYPES, fixed: ypFixedList(e), billsDone: e.db.getSetting("pay:gen:month", "") === m
   };
 }
@@ -44966,7 +44980,8 @@ function ypTools(e, A, t) {
     } }
   ];
   const FREE = ["wallet_get_balance", "wallet_suggest_bill", "wallet_add_expense", "wallet_add_income", "wallet_get_transactions", "wallet_revoke_card", "wallet_claim_packet", "wallet_return_packet", "wallet_refund_order"];
-  return rich ? ALL : ALL.filter((x) => FREE.includes(x.name));
+  const ask = globalThis.YWPayAsk?.tool(e, ywPaDeps, conv, A) ?? [];   // 請你付款（yw-pay-ask.js）：只放付款單，扣款一定要你自己按
+  return [...rich ? ALL : ALL.filter((x) => FREE.includes(x.name)), ...ask];
 }
 
 function ywTouchCtx(v) {
@@ -48117,6 +48132,12 @@ async function JFA(e, A, t, i, n, s, a) {
     C && e.db.setSetting(Ef(t.id), { ...r, reply: C });
   }
   if (a.crisis || A.settings.chapterId) return [];
+  // 模型不支援工具時，用 [[付款 …]] 標記請你付款（yw-pay-ask.js）；只放付款單
+  try {
+    if (!ywRelOff(e, t, "dm")) globalThis.YWPayAsk?.fromText(e, ywPaDeps, A, t, i);
+  } catch (er) {
+    console.error("[pay ask]", er);
+  }
   const g = cFA(i);
   if (!g || !rp(e, t.id)) return [];
   const I = SnA(e, A, t, g, n, s);
@@ -49157,7 +49178,7 @@ function oGA(e, A = {}) {
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query, opt) => jFA(I, C) + RvA(I, C) + YvA(I, C) + (opt?.isolated ? "" : oyA(I, C)) + (() => {
     try {
       const sensing = opt?.isolated ? "" : globalThis.YWPercept?.note?.(C.id);
-      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
+      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
     } catch {
       return "";
     }
@@ -55010,6 +55031,7 @@ async function ywDreamSharing(A,c,op) {
 
 function zUA(e) {
   const ywAvatarPending=new Map(), saveDevice=ywDeviceEditor(e.ctx);
+  const ywPaRoute=c=>globalThis.YWPayAsk?globalThis.YWPayAsk.handle(e.ctx,c,ywPaDeps):c.json({error:"付款單的功能沒有載入，重新打開餘溫再試。沒有扣款"},503);
   const ywMfRoute=c=>globalThis.YWMemFile?globalThis.YWMemFile.handle(e.ctx,c,ywMfDeps):c.json({error:"記憶檔案沒有載入，重新打開餘溫再試"},503);
   const { ctx: A, tts: t } = e, i = new wU(), s = Xs.join(A.cfg.dataDir, "uploads"), a = A.cfg.appPassword ? Lo.createHash("sha256").update(`yuwen|${A.cfg.appPassword}`).digest("hex") : "", r = (c, E) => !zA(A.db, c) || ba(A, c, E) ? null : mQ(E, GZ(A, c).track), g = A.data.dressup.frames.map((c) => c.id), I = (c) => {
     if (!c) return false;
@@ -56650,12 +56672,14 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/pay/drafts/:id/:act", async (c) => {
     const d = A.db.get("SELECT * FROM pay_drafts WHERE id = ?", c.req.param("id")), ok = c.req.param("act") === "ok";
     if (!d || d.status !== "pending") return c.json({ error: "這張帳單已經處理過了" }, 400);
-    if (ok) {
-      if (d.dir === "out" && d.amount > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
-      dr(A, d.dir === "out" ? -d.amount : d.amount, "pay_bill", { title: d.title, cat: d.cat, src: "manual", char: d.char_id });
-    }
-    return A.db.run("UPDATE pay_drafts SET status = ? WHERE id = ?", ok ? "ok" : "no", d.id), ypDraftMsg(A, d, ok ? "ok" : "no"), c.json(ypView(A));
-  }), i.put("/api/pay/chars/:id", async (c) => {
+    if (ok && d.dir === "out" && d.amount > mi(A)) return c.json({ error: "錢包餘額不夠" }, 400);
+    // 改狀態和入帳寫在同一個交易裡：中途失敗就全部不動，重按也不會記兩次
+    A.db.tx(() => {
+      A.db.run("UPDATE pay_drafts SET status = ? WHERE id = ? AND status = 'pending'", ok ? "ok" : "no", d.id);
+      ok && dr(A, d.dir === "out" ? -d.amount : d.amount, "pay_bill", { title: d.title, cat: d.cat, src: "manual", char: d.char_id });
+    });
+    return ypDraftMsg(A, d, ok ? "ok" : "no"), c.json(ypView(A));
+  }), i.get("/api/pay/ask", (c) => ywPaRoute(c)), i.get("/api/pay/ask/*", (c) => ywPaRoute(c)), i.post("/api/pay/ask/*", (c) => ywPaRoute(c)), i.put("/api/pay/ask/*", (c) => ywPaRoute(c)), i.put("/api/pay/chars/:id", async (c) => {
     // 自訂角色的職業與月收入（例如幻想世界角色）
     const E = await c.req.json().catch(() => null) ?? {}, p = ypChar(A, c.req.param("id"));
     if (!p) return c.json({ error: "找不到角色" }, 404);

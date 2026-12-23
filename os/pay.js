@@ -1,5 +1,6 @@
 /* WARMTH PAY 餘溫錢包（os/Pay.html）：沉浸式虛擬生活錢包。所有資產都是模擬的，和虹幣完全分開（不能拿來買虹幣、語言包、付 AI 費用）。
  * 後端：GET /api/pay（總覽）、/api/pay/tx（記帳）、/api/pay/spend（消費，可以用角色給的副卡）、/api/pay/cards/:id/accept|return、
+ *       /api/pay/ask…（TA 請你付款、給 TA 的卡：yw-pay-ask.js，畫面在 pay-ask.js）、
  *       /api/pay/packets/claim、/api/pay/drafts/:id/ok|no、/api/pay/profile、/api/pay/chars/:id、/api/pay/market…（index.app.js 的 yp* 函式）。
  * 發紅包、轉帳給角色沿用聊天的路由：/api/characters/:id/redpacket、/api/life/wallet/transfer（TA 會照個性回應）。
  * 每個身分一個資料庫（yw-idn.js），切換身分時錢包、交易、卡片都一起換。 */
@@ -103,6 +104,9 @@
       var left = Math.max(1, Math.round((p.expiresAt - Date.now()) / 36e5));
       h += '<div class="py-alert"><span class="tx"><b>' + esc(p.charName) + '的' + (p.kind === 'redpacket' ? '紅包' : '轉帳') + ' ' + esc(money(p.amount)) + '</b><small>' + esc(p.note || (p.kind === 'redpacket' ? '恭喜發財，大吉大利' : '等你收款')) + '・' + left + ' 小時後退回</small></span><button type="button" class="py-btn red" data-a="claim" data-id="' + esc(p.id) + '">' + (p.kind === 'redpacket' ? '領取' : '收款') + '</button></div>';
     });
+    ((d.ask && d.ask.open) || []).forEach(function (x) {   // TA 請你付款：點開看清楚再決定
+      h += '<div class="py-alert bill"><span class="tx"><b>' + esc(x.title) + ' ' + esc(x.real ? '約 ¥ ' + num(x.amount) : money(x.amount)) + '</b><small>' + esc(x.charName) + ' 請你付' + (x.real ? '・真錢，要到' + esc(x.realName) : '') + '・' + esc(when(x.expiresAt)) + ' 過期</small></span><button type="button" class="py-btn" data-a="fta-open" data-id="' + esc(x.id) + '">看看</button></div>';
+    });
     d.drafts.forEach(function (x) {
       h += '<div class="py-alert bill"><span class="tx"><b>' + esc(x.title) + ' ' + esc(money(x.dir === 'in' ? x.amount : -x.amount, true)) + '</b><small>' + esc((x.charName ? x.charName + '幫你記的・' : '') + x.cat) + '・待確認</small></span><button type="button" class="py-btn ghost" data-a="draft" data-v="no" data-id="' + esc(x.id) + '">忽略</button><button type="button" class="py-btn" data-a="draft" data-v="ok" data-id="' + esc(x.id) + '">確認</button></div>';
     });
@@ -143,6 +147,7 @@
           : '<button type="button" data-a="cardact" data-v="return" data-id="' + esc(c.id) + '">解除授權</button><button type="button" class="pri" data-a="spend" data-id="' + esc(c.id) + '"' + (c.status === 'paused' ? ' disabled' : '') + '>' + (c.status === 'paused' ? 'TA 暫停了這張卡' : '用這張卡消費') + '</button>') + '</div></div>';
     });
     h += '<p class="py-note">角色可以看這張卡的消費紀錄、調整額度、暫停或撤銷；你也能隨時解除授權，不影響其他聊天功能。此卡僅限虛擬生活消費。</p>';
+    if (window.YWPayAskUI) h += YWPayAskUI.section(d.ask, { sym: sym(), all: S.ftaAll });   // 給 TA 的卡（pay-ask.js）
     return h;
   }
 
@@ -508,6 +513,9 @@
       if (v === 'return' && c && c.status !== 'offer' && !confirm('解除「' + c.name + '」的授權？解除後就不能再用這張卡了。')) return;
       apply(api('/api/pay/cards/' + encodeURIComponent(id) + '/' + v, {})).then(function () { toast(v === 'accept' ? '收進卡包了' : c && c.status === 'offer' ? '退還給 ' + c.charName + ' 了' : '已解除授權'); }).catch(fail);
     }
+    else if (a === 'fta') YWPayAskUI.settings(id, { sym: sym(), say: toast, done: load });
+    else if (a === 'fta-all') { S.ftaAll = true; render(); }
+    else if (a === 'fta-open') YWPayAskUI.open(id, { say: toast, done: load });
     else if (a === 'spend') spendSheet(id);
     else if (a === 'tx') txSheet(id);
     else if (a === 'setup' || a === 'profile' || a === 'income') profileSheet(!S.d.profile.setup);

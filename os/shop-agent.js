@@ -63,6 +63,8 @@
   function setPerm(id, on) { if (!id) return; D = load(); if (on) delete D.off[String(id)]; else D.off[String(id)] = 1; save(); }
   function setSurprise(id, on) { if (!id) return; D = load(); if (on) delete D.soff[String(id)]; else D.soff[String(id)] = 1; save(); }
   const askedToday = (id) => { D = load(); return +(D.asked.n[String(id)] || 0); };
+  // TA 請你付款（yw-pay-ask.js）和「驚喜」共用每天能提的次數
+  function countAsk(id) { if (!id) return; D = load(); D.asked.n[String(id)] = (+D.asked.n[String(id)] || 0) + 1; save(); }
   function addLog(x) { D = load(); D.log.push(Object.assign({ t: Date.now() }, x)); D.log = D.log.slice(-20); save(); }
 
   /* ---------- 商城（/api/life/mall：{ categories, items:[{id,name,category,price,desc}], balance }） ---------- */
@@ -511,7 +513,7 @@
 `;
 
   window.YWShopAgent = {
-    note, perm, setPerm, surprisePerm, setSurprise, askedToday, SURPRISE_MAX,
+    note, perm, setPerm, surprisePerm, setSurprise, askedToday, countAsk, SURPRISE_MAX,
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },
     parse: parseMarks, strip, match: (q) => match(q, MALL), handleMessage, simulate, refresh: () => Promise.all([loadMall(true), loadLimits(true)]),
   };
