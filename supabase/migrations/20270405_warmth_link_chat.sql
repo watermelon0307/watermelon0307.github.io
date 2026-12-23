@@ -1127,6 +1127,28 @@ begin
   return jsonb_build_object('more', coalesce(cardinality(ids), 0) > lim, 'rows', (select coalesce(jsonb_agg(public.warmth_link__lite(m, me, q) order by m.id desc), '[]'::jsonb) from public.warmth_link_messages m where m.id = any (ids[1:lim])));
 end $$;
 
+-- 聊天首頁的搜尋框：所有聊天室一起找說過的話，每個聊天室回最近的三則和總數。只看最近有說話的 50 個聊天室、每個最近 2000 則（more＝有聊天室更長，到裡面找）。
+-- 隱藏的聊天不出現；頻道各自一列，名字是「群名・頻道」；訊息串到聊天室裡找
+create or replace function public.warmth_link_find_all(p_query text) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me(); q text := btrim(regexp_replace(lower(coalesce(p_query, '')), '\s+', ' ', 'g')); w text[]; v_away jsonb;
+begin
+  if q = '' or length(q) > 80 then raise exception 'LINK_BAD: 請檢查搜尋條件'; end if;
+  perform public.warmth_link__hit(me, 'find_all', 40, interval '1 minute', '查得太快了，等一下再試');
+  w := (string_to_array(q, ' '))[1:5];
+  select coalesce((select h.value from public.warmth_link_prefs h where h.user_id = me and h.key = 'rooms.hidden'), '{}'::jsonb) into v_away;
+  return (select jsonb_build_object('more', coalesce(bool_or(y.seen >= 2000), false), 'rooms', coalesce(jsonb_agg(jsonb_build_object('id', y.id, 'title', public.warmth_link__place(y.id, me), 'n', y.n,
+      'rows', (select jsonb_agg(public.warmth_link__lite(m, me, q) order by m.id desc) from public.warmth_link_messages m where m.id = any (y.ids[1:3]))) order by y.ids[1] desc) filter (where y.n > 0), '[]'::jsonb))
+    from (select r.id, h.* from (select r.id, x.cleared_before_id from public.warmth_link_members x join public.warmth_link_rooms r on r.id = x.room_id
+           where x.user_id = me and r.kind <> 'thread' and r.last_id is not null and not (v_away ? r.id::text or v_away ? coalesce(r.parent::text, ''))
+             and not exists (select from public.warmth_link_friends f where r.kind = 'direct' and f.user_id = me and f.hidden and f.friend_id = case when r.a_id = me then r.b_id else r.a_id end)
+           order by r.last_id desc limit 50) r
+      cross join lateral (select count(*) seen, count(*) filter (where z.ok) n, array_agg(z.id order by z.id desc) filter (where z.ok) ids from (
+        select m.id, m.kind in ('text', 'bot', 'voice', 'card') and m.recalled_at is null and not exists (select from unnest(w) t where strpos(lower(m.body), t) = 0)
+            and not exists (select from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = m.sender_id) ok
+          from public.warmth_link_messages m where m.room_id = r.id and m.id > r.cleared_before_id order by m.id desc limit 2000) z) h) y);
+end $$;
+
 -- 哪幾天有說過話：[{ d:'2026-12-23', n, id: 那天第一則 }]。p_shift＝使用者的時區跟 UTC 差幾分鐘
 create or replace function public.warmth_link_chat_days(p_room uuid, p_since timestamptz, p_until timestamptz, p_shift integer default 480) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -1282,8 +1304,8 @@ begin
     'warmth_link_follow', 'warmth_link_threads', 'warmth_link__thread_unread', 'warmth_link__called', 'warmth_link__lite', 'warmth_link__sort',
     'warmth_link__place', 'warmth_link__favor', 'warmth_link_favorite', 'warmth_link_favorites', 'warmth_link_topic', 'warmth_link_bookmark',
     'warmth_link_bookmarks', 'warmth_link_remind', 'warmth_link_reminders', 'warmth_link_later', 'warmth_link_later_set', 'warmth_link_later_drop',
-    'warmth_link__chat_tick', 'warmth_link_mine', 'warmth_link_find', 'warmth_link_chat_days', 'warmth_link_forward', 'warmth_link_badge', 'warmth_link_news',
-    'warmth_link__chat_sweep', 'warmth_link__export_chat']) loop
+    'warmth_link__chat_tick', 'warmth_link_mine', 'warmth_link_find', 'warmth_link_find_all', 'warmth_link_chat_days', 'warmth_link_forward',
+    'warmth_link_badge', 'warmth_link_news', 'warmth_link__chat_sweep', 'warmth_link__export_chat']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

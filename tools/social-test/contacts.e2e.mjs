@@ -68,6 +68,10 @@ await until(async () => (await A.rpc('rooms')).rooms.find((r) => r.id === F.藍�
 await menu(f, '夏木', '隱藏'); await until(async () => (await line(f, '夏木').count()) === 0, '隱藏之後不在列表'); await until(async () => (await line(g, '夏木').count()) === 0, '另一台也隱藏', 20000);
 await say('夏木', '你在嗎'); await sleep(2500); assert.equal(await line(f, '夏木').count(), 0, '有新訊息也不跳出來');
 await f.locator('#wx-q').fill('夏木'); await until(async () => (await line(f, '夏木').count()) === 1, '搜名字找得到'); await f.locator('#wx-q').fill(''); await sleep(400);
+// 搜以前說過的話：伺服器找全部聊天室，按了開到那一則；隱藏的不出現
+await say('藍瀨', '禮拜六一起去海邊看日出嗎'); await say('藍瀨', '記得帶外套'); await say('夏木', '海邊的店關了'); await f.locator('#wx-q').fill('海邊'); const hit = f.locator('.wx-shit', { hasText: '海邊看日出' }); await hit.waitFor({ timeout: 8000 });
+assert.equal(await f.locator('.wx-shit', { hasText: '海邊的店關了' }).count(), 0, '隱藏的聊天搜不到內容'); await hit.click(); await until(() => A.frame('Link.html'), '開到那個聊天室'); const said = A.frame('Link.html'); await said.waitForSelector('text=禮拜六一起去海邊看日出嗎'); assert.match(await said.evaluate(() => location.hash), /room=[\w-]+&msg=\d+/);
+await A.p.evaluate(() => WarmthOS.back()); await sleep(900); await f.locator('#wx-q').fill(''); await sleep(400); await A.rpc('read', { p_room: F.藍瀨.room, p_upto: (await A.rpc('messages', { p_room: F.藍瀨.room })).messages.at(-1).id });
 // 群聊的隱藏
 const gk = `.wx-pane.on [data-k="friend:${gid}"]`; await f.locator(gk).click({ button: 'right' }); await f.locator('[role=menuitem]', { hasText: '隱藏' }).click(); await until(async () => (await f.locator(gk).count()) === 0, '群聊也能隱藏'); await until(async () => (await g.locator(gk).count()) === 0, '群聊的隱藏在另一台也一樣', 20000);
 await until(async () => (await A.rpc('rooms')).rooms.find((r) => r.id === gid).muted === true, '隱藏的群聊不通知');

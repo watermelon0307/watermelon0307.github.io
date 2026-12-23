@@ -1,6 +1,6 @@
 // 查找聊天記錄（一個聊天室）。關鍵字、種類、誰說的、哪一天；都在伺服器查，一次 30 則（warmth_link_find、warmth_link_chat_days）。
 // 還沒打字的時候是一個月的月曆：顏色越深那天聊越多，按下去回到那天的第一句。訊息串裡的也找得到。
-//   openSearch(stage, { room, people:[{id,name,avatar,me}], jump(row), old() })　old：伺服器還沒更新時改開舊的那一頁
+//   openSearch(stage, { room, q, people:[{id,name,avatar,me}], jump(row), old() })　q：一打開就找這個；old：伺服器還沒更新時改開舊的那一頁
 import { h, icon, css, live, empty, waiting, broken, finder, chips, iconBtn, time } from './kit.mjs';
 import { rpc } from './net.mjs';
 import { line, thumb, look, more, goTo, isVideo, wait } from './found.mjs';
@@ -8,11 +8,11 @@ import { line, thumb, look, more, goTo, isVideo, wait } from './found.mjs';
 const KINDS = [['all', '全部'], ['photo', '圖片影片'], ['file', '檔案'], ['link', '連結'], ['music', '音樂'], ['voice', '語音']];
 const NONE = { photo: '沒有圖片或影片', file: '沒有檔案', link: '沒有連結', music: '沒有音樂', voice: '沒有語音', all: '沒有找到' };
 
-export async function openSearch(stage, { room, people = [], jump, old } = {}) {
+export async function openSearch(stage, { room, q: ask = '', people = [], jump, old } = {}) {
   await css(import.meta.url, './found.css');
   return stage.push((v) => {
     v.title('查找聊天記錄'); const person = (id) => people.find((p) => p.id === id) || { id, name: '' };
-    let q = '', kind = 'all', who = null, rows = null, more_ = false, err = null, turn = 0, busy = false;
+    let q = ask.slice(0, 80), kind = 'all', who = null, rows = null, more_ = false, err = null, turn = 0, busy = false;
     const now = new Date(); let y = now.getFullYear(), m = now.getMonth(), days = new Map(), cal = {}, first = null;
     const plain = () => kind === 'all' && !q.trim() && !who;
     const find = async (next) => {
@@ -38,6 +38,6 @@ export async function openSearch(stage, { room, people = [], jump, old } = {}) {
       chips(KINDS, kind, (k) => { kind = k; bar(); find(); }, { line: true, label: '種類' })]); v.head.after(top); v.on(() => bar.stop());
     const chosen = () => { v.title('查找聊天記錄', { sub: who ? person(who).name : '' }); if (people.length > 1) v.right(iconBtn('user', '誰說的', pickWho, { on: !!who })); }; chosen();
     v.draw(() => [err ? broken(err, () => { err = null; cal = {}; if (plain()) month(); else find(); }) : plain() ? calendar() : !rows ? waiting('搜尋中…') : !rows.length ? empty({ icon: 'search', title: NONE[q.trim() ? 'all' : kind] }) : [h('div', { key: 'res' }, result()), more_ && more(() => find(true))]]);
-    month();
+    if (q) find(); month();
   });
 }

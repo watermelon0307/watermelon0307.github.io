@@ -40,13 +40,13 @@
   };
   function project(r) {
     const peer = r.peer, last = r.last;
-    const prefix = last?.kind === 'bot' ? 'AI · ' : last?.kind === 'system' ? '系統 · ' :
+    const sys = last?.kind === 'system', prefix = last?.kind === 'bot' ? 'AI · ' : sys ? '' :
       last?.kind === 'activity' ? '一起玩 · ' : last?.by ? last.by + '：' : '';
     return {
       remote: true, key: 'friend:' + r.id, id: r.id, pid: peer?.id || '', name: peer ? peer.remark || peer.nickname : r.name, alt: peer?.nickname || '',
       avatar: L.okImg(peer ? peer.avatar : r.avatar), isGroup: r.kind === 'group' || r.ai, mixed: r.ai, n: r.n || 0,
-      ts: Date.parse(r.at) || 0, pinned: r.pinned, muted: !!r.muted, unread: r.muted ? 0 : r.unread, quiet: !!r.muted && r.unread > 0, threads: [],
-      sig: last ? prefix + (last.kind === 'system' ? L.tidy(last.text) : last.text) : t('noMsg')
+      ts: Date.parse(r.at) || 0, pinned: r.pinned, muted: !!r.muted, unread: r.muted ? 0 : r.unread, quiet: !!r.muted && r.unread > 0, threads: [], sys,
+      sig: last ? prefix + (sys ? L.tidy(last.text) : last.text) : t('noMsg')
     };
   }
   /** x：wx.js 給的 { esc, svg, avatar, I, tab(), canon(), people()（AI 角色幾位） } */
@@ -211,6 +211,8 @@
       if (f==='friend') return list.filter(c=>c.remote && !c.isGroup && (!tag || palOf(c.pid)?.tags?.includes(tag)));
       return list;
     }
+    /** 搜尋框：好友和群聊裡說過的話（伺服器找，一個聊天室回三則）。伺服器還沒更新、離線就當沒有 */
+    const hits = q => !owner || !raw.length ? Promise.resolve(null) : L.rpc('find_all',{p_query:q.slice(0,80)}).then(r=>({more:r.more,rooms:r.rooms.filter(g=>!away[g.id]).map(g=>({...g,face:raw.find(c=>c.id===g.id)}))}),()=>null);
     // Fixed row boxes only for long lists. Short lists keep the chosen skin's own sizing.
     function rows(list,row) {
       virtual = null;
@@ -388,7 +390,7 @@
       else return false;
       return true;
     }
-    return {merge,label,marks,hush,face,controls,select,rows,draw,find,roomOf:id=>raw.find(c=>c.pid===id) || null,actions,room,hide,contacts,filters,index,act,t,S,
+    return {merge,label,marks,hush,face,controls,select,rows,draw,find,hits,roomOf:id=>raw.find(c=>c.pid===id) || null,actions,room,hide,contacts,filters,index,act,t,S,
       count:()=>rooms.concat(groups()).reduce((n,r)=>n+r.unread,0),
       asks:()=>asks.n+asks.talk,
       sig:()=>raw.length+'|'+rooms.map(draftOf).join('\n')+'|'+groups().map(g=>g.key+':'+g.ts+':'+g.unread+':'+(g.pinned?1:0)).join(','),

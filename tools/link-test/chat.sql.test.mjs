@@ -213,6 +213,10 @@ await withRoomDatabase('20270405_warmth_link_chat.sql', async ({ db, person, loa
   assert.deepEqual((await find(a, '海邊', 'all', null, soon(60e3))), []); let page = await a.call('find', ad, '海邊', 'all', null, null, null, null, 1); assert.equal(page.more, true); page = await a.call('find', ad, '海邊', 'all', null, null, null, page.rows[0].id, 5); assert.deepEqual([page.rows.length, page.more], [2, false])
   await fails(c.call('find', ad, '海邊'), 'LINK_FORBIDDEN'); await fails(a.call('find', ad, 'x'.repeat(81)), 'LINK_BAD')
   const at = await d.call('thread', url.id); await say(d, at.id, '串裡也提到海邊'); assert.deepEqual([(await find(a, '海邊'))[0].thread, (await find(a, '海邊'))[0].of], [at.id, url.id], '訊息串裡的也找得到')
+  // 聊天首頁的搜尋框：所有聊天室一起找
+  let every = await a.call('find_all', '海邊'); const hit = every.rooms.find((x) => x.id === ad); assert.deepEqual([hit.title, hit.n, hit.rows.length, every.more], ['小禾', 2, 2, false], '只找打出來的字；語音字幕和檔名到聊天室裡找'); assert.deepEqual(hit.rows.map((x) => [x.who, x.text]), [['小禾', '海邊的 Cafe 很好喝'], ['Haru', '禮拜六去海邊曬太陽']])
+  assert.deepEqual((await a.call('find_all', '海邊 cafe')).rooms.map((x) => [x.id, x.n]), [[ad, 1]]); assert.deepEqual((await c.call('find_all', '海邊')).rooms, [], '別人的聊天找不到'); await fails(a.call('find_all', '  '), 'LINK_BAD'); await fails(a.call('find_all', 'x'.repeat(81)), 'LINK_BAD')
+  await a.call('friend_set', d.id, { hidden: true }); assert.ok(!(await a.call('find_all', '海邊')).rooms.some((x) => x.id === ad), '隱藏的聊天不出現在全部搜尋'); await a.call('friend_set', d.id, { hidden: false })
   const days = await a.call('chat_days', ad, soon(-20 * 864e5), soon(864e5), 480); assert.ok(days.days.length >= 1 && days.days.at(-1).n > 3 && days.first); await fails(c.call('chat_days', ad, soon(-864e5), soon(0)), 'LINK_FORBIDDEN')
   ok('查找：中文子字串、多個詞、特殊符號、分類、發送者、日期、翻頁、訊息串')
 

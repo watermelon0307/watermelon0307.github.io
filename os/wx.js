@@ -208,8 +208,12 @@
           (res.hits[c.key] = res.hits[c.key] || {})[m.sid || 'L' + m.id] = { from: m.from, text: tx, ts: m.ts };
         });
       });
+      var seq = ++qSeq;
+      if (friends) {
+        res.asking = true;
+        friends.hits(qq).then(function (r) { if (seq !== qSeq) return; res.asking = false; res.pals = r; if (tab === 'inbox') paint(true); });
+      }
       if (W.live) {
-        var seq = ++qSeq;
         Promise.all(list.map(function (c) {
           return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/search?q=' + encodeURIComponent(qq)).then(function (rows) { return { c: c, rows: Array.isArray(rows) ? rows : [] }; }, function () { return { c: c, rows: [] }; });
         })).then(function (all) {
@@ -221,6 +225,12 @@
       }
       return res;
     }
+    function hitBox(face, name, n, rows, more) {
+      return '<div class="wx-sgrp wx-glass"><div class="wx-sgh">' + face + '<b data-no-hans>' + esc(name) + '</b><small>' + n + ' 則</small></div>' + rows + (more ? '<button type="button" class="wx-smore" data-wx="' + more + '">查看全部 ' + n + ' 則</button>' : '') + '</div>';
+    }
+    function hitRow(act, who, text, ts, query) {
+      return '<button type="button" class="wx-shit" data-wx="' + act + '"><span class="who" data-no-hans>' + esc(who) + '</span><span class="tx">' + hl(snippet(text, query), query) + '</span><small>' + esc(ago(ts)) + '</small></button>';
+    }
     function resultsHtml(also) {
       var r = qRes, h = '<div class="wx-sres">', list = convs(true);
       if (r.people.length) h += '<div class="wx-sh">角色<em>' + r.people.length + '</em></div><div class="wx-cur wx-glass"><div class="wx-rows">' + r.people.map(function (p) {
@@ -230,18 +240,19 @@
       var arrs = {}, total = 0;
       keys.forEach(function (k) { arrs[k] = Object.keys(r.hits[k]).map(function (id) { return r.hits[k][id]; }).sort(function (a, b) { return b.ts - a.ts; }); total += arrs[k].length; });
       keys.sort(function (a, b) { return arrs[b][0].ts - arrs[a][0].ts; });
-      if (keys.length) {
-        h += '<div class="wx-sh">聊天記錄<em>' + total + '</em></div>';
-        keys.forEach(function (k) {
-          var c = list.find(function (x) { return x.key === k; }), arr = arrs[k], show = qMore[k] ? arr : arr.slice(0, 3);
-          h += '<div class="wx-sgrp wx-glass"><div class="wx-sgh">' + convFace(c) + '<b>' + esc(c.name) + '</b><small>' + arr.length + ' 則相關</small></div>' +
-            show.map(function (x) { return '<button type="button" class="wx-shit" data-wx="q-open" data-k="' + esc(k) + '" data-t="' + esc(x.text.slice(0, 24)) + '"><span class="who">' + (x.from === 'me' ? '我' : esc(c.name)) + '</span><span class="tx">' + hl(snippet(x.text, r.q), r.q) + '</span><small>' + esc(ago(x.ts)) + '</small></button>'; }).join('') +
-            (arr.length > 3 && !qMore[k] ? '<button type="button" class="wx-smore" data-wx="q-more" data-k="' + esc(k) + '">查看全部 ' + arr.length + ' 則</button>' : '') + '</div>';
-        });
-      }
+      var groups = keys.map(function (k) {
+        var c = list.find(function (x) { return x.key === k; }), arr = arrs[k], show = qMore[k] ? arr : arr.slice(0, 3);
+        return { ts: arr[0].ts, h: hitBox(convFace(c), c.name, arr.length, show.map(function (x) { return hitRow('q-open" data-k="' + esc(k) + '" data-t="' + esc(x.text.slice(0, 24)), x.from === 'me' ? '我' : c.name, x.text, x.ts, r.q); }).join(''), arr.length > 3 && !qMore[k] ? 'q-more" data-k="' + esc(k) : '') };
+      }).concat((r.pals ? r.pals.rooms : []).map(function (g) {   // 真人好友和群聊：伺服器找的，按了直接跳到那一則
+        var f = g.face || { name: g.title, isGroup: true }; total += g.n;
+        return { ts: Date.parse(g.rows[0].at), h: hitBox(friends.face(f), f.name, g.n, g.rows.map(function (x) { return hitRow('q-msg" data-p="Link#room=' + g.id + '&amp;msg=' + x.id, x.mine ? '我' : x.who, x.text, Date.parse(x.at), r.q); }).join(''), g.n > 3 ? 'q-msg" data-p="Social#search=' + g.id + '/' + esc(encodeURIComponent(r.q)) : '') };
+      }));
+      if (groups.length) h += '<div class="wx-sh">聊天記錄<em>' + total + '</em></div>' + groups.sort(function (a, b) { return b.ts - a.ts; }).map(function (g) { return g.h; }).join('');
+      keys = groups; r = Object.assign({}, r, { busy: r.busy || r.asking });
       if (!r.people.length && !keys.length && also) return r.busy ? h + '<p class="wx-snote">搜尋中…</p></div>' : '';
       if (!r.people.length && !keys.length) h += '<div class="wx-cur wx-glass"><div class="wx-empty">' + (r.busy ? '搜尋中…' : '找不到「' + esc(r.q) + '」') + '</div></div>';
       else if (r.busy) h += '<p class="wx-snote">正在找更早的聊天記錄…</p>';
+      else if (r.pals && r.pals.more) h += '<p class="wx-snote">更早的訊息，到那個聊天室裡找</p>';
       return h + '</div>';
     }
     // 從搜尋結果打開聊天：捲到那則訊息、閃一下（太早的訊息聊天室沒有載入，就停在最新）
@@ -326,8 +337,8 @@
     function inboxHtml() {
       if (qRes) {
         const lq = qRes.q.toLowerCase(), has = v => String(v || '').toLowerCase().includes(lq);
-        // 隱藏的聊天只有名字對得上才出現；其他的連最後一則也找
-        const shown = new Set(inboxConvs().map(c=>c.key)), found = (friends ? friends.merge([], true) : []).filter(c=>has(c.name) || has(c.alt) || (shown.has(c.key) && has(c.sig)));
+        // 名字對得上的（隱藏的聊天也算）。說過的話由伺服器找（friends.hits）；離線、伺服器還沒更新時，至少看最後一則
+        const shown = new Set(inboxConvs().map(c=>c.key)), last = c=>(!c.remote || (qRes.pals === null && !c.sys)) && shown.has(c.key) && has(c.sig), found = (friends ? friends.merge([], true) : []).filter(c=>has(c.name) || has(c.alt) || last(c));
         return (found.length ? '<div class="wx-sres"><div class="wx-sh">' + word('sFriends') + '<em>' + found.length + '</em></div><div class="wx-cur wx-glass"><div class="wx-rows">'+found.map(rowHtml).join('')+'</div></div></div>' : '') + resultsHtml(found.length);
       }
       if (canon()) return CS.inbox();
@@ -887,6 +898,7 @@
       if (a === 'open') inst.openChat(b.getAttribute('data-k'));
       else if (a === 'q-open') { inst.openChat(b.getAttribute('data-k')); jumpTo(b.getAttribute('data-t')); }
       else if (a === 'q-more') { qMore[b.getAttribute('data-k')] = true; paint(true); }
+      else if (a === 'q-msg') { var qp = b.getAttribute('data-p').split('#'); W.openNested(qp[0], '#' + qp[1]); }
       else if (a === 'q-clear') { var qi = panes.inbox.querySelector('#wx-q'); if (qi) { qi.value = ''; qi.dispatchEvent(new Event('input')); qi.focus(); } }
       else if (a === 'c-clear') { bookQ(''); var ci = panes.contacts.querySelector('#wx-cq'); if (ci) ci.focus(); }
       else if (a === 'wt-tab') { wtab = b.getAttribute('data-f'); paint(true); }
