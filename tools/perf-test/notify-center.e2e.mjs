@@ -243,6 +243,7 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
       return {pillRight:fr.left+p.right, islLeft:i.left, pillBottom:fr.top+p.bottom, islTop:i.top};
     });
     assert.ok(gap.pillRight<=gap.islLeft || gap.pillBottom<=gap.islTop,'膠囊不被靈動島蓋住：'+JSON.stringify(gap));
+    assert.equal(await f.evaluate(()=>{const p=document.getElementById('ync');return p.classList.contains('left')&&!p.hidden&&getComputedStyle(p).display!=='none';}),true,'靈動島展開後膠囊還在左邊');
     await shot(page,'phone-island');
     await touchDrag(env,isl,[isl[0],isl[1]+120],6);
     await waitOpen(page,'n');
