@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23-v1707-same-guest";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23-v1711-group-calls";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -33,7 +33,7 @@ const ALBUM_BUNDLE = [
 ];
 const WORLD_BUNDLE = ["os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css"];
 const SETTINGS_BUNDLE = [
-  "os/Settings.dc.html", "os/preferences.js", "os/todo-core.js", "os/todo-editor.css", "os/agenda-availability.mjs", "os/agenda-browser.mjs", "os/agenda-ics.mjs", "os/agenda-import.mjs", "os/agenda-import-panel.mjs", "os/agenda-sheet.mjs", "os/agenda-export.mjs", "os/settings-hub.js", "os/tasks.js", "os/fluid.js", "os/daybook.js", "os/daybook.css", "os/duo-cfg.js",
+  "os/Settings.dc.html", "os/preferences.js", "os/todo-core.js", "os/todo-editor.css", "os/agenda-availability.mjs", "os/agenda-holds.mjs", "os/agenda-browser.mjs", "os/agenda-ics.mjs", "os/agenda-import.mjs", "os/agenda-import-panel.mjs", "os/agenda-sheet.mjs", "os/agenda-export.mjs", "os/settings-hub.js", "os/tasks.js", "os/fluid.js", "os/daybook.js", "os/daybook.css", "os/duo-cfg.js",
   "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
   "os/skin/Settings.css", "os/sing-settings.js"
 ];
@@ -636,7 +636,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23-v1707-same-guest";
+const STARTUP_VERSION = "2026-12-23-v1711-group-calls";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
