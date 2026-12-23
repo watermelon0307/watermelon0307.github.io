@@ -29,6 +29,9 @@ try {
 
   /* ---- 介面工作室：挑、預覽、按住看原本、套用 ---- */
   const s = await r.nav('Studio.dc.html#parts', 1500); await s.waitForSelector('#sd-parts [data-set="candy"]'); await s.waitForSelector('#sdmini .yv-page');
+  // 開關的圓鈕照每顆開關自己的高度算（App 裡有 20～32 高的），不能比軌道還大
+  const knob = await s.evaluate(() => [...document.querySelectorAll('#sd-parts [data-set]:not([data-set="warmth"]) [data-ywp~="sw"]')].map((e) => [parseFloat(getComputedStyle(e).backgroundSize), e.offsetHeight]));
+  assert(knob.length >= 7, '看得到各組的開關'); for (const [k, h] of knob) assert(k > h * 0.25 && k < h, `開關圓鈕 ${k}／軌道 ${h}`);
   const wall = await s.evaluate(() => [localStorage.getItem('warmth.wall'), localStorage.getItem('warmth.tokens'), localStorage.getItem('warmth.os.skin')]);
   await s.evaluate(() => document.querySelector('#sd-parts [data-set="candy"]').click()); await sleep(300);
   assert.equal(await s.evaluate((k) => localStorage.getItem(k), KEY), null, '還沒按套用就不換'); assert.equal(await s.evaluate(() => document.getElementById('sdmini').dataset.ywpBtn), 'candy', '大預覽先換');

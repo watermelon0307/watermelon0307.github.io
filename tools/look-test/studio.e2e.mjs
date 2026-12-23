@@ -31,7 +31,11 @@ try {
     await s.evaluate((p) => WOS.instance().go(p), p); await sleep(p === 'cstyle' ? 2500 : 500);
     const bad = await s.evaluate(() => { const out = [], P = document.getElementById('sdpanel'); if (P.scrollWidth > P.clientWidth + 1) out.push('橫向捲 ' + P.scrollWidth); if (/\{\{|undefined|NaN/.test(P.textContent)) out.push('樣板'); for (const b of document.querySelectorAll('#sdsheet button, #sdsheet a[href], .st-bar button')) { if (!b.offsetWidth || b.closest('.pvf, #sdsheet > button')) continue; const a = getComputedStyle(b, '::after'), g = a.position === 'absolute' && a.content !== 'none' ? Math.max(0, -parseFloat(a.top) || 0) : 0, h = b.offsetHeight + g * 2; if (h < 40 && b !== document.querySelector('#sdsheet > button')) out.push((b.textContent.trim() || b.getAttribute('aria-label')) + ' ' + b.offsetWidth + 'x' + h); } return out; });
     assert.deepEqual(bad, [], p);
+    // 子頁的選中膠囊要蓋在選中的字後面（四格換三格時跑掉過）
+    if (['cstyle', 'frame', 'wall', 'desk'].includes(p)) { await sleep(700); const off = await s.evaluate(() => { const c = document.querySelector('#sdsub > .wk-cap'), b = document.querySelector('#sdsub [aria-selected="true"]'); if (!c) return 0; const x = c.getBoundingClientRect(), y = b.getBoundingClientRect(); return Math.max(Math.abs(x.left - y.left), Math.abs(x.top - y.top)); }); assert(off < 3, p + '：膠囊偏了 ' + off); }
   }
+  // 圖示、鍵盤是嵌進來的頁：明暗標記要和工作室一致，不然瀏覽器會墊一塊黑底
+  await s.evaluate(() => WOS.instance().go('icon')); await sleep(1500); assert.deepEqual(await s.evaluate(() => [...document.querySelectorAll('#sdtools iframe')].filter((f) => getComputedStyle(f).colorScheme !== getComputedStyle(document.documentElement).colorScheme).map((f) => f.id)), []);
   ok('十四頁都沒有橫向捲動，按鈕高度都有 40');
 
   /* ---- 聊天主題：同一個設定、點了就換、工作室自己不變裝 ---- */
