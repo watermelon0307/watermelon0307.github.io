@@ -580,7 +580,7 @@ end $$;
 drop trigger if exists warmth_club_left on public.warmth_link_members;
 create trigger warmth_club_left after delete on public.warmth_link_members for each row execute function public.warmth_link__club_left();
 -- 解除好友、封鎖也會離開那個私聊：一樣先排小程式、再鎖聊天室，最後才叫醒兩個人。
--- 順序反過來的話，對方只要一直傳訊息或寫小程式，就能讓我的「封鎖」一直失敗。註銷（整批刪好友）走別的順序，不管
+-- 順序反過來的話，對方只要一直傳訊息或寫小程式，就能讓我的「封鎖」一直失敗。註銷會先分批清掉私聊和好友（20270506），走別的順序，不管
 create or replace function public.warmth_link__club_part() returns trigger
 language plpgsql volatile security definer set search_path = '' as $$
 declare r uuid;

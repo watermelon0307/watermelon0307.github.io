@@ -46,7 +46,7 @@ export function milestones() {
   const out = [], next = [];
   for (const p of people()) { if (!/^\d{4}-\d{2}-\d{2}$/.test(p.since)) continue; const n = daysSince(p.since); if (['done', 'out'].includes(p.state)) continue; for (const k of DAYS) { const m = { id: 'd' + p.id + k, k: p.state === 'in' ? 'round' : 'post', t: [...cpName(p)].slice(0, 9).join(''), b: k === 365 ? '一周年' : k + ' 天', d: addDay(p.since, k - (k === 365 ? 0 : 1)), g: 'heart', c: mix(colorOf(p), '#141C28', .34) }; if (n + (k === 365 ? 0 : 1) >= k) out.push(m); else { next.push([k - n - (k === 365 ? 0 : 1), m, '天']); break; } } }
   const many = (l, name, unit, g, k) => { const s = l.map((x) => x || '').sort(), n = s.length; for (const q of MANY) { const m = { id: name + q, k, t: name, b: '第 ' + q + ' ' + unit, d: s[q - 1] || '', g }; if (n >= q) out.push(m); else { next.push([q - n, m, unit]); break; } } };
-  many(goods().filter((g) => !['want', 'drop'].includes(g.state)).flatMap((g) => Array(Math.min(99, g.num)).fill(g.since || time.dayKey(g.born))), '周邊收藏', '件', 'gift', 'block');
+  many(goods().filter((g) => !['want', 'drop'].includes(g.state) && !g.ret).flatMap((g) => Array(Math.min(99, g.num)).fill(g.since || time.dayKey(g.born))), '周邊收藏', '件', 'gift', 'block');
   many(den.items(null).filter((i) => ['done', 'again'].includes(i.state) && ['anime', 'manga', 'novel', 'movie', 'game', 'series'].includes(den.list(i.list)?.kind)).map((i) => String(i.last || i.since || time.dayKey(i.born)).slice(0, 10)), '看完作品', '部', 'book', 'round');
   many(pieces('ticket').map((p) => p.d.d || time.dayKey(p.born)), '電子票根', '張', 'ticket', 'post');
   return { out: out.sort((a, b) => ((a.d || '') < (b.d || '') ? 1 : -1)), next: next.sort((a, b) => a[0] - b[0]) };

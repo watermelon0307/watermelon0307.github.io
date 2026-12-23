@@ -4,9 +4,9 @@
 // 資料在 kind='oshi' 的坑單（store.mjs），怎麼讀在 made.mjs。角色圖一律是本人放的；沒有圖就用名字排字牌。
 import { h, svg, icon, iconBtn, btn, row, list, section, empty, waiting, broken, name, nameOf, avatar, css } from '../social/kit.mjs';
 import { go } from '../social/go.mjs';
-import { inner, den, home, people, person, asPerson, cpName, plate, colorOf, fanName, photo, scribble, seed, inkOn, mix, goods, pieces, asPiece, ship, shoot, ghost, nothing, toss } from './made.mjs';
+import { inner, den, home, people, person, asPerson, cpName, plate, colorOf, fanName, photo, scribble, seed, inkOn, mix, goods, kept, pieces, asPiece, ship, shoot, ghost, nothing, toss } from './made.mjs';
 import { daysOf, upcoming, daysSince, leftSay, sayDay } from './oshi-days.mjs';
-import { tally, show } from './money.mjs';
+import { tally, total, mainOf } from './money.mjs';
 await css(import.meta.url, './oshi.css');
 const more = () => import('./oshi-more.mjs'), edit = () => import('./oshi-edit.mjs'), altar = () => import('./oshi-altar.mjs');
 
@@ -56,13 +56,13 @@ const bare = () => ghost(['M20 14h80', 'M44 24L60 14l16 10M40 24h40v56H40z', 'M8
 export function openOshi(stage, { user, id } = {}) {
   if (user) return theirs(stage, typeof user === 'string' ? { id: user } : user);
   return stage.push((v) => {
-    let ready = false, err = null; v.title('推角圖鑑', { big: true });
+    let ready = false, err = null; v.isRoom = 'oshi'; v.title('推角圖鑑', { big: true });
     v.right(iconBtn('share', '分享', () => share(stage)), iconBtn('plus', '新增推角', () => edit().then((m) => m.openEdit(stage))));
     const load = () => home('oshi').then(() => { ready = true; err = null; if (v.alive) { v.redraw(); if (id) { const p = person(id); id = null; if (p) openOne(stage, { id: p.id }); } } }, (e) => { err = e; if (v.alive) v.redraw(); });
     v.draw(() => {
       if (!ready) return err ? broken(err, load) : waiting();
       const all = people(), W = wide(v) - 40; if (!all.length) return nothing({ art: bare(), title: '掛上第一位推角', action: { label: '新增本命', onclick: () => edit().then((m) => m.openEdit(stage, { state: 'in' })) } });
-      const next = upcoming(all)[0], ls = den.list(all[0].list), pics = all.reduce((n, p) => n + p.pics.length, 0), g = goods().filter((x) => !['want', 'drop'].includes(x.state)), al = pieces('altar').length, tags = (ls?.note || '').split('・').filter(Boolean), first = all.map((p) => p.since.slice(0, 4)).filter(Boolean).sort()[0];
+      const next = upcoming(all)[0], ls = den.list(all[0].list), pics = all.reduce((n, p) => n + p.pics.length, 0), g = goods().filter(kept), al = pieces('altar').length, tags = (ls?.note || '').split('・').filter(Boolean), first = all.map((p) => p.since.slice(0, 4)).filter(Boolean).sort()[0];
       return [
         next && next.left <= 30 ? h('button.os-next', { key: 'next', class: next.left === 0 && 'now', onclick: () => more().then((m) => m.openDays(stage)) }, h('i', { style: { '--c': colorOf(next.p) } }), h('span', h('b', { 'data-no-hans': '' }, cpName(next.p)), ' ' + next.t), h('em', leftSay(next.left))) : null,
         h('div.os-room', { key: 'room' }, wall(all, W, (p) => openOne(stage, { id: p.id }))),
@@ -90,13 +90,13 @@ const poster = (all) => shoot(h('div.os-poster', h('h2', '推角圖鑑'), wall(a
 function theirs(stage, user) {
   return stage.push((v) => {
     let data = null, err = null, tags = []; const nm = user.id && (user.remark || user.nickname || user.nick) ? h('span', name(nameOf(user)), ' 的推角') : '推角圖鑑'; v.title(nm, { big: true });
-    const load = async () => { try { if (user.items) data = user.items; else { const l = (await den.of(user.id)).filter((x) => x.kind === 'oshi'); data = []; for (const x of l) { const r = await den.open({ id: x.id }); if (r) { data.push(...r.items); if (r.list.note) tags.push(...r.list.note.split('・')); } } } data = data.map(asPerson); err = null; } catch (e) { err = e; } if (v.alive) v.redraw(); };
+    const load = async () => { try { let l = user.items, note = [user.note]; if (!l) { l = []; note = []; for (const x of (await den.of(user.id)).filter((x) => x.kind === 'oshi')) { const r = await den.open({ id: x.id }); if (r) { l.push(...r.items); note.push(r.list.note); } } } data = l.map(asPerson); tags = [...new Set(note.flatMap((t) => String(t || '').split('・')).map((t) => t.trim()).filter(Boolean))]; err = null; } catch (e) { err = e; } if (v.alive) v.redraw(); };
     v.draw(() => { if (!data) return err ? broken(err, load) : waiting(); if (!data.length) return empty({ icon: 'heart', title: '沒有給你看的推角' }); return [h('div.os-room', { key: 'room' }, wall([...data].sort((a, b) => (b.state === 'in') - (a.state === 'in')), wide(v) - 40, (p) => openOne(stage, { p }))), tags.length ? section('同好標籤', h('div.os-tags', tags.map((t) => h('span.os-tag', t)))) : null]; });
     load();
   });
 }
 /** 坑單那邊（分享碼、聊天卡片）打開的推角坑單也用這一面牆 */
-export const openShared = (stage, { list: l, items }) => theirs(stage, { id: l.owner?.id, nickname: l.owner?.nick || l.owner?.nickname, items });
+export const openShared = (stage, { list: l, items }) => theirs(stage, { id: l.owner?.id, nickname: l.owner?.nick || l.owner?.nickname, items, note: l.note });
 
 // ---------- 一位 ----------
 export function openOne(stage, { id, p: given }) {
@@ -107,13 +107,13 @@ export function openOne(stage, { id, p: given }) {
     const menu = (p) => [p.state !== 'in' && { icon: 'crown', label: '設為本命', run: () => setState(p, 'in') }, { icon: 'image', label: '存成圖片', run: () => ship(stage, { name: cpName(p), make: () => shoot(h('div.os-poster', face(p)), { bg: true }) }) }, { icon: p.hide ? 'eye' : 'eye-off', label: p.hide ? '讓好友看到' : '不公開這一位', run: () => den.put({ id, hide: !p.hide }) }, '-', { icon: 'trash', label: '刪除', bad: true, run: async () => { await toss(stage, id, '已從牆上取下'); v.close(); } }];
     v.draw(() => {
       const p = cur(); if (!p) return empty({ title: '這一位已經取下了' });
-      const ds = daysOf(p).sort((a, b) => a.left - b.left), g = mine ? goods().filter((x) => x.who && (x.who === p.name || x.who === p.id)) : [], sum = tally(g), al = mine && pieces('altar').find((a) => a.d.o === id), hist = p.hist;
+      const ds = daysOf(p).sort((a, b) => a.left - b.left), own = mine ? goods().filter((x) => x.who && (x.who === p.name || x.who === p.id)) : [], num = own.filter(kept).reduce((n, x) => n + x.num, 0), gl = own.length && den.list(own[0].list), al = mine && pieces('altar').find((a) => a.d.o === id), hist = p.hist;
       return [face(p),
         p.why && h('p.os-why', { key: 'why', 'data-no-hans': '' }, p.why),
         p.k === 'group' && p.mem.length ? section('成員', { key: 'mem' }, h('div.os-mem', p.mem.map((m, i) => h('span', { key: i, class: m.top && 'top' }, h('i', { style: { '--c': m.c || colorOf(p) } }, m.i ? photo(m.i) : plate({ name: m.n, color: m.c || colorOf(p), mem: [], k: 'solo' }, { flat: true })), h('b', { 'data-no-hans': '' }, m.n), m.top ? h('small', '單推') : null)))) : null,
         ds.length || mine ? section('紀念日', { key: 'days', more: mine && { label: '新增', onclick: () => more().then((m) => m.addDay(stage, p)) } }, ds.length ? h('div.os-days', ds.map((d) => h('button', { key: d.id, disabled: !mine, onclick: () => more().then((m) => m.dayMenu(stage, d)) }, h('span', d.t, h('small', sayDay(d.date) + (d.years > 0 ? '・滿 ' + d.years + ' 年' : ''))), h('em', d.left === 0 ? h('b', '今天') : d.left > 0 ? [h('b', String(d.left)), ' 天'] : '已過')))) : h('button.os-add', { onclick: () => edit().then((m) => m.openEdit(stage, { id })) }, icon('cake', 18), '填上生日')) : null,
         p.pics.length || mine ? section('相冊', { key: 'pics', more: mine && { label: '放圖', onclick: () => more().then((m) => m.addPics(stage, id)) } }, p.pics.length ? h('div.os-strip', p.pics.map((x, i) => h('button', { key: x.i, 'aria-label': x.n || '圖片', onclick: () => more().then((m) => m.seePic(stage, { p, i, mine })) }, photo(x.i)))) : h('button.os-add', { onclick: () => more().then((m) => m.addPics(stage, id)) }, icon('image-plus', 18), '放第一張圖')) : null,
-        mine ? list(row({ key: 'al', icon: 'flame', title: '祭壇', value: al ? '已布置' : '未布置', onclick: () => altar().then((m) => m.openAltar(stage, al ? { id: al.id } : { oshi: id })) }), row({ key: 'g', icon: 'shopping-bag', title: '周邊', value: g.length ? g.reduce((n, x) => n + x.num, 0) + ' 件' + (sum[0] ? '・' + show(sum[0].all, sum[0].cur) : '') : '還沒有', onclick: () => go(stage, 'goods', { who: p.name }) }),
+        mine ? list(row({ key: 'al', icon: 'flame', title: '祭壇', value: al ? '已布置' : '未布置', onclick: () => altar().then((m) => m.openAltar(stage, al ? { id: al.id } : { oshi: id })) }), row({ key: 'g', icon: 'shopping-bag', title: '周邊', value: [num && num + ' 件', gl && total(tally(own), mainOf(gl['x.bud'], goods()), gl['x.rate'])].filter(Boolean).join('・') || '還沒有', onclick: () => go(stage, 'goods', { who: id }) }),
           row({ key: 'b', icon: 'book', title: '紀念冊', value: pieces('album').some((a) => a.d.o === id) ? '已建立' : '未建立', onclick: () => import('./vault-album.mjs').then((m) => m.openAlbumOf(stage, { oshi: id })) })) : null,
         hist.length ? section('走過的日子', { key: 'hist' }, h('ol.os-hist', hist.map((x, i) => h('li', { key: i }, h('time', x.d.slice(0, 7).replace('-', '.')), h('span', fanName(x.s), x.t && h('small', x.t)))))) : null];
     });

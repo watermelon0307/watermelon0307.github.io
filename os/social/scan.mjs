@@ -1,6 +1,7 @@
 // 掃一掃：相機對準二維碼，或從相簿選一張。
 //   openScan(stage)          全螢幕取景
 //   readCode(text)           把掃到的字分成：好友、邀請、自我介紹卡、群邀請、其他
+//   openCode(stage, 分好的)  打開那個人、那張名片、那個群；不是這三種回 false
 //   decodeImage(file)        從圖片讀二維碼；沒有回 null
 // 瀏覽器有 BarcodeDetector 就用它，沒有就用 vendor/jsqr（用到才載入）。畫面只在這台裝置上辨識，不上傳、不存檔。
 // 一定要成立的事：離開、被蓋住、掃到就關鏡頭；不是自己網站的網址只顯示文字，不打開。
@@ -25,6 +26,13 @@ export function readCode(text) {
     if (group && /^[\w-]{6,40}$/.test(group)) return { kind: 'group', code: group };
   }
   return { kind: 'text', text: s, link: !!u && /^https?:$/.test(u.protocol) };
+}
+export function openCode(stage, r) {
+  if (r.kind === 'person') openPerson(stage, { by: r.by, key: r.key });
+  else if (r.kind === 'card') go(stage, 'card', { code: r.code });
+  else if (r.kind === 'group') go(stage, 'joingroup', { code: r.code });
+  else return false;
+  return true;
 }
 
 // ---------- 辨識 ----------
@@ -96,10 +104,7 @@ export function openScan(stage) {
     /** 掃到的內容要去哪裡 */
     const use = (text) => {
       const r = readCode(text);
-      if (r.kind === 'person') openPerson(stage, { by: r.by, key: r.key });
-      else if (r.kind === 'card') go(stage, 'card', { code: r.code });
-      else if (r.kind === 'group') go(stage, 'joingroup', { code: r.code });
-      else { const s = stage.sheet({ title: '掃描結果', body: [h('p.sn-text', { 'data-no-hans': '' }, r.text), r.link && h('p.so-note', '外部網址不會自動打開，請確認來源')], foot: btn('複製', async () => { stage.toast((await copy(r.text)) ? '已複製' : '複製不了，請長按選取'); s.close(); }, { icon: 'copy', block: true }), onClose: () => { if (state !== 'live') start(); } }); }
+      if (!openCode(stage, r)) { const s = stage.sheet({ title: '掃描結果', body: [h('p.sn-text', { 'data-no-hans': '' }, r.text), r.link && h('p.so-note', '外部網址不會自動打開，請確認來源')], foot: btn('複製', async () => { stage.toast((await copy(r.text)) ? '已複製' : '複製不了，請長按選取'); s.close(); }, { icon: 'copy', block: true }), onClose: () => { if (state !== 'live') start(); } }); }
     };
     const album = stage.run(async () => {
       const { pick } = await import('./media.mjs'), [f] = await pick({ accept: 'image/*' }); if (!f) return;

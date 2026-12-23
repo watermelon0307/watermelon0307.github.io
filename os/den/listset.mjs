@@ -5,7 +5,7 @@ import { minor } from '../social/net.mjs';
 import { pickFriends, shareCard } from '../social/share.mjs';
 import { pickPhotos } from '../social/media.mjs';
 import { den } from './store.mjs';
-import { kindOf, FIELD_TYPES } from './kinds.mjs';
+import { kindOf, FIELD_TYPES, UNITS, unitOf } from './kinds.mjs';
 import { thing, toneOf, TONES } from './covers.mjs';
 import { seeName } from './list.mjs';
 await css(import.meta.url, './den.css');
@@ -24,6 +24,7 @@ export function openListSet(stage, { id }) {
           row({ title: '封面', value: l.cover?.img ? '自己的圖' : TONES[toneOf(l)][1], onclick: () => openCover(stage, { id }) })),
         section('', rowsBox(row({ title: '自訂欄位', value: l.fields.length ? l.fields.length + ' 個' : '未設定', onclick: () => openFields(stage, { id }) }),
           row({ title: '評分方式', value: RATE.find((r) => r[0] === l.rate)?.[1], onclick: async () => { const r = await stage.choose({ title: '評分方式', value: l.rate, items: RATE.map(([k, t]) => ({ id: k, title: t })) }); if (r) set({ rate: r }); } }),
+          row({ title: '進度', value: unitOf(l) || '不記錄', onclick: async () => { let r = await stage.choose({ title: '進度單位', value: unitOf(l) || '-', items: [...new Set([...UNITS, ...(unitOf(l) ? [unitOf(l)] : [])])].map((u) => ({ id: u, title: u })).concat({ id: '+', title: '自己寫' }, { id: '-', title: '不記錄' }) }); if (r === '+') r = (await stage.ask({ title: '進度單位', max: 4, placeholder: '例如公里', allowEmpty: false }))?.trim(); if (r) set({ view: { ...den.list(id).view, unit: r } }); } }),
           row({ title: '誰看得到', value: seeName(l), onclick: () => openSee(stage, { id }) }))),
         l.hidden ? h('p.so-note.dn-warn', l.hidden === 'report' ? '這份坑單被多人檢舉，目前只有你看得到。' : '名稱或說明有不能公開的字，目前只有你看得到。') : null,
         section('', rowsBox(row({ title: '匯入', onclick: () => import('./io.mjs').then((m) => m.openImport(stage, { list: id })) }), row({ title: '匯出', value: 'JSON・CSV', onclick: () => import('./io.mjs').then((m) => m.exportList(stage, den.list(id))) }))),

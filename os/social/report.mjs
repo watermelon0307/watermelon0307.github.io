@@ -6,7 +6,7 @@
 import { h, icon, btn, avatar, row, list, section, switchRow, area, field, waiting, broken, empty, name, time } from './kit.mjs';
 import { css } from './dom.mjs';
 import { rpc, cache } from './net.mjs';
-import { part } from './person.mjs';
+import { part, hush } from './person.mjs';
 await css(import.meta.url, './friend.css');
 
 const WHY = ['騷擾', '詐騙', '不當內容', '兒少安全', '侵權', '其他'], WHAT = { account: '帳號', message: '訊息', moment: '動態', profile: '名片', card: '名片', list: '坑單', group: '群聊', comment: '留言', forge: '小程式', home: '主頁', work: '作品', guest: '主頁留言', gift: '禮物' };
@@ -38,7 +38,7 @@ export function openReport(stage, { user, kind = 'account', ref, name: label, se
         if (e.code !== 'MISSING' || !chat || !user) throw e;   // 後端還沒更新：檢舉帳號與訊息走舊的，不能因此送不出去
         await rpc('report', { p_user: user, p_reason: why === '侵權' ? '其他' : why, p_id: mid || mids[0] || null }); if (block) await rpc('block', { p_user: user });
       });
-      if (block && part(user, '檢舉已送出，對方已加入黑名單')) return;   // 從聊天室進來的：那個聊天室已經沒有了
+      if (block) hush(user); if (block && part(user, '檢舉已送出，對方已加入黑名單')) return;   // 從聊天室進來的：那個聊天室已經沒有了
       done = true; v.foot(btn('完成', () => v.close(block ? 'blocked' : 'sent'), { kind: 'main' })); v.redraw(); v.body.scrollTop = 0;
     });
     const foot = () => v.foot(btn('送出檢舉', put, { kind: 'main', disabled: !why }));

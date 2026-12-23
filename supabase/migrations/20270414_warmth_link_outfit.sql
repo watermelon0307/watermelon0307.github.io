@@ -672,6 +672,16 @@ begin
 end $$;
 drop trigger if exists warmth_link_wear_room_gone on public.warmth_link_rooms;
 create trigger warmth_link_wear_room_gone before delete on public.warmth_link_rooms for each row execute function public.warmth_link__wear_room_gone();
+-- 借別人的照片當背景的人註銷：放開那幾張，不然主人刪掉邀請之後，照片還一直算在他的用量裡。要在個人資料刪掉之前算，記號裡用到他的帳號
+create or replace function public.warmth_link__wear_leave() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from public.warmth_link_media_uses where ref in (select public.warmth_link__lent(old.id, x.k) from (select 'wear:' || old.id k union all select 'wearset:' || s.id from public.warmth_link_wear_sets s where s.user_id = old.id
+    union all select 'roombg:' || r.room_id || ':' || left(old.id::text, 30) from public.warmth_link_wear_rooms r where r.user_id = old.id) x);
+  return old;
+end $$;
+drop trigger if exists warmth_link_wear_leave on public.warmth_link_profiles;
+create trigger warmth_link_wear_leave before delete on public.warmth_link_profiles for each row execute function public.warmth_link__wear_leave();
 
 /* ---------- 主題工坊 ---------- */
 -- 為什麼不放市場（Market）：市場的種類寫在前端、Edge、SQL 三份白名單裡，一種只收一樣東西，也不認得好友、封鎖和未成年保護；
@@ -837,9 +847,9 @@ begin
     'warmth_link_wear_set', 'warmth_link_wear_set_drop', 'warmth_link_wear_auto', 'warmth_link__pack_has', 'warmth_link__pack_json',
     'warmth_link_stickers', 'warmth_link__my_pack', 'warmth_link_sticker_pack_save', 'warmth_link_sticker_pack_drop', 'warmth_link_stickers_put',
     'warmth_link_stickers_set', 'warmth_link__pack_see', 'warmth_link_sticker_pack', 'warmth_link__card_sticker', 'warmth_link__card_stickers',
-    'warmth_link__reported_stickers', 'warmth_link__hush_stickers', 'warmth_link__wear_room_gone', 'warmth_link__theme_open', 'warmth_link__theme_ok',
-    'warmth_link__theme_json', 'warmth_link_themes', 'warmth_link_theme', 'warmth_link_theme_save', 'warmth_link_theme_drop', 'warmth_link_theme_mark',
-    'warmth_link__card_theme', 'warmth_link__reported_theme', 'warmth_link__hush_theme', 'warmth_link__export_outfit']) loop
+    'warmth_link__reported_stickers', 'warmth_link__hush_stickers', 'warmth_link__wear_room_gone', 'warmth_link__wear_leave', 'warmth_link__theme_open',
+    'warmth_link__theme_ok', 'warmth_link__theme_json', 'warmth_link_themes', 'warmth_link_theme', 'warmth_link_theme_save', 'warmth_link_theme_drop',
+    'warmth_link_theme_mark', 'warmth_link__card_theme', 'warmth_link__reported_theme', 'warmth_link__hush_theme', 'warmth_link__export_outfit']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

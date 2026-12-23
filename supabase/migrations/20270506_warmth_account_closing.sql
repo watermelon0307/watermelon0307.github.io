@@ -58,9 +58,10 @@ language plpgsql security definer set search_path = '' as $$
 declare c public.warmth_account_closings; n integer; v_pid uuid := (select id from public.warmth_link_profiles where user_id = p_user);
 begin
   if public.warmth_account__owed(p_user) then return jsonb_build_object('ok', false, 'reason', 'creator_balance'); end if;
+  -- 提出、撤回、開始刪除都先鎖自己，再動 closings：一邊撤回一邊又提出的，才不會算漏次數，也不會互相等
+  if v_pid is not null then perform pg_advisory_xact_lock(hashtextextended(v_pid::text, 1)); end if;
   -- 提出和撤回都會通知每一位好友：一天最多提出三次，不能拿來洗聊天
   if v_pid is not null and not exists (select from public.warmth_account_closings where user_id = p_user) then
-    perform pg_advisory_xact_lock(hashtextextended(v_pid::text, 1));
     if (select count(*) from public.warmth_link_rate where user_id = v_pid and what = 'closing' and at > now() - interval '1 day') >= 3 then return jsonb_build_object('ok', false, 'reason', 'often'); end if;
     insert into public.warmth_link_rate(user_id, what) values (v_pid, 'closing');
   end if;
@@ -75,6 +76,7 @@ create or replace function public.warmth_account_keep(p_user uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare c public.warmth_account_closings;
 begin
+  perform pg_advisory_xact_lock(hashtextextended(id::text, 1)) from public.warmth_link_profiles where user_id = p_user;
   select * into c from public.warmth_account_closings where user_id = p_user for update;
   if c.user_id is null then return jsonb_build_object('ok', true, 'already', true); end if;
   if c.started_at is not null then return jsonb_build_object('ok', false, 'reason', 'started'); end if;
@@ -82,6 +84,16 @@ begin
   perform public.warmth_account__tell(p_user, null);
   return jsonb_build_object('ok', true);
 end $$;
+
+-- 先提出註銷、之後才打開好友功能的人：一開始就不公開
+create or replace function public.warmth_account__late() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select from public.warmth_account_closings where user_id = new.user_id) then perform public.warmth_link__quiet_set(new.id, 'closing', true); end if;
+  return null;
+end $$;
+drop trigger if exists warmth_account_late on public.warmth_link_profiles;
+create trigger warmth_account_late after insert on public.warmth_link_profiles for each row execute function public.warmth_account__late();
 
 -- 給本人與 llm 查：沒有在註銷就是 null
 create or replace function public.warmth_account_closing(p_user uuid) returns jsonb
@@ -133,6 +145,7 @@ create or replace function public.warmth_account_begin(p_user uuid, p_marks text
 language plpgsql security definer set search_path = '' as $$
 declare c public.warmth_account_closings;
 begin
+  perform pg_advisory_xact_lock(hashtextextended(id::text, 1)) from public.warmth_link_profiles where user_id = p_user;
   select * into c from public.warmth_account_closings where user_id = p_user for update;
   if c.user_id is null or c.due_at > now() then return jsonb_build_object('ok', false, 'reason', 'not_due'); end if;
   if public.warmth_account__owed(p_user) then update public.warmth_account_closings set stuck = 'creator_balance' where user_id = p_user; return jsonb_build_object('ok', false, 'reason', 'creator_balance'); end if;
@@ -195,7 +208,12 @@ begin
     execute format('drop policy if exists "warmth second step" on public.%I', t);
     execute format('create policy "warmth second step" on public.%I as restrictive for select to authenticated using ((select public.warmth_second_ok()))', t);
   end loop;
-  -- 自己放上去的作品與貼文：看還是大家都能看，改和刪要第二步
+  -- 角色庫、劇本庫、論壇：看還是大家都能看；用這個帳號放上去、檢舉別人、改和刪，都要第二步
+  foreach t in array array['warmth_char_library', 'warmth_script_library', 'warmth_forum_posts', 'warmth_forum_comments', 'warmth_char_library_reports', 'warmth_script_library_reports', 'warmth_forum_reports'] loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('drop policy if exists "warmth second step add" on public.%I', t);
+    execute format('create policy "warmth second step add" on public.%I as restrictive for insert to authenticated with check ((select public.warmth_second_ok()))', t);
+  end loop;
   foreach t in array array['warmth_char_library', 'warmth_script_library', 'warmth_forum_posts', 'warmth_forum_comments'] loop
     if to_regclass('public.' || t) is null then continue; end if;
     execute format('drop policy if exists "warmth second step edit" on public.%I', t);
@@ -253,7 +271,7 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_account__days', 'warmth_account__owed', 'warmth_account__tell', 'warmth_account_close', 'warmth_account_keep', 'warmth_account_closing',
+    'warmth_account__days', 'warmth_account__owed', 'warmth_account__tell', 'warmth_account_close', 'warmth_account_keep', 'warmth_account__late', 'warmth_account_closing',
     'warmth_account_state', 'warmth_account_due', 'warmth_account__clear', 'warmth_account_begin', 'warmth_gone_hit', 'warmth_account_sweep',
     'warmth_second_ok', 'warmth_account_export']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);

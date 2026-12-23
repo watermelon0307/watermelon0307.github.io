@@ -48,8 +48,8 @@ test('長得像節點、不能變成字的物件，不會讓整頁畫不出來',
 });
 test('沒做記號的也執行不了：事件只收函式，連結不能是程式', () => {
   const el = h('b', evil()); assert.deepEqual([el.attrs, el.on], [{}, {}]);
-  for (const v of ['javascript:x()', 'java\nscript:x()', ' JAVASCRIPT:x()', '\u0001javascript:x()', 'vbscript:x']) { assert.equal(h('a', { href: v }).attrs.href, undefined, v); assert.equal(h('form', { action: v }).attrs.action, undefined, v); }
-  for (const v of ['https://a.invalid/x?y=javascript:1', '#x', 'mailto:a@a.invalid', 'blob:x', '../a/b.html']) assert.equal(h('a', { href: v }).attrs.href, v);
+  for (const v of ['javascript:x()', 'java\nscript:x()', ' JAVASCRIPT:x()', '\u0001javascript:x()', 'vbscript:x', 'data:text/html,<script>x()</script>', 'DATA:application/xhtml+xml,x', 'data:,x']) { assert.equal(h('a', { href: v }).attrs.href, undefined, v); assert.equal(h('form', { action: v }).attrs.action, undefined, v); }
+  for (const v of ['https://a.invalid/x?y=javascript:1', '#x', 'mailto:a@a.invalid', 'blob:x', '../a/b.html', 'data:image/png;base64,AA', 'data:audio/wav;base64,AA']) assert.equal(h('a', { href: v }).attrs.href, v);
 });
 test('樣式不會去連站外：顏色填成網址，看的人不會被記下位址', () => {
   for (const v of ['url(https://a.invalid/x.gif)', 'url( "https://a.invalid" )', "URL('//a.invalid/x')", 'url("/\t/a.invalid/x")', 'u\\72l(https://a.invalid)', 'image-set("https://a.invalid" 1x)', '-webkit-image-set(url(x) 1x)', 'cross-fade(url(a), url(b))', 'linear-gradient(red, blue), url(http://a.invalid)', 'url(data:text/html,x)']) {

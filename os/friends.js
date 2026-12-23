@@ -21,7 +21,7 @@
     groups: ['群聊','群聊','グループ','그룹 채팅','Group chats'], tags: ['好友標籤','好友标签','タグ','친구 태그','Tags'],
     stars: ['星標朋友','星标朋友','お気に入り','즐겨찾는 친구','Starred'], mine: ['我的 AI 角色','我的 AI 角色','マイ AI キャラ','내 AI 캐릭터','My AI characters'],
     buddies: ['遊戲搭子','游戏搭子','ゲーム仲間','게임 친구','Game buddies'], people: ['真人好友','真人好友','友だち','친구','Friends'],
-    noPal: ['還沒有好友','还没有好友','まだ友だちがいません','아직 친구가 없어요','No friends yet'], add: ['加好友','加好友','友だちを追加','친구 추가','Add friend'],
+    noPal: ['還沒有好友','还没有好友','まだ友だちがいません','아직 친구가 없어요','No friends yet'], add: ['新增好友','新增好友','友だちを追加','친구 추가','Add friend'],
     hidden: ['隱藏的聊天','隐藏的聊天','非表示のトーク','숨긴 대화','Hidden chats'], tagSec: ['標籤','标签','タグ','태그','Tags'],
     miss: ['沒有符合的結果','没有符合的结果','見つかりません','결과 없음','No results'], noHit: ['沒有符合的好友','没有符合的好友','該当する友だちはいません','해당하는 친구 없음','No matching friends'], clear: ['清除條件','清除条件','条件をクリア','조건 지우기','Clear filters'],
     played: ['一起玩過','一起玩过','一緒に遊んだ','함께 플레이','Played together'], inGroups: ['共同群聊','共同群聊','共通グループ','공통 그룹','Shared groups'], todos: ['共同待辦','共同待办','共同タスク','공동 할 일','Shared to-dos'], online: ['在線','在线','オンライン','온라인','Online'],
@@ -82,6 +82,13 @@
       }).catch(e=>{ if (run === generation && !book && NONE.includes(e?.code)) { blank = true; paint(false); } }).finally(()=>{ if (run === generation) loading = null; });
     }
     function soon(ms) { clearTimeout(later); later = setTimeout(load,ms); }
+    /** 第一次打開通訊錄或「我的」的人：這時才建立名片，不然看到的是沒有人搜得到的帳號編號，也沒有虹信號可以給人 */
+    let greeted = -1;
+    function greet() {
+      if (!blank || greeted === generation || !['contacts','me'].includes(x.tab())) return;
+      greeted = generation;
+      L.ready(true).then(g=>{ if (g.state === 'ok') { blank = false; watch?.now(); return load(); } }).catch(()=>{});
+    }
     const keep = () => { if (book && !book.old) store.set('contacts',book); };
     const gone = r => !!away[r.id] || !!palOf(r.pid)?.hidden;
     /** 隱藏的不進列表；數字也不算 */
@@ -334,6 +341,7 @@
         moodText(p.mood) || (q && !lc(nameOf(p)).includes(q) ? [p.nickname,p.handle].find(s=>s && lc(s).includes(q)) || (p.tags || []).map(id=>book.tags.find(g=>g.id===id)?.name).find(s=>s && lc(s).includes(q)) || '' : ''))).join('');
     }
     function contacts() {
+      greet();
       const K = kit(), q = lc(S.q.trim()), all = friendsOf();
       if (q || S.on.size) return found(K,q,all);
       const old = !!book?.old, stars = all.filter(p=>p.starred), inbox = asks.n;
@@ -402,7 +410,7 @@
       count:()=>rooms.concat(groups()).reduce((n,r)=>n+r.unread,0),
       asks:()=>asks.n+asks.talk,
       sig:()=>raw.length+'|'+rooms.map(draftOf).join('\n')+'|'+groups().map(g=>g.key+':'+g.ts+':'+g.unread+':'+(g.pinned?1:0)).join(','),
-      me:()=>book?.me || L.me?.() || null, moodText, ready:()=>!!owner && !book?.old,
+      me:()=>{ greet(); return book?.me || L.me?.() || null; }, moodText, ready:()=>!!owner && !book?.old,
       open(key,view) {
         const r = raw.find(c=>c.key===key);
         if (r) W.openNested('Link','#room='+r.id);

@@ -270,7 +270,7 @@ language sql stable security definer set search_path = '' as $$
     when l.hidden or l.veil or public.warmth_link__is_blocked(p_me, l.owner) then null
     when l.code is not null and l.code = public.warmth_link__code_in(p_code) and not public.warmth_link__minor(l.owner) and not public.warmth_link__is_quiet(l.owner) then 'code'
     when l.see = 'public' and not public.warmth_link__minor(l.owner) and not public.warmth_link__is_quiet(l.owner) then 'see'
-    when l.see = 'me' or not public.warmth_link__is_friend(l.owner, p_me) then null
+    when l.see = 'me' or not public.warmth_link__lets(l.owner, p_me) then null
     when l.see <> 'picked' or p_me = any (l.see_ids) then 'see'
   end
 $$;

@@ -12,7 +12,7 @@ const until = async (fn, what, ms = 9000) => { for (const end = Date.now() + ms;
 const last = async (who, r = room, k = 30) => (await who.rpc('messages', { p_room: r, p_limit: k })).messages;
 await say(B, '今天要一起玩遊戲嗎？'); const plan = await say(B, '週六下午兩點，老地方門口集合');
 
-const enter = async (a) => { await a.nav('Link.html#room=' + room); const f = await until(() => a.frame('Link.html'), '聊天頁'); await f.waitForSelector('.lk-bub', { timeout: 20000 }); await f.waitForFunction(() => !!window.WarmthLinkExt?.S.chat?.mine); return f; };
+const enter = async (a) => { await a.nav('Link.html#room=' + room); const f = await until(() => a.frame('Link.html'), '聊天頁'); await f.waitForSelector('.lk-bub', { timeout: 20000 }); await f.waitForFunction(() => !!window.WarmthLinkExt?.S.chat?.mine, null, { timeout: 20000 }); return f; };
 await open(A, { seed: { 'warmth.lang': 'zh-Hant' } }); await open(B, { seed: { 'warmth.lang': 'zh-Hant' } }); const f = await enter(A), g = await enter(B);
 const press = async (w, t) => { await w.waitForSelector('.lkc-menu', { state: 'detached' }); await sleep(120); await w.evaluate((t) => { const m = [...document.querySelectorAll('#lkroot .lk-msg')].reverse().find((x) => x.querySelector('[data-menu]')?.innerText.includes(t)), e = m.querySelector('[data-menu]'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true, clientX: r.left + 20, clientY: r.top + 10 })); }, t); await w.waitForSelector('.lkc-menu[open]'); };
 const act = async (w, label) => { const it = w.getByRole('menuitem', { name: label, exact: true }); if (!await it.count()) await w.locator('.lkc-more').click(); await it.click(); };
@@ -84,10 +84,18 @@ await A.nav('Home.dc.html'); await A.nav('Link.html#room=' + room); const h = aw
 
 // 離開聊天室：這一頁真的收掉，原因由下一頁說；之後再點同一個聊天室打得開（外殼會把關掉的那一頁留幾分鐘，不能停在舊畫面）
 const told = (p, t) => until(() => p.p.evaluate((t) => window.WarmthOS.current !== 'Link' && [...document.querySelectorAll('iframe')].some((x) => { try { return x.contentDocument.querySelector('.wos-toast.on')?.innerText === t; } catch { return false; } }), t), '下一頁說「' + t + '」');
-const again = async (p, r) => { await p.nav('Link.html#room=' + r); const w = await until(() => p.frame('Link.html'), '聊天頁'); await w.waitForFunction((r) => window.WarmthLinkExt?.S.chat?.id === r && window.WarmthLinkExt.S.chat.opened, r); return w; };
+const again = async (p, r) => { await p.nav('Link.html#room=' + r); const w = await until(() => p.frame('Link.html'), '聊天頁'); await w.waitForFunction((r) => window.WarmthLinkExt?.S.chat?.id === r && window.WarmthLinkExt.S.chat.opened, r, { timeout: 20000 }); return w; };
 await g.evaluate(() => window.WarmthLinkExt.call('info')); await g.locator('[data-a="block-peer"]').click(); await g.locator('.lk-sheet button', { hasText: /^封鎖$/ }).last().click(); await told(B, '已封鎖');
 await B.rpc('unblock', { p_user: A.me.id }); await befriend(A, B); await h.evaluate(() => window.WOS.handleBack()); await type(await again(B, room), '又見面了'); await sees(h, '又見面了');
-const club = (await A.rpc('group_create', { p_name: '讀書會', p_ids: [B.me.id] })).room; await again(B, club); await A.rpc('remove', { p_room: club, p_user: B.me.id }); await told(B, '你已不在「讀書會」'); await A.rpc('invite', { p_room: club, p_ids: [B.me.id] }); await again(B, club);
+// 還在打開時就離開、去看別的頁：之後才失敗，不能把正在看的那一頁關掉；再點進來照樣打得開
+const late = (await A.rpc('group_create', { p_name: '晚點到', p_ids: [B.me.id] })).room, slow = async (r) => { await sleep(2500); await r.abort('failed').catch(() => {}); }, at = () => B.p.evaluate(() => window.WarmthOS.current); await B.p.route(/rpc\/warmth_link_messages$/, slow);
+await B.nav('Link.html#room=' + late); await sleep(700); await B.p.evaluate(() => window.WarmthOS.home()); await sleep(500); await B.nav('Diary.dc.html'); await until(async () => await at() === 'Diary', '看別的頁'); await sleep(3500); assert.equal(await at(), 'Diary'); await B.p.unroute(/rpc\/warmth_link_messages$/, slow); await B.p.evaluate(() => window.WarmthOS.home()); await sleep(500); await again(B, late);
+const club = (await A.rpc('group_create', { p_name: '讀書會', p_ids: [B.me.id] })).room; await again(B, club); await A.rpc('remove', { p_room: club, p_user: B.me.id }); await told(B, '你已不在「讀書會」'); await A.rpc('invite', { p_room: club, p_ids: [B.me.id] }); const w = await again(B, club);
+// 在群裡把一位成員加入黑名單：他說過的話馬上收起來（這台留著的那份也是），之後說的也看不到；群還開著
+const put = (t) => A.rpc('send', { p_room: club, p_kind: 'text', p_body: t, p_meta: {}, p_client_id: 'club-' + t }), kept = () => w.evaluate(async (id) => JSON.stringify((await (await import('./social/last.mjs')).last.room(id))?.msgs || null), club); await put('下週見'); await sees(w, '下週見'); await until(async () => (await kept()).includes('下週見'), '這台留了一份');
+await w.evaluate((id) => window.WarmthLinkExt.ext.member({ id }, window.WarmthLinkExt.S.chat), A.me.id); await w.locator('.lk-over .so-row', { hasText: '加入黑名單' }).click(); await w.locator('.so-sheet button', { hasText: /^加入黑名單$/ }).click();
+await w.locator('#lk-msgs .lk-bub', { hasText: '下週見' }).waitFor({ state: 'detached' }); await w.locator('#lktoast.on', { hasText: '已加入黑名單' }).waitFor(); await until(async () => !(await kept()).includes('下週見'), '留著的那份也拿掉'); await put('看得到嗎'); await sleep(3500);
+assert.ok(!(await w.locator('#lk-msgs').innerText()).includes('看得到嗎')); assert.equal(await w.evaluate(() => window.WarmthLinkExt.S.chat?.id), club);
 
 assert.deepEqual(A.errors, []); assert.deepEqual(B.errors, []);
 await done(); console.log('chat.e2e 全部通過' + (db ? '' : '（沒有 DEV_DB：定時與提醒到點沒有測）'));

@@ -148,7 +148,7 @@ declare pal boolean;
 begin
   if p_as is null and p_me = p_owner then return true; end if;
   if p_see = 'me' then return false; end if;
-  pal := case when p_as is null then public.warmth_link__is_friend(p_me, p_owner) else p_as <> 'other' end;
+  pal := case when p_as is null then public.warmth_link__lets(p_owner, p_me) else p_as <> 'other' end;
   if p_see = 'all' then return pal or not (public.warmth_link__minor(p_owner) or public.warmth_link__is_quiet(p_owner)); end if;   -- 未成年、不公開（註銷中也是）：只剩好友看得到
   if not pal then return false; end if;
   if p_see = 'friends' then return true; end if;
@@ -267,7 +267,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare c public.warmth_link_cards; d jsonb; other boolean := p_as = 'other'; v_own boolean := p_as is not null or p_me = p_owner; lv integer;
 begin
   select x.* into c from public.warmth_link_cards x where x.owner = p_owner and not x.alias and x.hidden_at is null
-    and case when v_own then x.see = 'public' and not (other and public.warmth_link__minor(p_owner)) or (x.see = 'friends' and not coalesce(other, false)) else public.warmth_link__pc_may(x, p_me) is not null end
+    and case when v_own then x.see = 'public' and not (other and public.warmth_link__minor(p_owner)) or (x.see in ('friends', 'link') and not coalesce(other, false)) else public.warmth_link__pc_may(x, p_me) is not null end
     order by x.main desc, x.pos, x.made limit 1;
   if c.id is null then return null; end if;
   lv := case when v_own then (case when coalesce(other, false) then 0 else 1 end) else least(1, public.warmth_link__pc_level(c, p_me)) end;

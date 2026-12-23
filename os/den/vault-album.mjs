@@ -9,7 +9,7 @@ await css(import.meta.url, './vault-more.css');
 function gather(p, x = {}) {
   const off = new Set(x.off || []), out = [], add = (id, d, t, i, k) => { if (d && !off.has(id)) out.push({ id, d: String(d).slice(0, 10), t, ...(i ? { i } : {}), k }); };
   if (p) { if (p.since) add('since', p.since, '入坑', '', 'in'); for (const [n, e] of p.hist.entries()) if (e.t || (e.s !== 'doing' && e.d !== p.since)) add('h' + n, e.d, e.t || (e.s === 'in' ? '成為本命' : fanName(e.s)), '', 'hist'); for (const q of p.pics) add('p' + q.i, q.d, [q.n, q.by && '作者 ' + q.by].filter(Boolean).join('・'), q.i, 'pic');
-    for (const g of goods().filter((y) => y.who === p.id && !['want', 'drop'].includes(y.state))) add('g' + g.id, g.since, g.name, g.cover, 'good'); for (const t of pieces('ticket')) if ([p.work, p.name].some((w) => w && (t.d.t || '').includes(w))) add('t' + t.id, t.d.d, t.title, t.d.i, 'ticket'); }
+    for (const g of goods().filter((y) => y.who && (y.who === p.id || y.who === p.name) && !['want', 'drop'].includes(y.state) && !y.ret)) add('g' + g.id, g.since, g.name, g.cover, 'good'); for (const t of pieces('ticket')) if ([p.work, p.name].some((w) => w && (t.d.t || '').includes(w))) add('t' + t.id, t.d.d, t.title, t.d.i, 'ticket'); }
   for (const n of x.n || []) add(n.id, n.d, n.t, n.i, 'note'); return out.sort((a, b) => (a.d < b.d ? -1 : 1));
 }
 /** 一頁放幾則：有圖的兩則、沒圖的多一點；不照年份硬分頁，頁首寫這一頁的年份 */

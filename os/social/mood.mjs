@@ -5,7 +5,7 @@
 // 資料：rpc('mood') 存狀態、rpc('privacy_more') 存給誰看。看不看得到由伺服器判斷，這裡不做放行。
 import { h, svg, icon, btn, row, list, section, input, chips, waiting, broken, name, nameOf, time, field } from './kit.mjs';
 import { css } from './dom.mjs';
-import { rpc, me, maybe, cache } from './net.mjs';
+import { rpc, me, minor, maybe, cache } from './net.mjs';
 import { pickFriends } from './share.mjs';
 import { MOODS } from './person.mjs';
 await css(import.meta.url, './friend.css');
@@ -60,7 +60,7 @@ export function openMood(stage) {
     const load = async () => {
       try {
         const [p, m] = await Promise.all([rpc('privacy'), maybe(rpc('privacy_more'), null)]); if (!v.alive) return;
-        off = !p.mood; locked = p.protected; more = !!m; who = m?.mood_to || { k: 'all' }; ready = true; error = null;
+        off = !p.mood; locked = p.protected || minor(); more = !!m; who = m?.mood_to || { k: 'all' }; ready = true; error = null;
       } catch (e) { error = e; }
       if (v.alive) { v.redraw(); foot(); }
     };

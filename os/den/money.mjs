@@ -46,25 +46,35 @@ export function tally(list, span = '') {
 /** 換成同一種幣別。rates＝{ JPY: 0.21 }：一日圓等於幾個 main。回傳 { sum, miss:[沒填匯率的幣別] } */
 export function into(rows, main, rates = {}) {
   let sum = 0; const miss = [];
-  for (const r of rows) { if (r.cur === main) sum += Math.round(r.all * 100); else if (Number(rates[r.cur]) > 0) sum += Math.round(r.all * Number(rates[r.cur]) * 100); else miss.push(r.cur); }
+  for (const r of rows) { const k = rateOf(r.cur, main, rates); if (k) sum += Math.round(r.all * k * 100); else miss.push(r.cur); }
   return { sum: sum / 100, miss };
 }
 /** 哪一種幣別當主要的：自己選過的；沒選就是筆數最多的那一種。每一頁都問這裡，不會一頁寫新臺幣、另一頁寫日圓 */
 export const mainOf = (bud, list) => (isCur(bud?.cur) ? bud.cur : tally(list)[0]?.cur || 'TWD');
-/** 記帳本還差多少（主要幣別的分）。k＝一單位原幣等於幾個主要幣別；沒有匯率、又有東西要記就回 null。
- *  沒記過＝整筆（轉讓賺了就是負的）；記過以後改了價錢、退了款＝只有差額；沒變＝0。匯率後來改了不算變 */
-export function owing(g, k) {
-  const all = paid(g) ? spent(g)?.all || 0 : 0, b = g.book; if (!b ? !all : b.a === all && (b.c || g.cur) === g.cur) return 0;
-  if (!k) return null; return Math.round(all * k) - (b ? b.m ?? Math.round((Number(b.a) || 0) * k) : 0);
+/** 一行寫完花了多少：換算得了的合在一起，沒填匯率的各寫各的 */
+export const total = (rows, main, rates) => { const one = into(rows, main, rates || {}); return [one.sum && show(one.sum, main), ...rows.filter((r) => one.miss.includes(r.cur)).map((r) => show(r.all, r.cur))].filter(Boolean).join('＋'); };
+/** 一單位這種幣別等於幾個主要幣別；沒填匯率是 0 */
+export const rateOf = (cur, main, rates) => (cur === main ? 1 : Number(rates?.[cur]) || 0);
+/** 歲序簿還差多少（主要幣別的分）。沒有匯率、又有東西要記就回 null。
+ *  沒記過＝整筆（轉讓賺了就是負的）；記過以後改了價錢、退了款＝只有差額；沒變＝0。匯率後來改了不算變。
+ *  記過的 g.book＝{ t 哪一筆, n 第幾筆, a 當時的原幣（分）, c 當時的幣別, m 記進去多少（分）, u 記的是哪一種主要幣別 } */
+export function owing(g, main, rates) {
+  const all = paid(g) ? spent(g)?.all || 0 : 0, b = g.book, k = rateOf(g.cur, main, rates); if (!b ? !all : b.a === all && (b.c || g.cur) === g.cur) return 0;
+  if (!k) return null; return Math.round(all * k) - (!b ? 0 : b.m != null && (b.u || main) === main ? b.m : Math.round((Number(b.a) || 0) * k));
 }
-/** 帳目一列一列，匯出成試算表用。數字是純數字，最後每種幣別各一列合計 */
-export function ledger(list, { span = '', main = 'TWD', rates = {}, who = (k) => k, state = (g) => g.state, place = () => '' } = {}) {
-  const k = (c) => (c === main ? 1 : Number(rates[c]) || 0), money = (n) => Math.round(n) / 100, name = (c) => MONEY[c][1], sum = new Map();
-  const rows = list.filter((g) => paid(g) && within(g, span)).sort((a, b) => String(a.since || '9').localeCompare(String(b.since || '9'))).map((g) => {
-    const s = spent(g), cur = isCur(g.cur) ? g.cur : 'TWD', r = k(cur), t = sum.get(cur) || sum.set(cur, { num: 0, goods: 0, ship: 0, back: 0, all: 0 }).get(cur); t.num += pieces(g); if (s) for (const x of ['goods', 'ship', 'back', 'all']) t[x] += s[x];
+/** 其中 n 件另外成一筆（退貨、轉讓一部分）：記過的帳照單價分成兩份 [留下的, 拿走的]，加起來還是原本那一筆。運費留在原本的 */
+export function partBook(g, n) {
+  const b = g.book; if (!b) return [null, null]; const a = (cents(g.cost) || 0) * n, m = b.m == null ? null : b.a ? Math.round(b.m * a / b.a) : 0;
+  return [{ ...b, a: b.a - a, ...(m == null ? {} : { m: b.m - m }) }, { ...b, a, ...(m == null ? {} : { m }) }];
+}
+/** 帳目一列一列，匯出成試算表用。數字是純數字，最後每種幣別各一列合計。every＝願望、不收了也列出來（不算進合計） */
+export function ledger(list, { span = '', every = false, main = 'TWD', rates = {}, who = (k) => k, state = (g) => g.state, place = () => '' } = {}) {
+  const k = (c) => rateOf(c, main, rates), money = (n) => Math.round(n) / 100, name = (c) => MONEY[c][1], sum = new Map();
+  const rows = list.filter((g) => (every || paid(g)) && within(g, span)).sort((a, b) => String(a.since || '9').localeCompare(String(b.since || '9'))).map((g) => {
+    const cur = isCur(g.cur) ? g.cur : 'TWD', r = k(cur), on = paid(g), s = on && spent(g), t = !on ? {} : sum.get(cur) || sum.set(cur, { num: 0, goods: 0, ship: 0, back: 0, all: 0 }).get(cur); t.num += pieces(g); if (s) for (const x of ['goods', 'ship', 'back', 'all']) t[x] += s[x];
     return [g.since || '', g.name, g.type || '', who(g.who || ''), g.series || '', state(g), g.cost ?? '', pieces(g), s ? money(s.goods) : '', name(cur), s ? money(s.ship) : '', s ? money(s.back) : '', s ? money(s.all) : '', s && r ? money(s.all * r) : '', [g.from, g.shop].filter(Boolean).join('・'), place(g), g.book ? '已記' : '', g.note || ''];
   });
-  return [['購買日', '名稱', '種類', '推角', '作品', '狀態', '單價', '數量', '小計', '幣別', '運費', '退款', '實付', '換算' + name(main), '來源', '放在', '歲序簿', '備註'], ...rows, ...[...sum].map(([c, t]) => ['合計', '', '', '', '', '', '', t.num, money(t.goods), name(c), money(t.ship), money(t.back), money(t.all), k(c) ? money(t.all * k(c)) : '', '', '', '', ''])];
+  return [['購買日', '名稱', '種類', '推角', '作品', '狀態', '單價', '數量', '小計', '幣別', '運費', '退款與轉讓', '實付', '換算' + name(main), '來源', '放在', '歲序簿', '備註'], ...rows, ...[...sum].map(([c, t]) => ['合計', '', '', '', '', '', '', t.num, money(t.goods), name(c), money(t.ship), money(t.back), money(t.all), k(c) ? money(t.all * k(c)) : '', '', '', '', ''])];
 }
 /** 預算用了多少：0–1 是還沒超過；沒有預算回 null */
 export const used = (sum, cap) => (Number(cap) > 0 ? sum / Number(cap) : null);

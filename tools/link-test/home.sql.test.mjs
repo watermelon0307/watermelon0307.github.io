@@ -35,6 +35,28 @@ await withRoomDatabase('20270504_warmth_link_home.sql', async ({ db, person, loa
   await a.call('home_save', J({ ...doc, mods: [M('new1', 'text', 'all', { x: '改到一半' })] }), false, null); assert.ok(!J(await home(b)).includes('改到一半')); assert.ok(J(await home(a, a, null, true)).includes('改到一半'))
   assert.deepEqual((await save(a, doc, true, 1)).newer, true); assert.ok(!J(await home(b)).includes('改到一半')); await a.call('home_save', null, false, null); assert.equal(kinds(await home(a, a, null, true)), 'all1 fri1 tag1 me11'); ok('再編輯：發布前別人看到舊的；舊版本不會蓋掉新的；可以放棄草稿')
 
+  // 名片設成「有連結的人」：好友也看得到，自己的主頁、「好友看到的樣子」就要一起看得到（以前自己這邊整塊不見，以為沒有給人看）
+  {
+    const card = id(), face = async (see) => { await a.call('card_save', card, J({ purpose: 'daily', title: '日常', main: true, see, data: [{ k: 'name', v: '連結卡' }] }), null); return [await home(a), await home(a, a, 'friend'), await home(b), await home(a, a, 'other')].map((r) => (r.doc.mods || []).some((m) => m.t === 'about' && m.x?.name === '連結卡')) }
+    await save(a, { ...doc, mods: [...doc.mods, M('card', 'about', 'all', {})] }, true, null); assert.deepEqual(await face('friends'), [true, true, true, false]); assert.deepEqual(await face('link'), [true, true, true, false]); assert.deepEqual(await face('public'), [true, true, true, true]); assert.deepEqual(await face('private'), [false, false, false, false])
+    await a.call('card_drop', card); await save(a, doc, true, null); ok('名片放在主頁：自己看到的、好友看到的、預覽的一致')
+  }
+
+  // ---------- 對一位好友關掉「允許查看資料」：只剩公開的，別的好友照舊，聊天與關係都在 ----------
+  {
+    const card = id(), list = id(); await a.call('card_save', card, J({ purpose: 'daily', title: '日常', data: [{ k: 'about', v: '好友才看得到' }] }), null)
+    await db.query("insert into public.warmth_link_den_lists(id, owner, kind, v, see, rev) values ($1, $2, 'anime', '{\"title\":\"追番\"}', 'friends', 1)", [list, a.id])
+    await a.call('privacy', J({ presence: 'online' })); await a.call('mood', J({ key: 'game' })); await a.call('status', null, null)
+    const room = (await b.call('contacts', '{}')).friends.find((f) => f.id === a.id).room || (await b.call('direct', a.id)).room
+    const seen = async (w) => { const f = (await w.call('contacts', '{}')).friends.find((x) => x.id === a.id), p = await w.call('peek', a.id), st = w === b ? (await b.call('status', room, null)).presence : p.online; return [kinds(await home(w)).includes('fri1'), !!(await w.call('card_brief', a.id)), (await w.call('den_of', a.id)).lists.length, f.mood?.key || '', f.online || '', p.mood?.key || '', p.online || '', st || ''] }
+    const all = [true, true, 1, 'game', 'online', 'game', 'online', 'online'], none = [false, false, 0, '', '', '', '', '']
+    assert.deepEqual(await seen(b), all); assert.equal((await a.call('contacts', '{}')).friends.find((f) => f.id === b.id).data, true)
+    await a.call('friend_set', b.id, J({ data: false })); assert.equal((await a.call('contacts', '{}')).friends.find((f) => f.id === b.id).data, false)
+    assert.deepEqual(await seen(b), none); assert.equal(kinds(await home(b)), 'all1', '公開的照樣看得到'); assert.deepEqual(await seen(c), all, '其他好友不受影響')
+    assert.equal((await b.call('contacts', '{}')).friends.some((f) => f.id === a.id), true); assert.ok(!J(await b.call('contacts', '{}')).includes('"data": false') && (await b.call('contacts', '{}')).friends.find((f) => f.id === a.id).data === true, '對方不會知道自己被關掉')
+    await a.call('friend_set', b.id, J({ data: true })); assert.deepEqual(await seen(b), all); await a.call('privacy', J({ presence: 'hidden' })); await calm(); ok('對一位好友關掉「允許查看資料」：個人空間、名片、坑單、狀態、在線都收起來，打開就回來')
+  }
+
   // ---------- 整頁關起來、封鎖 ----------
   await a.call('home_see', 'me'); r = await home(b); assert.ok(r.shut); assert.ok(!J(r).includes('公開字')); assert.equal((await b.call('home_brief', a.id)).set, false); await a.call('home_see', 'all'); await fails(a.call('home_see', 'x'), 'LINK_BAD')
   assert.equal((await b.call('home_brief', a.id)).cover.a, '#112233'); await a.call('home_cover', J({ k: 'drift', a: '#000000', b: '#FFFFFF' })); assert.equal((await home(b)).doc.cover.a, '#000000'); ok('整頁只給自己；換封面馬上和朋友圈同步')

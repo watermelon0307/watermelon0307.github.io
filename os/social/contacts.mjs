@@ -36,7 +36,7 @@ export function openContacts(stage) {
     v.draw(() => {
       const a = D.all; if (!a) return D.error ? broken(D.error, D.sync) : waiting();
       const key = q.trim().toLowerCase(), has = (t) => !!t && t.toLowerCase().includes(key), hit = a.friends.filter((f) => !key || [f.remark, f.nick, f.nickname, f.handle, ...f.tags.map((t) => a.tags.find((x) => x.id === t)?.name)].some(has));
-      const find = (a.friends.length > 8 || key) && finder({ value: q, placeholder: '搜尋好友、群聊、標籤', oninput: (t) => { q = t; v.redraw(); } });
+      const find = (a.friends.length > 0 || key) && finder({ value: q, placeholder: '搜尋好友、群聊、標籤', oninput: (t) => { q = t; v.redraw(); } });
       if (key) {
         const g = chats().filter((x) => has(x.name)), t = a.tags.filter((x) => has(x.name));
         return [find, hit.length > 0 && section('好友', { key: 'f' }, list(hit.map((f) => line(stage, f)))),

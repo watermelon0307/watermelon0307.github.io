@@ -309,7 +309,7 @@ begin
   if w = 'link' and p_code <> '' and public.warmth_link__code_in(p_code) = c.code then return 'code'; end if;
   pal := public.warmth_link__is_friend(p_me, c.owner);
   -- 有連結的人：好友不用連結也看得到。不然在好友限定的主要名片放上二維碼，好友頁反而空了；另一個身分還是只認連結
-  if pal and not c.alias and (w in ('friends', 'link') or (w = 'picked' and p_me = any (c.see_ids))) then return 'open'; end if;
+  if not c.alias and (w in ('friends', 'link') or (w = 'picked' and p_me = any (c.see_ids))) and public.warmth_link__lets(c.owner, p_me) then return 'open'; end if;
   if pal and exists (select from public.warmth_link_card_swaps s where (s.give = c.id and s.from_id = c.owner and s.to_id = p_me and s.state in ('wait', 'done')) or (s.back = c.id and s.to_id = c.owner and s.from_id = p_me and s.state = 'done')) then return 'swap'; end if;
   if p_msg is not null then
     begin m := public.warmth_link__visible(p_msg, p_me); exception when others then return null; end;
@@ -368,7 +368,7 @@ end $$;
 
 create or replace function public.warmth_link__pc_level(c public.warmth_link_cards, p_me uuid) returns integer
 language sql stable security definer set search_path = '' as $$
-  select case when c.owner = p_me then 2 when c.alias then 0 when public.warmth_link__is_friend(p_me, c.owner) then 1 else 0 end   -- 另一個身分不分好友，不然會看出是哪個朋友
+  select case when c.owner = p_me then 2 when c.alias then 0 when public.warmth_link__lets(c.owner, p_me) then 1 else 0 end   -- 另一個身分不分好友，不然會看出是哪個朋友
 $$;
 
 -- 列表用：100 問、問卷只說有幾題，內容打開才給

@@ -412,6 +412,11 @@ await withRoomDatabase(null, async ({ db, connect: open, session: seat }) => {
     const uses = (await a.call('media_mine')).files.find((x) => x.id === P).uses, all = J(uses); assert.ok(!all.includes(other) && !all.includes(b.id.slice(0, 30)) && !all.includes(S), all)
     await b.call('wear_room', other, 'bg', null); await b.call('wear_room', room, 'bg', null); await b.call('wear_set_drop', S); await b.call('wear', J({ bg: null })); assert.equal((await a.call('media_mine')).files.find((x) => x.id === P).uses.length, uses.length - 4, '不用了就放開')
   })
+  await step('背景照片：借去用的人註銷了，照片就放開，不會一直佔著主人的用量', async () => {
+    const [a, b, c] = await crew('借出的人', '要註銷的', '同群的'), g = await group(a, '借用群', b, c), P = await a.photo(), img = J({ k: 'img', id: P, dim: 0 }), uses = async () => (await a.call('media_mine')).files.find((x) => x.id === P).uses.length; await a.call('wear_room', g, 'bg', img)
+    const before = await uses(); await b.call('backdrop', (await a.card(g, { t: 'backdrop' })).meta.card.id, true); const base = await uses(); await b.call('wear_set', id(), '借的', J({ bg: { k: 'img', id: P, dim: 0 } })); await b.call('wear', J({ bg: { k: 'img', id: P, dim: 0 } })); assert.equal(await uses(), base + 2)
+    await kill(b); assert.equal(await uses(), before + 1, '只剩自己的背景和那張邀請')
+  })
 
   await step('背景照片：借來的被主人刪掉之後，不能害我換不了別的、改不了名', async () => {
     const [a, b] = await crew('刪照片的', '還在用的'), room = await pal(a, b), P = await a.photo(), S = id(), N = id(), img = { k: 'img', id: P, dim: 0 }; await a.call('wear_room', room, 'bg', J(img)); await b.call('backdrop', (await a.card(room, { t: 'backdrop' })).meta.card.id, true)

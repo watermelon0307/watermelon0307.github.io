@@ -16,7 +16,7 @@ export const ROUTES = {
   '': ['通訊錄', 'contacts', same], add: ['新增好友', 'add', (v) => v], u: ['名片', 'person', (v) => ({ id: v })], friend: ['好友', 'friend', (v) => ({ id: v })],
   requests: ['新的朋友', 'requests', same], strangers: ['陌生訊息', 'strangers', same], scan: ['掃一掃', 'scan', same], meet: ['面對面添加', 'meet', same], invite: ['邀請連結', 'invites', same],
   phones: ['手機聯絡人', 'phones', same], members: ['群聊好友', 'members', room], tags: ['好友標籤', 'tags', same], folders: ['好友分組', 'folders', same], groups: ['群聊', 'groups', same],
-  stars: ['星標朋友', 'stars', same], buddies: ['遊戲搭子', 'buddies', same], hidden: ['隱藏的聊天', 'hidden', same], remark: ['備註與標籤', 'remark', (v) => ({ id: v })], newgroup: ['發起群聊', 'newgroup', same], code: ['我的二維碼', 'code', same],
+  stars: ['星標朋友', 'stars', same], buddies: ['遊戲搭子', 'buddies', same], hidden: ['隱藏的聊天', 'hidden', same], remark: ['備註與標籤', 'remark', (v) => ({ id: v })], newgroup: ['發起群聊', 'newgroup', same], code: ['我的二維碼', 'code', same], me: ['我的資料', 'me', same],
   mood: ['我的狀態', 'mood', same], search: ['查找聊天記錄', 'search', (v) => { const i = (v || '').indexOf('/'); return i < 0 ? room(v) : { room: v.slice(0, i), q: v.slice(i + 1) }; }], favorites: ['我的收藏', 'favorites', same], bookmarks: ['書籤', 'bookmarks', room], group: ['群組', 'group', room], joingroup: ['加入群聊', 'joingroup', (v) => ({ code: v })],
   blocked: ['黑名單', 'blocked', same], privacy: ['隱私', 'privacy', same], ai: ['AI 權限中心', 'ai', same], notify: ['通知', 'notify', same], safety: ['帳號安全', 'safety', same],
   gifts: ['收到的禮物', 'gifts', (v) => (v ? { user: v } : {})],

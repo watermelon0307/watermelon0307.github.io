@@ -9,10 +9,10 @@ import { h, svg, icon, iconBtn, textBtn, btn, row, list as rowsBox, section, fie
 import { pick, shrink } from '../social/media.mjs';
 import { go } from '../social/go.mjs';
 import { den } from './store.mjs';
-import { CATS, STATE_ROWS, catName, kindOf, statesOf, stateName, stateTone, lineOf } from './kinds.mjs';
+import { CATS, STATE_ROWS, catName, kindOf, statesOf, stateName, stateTone, lineOf, billOf } from './kinds.mjs';
 import { loadWorks, find, norm, bare } from './works.mjs';
 import { readText, resolve, fromRow, MAX } from './parse.mjs';
-import { readFile, fromTable, FIELDS } from './formats.mjs';
+import { readFile, fromTable, columns, ownFields, FIELDS } from './formats.mjs';
 import { make, join, settle, live, follow, hintOf, become, rename, siblings, same, commit } from './candidates.mjs';
 import { eyes, look, aiInfo, aiText, askAI, AI_MAX } from './helpers.mjs';
 import { face } from './covers.mjs';
@@ -62,7 +62,7 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
       if (!o.silent) turns.push({ id: turns.length, text: x, items: r.items, cut: r.cut }); for (const l of r.loose) if (!loose.includes(l)) loose.push(l); if (!cands.length && !r.items.length) open.add('lost'); take(r.items); return r;
     };
     const readRows = (rows, name, from) => {
-      if (!rows.length) throw oops('這個檔案裡沒有作品。'); turns.push({ id: turns.length, file: name, from, n: rows.length }); const its = rows.map((r) => make(smart() ? fromRow(r) : { ...r, extra: { ...r, title: undefined, said: undefined, state: undefined } })); for (const c of its) for (const k of ['title', 'said', 'state']) delete c.extra[k]; take(its);
+      if (!rows.length) throw oops('這個檔案裡沒有作品。'); turns.push({ id: turns.length, file: name, from, n: rows.length }); const its = rows.map((r) => (smart() ? make(fromRow(r)) : make({ ...r, extra: { ...r, title: undefined, said: undefined, state: undefined } }, kind() === 'goods' ? { bill: billOf(r) } : {}))); for (const c of its) for (const k of ['title', 'said', 'state']) delete c.extra[k]; take(its);
     };
     const readOne = async (f) => {
       if (f.size > 8e6) throw oops('檔案超過 8 MB，先分成幾份再匯入。');
@@ -70,8 +70,8 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
       if (/\.gz$/i.test(name)) { if (!window.DecompressionStream) throw oops('這個瀏覽器不能解壓縮，先把檔案解開再選一次。'); name = name.replace(/\.gz$/i, ''); try { const all = await new Response(f.stream().pipeThrough(new DecompressionStream('gzip'))).blob(); if (all.size > 3e7) throw 0; t = await all.text(); } catch { throw oops('這個壓縮檔打不開。'); } } else t = await f.text();
       if (/\u0000/.test(t.slice(0, 2000))) throw oops('這不是文字檔。Excel 請先另存成 CSV。');
       const r = readFile(name, t); if (r.text != null) { const got = readWords(r.text, { silent: true }); turns.push({ id: turns.length, file: name, from: '文字', n: got ? got.items.length : 0, cut: got?.cut }); v.redraw(); return; }
-      if (r.list) { made = r.list; if (!id && !cands.length) to = 'new'; }
-      if (r.table) return fields(stage, { name, ...r }, (rows) => { try { readRows(rows, name, r.from); } catch (e) { stage.fail(e); } });
+      if (r.list) { made = r.list; if (!id && !cands.length) to = ['goods', 'oshi'].includes(made.kind) && den.lists({ kind: made.kind })[0]?.id || 'new'; }   // 周邊、推角只有一間，放回原本那裡
+      if (r.table) return fields(stage, { name, ...r, more: ownFields(kind(), target()?.fields) }, (rows) => { try { readRows(rows, name, r.from); } catch (e) { stage.fail(e); } });
       readRows(r.rows, name, r.from);
     };
     const files = stage.run(async () => { const [f] = await pick({ accept: '.json,.csv,.tsv,.txt,.md,.xml,.gz,application/json,text/*,application/xml,application/gzip' }); if (f) { await loadWorks().catch(() => {}); await readOne(f); } });
@@ -112,8 +112,8 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
     };
     const undo = stage.run(async () => { await done.undo(); done = null; mode = 'result'; for (const c of cands) if (c.mate && !c.mate.chosen) { c.mate = null; } settle(cands, have()); bar(); v.redraw(); stage.toast('已復原，坑單和原本一樣'); });
     const openIt = () => {
-      const l = done.list, wait = done.added.some((i) => i.state === 'wait'), at = stage.views.findLast((x) => x.isList === l.id && x !== v);
-      if (!at) return go(stage, 'list', { id: l.id, state: wait ? 'wait' : '' }); for (const x of stage.views.slice(stage.views.indexOf(at) + 1, -1)) stage.pop(x); v.close(); at.show(wait ? 'wait' : '');
+      const l = done.list, room = ['goods', 'oshi'].includes(l.kind) && l.kind, wait = done.added.some((i) => i.state === 'wait'), at = stage.views.findLast((x) => (room ? x.isRoom === room : x.isList === l.id) && x !== v);
+      if (!at) return room ? go(stage, room) : go(stage, 'list', { id: l.id, state: wait ? 'wait' : '' }); for (const x of stage.views.slice(stage.views.indexOf(at) + 1, -1)) stage.pop(x); v.close(); at.show?.(wait ? 'wait' : '');
     };
 
     // ---------- AI ----------
@@ -141,7 +141,7 @@ export function openRecognise(stage, { text = '', images = null, file = null, li
     const fold = (key, label, list) => (list.length ? h('section.rc-fold', { key }, h('button', { 'aria-expanded': String(open.has(key)), onclick: () => { open.has(key) ? open.delete(key) : open.add(key); v.redraw(); } }, h('span', label), h('i', String(list.length)), icon('chevron-down', 18)), open.has(key) ? list.slice(0, 300).map((x) => (typeof x === 'string' ? h('button.lost', { key: x, onclick: () => { loose.splice(loose.indexOf(x), 1); take([make(resolve(x))]); } }, h('span', { 'data-no-hans': '' }, x), icon('plus', 18)) : oneRow(x))) : null) : null);
 
     const start = () => [
-      turns.length ? null : speak('看過什麼，直接寫給我。', '寫成一句話或一行一部都可以。'),
+      turns.length ? null : smart() ? speak('看過什麼，直接寫給我。', '寫成一句話或一行一部都可以。') : speak('有哪些' + K().one + '，寫給我。', '一行一' + K().unit + '。'),
       h('div.rc-pad', { key: 'pad' }, area({ rows: 6, value: draft, tall: 420, max: MAX, label: '作品', placeholder: smart() ? '我看過陽炎Project、MILGRAM，想看孤獨搖滾！' : '一行一' + K().unit, oninput: (t) => { const was = !!draft.trim(); draft = t; if (was !== !!t.trim()) bar(); } })),
       turns.length ? null : section('', { key: 'ways', note: where || null }, rowsBox(row({ icon: 'image', title: '截圖', sub: '一次最多 ' + IMAGES + ' 張', onclick: shots }), row({ icon: 'file-text', title: '檔案', sub: 'CSV・JSON・MyAnimeList', onclick: files }), old.length ? row({ icon: 'package', title: '次元小窩的收藏', sub: '複製，不刪原本的', value: old.length + ' 件', onclick: () => import('./io.mjs').then((m) => m.bring(stage, old, v)) }) : null))
     ];
@@ -220,13 +220,13 @@ function merge(stage, c, o, done) {
 /** 試算表：先對欄位。每一欄是什麼、前幾格長怎樣，都看得到 */
 function fields(stage, t, done) {
   return stage.push((v) => {
-    let head = t.head; const kind = {}; for (const [k, i] of Object.entries(t.map)) kind[i] = k; const wide = Math.max(...t.table.slice(0, 200).map((r) => r.length)), body = () => t.table.slice(head ? 1 : 0), n = () => { const at = +Object.keys(kind).find((i) => kind[i] === 'title'); return Number.isNaN(at) ? 0 : body().filter((r) => r[at]).length; };
+    const got = columns(t.table, t.more), list = [...FIELDS.map((f) => t.more.find((m) => m[0] === f[0]) || f), ...t.more.filter((m) => !FIELDS.some((f) => f[0] === m[0]))]; let head = t.head || got.head; const kind = {}; for (const [k, i] of Object.entries(got.map)) kind[i] = k; const wide = Math.max(...t.table.slice(0, 200).map((r) => r.length)), body = () => t.table.slice(head ? 1 : 0), n = () => { const at = +Object.keys(kind).find((i) => kind[i] === 'title'); return Number.isNaN(at) ? 0 : body().filter((r) => r[at]).length; };
     v.title('對欄位', { sub: t.name });
-    const foot = () => { const k = n(); v.foot(btn(k ? '下一步・' + k + ' 筆' : '先選哪一欄是名稱', () => { const map = {}; for (const [i, x] of Object.entries(kind)) if (x) map[x] = +i; v.close(); done(fromTable(t.table, map, head)); }, { kind: 'main', disabled: !k })); };
+    const foot = () => { const k = n(); v.foot(btn(k ? '下一步・' + k + ' 筆' : '先選哪一欄是名稱', () => { const map = {}; for (const [i, x] of Object.entries(kind)) if (x) map[x] = +i; v.close(); done(fromTable(t.table, map, head, t.more)); }, { kind: 'main', disabled: !k })); };
     const cell = (i) => body().map((r) => r[i]).filter(Boolean).slice(0, 3).join('、') || '空的';
     v.draw(() => [section('', { key: 'head' }, rowsBox(switchRow({ title: '第一列是欄名', on: head, onchange: (x) => { head = x; foot(); v.redraw(); } }))),
-      h('div.rc-cols', { key: 'cols' }, Array.from({ length: Math.min(wide, 40) }, (_, i) => h('label', { key: i, class: kind[i] && 'on' }, h('span.x', h('b', { 'data-no-hans': '' }, (head && t.table[0][i]) || '第 ' + (i + 1) + ' 欄'), h('small', { 'data-no-hans': '' }, cell(i))), h('span.v', FIELDS.find((f) => f[0] === kind[i])?.[1] || '不帶入', icon('chevron-down', 14)),
-        h('select', { 'aria-label': '這一欄是', value: kind[i] || '', onchange: (e) => { const x = e.currentTarget.value; for (const k in kind) if (x && kind[k] === x) delete kind[k]; if (x) kind[i] = x; else delete kind[i]; foot(); v.redraw(); } }, h('option', { value: '' }, '不帶入'), FIELDS.map((f) => h('option', { value: f[0] }, f[1]))))))]);
+      h('div.rc-cols', { key: 'cols' }, Array.from({ length: Math.min(wide, 40) }, (_, i) => h('label', { key: i, class: kind[i] && 'on' }, h('span.x', h('b', { 'data-no-hans': '' }, (head && t.table[0][i]) || '第 ' + (i + 1) + ' 欄'), h('small', { 'data-no-hans': '' }, cell(i))), h('span.v', list.find((f) => f[0] === kind[i])?.[1] || '不帶入', icon('chevron-down', 14)),
+        h('select', { 'aria-label': '這一欄是', value: kind[i] || '', onchange: (e) => { const x = e.currentTarget.value; for (const k in kind) if (x && kind[k] === x) delete kind[k]; if (x) kind[i] = x; else delete kind[i]; foot(); v.redraw(); } }, h('option', { value: '' }, '不帶入'), list.map((f) => h('option', { value: f[0] }, f[1]))))))]);
     foot();
   });
 }
