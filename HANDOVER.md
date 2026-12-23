@@ -1406,6 +1406,34 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 - `yw-living-soul.js` 按角色時區存七日活動分鐘與心情樣本。`yw-angel.js` 的 `roleAgenda` 只讀仍有效的表態和已完成出席。`ywTpCalendar` 在原來的手機及成長權限之後顯示，不能流到使用者的行事曆。`os/dream.js` 重新核對世界線，提取小記到主線需主動勾選。
 - 回歸入口與限制見 [網頁更新紀錄](docs/warmth-v1.5.31-release.md)。
 
+## 7bb. 全站文案變短、清單變矮；設定項目改名（2026-12-23）
+
+- **方向**：使用者 2026-12-23 傳來九張精簡方案的截圖，之前也說過「縮短介紹篇」。完整規範在 `os/skin/DESIGN.md` 的「v2.3 文案與列表高度」，新畫面照那裡寫：名稱 2～8 字、副標 6～10 字（能省就省）、設定的列先寫目前狀態、單行列 48～52px、雙行列 60～64px、裝飾英文與重複說明拿掉。隱私、扣費、授權與不能復原的操作保留必要說明。
+- 截圖只有 03～09 段，**01、02 段沒有收到**；使用者補上之後再對照一次。
+- **改名對照**（舊名稱留在設定的搜尋關鍵字：`os/settings-hub.js` 的 `OLD_NAME`，搜舊名字還找得到）：
+
+| 舊 | 新 |
+|---|---|
+| 外觀與主題 | 外觀與個人化 |
+| 誰可以主動找你 | 主動訊息權限 |
+| 角色之間會私下聊天 | 角色互聊 |
+| 聊天長度 | 回覆長度 |
+| 18+ 模式（設定的列與面板標題） | 內容安全（面板裡的開關仍叫「18+ 模式」，功能與規則都沒變） |
+| TA 與裝置 | 裝置管理 |
+| 這台裝置與資料／這台手機 | 系統與裝置／裝置權限 |
+| 備份到檔案／從備份還原 | 備份資料／還原備份 |
+| 動效、靈動島與開場 | 動效與開場 |
+| 錯誤回報與建議 | 意見回饋 |
+| 使用指南與幫助 | 使用指南 |
+| 黑名單管理 | 黑名單 |
+| 萬物互聯（MCP） | 萬物互聯 |
+| 網易雲播放器 | 網易雲音樂 |
+| 本機效能診斷 | 效能診斷 |
+| 只顯示名字 | 僅顯示名稱 |
+
+- 設定頁返回：分類頁按返回回到設定首頁，直接從深連結進來的回到來的地方（`os/settings-hub.js` 的 `linked`）。
+- 沒有資料或設定鍵的變更；**回滾**：退掉這幾次提交即可。
+
 ## 8. localStorage 一覽
 
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.workspace.v1`（工作空間的釘選、隨手記、收起來的區塊；`.bak` 是讀不懂時整份另存的舊資料；見 7ar）、`warmth.vdesk.v1.<帳號>`（平板、電腦的虛擬桌面 2–4 個：名稱和各自的布局；照常雲端同步；`.bak` 是讀不懂時另存的；見 7av）、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.away.seen`（聊天的「你不在的時候」每位角色看過的那一段；os/chat-real.js）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）、`warmth.an.fm.voice`／`warmth.an.fm.night`（ANGEL FM 電台：朗讀方式、深夜故事的背景音；每個身分各自一份；見 7bg、7bk）
