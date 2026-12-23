@@ -1,0 +1,21 @@
+/* 靈動島造型「奶油黃」：一塊方方的奶油。底下看得到厚度，左邊那頭還包著波浪邊的蠟紙；頭像與小圓是圓角方塊 */
+.isk[data-skin="butter"] {
+  --isk-surface: linear-gradient(180deg, #FFF04A, #FEE500 46%); --isk-ink: #191919; --isk-ink-2: #2B2812; --isk-dim: #554B0C; --isk-line: rgba(120, 100, 0, .3);
+  --isk-accent: #5A3A00; --isk-timer: #4D3900; --isk-timer-soft: #191919; --isk-timer-track: rgba(77, 57, 0, .2); --isk-green: #0C5B30; --isk-red: #A3180E; --isk-red-soft: rgba(255, 255, 255, .72);
+  --isk-btn: rgba(255, 255, 255, .72); --isk-btn-r: 38%; --isk-pill-r: 11px; --isk-bar: rgba(77, 57, 0, .18); --isk-bar-fg: #191919; --isk-r: 12px; --isk-b-r: 13px; --isk-av-r: 38%; --isk-ring-w: 3.6; --isk-focus: #191919; --isk-hw: #2B2600;
+  --isk-shadow: inset 0 0 0 .5px var(--isk-line), inset 0 1.5px 0 #FFFBC4; --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 3px 0 #D3B500, 0 9px 14px -6px rgba(70, 60, 0, .5);
+  --b-side: #D3B500; --b-drop: rgba(50, 60, 70, .5); --b-paper: linear-gradient(90deg, rgba(180, 160, 90, .2), transparent 30%), #FFFBEA; --b-crease: rgba(200, 180, 110, .4); --b-on: #FEE500; --b-w: 38px;
+}
+.isk[data-skin="butter"][data-night], .isk[data-skin="butter"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #364655, #2A3744 60%); --isk-ink: #F4F4F0; --isk-ink-2: #E4E6E4; --isk-dim: #BAC6D0; --isk-line: rgba(254, 229, 0, .34); --isk-accent: #FEE500; --isk-timer: #FEE500; --isk-timer-soft: #FEE500; --isk-timer-track: rgba(254, 229, 0, .22);
+  --isk-green: #8BE0AC; --isk-red: #FFB2AA; --isk-red-soft: rgba(255, 130, 120, .17); --isk-btn: rgba(255, 255, 255, .13); --isk-bar: rgba(255, 255, 255, .17); --isk-bar-fg: #FEE500; --isk-focus: #FEE500;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 1.5px 0 rgba(255, 255, 255, .14); --isk-shadow-b: var(--isk-shadow), 0 3px 0 #E2CB00;
+  --b-side: #FEE500; --b-drop: rgba(0, 0, 0, .85); --b-paper: rgba(255, 255, 255, .09); --b-crease: rgba(255, 255, 255, .1); --b-on: #191919;
+}
+.isk[data-skin="butter"]:not([data-state="compact"]) { --isk-r: 20px; --b-w: 70px; } .isk[data-skin="butter"][data-state="exp"] { --b-w: 14px; }
+/* 奶油的側面 */
+.isk[data-skin="butter"] .bk { box-shadow: 0 0 0 .5px var(--isk-line), 0 3.5px 0 var(--b-side), 0 15px 24px -9px var(--b-drop); }
+/* 蠟紙：右邊剪成波浪，靠邊有兩道摺痕 */
+.isk[data-skin="butter"] .isl::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--b-w); background: linear-gradient(90deg, transparent calc(100% - 9px), var(--b-crease) 0 calc(100% - 8px), transparent 0), var(--b-paper); -webkit-mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 4px) 100% no-repeat, radial-gradient(circle at 0 50%, #000 4.4px, transparent 5px) 100% 0 / 5px 9px repeat-y; mask: linear-gradient(#000 0 0) 0 0 / calc(100% - 4px) 100% no-repeat, radial-gradient(circle at 0 50%, #000 4.4px, transparent 5px) 100% 0 / 5px 9px repeat-y; }
+.isk[data-skin="butter"] .isl-pill.orange { color: var(--b-on) !important; }
+.isk[data-skin="butter"]:not([data-night]) .isl.big .isl-av { background: #FEE500; }

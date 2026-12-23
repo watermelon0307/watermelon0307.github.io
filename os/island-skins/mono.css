@@ -1,0 +1,23 @@
+/* 靈動島造型「黑白」：一枚黑白底片色的名牌。左邊壓著一顆實心黑圓、外圈是細斜紋銅版線，數字用襯線斜體；夜裡整個反過來 */
+.isk[data-skin="mono"] {
+  --isk-surface: linear-gradient(180deg, #fff, #ECECEA); --isk-ink: #111; --isk-ink-2: #2B2B2B; --isk-dim: #505050; --isk-line: #111;
+  --isk-accent: #111; --isk-timer: #111; --isk-timer-soft: #111; --isk-timer-track: #00000029; --isk-green: #1F6B45; --isk-red: #A2322A; --isk-red-soft: transparent;
+  --isk-btn: transparent; --isk-bar: #00000029; --isk-bar-fg: #111; --isk-bar-r: 0; --isk-ring-w: 2; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #111; --isk-hw: #1B1B1B;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line); --isk-shadow-big: var(--isk-shadow), inset 0 0 0 4px var(--m-gap), inset 0 0 0 4.7px var(--isk-line); --isk-shadow-b: inset 0 0 0 1px var(--isk-line), inset 0 0 0 3px var(--m-gap), inset 0 0 0 3.6px var(--isk-line);
+  --m-gap: #FBFBFA; --m-on: #F7F7F5; --m-halo: #F4F4F2; --m-drop: #00000080; --m-hatch: #0000009E;
+}
+.isk[data-skin="mono"][data-night], .isk[data-skin="mono"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #262626, #0F0F0F); --isk-ink: #F2F2F0; --isk-ink-2: #DADAD8; --isk-dim: #B0B0AE; --isk-line: #EDEDEB; --isk-accent: #F2F2F0; --isk-timer: #F2F2F0; --isk-timer-soft: #F2F2F0; --isk-timer-track: #FFFFFF38; --isk-green: #93D9B3; --isk-red: #FFB0A6;
+  --isk-bar: #FFFFFF38; --isk-bar-fg: #F2F2F0; --isk-focus: #F2F2F0; --m-gap: #1C1C1C; --m-on: #0E0E0E; --m-halo: #0E0E0E; --m-drop: #000; --m-hatch: #FFFFFF8C;
+}
+/* 外圈 3px 的細斜紋 */
+.isk[data-skin="mono"] .bk { box-shadow: 0 14px 24px -14px var(--m-drop); }
+.isk[data-skin="mono"] .bk::before { content: ""; position: absolute; inset: -3.5px; border-radius: calc(var(--isl-r) + 3.5px); background: repeating-linear-gradient(135deg, var(--m-hatch) 0 .8px, transparent .8px 2.6px), var(--m-halo); }
+/* 左邊的實心圓：計時與音樂的圖示反白在上面 */
+.isk[data-skin="mono"] .isl-c [class="isl-lead"] { width: 27px; height: 27px; margin-left: -5px; border-radius: 50%; background: var(--isk-ink); color: var(--m-on); --isk-accent: var(--m-on); --isk-green: var(--m-on); --isk-timer: var(--m-on); --isk-timer-soft: var(--m-on); --isk-timer-track: #888; }
+.isk[data-skin="mono"] :is(.isl-trail, .isl-big, .isl-prog) { font-family: Georgia, "Times New Roman", serif; font-style: italic; font-weight: 400; } .isk[data-skin="mono"] .isl-trail { font-size: 15px; }
+.isk[data-skin="mono"] .isl-usew { font-style: normal; font-weight: 600; }
+.isk[data-skin="mono"] .isl-txt b { font-family: Georgia, "Songti TC", "Songti SC", "Noto Serif TC", "Noto Serif SC", serif; }
+.isk[data-skin="mono"] :is(.isl-av, .isl-cv) { box-shadow: 0 0 0 1.5px var(--isk-line); }
+.isk[data-skin="mono"] .isl-pill { box-shadow: inset 0 0 0 1.2px currentColor; } .isk[data-skin="mono"] .isl-pill.orange { color: var(--m-on) !important; box-shadow: none; }
+.isk[data-skin="mono"] .isl-bar { height: 3px; }
