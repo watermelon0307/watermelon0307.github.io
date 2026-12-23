@@ -28,6 +28,7 @@ export async function install(inst, W, openOld) {
   const brief = async (fn) => { const fresh = !stage; let s = stage; if (fresh) { over(() => {}); s = stage; box.classList.add('bare'); } try { return await fn(s); } catch (e) { s.fail(e); if (fresh) await new Promise((r) => setTimeout(r, 2400)); } finally { if (fresh && stage === s && !s.views.length && !s.layers.length) shut(); else box?.classList.remove('bare'); } };
   const prevBack = W.handleBack;
   W.handleBack = function () { if (stage) { stage.back(); return true; } return prevBack ? prevBack.apply(W, arguments) : false; };
+  const prevDrag = W.nestDrag; W.nestDrag = function () { return stage ? stage.drag() : prevDrag ? prevDrag.apply(W, arguments) : null; };   // 左緣往右拖：先拉這一層
   const open = (k, p) => over((s) => { box.classList.remove('bare'); go(s, k, p); });
   const person = (id) => (id === pid() ? inst.setState({ page: 'me', ptab: 'posts' }) : open('person', { id }));
   const view = (list, i) => over((s) => { if (!s.views.length) box.classList.add('bare'); const l = s.viewer(list, i); l.done.then(() => { if (stage === s && !s.views.length) shut(); }); });

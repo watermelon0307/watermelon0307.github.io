@@ -87,7 +87,7 @@ export default function (X) {
     (from?.matches?.(':focus-visible') && row.contains(from) ? card.querySelector('button') : el).focus({ preventScroll: true });
   }
   X.ext.present = present;
-  X.onBack(() => { if (!open) return null; open.close(); return true; });
+  X.onBack((look) => { if (!open) return null; if (!look) open.close(); return true; });
   X.on('close', () => open?.close(true));
   X.on('changed', () => { /* 選單開著的時候那一則被收回：動作自己會再檢查一次 */ });
 

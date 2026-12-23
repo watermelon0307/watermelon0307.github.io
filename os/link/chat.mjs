@@ -30,7 +30,7 @@ export default async function (X) {
     if (!lay) { const box = h('div.lkc-lay'); X.root.append(box); lay = new Stage(box, { embedded: true }); }
     return lay;
   };
-  X.onBack(() => { if (X.over.stage || !lay?.layers.length) return null; lay.back(); return true; });
+  X.onBack((look) => { if (X.over.stage || !lay?.layers.length) return null; if (!look) lay.back(); return true; });
   X.on('close', () => lay?.reset());
   for (const part of [mine, menu, forward, later, threads, outbox, read]) try { part(X); } catch (e) { console.warn('[link] 聊天進階', e); }
 

@@ -61,14 +61,9 @@ W.handleBack = function () {
 W.hasBack = () => true;
 /** 左緣往右拖：拉的是最上面那一頁；面板、還沒存的內容、舊畫面拉過頭就等於按返回。退到底了回 null，交給外面 */
 W.nestDrag = function () {
-  const s = live.get(at)?.stage, over = (p, v) => p > .33 || v > .0009; if (!s) return null;
-  if (legacy || s.layers.length || (s.views.length > 1 && s.top.ask)) return { move() {}, end(p, v) { if (over(p, v)) W.handleBack(); } };
-  if (s.views.length < 2) return null;
-  const v = s.top, el = v.el, under = s.views.at(-2).el, clean = () => { el.style.transition = el.style.transform = ''; }; under.style.visibility = ''; el.style.transition = 'none';
-  return { move(p) { el.style.transform = `translate3d(${Math.max(0, Math.min(1, p)) * 100}%,0,0)`; }, end(p, q) {
-    const go = over(p, q); el.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)'; el.style.transform = go ? 'translate3d(100%,0,0)' : 'translate3d(0,0,0)';
-    setTimeout(() => { if (go && s.top === v) { el.style.visibility = 'hidden'; s.pop(v); } else { clean(); if (s.top === v) under.style.visibility = 'hidden'; } }, 210);
-  } };
+  const s = live.get(at)?.stage; if (!s) return null;
+  if (legacy) return { move() {}, end(p, v) { if (p > .33 || v > .0009) W.handleBack(); } };
+  return s.layers.length || s.views.length > 1 ? s.drag() : null;
 };
 
 // ---------- 主題 ----------

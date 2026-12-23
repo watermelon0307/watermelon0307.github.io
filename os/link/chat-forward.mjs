@@ -46,7 +46,7 @@ export default function (X) {
     if (X.shotOf) items.push(['長圖', 'image', () => { const ms = chosen(C); stop(C); X.shotOf(C, ms); }]);
     C.pickBar.replaceChildren(...items.map(([label, ic, fn]) => h('button', { disabled: !n, onclick: fn }, icon(ic, 22), h('span', label))));
   }
-  X.onBack(() => { if (!S.chat?.picking) return null; stop(S.chat); return true; });
+  X.onBack((look) => { if (!S.chat?.picking) return null; if (!look) stop(S.chat); return true; });
   X.on('close', (C) => { X.main.classList.remove('lkc-picking'); C.picking = null; C.pickHead?.remove(); C.pickBar?.remove(); });
   X.salt((m, C) => (C.picking ? (C.picking.has(m.id) ? 'on' : 'off') : ''));
   X.look((node, m, C) => {

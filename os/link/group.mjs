@@ -21,7 +21,7 @@ export default function (X) {
 
   // ---------- 頻道抽屜 ----------
   const shut = (now) => { if (!draw) return false; const d = draw; draw = null; d.off(); X.main.inert = false; if (now) { d.dim.remove(); d.el.remove(); } else { d.dim.classList.add('out'); d.el.classList.add('out'); setTimeout(() => { d.dim.remove(); d.el.remove(); }, 210); } return true; };
-  X.onBack(() => shut() || null); X.on('close', () => shut(true));
+  X.onBack((look) => (look ? !!draw : shut()) || null); X.on('close', () => shut(true));
   function drawer() {
     const C = X.S.chat, i = group(C); if (!i || draw) return; X.setPanel('');
     const el = h('aside.so.gc-draw', { role: 'dialog', 'aria-modal': 'true', 'aria-label': '頻道' }), dim = h('div.so.gc-dim', { onclick: () => shut() });

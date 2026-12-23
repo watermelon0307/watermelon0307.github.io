@@ -190,10 +190,10 @@ class View {
 export class Stage {
   /** exit()：第一頁按返回時要做的事。embedded：疊在別的畫面上（不搶 WOS.handleBack） */
   constructor(root, { exit, embedded = false } = {}) {
-    this.root = root; root.classList.add('so'); stages.set(root, this);
+    this.root = root; this.embedded = embedded; root.classList.add('so'); stages.set(root, this);
     this.exit = exit || (() => false); this.views = []; this.layers = [];
     this.toastEl = h('div.so-toast', { role: 'status', 'aria-live': 'polite' }); root.append(this.toastEl);
-    if (!embedded && window.WOS) { const prev = window.WOS.handleBack; window.WOS.handleBack = () => this.back(true) || (prev ? prev.call(window.WOS) : false); }
+    if (!embedded && window.WOS) { const W = window.WOS, prev = W.handleBack, pull = W.nestDrag; W.handleBack = () => (prev && prev.call(W)) || this.back(true); W.nestDrag = () => (pull && pull.call(W)) || this.drag(); }
     root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing && this.layers.length) { e.stopPropagation(); this.back(); } });
   }
   get top() { return this.views[this.views.length - 1] || null; }
@@ -223,10 +223,21 @@ export class Stage {
     const l = this.layers[this.layers.length - 1];
     if (l) { l.close(); return true; }
     const v = this.top;
-    if (v?.ask) { Promise.resolve(v.ask()).then((ok) => { if (ok !== false) { v.ask = null; this.back(fromShell); } }); return true; }
+    if (v?.ask) { Promise.resolve(v.ask()).then((ok) => { if (ok !== false) { v.ask = null; this.back(); } }); return true; }
     if (this.views.length > 1) { this.pop(); return true; }
     if (fromShell) return false;
     this.exit(); return true;
+  }
+  /** 外殼從左緣往右拖：拉的是最上面那一頁。有面板、有還沒存的內容，拉過頭就等於按一次返回；退到底了，疊在別的畫面上的拉整層，其他回 null 交給外殼拉視窗 */
+  drag() {
+    const over = (p, q) => p > .33 || q > .0009, v = this.top; if (this.pulled) return { move() {}, end() {} };
+    if (this.layers.length || v?.ask) return { move() {}, end: (p, q) => { if (over(p, q)) this.back(true); } };
+    const whole = this.views.length < 2; if (!v || (whole && !this.embedded)) return null;
+    const el = whole ? this.root : v.el, under = whole ? null : this.views.at(-2).el; if (under) under.style.visibility = ''; el.classList.add('pull');
+    return { move: (p) => { el.style.transform = `translate3d(${(Math.max(0, Math.min(1, p)) * 100).toFixed(2)}%,0,0)`; }, end: (p, q) => {
+      const go = over(p, q); this.pulled = true; el.classList.add('let'); el.style.transform = go ? 'translate3d(100%,0,0)' : 'translate3d(0,0,0)';
+      setTimeout(() => { this.pulled = false; if (go && this.top === v) { el.style.visibility = 'hidden'; this.back(); return; } el.classList.remove('pull', 'let', 'in'); if (whole) el.classList.add('stay'); el.style.transform = ''; if (under && this.top === v) under.style.visibility = 'hidden'; }, still() ? 0 : 210);
+    } };
   }
   reset() { while (this.layers.length) this.layers[this.layers.length - 1].close(); while (this.views.length > 1) { const v = this.views.pop(); this.#kill(v); v.el.remove(); } const v = this.top; if (v) { v.el.style.visibility = ''; v.el.inert = false; } }
   destroy() { while (this.layers.length) this.layers[this.layers.length - 1].close(); for (const v of this.views.splice(0)) { this.#kill(v); v.el.remove(); } stages.delete(this.root); }

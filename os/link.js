@@ -2903,7 +2903,25 @@
     var C = S.chat; if (C && C.panel && top().v === 'chat') { setPanel(''); return true; }
     return back();
   }
-  if (W) { var hb = W.handleBack; W.handleBack = function () { return closeTop() || (hb ? hb() : false); }; }
+  /** 按返回會不會只退聊天室裡的一步（和 closeTop 同一個順序；只問，不動） */
+  function hasTop() {
+    var C = S.chat;
+    return each(ext.backs, true).length > 0 || !viewer.hidden || !!shOpen || !!(C && C.panel && top().v === 'chat') || S.nav.length > (directRoute ? 2 : 1);
+  }
+  if (W) {
+    var hb = W.handleBack, nd = W.nestDrag;
+    W.handleBack = function () { return closeTop() || (hb ? hb() : false); };
+    // 外殼從左緣往右拖：疊著的小程式、名片拉的是那一頁；面板、看圖、資訊頁拉過頭就退一步；都沒有才拉整個視窗
+    W.nestDrag = function () {
+      var d = nd ? nd.call(W) : null; if (d) return d;
+      if (ext.over && ext.over.stage && !each(ext.backs, true).length) return ext.over.stage.drag();
+      if (!hasTop()) return null;
+      return {
+        move: function (p) { main.style.transform = 'translate3d(' + Math.min(26, p * 80).toFixed(1) + 'px,0,0)'; },
+        end: function (p, v) { main.style.transform = ''; if (p > 0.33 || v > 0.0009) closeTop(); }
+      };
+    };
+  }
   document.addEventListener('wos:shown', function () { if (S.gate && S.gate.state !== 'ok') boot(true); });
 
   // 給 os/link/*.mjs 用的把手：登記用的函式、畫面小工具、聊天室的動作。S.chat 是現在的聊天室（C）。

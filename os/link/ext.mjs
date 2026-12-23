@@ -11,6 +11,7 @@
 //     X.format((m, C) => 節點陣列 或 null);               // 內文排版（Markdown、翻譯）
 //     X.view('threads', (t) => …);  X.go({ v: 'threads', id });  // Link 自己的一整頁（畫在 X.main）
 //     X.on('open', (C) => …);                             // open close info added(訊息們) composer input(C, 文字) panel(C, 名字) ready
+//     X.onBack((look) => …);                              // 返回鍵：我有東西可以收就收起來並回傳 true；look 是 true 時只回答「有沒有」，不要真的收（左緣右滑在問）
 //     X.ext.panel / X.ext.member                          // ＋面板、點成員頭像：各只有一個主人（tools.mjs、person.mjs）
 //   }
 //
