@@ -29,7 +29,7 @@
     var r = K.read(), y = main.scrollTop, h = '<div class="ls-in">' + wallBox('ls-hero', '<span class="ls-state">' + (r ? '開著' : '關著') + '</span><div class="lk-face">' + K.clockHtml() + '</div>');
     if (!r) h += '<p class="ls-lead">開啟後，需圖案或數字才能進入餘溫。</p>' +
       '<h3 class="ls-sec">先知道這幾件事</h3><div class="ls-card"><ul class="ls-know">' +
-      '<li>' + svg(IC.veil) + '<b>只鎖餘溫的畫面</b>並非資料加密，能讀取本機檔案的人仍看得到內容。</li>' +
+      '<li>' + svg(IC.veil) + '<b>只鎖餘溫的畫面</b>不是資料加密，能讀取本機檔案的人仍看得到。</li>' +
       '<li>' + svg(IC.key) + '<b>忘記了也進得來</b>可用密保問題或帳號驗證解鎖，或申請後等 24 小時。資料不會刪除。</li>' +
       '<li>' + svg(IC.call) + '<b>重要的不會被擋</b>來電、鬧鐘與求助專線仍會顯示。</li>' +
       '<li>' + svg(IC.lock) + '<b>只留在這台裝置</b>不存原文、不同步，換裝置需重新設定。</li></ul></div>' +
