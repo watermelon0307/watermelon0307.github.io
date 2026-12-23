@@ -99,6 +99,39 @@ export function visitor(p,angle){
   return body;
 }
 
+// Cache only the visible parts of the projection. A fresh network
+// snapshot may change positions or relay status without changing a pose.
+export function crowd(parent,library){
+  let layer,turn,orientation;
+  const saved=[];
+  return (peers,angle)=>{
+    if(!peers?.length){
+      if(turn){layer.clear();turn=null;saved.length=0;}
+      return;
+    }
+    let rebuild=saved.length!==peers.length,moved=orientation!==angle;
+    for(let i=0;i<peers.length&&!rebuild;i++){
+      const p=peers[i],old=saved[i];
+      rebuild=old.waving!==(p.gesture!==undefined)||old.face.length!==p.face.length;
+      for(let j=0;j<p.face.length&&!rebuild;j++)rebuild=old.face[j]!==p.face[j];
+      if(old.x!==p.x||old.z!==p.z)moved=true;
+    }
+    if(rebuild){
+      layer??=library.layer(parent,true);
+      saved.length=peers.length;
+      turn=layer.turnable(peers.map((p,i)=>{
+        saved[i]={face:p.face.slice(),waving:p.gesture!==undefined};
+        return visitor({face:p.face,gesture:p.gesture,x:0,z:0},0);
+      }));
+    }else if(!moved)return;
+    for(let i=0;i<peers.length;i++){
+      saved[i].x=peers[i].x;saved[i].z=peers[i].z;
+    }
+    orientation=angle;
+    turn(peers,angle);
+  };
+}
+
 export function traveler(parent,library){
   const torso=library.layer(parent,true);
   const limbs=[-1,1].map(side=>({side,leg:library.layer(torso.group,true),arm:library.layer(torso.group,true)}));

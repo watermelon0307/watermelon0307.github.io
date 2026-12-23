@@ -2,6 +2,24 @@
 
 [手機操作圖](../warmth-join.html) · [網頁版說明](../warmth-v1.6.36-release.md) · [揪團與群內權限](plans.md) · [個人待辦](tasks.md) · [手動匯出](calendar.md)
 
+## 回覆投票前也能比對角色作息
+
+[六頁手機操作圖](../warmth-vote-time.html) · [網頁 V1.7.4](../warmth-v1.7.4-release.md)
+
+在進行中的揪團點「也對照角色作息」。每個成員只能比對自己在這台裝置帶進來的角色。角色和收件人都不必是發起人。原本的「對照我的行事曆」仍只讀個人行程，不要求群友同意 AI。
+
+1. `POST /api/link/agenda` 的 `checkGuest` 是餘溫本機操作。只接受揪團與群組識別、本人席位版本、成員範圍版本及角色參照。先用 `practiceSeat` 和本人存檔檢查角色建立時間、生活、分享、手機、行程、關係及鎖定狀態。和發起前比對共用同一份角色授權檢查與時間計算。
+2. 沿用目前登入身分向 `room` 和 `ai` 確認真人群組、本人和全員同意版本，再由 `plans.list` 取得該人能參加的最新揪團。只有伺服器公布且仍能投票的時段可以比對。每次檢查都重讀，不接收自填的候選時刻、姓名或行程。雲端請求不包含個人待辦、角色作息、比對結果及未送出的選擇。
+3. 個人行程依餘溫行事曆，角色則換算當地時間。排除個人撞期或全天事項、角色作息衝突和推估的空檔，只有已存日程顯示有空的候選可直接勾選。角色沒有該日日程時按平常作息推估，不建立日程。活動出席仍由各自的活動設定管理。
+4. 第一輪結果限本機前景，至多兩分鐘。點選套用後會在原期限內再次核對。角色重建、授權或有效結果改變、本人已在別處投票、時區變動、關閉、收合或到期時，不套用原結果。其他人的票數變動不清掉自己的草稿。撤銷通知一到就收起比對，沒有即時通知的變化在下一次核對時生效。
+5. 只取代螢幕上的勾選，後續使用原有的「核對回覆」及「送出回覆」。不自動送票、派發通知、叫用模型或寫入私人行事曆。只有明確送出的個人選票會保存在原有的雲端投票表。沒有新資料表或資料遷移，回退前版仍保留已送選票。
+
+### 投票比對驗收
+
+- `node --test tools/link-test/{agenda,plans,proposal,vote-review}.test.mjs tools/check/agenda-availability.test.mjs` 核對半開區間、跨午夜、日光節約時間、取消後重開、晚到請求、時鐘回撥、同名重建、他人投票及原資料被就地更新。
+- 在隔離的 PostgreSQL、Auth、PostgREST、Realtime 與真實網頁跑 `tools/link-test/plans.e2e.mjs`。`PRACTICE_MODE=guestVote` 測三個帳號的確認與送票，另跑 `guestVoteLock`、`guestVoteChanged`、`guestVoteReplaced`、`guestVoteConsent` 及 `guestVoteOther`。點入期間不發訊息，投票請求只有明確確認的選項。保留原先 `guest`、`calendar` 與 `interrupt` 的檢查。
+- `VOTE_TIME_GUIDE=1 node tools/check/club-guide.e2e.mjs` 測 320 到 1280 像素及六張圖。`OFFLINE_LINK=1 OFFLINE_DIRECT=1` 搭配前版執行 `tools/check/offline-upgrade.e2e.mjs`。斷線時仍須等連線恢復才能查投票。正式帳號與跨裝置實機另驗。
+
 ## 發起前比對
 
 [六頁手機圖解](../warmth-time-check.html) · [V1.6.61 網頁操作](../warmth-v1.6.61-release.md)
