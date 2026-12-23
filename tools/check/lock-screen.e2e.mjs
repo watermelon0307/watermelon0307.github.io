@@ -104,6 +104,24 @@ try{
   assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'{}').n||0,ST),0);
   console.log('✓ 錯 5 次要等，等完畫對就開，次數清掉');
 
+  // 外殼開著對話框或全螢幕時上鎖：它們在瀏覽器的最上層，要讓開；解開後對話框放回原樣，寫到一半的字還在
+  await page.waitForTimeout(600);
+  await page.evaluate(()=>{const d=document.createElement('dialog');d.id='t-dlg';d.innerHTML='<input>PRIVATE_DIALOG<button id="t-fs">全螢幕</button>';window.__closed=0;d.onclose=()=>__closed++;document.body.append(d);d.showModal();d.querySelector('input').value='寫到一半';document.getElementById('t-fs').onclick=()=>d.querySelector('input').requestFullscreen();});
+  await page.locator('#t-fs').click();await page.waitForFunction(()=>!!document.fullscreenElement);
+  await page.evaluate(()=>WarmthOS.screenLock.now());await page.waitForFunction(()=>!document.fullscreenElement);
+  assert.equal(await page.evaluate(()=>document.getElementById('t-dlg').matches(':modal')),false,'對話框不能擋住鎖屏');
+  await page.evaluate(()=>document.documentElement.classList.replace('wos-on','wos-oncall'));await page.waitForFunction(()=>!document.documentElement.classList.contains('wos-locked'));
+  assert.ok(await page.locator('#t-dlg').isHidden(),'通話中還沒解鎖，對話框不能跑出來');await page.evaluate(()=>document.documentElement.classList.replace('wos-oncall','wos-on'));await page.waitForFunction(()=>document.documentElement.classList.contains('wos-locked'));
+  // Face ID 還沒回來時照樣能畫；核對圖案的時候按 Face ID，輸入板不能壞掉
+  await page.evaluate(k=>{const r=JSON.parse(localStorage.getItem(k));r.bio={id:btoa('x')};localStorage.setItem(k,JSON.stringify(r));navigator.credentials.get=()=>new Promise((_,no)=>setTimeout(()=>no(new Error('cancel')),200));},K);
+  await open(PAT);await gone();await page.waitForTimeout(600);
+  assert.deepEqual(await page.evaluate(()=>{const d=document.getElementById('t-dlg'),r=[d.matches(':modal'),d.querySelector('input').value,__closed];d.close();d.remove();return r;}),[true,'寫到一半',0]);
+  await page.evaluate(()=>WarmthOS.screenLock.now());await L().locator('[data-m="bio"]').waitFor();{const m=L().locator('[data-m="pat"][aria-pressed="false"]');if(await m.count())await m.click();}
+  await draw(L(),BAD);await L().locator('[data-m="bio"]').click();await page.waitForTimeout(2200);assert.equal(await L().locator('.lk-pat.off').count(),0,'輸入板不能停在按不動');
+  await L().locator('[data-m="bio"]').click();await draw(L(),PAT);await gone();
+  await page.evaluate(k=>{const r=JSON.parse(localStorage.getItem(k));delete r.bio;localStorage.setItem(k,JSON.stringify(r));},K);await page.waitForTimeout(600);
+  console.log('✓ 對話框、全螢幕不會蓋住鎖屏；系統驗證和圖案同時來也不會卡住');
+
   // 來電、鬧鐘、求助
   await page.evaluate(()=>WarmthOS.screenLock.now());
   await L().locator('[data-k="help"]').click();assert.ok(await L().locator('.lk-lines a[href^="tel:"]').count()>=4);await shot('help');
@@ -117,6 +135,7 @@ try{
   await page.evaluate(async()=>{const r=await(await fetch('/api/characters',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name:'小雪',data:{opening:'你好。',persona:'冷淡但很照顧人。'}})})).json(),c=r.character;const x=await fetch('/api/characters/'+c.id+'/call-me',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});if(!x.ok)throw Error('call '+x.status);});
   const ans=page.locator('#wos-island [data-a="answer"]');await ans.waitFor({timeout:15000});await page.waitForTimeout(500);await shot('call');
   assert.ok(await ans.evaluate(b=>{const r=b.getBoundingClientRect();return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),'接聽鍵按得到');
+  { let hit=false;for(let i=0;i<24&&!hit;i++){await page.keyboard.press('Tab');const w=await page.evaluate(()=>{const a=document.activeElement;return a.closest('#wos-island [data-a="answer"]')?'answer':a.closest('#wos-island,#wos-lock')?'in':'out';});assert.notEqual(w,'out');hit=w==='answer';}assert.ok(hit,'鍵盤走得到接聽鍵'); }
   await ans.click();await page.waitForFunction(()=>/^#\/call\//.test(location.hash)&&!document.documentElement.classList.contains('wos-locked'));
   assert.ok(await L().isHidden(),'通話畫面不被擋');await page.waitForTimeout(900);await shot('oncall');
   await page.locator('.wos-pill').click();await page.waitForFunction(()=>document.documentElement.classList.contains('wos-locked'));assert.ok(await L().isVisible());assert.ok(await hiddenBelow(),'縮小通話後還是鎖著');

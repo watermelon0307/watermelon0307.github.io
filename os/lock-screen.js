@@ -319,7 +319,7 @@
     if (tm.getAttribute('data-t') === s) return; tm.setAttribute('data-t', s); tm.setAttribute('datetime', s);
     tm.innerHTML = '<span data-t="' + s.slice(0, 2) + '">' + s.slice(0, 2) + '</span><em aria-hidden="true"><i></i><i></i></em><span data-t="' + s.slice(3) + '">' + s.slice(3) + '</span>'; tm.setAttribute('aria-label', s);
     box.style.setProperty('--lk-day', ((d.getHours() * 60 + d.getMinutes()) / 1440).toFixed(4));
-    var l = lang(); try { box.querySelector('.lk-date').textContent = new Intl.DateTimeFormat(l === 'zh-Hant' ? 'zh-TW' : l === 'zh-Hans' ? 'zh-CN' : l, { month: 'long', day: 'numeric', weekday: 'long' }).format(d); } catch (e) { /* 略過 */ }
+    var l = lang(); try { box.querySelector('.lk-date').textContent = new Intl.DateTimeFormat(l === 'zh-Hant' ? 'zh-TW' : l === 'zh-Hans' ? 'zh-CN' : l, { month: 'long', day: 'numeric', weekday: 'long' }).format(d).replace(/日(?=[星週周])/, '日 '); } catch (e) { /* 略過 */ }
     var say = ''; try { say = topWin().WarmthTone ? topWin().WarmthTone.text('lock') : ''; } catch (e) { say = ''; } box.querySelector('.lk-say').textContent = say;
   }
 
@@ -335,7 +335,7 @@
   root.WarmthLock = API;
 
   // ============================================================ 以下只在外殼（最上層視窗）用
-  var html = doc && doc.documentElement, el = null, pad = null, mode = '', tick = 0, seq = 0, locked = false, shown = false, hidAt = 0, hidT = 0, going = false, sheet = null, busy = false, note = '', back = null;
+  var html = doc && doc.documentElement, el = null, pad = null, mode = '', tick = 0, seq = 0, bioSeq = 0, locked = false, shown = false, hidAt = 0, hidT = 0, going = false, lowered = [], sheet = null, busy = false, note = '', back = null;
   function has(c) { return html.classList.contains(c); }
   /** 通話畫面真的在最上面（縮小之後網址還停在通話，wos-oncall 不會拿掉；桌面回來了就不算） */
   function onCall() { return has('wos-oncall') && !has('wos-on'); }
@@ -352,8 +352,21 @@
   }
   /** 底下的畫面不能用鍵盤或讀屏操作。外殼的視窗層開機後才建好，所以每一秒也會再看一次 */
   function seal(on) {
-    ['wos-layer', 'root'].forEach(function (id) { var n = doc.getElementById(id); if (!n) return; if (on && !n.hasAttribute('inert')) { n.setAttribute('inert', ''); n.setAttribute('data-lk-inert', ''); } else if (!on && n.hasAttribute('data-lk-inert')) { n.removeAttribute('inert'); n.removeAttribute('data-lk-inert'); } });
+    ['wos-layer', 'root'].forEach(function (id) { var n = doc.getElementById(id); if (!n) return; if (on && !n.hasAttribute('inert')) { n.setAttribute('inert', ''); n.setAttribute('data-lk-inert', ''); } else if (!on && n.hasAttribute('data-lk-inert')) { n.removeAttribute('data-lk-inert'); if (doc.querySelector('#ywp-root .ywp-lock')) n.setAttribute('data-ywp-inert', '1'); else n.removeAttribute('inert'); } });   // 角色鎖機還在：交給它自己解開
+    topLayer(on);
     if (on) { var a = doc.activeElement; if (a && a.tagName === 'IFRAME' && !(el && el.contains(a))) grab(); }
+  }
+  /** 全螢幕的影片、外殼開著的對話框（showModal）在瀏覽器的最上層：會露在鎖屏上面，對話框還會讓鎖屏整片按不動。
+      鎖著時退出全螢幕、把對話框收起來（拿下來再放回原位，不會觸發它的 close，寫到一半的內容還在），解開後再打開 */
+  function topLayer(on) {
+    try {
+      if (!on) { if (!locked) lowered.splice(0).forEach(function (d) { if (d.isConnected && !d.open) d.showModal(); }); return; }   // 通話中只是讓開，還沒解鎖，對話框繼續收著
+      if (doc.fullscreenElement || doc.webkitFullscreenElement) { var p = (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); if (p && p.catch) p.catch(function () { /* 略過 */ }); }
+      Array.prototype.forEach.call(doc.querySelectorAll('dialog[open]'), function (d) {
+        if (!d.matches(':modal') || el && el.contains(d)) return;
+        var up = d.parentNode, next = d.nextSibling; up.removeChild(d); up.insertBefore(d, next); d.removeAttribute('open'); if (lowered.indexOf(d) < 0) lowered.push(d);
+      });
+    } catch (e) { /* 太舊的瀏覽器不認得 :modal，也沒有 showModal 以外的最上層 */ }
   }
   function grab() { try { var a = doc.activeElement; if (a && a !== doc.body && a.blur && !(el && el.contains(a))) a.blur(); (el.querySelector('.lk-panel') || el).focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
   function msg(s, tone) { var m = el && el.querySelector('.lk-msg'); if (!m) return; if (m.textContent !== s) m.textContent = s; m.className = 'lk-msg' + (tone ? ' ' + tone : ''); }
@@ -403,13 +416,15 @@
     }, function () { if (s !== seq) return; busy = false; P.off(false); P.clear(); noHash(); });
   }
   function tryBio() {
-    var s = ++seq, r0 = JSON.stringify(read()); busy = false;
-    bioCheck().then(function (ok) { if (s !== seq || !locked) return; if (ok && JSON.stringify(read()) === r0) opened(); else { note = t('bio_no'); paint(); } }, function () { if (s !== seq) return; note = t('bio_no'); paint(); setTimeout(function () { if (s === seq) { note = ''; paint(); } }, 4000); });
+    if (busy) return;   // 圖案或數字正在核對：等它有結果，不然那一次會被丟掉、輸入板也不會再打開
+    var b = ++bioSeq, r0 = JSON.stringify(read());   // 和圖案、數字各記各的：等 Face ID 的時候照樣能畫，哪一個先對就用哪一個
+    var no = function () { if (b !== bioSeq || !locked) return; note = t('bio_no'); paint(); setTimeout(function () { if (b === bioSeq && note === t('bio_no')) { note = ''; paint(); } }, 4000); };
+    bioCheck().then(function (ok) { if (b !== bioSeq || !locked) return; if (ok && JSON.stringify(read()) === r0) opened(); else no(); }, no);
   }
   function noHash() { open('<h2>' + esc(t('name')) + '</h2><p>' + esc(t('nohash')) + '</p><button type="button" class="lk-btn" data-k="enter">' + esc(t('enter')) + '</button>', 'nohash'); }
   function opened() { patch({ n: null, u: null, ask: null, seen: Date.now() }); flag(true); syncAccount(); release(); }
   function release() {
-    if (!locked) return; locked = false; seq++; busy = false; clearInterval(tick); tick = 0; flag(true);
+    if (!locked) return; locked = false; seq++; bioSeq++; busy = false; clearInterval(tick); tick = 0; flag(true);
     var gone = el, quick = calm() || !gone || gone.hidden; close(); el = null; pad = null;
     if (gone) { gone.classList.add('out'); gone.setAttribute('inert', ''); setTimeout(function () { gone.remove(); }, quick ? 0 : 420); }
     cover();
@@ -485,7 +500,8 @@
   function onKey(e) {
     if (!locked || !el || el.hidden || above(e.target)) return;
     var inside = el.contains(e.target); if (!inside) e.stopImmediatePropagation();   // 外殼的快速鍵在鎖著時不作用
-    if (e.key === 'Tab') { var L = Array.prototype.filter.call((sheet || el).querySelectorAll('button:not([disabled]),a[href],input'), function (n) { return n.offsetParent !== null; }), i = L.indexOf(doc.activeElement); if (!inside || i < 0 || (e.shiftKey ? i === 0 : i === L.length - 1)) { e.preventDefault(); if (L.length) L[e.shiftKey ? L.length - 1 : 0].focus(); } return; }
+    if (e.key === 'Tab') { var L = Array.prototype.filter.call((sheet || el).querySelectorAll('button:not([disabled]),a[href],input'), function (n) { return n.offsetParent !== null; }), i = L.indexOf(doc.activeElement), edge = inside && (e.shiftKey ? i === 0 : i === L.length - 1), isl = edge && !sheet && Array.prototype.filter.call(doc.querySelectorAll('#wos-island button'), function (n) { return n.offsetParent !== null; })[0]; if (isl) { e.preventDefault(); isl.focus(); return; }   // 來電的接聽、拒絕用鍵盤也按得到
+      if (!inside || i < 0 || (e.shiftKey ? i === 0 : i === L.length - 1)) { e.preventDefault(); if (L.length) L[e.shiftKey ? L.length - 1 : 0].focus(); } return; }
     if (sheet) { if (e.key === 'Escape' && /help|forgot|qa|acct|wait/.test(sheet.getAttribute('data-s'))) { e.preventDefault(); close(); } return; }
     if (mode === 'pin' && pad && pad.key && !e.isComposing) pad.key(e);
   }

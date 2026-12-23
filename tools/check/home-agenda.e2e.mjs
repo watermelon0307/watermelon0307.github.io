@@ -40,7 +40,7 @@ try{
   await wag('w1').getByText('允許顯示行程').waitFor();
   assert.ok(!(await h.locator('body').innerText()).includes('展覽'),'還沒允許就不能有內容');
   assert.deepEqual((await page.evaluate(async()=>(await(await fetch('/api/core/widgets?preview=1')).json()).data)),{});
-  const box=await wag('w2').locator('button').boundingBox();assert.ok(box.height>=39.5,'按鈕太小 '+box.height);
+  const box=await wag('w2').locator('button').boundingBox();assert.ok(box.height*320/Math.min(width,390)>=39.5,'主畫面會跟著螢幕縮小：320 寬時按鈕也要有 40，現在 '+box.height);
   await shot('ask');
   await wag('w2').locator('button').click();
   await h.locator('dialog.wag-dlg').waitFor();await shot('confirm');
