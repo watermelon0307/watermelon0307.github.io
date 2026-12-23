@@ -158,7 +158,7 @@
   function encode() {
     var cur = M().currentTheme(), c = M().clean('theme', cur), tok = parse(get('warmth.tokens')) || {}, L = parse(get('warmth.chat.look')) || {}, wp = parse(get('warmth.wallpaper')), sk = parse(get('warmth.os.skin')), notes = [];
     if (!c.ok) return { ok: false, msg: '現在的外觀有讀不懂的地方：' + c.errors.join('；') };
-    var o = { v: 1, t: c.content, x: {} }; if (!get('warmth.tokens') && !get('warmth.theme')) o.n = 1;   // 沒在工作室套過主題：對方也回到原本的介面
+    var o = { v: 1, t: c.content, x: {} }; if (!get('warmth.theme') && (parse(get('warmth.tokens')) || { tpl: 'warmth' }).tpl === 'warmth') o.n = 1;   // 沒在工作室套過主題：對方也回到原本的介面
     ['chat', 'chatFont', 'bubble', 'player', 'wBlur'].forEach(function (k) { if (tok[k] !== undefined) o.x[k] = tok[k]; });
     if (L.bub && L.bub.all && L.bub.all.b && !L.bub.all.off) o.b = { b: L.bub.all.b, n: L.bub.all.n };
     if (!(sk && sk.chat && sk.chat.active)) o.q = quickOut(L);   // 聊天室用的是「快速美化」給大家的樣子

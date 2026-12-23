@@ -269,7 +269,7 @@
   function currentTheme() {
     var tok = parse(lsGet('warmth.tokens'), null), th = lsGet('warmth.theme') || '';
     if (tok && typeof tok === 'object') tok = window.YWLook.shareTok(tok);
-    if (!tok || typeof tok !== 'object') tok = { tpl: TPL.indexOf(th) >= 0 ? th : 'star-glass' };
+    if (!tok || typeof tok !== 'object') tok = TPL.indexOf(th) >= 0 ? { tpl: th } : window.YWLook.shareTok(window.YWLook.fromTpl('warmth'));   // 沒套過主題：分享的就是原本的霧白，不是星夜玻璃
     var o = { schema: 'warmth.theme', schemaVersion: 1, name: '我的主題', base: TPL.indexOf(tok.tpl) >= 0 ? tok.tpl : 'star-glass', tokens: tok };
     var tone = lsGet('warmth.ui.tone') || 'mist'; if (TONES.indexOf(tone) >= 0) o.tone = tone;
     var w = currentWallpaper(); if (w && w.type === 'gradient') o.wallpaper = { type: 'gradient', colors: w.colors, angle: w.angle };

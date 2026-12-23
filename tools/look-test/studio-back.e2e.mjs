@@ -54,7 +54,9 @@ try {
 
   /* 分享出去：代號是大家認得的，顏色照寫 */
   const sh = await s.evaluate(() => { const L = YWLook, t = L.fromTpl('warmth'), o = L.shareTok(t); return [o.tpl, o.bg === t.bg, L.TPL.some((x) => x.id === o.tpl), L.sanitize(t).tok.tpl]; }); assert.deepEqual(sh, ['clear-sky', true, true, 'warmth']);
-  await s.evaluate(() => { const i = WOS.instance(); i.pickTpl('warmth'); }); await sleep(300); await tap(s, APPLY);
+  const code = await s.evaluate(async () => { await new Promise((R) => { WOS.instance().go('scheme'); const t = setInterval(() => { if (window.YWLookSlots) { clearInterval(t); R(); } }, 80); }); const keep = ['warmth.theme', 'warmth.tokens'].map((k) => [k, localStorage.getItem(k)]); localStorage.removeItem('warmth.theme'); localStorage.setItem('warmth.tokens', JSON.stringify(Object.assign(YWLook.fromTpl('warmth'), { binds: {} }))); const d = YWLookSlots.decode(YWLookSlots.encode().code); localStorage.removeItem('warmth.tokens'); const m = YWMarket.currentTheme().tokens.bg; keep.forEach(([k, v]) => { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); }); return [d.ok, d.none, m]; });
+  assert.deepEqual(code, [true, true, '#EDF2F7'], '沒換過主題的手機：美化碼讓對方也是原本的樣子，不會變成星夜玻璃');
+  await s.evaluate(() => { const i = WOS.instance(); i.go('theme'); i.pickTpl('warmth'); }); await sleep(300); await tap(s, APPLY);
   const st = await r.nav('Settings.dc.html', 1500); assert.equal(await st.evaluate(() => WOS.instance().labels(WOS.instance().state).inUse), '使用中：原本的樣子');
   assert.deepEqual(r.errs, []); ok('分享的代號別人認得；設定裡也照實寫');
   console.log('改壞了回得去：全部通過');
