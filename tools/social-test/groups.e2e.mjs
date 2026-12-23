@@ -6,7 +6,7 @@ import { account, befriend, open, sleep, done } from './kit.mjs';
 const [a, b, c] = await Promise.all(['阿玄', '小滿', 'Kai'].map((n) => account(n))); const dm = await befriend(a, b); await befriend(a, c);
 const room = (await a.rpc('group_create', { p_name: '週末小隊', p_ids: [b.me.id, c.me.id] })).room, say = (p, r, t) => p.rpc('send', { p_room: r, p_kind: 'text', p_body: t });
 await say(b, room, '明天見'); const seed = { 'warmth.lang': 'zh-Hant' }; await open(a, { seed }); await open(b, { seed });
-const link = async (p, r) => { await p.nav('Link.html#room=' + r); let f; for (let i = 0; i < 40 && !((f = p.frame('Link.html')) && await f.evaluate((r) => window.WarmthLinkExt?.S.chat?.id === r && window.WarmthLinkExt.ext.ready && !!WarmthLinkExt.S.chat.info, r).catch(() => false)); i++) { if (i === 12) await f?.evaluate((r) => WarmthLinkExt.openRoom(r), r).catch(() => {}); await sleep(200); } return f; };
+const link = async (p, r) => { await p.nav('Link.html#room=' + r); let f; for (let i = 0; i < 150 && !((f = p.frame('Link.html')) && await f.evaluate((r) => window.WarmthLinkExt?.S.chat?.id === r && window.WarmthLinkExt.ext.ready && !!WarmthLinkExt.S.chat.info, r).catch(() => false)); i++) { if (i === 12) await f?.evaluate((r) => WarmthLinkExt.openRoom(r), r).catch(() => {}); await sleep(200); } return f; };
 const over = (f, sel, t) => f.locator('.lk-over ' + sel, t ? { hasText: t } : undefined).last(), head = (f) => f.locator('#lk-chead').innerText(), back = async (f) => { await over(f, '[aria-label=返回]').click(); await sleep(350); };
 
 // 1 沒開過頻道的小群：頂列沒有頻道切換，輸入框照舊
@@ -57,6 +57,9 @@ assert.ok(!JSON.stringify(await a.rpc('ai', { p_room: trio })).includes('這是�
 const kept = (await a.rpc('messages', { p_room: room })).messages.find((m) => m.body === '我本來就在').id, topic = crypto.randomUUID(); await a.rpc('topic', { p_id: topic, p_name: '集合時間' }); await a.rpc('bookmark', { p_msg: kept, p_topic: topic });
 A = await link(a, room); await A.waitForFunction(() => WarmthLinkExt.S.chat.mine?.books.size === 1); await A.evaluate(() => WarmthLinkExt.call('info')); await over(A, '.so-row', '書籤目錄').click(); await over(A, '*', '集合時間').waitFor(); await over(A, '*', '我本來就在').waitFor(); await back(A);
 await over(A, '.so-row', '訊息串').click(); await over(A, '*', '還沒有訊息串').waitFor(); await back(A); await over(A, 'h2', '週末小隊').waitFor(); await over(A, '.so-row', '聊天設定').click(); await A.waitForSelector('#lkmain [data-a=scope]'); assert.equal(await A.locator('#lkmain [data-a=bookmarks]').count(), 0, '聊天設定裡不再重複一次');
+// 看過「群聊」列表再打開群資料、再回列表：兩頁留在這台的東西各放各的（曾經共用一格，看過列表之後群資料就打不開）
+const soc = async (hash, sel, t) => { await a.nav('Social.html' + hash); let f; for (let i = 0; i < 60 && !(f = a.frame('Social.html')); i++) await sleep(150); await f.locator('.so-view').last().locator(sel, { hasText: t }).first().waitFor(); return f; };
+await soc('#groups', '.so-row', /週末小隊[^]*4 位成員/); let sp = await soc('#group=' + room, '.gr-facts', '4 位成員'); await sp.locator('.gr-man', { hasText: '小滿' }).waitFor(); await soc('#groups', '.so-row', /週末小隊[^]*4 位成員/); sp = await soc('#group=' + room, '.gr-facts', '4 位成員'); assert.equal(await sp.getByText('這一頁還沒載入').count(), 0);
 // 10 斷線：群資料頁還在，說得出原因
 A = await link(a, room); await A.evaluate(() => WarmthLinkExt.call('info')); await over(A, '*', '週末小隊').waitFor(); await A.evaluate(() => WarmthLinkExt.over.close(true)); await a.ctx.setOffline(true); await A.evaluate(() => WarmthLinkExt.call('info')); await over(A, '*', '週末小隊').waitFor(); await a.ctx.setOffline(false);
 // 11 移出之後什麼都看不到

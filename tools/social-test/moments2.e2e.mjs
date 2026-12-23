@@ -10,7 +10,7 @@ const sql = (q) => execFileSync('psql', ['-qAt', '-d', process.env.DEV_DB, '-c',
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC';
 const a = await account('小安'), b = await account('藍瀨'), c = await account('Haru'), d = await account('路人'); for (const [x, y] of [[a, b], [a, c], [b, c]]) await befriend(x, y); for (const [x, ys] of [[a, [b, c]], [b, [a, c]], [c, [a, b]]]) await x.rpc('moment_allow', { p_on: ys.map((y) => y.me.id) });
 let n = 0; const ok = (t) => console.log('ok ' + ++n + ' ' + t), post = (u, p) => u.rpc('moment_post', { p: { key: uuid(), see: 'friends', data: {}, ...p } });
-await open(a, { seed: { 'warmth.lang': 'zh-Hant' } }); a.p.setDefaultTimeout(20000); await a.nav('Moments.dc.html'); await sleep(1500); let f = a.frame('Moments.dc.html');
+await open(a, { seed: { 'warmth.lang': 'zh-Hant' } }); await a.nav('Moments.dc.html'); await sleep(1500); let f = a.frame('Moments.dc.html');
 await f.waitForFunction(() => window.WOS?.instance?.()?.__moments?.D.S.state === 'ok', null, { timeout: 45000 });
 const top = (s, o) => f.locator('.mvx-over:not(.out) ' + s, o), go = async (k, p = {}) => { await f.evaluate(([k, p]) => WOS.instance().__moments.open(k, p), [k, p]); await top('.so-view').last().waitFor(); await sleep(900); }, back = async () => { await f.evaluate(() => WOS.handleBack()); await sleep(450); };
 const home = async () => { for (let i = 0; i < 6 && await f.evaluate(() => !!document.querySelector('.mvx-over:not(.out)')); i++) await back(); await sleep(300); }, pull = () => f.evaluate(() => WOS.instance().__moments.D.pull());

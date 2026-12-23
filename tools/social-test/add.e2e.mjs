@@ -35,14 +35,16 @@ const send = async (who, by, note = '', first = note) => {
 const search = async (q) => { await f.locator('.so-find input').fill(q); await sleep(150); await f.locator('.so-row').first().click(); await f.waitForSelector('.ps-hero'); };
 
 // 1 虹信號：對方接受後，名片變成好友頁
-await handle.rpc('status'); await search(handle.me.handle); assert.equal(await text('.ps-hero .nm'), '藍瀨'); await f.waitForSelector('.ps-hero .so-av > .st');   // 選「公開」的人，還不是好友也看得到在線
+await handle.rpc('status'); await search('虹信號：' + handle.me.handle); assert.equal(await text('.ps-hero .nm'), '藍瀨'); await f.waitForSelector('.ps-hero .so-av > .st');   // 選「公開」的人，還不是好友也看得到在線
 const q1 = await send(handle, 'handle', '我是 Haru'); assert.equal((await A.rpc('contacts')).friends.length, 1, '還沒接受，不是好友');
 await handle.rpc('respond', { p_id: q1.id, p_accept: true }); assert.ok((await A.rpc('contacts')).friends.some((x) => x.id === handle.me.id)); await back();
 // 2 UID：對方婉拒，我這邊仍然是等待通過
-await search(String(uid.me.uid)); assert.equal(await f.locator('.ps-hero .so-av > .st').count(), 0, '沒選公開的，陌生人看不到在線'); const q2 = await send(uid, 'uid'); await uid.rpc('respond', { p_id: q2.id, p_accept: false });
+await f.locator('.so-find input').fill('UID ' + uid.me.uid); await f.locator('.so-find input').press('Enter'); await f.waitForSelector('.ps-hero'); assert.equal(await f.locator('.ps-hero .so-av > .st').count(), 0, '沒選公開的，陌生人看不到在線'); const q2 = await send(uid, 'uid'); await uid.rpc('respond', { p_id: q2.id, p_accept: false });
 assert.equal((await A.rpc('requests')).outgoing.find((x) => x.to.id === uid.me.id).status, 'pending', '婉拒不告訴申請的人'); await back();
 // 3 手機號
 if (sql) { await search('0' + E164.slice(3)); await send(phone, 'phone'); await back(); }
+// 朋友傳來的連結，整段貼上也打得開
+await search('夏木 邀請你在餘溫 WARMTH 加好友 ' + WEB + '/index.html?add=' + qr.me.code); assert.equal(await text('.ps-hero .nm'), '夏木'); await back();
 await f.locator('[aria-label=清除]').click();
 // 4 二維碼：把對方的二維碼名片畫成圖，走同一支辨識程式
 const read = await f.evaluate(async (p) => {
