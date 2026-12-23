@@ -176,7 +176,8 @@ jobs:
           node tools/perf-test/window-cache.e2e.mjs
           node tools/perf-test/window-cost.e2e.mjs
           node tools/perf-test/home-widgets.e2e.mjs
-          node tools/perf-test/weather-bottlecheck/home-agenda.e2e.mjs
+          node tools/perf-test/weather-bottle.e2e.mjs
+          node tools/check/home-agenda.e2e.mjs
           # 我的空間作品集與「我的名片」：四種來源、預設只有自己、訪客預覽同一套規則、原件不見照實說
           node tools/check/portfolio.e2e.mjs
           # 鎖屏：預設不載檔案、兩次一樣才打開、錯太多次要等、來電鬧鐘求助露得出來、三條忘記的出路不刪資料、檔案載不到也進得去
