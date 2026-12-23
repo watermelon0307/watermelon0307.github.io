@@ -45,6 +45,9 @@
     return l >= 0 ? (l > 0.55 ? 'd' : 'l') : H.classList.contains('wk-night') ? 'd' : 'l';
   }
 
+  // 介面工作室的主題氣泡日夜各一組（l、d）、沒有照片底那一組：聊天室的底是照片時，看現在是白天還是夜裡
+  function photoTone(s) { return s.d && !s.p ? Object.assign({}, s, { p: document.documentElement.classList.contains('wk-night') ? s.d : s.l }) : s; }
+
   /** 這位現在用哪一套：{ kind: 'q'|'s', from: 'one'|'studio'|'all', … }；null＝照原本的 */
   function resolve(L, who, form) {
     var r = recOf(L, who), w = whoSkin(who), k = skin(), fixed = /\bct-active\b/.test(form || '');
@@ -52,7 +55,7 @@
     if (w && w.hasBub) return { kind: 's', s: { l: w }, from: 'studio' };
     if (fixed) return null;   // 角色固定主題有自己的氣泡，給大家的那一套讓給它
     r = recOf(L, 'all');
-    if (r && r.s) return { kind: 's', s: r.s, from: 'all' };
+    if (r && r.s) return { kind: 's', s: photoTone(r.s), from: 'all' };
     if (k && k.chat && k.chat.active && k.chat.own) return { kind: 's', s: { l: k.chat }, from: 'all' };
     if (L && qShape(L.shape)) return { kind: 'q', q: { shape: L.shape, mine: L.mine, theirs: L.theirs, pkM: L.pkM, pkT: L.pkT }, from: 'all' };   // 快速美化給大家的造型
     return null;

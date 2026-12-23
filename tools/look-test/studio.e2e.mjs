@@ -72,7 +72,7 @@ try {
   /* ---- 靈動島：外殼的選擇器畫在這一頁，選了外殼的島真的換、重開還在；外殼沒有這個功能就不出現 ---- */
   const wears = (id) => r.page.waitForFunction((id) => (document.getElementById('wos-island').dataset.skin || 'classic') === id && !document.querySelector('.isk-old'), id, { timeout: 15000 }), timer = () => r.page.evaluate(() => WarmthIsland.timer.sync({ paused: true, total: 300000, left: 204000 }));
   await s.evaluate(() => WOS.instance().go('more')); await s.locator('[data-more="island"]').waitFor(); assert.match(await s.locator('[data-more="island"]').innerText(), /跟著主題/);
-  await timer(); await s.locator('[data-more="island"]').click(); await s.waitForSelector('#sd-isl .iskp-seg'); assert.equal(await pane(s), 'island'); assert.match(await s.locator('#sd-isl .iskp-now').innerText(), /聊天時.*餘溫.*其他畫面/);
+  await timer(); await s.locator('[data-more="island"]').click(); await s.waitForSelector('#sd-isl .iskp-seg'); assert.equal(await pane(s), 'island'); assert.match(await s.locator('#sd-isl .iskp-now').innerText(), /聊天時.*蕾絲.*其他畫面/, '草莓信箋帶著蕾絲排版，島也跟著');
   await s.locator('#sd-isl .iskp-seg label').nth(2).click(); await s.waitForSelector('#sd-isl .iskp-c'); assert.equal(await s.locator('#sd-isl .iskp-c').count(), await r.page.evaluate(() => WarmthIslandSkins.list().length));
   await s.waitForFunction(() => document.querySelectorAll('#sd-isl .isl-sample[data-skin]').length >= 2);
   await s.evaluate(() => [...document.querySelectorAll('#sd-isl .iskp-c')].find((x) => /汽水/.test(x.textContent)).querySelector('input').click()); await wears('soda');
