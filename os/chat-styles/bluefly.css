@@ -236,7 +236,7 @@ html[data-chat-style="bluefly"] .cr-room:not(.ob-m) .cr-list[data-shape="def"] .
 html[data-chat-style="bluefly"] .cr-room .cr-list[data-shape="def"] .cr-their.g-first .cr-col::before{content:"";position:absolute;left:0;top:-13px;width:46px;height:1px;background:var(--f-r)}
 html[data-chat-style="bluefly"] .cr-room .cr-list[data-shape="def"] .cr-their:not(.g-first):not(:has(.cp-long)){padding-left:1.5em}
 html[data-chat-style="bluefly"] .cr-room .cr-list[data-shape="def"] .cr-their:not(.g-first):not(:has(.cp-long)) + .cr-their:not(.g-first):not(:has(.cp-long)){padding-left:3em}
-html[data-chat-style="bluefly"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last:not(.g-first) .cp-tiny{display:inline-block;padding:4px 0 2px;color:var(--c-ink);font-size:1.75em;font-weight:600;line-height:1.4;letter-spacing:.2em}
+html[data-chat-style="bluefly"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last:not(.g-first) .cp-tiny{display:inline-block;padding:4px 0 2px;color:var(--c-ink);font-size:clamp(1.3em,6.1vw,1.75em);text-wrap:balance;font-weight:600;line-height:1.4;letter-spacing:.2em}
 html[data-chat-style="bluefly"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .cr-list[data-shape="def"] .xp-bub{padding:7px 13px 8px!important;background-color:var(--f-back)!important}
 html[data-chat-style="bluefly"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) :is(.cr-div > span,.cr-meta,.in:has(> span > span > .mcard) > span > span + span){padding:1px 8px!important;background:var(--f-back)}
 /* 長文 */
@@ -372,7 +372,6 @@ html.wos-wide[data-chat-style="bluefly"] .cr-room .cr-row:has(.cp-long){max-widt
   html[data-chat-style="bluefly"] .cr-room .cr-who-n{font-size:16px!important;letter-spacing:.06em}
   html[data-chat-style="bluefly"] .cr-room .cr-list{padding-left:18px!important;padding-right:18px!important}
   html[data-chat-style="bluefly"] .cr-room .is-today .cp-dd{font-size:72px}
-  html[data-chat-style="bluefly"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last:not(.g-first) .cp-tiny{font-size:1.4em;letter-spacing:.14em}
   html[data-chat-style="bluefly"] .cs-title{font-size:29px;letter-spacing:.14em}
   html[data-chat-style="bluefly"] .cs-nav [data-wx-tab]{font-size:12px;letter-spacing:.02em}
   html[data-chat-style="bluefly"] .cr-room .stkbtn{width:32px}
