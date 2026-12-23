@@ -129,7 +129,8 @@ language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); f public.warmth_link_media; c bytea;
 begin
   select * into f from public.warmth_link_media where id = p_id;
-  if f.id is null or f.have < f.parts or (f.owner <> me and public.warmth_link__is_blocked(me, f.owner)) then raise exception 'LINK_NOT_FOUND: 這個檔案已經不在了'; end if;
+  -- 只看主人有沒有封鎖我：連我封鎖他也擋的話，封鎖一下就知道「另一個身分」名片上的圖是誰的
+  if f.id is null or f.have < f.parts or (f.owner <> me and exists (select from public.warmth_link_blocks where user_id = f.owner and blocked_id = me)) then raise exception 'LINK_NOT_FOUND: 這個檔案已經不在了'; end if;
   select content into c from public.warmth_link_media_parts where media = p_id and n = coalesce(p_part, 0);
   if c is null then raise exception 'LINK_NOT_FOUND: 這個檔案已經不在了'; end if;
   return jsonb_build_object('id', f.id, 'mime', f.mime, 'name', f.name, 'size', f.size, 'parts', f.parts, 'info', f.info, 'data', 'data:' || f.mime || ';base64,' || translate(encode(c, 'base64'), E'\n', ''));
@@ -265,6 +266,8 @@ end $$;
 
 -- 只給伺服器自己的 Edge Function 用（service_role）。p_caller 是登入帳號的編號（auth.users.id），由函式驗過登入之後帶進來。
 -- 回傳 { ok, lines:[{id,at,by,mine,text}], people:[同意的人的暱稱], missing:還沒同意的人數 }；不含沒同意的人說的話
+-- 說話的人清空過、離開再回來之前的話也不給（他自己都看不到了，「包括之前的」不會包括這些）；逐則轉發進來的別人的話（relay）沒有問過原本說的人，也不給
+alter table public.warmth_link_messages add column if not exists relay boolean not null default false;
 create or replace function public.warmth_link__ai_lines(p_caller uuid, p_room uuid, p_feature text, p_from timestamptz default null, p_to timestamptz default null, p_max integer default 400) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid; mem public.warmth_link_members; lines jsonb; yes jsonb; missing_ integer;
@@ -278,7 +281,8 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'at', x.created_at, 'by', public.warmth_link__name(x.sender_id), 'mine', x.sender_id = me, 'text', left(x.body, 500)) order by x.id), '[]'::jsonb) into lines from (
     select m.id, m.created_at, m.sender_id, m.body from public.warmth_link_messages m
       join public.warmth_link_ai_scopes s on s.room_id = m.room_id and s.user_id = m.sender_id and s.feature = p_feature and m.created_at >= s.since
-     where m.room_id = p_room and m.kind = 'text' and m.recalled_at is null and m.id > mem.cleared_before_id and btrim(m.body) <> ''
+      join public.warmth_link_members w on w.room_id = m.room_id and w.user_id = m.sender_id and m.id > w.cleared_before_id
+     where m.room_id = p_room and m.kind = 'text' and not m.relay and m.recalled_at is null and m.id > mem.cleared_before_id and btrim(m.body) <> ''
        and (p_from is null or m.created_at >= p_from) and (p_to is null or m.created_at < p_to)
        and not exists (select from public.warmth_link_blocks b where (b.user_id = me and b.blocked_id = m.sender_id) or (b.user_id = m.sender_id and b.blocked_id = me))
      order by m.id desc limit least(greatest(coalesce(p_max, 400), 1), 1000)) x;

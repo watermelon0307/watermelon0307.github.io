@@ -377,6 +377,7 @@ begin
       else v_mime := substring(pic from '^data:([a-z]+/[a-z]+);'); raw := decode(split_part(pic, ',', 2), 'base64'); end if;
       bytes := bytes + coalesce(octet_length(raw), 0);
       if bytes > 25165824 then raise exception 'LINK_TOO_BIG: 圖片和檔案太多了，分幾次轉發'; end if;
+      perform public.warmth_link__fits('database', 0, bytes);   -- 抄出來的檔案也占伺服器空間
       if raw is not null then insert into public.warmth_link_copies(src, mime, data) values (m.id, v_mime, raw) on conflict (src) do nothing; end if;
     end if;
     insert into public.warmth_link_bundle_rows(bundle, i, kind, name, at, body, meta, child, src)
@@ -510,7 +511,7 @@ begin
     o := jsonb_build_object('dur', coalesce(public.warmth_link__int(meta, 'dur', 1, 120), least(60, greatest(1, char_length(body) / 4))));
     sm := '[語音] ' || body;
   elsif k = 'sticker' then
-    v_name := public.warmth_link__line(meta ->> 'name', 40);
+    v_name := public.warmth_link__line(meta ->> 'name', 40); perform public.warmth_link__safe(v_name);
     if coalesce(meta ->> 'img', '') <> '' then
       o := jsonb_build_object('name', v_name, 'img', public.warmth_link__img(meta ->> 'img', 102400, '表情'));
       perform public.warmth_link__fits('database', 0, octet_length(o ->> 'img'));
@@ -541,7 +542,7 @@ begin
   elsif k in ('redpacket', 'transfer') then
     amt := public.warmth_link__int(meta, 'amount', 1, 2000000);
     if amt is null then raise exception 'LINK_BAD: 金額要在 0.1 到 200000 之間'; end if;
-    note := public.warmth_link__line(meta ->> 'note', 40);
+    note := public.warmth_link__line(meta ->> 'note', 40); perform public.warmth_link__safe(note);
     if k = 'transfer' then
       cnt := 1; md := 'even';
       if r.kind = 'direct' then v_to := peer;
@@ -603,24 +604,36 @@ begin
   return public.warmth_link__mj(public.warmth_link__send(public.warmth_link__me(), p_room, p_kind, p_body, p_meta, p_client_id));
 end $$;
 
+-- 訊息串裡的話收回或改過了：聊天列表如果正好顯示那一則，也要跟著換掉，不能留著原本的字
+create or replace function public.warmth_link__top_text(m public.warmth_link_messages, p_text text) returns void
+language sql volatile security definer set search_path = '' as $$
+  update public.warmth_link_rooms r set rev = r.rev + 1,
+      last_text = case when r.last_at = m.created_at and r.last_text like '[訊息串] %' then left('[訊息串] ' || p_text, 80) else r.last_text end
+    from public.warmth_link_rooms t where t.id = m.room_id and t.kind = 'thread' and r.id = t.parent
+$$;
+
 create or replace function public.warmth_link_recall(p_id bigint) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); m public.warmth_link_messages; top public.warmth_link_rooms;
 begin
+  -- 跟送出、管理者收回一樣的順序：先鎖聊天室，再動訊息
+  select * into m from public.warmth_link_messages where id = p_id and sender_id = me;
+  if m.id is null then raise exception 'LINK_NOT_FOUND: 找不到這則訊息'; end if;
+  top := public.warmth_link__top(m.room_id);
+  perform 1 from public.warmth_link_rooms where id = top.id for update;
+  if top.id <> m.room_id then perform 1 from public.warmth_link_rooms where id = m.room_id for update; end if;   -- 訊息串也要先鎖：按表情的人是先鎖訊息串再碰訊息
   select * into m from public.warmth_link_messages where id = p_id and sender_id = me for update;
   if m.id is null then raise exception 'LINK_NOT_FOUND: 找不到這則訊息'; end if;
   perform public.warmth_link__seat(m.room_id, me);
   if m.kind not in ('text', 'voice', 'sticker', 'image', 'bot', 'asset', 'card') and not (m.kind = 'activity' and m.meta ->> 'type' = 'mini') then raise exception 'LINK_BAD: 這種訊息不能撤回'; end if;
   if m.recalled_at is not null then return jsonb_build_object('recalled', true); end if;
   if m.created_at < clock_timestamp() - interval '2 minutes' then raise exception 'LINK_TOO_LATE: 超過 2 分鐘，不能撤回了'; end if;
-  top := public.warmth_link__top(m.room_id);
-  perform 1 from public.warmth_link_rooms where id = top.id for update;   -- 跟送出一樣先鎖聊天室，再動訊息串
   update public.warmth_link_messages set recalled_at = clock_timestamp(), body = '', meta = '{}'::jsonb where id = m.id;
   delete from public.warmth_friend_assets where id=m.id;
   delete from public.warmth_link_thumbs where mid=m.id;
   delete from public.warmth_friend_reactions where mid=m.id;
   update public.warmth_link_rooms set pin=case when pin=m.id then null else pin end,rev=rev+1 where id=m.room_id;
-  if top.id <> m.room_id then update public.warmth_link_rooms set rev = rev + 1 where id = top.id; end if;   -- 「幾則回覆」少一則
+  perform public.warmth_link__top_text(m, '撤回了一則訊息');   -- 「幾則回覆」少一則
   perform public.warmth_link__sys(m.room_id, me, public.warmth_link__name(me) || ' 撤回了一則訊息', jsonb_build_object('recall', m.id), false);
   return jsonb_build_object('recalled', true);
 end $$;
@@ -733,6 +746,7 @@ declare me uuid := public.warmth_link__me(); m public.warmth_link_messages := pu
 begin
   if p_action='get' then return public.warmth_link__mj(m); end if;
   perform public.warmth_link__hit(me,'manage',40,interval '1 minute','操作太頻繁');
+  if top.id<>m.room_id then perform 1 from public.warmth_link_rooms where id=top.id for update; end if;   -- 先鎖聊天室再鎖訊息串
   select * into r from public.warmth_link_rooms where id=m.room_id for update;
   if p_action='save' then
     perform public.warmth_link__favor(me, m.id);
@@ -747,6 +761,7 @@ begin
     if not found then raise exception 'LINK_GONE: 訊息已撤回'; end if;
     update public.warmth_link_rooms set last_text=case when last_id=m.id then left(m.body,80) else last_text end,
       rev=rev+1 where id=m.room_id;
+    perform public.warmth_link__top_text(m, m.body);
   else raise exception 'LINK_FORBIDDEN: 無法操作這則訊息'; end if;
   return public.warmth_link__mj(m);
 end $$;
@@ -1190,7 +1205,9 @@ begin
           if k not in ('text', 'bot', 'voice', 'sticker', 'image', 'asset', 'card') then raise exception 'LINK_BAD: 紅包、轉帳、邀請不能轉發'; end if;
           meta := case k when 'asset' then jsonb_build_object('copy', m.id) when 'card' then jsonb_build_object('card', case when m.meta #>> '{card,t}' = 'merge' then jsonb_build_object('t', 'merge', 'from', m.id) else m.meta -> 'card' end)
             when 'image' then m.meta || jsonb_strip_nulls(jsonb_build_object('thumb', (select data from public.warmth_link_thumbs where mid = m.id))) when 'bot' then '{}'::jsonb else m.meta end - 'silent' - 'later' - 'reply';
-          perform public.warmth_link__send(me, rid, case when k = 'bot' then 'text' else k end, m.body, meta, cid || ':' || i || ':' || left(rid::text, 8));
+          s := public.warmth_link__send(me, rid, case when k = 'bot' then 'text' else k end, m.body, meta, cid || ':' || i || ':' || left(rid::text, 8));
+          -- 轉的是別人說的話：畫面上不特別標，但 AI 讀聊天的時候要跳過（原本說的人沒有同意過這個聊天室）
+          if m.relay or m.sender_id is distinct from me then update public.warmth_link_messages set relay = true where id = s.id and not relay; end if;
         end loop;
       end if;
       if note <> '' then perform public.warmth_link__send(me, rid, 'text', note, '{}'::jsonb, cid || ':n:' || left(rid::text, 8)); end if;
@@ -1301,7 +1318,7 @@ begin
     'warmth_link__seat_of', 'warmth_link__seat', 'warmth_link__top', 'warmth_link__sees', 'warmth_link__visible', 'warmth_link__late_seat',
     'warmth_link__thread', 'warmth_link__mj', 'warmth_link__loud', 'warmth_link__sent', 'warmth_link__notify', 'warmth_link__unread',
     'warmth_link__card', 'warmth_link__card_person', 'warmth_link__gist', 'warmth_link__card_merge', 'warmth_link__bundle', 'warmth_link_bundle',
-    'warmth_link_bundle_file', 'warmth_link__sent_bytes', 'warmth_link__send', 'warmth_link_send', 'warmth_link_recall', 'warmth_link_messages',
+    'warmth_link_bundle_file', 'warmth_link__sent_bytes', 'warmth_link__send', 'warmth_link_send', 'warmth_link__top_text', 'warmth_link_recall', 'warmth_link_messages',
     'warmth_link_read', 'warmth_link_changes', 'warmth_link_clear', 'warmth_link_react', 'warmth_link_manage', 'warmth_link_thread',
     'warmth_link_follow', 'warmth_link_threads', 'warmth_link__thread_unread', 'warmth_link__called', 'warmth_link__lite', 'warmth_link__sort',
     'warmth_link__place', 'warmth_link__favor', 'warmth_link_favorite', 'warmth_link_favorites', 'warmth_link_topic', 'warmth_link_bookmark',

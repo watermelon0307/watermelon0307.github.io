@@ -49,7 +49,7 @@ begin
   return jsonb_build_object('ok', why is null, 'why', why, 'me', v_me, 'name', public.warmth_link__name(v_me), 'kind', r.kind, 'minor', public.warmth_link__minor(v_me), 'yes', to_jsonb(yes), 'missing', missing_);
 end $$;
 
--- 小程式裡 AI 可以讀的內容。作者同意、同意之後寫的（或同意包含以前的）、而且這個聊天室的每個人現在都看得到
+-- 小程式裡 AI 可以讀的內容。作者和每一個改過它的人（hands）都同意、同意之後才寫的（或同意包含以前的；別人後來改一下不算新寫的）、而且這個聊天室的每個人現在都看得到
 create or replace function public.warmth_link__ai_items(p_caller uuid, p_room uuid, p_feature text, p_app text default null, p_ids uuid[] default null, p_max integer default 300) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare v_me uuid; rid uuid;
@@ -58,33 +58,74 @@ begin
   select coalesce(r.parent, r.id) into rid from public.warmth_link_rooms r join public.warmth_link_members m on m.room_id = r.id and m.user_id = v_me where r.id = p_room;
   if rid is null or not exists (select from public.warmth_link_ai_scopes where room_id = p_room and user_id = v_me and feature = p_feature) then return '[]'::jsonb; end if;
   return (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'app', x.app, 'kind', x.kind, 'by', public.warmth_link__name(x.author), 'mine', x.author = v_me, 'at', x.made, 'title', x.title, 'body', left(x.body, 1200),
-      'data', case when octet_length(x.data::text) <= 2000 then x.data else '{}'::jsonb end) order by x.made), '[]'::jsonb) from (
-    select i.* from public.warmth_mini_items i join public.warmth_link_ai_scopes s on s.room_id = p_room and s.user_id = i.author and s.feature = p_feature and i.changed >= s.since
+      'data', case when x.app = 'weekly' then x.data - 'items' when octet_length(x.data::text) <= 2000 then x.data else '{}'::jsonb end) order by x.made), '[]'::jsonb) from (
+    select i.* from public.warmth_mini_items i join public.warmth_link_ai_scopes s on s.room_id = p_room and s.user_id = i.author and s.feature = p_feature and i.made >= s.since
      where i.room_id = rid and not i.gone and i.app = any (array['memory', 'diary', 'album', 'capsule', 'wish', 'travel', 'trail', 'weekly', 'pet', 'nest', 'watch', 'books', 'cowrite', 'calendar'])
        and (p_app is null or i.app = p_app) and (p_ids is null or i.id = any (p_ids)) and (i.app <> 'memory' or i.state = 'kept')
        and (btrim(i.title) <> '' or btrim(i.body) <> '')
        and not public.warmth_link__is_blocked(v_me, i.author)
+       and not exists (select from unnest(i.hands) x where not exists (select from public.warmth_link_ai_scopes t where t.room_id = p_room and t.user_id = x and t.feature = p_feature and i.made >= t.since) or public.warmth_link__is_blocked(v_me, x))
+       -- 從聊天收進來的那句話是別人說的：說的人也要同意
+       and (i.app <> 'memory' or coalesce(i.data #>> '{quote,p}', i.author::text) = i.author::text or exists (select from public.warmth_link_ai_scopes t where t.room_id = p_room and t.user_id::text = i.data #>> '{quote,p}' and t.feature = p_feature and i.made >= t.since and not public.warmth_link__is_blocked(v_me, t.user_id)))
        and not exists (select from public.warmth_link_members m where m.room_id = rid and public.warmth_link__mini_seal(i, m.user_id) is not null)
      order by i.made desc limit least(greatest(coalesce(p_max, 300), 1), 400)) x);
 end $$;
 
--- 幾則指定的訊息（翻譯用）。說話的人沒同意就不會出現
+-- 群裡的 AI 成員讀到的最近 20 句。跟 0223 的一樣，只差一件事：逐則轉發進來的別人的話只留位置、不給內容（原本說的人不在這裡，沒有授權過）。
+-- 不能整則拿掉：最後一句的編號要對得上，不然角色會一直以為還有新的話
+create or replace function public.warmth_link__circle_lines(
+  p_room uuid, p_owner uuid, p_host uuid, p_cutoff bigint, p_cloud boolean, p_role jsonb
+) returns jsonb language sql stable security invoker set search_path = '' as $$
+  with seats as (
+    select user_id, row_number() over (order by joined_at, user_id) as seat
+    from public.warmth_link_members where room_id = p_room
+  ), recent as (
+    select id, kind, sender_id, body, meta, reply_to, relay from public.warmth_link_messages
+     where room_id = p_room and id > p_cutoff and recalled_at is null
+       and kind in ('text','bot') order by id desc limit 20
+  )
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+    'who', case when x.kind = 'bot' then x.meta->>'name' else public.warmth_link__name(x.sender_id) end,
+    'bot', x.kind = 'bot', 'id', x.id, 'text', case when x.relay then '（轉發的訊息，內容不提供）' else left(x.body,300) end, 'reply', q.id,
+    'host', x.kind = 'text' and x.sender_id = p_host,
+    'seat', s.seat,
+    'to_me', warmth_link_private.addressed(x.meta,p_owner)
+  ) || case when p_cloud then jsonb_build_object(
+    'self', x.kind = 'bot' and x.sender_id = p_owner,
+    'owner', x.kind = 'text' and x.sender_id = p_owner,
+    'by', case when x.kind = 'bot' and g.key is not null then public.warmth_link__name(g.owner_id) end,
+    'tie', p_role->'ties'->>(case when x.kind = 'text' then 'm:' || s.user_id::text
+                                  else 'g:' || s.user_id::text || ':' || g.key end)
+  ) else jsonb_build_object('me', x.sender_id = p_owner, 'member', s.user_id, 'guest', g.key) end)
+  order by x.id), '[]'::jsonb)
+  from recent x
+    left join recent q on q.id = x.reply_to and q.id < x.id
+    left join seats s on s.user_id = x.sender_id
+    left join public.warmth_link_guests g on x.kind = 'bot' and g.room_id = p_room
+      and g.owner_id = x.sender_id and g.key = x.meta->>'key'
+$$;
+
+-- 幾則指定的訊息（翻譯用）。說話的人沒同意、他清空或離開之前的、逐則轉發進來的別人的話，都不會出現
 create or replace function public.warmth_link__ai_text(p_caller uuid, p_room uuid, p_ids bigint[]) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'text', left(m.body, 2000)) order by m.id), '[]'::jsonb)
   from public.warmth_link_profiles p join public.warmth_link_members mem on mem.room_id = p_room and mem.user_id = p.id
-    join public.warmth_link_messages m on m.room_id = p_room and m.id = any (p_ids[1:20]) and m.id > mem.cleared_before_id and m.kind in ('text', 'bot') and m.recalled_at is null
+    join public.warmth_link_messages m on m.room_id = p_room and m.id = any (p_ids[1:20]) and m.id > mem.cleared_before_id and m.kind in ('text', 'bot') and not m.relay and m.recalled_at is null
     join public.warmth_link_ai_scopes s on s.room_id = p_room and s.user_id = m.sender_id and s.feature = 'translate' and m.created_at >= s.since
+    join public.warmth_link_members w on w.room_id = p_room and w.user_id = m.sender_id and m.id > w.cleared_before_id
   where p.user_id = p_caller and exists (select from public.warmth_link_ai_scopes where room_id = p_room and user_id = p.id and feature = 'translate')
     and not public.warmth_link__is_blocked(p.id, m.sender_id)
 $$;
 
 -- Edge Function 用的一支：先看能不能讀，可以才把內容帶出去。p_app＝'chat' 讀聊天，其他是小程式，null＝全部小程式
+-- 同意的是哪一種用途，就只能讀同意面板上寫的那一種內容（os/social/actions.mjs 的 FEATURES、SHARED）：翻譯一則一則來、主持人只看遊戲，都不從這裡讀
 create or replace function public.warmth_link__ai_read(p_caller uuid, p_room uuid, p_feature text, p_app text default 'chat', p_ids uuid[] default null, p_from timestamptz default null, p_to timestamptz default null, p_max integer default 400) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare g jsonb := public.warmth_link__ai_gate(p_caller, p_room, p_feature);
 begin
   if not (g -> 'ok')::boolean then return g; end if;
+  if (case when p_feature in ('digest', 'assist') then p_app = 'chat' when p_feature = 'memory' then p_app = 'memory' when p_feature in ('memoir', 'theme') then p_app is distinct from 'chat' else false end) is not true then
+    raise exception 'LINK_BAD: 這種用途不能讀這裡的內容'; end if;
   if p_app = 'chat' then return g || jsonb_build_object('lines', public.warmth_link__ai_lines(p_caller, p_room, p_feature, p_from, p_to, p_max) -> 'lines'); end if;
   return g || jsonb_build_object('items', public.warmth_link__ai_items(p_caller, p_room, p_feature, p_app, p_ids, p_max));
 end $$;
@@ -190,6 +231,7 @@ on conflict (app, kind) do update set post = excluded.post, edit = excluded.edit
 create or replace function public.warmth_link__host_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if current_setting('warmth.host', true) = 'on' then return new; end if;
   if tg_op = 'INSERT' then raise exception 'LINK_BAD: 從「開一局」開始'; end if;
   if (new.kind, new.parent, new.title, new.body, new.data, new.vault, new.state) is distinct from (old.kind, old.parent, old.title, old.body, old.data, old.vault, old.state) then raise exception 'LINK_FORBIDDEN: 這一局的內容不能直接改'; end if;
@@ -457,10 +499,10 @@ begin
   perform set_config('warmth.host', '', true);
   perform public.warmth_link__host_wake(i.room_id);
   return jsonb_build_object('ok', true, 'room', i.room_id, 't', i.data ->> 't', 'lv', i.data -> 'lv', 'title', i.title, 'body', i.body, 'vault', i.vault, 'now', i.data -> 'now', 'text', txt, 'left', left_,
-    -- 只給主持人看「同意了的人」在這一局說過的話
+    -- 只給主持人看「同意了的人」在這一局、同意之後說過的話
     'log', (select coalesce(jsonb_agg(jsonb_build_object('by', public.warmth_link__name(x.author), 'k', x.data ->> 'k', 'text', x.body, 'a', x.data ->> 'a', 'say', x.data ->> 'say') order by x.rev), '[]'::jsonb) from (
-      select y.* from public.warmth_mini_items y join public.warmth_link_ai_scopes s on s.room_id = y.room_id and s.user_id = y.author and s.feature = 'host'
-       where y.parent = i.id and y.id <> p_id and not y.gone and not y.data ? 'wait' and (i.data ->> 't' <> 'talk' or y.data ->> 'r' = coalesce(i.data ->> 'round', '0')) order by y.rev desc limit 16) x));
+      select y.* from public.warmth_mini_items y join public.warmth_link_ai_scopes s on s.room_id = y.room_id and s.user_id = y.author and s.feature = 'host' and y.made >= s.since
+       where not public.warmth_link__is_blocked(v_me, y.author) and y.parent = i.id and y.id <> p_id and not y.gone and not y.data ? 'wait' and (i.data ->> 't' <> 'talk' or y.data ->> 'r' = coalesce(i.data ->> 'round', '0')) order by y.rev desc limit 16) x));
 end $$;
 
 -- AI 回答好了（或沒有回答成功：p_reply 是 null，那一則收掉、次數還回去）
@@ -536,7 +578,7 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__ai_gate', 'warmth_link__ai_items', 'warmth_link__ai_text', 'warmth_link__ai_read', 'warmth_link_ai_read', 'warmth_link__ai_used',
+    'warmth_link__ai_gate', 'warmth_link__ai_items', 'warmth_link__circle_lines', 'warmth_link__ai_text', 'warmth_link__ai_read', 'warmth_link_ai_read', 'warmth_link__ai_used',
     'warmth_link_ai_view', 'warmth_link_ai_history', 'warmth_link__card_consent', 'warmth_link__card_digest', 'warmth_link__export_ai',
     'warmth_link__host_guard', 'warmth_link__host_wake', 'warmth_link__host_make', 'warmth_link__host_first', 'warmth_link_host_deal',
     'warmth_link_host_mine', 'warmth_link__host_count', 'warmth_link_host_do', 'warmth_link__host_new', 'warmth_link__host_turn',

@@ -123,6 +123,7 @@ end $$;
 create or replace function public.warmth_link__pets_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if coalesce(current_setting('warmth.pets', true), '') = 'on' then return new; end if;   -- 這個檔案自己的函式在寫；瀏覽器設不了這個值
   if new.app = 'nest' then
     if new.kind = 'room' and not new.gone and (tg_op = 'INSERT' or new.data is distinct from old.data or old.gone) then perform public.warmth_link__nest_check(new.room_id, new.data); end if;

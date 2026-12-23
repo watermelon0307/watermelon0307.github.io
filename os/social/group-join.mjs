@@ -51,7 +51,7 @@ export function openJoins(stage, { room } = {}) {
   return stage.push((v) => {
     v.title('入群申請');
     const load = async () => { try { d = (await rpc('joins', { p_room: room })).items; error = null; } catch (e) { if (!d) error = e; else stage.fail(e); } if (v.alive) v.redraw(); };
-    const answer = (x, ok, ban) => stage.run(async () => { const r = await rpc('join_answer', { p_id: x.id, p_ok: ok, p_ban: !!ban }); await load(); stage.toast(r.state === 'yes' ? '已加入群聊' : ban ? '已拒絕並拉黑' : '已拒絕'); });
+    const answer = (x, ok, ban) => stage.run(async () => { const r = await rpc('join_answer', { p_id: x.id, p_ok: ok, p_ban: !!ban }); await load(); stage.toast(r.state === 'yes' ? '已加入群聊' : r.state === 'off' ? '對方已不接受這個邀請' : ban ? '已拒絕並拉黑' : '已拒絕'); });
     v.draw(() => {
       if (!d) return error ? broken(error, load) : waiting();
       const wait = d.filter((x) => x.state === 'wait'), old = d.filter((x) => x.state !== 'wait');

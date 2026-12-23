@@ -144,6 +144,20 @@ begin
     else public.warmth_link__moment_in(m.owner, p_me, m.see_ids) end;
 end $$;
 
+-- 刪掉標籤：「這些人以外的好友」選過它的動態，改記當時標籤裡的人，不然刪掉的那一刻他們就看得到以前避開他們的動態
+create or replace function public.warmth_link__moment_tag_gone() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select from public.warmth_link_profiles where id = old.pid) then
+    update public.warmth_link_moments m set see_ids = array(select x from (select x, 0 as o from unnest(m.see_ids) x where x <> old.id
+        union select friend, 1 from public.warmth_link_tag_members where tag = old.id and friend <> all (m.see_ids)) z order by o limit 500)
+     where m.owner = old.pid and m.see = 'except' and old.id = any (m.see_ids);
+  end if;
+  return old;
+end $$;
+drop trigger if exists warmth_link_moment_tag_gone on public.warmth_link_tags;
+create trigger warmth_link_moment_tag_gone before delete on public.warmth_link_tags for each row execute function public.warmth_link__moment_tag_gone();
+
 -- 誰的動態會進我的時間線：好友，而且我想看、沒有隱藏他。他讓不讓我看，交給上面那支一則一則判斷
 create or replace function public.warmth_link__moment_pals(p_me uuid) returns setof uuid
 language sql stable security definer set search_path = '' as $$
@@ -389,7 +403,8 @@ begin
   if m.see = 'public' and p_story then raise exception 'LINK_BAD: 限時動態僅限好友'; end if;
   ids := case when p ? 'see_ids' then public.warmth_link__moment_ids(p -> 'see_ids', 500) else coalesce(a.see_ids, '{}') end;
   if m.see in ('tags', 'picked', 'except') then
-    select coalesce(array_agg(x), '{}') into ids from unnest(ids) x where exists (select from public.warmth_link_tags where id = x and pid = p_me) or public.warmth_link__is_friend(p_me, x);
+    select coalesce(array_agg(x), '{}') into ids from unnest(ids) x where exists (select from public.warmth_link_tags where id = x and pid = p_me) or public.warmth_link__is_friend(p_me, x)
+      or m.see = 'except' and a.see = 'except' and x = any (a.see_ids);   -- 原本就不給看的，不是好友了也留著：以後加回來一樣看不到
     if cardinality(ids) = 0 and m.see <> 'except' then raise exception 'LINK_BAD: 請選擇可見對象'; end if;
     if cardinality(ids) = 0 then m.see := 'friends'; end if;
   else ids := '{}'; end if;
@@ -865,7 +880,7 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__moment_in', 'warmth_link__moment_sees', 'warmth_link__moment_lets', 'warmth_link__moment_pals', 'warmth_link__moment_feed', 'warmth_link__moment_crowd',
+    'warmth_link__moment_in', 'warmth_link__moment_tag_gone', 'warmth_link__moment_sees', 'warmth_link__moment_lets', 'warmth_link__moment_pals', 'warmth_link__moment_feed', 'warmth_link__moment_crowd',
     'warmth_link__moment_get', 'warmth_link__moment_uuid', 'warmth_link__moment_ids', 'warmth_link__moment_text', 'warmth_link__moment_hex',
     'warmth_link__moment_files', 'warmth_link__mtype_text', 'warmth_link__mtype_image', 'warmth_link__mtype_video', 'warmth_link__mtype_voice',
     'warmth_link__mtype_music', 'warmth_link__mtype_mood', 'warmth_link__mtype_game', 'warmth_link__mtype_oc', 'warmth_link__mtype_progress',

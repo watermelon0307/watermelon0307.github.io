@@ -76,6 +76,7 @@ begin
     if v_size is null or v_size < 1 or v_of is null then raise exception 'LINK_BAD: 檔案讀不到，重新選一次'; end if;
     if v_size > 20971520 then raise exception 'LINK_TOO_BIG: 每個檔案最大 20 MB'; end if;
     v_mime := lower(coalesce(p_info ->> 'mime', '')); if v_mime !~ '^[a-z0-9][a-z0-9.+-]{0,60}/[a-z0-9][a-z0-9.+-]{0,80}$' then v_mime := 'application/octet-stream'; end if;
+    perform public.warmth_link__need(rid, me, 'mini');   -- 被禁言、沒有小程式權限的人不能放檔案
     perform public.warmth_link__hit(me, 'file', 200, interval '1 day', '今天放的檔案已經到上限，明天再放');
     insert into public.warmth_mini_rooms(room_id) values (rid) on conflict do nothing;
     perform 1 from public.warmth_mini_rooms where room_id = rid for update;   -- 同一個聊天室排隊，兩個人同時放也不會超過上限

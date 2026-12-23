@@ -62,7 +62,8 @@ begin
     || case when i.vault is not null and i.state = 'done' then jsonb_build_object('vault', i.vault) else '{}'::jsonb end;
 end $$;
 
--- 跟 20270407 的一樣，多一件事：還封著的膠囊，裡面的照片與錄音誰都拿不到（寫的人自己知道編號，也不行）
+-- 跟 20270407 的一樣，多一件事：還封著的膠囊，裡面的照片與錄音誰都拿不到（寫的人自己知道編號，也不行）。
+-- 只算寫信的人自己放的檔案：不能把別人的照片寫進膠囊，讓大家都打不開
 create or replace function public.warmth_link_mini_blob(p_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); b public.warmth_mini_blobs;
@@ -70,7 +71,7 @@ begin
   select * into b from public.warmth_mini_blobs where id = p_id;
   if b.id is null then raise exception 'LINK_NOT_FOUND: 找不到這個檔案'; end if;
   perform public.warmth_link__mini_room(b.room_id, me);
-  if exists (select from public.warmth_mini_items i where i.room_id = b.room_id and i.app = 'capsule' and not i.gone and i.opens > now() and strpos(i.data::text, b.id::text) > 0) then
+  if exists (select from public.warmth_mini_items i where i.room_id = b.room_id and i.app = 'capsule' and i.author = b.author and not i.gone and i.opens > now() and strpos(i.data::text, b.id::text) > 0) then
     raise exception 'LINK_FORBIDDEN: 這封信還沒到打開的日子';
   end if;
   return jsonb_build_object('id', b.id, 'name', b.name, 'mime', b.mime, 'data', b.data);
@@ -160,6 +161,7 @@ create or replace function public.warmth_link__diary_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare p public.warmth_mini_items;
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if new.kind = 'book' then
     if tg_op = 'UPDATE' and coalesce(new.data ->> 'mode', '') is distinct from coalesce(old.data ->> 'mode', '') then raise exception 'LINK_BAD: 開始之後就不能換寫法了，可以另外開一本'; end if;
     -- 引擎把「結束」當成全部公開。交換日記沒有結束，只有收起來（state=shelf）
@@ -172,6 +174,7 @@ begin
   if new.kind = 'entry' then
     if p.kind is distinct from 'book' then raise exception 'LINK_BAD: 先選要寫在哪一本'; end if;
     if new.slot !~ '^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])(~[0-9a-z]{1,8})?$' or (p.data ->> 'mode' = 'swap' and strpos(new.slot, '~') > 0) then raise exception 'LINK_BAD: 日期不對，重新整理一下再寫'; end if;
+    if tg_op = 'INSERT' and p.data ->> 'mode' = 'swap' and btrim(new.title) = '' and btrim(new.body) = '' and not (jsonb_typeof(new.data -> 'pics') = 'array' and new.data -> 'pics' <> '[]') then raise exception 'LINK_BAD: 先寫一點，或放一張照片'; end if;   -- 空的一頁不能換到對方那一頁
   elsif new.kind = 'note' then
     if p.kind is distinct from 'entry' then raise exception 'LINK_BAD: 回覆要寫在某一頁旁邊'; end if;
     if public.warmth_link__mini_seal(p, new.author) is not null then raise exception 'LINK_FORBIDDEN: 這一頁還沒打開'; end if;
@@ -210,14 +213,16 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare i record; v bigint; ids uuid[]; n integer := 0;
 begin
   for i in select id, room_id from public.warmth_mini_items where app = 'capsule' and opens <= now() and state = '' and not gone order by opens limit 200 loop
-    v := public.warmth_link__mini_rev(i.room_id);   -- 先鎖聊天室再鎖內容，跟 mini_put 同一個順序
-    update public.warmth_mini_items set state = 'open', rev = v where id = i.id and state = '' and not gone and opens <= now();
-    if found then
-      ids := array(select user_id from public.warmth_link_members where room_id = i.room_id);
-      perform public.warmth_link__wake(ids, 'mini');
-      perform public.warmth_link__push(ids, 'mini', '時間膠囊', '有一封信到了打開的日子', '/link/mini/' || i.room_id || '/capsule/' || i.id, 'capsule:' || i.id, interval '0');
-      n := n + 1;
-    end if;
+    begin   -- 一封出錯不能連累別的聊天室
+      v := public.warmth_link__mini_rev(i.room_id);   -- 先鎖聊天室再鎖內容，跟 mini_put 同一個順序
+      update public.warmth_mini_items set state = 'open', rev = v where id = i.id and state = '' and not gone and opens <= now();
+      if found then
+        ids := array(select user_id from public.warmth_link_members where room_id = i.room_id);
+        perform public.warmth_link__wake(ids, 'mini');
+        perform public.warmth_link__push(ids, 'mini', '時間膠囊', '有一封信到了打開的日子', '/link/mini/' || i.room_id || '/capsule/' || i.id, 'capsule:' || i.id, interval '0');
+        n := n + 1;
+      end if;
+    exception when others then raise warning '時間膠囊 % 沒有打開：%', i.id, sqlerrm; end;
   end loop;
   return n;
 end $$;

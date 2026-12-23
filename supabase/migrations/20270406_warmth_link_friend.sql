@@ -60,6 +60,18 @@ language sql stable security definer set search_path = '' as $$
     where x.id = p), false)
 $$;
 
+-- 刪掉標籤：狀態選了「不給這些人看」的，改記當時標籤裡的人，不然刪掉的那一刻他們就看得到
+create or replace function public.warmth_link__mood_tag_gone() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.warmth_link_profiles x set privacy = jsonb_set(x.privacy, '{mood_to}', x.privacy -> 'mood_to' || jsonb_build_object('tags', coalesce(x.privacy #> '{mood_to,tags}', '[]'::jsonb) - old.id::text,
+      'ids', (select coalesce(jsonb_agg(i), '[]'::jsonb) from (select jsonb_array_elements_text(coalesce(x.privacy #> '{mood_to,ids}', '[]'::jsonb)) i union select friend::text from public.warmth_link_tag_members where tag = old.id) z)))
+   where x.id = old.pid and x.privacy #>> '{mood_to,k}' = 'not' and x.privacy #> '{mood_to,tags}' ? old.id::text;
+  return old;
+end $$;
+drop trigger if exists warmth_link_mood_tag_gone on public.warmth_link_tags;
+create trigger warmth_link_mood_tag_gone before delete on public.warmth_link_tags for each row execute function public.warmth_link__mood_tag_gone();
+
 -- 換掉 0303 的同名函式：多問一句「這個人在不在我選的範圍裡」。通訊錄、名片、好友頁都從這裡拿狀態
 create or replace function public.warmth_link__mood(me uuid, p uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -106,7 +118,12 @@ begin
       -- 只留真的是我的標籤、我的好友；別的編號直接丟掉
       select coalesce(jsonb_agg(t.id), '[]'::jsonb) into v_tags from public.warmth_link_tags t where t.pid = me and coalesce(o #> '{mood_to,tags}' ? t.id::text, false);
       select coalesce(jsonb_agg(x.friend_id), '[]'::jsonb) into v_ids from (select f.friend_id from public.warmth_link_friends f
-        where f.user_id = me and coalesce(o #> '{mood_to,ids}' ? f.friend_id::text, false) order by f.created_at limit 100) x;
+        where f.user_id = me and coalesce(o #> '{mood_to,ids}' ? f.friend_id::text, false) order by f.created_at limit 500) x;   -- 跟好友的上限一樣：刪掉標籤換成的名單可能很長，少一個就是多給一個人看
+      -- 原本就除外的人，不是好友了也留著：以後加回來一樣看不到
+      if k = 'not' then
+        select v_ids || coalesce(jsonb_agg(y), '[]'::jsonb) into v_ids from (select z.y from public.warmth_link_profiles p cross join lateral jsonb_array_elements_text(case when p.privacy #>> '{mood_to,k}' = 'not' then coalesce(p.privacy #> '{mood_to,ids}', '[]'::jsonb) else '[]'::jsonb end) z(y)
+          where p.id = me and coalesce(o #> '{mood_to,ids}' ? z.y, false) and not v_ids ? z.y limit 500) q;
+      end if;
       if k <> 'all' and jsonb_array_length(v_tags) + jsonb_array_length(v_ids) = 0 then raise exception 'LINK_BAD: 至少選擇一位好友'; end if;
       clean := clean || jsonb_build_object('mood_to', case when k = 'all' then jsonb_build_object('k', 'all') else jsonb_build_object('k', k, 'tags', v_tags, 'ids', v_ids) end);
     end if;
@@ -334,6 +351,7 @@ create or replace function public.warmth_link__block_any(p_me uuid, p_user uuid)
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   if p_user is null or p_user = p_me then raise exception 'LINK_BAD: 不能將自己加入黑名單'; end if;
+  perform public.warmth_link__pair_lock(p_me, p_user);
   begin
     perform public.warmth_link_block(p_user);   -- 有過往來：一起解除好友、離開私聊、取消申請
   exception when others then
@@ -341,6 +359,7 @@ begin
     if not exists (select from public.warmth_link_profiles where id = p_user) then raise; end if;
     if (select count(*) from public.warmth_link_blocks where user_id = p_me) >= 500 then raise exception 'LINK_LIMIT: 黑名單已滿（500 位）'; end if;
     insert into public.warmth_link_blocks(user_id, blocked_id) values (p_me, p_user) on conflict do nothing;
+    perform public.warmth_link__cut(p_me, p_user);
   end;
 end $$;
 
@@ -464,7 +483,7 @@ declare f record;
 begin
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__pair_nick_at', 'warmth_link__folder_deep', 'warmth_link__mood_to', 'warmth_link__mood', 'warmth_link__online', 'warmth_link_peek',
+    'warmth_link__pair_nick_at', 'warmth_link__folder_deep', 'warmth_link__mood_to', 'warmth_link__mood_tag_gone', 'warmth_link__mood', 'warmth_link__online', 'warmth_link_peek',
     'warmth_link_privacy_more', 'warmth_link__adds_guard', 'warmth_link__on_day', 'warmth_link__did', 'warmth_link__like_key', 'warmth_link__likes',
     'warmth_link__both_like', 'warmth_link_bond', 'warmth_link__pair_of', 'warmth_link__card_bond', 'warmth_link__card_nick', 'warmth_link__card_day',
     'warmth_link__days_due', 'warmth_link__block_any', 'warmth_link_report_send', 'warmth_link_report_lines', 'warmth_link_ring_files',

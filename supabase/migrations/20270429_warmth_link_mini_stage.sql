@@ -43,6 +43,7 @@ create table if not exists public.warmth_stage_seats (
   until_at timestamptz not null,
   primary key (item, pid)
 );
+create unique index if not exists warmth_stage_seats_sid on public.warmth_stage_seats (item, sid);   -- 連線資料照 sid 送：兩個人不能用同一個
 create index if not exists warmth_stage_seats_pid on public.warmth_stage_seats (pid);
 create table if not exists public.warmth_stage_signals (
   id bigint generated always as identity primary key,
@@ -97,6 +98,7 @@ create or replace function public.warmth_link__stage_guard() returns trigger
 language plpgsql volatile security definer set search_path = '' as $$
 declare d jsonb := new.data; o jsonb := case when tg_op = 'UPDATE' then old.data else '{}'::jsonb end; fresh boolean := tg_op = 'INSERT'; f public.warmth_mini_files; deck jsonb; who uuid := new.editor;
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if current_setting('warmth.stage', true) = 'on' then return new; end if;
   if not fresh and (new.gone is distinct from old.gone or new.author is distinct from old.author or who is null
     or (new.title, new.body, new.data, new.state, new.pos, new.due, new.parent, new.duty) is not distinct from (old.title, old.body, old.data, old.state, old.pos, old.due, old.parent, old.duty)) then return new; end if;
@@ -113,6 +115,7 @@ begin
   end if;
 
   if new.kind = 'track' then
+    d := case when o ? 'last' then d || jsonb_build_object('last', o -> 'last') else d - 'last' end; new.data := d;   -- 上次放到它的時間只有伺服器寫
     if new.title = '' then raise exception 'LINK_BAD: 先寫歌名'; end if;
     if new.state is distinct from (case when fresh then '' else old.state end) then raise exception 'LINK_FORBIDDEN: 播放只能用播放鍵控制'; end if;
     if fresh then
@@ -131,6 +134,7 @@ begin
 
   elsif new.kind = 'show' then
     if new.title = '' then raise exception 'LINK_BAD: 先寫片名'; end if;
+    if d ? 'dur' and public.warmth_link__stage_num(d, 'dur', 0, 86400) is null then raise exception 'LINK_BAD: 影片長度不對'; end if;
     if (d -> 'play', d -> 'who', d -> 'host') is distinct from (o -> 'play', o -> 'who', o -> 'host') or new.state is distinct from (case when fresh then '' else old.state end) then raise exception 'LINK_FORBIDDEN: 播放只能用播放鍵控制'; end if;
     if fresh or (d -> 'src', d -> 'ref') is distinct from (o -> 'src', o -> 'ref') then
       if not fresh and old.state <> '' then raise exception 'LINK_TOO_LATE: 已經開演，不能換片'; end if;
@@ -149,8 +153,10 @@ begin
       if d ->> 'src' not in ('screen', 'camera', 'board') then raise exception 'LINK_BAD: 選一種直播方式'; end if;
       if d ->> 'src' <> 'board' and public.warmth_link__minor(who) then raise exception 'LINK_CALL_PROTECTED: 帳號保護已限制直播'; end if;
       if coalesce((select config ->> 'who' from public.warmth_mini_apps where room_id = new.room_id and app = 'live'), 'all') = 'lead' and not public.warmth_link__lead(new.room_id, who) then raise exception 'LINK_FORBIDDEN: 這個群只有管理者可以直播'; end if;
-      if exists (select from public.warmth_mini_items i join public.warmth_stage_seats s on s.item = i.id and s.host and s.until_at > clock_timestamp()
-        where i.room_id = new.room_id and i.app = 'live' and i.kind = 'live' and i.state = 'on' and not i.gone and i.author <> who) then raise exception 'LINK_ALREADY: 已經有人在直播了'; end if;
+      -- 畫板直播沒有座位：跟 stage_now 一樣，六小時內沒結束的都算還在播
+      if exists (select from public.warmth_mini_items i left join public.warmth_stage_seats s on s.item = i.id and s.host and s.until_at > clock_timestamp()
+        where i.room_id = new.room_id and i.app = 'live' and i.kind = 'live' and i.state = 'on' and not i.gone and i.author <> who
+          and (s.item is not null or i.data ->> 'src' = 'board' and i.made > now() - interval '6 hours')) then raise exception 'LINK_ALREADY: 已經有人在直播了'; end if;
       perform set_config('warmth.stage', 'on', true);   -- 上一場沒有正常結束的，一起收掉
       update public.warmth_mini_items set state = 'done', rev = new.rev where room_id = new.room_id and app = 'live' and kind = 'live' and state = 'on' and not gone;
       perform set_config('warmth.stage', '', true);
@@ -347,12 +353,17 @@ begin
   if i.data ->> 'src' = 'board' then raise exception 'LINK_BAD: 畫板直播請直接打開畫板'; end if;
   if public.warmth_link__minor(me) then raise exception 'LINK_CALL_PROTECTED: 帳號保護已限制直播'; end if;
   if i.author <> me and public.warmth_link__is_blocked(me, i.author) then raise exception 'LINK_NOT_FOUND: 找不到這場直播'; end if;
+  if i.author = me then perform public.warmth_link__need(i.room_id, me, 'mini'); end if;   -- 被禁言、拿掉小程式權限的主播不能繼續播
   t := clock_timestamp();
-  delete from public.warmth_stage_seats where item = i.id and until_at <= t; get diagnostics n = row_count; moved := n > 0;
+  -- 斷線的、已經不在這個聊天室的，座位都收掉：主播下一次更新就不再把畫面給他
+  delete from public.warmth_stage_seats x where x.item = i.id and (x.until_at <= t or not exists (select from public.warmth_link_members m where m.room_id = i.room_id and m.user_id = x.pid) or x.host and not public.warmth_link__may(i.room_id, x.pid, 'mini')); get diagnostics n = row_count; moved := n > 0;
   delete from public.warmth_stage_signals where item = i.id and at < t - interval '45 seconds';
   select * into s from public.warmth_stage_seats where item = i.id and pid = me;
   if p_action = 'enter' and s.sid is distinct from p_session then
     perform public.warmth_link__hit(me, 'live_join', 30, interval '10 minutes', '進出得太頻繁，等一下再試');
+    -- 連線編號別人看得到（要拿來連線），所以不能拿別人的坐進來；用過的編號留下的信也清掉
+    if exists (select from public.warmth_stage_seats where item = i.id and sid = p_session) then raise exception 'LINK_BAD: 連線沒有成功，重新進來一次'; end if;
+    delete from public.warmth_stage_signals where item = i.id and p_session in (sender, peer);
     delete from public.warmth_stage_seats where item = i.id and pid = me;
     if i.author <> me then
       if not exists (select from public.warmth_stage_seats where item = i.id and host) then raise exception 'LINK_WAIT: 主播還沒有連上，等一下再進來'; end if;
@@ -450,6 +461,7 @@ begin
       select from public.warmth_stage_seats v join public.warmth_mini_items i on i.id=v.item and i.state='on' and not i.gone
       join public.warmth_link_members m on m.room_id=i.room_id and m.user_id=who
       where v.item=p_room and v.pid=who and v.sid=p_session and v.until_at>at0
+        and (not v.host or public.warmth_link__may(i.room_id,who,'mini'))
         and exists(select from public.warmth_stage_seats p where p.item=v.item and p.host<>v.host and p.until_at>at0
           and not public.warmth_link__minor(p.pid) and not public.warmth_link__is_blocked(who,p.pid))
     ) into allowed;

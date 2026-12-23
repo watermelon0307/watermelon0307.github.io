@@ -196,15 +196,17 @@ begin
     end if;
     if exists (select from public.warmth_link_profiles where lower(handle) = lower(s))
       or exists (select from public.warmth_link_old_handles where handle = lower(s) and until > now() and pid is distinct from me) then
-      raise exception 'LINK_TAKEN: 這個虹信號已經有人用了';
+      return jsonb_build_object('taken', true);   -- 不用 raise：raise 會把次數一起回滾，就能一直試哪些虹信號有人用
     end if;
-    insert into public.warmth_link_old_handles(handle, pid, until) values (lower(r.handle), me, now() + interval '30 days')
-      on conflict (handle) do update set pid = excluded.pid, until = excluded.until;
-    delete from public.warmth_link_old_handles where handle = lower(s) or until < now();
   end if;
   begin
+    if lower(s) <> lower(r.handle) then
+      insert into public.warmth_link_old_handles(handle, pid, until) values (lower(r.handle), me, now() + interval '30 days')
+        on conflict (handle) do update set pid = excluded.pid, until = excluded.until;
+      delete from public.warmth_link_old_handles where handle = lower(s) or until < now();
+    end if;
     update public.warmth_link_profiles set handle = s, handle_at = now(), updated_at = now() where id = me;
-  exception when unique_violation then raise exception 'LINK_TAKEN: 這個虹信號已經有人用了'; end;
+  exception when unique_violation then return jsonb_build_object('taken', true); end;
   return public.warmth_link__self(me);
 end $$;
 
@@ -386,6 +388,75 @@ create table if not exists public.warmth_link_meet_picks (
   foreign key (meet, whom) references public.warmth_link_meet_people(meet, pid) on delete cascade
 );
 
+-- 兩個人之間的事（申請、接受、面對面、封鎖）一次做一件：同時按才不會變成又封鎖又是好友，或互相等到卡死。一定在鎖其他東西之前先拿
+create or replace function public.warmth_link__pair_lock(p_a uuid, p_b uuid) returns void
+language sql volatile security definer set search_path = '' as $$
+  select pg_advisory_xact_lock(hashtextextended('pair' || least(p_a, p_b) || greatest(p_a, p_b), 0))
+$$;
+
+-- 封鎖之後斷開來往：不再是好友、離開私聊、我送的申請收回。對方送的當作婉拒：在他那邊看起來還在等，不會知道被封鎖
+create or replace function public.warmth_link__cut(p_me uuid, p_user uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  delete from public.warmth_link_friends where (user_id = p_me and friend_id = p_user) or (user_id = p_user and friend_id = p_me);
+  update public.warmth_link_requests set status = case when from_id = p_me then 'canceled' else 'declined' end, decided_at = now()
+   where status = 'pending' and ((from_id = p_me and to_id = p_user) or (from_id = p_user and to_id = p_me));
+  perform public.warmth_link__drop_direct(p_me, p_user);
+end $$;
+
+create or replace function public.warmth_link_block(p_user uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me();
+begin
+  if p_user is null or p_user = me then raise exception 'LINK_BAD: 不能封鎖自己'; end if;
+  perform public.warmth_link__pair_lock(me, p_user);
+  -- 只能封鎖有過交集的人：好友、同一個聊天室的成員、有過好友申請往來的人（只看過公開內容的走檢舉那一支）
+  if not exists (select from public.warmth_link_profiles where id = p_user)
+    or not (public.warmth_link__is_friend(me, p_user)
+       or exists (select from public.warmth_link_members a join public.warmth_link_members b on b.room_id = a.room_id where a.user_id = me and b.user_id = p_user)
+       or exists (select from public.warmth_link_rooms r where r.kind = 'direct' and r.a_id = least(me, p_user) and r.b_id = greatest(me, p_user))
+       or exists (select from public.warmth_link_requests where (from_id = p_user and to_id = me) or (from_id = me and to_id = p_user))) then
+    raise exception 'LINK_NOT_FOUND: 找不到這個人';
+  end if;
+  if (select count(*) from public.warmth_link_blocks where user_id = me) >= 500 then raise exception 'LINK_LIMIT: 封鎖名單滿了（上限 500 位）'; end if;
+  insert into public.warmth_link_blocks(user_id, blocked_id) values (me, p_user) on conflict do nothing;
+  perform public.warmth_link__cut(me, p_user);
+  return jsonb_build_object('blocked', true);
+end $$;
+
+-- 解除封鎖：封鎖期間對方送的申請不會冒出來，但可以重新申請。0502 會換成也認得同好匹配名單的那一支（改這裡時那邊要一起改）
+create or replace function public.warmth_link_unblock(p_user uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me(); n integer;
+begin
+  perform public.warmth_link__pair_lock(me, p_user);
+  delete from public.warmth_link_blocks where user_id = me and blocked_id = p_user;
+  get diagnostics n = row_count;
+  if n > 0 then update public.warmth_link_requests set status = 'expired', expires_at = now() where from_id = p_user and to_id = me and status = 'declined' and expires_at > now(); end if;
+  return jsonb_build_object('unblocked', n > 0);
+end $$;
+
+-- 0104 的兩支加上同一把鎖：對方正在封鎖或刪除好友的時候點開聊天，不會又把已經離開的人放回私聊
+create or replace function public.warmth_link_unfriend(p_friend uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me(); n integer;
+begin
+  perform public.warmth_link__pair_lock(me, p_friend);
+  delete from public.warmth_link_friends where (user_id = me and friend_id = p_friend) or (user_id = p_friend and friend_id = me);
+  get diagnostics n = row_count;
+  perform public.warmth_link__drop_direct(me, p_friend);
+  return jsonb_build_object('removed', n > 0);
+end $$;
+create or replace function public.warmth_link_direct(p_friend uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me();
+begin
+  perform public.warmth_link__pair_lock(me, p_friend);
+  if not public.warmth_link__is_friend(me, p_friend) then raise exception 'LINK_NOT_FRIEND: 你們不是好友'; end if;
+  if public.warmth_link__is_blocked(me, p_friend) then raise exception 'LINK_BLOCKED: 你們之間有封鎖，不能聊天'; end if;
+  return jsonb_build_object('room', public.warmth_link__direct_room(me, p_friend));
+end $$;
+
 create or replace function public.warmth_link__state(me uuid, p uuid) returns text
 language sql stable security definer set search_path = '' as $$
   select case when p = me then 'self' when public.warmth_link__is_friend(me, p) then 'friend'
@@ -446,7 +517,7 @@ end $$;
 -- 找不到時 why：closed 對方沒開放這個方式；邀請另外分 gone 停用或打錯、expired 過期、used 用完
 create or replace function public.warmth_link_lookup(p_by text, p_key text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); s text := btrim(coalesce(p_key, '')); t uuid; g uuid; how text := p_by; v_ref text := ''; i public.warmth_link_invites; m public.warmth_link_messages;
+declare me uuid := public.warmth_link__me(); s text := btrim(coalesce(p_key, '')); t uuid; g uuid; how text := p_by; v_ref text := ''; i public.warmth_link_invites; m public.warmth_link_messages; near boolean := true; st text;
 begin
   if p_by not in ('auto', 'code', 'qr', 'invite', 'member', 'card') or s = '' or length(s) > 80 then raise exception 'LINK_BAD: 請輸入虹信號、UID 或手機號碼'; end if;
   -- 名片卡片與群成員本來就看得到，不拿來猜帳號：自己一個次數，聊天室裡名片多也不會害搜尋不能用
@@ -477,9 +548,9 @@ begin
     begin t := split_part(s, ':', 1)::uuid; g := nullif(split_part(s, ':', 2), '')::uuid; exception when others then t := null; end;
     select r.name into v_ref from public.warmth_link_members x join public.warmth_link_members y using (room_id) join public.warmth_link_rooms r on r.id = x.room_id
      where x.user_id = me and y.user_id = t and r.kind = 'group' order by (r.id is not distinct from g) desc, r.created_at limit 1;
-    -- 自己、好友、申請中、我封鎖的人：本來就看得到名片，不用同群
-    if public.warmth_link__state(me, t) = 'none' and (v_ref is null or not public.warmth_link__can(t, 'group')) then return jsonb_build_object('found', false, 'why', 'closed'); end if;
-    v_ref := coalesce(v_ref, '');
+    -- 自己、好友、申請中的人：本來就看得到名片，不用同群
+    near := v_ref is not null and public.warmth_link__can(t, 'group'); st := public.warmth_link__state(me, t); v_ref := coalesce(v_ref, '');
+    if not near and st = 'none' then return jsonb_build_object('found', false, 'why', 'closed'); end if;
   else
     if s !~ '^[0-9]{1,18}$' then return jsonb_build_object('found', false); end if;
     m := public.warmth_link__visible(s::bigint, me);
@@ -487,8 +558,21 @@ begin
     t := (m.meta #>> '{card,id}')::uuid; v_ref := public.warmth_link__name(m.sender_id);
     if t is distinct from m.sender_id and not public.warmth_link__can(t, 'card') then return jsonb_build_object('found', false, 'why', 'closed'); end if;
   end if;
-  if t is null or exists (select from public.warmth_link_blocks where user_id = t and blocked_id = me) then return jsonb_build_object('found', false); end if;
-  if t <> me then perform public.warmth_link__look(me, t, how, v_ref); end if;
+  -- 對方封鎖了我：理由跟「沒有開放」「邀請失效」一樣，不說破
+  if t is null or exists (select from public.warmth_link_blocks where user_id = t and blocked_id = me) then
+    return jsonb_build_object('found', false) || case p_by when 'invite' then '{"why":"gone"}'::jsonb when 'member' then '{"why":"closed"}'::jsonb when 'card' then '{"why":"closed"}'::jsonb else '{}'::jsonb end;
+  end if;
+  -- 我封鎖的人、又不是從群裡看得到的：只給名單上本來就有的稱呼和頭像，用來解除。不然封鎖一個編號就能換到名片
+  -- （從同好匹配封鎖的有 label，名單上看不到是誰，這裡也不說）
+  if not near and st = 'blocked' then
+    if exists (select from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = t and to_jsonb(b) ->> 'label' is not null) then return jsonb_build_object('found', false, 'why', 'closed'); end if;
+    return (select jsonb_build_object('found', true, 'by', how, 'invite', null, 'person', jsonb_build_object('id', p.id, 'nickname', p.nickname, 'avatar', p.avatar,
+        'handle', '', 'sign', '', 'state', st, 'mutual', null, 'ask', null, 'talk', false, 'card', false, 'remark', '', 'mood', null))
+      from public.warmth_link_profiles p where p.id = t);
+  end if;
+  -- 「看過名片」之後就能送申請：從成員名單打開的，只有對方開著「群裡可以加我」才算；用碼找到過的不要被蓋掉
+  if t <> me and near and not (p_by = 'member' and exists (select from public.warmth_link_looks where viewer = me and pid = t and via <> 'member' and at > now() - interval '2 days')) then
+    perform public.warmth_link__look(me, t, how, v_ref); end if;
   return jsonb_build_object('found', true, 'by', how, 'person', public.warmth_link__brief(me, t),
     'invite', case when i.code is null then null else jsonb_strip_nulls(jsonb_build_object('title', case when i.pid = me then i.title end, 'auto', i.auto, 'expires', i.expires_at)) end);
 end $$;
@@ -560,6 +644,20 @@ begin
   return public.warmth_link_privacy();
 end $$;
 
+-- 受保護的帳號看別人寫來的話：長串數字（電話、帳號）換成記號。只在他那邊換，送的人看到的結果都一樣，不會從這裡知道對方的年齡
+create or replace function public.warmth_link__veil(p_to uuid, p_text text) returns text
+language sql stable security definer set search_path = '' as $$
+  select case when public.warmth_link__minor(p_to) then regexp_replace(coalesce(p_text, ''), '([0-9０-９][ .()（）+-]*){6,}', '＊＊＊ ', 'g') else p_text end
+$$;
+-- 這段時間內第一次才算（例如撤回再送，不重複敲同一個人）
+create or replace function public.warmth_link__first(p_me uuid, p_what text, p_ref text, p_span interval) returns boolean
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  delete from public.warmth_link_rate where user_id = p_me and starts_with(what, p_what || ':') and at < clock_timestamp() - p_span;
+  if exists (select from public.warmth_link_rate where user_id = p_me and what = p_what || ':' || p_ref) then return false; end if;
+  insert into public.warmth_link_rate(user_id, what) values (p_me, p_what || ':' || p_ref);
+  return true;
+end $$;
 -- 好友申請的通知：只說有這件事，不寫驗證訊息與回答。推播（0304）還沒裝就安靜略過
 create or replace function public.warmth_link__knock(p_to uuid, p_title text, p_body text, p_url text) returns void
 language plpgsql volatile security definer set search_path = '' as $$
@@ -587,6 +685,8 @@ create or replace function public.warmth_link__befriend(p_a uuid, p_b uuid) retu
 language plpgsql volatile security definer set search_path = '' as $$
 declare na integer; nb integer; v_room uuid; q public.warmth_link_requests;
 begin
+  perform public.warmth_link__pair_lock(p_a, p_b);
+  if public.warmth_link__is_blocked(p_a, p_b) then raise exception 'LINK_BLOCKED: 你們之間有封鎖，不能加好友'; end if;
   select count(*) into na from public.warmth_link_friends where user_id = p_a;
   select count(*) into nb from public.warmth_link_friends where user_id = p_b;
   if na >= 500 then raise exception 'LINK_LIMIT: 好友已經滿了（上限 500 位）'; end if;
@@ -626,29 +726,36 @@ end $$;
 create or replace function public.warmth_link_apply(p_user uuid, p_note text default '', p_opts jsonb default '{}'::jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t public.warmth_link_profiles; o jsonb := coalesce(p_opts, '{}'::jsonb); v_note text := public.warmth_link__line(p_note, 60);
-  k public.warmth_link_looks; talk boolean := coalesce((p_opts ->> 'talk')::boolean, false); i public.warmth_link_invites; src jsonb; v_room uuid; v_group text; ans text := public.warmth_link__line(p_opts ->> 'answer', 60); rid bigint;
+  k public.warmth_link_looks; talk boolean := coalesce((p_opts ->> 'talk')::boolean, false); i public.warmth_link_invites; src jsonb; v_room uuid; v_group text; ans text := public.warmth_link__line(p_opts ->> 'answer', 60); rid bigint; quiet boolean;
 begin
   select * into t from public.warmth_link_profiles where id = p_user;
   if t.id is null or t.id = me or not public.warmth_link__met(me, t.id) then return jsonb_build_object('state', 'not_found'); end if;
+  perform public.warmth_link__pair_lock(me, t.id);
   if public.warmth_link__is_friend(me, t.id) then raise exception 'LINK_ALREADY: 你們已經是好友了'; end if;
   if exists (select from public.warmth_link_blocks where user_id = me and blocked_id = t.id) then raise exception 'LINK_BLOCKED: 你封鎖了對方，要先解除封鎖才能加好友'; end if;
   perform public.warmth_link__expire(me);
-  select * into k from public.warmth_link_looks where viewer = me and pid = t.id;
+  select * into k from public.warmth_link_looks where viewer = me and pid = t.id and at > now() - interval '2 days';
   if k.via = 'invite' then
-    select * into i from public.warmth_link_invites where code = k.ref and pid = t.id and expires_at > now() and used < uses for update;
+    select * into i from public.warmth_link_invites where code = k.ref and pid = t.id and expires_at > now() and used < uses
+      and not exists (select from public.warmth_link_blocks where user_id = t.id and blocked_id = me) for update;
+    -- 停用、過期、被別人用完的邀請不能再當作介紹；自己用過的可以重新送
+    if i.code is null and not exists (select from public.warmth_link_requests where from_id = me and to_id = t.id and source ->> 'by' = 'invite') then k := null; end if;
   end if;
   if i.code is null and not t.requests_on then return jsonb_build_object('state', 'not_found'); end if;
-  -- 只從群裡看到的人，要看對方有沒有開「群裡可以加我」
-  if k.pid is null and not exists (select from public.warmth_link_requests where from_id = t.id and to_id = me and status = 'pending') and not public.warmth_link__can(t.id, 'group') then
+  -- 只從群裡看到的人：現在還要同群，而且對方開著「群裡可以加我」
+  if (k.pid is null or k.via = 'member') and not exists (select from public.warmth_link_requests where from_id = t.id and to_id = me and status = 'pending')
+    and not (public.warmth_link__can(t.id, 'group') and exists (select from public.warmth_link_members x join public.warmth_link_members y using (room_id) join public.warmth_link_rooms r on r.id = x.room_id
+      where x.user_id = me and y.user_id = t.id and r.kind = 'group')) then
     return jsonb_build_object('state', 'not_found');
   end if;
   if talk and public.warmth_link__minor(me) then raise exception 'LINK_PROTECTED: 受保護的帳號不能傳訊息給還不認識的人，請直接申請加好友'; end if;
   if talk and not public.warmth_link__can(t.id, 'strangers') then raise exception 'LINK_FORBIDDEN: 對方沒有開放陌生訊息，可以直接申請加好友'; end if;
-  if exists (select from public.warmth_link_requests where from_id = me and to_id = t.id and status = 'pending' and (kind = 'add' or talk)) then return jsonb_build_object('state', 'pending_out'); end if;
+  -- 還在等的（包含被婉拒、本人不知道的那種）：再按一次結果都一樣
+  if exists (select from public.warmth_link_requests where from_id = me and to_id = t.id and (kind = 'add' or talk)
+      and (status = 'pending' or (i.code is null and status = 'declined' and expires_at > now() and not mine ? 'gone'))) then return jsonb_build_object('state', 'pending_out'); end if;
   if v_note <> '' then
     perform public.warmth_link__safe(v_note);
     if v_note ~* '(https?://|www\.)' then raise exception 'LINK_SAFETY: 還不是好友，不能傳連結'; end if;
-    if public.warmth_link__minor(t.id) and v_note ~ '[0-9]{6}' then raise exception 'LINK_SAFETY: 驗證訊息請勿包含連結或聯絡資料'; end if;
   end if;
   if talk and v_note = '' then raise exception 'LINK_BAD: 先寫一句話再傳'; end if;
   src := jsonb_strip_nulls(jsonb_build_object('by', coalesce(k.via, 'group'), 'ref', nullif(case when k.via = 'invite' then i.title else k.ref end, ''), 'at', now()));
@@ -674,12 +781,9 @@ begin
     end if;
   end if;
   perform public.warmth_link__hit(me, 'request', 20, interval '1 day', '今天的好友申請已經送滿 20 個了，明天再試');
-  if exists (select from public.warmth_link_blocks where user_id = t.id and blocked_id = me) then return jsonb_build_object('state', 'pending_out'); end if;
-  -- 對方婉拒過：在原本的期限內再送，畫面一樣是等待回覆，但不會再打擾對方（拿到對方新給的邀請除外）
-  if i.code is null then
-    update public.warmth_link_requests set mine = mine - 'gone' where from_id = me and to_id = t.id and status = 'declined' and expires_at > now();
-    if found then return jsonb_build_object('state', 'pending_out'); end if;
-  end if;
+  -- 對方封鎖了我，或婉拒過而期限還沒到（拿到對方新給的邀請除外）：我這邊照樣多一筆等待中的申請，對方收不到
+  quiet := i.code is null and (exists (select from public.warmth_link_blocks where user_id = t.id and blocked_id = me)
+    or exists (select from public.warmth_link_requests where from_id = me and to_id = t.id and status = 'declined' and expires_at > now()));
   if i.code is not null then
     update public.warmth_link_invites set used = used + 1 where code = i.code;
     if i.auto then
@@ -697,16 +801,17 @@ begin
     'see_me', case when jsonb_typeof(o -> 'see_me') = 'boolean' then o -> 'see_me' end));
   if talk then
     insert into public.warmth_link_requests(from_id, to_id, note, kind, source) values (me, t.id, v_note, 'talk', src) returning id into rid;
-    perform public.warmth_link__knock(t.id, '陌生訊息', '有還不認識的人傳了一句話給你', '/link/social/strangers');
+    if not quiet and public.warmth_link__first(me, 'knock', t.id::text, interval '1 day') then perform public.warmth_link__knock(t.id, '陌生訊息', '有還不認識的人傳了一句話給你', '/link/social/strangers'); end if;
   else
     update public.warmth_link_requests set kind = 'add', note = v_note, source = src, mine = o, answer = ans, question = coalesce(t.ask ->> 'q', ''), expires_at = now() + interval '7 days'
-      where from_id = me and to_id = t.id and status = 'pending' returning id into rid;
+      where from_id = me and to_id = t.id and (status = 'pending' or (quiet and status = 'declined' and expires_at > now() and not mine ? 'gone')) returning id into rid;
     if rid is null then
       insert into public.warmth_link_requests(from_id, to_id, note, kind, source, mine, answer, question)
         values (me, t.id, v_note, 'add', src, o, ans, coalesce(t.ask ->> 'q', '')) returning id into rid;
     end if;
-    perform public.warmth_link__knock(t.id, '新的朋友', public.warmth_link__name(me) || ' 想加你為好友', '/link/social/requests');
+    if not quiet and public.warmth_link__first(me, 'knock', t.id::text, interval '1 day') then perform public.warmth_link__knock(t.id, '新的朋友', public.warmth_link__name(me) || ' 想加你為好友', '/link/social/requests'); end if;
   end if;
+  if quiet then update public.warmth_link_requests set status = 'declined', decided_at = now() where id = rid; end if;
   return jsonb_build_object('state', 'pending_out', 'id', rid);
 end $$;
 
@@ -716,8 +821,8 @@ declare me uuid := public.warmth_link__me(); a jsonb; b jsonb; c jsonb;
 begin
   perform public.warmth_link__expire(me);
   select coalesce(jsonb_agg(x.j order by x.id desc) filter (where x.kind = 'add'), '[]'::jsonb), coalesce(jsonb_agg(x.j order by x.id desc) filter (where x.kind = 'talk'), '[]'::jsonb) into a, c from (
-    select r.id, r.kind, jsonb_build_object('id', r.id, 'from', public.warmth_link__brief(me, r.from_id), 'note', r.note, 'at', r.created_at, 'kind', r.kind,
-        'source', r.source, 'question', r.question, 'answer', r.answer, 'expires', r.expires_at, 'status', r.status,
+    select r.id, r.kind, jsonb_build_object('id', r.id, 'from', public.warmth_link__brief(me, r.from_id), 'note', public.warmth_link__veil(me, r.note), 'at', r.created_at, 'kind', r.kind,
+        'source', r.source, 'question', r.question, 'answer', public.warmth_link__veil(me, r.answer), 'expires', r.expires_at, 'status', r.status,
         'notes', (select coalesce(jsonb_agg(jsonb_build_object('mine', n.sender = me, 'body', n.body, 'at', n.at) order by n.id), '[]'::jsonb) from public.warmth_link_request_notes n where n.req = r.id)) j
       from public.warmth_link_requests r
      where r.to_id = me and r.status = 'pending' and not public.warmth_link__is_blocked(me, r.from_id)
@@ -732,6 +837,7 @@ begin
         'status', case when r.status = 'declined' then case when r.expires_at > now() then 'pending' else 'expired' end else r.status end, 'at', r.created_at) j   -- 被婉拒不告訴申請的人
       from public.warmth_link_requests r join public.warmth_link_profiles p on p.id = r.to_id
      where r.from_id = me and r.status in ('pending', 'declined', 'accepted', 'expired') and not r.mine ? 'gone'
+       and (r.status <> 'accepted' or public.warmth_link__is_friend(me, r.to_id))   -- 已經不是好友：不再從舊紀錄看到對方現在的名片
      order by r.id desc limit 50) x;
   return jsonb_build_object('incoming', a, 'strangers', c, 'outgoing', b);
 end $$;
@@ -741,9 +847,11 @@ create or replace function public.warmth_link_respond(p_id bigint, p_accept bool
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); r public.warmth_link_requests; v uuid;
 begin
+  select from_id into v from public.warmth_link_requests where id = p_id and to_id = me;
+  if v is null then raise exception 'LINK_NOT_FOUND: 找不到這個好友申請'; end if;
+  perform public.warmth_link__pair_lock(me, v);
   select * into r from public.warmth_link_requests where id = p_id and to_id = me for update;
-  if r.id is null then raise exception 'LINK_NOT_FOUND: 找不到這個好友申請'; end if;
-  if r.status <> 'pending' then raise exception 'LINK_ALREADY: 這個申請已經處理過了'; end if;
+  if r.status is distinct from 'pending' then raise exception 'LINK_ALREADY: 這個申請已經處理過了'; end if;
   if r.expires_at <= now() then
     update public.warmth_link_requests set status = 'expired', decided_at = now() where id = r.id;
     return jsonb_build_object('state', 'expired');
@@ -765,26 +873,30 @@ end $$;
 -- 還不是好友之前的對話留在這裡，不進聊天列表。申請人在對方回覆之前最多寫 3 句（含申請時寫的那一句）
 create or replace function public.warmth_link_request_note(p_id bigint, p_body text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); r public.warmth_link_requests; s text := public.warmth_link__line(p_body, 200); mine integer; theirs integer;
+declare me uuid := public.warmth_link__me(); r public.warmth_link_requests; s text := public.warmth_link__line(p_body, 200); mine integer; theirs integer; quiet boolean;
 begin
-  select * into r from public.warmth_link_requests where id = p_id and me in (from_id, to_id) and status = 'pending' and expires_at > now() for update;
+  -- 被婉拒或被封鎖的申請，在申請的人那邊看起來還在等：再寫話的結果也要跟還在等的一樣（限制、錯誤都相同），只是對方收不到
+  select * into r from public.warmth_link_requests q where q.id = p_id and q.expires_at > now()
+    and (q.status = 'pending' and me in (q.from_id, q.to_id) or q.status = 'declined' and q.from_id = me and not q.mine ? 'gone') for update;
   if r.id is null then raise exception 'LINK_NOT_FOUND: 這個申請已經結束了'; end if;
-  if public.warmth_link__is_blocked(r.from_id, r.to_id) then return jsonb_build_object('ok', true); end if;
+  quiet := r.status = 'declined' or public.warmth_link__is_blocked(r.from_id, r.to_id);
   if s = '' then raise exception 'LINK_BAD: 訊息是空的'; end if;
   perform public.warmth_link__safe(s);
   if s ~* '(https?://|www\.)' then raise exception 'LINK_SAFETY: 還不是好友，不能傳連結'; end if;
-  if public.warmth_link__minor(r.from_id) or public.warmth_link__minor(r.to_id) then raise exception 'LINK_PROTECTED: 受保護的帳號要先成為好友才能聊天'; end if;
+  if public.warmth_link__minor(me) then raise exception 'LINK_PROTECTED: 受保護的帳號要先成為好友才能聊天'; end if;
   select count(*) filter (where sender = me), count(*) filter (where sender <> me) into mine, theirs from public.warmth_link_request_notes where req = r.id;
   -- 對方回過話就是願意聊，不用再看「陌生訊息」有沒有開
-  if me = r.from_id and theirs = 0 and not public.warmth_link__can(r.to_id, 'strangers') then raise exception 'LINK_FORBIDDEN: 對方沒有開放陌生訊息'; end if;
+  if me = r.from_id and theirs = 0 and not public.warmth_link__can(r.to_id, 'strangers') then raise exception 'LINK_FORBIDDEN: 對方沒有開放陌生訊息'; end if;   -- 對方是受保護的帳號也是這一句，不說破
+  if public.warmth_link__minor(r.from_id) or public.warmth_link__minor(r.to_id) then raise exception 'LINK_FORBIDDEN: 對方沒有開放陌生訊息'; end if;
   if me = r.from_id and theirs = 0 and mine + (r.note <> '')::integer >= 3 then raise exception 'LINK_RATE: 先等對方回覆再繼續說'; end if;
   if mine >= 40 then raise exception 'LINK_LIMIT: 這裡最多說 40 句，加為好友之後到聊天室繼續聊'; end if;
   perform public.warmth_link__hit(me, 'stranger', 30, interval '1 day', '今天的陌生訊息已經到上限了');
   insert into public.warmth_link_request_notes(req, sender, body) values (r.id, me, s);
+  if quiet then perform public.warmth_link__wake(array[me], 'list'); return jsonb_build_object('ok', true); end if;
   perform public.warmth_link__wake(array[r.from_id, r.to_id], 'list');
   -- 收到的人願意聊，就不要聊到一半過期
   if me = r.to_id and r.kind = 'talk' then update public.warmth_link_requests set expires_at = greatest(expires_at, now() + interval '30 days') where id = r.id; end if;
-  if me = r.to_id and mine = 0 then perform public.warmth_link__knock(r.from_id, public.warmth_link__name(me), '回了你一句話', '/link/social/requests'); end if;   -- 只有第一次回覆通知，來回幾句不一直響
+  if me = r.to_id and mine = 0 then perform public.warmth_link__knock(r.from_id, case when r.source ->> 'by' = 'match' then coalesce(nullif(r.source ->> 'ref', ''), '同好') else public.warmth_link__name(me) end, '回了你一句話', '/link/social/requests'); end if;   -- 只有第一次回覆通知，來回幾句不一直響；同好匹配的在加好友之前不給名字
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -930,6 +1042,7 @@ begin
     return jsonb_build_object('left', true);
   elsif p_action = 'pick' then
     if m.expires_at <= now() then raise exception 'LINK_GONE: 這次配對已經結束了'; end if;
+    if p_user is not null then perform public.warmth_link__pair_lock(me, p_user); end if;
     if p_user is null or p_user = me or public.warmth_link__is_blocked(me, p_user) or not exists (select from public.warmth_link_meet_people where meet = m.id and pid = p_user) then raise exception 'LINK_NOT_FOUND: 對方已經離開了'; end if;
     if not public.warmth_link__is_friend(me, p_user) then
       perform pg_advisory_xact_lock(hashtextextended('meet' || m.code, 0));
@@ -1168,8 +1281,10 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'question', (select ask ->> 'q' from public.warmth_link_profiles where id = p_me),
     'invites', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'title', title, 'uses', uses, 'used', used, 'auto', auto, 'at', created_at, 'expires', expires_at) order by created_at), '[]'::jsonb) from public.warmth_link_invites where pid = p_me),
-    'requests', (select coalesce(jsonb_agg(jsonb_build_object('mine', r.from_id = p_me, 'kind', r.kind, 'name', public.warmth_link__name(case when r.from_id = p_me then r.to_id else r.from_id end),
-        'note', r.note, 'question', r.question, 'answer', r.answer, 'source', case when r.from_id = p_me and r.source ->> 'by' = 'invite' then r.source - 'ref' else r.source end, 'at', r.created_at, 'expires', r.expires_at,
+    'requests', (select coalesce(jsonb_agg(jsonb_build_object('mine', r.from_id = p_me, 'kind', r.kind, 'name',
+        case when r.from_id = p_me and r.source ->> 'by' = 'match' and r.status <> 'accepted' and not public.warmth_link__is_friend(p_me, r.to_id) then coalesce(nullif(r.source ->> 'ref', ''), '同好')   -- 跟 requests 一樣，接受之前不給名字
+          else public.warmth_link__name(case when r.from_id = p_me then r.to_id else r.from_id end) end,
+        'note', case when r.from_id = p_me then r.note else public.warmth_link__veil(p_me, r.note) end, 'question', r.question, 'answer', case when r.from_id = p_me then r.answer else public.warmth_link__veil(p_me, r.answer) end, 'source', case when r.from_id = p_me and r.source ->> 'by' = 'invite' then r.source - 'ref' else r.source end, 'at', r.created_at, 'expires', r.expires_at,
         'status', case when r.from_id = p_me and r.status = 'declined' then case when r.expires_at > now() then 'pending' else 'expired' end else r.status end,
         'talk', (select coalesce(jsonb_agg(jsonb_build_object('mine', n.sender = p_me, 'body', n.body, 'at', n.at) order by n.id), '[]'::jsonb) from public.warmth_link_request_notes n where n.req = r.id)) order by r.id), '[]'::jsonb)
       from public.warmth_link_requests r where p_me in (r.from_id, r.to_id)))
@@ -1208,10 +1323,10 @@ begin
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
     'warmth_link__handle', 'warmth_link__uid_new', 'warmth_link__ids', 'warmth_link__can', 'warmth_link_privacy', 'warmth_link__self',
-    'warmth_link_hello', 'warmth_link_profile_set', 'warmth_link_handle_set', 'warmth_link_mood', 'warmth_link__pair_end', 'warmth_link__state',
+    'warmth_link_hello', 'warmth_link_profile_set', 'warmth_link_handle_set', 'warmth_link_mood', 'warmth_link__pair_end', 'warmth_link__pair_lock', 'warmth_link__cut', 'warmth_link_block', 'warmth_link_unblock', 'warmth_link_unfriend', 'warmth_link_direct', 'warmth_link__state',
     'warmth_link__mutuals', 'warmth_link__mutual', 'warmth_link__mood', 'warmth_link__brief', 'warmth_link__look', 'warmth_link__phone',
     'warmth_link_lookup', 'warmth_link_search', 'warmth_link_phones', 'warmth_link__met', 'warmth_link_mutuals', 'warmth_link__answer',
-    'warmth_link_ask', 'warmth_link__knock', 'warmth_link_request_seen', 'warmth_link__expire', 'warmth_link__befriend', 'warmth_link__mine',
+    'warmth_link_ask', 'warmth_link__veil', 'warmth_link__first', 'warmth_link__knock', 'warmth_link_request_seen', 'warmth_link__expire', 'warmth_link__befriend', 'warmth_link__mine',
     'warmth_link_apply', 'warmth_link_requests', 'warmth_link_respond', 'warmth_link_request_note', 'warmth_link_request_report',
     'warmth_link_request_cancel', 'warmth_link_request', 'warmth_link_badge', 'warmth_link_invite_new', 'warmth_link_invites', 'warmth_link_invite_drop',
     'warmth_link__meet_state', 'warmth_link_meet', 'warmth_link_meet_act', 'warmth_link_contacts', 'warmth_link_friend_set', 'warmth_link_tag_save',

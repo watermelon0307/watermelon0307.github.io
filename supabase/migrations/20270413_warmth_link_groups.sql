@@ -115,6 +115,9 @@ create table if not exists public.warmth_group_joins (
   done_by uuid references public.warmth_link_profiles(id) on delete set null,
   done_at timestamptz
 );
+-- 本人沒有按過同意、是別人邀的。邀請的人註銷之後 inviter 會變空，不能因此被當成本人自己申請的
+alter table public.warmth_group_joins add column if not exists invited boolean not null default false;
+update public.warmth_group_joins set invited = true where inviter is not null and not invited;
 create unique index if not exists warmth_group_joins_wait on public.warmth_group_joins (room_id, user_id) where state = 'wait';
 create index if not exists warmth_group_joins_user on public.warmth_group_joins (user_id, at desc);
 create table if not exists public.warmth_group_news (
@@ -497,7 +500,7 @@ begin
   delete from public.warmth_link_thumbs where mid = m.id;
   delete from public.warmth_friend_reactions where mid = m.id;
   update public.warmth_link_rooms set pin = case when pin = m.id then null else pin end, rev = rev + 1 where id = m.room_id;
-  update public.warmth_link_rooms set rev = rev + 1 where id = (select parent from public.warmth_link_rooms where id = m.room_id and kind = 'thread');   -- 「幾則回覆」少一則
+  perform public.warmth_link__top_text(m, '收回了一則訊息');   -- 「幾則回覆」少一則，聊天列表也不留原本的字
   perform public.warmth_link__sys(m.room_id, p_actor, p_text, coalesce(p_meta, '{}'::jsonb) || jsonb_build_object('recall', m.id), false);
 end $$;
 
@@ -533,7 +536,7 @@ begin
   select bot into b from public.warmth_groups where room_id = top_ and bot -> 'on' = 'true'::jsonb;
   if b is null or m.kind in ('redpacket', 'transfer') or public.warmth_link__level(top_, m.sender_id) > 0 then return false; end if;
   who := public.warmth_link__name(m.sender_id);
-  rule := public.warmth_link__bot_catch(b, public.warmth_link__fresh(top_, m.sender_id, b), m.body || ' ' || coalesce(m.meta ->> 'name', ''));
+  rule := public.warmth_link__bot_catch(b, public.warmth_link__fresh(top_, m.sender_id, b), concat_ws(' ', m.body, m.meta ->> 'name', m.meta ->> 'caption'));   -- 檔名、貼圖名、錄音字幕也算
   if rule is not null then
     perform public.warmth_link__take_back(m, null, case rule when 'word' then '管家收回了 ' || who || ' 的訊息：有不能用的字' else '管家收回了 ' || who || ' 的訊息：' || case when b ->> 'links' = 'all' then '這裡不能傳連結' else '新成員暫時不能傳連結' end end, jsonb_build_object('bot', rule));
     perform public.warmth_link__log(top_, null, m.sender_id, 'bot', jsonb_build_object('rule', rule, 'kind', m.kind, 'chan', case when r.parent is not null then r.name end));
@@ -602,12 +605,21 @@ begin
         what_ := public.warmth_link__bot_catch(b, public.warmth_link__fresh(rid, new.sender_id, b), new.body);
         if what_ is not null then raise exception 'LINK_FORBIDDEN: %', case what_ when 'word' then '這段話有這個群不能用的字' else '現在不能在這個群傳這個連結' end; end if;
       end if;
+    elsif new.kind in ('redpacket', 'transfer') then   -- 裡面有錢，存好之後不能收回：留言有不能用的字，一開始就不給送
+      rid := public.warmth_link__top_id(new.room_id);
+      select bot into b from public.warmth_groups where room_id = rid and bot -> 'on' = 'true'::jsonb;
+      if b is not null and public.warmth_link__level(rid, new.sender_id) = 0 and public.warmth_link__bot_catch(b, public.warmth_link__fresh(rid, new.sender_id, b), new.body) is not null then
+        raise exception 'LINK_FORBIDDEN: 留言有這個群不能用的字或連結'; end if;
     elsif new.kind = 'activity' and new.meta ->> 'type' = 'mini' then perform public.warmth_link__need(home.id, new.sender_id, 'mini'); end if;
     return new;
   end if;
   if tg_table_name = 'warmth_link_guests' then rid := new.room_id; who := new.owner_id; what_ := 'ai';
   elsif tg_table_name = 'warmth_mini_blobs' then rid := new.room_id; who := new.author; what_ := 'mini';
-  else rid := new.room_id; who := new.editor; what_ := 'mini'; end if;
+  else
+    rid := new.room_id; who := new.editor; what_ := 'mini';
+    -- 不是這個人現在在改的（時間到了自動打開、別人簽名之後換狀態、有人註銷）：不能因為上一個改的人被禁言就卡住
+    if tg_op = 'UPDATE' and new.editor is not distinct from old.editor and public.warmth_link_my_pid() is distinct from new.editor then return new; end if;
+  end if;
   if who is null or not exists (select from public.warmth_link_rooms where id = rid and kind = 'group')
     or not exists (select from public.warmth_link_members where room_id = rid and user_id = who) then return new; end if;
   perform public.warmth_link__need(rid, who, what_);
@@ -624,6 +636,18 @@ drop trigger if exists group_gate_edit on public.warmth_mini_items;
 create trigger group_gate_edit before update on public.warmth_mini_items for each row
   when ((new.title, new.body, new.data, new.state, new.due, new.duty, new.gone, new.pos, new.parent) is distinct from (old.title, old.body, old.data, old.state, old.due, old.duty, old.gone, old.pos, old.parent))
   execute function public.warmth_link__group_gate();
+-- 小程式的標記（評分、報名、試吃心得…）可以附一段字：帶字的也算發言，不能發言的人只能按不帶字的
+create or replace function public.warmth_link__mark_gate() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare rid uuid;
+begin
+  if not exists (select from jsonb_path_query(new.value, 'strict $.** ? (@.type() == "string")') x where char_length(x #>> '{}') > 8 and x #>> '{}' !~ '^[0-9a-zA-Z:._-]{1,40}$') then return new; end if;
+  select i.room_id into rid from public.warmth_mini_items i join public.warmth_link_rooms r on r.id = i.room_id and r.kind = 'group' where i.id = new.item;
+  if rid is not null and exists (select from public.warmth_link_members where room_id = rid and user_id = new.pid) then perform public.warmth_link__need(rid, new.pid, 'mini'); end if;
+  return new;
+end $$;
+drop trigger if exists group_gate on public.warmth_mini_marks;
+create trigger group_gate before insert or update of value on public.warmth_mini_marks for each row when (jsonb_typeof(new.value) in ('object', 'array', 'string')) execute function public.warmth_link__mark_gate();
 drop trigger if exists group_gate on public.warmth_mini_blobs;
 create trigger group_gate before insert on public.warmth_mini_blobs for each row execute function public.warmth_link__group_gate();
 drop trigger if exists group_gate on public.warmth_link_guests;
@@ -844,7 +868,7 @@ begin
   end if;
   if (public.warmth_link__group(r.id)).enter = 'review' and not boss then
     perform public.warmth_link__hit(me, 'join_ask', 60, interval '1 day', '今天邀請的人太多了，明天再試');
-    insert into public.warmth_group_joins(room_id, user_id, inviter) select r.id, u, me from unnest(ids) u on conflict (room_id, user_id) where state = 'wait' do nothing;
+    insert into public.warmth_group_joins(room_id, user_id, inviter, invited) select r.id, u, me, true from unnest(ids) u on conflict (room_id, user_id) where state = 'wait' do nothing;
     get diagnostics n = row_count;
     update public.warmth_link_rooms set rev = rev + 1 where id = r.id;
     if n > 0 then perform public.warmth_link__push(public.warmth_link__staff(r.id, 'members'), 'group', r.name, public.warmth_link__name(me) || ' 邀請了新成員，等你同意', '/link/social/group=' || r.id, 'join:' || r.id); end if;
@@ -1016,6 +1040,11 @@ begin
   was := public.warmth_link__role_ids(r.id, p_user);
   -- 多給的、拿掉的，都要是我給得起的
   select x.name into bad from public.warmth_group_roles x where x.room_id = r.id and ((x.id = any (ids)) <> (x.id = any (was))) and not own and (not x.rights <@ mine or 'manage' = any (x.rights)) limit 1;
+  -- 身分組在個別頻道另外開或關的也算：不能靠它讓自己或別人進到我進不去的頻道
+  if bad is null and not own and not 'manage' = any (mine) then
+    select x.name into bad from public.warmth_group_roles x join public.warmth_group_over v on v.role_id = x.id
+     where x.room_id = r.id and ((x.id = any (ids)) <> (x.id = any (was))) and not (v.allow || v.deny) <@ public.warmth_link__raw(v.room_id, me) limit 1;
+  end if;
   if bad is not null then raise exception 'LINK_FORBIDDEN: 「%」只有群主能給', bad; end if;
   delete from public.warmth_group_people where room_id = r.id and user_id = p_user and not role_id = any (ids);
   insert into public.warmth_group_people(room_id, user_id, role_id) select r.id, p_user, x from unnest(ids) x on conflict do nothing;
@@ -1299,13 +1328,15 @@ begin
   if exists (select from public.warmth_link_members where room_id = r.id and user_id = me) then return jsonb_build_object('state', 'in', 'room', r.id); end if;
   if public.warmth_link__minor(me) then raise exception 'LINK_PROTECTED: 受保護的帳號只能由好友邀請入群'; end if;
   if exists (select from public.warmth_group_bans where room_id = r.id and user_id = me) then raise exception 'LINK_FORBIDDEN: 這個群目前不接受你的申請'; end if;
-  if exists (select from public.warmth_group_joins where room_id = r.id and user_id = me and state = 'wait') then return jsonb_build_object('state', 'wait'); end if;
+  if exists (select from public.warmth_group_joins where room_id = r.id and user_id = me and state = 'wait' and not invited) then return jsonb_build_object('state', 'wait'); end if;
   select coalesce(jsonb_agg(jsonb_build_object('q', q, 'a', left(btrim(coalesce(p_answers[n::integer], '')), 200)) order by n), '[]'::jsonb) into qa from unnest(g.questions) with ordinality x(q, n);
   if exists (select from jsonb_array_elements(qa) x where x ->> 'a' = '') then raise exception 'LINK_BAD: 先回答管理者的問題'; end if;
   perform public.warmth_link__safe(v_note || ' ' || qa::text);
   perform public.warmth_link__hit(me, 'join_apply', 10, interval '1 day', '今天申請入群的次數已經到上限');
   if (select count(*) from public.warmth_group_joins where room_id = r.id and user_id = me and at > now() - interval '1 day') >= 3 then raise exception 'LINK_RATE: 剛申請過，明天再試'; end if;
-  insert into public.warmth_group_joins(room_id, user_id, note, answers) values (r.id, me, v_note, qa);
+  -- 好友已經替他邀請、還在等審核：現在本人自己申請了，換成本人的這一筆，之後就不看那位好友的關係
+  insert into public.warmth_group_joins(room_id, user_id, note, answers) values (r.id, me, v_note, qa)
+    on conflict (room_id, user_id) where state = 'wait' do update set inviter = null, invited = false, note = excluded.note, answers = excluded.answers, at = now();
   update public.warmth_link_rooms set rev = rev + 1 where id = r.id;
   perform public.warmth_link__push(public.warmth_link__staff(r.id, 'members'), 'group', r.name, public.warmth_link__name(me) || ' 申請加入', '/link/social/group=' || r.id, 'join:' || r.id);
   return jsonb_build_object('state', 'wait');
@@ -1340,6 +1371,13 @@ begin
   select * into j from public.warmth_group_joins where id = p_id for update;
   if j.state <> 'wait' then return jsonb_build_object('state', j.state); end if;
   who := public.warmth_link__name(j.user_id);
+  -- 是好友邀的（本人沒有按過同意）：等審核的時候已經刪掉、封鎖邀請的人，或不收他的邀請了，就不能再拉進來
+  if p_ok and j.invited and not exists (select from public.warmth_link_members where room_id = r.id and user_id = j.user_id)
+    and (j.inviter is null or public.warmth_link__is_blocked(j.inviter, j.user_id) or not exists (select from public.warmth_link_friends where user_id = j.user_id and friend_id = j.inviter and invites_on)) then
+    update public.warmth_group_joins set state = 'off', done_by = me, done_at = now() where id = j.id;
+    update public.warmth_link_rooms set rev = rev + 1 where id = r.id;
+    return jsonb_build_object('state', 'off');
+  end if;
   if p_ok then
     if exists (select from public.warmth_group_bans where room_id = r.id and user_id = j.user_id) then raise exception 'LINK_FORBIDDEN: % 在黑名單裡，先解除再同意', who; end if;
     if not exists (select from public.warmth_link_members where room_id = r.id and user_id = j.user_id) then
@@ -1773,7 +1811,7 @@ begin
     'warmth_link__log', 'warmth_link__bump', 'warmth_link__staff', 'warmth_link__chan_sync', 'warmth_link__chan_follow', 'warmth_link__group_gone',
     'warmth_link__heir', 'warmth_link__fix_owner', 'warmth_link__desk', 'warmth_link__above', 'warmth_link__let_in', 'warmth_link__take_back',
     'warmth_link__plain', 'warmth_link__bot_catch', 'warmth_link__fresh', 'warmth_link__bot_guard', 'warmth_link__speak', 'warmth_link__sent',
-    'warmth_link__group_gate', 'warmth_link_rooms', 'warmth_link__group_json', 'warmth_link_room', 'warmth_link_group_create', 'warmth_link_trio',
+    'warmth_link__mark_gate', 'warmth_link__group_gate', 'warmth_link_rooms', 'warmth_link__group_json', 'warmth_link_room', 'warmth_link_group_create', 'warmth_link_trio',
     'warmth_link_room_update', 'warmth_link_invite', 'warmth_link_remove', 'warmth_link_leave', 'warmth_link_owner_set', 'warmth_link_guest_remove',
     'warmth_link__roles_seed', 'warmth_link__role', 'warmth_link__pick_rights', 'warmth_link_role_save', 'warmth_link_role_drop',
     'warmth_link_role_give', 'warmth_link_role_view', 'warmth_link_chan_save', 'warmth_link_chan_drop', 'warmth_link_chan_sort',

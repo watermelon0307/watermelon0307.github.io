@@ -83,6 +83,8 @@ await withRoomDatabase('20270502_warmth_link_match.sql', async ({ db, person, se
   const [n1, n2, n3] = r.deck; r = await e.call('match_act', n1.token, 'never'); assert.equal(r.deck.length, 3)
   const other = crowd.find((p) => p.nickname === '路人' + n1.lines.trpg.slice(1)); assert.equal((await db.query('select public.warmth_link__match_ok($1,$2) v', [other.id, e.id])).rows[0].v, false, '彼此都看不到')
   r = await e.call('match_act', n2.token, 'block'); assert.equal(r.deck.length, 2); const bl = (await e.call('blocks')).blocks[0]; assert.equal(bl.nickname, '跑團搭子'); assert.equal(bl.avatar, null)
+  const hid = crowd.find((p) => p.nickname === '路人' + n2.lines.trpg.slice(1)); assert.ok(!JSON.stringify(await e.call('blocks')).includes(hid.id), '封鎖名單不能帶出還不認識的人的帳號編號（拿著它就查得到公開坑單上的暱稱）')
+  assert.equal((await e.call('unblock', bl.id)).unblocked, true); assert.equal((await e.call('blocks')).blocks.length, 0); assert.equal((await db.query('select public.warmth_link__match_ok($1,$2) v', [e.id, hid.id])).rows[0].v, false, '解除封鎖之後也不會再出現')
   r = await e.call('match_report', n3.token, '騷擾', ''); assert.equal(r.deck.length, 1)
   const bad = crowd.find((p) => p.nickname === '路人' + n3.lines.trpg.slice(1)); assert.equal((await bad.call('match')).hidden, false)
   for (const x of [await person('檢舉甲'), await person('檢舉乙')]) { await join(x, { kinds: ['trpg'] }); await db.query('insert into public.warmth_link_match_deals(mine, who) values ($1,$2)', [x.id, bad.id]); const t = (await x.call('match')).deck.find((y) => y.lines.trpg === n3.lines.trpg).token; await x.call('match_report', t, '騷擾', '') }

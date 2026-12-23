@@ -117,6 +117,7 @@ create or replace function public.warmth_link__cal_item() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare d jsonb := new.data; o jsonb := '{}'::jsonb; back boolean := false; direct boolean; z text; s date; e date; t timestamptz; who jsonb; n integer;
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if new.gone then return new; end if;
   if tg_op = 'UPDATE' then
     back := old.gone; o := old.data;
@@ -346,6 +347,7 @@ create or replace function public.warmth_link__poll_item() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare d jsonb := new.data; was jsonb := '{}'::jsonb; past jsonb := '[]'::jsonb; list jsonb := '[]'::jsonb; o jsonb; x jsonb; old_ jsonb; n integer := 0; live integer := 0; voted boolean := false; t text; seen text[] := '{}'; k text; words text := ''; u timestamptz;
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if new.gone or coalesce(current_setting('warmth.cal', true), '') = 'on' then return new; end if;
   if tg_op = 'UPDATE' then
     if (new.title, new.body, new.data, new.state) is not distinct from (old.title, old.body, old.data, old.state) then return new; end if;
@@ -446,7 +448,7 @@ end $$;
 -- 結算：只做一次。p_actor 是空的＝時間到了，伺服器自己結的。同票的觀影會要再挑一部（p_pick）
 create or replace function public.warmth_link__poll_settle(p_id uuid, p_actor uuid, p_pick integer) returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare i public.warmth_mini_items; r public.warmth_link_rooms; v bigint; rid uuid; n integer; win integer[]; o jsonb; who uuid; t timestamptz; ev uuid; fm uuid; line text; first_ boolean;
+declare i public.warmth_mini_items; r public.warmth_link_rooms; v bigint; rid uuid; n integer; win integer[]; o jsonb; who uuid; t timestamptz; ev uuid; fm uuid; line text; first_ boolean; hs uuid[];
 begin
   select room_id into rid from public.warmth_mini_items where id = p_id and app = 'poll' and kind = 'poll' and not gone;
   if rid is null then return; end if;
@@ -469,16 +471,18 @@ begin
   if o is not null and i.data ? 'club' and not i.data ? 'event' then
     t := (i.data -> 'club' ->> 'at')::timestamptz;
     who := coalesce(p_actor, (select author from public.warmth_mini_items x join public.warmth_link_members u on u.room_id = rid and u.user_id = x.author where x.id = p_id), (select user_id from public.warmth_link_members where room_id = rid order by joined_at limit 1));
+    -- 片名是出題的人或加選項的人寫的，不是掛名的人：一起記著，AI 才會連他們的同意一起問。匿名的投票看不出是誰加的，就算每一個人
+    select coalesce(array_agg(distinct x), '{}') into hs from unnest(i.hands || i.author || case when i.data ? 'secret' then array(select user_id from public.warmth_link_members where room_id = rid) else '{}' end) x where x <> who;
     fm := (select x.id from public.warmth_mini_items x where x.id::text = o ->> 'w' and x.room_id = rid and x.app = 'watch' and x.kind = 'film' and not x.gone);
     if fm is null and exists (select from public.warmth_mini_kinds where app = 'watch' and kind = 'film') then
       fm := md5('film:' || p_id || ':' || win[1])::uuid;
-      insert into public.warmth_mini_items(id, room_id, app, kind, author, title, data, rev, ver, editor, pos) values (fm, rid, 'watch', 'film', who, o ->> 't', jsonb_build_object('poll', p_id), v, 1, who, -extract(epoch from now())) on conflict (id) do nothing;
+      insert into public.warmth_mini_items(id, room_id, app, kind, author, title, data, rev, ver, editor, pos, hands) values (fm, rid, 'watch', 'film', who, o ->> 't', jsonb_build_object('poll', p_id), v, 1, who, -extract(epoch from now()), hs) on conflict (id) do nothing;
     end if;
     ev := md5('cal:' || p_id)::uuid;
     perform set_config('warmth.cal', 'on', true);
-    insert into public.warmth_mini_items(id, room_id, app, kind, author, title, data, due, rev, ver, editor) values (ev, rid, 'calendar', 'event', who, left('一起看《' || (o ->> 't') || '》', 120),
+    insert into public.warmth_mini_items(id, room_id, app, kind, author, title, data, due, rev, ver, editor, hands) values (ev, rid, 'calendar', 'event', who, left('一起看《' || (o ->> 't') || '》', 120),
       jsonb_strip_nulls(jsonb_build_object('tz', i.data -> 'club' -> 'tz', 'end', to_char((t + make_interval(mins => (i.data -> 'club' ->> 'len')::integer)) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
-        'place', i.data -> 'club' -> 'place', 'remind', 30, 'poll', p_id, 'film', fm)), t, v, 1, who) on conflict (id) do nothing;
+        'place', i.data -> 'club' -> 'place', 'remind', 30, 'poll', p_id, 'film', fm)), t, v, 1, who, hs) on conflict (id) do nothing;
     perform set_config('warmth.cal', '', true);
     insert into public.warmth_mini_apps(room_id, app, adder, pos) select rid, a, who, (select count(*) from public.warmth_mini_apps where room_id = rid) from unnest(array['calendar', 'watch']) a on conflict do nothing;
     perform set_config('warmth.cal', 'on', true);

@@ -110,7 +110,7 @@ create or replace function public.warmth_link__todo_next(p_due timestamptz, p_re
 language plpgsql stable set search_path = '' as $$
 declare z text := public.warmth_link__cal_zone(p_tz); b timestamp := p_due at time zone z; t timestamptz; n integer := 0; step interval;
 begin
-  if p_due is null or p_rep not in ('day', 'week', 'month') then return null; end if;
+  if p_due is null or not isfinite(p_due) or p_rep not in ('day', 'week', 'month') then return null; end if;
   step := case p_rep when 'day' then interval '1 day' when 'week' then interval '7 days' else interval '1 month' end;
   if p_after > p_due then n := greatest(0, floor(extract(epoch from p_after - p_due) / extract(epoch from step))::integer - 1); end if;
   loop
@@ -123,6 +123,7 @@ create or replace function public.warmth_link__todo_item() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare d jsonb := new.data; o jsonb := '{}'::jsonb; up public.warmth_mini_items; m public.warmth_link_messages;
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if new.gone then return new; end if;
   if tg_op = 'UPDATE' then o := old.data; end if;
   if btrim(new.title) = '' then raise exception 'LINK_BAD: 先寫要做什麼'; end if;
@@ -267,6 +268,7 @@ create or replace function public.warmth_link__forge_item() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare on_ boolean := coalesce(current_setting('warmth.forge', true), '') = 'on'; d jsonb := new.data; up public.warmth_mini_items; boss boolean;
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if new.kind = 'app' then
     if not on_ then
       if tg_op = 'INSERT' then raise exception 'LINK_BAD: 小程式要從「自訂小程式」裡放進來'; end if;
@@ -412,11 +414,15 @@ create or replace function public.warmth_link__flow_item() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare d jsonb := new.data; w jsonb := d -> 'when'; t jsonb := d -> 'then'; direct boolean; txt text; x jsonb; days_ jsonb;
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if new.kind = 'run' then   -- 執行紀錄只有伺服器寫得進來，之後只能刪
     if coalesce(current_setting('warmth.flow', true), '') <> 'on' and (tg_op = 'INSERT' or (new.title, new.data) is distinct from (old.title, old.data)) then raise exception 'LINK_FORBIDDEN: 執行紀錄不能改'; end if;
     return new;
   end if;
   if new.gone then return new; end if;
+  -- 規則用誰的名字執行：最後決定它做什麼、把它打開的那個人。不能改別人的規則，讓別人「說」自己沒說過的話
+  if tg_op = 'UPDATE' and new.state = '' and new.author is not null and new.editor is not null and new.editor <> new.author and coalesce(current_setting('warmth.flow', true), '') <> 'on'
+    and (new.data, new.state, new.gone) is distinct from (old.data, old.state, old.gone) then new.author := new.editor; end if;
   if tg_op = 'UPDATE' and old.gone and (select count(*) from public.warmth_mini_items where room_id = new.room_id and app = 'flow' and kind = 'rule' and not gone) >= 20 then raise exception 'LINK_LIMIT: 這裡已經有 20 條規則了'; end if;
   if new.state not in ('', 'off') then raise exception 'LINK_BAD: 沒有這種狀態'; end if;
   if w is null or t is null then new.state := 'off'; new.data := '{}'::jsonb; return new; end if;   -- 還沒寫完的規則：放著，不會執行
@@ -534,7 +540,8 @@ begin
       if (select count(*) from public.warmth_mini_items where room_id = r.id and app = 'calendar' and kind = 'event' and not gone) >= 1500 then raise exception 'LINK_LIMIT: 共同日程已經放滿了'; end if;
       due_ := ((now() at time zone z)::date + (a ->> 'days')::integer + (a ->> 'at')::time) at time zone z;
       v := public.warmth_link__mini_rev(r.id);
-      insert into public.warmth_mini_items(id, room_id, app, kind, author, title, due, state, data, rev, ver, editor) values (n, r.id, 'calendar', 'event', boss, left(txt, 120), due_, 'ask', jsonb_build_object('tz', z, 'flow', i.id), v, 1, boss);
+      insert into public.warmth_mini_items(id, room_id, app, kind, author, title, due, state, data, rev, ver, editor, hands) values (n, r.id, 'calendar', 'event', boss, left(txt, 120), due_, 'ask', jsonb_build_object('tz', z, 'flow', i.id), v, 1, boss,
+        i.hands || case when strpos(a ->> 'text', '{什麼}') > 0 then array(select user_id from public.warmth_link_members where room_id = r.id and user_id <> boss) else '{}' end);   -- 「什麼」是別人寫的標題：AI 要大家都同意才讀
       insert into public.warmth_mini_apps(room_id, app, adder, pos) values (r.id, 'calendar', boss, (select count(*) from public.warmth_mini_apps where room_id = r.id)) on conflict do nothing;
       perform public.warmth_link__post(r.id, boss, 'activity', left(txt, 60), jsonb_build_object('type', 'mini', 'activity', n, 'app', 'calendar', 'kind', 'event', 'item', n), 'flow:' || n, left(txt, 60));
     when 'news' then

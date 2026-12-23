@@ -262,13 +262,18 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- 這個人為什麼看得到這張卡：own 自己的、open 照「誰看得到」、code 分享碼、msg 本人傳到聊天室的、swap 交換來的；看不到是 null
+-- 有沒有因為封鎖而看不到。另一個身分只看主人有沒有封鎖我：我封鎖了誰、這張名片就跟著不見，等於說出它是誰的
+create or replace function public.warmth_link__pc_shut(c public.warmth_link_cards, p_me uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case when c.alias then exists (select from public.warmth_link_blocks where user_id = c.owner and blocked_id = p_me) else public.warmth_link__is_blocked(p_me, c.owner) end
+$$;
 create or replace function public.warmth_link__pc_may(c public.warmth_link_cards, p_me uuid, p_code text default null, p_msg bigint default null) returns text
 language plpgsql stable security definer set search_path = '' as $$
 declare m public.warmth_link_messages; w text := c.see; pal boolean;
 begin
   if c.id is null then return null; end if;
   if c.owner = p_me then return 'own'; end if;
-  if c.hidden_at is not null or w = 'private' or public.warmth_link__is_blocked(p_me, c.owner) then return null; end if;
+  if c.hidden_at is not null or w = 'private' or public.warmth_link__pc_shut(c, p_me) then return null; end if;
   if w in ('public', 'link') and public.warmth_link__minor(c.owner) then w := 'friends'; end if;
   if w = 'public' then return 'open'; end if;
   if w = 'link' and p_code <> '' and public.warmth_link__code_in(p_code) = c.code then return 'code'; end if;
@@ -323,6 +328,7 @@ begin
     if k in ('now', 'hundred', 'sheet') then
       x := public.warmth_link__pc_more(c, p_me, k, v);
       if x is null and p_level < 2 then continue; end if;
+      if k = 'sheet' and c.alias and p_level < 2 then v := '{}'::jsonb; x := x - 'id'; end if;   -- 同一份問卷也可能用真身傳過，編號一對就知道是誰
     end if;
     o := o || jsonb_build_array(jsonb_build_object('k', k, 'v', v) || case when x is null then '{}'::jsonb else jsonb_build_object('x', x) end || case when p_level = 2 and f ? 'see' then jsonb_build_object('see', f -> 'see') else '{}'::jsonb end);
   end loop;
@@ -373,7 +379,7 @@ $$;
 create or replace function public.warmth_link__pc_kept_ok(k public.warmth_link_card_kept, c public.warmth_link_cards) returns boolean
 language sql stable security definer set search_path = '' as $$
   select c.id is not null and (public.warmth_link__pc_may(c, k.keeper, k.code) is not null
-    or (k.given and c.see <> 'private' and c.hidden_at is null and not public.warmth_link__is_blocked(k.keeper, c.owner)))
+    or (k.given and c.see <> 'private' and c.hidden_at is null and not public.warmth_link__pc_shut(c, k.keeper)))
 $$;
 
 -- 一格名片夾。沒收回：card 是要顯示的樣子，changed＝對方改版了、還沒選要不要換
@@ -440,14 +446,34 @@ language plpgsql security definer set search_path = '' as $$
 begin delete from public.warmth_link_media_uses where ref = 'kept:' || old.id; return null; end $$;
 drop trigger if exists warmth_link_card_kept_gone on public.warmth_link_card_kept;
 create trigger warmth_link_card_kept_gone after delete on public.warmth_link_card_kept for each row execute function public.warmth_link__pc_unkeep();
--- 解除好友：互相交換的、傳過的都收回（公開的名片本來就看得到，不受影響）
+-- 解除好友：互相交換的、傳過的都收回（公開的名片本來就看得到，但收著的那一份換成現在不是好友看得到的樣子，限好友的欄位不留下來）
 create or replace function public.warmth_link__pc_part() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   update public.warmth_link_card_swaps set state = 'gone' where state in ('wait', 'done') and ((from_id = old.user_id and to_id = old.friend_id) or (from_id = old.friend_id and to_id = old.user_id));
-  update public.warmth_link_card_kept set given = false where given and keeper = old.user_id and owner = old.friend_id;
+  update public.warmth_link_card_kept k set given = false, snap = case when c.alias then k.snap else public.warmth_link__pc_snap(c, k.keeper) end, rev = case when c.alias then k.rev else c.rev end
+    from public.warmth_link_cards c where c.id = k.card and k.keeper = old.user_id and k.owner = old.friend_id;   -- 另一個身分照舊：跟著變就看得出是誰
   return null;
 end $$;
+-- 改成限好友、只有自己的欄位與排版零件：從別人收著的那一份真的拿掉。只在顯示時藏的話，之後把欄位刪了，舊的反而又看得到
+create or replace function public.warmth_link__pc_trim() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare mine text[]; pals text[]; my_i text[]; pal_i text[];
+begin
+  select coalesce(array_agg(f ->> 'k') filter (where f ->> 'see' = 'me'), '{}'), coalesce(array_agg(f ->> 'k') filter (where f ->> 'see' = 'friends'), '{}') into mine, pals from jsonb_array_elements(new.data) f;
+  select coalesce(array_agg(r ->> 'i') filter (where r ->> 'see' = 'me'), '{}'), coalesce(array_agg(r ->> 'i') filter (where r ->> 'see' = 'friends'), '{}') into my_i, pal_i
+    from jsonb_array_elements(case when jsonb_typeof(new.look -> 'layout') = 'array' then new.look -> 'layout' else '[]'::jsonb end) r where r ? 'i';
+  if mine || pals || my_i || pal_i = '{}' then return null; end if;
+  update public.warmth_link_card_kept k set snap = z.s from (
+    select t.id, t.snap || case when jsonb_typeof(t.snap -> 'data') = 'array' then jsonb_build_object('data', (select coalesce(jsonb_agg(f order by n), '[]'::jsonb) from jsonb_array_elements(t.snap -> 'data') with ordinality e(f, n) where f ->> 'k' <> all (mine || case when p.pal then '{}' else pals end))) else '{}'::jsonb end
+        || case when jsonb_typeof(t.snap #> '{look,layout}') = 'array' then jsonb_build_object('look', (t.snap -> 'look') || jsonb_build_object('layout', (select coalesce(jsonb_agg(r order by n), '[]'::jsonb) from jsonb_array_elements(t.snap #> '{look,layout}') with ordinality e(r, n)
+          where coalesce(r ->> 'i', '') <> all (my_i || case when p.pal then '{}' else pal_i end)))) else '{}'::jsonb end as s
+      from public.warmth_link_card_kept t cross join lateral (select not new.alias and public.warmth_link__is_friend(t.keeper, new.owner) as pal) p where t.card = new.id) z
+   where k.id = z.id and k.snap is distinct from z.s;
+  return null;
+end $$;
+drop trigger if exists warmth_link_cards_trim on public.warmth_link_cards;
+create trigger warmth_link_cards_trim after update of data, look on public.warmth_link_cards for each row when ((old.data, old.look) is distinct from (new.data, new.look)) execute function public.warmth_link__pc_trim();
 drop trigger if exists warmth_link_cards_part on public.warmth_link_friends;
 create trigger warmth_link_cards_part after delete on public.warmth_link_friends for each row execute function public.warmth_link__pc_part();
 
@@ -700,7 +726,8 @@ begin
   begin cut := (o ->> 'before')::timestamptz; exception when others then cut := null; end;
   select coalesce(jsonb_agg(public.warmth_link__pc_kept_json(x::public.warmth_link_card_kept, true, coalesce(o -> 'known', '{}'::jsonb)) order by x.at desc, x.id), '[]'::jsonb) into rows_ from (
     select * from public.warmth_link_card_kept t where t.keeper = me and (cut is null or t.at < cut) and (o ->> 'purpose' is null or t.purpose = o ->> 'purpose') and (o ->> 'tag' is null or o ->> 'tag' = any (t.tags))
-      and (q = '' or position(q in lower(t.name || ' ' || t.note || ' ' || array_to_string(t.tags, ' ') || ' ' || coalesce((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = t.owner), ''))) > 0)
+      and (q = '' or position(q in lower(t.name || ' ' || t.note || ' ' || array_to_string(t.tags, ' ') || ' ' || coalesce((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = t.owner
+        and exists (select from public.warmth_link_cards c where c.id = t.card and not c.alias)), ''))) > 0)   -- 另一個身分不能用我給本人的備註找到
     order by t.at desc, t.id limit lim) x;
   return jsonb_build_object('items', rows_, 'more', jsonb_array_length(rows_) = lim,
     'total', (select count(*) from public.warmth_link_card_kept where keeper = me),
@@ -1048,10 +1075,10 @@ begin
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
     'warmth_link__pc_clean', 'warmth_link__pc_media', 'warmth_link__pc_birth', 'warmth_link__pc_sign', 'warmth_link__pc_data', 'warmth_link__pc_look',
-    'warmth_link__pc_newcode', 'warmth_link__pc_field', 'warmth_link__pc_name', 'warmth_link__pc_may', 'warmth_link__pc_more', 'warmth_link__pc_show',
+    'warmth_link__pc_newcode', 'warmth_link__pc_field', 'warmth_link__pc_name', 'warmth_link__pc_shut', 'warmth_link__pc_may', 'warmth_link__pc_more', 'warmth_link__pc_show',
     'warmth_link__pc_level', 'warmth_link__pc_lite', 'warmth_link__pc_json', 'warmth_link__pc_mini', 'warmth_link__pc_snap', 'warmth_link__pc_plain',
     'warmth_link__pc_kept_ok', 'warmth_link__pc_kept_json', 'warmth_link__pc_keep', 'warmth_link__pc_gone', 'warmth_link__pc_unkeep',
-    'warmth_link__pc_part', 'warmth_link_cards', 'warmth_link__pc_version', 'warmth_link__pc_files', 'warmth_link_card_save', 'warmth_link_card_drop',
+    'warmth_link__pc_part', 'warmth_link__pc_trim', 'warmth_link_cards', 'warmth_link__pc_version', 'warmth_link__pc_files', 'warmth_link_card_save', 'warmth_link_card_drop',
     'warmth_link_card_sort', 'warmth_link_card_code', 'warmth_link_card', 'warmth_link_card_brief', 'warmth_link_card_list', 'warmth_link_card_versions',
     'warmth_link_card_version', 'warmth_link_card_keep', 'warmth_link_card_kept', 'warmth_link_card_kept_set', 'warmth_link_card_kept_drop',
     'warmth_link__pc_swap_json', 'warmth_link_card_swaps', 'warmth_link_card_swap', 'warmth_link__card_profile', 'warmth_link_card_report',

@@ -120,7 +120,7 @@ begin
         and public.warmth_link__mini_may(i, 'lead', rid, me) and not public.warmth_link__is_blocked(me, i.author) order by i.changed desc limit 300) x));
 end $$;
 
--- 永久刪除：空間馬上還回來。拼貼、回憶冊還在用的檔案留著
+-- 永久刪除：空間馬上還回來。拼貼、回憶冊、筆記、聊天室外觀還在用的檔案留著；別人放的檔案只有管理者刪得掉
 create or replace function public.warmth_link_album_purge(p_ids uuid[]) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); rid uuid; files uuid[]; n integer;
@@ -130,10 +130,11 @@ begin
   if rid is null then return jsonb_build_object('n', 0); end if;
   rid := public.warmth_link__mini_room(rid, me, true);
   with dead as (delete from public.warmth_mini_items i where i.id = any (p_ids) and i.room_id = rid and i.app = 'album' and i.kind = 'photo' and i.gone and public.warmth_link__mini_may(i, 'lead', rid, me) returning i.data ->> 'blob' f)
-    select array_agg(f::uuid) filter (where f ~ '^[0-9a-f-]{36}$'), count(*) into files, n from dead;
-  delete from public.warmth_mini_blobs b where b.id = any (files) and b.room_id = rid
-    and not exists (select from public.warmth_mini_items i where i.room_id = rid and strpos(i.data::text, b.id::text) > 0)
-    and not exists (select from public.warmth_mini_items i join public.warmth_mini_past h on h.item = i.id where i.room_id = rid and strpos(h.data::text, b.id::text) > 0);
+    select array_agg(f::uuid) filter (where f ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'), count(*) into files, n from dead;
+  delete from public.warmth_mini_blobs b where b.id = any (files) and b.room_id = rid and (b.author = me or public.warmth_link__lead(rid, me))
+    and not exists (select from public.warmth_mini_items i where i.room_id = rid and (strpos(i.data::text, b.id::text) > 0 or strpos(i.body, b.id::text) > 0))
+    and not exists (select from public.warmth_mini_items i join public.warmth_mini_past h on h.item = i.id where i.room_id = rid and (strpos(h.data::text, b.id::text) > 0 or strpos(h.body, b.id::text) > 0))
+    and not exists (select from public.warmth_mini_apps c where c.room_id = rid and strpos(c.config::text, b.id::text) > 0);
   return jsonb_build_object('n', n, 'bytes', coalesce((select bytes from public.warmth_mini_rooms where room_id = rid), 0));
 end $$;
 
@@ -171,16 +172,23 @@ create or replace function public.warmth_link__book_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare n integer; whole integer;
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if new.app = 'yearbook' then
     if tg_op = 'INSERT' then new.state := ''; return new; end if;
     if (old.title, old.body, old.data) is distinct from (new.title, new.body, new.data) then
       if new.state = 'done' or new.state = old.state then new.state := ''; end if;   -- 內容改了：之前的同意不算數，重新請大家看
     elsif new.state = 'done' and old.state <> 'done' and not public.warmth_link__book_ok(new) then raise exception 'LINK_FORBIDDEN: 書裡的每個人都同意之後才算完成';
     elsif new.state = 'ask' and old.state <> 'ask' and public.warmth_link__book_ok(new) then new.state := 'done'; end if;
-  elsif new.kind = 'week' and new.state = 'done' and (tg_op = 'INSERT' or old.state is distinct from 'done') then
+  elsif new.kind = 'week' then
+    -- 引擎把「結束」「過了截止」當成全部公開：只有出刊（done）能打開，而且要照下面的規矩
+    if new.state not in ('', 'done') then raise exception 'LINK_BAD: 沒有這種狀態'; end if;
+    new.data := new.data - 'until';
+    if new.state <> 'done' or (tg_op = 'UPDATE' and old.state = 'done') then return new; end if;
     select count(*) into n from public.warmth_mini_items where parent = new.id and kind = 'part' and not gone;
     select case when r.kind = 'direct' then 2 else least(2, (select count(*) from public.warmth_link_members where room_id = r.id)) end into whole from public.warmth_link_rooms r where r.id = new.room_id;
     if n < whole or not exists (select from public.warmth_mini_items where parent = new.id and kind = 'part' and not gone and author = new.editor) then raise exception 'LINK_FORBIDDEN: 自己交了稿、而且至少兩個人交了，才能出刊'; end if;
+  elsif new.kind = 'part' and tg_op = 'INSERT' and btrim(new.title) = '' and btrim(new.body) = '' and not (jsonb_typeof(new.data -> 'items') = 'array' and new.data -> 'items' <> '[]') then
+    raise exception 'LINK_BAD: 選一樣東西，或寫一句話再交稿';   -- 空的稿子不能換到大家的稿子
   end if;
   return new;
 end $$;

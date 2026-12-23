@@ -323,9 +323,10 @@ begin
     update public.warmth_link_match_deals set act = 'new' where token = p_token and act = 'pass' and made > now() - interval '14 days';
   else
     if p_act = 'block' then
+      perform public.warmth_link__pair_lock(me, d.who);
       if (select count(*) from public.warmth_link_blocks where user_id = me) >= 500 then raise exception 'LINK_LIMIT: 封鎖名單滿了（上限 500 位）'; end if;
       insert into public.warmth_link_blocks(user_id, blocked_id, label) values (me, d.who, public.warmth_link__match_label(d.who)) on conflict do nothing;
-      update public.warmth_link_requests set status = 'canceled', decided_at = now() where status = 'pending' and ((from_id = me and to_id = d.who) or (from_id = d.who and to_id = me));
+      perform public.warmth_link__cut(me, d.who);   -- 對方送來的申請在他那邊看起來還在等
     end if;
     update public.warmth_link_match_deals set act = case when p_act = 'pass' then 'pass' else 'never' end where token = p_token;
     if p_act <> 'pass' then perform public.warmth_link__wake(array[d.who], 'match'); end if;
@@ -362,24 +363,75 @@ begin
 end $$;
 
 /* ---------- 封鎖名單：從匹配封鎖的人，名單上只寫當時看得到的稱呼 ---------- */
+-- 也不給帳號編號：拿著編號，解除封鎖之後就查得到對方公開坑單上的暱稱。給一次性的 ref，解除封鎖用它就好
 alter table public.warmth_link_blocks add column if not exists label text;
+alter table public.warmth_link_blocks add column if not exists ref uuid not null default gen_random_uuid();
 create or replace function public.warmth_link_blocks() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); out jsonb;
 begin
-  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nickname', coalesce(b.label, p.nickname), 'avatar', case when b.label is null then p.avatar end, 'at', b.created_at) order by b.created_at desc), '[]'::jsonb) into out
+  select coalesce(jsonb_agg(jsonb_build_object('id', case when b.label is null then p.id else b.ref end, 'nickname', coalesce(b.label, p.nickname), 'avatar', case when b.label is null then p.avatar end, 'at', b.created_at) order by b.created_at desc), '[]'::jsonb) into out
     from public.warmth_link_blocks b join public.warmth_link_profiles p on p.id = b.blocked_id where b.user_id = me;
   return jsonb_build_object('blocks', out);
 end $$;
+create or replace function public.warmth_link_unblock(p_user uuid) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me(); n integer; who uuid;
+begin
+  -- 其他跟 0403 的那一支一樣（改那邊時這裡要一起改）
+  select blocked_id into who from public.warmth_link_blocks where user_id = me and (blocked_id = p_user or ref = p_user and label is not null);
+  if who is null then return jsonb_build_object('unblocked', false); end if;
+  perform public.warmth_link__pair_lock(me, who);
+  delete from public.warmth_link_blocks where user_id = me and blocked_id = who;
+  get diagnostics n = row_count;
+  if n > 0 then update public.warmth_link_requests set status = 'expired', expires_at = now() where from_id = who and to_id = me and status = 'declined' and expires_at > now(); end if;
+  return jsonb_build_object('unblocked', n > 0);
+end $$;
 
 /* ---------- 聊天小程式：交換問卷、小遊戲成績 ---------- */
--- paper 一次交換（data.a 出題的人挑的五題；state='done' 結束）· pick 另一個人挑的五題 · reply 對那些題目的回答：兩邊都寫完才打得開
+-- paper 一次交換（data.q 出題的人挑的五題）· pick 另一個人挑的五題 · reply 對那些題目的回答：兩邊都寫完才打得開
 insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, agree, history, most, body, data) values
   ('arcade', 'paper', 'any', 'lead', 'lead', 'no', '{"like":{}}', false, false, 600, 500, 8000),
   ('arcade', 'pick',  'any', 'author', 'author', 'no', '{}', false, false, 3000, 500, 6000),
   ('arcade', 'reply', 'any', 'author', 'author', 'both', '{"like":{}}', false, false, 6000, 2000, 12000)
 on conflict (app, kind) do update set post = excluded.post, edit = excluded.edit, lose = excluded.lose, hide = excluded.hide,
   marks = excluded.marks, agree = excluded.agree, history = excluded.history, most = excluded.most, body = excluded.body, data = excluded.data;
+
+-- 引擎把「結束」「過了截止」當成全部公開。交換問卷沒有結束：兩邊都寫完才打得開，出題的人也不能先結束來看；有人回答之後題目不能再換
+-- 回答：每一題都要寫，交出去就不能改；看過別人的之後也不能刪掉重交
+create or replace function public.warmth_link__paper_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare up public.warmth_mini_items; q jsonb; n integer;
+begin
+  if new.kind = 'reply' then
+    if tg_op = 'UPDATE' then
+      if not new.gone and not old.gone and (new.data -> 'a', new.parent) is distinct from (old.data -> 'a', old.parent) then raise exception 'LINK_TOO_LATE: 交出去的答案不能再改'; end if;
+      return new;
+    end if;
+    select * into up from public.warmth_mini_items where id = new.parent;
+    if up.id is null or up.app <> 'arcade' or up.kind <> 'paper' then raise exception 'LINK_BAD: 找不到這一份問卷'; end if;
+    -- 兩個人交換：出題的人回答的是對方挑的題目
+    q := up.data -> 'q';
+    if new.author is not distinct from up.author and coalesce(up.data ->> 'all', '') in ('', '0', 'false') and exists (select from public.warmth_link_rooms where id = new.room_id and kind = 'direct') then
+      select x.data -> 'q' into q from public.warmth_mini_items x where x.parent = up.id and x.kind = 'pick' and x.author is distinct from up.author and not x.gone order by x.made limit 1;
+      if q is null then raise exception 'LINK_TOO_SOON: 等對方也挑好題目再寫'; end if;
+    end if;
+    n := case when jsonb_typeof(q) = 'array' then jsonb_array_length(q) else 0 end;
+    if jsonb_typeof(new.data -> 'a') is distinct from 'array' or jsonb_array_length(new.data -> 'a') <> n
+      or exists (select from jsonb_array_elements(new.data -> 'a') x where jsonb_typeof(x) <> 'string' or btrim(x #>> '{}') = '') then raise exception 'LINK_BAD: 還有題目沒有回答'; end if;
+    if exists (select from public.warmth_mini_items x where x.parent = up.id and x.kind = 'reply' and x.author = new.author and x.gone)
+      and exists (select from public.warmth_mini_items x where x.parent = up.id and x.kind = 'reply' and x.author is distinct from new.author) then raise exception 'LINK_ALREADY: 這一份你已經交過了'; end if;
+    return new;
+  end if;
+  if new.state in ('done', 'closed') then raise exception 'LINK_BAD: 兩邊都寫完就會打開，不用結束'; end if;
+  new.data := new.data - 'until';
+  if tg_op = 'UPDATE' and not new.gone and new.data -> 'q' is distinct from old.data -> 'q' and exists (select from public.warmth_mini_items where kind = 'reply' and not gone and (parent = new.id or parent = new.parent)) then
+    raise exception 'LINK_TOO_LATE: 已經有人回答，題目不能再改了'; end if;
+  return new;
+end $$;
+drop trigger if exists warmth_mini_paper_guard on public.warmth_mini_items;
+create trigger warmth_mini_paper_guard before insert or update of data, state, parent on public.warmth_mini_items
+  for each row when (new.app = 'arcade' and new.kind in ('paper', 'pick', 'reply')) execute function public.warmth_link__paper_guard();
 
 -- 自己玩的結果傳到聊天。成績是這台裝置算的，卡片只當作「他說他玩了這個」
 create or replace function public.warmth_link__card_arcade(p_me uuid, p_room uuid, p_card jsonb) returns jsonb
@@ -429,7 +481,7 @@ begin
     'warmth_link__match_likes', 'warmth_link__match_talk', 'warmth_link__match_game', 'warmth_link__match_score', 'warmth_link__match_face',
     'warmth_link__match_label', 'warmth_link__match_words', 'warmth_link__match_left', 'warmth_link__match_state', 'warmth_link_match',
     'warmth_link_match_set', 'warmth_link_match_leave', 'warmth_link_match_draw', 'warmth_link__match_deal', 'warmth_link_match_act',
-    'warmth_link_match_ask', 'warmth_link_match_report', 'warmth_link_blocks', 'warmth_link__card_arcade', 'warmth_link__export_match',
+    'warmth_link_match_ask', 'warmth_link_match_report', 'warmth_link_blocks', 'warmth_link_unblock', 'warmth_link__paper_guard', 'warmth_link__card_arcade', 'warmth_link__export_match',
     'warmth_link__match_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;

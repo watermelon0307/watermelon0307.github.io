@@ -89,6 +89,11 @@ begin
     if sqlerrm not like 'LINK_NOT_FRIEND%' or p_ops is not null then raise; end if;
     rid := public.warmth_link__mini_room(i.room_id, me); may_ := false;
   end;
+  -- 群組裡被禁言、沒有小程式權限的人只能看。筆畫不經過 warmth_mini_items，要在這裡問
+  if may_ and not public.warmth_link__may(rid, me, 'mini') then
+    if p_ops is not null then perform public.warmth_link__need(rid, me, 'mini'); end if;
+    may_ := false;
+  end if;
 
   if p_here is not null and may_ then
     if p_here ->> 'bye' = 'true' then
@@ -119,6 +124,10 @@ begin
     select * into s from public.warmth_draw_sheets where canvas = i.id for update;   -- 同一張紙的筆畫在這裡排隊
     select n into got from public.warmth_draw_ink where canvas = i.id and batch = p_batch;
     if got is null then
+      perform public.warmth_link__hit(me, 'draw', 900, interval '1 minute', '畫得太快了，休息一下');
+      if s.bytes / 200000 <> (s.bytes + size_) / 200000 then   -- 每多 200 KB 看一次整個聊天室的畫占了多少
+        perform public.warmth_link__fits('room', (select coalesce(sum(x.bytes), 0)::bigint from public.warmth_mini_items c join public.warmth_draw_sheets x on x.canvas = c.id where c.room_id = i.room_id and c.app = 'draw' and c.kind = 'canvas'), size_, '這個聊天室的畫滿了（%s MB），刪掉用不到的，最多 30 天後會空出來');
+      end if;
       if s.strokes + count_ > 30000 or s.bytes + size_ > 9000000 then raise exception 'LINK_LIMIT: 這張紙畫滿了，拿一張新的吧'; end if;
       update public.warmth_draw_sheets set n = n + 1, strokes = strokes + count_, bytes = bytes + size_ where canvas = i.id returning n into got;
       insert into public.warmth_draw_ink(canvas, n, batch, author, ops) values (i.id, got, p_batch, me, p_ops);
@@ -138,9 +147,10 @@ begin
   select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('p', x.pid, 'live', case when x.at > clock_timestamp() - interval '4 seconds' then x.live end)) order by x.pid), '[]'::jsonb) into here_
     from public.warmth_draw_here x where x.canvas = i.id and x.pid <> me and x.at > clock_timestamp() - interval '25 seconds'
      and not exists (select from public.warmth_link_blocks b where (b.user_id = me and b.blocked_id = x.pid) or (b.user_id = x.pid and b.blocked_id = me));
-  -- 鑰匙跟著成員名單走：有人離開或加入就換一把，離開的人聽不到之後的
+  -- 鑰匙跟著「能畫的人」走：有人離開、加入、被禁言、拿掉小程式權限就換一把，那個人聽不到、也插不進之後的
   if may_ then
-    select encode(sha256(convert_to(s.secret || '|' || string_agg(m.user_id::text, ',' order by m.user_id), 'UTF8')), 'hex') into key_ from public.warmth_link_members m where m.room_id = rid;
+    select encode(sha256(convert_to(s.secret || '|' || string_agg(m.user_id::text, ',' order by m.user_id), 'UTF8')), 'hex') into key_ from public.warmth_link_members m where m.room_id = rid
+      and public.warmth_link__may(rid, m.user_id, 'mini');
   end if;
   return jsonb_strip_nulls(jsonb_build_object('now', now(), 'n', coalesce(last_, p_since, 0), 'top', s.n, 'mine', got, 'full', s.strokes, 'ok', may_, 'lead', i.author = me or public.warmth_link__lead(rid, me),
       'cast', case when key_ is not null then jsonb_build_object('t', 'wd-' || left(encode(sha256(convert_to('t|' || key_, 'UTF8')), 'hex'), 40), 'k', key_) end))
@@ -165,8 +175,15 @@ create or replace function public.warmth_link__create_guard() returns trigger
 language plpgsql volatile security definer set search_path = '' as $$
 declare up public.warmth_mini_items; q jsonb; a jsonb; o jsonb; v jsonb; g jsonb; n integer; m integer; skip integer := 0; next_ uuid; fresh boolean := tg_op = 'INSERT';
 begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('warmth.leave', true), '') = 'on' then return new; end if;   -- 有人註銷，只是拿掉他的名字
   if not fresh and (new.gone or old.gone or new.author is distinct from old.author) then return new; end if;   -- 刪掉、復原、作者註銷
   if new.app = 'tacit' and new.kind = 'round' then
+    -- 引擎把「結束」「過了截止」當成全部公開：沒作答的人不能先結束來看別人的
+    new.data := new.data - 'until';
+    if new.state is distinct from (case when fresh then '' else old.state end) then
+      if fresh or new.state <> 'done' then raise exception 'LINK_BAD: 沒有這種狀態'; end if;
+      if not exists (select from public.warmth_mini_items where parent = new.id and kind = 'answer' and author = new.editor and not gone) then raise exception 'LINK_FORBIDDEN: 自己答完才能結束這一輪'; end if;
+    end if;
     q := new.data -> 'q';
     if q is not distinct from (case when fresh then null else old.data -> 'q' end) then return new; end if;   -- 沒有題目的一輪什麼也做不了，畫面不會顯示
     if not fresh and exists (select from public.warmth_mini_items where parent = new.id and kind = 'answer' and not gone) then raise exception 'LINK_TOO_LATE: 已經有人作答，題目不能再改了'; end if;
@@ -215,6 +232,8 @@ begin
 
   elsif new.app = 'cowrite' and new.kind = 'work' then
     if coalesce(new.data ->> 't', '') not in ('story', 'oc', 'comic') then raise exception 'LINK_BAD: 沒有這種作品'; end if;
+    -- 小說先換成設定稿，別人寫的段落就誰都能改了
+    if not fresh and new.data ->> 't' is distinct from old.data ->> 't' then raise exception 'LINK_BAD: 開始之後不能換成別種作品'; end if;
     -- 設定稿、漫畫大家一起補；小說的書名、開場、約定只有開這本的人或管理者能改（輪到誰例外）
     if not fresh and old.data ->> 't' = 'story' and (old.title, old.body, old.state, old.data - 'turn') is distinct from (new.title, new.body, new.state, new.data - 'turn')
       and old.author is distinct from new.editor and not public.warmth_link__lead(new.room_id, new.editor) then raise exception 'LINK_FORBIDDEN: 只有開這本的人或管理者可以改這裡'; end if;
@@ -223,6 +242,7 @@ begin
       and public.warmth_link__cowrite_next(old, case when new.data #>> '{turn,at}' ~ '^[0-9a-f-]{36}$' then (new.data #>> '{turn,at}')::uuid end) is distinct from new.editor then raise exception 'LINK_FORBIDDEN: 還沒輪到你，不能換人'; end if;
 
   elsif new.app = 'cowrite' and new.kind = 'part' then
+    if not fresh and new.parent is distinct from old.parent then raise exception 'LINK_BAD: 寫好的不能搬到別的作品'; end if;
     select * into up from public.warmth_mini_items where id = new.parent;
     if up.id is null or up.kind <> 'work' then raise exception 'LINK_BAD: 找不到這個作品'; end if;
     if fresh and up.state = 'done' then raise exception 'LINK_TOO_LATE: 這一篇已經寫完了'; end if;

@@ -451,6 +451,20 @@ begin
 end $$;
 
 /* ---------- 共同動態 ---------- */
+-- 每位作者自己選的對象也一樣：刪掉標籤時，「這些人以外的好友」改記當時標籤裡的人（發起人的那一份在 20270408）
+create or replace function public.warmth_link__joint_tag_gone() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select from public.warmth_link_profiles where id = old.pid) then
+    update public.warmth_link_joint_people z set see_ids = array(select x from (select x, 0 as o from unnest(z.see_ids) x where x <> old.id
+        union select friend, 1 from public.warmth_link_tag_members where tag = old.id and friend <> all (z.see_ids)) q order by o limit 500)
+     where z.pid = old.pid and z.see = 'except' and old.id = any (z.see_ids);
+  end if;
+  return old;
+end $$;
+drop trigger if exists warmth_link_joint_tag_gone on public.warmth_link_tags;
+create trigger warmth_link_joint_tag_gone before delete on public.warmth_link_tags for each row execute function public.warmth_link__joint_tag_gone();
+
 -- 看得到＝每一位作者的設定都讓他看。作者自己一定看得到（跟發起人互相封鎖就看不到，但還是可以退出）
 create or replace function public.warmth_link__joint_sees(p_me uuid, m public.warmth_link_moments) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
@@ -730,7 +744,7 @@ begin
     'warmth_link__ask_ban', 'warmth_link__ask_who', 'warmth_link__ask_day', 'warmth_link__box_code', 'warmth_link__box_lets', 'warmth_link_box',
     'warmth_link_box_of', 'warmth_link_ask_send', 'warmth_link__ask_json', 'warmth_link_asks_in', 'warmth_link__ask_mine', 'warmth_link_ask_answer',
     'warmth_link_ask_drop', 'warmth_link_ask_block', 'warmth_link_ask_blocks', 'warmth_link_ask_report', 'warmth_link_asks_out', 'warmth_link_ask_undo',
-    'warmth_link__mtype_ask', 'warmth_link__mview_ask', 'warmth_link__joint_sees', 'warmth_link__mview_joint', 'warmth_link__joint_json',
+    'warmth_link__mtype_ask', 'warmth_link__mview_ask', 'warmth_link__joint_tag_gone', 'warmth_link__joint_sees', 'warmth_link__mview_joint', 'warmth_link__joint_json',
     'warmth_link__joint_get', 'warmth_link__joint_ids', 'warmth_link__joint_fill', 'warmth_link_joints', 'warmth_link_joint', 'warmth_link_joint_save',
     'warmth_link_joint_part', 'warmth_link__joint_level', 'warmth_link_joint_send', 'warmth_link_joint_leave', 'warmth_link_joint_drop',
     'warmth_link__mtype_year', 'warmth_link_yearbooks', 'warmth_link_yearbook_save', 'warmth_link_moment_desk', 'warmth_link__export_moments_more',

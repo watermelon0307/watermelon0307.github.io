@@ -52,4 +52,4 @@ export function pickAim(stage, aim, { ai = true, story = false, ok = '完成' } 
 }
 /** 上次選的範圍：跟著帳號走。限時動態另外記 */
 export const lastAim = (story) => prefs.peek(story ? 'moments.aim.story' : 'moments.aim') || { see: 'friends', see_ids: [], ai: false };
-export const keepAim = (a, story) => prefs.set(story ? 'moments.aim.story' : 'moments.aim', { see: a.see, see_ids: a.see_ids.slice(0, 200), ai: !!a.ai });
+export const keepAim = (a, story) => prefs.set(story ? 'moments.aim.story' : 'moments.aim', { see: a.see, see_ids: a.see_ids.slice(0, 500), ai: !!a.ai });

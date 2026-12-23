@@ -107,7 +107,8 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await kid.look(b.code, 'code'); await fails(kid.apply(b, '你好', { talk: true }), 'LINK_PROTECTED')
   await s1.look(kid.code, 'code'); await fails(s1.apply(kid, '你好', { talk: true }), 'LINK_FORBIDDEN')
   await s1.apply(kid, '我是你同學'); const kq = (await kid.rpc('requests')).incoming[0]
-  await fails(s1.rpc('request_note', { p_id: kq.id, p_body: '在嗎' }), 'LINK_PROTECTED'); await fails(kid.rpc('request_note', { p_id: kq.id, p_body: '你是誰' }), 'LINK_PROTECTED')
+  await fails(s1.rpc('request_note', { p_id: kq.id, p_body: '在嗎' }), 'LINK_FORBIDDEN')   // 不說破對方是受保護的帳號
+ ; await fails(kid.rpc('request_note', { p_id: kq.id, p_body: '你是誰' }), 'LINK_PROTECTED')
   ok('陌生訊息：不能傳連結、回覆前三句、不進聊天列表、受保護的帳號完全隔開')
 
   // ---------- 一鍵檢舉加封鎖 ----------
@@ -142,7 +143,12 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await s1.look(n1.code, 'code'); await s1.apply(n1, '哈囉', { answer: '展場' }); assert.equal((await queue(n1)).length, 0, '關掉「好友申請」的通知就不送')
   await s1.look(n2.code, 'code'); await s1.apply(n2, '秘密的第一句', { talk: true }); p = await queue(n2)
   assert.equal(p[0].title, '陌生訊息'); assert.ok(!JSON.stringify(p).includes('秘密') && !JSON.stringify(p).includes('陌生人'), '陌生訊息連名字都不上鎖屏'); assert.equal(p[0].url, '/link/social/strangers')
-  ok('通知只說有這件事，不放驗證訊息、回答與陌生人的話')
+  // 撤回再送：申請照樣在，但同一個人一天只敲一次
+  const n3 = await join('敲門人'), sent = async () => (await n3.rpc('requests')).outgoing.find((x) => x.to.id === n2.id)
+  await db.query('delete from warmth_push_queue'); await n3.look(n2.code, 'code')
+  for (let i = 0; i < 4; i++) { assert.equal((await n3.apply(n2, '第 ' + i + ' 次')).state, 'pending_out'); if (i < 3) await n3.rpc('request_cancel', { p_id: (await sent()).id }); await db.query("update warmth_push_queue set id = 'old' || id where id not like 'old%'") }
+  assert.equal((await queue(n2)).length, 1, '四次申請只推播一次'); assert.equal((await n2.rpc('requests')).incoming.filter((x) => x.from.id === n3.id).length, 1)
+  ok('通知只說有這件事，不放驗證訊息、回答與陌生人的話；撤回再送不會一直敲')
 
   // ---------- 面對面 ----------
   const m1 = await a.rpc('meet', { p_code: '4096' }); await b.rpc('meet', { p_code: '4096' })

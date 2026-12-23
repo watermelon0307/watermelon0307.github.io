@@ -13,7 +13,7 @@
 | `warmth_link_privacy` | `p_options jsonb default null` |  |
 | `warmth_link_hello` | `p_nick text default null, p_avatar text default null` |  |
 | `warmth_link_profile_set` | `p_nick text default null, p_avatar text default null, p_sign text default null` |  |
-| `warmth_link_handle_set` | `p_handle text` | 虹信號：第一次改不限時間，之後 30 天改一次；不分大小寫，全站唯一 |
+| `warmth_link_handle_set` | `p_handle text` | 虹信號：第一次改不限時間，之後 30 天改一次；不分大小寫，全站唯一。已經有人用回 `{ taken: true }`（不是錯誤，次數才算得到） |
 | `warmth_link_mood` | `p_mood jsonb` | 個人狀態：學習中、遊戲中、忙碌、休息或自己寫；可以設多久後自動消失 |
 | `warmth_link_lookup` | `p_by text, p_key text` | 找人。p_by：auto（虹信號、UID、好友碼、手機號碼自己判斷）、code、qr（掃到的好友碼）、invite、member（名片編號，或「名片編號:聊天室」）、card（訊息編號）找不到時 why：closed 對方沒開放這個方式；邀請另外分 gone 停用或打錯、expired 過期、used 用完 |
 | `warmth_link_search` | `p_query text` | 暱稱搜尋也留下「從哪裡看到」的紀錄，之後才能打開名片 |
@@ -267,7 +267,7 @@ ANGEL MINI：聊天室小程式的共用資料層。
 | `warmth_link_join_apply` | `p_code text, p_note text default '', p_answers text[] default '{}'` |  |
 | `warmth_link_join_cancel` | `p_code text` |  |
 | `warmth_link_joins` | `p_room uuid` |  |
-| `warmth_link_join_answer` | `p_id uuid, p_ok boolean, p_ban boolean default false` |  |
+| `warmth_link_join_answer` | `p_id uuid, p_ok boolean, p_ban boolean default false` | `state`：yes、no；off＝被邀的人已不接受邀請人的邀請，沒有加入 |
 | `warmth_link_mute` | `p_room uuid, p_user uuid, p_minutes integer default null, p_why text default ''` | p_minutes：0＝解除；null＝直到解除 |
 | `warmth_link_bans` | `p_room uuid` |  |
 | `warmth_link_ban_off` | `p_room uuid, p_user uuid` |  |
@@ -330,7 +330,7 @@ AI 能讀什麼、讀過什麼，以及 AI 主持人（小程式 host）。
 
 | 函式 | 參數 | 說明 |
 |---|---|---|
-| `warmth_link_ai_read` | `p_room uuid, p_feature text, p_app text default 'chat', p_ids uuid[] default null, p_from timestamptz default null, p_to timestamptz default null, p_max integer default 400` | 自己接模型的人：同一份規則、同一份內容，由自己的 App 拿去問自己的模型。之後由 20270505 改寫 |
+| `warmth_link_ai_read` | `p_room uuid, p_feature text, p_app text default 'chat', p_ids uuid[] default null, p_from timestamptz default null, p_to timestamptz default null, p_max integer default 400` | 自己接模型的人：同一份規則、同一份內容，由自己的 App 拿去問自己的模型。用途和內容是綁定的：digest、assist 只能讀聊天（p_app='chat'），memory 只能讀 'memory'，memoir、theme 只能讀小程式，translate、host 不能用這支；不符合是 LINK_BAD。之後由 20270505 改寫 |
 | `warmth_link_ai_view` | `p_room uuid` | 這個聊天室的 AI 權限一覽：每個用途誰同意了、最近誰用過 |
 | `warmth_link_ai_history` | `p_before timestamptz default null, p_drop uuid default null` | 我用過的付費 AI：花了多少、結果還在不在（留 30 天）。p_drop＝刪掉那一份結果（扣款紀錄留著） |
 | `warmth_link_host_deal` | `p_room uuid, p_id uuid, p_type text` | 不花虹幣的一局：從原創題庫抽一題沒玩過的。海龜湯、猜詞由開局的人當主持人 |

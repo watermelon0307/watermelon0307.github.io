@@ -281,7 +281,7 @@ create or replace function public.warmth_link__card_backdrop(p_me uuid, p_room u
 language plpgsql volatile security definer set search_path = '' as $$
 declare v jsonb := public.warmth_link_worn(array[p_me], p_room) #> '{room,bg}'; b public.warmth_link_backdrops;
 begin
-  if v is null then raise exception 'LINK_BAD: 先替這個聊天室選一張背景'; end if;
+  if v is null or jsonb_typeof(v) = 'null' then raise exception 'LINK_BAD: 先替這個聊天室選一張背景'; end if;
   if v ->> 'k' = 'img' and not exists (select from public.warmth_link_media where id = (v ->> 'id')::uuid and owner = p_me) then raise exception 'LINK_FORBIDDEN: 這張照片不是你放的，不能再邀請別人用'; end if;
   perform public.warmth_link__hit(p_me, 'backdrop', 20, interval '1 day', '今天邀請太多次了，明天再試');
   insert into public.warmth_link_backdrops(room_id, owner, bg) values (p_room, p_me, v) returning * into b;

@@ -5,7 +5,7 @@ import { randomUUID as id } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { withPostgres } from './postgres-fixture.mjs';
 
-const ok = (t) => console.log('✓ ' + t);
+const J = JSON.stringify, ok = (t) => console.log('✓ ' + t);
 await withPostgres(['20261202_warmth_billing', '20261207_warmth_tasks', '20261213_warmth_chat_quota', '20261228_warmth_daily_coins', '20270107_warmth_voice_reservations', '20270412_warmth_ai_actions'], async (admin, connect) => {
   await admin.query(await readFile(new URL('../../supabase/migrations/20270412_warmth_ai_actions.sql', import.meta.url), 'utf8'));   // 重跑一次不出錯
   const rows = async (sql, v = []) => (await admin.query(sql, v)).rows, N = 16;
@@ -60,6 +60,20 @@ await withPostgres(['20261202_warmth_billing', '20261207_warmth_tasks', '2026121
   assert.equal((await wallet(u)).coins, 300);
   assert.equal((await begin(c, id(), id())).ok, false, '沒有錢包的帳號');
   ok('餘額不足、超過自己設的每日上限：都不扣');
+
+  // 金額不對、別人的編號、跨過半夜
+  const x1 = await user(1000), x2 = await user(1000), shared = id();
+  for (const rc of [0, -200, null]) await assert.rejects(begin(c, x1, id(), rc), /ACTION_INVALID/);
+  assert.equal((await begin(c, x1, shared)).ok, true);
+  assert.equal((await finish(c, x2, shared, false)).state, 'missing', '別人的編號退不到自己身上'); assert.deepEqual([(await wallet(x1)).coins, (await wallet(x2)).coins], [800, 1000]);
+  assert.equal((await begin(c, x2, shared)).ok, true, '兩個人剛好用同一個編號，各算各的'); assert.equal((await wallet(x2)).coins, 800);
+  await finish(c, x2, shared, false); assert.deepEqual([(await wallet(x1)).coins, (await wallet(x2)).coins], [800, 1000]);
+  const other2 = await begin(c, x1, shared, 5000, 'room:z', 'memoir'); assert.deepEqual([other2.dup, Number(other2.rc)], [true, 200], '同一個編號換一種用途、換房間、換價格：不會做，也不會再扣');
+  assert.equal((await wallet(x1)).coins, 800);
+  const night = await user(1000, 100, 100), nr = id(); await begin(c, night, nr); assert.deepEqual(await wallet(night), { coins: 800, bonus: 0, daily: 0 });
+  await rows("update public.warmth_coin_tx set created_at = created_at - interval '1 day' where user_id=$1", [night]); await rows("update public.warmth_wallets set daily_day = daily_day - 1 where user_id=$1", [night]);
+  assert.equal((await finish(c, night, nr, false)).state, 'returned'); const w1 = await wallet(night); assert.ok(w1.coins >= 900 && w1.coins <= 1000, J(w1)); await finish(c, night, nr, false); assert.deepEqual(await wallet(night), w1);
+  ok('金額是零或負數不做；別人的編號動不到我的錢；跨過半夜也只退一次');
 
   // 餘額一定等於帳目加總
   const sum = (await rows('select w.user_id from public.warmth_wallets w join (select user_id, sum(amount) s from public.warmth_coin_tx group by 1) t using (user_id) where w.coins <> (case when w.user_id = $1 then 500 else 1000 end) + t.s', [u]));

@@ -44,7 +44,8 @@ await withRoomDatabase('20270404_warmth_link_base.sql', async ({ db, person, loa
   await one('select public.warmth_link__base_sweep() v')
   assert.deepEqual((await a.call('media_mine')).files.map((x) => x.id), [m])
   const d = await person('小白'); assert.equal((await d.call('media', m)).data, img)
-  await pal(a, d); await d.call('block', a.id); await fails(d.call('media', m), 'LINK_NOT_FOUND'); await fails(c.call('media', id()), 'LINK_NOT_FOUND')
+  await pal(a, d); await d.call('block', a.id); assert.equal((await d.call('media', m)).data, img, '自己封鎖別人不會讓圖不見：不然試一下就知道另一個身分是誰')
+  await d.call('unblock', a.id); await a.call('block', d.id); await fails(d.call('media', m), 'LINK_NOT_FOUND'); await fails(c.call('media', id()), 'LINK_NOT_FOUND')
   assert.equal((await c.call('media', m)).name, '海.png')
   ok('圖片與影片可以分段傳、重送不重複；不收網頁與 SVG；沒人用的兩天後清掉；封鎖之後拿不到')
   const mb = (n, v) => db.query('update public.warmth_link_limits set mb = $2 where name = $1', [n, v]), wav = 'data:audio/wav;base64,' + Buffer.alloc(500000, 1).toString('base64'), id2 = (n) => '00000000-0000-4000-8000-00000000000' + n

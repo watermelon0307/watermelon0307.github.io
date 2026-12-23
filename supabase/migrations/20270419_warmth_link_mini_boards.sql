@@ -64,7 +64,7 @@ begin
       if (op ->> 'drop') = 'true' then
         if i.gone then continue; end if;
         if not public.warmth_link__mini_may(i, k.lose, rid, me) then raise exception 'LINK_FORBIDDEN: 裡面有你不能刪的東西'; end if;
-        with recursive tree as (select id from public.warmth_mini_items where id = i.id union all select c.id from public.warmth_mini_items c join tree t on c.parent = t.id)
+        with recursive tree as (select id from public.warmth_mini_items where id = i.id union select c.id from public.warmth_mini_items c join tree t on c.parent = t.id)
           update public.warmth_mini_items x set gone = true, rev = v, editor = me, changed = clock_timestamp() from tree where x.id = tree.id and not x.gone;
         ids := ids || i.id; continue;
       end if;
@@ -82,6 +82,7 @@ begin
       if p ? 'duty' then i.duty := (p ->> 'duty')::uuid; end if;
       if p ? 'pos' then i.pos := (p ->> 'pos')::double precision; end if;
       if p ? 'parent' then i.parent := (p ->> 'parent')::uuid; end if;
+      if i.due not between '1000-01-01' and '3000-01-01' or abs(i.pos) > 1e15 then raise exception 'x'; end if;   -- 跟 mini_put 一樣：'infinity'、'NaN' 不收
     exception when others then raise exception 'LINK_BAD: 日期或編號的格式不對'; end;
     if length(i.body) > k.body then raise exception 'LINK_TOO_BIG: 內文最多 % 字', k.body; end if;
     if octet_length(i.data::text) > k.data then raise exception 'LINK_TOO_BIG: 其中一列的內容太多了，拆開再存'; end if;

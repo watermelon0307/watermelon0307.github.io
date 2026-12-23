@@ -75,6 +75,8 @@ create table if not exists public.warmth_mini_items (
   gone boolean not null default false,
   foreign key (app, kind) references public.warmth_mini_kinds(app, kind)
 );
+-- 作者以外，改過內容（標題、內文、資料）的人。AI 要讀一個東西，寫過它的每個人都要同意
+alter table public.warmth_mini_items add column if not exists hands uuid[] not null default '{}';
 create index if not exists warmth_mini_items_sync on public.warmth_mini_items (room_id, app, rev);
 create index if not exists warmth_mini_items_parent on public.warmth_mini_items (parent) where parent is not null;
 create index if not exists warmth_mini_items_due on public.warmth_mini_items (due) where due is not null and not gone;
@@ -228,9 +230,44 @@ language sql volatile security definer set search_path = '' as $$
 $$;
 
 create or replace function public.warmth_link__mini_closed(i public.warmth_mini_items) returns boolean
-language sql stable set search_path = '' as $$
-  select i.state in ('done', 'closed') or case when i.data ->> 'until' ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}' then (i.data ->> 'until')::timestamptz <= now() else false end
-$$;
+language plpgsql stable set search_path = '' as $$
+begin
+  if i.state in ('done', 'closed') then return true; end if;
+  if coalesce(i.data ->> 'until', '') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}' then return false; end if;
+  begin return (i.data ->> 'until')::timestamptz <= now(); exception when others then return false; end;   -- 沒有這一天（2 月 30 日）：當作沒有截止，不能讓整個聊天室都讀不到
+end $$;
+
+-- 誰改過內容：同步的資料裡不給
+create or replace function public.warmth_link__mini_hands() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.hands := old.hands;
+  if new.editor is not null and new.editor is distinct from new.author and new.editor <> all (old.hands) then new.hands := old.hands || new.editor; end if;
+  return new;
+end $$;
+drop trigger if exists warmth_mini_hands on public.warmth_mini_items;
+create trigger warmth_mini_hands before update on public.warmth_mini_items for each row
+  when ((old.title, old.body, old.data) is distinct from (new.title, new.body, new.data)) execute function public.warmth_link__mini_hands();
+
+-- 一層放進一層：不能繞成一圈，最多 50 層（同步的時候要一層一層往上問看不看得到）
+create or replace function public.warmth_link__mini_tree() returns trigger
+language plpgsql stable security definer set search_path = '' as $$
+declare up uuid := new.parent; high integer := 1; low integer := 0;
+begin
+  while up is not null loop
+    if up = new.id then raise exception 'LINK_BAD: 不能放進它自己裡面'; end if;
+    high := high + 1; if high > 50 then raise exception 'LINK_LIMIT: 最多放 50 層'; end if;
+    select parent into up from public.warmth_mini_items where id = up;
+  end loop;
+  if tg_op = 'UPDATE' then
+    with recursive tree as (select id, 0 n from public.warmth_mini_items where parent = new.id union select c.id, t.n + 1 from public.warmth_mini_items c join tree t on c.parent = t.id where t.n < 50)
+      select coalesce(max(n) + 1, 0) into low from tree;
+    if high + low > 50 then raise exception 'LINK_LIMIT: 最多放 50 層'; end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists warmth_mini_tree on public.warmth_mini_items;
+create trigger warmth_mini_tree before insert or update of parent on public.warmth_mini_items for each row when (new.parent is not null) execute function public.warmth_link__mini_tree();
 
 -- 現在為什麼還看不到內容；看得到就回 null
 create or replace function public.warmth_link__mini_seal(i public.warmth_mini_items, p_me uuid) returns text
@@ -352,6 +389,8 @@ begin
     if p ? 'duty' then i.duty := (p ->> 'duty')::uuid; end if;
     if p ? 'pos' then i.pos := (p ->> 'pos')::double precision; end if;
     if fresh or p ? 'parent' then i.parent := (p ->> 'parent')::uuid; end if;
+    -- 'infinity'、'NaN' 也轉得過去，但是重複的待辦會一直往後數、停不下來
+    if i.due not between '1000-01-01' and '3000-01-01' or i.opens not between '1000-01-01' and '3000-01-01' or abs(i.pos) > 1e15 then raise exception 'x'; end if;
   exception when others then raise exception 'LINK_BAD: 日期或編號的格式不對'; end;
   if fresh and p ? 'slot' then i.slot := left(coalesce(p ->> 'slot', ''), 40); end if;
   if length(i.body) > k.body then raise exception 'LINK_TOO_BIG: 內文最多 % 字', k.body; end if;
@@ -414,7 +453,7 @@ begin
   select * into k from public.warmth_mini_kinds where app = i.app and kind = i.kind;
   if not public.warmth_link__mini_may(i, k.lose, rid, me) and not (p_back and i.editor = me) then raise exception 'LINK_FORBIDDEN: 只有寫的人或管理者可以刪除'; end if;
   if p_back and i.changed < now() - interval '30 days' then raise exception 'LINK_GONE: 超過 30 天，已經不能復原'; end if;
-  with recursive tree as (select id from public.warmth_mini_items where id = i.id union all select c.id from public.warmth_mini_items c join tree t on c.parent = t.id)
+  with recursive tree as (select id from public.warmth_mini_items where id = i.id union select c.id from public.warmth_mini_items c join tree t on c.parent = t.id)
     update public.warmth_mini_items x set gone = not p_back, rev = v, editor = me, changed = case when p_back then x.changed else clock_timestamp() end from tree
       where x.id = tree.id and x.gone = p_back and (not p_back or x.changed >= i.changed);
   if k.hide in ('both', 'swap') then
@@ -531,6 +570,7 @@ begin
   if p_action <> 'list' then
     if not exists (select from public.warmth_mini_kinds where app = p_app) then raise exception 'LINK_BAD: 沒有這個小程式'; end if;
     if p_action = 'add' then
+      if not public.warmth_link__may(rid, me, 'mini') then raise exception 'LINK_FORBIDDEN: 你現在不能在這裡新增小程式'; end if;   -- 被禁言、身分組關掉小程式的人
       insert into public.warmth_mini_apps(room_id, app, adder, pos) values (rid, p_app, me, (select count(*) from public.warmth_mini_apps where room_id = rid)) on conflict do nothing;
     elsif not public.warmth_link__lead(rid, me) then raise exception 'LINK_FORBIDDEN: 只有管理者可以調整小程式';
     elsif p_action = 'remove' then delete from public.warmth_mini_apps where room_id = rid and app = p_app;   -- 只收起入口，資料留著，重新加回來就看得到
@@ -558,7 +598,10 @@ begin
   if p_item is not null then
     select * into i from public.warmth_mini_items where id = p_item and room_id = rid and app = p_app and not gone;
     if i.id is null then raise exception 'LINK_GONE: 這個已經不在了'; end if;
-    if s = '' then s := left(i.title, 60); end if;
+    -- 卡片是整個聊天室都看得到的：只要還有一個人那裡蓋著，標題就不貼出去（畫面會把標題一起帶來，也一樣換掉）。封到某一天的膠囊，標題本來就看得到
+    if btrim(i.title) <> '' and exists (select from public.warmth_link_members x where x.room_id = rid and coalesce(public.warmth_link__mini_seal(i, x.user_id), 'until') <> 'until') then
+      if strpos(s, public.warmth_link__line(i.title, 60)) > 0 then s := ''; end if;
+    elsif s = '' and public.warmth_link__mini_seal(i, me) is null then s := left(i.title, 60); end if;
   end if;
   if s = '' then s := '一起打開看看'; end if;
   -- 卡片也是一則訊息：對方關掉我的訊息，就跟一般訊息一樣送不到
@@ -606,11 +649,20 @@ end $$;
 create or replace function public.warmth_link__mini_leave() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  -- 自己寫的東西跟著帳號刪掉；底下有別人內容的（旅行、看板）只拿掉作者，不連累別人
-  delete from public.warmth_mini_items i where i.author = old.id and not exists (select from public.warmth_mini_items c where c.parent = i.id and c.author is distinct from old.id);
+  -- 自己寫的東西跟著帳號刪掉；底下有別人內容的（旅行、看板），不管隔幾層都只拿掉作者，不連累別人
+  with recursive keep as (
+      select p.id, p.parent from public.warmth_mini_items p where p.author = old.id and exists (select from public.warmth_mini_items c where c.parent = p.id and c.author is distinct from old.id)
+      union select p.id, p.parent from keep k join public.warmth_mini_items p on p.id = k.parent and p.author = old.id)
+    delete from public.warmth_mini_items i where i.author = old.id and i.id not in (select id from keep);
+  delete from public.warmth_mini_past h using public.warmth_mini_items i where i.id = h.item and i.author = old.id;   -- 留下來的只有標題，舊版本裡他寫的字也要拿掉
   update public.warmth_mini_items set author = null, body = '' where author = old.id;
   return old;
 end $$;
+-- 名字排在最前面：先說「現在是註銷」，內容的檢查（已經結束的投票不能改…）才不會把刪帳號擋下來
+create or replace function public.warmth_link__mini_leaving() returns trigger
+language plpgsql set search_path = '' as $$ begin perform set_config('warmth.leave', 'on', true); return old; end $$;
+drop trigger if exists a_warmth_leaving on public.warmth_link_profiles;
+create trigger a_warmth_leaving before delete on public.warmth_link_profiles for each row execute function public.warmth_link__mini_leaving();
 drop trigger if exists warmth_mini_leave on public.warmth_link_profiles;
 create trigger warmth_mini_leave before delete on public.warmth_link_profiles for each row execute function public.warmth_link__mini_leave();
 
@@ -625,7 +677,7 @@ begin
   -- 沒有任何內容（含舊版本、設定）還提到的檔案。只看放了超過兩天的：剛上傳、內容還沒存好的不能動
   delete from public.warmth_mini_blobs b where b.at < now() - interval '2 days'
     and not exists (select from public.warmth_mini_items i where i.room_id = b.room_id and (strpos(i.data::text, b.id::text) > 0 or strpos(i.body, b.id::text) > 0))
-    and not exists (select from public.warmth_mini_items i join public.warmth_mini_past h on h.item = i.id where i.room_id = b.room_id and strpos(h.data::text, b.id::text) > 0)
+    and not exists (select from public.warmth_mini_items i join public.warmth_mini_past h on h.item = i.id where i.room_id = b.room_id and (strpos(h.data::text, b.id::text) > 0 or strpos(h.body, b.id::text) > 0))
     and not exists (select from public.warmth_mini_apps c where c.room_id = b.room_id and strpos(c.config::text, b.id::text) > 0);
   return n;
 end $$;
@@ -646,11 +698,11 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__lead', 'warmth_link__mini_room', 'warmth_link__mini_rev', 'warmth_link__mini_wake', 'warmth_link__mini_closed',
+    'warmth_link__lead', 'warmth_link__mini_room', 'warmth_link__mini_rev', 'warmth_link__mini_wake', 'warmth_link__mini_closed', 'warmth_link__mini_hands', 'warmth_link__mini_tree',
     'warmth_link__mini_seal', 'warmth_link__mini_secret', 'warmth_link__mini_json', 'warmth_link__mini_may', 'warmth_link_mini', 'warmth_link_mini_get',
     'warmth_link_mini_put', 'warmth_link_mini_drop', 'warmth_link_mini_mark', 'warmth_link_mini_past', 'warmth_link_mini_blob_put',
     'warmth_link_mini_blob', 'warmth_link_mini_blob_drop', 'warmth_link_mini_apps', 'warmth_link_mini_share', 'warmth_link_mini_mine',
-    'warmth_link_mini_stats', 'warmth_link__mini_leave', 'warmth_link__mini_free', 'warmth_link__mini_sweep']) loop
+    'warmth_link_mini_stats', 'warmth_link__mini_leave', 'warmth_link__mini_leaving', 'warmth_link__mini_free', 'warmth_link__mini_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
