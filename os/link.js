@@ -559,6 +559,7 @@
     }
     C.guestMine = (info.guests || []).find(g=>g.mine) || null;
     var cfg = guestStore()[C.id]; C.guestCfg = C.guestMine && cfg && cfg.key === C.guestMine.key ? cfg : null;
+    C.questions?.check();
     shOpen?.practice?.check();
     shOpen?.correction?.check();
     shOpen?.book?.check();
@@ -718,6 +719,7 @@
     }
     if (added.some(m=>m.kind==='system' && m.meta?.recall)) { C.nodes={};paintReply(C); }
     C.msgs.sort(function (a, b) { return a.id - b.id; });
+    C.questions?.accept(C.msgs);
     var visible = top().v === 'chat' && C.dom && C.dom.list.isConnected;
     if (visible && C.atBottom) { paintList(true); markRead(); }
     else { C.fresh += other; if (visible) paintList(); }
@@ -876,6 +878,50 @@
       el('small',{text:(to.owner===uid()?'你':memName(to.owner))+'帶來 · 全群可見'})]),
       el('b',{'aria-hidden':'true',text:'×'})]);
   }
+  function questionSeats(C) {
+    if (!C || S.chat !== C || C.info?.kind !== 'group') return [];
+    return (C.info.guests || []).map(g=>({
+      owner:g.owner,key:g.key,name:g.name,epoch:C.scope?.epoch,label:directName(g)
+    })).filter(to=>C.mem?.[to.owner] && directReady(C,to));
+  }
+  async function askTwo(C, first) {
+    if (S.chat !== C || !directReady(C,first)) return toast('群組授權已變更，請重新確認');
+    const sender=uid(), root=el('div.lk-questions',{tabindex:'-1'});
+    const current=()=>S.chat===C && sender===uid();
+    const close=()=>{ if (shOpen?.questions===C.questions) closeSheet(); };
+    root.append(el('p.lk-fine',{role:'status',text:'正在核對群組角色…'}));
+    openSheet('分別問兩位',root,{cls:'lk-practice',onClose:()=>C.questions?.close()});
+    const token=shTok;
+    try {
+      const [mod]=await Promise.all([
+        import(new URL('link-questions.mjs',document.baseURI).href),scope(C)
+      ]);
+      if (!current() || token!==shTok) return;
+      if (!C.questions) C.questions=mod.channel({
+        room:C.id,sender,id:L.clientId,title:chatTitle,
+        seats:()=>current()?questionSeats(C):[],
+        receipt:directReceipt,close,
+        refresh:()=>{ if (current()) scope(C).catch(()=>{}); },
+        watch:()=>{ if (current()) C.watcher?.now(); },
+        send:(args,signal)=>L.rpc('direct_pair',args,signal),
+        accept:rows=>{
+          if (!current()) return;
+          if (shOpen?.questions===C.questions) closeSheet();
+          C.atBottom=true;
+          onIncoming(rows,false);
+          paintList(true);markRead();
+          C.watcher?.now();
+          for (const m of rows) guestNudge(C,m);
+          toast('已送出兩則提問');
+        }
+      });
+      shOpen.questions=C.questions;
+      C.questions.open(root,first);
+    } catch(e) {
+      if (current() && token===shTok) root.replaceChildren(
+        el('p.lk-p',{role:'alert',text:'暫時無法核對群組和角色，請確認連線後再試。'}));
+    }
+  }
   function directOption(C,g,kids) {
     if (C.info.kind!=='group' || !g.key || C.mem[g.owner]?.blocked) return;
     const to={owner:g.owner,key:g.key,name:g.name,epoch:C.scope?.epoch};
@@ -887,6 +933,12 @@
     kids.push(el('button.wk-btn',{'data-a':'sheet-fn','data-f':'directGuest',text:'只請這位回覆'}),
       el('p.lk-fine',{text:'下一則文字全群可見，其他 AI 不接話。'+
         (g.mine?'由你開啟的裝置回覆。':'若邀請人啟用離線代答，代答會使用你的對話額度。')}));
+    const seats=questionSeats(C);
+    const first=seats.find(g=>g.owner===to.owner && g.key===to.key);
+    if(first && seats.some(g=>g.owner!==first.owner)){
+      kids.push(el('button.wk-btn-ghost',{'data-a':'sheet-fn','data-f':'askTwo',text:'分別問兩位'}));
+      sheetFns.askTwo=()=>askTwo(C,first);
+    }
     sheetFns.directGuest=()=>{
       if (S.chat!==C || !C.dom?.inp.isConnected || !directReady(C,to)) return toast('角色或群組授權已變更，請重新選擇');
       selectDirect(C,to);
@@ -2188,6 +2240,7 @@
     C.scope=data;
     shOpen?.plans?.checkGuest?.();
     if(!data.enabled||!data.consent)shOpen?.pace?.(false);
+    C.questions?.check();
     shOpen?.practice?.check();
     shOpen?.correction?.check();
     shOpen?.book?.check(data.epoch);
