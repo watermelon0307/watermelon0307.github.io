@@ -1,4 +1,4 @@
-# 聊天介面的二十四種排版（os/chat-styles.*）
+# 聊天介面排版（os/chat-styles.*）
 
 「聊天」這個 App 可以整個換排版：消息列表、通訊錄、發現、我、分頁列、聊天室頂欄、氣泡、頭像、時間與狀態、日期分隔、輸入列、加號面板、朋友圈都會一起換。
 選擇器在「我 → 聊天介面與主題」的「排版」分頁；原本的 34 套美術主題留在「主題」分頁，只給預設的「餘溫」排版用。
@@ -12,12 +12,14 @@
 
 ## 架構
 
+執行 `node tools/check/chat-styles.test.mjs` 檢查檔案、色票和翻譯。執行 `node tools/check/chat-styles.e2e.mjs` 驗證首次選擇、啟動失敗、恢復連線及快速切換。設定 `CHECK_WEBKIT=1` 可使用 WebKit。
+
 | 檔案 | 做什麼 |
 | --- | --- |
-| `os/chat-styles.js` | `window.WCS`：二十四種排版的登記表（分頁順序、標題、頂列樣式、有沒有篩選膠囊／頭像列／浮動新增鈕）、五種語言的字串、選擇器的小預覽。目前排版寫在 `<html data-chat-style="id">`，存在 `localStorage['warmth.chat.look.style']`（預設「餘溫」不存）。 |
+| `os/chat-styles.js` | `window.WCS` 管理排版登記表（分頁順序、標題、頂列樣式、有沒有篩選膠囊／頭像列／浮動新增鈕）、五種語言的字串、選擇器的小預覽。目前排版寫在 `<html data-chat-style="id">`，存在 `localStorage['warmth.chat.look.style']`（預設「餘溫」不存）。 |
 | `os/chat-styles.css` | 每一種排版 × 淺色／夜色一組完整的變數（`--c-*` 列表與外框、`--cr-*` 聊天室），規則只用變數；後半是各排版的版面差異。 |
 | `os/chat-styles-art.css` | 餘溫自己的六種美術排版（清透、紙間、蕾絲、像素、雨霧、黑白）：變數與版面都在這裡，排在 `chat-styles.css` 後面載入。紙片、膠帶、星空、愛心都是檔案裡自己畫的 SVG。 |
-| `os/chat-styles/<id>.css` | 美化主題（登記表裡有 `css` 的）：每一種自己一個檔，變數與版面都在裡面。**選到才載入**：開頁時目前的那一種由 `chat-styles.js` 直接寫進 `<head>`（不會閃一下），打開選擇器時才載其餘的（小預覽要用）；都插在 `chat-styles-art.css` 後面，疊層順序固定。檔案列在 `sw.js` 的離線清單。 |
+| `os/chat-styles/<id>.css` | 登記表裡的 `css` 可指定共用檔。開頁先讀所選排版，打開選擇器再讀其他預覽，依序放在 `chat-styles-art.css` 之後。下載失敗會保留選擇並移除無效的連結。網路恢復或重選時，依當下選擇重試。正在載入同一檔案的請求會合併。離線清單見 `sw.js`。 |
 | `os/chat-channels.*` | 話題頻道的分頁列（`.xch-bar`，`html[data-xch]` 時才有）與新增、管理、移動面板。顏色只吃 `--c-*`／`--cr-*`，圓角吃 `--xch-r`；加新排版時跑 `CHAT_LOOKS=1 LOOK_IDS=<id> node tools/chat-channels-test/chat-channels.e2e.mjs` 看分頁列放不放得下。 |
 | `os/wx.js` | 列表四頁的繪製。排版不是「餘溫」，或「餘溫」沒有套美術主題時，走新的繪製路徑（`.cs-on`）。 |
 | `os/Main.dc.html` | 聊天室。氣泡、頭像、時間、狀態都加了語意 class（`cr-row`、`cr-meta[data-st]`、`cr-div`…），顏色改吃 `--cr-*`。 |

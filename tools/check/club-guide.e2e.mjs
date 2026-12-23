@@ -7,6 +7,8 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['LAYOUT_MERGE','layout-merge','v1687'],
+  ['CITY_PARTY','city-party','v1685'],
   ['STATION_GARDEN','station-garden','v1674'],
   ['TURN_SPEED','turn-speed','v1673'],
   ['STATION_MEET','station-meet','v1672'],
