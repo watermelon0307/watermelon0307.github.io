@@ -36,6 +36,8 @@ export function appointmentPanel({
   lead,
   text,
   plan,
+  guest = () => null,
+  latest,
   now,
   live,
   draw,
@@ -59,8 +61,100 @@ export function appointmentPanel({
     draw()
     return true
   }
+  function revoke(note = '角色或分享權限有變動，請重新比對。') {
+    if (!current?.guest) return
+    stop()
+    draw(note + ' 沒有改動勾選或送票。')
+  }
+  const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+  const elapsed = op => Math.max(performance.now() - op.time, Date.now() - op.started)
   function compatible(p) {
-    if (current && !matches(current.snapshot, p)) stop()
+    const op = current
+    if (op?.guest) {
+      if (!matches(op.snapshot, p) || p.vote !== op.snapshot.vote ||
+          phase(p, now()) !== 'open' || latest()?.audienceVersion !== op.version ||
+          JSON.stringify(guest()) !== JSON.stringify(op.guest) || zone() !== op.zone) {
+        stop()
+        return false
+      }
+    } else if (op && !matches(op.snapshot, p)) stop()
+    return true
+  }
+  function validGuest(op) {
+    if (current !== op || !live()) return false
+    if (performance.now() < op.time || Date.now() < op.started || elapsed(op) >= 120000) {
+      revoke('比對已過期，請重新比對。')
+      return false
+    }
+    if (compatible(plan())) return true
+    draw('揪團、時區或角色權限有變動，請重新比對。尚未送票。')
+    wake()
+    return false
+  }
+  function freeSlots(counts) {
+    // Estimated availability is useful to see, but does not preselect
+    // anything. A member may always pick those times by hand.
+    return counts.flatMap(({ overlap, day, guest }, i) =>
+      !overlap && !day && guest === 'saved' ? [i + 1] : [])
+  }
+  async function compare(invited, prior = null) {
+    if (!live() || !plan() || !invited || (prior && !validGuest(prior))) return
+    const p = plan()
+    if (phase(p, now()) !== 'open' || JSON.stringify(guest()) !== JSON.stringify(invited))
+      return draw('時段或角色有變動，請回到揪團重試。')
+    stop()
+    const op = {
+      // A refresh can replace or edit the existing ballot. Retain only
+      // the fields needed for comparison, independent of the live row.
+      action: 'checkGuest', controller: new AbortController(),
+      snapshot: { id: p.id, title: p.title, vote: p.vote, starts: p.starts.slice(),
+        minutes: p.minutes, chosen: p.chosen },
+      time: prior?.time ?? performance.now(), started: prior?.started ?? Date.now(),
+      version: latest().audienceVersion, zone: zone(), guest: { ...invited }, applying: !!prior,
+    }
+    current = op
+    draw()
+    op.timer = setTimeout(() => {
+      if (validGuest(op)) revoke('目前無法核對這場揪團，請稍後重試。')
+    }, Math.max(0, Math.min(18000, 120000 - elapsed(op))))
+    try {
+      const result = await call({
+        action: op.action, room, id: p.id, guest: invited,
+        audienceVersion: op.version, vote: p.vote,
+      }, op.controller.signal)
+      if (!validGuest(op)) return
+      clearTimeout(op.timer)
+      if (!matches(result, op.snapshot) || result.zone !== op.zone ||
+          typeof result.revision !== 'string' || !/^[a-f0-9]{64}$/.test(result.revision) ||
+          !Array.isArray(result.counts) || result.counts.length !== p.starts.length ||
+          !result.counts.every(x => x && ['saved', 'busy', 'routine'].includes(x.guest) &&
+            [x.overlap, x.day].every(n => Number.isSafeInteger(n) && n >= 0)))
+        throw Error('plan_changed')
+      if (prior) {
+        if (prior.revision !== result.revision || result.counts.some(({overlap, day, guest}, i) => {
+          const old = prior.counts[i]
+          return old.overlap !== overlap || old.day !== day || old.guest !== guest
+        }))
+          return revoke('角色、行程或作息已變更，請重新比對。')
+        const slots = freeSlots(result.counts)
+        stop()
+        if (slots.length) choose(slots)
+        else draw('沒有可直接勾選的時段。')
+        return
+      }
+      op.action = null
+      op.counts = result.counts.map(({overlap, day, guest}) => ({ overlap, day, guest }))
+      op.revision = result.revision
+      op.timer = setTimeout(() => {
+        if (current === op && live()) revoke('兩分鐘已過，請重新比對。')
+      }, Math.max(0, 120000 - elapsed(op)))
+      draw()
+    } catch (error) {
+      if (!validGuest(op)) return
+      const reason = error?.message
+      revoke(Object.hasOwn(problems, reason) ? problems[reason] : '目前無法比對，請稍後重試。')
+      wake()
+    }
   }
   function change(value) {
     if (current) clearTimeout(current.timer)
@@ -125,15 +219,17 @@ export function appointmentPanel({
         check,
         button('add-event', '加入行事曆', () => run('review'), 'wk-btn'),
       )
-    return acts(check)
+    const invited = phase(p, now()) === 'open' && guest()
+    return invited ? acts(check, button('calendar-guest', '也對照角色作息', () => compare(invited))) : acts(check)
   }
   function view() {
-    const { action, snapshot: p, problem, notice, saved, ticket, again, counts } = current
+    const op = current
+    const { action, snapshot: p, problem, notice, saved, ticket, again, counts } = op
     const fields = [lead(p.title, p.chosen ? '已敲定 · ' + show(p, p.chosen - 1) : '只供自己查看 · 不會投票')]
     const exit = button('back', '回到揪團', back)
     if (action) {
       fields.push(
-        el('p.lk-p', { role: 'status', text: action === 'add' ? '正在儲存個人副本⋯' : '正在核對這場揪團⋯' }),
+        el('p.lk-p', { role: 'status', text: action === 'add' ? '正在儲存個人副本⋯' : op.applying ? '正在重新核對作息和投票⋯' : '正在核對這場揪團⋯' }),
       )
       if (action !== 'add') fields.push(acts(exit))
     } else if (problem) {
@@ -161,23 +257,40 @@ export function appointmentPanel({
       )
     } else if (counts) {
       fields.push(
-        text('只比對餘溫的未完成待辦、計畫、提醒、約定及已參加的活動。沒有結束時間的項目按開始時間計算。'),
+        text(op.guest ? '只對照餘溫行程和角色當地作息。結果留在本機，不會替角色答應出席。'
+          : '只比對餘溫的未完成待辦、計畫、提醒、約定及已參加的活動。沒有結束時間的項目按開始時間計算。'),
       )
-      const free = []
-      counts.forEach(({ overlap, day }, i) => {
+      if (op.guest) fields.push(
+        text('「' + op.guest.name + '」沒有當日日程時，按平日作息推估。'),
+      )
+      const free = op.guest ? freeSlots(counts) : []
+      counts.forEach(({ overlap, day, guest: role }, i) => {
         const when = p.chosen ? p.chosen - 1 : i
-        if (!overlap && !day) free.push(when + 1)
+        if (!op.guest && !overlap && !day) free.push(when + 1)
         fields.push(
           el('div.lk-plan-card', { 'data-conflict': when + 1 }, [
             el('b', { text: show(p, when) }),
             el('span.lk-plan-meta', {
               text:
+                (op.guest ? '我的行程' + (overlap ? '有 ' : '') : '') +
                 (overlap ? overlap + ' 件時間重疊' : '未見時間重疊') +
                 (day ? ' · 另有 ' + day + ' 件全天事項' : ''),
             }),
+            ...(op.guest ? [el('span.lk-plan-meta', {
+              text: role === 'busy' ? '角色作息有衝突' : role === 'saved' ? '角色日程有空' : '角色可能有空 · 按作息推估',
+            })] : []),
           ]),
         )
       })
+      if (op.guest) {
+        fields.push(text('只勾選你沒有重疊或全天事項，且角色已存日程有空的時段。推估時段可回去手動選。'))
+        if (free.length && phase(p, now()) === 'open') {
+          fields.push(text('會取代目前的勾選。回到揪團核對後才能送票。'),
+            acts(exit, button('free-guest', '核對並勾選 ' + free.length + ' 個時段', () => compare(op.guest, op), 'wk-btn')))
+        } else fields.push(text('沒有可直接勾選的時段。'), acts(exit))
+        fields.push(button('again', '重新比對', () => compare(op.guest), 'lk-link'))
+        return fields
+      }
       fields.push(text('只看這次比對的結果，不讀取裝置日曆，也不會傳給群友。'))
       if (phase(p, now()) === 'open' && free.length) {
         const fill = button(
@@ -209,9 +322,11 @@ export function appointmentPanel({
     back,
     buttons,
     compatible,
+    revoke,
+    busy: () => !!current?.action,
     view,
     active: () => !!current,
-    title: () => (current?.counts || current?.action === 'check' ? '對照我的行事曆' : '個人行事曆'),
+    title: () => current?.guest ? '對照我和角色的行程' : (current?.counts || current?.action === 'check' ? '對照我的行事曆' : '個人行事曆'),
   }
 }
 
