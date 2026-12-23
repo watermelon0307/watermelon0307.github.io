@@ -19,7 +19,9 @@ export const PARTS = ['frame', 'bub', 'bg', 'enter', 'pix', 'acc'];
 const TABS = [['frame', '頭像框', 'circle-user'], ['bub', '氣泡', 'message'], ['bg', '背景', 'image'], ['enter', '進場', 'sparkles'], ['pix', '形象', 'smile'], ['stk', '表情', 'sticker'], ['set', '整套', 'shirt']];
 export const ACCS = ['#5B7DB1', '#7FA3C7', '#6FA79A', '#7E9B86', '#C9A24E', '#D98C6A', '#C97F8E', '#B5515F', '#8C6BA8', '#5C5F8A', '#4A5266', '#9A8674'];
 const INKS = ['#BFD9F2', '#A9CDE8', '#CFE3D2', '#B7D5C8', '#F6E9CC', '#F2CE9A', '#F2D5DB', '#E3A9B4', '#D8CDEE', '#A79BCB', '#E9E6E0', '#B9C2CF', '#5B7DB1', '#33486E', '#2F3440', '#4A3F57'];
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// 一不一樣只看樣子：伺服器回來的欄位順序不同、「字色是自己挑的」這個記號，都不算改過
+const flat = (x) => JSON.stringify(x ?? null, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([n]) => n !== 'ink').sort(([a], [b]) => (a < b ? -1 : 1))) : v));
+const same = (a, b) => flat(a) === flat(b);
 
 /** 一小幅真的樣子：聊天背景、氣泡、頭像框、名片角落。裝扮間與整套的小卡共用 */
 export function scene(look, { cls = '', lines, face = 46, card = true, mini = false } = {}) {
@@ -36,14 +38,16 @@ export function openOutfit(stage, { tab } = {}) {
   return stage.push((v) => {
     let d = null, was = null, err = null, FK = null, editing = null;
     const look = () => d || {}, dirty = () => (d ? PARTS.filter((k) => !same(d[k], was[k])) : []);
-    const take = (x) => { was = pick(x.now); if (was.bub?.miInk && window.YWLook && fixInk({ ...was.bub }).miInk !== was.bub.miInk) was.bub = { ...was.bub, ink: 1 }; if (!d) d = { ...was }; v.redraw(); };
+    const mine = (x) => { const o = pick(x.now); if (o.bub?.miInk && window.YWLook && fixInk({ ...o.bub }).miInk !== o.bub.miInk) o.bub = { ...o.bub, ink: 1 }; return o; };
+    // 沒有還沒存的改動，就跟著伺服器走（剛存好、或在另一台換了）；有的話留著，不蓋掉
+    const take = (x) => { const idle = !dirty().length; was = mine(x); if (idle) d = { ...was }; v.redraw(); };
     const put = (x) => { const o = { ...d, ...x }; for (const k in o) if (o[k] == null) delete o[k]; d = o; paintTop(); v.redraw(); foot(); };
     const top = h('div.of-top'), tabs = h('div.of-tabs', { role: 'tablist', 'aria-label': '裝扮', 'data-wk-capsule': 'of-tab' });
     v.head.after(top, tabs); v.el.classList.add('of'); v.title('裝扮');
     const paintTop = () => { const mini = last === 'stk' || last === 'set'; top.hidden = mini || !d; if (!top.hidden) draw(top, scene(look())); };
     const paintTabs = () => draw(tabs, TABS.map(([k, t, g]) => h('button', { key: k, role: 'tab', 'aria-selected': k === last, onclick: () => { last = k; v.body.scrollTop = 0; paintTabs(); paintTop(); v.redraw(); foot(); } }, icon(g, 20), h('span', t))));
     const foot = () => { const n = dirty(); if (!n.length || last === 'stk' || last === 'set') return v.foot(); v.foot(btn('還原', () => { d = { ...was }; paintTop(); v.redraw(); foot(); }, { class: 'fit' }), btn('穿上', stage.run(save), { kind: 'main' })); };
-    const save = async () => { const n = dirty(); if (!n.length) return true; const p = {}; for (const k of n) p[k] = d[k] ?? null; const r = await outfit.wear(p); was = pick(r.now); d = { ...was }; if (v.alive) { paintTop(); v.redraw(); foot(); } stage.toast(r.auto?.on ? '穿上了' : '穿上了，好友現在看得到'); return true; };
+    const save = async () => { const n = dirty(); if (!n.length) return true; const p = {}; for (const k of n) p[k] = d[k] ?? null; const sent = d, r = await outfit.wear(p); was = mine(r); const now = { ...was }; for (const k of PARTS) if (!same(d[k], sent[k])) { if (d[k] == null) delete now[k]; else now[k] = d[k]; } d = now; if (v.alive) { paintTop(); v.redraw(); foot(); } stage.toast(r.auto?.on ? '穿上了' : '穿上了，好友現在看得到'); return true; };
     v.guard(async () => { if (!dirty().length) return true; const r = await stage.choose({ title: '還沒穿上', items: [{ id: 'yes', icon: 'check', title: '穿上' }, { id: 'no', icon: 'undo', title: '不要改了', bad: true }] }); if (r === 'yes') { try { return await save(); } catch (e) { stage.fail(e); return false; } } return r === 'no'; });
     const load = async () => { err = null; try { take(await outfit.pull()); } catch (e) { if (!d) { err = e; v.redraw(); } else if (e?.code !== 'NET') stage.fail(e); } paintTop(); foot(); };
     const wake = () => v.redraw(), nudge = () => { paintTop(); v.redraw(); };
@@ -110,7 +114,7 @@ export function openOutfit(stage, { tab } = {}) {
         : !d.pix ? h('div.of-emp', { key: 'pe' }, h('div.of-crew', [0, 1, 2].map((i) => h('canvas', { key: i, keep: true, ref: (el) => { if (!el.dataset.on) { el.dataset.on = 1; drawPixel(el, CREW[i], { scale: 2 }); } } }))), h('p', '還沒有像素人'), btn('捏一個', () => put({ pix: fixPixel({ ...DEFAULT, hc: 1 }) }), { kind: 'main', small: true }))
           : h('div.of-px', { key: 'pp' }, h('div.of-pa', btn('隨機搭配', () => put({ pix: randomPixel() }), { icon: 'shuffle', small: true }), btn('不放了', () => put({ pix: null }), { kind: 'text', small: true })), pixelEditor({ v: d.pix, set: (x) => put({ pix: x && fixPixel(x) }), redraw: () => v.redraw(), only: true }))]; };
 
-    const ctx = { stage, v, redraw: () => v.redraw(), look: () => ({ ...d }), saved: () => same(d, was), take: (r) => { outfit.keep(r); was = pick(r.now); d = { ...was }; paintTop(); v.redraw(); foot(); }, run: (f) => stage.run(f) };
+    const ctx = { stage, v, redraw: () => v.redraw(), look: () => ({ ...d }), saved: () => same(d, was), take: (r) => { outfit.keep(r); was = mine(r); d = { ...was }; paintTop(); v.redraw(); foot(); }, run: (f) => stage.run(f) };
     v.draw(() => {
       if (err && !d) return broken(err, load); if (!d) return waiting();
       if (err) { const e = err; err = null; return broken(e, () => v.redraw()); }

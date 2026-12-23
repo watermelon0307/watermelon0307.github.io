@@ -12,6 +12,9 @@ await A.locator('.of-tabs button', { hasText: '氣泡' }).click(); await A.locat
 await A.locator('.so-foot .so-btn', { hasText: '穿上' }).click(); await A.locator('.so-foot .so-btn', { hasText: '穿上' }).waitFor({ state: 'detached', timeout: 8000 });
 const now = (await a.rpc('outfit')).now; assert.ok(now.frame?.src && now.bub?.mi && now.enter, '三樣都存到伺服器');
 await B.locator('.lk-msg.bsh:not(.me)').first().waitFor({ timeout: 15000 }); await B.locator('.lk-msg:not(.me) i.wr > img').first().waitFor({ timeout: 15000 }); assert.equal(await B.locator('.lk-msg.me.bsh').count(), 0, 'B 自己的氣泡不變');
+// 另一台換了強調色：開著的裝扮間跟著變。沒有還沒存的改動，不能又冒出「穿上」，按返回也不能被問「還沒穿上」
+await a.rpc('wear', { p_patch: { acc: '#C97F8E' } }); await A.waitForFunction(() => /C97F8E/i.test(document.querySelector('.of-top .of-cd')?.style.getPropertyValue('--c') || ''), null, { timeout: 15000 }); await sleep(600);
+assert.equal(await A.locator('.so-foot .so-btn', { hasText: '穿上' }).count(), 0, '收到通知後不能以為還有沒存的改動'); console.log('✓ 另一台換了，這裡跟著變，不會叫我再存一次');
 await back(A); await A.locator('[data-a="back"]').first().click(); console.log('✓ A 換了頭像框和氣泡，B 開著的聊天室馬上跟著變');
 
 await info(A, 'bg-set'); await A.locator('.of-g .of-c', { hasText: '落櫻' }).or(A.locator('.of-g .of-c').nth(7)).first().click(); await A.locator('.so-foot .so-btn', { hasText: '用這張' }).click(); await A.locator('.so-foot .so-btn', { hasText: '邀請' }).click();
