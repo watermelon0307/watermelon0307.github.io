@@ -163,6 +163,7 @@ try {
     await $('#cn-tool-form [data-field="1"]').fill('hello');
     await $('#cn-tool-form [type=submit]').click();
     await $('[data-wmc=allow]').waitFor();
+    assert.match(await $('.wmc-card').innerText(), /記一則筆記/);
     assert.match(await $('.wmc-card').innerText(), /POST https:\/\/api\.example\.com\/v1\/books/);
     if (answer === 'allow') await shot('http-confirm');
     await $('[data-wmc=' + answer + ']').click();
@@ -200,10 +201,18 @@ try {
   assert.equal(await $('#cnsf [name=url]').inputValue(), '');
   await $('#cnsf [name=url]').fill('https://lkcoffee.com.evil.example.com/mcp');
   await $('#cnsf [name=auth]').fill('lk-token');
-  await $('[data-a=srv-save]').click();
-  await page.waitForFunction(() => /不是瑞幸的網域/.test(document.getElementById('cntoast').textContent));
+  for (const op of ['srv-test', 'srv-save']) {
+    await page.evaluate(() => { document.getElementById('cntoast').textContent = ''; });
+    await $('[data-a=' + op + ']').click();
+    await page.waitForFunction(() => /不是瑞幸的網域/.test(document.getElementById('cntoast').textContent));
+  }
   assert.equal(await page.evaluate(() => WMCP.servers().length), 4);
   await $('[data-a=srv-cancel]').click();
+  // 測連線也一樣，不把 Token 送出去
+  assert.ok(!sent.some((x) => JSON.stringify(x).includes('lk-token')));
+  await page.evaluate(() => WarmthConnect.go('market'));
+  assert.match(await $('#mk-github').innerText(), /TA 不能推送[\s\S]*打開/);
+  await $('#mk-github').scrollIntoViewIfNeeded(); await shot('github-card');
   // 320 寬不橫向捲
   await page.setViewportSize({ width: 320, height: 640 });
   await page.evaluate(() => WarmthConnect.paint(true));

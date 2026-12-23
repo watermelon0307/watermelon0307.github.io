@@ -70,6 +70,7 @@ jobs:
           node tools/percept-test/percept-wake.test.mjs
           node tools/check/diary-vault.test.mjs
           node tools/work-test/docs.test.mjs
+          node tools/work-test/github.test.mjs
           node tools/check/notes-diary.test.mjs
           node tools/chat-files-test/doc-read.test.mjs
           node tools/travel-test/travel.test.mjs
@@ -242,6 +243,8 @@ jobs:
         run: node tools/hop-test/hop.e2e.mjs
       - name: 工作區與文件：分享給一位角色、寫入先看差異再確認、Word／Excel／PDF 產生與讀回、網頁在沙盒裡跑（記錄、截圖與退路、選了角色才傳）
         run: node tools/work-test/work.e2e.mjs
+      - name: GitHub 倉庫（全用假的 GitHub）：Token 只加密存這台、看檔案與帶入、逐檔差異、擋金鑰、按確認才推到新分支、遠端變了就停
+        run: node tools/work-test/github.e2e.mjs
       - name: 語音效果、唱歌、音樂與一起聽（不放冒名台詞、每句標 AI 生成、沒設定 AI 照實說）
         run: node tools/voice-music-test/voice-music.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端

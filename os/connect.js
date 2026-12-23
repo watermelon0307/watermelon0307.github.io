@@ -369,6 +369,8 @@
       tip: { t: '用自己的瑞幸帳號登入開放平台，把那裡給你的 MCP 網址貼到「網址」，Token 貼到「認證金鑰」。網址主機應該是 lkcoffee.com 或 luckincoffee.com，不是的話先別填 Token。', u: 'https://open.lkcoffee.com/', n: '打開瑞幸開放平台' },
       preset: { name: '瑞幸咖啡', dom: 'food', transport: 'http', via: 'relay', url: '', authType: 'bearer', protocol: 'auto' }, match: /luckin|lkcoffee|瑞幸/i },
     { id: 'ride', n: 'Uber／Grab 叫車', dom: 'travel', kind: 'none', how: 'Uber、Grab 的叫車介面只給簽約合作夥伴，個人開發者現在拿不到。中國大陸可以用上面的滴滴官方 MCP。' },
+    { id: 'github', n: 'GitHub 倉庫', dom: 'file', kind: 'page', page: 'GitHub.html', cred: '只給單一倉庫的 Fine-grained Token；看公開倉庫不用填',
+      how: '看倉庫、分支和檔案，勾幾個帶進虛擬檔案改，也可以分享給 TA 一起改。改完先看差異，由你確認後才推回去；TA 不能推送。' },
     { id: 'wx', n: '天氣服務', dom: 'weather', kind: 'server', how: '任何提供天氣工具的 Streamable HTTP MCP Server 都可以加（例如自己架 open-meteo 包成的 Server）。餘溫目前沒有內建天氣來源。', match: /weather|天氣|天气|meteo/i },
     { id: 'cal', n: '行程與提醒', dom: 'calendar', kind: 'device', how: 'iOS／Android App 版透過 WARMTH Remote 讀寫手機行事曆（yw-phone-tools.js，還沒在真機上跑過）；網頁版做不到。也可以自己加 Calendar MCP Server。', match: /calendar|日曆|日历|schedule/i },
     { id: 'phone', n: '角色操作電腦與手機', dom: 'mobile', kind: 'device', how: 'WARMTH Remote 支援電腦和手機配對，兩端確認後可下載文字檔、複製文字、計時或控制音樂。到「TA 與裝置」頁設定。' },
@@ -385,6 +387,7 @@
     client: ['MCP 用戶端', '匯入設定後另外連接'],
     server: ['可以接', '要自己架或申請金鑰，再到「MCP Server」加進來'],
     self: ['自己接（非官方）', '用你自己的登入狀態，經本機橋接器'],
+    page: ['餘溫裡就有', '直接打開餘溫自己的頁面'],
     internal: ['未連接', '餘溫內部資料，還沒包成 MCP Server'],
     device: ['App 功能', '走 WARMTH Remote，不是 MCP'],
     none: ['做不到', '官方沒有開放給個人的介面'],
@@ -628,7 +631,7 @@
   function askConfirm(s, tool, args, ctx) {
     return new Promise(function (res) {
       var to = tool.http ? [tool.http.method + ' ' + tool.http.origin + tool.http.template] : M.targets ? M.targets(args) : [];
-      var html = C ? C.render('confirm', { who: ctx.who || '工作流', tool: (s.name || '') + ' · ' + tool.name, need: DEL.test(tool.name) ? 'del' : tool.need, args: Object.keys(args || {}).length ? args : null, warning: M.actionWarning(tool), to: to, toLabel: tool.http ? '送到' : moderate(tool) ? '對誰做' : '操作對象' }, { source: s.name || 'MCP' }) : '<p class="cn-p">' + esc((s.name || '') + ' · ' + tool.name) + '</p>' + (to.length ? '<p class="cn-p">對象：' + esc(to.join('、')) + '</p>' : '') + '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="deny">不要</button><button type="button" class="cn-btn" data-a="allow">確認這一次</button></div>';
+      var html = C ? C.render('confirm', { who: ctx.who || '工作流', tool: (s.name || '') + ' · ' + (tool.http && tool.title || tool.name), need: DEL.test(tool.name) ? 'del' : tool.need, args: Object.keys(args || {}).length ? args : null, warning: M.actionWarning(tool), to: to, toLabel: tool.http ? '送到' : moderate(tool) ? '對誰做' : '操作對象' }, { source: s.name || 'MCP' }) : '<p class="cn-p">' + esc((s.name || '') + ' · ' + tool.name) + '</p>' + (to.length ? '<p class="cn-p">對象：' + esc(to.join('、')) + '</p>' : '') + '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="deny">不要</button><button type="button" class="cn-btn" data-a="allow">確認這一次</button></div>';
       openSheet('<h3 class="cn-sh3">這一步要你確認</h3>' + html, '這一步要你確認', function (a) {
         if (a === 'allow' || a === 'deny') { closeSheet(); res(a === 'allow'); return true; }
       }, function () { res(false); });
@@ -1002,7 +1005,7 @@
           '<footer><span class="cn-tag ' + badge[1] + '">' + esc(badge[0]) + '</span>' +
           (m.kind === 'client' ? '<a class="cn-mini go" href="cline.example.json" download="cline.example.json">下載設定範本</a>' :
            m.builtin ? '<button type="button" class="cn-mini" data-a="srv" data-sid="' + m.builtin + '">' + svg(IC.eye) + '看工具</button>' :
-           m.kind === 'server' || m.kind === 'self' || m.kind === 'official' ? '<button type="button" class="cn-mini' + (READERS[m.id] || m.id === 'didi' ? '' : ' go') + '" data-a="mk-add" data-id="' + m.id + '">' + svg(IC.plus) + (m.id === 'didi' ? '手動設定' : READERS[m.id]?.more || (m.add || (m.preset ? '一鍵新增' : '加進來'))) + '</button>' : m.kind === 'device' ? '<button type="button" class="cn-mini" data-a="go-phone">' + svg(IC.ext) + '打開</button>' : '') +
+           m.kind === 'server' || m.kind === 'self' || m.kind === 'official' ? '<button type="button" class="cn-mini' + (READERS[m.id] || m.id === 'didi' ? '' : ' go') + '" data-a="mk-add" data-id="' + m.id + '">' + svg(IC.plus) + (m.id === 'didi' ? '手動設定' : READERS[m.id]?.more || (m.add || (m.preset ? '一鍵新增' : '加進來'))) + '</button>' : m.page ? '<button type="button" class="cn-mini go" data-a="go-page" data-id="' + m.id + '">' + svg(IC.ext) + '打開</button>' : m.kind === 'device' ? '<button type="button" class="cn-mini" data-a="go-phone">' + svg(IC.ext) + '打開</button>' : '') +
           '</footer></article>';
       }).join('') : '<p class="cn-empty">' + (cat.k === 'fav' ? '還沒有收藏' : '找不到符合的服務') + '</p>') + '</div>';
   };
@@ -2016,6 +2019,7 @@
     }
     if (a === 'recheck') { relay = null; relayChip(); soft(); M.ready(true).then(function (r) { relay = r; soft(); toast(r.ok ? '轉送已就緒' : r.msg); }); return; }
     if (a === 'app') { closeSheet(); W.go(el.getAttribute('data-p')); return; }
+    if (a === 'go-page') { var own = MARKET.find(function (x) { return x.id === el.dataset.id; }); if (own && own.page) W.go(own.page); return; }
     if (a === 'go-phone') { W.go('PhoneAgent.html'); return; }
     if (a === 'svc') { svcSheet(el.getAttribute('data-k'), el.getAttribute('data-n')); return; }
     if (a === 'rg') { setRegion(el.getAttribute('data-rg')); paint(true); return; }
