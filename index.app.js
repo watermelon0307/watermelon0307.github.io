@@ -55929,36 +55929,51 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 聯機好友（os/Link.html）：你帶進聯機聊天室的角色，用你自己的模型、看著最近的對話回一兩句（外殼的 os/link-guests.js 再把這幾句以角色的名義發到聊天室）。
     // 人設只在這台裝置上組成提示詞、送給你自己設定的模型；聯機伺服器只收到角色說出來的話。沒設定 AI 時回 { text: null, mock: true }，角色就不接話。
     // 聊天室裡有別的真人，所以一律全年齡（不套 18+ 模式、不寫戀愛親密內容），不提你私下跟 TA 說過的事；有人說到想傷害自己或被傷害時照 App 原本的求助提示回。
-    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
-    if (!d || d.kind === "npc" || d.data?.sandbox) return c.json({ error: "找不到這個角色" }, 404);
-    if (d.data.blocked) return c.json({ error: "你拉黑了 TA，TA 不會說話" }, 403);
-    let L = A.llm.forRoom(d.id);
-    if (L.name === "mock" && !A.llm.forceMock && E.guestKey && globalThis.YWOfficial?.prepareLink &&
-        !d.data?.model?.providerId && !A.llm.configs().length && ywRelOf(A,d).group) {
-      // Only wait for first-run setup BEFORE any claim or model call. Bind
-      // this wait to the original room, character, account and loaded save.
-      const db = A.db, epoch = ywFileEpoch, owner = ywSessionOwner(), auth = window.YowenID?.session?.()?.id;
-      const live = () => {
-        if (!owner || !auth || c.req.raw.signal.aborted || gF || ywRestoreTransaction ||
-            db !== A.db || epoch !== ywFileEpoch || owner !== ywSessionOwner() || !ywBurstCurrent(A) ||
-            window.YowenID?.mode !== "supabase" || window.YowenID?.session?.()?.id !== auth || A.llm.forceMock ||
-            globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,E.epoch,[])?.key !== E.guestKey) return false;
-        const now=zA(db,d.id);
-        return now && now.createdAt === d.createdAt && now.updatedAt === d.updatedAt && now.name === d.name &&
-          !now.data?.blocked && !now.data?.sandbox && ywRelOf(A,now).group && !now.data?.model?.providerId;
-      };
-      if (!live()) return c.json({text:null});
-      let alarm, waiting = true;
-      try {
-        await Promise.race([globalThis.YWOfficial.prepareLink(() => waiting && live() && !A.llm.configs().length),
-          new Promise(resolve => {alarm=setTimeout(resolve,2500);})]);
-      } finally { waiting=false; clearTimeout(alarm); }
-      if (!live()) return c.json({text:null});
-      const next = A.llm.forRoom(d.id);
-      if (next.ywSrc?.official) L=next;
+    // The body can finish parsing under a different login. Capture the
+    // reader before the first await, including logout and immediate sign-in.
+    const db = A.db, epoch = ywFileEpoch, owner = ywSessionOwner(), auth = window.YowenID?.session?.()?.id;
+    let left = false;
+    const logout = () => { left = true; };
+    const sameReader = () => !left && owner && auth && !c.req.raw.signal.aborted &&
+      !gF && !ywRestoreTransaction && db === A.db && epoch === ywFileEpoch &&
+      owner === ywSessionOwner() && ywBurstCurrent(A) && window.YowenID?.mode === "supabase" &&
+      window.YowenID.session?.()?.id === auth;
+    if (!sameReader()) return c.json({text:null});
+    document.addEventListener("yowen:logout",logout);
+    try {
+      const E = await c.req.json().catch(() => null) ?? {};
+      if (!sameReader()) return c.json({text:null});
+      const d = zA(db, String(E.characterId ?? ""));
+      if (!d || d.kind === "npc" || d.data?.sandbox) return c.json({ error: "找不到這個角色" }, 404);
+      if (d.data.blocked) return c.json({ error: "你拉黑了 TA，TA 不會說話" }, 403);
+      let L = A.llm.forRoom(d.id);
+      if (L.name === "mock" && !A.llm.forceMock && E.guestKey && globalThis.YWOfficial?.prepareLink &&
+          !d.data?.model?.providerId && !A.llm.configs().length && ywRelOf(A,d).group) {
+        // Only wait for first-run setup BEFORE any claim or model call. Bind
+        // this wait to the original room, character, account and loaded save.
+        const live = () => {
+          if (!sameReader() || A.llm.forceMock ||
+              globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,E.epoch,[])?.key !== E.guestKey) return false;
+          const now=zA(db,d.id);
+          return now && now.createdAt === d.createdAt && now.updatedAt === d.updatedAt && now.name === d.name &&
+            !now.data?.blocked && !now.data?.sandbox && ywRelOf(A,now).group && !now.data?.model?.providerId;
+        };
+        if (!live()) return c.json({text:null});
+        let alarm, waiting = true;
+        try {
+          await Promise.race([globalThis.YWOfficial.prepareLink(() => waiting && live() && !A.llm.configs().length),
+            new Promise(resolve => {alarm=setTimeout(resolve,2500);})]);
+        } finally { waiting=false; clearTimeout(alarm); }
+        if (!live()) return c.json({text:null});
+        const next = A.llm.forRoom(d.id);
+        if (next.ywSrc?.official) L=next;
+      }
+      if (L.name === "mock") return c.json({ text: null, mock: true });
+      return ywGuestReply(A,c,E,d,L);
+    } finally {
+      // ywGuestReply installs its own cancellation listeners synchronously.
+      document.removeEventListener("yowen:logout",logout);
     }
-    if (L.name === "mock") return c.json({ text: null, mock: true });
-    return ywGuestReply(A,c,E,d,L);
   }), i.post("/api/link/card", async (c) => {
     // 聯機好友「我不在時也能聊」：外殼的 os/link-guests.js 要存到伺服器的角色卡（人設，和上面回話用的同一段，1200 字內），
     // 以及這台裝置會不會自己回話（設定了 AI 才會；不會就不報「我在」，別人的 App 會請官方模型代說）。拉黑了 TA：角色卡是空的（伺服器上的會清掉）。
