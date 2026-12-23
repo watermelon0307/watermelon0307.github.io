@@ -79,7 +79,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(36px, calc((100% - 664px) 
 .so-body > .so-in > * + :is(.so-list, .so-card) { margin-top: 14px; }
 .so-h { display: flex; align-items: center; min-height: 20px; margin: 0 4px 10px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
 .so-h > :first-child { flex: 1; min-width: 0; font: inherit; }
-.so-h button { position: relative; margin: -12px -4px -12px 8px; min-height: 44px; padding: 0 4px; color: var(--sel); font-weight: 500; }
+.so-h button { position: relative; margin: -12px -4px -12px 8px; min-width: 44px; min-height: 44px; padding: 0 4px; text-align: right; color: var(--sel); font-weight: 500; }
 .so-note { margin: 10px 4px 0; font-size: 12.5px; line-height: 1.65; color: var(--ink2); }
 .so-safe { display: flex; align-items: center; gap: 6px; --i: 15px; }   /* 授權、收回的那一句，前面一個小盾牌 */
 .so-list, .so-card { border-radius: var(--r); background: var(--surface); box-shadow: var(--edge), var(--shadow); }

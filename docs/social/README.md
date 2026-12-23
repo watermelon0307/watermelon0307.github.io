@@ -1,0 +1,88 @@
+# 真人社交系統
+
+真人好友和 AI 角色在同一個聊天介面。這一份說明它怎麼組成、哪些規則一定要守、怎麼上線、怎麼測。
+基礎的連線、群內 AI 與通話設計在 [餘溫好友與即時聊天](../warmth-friends.md)；這裡只寫 2026-12-23 起新增與改變的部分。
+
+- 檔案對照：[files.md](files.md)（從每個檔案的開頭註解產生）
+- 資料庫函式：[api.md](api.md)（從 migrations 產生）
+- 介面規格：[`os/skin/DESIGN.md`](../../os/skin/DESIGN.md)，文案與列高看 v2.3
+
+## 入口
+
+| 從哪裡 | 到哪裡 |
+|---|---|
+| 聊天底部四個分頁：訊息、通訊錄、發現、我的 | `os/wx.js`（清單與版面）、`os/friends.js`（真人資料） |
+| 新增好友、新的朋友、好友頁、群組設定、隱私 | `os/Social.html#…`，畫面登記在 `os/social/go.mjs` |
+| 真人聊天室 | `os/Link.html#room=<聊天室>`（`os/link.js`），附加功能走 `os/link/ext.mjs` |
+| 聊天室小程式 | `os/Mini.html#room=<聊天室>&app=<小程式>`，或在聊天室裡蓋一層（`X.mini`） |
+| 名片、工坊、裝扮、主頁、坑單、推角、周邊 | `os/Profile.html#…` |
+| 朋友圈 | `os/Moments.dc.html`；真人動態由 `os/moments/boot.js` 接上 |
+
+對外連結：`index.html?add=好友碼`、`?card=名片碼`、`?group=群邀請`、`?ask=匿名箱`。`index.html` 先把它記在 `yowen_invite`，登入之後由 `yw-device-web.js` 打開對的畫面。推播連結是 `/link/room/…`、`/link/social/…`、`/link/moment/…`、`/link/mini/…`。
+
+## 組成
+
+- **畫面是函式**　每個畫面是 `open(stage, 參數)`，登記在 `os/social/go.mjs`，所以同一個好友頁可以在好友中心、聊天室、朋友圈裡打開。元件在 `os/social/kit.mjs`（`h`、`row`、`list`、`sheet`…），樣式只用 `--wk-*` 變數。
+- **資料走資料庫函式**　瀏覽器碰不到任何一張表，全部呼叫 `warmth_link_*`（`os/social/net.mjs` 的 `rpc`）。錯誤是 `LINK_代碼: 中文說明`；`MISSING` 表示後端還沒更新。
+- **即時**　Realtime 只送「哪一類有變」（`warmth_friend_pulse`），內容再用函式拿。斷線時退回定時查詢。
+- **小程式引擎**（`20270407`）　每種資料登記一列規則（`warmth_mini_kinds`：誰能新增、修改、刪除、有沒有歷史版本、需不需要大家同意），小程式只寫畫面。離線時先記在這台裝置，連上再送。
+- **坑單先存在裝置**　IndexedDB `warmth-den`，登入後同步到帳號，沒登入也能用。
+
+### 新增一個小程式
+
+1. `os/mini/apps.mjs` 登記（名稱、圖示、適合的聊天室），`os/mini/<名稱>.mjs` 匯出畫面。
+2. 新的 migration 在 `warmth_mini_kinds` 登記資料種類與限制；需要特別檢查的內容，用觸發器在伺服器擋。
+3. 資料庫測試放 `tools/link-test/mini-<名稱>.sql.test.mjs`，兩個帳號的瀏覽器測試放 `tools/social-test/mini-<名稱>.e2e.mjs`。CI 會自己找到。
+4. `node tools/check/social-files.mjs --write` 更新離線清單。
+
+### 新增一個好友中心的畫面
+
+在 `os/social/go.mjs` 登記名稱、檔案、函式與是否需要登入，然後別處一律 `go(stage, '名稱', 參數)`。不要直接匯入別組的檔案。
+
+## 一定要守的規則
+
+1. **沒接受就不是好友**。四種加法（申請、邀請連結、面對面、群成員）最後都要雙方同意；四位數配對只比對數字，不用定位。
+2. **AI 讀真人聊天要每個人各自同意**，分聊天室、分用途（`warmth_link_ai_scope`）。伺服器只交出同意的人說的話；撤回之後立刻停。要讀共同內容（記憶、回憶冊、空間主題）時，畫面會寫明讀什麼。
+3. **備註、標籤、分組、書籤、收藏只有自己看得到**。要給對方看的東西一律用暱稱。
+4. **好友預設看不到你的動態**（`see_me` 預設關），由本人開放。
+5. **受保護（未成年）的帳號**：搜尋不到、固定隱身、收不到陌生訊息、不能參加同好匹配；AI 產生的內容對所有人都是全年齡。
+6. **別人的內容**只能當文字畫，不能拼進 HTML、CSS 或網址；在這台裝置上的副本只放 `warmth.acct.social.*` 或 `warmth.local.*`，不進雲端存檔。
+7. **固定價的 AI 功能**先給價格、再同意、才扣款；沒做成就退回；同一次重送不會扣兩次。價目在 `supabase/functions/llm/quota.ts` 的 `ACTIONS`，畫面上的數字從伺服器拿，不寫死。
+8. **網站會比後端先更新**。新的畫面遇到 `MISSING` 要說清楚，舊功能要照樣能用。
+
+## 容量
+
+圖片、語音、檔案都存在資料庫。上限放在 `public.warmth_link_limits`，在 Supabase 後台的 Table Editor 改數字就生效，不用重新部署：
+
+| 名稱 | 預設 MB | 管什麼 |
+|---|---|---|
+| `database` | 400 | 整個資料庫到這個大小就不再收新的圖片與檔案（文字照常） |
+| `person` | 60 | 每個人的頭像、名片、動態等圖片 |
+| `room` | 60 | 每個聊天室的小程式圖片（日記、相冊…） |
+| `chat` | 120 | 每個人在聊天裡傳的附件 |
+| `files`／`files_person` | 100／200 | 每個聊天室的檔案庫／每個人放進檔案庫的總量 |
+
+免費方案的資料庫上限是 500 MB，超過會變成唯讀，所以預設值抓得小。升級方案之後再調高。
+
+## 上線
+
+後端與網站分開部署，順序是**資料庫 → 函式 → 網站**。
+
+1. Actions →「後端部署（Supabase）」：`migrations` 先選 dry-run 看清單，再選 apply。這一批是 `20270403` 之後的檔案，每一支都可以重複執行。
+2. 重新部署 `voice-route`（要在 `20270413`、`20270429` 之後）與 `llm`（要在 `20270412`、`20270416` 之後）。
+3. 合併到 `main`，網站自動更新。
+4. Supabase 後台要自己打開的開關：Passkey（Authentication › Passkeys）、兩步驟驗證的復原碼、手機號登入。沒打開時，App 會顯示「尚未開通」，其他功能不受影響。
+5. `pg_cron` 要啟用：定時傳送、提醒、限時內容到期、自動化規則、十天註銷都靠它。沒有的話，這些會等到有人打開 App 才處理。
+
+**回滾**：網站退回上一版即可，舊網頁可以配新的資料庫。資料表不要刪；要停用某個功能，撤掉對應函式給 `authenticated` 的權限就好。
+
+## 測試
+
+```bash
+node tools/check/social-files.mjs                                       # 離線清單有沒有漏
+node tools/check/social-docs.mjs                                        # 兩份對照表是不是最新
+PG_BIN="$(pg_config --bindir)" node tools/link-test/sql.mjs             # 資料庫規則（可以接檔名開頭只跑幾支）
+PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs           # 兩三個帳號真的走一遍（1/3、2/3、3/3 可以分開跑）
+```
+
+測試只用本機的 PostgreSQL 與假的登入服務（`tools/social-test/server.mjs`），不連正式環境。PostgreSQL 不能用 root 開。
