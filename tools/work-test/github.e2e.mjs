@@ -139,7 +139,8 @@ try {
   // 「清除全部資料」連加密庫一起刪：重開後不會還連著 GitHub
   await nav('GitHub.html'); await f.locator('#login input').fill(FULL); await f.locator('#login button').click(); await op('account').waitFor(); await idle();
   await p.evaluate(() => WMCPVault.wipe()); await sleep(500); await boot(); await nav('GitHub.html'); await f.locator('#login').waitFor(); await idle();
-  for (const file of ['os/account.js', 'os/adapters.js']) assert.match(readFileSync(join(ROOT, file), 'utf8'), /WMCPVault\.wipe\(\)/, file);
+  // 「清除全部資料」會連這裡的 Token 一起刪；註銷帳號要等 10 天、隨時可以取消，所以不動這台裝置，頁面上寫清楚去哪裡清
+  assert.match(readFileSync(join(ROOT, 'os/adapters.js'), 'utf8'), /WMCPVault\.wipe\(\)/); assert.match(readFileSync(join(ROOT, 'os/social/closing.mjs'), 'utf8'), /本機資料[^\]]*「設定」清除/);
   ok('清除全部資料會刪掉 Token');
   assert.deepEqual(errs, []);
   console.log('GitHub 倉庫 e2e 通過');

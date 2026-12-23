@@ -923,7 +923,7 @@
   function p_state(m) { return m.state==='waiting' ? el('div.lk-st',null,[svg('refresh'),el('span',{text:'等待連線'})]) : el('div.lk-st', { text: '傳送中…' }); }
   function buildMsg(m, read, key, pair) {
     var C = S.chat, meta = m.meta || {};
-    if (m.kind === 'system') return el('div.lk-sys' + (LK ? '.cr-sys' : '') + (meta.packet ? '.pk' : ''), { 'data-id': m.id }, el('span', { text: L.tidy(m.body) }));
+    if (m.kind === 'system') return el('div.lk-sys' + (LK ? '.cr-sys' : '') + (meta.packet ? '.pk' : ''), { 'data-id': m.id }, el('span', { text: L.tidy(m.body, meta) }));
     var mine = m.pending || isMine(m), bot = m.kind === 'bot', group = C.info && C.info.kind === 'group', g = bot ? seatFor(C,m.sender,meta.key) : null;
     var name = bot ? (meta.name || '角色') : memName(m.sender), who = null, bub, kids = [];
     if (bot) who = el('div.lk-who', null, [el('b', { text: name }), el('span', { text: 'AI 角色 · 由 ' + (m.sender === S.me.id ? '你' : memName(m.sender)) + ' 帶來' })]);

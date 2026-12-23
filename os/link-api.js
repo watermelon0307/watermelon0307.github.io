@@ -34,7 +34,11 @@
   function session() { var Y = yid(); try { var s = Y && Y.session ? Y.session() : null; return s && s.id ? s : null; } catch (e) { return null; } }
   function err(code, msg) { var e = new Error(msg); e.code = code; return e; }
   /** 舊的伺服器訊息、以前存下來的系統訊息還寫著「聯機好友」：畫面上一律說好友 */
-  function tidy(s) { return String(s || '').replace(/聯機(?=好友|群聊|名片|暱稱)/g, ''); }
+  function tidy(s, meta) {
+    s = String(s || '').replace(/聯機(?=好友|群聊|名片|暱稱)/g, '');
+    var due = meta && meta.closing && new Date(meta.closing);   // 註銷日期：伺服器照台灣時間寫，換成這台裝置的時區，才會跟好友頁寫同一天
+    return due && !isNaN(due) ? s.replace(/[0-9]+ 月 [0-9]+ 日/, (due.getMonth() + 1) + ' 月 ' + due.getDate() + ' 日') : s;
+  }
 
   // ---------- 呼叫函式 ----------
   const account = () => session()?.id || '';
