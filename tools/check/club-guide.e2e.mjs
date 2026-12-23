@@ -19,6 +19,7 @@ const guides=[
   ['FREE_TIME','free-time','v1660'],
   ['SOUL_REVIEW','soul-review','v1658'],
   ['MEMORY_REVIEW','memory-review','v1657'],
+  ['CALENDAR_MONTH','calendar-month','v1677'],
   ['CALENDAR_SERIES','calendar-series','v1669'],
   ['CALENDAR_IMPORT','calendar-import','v1656'],
   ['CALENDAR_FIND','calendar-find','v1654'],

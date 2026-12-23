@@ -72,7 +72,7 @@ test('Missing and repeated wall times cannot become tasks. A missing local meeti
   assert.equal(all[1].reason,'gap')
 })
 test('Unsupported constraints, duplicate UIDs, cancellations and unreadable exceptions fail closed',()=>{
-  for(const rule of ['FREQ=MONTHLY','FREQ=YEARLY','FREQ=DAILY;COUNT=0','FREQ=DAILY;COUNT=367','FREQ=WEEKLY;BYDAY=-1MO',
+  for(const rule of ['FREQ=MONTHLY;BYSETPOS=1','FREQ=YEARLY;BYYEARDAY=1','FREQ=DAILY;COUNT=0','FREQ=DAILY;COUNT=367','FREQ=WEEKLY;BYDAY=-1MO',
     'FREQ=DAILY;BYDAY=MO','FREQ=WEEKLY;BYDAY=TU','FREQ=WEEKLY;BYDAY=MO,MO','FREQ=WEEKLY;WKST=ZZ',
     'FREQ=WEEKLY;INTERVAL=0','FREQ=WEEKLY;COUNT=1;COUNT=2','FREQ=DAILY;UNTIL=20270303',
     'FREQ=DAILY;UNTIL=20270302T083000','FREQ=WEEKLY;UNTIL=20270315T083000Z;COUNT=1','FREQ=DAILY;BYHOUR=7']){
