@@ -4,7 +4,8 @@ import { h, icon, btn, area, field, input, paint } from '../social/kit.mjs';
 import { tex } from '../social/markdown.mjs';
 import { body } from './rich-body.mjs';
 
-const TOOLS = [['粗體', 'bold', '**'], ['斜體', 'italic', '*'], ['刪除線', 'strikethrough', '~~'], ['清單', 'list', '- '], ['勾選', 'list-checks', '- [ ] '], ['引用', 'quote', '> '], ['標題', 'heading', '# '], ['表格', 'table'], ['公式', 'sigma'], ['程式碼', 'code', '`'], ['連結', 'link']];
+// 前六個不用滑就看得到：表格、公式放在裡面，別處找不到；斜體、刪除線這些往後排
+const TOOLS = [['粗體', 'bold', '**'], ['清單', 'list', '- '], ['勾選', 'list-checks', '- [ ] '], ['表格', 'table'], ['公式', 'sigma'], ['標題', 'heading', '# '], ['引用', 'quote', '> '], ['連結', 'link'], ['斜體', 'italic', '*'], ['刪除線', 'strikethrough', '~~'], ['程式碼', 'code', '`']];
 
 export default function (X) {
   const { S } = X;

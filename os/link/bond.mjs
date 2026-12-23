@@ -15,6 +15,8 @@ export default function (X) {
     const c = m.meta.card, [a, b] = c.who || [], other = { id: peer(C), avatar: C.info?.peer?.avatar }, my = X.S.me || {}, mine = X.isMine(m);   // 卡片裡第一個是傳的人
     return bondCard({ ...c, who: [{ id: my.id, avatar: my.avatar, nickname: (mine ? a : b) || '' }, { ...other, nickname: (mine ? b : a) || '' }] }, { small: true, onclick: () => open(C, 'friend') });
   });
+  // 聊天資訊最上面那張卡、「好友分組與權限」：都開好友頁（已經不是好友的話，那一頁會換成名片）
+  const was = X.act('preferences', (b) => (X.S.chat ? page('friend', { id: b.dataset.id }) : was?.(b)));
   const card = (small, title, act, onclick) => h('button.fk-card', { onclick, 'data-menu': '1' }, h('small', small), h('b', name(title)), h('em', act));
   X.card('card:nick', (m, C) => card('共同暱稱', m.meta.card.nick, X.isMine(m) ? '查看' : '回覆提議', () => open(C, 'friend', { ask: 'nick' })));
   X.card('card:day', (m, C) => { const d = m.meta.card, at = time.fromKey(d.day); return card((d.kind === 'day' ? '紀念日' : '一起留下') + (at === at ? '，' + time.date(at) : ''), d.title, X.isMine(m) ? '查看' : '一起留下', () => open(C, 'line', { open: d.id })); });
@@ -27,15 +29,21 @@ export default function (X) {
   });
 
   // 鈴聲：正在看的聊天不響；畫面被蓋住或切到背景才響。來電一律響，接起、結束、離開或 30 秒後停
-  let stop = null, timer = 0, last = 0; const hush = () => { clearTimeout(timer); stop?.(); stop = null; };
+  let stop = null, timer = 0, last = 0, ringing = null; const hush = () => { clearTimeout(timer); stop?.(); stop = null; };
   prefs.get('ring:default').catch(() => {});
   X.on('added', (list, polled) => {
     const C = X.S.chat, id = peer(C); if (!polled || !C) return;
     if (list.some((m) => m.kind === 'system' || X.isMine(m))) hush();
     const fresh = list.filter((m) => !X.isMine(m) && m.kind !== 'system' && Date.now() - Date.parse(m.at) < 45000); if (!fresh.length) return;
     const f = cache('contacts', 2500000).get()?.friends.find((x) => x.id === id), silent = fresh.every((m) => m.meta?.silent) || f?.hidden || (C.info?.me?.muted && !f?.special);
-    if (fresh.some((m) => m.kind === 'activity' && CALL[m.meta?.type]) && !f?.hidden) { hush(); ring(id || '', 'call').then((s) => { hush(); stop = s; timer = setTimeout(hush, 30000); }); return; }
+    const call = !f?.hidden && fresh.find((m) => m.kind === 'activity' && CALL[m.meta?.type]);
+    if (call) {
+      const mine = ringing = {}; hush(); ring(id || '', 'call').then((s) => { if (ringing !== mine) return s?.(); hush(); stop = s; timer = setTimeout(hush, 30000); });
+      if (!X.over.stage && !X.L.hidden()) X.calls.view(call.meta.activity, true).catch(() => {});   // 正在看這個聊天：直接跳出「拒絕・接聽」，不用再去找那張卡片；接聽之前不碰麥克風
+      return;
+    }
     if (silent || !X.L.hidden() || shellNews() || Date.now() - last < 1500) return; last = Date.now(); ring(id || '', 'msg');
   });
-  X.root.addEventListener('pointerdown', hush, true); X.on('close', hush); addEventListener('pagehide', hush);
+  const quiet = () => { ringing = null; hush(); };
+  X.root.addEventListener('pointerdown', quiet, true); X.on('close', quiet); X.on('call-end', quiet); addEventListener('pagehide', quiet);
 }

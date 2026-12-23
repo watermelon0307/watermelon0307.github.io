@@ -56,7 +56,10 @@ export default function (X) {
     const C = S.chat, stage = X.sheets(); if (!C) return; X.setPanel('');
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return X.toast('這台裝置不能錄音');
     const dev = Rec ? await local(lang()) === 'available' : false; let on = !!Rec && prefs.peek('captions');
-    if (Rec && on == null) { on = await stage.confirm({ title: '同時產生字幕？', text: dev ? '聲音只在這台裝置上辨識。傳送前可以修改字幕。' : '聲音會交給瀏覽器的語音辨識服務（Google、Apple 或 Microsoft）。傳送前可以修改字幕。', ok: '產生字幕', cancel: '不用' }); prefs.set('captions', on); }
+    if (Rec && on == null) {
+      const ask = stage.sheet({ title: '同時產生字幕？', body: h('p.so-lead', dev ? '聲音只在這台裝置上辨識。傳送前可以修改字幕。' : '聲音會交給瀏覽器的語音辨識服務（Google、Apple 或 Microsoft）。傳送前可以修改字幕。'), foot: (s) => [btn('不用', () => s.close(false)), btn('產生字幕', () => s.close(true), { kind: 'main' })] });
+      on = await ask.done; if (typeof on !== 'boolean') return; prefs.set('captions', on);   // 按叉叉、點旁邊是「先不錄」，不是「以後都不要字幕」
+    }
     let ear = null; const said = () => (!ear ? '聽寫中…' : ear.why ? '沒有字幕：' + ear.why : (ear.cues.at(-1)?.text || '') + (ear.live ? ' ' + ear.live : '') || '聽寫中…');   // 錄音面板每 0.1 秒重畫，會自己更新
     const out = await record(stage, { title: '錄音', onstart(media) { ear?.stop(); ear = on ? listen({ track: media.getAudioTracks()[0], onDevice: dev }) : null; },
       below(mode) { if (!on) return null; if (mode === 'done') { ear?.stop(); return null; } return h('p.lkr-hear', { 'data-no-hans': '' }, said()); } });

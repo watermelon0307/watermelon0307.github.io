@@ -6,14 +6,18 @@
 /* ── 長按選單：那一則浮在霧上，上面表情、下面動作 ── */
 .lkc-menu { position: absolute; inset: 0; z-index: 12; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .lkc-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--wk-bg0, #131B2B) 66%, transparent); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); animation: lkcFade .18s var(--ease) both; }
-.lkc-held { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; animation: lkcRise .3s var(--wk-spring, var(--ease)) both; }
+.lkc-held { position: absolute; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; animation: lkcRise .3s var(--wk-spring, var(--ease)) both; }
 .lkc-held.me { align-items: flex-end; }
 .lkc-faces { display: flex; height: 48px; padding: 2px 6px; border-radius: 24px; background: var(--solid); box-shadow: var(--edge), var(--float); }
 #lkroot .lkc-faces button { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; font-size: 25px; line-height: 1; }
 #lkroot .lkc-faces button[aria-pressed="true"] { background: var(--acc-soft); }
-.lkc-lift { position: relative; overflow: hidden; border-radius: 18px; pointer-events: none; }
-.lkc-lift.cut { -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
-#lkroot .lkc-skin, #lkroot .lkc-skin .lk-msg, #lkroot .lkc-skin .lk-col { display: block; width: auto; max-width: none; margin: 0; padding: 0; background: none; }
+.lkc-lift { position: relative; pointer-events: none; }
+.lkc-lift.cut { overflow: hidden; border-radius: 18px; -webkit-mask-image: linear-gradient(#000 calc(100% - 44px), transparent); mask-image: linear-gradient(#000 calc(100% - 44px), transparent); }
+/* 浮起來的那一則：外面幾層只帶樣式與變數，沒有自己的盒子，也不畫自己的裝飾 */
+#lkroot .lkc-skin :is(.cr-room, .cr-list, .gk-own, .lk-msgs, .lk-msg, .lk-col) { display: contents !important; }
+#lkroot .lkc-skin :is(.cr-room, .cr-list, .gk-own, .lk-msgs, .lk-msg, .lk-col)::before, #lkroot .lkc-skin :is(.cr-room, .cr-list, .gk-own, .lk-msgs, .lk-msg, .lk-col)::after { content: none !important; }
+#lkroot .lkc-skin { background: none !important; }
+#lkroot .lkc-skin [data-menu] { box-sizing: border-box; max-width: none !important; margin: 0 !important; }
 .lkc-card { width: var(--w); padding: 6px; border-radius: 22px; background: var(--solid); box-shadow: var(--edge), var(--float); }
 .lkc-acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #lkroot .lkc-acts button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 66px; border-radius: 16px; font-size: 12.5px; line-height: 1.3; text-align: center; color: var(--ink); }
@@ -44,15 +48,17 @@
 #lkroot .lk-quote { max-width: 100%; min-height: 0; border: 0; border-radius: 10px; padding: 6px 10px; font-size: 12.5px; line-height: 1.45; text-align: left; color: var(--ink2); background: var(--surface2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .lk-col > .lk-quote { position: relative; } #lkroot .lk-quote { overflow: clip; overflow-clip-margin: 8px; } .lk-quote::after { content: ""; position: absolute; inset: -7px 0; height: 44px; }
 #lkroot .lkc-redo { margin-left: 4px; min-height: 44px; margin-block: -12px; padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--sel); }
+#lkroot .lk-sys { text-wrap: balance; }
 .lk-sys:has(> .lkc-redo) { display: flex; align-items: center; justify-content: center; }
-#lkroot .lk-bub.lkc-voice { padding: 4px 6px; min-width: 210px; } .lkc-voice > div { background: none !important; color: inherit !important; padding: 0 8px 0 0 !important; --i: 19px; } .lkc-voice > div span { color: inherit !important; }
-.lkc-voice .so-ib { color: inherit; width: 40px; height: 40px; } .lkc-voice p { margin: 2px 8px 6px; padding-top: 7px; font-size: 14px; line-height: 1.6; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
+#lkroot .lk-bub.lkc-voice { padding: 2px 6px; min-width: 210px; } .lkc-voice > div { background: none !important; color: inherit !important; padding: 0 8px 0 0 !important; --i: 19px; } .lkc-voice > div span { color: inherit !important; }
+.lkc-voice .so-ib { color: inherit; width: 44px; height: 44px; } .lkc-voice p { margin: 2px 8px 6px; padding-top: 7px; font-size: 14px; line-height: 1.6; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
 
 /* ── 頂列下面、輸入框上面的一條 ── */
-#lkroot .lkc-note { display: flex; align-items: center; gap: 12px; margin: 0 12px 8px; padding: 0 8px 0 16px; min-height: 54px; border-radius: 18px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
-.lkc-note > .so-i { color: var(--acc); } .lkc-note > .so-i:last-child { color: var(--ink3); margin-right: 8px; }
-.lkc-note > button:not(.so-ib) { flex: 1; min-width: 0; min-height: 54px; text-align: left; }
-.lkc-note small, .lkc-note b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lkc-note small { font-size: 11.5px; line-height: 1.4; color: var(--ink2); } .lkc-note b { font-size: 14.5px; font-weight: 500; line-height: 1.45; }
+#lkroot #lk-chead > .cr-top + * { margin-top: 8px; }   /* 頂列下面第一條：每一款主題都留一點空，不貼著、不被壓到 */
+#lkroot .lkc-note { display: flex; align-items: center; flex: none; margin: 0 12px 8px; min-height: 44px; padding-right: 2px; border-radius: 14px; font-size: 13px; line-height: 1.5; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.lkc-note > button:not(.so-ib) { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding-left: 14px; text-align: left; }
+.lkc-note b { flex: none; font-weight: 600; color: var(--acc); } .lkc-note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lkc-note > .so-i { flex: none; margin-right: 12px; color: var(--ink3); } .lkc-note > .so-ib { color: var(--ink2); }
 #lkroot .lk-strip { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 6px 16px 2px; text-align: left; background: var(--solid); box-shadow: inset 0 1px 0 var(--line); }
 .lk-strip > span { flex: 1; min-width: 0; padding-left: 11px; border-left: 2.5px solid var(--acc-fill); } .lk-strip b { display: block; font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--sel); } .lk-strip small { display: block; font-size: 13px; line-height: 1.45; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #lkroot .lk-strip svg { width: 18px; height: 18px; color: var(--ink3); }
@@ -87,13 +93,13 @@ html[data-chat-style="pixel"] .gkr.cr-room .stkbtn.lkc-quick { --pi: url("data:i
 .lkc-bundle .day { margin: 8px 0 20px; font: 400 13px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink2); } .lkc-bundle .bl + .day { margin-top: 28px; }
 .lkc-bundle .bl { padding: 14px 0; border-top: 1px solid var(--line); } .lkc-bundle .bl.same { border-top: 0; padding-top: 0; } .lkc-bundle .day + .bl { border-top: 0; padding-top: 0; }
 .lkc-bundle header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; font-size: 13px; } .lkc-bundle header b { font-weight: 600; color: var(--sel); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lkc-bundle time { margin-left: auto; font-size: 11.5px; color: var(--ink3); } .lkc-bundle .same header { float: right; margin: 5px 0 0 12px; }
-.lkc-bundle .bl > p { font-size: 15.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; } .lkc-bundle p .so-i { display: inline; vertical-align: -2px; margin-right: 6px; color: var(--ink3); }
+.lkc-bundle .bl > .bt { font-size: 15.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; } .lkc-bundle .bt > .so-i { display: inline; vertical-align: -2px; margin-right: 6px; color: var(--ink3); }
 .lkc-bimg { display: block; width: min(220px, 70%); margin-top: 6px; } .lkc-bimg > * { width: 100%; height: 100%; } .lkc-bstk { display: block; width: 96px; height: 96px; } .lkc-bstk > * { width: 100%; height: 100%; background: none; } .lkc-bemo { display: block; font-size: 44px; line-height: 1.3; }
 .lkc-file { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin-top: 6px; padding: 8px 14px; border-radius: 16px; background: var(--surface2); } .lkc-file span { min-width: 0; } .lkc-file b { display: block; font-size: 14.5px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lkc-file small { font-size: 12px; color: var(--ink2); }
 
 /* ── 訊息串 ── */
-.lkc-th .so-body { padding-bottom: 12px; } #lkroot .lkc-thin { position: static; overflow: visible; padding: 4px 16px 12px; }
-.lkc-rule { display: flex; align-items: center; gap: 12px; margin: 18px 0 8px; font-size: 12.5px; color: var(--ink2); } .lkc-rule::after { content: ""; flex: 1; height: 1px; background: var(--line2); }
+.lkc-th .so-body { padding-bottom: 12px; } #lkroot .lkc-thin { position: static; overflow: visible; height: auto; margin: 0; padding: 12px 14px; -webkit-mask: none; mask: none; }
+#lkroot .lkc-th > .so-bar { background: var(--solid); box-shadow: inset 0 -1px 0 var(--line); }   /* 跟下面的輸入列一樣有底：主題的背景是照片時，標題才看得清楚 */
 .lkc-gone { padding: 14px 16px; border-radius: 16px; font-size: 14px; color: var(--ink2); background: var(--surface2); }
 #lkroot .lkc-comp { grid-template-columns: minmax(0, 1fr) 44px; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); padding-left: 16px; } .lkc-comp .so-i { stroke-width: 2.1; }
 .lkc-older { display: block; margin: 0 auto; min-height: 44px; font-size: 13px; color: var(--sel); }
@@ -110,3 +116,8 @@ html[data-chat-style="pixel"] .gkr.cr-room .stkbtn.lkc-quick { --pi: url("data:i
 .lkc-tokens { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; --i: 14px; }
 @media (prefers-reduced-motion: reduce) { .lkc-dim, .lkc-held, .lkc-faces, .lkc-card { animation-duration: .01s; } }
 html.wk-lite :is(.lkc-dim, .lkc-held, .lkc-faces, .lkc-card) { animation-duration: .01s; }
+
+/* ── 跟著聊天主題的圓角與框線（--gk-* 在 os/group-look.css） ── */
+#lkroot.gk .gkr .lkc-note { border-radius: var(--gk-r); background: var(--c-sheet); box-shadow: var(--gk-ln); } #lkroot.gk .gkr .gc-live { border-radius: var(--gk-r); }
+#lkroot.gk .lkc-card { border-radius: var(--gk-cr); box-shadow: var(--gk-cln), var(--float); }
+#lkroot.gk .gkr .mcal-hint { margin-top: 4px; padding: 3px 9px; border-radius: 12px; color: var(--c-ink-2); background: var(--c-sheet); }

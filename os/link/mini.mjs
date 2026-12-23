@@ -32,9 +32,10 @@ export default function (X) {
   };
   X.on('close', (C) => { for (const p of Object.values(C?.lives || {})) p.then((a) => a.store.close(), () => {}); });
   /** X.mini('calendar', 項目編號)；不給名字就開抽屜 */
+  let going = false;   // 第一次打開要先載程式，這時候連點兩下不能疊兩層
   X.mini = async (app, item, then) => {
-    const C = X.S.chat; if (!C?.info) return;
-    try { const make = await get(C); if (!make || X.S.chat !== C) return; X.setPanel(''); X.over.open((stage) => { const m = make(stage); if (app) m.open(app, item).then((a) => a && then?.(a)); else m.drawer(); }, { onClose: () => { host?.destroy(); host = null; for (const a of Object.values(C.live || {})) a.store.sync().catch(() => {}); } }); } catch (e) { X.fail(e); }
+    const C = X.S.chat; if (!C?.info || going) return; going = true;
+    try { const make = await get(C); if (!make || X.S.chat !== C) return; X.setPanel(''); X.over.open((stage) => { const m = make(stage); if (app) m.open(app, item).then((a) => a && then?.(a)); else m.drawer(); }, { onClose: () => { host?.destroy(); host = null; for (const a of Object.values(C.live || {})) a.store.sync().catch(() => {}); } }); } catch (e) { X.fail(e); } finally { going = false; }
   };
   X.act('mini', () => X.mini());
   for (const k of ['calendar', 'music', 'draw', 'todo', 'poll']) X.act('mini-' + k, () => X.mini(k));
@@ -42,7 +43,7 @@ export default function (X) {
   const plain = (m) => {
     const { app, kind, item } = m.meta, a = APPS[app];
     return h('button.lk-minicard', { 'data-a': 'mini-open', 'data-menu': '1', 'data-app': app, 'data-item': item || '' },
-      h('span.so-tile', { class: a?.tone || 't7' }, icon(a?.icon || 'package')), h('span', h('small', a ? (item ? a.name + ' · ' + kindName(app, kind) : a.name) : '新的小程式'), h('b', m.body || a?.name || '打開看看')));
+      h('span.so-tile', { class: a?.tone || 't7' }, icon(a?.icon || 'package')), h('span', h('small', a ? (item && kindName(app, kind) !== a.name ? a.name + ' · ' + kindName(app, kind) : a.name) : '新的小程式'), h('b', m.body || a?.name || '打開看看')));
   };
   X.card('mini', (m, C) => {
     const { app: key, item, kind } = m.meta; if (!CARDS[key] || !item) return plain(m);

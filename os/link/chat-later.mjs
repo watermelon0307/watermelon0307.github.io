@@ -3,7 +3,7 @@
 // 常用回覆在 prefs 'templates'：[{ id, t }]；字裡的 {名字} {日期} {時間} 用的時候換成對方的名字、今天、現在。
 // 草稿在 prefs 'draft:<聊天室>'：{ t }；這台裝置自己的那份（link.js 的 sessionStorage）優先。
 import { h, icon, btn, name, row, list, empty, area, field, finder, time, waiting, broken, iconBtn } from '../social/kit.mjs';
-import { rpc, uuid, prefs } from '../social/net.mjs';
+import { rpc, uuid, prefs, gist } from '../social/net.mjs';
 import { pickTime } from './chat-mine.mjs';
 
 const TOKENS = [['{名字}', '對方名字'], ['{日期}', '今天日期'], ['{時間}', '現在時間']];
@@ -67,7 +67,7 @@ export default function (X) {
         if (!rows.length) return empty({ icon: 'clock', title: '沒有定時訊息', text: '打好字，長按送出鈕就能排定。' });
         return h('div.lkc-sched', rows.map((x) => h('article', { key: x.id, class: x.state === 'fail' && 'bad' },
           h('header', h('b', time.clock(x.due)), h('span', time.day(x.due)), h('button.so-ib', { 'aria-label': '更多', onclick: (e) => stage.menu(e.currentTarget, [{ icon: 'pencil', label: x.state === 'fail' ? '重新排定' : '修改', run: () => edit(x) }, { icon: 'send', label: '現在送出', run: () => now(x) }, { icon: 'trash', label: '取消', bad: true, run: () => drop(x) }]) }, icon('more'))),
-          h('p', { 'data-no-hans': '' }, x.body), x.meta?.silent && h('small', '靜音傳送'), x.state === 'fail' && h('small.why', '沒有送出：' + x.why))));
+          h('p', { 'data-no-hans': '' }, gist(x.body)), x.meta?.silent && h('small', '靜音傳送'), x.state === 'fail' && h('small.why', '沒有送出：' + x.why))));
       });
       load();
     });

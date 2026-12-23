@@ -12,9 +12,9 @@
 .gf-box.go .tie { transform: translateY(10px) scale(1.35); opacity: 0; } .gf-box.go .flap { transform: scaleY(-.72); } .gf-box.go .gf-wrap { animation: gf-gone .3s ease-in .46s forwards; } @keyframes gf-gone { to { opacity: 0; transform: translateY(16px) scale(.94); } }
 .gf-stage { display: grid; justify-items: center; gap: 4px; padding: 4px 0 6px; text-align: center; } .gf-stage > .gf-art { width: 176px; height: 176px; }
 .gf-stage h3 { margin: 6px 0 0; font: 600 21px/1.4 var(--wk-serif); } .gf-stage > small { font-size: 12.5px; color: var(--ink3); } .gf-to { margin: 4px 0 8px; font-size: 14.5px; color: var(--ink2); }
-.gf-note { max-width: 100%; margin: 4px 0 6px; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; } .gf-stage.fresh > :is(h3, .gf-note, small, .gf-say) { animation: gf-up .5s ease-out .9s both; } @keyframes gf-up { from { opacity: 0; transform: translateY(8px); } }
+.gf-note { max-width: 100%; margin: 4px 0 6px; font-size: 16px; line-height: 1.7; overflow-wrap: anywhere; } .gf-stage.fresh > :is(h3, .gf-note, small, .gf-thank) { animation: gf-up .5s ease-out .9s both; } @keyframes gf-up { from { opacity: 0; transform: translateY(8px); } }
 .gf-back { width: 100%; margin: 14px 0 0; padding: 12px 16px; border-radius: 16px; background: var(--surface2); text-align: left; } .gf-back span { display: block; font-size: 12px; color: var(--ink3); } .gf-back b { font-weight: 400; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
-.gf-say { display: flex; gap: 8px; width: 100%; margin-top: 16px; } .gf-say > input { flex: 1; min-width: 0; } .so .gf-say > .so-btn { flex: none; width: auto; min-width: 76px; }
+.gf-thank { display: flex; gap: 8px; width: 100%; margin-top: 16px; } .gf-thank > input { flex: 1; min-width: 0; } .so .gf-thank > .so-btn { flex: none; width: auto; min-width: 76px; }
 /* 送禮面板 */
 .gf-pick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0 -6px 14px; } .gf-pick button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; height: 92px; border-radius: 18px; font-size: 12.5px; color: var(--ink2); } .gf-pick .gf-art { width: 52px; height: 52px; color: var(--ink); }
 .gf-pick .on { color: var(--ink); background: var(--acc-soft); box-shadow: inset 0 0 0 1px var(--wk-acc); } .gf-pick button:not(.on) .f { opacity: .28; }

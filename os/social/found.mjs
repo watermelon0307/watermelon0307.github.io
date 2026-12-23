@@ -1,7 +1,7 @@
 // 查找、收藏、書籤共用：把伺服器給的「一則訊息的摘要」（warmth_link__lite）畫出來，點了回到原來的地方。
 //   { id, room, at, kind, sender, mine, who, text, thread, of, thumb, name, mime, size, dur, rec, app, item, sid, card, n, place }
 import { h, icon, pic, btn, name, avatar, time } from './kit.mjs';
-import { rpc } from './net.mjs';
+import { rpc, gist } from './net.mjs';
 
 /** 停手一下才做（打字搜尋） */
 export const wait = (fn, ms) => { let t = 0; return () => { clearTimeout(t); t = setTimeout(fn, ms); }; };
@@ -10,7 +10,7 @@ export const isVideo = (r) => /^video\//.test(r.mime || '');
 const isVoice = (r) => r.kind === 'voice' || (r.kind === 'asset' && /^audio\//.test(r.mime || '') && (r.rec || r.name === '語音訊息'));
 const ICON = (r) => (isVideo(r) ? 'film' : isPhoto(r) ? 'image' : isVoice(r) ? 'mic' : /^audio\//.test(r.mime || '') ? 'music' : r.kind === 'asset' ? 'file' : r.kind === 'sticker' ? 'smile-plus' : r.kind === 'card' ? 'layers' : 'message-square');
 /** 一句話說這則是什麼 */
-export const label = (r) => (r.kind === 'image' ? '圖片' : r.kind === 'sticker' ? '表情' : isVoice(r) ? r.text || '語音訊息' : r.kind === 'asset' ? (isVideo(r) ? '影片' : isPhoto(r) ? '圖片' : r.name || '檔案') : r.text || '訊息');
+export const label = (r) => (r.kind === 'image' ? '圖片' : r.kind === 'sticker' ? '表情' : isVoice(r) ? r.text || '語音訊息' : r.kind === 'asset' ? (isVideo(r) ? '影片' : isPhoto(r) ? '圖片' : r.name || '檔案') : gist(r.text) || '訊息');
 export const facts = (r) => [r.dur && time.track(r.dur), r.size && !isPhoto(r) && !isVoice(r) && size(r.size)].filter(Boolean).join('・');
 export const size = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
 /** 把符合的字標出來 */

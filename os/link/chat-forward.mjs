@@ -1,7 +1,7 @@
 // 轉發：一則、多選逐條、合併成一張「聊天記錄」。內容由伺服器用編號去抄（warmth_link_forward），這裡只給編號與要傳給誰。
 // 紅包、轉帳、系統訊息、聯機邀請不能轉。點開聊天記錄是一頁唯讀的（X.openBundle），裡面的聊天記錄可以再打開。
 import { h, icon, name, waiting, broken, time, pic } from '../social/kit.mjs';
-import { rpc, uuid } from '../social/net.mjs';
+import { rpc, uuid, gist } from '../social/net.mjs';
 import { pickRooms } from '../social/share.mjs';
 
 const CAN = ['text', 'voice', 'asset', 'image', 'sticker', 'bot', 'card'];
@@ -63,7 +63,7 @@ export default function (X) {
 
   // ---------- 聊天記錄卡片 ----------
   X.card('card:merge', (m) => { const c = m.meta.card; return bundleCard(c, { 'data-a': m.pending ? 'noop' : 'bundle', 'data-menu': '1' }); });
-  const bundleCard = (c, o) => h('button.lkc-merge', o, h('b', name(c.title)), h('span.ls', (c.lines || []).map((t) => h('span', { 'data-no-hans': '' }, t))), h('small', '聊天記錄', h('i', c.n + ' 則')));
+  const bundleCard = (c, o) => h('button.lkc-merge', o, h('b', name(c.title)), h('span.ls', (c.lines || []).map((t) => h('span', { 'data-no-hans': '' }, gist(t)))), h('small', '聊天記錄', h('i', c.n + ' 則')));
   X.act('bundle', (b) => { const id = Number(b.closest('.lk-msg')?.dataset.id); if (id) X.over.open((stage) => openBundle(stage, { msg: id })); });
   X.openBundle = openBundle;
 
@@ -79,7 +79,7 @@ export default function (X) {
         if (img) return h('button.lkc-bimg', { style: { 'aspect-ratio': (t.w && t.h ? Math.max(.6, Math.min(1.8, t.w / t.h)) : 1.2).toFixed(2) }, 'aria-label': '看圖片', onclick: () => stage.viewer([{ src: () => file(r.i).then((f) => f.url) }]) }, pic(() => file(r.i).then((f) => f.url)));
         if (r.kind === 'sticker') return t.id && !t.img && X.stickerChar(t.id) ? h('span.lkc-bemo', X.stickerChar(t.id)) : h('span.lkc-bstk', pic(() => file(r.i).then((f) => f.url)));
         if (r.kind === 'asset') return h('button.lkc-file', { onclick: stage.run(async () => { const f = await file(r.i); if (/^audio\//.test(f.mime)) { new Audio(f.url).play(); return; } const a = h('a', { href: f.url, download: f.name || '附件' }); document.body.append(a); a.click(); a.remove(); }) }, icon(/^audio\//.test(t.mime) ? 'mic' : /^video\//.test(t.mime) ? 'film' : 'file', 22), h('span', h('b', name(t.name || '附件')), h('small', t.size ? Math.max(1, Math.round(t.size / 1024)) + ' KB' : '')));
-        return h('p', { 'data-no-hans': '' }, r.kind === 'voice' && icon('mic', 15), r.body);
+        return h('div.bt', { 'data-no-hans': '' }, r.kind === 'voice' && icon('mic', 15), (r.kind !== 'voice' && X.each(X.ext.formats, r, S.chat)[0]) || r.body);
       };
       v.draw(() => {
         if (!d) return err ? broken(err, () => { err = null; v.redraw(); load(); }) : waiting();

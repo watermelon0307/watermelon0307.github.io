@@ -24,8 +24,8 @@ html.wk:not(.wk-night) #lkroot { --gold-ink: #7A6234; --veil: rgba(244, 247, 250
 :where(#lkroot) button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; text-align: inherit; }
 :where(#lkroot) :is(input, textarea) { font: inherit; color: inherit; }
 :where(#lkroot) :is(h1, h2, h3, p) { margin: 0; padding: 0; }
-#lkroot :is(button, input, textarea, [tabindex="0"]):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-#lkroot svg:where(:not([data-so], .cr-room svg)) { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#lkroot :is(button, input, textarea, [tabindex="0"]):where(:not(.so *)):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }   /* 疊在上面的那一層（.so）有自己的焦點樣式，不要用這裡的蓋過去 */
+#lkroot svg:where(:not([data-so], .cr-room svg, .so svg)) { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #lkroot [hidden] { display: none !important; }
 #lkroot [aria-disabled="true"] { opacity: .5; pointer-events: none; }
 #lkroot .wk-num { font-variant-numeric: tabular-nums; }
@@ -196,6 +196,8 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-ok { margin-top: 4px; text-align: center; font-size: 13px; color: var(--ok); }
 .lk-who-card { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 20px; background: var(--surface2); }
 .lk-who-card.big { padding: 16px; margin-bottom: 12px; background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+button.lk-who-card { width: 100%; text-align: left; }
+.lk-who-card > svg { flex: none; width: 16px; height: 16px; color: var(--ink3); }
 .lk-who-card b { font-size: 16.5px; }
 .lk-prof { display: flex; align-items: center; gap: 16px; margin-bottom: 6px; }
 .lk-pv { display: inline-grid; }
@@ -231,9 +233,9 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-guest > span:last-child { min-width: 0; display: block; }
 .lk-guest b { display: block; font-size: 13px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lk-guest small { display: block; font-size: 11px; line-height: 1.3; color: var(--ink2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lk-notice { flex: none; display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 8px; padding: 6px 14px; border-radius: 14px; background: var(--surface); box-shadow: var(--edge); font-size: 12.5px; }
+.lk-notice { flex: none; display: flex; align-items: center; gap: 10px; width: calc(100% - 24px); min-height: 44px; margin: 0 12px 8px; padding: 6px 14px; border-radius: 14px; background: var(--surface); box-shadow: var(--edge); font-size: 13px; }
 .lk-notice b { flex: none; font-weight: 600; color: var(--acc); }
-.lk-notice span { min-width: 0; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-notice span { min-width: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lk-chatwrap { position: relative; flex: 1; min-height: 0; }
 .lk-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .lk-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -283,7 +285,8 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 .lk-pk.done .lk-pk-ic, .lk-pk.done .lk-pk-ft { color: var(--ink3); box-shadow: inset 0 0 0 1px var(--line); }
 .lk-pk.done .lk-pk-ft { box-shadow: inset 0 1px 0 var(--line); }
 .lk-st { padding: 0 4px; font-size: 11px; line-height: 1.5; color: var(--ink3); }
-.lk-st.bad { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 2px 4px; color: var(--bad); font-size: 12px; }
+.lk-st.bad { display: flex; align-items: center; justify-content: flex-end; gap: 2px 4px; color: var(--bad); font-size: 12px; }
+.lk-st.bad > span:first-child { min-width: 0; padding: 4px 0; white-space: normal; } .lk-re { flex: none; display: flex; }   /* 原因很長時自己換行，重試、刪除留在同一排 */
 .lk-retry { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--acc); text-align: center; }
 .lk-msg:is(.pending, .failed) :is(.lk-bub, .lk-img, .lk-pk, .lk-stk) { opacity: .6; }
 .lk-pill { position: absolute; z-index: 3; left: 50%; bottom: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px 0 12px; border-radius: 22px; font-size: 13px; font-weight: 600; white-space: nowrap; color: var(--btn-ink); background: var(--btn); box-shadow: var(--float); }
@@ -376,9 +379,26 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 #lkroot .lk-panel {max-height:38%;overflow:auto}
 #lkroot .lk-quote {border-inline-start:3px solid var(--acc);padding:5px 9px;font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
 #lkroot .lk-invite {display:grid;gap:6px;text-align:left;min-width:192px;max-width:246px;border-radius:18px;padding:14px 16px}
-.lk-invite small {letter-spacing:.1em;font:600 10px var(--sans);opacity:.8}
+.lk-invite small {font:500 12px/1.4 var(--sans);opacity:.8}
 .lk-invite b {font:600 18px var(--serif)}
 .lk-invite span {font-size:12px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);padding-top:7px}
+#lkroot .lk-call { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; text-align: left; }
+#lkroot .lk-call svg { grid-row: span 2; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.lk-call b { font: 600 15px/1.4 var(--sans); } .lk-call small { font-size: 12.5px; line-height: 1.4; opacity: .82; } .lk-call.on small { font-weight: 600; opacity: 1; }
+/* 一對一通話（link-call.js）：視訊把對方鋪滿、自己在右上；語音只有頭像。縮小後浮在右上角，聊天照用 */
+.lc-who { display: flex; flex-direction: column; align-items: center; padding: 2px 0 20px; text-align: center; } .lc-who > b { max-width: 100%; margin-top: 14px; font: 700 21px/1.4 var(--serif); overflow-wrap: anywhere; } .lc-who > p { font-size: 14px; line-height: 22px; color: var(--ink2); } .lc-who > p:empty { display: none; }
+#lkroot .lc { z-index: 25; display: flex; flex-direction: column; animation: lkOver .32s var(--sheet-ease) both; }
+.lc-top { position: relative; z-index: 1; pointer-events: none; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: calc(env(safe-area-inset-top, 0px) + 158px) 36px 0; text-align: center; } .lc-top h2 { max-width: 100%; margin-top: 22px; font: 700 26px/1.4 var(--serif); overflow-wrap: anywhere; outline: none; } .lc-top p { margin-top: 6px; font-size: 15px; color: var(--ink2); font-variant-numeric: tabular-nums; } .lc-top small { font-size: 12.5px; color: var(--ink2); }
+.lc-bar { position: relative; z-index: 1; flex: none; display: flex; justify-content: center; gap: 18px; padding: 0 20px calc(env(safe-area-inset-bottom, 0px) + 52px); } .lc-bar > button { display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 70px; --i: 24px; } .lc:not(.video) .lc-bar { gap: 44px; }
+.lc-bar .so-i { box-sizing: content-box; padding: 19px; border-radius: 50%; background: var(--solid); box-shadow: var(--edge), var(--shadow); } .lc-bar b { font: 500 13px/1.3 var(--sans); color: var(--ink2); } .lc-bar .off .so-i { color: var(--btn-ink); background: var(--btn); } .lc-bar .bye .so-i { color: #fff; background: #C94F41; box-shadow: none; }
+.lc-min { position: absolute; z-index: 2; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 8px); width: 44px; height: 44px; display: grid; place-items: center; --i: 26px; } .lc-back { display: none; }
+#lkroot .lc.video { color: #fff; background: #0C1118; } .lc.video > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .lc > .mirror { transform: scaleX(-1); }
+.lc.video::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(8, 12, 18, .6), rgba(8, 12, 18, .08) 34%, rgba(8, 12, 18, .08) 60%, rgba(8, 12, 18, .7)); }
+.lc.video :is(.lc-top p, .lc-top small, .lc-bar b) { color: rgba(255, 255, 255, .88); } .lc.video .lc-bar .so-i { color: #fff; background: rgba(255, 255, 255, .22); box-shadow: none; } .lc.video .lc-bar .off .so-i { color: #10161F; background: #fff; } .lc.video .lc-bar .bye .so-i { background: #C94F41; }
+.lc.video.on .lc-top { padding-top: calc(env(safe-area-inset-top, 0px) + 50px); } .lc.video.on .lc-top > .so-av { display: none; } .lc.video.on .lc-top h2 { margin: 0; padding: 0 20px; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lc.video.on .lc-top p { margin-top: 1px; font-size: 14px; }
+.lc.video.on > .near { z-index: 1; inset: calc(env(safe-area-inset-top, 0px) + 108px) 14px auto auto; width: 104px; height: 148px; border-radius: 16px; background: #1B2330; box-shadow: 0 0 0 1px rgba(255, 255, 255, .3), 0 10px 26px -10px rgba(0, 0, 0, .7); }
+#lkroot .lc.min { inset: calc(env(safe-area-inset-top, 0px) + 86px) 14px auto auto; width: 96px; height: 108px; border-radius: 20px; box-shadow: 0 0 0 1px var(--line2), var(--float); animation: none; } #lkroot .lc.min.video { width: 104px; height: 148px; }
+.lc.min > :is(.lc-top, .lc-bar, .lc-min), .lc.min.on > .near { display: none; } .lc.min > .lc-back { position: absolute; z-index: 1; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px 6px; border-radius: inherit; } .lc.min.video > .lc-back { justify-content: flex-end; } .lc-back b { font: 600 12.5px/1.35 var(--sans); text-align: center; }
 .lk-media {display:grid;gap:15px}
 .lk-media :is(audio,img,video),.lk-stage :is(audio,video) {max-width:100%;max-height:340px;justify-self:center}
 .lk-media a {text-decoration:none}
@@ -404,6 +424,7 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 .lk-reactions {display:flex;gap:5px;flex-wrap:wrap}
 #lkroot .lk-reactions button {font:500 13px var(--sans);background:var(--solid);color:var(--ink2);border:1px solid var(--line);border-radius:16px;padding:4px 9px}
 #lkroot .lk-reactions button[aria-pressed=true] {color:var(--acc);border-color:currentColor}
+#lkroot .lk-reactions:not(.picker) button {position:relative} #lkroot .lk-reactions:not(.picker) button::after {content:'';position:absolute;inset:-5px -2px}
 #lkroot .lk-reactions.picker {justify-content:center}
 #lkroot .lk-reactions.picker button {font-size:21px;min-width:42px;min-height:44px}
 /* Same bottom sheet for group polls and review. Native date controls must

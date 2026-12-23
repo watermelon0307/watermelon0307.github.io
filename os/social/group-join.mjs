@@ -56,8 +56,9 @@ export function openJoins(stage, { room } = {}) {
       if (!d) return error ? broken(error, load) : waiting();
       const wait = d.filter((x) => x.state === 'wait'), old = d.filter((x) => x.state !== 'wait');
       if (!d.length) return empty({ icon: 'user-plus', title: '沒有新的申請' });
+      // 好友才點得開：還沒進群的人沒有把名片開放給管理的人，點了只會看到「對方未開放此方式」
       return [wait.map((x) => h('div.so-card.gj-one', { key: x.id },
-        h('button.gr-who', { onclick: () => go(stage, 'person', { id: x.who.id, from: { by: 'member', room } }) }, avatar(x.who, 48), h('span', h('b', name(nameOf(x.who))), h('small', x.inviter ? [name(x.inviter.nickname), ' 邀請・', time.ago(x.at)] : '從群連結・' + time.ago(x.at))), x.friend && h('span.so-tag', '好友')),
+        h(x.friend ? 'button.gr-who' : 'div.gr-who', x.friend ? { onclick: () => go(stage, 'person', { id: x.who.id, from: { by: 'member', room } }) } : null, avatar(x.who, 48), h('span', h('b', name(nameOf(x.who))), h('small', x.inviter ? [name(x.inviter.nickname), ' 邀請・', time.ago(x.at)] : '從群連結・' + time.ago(x.at))), x.friend && h('span.so-tag', '好友')),
         x.note && h('p.gj-note', { 'data-no-hans': '' }, x.note), (x.answers || []).map((q, i) => h('dl.gj-qa', { key: i }, h('dt', { 'data-no-hans': '' }, q.q), h('dd', { 'data-no-hans': '' }, q.a))),
         h('div.so-btns', btn('拒絕', answer(x, false)), btn('同意', answer(x, true), { kind: 'main' })), h('button.so-tb.gj-ban', { onclick: stage.run(async (e) => { if (await stage.confirm({ title: '拒絕並拉黑', text: ['「', name(nameOf(x.who)), '」之後不能再申請加入這個群。'], ok: '拉黑', danger: true })) await answer(x, false, true)(e); }) }, '拒絕並拉黑'))),
         old.length > 0 && section('已處理', { key: 'old' }, h('div.so-list', old.map((x) => row({ key: x.id, person: x.who, title: name(nameOf(x.who)), sub: x.done ? [name(x.done), '・', time.ago(x.done_at || x.at)] : time.ago(x.at), value: x.state === 'yes' ? '已同意' : '已拒絕' }))))];

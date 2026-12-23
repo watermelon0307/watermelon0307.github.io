@@ -1,5 +1,6 @@
 // 圖片、錄音、檔案：在這台裝置上先縮小再送出；拿過的圖存在 IndexedDB（warmth-social），下次打開不用重新下載。
 import { h, icon, iconBtn, btn, paint, time } from './kit.mjs';
+import { asContent } from './dom.mjs';
 import { rpc, uuid, uid } from './net.mjs';
 
 // ---------- IndexedDB ----------
@@ -15,7 +16,7 @@ function open() {
 async function tx(store, mode, fn) { const db = await open(); return new Promise((ok, no) => { const t = db.transaction(store, mode), q = fn(t.objectStore(store)); t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error); }); }
 /** 小資料庫：vault.get('blob', id)、vault.set('kv', key, value)、vault.del(…)。壞掉或沒空間都當作沒有快取 */
 export const vault = {
-  get: (s, k) => tx(s, 'readonly', (o) => o.get(k)).catch(() => undefined),
+  get: (s, k) => tx(s, 'readonly', (o) => o.get(k)).then(asContent).catch(() => undefined),   // 存過一次，「這是資料」的記號會不見，拿出來要再標
   set: (s, k, v) => tx(s, 'readwrite', (o) => o.put(v, k)).catch(() => undefined),
   del: (s, k) => tx(s, 'readwrite', (o) => o.delete(k)).catch(() => undefined),
   wipe: (s) => tx(s, 'readwrite', (o) => o.clear()).catch(() => undefined),

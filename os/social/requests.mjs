@@ -132,15 +132,20 @@ export function openStrangers(stage) {
     v.on(watch(['list'], load, { first: true }).stop); v.onShow(load);
   });
 }
+/** 名片上再按一次「打招呼」：對方還沒回的那一段接著說（伺服器一個人只留一段，再開一段會被當成重複、丟掉）。沒說過是 false */
+export async function goOn(stage, id) { const q = (await read()).outgoing.find((x) => x.kind === 'talk' && x.status === 'pending' && x.to.id === id); if (q) openTalk(stage, q); return !!q; }
 /** 和還不是好友的人說話。q.from＝對方找我，q.to＝我找對方 */
 function openTalk(stage, q) {
   const mine = !!q.to, side = mine ? 'outgoing' : 'strangers', f = { text: '' };
   return stage.push((v) => {
     const p = () => (mine ? q.to : q.from), down = () => requestAnimationFrame(() => { v.body.scrollTop = v.body.scrollHeight; });
     v.title(name(p().nickname), { sub: '還不是好友' });
+    let turned = null;   // 正在看的時候對方改成好友申請：同一頁換成申請，打到一半的字留著
     const load = async () => {
-      const next = (await read())[side].find((x) => x.id === q.id); if (!v.alive) return;
-      if (!next || next.status === 'accepted') { stage.toast(next ? '你們是好友了' : '這段對話已結束'); v.close(); return; }
+      if (turned) return turned();
+      const r = await read(), next = r[side].find((x) => x.id === q.id), asked = !mine && r.incoming.find((x) => x.id === q.id); if (!v.alive) return;
+      if (asked) { v.say = f; turned = follow(v, (x) => x.incoming.find((y) => y.id === q.id)); draw(v, asked, turned); stage.toast('對方想加你為好友'); seen(); return; }
+      if (!next || next.status === 'accepted') { stage.toast(next || r.outgoing.some((x) => x.to.id === p().id && x.status === 'accepted') ? '你們是好友了' : '這段對話已結束'); v.close(); return; }
       const more = words(next).length !== words(q).length; q = next; redraw(); if (more) down();
     };
     const send = stage.run(async () => { const t = f.text.trim(); if (!t) return; await rpc('request_note', { p_id: q.id, p_body: t }); f.text = ''; await load(); });
@@ -169,7 +174,7 @@ export function openAsk(stage) {
   let q = '', a = '', had = false, exact = false, ready = false, err = '';
   const s = stage.sheet({ title: '驗證問題', body: () => (ready ? [
     field('問題', input({ value: q, max: 40, placeholder: '例：我們在哪認識？', oninput: (t) => { q = t; if (err) { err = ''; s.redraw(); } } }), { key: 'q', error: err }),
-    field('答案（選填）', input({ value: a, max: 60, placeholder: exact ? '已設定，重新輸入可更換' : '輸入答案', oninput: (t) => { a = t; } }), { key: 'a', hint: exact ? '答對才能申請；清空請先移除問題' : '填了答案，答對才能申請' })] : waiting()) });
+    field('答案（選填）', input({ value: a, max: 60, placeholder: exact ? '已設定' : '輸入答案', oninput: (t) => { a = t; } }), { key: 'a', hint: exact ? '留空則沿用原答案' : '填了答案，答對才能申請' })] : waiting()) });
   const save = stage.run(async () => {
     if (!q.trim()) { err = '還沒填問題'; s.redraw(); return; }
     if (exact && !a.trim() && q.trim() !== had) { err = '換了問題，請重新輸入答案'; s.redraw(); return; }

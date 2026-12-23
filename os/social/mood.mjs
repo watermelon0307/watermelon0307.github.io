@@ -28,8 +28,8 @@ export async function pickWho(stage, now, { title = '誰可以看', none = false
   const s = stage.sheet({ title, body: () => [
     list([['all', '全部好友'], ['only', '僅部分好友'], ['not', '部分好友除外'], none && ['none', '僅自己']].filter(Boolean).map(([k, t]) => row({ key: k, title: t, checked: d.k === k, onclick: () => { d.k = k; s.redraw(); } }))),
     ['only', 'not'].includes(d.k) && [
-      C.tags.length > 0 && h('div.so-fld', { key: 'tags' }, h('div.lb', '標籤'), chips(C.tags.map((t) => [t.id, name(t.name)]), d.tags, (x) => { d.tags = x; s.redraw(); }, { multi: true, max: 60, label: '標籤' })),
-      h('div.so-fld', { key: 'ids' }, h('div.lb', '好友'), list(row({ title: '選擇好友', value: d.ids.length ? d.ids.length + ' 位' : '', onclick: async () => { const x = await pickFriends(stage, { title: '選擇好友', value: d.ids, max: 100, allowEmpty: true }); if (x) { d.ids = x; s.redraw(); } } })))]
+      C.tags.length > 0 && h('div.so-fld', { key: 'tags', style: { marginTop: '20px' } }, h('div.lb', '標籤'), chips(C.tags.map((t) => [t.id, name(t.name)]), d.tags, (x) => { d.tags = x; s.redraw(); }, { multi: true, max: 60, label: '標籤' })),
+      h('div.so-fld', { key: 'ids', style: { marginTop: '20px' } }, h('div.lb', '好友'), list(row({ title: '選擇好友', value: d.ids.length ? d.ids.length + ' 位' : '', onclick: async () => { const x = await pickFriends(stage, { title: '選擇好友', value: d.ids, max: 100, allowEmpty: true }); if (x) { d.ids = x; s.redraw(); } } })))]
   ], foot: btn('完成', () => {
     if (['only', 'not'].includes(d.k) && !d.tags.length && !d.ids.length) { stage.toast('至少選擇一位好友'); return; }
     s.close(d);

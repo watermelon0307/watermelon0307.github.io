@@ -502,7 +502,7 @@
         [go('Mood', I.sun, 'mood'), go('Letters', I.mail, 'letters'), go('NeonCity', I.city, 'city'), go('Abyss.html', I.moon, vapor() ? 'vapor' : 'dream')]
       ];
       if (k === 'me') return [
-        [go('Profile', I.card, 'myHome'), go('Social#favorites', I.mark, 'favs'), go('Social#gifts', I.gift, 'giftsIn'), go('Moments', I.moments, 'moments'), go('Profile#outfit', I.shirt, 'outfit')],
+        [go('Profile', I.home, 'myHome'), go('Profile#cards', I.card, 'myCards'), go('Social#favorites', I.mark, 'favs'), go('Social#gifts', I.gift, 'giftsIn'), go('Moments', I.moments, 'moments'), go('Profile#outfit', I.shirt, 'outfit')],
         [go('Pay', I.wallet, 'pay'), go('Wallet', I.bolt, 'wallet', { center: true }), go('Photos', I.photo, 'photos')],
         [act('stickers', I.smile, 'stickers'), act('look', I.brush, 'roomLook'), act('themes', I.all, 'uiPick'), go('Studio', I.studio, 'studio'), go('Frames.html', I.star, 'frames')],
         [go('Me', I.me, 'profile'), go('Social#privacy', I.lock, 'privacy'), go('Social#safety', I.shield, 'safety'), go('Settings', I.gear, 'settings')]

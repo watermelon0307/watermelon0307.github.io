@@ -28,18 +28,28 @@ async function patch(D, v, id, p) {
 }
 
 export function openContacts(stage) {
-  let q = '';
+  let q = '', groups = null;
   return stage.push((v) => {
-    v.title('通訊錄').right(iconBtn('user-plus', '添加朋友', () => go(stage, 'add')));
+    v.title('通訊錄').right(iconBtn('user-plus', '新增好友', () => go(stage, 'add')));
     const D = data(v), open = (key) => () => go(stage, key);
+    const chats = () => { if (!groups) { groups = []; rpc('rooms').then((r) => { groups = r.rooms.filter((x) => x.kind === 'group' && !x.parent); if (v.alive) v.redraw(); }, () => { groups = null; }); } return groups; };   // 開始搜尋才問
     v.draw(() => {
       const a = D.all; if (!a) return D.error ? broken(D.error, D.sync) : waiting();
-      const key = q.trim().toLowerCase(), hit = a.friends.filter((f) => !key || [f.remark, f.nick, f.nickname, f.handle, ...f.tags.map((t) => a.tags.find((x) => x.id === t)?.name)].some((s) => s && s.toLowerCase().includes(key))), stars = hit.filter((f) => f.starred);
-      return [
-        a.friends.length > 8 && finder({ value: q, placeholder: '搜尋好友、標籤', oninput: (t) => { q = t; v.redraw(); } }),
-        !key && list([['requests', 'user-plus', 't0', '新的朋友', a.requests], ['groups', 'users', 't2', '群聊'], ['tags', 'tag', 't1', '好友標籤'], ['stars', 'star', 't5', '星標朋友'], ['buddies', 'gamepad', 't4', '遊戲搭子']].filter((x) => !a.old || x[0] === 'requests' || x[0] === 'groups').map(([k, ic, tone, title, n]) => row({ key: k, icon: ic, tone, title, badge: n || 0, onclick: open(k) }))),
-        !a.friends.length ? empty({ title: '還沒有好友', small: true, action: { label: '加好友', onclick: open('add') } }) : !hit.length && h('p.so-note', { key: 'no', style: { padding: '0 24px' } }, '沒有符合的好友'),
-        stars.length > 0 && section('星標朋友', { key: '★', tight: true }, list(stars.map((f) => line(stage, f)))),
+      const key = q.trim().toLowerCase(), has = (t) => !!t && t.toLowerCase().includes(key), hit = a.friends.filter((f) => !key || [f.remark, f.nick, f.nickname, f.handle, ...f.tags.map((t) => a.tags.find((x) => x.id === t)?.name)].some(has));
+      const find = (a.friends.length > 8 || key) && finder({ value: q, placeholder: '搜尋好友、群聊、標籤', oninput: (t) => { q = t; v.redraw(); } });
+      if (key) {
+        const g = chats().filter((x) => has(x.name)), t = a.tags.filter((x) => has(x.name));
+        return [find, hit.length > 0 && section('好友', { key: 'f' }, list(hit.map((f) => line(stage, f)))),
+          g.length > 0 && section('群聊', { key: 'g' }, list(g.map((x) => row({ key: x.id, person: { id: x.id, nickname: x.name, avatar: x.avatar }, group: true, title: name(x.name), chevron: false, onclick: () => chat(x.id) })))),
+          t.length > 0 && section('標籤', { key: 't' }, list(t.map((x) => row({ key: x.id, icon: 'tag', tone: 't1', title: name(x.name), value: String(x.n || 0), onclick: () => import('./tags.mjs').then((m) => m.openTag(stage, x.id)) })))),
+          !hit.length && !g.length && !t.length && h('p.so-note', { key: 'no', style: { padding: '0 24px' } }, '沒有符合的結果')];
+      }
+      const stars = hit.filter((f) => f.starred), n = (x) => (x ? String(x) : '');
+      return [find,
+        list([['requests', 'user-plus', 't0', '新的朋友', '', a.requests], a.strangers > 0 && ['strangers', 'inbox', 't7', '陌生訊息', '', a.strangers], ['groups', 'users', 't2', '群聊', n(a.groups)], ['tags', 'tag', 't1', '好友標籤', n(a.tags.length)], ['stars', 'star', 't5', '星標朋友', n(stars.length)], ['ai', 'bot', 't3', '我的 AI 角色'], ['buddies', 'gamepad', 't4', '遊戲搭子']]
+          .filter((x) => x && (!a.old || ['requests', 'groups', 'ai'].includes(x[0]))).map(([k, ic, tone, title, value, badge]) => row({ key: k, icon: ic, tone, title, value: value || '', badge: badge || 0, onclick: k === 'ai' ? () => window.WOS.go('Library.html#my') : open(k) }))),
+        !a.friends.length ? empty({ title: '還沒有好友', small: true, action: { label: '新增好友', onclick: open('add') } }) : section('真人好友 ' + a.friends.length, { key: 'all' }),
+        stars.length > 0 && section('★ 星標朋友', { key: '★', tight: true }, list(stars.map((f) => line(stage, f)))),
         sections(hit.filter((f) => !f.starred), nameOf).map(([l, fs]) => section(l, { key: l, tight: true }, list(fs.map((f) => line(stage, f)))))
       ];
     });
@@ -56,7 +66,7 @@ export function openStars(stage) {
     v.draw(() => {
       const a = D.all; if (!a) return D.error ? broken(D.error, D.sync) : waiting();
       const on = a.friends.filter((f) => f.starred); v.right(on.length > 0 && iconBtn('pencil', '編輯', edit));
-      return on.length ? list(on.map((f) => line(stage, f))) : empty({ icon: 'star', title: '還沒有星標朋友', action: a.friends.length ? { label: '選擇好友', onclick: edit } : { label: '加好友', onclick: () => go(stage, 'add') } });
+      return on.length ? list(on.map((f) => line(stage, f))) : empty({ icon: 'star', title: '還沒有星標朋友', action: a.friends.length ? { label: '選擇好友', onclick: edit } : { label: '新增好友', onclick: () => go(stage, 'add') } });
     });
   });
 }
@@ -77,7 +87,7 @@ export function openBuddies(stage) {
       const T = D.x.ties || {}, mine = new Set(inTag().map((f) => f.id)), at = (f) => Date.parse(T[f.id]?.played || 0) || 0, lately = (f) => at(f) > Date.now() - 30 * 864e5;
       const now = a.friends.filter((f) => f.mood?.key === 'game'), rest = a.friends.filter((f) => f.mood?.key !== 'game' && (mine.has(f.id) || lately(f))).sort((x, y) => at(y) - at(x));
       v.right(now.length + rest.length > 0 && iconBtn('user-plus', '加到遊戲搭子', add));
-      if (!now.length && !rest.length) return empty({ icon: 'gamepad', title: '還沒有遊戲搭子', action: a.friends.length ? { label: '選擇好友', onclick: add } : { label: '加好友', onclick: () => go(stage, 'add') } });
+      if (!now.length && !rest.length) return empty({ icon: 'gamepad', title: '還沒有遊戲搭子', action: a.friends.length ? { label: '選擇好友', onclick: add } : { label: '新增好友', onclick: () => go(stage, 'add') } });
       const talk = (f) => stage.run(async () => chat(f.room || (await rpc('direct', { p_friend: f.id })).room));
       return [now.length > 0 && section('正在玩', { key: 'now' }, list(now.map((f) => line(stage, f, { onclick: talk(f) })))),
         rest.length > 0 && section(now.length ? '其他搭子' : null, { key: 'rest' }, list(rest.map((f) => line(stage, f, { sub: moodText(f.mood) || (at(f) ? time.ago(at(f)) + '一起玩過' : ''), onclick: talk(f) }))))];

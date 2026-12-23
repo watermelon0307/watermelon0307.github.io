@@ -17,6 +17,8 @@ export const openChans = lazy('./group-chan.mjs', 'openChans'), openNotices = la
   openRules = lazy('./group-bot.mjs', 'openRules'), openBot = lazy('./group-bot.mjs', 'openBot'), openLog = lazy('./group-bot.mjs', 'openLog');
 
 const TOOLS = [['news', '公告', 'megaphone'], ['poll', '投票', 'vote'], ['calendar', '活動日曆', 'calendar'], ['files', '檔案庫', 'folder'], ['notes', '知識庫', 'library'], ['music', '音樂台', 'headphones'], ['draw', '畫板', 'brush'], ['faq', '問答', 'circle-help'], ['live', '直播', 'radio'], ['works', '工坊', 'wand'], ['backup', '備份', 'archive'], ['', '更多', 'grid']];
+// 這個聊天室裡只有自己看得到的（跟私聊的「聊天資訊」同一組）：[動作, 名字, 右邊的數字]
+const KEPT = [['bookmarks', '書籤目錄', (n) => n?.books.size || ''], ['threads', '訊息串', (n) => (n?.threads.length ? n.threads.length + ' 個未讀' : '')], ['later-list', '定時訊息', (n) => (n?.later.fail ? '沒有送出' : n?.later.n || '')], ['favorites', '我的收藏', () => '']];
 const FACES = 9;
 
 /** 讀群資料、有變就重讀，每一頁共用。draw(G) 畫內容；開不起來就給原因 */
@@ -61,7 +63,9 @@ export function openGroup(stage, { room, inChat } = {}) {
           switchRow({ key: 'mute', title: '免打擾', on: G.me.muted, onchange: (on) => set({ muted: on }) }),
           switchRow({ key: 'pin', title: '置頂', on: G.me.pinned, onchange: (on) => set({ pinned: on }) })),
         list(
-          row({ key: 'find', title: '查找聊天記錄', onclick: () => (X ? (X.over.close(), X.call('search')) : go(stage, 'search', { room: G.id })) }),
+          row({ key: 'find', title: '查找聊天記錄', onclick: () => (X ? X.call('search') : go(stage, 'search', { room: G.id })) }),
+          X?.S.chat && KEPT.map(([k, title, n]) => row({ key: k, title, value: n(X.S.chat.mine), onclick: () => X.call(k) }))),   // 接著往裡面走，返回還是這一頁
+        (X || run) && list(
           X && row({ key: 'look', title: '聊天設定', sub: '背景・氣泡・AI 授權', onclick: () => { X.over.close(); X.go({ v: 'info', slim: true }); } }),
           run && row({ key: 'run', title: '群管理', value: ENTER[G.enter], onclick: () => openManage(stage, { room: G.id }) })),
         list(row({ key: 'out', title: '退出群聊', bad: true, onclick: stage.run(() => leave(stage, G, v)) }))
@@ -79,7 +83,7 @@ async function leave(stage, G, v) {
   const alone = G.members.length === 1, next = G.me.owner && !alone;
   if (!(await stage.confirm({ title: '退出群聊', text: alone ? '你是最後一位成員。退出後，這個群的訊息、頻道與小程式內容都會刪除，無法復原。請先備份。' : '退出後會離開所有頻道，看不到之前的訊息；要再加入，需要重新邀請或申請。' + (next ? '群主會交給管理員，沒有管理員則交給最早加入的成員。' : ''), ok: '退出', danger: true }))) return;
   await rpc('leave', { p_room: G.id }); forget(G.id);
-  const X = window.WarmthLinkExt; if (X?.S?.chat) { X.over.close(true); X.leaveToHome(); X.toast('已退出'); } else { stage.toast('已退出'); v.close(); }
+  const X = window.WarmthLinkExt; if (X?.S?.chat) { X.over.close(true); X.leaveToHome('已退出'); } else { stage.toast('已退出'); v.close(); }
 }
 
 // ---------- 全部成員 ----------

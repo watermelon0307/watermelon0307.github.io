@@ -1,7 +1,7 @@
 // 好友標籤與好友分組。
-//   openTags(stage)                          全部標籤；openTag(stage, 編號) 一個標籤裡的人
+//   openTags(stage)                          全部標籤，最上面一列進好友分組；openTag(stage, 編號) 一個標籤裡的人
 //   openFolders(stage)                       分組：最多四層，展開收合；長按拖到別的分組，或選取之後「移到」
-//   pickFolder(stage, folders, 現在的)        挑一個分組：回傳編號、null（未分組）、undefined（取消）
+//   pickFolder(stage, folders, 現在的)        挑一個分組：回傳編號、null（未分組）、undefined（取消）；make：下面多一顆「新分組」，建好就選它
 // 標籤一個人可以有很多個；分組像資料夾，一個人只在一個地方。兩種都只有自己看得到。
 // 資料在通訊錄 rpc('contacts')，這裡改完就更新同一份快取。
 import { h, svg, icon, btn, iconBtn, textBtn, avatar, avatars, row, list, section, input, field, empty, waiting, broken, name, nameOf } from './kit.mjs';
@@ -47,8 +47,9 @@ export function openTags(stage) {
     v.title('好友標籤').right(iconBtn('plus', '新標籤', make));
     v.draw(() => {
       const a = D.all; if (!a) return D.error ? broken(D.error, D.sync) : waiting();
-      if (!a.tags.length) return empty({ icon: 'tag', title: '還沒有標籤', action: { label: '新標籤', onclick: make } });
-      return list(a.tags.map((t) => { const who = a.friends.filter((f) => f.tags.includes(t.id)); return row({ key: t.id, lead: sticker(t), title: name(t.name), end: h('span.ft-end', who.length > 0 && avatars(who, 26, who.length > 3 ? 3 : 4), h('span.so-row-v', String(who.length))), chevron: true, label: t.name + '，' + who.length + ' 位', onclick: () => openTag(stage, t.id) }); }));
+      const door = list(row({ key: 'folders', icon: 'folder', tone: 't2', title: '好友分組', value: a.folders.length ? a.folders.length + ' 個' : '', onclick: () => go(stage, 'folders') }));
+      if (!a.tags.length) return [door, empty({ icon: 'tag', title: '還沒有標籤', action: { label: '新標籤', onclick: make } })];
+      return [door, section('標籤', { key: 'tags' }, list(a.tags.map((t) => { const who = a.friends.filter((f) => f.tags.includes(t.id)); return row({ key: t.id, lead: sticker(t), title: name(t.name), end: h('span.ft-end', who.length > 0 && avatars(who, 26, who.length > 3 ? 3 : 4), h('span.so-row-v', String(who.length))), chevron: true, label: t.name + '，' + who.length + ' 位', onclick: () => openTag(stage, t.id) }); })))];
     });
   });
 }
@@ -78,8 +79,12 @@ const flat = (fs, up = null, deep = 0) => fs.filter((f) => (f.parent || null) ==
 const under = (fs, id) => [id, ...fs.filter((f) => f.parent === id).flatMap((f) => under(fs, f.id))];
 const height = (fs, id) => 1 + Math.max(0, ...fs.filter((f) => f.parent === id).map((f) => height(fs, f.id)));
 
-export async function pickFolder(stage, folders, value, { title = '移到', skip = [], tall = 0, top = '未分組' } = {}) {
-  const s = stage.sheet({ title, body: () => h('div.so-list.ft-tree', { role: 'radiogroup' }, h('div.ft-f', h('button.ft-open', { role: 'radio', 'aria-checked': !value, onclick: () => s.close({ id: null }) }, h('b', top), !value && icon('check'))),
+export async function pickFolder(stage, folders, value, { title = '移到', skip = [], tall = 0, top = '未分組', make = false } = {}) {
+  const add = stage.run(async () => {
+    const t = await stage.ask({ title: '新分組', label: '名稱', placeholder: '大學、公司', max: 16, allowEmpty: false, raw: true, ok: '新增' }); if (!t) return;
+    const { id } = await rpc('folder_save', { p_name: t }); folders.push({ id, parent: null, name: t }); s.close({ id });
+  });
+  const s = stage.sheet({ title, foot: make && btn('新分組', add, { icon: 'folder-plus' }), body: () => h('div.so-list.ft-tree', { role: 'radiogroup' }, h('div.ft-f', h('button.ft-open', { role: 'radio', 'aria-checked': !value, onclick: () => s.close({ id: null }) }, h('b', top), !value && icon('check'))),
     flat(folders).filter((f) => !skip.includes(f.id) && f.deep + tall < 4).map((f) => h('div.ft-f', { key: f.id, style: { '--deep': f.deep } }, h('button.ft-open', { role: 'radio', 'aria-checked': value === f.id, onclick: () => s.close({ id: f.id }) }, icon('folder'), h('b', name(f.name)), value === f.id && icon('check'))))) });
   const r = await s.done; return r && 'id' in r ? r.id : undefined;
 }

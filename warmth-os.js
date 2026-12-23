@@ -4451,6 +4451,8 @@
     /** 打開一個工作區（寬螢幕照布局排好，手機只開主視窗、其他放背景）：Promise<{ ok, text }> */
     openWorkspace: (name) => openWorkspace(name).catch(() => ({ ok: false, text: "工作區沒有打開，請再試一次" })),
     openApp,
+    /** 在現在看得到的那一頁說一句：自己這一頁要收掉了，話留在這裡會看不到 */
+    toast: (msg) => toast(String(msg || "").slice(0, 200)),
     show,
     hide,
     classic,

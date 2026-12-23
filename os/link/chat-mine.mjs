@@ -4,7 +4,7 @@
 //   C.mine = { favs:Set, books:Map(訊息→主題), reminds:[…], later:{ n, fail, next }, threads:[…] }；伺服器還沒更新時是 null
 //   X.reloadMine(C)
 import { h, icon, time, btn, input, row, list, field } from '../social/kit.mjs';
-import { rpc, uuid } from '../social/net.mjs';
+import { rpc, uuid, gist } from '../social/net.mjs';
 
 const old = (X, e) => { if (e?.code === 'MISSING') X.toast('伺服器還在更新，晚一點再試'); else X.fail(e); };
 const HOUR = 36e5, at = (d, hh) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(hh, 0, 0, 0); return x.getTime(); };
@@ -82,10 +82,11 @@ export default function (X) {
   // 到時間的提醒、有新回覆的訊息串：頂列下面，只有自己看得到
   X.head((C) => {
     const M = C.mine; if (!M) return null; const out = [];
-    for (const r of M.reminds.filter((r) => r.state === 'due').slice(0, 2)) out.push(h('div.lkc-note', { key: r.id }, icon('bell-ring', 18),
-      h('button', { onclick: () => { done(C, r); if (r.thread) X.openThread?.({ id: r.thread }); else X.locate(r.mid).catch(X.fail); } }, h('small', '提醒' + (r.who ? '・' + r.who : '')), h('b', r.text || '原訊息已收回')),
+    // 一次只放一則提醒，做完再換下一則；不然頂端疊起來會蓋掉半個聊天室
+    const due = M.reminds.filter((r) => r.state === 'due'), r = due[0], T = M.threads;
+    if (r) out.push(h('div.lkc-note', { key: r.id }, h('button', { onclick: () => { done(C, r); if (r.thread) X.openThread?.({ id: r.thread }); else X.locate(r.mid).catch(X.fail); } }, h('b', due.length > 1 ? due.length + ' 則提醒' : '提醒'), h('span', gist(r.text) || '原訊息已收回')),
       h('button.so-ib', { 'aria-label': '完成提醒', onclick: () => done(C, r) }, icon('check', 20))));
-    if (M.threads.length) { const n = M.threads.reduce((a, t) => a + t.unread, 0), one = M.threads.length === 1; out.push(h('div.lkc-note', { key: 'th' }, icon('messages', 18), h('button', { onclick: () => (one ? X.openThread?.({ id: M.threads[0].id }) : X.openThreads?.()) }, h('small', one ? '訊息串' : M.threads.length + ' 個訊息串'), h('b', n + ' 則新回覆')), icon('chevron-right', 16))); }
+    if (T.length) out.push(h('div.lkc-note', { key: 'th' }, h('button', { onclick: () => (T.length === 1 ? X.openThread?.({ id: T[0].id }) : X.openThreads?.()) }, h('b', T.length === 1 ? '訊息串' : T.length + ' 個訊息串'), h('span', T.reduce((a, t) => a + t.unread, 0) + ' 則新回覆')), icon('chevron-right', 16)));
     return out;
   });
   const done = async (C, r) => { C.mine.reminds = C.mine.reminds.filter((x) => x !== r); X.paintHead(); try { await rpc('remind', { p_msg: r.mid }); } catch (e) { X.fail(e); } };

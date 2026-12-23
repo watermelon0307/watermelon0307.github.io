@@ -58171,7 +58171,27 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       try { return c.json(GvA(A,E)); }
       catch (d) { if (d instanceof ok) throw d; return c.json({error:d.message},400); }
     });
-  }), i.post("/api/settings/image/test", async (c) => c.json(await JvA(A,c.req.raw.signal))), /* 相簿（os/Album.html）「請 TA 拍一張」：用使用者自己設定的生圖服務，規則和聊天裡 TA 傳照片一樣（sNA：只拍景物、不拍人臉，擋掉性內容與真人；每日上限照舊），存進 ai_photos（沒有對應訊息） */
+  }), i.post("/api/settings/image/test", async (c) => c.json(await JvA(A,c.req.raw.signal))), /* 個人表情包「AI 生成」（os/profile/sticker-ai.mjs）：用使用者自己設定的生圖服務畫一張貼圖。只送使用者寫的那句話，圖直接回給畫面、這裡不存檔；每日上限、擋成人內容與真人跟拍照同一套 */
+  i.post("/api/settings/image/sticker", async (c) => {
+    const E = await c.req.json().catch(() => null) ?? {}, cfg = uY(A), cap = A.data.tuning.media.imageDailyCap, cut = (x, n) => [...String(x ?? "").replace(/\s+/g, " ").trim()].slice(0, n).join("");
+    const t = cut(E.desc, 80), look = cut(E.look, 20), no = (error, why) => c.json({ error, why }, 400);
+    if (!cfg) return no("還沒設定生圖服務", "not-configured");
+    if (!t) return no("先寫要畫什麼", "empty");
+    if (eNA(t) || tNA.test(t)) return no("不能生成成人內容或真人的樣子", "blocked");
+    if (BY(A) >= cap) return no("今天的生圖次數用完了", "cap");
+    try {
+      xvA(A);
+      const b = await ZiA(A, cfg, `一張聊天貼圖：${t}。${look ? look + "風格，" : ""}單一主體放在正中間、輪廓清楚、純白背景、沒有文字與浮水印。chat sticker, single subject, plain white background, no text, no watermark.`, c.req.raw.signal), k = oiA(b);
+      if (!k) throw new Error("生圖服務回的不是圖片");
+      if (b.length > 8 * 1024 * 1024) throw new Error("生成的圖片太大");
+      let raw = "";
+      for (let p = 0; p < b.length; p += 32768) raw += String.fromCharCode.apply(null, b.subarray(p, p + 32768));
+      return c.json({ data: `data:image/${k === "jpg" ? "jpeg" : k};base64,${btoa(raw)}`, left: Math.max(0, cap - BY(A)) });
+    } catch (d) {
+      if (d instanceof ok) throw d;
+      return c.json({ error: String(d && d.message || "生成失敗").slice(0, 200) }, 502);
+    }
+  }), /* 相簿（os/Album.html）「請 TA 拍一張」：用使用者自己設定的生圖服務，規則和聊天裡 TA 傳照片一樣（sNA：只拍景物、不拍人臉，擋掉性內容與真人；每日上限照舊），存進 ai_photos（沒有對應訊息） */
   i.post("/api/characters/:id/photos/take", async (c) => {
     const ch = zA(A.db, c.req.param("id"));
     if (!ch) return c.json({ error: "找不到這位角色" }, 404);

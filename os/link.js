@@ -74,7 +74,10 @@
   }
   var tT = 0;
   function toast(m) { toastEl.textContent = String(m || ''); toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 3200); }
-  function fail(e) { toast((e && e.message) || '沒有成功，等一下再試'); }
+  function why(e) {   // 斷線時第一次打開某個畫面，瀏覽器丟的是英文（各家說法不同），換成看得懂的話
+    const m = e?.message || ''; return /^(Failed to fetch|Load failed|NetworkError|Importing a module script failed|error loading dynamically imported)/i.test(m) ? '現在連不上，請檢查網路' : m || '沒有成功，等一下再試';
+  }
+  function fail(e) { toast(why(e)); }
   function ls(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 存不進去就算了 */ } return null; }
   function api(path, opt) { if (W && W.live && W.api) return W.api(path, opt || {}); return Promise.reject(new Error('請從 WARMTH 手機裡打開')); }
   function chars(s) { return Array.from(String(s == null ? '' : s)); }
@@ -357,7 +360,7 @@
   function lastLine(r) {
     var l = r.last; if (!l) return r.kind === 'group' ? '群聊建好了，說聲嗨吧' : '你們已經是好友了';
     if (l.kind === 'system') return L.tidy(l.text);
-    return (l.mine ? '我：' : (l.by ? l.by + '：' : '')) + (l.text || '');
+    return (l.mine ? '我：' : (l.by ? l.by + '：' : '')) + L.gist(l.text);
   }
   function msgsPane() {
     if (!S.rooms) return el('p.lk-loading', { role: 'status', text: '讀取中…' });
@@ -488,17 +491,23 @@
       el('div.lk-list', null, [kv('分組與權限', f.label || '未分組', 'preferences', {'data-id':f.id}),kv('檢舉', null, 'report', {'data-id':f.id}),kv('備註', f.remark || '沒有', 'sheet-fn', { 'data-f': 'remark' }), kv('封鎖', null, 'sheet-fn', { 'data-f': 'block' }, { danger: true, plain: true }), kv('刪除好友', null, 'sheet-fn', { 'data-f': 'del' }, { danger: true, plain: true })])
     ]);
   }
+  const lost = () => (S.chat?.mine ? '你也不能再打開一起用的小程式（相冊、日記、寵物…），需要的先存下來。' : '');   // 伺服器會把我從那個聊天室拿掉
   function removeFriend(id, name) {
-    confirmSheet('刪除好友', '刪除「' + name + '」之後，你們的聊天會從你的列表消失，也不能再互傳訊息。要再聊得重新加好友。', '刪除', true, function () {
-      return L.unfriend(id).then(function () { toast('已刪除'); leaveToHome(); return loadFriends(); });
+    confirmSheet('刪除好友', '刪除「' + name + '」之後，你們的聊天會從你的列表消失，也不能再互傳訊息。' + lost() + '要再聊得重新加好友。', '刪除', true, function () {
+      return L.unfriend(id).then(function () { leaveToHome('已刪除'); return loadFriends(); });
     });
   }
   function blockUser(id, name) {
-    confirmSheet('封鎖', '封鎖「' + name + '」之後，對方不能再加你、不能傳訊息給你；群裡 TA 說的話你也看不到。你們會解除好友關係。', '封鎖', true, function () {
-      return L.block(id).then(function () { toast('已封鎖'); leaveToHome(); return loadFriends(); });
+    confirmSheet('封鎖', '封鎖「' + name + '」之後，對方不能再加你、不能傳訊息給你；群裡 TA 說的話你也看不到。你們會解除好友關係。' + lost(), '封鎖', true, function () {
+      return L.block(id).then(function () { leaveToHome('已封鎖'); return loadFriends(); });
     });
   }
-  function leaveToHome() { stopChat(); if (directRoute && W?.back) { W.back(); return; } S.nav = [{ v: 'home' }]; render(); if (S.listW) S.listW.now(); }
+  /** 離開這個聊天室。從聊天列表直接點進來的，這一頁馬上就收掉了：要說的話（已封鎖、被移出、沒打開）由外殼在下一頁說 */
+  function leaveToHome(say) {
+    const on = !!S.chat; stopChat(); closeViewer(); closeSheet(); S.nav = [{ v: 'home' }];   // 先收乾淨：外殼的返回會先問這一頁還有沒有疊著的東西，有的話只退一步
+    if (directRoute && W?.back) { if (on) W.back(); if (say) setTimeout(() => { TOPW?.WarmthOS.toast?.(say); }, 480); return; }   // on：自己按了退出、伺服器也剛好說你不在了，只退一次
+    render(); if (S.listW) S.listW.now(); if (say) toast(say);
+  }
   function blocksSheet() {
     var box = el('div.lk-list', null, el('p.lk-loading', { role: 'status', text: '讀取中…' }));
     openSheet('封鎖名單', [box, el('p.lk-fine', { text: '解除封鎖之後不會自動變回好友，要重新用好友碼加。' })]);
@@ -560,6 +569,7 @@
   function stopChat() {
     stopLookup();
     var C = S.chat; if (!C) return;
+    calls.leave(); C.low?.disconnect();
     if (C.watcher) C.watcher.stop();
     keepNow(C); clearTimeout(C.retry);
     clearTimeout(C.planTimer); clearTimeout(C.resetTyping); clearInterval(C.statusTimer); stopSpeak();
@@ -616,7 +626,7 @@
         TOPW?.WarmthGuests?.retract?.(C.id,upto,true);
         C.msgs=C.msgs.filter(m=>m.id>upto); C.nodes={}; C.more=false;
         closeViewer();closeSheet();paintReply(C);paintList();scope(C).catch(()=>{});
-      }, onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; paintList(); }, onGone: function (e) { C.gone = true; lastly(x=>x.drop(id)); if (S.chat !== C) return; toast((e && e.message) || '你已經不在這個聊天裡'); leaveToHome(); } });
+      }, onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; paintList(); }, onGone: function (e) { C.gone = true; lastly(x=>x.drop(id)); if (S.chat !== C) return; leaveToHome(gone(C)); } });
       C.opened = true; emit('open', C); keepSoon(C);
       if (S.gate?.lost) boot(true);
     }, async function (e) {
@@ -624,7 +634,7 @@
       if (!lost && /^LINK_(FORBIDDEN|GONE|NOT_FOUND)$/.test(e?.code || '')) lastly(x=>x.drop(id));
       if (lost) await C.kept;
       if (S.chat !== C || (S.gate?.kept && ['AUTH', 'LINK_AUTH', 'LINK_HELD', 'LINK_SECOND'].includes(e?.code))) return;   // 還沒確認登入：boot 會問驗證碼或請人登入
-      if (!lost || !C.old) { fail(e); leaveToHome(); return; }
+      if (!lost || !C.old) { leaveToHome(why(e)); return; }
       reach(C, true); C.wait = Math.min(30000, (C.wait || 1500) * 2); C.retry = setTimeout(()=>loadRoom(C), C.wait);
     });
   }
@@ -669,16 +679,24 @@
   }
   function refreshInfo() {
     var C = S.chat; if (!C) return Promise.resolve();
-    return L.room(C.id).then(function (info) { if (S.chat !== C) return; setInfo(info); if (C.watcher) { /* rev 由輪詢自己記 */ } var v = top().v; if (v === 'chat') { paintHead(); paintList(); } else if (v === 'info') render(); }, function (e) { if (e && e.code === 'LINK_FORBIDDEN' && S.chat === C) { toast(e.message); leaveToHome(); } });
+    return L.room(C.id).then(function (info) { if (S.chat !== C) return; setInfo(info); if (C.watcher) { /* rev 由輪詢自己記 */ } var v = top().v; if (v === 'chat') { paintHead(); paintList(); } else if (v === 'info') render(); }, function (e) { if (e && e.code === 'LINK_FORBIDDEN' && S.chat === C) leaveToHome(gone(C)); });
   }
+  /** 封鎖了群裡的一個人：他說過的話從畫面和這台留著的那一份拿掉（伺服器本來就不會再給） */
+  function dropFrom(id) {
+    const C = S.chat; if (!C?.opened || !C.msgs.some(m=>m.sender===id && m.kind!=='system')) return;
+    C.msgs = C.msgs.filter(m=>m.sender!==id || m.kind==='system'); C.nodes = {}; paintList(); keepSoon(C);
+  }
+  const gone = (C) => (C.info?.kind === 'group' ? '你已不在「' + chatTitle() + '」' : '這段聊天已經移除');   // 要在 stopChat 之前問
   function chatTitle() { var C = S.chat, i = C.info; if (!i) return '聊天'; return i.kind === 'direct' ? ((i.peer && (i.peer.remark || i.peer.nickname)) || '好友') : (i.name || '群聊'); }
-  function memName(id) { var C = S.chat, m = C && C.mem && C.mem[id]; if (!m) return '已離開的成員'; return C.displayNames?.get(id) || (m.me ? (m.nick || m.nickname) : (m.remark || m.nick || m.nickname)); }
+  /** 說話的人。私聊解除好友之後，對方不在成員名單裡，改用聊天室給的 peer */
+  function memOf(id) { const C = S.chat, p = C?.info?.kind === 'direct' && C.info.peer; return C?.mem?.[id] || (p && p.id === id ? p : null); }
+  function memName(id) { var C = S.chat, m = memOf(id); if (!m) return '已離開的成員'; return C.displayNames?.get(id) || (m.me ? (m.nick || m.nickname) : (m.remark || m.nick || m.nickname)); }
   function isMine(m) { return m.sender === S.me.id && m.kind !== 'bot'; }
 
   function vChat() {
     var C = S.chat; if (!C) { S.nav = [{ v: 'home' }]; return render(); }
     var head = el('div', { id: 'lk-chead' }), list = el('div.lk-msgs', { id: 'lk-msgs', role: 'log', 'aria-label': '聊天訊息', tabindex: '0' }), pill = el('button.lk-pill', { 'data-a': 'tobottom', hidden: true }), bg = el('div.lk-bg', { 'aria-hidden': 'true' });
-    var inp = el('textarea.lk-in', { id: 'lk-in', rows: 1, maxlength: 2000, placeholder: '說點什麼…', 'aria-label': '訊息', enterkeyhint: 'send' });
+    var inp = el('textarea.lk-in', { id: 'lk-in', rows: 1, maxlength: 2000, placeholder: '輸入訊息', 'aria-label': '訊息', enterkeyhint: 'send' });
     inp.value = C.draft || '';
     var parts = [
       el('button.lk-cb', { 'data-a': 'panel', 'data-p': 'plus', 'aria-label': '更多功能', 'aria-expanded': 'false' }, svg('plus')), inp,
@@ -711,9 +729,9 @@
     var C = S.chat; if (!C || !C.dom || !C.dom.head.isConnected) return;
     paintDirect(C);
     var i = C.info, h = clear(C.dom.head);
-    const kind = i?.guests?.length ? '真人與 AI · 混合群聊' : i?.kind === 'group' ? '真人群聊 · '+i.members.length+' 人' : i?.peer?.friend===false?'真人 · 非好友':'真人好友';
+    const kind = i?.guests?.length ? i.members.length + ' 位真人 · ' + i.guests.length + ' 位 AI' : i?.kind === 'group' ? '真人群聊 · '+i.members.length+' 人' : i?.peer?.friend===false?'真人 · 非好友':'真人好友';
     add(h, (LK ? chatTop : topbar)(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind, C.off ? (navigator.onLine === false ? '沒有網路' : '連不上伺服器') : C.presence, guestTyping(C)].filter(Boolean).join(' · ')));
-    if (C.scope?.pin) add(h,el('button.lk-notice',{'data-a':'jump','data-id':C.scope.pin,text:'置頂訊息 · 點此查看'}));
+    if (C.scope?.pin) add(h, pinned(C, C.scope.pin));
     if (i && i.guests && i.guests.length) {
       add(h, el('button.lk-notice',{'data-a':'scope',text:C.scope?.enabled?'AI 已授權 · 最近 20 則新文字 · 管理':'AI 暫停 · 查看存取範圍與授權'}));
       add(h, el('div.lk-guests', { role: 'group', 'aria-label': '被帶進來的角色' }, i.guests.map(function (g) {
@@ -722,6 +740,12 @@
     }
     if (i && i.kind === 'group' && i.notice) add(h, el('button.lk-notice', { 'data-a': 'notice' }, [el('b', { text: '群公告' }), el('span', { text: i.notice })]));
     if (i) each(ext.heads, C, i).forEach(function (n) { add(h, n); });
+  }
+  /** 置頂的那一則寫出內容。不在畫面上的跟伺服器拿一次 */
+  function pinned(C, id) {
+    const m = C.msgs.find((x) => x.id === id) || (C.pinned?.id === id && C.pinned);
+    if (!m && C.pinAsk !== id) { C.pinAsk = id; manage(id, 'get').then((x) => { C.pinned = x; if (S.chat === C) paintHead(); }, () => {}); }
+    return el('button.lk-notice', { 'data-a': 'jump', 'data-id': id }, [el('b', { text: '置頂' }), el('span', { text: m ? (m.kind === 'bot' ? m.meta?.name || '角色' : isMine(m) ? '我' : memName(m.sender)) + '：' + summary(m) : '查看置頂訊息' })]);
   }
   function paintBg() {
     var C = S.chat; if (!C || !C.dom) return; var u = L.okImg(bgStore()[C.id]), b = clear(C.dom.bg);
@@ -761,34 +785,46 @@
     C.msgs.concat(C.pend).forEach(function (m) {
       if (m.recalled) return;
       var t = +new Date(m.at) || Date.now(), dk = dayKey(t);
-      if (dk !== lastDay || t - lastAt > 6e5) { frag.appendChild(sepNode(t, dk !== lastDay)); shown.push(null); }
+      if (dk !== lastDay || t - lastAt > 6e5) shown.push(sepNode(t, dk !== lastDay));
       lastDay = dk; lastAt = t; n++;
-      const node = msgNode(m, m.id && m.id === readId ? (m.id<=C.seen?'已讀':m.id<=C.delivered?'已送達':'已傳送') : '', pairs.get(m.id));
-      if (!LK) return frag.appendChild(node);
-      const mine = m.pending || isMine(m), bot = m.kind === 'bot';
-      // 自己的氣泡：自己的裝置上的設定；角色（AI）用「給所有聊天」的那一份
-      frag.appendChild(m.kind === 'system' || main.classList.contains('custom-bubbles') && !bot ? node : LK.wrap(node, 'all'));
-      shown.push(m.kind === 'system' ? null : { node, mine, key: [mine, bot, m.sender, m.meta?.key].join() });
+      shown.push([m, msgNode(m, m.id && m.id === readId ? (m.id<=C.seen?'已讀':m.id<=C.delivered?'已送達':'已傳送') : '', pairs.get(m.id))]);
     });
-    // 同一個人連著說的算一組：名字只在第一則、頭像只在最後一則（跟私聊一樣）
-    shown.forEach(function (x, i) { if (x) LK.dress(x.node, { mine: x.mine, first: shown[i - 1]?.key !== x.key, last: shown[i + 1]?.key !== x.key }); });
+    frag.append(...dressed(shown));
     if (C.behind && C.off) frag.appendChild(el('p.lk-loading', { role: 'status', text: '還有新訊息，連上後顯示' }));   // 列表上看得到、這台還沒收到的
     if (!C.loading && !n) frag.appendChild(el('div.lk-empty.small', null, [el('h2', { text: '還沒有訊息' }), el('p', { text: '說聲嗨吧。' })]));
     clear(box); box.appendChild(frag);
-    if (stick) { box.scrollTop = box.scrollHeight; C.atBottom = true; } else box.scrollTop = C.keepFromTop ? box.scrollHeight - prevH + prevTop : prevTop;
+    if (stick) { box.scrollTop = box.scrollHeight; C.atBottom = true; C.away = false; } else box.scrollTop = C.keepFromTop ? box.scrollHeight - prevH + prevTop : prevTop;
     C.keepFromTop = false;
-    paintPill();
+    paintPill(); keepLow(C);
+  }
+  /** 停在最新一則的時候，字型、主題、圖片晚一點到，或上面冒出公告、下面打開面板，都還是停在最新一則 */
+  const low = () => { const C = S.chat, b = C?.dom?.list; if (b && C.atBottom && !C.gap) b.scrollTop = b.scrollHeight; };
+  document.addEventListener('load', (e) => { if (e.target.matches?.('link,style,img')) requestAnimationFrame(low); }, true); document.fonts?.addEventListener?.('loadingdone', low);
+  function keepLow(C) {
+    if (!window.ResizeObserver) return;
+    C.low ||= new ResizeObserver(low);
+    C.low.disconnect(); C.low.observe(C.dom.list); for (const n of C.dom.list.children) C.low.observe(n.matches('.gk-own') ? n.querySelector('.lk-msg') || n : n);
+  }
+  /** 一串訊息套上聊天主題，回傳要放上去的節點。rows 裡是 [訊息, 節點]，或隔開用的一個節點（時間）。聊天室與訊息串共用 */
+  function dressed(rows) {
+    const at = (x) => (Array.isArray(x) ? x[1] : x); if (!LK) return rows.map(at);
+    const own = main.classList.contains('custom-bubbles');
+    const seat = rows.map((x) => { if (!Array.isArray(x) || x[0].kind === 'system') return null; const m = x[0], mine = m.pending || isMine(m); return { mine, key: [mine, m.kind === 'bot', m.sender, m.meta?.key].join() }; });
+    // 同一個人連著說的算一組：名字只在第一則、頭像只在最後一則（跟私聊一樣）。自己的氣泡：自己的裝置上的設定；角色（AI）用「給所有聊天」的那一份
+    return rows.map((x, i) => { const s = seat[i]; if (!s) return at(x); LK.dress(x[1], { mine: s.mine, first: seat[i - 1]?.key !== s.key, last: seat[i + 1]?.key !== s.key }); return own && x[0].kind !== 'bot' ? x[1] : LK.wrap(x[1], 'all'); });
   }
   function paintPill() {
-    var C = S.chat; if (!C || !C.dom) return; var p = C.dom.pill;
-    if (C.gap) { clear(p); add(p, [svg('down'), C.fresh > 0 ? C.fresh + ' 則新訊息' : '回到最新']); p.hidden = false; }
-    else if (C.fresh > 0 && !C.atBottom) { clear(p); add(p, [svg('down'), C.fresh + ' 則新訊息']); p.hidden = false; } else p.hidden = true;
+    var C = S.chat; if (!C || !C.dom) return; var p = C.dom.pill, say = C.fresh > 0 && (C.gap || !C.atBottom) ? C.fresh + ' 則新訊息' : C.gap || C.away ? '回到最新' : '';   // away：往上翻超過兩個畫面
+    p.hidden = !say; if (say) { clear(p); add(p, [svg('down'), say]); }
   }
   function onScroll() {
-    var C = S.chat; if (!C || !C.dom) return; var b = C.dom.list;
-    C.atBottom = !C.gap && b.scrollHeight - b.scrollTop - b.clientHeight < 72;
+    var C = S.chat; if (!C || !C.dom) return; var b = C.dom.list, up = b.scrollTop < (C.top || 0), far = () => b.scrollHeight - b.scrollTop - b.clientHeight; C.top = b.scrollTop;
+    // 內容晚一步才長高（主題、圖片）也會走到這裡：真的往上捲才算離開最新一則
+    if (C.atBottom && !up && far() >= 72) low();
+    C.atBottom = !C.gap && far() < 72;
     if (C.atBottom) { if (C.fresh) { C.fresh = 0; paintPill(); } markRead(); }
-    if (C.gap && b.scrollHeight - b.scrollTop - b.clientHeight < 300) loadNewer();
+    const away = far() > b.clientHeight * 2; if (away !== !!C.away) { C.away = away; paintPill(); }
+    if (C.gap && far() < 300) loadNewer();
     if (b.scrollTop < 90 && C.more && !C.older && !C.loading) loadOlder();
     if (C.watcher) C.watcher.poke();
   }
@@ -984,12 +1020,12 @@
       return b;
     })));
     var st = null;
-    if (m.pending && m.state === 'failed') st = el('div.lk-st.bad', null, [el('span', { text: m.err || '沒送出去' }), el('button.lk-retry', { 'data-a': 'retry-msg', 'data-cid': m.cid, text: '重試' }), el('button.lk-retry', { 'data-a': 'drop-msg', 'data-cid': m.cid, text: m.kind === 'redpacket' || m.kind === 'transfer' ? '取消並退回' : '刪除' })]);
+    if (m.pending && m.state === 'failed') st = el('div.lk-st.bad', null, [el('span', { text: m.err || '沒送出去' }), el('span.lk-re', null, [el('button.lk-retry', { 'data-a': 'retry-msg', 'data-cid': m.cid, text: '重試' }), el('button.lk-retry', { 'data-a': 'drop-msg', 'data-cid': m.cid, text: m.kind === 'redpacket' || m.kind === 'transfer' ? '取消並退回' : '刪除' })])]);
     else if (m.pending) st = p_state(m);
     else if (read || m.edited) st = el('div.lk-st', null, [m.edited ? el('span', { text: '已編輯' }) : null, read ? el('span', { text: read }) : null]);
     var avn = null;
     if (!mine) {
-      avn = bot ? av(name, g && g.avatar, 36) : av(name, C.mem[m.sender] && C.mem[m.sender].avatar, 36);
+      avn = bot ? av(name, g && g.avatar, 36) : av(name, memOf(m.sender)?.avatar, 36);
       if (!bot && group) { var ab = el('button.lk-avb', { 'data-a': 'member', 'data-id': m.sender, 'aria-label': name + ' 的資料' }, avn); avn = ab; }
     }
     if (LK) {
@@ -1192,7 +1228,7 @@
   function sendImage(file) {
     var C = S.chat; if (!C) return;
     toast('處理圖片中…');
-    return L.compress(file).then(async function (r) { const thumb = await ext.thumb?.(r.img); if (S.chat === C) queue('image', '', { img: r.img, w: r.w, h: r.h, ...(thumb ? { thumb } : {}) }); });
+    return L.compress(file).then(async function (r) { const thumb = await ext.thumb?.(r.img); toastEl.classList.remove('on'); if (S.chat === C) queue('image', '', { img: r.img, w: r.w, h: r.h, ...(thumb ? { thumb } : {}) }); });
   }
 
   // ---------- 輸入列下面的面板：更多功能、表情 ----------
@@ -1627,12 +1663,12 @@
       });
     };
     openSheet('帶角色進來', [
-      el('p.lk-p', { text: '邀請 AI 角色。全員同意後，模型才會讀取最近 20 則新文字、成員暱稱和群世界書。' }), box,
+      el('p.lk-p', { text: '全員同意後，模型才會讀取最近 20 則新文字、成員暱稱和群世界書。' }), box,
       el('div.lk-list', null, [
-        el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關著的時候，有人（或其他角色）叫 TA 的名字才回' })]), swb]),
-        el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '我不在時也能聊' }), el('small', { text: '你沒開 WARMTH 時，別人叫 TA，由餘溫官方模型代 TA 說話' })]), swa])
+        el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '每句都回' }), el('small', { text: '關閉時，叫到名字才回' })]), swb]),
+        el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: '我不在時也能聊' }), el('small', { text: '由餘溫官方模型代為回覆' })]), swa])
       ]),
-      el('p.lk-fine', { text: 'WARMTH 在前景執行時，由你設定的模型接收角色人設與群內授權內容，不讀私人聊天記憶。預設最快回覆。點上方角色卡可設定群內人設、關係和回覆速度。群聊一律全年齡。' }),
+      el('p.lk-fine', { text: '角色人設只送給你設定的模型，不會讀取私人聊天記憶。群聊一律全年齡。' }),
       fineA,
       el('div.lk-acts.one', null, okb)
     ], { cls: 'tall' });
@@ -2246,6 +2282,7 @@
   /** 這個聊天室裡的一則訊息；訊息串裡的那些放在 C.also */
   function findMsg(C, id) { return C.msgs.find(m=>m.id===id) || C.also?.get(id); }
   // 每個動作：{ id, icon, label, run }。長相與順序由 os/link/chat-menu.mjs 決定（ext.present）；它沒載到就用共用的快捷選單。
+  let menuFor=null;
   function messageActions(node) {
     const C=S.chat, row=node.closest('.lk-msg');
     if (!C || !row || C.picking) return [];
@@ -2270,6 +2307,9 @@
         },fail)});
     }
     if (ext.present) items.present=n=>ext.present(n,items,{C,m,valid});
+    else if (ext.loading && menuFor) items.present=n=>ext.loading.then(()=>{   // 剛進聊天室就長按：等選單載好再開，不先跳出另一種樣子；載好會重畫一次訊息，所以重新找到同一則
+      const at=n.isConnected ? n : S.chat===C && root.querySelector('.lk-msg[data-'+(id ? 'id="'+id : 'cid="'+cid)+'"] [data-menu]'); if (at) menuFor(at,messageActions);
+    });
     return items;
   }
   function openViewer(src) {
@@ -2284,7 +2324,7 @@
   function vInfo() {
     var C = S.chat, i = C && C.info; if (!i) { back(); return; }
     var body = el('div.lk-body'), hasBg = !!L.okImg(bgStore()[C.id]);
-    add(main, [topbar(i.kind === 'group' ? '群聊資訊' : '聊天資訊'), body]);
+    add(main, [topbar(top().slim ? '聊天設定' : i.kind === 'group' ? '群聊資訊' : '聊天資訊'), body]);
     // 三個地方共用的兩段：找東西、這個聊天室的樣子與資料
     var finds = function () { var n = C.mine; return el('div.lk-list', null, [kv('查找聊天記錄', null, 'search')].concat(ACT.bookmarks ? [kv('書籤目錄', n?.books.size || '', 'bookmarks'), kv('訊息串', n?.threads.length ? n.threads.length + ' 個未讀' : '', 'threads'), kv('定時訊息', n?.later.fail ? '沒有送出' : n?.later.n || '', 'later-list')] : [], [kv(ACT.bookmarks ? '我的收藏' : '本聊天室收藏', null, 'saved')])); };
     var looks = function () { return el('div.lk-list', null, [...(ext.skin?.rows(C)?.map(function (x) { return kv(x[0], x[1], x[2]); }) || [kv('氣泡工坊', null, 'bubble'), kv('聊天背景', hasBg ? '已設定' : '', 'bg-set'), hasBg ? kv('恢復預設背景', null, 'bg-clear', null, { plain: true }) : null]), kv('AI 授權與世界書', null, 'scope'), kv('匯出文字紀錄', null, 'export')]); };
@@ -2292,20 +2332,20 @@
     var more = each(ext.infos, i, C), at = function (where) { return more.filter(function (x) { return (x.at || 'main') === where; }).map(function (x) { return x.node || x; }); };
     add(body, at('head'));
     if (i.kind === 'direct') {
-      var p = i.peer || {}, nm = p.remark || p.nickname || '好友';
+      var p = i.peer || {}, nm = p.remark || p.nickname || '好友', pal = p.friend !== false;   // pal：還是好友；解除之後只留用得到的
       add(body, [
-        el('div.lk-who-card.big', null, [av(nm, p.avatar, 60), el('span.lk-tx', null, [el('b', { text: nm }), el('small', { text: p.remark ? '暱稱：' + p.nickname : '真人好友' })])]),
+        el('button.lk-who-card.big', { 'data-a': 'preferences', 'data-id': p.id }, [av(nm, p.avatar, 60), el('span.lk-tx', null, [el('b', { text: nm }), el('small', { text: p.remark ? '暱稱：' + p.nickname : pal ? '真人好友' : '真人 · 非好友' })]), svg('chev')]),
         finds(), quiet(),
-        el('div.lk-list', null, [kv('備註', p.remark || '沒有', 'remark'), p.friend ? kv('好友分組與權限', null, 'preferences', { 'data-id': p.id }) : null, kv('發起群聊', null, 'group-with')]), at('main'),
+        pal ? el('div.lk-list', null, [kv('備註', p.remark || '沒有', 'remark'), p.friend ? kv('好友分組與權限', null, 'preferences', { 'data-id': p.id }) : null, kv('發起群聊', null, 'group-with')]) : null, at('main'),
         looks(), at('tail'),
-        el('div.lk-list', null, [kv('檢舉', null, 'report', { 'data-id': p.id }), kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true }), kv('封鎖', null, 'block-peer', null, { danger: true, plain: true }), kv('刪除好友', null, 'del-peer', null, { danger: true, plain: true })]),
+        el('div.lk-list', null, [kv('檢舉', null, 'report', { 'data-id': p.id }), kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true }), kv('封鎖', null, 'block-peer', null, { danger: true, plain: true }), pal ? kv('刪除好友', null, 'del-peer', null, { danger: true, plain: true }) : null]),
         el('p.lk-fine.center', { text: '清空只清你這邊看到的記錄，對方那邊不變。' })
       ]);
       return;
     }
     var own = i.me.owner, t = top(), ms = i.members || [], ownerM = ms.filter(function (m) { return m.owner; })[0];
-    if (t.slim) {   // 從新的群資料頁（os/social/group.mjs）的「聊天設定」進來：成員、群名、公告都在那一頁，這裡只留聊天本身的設定
-      add(body, [finds(), at('main'), looks(), el('div.lk-list', null, [kv('揪團約時間', C.planCounts?.pending ? C.planCounts.pending + ' 場待回覆' : C.planCounts?.total ? C.planCounts.total + ' 場' : '', 'group-plans')]), at('tail'),
+    if (t.slim) {   // 從新的群資料頁（os/social/group.mjs）的「聊天設定」進來：成員、群名、公告、查找與書籤都在那一頁，這裡只留聊天本身的設定
+      add(body, [at('main'), looks(), el('div.lk-list', null, [kv('揪團約時間', C.planCounts?.pending ? C.planCounts.pending + ' 場待回覆' : C.planCounts?.total ? C.planCounts.total + ' 場' : '', 'group-plans')]), at('tail'),
         el('div.lk-list', null, [kv('清空聊天記錄', null, 'clear', null, { danger: true, plain: true })])]);
       return;
     }
@@ -2669,7 +2709,7 @@
   }
   const manage=(id,action,p_body)=>L.rpc('manage',{p_id:id,p_action:action,p_body});
   function summary(m) {
-    return String(m.body || m.meta?.name || ({image:'圖片',sticker:'表情包',asset:'附件',activity:'一起玩'})[m.kind] || '訊息').slice(0,70);
+    return String(L.gist(m.body) || m.meta?.name || ({image:'圖片',sticker:'表情包',asset:'附件',activity:'一起玩'})[m.kind] || '訊息').slice(0,70);
   }
   async function reference(id) {
     const C=S.chat;
@@ -2779,9 +2819,9 @@
     openSheet('好友二維碼',list);
   }
   // ---------- 點擊 ----------
-  const calls=window.WarmthFriendCall({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,onIncoming});
+  const calls=window.WarmthFriendCall({L,S,root,title:chatTitle,fail,toast,setPanel,onIncoming,touch});
   const media=window.WarmthLinkMedia({L,S,el,add,action,openSheet,closeSheet,fail,toast,queue,status,setPanel});
-  const together=window.WarmthTogether({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media});
+  const together=window.WarmthTogether({L,S,el,add,svg,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media,calls,touch});
   var ACT = {
     'create-activity':b=>together.create(b.dataset.type).catch(fail),
     'play-hub': b=>pairApp(b,false),
@@ -2816,8 +2856,8 @@
       setPanel('');
       W.go('Air.html',b);
     },
-    'call-voice':()=>calls.create(false),
-    'call-video':()=>calls.create(true),
+    'call-voice':()=>calls.create(false).catch(fail),
+    'call-video':()=>calls.create(true).catch(fail),
     call:b=>calls.view(b.dataset.id).catch(fail),
     qr:qrCard,
     activity:b=>together.open(b.dataset.id),
@@ -2922,7 +2962,7 @@
     'g-owner': function () {
       var C = S.chat; pickSheet('轉讓群主', (C.info.members || []).filter(function (m) { return !m.me; }), { ok: '轉讓', single: true, note: '轉讓之後，你就不能再改群名、群公告和移出成員。' }, function (ids) { return L.setOwner(C.id, ids[0]).then(function () { closeSheet(); toast('群主轉讓了'); return refreshInfo(); }); });
     },
-    leave: function () { confirmSheet('退出群聊', '退出之後，這個群會從你的列表消失；要再進來得請群裡的人邀請你。', '退出', true, function () { return L.leave(S.chat.id).then(function () { toast('已退出'); leaveToHome(); }); }); }
+    leave: function () { confirmSheet('退出群聊', '退出之後，這個群會從你的列表消失；要再進來得請群裡的人邀請你。', '退出', true, function () { return L.leave(S.chat.id).then(function () { leaveToHome('已退出'); }); }); }
   };
   root.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b || !root.contains(b)) return;
@@ -2934,6 +2974,7 @@
 
   // 長按（或右鍵、鍵盤 Enter）自己或別人的訊息：複製、撤回
   import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
+    menuFor=openMenuFor;
     registerMenu('.lk-msg [data-menu]',messageActions);
     root.addEventListener('keydown',e=>{
       if ((e.key==='Enter' || e.key===' ') && e.target.matches('div[data-menu]')) {
@@ -2948,6 +2989,7 @@
 
   // 外殼的返回（手勢、返回鍵）先問這裡：有面板先收面板，再一層一層退
   function closeTop() {
+    if (calls.back()) return true;
     if (each(ext.backs).length) return true;
     if (ext.over && ext.over.back()) return true;
     if (closeViewer() || shOpen?.roleReview?.back() || shOpen?.book?.back() || shOpen?.practice?.back() || shOpen?.correction?.back() || shOpen?.plans?.back()) return true;
@@ -2958,7 +3000,7 @@
   /** 按返回會不會只退聊天室裡的一步（和 closeTop 同一個順序；只問，不動） */
   function hasTop() {
     var C = S.chat;
-    return each(ext.backs, true).length > 0 || !viewer.hidden || !!shOpen || !!(C && C.panel && top().v === 'chat') || S.nav.length > (directRoute ? 2 : 1);
+    return calls.full || each(ext.backs, true).length > 0 || !viewer.hidden || !!shOpen || !!(C && C.panel && top().v === 'chat') || S.nav.length > (directRoute ? 2 : 1);
   }
   if (W) {
     var hb = W.handleBack, nd = W.nestDrag;
@@ -2974,7 +3016,11 @@
       };
     };
   }
-  document.addEventListener('wos:shown', function () { if (S.gate && S.gate.state !== 'ok') boot(true); });
+  document.addEventListener('wos:shown', function () {
+    if (S.gate && S.gate.state !== 'ok') { boot(true); return; }
+    // 上次沒打開、或被移出去的聊天室：外殼會把這一頁留幾分鐘。又點進來就重新打開，不然是停在舊畫面、按什麼都沒反應
+    const to = directRoute && S.gate && !S.chat && route(); if (to) { openRoom(to.room); S.chat.want = to.want; }
+  });
 
   // 給 os/link/*.mjs 用的把手：登記用的函式、畫面小工具、聊天室的動作。S.chat 是現在的聊天室（C）。
   const X=window.WarmthLinkExt={
@@ -2985,13 +3031,13 @@
     on:(name,fn)=>{(ext.subs[name] ||= []).push(fn);}, emit, each,
     el,add,clear,svg,av,groupAv,iconBtn,topbar,kv,sw,rowBtn,action,toggle,section,gateView,
     toast,fail,run,openSheet,closeSheet,confirmSheet,editSheet,pickSheet,copyText,ls,uid,top,go,back,render,
-    openRoom,leaveToHome,refreshInfo,patchRoom,loadFriends,setPanel,setInfo,memName,chatTitle,roomName,isMine,summary,reference,jumpTo,manage,findMsg,touch,locate,toLatest,sendText,buildMsg,report,
+    openRoom,leaveToHome,dropFrom,refreshInfo,patchRoom,loadFriends,setPanel,setInfo,memName,chatTitle,roomName,isMine,summary,reference,jumpTo,manage,findMsg,touch,locate,toLatest,sendText,buildMsg,dressed,sepNode,report,
     queue,deliver,onIncoming,paintList,paintHead,paintReply,markRead,grow,draft,draftKey,scope,formatted,messageActions,media,together,calls,
     payLoad,payTx,money,pkDone,dayLabel,ago,hm,stickerChar,sendImage,openViewer,
     /** 訊息外觀變了：全部重做一次 */
     repaint(){const C=S.chat;if(!C)return;C.nodes={};if(top().v==='chat'){paintHead();paintList();if(C.panel)setPanel(C.panel,true);}else if(top().v==='info')render();},
   };
-  import('./link/ext.mjs').then(m=>m.install(X)).then(()=>{ext.ready=true;if(S.chat?.opened){emit('open',S.chat);emit('composer',S.chat);}X.repaint();emit('ready');},e=>console.warn('[link] 擴充沒有載入',e)).finally(extHere);
+  ext.loading=import('./link/ext.mjs').then(m=>m.install(X)).then(()=>{ext.loading=null;ext.ready=true;if(S.chat?.opened){emit('open',S.chat);emit('composer',S.chat);}X.repaint();emit('ready');},e=>{ext.loading=null;console.warn('[link] 擴充沒有載入',e);}).finally(extHere);
 
   // Dispose even an already-open sheet on logout or a switch to a different account.
   const owner=L.session()?.id, hostDoc=window.top.document;

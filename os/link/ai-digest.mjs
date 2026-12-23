@@ -1,6 +1,6 @@
 // 聊天摘要：選範圍、結果的一頁（重點、決定、待辦、誰說了什麼）、放進共同待辦／筆記、傳回聊天。
 import { btn, empty, h, icon, input, list, name, row, section, segmented, time } from '../social/kit.mjs';
-import { cache, rpc, uuid } from '../social/net.mjs';
+import { cache, rpc, uuid, watch } from '../social/net.mjs';
 import { askConsent, runAction } from '../social/actions.mjs';
 
 const two = (n) => String(n).padStart(2, '0'), at = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -16,17 +16,35 @@ export function seen(X) {
 }
 
 export function digestPage(X, stage, C, tell) {
-  let mode = 'today', from = time.dayKey(), to = time.dayKey(), old = null;
+  let mode = 'today', from = time.dayKey(), to = time.dayKey(), old = null, sc = null; const ask = { room: C.id, feature: 'digest' };
   stage.push((v) => {
     v.title('整理聊天', { sub: X.chatTitle() });
     const load = () => rpc('ai_history').then((r) => { old = r.list.filter((x) => x.action === 'chat-digest' && x.scope === 'room:' + C.id && x.data); v.redraw?.(); }, () => { old ||= []; });
+    const scope = () => rpc('ai_scope', { p_room: C.id, p_feature: 'digest' }).then((r) => { sc = r; v.redraw(); }, () => {}), mine = (p) => p.id === X.S.me.id;
+    const state = () => { const no = sc.people.filter((p) => !p.on).length, late = sc.people.filter((p) => p.on && !p.all); return !sc.mine ? '尚未授權' : no ? '尚有 ' + no + ' 位未同意' : !late.length ? '含歷史訊息' : (late.some(mine) ? '' : sc.people.length === 2 ? '對方' : '部分成員') + '僅後續訊息'; };
+    /** 這段時間裡，已同意的人說了幾則、AI 讀得到幾則。還有更早的沒載入、而且可能讀得到，就不知道（null） */
+    const reach = (r) => {
+      const t = (x) => Date.parse(x.at), from = r.from ? Date.parse(r.from) : 0, to = r.to ? Date.parse(r.to) : Infinity, since = new Map(sc.people.filter((p) => p.on).map((p) => [p.id, p.all ? 0 : Date.parse(p.since)]));
+      const all = C.msgs.filter((m) => m.kind === 'text' && !m.recalled && since.has(m.sender) && t(m) >= from && t(m) < to), can = all.filter((m) => t(m) >= since.get(m.sender)).length;
+      return C.more && C.msgs[0] && from < t(C.msgs[0]) && [...since.values()].some((x) => x < t(C.msgs[0])) ? null : { can, hid: all.length - can };
+    };
+    /** 有話，只是有人只授權後續訊息、AI 讀不到：在這裡說清楚、直接改，不要走到付費那一步才失敗 */
+    const widen = async () => {
+      const me = sc.people.some((p) => mine(p) && !p.all), two = sc.people.length === 2;
+      const s = stage.sheet({ title: '目前沒有可整理的訊息', body: () => h('p.so-lead', (me ? '你' : two ? '對方' : '部分成員') + '只授權了後續訊息，先前的聊天 AI 無法讀取。'), foot: (s) => btn(me ? '包含歷史訊息' : two ? '邀請對方' : '邀請成員', stage.run(async () => {
+        if (me) sc = await rpc('ai_scope', { p_room: C.id, p_feature: 'digest', p_on: true, p_past: true }); else { await rpc('send', { p_room: C.id, p_kind: 'card', p_body: '', p_meta: { card: { t: 'consent', feature: 'digest' } }, p_client_id: uuid() }); stage.toast('已發到聊天'); }
+        s.close(me ? 'ok' : undefined);
+      }), { kind: 'main', block: true }) });
+      return (await s.done) === 'ok';
+    };
     const MODES = [['today', '今天'], C.unreadFrom && ['unread', '未讀'], ['last', '最近 100 則'], ['pick', '自選']].filter(Boolean);
     const go = stage.run(async () => {
       if (mode === 'pick' && from > to) return stage.toast('結束日期要在開始之後');
       const range = mode === 'today' ? { from: midnight(time.dayKey()) } : mode === 'unread' ? { from: new Date(Date.parse(C.unreadFrom) + 1).toISOString() } : mode === 'last' ? { max: 100 } : { from: midnight(from), to: new Date(Date.parse(midnight(to)) + 864e5).toISOString() };
-      if (!await askConsent(stage, { room: C.id, feature: 'digest' })) return tell();
-      tell(); const about = mode === 'pick' ? [...new Set([from, to])].map((d) => d.slice(5).split('-').map(Number).join('/')).join('–') + ' 的聊天' : { today: '今天的聊天', unread: '未讀的聊天', last: '最近 100 則' }[mode];
-      const r = await runAction(stage, 'chat-digest', { scope: C.id, title: '整理聊天', about, payload: { room: C.id, ...range } }); if (!r || !v.alive) return;
+      const yes = await askConsent(stage, ask); tell(); if (!yes) return scope();
+      sc = yes; let n; while ((n = reach(range)) && n.can < 3 && n.hid) if (!await widen()) return v.redraw();
+      v.redraw(); const about = mode === 'pick' ? [...new Set([from, to])].map((d) => d.slice(5).split('-').map(Number).join('/')).join('–') + ' 的聊天' : { today: '今天的聊天', unread: '未讀的聊天', last: '最近 100 則' }[mode];
+      const r = await runAction(stage, 'chat-digest', { scope: C.id, title: '整理聊天', about: about + (n?.hid ? '・可讀取 ' + n.can + ' 則' : ''), payload: { room: C.id, ...range } }); if (!r || !v.alive) return;
       load(); result(X, stage, C, r.data, r.mode === 'official' ? r.id : null);
     });
     v.foot(btn('開始整理', go, { kind: 'main', icon: 'sparkles' }));
@@ -35,9 +53,10 @@ export function digestPage(X, stage, C, tell) {
       mode === 'pick' && section(null, { key: 'pick', tight: true }, list(
         row({ title: '開始', class: 'aih-pick', end: input({ type: 'date', value: from, label: '開始日期', onchange: (x) => { from = x || from; } }) }), row({ title: '結束', class: 'aih-pick', end: input({ type: 'date', value: to, label: '結束日期', onchange: (x) => { to = x || to; } })}))),
       mode === 'unread' && h('p.so-note', { key: 'un', style: { margin: '12px 24px 0' } }, '從 ' + at(C.unreadFrom) + ' 起'),
+      sc && section(null, { key: 'scope' }, list(row({ icon: 'shield-check', title: 'AI 可讀取', value: state(), onclick: stage.run(async () => { sc = await askConsent(stage, { ...ask, edit: true }) || sc; v.redraw(); tell(); }) }))),
       old?.length ? section('先前的摘要', { key: 'old' }, list(old.map((x) => row({ key: x.id, title: x.data.title, sub: span(x.data), onclick: () => result(X, stage, C, x.data, x.id) })))) : old && empty({ icon: 'scroll', title: '還沒有摘要', small: true })
     ]);
-    load(); v.onShow(load);
+    load(); scope(); v.onShow(() => { load(); scope(); }); v.on(watch(['ai'], scope));
   });
 }
 

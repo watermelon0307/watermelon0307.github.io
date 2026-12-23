@@ -5,8 +5,22 @@
 //
 // 重畫時沿用舊節點（同 key，或同一種標籤與第一個類別），所以捲動位置、輸入到一半的字、正在播放的影片都還在。
 const SVG = 'http://www.w3.org/2000/svg';
-const node = (x) => !!x && typeof x === 'object' && typeof x.nodeType === 'number';
-const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && !node(x);
+// h('b', x.t) 的 x.t 是別人存的：本來該是字，也可能被塞成 { onclick:'…', style:{…} }，那就會變成屬性，在看的人那裡執行、蓋住整頁。
+// 所以外面來的資料都做記號（伺服器回的在 os/link-api.js 就標好；從快取、即時連線拿出來的用 asContent），有記號的物件一律不當屬性，也不當節點。
+const DATA = Symbol.for('warmth.data');
+export function asContent(x) {
+  for (const todo = [x]; todo.length;) {
+    const o = todo.pop(); if (!o || typeof o !== 'object') continue;
+    if (Array.isArray(o)) { for (const v of o) if (v && typeof v === 'object') todo.push(v); continue; }
+    if (o[DATA] || Object.prototype.toString.call(o) !== '[object Object]' || !Object.isExtensible(o)) continue;
+    Object.defineProperty(o, DATA, { value: true }); for (const k in o) if (o[k] && typeof o[k] === 'object') todo.push(o[k]);
+  }
+  return x;
+}
+/** 複製一份來改、來玩：structuredClone 不會把記號帶過去，別人寫的內容要用這個複製 */
+export const clone = (x) => asContent(structuredClone(x));
+const node = (x) => !!x && typeof x === 'object' && typeof x.nodeType === 'number' && !x[DATA];
+const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && !node(x) && !x[DATA];
 const PROP = new Set(['value', 'checked', 'disabled', 'selected', 'indeterminate', 'muted', 'srcObject', 'scrollTop', 'inert', 'open']);
 const ONCE = new Set(['value', 'checked', 'scrollTop', 'open', 'srcObject']);   // 使用者會自己改的：給的值有變才寫進去，不會蓋掉正在打的字
 const rec = (el) => (el.__p ||= { at: {}, prop: {}, on: {}, cls: '', sty: null, key: null });
@@ -24,8 +38,15 @@ function setClass(el, next) {
   for (const c of b) if (!a.has(c)) el.classList.add(c);
   p.cls = [...b].join(' ');
 }
+// 網址裡的空白、換行瀏覽器會自己拿掉，所以先拿掉再看是什麼
+const tight = (v) => String(v).replace(/[\u0000-\u0020]+/g, '');
+// 樣式不准連到站外：別人填的「顏色」可能是 url(https://…)，一打開就把看的人的 IP 給了出去。圖只准 data:、blob: 和站內路徑；反斜線是 CSS 的跳脫寫法，正常的值用不到
+const away = (v) => typeof v === 'string' && /[(\\]/.test(v) && (/\\|\b(?:src|image|image-set|cross-fade)\(/i.test(v) || [...v.matchAll(/\burl\(\s*["']?([^"')]*)/gi)].some(([, u]) => !/^(?:data:image\/|blob:|(?!\/\/)[^:]*$)/i.test(tight(u))));
+// 連結不准是一段程式
+const LINK = new Set(['href', 'xlink:href', 'src', 'action', 'formaction']), PAINT = new Set(['fill', 'stroke', 'filter', 'mask', 'clip-path']), code = (v) => /^(?:java|vb)script:/i.test(tight(v));
 function setStyle(el, next) {
-  const p = rec(el), a = p.sty || {}, b = next || {};
+  const p = rec(el), a = p.sty || {}, b = {};
+  for (const k in next || {}) if (!away(next[k])) b[k] = next[k];
   for (const k in a) if (!(k in b)) el.style.removeProperty(k);
   for (const k in b) if (a[k] !== b[k]) el.style.setProperty(k, String(b[k]));
   p.sty = b;
@@ -42,9 +63,10 @@ function apply(el, props) {
     else if (k === 'style') { if (typeof v === 'string') throw new TypeError('style 請給物件'); const o = {}; for (const s in v) if (v[s] != null && v[s] !== false) o[dash(s)] = v[s]; setStyle(el, o); }
     else if (k === 'key') p.key = v;
     else if (k === 'keep') p.keep = !!v;
-    else if (k === 'ref') p.ref = v;
-    else if (k === 'gone') { p.gone = v; watching = true; }
-    else if (k.startsWith('on') && (typeof v === 'function' || v == null)) { if (v) on[k.slice(2).toLowerCase()] = v; }
+    else if (k === 'ref') { if (typeof v === 'function') p.ref = v; }
+    else if (k === 'gone') { if (typeof v === 'function') { p.gone = v; watching = true; } }
+    else if (/^on/i.test(k)) { if (typeof v === 'function') on[k.slice(2).toLowerCase()] = v; }   // 事件只收函式：字串寫成的一律不要
+    else if (LINK.has(k) ? code(v) : PAINT.has(k) && away(v)) continue;
     else if (k === 'data') for (const d in v) { const name = 'data-' + dash(d), val = v[d] == null || v[d] === false ? null : String(v[d]); if (val != null) { p.at[name] = val; el.setAttribute(name, val); } }
     else if (PROP.has(k)) p.prop[k] = v;
     else { const val = k.startsWith('aria-') && typeof v === 'boolean' ? String(v) : v; if (val == null || val === false) continue; p.at[k] = val === true ? '' : String(val); setAttr(el, k, val); }
@@ -85,6 +107,7 @@ function flat(kids, out = []) {
       out.push(k);
     }
     else if (typeof k === 'function') flat([k()], out);
+    else if (k[DATA]) continue;   // 該是字的地方來了一個物件：當作沒有
     else { const t = document.createTextNode(String(k)); t.__t = t.nodeValue; out.push(t); }
   }
   return out;
@@ -95,7 +118,7 @@ function drop(n) {
   if (watching && n.nodeType === 1) { n.__p?.gone?.(n); for (const x of n.querySelectorAll('*')) x.__p?.gone?.(x); }
   n.remove();
 }
-const mine = (n) => n.__p !== undefined || n.__t !== undefined;
+const mine = (n) => n.__p !== undefined || n.nodeType === 3;   // 字一律算自己的：別處用 textContent 改過的（跳動的數字），下次重畫要換掉，不是多一份
 const kind = (n) => (n.nodeType === 3 ? '#' : n.nodeName + '.' + (n.__p?.cls.split(' ')[0] || ''));
 
 function morph(a, b) {

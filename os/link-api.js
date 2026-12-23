@@ -39,6 +39,34 @@
     var due = meta && meta.closing && new Date(meta.closing);   // 註銷日期：伺服器照台灣時間寫，換成這台裝置的時區，才會跟好友頁寫同一天
     return due && !isNaN(due) ? s.replace(/[0-9]+ 月 [0-9]+ 日/, (due.getMonth() + 1) + ' 月 ' + due.getDate() + ' 日') : s;
   }
+  /** 伺服器回來的物件都做個記號：裡面是別人寫的資料，只能當內容。畫面工具（os/social/dom.mjs 的 h）看到記號就不會把它當成屬性，
+   *  所以有人在該寫字的地方存了 { onclick:… }、{ style:… }，也不會在看的人那裡執行或蓋住整頁。跟 dom.mjs 的 asContent 同一個記號。 */
+  var DATA = Symbol.for('warmth.data');
+  function asContent(x) {
+    for (var todo = [x], o, k; todo.length;) {
+      o = todo.pop(); if (!o || typeof o !== 'object' || o[DATA]) continue;
+      if (!Array.isArray(o)) Object.defineProperty(o, DATA, { value: true });
+      for (k in o) if (o[k] && typeof o[k] === 'object') todo.push(o[k]);
+    }
+    return x;
+  }
+  /** 一行預覽用：拿掉排版的記號（粗體、標題、清單、表格框線、連結網址）。看不出是排版的字原樣不動；伺服器把換行壓成空白、切到一半的也認得。
+   *  完整的規則在 os/link/format.mjs（泡泡用的），這裡只求「不要把記號露出來」。 */
+  function gist(s) {
+    s = String(s || ''); if (!/[*~`|$[>#-]/.test(s)) return s;
+    var out = s, cut = s.length > 27, word = /[\p{L}\p{N}]/u, edge = function (c) { return !c || !word.test(c); };
+    var swap = function (re, fine) { out = out.replace(re, function (all, v, at, text) { var a = text[at - 1], b = text[at + all.length]; return word.test(v) && !(a && /[\w*~`]/.test(a)) && !(b && /[\w*~`]/.test(b)) && fine(v, edge(a) && edge(b), all === text.trim()) ? v : all; }); };
+    out = out.replace(/(^|\s)```[\w+-]*\s+([^]*?)\s*(?:```(?!\S)|$)/g, '$1$2').replace(/\$\$([^$]+)\$\$/g, function (all, v) { return /\\[a-z]{2,}/i.test(v) ? '[公式]' : /[\^_=+]/.test(v) ? v.trim() : all; });
+    if (/(^|\s)\|(?:\s*:?-{2,}:?\s*\|)+/.test(out) || /^\|[^|\n]+\|[^|\n]+\|/.test(out)) out = out.replace(/\|(?:\s*:?-{2,}:?\s*\|)+/g, ' ').replace(/(^|[^\\])\|/g, '$1 ').replace(/\\\|/g, '|').replace(/\s:?-{2,}:?\s*$/, '').replace(/[^\S\n]+/g, ' ').trim();
+    if (/^\s*#{1,6}\s+\S+\s+\S/.test(out)) out = out.replace(/(^|\s)#{1,6}\s+(?=\S)/g, '$1');
+    if (/^\s*[-*]\s+(?:\[[ xX]\]\s|\S[^]*\s[-*]\s+\S)/.test(out) || /\n\s*[-*]\s+\S[^\n]*\n\s*[-*]\s+\S/.test(out)) out = out.replace(/(^|\s)[-*]\s+(?:\[[ xX]\]\s+)?(?=\S)/g, '$1');
+    out = out.replace(/(^|\n)\s*>\s+(?=[\p{L}「『])/gu, '$1').replace(/\[([^[\]\n]+)\]\(https:\/\/[^\s()]*(?:\)|$)/g, '$1');
+    swap(/\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*/g, function (v, both) { return both || !/[，。！？；,!?;\s]/.test(v); });
+    swap(/\*([^\s*](?:[^*\n]*[^\s*])?)\*/g, function (v, both) { return both && /[\u3040-\u9fff\uac00-\ud7af]|\p{L}[^]*\p{L}/u.test(v) && !/[´゜゚ﾟ≧≦▽∀ﾉ]/.test(v); });
+    swap(/~~([^\s~](?:[^~\n]*[^\s~])?)~~/g, function (v, both, whole) { return both && !whole; });   // 整句只有 ~~晚安~~ 是語氣
+    swap(/`([^`\n]+)`/g, function (v, both) { return !/´/.test(v) && !(both && v.length < 4 && /\(`/.test(out)); });   // (`Д`)
+    return cut ? out.replace(/(^|[^\w*~`])(?:\*\*|~~|`)(?=[^\s*~`][^*~`]{3,}$)/, '$1') : out;
+  }
 
   // ---------- 呼叫函式 ----------
   const account = () => session()?.id || '';
@@ -57,7 +85,7 @@
     generation++;
     bound = owner;
     ME = null; KEPT = undefined; readyP = null; readyAt = 0;
-    received.clear();
+    received.clear(); faces.clear();
     // Include pending provider calls, room cursors and list timers.
     for (const stop of [...subscriptions]) {
       try { stop(); } catch { /* A provider may already have shut down. */ }
@@ -65,7 +93,20 @@
   }
   function stale() { return err('AUTH', '帳號已變更，請重新開啟聊天'); }
   function signedOut() { return { state: 'signedOut', msg: stale().message }; }
+  /** 聊天列表和好友清單：每 20 秒、每來一則訊息就問一次，拿過的頭像不再傳（幾百位好友一次是十幾 MB），從這裡補回去。舊的伺服器不認得 p_known，就照以前的問法 */
+  const faces = new Map(); let lean = true;
+  function slim(name, signal) {
+    const had = new Map(faces), known = {}; had.forEach((f, id) => { known[id] = f.face; });
+    return rpc(name, { p_known: known }, signal).then((r) => {
+      for (const x of (r && (r.friends || (r.rooms || []).map((o) => o.peer || o))) || []) {
+        if (x.avatar) { if (x.face) faces.set(x.id, { face: x.face, avatar: x.avatar }); }
+        else if (x.face && had.get(x.id)?.face === x.face) x.avatar = had.get(x.id).avatar;
+      }
+      return r;
+    }, (e) => { if (e.code !== 'MISSING') throw e; lean = false; return rpc(name, {}, signal); });
+  }
   function rpc(name, args, signal) {
+    if (lean && (name === 'rooms' || name === 'friends') && !(args && args.p_known)) return slim(name, signal);
     const owner = account();
     if (bound && bound !== owner) return Promise.reject(stale());
     if (!bound && owner) bind(owner);
@@ -80,7 +121,7 @@
         return r.text().then(function (s) {
           var j = null; try { j = s ? JSON.parse(s) : null; } catch (e) { j = null; }
           if (!current()) throw stale();
-          if (r.ok) return j;
+          if (r.ok) return asContent(j);
           var raw = String((j && (j.message || j.msg || j.error_description || j.error)) || ''), m = /^(LINK_[A-Z_]+)\s*:?\s*([\s\S]*)$/.exec(raw);
           if (m && m[1] === 'LINK_AUTH') dropped();
           if (m) throw err(m[1], tidy(m[2]) || m[1]);
@@ -502,7 +543,7 @@
     ready: ready,
     me: function () { return bound === account() ? ME || keptMe() : null; },
     session: session, protectedMode, protect, voiceRoute,
-    rpc: rpc, tidy: tidy,
+    rpc: rpc, tidy: tidy, gist: gist,
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, imageOf: blobURL, clientId: cid,
     hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
     // 名片

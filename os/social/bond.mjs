@@ -16,7 +16,7 @@ export function howMet(s) {
   const q = (t) => ['「', name(t), '」'];
   if ((s.by === 'member' || s.by === 'group') && s.ref) return ['在', q(s.ref), '認識'];
   if (s.by === 'card' && s.ref) return ['由', q(s.ref), '介紹認識'];
-  return { match: '從同好匹配認識', handle: '用虹信號找到彼此', uid: '用 UID 找到彼此', name: '搜尋暱稱認識', phone: '從手機聯絡人認識', code: '交換好友碼認識', qr: '掃二維碼認識', invite: '從邀請連結認識', member: '在同一個群認識', group: '在同一個群認識', card: '從名片認識', meet: '面對面加的好友', talk: '從陌生訊息聊起' }[s.by] || null;
+  return { match: '從同好匹配認識', handle: '用虹信號找到彼此', uid: '用 UID 找到彼此', name: '搜尋暱稱認識', phone: '從手機聯絡人認識', code: '交換好友碼認識', qr: '掃二維碼認識', invite: '從邀請連結認識', member: '在同一個群認識', group: '在同一個群認識', card: '從名片認識', moment: '從公開動態認識', meet: '面對面加的好友', talk: '從陌生訊息聊起' }[s.by] || null;
 }
 /** 一起做過的事：[種類, 前面的字, 數量單位]。順序就是重要的順序 */
 const DID = [

@@ -10,8 +10,10 @@
 .ps-id::after { content: ""; position: absolute; inset: -12px -10px; }
 .ps-id bdi { color: var(--ink); letter-spacing: .01em; }
 .ps-id .so-i { color: var(--ink3); }
-.ps-hero > .sg { grid-column: 1 / -1; margin-top: 20px; font: 400 16.5px/1.8 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
-.ps-hero > .sg::before { content: ""; display: block; width: 28px; height: 2px; margin-bottom: 14px; border-radius: 1px; background: var(--mine, var(--line2)); }
+.ps-hero > .sg { grid-column: 1 / -1; margin-top: 20px; }
+.ps-hero > .sg small { display: flex; align-items: center; gap: 10px; margin-bottom: 3px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.ps-hero > .sg small::after { content: ""; width: 28px; height: 2px; border-radius: 1px; background: var(--mine, var(--line2)); }
+.ps-hero > .sg p { font: 400 16.5px/1.75 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
 /* 有背景圖：頭像壓在圖的下緣 */
 .ps-cover + .ps-hero { align-items: end; padding-top: 0; }
 .ps-cover + .ps-hero > .so-av { margin-top: -34px; box-shadow: 0 0 0 4px var(--wk-bg0, var(--solid)); }

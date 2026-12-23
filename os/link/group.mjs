@@ -64,8 +64,8 @@ export default function (X) {
       } else tt.replaceChildren(h('button.gc-title', { 'aria-label': label, onclick: drawer }, h('h1', title), h('small', line)));
     }
     const n = i.news; if (!n || n.seen || closed.has(n.id)) return null;
-    return h('div.gc-news', h('button', { 'aria-label': '公告：' + n.title, onclick: () => { page(openNotices, { room: main(i), id: n.id }); } }, icon('megaphone'), h('b', name(n.title))),
-      h('button', { 'aria-label': '收起公告', onclick: () => { closed.add(n.id); rpc('notice_seen', { p_id: n.id }).catch(() => {}); X.paintHead(); } }, icon('x')));
+    return h('div.lkc-note.gc-news', h('button', { 'aria-label': '公告：' + n.title, onclick: () => { page(openNotices, { room: main(i), id: n.id }); } }, h('b', '公告'), h('span', name(n.title))),
+      h('button.so-ib', { 'aria-label': '收起公告', onclick: () => { closed.add(n.id); rpc('notice_seen', { p_id: n.id }).catch(() => {}); X.paintHead(); } }, icon('x', 18)));
   });
 
   // ---------- 不能發言的時候，輸入框換成一句話 ----------

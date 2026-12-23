@@ -8,7 +8,7 @@ const TALK = ['text', 'voice', 'asset', 'image', 'sticker', 'bot', 'card'];
 // 排前面的先出現；一則訊息沒有的就跳過，前六個放第一頁
 const RANK = ['quote', 'copy', 'forward', 'favorite', 'stk-keep', 'pick', 'recall', 'translate', 'totext', 'edit', 'remind', 'bookmark', 'thread', 'pin', 'correct'];
 const rank = (x) => { const i = RANK.indexOf(x.id); return x.id === 'report' ? 99 : i < 0 ? 50 : i; };
-const FIRST = 6, FACE_H = 48, GAP = 8;
+const FIRST = 6, FACE_H = 48, GAP = 12;
 
 export default function (X) {
   const { L, S, root, main } = X;
@@ -20,14 +20,17 @@ export default function (X) {
   }
   X.react = react;
 
-  /** 聊天室的顏色（自訂氣泡、主題）掛在 main 上，浮起來的那一份要帶著同樣的類別 */
-  function lift(node, row) {
-    const copy = node.cloneNode(true); copy.removeAttribute('tabindex'); copy.style.width = node.offsetWidth + 'px';
-    const skin = h('div.lkc-skin', h('div.lk-msg', { class: row.className.replace(/\b(lk-msg|hi|picked)\b/g, '') }, h('div.lk-col', copy)));
-    skin.classList.add(...[...main.classList].filter((c) => !/^(lk-main|in|v-.+|lkc-.+)$/.test(c)));
-    for (const k of main.style) if (k.startsWith('--')) skin.style.setProperty(k, main.style.getPropertyValue(k));
-    const col = node.closest('.lk-col'); if (col && row.classList.contains('bsh')) { skin.querySelector('.lk-col').className = col.className; for (const k of row.style) if (k.startsWith('--')) skin.style.setProperty(k, row.style.getPropertyValue(k)); }   // 穿著氣泡的
-    return skin;
+  /** 氣泡的樣子掛在外面幾層上（聊天主題、自己的氣泡、群裡每個人的顏色）：從那一則往外，一層一層照樣包起來，浮起來的那一份才會跟原來一樣 */
+  function lift(node, width) {
+    const copy = node.cloneNode(true); copy.removeAttribute('tabindex'); copy.style.setProperty('width', width + 'px', 'important'); let out = copy, more = false;
+    for (let x = node.parentElement; x && x !== root; x = x.parentElement) {
+      const top = x === main || x.classList.contains('so-view'); if (!top && !x.matches('.lk-col, .lk-msg, .cr-list, .gk-own')) continue;
+      const n = h('div', { class: x.className.replace(/(^|\s)(hi|picked|in|out|lk-main|v-\S+|lkc-\S+|so-view)(?=\s|$)/g, ' ') }, out, more && h('i', { hidden: true })); more = !!x.nextElementSibling;   // 不是最後一則的，不能長出「最新一則」的裝飾
+      if (x.dataset.shape) n.dataset.shape = x.dataset.shape;
+      for (const k of x.style) if (k.startsWith('--')) n.style.setProperty(k, x.style.getPropertyValue(k));
+      out = n; if (top) break;
+    }
+    return h('div.lkc-skin', out);
   }
 
   function present(node, items, { C, m, valid }) {
@@ -37,9 +40,9 @@ export default function (X) {
     if (!all.length) return;
     const R = root.getBoundingClientRect(), k = R.width / root.offsetWidth || 1, W = root.offsetWidth, H = root.offsetHeight, b = node.getBoundingClientRect();
     const x = (b.left - R.left) / k, y = (b.top - R.top) / k, w = b.width / k, tall = b.height / k, width = Math.min(296, W - 24);
-    const from = document.activeElement; let down = false, page = 0;
+    const from = document.activeElement, wide = Math.ceil(w); let down = false, page = 0;   // 進位：少半個像素字就會多折一行
     const card = h('div.lkc-card'), strip = faces && h('div.lkc-faces', { role: 'group', 'aria-label': '表情回應' }, FACES.map((f) => h('button', { 'aria-label': '回應 ' + f, 'aria-pressed': !!m.reactions?.some((v) => v.mine && v.emoji === f), onclick: () => { close(); if (valid()) react(C, m, f); } }, f)));
-    const up = h('div.lkc-lift', { 'aria-hidden': 'true', style: { width: w + 'px' } }, lift(node, row)); up.firstChild.inert = true;
+    const up = h('div.lkc-lift', { 'aria-hidden': 'true', style: { width: wide + 'px' } }, lift(node, wide)); up.firstChild.inert = true;
     const held = h('div.lkc-held', { class: me && 'me', style: me ? { right: Math.max(12, W - x - w) + 'px' } : { left: Math.max(12, Math.min(x, W - 12 - Math.max(width, w))) + 'px' } }, strip, up, card);
     // class 與 open 屬性跟共用的快捷選單一致：外面（測試、返回鍵）認得出「選單開著」
     const el = h('div.lkc-menu.warmth-context', { role: 'dialog', 'aria-modal': 'true', 'aria-label': '訊息選單', tabindex: '-1', style: { '--w': width + 'px' } }, h('div.lkc-dim', { onclick: () => down && close() }), held);

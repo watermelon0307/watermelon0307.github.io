@@ -11,12 +11,17 @@ export const MAX = 200 * 1048576;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}$/i;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 export const stamp = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return isNaN(d) ? '' : `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/wav': 'wav', 'video/mp4': 'mp4', 'video/webm': 'webm', 'text/plain': 'txt' };
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/wav': 'wav', 'audio/mpeg': 'mp3', 'audio/ogg': 'ogg', 'video/mp4': 'mp4', 'video/webm': 'webm', 'text/plain': 'txt' };
 const link = (path) => path.split('/').map(encodeURIComponent).join('/');
 // 每一份的名字與裡面各段的名字；沒寫到的用「其他」
 const PART = { me: '個人資料', account: '帳號與訂單', add: '好友申請', friend: '好友', safety: '檢舉與通知', ai: 'AI 使用紀錄', moments: '朋友圈', moments_more: '問答與投票', cards: '名片', den: '次元小窩', chat: '收藏與提醒', groups: '群組', outfit: '裝扮與貼圖', match: '同好匹配', gifts: '禮物', calendar: '日程', notes: '筆記與檔案', album: '相冊', memory: '回憶與膠囊', pets: '寵物與農場', forge: '待辦與小程式', stage: '一起聽與觀影', study: '學習', draw: '畫板', play: '互動與紅包', club: '同好會', home: '個人主頁' };
-const SECT = { profile: '個人資料', privacy: '隱私設定', settings: '設定', blocked: '黑名單', account: '登入資料', orders: '訂單', coins: '虹幣紀錄', membership: '會員', identities: '小號', feedback: '問題回報', forumPosts: '論壇主題', forumComments: '論壇留言', invites: '邀請連結', requests: '申請紀錄', question: '驗證問題', friends: '好友', folders: '分組', tags: '標籤', reports: '我的檢舉', notices: '通知', holds: '處理紀錄', scopes: '授權', uses: '使用紀錄', games: '主持紀錄', posts: '動態', comments: '留言', likes: '按讚', kept: '收藏', views: '訪客', box: '匿名箱', asks_in: '收到的提問', asks_out: '送出的提問', votes: '投票', joints: '共同動態', yearbooks: '年度回顧', now: '目前名片', cards: '名片', swaps: '交換', sheets: '問卷', answers: '回答', lists: '清單', favorites: '收藏訊息', bookmarks: '書籤', reminders: '提醒', scheduled: '定時訊息', groups: '群組', news: '公告', topics: '主題', replies: '回覆', applications: '入群申請', received: '收到', sent: '送出', events: '日程', polls: '約時間', items: '內容', files: '檔案', todos: '待辦', programs: '自訂小程式', records: '小程式紀錄', rules: '自動化', pets: '寵物', farm: '農場', drawings: '畫作', sets: '搭配', wear: '目前裝扮', rooms: '聊天室裝扮', themes: '主題', stickers: '貼圖', stickers_kept: '收藏的貼圖', theme_likes: '按讚的主題', festival: '節日禮物', seat: '配對名片', dealt: '配對紀錄', shared: '分享', reactions: '表情回應', packets: '送出的紅包與轉帳', claims: '收到的紅包與轉帳', backdrops: '聊天背景', recordings: '一起錄音', shows: '電台' };
-const FIELD = { nickname: '暱稱', handle: '餘溫號', uid: 'UID', sign: '簽名', email: '信箱', phone: '手機', created: '註冊時間', since: '建立時間', mood: '心情', remark: '備註', memo: '備忘', birthday: '生日', city: '城市' };
+const SECT = { profile: '個人資料', privacy: '隱私設定', settings: '設定', blocked: '黑名單', account: '登入資料', orders: '訂單', coins: '虹幣紀錄', membership: '會員', identities: '小號', feedback: '問題回報', forumPosts: '論壇主題', forumComments: '論壇留言', invites: '邀請連結', requests: '申請紀錄', question: '驗證問題', friends: '好友', folders: '分組', tags: '標籤', reports: '我的檢舉', notices: '通知', holds: '處理紀錄', scopes: '授權', uses: '使用紀錄', games: '主持紀錄', posts: '動態', comments: '留言', likes: '按讚', kept: '收藏', views: '訪客', box: '匿名箱', asks_in: '收到的提問', asks_out: '送出的提問', votes: '投票', joints: '共同動態', yearbooks: '年度回顧', now: '最近在看', cards: '名片', swaps: '交換', sheets: '問卷', answers: '回答', lists: '清單', favorites: '收藏訊息', bookmarks: '書籤', reminders: '提醒', scheduled: '定時訊息', groups: '群組', news: '公告', topics: '主題', replies: '回覆', applications: '入群申請', received: '收到', sent: '送出', events: '日程', polls: '約時間', items: '內容', files: '檔案', todos: '待辦', programs: '自訂小程式', records: '小程式紀錄', rules: '自動化', pets: '寵物', farm: '農場', drawings: '畫作', sets: '搭配', wear: '目前裝扮', rooms: '聊天室裝扮', themes: '主題', stickers: '貼圖', stickers_kept: '收藏的貼圖', theme_likes: '按讚的主題', festival: '節日禮物', seat: '配對名片', dealt: '配對紀錄', shared: '分享', reactions: '表情回應', packets: '送出的紅包與轉帳', claims: '收到的紅包與轉帳', backdrops: '聊天背景', recordings: '一起錄音', shows: '電台', home: '主頁', works: '作品', badges: '徽章', guests: '收到的留言', left: '留下的留言', memory: '回憶', diary: '交換日記', capsule: '時間膠囊', wish: '願望', trail: '足跡' };
+const FIELD = { nickname: '暱稱', handle: '虹信號', code: '好友碼', uid: 'UID', sign: '簽名', email: '信箱', phone: '手機', created: '註冊時間', since: '建立時間', mood: '心情', remark: '備註', memo: '備忘', birthday: '生日', city: '城市' };
+/** 伺服器只存代號的補上名字：徽章、節日頭像框 */
+const named = async (part, g) => {
+  if (part === 'home' && g.badges?.length) { const { badgeName } = await import('../profile/badges.mjs'); g.badges = g.badges.map((x) => ({ name: badgeName(x.id) || x.id, ...x })); }
+  if (part === 'outfit' && g.festival?.length) { const { FEST } = await import('../profile/festival.mjs'); g.festival = g.festival.map((id) => ({ name: FEST[id]?.n || id, id })); }
+};
 const pick = (x, keys) => { for (const k of keys) if (typeof x[k] === 'string' && x[k].trim()) return [k, x[k]]; return ['', '']; };
 
 export async function collect(o, step, stop) {
@@ -41,7 +46,7 @@ export async function collect(o, step, stop) {
   const dig = async (x, part, title, k, found) => {
     if (typeof x === 'string') {
       if (x.startsWith('data:')) { if (!o.pics) return '（圖片未匯出）'; const f = inline(x), p = f && put(f[0], f[1], '圖片/' + (PART[part] || '其他'), title); if (p) found.push(p); return p || ''; }
-      if (o.pics && UUID.test(x) && /^(pics?|photos?|cover|blob|file|img|image|media|avatar|voice|song|bg|back|front|src)$/.test(k)) { const p = await grab(x, part, title); if (p) found.push(p); return p || x; } return x;
+      if (o.pics && UUID.test(x) && /^(pics?|photos?|cover|blob|file|img|image|media|avatar|voice|song|snd|m|bg|back|front|src)$/.test(k)) { const p = await grab(x, part, title); if (p) found.push(p); return p || x; } return x;
     }
     if (Array.isArray(x)) { const r = []; for (const y of x) r.push(await dig(y, part, title, k, found)); return r; }
     if (x && typeof x === 'object') { const r = {}; for (const [a, b] of Object.entries(x)) r[a] = await dig(b, part, title, a === 'id' && k === 'media' ? 'media' : a, found); return r; } return x;
@@ -62,11 +67,12 @@ export async function collect(o, step, stop) {
     try { r = part === 'account' ? await ask(() => own('export')) : await ask(() => rpc('export', { p_part: part })); }
     catch (e) { if (part === 'account' && e.code === 'MISSING') continue; throw e; }
     if (part === 'friend') for (const f of r.friends || []) names[f.id] = f.remark || f.nickname;
-    const groups = Array.isArray(r) ? { items: r } : r || {}, keep = {}; let body = '', n = 0;
+    const groups = Array.isArray(r) ? { items: r } : r || {}, keep = {}; let body = '', n = 0; await named(part, groups);
     for (const [k, v] of Object.entries(groups)) {
       const many = Array.isArray(v), rows = many ? v : v && typeof v === 'object' ? [v] : v == null || v === '' ? [] : [v]; if (!rows.length || (!many && typeof v === 'object' && !Object.keys(v).length)) continue;
       const done = []; let some = '';
       for (const x of rows) { halt(); const files = [], [, t] = x && typeof x === 'object' ? pick(x, ['title', 'name', 'nickname']) : ['', '']; if (o.pics && ['album', 'notes'].includes(part) && k === 'files') { const p = await grab(x.id, part, x.name); if (p) files.push(p); } const y = await dig(x, part, t || PART[part], k, files); done.push(files.length && y && typeof y === 'object' ? { ...y, files } : y); some += card(y, files); }
+      if (rows.every((x) => typeof x === 'string' && UUID.test(x))) some = `<article><p>${rows.length} 個</p></article>`;   // 別人的主題、貼圖包只有編號，看了也沒用；完整的在資料.json
       keep[k] = many ? done : done[0]; n += many ? rows.length : 0; if (!['settings', 'privacy', 'wear', 'scopes'].includes(k)) body += `<h2>${SECT[k] || '其他'}</h2>` + some;
     }
     if (Object.keys(keep).length) { raw[part] = keep; if (body) page(PART[part] || '其他', body, n ? n + ' 項' : ''); }

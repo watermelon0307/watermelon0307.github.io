@@ -12,7 +12,10 @@ import { mediaURL, pick, putMedia } from '../social/media.mjs';
 await css(import.meta.url, './skin.css');
 
 export default function (X) {
-  const { S, L, ext } = X, rooms = cache('roomlook', 400000), played = new Map(); let off = false, drawn = false;
+  const { S, L, ext } = X, rooms = cache('roomlook', 400000); let off = false, drawn = false;
+  // 特效上次什麼時候播：從聊天列表點進來，這一頁每次都是重新開的，記在變數裡等於沒記（每進一次就播一次），所以放這個分頁的 sessionStorage
+  const PLAYED = 'warmth.local.enterfx', plays = () => { try { return JSON.parse(sessionStorage.getItem(PLAYED)) || {}; } catch { return {}; } };
+  const played = { get: (id) => plays()[id] || 0, set(id, at) { const all = plays(); for (const k of Object.keys(all)) if (at - all[k] > 300000) delete all[k]; all[id] = at; try { sessionStorage.setItem(PLAYED, JSON.stringify(all)); } catch { /* 存不進去就照舊每次播 */ } } };
   const night = () => document.documentElement.classList.contains('wk-night');
   const remember = (id, v) => { const all = rooms.get() || {}; delete all[id]; all[id] = v; const k = Object.keys(all); for (const x of k.slice(0, Math.max(0, k.length - 40))) delete all[x]; rooms.set(all); };
   /** 私聊最上面那顆頭像也戴著對方的框（有幾款聊天主題在訊息旁邊不放頭像，只有這裡看得到） */

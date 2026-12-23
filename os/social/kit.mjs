@@ -9,12 +9,12 @@
 //
 // 舞台負責：往前一頁／返回、面板、確認、輸入、選單、一句話提示、看圖。返回鍵與手勢都走 stage.back()。
 import { ICONS } from './icons.mjs';
-import { h, svg, paint, live, isNode, css } from './dom.mjs';
-export { h, svg, paint, live, isNode, css };
+import { h, svg, paint, live, isNode, css, clone } from './dom.mjs';
+export { h, svg, paint, live, isNode, css, clone };
 export * as time from './time.mjs';
 
 const plain = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && !isNode(x);
-const str = (x) => (x == null ? '' : String(x));
+const str = (x) => { try { return x == null || (typeof x === 'object' && !Array.isArray(x)) ? '' : String(x); } catch { return ''; } };   // 名字該是字：存成物件的當作沒有，不要讓整頁畫不出來
 
 // ---------- 圖示、名字、頭像 ----------
 /** icon('user-plus')；第二個參數可以是邊長（數字）、類別（字串）或屬性 */
@@ -33,11 +33,11 @@ export const tone = (seed) => { let n = 0; for (const c of str(seed)) n = (n * 3
 const IMG = /^(data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+|blob:.+|(\.\.\/)*avatars\/[\w./%-]+)$/;
 export const okImg = (u) => typeof u === 'string' && IMG.test(u);
 /** avatar(人, 44, { dot:'online|busy|away', group:true })；人＝{id, nick, avatar}。沒有照片就用名字第一個字。
-    頭像框由裝扮功能掛上來：avatar.wear = (人, 大小) => 節點 或 null；plain＝不要框 */
+    頭像框由裝扮功能掛上來：avatar.wear = (人, 大小, 名片選的框) => 節點 或 null；plain＝不要框；frame＝他沒戴裝扮的框時用名片選的這個 */
 export function avatar(p, size = 44, o = {}) {
   const who = p || {}, label = nameOf(who), first = [...label.trim()][0] || '？';
   return h('span.so-av', { class: [tone(who.id || label), (o.group || who.group) && 'sq', o.class], style: { '--d': size + 'px' }, 'aria-hidden': 'true', 'data-no-hans': '' },
-    okImg(who.avatar) ? h('img', { src: who.avatar, key: who.avatar.length + who.avatar.slice(-24) }) : o.group || who.group ? icon('users', Math.round(size * .46)) : first.toUpperCase(), !o.plain && who.id && avatar.wear?.(who, size), o.dot && h('i.st', { class: o.dot === 'busy' ? 'busy' : o.dot === 'away' ? 'away' : '' }));
+    okImg(who.avatar) ? h('img', { src: who.avatar, key: who.avatar.length + who.avatar.slice(-24) }) : o.group || who.group ? icon('users', Math.round(size * .46)) : who.gone ? icon('user', Math.round(size * .5)) : first.toUpperCase(), !o.plain && who.id && avatar.wear?.(who, size, o.frame), o.dot && h('i.st', { class: o.dot === 'busy' ? 'busy' : o.dot === 'away' ? 'away' : '' }));
 }
 export const avatars = (people, size = 28, max = 5) => h('span.so-avs', { style: { '--d': size + 'px' } }, people.slice(0, max).map((p) => avatar(p, size)), people.length > max && h('span.so-av.t7', { style: { '--d': size + 'px' } }, '+' + (people.length - max)));
 
@@ -90,13 +90,13 @@ export const select = (options, value, onchange, o = {}) => h('select.so-sel', {
 export const finder = (o) => h('div.so-find', { key: o.key || 'find' }, icon('search'), h('input', { type: 'search', value: str(o.value), placeholder: o.placeholder || '搜尋', 'aria-label': o.label || o.placeholder || '搜尋', enterkeyhint: 'search', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', oninput: (e) => o.oninput?.(e.currentTarget.value), onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.currentTarget.blur(); o.onenter?.(e.currentTarget.value); } } }),
   o.value && h('button.so-ib', { 'aria-label': '清除', onclick: (e) => { const i = e.currentTarget.parentNode.querySelector('input'); i.value = ''; o.oninput?.(''); i.focus(); } }, icon('circle-x', 18)));
 /** 開關。onchange(新值) 可以回傳 promise；失敗會自動撥回去 */
-export const toggle = (on, onchange, label) => h('button.so-sw', { role: 'switch', 'aria-checked': !!on, 'aria-label': label, onclick: (e) => flip(e.currentTarget, onchange) });
+export const toggle = (on, onchange, label, off) => h('button.so-sw', { role: 'switch', 'aria-checked': !!on, 'aria-label': label, disabled: !!off, onclick: (e) => flip(e.currentTarget, onchange) });
 async function flip(el, fn) {
   const next = el.getAttribute('aria-checked') !== 'true'; el.setAttribute('aria-checked', String(next)); if (el.__p) el.__p.at['aria-checked'] = String(next);
   try { await fn(next); } catch (e) { el.setAttribute('aria-checked', String(!next)); if (el.__p) el.__p.at['aria-checked'] = String(!next); stageOf(el)?.fail(e); }
 }
-/** 一整列的開關 */
-export const switchRow = (o) => row({ ...o, onclick: undefined, wrap: o.wrap ?? true, end: toggle(o.on, o.onchange, o.label || str(o.title)) });
+/** 一整列的開關。disabled：不能改（例如受保護的帳號） */
+export const switchRow = (o) => row({ ...o, onclick: undefined, wrap: o.wrap ?? true, end: toggle(o.on, o.onchange, o.label || str(o.title), o.disabled) });
 /** 分段控制：options = [[值, 字], …] */
 export const segmented = (options, value, onchange, o = {}) => h('div.so-seg', { role: 'tablist', key: o.key, 'data-wk-capsule': o.name || undefined, 'aria-label': o.label }, options.map(([v, label]) => h('button', { key: str(v), role: 'tab', 'aria-selected': v === value, onclick: () => v !== value && onchange(v) }, h('span', label))));
 /** 一排標籤。multi 時 value 是陣列；line＝一行橫著捲 */
@@ -112,12 +112,14 @@ export const range = (value, onchange, o = {}) => h('input.so-range', { type: 'r
 /** 空的時候：一句標題、一句話、最多一個動作 */
 export const empty = (o) => h('div.so-empty', { key: o.key || 'empty', class: o.small && 'small' }, o.icon && icon(o.icon), o.title && h('h2', o.title), o.text && h('p', o.text), o.action && btn(o.action.label, o.action.onclick, { kind: o.action.kind || 'main', icon: o.action.icon }));
 export const waiting = (text = '打開中…') => h('p.so-wait', { role: 'status', key: 'wait' }, text);
-export const broken = (e, retry) => e?.code === 'LINK_HELD' ? empty({ key: 'broken', icon: 'ban', title: '好友功能已停用', text: explain(e).replace(/^好友功能已停用，?/, ''), action: { label: '查看處理結果', onclick: () => window.WOS?.go?.('Social.html#safety') } }) : empty({ key: 'broken', icon: e?.code === 'NET' ? 'cloud-off' : e?.code === 'MISSING' ? 'hourglass' : 'circle-alert', title: e?.code === 'NET' ? '連不上伺服器' : e?.code === 'MISSING' ? '這個功能還沒開通' : '沒有打開', text: explain(e), action: retry && e?.code !== 'MISSING' ? { label: '再試一次', onclick: retry, kind: 'ghost' } : null });
+/** 連不上：伺服器回 NET；或這一頁第一次打開就斷線，瀏覽器抓不到程式檔（各家瀏覽器的說法不同） */
+const lost = (e) => e?.code === 'NET' || /^(offline|Load failed|Failed to fetch|Importing a module script failed|error loading dynamically imported)/i.test(e?.message || '');
+export const broken = (e, retry) => e?.code === 'LINK_HELD' ? empty({ key: 'broken', icon: 'ban', title: '好友功能已停用', text: explain(e).replace(/^好友功能已停用，?/, ''), action: { label: '查看處理結果', onclick: () => window.WOS?.go?.('Social.html#safety') } }) : empty({ key: 'broken', icon: lost(e) ? 'cloud-off' : e?.code === 'MISSING' ? 'hourglass' : 'circle-alert', title: lost(e) ? '連不上伺服器' : e?.code === 'MISSING' ? '這個功能還沒開通' : '沒有打開', text: lost(e) ? '請檢查網路' : explain(e), action: retry && e?.code !== 'MISSING' ? { label: '再試一次', onclick: retry, kind: 'ghost' } : null });
 /** 任何錯誤 → 一句看得懂、知道怎麼辦的話 */
 export function explain(e) {
   if (!e) return '沒有成功，等一下再試。';
   if (e.code === 'MISSING') return '伺服器還沒有這個功能，等更新之後就能用。';
-  if (e.code === 'NET' || e.message === 'Failed to fetch' || e.message === 'offline') return '現在連不上伺服器。檢查網路，再試一次。';
+  if (lost(e)) return '現在連不上伺服器。檢查網路，再試一次。';
   if (e.code === 'AUTH' || e.code === 'LINK_AUTH') return '登入過期了，請重新登入 WARMTH 帳號。';
   if (e.name === 'NotAllowedError') return '沒有權限。到系統設定允許之後再試一次。';
   const m = str(e.message || e).replace(/^LINK_[A-Z_]+:\s*/, '');
@@ -235,10 +237,10 @@ export class Stage {
     const over = (p, q) => p > .33 || q > .0009, v = this.top; if (this.pulled) return { move() {}, end() {} };
     if (this.layers.length || v?.ask) return { move() {}, end: (p, q) => { if (over(p, q)) this.back(true); } };
     const whole = this.views.length < 2; if (!v || (whole && !this.embedded)) return null;
-    const el = whole ? this.root : v.el, under = whole ? null : this.views.at(-2).el; if (under) under.style.visibility = ''; el.classList.add('pull');
+    const el = whole ? this.root : v.el, under = whole ? null : this.views.at(-2).el; if (under) under.style.visibility = ''; el.classList.add('so-pull');
     return { move: (p) => { el.style.transform = `translate3d(${(Math.max(0, Math.min(1, p)) * 100).toFixed(2)}%,0,0)`; }, end: (p, q) => {
       const go = over(p, q); this.pulled = true; el.classList.add('let'); el.style.transform = go ? 'translate3d(100%,0,0)' : 'translate3d(0,0,0)';
-      setTimeout(() => { this.pulled = false; if (go && this.top === v) { el.style.visibility = 'hidden'; this.back(); return; } el.classList.remove('pull', 'let', 'in'); if (whole) el.classList.add('stay'); el.style.transform = ''; if (under && this.top === v) under.style.visibility = 'hidden'; }, still() ? 0 : 210);
+      setTimeout(() => { this.pulled = false; if (go && this.top === v) { el.style.visibility = 'hidden'; this.back(); return; } el.classList.remove('so-pull', 'let', 'in'); if (whole) el.classList.add('stay'); el.style.transform = ''; if (under && this.top === v) under.style.visibility = 'hidden'; }, still() ? 0 : 210);
     } };
   }
   reset() { while (this.layers.length) this.layers[this.layers.length - 1].close(); while (this.views.length > 1) { const v = this.views.pop(); this.#kill(v); v.el.remove(); } const v = this.top; if (v) { v.el.style.visibility = ''; v.el.inert = false; } }
@@ -308,7 +310,8 @@ export class Stage {
   /** 一句話提示；undo 給「復原」：{ label:'復原', run } */
   toast(text, { action, ms } = {}) {
     clearTimeout(this.tt); paint(this.toastEl, h('span', text), action && h('button', { onclick: () => { this.toastEl.classList.remove('on'); action.run(); } }, action.label));
-    this.toastEl.classList.toggle('act', !!action); this.toastEl.classList.add('on');
+    this.toastEl.classList.toggle('so-act', !!action);   // 帶前綴：朋友圈那一頁自己有 .act、.pull，會把提示推出畫面、把頁首壓扁
+    this.toastEl.classList.add('on');
     this.tt = setTimeout(() => this.toastEl.classList.remove('on'), ms || (action ? 6000 : Math.min(5000, 1800 + str(text).length * 60)));
   }
   fail(e) { if (e?.name === 'AbortError' || e?.code === 'CANCEL') return; if (!e?.code && !(e instanceof DOMException)) console.warn('[social]', e); this.toast(explain(e)); }

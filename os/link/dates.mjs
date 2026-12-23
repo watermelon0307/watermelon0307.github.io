@@ -1,4 +1,4 @@
-// 聊天裡的約定：有人說「星期六下午一起開會」，那一則下面出現一行「加到共同日程 · 12月26日（六）下午 3:00」。
+// 聊天裡的約定：有人說「星期六下午一起開會」，那一則下面出現一行「加到共同日程 · 12/26（六）下午 3:00」。
 // 只在這台裝置上比對文字（os/shared/when.mjs），不問 AI、不把訊息送去哪裡。按了才會打開「確認約定」，發出去之後要對方也同意才進日程。
 // 不想看到就關掉：聊天資訊的「約定提示」，或共同日程右上角的選單（設定 cal.hint，跟著帳號走）。
 import { h, icon } from '../social/kit.mjs';
@@ -28,7 +28,8 @@ export default function (X) {
     if (!usable(C)) return null; const x = C.live?.calendar && added(C, m); if (x && x.state !== 'canceled') return { x };
     if (x || !on()) return null; const r = find(m, C); return r && (r.allDay ? (r.until || r.at) + 864e5 : r.at) > Date.now() ? { r } : null;
   }
-  const say = (r) => dateShort(r.at) + (r.allDay ? '' : clock(r.at));
+  /** 今天、明天直接說，其他寫日期（短一點，一行放得下） */
+  const say = (r) => { const d = Math.round((new Date(r.at).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5); return (d === 0 ? '今天' : d === 1 ? '明天' : dateShort(r.at).replace(/^(\d+)月(\d+)日/, '$1/$2')) + (r.allDay ? '' : clock(r.at)); };
 
   X.salt((m, C) => { const t = m.kind === 'text' ? hint(m, C) : null; if (!t) return ''; wake(C); return t.x ? 'cx' + t.x.state + t.x.due : 'cr'; });
   X.look((node, m, C) => {

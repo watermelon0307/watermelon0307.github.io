@@ -103,7 +103,7 @@ function show({node,resolve},x,y){
       b.onpointerenter=e=>{if(e.pointerType==='mouse')b.focus({preventScroll:true})}
       const art=artOf(a.icon,a.label)
       if(art){const g=drawing(art);if(!a.confirm&&!a.danger)g.style.color='var(--wk-ink-2,#5d566e)';b.append(g)}
-      else if(iconed)b.append(piece(a.icon||'','flex:none;width:20px;text-align:center'))
+      else if(iconed)b.append(piece(/^[a-z][\w-]+$/i.test(a.icon||'')?'':a.icon||'','flex:none;width:20px;text-align:center'))   // 這裡沒有的圖示就留空，不把名字印出來
       const words=piece(a.label,'flex:1;min-width:0')
       if(a.disabled&&typeof a.disabled==='string')words.append(piece(a.disabled,'display:block;margin-top:2px;font-size:12.5px;color:var(--wk-ink-2,#5d566e)'))
       b.append(words)

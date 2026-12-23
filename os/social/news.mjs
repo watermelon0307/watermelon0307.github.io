@@ -5,7 +5,7 @@
 // 該不該提醒由伺服器的 warmth_link_news 決定（免打擾、特別關注、靜音傳送、隱藏、封鎖、訊息串），這裡只管這台裝置：
 //   設定 › 通知與聲音的「訊息通知」「通知預覽」「深夜勿擾」（YWPreferences，跟角色的訊息同一份），
 //   正在看的那個聊天室不提醒（上面蓋著小程式就會跳），停在聊天列表時只響不跳（列表自己會變），畫面沒在前面時交給推播。
-import { rpc, uid, prefs } from './net.mjs';
+import { rpc, uid, prefs, gist } from './net.mjs';
 import { vault } from './media.mjs';
 import { ring, unlock } from './rings.mjs';
 
@@ -45,7 +45,7 @@ const hang = () => { const c = call; if (!c) return; call = null; clearTimeout(c
 async function show(x, now) {
   const P = settings(), at = looking(), here = at.room === x.room || (x.thread && at.home === x.room); if (!P.notify || (here && !at.covered)) return;
   const full = P.preview === 'full', key = 'room:' + (x.thread || x.room), age = Math.max(0, now - Date.parse(x.at)); if (age > NEW) return;
-  const what = x.call === 'videocall' ? '視訊通話' : '語音通話', say = x.call ? what : full ? x.text : '傳了一則訊息', text = x.group ? x.who + '：' + say : say;
+  const what = x.call === 'videocall' ? '視訊通話' : '語音通話', say = x.call ? what : full ? gist(x.text) : '傳了一則訊息', text = x.group ? x.who + '：' + say : say;
   center()?.friend?.({ key, room: x.room, id: x.id, thread: x.thread || '', call: !!x.call, name: x.title, text: x.call || full ? text : '傳了一則訊息', at: Date.parse(x.at), full: full || !!x.call });
   if (document.hidden) return;   // 沒在看這個 App：由系統的推播通知，不在背景出聲
   const pic = x.group ? '' : await face(x.from);

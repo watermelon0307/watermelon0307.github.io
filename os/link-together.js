@@ -1,6 +1,6 @@
 "use strict";
-/* WARMTH Together · the server owns the two seats, turns, clock and saved drawing. */
-window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media}) {
+/* 雙人活動：兩個座位、輪到誰、計時、存下來的畫都由伺服器管。 */
+window.WarmthTogether = function ({L,S,el,add,svg,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media,calls,touch}) {
   const titles={voicecall:'語音通話',videocall:'視訊通話',grid:'圈圈叉叉',draw:'一起畫畫',study:'一起學習',music:'一起聽歌',video:'一起看影片'};
   /** 這個檔案畫得出來的邀請；其他型別交給 os/link/ 的擴充 */
   const knows=m=>m.kind==='activity' && !!m.meta && (m.meta.type in titles || ['casebook','studio','play'].includes(m.meta.type));
@@ -8,26 +8,32 @@ window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,t
     if(m.meta?.type==='casebook'){
       const title=['第七封潮信','消失的首映','玻璃花房的雪'][m.meta.story];
       return el('button.lk-bub.lk-invite',{'data-a':'case-room','data-id':m.meta.activity},[
-        el('small',{text:'WARMTH  /  MIST HARBOUR'}),el('b',{text:title||'霧港調查社'}),
-        el('span',{text:'真人推理 · 查看調查  ›'})
+        el('small',{text:'真人推理'}),el('b',{text:title||'霧港調查社'}),
+        el('span',{text:'查看調查'})
       ]);
     }
     if(m.meta?.type==='studio'){
       return el('button.lk-bub.lk-invite',{'data-a':'studio-room','data-id':m.meta.activity},[
-        el('small',{text:'ANGEL  /  STUDIO'}),el('b',{text:m.meta.kind==='stage'?'共同編劇':'共同寫作'}),
-        el('span',{text:'雙人創作室 · 查看邀請  ›'})
+        el('small',{text:'雙人創作室'}),el('b',{text:m.meta.kind==='stage'?'共同編劇':'共同寫作'}),
+        el('span',{text:'查看邀請'})
       ]);
     }
     if(m.meta?.type==='play'){
       const mode=({farm:'晴田小舖',bake:'月台烘焙屋',canal:'引水花園',kitchen:'潮汐食堂'})[m.meta.mode];
       return el('button.lk-bub.lk-invite',{'data-a':'play-room','data-id':m.meta.activity},[
-        el('small',{text:'WARMTH  /  PLAY'}),el('b',{text:mode||'好友遊戲'}),
-        el('span',{text:'雙人合作 · 查看房間  ›'})
+        el('small',{text:'雙人合作'}),el('b',{text:mode||'好友遊戲'}),
+        el('span',{text:'查看房間'})
       ]);
     }
-    return el('button.lk-bub.lk-invite',{'data-a':m.meta.type.endsWith('call')?'call':'activity','data-id':m.meta.activity},[
-      el('small',{text:'WARMTH  /  TOGETHER'}),el('b',{text:titles[m.meta.type]}),
-      el('span',{text:m.meta.type.endsWith('call')?'查看通話邀請  ›':'雙人私人房間 · 查看邀請  ›'})
+    if (m.meta.type.endsWith('call')) {
+      const [say,on]=calls.note(m,m.sender===S.me?.id), video=m.meta.type==='videocall', left=121000-(Date.now()-new Date(m.at));
+      if (on && left>0) setTimeout(()=>touch(m),left);   // 兩分鐘沒接就過了
+      return el('button.lk-bub.lk-call'+(on?'.on':''),{'data-a':'call','data-id':m.meta.activity},[
+        svg(video?'camera':'phone'),el('b',{text:titles[m.meta.type]}),el('small',{text:say})
+      ]);
+    }
+    return el('button.lk-bub.lk-invite',{'data-a':'activity','data-id':m.meta.activity},[
+      el('small',{text:'一起玩'}),el('b',{text:titles[m.meta.type]}),el('span',{text:'查看邀請'})
     ]);
   }
   async function create(kind) {
@@ -60,7 +66,7 @@ window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,t
       element?.pause?.();
       if (url) URL.revokeObjectURL(url);
     }
-    openSheet('WARMTH Together',[title,people,stage,actions],{cls:'tall',onClose:stop});
+    openSheet('雙人活動',[title,people,stage,actions],{cls:'tall',onClose:stop});
     function sync() {
       if (closed || !stage.isConnected || S.chat!==C) return stop();
       if (!L.hidden()) update();
@@ -87,14 +93,14 @@ window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,t
     }
     function render() {
       const s=state,host=s.host===me,joined=s.players.includes(me),done=s.phase==='done';
-      title.replaceChildren(el('b',{text:titles[s.kind]}),el('small',{text:'私人房間 · WT-'+id.slice(0,8).toUpperCase()}));
+      title.replaceChildren(el('b',{text:titles[s.kind]}));
       people.replaceChildren(...s.players.map(p=>el('div',null,[
         el('b',{text:p===me?'我':memName(p)}),el('small',{text:(p===s.host?'房主':'好友')+' · '+(s.ready.includes(p)?'已準備':'未準備')})
       ])));
       actions.replaceChildren();
       function btn(label,cmd) { add(actions,action(label,()=>update(cmd))); }
       if (done) {
-        title.append(el('small',{text:s.winner?(s.winner===me?'你贏了！':'對方獲勝'):'活動已結束'}));
+        title.append(el('small',{text:s.winner?(s.winner===me?'你贏了':'對方獲勝'):'活動已結束'}));
         element?.pause?.();clearInterval(clock);
       } else if (!joined) btn('接受邀請並加入','join');
       else {

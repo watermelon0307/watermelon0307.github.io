@@ -1202,8 +1202,9 @@
     if (nest && nest.open) return true;
     var r = findRoot();
     if (!r) return true;
+    // 真人聊天、好友中心、個人主頁、小程式每一頁都有自己的返回鍵：內容晚到、或剛好被一張面板蓋住時，外殼也不要再疊一顆上去。
+    if (ROUTED.has(PAGE)) return true;
     // 錢包有固定返回鍵。明細暫時擋住它時，外殼不應再疊一顆「回到聊天」。
-    if (PAGE === 'Link') return true; // The RPC can finish after the shell checks for a back button.
     if (PAGE === 'Store' && r.querySelector('.st-top [data-s="back"]')) return true;
     var rr = r.getBoundingClientRect(), s = FLEX ? 1 : rr.width / DESIGN_W || 1;
     var els = r.querySelectorAll('a[href], button, [role="button"]');

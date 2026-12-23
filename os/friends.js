@@ -46,7 +46,7 @@
       remote: true, key: 'friend:' + r.id, id: r.id, pid: peer?.id || '', name: peer ? peer.remark || peer.nickname : r.name, alt: peer?.nickname || '',
       avatar: L.okImg(peer ? peer.avatar : r.avatar), isGroup: r.kind === 'group' || r.ai, mixed: r.ai, n: r.n || 0,
       ts: Date.parse(r.at) || 0, pinned: r.pinned, muted: !!r.muted, unread: r.muted ? 0 : r.unread, quiet: !!r.muted && r.unread > 0, threads: [], sys,
-      sig: last ? prefix + (sys ? L.tidy(last.text) : last.text) : t('noMsg')
+      sig: last ? prefix + (sys ? L.tidy(last.text) : L.gist ? L.gist(last.text) : last.text) : t('noMsg')
     };
   }
   /** x：wx.js 給的 { esc, svg, avatar, I, tab(), canon(), people()（AI 角色幾位） } */

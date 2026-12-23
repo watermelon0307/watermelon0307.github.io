@@ -1,6 +1,7 @@
 // 社交功能跟伺服器說話的地方：包住 window.WarmthLink（os/link-api.js，頁面要先載入它）。
 // 規則：Realtime 只會說「有東西變了」，內容一律再用 RPC 拿；權限全部由伺服器判斷，這裡不做任何放行。
 import { h, btn, empty, icon, waiting } from './kit.mjs';
+import { asContent } from './dom.mjs';
 import { uuid } from '../shared/uuid.mjs';
 export { uuid };
 const L = () => window.WarmthLink;
@@ -19,6 +20,8 @@ export const minor = () => !!L()?.protectedMode?.() || !!me()?.minor;
 /** 這次登入還是不是同一個人：等很久的動作做完之前再問一次 */
 export const guard = () => L()?.loginGuard?.() || (() => true);
 export const hidden = () => (L()?.hidden ? L().hidden() : document.hidden);
+/** 訊息的一行預覽：拿掉排版的記號 */
+export const gist = (t) => L()?.gist?.(t) ?? String(t || '');
 /** 沒有這個 RPC（伺服器還沒更新）就回 fallback，其他錯誤照丟 */
 export const maybe = (p, fallback) => p.catch((e) => { if (e?.code === 'MISSING') return fallback; throw e; });
 
@@ -35,7 +38,7 @@ export async function enter(stage, title, start) {
       return;
     }
     const W = window.WOS, out = gate.state === 'signedOut', held = gate.state === 'held';
-    wait.draw(() => h('div', { style: { paddingTop: '56px' } }, empty({ icon: held ? 'ban' : out ? 'user' : gate.state === 'offline' ? 'cloud-off' : 'hourglass', title: held ? '好友功能已停用' : out ? '先登入 WARMTH 帳號' : gate.state === 'offline' ? '連不上伺服器' : '好友功能還沒開通', text: held ? String(gate.msg || '').replace(/^好友功能已停用，?/, '') : gate.msg,
+    wait.draw(() => h('div', { style: { paddingTop: '56px' } }, empty({ icon: held ? 'ban' : out ? 'user' : gate.state === 'offline' ? 'cloud-off' : 'hourglass', title: held ? '好友功能已停用' : out ? '先登入 WARMTH 帳號' : gate.state === 'offline' ? '連不上伺服器' : '好友功能還沒開通', text: held ? String(gate.msg || '').replace(/^好友功能已停用，?/, '') : /^現在連不上/.test(gate.msg) ? '請檢查網路' : gate.msg,
       action: held ? { label: '查看處理結果', onclick: () => import('./go.mjs').then((m) => m.go(stage, 'safety')) } : out ? { label: '帳號與登入', onclick: () => W?.go?.('Account') } : null }), h('div', { style: { textAlign: 'center' } }, btn('再試一次', stage.run(go), { kind: 'text', icon: 'refresh' }))));
   };
   await go();
@@ -73,7 +76,7 @@ export function watch(topics, refresh, { live = 90000, poll = 15000, first = fal
 export function cache(name, max = 600000) {
   const key = 'warmth.acct.social.' + name;
   return {
-    get() { try { const j = JSON.parse(localStorage.getItem(key) || 'null'); return j && j.u === uid() ? j.v : null; } catch { return null; } },
+    get() { try { const j = JSON.parse(localStorage.getItem(key) || 'null'); return j && j.u === uid() ? asContent(j.v) : null; } catch { return null; } },   // 朋友寫的內容存過一次，記號會不見，拿出來要再標
     at() { try { const j = JSON.parse(localStorage.getItem(key) || 'null'); return j && j.u === uid() ? j.t : 0; } catch { return 0; } },
     set(v) { try { const s = JSON.stringify({ u: uid(), t: Date.now(), v }); if (s.length <= max) localStorage.setItem(key, s); else localStorage.removeItem(key); } catch { /* 空間不夠：不快取 */ } return v; },
     drop() { try { localStorage.removeItem(key); } catch { /* 略過 */ } }

@@ -4,7 +4,7 @@
 // 每個帳號在這台各有一塊：yw-idn.js 給鍵名加前綴、給資料庫名加後綴，登出之後的頁面看到的已經是別塊。
 // 所以登出時先在那一塊記下是誰（warmth.acct.left）、能刪多少先刪多少，頁面重新載入後由登入頁（intro/auth-more.js）或外殼（warmth-os.js）刪完。
 // 這裡一律用實際的名稱：localStorage[鍵]、delete localStorage[鍵] 不經過 yw-idn.js，資料庫用它留的 __ywIdbRaw。這個檔案不靠別的檔案，登入頁沒有好友系統那一套。
-const MARK = 'warmth.acct.left', BOX = 'warmth.acct.social.', BELL = 'warmth.local.notify.v1';
+const MARK = 'warmth.acct.left', BOX = 'warmth.acct.social.', BELL = 'warmth.local.notify.v1', PLANS = 'warmth.acct.link.plans';   // PLANS：日程總表和主畫面小組件用的那一份（os/shared/plans.mjs：好友的名字、約定、寵物）
 
 /** cache() 的名字裡，登出後留著的（結尾是點的＝這樣開頭的都算）。沒寫在這裡的都會刪 */
 export const MINE = ['outbox', 'prefs', 'action.pending', 'hundredwait', 'homedraft', 'folders-open', 'cal.view', 'draw.tools',
@@ -18,7 +18,7 @@ const plots = () => Object.keys(localStorage).filter((k) => k.endsWith(MARK)).ma
 
 async function wipe({ at, id }) {
   const st = json(at + 'yw.idn'), alts = st?.acct === id && Array.isArray(st.list) ? st.list.map((x) => x?.identity_id).filter((x) => x && x !== st.origin) : [];   // 這個帳號的小號：各有自己的資料庫與通知
-  for (const k of Object.keys(localStorage)) if (k.startsWith(at + BOX) && !mine(k.slice((at + BOX).length))) delete localStorage[k];
+  for (const k of Object.keys(localStorage)) if (k === at + PLANS || (k.startsWith(at + BOX) && !mine(k.slice((at + BOX).length)))) delete localStorage[k];
   for (const k of [at, ...alts.map((a) => 'idn:' + a + ':')].map((p) => p + BELL)) {
     const o = json(k); if (Array.isArray(o?.list) && o.list.some((e) => e?.kind === 'friend')) localStorage[k] = JSON.stringify({ ...o, list: o.list.filter((e) => e?.kind !== 'friend') });
   }

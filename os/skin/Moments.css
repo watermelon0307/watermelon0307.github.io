@@ -51,7 +51,7 @@ html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .sec { background: var(--c-fill); border: 0; }
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .cin { background: var(--c-fill) !important; border: 0 !important; box-shadow: inset 0 0 0 1px var(--c-line-2); }
 /* 選項、徽章、按鈕 */
-html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip { height: 34px; border: 0; background: var(--c-fill-2); box-shadow: none; color: var(--c-ink-2); font-weight: 500; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip { height: 36px; border: 0; background: var(--c-fill-2); box-shadow: none; color: var(--c-ink-2); font-weight: 500; }
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip[aria-pressed="true"] { background: var(--c-btn); color: var(--c-btn-ink); box-shadow: none; font-weight: 600; }
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip .nw { background: var(--c-badge); color: var(--c-badge-ink); font-weight: 600; }
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .chip[aria-pressed="true"] .nw { background: var(--c-btn-ink); color: var(--c-btn); }
@@ -74,6 +74,11 @@ html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .sheet { background: var(--c-sheet); box-shadow: 0 0 0 1px var(--c-line), var(--c-float); }
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .toast { background: var(--c-sheet); border: 0; box-shadow: 0 0 0 1px var(--c-line-2), var(--c-shadow); color: var(--c-ink); font-weight: 500; }
 html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .shbk { background: var(--c-scrim); }
+/* 留言列浮在時間軸上面：模糊拿掉以後要用實心底，不然後面的字會透出來；送出鈕用按鈕那一組（原本深底深字） */
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .rb.gl { background: var(--c-sheet); box-shadow: 0 0 0 1px var(--c-line), var(--c-float); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .rb .field { background: var(--c-fill-2); }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .rb .send { background: none; }
+html.wk #mroot:is([style*="--acc: #9CCBFF"], [style*="--acc: #DDA1B7"], html:not([data-chat-style="warmth"]) *) .rb .send[aria-pressed="true"] { background: var(--c-btn); color: var(--c-btn-ink); }
 
 /* ---------- 跟著聊天排版的版面 ---------- */
 /* 貼著邊的時間軸（墨線、綠泡泡、晚霞、奶油黃、青檸、薄荷、藍天）：貼文不是一張一張的卡，用細線隔開 */

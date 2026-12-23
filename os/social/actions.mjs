@@ -23,20 +23,20 @@ export const FEATURES = {
 const SHARED = { memory: '大家簽名收錄的記憶', memoir: '選進回憶冊的內容', theme: '大家都看得到的記憶、日記、日程等文字' };
 /** 只要我自己同意就能用的：讀到的是我同意的範圍，別人的話沒有他本人同意，伺服器一樣不給 */
 export const SOLO = new Set(['host', 'translate', 'assist']);
-/** 問同意。我同意了就回傳 { ok:全部的人都同意, people }，不同意是 null */
-export async function askConsent(stage, { room, feature }) {
-  let s = await rpc('ai_scope', { p_room: room, p_feature: feature }); if (s.mine && (s.ok || SOLO.has(feature))) return s;
+/** 問同意。我同意了就回傳 { ok:全部的人都同意, people }，不同意是 null。edit＝已經同意過，再打開來改讀取範圍 */
+export async function askConsent(stage, { room, feature, edit }) {
+  let s = await rpc('ai_scope', { p_room: room, p_feature: feature }); if (!s.mine) edit = false; else if (!edit && (s.ok || SOLO.has(feature))) return s;
   const [, use] = FEATURES[feature], me = pid(), what = SHARED[feature], old = s.people.find((p) => p.id === me); let past = !!old?.all || !!what && !s.mine;   // 以前同意過「包括之前的」就照實顯示
-  const rest = () => s.people.filter((p) => p.id !== me && !p.on).length, asked = () => s.mine && rest() > 0;
+  const rest = () => s.people.filter((p) => p.id !== me && !p.on).length, asked = () => !edit && s.mine && rest() > 0;
   const invite = stage.run(async () => { await rpc('send', { p_room: room, p_kind: 'card', p_body: '', p_meta: { card: { t: 'consent', feature } }, p_client_id: uuid() }); stage.toast('已發到聊天'); sheet.close(s.people.length > 2 ? 'ok' : undefined); });
-  const agree = stage.run(async () => { s = await rpc('ai_scope', { p_room: room, p_feature: feature, p_on: true, p_past: past }); if (!s.ok && !SOLO.has(feature) && s.people.length === 2) { sheet.title('等待對方同意'); sheet.redraw(); foot(); } else sheet.close('ok'); });
-  const sheet = stage.sheet({ title: asked() && s.people.length === 2 ? '等待對方同意' : what ? '允許 AI 讀取共同內容？' : '允許 AI 讀取聊天？', body: () => [
+  const agree = stage.run(async () => { s = await rpc('ai_scope', { p_room: room, p_feature: feature, p_on: true, p_past: past }); if (!edit && !s.ok && !SOLO.has(feature) && s.people.length === 2) { sheet.title('等待對方同意'); sheet.redraw(); foot(); } else sheet.close('ok'); });
+  const sheet = stage.sheet({ title: edit ? 'AI 可讀取' : asked() && s.people.length === 2 ? '等待對方同意' : what ? '允許 AI 讀取共同內容？' : '允許 AI 讀取聊天？', body: () => [
     h('p.so-lead', 'AI 僅讀取' + (what ? what + '，用於' : '已同意成員的訊息，用於') + use + '。'),
-    !s.mine && list(switchRow({ title: what ? '包含以前的內容' : '包含歷史訊息', sub: past ? (what ? '過去與後續內容' : '過去與後續訊息') : what ? '僅讀取後續內容' : '僅讀取後續訊息', on: past, onchange: (v) => { past = v; sheet.redraw(); } })),
+    (!s.mine || edit) && list(switchRow({ title: what ? '包含以前的內容' : '包含歷史訊息', sub: past ? (what ? '過去與後續內容' : '過去與後續訊息') : what ? '僅讀取後續內容' : '僅讀取後續訊息', on: past, onchange: (v) => { past = v; sheet.redraw(); } })),
     rest() > 0 && h('p.so-note', '尚有 ' + rest() + ' 位成員未同意'),
     h('p.so-note.so-safe', icon('shield-check'), '可隨時於 AI 權限中心撤回授權。')
   ] });
-  const foot = () => sheet.foot(asked() ? [btn('邀請同意', invite, { kind: s.people.length > 2 ? '' : 'main', icon: 'send' }), s.people.length > 2 && btn('繼續', () => sheet.close('ok'), { kind: 'main' })] : btn('同意授權', agree, { kind: 'main', block: true }));
+  const foot = () => sheet.foot(asked() ? [btn('邀請同意', invite, { kind: s.people.length > 2 ? '' : 'main', icon: 'send' }), s.people.length > 2 && btn('繼續', () => sheet.close('ok'), { kind: 'main' })] : btn(edit ? '儲存' : '同意授權', agree, { kind: 'main', block: true }));
   foot();
   return (await sheet.done) === 'ok' ? s : null;
 }

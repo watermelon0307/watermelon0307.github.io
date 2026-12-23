@@ -3,6 +3,7 @@
 import { css, empty, h, list, nameOf, row, section, switchRow, time } from '../social/kit.mjs';
 import { rpc, watch } from '../social/net.mjs';
 import { FEATURES, askConsent, menu } from '../social/actions.mjs';
+import { go } from '../social/go.mjs';
 import { digestPage, result, seen, span } from './ai-digest.mjs';
 import { askPage, auto, translatePage, translating } from './ai-talk.mjs';
 await css(import.meta.url, './ai.css');
@@ -55,7 +56,7 @@ export default function (X) {
         row({ icon: 'gamepad', tone: 't4', title: 'AI 主持人', value: '免費起', onclick: () => X.mini('host') }),
         row({ icon: 'languages', tone: 't2', title: '翻譯官', value: translating(C) ? '已開啟' : '已關閉', onclick: () => translatePage(X, stage, C, tr.kick, load) }),
         row({ icon: 'message-circle', tone: 't1', title: '問 AI', onclick: () => askPage(X, stage, C) }))),
-      section(null, { key: 'log' }, list(row({ icon: 'history', title: '使用紀錄', onclick: () => history(stage, C) })))
+      section(null, { key: 'log' }, list(row({ icon: 'shield-check', title: 'AI 權限中心', onclick: () => go(stage, 'ai') }), row({ icon: 'history', title: '使用紀錄', onclick: () => history(stage, C) })))
     ]; });
     load(); menu().then((m) => { items = m; v.redraw(); }); v.onShow(load); v.on(watch(['ai'], load));
   });
@@ -64,7 +65,7 @@ export default function (X) {
   X.info(() => ({ at: 'tail', node: h('div.lk-list', X.kv('AI 讀取權限', '', 'ai-access')) }));
 
   X.card('card:consent', (m, C) => { const f = m.meta.card?.feature, label = FEATURES[f]?.[0] || 'AI', mine = X.isMine(m);
-    return h('button.aih-card', { 'data-menu': '1', onclick: async () => { if (!FEATURES[f]) return; if (mine) return X.call('ai-access'); const s = X.sheets(), was = await rpc('ai_scope', { p_room: C.id, p_feature: f }).catch((e) => (X.fail(e), null)); if (!was || X.S.chat !== C) return; if (was.mine) return s.toast('你已經同意了'); if (await askConsent(s, { room: C.id, feature: f })) s.toast('已同意'); } }, h('small', 'AI 讀取授權'), h('b', label), h('em', mine ? '查看狀態' : '選擇是否同意')); });
+    return h('button.aih-card', { 'data-menu': '1', onclick: async () => { if (!FEATURES[f]) return; if (mine) return X.call('ai-access'); const s = X.sheets(), was = await rpc('ai_scope', { p_room: C.id, p_feature: f }).catch((e) => (X.fail(e), null)); if (!was || X.S.chat !== C) return; const edit = was.mine; if (await askConsent(s, { room: C.id, feature: f, edit })) s.toast(edit ? '已儲存' : '已同意'); } }, h('small', 'AI 讀取授權'), h('b', label), h('em', mine ? '查看狀態' : '選擇是否同意')); });
   X.card('card:digest', (m, C) => { const d = m.meta.card || {}; if (!d.points) return h('div.aih-card', { 'data-menu': '1' }, h('small', '聊天摘要'), h('b', String(m.body || '').replace(/^\[聊天摘要\]\s*/, '') || '傳送中…'));
     return h('button.aih-card', { 'data-menu': '1', 'data-no-hans': '', onclick: () => X.over.open((stage) => result(X, stage, C, { decisions: [], todos: [], voices: [], ...d }, null)) }, h('small', '聊天摘要・' + d.n + ' 則'), h('b', d.title), h('ul', d.points.slice(0, 3).map((x) => h('li', x))), h('em', '查看全部')); });
 }
