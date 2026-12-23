@@ -14,7 +14,7 @@ const shot=async n=>{if(!shots)return;await mkdir(shots,{recursive:true});await 
 const frame=async p=>(await page.locator('.wos-win[data-page="'+p+'"] iframe').last().elementHandle({timeout:20000})).contentFrame();
 const K='warmth.local.screenlock.v1',ST='warmth.local.screenlock.st';
 await context.addInitScript(tone=>{
-  if(top!==self)return;
+  if(top!==self||location.protocol==='about:')return;
   Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
   if(!sessionStorage.getItem('warmth.intro.session')&&!localStorage.getItem('test.intro'))sessionStorage.setItem('warmth.intro.session','1');
   const o={'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1','warmth.guide.offer.v1':'1','warmth.create.auto':'off','warmth.livewall':'off','warmth.install.hint':'1',yowen_session:JSON.stringify({id:'lock_home',login:'lock',nick:'小雨'})};
@@ -156,6 +156,8 @@ try{
   assert.deepEqual(await page.evaluate(()=>__logins),['rain@example.com','rain@example.com']);assert.deepEqual(await kept(),[null,null,'{"keep":"MY_NOTE"}']);await L().locator('[data-k="later"]').click();await gone();
   console.log('✓ 三條忘記的出路都只拿掉鎖屏，資料還在');
 
+  // 直接開單一頁面：回外殼從鎖屏進來
+  await arm();const lone=await context.newPage();await lone.goto(base+'/os/Notes.dc.html',{waitUntil:'commit'}).catch(()=>{});await lone.waitForURL(u=>!u.pathname.startsWith('/os/'));await lone.close();await open(PAT);await gone();
   // 開場：鎖著時先不播，解鎖後才播
   await page.evaluate(([k,v])=>{localStorage.setItem(k,v);localStorage.setItem('test.intro','1');localStorage.setItem('warmth.intro.pick','1');},[K,raw]);await page.close();
   page=await context.newPage();page.setDefaultTimeout(12000);watch(page);await page.goto(base+'/index.html?x=1',{waitUntil:'domcontentloaded'});await L().locator('.lk-pat').waitFor({timeout:30000});
@@ -165,10 +167,26 @@ try{
 
   // 鎖屏的檔案載不到：先請人重試，再不行就放行
   block=true;page=await context.newPage();page.setDefaultTimeout(20000);await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
-  await page.getByText('鎖屏沒有載入').waitFor({timeout:30000});assert.ok(await locked());assert.equal(await page.getByRole('button',{name:'先進去'}).count(),0);
+  await page.getByText('鎖屏沒有載入').waitFor({timeout:30000});assert.ok(await locked());assert.equal(await page.getByRole('button',{name:'先進去'}).count(),0);await shot('loadfail');
   await page.getByRole('button',{name:'再試一次'}).click();await page.getByRole('button',{name:'先進去'}).click();assert.equal(await locked(),false);
   block=false;assert.ok(await page.evaluate(k=>!!localStorage.getItem(k),K),'設定還在，下次照樣鎖');
   console.log('✓ 開場等解鎖後才播；檔案載不到也不會把人關在外面');
+  // Face ID／指紋：用瀏覽器的虛擬驗證器走一遍真的註冊與驗證（要在 localhost，IP 位址不能用）
+  await page.close();page=await context.newPage();page.setDefaultTimeout(12000);watch(page);const home=base.replace('127.0.0.1','localhost');
+  await context.route(home+'/**',r=>r.continue());
+  const cdp=await context.newCDPSession(page);await cdp.send('WebAuthn.enable');
+  const {authenticatorId}=await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  await page.goto(home+'/index.html?from=intro',{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.WarmthOS?.homeReady&&WarmthOS.visible,null,{timeout:60000});
+  await page.evaluate(([k,v])=>localStorage.setItem(k,v),[K,raw]);await page.evaluate(()=>WarmthOS.nav('LockScreen.html',{}));f=await frame('LockScreen');
+  await f.locator('[data-k="bio"]').click();await f.getByText('先確認是你').waitFor();await draw(f,BAD);await f.getByText('不對，再試一次').waitFor();await page.waitForTimeout(1000);await draw(f,PAT);
+  await f.getByRole('button',{name:'用這台裝置驗證'}).click();await f.locator('[data-k="bio"][aria-checked="true"]').waitFor();
+  await f.locator('[data-k="now"]').click();await L().locator('[data-m="bio"]').waitFor();await shot('bio');
+  await cdp.send('WebAuthn.setUserVerified',{authenticatorId,isUserVerified:false});await L().locator('[data-m="bio"]').click();await L().getByText('沒有通過').waitFor();assert.ok(await locked());
+  await cdp.send('WebAuthn.setUserVerified',{authenticatorId,isUserVerified:true});await L().locator('[data-m="bio"]').click();await gone();
+  // 關掉要先確認；關掉之後鍵都拿掉
+  f=await frame('LockScreen');await f.locator('[data-k="off"]').click();if(await f.getByText('先確認是你').count())await draw(f,PAT);await f.locator('[data-k="start"]').waitFor();
+  assert.deepEqual(await page.evaluate(([k,s])=>[localStorage.getItem(k),localStorage.getItem(s)],[K,ST]),[null,null]);
+  console.log('✓ 系統驗證：註冊、沒通過不開、通過才開；關掉鎖屏全部拿掉');
   assert.deepEqual(errors.filter(e=>!/WebGL|webgl|YowenID/.test(e)),[]);
 }catch(e){ console.log('URL',page.url());if(shots)await page.screenshot({path:shots+'/fail.png'}).catch(()=>{});console.log(errors.slice(0,5));throw e;}
 finally{await browser.close();srv.close();}

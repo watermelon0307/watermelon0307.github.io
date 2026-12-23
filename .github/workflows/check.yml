@@ -172,6 +172,9 @@ jobs:
           node tools/check/home-agenda.e2e.mjs
           # 我的空間作品集與「我的名片」：四種來源、預設只有自己、訪客預覽同一套規則、原件不見照實說
           node tools/check/portfolio.e2e.mjs
+          # 鎖屏：預設不載檔案、兩次一樣才打開、錯太多次要等、來電鬧鐘求助露得出來、三條忘記的出路不刪資料、檔案載不到也進得去
+          node tools/check/lock-screen.test.mjs
+          node tools/check/lock-screen.e2e.mjs
           # 通知中心與控制中心：主畫面頂端往下拉／小膠囊／靈動島往下滑，真的訊息與待辦、暫停與勿擾開關、身分隔離（390×844、820×1180）
           node tools/perf-test/notify-center.e2e.mjs
           node tools/check/life-calendar.e2e.mjs

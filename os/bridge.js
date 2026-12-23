@@ -29,6 +29,13 @@
 })();
 (function () {
   'use strict';
+  // 開著鎖屏、卻直接打開單一頁面（沒有外殼蓋著）：回到外殼，從鎖屏進來。只看「有沒有開」，讀不懂的設定當作沒開（同 os/lock-screen.js）
+  try {
+    if (window.top === window) {
+      var LK = JSON.parse(localStorage.getItem('warmth.local.screenlock.v1') || 'null');
+      if (LK && LK.on === true && ((LK.pat && LK.pat.s && LK.pat.h) || (LK.pin && LK.pin.s && LK.pin.h))) { document.documentElement.style.visibility = 'hidden'; location.replace('../index.html'); return; }
+    }
+  } catch (e) { /* 照常開 */ }
   // 外殼（index.html 的 warmth-os.js）還是舊版、這個畫面卻是剛從網路拿的新版：整個 App 重新整理一次。
   // iPhone 留著的舊分頁不會自己更新，只要主畫面或任何 App 重新載入，就會在這裡換成新版。每個分頁最多一次，不會一直重整。
   try {

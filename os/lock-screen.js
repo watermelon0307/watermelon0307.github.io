@@ -40,8 +40,8 @@
   }
   function make(kind, value) { var s = b64(rnd(16)); return derive(kind, value, s, ITER).then(function (h) { return { s: s, h: h, i: ITER }; }); }
   function same(a, b) { if (typeof a !== 'string' || a.length !== b.length) return false; for (var i = 0, d = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
-  /** 答案：全形半形、大小寫、前後與多餘的空白不算錯 */
-  function answerOf(s) { s = String(s == null ? '' : s); try { s = s.normalize('NFKC'); } catch (e) { /* 略過 */ } return s.trim().toLowerCase().replace(/\s+/g, ' '); }
+  /** 答案：全形半形、大小寫、空白不算錯 */
+  function answerOf(s) { s = String(s == null ? '' : s); try { s = s.normalize('NFKC'); } catch (e) { /* 略過 */ } return s.toLowerCase().replace(/\s+/g, ''); }
 
   // 錯誤次數：解鎖和密保問題分開算（有人一直畫錯，主人還是可以馬上回答問題）
   function slot(kind) { return kind === 'qa' ? ['qn', 'qu'] : ['n', 'u']; }
@@ -368,6 +368,7 @@
     html.appendChild(el);   // 放在 <html> 底下：角色鎖機（os/phone-agent.js）會把 body 裡其他東西設成不能按
     el.addEventListener('click', onClick);
     el.addEventListener('submit', onSubmit);
+    el.addEventListener('input', function () { err(''); });
     ['pointerdown', 'keydown'].forEach(function (k) { el.addEventListener(k, function (e) { e.stopPropagation(); }); });
   }
   var ABOVE = '#wos-island,#ywp-root,#wos-stuck,#wos-lockfail,#ywlock,[class*="captcha" i],[id*="captcha" i]';   // 鎖著時還露在上面的：來電與計時、鬧鐘、打不開時的說明、人機驗證
