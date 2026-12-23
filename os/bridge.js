@@ -556,6 +556,12 @@
     var dw = Math.max(DESIGN_W, Math.min(W / s, DW_MAX));
     return { s: s, h: H / s, x: Math.max(0, (W - dw * s) / 2), dw: dw };
   }
+  // 畫面置中時，兩邊對齊整數像素（比例最多小千分之五）：落在小數上的話，邊緣會混進底色，變成一條深色細線
+  function snap(g, W, H) {
+    if (!(g.x > 0)) return g;
+    var x = Math.ceil(g.x), s = (W - 2 * x) / g.dw;
+    return { s: s, h: H / s, x: x, dw: g.dw };
+  }
   // 記住同一個寬度下見過最高的高度；寬度沒變、高度少了 120px 以上，就是鍵盤（或輸入法的工具列）蓋上來了
   var kbW = 0, kbMaxH = 0;
   function kbOpen(W, H) {
@@ -574,7 +580,7 @@
     if (FLEX) {                       // 自己排版：不縮放，整個視窗就是畫布
       if (!HTML.classList.contains('wos-flex')) HTML.classList.add('wos-flex');
       g = { s: 1, h: H, x: 0, dw: W };
-    } else g = sizing(W, H);
+    } else g = snap(sizing(W, H), W, H);
     var st = document.documentElement.style;
     setVar(st, '--wos-s', String(g.s));
     setVar(st, '--wos-h', g.h.toFixed(2) + 'px');

@@ -54,5 +54,13 @@ try {
   await r.page.setViewportSize({ width: 1024, height: 768 }); await sleep(1500); assert.equal(await bg(), 'celadon-day-w', '橫的換成橫的圖'); await r.page.setViewportSize({ width: 390, height: 844 }); await sleep(1000);
   await h.evaluate(() => { localStorage.setItem('warmth.ui.tone', 'night'); }); await r.boot(); h = await r.nav('Home.dc.html', 2000); for (let i = 0; i < 20 && await bg() !== 'celadon-night-p'; i++) await sleep(200); assert.equal(await bg(), 'celadon-night-p', '夜裡換成夜的圖');
   ok('主畫面桌布庫選得到，日夜、橫直自己換圖');
+
+  /* 平板、小螢幕：畫面置中時兩邊要落在整數像素，不然邊緣混進底色，會多一條深色細線 */
+  for (const [w, hh] of [[375, 667], [820, 1180], [1180, 820], [1366, 1024], [834, 1194]]) {
+    await r.page.setViewportSize({ width: w, height: hh }); await h.waitForFunction((w) => innerWidth === w, w); await sleep(250);
+    const b = await h.evaluate(() => { const q = document.querySelector('.hroot').getBoundingClientRect(); return [q.left, q.right, q.height]; });
+    assert(b[0] > 0 && b.slice(0, 2).every((v) => Math.abs(v - Math.round(v)) < .02) && Math.abs(b[2] - hh) < 1, w + '×' + hh + ' 兩側沒有對齊像素 ' + b);
+  }
+  ok('平板和小螢幕置中時兩側對齊像素，沒有深色細線');
   assert.deepEqual(r.errs, []); console.log('整套主題的搭配都沒問題');
 } finally { await r.close(); }

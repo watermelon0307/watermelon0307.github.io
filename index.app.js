@@ -2670,6 +2670,9 @@ function AS(e, A, force, device, deviceOnly=false) {
         if (typeof e==="string" && e.startsWith("sqlite:")) store.delete(ywSaveToken(e));
         if (A) store.put(A,e);
         else store.delete(e);
+        // 頁面關掉時，還沒提交的交易會整筆取消：不等成功事件，現在就提交。
+        // pair 還要在回呼裡接著排請求，不能先提交。
+        if (!pair) i.commit?.();
       }
     } catch {
       // A synchronous structured-clone error must not commit just one half.
@@ -2998,7 +3001,7 @@ class FIA {
         this.submitSnapshot = null;
         clearTimeout(timer);
         if (frame) cancelAnimationFrame(frame);
-        try { resolve(gF ? undefined : force || document.hidden ? AS(this.key,bytes) : ywWriteLarge(this, bytes)); }
+        try { resolve(gF || zs.get(this.key)!==bytes ? undefined : force || document.hidden ? AS(this.key,bytes) : ywWriteLarge(this, bytes)); }
         catch (error) { reject(error); }
       };
       const frame = requestAnimationFrame(() => {
@@ -3017,7 +3020,10 @@ class FIA {
   }
   async flush(automatic = false) {
     this.cancel();
-    this.submitSnapshot?.(true);
+    // 強制存檔（離開頁面、備份）接著就會寫一份更新的：還沒送出的舊快照不必先寫，
+    // 不然新的那份要排在它後面，頁面關掉時來不及。
+    const replacing = !automatic && this.changed && !!this.key && !gF && !this.inTx;
+    if (!replacing) this.submitSnapshot?.(true);
     if (!this.key || gF || this.inTx) return;
     // IndexedDB 會複製整份資料庫。前一筆還在寫時，後續自動存檔只記「有修改」。
     // 強制存檔可越過這個限制，交易依建立順序完成，舊回呼不能重設新狀態。
@@ -3038,6 +3044,7 @@ class FIA {
       this.sqlChanged=false;
       this.savedBytes=null;
       zs.set(this.key,bytes);
+      if (replacing) this.submitSnapshot?.(true);   // 舊的那份看到有更新的了，就不寫
       writing=this.pendingSave=this.writeSnapshot(bytes,automatic,deviceOnly).then(ok => {
         if (ok === false) throw new Error("本機存檔未完成");
         if (ok && this.pendingSave===writing) this.savedBytes=bytes;
@@ -3049,6 +3056,7 @@ class FIA {
         if (![...DD].some(db => db.saveFailed)) document.getElementById("yw-write-failure")?.remove();
       }
     } catch (error) {
+      if (replacing && !writing) this.submitSnapshot?.(true);   // 新的那份匯不出來：舊的照樣寫下去
       if (!writing || this.pendingSave === writing) {
         this.changed = true;
         if (!this.saveFailed && DD.has(this)) ywWriteWarning();
