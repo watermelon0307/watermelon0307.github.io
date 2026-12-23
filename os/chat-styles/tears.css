@@ -321,11 +321,13 @@ html[data-chat-style="tears"] .cr-room .cr-list{padding-left:12px!important;padd
 }
 
 /* == 小預覽 == */
-[data-cs-pv="tears"] .pl{background:var(--t-row) 50% 0/120px no-repeat,var(--t-bg) 100% 100%/64px no-repeat,var(--c-bg)}
+[data-cs-pv="tears"] .pl{background:var(--t-row) 50% 0/84px no-repeat,var(--t-bg) 100% 100%/64px no-repeat,var(--c-bg)}
 [data-cs-pv="tears"] .pl .t{width:34px;height:14px;margin:8px auto 4px;border-radius:0;opacity:1;background:var(--t-ttl) center/100% 100% no-repeat}
+[data-cs-pv="tears"] .pl .r{height:15px}
 [data-cs-pv="tears"] .pl .a{width:12px;height:12px;border-radius:4px;background:var(--k-avb)}
 [data-cs-pv="tears"] .pl .n{height:14px;border-radius:0;box-shadow:none;background:var(--t-bar) center/100% 100% no-repeat}
-[data-cs-pv="tears"] .pr{background:var(--t-row) 50% 0/120px no-repeat,var(--t-bg) 100% 80%/60px no-repeat,var(--cr-bg)}
+[data-cs-pv="tears"] .pr{background:var(--t-bg) 100% 80%/60px no-repeat,var(--cr-bg)}
+[data-cs-pv="tears"] .pr .t{height:20px;margin-bottom:0;box-shadow:none;background:var(--t-ttl) 50% 100%/30px 10px no-repeat,var(--t-row) 50% 0/84px no-repeat}
 [data-cs-pv="tears"] .pr :is(.bt,.bm){position:relative;height:13px;border-radius:6px}
 [data-cs-pv="tears"] .pr :is(.bt,.bm)::before{content:"";position:absolute;inset:-1.5px;border:8px solid transparent;border-image:var(--t-their) 68 stretch round}
 [data-cs-pv="tears"] .pr .bm::before{border-image-source:var(--t-mine)}
