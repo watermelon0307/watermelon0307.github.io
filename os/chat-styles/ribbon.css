@@ -17,7 +17,7 @@ html[data-chat-style="ribbon"],html [data-cs-pv="ribbon"]{
  --c-acc:#3E7CCB;--c-on-acc:#FFF;--c-acc-soft:#DFECFD;--c-acc-ink:#2A62AA;
  --c-badge:#2F6DC0;--c-badge-ink:#FFF;
  --c-nav:#F3F6FB;--c-nav-solid:#F3F6FB;--c-nav-ink:#3F5880;--c-nav-on:#1F57A3;
- --c-search:#FFFFFF;--c-scrim:#14305C5C;--c-ok:#2C8064;--c-love:#A83A62;--c-bad:#B23A3E;
+ --c-search:#FFFFFF;--c-scrim:#14305C5C;--c-ok:#2C8064;--c-love:#A83A62;--c-bad:#A62F36;
  --c-edge:inset 0 1.5px 0 #FFF;--c-shadow:0 10px 20px -16px #2C5EA6B2;--c-float:0 16px 30px -16px #2C5EA6B2;
  --c-btn:#7FB4F3;--c-btn-ink:#0F2E5C;--c-av-r:30%;
  --c-sans:'PingFang TC','PingFang SC','Hiragino Sans','Noto Sans TC','WarmthSans',system-ui,sans-serif;
@@ -41,7 +41,7 @@ html[data-chat-style="ribbon"],html [data-cs-pv="ribbon"]{
  --r-satinv:linear-gradient(90deg,#A3C8F6 0%,#E3F0FF 26%,#A9CCF7 54%,#8FB9F0 76%,#C4DDFB 100%);
  --r-card:0 0 0 .5px #B7CBE8,inset 0 2px 1px #FFF,inset 0 -5px 7px -5px #A9C4EAB2,0 8px 14px -11px #2C5EA6CC;
  --r-gem:radial-gradient(circle at 100% 112%,#FFFFFF1F 0 78px,#FFFFFF00 79px),radial-gradient(circle at 60% 148%,#FFFFFF1A 0 96px,#FFFFFF00 97px),linear-gradient(135deg,#3670D2,#2356BC 62%,#1D489F);
- --r-dash:#4F7DBB99;
+ --r-dash:#4F7DBB99;--r-under:#CFE1F9D9;
 }
 /* 夜裡 */
 html.wk-night[data-chat-style="ribbon"],html.wk-night [data-cs-pv="ribbon"]{
@@ -57,7 +57,7 @@ html.wk-night[data-chat-style="ribbon"],html.wk-night [data-cs-pv="ribbon"]{
  --c-acc:#9CC1FA;--c-on-acc:#0E1B38;--c-acc-soft:#9CC1FA2E;--c-acc-ink:#BDD6FF;
  --c-badge:#A9CAFF;--c-badge-ink:#0E1F42;
  --c-nav:#202B4C;--c-nav-solid:#202B4C;--c-nav-ink:#BECBE8;--c-nav-on:#F2F6FF;
- --c-search:#121B37;--c-scrim:#03081AA6;--c-ok:#86DBB8;--c-love:#FFB0C6;--c-bad:#FF9E9E;
+ --c-search:#121B37;--c-scrim:#03081AA6;--c-ok:#86DBB8;--c-love:#FFB0C6;--c-bad:#FFAFAF;
  --c-edge:inset 0 1px 0 #C8D8FF2E;--c-shadow:0 12px 24px -16px #000000CC;--c-float:0 18px 34px -16px #000000D9;
  --c-btn:#8DB6F4;--c-btn-ink:#0D1D3D;
  --c-ring:linear-gradient(#A9C6F4,#A9C6F4);
@@ -78,7 +78,7 @@ html.wk-night[data-chat-style="ribbon"],html.wk-night [data-cs-pv="ribbon"]{
  --r-satinv:linear-gradient(90deg,#2B3B6A 0%,#8197C8 26%,#4A5F98 54%,#2F406F 78%,#566EA8 100%);
  --r-card:0 0 0 .5px #6880B480,inset 0 1.5px 1px #A9C0F05C,inset 0 -5px 7px -5px #0A122A,0 10px 16px -11px #000000D9;
  --r-gem:radial-gradient(circle at 100% 112%,#BFD6FF38 0 78px,#BFD6FF00 79px),radial-gradient(circle at 60% 148%,#BFD6FF26 0 96px,#BFD6FF00 97px),linear-gradient(135deg,#3B6CC6,#23499A 62%,#1D3C82);
- --r-dash:#A6BEEE80;
+ --r-dash:#A6BEEE80;--r-under:#121B38D9;
 }
 
 /* 布面：細織紋＋散落的蝴蝶結（圖在這裡才指到對的位置） */
@@ -218,7 +218,7 @@ html[data-chat-style="ribbon"] .cr-room .cr-list[data-shape="def"] .xp-voice{min
 html[data-chat-style="ribbon"] .cr-room .xp-vtt{background:var(--cr-chip)!important}
 html[data-chat-style="ribbon"] .cr-room .cr-meta{text-shadow:0 0 3px var(--c-solid),0 0 5px var(--c-solid)}
 html[data-chat-style="ribbon"] .cr-room .cr-list[data-shape="def"] .cr-row:not(.g-last){margin-bottom:2px}
-html[data-chat-style="ribbon"] .cr-room .cr-meta{font-size:11px!important;padding:2px 6px 0}
+html[data-chat-style="ribbon"] .cr-room .cr-meta{font-size:11px!important;margin-top:2px;padding:1px 7px;border-radius:9px;background:var(--r-under)}
 html[data-chat-style="ribbon"] .cr-room .cr-meta .cr-t,html[data-chat-style="ribbon"] .cr-room .cr-their .cr-meta{display:none!important}
 html[data-chat-style="ribbon"] .cr-room .cr-rd:not(:empty)::after{content:none}
 html[data-chat-style="ribbon"] .cr-room .cr-tybub::after{background:none!important}
@@ -228,6 +228,7 @@ html[data-chat-style="ribbon"] .cr-room .xp-pic{border-radius:24px / 22px!import
 html[data-chat-style="ribbon"] .cr-room .cr-list[data-shape="def"] :is(.xp-card,.ysg,.xp-vtx){border:0!important;border-radius:24px / 22px!important;background:var(--cr-their)!important;color:var(--cr-their-ink)!important;box-shadow:var(--r-card)!important}
 html[data-chat-style="ribbon"] .cr-room .yvp{background:var(--cr-chip);color:var(--c-ink-2)!important;box-shadow:inset 0 0 0 1px var(--c-line-2);font:600 11px/1 var(--c-sans)}
 html[data-chat-style="ribbon"] .cr-room .xq-out{border-radius:12px;background:var(--cr-chip)!important;box-shadow:none;color:var(--c-ink-2);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-chat-style="ribbon"] .cr-room .xq-out .xq-tx{opacity:1}
 /* 紅包與轉帳：寶藍卡面、兩道大圓弧 */
 html[data-chat-style="ribbon"] .cr-room .cr-list button.mcard{width:236px!important;border-radius:22px / 20px!important;background:var(--r-gem)!important;color:#FFF!important;box-shadow:inset 0 1.5px 1px #FFFFFF73,0 10px 16px -10px #1E468ECC!important}
 html[data-chat-style="ribbon"] .cr-room .cr-list button.mcard>span:first-child{display:none}

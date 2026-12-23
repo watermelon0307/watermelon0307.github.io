@@ -218,6 +218,7 @@ html[data-chat-style="tide"] .cr-room .cr-list[data-shape="def"] :is(.xp-card,.y
 html[data-chat-style="tide"] .cr-room .yvp{background:var(--cr-chip);color:var(--c-ink-2)!important;box-shadow:none;font:500 11px/1 var(--c-sans)}
 html[data-chat-style="tide"] .cr-room .xp-vtt{background:var(--cr-chip)!important}
 html[data-chat-style="tide"] .cr-room .xq-out{border-radius:16px;background:var(--cr-chip)!important;box-shadow:none;color:var(--c-ink-2);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-chat-style="tide"] .cr-room .xq-out .xq-tx{opacity:1}
 /* 紅包與轉帳：卡面就是那片水 */
 html[data-chat-style="tide"] .cr-room .cr-list button.mcard{width:240px!important;border-radius:24px!important;background:linear-gradient(100deg,#0E3049EB,#0E3049D1 55%,#0E3049B8),var(--t-pic) 50% 40% / cover!important;color:#FFF!important;box-shadow:var(--t-lift)!important}
 html[data-chat-style="tide"] .cr-room .cr-list button.mcard>span:first-child{display:none}
