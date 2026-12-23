@@ -1,7 +1,7 @@
 import * as T from '../../vendor/three/three.min.js';
 import {library,parts} from './miniature.mjs';
 import {railway,blockParts,skies,railHeight,railInset} from './districts.mjs';
-import {traveler,train,visitor} from './commuter.mjs';
+import {traveler,train,crowd} from './commuter.mjs';
 import {light} from './engine.mjs';
 import {pitch,lots,point,near,areas} from './grid.mjs';
 
@@ -19,14 +19,7 @@ export function street(canvas,context,lost,islands=null){
   car.put([islands?islands.launch():train()]);
   let w=1,h=1,view='',colour='',steps,sign='',disposed=false,night=false;
   const cache=new Map();
-  let guests,roster,orientation;
-  function group(peers,angle){
-    if(!peers?.length&&!guests)return;
-    if(peers===roster&&orientation===angle)return;
-    roster=peers;orientation=angle;
-    guests??=lib.layer(scene,true);
-    guests.put((peers||[]).map(p=>visitor(p,angle)));
-  }
+  const group=crowd(scene,lib);
   function updateScene(city){
     const time=light(city);
     const seed=time.period+'-'+time.sky+'-'+(islands?islands.level(city):'');
@@ -130,7 +123,7 @@ export function street(canvas,context,lost,islands=null){
     if(disposed)return;
     disposed=true;
     canvas.removeEventListener('webglcontextlost',contextLost);
-    cache.clear();lib.dispose();renderer.dispose();
+    group(null);cache.clear();lib.dispose();renderer.dispose();
     context.getExtension('WEBGL_lose_context')?.loseContext();
     canvas.width=canvas.height=0;
   }
