@@ -563,6 +563,7 @@
     shOpen?.correction?.check();
     shOpen?.book?.check();
     shOpen?.roleReview?.check();
+    shOpen?.plans?.checkGuest?.();
     lookupSession?.refreshPeople();
   }
   function refreshInfo() {
@@ -1379,7 +1380,17 @@
     try {
       const mod=await import(new URL('link-plans-panel.mjs',document.baseURI).href);
       if (!valid()) return close();
-      panel=mod.open({W,L,sheet,el,room:C.id,name:C.info.name||'這個群組',valid,close});
+      // This reference is sent only to the private, on-device adapter.
+      // Never put it in the public poll, a room message or a vote.
+      const guest=()=>{
+        const g=C.guestMine, cfg=C.guestCfg, scope=C.scope;
+        if(!valid()||!g?.mine||g.owner!==user||!cfg?.charId||g.key!==cfg.key||
+            !scope?.enabled||!scope.consent||!scope.epoch)return null;
+        const seat=guests()?.practiceSeat?.(C.id,user,cfg.charId,g.key,scope.epoch);
+        if(!seat||seat.name!==g.name)return null;
+        return {owner:user,character:cfg.charId,key:g.key,epoch:scope.epoch,name:g.name};
+      };
+      panel=mod.open({W,L,sheet,el,room:C.id,name:C.info.name||'這個群組',valid,close,guest});
       if(shOpen?.tok===token) shOpen.plans=panel;
       else panel.stop();
     } catch {
@@ -2175,6 +2186,7 @@
   }
   function applyScope(C,data) {
     C.scope=data;
+    shOpen?.plans?.checkGuest?.();
     if(!data.enabled||!data.consent)shOpen?.pace?.(false);
     shOpen?.practice?.check();
     shOpen?.correction?.check();
