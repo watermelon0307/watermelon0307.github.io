@@ -25,7 +25,7 @@ export async function start({ width = 390, height = 844, seed = {}, chat = true 
   await boot();
   const api = (path, body, method) => page.evaluate(async ([path, body, method]) => { const r = await fetch(path, body || method ? { method: method || 'POST', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined } : undefined); let j = null; try { j = await r.json(); } catch { j = null; } return { status: r.status, body: j }; }, [path, body || null, method || '']);
   const frame = async (name) => { for (let i = 0; i < 150; i++) { const f = page.frames().find((f) => f.url().includes('/os/' + name)); if (f) return f; await sleep(100); } throw new Error('沒有打開 ' + name); };
-  const nav = async (name, ms = 1200) => { await page.evaluate((n) => WarmthOS.nav(n, {}), name); const f = await frame(name.split('#')[0].split('?')[0]); await sleep(ms); return f; };
+  const nav = async (name, ms = 1200) => { await page.evaluate((n) => WarmthOS.nav(n, {}), name); const f = await frame(name.split('#')[0].split('?')[0]); if (/\.dc\.html/.test(name)) await f.waitForFunction(() => window.WOS && WOS.instance && !!WOS.instance(), null, { timeout: 30000 }); await sleep(ms); return f; };
   const provider = () => api('/api/providers', { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + HOST + '/v1', apiKey: 'look-dummy', model: 'look-test', makeDefault: true });
   const out = { ...x, errs, api, nav, frame, boot, provider };
   if (chat) {

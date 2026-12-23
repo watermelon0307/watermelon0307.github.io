@@ -3,6 +3,8 @@
 // uses a counting inference adapter. LOCAL_GENERATION uses the local LLM.
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
+import {mkdir} from 'node:fs/promises'
+import {join} from 'node:path'
 import {account,openPeer,running} from './isolated.mjs'
 import {until} from '../casebook-test/web.mjs'
 import {withLocalEdge} from '../casebook-test/loopback.mjs'
@@ -10,23 +12,26 @@ import {withLocalEdge} from '../casebook-test/loopback.mjs'
 const base=process.env.LOCAL_SUPABASE_URL
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)
 const live=process.env.LOCAL_GENERATION==='1',mode=process.env.PRACTICE_MODE||'peer'
-const late=['late','prefill','buffered','noOutput','drain','lateOwner','lateMore','lateAbort','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode),book=mode==='book'
+const late=['late','prefill','buffered','waitMore','noOutput','drain','lateOwner','lateMore','lateAbort','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode),book=mode==='book'
 const streamChunks=process.env.LOCAL_STREAM==='1'
+const invite=['inviter','inviterSelf','inviterPeer','inviterHost','inviterOtherHost','inviterSame'].includes(mode)
+const burst=mode==='burst'
 const split=['nameSplit','nameReverse'].includes(mode)
 const naming=split||['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
 const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
 assert.ok(!live||!late||mode==='late','Controlled drain tests use a counting adapter')
 const name='阿澄',key='followup-seat',charId='test_sail'
-assert(late||naming||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
+assert(late||naming||invite||burst||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
 
 async function run(lab){
-  const a=await account('小文'),b=await account('小文'),c=await account('小文')
-  for(const account of [b,c]){
-    await a.rpc('request',{p_code:account.me.code})
+  const a=await account(invite && mode!=='inviterSame'?'小麥':'小文'),b=await account('小文'),c=await account('小文')
+  const host=mode==='inviterOtherHost'?b:a,guests=host===a?[b,c]:[a,c]
+  for(const account of guests){
+    await host.rpc('request',{p_code:account.me.code})
     const list=await account.rpc('requests')
     await account.rpc('respond',{p_id:list.incoming[0].id,p_accept:true})
   }
-  const {room}=await a.rpc('group_create',{p_name:'三個人的手作社',p_ids:[b.me.id,c.me.id]})
+  const {room}=await host.rpc('group_create',{p_name:'三個人的手作社',p_ids:guests.map(u=>u.me.id)})
   const args={p_room:room}
   for(const u of [a,c])await u.rpc('guest_set',{...args,p_key:key,p_name:name})
   let {epoch}=await a.rpc('ai',args)
@@ -42,7 +47,7 @@ async function run(lab){
   const p=await openPeer(a,Number(process.env.DIRECT_WIDTH||390),{exactViewport:true})
   const posts=[],claims=[],errors=[]
   const infer=lab?.infer,spans=[]
-  if(live&&late)lab.infer=async(body,signal,onChunk)=>{
+  if(live&&(late||invite))lab.infer=async(body,signal,onChunk)=>{
     const stats={start:Date.now(),first:null,stop:null,ms:null}
     spans.push(stats)
     const abort=()=>{stats.stop=Date.now()-stats.start}
@@ -67,7 +72,7 @@ async function run(lab){
     p.on('request',r=>{
       if(r.method()==='POST' && r.url().endsWith('/rpc/warmth_link_send_checked'))posts.push(r.postDataJSON())
     })
-    const user=['owner','lateOwner','nameOwner'].includes(mode)?a:b
+    const user=['owner','lateOwner','nameOwner','inviterSelf'].includes(mode)?a:b
     const secondAsk=['again','overlap','concurrent'].includes(mode)
     const tie=secondAsk?'文仔':user===a?'文姐':'阿文'
     await p.evaluate(async ({room,key,name,charId,id,second,live,tie,late,mode})=>{
@@ -80,9 +85,13 @@ async function run(lab){
       const ties=Object.fromEntries(cast.filter(x=>!x.bot).map(x=>[x.key,x.me?'帶你入社的搭檔，叫「文姐」':x.id===second?'新同學，叫「阿文」':'鄰班同學，叫「文仔」']))
       if(mode==='nameNone')for(const x of cast)if(x.id===second)delete ties[x.key]
       const cfg={charId,key,name,every:false,away:false}
-      if(!WarmthGuests.localProfile(id,room,cfg,{wpm:0,style:'用繁體中文。',ties}))throw Error('no local profile')
+      if(!WarmthGuests.localProfile(id,room,cfg,{wpm:mode==='waitMore'?60:0,style:'用繁體中文。',ties}))throw Error('no local profile')
       localStorage.setItem('warmth.link.guest.'+id,JSON.stringify({[room]:cfg}))
       window.generations=[]
+      window.lastGuestAlert=null
+      addEventListener('warmth:guest-note',e=>{
+        if(e.detail.room===room)window.lastGuestAlert=/略過/.test(e.detail.text)?'filtered':'unavailable'
+      })
       if(!live)e.llm.get=()=>({name:'local-inference-counter',stream:async (r,onText)=>{
         generations.push([r.system,...r.messages.map(x=>x.content)].join('\n'))
         if(late&&generations.length===1){
@@ -96,7 +105,13 @@ async function run(lab){
           if(mode==='lateFail')throw Error('provider refused')
           if(mode==='noOutput')throw Error('upstream_timeout')
           if(mode==='drain')return '絕對不能送出的舊稿。'
+          if(mode==='waitMore'){
+            window.finishedDraft=true
+            return tie+'，我們先把紙折成兩個三角形吧，我很喜歡在上面畫幾隻海鳥，再寫上日期。'
+          }
         }
+        if(mode==='waitMore')return tie+'，明天一起帶藍色紙船。'
+        if(mode.startsWith('inviter'))return mode==='inviterSame'?'是小文帶我來的。':'是小麥帶我來的。'
         if(['nameTopic','nameSplit','nameReverse'].includes(mode))return tie+'，南門集合。'
         return /怎麼叫我/.test(generations.at(-1))?tie:'我喜歡用藍紙摺船。'
       }})
@@ -136,13 +151,27 @@ async function run(lab){
     const say=(u,p_body)=>u.rpc('send',{...args,p_kind:'text',p_body,p_client_id:randomUUID()})
     const read=async()=> (await user.rpc('messages',{...args,p_after:first.id})).messages.filter(x=>x.kind==='bot')
     const arrived=m=>p.waitForFunction(([r,c,e,id])=>Number.isInteger(WarmthGuests.roomContext(r,c,e,[])?.authors[id]),[room,charId,epoch,m.id],{timeout:18000})
-    if(naming){
-      // Three members use exactly the same screen name. The history is
-      // authorized, but irrelevant to a standalone form-of-address query.
+    if(naming||invite){
+      // The authorized earlier turns are unrelated to the direct question.
+      // For ambiguous inviters the entire context should still be retained.
       for(let i=1;i<=6;i++)await say(i%2?c:a,'社團輪值第'+i+'組，聯展集合地點在南門，請把週末的器材清單帶去簽到處。')
     }
-    const direct=naming&&!split&&mode!=='nameMore'
-    first=await directed(a,split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
+    const burstLines=[
+      [a,['手作社今天開門','我要去南門','那裡有材料攤位']],
+      [b,['我本來約在東門','東門正在施工','我改在北門等']],
+      [c,['車站人很多','我等一下去書店','我在書店等你們']]
+    ]
+    if(burst){
+      for(const [writer,parts] of burstLines){
+        let last
+        for(const part of parts)last=await say(writer,part)
+        await arrived(last)
+      }
+    }
+    const direct=burst||invite||naming&&!split&&mode!=='nameMore'
+    const identity=['inviterSelf','inviterPeer'].includes(mode)?'阿澄，我是你的邀請人嗎？':
+      ['inviterHost','inviterOtherHost'].includes(mode)?'阿澄，群主是你的主人嗎？':'阿澄，誰帶你來的？'
+    first=await directed(a,burst?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?identity:split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
     await until(()=>waiting||errors.length>0)
     if(errors.length)throw errors[0]
     let last=first,invitation=first
@@ -188,9 +217,16 @@ async function run(lab){
         await p.waitForTimeout(1500)
       }else await p.waitForFunction(()=>!!window.finishFirst)
       assert.equal(await count(),1)
+      if(mode==='waitMore'){
+        // Let the first complete draft enter the real typing timer first.
+        await p.evaluate(()=>finishFirst())
+        await p.waitForFunction(()=>window.finishedDraft)
+        await p.waitForTimeout(920)
+        assert.equal(posts.length,0)
+      }
       last=await say(user,'藍色紙，還有你平常怎麼叫我？')
       await arrived(last)
-      if(!live){
+      if(!live&&mode!=='waitMore'){
         if(['prefill','buffered','noOutput'].includes(mode)){
           assert.equal(await p.evaluate(()=>firstAborted),false)
           assert.equal(claims.length,2)
@@ -228,7 +264,16 @@ async function run(lab){
     // A buffered local provider needs two full reads. Give the test
     // room for both 60 s provider windows, without changing any deadlines
     // in the running app or the edge service.
-    await until(async()=>posts.length>0||errors.length>0,live?(late?141000:93000):18000)
+    try{
+      await until(async()=>posts.length>0||errors.length>0,live?(late?141000:93000):18000)
+    }catch(error){
+      console.log('Pending turn',JSON.stringify({
+        elapsed:Date.now()-start,reads:claims.length,sent:posts.length,
+        ...await p.evaluate(room=>({alert:lastGuestAlert,writing:!!WarmthGuests.typing(room),
+          visible:!document.hidden}),room)
+      }))
+      throw error
+    }
     if(errors.length)throw errors[0]
     await until(async()=>(await read()).length>0)
     const rows=await read(),elapsed=Date.now()-start
@@ -272,6 +317,41 @@ async function run(lab){
       assert.match(prompt,/手作社的旗子是淺紫色/)
       assert.doesNotMatch(prompt,/向日葵/)
     }
+    if(burst){
+      let last=-1
+      for(const [,parts] of burstLines){
+        const group='（連發3則）'+parts.map(s=>'「'+s+'」').join('')
+        const index=prompt.indexOf(group)
+        assert(index>last,'separate burst by verified speaker '+group)
+        last=index
+        for(const text of parts)assert.equal(prompt.split(text).length,2)
+      }
+      assert.equal(prompt.split('（連發3則）').length,4)
+      assert.match(prompt,/新同學/)
+      assert.match(prompt,/阿文/)
+      assert.match(prompt,/帶你來的人/)
+      if(live){
+        assert.match(rows[0].body,/北[門门]/)
+        assert.doesNotMatch(rows[0].body,/南[門门]|東門|东门|書店|书店|文姐|文仔/)
+      }
+      console.log('Three people with the same display name, nine lines kept in order.',live?rows[0].body:'')
+    }
+    if(invite){
+      const usable=mode!=='inviterSame'
+      assert(prompt.includes(identity))
+      assert.equal(prompt.includes('聯展集合地點'),!usable,'skip old turns only after a match')
+      assert.equal(prompt.includes('只說這個名字和這件事'),usable)
+      if(usable){
+        assert.doesNotMatch(prompt,/鄰班同學|文仔/)
+        if(mode==='inviterSelf')assert.match(prompt,/這位發言人就是帶你來的人/)
+        else assert.match(prompt,/新同學/)
+        if(mode==='inviterHost')assert.match(prompt,/群主就是帶你來的人/)
+        if(mode==='inviterOtherHost')assert.match(prompt,/群主並非帶你來的人/)
+        if(mode==='inviterPeer')assert.match(prompt,/這位發言人並非帶你來的人/)
+        assert.match(rows[0].body,/小麥/)
+      }
+      console.log('Inviter prompt characters',Array.from(prompt).length,live?rows[0].body:'')
+    }
     if(naming){
       const focused=mode==='name'||mode==='nameOwner'
       assert.match(prompt,/怎麼叫我/)
@@ -314,9 +394,10 @@ async function run(lab){
     }
     assert(a.joins>0)
     assert.equal(a.errors,0)
+    if(invite||mode==='late'||mode==='waitMore'||mode==='buffered')await checkPace(p,a,b,room,rows[0],epoch)
     console.log('✓ Consented message IDs, correct speaker, invitation and checked copy')
   }finally{
-    if(live&&late){
+    if(live&&(late||invite)){
       lab.infer=infer
       console.log('Local request timings in ms',JSON.stringify(spans.map(s=>({...s,start:s.start-spans[0].start}))))
     }
@@ -325,5 +406,104 @@ async function run(lab){
     for(const browser of running)await browser.close()
   }
 }
-if(live)await withLocalEdge(run,{cancellable:late,streamChunks})
+async function checkPace(p,a,b,room,row,epoch){
+  const id=a.me.id,identity=[room,id,key]
+  const info=()=>p.evaluate(args=>WarmthGuests.pace(...args),identity)
+  await p.waitForFunction(args=>WarmthGuests.pace(...args),identity,{timeout:8000})
+  const z=await info()
+  assert.equal(z.count,1)
+  assert.equal(z.median,z.total)
+  if(mode==='waitMore'){
+    assert.equal(z.rate,60)
+    assert.equal(z.revised,true)
+    assert.equal(row.body,'阿文，明天一起帶藍色紙船。')
+    const goal=Array.from(row.body).length*200
+    assert(z.total>=goal)
+    console.log('One typing interval in ms',goal,'delivered',z.total)
+  }else assert.equal(z.rate,0)
+  assert.equal(z.wpm,Math.round(Array.from(row.body.trim()).length*120000/z.total)/10)
+  assert.deepEqual(Object.keys(z).sort(),['count','first','median','model','rate','revised','total','wpm'])
+  assert(z.first===null||z.first>=0&&z.first<=z.model)
+  if(live&&streamChunks)assert.notEqual(z.first,null)
+  if(!live)assert.equal(z.first,null)
+  console.log('Local sent metrics',JSON.stringify(z))
+  const stored=()=>p.evaluate(([r,u,k])=>WarmthGuests.localProfile(u,r,{charId:'test_sail',key:k}),identity)
+  const old=await stored()
+  await p.evaluate(()=>WarmthOS.nav('Link.html',{}))
+  const frame=p.frameLocator('iframe[src*="Link.html"]').last()
+  const q=s=>frame.locator(s)
+  const shot=async(label,target)=>{
+    const dir=process.env.PRACTICE_SHOTS
+    if(!dir||!live||!streamChunks||mode!=='inviterSelf'||process.env.TABLE_WEBKIT)return
+    await target.waitFor({state:'visible',timeout:10000})
+    await q('#lktoast.on').waitFor({state:'detached',timeout:6500})
+    await target.evaluate(async el=>{
+      const doc=el.ownerDocument
+      await doc.fonts.ready
+      el.scrollIntoView({block:'nearest',inline:'nearest'})
+      await Promise.allSettled(doc.getAnimations().filter(a=>a.playState==='running'&&
+        a.effect?.getComputedTiming()?.endTime<1500).map(a=>a.finished))
+    })
+    await mkdir(dir,{recursive:true})
+    await p.screenshot({animations:'disabled',scale:'css',path:join(dir,label+'.png')})
+  }
+  await shot('group',q('#lk-home .lk-row.room[data-id="'+room+'"]'))
+  await q('#lk-home .lk-row.room[data-id="'+room+'"]').tap({timeout:16000})
+  await q('button[data-a=scope]').filter({hasText:'AI 已授權'}).waitFor({timeout:11000})
+  await shot('role',q('.lk-guest[data-owner="'+id+'"]'))
+  await q('.lk-guest[data-owner="'+id+'"]').tap({timeout:9000})
+  const sheet=q('#lksheet.on'),panel=sheet.locator('[data-guest-pace]')
+  await shot('local',sheet.locator('[data-f=profile]'))
+  await sheet.locator('[data-f=profile]').tap({timeout:9000})
+  await shot('rate',panel.locator('summary'))
+  await panel.locator('summary').tap({timeout:8000})
+  const details=await panel.innerText()
+  assert(details.includes(z.wpm+' WPM'))
+  assert(details.includes(mode==='waitMore'?'當時設定 60 WPM':'最快'))
+  assert(details.includes(z.first===null?'沒有分段輸出時間':'收到模型第一段'))
+  for(const x of [row.body,key,room,id,'undefined','NaN'])assert(!details.includes(x))
+  assert(await sheet.locator('[data-guest-timing]').isVisible())
+  assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2))
+  await shot('detail',panel.locator('[data-pace-clear]'))
+  if(mode==='inviterHost'&&!live){
+    const variants=[['en','Reply speed','Clear this group’s timings'],['ja','返信速度','このグループの速度記録を消去'],
+      ['ko','답장 속도','이 그룹의 속도 기록 지우기'],['zh-Hans','回复速度','清除此群速度记录'],['zh-Hant','回覆速度','清除本群速度紀錄']]
+    for(const [lang,label,clear] of variants){
+      await sheet.locator('header [data-a=sheet-close]').tap({timeout:6000})
+      await sheet.waitFor({state:'hidden'})
+      await p.evaluate(s=>{localStorage.setItem('warmth.lang',s);window.WarmthI18n?.setLang(s)},lang)
+      await q('.lk-guest[data-owner="'+id+'"]').tap({timeout:8000})
+      await sheet.locator('[data-f=profile]').tap({timeout:7000})
+      await panel.locator('summary').tap({timeout:7000})
+      const rate=sheet.getByLabel(label,{exact:true})
+      await rate.selectOption('80',{timeout:7000})
+      assert.equal(await rate.inputValue(),'80')
+      assert.equal((await info()).rate,0,'the last sample still uses the original speed')
+      assert.equal(await panel.locator('[data-pace-clear]').textContent(),clear)
+      assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+2))
+      assert(!/undefined|NaN/.test(await sheet.locator('[data-pace-box]').innerText()))
+      assert.deepEqual(await stored(),old)
+      console.log('✓ settings + last local timing',lang)
+    }
+  }
+  const input=sheet.getByLabel('群內說話習慣',{exact:true})
+  await input.fill('保留這行尚未儲存的說話習慣。')
+  if(mode==='inviterPeer'){
+    await b.rpc('ai',{p_room:room,p_consent:false,p_expected:epoch})
+    await panel.waitFor({state:'detached',timeout:18000})
+    await p.waitForFunction(args=>!WarmthGuests.pace(...args),identity,{timeout:18000})
+  }else{
+    await panel.locator('[data-pace-clear]').tap({timeout:8000})
+    const status=sheet.getByText('已清除本群速度紀錄。',{exact:true})
+    await status.waitFor()
+    await shot('clear',status)
+  }
+  assert.equal(await sheet.locator('[data-guest-timing]').count(),0)
+  assert.equal(await info(),null)
+  assert.equal(await input.inputValue(),'保留這行尚未儲存的說話習慣。')
+  assert.deepEqual(await stored(),old)
+  console.log('✓ Profile measurements removed without changing saved choices or draft',mode==='inviterPeer'?'revoke':'clear')
+}
+
+if(live)await withLocalEdge(run,{cancellable:late||invite,streamChunks})
 else await run()

@@ -74,6 +74,8 @@ const topicPrompts=word=>{
 // addressee. Only the focus and form of address are known to be theirs.
 const nameMode=process.argv.includes('--names')
 const mixed=process.argv.includes('--mixed')
+const inviterMode=process.argv.includes('--inviter')
+assert(!inviterMode||!mixed&&!topicMode&&!nameMode,'use one benchmark at a time')
 assert(!mixed||!topicMode&&!nameMode,'use one benchmark at a time')
 const nameSource=()=>[
   ...tasks.slice(0,10).map((task,i)=>({actor:i%2?'小文（帶你來的人）':'小文（成員3）（其他成員）',
@@ -104,6 +106,39 @@ function paired(word){
   assert(prompt.pr.includes(place)&&prompt.pr.includes(question))
   return {...prompt,rows,place}
 }
+// Only the inviter varies, never infer an identity from a quoted name.
+// This benchmark is in memory. The same model answers both variants.
+const invites=[
+  ['小麥','阿澄，是誰帶你進群的？',false,false],
+  ['春生','阿澄，我是你的主人嗎？',false,true],
+  ['小竹','阿澄，群主是你的邀請人嗎？',true,false],
+]
+function invitationPrompts(word){
+  const [mine,message,host,owner]=invites.find(a=>a[0]===word)
+  const target=owner?mine+'（帶你來的人）':host?'小文（其他成員）':'小夏（群主）'
+  const rows=nameSource().slice(0,-1).map(x=>({...x,
+    actor:x.actor.includes('帶你')?mine+'（帶你來的人）':'小文（其他成員）'}))
+  const last={text:message,actor:target}
+  rows.push(last)
+  const speaker={self:'阿澄',mine,persona:'喜歡摺紙船的手作社美術組員，口吻簡短。',
+    book:'',nickname:'',away:host,minor:true,
+    focus:'這次的對象是「'+target+'」，'+(owner?'邀請人。':'其他真人。初識，別叫對方主人。'),
+    voices:'本群語氣：用繁體中文。'+(host?'你的邀請人也是群主。':''),others:[],
+    run:0,target,message,crisis:'',quote:'',after:''}
+  function make(focused){
+    const {history,invitation}=ywLinkHistory(rows,{target:last,anchors:[last],crisis:false,
+      directName:{self:speaker.self,nickname:'',text:message,inviter:focused?{name:mine,host,owner}:undefined},
+      quote:()=>undefined,speech:x=>x.actor+'：'+x.text,same:()=>false,ours:()=>false})
+    assert.equal(!!invitation,focused)
+    return {...ywLinkTurn({...speaker,history,invitation}),rows,owner}
+  }
+  const full=make(false),clipped=make(true)
+  for(const prompt of [full,clipped])for(const part of [word,speaker.persona,message,speaker.focus,'在場有未成年人'])
+    assert((prompt.sys+prompt.pr).includes(part))
+  assert.match(full.pr,/社團輪值/)
+  assert.doesNotMatch(clipped.pr,/社團輪值/)
+  return {full,clipped}
+}
 function namePrompts(word){
   const rows=nameSource(),last=rows.at(-1)
   const speaker={self:'阿澄',mine:'小文',persona:'喜歡摺紙船的手作社美術組員，口吻簡短。',
@@ -128,6 +163,38 @@ function namePrompts(word){
   return {full,clipped}
 }
 
+// --bursts compares the same selected messages, including two people
+// with identical display names. Each person's last correction must win.
+const bursts=process.argv.includes('--bursts');
+const stops=['北門','天台','書店'];
+function burstPrompts(word){
+  const place=stops.indexOf(word),peer='小文（成員2）（其他成員）';
+  const part=(seat,actor,texts)=>texts.map(text=>({seat,actor,text}));
+  const rows=[
+    ...part(1,'小文（帶你來的人）',['社團聯展今天開場','我先去倉庫拿膠帶','下午再回來','會先在南門集合','如果下雨就改到室內','我再跟你們確認']),
+    ...part(2,peer,['剛才說在東門等','我看到東門那邊在整修','要往回走了','不用繞過去','我改在'+word+'等','記得帶我的畫紙']),
+    ...part(3,'小文（成員3）（其他成員）',['我到車站了','已經買好材料','還要等幾個同學','會比較晚到','我們要去'+stops[(place+1)%3]+'','有人能搬椅子嗎']),
+    ...part(2,peer,['阿澄，我剛才改在哪裡等？請只回答地點。'])
+  ];
+  const target=rows.at(-1);
+  function make(compact){
+    const data=ywLinkHistory(rows,{target,anchors:[target],crisis:false,quote:()=>undefined,ours:()=>false,
+      speech:x=>x.actor+'：'+x.text,plain:x=>x.text,same:x=>x.seat===2,
+      together:compact?(a,b)=>a.seat===b.seat:undefined});
+    assert.equal(data.used.size,rows.length);
+    const prompt=ywLinkTurn({self:'阿澄',mine:'小文',persona:'手作社的社員，喜歡摺紙。說話乾脆。',voices:'用繁體中文。',
+      others:[],nickname:'',book:'',away:false,minor:true,focus:'這次的對象是「'+peer+'」，和你一起畫畫的同學。',
+      run:0,target:peer,message:target.text,quote:'',after:'',crisis:'',history:data.history});
+    for(const row of rows)assert(prompt.pr.includes(row.text));
+    return {...prompt,rows};
+  }
+  const full=make(false),clipped=make(true);
+  assert.equal(full.sys,clipped.sys);
+  assert.equal(clipped.pr.split('（連發6則）').length,4);
+  assert(clipped.pr.length<full.pr.length);
+  return {full,clipped};
+}
+
 try{
   const model=await llama.loadModel({modelPath});
   console.log(model.fileInfo.metadata.general?.name||'Local GGUF');
@@ -143,12 +210,12 @@ try{
         onToken:tokens=>{if(tokens.length)first??=Math.round(performance.now()-start);}});
       const total=Math.round(performance.now()-start);
       const input=seq.tokenMeter.usedInputTokens,output=seq.tokenMeter.usedOutputTokens;
-      const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏']),false,
-        topicMode?[]:(mixed?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
+      const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏',...(inviterMode?[word]:[])]),!!prompt.owner,
+        topicMode?[]:(inviterMode||mixed||bursts?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
         {...prompt.address,otherNames:mixed||nameMode?['文姐','文仔']:['文姐','阿文']});
       assert.ok(input>0&&output>0&&first>0&&input+output<ctx.contextSize,
         JSON.stringify({input,output,first,window:ctx.contextSize}));
-      const correct=answer.includes(word)&&(!(nameMode||mixed)||!/文姐|文仔/.test(answer))&&(!mixed||answer.includes(prompt.place)&&answer.split(word).length===2)
+      const correct=answer.includes(word)&&(!bursts||![...stops,'南門','東門'].some(s=>s!==word&&answer.includes(s)))&&(!(nameMode||mixed)||!/文姐|文仔/.test(answer))&&(!mixed||answer.includes(prompt.place)&&answer.split(word).length===2)
       const result={arm,word,input,output,first,total,correct,answer};
       if(mixed){
         const chars=Array.from(answer.trim()).length
@@ -159,12 +226,12 @@ try{
       results.push(result);
     }finally{await ctx.dispose();}
   }
-  // Same prompt except for the selected history or book. Fresh contexts keep
+  // Only change the selected history, question focus or book. Fresh contexts keep
   // a prefix cache from favoring the second variant of a pair.
-  const words=mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
+  const words=bursts?stops:inviterMode?invites.map(x=>x[0]):mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
   for(const [i,word] of words.entries()){
     if(mixed){await run(paired(word),'mixed',word);continue}
-    const p=nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
+    const p=bursts?burstPrompts(word):inviterMode?invitationPrompts(word):nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
     for(const arm of i%2?['clipped','full']:['full','clipped'])await run(p[arm],arm,word);
     assert.ok(results.find(x=>x.word===word&&x.arm==='clipped').input<
       results.find(x=>x.word===word&&x.arm==='full').input);

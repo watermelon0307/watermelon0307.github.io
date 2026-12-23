@@ -39,6 +39,18 @@ export function parsePlaces(text) {
 }
 let table;
 export const places=()=>table||=import('./places.mjs').then(m=>parsePlaces(m.default)).catch(e=>{table=null;throw e;});
+let known;
+/** 認「現在在哪個城市」用的表：places 加上 places-cn.mjs 補的地級市與大城市、邊界的參考點（spot:true，同一座城市的另一個座標）。
+    旅行頁的地圖仍只用 places。 */
+export const cities=()=>known||=Promise.all([places(),import('./places-cn.mjs')]).then(([base,cn])=>{
+  const skip=new Set(cn.within.split(' ')),list=base.filter(p=>!(skip.has(p.zh)&&/^(CN|TW)$/.test(p.iso)));
+  for (const p of parsePlaces(cn.default)) list.push({...p,id:base.length+p.id});
+  for (const line of cn.spots.split('\n')) {
+    const [zh,iso,at,size]=line.split('|'),city=list.find(p=>p.zh===zh&&p.iso===iso);
+    for (const q of at.split(' ')) {const [lat,lng]=q.split(',').map(Number);list.push({...city,lat,lng,size:+size||city.size,spot:true});}
+  }
+  return list;
+}).catch(e=>{known=null;throw e;});
 
 export const fold=s=>String(s||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[\s·・'’.\-（）()]/g,'').replace(/臺/g,'台').replace(/[市]$/,'');
 

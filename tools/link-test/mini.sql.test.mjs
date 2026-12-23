@@ -243,4 +243,4 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   ok('資料表不能直接讀寫')
 })
 
-await withRoomDatabase('20270307_warmth_link_mini.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })
+await withRoomDatabase('20270315_warmth_link_mini.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })

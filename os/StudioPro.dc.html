@@ -380,8 +380,6 @@ input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-we
       <div style="margin: 14px 2px 7px; font-size: 12px; font-weight: 800; color: var(--wk-ink-2)">介面字體</div>
       <div class="ns" style="display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px"><sc-for list="{{tk.fonts}}" as="f" hint-placeholder-count="4"><button sc-camel-on-click="{{f.go}}" aria-pressed="{{f.on}}" style="flex: none; height: 36px; padding: 0 12px; border-radius: 18px; font-family: {{f.fam}}; font-size: 14px; white-space: nowrap; background: {{f.bg}}; color: {{f.c}}; box-shadow: inset 0 0 0 1px {{f.ring}}">{{f.n}}</button></sc-for></div>
       <button sc-camel-on-click="{{tk.fontLib}}" class="gbtn" style="width: 100%; height: 38px; margin-top: 6px; border-radius: 19px; font-size: 12.5px; font-weight: 800">字體庫</button>
-      <div style="margin: 14px 2px 7px; font-size: 12px; font-weight: 800; color: var(--wk-ink-2)">預設材質</div>
-      <div class="ns" style="display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px"><sc-for list="{{tk.mats}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 12px; font-weight: 800; white-space: nowrap; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}">{{c.n}}</button></sc-for></div>
       <div style="margin: 14px 2px 7px; font-size: 12px; font-weight: 800; color: var(--wk-ink-2)">預設陰影</div>
       <div class="ns" style="display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px"><sc-for list="{{tk.shs}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; font-size: 12px; font-weight: 800; white-space: nowrap; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}">{{c.n}}</button></sc-for></div>
       <div style="margin: 14px 2px 7px; font-size: 12px; font-weight: 800; color: var(--wk-ink-2)">換頁方式</div>
@@ -581,7 +579,6 @@ class Component extends DCLogic {
   ASSETS = {
     img: [{ n: '新霓市夜景', bg: 'linear-gradient(180deg, #1B2350, #6B2F5E)', lic: '原創', kb: 820 }, { n: '海堤夕照', bg: 'linear-gradient(180deg, #FFD3A5, #FD9DA0 50%, #7C6BD8)', lic: '原創', kb: 640 }, { n: '雨窗', bg: 'repeating-linear-gradient(100deg, rgba(255,255,255,.12) 0 1px, rgba(255,255,255,0) 1px 14px), linear-gradient(180deg, #465063, #2B3140)', lic: '原創', kb: 410 }, { n: '櫻花道', bg: 'radial-gradient(50% 40% at 70% 30%, rgba(255,170,200,.9), rgba(255,170,200,0) 70%), linear-gradient(180deg, #FFE8F0, #F7C6D6)', lic: '原創', kb: 530 }],
     icon: [{ n: '訊息', ic: 'chat' }, { n: '音樂', ic: 'music' }, { n: '錢包', ic: 'wallet' }, { n: '相簿', ic: 'photos' }, { n: '時鐘', ic: 'clock' }, { n: '設定', ic: 'settings' }],
-    tex: [{ n: '紙紋', bg: 'repeating-linear-gradient(0deg, rgba(120,90,50,.05) 0 1px, rgba(0,0,0,0) 1px 3px), #F6EEDC', lic: '程式繪製', kb: 2 }, { n: '方格', bg: 'linear-gradient(rgba(150,120,90,.16) 1px, rgba(0,0,0,0) 1px) 0 0 / 16px 16px, linear-gradient(90deg, rgba(150,120,90,.16) 1px, rgba(0,0,0,0) 1px) 0 0 / 16px 16px, #FBF7EE', lic: '程式繪製', kb: 2 }, { n: '拉絲金屬', bg: 'repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 1px, rgba(0,0,0,.04) 1px 3px), linear-gradient(135deg, #C9CDD8, #8A90A0 50%, #DCE0EA)', lic: '程式繪製', kb: 2 }, { n: '星點', bg: 'radial-gradient(circle at 20% 30%, #FFF 0 1px, rgba(255,255,255,0) 1.6px), radial-gradient(circle at 70% 60%, #FFF 0 1px, rgba(255,255,255,0) 1.6px), #0F1430', lic: '程式繪製', kb: 1 }],
     font: [{ n: '思源黑體 TC', k: 'noto-sans', lic: 'SIL OFL 1.1', kb: 9800 }, { n: '霞鶩文楷 TC', k: 'wenkai', lic: 'SIL OFL 1.1', kb: 8600 }, { n: '芫荽手寫', k: 'iansui', lic: 'SIL OFL 1.1', kb: 3100 }, { n: '粉圓體', k: 'huninn', lic: 'SIL OFL 1.1', kb: 4200 }],
     sound: [{ n: '按鍵 · 輕敲', lic: '原創', kb: 12 }, { n: '訊息 · 風鈴', lic: '原創', kb: 40 }, { n: '開機 · 餘溫', lic: '原創', kb: 180 }],
     motion: [{ n: '淡入上移', k: 'rise' }, { n: '彈跳出現', k: 'pop' }, { n: '左右輕晃', k: 'shake' }, { n: '呼吸光', k: 'breathe' }]
@@ -1995,18 +1992,17 @@ class Component extends DCLogic {
     } else out.ru = { sim: [], list: [], form: [], active: '', add: () => {}, preview: '' };
     // ----- assets -----
     if (this.panelVisible('assets')) {
-      const tabs = [['img', '圖片'], ['icon', '圖示'], ['tex', '材質'], ['font', '字體'], ['sound', '音效'], ['motion', '動畫']];
+      const tabs = [['img', '圖片'], ['icon', '圖示'], ['font', '字體'], ['sound', '音效'], ['motion', '動畫']];
       const A = this.ASSETS, tb = s.asTab;
       const items = tb === 'img' ? A.img.map((a, i) => ({ n: a.n, lic: a.lic + ' · ' + a.kb + ' KB', bg: a.bg, sample: '', ic: false, d: '', fam: 'inherit', go: () => this.insertLayer(this.L('image', { n: a.n, w: 240, h: 160, asset: i }), '已加入圖片「' + a.n + '」') }))
         : tb === 'icon' ? A.icon.map((a, i) => ({ n: a.n, lic: '原創圖示', bg: 'linear-gradient(145deg, ' + this.APPS[a.ic].c[0] + ', ' + this.APPS[a.ic].c[1] + ')', sample: '', ic: true, d: this.APPS[a.ic].d, fam: 'inherit', go: () => this.insertLayer(this.L('icon', { n: a.n, app: a.ic, w: 70, h: 86, ic: { src: 'asset', asset: i } }), '已加入圖示') }))
-        : tb === 'tex' ? A.tex.map((a) => ({ n: a.n, lic: a.lic, bg: a.bg, sample: '', ic: false, d: '', fam: 'inherit', go: () => { if (!selL || selL.sys) { this.toastMsg('先選一個圖層，再套材質'); return; } this.editSel((L) => { L.fill = a.bg; L.mat = 'solid'; }); this.toastMsg('已套上「' + a.n + '」'); } }))
         : tb === 'font' ? A.font.map((a) => ({ n: a.n, lic: a.lic, bg: 'var(--wk-surface-2)', sample: '晚安 Aa', ic: false, d: '', fam: this.fontFam(a.k), go: () => { this.fontLoad(a.k); if (selL && !selL.sys && (selL.t === 'text' || selL.t === 'comp')) this.editSel((L) => { L.ff = a.k; }); else this.edit((d) => { d.tok.font = a.k; }); this.toastMsg('字體換成「' + a.n + '」'); } }))
         : tb === 'sound' ? A.sound.map((a, i) => ({ n: a.n, lic: a.lic + ' · ' + a.kb + ' KB', bg: 'linear-gradient(135deg, rgba(111,180,255,.25), rgba(157,140,255,.25))', sample: '', ic: true, d: 'M4 9.5h4l5-4v13l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7', fam: 'inherit', go: () => { this.beep(); if (selL && selL.k === 'Keyboard') this.editSel((L) => { L.v.sound = i; }); } }))
         : A.motion.map((a) => ({ n: a.n, lic: '動畫預設', bg: 'var(--wk-surface-2)', sample: '', ic: true, d: 'M4 17c4 0 4-10 8-10s4 10 8 10', fam: 'inherit', go: () => { if (!selL || selL.sys) { this.toastMsg('先選一個圖層'); return; } this.setAnimPreset(a.k); } }));
-      const accMap = { img: ['image/*', 'PNG、JPG、WEBP、GIF · 12 MB 以內'], icon: ['.png,.svg,.webp', 'PNG、SVG、WEBP · 2 MB 以內'], tex: ['image/*', 'PNG、JPG、WEBP · 8 MB 以內'], font: ['.ttf,.otf,.woff,.woff2', 'TTF、OTF、WOFF · 25 MB 以內'], sound: ['audio/*', 'MP3、WAV、OGG · 10 MB 以內'], motion: ['.json', 'JSON 動畫 · 2 MB 以內'] };
+      const accMap = { img: ['image/*', 'PNG、JPG、WEBP、GIF · 12 MB 以內'], icon: ['.png,.svg,.webp', 'PNG、SVG、WEBP · 2 MB 以內'], font: ['.ttf,.otf,.woff,.woff2', 'TTF、OTF、WOFF · 25 MB 以內'], sound: ['audio/*', 'MP3、WAV、OGG · 10 MB 以內'], motion: ['.json', 'JSON 動畫 · 2 MB 以內'] };
       const u = s.up;
       out.as = {
-        tabs: this.chips(tabs, tb, (v) => this.setState({ asTab: v, up: null })), hint: { img: '點圖片加到畫布，圖片圖層也能當背景', icon: '加一個 App 圖示到畫布', tex: '套到選中的圖層', font: '套到選中的文字；沒選就換整套主題的字', sound: '點一下試聽；選著鍵盤時會設成按鍵音', motion: '套到選中的圖層' }[tb],
+        tabs: this.chips(tabs, tb, (v) => this.setState({ asTab: v, up: null })), hint: { img: '點圖片加到畫布，圖片圖層也能當背景', icon: '加一個 App 圖示到畫布', font: '套到選中的文字；沒選就換整套主題的字', sound: '點一下試聽；選著鍵盤時會設成按鍵音', motion: '套到選中的圖層' }[tb],
         items, accept: accMap[tb][1], acc: accMap[tb][0], choose: () => this.clickInput('pupin'), pick: (e) => this.pickUpload(e),
         upOn: !!u, upName: u ? u.name + ' · ' + (u.size / 1048576).toFixed(1) + ' MB' : '',
         checks: u ? [{ t: u.okExt ? '格式可以用' : '這個類型不能用 .' + u.ext, c: u.okExt ? '#7FE3BD' : '#FF9DB0', d: u.okExt ? 'M5 12.5l4.5 4.5L19 7.5' : 'M6 6l12 12M18 6L6 18' }, { t: u.okSize ? '大小沒問題' : '超過 ' + u.max + ' MB', c: u.okSize ? '#7FE3BD' : '#FF9DB0', d: u.okSize ? 'M5 12.5l4.5 4.5L19 7.5' : 'M6 6l12 12M18 6L6 18' }] : [],
@@ -2139,8 +2135,9 @@ class Component extends DCLogic {
     const rf = this.rv(curF || '{card.bg}', S0.tok);
     o.hex = this.isHex(rf) ? rf : '#888888'; o.onHex = (e) => { const v = String(e.target.value).toUpperCase(); if (this.isHex(v)) ed((x) => { x[fk] = v; }, 'hex'); };
     o.fillNote = /^\{/.test(curF || '') ? '跟著設計變數' : '自訂色，不會跟著主題換';
-    o.matOn = ['frame', 'rect', 'comp'].indexOf(L.t) >= 0 && !sys;
-    o.mats = o.matOn ? this.chips([['', '跟隨主題']].concat(this.MATS), L.mat || '', (v) => ed((x) => { x.mat = v; })) : [];
+    // 材質不再讓人挑：存過的圖層照原樣畫，這一列只留給已經指定過的圖層，用來改回跟隨主題
+    o.matOn = !!L.mat && ['frame', 'rect', 'comp'].indexOf(L.t) >= 0 && !sys;
+    o.mats = o.matOn ? this.chips([['', '跟隨主題']].concat(this.MATS.filter((m) => m[0] === L.mat)), L.mat || '', (v) => ed((x) => { x.mat = v; })) : [];
     const looks = [];
     if (['frame', 'rect', 'image', 'comp'].indexOf(L.t) >= 0) looks.push(this.sl('圓角', L.r == null ? tok.n.radius : L.r, 0, 60, 1, L.r == null ? '跟隨變數 ' + tok.n.radius : L.r + ' px', (e) => ed((x) => { x.r = +e.target.value; }, 'r')));
     looks.push(this.sl('不透明度', L.op, 0, 100, 1, L.op + '%', (e) => ed((x) => { x.op = +e.target.value; }, 'op')));
@@ -2166,7 +2163,6 @@ class Component extends DCLogic {
       { n: '圖示來源', opts: this.chips([['app', '內建'], ['text', '文字'], ['asset', '素材庫']], ic.src, (v) => ice('src', v)) },
       { n: '形狀', opts: this.chips([['squircle', '圓角方'], ['circle', '圓形'], ['square', '方形'], ['drop', '水滴']], ic.shape, (v) => ice('shape', v)) },
       { n: '底座', opts: this.chips([['plate', '彩色'], ['tint', '淡色'], ['glass', '玻璃'], ['none', '無底座']], ic.base, (v) => ice('base', v)) },
-      { n: '材質', opts: this.chips(this.MATS, ic.mat, (v) => ice('mat', v)) },
       { n: '陰影', opts: this.chips([['none', '無'], ['soft', '柔和'], ['float', '浮起'], ['neon', '霓虹']], ic.sh, (v) => ice('sh', v)) },
       { n: '按壓動畫', opts: this.chips([['scale', '縮小'], ['bounce', '回彈'], ['ripple', '漣漪'], ['none', '無']], ic.press, (v) => ice('press', v)) },
       { n: '標記', opts: this.chips([['none', '無'], ['dot', '小紅點'], ['num', '數字']], ic.badge, (v) => ice('badge', v)) }

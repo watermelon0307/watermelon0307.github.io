@@ -154,6 +154,9 @@
     <!-- 大概的位置（感知的天氣、換城市、常去的地方；WARMTH Remote 的「定位」「當地天氣」）：系統會先問她，只要約略位置，不要精確位置。
          這一行要重新打包 App 才會生效；已經裝好的舊版 App 拿不到位置，畫面會照實說。 -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Android 11 以前：Capacitor 的內嵌網頁要「大概」「精確」兩項都有才放行定位，只宣告大概的話永遠拿不到。
+         12 以後不宣告，系統只給大概位置。網頁那邊一律用低精度，存下來的只到約 10 公里。 -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- 本機通知外掛（@capacitor/local-notifications）會合併進「精確鬧鐘」權限：我們不需要（晚幾分鐘可以接受；

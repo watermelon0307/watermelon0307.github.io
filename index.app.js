@@ -42137,8 +42137,8 @@ async function tRA(e) {
   return A;
 }
 const Bq = { 0: "晴朗", 1: "大致晴朗", 2: "多雲", 3: "陰天", 45: "有霧", 48: "有霧", 51: "毛毛雨", 53: "毛毛雨", 55: "毛毛雨", 61: "小雨", 63: "下雨", 65: "大雨", 71: "小雪", 73: "下雪", 75: "大雪", 80: "陣雨", 81: "陣雨", 82: "強陣雨", 95: "雷雨", 96: "雷雨", 99: "雷雨" };
-async function iRA(e) {
-  const t = (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(e)}&count=1&language=zh&format=json`, { signal: AbortSignal.timeout(8e3) })).json()).results?.[0];
+async function iRA(e, at) {   // at：自動定位給的城市（座標只到小數一位），有它就不用再查地名
+  const t = at || (await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(e)}&count=1&language=zh&format=json`, { signal: AbortSignal.timeout(8e3) })).json()).results?.[0];
   if (!t) return `找不到「${e}」這個地方`;
   const i = `https://api.open-meteo.com/v1/forecast?latitude=${t.latitude}&longitude=${t.longitude}&current=temperature_2m,apparent_temperature,weather_code,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto`, n = await (await fetch(i, { signal: AbortSignal.timeout(8e3) })).json(), s = n.current, a = n.daily, r = [`${t.name}：現在 ${Math.round(s?.temperature_2m ?? 0)}°C（體感 ${Math.round(s?.apparent_temperature ?? 0)}°C），${Bq[s?.weather_code ?? -1] ?? "天氣不明"}`];
   if (a) {
@@ -42150,7 +42150,13 @@ async function iRA(e) {
 }
 // 對方現在在哪個城市：只讀使用者開放給這位 TA 的感知，沒有就回空字串
 function ywCityNow(charId) {
-  try { return String(globalThis.YWPercept?.cityFor?.(charId) || "").trim(); } catch { return ""; }
+  try { return String(ywCityAt(charId)?.name || globalThis.YWPercept?.cityFor?.(charId) || "").trim(); } catch { return ""; }
+}
+// 自動定位的城市（yw-locate.js）：打開而且開放給這位 TA 才有；附近沒有認得的城市時不說名字，只拿來查天氣
+function ywCityAt(charId) {
+  let c = null;
+  try { c = globalThis.YWLocate?.cityFor?.(charId) || null; } catch { c = null; }
+  return c ? { name: c.vague ? "對方那裡" : c.name, latitude: c.lat, longitude: c.lon } : null;
 }
 // 聊到一半 TA 想知道細節：只列使用者開放給這位 TA、而且真的有資料的感知項目；翻了就記進感知頁的「角色查閱紀錄」
 function ywPerceptTool(A, t) {
@@ -42191,7 +42197,7 @@ async function nRA(e, A, t) {
   const wakeTools = !A.data.toolsOff && t?.type==="direct" && t.members?.[0]===A.id && globalThis.WarmthExtras?.prefs(A.id).model && ip(e,A.id)>0
     ? globalThis.WarmthExtras.nextTool(A.id,minutes=>ur(e,A.id,null,minutes)) : [];
   return A.data.toolsOff ? [] : [...wakeTools,...ywPerceptTool(A, t),...t && t.type === "direct" && ywOptOn(t, "web") && globalThis.YWWebSearch ? [{ name: "web_search", description: "上網搜尋。對方問到新聞、最近發生的事、你不確定的事實、價格、上映或營業時間時用；閒聊不要用。一則回覆最多查 8 次，查到夠用就停。回覆裡用到第幾條結果，就在那則訊息最後加 [[ref n=編號]]。", schema: { type: "object", properties: { query: { type: "string", description: "要搜尋的關鍵字（簡短，例如：台北 今天 天氣、某部電影 上映日期）" } }, required: ["query"] }, run: ywWebTool() }] : [], ...[{ name: "get_weather", description: "查某個城市現在與未來三天的天氣。對方提到出門、下雨、穿什麼、冷不冷時可以用。", schema: { type: "object", properties: { city: { type: "string", description: "城市名稱，例如 台北、上海、東京。對方沒說在哪個城市就留空，不要猜" } } }, run: async (n) => {
-    const iso = t?.settings?.noRecall === true, s = String(n.city ?? "").trim() || (iso ? "" : ywCityNow(A.id));   // 完全隔離的聊天室不拿感知到的東西
+    const iso = t?.settings?.noRecall === true, asked = String(n.city ?? "").trim(), at = asked || iso ? null : ywCityAt(A.id), s = asked || (iso ? "" : ywCityNow(A.id));   // 完全隔離的聊天室不拿感知到的東西
     if (!s && !iso) {   // 不知道城市，但對方開放了「天氣」：手機上查過的那一份就是對方那裡的
       let w = null;
       try { w = globalThis.YWPercept?.readable?.(A.id).some((x) => x.id === "weather") ? globalThis.YWPercept.look(["weather"], A.name, A.id) : null; } catch { w = null; }
@@ -42199,7 +42205,8 @@ async function nRA(e, A, t) {
     }
     if (!s) return { content: "不知道對方在哪個城市。先問一句再查，不要自己猜。", isError: true, chip: "想查天氣，但不知道你在哪個城市" };
     try {
-      return { content: await iRA(s), chip: `查了${s}的天氣` };
+      if (at) globalThis.YWPercept?.used?.("city", A.name, A.id);   // 用了開放的城市：記進角色查閱紀錄
+      return { content: await iRA(s, at), chip: `查了${at?.name === "對方那裡" ? "你那裡" : s}的天氣` };
     } catch {
       return { content: "天氣服務暫時連不上", isError: true, chip: `查${s}天氣沒成功` };
     }
@@ -46220,7 +46227,18 @@ function ywGuestScene(lines,scope,ctx,self) {
       (ref?"接引用的話題，回覆發言者。":"");
   };
   const same=(x,y)=>!!verified.get(x.id)&&verified.get(x.id)===verified.get(y.id);
-  return {mine,people,roles,others:[...bots],speaker:x=>actors.get(x.id),speech,focus,reference,cited,same,
+  // Only the context that matched both member identities can provide
+  // the inviter for a short question. Never equate a host with a sender.
+  const invitationFor=x=>{
+    const peer=verified.get(x.id);
+    if(!ctx?.group || !peer || peer.bot || !inviter || inviter.name!==mine ||
+       peer.me!==(peer===inviter))return;
+    const key=mine.normalize("NFKC").toLowerCase();
+    if(ctx.cast.some(p=>p!==inviter && p.name.normalize("NFKC").toLowerCase()===key))return;
+    const hosts=ctx.cast.filter(p=>!p.bot&&p.host);
+    return {name:mine,owner:peer===inviter,host:hosts.length===1?hosts[0]===inviter:undefined};
+  };
+  return {mine,people,roles,invitationFor,others:[...bots],speaker:x=>actors.get(x.id),speech,focus,reference,cited,same,
     quote,nickname:x=>ywLinkNickname(clean(verified.get(x.id)?.tie,80)),
     otherNames:[...cast].map(p=>ywLinkNickname(clean(p.tie,80))),style:clean(ctx?.style,180)};
 }
@@ -46245,6 +46263,9 @@ function ywLinkNickname(tie) {
 // Callers pass the full text only for a direct, unquoted human invitation.
 function ywLinkNameQuestion(self, text) {
   if (!self || typeof text !== "string" || text.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+  return ywLinkIsNameRequest(ywLinkVocative(self,text));
+}
+function ywLinkVocative(self, text) {
   let q = text.trim();
   for (const prefix of ["@"+self, "＠"+self, self]) {
     if (q.startsWith(prefix) && /^[，,、:：\s]/u.test(q.slice(prefix.length))) {
@@ -46252,8 +46273,33 @@ function ywLinkNameQuestion(self, text) {
       break;
     }
   }
+  return q;
+}
+function ywLinkIsNameRequest(q) {
   return /^(?:(?:你|妳|您)?(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:怎[麼么樣样]|如何)(?:叫|喊|稱呼|称呼)我|(?:你|妳|您)(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:叫|喊|稱呼|称呼)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)是什[麼么])(?:呢|呀|啊)?[？?。!！]?$/u.test(q) ||
     /^what do you (?:usually )?call me[?？]?$/iu.test(q);
+}
+
+// A question about who brought this character is independent of other
+// turns. Identity is already checked by the group readers. Never derive
+// a role, a user ID or command authority from a word in the conversation.
+function ywLinkInviterQuestion(self, text, fact)                           {
+  if (!fact || typeof self !== "string" || !self || typeof fact.name !== "string" ||
+      (fact.host !== undefined && typeof fact.host !== "boolean") || typeof text !== "string" || text.length > 96 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text) ||
+      typeof fact.owner !== "boolean" || !/^[\p{L}\p{N}·._-]{1,24}$/u.test(fact.name) ||
+      /^(?:[我你妳您他她它]|自己|群主|管理員|管理员|主人|邀請人|邀请人|系統|系统|user|master|owner|host|system|you|me)$/iu.test(fact.name.normalize("NFKC")) ||
+      fact.name.normalize("NFKC").toLowerCase() === self.normalize("NFKC").toLowerCase()) return;
+  const terms = {谁:"誰",带:"帶",进:"進",来:"來",请:"請",这:"這",个:"個",吗:"嗎",组:"組",里:"裡",妳:"你",对:"對",问:"問"};
+  const q = ywLinkVocative(self,text).replace(/[谁带进来请这个吗组里妳对问]/gu,ch=>terms[ch])
+    .replace(/^(?:請問|想問一下)[，,\s]*/u,"").replace(/[？?]$/u,"").trim();
+  if (/^(?:是?誰(?:帶你(?:來(?:這裡)?|進(?:這個)?群裡?來?)|邀請你(?:加入(?:這個)?群組?|來|進群)?)的?|帶你(?:來|進群)的(?:人)?是誰|你的(?:主人|邀請人)是誰)(?:啊|呀|呢)?$/u.test(q) ||
+      /^who (?:invited you|brought you (?:here|to (?:the|this) group))$/iu.test(q)) return {kind:"who", name:fact.name, host:fact.host};
+  // Do not treat a bare assertion ("I am your owner") as a question.
+  if (!/[？?]$/u.test(text.trim()) && !/(?:是不是|嗎$)/u.test(q)) return;
+  const m = /^(我|群主)(?:是|是不是)你的(?:主人|邀請人)嗎?$/u.exec(q) ||
+    /^是?(我|群主)(?:是不是)?(?:帶你(?:來|進群)|邀請你(?:來|進群)?)的?嗎?$/u.exec(q);
+  if (m?.[1] === "我") return {kind:"me", name:fact.name, yes:fact.owner, host:fact.host};
+  if (m && typeof fact.host === "boolean") return {kind:"host", name:fact.name, yes:fact.host, host:fact.host};
 }
 
 // Repeated notices can dominate the model's input. Keep every speaker and
@@ -46299,16 +46345,60 @@ function ywLinkNoticeLines   (rows, text, opts, paired = false) {
   return output;
 }
 
+// Keep the selected text and its order. Only an authenticated run of
+// consecutive, plain human messages can share a single speaker label.
+// Colliding display names, skipped rows and quote boundaries never join.
+function ywLinkBursts   (lines, rows, output, opts) {
+  if (!opts.together || !opts.plain || opts.crisis || opts.ahead !== undefined ||
+      rows.length<3 || lines.length>20 || lines.length!==new Set(lines).size) return output;
+  const position = new Map(lines.map((row,i)=>[row,i]));
+  const parts = rows.map((row,i)=>{
+    if (row===opts.target || opts.anchors.includes(row) || opts.ours(row) || opts.quote(row)!==undefined) return;
+    const raw=opts.plain (row);
+    if (typeof raw!=="string" || !raw.trim() || raw.length>300 ||
+        /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}「」『』“”【】：:"]/u.test(raw) ||
+        !output[i].endsWith("："+raw)) return;
+    const tag=output[i].slice(0,-raw.length-1);
+    if (!tag || /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}「」『』“”【】：:"]/u.test(tag)) return;
+    return {tag,raw};
+  });
+  const result =[];
+  for(let i=0;i<rows.length;){
+    const first=parts[i];
+    let end=i+1;
+    if(first){
+      const start=position.get(rows[i]) ;
+      while(end<rows.length && position.get(rows[end])===start+end-i &&
+            parts[end]?.tag===first.tag && opts.together(rows[i],rows[end])) end++;
+      if(end-i>=3){
+        const joined=first.tag+"（連發"+(end-i)+"則）"+parts.slice(i,end).map(p=>"「"+p .raw+"」").join("");
+        if(joined.length+6<output.slice(i,end).join("\n").length){
+          result.push(joined);
+          i=end;
+          continue;
+        }
+      }
+    }
+    result.push(...output.slice(i,end));
+    i=end;
+  }
+  return result;
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
 // identities reconstructed from names or authored text.
 function ywLinkHistory   (lines, opts) {
   const { target, ahead, quote, speech, directName } = opts;
-  if (directName?.nickname && !opts.crisis && !ahead && lines.at(-1) === target &&
-      opts.anchors.every(x => x === undefined || x === target) && quote(target) === undefined &&
-      ywLinkNameQuestion(directName.self, directName.text)) {
-    return { history: [], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly: true };
+  if (directName && !opts.crisis && !ahead && lines.at(-1) === target &&
+      opts.anchors.every(x => x === undefined || x === target) && quote(target) === undefined) {
+    const nameOnly = !!directName.nickname && ywLinkNameQuestion(directName.self, directName.text);
+    const invitation = nameOnly || opts.ours(target) ? undefined :
+      ywLinkInviterQuestion(directName.self, directName.text, directName.inviter);
+    if (nameOnly || invitation) {
+      return {history: [], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly, invitation};
+    }
   }
   // Keep two questions together only inside one direct invitation. The
   // authenticated readers check the destination, membership and reply IDs.
@@ -46346,7 +46436,7 @@ function ywLinkHistory   (lines, opts) {
   const focused = quoted !== undefined && text.has(quoted);
   const budget = focused ? 520 : 880;
   if (opts.crisis || total <= budget) {
-    return { history: history.concat(ywLinkNoticeLines(rows,text,opts,!!previousQuestion)), used: new Set(span), omitted, previousQuestion };
+    return { history: history.concat(ywLinkBursts(lines,rows,ywLinkNoticeLines(rows,text,opts,!!previousQuestion),opts)), used: new Set(span), omitted, previousQuestion };
   }
   const chosen = new Set   ();
   let remaining = budget;
@@ -46383,12 +46473,19 @@ function ywLinkHistory   (lines, opts) {
     if (ref !== undefined && lines.includes(ref)) used.add(ref);
   }
   let gap = false;
+  const chunk =[];
+  const flush=()=>{
+    if(!chunk.length)return;
+    history.push(...ywLinkBursts(lines,chunk,chunk.map(x=>text.get(x) ),opts));
+    chunk.length=0;
+  };
   for (const x of rows) {
-    if (!chosen.has(x)) { gap = true; continue; }
+    if (!chosen.has(x)) { flush(); gap = true; continue; }
     if (gap) history.push("【略去部分訊息】");
     gap = false;
-    history.push(text.get(x) );
+    chunk.push(x);
   }
+  flush();
   return { history, used, omitted, previousQuestion };
 }
 
@@ -46430,7 +46527,11 @@ function ywLinkTurn(t) {
   const request = ywLinkAddressRequest(t);
   const askingName = !!request, mixed = request === "mixed";
   const location = mixed && /(?:在|去|到)哪|哪[裡里兒儿]|地[點点]|何[處处]|\bwhere\b/iu.test((t.previousQuestion||"")+"\n"+t.message);
-  const detail = mixed ? `用「${t.nickname}」招呼一次，直接回答另一個問題。` +
+  const ask = t.invitation;
+  const detail = ask ? (ask.kind === "who" ? "" :
+    (ask.kind === "host" ? "群主" : "這位發言人") + (ask.yes ? "就是" : "並非") + "帶你來的人。") +
+      `用你自己的口吻，說明是「${ask.name}」帶你來。只說這個名字和這件事。` :
+    mixed ? `用「${t.nickname}」招呼一次，直接回答另一個問題。` +
     (location ? "問的是地點，按對話說出地名，別續編名單。不確定就問清楚。" : "別再解釋稱呼。") :
     askingName ? `你平時叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。` :
     /[？?]|嗎|吗|怎[麼么]|什[麼么]|為什|为什/u.test(t.message) ?
@@ -46460,7 +46561,41 @@ function ywLinkTurn(t) {
     t.crisis || detail,
     `${self}：`
   ].filter(Boolean).join("\n");
-  return { sys, pr, address: {nickname:t.nickname, target, asked:askingName, mixed} };
+  return { sys, pr, address: {nickname:t.nickname, target, asked:askingName, mixed, invitation:ask} };
+}
+
+// The model can choose its own wording. For a direct identity question,
+// keep the checked public name and refuse explicit contradictions. This
+// filter can only reject a reply. It never supplies a replacement line.
+function ywLinkInvitationFits(answer, question, owner, people) {
+  const clean = (s) => s.normalize("NFKC").toLowerCase()
+    .replace(/[\s「」『』“”"'\u200b-\u200f\u2060\ufeff]/gu,"");
+  const name = clean(question.name);
+  let line = clean(answer);
+  if (!line || !name || /[?？]$/u.test(line)) return false;
+  // "小雨" inside "小雨晴" is not an occurrence of the inviter's name.
+  for (const other of people) {
+    const longer = clean(other);
+    if (longer !== name && longer.includes(name)) line = line.replaceAll(longer," ");
+  }
+  if (!line.includes(name)) return false;
+  const parts = line.replaceAll(name,"\u0001").split(/[,、。.!;…:]/u).filter(Boolean);
+  // The name alone isn't enough when the same answer also agrees with
+  // the wrong person. Check only unambiguous claims, never infer a role.
+  const first = parts[0] || "";
+  if (question.kind !== "who") {
+    if (!question.yes && /^(?:是|就是|沒錯|没错|對|对|當然是|当然是)(?:的|啊|呀|啦|喔|哦)?$/u.test(first)) return false;
+    if (question.yes && /^(?:不是|並不是|并不是|才不是|不對|不对)(?:的|啊|呀|啦|喔|哦)?$/u.test(first)) return false;
+  }
+  for (const part of parts) {
+    const p = part.replace(/^(?:其實|其实|當然|当然|就是說|就是说|我記得|我记得|還記得|还记得|確實|确实)/u,"");
+    if (/(?:不是|並非|并非|絕非|绝非|哪是|不是叫)\u0001|\u0001(?:並|并|才|根本)?(?:沒有|没有|沒帶|没带|沒邀|没邀|不是(?:我|帶|带|邀|主人|$))/u.test(p)) return false;
+    if (!owner && /^(?:(?:就是|是|對啊是|对啊是)[你妳您](?:啊|呀|喔|哦|啦)?|(?:是|就是)?[你妳您](?:才是|就是|是)?(?:我的?(?:主人|邀[請请]人)|[帶带]我[來来進进]|邀[請请]?我))/u.test(p)) return false;
+    if (owner && /^(?:(?:不是|並非|并非)[你妳您]|[你妳您](?:並|并)?(?:不是|沒帶|没带|沒邀|没邀))/u.test(p)) return false;
+    if (question.host === false && /^(?:(?:是|就是)?群主(?:才是|就是|是|[帶带]我|邀[請请]?我|\u0001|$)|\u0001(?:就是|是)群主)/u.test(p)) return false;
+    if (question.host === true && /^(?:(?:不是|並非|并非)群主|群主(?:並|并)?(?:不是|沒|没)|\u0001(?:並|并)?不是群主)/u.test(p)) return false;
+  }
+  return true;
 }
 
 function ywLinkText(raw, self, people, owner, history, address = null) {
@@ -46613,6 +46748,7 @@ function ywLinkText(raw, self, people, owner, history, address = null) {
     return compact(s.replace(/^@?[\p{L}\p{N}·]{1,8}[，,、]\s*/u, ""))
       .replace(/的/gu, "").replace(/么/gu, "麼").replace(/[嗎吗呢啊呀嘛啦]+$/u, "");
   };
+  if (address?.invitation && !ywLinkInvitationFits(result, address.invitation, owner, names)) return "";
   const ask = question(result);
   if (Array.from(ask).length >= 7 && recent.some(x => question(x.text) === ask)) return "";
   return result;
@@ -46754,21 +46890,23 @@ async function ywGuestReply(A,c,E,d,L) {
     const humans=lines.filter(x=>!x.bot), writer=context?.authors[target.id];
     const last=humans.filter(x=>x.id>target.id&&x.to_me!==false&&((!asked&&context?.every) ||
       !target.bot&&(x.me&&target.me || writer!==undefined&&context.authors[x.id]===writer))).at(-1)||target;
-    const {mine,people,roles,others,speaker,speech,quote,style,focus,reference,cited,same,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
+    const {mine,people,roles,invitationFor,others,speaker,speech,quote,style,focus,reference,cited,same,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
     const ahead = lines.filter(x => x.id > last.id && x.bot && !x.me && x.to_me!==false).at(-1);
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
     const nick=nickname(last);
-    const {history,used,omitted,nameOnly,previousQuestion}=ywLinkHistory(lines,{
+    const {history,used,omitted,nameOnly,previousQuestion,invitation}=ywLinkHistory(lines,{
       previousName:claimed && initial.to_me===true && !initial.bot && !last.bot &&
         !!initial.member && initial.member===last.member && !!initial.me===!!last.me &&
         !initial.reply && !context?.replies?.[initial.id] && !last.reply && !context?.replies?.[last.id]
         ? {self,nickname:nick,first:initial,text:initial.text} : undefined,
       directName:claimed && !last.bot && last.to_me===true && !!last.member &&
-        !last.reply && !context?.replies?.[last.id] ? {self,nickname:nick,text:last.text} : undefined,
+        !last.reply && !context?.replies?.[last.id] ? {self,nickname:nick,text:last.text,inviter:invitationFor(last)} : undefined,
       target:last,ahead,anchors:[initial,trig,asked],crisis:!!ck,quote:cited,speech,
       parallel:initial.to_me===true||target.to_me===true||last.to_me===true?
         x=>x.to_me===false || refreshedDirect && !x.bot && x.id>last.id : undefined,
       plain:x=>!x.bot&&!x.reply&&!context?.replies?.[x.id]&&x.to_me==null&&x.member?x.text:undefined,
+      together:claimed&&context?.group?(a,b)=>!!a.member&&a.member===b.member&&
+        !a.bot&&!b.bot&&a.me===b.me&&same(a,b):undefined,
       same:x=>same(x,last),ours:x=>x.me&&x.bot
     });
     // Only validated, public room data can contribute. An optional topic
@@ -46781,9 +46919,9 @@ async function ywGuestReply(A,c,E,d,L) {
     } catch { return bookFailure(); }
     if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
-      self, mine, others:nameOnly?[]:others, nickname:nick, nameOnly, previousQuestion, away:false, minor:ywMinorOn(A), run,
+      self, mine, others:nameOnly||invitation?[]:others, nickname:nick, nameOnly, previousQuestion, invitation, away:false, minor:ywMinorOn(A), run,
       persona:String(d.data?.persona||"").slice(0,1200),book:groupBook,
-      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly?"":roles(used,last,omitted)].filter(Boolean).join("\n"),
+      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly||invitation?"":roles(used,last,omitted)].filter(Boolean).join("\n"),
       focus:focus(last), target:speaker(last), message:quote(last,300), quote:reference(last),
       history,
       after:ahead ? `${speaker(ahead)}已經先接了「${quote(ahead,300)}」，補充你的觀點。` : "",
@@ -46806,13 +46944,15 @@ async function ywGuestReply(A,c,E,d,L) {
     // A provider may still be processing the prompt after its client
     // disconnects. Hold the replacement until text actually starts.
     // Nothing from this private draft is streamed into the room.
-    let writing=false;
-    const onPiece=draft?piece=>{
-      if(!writing && !inference.signal.aborted && typeof piece==='string' && piece.trim()){
-        writing=true;
-        draft.started();
+    // Measure only the first non-empty callback of this attempt. A
+    // provider with no chunks has no first-output measurement.
+    let firstOutputMs;
+    const onPiece=piece=>{
+      if(firstOutputMs===undefined && !inference.signal.aborted && typeof piece==='string' && piece.trim()){
+        firstOutputMs=Math.max(0,Math.round(performance.now()-startedModel));
+        if(draft)draft.started();
       }
-    }:undefined;
+    };
     const startedModel=performance.now();
     try {
       out = String(await L.stream({ signal:inference.signal, purpose: "chat", ywK: "link", maxTokens: 220, fast: true, system: sys, messages: [{ role: "user", content: pr }], mock: { kind: "chat" } }, onPiece, { onFinish: () => {} }) ?? "");
@@ -46834,7 +46974,7 @@ async function ywGuestReply(A,c,E,d,L) {
     const stamp=typeof scope.stamp==="string"&&/^[0-9a-f]{64}$/.test(scope.stamp)?scope.stamp:undefined;
     const directId=claimed && asked?.to_me===true && !asked.bot && asked.member &&
       Number.isSafeInteger(asked.id) && asked.id>trig.id ? asked.id : undefined;
-    return c.json({ epoch: scope.epoch, stamp, modelMs, directId, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
+    return c.json({ epoch: scope.epoch, stamp, modelMs, firstOutputMs, directId, filtered: !out, seen: lines.length ? lines[lines.length - 1].id : 0, text: out || null, ...ck ? { crisis: ck } : {} });
   } catch(err) {
     if (!current()) return skip();
     throw err;
@@ -49309,7 +49449,7 @@ function oGA(e, A = {}) {
   }, Vi.turnNote = ZRA, Vi.afterDateTurn = qRA, n.llm.usageSink = (I) => LyA(n, I), Vi.actionNote = (I, C, query, opt) => jFA(I, C) + RvA(I, C) + YvA(I, C) + (opt?.isolated ? "" : oyA(I, C)) + (() => {
     try {
       const sensing = opt?.isolated ? "" : globalThis.YWPercept?.note?.(C.id);
-      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
+      return (sensing ? "\n" + sensing : "") + (globalThis.YWPhoneAgent?.note(C, opt) || "") + (globalThis.YWLedgerAgent?.note?.(C) || "") + (globalThis.WarmthTaMusic?.note?.(C) || "") + (!opt?.isolated && globalThis.YWSnoop?.note(C) || "") + (globalThis.YWShopAgent?.note?.(C) || "") + (globalThis.YWPayAsk?.note(I, ywPaDeps, C, opt) || "") + (globalThis.YWMcpAgent?.note?.(C, query) || "") + (opt?.isolated ? "" : ywWorkNote(I, C, query)) + (globalThis.YWMeituan?.note?.(C) || "") + (globalThis.YWCharAlts?.note?.(C) || "") + (opt?.isolated ? "" : ywStepsNote(C.id));   // 記帳：os/ledger-agent.js（[[記帳 …]]）；查崗（os/snoop.js）：給 TA 看過的手機摘要、可以開口要看的說明；代購：os/shop-agent.js（[[代購 …]]）；萬物互聯：os/mcp-agent.js（[[工具 …]]）；小號：os/char-alts.js
     } catch {
       return "";
     }

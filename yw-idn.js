@@ -382,7 +382,8 @@
   function localSize(id) { var n = 0; scopeKeys(id).forEach(function (k) { n += (k.length + (rGet(k) || '').length) * 2; }); return n; }
   // 身分 JSON 是明文下載。不要把整份服務設定、裝置授權、驗證值或舊版快取帶走。
   // 這裡讀的是指定身分的原始鍵，可能不是使用中的身分，不能用目前頁面的帳號或憑證庫補值。
-  var OMIT_EXPORT = /^(?:yw\.(?:device|inbox|percept|screen|push|android|phonetools|localDraft)\.|yw\.visit\.lock$|yw_(?:mcp_agent|phone)_v1$|warmth\.(?:(?:local|cloud|push|diag|ops|connect|mcp|cycle)\.|(?:session|membership\.v1|ocr|ncm\.(?:auth|cloud)|sing\.server|gallery\.pin|archive\.lock\.v1|market\.handoff)$)|__)|(_migration_|_legacy_)/;
+  // 天氣快取（warmth.bottle.wx）的鍵就是約略座標：打開自動定位後會透露她在哪，也不帶走，重開會自己再查。
+  var OMIT_EXPORT = /^(?:yw\.(?:device|inbox|percept|screen|push|android|phonetools|localDraft)\.|yw\.visit\.lock$|yw_(?:mcp_agent|phone)_v1$|warmth\.(?:(?:local|cloud|push|diag|ops|connect|mcp|cycle)\.|(?:session|membership\.v1|ocr|ncm\.(?:auth|cloud)|sing\.server|gallery\.pin|archive\.lock\.v1|market\.handoff|bottle\.wx)$)|__)|(_migration_|_legacy_)/;
   function exportCycle(id, text, out) {
     var log;
     try { log=JSON.parse(text); } catch (_) { return; }
@@ -427,7 +428,7 @@
   }
   // 建立時「複製桌面／聊天外觀」：只複製外觀類的鍵，不碰聊天紀錄與記憶
   var GROUPS = {
-    desktop: /^warmth\.(wallpaper|home\.|widgets|icons|os\.skin|ui\.surface$|settings$|fontfav|fx|stk|roomwall)/,
+    desktop: /^warmth\.(wallpaper|home\.|widgets|icons|os\.skin|ui\.(surface|parts)$|settings$|fontfav|fx|stk|roomwall)/,
     chatlook: /^warmth\.(chat\.look|chat\.wallimg\.|wx\.tone|dream\.)/
   };
   function copyLocal(from, to, groups) {
