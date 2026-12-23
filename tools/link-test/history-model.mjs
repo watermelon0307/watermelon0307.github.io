@@ -72,7 +72,10 @@ const topicPrompts=word=>{
 
 // --names uses two other members with the same display name as the
 // addressee. Only the focus and form of address are known to be theirs.
-const nameMode=process.argv.includes('--names')
+// --name-focus uses the same history selection and the same public
+// relationship on both sides. Only vary the final turn instructions.
+const nameFocus=process.argv.includes('--name-focus')
+const nameMode=nameFocus||process.argv.includes('--names')
 const mixed=process.argv.includes('--mixed')
 const inviterMode=process.argv.includes('--inviter')
 assert(!inviterMode||!mixed&&!topicMode&&!nameMode,'use one benchmark at a time')
@@ -146,19 +149,26 @@ function namePrompts(word){
     run:0,target:last.actor,message:last.text,after:'',quote:'',crisis:'',others:[]}
   function make(focused){
     const selection=ywLinkHistory(rows,{target:last,anchors:[last,last,last],crisis:false,
-      directName:focused?{self:speaker.self,nickname:word,text:last.text}:undefined,
+      directName:(focused||nameFocus)?{self:speaker.self,nickname:word,text:last.text}:undefined,
       quote:()=>undefined,speech:x=>x.actor+'：'+x.text,same:()=>false,ours:()=>false})
     const voices=['你的說話傾向：惜字如金，幾個字能接住就停','本群語氣："用繁體中文。"']
     if(!selection.nameOnly)voices.push('「小文」是你的邀請人："帶你入社的搭檔，叫「文姐」"',
       '「小文（成員3）」是其他真人："鄰班同學，叫「文仔」"')
-    return ywLinkTurn({...speaker,nameOnly:selection.nameOnly,history:selection.history,voices:voices.join('\n')})
+    if(nameFocus)assert.equal(selection.nameOnly,true)
+    return ywLinkTurn({...speaker,nameOnly:focused&&selection.nameOnly,history:selection.history,voices:voices.join('\n')})
   }
   const full=make(false),clipped=make(true)
   assert.equal(full.address.asked,true)
   assert.equal(clipped.address.asked,true)
   for(const prompt of [full,clipped])for(const field of [word,speaker.focus,speaker.persona,last.text,'在場有未成年人'])
     assert((prompt.sys+prompt.pr).includes(field))
-  assert.match(full.pr,/社團輪值/)
+  if(nameFocus){
+    assert.doesNotMatch(full.pr+full.sys,/文姐|文仔|社團輪值/)
+    assert.equal(clipped.address.nameOnly,true)
+    assert(!full.address.nameOnly)
+    for(const p of [full,clipped])for(const text of ['惜字如金','用繁體中文','遇危機','私聊','不代言','家庭關係只限親情'])
+      assert(p.sys.includes(text))
+  }else assert.match(full.pr,/社團輪值/)
   assert.doesNotMatch(clipped.pr+clipped.sys,/文姐|文仔|社團輪值/)
   return {full,clipped}
 }

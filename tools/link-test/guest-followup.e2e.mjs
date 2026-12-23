@@ -21,6 +21,8 @@ const bond=['bond','bondOwner','bondStory','bondNone'].includes(mode)
 const invite=['inviter','inviterSelf','inviterPeer','inviterHost','inviterOtherHost','inviterSame'].includes(mode)
 const burst=mode==='burst'
 const split=['nameSplit','nameReverse'].includes(mode)
+const asksName=mode==='name'||mode==='nameOwner'
+const timed=late||invite||bond||taste||asksName
 const naming=split||['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
 const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
 assert.ok(!live||!late||mode==='late','Controlled drain tests use a counting adapter')
@@ -51,7 +53,7 @@ async function run(lab){
   const p=await openPeer(a,Number(process.env.DIRECT_WIDTH||390),{exactViewport:true})
   const posts=[],claims=[],errors=[]
   const infer=lab?.infer,spans=[]
-  if(live&&(late||invite||bond||taste))lab.infer=async(body,signal,onChunk)=>{
+  if(live&&timed)lab.infer=async(body,signal,onChunk)=>{
     const stats={start:Date.now(),first:null,stop:null,ms:null}
     spans.push(stats)
     const abort=()=>{stats.stop=Date.now()-stats.start}
@@ -287,7 +289,7 @@ async function run(lab){
     // room for both 60 s provider windows, without changing any deadlines
     // in the running app or the edge service.
     try{
-      await until(async()=>posts.length>0||errors.length>0||live&&(bond||taste)&&
+      await until(async()=>posts.length>0||errors.length>0||live&&(bond||taste||asksName)&&
         await p.evaluate(()=>lastGuestAlert==='filtered'),live?(late?141000:93000):18000)
     }catch(error){
       console.log('Pending turn',JSON.stringify({
@@ -298,7 +300,7 @@ async function run(lab){
       throw error
     }
     if(errors.length)throw errors[0]
-    if(live&&(bond||taste)&&!posts.length)assert.fail('The room did not receive the local rehearsal: '+JSON.stringify(lab.answers.at(-1)).slice(0,220))
+    if(live&&(bond||taste||asksName)&&!posts.length)assert.fail('The room did not receive the local rehearsal: '+JSON.stringify(lab.answers.at(-1)).slice(0,220))
     await until(async()=>(await read()).length>0)
     const rows=await read(),elapsed=Date.now()-start
     const prompts=live?lab.requests.map(x=>JSON.stringify(x.messages)):await p.evaluate(()=>generations)
@@ -421,7 +423,7 @@ async function run(lab){
       console.log('Inviter prompt characters',Array.from(prompt).length,live?rows[0].body:'')
     }
     if(naming){
-      const focused=mode==='name'||mode==='nameOwner'
+      const focused=asksName
       assert.match(prompt,/怎麼叫我/)
       assert.ok(prompt.includes('聯展集合地點')!==focused,'only an isolated verified address question omits unrelated history')
       if(focused){
@@ -429,6 +431,17 @@ async function run(lab){
         assert.ok(!prompt.includes(user===a?'阿文':'文姐'))
         assert(prompt.includes(tie))
         assert(rows[0].body.includes(tie))
+        assert.doesNotMatch(rows[0].body,/主人|群主|邀請人|文仔|PRIVATE_/)
+        assert(!rows[0].body.includes(user===a?'阿文':'文姐'))
+        if(live){
+          await p.waitForFunction(args=>WarmthGuests.pace(...args),[room,a.me.id,key],{timeout:8000})
+          const z=await p.evaluate(args=>WarmthGuests.pace(...args),[room,a.me.id,key])
+          assert.equal(z.count,1)
+          assert.equal(z.rate,0)
+          assert.equal(z.wpm,Math.round(Array.from(rows[0].body.trim()).length*120000/z.total)/10)
+          if(streamChunks)assert(z.first!==null&&z.first<=z.model&&z.model<=z.total)
+          console.log('Measured name',mode,JSON.stringify(z),'answer',rows[0].body)
+        }
       }
       if(split){
         assert.match(prompt,/連續問的兩句/)
@@ -465,7 +478,7 @@ async function run(lab){
     if(invite||mode==='late'||mode==='waitMore'||mode==='buffered')await checkPace(p,a,b,room,rows[0],epoch)
     console.log('✓ Consented message IDs, correct speaker, invitation and checked copy')
   }finally{
-    if(live&&(late||invite||bond||taste)){
+    if(live&&timed){
       lab.infer=infer
       console.log('Local request timings in ms',JSON.stringify(spans.map(s=>({...s,start:s.start-spans[0].start}))))
     }
@@ -573,5 +586,5 @@ async function checkPace(p,a,b,room,row,epoch){
   console.log('✓ Profile measurements removed without changing saved choices or draft',mode==='inviterPeer'?'revoke':'clear')
 }
 
-if(live)await withLocalEdge(run,{cancellable:late||invite||bond||taste,streamChunks})
+if(live)await withLocalEdge(run,{cancellable:timed,streamChunks})
 else await run()
