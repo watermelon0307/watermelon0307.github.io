@@ -25238,8 +25238,12 @@ function ywRecallMaxOf(v) {
   const n = Math.round(Number(v));
   return n >= 1 && n <= 3 ? n : 0;
 }
+function ywMemoryPrefs(p) {
+  return { longTerm: p.longTerm !== false, prefs: p.prefs !== false, share: p.share === true,
+    sensitive: p.sensitive !== false, trace: p.trace !== false, recallMax: ywRecallMaxOf(p.recallMax) };
+}
 function BS(e) {
-  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? { longTerm: e.memoryPrefs.longTerm !== false, prefs: e.memoryPrefs.prefs !== false, share: e.memoryPrefs.share === true, sensitive: e.memoryPrefs.sensitive !== false, trace: e.memoryPrefs.trace !== false, recallMax: ywRecallMaxOf(e.memoryPrefs.recallMax) } : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone !== false, diary: !!e.privacyLock?.diary }, busyReplies: e.busyReplies === true, autoOff: ywAutoOffN(e.autoOff), quietOff: e.quietOff === true || void 0, emotionBase: ywEmoBaseN(e.emotionBase), dims: ywDimsN(e.dims), homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, proactiveVideoOff: e.proactiveVideoOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
+  return { memoryPrefs: e.memoryPrefs && typeof e.memoryPrefs == "object" ? ywMemoryPrefs(e.memoryPrefs) : void 0, relation: e.familyLock === true && !ywKinRelOk(e.relation) ? "家人" : e.relation ?? "", gender: e.gender ?? "", age: e.age, occupation: e.occupation, appearance: e.appearance ?? "", persona: e.persona ?? "", background: e.background ?? "", timeline: ywTLN(e.timeline), personality: jhA(e.personality), speech: { catchphrases: [], emojis: [], length: "short", callUser: "", notes: "", ...e.speech ?? {} }, voice: { provider: "browser", rate: 1, pitch: 1, ...e.voice ?? {} }, opening: e.opening ?? "", activeness: e.activeness, distilled: e.distilled, anniversaries: e.anniversaries ?? [], frame: e.frame, frameFit: RF(e.frameFit), cover: e.cover, tagline: e.tagline, deepThinking: e.deepThinking ?? false, proactiveOff: e.proactiveOff ?? false, model: e.model, toolsOff: e.toolsOff ?? false, alive: { ...iJ, ...e.alive ?? {} }, nativeLang: ywNL.norm(e.nativeLang), systemExtra: e.systemExtra ? String(e.systemExtra).slice(0, 3e4) : void 0, emotion: { showMood: true, ...e.emotion ?? {} }, attachment: ["secure", "anxious", "avoidant", "disorganized"].includes(e.attachment) ? e.attachment : void 0, growth: { enabled: true, ...e.growth ?? {}, ...e.familyLock === true || e.schoolLock === true && e.gradVer !== true ? { track: "bond" } : {} }, neverDo: uh(e.neverDo, 3, 80), birthday: JhA(e.birthday), zodiac: MB(e.zodiac, 10), district: MB(e.district, 40), tags: e.tags ? { core: uh(e.tags.core, 10, 12), contrast: MB(e.tags.contrast, 40) ?? "" } : void 0, likes: uh(e.likes, 12, 40), dislikes: uh(e.dislikes, 12, 40), landmines: uh(e.landmines, 6, 60), secrets: (Array.isArray(e.secrets) ? e.secrets : []).filter((A) => A && typeof A.text == "string" && A.text.trim()).slice(0, 10).map((A) => ({ text: A.text.trim().slice(0, 600), revealed: !!A.revealed })), routine: uS(e.routine), timezone: MB(e.timezone, 40), economy: e.economy ? { incomeTier: MB(e.economy.incomeTier, 20) ?? "", spending: MB(e.economy.spending, 60) ?? "" } : void 0, circle: (Array.isArray(e.circle) ? e.circle : []).filter((A) => A && typeof A.name == "string" && A.name.trim()).slice(0, 6).map((A) => ({ name: A.name.trim().slice(0, 20), role: String(A.role ?? "").trim().slice(0, 20), personaLine: String(A.personaLine ?? "").trim().slice(0, 80) })), privacyLock: { phone: e.privacyLock?.phone !== false, diary: !!e.privacyLock?.diary }, busyReplies: e.busyReplies === true, autoOff: ywAutoOffN(e.autoOff), quietOff: e.quietOff === true || void 0, emotionBase: ywEmoBaseN(e.emotionBase), dims: ywDimsN(e.dims), homeStyle: GhA.includes(e.homeStyle) ? e.homeStyle : void 0, cohabit: e.cohabit, proactiveDailyCap: typeof e.proactiveDailyCap == "number" && Number.isFinite(e.proactiveDailyCap) ? Math.min(12, Math.max(0, Math.round(e.proactiveDailyCap))) : void 0, pronunciation: Array.isArray(e.pronunciation) ? e.pronunciation.filter((A) => A && typeof A.from == "string" && typeof A.to == "string" && A.from && A.to).map((A) => ({ from: A.from, to: A.to })) : void 0, familyLock: e.familyLock === true || void 0, schoolLock: e.schoolLock === true || void 0, gradVer: e.gradVer === true || void 0, virtualSelf: e.virtualSelf === true || void 0, proactiveCallOff: e.proactiveCallOff === true || void 0, proactiveVideoOff: e.proactiveVideoOff === true || void 0, voiceSamples: ywKinList(e.voiceSamples), stage: ywKinStage(e.stage), blocked: ywBlkN(e.blocked), blockedMe: ywBlkN(e.blockedMe), rel: ywRelN(e.rel), visit: ywVisitN(e.visit), saveProfile: ywSaveProfN(e.saveProfile), sandbox: e.sandbox === true || void 0, ...ywVerBS(e) };   // sandbox：新手教學的練習角色（照劇本回覆，見 ywSandboxFor）
 }
 // 拉黑（2026-12）：blocked＝你把 TA 拉黑（TA 的訊息、主動來找你都收不到，你也傳不出去）；blockedMe＝TA 把你拉黑（block_user 工具，到 until 自動解除；
 // 這段時間你傳的訊息會被拒收）。兩個都只能從專用的路由或工具改，PUT /api/characters/:id 會把它們拿掉。
@@ -28009,6 +28013,22 @@ class ZE extends Error {
 }
 const DJ = { onFlashback: (e, A, t) => {
 } };
+// The memory window only needs the selected actor's settings. Neither
+// its picker nor its timeline needs inbox rows, provider keys or images
+// from the rest of the character library. Never call Rt or ZD here.
+function ywMemoryHall(e, actor, direct) {
+  const { memoryPrefs, persona, personality, occupation, background, relation, speech } = actor.data;
+  const rel = _o(e, actor.id, false);
+  let mock = false;
+  try { mock = e.llm.providerStatus("group")?.active?.provider === "mock"; } catch {}
+  return {
+    characterId: actor.id, roleStamp: ywRoleIdentity(e).get(actor.id), conversationId: direct?.id ?? null, mock,
+    data: { memoryPrefs, persona, personality, occupation, background, relation,
+      speech: { callUser: speech?.callUser, notes: speech?.notes, catchphrases: speech?.catchphrases, length: speech?.length } },
+    facts: ywFactEditorRows(e, actor.id),
+    relationship: { days: bMA(e, actor.id), log: rel?.enabled ? CfA(rel, e.data.tuning.relationship.logView) : [] }
+  };
+}
 function Kl(e, A, t = false) {
   return e.db.all(`SELECT * FROM memories WHERE character_id = ? ${t ? "" : "AND retracted_at IS NULL"} ORDER BY pinned DESC, created_at DESC`, A).map(ec);
 }
@@ -55846,11 +55866,6 @@ function zUA(e) {
     return c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
     const view=c.req.query("view");
-    if (view==="memory-picker") {
-      c.header("Cache-Control","private, no-store");
-      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
-      return c.json(ywRecipientList(A.db,En(A.db)));
-    }
     if (view==="avatar") {
       // The editor needs a picker once and a single identity check for each
       // preview. Keep private character fields out of the iframe, including
@@ -55919,16 +55934,26 @@ function zUA(e) {
       if (view==="phone") fields+=`,CASE WHEN json_valid(data) THEN COALESCE(json_extract(data,'$.presence'),json_extract(data,'$.status')) END AS presence`;
       return c.json(A.db.all("SELECT "+fields+" FROM characters WHERE kind<>'npc' ORDER BY pinned DESC, kind='official',created_at"));
     }
-    if (view==="schedule") {
+    if (view==="schedule" || view==="hall") {
+      if (view==="hall") {
+        c.header("Cache-Control","no-store");
+        if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
+      }
       const picks=c.req.queries("avatar");
       if (picks) {
         if (picks.length>24) return c.json({error:"請分批讀取頭像"},400);
         return c.json(A.db.all(`SELECT id,avatar FROM characters WHERE kind <> 'npc' AND id IN (${picks.map(()=>"?").join(",")})`,...picks));
       }
-      return c.json(A.db.all(`SELECT id,name,kind,pinned,
+      const fields=view==="hall" ? "id,name" : "id,name,kind,pinned";
+      const list=A.db.all(`SELECT ${fields},
         CASE WHEN length(avatar)<=4096 THEN avatar END AS avatar,
         CASE WHEN length(avatar)>4096 THEN 1 ELSE 0 END AS deferred
-        FROM characters WHERE kind <> 'npc' ORDER BY pinned DESC, kind = 'official', created_at`));
+        FROM characters WHERE kind <> 'npc' ORDER BY pinned DESC, kind = 'official', created_at`);
+      if (view==="hall") {
+        for(const item of list) if (!item.deferred) delete item.deferred;
+        return c.json(ywRecipientList(A.db,list));
+      }
+      return c.json(list);
     }
     return c.json(En(A.db,{includeNpc:true}));
   }), i.post("/api/messages/:id/subtitle", async (c) => {
@@ -55986,6 +56011,39 @@ function zUA(e) {
       return c.json({id:E.id, name:E.name, data:{personality}});
     }
     return E ? c.json(E) : c.json({ error: "not found" }, 404);
+  }), i.put("/api/characters/:id/memory-preferences", async (c) => {
+    // 一次只動使用者選中的開關。另一個視窗可能剛收回分享或自動記憶的許可。
+    c.header("Cache-Control","no-store");
+    const cid=c.req.param("id"), owner=ywSessionOwner(), epoch=Go(A), file=ywFileEpoch;
+    const request=await c.req.json().catch(()=>null);
+    if(!owner || owner!==ywSessionOwner() || request?.owner!==JSON.parse(owner)[0] ||
+        epoch!==Go(A) || file!==ywFileEpoch || c.req.raw.signal?.aborted ||
+        gF || ywRestoreTransaction || !ywBurstCurrent(A))
+      return c.json({error:"請重新確認帳號或儲存狀態"},409);
+    const {key,previous,value}=request;
+    const valid=v=>key==="recallMax" ? [0,1,2,3].includes(v) :
+      ["longTerm","prefs","share","sensitive","trace"].includes(key) && typeof v==="boolean";
+    if(!valid(previous) || !valid(value) ||
+        Object.keys(request).some(k=>!["owner","roleStamp","key","previous","value"].includes(k)))
+      return c.json({error:"請核對記憶設定"},400);
+    const actor=zA(A.db,cid);
+    if(!actor || actor.kind==="npc") return c.json({error:"not found"},404);
+    if(!request.roleStamp || !ywRoleIdentity(A).owns(cid,request))
+      return c.json({error:"角色資料已變更，請重新讀取",code:"role_changed"},409);
+    const prefs=actor.data.memoryPrefs ?? ywMemoryPrefs({});
+    if(prefs[key]!==value){
+      if(prefs[key]!==previous) return c.json({error:"這項設定已變更，請重新確認"},409);
+      // 保留未選取的設定、匯入角色的擴充資料和較新版本的欄位。
+      const row=A.db.get(`SELECT CASE WHEN json_valid(data) AND json_type(data)='object'
+          THEN COALESCE(json_type(data,'$.memoryPrefs'),'null') END AS kind
+        FROM characters WHERE id=?`,cid);
+      if(!["null","object"].includes(row?.kind)) return c.json({error:"無法確認原有設定"},409);
+      A.db.run(`UPDATE characters SET data=json_set(
+        CASE WHEN ?='null' THEN json_set(data,'$.memoryPrefs',json('{}')) ELSE data END,
+        ?,json(?)), updated_at=? WHERE id=?`,row.kind,"$.memoryPrefs."+key,JSON.stringify(value),A.now().getTime(),cid);
+      ywMemoryChanged(A,cid);
+    }
+    return c.json({characterId:cid,memoryPrefs:{...prefs,[key]:value}});
   }), i.put("/api/characters/:id", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
@@ -56392,8 +56450,28 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         FROM memories WHERE character_id = ? AND retracted_at IS NULL`, Date.now()-864e5, E);
       return c.json({activity});
     }
-    const d = Rt(A, E);
-    return c.json({ thread: DS(A, d.id), threadStale: DS(A, d.id) != null && ywMindThread(A, d.id) == null, memories: Kl(A, E, c.req.query("all") === "1"), rules: KD(A, E), unresolved: ywMindLoopView(A, E), bond: ywMindBondView(A, E), profile: ywPMProfile(A, E, { all: true }) || [], episodes: ywAvailableSummaries(A,d.id,ywPMEpisodeList(A,d.id)).slice(-14), resident: [...ywResident(ywRecallRows(A,E)).ids] });
+    const hall = c.req.query("view") === "hall";
+    let actor;
+    if (hall) {
+      c.header("Cache-Control", "no-store");
+      if (globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"已切換帳號"},409);
+      actor = zA(A.db, E);
+      if (!actor || actor.kind === "npc") return c.json({error:"not found"},404);
+    }
+    // Older callers still expect the main chat to exist after this read.
+    // The hall is a viewer. It may legitimately have no main thread.
+    const d = hall ? ywMainRow(A.db,E) : Rt(A,E);
+    const thread = d ? DS(A,d.id) : null;
+    const rows = ywRecallRows(A,E);
+    const resident = [...ywResident(rows).ids];
+    return c.json({
+      thread, threadStale: thread != null && ywMindThread(A,d.id) == null,
+      memories: Kl(A,E,c.req.query("all") === "1"), rules: KD(A,E),
+      unresolved: ywMindLoopView(A,E), bond: ywMindBondView(A,E),
+      profile: ywPMProfile(A,E,{all:true,rows}) || [],
+      episodes: d ? ywAvailableSummaries(A,d.id,ywPMEpisodeList(A,d.id)).slice(-14) : [],
+      resident, ...(hall ? { hall: ywMemoryHall(A,actor,d) } : {})
+    });
   }), i.get("/api/characters/:id/recalls", (c) => {
     if (globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"已切換帳號"},409);
     if (!zA(A.db, c.req.param("id"))) return c.json({error:"找不到角色"},404);

@@ -167,7 +167,7 @@ async function landing(page){
     watch.observe(document.body,{childList:true,subtree:true})
     WOS.api=async function(path,opts){
       const result=await call.call(this,path,opts)
-      if(path==='/api/characters/'+id+'/memories?all=1')await new Promise(resolve=>{top.release=resolve})
+      if(path==='/api/characters/'+id+'/memories?all=1&view=hall')await new Promise(resolve=>{top.release=resolve})
       return result
     }
   },second.id)

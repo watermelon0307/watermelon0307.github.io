@@ -47,7 +47,7 @@ const check=await memoFixture(async()=>{
   // A database from before this release can still have the retired id.
   db.run("UPDATE memories SET scope='some',scope_to=? WHERE id=?",JSON.stringify(['first','other']),lone.id)
   out.legacy=[grants('first').includes(lone.id),grants('other').includes(lone.id)]
-  const list=await (await fetch('/api/characters?view=memory-picker')).json()
+  const list=await (await fetch('/api/characters?view=hall')).json()
   const roleStamp=list.find(c=>c.id==='first').roleStamp
   const grant={scopeRoles:[{id:'first',roleStamp}]}
   const active=await set(note,['first','other'],grant)
