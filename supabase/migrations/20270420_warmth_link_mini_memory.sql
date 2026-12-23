@@ -1,10 +1,10 @@
 -- ANGEL MEMORY：共同記憶、交換日記、時間膠囊、願望牆、好友足跡的伺服器規則。
--- 資料都在 20270307 的 warmth_mini_items，這裡只補這五個小程式才需要的事，一定要成立的有：
+-- 資料都在 20270407 的 warmth_mini_items，這裡只補這五個小程式才需要的事，一定要成立的有：
 --   共同記憶  收進去了沒有由伺服器算：該簽名的人全部簽了才是 state='kept'，客戶端說了不算；收回簽名就退回提議
 --   交換日記  寫法（共同／交換）開始之後不能換，不然換一下就能偷看；回覆只能寫在看得到的那一頁
 --   時間膠囊  日子還沒到，裡面的照片、錄音連寫的人也拿不到；到了那天才通知大家
 --   好友足跡  warmth_link_mini_trail 把這個聊天室「一起完成的事」排成一條時間線；沒有地點
--- 需要 20270304、20270307。可以重複執行。
+-- 需要 20270404、20270407。可以重複執行。
 begin;
 set local lock_timeout = '5s';
 
@@ -16,7 +16,7 @@ on conflict (app, kind) do update set post = excluded.post, edit = excluded.edit
   marks = excluded.marks, agree = excluded.agree, history = excluded.history, most = excluded.most, body = excluded.body, data = excluded.data;
 
 /* ---------- 還沒打開的東西，旁邊的也不能先露出來 ---------- */
--- 跟 20270307 的一樣，多一件事：上層還蓋著（對方今天的日記），寫在它底下的回覆也一起蓋著
+-- 跟 20270407 的一樣，多一件事：上層還蓋著（對方今天的日記），寫在它底下的回覆也一起蓋著
 create or replace function public.warmth_link__mini_seal(i public.warmth_mini_items, p_me uuid) returns text
 language plpgsql stable security definer set search_path = '' as $$
 declare h text; p public.warmth_mini_items;
@@ -34,7 +34,7 @@ begin
       and x.parent is not distinct from i.parent and x.slot = i.slot and not x.gone) then null else 'both' end;
 end $$;
 
--- 跟 20270307 的一樣，多一件事：還蓋著的時候，只給我自己的標記（別人寫在標記裡的話也是內容）
+-- 跟 20270407 的一樣，多一件事：還蓋著的時候，只給我自己的標記（別人寫在標記裡的話也是內容）
 create or replace function public.warmth_link__mini_json(i public.warmth_mini_items, p_me uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare seal text := public.warmth_link__mini_seal(i, p_me); pol jsonb; open_ jsonb := '[]'; hush jsonb := '{}'; k text; m jsonb;
@@ -62,7 +62,7 @@ begin
     || case when i.vault is not null and i.state = 'done' then jsonb_build_object('vault', i.vault) else '{}'::jsonb end;
 end $$;
 
--- 跟 20270307 的一樣，多一件事：還封著的膠囊，裡面的照片與錄音誰都拿不到（寫的人自己知道編號，也不行）
+-- 跟 20270407 的一樣，多一件事：還封著的膠囊，裡面的照片與錄音誰都拿不到（寫的人自己知道編號，也不行）
 create or replace function public.warmth_link_mini_blob(p_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); b public.warmth_mini_blobs;

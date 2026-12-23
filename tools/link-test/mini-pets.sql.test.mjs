@@ -187,4 +187,4 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   assert.equal((await a.all(group, 'farm', 'farm')).length, 1, '開墾的人註銷了，田還在'); assert.ok((await a.all(group, 'pet', 'pet')).length >= 5); assert.equal((await run('select count(*)::int n from public.warmth_mini_items where author = $1', c.id))[0].n, 0)
   ok('限次、匯出只有自己做的事、有人註銷不會帶走大家的寵物和田')
 })
-await withRoomDatabase('20270323_warmth_link_mini_pets.sql', async ({ load }) => { await load(); await load(); ok('重複執行兩次沒有問題') })
+await withRoomDatabase('20270423_warmth_link_mini_pets.sql', async ({ load }) => { await load(); await load(); ok('重複執行兩次沒有問題') })

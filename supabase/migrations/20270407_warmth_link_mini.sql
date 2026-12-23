@@ -7,7 +7,7 @@ set local lock_timeout = '5s';
 
 alter table public.warmth_link_rooms add column if not exists parent uuid references public.warmth_link_rooms(id) on delete cascade;
 
--- 群組管理（20270306）已經有更完整的版本就用那一份
+-- 群組管理（20270406）已經有更完整的版本就用那一份
 do $$ begin
   if to_regprocedure('public.warmth_link__lead(uuid,uuid)') is null then
     execute $f$

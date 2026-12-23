@@ -207,7 +207,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   // ---------- 內部函式叫不到、重跑兩次 ----------
   for (const f of ["warmth_link__cal_sweep()", "warmth_link__poll_settle(null, null, null)", "warmth_link__export_calendar(null)", "warmth_link__cal_bells(null)", "warmth_link__poll_score(null)"]) await assert.rejects(a.c.query('select public.' + f), /permission denied/)
   await assert.rejects(a.c.query('select * from public.warmth_mini_bells'), /permission denied/)
-  const sql = await readFile(new URL('../../supabase/migrations/20270317_warmth_link_mini_calendar.sql', import.meta.url), 'utf8'); await db.query(sql); await db.query(sql)
+  const sql = await readFile(new URL('../../supabase/migrations/20270417_warmth_link_mini_calendar.sql', import.meta.url), 'utf8'); await db.query(sql); await db.query(sql)
   assert.ok((await a.get(v.id)).title); ok('內部函式與資料表瀏覽器叫不到；重跑兩次沒事')
 })
 console.log('共同日程與投票：全部通過')

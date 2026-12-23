@@ -4,7 +4,7 @@ import { strict as assert } from 'node:assert'
 import { withRoomDatabase } from './rooms-postgres.mjs'
 
 const ok = (t) => console.log('✓ ' + t)
-await withRoomDatabase('20270303_warmth_link_contacts.sql', async ({ db, person, session, load }) => {
+await withRoomDatabase('20270403_warmth_link_contacts.sql', async ({ db, person, session, load }) => {
   await db.query('alter table auth.users add column phone text')
   await db.query('create table if not exists public.warmth_caps(user_id uuid primary key, caps jsonb not null default \'{}\')')
   const fails = (p, code) => assert.rejects(p, (e) => e.message.startsWith(code), code)

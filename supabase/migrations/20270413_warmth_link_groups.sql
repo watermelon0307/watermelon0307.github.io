@@ -1,5 +1,5 @@
 -- 群組：頻道、身分組與權限、公告、加入審核、管家（歡迎、須知、反垃圾）、論壇、語音、管理紀錄、三人小群。
--- 需要 20270104、20270109、20270303、20270304、20270305、20270307。可以重複執行。
+-- 需要 20270104、20270109、20270403、20270404、20270405、20270407。可以重複執行。
 --
 -- 資料怎麼放：
 -- · 頻道就是一個 warmth_link_rooms（kind='group'、parent＝主群、chan＝種類）。訊息、已讀、AI 同意都跟一般群一樣走同一套規則。
@@ -221,7 +221,7 @@ language sql immutable set search_path = '' as $$
     when p_kind = 'host' then array['view', 'talk', 'media', 'mini', 'invite', 'ai', 'announce', 'pin', 'clean']
     else array['view', 'talk', 'media', 'mini', 'invite', 'ai'] end
 $$;
-create or replace function public.warmth_link__top(p_room uuid) returns uuid
+create or replace function public.warmth_link__top_id(p_room uuid) returns uuid
 language sql stable security definer set search_path = '' as $$
   select coalesce(parent, id) from public.warmth_link_rooms where id = p_room
 $$;
@@ -320,7 +320,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare have text[] := public.warmth_link__raw(p_room, p_me);
 begin
   if have = '{}' or exists (select from public.warmth_link_rooms where id = p_room and kind = 'direct') then return have; end if;
-  if public.warmth_link__hush(public.warmth_link__top(p_room), p_me) is null then return have; end if;
+  if public.warmth_link__hush(public.warmth_link__top_id(p_room), p_me) is null then return have; end if;
   return array(select x from unnest(have) x where x not in ('talk', 'media', 'mini', 'invite', 'ai'));
 end $$;
 
@@ -345,7 +345,7 @@ declare h jsonb; mins numeric;
 begin
   if public.warmth_link__may(p_room, p_me, p_right) then return; end if;
   if p_right in ('talk', 'media', 'mini', 'invite', 'ai') then
-    h := public.warmth_link__hush(public.warmth_link__top(p_room), p_me);
+    h := public.warmth_link__hush(public.warmth_link__top_id(p_room), p_me);
     if h ->> 'why' = 'rules' then raise exception 'LINK_FORBIDDEN: 先看過入群須知，才能發言'; end if;
     if h ->> 'why' = 'mute' then
       if h ->> 'until' is null then raise exception 'LINK_FORBIDDEN: 你被禁言了，請管理者解除'; end if;
@@ -438,7 +438,7 @@ create or replace function public.warmth_link__fix_owner(p_room uuid) returns vo
 language plpgsql volatile security definer set search_path = '' as $$
 declare r public.warmth_link_rooms; nx uuid;
 begin
-  select * into r from public.warmth_link_rooms where id = public.warmth_link__top(p_room);
+  select * into r from public.warmth_link_rooms where id = public.warmth_link__top_id(p_room);
   if r.id is null or r.kind <> 'group' then return; end if;
   if r.owner_id is not null and exists (select from public.warmth_link_members where room_id = r.id and user_id = r.owner_id) then return; end if;
   nx := public.warmth_link__heir(r.id);
@@ -453,7 +453,7 @@ declare r public.warmth_link_rooms; top_ uuid;
 begin
   perform pg_advisory_xact_lock(hashtextextended(p_me::text, 1));
   perform public.warmth_link__member(p_room, p_me);
-  top_ := public.warmth_link__top(p_room);
+  top_ := public.warmth_link__top_id(p_room);
   select * into r from public.warmth_link_rooms where id = top_ for update;
   if r.kind is distinct from 'group' then raise exception 'LINK_BAD: 私聊沒有這些設定'; end if;
   perform public.warmth_link__member(top_, p_me);
@@ -587,7 +587,7 @@ begin
       or not exists (select from public.warmth_link_members where room_id = new.room_id and user_id = new.sender_id) then return new; end if;
     perform public.warmth_link__need(new.room_id, new.sender_id, case when new.kind = 'bot' then 'ai' else 'talk' end);
     if tg_op = 'UPDATE' then
-      rid := public.warmth_link__top(new.room_id);
+      rid := public.warmth_link__top_id(new.room_id);
       select bot into b from public.warmth_groups where room_id = rid and bot -> 'on' = 'true'::jsonb;
       if b is not null and public.warmth_link__level(rid, new.sender_id) = 0 then
         what_ := public.warmth_link__bot_catch(b, public.warmth_link__fresh(rid, new.sender_id, b), new.body);
@@ -773,7 +773,7 @@ declare me uuid := public.warmth_link__me(); mem public.warmth_link_members; r p
 begin
   mem := public.warmth_link__member(p_room, me);
   if jsonb_typeof(p) <> 'object' then raise exception 'LINK_BAD: 內容格式不對'; end if;
-  t := public.warmth_link__top(p_room);
+  t := public.warmth_link__top_id(p_room);
   select * into r from public.warmth_link_rooms where id = case when p ?| array['name', 'avatar', 'notice'] then t else p_room end for update;
   if p ?| array['name', 'avatar', 'notice'] then
     if r.kind <> 'group' then raise exception 'LINK_BAD: 私聊沒有這些設定'; end if;
@@ -1021,7 +1021,7 @@ create or replace function public.warmth_link_role_view(p_room uuid, p_role text
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t uuid; g public.warmth_group_roles; ids uuid[]; boss boolean;
 begin
-  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top(p_room);
+  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top_id(p_room);
   perform public.warmth_link__need(t, me, 'manage');
   g := public.warmth_link__role(t, p_role);
   if g.id is null and not p_role = any (array['owner', 'admin', 'host', 'maker', 'member']) then raise exception 'LINK_NOT_FOUND: 找不到這個身分組'; end if;
@@ -1119,7 +1119,7 @@ create or replace function public.warmth_link_group_get(p_room uuid) returns jso
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t uuid; info jsonb; g public.warmth_groups; have text[]; boss boolean; run_ boolean;
 begin
-  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top(p_room);
+  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top_id(p_room);
   if exists (select from public.warmth_link_rooms where id = t and kind = 'direct') then raise exception 'LINK_BAD: 私聊沒有這些設定'; end if;
   info := public.warmth_link_room(t); g := public.warmth_link__group(t); have := public.warmth_link__raw(t, me);
   run_ := 'members' = any (have); boss := 'manage' = any (have);
@@ -1190,7 +1190,7 @@ create or replace function public.warmth_link_rules_ok(p_room uuid) returns json
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t uuid; g public.warmth_groups;
 begin
-  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top(p_room); g := public.warmth_link__group(t);
+  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top_id(p_room); g := public.warmth_link__group(t);
   insert into public.warmth_group_agreed(room_id, user_id, rev) values (t, me, g.rules_rev) on conflict (room_id, user_id) do update set rev = excluded.rev, at = now();
   perform public.warmth_link__wake(array[me], 'room');
   return jsonb_build_object('ok', true);
@@ -1202,18 +1202,18 @@ language sql volatile security definer set search_path = '' as $$
   -- 舊版 App 只認得 rooms.notice：放最新一則重要公告
   update public.warmth_link_rooms r set rev = rev + 1, notice = coalesce((select left(n.title || case when n.body <> '' then E'\n' || n.body else '' end, 500) from public.warmth_group_news n where n.room_id = p_top and n.top order by n.at desc limit 1), '') where r.id = p_top
 $$;
-create or replace function public.warmth_link_news(p_room uuid, p_before timestamptz default null) returns jsonb
+create or replace function public.warmth_link_notices(p_room uuid, p_before timestamptz default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t uuid; can boolean; n integer;
 begin
-  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top(p_room); can := public.warmth_link__may(t, me, 'announce');
+  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top_id(p_room); can := public.warmth_link__may(t, me, 'announce');
   select count(*) into n from public.warmth_link_members where room_id = t;
   return (select jsonb_build_object('can', can, 'of', n, 'more', count(*) > 20, 'items', coalesce(jsonb_agg(x.j order by x.at desc) filter (where x.k <= 20), '[]'::jsonb)) from (
     select w.at, row_number() over (order by w.at desc) k, jsonb_strip_nulls(jsonb_build_object('id', w.id, 'title', w.title, 'body', w.body, 'author', w.author, 'name', case when w.author is not null then public.warmth_link__name(w.author) end, 'at', w.at, 'edited', w.edited_at, 'top', nullif(w.top, false),
         'seen', exists (select from public.warmth_group_news_seen s where s.news = w.id and s.user_id = me), 'n', case when can then (select count(*) from public.warmth_group_news_seen s join public.warmth_link_members m on m.room_id = t and m.user_id = s.user_id where s.news = w.id) end)) j
       from public.warmth_group_news w where w.room_id = t and (p_before is null or w.at < p_before) order by w.at desc limit 21) x);
 end $$;
-create or replace function public.warmth_link_news_save(p_room uuid, p_id uuid, p_item jsonb) returns jsonb
+create or replace function public.warmth_link_notice_save(p_room uuid, p_id uuid, p_item jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); r public.warmth_link_rooms := public.warmth_link__desk(p_room, me, 'announce'); w public.warmth_group_news; fresh boolean; v_title text := public.warmth_link__line(p_item ->> 'title', 60); v_body text := left(btrim(regexp_replace(coalesce(p_item ->> 'body', ''), '[\x01-\x08\x0B\x0C\x0E-\x1F]', '', 'g')), 4000);
 begin
@@ -1240,7 +1240,7 @@ begin
   perform public.warmth_link__notice_sync(r.id);
   return jsonb_build_object('id', w.id);
 end $$;
-create or replace function public.warmth_link_news_drop(p_id uuid) returns jsonb
+create or replace function public.warmth_link_notice_drop(p_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); w public.warmth_group_news; r public.warmth_link_rooms;
 begin
@@ -1252,7 +1252,7 @@ begin
   perform public.warmth_link__notice_sync(r.id);
   return jsonb_build_object('gone', true);
 end $$;
-create or replace function public.warmth_link_news_seen(p_id uuid) returns jsonb
+create or replace function public.warmth_link_notice_seen(p_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); w public.warmth_group_news;
 begin
@@ -1314,7 +1314,7 @@ create or replace function public.warmth_link_joins(p_room uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t uuid;
 begin
-  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top(p_room);
+  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top_id(p_room);
   perform public.warmth_link__need(t, me, 'members');
   return jsonb_build_object('items', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', j.id, 'who', public.warmth_link__pj(j.user_id), 'inviter', case when j.inviter is not null then jsonb_build_object('id', j.inviter, 'nickname', public.warmth_link__name(j.inviter)) end,
       'note', nullif(j.note, ''), 'answers', nullif(j.answers, '[]'::jsonb), 'at', j.at, 'state', j.state, 'friend', nullif(public.warmth_link__is_friend(me, j.user_id), false),
@@ -1373,7 +1373,7 @@ create or replace function public.warmth_link_bans(p_room uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t uuid;
 begin
-  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top(p_room);
+  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top_id(p_room);
   perform public.warmth_link__need(t, me, 'members');
   return jsonb_build_object('bans', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('who', public.warmth_link__pj(b.user_id), 'name', case when b.by_id is not null then public.warmth_link__name(b.by_id) end, 'at', b.at)) order by b.at desc), '[]'::jsonb) from public.warmth_group_bans b where b.room_id = t),
     'mutes', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('who', public.warmth_link__pj(x.user_id), 'until', x.until_at, 'why', nullif(x.why, ''), 'auto', nullif(x.auto, false), 'name', case when x.by_id is not null then public.warmth_link__name(x.by_id) end, 'at', x.at)) order by x.at desc), '[]'::jsonb)
@@ -1421,7 +1421,7 @@ create or replace function public.warmth_link_group_log(p_room uuid, p_before bi
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); t uuid;
 begin
-  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top(p_room);
+  perform public.warmth_link__member(p_room, me); t := public.warmth_link__top_id(p_room);
   if public.warmth_link__level(t, me) < 1 then raise exception 'LINK_FORBIDDEN: 只有管理者看得到管理紀錄'; end if;
   return (select jsonb_build_object('more', count(*) > 40, 'items', coalesce(jsonb_agg(x.j order by x.id desc) filter (where x.k <= 40), '[]'::jsonb)) from (
     select l.id, row_number() over (order by l.id desc) k, jsonb_strip_nulls(jsonb_build_object('id', l.id, 'what', l.what, 'info', l.info, 'at', l.at, 'actor', case when l.actor is not null then jsonb_build_object('id', l.actor, 'name', public.warmth_link__name(l.actor)) end,
@@ -1461,9 +1461,9 @@ begin
         and (q = '' or strpos(lower(p.title || ' ' || p.body), q) > 0) and not exists (select from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = p.author)
      order by p.top desc, p.last_at desc limit 31 + case when p_before is null then (select count(*) from public.warmth_group_topics t where t.room_id = p_room and t.top) else 0 end) x);
 end $$;
-create or replace function public.warmth_link_topic(p_id uuid, p_after timestamptz default null) returns jsonb
+create or replace function public.warmth_link_forum_get(p_id uuid, p_after timestamptz default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); p public.warmth_group_topics := public.warmth_link__topic(p_id, me); t uuid := public.warmth_link__top(p.room_id); have text[] := public.warmth_link__rights(p.room_id, me); out jsonb;
+declare me uuid := public.warmth_link__me(); p public.warmth_group_topics := public.warmth_link__topic(p_id, me); t uuid := public.warmth_link__top_id(p.room_id); have text[] := public.warmth_link__rights(p.room_id, me); out jsonb;
 begin
   insert into public.warmth_group_topic_seen(topic, user_id, at) values (p.id, me, clock_timestamp()) on conflict (topic, user_id) do update set at = excluded.at;
   select jsonb_build_object('more', count(*) > 50, 'items', coalesce(jsonb_agg(x.j order by x.at) filter (where x.k <= 50), '[]'::jsonb)) into out from (
@@ -1474,7 +1474,7 @@ end $$;
 -- 論壇的字也要經過管家：踩到規則就直接說，不存
 create or replace function public.warmth_link__forum_check(p_room uuid, p_me uuid, p_body text, p_photos uuid[]) returns void
 language plpgsql stable security definer set search_path = '' as $$
-declare t uuid := public.warmth_link__top(p_room); b jsonb; rule text;
+declare t uuid := public.warmth_link__top_id(p_room); b jsonb; rule text;
 begin
   perform public.warmth_link__need(p_room, p_me, 'talk');
   if coalesce(cardinality(p_photos), 0) > 0 then perform public.warmth_link__need(p_room, p_me, 'media'); end if;
@@ -1484,7 +1484,7 @@ begin
   rule := public.warmth_link__bot_catch(b, public.warmth_link__fresh(t, p_me, b), p_body);
   if rule is not null then raise exception 'LINK_FORBIDDEN: %', case rule when 'word' then '這段話有這個群不能用的字' else '現在不能在這個群傳這個連結' end; end if;
 end $$;
-create or replace function public.warmth_link_topic_save(p_room uuid, p_id uuid, p_item jsonb) returns jsonb
+create or replace function public.warmth_link_forum_save(p_room uuid, p_id uuid, p_item jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); r public.warmth_link_rooms; p public.warmth_group_topics; v_title text := public.warmth_link__line(p_item ->> 'title', 80); v_body text := left(btrim(regexp_replace(coalesce(p_item ->> 'body', ''), '[\x01-\x08\x0B\x0C\x0E-\x1F]', '', 'g')), 8000); v_tag text := public.warmth_link__line(p_item ->> 'tag', 8); pics uuid[]; fresh boolean;
 begin
@@ -1511,7 +1511,7 @@ begin
   return public.warmth_link__topic_json(p, me, true);
 end $$;
 -- 釘選、已解決、不再收回覆。已解決本人也能按；其他要管理者
-create or replace function public.warmth_link_topic_set(p_id uuid, p_patch jsonb) returns jsonb
+create or replace function public.warmth_link_forum_set(p_id uuid, p_patch jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); p public.warmth_group_topics := public.warmth_link__topic(p_id, me);
 begin
@@ -1519,16 +1519,16 @@ begin
   if p_patch ? 'shut' or (p_patch ? 'done' and p.author is distinct from me) then perform public.warmth_link__need(p.room_id, me, 'clean'); end if;
   perform public.warmth_link__hit(me, 'topic_set', 60, interval '10 minutes', '改得太快了，等一下再試');
   update public.warmth_group_topics set top = coalesce((p_patch ->> 'top')::boolean, top), done = coalesce((p_patch ->> 'done')::boolean, done), shut = coalesce((p_patch ->> 'shut')::boolean, shut) where id = p.id returning * into p;
-  if p_patch ?| array['top', 'shut'] then perform public.warmth_link__log(public.warmth_link__top(p.room_id), me, null, 'topic', jsonb_build_object('title', p.title, 'top', p_patch -> 'top', 'shut', p_patch -> 'shut')); end if;
+  if p_patch ?| array['top', 'shut'] then perform public.warmth_link__log(public.warmth_link__top_id(p.room_id), me, null, 'topic', jsonb_build_object('title', p.title, 'top', p_patch -> 'top', 'shut', p_patch -> 'shut')); end if;
   perform public.warmth_link__wake(array(select user_id from public.warmth_link_members where room_id = p.room_id), 'forum');
   return public.warmth_link__topic_json(p, me, true);
 end $$;
-create or replace function public.warmth_link_topic_drop(p_id uuid) returns jsonb
+create or replace function public.warmth_link_forum_drop(p_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); p public.warmth_group_topics; t uuid;
 begin
   begin p := public.warmth_link__topic(p_id, me); exception when others then return jsonb_build_object('gone', true); end;
-  t := public.warmth_link__top(p.room_id);
+  t := public.warmth_link__top_id(p.room_id);
   if p.author is distinct from me then
     perform public.warmth_link__need(p.room_id, me, 'clean');
     if p.author is not null then perform public.warmth_link__above(t, me, p.author, '不能刪其他管理者的主題'); end if;
@@ -1538,7 +1538,7 @@ begin
   perform public.warmth_link__wake(array(select user_id from public.warmth_link_members where room_id = p.room_id), 'forum');
   return jsonb_build_object('gone', true);
 end $$;
-create or replace function public.warmth_link_topic_say(p_topic uuid, p_id uuid, p_body text, p_photos uuid[] default '{}', p_to uuid default null) returns jsonb
+create or replace function public.warmth_link_forum_say(p_topic uuid, p_id uuid, p_body text, p_photos uuid[] default '{}', p_to uuid default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); p public.warmth_group_topics; y public.warmth_group_replies; v text := left(btrim(regexp_replace(coalesce(p_body, ''), '[\x01-\x08\x0B\x0C\x0E-\x1F]', '', 'g')), 4000); pics uuid[] := coalesce(p_photos[1:6], '{}'); ids uuid[]; r public.warmth_link_rooms;
 begin
@@ -1568,14 +1568,14 @@ begin
   perform public.warmth_link__wake(array(select user_id from public.warmth_link_members where room_id = p.room_id), 'forum');
   return jsonb_build_object('id', y.id, 'at', y.at);
 end $$;
-create or replace function public.warmth_link_topic_unsay(p_id uuid) returns jsonb
+create or replace function public.warmth_link_forum_unsay(p_id uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); y public.warmth_group_replies; p public.warmth_group_topics; t uuid;
 begin
   select * into y from public.warmth_group_replies where id = p_id;
   if y.id is null then return jsonb_build_object('gone', true); end if;
   begin p := public.warmth_link__topic(y.topic, me); exception when others then return jsonb_build_object('gone', true); end;
-  t := public.warmth_link__top(p.room_id);
+  t := public.warmth_link__top_id(p.room_id);
   if y.author is distinct from me then
     perform public.warmth_link__need(p.room_id, me, 'clean');
     if y.author is not null then perform public.warmth_link__above(t, me, y.author, '不能刪其他管理者的回覆'); end if;
@@ -1686,7 +1686,7 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__all_rights', 'warmth_link__role_rights', 'warmth_link__top', 'warmth_link__grant', 'warmth_link__role_ids', 'warmth_link__raw',
+    'warmth_link__all_rights', 'warmth_link__role_rights', 'warmth_link__top_id', 'warmth_link__grant', 'warmth_link__role_ids', 'warmth_link__raw',
     'warmth_link__level', 'warmth_link__group', 'warmth_link__hush', 'warmth_link__rights', 'warmth_link__may', 'warmth_link__lead', 'warmth_link__need',
     'warmth_link__log', 'warmth_link__bump', 'warmth_link__staff', 'warmth_link__chan_sync', 'warmth_link__chan_follow', 'warmth_link__group_gone',
     'warmth_link__heir', 'warmth_link__fix_owner', 'warmth_link__desk', 'warmth_link__above', 'warmth_link__let_in', 'warmth_link__take_back',
@@ -1696,11 +1696,11 @@ begin
     'warmth_link__roles_seed', 'warmth_link__role', 'warmth_link__pick_rights', 'warmth_link_role_save', 'warmth_link_role_drop',
     'warmth_link_role_give', 'warmth_link_role_view', 'warmth_link_chan_save', 'warmth_link_chan_drop', 'warmth_link_chan_sort',
     'warmth_link__group_code', 'warmth_link_group_get', 'warmth_link__clean_hosts', 'warmth_link_group_set', 'warmth_link_rules_ok',
-    'warmth_link__notice_sync', 'warmth_link_news', 'warmth_link_news_save', 'warmth_link_news_drop', 'warmth_link_news_seen', 'warmth_link_join_look',
+    'warmth_link__notice_sync', 'warmth_link_notices', 'warmth_link_notice_save', 'warmth_link_notice_drop', 'warmth_link_notice_seen', 'warmth_link_join_look',
     'warmth_link_join_apply', 'warmth_link_join_cancel', 'warmth_link_joins', 'warmth_link_join_answer', 'warmth_link_mute', 'warmth_link_bans',
     'warmth_link_ban_off', 'warmth_link_wipe', 'warmth_link_group_pin', 'warmth_link_group_log', 'warmth_link__topic_json', 'warmth_link__topic',
-    'warmth_link_forum', 'warmth_link_topic', 'warmth_link__forum_check', 'warmth_link_topic_save', 'warmth_link_topic_set', 'warmth_link_topic_drop',
-    'warmth_link_topic_say', 'warmth_link_topic_unsay', 'warmth_link_room_voice', 'warmth_link__export_groups', 'warmth_link__group_sweep']) loop
+    'warmth_link_forum', 'warmth_link_forum_get', 'warmth_link__forum_check', 'warmth_link_forum_save', 'warmth_link_forum_set', 'warmth_link_forum_drop',
+    'warmth_link_forum_say', 'warmth_link_forum_unsay', 'warmth_link_room_voice', 'warmth_link__export_groups', 'warmth_link__group_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

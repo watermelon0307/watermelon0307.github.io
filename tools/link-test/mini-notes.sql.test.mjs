@@ -125,4 +125,4 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   assert.deepEqual(tables, [])
   ok('資料表與內部函式瀏覽器碰不到')
 })
-await withRoomDatabase('20270318_warmth_link_mini_notes.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })
+await withRoomDatabase('20270418_warmth_link_mini_notes.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })

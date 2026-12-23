@@ -1,6 +1,6 @@
 -- 一位好友的所有事：關係卡、認識時間軸、共同暱稱、紀念日提醒、狀態與在線狀態給誰看、誰可以加我、
 -- 共用的檢舉、專屬鈴聲的檔案、群聊清單、好友資料匯出。
--- 需要 20270104、20270109、20270303、20270304、20270305。可以重複執行。
+-- 需要 20270104、20270109、20270403、20270404、20270405。可以重複執行。
 --
 -- 一定要成立的事：
 -- · 關係卡與時間軸只有兩個人現在是好友才看得到，而且只放兩個人本來就都看得到的東西：小程式只數件數，
@@ -173,7 +173,7 @@ begin
           when 'arcade.round' then i.state = 'done' or (select count(distinct s.author) from public.warmth_mini_items s where s.parent = i.id and not s.gone) > 1
           when 'tacit.round' then i.state = 'done' or (select count(distinct s.author) from public.warmth_mini_items s where s.parent = i.id and not s.gone) > 1
           when 'watch.film' then i.state = 'done' or (select count(*) from public.warmth_mini_marks s where s.item = i.id and s.kind = 'seen') > 1
-          -- 共同記憶：要簽的人都簽了，20270320 會把它標成 kept；在那之前用「對方同意了」判斷
+          -- 共同記憶：要簽的人都簽了，20270420 會把它標成 kept；在那之前用「對方同意了」判斷
           when 'memory.memory' then i.state = 'kept' or (to_regprocedure('public.warmth_link__memory_need(public.warmth_mini_items)') is null and not exists (select from public.warmth_link_members w where w.room_id = $1 and w.user_id <> i.author
             and not exists (select from public.warmth_mini_marks s where s.item = i.id and s.kind = 'agree' and s.pid = w.user_id)))
           when 'travel.trip' then i.state = 'done' or public.warmth_link__on_day(i.data ->> 'end') < (now() at time zone 'Asia/Taipei')::date
@@ -191,7 +191,7 @@ end $$;
 create or replace function public.warmth_link__like_key(p text) returns text
 language sql immutable set search_path = '' as $$ select lower(regexp_replace(normalize(coalesce(p, ''), nfkc), '[[:space:]]+', '', 'g')) $$;
 
--- 這個人讓 p_viewer 看得到的興趣與作品：名片（20270311）的興趣欄位、坑單（20270309）的作品。給不給看由那兩邊的規則決定；
+-- 這個人讓 p_viewer 看得到的興趣與作品：名片（20270411）的興趣欄位、坑單（20270409）的作品。給不給看由那兩邊的規則決定；
 -- 還沒裝、或那邊改了樣子，就當作沒有公開，不猜。坑單的作品另外用作品編號比對，兩個人寫法不同也認得出是同一部
 drop function if exists public.warmth_link__likes(uuid, uuid);
 create or replace function public.warmth_link__likes(p_viewer uuid, p_user uuid) returns table (key text, name text, n bigint)

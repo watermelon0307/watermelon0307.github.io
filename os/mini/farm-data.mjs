@@ -1,6 +1,6 @@
 // 像素農場的目錄與時間。不碰畫面、不碰網路。
 //
-// 生長由伺服器算（20270323_warmth_link_mini_pets.sql）；這裡用同一套公式算「現在長到哪裡」，請傳 store.now()。
+// 生長由伺服器算（20270423_warmth_link_mini_pets.sql）；這裡用同一套公式算「現在長到哪裡」，請傳 store.now()。
 // CROPS、TRADES 跟 SQL 裡的 warmth_link__farm_crop、warmth_link__farm_trade 一樣，mini-pets.sql.test.mjs 會比對。
 
 /** hours 幾小時熟；again 摘完再等幾小時（0＝要重種）；n 一格收幾個；months 哪幾個月能種；free＝種子本來就有 */

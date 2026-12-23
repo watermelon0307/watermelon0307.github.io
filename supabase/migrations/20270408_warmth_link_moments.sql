@@ -8,7 +8,7 @@
 -- 別人的讚與留言：只看得到「作者的好友，而且也是我的好友」的（跟微信一樣）；回覆還要看得到被回覆的那個人。
 -- 限時動態（until）時間一到就不再送出；本人之後在「過期的動態」還看得到，不會被刪。
 -- 內容不會給 AI：這裡沒有任何一支函式把動態交給模型。
--- 需要 20270104_warmth_link、20270109_warmth_friends、20270303_warmth_link_contacts、20270304_warmth_link_base。可以重複執行。
+-- 需要 20270104_warmth_link、20270109_warmth_friends、20270403_warmth_link_contacts、20270404_warmth_link_base。可以重複執行。
 begin;
 set local lock_timeout = '5s';
 

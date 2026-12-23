@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { withRoomDatabase } from './rooms-postgres.mjs'
 
 const ok = (t) => console.log('✓ ' + t)
-await withRoomDatabase('20270306_warmth_link_friend.sql', async ({ db, person, session, load }) => {
+await withRoomDatabase('20270406_warmth_link_friend.sql', async ({ db, person, session, load }) => {
   const fails = (p, code) => assert.rejects(p, (e) => (e.message.startsWith(code) ? true : assert.fail(`${code} ← ${e.message}`)))
   const val = async (sql, ...v) => (await db.query(sql, v)).rows[0]?.v
   await db.query('create table if not exists public.warmth_caps(user_id uuid primary key, caps jsonb not null default \'{}\')')
@@ -46,7 +46,7 @@ await withRoomDatabase('20270306_warmth_link_friend.sql', async ({ db, person, s
   ok('好友才看得到關係卡；小程式還沒裝也打得開；共同好友照對方的意思')
 
   // ---------- 一起做過的事 ----------
-  await db.query(await readFile(new URL('../../supabase/migrations/20270307_warmth_link_mini.sql', import.meta.url), 'utf8'))
+  await db.query(await readFile(new URL('../../supabase/migrations/20270407_warmth_link_mini.sql', import.meta.url), 'utf8'))
   await load()
   const put = async (p, room, app, kind, item, opt = {}) => (await p.rpc('mini_put', { p_room: room, p_app: app, p_kind: kind, p_id: opt.id ?? id(), p_item: item, p_ver: opt.ver ?? null })).item
   const done = (p, i) => put(p, ab, i.app, i.kind, { state: 'done' }, { id: i.id, ver: i.ver })
@@ -120,7 +120,7 @@ await withRoomDatabase('20270306_warmth_link_friend.sql', async ({ db, person, s
   ok('關係卡、暱稱、日子的卡片只能傳給本人，內容由伺服器寫，備註不外流')
 
   // ---------- 共同興趣：只用兩邊都讓對方看得到的名片與坑單 ----------
-  for (const f of ['20270309_warmth_link_den.sql', '20270311_warmth_link_cards.sql']) await db.query(await readFile(new URL('../../supabase/migrations/' + f, import.meta.url), 'utf8'))
+  for (const f of ['20270409_warmth_link_den.sql', '20270411_warmth_link_cards.sql']) await db.query(await readFile(new URL('../../supabase/migrations/' + f, import.meta.url), 'utf8'))
   const both = async (p = a, q = b) => (await p.rpc('bond', { p_friend: q.id })).likes
   const works = (...t) => t.map((x) => ({ t: x }))
   const card = (p, see, data) => p.rpc('card_save', { p_id: id(), p_card: { purpose: 'anime', title: '日常', see, data } })

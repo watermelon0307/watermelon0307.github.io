@@ -1,4 +1,4 @@
--- 共同相冊、回憶拼貼、回憶冊、共同週報（os/mini/album* collage* yearbook* weekly*）。需要 20270307_warmth_link_mini。可以重複執行。
+-- 共同相冊、回憶拼貼、回憶冊、共同週報（os/mini/album* collage* yearbook* weekly*）。需要 20270407_warmth_link_mini。可以重複執行。
 -- 一定要成立的事：
 -- · 照片的原圖和縮圖分開放，縮圖一次拿一批；放一張照片是一個動作：沒放成就什麼都不留下。
 -- · 回憶冊的「完成」由這裡決定：書裡的每個人都同意才算，內容一改就退回編輯中，客戶端自己填 done 沒有用。

@@ -1,7 +1,7 @@
 -- 共享筆記（含 Wiki、FAQ、設定集三種書架）、檔案庫、收藏夾：規則，與大檔案的存放。
 --   warmth_mini_files／warmth_mini_file_parts：檔案庫的檔案，切成一塊一塊存；每檔 20 MB、每個聊天室 300 MB、每個人 1 GB。
 --   照片、錄音照舊走 warmth_mini_blobs（每張 720 KB 以內）；這裡收任何種類的檔案，內容原樣收、原樣還，能不能預覽由客戶端判斷。
--- 權限、好友已解除就唯讀，都沿用 20270307 的規則表。需要 20270307_warmth_link_mini。可以重複執行。
+-- 權限、好友已解除就唯讀，都沿用 20270407 的規則表。需要 20270407_warmth_link_mini。可以重複執行。
 begin;
 set local lock_timeout = '5s';
 

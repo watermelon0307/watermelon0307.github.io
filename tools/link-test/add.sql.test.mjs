@@ -6,7 +6,7 @@ import { withRoomDatabase } from './rooms-postgres.mjs'
 
 const ok = (t) => console.log('✓ ' + t)
 await withRoomDatabase(null, async ({ db, person, session }) => {
-  const again = async () => db.query(await readFile(new URL('../../supabase/migrations/20270303_warmth_link_contacts.sql', import.meta.url), 'utf8'))
+  const again = async () => db.query(await readFile(new URL('../../supabase/migrations/20270403_warmth_link_contacts.sql', import.meta.url), 'utf8'))
   await db.query('alter table auth.users add column if not exists phone text')
   await db.query("create table if not exists public.warmth_caps(user_id uuid primary key, caps jsonb not null default '{}')")
   await db.query(`create table if not exists public.warmth_push_subs(user_id uuid); create table if not exists public.warmth_push_queue(id text primary key, user_id uuid, device_id text, kind text not null check (kind in ('message','call','reminder','nudge')), title text not null, body text not null, url text, tag text, due_at timestamptz not null, sent_at timestamptz, cancelled_at timestamptz)`)

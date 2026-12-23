@@ -4,7 +4,7 @@ import { randomUUID as id } from 'node:crypto'
 import { withRoomDatabase } from './rooms-postgres.mjs'
 
 const ok = (t) => console.log('✓ ' + t)
-await withRoomDatabase('20270311_warmth_link_cards.sql', async ({ db, person, load }) => {
+await withRoomDatabase('20270411_warmth_link_cards.sql', async ({ db, person, load }) => {
   await load(); await load()
   const fails = (p, code) => assert.rejects(p, (e) => (e.message.startsWith(code) ? true : assert.fail(`${code} ← ${e.message}`)))
   const one = async (sql, ...v) => (await db.query(sql, v)).rows[0]?.v

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert'
 import { randomUUID as id } from 'node:crypto'
 import { withRoomDatabase } from './rooms-postgres.mjs'
 
-const ok = (t) => console.log('✓ ' + t), FILE = '20270322_warmth_link_mini_trips.sql'
+const ok = (t) => console.log('✓ ' + t), FILE = '20270422_warmth_link_mini_trips.sql'
 await withRoomDatabase(null, async ({ db, person, session }) => {
   const fails = (p, code) => assert.rejects(p, (e) => (e.message.startsWith(code) ? true : assert.fail(`${code} ← ${e.message}`)))
   const run = async (sql, ...v) => (await db.query(sql, v)).rows
@@ -38,7 +38,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   assert.deepEqual((await b.rpc('study_key', { p_quiz: made.id })).key, {}, '還沒做的人拿不到答案')
   assert.deepEqual((await a.rpc('study_key', { p_quiz: made.id })).key.q2, { a: [2, 0] })
   await fails(z.rpc('study_key', { p_quiz: made.id }), 'LINK_FORBIDDEN'); await fails(z.hand(group, { [made.id]: { q1: [0] } }), 'LINK_FORBIDDEN'); await fails(z.tries(group), 'LINK_FORBIDDEN')
-  if ((await run(`select to_regprocedure('public.warmth_link_mini_many(uuid,text,jsonb)') f`))[0].f) {   // 一次很多個的那條路（20270319）也要收起來
+  if ((await run(`select to_regprocedure('public.warmth_link_mini_many(uuid,text,jsonb)') f`))[0].f) {   // 一次很多個的那條路（20270419）也要收起來
     const bulk = (await a.rpc('mini_many', { p_room: ab, p_app: 'study', p_ops: JSON.stringify([{ id: id(), kind: 'quiz', item: { title: '一次放的', data: { q } } }]) })); assert.equal(bulk.items.length, 1); assert.equal(leaks(bulk), false); assert.equal(leaks(await b.sync(ab)), false)
   }
   ok('答案和解釋存在伺服器：同步、讀單一個、存檔回傳都看不到；外人什麼都拿不到')

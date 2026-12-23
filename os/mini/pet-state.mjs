@@ -1,6 +1,6 @@
 // 共同寵物的狀態與目錄。不碰畫面、不碰網路：寵物頁、房間、桌面小組件共用。
 //
-// 數字由伺服器算好存在 item.data（20270323_warmth_link_mini_pets.sql）：full 飽足、joy 心情、clean 乾淨，都是「at 那一刻」的值。
+// 數字由伺服器算好存在 item.data（20270423_warmth_link_mini_pets.sql）：full 飽足、joy 心情、clean 乾淨，都是「at 那一刻」的值。
 // 這裡只用同一套公式換成現在的樣子；手機時間不準也沒關係，請傳 store.now()。
 // 目錄（LIKES、WEAR、FOODS）跟 SQL 裡那幾支 warmth_link__pet_… 一樣，mini-pets.sql.test.mjs 會比對。
 

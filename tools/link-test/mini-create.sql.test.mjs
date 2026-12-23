@@ -193,4 +193,4 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   ok('資料表與內部函式不能直接用')
 })
 
-await withRoomDatabase('20270324_warmth_link_mini_create.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })
+await withRoomDatabase('20270424_warmth_link_mini_create.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })

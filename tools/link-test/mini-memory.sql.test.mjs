@@ -212,4 +212,4 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   const open_ = await run(`select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'warmth\\_link\\_\\_%' and has_function_privilege('authenticated',p.oid,'execute')`)
   assert.deepEqual(open_, []); ok('內部函式瀏覽器叫不到')
 })
-await withRoomDatabase('20270320_warmth_link_mini_memory.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })
+await withRoomDatabase('20270420_warmth_link_mini_memory.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })

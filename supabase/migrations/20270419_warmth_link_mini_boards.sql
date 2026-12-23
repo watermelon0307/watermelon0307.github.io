@@ -1,7 +1,7 @@
 -- 共享資料庫、參考板與便利貼、專案管理（os/mini/table、board、project）要的規則與兩支共用函式。
 --   warmth_link_mini_many  一次改很多個：匯入表格、整理一面牆、把卡片搬到別欄。整批一起成功或一起失敗。
 --   warmth_link_mini_here  我在看、手上正拿著什麼：只記在標記裡，只叫醒「也正在看」的人，拖曳時才不會吵到整個群組。
--- 權限、上限、好友已解除就唯讀，都沿用 20270307 的規則表。需要 20270307_warmth_link_mini。可以重複執行。
+-- 權限、上限、好友已解除就唯讀，都沿用 20270407 的規則表。需要 20270407_warmth_link_mini。可以重複執行。
 begin;
 set local lock_timeout = '5s';
 
