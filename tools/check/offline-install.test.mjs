@@ -4,8 +4,11 @@ import assert from 'node:assert/strict';
 import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto} from 'node:crypto';
+import {scan,block} from './social-files.mjs';
 
 const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
+// 真人好友、小程式、自介卡、坑單與朋友圈：清單從檔案的 import 算出來，不手抄
+const social=scan(src),friendCenter=social.pages[1],profilePage=social.pages[2],miniPage=social.pages[3];
 const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const scope='https://test.invalid/app/';
 const version=document.match(/name="yw-build" content="([^"]+)"/)[1];
@@ -76,7 +79,7 @@ const play='os/Play.html',sharedLive='os/shared/live.mjs';
 const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs','os/play/art.mjs',
   'os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
-const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs'];
+const linkApp='os/Link.html',linkClient=[...new Set([linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-questions.mjs','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs',...social.pages[0]])];
 const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/finder/group.mjs','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
 const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
@@ -419,7 +422,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,trips,cottage,street,company,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,friendCenter[0],profilePage[0],miniPage[0],academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,trips,cottage,street,company,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -474,6 +477,9 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===museum)),[...museumFiles,'os/state-engine.js','os/context-menu.js','os/favorites.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===linkApp)),linkClient);
+    assert.ok(src.includes(block(social)),'sw.js 的好友系統清單過期了：跑 node tools/check/social-files.mjs --write');
+    for(const page of [friendCenter,profilePage,miniPage])assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===page[0])),page);
+    for(const file of social.files)assert.ok(listed.has(scope+file)&&!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'點到才下載 '+file);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/vn.js','os/chat-files.js','os/chat-files.css','os/chat-docs.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===art)),artFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===skin)),skinFiles);
