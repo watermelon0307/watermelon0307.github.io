@@ -271,9 +271,10 @@
     if (!BY[id]) return false;
     if (id === get()) return true;
     if (!prefs.setLayout(id)) return false;
-    if (ready(id)) emit(); else need(id).then(function () { if (get() === id) emit(); });   // 樣式到了才換，不會先看到沒穿衣服的版面
+    wear();
     return true;
   }
+  function wear() { var id = get(); if (ready(id)) emit(); else need(id).then(function () { if (get() === id) emit(); }); }   // 樣式到了才換，不會先看到沒穿衣服的版面
   (function () {
     var id = apply();
     if (ready(id)) return;
@@ -281,7 +282,7 @@
     var f = sheetOf(id); sheets[f] = 1;
     document.write('<link rel="stylesheet" data-wcs="' + f + '" href="' + BASE + f + '.css">');
   })();
-  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === 'warmth.lang' || e.key === null) emit(); });
+  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === 'warmth.lang' || e.key === null) wear(); });   // 在別的視窗換的也一樣等樣式
   document.addEventListener('warmth:lang', emit);
 
   // ---------- 圖示（餘溫自己的線條圖示，24 格、1.6 線寬） ----------
