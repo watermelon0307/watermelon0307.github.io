@@ -53,7 +53,8 @@ export const audit = (frame) => frame.evaluate(() => {
     let { left, top, right, bottom } = r;
     for (const p of ['::before', '::after']) { const q = getComputedStyle(el, p); if (q.content === 'none' || q.position !== 'absolute' || q.pointerEvents === 'none') continue; const v = (x) => { const k = parseFloat(x); return Number.isFinite(k) ? k : 0; }; left = Math.min(left, r.left + v(q.left)); top = Math.min(top, r.top + v(q.top)); right = Math.max(right, r.right - v(q.right)); bottom = Math.max(bottom, r.bottom - v(q.bottom)); }
     const w = right - left, h = bottom - top; if (w < 43.5 || h < 43.5) { const wrap = el.closest('label'); if (wrap && wrap !== el) { const q = wrap.getBoundingClientRect(); if (q.width >= 43.5 && q.height >= 43.5) continue; } say('按的範圍小於 44', el, Math.round(w) + '×' + Math.round(h)); }
-    boxes.push([el, r]);
+    let c = r; for (let p = el.parentElement; p && p !== D.body; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(css(p).overflowY)) { const q = p.getBoundingClientRect(); c = { left: Math.max(c.left, q.left), right: Math.min(c.right, q.right), top: Math.max(c.top, q.top), bottom: Math.min(c.bottom, q.bottom) }; }
+    boxes.push([el, c]);   // 捲到一半、被捲動區切掉的部分看不到，不算和底下的按鈕疊在一起
   }
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const [a, p] = boxes[i], [b, q] = boxes[j]; if (a.contains(b) || b.contains(a)) continue; const x = Math.min(p.right, q.right) - Math.max(p.left, q.left), y = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (x > 6 && y > 6) say('兩個按鈕疊在一起', a, label(b)); }
   // ---- 超出畫面的圖與框 ----

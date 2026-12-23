@@ -1,0 +1,181 @@
+/* 聊天外觀：氣泡、背景、進場的樣子。資料與配色在 os/profile/look/{bubbles,papers,enters}.mjs。
+   房間（os/Link.html）和裝扮、主題工坊的預覽共用這一份：預覽長什麼樣，聊天裡就是什麼樣。
+   :is(.sk-b, #_) 只是把優先順序墊到蓋得過 link.css 的 .lk-msg.me .lk-bub；沒有元素叫 #_。 */
+
+/* ── 氣泡 ── */
+.sk-b { --kf: var(--solid); --kk: var(--ink); --kl: color-mix(in srgb, var(--ink) 36%, var(--solid)); --ks: color-mix(in srgb, var(--ink) 11%, var(--solid)); --kr: var(--sk-r, 18px); --kn: min(6px, var(--kr)); --px: 14px; --py: 9px; --pl: var(--px); --pr: var(--px); --pt: var(--py); --pb: var(--py); }
+.sk-b.sk-me { --kf: var(--btn); --kk: var(--btn-ink); --kl: color-mix(in srgb, var(--btn-ink) 42%, var(--btn)); --ks: color-mix(in srgb, var(--btn-ink) 12%, var(--btn)); }
+/* 自己選了顏色：裡面的次要字、細線、程式碼底色都跟著這顆氣泡走，不再跟系統配色 */
+.sk-b.sk-c { --kf: var(--sk-bg); --kk: var(--sk-ink); --kl: var(--sk-line); --ks: var(--sk-soft); --ink: var(--kk); --ink2: color-mix(in srgb, var(--kk) 86%, var(--kf)); --ink3: color-mix(in srgb, var(--kk) 78%, var(--kf)); --line: color-mix(in srgb, var(--kk) 16%, transparent); --acc: var(--kk); }
+html.wk-night .sk-torn { --kt: color-mix(in srgb, #fff 20%, var(--kf)); }
+html.wk-night .sk-b.sk-c { --kf: var(--skn-bg); --kk: var(--skn-ink); --kl: var(--skn-line); --ks: var(--skn-soft); }
+:is(.sk-b, #_) { position: relative; box-sizing: border-box; max-width: 100%; min-height: 40px; padding: var(--pt) var(--pr) var(--pb) var(--pl); border: 0; border-radius: var(--kr); font-size: 15px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; color: var(--kk); background: none; background-color: var(--kf); box-shadow: none; }
+:is(.sk-b, #_)::before, :is(.sk-b, #_)::after { pointer-events: none; }
+:is(.sk-b, #_) .ri { --ri-x: min(var(--pl), var(--pr)); --ri-y: min(var(--pt), var(--pb)); }
+/* 角：收一個角、小尾巴（四角一樣不用寫） */
+:is(.sk-b, #_).sk-nub { border-top-left-radius: var(--kn); }
+:is(.sk-b, #_).sk-nub.sk-me { border-top-left-radius: var(--kr); border-top-right-radius: var(--kn); }
+:is(.sk-b, #_).sk-tail::before { content: ""; position: absolute; left: -7px; top: 8px; width: 15px; height: 17px; background: var(--kf); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 17'%3E%3Cpath d='M15 0C10 .6 4 1.6.4 1.4c-.5 0-.5.6-.1.9C4.4 4.9 6.6 9 7 17h8z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 15 17'%3E%3Cpath d='M15 0C10 .6 4 1.6.4 1.4c-.5 0-.5.6-.1.9C4.4 4.9 6.6 9 7 17h8z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+:is(.sk-b, #_).sk-tail.sk-me::before { left: auto; right: -7px; transform: scaleX(-1); }
+
+/* 素面：淺底要有一點邊，才不會化進背景 */
+:is(.sk-b, #_).sk-plain { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kl) 20%, transparent); }
+:is(.sk-b, #_).sk-plain.sk-tail, :is(.sk-b, #_).sk-plain.sk-me:not(.sk-c) { box-shadow: none; }
+
+:is(.sk-b, #_).sk-line { box-shadow: inset 0 0 0 1.5px var(--kl); }
+:is(.sk-b, #_).sk-line.sk-tail::before { left: -5px; top: 15px; width: 10px; height: 10px; background: linear-gradient(45deg, var(--kf) 52%, transparent 53%); border: solid var(--kl); border-width: 0 0 1.5px 1.5px; border-radius: 0 0 0 3px; transform: rotate(45deg); -webkit-mask: none; mask: none; }
+:is(.sk-b, #_).sk-line.sk-tail.sk-me::before { right: -5px; transform: rotate(-135deg); }
+
+:is(.sk-b, #_).sk-duo { --kr: 9px; --px: 17px; --py: 12px; box-shadow: inset 0 0 0 1.5px var(--kl), inset 0 0 0 4px var(--kf), inset 0 0 0 5px var(--kl); }
+
+/* 信紙：橫線剛好在每一行字下面，左邊一條朱線 */
+:is(.sk-b, #_).sk-letter { --kr: 3px; --pl: 26px; --pr: 16px; --py: 8px; line-height: 1.6; background: linear-gradient(var(--kl) 0 0) 16px 0 / 1px 100% no-repeat border-box, linear-gradient(transparent calc(100% - 1px), var(--ks) 0) 0 -2px / 100% 1.6em content-box border-box; background-color: var(--kf); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kl) 14%, transparent); font-family: var(--serif); }
+
+:is(.sk-b, #_).sk-grid { --kr: 3px; --px: 15px; --py: 11px; background: linear-gradient(var(--ks) 1px, transparent 1px) 0 -1px / 12px 12px, linear-gradient(90deg, var(--ks) 1px, transparent 1px) -1px 0 / 12px 12px; background-color: var(--kf); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kl) 55%, var(--kf)); }
+
+/* 折角：右上（我的在左上）折下來一個角 */
+:is(.sk-b, #_).sk-memo { --kr: 4px; --px: 15px; --py: 11px; --pr: 22px; -webkit-mask: linear-gradient(225deg, #0000 10.6px, #000 11.4px); mask: linear-gradient(225deg, #0000 10.6px, #000 11.4px); }
+:is(.sk-b, #_).sk-memo::after { content: ""; position: absolute; right: 0; top: 0; width: 16px; height: 16px; border-bottom-left-radius: 5px; background: color-mix(in srgb, var(--kl) 48%, var(--kf)); }
+:is(.sk-b, #_).sk-memo.sk-me { --pr: 15px; --pl: 22px; -webkit-mask-image: linear-gradient(135deg, #0000 10.6px, #000 11.4px); mask-image: linear-gradient(135deg, #0000 10.6px, #000 11.4px); }
+:is(.sk-b, #_).sk-memo.sk-me::after { right: auto; left: 0; border-radius: 0 0 5px 0; }
+
+/* 郵票：四邊齒孔，裡面一圈細線 */
+:is(.sk-b, #_).sk-stamp { --kr: 0px; --px: 20px; --py: 16px; --kh: 3.5px; -webkit-mask: radial-gradient(circle, #0000 calc(var(--kh) - .3px), #000 calc(var(--kh) + .3px)) round calc(var(--kh) * -1.5) calc(var(--kh) * -1.5) / calc(var(--kh) * 3) calc(var(--kh) * 3), linear-gradient(#000 0 0) no-repeat 50% / calc(100% - var(--kh) * 3) calc(100% - var(--kh) * 3); mask: radial-gradient(circle, #0000 calc(var(--kh) - .3px), #000 calc(var(--kh) + .3px)) round calc(var(--kh) * -1.5) calc(var(--kh) * -1.5) / calc(var(--kh) * 3) calc(var(--kh) * 3), linear-gradient(#000 0 0) no-repeat 50% / calc(100% - var(--kh) * 3) calc(100% - var(--kh) * 3); }
+:is(.sk-b, #_).sk-stamp::after { content: ""; position: absolute; inset: 9px; border: 1px solid color-mix(in srgb, var(--kl) 72%, var(--kf)); }
+
+/* 票根：左邊一截存根，上下兩個缺口，中間一條撕線 */
+:is(.sk-b, #_).sk-ticket { --kr: 7px; --px: 15px; --py: 11px; --pl: 42px; --kc: 29px; background: repeating-linear-gradient(var(--kl) 0 3px, transparent 3px 6px) var(--kc) 9px / 1px calc(100% - 18px) no-repeat, repeating-linear-gradient(90deg, var(--kl) 0 1px, transparent 1px 3px, var(--kl) 3px 5px, transparent 5px 7px) 10px 12px / 11px calc(100% - 24px) no-repeat; background-color: var(--kf); -webkit-mask: radial-gradient(circle 5px at var(--kc) 0, #0000 4.6px, #000 5.2px), radial-gradient(circle 5px at var(--kc) 100%, #0000 4.6px, #000 5.2px); -webkit-mask-composite: source-in; mask: radial-gradient(circle 5px at var(--kc) 0, #0000 4.6px, #000 5.2px), radial-gradient(circle 5px at var(--kc) 100%, #0000 4.6px, #000 5.2px); mask-composite: intersect; }
+
+/* 撕邊：下緣是撕下來的，露出一點比較白的紙芯 */
+:is(.sk-b, #_).sk-torn { --kr: 3px; --px: 15px; --pt: 11px; --pb: 18px; --kq: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 10' preserveAspectRatio='none'%3E%3Cpath d='M0 0h92v4.2l-4 2-3-1.4-4 3-5-2.2-3 1.3-5-3-4 2.6-6 1.5-4-3.2-3 1.2-5 2.6-5-3-3 1-4-2.2-6 3.4-4-1.2-3 2-6-3.2-4 1.4-5 1.6-3-2.7-5 1.5z'/%3E%3C/svg%3E"); -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 9px) no-repeat, var(--kq) 0 100% / 92px 10px repeat-x; mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 9px) no-repeat, var(--kq) 0 100% / 92px 10px repeat-x; }
+:is(.sk-b, #_).sk-torn::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 13px; background: var(--kt, color-mix(in srgb, #fff 62%, var(--kf))); -webkit-mask: linear-gradient(#000 0 0), var(--kq) 0 -3px / 92px 10px repeat-x; -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) exclude, var(--kq) 0 -3px / 92px 10px repeat-x; }
+
+:is(.sk-b, #_).sk-stitch { --px: 17px; --py: 13px; }
+:is(.sk-b, #_).sk-stitch::after { content: ""; position: absolute; inset: 4.5px; border: 1.5px dashed var(--kl); border-radius: max(2px, calc(var(--kr) - 4px)); }
+:is(.sk-b, #_).sk-stitch.sk-nub::after { border-top-left-radius: 2px; } :is(.sk-b, #_).sk-stitch.sk-nub.sk-me::after { border-top-left-radius: max(2px, calc(var(--kr) - 4px)); border-top-right-radius: 2px; }
+
+/* 紙膠帶：兩頭是鋸齒，斜紋很淡，字才讀得清楚 */
+:is(.sk-b, #_).sk-tape { --kr: 0px; --px: 20px; --py: 9px; background: repeating-linear-gradient(115deg, var(--ks) 0 7px, transparent 7px 14px); background-color: var(--kf); -webkit-mask: conic-gradient(from 45deg at left, #0000, #000 1deg 89deg, #0000 90deg) 0 50% / 51% 8px repeat-y, conic-gradient(from -135deg at right, #0000, #000 1deg 89deg, #0000 90deg) 100% 50% / 51% 8px repeat-y; mask: conic-gradient(from 45deg at left, #0000, #000 1deg 89deg, #0000 90deg) 0 50% / 51% 8px repeat-y, conic-gradient(from -135deg at right, #0000, #000 1deg 89deg, #0000 90deg) 100% 50% / 51% 8px repeat-y; }
+
+/* 花邊：一圈扇貝邊，裡面一圈小孔 */
+:is(.sk-b, #_).sk-lace { --kr: 0px; --px: 20px; --py: 16px; -webkit-mask: radial-gradient(farthest-side, #000 96%, #0000) 0 0 / 11px 11px round, linear-gradient(#000 0 0) no-repeat 50% / calc(100% - 10px) calc(100% - 10px); mask: radial-gradient(farthest-side, #000 96%, #0000) 0 0 / 11px 11px round, linear-gradient(#000 0 0) no-repeat 50% / calc(100% - 10px) calc(100% - 10px); }
+:is(.sk-b, #_).sk-lace::after { content: ""; position: absolute; inset: 6.5px; border: 3px dotted var(--kl); border-radius: 3px; opacity: .8; }
+
+/* 疊色：第二個顏色印歪了一點 */
+:is(.sk-b, #_).sk-shade { --kr: 5px; --px: 15px; --py: 10px; box-shadow: 4px 4px 0 var(--kl); margin: 0 4px 4px 0; }
+:is(.sk-b, #_).sk-shade.sk-me { box-shadow: -4px 4px 0 var(--kl); margin: 0 0 4px 4px; }
+
+/* 像素：四邊各描一條，角自然缺一格；裡面一條暗邊 */
+:is(.sk-b, #_).sk-pixel { --kr: 0px; --px: 14px; --py: 10px; margin: 3px; box-shadow: -3px 0 0 var(--kl), 3px 0 0 var(--kl), 0 -3px 0 var(--kl), 0 3px 0 var(--kl), inset -3px -3px 0 var(--ks); }
+
+:is(.sk-b, #_).sk-sketch { --px: 17px; --py: 11px; border-radius: 180px 14px 200px 12px / 14px 190px 12px 210px; }
+:is(.sk-b, #_).sk-sketch::before, :is(.sk-b, #_).sk-sketch::after { content: ""; position: absolute; inset: 0; border: 1.3px solid var(--kl); border-radius: 180px 14px 200px 12px / 14px 190px 12px 210px; }
+:is(.sk-b, #_).sk-sketch::after { inset: 1px -1px -1px 1px; border-radius: 16px 200px 12px 180px / 190px 12px 210px 14px; opacity: .5; }
+
+/* 枝葉：葉片一樣的兩個尖角，角上別一小枝 */
+:is(.sk-b, #_).sk-twig { --px: 17px; --py: 11px; border-radius: 20px 3px 20px 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kl) 26%, transparent); }
+:is(.sk-b, #_).sk-twig::after { content: ""; position: absolute; right: -9px; top: -11px; width: 30px; height: 27px; background: var(--kl); --kq: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 27'%3E%3Cpath d='M3 25.5C9 21 15 15.5 19.5 8.5' fill='none' stroke='%23000' stroke-width='1.3' stroke-linecap='round'/%3E%3Cpath d='M19.2 9C16.8 5.6 17.6 2.5 20 .6c2.2 2.4 2.2 5.6-.8 8.4zM20.3 10.6c1.8-3 4.7-3.7 7.7-2.4-1.1 3-4 4.3-7.7 2.4zM15 14.7c-3.6-.6-5.4-3-5.2-6 3.2.2 5.2 2.6 5.2 6zM16.2 16c2-2.7 5-3.2 7.7-1.5-1.4 2.8-4.5 3.6-7.7 1.5zM9.7 20c-3.3.2-5.5-1.6-6-4.4 3.1-.5 5.5 1.3 6 4.4zM11 21c1.5-2.9 4.2-3.8 7.2-2.7-.9 2.9-3.8 4.2-7.2 2.7z'/%3E%3C/svg%3E"); -webkit-mask: var(--kq) 50% / 100% 100% no-repeat; mask: var(--kq) 50% / 100% 100% no-repeat; }
+:is(.sk-b, #_).sk-twig.sk-me { border-radius: 3px 20px 3px 20px; } :is(.sk-b, #_).sk-twig.sk-me::after { right: auto; left: -9px; transform: scaleX(-1); }
+
+/* 對白：粗墨線、一個尾巴、角落一小片網點 */
+:is(.sk-b, #_).sk-comic { --kr: 20px; --px: 17px; --py: 10px; background: linear-gradient(315deg, transparent 6px, var(--kf) 44px), radial-gradient(circle, var(--ks) 1.5px, transparent 1.9px) 0 0 / 5px 5px; background-color: var(--kf); box-shadow: inset 0 0 0 2px var(--kl); }
+:is(.sk-b, #_).sk-comic::before { content: ""; position: absolute; left: -9px; top: 11px; width: 13px; height: 14px; background: var(--kl); clip-path: polygon(0 0, 100% 20%, 100% 100%); }
+:is(.sk-b, #_).sk-comic::after { content: ""; position: absolute; left: -3.2px; top: 14.3px; width: 6px; height: 6.4px; background: var(--kf); clip-path: polygon(0 0, 100% 20%, 100% 100%); }
+:is(.sk-b, #_).sk-comic.sk-me::before { left: auto; right: -9px; transform: scaleX(-1); } :is(.sk-b, #_).sk-comic.sk-me::after { left: auto; right: -3.2px; transform: scaleX(-1); }
+
+/* 書頁：上下各一粗一細兩條線，沒有左右 */
+:is(.sk-b, #_).sk-book { --kr: 1px; --px: 16px; --py: 14px; font-family: var(--serif); background: linear-gradient(var(--kl) 0 0) 0 0 / 100% 2px no-repeat, linear-gradient(var(--kl) 0 0) 0 4px / 100% 1px no-repeat, linear-gradient(var(--kl) 0 0) 0 100% / 100% 2px no-repeat, linear-gradient(var(--kl) 0 0) 0 calc(100% - 4px) / 100% 1px no-repeat; background-color: var(--kf); }
+
+/* 青海波：底下一條浪 */
+:is(.sk-b, #_).sk-wave { --kr: 10px; --px: 15px; --pt: 10px; --pb: 21px; --kw: color-mix(in srgb, var(--kl) 78%, var(--kf)); background: radial-gradient(circle at 50% 100%, var(--kf) 1.5px, var(--kw) 1.9px 2.7px, var(--kf) 3.1px 4.7px, var(--kw) 5.1px 5.9px, var(--kf) 6.3px 7.3px, transparent 7.7px) 0 100% / 14px 7px repeat-x, radial-gradient(circle at 50% 100%, var(--kf) 1.5px, var(--kw) 1.9px 2.7px, var(--kf) 3.1px 4.7px, var(--kw) 5.1px 5.9px, transparent 6.3px) 7px calc(100% - 5px) / 14px 7px repeat-x; background-color: var(--kf); }
+
+/* 落款：角上一方小印，裡面是名字的最後一個字 */
+:is(.sk-b, #_).sk-seal { --kr: 4px; --px: 16px; --py: 11px; --pr: 40px; font-family: var(--serif); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kl) 16%, transparent); }
+:is(.sk-b, #_).sk-seal::after { content: attr(data-seal); content: attr(data-seal) / ""; position: absolute; right: 9px; bottom: 9px; width: 21px; height: 21px; display: grid; place-items: center; border-radius: 3px; font: 700 13px/1 var(--serif); color: var(--kf); background: var(--kl); box-shadow: inset 0 0 0 1px var(--kl), inset 0 0 0 2px color-mix(in srgb, var(--kf) 55%, var(--kl)); transform: rotate(-3deg); }
+
+/* 底片：上下兩排齒孔 */
+:is(.sk-b, #_).sk-film { --kr: 3px; --px: 15px; --py: 18px; background: repeating-linear-gradient(90deg, transparent 0 5px, var(--kl) 5px 12px, transparent 12px 15px) 0 5px / 100% 6px no-repeat, repeating-linear-gradient(90deg, transparent 0 5px, var(--kl) 5px 12px, transparent 12px 15px) 0 calc(100% - 5px) / 100% 6px no-repeat; background-color: var(--kf); }
+
+/* 星空：星星只落在邊上，不在字裡 */
+:is(.sk-b, #_).sk-night { --kr: 16px; --px: 18px; --py: 14px; background: radial-gradient(circle at 9px 8px, var(--kl) 1.1px, transparent 1.5px), radial-gradient(circle at 34% 5px, var(--kl) .7px, transparent 1.1px), radial-gradient(circle at 62% 8px, var(--kl) 1px, transparent 1.4px), radial-gradient(circle at 84% 4px, var(--kl) .7px, transparent 1.1px), radial-gradient(circle at calc(100% - 8px) 38%, var(--kl) .9px, transparent 1.3px), radial-gradient(circle at 7px 66%, var(--kl) .7px, transparent 1.1px), radial-gradient(circle at 22% calc(100% - 6px), var(--kl) .9px, transparent 1.3px), radial-gradient(circle at 51% calc(100% - 4px), var(--kl) .6px, transparent 1px), radial-gradient(circle at 78% calc(100% - 8px), var(--kl) .7px, transparent 1.1px); background-color: var(--kf); }
+:is(.sk-b, #_).sk-night::after { content: ""; position: absolute; right: 9px; bottom: 7px; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset -2.5px -1px 0 0 var(--kl); }
+
+/* 用鍵盤選到有挖孔的氣泡時，外框會被一起挖掉：那一刻先不挖 */
+:is(.sk-b, #_):is(.sk-memo, .sk-stamp, .sk-ticket, .sk-torn, .sk-tape, .sk-lace):focus-visible { -webkit-mask: none; mask: none; }
+
+/* ── 背景 ── 畫布或照片；照片上面一層薄霧（使用者自己調濃淡） */
+.sk-bgd { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.sk-bgd > :is(canvas, img) { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; display: block; }
+.sk-bgd > i { position: absolute; inset: 0; background: var(--wk-bg0, #EDF1F6); }
+.sk-thumb { display: block; width: 100%; height: 100%; }
+/* 有背景的時候，散在氣泡外面的小字（日期、系統訊息、已讀、誰說的）墊一塊半透明的底 */
+.sk-on :is(.lk-sep > span, .lk-sys > span, .lk-older > span) { display: inline-block; padding: 2px 10px; border-radius: 10px; color: var(--ink2); background: color-mix(in srgb, var(--solid) 84%, transparent); }
+.sk-on .lk-msg :is(.lk-who, .lk-st:not(.bad)) { padding: 0 7px; border-radius: 8px; color: var(--ink2); background: color-mix(in srgb, var(--solid) 84%, transparent); }
+.sk-on .lk-who b { color: inherit; }
+
+/* ── 進場 ── 固定在訊息區上緣，不擋點按；動作都在 1.2 秒內，只動位置、大小、透明度 */
+.sk-e { position: relative; width: 262px; height: 84px; display: grid; place-items: center; pointer-events: none; color: var(--ink); --ep: var(--solid); --ef: color-mix(in srgb, var(--acc-fill) 72%, var(--ink)); }
+.sk-e > i, .sk-e > i > i { position: absolute; display: block; font-style: normal; }
+.sk-e svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: none; }
+.sk-e .f { fill: var(--ep); } .sk-e .l { stroke: var(--ef); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; } .sk-e .d { stroke: var(--ink3); stroke-width: 1.4; stroke-dasharray: 3 4; stroke-linecap: round; } .sk-e .g { fill: color-mix(in srgb, var(--ink) 14%, var(--solid)); }
+.sk-e > p { position: relative; display: flex; align-items: baseline; gap: 7px; max-width: 200px; margin: 0; font: 700 17px/1.4 var(--serif); letter-spacing: .03em; white-space: nowrap; animation: sk-word .42s .5s var(--ease) both; }
+.sk-e > p > bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; } .sk-e > p > span { flex: none; font-weight: 500; font-size: 15px; }
+.sk-e.bye { opacity: 0; transition: opacity .32s var(--ease); }
+.sk-e.still, .sk-e.still * { animation: none !important; }
+@keyframes sk-word { from { opacity: 0; transform: translate3d(0, 5px, 0); } }
+
+.sk-e-slip > .a { left: 15px; top: 15px; width: 232px; height: 54px; filter: drop-shadow(0 6px 9px rgba(20, 30, 44, .16)); animation: sk-slip 1s cubic-bezier(.22, 1.2, .36, 1) both; transform: rotate(-1.2deg); }
+.sk-e-slip > .b { left: 101px; top: 7px; width: 60px; height: 17px; background: color-mix(in srgb, var(--acc-fill) 34%, transparent); transform: rotate(-3deg); animation: sk-word .3s .16s both; }
+.sk-e-slip > p { top: 3px; animation-delay: .34s; }
+@keyframes sk-slip { from { opacity: 0; transform: translate3d(0, -72px, 0) rotate(-7deg); } 60% { opacity: 1; } }
+
+.sk-e-leaf { --ep: color-mix(in srgb, #9DB47F 70%, var(--solid)); --ef: color-mix(in srgb, #4F6B3C 80%, var(--ink)); }
+.sk-e-leaf > .a { left: 18px; top: 18px; width: 54px; height: 40px; animation: sk-leaf 1.15s cubic-bezier(.4, .1, .4, 1) both; transform: rotate(-9deg); }
+.sk-e-leaf > .b { left: 34px; right: 34px; top: 60px; height: 1px; background: var(--ink3); opacity: .5; transform-origin: 0 50%; animation: sk-rule .6s .5s var(--ease) both; }
+.sk-e-leaf > p { justify-self: start; left: 72px; max-width: 176px; animation-delay: .7s; }
+.sk-e-leaf > p, .sk-e-plane > p, .sk-e-stamp > p, .sk-e-ripple > p { padding: 2px 12px; border-radius: 12px; background: color-mix(in srgb, var(--solid) 88%, transparent); }
+@keyframes sk-leaf { 0% { opacity: 0; transform: translate3d(150px, -74px, 0) rotate(130deg); } 18% { opacity: 1; } 45% { transform: translate3d(62px, -40px, 0) rotate(40deg); } 72% { transform: translate3d(74px, -14px, 0) rotate(-46deg); } }
+@keyframes sk-rule { from { transform: scaleX(0); } }
+
+.sk-e-ticket { --ep: color-mix(in srgb, #EBD3A6 46%, var(--solid)); --ef: color-mix(in srgb, #A0703C 58%, transparent); } html.wk-night .sk-e-ticket { --ep: color-mix(in srgb, #EBD3A6 20%, var(--solid)); --ef: color-mix(in srgb, #EBD3A6 46%, transparent); }
+.sk-e-ticket > .a { left: 9px; top: 13px; width: 244px; height: 58px; filter: drop-shadow(0 6px 9px rgba(20, 30, 44, .14)); animation: sk-ticket .7s cubic-bezier(.2, .9, .3, 1) both; }
+.sk-e-ticket > .b { left: 214px; top: 33px; width: 18px; height: 18px; border-radius: 50%; background: var(--wk-bg0, var(--solid)); box-shadow: inset 0 1px 2px rgba(20, 30, 44, .28); animation: sk-punch .22s .72s cubic-bezier(.3, 1.6, .5, 1) both; }
+.sk-e-ticket > .c { left: 214px; top: 33px; width: 18px; height: 18px; border-radius: 50%; background: var(--ep); opacity: 0; animation: sk-chad .5s .74s ease-in both; }
+.sk-e-ticket > p { left: -27px; max-width: 158px; animation-delay: .3s; }
+@keyframes sk-ticket { from { opacity: 0; transform: translate3d(110px, 0, 0) rotate(3deg); } }
+@keyframes sk-punch { from { transform: scale(0); } }
+@keyframes sk-chad { 0% { opacity: 1; } 100% { opacity: 0; transform: translate3d(9px, 44px, 0) rotate(120deg); } }
+
+.sk-e-ink { --ep: var(--ink); }
+.sk-e-ink > .a, .sk-e-ink > .b { left: 6px; top: 0; width: 250px; height: 84px; } .sk-e-ink > .a { animation: sk-bloom .8s cubic-bezier(.2, .9, .3, 1) both; } .sk-e-ink > .b { animation: sk-bloom .5s .34s cubic-bezier(.2, 1.3, .4, 1) both; }
+.sk-e-ink > p { color: var(--solid); top: 1px; animation-delay: .46s; }
+@keyframes sk-bloom { from { opacity: 0; transform: scale(.3, .16); } }
+
+.sk-e-light { --ep: color-mix(in srgb, #F7E7BE 74%, var(--solid)); } html.wk-night .sk-e-light { --ep: color-mix(in srgb, #F0DCA8 24%, var(--solid)); }
+.sk-e-light .h { fill: color-mix(in srgb, #8A7A52 34%, transparent); } .sk-e-light > .a > svg { filter: blur(.7px); }
+.sk-e-light > p { left: -22px; }
+.sk-e-light > .a { inset: 0; opacity: .94; animation: sk-light 1.05s var(--ease) both; }
+@keyframes sk-light { from { opacity: 0; transform: translate3d(-46px, 0, 0) skewX(-14deg) scaleX(.72); } }
+
+.sk-e-plane > .a { left: 206px; top: 0; width: 46px; height: 34px; filter: drop-shadow(0 5px 5px rgba(20, 30, 44, .14)); animation: sk-plane 1.1s cubic-bezier(.3, .3, .3, 1) both; transform: rotate(-6deg); }
+.sk-e-plane .l { stroke: color-mix(in srgb, var(--ink) 58%, var(--solid)); stroke-width: 1.1; }
+.sk-e-plane > .b { left: 0; top: 14px; width: 210px; height: 34px; overflow: hidden; animation: sk-trail 1.1s cubic-bezier(.3, .3, .3, 1) both; } .sk-e-plane > .b > i { inset: 0; width: 210px; animation: sk-trail2 1.1s cubic-bezier(.3, .3, .3, 1) both; }
+.sk-e-plane > p { top: 24px; animation-delay: .62s; }
+@keyframes sk-plane { 0% { opacity: 0; transform: translate3d(-216px, 40px, 0) rotate(8deg); } 12% { opacity: 1; } 55% { transform: translate3d(-90px, 30px, 0) rotate(2deg); } }
+@keyframes sk-trail { from { transform: translate3d(-210px, 0, 0); } } @keyframes sk-trail2 { from { transform: translate3d(210px, 0, 0); } }
+
+.sk-e-stamp { --ef: color-mix(in srgb, #A8443A 78%, var(--ink)); }
+.sk-e-stamp > .a { left: 8px; top: 9px; width: 112px; height: 66px; animation: sk-stamp .34s .18s cubic-bezier(.3, 1.1, .4, 1) both; transform: rotate(-9deg); }
+.sk-e-stamp text { fill: var(--ef); font: 700 14px/1 var(--serif); }
+.sk-e-stamp > p { left: 46px; max-width: 170px; animation-delay: .58s; }
+@keyframes sk-stamp { from { opacity: 0; transform: rotate(-4deg) scale(1.7); } }
+
+.sk-e-ripple > i { left: 31px; top: 24px; width: 200px; height: 46px; border-radius: 50%; border: 1.4px solid var(--ef); opacity: 0; animation: sk-ripple 1.1s ease-out both; } .sk-e-ripple > .b { animation-delay: .1s; } .sk-e-ripple > .c { animation-delay: .2s; animation-duration: 1s; }
+.sk-e-ripple > .b { transform: scale(.86); animation-name: sk-rest; } .sk-e-ripple > .c { transform: scale(.44); } .sk-e-ripple > .b, .sk-e-ripple.still > i { opacity: .42; }
+.sk-e-ripple > p { animation-delay: .3s; }
+@keyframes sk-rest { 0% { opacity: 0; transform: scale(.08); } 100% { opacity: .42; transform: scale(.86); } }
+@keyframes sk-ripple { 0% { opacity: 0; transform: scale(.08); } 25% { opacity: .8; } 100% { opacity: 0; transform: scale(1.18); } }
+/* 小記號：分頁列用 */
+.sk-em { display: block; width: 48px; height: 36px; --ep: var(--solid); --ef: color-mix(in srgb, var(--acc-fill) 72%, var(--ink)); } .sk-em > svg { display: block; width: 100%; height: 100%; fill: none; stroke: none; overflow: visible; }
+.sk-em .f { fill: var(--ep); stroke: color-mix(in srgb, var(--ink) 16%, transparent); stroke-width: .8; } .sk-em .g { fill: color-mix(in srgb, var(--ink) 18%, var(--solid)); } .sk-em .l { stroke: var(--ef); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; } .sk-em .d { stroke: var(--ink3); stroke-width: 1.4; stroke-dasharray: 2.5 3; stroke-linecap: round; } .sk-em .h { fill: color-mix(in srgb, var(--acc-fill) 40%, transparent); } .sk-em .k { fill: var(--ink); }
+.sk-em:is(.sk-e-leaf, .sk-e-plane) > svg { width: 82%; margin: 0 auto; }

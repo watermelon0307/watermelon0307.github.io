@@ -76,17 +76,29 @@ begin
   if k = 'asset' then
     perform public.warmth_link__hit(me,'upload',30,interval '1 day','今日附件已達上限');
     mime:=lower(split_part(meta->>'mime',';',1));
-    fname:=left(regexp_replace(coalesce(meta->>'name',''), '[^[:alnum:] _.-]', '', 'g'),80);
+    fname:=left(btrim(regexp_replace(coalesce(meta->>'name',''), '[\x01-\x1F\x7F/\\:*?"<>|\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]', '', 'g')),80);   -- 拿掉路徑、控制字元和會把副檔名顛倒的字；中文檔名照留
     if coalesce(mime,'') not in ('audio/webm','audio/ogg','audio/mp4','audio/mpeg','video/mp4','video/webm','image/gif','image/png','image/jpeg','image/webp','application/pdf','application/zip','text/plain','text/markdown')
       or coalesce(length(meta->>'data'),0) not between 4 and 6990508 then raise exception 'LINK_BAD: 不支援此附件類型或大小'; end if;
     raw:=decode(meta->>'data','base64');
     if octet_length(raw) not between 1 and 5242880 then raise exception 'LINK_TOO_BIG: 附件上限 5 MB'; end if;
     o:=jsonb_build_object('name',fname,'mime',mime,'size',octet_length(raw));
-    body:=''; sm:=case when mime like 'audio/%' then '[音訊]' when mime like 'video/%' then '[影片]' when mime='image/gif' then '[GIF]' when mime like 'image/%' then '[圖片]' else '[檔案]' end || ' ' || fname;
+    -- 語音：長度、波形，還有錄的人看過的字幕（內文）一起留著；別種附件不帶文字
+    if mime like 'audio/%' then
+      o:=o||jsonb_strip_nulls(jsonb_build_object('secs',public.warmth_link__int(meta,'secs',1,3600),'wave',substring(meta->>'wave' from '^[0-9a-z]{8,64}$')));
+      body:=left(btrim(coalesce(body,''),E' \n\r\t'),500);
+    else body:=''; end if;
+    sm:=case when mime like 'audio/%' then '[音訊]' when mime like 'video/%' then '[影片]' when mime='image/gif' then '[GIF]' when mime like 'image/%' then '[圖片]' else '[檔案]' end || ' ' || fname;
   elsif k = 'text' then
     body := btrim(body, E' \n\r\t');
     if body = '' then raise exception 'LINK_BAD: 訊息是空的'; end if;
     if char_length(body) > 2000 then raise exception 'LINK_TOO_BIG: 訊息太長了（上限 2000 字）'; end if;
+    -- 群組裡 @ 到的人：客戶端給編號，只留真的在這裡的成員；'all'＝所有人，要有發公告的權限。通知照這一欄送（warmth_link__sent）
+    if r.kind = 'group' and jsonb_typeof(meta -> 'mentions') = 'array' then
+      select jsonb_agg(x.id) into o from (
+        select 'all' as id where meta -> 'mentions' ? 'all' and public.warmth_link__may(p_room, me, 'notice')
+        union all (select a.user_id::text from public.warmth_link_members a where a.room_id = p_room and a.user_id <> me and meta -> 'mentions' ? a.user_id::text limit 50)) x;
+      o := case when o is null then '{}'::jsonb else jsonb_build_object('mentions', o) end;
+    end if;
     sm := body;
   elsif k = 'voice' then
     body := btrim(body, E' \n\r\t');
@@ -163,7 +175,7 @@ begin
   if ref.id is not null then update public.warmth_link_messages set reply_to=ref.id where id=m.id returning * into m; end if;
   if raw is not null then insert into public.warmth_friend_assets values(m.id,raw); end if;
   if pk is not null then update public.warmth_link_packets set msg_id = m.id where id = pk; end if;
-  update public.warmth_link_members set last_read_id = m.id where room_id = p_room and user_id = me;
+  if coalesce(cid, '') not like 'later:%' then update public.warmth_link_members set last_read_id = m.id where room_id = p_room and user_id = me; end if;   -- 定時訊息是排程送的，本人不一定看過前面的
   perform public.warmth_link__sent(m, coalesce(m.meta -> 'silent' = 'true'::jsonb, false));
   return m;
 end $$;

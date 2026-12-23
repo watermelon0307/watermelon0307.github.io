@@ -1,0 +1,162 @@
+/* 同好匹配：影印在色紙上的啟事，底下一排可以撕的紙條。
+   紙和碳粉的顏色是內容美術，每種色調都一樣；夜裡紙暗一點，不刺眼。 */
+.mt-n { --k: #26231E; --hair: rgba(38, 35, 30, .3); --p: var(--p0, #F3F1EB); --w: 318px; position: relative; flex: none; width: var(--w); font-size: 15px; line-height: 1.6; color: var(--k); }   /* lint-ok 內容美術：碳粉 */
+html.wk-night .mt-n { --p: color-mix(in srgb, var(--p0, #F3F1EB) 84%, #1D2533); }   /* lint-ok 內容美術：夜裡的紙 */
+html.wos-wide .mt-n { --w: 372px; font-size: 17.5px; }
+.mt-n.p0 { --p0: #F2E8CB; } .mt-n.p1 { --p0: #F1D9D6; } .mt-n.p2 { --p0: #DBE7D3; } .mt-n.p3 { --p0: #D4E1EB; } .mt-n.p4 { --p0: #F4F2EC; } .mt-n.p5 { --p0: #F4DCB9; }   /* lint-ok 內容美術：影印店的六種色紙 */
+
+.mt-paper { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 29.6em; padding: 2em 1.45em 1em; background-color: var(--p); box-shadow: 0 0 0 .5px rgba(38, 35, 30, .12), 0 -1px 0 rgba(255, 255, 255, .5) inset; }   /* lint-ok 內容美術 */
+/* 折過三折寄來的紙：兩道很淡的摺痕 */
+.mt-paper { background-image: linear-gradient(180deg, transparent calc(33.3% - 1px), rgba(38, 35, 30, .06) 33.3%, rgba(255, 255, 255, .4) calc(33.3% + 1px), transparent calc(33.3% + 7px)), linear-gradient(180deg, transparent calc(66.6% - 1px), rgba(38, 35, 30, .05) 66.6%, rgba(255, 255, 255, .34) calc(66.6% + 1px), transparent calc(66.6% + 7px)); }   /* lint-ok 內容美術 */
+.mt-n::before { content: ""; position: absolute; inset: 0 0 1.4em; box-shadow: 0 2px 3px rgba(20, 26, 36, .12), 0 18px 34px -16px rgba(20, 26, 36, .42); }   /* lint-ok 內容美術：紙的影子 */
+.mt-paper::before, .mt-paper::after { content: ""; position: absolute; top: .62em; width: 1.05em; height: 2px; border-radius: 1px; background: #A9B0B7; box-shadow: 0 1px 1px rgba(0, 0, 0, .32), 0 -.5px 0 rgba(255, 255, 255, .8); }   /* lint-ok 內容美術：訂書針 */
+.mt-paper::before { left: 1.5em; transform: rotate(-7deg); } .mt-paper::after { right: 1.7em; transform: rotate(4deg); }
+
+/* 影印的大頭照：只剩黑白，疊在紙的顏色上 */
+.mt-photo { position: relative; display: block; overflow: hidden; background: rgba(38, 35, 30, .12); }   /* lint-ok 內容美術 */
+.mt-photo > img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.32) brightness(1.06); mix-blend-mode: multiply; }   /* lint-ok 內容美術：靜止的小圖 */
+.mt-photo > b { position: absolute; inset: 0; display: grid; place-items: center; font: 900 3.6em/1 var(--serif); color: var(--k); background-image: radial-gradient(circle, rgba(38, 35, 30, .3) .9px, transparent 1.2px); background-size: 4px 4px; }   /* lint-ok 內容美術：網點 */
+.mt-name { font: 700 1.2em/1.45 var(--serif); letter-spacing: .04em; overflow-wrap: anywhere; }
+.mt-line { font: 400 1.03em/1.75 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.mt-lead { display: block; font: 500 .86em/1.6 var(--sans); }
+.mt-hero > b { display: block; font: 900 calc(var(--f, 34) / 15 * 1em)/1.2 var(--serif); letter-spacing: .01em; overflow-wrap: anywhere; }
+.mt-also { font: 600 1.06em/1.6 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.mt-also > span { font: 500 .81em/1 var(--sans); margin-right: .7em; }
+.mt-rows { display: grid; grid-template-columns: 3.9em 1fr; gap: .3em 0; margin-top: auto; padding-top: .7em; border-top: 2px solid var(--k); }
+.mt-rows > dt { font: 500 .86em/1.9 var(--sans); }
+.mt-rows > dd { font: 500 1em/1.62 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.mt-clip { position: relative; display: inline-flex; align-items: center; gap: .3em; font: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; --i: 1em; }
+.mt-clip::after { content: ""; position: absolute; inset: -10px -14px; }
+
+/* ---------- 大字：作品的名字直排在右邊 ---------- */
+.mt-l0 .mt-top { display: grid; grid-template-columns: 5.9em 1fr; column-gap: .9em; }
+.mt-l0 .mt-side { display: flex; flex-direction: column; gap: .8em; min-width: 0; }
+.mt-seal { display: grid; place-items: center; width: 4.7em; height: 4.7em; border-radius: 50%; color: var(--p); background: var(--k); }
+.mt-seal > b { font: 900 2.9em/1 var(--serif); }
+.mt-l0 .mt-photo { width: 5.9em; height: 7em; }
+.mt-l0 .mt-hero { justify-self: end; height: 19.2em; max-width: 100%; writing-mode: vertical-rl; }
+.mt-l0 .mt-hero > b { margin-right: .06em; line-height: 1.14; letter-spacing: .02em; }
+.mt-l0 .mt-lead { padding-top: .3em; letter-spacing: .24em; }
+.mt-l0 .mt-also { margin-top: .7em; }
+.mt-l0 .mt-line { margin: .5em 0 1em; }
+
+/* ---------- 尋人：抬頭三個大字，照片放大 ---------- */
+.mt-l1 .mt-head { display: flex; justify-content: space-between; padding: 0 .04em .2em; border-bottom: 5px solid var(--k); font: 900 4.7em/1.16 var(--serif); }
+.mt-l1 .mt-top { display: grid; grid-template-columns: 8.7em 1fr; column-gap: 1em; margin-top: 1em; }
+.mt-l1 .mt-photo { width: 8.7em; height: 10em; }
+.mt-l1 .mt-photo > b { font-size: 5.4em; }
+.mt-l1 .mt-top .mt-name { font-size: 1.36em; }
+.mt-l1 .mt-top .mt-line { margin-top: .3em; font-size: .97em; line-height: 1.68; }
+.mt-l1 .mt-hero { margin-top: .9em; }
+.mt-l1 .mt-also { margin: .25em 0 .9em; }
+
+/* ---------- 公告：雙框、反白的抬頭、一格一格 ---------- */
+.mt-l2 .mt-frame { flex: 1; display: flex; flex-direction: column; border: 2px solid var(--k); outline: 1px solid var(--k); outline-offset: 3px; }
+.mt-l2 .mt-head { display: flex; justify-content: center; gap: 1em; padding: .22em 0 .26em 1em; font: 700 1.72em/1.4 var(--serif); color: var(--p); background: var(--k); }
+.mt-l2 .mt-top { display: grid; grid-template-columns: 1fr 5.4em; border-bottom: 1px solid var(--k); }
+.mt-l2 .mt-top > div { min-width: 0; padding: .6em .85em .7em; }
+.mt-l2 .mt-photo { width: 5.4em; min-height: 6.5em; border-left: 1px solid var(--k); }
+.mt-l2 .mt-hero { padding: .7em .85em .3em; }
+.mt-l2 .mt-also { padding: 0 .81em .8em; }
+.mt-l2 .mt-rows { margin-top: auto; padding: .5em .85em .6em; border-top: 1px solid var(--k); }
+
+/* ---------- 紙條 ---------- */
+.mt-tabs { position: relative; z-index: 2; display: flex; margin-top: -1px; }
+.mt-tab { position: relative; flex: 1; min-width: 0; height: 8.1em; touch-action: pan-x; }
+.mt-tab > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: .7em 0 .5em; background: var(--p); box-shadow: -1px 0 0 var(--hair), 0 9px 12px -11px rgba(20, 26, 36, .6); transform-origin: 50% 0; transform: rotate(var(--t, 0deg)); transition: transform .26s var(--ease), opacity .2s .06s; }   /* lint-ok 內容美術 */
+.mt-tab:first-child > span { box-shadow: 0 9px 12px -11px rgba(20, 26, 36, .6); }   /* lint-ok 內容美術 */
+.mt-tab > span > b { writing-mode: vertical-rl; max-height: 100%; font: 600 1em/1.25 var(--serif); letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-tab > i { position: absolute; left: 0; right: 0; top: 0; height: 1.3em; background: var(--p); clip-path: var(--rag); }
+.mt-tab.off > span { transform: translate3d(0, 34px, 0) rotate(6deg); opacity: 0; pointer-events: none; }
+.mt-tab.pull > span { transition: none; }
+html.wk-lite .mt-tab > span { transition: none; }
+
+/* ---------- 一疊啟事，左右翻 ---------- */
+html.wk .so-view.mt-view > .so-body { padding-left: 0; padding-right: 0; }
+.mt-row { display: flex; align-items: flex-start; gap: 16px; padding: 12px calc((100% - 318px) / 2) 20px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; outline: none; }
+.mt-row::-webkit-scrollbar { display: none; }
+html.wos-wide .mt-row { gap: 26px; padding: 14px calc((100% - 372px) / 2) 26px; }
+.mt-row > * { scroll-snap-align: center; scroll-snap-stop: always; }
+.mt-row > .drop { transform: translate3d(0, 46px, 0) rotate(-3deg); opacity: 0; transition: transform .26s var(--ease), opacity .22s; }
+.mt-row > .come { animation: mt-come .28s var(--ease) both; }
+@keyframes mt-come { from { transform: translate3d(38px, 0, 0); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .mt-row > .drop, .mt-tab > span { transition: none; } .mt-row > .come { animation: none; } }
+html.wk-lite .mt-row > .drop { transition: none; } html.wk-lite .mt-row > .come { animation: none; }
+/* 找到人之後，啟事上會被寫「找到了」 */
+.mt-found { position: absolute; z-index: 3; left: 50%; top: 40%; padding: .1em .3em .14em; border: 4px solid #B5382E; border-radius: 6px; font: 900 2.7em/1.25 var(--serif); letter-spacing: .1em; white-space: nowrap; color: #B5382E; transform: translate(-50%, -50%) rotate(-11deg); mix-blend-mode: multiply; pointer-events: none; }   /* lint-ok 內容美術：紅色的章 */
+
+/* ---------- 撕光了的牆：訂書針上還卡著紙角 ---------- */
+.mt-wall { flex: none; width: 318px; padding: 8px 0 0; }
+html.wos-wide .mt-wall { width: 372px; }
+.mt-wall > svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mt-wall > h2 { margin-top: 26px; font: 700 25px/1.4 var(--serif); letter-spacing: .03em; }
+.mt-wall > p { margin-top: 8px; font-size: 14.5px; line-height: 1.7; color: var(--ink2); }
+.mt-wall > .so-btn { margin-top: 20px; }
+.mt-solo { padding: 14px 36px 0; } .mt-solo > .mt-wall { width: 100%; }
+html.wos-wide .mt-solo { padding: 20px calc((100% - 420px) / 2) 0; }
+
+/* ---------- 底下的一句話 ---------- */
+.mt-say { align-self: center; font-size: 14px; line-height: 1.6; color: var(--ink2); text-align: center; min-height: 50px; display: grid; place-items: center; }
+.mt-warn { display: flex; align-items: center; gap: 12px; margin: 0 var(--pad) 4px; padding: 6px 6px 6px 16px; border-radius: 16px; font-size: 14px; line-height: 1.5; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line2); }
+.mt-warn > span { flex: 1; min-width: 0; }
+
+/* ---------- 打招呼 ---------- */
+.mt-slip { position: relative; display: flex; align-items: center; min-height: 58px; margin: 2px -24px 18px 0; padding: 8px 24px 8px 26px; font: 600 20px/1.4 var(--serif); letter-spacing: .05em; color: #26231E; background: var(--p0, #F3F1EB); clip-path: var(--rag); overflow-wrap: anywhere; }   /* lint-ok 內容美術：撕下來的那一條 */
+.mt-slip.p0 { --p0: #F2E8CB; } .mt-slip.p1 { --p0: #F1D9D6; } .mt-slip.p2 { --p0: #DBE7D3; } .mt-slip.p3 { --p0: #D4E1EB; } .mt-slip.p4 { --p0: #E9E6DD; } .mt-slip.p5 { --p0: #F4DCB9; }   /* lint-ok 內容美術 */
+.mt-open { display: flex; flex-direction: column; margin: 6px -24px 0; }
+.mt-open > button { min-height: 46px; padding: 6px 24px; font: 400 15px/1.5 var(--sans); color: var(--sel); text-align: left; }
+.mt-open > button + button { border-top: 1px solid var(--line); }
+
+/* ---------- 寫自己的那一張：直接在紙上填 ---------- */
+.mt-desk { display: flex; flex-direction: column; align-items: center; padding: 12px 0 0; }
+.mt-z { display: block; width: 100%; min-height: 44px; font: inherit; color: inherit; text-align: inherit; outline: 1px dashed rgba(38, 35, 30, .42); outline-offset: 3px; border-radius: 1px; }   /* lint-ok 內容美術 */
+.mt-z .ask { color: rgba(38, 35, 30, .62); }   /* lint-ok 內容美術 */
+.mt-l0 .mt-z.mt-hero { width: auto; min-width: 44px; }
+.mt-l2 .mt-z { outline-offset: -4px; }
+.mt-pick { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 2px; margin: 18px 0 0; }
+.mt-pick > button { width: 46px; height: 52px; display: grid; place-items: center; }
+.mt-pick > button > i { display: block; width: 26px; height: 34px; background: var(--c); box-shadow: 0 0 0 1px var(--line2), 0 2px 4px rgba(20, 26, 36, .14); transition: transform .16s var(--ease); }   /* lint-ok 內容美術 */
+.mt-pick > button > svg { width: 28px; height: 36px; color: var(--ink2); }
+.mt-pick > button[aria-checked="true"] > i { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--bg-solid, var(--solid)), 0 0 0 3.5px var(--acc); }
+.mt-pick > button[aria-checked="true"] > svg { color: var(--ink); transform: translateY(-3px); }
+.mt-pick > hr { width: 1px; height: 26px; margin: 0 10px; border: 0; background: var(--line2); }
+.mt-terms { margin: 16px var(--pad) 0; display: grid; gap: 5px; justify-content: center; }
+.mt-terms > li { display: flex; align-items: center; gap: 9px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); --i: 16px; }
+.mt-sent { margin: 14px var(--pad) 0; text-align: center; font-size: 13.5px; color: var(--ink2); }
+/* 興趣：打字的地方在最上面，選好的照順序排，第一個印得最大 */
+.mt-add { display: flex; gap: 8px; } .mt-add > :first-child { flex: 1; min-width: 0; } .mt-add > .so-btn { flex: none; min-height: 48px; }
+.mt-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; min-height: 52px; margin: 14px 0 4px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.mt-chosen > button { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; max-width: 100%; font: 600 17px/1.4 var(--serif); color: var(--ink); --i: 15px; } .mt-chosen > button > .so-i { color: var(--ink3); }
+.mt-chosen > button:first-child { font-size: 23px; font-weight: 700; }
+.mt-chosen > p { font-size: 14px; color: var(--ink2); }
+.mt-idea { margin-top: 18px; } .mt-idea > h3 { margin-bottom: 8px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.mt-cards { display: flex; gap: 14px; margin: 0 -24px; padding: 6px 24px 14px; overflow-x: auto; scrollbar-width: none; } .mt-cards::-webkit-scrollbar { display: none; }
+.mt-cards > button { flex: none; width: 118px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; line-height: 1.4; color: var(--ink2); text-align: center; }
+.mt-cards > button > span:first-child { display: grid; place-items: center; width: 118px; height: 158px; border-radius: 4px; }
+.mt-cards > button[aria-checked="true"] { color: var(--sel); font-weight: 600; } .mt-cards > button[aria-checked="true"] > span:first-child { box-shadow: 0 0 0 2px var(--acc); }
+.mt-cards .none { color: var(--ink3); box-shadow: inset 0 0 0 1.5px var(--line2); --i: 24px; }
+.mt-see { display: grid; justify-items: center; padding: 4px 0 8px; }
+
+/* ==================== 和好友的重合 ==================== */
+/* 目錄：左邊是一樣的有幾部，右邊是誰 */
+.mt-index { margin: 0 var(--pad); }
+.mt-pal { display: grid; grid-template-columns: 74px 1fr; align-items: baseline; width: 100%; padding: 16px 0 17px; text-align: left; border-bottom: 1px solid var(--line); }
+.mt-pal > i { font: 400 50px/.9 var(--latin); letter-spacing: -.02em; font-variant-numeric: lining-nums; color: var(--ink); font-style: normal; }
+.mt-pal b { display: block; font: 700 18px/1.45 var(--serif); letter-spacing: .03em; }
+.mt-pal small { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); overflow-wrap: anywhere; }
+.mt-rest { margin: 18px var(--pad) 0; font-size: 13.5px; line-height: 1.8; color: var(--ink2); }
+.mt-rest button { position: relative; min-height: 44px; margin-right: 14px; font-weight: 500; color: var(--sel); }
+/* 對照：兩個人各在一邊，中間是作品 */
+.mt-pair { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin: 6px var(--pad) 0; }
+.mt-pair > div { display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 0; font: 600 14.5px/1.35 var(--serif); letter-spacing: .03em; text-align: center; } .mt-pair > div > bdi { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-pair > p { text-align: center; } .mt-pair > p > b { display: block; font: 300 96px/.86 var(--latin); letter-spacing: -.03em; font-variant-numeric: lining-nums; } .mt-pair > p > small { display: block; margin-top: 12px; font-size: 13px; color: var(--ink2); }
+.mt-says { margin: 20px var(--pad) 0; text-align: center; font: 400 15.5px/1.85 var(--serif); letter-spacing: .02em; }
+.mt-now { display: flex; gap: 18px; margin: 26px 0 0; padding: 4px var(--pad) 10px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; } .mt-now::-webkit-scrollbar { display: none; }
+.mt-now > button { flex: none; width: 128px; text-align: left; scroll-snap-align: start; scroll-margin-left: var(--pad); } .mt-now b { display: block; margin-top: 11px; font: 600 15px/1.45 var(--serif); } .mt-now small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.55; color: var(--ink2); }
+.mt-table { margin: 0 var(--pad); }
+.mt-table > div { display: grid; grid-template-columns: 74px 1fr 74px; align-items: center; min-height: 54px; padding: 9px 0; border-top: 1px solid var(--line); } .mt-table > div:first-child { border-top: 0; }
+.mt-table b { text-align: center; font: 600 15.5px/1.45 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; padding: 0 8px; }
+.mt-table span { font-size: 12.5px; line-height: 1.45; color: var(--ink2); } .mt-table span:last-child { text-align: right; } .mt-table span > i { display: block; font: 400 23px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ink); }
+.mt-h { margin: 34px var(--pad) 12px; font: 700 17px/1.4 var(--serif); letter-spacing: .04em; }
+.mt-words { margin: 0 var(--pad); font-family: var(--serif); line-height: 1.65; letter-spacing: .02em; } .mt-words > span { display: inline-block; margin-right: .7em; font-size: var(--f); font-weight: 600; line-height: 1.5; } .mt-words > span.dim { color: var(--ink2); }
+html.wos-wide .mt-table > div { grid-template-columns: 130px 1fr 130px; }

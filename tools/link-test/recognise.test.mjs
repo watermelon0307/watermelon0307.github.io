@@ -1,0 +1,230 @@
+// 辨識成坑單：真的會有人貼上來的亂七八糟的文字、各家匯出的檔案。純函式，不開瀏覽器、不連網路。
+import { strict as assert } from 'node:assert'
+import { parse, settle } from '../../os/den/lib/parse.mjs'
+import { readFile } from '../../os/den/lib/files.mjs'
+
+const Y = new Date().getFullYear()
+// 只比有寫出來的欄位；寫 undefined＝一定不能有
+const same = (got, want, at) => { for (const [k, v] of Object.entries(want)) assert.deepEqual(got[k] || undefined, v === '' || v === 0 ? undefined : v, `${at}\n  ${k}：要 ${JSON.stringify(v)}，得到 ${JSON.stringify(got[k])}\n  ${JSON.stringify({ ...got, raw: undefined })}`) }
+let n = 0
+/** 一段文字 → 幾部、每一部要有的欄位 */
+const eq = (text, ...want) => { n++; const r = parse(text), at = '「' + text.replace(/\n/g, ' ⏎ ') + '」'; assert.deepEqual(r.map((w) => w.title), want.map((w) => w.title), at); want.forEach((w, i) => same(r[i], w, at)); return r }
+const T = (title, o = {}) => ({ title, ...o })
+
+/* ---------- 一行一部 ---------- */
+eq('進擊的巨人 ✅ 9/10', T('進擊的巨人', { state: 'done', rating: 9, progress: 0 }))
+eq('芙莉蓮 12/28', T('芙莉蓮', { state: 'doing', progress: 12, total: 28, rating: 0 }))
+eq('芙莉蓮 28/28', T('芙莉蓮', { state: 'done', progress: 28, total: 28 }))
+eq('葬送的芙莉蓮 看到第十二集', T('葬送的芙莉蓮', { state: 'doing', progress: 12, unit: 'ep' }))
+eq('在看芙莉蓮第12集', T('芙莉蓮', { state: 'doing', progress: 12 }))
+eq('追到 EP8 黑暗榮耀', T('黑暗榮耀', { state: 'doing', progress: 8 }))
+eq('怪奇物語 S4E3', T('怪奇物語 第四季', { state: 'doing', progress: 3 }))
+eq('Stranger Things S04E03', T('Stranger Things S4', { progress: 3 }))
+eq('我推的孩子 第二季 第5集/共13集', T('我推的孩子 第二季', { progress: 5, total: 13, state: 'doing' }))
+eq('海賊王 1089/?', T('海賊王', { progress: 1089, total: 0, state: 'doing' }))
+eq('ワンピース 第1100話まで', T('ワンピース', { progress: 1100, state: 'doing' }))
+eq('藥屋少女的呢喃 全24集 看完', T('藥屋少女的呢喃', { state: 'done', total: 24, progress: 24 }))
+eq('孤獨搖滾！ 12集 ✅ 滿分', T('孤獨搖滾！', { state: 'done', total: 12, progress: 12, rating: 10 }))
+eq('86－不存在的戰區－ 23集全 ✅ 9.5分', T('86－不存在的戰區－', { state: 'done', total: 23, rating: 9 }))
+eq('ＳＰＹ×ＦＡＭＩＬＹ　１２／２５', T('ＳＰＹ×ＦＡＭＩＬＹ', { progress: 12, total: 25 }))
+eq('百年孤寂 p.210', T('百年孤寂', { kind: 'novel', unit: 'page', progress: 210, state: 'doing' }))
+eq('原子習慣 120/350頁', T('原子習慣', { unit: 'page', progress: 120, total: 350 }))
+eq('三體 第3章', T('三體', { unit: 'sec', progress: 3 }))
+eq('薩爾達傳說 王國之淚 85小時', T('薩爾達傳說 王國之淚', { kind: 'game', unit: 'hour', progress: 85, state: 'doing' }))
+eq('Elden Ring 120h 通關', T('Elden Ring', { kind: 'game', unit: 'hour', progress: 120, state: 'done' }))
+eq('Berserk vol.12', T('Berserk', { unit: 'vol', progress: 12 }))
+eq('Chainsaw Man ch. 97', T('Chainsaw Man', { unit: 'ch', progress: 97 }))
+eq('電子書《人類大歷史》 45%', T('人類大歷史', { progress: 45, total: 100, unit: 'custom', unit_name: '%' }))
+eq('進擊的巨人 1-75集 看完', T('進擊的巨人', { progress: 75, state: 'done' }))
+
+/* ---------- 分數的各種寫法 ---------- */
+eq('沙丘 ⭐⭐⭐⭐', T('沙丘', { rating: 8, state: 'done' }))
+eq('沙丘 ★★★☆☆', T('沙丘', { rating: 6 }))
+eq('★★★★½ 奧本海默', T('奧本海默', { rating: 9 }))
+eq('奧本海默 ⭐️x4', T('奧本海默', { rating: 8 }))
+eq('可憐的東西 4.5★', T('可憐的東西', { rating: 9 }))
+eq('可憐的東西 四顆星', T('可憐的東西', { rating: 8 }))
+eq('可憐的東西 三個半星', T('可憐的東西', { rating: 7 }))
+eq('寄生上流 評分：9.2/10', T('寄生上流', { rating: 9 }))
+eq('寄生上流 85/100', T('寄生上流', { rating: 8, progress: 0 }))
+eq('寄生上流 4/5', T('寄生上流', { rating: 8 }))
+eq('寄生上流 8分', T('寄生上流', { rating: 8 }))
+eq('花束般的戀愛 🌕🌕🌕🌕🌗', T('花束般的戀愛', { rating: 9 }))
+eq('沙丘 豆瓣8.3 我的評分 9', T('沙丘', { rating: 9 }))
+eq('Past Lives 4.5 stars', T('Past Lives', { rating: 9 }))
+eq('奧本海默 8.5', T('奧本海默', { rating: 8 }))
+eq('120分鐘的電影也看完了《驚天魔盜團》', T('驚天魔盜團', { state: 'done', rating: 0 }))
+eq('在看 重啟人生 3/10', T('重啟人生', { state: 'doing', progress: 3, total: 10, rating: 0 }))
+
+/* ---------- 名字裡有數字、斜線、括號 ---------- */
+eq('亂馬1/2 看完', T('亂馬1/2', { state: 'done', progress: 0 }))
+eq('22/7 12/12', T('22/7', { progress: 12, total: 12 }))
+eq('Fate/stay night 看過', T('Fate/stay night', { state: 'done' }))
+eq('3月的獅子 看完', T('3月的獅子', { state: 'done', finished: '' }))
+eq('2001太空漫遊 ✅', T('2001太空漫遊', { state: 'done', year: 0 }))
+eq('100天後會死的鱷魚', T('100天後會死的鱷魚', { state: '' }))
+eq('1984', T('1984'))
+eq('7SEEDS 12/12', T('7SEEDS', { progress: 12 }))
+eq('24/12/25 看完 五等分的新娘', T('五等分的新娘', { finished: '2024-12-25', state: 'done' }))
+eq('Re:從零開始的異世界生活 第三季 8/16', T('Re:從零開始的異世界生活 第三季', { progress: 8, total: 16 }))
+eq('沙丘：第二部 9/10', T('沙丘：第二部', { rating: 9 }))
+eq('進擊的巨人（最終季） 看完', T('進擊的巨人（最終季）', { state: 'done' }))
+eq('放置少女 想玩', T('放置少女', { state: 'want' }))
+eq('想見你 13/13', T('想見你', { progress: 13 }))
+eq('看見台灣 看完', T('看見台灣', { state: 'done' }))
+eq('名偵探柯南 零的執行人', T('名偵探柯南 零的執行人'))
+
+/* ---------- 別名、年份、作者、分類 ---------- */
+eq('沙丘 / Dune / 砂の惑星', T('沙丘', { alt: 'Dune / 砂の惑星' }))
+eq('葬送的芙莉蓮（葬送のフリーレン） 28/28', T('葬送的芙莉蓮', { alt: '葬送のフリーレン', total: 28 }))
+eq('寄生上流 (Parasite) (2019) 10/10', T('寄生上流', { alt: 'Parasite', year: 2019, rating: 10 }))
+eq('《三體》劉慈欣著 看完 2024/3/5 很震撼', T('三體', { creator: '劉慈欣', finished: '2024-03-05', state: 'done', say: '很震撼' }))
+eq('電影《沙丘》看過，配樂好棒', T('沙丘', { kind: 'film', state: 'done', say: '配樂好棒' }))
+eq('日劇「半澤直樹」 二刷', T('半澤直樹', { kind: 'series', again: 1, state: 'done', tags: ['日劇'] }))
+eq('[漫畫] 排球少年 完結 402話', T('排球少年', { kind: 'manga', state: 'done', progress: 402, unit: 'ch' }))
+eq('排球少年（漫畫）402話 看完', T('排球少年', { kind: 'manga', unit: 'ch', total: 402 }))
+eq('🎮 空洞騎士 40h', T('空洞騎士', { kind: 'game', progress: 40 }))
+eq('百鬼夜行抄 作者：今市子 #靈異 #日常', T('百鬼夜行抄', { creator: '今市子', tags: ['靈異', '日常'] }))
+eq('Pachinko by Min Jin Lee - finished', T('Pachinko', { creator: 'Min Jin Lee', state: 'done' }))
+eq('魔道祖師 廣播劇 第三季 聽完', T('魔道祖師 第三季', { kind: 'drama', state: 'done' }))
+eq('沙丘（科幻） 9分', T('沙丘', { tags: ['科幻'], rating: 9 }))
+eq('劇場版 紫羅蘭永恆花園 ✅', T('劇場版 紫羅蘭永恆花園', { kind: 'film', state: 'done' }))
+
+/* ---------- 狀態的說法 ---------- */
+eq('還沒看完 冰與火之歌', T('冰與火之歌', { state: 'doing' }))
+eq('冰與火之歌 棄番', T('冰與火之歌', { state: 'drop' }))
+eq('冰與火之歌 看不下去了', T('冰與火之歌', { state: 'drop' }))
+eq('冰與火之歌 ⏸️ 第二季', T('冰與火之歌 第二季', { state: 'hold' }))
+eq('冰與火之歌（待看）', T('冰與火之歌', { state: 'want' }))
+eq('想看完 冰與火之歌', T('冰與火之歌', { state: 'want' }))
+eq('還沒看 冰與火之歌', T('冰與火之歌', { state: 'want' }))
+eq('冰与火之歌 看过 三刷', T('冰与火之歌', { state: 'done', again: 2 }))
+eq('重看 冰與火之歌 第3集', T('冰與火之歌', { again: 1, progress: 3 }))
+eq('ゆるキャン△ 視聴済み ★★★★☆', T('ゆるキャン△', { state: 'done', rating: 8 }))
+eq('薬屋のひとりごと 見たい', T('薬屋のひとりごと', { state: 'want' }))
+eq('コンビニ人間 読了 2024年3月', T('コンビニ人間', { state: 'done', finished: '2024-03', kind: 'novel' }))
+eq('Breaking Bad completed 10/10', T('Breaking Bad', { state: 'done', rating: 10 }))
+eq('Severance (watching)', T('Severance', { state: 'doing' }))
+eq('Read or Die', T('Read or Die', { state: '' }))
+eq('Shogun - dropped', T('Shogun', { state: 'drop' }))
+eq('Dune: Part Two (2024) - watched 2024-03-12 - 9/10 amazing', T('Dune: Part Two', { year: 2024, finished: '2024-03-12', rating: 9, say: 'amazing' }))
+
+/* ---------- 日期 ---------- */
+eq('沙丘 2024/3/12 看完', T('沙丘', { finished: '2024-03-12' }))
+eq('沙丘 3/12 看完', T('沙丘', { finished: `${Y}-03-12`, progress: 0 }))
+eq('芙莉蓮 2023.9.29～2024.3.22', T('芙莉蓮', { started: '2023-09-29', finished: '2024-03-22', state: 'done' }))
+eq('芙莉蓮 在看 2024年1月開始', T('芙莉蓮', { started: '2024-01', state: 'doing', finished: '' }))
+eq('Oppenheimer watched Mar 12, 2024', T('Oppenheimer', { finished: '2024-03-12' }))
+eq('2023年看完 重啟人生', T('重啟人生', { finished: '2023', year: 0 }))
+
+/* ---------- 標題列、清單、核取方塊 ---------- */
+eq('想看：沙丘、奧本海默、可憐的東西', T('沙丘', { state: 'want' }), T('奧本海默', { state: 'want' }), T('可憐的東西', { state: 'want' }))
+eq('想看：你好，李煥英', T('你好，李煥英', { state: 'want' }))
+eq('看過：《沙丘》9/10、《奧本海默》8/10、《芭比》', T('沙丘', { rating: 9, state: 'done' }), T('奧本海默', { rating: 8 }), T('芭比', { state: 'done' }))
+eq('想看《沙丘》《奧本海默》', T('沙丘', { state: 'want' }), T('奧本海默', { state: 'want' }))
+eq('【已看完】\n1. 葬送的芙莉蓮 ⭐⭐⭐⭐⭐\n2、藥屋少女的呢喃\n３．迷宮飯\n\n【棄坑】\n・某部很無聊的番', T('葬送的芙莉蓮', { state: 'done', rating: 10 }), T('藥屋少女的呢喃', { state: 'done' }), T('迷宮飯', { state: 'done' }), T('某部很無聊的番', { state: 'drop' }))
+eq('## 2024 看的電影\n- 沙丘2\n- 奧本海默 8.5\n## 2023\n- 芭比', T('沙丘2', { kind: 'film', state: 'done', finished: '2024' }), T('奧本海默', { rating: 8, finished: '2024', kind: 'film' }), T('芭比', { finished: '2023', kind: 'film' }))
+eq('動畫\n在看\n芙莉蓮 12/28\n想看\n膽大黨\n漫畫\n在看\n葬送的芙莉蓮 130話', T('芙莉蓮', { kind: 'anime', state: 'doing' }), T('膽大黨', { kind: 'anime', state: 'want' }), T('葬送的芙莉蓮', { kind: 'manga', state: 'doing', unit: 'ch', progress: 130 }))
+eq('- [x] 沙丘 (2021) ⭐⭐⭐⭐\n- [ ] 奧本海默', T('沙丘', { state: 'done', year: 2021, rating: 8 }), T('奧本海默', { state: 'want' }))
+eq('☑ 沙丘\n☐ 芭比', T('沙丘', { state: 'done' }), T('芭比', { state: 'want' }))
+eq('① 沙丘\n② 芭比\n③ 奧本海默', T('沙丘'), T('芭比'), T('奧本海默'))
+eq('1 沙丘\n2 芭比\n3 86 不存在的戰區\n4 奧本海默', T('沙丘'), T('芭比'), T('86 不存在的戰區'), T('奧本海默'))
+eq('Watching:\nFrieren 12/28\nDandadan ep 5\n\nPlan to Watch:\nDune', T('Frieren', { state: 'doing', progress: 12 }), T('Dandadan', { state: 'doing', progress: 5 }), T('Dune', { state: 'want' }))
+eq('2024 年度動畫 TOP 3\n1. 葬送的芙莉蓮\n2. 膽大黨\n3. 迷宮飯', T('葬送的芙莉蓮', { kind: 'anime', state: 'done', finished: '2024' }), T('膽大黨'), T('迷宮飯'))
+eq('沙丘、奧本海默、芭比', T('沙丘'), T('奧本海默'), T('芭比'))
+eq('Dune, Oppenheimer, Poor Things', T('Dune'), T('Oppenheimer'), T('Poor Things'))
+eq('看過：沙丘(9)、芭比(7)、奧本海默(8.5)', T('沙丘', { rating: 9 }), T('芭比', { rating: 7 }), T('奧本海默', { rating: 8 }))
+
+/* ---------- 感想要留著，別的行要接回來 ---------- */
+eq('- 沙丘 9/10\n  - 視覺超讚\n  - 配樂也好\n- 芭比 7/10', T('沙丘', { say: '視覺超讚 配樂也好' }), T('芭比', { rating: 7 }))
+eq('沙丘 9/10\n視覺太強了，配樂也很棒。\n芭比 7/10', T('沙丘', { say: '視覺太強了，配樂也很棒。' }), T('芭比'))
+eq('進擊的巨人\n✅ 9/10\n芙莉蓮\n12/28', T('進擊的巨人', { state: 'done', rating: 9 }), T('芙莉蓮', { progress: 12, state: 'doing' }))
+eq('書名：三體\n作者：劉慈欣\n狀態：看完\n評分：9\n心得：黑暗森林那段看得起雞皮疙瘩', T('三體', { creator: '劉慈欣', state: 'done', rating: 9, say: '黑暗森林那段看得起雞皮疙瘩' }))
+eq('沙丘 https://example.com/dune 9/10', T('沙丘', { link: 'https://example.com/dune', rating: 9 }))
+eq('[沙丘](https://example.com/dune) 看完', T('沙丘', { link: 'https://example.com/dune', state: 'done' }))
+eq('**沙丘** 看完，很好看！', T('沙丘', { state: 'done', say: '很好看！' }))
+{ const r = eq('以下是我今年看的動畫，歡迎推薦！\n迷宮飯\n怪獸8號\n膽大黨', T('迷宮飯'), T('怪獸8號'), T('膽大黨')); assert.deepEqual(r.left, ['以下是我今年看的動畫，歡迎推薦！'], '不像作品的那行要留給本人看') }
+
+/* ---------- 網頁、試算表複製下來的 ---------- */
+eq('沙丘2 / Dune: Part Two / 沙丘：第二部(港/台)\n2024-03-08(中国大陆) / 提莫西·查拉梅 / 赞达亚 / 美国 / 166分钟 / 科幻\n2024-03-09 看过 标签: 科幻 IMAX', T('沙丘2', { alt: 'Dune: Part Two / 沙丘：第二部', kind: 'film', year: 2024, state: 'done', finished: '2024-03-09', tags: ['科幻', 'IMAX'] }))
+eq('三体\n刘慈欣 / 重庆出版社 / 2008-1 / 23.00元\n2023-05-02 读过 标签: 科幻', T('三体', { creator: '刘慈欣', kind: 'novel', year: 2008, finished: '2023-05-02', state: 'done' }))
+eq('葬送的芙莉莲\n28话 / 2023年9月29日 / 斎藤圭一郎\n2024-3-25 / 标签: 奇幻 TV', T('葬送的芙莉莲', { total: 28, year: 2023, kind: 'anime', state: 'done', tags: ['奇幻', 'TV'] }))
+eq('作品\t狀態\t進度\t評分\n葬送的芙莉蓮\t看完\t28/28\t10\n膽大黨\t在看\t5/12\t', T('葬送的芙莉蓮', { state: 'done', progress: 28, total: 28, rating: 10 }), T('膽大黨', { state: 'doing', progress: 5, total: 12 }))
+eq('| 片名 | 分數 | 日期 |\n|---|---|---|\n| 沙丘 | 9 | 2024/3/12 |\n| 芭比 | 7 | 2023/8/1 |', T('沙丘', { rating: 9, finished: '2024-03-12', state: 'done' }), T('芭比', { rating: 7 }))
+eq('沙丘\t9\t2024-03-12\n芭比\t7\t2023-08-01\n奧本海默\t10\t2023-07-21', T('沙丘', { rating: 9, finished: '2024-03-12' }), T('芭比', { rating: 7 }), T('奧本海默', { rating: 10 }))
+eq('沙丘 | 看完 | 9/10 | 視覺超強', T('沙丘', { state: 'done', rating: 9, say: '視覺超強' }))
+
+/* ---------- 別人真的這樣寫 ---------- */
+eq('【動漫】近期看完的番\n1. 葬送的芙莉蓮  推薦度：★★★★★\n2. 不時輕聲地以俄語遮羞的鄰座艾莉同學 推薦度：★★★', T('葬送的芙莉蓮', { rating: 10, state: 'done', kind: 'anime', say: '' }), T('不時輕聲地以俄語遮羞的鄰座艾莉同學', { rating: 6, say: '' }))
+eq('🎬 沙丘2\n⭐️⭐️⭐️⭐️⭐️\n📝 聲光效果滿分，IMAX必看', T('沙丘2', { kind: 'film', rating: 10, state: 'done' }))
+eq('追劇清單：淚之女王(完)、背著善宰跑(8)、黑暗榮耀', T('淚之女王', { state: 'done' }), T('背著善宰跑', { rating: 8 }), T('黑暗榮耀'))
+eq('1)進擊的巨人 2)鬼滅之刃 3)咒術迴戰', T('進擊的巨人'), T('鬼滅之刃'), T('咒術迴戰'))
+eq('動畫：葬送的芙莉蓮(28)、膽大黨(12)', T('葬送的芙莉蓮', { total: 28, kind: 'anime' }), T('膽大黨', { total: 12 }))
+eq('鬼滅之刃 柱訓練篇 8集 ✔️ 4.5/5', T('鬼滅之刃 柱訓練篇', { state: 'done', total: 8, rating: 9 }))
+eq('2024.03.12 沙丘2 ★4.5', T('沙丘2', { finished: '2024-03-12', rating: 9 }))
+eq('2024-03-12 21:30 看完 沙丘', T('沙丘', { finished: '2024-03-12', state: 'done' }))
+eq('【完】進擊的巨人\n(棄) 東京復仇者', T('進擊的巨人', { state: 'done' }), T('東京復仇者', { state: 'drop' }))
+eq('進擊的巨人 完結撒花🎉', T('進擊的巨人', { state: 'done' }))
+eq('刷到第3遍 甄嬛傳', T('甄嬛傳', { again: 2 }))
+eq('名偵探柯南 追到最新', T('名偵探柯南', { state: 'doing' }))
+eq('在追：我獨自升級S2、膽大黨、不幸職業鑑定士', T('我獨自升級S2', { state: 'doing' }), T('膽大黨', { state: 'doing' }), T('不幸職業鑑定士'))
+eq('눈물의 여왕 보는 중\n더 글로리 다봤음', T('눈물의 여왕', { state: 'doing' }), T('더 글로리', { state: 'done' }))
+eq('片名: 沙丘 | 評分: 9 | 觀看日期: 2024-03-12', T('沙丘', { rating: 9, finished: '2024-03-12' }))
+eq('沙丘⋯⋯9/10\n芭比......7/10', T('沙丘', { rating: 9 }), T('芭比', { rating: 7 }))
+eq('看完《進擊的巨人》《鬼滅之刃》還有《咒術迴戰》', T('進擊的巨人', { state: 'done' }), T('鬼滅之刃', { state: 'done', say: '' }), T('咒術迴戰', { state: 'done' }))
+eq('【推しの子】 第3話まで視聴\n呪術廻戦 2期 視聴中', T('【推しの子】', { progress: 3, state: 'doing' }), T('呪術廻戦 2期', { state: 'doing' }))
+eq('TOP1 沙丘\nNo.2 芭比\n第三名：奧本海默', T('沙丘'), T('芭比'), T('奧本海默'))
+eq('《沙丘》(Dune, 2021)\n半澤直樹（日劇／2013）', T('沙丘', { alt: 'Dune', year: 2021 }), T('半澤直樹', { kind: 'series', year: 2013 }))
+eq('看完 沙丘 芭比 奧本海默', T('沙丘', { state: 'done' }), T('芭比', { state: 'done' }), T('奧本海默', { state: 'done' }))
+eq('看完 進擊的巨人 第四季 很好看', T('進擊的巨人 第四季', { state: 'done' }))
+eq('鬼滅の刃 全23巻 読了', T('鬼滅の刃', { state: 'done', total: 23, unit: 'vol' }))
+eq('神探夏洛克 S1-S4 全看完', T('神探夏洛克 S1-S4', { state: 'done' }))
+eq('Heartstopper season 3 ep 4/8', T('Heartstopper S3', { progress: 4, total: 8 }))
+eq('ONE PIECE 107巻', T('ONE PIECE', { unit: 'vol', progress: 107 }))
+eq('排球！！ 第1~4季 看完', T('排球！！ 第1~4季', { state: 'done' }))
+eq('JOJO的奇妙冒險 第六部 石之海 12/38', T('JOJO的奇妙冒險 第六部 石之海', { progress: 12, total: 38 }))
+eq('進擊的巨人 漫畫版 34卷 完食', T('進擊的巨人', { kind: 'manga', unit: 'vol', state: 'done' }))
+eq('Ｄｅａｔｈ　Ｎｏｔｅ ✔', T('Ｄｅａｔｈ　Ｎｏｔｅ'.replace(/\s+/g, ' '), { state: 'done' }))
+eq('最近在看\n芙莉蓮、膽大黨\n之後想看\n怪獸8號', T('芙莉蓮', { state: 'doing' }), T('膽大黨', { state: 'doing' }), T('怪獸8號', { state: 'want' }))
+eq('らき☆すた 24/24\nゆゆ式', T('らき☆すた', { progress: 24 }), T('ゆゆ式'))
+eq('~~沙丘~~\n~~芭比~~\n奧本海默', T('沙丘', { state: 'done' }), T('芭比', { state: 'done' }), T('奧本海默', { state: '' }))
+eq('芙莉蓮：12/28\n膽大黨：第5集', T('芙莉蓮', { progress: 12, total: 28 }), T('膽大黨', { progress: 5 }))
+eq('2024/3/5\n看完了《沙丘》\n\n2024/3/9\n看完 芭比 7/10', T('沙丘', { finished: '2024-03-05', state: 'done' }), T('芭比', { finished: '2024-03-09', rating: 7 }))
+eq('▶ 追劇中\n　黑暗榮耀　第８集\n　淚之女王　第１２集', T('黑暗榮耀', { progress: 8, state: 'doing' }), T('淚之女王', { progress: 12, state: 'doing' }))
+
+/* ---------- 重複、空的、很長的 ---------- */
+eq('芙莉蓮 12/28\n沙丘\n芙莉莲 20/28 ⭐⭐⭐⭐⭐', T('芙莉蓮', { progress: 20, rating: 10 }), T('沙丘'))
+eq(''); eq('   \n\n---\n'); eq('😂😂😂')
+{ const t0 = Date.now(), big = Array.from({ length: 3000 }, (_, i) => `${i + 1}. 測試作品第${i}號 ${i % 24}/24 ⭐⭐⭐⭐`).join('\n'), r = parse(big); assert.equal(r.length, 3000); assert.ok(Date.now() - t0 < 4000, '三千行要在四秒內認完'); n++ }
+assert.deepEqual([settle({ title: 'x', kind: '', state: '' }).unit, settle({ title: 'x', kind: 'manga', unit: 'ep' }).unit, settle({ title: 'x' }, { kind: 'game', state: 'doing' }).unit], ['ep', 'ch', 'hour'])
+console.log(`✓ ${n} 段亂七八糟的文字都認得出來`)
+
+/* ---------- 各家匯出的檔案 ---------- */
+let f = 0
+const file = (name, source, text, ...want) => { f++; const r = readFile(name, text); assert.equal(r.source, source, name); assert.deepEqual(r.rows.map((w) => w.title), want.map((w) => w.title), name); want.forEach((w, i) => same(r.rows[i], w, name)) }
+const J = JSON.stringify
+file('animelist.xml', 'MyAnimeList', `<?xml version="1.0"?><myanimelist><myinfo><user_name>x</user_name></myinfo>
+<anime><series_animedb_id>1</series_animedb_id><series_title><![CDATA[Sousou no Frieren]]></series_title><series_type>TV</series_type><series_episodes>28</series_episodes><my_watched_episodes>28</my_watched_episodes><my_start_date>2023-09-29</my_start_date><my_finish_date>2024-03-22</my_finish_date><my_score>10</my_score><my_status>Completed</my_status><my_comments><![CDATA[Tom & Jerry]]></my_comments><my_times_watched>1</my_times_watched><my_tags><![CDATA[fantasy,slow]]></my_tags></anime>
+<anime><series_title><![CDATA[Dandadan]]></series_title><series_type>TV</series_type><series_episodes>12</series_episodes><my_watched_episodes>0</my_watched_episodes><my_start_date>0000-00-00</my_start_date><my_score>0</my_score><my_status>Plan to Watch</my_status></anime></myanimelist>`,
+T('Sousou no Frieren', { kind: 'anime', state: 'done', progress: 28, total: 28, rating: 10, started: '2023-09-29', finished: '2024-03-22', again: 1, say: 'Tom & Jerry', tags: ['fantasy', 'slow'] }), T('Dandadan', { state: 'want', progress: 0, total: 12, rating: 0, started: '' }))
+file('mangalist.xml', 'MyAnimeList', '<myanimelist><manga><manga_title><![CDATA[Vagabond]]></manga_title><manga_volumes>37</manga_volumes><manga_chapters>327</manga_chapters><my_read_volumes>0</my_read_volumes><my_read_chapters>120</my_read_chapters><my_score>9</my_score><my_status>On-Hold</my_status></manga></myanimelist>', T('Vagabond', { kind: 'manga', state: 'hold', progress: 120, total: 327, unit: 'ch', rating: 9 }))
+file('anilist.json', 'AniList', J({ data: { MediaListCollection: { lists: [{ name: 'Watching', entries: [{ status: 'CURRENT', score: 85, progress: 12, repeat: 0, startedAt: { year: 2024, month: 1, day: 5 }, media: { type: 'ANIME', episodes: 28, title: { romaji: 'Sousou no Frieren', native: '葬送のフリーレン', english: 'Frieren' }, startDate: { year: 2023 } } }] }, { name: 'Planning', entries: [{ status: 'PLANNING', score: 0, progress: 0, media: { type: 'MANGA', format: 'NOVEL', chapters: null, title: { romaji: 'Otherside Picnic', native: '裏世界ピクニック' } } }] }] } } }),
+  T('葬送のフリーレン', { alt: 'Sousou no Frieren / Frieren', kind: 'anime', state: 'doing', rating: 8, progress: 12, total: 28, year: 2023, started: '2024-01-05' }), T('裏世界ピクニック', { kind: 'novel', state: 'want', rating: 0 }))
+file('bangumi.json', 'Bangumi', J([{ subject_id: 1, subject_type: 2, type: 2, rate: 9, ep_status: 28, comment: '好看', tags: ['奇幻'], updated_at: '2024-03-25T10:00:00+08:00', subject: { name: '葬送のフリーレン', name_cn: '葬送的芙莉莲', type: 2, eps: 28, date: '2023-09-29' } }, { subject_id: 2, subject_type: 4, type: 1, rate: 0, subject: { name: 'ゼルダの伝説', name_cn: '', type: 4 } }]),
+  T('葬送的芙莉莲', { alt: '葬送のフリーレン', kind: 'anime', state: 'done', rating: 9, progress: 28, total: 28, year: 2023, finished: '2024-03-25', tags: ['奇幻'], say: '好看' }), T('ゼルダの伝説', { kind: 'game', state: 'want' }))
+file('watched-shows.json', 'Trakt', J([{ plays: 9, last_watched_at: '2024-02-01T00:00:00Z', show: { title: 'Severance', year: 2022, ids: { trakt: 1 } }, seasons: [{ number: 1, episodes: [{ number: 1 }, { number: 2 }] }] }]), T('Severance', { kind: 'series', state: 'doing', progress: 2, year: 2022 }))
+file('ratings-movies.json', 'Trakt', J([{ rated_at: '2024-01-01T00:00:00Z', rating: 9, type: 'movie', movie: { title: 'Dune', year: 2021, ids: { trakt: 2 } } }]), T('Dune', { kind: 'film', state: 'done', rating: 9, year: 2021 }))
+file('history.json', 'Trakt', J([1, 2, 3].map((n) => ({ watched_at: `2024-01-0${n}T00:00:00Z`, type: 'episode', episode: { season: 1, number: n, title: 'x' }, show: { title: 'Shogun', year: 2024, ids: { trakt: 3 } } }))), T('Shogun', { kind: 'series', progress: 3, state: 'doing' }))
+file('NetflixViewingHistory.csv', 'Netflix', 'Title,Date\n"Stranger Things: Season 4: Chapter Two: Vecna\'s Curse","7/2/22"\n"Stranger Things: Season 4: Chapter One: The Hellfire Club","7/1/22"\n"Glass Onion: A Knives Out Mystery","12/25/22"\n', T('Stranger Things', { kind: 'series', progress: 2, started: '2022-07-01', state: 'doing' }), T('Glass Onion: A Knives Out Mystery', { kind: 'film', state: 'done', finished: '2022-12-25' }))
+file('NetflixViewingHistory.csv', 'Netflix', '\uFEFF標題,日期\r\n黑暗榮耀: 第 1 季: 第 2 集,2023/1/3\r\n黑暗榮耀: 第 1 季: 第 1 集,2023/1/2\r\n蔚藍深海,2023/5/1\r\n', T('黑暗榮耀', { progress: 2, kind: 'series' }), T('蔚藍深海', { kind: 'film', finished: '2023-05-01' }))
+file('ratings.csv', 'Letterboxd', 'Date,Name,Year,Letterboxd URI,Rating\n2024-03-12,Dune: Part Two,2024,https://boxd.it/x,4.5\n2024-01-02,"Poor Things, or not",2023,https://boxd.it/y,3\n', T('Dune: Part Two', { kind: 'film', state: 'done', rating: 9, year: 2024, finished: '2024-03-12', link: 'https://boxd.it/x' }), T('Poor Things, or not', { rating: 6 }))
+file('watchlist.csv', 'Letterboxd', 'Date,Name,Year,Letterboxd URI\n2024-03-12,Past Lives,2023,https://boxd.it/z\n', T('Past Lives', { state: 'want', kind: 'film', finished: '' }))
+file('goodreads_library_export.csv', 'Goodreads', 'Book Id,Title,Author,Author l-f,Additional Authors,ISBN,My Rating,Average Rating,Publisher,Number of Pages,Year Published,Original Publication Year,Date Read,Date Added,Bookshelves,Exclusive Shelf,My Review,Read Count\n1,"One Hundred Years of Solitude",Gabriel García Márquez,x,,="123",5,4.1,P,417,2006,1967,2024/03/05,2024/01/02,favorites,read,"Loved<br/>it",2\n2,Pachinko,Min Jin Lee,x,,,0,4.3,P,490,2017,2017,,2024/02/02,to-read,to-read,,0\n',
+  T('One Hundred Years of Solitude', { kind: 'novel', creator: 'Gabriel García Márquez', rating: 10, state: 'done', finished: '2024-03-05', total: 417, progress: 417, unit: 'page', again: 1, say: 'Loved it' }), T('Pachinko', { state: 'want', rating: 0, progress: 0, total: 490 }))
+file('ratings.csv', 'IMDb', 'Const,Your Rating,Date Rated,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year,Genres,Num Votes,Release Date,Directors\ntt1,9,2024-03-12,Dune,https://www.imdb.com/title/tt1,movie,8.0,155,2021,"Action, Sci-Fi",1,2021-09-15,Denis Villeneuve\n', T('Dune', { kind: 'film', rating: 9, year: 2021, creator: 'Denis Villeneuve', finished: '2024-03-12' }))
+file('豆瓣_看过.csv', '豆瓣', '标题,个人评分,打分日期,我的短评,上映日期,制片国家,条目链接\n沙丘,5,2024-03-12,震撼,2021-10-22,美国,https://movie.douban.com/subject/1/\n芭比,3,2023-08-01,,2023-07-21,美国,https://movie.douban.com/subject/2/\n', T('沙丘', { rating: 10, state: 'done', finished: '2024-03-12', say: '震撼', year: 2021 }), T('芭比', { rating: 6 }))
+file('我的動畫.csv', '表格', '作品名稱;狀態;進度;我的評分;標籤\n芙莉蓮;在看;12/28;9;奇幻、公路\n膽大黨;想看;;;\n', T('芙莉蓮', { state: 'doing', progress: 12, total: 28, rating: 9, tags: ['奇幻', '公路'], kind: 'anime' }), T('膽大黨', { state: 'want' }))
+file('備忘錄.txt', '文字', '看完\n沙丘 9/10\n芭比\n', T('沙丘', { rating: 9, state: 'done' }), T('芭比', { state: 'done' }))
+file('warmth.json', '坑單備份', J({ warmth: 'library', works: [{ title: '芙莉蓮', kind: 'anime', state: 'doing', progress: 12, total: 28, unit: 'ep', private: true }] }), T('芙莉蓮', { progress: 12, private: true }))
+assert.throws(() => readFile('x.json', '{"a":'), /重新匯出/)
+console.log(`✓ ${f} 種匯出的檔案都對得上欄位`)

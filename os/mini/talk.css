@@ -1,0 +1,175 @@
+/* 作品討論室：一本還沒裁開的書（毛邊書）。書桌、目次、一話一頁、頁邊的鉛筆字、釘在上面的猜測。類別以 talk- 開頭。
+   紙、布、墨是「東西」的顏色，跟色調分開；其他的都走變數。 */
+:root { --talk-pg: #FCF9F1; --talk-shut: #E7DDC8; --talk-pl: #B9AC90; --talk-slip: #FBF6E9; --talk-slip2: #F0E8D4; --talk-ink: #3A342A; --talk-ink2: #6B6250; --talk-red: #B2443A; --talk-pen: #47698F; --talk-lead: #6E747C; --talk-dot: #4B5F78; --talk-sh: rgba(70, 58, 34, .2); }
+html.wk-night { --talk-pg: #CFC7B4; --talk-shut: #9A917E; --talk-pl: #6B6454; --talk-slip: #3C3B3A; --talk-slip2: #343331; --talk-ink: #E9E3D6; --talk-ink2: #B9B1A1; --talk-red: #E08A7E; --talk-pen: #A9C6E6; --talk-lead: #B4B8BE; --talk-dot: #2F3F54; --talk-sh: rgba(0, 0, 0, .4); }
+.talk-only { margin: 0 var(--pad) 16px; font-size: 13px; line-height: 1.65; color: var(--ink2); }
+
+/* ── 封面：布面精裝 ── */
+.c0 { --cloth: #5C7288; --cloth2: #4B6076; } .c1 { --cloth: #7C5B54; --cloth2: #684A44; } .c2 { --cloth: #5B7462; --cloth2: #496050; } .c3 { --cloth: #8B5860; --cloth2: #75474F; }
+.c4 { --cloth: #6A648B; --cloth2: #575176; } .c5 { --cloth: #97793F; --cloth2: #7E6331; } .c6 { --cloth: #46696E; --cloth2: #38565B; } .c7 { --cloth: #474D5B; --cloth2: #383D4A; }
+.talk-jk { --foil: #F3E9D2; --lab: #FAF5E8; --labink: #3A342A; position: relative; flex: none; display: block; width: var(--w); height: calc(var(--w) * 1.42); overflow: hidden; border-radius: 2px calc(var(--w) * .035) calc(var(--w) * .035) 2px; background: var(--cloth); box-shadow: 0 calc(var(--w) * .05) calc(var(--w) * .12) calc(var(--w) * -.05) var(--talk-sh), 0 1px 2px var(--talk-sh); font-family: var(--serif); }
+/* 布紋：兩個方向的細線；書溝：靠書背那一道 */
+.talk-jk::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .07) 0 .5px, transparent .5px 2px), repeating-linear-gradient(0deg, rgba(0, 0, 0, .06) 0 .5px, transparent .5px 2px); /* lint-ok 內容美術 */ }
+.talk-jk::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--w) * .09); background: linear-gradient(90deg, rgba(255, 255, 255, .16), rgba(0, 0, 0, .04) 58%, rgba(0, 0, 0, .28) 86%, rgba(255, 255, 255, .12)); /* lint-ok 內容美術 */ }
+.talk-jk > * { position: absolute; z-index: 1; }
+.talk-jk > b > span { display: block; max-width: calc(var(--per) * 1em + .3em); } .talk-jk:is(.p1, .p2) > b { display: flex; flex-direction: row-reverse; justify-content: center; gap: .16em; } .talk-jk > b u { display: block; width: 1.1em; height: 1.12em; line-height: 1.12; text-align: center; text-decoration: none; }
+.talk-jk > b { font-weight: 700; font-size: calc(var(--w) * var(--k)); line-height: 1.34; color: var(--foil); overflow-wrap: anywhere; }
+.talk-jk > .so-pic { inset: 0; border-radius: 0; background: none; } .talk-jk.photo > img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.talk-jk.photo::before { display: none; } .talk-jk.photo::after { z-index: 2; opacity: .8; }
+/* 一：貼一張紙標 */
+.talk-jk.p0 > b { left: 18%; right: 12%; top: 13%; display: grid; justify-content: center; padding: calc(var(--w) * .07) calc(var(--w) * .05); text-align: center; color: var(--labink); background: var(--lab); box-shadow: inset 0 0 0 calc(var(--w) * .012) var(--lab), inset 0 0 0 calc(var(--w) * .02) var(--cloth); }
+.talk-jk.p0 > i { left: 50%; bottom: 13%; width: calc(var(--w) * .12); height: calc(var(--w) * .12); margin-left: calc(var(--w) * -.03); border-radius: 50%; border: calc(var(--w) * .012) solid var(--foil); opacity: .75; }
+/* 二：題簽，細長的一條貼在左上 */
+.talk-jk.p1 > b { left: 16%; top: 7%; padding: calc(var(--w) * .06) calc(var(--w) * .035); color: var(--labink); background: var(--lab); box-shadow: inset 0 0 0 calc(var(--w) * .014) var(--lab), inset 0 0 0 calc(var(--w) * .022) var(--labink); }
+.talk-jk.p1 > i { right: 0; bottom: 0; width: 100%; height: 13%; background: var(--cloth2); opacity: .7; }
+/* 三：半布面，紙板上直著印 */
+.talk-jk.p2 { background: var(--lab); } .talk-jk.p2 > i { left: 0; top: 0; bottom: 0; width: 34%; background: var(--cloth); box-shadow: calc(var(--w) * .008) 0 0 var(--cloth2); }
+.talk-jk.p2 > b { left: 34%; right: 0; top: 11%; color: var(--cloth2); }
+/* 四：壓一圈框，書名燙在中間 */
+.talk-jk.p3 > i { left: 15%; right: 8%; top: 7%; bottom: 7%; border: calc(var(--w) * .01) solid var(--foil); opacity: .8; box-shadow: inset 0 0 0 calc(var(--w) * .022) var(--cloth), inset 0 0 0 calc(var(--w) * .03) var(--foil); }
+.talk-jk.p3 > b { left: 22%; right: 15%; top: 0; bottom: 0; display: grid; place-items: center; text-align: center; }
+/* 五：第一個字放很大，壓到邊外 */
+.talk-jk.p4 > em { right: -12%; top: -9%; font: 700 calc(var(--w) * .98) / 1.1 var(--serif); font-style: normal; color: var(--cloth2); }
+.talk-jk.p4 > b { left: 17%; right: 9%; bottom: 9%; } .talk-jk.p4 > i { left: 17%; bottom: 6%; width: 22%; height: calc(var(--w) * .012); background: var(--foil); }
+/* 六：書腰 */
+.talk-jk.p5 > b { left: 0; right: 0; bottom: 0; height: 40%; display: grid; align-items: center; padding: 0 8% 0 16%; color: var(--labink); background: var(--lab); box-shadow: 0 calc(var(--w) * -.008) calc(var(--w) * .02) rgba(0, 0, 0, .25); /* lint-ok 內容美術 */ }
+.talk-jk.p5 > i { left: 38%; top: 14%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: var(--foil); opacity: .86; }
+
+/* ── 從上面看下去的書：上緣是書背，底下是書口。裁開的分開，沒裁的還連著 ── */
+.talk-bk { display: flex; height: var(--bh, 30px); border-top: 4px solid var(--cloth2); border-radius: 4px 4px 0 0; }
+.talk-bk > s { flex: none; width: 5px; height: calc(100% + 3px); border-radius: 0 0 2px 2px; background: var(--cloth); }
+.talk-bk > span { flex: 1; min-width: 0; display: flex; background: var(--talk-pl); padding-top: 1px; }
+.talk-bk.open { border-radius: 4px 0 0; border-image: linear-gradient(90deg, var(--cloth2) 82%, transparent) 1; }
+.talk-bk.open > span { background: linear-gradient(90deg, var(--talk-pl) 82%, transparent); }
+.talk-bk > span > i { position: relative; flex: 1 1 0; min-width: 0; margin-right: 1px; border-radius: 0 0 50% 50% / 0 0 7px 7px; background: linear-gradient(90deg, transparent calc(50% - .5px), var(--talk-pl) 0 calc(50% + .5px), transparent 0) var(--talk-shut); }
+.talk-bk > span > i.cut { border-radius: 0; background: linear-gradient(90deg, transparent calc(33% - .5px), var(--talk-pl) 0 calc(33% + .5px), transparent 0 calc(66% - .5px), var(--talk-pl) 0 calc(66% + .5px), transparent 0) var(--talk-pg); clip-path: polygon(0 0, 100% 0, 100% 96%, 78% 100%, 52% 95%, 27% 99%, 0 97%); }
+.talk-bk > span > i.cut:nth-child(3n) { clip-path: polygon(0 0, 100% 0, 100% 99%, 70% 94%, 40% 100%, 18% 95%, 0 98%); } .talk-bk > span > i.cut:nth-child(4n + 1) { clip-path: polygon(0 0, 100% 0, 100% 95%, 60% 99%, 30% 94%, 0 100%); }
+.talk-bk > span > i.far3 { opacity: .7; } .talk-bk > span > i.far2 { opacity: .42; } .talk-bk > span > i.far1 { opacity: .18; }
+.talk-bk > span > i > b { position: absolute; left: 50%; top: 5px; width: var(--k); height: var(--k); margin-left: calc(var(--k) / -2); border-radius: 50%; background: var(--talk-dot); }
+/* 書籤 */
+.talk-ribs { position: absolute; left: 5px; right: 5px; top: 0; bottom: 0; display: block; pointer-events: none; }
+.talk-ribs > i { position: absolute; top: 0; width: 4px; height: 17px; margin-left: -2px; background: var(--ink3); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 3px), 0 100%); }
+.talk-ribs > i.me { background: var(--talk-red); height: 20px; }
+.talk-ribs > span { --hw: calc(var(--d) * (1 + (var(--n) - 1) * .72) / 2); position: absolute; top: 19px; left: clamp(var(--hw) - 5px, var(--x), 100% - var(--hw) + 5px); transform: translateX(-50%); }
+
+/* ── 書桌 ── */
+.talk-shelf { padding: 0 var(--pad); }
+.talk-row { position: relative; display: block; width: 100%; padding: 20px 0 22px; }
+.talk-row + .talk-row::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--line2); transform: scaleY(.6); }
+.talk-row .hd { display: flex; gap: 18px; min-height: 105px; }
+.talk-row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.talk-row .tx > b { font: 700 21px/1.32 var(--serif); letter-spacing: .02em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.talk-row .tx > small { margin-top: 3px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-row .pl { margin-top: auto; padding-top: 8px; font-size: 15px; line-height: 1.5; font-weight: 500; }
+.talk-row .st { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; line-height: 1.55; color: var(--ink2); }
+.talk-row .st em { font-style: normal; font-weight: 600; color: var(--sel); }
+.talk-row .vw { position: relative; display: block; margin-top: 16px; padding-bottom: 46px; }
+.talk-row .vw > .talk-ribs { top: 26px; bottom: 0; }
+html.wos-wide .talk-shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; } html.wos-wide .talk-row:nth-child(2)::before { display: none; }
+
+.talk-none { padding: 40px 32px 24px; text-align: center; }
+.talk-none .pile { position: relative; display: block; width: min(300px, 100%); margin: 0 auto 72px; --bh: 62px; } .talk-none .pile > .talk-ribs { top: 58px; bottom: auto; height: 40px; } .talk-none .pile > .talk-ribs > i { height: 38px; width: 6px; margin-left: -3px; } .talk-none .pile > .talk-ribs > i.me { height: 48px; }
+.talk-none h2 { font: 700 21px/1.4 var(--serif); letter-spacing: .03em; } .talk-none p { max-width: 290px; margin: 10px auto 0; font-size: 14.5px; line-height: 1.75; color: var(--ink2); } .talk-none .so-btn { margin-top: 24px; min-width: 180px; }
+
+/* ── 放一本上來 ── */
+.talk-form .fc { display: flex; align-items: center; gap: 20px; margin-bottom: 20px; } .talk-form .fc > div { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; } .talk-form .fc .so-btn.text { padding: 0 2px; }
+.talk-form > .so-btn.block { margin-bottom: 20px; } .talk-form .so-row.flat { padding: 0 4px; margin-top: 16px; }
+.talk-len { display: flex; gap: 10px; } .talk-len > .so-in1 { flex: 1; min-width: 0; } .talk-len > .so-sel { flex: none; width: 92px; }
+.talk-ask .x { display: flex; align-items: center; gap: 12px; } .talk-ask .x > .so-in1 { flex: 1; min-width: 0; font: 400 24px/1 var(--latin); } .talk-ask .so-step > button { height: 48px; }
+
+/* ── 目次 ── */
+.talk-title { display: flex; align-items: flex-end; gap: 20px; margin: 4px var(--pad) 0; } .talk-title > div { flex: 1; min-width: 0; padding-bottom: 2px; }
+.talk-title h1 { font: 700 27px/1.3 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .talk-title h1.long { font-size: 21px; } .talk-title p { margin-top: 4px; font-size: 13px; line-height: 1.55; color: var(--ink2); } .talk-title h1 + p { margin-top: 10px; }
+.talk-view { position: relative; margin: 18px var(--pad) 0; --bh: 46px; }
+.talk-view .up { position: relative; display: block; width: 100%; height: 50px; } .talk-view .up small { position: absolute; left: 0; bottom: 12px; font-size: 12.5px; color: var(--ink2); }
+.talk-view .up .talk-ribs > i { top: 26px; height: 25px; clip-path: none; } .talk-view .up .talk-ribs > span { top: 4px; }
+.talk-me { position: relative; height: 62px; margin: 0 5px; }
+.talk-me > button { position: absolute; left: var(--x); top: 0; width: 48px; height: 62px; margin-left: -24px; touch-action: pan-y; display: block; }
+.talk-me > button > i { position: absolute; left: 50%; top: -46px; width: 6px; height: 62px; margin-left: -3px; background: var(--talk-red); }
+.talk-me > button > .so-av { position: absolute; left: 7px; top: 16px; box-shadow: 0 0 0 2px var(--solid), 0 0 0 3.5px var(--talk-red); }
+.talk-me > button > b { position: absolute; left: 52px; top: 22px; white-space: nowrap; font: 600 14px/22px var(--sans); color: var(--ink); }
+.talk-me.left > button > b { left: auto; right: 52px; } .talk-me > button.hold > .so-av { transform: scale(1.12); }
+.talk-slips { margin-top: 24px; } .talk-slips .rail { display: flex; align-items: stretch; gap: 14px; margin: 0 calc(var(--pad) * -1); padding: 10px var(--pad) 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .talk-slips .rail::-webkit-scrollbar { display: none; }
+.talk-slip { position: relative; flex: none; width: 214px; min-height: 104px; display: flex; flex-direction: column; padding: 16px 16px 12px 34px; color: var(--talk-ink); background: var(--talk-slip); border-radius: 1px 2px 2px 1px; box-shadow: 0 1px 1px var(--talk-sh), 0 6px 14px -8px var(--talk-sh); }
+.talk-slip > p { flex: 1; font: 400 15px/1.65 var(--serif); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; } .talk-slip > small { margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--talk-ink2); }
+.talk-slip > .talk-stamp { position: absolute; right: 8px; bottom: 8px; }
+.talk-clip { position: absolute; left: 9px; top: -9px; width: 15px; height: 39px; fill: none; stroke: var(--talk-lead); stroke-width: 1.7; stroke-linecap: round; }
+.talk-toc { margin: 20px var(--pad) 0; }
+.talk-ch { position: relative; display: block; width: 100%; min-height: 52px; padding: 11px 0 10px; }
+.talk-ch > span { display: flex; align-items: baseline; gap: 10px; } .talk-ch b { font: 700 17px/1.6 var(--serif); letter-spacing: .04em; } .talk-ch i { flex: 1; min-width: 12px; border-bottom: 1.5px dotted var(--ink3); opacity: .6; transform: translateY(-4px); }
+.talk-ch em { flex: none; align-self: center; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); } .talk-ch u { min-width: 14px; text-align: right; text-decoration: none; font: 400 17px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); } .talk-ch.bare u { font: 500 13px/1.4 var(--sans); color: var(--sel); }
+.talk-ch small { display: block; margin-top: 1px; padding-right: 32px; font-size: 13px; line-height: 1.55; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk-ch.now::before { content: ""; position: absolute; left: calc(var(--pad) * -1); top: 14px; width: 12px; height: 7px; background: var(--talk-red); clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 50%, 100% 100%, 0 100%); }
+.talk-gap { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; font-size: 13px; color: var(--ink2); } .talk-gap > span:first-child { font: 400 15px/1.5 var(--serif); letter-spacing: .04em; } .talk-gap > i { flex: 1; height: 1px; background: var(--line2); }
+/* 還沒裁開的那幾頁 */
+.talk-fold { position: relative; display: block; width: calc(100% - var(--pad) * 2); margin: 18px var(--pad) 8px; container-type: inline-size; color: var(--talk-ink); }
+.talk-fold > .pg { position: relative; z-index: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 30px 18px 18px; border-radius: 7px 7px 2px 2px / 9px 9px 2px 2px; background: linear-gradient(180deg, var(--talk-slip2), var(--talk-slip) 9px); box-shadow: 0 1px 1px var(--talk-sh), 0 8px 16px -10px var(--talk-sh); }
+.talk-fold > .pg::before { content: ""; position: absolute; left: 0; right: 0; top: 8px; border-top: 1px dashed var(--talk-pl); opacity: .8; }
+.talk-fold > .pg > b { font: 700 19px/1.4 var(--serif); letter-spacing: .04em; } .talk-fold > .pg > small { min-width: 0; font-size: 13px; line-height: 1.5; color: var(--talk-ink2); text-align: right; }
+.talk-fold > .bk { position: relative; display: block; margin: 0 5px; padding: 11px 13px 9px; font-size: 12.5px; line-height: 1.5; color: var(--talk-ink2); background: var(--talk-slip2); border-radius: 0 0 2px 2px; box-shadow: 0 1px 1px var(--talk-sh); }
+.talk-fold > .bk::after { content: ""; position: absolute; left: 5px; right: 5px; top: 100%; height: 5px; background: var(--talk-slip2); border-radius: 0 0 2px 2px; box-shadow: 0 1px 1px var(--talk-sh), inset 0 2px 3px -2px var(--talk-sh); }
+.talk-knife { position: absolute; z-index: 2; left: -9px; top: 0; width: 82px; height: 15px; transform: rotate(-2deg); transform-origin: 0 50%; } .talk-knife .bl { fill: #C9BD9F; } .talk-knife .hi { fill: none; stroke: #F6EFDD; stroke-width: 1; } .talk-knife .hd { fill: #6B4A3A; } .talk-knife .rv { fill: #C7A469; }
+.talk-fold.cut > .talk-knife { animation: talk-cut .36s cubic-bezier(.5, .05, .4, 1) both; } .talk-fold.cut > .pg { animation: talk-open .3s .1s var(--ease) both; }
+@keyframes talk-cut { to { transform: translate3d(250px, 0, 0) rotate(-1deg); transform: translate3d(calc(100cqw - 70px), 0, 0) rotate(-1deg); } } @keyframes talk-open { to { transform: translate3d(0, -3px, 0) rotate(-.5deg); } }
+.talk-shut > li { display: flex; align-items: baseline; gap: 10px; min-height: 44px; font-size: 14px; color: var(--ink2); } .talk-shut { margin-top: 14px; } .talk-shut b { font: 700 16px/1.6 var(--serif); color: var(--ink); } .talk-shut i { flex: 1; min-width: 12px; border-bottom: 1.5px dotted var(--ink3); opacity: .6; transform: translateY(-4px); } .talk-shut em { font-style: normal; color: var(--ink); } .talk-shut span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── 一話一頁 ── */
+.talk-leaf > header { margin: 8px var(--pad) 0; } .talk-leaf > header h1 { font: 700 36px/1.3 var(--serif); letter-spacing: .04em; } .talk-leaf > header p { margin-top: 6px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+.talk-lead { margin: 16px var(--pad) 20px; font-size: 15px; line-height: 1.75; color: var(--ink2); }
+.talk-leaf > .sort { display: flex; gap: 22px; margin: 8px var(--pad) -6px; } .talk-leaf > .sort > button { position: relative; min-width: 44px; min-height: 44px; font-size: 14px; color: var(--ink2); } .talk-leaf > .sort > button[aria-selected="true"] { font-weight: 600; color: var(--ink); } .talk-leaf > .sort > button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 2px; border-radius: 2px; background: var(--talk-pen); transform: rotate(-.6deg); }
+.talk-posts { margin: 18px var(--pad) 0; } .talk-posts.none { padding: 28px 0 28px 64px; border-left: 0; background: linear-gradient(var(--line2), var(--line2)) 48px 0 / 1px 100% no-repeat; } .talk-posts.none p { font-size: 14px; line-height: 1.7; color: var(--ink2); } .talk-posts.none p:first-child { font: 700 17px/1.6 var(--serif); color: var(--ink); }
+.talk-post { display: grid; grid-template-columns: 48px minmax(0, 1fr); }
+.talk-post > .mg { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-top: 14px; } .talk-post > .mg > time { font: 500 12px/1.4 var(--sans); color: var(--ink2); }
+.talk-post > .bd { position: relative; min-width: 0; padding: 12px 0 14px 16px; border-left: 1px solid var(--line2); }
+.talk-posts.story .talk-post > .mg { position: relative; } .talk-posts.story .talk-post > .mg > time::after { content: ""; position: absolute; right: 0; top: 62px; width: 7px; height: 1px; background: var(--ink3); }
+.talk-loose { margin: 0; padding: 14px 0 6px 64px; font-size: 12.5px; color: var(--ink2); background: linear-gradient(var(--line2), var(--line2)) 48px 0 / 1px 100% no-repeat; }
+.by { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.talk-leaf .by > b { min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .talk-leaf .by > span { flex: none; font-size: 12px; color: var(--ink2); } .talk-leaf .by > em { flex: none; font: 700 12.5px/1.4 var(--serif); font-style: normal; color: var(--talk-red); } .talk-leaf .by > .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); }
+.talk-leaf .by > .so-ib { margin: -9px -12px -9px auto; --i: 18px; color: var(--ink3); }
+.talk-leaf .tx { font-size: 16px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk-leaf blockquote { margin: 4px 0 6px; padding-left: 1em; text-indent: -1em; font: 700 18px/1.7 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .talk-leaf blockquote::before { content: "「"; } .talk-leaf blockquote::after { content: "」"; }
+.talk-q { display: block; width: 100%; min-height: 44px; margin: 4px 0 8px; padding: 8px 14px 9px; border-radius: 10px; background: var(--surface2); text-align: left; } .talk-q > span { display: block; font: 400 14px/1.65 var(--serif); color: var(--ink2); overflow-wrap: anywhere; } .talk-q > small { display: block; font-size: 12px; line-height: 1.6; color: var(--ink2); }
+/* 圖版：蓋著薄紙的先不讀圖，掀開才拿 */
+.talk-plate { position: relative; display: grid; gap: 6px; margin: 8px 0 6px; overflow: hidden; border-radius: 3px; } .talk-plate.n2, .talk-plate.n3 { grid-template-columns: 1fr 1fr; } .talk-plate.n1 { max-width: 270px; } .talk-plate > .so-pic { border-radius: 2px; }
+.talk-plate > .tissue { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 4px; color: var(--talk-ink); background: repeating-linear-gradient(94deg, transparent 0 7px, rgba(120, 104, 70, .05) 7px 8px), linear-gradient(160deg, var(--talk-slip), var(--talk-slip2)); transform-origin: 50% 0; /* lint-ok 內容美術 */ }
+.talk-plate > .tissue > span { font-size: 12.5px; color: var(--talk-ink2); } .talk-plate > .tissue > b { font: 700 16px/1.5 var(--serif); }
+.talk-plate > .tissue.off { pointer-events: none; animation: talk-lift .4s var(--ease) both; } @keyframes talk-lift { to { opacity: 0; transform: perspective(500px) rotateX(58deg) translate3d(0, -18px, 0); } }
+/* 記號 */
+.talk-leaf .mk { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 4px 0 0 -8px; min-height: 44px; }
+.talk-mk { position: relative; display: inline-flex; align-items: center; gap: 5px; min-width: 44px; min-height: 44px; padding: 0 12px; font: 400 14.5px/1 var(--serif); color: var(--ink2); } .talk-mk > i { font: 500 12px/1 var(--sans); font-style: normal; } .talk-mk.on { color: var(--talk-pen); font-weight: 700; }
+.talk-ring { position: absolute; left: 1px; right: 1px; top: 6px; width: calc(100% - 2px); height: 32px; overflow: visible; pointer-events: none; } .talk-ring > path { fill: none; stroke: var(--ink3); stroke-width: 1.3; stroke-linecap: round; } .talk-mk.on > .talk-ring > path { stroke: var(--talk-pen); stroke-width: 1.7; }
+.talk-ring.fresh > path { stroke-dasharray: 1; animation: talk-ring .34s var(--ease) both; } @keyframes talk-ring { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.talk-leaf .mk > .add { width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); --i: 17px; } .talk-leaf .mk > .re { min-height: 44px; min-width: 44px; padding: 0 8px; font-size: 13.5px; font-weight: 500; color: var(--ink2); }
+/* 回覆 */
+.talk-leaf .res { margin-top: 2px; } .talk-leaf .re1 { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0 2px; } .talk-leaf .re1 > .so-av { margin-top: 1px; } .talk-leaf .re1 > .x { flex: 1; min-width: 0; } .talk-leaf .re1 .tx { font-size: 15px; line-height: 1.7; } .talk-leaf .re1 > .so-ib { margin: -9px -12px 0 -8px; --i: 18px; color: var(--ink3); } .talk-leaf .re1 .mk { min-height: 0; margin-left: -10px; }
+.talk-leaf .res > .old { min-height: 44px; font-size: 13px; font-weight: 500; color: var(--sel); } .talk-leaf .res > .shut { display: flex; align-items: center; gap: 6px; min-height: 36px; font-size: 13px; color: var(--ink2); --i: 14px; } .talk-leaf .v { font-size: 14px; font-weight: 600; color: var(--talk-red); } .talk-leaf .v.no { color: var(--ink2); }
+/* 猜測：夾上去的紙條；對過答案就蓋章 */
+.talk-post.th > .bd { margin: 10px 0 12px 12px; padding: 12px 14px 8px 34px; border-left: 0; color: var(--talk-ink); background: var(--talk-slip); border-radius: 1px 3px 3px 1px; box-shadow: 0 1px 1px var(--talk-sh), 0 8px 18px -10px var(--talk-sh); }
+.talk-post.th { background: linear-gradient(var(--line2), var(--line2)) 48px 0 / 1px 100% no-repeat; } .talk-post.th > .mg { padding-top: 24px; } .talk-post.th > .bd > .tx { font: 400 16.5px/1.75 var(--serif); } .talk-post.th .by > span, .talk-post.th .mk .re, .talk-post.th .tissue > span { color: var(--talk-ink2); } .talk-post.th > .bd > .talk-stamp { position: absolute; right: 14px; top: 40px; }
+.talk-stamp { display: inline-block; padding: 3px 8px 2px 10px; border: 2.4px solid var(--talk-red); border-radius: 5px 7px 4px 8px; color: var(--talk-red); transform: rotate(-7deg); -webkit-mask: radial-gradient(circle at 18% 24%, transparent 1.4px, #000 1.8px) 0 0 / 100% 100%, linear-gradient(#000, #000); mask: radial-gradient(circle at 18% 24%, transparent 1.4px, #000 1.8px); /* lint-ok 遮罩 */ } .talk-stamp > b { font: 700 15px/1.4 var(--serif); letter-spacing: .14em; } .talk-stamp.half { opacity: .9; border-style: double; border-width: 4px; } .talk-stamp.no { color: var(--talk-lead); border-color: var(--talk-lead); }
+.talk-stamp.fresh { animation: talk-stamp .3s cubic-bezier(.3, 0, .2, 1) both; } @keyframes talk-stamp { from { opacity: 0; transform: rotate(-7deg) scale(1.8); } 70% { opacity: 1; transform: rotate(-7deg) scale(.95); } }
+.talk-wait { padding: 6px 0 10px; font-size: 13px; color: var(--ink2); } .talk-wait > i { display: block; height: 11px; margin: 7px 0; border-radius: 6px; background: var(--surface2); } .talk-wait > i:last-child { width: 58%; }
+.talk-turn { display: flex; justify-content: space-between; margin: 8px calc(var(--pad) - 8px) 0; } .talk-turn .so-btn { min-height: 44px; font-weight: 500; font-size: 14px; }
+.talk-next { margin-top: 12px; } .talk-next > .so-btn { width: calc(100% - var(--pad) * 2); margin: 18px var(--pad) 0; }
+.talk-post.aim, .re1.aim { animation: talk-aim 1.8s var(--ease) both; border-radius: 6px; } @keyframes talk-aim { 0%, 55% { background-color: var(--acc-soft); } }
+
+/* ── 寫一則 ── */
+.talk-pen { flex: 1; min-width: 0; } .talk-pen .in { display: flex; align-items: flex-end; gap: 4px; padding: 3px; border-radius: 26px; background: var(--solid); box-shadow: var(--edge), var(--float); } .talk-pen .in:focus-within { box-shadow: 0 0 0 2px var(--acc), var(--float); }
+.talk-pen .in > .so-area, .talk-pen .in > .so-area:focus-visible { flex: 1; min-width: 0; min-height: 44px; padding: 10px 2px; border-radius: 0; background: none; box-shadow: none; outline: none; line-height: 1.5; }
+.talk-pen .go { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; position: relative; color: var(--btn-ink); background: var(--btn); box-shadow: var(--wk-btn-shadow, none); --i: 20px; }
+.talk-pen .sls { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 2px 10px; } .talk-pen .sl { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; border-radius: 3px; color: var(--talk-ink); background: var(--talk-slip); box-shadow: 0 1px 2px var(--talk-sh); } .talk-pen .sl > .a { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 0 0 10px; font-size: 13.5px; --i: 15px; opacity: 1; } .talk-pen .sl > .a > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .talk-pen .sl > .x { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--talk-ink2); --i: 15px; }
+.talk-pen .shots { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; overflow-x: auto; scrollbar-width: none; } .talk-pen .shots > button:not(.veil) { position: relative; flex: none; width: 56px; height: 56px; border-radius: 4px; overflow: hidden; background: var(--surface2); } .talk-pen .shots img { width: 100%; height: 100%; object-fit: cover; } .talk-pen .shots > button > i { position: absolute; right: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(20, 24, 30, .62); --i: 13px; /* lint-ok 照片上 */ } .talk-pen .veil { flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; font-size: 13.5px; font-weight: 500; color: var(--sel); --i: 16px; }
+.talk-pen .far { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 6px 6px; font-size: 13.5px; font-weight: 600; color: var(--sel); --i: 16px; } .talk-pen .who { margin: 8px 8px -8px; font-size: 12.5px; line-height: 1.55; color: var(--ink2); }
+.talk-seal { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 16px; min-height: 52px; } .talk-seal > b { font: 700 22px/1.4 var(--serif); } .talk-seal > span { flex: 1; font-size: 15px; } .talk-seal > span + b { font-size: 17px; } .talk-guess { margin-bottom: 18px; font: 400 17px/1.75 var(--serif); overflow-wrap: anywhere; } .talk-seal + .so-fld { margin-top: 16px; }
+/* ── 猜測簿 ── */
+.talk-slips2 { display: grid; gap: 18px; padding-top: 8px; } html.wos-wide .talk-slips2 { grid-template-columns: 1fr 1fr; } .talk-slip.big { width: auto; } .talk-slip.big > p { font-size: 16px; -webkit-line-clamp: 6; } .talk-slip.big > .talk-stamp { right: 14px; bottom: 12px; }
+.talk-score { margin: 4px var(--pad) 28px; display: grid; gap: 12px; } .talk-score > div { display: flex; align-items: center; gap: 12px; font-size: 15px; } .talk-tally { display: inline-flex; gap: 6px; margin-left: auto; } .talk-tally svg { width: 24px; height: 24px; fill: none; stroke: var(--talk-red); stroke-width: 3; stroke-linecap: round; }
+
+/* ── 平板：左邊目次，右邊那一話 ── */
+.talk-wide > .so-body { overflow: hidden; padding-top: 0; padding-bottom: 0; } .talk-wide > .so-body > .so-in { height: 100%; }
+html.wos-wide .talk-wide > .so-body { padding-left: 0; padding-right: 0; }
+.talk-two { display: grid; grid-template-columns: minmax(0, 330px) minmax(0, 1fr); height: 100%; } .talk-two > .l { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 60px; scrollbar-width: none; border-right: 1px solid var(--line2); } .talk-two > .l > .so-btns { margin: 20px var(--pad) 0; } .talk-two > .r { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; } .talk-two > .r > .scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 32px; scrollbar-width: none; } .talk-two > .r > .pen { flex: none; padding: 10px var(--pad) calc(env(safe-area-inset-bottom, 0px) + 28px); } .talk-two > .r > .pen:empty { display: none; }
+.talk-wide .talk-ch.sel { background: var(--acc-soft); border-radius: 10px; box-shadow: 0 0 0 8px var(--acc-soft); margin: 8px 0; }
+
+@media (prefers-reduced-motion: reduce) { .talk-ring.fresh > path, .talk-stamp.fresh, .talk-post.aim, .re1.aim { animation: none; } .talk-plate > .tissue.off { animation-duration: .01s; } }
+html.wk-lite :is(.talk-ring.fresh > path, .talk-stamp.fresh, .talk-post.aim, .re1.aim) { animation: none; } html.wk-lite .talk-plate > .tissue.off { animation-duration: .01s; }

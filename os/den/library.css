@@ -1,0 +1,219 @@
+/* 我的坑單：一座自己的小圖書館。類別都以 dl- 開頭；顏色走 kit.css 的變數，只有封面裡的畫是內容美術（顏色在 lib/cover.mjs）。 */
+
+/* 平板：內容放寬到 860 */
+html.wos-wide .so-view.dl-wide > :is(.so-bar, .so-body, .so-foot) { padding-left: max(8px, calc((100% - 860px) / 2)); padding-right: max(8px, calc((100% - 860px) / 2)); }
+html.wos-wide .so-view.dl-wide > .so-foot { padding-left: max(28px, calc((100% - 560px) / 2)); padding-right: max(28px, calc((100% - 560px) / 2)); }
+
+/* ── 封面：紙的邊、薄薄的影子，書脊那側有一道壓線 ── */
+.dl-cv { position: relative; display: block; flex: none; width: 100%; aspect-ratio: var(--r, .7); border-radius: 2px 4px 4px 2px; overflow: hidden; background: var(--surface2); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .14), 0 1px 1px rgba(0, 0, 0, .1), 0 9px 16px -9px rgba(0, 0, 0, .44); }
+.dl-cv > svg { display: block; width: 100%; height: 100%; }
+.dl-cv text, .dl-lc text { font-family: var(--serif); font-style: normal; letter-spacing: 0; }
+.dl-cv text.s, .dl-lc text.s { font-family: var(--sans); }
+.dl-cv > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s var(--ease); }
+.dl-cv > img.ok { opacity: 1; }
+.dl-cv::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0, 0, 0, .16), rgba(255, 255, 255, .12) 2.5%, rgba(0, 0, 0, .06) 4%, transparent 7%); }
+/* 清單的封面 */
+.dl-lc { position: relative; display: block; flex: none; width: 100%; aspect-ratio: .8; border-radius: 4px; overflow: hidden; background: var(--surface2); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .14), 0 1px 1px rgba(0, 0, 0, .1), 0 10px 18px -10px rgba(0, 0, 0, .42); }
+.dl-lc > svg { display: block; width: 100%; height: 100%; }
+.dl-lc-wall { position: absolute; inset: 4% 5% 26%; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 3.5%; }
+.dl-lc-wall.mini { inset: 7%; grid-template-columns: 1fr 1fr; }
+.dl-lc-wall > span { position: relative; min-height: 0; overflow: hidden; border-radius: 1px; }
+.dl-lc-wall .dl-cv { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; box-shadow: none; border-radius: 0; }
+.dl-lc-wall .dl-cv > svg { position: absolute; left: 0; top: 50%; height: auto; transform: translateY(-50%); }
+
+/* ── 計數鍵：整顆是進度，右邊那個圓按下去多一格 ── */
+.dl-key { position: relative; display: flex; align-items: center; width: 100%; height: 50px; padding: 0 7px 0 14px; border-radius: 15px; overflow: hidden; isolation: isolate; text-align: left; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--puff); -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.dl-key-f { position: absolute; z-index: -1; inset: 0; background: var(--acc-soft); background: color-mix(in srgb, var(--acc-fill) 30%, transparent); transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform .42s var(--wk-spring, var(--ease)); }
+.dl-key-x { flex: 1; min-width: 0; display: flex; align-items: baseline; overflow: hidden; white-space: nowrap; }
+.dl-key-n { font: 600 25px/1.1 var(--latin); font-variant-numeric: lining-nums; }
+.dl-key-n.long { font-size: 19px; }
+.dl-key-n.roll { animation: dl-roll .3s var(--wk-spring, var(--ease)) both; }
+@keyframes dl-roll { from { opacity: 0; transform: translate3d(0, 62%, 0); } }
+.dl-key-u { min-width: 0; margin-left: 2px; font-size: 12.5px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; }
+.dl-key-t { font: 600 15px/1.3 var(--sans); }
+.dl-key-p { position: relative; flex: none; width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; color: var(--btn-ink); background: var(--btn); --i: 19px; }
+.dl-key-p > .so-i { stroke-width: 2; }
+.dl-key-p > i { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--acc-fill); animation: dl-ring .4s var(--ease) both; }
+@keyframes dl-ring { to { opacity: 0; transform: scale(1.5); } }
+.dl-key.l { height: 64px; padding: 0 10px 0 20px; border-radius: 20px; }
+.dl-key.l .dl-key-n { font-size: 36px; }
+.dl-key.l .dl-key-n.long { font-size: 28px; }
+.dl-key.l .dl-key-u { margin-left: 4px; font-size: 14.5px; }
+.dl-key.l .dl-key-t { font-size: 17px; }
+.dl-key.l .dl-key-p { width: 44px; height: 44px; border-radius: 14px; --i: 22px; }
+
+/* ── 星星 ── */
+.dl-rate { display: flex; align-items: center; gap: 14px; }
+.dl-stars { position: relative; flex: none; width: 208px; height: 48px; margin-left: -4px; padding: 5px 0; cursor: pointer; touch-action: pan-y; }
+.dl-stars svg { display: block; width: 100%; height: 100%; }
+.dl-stars path { fill: none; stroke: var(--line2); stroke-width: 2; stroke-linejoin: round; }
+.dl-stars .on { position: absolute; inset: 5px 0; clip-path: inset(0 calc(100% - var(--v) * 100% - (var(--v) - .5) * 1.8%) 0 0); }
+.dl-stars .on path { fill: var(--warn); stroke: var(--warn); }
+.dl-rate-n { min-width: 40px; font: 600 27px/1 var(--latin); font-variant-numeric: lining-nums; }
+.dl-rate-n.none { color: var(--ink3); }
+.dl-score { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums lining-nums; --i: 11px; }
+.dl-score > .so-i { color: var(--warn); }
+
+/* ── 小標、一排字 ── */
+.dl-h { display: flex; align-items: center; min-height: 44px; margin: 0 var(--pad); }
+.dl-h h2 { flex: 1; min-width: 0; font: 700 18px/1.4 var(--serif); letter-spacing: .03em; }
+.dl-h sup, .dl-words sup { margin-left: 5px; font: 500 12px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink3); vertical-align: .5em; letter-spacing: 0; }
+.dl-h button { display: inline-flex; align-items: center; gap: 3px; min-height: 44px; min-width: 44px; justify-content: flex-end; font-size: 13.5px; font-weight: 500; color: var(--ink2); }
+.dl-words { display: flex; gap: 20px; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.dl-words::-webkit-scrollbar { display: none; }
+.dl-words button { position: relative; flex: none; min-height: 44px; min-width: 44px; text-align: left; font: 500 15px/1.4 var(--sans); color: var(--ink2); white-space: nowrap; }
+.dl-words button[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+.dl-words button[aria-checked="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 2px; border-radius: 1px; background: var(--ink); }
+.dl-words button[aria-checked="true"] sup { color: var(--ink2); }
+.dl-lab { margin: 20px 0 10px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.dl-lab:first-child { margin-top: 0; }
+
+/* ── 正在看的 ── */
+.dl-desk { display: flex; align-items: flex-end; gap: 18px; padding: 10px var(--pad) 26px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-left: var(--pad); scrollbar-width: none; }
+.dl-desk::-webkit-scrollbar { display: none; }
+.dl-desk > article { flex: 0 0 142px; scroll-snap-align: start; }
+.dl-desk-cv { display: block; width: 100%; }
+.dl-desk-t { display: block; width: 100%; min-height: 44px; padding: 11px 2px 8px; }
+.dl-desk-t > b { display: block; font: 600 15px/1.5 var(--serif); letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-desk.one { padding-bottom: 30px; }
+.dl-desk.one > article { flex: 1; display: flex; align-items: flex-end; gap: 22px; }
+.dl-desk.one .dl-desk-cv { flex: none; width: 146px; }
+.dl-desk.one > article > div { flex: 1; min-width: 0; }
+.dl-desk.one .dl-desk-t { padding: 0 0 18px; }
+.dl-desk.one .dl-desk-t > b { display: -webkit-box; -webkit-line-clamp: 4; white-space: normal; font: 700 23px/1.4 var(--serif); }
+.dl-desk.one .dl-desk-t > small { display: block; margin-top: 8px; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+
+/* ── 清單的一排 ── */
+.dl-lists { padding-bottom: 14px; }
+.dl-lists-x { display: flex; gap: 14px; padding: 4px var(--pad) 18px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-left: var(--pad); scrollbar-width: none; }
+.dl-lists-x::-webkit-scrollbar { display: none; }
+.dl-lists-x > button { flex: 0 0 116px; scroll-snap-align: start; }
+.dl-lists-0 { display: block; width: calc(100% - var(--pad) * 2); margin: 0 var(--pad); padding: 18px 20px; border-radius: var(--r-sm); border: 1.5px dashed var(--line2); }
+.dl-lists-0 span { display: block; font: 600 16px/1.5 var(--serif); }
+.dl-lists-0 small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink2); }
+
+/* ── 三種看法 ── */
+.dl-tools { margin: 8px var(--pad) 0; }
+.dl-faces { display: flex; align-items: baseline; gap: 18px; }
+.dl-faces > [role="tab"] { min-height: 48px; font: 700 18px/1.4 var(--serif); letter-spacing: .03em; color: var(--ink3); transition: color .2s var(--ease); }
+.dl-faces > [role="tab"][aria-selected="true"] { font-size: 25px; color: var(--ink); }
+.dl-filter { position: relative; align-self: center; width: 44px; height: 44px; margin: 0 -10px 0 auto; display: grid; place-items: center; color: var(--ink2); }
+.dl-filter.on { color: var(--sel); }
+.dl-filter > i { position: absolute; right: 4px; top: 6px; min-width: 16px; height: 16px; border-radius: 8px; font: 600 11px/16px var(--sans); text-align: center; color: var(--solid); background: var(--ink2); }
+.dl-hits { display: flex; align-items: center; margin-top: 2px; font-size: 13px; color: var(--ink2); }
+.dl-hits > button { min-height: 44px; margin-left: 12px; font-weight: 600; color: var(--sel); }
+.dl-none { padding: 56px 40px; text-align: center; font: 500 15px/1.7 var(--serif); color: var(--ink2); }
+
+/* ── 書架：封面站在層板上，名字貼在層板的邊 ── */
+.dl-win { overflow-anchor: none; }
+.dl-board { margin: 0 var(--pad); padding-top: 20px; }
+.dl-board-b, .dl-board-c { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 18px; padding: 0 8px; }
+.dl-board-b { position: relative; align-items: end; }
+.dl-board-b::before { content: ""; position: absolute; left: -4px; right: -4px; top: 100%; height: 8px; border-radius: 1px 1px 3px 3px; background: linear-gradient(var(--line2), var(--line)); }
+.dl-board-b::after { content: ""; position: absolute; left: 4px; right: 4px; top: calc(100% + 8px); height: 9px; background: linear-gradient(rgba(0, 0, 0, .07), transparent); }
+.dl-bk { position: relative; display: block; width: 100%; z-index: 1; }
+.dl-bk .dl-cv { box-shadow: 0 0 0 .5px rgba(0, 0, 0, .14), 5px 1px 9px -4px rgba(0, 0, 0, .34); }
+.dl-bk-p { position: absolute; left: 7px; right: 7px; bottom: 7px; height: 4px; border-radius: 2px; background: rgba(0, 0, 0, .34); overflow: hidden; }
+.dl-bk-p::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #fff; transform-origin: 0 0; transform: scaleX(var(--p)); }
+.dl-bk-l { position: absolute; right: 5px; top: 5px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(0, 0, 0, .46); }
+.dl-bk > .so-check { position: absolute; right: 6px; top: 6px; background: var(--solid); box-shadow: inset 0 0 0 1.6px var(--ink3), 0 1px 4px rgba(0, 0, 0, .3); }
+.dl-bk > .so-check.on { background: var(--btn); box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.dl-bk[aria-checked="false"] .dl-cv { opacity: .72; }
+.dl-board-c { padding-top: 15px; }
+.dl-board-c > span { min-width: 0; min-height: 40px; cursor: pointer; }
+.dl-board-c b { display: block; font: 500 13px/1.45 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-board-c small { display: block; font-size: 11.5px; line-height: 1.5; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-win > .dl-h { margin-top: 26px; }
+.dl-win > .dl-h + .dl-board { padding-top: 6px; }
+
+/* ── 目錄：書末索引的排法 ── */
+.dl-line { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 var(--pad) 0 0; color: var(--ink); }
+.dl-line-l { flex: none; width: 58px; padding-left: 4px; font: 500 21px/1 var(--serif); font-style: normal; text-align: center; color: var(--sel); --i: 13px; }
+.dl-line-l .so-check { display: inline-grid; vertical-align: middle; }
+.dl-line-t { min-width: 0; display: flex; align-items: center; gap: 6px; color: inherit; --i: 12px; }
+.dl-line-t > b { min-width: 0; font: 500 16.5px/1.5 var(--serif); letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl-line-t > .so-i { color: var(--ink3); }
+.dl-dots { flex: 1; min-width: 22px; height: 3px; margin: 6px 8px 0; background: radial-gradient(circle, var(--ink3) 0 .75px, transparent 1.05px) 0 50% / 6px 3px repeat-x; opacity: .75; }
+.dl-line-v { flex: none; font: 500 17px/1 var(--latin); font-variant-numeric: lining-nums tabular-nums; --i: 12px; }
+.dl-line-v > span:not(.dl-score) { font-family: var(--sans); font-size: 13px; font-weight: 400; color: var(--ink2); }
+.dl-line.doing .dl-line-v > span { font: 600 17px/1 var(--latin); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); }
+.dl-line-v i { font-style: normal; font-weight: 500; color: var(--ink3); }
+.dl-line.doing .dl-line-t > b { font-weight: 700; }
+.dl-line.want .dl-line-t > b { color: var(--ink2); font-weight: 400; }
+.dl-line.hold .dl-line-t > b { color: var(--ink2); }
+.dl-line.drop .dl-line-t > b { color: var(--ink2); text-decoration: line-through; text-decoration-thickness: 1px; text-decoration-color: var(--ink3); }
+.dl-first { padding-top: 14px; }
+.dl-first::before { content: ""; display: block; height: 1px; margin: 0 var(--pad) 10px 58px; background: var(--line); }
+.dl-win > .dl-first:first-child::before { display: none; }
+.dl-sub { display: flex; align-items: center; gap: 4px; margin: 0 var(--pad) 0 58px; padding: 22px 0 4px; font: 600 20px/1.3 var(--latin); color: var(--sel); --i: 14px; }
+.dl-rail { position: sticky; z-index: 3; top: 8px; height: 0; }
+.dl-rail > div { position: absolute; right: 0; top: 0; width: 26px; padding: 6px 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: min(560px, 62vh); border-radius: 13px 0 0 13px; font: 500 11px/1 var(--sans); color: var(--ink2); touch-action: none; cursor: pointer; }
+.dl-rail > div::before { content: ""; position: absolute; inset: 0 0 0 -18px; }
+
+/* ── 年份：一欄一個月 ── */
+.dl-year { display: block; width: calc(100% - var(--pad) * 2); margin: 0 var(--pad); padding: 18px 0 20px; }
+.dl-year-h { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 14px; }
+.dl-year-h > b { font: 500 62px/.84 var(--latin); font-variant-numeric: lining-nums; letter-spacing: -.02em; }
+.dl-year-h > span { font-size: 13.5px; color: var(--ink2); }
+.dl-year.lost .dl-year-h > b { font: 700 20px/1.3 var(--serif); letter-spacing: .02em; }
+.dl-hist { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 4px; align-items: end; text-align: center; }
+.dl-hist > span { display: block; min-width: 0; }
+.dl-hist > span > span { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; min-height: 24px; }
+.dl-hist .dl-cv, .dl-lost .dl-cv { border-radius: 1.5px; box-shadow: 0 0 0 .5px rgba(0, 0, 0, .16); }
+.dl-hist .dl-cv::after, .dl-lost .dl-cv::after { display: none; }
+.dl-hist em { font: 500 13px/1.2 var(--latin); font-style: normal; color: var(--ink2); }
+.dl-hist small { display: block; margin-top: 5px; padding-top: 6px; border-top: 1px solid var(--line2); font: 500 13px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ink2); }
+.dl-hist .no small { color: var(--ink3); }
+.dl-lost { display: flex; align-items: center; gap: 12px; min-height: 40px; margin-top: 12px; }
+.dl-lost > span { display: flex; align-items: flex-end; gap: 4px; min-width: 0; overflow: hidden; padding: 2px 0; }
+.dl-lost > small { flex: none; font-size: 12.5px; color: var(--ink2); }
+.dl-month + .dl-month { margin-top: 30px; }
+.dl-month h3 { margin-bottom: 14px; font: 700 18px/1.4 var(--serif); }
+.dl-month sup { margin-left: 5px; font: 500 12px/1 var(--sans); color: var(--ink3); vertical-align: .5em; }
+.dl-month > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 18px; align-items: end; }
+.dl-month b { margin-top: 8px; font: 500 13px/1.45 var(--sans); }
+.dl-month .dl-score { font-size: 12px; color: var(--ink2); }
+
+/* ── 底下那條：找，也是記 ── */
+.dl-omni { position: relative; display: flex; align-items: center; height: 52px; padding-left: 16px; border-radius: 18px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.dl-omni > .so-i { color: var(--ink3); }
+.dl-omni > input { flex: 1; min-width: 0; height: 100%; padding: 0 6px 0 10px; border: 0; background: none; font-size: 16px; outline: none; -webkit-appearance: none; appearance: none; }
+.dl-omni > input::placeholder { color: var(--ink3); }
+.dl-omni:has(input:focus-visible) { outline: 2px solid var(--acc); outline-offset: 1px; }
+.dl-omni > .so-ib { width: 50px; height: 50px; }
+.dl-found { padding: 2px var(--pad) 0; }
+.dl-quick { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 66px; padding: 9px 16px 9px 12px; border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.dl-quick > span:nth-child(2) { flex: 1; min-width: 0; }
+.dl-quick b { display: block; font: 600 16px/1.45 var(--serif); }
+.dl-quick small { display: block; font-size: 13px; line-height: 1.5; color: var(--ink2); }
+.dl-quick > .so-i { color: var(--sel); }
+.dl-acts { display: flex; margin: -4px -8px; }
+.dl-acts > button { flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 500; }
+
+/* ── 空的、還沒載到 ── */
+.dl-blank { padding: 20px var(--pad) 0; text-align: center; }
+.dl-blank-cv { display: flex; justify-content: center; align-items: flex-end; height: 190px; margin-bottom: 30px; }
+.dl-blank-cv > span { width: 112px; }
+.dl-blank-cv > span:nth-child(1) { transform: rotate(-5deg) translate(16px, 4px); }
+.dl-blank-cv > span:nth-child(2) { position: relative; z-index: 1; width: 126px; }
+.dl-blank-cv > span:nth-child(3) { transform: rotate(5deg) translate(-16px, 4px); }
+.dl-blank h2 { font: 700 23px/1.45 var(--serif); letter-spacing: .02em; }
+.dl-blank > p { margin: 8px 0 24px; font-size: 14.5px; color: var(--ink2); }
+.dl-blank > .so-btn { min-width: 200px; }
+.dl-blank > .so-list { margin-top: 34px; }
+.dl-ghost { padding: 10px var(--pad); animation: so-late .3s .35s both; }
+.dl-ghost i { display: block; border-radius: 3px; background: var(--surface2); }
+.dl-ghost > div:first-child:not(.g) { display: flex; gap: 18px; margin-bottom: 60px; } .dl-ghost > div:first-child:not(.g) > i { flex: 0 0 142px; height: 202px; }
+.dl-ghost > .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 48px 18px; padding: 0 8px; } .dl-ghost > .g > i { aspect-ratio: .7; }
+.dl-old { display: flex; align-items: center; gap: 8px; margin: 2px var(--pad) 12px; padding: 8px 4px 8px 18px; border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--edge); }
+.dl-old > span { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.5; }
+
+/* ── 挑作品、放進清單 ── */
+.dl-pickrow { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 6px 0; }
+.dl-pickrow > span:nth-child(2) { flex: 1; min-width: 0; }
+.dl-pickrow b, .dl-pickrow small { display: block; }
+.dl-pickrow b { font: 600 16px/1.45 var(--serif); }
+.dl-pickrow small { font-size: 12.5px; color: var(--ink2); }
+
+@media (prefers-reduced-motion: reduce) { .dl-key-n.roll, .dl-key-p > i { animation-duration: .01s; } .dl-key-f { transition: none; } }
+html.wk-lite :is(.dl-key-n.roll, .dl-key-p > i) { animation-duration: .01s; }

@@ -1,0 +1,33 @@
+/* 共同記憶、交換日記、時間膠囊共用：照片格、名字章、分頁字、只能看的那一句（類別以 kp- 開頭） */
+.kp-shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
+.kp-shot { position: relative; display: block; aspect-ratio: 1; border-radius: 4px; background: var(--surface2); }
+.kp-shot > .so-pic { position: absolute; inset: 0; border-radius: inherit; }
+.kp-shot.add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: none; box-shadow: inset 0 0 0 1.5px var(--line2); color: var(--ink2); font-size: 12px; --i: 22px; }
+
+/* 名字章：印泥的紅。夜裡稍微亮一點，才不會沉進去 */
+.kp-chop { --ink-red: #B2443A; flex: none; display: inline-block; width: var(--s); height: var(--s); transform: rotate(var(--turn, 0deg)); }
+html.wk-night .kp-chop { --ink-red: #D8776C; }
+.kp-chop > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.kp-chop .box { fill: none; stroke: var(--ink-red); stroke-width: 2.6; stroke-linejoin: round; }
+.kp-chop text { font: 700 24px/1 var(--serif); fill: var(--ink-red); }
+.kp-chop.solid .box { fill: var(--ink-red); stroke-width: 1; }
+.kp-chop.solid text, .kp-chop .nick { fill: var(--solid); }
+.kp-chop.off .box { fill: none; stroke: var(--ink3); stroke-width: 1.5; stroke-dasharray: 3 3.6; }
+.kp-chop.fresh { animation: kp-stamp .26s cubic-bezier(.3, 0, .2, 1) both; }
+@keyframes kp-stamp { from { opacity: 0; transform: rotate(var(--turn, 0deg)) scale(1.9); } 70% { opacity: 1; transform: rotate(var(--turn, 0deg)) scale(.94); } }
+
+/* 日期：一行字，原生的選擇器蓋在上面 */
+.kp-date { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; font-size: 16px; line-height: 1.5; } .kp-date > span { flex: 1; min-width: 0; } .kp-date.none > span { color: var(--ink3); } .kp-date > .so-i { --i: 18px; color: var(--ink3); }
+.kp-date > input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.kp-date:focus-within > span { text-decoration: underline; text-decoration-color: var(--acc); text-underline-offset: 6px; }
+
+/* 分頁：只是字，選中的底下一條線 */
+.kp-tabs { display: flex; gap: 22px; padding: 0 var(--pad); }
+.kp-tabs > button { position: relative; min-height: 44px; min-width: 44px; font: 600 16px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink2); }
+.kp-tabs > button[aria-selected="true"] { color: var(--ink); }
+.kp-tabs > button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: .06em; bottom: 7px; height: 1.5px; background: currentColor; }
+.kp-fit { margin: 4px auto 0; } .kp-fit > * { transform-origin: 0 0; }
+.kp-more { display: grid; place-items: center; min-height: 60px; }
+.kp-only { margin: 0 var(--pad) 14px; font-size: 13px; line-height: 1.6; color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { .kp-chop.fresh { animation: none; } }
+html.wk-lite .kp-chop.fresh { animation: none; }

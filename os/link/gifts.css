@@ -1,0 +1,126 @@
+/* 虛擬禮物：聊天裡的包裹與打開的紙、禮物櫃、挑禮物、包禮物（gf- 開頭）。
+   用在 os/link/gifts.mjs、os/profile/gifts.mjs、os/profile/block-gifts.mjs、os/profile/gift-art/。
+   紙、字條、木頭是內容美術，顏色寫在最上面這幾行：淡色調一組、夜色一組；其他一律跟主題走。
+   os/gifts.css（Gifts.html，AI 角色的禮物）也用 gf- 開頭，但兩份不會出現在同一頁。 */
+:where(.so, #lkroot) {
+  --gf-paper: #FCF8EF; --gf-fold: rgba(110, 84, 48, .16); --gf-lit: rgba(255, 255, 255, .85); --gf-pen: #463C33; --gf-pen2: #75685A; --gf-letter: #FFFEFB; --gf-rule: rgba(110, 84, 48, .14); --gf-tag: #FBF6EA; --gf-ring: #B59A6A; --gf-hole: #7C6646;
+  --gf-lift: 0 1px 2px rgba(40, 30, 16, .14), 0 12px 24px -14px rgba(40, 30, 16, .42); --gf-turn: linear-gradient(90deg, rgba(255, 255, 255, .5) 1px, rgba(255, 255, 255, .14) 2px, rgba(40, 26, 10, .05) 9%, rgba(40, 26, 10, .05) 91%, rgba(40, 26, 10, .16) calc(100% - 1px));
+  --gf-wood: #E6D3B5; --gf-wood2: #D2B78F; --gf-wood3: #B2956C; --gf-back: color-mix(in srgb, var(--solid) 52%, #F1E7D6); --gf-groove: rgba(96, 70, 36, .1); --gf-cast: rgba(78, 54, 24, .26); --gf-cast2: rgba(78, 54, 24, .1); --gf-floor: rgba(30, 24, 16, .3);
+}
+html.wk-night :where(.so, #lkroot) {
+  --gf-paper: #38342F; --gf-fold: rgba(0, 0, 0, .3); --gf-lit: rgba(255, 240, 214, .09); --gf-pen: #EFE8DC; --gf-pen2: #B9AE9E; --gf-letter: #423D37; --gf-rule: rgba(255, 240, 214, .1); --gf-tag: #EDE5D6; --gf-ring: #A98E60; --gf-hole: #4E3F2B;
+  --gf-lift: 0 1px 2px rgba(0, 0, 0, .3), 0 14px 26px -14px rgba(0, 0, 0, .7); --gf-turn: linear-gradient(90deg, rgba(255, 240, 214, .3) 1px, rgba(10, 8, 6, .26) 2px, rgba(10, 8, 6, .34) 9%, rgba(10, 8, 6, .34) 91%, rgba(10, 8, 6, .46) calc(100% - 1px));
+  --gf-wood: #7A6046; --gf-wood2: #604932; --gf-wood3: #453321; --gf-back: color-mix(in srgb, var(--solid) 80%, #3A2D20); --gf-groove: rgba(0, 0, 0, .2); --gf-cast: rgba(0, 0, 0, .42); --gf-cast2: rgba(0, 0, 0, .2); --gf-floor: rgba(0, 0, 0, .55);
+}
+
+/* ── 東西、包裹、吊牌 ── */
+.gf-thing { display: block; flex: none; width: var(--s, 120px); height: var(--s, 120px); max-width: none; -webkit-user-drag: none; }
+.gf-parcel { position: relative; display: block; flex: none; width: var(--w, 200px); aspect-ratio: 160 / 140; }
+.gf-parcel > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; -webkit-user-drag: none; }
+:is(.so, #lkroot) .gf-string { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--gf-ring); stroke-width: 1.2; stroke-linecap: round; }
+.gf-tag { position: absolute; left: 44%; top: 56%; max-width: 58%; min-width: 34%; padding: 6px 14px 7px 24px; border-radius: 3px; text-align: left; color: #463C33; transform: rotate(-4deg); transform-origin: 10px 50%;   /* lint-ok 內容美術 */
+  background: radial-gradient(circle at 11px 50%, var(--gf-hole) 2.6px, var(--gf-ring) 2.9px 4px, var(--gf-tag) 4.4px); box-shadow: 0 1px 1px rgba(40, 26, 10, .22), 0 6px 9px -3px rgba(40, 26, 10, .34); }   /* lint-ok 內容美術 */
+.gf-tag > b { display: block; font: 700 14.5px/1.4 var(--serif); letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-tag > small { display: block; margin-top: 1px; font: 500 11.5px/1.4 var(--sans); color: #6F6253; white-space: nowrap; }   /* lint-ok 內容美術 */
+
+/* ── 打開的紙：裡面朝上，留著盒子的摺痕；兩邊翻過來一條，看得到外面的花樣 ── */
+.gf-paper { position: relative; display: block; width: 100%; padding: 16px 28px 18px; border-radius: 2px; text-align: center; color: var(--gf-pen); background: var(--gf-day) 0 0 / 100% 100% no-repeat, var(--gf-paper); box-shadow: var(--gf-lift); }
+html.wk-night .gf-paper { background-image: var(--gf-dark); }
+.gf-paper::before, .gf-paper::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--gf-turn), var(--gf-w); clip-path: polygon(0 0, 9.6% 0, 3.2% 100%, 0 100%); pointer-events: none; }
+.gf-paper::after { clip-path: polygon(96.6% 0, 100% 0, 100% 100%, 90% 100%); }
+.gf-paper > .gf-thing { margin: 0 auto; }
+.gf-doors { position: absolute; left: 50%; top: 0; width: var(--w, 200px); aspect-ratio: 160 / 140; margin-left: calc(var(--w, 200px) / -2); perspective: 760px; pointer-events: none; }
+.gf-doors > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+.gf-doors > .l { clip-path: inset(0 50% 0 0); transform-origin: 9% 50%; }
+.gf-doors > .r { clip-path: inset(0 0 0 50%); transform-origin: 91% 50%; }
+
+/* ── 聊天裡 ── */
+#lkroot .gf-chat { position: relative; display: block; max-width: 100%; border-radius: 6px; -webkit-user-select: none; user-select: none; }
+#lkroot .gf-chat.shut { margin: 2px 0 -6px; }
+.gf-hold { display: block; width: 212px; height: 186px; }
+#lkroot .gf-chat.open { width: 240px; margin: 4px 0; }
+#lkroot .gf-chat .gf-paper { cursor: pointer; }
+.gf-chat .nm { display: block; margin-top: 2px; font: 700 16.5px/1.45 var(--serif); letter-spacing: .03em; }
+.gf-chat .nt { display: block; margin-top: 8px; font: 400 15px/1.75 var(--serif); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gf-chat .ft { display: block; margin-top: 8px; font: 400 12px/1.5 var(--sans); color: var(--gf-pen2); }
+#lkroot .gf-say { position: relative; display: block; width: calc(100% - 26px); min-height: 48px; margin: -48px 13px 0; text-align: center; font: 600 14.5px/48px var(--sans); color: var(--gf-pen); box-shadow: inset 0 1px 0 var(--gf-rule); }
+.gf-chat.say .gf-paper { padding-bottom: 62px; }
+
+/* ── 櫃子 ── */
+.gf-room { padding: 8px var(--pad) 0; }
+.gf-count { margin: 0 4px 18px; font-size: 13.5px; color: var(--ink2); }
+/* 還沒拆的站在櫃子上面 */
+.gf-top { position: relative; z-index: 2; display: flex; justify-content: center; gap: 4px; margin: 0 0 -9px; padding: 0 6px; }
+.gf-top.many { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } .gf-top.many::-webkit-scrollbar { display: none; }
+.gf-top > button { flex: none; display: grid; justify-items: center; width: 116px; }
+.gf-top small { max-width: 100%; margin-bottom: 2px; font: 500 12px/1.4 var(--sans); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-case { position: relative; margin: 0 4px 30px; border-radius: 3px; background: var(--gf-back); box-shadow: 0 0 0 1px var(--gf-wood3), 0 24px 34px -22px var(--gf-floor); }
+.gf-crown, .gf-foot { position: relative; z-index: 1; display: block; margin: 0 -5px; height: 17px; border-radius: 3px 3px 1px 1px; background: linear-gradient(180deg, var(--gf-lit) 1px, transparent 2px, transparent calc(100% - 3px), var(--gf-cast2)), var(--gf-board), linear-gradient(180deg, var(--gf-wood) 30%, var(--gf-wood2)); box-shadow: 0 1px 0 var(--gf-wood3), 0 7px 9px -4px var(--gf-cast); }
+.gf-foot { margin: 0 -2px; height: 20px; border-radius: 1px 1px 2px 2px; box-shadow: 0 -1px 0 var(--gf-wood3); }
+.gf-foot::before, .gf-foot::after { content: ""; position: absolute; top: 100%; left: 14px; width: 30px; height: 11px; border-radius: 0 0 3px 3px; background: linear-gradient(180deg, var(--gf-wood3), var(--gf-wood2)); clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%); }
+.gf-foot::after { left: auto; right: 14px; }
+.gf-shelves { position: relative; display: block; overflow: hidden; padding: 0 10px; background: linear-gradient(90deg, var(--gf-cast2), transparent 14px) 10px 0 / 20px 100% no-repeat, repeating-linear-gradient(90deg, transparent 0 calc(var(--gv, 40px) - 1px), var(--gf-groove) calc(var(--gv, 40px) - 1px) var(--gv, 40px)) 10px 0; }
+.gf-shelves::before, .gf-shelves::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; left: 0; width: 10px; background: linear-gradient(90deg, var(--gf-lit) 1px, transparent 1px calc(100% - 1px), var(--gf-wood3) 0), linear-gradient(90deg, var(--gf-wood), var(--gf-wood2)); }
+.gf-shelves::after { left: auto; right: 0; background: linear-gradient(90deg, var(--gf-wood3) 1px, transparent 1px), linear-gradient(90deg, var(--gf-wood), var(--gf-wood2)); }
+.gf-shelf { position: relative; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); align-items: end; min-height: calc(var(--s, 96px) + 22px); padding-top: 16px; }
+.gf-shelf::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 26px; background: linear-gradient(180deg, var(--gf-cast), transparent); pointer-events: none; }
+.gf-shelf::after { content: ""; grid-column: 1 / -1; height: 19px; background: linear-gradient(180deg, var(--gf-lit) 0 1px, transparent 1px 6px, var(--gf-wood3) 6px 7px, transparent 7px calc(100% - 1px), var(--gf-wood3) 0), var(--gf-board) 0 -7px, linear-gradient(180deg, var(--gf-wood) 7px, var(--gf-wood2) 7px); }
+.gf-shelf:last-child::after { height: 7px; }
+.gf-item { position: relative; z-index: 1; display: grid; justify-items: center; align-content: end; min-width: 0; min-height: calc(var(--s, 96px) * .867 + 4px); }
+.gf-item > .gf-thing { margin-bottom: calc(var(--s, 96px) * -.133 + 3px); }
+.gf-lab { position: absolute; z-index: 2; left: 50%; top: calc(100% + 1px); max-width: calc(100% - 8px); height: 17px; padding: 0 7px; border-radius: 2px; font: 500 11px/17px var(--sans); color: #54483C; background: var(--gf-tag); box-shadow: 0 1px 2px rgba(40, 26, 10, .3); transform: translateX(-50%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* lint-ok 內容美術 */
+.gf-shelf:last-child .gf-lab { top: calc(100% + 3px); }
+.gf-none { margin: -8px 0 26px; text-align: center; }
+.gf-none h2 { font: 700 19px/1.4 var(--serif); letter-spacing: .03em; } .gf-none p { margin-top: 6px; font-size: 14px; color: var(--ink2); }
+
+/* ── 主頁上的一層 ── */
+.gf-ledge { display: block; padding: 0; }
+.gf-ledge .gf-shelf { min-height: 0; padding-top: 4px; } .gf-ledge .gf-shelf::before { display: none; }
+.gf-ledge .gf-shelf::after { height: 13px; border-radius: 1px 1px 2px 2px; box-shadow: 0 12px 14px -9px var(--gf-floor); }
+.gf-ledge .gf-shelf .gf-lab { display: none; }
+
+/* ── 挑禮物 ── */
+.gf-tier { margin: 34px var(--pad) 0; } .gf-tier:first-of-type { margin-top: 8px; }
+.gf-tier > header { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 10px; } .gf-tier > header h2 { font: 700 19px/1.4 var(--serif); letter-spacing: .03em; } .gf-tier > header p { font-size: 13px; color: var(--ink2); }
+.gf-goods { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 0 4px; }
+.gf-good { position: relative; display: grid; justify-items: center; padding: 14px 2px 0; }
+.gf-good::after { content: ""; position: absolute; left: 0; right: 0; bottom: 34px; height: 1px; background: var(--line2); transform: scaleY(.7); }
+.gf-good > .gf-thing { position: relative; z-index: 1; margin-bottom: calc(var(--s, 96px) * -.133 + 2px); }
+.gf-good > b { margin-top: 1px; height: 34px; font: 500 13.5px/34px var(--sans); color: var(--ink2); white-space: nowrap; }
+.gf-good > small { position: absolute; z-index: 2; left: 4px; top: 6px; font: 500 11px/1.4 var(--sans); color: var(--ink2); }
+.gf-tier.off .gf-good > .gf-thing { opacity: .42; }
+
+/* ── 包起來 ── */
+.gf-cap { margin-bottom: 10px; font-size: 13.5px; font-weight: 600; color: var(--ink2); }
+.gf-desk { position: relative; display: flex; align-items: flex-end; justify-content: center; margin: 0 var(--pad); }
+.gf-desk > .gf-thing { margin: 0 -10px 5px -4px; }
+.gf-what { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px var(--pad) 20px; padding: 0 4px; } .gf-what > div { min-width: 0; }
+.gf-what b { display: block; font: 700 19px/1.4 var(--serif); letter-spacing: .03em; } .gf-what small { display: block; font-size: 13.5px; color: var(--ink2); }
+.gf-pack { display: grid; gap: 22px; margin: 0 var(--pad); }
+.gf-sw { display: flex; gap: 8px; } .gf-sw > button { position: relative; flex: 0 1 50px; min-width: 0; aspect-ratio: 1; border-radius: 13px; background-position: center; box-shadow: inset 0 0 0 1px var(--gf-fold); transition: box-shadow .16s var(--ease); }
+.gf-sw > button::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(150deg, var(--gf-lit), transparent 46%); opacity: .35; }
+.gf-sw > button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--acc-fill); }
+.gf-sw.bow > button { background-size: 116px auto, auto; background-position: 43.5% 34%, center; }
+.gf-pack .so-list { margin: 0; }
+
+/* ── 看一份 ── */
+.gf-gift { padding: 8px 26px 0; }
+.gf-gift .gf-paper { --cr: 172px; padding: 20px 34px 24px; } .gf-gift .gf-paper h2 { font: 700 23px/1.4 var(--serif); letter-spacing: .04em; } .gf-gift .gf-paper .ln { margin-top: 2px; font-size: 14px; color: var(--gf-pen2); }
+.gf-gift .gf-paper.noted { padding-bottom: 46px; }
+.gf-letter { position: relative; z-index: 1; margin: -26px 18px 0 24px; padding: 20px 22px 16px; border-radius: 3px; color: var(--gf-pen); background: var(--gf-letter); box-shadow: var(--gf-lift); transform: rotate(-.7deg); }
+.gf-letter p { font: 400 17px/1.95 var(--serif); letter-spacing: .02em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gf-letter footer { display: flex; align-items: baseline; justify-content: flex-end; gap: 10px; margin-top: 10px; font: 400 14px/1.6 var(--serif); } .gf-letter footer time { font: 400 12px/1.6 var(--sans); color: var(--gf-pen2); }
+.gf-letter.write { margin: 0; padding: 16px 18px 10px; transform: none; } .gf-letter.write textarea { display: block; width: 100%; padding: 0; border: 0; outline: 0; resize: none; background: none; color: inherit; font: 400 17px/1.95 var(--serif); letter-spacing: .02em; } .gf-letter.write textarea::placeholder { color: var(--gf-pen2); opacity: .8; }
+.gf-letter.write:focus-within { box-shadow: var(--gf-lift), 0 0 0 1.5px var(--acc-fill); } .gf-letter.write footer { justify-content: space-between; } .gf-letter.write footer time.near { color: var(--bad); }
+.gf-letter.back { margin: 14px 24px 0 56px; padding: 14px 18px 12px; transform: rotate(.6deg); } .gf-letter.back p { font-size: 15.5px; line-height: 1.75; }
+.gf-state { margin: 22px 4px 0; text-align: center; font-size: 13.5px; line-height: 1.7; color: var(--ink2); }
+.gf-shut { display: grid; justify-items: center; padding: 26px 0 0; } .gf-shut > button { border-radius: 8px; } .gf-shut h2 { margin-top: 18px; font: 700 22px/1.4 var(--serif); letter-spacing: .03em; } .gf-shut > p { margin-top: 4px; font-size: 14px; color: var(--ink2); }
+.gf-says { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* ── 清單 ── */
+.gf-mini { flex: none; display: grid; place-items: center; width: 48px; height: 48px; margin: 0 -2px; }
+.gf-no { position: absolute; z-index: 2; right: 6px; top: 8px; min-width: 22px; height: 22px; border-radius: 11px; font: 600 12.5px/22px var(--sans); text-align: center; color: var(--btn-ink); background: var(--btn); }
+
+/* ── 平板 ── */
+html.wos-wide .gf-gift { width: 500px; max-width: 100%; margin: 0 auto; }
+html.wos-wide .gf-pack { grid-template-columns: 1fr 1fr; } html.wos-wide .gf-pack > .wide { grid-column: 1 / -1; }

@@ -1,0 +1,84 @@
+/* 裝扮與主題工坊（os/profile/outfit.mjs、workshop.mjs、looks.mjs）。氣泡、背景、進場的樣子在 os/link/skin.css。 */
+
+/* ── 頭像框 ── 疊在 .so-av 上面，超出去的部分不佔位置 */
+.lo-w { position: absolute; left: 50%; top: 50%; width: calc(100% * var(--k, 1)); height: calc(100% * var(--k, 1)); transform: translate(-50%, -50%); pointer-events: none; font-style: normal; }
+.lo-w > span, .lo-w > .cut { position: absolute; inset: 0; }
+.lo-w > span > img { width: 100%; height: 100%; max-width: none; object-fit: contain; }
+/* 開口不是圓的（愛心、方形）：照輪廓重畫一次頭像，原本那個圓的收起來 */
+.lo-w > .cut { overflow: hidden; background: color-mix(in srgb, var(--tone, #7F9CC4) 26%, var(--solid, var(--wk-surface-solid, #fff))); display: grid; place-items: center; }
+.lo-w > .cut > img { position: absolute; max-width: none; object-fit: cover; } .lo-w > .cut > b { font: inherit; color: var(--ink); }
+:has(> .lo-w > .cut) { background: none !important; color: transparent !important; } :has(> .lo-w > .cut) > img { visibility: hidden; }
+.lo-w.ring { inset: -1px; left: -1px; top: -1px; width: auto; height: auto; transform: none; border-radius: inherit; box-shadow: 0 0 0 1.5px var(--c1), 0 0 0 2.5px var(--c2); }
+
+/* ── 試衣間 ── 上面一段真的聊天，中間一塊層板放著身上的東西，下面挑 */
+.lo-view > .so-bar { position: absolute; z-index: 3; left: 0; right: 0; top: 0; }
+.lo-view > .so-bar::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -22px; background: linear-gradient(color-mix(in srgb, var(--wk-bg0, #EDF1F6) 94%, transparent) 58%, transparent); pointer-events: none; }
+.lo-sc { position: relative; flex: 0 0 35.5%; min-height: 252px; overflow: hidden; background: var(--wk-bg0, var(--solid)); }
+.lo-sc-in { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 60px) 0 22px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.lo-sc-r { display: flex; flex-direction: column; gap: 10px; padding: 0 14px; }
+.lo-msg { display: flex; align-items: flex-start; gap: 9px; } .lo-msg.me { flex-direction: row-reverse; } .lo-msg > .lo-bub { max-width: 72%; }
+.lo-bub { display: block; }
+.lo-sc-f { flex: 1; display: grid; place-items: center; }
+.lo-sc[data-mode="face"] .lo-sc-in { justify-content: space-between; gap: 0; padding-bottom: 12px; }
+.lo-sc-e { position: absolute; z-index: 2; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 66px); display: grid; justify-items: center; pointer-events: none; }
+.lo-sc-d { display: grid; justify-items: center; margin-bottom: 4px; } .lo-sc:has(.lo-sc-e > .sk-e) .lo-sc-d { visibility: hidden; }
+.lo-sc[data-mode="enter"] .lo-sc-in { justify-content: flex-start; padding-top: 6px; } .lo-sc-n { height: 84px; display: grid; place-items: center; font-size: 13.5px; color: var(--ink2); }
+.lo-sc-p { position: absolute; left: 0; right: 0; bottom: 0; display: grid; justify-items: center; } .lo-sc-p > i { width: 104px; height: 13px; margin-top: -13px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 17%, transparent); } .lo-sc-p > canvas { position: relative; z-index: 1; }
+.lo-px { image-rendering: pixelated; flex: none; max-width: none; }
+.lo-tools { position: absolute; z-index: 3; right: 14px; bottom: 38px; display: flex; flex-direction: column; gap: 8px; }
+.lo-tools > button { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--ink); background: color-mix(in srgb, var(--solid) 90%, transparent); box-shadow: var(--edge), var(--shadow); --i: 20px; }
+
+/* 層板：東西站在一條線上，選著的那一段比較粗 */
+.lo-tabs { flex: none; position: relative; z-index: 1; display: flex; margin-top: -24px; padding: 14px 12px 0; border-radius: 26px 26px 0 0; background: var(--solid); box-shadow: 0 -16px 32px -24px rgba(0, 0, 0, .4); }   /* lint-ok 影子 */
+.lo-tabs > button { flex: 1 1 0; min-width: 0; min-height: 80px; display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--ink2); }
+.lo-tabs .m { position: relative; width: 100%; height: 50px; display: grid; place-items: end center; padding-bottom: 5px; --i: 26px; }
+.lo-tabs .m::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line2); } .lo-tabs > button:first-child .m::after { left: 6px; } .lo-tabs > button:last-child .m::after { right: 6px; }
+.lo-tabs [aria-selected="true"] .m::after { height: 3px; bottom: -1px; border-radius: 2px; background: var(--ink); left: 8px !important; right: 8px !important; }
+.lo-tabs b { max-width: 100%; margin-top: 7px; font: 500 12px/1.4 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lo-tabs [aria-selected="true"] b { font-weight: 600; color: var(--ink); }
+.lo-tabs .lo-bub { transform: scale(.74); transform-origin: 50% 100%; margin: 0; }
+.lo-tabs .p { width: 32px; height: 43px; border-radius: 6px; overflow: hidden; background: var(--wk-bg0, var(--solid2)); box-shadow: 0 0 0 1px var(--line2); } .lo-tabs .p > img { width: 100%; height: 100%; object-fit: cover; }
+.lo-tabs .no { width: 30px; height: 0; margin-bottom: 14px; border-top: 1.5px dashed var(--ink3); }
+.lo-tabs .dot { width: 34px; height: 34px; border-radius: 50%; }
+
+.lo-view > .so-body { background: var(--solid); padding-top: 0; padding-bottom: 18px; }
+.lo-view > .so-foot { background: var(--solid); padding: 0 0 calc(env(safe-area-inset-bottom, 0px) + 30px); display: block; box-shadow: 0 -1px 0 var(--line); } .lo-view > .so-foot::before { content: none; }
+.lo-body { padding: 14px var(--pad) 0; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.lo-grid { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 12px 8px; }
+.lo-cell { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 6px; min-width: 0; padding: 6px 2px 8px; border-radius: 16px; }
+.lo-cell > .a { position: relative; display: grid; place-items: center; width: 100%; min-height: 64px; } .lo-cell > b { max-width: 100%; font: 500 12px/1.4 var(--sans); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-cell[aria-checked="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.6px var(--acc-fill); } .lo-cell[aria-checked="true"] > b { color: var(--ink); font-weight: 600; }
+.lo-cell[aria-busy="true"] > .a > * { opacity: .4; }
+.lo-cell.add > .a { color: var(--ink2); } .lo-cell.add > .a::before { content: ""; position: absolute; width: 54px; height: 54px; border-radius: 50%; border: 1.5px dashed var(--ink3); }
+/* 頭像框 */
+.lo-grid.rail { display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 calc(var(--pad) * -1); padding: 0 calc(var(--pad) - 6px); } .lo-grid.rail::-webkit-scrollbar { display: none; } .rail > .lo-cell { flex: none; width: 82px; } .rail .a, .frs .a { height: 78px; }
+.lo-cell .a > img { width: 78px; height: 78px; max-width: none; opacity: 0; transition: opacity .2s; } .lo-cell .a > img.ok { opacity: 1; }
+.lo-body > .so-chips.line { margin-top: -4px; }
+/* 氣泡：名字就寫在那一種氣泡裡 */
+.lo-grid.bubs { --n: 3; gap: 4px; } .bubs > .lo-cell { padding: 8px 2px; min-height: 78px; justify-content: center; }
+/* 背景 */
+.lo-grid.bgs { gap: 14px 10px; } .bgs > .lo-cell { padding: 0 0 6px; border-radius: 15px; } .bgs .a { aspect-ratio: 82 / 108; border-radius: 14px; overflow: hidden; background: var(--wk-bg0, var(--solid2)); box-shadow: inset 0 0 0 1px var(--line2); } .bgs .a > img { width: 100%; height: 100%; object-fit: cover; opacity: 1; } .bgs .lo-blank { display: none; } .bgs .add > .a::before { content: none; }
+.bgs > .lo-cell[aria-checked="true"] { background: none; box-shadow: none; } .bgs > .lo-cell[aria-checked="true"] > .a { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--acc-fill); }
+/* 進場 */
+.lo-grid.ents { --n: 2; gap: 8px; } .ents > .lo-cell { padding: 8px 4px 9px; background: color-mix(in srgb, var(--wk-bg0, var(--solid2)) 62%, transparent); } .ents .a { min-height: 58px; overflow: hidden; } .ents .s { display: block; width: 262px; height: 84px; margin: -13px -50px; transform: scale(.62); } .ents .lo-blank { width: 40px; border-top: 1.5px dashed var(--ink3); }
+.ents > .lo-cell[aria-checked="true"] { background: var(--acc-soft); }
+/* 像素小人 */
+.lo-parts, .lo-dials { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; } .lo-parts { margin: -6px calc(var(--pad) * -1) -4px; padding: 0 calc(var(--pad) - 10px); } .lo-parts::-webkit-scrollbar { display: none; }
+.lo-parts > button, .lo-dials > :is(button, b) { flex: none; min-width: 44px; min-height: 44px; padding: 0 10px; text-align: center; font: 500 14px/44px var(--sans); color: var(--ink2); white-space: nowrap; }
+.lo-parts [aria-selected="true"], .lo-dials [aria-selected="true"], .lo-dials > b { color: var(--ink); font-weight: 600; } :is(.lo-parts, .lo-dials) [aria-selected="true"] { box-shadow: inset 0 -2.5px 0 -.5px var(--ink); }
+.lo-grid:is(.px-face, .px-hair, .px-hat, .px-top, .px-low, .px-shoe) .a { height: 72px; overflow: hidden; } .lo-grid:is(.px-body, .px-prop) { --n: 4; } .px-body .a { height: 124px; } .px-prop .a { height: 100px; } .px-shoe .a { height: 56px !important; min-height: 0; }
+.lo-off { justify-self: center; min-height: 44px; padding: 0 16px; font-size: 14px; color: var(--ink2); }
+.lo-pal { display: grid; grid-auto-flow: column; grid-template-rows: auto; justify-content: start; overflow-x: auto; scrollbar-width: none; padding: 8px 14px 4px; } .lo-pal::-webkit-scrollbar { display: none; }
+.lo-pal > button { width: 44px; height: 44px; display: grid; place-items: center; } .lo-pal i { width: 30px; height: 30px; border-radius: 9px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); } .lo-pal [aria-checked="true"] i { box-shadow: 0 0 0 2.5px var(--solid), 0 0 0 4.5px var(--acc-fill); }
+/* 主色 */
+.accs .dot { width: 48px; height: 48px; border-radius: 50%; } .accs .lo-blank { width: 48px; height: 48px; border-radius: 50%; background: var(--btn); }
+
+/* 底下固定的一塊：正在挑的那樣可以調什麼，再來是「換上」 */
+.lo-dock > .so-btns { padding: 12px var(--pad) 0; }
+.lo-dial { padding-top: 6px; } .lo-dials { padding: 0 10px; margin-top: -4px; }
+.lo-sws { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 4px 12px 2px; } .lo-sws::-webkit-scrollbar { display: none; }
+.lo-sw { position: relative; flex: none; width: 50px; height: 50px; display: grid; place-items: center; } .lo-sw > span { width: 38px; height: 38px; border-radius: 12px 4px 12px 12px; display: grid; place-items: center; font: 600 15px/1 var(--serif); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 13%, transparent); }
+.lo-sw > span.auto { font: 600 11.5px/1 var(--sans); color: var(--btn-ink); background: var(--btn); } .lo-sw[aria-checked="true"] > span { box-shadow: 0 0 0 2.5px var(--solid), 0 0 0 4.5px var(--acc-fill); }
+.lo-sw.own > span { color: var(--ink2); border: 1.5px dashed var(--ink3); box-shadow: none; } .lo-sw.own > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; border: 0; font-size: 16px; } .lo-sw.own:focus-within > span { outline: 2px solid var(--acc); outline-offset: 2px; }
+.lo-shape { display: flex; align-items: center; gap: 18px; padding: 3px var(--pad) 3px 12px; } .lo-shape .c { display: flex; flex: none; } .lo-shape .c > button { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 13px; color: var(--ink2); } .lo-shape svg { width: 30px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; } .lo-shape [aria-checked="true"] { color: var(--ink); background: var(--acc-soft); box-shadow: inset 0 0 0 1.6px var(--acc-fill); } .lo-shape .so-range { flex: 1; min-width: 0; }
+.lo-slides { padding: 10px var(--pad) 0; } .lo-slide { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--ink2); } .lo-slide > span { flex: none; width: 3em; }
+.lo-say { display: flex; align-items: center; gap: 10px; padding: 14px var(--pad) 0; } .lo-say > span { flex: none; max-width: 34%; font: 700 17px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lo-say > input { flex: 1; min-width: 0; width: auto; font-family: var(--serif); } .lo-say > button { flex: none; width: 48px; height: 48px; border-radius: 24px; display: grid; place-items: center; color: var(--sel); background: var(--acc-soft); --i: 20px; }

@@ -1,0 +1,98 @@
+/* 好友足跡（os/mini/trail.mjs）。一張步道的線稿：墨線、每一季錯開一點的淡色、每個人的腳印。
+   --sea 是季節的顏色（內容美術），其他都走主題變數，深淺主題同一套。 */
+.so { --trail-ink: color-mix(in srgb, var(--ink) 82%, var(--solid)); --trail-wood: #C9A77C; }
+:is(.trail-way, .trail-ground, .trail-leaf, .trail-near).spring { --sea: #E2A0AF; } :is(.trail-way, .trail-ground, .trail-leaf, .trail-near).summer { --sea: #96BD9A; }
+:is(.trail-way, .trail-ground, .trail-leaf, .trail-near).autumn { --sea: #DBA45C; } :is(.trail-way, .trail-ground, .trail-leaf, .trail-near).winter { --sea: #A3B9D0; }
+.trail-way, .trail-ground, .trail-post, .trail-stone, .trail-roof, .trail-leaf, .trail-ridge svg { display: block; overflow: visible; }
+:is(.trail-way, .trail-ground, .trail-post, .trail-stone, .trail-roof, .trail-leaf, .trail-ridge) { & .pl { fill: none; stroke: var(--trail-ink); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; } & .pd { fill: var(--trail-ink); } & .pw { fill: var(--sea); opacity: .52; } & .psn { fill: none; stroke: var(--sea); stroke-width: 5.5; stroke-linecap: round; opacity: .5; } & .wood { fill: color-mix(in srgb, var(--trail-wood) 26%, var(--solid)); stroke: var(--trail-ink); stroke-width: 1.3; stroke-linejoin: round; } }
+.trail-way .bed, .trail-ground .bed { fill: color-mix(in srgb, var(--sea) 13%, var(--solid)); }
+.trail-way .grit, .trail-ground .grit { opacity: .4; } .trail-way .walk { color: var(--trail-ink); opacity: .15; } .trail-way .ahead .pl { stroke-dasharray: 3 6; opacity: .7; }
+.trail-leaf { width: auto; }
+
+/* ── 岔路口：第幾天，和三塊指路的木牌 ── */
+.trail-head { display: flex; justify-content: space-between; gap: 8px; margin: 6px var(--pad) 0; }
+.trail-head > .n { min-width: 0; padding-top: 14px; }
+.trail-head .days { display: flex; align-items: baseline; gap: 7px; font: 700 19px/1 var(--serif); }
+.trail-head .days > b { font: 500 82px/.86 var(--latin); font-variant-numeric: lining-nums; letter-spacing: -.02em; } .trail-head .days > b.long { font-size: 68px; }
+.trail-head .sum { margin-top: 18px; font: 400 15.5px/1.6 var(--serif); } .trail-head .soon { margin-top: 2px; font-size: 13.5px; color: var(--ink2); }
+.trail-head > .post { position: relative; flex: none; width: 118px; height: 190px; margin-right: 4px; }
+.trail-post { position: absolute; inset: 0; } .trail-post .sign.on { fill: var(--trail-ink); } .trail-post .nail { fill: var(--solid); }
+.trail-head .post > button { position: absolute; left: 0; right: 0; height: 44px; padding-right: 9px; font: 700 15px/44px var(--serif); letter-spacing: .14em; text-indent: .14em; text-align: center; color: var(--ink); } .trail-head .post > .back { padding: 0 0 0 9px; } .trail-head .post > [aria-selected="true"] > span { padding: 2px 0; color: var(--solid); background: var(--trail-ink); }
+.trail-offer { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: calc(100% - 2 * var(--pad)); min-height: 52px; margin: 14px var(--pad) 0; padding: 4px 2px; font-size: 14.5px; text-align: start; color: var(--ink); border: solid var(--line2); border-width: 1px 0; }
+.trail-offer b { margin-right: 5px; font: 500 23px/1 var(--latin); font-variant-numeric: lining-nums; vertical-align: -2px; } .trail-offer > .so-i { color: var(--ink2); }
+.trail-miss { margin: 14px var(--pad) 0; font-size: 13px; color: var(--ink2); }
+
+/* ── 路 ── */
+.trail-path { position: relative; margin: 44px auto 0; } .trail-offer ~ .trail-path, .trail-miss ~ .trail-path { margin-top: 56px; }
+.trail-leg { position: relative; } .trail-leg > .trail-way { position: absolute; left: 0; top: 0; }
+.trail-say { position: absolute; z-index: 1; top: 50%; display: block; transform: translateY(-50%); text-align: start; } .trail-leg.r > .trail-say { text-align: end; }
+.trail-say > .d { display: flex; align-items: baseline; gap: 7px; height: 24px; } .trail-leg.r > .trail-say > .d { justify-content: flex-end; }
+.trail-say > .d > b { font: 500 21px/24px var(--latin); font-variant-numeric: lining-nums; } .trail-say > .d > i { font-style: normal; font-size: 12.5px; color: var(--ink2); }
+.trail-say > strong { margin-top: 2px; font: 700 19.5px/28px var(--serif); letter-spacing: .02em; } .trail-say > .p { display: block; margin-top: 1px; font-size: 13.5px; line-height: 22px; color: var(--ink2); }
+.trail-say > .im { display: block; max-width: 100%; margin-top: 12px; } .trail-leg.r > .trail-say > .im { margin-left: auto; }
+.trail-pic { border-radius: 3px; }
+.trail-say > q { margin-top: 9px; font: 400 14px/23px var(--serif); color: color-mix(in srgb, var(--ink) 86%, var(--solid)); quotes: "「" "」"; }
+.trail-feet { position: absolute; z-index: 1; top: 50%; width: 72px; display: grid; grid-template-columns: repeat(2, 1fr); justify-items: center; gap: 12px 0; transform: translateY(-50%); }
+.trail-feet > .f { position: relative; display: grid; place-items: center; width: 34px; transform: translateY(var(--dy, 0)) rotate(var(--a, 0deg)); color: color-mix(in srgb, var(--tone) 62%, var(--ink)); }
+.trail-feet > .no, .trail-feet.empty > .f { color: color-mix(in srgb, var(--ink) 42%, var(--solid)); } .trail-feet > .me { color: var(--sel); } .trail-feet > .me::after { content: ""; position: absolute; inset: 0 0 0 -8px; } .trail-feet > .me.r::after { inset: 0 -8px 0 0; }
+.trail-feet > .me > .so-i { position: absolute; left: 50%; top: 34%; translate: -50% -50%; stroke-width: 1.8; }
+.trail-near .f.fresh .sole, .trail-feet > .f.fresh .sole { animation: trail-press .34s var(--ease) both; }
+@keyframes trail-press { from { opacity: 0; transform: scale(1.32); } }
+.trail-say.now > p { margin-top: 2px; font: 700 19.5px/28px var(--serif); letter-spacing: .02em; }
+.trail-say.now > .go { min-width: 92px; height: 44px; margin-top: 10px; padding: 0 20px; border-radius: 22px; font-size: 15px; font-weight: 600; text-align: center; color: var(--btn-ink); background: var(--btn); }
+.trail-say.now > .old { display: block; width: 100%; min-height: 48px; margin-top: 12px; padding: 4px 0; text-align: inherit; } .trail-say.now > .old > * { display: block; } .trail-say.now > .old > small { font-size: 12.5px; color: var(--ink2); } .trail-say.now > .old > span { font: 400 15px/1.5 var(--serif); }
+.trail-say.yr > h2 { font: 400 76px/.8 var(--latin); font-variant-numeric: lining-nums; letter-spacing: -.01em; } .trail-say.yr > p { margin-top: 14px; font-size: 13.5px; color: var(--ink2); }
+.trail-say.mile { display: flex; align-items: center; gap: 12px; } .trail-leg.r > .trail-say.mile { flex-direction: row-reverse; } .trail-say.mile b { display: block; font: 700 17px/1.4 var(--serif); } .trail-say.mile small { font-size: 12.5px; color: var(--ink2); }
+.trail-stone { flex: none; } .trail-stone .wash { fill: color-mix(in srgb, var(--ink) 12%, var(--solid)); } .trail-stone text { fill: var(--ink); font: 600 19px var(--latin); font-variant-numeric: lining-nums; }
+.trail-board { position: absolute; z-index: 1; bottom: 62px; width: 54px; font: 700 12.5px/25px var(--serif); letter-spacing: .2em; text-indent: .2em; text-align: center; }
+.trail-say.gate { top: 58%; padding-left: 14px; } .trail-leg.r > .trail-say.gate { padding: 0 14px 0 0; } .trail-say.gate > .d { height: 32px; } .trail-say.gate > .d > b { font: 700 21px/32px var(--serif); } .trail-say.gate > p { font-size: 14px; color: var(--ink2); } .trail-say.gate > button { min-width: 44px; height: 44px; font-size: 14px; color: var(--sel); }
+.trail-rest { display: grid; place-items: center; padding: 20px 0 8px; }
+
+/* ── 年份 ── */
+.trail-index { margin: 18px var(--pad) 0; } .trail-index > section + section { margin-top: 38px; } .trail-index > section > header { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--trail-ink); }
+.trail-index h2 { font: 400 58px/.8 var(--latin); font-variant-numeric: lining-nums; } .trail-index header > span { font-size: 13px; color: var(--ink2); }
+.trail-line { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 56px; padding: 12px 0; text-align: start; } .trail-index li + li > .trail-line { border-top: 1px solid var(--line2); }
+.trail-line > time { flex: none; width: 62px; font: 500 18px/1.4 var(--latin); font-variant-numeric: lining-nums; } .trail-line > .t { flex: 1; min-width: 0; } .trail-line > .t > b { display: block; font: 700 16.5px/1.5 var(--serif); overflow-wrap: anywhere; } .trail-line > .t > small { display: block; font-size: 13px; line-height: 1.55; color: var(--ink2); }
+.trail-line > .w { flex: none; align-self: center; display: flex; align-items: center; gap: 4px; } .trail-line > .w > i { display: block; color: color-mix(in srgb, var(--tone) 62%, var(--ink)); } .trail-line > .w > .no { color: var(--ink3); } .trail-line > .w > em { font: 500 14px/1 var(--latin); font-variant-numeric: lining-nums; }
+.trail-index.in { margin: 0; }
+
+/* ── 看板 ── */
+.trail-board-page { width: calc(100% - 24px); max-width: 596px; margin: 20px auto 0; } .trail-board-page > .in { position: relative; margin: 0 20px; padding: 26px 24px 30px; background: color-mix(in srgb, var(--trail-wood) 5%, var(--solid)); border: solid var(--trail-ink); border-width: 1.3px 0; box-shadow: inset 1.3px 0 var(--trail-ink), inset 8.3px 0 color-mix(in srgb, var(--trail-wood) 26%, var(--solid)), inset 9.6px 0 var(--trail-ink), inset -1.3px 0 var(--trail-ink), inset -8.3px 0 color-mix(in srgb, var(--trail-wood) 26%, var(--solid)), inset -9.6px 0 var(--trail-ink); }
+html.wos-wide .trail-board-page > .in { padding: 32px 32px 34px; }
+.trail-ridge > figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; } .trail-ridge > figcaption > b { font: 700 16px/1.5 var(--serif); } .trail-ridge > figcaption > span { font-size: 13.5px; color: var(--ink2); }
+.trail-ridge > svg { width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; } .trail-ridge .wash { fill: #96BD9A; opacity: .34; } .trail-ridge .base { stroke: var(--trail-ink); stroke-width: 1.3; } .trail-ridge .cloth { fill: #C9705C; stroke: var(--trail-ink); stroke-width: 1.1; stroke-linejoin: round; } /* lint-ok 內容美術 */
+.trail-ridge .tick path { stroke: var(--trail-ink); stroke-width: 1; } .trail-ridge .tick text { fill: var(--ink2); font: 500 13px var(--latin); font-variant-numeric: lining-nums; }
+.trail-board-page dl { margin-top: 22px; } .trail-board-page dl > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line2); } .trail-board-page dt { font-size: 14.5px; } .trail-board-page dd { display: flex; align-items: baseline; font: 400 15px/1.6 var(--serif); } .trail-board-page dd > .trail-leaf { align-self: center; margin-right: 6px; } .trail-board-page dd > small { margin-left: 6px; font-size: 13px; color: var(--ink2); } .trail-board-page dd > b + small { margin-left: 0; }
+.trail-board-page :is(dd, .who, .trail-place) b { margin-right: 4px; font: 500 25px/1 var(--latin); font-variant-numeric: lining-nums; }
+.trail-gap { margin-top: -6px; font-size: 12.5px; text-align: end; color: var(--ink2); }
+.trail-board-page section { margin-top: 26px; } .trail-board-page h3 { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 6px; border-bottom: 1px solid var(--trail-ink); font: 700 16px/1.5 var(--serif); } .trail-board-page h3 > span { font: 500 19px/1 var(--latin); font-variant-numeric: lining-nums; }
+.trail-place { display: flex; align-items: baseline; gap: 6px; width: 100%; min-height: 46px; padding: 10px 0; text-align: start; } .trail-place > span { max-width: 74%; font: 400 15.5px/1.5 var(--serif); overflow-wrap: anywhere; } .trail-place > i { flex: 1; min-width: 12px; height: 1px; translate: 0 -4px; background: radial-gradient(circle, var(--ink3) .7px, transparent .9px) 0 50% / 6px 2px repeat-x; } .trail-place > b { margin: 0; } .trail-board-page section small { font-size: 12.5px; color: var(--ink2); }
+.trail-board-page .who { display: flex; flex-wrap: wrap; gap: 14px 26px; padding-top: 14px; } .trail-board-page .who > li { display: flex; align-items: center; gap: 7px; font-size: 14.5px; } .trail-board-page .who i { color: color-mix(in srgb, var(--tone) 62%, var(--ink)); } .trail-board-page .who b { margin: 0 -3px 0 2px; }
+.trail-more { display: block; min-height: 44px; font-size: 14px; color: var(--sel); text-align: start; } .trail-from { margin-top: 16px; font-size: 12.5px; text-align: center; color: var(--ink2); }
+
+/* ── 一件事 ── */
+.trail-one .so-in { max-width: 720px; margin: 0 auto; }
+.trail-near { position: relative; margin-top: -4px; overflow: hidden; } .trail-near > .trail-ground { position: absolute; left: 50%; top: 0; translate: -50% 0; } .trail-near::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line2); }
+.trail-near > .feet { position: absolute; left: 50%; top: 50%; translate: -50% -50%; display: flex; flex-wrap: wrap; justify-content: center; } .trail-near .feet > li { width: calc(100% / var(--per)); } .trail-near .feet > li > * { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.trail-near .f { position: relative; display: grid; place-items: center; color: color-mix(in srgb, var(--tone) 62%, var(--ink)); transform: translateY(var(--dy, 0)) rotate(var(--a, 0deg)); } .trail-near button > .f > .so-i { position: absolute; left: 50%; top: 32%; translate: -50% -50%; } .trail-near .b > .f { color: color-mix(in srgb, var(--ink) 42%, var(--solid)); } .trail-near .f:has(> .so-i) { color: var(--sel); }
+.trail-near .lf { position: absolute; right: -16px; top: 4px; rotate: 24deg; } .trail-near .lf.n1 { right: auto; left: -18px; top: 38%; rotate: -32deg; } .trail-near .lf.n2 { right: -14px; top: 62%; rotate: 66deg; }
+.trail-near .nm { max-width: 100%; margin-top: 16px; padding: 0 2px; font: 700 14.5px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .trail-near .many .nm { margin: 7px 0 8px; font-size: 12.5px; }
+.trail-title { margin: 22px var(--pad) 0; } .trail-title .when { display: flex; align-items: baseline; gap: 9px; font-size: 13.5px; color: var(--ink2); } .trail-title .when > b { font: 500 22px/1.2 var(--latin); font-variant-numeric: lining-nums; color: var(--ink); }
+.trail-title h2 { margin-top: 4px; font: 700 27px/1.42 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; } .trail-title .at { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; font-size: 14.5px; color: var(--ink2); } .trail-title .at > span { padding: 6px 0; } .trail-title .at > button { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; color: var(--sel); }
+.trail-big { margin: 16px var(--pad) 0; } .trail-big .trail-pic { border-radius: 4px; }
+.trail-words { margin: 26px var(--pad) 0; } .trail-words > li { display: flex; gap: 16px; padding: 18px 0 6px; } .trail-words > li + li { border-top: 1px solid var(--line2); } .trail-words > li > .s { flex: none; width: 22px; color: color-mix(in srgb, var(--tone) 62%, var(--ink)); } .trail-words > li > div { flex: 1; min-width: 0; }
+.trail-words .who { font-size: 13.5px; color: var(--ink2); } .trail-words .txt { margin-top: 3px; font: 400 17px/1.85 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; } .trail-words .quiet { margin-top: 3px; font-size: 14px; color: var(--ink2); } .trail-words .trail-pic { margin-top: 12px; }
+.trail-words .act { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 13px; color: var(--ink2); } .trail-words .act > button { display: inline-flex; align-items: center; gap: 6px; min-width: 44px; min-height: 44px; margin-left: -2px; font-size: 13.5px; color: var(--ink2); } .trail-words .act > button[aria-pressed="true"] { color: var(--ink); } .trail-words .act > button[aria-pressed="false"] .pw { opacity: 0; }
+.trail-wait { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px var(--pad) 0; padding-top: 16px; border-top: 1px solid var(--line2); font-size: 14px; color: var(--ink2); } .trail-wait > .so-btn { flex: none; }
+
+/* ── 面板 ── */
+.trail-dates { display: flex; align-items: flex-end; gap: 12px; margin: 16px 0; } .trip-form .so-chips.line { margin-top: 10px; } .trip-form .so-fld:has(> .trail-snap) { margin-top: 18px; } .trail-dates > .so-fld { flex: 1; min-width: 0; margin: 0; } .trail-dates > .trail-more { flex: none; min-height: 48px; padding: 0 6px; }
+.trail-h { margin: 26px 0 8px; font: 700 17px/1.5 var(--serif); }
+.trail-shoes { display: flex; gap: 6px; margin: 4px calc(-1 * var(--pad)) 14px; padding: 0 var(--pad); overflow-x: auto; scrollbar-width: none; } .trail-shoes::-webkit-scrollbar { display: none; }
+.trail-shoes > button { flex: none; display: flex; flex-direction: column; align-items: center; gap: 7px; width: 64px; padding: 12px 0 9px; border-radius: 12px; color: var(--ink3); } .trail-shoes > button > span { font-size: 12px; color: var(--ink2); } .trail-shoes > [aria-checked="true"] { color: color-mix(in srgb, var(--tone) 62%, var(--ink)); box-shadow: inset 0 0 0 1.5px currentColor; } .trail-shoes > [aria-checked="true"] > span { font-weight: 600; color: var(--ink); }
+.trail-snap { display: flex; align-items: center; gap: 10px; } .trail-snap > .im { flex: none; width: 88px; height: 66px; border-radius: 4px; overflow: hidden; } .trail-snap > .im > img, .trail-snap > .im > .so-pic { width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.trail-what { margin-bottom: 12px; } .trail-what > b { display: block; font: 700 18px/1.5 var(--serif); } .trail-what > span { font-size: 13px; color: var(--ink2); }
+.trail-note { font-size: 13.5px; line-height: 1.7; color: var(--ink2); } .trail-note + .so-fld { margin-top: 14px; }
+.trail-picks { margin-top: 10px; } .trail-picks > li + li { border-top: 1px solid var(--line2); } .trail-picks button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 10px 0; text-align: start; } .trail-picks .c { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--ink3); color: transparent; } .trail-picks [aria-checked="true"] > .c { box-shadow: none; color: var(--btn-ink); background: var(--btn); } .trail-picks .t { flex: 1; min-width: 0; } .trail-picks .t > b { display: block; font: 700 16px/1.5 var(--serif); overflow-wrap: anywhere; } .trail-picks .t > small, .trail-picks .s { font-size: 13px; color: var(--ink2); } .trail-picks .s { flex: none; }
+@media (hover: hover) { :is(.trail-say:is(button), .trail-line, .trail-place, .trail-offer):hover { color: var(--sel); } }
+@media (prefers-reduced-motion: reduce) { .trail-near .f.fresh .sole, .trail-feet > .f.fresh .sole { animation: none; } }

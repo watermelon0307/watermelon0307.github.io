@@ -45,6 +45,7 @@ export async function enter(stage, title, start) {
 export function watch(topics, refresh, { live = 90000, poll = 15000, first = false } = {}) {
   const want = new Set([].concat(topics)); let stopped = false, on = false, busy = false, again = false, dirty = false, t = 0, fails = 0;
   const plan = (ms) => { clearTimeout(t); if (!stopped) t = setTimeout(run, ms); };
+  const soon = (ms) => { if (busy) again = true; else plan(ms); };   // 正在讀的時候又有變：讀完再讀一次。只設時間不行，剛好讀完的那一刻會被下一次保底清掉
   async function run() {
     if (stopped) return;
     if (hidden()) { dirty = true; return; }
@@ -56,14 +57,14 @@ export function watch(topics, refresh, { live = 90000, poll = 15000, first = fal
   const off = L()?.listen?.((topic, net, stage) => {
     if (topic === 'fallback') { on = false; return; }
     if (stage === 'ready' || (!net && topic !== 'sync')) on = true;
-    if (topic === 'sync' || want.has(topic) || want.has('*')) plan(topic === 'sync' ? 250 : 60);
+    if (topic === 'sync' || want.has(topic) || want.has('*')) soon(topic === 'sync' ? 250 : 60);
   }) || (() => {});
   const wake = () => { if (!hidden() && (dirty || document.visibilityState === 'visible')) plan(dirty ? 0 : 400); };
   const evs = ['visibilitychange', 'wos:uncovered', 'wos:shown'];
   evs.forEach((e) => document.addEventListener(e, wake));
   function stop() { stopped = true; clearTimeout(t); off(); evs.forEach((e) => document.removeEventListener(e, wake)); }
   if (first) run(); else plan(live / 3);
-  return { stop, now: () => plan(0) };
+  return { stop, now: () => soon(0) };
 }
 
 // ---------- 這台裝置上的小快取 ----------

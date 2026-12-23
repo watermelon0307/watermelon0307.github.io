@@ -1,0 +1,11 @@
+/* 坑單、片單、書單共用的小東西（os/mini/shelf/）：海報、並排的欄位、長清單的尾巴 */
+.shelf-bill { display: block; position: relative; overflow: hidden; aspect-ratio: 2 / 3; border-radius: 3px; background: var(--well); }
+.shelf-bill > svg, .shelf-bill > .so-pic, .shelf-bill > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 0; }
+.shelf-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; margin-top: 20px; }
+.shelf-pair:first-child { margin-top: 0; }
+.shelf-pair > .so-fld + .so-fld { margin-top: 0; }
+.shelf-pair + .so-fld, .shelf-tips + .so-fld, .shelf-tips + .shelf-pair { margin-top: 20px; }
+.shelf-tips { margin-top: 10px; }
+.shelf-seg > .so-seg > button { min-height: 44px; }
+.so-fld + .so-list, .shelf-tips + .so-list { margin-top: 20px; }
+.shelf-more { height: 1px; }

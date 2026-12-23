@@ -1,0 +1,166 @@
+/* 共享筆記：一本活頁筆記。左邊一排活頁孔、右邊伸出來的索引標籤；目次用點線帶到頁碼，內文照書頁排。
+   顏色只走變數；--tone 是這一章的顏色（t0–t7）。 */
+.notes-toc, .notes-leaf {
+  --notes-hole: color-mix(in srgb, var(--ink) 12%, var(--solid));
+  --notes-holes: radial-gradient(circle at 50% 50%, var(--notes-hole) 0 3.8px, transparent 4.3px) 9px 10px / 12px 28px repeat-y;
+}
+.notes-row, .notes-ear { --notes-tab: color-mix(in srgb, var(--tone) 46%, var(--solid)); --notes-tab-ink: color-mix(in srgb, var(--tone) 24%, var(--ink)); }
+html.wk-night :is(.notes-row, .notes-ear) { --notes-tab: color-mix(in srgb, var(--tone) 38%, var(--solid)); --notes-tab-ink: color-mix(in srgb, var(--tone) 6%, var(--ink)); }
+
+/* ── 目次 ── */
+.notes-toc { position: relative; isolation: isolate; margin: 6px 46px 24px 14px; min-height: 590px; padding: 32px 16px 44px 40px; }
+.notes-toc::before, .notes-toc::after { content: ""; position: absolute; border-radius: 4px 14px 14px 4px; }
+.notes-toc::before { inset: 0; z-index: -1; background: var(--notes-holes), var(--solid); box-shadow: var(--edge), var(--shadow); }
+.notes-toc::after { inset: 6px -5px -6px 4px; z-index: -3; background: color-mix(in srgb, var(--ink) 5%, var(--solid)); box-shadow: var(--edge); }   /* 底下還有別頁 */
+.notes-side { margin-bottom: 20px; }
+.notes-side::after { content: ""; display: block; height: 3px; margin-top: 14px; border: solid color-mix(in srgb, var(--ink) 46%, transparent); border-width: 1px 0 .5px; }   /* 書裡目次底下的文武線 */
+.notes-mu { display: inline-block; font: 700 28px/1.3 var(--serif); letter-spacing: .5em; }
+.notes-n { float: right; margin-top: 14px; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.notes-quick { display: none; }
+.notes-list { position: relative; }
+.notes-row { position: relative; display: flex; align-items: baseline; gap: 7px; width: 100%; min-height: 52px; padding-top: 14px; font: 600 17px/1.45 var(--serif); letter-spacing: .02em; }
+.notes-row > b { flex: 0 1 auto; font-weight: inherit; }
+.notes-row > .so-i { align-self: flex-start; margin: 3px 1px 0 0; color: color-mix(in srgb, var(--tone) 60%, var(--ink)); }
+.notes-row:is(.d1, .d2, .d3) { min-height: 44px; padding-top: 10px; font-weight: 400; font-size: 15.5px; }
+.notes-row.d1 { padding-left: 26px; } .notes-row.d2 { padding-left: 46px; } .notes-row.d3 { padding-left: 66px; }
+.notes-lead { flex: 1; min-width: 16px; height: 0; border-bottom: 1.5px dotted color-mix(in srgb, var(--ink3) 60%, transparent); }
+.notes-row .no { flex: none; min-width: 1.2em; text-align: right; font: 500 16px/1.2 var(--latin); font-variant-numeric: lining-nums tabular-nums; color: var(--ink2); }
+.notes-row .no.tab { position: absolute; z-index: -2; left: calc(100% + 4px); top: 7px; width: 47px; height: 38px; padding-left: 12px; display: grid; place-items: center; font-size: 17px; color: var(--notes-tab-ink); background: var(--notes-tab); border-radius: 0 9px 9px 0; box-shadow: var(--edge); }
+.notes-row.d0 > .notes-lead { margin-right: 2px; }
+.notes-new { flex: none; align-self: flex-start; width: 7px; height: 7px; margin: 4px 0 0 -4px; border-radius: 50%; background: var(--acc-fill); }
+.notes-row.star::before { content: ""; position: absolute; left: -17px; top: 0; width: 9px; height: 24px; background: color-mix(in srgb, var(--tone) 74%, var(--ink)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }   /* 夾在這裡的書籤 */
+.notes-row.d1.star::before { left: 8px; } .notes-row.d2.star::before { left: 28px; } .notes-row.d3.star::before { left: 48px; } .notes-row:is(.d1, .d2, .d3).star::before { height: 20px; }
+.notes-pen { flex: none; align-self: flex-start; margin: -2px 0 -6px; } .notes-pen + .notes-pen { margin-left: -15px; } .notes-pen > .so-av { box-shadow: 0 0 0 1.5px var(--solid), 0 0 0 3px color-mix(in srgb, var(--acc) 70%, var(--solid)); }   /* 正在寫這一頁的人 */
+.notes-toc.blank .notes-row { color: var(--ink2); } .notes-toc.blank .notes-row .no.tab { color: var(--notes-tab-ink); }
+/* 整理：左邊的孔變成把手，拖著走的時候整組浮起來 */
+.notes-grip { flex: none; align-self: stretch; display: grid; place-items: center; width: 44px; margin: -14px -8px 0 -14px; color: var(--ink3); touch-action: none; cursor: grab; }
+.notes-row:is(.d1, .d2, .d3) .notes-grip { margin-top: -10px; }
+.notes-toc.sort .no.tab { opacity: .5; }
+.notes-list.drag { user-select: none; -webkit-user-select: none; touch-action: none; }
+.notes-list.drag .notes-row:not(.up) > * { opacity: .45; }
+.notes-list .up { z-index: 4; }
+.notes-list .up::after { content: ""; position: absolute; z-index: -1; inset: 0 -10px 0 -12px; border-radius: 10px; background: var(--solid2); box-shadow: var(--edge), var(--float); }
+.notes-drop { position: absolute; z-index: 5; left: 0; right: 0; top: 0; height: 2px; border-radius: 1px; background: var(--acc); pointer-events: none; }
+.notes-drop::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
+
+/* ── 一頁 ── */
+.notes-spread { position: relative; }
+.notes-leaf { position: relative; margin: 6px 10px 24px 8px; min-height: 600px; padding: 34px 22px 40px 38px; border-radius: 4px 14px 14px 4px; background: var(--notes-holes), var(--solid); box-shadow: var(--edge), var(--shadow); --face: var(--serif); }
+.notes-leaf.sans { --face: var(--sans); }
+.notes-ear { position: absolute; right: -10px; top: 26px; width: 10px; height: 54px; border-radius: 0 7px 7px 0; background: var(--notes-tab); box-shadow: var(--edge); }   /* 這一章的標籤 */
+.notes-ribbon { position: absolute; right: 22px; top: 0; width: 15px; height: 58px; background: color-mix(in srgb, var(--tone) 74%, var(--ink)); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 86%, 0 100%); }
+.notes-cover { margin: -34px -22px 28px -38px; } .notes-cover .so-pic, .notes-cover > img { display: block; width: 100%; border-radius: 4px 14px 0 0; } .notes-cover > img { aspect-ratio: 16 / 9; object-fit: cover; }
+.notes-top { margin-bottom: 26px; } .notes-top > .so-i { display: block; margin-bottom: 12px; color: color-mix(in srgb, var(--tone) 58%, var(--ink)); stroke-width: 1.4; }
+.notes-title { min-height: 44px; margin: -3px 0; padding: 3px 0; } .notes-top h1, .notes-title { font: 700 27px/1.42 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; text-wrap: balance; }
+.notes-top h1.small { font-size: 20px; }
+.notes-top .by { margin-top: 8px; font: 400 13px/1.6 var(--sans); color: var(--ink2); } .notes-top .by.wait { color: var(--warn); }
+.notes-text { position: relative; font: 400 var(--fs, 17px)/1.92 var(--face); text-align: justify; line-break: strict; overflow-wrap: break-word; hanging-punctuation: allow-end; text-autospace: normal; }
+.notes-text > * + * { margin-top: .82em; }
+.notes-void { color: var(--ink3); }
+.notes-text b { font-weight: 700; } .notes-text em { font-style: normal; text-emphasis: filled dot color-mix(in srgb, var(--ink2) 80%, transparent); text-emphasis-position: under right; -webkit-text-emphasis: filled dot; -webkit-text-emphasis-position: under right; }
+.notes-text s { color: var(--ink3); }
+.notes-mark { color: inherit; padding: .08em .12em; margin: 0 -.06em; border-radius: 2px; background: linear-gradient(transparent 52%, color-mix(in srgb, var(--warn) 40%, transparent) 52% 94%, transparent 94%); }   /* 螢光筆畫過的下半行 */
+.notes-c { padding: .1em .36em; border-radius: 5px; font: .84em/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--well); overflow-wrap: anywhere; }
+.notes-a { color: var(--sel); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .24em; text-decoration-color: color-mix(in srgb, var(--acc) 60%, transparent); overflow-wrap: anywhere; } .notes-a small { font: 400 .72em/1 var(--sans); color: var(--ink2); }
+.notes-w { color: var(--sel); text-decoration: none; box-shadow: inset 0 -1px color-mix(in srgb, var(--acc) 60%, transparent); } .notes-w.none { color: var(--ink2); box-shadow: none; text-decoration: underline dashed 1px var(--ink3); text-underline-offset: .24em; }
+.notes-w sup { margin-left: 2px; font: 500 .8em/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ink2); vertical-align: .42em; }
+.notes-veil { position: relative; border-radius: 3px; cursor: pointer; background: color-mix(in srgb, var(--ink) 78%, var(--solid)); -webkit-box-decoration-break: clone; box-decoration-break: clone; } .notes-veil::after { content: ""; position: absolute; inset: -8px -2px; }
+.notes-veil > span { visibility: hidden; } .notes-veil.on { background: color-mix(in srgb, var(--ink) 9%, transparent); } .notes-veil.on > span { visibility: visible; }
+.notes-h { position: relative; font-family: var(--serif); font-weight: 700; line-height: 1.5; letter-spacing: .02em; text-align: left; }
+.notes-h.n1 { font-size: 1.32em; } .notes-h.n2 { font-size: 1.12em; } .notes-h.n3 { font-size: 1em; color: color-mix(in srgb, var(--ink) 74%, var(--ink2)); }
+.notes-text > * + .notes-h.n1 { margin-top: 1.9em; } .notes-text > * + .notes-h.n2 { margin-top: 1.75em; } .notes-text > * + .notes-h.n3 { margin-top: 1.4em; } .notes-text > .notes-h + * { margin-top: .55em; }
+.notes-text > * + .b-h1 { margin-top: 2.5em; } .notes-text > * + .b-h2 { margin-top: 1.96em; } .notes-text > * + .b-h3 { margin-top: 1.4em; } .notes-text > :is(.b-h1, .b-h2, .b-h3) + * { margin-top: .55em; }
+.notes-sec { position: absolute; left: -38px; top: 50%; width: 44px; height: 44px; margin-top: -22px; padding-left: 22px; font: 500 15px/44px var(--latin); text-align: left; color: color-mix(in srgb, var(--tone) 62%, var(--ink)); }
+.notes-li { display: flex; align-items: flex-start; } .notes-li > :is(p, .notes-ta) { flex: 1; min-width: 0; } .notes-text > .notes-li + .notes-li, .notes-text > :is(.b-li, .b-ol, .b-todo) + :is(.b-li, .b-ol, .b-todo) { margin-top: .3em; }
+.notes-li.d1 { padding-left: 1.5em; } .notes-li.d2 { padding-left: 3em; } .notes-li.d3 { padding-left: 4.5em; }
+.notes-dot { flex: none; width: 1.3em; height: 1.92em; display: grid; place-items: center start; } .notes-dot::before { content: ""; width: 5px; height: 5px; margin-left: .22em; border-radius: 50%; background: color-mix(in srgb, var(--tone) 60%, var(--ink)); } :is(.d1, .d3) > .notes-dot::before { background: none; box-shadow: inset 0 0 0 1.2px var(--ink2); } .d2 > .notes-dot::before { height: 1.4px; width: 7px; border-radius: 0; background: var(--ink2); }
+.notes-no { flex: none; min-width: 1.5em; padding-right: .3em; font: 500 1.12em/1.714 var(--latin); font-variant-numeric: lining-nums tabular-nums; color: color-mix(in srgb, var(--tone) 50%, var(--ink)); }
+.notes-box { position: relative; flex: none; width: 1.95em; height: 1.92em; display: grid; place-items: center start; } .notes-box::after { content: ""; position: absolute; inset: -6px -4px -6px -12px; } .notes-box .so-check { width: 21px; height: 21px; border-radius: 6px; --i: 13px; } .so .notes-box:disabled { opacity: 1; }
+.notes-li.todo.on > p { color: var(--ink3); text-decoration: line-through 1px color-mix(in srgb, var(--ink3) 80%, transparent); }
+.notes-q { margin-left: 1.6em; margin-right: 1.2em; font-family: "Kaiti TC", "BiauKai", "DFKai-SB", "KaiTi", var(--serif); color: color-mix(in srgb, var(--ink) 80%, var(--ink2)); }   /* 書裡的引文：退兩格、換楷體 */
+.notes-code { position: relative; margin-left: -8px; margin-right: -6px; border-radius: 8px; background: var(--well); text-align: left; } .notes-code pre { padding: 14px 48px 14px 14px; overflow-x: auto; scrollbar-width: none; font: 13px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre; tab-size: 2; } .notes-code > .so-ib { position: absolute; right: 0; top: 0; --i: 17px; }
+.notes-hr { display: flex; justify-content: center; gap: 18px; padding: 1em 0; } .notes-hr i { width: 5px; height: 5px; transform: rotate(45deg); background: color-mix(in srgb, var(--tone) 60%, var(--ink)); }
+.notes-tb { overflow-x: auto; scrollbar-width: none; margin-right: -14px; padding-right: 14px; font-size: .86em; line-height: 1.6; text-align: left; } .notes-tb table { min-width: 100%; border-collapse: collapse; border: solid color-mix(in srgb, var(--ink) 62%, transparent); border-width: 1.6px 0; }
+.notes-tb :is(th, td) { padding: 8px 14px 8px 0; vertical-align: top; font-variant-numeric: tabular-nums; } .notes-tb :is(th, td):last-child { padding-right: 0; } .notes-tb :is(th, td) > p { min-width: 2.2em; max-width: 13em; } .notes-tb th { font-weight: 600; font-family: var(--sans); font-size: .94em; border-bottom: .7px solid color-mix(in srgb, var(--ink) 50%, transparent); } .notes-tb td { border-bottom: .5px solid var(--line); } .notes-tb tr:last-child > td { border-bottom: 0; } .notes-tb .r { text-align: right; } .notes-tb .r > p { margin-left: auto; } .notes-tb .c { text-align: center; } .notes-tb .c > p { margin: 0 auto; }
+.notes-plate { margin-top: 1.2em; margin-bottom: 1.2em; } .notes-plate .so-pic { display: block; width: 100%; border-radius: 3px; } .notes-img figcaption { margin-top: 8px; font: 400 12.5px/1.6 var(--sans); color: var(--ink2); text-align: left; }
+.notes-plate[data-n] { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .notes-plate[data-n] .so-pic { aspect-ratio: 1 !important; } .notes-plate[data-n="3"] > :first-child { grid-column: 1 / -1; } .notes-plate[data-n="3"] > :first-child .so-pic { aspect-ratio: 3 / 2 !important; }
+.notes-fork { position: relative; margin-left: -8px; margin-right: -6px; padding: 14px 14px 10px; border-radius: 10px; font-family: var(--sans); font-size: 15px; line-height: 1.7; text-align: left; box-shadow: inset 0 0 0 1.4px color-mix(in srgb, var(--warn) 70%, transparent); } .notes-fork h4 { margin-bottom: 10px; font: 600 13px/1.5 var(--sans); color: color-mix(in srgb, var(--warn) 62%, var(--ink)); } .notes-fork > .so-btn.text { margin-left: -12px; }
+.notes-fork .slip { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: end; padding: 10px 0 12px; border-top: 1px solid var(--line); } .notes-fork .slip small { grid-column: 1 / -1; font-size: 12px; color: var(--ink2); }
+.notes-end { margin-top: 44px; font-family: var(--serif); } .notes-end section { margin-bottom: 22px; } .notes-end h3 { margin-bottom: 2px; font: 500 12.5px/1.5 var(--sans); color: var(--ink2); }
+.notes-ref { display: flex; align-items: baseline; gap: 7px; width: 100%; min-height: 44px; padding-top: 10px; font: 400 15.5px/1.45 var(--serif); } .notes-ref b { font-weight: inherit; } .notes-ref .no { font: 500 16px/1.2 var(--latin); font-variant-numeric: lining-nums; color: var(--ink2); }
+.notes-end .folio { margin-top: 34px; text-align: center; font: 500 16px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ink2); } .notes-end .folio::before { content: "—"; margin-right: .7em; color: var(--ink3); } .notes-end .folio::after { content: "—"; margin-left: .7em; color: var(--ink3); }
+.notes-rail { display: none; }
+.notes-pens { position: absolute; right: -4px; top: 0; } .notes-here { position: absolute; right: 0; top: 0; display: block; transition: transform .3s var(--ease); } .notes-here > .so-av { box-shadow: 0 0 0 2px var(--solid), var(--shadow); }
+.notes-feet > .notes-foot { flex: none; }
+.notes-turn { animation: notes-next .26s var(--ease) both; } .notes-turn.back { animation-name: notes-prev; }
+@keyframes notes-next { from { opacity: .3; transform: translate3d(28px, 0, 0); } } @keyframes notes-prev { from { opacity: .3; transform: translate3d(-28px, 0, 0); } }
+.notes-text > .flash { animation: notes-flash 1.4s var(--ease) both; } @keyframes notes-flash { from { opacity: .25; } }
+
+/* ── 編輯：同一張紙。每一段前面的孔就是把手 ── */
+.notes-leaf.write { background: var(--solid); padding-bottom: 0; min-height: 100%; margin-bottom: 8px; } .write .notes-text { text-align: left; }
+.notes-title, .notes-ta { display: block; width: 100%; border: 0; border-radius: 0; background: none; resize: none; overflow: hidden; color: inherit; -webkit-appearance: none; appearance: none; }
+.notes-ta { padding: 0; font: inherit; letter-spacing: inherit; } .so :is(.notes-title, .notes-ta):focus-visible { outline: none; } :is(.notes-title, .notes-ta)::placeholder { color: var(--ink3); opacity: 1; }
+.notes-in.h1 { font: 700 1.32em/1.5 var(--serif); letter-spacing: .02em; } .notes-in.h2 { font: 700 1.12em/1.5 var(--serif); letter-spacing: .02em; } .notes-in.h3 { font: 700 1em/1.5 var(--serif); letter-spacing: .02em; }
+.notes-in.q { margin-left: 1.6em; margin-right: 1.2em; font-family: "Kaiti TC", "BiauKai", "DFKai-SB", "KaiTi", var(--serif); } .notes-in.code { margin-left: -8px; margin-right: -6px; padding: 14px; border-radius: 8px; background: var(--well); } .notes-in.code .notes-ta { font: 16px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace; white-space: pre-wrap; }
+.notes-b { position: relative; min-height: 1.92em; cursor: text; } .notes-b.b-img { cursor: default; } .notes-b > * { margin-top: 0; margin-bottom: 0; }
+.notes-hole { position: absolute; left: -43px; top: calc(.96em - 22px); width: 44px; height: 44px; display: grid; place-items: center; color: transparent; font-size: inherit; } .notes-hole::before { content: ""; position: absolute; left: 20px; top: 18px; width: 8px; height: 8px; border-radius: 50%; background: var(--notes-hole); } .notes-hole > .so-i { position: relative; left: 2px; opacity: 0; }
+.notes-b.hot > .notes-hole::before { background: color-mix(in srgb, var(--tone) 70%, var(--ink)); }
+.notes-b.sel > .notes-hole { color: var(--btn-ink); } .notes-b.sel > .notes-hole::before { left: 13px; top: 11px; width: 22px; height: 22px; background: var(--btn); } .notes-b.sel > .notes-hole > .so-i { opacity: 1; } .notes-b.sel::after { content: ""; position: absolute; z-index: 0; inset: -5px -10px -5px -8px; border-radius: 8px; background: var(--acc-soft); pointer-events: none; }
+.notes-wait { display: flex; align-items: center; gap: 10px; min-height: 120px; justify-content: center; border-radius: 6px; font: 400 13.5px/1.5 var(--sans); color: var(--ink2); background: var(--well); } .notes-p.void { color: var(--ink3); min-height: 1.92em; }
+.notes-tail { display: block; width: 100%; min-height: 260px; }
+.notes-ruler { position: absolute !important; left: 0; top: 0; visibility: hidden; white-space: pre-wrap; pointer-events: none; }
+.so-foot.notes-tools { flex-direction: column; gap: 0; padding: 0; background: var(--solid); box-shadow: 0 -1px 0 var(--line); } .notes-tools::before { display: none; } .notes-tools > * { flex: none; }
+.notes-bar { display: flex; align-items: center; min-height: 48px; padding: 2px 4px calc(env(safe-area-inset-bottom, 0px) + 22px); } .notes-kb .notes-bar { padding-bottom: 2px; }
+.notes-bar > .mid { flex: 1; min-width: 0; display: flex; align-items: center; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; } .notes-bar > .so-btn { margin: 0 12px 0 0; }
+.notes-t { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink2); border-radius: 12px; } .notes-t[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); }
+.notes-bar.pick > .mid { justify-content: space-between; padding: 0 6px; } .notes-act { flex: none; min-width: 52px; min-height: 52px; padding: 0 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 500 12px/1.2 var(--sans); color: var(--ink2); --i: 20px; } .notes-act.bad { color: var(--bad); }
+.notes-tray { display: grid; grid-template-columns: repeat(4, 1fr); max-height: 196px; overflow-y: auto; scrollbar-width: none; padding: 8px 8px 4px; border-bottom: 1px solid var(--line); } .notes-tray button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 60px; font: 500 12.5px/1.2 var(--sans); color: var(--ink2); border-radius: 12px; } .notes-tray button > .so-i { color: var(--ink); } .notes-tray button > span { max-width: 100%; }
+.notes-tray.wiki { display: block; padding: 4px 20px; } .notes-tray.wiki button { flex-direction: row; justify-content: flex-start; width: 100%; min-height: 46px; gap: 10px; font: 400 16px/1.4 var(--serif); color: var(--ink); } .notes-tray.wiki button + button { box-shadow: 0 -1px 0 var(--line); } .notes-tray.wiki i { margin-left: auto; font: 500 16px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ink2); }
+.notes-gridbox { overflow: auto; margin: 0 calc(var(--pad) * -1); padding: 2px var(--pad) 20px; } .notes-grid { display: grid; grid-template-columns: repeat(var(--n), 1fr); min-width: calc(var(--n) * 108px); border: solid color-mix(in srgb, var(--ink) 60%, transparent); border-width: 1.6px 0; } .notes-grid input { min-width: 0; width: 100%; height: 48px; padding: 0 10px; border: 0; border-radius: 0; background: none; font-size: 16px; outline: none; box-shadow: 0 -1px 0 var(--line); -webkit-appearance: none; appearance: none; } .notes-grid input.th { font-weight: 600; box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 40%, transparent); } .so .notes-grid input:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+.notes-gridbar { flex: 1; } .notes-acts { display: flex; justify-content: space-between; margin: -4px 0 8px; }
+
+/* ── 版次：一版佔一個孔 ── */
+.notes-leaf.notes-past { min-height: 560px; padding-bottom: 28px; } .notes-past .notes-top { margin-bottom: 14px; padding-bottom: 18px; border-bottom: 1.6px solid color-mix(in srgb, var(--ink) 60%, transparent); } .notes-past .notes-top h1 { font-size: 23px; }
+.notes-past li > button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; } .notes-past li + li { border-top: 1px solid var(--line); }
+.notes-past .dot { position: absolute; left: -27px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: var(--notes-hole); } .notes-past .now .dot { background: color-mix(in srgb, var(--tone) 70%, var(--ink)); }
+.notes-past .seal { flex: none; width: 34px; height: 34px; display: grid; place-items: center; margin-right: -2px; border-radius: 5px; transform: rotate(-3deg); font: 700 17px/1 var(--serif); color: var(--bad); box-shadow: inset 0 0 0 1.8px var(--bad); }   /* 舊書版權頁上的檢印 */
+.notes-past .t { flex: 1; min-width: 0; } .notes-past .t b { display: block; font: 500 16px/1.45 var(--sans); font-variant-numeric: tabular-nums; } .notes-past .named .t b { font: 700 17px/1.45 var(--serif); } .notes-past .t small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.notes-past .d { flex: none; font: 500 13px/1.3 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink2); text-align: right; } .notes-past .d :is(ins, del) { display: block; text-decoration: none; background: none; } .notes-past .d ins { color: var(--sel); } .notes-past .d del { color: var(--bad); }
+.notes-key { display: flex; gap: 16px; margin: -10px 0 18px; font-size: 12.5px; }
+.notes-seg { margin: 0 var(--pad) 16px; } :is(.notes-seg, .notes-set > .so-seg) > button { min-height: 44px; color: color-mix(in srgb, var(--ink) 55%, var(--ink2)); } :is(.notes-seg, .notes-set > .so-seg) > button[aria-selected="true"] { color: var(--ink); } .notes-set > .so-step > button { height: 44px; }
+.notes-leaf :is(ins, del) { text-decoration-thickness: 1.4px; text-underline-offset: .22em; } .notes-leaf ins { color: var(--sel); text-decoration-line: underline; background: color-mix(in srgb, var(--acc) 16%, transparent); } .notes-leaf del { color: color-mix(in srgb, var(--bad) 82%, var(--ink)); text-decoration-line: line-through; }
+.proof > * { position: relative; } .proof > :is(.add, .cut, .mix, .look)::before { content: ""; position: absolute; left: -14px; top: .3em; bottom: .3em; width: 2.4px; border-radius: 1px; background: color-mix(in srgb, var(--acc) 80%, var(--ink)); } .proof > .cut::before { background: var(--bad); } .proof > .look::before { background: var(--ink3); } .proof > .same { color: var(--ink2); } .proof > .cut .so-pic { opacity: .45; }
+.proof .fold { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; font: 400 13px/1.5 var(--sans); color: var(--ink2); } .proof .fold::after { content: ""; flex: 1; border-bottom: 1.5px dotted color-mix(in srgb, var(--ink3) 60%, transparent); }
+
+/* ── 小面板 ── */
+.notes-forms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 14px; padding-bottom: 12px; } .notes-forms button { text-align: center; } .notes-forms button > b { display: block; margin-top: 8px; font: 500 14px/1.4 var(--sans); }
+.notes-thumb { position: relative; display: grid; place-items: center; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px 8px 8px 3px; background: var(--solid2); box-shadow: inset 0 0 0 1px var(--line2), var(--puff); color: var(--ink2); } .notes-mini { position: absolute; left: 0; top: 0; width: 300px; padding: 26px 20px 0 26px; transform: scale(.36); transform-origin: 0 0; text-align: left; font: 400 17px/1.7 var(--serif); color: var(--ink); --fs: 17px; --face: var(--serif); } .notes-mini > strong { display: block; margin-bottom: 16px; font: 700 30px/1.3 var(--serif); } .notes-mini > * + * { margin-top: .7em; } .notes-mini :is(p, h2, h3, h4):empty, .notes-mini td > p:empty { min-width: 3em; height: 1.7em; background: linear-gradient(transparent 74%, var(--line2) 74% 82%, transparent 82%); } .notes-mini .notes-li > p:empty { max-width: 78%; }
+.notes-outline { margin: 0 -4px; } .notes-outline button { display: block; width: 100%; min-height: 46px; padding: 8px 4px; font: 600 16px/1.5 var(--serif); } .notes-outline button + button { border-top: 1px solid var(--line); } .notes-outline .n2 { padding-left: 24px; font-weight: 400; } .notes-outline .n3 { padding-left: 44px; font-weight: 400; font-size: 15px; color: var(--ink2); }
+.notes-try { margin-bottom: 16px; padding: 18px 20px; border-radius: var(--r-sm); background: var(--surface2); font: 400 var(--fs, 17px)/1.92 var(--serif); } .notes-try.sans { font-family: var(--sans); } .notes-set { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 60px; } .notes-set > .so-seg { width: 180px; }
+.notes-lb { margin: 22px 4px 10px; font: 500 13px/1.4 var(--sans); color: var(--ink2); } .notes-lb:first-child { margin-top: 0; } .notes-dress .so-pic { display: block; border-radius: 12px; margin-bottom: 12px; }
+.notes-tones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .notes-tones button { height: 44px; display: grid; place-items: center; border-radius: 0 9px 9px 0; color: transparent; background: color-mix(in srgb, var(--tone) 40%, var(--solid)); box-shadow: var(--edge); } .notes-tones [aria-checked="true"] { color: color-mix(in srgb, var(--tone) 30%, var(--ink)); }
+.notes-icons { display: grid; grid-template-columns: repeat(7, 1fr); } .notes-icons button { height: 48px; display: grid; place-items: center; border-radius: 12px; font-size: 14px; color: var(--ink2); } .notes-icons [aria-checked="true"] { color: var(--sel); background: var(--acc-soft); }
+.notes-hint { margin: 28px var(--pad); font-size: 14px; color: var(--ink2); text-align: center; } .proof .notes-hint { margin: 20px 0; }
+.notes-hits { margin: 4px var(--pad) 24px; } .notes-hits section { padding: 4px 0 10px; } .notes-hits .notes-ref { font-weight: 600; font-size: 17px; padding-top: 12px; } .notes-hits .s { display: block; width: 100%; min-height: 44px; padding: 3px 32px 7px 0; font-size: 14px; line-height: 1.7; color: var(--ink2); } .notes-hits .s small { display: block; font-size: 12px; color: var(--ink3); } .notes-hits mark { color: var(--ink); background: linear-gradient(transparent 48%, color-mix(in srgb, var(--warn) 42%, transparent) 48%); } .notes-hits .more { font-size: 12.5px; color: var(--ink2); }
+.notes-files { padding: 4px 0 18px; } .notes-files p { display: flex; align-items: center; gap: 10px; min-height: 40px; color: var(--ink2); } .notes-files p > span { flex: 1; color: var(--ink); } .notes-files small { flex: none; font-size: 13px; }
+
+/* ── 平板：目次左邊一欄標題，右邊一欄清單；長的一頁把大綱放在頁邊 ── */
+html.wos-wide .notes-toc { display: grid; grid-template-columns: 164px minmax(0, 1fr); gap: 0 36px; margin: 10px 58px 32px 22px; min-height: 860px; padding: 44px 26px 60px 56px; } html.wos-wide .notes-side { margin: 0; } html.wos-wide .notes-mu { display: block; font-size: 34px; } html.wos-wide .notes-n { float: none; margin-top: 6px; } html.wos-wide .notes-list { padding-top: 4px; }
+html.wos-wide .notes-quick { display: block; margin-top: 28px; } html.wos-wide .notes-quick h3 { margin-bottom: 4px; font: 500 12.5px/1.5 var(--sans); color: var(--ink2); } html.wos-wide .notes-quick button { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 8px; width: 100%; min-height: 44px; padding: 8px 0; font: 400 15px/1.45 var(--serif); } .notes-quick i { font: 500 15px/1 var(--latin); color: var(--ink2); } .notes-quick small { grid-column: 1 / -1; font: 400 12px/1.5 var(--sans); color: var(--ink2); }
+html.wos-wide .notes-row .no.tab { left: calc(100% + 14px); width: 56px; }
+html.wos-wide .notes-leaf { margin: 10px 24px 32px 20px; padding: 52px 56px 56px 66px; min-height: 880px; } html.wos-wide .notes-cover { margin: -52px -56px 36px -66px; } html.wos-wide .notes-top h1, html.wos-wide .notes-title { font-size: 34px; } html.wos-wide .notes-sec { left: -44px; } html.wos-wide .notes-hole { left: -59px; }
+html.wos-wide .notes-spread.long { display: grid; grid-template-columns: 1fr 128px; } html.wos-wide .notes-spread.long .notes-leaf { margin-right: 14px; padding-right: 40px; padding-left: 58px; } html.wos-wide .long .notes-cover { margin-right: -40px; margin-left: -58px; } 
+html.wos-wide .long .notes-rail { display: block; position: sticky; top: 12px; align-self: start; padding: 30px 16px 0 6px; } html.wos-wide .notes-rail button { display: block; width: 100%; min-height: 44px; padding: 8px 0; font: 600 13.5px/1.5 var(--serif); } html.wos-wide .notes-rail :is(.n2, .n3) { padding-left: 10px; font-weight: 400; color: var(--ink2); }
+html.wos-wide .notes-tones { grid-template-columns: repeat(8, 1fr); } html.wos-wide .notes-forms { grid-template-columns: repeat(6, 1fr); } html.wos-wide .notes-mini { transform: scale(.29); } html.wos-wide .notes-tray:not(.wiki) { grid-template-columns: repeat(6, 1fr); } html.wos-wide .notes-icons { grid-template-columns: repeat(11, 1fr); }
+
+/* ── 帶出去 ── */
+.notes-shots { position: absolute; left: -5000px; top: 0; width: 430px; padding: 20px; background: var(--bg); } .notes-shots .notes-leaf { margin: 0; min-height: 0; }
+.notes-print { display: none; }
+@media print {
+  @page { size: A4; margin: 20mm 22mm; }
+  html.notes-printing, html.notes-printing body { display: block !important; position: static !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; transform: none !important; background: #fff !important; }   /* lint-ok 內容美術：紙是白的 */
+  html.notes-printing body > :not(.notes-print) { display: none !important; }
+  html.notes-printing .notes-print { --ink: #1C1C1E; --ink2: #55585E; --ink3: #8A8D93; --line: #D9DBDF; --line2: #C2C5CA; --solid: #fff; --well: #F3F3F1; --sel: #1C1C1E; --acc: #7F9CC4; --warn: #D9B274; --bad: #A4473C; --tone: #6B7280; --serif: "Songti TC", "Noto Serif TC", Georgia, serif; --sans: "PingFang TC", "Noto Sans TC", sans-serif; --latin: Georgia, serif; --face: var(--serif); --fs: 11pt; display: block; color: var(--ink); font: 11pt/1.8 var(--serif); }   /* lint-ok 內容美術：紙是白的 */
+  :where(.notes-print) * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; } :where(.notes-print) :where(h1, h2, h3, h4, p, figure, blockquote, pre, ol) { margin: 0; padding: 0; } .notes-print article { break-before: page; } .notes-print > article:first-child { break-before: auto; } .notes-print article.sans { --face: var(--sans); } .notes-print h1 { font: 700 22pt/1.4 var(--serif); } .notes-print .by { margin: 2mm 0 8mm; font: 9pt/1.5 var(--sans); color: var(--ink2); } .notes-print .notes-cover { margin: 0 0 8mm; } .notes-print .notes-cover > img { width: 100%; border-radius: 0; } .notes-print .so-pic { display: block; width: auto; aspect-ratio: auto !important; } .notes-print .so-pic img { display: block; width: auto; height: auto; max-width: 100%; max-height: 120mm; } .notes-print .notes-text { font-size: 11pt; } .notes-print .notes-h { break-after: avoid; } .notes-print :is(.notes-plate, .notes-tb, .notes-li, .notes-code) { break-inside: avoid; } .notes-print .so-check { width: 11pt; height: 11pt; border: .8pt solid var(--ink2); border-radius: 2pt; display: grid; place-items: center; } .notes-print .so-check svg { width: 9pt; height: 9pt; fill: none; stroke: transparent; stroke-width: 3; } .notes-print .so-check.on svg { stroke: var(--ink); } .notes-print button { padding: 0; border: 0; background: none; } .notes-print .notes-veil { background: #333; }   /* lint-ok 內容美術：紙是白的 */
+  .notes-print .toc h1 { margin-bottom: 8mm; } .notes-print .toc li { display: flex; align-items: baseline; gap: 2mm; font-size: 12pt; line-height: 2.1; list-style: none; } .notes-print .toc b { font-weight: 400; } .notes-print .toc i { flex: 1; border-bottom: 1pt dotted var(--ink3); }
+}

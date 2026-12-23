@@ -1,0 +1,99 @@
+/* 年度回顧（前綴 yr-）。一頁是 100 格寬，尺寸都用 --u：手機滿版、平板放大、存出去的 9:16，用的是同一份。
+   三種紙輪著來：paper 白、wash 淡色、deep 主色；顏色跟著色調走，照片、書背、底片是內容，不跟著變。 */
+.yr-view { background: var(--solid); }
+.yr-view > .so-bar { position: absolute; left: 0; right: 0; top: 0; z-index: 4; color: var(--ink); transition: color .25s var(--ease); }
+.yr-view > .so-bar .so-bar-t { opacity: 0; }
+.yr-view[data-on="deep"] > .so-bar { color: #fff; } .yr-view > .so-bar .so-ib { color: inherit; } /* lint-ok 主色底上的白 */
+.yr-view > .so-body { padding: 0; overflow: hidden; }
+html.wos-wide .yr-view.so-view > .so-bar { padding-left: 14px; padding-right: 14px; } html.wos-wide .yr-view.so-view > .so-body { padding: 0; }
+.yr-view .so-in, .yr-wait { height: 100%; } .yr-wait { display: grid; align-content: center; padding: 60px var(--pad) 40px; }
+.yr-book { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; } .yr-book::-webkit-scrollbar { display: none; }
+.so .yr-book:focus-visible { outline: none; }
+.yr-s { flex: 0 0 100%; min-width: 0; height: 100%; container-type: size; scroll-snap-align: start; scroll-snap-stop: always; }
+/* 翻到哪裡：底下一條細線 */
+.yr-line { position: absolute; z-index: 3; left: 20px; right: 20px; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--ink) 16%, transparent); pointer-events: none; overflow: hidden; }
+.yr-line > i { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; transform: scaleX(0); transition: transform .3s var(--ease); }
+.yr-view[data-on="deep"] .yr-line { background: rgba(255, 255, 255, .28); } .yr-view[data-on="deep"] .yr-line > i { background: #fff; } /* lint-ok 主色底上的白 */
+html.wos-wide .yr-line { left: 50%; right: auto; width: 240px; margin-left: -120px; }
+
+.yr-p { --u: min(1cqw, .5625cqh); --yb: var(--solid); --yi: var(--ink); --ys: var(--ink2); --ya: var(--acc-fill); --yl: var(--line2);
+  position: relative; display: flex; flex-direction: column; height: 100%; padding: 0 calc((100cqw - var(--u) * 84) / 2); overflow: hidden; color: var(--yi); background: var(--yb); font: 400 calc(var(--u) * 3.7)/1.75 var(--sans); }
+.yr-p.wash { --yb: color-mix(in srgb, var(--acc-fill) 15%, var(--solid)); --yl: color-mix(in srgb, var(--acc-fill) 36%, var(--solid)); --ys: color-mix(in srgb, var(--ink2) 72%, var(--ink)); }
+.yr-p.deep { --yb: color-mix(in srgb, var(--acc-fill) 72%, var(--ink)); --yi: #fff; --ys: color-mix(in srgb, #fff 84%, var(--yb)); --ya: #fff; --yl: rgba(255, 255, 255, .3); } /* lint-ok 主色底上的白 */
+html.wk-night .yr-p.deep { --yb: color-mix(in srgb, var(--acc-fill) 32%, var(--solid)); }
+.yr-p > header { flex: none; display: flex; align-items: center; justify-content: center; height: calc(env(safe-area-inset-top, 0px) + 60px); padding-top: env(safe-area-inset-top, 0px); font: 700 calc(var(--u) * 3.9)/1.4 var(--serif); letter-spacing: .08em; }
+.yr-p > footer { flex: none; position: relative; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 38px); font-size: calc(var(--u) * 3.2); line-height: 1.4; color: var(--ys); }
+.yr-p > footer > span:last-child { font: 400 calc(var(--u) * 5)/1 var(--latin); font-variant-numeric: lining-nums; }
+.yr-b { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--u) * 2) 0 calc(var(--u) * 6); }
+.yr-s.still .yr-p > header { height: calc(var(--u) * 15); padding-top: calc(var(--u) * 1.5); } .yr-s.still .yr-p > footer { padding-bottom: calc(var(--u) * 7); }
+.yr-p svg { display: block; flex: none; overflow: visible; } .yr-p svg text { font-family: var(--serif); font-weight: 700; text-anchor: middle; fill: currentColor; }
+
+.yr-say > p > b { display: block; margin-left: -.03em; font: 300 calc(var(--u) * 37)/.8 var(--latin); font-variant-numeric: lining-nums; letter-spacing: -.035em; } .yr-say > p > b.long { font-size: calc(var(--u) * 27); }
+.yr-say > p > span { display: block; margin-top: calc(var(--u) * 3.4); font: 700 calc(var(--u) * 8)/1.3 var(--serif); letter-spacing: .04em; }
+.yr-say > small { display: block; font-size: calc(var(--u) * 3.7); line-height: 1.75; color: var(--ys); } .yr-say > p + small { margin-top: calc(var(--u) * 1.8); }
+.yr-note { font-size: calc(var(--u) * 3.5); line-height: 1.75; color: var(--ys); }
+
+/* ── 封面 ── */
+.yr-cover > header { opacity: .86; }
+.yr-p .yr-rings { position: absolute; left: calc(var(--u) * -8); top: calc(var(--u) * -20); width: calc(var(--u) * 152); height: calc(var(--u) * 152); fill: none; stroke: #fff; stroke-width: 2.4; stroke-linejoin: round; } .yr-rings path { opacity: .3; } .yr-rings .h { stroke-width: 5.5; opacity: .62; } /* lint-ok 主色底上的白 */
+.yr-cover .yr-b { justify-content: flex-end; padding-bottom: calc(var(--u) * 7); }
+.yr-year { position: relative; } .yr-year > p { font: 700 calc(var(--u) * 8.4)/1.3 var(--serif); letter-spacing: .04em; } .yr-year > p.long { font-size: calc(var(--u) * 6); }
+.yr-year > b { display: block; margin: calc(var(--u) * 1.6) 0 0 -.045em; font: 300 calc(var(--u) * 49)/.76 var(--latin); font-variant-numeric: lining-nums; letter-spacing: -.045em; }
+.yr-year > small { display: block; margin-top: calc(var(--u) * 5); font-size: calc(var(--u) * 3.9); color: var(--ys); }
+.yr-key { position: relative; display: flex; align-items: center; gap: 8px; margin-top: calc(var(--u) * 5); font-size: calc(var(--u) * 3.4); color: var(--ys); } .yr-key > .so-btn.main { min-width: 132px; } .yr-key > .so-btn.text { color: #fff; } /* lint-ok 主色底上的白 */
+
+/* ── 好友：正字 ── */
+.yr-tally { margin-top: calc(var(--u) * 4); fill: none; stroke-width: var(--w); stroke-linecap: round; } .yr-tally .old { stroke: color-mix(in srgb, var(--yi) 24%, var(--yb)); } .yr-tally .new { stroke: var(--ya); }
+
+/* ── 說過的話：稿紙 ── */
+.yr-essay { font-size: 1px; } .yr-essay .g { fill: none; stroke: color-mix(in srgb, var(--ya) 52%, var(--yb)); stroke-width: .16; } .yr-essay .o { fill: none; stroke: var(--bad); stroke-width: .3; } .yr-essay .q { font-weight: 700; } .yr-essay text { font-weight: 500; }
+.yr-essay .p { fill: none; stroke: currentColor; stroke-width: .3; } .yr-essay .c { fill: none; stroke: currentColor; stroke-width: .5; stroke-linecap: round; }
+.yr-hours svg { fill: color-mix(in srgb, var(--ya) 42%, var(--yb)); } .yr-hours .on { fill: var(--ya); } .yr-hours p { display: flex; margin-top: calc(var(--u) * 1.4); } .yr-hours p > span { flex: 1; font-size: calc(var(--u) * 3.1); line-height: 1.4; color: var(--ys); }
+
+/* ── 一起做過的事：字的大小就是多少 ── */
+.yr-bill { margin-top: calc(var(--u) * 3); } .yr-bill > p { display: flex; gap: .7em; font: 700 calc(var(--u) * 10)/1.34 var(--serif); white-space: nowrap; } .yr-bill > p.full { justify-content: space-between; gap: 0; } .yr-bill > p.on { color: var(--ya); }
+.yr-bill sup { margin-left: .12em; vertical-align: .72em; font: 400 .44em/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ys); }
+
+/* ── 動態：剪成一條一條的底片 ── */
+.yr-film { flex: none; margin: 0 calc((100cqw - var(--u) * 84) / -2); display: grid; gap: calc(var(--u) * 2.4); }
+.yr-film .strip { padding: 0 0 calc(var(--u) * .1); background: #1A1916; color: #D99A4E; transform: translateX(var(--x)) rotate(var(--r)); margin: 0 calc(var(--u) * -8); box-shadow: 0 calc(var(--u) * 1.4) calc(var(--u) * 3) calc(var(--u) * -1.2) rgba(16, 24, 36, .5); } /* lint-ok 內容美術：底片 */
+.yr-film .strip > i { position: relative; display: flex; justify-content: space-around; height: calc(var(--u) * 5); font: 500 calc(var(--u) * 1.8)/1 var(--sans); font-style: normal; } .yr-film .strip > i > span { padding-top: calc(var(--u) * .45); letter-spacing: .1em; }
+.yr-film .strip > i::after { content: ""; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * .7); height: calc(var(--u) * 1.9); background: repeating-linear-gradient(90deg, transparent 0 calc(var(--u) * 1.1), var(--yb) calc(var(--u) * 1.1) calc(var(--u) * 3.1), transparent calc(var(--u) * 3.1) calc(var(--u) * 4.2)); } .yr-film .strip > i:last-child::after { bottom: auto; top: calc(var(--u) * 1.2); }
+.yr-film .strip > div { display: flex; gap: calc(var(--u) * 1.2); padding: 0 calc(var(--u) * 1.2); }
+.yr-film .f { position: relative; flex: 1; aspect-ratio: 3 / 2; display: grid; place-items: center; overflow: hidden; background: #2B2925; } /* lint-ok 內容美術：底片 */
+.yr-film.c1 .f { flex: 0 0 calc(var(--u) * 72); margin: 0 auto; } .yr-film .f > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s var(--ease); } .yr-film .f > img.ok, .still .yr-film .f > img { opacity: 1; }
+.yr-film .f > b { font: 300 calc(var(--u) * 13)/1 var(--latin); font-variant-numeric: lining-nums; } .yr-film .f > em { position: absolute; left: calc(var(--u) * 1.2); bottom: calc(var(--u) * .9); font: 500 calc(var(--u) * 2.6)/1.2 var(--sans); color: #fff; text-shadow: 0 0 calc(var(--u) * .8) rgba(0, 0, 0, .7); } .yr-film .f.n > em { color: inherit; text-shadow: none; } /* lint-ok 照片上的字 */
+
+/* ── 坑單：書架 ── */
+.yr-shelf { margin: calc(var(--u) * 2) calc((100cqw - var(--u) * 84) / -2) 0; } .yr-shelf > div { display: flex; align-items: flex-end; gap: calc(var(--u) * .3); min-height: calc(var(--u) * 41); padding: calc(var(--u) * 3) calc((100cqw - var(--u) * 84) / 2) 0; border-bottom: calc(var(--u) * 2) solid color-mix(in srgb, var(--ya) 58%, var(--yb)); box-shadow: 0 calc(var(--u) * 1.6) calc(var(--u) * 2) calc(var(--u) * -1.4) rgba(16, 24, 36, .3); }
+.yr-shelf .face { position: relative; flex: none; margin-right: calc(var(--u) * 1.7); overflow: hidden; border-radius: 1px 2px 2px 1px; box-shadow: calc(var(--u) * .6) 0 calc(var(--u) * 1.4) calc(var(--u) * -.5) rgba(16, 24, 36, .55); } .yr-shelf .face > svg, .yr-shelf .face > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .yr-p .yr-shelf text { text-anchor: inherit; font-weight: inherit; fill: inherit; } .yr-p .yr-shelf text[text-anchor="middle"] { text-anchor: middle; }
+.yr-p .yr-shelf text.s { font-family: var(--sans); }
+.yr-shelf > div > i { position: relative; flex: none; border-radius: 1px 1px 0 0; background: var(--c); box-shadow: inset calc(var(--u) * -.4) 0 calc(var(--u) * .5) rgba(0, 0, 0, .2), inset calc(var(--u) * .25) 0 0 rgba(255, 255, 255, .16); }
+.yr-shelf i::before { content: ""; position: absolute; left: 0; right: 0; top: 14%; height: 1px; background: rgba(255, 255, 255, .5); box-shadow: 0 calc(var(--u) * 1) 0 rgba(255, 255, 255, .5); } .yr-shelf .s1::before { left: 22%; right: 22%; top: 12%; height: 34%; background: rgba(255, 252, 244, .86); box-shadow: none; } .yr-shelf .s2::before { top: auto; bottom: 12%; } .yr-shelf .s3::before { display: none; }
+.yr-shelf.bare > div { min-height: calc(var(--u) * 60); }
+
+/* ── 禮物：擺在桌上 ── */
+.yr-gifts .yr-b { padding-bottom: 0; } .yr-table { position: relative; z-index: 1; flex: none; height: calc(var(--u) * 100); margin: 0 calc((100cqw - var(--u) * 100) / -2 + (100cqw - var(--u) * 100) / 2) 0; width: calc(var(--u) * 100); margin-left: calc(var(--u) * -8); }
+.yr-table::before { content: ""; position: absolute; left: -50cqw; right: -50cqw; top: calc(var(--u) * 42); height: 100cqh; background: color-mix(in srgb, var(--ya) 26%, var(--yb)); } .yr-table > span { position: absolute; } .yr-table img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.yr-gifts > footer { color: var(--yi); }
+
+/* ── 日子：撕下來的日曆紙 ── */
+.yr-leaf { position: relative; align-self: center; display: flex; flex-direction: column; align-items: center; width: calc(var(--u) * 70); min-height: calc(var(--u) * 94); margin-top: calc(var(--u) * 5); padding: calc(var(--u) * 5) calc(var(--u) * 6) calc(var(--u) * 6); background: var(--solid); color: var(--ink); --d: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 calc(var(--u) * 1.2) 0 calc(var(--u) * -.5) var(--solid2), 0 calc(var(--u) * 1.3) 0 calc(var(--u) * -.4) var(--line2), 0 calc(var(--u) * 2.4) 0 calc(var(--u) * -1.1) var(--solid2), 0 calc(var(--u) * 2.5) 0 calc(var(--u) * -1) var(--line2), 0 calc(var(--u) * 7) calc(var(--u) * 9) calc(var(--u) * -5) rgba(16, 24, 36, .36); }
+.yr-leaf.sun { --d: var(--bad); } .yr-leaf.sat { --d: var(--ok); }
+.yr-leaf::before { content: ""; position: absolute; left: 0; right: 0; top: calc(var(--u) * -3.4); height: calc(var(--u) * 3.4); border-radius: calc(var(--u) * .8) calc(var(--u) * .8) 0 0; background: var(--ya); }
+.yr-leaf > header { display: flex; justify-content: space-between; align-self: stretch; font: 700 calc(var(--u) * 4.4)/1.4 var(--serif); color: var(--d); }
+.yr-leaf > b { margin-top: calc(var(--u) * 5); font: 900 calc(var(--u) * 45)/.86 "WarmthDidone", var(--latin); font-variant-numeric: lining-nums; letter-spacing: -.04em; color: var(--d); } .yr-leaf > p { margin-top: calc(var(--u) * 4.4); font: 700 calc(var(--u) * 5)/1.4 var(--serif); letter-spacing: .3em; text-indent: .3em; color: var(--d); }
+.yr-leaf > h3 { align-self: stretch; margin-top: calc(var(--u) * 4); padding-top: calc(var(--u) * 4); border-top: 1px solid var(--line2); font: 700 calc(var(--u) * 6)/1.45 var(--serif); text-align: center; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .yr-leaf > small { margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 3.6); color: var(--ink2); }
+.yr-leaf.bare { justify-content: center; } .yr-leaf.bare > b { margin: 0; }
+
+/* ── 最熱鬧的月份 ── */
+.yr-month > b { display: block; margin-left: -.03em; font: 700 calc(var(--u) * 40)/1.08 var(--serif); letter-spacing: .02em; white-space: nowrap; } .yr-month.three > b { font-size: calc(var(--u) * 27.4); } .yr-month > span { display: block; margin-top: calc(var(--u) * 1); font: 700 calc(var(--u) * 8)/1.3 var(--serif); letter-spacing: .04em; }
+.yr-waves svg { fill: none; stroke: rgba(255, 255, 255, .42); stroke-width: var(--w); } .yr-waves .on { stroke: #fff; } .yr-waves p { display: flex; margin-top: calc(var(--u) * 1.8); } .yr-waves p > span { flex: 1; text-align: center; font: 400 calc(var(--u) * 4.4)/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ys); } .yr-waves p > .on { color: #fff; font-weight: 400; text-decoration: underline; text-underline-offset: .3em; text-decoration-thickness: 1px; } /* lint-ok 主色底上的白 */
+
+/* ── 版權頁 ── */
+.yr-last .yr-b { justify-content: flex-end; gap: calc(var(--u) * 12); }
+.yr-last h2 { font: 700 calc(var(--u) * 8.4)/1.35 var(--serif); letter-spacing: .04em; } .yr-last h2.long { font-size: calc(var(--u) * 6); } .yr-last dl { margin-top: calc(var(--u) * 5); border-top: 1px solid var(--yi); } .yr-last dl > div { display: flex; gap: calc(var(--u) * 4); padding: calc(var(--u) * 2.4) 0; border-bottom: 1px solid var(--yl); font-size: calc(var(--u) * 3.8); line-height: 1.6; } .yr-last dt { flex: none; width: calc(var(--u) * 16); color: var(--ys); } .yr-last dd { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.yr-code svg { fill: none; stroke: var(--yi); stroke-width: var(--w); } .yr-code p { display: flex; justify-content: space-between; margin-top: calc(var(--u) * 1.4); font: 400 calc(var(--u) * 4)/1.2 var(--latin); font-variant-numeric: lining-nums; letter-spacing: .1em; } .yr-code small { display: block; margin-top: calc(var(--u) * 2); font-size: calc(var(--u) * 3.3); color: var(--ys); }
+
+/* ── 單獨一頁的面板 ── */
+.yr-frame { width: 216px; height: 384px; margin: 2px auto 4px; overflow: hidden; border-radius: 10px; box-shadow: var(--edge), var(--shadow); } .yr-frame > .yr-s { flex: none; width: 540px; height: 960px; transform: scale(.4); transform-origin: 0 0; }
