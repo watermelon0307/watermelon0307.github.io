@@ -7,7 +7,7 @@
    - 麥克風／相機：這個網站經由 getUserMedia 正在使用時亮橘燈／綠燈
    - 充電：瀏覽器有提供 Battery API 才顯示（iPhone Safari 沒有）
    AirDrop、地圖導航、外送、航班、比分：網頁拿不到這些資料，所以不做假的。
-   造型（跟著聊天排版／開場主題、經典黑、固定一款）：os/island-skins.js；這裡只負責大小、位置、狀態（data-state、data-hw）與內容。
+   造型（跟著聊天主題／開場主題、經典黑、固定一款）：os/island-skins.js；這裡只負責大小、位置、狀態（data-state、data-hw）與內容。
    手勢：點一下＝打開對應的 App；點旁邊的小圓＝切換活動；長按＝展開細節與控制；往上滑＝收合；往下滑＝通知中心（os/notify-center.js）。最多同時 3 個活動。 */
 (() => {
   "use strict";

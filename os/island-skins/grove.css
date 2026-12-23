@@ -11,7 +11,7 @@
 .isk[data-skin="grove"][data-night], .isk[data-skin="grove"][data-hw][data-state="compact"] {
   --isk-surface: linear-gradient(115deg, #2F4A45, #1B2D2A 46%, #13211F); --isk-ink: #EDF4F1; --isk-ink-2: #D5E0DC; --isk-dim: #B6C6C0; --isk-line: #D0ECE433; --isk-accent: #A9D6C5; --isk-timer: #BCE0D3; --isk-timer-soft: #A3CBBC; --isk-timer-track: #BCE0D32E; --isk-btn: #E2F6F01F; --isk-red-soft: #E2F6F01A; --isk-bar: #E2F6F026; --isk-bar-fg: #A3CBBC; --g-sun: #C4DCD642; --g-drop: #000;
 }
-.isk[data-skin="grove"] .isl.big, .isk[data-skin="grove"] .isl.big ~ .ft { --isk-r: 32px 10px 32px 10px; }
+.isk[data-skin="grove"]:not([data-state="compact"]) { --isk-r: 32px 10px 32px 10px; }
 /* 葉影、漏下來的光、水圈 */
 .isk[data-skin="grove"] .isl::before { content: ""; position: absolute; inset: 0; background: var(--g-leaf) 100% 0 no-repeat, radial-gradient(9px 4px at 34% 7px, var(--g-sun), #0000), radial-gradient(15px 5px at 48% 5px, var(--g-sun), #0000), radial-gradient(13px 5px at 24% calc(100% - 5px), var(--g-sun), #0000), var(--g-ring) 72% 100% no-repeat; }
 .isk[data-skin="grove"] .bk { box-shadow: 0 12px 22px -12px var(--g-drop); }

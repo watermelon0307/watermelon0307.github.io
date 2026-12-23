@@ -1,4 +1,4 @@
-/* 靈動島造型「紫晶之心」：切好的紫水晶。八個斜角、一片片切面反光、外緣一道紫光，右上嵌著水晶心 */
+/* 靈動島造型「紫晶之心」：切好的紫水晶。八個斜角、一片片切面反光、外緣一道紫光，右上一顆只畫切線的小水晶心 */
 .isk[data-skin="amethyst"] {
   --isk-surface: linear-gradient(135deg, #4A3488, #2A1D52 48%, #1B1236); --isk-ink: #F9F6FF; --isk-ink-2: #E6DEF7; --isk-dim: #DACFF3; --isk-line: rgba(222, 206, 250, .5);
   --isk-font: "WarmthSans", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
@@ -15,7 +15,7 @@
 .isk[data-skin="amethyst"] .isl { clip-path: var(--a-cut); }
 .isk[data-skin="amethyst"] .isl::before, .isk[data-skin="amethyst"] .isl-b::before { content: ""; position: absolute; inset: 0; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none' fill='%23fff'><path d='M0 0h34L16 46z' opacity='.13'/><path d='M34 0 16 46 44 100 58 38z' opacity='.05'/><path d='M34 0h38L58 38z' opacity='.1'/><path d='M72 0h28v58L58 38z' opacity='.04'/><path d='M100 58v42H74L58 38z' opacity='.09'/><path d='M0 100h44L16 46 0 70z' opacity='.07'/></svg>") 0 0 / 100% 100%; }
 .isk[data-skin="amethyst"] .isl-b { --isk-b-r: 0; clip-path: polygon(50% 0, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%); background: linear-gradient(135deg, #7C5AD0, #33225F); }
-.isk[data-skin="amethyst"] .ft::after { content: ""; position: absolute; right: 44px; top: -7px; width: 20px; height: 18px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18' stroke-linejoin='round'><path d='M10 17 1 7.5 3.5 2.5 7.5 1 10 4l2.5-3 4 1.5L19 7.5z' fill='%239A73EE' stroke='%23F1E6FF' stroke-width='1.1'/><path d='M3.5 2.5 7.5 1 10 4 5.5 7z' fill='%23E9DBFF'/><path d='M10 4l4.5 3L10 17z' fill='%237A50D6'/><path d='M1 7.5 5.5 7 10 17z' fill='%236A42C6'/><path d='M12.5 1l4 1.5L14.5 7 10 4z' fill='%23C3A5FA'/></svg>") center / contain no-repeat; }
+.isk[data-skin="amethyst"] .ft::after { content: ""; position: absolute; right: 46px; top: -5px; width: 15px; height: 13.5px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 18' stroke='%23E9DBFF' stroke-width='1.3' stroke-linejoin='round'><path d='M10 17 1 7.5 3.5 2.5 7.5 1 10 4l2.5-3 4 1.5L19 7.5z' fill='%235B3BB4'/><path d='M1 7.5h18M10 4 6 7.5 10 17l4-9.5z' fill='none' stroke-width='1'/></svg>") center / contain no-repeat; }
 .isk[data-skin="amethyst"][data-hw][data-state="compact"] .ft::after { right: 14px; }
 /* 六角鈕畫在 ::before：直接裁按鈕會把點擊範圍一起裁掉 */
 .isk[data-skin="amethyst"] .isl-pill { --a-p: var(--isk-btn); background: none; isolation: isolate; } .isk[data-skin="amethyst"] .isl-pill.red { --a-p: var(--isk-red-soft); }

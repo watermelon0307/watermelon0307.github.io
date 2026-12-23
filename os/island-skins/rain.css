@@ -1,4 +1,4 @@
-/* 靈動島造型「雨霧」：起霧的窗玻璃。上面凝著水珠和兩道流下來的水痕，下緣掛著一滴快落下的雨；字細、字距寬 */
+/* 靈動島造型「雨霧」：起霧的窗玻璃。上面凝著水珠和兩道流下來的水痕；字細、字距寬 */
 .isk[data-skin="rain"] {
   --isk-surface: linear-gradient(180deg, #F0F4F1, #D3DDD8 70%, #DDE6E1); --isk-ink: #1C2924; --isk-ink-2: #2D3B35; --isk-dim: #44534C; --isk-line: #FFFFFFD9;
   --isk-font: "Helvetica Neue", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
@@ -15,10 +15,8 @@
 }
 /* 玻璃上的水珠與水痕（在字的後面） */
 .isk[data-skin="rain"] .isl::before { content: ""; position: absolute; inset: 0; background: var(--r-bead) 38% 0 no-repeat; }
-.isk[data-skin="rain"] .isl.big::before { background: var(--r-bead) 62% 0 no-repeat, var(--r-bead) 18% 0 no-repeat; }
+.isk[data-skin="rain"] .isl.big::before { background: var(--r-bead) 96% 0 no-repeat, var(--r-bead) 12% 0 no-repeat; }
 .isk[data-skin="rain"] .bk { box-shadow: 0 0 0 1px var(--r-rim), 0 12px 22px -13px var(--r-drop); }
-/* 掛在下緣、快要落下的一滴 */
-.isk[data-skin="rain"] .ft::before { content: ""; position: absolute; left: 34px; bottom: -8px; width: 9px; height: 12px; border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%; background: radial-gradient(circle at 36% 66%, #fff 0 1.1px, transparent 1.6px), linear-gradient(180deg, transparent, #FFFFFF80), var(--isk-surface); box-shadow: inset 0 0 0 .7px var(--r-wet), 0 2px 3px -1px var(--r-drop); }
 .isk[data-skin="rain"] :is(.isl-txt, .isl-trail, .isl-mid) { letter-spacing: .05em; }
 .isk[data-skin="rain"] .isl-big { font-weight: 200; letter-spacing: .08em; }
 .isk[data-skin="rain"] .isl-pill { font-weight: 500 !important; box-shadow: inset 0 0 0 1px var(--isk-line); } .isk[data-skin="rain"] .isl-pill.orange { color: var(--r-on) !important; }

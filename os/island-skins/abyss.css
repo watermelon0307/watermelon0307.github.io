@@ -1,4 +1,4 @@
-/* 靈動島造型「深藍夢境」：月光下的湖面。深海玻璃、上緣一線月光，展開時底下是漣漪，右上角停著一隻發光的小蝶 */
+/* 靈動島造型「深藍夢境」：月光下的湖面。深海玻璃、上緣一線月光，展開時底下是漣漪，右上角一隻細線畫的小蝶 */
 .isk[data-skin="abyss"] {
   --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(214, 230, 250, .13), transparent 55%), linear-gradient(160deg, #0B1738, #04091A 60%, #010208); --isk-ink: #F0F6FF; --isk-ink-2: rgba(214, 230, 250, .9); --isk-dim: #A8BFE6; --isk-line: rgba(198, 229, 255, .22);
   --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
@@ -15,4 +15,4 @@
 /* 上緣的月光 */
 .isk[data-skin="abyss"] .ft::before { content: ""; position: absolute; left: 14%; right: 14%; top: -.5px; height: 1.5px; border-radius: 1px; background: linear-gradient(90deg, transparent, #DDEEFF 42%, transparent); }
 /* 小蝶 */
-.isk[data-skin="abyss"] .ft::after { content: ""; position: absolute; right: 22px; top: -7px; width: 15px; height: 12px; rotate: 12deg; filter: drop-shadow(0 0 3px #73B8FF); background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24'><path d='M15 12C12 3 4 0 1 2c-1 5 3 11 13 11zM15 12C18 3 26 0 29 2c1 5-3 11-13 11z' fill='%23BFE0FF'/><path d='M14 13c-5 0-8 4-6 8 4 1 6-3 7-7zM16 13c5 0 8 4 6 8-4 1-6-3-7-7z' fill='%2373B8FF'/></svg>") center / contain no-repeat; }
+.isk[data-skin="abyss"] .ft::after { content: ""; position: absolute; right: 22px; top: -7px; width: 14px; height: 11px; rotate: 12deg; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24' fill='%231B4F9E' stroke='%23A9D4FF' stroke-width='2' stroke-linejoin='round'><path d='M15 12C12 3 4 0 1 2c-1 5 3 11 13 11zM15 12C18 3 26 0 29 2c1 5-3 11-13 11zM14 13c-5 0-8 4-6 8 4 1 6-3 7-7zM16 13c5 0 8 4 6 8-4 1-6-3-7-7z'/></svg>") center / contain no-repeat; }

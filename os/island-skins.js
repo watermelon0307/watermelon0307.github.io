@@ -1,7 +1,7 @@
 /* 靈動島造型（外殼用；樣子在 os/island-skins/<id>.css，變數的預設值與共用規則在 os/island.css）
    挑哪一款：
    - 使用者選了「經典黑」或固定某一款 → 就用那個。
-   - 沒選（預設）＝跟著主題：正在看聊天時用目前聊天排版的那一款；其他畫面用開場主題的那一款；
+   - 沒選（預設）＝跟著主題：正在看聊天時用目前聊天主題的那一款；其他畫面用開場主題的那一款；
      「手機跟著開場主題」關掉時用經典黑，音樂的強調色跟著目前的配色。
    只下載正在用的那一款；選造型的面板打開、卡片捲到看得見才載其餘的。載不到就維持現在的樣子，晚一點再試。
    儲存：localStorage「warmth.island.skin」（YWPreferences.island；yw-idn.js 的 chatlook 群組，跟著身分走）。
@@ -64,17 +64,17 @@
     classic: ["經典黑", "经典黑", "クラシック黒", "클래식 블랙", "Classic black"],
     fixed: ["固定一款", "固定一款", "固定する", "하나로 고정", "Pick one"],
     title: ["靈動島造型", "灵动岛造型", "アイランドの見た目", "아일랜드 스타일", "Island style"],
-    nowAuto: ["聊天時跟著聊天排版，其他畫面跟著開場主題。現在是「{n}」。", "聊天时跟随聊天排版，其他画面跟随开场主题。现在是「{n}」。", "トーク中はトークのレイアウト、それ以外はオープニングのテーマに合わせます。いまは「{n}」。", "채팅 중에는 채팅 레이아웃, 다른 화면에서는 오프닝 테마를 따라가요. 지금은 「{n}」.", "Follows the chat layout in chats and the opening theme elsewhere. Now: {n}."],
+    nowAuto: ["聊天時跟著聊天主題，現在是「{n}」；其他畫面跟著開場主題，現在是「{m}」。", "聊天时跟着聊天主题，现在是「{n}」；其他画面跟着开场主题，现在是「{m}」。", "トーク中はトークのテーマで、いまは「{n}」。ほかの画面はオープニングのテーマで、いまは「{m}」。", "채팅 중에는 채팅 테마를 따라가요. 지금은 「{n}」. 다른 화면은 오프닝 테마를 따라가고, 지금은 「{m}」.", "Chats follow the chat theme, now {n}. Other screens follow the opening theme, now {m}."],
     nowClassic: ["每個畫面都是黑色膠囊。", "每个画面都是黑色胶囊。", "どの画面でも黒いカプセルです。", "모든 화면에서 검은 캡슐이에요.", "A black capsule on every screen."],
     nowFixed: ["每個畫面都用「{n}」。", "每个画面都用「{n}」。", "どの画面でも「{n}」です。", "모든 화면에서 「{n}」이에요.", "{n} on every screen."],
     demo: ["靈動島：{n}", "灵动岛：{n}", "アイランド：{n}", "아일랜드: {n}", "Island: {n}"],
     miss: ["這一款還沒載到，連上網路後會自動換。", "这一款还没载到，联网后会自动更换。", "まだ読み込めません。オンラインになると切り替わります。", "아직 불러오지 못했어요. 연결되면 자동으로 바뀌어요.", "Not downloaded yet. It switches once you are online."],
     full: ["沒存成功，手機的儲存空間可能滿了。", "没保存成功，手机的存储空间可能满了。", "保存できませんでした。空き容量を確認してください。", "저장하지 못했어요. 저장 공간을 확인해 주세요.", "Could not save. Storage may be full."],
-    chat: ["聊天排版", "聊天排版", "トークのレイアウト", "채팅 레이아웃", "Chat layouts"],
+    chat: ["聊天主題", "聊天主题", "トークのテーマ", "채팅 테마", "Chat themes"],
     dream: ["開場主題", "开场主题", "オープニングのテーマ", "오프닝 테마", "Opening themes"],
   };
   const code = () => { let v = ""; try { v = localStorage.getItem("warmth.lang") || ""; } catch { v = ""; } return Math.max(0, CODES.indexOf(v)); };
-  const t = (k, n) => T[k][code()].replace("{n}", n || "");
+  const t = (k, n, m) => T[k][code()].replace("{n}", n || "").replace("{m}", m || "");
   const nameOf = (id) => (BY.has(id) ? BY.get(id).n[code()] : t("classic"));
 
   // ---------- 選擇 ----------
@@ -90,10 +90,13 @@
     if (c.dream) return { id: BY.get(c.dream)?.group === "dream" ? c.dream : "abyss", acc: false, from: "dream" };
     return { id: "", acc: true, from: "tone" };
   }
-  function current() {
+  function current(page) {
     const O = window.WarmthOS;
-    return resolve({ pref: get(), page: O ? O.current : "", chat: window.YWPreferences?.chat.layout(), dream: html.classList.contains("wos-dskin") && O ? O.dreamTheme : "" });
+    return resolve({ pref: get(), page: page ?? (O ? O.current : ""), chat: window.YWPreferences?.chat.layout(), dream: html.classList.contains("wos-dskin") && O ? O.dreamTheme : "" });
   }
+
+  /** 現在選的是哪一種（列表右邊那兩三個字）：跟著主題／經典黑／那一款的名字 */
+  const label = () => { const p = get(); return p === "auto" || p === "classic" ? t(p) : nameOf(p); };
 
   // ---------- 載入（每個文件各記各的：介面工作室在自己的 iframe 裡也能畫小樣） ----------
   const docs = new WeakMap();
@@ -197,7 +200,7 @@
     const card = (s) => `<label class="iskp-c"><input type="radio" name="isk-id" value="${s.id}"${s.id === get() ? " checked" : ""}><span class="iskp-pv" data-pv="${s.id}" aria-hidden="true"><i></i><i></i></span><b>${nameOf(s.id)}</b></label>`;
     const state = () => { const p = get(); return p === "auto" ? "auto" : p === "classic" ? "classic" : "fixed"; };
     const grid = () => ["chat", "dream"].map((g) => `<h4>${t(g)}</h4><div class="iskp-grid" role="radiogroup" aria-label="${t(g)}">${LIST.filter((s) => s.group === g).map(card).join("")}</div>`).join("");
-    const say = (text) => { const n = el.querySelector(".iskp-now"); if (n) n.textContent = text || (state() === "auto" ? t("nowAuto", nameOf(current().id)) : state() === "classic" ? t("nowClassic") : t("nowFixed", nameOf(get()))); };
+    const say = (text) => { const n = el.querySelector(".iskp-now"); if (n) n.textContent = text || (state() === "auto" ? t("nowAuto", nameOf(current("Main").id), nameOf(current("").id)) : state() === "classic" ? t("nowClassic") : t("nowFixed", nameOf(get()))); };
     function draw(pv) {
       const [a, b] = pv.children, id = pv.dataset.pv;
       return Promise.all([sample(a, id, { kind: "timer", scale: .74 }), sample(b, id, { kind: "call", scale: .5 })]);
@@ -233,7 +236,7 @@
       const c = e.target;
       if (c.name === "isk-id") { pick(c.value); return; }
       if (c.name !== "isk-mode") return;
-      pick(c.value === "fixed" ? current().id || "warmth" : c.value);   // 固定一款：先固定現在這一款，再慢慢挑
+      pick(c.value === "fixed" ? current().id || current("Main").id : c.value);   // 固定一款：先固定現在這一款，再慢慢挑
       const on = el.querySelector(`[name="isk-mode"][value="${state()}"]`);
       if (on) on.checked = true;
       fill();
@@ -249,5 +252,5 @@
   document.addEventListener("wos:night", sync);
   new MutationObserver(queue).observe(html, { attributes: true, attributeFilter: ["class", "style"] });   // 開關「手機跟著開場主題」、換主題
 
-  window.WarmthIslandSkins = Object.freeze({ CLASSIC: "classic", AUTO: "auto", list: () => LIST.slice(), name: nameOf, get, set, resolve, current, load, ready, apply, sync, sample, picker });
+  window.WarmthIslandSkins = Object.freeze({ CLASSIC: "classic", AUTO: "auto", list: () => LIST.slice(), name: nameOf, label, get, set, resolve, current, load, ready, apply, sync, sample, picker });
 })();
