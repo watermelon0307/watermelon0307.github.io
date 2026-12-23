@@ -137,6 +137,10 @@ html[data-chat-style="mono"] .cr-room .cr-inbar { min-height: 58px; padding: 6px
 html[data-chat-style="mono"] .cr-room .cr-input { height: 40px !important; padding: 0 12px !important; }
 html[data-chat-style="mono"] .cr-room :is(.cr-send, .xp-mic) { width: 42px !important; height: 42px !important; }
 
+/* 更多面板：跟聊天室同一塊材料，只留一點點紋理 */
+html[data-chat-style="mono"] .cr-sheet.cr-sheet { background: linear-gradient(rgba(250,249,246,.66), rgba(250,249,246,.86)), url("img/mono-day-p.webp") 50% 0 / cover !important; }
+html.wk-night[data-chat-style="mono"] .cr-sheet.cr-sheet { background: linear-gradient(rgba(24,24,26,.5), rgba(24,24,26,.84)), url("img/mono-night-p.webp") 50% 0 / cover !important; }
+
 /* ===== 選擇器的小預覽 ===== */
 [data-cs-pv="mono"] .pl .r { border-radius: 1.5px !important; background: var(--m-paper); box-shadow: 0 0 0 .5px var(--c-line-2); }
 [data-cs-pv="mono"] .pl .a { background: linear-gradient(150deg, #F2F1EC, #97968F); box-shadow: 0 0 0 .6px var(--c-ink); }

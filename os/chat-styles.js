@@ -142,7 +142,7 @@
     { id: 'letter', n: ['紙間', '纸间', '便箋', '편지지', 'Paper Letter'], s: ['信紙 · 手撕紙片、紙膠帶與封蠟', '信纸 · 手撕纸片、纸胶带与封蜡', '便箋 · ちぎり紙と封蝋', '편지지 · 찢은 종이와 봉랍', 'Letter · torn paper, washi tape, wax seal'], art: true, css: true,
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title' },
-    { id: 'lace', n: ['蕾絲', '蕾丝', 'レース', '레이스', 'Lace'], s: ['粉色蕾絲 · 花邊、緞面與小愛心', '粉色蕾丝 · 花边、缎面与小爱心', 'ピンクレース · サテンとハート', '핑크 레이스 · 새틴과 하트', 'Pink lace · scallops, satin and little hearts'], art: true, css: true,
+    { id: 'lace', n: ['蕾絲', '蕾丝', 'レース', '레이스', 'Lace'], s: ['粉色蕾絲 · 花邊、緞面與鏤空小花', '粉色蕾丝 · 花边、缎面与镂空小花', 'ピンクレース · サテンと透かしの小花', '핑크 레이스 · 새틴과 구멍 자수 꽃', 'Pink lace · scallops, satin and eyelet flowers'], art: true, css: true,
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
     { id: 'pixel', n: ['像素', '像素', 'ピクセル', '픽셀', 'Pixel'], s: ['粉色舊電腦視窗 · 方塊按鈕與像素愛心', '粉色旧电脑窗口 · 方块按钮与像素爱心', 'ピンクのレトロな窓 · 四角いボタンとドットのハート', '핑크 레트로 창 · 네모 버튼과 픽셀 하트', 'Pink retro window · bevel buttons, pixel hearts'], art: true, css: true,

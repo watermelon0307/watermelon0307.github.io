@@ -102,11 +102,14 @@ html[data-chat-style="rain"] .cs-on .av { background: var(--k-tool); color: var(
 html.wk-night[data-chat-style="rain"] .cs-on .av { box-shadow: 0 0 0 1px rgba(214,236,226,.32), 0 0 0 4px rgba(200,226,215,.08), 0 8px 14px -8px #000000; }
 html[data-chat-style="rain"] .cs-on .cs-stack .av { box-shadow: 0 0 0 2px var(--c-surface); }
 html[data-chat-style="rain"] .cs-on .cs-nav .av { box-shadow: 0 0 0 1px var(--c-line-2); }
-html[data-chat-style="rain"] .cs-sect { font: 500 12px/1.3 var(--c-sans); letter-spacing: .28em; color: var(--c-ink-2); }
+html[data-chat-style="rain"] .cs-sect { font: 500 12px/1.3 var(--c-sans); letter-spacing: .28em; color: var(--c-ink); width: fit-content; margin-left: 14px; padding: 5px 4px 5px 10px; border-radius: 12px; background: var(--k-chip); }
 html[data-chat-style="rain"] .cs-pn b { font-weight: 500; letter-spacing: .1em; }
 html[data-chat-style="rain"] .cs-nav[data-kind="float"] { background: var(--r-bar); box-shadow: var(--r-hair), var(--c-float); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); }
 html[data-chat-style="rain"] .cs-nav [data-wx-tab] { letter-spacing: .06em; }
 html[data-chat-style="rain"] .cs-nav .bd { box-shadow: 0 0 0 1.5px var(--c-nav-solid); }
+
+html[data-chat-style="rain"] .cs-acts .cs-ib, html[data-chat-style="rain"] .cs-home { color: var(--c-ink); background: radial-gradient(closest-side, rgba(246,250,248,.92) 46%, transparent); }
+html.wk-night[data-chat-style="rain"] .cs-acts .cs-ib, html.wk-night[data-chat-style="rain"] .cs-home { background: radial-gradient(closest-side, rgba(20,30,28,.82) 46%, transparent); }
 
 /* ===== 聊天室 ===== */
 html[data-chat-style="rain"] .cr-room .cr-top { margin: 8px 10px 0 !important; padding: 5px 6px 5px 2px !important; min-height: 56px; border-radius: 22px !important; background: var(--r-bar) !important; box-shadow: var(--r-hair) !important; -webkit-backdrop-filter: blur(16px) saturate(1.3) !important; backdrop-filter: blur(16px) saturate(1.3) !important; }
@@ -129,11 +132,11 @@ html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .x
 html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-their .xp-bub { border-bottom-left-radius: 5px !important; }
 html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-mine .xp-bub { border-bottom-right-radius: 5px !important; }
 html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-row:not(.g-last) { margin-bottom: 2px; }
-/* 一組的最後一片：下緣掛著一顆 */
-html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last .xp-bub:is([style*="--cr-their)"], [style*="--cr-mine)"])::after { content: ""; position: absolute; bottom: -12px; width: 20px; height: 25px; background: url("img/rain-bead-day.webp") center / contain no-repeat; pointer-events: none; }
-html.wk-night[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last .xp-bub:is([style*="--cr-their)"], [style*="--cr-mine)"])::after { background-image: url("img/rain-bead-night.webp"); }
-html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last .xp-bub::after { right: 14px; }
-html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last .xp-bub::after { left: 14px; }
+/* 只有最新的那一則，下緣掛著一顆快要滴下來的 */
+html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] > .cr-row:last-child .xp-bub:is([style*="--cr-their)"], [style*="--cr-mine)"])::after { content: ""; position: absolute; bottom: -14px; width: 14px; height: 18px; background: url("img/rain-bead-day.webp") center / contain no-repeat; pointer-events: none; }
+html.wk-night[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] > .cr-row:last-child .xp-bub:is([style*="--cr-their)"], [style*="--cr-mine)"])::after { background-image: url("img/rain-bead-night.webp"); }
+html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-their .xp-bub::after { right: 16px; }
+html[data-chat-style="rain"] .cr-room .cr-list[data-shape="def"] .cr-mine .xp-bub::after { left: 18px; }
 html[data-chat-style="rain"] .cr-room .cr-av { border-radius: 50% !important; }
 html[data-chat-style="rain"] .cr-room .cr-av > span:first-child { border-radius: 50% !important; }
 html[data-chat-style="rain"] .cr-room .cr-meta { letter-spacing: .08em !important; }
@@ -145,6 +148,10 @@ html[data-chat-style="rain"] .cr-room .cr-foot { padding: 0 10px 14px !important
 html[data-chat-style="rain"] .cr-room .cr-chips { margin: 0 -10px !important; padding: 4px 14px 12px !important; }
 html[data-chat-style="rain"] .cr-room .cr-inbar { min-height: 56px; padding: 6px 6px 6px 4px !important; gap: 2px !important; border-radius: 28px !important; background: var(--r-bar) !important; box-shadow: var(--r-hair) !important; -webkit-backdrop-filter: blur(16px) saturate(1.3) !important; backdrop-filter: blur(16px) saturate(1.3) !important; }
 html[data-chat-style="rain"] .cr-room .cr-input { padding: 0 14px !important; }
+
+/* 更多面板：跟聊天室同一塊材料，只留一點點紋理 */
+html[data-chat-style="rain"] .cr-sheet.cr-sheet { background: linear-gradient(rgba(243,248,246,.72), rgba(243,248,246,.9)), url("img/rain-day-p.webp") 50% 0 / cover !important; }
+html.wk-night[data-chat-style="rain"] .cr-sheet.cr-sheet { background: linear-gradient(rgba(31,42,39,.6), rgba(31,42,39,.88)), url("img/rain-night-p.webp") 50% 0 / cover !important; }
 
 /* ===== 選擇器的小預覽 ===== */
 [data-cs-pv="rain"] .pl .r { background: linear-gradient(180deg, rgba(255,255,255,.9), rgba(240,246,243,.75)); box-shadow: 0 0 0 .5px rgba(40,66,56,.16); }

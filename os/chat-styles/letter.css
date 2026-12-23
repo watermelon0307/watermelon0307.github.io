@@ -137,7 +137,12 @@ html[data-chat-style="letter"] .cr-room .cr-av { border-radius: 3px !important; 
 html[data-chat-style="letter"] .cr-room .cr-meav { transform: rotate(3deg); }
 html[data-chat-style="letter"] .cr-room .cr-av > span:first-child { border-radius: 3px !important; box-shadow: none !important; }
 html[data-chat-style="letter"] .cr-room .cr-meta { letter-spacing: .05em !important; }
-/* 每一則的第一張選項、便條上方：一段紙膠帶 */
+/* 自己每一段的第一則：用一小截紙膠帶貼上去（對方那邊上面是語音膠囊，不貼） */
+html[data-chat-style="letter"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-first .xp-bub[style*="--cr-mine)"]::before { content: ""; position: absolute; right: -13px; top: -11px; width: 40px; height: 15px; background: linear-gradient(90deg, rgba(255,255,255,.34) 0 1px, transparent 1px 7px) 0 0 / 7px 100%, linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,0) 40%), var(--l-tape); clip-path: polygon(0 0, 4% 17%, 0 33%, 4% 50%, 0 67%, 4% 83%, 0 100%, 100% 100%, 96% 83%, 100% 67%, 96% 50%, 100% 33%, 96% 17%, 100% 0); transform: rotate(9deg); pointer-events: none; }
+html[data-chat-style="letter"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-first { margin-top: 14px; }
+html[data-chat-style="letter"] { --l-tape: rgba(208,142,128,.5); }
+html.wk-night[data-chat-style="letter"] { --l-tape: rgba(196,120,100,.55); }
+/* 便條 */
 html[data-chat-style="letter"] .cr-room .xt-body { position: relative; overflow: visible !important; }
 html[data-chat-style="letter"] .cr-room .xt-note { font: 400 16px/26px var(--l-hand); letter-spacing: .02em; }
 html[data-chat-style="letter"] .cr-room .cr-div { display: flex !important; align-items: center; gap: 9px; margin: 20px 0 8px !important; padding: 0 !important; background: none !important; font: 400 14.5px/1 var(--l-hand) !important; letter-spacing: .08em !important; color: var(--cr-ink-3) !important; }
@@ -157,6 +162,10 @@ html[data-chat-style="letter"] .cr-room .cr-foot::before { content: ""; position
 html[data-chat-style="letter"] .cr-room .cr-chips { padding: 8px 12px 4px !important; gap: 9px !important; }
 html[data-chat-style="letter"] .cr-room .cr-inbar { padding: 7px 10px 16px 6px !important; gap: 4px !important; }
 html[data-chat-style="letter"] .cr-room .cr-input { padding: 0 6px !important; font-family: var(--l-hand); font-size: 17px !important; letter-spacing: .03em; }
+
+/* 更多面板：跟聊天室同一塊材料，只留一點點紋理 */
+html[data-chat-style="letter"] .cr-sheet.cr-sheet { background: linear-gradient(rgba(253,249,240,.5), rgba(253,249,240,.72)), url("img/letter-day-p.webp") 50% 0 / cover !important; }
+html.wk-night[data-chat-style="letter"] .cr-sheet.cr-sheet { background: linear-gradient(rgba(35,36,43,.55), rgba(35,36,43,.9)), url("img/letter-night-p.webp") 50% 0 / cover !important; }
 
 /* ===== 選擇器的小預覽 ===== */
 [data-cs-pv="letter"] .pl .r { border-radius: 0 !important; background: transparent; box-shadow: inset 0 -.8px 0 var(--c-line); }
