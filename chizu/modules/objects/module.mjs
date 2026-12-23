@@ -1,6 +1,5 @@
 import { defineModule, kindInfo } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
-import { samples } from './samples.mjs';
 
 const T = () => import('./tools.mjs'), S = { type: 'string' }, thing = { ...S, description: '名稱或編號' };
 export default defineModule({
@@ -14,5 +13,5 @@ export default defineModule({
     { name: 'create_object_type', title: '新的物件種類', icon: 'shapes', perm: 'create', keywords: '自訂 資料結構 欄位', desc: '建立使用者自己的物件種類，例如「遊戲角色」「餐廳」。fields 是要記的欄位；type 可用 text longtext number date select status rating person relation image file url location check currency。', params: { type: 'object', required: ['name'], properties: { name: { ...S, title: '名稱' }, fields: { type: 'array', title: '欄位', items: { type: 'object', properties: { name: S, type: S, options: { type: 'array', items: S } } } }, sidebar: { type: 'boolean', title: '放在側欄' } } }, brief: (a) => `新的種類「${a.name}」`, run: async (a) => (await T()).createType(a) }
   ],
   commands: [{ id: 'objects.new', title: '新增地點、書或東西', icon: 'cube', keywords: '物件 人物 地點 書 作品 物品', run: async () => { go('#/objects'); (await import('./sheets.mjs')).openNew(); } }, { id: 'objects.merge', title: '整理重複的', icon: 'arrows-merge', keywords: '合併 重複 同一個', run: () => go('#/objects/merge') }],
-  slots: { pins: { load: () => import('./nav.mjs'), order: 1 } }, samples
+  slots: { pins: { load: () => import('./nav.mjs'), order: 1 } }, samples: { load: () => import('./samples.mjs').then((m) => m.samples) }
 });

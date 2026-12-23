@@ -25,7 +25,7 @@ export function rejoin(text) {
   const rows = text.split('\n').map((l) => l.trim()), long = rows.map((l) => l.length).filter((n) => n > 3).sort((a, b) => a - b), full = (long[Math.floor(long.length * 0.6)] || 0) * 0.75;
   return rows.reduce((out, row, i) => { const last = rows[i - 1] || ''; if (!i) return row; const open = last.length >= full && last && row && !/[。！？!?：:；;.」』]$/.test(last); return out + (open ? (/[\u3000-\u9fff，、]$/.test(last) ? '' : ' ') : '\n') + row; }, '');
 }
-const book = (title, list) => { const chapters = list.map((c, i) => ({ title: (c.title || '').trim() || `第 ${i + 1} 段`, text: String(c.text || '').trim() })).filter((c) => c.text.length > 1); if (!chapters.length) throw new Error(BLANK); return chapters.length > 1 ? { title, chapters } : { title, text: chapters[0].text }; };
+const book = (title, list) => { const chapters = list.map((c, i) => ({ title: (c.title || '').trim() || `第 ${i + 1} 段`, text: String(c.text || '').trim() })).filter((c) => /[\p{L}\p{N}]/u.test(c.text)); if (!chapters.length) throw new Error(BLANK); return chapters.length > 1 ? { title, chapters } : { title, text: chapters[0].text }; };
 async function fromFile(file) {
   const ext = file.name.split('.').pop().toLowerCase(), title = file.name.replace(/\.[^.]+$/, ''), bytes = async () => new Uint8Array(await file.arrayBuffer()), only = (text) => { if (text.trim().length < 2) throw new Error(BLANK); return { title, text: text.trim() }; };
   if (ext === 'pdf') { const { pdfText } = await import('../files/pdf.mjs'); return only(rejoin(await pdfText(file, { maxPages: 600, max: 1.5e6 }))); }

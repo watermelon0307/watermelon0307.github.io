@@ -39,7 +39,7 @@ export const run = {
   },
   async break_down_goal(a, ctx) {
     const g = goalFrom(a.goal), into = a.into || (canSplit(g) ? 'goals' : 'tasks'), { rows } = await propose(g, into, { signal: ctx?.signal }), ids = split(g, rows, { source: ctx?.source });
-    return { message: `${quote(titleOf(g))}拆成 ${ids.length} ${into === 'goals' ? '段' : '步'}了：${rows.slice(0, 4).map((r) => r.title).join('、')}${rows.length > 4 ? '…' : ''}。`, data: rows.map((r) => ({ title: r.title, when: r.when })), ids, open: '#/planner/goal/' + g.id };
+    return { message: `${quote(titleOf(g))}拆成 ${ids.length} ${into === 'goals' ? '段' : '步'}了：${rows.slice(0, 4).map((r) => (into === 'goals' && r.when ? `${r.when}：${r.title}` : r.title)).join('、')}${rows.length > 4 ? '…' : ''}。`, data: rows.map((r) => ({ title: r.title, when: r.when })), ids, open: '#/planner/goal/' + g.id };
   },
   async plan_week(a) {
     const { week, focus, plan } = weekWork(a), before = focusOf(week).map((t) => t.id), r = plan?.items.length ? await applyPlan(plan) : { ids: [], undo() {} }; setWeek(week, { focus });

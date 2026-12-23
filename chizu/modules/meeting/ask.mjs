@@ -1,14 +1,14 @@
 // 匿名提問：不存名字、不存時間，清單的順序也打散，所以看不出是誰寫的。
 import { html, useState } from '../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Area, Check, Empty, menu, sheet, toast } from './kit.mjs';
+import { Btn, IconBtn, Icon, Area, Check, Empty, menu, sheet, toast, takeOut } from './kit.mjs';
 import { shortId } from '../../core/id.mjs';
-import { addEntry, change, drop, edit, newAgenda } from './data.mjs';
+import { addEntry, change, edit, newAgenda } from './data.mjs';
 import { agendaOf, asksOf, shuffled } from './logic.mjs';
 
 export const addAsk = (id, text) => { const t = String(text || '').trim().slice(0, 300); if (t) edit(id, (m) => ({ asks: [...asksOf(m), { id: shortId(8), text: t, done: false }] }), '收到一個問題', { undo: false }); return !!t; };
 export function Asks({ m }) {
   const list = shuffled(asksOf(m)); if (!list.length) return html`<${Empty} icon="message-circle-question" title="想問又不好開口的" text="寫在這裡。不記名字，也看不出是誰寫的。" action=${html`<${Btn} icon="pencil" onClick=${() => passAsk(m.id)}>寫一個問題</${Btn}>`} />`;
-  const more = (e, a) => menu(e.currentTarget, [{ label: '排進議程', icon: 'list-plus', run: () => { edit(m.id, (x) => ({ agenda: [...agendaOf(x), ...newAgenda([{ title: a.text, minutes: 5 }])] }), '排進議程'); toast('排進議程了', { undo: true }); } }, { label: '記進紀錄', icon: 'notebook-pen', run: () => { addEntry(m.id, { type: 'note', text: `有人問：${a.text}` }); toast('記下了', { undo: true }); } }, '-', { label: '刪掉', icon: 'trash', danger: true, run: () => drop(m.id, 'asks', a.id, '刪掉問題') }]);
+  const more = (e, a) => menu(e.currentTarget, [{ label: '排進議程', icon: 'list-plus', run: () => { edit(m.id, (x) => ({ agenda: [...agendaOf(x), ...newAgenda([{ title: a.text, minutes: 5 }])] }), '排進議程'); toast('排進議程了', { undo: true }); } }, { label: '記進紀錄', icon: 'notebook-pen', run: () => { addEntry(m.id, { type: 'note', text: `有人問：${a.text}` }); toast('記下了', { undo: true }); } }, '-', { label: '刪掉', icon: 'trash', danger: true, run: () => takeOut(m.id, 'asks', a.id, '刪掉問題') }]);
   return html`<div class="mt-asks"><${Btn} icon="pencil" onClick=${() => passAsk(m.id)}>寫一個問題</${Btn}><div class="mt-prep">${list.map((a) => html`<div key=${a.id} class=${a.done ? 'is-done' : ''}><${Check} on=${a.done} label=${`回答了：${a.text}`} onChange=${(done) => change(m.id, 'asks', a.id, { done }, done ? '回答了' : '還沒回答')} /><span>${a.text}</span><${IconBtn} n="dots-three" size="s" label="更多" onClick=${(e) => more(e, a)} /></div>`)}</div></div>`;
 }
 const passAsk = (id) => sheet(({ close }) => html`<${Pass} id=${id} close=${close} />`, { size: 'full', title: '匿名提問' });

@@ -1,4 +1,4 @@
-// 所有板子：封面就是那塊板子縮小的樣子，一眼認得出來。照分組排。
+// 所有板子：封面就是那塊板子縮小的樣子，一眼認得出來。上面一排分組可以只看一種。
 import { html, useState, useEffect } from '../../core/lib.mjs';
 import { Page, Btn, IconBtn, Icon, Empty, menu, pickFiles, cx } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
@@ -38,8 +38,8 @@ export function nextPlan(id) {
   const days = [...store.all('event').filter(mine).map((e) => dateOf(e.startAt)), ...store.all('task').filter((t) => mine(t) && t.status !== 'done' && t.due).map((t) => t.due)];
   return days.filter((d) => d >= T).sort()[0] || null;
 }
-function Tile({ o, pane }) {
-  const plan = nextPlan(o.id), more = (e) => menu(e.currentTarget, [
+function Tile({ o, pane, group }) {
+  const plan = nextPlan(o.id), many = picsOf(o.doc).length, more = (e) => menu(e.currentTarget, [
     { label: '改名', icon: 'pencil', run: () => renameBoard(o) },
     { label: '分組', icon: 'folder', sub: groupMenu(o) },
     { label: '排整理時間', icon: 'calendar-plus', run: () => import('./plan.mjs').then((m) => m.openPlan(o)) },
@@ -47,7 +47,7 @@ function Tile({ o, pane }) {
     '-', { label: '刪除', icon: 'trash-2', danger: true, run: () => removeBoard(o) }
   ]);
   return html`<article class="rb-tile">
-    <a href=${'#/board/' + o.id} onClick=${(e) => { e.preventDefault(); pane.go('#/board/' + o.id); }}><${Cover} board=${o} /><b>${titleOf(o)}</b><small>${picsOf(o.doc).length} 張圖${plan ? `・${fmtRelDay(plan)}整理` : ''}</small></a>
+    <a href=${'#/board/' + o.id} onClick=${(e) => { e.preventDefault(); pane.go('#/board/' + o.id); }}><${Cover} board=${o} /><b>${titleOf(o)}</b><small>${[group && o.group, many ? many + ' 張圖' : '還沒有圖', plan && fmtRelDay(plan) + '整理'].filter(Boolean).join('・')}</small></a>
     <${IconBtn} n="ellipsis" size="s" label=${`「${titleOf(o)}」的更多功能`} onClick=${more} />
   </article>`;
 }
@@ -56,10 +56,10 @@ export function BoardList() {
   const pane = usePane(), all = boards(), [only, set] = useState(''), names = [...new Set(all.map((o) => o.group || ''))];
   const order = [...GROUPS, ...names.filter((g) => g && !GROUPS.includes(g))].filter((g) => names.includes(g)), pick = order.includes(only) ? only : '';
   const fresh = () => pane.go('#/board/new'), open = async () => { const [file] = await pickFiles({ accept: '.chizuref,.zip' }); if (file) (await import('./out.mjs')).openProject(file); };
-  const sections = pick ? [pick] : [...order, ...(names.includes('') ? [''] : [])];
+  const shown = pick ? all.filter((o) => o.group === pick) : all;
   if (!all.length) return html`<${Page} title="參考板"><${Empty} icon="images" title="還沒有板子" text="把參考圖攤開來看，畫畫的時候一直在旁邊。" action=${html`<${Btn} kind="primary" size="l" icon="plus" onClick=${fresh}>新的板子</${Btn}>`} /></${Page}>`;
   return html`<${Page} wide back=${() => pane.go('#/board')} title="參考板" more=${[{ label: '打開專案檔', icon: 'folder-open', run: open }]} actions=${html`<${Btn} kind="primary" icon="plus" onClick=${fresh}>新的板子</${Btn}>`}>
     ${names.length > 1 && html`<div class="rb-groups" role="tablist" aria-label="分組">${['', ...order].map((g) => html`<button type="button" role="tab" key=${g} aria-selected=${pick === g} class=${pick === g ? 'is-on' : ''} onClick=${() => set(g)}>${g || '全部'}</button>`)}</div>`}
-    ${sections.map((g) => html`<section key=${g} class="rb-group">${order.length > 0 && !pick && html`<h2>${g || '還沒分組'}</h2>`}<div class="rb-tiles">${all.filter((o) => (o.group || '') === g).map((o) => html`<${Tile} key=${o.id} o=${o} pane=${pane} />`)}</div></section>`)}
+    <div class="rb-tiles">${shown.map((o) => html`<${Tile} key=${o.id} o=${o} pane=${pane} group=${!pick} />`)}</div>
   </${Page}>`;
 }

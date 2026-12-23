@@ -1,5 +1,5 @@
 // 排版用的幾何：點到誰、對齊線、縮放、旋轉。全部是紙上的座標（400×560），不碰畫面，所以可以單獨測。
-import { f, clamp } from './draw.mjs';
+import { f, clamp, W, H } from './draw.mjs';
 import { roughLines } from './data.mjs';
 
 const R = Math.PI / 180;
@@ -44,4 +44,9 @@ export function reorder(list, ids, to) {
 }
 export function aligned(list, how) {
   const b = bounds(list), one = list.length < 2, box = one ? { x: 24, y: 24, w: 352, h: 512 } : b, out = {}; for (const e of list) { const q = bounds([e]), dx = { left: box.x - q.x, center: box.x + box.w / 2 - q.x - q.w / 2, right: box.x + box.w - q.x - q.w }[how] ?? 0, dy = { top: box.y - q.y, middle: box.y + box.h / 2 - q.y - q.h / 2, bottom: box.y + box.h - q.y - q.h }[how] ?? 0; out[e.id] = moved(e, dx, dy); } return out;
+}
+/** 拖到紙外面的話拉回來一點：至少留一角在紙上，才抓得回來 */
+export function landed(list, next, m = 20) {
+  const all = list.map((e) => ({ ...e, ...next[e.id] })), b = bounds(all), into = (at, size, max) => (at > max - m ? max - m - at : at + size < m ? m - at - size : 0), dx = into(b.x, b.w, W), dy = into(b.y, b.h, H);
+  return dx || dy ? Object.fromEntries(all.map((e) => [e.id, { ...next[e.id], ...moved(e, dx, dy) }])) : next;
 }

@@ -1,5 +1,4 @@
 // 海鹽起司：時間、座標、細格。資訊排得很準，一條藍線帶著走。
-import { circ } from '../draw.mjs';
 const head = (k, right = 'W{W}') => [k.T('{Y}/{MM}/{DD}', 28, 26, 220, 20, { ls: 0.5 }), k.T(right, 280, 30, 92, 13, { align: 'right', color: k.st.soft }), k.H(28, 62, 344, { stroke: k.st.main, sw: 1.6 })];
 const cap = (k, t, x, y, w = 120, o) => k.L(t, x, y, w, { size: 10, ls: 0.6, ...o }), wave = (y, n = 11) => 'M0 ' + y + Array.from({ length: n }, (_, i) => `q${200 / n} ${i % 2 ? 9 : -9} ${400 / n} 0`).join('');
 const code = Array.from({ length: 46 }, (_, i) => [((i * 7919) % 5) * 0.55 + 0.7, i]).reduce((a, [w]) => { a.d += `M${a.x.toFixed(1)} 474h${w.toFixed(1)}v40h${(-w).toFixed(1)}Z`; a.x += w + 1.5 + (w > 2 ? 1 : 0); return a; }, { d: '', x: 44 }).d;

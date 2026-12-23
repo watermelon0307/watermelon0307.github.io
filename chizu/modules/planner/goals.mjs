@@ -105,8 +105,8 @@ export function choicesFor(g, pace = paceOf(g)) {
   const out = [], m = g.measure, end = pace.eta || addDays(spanOf(g).to, 14);
   if (pace.reachable && m && m.by !== 'tasks' && !(g.keyResults || []).length) { const got = roundDown((m.start || 0) + pace.reachable); if (got > (m.current ?? m.start ?? 0) && got < m.target) out.push({ id: 'less', icon: 'minus', label: '少做一點', sub: `目標改成 ${neat(got)}${m.unit ? ' ' + m.unit : ''}`, patch: { measure: { ...m, target: got } } }); }
   else if (tasksOf(g.id).some(isOpen)) out.push({ id: 'drop', icon: 'minus', label: '少做一點', sub: '挑幾件先不做' });
-  out.push({ id: 'later', icon: 'calendar-plus', label: '往後延', sub: `改成${toDay(end)} 前`, patch: { due: end } });
-  out.push({ id: 'split', icon: 'list-tree', label: '拆小', sub: '分成更小的幾步' });
+  out.push({ id: 'later', icon: 'calendar-plus', label: '往後延', sub: `改到${toDay(end)}`, patch: { due: end } });
+  out.push({ id: 'split', icon: 'list-tree', label: '拆小', sub: '分成幾個小步' });
   return out;
 }
 const roundDown = (n) => { const step = n >= 1000 ? 100 : n >= 100 ? 10 : n >= 20 ? 5 : 1; return Math.floor(n / step) * step; };

@@ -4,13 +4,14 @@ import { route } from '../../core/router.mjs';
 import { titleOf, routeOf, canShareWithAI } from '../../core/registry.mjs';
 import { snapshot } from '../../core/versions.mjs';
 import { shortId } from '../../core/id.mjs';
-import { Book, fromCSV, rangeName } from '../../calc/sheet.mjs';
+import { fromCSV, rangeName } from '../../calc/sheet.mjs';
+import { newBook } from './model.mjs';
 import { openDoc, closeDoc, liveDoc } from './doc.mjs';
 import { readPlace } from './fx.mjs';
 import { colNeeds } from './text.mjs';
 import { startOf } from './starts.mjs';
 import { createSheet } from './list.mjs';
-import { chartRows, suggest, TYPES } from './charts.mjs';
+import { chartRows, clearOf, suggest, TYPES } from './charts.mjs';
 
 const say = (text) => { throw new Error(text); }, LIMIT = 200;
 function pick(id, ctx) {
@@ -27,7 +28,7 @@ const done = (o, d, message, more) => ({ message, ids: [o.id], open: routeOf(o),
 async function change(o, d, label, fn) { await snapshot(o.id, '芝芝修改前', { force: true }); const { book, bookText } = store.peek(o.id); d.run(label, () => fn(d.book)); d.book.recalc(); return { book, bookText }; }
 
 export async function create_sheet({ title = '', rows, csv, start }) {
-  let book; if (csv) book = new Book({ sheets: fromCSV(csv, { text: false }).sheets }); else if (startOf(start)) book = new Book(startOf(start).make()); else book = new Book({ sheets: [{ name: '工作表 1' }] }); const s = book.sheets[0];
+  let book; if (csv) book = newBook({ sheets: fromCSV(csv, { text: false }).sheets }); else if (startOf(start)) book = newBook(startOf(start).make()); else book = newBook({ sheets: [{ name: '工作表 1' }] }); const s = book.sheets[0];
   if (rows?.length) { s.fit(rows.length + 20, Math.max(...rows.map((r) => r.length)) + 2); rows.forEach((r, i) => r.forEach((v, c) => { if (v !== null && v !== '') s.set({ row: i, col: c }, input(v)); })); const u = s.bounds(); if (u && u.r2 > 0) { s.format({ r1: 0, c1: 0, r2: 0, c2: u.c2 }, { b: true, bg: '#FFF1C9' }); s.freeze(1, 0); } book.recalc(); for (let c = 0; c <= (u?.c2 ?? -1); c++) { const w = colNeeds(s, c); if (w) s.widths.set(c, Math.min(320, Math.max(72, w))); } }
   const o = createSheet({ title: title.trim(), live: book }), u = s.bounds(); return { message: `開好了「${titleOf(o)}」`, data: { id: o.id, 範圍: u ? rangeName(u) : '空白' }, ids: [o.id], open: routeOf(o) };
 }
@@ -47,4 +48,4 @@ const formulaOf = (t) => '=' + String(t).trim().replace(/^=/, '');
 export const add_formula_preview = async (a, ctx) => { const o = pick(a.sheet, ctx); return using(o, (d) => { const p = boxOf(d, tabOf(d, a.tab), a.cell), at = { row: p.box.r1, col: p.box.c1 }, x = p.sheet.preview(at, formulaOf(a.formula)); return [{ title: `${refOf(d, { sheet: p.sheet, ...at })}${a.fill_to ? ` 填到 ${a.fill_to}` : ''}`, before: p.sheet.editText(at) || '空白', after: `${formulaOf(a.formula)}${x.ok ? `　算出來是 ${x.text}` : `　算不出來：${x.error?.message || x.error || ''}`}` }]; }); };
 export const add_formula = async (a, ctx) => { const o = editable(pick(a.sheet, ctx)); return using(o, async (d) => { const p = boxOf(d, tabOf(d, a.tab), a.cell), { sheet } = p, at = { row: p.box.r1, col: p.box.c1 }, end = a.fill_to ? boxOf(d, sheet, a.fill_to).box : null, name = rangeName({ r1: at.row, c1: at.col, r2: at.row, c2: at.col }), before = await change(o, d, '寫算式', () => { sheet.fit((end?.r2 ?? at.row) + 1, (end?.c2 ?? at.col) + 1); sheet.set(at, formulaOf(a.formula)); if (end) sheet.fill(name, rangeName({ r1: at.row, c1: at.col, r2: Math.max(at.row, end.r2), c2: Math.max(at.col, end.c2) }), { mode: 'copy' }); }), bad = sheet.error(at); return done(o, d, bad ? `寫好了，但算不出來：${bad.message}` : `${name} 算出來是 ${sheet.display(at)}${end ? `，已填到 ${a.fill_to}` : ''}`, { before, data: { 值: sheet.get(at) } }); }); };
 export const make_chart_preview = async (a, ctx) => { const o = pick(a.sheet, ctx); return using(o, async (d) => { const p = boxOf(d, tabOf(d, a.tab), a.range), data = chartRows(p.sheet, { box: p.sheet.clip(p.box) }); if (!data?.ys.length) return '這個範圍裡沒有數字'; const type = a.type || (await suggest(data)); return `用 ${p.sheet.name} 的 ${rangeName(p.sheet.clip(p.box))} 畫${TYPES.find(([k]) => k === type)?.[1] || ''}圖：${data.ys.join('、')}`; }); };
-export const make_chart = async (a, ctx) => { const o = editable(pick(a.sheet, ctx)); return using(o, async (d) => { const p = boxOf(d, tabOf(d, a.tab), a.range), box = p.sheet.clip(p.box), data = chartRows(p.sheet, { box }); if (!data?.ys.length) say('這個範圍裡沒有數字，畫不出圖'); const type = a.type || (await suggest(data)), c = { id: shortId(8), box, type, title: a.title || (data.ys.length === 1 ? data.ys[0] : ''), at: { row: box.r1, col: (p.sheet.bounds()?.c2 ?? box.c2) + 1 }, dx: 16, dy: 4 + (p.sheet.extra.charts?.length || 0) * 24, w: 440, h: 280 }, before = await change(o, d, '畫圖表', () => { p.sheet.fit(c.at.row + 12, c.at.col + 5); p.sheet.extra = { ...p.sheet.extra, charts: [...(p.sheet.extra.charts || []), c] }; }); return done(o, d, `畫好了，放在「${titleOf(o)}」的 ${p.sheet.name}`, { before, data: { 圖表: c.id } }); }); };
+export const make_chart = async (a, ctx) => { const o = editable(pick(a.sheet, ctx)); return using(o, async (d) => { const p = boxOf(d, tabOf(d, a.tab), a.range), box = p.sheet.clip(p.box), data = chartRows(p.sheet, { box }); if (!data?.ys.length) say('這個範圍裡沒有數字，畫不出圖'); const type = a.type || (await suggest(data)), c = { id: shortId(8), box, type, title: a.title || (data.ys.length === 1 ? data.ys[0] : ''), at: clearOf(p.sheet, { row: box.r1, col: (p.sheet.bounds()?.c2 ?? box.c2) + 1 }), dx: 16, dy: 4 + (p.sheet.extra.charts?.length || 0) * 24, w: 440, h: 280 }, before = await change(o, d, '畫圖表', () => { p.sheet.fit(c.at.row + 12, c.at.col + 5); p.sheet.extra = { ...p.sheet.extra, charts: [...(p.sheet.extra.charts || []), c] }; }); return done(o, d, `畫好了，放在「${titleOf(o)}」的 ${p.sheet.name}`, { before, data: { 圖表: c.id } }); }); };

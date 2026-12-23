@@ -18,7 +18,7 @@ await withBrowser(async ({ open }) => {
   });
   await test('一句話拆成好幾筆，記之前看得到；改過的分類下次會記得', async () => {
     await $('.lg-text input').fill('午餐 120、捷運 25、昨天全聯 860'); await page.waitForSelector('.lg-said li:nth-child(3)'); await $('.lg-go').click(); await sees('.lg-just', '3 筆'); const l = await D(({ D }) => D.entries().map((e) => [e.title, e.amount, e.category, e.date])); for (const x of [['午餐', 120, '餐飲', '2026-12-23'], ['捷運', 25, '交通', '2026-12-23'], ['全聯', 860, '日用', '2026-12-22']]) assert.ok(l.some((e) => e.join() === x.join()), x.join());
-    for (let i = 0; i < 2; i++) { await $('.lg-text input').fill('小樹 90'); await page.click('.lg-said-c'); await $('.cz-menu >> text=寵物').click(); await $('.lg-go').click(); await sees('.lg-just', '小樹'); } await $('.lg-text input').fill('小樹 50'); await sees('.lg-said', '寵物'); await $('.lg-text input').fill('');
+    for (let i = 0; i < 2; i++) { await $('.lg-text input').fill('小樹 90'); await page.click('.lg-said-c'); await $('.cz-menu >> text=寵物').click(); await page.waitForFunction(() => !document.querySelector('.cz-menu')); await $('.lg-go').click(); await sees('.lg-just', '小樹'); } await $('.lg-text input').fill('小樹 50'); await sees('.lg-said', '寵物'); await $('.lg-text input').fill('');
   });
   await test('轉帳不算花費；改一筆、刪一筆都退得回來', async () => {
     await $('.lg-types button', { hasText: '轉帳' }).click(); await press(['5', '0', '0']); await $('.lg-key.is-ok').click(); await sees('.lg-just', '500'); const e = await D(({ D }) => { const x = D.entries().find((i) => i.type === 'transfer'); return { ...x, from: D.accountName(x.account), into: D.accountName(x.toAccount) }; }); assert.notEqual(e.from, e.into); assert.ok(e.from && e.into);

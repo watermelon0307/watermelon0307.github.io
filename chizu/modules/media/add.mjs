@@ -192,21 +192,33 @@ function Record({ close }) {
           r = await openLive(what, { facing });
         if (me !== turn.current) return r.cancel(); // 等的時候換成別種，或關掉視窗了
         free.current = takeMic('recorder');
-        live.current = r;
+        live.current = Object.assign(r, { what });
         r.onEnd = end;
         return r;
       } catch (e) {
         if (me === turn.current) setBad(e.message);
       }
     },
+    store = async () => {
+      const { what, stop } = live.current,
+        done = stop();
+      live.current = null;
+      const r = await done;
+      free.current?.();
+      return addFile(new File([r.blob], stamped(WHAT.find((w) => w.v === what).name, r.ext), { type: r.blob.type }), { from: what });
+    },
+    // 錄到一半把視窗關掉：錄到的先存起來，不要丟掉
+    leave = () => {
+      if (!(live.current?.seconds() > 1)) return drop();
+      store()
+        .then(() => toast('錄到的已經存進影音庫'))
+        .catch((e) => toast(e.message, { tone: 'bad' }));
+    },
     end = async () => {
       if (!live.current) return;
       setNow('save');
-      const r = await live.current.stop();
-      live.current = null;
-      free.current?.();
       try {
-        const x = await addFile(new File([r.blob], stamped(WHAT.find((w) => w.v === what).name, r.ext), { type: r.blob.type }), { from: what });
+        const x = await store();
         close();
         go('#/media/' + x.id);
       } catch (e) {
@@ -234,7 +246,7 @@ function Record({ close }) {
     return () => {
       clearInterval(timer);
       cancelAnimationFrame(raf);
-      drop();
+      leave();
     };
   }, []);
   // 鏡頭先開好，看得到自己再開始錄

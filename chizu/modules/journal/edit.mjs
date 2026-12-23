@@ -11,7 +11,7 @@ import { isDate } from '../../core/time.mjs';
 import { elId } from './layouts/kit.mjs';
 import { freeSpot, keepPhotos } from './photos.mjs';
 import { autoText } from './model.mjs';
-import { isLocked, under, inside, bounds, center, spin, moved, scaled, okScale, turned, stretched, snapAngle, snapMove, reorder, aligned, normR } from './gear.mjs';
+import { isLocked, under, inside, bounds, center, spin, moved, scaled, okScale, turned, stretched, snapAngle, snapMove, reorder, aligned, normR, landed } from './gear.mjs';
 import { DrawLayer } from './penmode.mjs';
 import { PhotoTray, TextTray, StickerTray, TapeTray, StampTray, PaperTray, PenTray, useKit } from './trays.mjs';
 import { Props, askPlaceOf } from './props.mjs';
@@ -92,7 +92,7 @@ function Board({ page }) {
   };
   const up = (e) => {
     pts.current.delete(e.pointerId); const q = g.current; if (!q) return; if (pts.current.size && (q.type === 'pinch' || q.type === 'zoom')) return; g.current = null; cancelAnimationFrame(raf.current); setOver(null); setGuide(null);
-    if (q.moved && q.next && e.type !== 'pointercancel') return void put(q.next, q.label); if (q.type !== 'move' || e.type === 'pointercancel') return;
+    if (q.moved && q.next && e.type !== 'pointercancel') return void put(['move', 'pinch', 'rot'].includes(q.type) && q.label !== '裁切照片' ? landed(q.list, q.next) : q.next, q.label); if (q.type !== 'move' || e.type === 'pointercancel') return;
     if (!q.to.length) { if (tool && tool !== 'pen') setTool(null); return; } if (!q.was || q.to.length > 1) return; const x = live(q.to)[0], under_ = q.ids[(q.ids.indexOf(x.id) + 1) % q.ids.length];                      // 已經選到的再點一次：字就開始寫，不然換選下面那一個
     if (['text', 'cal', 'table', 'track'].includes(x.t) && !isLocked(x)) write(x, q.p); else if (under_ && under_ !== x.id) setSel([under_]);
   };
@@ -100,7 +100,7 @@ function Board({ page }) {
   const keys = useRef(); keys.current = (e) => {
     if (inField(e.target) || e.isComposing || document.querySelector('.cz-ovl, .cz-sheet')) return; const mod = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), step = e.shiftKey ? 10 : 1, go = { arrowleft: [-step, 0], arrowright: [step, 0], arrowup: [0, -step], arrowdown: [0, step] }[k]; let did = true;
     if (mod && k === 'z') (e.shiftKey ? redo : undo)(); else if (mod && k === 'y') redo(); else if (mod && k === 'd' && sel.length) twin(); else if (mod && k === 'c' && sel.length) copy(); else if (mod && k === 'a') setSel(page.elements.filter((x) => !isLocked(x) && !x.hide).map((x) => x.id)); else if (mod) did = false;
-    else if ((k === 'delete' || k === 'backspace') && sel.length && !lock) drop(); else if (k === 'escape') { if (sel.length) setSel([]); else if (tool) setTool(null); else did = false; } else if (go && sel.length && !lock) put(Object.fromEntries(picked.map((x) => [x.id, moved(x, ...go)])), '移動', 'jnkey'); else if (k === ']' && sel.length) order(e.shiftKey ? 'top' : 'up'); else if (k === '[' && sel.length) order(e.shiftKey ? 'bottom' : 'down'); else if (k === 'enter' && one) write(one); else did = false;
+    else if ((k === 'delete' || k === 'backspace') && sel.length && !lock) drop(); else if (k === 'escape') { if (sel.length) setSel([]); else if (tool) setTool(null); else did = false; } else if (go && sel.length && !lock) put(landed(picked, Object.fromEntries(picked.map((x) => [x.id, moved(x, ...go)]))), '移動', 'jnkey'); else if (k === ']' && sel.length) order(e.shiftKey ? 'top' : 'up'); else if (k === '[' && sel.length) order(e.shiftKey ? 'bottom' : 'down'); else if (k === 'enter' && one) write(one); else did = false;
     if (did) { e.preventDefault(); e.stopPropagation(); }
   };
   useEffect(() => { const h = (e) => keys.current(e), v = (e) => { if (inField(e.target)) return; const f = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith('image/')); if (f.length) addFiles(f, api); else if (clip.length) paste(); }; document.addEventListener('keydown', h, true); document.addEventListener('paste', v); return () => { document.removeEventListener('keydown', h, true); document.removeEventListener('paste', v); }; }, []);

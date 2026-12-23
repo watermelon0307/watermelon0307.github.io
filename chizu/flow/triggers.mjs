@@ -1,11 +1,12 @@
 // 觸發器的介面：什麼時候會執行、啟用與暫停、錯過的要不要補。
-// 這個檔案開機就會載入（物件種類要用），所以真正值班的程式（engine/duty.mjs）用到才載入。
+// 真正值班的程式（engine/duty.mjs）用到才載入。
 import { signal } from '../core/lib.mjs';
 import { store, ready } from '../core/store.mjs';
 import { nowISO, toISO, hm, dateOf, timeOf, fmtRelDay } from '../core/time.mjs';
 import { describeCron } from '../calc/cron.mjs';
 import { triggerType } from './registry.mjs';
-import { normalize, validate, neededPermissions } from './model.mjs';
+import { blankFlow, normalize, validate, neededPermissions } from './model.mjs';
+import { link } from './kinds.mjs';
 import { timesOf } from './engine/schedule.mjs';
 
 /** 芝芝關著時錯過的：[{ flowId, at 最近錯過的那一次, count 一共幾次 }]，一條流程只有一筆 */
@@ -51,3 +52,4 @@ export async function runMissed(list = missed.peek()) {
 }
 /** 這幾條不用補了 */
 export async function skipMissed(list = missed.peek()) { const { setMissed } = await duty(), ids = new Set([].concat(list).map((m) => m.flowId)); setMissed(missed.peek().filter((m) => !ids.has(m.flowId))); }
+link({ blankFlow, nextRuns, describeTrigger });                                      // 物件清單上的「每天 07:00」從這裡來

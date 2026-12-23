@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withMedia } from './media-kit.mjs';
 
-test('影音庫與播放頁', { timeout: 90000 }, async (t) => withMedia(async (page) => {
+test('影音庫與播放頁', { timeout: 240000 }, async (t) => withMedia(async (page) => {
   const film = await page.evaluate(async () => { const f = await M.film(4), r = await M.D.addFile(f), again = await M.D.addFile(f), w = await M.D.addFile(await M.sound(6)); await M.wait(() => M.store.peek(r.id).cover && M.store.peek(w.id).wave?.length); const o = M.store.peek(r.id), a = M.store.peek(w.id); return { id: r.id, same: again.id === r.id && again.same, title: o.title, type: o.mediaType, s: o.duration, w: o.w, cover: !!o.cover, wave: a.wave.length, audio: a.mediaType, sound: a.id, quiet: a.wave[0] < 0.1 && Math.max(...a.wave) > 0.5 }; });
   await t.test('加入檔案：長度、封面、波形都有，同一個檔案不會加兩次', () => { assert.equal(film.type, 'video'); assert.ok(film.s > 3 && film.s < 6, '長度 ' + film.s); assert.equal(film.w, 320); assert.ok(film.cover && film.same && film.quiet); assert.equal(film.audio, 'audio'); assert.equal(film.title, '測試影片'); });
   await t.test('瀏覽器放不出來的檔案說得出原因', async () => { const e = await page.evaluate(() => M.D.addFile(new File([new Uint8Array(4000).map((_, i) => i % 251)], '壞的.mp4', { type: 'video/mp4' })).then((r) => r.why || '收進去了', (x) => x.message)); assert.match(e, /[\u4e00-\u9fff]/); assert.doesNotMatch(e, /undefined|Error|收進去了/); });

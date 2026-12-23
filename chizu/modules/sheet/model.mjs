@@ -1,11 +1,14 @@
 // 試算表物件裡存什麼：整本的內容、清單上的縮圖、給搜尋用的字。純函式，不碰畫面。
 import { Book, Sheet, cellName, rangeName } from '../../calc/sheet.mjs';
+import { nowISO } from '../../core/time.mjs';
 import { isBlank, colW } from './text.mjs';
 
 export const BIG = 40000, CHUNK = 1000;                                              // 超過 BIG 格就改存成一段文字：存檔時要複製整個物件，複製一長串字幾乎不花時間
 export const blankBook = (name = '工作表 1') => ({ v: 1, sheets: [{ name }] });
 export const bookData = (o) => { if (o?.bookText) { try { return JSON.parse(o.bookText); } catch { return blankBook(); } } return o?.book?.sheets?.length ? o.book : blankBook(); };
-export const openBook = (o) => new Book(bookData(o));
+/** 引擎自己不看時鐘，現在幾點要由打開的人給；少了它，TODAY() 和 NOW() 會變成錯誤。 */
+export const newBook = (json) => new Book(json, { now: nowISO() });
+export const openBook = (o) => newBook(bookData(o));
 export const cellCount = (book) => book.sheets.reduce((n, s) => { let k = 0; s.eachCell((c) => { if (c.raw !== null) k++; }); return n + k; }, 0);
 
 /** 清單上的小縮圖：左上角幾格的字和底色。 */

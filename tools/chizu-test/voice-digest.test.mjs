@@ -15,6 +15,7 @@ test('會議：誰要做什麼、什麼時候以前，都從說的話裡找', as
 test('會議：說定的才算決定，還在問的不算；約好的時間變成日程', async () => {
   const d = await sort(MEETING); assert.deepEqual(names(d.decisions), ['辦在一月二十號']); assert.equal(d.events.length, 1); assert.deepEqual([d.events[0].date, d.events[0].start], ['2026-12-30', '14:00']);
 });
+test('同一句話不會在摘要、決定、重點、日程裡重複出現', async () => { const d = await sort(MEETING), said = [d.summary, ...names(d.decisions)].join('\n'); for (const p of d.points) { assert.ok(!said.includes(p.text), p.text); assert.ok(!/再開一次會/.test(p.text), p.text); } });
 test('在講已經發生的事，不會變成日程', async () => {
   assert.ok(isPast('今天跟小安聊了十二月的市集')); assert.ok(isPast('早上開完了會')); assert.ok(!isPast('明天下午三點開會')); assert.ok(!isPast('今天下午三點要去看牙醫')); const d = await sort('今天跟小安聊了十二月的市集，海報這週五以前要送印。'); assert.deepEqual(d.events, []); assert.deepEqual(names(d.tasks), ['海報要送印']);
 });

@@ -1,6 +1,7 @@
 // 做之前先過的關卡：權限、費用、整批預覽、緊急停止。只有這裡能決定「可不可以做」，節點自己不能跳過。
 import { settings } from '../../core/settings.mjs';
-import { PERMS, PERM_DEFAULT } from '../../core/registry.mjs';
+import { PERMS, PERM_DEFAULT, nameOfId } from '../../core/registry.mjs';
+import { previewWords } from '../../core/preview.mjs';
 import { permOf, order } from '../model.mjs';
 import { nodeType } from '../registry.mjs';
 import { refsIn } from '../expr.mjs';
@@ -94,7 +95,7 @@ export async function passBatch(run, box, def, params) {
   if (!r.ok) throw new FlowError(`你看過內容之後，選擇不要「${box.node.name}」。`, 'denied'); return false;
 }
 async function previewText(run, box, node, def, params) {
-  try { const t = await def.preview?.(makeCtx(run, box, node, params, run.scopeOf(box.layer))); if (t) return typeof t === 'string' ? t : JSON.stringify(t, null, 2); } catch (e) { return `內容還看不出來：${readError(e).message}`; }
+  try { const t = await def.preview?.(makeCtx(run, box, node, params, run.scopeOf(box.layer))); const s = previewWords(t, { title: nameOfId }); if (s) return s; } catch (e) { return `內容還看不出來：${readError(e).message}`; }
   return def.summary ? String(def.summary(params, { flow: run.flow }) || def.desc || def.name) : def.desc || def.name;
 }
 const isSettled = (run, id) => ['done', 'skipped', 'failed'].includes(run.stateOf(id)?.status);

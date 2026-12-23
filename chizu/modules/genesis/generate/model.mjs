@@ -23,9 +23,9 @@ const HIGH = 260;                                                               
 /** steps：['plan','data','page','page'] → { calls, tokens, coins:[少,多]|null, text } */
 export function estimate(steps, provider, spent) {
   const calls = steps.length, tokens = steps.reduce((n, s) => n + (PER[s] || PER.page).reduce((a, b) => a + b, 0), 0), real = spent?.calls && spent.coins ? spent.coins / spent.calls : 0;
-  if (!provider) return { calls: 0, tokens: 0, coins: null, text: '不連網，不花錢' }; if (isLocal(provider)) return { calls, tokens, coins: null, text: `會請這台裝置上的模型做 ${calls} 次，不花錢` };
-  if (provider.type !== 'warmth') return { calls, tokens, coins: null, text: `會請模型做 ${calls} 次，約 ${wan(tokens)} token，算在「${provider.name}」的帳上` };
-  const hi = Math.ceil((real ? real * 1.4 : HIGH) * calls / 50) * 50; return { calls, tokens, coins: [0, hi], text: `會請模型做 ${calls} 次，先用每天的免費額度，最多約 ${hi.toLocaleString('en-US')} 虹幣` };
+  if (!provider) return { calls: 0, tokens: 0, coins: null, text: '不連網，不花錢', short: '不花錢' }; if (isLocal(provider)) return { calls, tokens, coins: null, short: `${calls} 次，不花錢`, text: `會請這台裝置上的模型做 ${calls} 次，不花錢` };
+  if (provider.type !== 'warmth') return { calls, tokens, coins: null, short: `模型做 ${calls} 次\n約 ${wan(tokens)} token`, text: `會請模型做 ${calls} 次，約 ${wan(tokens)} token，算在「${provider.name}」的帳上` };
+  const hi = Math.ceil((real ? real * 1.4 : HIGH) * calls / 50) * 50; return { calls, tokens, coins: [0, hi], short: `模型做 ${calls} 次\n最多約 ${hi.toLocaleString('en-US')} 虹幣`, text: `會請模型做 ${calls} 次，先用每天的免費額度，最多約 ${hi.toLocaleString('en-US')} 虹幣` };
 }
 export const wan = (n) => (n >= 10000 ? `${(n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '')} 萬` : Math.round(n).toLocaleString('en-US'));
 export const spentText = (u) => (u?.calls ? [`${u.calls} 次`, u.in + u.out ? `${wan(u.in + u.out)} token` : '', u.coins ? `${u.coins.toLocaleString('en-US')} 虹幣` : ''].filter(Boolean).join('・') : '');

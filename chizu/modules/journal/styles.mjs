@@ -23,8 +23,10 @@ export function faceOf(id) { const f = FACES.find((x) => x.id === id); if (f) re
 export const faceList = () => [...FACES, ...userFonts.value.map((u) => ({ id: u.id, name: u.name, stack: u.stack, own: true }))];
 /** 自己寫的字用哪一套：設定裡選過就用那一套，沒選過跟著風格 */
 export const penFace = (style) => settings.get('journal.font', null) || styleOf(style).pen;
+// 字體庫裡自己放的字，要真的讀過檔案才畫得出來
+const ownFont = (id) => import('../fonts/library.mjs').then((m) => { const f = m.families().find((x) => x.id === id); return f && m.loadFamily(f); }).catch(() => {});
 /** 把一頁會用到的中文字體叫進來（英文的在 style.css，瀏覽器用到才下載） */
-export const wakeFonts = (ids) => Promise.all([...new Set(ids.map((id) => faceOf(id).zh).filter(Boolean))].map(ensureFont));
+export const wakeFonts = (ids) => Promise.all([...new Set(ids.map((id) => (String(id).startsWith('user:') ? id : faceOf(id).zh)).filter(Boolean))].map((id) => (id.startsWith('user:') ? ownFont(id) : ensureFont(id))));
 export { fontOf };
 
 export const STYLES = [

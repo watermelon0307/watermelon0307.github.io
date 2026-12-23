@@ -3,19 +3,20 @@ import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
 import { runTool } from '../../core/registry.mjs';
+import { tidyPreview } from '../../core/preview.mjs';
 import { usePane } from '../../core/router.mjs';
 import { listen, stopSpeak } from '../../core/speech.mjs';
 import { Btn, Chip, Field, Icon, IconBtn, Input, Row, Spinner, Toggle, cx, prompt, toast } from '../../core/ui.mjs';
 import { micKey } from './dictate.mjs';
 import { takeMic } from './mic.mjs';
-import { history, obey, reply } from './order.mjs';
+import { history, obey, reply, waiting } from './order.mjs';
 import { Shell } from './shell.mjs';
 import { wake, wakeOff, wakeOn } from './wake.mjs';
 import { useWhere } from './where.mjs';
 
 const TRY = ['打開日程', '新增待辦 買牛奶', '明天下午三點開會', '開始專注 25 分鐘'];
 /** 會改成什麼樣子：工具給一段字，或一條一條的前後對照 */
-const Preview = ({ p }) => { if (!p) return null; if (typeof p === 'string') return html`<p class="vc-pre">${p}</p>`; const show = (v) => (v == null || v === '' ? '' : typeof v === 'object' ? '' : String(v)); return html`<ul class="vc-pre">${[].concat(p).slice(0, 6).map((r, i) => html`<li key=${i}>${typeof r === 'string' ? r : [r.title, [show(r.before), show(r.after)].filter(Boolean).join(' → ')].filter(Boolean).join('：')}</li>`)}</ul>`; };
+const Preview = ({ p }) => { const v = tidyPreview(p); if (!v) return null; return v.changes.length ? html`<ul class="vc-pre">${v.changes.slice(0, 6).map((c, i) => html`<li key=${i}>${[[c.title, c.field].filter(Boolean).join('・'), [c.from, c.to].filter(Boolean).join(' → ')].filter(Boolean).join('：')}</li>`)}</ul>` : v.text && html`<p class="vc-pre">${v.text}</p>`; };
 /** 一句話的經過：聽到什麼、要做什麼、做完了什麼。喚醒詞跳出來的小卡也用它 */
 export function Order({ x, big }) {
   const pane = usePane(), [own, setOwn] = useState(''), undo = async () => { const got = await store.undoStep(x.undoId); toast(got === false ? '這一步已經沒辦法復原' : '復原了'); };
@@ -41,6 +42,6 @@ export default function Command() {
   const [live, setLive] = useState(null), [own, setOwn] = useState(''), ear = useRef(null), where = useWhere(), can = where.kind !== 'none' && where.kind !== 'shut', list = history.value, now = list[0]; useEffect(() => () => ear.current?.stop(), []);
   const talk = async () => { if (live !== null) return ear.current?.stop(); stopSpeak(); const free = takeMic('command'); setLive(''); try { ear.current = await listen({ who: 'command', onText: setLive }); const t = await ear.current.done; if (t.trim()) obey(t); else toast('沒有聽到，再說一次'); } catch (e) { toast(e.message, { tone: 'warn' }); } finally { free(); ear.current = null; setLive(null); } };
   const send = () => { if (own.trim()) { obey(own); setOwn(''); } };
-  return html`<${Shell} tab="command" more=${[can && { label: '叫名字就聽', icon: 'ear', checked: !!wake.value, run: () => (wake.peek() ? wakeOff() : void wakeOn()) }, { label: '清掉紀錄', icon: 'eraser', disabled: !list.length, run: () => { history.value = []; } }].filter(Boolean)} foot=${html`<div class=${cx('vc-foot', live !== null && 'is-hear')}>${live === null && html`<${Input} value=${own} onInput=${setOwn} onEnter=${send} placeholder="或打字" aria-label="打字下指令" end=${own.trim() && html`<${IconBtn} n="arrow-up" size="s" label="送出" onClick=${send} />`} />`}${can && micKey(live !== null, false, talk)}<small>${live !== null ? where.short || '正在聽' : where.text}</small></div>`}>
+  return html`<${Shell} tab="command" more=${[can && { label: '叫名字就聽', icon: 'ear', checked: !!wake.value, run: () => (wake.peek() ? wakeOff() : void wakeOn()) }, { label: '清掉紀錄', icon: 'eraser', disabled: !list.length, run: () => { history.value = []; } }].filter(Boolean)} foot=${html`<div class=${cx('vc-foot', live !== null ? 'is-hear' : waiting()?.state === 'confirm' && 'is-wait')}>${live === null && html`<${Input} value=${own} onInput=${setOwn} onEnter=${send} placeholder="或打字" aria-label="打字下指令" end=${own.trim() && html`<${IconBtn} n="arrow-up" size="s" label="送出" onClick=${send} />`} />`}${can && micKey(live !== null, false, talk)}<small>${live !== null ? where.short || '正在聽' : where.text}</small></div>`}>
     ${live !== null ? html`<p class="vc-big">${live || html`<span>正在聽</span>`}</p>` : now ? html`<${Order} key=${now.id} x=${now} big />${list.length > 1 && html`<div class="vc-past">${list.slice(1).map((x) => html`<${Order} key=${x.id} x=${x} />`)}</div>`}` : html`<div class="vc-tries"><h2>說說看</h2>${TRY.map((t) => html`<${Row} key=${t} title=${t} icon="quote" onClick=${() => obey(t)} />`)}${can && html`<${WakeRow} />`}</div>`}</${Shell}>`;
 }

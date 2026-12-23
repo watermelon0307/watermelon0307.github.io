@@ -1,6 +1,6 @@
 // 吃的喝的
-import { circ, rrect } from '../draw.mjs';
-import { A, B, L, O, D, G, C, INK, turn, oval } from './ops.mjs';
+import { rrect } from '../draw.mjs';
+import { A, B, L, O, D, G, C, INK, oval, turn } from './ops.mjs';
 const steam = (x, y, k = 1) => L(`M${x - 6} ${y}C${x - 9} ${y - 4 * k} ${x - 3} ${y - 6 * k} ${x - 6} ${y - 10 * k}M${x + 2} ${y}C${x - 1} ${y - 4 * k} ${x + 5} ${y - 6 * k} ${x + 2} ${y - 10 * k}M${x + 10} ${y}C${x + 7} ${y - 4 * k} ${x + 13} ${y - 6 * k} ${x + 10} ${y - 10 * k}`, '#B9AEA2', 1.8);
 export default { name: '食物', cut: true, items: {
   coffee: ['咖啡', 64, 64, [steam(28, 17), A('M46 28h3.500a7.200 7.200 0 0 1 0 14.400H45', C.white, 1.7), A('M12 23H47V41.500a11 11 0 0 1-11 11H23a11 11 0 0 1-11-11Z', C.white), B('M13.500 24.500H45.500V28.500H13.500Z', C.brown), L('M19 37.500C24 41 35 41 40 37.500', C.butter, 2)]],

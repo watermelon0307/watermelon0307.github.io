@@ -12,5 +12,5 @@ defineModule({
   commands: [{ id: 'sheet.new', title: '新增試算表', icon: 'table', keywords: 'excel 表格 計算', run: () => import('./list.mjs').then((m) => m.newSheet()) }, { id: 'sheet.open', title: '打開 Excel 或 CSV', icon: 'file-up', keywords: 'xlsx csv 匯入 檔案', run: () => import('./list.mjs').then((m) => m.openFile()) }],
   tools: sheetTools,
   onBoot: () => import('./block.mjs'),
-  samples: async ({ create }) => { const [{ startOf }, { pack }, { Book }] = await Promise.all([import('./starts.mjs'), import('./model.mjs'), import('../../calc/sheet.mjs')]); create('sheet', { title: '這個月的花費', ...pack(new Book(startOf('ledger').make())) }); }
+  samples: async ({ create }) => { const [{ startOf }, { pack, newBook }] = await Promise.all([import('./starts.mjs'), import('./model.mjs')]); create('sheet', { title: '這個月的花費', ...pack(newBook(startOf('ledger').make())) }); }
 });

@@ -30,7 +30,7 @@ export function add_preview(a) {
 }
 async function fetchPicture(url, info) {
   if (!/^https?:\/\//.test(url)) throw new Error('網址要從 https:// 開始');
-  const blob = await request(url, { as: 'blob', timeout: 25 });
+  const { data: blob } = await request(url, { as: 'blob', timeout: 25 });
   if (!/^image\//.test(blob.type)) throw new Error('這個網址打開不是圖片');
   const name = decodeURIComponent(url.split(/[?#]/)[0].split('/').pop() || '') || '網路圖片';
   return storePicture(new File([blob], name, { type: blob.type }), { ...info, from: info.from || url });

@@ -43,3 +43,12 @@ test('連結：寫的和去的不一樣會提醒；轉址、短網址、數字�
   assert.match(linkInfo('https://evil.example/login', 'https://www.bank.com.tw').warns[0], /其實會去 evil\.example/); assert.deepEqual(linkInfo('https://www.bank.com.tw/a', 'bank.com.tw').warns, []); assert.equal(linkInfo('https://www.google.com/url?q=https://evil.example/x', '活動頁').host, 'evil.example'); assert.match(linkInfo('https://bit.ly/x').warns.join(), /短網址/); assert.match(linkInfo('http://10.0.0.1/a').warns.join(), /數字/);
   assert.match(oddSender({ name: 'PayPal 客服', email: 'help@pay-pa1.example' }), /pay-pa1/); assert.equal(oddSender({ name: 'PayPal', email: 'service@paypal.com' }), null); assert.deepEqual(unsubOf('<mailto:u@a.b>, <https://a.example/u>'), { url: 'https://a.example/u', mail: 'mailto:u@a.b' }); assert.equal(unsubOf('', '<a href="https://a.example/x">取消訂閱</a>').url, 'https://a.example/x'); assert.equal(unsubOf('', '<a href="https://a.example/x">看更多</a>'), null);
 });
+test('報名通知、約定和改期會變成行程：名稱、時間、地點都對；過去的事不會', async () => {
+  const at = '2026-12-23T10:00:00+08:00', bot = { name: '活動小組', email: 'noreply@event.example' }, an = { name: '林小安', email: 'an@cheese.example' }, events = async (subject, text, from = bot) => (await asksOf({ subject, text, at, from, auto: from === bot }, 'Asia/Taipei')).filter((x) => x.kind === 'event').map((x) => [x.title, x.due, x.dueTime, x.data?.location || '']);
+  assert.deepEqual(await events('報名成功通知：3D 角色工作坊', '您好，您已成功報名「3D 角色工作坊」。\n時間：2027年1月10日（日）14:00-17:00\n地點：臺北市大安區和平東路二段 134 號\n此為系統自動發送，請勿直接回覆。'), [['3D 角色工作坊', '2027-01-10', '14:00', '臺北市大安區和平東路二段 134 號']]);
+  assert.deepEqual(await events('【報名確認】冬季動畫講座', '感謝您報名冬季動畫講座，活動將於 1/8（五）19:00 在國北教大演講廳舉行，請提前十分鐘入場。'), [['冬季動畫講座', '2027-01-08', '19:00', '國北教大演講廳']]);
+  assert.deepEqual(await events('Registration confirmed: Anim Night', 'You are registered for Anim Night on January 15, 2027 at 7:00 PM in Studio 5. See you there!'), [['Anim Night', '2027-01-15', '19:00', 'Studio 5']]);
+  assert.deepEqual(await events('會議時間', '我們改成下週一下午三點開會，地點在系辦，再麻煩你準備分鏡。', an), [['跟林小安開會', '2026-12-28', '15:00', '系辦']]);
+  assert.deepEqual(await events('期末聚餐', '嗨，聚餐約在 1/9 晚上七點，地點是公館那家火鍋店，記得先跟我說你要不要來！', an), [['跟林小安聚餐', '2027-01-09', '19:00', '公館那家火鍋店']]);
+  assert.deepEqual(await events('下週見', '上次聚餐 12/1 晚上七點那家很好吃，下次再約！', an), []);
+});

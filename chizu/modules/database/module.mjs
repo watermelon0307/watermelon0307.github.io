@@ -3,7 +3,6 @@ import { kindInfo, defineModule, titleOf } from '../../core/registry.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { dateOf } from '../../core/time.mjs';
-import { databaseTools, mentioned } from './tools.mjs';
 
 // 搜尋結果、連結卡片上的副標：「書單・在讀・村上春樹」。只讀簡單的值，不載入整套欄位邏輯。
 const glance = (o) => { const c = store.peek(o.collectionId); if (!c) return ''; const words = (c.fields || []).map((f) => { const v = o.props?.[f.id]; if (v === undefined || v === null || v === '') return ''; if (['select', 'status'].includes(f.type)) return f.options?.find((x) => x.id === v)?.name || ''; return f.type === 'text' ? String(v).slice(0, 24) : f.type === 'date' ? dateOf(v) : ''; }).filter(Boolean).slice(0, 2); return [titleOf(c), ...words].join('・'); };
@@ -16,13 +15,13 @@ export default defineModule({
     { ...kindInfo('record'), sub: glance, text: valuesText },
     { ...kindInfo('collection'), sub: (o) => `${store.all('record').reduce((n, r) => n + (r.collectionId === o.id), 0)} 筆`, text: (o) => [o.title, o.desc, ...(o.fields || []).map((f) => f.name)].filter(Boolean).join('\n') }
   ],
-  tools: databaseTools,
+  tools: () => import('./tools.mjs').then((m) => m.databaseTools),
   commands: [
     { id: 'database.new', title: '新增資料庫', icon: 'database', keywords: '建立 資料表 表格 管理 記錄', run: async () => (await create()).newBlank() },
     { id: 'database.template', title: '從範本建立資料庫', icon: 'layout-grid', keywords: '模板 書單 食譜 客戶 遊戲開發', run: async () => (await create()).openTemplates() },
     { id: 'database.import', title: '匯入表格', icon: 'import', keywords: 'csv excel xlsx json markdown 試算表', run: async () => (await create()).openImport() }
   ],
-  finders: [{ id: 'database', title: '資料庫裡的', order: 4, run: async (q) => { const t = q.trim(); if (t.length < 2 || !store.all('collection').length) return []; const hit = mentioned(t), { findRows } = await import('./work.mjs'); const rows = findRows(t, hit).map((r) => ({ ...r, run: () => go(r.hash) })); return hit && rows.length < 5 && !hit.c.readonly ? [...rows, { id: 'add-' + hit.c.id, icon: 'plus', title: `在「${titleOf(hit.c)}」新增一筆`, sub: '', run: async () => { const { collectionSource } = await import('../../views/source.mjs'), s = collectionSource(hit.c.id); s.open(s.create({})); } }] : rows; } }],
+  finders: [{ id: 'database', title: '資料庫裡的', order: 4, run: async (q) => { const t = q.trim(); if (t.length < 2 || !store.all('collection').length) return []; const [{ mentioned }, { findRows }] = await Promise.all([import('./tools.mjs'), import('./work.mjs')]), hit = mentioned(t); const rows = findRows(t, hit).map((r) => ({ ...r, run: () => go(r.hash) })); return hit && rows.length < 5 && !hit.c.readonly ? [...rows, { id: 'add-' + hit.c.id, icon: 'plus', title: `在「${titleOf(hit.c)}」新增一筆`, sub: '', run: async () => { const { collectionSource } = await import('../../views/source.mjs'), s = collectionSource(hit.c.id); s.open(s.create({})); } }] : rows; } }],
   // 規格裡的「遊戲開發資料庫」就是範例；人物用範例裡的小安和阿哲
   samples: ({ day, ids, create: make }) => seedGame({ day, ids, make }),
   load: () => import('./view.mjs')

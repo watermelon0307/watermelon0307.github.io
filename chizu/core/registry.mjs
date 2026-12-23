@@ -15,15 +15,20 @@ const bump = () => { regSig.value = regSig.peek() + 1; };
 // ---------- 模組 ----------
 export const GROUPS = [['core', '每天'], ['make', '創作'], ['learn', '學習'], ['life', '生活'], ['ai', '智能'], ['tool', '工具'], ['small', '小應用'], ['system', '系統']];
 // { id, name, en, icon, tint, group, order, desc, base:import.meta.url, required?, hidden?, noStyle?, alias:[],
-//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], templates:[] 或 ()=>import(…)→清單（內容多的，用到才載）, slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples()→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
+//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], templates:[] 或 ()=>import(…)→清單（內容多的，用到才載）,
+//   tools、finders、commands 也可以寫成 ()=>import(…)→清單：第一個畫面出來之後才一起載入（見 moreReady），程式多的模組都這樣寫，開機才不會拖慢， slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples(ctx) 或 { load:()=>import(…)→那個函式 }→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
+const later = []; let more = null, gate = null;
+/** 開機時先擋著：模組還沒讀完就有人要找工具，要等到讀完（p），不能說沒有 */
+export const holdMore = (p) => { gate = p; };
+function put(m, key, define) { const add = (l) => (l || []).forEach((x) => define({ module: m.id, ...x })), v = m[key]; if (typeof v === 'function') later.push(async () => { try { add(await v()); } catch (e) { console.error(`「${m.name}」有一部分沒有載入`, key, e); } }); else add(v); }
+/** 等後面才載入的工具、搜尋、指令都登記好。畫面出來之後自己會跑一次；要找工具的地方先等它，重複呼叫沒關係 */
+export async function moreReady() { await gate; if (later.length) { const now = later.splice(0).map((f) => f()); more = Promise.all([more, ...now]).then(bump); } return more; }
 export function defineModule(m) {
   modules.set(m.id, m);
   for (const [at, load] of Object.entries(m.slots || {})) defineSlot({ at, id: m.id + ':' + at, module: m.id, ...(typeof load === 'function' ? { load } : load) });
   (m.kinds || []).forEach((k) => defineKind({ module: m.id, ...k }));
-  (m.tools || []).forEach((t) => defineTool({ module: m.id, ...t }));
-  (m.commands || []).forEach((c) => defineCommand({ module: m.id, ...c }));
+  put(m, 'tools', defineTool); put(m, 'commands', defineCommand); put(m, 'finders', defineFinder);
   (m.widgets || []).forEach((w) => defineWidget({ module: m.id, ...w }));
-  (m.finders || []).forEach((f) => defineFinder({ module: m.id, ...f }));
   (m.captures || []).forEach((c) => defineCapture({ module: m.id, ...c }));
   bump(); return m;
 }
@@ -47,12 +52,14 @@ const firstLine = (s) => { const t = String(s || '').split('\n').map((l) => l.re
 const wordsOfKind = (o) => { try { return kindInfo(o.kind).text?.(o) || ''; } catch { return ''; } };
 export const titleOf = (o) => (store.veiled(o) && '鎖著的內容') || String(o?.title ?? '').trim() || (o && !o.secret && firstLine(wordsOfKind(o))) || `未命名的${kindInfo(o?.kind).name}`;
 
+export const nameOfId = (id) => { const o = store.peek(id); return o ? titleOf(o) : '已經不在的東西'; };
+
 // ---------- 工具 ----------
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };
 export const PERM_DEFAULT = { read: 'allow', create: 'allow', update: 'ask', delete: 'ask', share: 'ask', external: 'ask' };
 // { name, title, desc, perm, params(JSON Schema), run(args, ctx)→{ message, data?, ids?, open? }, preview?(args)→文字或變更清單, bulk?(args)→筆數,
-//   always?:true（付款、寄信這類：就算設成允許也每次都問）, match?(text, ctx)→null|{ args, score } }
-export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
+//   always?:true（付款、寄信這類：就算設成允許也每次都問）, dry?(args)→這一次只是看看、不會改東西（照「讀取」的權限走）, match?(text, ctx)→null|{ args, score } }
+export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); const had = tools.get(t.name); if (had && had.module !== t.module) console.error(`工具 ${t.name} 有兩個模組在用：${had.module}、${t.module}`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
 export const toolList = () => { regSig.value; return [...tools.values()].filter((t) => !t.module || isOn(t.module)); };
 export function permFor(tool, ctx = {}) {
   const t = typeof tool === 'string' ? tools.get(tool) : tool; if (!t) return 'deny';
@@ -71,14 +78,14 @@ export class Denied extends Error {}
 export const beforeBulk = { fn: null };
 // ctx：{ source:'user'|'ai'|'flow'|'plugin'|'app'|'voice', confirm(info)→Promise<false|true|改過的參數>, signal, spaceId, who }
 export async function runTool(name, args = {}, ctx = {}) {
-  const t = tools.get(name), started = performance.now();
+  if (!tools.has(name)) await moreReady(); const t = tools.get(name), started = performance.now();
   if (!t) throw new Error(`沒有「${name}」這個工具`);
   if (t.module && !isOn(t.module)) throw new Error(`「${modules.get(t.module)?.name || t.module}」目前是關閉的，到應用中心打開就能用`);
   const v = check(t.params, args); if (v.errors.length) throw new Error(v.errors.join('；'));
   args = v.value;
   const base = { id: shortId(8), tool: name, title: t.title, perm: t.perm, source: ctx.source || 'user', who: ctx.who || null, at: nowISO(), args };
-  let perm = permFor(t, ctx);
-  if (perm === 'allow' && ctx.source && ctx.source !== 'user' && t.perm !== 'read' && (t.bulk?.(args) || 1) > 5) perm = 'ask';   // 一次動很多筆，一律先問
+  const dry = !!t.dry?.(args); let perm = permFor(dry ? { ...t, perm: 'read', always: false } : t, ctx);
+  if (perm === 'allow' && ctx.source && ctx.source !== 'user' && t.perm !== 'read' && !dry && (t.bulk?.(args) || 1) > 5) perm = 'ask';   // 一次動很多筆，一律先問
   if (perm === 'deny') { writeLog({ ...base, ok: false, error: '沒有權限' }); throw new Denied(`「${t.title}」目前不允許自動執行，可以到權限設定打開`); }
   if (perm === 'ask') {
     if (!ctx.confirm) throw new Denied(`「${t.title}」需要你確認才能執行`);

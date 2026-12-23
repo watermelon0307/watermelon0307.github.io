@@ -3,7 +3,6 @@ import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { addReminders } from '../../core/remind.mjs';
 import { atISO, today } from '../../core/time.mjs';
-import { samples } from './samples.mjs';
 
 const T = () => import('./tools.mjs'), S = { type: 'string' }, N = { type: 'number' };
 export default defineModule({
@@ -17,5 +16,5 @@ export default defineModule({
   commands: [{ id: 'decide.pick', title: '幫我選一個', icon: 'shuffle', keywords: '轉盤 抽籤 骰子 硬幣 隨機', run: () => go('#/decide') }, { id: 'decide.new', title: '認真做一個決定', icon: 'scales', keywords: '決策 利弊 比較 要不要', run: async () => { const { createDecision } = await import('./model.mjs'); go(`#/decide/${createDecision({ options: ['', ''] }).id}/options`); } }],
   onBoot() { addReminders('decide', async () => store.all('decision', { archived: false }).filter((d) => d.state === 'decided' && d.reviewAt).map((d) => ({ key: `decide:${d.id}:${d.reviewAt}`, at: atISO(d.reviewAt, '20:00'), title: `回頭看「${d.title || '那個決定'}」`, body: '那時候猜的，對了嗎？', icon: 'history', open: `#/decide/${d.id}/review` }))); },
   badge: () => store.all('decision', { archived: false }).filter((d) => d.state === 'decided' && d.reviewAt && d.reviewAt <= today()).length || null,
-  samples
+  samples: { load: () => import('./samples.mjs').then((m) => m.samples) }
 });

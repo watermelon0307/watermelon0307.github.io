@@ -14,7 +14,7 @@ async function asBackup(file) {
 }
 
 // ── 會跳出畫面讓人先看過的那幾種 ──
-let asking = false;   // 一次丟進好幾個時只問第一個，其他先收進檔案櫃，不要疊好幾層視窗
+let asking = false;   // 前一個還沒挑完又來一個時，先收進檔案櫃，不要疊好幾層視窗
 const ask = (done) => { asking = true; Promise.resolve(done).catch(() => {}).finally(() => { asking = false; }); };
 /** 日曆：先列出有哪些日程，挑好才放進去 */
 export async function toCalendar(file) { const m = await import('../calendar/sync/ics.mjs'), data = new Uint8Array(await file.arrayBuffer()), got = m.readICS(data); if (!got.rows.length && !got.tasks.length) throw new Error('這個檔案裡沒有日程'); ask(m.import({ text: data })); }
@@ -38,7 +38,7 @@ function sayKept(r, reader, ext, view) {
 /** import_file 的本體 → { ids, blobId, open, undo, message }
  *  keep：只收進檔案櫃。ask：使用者自己打開的，可以跳出匯入畫面讓他挑；聊天附檔、自動化沒有人在看，就先收好 */
 export async function takeFile(file, { keep = false, ask: canAsk = false, boxId, tags } = {}) {
-  if (!(file instanceof Blob)) throw new Error('沒有收到檔案，再選一次'); const ext = extFor(file.name, file.type); let sorry = '';
+  if (Array.isArray(file)) return takeMany(file, { keep, ask: canAsk, boxId, tags }); if (!(file instanceof Blob)) throw new Error('沒有收到檔案，再選一次'); const ext = extFor(file.name, file.type); let sorry = '';
   if (!keep) {
     if (/^(md|markdown)$/.test(ext) && ready('notes')) return asNote(file); const b = await asBackup(file).catch(() => null); if (b) return b;
     // 內容壞掉也不要弄丟：收進檔案櫃，並說為什麼沒有交過去
@@ -47,4 +47,11 @@ export async function takeFile(file, { keep = false, ask: canAsk = false, boxId,
   const r = await addFiles([file], { boxId, tags }); if (r.failed.length) throw new Error(r.failed[0].why); const id = r.ids[0] || r.same[0], row = rowOf(id), reader = !keep && openersOf(ext)[0], objId = row?.obj?.id;
   const open = (reader && (await reader.run({ id, objId, name: row.name }))) || '#/files/all?f=' + id, said = sayKept(r, reader, ext, viewFor(row.name, row.mime));
   return { ids: [objId].filter(Boolean), blobId: id, open, undo: r.undo, message: sorry ? `${sorry.replace(/[。.]$/, '')}，先收進檔案櫃了` : said, trouble: !!sorry };
+}
+
+/** 一次好幾個：筆記照樣變成筆記，只有一個需要挑的就讓他挑，其他一起收進檔案櫃（有進度、可以停、一次復原） */
+async function takeMany(files, { keep, ask: canAsk, boxId, tags }) {
+  const ext = (f) => extFor(f.name, f.type), md = !keep && ready('notes') ? files.filter((f) => /^(md|markdown)$/.test(ext(f))) : [], pick = !keep && canAsk ? files.filter((f) => /^(ics|csv|tsv|xlsx|apkg|colpkg)$/.test(ext(f))) : [], one = pick.length === 1 ? pick[0] : null, rest = files.filter((f) => f !== one && !md.includes(f));
+  const kept = rest.length ? await (await import('./acts.mjs')).addAndTell(rest, { boxId, tags }) : [], notes = md.length ? (await (await import('../notes/files.mjs')).importFiles(md)).notes : [], last = one && (await takeFile(one, { ask: canAsk, boxId, tags }));
+  return { ids: [...kept.map((id) => rowOf(id)?.obj?.id).filter(Boolean), ...notes.map((n) => n.id), ...(last?.ids || [])], open: last ? last.open : rest.length ? '#/files/recent' : '#/notes', message: last?.message || `收進來 ${kept.length + notes.length} 個`, trouble: last?.trouble };
 }

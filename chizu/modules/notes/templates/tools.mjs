@@ -1,7 +1,4 @@
 // 給芝芝與自動化用的：用模板開筆記、生一份新模板。重的東西到執行時才載
-import { defineKind } from '../../../core/registry.mjs';
-import { kind } from './own.mjs';
-defineKind(kind);
 export default [{
   name: 'use_template', title: '用模板建立筆記', desc: '用內建或自己的筆記模板開一則新筆記。template 可以是名稱，例如 康乃爾筆記、會議紀錄、SWOT 分析、旅行計畫', perm: 'create',
   params: { type: 'object', properties: { template: { type: 'string', description: '模板的名稱或編號' }, values: { type: 'object', description: '要先填的變數，例如 { topic, date, people }' }, folder: { type: 'string', description: '放進哪個資料夾' } }, required: ['template'] },

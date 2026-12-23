@@ -78,17 +78,24 @@ function toItem(input, [from, to]) {
   return { from: a, to: b, title: input.tight.raw(a, b).trim() };
 }
 function readChecklist(item, content, input) {
-  const out = [], guests = [];
+  const out = [], guests = []; let name = '';
   for (const b of item.bring) {
     const people = b.mark === undefined ? [] : findPeople(input.plain, b.mark, b.to, input.text);
     if (people.length && people[people.length - 1].to >= b.to - 1) { guests.push(...people); continue; }
     for (const r of listRanges(input.plain, b.from, b.to, { both: !!b.list })) out.push(toItem(input, r));
   }
-  if (!item.bring.length) out.push(...listInTitle(content, input));
-  return { list: out.filter((x) => x.title), guests };
+  if (!item.bring.length) { const then = thenBuy(content, input); name = then?.name || ''; out.push(...(then?.list || listInTitle(content, input))); }
+  return { list: out.filter((x) => x.title), guests, name };
 }
 // 「買牛奶、雞蛋和麵包」：標題維持一句，另外列成可以勾的清單
 const ANY_VERB = R`^(?:(?:順便|順路|下班)*(?:去|到)[^,。、]{0,8}?)?(?:順便|順路)?(?:買|採買|採購|購買|帶|攜帶|準備|拿|領|訂購|buy\s|get\s|order\s|pick up\s|bring\s)`;
+// 「買菜 要買蛋、牛奶、吐司」「去全聯要買衛生紙、洗碗精」：前半是這件事的名字，後半才是要買的
+const THEN_BUY = R`^(.{2,16}?)[\s,:]*(?:還)?(?:要|得|需要|記得)(?:買|採買|採購|購買|補)\s*(?!.{0,6}(?:什麼|哪|幾|多少|嗎))(?=[^\s,、]{1,16}\s*[、,])`, SHOP_AT = R`超市|市場|賣場|全聯|家樂福|好市多|costco|超商|便利商店|藥局|藥妝|書局|文具店|五金行|夜市|百貨|商場`;
+function thenBuy({ title, people }, input) {
+  const m = THEN_BUY.exec(title.key), pos = title.pos.filter((p) => p >= 0), from = pos[0], to = pos[pos.length - 1] + 1;
+  if (!m || people.length || to - from !== title.key.length || !(SHOP_AT.test(m[1]) || startsAction(m[1]))) return null;
+  const list = listRanges(input.plain, from + m[0].length, to).map((r) => toItem(input, r)).filter((x) => x.title); return list.length > 1 ? { list, name: input.tight.raw(from, from + m[1].length).trim() } : null;
+}
 function listInTitle({ title, people }, input) {
   const pos = title.pos.filter((p) => p >= 0), from = pos[0], to = pos[pos.length - 1] + 1;
   if (!pos.length || people.length || to - from !== title.key.length) return [];
@@ -191,7 +198,7 @@ function build(item, input, env, prev, shared) {
   draft.flexibility = pick('flexibility').some((m) => m.value === 'tentative') ? 'tentative' : pick('flexibility').length || w.approx ? 'flexible' : 'fixed';
   draft.conflict = pick('conflict')[0]?.value ?? (w.someday?.find ? 'find_free' : 'ask');
   draft.constraints = readConstraints(item, r);
-  const { list, guests } = readChecklist(item, content, input);
+  const { list, guests, name } = readChecklist(item, content, input); if (name) draft.title = name;
   draft.checklist = list.map((x) => ({ title: x.title, completed: false }));
   for (const g of guests) draft.participants.push({ name: tight.raw(g.from, g.to) });
   draft.reminders = item.mods.some((m) => m.kind === 'noRemind') ? [] : readReminders(item, draft, draft.dueTime ? toMin(draft.dueTime) : r.startMin, env, shared);

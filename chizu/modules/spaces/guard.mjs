@@ -10,12 +10,21 @@ export const isShut = (s) => !!s?.lock && !opened.value.has(s.id);
 const PIN = 'space.pin', ROUNDS = 200000, TRIES = 5, WAIT = 30000;
 
 // ---------- 哪些東西屬於鎖著的空間 ----------
-const insideOf = (rootId) => { const all = store.all('folder'), out = new Set([rootId]); let more = true; while (more) { more = false; for (const f of all) if (!out.has(f.id) && out.has(f.parentId)) { out.add(f.id); more = true; } } return out; };
-/** 放在這個空間的東西：標著這個空間的、在它的資料夾裡的、在它的專案裡的 */
-export function belongs(s, inside = s.home?.folderId ? insideOf(s.home.folderId) : new Set()) {
-  const project = s.home?.projectId || null;
-  return (o) => !!o && o.kind !== 'space' && (o.spaceId === s.id || (o.folderId && inside.has(o.folderId)) || (o.kind === 'folder' && inside.has(o.id)) || (project && (o.projectId === project || o.id === project)));
+// 裝東西的欄位：專案裡的待辦、牌組裡的卡、資料庫裡的每一筆，都跟著裝它的那一個走
+export const HOLDERS = ['folderId', 'projectId', 'collectionId', 'deckId', 'wallId', 'boardId', 'courseId', 'bookId', 'formId', 'goalId', 'parentId'];
+// 功能自己用的清單（訂閱、書單…）找不到會再建一份，所以不跟著鎖；使用者自己取名的種類要鎖
+const builtIn = (o) => o.kind === 'collection' && o.system && (o.system !== 'objects' || o.otype);
+/** 這個東西，或一層層往外裝著它的任何一個，符合 hit 嗎。用到才查，同步剛進來的也算得到 */
+export function within(o, hit) {
+  const seen = new Set(), todo = [o];
+  while (todo.length) {
+    const x = todo.pop(); if (!x || seen.has(x.id) || x.kind === 'space' || builtIn(x)) continue; if (hit(x)) return true;
+    seen.add(x.id); for (const k of HOLDERS) if (x[k]) todo.push(store.peek(x[k]) || { id: x[k] });
+  }
+  return false;
 }
+/** 放在這個空間的東西：標著這個空間的、在它的資料夾或專案裡的，和裝在這些東西裡面的 */
+export function belongs(s) { const { folderId, projectId } = s.home || {}; return (o) => within(o, (x) => x.spaceId === s.id || x.id === folderId || x.id === projectId); }
 /** 照現在的鎖重新算一次。鎖著的不出現在清單、搜尋、今日、最近改過 */
 export function reveil() {
   const shut = store.all('space').filter((s) => s.lock && !opened.peek().has(s.id)); if (!shut.length) return store.veil(null);

@@ -284,6 +284,12 @@ export default defineModule({
 });
 ```
 
+### 開機要輕
+每個模組的 `module.mjs` 開機都會載入，所以裡面只留開機就要用的：種類（`kinds`）、名稱、圖示、路由、小工具與設定的登記、提醒。其他的用到才載：
+- `tools`、`finders`、`commands` 內容多時寫成 `() => import('./tools.mjs').then((m) => m.list)`：第一個畫面出來之後才一起載入。要找工具的地方先 `await moreReady()`（`runTool`、`plan()`、搜尋列、芝芝都已經會等；`html[data-ready]` 也是等它到齊才出現）。
+- `samples` 寫 `{ load: () => import('./samples.mjs').then((m) => m.samples) }`，`templates` 寫 `() => import(…)`。所有開著的模組的模板用 `await templateList()` 拿。
+- `module.mjs` 和它直接 import 的檔案不能帶到句子引擎、公式、圖表、編輯器、流程模型；`boot-light.test.mjs` 會列出是誰帶進來的。
+
 ### 工具（最重要：每個主要動作都要有）
 「所有功能都能透過芝芝 AI 操作」是這個產品的核心，所以**畫面上做得到的主要動作，都要有對應的工具**；畫面自己也優先呼叫同一份邏輯。
 ```js
@@ -292,8 +298,9 @@ export default defineModule({
   perm: 'read'|'create'|'update'|'delete'|'share'|'external',   // 照實標；讀取與新增預設直接做，其餘會先問使用者
   params: { type: 'object', required: ['name'], properties: { name: { type: 'string', description: '…' } } },
   brief: (args) => '一行說明要做什麼',        // 確認卡上的標題
-  preview: async (args) => '會變成什麼樣子',  // 修改、刪除一定要有：文字，或 [{ title, before, after }]
+  preview: async (args) => '會變成什麼樣子',  // 修改、刪除一定要有：文字、[{ title, field?, before, after, note? }]，或 { text, changes: [同前], items: [物件 id] }
   bulk: (args) => 筆數, always: true,         // 寄信、付款、對外發送：就算設成允許也每次都問
+  dry: (args) => !args.apply,                 // 可以不寫：這一次只是看看、不會改東西時回 true，照「讀取」的權限走
   match: (text, ctx) => null | { args, score: 0–1, ask: [{ field, text, options }] },   // 沒有模型時的離線規則：這句話是不是在叫這個工具；缺資訊就 ask，不要猜
   run: async (args, ctx) => ({ message: '給使用者看的一句結果', data: 給模型看的資料, ids: ['動到的物件'], open: '#/…' }) }
 ```
@@ -304,6 +311,9 @@ export default defineModule({
 - 日期、時間的參數在 `description` 寫 `YYYY-MM-DD`、`HH:mm`（或 `format: 'date'`）：`runTool` 會先擋掉 2027-02-30 這種不存在的日期。自己讀模型或檔案給的日期時，用 `core/time.mjs` 的 `isDate`、`isTime` 檢查，不要只看格式。
 - 錯誤用 `throw new Error('白話說明＋下一步')`。
 - 外部連線（`external`）的網址、對象要在 `preview` 寫清楚。
+- 自己要顯示預覽時用 `<${ToolPreview} value=${preview} />`（沒有預覽就 `<${ToolArgs} tool args />`）；只能放文字的地方用 `core/preview.mjs` 的 `previewWords`。不要自己拆 `before`、`after`。
+- `ask` 的每一題可以帶 `type: 'date'|'time'|'number'|'text'|'pick'`（不寫會照參數猜）與 `apply(args, value)`。使用者自己打的回答用 `ai/rules.mjs` 的 `readAnswer(q, 文字)` 讀成工具要的值。
+- 同一句話好幾個工具都搶時：`ai/aim.mjs` 的 `aimOf` 先判斷這句話是要改、要找、要問、要記下來，還是已經做過的事；`create_task`、`create_event` 這種什麼都收的，只在它沒有意見時才會出場。
 
 ### 規矩
 - **不要碰**：`core/ shell/ ai/ css/` 與別人的模組資料夾。真的有錯或缺一個小東西，改最小的一處，並在回報裡寫清楚改了什麼、為什麼；不要改既有函式的行為。
@@ -319,7 +329,7 @@ export default defineModule({
 
 - **資料型的功能**（收藏、衣櫃、冰箱、植物、訂閱、保固、OC 角色、願望清單…）用 `collection`＋`record`：`collection.system = '<模組id>'`、`home: '#/<模組id>'`，欄位定義照 `views/`，這樣自動擁有篩選、排序、多種視圖、匯出、芝芝操作，也能被別的功能引用；模組自己畫「這種東西該有的樣子」。
 - **健康、證件、密碼**：`private: true` 或 `secret`，AI、搜尋摘要、匯出預設都不碰。
-- 讀：元件裡直接 `store.get(id)`、`store.all('task')`、`store.linked(id, 'note')`，資料變了會自己更新。不要自己快取一份。
+- 讀：元件裡直接 `store.get(id)`、`store.all('task')`、`store.linked(id, 'note')`，資料變了會自己更新。不要自己快取一份。上鎖空間裡的東西 `all()` 不會給；不顯示內容、但一定要算進去的（忙不忙、改連結）用 `store.all('event', { veiled: true })`。
 - 寫：`store.create(kind, data, { label })`、`store.update(id, patch 或 (草稿) => {…}, { label, merge })`、`store.remove(ids, { label })`；連續輸入用 `merge: '同一個字串'` 併成一步復原。物件不可變，拿到的不要直接改。
 - 檔案：`blobs.put(file, { name })` → blob id，畫面用 `<Img id>` 或 `useBlobUrl(id)`。
 - 日程、待辦、空檔、工時的計算一律走 `core/agenda.mjs`（`occurrences`、`taskBlocks`、`tasksOn`、`setTaskDone`、`editEvent`、`gapsOn`、`sessionsOn`…），數字才會和今日、日曆一致。
@@ -339,10 +349,17 @@ export default defineModule({
 - 物件 `ObjRow ObjChip objectMenu openObject removeObject Relations addLink whenText`：列出別種物件時一律用這些。
 - 拖曳 `useSort useDrag useDrop useFileDrop moveIn`；手勢 `usePress`（長按或右鍵開選單）；長清單 `useVirtual`；快捷鍵 `useHotkey`。
 - 顯示 Markdown `<Md text>`。
+- 換頁會收起打開的浮層；使用者在裡面打過字的不收，免得白打。要一直留著的加 `sticky: true`。
 - 輸入框要能用說的：`const talk = useTalk({ value, set, who: '模組 id' })`，按鈕用 `talk.can`、`talk.on`、`talk.toggle`；**送出前 `const text = await talk.done()`**，最後一句才不會漏掉、也不會在清空後又跑回輸入框。離開畫面會自己關麥克風。
 - `Options`（一格一格選）每一項可以給 `icon`，也可以給 `node` 放自己畫的預覽。
 - 換外觀 `await setLook({...})`、`pickTheme(id)`，現在這一套是 `themeNow.value`（`core/theme.mjs`）；提示音 `play('done')`（`core/sound.mjs`，使用者沒開就不會響）。
 - 有自己一整套頁面的大功能（像 Flow）用 `useStudio(def)`（`shell/studio.mjs`）把側欄與底部列換成自己的，並保留「回到芝芝」。
+
+### 搜尋與名稱
+- 比對文字一律用 `core/find.mjs`：`has(文字或 [文字…], 要找的字)`。全形、大小寫、簡體都對得上（打簡體找得到繁體）；清單用 `useMemo` 時把 `foldReady.value` 放進依賴。
+- 要把句子交給規則引擎前先 `const u = await understood(原句)`（`ai/hant.mjs`），用 `u.text` 判斷，存起來的字用 `u.back(結果)` 換回使用者原本打的。
+- 刪檔案之前先問 `modules/trash/used.mjs` 的 `filesInUse(除了誰)`，還有人在用的不能刪；`localStorage` 的鍵用 `myKeys()`，不要自己列（會列到別的帳號）。
+- 壞掉的資料（標題不是文字、少了欄位）由 `core/mend.mjs` 在記憶體裡補成說得通的值，不改存著的那一份；一筆壞資料不能讓整頁打不開（`broken-data.test.mjs`）。
 
 ### 芝芝與離線退路
 ```js
@@ -373,7 +390,7 @@ usePlace({ title: '正在看什麼', ids: [id], text: 選取的文字, apply: (n
 ## 10. 檢查與交件
 
 1. `node --check` 每個改過的 `.mjs`。
-2. 邏輯寫測試（`tools/chizu-test/<名稱>.test.mjs`），`node --test` 跑過。
+2. 邏輯寫測試（`tools/chizu-test/<名稱>.test.mjs`），`node --test` 跑過。一次跑很多個用 `node tools/chizu-test/run.mjs 名稱的一部分 [--jobs 3] [--shard 1/4]`：量速度的會留到最後單獨跑，沒過的會再試一次並標出來。
 3. 用 `tools/chizu-test/shot.mjs` 截圖並**親眼看過**：手機 390×844 → 平板 820×1180 → 桌面 1440×900，白天與夜晚都要，另外看過一個其他主題（例如 `plain` 或 `glass`）。範例資料用 `--steps` 檔裡 `await page.evaluate(() => import('/chizu/core/samples.mjs').then((m) => m.addSamples()))` 放。
 4. 真的操作一遍：新增、修改、刪除、復原、空狀態、很長的標題、100 筆以上、鍵盤、觸控。
 5. 沒有 console 錯誤、沒有左右超出、沒有「即將推出」或按了沒反應的按鈕。做不到的功能照實寫，不要留假的。

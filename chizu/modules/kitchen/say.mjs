@@ -1,6 +1,6 @@
 // 廚房聽得懂的話：一句話 → 用哪個工具、帶什麼參數。規則用繁體寫，簡體會先換好。
 import { today } from '../../core/time.mjs';
-import { isKnown, parseFoods } from './foods.mjs';
+import { isKnown, numberOf, parseFoods } from './foods.mjs';
 import { recipes, shelf, wants } from './data.mjs';
 import { readRecipe, sameFood } from './recipe-text.mjs';
 
@@ -14,9 +14,9 @@ export function addFood(t) {
   return /到期|過期|保存期限/.test(t) && known(t) >= 0.6 && !/[嗎？?]|什麼|哪些/.test(t) ? { args: { text: tidy(t) }, score: 0.8 } : null;
 }
 export function useFood(t) {
-  const m = /^(?:我)?(?:把)?(?:剛剛?)?(?:用掉|用完|喝掉|吃掉|喝完|吃完|煮掉)(?:了)?\s*(?:(\d+|[一二兩三四五六七八九十])\s*[^\s\d]?\s*)?(.+?)(?:了)?$/.exec(t.trim()) || (() => { const x = /^(.+?)(?:用完|喝完|吃完|沒有?)了$/.exec(t.trim()); return x && [x[0], null, x[1]]; })(); if (!m) return null;
+  const m = /^(?:我)?(?:把)?(?:剛剛?)?(?:用掉|用完|喝掉|吃掉|喝完|吃完|煮掉)(?:了)?\s*(?:(\d+|[一二兩三四五六七八九十])\s*[^\s\d]?\s*)?(.+?)(?:了)?$/.exec(t.trim()) || (() => { const x = /^(.+?)(?:用完|喝完|吃完|沒有?)了$/.exec(t.trim()); if (x) return [x[0], null, x[1]]; const y = /^(.+?)(?:用掉|喝掉|吃掉|煮掉|少了?)(?:了)?\s*(\d+|[一二兩三四五六七八九十])\s*[^\s\d]?(?:了)?$/.exec(t.trim()); return y && [y[0], y[2], y[1]]; })(); if (!m) return null;
   const x = parseFoods(m[2], today())[0], name = x?.name, own = name && shelf().find((f) => f.title.includes(name) || sameFood(name, f.title)); if (!own) return null;
-  return { args: { name: own.title, qty: /用完|喝完|吃完|沒有?了/.test(t) ? own.qty || 1 : x.qty || 1 }, score: 0.88 };
+  return { args: { name: own.title, qty: /用完|喝完|吃完|沒有?了/.test(t) ? own.qty || 1 : m[1] ? numberOf(m[1]) || 1 : x.qty || 1 }, score: 0.88 };
 }
 export function look(t) {
   if (/(?:快|要|哪些|什麼).{0,4}(?:過期|到期)|先吃/.test(t) && /冰箱|食物|食材|東西|過期/.test(t)) return { args: {}, score: 0.84 };

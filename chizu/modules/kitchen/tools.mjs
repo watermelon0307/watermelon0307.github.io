@@ -4,7 +4,7 @@ import { addDays, startOfWeek, today } from '../../core/time.mjs';
 import { shortDate, daysTo, leftText } from '../home/life/kit.mjs';
 import { parseFoods, placeName } from './foods.mjs';
 import { readRecipe, sameFood } from './recipe-text.mjs';
-import { byAisle, cookable, foods, needBetween, planMeal, putIn, putText, qtyLabel, recipes, shelf, soonFoods, takeOne, wantList, wantMore, wantText } from './data.mjs';
+import { byAisle, cookable, foods, mergeWants, needBetween, planMeal, putIn, putText, qtyLabel, recipes, shelf, soonFoods, takeOne, wantList, wantMore, wantText } from './data.mjs';
 
 const names = (l, n = 6) => l.slice(0, n).join('、') + (l.length > n ? ` 等 ${l.length} 樣` : '');
 const findFood = (name) => shelf().find((f) => f.title === name) || shelf().find((f) => f.title.includes(name) || sameFood(name, f.title));
@@ -18,6 +18,10 @@ export function useFood({ name, qty = 1 }) {
   const f = findFood(name); if (!f) throw new Error(`冰箱裡沒有「${name}」。`); const r = takeOne(f.id, qty);
   return { message: r.left ? `用掉 ${qty} ${f.unit || '個'}${f.title}，還有 ${qtyLabel({ ...f, qty: r.left }) || 1}。` : `「${f.title}」用完了，要的話我幫你加到購物清單。`, ids: [f.id], undo: true };
 }
+export function seeUseFood({ name, qty = 1 }) { const f = findFood(name); if (!f) return `冰箱裡沒有「${name}」`; const left = (f.qty || 1) - qty; return [{ title: f.title, before: qtyLabel(f) || '1 個', after: left > 0 ? qtyLabel({ ...f, qty: left }) : '用完' }]; }
+/** 購物清單上寫了兩次的併成一筆 */
+export function mergeShopping() { const n = mergeWants(); return { message: n ? `併掉 ${n} 筆重複的。` : '清單上沒有重複的東西。', open: '#/kitchen/shop', undo: n > 0 }; }
+export const seeMerge = () => { const l = wantList().open; return `現在有 ${l.length} 筆：${l.slice(0, 20).map((w) => w.title).join('、') || '沒有東西'}。同樣的東西會併成一筆，數量加起來。`; };
 export function fridge({ name } = {}) {
   if (name) { const l = shelf().filter((f) => f.title.includes(name) || sameFood(name, f.title)); return { message: l.length ? l.map((f) => `${f.title}${qtyLabel(f) ? ' ' + qtyLabel(f) : ''}，在${placeName(f.place)}${f.expire ? `，${leftText(daysTo(f.expire))}` : ''}`).join('；') + '。' : `冰箱裡沒有「${name}」。`, data: l.map(plain), ids: l.map((f) => f.id), open: '#/kitchen' }; }
   const all = shelf(), soon = soonFoods(3); return { message: all.length ? `冰箱裡有 ${all.length} 樣。${soon.length ? `先吃：${soon.slice(0, 5).map((f) => `${f.title}（${leftText(daysTo(f.expire))}）`).join('、')}。` : '這幾天沒有東西要過期。'}` : '冰箱還沒有記東西。', data: all.map(plain), ids: all.slice(0, 20).map((f) => f.id), open: '#/kitchen' };

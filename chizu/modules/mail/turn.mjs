@@ -9,7 +9,9 @@ import { lastIn, nameOf } from './data.mjs';
 const back = (t) => [{ to: t.id, rel: '來自信件' }];
 /** 信裡要我做的事。已經收下的標記起來，不會重複加 */
 export async function asksIn(t) {
-  const m = lastIn(t); if (m.mine) return []; const list = t.brief?.asks || await asksOf({ subject: t.title, text: m.text, at: m.at, from: m.from, bulk: t.bulk, auto: t.auto }, localTz());
+  const m = lastIn(t); if (m.mine) return []; let inv = null; try { inv = inviteIn(t)?.ev; } catch { /* 邀請壞掉就當沒有 */ }
+  // 有正式的行事曆邀請時，下面那張卡就能加進日程，這裡不再列一次
+  const list = (t.brief?.asks || await asksOf({ subject: t.title, text: m.text, at: m.at, from: m.from, bulk: t.bulk, auto: t.auto }, localTz())).filter((a) => !inv || !(a.title.includes(inv.title) || (a.kind === 'event' && a.due === dateOf(inv.startAt))));
   return list.map((a, i) => { const took = (t.taken || []).find((x) => x.key === a.title), o = took && store.peek(took.id); return { ...a, key: a.title, n: i, had: o && !o.deletedAt ? o.id : null }; });
 }
 function eventFrom(a) {

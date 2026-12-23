@@ -1,5 +1,5 @@
 // 紙膠帶與相框。都是純函式：給寬高，回 SVG 字串或外框路徑，畫面和匯出用同一份。
-import { f, rng, svg, uid, poly, rrect, circ, tornEdge, seedOf } from './draw.mjs';
+import { f, rng, svg, uid, poly, rrect, circ, seedOf, tornEdge } from './draw.mjs';
 
 // ── 紙膠帶 ──
 // draw(w, h, c, c2) 畫花樣；o 是整條的透明度（紙膠帶會透出底下的紙）

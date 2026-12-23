@@ -7,6 +7,7 @@ import { importSlots } from './data.mjs';
 import { PARITY, periods, periodText, term } from './terms.mjs';
 import { fromICS, readBoxes, readTimetable } from './timetable-read.mjs';
 import { readAny, readImage } from './files-in.mjs';
+import { boxesOf } from '../../ocr/boxes.mjs';
 import { termForm } from './forms.mjs';
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7].map((v) => ({ v, label: '週' + '一二三四五六日'[v - 1] }));
@@ -15,7 +16,7 @@ export function importForm() { return sheet(({ close }) => html`<${Form} close=$
 function Form({ close }) {
   const pane = usePane(), [text, setText] = useState(''), [got, setGot] = useState(null), [busy, setBusy] = useState(''), [err, setErr] = useState(null), [t, setT] = useState(term());
   const show = (r) => { if (!r.slots.length) setErr({ message: r.by === 'ics' ? '這個檔案裡沒有每週固定的課。單次的活動可以到日曆匯入。' : '讀不出課的時間。每一行要有星期和第幾節（或幾點），例如「週一 3-4 日文會話 E301」。' }); else { setErr(null); setGot(r); } };
-  const image = async () => { const [f] = (await pickFiles({ accept: 'image/*' })) || []; if (!f) return; setBusy('正在讀照片裡的字'); setErr(null); try { const r = await readImage(f, { langs: ['chi_tra', 'eng'] }); setText(r.text); show(r.lines?.length ? readBoxes(r.lines, periods()) : readTimetable(r.text, periods())); } catch (e) { setErr(e); } setBusy(''); };
+  const image = async () => { const [f] = (await pickFiles({ accept: 'image/*' })) || []; if (!f) return; setBusy('正在讀照片裡的字'); setErr(null); try { const r = await readImage(f, { langs: ['chi_tra', 'eng'] }); setText(r.text); const box = r.lines?.length ? readBoxes(boxesOf(r.lines), periods()) : null; show(box?.slots.length ? box : readTimetable(r.text, periods())); } catch (e) { setErr(e); } setBusy(''); };
   const file = async () => { const [f] = (await pickFiles({ accept: '.ics,.pdf,.docx,.txt,.csv,.html,text/calendar' })) || []; if (!f) return; setBusy('正在讀檔案'); setErr(null); try { if (/\.ics$/i.test(f.name) || f.type === 'text/calendar') { const { parseICS } = await import('../../cal/index.mjs'); show(fromICS(parseICS(await f.text(), { tz: calTz() }))); } else { const r = await readAny(f, { keep: false }), body = /\.csv$/i.test(f.name) ? r.text.replace(/,/g, '\t') : r.text; setText(body); show(readTimetable(body, periods())); } } catch (e) { setErr(e); } setBusy(''); };
   if (busy) return html`<div class="ac-wait"><${Spinner} /><p>${busy}…</p></div>`;
   if (got) return html`<${Review} got=${got} t=${t} setTerm=${async () => { await termForm(); setT(term()); }} back=${() => setGot(null)} save=${(list) => { const r = importSlots(list); close(r); toast([`排進 ${r.added} 堂課`, r.fresh && `新增 ${r.fresh} 個科目`, r.same && `${r.same} 堂已經有了`].filter(Boolean).join('，'), { undo: true }); }} />`;

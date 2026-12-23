@@ -9,3 +9,4 @@ export * from './ui/sort.mjs';
 export * from './ui/pickers.mjs';
 export { Md, WikiLink, byTitle, inline as mdInline } from './ui/md.mjs';
 export * from './ui/object.mjs';
+export * from './ui/preview.mjs';

@@ -1,6 +1,6 @@
 // 植物：壓乾的花和葉子。沒有外線、沒有白邊，貼在紙上像真的夾進去的。
-import { f, circ } from '../draw.mjs';
-import { B, L, D, G, turn, along, stem, oval } from './ops.mjs';
+import { f } from '../draw.mjs';
+import { B, L, D, G, turn, stem, oval, along } from './ops.mjs';
 const at = (x, y, r, ...ops) => G(`translate(${f(x)} ${f(y)}) rotate(${f(r)})`, ops);
 const lance = (L1, w) => `M0 0C${f(L1 * 0.3)} ${-w} ${f(L1 * 0.72)} ${f(-w * 0.8)} ${L1} 0C${f(L1 * 0.72)} ${f(w * 0.8)} ${f(L1 * 0.3)} ${w} 0 0Z`;
 const s1 = [[34, 142], [30, 100], [22, 60], [38, 8]];

@@ -2,9 +2,6 @@ import { defineModule } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';
 import { has } from '../../core/find.mjs';
 import { go } from '../../core/router.mjs';
-import { agentTools } from './tools.mjs';
-import { agentSamples } from './samples.mjs';
-import { personaList } from '../../ai/personas.mjs';
 
 const open = (page) => () => go('#/agents' + (page ? '/' + page : ''));
 const words = (...list) => list.flat().filter(Boolean).join('\n');
@@ -17,7 +14,7 @@ export default defineModule({
     { kind: 'team', name: '小隊', icon: 'users-three', color: 'taro', route: (o) => '#/agents/team/' + o.id, text: (o) => words(o.title, o.desc, (o.roles || []).map((r) => r.prompt)), sub: (o) => o.desc || `${(o.roles || []).length} 個角色`, defaults: { desc: '', mode: 'order', perms: ['read', 'create'], roles: [], runs: [] } },
     { kind: 'flownode', name: '自訂節點', icon: 'puzzle', color: 'caramel', route: (o) => '#/agents/nodes/' + o.id, text: (o) => words(o.title, o.desc, (o.fields || []).map((f) => f.label), o.code), sub: (o) => o.desc || '' }
   ],
-  tools: agentTools,
+  tools: () => import('./tools.mjs').then((m) => m.agentTools),
   commands: [
     { id: 'agents.new', title: '新增助手', icon: 'user-plus', keywords: '人格 角色 代理 建立', run: async () => { const { addPersona } = await import('./persona-file.mjs'); addPersona({ go }); } },
     { id: 'agents.team', title: '組一隊助手', icon: 'users-three', keywords: '小隊 代理集群 多代理 分工', run: async () => (await import('./team-new.mjs')).newTeam({ go }) },
@@ -32,6 +29,6 @@ export default defineModule({
     { id: 'agents.stop', title: '緊急停止所有 MCP 工具', icon: 'octagon-x', keywords: '停掉 中止 外部', run: async () => { const [{ mcp, syncTools }, { toast }] = await Promise.all([import('../../ai/mcp.mjs'), import('../../core/ui.mjs')]); try { (await mcp()).stop(true); syncTools(); toast('MCP 已全部停下，要到 MCP 工具頁才會再打開', { icon: 'octagon-x' }); } catch (e) { toast(e.message, { tone: 'bad' }); } } }
   ],
   // 在搜尋列打助手的名字，就能直接找他說話
-  finders: [{ id: 'agents', title: '助手', order: 7, run: async (q) => { if (q.trim().length < 2) return []; return personaList().filter((p) => has([p.title, p.role], q)).slice(0, 4).map((p) => ({ id: 'talk-' + p.id, icon: p.icon, title: `跟${p.title}說`, sub: p.desc, run: async () => (await import('./kit.mjs')).talkTo(p.id) })); } }],
-  samples: agentSamples
+  finders: [{ id: 'agents', title: '助手', order: 7, run: async (q) => { if (q.trim().length < 2) return []; const { personaList } = await import('../../ai/personas.mjs'); return personaList().filter((p) => has([p.title, p.role], q)).slice(0, 4).map((p) => ({ id: 'talk-' + p.id, icon: p.icon, title: `跟${p.title}說`, sub: p.desc, run: async () => (await import('./kit.mjs')).talkTo(p.id) })); } }],
+  samples: { load: () => import('./samples.mjs').then((m) => m.agentSamples) }
 });

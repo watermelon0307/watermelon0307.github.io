@@ -17,6 +17,8 @@ await withBrowser(async ({ open }) => {
   const run = (fn, arg) => page.evaluate(fn, arg);
 
   await test('一句話變成有期限、看得出做到了沒的目標', async () => {
+    const said = [['明年六月以前考過日檢 N3', '2027-05-31', '考過日檢 N3'], ['明年 6 月底前存到 10 萬', '2027-06-30', '存到 10 萬'], ['下個月底前讀完 3 本書', '2027-01-31', '讀完 3 本書'], ['3 月 15 日前交出專題', '2027-03-15', '交出專題'], ['我想在明年 6/15 前跑完半馬', '2027-06-15', '跑完半馬'], ['明年上半年學會游泳', '2027-06-30', '學會游泳'], ['考過多益，明年三月前', '2027-02-28', '考過多益'], ['我要在 12 月 31 日以前把房間整理好', '2026-12-31', '把房間整理好'], ['明年春節前整理房間', '2027-02-05', '整理房間'], ['下週五前交報告', '2027-01-01', '交報告'], ['2027/3/1 前完成專題', '2027-03-01', '完成專題'], ['暑假前學會游泳', '2027-06-30', '學會游泳'], ['整理六月的照片', null, '整理六月的照片']];
+    assert.deepEqual(await run((l) => l.map(([text]) => { const d = T.smart.draftLocal(text, { level: 'quarter' }); return [text, text.includes('的照片') ? null : d.due, d.title, d.dues.includes(d.due)]; }), said), said.map((x) => [...x, true]));
     const r = await run(() => ({ n3: T.smart.draftLocal('三個月內考過日檢 N3', { level: 'quarter' }), book: T.smart.draftLocal('今年底前讀完 6 本書', { level: 'year' }), run: T.smart.draftLocal('每週運動三次', { level: 'quarter' }) }));
     assert.equal(r.n3.due, '2027-03-23'); assert.match(r.n3.title, /日檢 ?N3/); assert.ok(r.n3.ways.length >= 2);
     assert.equal(r.book.due, '2026-12-31'); assert.deepEqual([r.book.ways[0].measure.target, r.book.ways[0].measure.unit], [6, '本']);

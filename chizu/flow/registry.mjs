@@ -52,7 +52,8 @@ function fromTool(t) {
     type: 'tool.' + t.name, name: t.title, desc: t.desc, icon: t.icon || 'wrench', group: PERM_GROUP[t.perm] || 'action', keywords: `${t.name} ${t.keywords || ''}`, tool: t.name, module: t.module, perm: 'tool.' + t.name, level: t.perm, once: t.perm === 'external' || !!t.always,
     fields: Object.entries(props).map(([id, p]) => fieldFrom(id, p, need.includes(id))),
     outputs: [{ id: 'data', name: '結果', type: 'json' }, { id: 'message', name: '結果說明', type: 'text' }, { id: 'ids', name: '動到的東西', type: 'list' }],
-    run: async (ctx) => { const r = await ctx.tool(t.name, ctx.params); return { data: r.data ?? null, message: r.message || '', ids: r.ids || [], $undo: r.undoId }; }
+    run: async (ctx) => { const r = await ctx.tool(t.name, ctx.params); return { data: r.data ?? null, message: r.message || '', ids: r.ids || [], $undo: r.undoId }; },
+    ...(t.preview && { preview: (ctx) => t.preview(ctx.params, {}) })                // 試跑和核准時，看得到會改哪幾項
   };
   cache.set(t, d); return d;
 }

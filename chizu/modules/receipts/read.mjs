@@ -52,7 +52,8 @@ async function words(blob, signal, onStep) {
     return { text: rowsOf(r.lines || []) || r.text || '' };
   } catch (e) {
     if (e.name === 'AbortError') throw e;
-    return { text: '', why: /[\u4e00-\u9fff]/.test(e.message) ? e.message : '' };
+    // 辨識工具自己的錯誤已經是白話；連程式都載不下來多半是沒有網路
+    return { text: '', why: /[\u4e00-\u9fff]/.test(e.message) ? e.message : navigator.onLine ? '' : '現在沒有網路。先自己填，或連上之後從「更多」再讀一次' };
   }
 }
 export async function fromText(text) {

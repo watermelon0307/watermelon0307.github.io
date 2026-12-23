@@ -4,10 +4,9 @@ import { store } from '../../core/store.mjs';
 import { PERMS, titleOf, tools, runTool } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { fmtAgo } from '../../core/time.mjs';
-import { Icon, Btn, Chip, Clamp, Input, Md, Spinner, ObjChip, copyText, toast, cx } from '../../core/ui.mjs';
+import { Icon, Btn, Chip, Clamp, Input, Md, Spinner, ObjChip, ToolPreview, ToolArgs, copyText, toast, cx } from '../../core/ui.mjs';
 import { runTeam, keepRun, roleOf, whoOf } from '../../ai/team.mjs';
 import { personaRaw } from '../../ai/personas.mjs';
-import { Preview } from '../chat/message.mjs';
 import { Portrait, fail, talkTo } from './kit.mjs';
 
 const live = new Map();                                                               // 小隊 id → { run, wait, ctl }
@@ -28,15 +27,10 @@ export async function startTeam(id, goal, input) {
 export const stopTeam = (id) => { const L = liveOf(id); L.ctl?.abort(); L.wait.value?.done(null); };
 
 // ---------- 等你決定 ----------
-// 工具的參數用它自己的中文名稱列出來，不把程式的寫法丟給人看
-function Args({ name, args = {} }) {
-  const props = tools.get(name)?.params?.properties || {}, list = Object.entries(args).filter(([, v]) => v != null && v !== '');
-  return list.length ? html`<dl class="ag-args">${list.map(([k, v]) => html`<div key=${k}><dt>${props[k]?.title || k}</dt><dd>${typeof v === 'object' ? JSON.stringify(v, null, 1) : String(v)}</dd></div>`)}</dl>` : null;
-}
 export function Waiting({ w }) {
   const [v, set] = useState('');
   if (w.type === 'ask') return html`<section class="ag-hold" role="alert"><${Icon} n="circle-question-mark" /><div><b>${w.question}</b>${w.options?.length > 0 && html`<div class="cz-chips">${w.options.map((o, i) => html`<${Chip} key=${i} onClick=${() => w.done(o)}>${o.label ?? o}</${Chip}>`)}</div>`}<div class="ag-hold-t"><${Input} value=${v} onInput=${set} onEnter=${() => v.trim() && w.done(v.trim())} placeholder="或自己寫" /><${Btn} disabled=${!v.trim()} onClick=${() => w.done(v.trim())}>回答</${Btn}></div></div></section>`;
-  return html`<section class="ag-hold" role="alert"><${Icon} n="hand" /><div><b>${w.step?.name || '小隊'}想${PERMS[w.perm]}：${w.title}</b><${Preview} value=${w.preview} />${!w.preview && html`<${Args} name=${w.name} args=${w.args} />`}<footer class="ag-foot"><${Btn} onClick=${() => w.done(false)}>先不要</${Btn}><${Btn} kind=${w.perm === 'delete' ? 'danger' : 'primary'} onClick=${() => w.done(true)}>可以，${PERMS[w.perm]}</${Btn}></footer></div></section>`;
+  return html`<section class="ag-hold" role="alert"><${Icon} n="hand" /><div><b>${w.step?.name || '小隊'}想${PERMS[w.perm]}：${w.title}</b><${ToolPreview} value=${w.preview} />${!w.preview && html`<${ToolArgs} tool=${tools.get(w.name)} args=${w.args} />`}<footer class="ag-foot"><${Btn} onClick=${() => w.done(false)}>先不要</${Btn}><${Btn} kind=${w.perm === 'delete' ? 'danger' : 'primary'} onClick=${() => w.done(true)}>可以，${PERMS[w.perm]}</${Btn}></footer></div></section>`;
 }
 
 // ---------- 過程：一位一段，中間用線接起來 ----------

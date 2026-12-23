@@ -1,5 +1,8 @@
 // 造物：說出想法，做出自己的小軟體。開機就會載入，所以這裡只放說明；真正做事的都在用到時才載入。
-import { defineModule, defineTool } from '../../core/registry.mjs';
+import { effect } from '../../core/lib.mjs';
+import { defineModule, defineTool, defineCommand } from '../../core/registry.mjs';
+import { settings } from '../../core/settings.mjs';
+import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { APP_KIND } from '../../genesis/kinds.mjs';
 import { appTools, queryTool } from './apps/tools.mjs';
@@ -8,6 +11,8 @@ import { peekApps } from './apps/list.mjs';
 const choose = async () => { const { pickApp } = await import('./home/index.mjs'); return pickApp('打開哪一個'); };
 // 限定範圍的助手會收起各功能「讀」的工具；查應用資料自己會檢查範圍，所以不掛在模組底下，專屬助手才用得到
 defineTool(queryTool);
+// 設過快捷鍵的應用登記成指令，按下去才叫得動；改名、刪掉都會跟著變
+effect(() => { for (const [id, keys] of Object.entries(settings.get('keys.custom', {}))) if (keys && id.startsWith('genesis.app:')) { const app = store.get(id.slice(12)); if (app) defineCommand({ id, title: `打開「${app.title}」`, icon: app.icon, module: 'genesis', when: () => !!store.peek(app.id) && !store.peek(app.id).deletedAt, run: () => go('#/genesis/app/' + app.id) }); } });
 export default defineModule({
   id: 'genesis', name: '造物', en: 'Genesis', icon: 'magic-wand', tint: 'cheese', group: 'make', order: 11, base: import.meta.url, desc: '說出想法，做出自己的小軟體', keywords: 'App 產生器 應用生成 無程式碼 我的應用',
   kinds: [APP_KIND],

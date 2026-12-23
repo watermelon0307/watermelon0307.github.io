@@ -40,7 +40,7 @@ function loose(rest) {
   return { ...(name && name.length <= 24 && { name }), ...(tel && { phone: tel.number }), ...(mail && { email: mail.value }), ...(co && { company: co[1] }) };
 }
 export function matchAdd(text) {
-  const t = clean(text), m = /^(?:新增|加入?|存|建立|記下?)(?:一?[位個張])?(?:新的?)?(?:聯絡人|朋友|名片|人物|客戶)\s*[:：,，]?\s*(.*)$/.exec(t) || /^(?:把|將)?\s*(.+?)\s*(?:加進|加到|存進|存到|放進|加入)\s*(?:我的)?(?:名片夾|聯絡人|通訊錄)(?:裡)?$/.exec(t); if (m) { const a = loose(m[1]); return a.name ? { args: a, score: 0.94 } : { args: a, score: 0.85, ask: [{ field: 'name', text: '他叫什麼名字？' }] }; }
+  const t = clean(text), m = /^(?:新增|加入?|存|建立|記下?)(?:一?[位個張])?(?:新的?)?(?:聯絡人|朋友|名片|人物|客戶)(?!的?(?:資料|清單|名單|表|管理|系統|分?組|群|問卷|意見|回饋|關係|聚|生日))\s*[:：,，]?\s*(.*)$/.exec(t) || /^(?:把|將)?\s*(.+?)\s*(?:加進|加到|存進|存到|放進|加入)\s*(?:我的)?(?:名片夾|聯絡人|通訊錄)(?:裡)?$/.exec(t); if (m) { const a = loose(m[1]); return a.name ? { args: a, score: 0.94 } : { args: a, score: 0.85, ask: [{ field: 'name', text: '他叫什麼名字？' }] }; }
   const says = /^(?:記一下|記下|存)?\s*([\u4e00-\u9fffA-Za-z ]{2,16}?)的(?:電話|手機|號碼|信箱|e-?mail)(?:是|為|:|：)?\s*\S+/i.exec(t); if (says && !personIn(t)) { const a = loose(t.replace(/^(?:記一下|記下|存)\s*/, '')); if (a.name && (a.phone || a.email)) return { args: a, score: 0.9 }; } return null;
 }
 /** 收件箱：名片的文字、名片的照片、vCard */

@@ -18,9 +18,9 @@ const where = (ev) => [ev.location, ev.checklist?.some((c) => !c.completed) && `
 const join = (ev) => ev.url && { id: 'join', label: '加入會議', run: () => window.open(ev.url, '_blank', 'noopener') };
 
 export async function eventReminders({ from, to }) {
-  const tz = calTz(), base = { from, to, tz, defaults: [], allDayAt: settings.peek('cal.allDayAt', '09:00') }, all = store.all('event').filter((e) => !['done', 'cancelled'].includes(e.status) || e.recurrence), nap0 = naps();
+  const tz = calTz(), base = { from, to, tz, defaults: [], allDayAt: settings.peek('cal.allDayAt', '09:00') }, all = store.all('event', { veiled: true }).filter((e) => !['done', 'cancelled'].includes(e.status) || e.recurrence), nap0 = naps();
   const plain = all.filter((e) => !e.quiet?.on), own = all.filter((e) => e.quiet?.on);
-  const list = [...remindersFor(plain, { ...base, quiet: quietNow() }), ...own.flatMap((e) => remindersFor([e], { ...base, quiet: { from: e.quiet.from, to: e.quiet.to } })), ...remindersFor(store.all('task').filter(isTaskOpen), { ...base, quiet: quietNow() })];
+  const list = [...remindersFor(plain, { ...base, quiet: quietNow() }), ...own.flatMap((e) => remindersFor([e], { ...base, quiet: { from: e.quiet.from, to: e.quiet.to } })), ...remindersFor(store.all('task', { veiled: true }).filter(isTaskOpen), { ...base, quiet: quietNow() })];
   const out = list.map((r) => card(r, nap0)).filter(Boolean);
   for (const [key, at] of Object.entries(nap0)) { const t = ms(at), o = t >= from && t <= to ? occurrenceByKey(key) : null; if (o && !closed(o.event.status)) out.push(napCard(o, t)); }
   return [...out, ...endings(from, to)];

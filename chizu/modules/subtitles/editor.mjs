@@ -60,7 +60,8 @@ function Desk({ o, track, pane }) {
     focus = useRef(),
     view = useRef(),
     [tall, setTall] = useState(0),
-    one = pane.size === 'narrow' || pane.width < 900,
+    low = pane.width > 620 && innerHeight < 480, // 手機橫著拿：左邊影片和時間軸，右邊每一句
+    one = low || pane.size === 'narrow' || pane.width < 900,
     issues = useMemo(() => checkAll(items), [items]),
     i = items.findIndex((x) => x.id === sel),
     cur = items[i],
@@ -287,10 +288,10 @@ function Desk({ o, track, pane }) {
     setSel(id);
     focus.current?.(id);
   }} onMove=${(id, p) => edit(id, p, '改時間')} />`;
-  return html`<${Page} class=${cx('sbt-room', one && 'is-one')} wide flush back title=${html`<${EditText} tag="h1" value=${o.title} placeholder="未命名" onSave=${(title) => patch(o.id, { title: title || '未命名' }, '改名字')} />`} actions=${html`${!one && html`<${Btn} icon="languages" onClick=${() => translateSheet({ o, track })}>翻譯</${Btn}>`}<${Btn} kind="primary" onClick=${() => exportSheet({ o, track, deck })}>匯出</${Btn}>`} more=${() => [one && { label: '翻譯', icon: 'languages', run: () => translateSheet({ o, track }) }, ...more()].filter(Boolean)}>
-    <div class=${cx('sbt-desk', one && 'is-one', text && 'is-text', mode === 'tap' && 'is-tap')} style=${one && tall ? { '--view-h': tall + 'px' } : undefined}><section class="sbt-view" aria-label="影片" ref=${view}>${!text && html`<div class="mda-screen"><${Stage} o=${o} m=${m} caps=${caps} onRelink=${again} /></div>`}${text && !one && html`<div class="sbt-only"><${Now} deck=${deck} items=${items} /></div>`}${text && html`<${Bar} o=${o} deck=${deck} />`}${!m.gone && !one && html`<${Controls} o=${text ? { ...o, mediaType: 'audio' } : o} deck=${deck} />`}<${LoopChip} deck=${deck} /></section>
+  return html`<${Page} class=${cx('sbt-room', one && !low && 'is-one')} wide flush back title=${html`<${EditText} tag="h1" value=${o.title} placeholder="未命名" onSave=${(title) => patch(o.id, { title: title || '未命名' }, '改名字')} />`} actions=${html`${!one && html`<${Btn} icon="languages" onClick=${() => translateSheet({ o, track })}>翻譯</${Btn}>`}<${Btn} kind="primary" onClick=${() => exportSheet({ o, track, deck })}>匯出</${Btn}>`} more=${() => [one && { label: '翻譯', icon: 'languages', run: () => translateSheet({ o, track }) }, ...more()].filter(Boolean)}>
+    <div class=${cx('sbt-desk', one && !low && 'is-one', low && 'is-low', text && 'is-text', mode === 'tap' && 'is-tap')} style=${one && tall ? { '--view-h': tall + 'px' } : undefined}><section class="sbt-view" aria-label="影片" ref=${view}>${!text && html`<div class="mda-screen"><${Stage} o=${o} m=${m} caps=${caps} onRelink=${again} /></div>`}${text && !one && html`<div class="sbt-only"><${Now} deck=${deck} items=${items} /></div>`}${text && html`<${Bar} o=${o} deck=${deck} />`}${!m.gone && !one && html`<${Controls} o=${text ? { ...o, mediaType: 'audio' } : o} deck=${deck} />`}<${LoopChip} deck=${deck} /></section>
       <section class="sbt-axis" aria-label="時間軸">${tools}${timeline}</section>
-      <section class="sbt-side" aria-label="每一句">${mode === 'tap' ? html`<${Tap} deck=${deck} items=${items} sel=${sel} onSel=${setSel} onDone=${() => setMode('')} put=${put} />` : html`<${CueList} deck=${deck} items=${items} sel=${sel} issues=${issues} two=${hasTr(track)} wide=${!one || pane.width > 620} focus=${focus} onSel=${pick} onEdit=${edit} put=${put} onAdd=${act.add} onFix=${tidyUp} onNext=${() => act.step(1)} />`}</section></div></${Page}>`;
+      <section class="sbt-side" aria-label="每一句">${mode === 'tap' ? html`<${Tap} deck=${deck} items=${items} sel=${sel} onSel=${setSel} onDone=${() => setMode('')} put=${put} />` : html`<${CueList} deck=${deck} items=${items} sel=${sel} issues=${issues} two=${hasTr(track)} wide=${!one || (!low && pane.width > 620)} focus=${focus} onSel=${pick} onEdit=${edit} put=${put} onAdd=${act.add} onFix=${tidyUp} onNext=${() => act.step(1)} />`}</section></div></${Page}>`;
 }
 const Play = ({ deck }) => {
   const on = deck.playing.value;

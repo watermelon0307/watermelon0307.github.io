@@ -24,7 +24,7 @@ export function After({ m, state }) {
     <div>${state === 'done' && html`<${NextUp} m=${m} main=${main === 'send'} />`}<${Votes} m=${m} /><${Open} m=${m} /><${Took} m=${m} />${state === 'done' && html`<${Review} m=${m} />`}</div></div>`;
 }
 
-const BY = { ai: ['is-ai', '芝芝整理的'], rules: ['', '照關鍵字整理的'] };
+const BY = { ai: ['is-ai', '芝芝整理的'], rules: ['', '照記下的排的，沒有用 AI'] };
 function Minutes({ m, main }) {
   const x = m.minutes, by = BY[x?.by], any = entriesOf(m).length || recsOf(m).length;
   return html`<${Section} title="重點" action=${x?.text && html`<${Btn} size="s" kind="plain" icon="rotate-ccw" onClick=${() => openRecap(m.id)}>重新整理</${Btn}>`}>${x?.text ? html`<div class="mt-minutes"><${EditText} tag="p" multiline value=${x.text} onSave=${(text) => edit(m.id, { minutes: text ? { ...x, text, by: 'me' } : null }, '改重點')} />${by && html`<small class=${by[0]}>${by[1]}</small>`}</div>` : html`<div class="mt-todo"><p>${any ? '把記下的整理成幾句話，看過再存。' : '這場沒有記下什麼，可以自己寫幾句。'}</p><${Btn} kind=${main ? 'primary' : 'soft'} icon="list-checks" onClick=${() => openRecap(m.id)}>${any ? '整理紀要' : '寫重點'}</${Btn}></div>`}</${Section}>`;

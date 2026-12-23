@@ -254,12 +254,12 @@ export async function pip(deck) {
 }
 const LOOP = (l) => (!l ? 'A-B 重複：從這裡開始' : l[1] === null ? '重複到這裡' : '取消重複');
 
-export function Controls({ o, deck, capsOn, hasCaps, onCaps, onShot, extra = [] }) {
+export function Controls({ o, deck, capsOn, hasCaps, onCaps, onShot, tight, extra = [] }) {
   const on = deck.playing.value,
     loop = deck.loop.value,
     rate = deck.rate.value,
     video = deck.kind === 'file' && o.mediaType !== 'audio',
-    small = isPhone.value,
+    small = tight || isPhone.value,
     free = deck.kind !== 'site' || deck.knows;
   if (!free) return null;
   const more = (e) =>

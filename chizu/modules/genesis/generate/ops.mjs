@@ -1,12 +1,14 @@
 // 改應用的共通寫法。規則和模型都只能產生這幾種改動，改完一律再檢查一次。
 import { mend } from './mend.mjs';
-import { patchIn, patchScreen, updateNode, removeNodes, insertNodes, findNode, walkApp, uniqueId, isId, list, screenOf, freshIds } from '../../../genesis/spec.mjs';
+import { patchIn, patchScreen, updateNode, removeNodes, insertNodes, findNode, walkApp, uniqueId, isId, nodeId, list, screenOf, freshIds } from '../../../genesis/spec.mjs';
 
 const need = (v, text) => { if (!v) throw new Error(text); return v; };
 const tableOf = (s, id) => need(s.tables.find((t) => t.id === id && !t.kind), `沒有「${id}」這張資料表`);
 const put = (s, key, value) => { need(isId(value?.id), '代號要用英文小寫開頭'); return s[key].some((x) => x.id === value.id) ? patchIn(s, key, value.id, () => value) : { ...s, [key]: [...s[key], value] }; };
 const drop = (s, key, id) => { need(s[key].some((x) => x.id === id), `沒有「${id}」`); return { ...s, [key]: s[key].filter((x) => x.id !== id) }; };
 const eachNode = (s, test, patch) => { const ids = []; walkApp(s, (n) => { if (test(n)) ids.push(n.id); }); return ids.reduce((x, id) => updateNode(x, id, patch), s); };
+// 規則組出來的頁還沒有元件代號，補上才不會被當成「兩個元件同名」
+const named = (n) => ({ ...n, id: n.id || nodeId(), ...(n.children ? { children: n.children.map(named) } : null) });
 const merge = (a, b) => { const out = { ...a }; for (const [k, v] of Object.entries(b || {})) if (v === null) delete out[k]; else out[k] = v; return out; };
 // 只換到別的主題時，原本自己挑的重點色會跟新主題打架，一起拿掉
 const DO = {
@@ -24,7 +26,7 @@ const DO = {
   // 有用到這個欄位的地方（副標、排序、圖表）一起收乾淨
   dropField(s, { table, id }) { const t = tableOf(s, table); need(t.fields.some((f) => f.id === id), '沒有這個欄位'); return mend(eachNode(patchIn(s, 'tables', table, { fields: t.fields.filter((f) => f.id !== id) }), (n) => Array.isArray(n.props?.fields || n.props?.show) && (n.props.table || n.data?.table) === table, (n) => { const k = n.props.fields ? 'fields' : 'show'; return { ...n, props: { ...n.props, [k]: n.props[k].filter((x) => x !== id) } }; })).spec; },
   page(s, { value, at }) {
-    const had = s.pages.some((p) => p.id === value.id), page = { children: [], ...value, id: isId(value.id) ? value.id : uniqueId('page', s.pages.map((p) => p.id)) }; if (had) return patchScreen(s, page.id, page);
+    const had = s.pages.some((p) => p.id === value.id), page = { ...value, children: list(value.children).map(named), id: isId(value.id) ? value.id : uniqueId('page', s.pages.map((p) => p.id)) }; if (had) return patchScreen(s, page.id, page);
     const top = s.pages.filter((p) => !p.of).length, i = at ?? (page.of ? s.pages.length : top), next = { ...s, pages: [...s.pages.slice(0, i), page, ...s.pages.slice(i)] }; if (page.of) return next;
     if (list(s.nav?.items).length) return { ...next, nav: { ...s.nav, items: [...s.nav.items, { page: page.id, label: [...page.title].length > 5 ? page.title.replace(/^(?:我的|年度)/, '').slice(0, 5) : page.title, icon: page.icon }] } };
     // 沒有選單的應用，新的一頁要在首頁留一個入口，不然走不到
@@ -35,7 +37,7 @@ const DO = {
   node: (s, { id, patch }) => { need(findNode(s, id), '找不到這個元件'); return updateNode(s, id, (n) => ({ ...n, ...patch, id: n.id, props: merge(n.props || {}, patch.props), ...(patch.style ? { style: merge(n.style || {}, patch.style) } : null), ...(patch.on ? { on: merge(n.on || {}, patch.on) } : null), ...(patch.data ? { data: merge(n.data || {}, patch.data) } : null) })); },
   insert: (s, { into, index, nodes }) => { need(screenOf(s, into) || findNode(s, into), '找不到要放的地方'); return insertNodes(s, list(nodes).map((n) => freshIds({ props: {}, ...n })), { into, index }); },
   dropNode: (s, { id }) => { need(findNode(s, id), '找不到這個元件'); return removeNodes(s, [id]); },
-  dialog: (s, { value }) => put(s, 'dialogs', { children: [], ...value }), dropDialog: (s, { id }) => drop(s, 'dialogs', id),
+  dialog: (s, { value }) => put(s, 'dialogs', { ...value, children: list(value.children).map(named) }), dropDialog: (s, { id }) => drop(s, 'dialogs', id),
   action: (s, { value }) => put(s, 'actions', { args: [], steps: [], ...value }), dropAction: (s, { id }) => drop(s, 'actions', id),
   automation: (s, { value }) => put(s, 'automations', value), dropAutomation: (s, { id }) => drop(s, 'automations', id),
   var: (s, { value }) => put(s, 'vars', value), assistant: (s, { value }) => ({ ...s, assistant: value === null ? null : { ...s.assistant, ...value, can: { ...s.assistant?.can, ...value.can } } })

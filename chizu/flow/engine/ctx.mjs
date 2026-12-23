@@ -17,7 +17,8 @@
 // sub(flowId, data, { wait })                 → 另一條流程的執行紀錄（wait:false 只負責開始）
 //
 // 回傳值：一般的輸出，另外可以帶 $port（走哪個出口）、$undo（復原編號）、$cost（花了多少虹幣）、$stop（整條到此為止）
-import { runTool } from '../../core/registry.mjs';
+import { runTool, nameOfId } from '../../core/registry.mjs';
+import { previewWords, argWords } from '../../core/preview.mjs';
 import { nowISO, addMinutes } from '../../core/time.mjs';
 import { FlowError } from './errors.mjs';
 import { sleepUntil, orStop } from './clock.mjs';
@@ -55,7 +56,7 @@ async function useTool(run, box, name, args) {
 async function mayUse(run, box, { tool, args, preview }) {
   const granted = [...(run.flow.granted || []), ...run.allow], covered = box.node.type === `tool.${tool.name}` || granted.includes(`tool.${tool.name}`) || (tool.mcp && granted.some((p) => p === 'mcp.call' || p === `mcp.call:${tool.mcp.sid}/${tool.mcp.name}`));
   const many = (tool.bulk?.(args) || 1) > 5 && ['delete', 'share', 'external'].includes(tool.perm); if (covered && !tool.always && !many) return true;
-  const text = typeof preview === 'string' ? preview : preview ? JSON.stringify(preview, null, 2) : Object.entries(args || {}).map(([k, v]) => `- ${tool.params?.[k]?.label || k}：${typeof v === 'object' ? JSON.stringify(v) : v}`).join('\n');
+  const text = previewWords(preview, { title: nameOfId }) || argWords(tool, args);
   return (await run.ask(box, { title: `要使用「${tool.title}」，可以嗎`, show: text || tool.desc || tool.title, kind: 'tool', allowEdit: false, value: null }, 'tool')).ok;
 }
 

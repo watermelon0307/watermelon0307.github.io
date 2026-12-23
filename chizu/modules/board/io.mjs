@@ -37,7 +37,7 @@ export async function takeFiles(session, files, at = null, info = {}) {
 const REFUSED = '這個網站不讓別的 App 拿圖。回到那個網頁，在圖上按右鍵（手機是長按）選「複製圖片」，再回來貼上。';
 export async function takeUrl(session, url, at = null, info = {}) {
   session.busy.value = '正在拿圖…'; try {
-    const blob = url.startsWith('data:image/') ? dataToBlob(url) : await request(url, { as: 'blob', timeout: 25 }); if (!/^(image|video)\//.test(blob.type)) { toast(/html/.test(blob.type) ? '這是網頁的網址，不是圖片的。在圖上按右鍵選「複製圖片網址」再試。' : '這個網址打開不是圖片', { tone: 'warn', ms: 7000 }); return 0; }
+    const blob = url.startsWith('data:image/') ? dataToBlob(url) : (await request(url, { as: 'blob', timeout: 25 })).data; if (!/^(image|video)\//.test(blob.type)) { toast(/html/.test(blob.type) ? '這是網頁的網址，不是圖片的。在圖上按右鍵選「複製圖片網址」再試。' : '這個網址打開不是圖片', { tone: 'warn', ms: 7000 }); return 0; }
     const name = decodeURIComponent((/([^/?#]+)(?:[?#]|$)/.exec(url.startsWith('data:') ? '' : url) || [])[1] || ''); return await takeFiles(session, [new File([blob], name || '網路圖片', { type: blob.type })], at, info);
   } catch (e) { console.warn(e); toast(e?.name === 'ConnectError' && e.code === 'url' ? e.message : navigator.onLine === false ? '現在沒有網路，拿不到網路上的圖' : REFUSED, { tone: 'warn', ms: 9000 }); return 0; } finally { session.busy.value = ''; }
 }

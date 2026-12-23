@@ -67,7 +67,7 @@ export function whyBad(sheet, row, col) {
     const code = at.sheet.peek(at.row, at.col)?.code, next = code && !/REF!/.test(code.src) && firstBad(at.sheet, code); if (!next) break; at = next;
   }
   const root = at.sheet.error({ row: at.row, col: at.col }) || e, moved = at.sheet !== sheet || at.row !== row || at.col !== col, src = at.sheet.peek(at.row, at.col)?.raw;
-  let text = root.message && root.message !== root.code ? root.message : ERROR_HELP[root.code] || '這一格算不出來。'; if (root.code === '#REF!' && typeof src === 'string') text = `${/#REF!/.test(src) ? '算式裡寫著 #REF! 的地方，原本的儲存格被刪掉了。' : ''}${ERROR_HELP['#REF!']}`;
+  let text = root.message && root.message !== root.code ? root.message : ERROR_HELP[root.code] || '這一格算不出來。'; if (root.code === '#REF!' && typeof src === 'string') text = /#REF!/.test(src) ? '算式裡的 #REF! 原本是一格，它的列、欄或工作表被刪掉了。重新選一格，或按復原。' : ERROR_HELP['#REF!'];
   return { code: root.code, title: TITLES[root.code] || '算不出來', text, from: moved ? { name: `${at.sheet !== sheet ? at.sheet.name + '!' : ''}${cellName(at.row, at.col)}`, sheet: at.sheet, row: at.row, col: at.col } : null };
 }
 function firstBad(home, code) {

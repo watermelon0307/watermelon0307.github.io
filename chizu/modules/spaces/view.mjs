@@ -43,7 +43,7 @@ function NewRoom({ close }) {
 const toolNames = (c) => (c.tools || []).filter((id) => modules.has(id) && isOn(id)).map((id) => modules.get(id).name).join('、');
 export const saySettings = (c) => [`通知${NOTIFY.find((x) => x.v === c.notify)?.label || '不變'}`, c.mode === 'dark' ? '夜晚' : c.mode === 'light' ? '白天' : '', c.noise ? '放聲音' : '', c.offline ? '準備離線' : '', toolNames(c)].filter(Boolean).join('・');
 function Contexts({ pane }) {
-  const n = now(), begin = async (c) => { try { await start(c.id); toast(`「${c.title}」開始`, { icon: c.icon, action: { label: '結束', run: () => end() } }); if (c.offline) import('./context-page.mjs').then((m) => m.checkOffline()); } catch (e) { toast(e.message, { tone: 'bad' }); } };
+  const n = now(), begin = async (c) => { try { await start(c.id, { checked: true }); toast(`「${c.title}」開始`, { icon: c.icon, action: { label: '結束', run: () => end() } }); if (c.offline) import('./context-page.mjs').then((m) => m.checkOffline()); } catch (e) { toast(e.message, { tone: 'bad' }); } };
   return html`<div class="sp-ctx">${contexts().map((c) => { const on = n?.id === c.id, auto = isAuto(c); return html`<div key=${c.id} class=${cx(on && 'is-on')}><button type="button" onClick=${() => pane.go('#/spaces/context/' + c.id)} aria-label=${`調整「${c.title}」`}><${Icon} n=${c.icon} /><span><b>${titleOf(c)}</b><small>${on ? ['進行中', untilText(n)].filter(Boolean).join('・') : `${auto ? '自動・' : ''}${saySettings(c)}`}</small></span></button><${Btn} size="s" onClick=${() => (on ? end() : begin(c))}>${on ? '結束' : '開始'}</${Btn}></div>`; })}</div>`;
 }
 

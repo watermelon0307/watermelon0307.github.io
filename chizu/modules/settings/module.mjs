@@ -1,14 +1,12 @@
-import { defineModule } from '../../core/registry.mjs';
+import { defineModule, moreReady } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { OWN, findSettings, hashOf, atOf } from './sections.mjs';
-import { settingTools } from './tools.mjs';
 import { lockCfg, lockNow, startLock } from './lock.mjs';
-import { restoreToolKeys } from './keymap.mjs';
 
 startLock();                                                                        // 越早開始越好：鎖著的時候按鍵不能傳到底下
 export default defineModule({
   id: 'settings', name: '設定', en: 'Settings', icon: 'gear-six', group: 'system', order: 2, base: import.meta.url, required: true, desc: '語言、時間、提醒、隱私與快捷鍵', keywords: '偏好 選項 快捷鍵 上鎖 通知 時區',
-  load: () => import('./view.mjs'), settings: OWN, tools: settingTools,
+  load: () => import('./view.mjs'), settings: OWN, tools: () => import('./tools.mjs').then((m) => m.settingTools),
   commands: [
     { id: 'settings', title: '打開設定', icon: 'settings', keys: 'mod+,', keywords: '偏好 選項', run: () => go('#/settings') },
     { id: 'keys', title: '看全部快捷鍵', icon: 'keyboard', keywords: '熱鍵 組合鍵', run: () => go('#/settings/keys') },
@@ -16,5 +14,6 @@ export default defineModule({
   ],
   finders: [{ id: 'settings', title: '設定', order: 40, run: (q) => (q.trim().length < 2 ? [] : findSettings(q, 5).map((h) => ({ id: 'set-' + h.s.id + h.title, icon: h.s.icon, title: h.title, sub: h.item ? `設定・${h.s.title}` : '設定', run: () => go(hashOf(h.s.id, atOf(h.item))) }))) }],
   slots: { overlay: { load: () => import('./lock-view.mjs'), order: 99 } },
-  onBoot: restoreToolKeys
+  // 使用者替工具設的快捷鍵：工具都登記好才接得上
+  onBoot: () => moreReady().then(() => import('./keymap.mjs')).then((m) => m.restoreToolKeys())
 });

@@ -1,6 +1,5 @@
 // 學院：課表、作業、考試、語言練習、教材。開機只載入這份設定。
 import { defineModule } from '../../core/registry.mjs';
-import samples from './samples.mjs';                                                  // 放範例要在同一個復原步驟裡完成，不能等到用時才載入
 const str = (description) => ({ type: 'string', description }), num = (description) => ({ type: 'integer', description }), list = (description, items = { type: 'string' }) => ({ type: 'array', description, items }), obj = (properties, required = []) => ({ type: 'object', properties, required });
 const lazy = (name) => async (a, c) => (await import('./tools.mjs')).run(name, a, c);
 const tool = (name, title, icon, perm, desc, params, more = {}) => ({ name, title, icon, perm, desc, params, match: async (t, c) => (await import('./tools.mjs')).match(name, t, c), run: lazy(name), ...more });
@@ -47,5 +46,5 @@ export default defineModule({
     { id: 'academy-class-note', title: '課堂筆記', desc: '重點、不懂的、作業', icon: 'notebook-pen', kind: 'note', group: '學習', vars, make: (v) => ({ title: [v.course || '課堂筆記', v.topic].filter(Boolean).join('：'), tags: ['課堂'], blocks: [h('今天的重點'), li(), h('還不懂的'), li(), h('作業與下次要帶的'), td()] }) },
     { id: 'academy-review-note', title: '考前整理', desc: '範圍、公式、容易錯的', icon: 'list-checks', kind: 'note', group: '學習', vars: [{ id: 'exam', label: '哪一場考試', type: 'text' }], make: (v) => ({ title: `${v.exam || '考試'}整理`, tags: ['考試'], blocks: [h('範圍'), td(), h('一定會考的'), li(), h('我常錯的'), li(), h('考前最後看一眼'), p()] }) }
   ],
-  samples
+  samples: { load: () => import('./samples.mjs').then((m) => m.default) }
 });

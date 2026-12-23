@@ -12,7 +12,7 @@ import { kindOf } from '../planner/daykind.mjs';
 import { CONTEXTS } from './presets.mjs';
 
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-export const strip = signal(null);                                                  // 最上面那一條提示：{ icon, title, text, action }
+export const strip = signal(null);                                                  // 最上面那一條提示：{ icon, title, text, action, brief: true 或幾毫秒後自己收起來 }
 export const now = () => settings.get('context.now', null);
 const own = () => settings.get('context.own', {});
 
@@ -49,14 +49,21 @@ const showBack = (was, ids) => { for (const [id, hidden] of Object.entries(was |
 let line = Promise.resolve(); const inLine = (fn) => { const p = line.then(fn); line = p.catch(() => {}); return p; };
 export const start = (id, o) => inLine(() => begin(id, o));
 export const end = (o) => inLine(() => finish(o));
-async function begin(id, { by = 'me', why = '', until = null, key = null, allDay = false, again = false } = {}) {
+async function begin(id, { by = 'me', why = '', until = null, key = null, allDay = false, again = false, checked = false } = {}) {
   const c = contextOf(id); if (!c) throw new Error('沒有這個情境。'); if (now()) await finish({ quiet: true, by });
   const after = patchOf(c), before = Object.fromEntries(Object.keys(after).map((k) => [k, settings.peek(k)])), hush = c.notify === 'quiet' && c.quietTo ? nextTime(c.quietTo) : null;
   await fade(() => batch(() => { settings.set('context.now', { id, by, why, until, key, allDay, at: nowISO(), hush, before, after, cals: null }); for (const [k, v] of Object.entries(after)) settings.set(k, v); }));
   if (c.cals?.length) settings.set('context.now', (n) => ({ ...n, cals: showOnly(c.cals), show: c.cals }));
   if (c.noise) { const m = await import('../noise/player.mjs'); try { await m.playNoise(c.noise); settings.set('context.now', (n) => n && ({ ...n, noise: true })); } catch { /* 沒有聲音也照常 */ } }
   if (by === 'rule' && !again) strip.value = { icon: c.icon, title: `「${c.title}」開始了`, text: why, action: { label: '結束', run: () => end() } };
+  if (c.offline && !again && !checked) tellMissing(c, by, why).catch((e) => console.warn('離線檢查沒有完成', e));
   return c;
+}
+/** 用指令、用說的、自動開始時也檢查離線（從情境頁開始的會自己打開檢查結果）。都好了就不吵；自動開始的要留著是誰切的 */
+async function tellMissing(c, by, why) {
+  const bad = (await (await import('./offline.mjs')).prepare()).filter((x) => !x.ok); if (!bad.length || now()?.id !== c.id) return;
+  if (by === 'rule') { if (strip.peek()) strip.value = { ...strip.peek(), text: `${why}・${bad[0].title}` }; return; }
+  strip.value = { icon: 'wifi-off', title: bad[0].title, text: bad[0].text, action: { label: '看看', run: () => import('./context-page.mjs').then((m) => m.checkOffline()) } };
 }
 const nextTime = (t) => { const at = atISO(today(), t); return at > nowISO() ? at : atISO(addDays(today(), 1), t); };
 /** 結束，恢復原樣 */

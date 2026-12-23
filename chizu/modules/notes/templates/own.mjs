@@ -5,7 +5,6 @@ import { toBlocks } from '../../../fmt/blocks.mjs';
 import { typeOf } from '../data.mjs';
 
 export const KIND = 'notetpl';
-export const kind = { kind: KIND, name: '筆記模板', icon: 'stamp', color: 'cheese', route: (o) => '#/notes/templates?id=' + o.id, text: (o) => o.desc || '', defaults: { desc: '', name: '', type: 'block_document', blocks: [], vars: '', from: null } };
 export const myTemplates = () => store.all(KIND).slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
 // 給填空用的樣子，和內建的一樣
 export const asTemplate = (o) => ({ id: o.id, own: true, title: o.title, desc: o.desc, icon: o.icon || 'stamp', vars: o.vars, name: o.name, type: o.type, tags: o.tags, blocks: o.blocks });

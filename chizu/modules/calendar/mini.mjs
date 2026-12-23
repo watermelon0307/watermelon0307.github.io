@@ -16,32 +16,53 @@ export const shiftMonth = (m, n) => addMonths(m + '-01', n).slice(0, 7);
 /** 換到別的月份時落在哪天：那個月有今天就今天，不然一號 */
 export const landing = (m) => (monthOf(today()) === m ? today() : m + '-01');
 
+/** 把焦點移到剛選的那一天。換月時新的那一頁晚一點才出來，所以等到它標成「選到的」 */
+export function focusDay(root, date, tries = 20) {
+  const at = `[data-date="${date}"].is-on`;
+  requestAnimationFrame(() => { const el = root?.querySelector('.is-cur ' + at) || root?.querySelector(at); if (el) el.focus(); else if (tries) focusDay(root, date, tries - 1); });
+}
+
 // 這天有什麼顏色的事，最多四個點
 export function Dots({ list }) {
-  const seen = [], out = []; for (const i of list) { const k = i.own || i.cls; if (i.type === 'habit' || seen.includes(k)) continue; seen.push(k); out.push(i); if (out.length === 4) break; }
-  return html`<i class="cv-dots">${out.map((i) => html`<u key=${i.key} class=${cx(i.cls, i.done && 'is-done')} style=${i.own ? { '--own': i.own } : undefined} />`)}</i>`;
+  const colors = new Map(); for (const i of list) { const k = i.own || i.cls; if (i.type !== 'habit' && !colors.has(k)) colors.set(k, i); }
+  return html`<i class="cv-dots">${[...colors.values()].slice(0, 4).map((i) => html`<u key=${i.key} class=${cx(i.cls, i.done && 'is-done')} style=${i.own ? { '--own': i.own } : undefined} />`)}</i>`;
 }
-function walk(e, date, onPick) { const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!n) return; e.preventDefault(); e.stopPropagation(); const d = addDays(date, n), root = e.currentTarget.closest('[data-cal]'); onPick(d); requestAnimationFrame(() => requestAnimationFrame(() => root?.querySelector(`.is-cur [data-date="${d}"], [data-date="${d}"]`)?.focus())); }
+function walk(e, date, onPick) {
+  const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!n) return; e.preventDefault(); e.stopPropagation();
+  const d = addDays(date, n), root = e.currentTarget.closest('.cv-pm, .cv-mini'); onPick(d); focusDay(root, d);
+}
 /** 一格一格的日期。big：手機上面那個，有農曆和點 */
 export function Days({ ctx, days, month, date, big, onPick }) {
   const list = ctx.items(days[0], days.at(-1)), map = useMemo(() => byDay(list, days), [list, days[0]]), t = today();
-  return html`<div class=${cx('cv-days', big && 'is-big')} data-cal role="grid">${days.map((d) => { const has = map.get(d), n = has.filter((i) => i.type !== 'habit').length, note = big && dayNote(d); return html`<button type="button" key=${d} data-date=${d} class=${cx(month && monthOf(d) !== month && 'is-off', d === t && 'is-today', d === date && 'is-on', weekday(d) > 5 && 'is-we', note?.kind === 'red' && 'is-red')} aria-label=${`${fmtDate(d)}${n ? `，${n} 件` : ''}`} aria-pressed=${d === date} tabindex=${d === date ? 0 : -1} onKeyDown=${(e) => walk(e, d, onPick)} onClick=${() => onPick(d)}><b>${+d.slice(8)}</b>${big && html`<${DayNote} date=${d} brief />`}<${Dots} list=${has} /></button>`; })}</div>`;
+  const day = (d) => {
+    const has = map.get(d), n = has.filter((i) => i.type !== 'habit').length, on = d === date;
+    const tone = cx(month && monthOf(d) !== month && 'is-off', d === t && 'is-today', on && 'is-on', weekday(d) > 5 && 'is-we', big && dayNote(d)?.kind === 'red' && 'is-red');
+    return html`<button type="button" key=${d} data-date=${d} class=${tone} aria-label=${`${fmtDate(d)}${n ? `，${n} 件` : ''}`} aria-pressed=${on} tabindex=${on ? 0 : -1} onKeyDown=${(e) => walk(e, d, onPick)} onClick=${() => onPick(d)}>
+      <b>${+d.slice(8)}</b>${big && html`<${DayNote} date=${d} brief />`}<${Dots} list=${has} /></button>`;
+  };
+  return html`<div class=${cx('cv-days', big && 'is-big')} data-cal role="grid">${days.map(day)}</div>`;
 }
 /** 旁邊面板的小月曆：自己翻月，點了才換日期 */
 export function MiniMonth({ ctx }) {
-  const [m, set] = useState(monthOf(ctx.date)), seen = useRef(ctx.date); if (seen.current !== ctx.date) { seen.current = ctx.date; if (m !== monthOf(ctx.date)) set(monthOf(ctx.date)); }
-  return html`<section class="cv-mini"><header><b>${+m.slice(0, 4)}年${+m.slice(5)}月</b><${IconBtn} n="chevron-left" size="s" label="上個月" onClick=${() => set(shiftMonth(m, -1))} /><${IconBtn} n="chevron-right" size="s" label="下個月" onClick=${() => set(shiftMonth(m, 1))} /></header><${WeekHead} first=${ctx.first} /><${Days} ctx=${ctx} days=${monthGrid(m + '-01', ctx.first)} month=${m} date=${ctx.date} onPick=${ctx.go} /></section>`;
+  const [m, set] = useState(monthOf(ctx.date)), seen = useRef(ctx.date);
+  if (seen.current !== ctx.date) { seen.current = ctx.date; if (m !== monthOf(ctx.date)) set(monthOf(ctx.date)); }
+  return html`<section class="cv-mini"><header><b>${+m.slice(0, 4)}年${+m.slice(5)}月</b>
+      <${IconBtn} n="chevron-left" size="s" label="上個月" onClick=${() => set(shiftMonth(m, -1))} /><${IconBtn} n="chevron-right" size="s" label="下個月" onClick=${() => set(shiftMonth(m, 1))} /></header>
+    <${WeekHead} first=${ctx.first} /><${Days} ctx=${ctx} days=${monthGrid(m + '-01', ctx.first)} month=${m} date=${ctx.date} onPick=${ctx.go} /></section>`;
 }
 
 /** 點標題跳月份 */
 export function jumpMonth(anchor, date, onPick, { years } = {}) {
   return popover(anchor, ({ close }) => html`<${Jump} date=${date} years=${years} pick=${(m) => { close(); onPick(m); }} />`, { width: 300 }).done;
 }
+/** 十二個月，或十二年 */
 function Jump({ date, pick, years }) {
-  const [y, set] = useState(+date.slice(0, 4)), now = today(), from = Math.floor(y / 12) * 12;
-  const cells = years ? Array.from({ length: 12 }, (_, i) => ({ v: `${from + i}-01`, l: String(from + i), on: from + i === +date.slice(0, 4), now: from + i === +now.slice(0, 4) })) : Array.from({ length: 12 }, (_, i) => { const m = `${y}-${String(i + 1).padStart(2, '0')}`; return { v: m, l: `${i + 1}月`, on: m === monthOf(date), now: m === monthOf(now) }; });
-  return html`<div class="cv-jump"><header><${IconBtn} n="chevron-left" label=${years ? '前十二年' : '前一年'} onClick=${() => set(y - (years ? 12 : 1))} /><b>${years ? `${from} – ${from + 11}` : `${y}年`}</b><${IconBtn} n="chevron-right" label=${years ? '後十二年' : '後一年'} onClick=${() => set(y + (years ? 12 : 1))} /></header>
-    <div>${cells.map((c) => html`<button type="button" key=${c.v} class=${cx(c.on && 'is-on', c.now && 'is-now')} data-auto=${c.on ? '' : undefined} onClick=${() => pick(c.v)}>${c.l}</button>`)}</div><${Btn} kind="plain" size="s" onClick=${() => pick(monthOf(now))}>回到${years ? '今年' : '這個月'}</${Btn}></div>`;
+  const [y, set] = useState(+date.slice(0, 4)), now = today(), from = Math.floor(y / 12) * 12, step = years ? 12 : 1, twelve = Array.from({ length: 12 }, (_, i) => i);
+  const month = (i) => { const m = `${y}-${String(i + 1).padStart(2, '0')}`; return { v: m, l: `${i + 1}月`, on: m === monthOf(date), now: m === monthOf(now) }; };
+  const year = (i) => ({ v: `${from + i}-01`, l: String(from + i), on: from + i === +date.slice(0, 4), now: from + i === +now.slice(0, 4) });
+  return html`<div class="cv-jump"><header><${IconBtn} n="chevron-left" label=${years ? '前十二年' : '前一年'} onClick=${() => set(y - step)} /><b>${years ? `${from} – ${from + 11}` : `${y}年`}</b><${IconBtn} n="chevron-right" label=${years ? '後十二年' : '後一年'} onClick=${() => set(y + step)} /></header>
+    <div>${twelve.map(years ? year : month).map((c) => html`<button type="button" key=${c.v} class=${cx(c.on && 'is-on', c.now && 'is-now')} data-auto=${c.on ? '' : undefined} onClick=${() => pick(c.v)}>${c.l}</button>`)}</div>
+    <${Btn} kind="plain" size="s" onClick=${() => pick(monthOf(now))}>回到${years ? '今年' : '這個月'}</${Btn}></div>`;
 }
 
 /**

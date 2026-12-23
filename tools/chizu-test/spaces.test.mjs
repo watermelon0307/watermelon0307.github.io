@@ -36,11 +36,33 @@ await withBrowser(async ({ open }) => {
 
   await test('上鎖的空間：離開後從清單、搜尋、網址都看不到，但完整資料還在；密碼對了才打開', async () => {
     const id = await run(async () => { const { store, space, guard } = T; await space.switchTo('space_private', { say: false }); const n = store.create('note', { title: '祕密的旅行計畫', markdown: '去冰島' }), rescue = await guard.setPin('space_private', '2468'); guard.open('space_private'); space.setSpace('space_private', { lock: true }); await space.switchTo(null, { say: false }); window.rescue = rescue; return n.id; });
-    const see = () => run(async (id) => { const { store, reg, search } = T, o = store.peek(id), hit = await search.search('冰島'), l = Array.isArray(hit) ? hit : hit.results || hit.hits || []; return { list: store.all('note', { archived: false }).some((n) => n.id === id), all: store.all('note').some((n) => n.id === id), backup: store.everything().some((n) => n.id === id), found: l.some((r) => (r.object || r.o || r).id === id), title: reg.titleOf(o), ai: reg.canShareWithAI(o), key: JSON.stringify(o).includes('2468') }; }, id);
-    const shut = await see(); assert.deepEqual(shut, { list: false, all: true, backup: true, found: false, title: '鎖著的內容', ai: false, key: false });
+    const see = () => run(async (id) => { const { store, reg, search } = T, o = store.peek(id), hit = await search.search('冰島'), l = Array.isArray(hit) ? hit : hit.results || hit.hits || []; return { list: store.all('note', { archived: false }).some((n) => n.id === id), all: store.all('note').some((n) => n.id === id), whole: store.all('note', { veiled: true }).some((n) => n.id === id), backup: store.everything().some((n) => n.id === id), found: l.some((r) => (r.object || r.o || r).id === id), title: reg.titleOf(o), ai: reg.canShareWithAI(o), key: JSON.stringify(o).includes('2468') }; }, id);
+    const shut = await see(); assert.deepEqual(shut, { list: false, all: false, whole: true, backup: true, found: false, title: '鎖著的內容', ai: false, key: false });
     await run((id) => T.router.go('#/notes/' + id), id); await page.getByText('這裡鎖著').waitFor(); await page.getByRole('button', { name: '打開', exact: true }).click(); const box = page.getByRole('textbox', { name: '密碼' }); await box.fill('1111'); await box.press('Enter'); await page.getByText('密碼不對').waitFor(); assert.equal((await see()).list, false);
     await box.fill('2468'); await box.press('Enter'); await page.waitForFunction((id) => T.router.route.peek().hash === '#/notes/' + id && !document.body.innerText.includes('這裡鎖著'), id); const opened = await see(); assert.deepEqual([opened.list, opened.found, opened.title], [true, true, '祕密的旅行計畫']);
     assert.equal(await run(async () => { await T.space.switchTo(null, { say: false }); return T.guard.checkPin('space_private', rescue.toLowerCase(), { rescue: true }); }), true, '備用碼也打得開'); assert.equal((await see()).list, false, '離開就要再鎖上');
+  });
+
+  await test('把專案、牌組、資料庫放進上鎖的空間：裡面的也一起看不到；拿出來就全部回來', async () => {
+    const r = await run(async () => {
+      const { store, space, guard, search } = T, C = (k, o) => store.create(k, o, { source: 'import' }).id, p = C('project', { title: '換工作' }), d = C('deck', { title: '面試題' }), b = C('collection', { title: '公司名單', fields: [] }), f = C('folder', { title: '外層' }), f2 = C('folder', { title: '內層', parentId: f });
+      const t = C('task', { title: '改履歷表', projectId: p }), inside = [t, C('task', { title: '改履歷表的照片', parentId: t }), C('card', { front: '改履歷表怎麼寫', back: '短', deckId: d }), C('record', { title: '改履歷表寄出', collectionId: b }), C('note', { title: '改履歷表心得', folderId: f2 })];
+      const look = async () => { const h = await search.search('改履歷表'); return { list: inside.filter((id) => { const k = store.peek(id).kind; return store.all(k).some((o) => o.id === id); }).length, found: (Array.isArray(h) ? h : h.results || h.hits || []).length > 0 }; };
+      guard.shut('space_private'); const before = await look(); space.bring([p, d, b, f], 'space_private'); await new Promise((r) => setTimeout(r, 60)); const shut = await look(), rows = space.things(space.spaceOf('space_private')).filter((o) => [p, d, b, f, f2, ...inside].includes(o.id)).length;
+      const made = C('task', { title: '改履歷表的字型', projectId: p, spaceId: 'space_private' }); space.bring(p, null); await new Promise((r) => setTimeout(r, 60)); const along = store.peek(made).spaceId; space.bring([d, b, f], null); await new Promise((r) => setTimeout(r, 60)); return { before, shut, rows, along, after: await look() };
+    });
+    assert.deepEqual(r, { before: { list: 5, found: true }, shut: { list: 0, found: false }, rows: 4, along: null, after: { list: 5, found: true } });
+  });
+
+  await test('在平常的樣子裡開著那一間的筆記和對話，鎖上後都從畫面上拿掉', async () => {
+    const id = await run(async () => {
+      const { store, guard, router } = T, own = { spaceId: 'space_private' }, chat = await import('/chizu/modules/chat/session.mjs'); guard.open('space_private');
+      const c = store.create('chat', { title: '極光的事', messages: [{ role: 'user', text: '極光要幾月看' }], ...own }, { source: 'import' }), n = store.create('note', { title: '極光筆記', markdown: '十月到三月', ...own }, { source: 'import' }); chat.openChat(c.id); router.go('#/chat'); return n.id;
+    });
+    await page.waitForFunction(() => document.body.innerText.includes('極光要幾月看'));
+    await run(async () => { T.settings.set('space.lockAfter', 0); for (const h of [true, false]) { Object.defineProperty(document, 'hidden', { configurable: true, get: () => h }); document.dispatchEvent(new Event('visibilitychange')); } }); await page.waitForFunction(() => !document.body.innerText.includes('極光'));
+    await run((id) => { T.guard.open('space_private'); T.router.go('#/notes/' + id); }, id); await page.waitForFunction(() => document.body.innerText.includes('十月到三月'));
+    await run(() => T.guard.shutAll()); await page.waitForFunction(() => !document.body.innerText.includes('十月到三月') && !document.body.innerText.includes('極光')); await run(() => { T.settings.set('space.lockAfter', 5); T.router.go('#/today'); });
   });
 
   await test('人在上鎖的空間時鎖上了：先回平常並說一聲，這時記下的東西看得到', async () => {
@@ -82,6 +104,16 @@ await withBrowser(async ({ open }) => {
       ctx.setContext('off', { auto: { rest: { on: true } } }); out.push(await id()); night(true); out.push(await id()); night(false); out.push(await id()); await ctx.end(); out.push(await id()); ctx.setContext('off', { auto: null }); settings.set('plan.prefs', undefined); return out;
     });
     assert.deepEqual(r, [null, 'off', 'night', 'off', null]);
+  });
+
+  await test('情境設定的背景聲音和日曆會跟著開關；用說的開始「出門」也會檢查離線，缺了才提醒', async () => {
+    const r = await run(async () => {
+      const { ctx, reg, store } = T, { noise } = await import('/chizu/modules/noise/player.mjs'), idOf = (t) => ctx.contexts().find((c) => c.title === t).id, wait = async (ok) => { for (let i = 0; i < 60 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
+      for (const [id, title] of [['c_work', '工作'], ['c_home', '家裡']]) store.create('calendar', { id, title, hidden: false }, { undo: false, source: 'import' }); const see = () => [noise.peek().on, !!store.peek('c_work').hidden, !!store.peek('c_home').hidden];
+      const was = see(); ctx.setContext(idOf('睡前'), { noise: 'rainy', cals: ['c_home'] }); await ctx.start(idOf('睡前')); await wait(() => noise.peek().on); const during = see(); await ctx.end(); await wait(() => !noise.peek().on); const after = see(); ctx.setContext(idOf('睡前'), { noise: null, cals: null }); ctx.strip.value = null;
+      await reg.runTool('set_context', { name: '出門' }, { source: 'user' }); await wait(() => ctx.strip.peek()); const s = ctx.strip.peek(); await ctx.end(); return { was, during, after, said: [s?.icon, s?.action?.label] };
+    });
+    assert.deepEqual(r, { was: [false, false, false], during: [true, true, false], after: [false, false, false], said: ['wifi-off', '看看'] });
   });
 
   await test('情境進行中，常用的頁會出現在側欄，結束就收走', async () => {

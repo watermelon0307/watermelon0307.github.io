@@ -2,7 +2,7 @@
 import { chineseNumber } from '../../nl/index.mjs';
 import { addDays, addMonths, dateOf, endOfMonth, startOfMonth, startOfWeek, today } from '../../core/time.mjs';
 import { has } from '../../core/find.mjs';
-import { cats, entries, latest, nameOf, say } from './data.mjs';
+import { bills, cats, entries, latest, nameOf, say } from './data.mjs';
 import { ahead, pending } from './plan.mjs';
 import { balances } from './sums.mjs';
 import { subs } from '../subs/data.mjs';
@@ -66,7 +66,7 @@ export function log(text) {
   const t = trim(text),
     r = say(t.replace(/^(?:請|幫我|麻煩)*(?:記帳|記一筆|記下|記一下)[：:，,\s]*/, '')),
     score = /^(?:請|幫我|麻煩)*(?:記帳|記一筆)/.test(t) && r.items.length ? 0.96 : r.score;
-  if (!r.items.length || score < 0.45 || /訂閱|預算|改成|改為|刪掉|刪除|記錯/.test(t) || EVERY.test(t)) return null;
+  if (!r.items.length || score < 0.45 || /訂閱|預算|改成|改為|刪掉|刪除|記錯|[漲降](?:價|到|成)/.test(t) || EVERY.test(t)) return null;
   const keep = ['title', 'amount', 'currency', 'type', 'category', 'date', 'shop', 'account', 'toAccount', 'person', 'dir'];
   return {
     args: {
@@ -146,7 +146,10 @@ export function erase(text) {
 /** 「房租每個月 9500」「每個月 5 號繳房租 9500」：固定要付的，不是今天花掉的 */
 export function recurring(text) {
   const s = trim(text),
-    amount = amountIn(s.replace(/\d{1,2}\s*[號日]/, ' '));
+    amount = amountIn(s.replace(/\d{1,2}\s*[號日]/, ' ')),
+    price = /^(.+?)[漲降]價?(?:到|成)\s*[\d,.]+\s*(?:元|塊)?$/.exec(s),
+    old = price && bills().find((b) => b.title.includes(price[1].trim()));
+  if (old) return { args: { title: old.title, amount }, score: 0.95 };
   if (!amount || !EVERY.test(s) || /訂閱|預算|提醒|花|存/.test(s)) return null;
   const on = /(\d{1,2})\s*[號日]/.exec(s)?.[1],
     title = nameLeft(s.replace(/\d{1,2}\s*[號日]/, ' '));
@@ -207,9 +210,23 @@ export function subscribe(text) {
 export function quit(text) {
   const s = trim(text),
     m = /^(?:我)?想(?:要)?(?:取消|退掉|停掉)(?:訂閱)?\s*(.+?)(?:的?訂閱|了)?$/.exec(s) || /^(?:我)?(.+?)(?:不(?:想)?(?:再)?(?:訂|續訂)了?|想取消(?:訂閱)?)$/.exec(s);
-  if (!m) return null;
-  const hit = subs().find((x) => !x.off && (x.title.toLowerCase().includes(m[1].toLowerCase()) || m[1].toLowerCase().includes(x.title.toLowerCase())));
+  const hit = m && subOf(m[1]);
   return hit ? { args: { title: hit.title, wants_out: true }, score: 0.94 } : null;
+}
+function subOf(said) {
+  const q = said.trim().toLowerCase();
+  return q && subs().find((x) => !x.off && (x.title.toLowerCase().includes(q) || q.includes(x.title.toLowerCase())));
+}
+/** 一個訂閱變了：想取消、已經取消、價錢變了。說「那筆、昨天的」是在改舊帳，不是改訂閱 */
+export function resub(text) {
+  const s = trim(text),
+    out = quit(text);
+  if (out || /那[一]?筆|剛剛|昨天|前天|今天/.test(s)) return out;
+  const gone = /^(.+?)(?:的?訂閱)?(?:已經)?(?:取消|停掉|退掉|退訂)了$/.exec(s),
+    price = /^(?:把|將)?(.+?)(?:的?訂閱|的?月費|的?年費)?\s*(?:(?:漲價?|降價?|改|變)(?:到|成|為)\s*(?:每個?月|一個月|每年|一年)?|每個?月|一個月|每年|一年)\s*([\d,.]+)\s*(?:元|塊)?$/.exec(s),
+    hit = subOf((gone || price)?.[1] || '');
+  if (!hit || (price && !gone && amountIn(price[2]) === hit.amount)) return null;
+  return { args: { title: hit.title, ...(gone ? { state: 'off' } : { amount: amountIn(price[2]) }) }, score: 0.96 };
 }
 export function listSubs(text) {
   return /(?:有|訂了|訂閱了)(?:哪些|什麼).{0,4}(?:訂閱|會員)?$|訂閱(?:清單|有哪些|花多少|一個月多少|總共多少)|(?:哪些|什麼)訂閱/.test(trim(text)) && /訂/.test(text)

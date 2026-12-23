@@ -1,4 +1,5 @@
 // 影音測試共用：在瀏覽器裡用畫布和錄製器做幾秒的小影片、做一段 WAV，不用準備檔案。
+// 各檔最外層的時限要放寬：等瀏覽器空位（全機最多 5 個）也算在裡面。真的卡住時，每一步自己的 15 秒上限會先失敗。
 import { withBrowser } from './browser.mjs';
 const setup = async () => {
   await (await import('/chizu/core/store.mjs')).ready; const load = (p) => import('/chizu/modules/' + p), D = await load('media/data.mjs'), { store } = await import('/chizu/core/store.mjs');

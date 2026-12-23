@@ -36,7 +36,8 @@ function Inside({ o, query, pane }) {
     { deck, made } = m,
     box = useRef(),
     notes = useRef(null),
-    one = pane.size === 'narrow' || pane.width < 860;
+    lying = pane.width > 620 && innerHeight < 480, // 手機橫著看：上下排的話影片只剩一條，改成左右排
+    one = !lying && (pane.size === 'narrow' || pane.width < 860);
   const [tab, setTab] = useState(
       query.tab || (query.t !== undefined && !o.transcript?.length && o.marks?.length ? 'notes' : settings.peek('media.tab', 'text'))
     ),
@@ -155,7 +156,7 @@ function Inside({ o, query, pane }) {
                 ? html`<${Notes} o=${o} deck=${deck} api=${notes} />`
                 : html`<${Digest} o=${o} deck=${deck} onText=${() => pick('text')} />`;
   return html`<${Page} class=${cx('mda-room', one && 'is-one')} wide flush back title=${html`<${EditText} tag="h1" value=${o.title} placeholder="未命名" onSave=${(title) => patch(o.id, { title: title || '未命名' }, '改名字')} />`} more=${more}>
-    <div class=${cx('mda-two', one && 'is-one')} ref=${box}><section class=${cx('mda-l', m.sound && 'is-sound')} aria-label="播放器"><div class="mda-screen"><${Stage} o=${o} m=${m} caps=${made ? null : caps} onRelink=${again} />${!m.gone && html`${one ? html`<${Ends} deck=${deck} total=${o.duration}>${bar}</${Ends}>` : bar}${(!made || deck.knows) && html`<${Controls} o=${o} deck=${deck} hasCaps=${!made && caps.all > 0} capsOn=${capsOn} onCaps=${flip} onShot=${shot} extra=${turn ? turn.filter(Boolean) : []} />`}`}</div><${LoopChip} deck=${deck} />${made && caps.items.length > 0 && html`<${Line} deck=${deck} items=${caps.items} />`}${!one && html`<${Below} o=${o} pane=${pane} />`}</section>
+    <div class=${cx('mda-two', one && 'is-one', lying && 'is-low')} ref=${box}><section class=${cx('mda-l', m.sound && 'is-sound')} aria-label="播放器"><div class="mda-screen"><${Stage} o=${o} m=${m} caps=${made ? null : caps} onRelink=${again} />${!m.gone && html`${one ? html`<${Ends} deck=${deck} total=${o.duration}>${bar}</${Ends}>` : bar}${(!made || deck.knows) && html`<${Controls} o=${o} deck=${deck} tight=${lying} hasCaps=${!made && caps.all > 0} capsOn=${capsOn} onCaps=${flip} onShot=${shot} extra=${turn ? turn.filter(Boolean) : []} />`}`}</div><${LoopChip} deck=${deck} />${made && caps.items.length > 0 && html`<${Line} deck=${deck} items=${caps.items} />`}${!one && html`<${Below} o=${o} pane=${pane} />`}</section>
       <section class="mda-r" aria-label="文字與筆記"><div class="mda-tabs"><${Seg} block value=${tab} onChange=${pick} label="右邊看什麼" options=${TABS(o)} /></div>${panel}${one && tab === 'digest' && html`<${Below} o=${o} pane=${pane} />`}</section></div></${Page}>`;
 }
 /** 官方播放器上面不能疊東西，字幕放在下面一行 */

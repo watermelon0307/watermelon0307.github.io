@@ -8,6 +8,8 @@ import { store } from '../../core/store.mjs';
 import { newId } from '../../core/id.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { settings } from '../../core/settings.mjs';
+import { nameOfId } from '../../core/registry.mjs';
+import { previewWords } from '../../core/preview.mjs';
 import { nowISO, localTz, fmtDuration } from '../../core/time.mjs';
 import { isoToZoned } from '../../cal/tz.mjs';
 import { nodeType, portsOf, realPort } from '../registry.mjs';
@@ -227,8 +229,8 @@ export class FlowRun {
     try { return (await orStop(Promise.resolve(def.run(makeCtx(this, box, node, params, scope))), box.signal)) ?? {}; } catch (e) { throw ctl.signal.aborted && !was.aborted ? reasonOf(ctl.signal) : e; } finally { box.timer.stop(); box.timer = null; both.done(); box.signal = was; }
   }
   async previewOf(box, node, def, params, scope) {
-    let text; try { text = await def.preview?.(makeCtx(this, box, node, params, scope)); } catch (e) { text = `內容要等真的執行才知道（${readError(e).message}）`; }
-    return { $draft: true, preview: text ?? `會執行「${def.name}」${def.summary ? `：${def.summary(params, { flow: this.flow })}` : ''}` };
+    let text; try { text = previewWords(await def.preview?.(makeCtx(this, box, node, params, scope)), { title: nameOfId }); } catch (e) { text = `內容要等真的執行才知道（${readError(e).message}）`; }
+    return { $draft: true, preview: text || `會執行「${def.name}」${def.summary ? `：${def.summary(params, { flow: this.flow })}` : ''}` };
   }
   /** 備援：換另一個節點做同一件事，結果用原本的名字交出去 */
   async useSpare(box, err) {

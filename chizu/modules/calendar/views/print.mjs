@@ -20,16 +20,32 @@ export async function savePages(list, names) {
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) { try { await navigator.share({ files }); return true; } catch (e) { if (e.name === 'AbortError') return false; } }
   for (const f of files) { download(f, f.name, 'image/png'); await new Promise((r) => setTimeout(r, 250)); } return true;
 }
-function PrintSheet({ date, start, close }) {
-  const [type, setType] = useState(start), [wide, setWide] = useState(true), [count, setCount] = useState(1), [pages, setPages] = useState(null), [busy, setBusy] = useState(false), box = useRef(), many = ['month', 'season', 'week'].includes(type), opt = { landscape: wide, count: many ? count : 1 };
+const MANY = ['month', 'season', 'week'], TURN = [{ v: 'w', label: '橫的' }, { v: 't', label: '直的' }], LOOKS = [{ v: 'rows', label: '一列一個月' }, { v: 'grid', label: '小月曆' }];
+function PrintSheet({ date, start, look: from, close }) {
+  const [type, setType] = useState(start), [wide, setWide] = useState(true), [count, setCount] = useState(1), [look, setLook] = useState(from), [pages, setPages] = useState(null), [busy, setBusy] = useState(false);
+  const box = useRef(), many = MANY.includes(type), opt = { landscape: wide, grid: look === 'grid', count: many ? count : 1 }, n = type === 'list' ? pages || 1 : opt.count;
   // 預覽只畫第一頁，真的要印或存的時候才全部畫
-  useEffect(() => { let on = true; (document.fonts?.ready || Promise.resolve()).then(() => { if (!on) return; const l = paint(type, date, { landscape: wide, count: 1 }); setPages(type === 'list' ? l.length : null); const c = l[0]; c.setAttribute('role', 'img'); c.setAttribute('aria-label', '預覽'); box.current?.replaceChildren(c); }); return () => { on = false; }; }, [type, wide, date]);
-  const run = async (fn) => { setBusy(true); try { await fn(paint(type, date, opt)); } catch (e) { toast(e.message || '沒有成功，請再試一次', { tone: 'bad' }); } finally { setBusy(false); } }, n = type === 'list' ? pages || 1 : opt.count;
+  useEffect(() => {
+    let on = true;
+    (document.fonts?.ready || Promise.resolve()).then(() => {
+      if (!on) return; const l = paint(type, date, { ...opt, count: 1 }), c = l[0]; setPages(type === 'list' ? l.length : null);
+      c.setAttribute('role', 'img'); c.setAttribute('aria-label', '預覽'); box.current?.replaceChildren(c);
+    });
+    return () => { on = false; };
+  }, [type, wide, look, date]);
+  const run = async (fn) => { setBusy(true); try { await fn(paint(type, date, opt)); } catch (e) { toast(e.message || '沒有成功，請再試一次', { tone: 'bad' }); } finally { setBusy(false); } };
+  const save = () => run(async (l) => { if (await savePages(l, l.map((_, i) => nameOf(type, date, i, n)))) close(); }), print = () => run((l) => printPages(l, `日程 ${date.slice(0, type === 'year' ? 4 : 7)}`, wide));
   return html`<div class="cv-print"><div class=${wide ? 'cv-print-p' : 'cv-print-p is-tall'} ref=${box} /><${Field} label="內容"><${Seg} block label="內容" value=${type} options=${TYPES} onChange=${setType} /></${Field}>
-    <div class="cv-print-r"><${Field} label="方向"><${Seg} block label="方向" value=${wide ? 'w' : 't'} options=${[{ v: 'w', label: '橫的' }, { v: 't', label: '直的' }]} onChange=${(v) => setWide(v === 'w')} /></${Field}>${many && html`<${Field} label="印幾頁"><${Stepper} value=${count} min=${1} max=${12} onChange=${setCount} label="印幾頁" /></${Field}>`}</div>
-    <div class="cv-print-a"><${Btn} icon="image-down" busy=${busy} onClick=${() => run(async (l) => { if (await savePages(l, l.map((_, i) => nameOf(type, date, i, n)))) close(); })}>存成圖片</${Btn}><${Btn} kind="primary" icon="printer" busy=${busy} onClick=${() => run((l) => printPages(l, `日程 ${date.slice(0, 7)}`, wide))}>列印</${Btn}></div></div>`;
+    <div class="cv-print-r"><${Field} label="方向"><${Seg} block label="方向" value=${wide ? 'w' : 't'} options=${TURN} onChange=${(v) => setWide(v === 'w')} /></${Field}>
+      ${many && html`<${Field} label="印幾頁"><${Stepper} value=${count} min=${1} max=${12} onChange=${setCount} label="印幾頁" /></${Field}>`}
+      ${type === 'year' && html`<${Field} label="樣子"><${Seg} block label="樣子" value=${look} options=${LOOKS.map((o) => (o.v === 'rows' && !wide ? { ...o, label: '一欄一個月' } : o))} onChange=${setLook} /></${Field}>`}</div>
+    <div class="cv-print-a"><${Btn} icon="image-down" busy=${busy} onClick=${save}>存成圖片</${Btn}><${Btn} kind="primary" icon="printer" busy=${busy} onClick=${print}>列印</${Btn}></div></div>`;
 }
-export const openPrint = ({ date, kind = 'month' }) => sheet(({ close }) => html`<${PrintSheet} date=${date} close=${close} start=${{ day: 'week', three: 'week', week: 'week', list: 'list', year: 'year', heat: 'year', wall: settings.peek('cal.wallZoom') === 'year' ? 'year' : 'season' }[kind] || 'month'} />`, { title: '列印或存成圖片', size: 'm' });
+/** kind：從哪一種檢視過來的，先選好最像的版面 */
+export function openPrint({ date, kind = 'month' }) {
+  const start = { day: 'week', three: 'week', week: 'week', list: 'list', year: 'year', heat: 'year', wall: settings.peek('cal.wallZoom') === 'year' ? 'year' : 'season' }[kind] || 'month', look = ['year', 'heat'].includes(kind) ? 'grid' : 'rows';
+  return sheet(({ close }) => html`<${PrintSheet} date=${date} close=${close} start=${start} look=${look} />`, { title: '列印或存成圖片', size: 'm' });
+}
 
 // ---------- 時間格 ----------
 const SIZES = [{ v: 40, label: '小' }, { v: 52, label: '中' }, { v: 72, label: '大' }];

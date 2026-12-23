@@ -32,7 +32,7 @@ export function pageMenu({ note, api, mode, setMode, pane, at, share, ai, types,
     ...(api?.viewItems?.() || []), '-',
     { label: 'Markdown 原始碼', icon: 'code-xml', checked: mode === 'source', run: () => setMode(mode === 'source' ? 'edit' : 'source') },
     { label: '內文放寬', icon: 'move-horizontal', checked: !!note.wide, run: () => save({ wide: !note.wide }, '內文寬度') },
-    { label: '念給我聽', icon: 'volume-2', run: () => readAloud(note) }
+    { label: '唸給我聽', icon: 'volume-2', run: () => readAloud(note) }
   ];
   const tidy = [
     { label: note.pinned ? '取消釘選' : '釘選', icon: 'pin', run: () => ops.pin(id, !note.pinned) },

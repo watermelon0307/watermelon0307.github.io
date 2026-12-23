@@ -10,7 +10,7 @@ const doc = (page) => page.evaluate(() => { const s = window.__board; s.flush();
 const count = (page, n) => page.waitForFunction((k) => window.__board?.pictures.length === k, n);
 const overlapping = (list) => list.some((a, i) => list.some((b, k) => k > i && a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1));
 
-test('桌面：從空的板子到排好、分類、取色、存檔', { timeout: 58000 }, () => withBrowser(async ({ open, url }) => {
+test('桌面：從空的板子到排好、分類、取色、存檔', { timeout: 240000 }, () => withBrowser(async ({ open, url }) => {
   const page = await open({ size: 'desktop' });
   await go(page, '#/board/new');
   await page.waitForSelector('.rb-first');
@@ -85,7 +85,7 @@ test('桌面：從空的板子到排好、分類、取色、存檔', { timeout: 
   const save = async (fn) => { const [d] = await Promise.all([page.waitForEvent('download'), page.evaluate((f) => import('/chizu/modules/board/out.mjs').then((m) => m[f](window.__board)), fn)]); const chunks = []; for await (const c of await d.createReadStream()) chunks.push(c); return { name: d.suggestedFilename(), bytes: Buffer.concat(chunks) }; };
   const png = await save('savePNG'), pdf = await save('savePDF'), project = await save('saveProject');
   assert.ok(/\.png$/.test(png.name) && png.bytes.length > 5000); assert.equal(pdf.bytes.subarray(0, 5).toString(), '%PDF-'); assert.ok(/\.chizuref$/.test(project.name));
-  const back = await page.evaluate(async (b64) => { const { readProject } = await import('/chizu/modules/board/out.mjs'), { blobs } = await import('/chizu/core/blobs.mjs'), o = await readProject(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))); return { nodes: o.doc.nodes, size: (await blobs.blob(o.doc.nodes[0].data.blobId)).size, same: o.id === window.__board.obj.id }; }, project.bytes.toString('base64'));
+  const back = await page.evaluate(async (b64) => { const { readProject } = await import('/chizu/modules/board/out.mjs'), { blobs } = await import('/chizu/core/blobs.mjs'), o = await readProject(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))); return { nodes: o.doc.nodes, size: (await blobs.blob(o.doc.nodes.find((n) => n.data.alt === '夕陽').data.blobId)).size, same: o.id === window.__board.obj.id }; }, project.bytes.toString('base64'));
   assert.equal(back.same, false); assert.equal(back.size, files[0].buffer.length, '原圖一個位元組都沒少');
   assert.deepEqual(back.nodes.map((n) => [n.id, n.x, n.y, n.w]), sorted.nodes.map((n) => [n.id, n.x, n.y, n.w]));
 

@@ -37,5 +37,5 @@ export const latestWeight = (petId) => weightsOf(recordsOf(petId)).at(-1) || nul
 /** 把「下次」排進日程。同一件事排過就回原本那個 */
 export function schedule(r) {
   const p = pets.peek(r.petId), title = `${p.title} ${r.title}`, old = r.eventId && store.peek(r.eventId); if (old && !old.deletedAt) return old;
-  return store.tx(`把「${title}」排進日程`, () => { const e = store.create('event', { ...fromDraft({ kind: 'event', title, date: r.next, allDay: true, category: 'life', reminders: [1440], note: r.clinic || '' }).data, links: [{ id: r.id, rel: 'about' }] }); records.save(r.id, { eventId: e.id }); return e; });
+  return store.tx(`把「${title}」排進日程`, () => { const e = store.create('event', { ...fromDraft({ kind: 'event', title, date: r.next, allDay: true, category: 'life', reminders: [1440], note: r.clinic || '' }).data, links: [{ to: r.petId, rel: '相關' }] }); records.save(r.id, { eventId: e.id }); return e; });
 }

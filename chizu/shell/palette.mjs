@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useRef, useMemo } from '../core/lib.mjs';
 import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
-import { moduleList, commandList, isOn, kinds, kindInfo, titleOf, iconOf, routeOf, finders, runTool, regSig } from '../core/registry.mjs';
+import { moduleList, commandList, isOn, kinds, kindInfo, titleOf, iconOf, routeOf, finders, runTool, regSig, moreReady } from '../core/registry.mjs';
 import { search, searchSig, openSearch } from '../core/search.mjs';
 import { foldText, foldReady, warmFind } from '../core/find.mjs';
 import { go, link, openSplit } from '../core/router.mjs';
@@ -36,7 +36,7 @@ function Palette({ close, start, kind0 }) {
     const ctl = new AbortController(), jobs = [
       search(text, { kinds: k ? [k] : undefined, limit: 24 }).then((r) => me === run.current && setHits(r)),
       k ? null : import('../ai/rules.mjs').then((m) => m.plan(text)).then((r) => me === run.current && setPlans(r.filter((p) => p.score >= 0.55 && p.tool.perm !== 'read').slice(0, 2))),
-      k ? null : Promise.all([...finders.values()].filter((f) => !f.module || isOn(f.module)).map((f) => Promise.resolve(f.run(text, { signal: ctl.signal })).then((r) => ({ f, r: (r || []).slice(0, 5) }), () => null))).then((r) => me === run.current && setExtra(r.filter((x) => x?.r.length)))
+      k ? null : moreReady().then(() => Promise.all([...finders.values()].filter((f) => !f.module || isOn(f.module)).map(async (f) => { try { return { f, r: ((await f.run(text, { signal: ctl.signal })) || []).slice(0, 5) }; } catch { return null; } }))).then((r) => me === run.current && setExtra(r.filter((x) => x?.r.length)))
     ]; await Promise.allSettled(jobs); if (me === run.current) setBusy(false);
   }, 110);
   useEffect(() => { setAt(0); setBusy(!!term && !onlyCmd); look(q.trim(), kind); }, [q, kind]);

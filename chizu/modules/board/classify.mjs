@@ -16,6 +16,9 @@ export function featuresOf(rgba, ratio) {
 // OKLab 的色相每 30 度一格，對到平常講的顏色
 const HUE = ['粉紅', '紅', '橘', '黃', '黃綠', '綠', '青綠', '青', '藍', '藍紫', '紫', '桃紅'];
 const colorOf = (f) => (f.sat < 0.028 ? (f.lab[0] < 0.35 ? '黑' : f.lab[0] > 0.86 ? '白' : '灰階') : f.sat < 0.05 && f.share < 0.45 ? '多種顏色' : HUE[f.hue] || '多種顏色');
+// 圖不多、又各有各的顏色時改分冷暖，才不會一張一堆
+const TONE = { 粉紅: '暖色', 紅: '暖色', 橘: '暖色', 黃: '暖色', 桃紅: '暖色', 黑: '黑白灰', 白: '黑白灰', 灰階: '黑白灰', 多種顏色: '多種顏色' };
+function byColor(list) { const fine = byName(list, colorOf); return fine.length <= Math.max(3, list.length / 2) ? fine : byName(list, (f) => TONE[colorOf(f)] || '冷色'); }
 const lightOf = (f) => (f.lab[0] < 0.42 ? '暗的' : f.lab[0] > 0.72 ? '亮的' : '中間調'), ratioOf = (f) => (f.ratio < 0.5 ? '長條直的' : f.ratio < 0.9 ? '直的' : f.ratio <= 1.12 ? '方的' : f.ratio <= 2 ? '橫的' : '長條橫的');
 export function apart(a, b) { let c = 0; for (let i = 0; i < 16; i++) c += Math.hypot(a.small[i][0] - b.small[i][0], (a.small[i][1] - b.small[i][1]) * 2, (a.small[i][2] - b.small[i][2]) * 2); let h = 0; for (let i = 0; i < 64; i++) h += a.hash[i] !== b.hash[i]; return (c / 16) * 1.6 + (h / 64) * 0.75; }
 function byName(list, name, order) { const m = new Map(); for (const [id, f] of list) { const t = name(f); m.set(t, [...(m.get(t) || []), id]); } const g = [...m].map(([title, ids]) => ({ title, ids })); return order ? g.sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title)) : g.sort((a, b) => b.ids.length - a.ids.length); }
@@ -27,6 +30,6 @@ function alike(list) {
   const many = sets.filter((s) => s.length > 1).sort((a, b) => b.length - a.length), solo = sets.filter((s) => s.length === 1).flat(); return [...many.map((ids, i) => ({ title: `相似 ${i + 1}`, ids })), ...(solo.length ? [{ title: '其他', ids: solo }] : [])];
 }
 /** list：[[id, features]] → [{ title, ids }] */
-export function classify(list, how) { return how === 'light' ? byName(list, lightOf, ['亮的', '中間調', '暗的']) : how === 'ratio' ? byName(list, ratioOf, ['直的', '長條直的', '方的', '橫的', '長條橫的']) : how === 'alike' ? alike(list) : byName(list, colorOf); }
+export function classify(list, how) { return how === 'light' ? byName(list, lightOf, ['亮的', '中間調', '暗的']) : how === 'ratio' ? byName(list, ratioOf, ['直的', '長條直的', '方的', '橫的', '長條橫的']) : how === 'alike' ? alike(list) : byColor(list); }
 /** 圖片（Blob）→ 特徵 */
 export async function readFeatures(blob) { const bmp = await createImageBitmap(blob), c = Object.assign(document.createElement('canvas'), { width: N, height: N }), g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, N, N); const r = bmp.width / bmp.height; bmp.close?.(); return featuresOf(g.getImageData(0, 0, N, N).data, r); }

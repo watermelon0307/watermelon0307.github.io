@@ -42,4 +42,3 @@ export const whereAmI = () => new Promise((ok, no) => {
   navigator.geolocation.getCurrentPosition((p) => ok({ lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }), (e) => no(new Error(e.code === 1 ? '沒有開放位置。到瀏覽器設定裡打開，或直接打上地名。' : '現在抓不到位置，直接打上地名就好。')), { timeout: 12000, maximumAge: 300000 });
 });
 export const nearPlace = (at) => store.all('place').filter((p) => p.lat != null && p.lng != null).map((p) => [far(at, p), p]).filter((x) => x[0] < 250).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
-export { elId };

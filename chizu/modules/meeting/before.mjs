@@ -1,12 +1,12 @@
 // 開會前：先想清楚要得到什麼，再排議程。上一次留下來的事會自己出現在這裡。
 import { html, useState } from '../../core/lib.mjs';
-import { Section, Field, Area, Input, Check, Btn, IconBtn, DateField, TimeField, DurationField, EditText, Icon, toast, usePane } from './kit.mjs';
+import { Section, Field, Area, Input, Check, Btn, IconBtn, DateField, TimeField, DurationField, EditText, Icon, toast, usePane, takeOut } from './kit.mjs';
 import { shortId } from '../../core/id.mjs';
 import { dateOf, timeOf, diffMinutes, fmtRelDay } from '../../core/time.mjs';
 import { setTaskDone } from '../../core/agenda.mjs';
 import { AgendaEdit } from './agenda.mjs';
 import { PeopleInput } from './people.mjs';
-import { change, drop, edit, leftFrom, newAgenda, nextSlot, setWhen, span, toCalendar, whenOf } from './data.mjs';
+import { change, edit, leftFrom, newAgenda, nextSlot, setWhen, span, toCalendar, whenOf } from './data.mjs';
 import { agendaOf, peopleOf, prepOf } from './logic.mjs';
 import { personJoined } from './talk.mjs';
 
@@ -30,7 +30,7 @@ function When({ m }) {
 /** 要準備的東西：有人負責就寫在後面 */
 function Prep({ m }) {
   const [t, set] = useState(''), list = prepOf(m), add = () => { const v = t.trim(); set(''); if (v) edit(m.id, (x) => ({ prep: [...prepOf(x), { id: shortId(), text: v, done: false }] }), '加要準備的'); };
-  return html`<${Section} title="要準備的" note=${list.length ? `${list.filter((p) => p.done).length}／${list.length}` : ''}><div class="mt-prep">${list.map((p) => html`<div key=${p.id} class=${p.done ? 'is-done' : ''}><${Check} on=${p.done} label=${p.text} onChange=${(done) => change(m.id, 'prep', p.id, { done }, done ? '準備好了' : '還沒準備好')} /><${EditText} value=${p.text} onSave=${(text) => (text ? change(m.id, 'prep', p.id, { text }, '改要準備的') : drop(m.id, 'prep', p.id))} /><${IconBtn} n="x" size="s" label=${`拿掉「${p.text}」`} onClick=${() => drop(m.id, 'prep', p.id)} /></div>`)}
+  return html`<${Section} title="要準備的" note=${list.length ? `${list.filter((p) => p.done).length}／${list.length}` : ''}><div class="mt-prep">${list.map((p) => html`<div key=${p.id} class=${p.done ? 'is-done' : ''}><${Check} on=${p.done} label=${p.text} onChange=${(done) => change(m.id, 'prep', p.id, { done }, done ? '準備好了' : '還沒準備好')} /><${EditText} value=${p.text} onSave=${(text) => (text ? change(m.id, 'prep', p.id, { text }, '改要準備的') : takeOut(m.id, 'prep', p.id))} /><${IconBtn} n="x" size="s" label=${`拿掉「${p.text}」`} onClick=${() => takeOut(m.id, 'prep', p.id)} /></div>`)}
     <${Input} value=${t} onInput=${set} onEnter=${add} icon="plus" placeholder="報價單、投影機" aria-label="加一樣要準備的" enterkeyhint="done" /></div></${Section}>`;
 }
 /** 上一次說好的：做完打勾；沒回答的問題一按就排進這次的議程 */

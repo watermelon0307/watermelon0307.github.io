@@ -2,9 +2,9 @@
 import { signal, batch, effect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { snapshot } from '../../core/versions.mjs';
-import { Book } from '../../calc/sheet.mjs';
+import { nowISO } from '../../core/time.mjs';
 import { History } from './history.mjs';
-import { bookData, pack, Packer, cellCount, mergeBooks, BIG } from './model.mjs';
+import { bookData, newBook, pack, Packer, cellCount, mergeBooks, BIG } from './model.mjs';
 import { fitRow } from './text.mjs';
 
 const WAIT = 500, LONGEST = 3000, SNAP_EVERY = 10 * 60000, live = new Map();
@@ -20,12 +20,14 @@ class Doc {
     this.rev = signal(0); this.geo = signal(0); this.steps = signal([false, false]); this.turn = signal(0); this.trouble = signal(false); this.saving = signal(false);
     const o = store.peek(id); this.stored = keyOf(o); this.load(bookData(o));
     this.stop = effect(() => { const o = store.get(id); if (o && !o.deletedAt) this.outside(o); });
-    this.hide = () => { if (document.visibilityState === 'hidden') this.flush(); else if (this.book.graph.volatile.size) { this.book.setNow(null); this.rev.value++; } }; this.bye = () => this.flush();
+    this.hide = () => { if (document.visibilityState === 'hidden') this.flush(); else this.tick(); }; this.clock = setInterval(() => this.tick(), 60000); this.bye = () => this.flush();
     document.addEventListener('visibilitychange', this.hide); addEventListener('pagehide', this.bye);
   }
-  load(json) { this.base = json; this.book = new Book(json); this.packer = new Packer(this.book); this.hist = new History(this.book, { onTouch: (s, r) => this.packer.touch(s, r) }); this.big = cellCount(this.book) > BIG * 0.8; }
+  load(json) { this.base = json; this.book = newBook(json); this.packer = new Packer(this.book); this.hist = new History(this.book, { onTouch: (s, r) => this.packer.touch(s, r) }); this.big = cellCount(this.book) > BIG * 0.8; }
+  // 放著過夜，TODAY() 要變成新的一天；只有用到 NOW() 才每分鐘算，不然 RAND() 會一直自己跳
+  tick() { const b = this.book, now = nowISO(), cells = b.graph.volatile; if (!cells.size || document.visibilityState === 'hidden') return; if (now.slice(0, 10) === b.now?.slice(0, 10) && ![...cells].some((c) => /\bNOW\s*\(/i.test(c.raw))) return; b.setNow(now); this.rev.value++; }
   get obj() { return store.peek(this.id); }
-  destroy() { this.flush(); this.stop(); document.removeEventListener('visibilitychange', this.hide); removeEventListener('pagehide', this.bye); }
+  destroy() { this.flush(); this.stop(); clearInterval(this.clock); document.removeEventListener('visibilitychange', this.hide); removeEventListener('pagehide', this.bye); }
 
   // ── 修改 ──
   /** 一步可以復原的修改。引擎丟的錯直接往外丟，那一步會自動退回去。 */
@@ -46,7 +48,7 @@ class Doc {
     this.since = 0; this.dirty = false;
     try { if (Date.now() - this.snapAt > SNAP_EVERY) { this.snapAt = Date.now(); snapshot(this.id, '編輯試算表'); } } catch { /* 沒有時光機也要能存 */ }
     this.putting = true; try { store.update(this.id, patch, { undo: false, label: '編輯試算表' }); } finally { this.putting = false; }       // 存檔會馬上通知所有在看這個物件的人，包括自己；自己存的不要再讀回來
-    this.stored = keyOf(this.obj); this.base = null; this.trouble.value = false; this.saving.value = false;
+    this.stored = keyOf(this.obj); this.base = this.obj?.bookText ? null : this.obj?.book || null; this.trouble.value = false; this.saving.value = false;
   }
   // 大表一次寫一段，中間讓畫面動；寫到一半又改了，只要重寫改到的那段
   async save() {

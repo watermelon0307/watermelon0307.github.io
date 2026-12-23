@@ -1,6 +1,6 @@
 // 資料實驗室的大腦：讀檔、照步驟算、看懂每一欄、回答問題。平常在 Worker 裡跑，不會卡住畫面。
 import { parseDelimited } from '../../../calc/csv.mjs';
-import { fromRows, toRows, colOf, show } from './frame.mjs';
+import { fromRows, toRows, colOf, show, mainBlock } from './frame.mjs';
 import { runSteps, checkSteps } from './steps.mjs';
 import { profile, columnFacts, tidy } from './profile.mjs';
 import { readAsk, ideas } from './ask.mjs';
@@ -10,8 +10,8 @@ const MAX = 500000;
 /** 檔案 → { sheets:[{ name, rows }] }。Excel 的日期換成日期字，算式用算好的值 */
 async function readBytes(name, bytes) {
   if (/\.xlsx$/i.test(name) || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
-    const { fromXLSX, Book } = await import('../../../calc/sheet.mjs'), book = new Book(fromXLSX(bytes)); book.recalc();
-    const plain = (v) => (v === null || v === undefined || v === '' ? null : typeof v === 'object' ? (v.toISO ? v.toISO().slice(0, 16) : null) : v), sheets = book.sheets.map((s) => { const rows = []; s.eachCell((c) => { const v = plain(c.value); if (v !== null) (rows[c.row] ||= [])[c.col] = v; }); return { name: s.name, rows: Array.from(rows, (r) => Array.from(r || [], (x) => x ?? null)) }; }).filter((s) => s.rows.length); if (!sheets.length) throw new Error('這個檔案裡沒有資料。'); return sheets;
+    const { fromXLSX, Book } = await import('../../../calc/sheet.mjs'), book = new Book(fromXLSX(bytes), { now: new Date() }); book.recalc();
+    const plain = (v) => (v === null || v === undefined || v === '' ? null : typeof v === 'object' ? (v.toISO ? v.toISO().slice(0, 16) : null) : v), sheets = book.sheets.map((s) => { const rows = []; s.eachCell((c) => { const v = plain(c.value); if (v !== null) (rows[c.row] ||= [])[c.col] = v; }); const main = mainBlock(Array.from(rows, (r) => r || [])); return { name: s.name, rows: main.rows, more: main.more }; }).filter((s) => s.rows.length); if (!sheets.length) throw new Error('這個檔案裡沒有資料。'); return sheets;
   }
   if (/\.json$/i.test(name)) { const { readJson, jsonToRows } = await import('../../../calc/data.mjs'), r = readJson(new TextDecoder().decode(bytes)); if (!r.ok) throw new Error(`這個 JSON 讀不懂：${r.error}`); const list = Array.isArray(r.value) ? r.value : Object.values(r.value || {}).find((x) => Array.isArray(x)) || r.value, t = jsonToRows(list); return [{ name: '資料', rows: [...(t.columns ? [t.columns.map((c) => c.title || c.key || c)] : []), ...t.rows], header: true }]; }
   const t = parseDelimited(bytes, /\.tsv$/i.test(name) ? { delimiter: '\t' } : {}); return [{ name: '資料', rows: t.rows }];
@@ -22,7 +22,7 @@ export class Engine {
   /** 讀進一份（id 是 'main' 或第二份的編號）。sheet 選哪一張工作表；header 強制第一列是不是欄名 */
   async load({ id = 'main', name = '', bytes, sheet = '', header }) {
     const sheets = await readBytes(name, bytes), s = sheets.find((x) => x.name === sheet) || sheets.reduce((a, b) => (b.rows.length > a.rows.length ? b : a)), cut = s.rows.length > MAX, got = fromRows(cut ? s.rows.slice(0, MAX) : s.rows, { header: header ?? s.header }); if (!got.frame.cols.length || !got.frame.n) throw new Error('這個檔案裡沒有看得懂的表格。第一列放欄名，下面一列一筆。');
-    this.parts.set(id, got.frame); this.cache.clear(); return { n: got.frame.n, cols: got.frame.cols.map((c) => ({ name: c.name, type: c.type })), header: got.header, sheet: s.name, sheets: sheets.map((x) => x.name), warn: cut ? `只讀前 ${MAX.toLocaleString()} 列，後面的沒有讀進來` : '' };
+    this.parts.set(id, got.frame); this.cache.clear(); return { n: got.frame.n, cols: got.frame.cols.map((c) => ({ name: c.name, type: c.type })), header: got.header, sheet: s.name, sheets: sheets.map((x) => x.name), warn: cut ? `只讀前 ${MAX.toLocaleString()} 列，後面的沒有讀進來` : s.more ? '這張工作表有好幾塊表格，讀的是最大的那一塊' : '' };
   }
   drop({ id }) { this.parts.delete(id); this.cache.clear(); }
   get ctx() { return { parts: this.parts, now: new Date().toISOString() }; }
@@ -35,7 +35,8 @@ export class Engine {
   peek({ steps = [], draft }) {
     const a = this.#run(steps).f, r = runSteps(a, [{ ...draft, id: 'draft' }], this.ctx), b = r.f, rep = r.report[0], names = new Set(a.cols.map((c) => c.name)), changed = b.cols.filter((c) => !names.has(c.name) || colOf(a, c.name).v !== c.v), rows = [];
     if (b.n === a.n) for (let i = 0; i < b.n && rows.length < 4; i++) { const c = changed.find((x) => (colOf(a, x.name)?.v[i] ?? null) !== x.v[i]); if (c) rows.push({ row: i + 1, col: c.name, from: show(colOf(a, c.name)?.v[i] ?? null, colOf(a, c.name)), to: show(c.v[i], c), fresh: !names.has(c.name) }); }
-    return { ...rep, before: a.n, rows, table: ['group'].includes(draft.op) || (draft.op === 'join' && !rep.bad) ? this.#small(b, 5) : null };
+    const first = draft.op === 'sort' && [...new Set([...(draft.by || []).map((x) => x.col), ...names])].slice(0, 3).map((x) => colOf(b, x)).filter(Boolean);   // 排序要先看到照著排的那一欄
+    return { ...rep, before: a.n, rows, table: first ? this.#small({ n: b.n, cols: first }, 4) : draft.op === 'group' || (draft.op === 'join' && !rep.bad) ? this.#small(b, 5) : null };
   }
   /** 某一欄所有不同的值，給統一寫法和篩選用 */
   values({ steps = [], col, limit = 400 }) { const c = colOf(this.#run(steps).f, col), m = new Map(); for (const x of c?.v || []) if (x !== null) m.set(x, (m.get(x) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([v, n]) => ({ v, n, text: show(v, c) })); }

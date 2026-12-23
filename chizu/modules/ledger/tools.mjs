@@ -7,6 +7,7 @@ import {
   accountOf,
   accounts,
   base,
+  bills,
   budgetOf,
   change,
   ensureAccount,
@@ -267,18 +268,24 @@ export function deleteExpense(a) {
   return { message: `刪掉了：${line(e)}`, open: '#/ledger/month/' + monthKey(e.date) };
 }
 export function addBill(a) {
-  const b = saveBill({
-    title: a.title,
-    type: a.type || 'out',
-    amount: a.amount ?? null,
-    category: a.category || say(`${a.title} 100`).items[0]?.category || null,
-    cycle: a.cycle || 'month',
-    next: day(a.next) || today(),
-    account: a.account || null,
-    remind: a.remind_days ?? 1
-  });
+  // 同一個名稱已經有了就是改那一筆，不然房租漲一次就多一筆
+  const old = bills().find((b) => b.title === a.title?.trim() && (b.type || 'out') === (a.type || b.type || 'out')),
+    b = saveBill(
+      {
+        title: a.title,
+        type: a.type || old?.type || 'out',
+        amount: a.amount ?? old?.amount ?? null,
+        category: a.category || old?.category || say(`${a.title} 100`).items[0]?.category || null,
+        cycle: a.cycle || old?.cycle || 'month',
+        next: day(a.next) || old?.next || today(),
+        account: a.account || old?.account || null,
+        toAccount: old?.toAccount || null,
+        remind: a.remind_days ?? old?.remind ?? 1
+      },
+      old?.id
+    );
   return {
-    message: `「${b.title}」${cycleOf(b.cycle).label}${b.amount ? ` ${money(b.amount, b.currency)}` : ''}，下一次 ${fmtRelDay(b.next)}。到了會問你，不會自己記`,
+    message: `${old ? '改好了：' : ''}「${b.title}」${cycleOf(b.cycle).label}${b.amount ? ` ${money(b.amount, b.currency)}` : ''}，下一次 ${fmtRelDay(b.next)}。到了會問你，不會自己記`,
     ids: [b.id],
     open: '#/ledger/bills'
   };

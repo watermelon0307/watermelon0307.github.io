@@ -80,6 +80,12 @@ export const shuffled = (asks) => [...asks].sort((a, b) => !!a.done - !!b.done |
 // ---------- 寫成一篇字 ----------
 export const sayWhen = ({ startAt, endAt }) => (startAt ? `${fmtRelDay(startAt)}${timeOf(startAt) ? ` ${timeOf(startAt)}${endAt && timeOf(endAt) ? `–${timeOf(endAt)}` : ''}` : ''}` : '');
 const fullWhen = ({ startAt, endAt }) => (startAt ? `${fmtDate(startAt)}${timeOf(startAt) ? ` ${timeOf(startAt)}${endAt && timeOf(endAt) ? `–${timeOf(endAt)}` : ''}` : ''}` : '');
+const line = (l, end = '。') => (l.length ? l.map((t) => str(t).trim().replace(/[。；;，,.]+$/, '')).filter(Boolean).join('；') + end : '');
+/** 沒有模型時的草稿：把記下的決定、分工、還沒答案的問題排成幾句話 */
+export function plainRecap(m, actions = ofType(m, 'action')) {
+  const decided = ofType(m, 'decision').map((e) => e.text).filter(Boolean), todo = actions.filter((a) => a.text && !a.done), open = asksOf(m).filter((a) => !a.done && a.text).map((a) => a.text), voted = pollsOf(m).filter((p) => !p.open && tally(p).total && !decided.some((d) => same(d, p.q) || tally(p).win.some((w) => str(d).includes(w.text)))).map(pollLine);
+  return [decided.length && `決定：${line(decided)}`, voted.length && `投票：${line(voted)}`, todo.length && `接下來：${line(todo.map((a) => sayAction({ ...a, who: '', text: (a.who || '') + a.text })))}`, open.length && `還沒有答案：${line(open, '')}`].filter(Boolean).join('\n');
+}
 export const sayAction = (a) => `${a.who ? `${a.who}：` : ''}${a.text}${a.due ? `（${fmtShort(a.due)} 前）` : ''}`;
 /** 會議紀錄。actions 給的是合併過待辦的清單；md：要不要用 Markdown 的標題 */
 export function recap(m, { when = m, actions = ofType(m, 'action'), md = false, notes = false } = {}) {
@@ -96,7 +102,7 @@ export function recap(m, { when = m, actions = ofType(m, 'action'), md = false, 
 /** 給搜尋用的全部文字 */
 export const wordsOf = (m) => [m.title, m.goal, m.place, ...peopleOf(m).map((p) => p.name), ...agendaOf(m).map((a) => a.title), ...entriesOf(m).flatMap((e) => [e.text, e.why, e.who]), ...pollsOf(m).map((p) => p.q), ...asksOf(m).map((a) => a.text), m.minutes?.text].map(str).filter(Boolean).join('\n');
 /** 拿去整理重點的原文：打字記的，加上錄音的逐字稿 */
-export const sourceText = (m, heard = []) => [...entriesOf(m).filter((e) => e.text).map((e) => ({ note: '', decision: '決定', action: '要做的事：' }[e.type] ?? '') + (e.type === 'action' ? sayAction(e) : e.text)), ...heard.map((x) => x.text)].map((t) => str(t).replace(/[。.]?$/, '。')).join('\n');
+export const sourceText = (m, heard = [], all = true) => [...entriesOf(m).filter((e) => e.text && (all || e.type === 'note')).map((e) => ({ note: '', decision: '決定', action: '要做的事：' }[e.type] ?? '') + (e.type === 'action' ? sayAction(e) : e.text)), ...heard.map((x) => x.text)].map((t) => str(t).replace(/[。.]?$/, '。')).join('\n');
 const flat = (t) => str(t).replace(/[\s，。、；：:,.!?！？「」『』（）()]/g, '');
 /** 整理出來的跟已經記下的是不是同一件 */
 export const same = (a, b) => { const x = flat(a), y = flat(b); return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)))); };

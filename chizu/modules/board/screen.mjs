@@ -15,6 +15,7 @@ import { Panel } from './panels.mjs';
 import { Loupe } from './loupe.mjs';
 import { Measure } from './measure.mjs';
 import { boardMenu, pictureMenu, blankMenu } from './menus.mjs';
+import { tuneMark } from './marking.mjs';
 
 const REST = 2600, EDGE = { top: 60, bottom: 84, left: 12, right: 12 };
 
@@ -47,12 +48,13 @@ function useQuiet(s, wrap) {
     const el = wrap.current;
     let timer = 0, press = null;
     const chosen = () => s.sel.peek().ids.length + s.sel.peek().edges.length > 0;
-    const working = () => !s.count.peek() || chosen() || s.panel.peek() || s.mode.peek() || s.trial.peek() || s.tool.peek().name !== 'select' || hasLayer() || el.querySelector('.rb-ui:focus-within :focus-visible') || (!isTouch.peek() && el.querySelector('.rb-ui:hover'));
+    const working = () => !s.count.peek() || chosen() || s.panel.peek() || s.mode.peek() || s.trial.peek() || s.tool.peek().name !== 'select' || hasLayer() || (!('calm' in el.dataset) && el.querySelector('.rb-ui:focus-within')) || (!isTouch.peek() && el.querySelector('.rb-ui:hover'));
     const hide = () => { clearTimeout(timer); s.quiet.value = true; };
     const rest = () => { clearTimeout(timer); timer = setTimeout(() => (working() ? rest() : hide()), REST); };
     const show = () => { s.quiet.value = false; rest(); };
     const down = (e) => {
-      press = null;
+      press = null; el.dataset.calm = '';
+      if (!e.target.closest('.rb-ui')) tuneMark(s);
       if (e.pointerType === 'touch' && !e.target.closest('.rb-ui') && !working()) press = { x: e.clientX, y: e.clientY, at: performance.now() };
     };
     const move = (e) => {
@@ -63,7 +65,12 @@ function useQuiet(s, wrap) {
       const quick = press && performance.now() - press.at < 350; press = null;
       if (quick && !s.pictureAt(s.surface.clientToWorld(e.clientX, e.clientY))) (s.quiet.peek() ? show : hide)();
     };
-    const all = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['focusin', show]];
+    // 不是用鍵盤走過來的焦點就還給板子：快捷鍵才接得上，工具也才退得開（按完按鈕、關掉選單之後都會走到這裡）
+    const back = () => setTimeout(() => {
+      const now = document.activeElement;
+      if (s.surface && 'calm' in el.dataset && !hasLayer() && (now === document.body || (now.matches('button') && now.closest('.rb-ui') && el.contains(now)))) s.surface.el.focus({ preventScroll: true });
+    });
+    const all = [['click', back], ['focusin', back], ['pointerdown', down], ['pointermove', move], ['pointerup', up], ['focusin', show]];
     all.forEach(([k, f]) => el.addEventListener(k, f, true));
     const stop = effect(() => { if (s.sel.value.ids.length || s.panel.value || !s.count.value) show(); });
     show();

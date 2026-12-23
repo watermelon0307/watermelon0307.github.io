@@ -24,7 +24,10 @@ async function pdfText(bytes, max = 40) {
   try { task = lib.getDocument({ data: bytes, cMapUrl: LIB + 'cmaps/', cMapPacked: true, isEvalSupported: false }); doc = await task.promise; } catch (e) { throw oops(e?.name === 'PasswordException' ? '這份 PDF 有密碼。先另存一份沒有密碼的，再加進來。' : '這份 PDF 打不開，檔案可能壞了。', { paste: true }); }
   try {
     const out = []; for (let i = 1; i <= Math.min(doc.numPages, max); i++) { const p = await doc.getPage(i); out.push(linesOf((await p.getTextContent()).items)); p.cleanup(); }
-    const text = out.join('\n').trim(); if (!text) throw oops('這份 PDF 是掃描的圖片，裡面沒有文字可以讀。可以把那一頁截圖，用「圖片」加進來。', { paste: true }); return text;
+    const text = out.join('\n').trim(); if (text) return { text };
+    // 整份都是掃描的圖：前幾頁畫出來，照圖片的方式讀
+    const scans = []; for (let i = 1; i <= Math.min(doc.numPages, 4); i++) { const p = await doc.getPage(i), view = p.getViewport({ scale: 2 }), canvas = document.createElement('canvas'); canvas.width = view.width; canvas.height = view.height; await p.render({ canvasContext: canvas.getContext('2d'), viewport: view, canvas }).promise; scans.push(canvas); p.cleanup(); }
+    return { scans };
   } finally { task.destroy(); }
 }
 
@@ -35,8 +38,13 @@ export function fromGrid(rows, base = {}) {
   const top = rows.findIndex((r) => r.filter((c) => DAY_OF(c)).length >= 3); if (top < 0) return []; const cols = rows[top].map(DAY_OF), got = [];
   for (const r of rows.slice(top + 1)) { const t = SPAN.exec(r.slice(0, 3).join(' ')); if (!t) continue; const start = hhmm(t[1], t[2]), end = hhmm(t[3], t[4]);
     cols.forEach((day, i) => { const cell = String(r[i] || '').trim(); if (!day || !cell || /^[-—無空x]$/.test(cell)) return; const [title, ...more] = cell.split(/\n|\s{2,}|[／/]/).map((x) => x.trim()).filter(Boolean), last = got.find((g) => g.day === day && g.title === title && mins(start) - mins(g.end) >= 0 && mins(start) - mins(g.end) <= 20); if (last) last.end = end; else got.push({ day, title, more, start, end }); }); }
+  return lessons(got.map((g) => { const room = g.more.find((x) => /[A-Za-z]?\d{2,}|教室|樓|館/.test(x)) || ''; return { ...g, room, teacher: g.more.find((x) => x !== room) || '' }; }), base);
+}
+// 每週一堂的課 → 每週重複的日程，從最近的那一天開始
+function lessons(list, base) {
   const from = base.date || today();
-  return got.map((g) => { let date = addDays(startOfWeek(from), g.day - 1); if (date < from) date = addDays(date, 7); const room = g.more.find((x) => /[A-Za-z]?\d{2,}|教室|樓|館/.test(x)) || '', who = g.more.find((x) => x !== room) || ''; return blankForm({ ...keep(base), title: g.title, date, start: g.start, end: g.end, category: 'study', recurrence: { freq: 'weekly', interval: 1, byWeekday: [g.day] }, location: room, template: 'lesson', props: { ...(room && { room }), ...(who && { teacher: who }) } }); });
+  return list.map((g) => { let date = addDays(startOfWeek(from), g.day - 1); if (date < from) date = addDays(date, 7); const { room = '', teacher = '', parity } = g, half = parity && parity !== 'every';
+    return blankForm({ ...keep(base), title: g.title, date, start: g.start, end: g.end, category: 'study', recurrence: { freq: 'weekly', interval: half ? 2 : 1, byWeekday: [g.day] }, location: room, template: 'lesson', ...(half && { description: `${parity === 'odd' ? '單' : '雙'}週的課，確認一下是從哪一週開始` }), props: { ...(room && { room }), ...(teacher && { teacher }) } }); });
 }
 const keep = (b) => ({ calendarId: b.calendarId, links: b.links });
 const cells = (text) => { const l = text.split(/\r?\n/).filter((x) => x.trim()), sep = l.some((x) => x.includes('\t')) ? '\t' : ','; return l.map((x) => x.split(sep).map((c) => c.replace(/^"|"$/g, '').trim())); };
@@ -54,11 +62,27 @@ const utf = (bytes) => { const t = new TextDecoder('utf-8').decode(bytes); if (!
 export function plainHTML(s) { const d = new DOMParser().parseFromString(String(s).replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, '\n$&').replace(/<\/t[dh]>/gi, '\t$&'), 'text/html'); d.querySelectorAll('style,script,head').forEach((e) => e.remove()); return d.body.textContent.replace(/[ \u00a0]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim(); }
 export async function icsForms(text, base = {}) { const { parseICS } = await import('../../../cal/ics.mjs'), r = parseICS(text, { tz: calTz() }); return r.events.map((e) => ({ ...fromEvent(e), ...(base.calendarId ? { calendarId: base.calendarId } : null), uid: e.uid, overrides: e.overrides })); }
 
+// 圖片先在這台裝置上讀，圖不會離開裝置；讀不到日期時才問要不要給模型看（e.ask）
+async function readPhoto(image, base, name) {
+  const [{ readText, canRead, canAsk }, { boxesOf }] = await Promise.all([import('../../../ocr/index.mjs'), import('../../../ocr/boxes.mjs')]); let r = null, why = '';
+  if (canRead()) try { r = await readText(image); } catch (e) { why = e.message; } else why = '這個瀏覽器不能在裝置上讀圖。';
+  if (r?.text) {
+    const { readBoxes } = await import('../../academy/timetable-read.mjs'), week = readBoxes(boxesOf(r.lines)); if (week.by === 'photo' && week.slots.length > 1) return { name, file: image, text: r.text, forms: lessons(week.slots.map((s) => ({ ...s, start: s.from, end: s.to })), base) };
+    const { unwrap } = await import('../../capture/unwrap.mjs'), got = await readPassage(unwrap(r.text, r.lines), base, { name }); if (got.forms.length) return { ...got, file: image, text: r.text };
+  }
+  throw oops(r?.text ? `「${name}」裡沒有找到日期。` : why || `「${name}」裡沒有讀到字。拍清楚一點，或把文字貼過來。`, { paste: true, text: r?.text || '', ask: (await canAsk()) && image, name });
+}
+async function readScans(list, base, name) {
+  const got = []; let bad = null; for (const c of list) try { got.push(await readPhoto(c, base, name)); } catch (e) { bad ||= e; }
+  if (!got.length) throw bad; return { name, text: got.map((g) => g.text).join('\n\n'), forms: got.flatMap((g) => g.forms) };
+}
+
 export async function readFile(file, base = {}) {
   const name = file.name || '貼上的圖片', ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] || '').toLowerCase(), type = file.type || ''; if (file.size > 40e6) throw oops('這個檔案太大了（超過 40 MB）。先截下有日期的那幾頁再加進來。', { paste: true });
-  if (type.startsWith('image/')) return askAI({ name, file }, base); const bytes = new Uint8Array(await file.arrayBuffer());
+  if (type.startsWith('image/')) return readPhoto(file, base, name);
+  const bytes = new Uint8Array(await file.arrayBuffer());
   if (ext === 'ics' || type === 'text/calendar') { const forms = await icsForms(utf(bytes), base); return { name, forms, text: '' }; }
-  if (ext === 'eml' || type === 'message/rfc822') return readMail(bytes, base, name); if (ext === 'pdf' || type === 'application/pdf') return readPassage(await pdfText(bytes), base, { name });
+  if (ext === 'eml' || type === 'message/rfc822') return readMail(bytes, base, name); if (ext === 'pdf' || type === 'application/pdf') { const p = await pdfText(bytes); return p.scans ? readScans(p.scans, base, name) : readPassage(p.text, base, { name }); }
   if (ext === 'docx') { const [{ docxToBlocks }, { blocksToText }] = await Promise.all([import('../../../fmt/docx.mjs'), import('../../../fmt/blocks.mjs')]), blocks = (await docxToBlocks(bytes)).blocks || []; for (const b of blocks) if (b.type === 'table') { const g = fromGrid((b.rows || []).map((r) => (r.cells || r).map((c) => (typeof c === 'string' ? c : c?.text || blocksToText(c?.blocks || [])))), base); if (g.length) return { name, forms: g, text: blocksToText(blocks) }; } return readPassage(blocksToText(blocks), base, { name }); }
   if (/^html?$/.test(ext) || type === 'text/html') return readPassage(plainHTML(utf(bytes)), base, { name }); if (/^(txt|md|csv|tsv|log|json)$/.test(ext) || type.startsWith('text/')) return readPassage(utf(bytes), base, { name });
   throw oops('這種檔案還讀不了。可以另存成 PDF、Word（.docx）或純文字，或直接把文字貼過來。', { paste: true });

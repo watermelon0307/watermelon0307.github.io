@@ -299,6 +299,7 @@ export function remoteDeck(made) {
 
 // ---------- 聲音：離開頁面也繼續播 ----------
 export const nowId = signal(null);
+nowId.subscribe((id) => id && dispatchEvent(new Event('chizu-media'))); // 底下的小播放器這時候才需要載入
 let shared = null;
 export function voice() {
   if (!shared) {
@@ -320,7 +321,6 @@ export async function openVoice(o, src, { fresh = false } = {}) {
   d.loop.value = null;
   d.bad.value = '';
   nowId.value = o.id;
-  dispatchEvent(new Event('chizu-media')); // 底下的小播放器這時候才需要載入
   d.el.src = src;
   const from = fresh || seen(o) >= 1 ? 0 : o.position || 0;
   d.t.value = from;

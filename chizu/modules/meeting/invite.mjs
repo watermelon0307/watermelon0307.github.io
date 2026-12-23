@@ -5,6 +5,8 @@ import { hostPeer } from '../../sync/peer.mjs';
 import { room, seat } from './link.mjs';
 import { Code, Scan } from './scan.mjs';
 
+/** 給手機掃的是一個網址：手機內建的相機就能掃，掃了直接打開加入的畫面。連線資料放在 # 後面，不會送到網站 */
+export const joinLink = (code) => `${new URL('../../', import.meta.url).href}#/meeting/join?c=${code}`;
 export const invite = (id) => sheet(({ close }) => html`<${Invite} id=${id} close=${close} />`, { title: '讓手機加入', size: 's' });
 function Invite({ id, close }) {
   const [step, set] = useState('wait'), [bad, setBad] = useState(null), pc = useRef(null), used = useRef(false), on = useRef(true), n = room.value.id === id ? room.value.list.length : 0;
@@ -14,7 +16,7 @@ function Invite({ id, close }) {
   const wait = (t) => html`<div class="mt-wait"><${Spinner} /><p>${t}</p></div>`;
   return html`<div class="cz-form mt-invite">${n > 0 && html`<p class="mt-by">${n} 支手機連著。這一頁要開著，關掉就斷線。</p>`}${{
     wait: () => wait('準備中'), link: () => wait('連線中，兩台都不要關'), back: () => html`<${Scan} onGot=${answer} />`,
-    show: () => html`<p><b>1　手機掃這個</b>手機打開芝芝的「會議」，按右上角的更多，選「用這台加入別人的會議」。</p><${Code} code=${pc.current.code} label="給手機掃的 QR" /><p><b>2　再掃手機上出現的</b></p><${Btn} kind="primary" size="l" block icon="qr-code" onClick=${() => set('back')}>掃手機</${Btn}><p class="mt-fine">要在同一個 Wi‑Fi，一次接一支。內容直接傳，不經過伺服器。</p>`,
+    show: () => html`<p><b>1　用手機的相機掃這個</b></p><${Code} code=${joinLink(pc.current.code)} label="給手機掃的 QR" /><p><b>2　再掃手機上出現的</b></p><${Btn} kind="primary" size="l" block icon="qr-code" onClick=${() => set('back')}>掃手機</${Btn}><p class="mt-fine">要在同一個 Wi‑Fi，一次接一支。內容直接傳，不經過伺服器。</p>`,
     bad: () => html`<${Note} tone="bad"><b>${bad?.message || '沒有連上'}</b>${(bad?.steps || []).map((t) => html`<br />${t}`)}</${Note}><${Btn} block onClick=${open}>再試一次</${Btn}><${Btn} kind="plain" block onClick=${() => close()}>不用手機，看同一個螢幕</${Btn}>`
   }[step]()}</div>`;
 }

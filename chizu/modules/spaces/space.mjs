@@ -8,7 +8,7 @@ import { tabs, activeTab, split, go, openSplit, closeSplit, HOME } from '../../c
 import { nowISO } from '../../core/time.mjs';
 import { SPACES, USUAL } from './presets.mjs';
 import { under, putUnder } from './context.mjs';
-import { isShut, shut, belongs } from './guard.mjs';
+import { isShut, shut, belongs, within, HOLDERS } from './guard.mjs';
 
 const LOOKS = Object.keys(LOOK), PLAIN = { nav: ['nav.pins', 'nav.bar'], today: ['today.layout', 'today.auto'] };
 export const nowId = () => settings.get('space', null);
@@ -29,8 +29,16 @@ export const setSpace = (id, patch, label = '改空間', opts) => { ensure(id); 
 export function newSpace({ title, icon = 'door-open', color = '#FFD66B', keep = true }) { return store.create('space', { title: title.trim(), icon, color, home: {}, keys: {}, lock: false, saved: keep ? snapshot() : null, order: Date.now() }, { label: `新增空間「${title.trim()}」` }); }
 /** 刪掉空間：裡面的東西都留著，只是不再分到這裡 */
 export async function dropSpace(id) { if (settings.peek('space') === id) await switchTo(null, { say: false }); return store.tx('刪除空間', () => { store.everything().filter((o) => o.spaceId === id).forEach((o) => store.update(o.id, { spaceId: null }, { keepTime: true })); store.remove(id); }); }
-export const things = (s, max = 40) => { const mine = belongs(s); return store.everything().filter((o) => !['session', 'space', 'calendar', 'chat'].includes(o.kind) && mine(o)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, max); };
-export const bring = (ids, spaceId) => store.tx('放進空間', () => [].concat(ids).forEach((id) => store.update(id, { spaceId }, { keepTime: true })));
+/** 這個空間裡最外層的東西。裝在別的東西裡面的（專案裡的待辦、牌組裡的卡）不另外列 */
+export const things = (s) => {
+  const mine = belongs(s), { folderId, projectId } = s.home || {}, boxed = (o) => HOLDERS.some((k) => o[k] && o[k] !== folderId && o[k] !== projectId && mine(store.peek(o[k])));
+  return store.everything().filter((o) => !['session', 'space', 'calendar', 'chat'].includes(o.kind) && mine(o) && !boxed(o)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+};
+/** 放進或拿出空間。裡面標著同一個空間的跟著走，不然專案拿出來了、待辦還鎖著 */
+export const bring = (ids, spaceId) => store.tx('放進空間', () => [].concat(ids).forEach((id) => {
+  const from = store.peek(id)?.spaceId || null, along = from ? store.everything().filter((o) => o.id !== id && o.spaceId === from && within(o, (x) => x.id === id)) : [];
+  for (const x of [id, ...along.map((o) => o.id)]) store.update(x, { spaceId }, { keepTime: true });
+}));
 
 // ---------- 現在的樣子 ----------
 let place = HOME;                                                                   // 走到「空間」這一頁之前在哪裡；存樣子時記的是那裡，不是這一頁

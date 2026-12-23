@@ -1,6 +1,7 @@
 // 一步做出來的東西要怎麼說：一句話的摘要，和展開後看得懂的內容。執行面板、診斷、快捷面板共用。
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
+import { previewWords } from '../../core/preview.mjs';
 import { Icon, Md, ObjRow, Clamp, Btn, copyText, toast } from '../../core/ui.mjs';
 import { nodeType, portsOf } from '../../flow/index.mjs';
 
@@ -20,7 +21,7 @@ const firstLine = (t) => clip(bare(t).split('\n').find((l) => l.trim()) || '');
 /** 一句話：這一步得到什麼。結果是數字或有沒有的，步驟自己寫的說明比較看得懂 */
 export function resultLine(node, s) {
   const out = s?.output; if (!out || typeof out !== 'object') return '';
-  if (out.$draft) return clip(bare(typeof out.preview === 'string' ? out.preview : '會在正式執行時才做'));
+  if (out.$draft) return clip(bare(previewWords(out.preview) || '會在正式執行時才做'));
   const ports = portsOf(node); if (ports.length > 1 && s.port && s.port !== 'out') return `走「${ports.find((p) => p.id === s.port)?.label || s.port}」這條`;
   const def = outputsOf(node), main = def[0], v = main && out[main.id];
   if (Array.isArray(v)) { const n = total(v, out); return n ? clip(`${n} 個：${real(v).slice(0, 4).map(titleIn).filter(Boolean).join('、')}`) : '沒有符合的'; }
@@ -62,7 +63,7 @@ function Value({ v, name, all }) {
 /** 這一步的結果：有名稱的輸出依序列出；同一件事只說一次（有排好的文字就不再列清單） */
 export function Output({ node, s }) {
   const out = s?.output, [raw, setRaw] = useState(false); if (!out || typeof out !== 'object') return null;
-  if (out.$draft) return html`<div class="fs-draft"><${Icon} n="eye" /><${Md} text=${typeof out.preview === 'string' ? out.preview : out.preview ? JSON.stringify(out.preview, null, 2) : '正式執行時才會做這一步。'} /></div>`;
+  if (out.$draft) return html`<div class="fs-draft"><${Icon} n="eye" /><${Md} text=${previewWords(out.preview) || '正式執行時才會做這一步。'} /></div>`;
   const def = outputsOf(node), named = def.filter((o) => out[o.id] !== undefined && out[o.id] !== null && out[o.id] !== ''), shown = named.filter((o) => !(o.id === 'count' && named.some((x) => Array.isArray(out[x.id]))) && !(/Id$/.test(o.id) && named.some((x) => out[x.id]?.id === out[o.id])));
   const hasText = shown.some((o) => o.id === 'text'), picks = hasText ? shown.filter((o) => !Array.isArray(out[o.id]) || real(out[o.id]).some((x) => x?.id && store.peek(x.id))) : shown, rows = picks.length ? picks.map((o) => [o.name, out[o.id]]) : Object.entries(out);
   return html`<div class="fs-out">${rows.map(([name, v]) => html`<div key=${name}>${rows.length > 1 && html`<h4>${name}</h4>`}<${Value} v=${v} name=${name} all=${Array.isArray(v) ? total(v, out) : undefined} /></div>`)}

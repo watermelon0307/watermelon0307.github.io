@@ -198,7 +198,7 @@ export function ImportPage() {
     [warm, setWarm] = useState(null),
     [busy, setBusy] = useState('');
   const pick = async () => {
-    const [f] = await pickFiles({ accept: '.csv,.txt,.tsv,.xlsx,text/csv' });
+    const [f] = await pickFiles({ accept: '.csv,.txt,.tsv,.xlsx,.xls,text/csv' });
     if (!f) return;
     setBusy('file');
     try {

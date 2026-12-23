@@ -41,6 +41,8 @@ export function linkInfo(href, text = '') {
   if (real.protocol === 'http:') warns.push('沒有加密，不要在上面輸入密碼');
   return { url: u.href, real: real.href, host: real.hostname, path: real.pathname + real.search, warns };
 }
+/** 信裡「寫的是一個網址、按下去是另一個」的連結 → 真正會去的網域 */
+export function liars(html) { const out = new Set(); eachTag(parseHtml(String(html || '')), (t) => { if (t.tag !== 'a' || !isWeb(t.attrs.href)) return; const x = linkInfo(t.attrs.href, textIn(t)); if (x.warns.some((w) => w.startsWith('上面寫的是'))) out.add(x.host); }); return [...out]; }
 // 名字寫著銀行，地址卻是別的網域
 const BRANDS = [[/paypal/i, 'paypal.com'], [/apple(?! ?tree)|icloud/i, 'apple.com'], [/google|gmail/i, 'google.com'], [/microsoft|outlook/i, 'microsoft.com'], [/netflix/i, 'netflix.com'], [/amazon/i, 'amazon'], [/facebook|instagram|meta 帳號/i, 'facebook'], [/line ?(官方|台灣|pay)/i, 'line'], [/中華郵政/, 'post.gov.tw'], [/國稅局|財政部/, 'gov.tw']];
 export function oddSender(from) { const hit = from?.email && BRANDS.find(([re]) => re.test(from.name || '')); if (!hit || from.email.includes(hit[1].split('.')[0])) return null; return `名字寫著「${from.name}」，但是從 ${from.email.split('@')[1]} 寄來的`; }
@@ -48,7 +50,7 @@ export function oddSender(from) { const hit = from?.email && BRANDS.find(([re]) 
 /** 放進 iframe 的整頁。沙盒裡不能跑程式，再加一層 CSP；外部圖片要使用者按了才放行 */
 export function frameDoc(html, { images = false, plain = false, vars = '' } = {}) {
   const look = plain ? `:root{${vars}}body{color:var(--ink);background:transparent;font:16px/1.75 var(--font,system-ui,sans-serif)}a{color:var(--link)}blockquote{margin:.6em 0;padding-left:12px;border-left:2px solid var(--line);color:var(--ink2)}` : 'body{color:#222;background:#fff;font:15px/1.6 system-ui,sans-serif;padding:14px}';
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${images ? ' https: http:' : ''}; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width"><meta name="referrer" content="no-referrer"><base target="_blank"><style>html{overflow-x:auto;overflow-y:hidden}body{margin:0;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}${look}</style></head><body>${html}</body></html>`;
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:${images ? ' https: http:' : ''}; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width"><meta name="referrer" content="no-referrer"><base target="_blank"><style>html{overflow-x:auto;overflow-y:hidden}body{margin:0;display:flow-root;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap}${look}</style></head><body>${html}</body></html>`;
 }
 /** 退訂：List-Unsubscribe 標頭優先，沒有才找內文裡的退訂連結 */
 export function unsubOf(header, html = '') {

@@ -1,8 +1,5 @@
 // 給芝芝和自動化用的工具：整理 JSON、試正規表示式、做 QR、排 cron。
 import { nowISO, localTz, fmtDate, timeOf } from '../../core/time.mjs';
-import { readJson, jsonToCsv, jsonToYaml } from '../../calc/data.mjs';
-import { buildCron, checkCron } from '../../calc/cron.mjs';
-import { queryJson, readLoose, sortKeys, toTypes } from './logic/json.mjs';
 import { readSchedule } from './logic/when.mjs';
 
 const must = (v, text) => { if (v === undefined || v === null || v === '') throw new Error(text); return v; }, clip = (s, n = 600) => (s.length > n ? s.slice(0, n) + '…' : s);
@@ -11,7 +8,7 @@ export const formatJson = {
   params: { type: 'object', required: ['text'], properties: { text: { type: 'string', description: 'JSON 原文' }, to: { type: 'string', enum: ['json', 'yaml', 'csv', 'types'], description: '轉成什麼，預設 json' }, path: { type: 'string', description: '只取這個路徑，例如 items[0].name' }, sort: { type: 'boolean', description: '欄位照字母排' }, indent: { type: 'integer', description: '縮排幾格，0 是壓成一行' } } },
   brief: (a) => clip(String(a.text || ''), 60), match: (t) => { const m = /^(?:幫我)?(?:整理|格式化|檢查)(?:一下)?\s*(?:這段|這個)?\s*json[：:\s]*([\s\S]+)$/i.exec(t.trim()); return m ? { args: { text: m[1] }, score: .95 } : null; },
   async run({ text, to = 'json', path = '', sort = false, indent = 2 }) {
-    must(String(text || '').trim(), '要給我一段 JSON。'); let r = readJson(text), fixed = false; if (!r.ok) { try { r = { ok: true, value: readLoose(text) }; fixed = true; } catch { throw new Error(r.error); } }
+    must(String(text || '').trim(), '要給我一段 JSON。'); const [{ readJson, jsonToCsv, jsonToYaml }, { queryJson, readLoose, sortKeys, toTypes }] = await Promise.all([import('../../calc/data.mjs'), import('./logic/json.mjs')]); let r = readJson(text), fixed = false; if (!r.ok) { try { r = { ok: true, value: readLoose(text) }; fixed = true; } catch { throw new Error(r.error); } }
     let value = r.value; if (path) { const hits = queryJson(value, path); if (!hits.length) throw new Error(`「${path}」這個路徑沒有東西。`); value = hits.length === 1 ? hits[0].value : hits.map((h) => h.value); } if (sort) value = sortKeys(value);
     const out = to === 'yaml' ? jsonToYaml(value) : to === 'csv' ? jsonToCsv(value, { guard: true }) : to === 'types' ? toTypes(value) : JSON.stringify(value, null, Math.max(0, Math.min(8, indent)));
     return { message: `${fixed ? '原本有小錯，修好了。' : '格式正確。'}\n\`\`\`\n${clip(out)}\n\`\`\``, data: { text: out, value, fixed }, open: '#/toolbox/json' };
@@ -30,7 +27,7 @@ const URL_LIKE = /(https?:\/\/[^\s「」]+|(?:[\w-]+\.)+[a-z]{2,}(?:\/[^\s「」
 export const makeQr = {
   name: 'make_qr', title: '做 QR Code', icon: 'qr-code', perm: 'read', desc: '把文字、網址或 Wi-Fi 變成 QR Code，回傳 SVG。',
   params: { type: 'object', properties: { text: { type: 'string', description: '文字或網址' }, wifi: { type: 'object', description: '做成連 Wi-Fi 的 QR', properties: { ssid: { type: 'string' }, password: { type: 'string' }, hidden: { type: 'boolean' } } } } }, brief: (a) => a.text || (a.wifi?.ssid ? `Wi‑Fi「${a.wifi.ssid}」` : ''),
-  match: (t) => { if (!/qr\s*-?\s*code|\bqr\b|二維碼|行動條碼/i.test(t) || !/做|產生|生成|變成|轉成|給我|make|create/i.test(t)) return null; const text = URL_LIKE.exec(t)?.[1] || /「([^」]+)」/.exec(t)?.[1] || /^(?:幫我)?(?:把|用)\s*(.+?)\s*(?:做|變|轉|產生)成?/.exec(t)?.[1]; return text ? { args: { text }, score: .95 } : { args: {}, score: .6, ask: ['text'] }; },
+  match: (t) => { if (!/qr\s*-?\s*code|\bqr\b|二維碼|行動條碼/i.test(t) || !/做|產生|生成|變成|轉成|給我|make|create/i.test(t)) return null; const text = URL_LIKE.exec(t)?.[1] || /「([^」]+)」/.exec(t)?.[1] || /^(?:幫我)?(?:把|用)\s*(.+?)\s*(?:做|變|轉|產生)成?/.exec(t)?.[1]; return text ? { args: { text }, score: .95 } : { args: {}, score: .6, ask: [{ field: 'text', text: '要放什麼進 QR Code？貼上網址或一段文字', type: 'text' }] }; },
   async run({ text, wifi }) {
     const [{ qrCells, qrPath, qrSVG }, { wifiText }] = await Promise.all([import('./logic/qr.mjs'), import('./logic/small.mjs')]), content = wifi?.ssid ? wifiText({ ssid: wifi.ssid, pass: wifi.password || '', type: 'WPA', hidden: !!wifi.hidden }) : must(String(text || '').trim(), '要放什麼進 QR？給我網址或一段文字。'), svg = qrSVG(qrPath(await qrCells(content)));
     if (wifi?.ssid) (await import('./parts.mjs')).keep('qr', { kind: 'wifi', wifi: { ssid: wifi.ssid, pass: wifi.password || '', type: 'WPA', hidden: !!wifi.hidden } }); else (await import('./parts.mjs')).keep('qr', { kind: 'text', text: content });
@@ -43,7 +40,7 @@ export const buildCronTool = {
   match: (t) => { if (!/cron/i.test(t)) return null; const raw = /((?:[\d*/,\-?]+\s+){4}[\w*/,\-?#]+)/.exec(t)?.[1]; if (raw) return { args: { cron: raw.trim() }, score: .95 }; const f = readSchedule(t); return f ? { args: { text: t.replace(/的?\s*cron.*$/i, '').trim() }, score: .95 } : null; },
   async run({ text, cron, tz = localTz() }) {
     const form = cron ? null : readSchedule(must(text, '說一下多久執行一次，例如「每天早上 9 點」。')); if (!cron && !form) throw new Error('看不懂這個時間。換個說法，例如「每週一早上 9 點」「每 15 分鐘」「每月 1 號 10:00」。');
-    const value = cron || buildCron(form), r = checkCron(value, { from: nowISO(), tz, count: 5 }); if (!r.ok) throw new Error(r.error); (await import('./parts.mjs')).keep('cron', { form: form || { kind: 'custom', cron: value } });
+    const { buildCron, checkCron } = await import('../../calc/cron.mjs'), value = cron || buildCron(form), r = checkCron(value, { from: nowISO(), tz, count: 5 }); if (!r.ok) throw new Error(r.error); (await import('./parts.mjs')).keep('cron', { form: form || { kind: 'custom', cron: value } });
     return { message: `\`${value}\`　${r.description}。${r.next.length ? `下一次 ${fmtDate(r.next[0])} ${timeOf(r.next[0])}` : '這個日子不會出現'}`, data: { cron: value, description: r.description, next: r.next }, open: '#/toolbox/cron' };
   }
 };

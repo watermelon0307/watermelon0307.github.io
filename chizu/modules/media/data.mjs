@@ -52,6 +52,7 @@ async function room(size) {
   navigator.storage?.persist?.().catch(() => {});
 }
 
+let dressing = Promise.resolve(); // 一張專輯十幾首同時解碼，手機記憶體會爆，一個一個來
 /** 加一個檔案 → { id, same?, why? }。why 是「收下了，但這個瀏覽器播不了」的原因；完全打不開會丟錯 */
 export async function addFile(file, { title, tags = [], from = '' } = {}) {
   const same = file.name && library().find((o) => o.fileName === file.name && o.size === file.size);
@@ -86,7 +87,7 @@ export async function addFile(file, { title, tags = [], from = '' } = {}) {
     },
     { label: '加入影音' }
   );
-  dress(o.id, file, p).catch(() => {});
+  dressing = dressing.then(() => dress(o.id, file, p)).catch(() => {});
   return { id: o.id, why: p.plays ? '' : p.why };
 }
 /** 音樂檔裡寫好的資料 → 要存的欄位。歌詞有時間的就是逐字稿，沒有的放說明 */

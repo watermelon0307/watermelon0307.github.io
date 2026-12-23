@@ -6,8 +6,7 @@ import { blobs, useBlobUrl } from '../../core/blobs.mjs';
 import { runTool, tools } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtAgo, fmtRelDay, dateOf, today, addDays, atISO, startOfWeek, timeOf, hasTime } from '../../core/time.mjs';
-import { aiReady, localOnly } from '../../ai/providers.mjs';
-import { complete } from '../../ai/agent.mjs';
+import { aiReady } from '../../ai/providers.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { Page, Duo, Btn, IconBtn, Icon, Seg, Empty, Img, ObjChip, menu, toast, confirm, lightbox, sheet, pickFiles, useTalk, useAsync, useNow, useDebounced, useFileDrop, usePress, useHotkey, copyText, download, cx, isPhone } from '../../core/ui.mjs';
 import { waiting, later, sorted, headOf, textOf, hostOf, suggest, briefOf, duplicatesOf, mergeItems, putBack, drop, convert, FROM } from './sort.mjs';
@@ -64,7 +63,7 @@ function OtherFile({ f }) {
 
 // ---------- 整理一則 ----------
 function Desk({ item, dups, onNext, wrap }) {
-  const pane = usePane(), [text, setText] = useState(item.content), s = useSuggest(item), [plan, setPlan] = useState(null), mine = useRef(false), [busy, setBusy] = useState(false);
+  const pane = usePane(), [text, setText] = useState(item.content), s = useSuggest(item), [plan, setPlan] = useState(null), mine = useRef(false), [busy, setBusy] = useState(false), [step, setStep] = useState(''), [again, setAgain] = useState(false);
   useEffect(() => { if (s && !mine.current) setPlan(start(item, s)); }, [s]);
   const save = useDebounced((t) => store.update(item.id, { content: t }, { label: '修改收件箱', merge: 'inbox:' + item.id }), 350);
   usePlace({ title: `收件箱：${headOf(item)}`, ids: [item.id], text: () => textOf(item) });
@@ -72,7 +71,13 @@ function Desk({ item, dups, onNext, wrap }) {
   const go = async () => { if (busy || !plan || !ready(plan)) return; setBusy(true); try { const r = await convert(store.peek(item.id), plan), o = r.ids?.length === 1 && store.peek(r.ids[0]); toast(r.message, { undo: r.undo, icon: 'check-circle' }); onNext(o); } catch (e) { toast(e.message, { tone: 'bad' }); setBusy(false); } };
   const trash = () => { toast('已丟掉', { undo: drop([item.id]), icon: 'trash' }); onNext(); };
   useHotkey('mod+enter', go, { allowInput: true }); useHotkey('alt+arrowdown', () => onNext(null, 1), { allowInput: true }); useHotkey('alt+arrowup', () => onNext(null, -1), { allowInput: true }); useHotkey('delete', trash); useHotkey('backspace', trash);
-  const read = async () => { setBusy('read'); try { const t = await complete({ use: 'vision', images: item.files.filter(imageOf).slice(0, 4).map((f) => f.id), prompt: '把圖片裡的文字完整抄下來，保留換行與順序。只輸出文字，不要說明。沒有文字就只回「沒有文字」。', system: '你負責讀出圖片裡的文字。' }); if (/^沒有文字/.test(t)) toast('圖裡沒有讀到文字'); else { mine.current = false; store.update(item.id, { ocr: t }, { label: '讀出圖片文字' }); } } catch (e) { toast(e.code === 'none' ? '要先有能看圖的模型。到「AI 中心」連接，或登入使用官方芝芝 AI。' : e.message, { tone: 'bad' }); } setBusy(false); };
+  // 先在這台裝置上讀，圖不會離開裝置；按「請芝芝再看一次」才會交給模型
+  const read = async (mode = 'local') => {
+    setBusy('read'); setStep(''); const pics = item.files.filter(imageOf).slice(0, 4), got = []; let bad = null;
+    try { const { readText } = await import('../../ocr/index.mjs'); for (const [i, f] of pics.entries()) try { const r = await readText(f.id, { mode, onProgress: (k, say) => setStep(`${pics.length > 1 ? `第 ${i + 1} 張：` : ''}${say || '讀字'}`) }); if (r.text) got.push(r.text); } catch (e) { bad = e; } } catch (e) { bad = e; }
+    if (got.length) { mine.current = false; store.update(item.id, { ocr: got.join('\n\n') }, { label: '讀出圖片文字' }); setAgain(mode === 'local'); } else toast(bad?.message || '圖裡沒有讀到文字', { tone: bad ? 'bad' : undefined });
+    setBusy(false); setStep('');
+  };
   const think = async () => { setBusy('ai'); try { const { propose } = await import('./sort.mjs'), r = await propose([store.peek(item.id)], { ai: true }); mine.current = true; setPlan({ ...start(item, r.rows[0].plan), by: 'ai' }); } catch (e) { toast(e.message, { tone: 'bad' }); } setBusy(false); };
   const other = dups?.map((i) => store.peek(i)).filter((o) => o && !o.deletedAt), hasImage = item.files?.some(imageOf), done = item.state === 'done';
   const bar = html`<${Btn} kind="plain" icon="trash" class="ib-del" onClick=${trash}>丟掉</${Btn}><span class="sp" />${!done && html`<${Btn} kind="plain" onClick=${() => onNext(null, 1)}>跳過</${Btn}><${Btn} kind="primary" busy=${busy === true} disabled=${!plan || !ready(plan)} onClick=${go}>${plan ? verb(plan) : '整理'}</${Btn}>`}`;
@@ -81,7 +86,7 @@ function Desk({ item, dups, onNext, wrap }) {
     ${item.title && html`<h2>${item.title}</h2>`}
     <${Grow} value=${text} placeholder=${item.files?.length || item.url ? '補一句說明（可以不寫）' : '內容'} onInput=${(t) => { setText(t); save(t); }} />
     <${Files} list=${item.files || []} />
-    ${item.ocr && html`<details class="ib-ocr"><summary>圖裡的文字</summary><p>${item.ocr}</p></details>`}${hasImage && !item.ocr && !localOnly() && html`<${Btn} size="s" kind="plain" icon="scan" busy=${busy === 'read'} class="ib-read" onClick=${read}>讀出圖裡的文字</${Btn}>`}
+    ${item.ocr && html`<details class="ib-ocr" open=${again}><summary>圖裡的文字</summary><p>${item.ocr}</p></details>`}${hasImage && !item.ocr && html`<${Btn} size="s" kind="plain" icon="scan" busy=${busy === 'read'} class="ib-read" onClick=${() => read()}>${busy === 'read' && step ? step : '讀出圖裡的文字'}</${Btn}>`}${hasImage && item.ocr && again && aiReady('vision') && html`<${Btn} size="s" kind="plain" icon="sparkle" busy=${busy === 'read'} class="ib-read" onClick=${() => read('ai')}>讀錯了，請芝芝再看一次</${Btn}>`}
     ${other?.length > 0 && html`<p class="ib-same"><${Icon} n="copy" /><span>和${fmtAgo(other[0].createdAt)}收的「${headOf(other[0]).slice(0, 24)}」很像</span><${Btn} size="s" kind="plain" onClick=${async () => { const id = mergeItems([item.id, ...other.map((o) => o.id)]); toast('已合併成一則', { undo: true }); if (id !== item.id) pane.go('#/inbox/' + id, { replace: true }); }}>合併</${Btn}></p>`}
     ${done ? html`<section class="ib-to"><h3>已經變成</h3><div class="ib-became">${(item.doneTo || []).map((id) => html`<${ObjChip} key=${id} id=${id} />`)}</div><${Btn} icon="arrow-counter-clockwise" onClick=${() => { putBack(item.id); toast('已放回收件箱', { undo: true }); }}>放回收件箱</${Btn}></section>`
       : plan && html`<${Plan} item=${item} plan=${plan} base=${s} onChange=${change} why=${plan.by === 'ai' ? '芝芝看過的' : s?.why} action=${aiReady('extract') && html`<${Btn} size="s" kind="plain" icon="sparkle" busy=${busy === 'ai'} onClick=${think}>請芝芝看</${Btn}>`} />`}

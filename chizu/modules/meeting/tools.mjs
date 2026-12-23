@@ -4,8 +4,8 @@ import { route } from '../../core/router.mjs';
 import { canShareWithAI, titleOf } from '../../core/registry.mjs';
 import { isDate, isTime, fmtRelDay } from '../../core/time.mjs';
 import { nlContext } from '../../ai/rules.mjs';
-import { actionsOf, addEntry, contactOf, createMeeting, edit, fromEvent, heardIn, isMeeting, keyFor, liveOne, meetings, newAgenda, onCalendar, personOf, sortKey, span, startMeeting, toCalendar, toTasks, whenOf } from './data.mjs';
-import { agendaOf, entriesOf, peopleOf, readAgenda, recap, sayWhen, stateOf } from './logic.mjs';
+import { actionsOf, addEntry, contactOf, createMeeting, edit, fromEvent, heardIn, isMeeting, keyFor, liveOne, meetings, namesFor, newAgenda, onCalendar, personOf, sortKey, span, startMeeting, toCalendar, toTasks, whenOf } from './data.mjs';
+import { agendaOf, entriesOf, readAgenda, recap, sayWhen, stateOf } from './logic.mjs';
 import { readAction } from './read.mjs';
 
 const stop = (t) => { throw new Error(t); }, near = (m) => Math.abs((Date.parse(sortKey(m)) || 0) - Date.now());
@@ -35,9 +35,9 @@ export async function record_decision({ meeting, text = '', why = '' } = {}, ctx
   return { message: why ? '記下決定和原因了。' : '記下決定了。原因也寫下來，之後回頭看才知道。', ids: [m.id], open: to(m), undo: store.lastTx };
 }
 export async function add_action_item({ meeting, title = '', who, due, task = false } = {}, ctx) {
-  const m = which(meeting, ctx); if (!title.trim()) stop('要做什麼事？'); if (due && !isDate(due)) stop('期限要寫成 2026-01-31 這樣。'); const r = readAction(title, { names: ['我', ...peopleOf(m).map((p) => p.name)], ctx: nlContext() }), a = { text: r.text, who: who ?? r.who, due: due ?? r.due };
+  const m = which(meeting, ctx); if (!title.trim()) stop('要做什麼事？'); if (due && !isDate(due)) stop('期限要寫成 2026-01-31 這樣。'); const r = readAction(title, { ...namesFor(m), ctx: nlContext() }), a = { text: r.text, who: who ?? r.who, due: due ?? r.due };
   store.tx('記下要做的事', () => { const e = addEntry(m.id, { type: 'action', ...a }); if (task) toTasks(m.id, [e.id]); });
-  return { message: `記下了：${a.who ? `${a.who}，` : ''}${a.text}${a.due ? `，${fmtRelDay(a.due)}前` : ''}。${task ? '也加進待辦了。' : ''}`, ids: [m.id], open: to(m), undo: store.lastTx };
+  return { message: `記下了：${a.who ? `${a.who}要` : ''}${a.text}${a.due ? `（${fmtRelDay(a.due)}前）` : ''}。${task ? '也加進待辦了。' : ''}`, ids: [m.id], open: to(m), undo: store.lastTx };
 }
 export async function meeting_summary({ meeting } = {}, ctx) {
   const m = which(meeting, ctx), text = recap(m, { when: whenOf(m), actions: actionsOf(m), notes: true }), heard = heardIn(m).map((x) => x.text).join('\n'), empty = !entriesOf(m).length && !heard;

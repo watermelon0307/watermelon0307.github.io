@@ -1,7 +1,6 @@
 import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { dateOf } from '../../core/time.mjs';
-import { samples } from './samples.mjs';
 
 const T = () => import('./tools.mjs'), S = { type: 'string' }, event = { ...S, title: '哪場活動', description: '活動的名稱或編號；不給就用最近的一場' }, NAMES = { dinner: '聚餐', trip: '出遊', club: '社團', reunion: '同學會', party: '慶生', other: '活動' };
 export default defineModule({
@@ -13,5 +12,5 @@ export default defineModule({
     { name: 'poll_time', title: '時間投票', icon: 'calendar-search', perm: 'create', keywords: '哪天 有空 投票 喬時間', desc: '看一場活動的時間投票結果，拿到可以傳給大家的連結與文字；也可以加上新的候選時間（options），或把群組裡「小安：1、3 可以」這種回覆登記進去（replies）。', params: { type: 'object', properties: { event, options: { type: 'array', items: S, title: '加上這些時間' }, replies: { ...S, title: '大家的回覆' } } }, brief: (a) => (a.replies ? '登記大家的時間' : '看時間投票'), match: async (t) => (await T()).matchPoll(t), run: async (a) => (await T()).poll(a) }
   ],
   commands: [{ id: 'events.new', title: '約一場活動', icon: 'ticket', keywords: '揪團 聚餐 出遊 新增 投票', run: async () => { go('#/events'); (await import('./new.mjs')).openNew(); } }],
-  samples
+  samples: { load: () => import('./samples.mjs').then((m) => m.samples) }
 });

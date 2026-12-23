@@ -1,15 +1,12 @@
 import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
-import own from './tools.mjs';
-import ai from './ai/tools.mjs';
-import types from './types/tools.mjs';
-import templates from './templates/tools.mjs';
-import share from './share/tools.mjs';
 
 const write = () => import('./start.mjs').then((m) => m.startWriting()), acts = () => import('./acts.mjs');
 export default defineModule({
   id: 'notes', name: '筆記', en: 'Notes', icon: 'note', tint: 'taro', group: 'core', order: 5, base: import.meta.url, desc: '十八種筆記、雙向連結、模板', keywords: '文件 文檔 markdown 記事 資料夾 標籤',
-  tools: [...own, ...ai, ...types, ...templates, ...share],
+  // 自己存的模板（templates/own.mjs）
+  kinds: [{ kind: 'notetpl', name: '筆記模板', icon: 'stamp', color: 'cheese', route: (o) => '#/notes/templates?id=' + o.id, text: (o) => o.desc || '', defaults: { desc: '', name: '', type: 'block_document', blocks: [], vars: '', from: null } }],
+  tools: () => Promise.all([import('./tools.mjs'), import('./ai/tools.mjs'), import('./types/tools.mjs'), import('./templates/tools.mjs'), import('./share/tools.mjs')]).then((l) => l.flatMap((m) => m.default)),
   templates: () => import('./templates/list.mjs').then((m) => m.noteTemplates),
   commands: [
     { id: 'notes.new', title: '寫一則筆記', icon: 'square-pen', keywords: '新增 空白 記下 new note', keys: ['mod+n', 'alt+shift+n'], run: write },

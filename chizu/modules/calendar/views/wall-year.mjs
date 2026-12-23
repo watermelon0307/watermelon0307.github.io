@@ -6,7 +6,7 @@ import { useSize, cx } from '../../../core/ui.mjs';
 import { WEEK_ZH, weekHead, monthOf, Dots } from '../mini.mjs';
 import { dayNote } from '../layers.mjs';
 import { useSwipe, Track } from '../drag.mjs';
-import { weekLayout, clamp } from './lay.mjs';
+import { weekLayout, reachOf, clamp } from './lay.mjs';
 import { byDay, Chip } from './parts.mjs';
 import { useDateGrab, dayPop } from './month.mjs';
 
@@ -31,11 +31,6 @@ function cellProps(ctx, d, list, { cross, more }) {
 }
 
 // ---------- 寬的：一列一個月 ----------
-/** 名稱可以寫幾格寬。只佔一兩天的寫不下，右邊空著就借過去寫，最多五格 */
-function reachOf(bar, bars, last) {
-  const next = bars.filter((b) => b.lane === bar.lane && b.col > bar.col).map((b) => b.col);
-  return Math.max(bar.span, Math.min(5, Math.min(last, ...next) - bar.col));
-}
 function MonthRow({ ctx, m, list, map, lanes, cw, draft }) {
   const days = daysIn(m), lead = (weekday(days[0]) - ctx.first + 7) % 7, { bars, more } = weekLayout(days, list.filter((i) => big(i) && i.from <= days.at(-1) && i.to >= days[0]), lanes);
   const aim = (d) => draft && draft.mode !== 'edge' && d >= draft.from && d <= draft.to;

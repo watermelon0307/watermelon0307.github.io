@@ -29,7 +29,7 @@ function Consent({ id, close }) {
     <div class="mt-ask-l">${others.length ? others.map((p) => html`<label key=${p.id}><${Check} on=${!!ok[p.id]} label=${`${p.name} 同意`} onChange=${(v) => setOk({ ...ok, [p.id]: v })} /><span>${p.name} 同意</span></label>`) : html`<label><${Check} on=${!!ok.all} label="在場的每個人都同意" onChange=${(v) => setOk({ all: v })} /><span>在場的每個人都知道會錄音，也都同意</span></label>`}</div>
     <${Input} value=${t} onInput=${set} onEnter=${() => { if (t.trim()) addPerson(id, t); set(''); }} icon="user-plus" placeholder="還有誰在場" aria-label="還有誰在場" enterkeyhint="done" />
     ${can && html`<${Seg} block label="錄什麼" value=${text ? 't' : 'a'} options=${[{ v: 't', label: '錄音，也出文字' }, { v: 'a', label: '只錄音' }]} onChange=${(v) => setText(v === 't')} />`}
-    <p class="mt-fine">${can && text ? where.text : !can ? `只錄音，不出文字。${where.kind === 'shut' ? where.text : '這個瀏覽器沒有聽寫。'}` : '錄音只存在這台裝置。'}</p>
+    <p class="mt-fine">${can && text ? `錄音會存在這台裝置。${where.short}` : !can ? `只錄音，不出文字。${where.kind === 'shut' ? where.text : '這個瀏覽器沒有聽寫。'}` : '錄音會存在這台裝置，不會送去辨識。'}</p>
     <${Btn} kind="primary" size="l" block icon="mic" disabled=${!all} busy=${busy} onClick=${start}>${all ? '開始錄音' : '還有人沒同意'}</${Btn}><${Btn} kind="plain" block onClick=${() => close(false)}>不錄，用打字記</${Btn}></div>`;
 }
 /** 錄到一半有人進來：先停一下，問過再繼續 */
@@ -51,7 +51,8 @@ export async function stopTalk(id, anchor, by) {
 }
 export async function dropTalk(id) { if (!(await confirm({ title: '丟掉這段錄音？', text: '聲音和文字都不會留下來，也救不回來。', ok: '丟掉', danger: true }))) return false; await cancel(); quiet(id, { rec: null }, '丟掉錄音'); toast('丟掉了，沒有留下來'); return true; }
 export async function keepTalk(id) { const r = store.peek(id)?.rec, o = await finish(); if (o) attach(id, r, o); else quiet(id, { rec: null }, '錄音結束'); return o; }
-const attach = (id, r, o) => { const m = store.peek(id); store.tx('會議錄音', () => { store.update(o.id, { title: `${titleOf(m)}的錄音` }); store.link(o.id, id, '會議'); store.update(id, (x) => ({ rec: null, recordings: [...recsOf(x), { id: o.id, at: r?.at || nowISO(), who: r?.who || [] }] })); }, { undo: false }); };
+// 按了存下來又馬上結束會議，兩邊會拿到同一段：只掛一次
+const attach = (id, r, o) => { const m = store.peek(id); if (!m || recsOf(m).some((x) => x.id === o.id)) return; store.tx('會議錄音', () => { store.update(o.id, { title: `${titleOf(m)}的錄音` }); store.link(o.id, id, '會議'); store.update(id, (x) => ({ rec: null, recordings: [...recsOf(x), { id: o.id, at: r?.at || nowISO(), who: r?.who || [] }] })); }, { undo: false }); };
 /** 錄到一半當掉的，錄音筆重開後會接回來；接回來就掛到這場會議 */
 export function useLost(m) {
   const rid = m?.rec?.id, idle = !live.value, found = rid && idle ? store.all('media').find((o) => o.recId === rid) : null;

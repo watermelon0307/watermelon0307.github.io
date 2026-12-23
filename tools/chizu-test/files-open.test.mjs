@@ -5,7 +5,7 @@ import { withFiles } from './files-kit.mjs';
 
 const ICS = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//t//\r\nBEGIN:VEVENT\r\nUID:a@t\r\nDTSTAMP:20260501T000000Z\r\nDTSTART:20260520T060000Z\r\nDTEND:20260520T070000Z\r\nSUMMARY:社團開會\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
 const give = (page, make) => page.evaluate(async (make) => { const f = await new Function('K', 'return (async () => ' + make + ')()')(K); await (await K.load('shell/intake.mjs')).takeFiles([].concat(f)); return location.hash; }, make);
-test('外面進來的檔案', { timeout: 58000 }, async (t) => withFiles(async (page) => {
+test('外面進來的檔案', { timeout: 58000 }, async (t) => withFiles(async (page, make) => {
   const count = (k) => page.evaluate((k) => K.store.all(k).length, k), shut = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(350); };
   await t.test('.md 變成筆記，.csv 用試算表打開', async () => {
     assert.match(await give(page, `K.text('讀書心得.md', '# 百年孤寂\\n\\n馬康多下雨了。', 'text/markdown')`), /#\/notes\/note_/); assert.equal(await page.evaluate(() => K.store.all('note')[0].title), '百年孤寂');
@@ -15,9 +15,23 @@ test('外面進來的檔案', { timeout: 58000 }, async (t) => withFiles(async (
     await give(page, `K.text('社團.ics', ${JSON.stringify(ICS)}, 'text/calendar')`); await page.waitForSelector('.cz-sheet >> text=社團開會'); assert.equal(await count('event'), 0); await page.click('.cz-sheet .is-primary'); await page.waitForFunction(() => K.store.all('event').length === 1); await shut();
     await give(page, `K.text('壞掉.ics', '這不是行事曆', 'text/calendar')`); await page.waitForSelector('.cz-toast >> text=先收進檔案櫃了'); await page.waitForFunction(() => K.D.allRows().some((r) => r.name === '壞掉.ics'));
   });
-  await t.test('沒有試算表就問要不要變成資料庫；同時來好幾個只問一個，其他先收好', async () => {
-    await page.evaluate(async () => { const { modules } = await K.load('core/registry.mjs'); window.SHEET = modules.get('sheet'); modules.delete('sheet'); }); await give(page, `[K.text('書單.csv', '書名,作者\\n百年孤寂,馬奎斯\\n', 'text/csv'), K.text('片單.csv', '片名,導演\\n一一,楊德昌\\n', 'text/csv')]`);
-    await page.waitForSelector('.cz-sheet >> text=匯入成新的資料庫'); await page.waitForFunction(() => K.D.allRows().some((r) => r.name === '片單.csv')); assert.ok(!(await page.evaluate(() => K.D.allRows().some((r) => r.name === '書單.csv')))); await page.evaluate(async () => { (await K.load('core/registry.mjs')).modules.set('sheet', window.SHEET); }); await shut();
+  await t.test('沒有試算表就問要不要變成資料庫', async () => {
+    await page.evaluate(async () => { const { modules } = await K.load('core/registry.mjs'); window.SHEET = modules.get('sheet'); modules.delete('sheet'); }); await give(page, `K.text('書單.csv', '書名,作者\\n百年孤寂,馬奎斯\\n', 'text/csv')`);
+    await page.waitForSelector('.cz-sheet >> text=匯入成新的資料庫'); assert.ok(!(await page.evaluate(() => K.D.allRows().some((r) => r.name === '書單.csv')))); await page.evaluate(async () => { (await K.load('core/registry.mjs')).modules.set('sheet', window.SHEET); }); await shut();
+  });
+  await t.test('一次來好幾個：筆記變筆記，其他一起收好，不會跳出一堆視窗', async () => {
+    const n = await count('note'), h = await give(page, `[K.text('甲.md', '# 甲', 'text/markdown'), K.text('片單.csv', 'a,b\\n1,2\\n', 'text/csv'), K.text('課表.csv', 'a,b\\n1,3\\n', 'text/csv'), K.text('丙.txt', '丙')]`); assert.equal(h, '#/files/recent'); assert.equal(await count('note'), n + 1); assert.deepEqual(await page.evaluate(() => K.D.allRows().map((r) => r.name).filter((x) => /片單|課表|丙/.test(x)).sort()), ['丙.txt', '片單.csv', '課表.csv']); assert.equal(await page.$('.cz-sheet'), null);
+  });
+  await t.test('檔案拖到沒有人接的頁面，也會收進來而不是離開芝芝', async () => {
+    await page.evaluate(() => K.go('#/habits')); await page.waitForTimeout(400); const stopped = await page.evaluate(() => { const d = new DataTransfer(); d.items.add(K.text('拖進來的.txt', '拖進來的')); const o = new DragEvent('dragover', { dataTransfer: d, bubbles: true, cancelable: true }); document.body.dispatchEvent(o); document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); return o.defaultPrevented; }); assert.equal(stopped, true); await page.waitForFunction(() => K.D.allRows().some((r) => r.name === '拖進來的.txt') && location.hash.startsWith('#/files'));
+  });
+  await t.test('剛打開芝芝就帶著檔案（用芝芝開啟），等工具載好再收，不會跑去收件箱', async () => {
+    const p = await make({ path: '/chizu/#/habits' }); await p.addInitScript(() => Object.defineProperty(window, 'launchQueue', { configurable: true, value: { setConsumer: (fn) => fn({ files: [{ getFile: async () => new File(['一開機就來的'], '冷開機.txt', { type: 'text/plain' }) }] }) } })); await p.route('**/modules/files/tools.mjs*', async (r) => { await new Promise((ok) => setTimeout(ok, 800)); await r.continue(); }); await p.reload();
+    await p.waitForFunction(() => /^#\/(files|inbox)/.test(location.hash)); assert.match(await p.evaluate(() => location.hash), /^#\/files\//); assert.ok(await p.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'); return store.all('media').some((o) => o.title.includes('冷開機')) && !store.all('inbox').length; })); await p.close();
+  });
+  await t.test('拖動芝芝自己畫面上的圖片，不會被當成新檔案', async () => {
+    await page.evaluate(() => K.go('#/habits')); await page.waitForTimeout(400); const n = await page.evaluate(() => K.D.allRows().length), send = (name, start) => page.evaluate(([name, start]) => { const d = new DataTransfer(), ev = (t) => document.body.dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); d.items.add(K.text(name, name)); if (start) ev('dragstart'); ev('dragover'); ev('drop'); if (start) ev('dragend'); }, [name, start]);
+    await send('自己的圖.txt', true); await page.waitForTimeout(500); assert.equal(await page.evaluate(() => K.D.allRows().length), n); assert.equal(await page.evaluate(() => location.hash), '#/habits'); await send('外面的.txt', false); await page.waitForFunction((n) => K.D.allRows().length === n + 1 && location.hash.startsWith('#/files'), n);
   });
   await t.test('Anki 牌組帶到卡片的匯入頁，不用再選一次', async () => {
     await give(page, `K.zipped('單字.apkg', [['collection.anki2', 'x']])`); await page.waitForFunction(() => location.hash.startsWith('#/cards/import')); await page.waitForFunction(() => !document.querySelector('.ke-drop')?.textContent.includes('選一個檔案') || document.querySelector('.cz-note'), null, { timeout: 6000 });

@@ -18,7 +18,7 @@ export const lastPaper = () => ({ paper: 'line', tone: 'auto', shape: 'a4', ...s
 const seen = new WeakMap();
 /** 這一本的每一頁。同一份資料回傳同一個陣列，畫面才知道沒有變 */
 export function pagesOf(note) {
-  if (!note?.blocks) return []; let l = seen.get(note.blocks); if (!l || l.endless !== !!note.endless) { l = note.blocks.filter((b) => b.type === 'ink').map((b) => (note.endless ? { ...b, endless: true } : b)); l.endless = !!note.endless; seen.set(note.blocks, l); } return l;
+  if (!Array.isArray(note?.blocks)) return []; let l = seen.get(note.blocks); if (!l || l.endless !== !!note.endless) { l = note.blocks.filter((b) => b?.type === 'ink').map((b) => (note.endless ? { ...b, endless: true } : b)); l.endless = !!note.endless; seen.set(note.blocks, l); } return l;
 }
 export const newPage = ({ paper = 'line', tone, shape = 'a4', h, bg, strokes = [] } = {}) => ({ ...newBlock('ink', { strokes, h: h || (shape === 'wide' ? LAND_H : PAGE_H), ...(paper && { paper }), ...(tone && tone !== 'auto' && { tone }), ...(bg && { bg }) }), id: blockId() });
 /** 頁面放回筆記的區塊裡；筆記裡其他的字（在筆記那邊打的）留在原來的前後 */
@@ -53,6 +53,7 @@ export async function pagesFromFiles(files, onStep) {
 }
 
 // ---------- 模板 ----------
-export const templates = () => store.all('inktpl').slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+/** 自己存的模板。沒有頁面的（存壞了）挑了也開不出紙，不列 */
+export const templates = () => store.all('inktpl').map((t) => ({ ...t, pages: (Array.isArray(t.pages) ? t.pages : []).filter((p) => p && typeof p === 'object') })).filter((t) => t.pages.length).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
 export const saveTemplate = (title, pages, endless) => store.create('inktpl', { title, pages: pages.map(({ id, endless: e, content, ...p }) => p), ...(endless && { endless }) }, { label: '存成模板' });
 export const paperLine = (n) => { const l = pagesOf(n); return `${l.length > 1 ? `${l.length} 頁・` : ''}${l[0]?.bg?.kind === 'pdf' ? 'PDF' : l[0]?.bg ? '圖片' : paperName(l[0]?.paper)}`; };

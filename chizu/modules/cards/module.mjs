@@ -1,7 +1,6 @@
 // 知識卡片。開機只載入這份設定；畫面、匯入、排程都是要用的時候才拿。
 import { defineModule } from '../../core/registry.mjs';
 import { signal } from '../../core/lib.mjs';
-import cardSamples from './samples.mjs';                                             // 放範例要在同一個復原步驟裡完成，不能等到用時才載入
 export const dueNow = signal(0);                                                     // 今天還有幾張，由 boot.mjs 在閒下來時算
 const str = (description) => ({ type: 'string', description }), obj = (properties, required = []) => ({ type: 'object', properties, required });
 const tool = (name, title, icon, perm, desc, params, more = {}) => ({ name, title, icon, perm, desc, params, match: async (t, c) => (await import('./tools.mjs')).match(name, t, c), run: async (a, c) => (await import('./tools.mjs')).run(name, a, c), ...more });
@@ -27,5 +26,5 @@ export default defineModule({
   ],
   widgets: [{ id: 'cards-due', title: '今天要複習', desc: '還有幾張，點一下開始', icon: 'cards-three', sizes: ['s', 'm'], load: () => import('./widgets.mjs').then((m) => m.DueWidget) }],
   settings: [{ id: 'cards', title: '知識卡', icon: 'cards-three', order: 40, load: () => import('./settings.mjs') }],
-  samples: cardSamples
+  samples: { load: () => import('./samples.mjs').then((m) => m.default) }
 });

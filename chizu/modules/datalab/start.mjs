@@ -7,6 +7,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { shortId } from '../../core/id.mjs';
 import { Caller, keepWarm } from './client.mjs';
+import { fileOf } from './own.mjs';
 
 export const ACCEPT = '.csv,.tsv,.txt,.xlsx,.json,text/csv,application/json';
 const LIMIT = 80 * 1024 * 1024, bare = (name) => name.replace(/\.[^.]+$/, '');
@@ -42,13 +43,11 @@ const csvFile = async (name, rows) => { const { toDelimited } = await import('..
 /** 手上的試算表或資料庫：拿現在的內容抄一份，不會動到原本的 */
 export async function openOwn(anchor) {
   const o = await pickObject(anchor, { title: '用哪一份', kinds: ['sheet', 'collection'] }); if (!o) return null; const name = titleOf(o);
-  try {
-    if (o.kind === 'sheet') { const { openBook } = await import('../sheet/model.mjs'), book = openBook(o); book.recalc(); const s = book.sheets.filter((x) => !x.hidden && x.bounds()).sort((a, b) => (b.used.rows * b.used.cols) - (a.used.rows * a.used.cols))[0]; if (!s) throw new Error(`「${name}」裡面還沒有資料。`); return startWith(await csvFile(name, s.texts(s.bounds()))); }
-    const [{ collectionSource }, { tableOf }] = await Promise.all([import('../../views/source.mjs'), import('../../views/io.mjs')]), { fields, rows } = tableOf(collectionSource(o.id), { type: 'table' }, { all: true }); if (!rows.length) throw new Error(`「${name}」裡面還沒有資料。`); return startWith(await csvFile(name, [fields.map((f) => f.name), ...rows]));
+  try { return await startWith(await fileOf(o), { title: name });
   } catch (e) { toast(why(e), { tone: 'bad' }); return null; }
 }
 /** 沒有檔案時拿來玩的範例：故意留了常見的毛病 */
 export function sampleFile() {
-  const shops = ['巷口早餐', '捷運', '全聯', '全聯 ', '星巴克', 'STARBUCKS', '電影院', '誠品'], kind = { 巷口早餐: '吃飯', 捷運: '交通', 全聯: '日用品', '全聯 ': '日用品', 星巴克: '飲料', STARBUCKS: '飲料', 電影院: '娛樂', 誠品: '學習' }, base = { 巷口早餐: 65, 捷運: 35, 全聯: 420, '全聯 ': 380, 星巴克: 145, STARBUCKS: 150, 電影院: 310, 誠品: 520 }, rows = [['日期', '店家', '分類', '金額', '怎麼付', '備註']];
+  const shops = ['巷口早餐', '捷運', '全聯', '全聯 ', 'Starbucks', 'STARBUCKS', '電影院', '誠品'], kind = { 巷口早餐: '吃飯', 捷運: '交通', 全聯: '日用品', '全聯 ': '日用品', Starbucks: '飲料', STARBUCKS: '飲料', 電影院: '娛樂', 誠品: '學習' }, base = { 巷口早餐: 65, 捷運: 35, 全聯: 420, '全聯 ': 380, Starbucks: 145, STARBUCKS: 150, 電影院: 310, 誠品: 520 }, rows = [['日期', '店家', '分類', '金額', '怎麼付', '備註']];
   let seed = 7; const next = () => ((seed = (seed * 48271) % 2147483647) / 2147483647); for (let i = 0; i < 180; i++) { const d = new Date(Date.UTC(2026, 6, 1 + i)), shop = shops[Math.floor(next() * shops.length)], cost = Math.round(base[shop] * (0.7 + next() * 0.7)); rows.push([d.toISOString().slice(0, 10), shop, kind[shop], i === 77 ? 12800 : i % 41 === 9 ? '' : cost > 1000 ? cost.toLocaleString('en-US') : cost, next() > 0.55 ? '信用卡' : next() > 0.5 ? '悠遊卡' : '現金', i % 17 === 3 ? 'N/A' : i % 13 === 5 ? '和朋友' : '']); if (i === 60 || i === 121) rows.push([...rows.at(-1)]); } return csvFile('半年的花費（範例）', rows);
 }

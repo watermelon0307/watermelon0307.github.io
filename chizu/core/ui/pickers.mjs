@@ -71,7 +71,7 @@ function IconPicker({ value, close }) {
 export const IconField = ({ value, onChange, fallback = 'cube', color, size = 40 }) => html`<button type="button" class="cz-icon-f" style=${{ '--sz': size + 'px', '--tc': color }} aria-label="選圖示" title="選圖示" onClick=${async (e) => { const v = await pickIcon(e.currentTarget, value); if (v !== undefined) onChange(v); }}><${Icon} n=${value || fallback} /></button>`;
 
 // ---------- 標籤 ----------
-export const allTags = () => { const c = new Map(); for (const o of store.everything()) for (const t of o.tags || []) c.set(t, (c.get(t) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]); };
+export const allTags = () => { const c = new Map(); for (const o of store.everything()) if (!store.veiled(o)) for (const t of o.tags || []) c.set(t, (c.get(t) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]); };
 export function TagField({ value = [], onChange, placeholder = '加標籤', suggest = [] }) {
   const [q, set] = useState(''), r = useRef(), add = (t) => { t = t.replace(/^#/, '').trim(); if (t && !value.includes(t)) onChange([...value, t]); set(''); r.current?.focus(); };
   const hits = q ? allTags().map((x) => x[0]).filter((t) => has(t, q) && !value.includes(t)).slice(0, 6) : [];

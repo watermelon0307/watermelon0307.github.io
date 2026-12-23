@@ -35,13 +35,32 @@ await withBrowser(async ({ open }) => {
   });
   await test('清單：捲到別的月份，頁首跟著換；按今天回到最上面', async () => {
     await desk.evaluate(() => S.tx('排', () => Array.from({ length: 40 }, (_, i) => S.create('event', { title: `事情 ${i}`, startAt: T.addDays(T.today(), i * 2), endAt: T.addDays(T.today(), i * 2), allDay: true }))));
-    await go(desk, '#/calendar?v=list', 700); const first = await title(desk), box = desk.locator('.cv-ag'); await box.evaluate((e) => { e.scrollTop = 2400; }); await desk.waitForTimeout(300);
-    assert.notEqual(await title(desk), first); await desk.getByRole('button', { name: '今天', exact: true }).click(); await desk.waitForTimeout(700); assert.equal(await title(desk), first); assert.ok(await box.evaluate((e) => e.scrollTop) < 20);
+    await go(desk, '#/calendar?v=list', 700); const first = await title(desk), box = desk.locator('.cv-ag'); await box.evaluate((e) => { e.scrollTop = 2400; });
+    // 捲動是滑過去的，機器忙的時候會久一點，所以等到位再看
+    const titled = (same) => desk.waitForFunction(([t, k]) => (document.querySelector('.cv-h1').innerText === t) === k, [first, same]);
+    await titled(false); await desk.getByRole('button', { name: '今天', exact: true }).click(); await desk.waitForFunction(() => document.querySelector('.cv-ag').scrollTop < 20); await titled(true);
   });
   await test('很高的日程捲過頭時，名稱停在看得到的地方', async () => {
     const id = await add(desk, { title: '整天的工作坊', startAt: '2026-11-18T08:00:00+08:00', endAt: '2026-11-18T20:00:00+08:00' }); await go(desk, '#/calendar/2026-11-18?v=week', 700);
     const seen = await desk.evaluate(async () => { const s = document.querySelector('.cv-t-s'); s.scrollTop = 13 * 52; await new Promise((r) => setTimeout(r, 120)); const b = [...document.querySelectorAll('.is-cur .cv-pc b')].find((x) => x.textContent === '整天的工作坊').getBoundingClientRect(); return [b.top - s.getBoundingClientRect().top, b.height]; });
     assert.ok(seen[0] >= 0 && seen[0] < 20, `離上緣 ${seen[0]}`); await desk.evaluate((i) => S.remove(i), id);
+  });
+  await test('用鍵盤換日期，跨到下個月時焦點跟著過去', async () => {
+    const at = (p) => p.evaluate(() => { const el = document.activeElement; return [location.hash.slice(11, 21), el.dataset.date, !!el.closest('.is-cur')]; });
+    for (const p of [phone, desk]) {
+      await go(p, '#/calendar/2027-03-30?v=month', 600); await p.locator('.is-cur .is-on[data-date="2027-03-30"]').focus();
+      for (const [key, d] of [['ArrowRight', '2027-03-31'], ['ArrowRight', '2027-04-01'], ['ArrowDown', '2027-04-08'], ['ArrowUp', '2027-04-01'], ['ArrowUp', '2027-03-25']]) { await p.keyboard.press(key); await p.waitForTimeout(350); assert.deepEqual(await at(p), [d, d, true], key); }
+    }
+  });
+  await test('列印：每一種版面都畫得出來；清單太長會分頁，跨年的一季兩邊都寫年份', async () => {
+    const r = await desk.evaluate(async () => {
+      S.tx('排', () => Array.from({ length: 90 }, (_, i) => S.create('event', { title: `活動 ${i}`, startAt: T.addDays('2027-12-01', i % 30), endAt: T.addDays('2027-12-01', (i % 30) + (i % 3)), allDay: true })));
+      const { paint } = await import('/chizu/modules/calendar/views/paint.mjs'), write = CanvasRenderingContext2D.prototype.fillText, words = []; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { words.push(t); return write.call(this, t, ...a); };
+      const out = {}, all = [['month'], ['week'], ['season'], ['year'], ['year', { grid: true }], ['list']]; for (const [type, more] of all) for (const landscape of [true, false]) { const l = paint(type, '2027-12-10', { landscape, ...more }); out[type + (more ? '-grid' : '') + (landscape ? '' : '-tall')] = [l.length, l[0].width > l[0].height === landscape]; }
+      CanvasRenderingContext2D.prototype.fillText = write; return { out, words };
+    });
+    for (const [k, [n, right]] of Object.entries(r.out)) { assert.ok(right, `${k} 的方向`); assert.ok(k.startsWith('list') ? n > 1 : n === 1, `${k} 有 ${n} 頁`); }
+    for (const w of ['2027年12月 – 2028年2月', '2027年', '活動 0']) assert.ok(r.words.includes(w), `圖上要有「${w}」`);
   });
   await test('整段操作下來沒有錯誤', () => { for (const p of [desk, phone]) assert.deepEqual(clean(p.errors), []); });
 });

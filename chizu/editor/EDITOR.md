@@ -52,7 +52,7 @@ reviewEdit({ title, before, after })→Promise<blocks|null>     reviewText({ tit
 `await reviewEdit({ title, before, after, ok })` 給區塊陣列，`await reviewText({ title, before, after })` 給純文字。每段可以選「用這個」或「保留原本」，回傳合好的結果；按「不改了」回 `null`，內容一樣也回 `null`。它不會自己存，拿到結果再寫回去。`title` 寫成「改寫：這一段」會拆成標題與小字。
 
 ## 鍵盤
-⌘ 在 Windows 是 Ctrl。`⌘B I U` 粗斜底、`⌘E` 程式碼、`⌘⇧X` 刪除線、`⌘⇧H` 螢光、`⌘K` 連結（有選字時；沒選字是全站搜尋）、`⌘⌥0–6` 內文與標題、`⌘⇧7 8 9` 編號、項目、核取、`⌘Enter` 勾選或收合、`⌘/` 區塊選單、`⌘D` 複製一份、`⌘⇧↑↓` 搬移、`⌘F` 尋找、`⌘A` 先選一塊再選全部、`⌘⇧V` 只貼文字、`Esc` 選取整塊（再按一次離開編輯器）。
+⌘ 在 Windows 是 Ctrl。`⌘B I U` 粗斜底、`⌘E` 程式碼、`⌘⇧X` 刪除線、`⌘⇧H` 螢光、`⌘K` 連結（有選字時；沒選字是全站搜尋）、`⌘⌥0–6` 內文與標題、`⌘⇧7 8 9` 編號、項目、核取、`⌘Enter` 勾選或收合、`⌘/` 區塊選單、`⌘D` 複製一份、`⌘⇧↑↓` 搬移、`⌘F` 尋找、`⌘A` 先選一塊再選全部、`⌘⇧V` 叫出剪貼簿面板（按 Shift+Enter 只貼文字；剪貼簿關掉或把它的快捷鍵拿掉時，這組鍵直接只貼文字）、`Esc` 選取整塊（再按一次離開編輯器）。
 
 ## 檔案
 `surface.mjs` 編輯面（內容、選取、重畫）；`model.mjs` 區塊陣列的編輯動作與 `inline.mjs` 行內文字（都不碰畫面，可以在 Node 測）；`dom.mjs` 內容↔DOM；`history.mjs` 復原；`input` 打字與輸入法、`keys` 鍵盤、`pointer` 滑鼠、`clipboard` 剪貼簿、`handle`＋`drag` 把手與搬移、`popups` 打字叫出的小選單、`panels` 區塊選單與面板、`toolbar` 工具列、`find` 尋找、`ask` 請芝芝、`tasks` 轉成待辦與名稱同步、`open`＋`links` 連結。

@@ -1,9 +1,9 @@
 // 造物各頁共用的小東西：手機預覽、風格縮圖、三種做法。
-import { html, useMemo, useRef } from '../../../core/lib.mjs';
+import { html, useEffect, useMemo, useRef, useState } from '../../../core/lib.mjs';
 import { isDark } from '../../../core/theme.mjs';
 import { cx, useSize } from '../../../core/ui.mjs';
 import { Mini } from '../../../core/ui/look.mjs';
-import { AppRunner } from '../../../genesis/runner.mjs';
+import { AppRunner } from '../../../genesis/index.mjs';
 import { fakeRows } from '../../../genesis/tables.mjs';
 
 export { AppIcon } from './icon.mjs';
@@ -14,9 +14,11 @@ export function rowsFor(spec) {
   let r = seen.get(spec); if (r) return r; r = {}; let fake = null;
   for (const t of spec.tables) if (!t.kind) r[t.id] = t.rows?.length ? t.rows.map((x, i) => ({ ...x, id: `${t.id}_${i}` })) : (fake ||= fakeRows(spec, 5))[t.id]; seen.set(spec, r); return r;
 }
-/** 一支真的能按的手機：用 390 寬排版再縮到放得下。app 給物件時看的是真的資料 */
-export function Phone({ spec, app, page, params, label = '預覽', still, class: c }) {
-  const box = useRef(), dim = useSize(box), k = dim?.w ? Math.min(1, dim.w / 390) : 0, rows = useMemo(() => (spec && !app ? rowsFor(spec) : undefined), [spec, app]), at = page && (spec || app?.spec)?.pages.find((p) => p.id === page), first = at?.of && !params ? { id: `${at.of}_0` } : params;
+/** 正在跑的那幾秒，每秒更新一次；停下來是 0 */
+export function useSeconds(on, from) { const [, tick] = useState(0); useEffect(() => { if (!on) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [on]); return on && from ? Math.max(0, Date.now() - from) : 0; }
+/** 一支真的能按的手機：用 390 寬排版再縮到放得下。app 給物件時看的是真的資料；rows 可以自己給 */
+export function Phone({ spec, app, page, params, rows: given, label = '預覽', still, class: c }) {
+  const box = useRef(), dim = useSize(box), k = dim?.w ? Math.min(1, dim.w / 390) : 0, rows = useMemo(() => given || (spec && !app ? rowsFor(spec) : undefined), [spec, app, given]), at = page && (spec || app?.spec)?.pages.find((p) => p.id === page), first = at?.of && !params ? { id: rows?.[at.of]?.[0]?.id } : params;
   return html`<div class=${cx('ge-phone', c)} ref=${box} role="group" aria-label=${label} style=${{ '--k': k }} data-own-undo>${k > 0 && html`<div class="ge-phone-in" inert=${still ? true : undefined}><${AppRunner} app=${app || spec} page=${page} params=${first} rows=${rows} memory=${!app} still /></div>`}</div>`;
 }
 

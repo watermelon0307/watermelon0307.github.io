@@ -1,6 +1,6 @@
 // 節日
 import { f, circ, rrect } from '../draw.mjs';
-import { A, B, L, O, D, G, C, INK, turn, oval } from './ops.mjs';
+import { A, B, L, O, D, G, C, INK, oval, turn } from './ops.mjs';
 import { star } from './sky.mjs';
 const flame = (x, y, k = 1) => A(`M${x} ${y}c${f(-3.6 * k)}-.5 ${f(-3.8 * k)} ${f(-4.6 * k)} 0 ${f(-9 * k)}c${f(3.8 * k)} ${f(4.4 * k)} ${f(3.6 * k)} ${f(8.500 * k)} 0 ${f(9 * k)}Z`, '#F7B955', 1.2);
 const scallops = (x, y, R, n, r) => { let d = ''; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2; d += `${i ? '' : `M${f(x + Math.cos(a) * R)} ${f(y + Math.sin(a) * R)}`}A${r} ${r} 0 0 1 ${f(x + Math.cos(b) * R)} ${f(y + Math.sin(b) * R)}`; } return d + 'Z'; };

@@ -15,7 +15,7 @@ import { pack, packGroups, sizeOf } from './pack.mjs';
 import { classify, readFeatures } from './classify.mjs';
 import { gridOf, adjOf, plain, bake } from './adjust.mjs';
 import { screenFilter, paintSoft, farThumb } from './soft.mjs';
-import { useMark } from './marking.mjs';
+import { useMark, fair } from './marking.mjs';
 import { inkMark, arrowMark, paintMarks, drawMarks, hitMarks } from './marks.mjs';
 import { readData, take } from './io.mjs';
 
@@ -24,6 +24,9 @@ export const DARK = { '--ink': '#f1f1ef', '--ink-2': '#c3c3c1', '--ink-3': '#8f8
 export const BACKS = [{ v: '#262627', label: '深灰' }, { v: '#111112', label: '黑' }, { v: '#777775', label: '中灰' }];
 const WAIT = 350, LONGEST = 2500, SNAP = 10 * 60000, GEO = ['x', 'y', 'w', 'h', 'rot'], features = new Map();
 export const isPic = (n) => n?.type === 'image';
+
+/** 看內容分類做不成的原因 */
+const WHY = { none: '還沒有能看圖的模型，先用顏色或相似度分', shut: '參考板設成不給模型看，先用顏色或相似度分' };
 
 export class BoardSession {
   constructor(id) {
@@ -65,7 +68,7 @@ export class BoardSession {
   }
   /** 畫在圖上的，收進那張圖裡。先退掉引擎剛記的那一步，復原才只要按一次 */
   absorb(id, edge = false) {
-    const s = this.surface, n = edge ? s.edge(id) : s.node(id); if (!n) return; const free = (p) => p && !p.node, a = edge && free(n.from) && free(n.to) && this.pictureAt(n.from), pic = edge ? (a && inBox(toLocal(a, n.to), { x: 0, y: 0, w: a.w, h: a.h }) ? a : null) : this.pictureAt(centerOf(n)); if (!pic) return; const mark = edge ? arrowMark(n.from, n.to, pic, n.color || '#ff5a47', ((n.width || 3) * 1.5) / s.view.zoom) : inkMark(n, pic);
+    const s = this.surface, n = edge ? s.edge(id) : s.node(id); if (!n) return; const free = (p) => p && !p.node, a = edge && free(n.from) && free(n.to) && this.pictureAt(n.from), pic = edge ? (a && inBox(toLocal(a, n.to), { x: 0, y: 0, w: a.w, h: a.h }) ? a : null) : this.pictureAt(centerOf(n)); if (!pic) return; const mark = edge ? arrowMark(n.from, n.to, pic, n.color || '#ff5a47', ((n.width || 3) * 1.5 * fair(s.view.zoom)) / s.view.zoom) : inkMark(n, pic);
     queueMicrotask(() => { if (!this.surface) return; s.undo(); const now = s.node(pic.id); if (now) s.commit([{ op: 'set', kind: 'node', id: pic.id, value: { 'data.marks': [...(now.data.marks || []), mark] } }], edge ? '畫箭頭' : '畫記號'); });
   }
   // 寫在圖上的字跟著圖走
@@ -141,9 +144,31 @@ export class BoardSession {
   glide() { if (reduced.peek()) return; const el = this.surface.el; el.classList.add('is-gliding'); clearTimeout(this.glideT); this.glideT = setTimeout(() => el.classList.remove('is-gliding'), 460); }
 
   // ── 分類：先擺給人看，按了才存 ──
+  /** 看每一張圖，分成幾堆。看不成就說為什麼，回 null */
+  async groupsFor(list, how) {
+    try {
+      if (how === 'see') return await (await import('./see.mjs')).seeGroups(this, list);
+      const got = [];
+      for (const [i, n] of list.entries()) {
+        const id = n.data.blobId;
+        if (!features.has(id)) {
+          if (i % 6 === 0) this.busy.value = `正在看圖 ${i + 1}／${list.length}`;
+          try { features.set(id, await readFeatures(await blobs.blob(id))); } catch { continue; }     // 原檔讀不到的就不分它
+        }
+        got.push([n.id, features.get(id)]);
+      }
+      return classify(got, how);
+    } catch (e) {
+      console.warn(e);
+      toast(WHY[e?.code] || '這次沒看成，再試一次，或改用顏色分', { tone: 'warn' });
+      return null;
+    } finally { this.busy.value = ''; }
+  }
   async sort(how) {
-    this.endTrial(); const some = this.picked(), list = (some.length > 2 ? this.pictures.filter((n) => some.includes(n.id)) : this.pictures).filter((n) => !n.locked); if (list.length < 3) { toast('有三張以上的圖再來分類', { icon: 'images' }); return; } let groups;
-    try { if (how === 'see') { const { seeGroups } = await import('./see.mjs'); groups = await seeGroups(this, list); } else { const got = []; for (const [i, n] of list.entries()) { if (!features.has(n.data.blobId)) { if (i % 6 === 0) this.busy.value = `正在看圖 ${i + 1}／${list.length}`; const b = await blobs.blob(n.data.blobId); try { features.set(n.data.blobId, await readFeatures(b)); } catch { continue; } } got.push([n.id, features.get(n.data.blobId)]); } groups = classify(got, how); } } catch (e) { console.warn(e); toast(e?.code === 'none' ? '還沒有能看圖的模型，先用顏色或相似度分' : '這次沒看成，再試一次，或改用顏色分', { tone: 'warn' }); return; } finally { this.busy.value = ''; }
+    this.endTrial();
+    const some = this.picked(), list = (some.length > 2 ? this.pictures.filter((n) => some.includes(n.id)) : this.pictures).filter((n) => !n.locked);
+    if (list.length < 3) { toast('有三張以上的圖再來分類', { icon: 'images' }); return; }
+    const groups = await this.groupsFor(list, how);
     const s = this.surface; if (!s || !groups?.length) return; const size = (id) => { const n = s.node(id); return { w: n.w, h: n.h }; }, was = unionBoxes(list), plan = packGroups(groups, size, { ratio: this.view().ratio, gap: settings.peek('board.gap', 12) }), all = sizeOf(new Map(plan.frames.map((f, i) => [i, f]))), o = { x: was.x + was.w / 2 - all.w / 2, y: was.y + was.h / 2 - all.h / 2 }, old = s.getDoc().nodes.filter((n) => n.type === 'frame' && n.data.auto && list.some((k) => k.parentId === n.id)), frameOf = new Map(), low = Math.min(0, ...s.getDoc().nodes.map((n) => n.z || 0)) - 1;
     const born = plan.frames.map((f) => { const id = newId(); f.ids.forEach((k) => frameOf.set(k, id)); return { op: 'add', kind: 'node', id, value: { id, type: 'frame', x: o.x + f.x, y: o.y + f.y, w: f.w, h: f.h, rot: 0, z: low, style: {}, data: { title: f.title, auto: true } } }; });
     this.plan = [...list.map((n) => ({ op: 'set', kind: 'node', id: n.id, value: { parentId: null, groupId: null } })), ...old.map((n) => ({ op: 'del', kind: 'node', id: n.id })), ...born, ...[...plan.spots].map(([id, p]) => ({ op: 'set', kind: 'node', id, value: { x: o.x + p.x, y: o.y + p.y, w: p.w, h: p.h, rot: 0, parentId: frameOf.get(id) } }))];

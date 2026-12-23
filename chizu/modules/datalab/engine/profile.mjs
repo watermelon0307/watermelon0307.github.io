@@ -16,7 +16,7 @@ function bins(sorted, want = 18) {
 function numberFacts(v) {
   const a = Float64Array.from(v.filter((x) => x !== null)).sort(); if (!a.length) return {}; let sum = 0, zero = 0, neg = 0; for (const x of a) { sum += x; if (x === 0) zero++; else if (x < 0) neg++; } const mean = sum / a.length; let sq = 0; for (const x of a) sq += (x - mean) ** 2;
   const f = fences(a), out = f && { ...f, n: 0, ex: [] }; if (out) { for (const x of a) if (x < f.low || x > f.high) { out.n++; if (out.ex.length < 3) out.ex.push(x); } if (a.at(-1) > f.high) out.ex = [...new Set([...a.slice(-3)].reverse().filter((x) => x > f.high))]; }
-  return { min: a[0], max: a.at(-1), sum: tidy(sum), mean: tidy(mean), median: tidy(quantile(a, 0.5)), q1: tidy(quantile(a, 0.25)), q3: tidy(quantile(a, 0.75)), sd: tidy(Math.sqrt(sq / a.length)), zero, neg, out: out?.n ? out : null, hist: bins(Array.from(a)) };
+  return { min: a[0], max: a.at(-1), sum: tidy(sum), mean: tidy(mean), median: tidy(quantile(a, 0.5)), q1: tidy(quantile(a, 0.25)), q3: tidy(quantile(a, 0.75)), sd: tidy(Math.sqrt(sq / a.length)), zero, neg, out: out?.n ? out : null, hist: bins(Array.from(out?.n ? a.filter((x) => x >= f.low && x <= f.high) : a)) };       // 離群的不放進分布圖，不然其他的全擠成一條
 }
 /** 日期照長短挑刻度：兩個月內看每天，四年內看每月，再長看每年 */
 function dateFacts(v) {
@@ -42,7 +42,8 @@ export function columnFacts(c, n) {
   const count = new Map(); let miss = 0, spaces = 0, wide = false; for (const x of c.v) { if (x === null) { miss++; continue; } if (count.size < 60000 || count.has(x)) count.set(x, (count.get(x) || 0) + 1); if (c.type === 'text' && (x !== x.trim() || /[ \u3000]{2}/.test(x))) spaces++; }
   const have = n - miss, top = [...count].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([v, k]) => ({ v, n: k })), base = { name: c.name, type: c.type, fmt: c.fmt, miss, have, distinct: count.size, top, unique: have > 1 && count.size === have };
   if (c.type === 'number') return { ...base, ...numberFacts(c.v) }; if (c.type === 'date') return { ...base, ...dateFacts(c.v) }; if (c.type === 'bool') return base;
-  const blanks = [...count.keys()].filter(isBlankWord), group = count.size <= Math.max(20, have * 0.5) && count.size <= 3000, same = group ? variants(count) : []; wide = group;
+  const blanks = [...count.keys()].filter(isBlankWord), neat = new Map(); for (const [s, k] of count) { const t = s.trim(); if (t) neat.set(t, (neat.get(t) || 0) + k); } const group = count.size <= Math.max(20, have * 0.5) && count.size <= 3000, same = group ? variants(neat) : [];                                                                      // 只差前後空白的算「多的空白」，不算兩種寫法
+  wide = group;
   return { ...base, spaces, blanks, category: count.size > 1 && count.size <= 300 && count.size <= have * (have < 40 ? 0.7 : 0.4), same: same.map((l) => l.slice(0, 6)), mostly: mostly(c.v), split: base.unique || !wide ? splits(c.v) : null };
 }
 /** 完全一樣的列有幾組多出來的 */

@@ -69,12 +69,12 @@
 
 /* ── 區域 ── */
 .sw-z { border-radius: 18px; background: color-mix(in srgb, var(--z, #8f8676) 16%, transparent); color: var(--wi); }
-.sw-z > header { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 22px; font: 600 17px/1.3 var(--f-ui); }
-.sw-z > header b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sw-z > header span { font: 500 14px/1 var(--f-num); opacity: .52; }
+.sw-z > header { position: absolute; left: 0; right: 0; top: 0; height: 46px; display: flex; align-items: center; gap: 9px; padding: 0 22px; font: 600 clamp(17px, calc(12px / var(--cv-zoom, 1)), 30px)/1.3 var(--f-ui); }
+.sw-z > header b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sw-z > header span { font: 500 .82em/1 var(--f-num); opacity: .52; }
 .sw-z > p { position: absolute; left: 24px; right: 24px; top: 46px; margin: 0; font-size: 14px; opacity: .55; pointer-events: none; }
 .sw-z-in { flex: 1; min-width: 0; height: 34px; padding: 0; border: 0; outline: 0; background: none; font: inherit; color: inherit; user-select: text; -webkit-user-select: text; } .sw-z-in:focus-visible { outline: 0; box-shadow: none; } .sw-z-in::placeholder { color: inherit; opacity: .4; }
-.sw-z:is([data-look="cream"], [data-look="polaroid"]) > header { font-family: var(--f-hand); font-size: 21px; font-weight: 400; } .sw-z[data-look="vintage"] > header { font-family: var(--f-serif); }
-.sw-z[data-look="swiss"] { border-radius: 0; background: none; box-shadow: inset 0 2px 0 var(--wi); } .sw-z[data-look="swiss"] > header { padding: 0 2px; font-weight: 700; font-size: 20px; letter-spacing: -.01em; }
+.sw-z:is([data-look="cream"], [data-look="polaroid"]) > header { font-family: var(--f-hand); font-size: clamp(21px, calc(13px / var(--cv-zoom, 1)), 34px); font-weight: 400; } .sw-z[data-look="vintage"] > header { font-family: var(--f-serif); }
+.sw-z[data-look="swiss"] { border-radius: 0; background: none; box-shadow: inset 0 2px 0 var(--wi); } .sw-z[data-look="swiss"] > header { padding: 0 2px; font-weight: 700; font-size: clamp(20px, calc(12px / var(--cv-zoom, 1)), 32px); letter-spacing: -.01em; }
 .sw-z[data-look="glass"], .sw-z[data-look="liquid"] { border-radius: 26px; box-shadow: inset 0 0 0 1px color-mix(in srgb, #fff 40%, transparent); } .is-night .sw-z[data-look="glass"], .is-night .sw-z[data-look="liquid"] { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
 
 /* ── 上面 ── */

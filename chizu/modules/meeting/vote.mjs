@@ -1,9 +1,9 @@
 // 投票：同一台裝置輪流投也行。投的人看不到前面的人投了什麼，結束才一起開票。
 import { html, useState } from '../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Field, Input, Toggle, Empty, menu, sheet, toast, cx } from './kit.mjs';
+import { Btn, IconBtn, Icon, Field, Input, Toggle, Empty, menu, sheet, toast, cx, takeOut } from './kit.mjs';
 import { store } from '../../core/store.mjs';
 import { shortId } from '../../core/id.mjs';
-import { addEntry, change, drop, edit } from './data.mjs';
+import { addEntry, change, edit } from './data.mjs';
 import { castVote, pollLine, pollsOf, tally } from './logic.mjs';
 
 export function Polls({ m }) {
@@ -12,7 +12,7 @@ export function Polls({ m }) {
 }
 function Poll({ m, p }) {
   const t = tally(p), open = p.open, set = (x, label) => change(m.id, 'polls', p.id, x, label);
-  const more = (e) => menu(e.currentTarget, [open ? { label: '現在開票', icon: 'check', run: () => set({ open: false }, '開票') } : { label: '再開放投票', icon: 'rotate-ccw', run: () => set({ open: true }, '再開放投票') }, '-', { label: '刪掉', icon: 'trash', danger: true, run: () => { drop(m.id, 'polls', p.id, '刪掉投票'); toast('刪掉了', { undo: true }); } }]);
+  const more = (e) => menu(e.currentTarget, [open ? { label: '現在開票', icon: 'check', run: () => set({ open: false }, '開票') } : { label: '再開放投票', icon: 'rotate-ccw', run: () => set({ open: true }, '再開放投票') }, '-', { label: '刪掉', icon: 'trash', danger: true, run: () => { takeOut(m.id, 'polls', p.id, '刪掉投票'); toast('刪掉了', { undo: true }); } }]);
   return html`<section class="mt-poll"><header><h3>${p.q}</h3><${IconBtn} n="dots-three" size="s" label="更多" onClick=${more} /></header>
     ${open ? html`<p class="mt-poll-n">${t.total ? `${t.total} 人投了` : '還沒有人投'}</p><div class="mt-keys"><${Btn} icon="hand" onClick=${() => ballot(m.id, p.id)}>輪流投</${Btn}><${Btn} kind="plain" disabled=${!t.total} onClick=${() => set({ open: false }, '開票')}>開票</${Btn}></div>` : html`<${Bars} t=${t} />${t.total > 0 && html`<div class="mt-keys"><${Btn} size="s" icon="gavel" onClick=${() => { addEntry(m.id, { type: 'decision', text: pollLine(p) }); toast('記成決定了', { undo: true }); }}>記成決定</${Btn}></div>`}`}</section>`;
 }

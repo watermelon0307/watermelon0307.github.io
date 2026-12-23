@@ -106,10 +106,10 @@ export function renameLinks(from, to, { keepWords = false, ...opts } = {}) {
   const old = norm(from), next = String(to || '').trim();
   if (!old || !next || old === norm(next) || /[[\]|#^\n]/.test(next)) return 0;
   // 還有別則叫同一個名字時不動，那些連結可能是指它
-  if (store.all('note').some((n) => norm(n.title) === old)) return 0;
+  if (store.all('note', { veiled: true }).some((n) => norm(n.title) === old)) return 0;
   const swap = (s) => (s.includes('[[') ? s.replace(WIKI, (all, name, head, alias) => (norm(name) === old ? `[[${next}${head ? '#' + head : ''}${alias ? '|' + alias : keepWords ? '|' + name.trim() : ''}]]` : all)) : s);
   let n = 0;
-  store.tx('更新連結', () => { for (const x of store.all('note')) if (linksIn(x).some((l) => l.to === old) && editContent(x.id, swap, '更新連結')) n++; }, opts);
+  store.tx('更新連結', () => { for (const x of store.all('note', { veiled: true })) if (linksIn(x).some((l) => l.to === old) && editContent(x.id, swap, '更新連結')) n++; }, opts);
   return n;
 }
 

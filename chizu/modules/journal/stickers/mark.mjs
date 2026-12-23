@@ -1,5 +1,5 @@
 // 手繪記號與心情。只有線，可以換成任何墨色，像自己拿筆畫的。
-import { L, B, D, O, G, turn } from './ops.mjs';
+import { L, turn } from './ops.mjs';
 import { circ } from '../draw.mjs';
 const I = '#55443A', P = (d, w = 2.2) => L(d, I, w), dot = (x, y, r = 1.8) => ({ d: circ(x, y, r), fill: I });
 export const MARK = { name: '記號', cut: false, tint: true, items: {

@@ -47,4 +47,5 @@ export function plan(rows, rules, { dedupe = true, others = [] } = {}) {
   });
 }
 /** 左右對照要標出改了哪裡：頭尾一樣的不標 → [前, 改掉的, 後] */
-export function changedPart(a, b) { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; let j = 0; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++; return [b.slice(0, i), b.slice(i, b.length - j), b.slice(b.length - j)]; }
+export function changedPart(a, b) { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; let j = 0; while (j < a.length - i && j < b.length - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++; const mid = b.slice(i, b.length - j), t = mid.trim(), k = t ? mid.indexOf(t) : 0, len = (t || mid).length;
+  return [b.slice(0, i + k), t || mid, b.slice(i + k + len)]; }                                              // 頭尾的空格留在標記外面，不然看起來像是黏在一起

@@ -61,7 +61,7 @@ export const HUES = { 紅: '#f0998f', 橘: '#f3b27a', 橙: '#f3b27a', 黃: '#ffd
 export function nameIn(input) {
   const said = body(input);
   const q = said.match(/(?:名字|名稱|取名|命名)?(?:叫做?|名為|是)?「([^」]{1,16})」/) || said.match(/(?:名字|名稱)(?:就)?(?:叫做?|是|為)([^，。、！\s]{1,12})/) || said.match(/叫做([^，。、！\s的]{1,12})/); if (q) return q[1].trim();
-  const m = said.match(/(?:做|建立|建|弄|生成|設計|打造|需要|想要|想做|要|來)(?!有|能|可以|求|記)(?:出)?(?:一?(?:個(?!人)|款|套|份|本|座|間|隻))?([^，。、！？\n]{2,18})/); const first = said.split(/[，。、！？\n]/)[0], raw = (m?.[1] || ([...first].length < 13 && !/^(?:記|管|整|收藏|蒐集|每|我要|幫|可以|提醒)/.test(first) ? first : '')).trim(); if (!raw) return '';
+  const m = said.match(/(?:做|建立|建|弄|生成|設計|打造|需要|想要|想做|要|來)(?!有|能|可以|求|記)(?:出)?(?:一?(?:個(?!人)|款|套|份|本|座|間|隻))?([^，。、！？\n]{2,18})/); const first = said.split(/[，。、！？\n]/)[0], raw = (m?.[1] || ([...first].length < 13 && !(/^每/.test(first) && [...first].length < 7 && !/提醒|記/.test(first) ? /^$/ : /^(?:記|管|整|收藏|蒐集|每|我要|幫|可以|提醒)/).test(first) ? first : '')).trim(); if (!raw) return '';
   const s = raw.replace(/^(?:一?(?:個(?!人)|款|套|份|本|座|間|隻)|我的|自己的|專屬的?|簡單的?|可愛的?|漂亮的?|小小的)+/, '').replace(/^(?:可以|能夠?|用來|幫我|讓我|拿來).*$/, '').replace(/^.*的(?=(?:App|應用|網站|小遊戲|遊戲|工具|軟體|程式|本子|清單|系統)$)/i, (x) => (x.length > 9 ? '' : x)).replace(/的?(?:應用程式|應用|程式|軟體|小工具|App|APP|app)$/, '').trim();
   return [...s].length >= 2 && [...s].length <= 12 && !/^(?:可以|能|記錄|管理|整理)/.test(s) ? s : '';
 }

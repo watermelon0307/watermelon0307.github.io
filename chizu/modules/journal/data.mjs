@@ -2,7 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, weekday, isDate } from '../../core/time.mjs';
-import { layoutOf, layoutsOf, makeElements, blankPage, LAYOUTS } from './layouts.mjs';
+import { layoutOf, layoutsOf, blankPage, LAYOUTS } from './layouts.mjs';
 import { elId } from './layouts/kit.mjs';
 import { STYLES, styleOf } from './styles.mjs';
 import { addMood } from '../mood/data.mjs';
@@ -21,7 +21,7 @@ export const needBook = () => mainBook() || newBook();
 const byDate = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt);
 const shutIds = () => new Set(store.all('jbook').filter(isShut).map((b) => b.id));
 /** 看得到的頁（鎖著的本子不算），照日期排 */
-export function allPages() { const shut = shutIds(); return store.all('journal', { archived: false }).filter((p) => p.date && !shut.has(p.bookId)).sort(byDate); }
+export function allPages() { const shut = shutIds(); return store.all('journal', { archived: false }).filter((p) => p.date && !p.report && !shut.has(p.bookId)).sort(byDate); }
 export const pagesIn = (bookId) => store.all('journal').filter((p) => p.bookId === bookId).sort(byDate);
 export const pagesOn = (date) => allPages().filter((p) => p.date === date);
 export const onThisDay = (date) => allPages().filter((p) => p.date.slice(5) === date.slice(5) && p.date.slice(0, 4) !== date.slice(0, 4)).reverse();
@@ -93,8 +93,27 @@ export function settle(e, need = roughLines(e.text, inner(e).w, e.size) * e.lh) 
   const max = e.grow ? Math.max(base, e.grow - e.y) : base; if (all <= base) return e.h === base ? e : { ...e, h: base };
   return { ...e, ...(e.grow && { h0: base, h: Math.min(max, all) }), ...(all > max && { fit: 1 }) };
 }
-/** 縮到最小還是放不下 */
-export const isFull = (e) => !!e.text && roughLines(e.text, inner(e).w, e.size * 0.72) * e.lh * 0.72 > inner(e).h + 2;
+/** 字最多縮到這麼小，再小就不好讀了 */
+export const TIGHT = 0.79;
+/** 這一格最多能長到多高（不含內距） */
+export const roomOf = (e) => (e.grow ? Math.max(e.h0 || e.h, e.grow - e.y) : e.h0 || e.h) - 2 * (e.py || 0);
+const roughFits = (e) => roughLines(e.text, inner(e).w, e.size * TIGHT) * e.lh * TIGHT <= (e.vert ? inner(e).h : roomOf(e)) + 2;
+/** 縮小了還是放不下 */
+export const isFull = (e) => !!e.text && !roughFits(e);
+/** 切成放得下的和剩下的，盡量切在一句話後面 */
+export function cutText(text, fits) {
+  if (fits(text)) return [text, '']; let lo = 0, hi = text.length; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (fits(text.slice(0, m))) lo = m; else hi = m - 1; }
+  const part = text.slice(0, lo), nice = Math.max(...['\n', '。', '！', '？', '!', '?'].map((c) => part.lastIndexOf(c))), at = nice > lo - 60 && nice > 0 ? nice + 1 : Math.max(1, lo); return [text.slice(0, at).replace(/\n+$/, ''), text.slice(at).replace(/^\n+/, '')];
+}
+/** 一格寫滿了：後面的字接到新的一頁，還是放不下就再接。回傳最後那一頁，沒有滿就回傳 null */
+export function spill(page, id, fits = roughFits) {
+  const e = page.elements.find((x) => x.id === id); if (!e?.text) return null; const [head, tail] = cutText(e.text, (text) => fits({ ...e, text })); if (!tail) return null; const kept = head.split('\n').length, late = (e.done || []).filter((i) => i >= kept).map((i) => i - kept);
+  return store.tx('接到下一頁', () => {
+    savePage(page, { elements: setEl(page, id, settle({ ...e, text: head, ...(e.done && { done: e.done.filter((i) => i < kept) }) })) }); let rest = tail, last = null;
+    for (let n = 0; rest && n < 60; n++) { const next = addPage(page.date, page.layout || undefined, { bookId: page.bookId, paper: page.paper }), box = next.elements.find((x) => x.t === 'text' && x.role === e.role) || mainText(next), [now, more] = box ? cutText(rest, (text) => fits({ ...box, text })) : [rest, '']; const done = savePage(next, { elements: box ? setEl(next, box.id, settle({ ...box, text: now, ...(!n && late.length && { done: late }) })) : appendText(next, now) }); last = done; rest = more; }
+    return last;
+  });
+}
 const MAIN = ['body', 'list', 'note', 'n1', 't1'];
 /** 沒指定寫在哪裡時，寫在這一格 */
 export function mainText(page) {
@@ -110,7 +129,7 @@ export function appendText(page, text, role) {
 
 // ---------- 換版型：字和照片跟著搬 ----------
 const RATE = ['stars', 'hearts', 'leaves', 'cups'], clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => (Array.isArray(v) ? v.length : v && Object.keys(v).length)));
-const pic = ({ blob, poster, iw, ih, cap, look, fit }) => ({ blob, poster, iw, ih, ...(cap && { cap }), ...(look && { look }), ...(fit && { fit }) });
+const pic = ({ blob, poster, iw, ih, cap, look, fit, was }) => ({ blob, poster, iw, ih, ...(was && { was }), ...(cap && { cap }), ...(look && { look }), ...(fit && { fit }) });
 function contentOf(page) {
   const k = page.keep || {}, texts = { ...k.texts }, photos = [], cals = [...(k.cals || [])], cells = [...(k.cells || [])], tracks = [...(k.tracks || [])], done = {};
   for (const e of page.elements || []) {
@@ -122,8 +141,10 @@ function contentOf(page) {
   return { texts, done, photos: [...photos, ...(k.photos || [])], cals, cells, tracks };
 }
 const take = (list, fn) => { const i = list.findIndex(fn); return i < 0 ? null : list.splice(i, 1)[0]; };
-function pour(elements, page) {
-  const c = contentOf(page), left = { ...c.texts }, on = page.date && 'day' + weekday(page.date);
+// 隨手貼上去的照片也搬進空的照片位置；記得原本貼在哪裡，換到沒有位置的版型時就放回去
+const SPOT = ['x', 'y', 'w', 'h', 'r', 'frame'], spot = (e) => Object.fromEntries(SPOT.filter((k) => e[k] !== undefined).map((k) => [k, e[k]])), putBack = (p) => { const { was, ...x } = p; return { id: elId(), t: 'photo', ...x, ...was }; };
+function pour(elements, page, loose = []) {
+  const c = contentOf(page), left = { ...c.texts }, back = c.photos.filter((p) => p.was); c.photos = [...c.photos.filter((p) => !p.was), ...back, ...loose.map((e) => ({ ...pic(e), was: spot(e) }))];
   let out = elements.map((e) => {
     if (!e.role) return e;
     if (e.t === 'text' && left[e.role] !== undefined) { const text = left[e.role]; delete left[e.role]; return settle({ ...e, text, ...(c.done[e.role] && e.mark && { done: c.done[e.role] }) }); }
@@ -137,11 +158,11 @@ function pour(elements, page) {
   const rest = Object.entries(left).filter(([r]) => r !== 'title').map((x) => x[1]), home = mainText({ elements: out, date: page.date });
   const lead = left.title !== undefined && home ? [left.title] : [];
   if (home && (lead.length || rest.length)) { out = out.map((e) => (e.id === home.id ? settle({ ...e, text: [...lead, e.text, ...rest].filter(Boolean).join('\n') }) : e)); for (const k of Object.keys(left)) delete left[k]; }
-  void on; return { elements: out, keep: clean({ texts: left, photos: c.photos, cals: c.cals, cells: c.cells, tracks: c.tracks }) };
+  return { elements: [...out, ...c.photos.filter((p) => p.was).map(putBack)], keep: clean({ texts: left, photos: c.photos.filter((p) => !p.was), cals: c.cals, cells: c.cells, tracks: c.tracks }) };
 }
 /** 換成別的版型（或自己的模板），回傳要存的欄位。自己貼上去的東西會留著 */
 export function relayout(page, id) {
-  const t = layoutOf(id) ? null : store.peek(id), next = t ? fromTemplate(t) : blankPage(id), mine = (page.elements || []).filter((e) => !e.role && !e.d && !e.tpl), { elements, keep } = pour(next.elements, page);
+  const t = layoutOf(id) ? null : store.peek(id), next = t ? fromTemplate(t) : blankPage(id), own = (page.elements || []).filter((e) => !e.role && !e.d && !e.tpl), free = (e) => e.t === 'photo' && e.blob && !e.lock, slots = next.elements.some((e) => e.role && e.t === 'photo'), { elements, keep } = pour(next.elements, page, slots ? own.filter(free) : []), mine = slots ? own.filter((e) => !free(e)) : own;
   return { style: next.style, layout: next.layout, paper: next.paper, elements: [...elements, ...mine], keep: Object.keys(keep).length ? keep : null };
 }
 export const spareOf = (page) => ({ photos: page.keep?.photos || [], texts: Object.values(page.keep?.texts || {}) });

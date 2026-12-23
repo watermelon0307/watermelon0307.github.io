@@ -1,6 +1,6 @@
 // 文具
 import { circ, rrect } from '../draw.mjs';
-import { A, B, L, O, D, G, C, INK, turn, oval } from './ops.mjs';
+import { A, B, L, O, D, G, C, INK } from './ops.mjs';
 const T = (...o) => G('rotate(-45 32 32)', o);
 export default { name: '文具', cut: true, items: {
   pen: ['鋼筆', 64, 64, [T(A('M4 32L18 25.500V38.500Z', C.butter), L('M7 32H13.500', INK, 1.2), A('M18 25.500H25V38.500H18Z', '#F1E4C8'), A('M25 24.500H53a7.500 7.500 0 0 1 0 15H25Z', C.navy), L('M31 24.500V39.500', '#F5CD6E', 2), L('M39 28.500H54', '#F5CD6E', 2), L('M36 35.500H52', '#7F9DB6', 1.2))]],

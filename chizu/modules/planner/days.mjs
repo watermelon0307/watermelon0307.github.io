@@ -21,7 +21,7 @@ export function busyList(from, to, exclude = []) {
 }
 // 上鎖空間裡的行程和待辦不顯示，但那段時間還是有事，不能把別的排進去
 function locked(from, to) {
-  const hid = (kind) => store.all(kind).filter((o) => store.veiled(o) && !o.archived), events = hid('event').filter((e) => e.busy !== 'free' && e.status !== 'cancelled');
+  const hid = (kind) => store.all(kind, { veiled: true }).filter((o) => store.veiled(o) && !o.archived), events = hid('event').filter((e) => e.busy !== 'free' && e.status !== 'cancelled');
   const tasks = hid('task').filter((t) => t.plannedAt && isTaskOpen(t) && dateOf(t.plannedAt) >= from && dateOf(t.plannedAt) <= to).map((t) => block(dateOf(t.plannedAt), t.plannedAt, addMinutes(t.plannedAt, t.estimate || 30), '上鎖的事'));
   return !events.length ? tasks : [...tasks, ...expandAll(events, { from, to, tz: calTz() }).filter((o) => !o.allDay && o.event.status !== 'cancelled').map((o) => block(o.date, o.startAt, o.endAt, '上鎖的行程'))];
 }

@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 
 await withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop', path: '/chizu/DEV.md' });
-  await page.evaluate(async () => { const all = await Promise.all(['core/store', 'core/settings', 'core/registry', 'ai/personas', 'ai/skills', 'ai/route', 'ai/limits', 'ai/providers', 'ai/context', 'modules/agents/persona-file', 'modules/agents/module', 'modules/chat/module', 'modules/prompts/module'].map((p) => import(`/chizu/${p}.mjs`))); await all[0].ready; const [St, Se, R, P, K, Ro, L, Pr, C, F] = all; window.X = { store: St.store, settings: Se.settings, R, P, K, Ro, L, Pr, C, F }; });
+  await page.evaluate(async () => { const all = await Promise.all(['core/store', 'core/settings', 'core/registry', 'ai/personas', 'ai/skills', 'ai/route', 'ai/limits', 'ai/providers', 'ai/context', 'modules/agents/persona-file', 'modules/agents/module', 'modules/chat/module', 'modules/prompts/module'].map((p) => import(`/chizu/${p}.mjs`))); await all[0].ready; await all[2].moreReady(); const [St, Se, R, P, K, Ro, L, Pr, C, F] = all; window.X = { store: St.store, settings: Se.settings, R, P, K, Ro, L, Pr, C, F }; });
   const ev = (fn, a) => page.evaluate(`(async (a) => { const { store, settings, R, P, K, Ro, L, Pr, C, F } = window.X; return (${fn})(a); })(${JSON.stringify(a ?? null)})`);
 
   await test('內建的八位都在；改了看得出來，也能還原成原本的', async () => {

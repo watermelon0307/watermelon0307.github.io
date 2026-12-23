@@ -120,7 +120,7 @@ const takeSimple = (put, p, now) => { const x = plainPage(p, now); return takePa
 const remind = (a, i, app) => ({ id: 'remind' + (i + 1), name: a.name, flow: { trigger: { type: 'repeat', every: a.every, ...(a.every === 'week' ? { days: a.days.length ? a.days : [7] } : null), time: a.time }, nodes: [{ id: 'tell', type: 'notification.send', name: '提醒我', params: { title: app, body: a.text || a.name, channel: 'app' }, dependsOn: [] }] } });
 async function logicStage(c) {
   const j = c.job(), plan = onlyOn(j.plan), now = assemble(j), automations = plan.autos.map((a, i) => remind(a, i, now.name)), assistant = plan.helper ? { name: plan.helper.name, greeting: '想找什麼、記什麼，直接說。', prompt: plan.helper.prompt, can: { read: true, create: true, update: true, delete: false, external: false } } : null;
-  let on = {}, dropped = []; if (plan.rules?.length) {
+  let on = {}, dropped = j.noRules ? ['會自動做的事這次先沒做，之後用說的就能加'] : []; if (plan.rules?.length) {
     const put = (x) => ({ ...j, parts: { ...j.parts, logic: { automations, assistant, on: x.on } } }), read = (raw) => { const { value, dropped: d } = cleanPart(raw), out = {}; for (const t of list(value.tables)) if (t?.id && t.on) out[t.id] = Object.fromEntries(Object.entries(t.on).filter(([k]) => ['created', 'updated', 'deleted'].includes(k))); return { on: safeLoops(out, d), dropped: d, raw: value }; };
     const r = await settle(c, { ask: logicAsk({ tables: now.tables.filter((t) => !t.kind), rules: plan.rules }), read, put, take: (spec) => ({ on: Object.fromEntries(spec.tables.filter((t) => t.on && Object.keys(t.on).length).map((t) => [t.id, t.on])) }) }); on = r.value.on; dropped = r.dropped;
   }

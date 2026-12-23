@@ -8,6 +8,8 @@ import { Icon, Btn, Row, List } from '../../core/ui/base.mjs';
 import { Input, Area, Field, Select, Toggle, Search } from '../../core/ui/form.mjs';
 import { DateField } from '../../core/ui/pickers.mjs';
 import { sheet, confirm, toast } from '../../core/ui/overlay.mjs';
+import { ToolPreview, ToolArgs } from '../../core/ui/preview.mjs';
+import { labelOf } from '../../core/preview.mjs';
 import { defineBlock } from '../registry.mjs';
 import { Box, Tool } from './kit.mjs';
 import { has, foldText } from '../../core/find.mjs';
@@ -15,10 +17,8 @@ import { has, foldText } from '../../core/find.mjs';
 // ── 執行 ──
 const PLACES = { 今天: () => today(), 現在: () => hm(), 這篇: (id) => { const o = store.peek(id); return o ? titleOf(o) : ''; } };
 export const fillWords = (v, noteId) => (typeof v === 'string' ? v.replace(/\{(今天|現在|這篇)\}/g, (_, k) => PLACES[k](noteId)) : Array.isArray(v) ? v.map((x) => fillWords(x, noteId)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillWords(x, noteId)])) : v);
-const Preview = ({ value }) => (Array.isArray(value) ? html`<ul class="eb-pv">${value.map((x) => html`<li key=${x.title}><b>${x.title}</b>${x.before != null && html`<del>${String(x.before)}</del>`}${x.after != null && html`<ins>${String(x.after)}</ins>`}</li>`)}</ul>` : value ? html`<p class="eb-pv-t">${String(value)}</p>` : null);
-const Args = ({ tool, args }) => { const l = Object.entries(args).filter(([, v]) => v !== '' && v != null); return l.length ? html`<dl class="eb-args">${l.map(([k, v]) => html`<div key=${k}><dt>${labelOf(tool.params?.properties?.[k], k)}</dt><dd>${typeof v === 'object' ? JSON.stringify(v) : String(v)}</dd></div>`)}</dl>` : null; };
 /** 執行前先給看：回 true 才會做 */
-export const askTool = ({ tool, args, preview }) => confirm({ title: `${tool.title}？`, ok: '執行', danger: tool.perm === 'delete', body: preview ? html`<${Preview} value=${preview} />` : html`<${Args} tool=${tool} args=${args} />` });
+export const askTool = ({ tool, args, preview }) => confirm({ title: `${tool.title}？`, ok: '執行', danger: tool.perm === 'delete', body: preview ? html`<${ToolPreview} value=${preview} />` : html`<${ToolArgs} tool=${tool} args=${args} />` });
 
 function ButtonBlock({ block, update, api, readOnly, selected }) {
   const pane = usePane(), [busy, setBusy] = useState(false), act = block.action, tool = act?.tool ? tools.get(act.tool) : null, name = block.label || tool?.title || '按鈕';
@@ -38,7 +38,6 @@ function ButtonBlock({ block, update, api, readOnly, selected }) {
 
 // ── 設定 ──
 // 說明是寫給模型看的，尾巴常帶格式（HH:mm、YYYY-MM-DD），給人看的時候拿掉
-const labelOf = (p, k) => String(p?.title || p?.description || k).split(/[。，；：（(\n]/)[0].replace(/\s*(?:HH:mm|YYYY-MM-DD(?:THH:mm)?|ISO|例如).*$/, '').slice(0, 24) || k;
 // 工具的說明是寫給模型看的：只留第一句，提到參數或別的工具名稱的就不顯示
 const plain = (t) => { const s = String(t.desc || '').split(/[。；\n]/)[0].split(/[（(]/)[0].trim(); return /[a-z]+[_A-Z]|\b[a-z]{2,}\b.*[：:]|使用者|用戶/.test(s) || s.length > 46 ? '' : s; };
 const rank = (t, w) => { const name = foldText(t.title), k = foldText(w); return name.startsWith(k) ? 3 : name.includes(k) ? 2 : has([t.desc, t.keywords], w) ? 1 : 0; };

@@ -26,8 +26,8 @@ function useRoom(s, on) {
     const f = s.surface, was = f.view, tall = f.el.clientHeight, old = { top: 60, bottom: 84, left: 12, right: 12 };
     f.setOptions({ insets: { ...old, bottom: Math.round(tall * 0.5) } });
     f.fit(ids, { maxZoom: 40, padding: 12, ms: 220 });
-    const moved = f.view;
-    return () => { if (!s.surface) return; f.setOptions({ insets: old }); if (Math.abs(f.view.zoom / moved.zoom - 1) < 0.02) f.setView(was, 220); };
+    let moved = null; const landed = setTimeout(() => { moved = f.view.zoom; }, 300);      // 等動畫停了才知道移到哪裡
+    return () => { clearTimeout(landed); if (!s.surface) return; f.setOptions({ insets: old }); if (!moved || Math.abs(f.view.zoom / moved - 1) < 0.02) f.setView(was, 220); };
   }, [on]);
 }
 const chosen = (s) => { s.rev.value; s.sel.value; return s.picked().map((id) => s.surface.node(id)).filter(Boolean); };

@@ -105,8 +105,8 @@ function revert(entry, dir) {
   schedule(); emit({ type: 'change', label: (dir === 'undo' ? '復原：' : '重做：') + entry.label, source: 'undo', at: nowISO(), changes: inverse });
 }
 
-// 上鎖的空間（modules/spaces）先遮起來的東西。只影響 archived:false 的「現在的」清單：
-// 要完整資料的（同步、備份、匯出）本來就拿全部，不會把鎖著的當成刪掉了
+// 上鎖的空間（modules/spaces）先遮起來的東西：all() 一律不給，畫面才不會不小心露出來。
+// 要完整資料的（同步、備份、搜尋索引）用 everything()，不會把鎖著的當成刪掉了
 let hidden = null; const veilSig = signal(0);
 
 export const store = {
@@ -115,12 +115,13 @@ export const store = {
   get(id) { if (!id) return null; osig(id).value; return map.get(id) || null; },
   peek: (id) => map.get(id) || null,
   has: (id) => map.has(id),
-  // 某一種物件的全部（不含垃圾桶）。opts.trash 只看垃圾桶；opts.archived=false 不含封存
-  all(kind, { trash = false, archived = true } = {}) {
+  // 某一種物件的全部（不含垃圾桶）。opts.trash 只看垃圾桶；opts.archived=false 不含封存；
+  // opts.veiled 連上鎖空間裡的也要（含封存）：只給不會顯示內容的用途，例如算忙不忙、改連結
+  all(kind, { trash = false, archived = true, veiled = false } = {}) {
     ksig(kind).value;
     let c = kindCache.get(kind);
-    if (!c) { c = [...map.values()].filter((o) => o.kind === kind); kindCache.set(kind, c); c.live = c.filter(alive); c.active = c.live.filter((o) => !o.archived && !hidden?.(o)); c.dead = c.filter((o) => o.deletedAt); }
-    return trash ? c.dead : archived ? c.live : c.active;
+    if (!c) { c = [...map.values()].filter((o) => o.kind === kind); kindCache.set(kind, c); c.whole = c.filter(alive); c.live = hidden ? c.whole.filter((o) => !hidden(o)) : c.whole; c.active = c.live.filter((o) => !o.archived); c.dead = c.filter((o) => o.deletedAt); }
+    return trash ? c.dead : veiled ? c.whole : archived ? c.live : c.active;
   },
   where(kind, fn, opts) { return store.all(kind, opts).filter(fn); },
   everything({ trash = false } = {}) { ksig('*').value; return [...map.values()].filter((o) => (trash ? o.deletedAt : alive(o))); },

@@ -6,14 +6,13 @@ import { usePlace } from '../../../ai/context.mjs';
 import { needsOf } from '../../../genesis/install.mjs';
 import { bgOf } from '../../../genesis/theme.mjs';
 import { templateOf } from '../templates/index.mjs';
-import { AppIcon, Phone, LookPick, MODES } from '../home/parts.mjs';
+import { AppIcon, Phone, LookPick, MODES, useSeconds } from '../home/parts.mjs';
 import { job, live, loadJob, start, discard, run, pause, stop, approve, redo, undoRedo, fillRest, switchTo, useModel, specOfJob, togglePage, toggleField, toggleChange, addField, addPage, tell, patch, create } from './job.mjs';
 import { KINDS, costOf, stepsFor, planNow, pageSays, assemble } from './stages.mjs';
 import { choices, modelFor, estimate, spentText } from './model.mjs';
 import { buildDraft } from './compose.mjs';
 
 const secs = (ms) => (ms < 1000 ? '不到 1 秒' : ms < 60000 ? `${Math.round(ms / 1000)} 秒` : `${Math.floor(ms / 60000)} 分 ${Math.round((ms % 60000) / 1000)} 秒`);
-export function useSeconds(on, from) { const [, tick] = useState(0); useEffect(() => { if (!on) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [on]); return on && from ? Math.max(0, Date.now() - from) : 0; }
 const peek = (spec, page) => sheet(() => html`<div class="ge-peek"><${Phone} spec=${spec} page=${page} /><p>可以按按看。裡面是範例，做好之後是空的。</p></div>`, { title: '看看樣子', size: 'm' });
 
 // ---------- 計畫 ----------
@@ -32,7 +31,7 @@ function Plan({ j, pane, wide }) {
   const make = async () => { if (model) return approve(); setBusy(true); try { finish(pane); } catch (e) { console.error(e); toast(e.message, { tone: 'bad' }); setBusy(false); } };
   const swap = (e) => menu(e, [...alts.map((x) => ({ label: x.name, icon: x.icon, hint: x.desc, run: () => start({ ...j, pick: x.id, by: 'skeleton' }) })), alts.length ? '-' : null, { label: '照我說的欄位做一個新的', icon: 'square-dashed', run: () => start({ ...j, pick: 'scratch', by: 'skeleton' }) }, { label: '看全部骨架', icon: 'layout-template', run: () => pane.go('#/genesis/templates') }], { title: '換一個骨架', width: 300 });
   const pageRow = (x) => html`<li key=${x.id} class=${cx(x.off && 'is-off')}><${Icon} n=${x.icon || 'file-text'} /><span><b>${x.title}</b>${x.what && html`<small>${x.what}</small>`}</span><${Check} on=${!x.off} label=${x.off ? `加回「${x.title}」` : `不要「${x.title}」`} onChange=${() => togglePage(x.id)} /></li>`;
-  return html`<${Frame} j=${j} pane=${pane} title="做之前先看一下" foot=${html`<div class="ge-foot">${cost && html`<p>${cost.text}</p>`}<span class="sp" />${!wide && html`<${Btn} icon="smartphone" onClick=${() => peek(specOfJob(j))}>看看樣子</${Btn}>`}<${Btn} kind="primary" busy=${busy} disabled=${!p.pages.some((x) => !x.off && !x.of)} onClick=${make}>${model ? '照這樣做' : '就做這個'}</${Btn}></div>`}>
+  return html`<${Frame} j=${j} pane=${pane} title="做之前先看一下" foot=${html`<div class="ge-foot">${cost && html`<p>${wide ? cost.text : cost.short}</p>`}<span class="sp" />${!wide && html`<${Btn} icon="smartphone" onClick=${() => peek(specOfJob(j))}>看看樣子</${Btn}>`}<${Btn} kind="primary" busy=${busy} disabled=${!p.pages.some((x) => !x.off && !x.of)} onClick=${make}>${model ? '照這樣做' : '就做這個'}</${Btn}></div>`}>
     <header class="ge-name"><${IconField} value=${p.icon} size=${56} color=${bgOf(p.color)} onChange=${(icon) => patch({ icon: icon || p.icon })} /><div><input value=${p.name} maxlength="24" aria-label="名稱" onChange=${(e) => patch({ name: e.target.value.trim() || '' })} /><p>${p.desc}</p></div></header>
     <p class=${cx('ge-by', model && 'is-ai')}><${Icon} n=${model ? 'sparkles' : 'blocks'} />${model ? html`<span>模型照你的話規劃的</span><button type="button" class="cz-link" onClick=${() => switchTo('skeleton')}>改用現成骨架</button>` : html`<span>${t ? `用現成骨架「${t.name}」拼的` : '照你說的欄位，用現成的零件拼的'}</span><button type="button" class="cz-link" onClick=${swap}>換一個</button>${modelFor(null, { images: j.images.length > 0 }) && j.said ? html`<button type="button" class="cz-link" onClick=${() => switchTo('model')}>改請模型設計</button>` : ''}`}</p>
     ${!model && j.mode !== 'quick' && j.said && !modelFor() && html`<${Note} icon="plug-zap">還沒接上模型，所以先用骨架。接上之後可以照你的話從頭設計。<a href="#/agents/models">接上模型</a></${Note}>`}

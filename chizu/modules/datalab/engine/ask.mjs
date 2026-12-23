@@ -14,6 +14,12 @@ const FILLER = /最近|目前|現在|[的了嗎呢吧啊喔是在有和與跟及
 
 const MONEY = /金額|費|價|收入|支出|營收|銷售|花|分數|成績|時數|數量|amount|price|total|cost|sales|score/i;
 
+// 沒說是哪一欄時，從動詞猜：賣得最好看售出，花最多看金額
+const HINTS = [[/熱銷|銷量|賣得?|賣出/, /售|銷|賣|數量|qty|sold|sales/i], [/賺了?|營收|進帳/, /營收|收入|利潤|毛利|金額|revenue|income/i], [/花了?|貴/, /金額|花費|支出|費用|價|cost|amount/i]];
+const hintOf = (text, nums) => { for (const [word, col] of HINTS) { const c = word.test(text) && nums.find((x) => col.test(x.name)); if (c) return { c, word }; } return null; };
+/** 「單價乘以數量」→ 先多算一欄，再拿那一欄統計 */
+function product(q, nums) { const m = /\s*(乘以|乘上|乘|×|\*)\s*/.exec(q); if (!m) return null; const a = namesIn(q.slice(0, m.index), nums).hit.at(-1), b = namesIn(q.slice(m.index + m[0].length), nums).hit[0]; if (!a || !b || b.at > 2) return null; return { from: a.at, to: m.index + m[0].length + b.at + b.w.length, step: { op: 'compute', name: `${a.c.name}×${b.c.name}`, formula: `{${a.c.name}} * {${b.c.name}}` } }; }
+
 /** 日期範圍的說法 → 一個條件 */
 function when(q, c, now) {
   const [y, m] = [+now.slice(0, 4), +now.slice(5, 7)], ago = (k) => { const n = y * 12 + m - 1 - k; return `${Math.floor(n / 12)}-${two((n % 12) + 1)}`; }, is = (value) => ({ col: c.name, is: 'is', value }); let r;
@@ -34,7 +40,7 @@ export function readAsk(text, cols, now = new Date().toISOString()) {
   const CMP = [[new RegExp(`(?:介於|在)?\\s*${NUM}\\s*(?:到|至|~|～|-)\\s*${NUM}(?:\\s*(?:元|塊|之間|的))`), (m) => ({ is: 'between', value: readN(m[1]), to: readN(m[2]) })], [new RegExp(`(?:大於或?等於|至少|不低於|>=)\\s*${NUM}|${NUM}\\s*(?:元|塊)?以上`), (m) => ({ is: '>=', value: readN(m[1] ?? m[2]) })], [new RegExp(`(?:小於或?等於|最多|不超過|<=)\\s*${NUM}|${NUM}\\s*(?:元|塊)?以下`), (m) => ({ is: '<=', value: readN(m[1] ?? m[2]) })], [new RegExp(`(?:大於|超過|高於|多於|>)\\s*${NUM}`), (m) => ({ is: '>', value: readN(m[1]) })], [new RegExp(`(?:小於|低於|少於|不到|不足|<)\\s*${NUM}`), (m) => ({ is: '<', value: readN(m[1]) })]];
   if (nums.length) for (const [re, make] of CMP) { const m = re.exec(q); if (!m) continue; const w = make(m); if (w.value === null || Number.isNaN(w.value)) continue; const c = about(m.index); filters.push({ col: c.name, ...w }); q = eat(q, re); }
   // 2. 前幾名
-  let limit = 0; const lm = /(?:前|最[高大多貴低小少]的?)\s*(\d+|[一二兩三四五六七八九十]+)\s*(?:名|筆|個|大|項|位|列)?|(?:top)\s*(\d+)/i.exec(q); if (lm) { limit = readN(lm[1] ?? lm[2]) || 0; if (/^前|^top/i.test(lm[0])) q = eat(q, new RegExp(esc(lm[0]))); else q = q.replace(lm[0], lm[0].slice(0, 2) + '\u0001'); }
+  let limit = 0; const lm = /(?:前|最(?:高|大|多|貴|低|小|少|便宜|長|短|重|輕)的?)\s*(\d+|[一二兩三四五六七八九十]+)\s*(?:名|筆|個|大|項|位|列)?|(?:top)\s*(\d+)/i.exec(q); if (lm) { limit = readN(lm[1] ?? lm[2]) || 0; if (/^前|^top/i.test(lm[0])) q = eat(q, new RegExp(esc(lm[0]))); else q = q.replace(lm[0], lm[0].replace(/\s*(\d+|[一二兩三四五六七八九十]+)\s*(名|筆|個|大|項|位|列)?$/, '\u0001')); }
   // 3. 欄裡的值：「吃飯」→ 分類是吃飯；前面有「除了／不含」就是排除
   for (const c of cats) { const got = []; let not = false; for (const { v } of [...(c.top || [])].filter((x) => typeof x.v === 'string' && x.v.length > 1).sort((a, b) => b.v.length - a.v.length)) { const i = q.toLowerCase().indexOf(v.toLowerCase()); if (i < 0) continue; const k = i + v.length, before = q.slice(Math.max(0, i - 3), i); if (/除了|不含|排除|不算|扣掉|沒有$/.test(before)) not = true; got.push(v); q = q.slice(0, i) + '\u0001'.repeat(k - i) + q.slice(k); } if (got.length) filters.push({ col: c.name, is: not ? 'not' : 'is', value: got.length > 1 ? got : got[0] }); } if (filters.some((w) => w.is === 'not')) q = eat(q, /除了|不含|排除|不算|扣掉|以外/g);
   // 4. 切日期的刻度要先認，「每個月」才不會被當成幾月
@@ -42,10 +48,12 @@ export function readAsk(text, cols, now = new Date().toISOString()) {
   if (dates.length) { const near = namesIn(q, dates).hit[0]?.c || dates[0], w = when(q, near, now); if (w) { filters.push(w[1]); q = q.replace(w[0], '\u0001'); } }
   // 5. 算法
   const fnHit = FN_WORDS.find(([, re]) => re.test(q)), top = TOP.test(q), low = LOW.test(q); for (const [, re] of FN_WORDS) q = eat(q, re); const share = /占比|比例|佔比|百分比|佔|占/.test(text), relate = /關係|相關|關聯|影響/.test(text); let fn = fnHit?.[0]; q = eat(eat(q, TOP), LOW);
-  const { hit, rest } = namesIn(q, cols), nHit = hit.filter((h) => h.c.type === 'number'), gHit = hit.filter((h) => h.c.type !== 'number' && !(h.c.type === 'date' && !part && !trend)), left = rest.replace(/\u0001/g, '').replace(FILLER, ''), where = filters.length ? [{ op: 'filter', where: filters }] : [], out = (steps, look) => ({ steps: [...where, ...steps], look, left });
+  const times = product(q, nums); if (times) q = q.slice(0, times.from) + '\u0001'.repeat(times.to - times.from) + q.slice(times.to); const hint = times || namesIn(q, nums).hit.length ? null : hintOf(q, nums); if (hint) q = eat(q, hint.word);
+  const { hit, rest } = namesIn(q, cols), nHit = hit.filter((h) => h.c.type === 'number'), gHit = hit.filter((h) => h.c.type !== 'number' && !(h.c.type === 'date' && !part && !trend)), left = rest.replace(/\u0001/g, '').replace(FILLER, ''), where = [...(filters.length ? [{ op: 'filter', where: filters }] : []), ...(times ? [times.step] : [])], out = (steps, look) => ({ steps: [...where, ...steps], look, left });
 
+  if (fn === 'count' && (hint || nHit.length) && !/筆|列|次/.test(text)) fn = 'sum';                       // 「賣出幾個」要加起來，不是數有幾列
   if (relate && nHit.length > 1) return out([], { type: 'scatter', x: nHit[0].c.name, y: nHit[1].c.name });
-  const money = nHit[0]?.c || (fn === 'count' || fn === 'distinct' ? null : nums.find((c) => MONEY.test(c.name)) || nums.find((c) => !c.unique)), byCol = gHit.filter((h) => h.c.type !== 'date').map((h) => ({ col: h.c.name })), bare = !nHit.length && !gHit.length && !part && !trend && !filters.length && !fn && !top && !low; if (bare) return null;
+  const money = (times && { name: times.step.name, type: 'number' }) || nHit[0]?.c || (fn === 'count' || fn === 'distinct' ? null : hint?.c) || (fn === 'count' || fn === 'distinct' ? null : nums.find((c) => MONEY.test(c.name)) || nums.find((c) => !c.unique)), byCol = gHit.filter((h) => h.c.type !== 'date').map((h) => ({ col: h.c.name })), bare = !times && !nHit.length && !gHit.length && !part && !trend && !filters.length && !fn && !top && !low; if (bare) return null;
   if (part || trend) { const c = hit.find((h) => h.c.type === 'date')?.c || dates[0]; if (c) { const by = part || (c.days <= 62 ? 'day' : c.days <= 1500 ? 'month' : 'year'); byCol.unshift({ col: c.name, by }); } }
   // 「分類有幾種」問的是分類自己，不是照分類分組
   if (fn === 'distinct' && byCol.length && !part) { const c = byCol.pop(); const v = { col: c.col, fn: 'distinct' }; return out([{ op: 'group', by: byCol, values: [v] }], { type: byCol.length ? 'bar' : 'number' }); }

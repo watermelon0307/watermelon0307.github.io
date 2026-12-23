@@ -34,6 +34,7 @@ export default function Privacy() {
   const rule = { ...PERM_DEFAULT, ...settings.get('perm.class', {}) }, by = (v) => Object.keys(PERMS).filter((p) => rule[p] === v).map((p) => PERMS[p]).join('、');
   return html`<${LockGroup} />
     <${Group} title="芝芝"><${Switch} id="local" k="ai.localOnly" title="純本機模式" sub="任何內容都不送出去。雲端模型、官方語音和推播會停用。" />
+      <${Switch} id="weather" k="weather.on" title="查天氣" sub="衣櫃和旅行會用到。打開後，會把地名和大概的位置送到 open-meteo.com" />
       <${Jump} id="kinds" title="芝芝能看哪些資料" sub="健康紀錄、證件和設了密碼的內容，預設就不給看" meta=${hid ? `${hid} 種不給看` : '一般資料'} href="#/agents/perms" />
       <${Jump} id="perms" title="芝芝能做哪些事" sub=${by('ask') ? `每次會先問：${by('ask')}` : '都不會先問'} href="#/agents/perms" />
       <${Jump} id="secrets" title="金鑰與密碼" sub="加密存在這台裝置，不會出現在匯出檔裡" href="#/agents/keys" /></${Group}>

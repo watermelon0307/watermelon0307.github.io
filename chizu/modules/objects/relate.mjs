@@ -29,7 +29,7 @@ const FIELD = {
 };
 const WRITTEN = ['note', 'journal', 'idea', 'letter', 'clip', 'quote', 'sticky', 'reflection', 'inbox'];      // 內文提到就算
 export const GROUPS = {
-  person: { name: '人', icon: 'users', of: { person: '認識的人', place: '常一起來的人', book: '相關的人', project: '一起做的人', course: '老師和同學' } }, event: { name: '行程', icon: 'calendar-blank', of: { person: '一起的行程', place: '去過的日子' } }, gift: { name: '禮物', icon: 'gift' }, note: { name: '筆記', icon: 'note-pencil', of: { person: '提到他的筆記', place: '提到這裡的筆記', book: '心得和摘錄' } },
+  person: { name: '人', icon: 'users', of: { person: '認識的人', place: '常一起來的人', book: '相關的人', project: '一起做的人', course: '老師和同學' } }, event: { name: '行程', icon: 'calendar-blank', of: { person: '一起的行程', place: '在這裡的行程' } }, gift: { name: '禮物', icon: 'gift' }, note: { name: '筆記', icon: 'note-pencil', of: { person: '提到他的筆記', place: '提到這裡的筆記', book: '心得和摘錄' } },
   task: { name: '待辦', icon: 'check-square' }, photo: { name: '照片', icon: 'images', of: { person: '照片', place: '在這裡的照片' } }, media: { name: '影音', icon: 'film-strip' }, expense: { name: '花費', icon: 'coins', of: { person: '一起花的錢', place: '在這裡花的錢' } }, mail: { name: '信件', icon: 'envelope-simple' },
   place: { name: '地點', icon: 'map-pin', of: { person: '有關的地方' } }, project: { name: '專案', icon: 'kanban' }, course: { name: '課程', icon: 'graduation-cap' }, book: { name: '書', icon: 'book' }, work: { name: '作品', icon: 'palette' }, item: { name: '物品', icon: 'package' }, idea: { name: '靈感', icon: 'lightbulb' }, other: { name: '其他', icon: 'link-simple' }
 };

@@ -7,8 +7,8 @@ import { openColumn } from './columns.mjs';
 import { PAGE } from './client.mjs';
 
 const ROW = 36, MAXH = 8e6;                                                       // 瀏覽器的捲動高度有上限，太多列時按比例換算
-const wide = (s) => [...String(s)].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e7f ? 14 : 7.8), 0);
-const widthOf = (c, facts) => Math.round(Math.min(280, Math.max(76, 52 + wide(c.name), 26 + Math.max(0, ...(facts?.top || []).slice(0, 5).map((x) => wide(show(x.v, c))), ...(c.type === 'number' ? [wide(show(facts?.max ?? 0, c))] : [])))));
+const wide = (s) => [...String(s)].reduce((a, ch) => a + (ch.charCodeAt(0) > 0x2e7f ? 14.5 : 8.8), 0);
+const widthOf = (c, facts) => Math.round(Math.min(280, Math.max(76, 52 + wide(c.name), 30 + Math.max(0, ...(facts?.top || []).slice(0, 5).map((x) => wide(show(x.v, c))), ...(c.type === 'number' ? [wide(show(facts?.max ?? 0, c))] : [])))));
 
 export function RowsView({ lab }) {
   const [raw, setRaw] = useState(false), out = lab.out.value, ver = lab.ver.value, changed = lab.steps.length > 0, meta = lab.meta.value.main, cols = raw ? meta?.cols || [] : out.cols, n = raw ? out.before : out.n;

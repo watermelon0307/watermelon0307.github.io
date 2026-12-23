@@ -34,7 +34,7 @@ function Row({ ctx, days, list, rh, dense, gut, draft, notes }) {
     ${days.map((d, c) => html`<${Cell} key=${d} ctx=${ctx} d=${d} col=${c} gut=${gut} notes=${notes} aim=${aim(d)} />`)}
     <div class="cv-wk-l" style=${{ top: head + 'px', gridAutoRows: lane + 'px' }}>
       ${bars.map((b) => html`<${Chip} key=${b.item.key} item=${b.item} left=${b.left} right=${b.right} class=${cx(draft?.mode === 'move' && draft.key === b.item.key && 'is-hole')} style=${{ gridColumn: `${b.col + 1} / span ${b.span}`, gridRow: b.lane + 1 }} />`)}
-      ${more.map((n, c) => n > 0 && html`<button type="button" class="cv-more" key=${'m' + c} style=${{ gridColumn: c + 1, gridRow: fit }} onClick=${(e) => { e.stopPropagation(); dayPop(e.currentTarget, ctx, days[c]); }}>${dense ? `+${n}` : `還有 ${n} 件`}</button>`)}</div></div></div>`;
+      ${more.map((n, c) => n > 0 && html`<button type="button" class="cv-more" key=${'m' + c} style=${{ gridColumn: c + 1, gridRow: fit }} onClick=${(e) => { e.stopPropagation(); dayPop(e.currentTarget, ctx, days[c]); }}>${dense && fit > 1 ? `+${n}` : `${fit > 1 ? '還有 ' : ''}${n} 件`}</button>`)}</div></div></div>`;
 }
 
 export function WallView({ ctx }) {

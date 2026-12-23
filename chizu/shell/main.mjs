@@ -2,7 +2,7 @@
 import { html, render, effect } from '../core/lib.mjs';
 import { ready, store, flush, saveState, loaded } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
-import { modules, defineCommand } from '../core/registry.mjs';
+import { modules, defineCommand, holdMore, moreReady } from '../core/registry.mjs';
 import { startTheme, setLook, defineTheme, pickTheme } from '../core/theme.mjs';
 import { startReminders } from '../core/remind.mjs';
 import { go, goBack, canBack, openSplit, route, closeSplit, split } from '../core/router.mjs';
@@ -27,12 +27,14 @@ defineCommand({ id: 'look', title: '切換外觀', icon: 'palette', keys: 'alt+u
 defineCommand({ id: 'bring-over', title: '把登入前寫的搬過來', icon: 'package-open', keywords: '帳號 登入 不見了 找不到 訪客 資料', when: () => me.peek().signedIn, run: () => import('../core/owner.mjs').then((m) => m.askOwner({ force: true })) });
 for (const t of allThemes()) defineCommand({ id: 'theme-' + t.id, title: '主題：' + t.name, icon: 'swatch-book', keywords: `外觀 介面 ${t.desc}`, run: () => pickTheme(t.id) });
 
+let loadedAll; holdMore(new Promise((ok) => { loadedAll = ok; }));
 const root = document.getElementById('app');
 render(html`<${App} />`, root); document.documentElement.classList.add('is-up');
 await ready; loaded.value = true;
-await loadModules(); try { const n = store.mend(); if (n) console.info(`有 ${n} 筆資料的欄位不對，先用說得通的值顯示`); } catch (e) { console.error(e); } booting.value = false;
+await loadModules(); loadedAll(); try { const n = store.mend(); if (n) console.info(`有 ${n} 筆資料的欄位不對，先用說得通的值顯示`); } catch (e) { console.error(e); } booting.value = false;
 for (const m of modules.values()) { try { m.onBoot?.(); } catch (e) { console.error('模組開機出錯', m.id, e); } }
-startReminders();
+// 第一個畫面畫完，再載入各模組的工具、搜尋、指令與提醒；分頁在背景時不會有下一格，所以另外設個上限
+const drawn = new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 200); }), whole = drawn.then(moreReady);
 // 登入前寫的東西在另一份資料裡，問一聲要不要搬過來
 if (me.peek().signedIn) setTimeout(() => import('../core/owner.mjs').then((m) => m.askOwner()).catch((e) => console.warn(e)), 1200);
 
@@ -51,6 +53,12 @@ store.on((e) => { if (e.type === 'change' && !settings.peek('persist') && naviga
 const q = new URLSearchParams(location.search);
 if (q.has('capture')) openCapture(); if (q.has('share')) import('./intake.mjs').then((m) => m.takeShare()); if (q.has('capture') || q.has('share')) history.replaceState(history.state, '', location.pathname + location.hash);
 if ('launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
+// 檔案拖到沒有人接的地方也收進來；不攔的話，瀏覽器會離開芝芝去開那個檔案。
+// 芝芝畫面上的圖片被拖動時，瀏覽器也會說它帶著檔案，那不是要放進來的
+let inner = false; addEventListener('dragstart', () => { inner = true; }, true); for (const t of ['dragend', 'pointerdown']) addEventListener(t, () => { inner = false; }, true);
+const loose = (e) => !inner && !e.defaultPrevented && [...(e.dataTransfer?.types || [])].includes('Files');
+addEventListener('dragover', (e) => { if (loose(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+addEventListener('drop', async (e) => { if (!loose(e)) return; e.preventDefault(); const files = [...e.dataTransfer.files]; (await import('./intake.mjs')).takeFiles(files); });
 // 餘溫外殼：按返回時先關浮層、再退一頁，都沒有才讓它收起芝芝；從外面指定要開哪一頁用 openHash
 window.WOS = { ...(window.WOS || {}), hasBack: () => true, handleBack: () => { if (leaving()) return false; if (closeTop()) return true; if (!canBack()) return false; goBack(); return true; }, openHash: (h) => { if (/^#\//.test(h)) go(h); } };
 
@@ -63,4 +71,4 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
   let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
   navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }
-document.documentElement.dataset.ready = '';
+whole.then(() => { startReminders(); document.documentElement.dataset.ready = ''; });

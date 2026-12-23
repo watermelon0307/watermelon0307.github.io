@@ -75,7 +75,7 @@ export async function redo(id, ask = '') { stop(); await going; patch((j) => ({ 
 export const undoRedo = (id) => { const s = job.peek()?.steps.find((x) => x.id === id); if (!s?.past) return; patch({ parts: s.past, fixed: null }); setStep(id, { past: null, state: 'ok', dropped: [], note: '換回原本的' }); setStep('check', { state: 'todo' }); return run(); };
 export const useModel = (id) => { patch({ provider: id }); };
 /** 剩下的頁用簡單的版面補上，不再花錢 */
-export async function fillRest() { stop(); await going; const j = job.peek(); if (!j?.plan) return; const parts = fillPages(j); patch({ parts, error: null, steps: j.steps.map((s) => (['todo', 'bad'].includes(s.state) && s.kind === 'page' ? { ...s, state: 'part', note: '簡單的版面', dropped: ['這一頁用簡單的版面補上，之後可以再改'] } : ['todo', 'bad'].includes(s.state) && s.kind !== 'check' ? { ...s, state: 'part', note: '先略過', dropped: ['這一步沒有做'] } : s)) }); return run(); }
+export async function fillRest() { stop(); await going; const j = job.peek(); if (!j?.plan) return; const parts = fillPages(j), rules = j.plan.rules?.length > 0; patch({ parts, error: null, plan: { ...j.plan, rules: [] }, noRules: rules, steps: j.steps.map((s) => (['todo', 'bad'].includes(s.state) && s.kind === 'page' ? { ...s, state: 'part', note: '簡單的版面', dropped: ['這一頁用簡單的版面補上，之後可以再改'] } : s.kind === 'data' && s.state !== 'ok' && s.state !== 'part' ? { ...s, state: 'part', note: '照計畫的欄位', dropped: ['資料照計畫的欄位，沒有範例'] } : s)) }); return run(); }
 /** 改用現成骨架／改請模型設計 */
 export const switchTo = (by) => { const j = job.peek(); return start({ said: j.said, mode: j.mode === 'quick' && by === 'model' ? 'smart' : j.mode, look: j.look, images: j.images, by: by === 'model' ? undefined : 'skeleton' }); };
 
@@ -102,6 +102,6 @@ export const toggleChange = (id) => patch((j) => (j.by === 'skeleton' ? { draft:
 
 /** 放進我的應用 → 應用物件。怎麼做出來的一起記著，之後在應用資訊看得到 */
 export function create() {
-  const j = job.peek(), spec = specOfJob(j, { samples: j.samples }), app = installApp({ ...spec, version: '1.0.0' }, { rows: true, by: j.by === 'model' ? 'ai' : 'template', from: j.by === 'model' ? null : j.draft.template });
+  const j = job.peek(), spec = specOfJob(j, { samples: j.samples }), app = installApp({ ...spec, version: '1.0.0', author: '' }, { rows: true, by: j.by === 'model' ? 'ai' : 'template', from: j.by === 'model' ? null : j.draft.template });
   store.update(app.id, { made: { said: j.said, mode: j.mode, by: j.by, template: j.by === 'model' ? null : j.draft.template, provider: j.by === 'model' ? j.provider : null, use: j.use, at: nowISO(), log: j.log.slice(-40).map(({ at, text, warn }) => ({ at, text, ...(warn ? { warn } : null) })) } }, { undo: false, keepTime: true }); const mode = j.mode; job.value = null; saveNow(); return { app: store.peek(app.id), mode };
 }

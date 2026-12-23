@@ -80,7 +80,7 @@ export default defineModule({
       ),
       brief: (a) => a.title,
       preview: async (a) => (await import('./tools.mjs')).preview(a),
-      match: say('quit'),
+      match: say('resub'),
       run: run('update')
     },
     {

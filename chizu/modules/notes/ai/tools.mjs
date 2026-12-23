@@ -13,7 +13,7 @@ export default [{
     return { message: text ? `「${title}」：${text}` : `「${title}」內容還太少，沒有可以摘要的。`, data: { id: note.id, title, summary: text }, open: '#/notes/' + note.id };
   }
 }, {
-  name: 'classify_note', title: '幫筆記分類', desc: '看內容建議標籤與資料夾；apply 為 true 才真的套用', perm: 'update', params: need({ note: REF, apply: { type: 'boolean' } }), always: (a) => !a.apply,
+  name: 'classify_note', title: '幫筆記分類', desc: '看內容建議標籤與資料夾；apply 為 true 才真的套用', perm: 'update', params: need({ note: REF, apply: { type: 'boolean' } }), dry: (a) => !a.apply,
   brief: (a) => (a.apply ? `幫「${a.note}」加上建議的標籤與資料夾` : `看看「${a.note}」適合哪些標籤`),
   async run({ note: ref, apply }) {
     const { readNote, folders, homeOf, folderPath } = await data(), { store } = await import('../../../core/store.mjs'), { note, blocks, title } = await readNote(ref), { joined } = await import('./logic.mjs'), { suggestTags, classify } = await import('../../../text/index.mjs');
@@ -38,7 +38,8 @@ export default [{
     return { message: r.by === 'local' ? `${r.text}\n${r.sources.map((s) => `・《${s.title}》${s.text.slice(0, 80)}`).join('\n')}` : r.text, data: { answer: r.by === 'model' ? r.text : null, sources: said(r) }, ids: [...new Set(r.sources.map((s) => s.noteId))], open: '#/notes/ask?q=' + encodeURIComponent(question) };
   }
 }, {
-  name: 'sync_notes', title: '對齊筆記與日程', desc: '把筆記裡連到日程、待辦的那幾行，和真正的日期、完成狀態對齊一次', perm: 'update', params: need({ note: { ...REF, description: '只對這一則；不給就全部' } }, []), always: true,
+  name: 'sync_notes', title: '對齊筆記與日程', desc: '把筆記裡連到日程、待辦的那幾行，和真正的日期、完成狀態對齊一次', perm: 'update', params: need({ note: { ...REF, description: '只對這一則；不給就全部' } }, []),
+  preview: () => '只會動連著日程、待辦的那幾行，讓日期和完成狀態跟現在一致。',
   async run({ note: ref }) {
     const { findNote } = await data(), { store } = await import('../../../core/store.mjs'), { syncNote } = await import('./sync.mjs'), list = ref ? [findNote(ref)] : store.all('note'); let n = 0; for (const x of list) n += await syncNote(x.id);
     return { message: n ? `對齊了 ${n} 處` : '本來就都一致。', data: { changed: n } };
@@ -46,6 +47,7 @@ export default [{
 }, {
   name: 'schedule_note', title: '把筆記排進日程', desc: '給筆記設期限、開始、優先順序、負責人，會變成一件連著的待辦', perm: 'update', params: need({ note: REF, due: { type: 'string', description: 'YYYY-MM-DD 或「下週五」' }, start: { type: 'string' }, priority: { type: 'string', enum: ['low', 'normal', 'high', 'urgent'] }, assignee: { type: 'string' } }),
   brief: (a) => `把「${a.note}」排進日程${a.due ? `，${a.due} 到期` : ''}`,
+  async preview({ note: ref, due, start }) { const { findNote, nameOf } = await data(), { planOf, planText } = await import('../todo.mjs'), n = findNote(ref), t = planOf(n, true); return [{ title: nameOf(n), before: t ? planText(t) : '還沒排', after: [start && `${start} 開始`, due && `${due} 到期`].filter(Boolean).join('，') || '變成待辦' }]; },
   async run({ note: ref, due, start, priority, assignee }) {
     const { findNote, nameOf } = await data(), [{ parseWhen }, { nlContext }, { savePlan, planText }] = await Promise.all([import('../../../nl/index.mjs'), import('../../../ai/rules.mjs'), import('./plan.mjs')]), n = findNote(ref);
     const day = (s) => { if (!s) return null; if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { date: s }; const w = parseWhen(s, nlContext()); if (!w?.date) throw new Error(`看不懂「${s}」是哪一天。`); return w; }, d = day(due), b = day(start);

@@ -24,7 +24,7 @@ export async function scan({ inbox, file, text, log }, ctx = {}) {
     r ||= await addReceipt(pics);
     x = item?.ocr ? await fromText(item.ocr) : null;
     if (!x?.total) x = await readReceipt(r.files[0].id, ctx);
-    else x = { ...x, by: 'text' };
+    else x = { ...x, by: 'text', text: item.ocr };
     if (x.by !== 'none') fill(r.id, x);
   }
   r = store.peek(r.id);

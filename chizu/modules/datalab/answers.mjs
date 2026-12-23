@@ -1,6 +1,6 @@
 // 「問與圖」：用一句話問。先用離線規則聽，聽不懂又有模型時，只把問題、欄名和三列樣本交出去換成步驟，答案一律在這台裝置算。
 import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Input, menu, toast, confirm, Spinner, useAsync } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Input, menu, toast, confirm, Spinner, useAsync, useTalk } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { canShareWithAI } from '../../core/registry.mjs';
@@ -46,9 +46,9 @@ export async function understand(q, lab) {
 }
 
 export function Answers({ lab }) {
-  const o = store.get(lab.id), out = lab.out.value, [q, setQ] = useState(''), [busy, setBusy] = useState(false), [miss, setMiss] = useState(''), asks = o?.asks || [];
+  const o = store.get(lab.id), out = lab.out.value, [q, setQ] = useState(''), [busy, setBusy] = useState(false), [miss, setMiss] = useState(''), asks = o?.asks || [], talk = useTalk({ value: q, set: setQ, who: 'datalab' });
   const run = async (text = q) => { const t = text.trim(); if (!t || busy) return; setBusy(true); setMiss(''); try { const r = await understand(t, lab); if (!r) setMiss(t); else { store.update(lab.id, { asks: [{ id: shortId(6), q: t, spec: { steps: r.spec.steps, look: r.spec.look }, by: r.by, ...(r.note ? { note: r.note } : {}) }, ...(store.peek(lab.id).asks || [])] }, { label: '問一個問題' }); setQ(''); } } catch (e) { toast(e.message, { tone: 'bad' }); } setBusy(false); };
-  return html`<div class="dl-ask"><form onSubmit=${(e) => { e.preventDefault(); run(); }}><${Input} value=${q} onInput=${setQ} size="l" icon="search" placeholder=${out.ideas[0] ? `例如：${out.ideas[0]}` : '用一句話問'} aria-label="問這份資料" /><${Btn} kind="primary" type="submit" busy=${busy} disabled=${!q.trim()}>問</${Btn}></form>
+  return html`<div class="dl-ask"><form onSubmit=${async (e) => { e.preventDefault(); run(await talk.done()); }}><${Input} value=${q} onInput=${setQ} size="l" icon="search" placeholder=${out.ideas[0] ? `例如：${out.ideas[0]}` : '用一句話問'} aria-label="問這份資料" end=${talk.can && html`<${IconBtn} n="mic" size="s" label=${talk.on ? '停止聽寫' : '用說的'} on=${talk.on || undefined} onClick=${talk.toggle} />`} /><${Btn} kind="primary" type="submit" busy=${busy} disabled=${!q.trim()}>問</${Btn}></form>
     ${miss && html`<p class="dl-miss" role="status">「${miss}」還聽不懂。說出欄名會比較準，例如「${out.ideas[0] || `每個${out.cols[0].name}有幾筆`}」。</p>`}
     ${out.ideas.length > 0 && html`<div class="dl-pills">${out.ideas.map((t) => html`<button type="button" key=${t} class="dl-pill" onClick=${() => run(t)}>${t}</button>`)}</div>`}
     ${asks.map((a) => html`<${Answer} key=${a.id} a=${a} lab=${lab} />`)}</div>`;

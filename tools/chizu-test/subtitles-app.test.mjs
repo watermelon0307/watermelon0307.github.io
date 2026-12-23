@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { withMedia } from './media-kit.mjs';
 
-test('字幕編輯器', { timeout: 60000 }, async (t) => withMedia(async (page) => {
+test('字幕編輯器', { timeout: 240000 }, async (t) => withMedia(async (page) => {
   const items = () => page.evaluate(() => M.plain(M.store.peek(M.id).subtitles[0].items));
   await page.evaluate(async () => { const { id } = await M.D.addFile(await M.film(4)); M.id = id; M.D.setTranscript(id, M.lines, { by: 'file', name: 'x' }); M.go('#/subtitles/' + id); }); await page.click('.sbt-from .cz-btn.is-primary'); await page.waitForSelector('.sbt-line canvas'); await page.waitForTimeout(500);
   await t.test('從逐字稿做一份，四句時間都在', async () => { const l = await items(); assert.equal(l.length, 4); assert.deepEqual(l.map((x) => Math.round(x.t)), [0, 1, 2, 3]); });

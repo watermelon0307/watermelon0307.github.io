@@ -19,7 +19,7 @@ test('三種排法都不疊、不變形；「一樣高」左右切齊，「不�
 test('離線分類：紅藍分得開、明暗分得開、長得像的在一起', () => {
   const paint = (f) => { const d = new Uint8ClampedArray(32 * 32 * 4); for (let i = 0; i < 1024; i++) { const [r, g, b] = f(i % 32, Math.floor(i / 32)); d.set([r, g, b, 255], i * 4); } return d; }, red = (k) => paint((x) => [170 + x + k, 40, 40]), blue = (k) => paint((x) => [40, 70, 170 + x + k]), sun = (k) => paint((x, y) => (y < 14 ? [250, 180 + k, 90] : [40, 40, 70 + k]));
   const list = [['r1', red(0)], ['r2', red(12)], ['b1', blue(0)], ['b2', blue(9)], ['s1', sun(0)], ['s2', sun(10)], ['k', paint(() => [16, 16, 18])]].map(([id, d], i) => [id, featuresOf(d, i % 2 ? 1.6 : 0.7)]), of = (g, id) => g.findIndex((x) => x.ids.includes(id));
-  const c = classify(list, 'color'); assert.equal(of(c, 'r1'), of(c, 'r2')); assert.equal(of(c, 'b1'), of(c, 'b2')); assert.notEqual(of(c, 'r1'), of(c, 'b1')); assert.equal(c[of(c, 'k')].title, '黑'); assert.equal(classify(list, 'light').find((g) => g.ids.includes('k')).title, '暗的');
+  const c = classify(list, 'color'); assert.equal(of(c, 'r1'), of(c, 'r2')); assert.equal(of(c, 'b1'), of(c, 'b2')); assert.notEqual(of(c, 'r1'), of(c, 'b1')); assert.equal(c[of(c, 'k')].title, '黑白灰', '只有幾張時分冷暖，不要一張一堆'); const more = classify(['x', 'y', 'z'].flatMap((t) => list.map(([id, f]) => [id + t, f])), 'color'); assert.equal(more[of(more, 'kx')].title, '黑', '張數多了就照真正的顏色分'); assert.equal(classify(list, 'light').find((g) => g.ids.includes('k')).title, '暗的');
   const a = classify(list, 'alike'); assert.equal(of(a, 's1'), of(a, 's2')); assert.notEqual(of(a, 's1'), of(a, 'r1')); for (const how of ['color', 'light', 'ratio', 'alike']) assert.equal(new Set(classify(list, how).flatMap((g) => g.ids)).size, 7);
 });
 test('GIF 拆得出每一格：兩格、第二格只改一個點，往回看也對', () => {

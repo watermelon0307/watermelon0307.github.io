@@ -13,7 +13,7 @@ await withBrowser(async ({ open }) => {
     const say = { 規劃: () => '先查再寫', 研究: () => '找到兩篇', 撰寫: () => (reviews ? '第二稿' : '第一稿'), 審查: () => (reviews++ ? '通過' : '退回\n少了結論') }[role]; return send([d({ content: say ? say() : '好的' }), d({}, 'stop')]);
   });
   await page.evaluate(async () => {
-    const [{ ready }, { secrets }, P, { settings }] = await Promise.all([import('/chizu/core/store.mjs'), import('/chizu/core/secrets.mjs'), import('/chizu/ai/providers.mjs'), import('/chizu/core/settings.mjs'), import('/chizu/modules/agents/module.mjs'), import('/chizu/modules/chat/module.mjs')]); await ready;
+    const [{ ready }, { secrets }, P, { settings }] = await Promise.all([import('/chizu/core/store.mjs'), import('/chizu/core/secrets.mjs'), import('/chizu/ai/providers.mjs'), import('/chizu/core/settings.mjs'), import('/chizu/modules/agents/module.mjs'), import('/chizu/modules/chat/module.mjs')]); await ready; await (await import('/chizu/core/registry.mjs')).moreReady();
     await secrets.set('假金鑰', 'sk-test-1234567890abcdef', { hosts: ['mock.test'] }); P.saveProvider({ id: 'oa', type: 'openai', name: '測試用', base: 'https://mock.test/v1', model: 'm1', secret: '假金鑰', tools: true }); settings.set('ai.default', 'oa'); settings.set('ai.fast', false);
   });
   const reset = (c = null) => { seen.length = 0; reviews = 0; call = c; delay = 0; };

@@ -2,7 +2,6 @@ import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { samples } from './samples.mjs';
 
 const T = () => import('./tools.mjs'), S = { type: 'string' }, form = { ...S, title: '表單', description: '表單的名稱或編號；不給就用最近的一份' };
 const TYPES = 'short 短答、long 長答、single 單選、multi 複選、select 下拉、picture 圖片選擇、rating 評分、scale 量表、matrix 矩陣、date 日期、number 數字、slider 滑桿、file 檔案、sign 簽名、rank 排序、text 說明文字、page 分頁';
@@ -32,5 +31,5 @@ export default defineModule({
     if (any()) setTimeout(on, 2500); let t; store.on((e) => { if (e.type === 'change' && e.changes?.some((c) => (c.after || c.before)?.kind === 'form')) { clearTimeout(t); t = setTimeout(() => { if (any()) on(); }, 1200); } });
   },
   badge: () => { const seen = settings.get('forms.seen', {}); return store.all('form', { archived: false }).filter((f) => !f.forId && f.lastAnswerAt && f.lastAnswerAt > (seen[f.id] || '') && f.back?.way === 'ntfy').length || null; },
-  samples
+  samples: { load: () => import('./samples.mjs').then((m) => m.samples) }
 });

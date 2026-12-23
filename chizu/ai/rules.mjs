@@ -1,6 +1,6 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
 // 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }] }；ask＝還缺的資訊，先問再做。
-import { toolList } from '../core/registry.mjs';
+import { toolList, moreReady } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
 import { settings } from '../core/settings.mjs';
 import { nowISO, localTz, isDate, isTime } from '../core/time.mjs';
@@ -15,14 +15,20 @@ export const nlContext = () => ({ now: nowISO(), tz: localTz(), prefs: { default
 export async function aim(text) { const u = await understood(text), a = aimOf(u.text); return a && { ...a, what: u.back(a.what) }; }
 // → [{ tool, args, score, ask, text }]，一行一件事
 export async function plan(text, extra = {}) {
+  await moreReady();
   const ctx = { ...nlContext(), ...extra }, lines = String(text).split(/\n+/).map((s) => s.trim()).filter(Boolean), out = [], list = toolList().filter((t) => t.match);
   const table = /\t|^\s*\|.*\|/m.test(text) && lines.length > 1;                    // 貼上的表格要整段一起看，拆開就讀不懂了
   for (const line of lines.length <= 8 && !table ? lines : [text]) {
     let best = null; const u = await understood(line), aim = aimOf(u.text);          // 打簡體就換成繁體去比對，內容再換回來
-    for (const t of list) { if (aim && LOOSE.has(t.name)) continue; let m = null; try { m = await t.match(u.text, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: u.back(m.args || {}, t.params), score: m.score, ask: m.ask?.map((q) => ({ ...q, type: askType(q, t) })) || null, text: line }; }
+    for (const t of list) { if (aim && LOOSE.has(t.name)) continue; let m = null; try { m = await t.match(u.text, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: u.back(m.args || {}, t.params), score: m.score, ask: asksOf(m, t), text: line }; }
     if (best && best.score >= 0.45) out.push(best);
   }
   return out;
+}
+// 還缺什麼：可以給 [{ field, text, options }]，也可以只給欄位名稱。寫錯的（欄位不存在）不問，也不能讓整句話跟著壞掉
+function asksOf(m, t) {
+  const have = t.params?.properties || {}, l = (m.ask == null ? [] : [].concat(m.ask)).map((x) => (typeof x === 'string' ? { field: x, text: `${have[x]?.title || have[x]?.description || t.title}？` } : x)).filter((q) => { const ok = q && (q.apply || String(q.field).split('.')[0] in have); if (!ok) console.warn(`「${t.name}」的 match 問了不存在的欄位`, q); return ok; });
+  return l.length ? l.map((q) => ({ ...q, type: askType(q, t) })) : null;
 }
 // 問的是哪一種東西：date 日期、time 時刻、number 數字、text 文字、pick 只能從選項裡挑。畫面照這個給日期、時刻或填字的欄位
 export function askType(q, tool) {

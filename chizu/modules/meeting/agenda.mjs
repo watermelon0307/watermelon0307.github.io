@@ -3,16 +3,17 @@ import { html, useRef, useState } from '../../core/lib.mjs';
 import { Icon, IconBtn, EditText, Input, Btn, menu, prompt, sheet, useSort, moveIn, cx } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { fmtDuration, fmtClock, diffMinutes } from '../../core/time.mjs';
-import { change, drop, edit, newAgenda, quiet, whenOf } from './data.mjs';
+import { change, edit, newAgenda, quiet, whenOf } from './data.mjs';
 import { SHAPES, agendaOf, goTo, lengthOf, readAgenda, spentOf, stateOf, totalOf } from './logic.mjs';
 import { whoMenu } from './people.mjs';
+import { takeOut } from './kit.mjs';
 
 const LENGTHS = [3, 5, 10, 15, 20, 30, 45, 60];
 function pickLength(e, m, a) {
   const now = lengthOf(a), set = (n) => change(m.id, 'agenda', a.id, { minutes: n, extra: 0 }, '改時間');
   return menu(e.currentTarget, [...[...new Set([...LENGTHS, now])].sort((x, y) => x - y).map((n) => ({ label: `${n} 分`, checked: n === now, run: () => set(n) })), { label: '自己填', icon: 'pencil', run: async () => { const v = await prompt({ title: '談幾分鐘', value: String(now), type: 'number', validate: (x) => (+x >= 1 && +x <= 600 ? '' : '填 1 到 600') }); if (v) set(Math.round(+v)); } }], { title: '談多久' });
 }
-const itemMenu = (e, m, a) => menu(e.currentTarget, [{ label: a.who ? '換人報告' : '誰來報告', icon: 'user', run: () => whoMenu(e.currentTarget, m, a.who, (who) => change(m.id, 'agenda', a.id, { who }, '改議程')) }, '-', { label: '拿掉這一項', icon: 'trash', danger: true, run: () => drop(m.id, 'agenda', a.id, '拿掉一項議程') }]);
+const itemMenu = (e, m, a) => menu(e.currentTarget, [{ label: a.who ? '換人報告' : '誰來報告', icon: 'user', run: () => whoMenu(e.currentTarget, m, a.who, (who) => change(m.id, 'agenda', a.id, { who }, '改議程')) }, '-', { label: '拿掉這一項', icon: 'trash', danger: true, run: () => takeOut(m.id, 'agenda', a.id, '拿掉一項議程') }]);
 
 export function AgendaEdit({ m }) {
   const box = useRef(), [t, set] = useState(''), list = agendaOf(m), total = totalOf(m), w = whenOf(m), room = w.startAt && w.endAt ? diffMinutes(w.startAt, w.endAt) : 0;

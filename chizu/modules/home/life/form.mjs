@@ -14,7 +14,7 @@ export function MultiChips({ value = [], options, onChange, label }) {
   return html`<div class="cz-chips" role="group" aria-label=${label}>${options.map((o) => { const v = o.v ?? o, on = value.includes(v); return html`<${Chip} key=${v} icon=${o.icon} on=${on} onClick=${() => onChange(on ? value.filter((x) => x !== v) : [...value, v])}>${o.label ?? o}</${Chip}>`; })}</div>`;
 }
 function Control({ f, d, set }) {
-  const v = d[f.id], put = (x) => set(f.change ? { [f.id]: x, ...f.change(x, d) } : { [f.id]: x }), opts = typeof f.options === 'function' ? f.options(d) : f.options;
+  const v = d[f.id], put = (x) => set(f.change ? { [f.id]: x, ...f.change(x, d) } : { [f.id]: x }), opts = typeof f.options === 'function' ? f.options(d) : f.options, list = typeof f.list === 'function' ? f.list(d) : f.list;
   switch (f.type) {
     case 'area': return html`<${Area} rows=${f.rows || 2} value=${v || ''} placeholder=${f.placeholder} aria-label=${f.label} onInput=${put} />`;
     case 'number': case 'money': return html`<${Input} inputmode="decimal" value=${v ?? ''} placeholder=${f.placeholder} aria-label=${f.label} onInput=${put} end=${html`<span class="lf-unit">${f.type === 'money' ? '元' : f.unit}</span>`} />`;
@@ -32,7 +32,7 @@ function Control({ f, d, set }) {
     case 'files': return html`<${FilesField} value=${v} label=${f.placeholder} onChange=${put} />`;
     case 'tags': return html`<${TagField} value=${v || []} onChange=${put} />`;
     case 'node': return f.render({ d, set, value: v, put });
-    default: return html`<${Input} value=${v || ''} auto=${f.auto} placeholder=${f.placeholder} aria-label=${f.label} inputmode=${f.inputmode} list=${f.list && 'lf-' + f.id} onInput=${put} />${f.list && html`<datalist id=${'lf-' + f.id}>${f.list.map((x) => html`<option key=${x} value=${x} />`)}</datalist>`}`;
+    default: return html`<${Input} value=${v || ''} auto=${f.auto} placeholder=${f.placeholder} aria-label=${f.label} inputmode=${f.inputmode} list=${list && 'lf-' + f.id} onInput=${put} />${list && html`<datalist id=${'lf-' + f.id}>${list.map((x) => html`<option key=${x} value=${x} />`)}</datalist>`}`;
   }
 }
 /** 整理成要存的樣子：數字轉數字、文字去頭尾空白、必填的檢查 */

@@ -8,13 +8,14 @@
 @font-face{font-family:'JN Elite';font-display:swap;src:url(fonts/elite-400.woff2) format('woff2')}
 
 /* 紙：裡面的座標固定 400×560，外面用 scale 放大縮小 */
-.jn-sheet{position:relative;flex:none;overflow:hidden;text-align:left;font-synthesis:none;-webkit-text-size-adjust:none;text-size-adjust:none}
-.jn-page{position:absolute;left:0;top:0;width:400px;height:560px;transform-origin:0 0;overflow:hidden;contain:strict}
+.jn-sheet{position:relative;flex:none;overflow:hidden;overflow:clip;text-align:left;font-synthesis:none;-webkit-text-size-adjust:none;text-size-adjust:none}
+.jn-page{position:absolute;left:0;top:0;width:400px;height:560px;transform-origin:0 0;overflow:hidden;overflow:clip;contain:strict} /* clip：字寫到紙外面時，瀏覽器才不會自己把整頁往上捲 */
 .jn-el{position:absolute;pointer-events:none}
 .jn-el.is-off{opacity:.25!important}
 .jn-el.is-live{pointer-events:auto;cursor:text}
 .jn-el.is-photo.is-live{cursor:pointer}
-.jn-svg,.jn-svg>svg,.jn-photo,.jn-cv{position:absolute;left:0;top:0;display:block}
+/* 全站的 svg 有 max-width:100%，放在寬度是 0 的外框裡會整個不見 */
+.jn-svg,.jn-svg>svg,.jn-photo,.jn-cv{position:absolute;left:0;top:0;display:block;max-width:none;max-height:none}
 .jn-cv{width:100%;height:100%}
 .jn-photo{overflow:visible}
 .has-lift{filter:drop-shadow(0 1px 1.6px rgba(74,52,32,.26))}
@@ -32,7 +33,7 @@
 .jn-more{flex:1 1 0;min-height:0;overflow:hidden}
 .jn-more .jn-li{opacity:.75}
 .jn-mk{position:absolute;left:1px;top:calc((var(--l) * var(--k,1) - 15) * .5px + .5px);width:15px;height:15px}
-.jn-mk>svg{display:block}
+.jn-mk>svg{display:block;max-width:none}
 .jn-num{position:absolute;left:0;width:15px;text-align:right;font-weight:inherit;opacity:.6}
 .jn-chk,.jn-cell{position:absolute;margin:0;padding:0;border:0;background:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .jn-chk{left:-10px;top:0;width:34px;height:100%;cursor:pointer}

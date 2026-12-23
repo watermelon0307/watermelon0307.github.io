@@ -19,12 +19,12 @@ export default function Garden({ path = [] }) {
   const more = () => [{ label: '用表格看', icon: 'table', run: () => pane.go(plants.table()) }, { label: '提醒', icon: 'bell', run: () => import('./forms.mjs').then((m) => m.openReminders()) }];
   return html`<${Page} title="花園" more=${more} actions=${html`<${Btn} kind=${dry.length ? 'soft' : 'primary'} size="s" icon="plus" onClick=${add}>加一盆</${Btn}>`}>
     <div class=${cx('gd-today', dry.length && 'is-dry')}><p>${dry.length ? html`<b>今天 ${dry.length} 盆要喝水</b><span>${nameList(dry)}</span>` : html`<b>今天都不用澆</b><span>${next ? `下一盆是${next.p.title}，${whenText(next.date)}` : ''}</span>`}</p>${dry.length > 0 && html`<${Btn} kind="primary" icon="droplet" onClick=${() => { const ids = dry.map((p) => p.id); attempt(() => waterAll(ids), `${ids.length} 盆喝飽了`); }}>都澆好了</${Btn}>`}</div>
-    ${sills().map((s) => html`<${Sill} key=${s.name} s=${s} />`)}</${Page}>`;
+    <div class="gd-sills">${sills().map((s) => html`<${Sill} key=${s.name} s=${s} />`)}</div></${Page}>`;
 }
 const Pots = ({ list }) => html`<div class="gd-row">${list.map((p, i) => html`<div class="gd-cell" key=${i}><${Plant} p=${p} size=${104} /></div>`)}</div>`;
 function Sill({ s }) {
   const ref = useRef(), { w } = useSize(ref), cols = Math.max(3, Math.floor((w || 350) / 136)), rows = chunk(s.list, cols);
-  return html`<section class="gd-sill"><h2>${s.name}<small>${s.list.length} 盆</small></h2><div class="gd-win" ref=${ref} style=${{ '--cols': cols }}>${rows.map((row, i) => html`<div class="gd-row" key=${i}>${row.map((p) => html`<${Cell} key=${p.id} p=${p} />`)}</div>`)}</div></section>`;
+  return html`<section class=${cx('gd-sill', s.list.length > 3 && 'is-long')}><h2>${s.name}<small>${s.list.length} 盆</small></h2><div class="gd-win" ref=${ref} style=${{ '--cols': cols }}>${rows.map((row, i) => html`<div class="gd-row" key=${i}>${row.map((p) => html`<${Cell} key=${p.id} p=${p} />`)}</div>`)}</div></section>`;
 }
 function Cell({ p }) {
   const r = rhythm(p), fresh = wet.value.has(p.id);

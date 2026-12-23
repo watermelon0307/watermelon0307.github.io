@@ -5,7 +5,7 @@
 // 讀出來是攤平的：{ id, title, …欄位, …more 裡的東西, raw }。欄位表裡有的存進 props（資料庫看得到），沒有的放 more（照顧紀錄這類一長串的）。
 import { store } from '../../../core/store.mjs';
 
-const TOP = new Set(['title', 'icon', 'color', 'cover', 'tags', 'links', 'order', 'archived', 'pinned', 'sample']);
+const TOP = new Set(['title', 'icon', 'color', 'cover', 'tags', 'links', 'order', 'archived', 'pinned', 'sample', 'blocks']);
 const NONE = [];
 
 export const field = (id, name, type, more) => ({ id, name, type, ...more });

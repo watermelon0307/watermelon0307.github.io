@@ -1,7 +1,8 @@
-// 參考板（手機與其他）：工具自動退開、手指取色、量比例、姿勢練習、動圖與影片逐格、給芝芝用的工具、小窗
+// 參考板（桌面其他）：動圖與影片逐格、給芝芝用的工具、小窗、快捷鍵、畫記、閒著收起來
+// 時間上限放寬：瀏覽器要跟別的測試排隊，真正跑只要十幾秒
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withBrowser } from './browser.mjs';
 
 const go = (page, hash) => page.evaluate((h) => import('/chizu/core/router.mjs').then((m) => m.go(h)), hash);
 /** 直接放幾張單色的圖上去：上半一色、下半一色 */
@@ -16,45 +17,7 @@ const seed = (page) => page.evaluate(async () => {
 const ready = (page) => page.waitForFunction(() => window.__board?.pictures.length >= 3 && document.querySelector('.cv-image img')?.complete);
 const spot = (page, i, u, v) => page.evaluate(([k, x, y]) => { const s = window.__board, n = s.pictures[k], r = s.surface.el.getBoundingClientRect(), p = s.surface.toScreen(n.x + n.w * x, n.y + n.h * y); return { x: r.left + p.x, y: r.top + p.y }; }, [i, u, v]);
 
-test('手機：工具會退開、取色、量比例、姿勢練習', { timeout: 55000 }, () => withBrowser(async ({ open }) => {
-  const page = await open({ size: 'phone' }), id = await seed(page);
-  await go(page, '#/board/' + id); await ready(page); await page.waitForTimeout(600);
-  assert.deepEqual(await overflow(page), []);
-  const quiet = () => page.evaluate(() => document.querySelector('.rb').classList.contains('is-quiet'));
-  await page.touchscreen.tap(195, 730 - 90); await page.waitForTimeout(400); assert.equal(await quiet(), true, '點空白處就只剩圖');
-  await page.touchscreen.tap(195, 730 - 90); await page.waitForTimeout(400); assert.equal(await quiet(), false, '再點一下回來');
-
-  // 手指取色：放大鏡取到的是原圖的顏色
-  await page.tap('.rb-tool:has-text("取色")');
-  const red = await spot(page, 0, 0.5, 0.25); await page.touchscreen.tap(red.x, red.y); await page.waitForTimeout(700); await page.touchscreen.tap(red.x, red.y);
-  await page.waitForSelector('.rb-tray button'); assert.deepEqual(await page.locator('.rb-tray button').allTextContents(), ['#C0392B']);
-  await page.tap('.rb-done');
-
-  // 量比例：第二條是第一條的兩倍
-  await page.evaluate(() => { window.__board.panel.value = 'measure'; });
-  await page.waitForSelector('.is-measure');
-  const times = await page.evaluate(async () => {
-    const el = document.querySelector('.rb-glass'), at = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 5, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: y, bubbles: true, cancelable: true }));
-    el.setPointerCapture = () => {};
-    const line = async (x, a, b) => { at('pointerdown', x, a); await new Promise((r) => setTimeout(r, 30)); at('pointermove', x, (a + b) / 2); at('pointermove', x, b); await new Promise((r) => setTimeout(r, 60)); at('pointerup', x, b); await new Promise((r) => setTimeout(r, 60)); };
-    await line(80, 200, 300); await line(220, 200, 400);
-    return [...document.querySelectorAll('.rb-rules text')].map((t) => t.textContent);
-  });
-  assert.deepEqual(times, ['1', '2 倍']);
-  await page.tap('.rb-done:has-text("完成")');
-
-  // 姿勢練習：到時間自己換，畫完可以記進時間紀錄
-  await page.evaluate(() => import('/chizu/core/settings.mjs').then((m) => m.settings.set('board.practice', { secs: 0, own: 1, many: 3, shuffle: true, gray: true, mirror: true })));
-  await page.tap('.rb-tool:has-text("播放")'); await page.tap('text=姿勢練習');
-  await page.tap('.rb-setup .is-primary');
-  await page.waitForSelector('.rb-time'); await page.waitForSelector('h2:has-text("畫了 3 張")', { timeout: 9000 });
-  await page.tap('.cz-btn:has-text("記進時間紀錄")');
-  assert.equal(await page.evaluate(() => import('/chizu/core/store.mjs').then((m) => m.store.all('session').filter((o) => o.title === '姿勢練習').length)), 1);
-  await page.tap('.cz-btn:has-text("回到板子")'); await page.waitForSelector('.rb-play', { state: 'detached' });
-  assert.deepEqual(page.errors, []);
-}));
-
-test('動圖和影片逐格、芝芝的工具、排時間、小窗', { timeout: 58000 }, () => withBrowser(async ({ open }) => {
+test('動圖和影片逐格、芝芝的工具、排時間、小窗', { timeout: 240000 }, () => withBrowser(async ({ open }) => {
   const page = await open({ size: 'desktop' }), id = await seed(page);
   await go(page, '#/board/' + id); await ready(page);
   // 兩格的小動圖
@@ -93,5 +56,40 @@ test('動圖和影片逐格、芝芝的工具、排時間、小窗', { timeout: 
     await page.evaluate(() => window.__board.surface.clear()); await page.click('.rb-top [aria-label="板子的更多功能"]'); await page.click('text=浮在最上面的小窗'); await page.waitForTimeout(1500);
     const n = await page.evaluate(() => documentPictureInPicture.window?.document.querySelectorAll('.rb-float-n img').length ?? -1); assert.ok(n > 2 || n === -1, '小窗裡看得到圖：' + n); console.log('小窗裡的圖：' + n);
   }
+  assert.deepEqual(page.errors, []);
+}));
+
+test('桌面：按完按鈕快捷鍵還接得上、畫記可以擦可以復原、閒著會收起來、沒有模型時說清楚', { timeout: 240000 }, () => withBrowser(async ({ open }) => {
+  const page = await open({ size: 'desktop' }), id = await seed(page), get = (f) => page.evaluate(f);
+  await go(page, '#/board/' + id); await ready(page); await page.waitForTimeout(500);
+  await page.click('.rb-tool:has-text("黑白")'); assert.equal(await get(() => window.__board.obj.gray), true);
+  await page.keyboard.press('g'); assert.equal(await get(() => window.__board.obj.gray), false, '焦點有回到板子上');
+  await get(() => window.__board.surface.select([window.__board.pictures[0].id])); await page.keyboard.press('m'); assert.equal(await get(() => window.__board.pictures[0].data.flipX), true);
+  await get(() => window.__board.surface.clear());
+
+  // 畫在圖上的收進那張圖，復原一次就回去，橡皮擦擦得掉
+  const marks = () => get(() => window.__board.pictures[0].data.marks?.length || 0), a = await spot(page, 0, 0.2, 0.3), b = await spot(page, 0, 0.8, 0.6);
+  const draw = async (from, to) => { await page.mouse.move(from.x, from.y); await page.mouse.down(); for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + ((to.x - from.x) * i) / 10, from.y + ((to.y - from.y) * i) / 10); await page.mouse.up(); await page.waitForTimeout(200); };
+  await page.click('.rb-tool:has-text("畫記")'); await draw(a, b); assert.equal(await marks(), 1);
+  await page.keyboard.press('Control+z'); assert.equal(await marks(), 0); await page.keyboard.press('Control+Shift+z'); assert.equal(await marks(), 1);
+  await page.click('.rb-tool:has-text("箭頭")'); await draw(await spot(page, 0, 0.2, 0.9), await spot(page, 0, 0.7, 0.8)); assert.equal(await marks(), 2);
+  assert.equal(await get(() => window.__board.surface.getDoc().nodes.length + window.__board.surface.getDoc().edges.length), 3, '記號在圖裡面，板子上沒有多東西');
+  await page.click('.rb-tool:has-text("擦掉")'); await draw(await spot(page, 0, 0.5, 0.2), await spot(page, 0, 0.5, 0.7)); assert.equal(await marks(), 1, '只擦碰到的那一筆');
+  await page.click('.rb-done');
+
+  // 移動圖，寫在上面的字跟著走
+  const moved = await get(async () => { const s = window.__board, n = s.pictures[1]; s.surface.add({ type: 'text', x: n.x + 20, y: n.y + 20, data: { text: '袖口', autoW: true }, style: { fontSize: 20 } }); await new Promise((r) => setTimeout(r, 200)); const t = () => s.surface.getDoc().nodes.find((x) => x.type === 'text'), was = t().x; s.surface.update(n.id, { x: n.x + 100 }); await new Promise((r) => setTimeout(r, 200)); return t().x - was; });
+  assert.equal(moved, 100);
+  await get(() => window.__board.surface.clear());
+
+  // 看內容要有會看圖的模型：沒有就說怎麼辦，板子不動
+  const was = JSON.stringify(await get(() => window.__board.surface.getDoc())); await page.click('.rb-tool:has-text("排緊")'); await page.click('.rb-arr button:has-text("內容")'); await page.waitForSelector('.cz-toast, [role=dialog], .cz-sheet', { timeout: 240000 });
+  console.log('沒有模型時說：' + (await page.locator('.cz-toast, [role=dialog], .cz-sheet').last().textContent()).slice(0, 80)); await page.waitForTimeout(300); assert.equal(JSON.stringify(await get(() => window.__board.surface.getDoc())), was);
+  await page.keyboard.press('Escape');
+
+  // 閒著就只剩圖；網址帶 do=practice 直接開始練習
+  await page.mouse.move(700, 420); await page.waitForFunction(() => document.querySelector('.rb').classList.contains('is-quiet'), null, { timeout: 240000 });
+  await page.mouse.move(720, 430); await page.waitForFunction(() => !document.querySelector('.rb').classList.contains('is-quiet'));
+  await go(page, '#/today'); await go(page, `#/board/${id}?do=practice`); await page.waitForSelector('.rb-setup'); await page.keyboard.press('Escape');
   assert.deepEqual(page.errors, []);
 }));

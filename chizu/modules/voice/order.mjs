@@ -22,11 +22,15 @@ function pageFor(text) { const m = /^(?:打開|開啟|切到|切換到|帶我去
 export const argsOf = (p) => { const a = structuredClone(p.args); if (a.checklist) a.checklist = a.checklist.map((c) => c?.title ?? c); return a; };
 const setPath = (args, field, v) => { const path = String(field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = v; };
 
+/** 前一句還在做就等一下：剛說「新增買牛奶」接著說「改到明天」，才找得到那一筆。最多等四秒，不讓一件久的事擋住後面 */
+async function turn(id) {
+  let off, end; await new Promise((ok) => { end = setTimeout(ok, 4000); off = history.subscribe((l) => { if (!l.slice(l.findIndex((x) => x.id === id) + 1).some((x) => x.state === 'think')) ok(); }); }); clearTimeout(end); off();
+}
 export async function obey(said) {
   const text = plainOrder(said), id = shortId(); if (!text) return null; const old = waiting(); if (old) { const yes = /^(?:好|對|是|可以|確定|沒錯|做吧|要)/.test(text), no = /^(?:不|取消|算了|停)/.test(text); if (old.state === 'confirm' && (yes || no)) { reply(old.id, yes); return old.id; } if (old.state === 'ask') { reply(old.id, text); return old.id; } reply(old.id, null); }
   history.value = [{ id, text, state: 'think', at: Date.now() }, ...history.peek()].slice(0, 30);
   try {
-    const { plan, readAnswer } = await import('../../ai/rules.mjs'), p = pageFor(text) || (await plan(text))[0]; if (!p) { put(id, { state: 'none' }); return id; }
+    await turn(id); const { plan, readAnswer } = await import('../../ai/rules.mjs'), p = pageFor(text) || (await plan(text))[0]; if (!p) { put(id, { state: 'none' }); return id; }
     const args = argsOf(p); for (const q of p.ask || []) { let v = await wait(id, { state: 'ask', q, tool: p.tool.title }); v = v == null ? null : await readAnswer(q, v); if (v == null) { put(id, { state: 'no', q: null }); return id; } setPath(args, q.field, v); q.apply?.(args, v); }
     const brief = p.tool.brief?.(args) || p.tool.title; put(id, { brief, icon: p.tool.icon, q: null });
     if (p.score < SURE && p.tool.perm !== 'read' && !(await wait(id, { state: 'confirm', unsure: true }))) { put(id, { state: 'no' }); return id; }

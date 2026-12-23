@@ -5,7 +5,7 @@ import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { shortId } from '../core/id.mjs';
 import { nowISO } from '../core/time.mjs';
-import { tools as registry, toolList, runTool, Denied, canShareWithAI, titleOf } from '../core/registry.mjs';
+import { tools as registry, toolList, moreReady, runTool, Denied, canShareWithAI, titleOf } from '../core/registry.mjs';
 import { route } from '../core/router.mjs';
 import { secrets } from '../core/secrets.mjs';
 import { chat, pickProvider, aiReady, AIError } from './providers.mjs';
@@ -70,6 +70,7 @@ export class Session {
 
   // ---- 模型 ----
   async #model(ai, u) {
+    await moreReady();                                                                  // 剛打開就問：工具到齊了才決定給模型哪些
     const persona = { ...personaOf(this.persona.peek()), ...this.over, sub: this.sub }, { provider, why } = routeFor({ use: this.use, want: persona.provider, text: u.text, images: u.images, refs: u.refs }), sig = this.ctl.signal;
     this.#patch(ai, (m) => ({ ...m, via: { id: provider.id, name: provider.name, model: provider.model, why } }));
     const system = systemPrompt(persona, { spaceId: this.spaceId }), list = provider.tools === false ? [] : pickTools(persona, u.text, provider.type === 'warmth' ? 22 : 40), msgs = await this.#history(u, provider);

@@ -1616,6 +1616,7 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | [Lucide](https://lucide.dev/)（部分圖示源自 Feather，MIT） | 1.95.0 | ISC | 全站線條圖示（`chizu/icons/sprite.svg`，由 `tools/chizu-icons/build.mjs` 產生） |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract)，網頁版核心 [tesseract.js-core](https://github.com/naptha/tesseract.js-core) | 7.0.0 | Apache-2.0 | 離線讀出圖片裡的字（`chizu/vendor/tesseract/core-*.mjs`、`.wasm`；`.mjs` 最後多一行 `export`，其他沒有改） |
 | [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) 語言資料（整數版，取自 [tesseract.js-data](https://github.com/naptha/tessdata)） | 4.0.0 | Apache-2.0 | 繁中、簡中、英、日、韓的辨識資料（`chizu/vendor/tesseract/*.gz`，用到才下載） |
+| [pdf-lib](https://github.com/cantoo-scribe/pdf-lib)（Hopding/pdf-lib 的分支，多了加密與解密；打包檔內含 fflate MIT、culori MIT、node-html-better-parser MIT、tslib 0BSD） | 2.11.1 | MIT | 寫 PDF：合併、拆分、批註、浮水印、密碼（`chizu/vendor/pdf-lib/pdf-lib.mjs`，用到才下載，只拿掉最後一行除錯檔的網址） |
 | [jsQR](https://github.com/cozmo/jsQR) | 1.4.0 | Apache-2.0 | 瀏覽器沒有內建時讀 QR（`chizu/vendor/jsqr.mjs`，只縮小過） |
 | [Simple Icons](https://simpleicons.org/) | 16.41.0 | CC0-1.0 | 「連接應用程式」裡的服務標誌（`chizu/icons/brands.svg`）。標誌是各服務自己的商標，只用來指出連的是哪一個服務 |
 | [Inter](https://github.com/rsms/inter) | 5.3.2（Fontsource） | OFL-1.1 | 英文與數字 |

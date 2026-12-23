@@ -13,9 +13,8 @@ import { factsOf } from './relate.mjs';
 import { RelPanel, money, dayText } from './relations.mjs';
 import { openLink, openType, takePicture, addPhotos } from './sheets.mjs';
 
-const HERO_FIELDS = { book: ['author', 'state', 'stars'], place: ['place'], item: ['keep', 'warranty'] }, HIDE = new Set(['title', 'tags', 'color', 'pinned', 'cover', 'icon']);
+const HERO_FIELDS = { book: ['author', 'state', 'stars'], place: ['place'], work: ['medium', 'state', 'version', 'made'], item: ['keep', 'warranty'] }, HIDE = new Set(['title', 'tags', 'color', 'pinned', 'cover', 'icon']);
 const sourceOf = (o) => { try { return o.kind === 'record' ? collectionSource(o.collectionId) : kindSource(o.kind); } catch { return null; } };
-
 
 export function ObjectPage({ id }) {
   const o = store.get(id), pane = usePane(), groups = useRelations(id), t = typeInfo(typeKey(o)), title = o ? titleOf(o) : ''; usePlace({ title, ids: [id] });

@@ -9,6 +9,9 @@ export const num = (n) => (n ?? 0).toLocaleString('en-US');
 export const pct = (a, b) => { const p = b ? (a / b) * 100 : 0; return p > 0 && p < 1 ? '不到 1%' : `${Math.round(p)}%`; };
 const day = (s) => s?.slice(0, 10).split('-').map(Number).join('/');
 
+/** 前後多出來的空格看不見，畫出來才知道兩個字差在哪 */
+export const seen = (t) => (typeof t === 'string' && /^\s|\s$|\s\s/.test(t) ? t.split(/(^\s+|\s+$|\s{2,})/).map((x, i) => (i % 2 ? [...x].slice(0, 3).map(() => html`<mark class="dl-sp" title="空格" />`) : x)) : t);
+
 /** 一句話說這一欄 */
 export function gist(c) {
   if (!c.have) return '整欄都是空的';

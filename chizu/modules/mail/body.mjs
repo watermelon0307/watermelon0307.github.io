@@ -4,7 +4,7 @@ import { blobs } from '../../core/blobs.mjs';
 import { settings } from '../../core/settings.mjs';
 import { Btn, Icon, Note, Skeleton, copyText, sheet, toast, useAsync } from '../../core/ui.mjs';
 import { splitBody } from './rules.mjs';
-import { frameDoc, isPlainish, linkInfo, prepare } from './safe.mjs';
+import { frameDoc, isPlainish, liars, linkInfo, prepare } from './safe.mjs';
 import { fileBlob } from './data.mjs';
 
 /** 打開連結之前先看清楚 */
@@ -19,7 +19,7 @@ export function TextBody({ text }) {
   return html`<div class="ml-text"><${Linked} text=${main || '（沒有內文）'} />${rest && html`<button type="button" class="ml-dots" aria-expanded=${all} aria-label=${all ? '收起引用的舊信' : '看引用的舊信'} onClick=${() => setAll(!all)}><${Icon} n="dots-three" /></button>${all && html`<blockquote><${Linked} text=${rest} /></blockquote>`}`}</div>`;
 }
 
-const cssVars = () => { const s = getComputedStyle(document.documentElement), v = (n) => s.getPropertyValue(n).trim(); return `--ink:${v('--ink')};--ink2:${v('--ink-2')};--line:${v('--line')};--link:${v('--accent-ink')};--font:${v('--f-ui')};color-scheme:${s.colorScheme || 'light'}`; };
+const cssVars = () => { const s = getComputedStyle(document.documentElement), v = (n) => s.getPropertyValue(n).trim(); return `--ink:${v('--ink')};--ink2:${v('--ink-2')};--line:${v('--line')};--link:${v('--cheese-ink')};--font:${v('--f-ui')};color-scheme:${s.colorScheme || 'light'}`; };
 // WebKit 的沙盒框如果完全不給跑程式，外面掛上去的點擊也收不到；內容安全政策照樣擋掉信裡的程式
 const SANDBOX = 'allow-same-origin' + ('GestureEvent' in globalThis ? ' allow-scripts' : '');
 function Frame({ doc, plain }) {
@@ -45,4 +45,5 @@ export function MailBody({ t, m }) {
   const [source, err] = useAsync(async () => { const b = m.htmlId && await blobs.blob(m.htmlId); return b ? b.text() : ''; }, [m.htmlId]);
   if (source === undefined && !err && m.htmlId) return html`<${Skeleton} lines=${4} />`; return source ? html`<${HtmlBody} t=${t} m=${m} source=${source} />` : html`<${TextBody} text=${m.text} />`;
 }
-export const hiddenIn = async (m) => { const b = m.htmlId && await blobs.blob(m.htmlId); return b ? prepare(await b.text()).hidden : ''; };
+/** 打開前先檢查：藏起來的字、寫的和去的不一樣的連結 */
+export async function inspect(m) { const b = m.htmlId && await blobs.blob(m.htmlId); if (!b) return { hidden: '', lies: [] }; const source = await b.text(); return { hidden: prepare(source).hidden, lies: liars(source) }; }

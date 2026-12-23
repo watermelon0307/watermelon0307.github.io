@@ -1,6 +1,5 @@
 import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
-import { STARTERS } from './starters.mjs';
 import { has } from '../../core/find.mjs';
 
 const S = (title, extra) => ({ type: 'string', title, ...extra }), L = () => import('./logic.mjs'), find = async (key) => { const o = (await L()).findPrompt(key); if (!o) throw new Error(`提示詞庫裡找不到「${key}」。可以先用「找提示詞」看看有哪些`); return o; };
@@ -31,5 +30,5 @@ export default defineModule({
       async preview({ prompt, body, title }) { const p = await find(prompt); return { changes: [...(title && title !== p.title ? [{ title: p.title, field: '名稱', from: p.title, to: title }] : []), { title: p.title, field: '內容', from: p.body, to: body }] }; },
       async run({ prompt, body, title, note }) { const p = await find(prompt), { savePrompt } = await L(); await savePrompt(p.id, { body, ...(title ? { title } : {}) }, note || '芝芝改的'); return { message: `改好「${title || p.title}」了，舊的留在版本紀錄`, ids: [p.id], open: '#/prompts/' + p.id }; } }
   ],
-  samples({ create }) { STARTERS.forEach((d, i) => create('prompt', { ...structuredClone(d), fav: i === 0 || i === 4 })); }
+  samples: { load: async () => { const { STARTERS } = await import('./starters.mjs'); return ({ create }) => STARTERS.forEach((d, i) => create('prompt', { ...structuredClone(d), fav: i === 0 || i === 4 })); } }
 });

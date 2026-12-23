@@ -1,13 +1,13 @@
 // 在紙上寫字：點哪一格就在原位打開輸入框。寫的時候畫面跟著排，停一下或離開才存。
 import { html, useState, useRef, useLayoutEffect, useEffect } from '../../core/lib.mjs';
-import { Icon, IconBtn, Btn, cx, menu, prompt, pickDate, pickFiles, lightbox, toast, useTalk } from '../../core/ui.mjs';
+import { IconBtn, Btn, cx, menu, prompt, pickDate, pickFiles, lightbox, toast, useTalk } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { modelOf, boxStyle, textStyle, FILTERS } from './page.mjs';
 import { paperOf } from './papers.mjs';
 import { frameGeo } from './tapes.mjs';
 import { styleOf, faceList } from './styles.mjs';
-import { settle, setEl, setMood, setSky, draftOf, savePage } from './data.mjs';
+import { settle, setEl, setMood, setSky, savePage, spill, roomOf, TIGHT } from './data.mjs';
 import { tapTrack } from './model.mjs';
 import { keepPhotos, placePhotos } from './photos.mjs';
 
@@ -44,13 +44,18 @@ export function tall(el) {
   if (el.vert) return undefined; if (!ruler) { ruler = document.createElement('div'); ruler.setAttribute('aria-hidden', 'true'); ruler.className = 'jn-ruler'; document.body.append(ruler); }
   const s = textStyle(el, {}); Object.assign(ruler.style, { fontFamily: s.fontFamily, fontWeight: s.fontWeight, fontStyle: s.fontStyle, letterSpacing: s.letterSpacing || 'normal', fontSize: el.size + 'px', lineHeight: el.lh + 'px', width: el.w - 2 * (el.px || 0) - (el.mark ? MARK : 0) + 'px' }); ruler.textContent = (el.text || '\u200b') + (el.text?.endsWith('\n') ? '\u200b' : ''); return ruler.offsetHeight;
 }
+/** 真的排出來放不放得下（字縮到還好讀的大小） */
+export const fitsHere = (e) => e.vert || tall({ ...e, size: e.size * TIGHT, lh: e.lh * TIGHT }) <= roomOf(e) + 1;
 /** 讓一頁可以寫。回傳要給 PageView 的東西：<PageView page=${w.page} writing=${w.at} ...${w.on}>${w.field}</PageView> */
 export function useWriter({ page, save, peek }, { onPhoto } = {}) {
   const [at, setAt] = useState(null), [, draw] = useState(0), ta = useRef(), live = useRef(null), timer = useRef(0);
   const el = at && page.elements.find((e) => e.id === at.id), l = live.current, shown = el && l ? { ...page, elements: page.elements.map((e) => (e.id === at.id ? withText(e, at.k, l.text, l.need) : e)) } : page, cur = el && shown.elements.find((e) => e.id === at.id), fd = cur && fieldOf(shown, cur, at.k);
   const flush = () => { clearTimeout(timer.current); const v = live.current; if (!v || v.text === v.saved) return; v.saved = v.text; save((p) => ({ elements: p.elements.map((e) => (e.id === v.id ? withText(e, v.k, v.text, v.need) : e)) }), { label: '寫手帳', merge: `jn|${v.id}|${v.k ?? ''}` }); };
-  const end = () => { const v = live.current; if (!v) return; flush(); live.current = null; setAt(null); if (!v.text.trim()) save((p) => (p.elements.some((e) => e.id === v.id && e.t === 'text' && !e.role && !e.d && !e.bg) ? { elements: p.elements.filter((e) => e.id !== v.id) } : null)); };
-  const stop = () => { ta.current?.blur(); end(); };                                   // 只收尾不放開焦點的話，手機鍵盤會一直開著
+  const end = () => { const v = live.current; if (!v) return; flush(); live.current = null; setAt(null); if (!v.text.trim()) save((p) => (p.elements.some((e) => e.id === v.id && e.t === 'text' && !e.role && !e.d && !e.bg) ? { elements: p.elements.filter((e) => e.id !== v.id) } : null));
+    // 寫滿了就接到下一頁，字才不會跑到紙外面
+    const p = peek(), e = v.k === undefined && p.elements.find((x) => x.id === v.id); if (!p.id || !e || e.t !== 'text' || !e.role || !e.text || fitsHere(e)) return; const next = spill(p, e.id, fitsHere); if (next) toast('寫滿了，後面的接到下一頁', { undo: true }); return next;
+  };
+  const stop = () => { const next = end(); ta.current?.blur(); return next; };                                   // 只收尾不放開焦點的話，手機鍵盤會一直開著
   const type = (text) => { const v = live.current; if (!v) return; v.text = text; draw((n) => n + 1); clearTimeout(timer.current); timer.current = setTimeout(flush, 700); };
   const start = (id, k, off) => {
     const p = peek(), e = p.elements.find((x) => x.id === id), f = e && fieldOf(p, e, k); if (!f) return;
@@ -90,7 +95,8 @@ export function useWriter({ page, save, peek }, { onPhoto } = {}) {
   const talk = useTalk({ value: l?.text || '', set: (t) => { if (ta.current) ta.current.value = t; type(t); } });
   const q = l?.q || 1, z = fd ? zoom(fd.t.size * q) : 1, t = fd?.t, css = fd ? { ...textStyle(t, paperOf(page.paper)), writingMode: undefined, '--s': undefined, '--l': undefined, left: fd.box[0] + 'px', top: fd.box[1] + 'px', width: fd.box[2] * z + 'px', fontSize: t.size * q * z + 'px', lineHeight: t.lh * q * z + 'px', letterSpacing: t.ls ? t.ls * z + 'px' : 'normal', padding: `${(t.py || 0) * z}px ${(t.px || 0) * z}px`, paddingLeft: ((t.px || 0) + (fd.list ? MARK : 0)) * z + 'px', transform: `scale(${1 / z})` } : {};
   const field = html`<div class=${cx('jn-pen', at && 'is-on')} style=${cur ? boxStyle(cur) : {}}><textarea ref=${ta} style=${css} rows="1" tabindex=${at ? 0 : -1} aria-hidden=${!at} aria-label=${cur?.hint || '寫字'} spellcheck="false" onInput=${(e) => { type(e.target.value); requestAnimationFrame(see); }} onKeyDown=${key} onBlur=${() => end()} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); addFiles(f, { save, peek }); } }}></textarea></div>`;
-  return { page: shown, at: at && { id: at.id, k: at.k }, el: cur, field, start, cell, end: stop, look, talk, on: { onClick: click, onKeyDown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.jn-el[role=button]')) { e.preventDefault(); click(e); } } } };
+  const full = !!cur?.fit && !!cur.role && at.k === undefined && !fitsHere(cur);
+  return { page: shown, at: at && { id: at.id, k: at.k }, el: cur, full, field, start, cell, end: stop, look, talk, on: { onClick: click, onKeyDown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.jn-el[role=button]')) { e.preventDefault(); click(e); } } } };
 }
 
 // ---------- 照片 ----------
@@ -113,10 +119,9 @@ function tapPhoto(el, box, { save, start }) {
 
 // ---------- 寫字時底下那一排 ----------
 const keep = { onPointerDown: (e) => e.preventDefault(), onMouseDown: (e) => e.preventDefault() };      // 按這些鈕時輸入框不能失去焦點，不然鍵盤會收起來
-export function PenBar({ pen, page }) {
+export function PenBar({ pen, page, onNext }) {
   const [open, set] = useState(null), el = pen.el; if (!el) return null; const st = styleOf(page.style), words = el.t === 'text', tab = (v, n, l) => html`<${IconBtn} n=${n} label=${l} on=${open === v} onClick=${() => set(open === v ? null : v)} />`;
   return html`<div class="jn-bar" ...${keep}>${open === 'font' && words && html`<div class="jn-bar-row">${faceList().filter((f) => !f.en).map((f) => html`<button type="button" key=${f.id} class=${cx('jn-face', el.font === f.id && 'is-on')} style=${{ fontFamily: f.stack, fontWeight: f.weight }} onClick=${() => pen.look({ font: f.id })}>${f.name}</button>`)}</div>`}
     ${open === 'ink' && words && html`<div class="jn-bar-row">${st.inks.map((c) => html`<button type="button" key=${c} class=${cx('jn-ink', el.color === c && 'is-on')} style=${{ '--c': c }} aria-label="換這個顏色" onClick=${() => pen.look({ color: c })}></button>`)}</div>`}
-    <div class="jn-bar-main">${words && html`${tab('font', 'a-large-small', '字體')}${tab('ink', 'palette', '顏色')}<${IconBtn} n="a-arrow-down" label="字小一點" onClick=${() => pen.look({ size: Math.max(9, el.size - 1) })} /><${IconBtn} n="a-arrow-up" label="字大一點" onClick=${() => pen.look({ size: Math.min(el.role === 'title' ? 60 : el.lh * 0.8, el.size + 1) })} />`}${pen.talk.can && html`<${IconBtn} n=${pen.talk.on ? 'circle-stop' : 'mic'} label=${pen.talk.on ? '說完了' : '用說的'} on=${pen.talk.on} onClick=${pen.talk.toggle} />`}<span class="sp"></span><${Btn} kind="soft" size="s" onClick=${() => pen.end()}>寫好了</${Btn}></div></div>`;
+    <div class="jn-bar-main">${words && html`${tab('font', 'a-large-small', '字體')}${tab('ink', 'palette', '顏色')}<${IconBtn} n="a-arrow-down" label="字小一點" onClick=${() => pen.look({ size: Math.max(9, el.size - 1) })} /><${IconBtn} n="a-arrow-up" label="字大一點" onClick=${() => pen.look({ size: Math.min(el.role === 'title' ? 60 : el.lh * 0.8, el.size + 1) })} />`}${pen.talk.can && html`<${IconBtn} n=${pen.talk.on ? 'circle-stop' : 'mic'} label=${pen.talk.on ? '說完了' : '用說的'} on=${pen.talk.on} onClick=${pen.talk.toggle} />`}<span class="sp"></span><${Btn} kind="soft" size="s" onClick=${() => { const n = pen.end(); if (n) onNext?.(n); }}>${pen.full && onNext ? '接到下一頁' : '寫好了'}</${Btn}></div></div>`;
 }
-export { draftOf };

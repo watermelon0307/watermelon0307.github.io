@@ -1,11 +1,11 @@
 // 格子四周的列：標題、工具、工作表分頁、狀態。手機把常用的放在底部。
 import { html, useRef, useState, useEffect } from '../../core/lib.mjs';
-import { Icon, IconBtn, EditText, Btn, menu, popover, toast, sheet as openSheet, headStart, headEnd, cx, copyText, useSort, pickColor, showKey, confirm } from '../../core/ui.mjs';
+import { Icon, IconBtn, EditText, Btn, popover, toast, sheet as openSheet, headStart, headEnd, cx, copyText, useSort, pickColor, showKey, confirm } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { formatText } from '../../calc/sheet.mjs';
 import * as ops from './ops.mjs';
-import { active, numMenu, numName, BorderPick, AlignPick, colorOf, tidyItems, insertItems, fillItems, sumMenu } from './menus.mjs';
+import { menu, active, numMenu, numName, BorderPick, AlignPick, colorOf, tidyItems, insertItems, fillItems, sumMenu } from './menus.mjs';
 import { KEYS } from './grid/keys.mjs';
 import { whyBad } from './fx.mjs';
 
@@ -30,13 +30,15 @@ export function Head({ s, small, back, actions }) {
   return html`<header class="ss-head">${back ? html`<${IconBtn} n="chevron-left" label="回試算表清單" onClick=${back} />` : headStart.value && html`<${headStart.value} />`}<${EditText} class="ss-title" value=${o.title || ''} placeholder="未命名的試算表" onSave=${(t) => store.update(s.id, { title: t.trim() }, { label: '改試算表名稱' })} />${o.locked && html`<button type="button" class="ss-lock" onClick=${() => store.update(s.id, { locked: false }, { label: '解鎖' })}><${Icon} n="lock" size=${14} />已鎖住</button>`}${s.doc.trouble.value && html`<button type="button" class="ss-lock is-bad" onClick=${() => { s.doc.dirty = true; s.doc.save(); }}>沒有存好，再試一次</button>`}<span class="sp" />${!s.readOnly && html`<${IconBtn} n="undo-2" label=${undo ? `復原：${s.doc.hist.undoLabel}` : '復原'} disabled=${!undo} onMouseDown=${keep} onClick=${() => s.undo()} /><${IconBtn} n="redo-2" label="重做" disabled=${!redo} onMouseDown=${keep} onClick=${() => s.redo()} />`}<${IconBtn} n="ellipsis" label="更多" onClick=${after(s, (el) => menu(el, moreItems(s, { small, actions })))} />${headEnd.value && html`<${headEnd.value} />`}</header>`;
 }
 
+// 寫在外面：放在 Tools 裡的話，每畫一次就是新的元件，整排按鈕會拆掉重裝，鍵盤焦點也跟著不見
+const Tool = ({ s, n, label, on, run, k, dis }) => html`<${IconBtn} n=${n} label=${label + (k && showKey ? `（${showKey(k)}）` : '')} on=${on} disabled=${dis} size="s" onMouseDown=${keep} onClick=${after(s, run)} />`;
 export function Tools({ s, actions }) {
-  const st = active(s), lock = s.locked, f = s.cur.value.filtering, merged = s.sheet.mergedIn(s.box.r1, s.box.c1, s.box.r2, s.box.c2), B = ({ n, label, on, run, k, dis }) => html`<${IconBtn} n=${n} label=${label + (k && showKey ? `（${showKey(k)}）` : '')} on=${on} disabled=${dis} size="s" onMouseDown=${keep} onClick=${after(s, run)} />`, pop = (C, w) => (el) => popover(el, ({ close }) => html`<${C} s=${s} done=${close} />`, { width: w }); s.doc.geo.value;
+  const st = active(s), lock = s.locked, f = s.cur.value.filtering, merged = s.sheet.mergedIn(s.box.r1, s.box.c1, s.box.r2, s.box.c2), pop = (C, w) => (el) => popover(el, ({ close }) => html`<${C} s=${s} done=${close} />`, { width: w }); s.doc.geo.value;
   if (lock) return null;
-  return html`<div class="ss-tools" role="toolbar" aria-label="格式"><button type="button" class="ss-num" title="數字格式" onMouseDown=${keep} onClick=${after(s, (el) => numMenu(s, el))}>${numName(st.num)}<${Icon} n="chevron-down" size=${14} /></button><${B} n="decimals-arrow-left" label="少一位小數" run=${() => ops.decimals(s, -1)} /><${B} n="decimals-arrow-right" label="多一位小數" run=${() => ops.decimals(s, 1)} /><i />
-    <${B} n="bold" label="粗體" k="mod+b" on=${!!st.b} run=${() => ops.toggle(s, 'b')} /><${B} n="italic" label="斜體" k="mod+i" on=${!!st.i} run=${() => ops.toggle(s, 'i')} /><${B} n="strikethrough" label="刪除線" on=${!!st.s} run=${() => ops.toggle(s, 's')} /><span class="ss-tint" style=${{ '--c': st.color || 'var(--ink)' }}><${B} n="baseline" label="文字顏色" run=${(el) => colorOf(s, el, 'color')} /></span><span class="ss-tint" style=${{ '--c': st.bg || 'var(--line)' }}><${B} n="paint-bucket" label="底色" run=${(el) => colorOf(s, el, 'bg')} /></span><i />
-    <${B} n="grid-2x2" label="框線" run=${pop(BorderPick, 296)} /><${B} n=${{ center: 'align-center', right: 'align-right' }[st.align] || 'align-left'} label="對齊與換行" run=${pop(AlignPick, 264)} /><${B} n="table-cells-merge" label=${merged ? '取消合併' : '合併儲存格'} on=${merged} dis=${!merged && s.single} run=${() => ops.merge(s)} /><i />
-    <${B} n="funnel" label=${f ? '關掉篩選' : '篩選'} on=${!!f} run=${() => ops.toggleFilter(s)} /><${B} n="arrow-up-down" label="排序與整理" run=${(el) => menu(el, tidyItems(s))} /><${B} n="sigma" label="加總與函式" run=${(el) => sumMenu(s, el)} /><${B} n="paintbrush" label="條件格式" run=${() => s.openPanel('cond')} /><${B} n="chart-column" label="畫成圖表" run=${() => actions.chart()} /></div>`;
+  return html`<div class="ss-tools" role="toolbar" aria-label="格式"><button type="button" class="ss-num" title="數字格式" onMouseDown=${keep} onClick=${after(s, (el) => numMenu(s, el))}>${numName(st.num)}<${Icon} n="chevron-down" size=${14} /></button><${Tool} s=${s} n="decimals-arrow-left" label="少一位小數" run=${() => ops.decimals(s, -1)} /><${Tool} s=${s} n="decimals-arrow-right" label="多一位小數" run=${() => ops.decimals(s, 1)} /><i />
+    <${Tool} s=${s} n="bold" label="粗體" k="mod+b" on=${!!st.b} run=${() => ops.toggle(s, 'b')} /><${Tool} s=${s} n="italic" label="斜體" k="mod+i" on=${!!st.i} run=${() => ops.toggle(s, 'i')} /><${Tool} s=${s} n="strikethrough" label="刪除線" on=${!!st.s} run=${() => ops.toggle(s, 's')} /><span class="ss-tint" style=${{ '--c': st.color || 'var(--ink)' }}><${Tool} s=${s} n="baseline" label="文字顏色" run=${(el) => colorOf(s, el, 'color')} /></span><span class="ss-tint" style=${{ '--c': st.bg || 'var(--line)' }}><${Tool} s=${s} n="paint-bucket" label="底色" run=${(el) => colorOf(s, el, 'bg')} /></span><i />
+    <${Tool} s=${s} n="grid-2x2" label="框線" run=${pop(BorderPick, 296)} /><${Tool} s=${s} n=${{ center: 'align-center', right: 'align-right' }[st.align] || 'align-left'} label="對齊與換行" run=${pop(AlignPick, 264)} /><${Tool} s=${s} n="table-cells-merge" label=${merged ? '取消合併' : '合併儲存格'} on=${merged} dis=${!merged && s.single} run=${() => ops.merge(s)} /><i />
+    <${Tool} s=${s} n="funnel" label=${f ? '關掉篩選' : '篩選'} on=${!!f} run=${() => ops.toggleFilter(s)} /><${Tool} s=${s} n="arrow-up-down" label="排序與整理" run=${(el) => menu(el, tidyItems(s))} /><${Tool} s=${s} n="sigma" label="加總與函式" run=${(el) => sumMenu(s, el)} /><${Tool} s=${s} n="paintbrush" label="條件格式" run=${() => s.openPanel('cond')} /><${Tool} s=${s} n="chart-column" label="畫成圖表" run=${() => actions.chart()} /></div>`;
 }
 
 /** 手機底部的工具：一格一件事，細項放進選單。 */

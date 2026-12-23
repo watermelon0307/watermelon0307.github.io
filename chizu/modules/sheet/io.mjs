@@ -5,8 +5,8 @@ import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today } from '../../core/time.mjs';
-import { Book, toCSV, toXLSX } from '../../calc/sheet.mjs';
-import { openBook } from './model.mjs';
+import { toCSV, toXLSX } from '../../calc/sheet.mjs';
+import { openBook, newBook } from './model.mjs';
 import { colNeeds } from './text.mjs';
 import { createSheet } from './list.mjs';
 import { liveDoc } from './doc.mjs';
@@ -20,7 +20,7 @@ export async function parseBook(name, bytes) {
 /** 檔案 → { book（引擎）, title, warnings }。讀不懂時丟出白話的錯。 */
 export async function readFile(file) {
   if (/\.(xls|ods|numbers)$/i.test(file.name)) throw new Error('這種格式讀不了，先另存成 .xlsx 或 .csv 再試。'); if (file.size > LIMIT) throw new Error('檔案超過 80 MB，太大了。先拆成幾份再試。'); const bytes = new Uint8Array(await file.arrayBuffer()); if (!bytes.length) throw new Error('這個檔案是空的。');
-  const got = bytes.length > 400000 ? await inWorker(file.name, bytes) : await parseBook(file.name, bytes), book = new Book(got.book); if (got.kind === 'csv') neat(book.sheets[0]); return { book, title: file.name.replace(/\.[^.]+$/, ''), warnings: got.warnings };
+  const got = bytes.length > 400000 ? await inWorker(file.name, bytes) : await parseBook(file.name, bytes), book = newBook(got.book); if (got.kind === 'csv') neat(book.sheets[0]); return { book, title: file.name.replace(/\.[^.]+$/, ''), warnings: got.warnings };
 }
 function inWorker(name, bytes) { return new Promise((ok, no) => { let w; try { w = new Worker(new URL('./io-worker.mjs', import.meta.url), { type: 'module' }); } catch { parseBook(name, bytes).then(ok, no); return; } w.onmessage = (e) => { w.terminate(); if (e.data.error) no(Object.assign(new Error(e.data.error), { plain: true })); else ok({ ...e.data, book: JSON.parse(e.data.book) }); }; w.onerror = () => { w.terminate(); parseBook(name, bytes).then(ok, no); }; w.postMessage({ name, bytes }); }); }
 // CSV 沒有格式：欄寬調到看得完，第一列像標題就加粗、固定住

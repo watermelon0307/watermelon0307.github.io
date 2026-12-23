@@ -26,8 +26,10 @@
 .gd-pics { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; } .gd-pics button { flex: none; width: 56px; height: 56px; overflow: hidden; border-radius: var(--r-b); } .gd-pics button.is-on { box-shadow: 0 0 0 2px var(--accent); } .gd-pics img { width: 100%; height: 100%; object-fit: cover; }
 
 .gd-look { display: grid; place-items: center; min-height: 184px; padding: 12px; border-radius: var(--r-m); background: linear-gradient(color-mix(in srgb, var(--sea-soft) 90%, var(--surface)), color-mix(in srgb, var(--sea-soft) 24%, var(--surface))); } .gd-tips { display: grid; gap: 4px; padding: 14px 16px; border-radius: var(--r-m); background: var(--matcha-soft); line-height: 1.6; } .gd-tips dt { font-weight: var(--w-t); color: var(--matcha-ink); } .gd-tips dd { margin-bottom: 8px; color: var(--ink-2); } .gd-tips dd:last-child { margin: 0; }
-.gd-wg { --sill: 88px; margin: 0 -6px; padding: 0; } .gd-wg::before, .gd-wg::after { display: none; } .gd-wg .gd-art { margin-bottom: 6px; } .gd-wg .gd-drop { top: 40px; right: -4px; } .gd-wg .gd-drop > span { width: 28px; height: 28px; --ic: 15px; } .gd-wg b { -webkit-line-clamp: 1; font-size: var(--fs-s); }
+.gd-wg { --sill: 88px; margin: 0 -6px; padding: 0; } .gd-wg::before, .gd-wg::after { display: none; } .gd-wg .gd-art { margin-bottom: 6px; } .gd-wg .gd-drop { top: 40px; right: auto; left: calc(50% + 4px); } .gd-wg .gd-drop > span { width: 28px; height: 28px; --ic: 15px; } .gd-wg b { -webkit-line-clamp: 1; font-size: var(--fs-s); }
 
 @container pane (min-width: 760px) { .gd-one { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 36px; align-items: start; } .gd-stage { position: sticky; top: 0; } .gd-info { margin-top: 0; } }
 @container pane (max-width: 420px) { .gd-acts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .gd-rain { display: none; } .gd-art.is-wet .gd-leaves { animation: none; } }
+/* 寬的畫面把只有幾盆的窗台並排，一盆才不會佔滿一整列 */
+@container pane (min-width: 680px) { .gd-sills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; align-items: start; } .gd-sill + .gd-sill { margin-top: 0; } .gd-sill.is-long { grid-column: 1 / -1; } }

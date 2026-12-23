@@ -30,13 +30,15 @@ function One({ p, all }) {
     ${all.length > 1 && html`<nav class="pt-who" aria-label="哪一隻">${all.map((x) => html`<a key=${x.id} href=${'#/pets/' + x.id} aria-current=${x.id === p.id ? 'page' : undefined}><${Face} p=${x} size=${48} /><span>${x.title}</span></a>`)}</nav>`}
     <div class="pt-page"><div><${Passport} p=${p} /><${Today} p=${p} /><${Soon} p=${p} due=${due} /></div><div><${Weight} p=${p} list=${list} /><${History} p=${p} list=${list} /><${Life} p=${p} /></div></div></${Page}>`;
 }
+/** 放不進半欄的（中文算兩格）佔一整列 */
+const wide = (v) => [...String(v)].reduce((n, c) => n + (c > '\u00ff' ? 2 : 1), 0) > 12;
 /** 護照：照片在左、資料在右、最下面兩行機器讀的字 */
 function Passport({ p }) {
   const day = today(), photo = photoOf(p), human = humanAge(p.kind, p.born, day), cake = birthdayIn(p.born, day), w = latestWeight(p.id);
   const shoot = async () => { const [f] = await pickFiles({ accept: 'image/*' }); if (f) attempt(async () => pets.save(p.id, { photo: [await savePhoto(f)] }), '照片放上去了'); };
   const rows = [['品種', [kindOf(p.kind).label, p.breed].filter(Boolean).join('・')], ['性別', [SEX.find((s) => s.v === p.sex && s.v)?.label, p.fixed && '已結紮'].filter(Boolean).join('・')], ['生日', p.born && `${p.born.replace(/-/g, '.')}（${ageText(p.born, day)}）`], ['來家裡', p.home && p.home.replace(/-/g, '.')], ['體重', w && `${w.value} 公斤`], ['特徵', p.coat], ['晶片', p.chip]].filter(([, v]) => v);
   return html`<section class="pt-pass"><header><span>寵物護照</span><i>PET PASSPORT</i></header><div class="pt-id"><button type="button" class=${cx('pt-photo', !photo && 'is-none')} aria-label=${photo ? '看大圖' : '加照片'} onClick=${() => (photo ? lightbox([{ blobId: photo, caption: p.title }]) : shoot())}>${photo ? html`<${Img} id=${photo} alt=${p.title} />` : html`<${Icon} n=${kindOf(p.kind).icon} /><span>加照片</span>`}</button>
-      <div><h2>${p.title}</h2><dl>${rows.map(([k, v]) => html`<div key=${k} class=${cx(String(v).length > 11 && 'is-wide')}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl></div></div>
+      <div><h2>${p.title}</h2><dl>${rows.map(([k, v]) => html`<div key=${k} class=${cx(wide(v) && 'is-wide')}><dt>${k}</dt><dd>${v}</dd></div>`)}</dl></div></div>
     ${(cake === 0 || cake <= 14 || human) && html`<p class="pt-age">${cake === 0 ? `今天生日，滿 ${ageText(p.born, day)}` : cake !== null && cake <= 14 ? `再 ${cake} 天生日` : `換算成人大約 ${human} 歲`}</p>`}<pre aria-hidden="true">${mrz(p).join('\n')}</pre></section>`;
 }
 function Today({ p }) {

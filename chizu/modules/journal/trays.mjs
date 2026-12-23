@@ -1,4 +1,5 @@
 // 裝飾用的抽屜：照片、文字、貼紙、膠帶、筆、印章、紙。點一下就放到頁面上，不用拖。
+import { TAPES } from './tapes.mjs';
 import { html, useState, useMemo } from '../../core/lib.mjs';
 import { Icon, IconBtn, Btn, Seg, Slider, ColorDots, Input, cx, toast, pickFiles, isTouch } from '../../core/ui.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -7,7 +8,6 @@ import { ElThumb, PageView } from './page.mjs';
 import { styleOf } from './styles.mjs';
 import { SHEETS, stickerRatio, stickerOf } from './stickers.mjs';
 import { Pic } from './side.mjs';
-import { TAPES } from './tapes.mjs';
 import { STAMPS, INKS } from './stamps.mjs';
 import { BRUSHES, brushOf, liveStroke } from './brushes.mjs';
 import { LABELS } from './labels.mjs';
@@ -51,7 +51,7 @@ export function StickerTray({ page, add }) {
   const recent = settings.get('journal.recent', []), s = styleOf(page.style), [tab, setTab] = useState(() => settings.peek('journal.sheet', 'plant')), [c, setC] = useState(s.main), sheet = SHEETS.find((x) => x.id === tab), tabs = [...SHEETS.map((x) => [x.id, x.name]), ['grids', '小格子']];
   const put = (id) => { const o = stickerOf(id), w = Math.min(84, Math.max(44, (o.w || 48) * 0.9)); settings.set('journal.recent', [id, ...recent.filter((x) => x !== id)].slice(0, 12)); add({ t: 'sticker', s: id, w, h: Math.round(w * stickerRatio(id)), ...(o.tint && { color: c }) }); };
   const open = (id) => { setTab(id); settings.set('journal.sheet', id); }, pics = (list) => html`<${Tiles} min=${58}>${list.map((x) => html`<${Tile} key=${x.id} label=${x.name} onClick=${() => put(x.id)}><${Pic} id=${x.id} size=${44} color=${stickerOf(x.id)?.tint ? c : undefined} /></${Tile}>`)}</${Tiles}>`;
-  return html`<div class="jn-tray"><div class="jn-tabs is-in" role="tablist" aria-label="貼紙">${tabs.map(([id, name]) => html`<button type="button" role="tab" key=${id} aria-selected=${tab === id} class=${cx(tab === id && 'is-on')} onClick=${() => open(id)}>${name}</button>`)}</div>
+  return html`<div class="jn-tray jn-pics"><div class="jn-tabs is-in" role="tablist" aria-label="貼紙">${tabs.map(([id, name]) => html`<button type="button" role="tab" key=${id} aria-selected=${tab === id} class=${cx(tab === id && 'is-on')} onClick=${() => open(id)}>${name}</button>`)}</div>
     ${tab === 'grids' ? html`<${Tiles} min=${92}>${GRIDS.map(([name, o]) => { const el = { id: name, ...(o.t === 'text' ? newText(page, { font: s.num, hint: '' }) : {}), ...o }; return html`<${Tile} key=${name} label=${name} onClick=${() => add(plain(el))}><${ElThumb} el=${el} page=${page} w=${84} h=${58} /><small>${name}</small></${Tile}>`; })}</${Tiles}>`
     : html`${sheet.tint && html`<${ColorDots} label="顏色" colors=${inkDots(page)} value=${c} onChange=${setC} />`}${pics(sheet.items)}${recent.length > 0 && html`<h3>最近用過</h3>${pics(recent.map(stickerOf).filter(Boolean))}`}`}</div>`;
 }

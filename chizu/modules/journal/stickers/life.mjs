@@ -1,6 +1,6 @@
 // 日常與出門
 import { circ, rrect } from '../draw.mjs';
-import { A, B, L, O, D, G, C, INK, turn, oval } from './ops.mjs';
+import { A, B, L, O, D, G, C, INK, oval } from './ops.mjs';
 export default { name: '日常', cut: true, items: {
   camera: ['相機', 64, 64, [A('M22 18L25.500 12.500H38.500L42 18Z', '#8C827A'), A(rrect(7, 18, 50, 34, 5), '#EFE6D6'), B('M8 27H56V43H8Z', '#8C827A'), L('M7 27H57M7 43H57', INK, 1.2), O(32, 35, 11.5, C.white), O(32, 35, 7.4, '#5B7F97'), D(29, 32, 2.2, '#C9E0EB'), O(49, 22.5, 1.9, C.red, 1.2)]],
   headphone: ['耳機', 64, 64, [L('M12 38V32a20 20 0 0 1 40 0V38', INK, 6.4), L('M12 38V32a20 20 0 0 1 40 0V38', C.lilac, 3.4), A(rrect(8, 35, 12, 19, 5), C.grape), A(rrect(44, 35, 12, 19, 5), C.grape)]],

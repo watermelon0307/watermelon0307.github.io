@@ -148,7 +148,7 @@ const QUOTED = '[「『"]?(.+?)[」』"]?';
 const known = (name) => { try { return findNote(name.trim()); } catch { return null; } };
 const one = (m, score, more) => { const n = m && known(m[1]); return n ? { args: { id: n.id, ...more }, score } : null; };
 export const match = {
-  create_note: (t) => { const m = /^(?:請|幫我)?(?:記下來|記下|記一下|寫下|做筆記|新增筆記|新增一則筆記|寫一則筆記|新筆記|筆記)[：:，,\s]+([\s\S]+)$/.exec(t); return m ? { args: { text: m[1].trim() }, score: 0.86 } : null; },
+  create_note: (t) => { const m = /^(?:請|麻煩)?(?:你)?(?:幫我)?(?:記下來|記下|記一下|寫下來?|(?:新增|新建|建立|記|寫|開|做|加)(?:一?[則篇個]|下)?新?的?筆記|新筆記|筆記)[：:，,\s]+([\s\S]+)$/.exec(t); return m ? { args: { text: m[1].trim() }, score: 0.86 } : null; },
   search_notes: (t) => { const m = /^(?:請|幫我)?(?:找|搜尋|搜|查)(?:一下|看看)?(?:我的|有沒有)?(?:筆記(?:裡|中)?(?:的|有)?[：:\s]*(.+)|(?:關於|提到|寫到|有)?(.+?)的筆記)$/.exec(t); return m ? { args: { query: (m[1] || m[2]).trim() }, score: 0.84 } : null; },
   get_note: (t) => one(new RegExp(`^(?:打開|開啟|看|讀)(?:一下)?${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?筆記$`).exec(t), 0.8),
   append_block: (t) => { const m = new RegExp(`^(?:在|幫我在)${QUOTED}(?:這|那)?(?:則|篇)?(?:的)?(?:筆記)?(?:的)?(?:最)?(?:後面|後|裡面|裡)(?:再)?(?:加上|加|補上|補|寫上|寫)[：:，,\\s]*([\\s\\S]+)$`).exec(t), n = m && known(m[1]); return n ? { args: { id: n.id, markdown: m[2].trim() }, score: 0.88 } : null; },

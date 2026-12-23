@@ -45,10 +45,10 @@ export const toBool = (s) => { if (s === null || typeof s === 'boolean') return 
 export function memo(fn) { const seen = new Map(); return (s) => { if (s === null) return null; let r = seen.get(s); if (r === undefined) { r = fn(s); if (seen.size < 20000) seen.set(s, r); } return r; }; }
 /** 整欄都讀得懂才算那一種；有一格不是就留著原本的字，不會偷偷丟掉東西 */
 export function detect(v) {
-  let some = false; const all = (fn) => { some = false; for (const s of v) { if (s === null) continue; if (!fn(s)) return false; some = true; } return some; };
+  let some = false; const all = (fn) => { some = false; for (const s of v) { if (s === null || (typeof s === 'string' && isBlankWord(s))) continue; if (!fn(s)) return false; some = true; } return some; };       // 夾著 N/A、「-」的數字欄還是數字
   if (all((s) => typeof s === 'number' || (toNum(s) !== null && !isCode(s)))) return 'number';
   const day = memo(toDay); if (all((s) => day(s) !== null)) return 'date';
-  return all((s) => /^(true|false)$/i.test(s)) ? 'bool' : 'text';
+  return all((s) => /^(true|false|yes|no|是|否)$/i.test(String(s).trim())) ? 'bool' : 'text';
 }
 /** 數字原本怎麼寫：有百分比就照百分比顯示，有貨幣符號就留著 */
 export function numFormat(v) { let pct = 0, cur = '', n = 0; for (let i = 0; i < v.length && n < 60; i++) { if (typeof v[i] !== 'string') continue; const r = readNumber(v[i]); if (!r) continue; n++; if (r.percent) pct++; else if (r.currency) cur = r.currency; } return n && pct > n / 2 ? 'percent' : cur ? 'money:' + cur : undefined; }
@@ -75,3 +75,10 @@ export function fromRows(rows, { header } = {}) {
   return { frame: { n, cols }, header: head };
 }
 export const toRows = (f, from = 0, to = f.n) => { const out = []; for (let i = from; i < Math.min(to, f.n); i++) out.push(f.cols.map((c) => c.v[i])); return out; };
+
+/** 一張工作表常在旁邊放一小塊統計。整欄都空的地方就是分界，留字最多的那一塊；上面空的幾列也拿掉 */
+export function mainBlock(rows) {
+  const width = Math.max(0, ...rows.map((r) => r.length)), full = (x) => x !== null && x !== undefined && String(x).trim() !== '', used = Array.from({ length: width }, (_, c) => rows.reduce((n, r) => n + full(r[c]), 0)), blocks = []; let at = -1;
+  for (let c = 0; c <= width; c++) if (used[c] && at < 0) at = c; else if (!used[c] && at >= 0) { blocks.push({ from: at, to: c, n: used.slice(at, c).reduce((a, b) => a + b, 0) }); at = -1; }
+  const best = blocks.sort((a, b) => b.n - a.n)[0]; if (!best) return { rows: [], more: false }; const out = rows.map((r) => Array.from({ length: best.to - best.from }, (_, i) => r[best.from + i] ?? '')), first = out.findIndex((r) => r.some(full)); let last = out.length; while (last && !out[last - 1].some(full)) last--; return { rows: out.slice(Math.max(0, first), last), more: blocks.length > 1 };
+}

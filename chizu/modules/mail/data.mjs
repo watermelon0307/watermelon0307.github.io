@@ -5,8 +5,8 @@ import { settings } from '../../core/settings.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { shortId } from '../../core/id.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { nowISO } from '../../core/time.mjs';
-import { connection, connectionsFor, runAction } from '../../connect/index.mjs';
+import { nowISO, toISO } from '../../core/time.mjs';
+import { connection, connectionsFor, handle, keepTokens, runAction, serviceOf, signIn, takeReturn } from '../../connect/index.mjs';
 import { amountOf, classify, deadlineOf, gistOf, splitBody } from './rules.mjs';
 import { bareSubject, decodeWords, parseAddresses, threadsOf } from './parse.mjs';
 import { unsubOf } from './safe.mjs';
@@ -23,18 +23,26 @@ export function myAddresses() { const me = store.all('person').find((p) => p.me)
 export const nameOf = (a) => { if (!a) return '不知道是誰'; const p = a.email && store.all('person').find((x) => (x.emails || []).some((e) => (e.value || e).toLowerCase() === a.email)); return p ? titleOf(p) : a.name || a.email?.split('@')[0] || '不知道是誰'; };
 export const personOf = (email) => (email ? store.all('person').find((x) => (x.emails || []).some((e) => (e.value || e).toLowerCase() === email)) || null : null);
 
+/** Google 的授權一小時就到期，續不了的時候要使用者再按一次。一定要在按下的當下呼叫，視窗才不會被擋 */
+export function reauth(id) { const c = connection(id), o = serviceOf(c.service).auth.oauth; return signIn(o.provider, { clientId: c.config.clientId, scopes: o.scopes({ ...c.config, allow: c.allow }), loginHint: c.config.account || '', resume: { id, allow: c.allow } }).then((t) => keepTokens(handle(connection(id)), t)); }
+/** 裝成 App 時，授權是整頁離開再回來：回到這裡把結果收下 → 有沒有收到 */
+export async function takeBack() { const b = await takeReturn(); if (!b?.resume?.id || !connection(b.resume.id)) return false; if (b.error) throw b.error; await keepTokens(handle(connection(b.resume.id)), b.tokens); return true; }
+export const isExpired = (e) => ['expired', 'auth'].includes(e?.code);
+
 // ---------- 看清單用的 ----------
-export const threads = () => store.all('mail');
+export const threads = () => store.all('mail').filter((t) => t.msgs?.length);
 export const lastOf = (t) => t.msgs[t.msgs.length - 1], lastIn = (t) => t.msgs.findLast((m) => !m.mine) || lastOf(t);
 /** 這一串是和誰：對方的人，自己不算 */
 export function partner(t) { const m = lastIn(t); return m.mine ? m.to?.[0] || m.from : m.from; }
 export const waitingOn = (t) => !!t.waiting && lastOf(t).mine && !t.archived;
-export const snoozed = (t, now = nowISO()) => !!t.snooze && t.snooze > now;
+export const snoozed = (t, now = Date.now()) => !!t.snooze && Date.parse(t.snooze) > now;
 /** 還等我處理的：要回、要做、帳單，而且我還沒弄完 */
 export const isMine = (t) => ['reply', 'todo', 'bill'].includes(t.cls) && !t.done && !t.archived && !snoozed(t) && !lastOf(t).mine;
-const rank = (t) => (t.due ? `0${t.due.date}${t.due.time || '99'}` : '1') + String(9e15 - Date.parse(t.at));
+const rank = (t) => (t.deadline ? `0${t.deadline.date}${t.deadline.time || '99'}` : '1') + String(9e15 - Date.parse(t.at));
 export const mineFirst = (list) => list.filter(isMine).sort((a, b) => (rank(a) < rank(b) ? -1 : 1));
-export const byTime = (list) => list.slice().sort((a, b) => (a.at < b.at ? 1 : -1));
+// 信的時間有的是 UTC、有的帶時差，一律換成毫秒再比
+const ms = (x) => Date.parse(x.at) || 0;
+export const byTime = (list) => list.slice().sort((a, b) => ms(b) - ms(a));
 
 // ---------- 收進來 ----------
 /** Gmail 連線給的信 → 和 .eml 讀出來的一樣的形狀 */
@@ -44,25 +52,25 @@ export function fromGmail(m) {
 async function toMsg(m, me) {
   const htmlId = m.html ? await blobs.put(new Blob([m.html], { type: 'text/html' }), { name: '信件內容.html' }) : null, files = [];
   for (const f of m.files || []) files.push({ id: f.id || shortId(8), name: f.name || '附件', mime: f.mime || '', size: f.size || 0, ...(f.cid && { cid: f.cid }), ...(f.inline && { inline: true }), ...(f.bytes && { blobId: await blobs.put(new Blob([f.bytes], { type: f.mime || 'application/octet-stream' }), { name: f.name || '附件' }) }) });
-  return { id: m.id || m.mid || shortId(10), mid: m.mid || '', refs: (m.refs || []).slice(-20), from: m.from, to: (m.to || []).slice(0, 60), cc: (m.cc || []).slice(0, 60), ...(m.replyTo && { replyTo: m.replyTo }), at: m.at || nowISO(), text: String(m.text || '').slice(0, TEXT_CAP), htmlId, files, ...(m.ics && { ics: m.ics.slice(0, 200000) }), mine: !!m.sent || me.has(m.from?.email || ''), unread: !!m.unread, ...(m.url && { url: m.url }) };
+  return { id: m.id || m.mid || shortId(10), mid: m.mid || '', refs: (m.refs || []).slice(-20), from: m.from, to: (m.to || []).slice(0, 60), cc: (m.cc || []).slice(0, 60), ...(m.replyTo && { replyTo: m.replyTo }), at: m.at ? toISO(new Date(m.at)) : nowISO(), text: String(m.text || '').slice(0, TEXT_CAP), htmlId, files, ...(m.ics && { ics: m.ics.slice(0, 200000) }), mine: !!m.sent || me.has(m.from?.email || ''), unread: !!m.unread, ...(m.url && { url: m.url }) };
 }
 /** 最後一封決定這串要不要處理。自己改過分類的，等有新信才重新判斷 */
 export function judge(t) {
   const m = lastOf(t), mail = { subject: t.title, text: m.text, from: m.from, at: m.at, bulk: t.bulk, auto: t.auto, mine: m.mine }, c = t.setBy === 'me' ? { cls: t.cls, why: '你改的' } : classify(mail), body = splitBody(m.text).main;
-  return { at: m.at, unread: t.msgs.some((x) => x.unread), cls: c.cls, why: c.why, gist: (m.mine ? '你：' : '') + gistOf({ ...mail, cls: c.cls }), due: m.mine || c.cls === 'news' ? null : deadlineOf(`${t.title}\n${body}`, m.at), amount: c.cls === 'bill' ? amountOf(body) || amountOf(t.title) : null };
+  return { at: m.at, unread: t.msgs.some((x) => x.unread), cls: c.cls, why: c.why, gist: (m.mine ? '你：' : '') + gistOf({ ...mail, cls: c.cls }), deadline: m.mine || c.cls === 'news' ? null : deadlineOf(`${t.title}\n${body}`, m.at), amount: c.cls === 'bill' ? amountOf(body) || amountOf(t.title) : null };
 }
 const keysOf = (m) => [m.id && 'i' + m.id, m.mid && 'm' + m.mid].filter(Boolean);
-function index() { const seen = new Map(), byThread = new Map(); for (const t of store.all('mail')) { if (t.threadId) byThread.set(t.account + t.threadId, t.id); for (const m of t.msgs) for (const k of keysOf(m)) seen.set(k, t.id); } return { seen, byThread }; }
+function index() { const seen = new Map(), byThread = new Map(); for (const t of threads()) { if (t.threadId) byThread.set(t.account + t.threadId, t.id); for (const m of t.msgs) for (const k of keysOf(m)) seen.set(k, t.id); } return { seen, byThread }; }
 /** 一批信存進來：已經有的跳過，同一串的接在後面。→ { added, threads:[id], skipped } */
 export async function ingest(mails, { account = null } = {}) {
   const { seen, byThread } = index(), me = myAddresses(), fresh = [], touched = new Set(); let skipped = 0;
   for (const m of mails) { const old = keysOf(m).map((k) => seen.get(k)).find(Boolean); if (old) { skipped++; const t = store.peek(old); if (account && m.threadId && t && !t.threadId) store.update(old, { threadId: m.threadId, account }, QUIET); continue; } for (const k of keysOf(m)) seen.set(k, 'new'); fresh.push(m); }
   const groups = account ? [...fresh.reduce((g, m) => (g.get(m.threadId) || g.set(m.threadId, []).get(m.threadId)).push(m) && g, new Map()).values()] : threadsOf(fresh);
   for (const g of groups) {
-    const list = g.sort((a, b) => ((a.at || '') < (b.at || '') ? -1 : 1)), msgs = []; for (const m of list) msgs.push(await toMsg(m, me));
+    const list = g.sort((a, b) => ms(a) - ms(b)), msgs = []; for (const m of list) msgs.push(await toMsg(m, me));
     const had = (account && byThread.get(account + g[0].threadId)) || g.flatMap((m) => m.refs || []).map((r) => index().seen.get('m' + r)).find((x) => x && x !== 'new'), t = had && store.peek(had), last = list[list.length - 1], news = msgs.some((m) => !m.mine);
     const flags = { bulk: list.some((m) => m.bulk), auto: list.every((m) => m.auto), unsub: unsubOf(last.unsub, last.bulk ? last.html : '') };
-    if (t) { const all = [...t.msgs, ...msgs].sort((a, b) => (a.at < b.at ? -1 : 1)), next = { ...t, msgs: all, ...(news && { setBy: null }), bulk: t.bulk || flags.bulk }; store.update(t.id, { msgs: all, bulk: next.bulk, unsub: flags.unsub || t.unsub || null, ...(news && { setBy: null, done: false, archived: false, snooze: null, waiting: null, brief: null, away: false }), ...judge(next) }, QUIET); touched.add(t.id); } else {
+    if (t) { const all = [...t.msgs, ...msgs].sort((a, b) => ms(a) - ms(b)), next = { ...t, msgs: all, ...(news && { setBy: null }), bulk: t.bulk || flags.bulk }; store.update(t.id, { msgs: all, bulk: next.bulk, unsub: flags.unsub || t.unsub || null, ...(news && { setBy: null, done: false, archived: false, snooze: null, waiting: null, brief: null, away: false }), ...judge(next) }, QUIET); touched.add(t.id); } else {
       const base = { title: bareSubject(last.subject) || '（沒有主旨）', msgs, account, threadId: g[0].threadId || null, ...flags, starred: list.some((m) => m.starred), away: !!account && list.every((m) => m.away || m.sent) && !list.some((m) => m.sent) }; touched.add(store.create('mail', { ...base, ...judge(base), ...(base.away && { archived: true }) }, QUIET).id);
     }
   }
@@ -81,8 +89,8 @@ async function pull(c, { check, onGot }) {
 }
 // 在別的地方讀過的，這裡也跟著變成已讀（一次最多對五十封未讀的）
 async function recheck(c) {
-  const r = await runAction(c.id, 'search_mail', { query: 'is:unread in:inbox newer_than:30d', limit: 50 }); if (r.next) return; const still = new Set(r.mails.map((m) => m.id)), from = new Date(Date.now() - 30 * DAY).toISOString();
-  for (const t of threads()) if (t.account === c.id && t.unread && t.at > from && !t.msgs.some((m) => still.has(m.id))) store.update(t.id, { msgs: t.msgs.map((m) => ({ ...m, unread: false })), unread: false }, QUIET);
+  const r = await runAction(c.id, 'search_mail', { query: 'is:unread in:inbox newer_than:30d', limit: 50 }); if (r.next) return; const still = new Set(r.mails.map((m) => m.id)), from = Date.now() - 30 * DAY;
+  for (const t of threads()) if (t.account === c.id && t.unread && ms(t) > from && !t.msgs.some((m) => still.has(m.id))) store.update(t.id, { msgs: t.msgs.map((m) => ({ ...m, unread: false })), unread: false }, QUIET);
 }
 let running = null;
 /** 收新信。check：順便看看有沒有在別處讀過 */
@@ -95,7 +103,7 @@ async function pullAll({ check = false, quiet = false } = {}) {
 }
 /** 往回再收一批更早的 */
 export async function pullOlder() {
-  let got = 0; for (const c of mailboxes().filter((x) => can(x, 'read'))) { const old = threads().filter((t) => t.account === c.id).flatMap((t) => t.msgs.map((m) => m.at)).sort()[0]; const r = await runAction(c.id, 'search_mail', { query: (old ? `before:${Math.floor(Date.parse(old) / 1000)}` : 'newer_than:60d') + NOT, limit: 50, full: true }); got += (await ingest(r.mails.map(fromGmail), { account: c.id })).added; if (!r.mails.length) setState(c.id, { more: false }); } return got;
+  let got = 0; for (const c of mailboxes().filter((x) => can(x, 'read'))) { const old = Math.min(...threads().filter((t) => t.account === c.id).flatMap((t) => t.msgs.map(ms))); const r = await runAction(c.id, 'search_mail', { query: (Number.isFinite(old) ? `before:${Math.floor(old / 1000)}` : 'newer_than:60d') + NOT, limit: 50, full: true }); got += (await ingest(r.mails.map(fromGmail), { account: c.id })).added; if (!r.mails.length) setState(c.id, { more: false }); } return got;
 }
 export const hasOlder = () => mailboxes().some((c) => can(c, 'read') && settings.get('mail.state', {})[c.id]?.more !== false && settings.get('mail.state', {})[c.id]?.at);
 /** 到信箱裡找：用的是 Gmail 自己的搜尋 */
@@ -134,4 +142,4 @@ export async function keepFile(t, msgId, f) {
 /** 給模型或搜尋用的純文字 */
 export const threadText = (t, max = 12000) => t.msgs.map((m) => `寄件人：${m.from?.name || ''} <${m.from?.email || ''}>${m.mine ? '（使用者自己）' : ''}\n時間：${m.at}\n${splitBody(m.text).main}`).reverse().join('\n\n---\n\n').slice(0, max);
 /** 這台裝置上超過幾天的信（不含星號、有連到東西的），只刪這裡的副本 */
-export const stale = (days) => { const from = new Date(Date.now() - days * DAY).toISOString(); return threads().filter((t) => t.account && t.at < from && !t.starred && !t.links?.length && !store.linksOf(t.id).length); };
+export const stale = (days) => { const from = Date.now() - days * DAY; return threads().filter((t) => t.account && ms(t) < from && !t.starred && !t.links?.length && !store.linksOf(t.id).length); };

@@ -16,8 +16,8 @@ export function cleanPart(raw) {
   const value = go(raw, 0); if (cut) dropped.push(`模型寫了 ${cut} 段程式，為了安全沒有收進來`); return { value, dropped };
 }
 let names = null;
-/** 圖示名稱表（第一次用時才載入；載不到就不檢查） */
-export async function iconNames() { if (!names) names = fetch(new URL('../../../icons/names.json', import.meta.url)).then((r) => r.json()).then((j) => new Set(Object.values(j).flat()), () => null); return names; }
+/** 畫得出來的圖示有哪些（第一次用時才載入；載不到就不檢查） */
+export async function iconNames() { if (!names) names = fetch(new URL('../../../icons/sprite.svg', import.meta.url)).then((r) => r.text()).then((t) => new Set([...t.matchAll(/<symbol id="([^"]+)"/g)].map((m) => m[1])), () => null); return names; }
 /** 不認得的圖示換成說得通的，畫面上才不會空一格 */
 export function fixIcons(o, known, spare = 'shapes') {
   if (!known) return o; const go = (v, k) => (Array.isArray(v) ? v.map((x) => go(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([n, x]) => [n, go(x, n)])) : k === 'icon' && typeof v === 'string' && v && !v.includes('{{') && /^[a-z0-9-]+$/.test(v) && !known.has(v) ? nearest(v, known) || spare : v);

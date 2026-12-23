@@ -53,11 +53,13 @@ function core({ create, day, at, ids }) {
 }
 
 export async function addSamples() {
-  const { flush } = store, later = []; let n = 0;
+  const { flush } = store, later = [], bad = (id, e) => console.error('範例沒有放成功', id, e); let n = 0;
+  // 先把程式都載好，放的時候才能是同一個復原步驟
+  const makers = (await Promise.all([...modules.values()].filter((m) => m.samples && isOn(m.id)).map(async (m) => { try { return [m.id, typeof m.samples === 'function' ? m.samples : await m.samples.load()]; } catch (e) { return void bad(m.id, e); } }))).filter(Boolean);
   store.tx('放入範例資料', () => {
     const ids = {}, ctx = { ids, day: (k = 0) => addDays(today(), k), at: (k, time) => atISO(addDays(today(), k), time), create: (kind, data) => { n++; return store.create(kind, { ...data, sample: true }); } };
     core(ctx);
-    for (const m of modules.values()) if (m.samples && isOn(m.id)) { const bad = (e) => console.error('範例沒有放成功', m.id, e); try { const r = m.samples(ctx); if (r?.then) later.push(r.catch(bad)); } catch (e) { bad(e); } }
+    for (const [id, make] of makers) try { const r = make(ctx); if (r?.then) later.push(r.catch((e) => bad(id, e))); } catch (e) { bad(id, e); }
   });
   await Promise.all(later);                                                          // 有的要先載入程式才放得進來；不等的話，馬上按清掉就會漏掉它
   settings.set('samples.at', nowISO()); await flush(); return n;

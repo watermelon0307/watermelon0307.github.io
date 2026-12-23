@@ -17,7 +17,7 @@ const start = () => ({ boxes: [one(0, 0)], row: 0, col: 0, fr: 0, fc: 0 });
 export class Session {
   constructor(id, { readOnly = false, at = '' } = {}) {
     this.doc = openDoc(id); this.id = id; this.readOnly = readOnly; this.places = new Map(); this.tabCol = null;
-    this.cur = signal(this.firstSheet()); this.sel = signal(start()); this.edit = signal(null); this.panel = signal(null); this.copied = signal(null); this.finding = signal(null); this.zoom = signal(Math.min(2, Math.max(0.5, settings.peek('sheet.zoom', 1)))); this.filling = signal(false); this.quick = signal(null); this.grid = null;
+    this.cur = signal(this.firstSheet()); this.sel = signal(this.first()); this.edit = signal(null); this.panel = signal(null); this.copied = signal(null); this.finding = signal(null); this.zoom = signal(Math.min(2, Math.max(0.5, settings.peek('sheet.zoom', 1)))); this.filling = signal(false); this.quick = signal(null); this.grid = null;
     this.stop = effect(() => { this.doc.turn.value; this.doc.geo.value; this.keepSheet(); }); if (at) this.goTo(at);
   }
   destroy() { if (this.edit.peek()) this.commit(); this.stop(); this.grid = null; closeDoc(this.doc); }
@@ -43,7 +43,9 @@ export class Session {
   copiedGone() { const c = this.copied.peek(); if (c?.cut) this.copied.value = null; }
 
   // ── 工作表 ──
-  show(sheet) { if (typeof sheet === 'string') sheet = this.book.find(sheet); if (!sheet || sheet === this.sheet) return; const g = this.grid; this.places.set(this.sheet, { sel: this.sel.peek(), ...(g ? g.where() : null) }); const p = this.places.get(sheet); batch(() => { this.cur.value = sheet; this.sel.value = p ? this.fitted(p.sel) : start(); this.finding.value = null; }); g?.goBack(p); }
+  // 剛打開停在 A1；A1 是合併的標題就整塊選起來
+  first() { const v = start(), m = this.mergeOf(0, 0); return m ? { ...v, boxes: [{ ...m }] } : v; }
+  show(sheet) { if (typeof sheet === 'string') sheet = this.book.find(sheet); if (!sheet || sheet === this.sheet) return; const g = this.grid; this.places.set(this.sheet, { sel: this.sel.peek(), ...(g ? g.where() : null) }); const p = this.places.get(sheet); batch(() => { this.cur.value = sheet; this.sel.value = p ? this.fitted(p.sel) : this.first(); this.finding.value = null; }); g?.goBack(p); }
   fitted(v) { const s = this.sheet; return v.row < s.rows && v.col < s.cols && v.boxes.every((b) => wholeCols(b) || b.r2 < s.rows) ? v : start(); }
 
   // ── 選取 ──

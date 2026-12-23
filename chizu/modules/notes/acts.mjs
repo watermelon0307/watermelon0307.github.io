@@ -166,6 +166,6 @@ export function noteMenu(n, at, { pick, share, types, hide = [] } = {}) {
 export async function renameFolder(f) { const v = await prompt({ title: '資料夾名稱', value: f.title }); if (v?.trim()) store.update(f.id, { title: v.trim() }, { label: '改名' }); }
 export async function dropFolder(f) {
   const inside = store.all('note').filter((n) => n.folderId === f.id).length, kids = childFolders(f.id);
-  store.tx(`刪除資料夾「${f.title}」`, () => { for (const k of kids) store.update(k.id, { parentId: f.parentId || null }); for (const n of store.all('note', { archived: true })) if (n.folderId === f.id) store.update(n.id, { folderId: f.parentId || null }, { keepTime: true }); store.remove(f.id); });
+  store.tx(`刪除資料夾「${f.title}」`, () => { for (const k of kids) store.update(k.id, { parentId: f.parentId || null }); for (const n of store.all('note', { veiled: true })) if (n.folderId === f.id) store.update(n.id, { folderId: f.parentId || null }, { keepTime: true }); store.remove(f.id); });
   toast(inside ? `資料夾刪掉了，裡面 ${inside} 則移到${folderPath(f.parentId)}` : '資料夾刪掉了', { undo: true });
 }

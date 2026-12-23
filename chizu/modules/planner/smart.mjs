@@ -3,6 +3,7 @@
 import { today, addDays, addMonths, endOfMonth, diffDays, isDate } from '../../core/time.mjs';
 import { nlContext } from '../../ai/rules.mjs';
 import { parseWhen } from '../../nl/index.mjs';
+import { festivalDate, festivalName } from '../../cal/lunar.mjs';
 import { rangeOf, periodOf, dayText } from './periods.mjs';
 
 // ---------- 句子裡的數字 ----------
@@ -30,10 +31,33 @@ export function timesIn(text) {
 }
 
 // ---------- 什麼時候前 ----------
+// 「明年六月以前」「下個月底」「3 月 15 日前」。後面接「的、份」的是在說那個月的東西（六月的照片），不是期限
+const MONTH = '(?:(今年|明年|後年)的?\\s*)?(?:(這個|本|下下個|下個|下)|(1[0-2]|0?[1-9]|十[一二]?|[一二三四五六七八九]))\\s*月\\s*(底|中|初)?(?:\\s*(\\d{1,2}|[一二三四五六七八九十]{1,3})\\s*[日號])?\\s*((?:之|以)?前)?(?!份?的|份|天)';
+const SLASH = '(?:(今年|明年|後年)的?\\s*)?(1[0-2]|0?[1-9])\\s*\\/\\s*(3[01]|[12]\\d|0?[1-9])\\s*[日號]?\\s*((?:之|以)?前)?';
+const FEST = '(?:(今年|明年|後年)的?\\s*)?(農曆新年|農曆過年|農曆年|過年|春節|除夕|元宵節?|清明節?|端午節?|中秋節?|聖誕節|元旦)(?:之|以)?前';
+const yearsFor = (word, now) => { const y = +now.slice(0, 4); return word ? [y + { 今年: 0, 明年: 1, 後年: 2 }[word]] : [y, y + 1]; }, two = (n) => String(n).padStart(2, '0');
+function dayIn(first, { part, day, before }) {
+  const end = endOfMonth(first), d = day ? readNumber(day) : part === '中' ? 15 : part === '初' ? 10 : 0;
+  if (d) return d <= +end.slice(8) ? first.slice(0, 8) + two(d) : null;
+  return before && part !== '底' ? addDays(first, -1) : end;
+}
+function monthDue(text, now) {
+  if (/\d{4}\s*[/年-]/.test(text)) return null;                      // 寫了完整的年月日，交給日期引擎讀
+  const s = new RegExp(SLASH).exec(text); if (s && (s[1] || s[4])) return yearsFor(s[1], now).map((y) => dayIn(`${y}-${two(s[2])}-01`, { day: s[3] })).find((d) => d > now) || null;
+  const m = new RegExp(MONTH).exec(text); if (!m) return null; const [, year, rel, mon, part, day, before] = m, how = { part, day, before };
+  if (rel) { const d = dayIn(addMonths(now.slice(0, 8) + '01', { 這個: 0, 本: 0, 下下個: 2 }[rel] ?? 1), how); return d > now ? d : null; }
+  if (!(year || part || day || before || !m.index)) return null;
+  return yearsFor(year, now).map((y) => dayIn(`${y}-${two(readNumber(mon))}-01`, how)).find((d) => d > now) || null;
+}
 export function dueIn(text, now = today()) {
   const m = new RegExp(`(${NUM}|半)\\s*個?(年|月|週|周|星期|禮拜|天|日)(?:以?內|後|之後|的時間)`).exec(text);
   if (m) { const n = m[1] === '半' ? 0.5 : readNumber(m[1]), u = m[2]; if (n > 0 && n < 100) return u === '年' ? addMonths(now, Math.round(n * 12)) : u === '月' ? (n === 0.5 ? addDays(now, 15) : addMonths(now, Math.round(n))) : addDays(now, Math.round(n * (/[天日]/.test(u) ? 1 : 7))); }
-  if (/明年底|明年/.test(text)) return +now.slice(0, 4) + 1 + '-12-31';
+  const exact = monthDue(text, now), y = +now.slice(0, 4); if (exact) return exact;
+  const f = new RegExp(FEST).exec(text), before = f && yearsFor(f[1], now).map((n) => festivalDate(festivalName(f[2]) || f[2], n)).filter(Boolean).map((d) => addDays(d, -1)).find((d) => d > now); if (before) return before;
+  if (/後年/.test(text)) return y + 2 + '-12-31';
+  if (/明年/.test(text)) return y + 1 + (/明年的?(?:上半年|年?中)/.test(text) ? '-06-30' : /明年年?初/.test(text) ? '-01-31' : '-12-31');
+  if (/暑假(?:之|以)?前|上半年|年中/.test(text)) return (now < y + '-06-30' ? y : y + 1) + '-06-30';
+  if (/下(?:一|個)?季/.test(text)) return rangeOf('quarter', periodOf('quarter', addDays(rangeOf('quarter', periodOf('quarter', now)).to, 1))).to;
   if (/年底|今年/.test(text)) return now.slice(0, 4) + '-12-31';
   if (/這(?:一)?季/.test(text)) return rangeOf('quarter', periodOf('quarter', now)).to;
   if (/月底|這個月/.test(text)) return endOfMonth(now);
@@ -56,12 +80,16 @@ export const TYPES = [
   ['habit', /早睡|早起|喝水|日記|冥想|戒|習慣/, () => ['不用想就會去做', '大部分的日子都做到'], () => [['每週 5 次', weekly(5)], ['每天一次', weekly(7)]]]
 ];
 const OTHER = ['other', null, (t) => [`${t}做完，而且自己滿意`, '別人看得出來已經完成'], () => [['拆成幾步，一步一步做完', byTasks], ['每週做 2 次', weekly(2)]]];
+/** 中文和英文、數字之間空一格：「日檢 N3通過」讀起來會黏在一起 */
+const spaced = (s) => s.replace(/([\u4e00-\u9fff])([A-Za-z0-9])/g, '$1 $2').replace(/([A-Za-z0-9])([\u4e00-\u9fff])/g, '$1 $2');
 export const typeOfGoal = (text) => TYPES.find(([, re]) => re.test(text)) || OTHER;
 
-const LEAD = /^(?:我)?(?:想要|想|要|希望(?:能|可以)?|打算|計畫|目標是|決定)+/, WHEN = new RegExp(`^(?:在)?(?:今年|明年|年底|月底|這一?季|這個月|這學期|(?:${NUM}|半)\\s*個?(?:年|月|週|周|星期|天)(?:以?內|後|之後))(?:底|內|以內|之?前)?[，,、\\s]*`);
+const LEAD = /^(?:我)?(?:想要|想|要|希望(?:能|可以)?|打算|計畫|目標是|決定)+/, DATED = `(?:在\\s*)?(?:\\d{4}\\s*[/.年-]\\s*\\d{1,2}\\s*[/.月-]\\s*\\d{1,2}\\s*[日號]?\\s*|${FEST}|暑假(?:之|以)?前|(?:這|下下|下)個?(?:週|周|星期|禮拜)[一二三四五六日天]?|${MONTH}|${SLASH}|(?:今年|明年|後年)的?(?:上半年|下半年|年?中|年?初)|上半年|下半年|今年|明年|後年|年底|月底|(?:這|下)(?:一|個)?季|這學期|(?:${NUM}|半)\\s*個?(?:年|月|週|周|星期|天)(?:以?內|後|之後))(?:底|內|以內|(?:之|以)?前)?`;
+const WHEN = new RegExp(`^${DATED}[，,、\\s]*`), TAIL = new RegExp(`[，,、\\s]+${DATED}$`);
 /** 「我今年想學好日文」→「學好日文」 */
 export function cleanTitle(text) {
   let s = String(text).trim().replace(/[。.！!]+$/, '');
+  s = s.replace(TAIL, '') || s;
   for (let i = 0; i < 4; i++) { const n = s.replace(/^我/, '').replace(WHEN, '').replace(LEAD, '').trim(); if (n === s || !n) break; s = n; }
   return s || String(text).trim();
 }
@@ -70,9 +98,9 @@ export const topicOf = (title) => title.replace(new RegExp(`(?:${NUM})\\s*(?:${U
 
 const weeksTo = (due, now) => Math.max(1, Math.round((diffDays(now, due) + 1) / 7));
 const wayText = (a) => `做到 ${a.n.toLocaleString('en-US')} ${a.unit}`;
-export function dueChoices(due, now = today()) {
-  const list = [due, endOfMonth(now), endOfMonth(addMonths(now, 1)), endOfMonth(addMonths(now, 3)), now.slice(0, 4) + '-12-31'].filter((d) => d && d > now);
-  return [...new Set(list)].sort().slice(0, 4);
+export function dueChoices(due, now = today(), other = null) {
+  const list = [due, other, endOfMonth(now), endOfMonth(addMonths(now, 1)), endOfMonth(addMonths(now, 3)), now.slice(0, 4) + '-12-31'].filter((d) => d && d > now);
+  return [...new Set(list)].slice(0, 4).sort();
 }
 /** 離線的第一版 → { title, pictures:[], ways:[{ label, measure }], due, dues:[], by:'rule' } */
 export function draftLocal(text, { level = 'quarter', period, now = today() } = {}) {
@@ -81,7 +109,7 @@ export function draftLocal(text, { level = 'quarter', period, now = today() } = 
   if (often) list.unshift({ label: often === 7 ? '每天做' : `每週 ${often} 次`, measure: weekly(often) });
   if (a && !(often && ['次', '天', '回'].includes(a.unit))) list.unshift({ label: wayText(a), measure: num(a.n, a.unit) });
   const seen = new Set();
-  return { title, pictures: pictures(topic), ways: list.filter((w) => !seen.has(w.label) && seen.add(w.label)).slice(0, 4), due, dues: dueChoices(due, now), by: 'rule' };
+  return { title, pictures: pictures(topic).map(spaced), ways: list.filter((w) => !seen.has(w.label) && seen.add(w.label)).slice(0, 4), due, dues: dueChoices(due, now, found && /月\s*(?:之|以)?前/.test(text) ? endOfMonth(addDays(due, 1)) : null), by: 'rule' };
 }
 
 // ---------- 請芝芝寫 ----------

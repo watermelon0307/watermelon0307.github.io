@@ -39,6 +39,12 @@ export function weekLayout(days, items, fit = Infinity) {
   return { bars: bars.filter((b) => !hidden.has(b)), more: days.map((_, c) => [...hidden].filter((b) => covers(b, c)).length), rows: Math.min(lanes.length, fit) };
 }
 
+/** 名稱可以寫幾格寬。只佔一兩天的寫不下，右邊空著就借過去寫，最多五格。last：這一列一共幾格 */
+export function reachOf(bar, bars, last) {
+  const next = bars.filter((b) => b.lane === bar.lane && b.col > bar.col).map((b) => b.col);
+  return Math.max(bar.span, Math.min(5, Math.min(last, ...next) - bar.col));
+}
+
 /** 一個有時刻的項目在 date 這天佔的那一段；跨午夜的會分成兩段 */
 export function pieceOn(item, date) {
   if (item.wide || date < item.from || date > item.to) return null;

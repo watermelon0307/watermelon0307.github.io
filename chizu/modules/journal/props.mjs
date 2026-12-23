@@ -1,4 +1,5 @@
 // 選到的東西可以改什麼。只列用得到的：文字有字體和底，照片有相框和濾鏡，膠帶就只有花樣。
+import { LIST_MARKS } from './model.mjs';
 import { html, useState } from '../../core/lib.mjs';
 import { Icon, IconBtn, Btn, Seg, Slider, Stepper, ColorDots, Input, DateField, cx, sheet, menu } from '../../core/ui.mjs';
 import { ElThumb, FILTERS, listText } from './page.mjs';
@@ -7,7 +8,6 @@ import { FRAMES } from './tapes.mjs';
 import { TAPES } from './tapes.mjs';
 import { INKS, stampOf } from './stamps.mjs';
 import { LABELS, labelOf } from './labels.mjs';
-import { LIST_MARKS } from './model.mjs';
 import { stickerOf } from './stickers.mjs';
 import { normR, center } from './gear.mjs';
 import { inkDots, softDots } from './trays.mjs';
@@ -55,11 +55,10 @@ export function Props({ el, page, put, tab, setTab }) {
   else if (el.t === 'shape') body = html`${el.stroke && html`<h3>線</h3><${ColorDots} label="線的顏色" colors=${inkDots(page)} value=${el.stroke} onChange=${(c) => put({ stroke: c }, '線的顏色')} /><${Slider} label="粗細" value=${el.sw || 1} min=${0.4} max=${10} step=${0.2} format=${(v) => `粗細 ${num(v, 1)}`} onChange=${(sw) => put({ sw }, '線的粗細', 'sw')} /><${Seg} block label="線的樣子" value=${el.dash || ''} options=${[{ v: '', label: '實線' }, { v: '5 4', label: '虛線' }, { v: '1 4', label: '點線' }]} onChange=${(v) => put({ dash: v || undefined }, '線的樣子')} />`}${['rect', 'oval', 'path'].includes(el.k) && html`<h3>裡面</h3><${ColorDots} label="填色" colors=${softDots(page)} value=${el.fill} onChange=${(c) => put({ fill: c }, '填色')} />`}`;
   else if (el.t === 'stamp') body = html`<${ColorDots} label="印泥" colors=${INKS.map((c, i) => [c, ['朱紅', '深藍', '橄欖', '棕', '墨', '莓紫'][i]])} value=${el.color} onChange=${(c) => put({ color: c }, '換印泥')} />${stampOf(el.s).kind === 'text' && html`<${Input} value=${el.text || ''} maxlength="12" placeholder="要刻的字" onInput=${(v) => put({ text: v }, '改印章的字', 'stext')} />`}${stampOf(el.s).kind === 'date' && html`<div class="jn-propr"><span>日期</span><${DateField} size="s" value=${el.date || page.date} clear=${false} onChange=${(d) => put({ date: d === page.date ? undefined : d }, '改印章的日期')} /></div>`}`;
   else if (['cal', 'table', 'track'].includes(el.t)) body = html`<${Cells} ...${{ el, page, put }} />`;
-  void s; return html`<div class="jn-tray">${body}<${Slider} label="透明度" value=${Math.round((el.o ?? 1) * 100)} min=${10} max=${100} format=${(v) => `濃淡 ${v}%`} onChange=${(v) => put({ o: v >= 100 ? undefined : v / 100 }, '改濃淡', 'o')} /></div>`;
+  return html`<div class="jn-tray">${body}<${Slider} label="透明度" value=${Math.round((el.o ?? 1) * 100)} min=${10} max=${100} format=${(v) => `濃淡 ${v}%`} onChange=${(v) => put({ o: v >= 100 ? undefined : v / 100 }, '改濃淡', 'o')} /></div>`;
 }
 /** 不用拖也能放準：直接按數字 */
 export function askPlaceOf(getEl, put) {
   return sheet(() => { const el = getEl(); if (!el) return null; const row = (l, v, on, o) => html`<div class="jn-propr"><span>${l}</span><${Stepper} value=${Math.round(v)} label=${l} onChange=${on} ...${o} /></div>`, size = (w, h) => { const [cx, cy] = center(el); put({ x: cx - w / 2, y: cy - h / 2, w, h }, '改大小', 'size'); };
     return html`<div class="jn-tray">${row('左右', el.x, (x) => put({ x }, '移動', 'pos'), { step: 2 })}${row('上下', el.y, (y) => put({ y }, '移動', 'pos'), { step: 2 })}${row('寬', el.w, (w) => size(w, ['sticker', 'stamp', 'ink', 'pad', 'moon'].includes(el.t) ? (el.h * w) / el.w : el.h), { step: 4, min: 8, max: 900 })}${!['sticker', 'stamp', 'ink', 'pad', 'moon'].includes(el.t) && row('高', el.h, (h) => size(el.w, h), { step: 4, min: 2, max: 900 })}${row('轉幾度', el.r || 0, (r) => put({ r: normR(r) }, '旋轉', 'rot'), { step: 5 })}</div>`; }, { title: '位置與大小', size: 's' });
 }
-export { listText, labelOf, menu, IconBtn };

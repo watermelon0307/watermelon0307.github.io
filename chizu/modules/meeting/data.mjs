@@ -43,7 +43,9 @@ const looksLike = (e) => e.template === 'meeting' || (!NOT.test(e.title || '') &
 export const keyFor = (o) => (o.event.recurrence || o.event.extraDates?.length ? o.key : o.event.id);
 /** 接下來兩週日曆上看起來是會議、還沒帶進來的 */
 export function onCalendar(now = Date.now(), days = 14) {
-  const known = new Set(meetings().map((m) => m.eventKey).filter(Boolean)), first = new Set();
+  const mine = meetings().filter((m) => m.eventKey), known = new Set(mine.map((m) => m.eventKey));
+  // 每週的會只列最近一次；這次已經在準備了，下星期的就先不列
+  const first = new Set(mine.filter((m) => stateOf(m) !== 'done').map((m) => m.eventKey.split('@')[0]));
   return occurrences(today(), addDays(today(), days)).filter((o) => { if (o.allDay || Date.parse(o.endAt) <= now || ['done', 'cancelled'].includes(o.event.status) || !looksLike(o.event) || known.has(keyFor(o)) || first.has(o.event.id)) return false; first.add(o.event.id); return true; });
 }
 const guests = (l) => (Array.isArray(l) ? l : []).filter((p) => p?.name || p?.email).map((p) => ({ id: shortId(), name: p.name || p.email, ...(p.email && { email: p.email }), ...(p.personId && { personId: p.personId }) }));
@@ -65,6 +67,8 @@ export const personOf = (x) => (typeof x === 'string' ? { id: shortId(), name: x
 const emailOf = (p) => { const e = p.emails?.[0]; return typeof e === 'string' ? e : e?.value || ''; };
 export function addPerson(id, x) { const p = personOf(x), m = store.peek(id); if (!p.name || peopleOf(m).some((y) => y.name === p.name)) return false; edit(id, { people: [...peopleOf(m), p] }, '加參加的人'); return true; }
 /** 名字 → 聯絡人（有的話） */
+/** 讀「誰要做什麼」用的名單：在場的人、名片夾裡的人 */
+export const namesFor = (m) => ({ names: peopleOf(m).map((p) => p.name), others: contacts().flatMap((p) => [titleOf(p), p.nick]).filter(Boolean) });
 export const contactOf = (name) => contacts().find((p) => titleOf(p) === name || p.nick === name) || null;
 
 // ---------- 開始與結束 ----------

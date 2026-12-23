@@ -1,6 +1,6 @@
 // 一頁裡「照資料算出來」的東西：印在紙上的日期字、月曆、表格、可以點的小格子、形狀、月亮。
 // 每個 model 都回傳 { svg, texts, cells }：svg 是線和圖案，texts 是字（DOM 畫、匯出時照位置再畫一次），cells 是點得到的格子。
-import { f, clamp, circ, rrect, svg, mix, rng, seedOf } from './draw.mjs';
+import { f, clamp, rrect, svg, mix, rng, seedOf } from './draw.mjs';
 import { stickerSVG } from './stickers.mjs';
 import { styleOf } from './styles.mjs';
 import { LEVELS } from '../mood/data.mjs';

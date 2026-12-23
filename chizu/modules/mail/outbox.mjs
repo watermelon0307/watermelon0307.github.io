@@ -61,7 +61,7 @@ export function tick(now = Date.now()) {
   const due = store.all('maildraft').filter((d) => d.state === 'queued' && Date.parse(d.sendAt) <= now); if (!due.length) return Promise.resolve(0);
   return Promise.resolve(exclusive(async () => {
     let n = 0; for (const { id } of due) { const d = store.peek(id); if (d.state !== 'queued') continue; if (now - Date.parse(d.sendAt) > GRACE || !navigator.onLine) { if (now - Date.parse(d.sendAt) > GRACE) store.update(id, { state: 'late' }, QUIET); continue; } if (!claim(id + d.sendAt)) continue;
-      try { await send(id); n++; toast(`寄出了：${d.subject || d.to[0]?.email}`, { icon: 'paper-plane-tilt' }); } catch (e) { toast(`「${d.subject}」沒有寄出：${e.message}`, { tone: 'bad', ms: 8000 }); } } return n;
+      try { await send(id); n++; toast(`寄出了：${d.subject || d.to[0]?.email}`, { icon: 'paper-plane-tilt' }); } catch (e) { if (store.peek(id)?.state === 'queued') store.update(id, { state: 'late' }, QUIET); toast(`「${d.subject}」沒有寄出：${e.message}`, { tone: 'bad', ms: 8000 }); } } return n;
   }));
 }
 

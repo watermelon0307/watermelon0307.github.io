@@ -10,18 +10,26 @@ export const markOf = () => ({ ...FIRST, ...settings.get('board.mark', {}) });
 /** 現在拿著哪一種；沒有在做記號就回 null */
 export const holding = (tool) => ({ pen: tool.brush === 'highlighter' ? 'light' : 'pen', connect: 'arrow', text: 'text', eraser: 'eraser' }[tool.name] || null);
 
+/** 板子縮得很小時少放大一點。不然放大一看，一支箭頭就蓋掉整張圖 */
+export const fair = (zoom, floor = 0.5) => Math.min(1, zoom / floor);
+
 export function useMark(session, kind, patch) {
-  const now = { ...FIRST, ...settings.peek('board.mark', {}), ...patch }, f = session.surface;
+  const now = { ...FIRST, ...settings.peek('board.mark', {}), ...patch }, f = session.surface, k = fair(f.view.zoom);
   if (patch) settings.set('board.mark', now);
   session.panel.value = null;
   if (kind !== 'eraser') f.clear();
-  if (kind === 'pen') f.setTool('pen', { brush: 'pen', color: now.color, size: now.size, fix: false });
-  else if (kind === 'light') f.setTool('pen', { brush: 'highlighter', color: now.color, size: now.size * 4, fix: false });
-  else if (kind === 'text') f.setTool('text', { color: now.color, size: 14 + now.size, style: { weight: 600 } });
+  if (kind === 'pen') f.setTool('pen', { brush: 'pen', color: now.color, size: now.size * k, fix: false });
+  else if (kind === 'light') f.setTool('pen', { brush: 'highlighter', color: now.color, size: now.size * 4 * k, fix: false });
+  else if (kind === 'text') f.setTool('text', { keep: true, color: now.color, size: (14 + now.size) * fair(f.view.zoom, 0.4), style: { weight: 600 } });
   else if (kind === 'eraser') f.setTool('eraser', { size: 26 });
   else {
     f.setOptions({ edgeDefaults: { kind: 'straight', arrow: 'end', color: now.color, width: now.size * 0.7 } });
-    f.setTool('connect');
+    f.setTool('connect', { keep: true });
   }
+}
+/** 下筆前照現在的縮放重算一次粗細 */
+export function tuneMark(session) {
+  const kind = holding(session.tool.peek());
+  if (kind && kind !== 'eraser' && !session.surface.editing) useMark(session, kind);
 }
 export const stopMark = (session) => session.surface.setTool('select');

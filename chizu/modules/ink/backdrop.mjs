@@ -1,6 +1,6 @@
 // 紙底下的東西：PDF 的某一頁、一張照片。畫成指定寬度的 canvas；畫過的留幾張，捲回來不用重畫。
 import { blobs } from '../../core/blobs.mjs';
-const LIB = new URL('../../vendor/pdfjs/', import.meta.url).href, KEEP = 10, books = new Map(), done = new Map();
+const LIB = new URL('../../../vendor/pdfjs/', import.meta.url).href, KEEP = 10, books = new Map(), done = new Map();
 const NO_LIB = '看 PDF 要用的程式還沒下載到這台裝置，連上網路再打開一次。';
 
 async function library() {

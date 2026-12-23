@@ -43,3 +43,6 @@ export function reminders({ from, to }, { on, at }) {
   for (const t of lent()) if (t.lentDue) put1(`things.lent.${t.id}.${t.lentDue}`, t.lentDue, { icon: 'hand-heart', title: t.lentWay === 'in' ? `「${t.title}」今天要還${t.lentTo}` : `${t.lentTo}今天要還你「${t.title}」`, body: '說好的日子到了', open: '#/things/lent', actions: [{ id: 'back', label: '還了', run: () => giveBack(t.id) }, { id: 'open', label: '看借出', run: () => go('#/things/lent') }] });
   return out;
 }
+
+/** 改之前先讓人看到會變成什麼樣子 */
+export function seeReturn({ name }) { const t = need(name); return t.lentTo ? [{ title: t.title, before: t.lentWay === 'in' ? `跟${t.lentTo}借的` : `在${t.lentTo}那裡`, after: '還了' }] : `「${t.title}」現在沒有借出去。`; }

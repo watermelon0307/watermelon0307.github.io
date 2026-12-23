@@ -12,7 +12,7 @@ export const toolsOf = (c) => (c.tools || []).map((id) => modules.get(id)).filte
 /** 大畫面放右下角，不蓋住標題；手機自己佔最上面一列，把內容往下推 */
 export default function Corner() { return isPhone.value ? null : html`<${Strip} corner />`; }
 function Strip({ corner }) {
-  const s = strip.value; useEffect(() => { if (!s?.brief) return; const t = setTimeout(() => { if (strip.peek() === s) strip.value = null; }, 7000); return () => clearTimeout(t); }, [s]);
+  const s = strip.value; useEffect(() => { if (!s?.brief) return; const t = setTimeout(() => { if (strip.peek() === s) strip.value = null; }, s.brief === true ? 7000 : s.brief); return () => clearTimeout(t); }, [s]);
   if (!s) return null; const shut = () => { strip.value = null; };
   return html`<div class=${cx('sp-strip', corner && 'is-corner')} role="status"><${Icon} n=${s.icon} /><p><b>${s.title}</b><span>${s.text}</span></p>${s.action && html`<${Btn} size="s" onClick=${() => { shut(); s.action.run(); }}>${s.action.label}</${Btn}>`}<${IconBtn} n="x" size="s" label="關掉這一條" onClick=${shut} /></div>`;
 }

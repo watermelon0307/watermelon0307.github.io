@@ -33,8 +33,8 @@ const NAMES = '繁體中文|簡體中文|简体中文|中文|國語|英文|英�
 const NOTHING = /^(?:請|幫我|麻煩|你|可以|能不能|給我|把|將|[這那](?:一)?(?:段|句|則|篇|個|些|張)?(?:話|字|文字|內容|筆記|文章|訊息)?|它|他|內文|全文|選取的?(?:文字|內容)?)*$/;
 export function readAsk(input, langId) {
   const s = String(input).trim(); let m; if (s.length > 4000) return null;
-  if ((m = new RegExp(`^(?:請|幫我|麻煩|把|將|[這那]一?[段句])*(?:翻譯|翻)(?:成|為)\\s*(${NAMES})\\s*[：:，,\\s]\\s*([\\s\\S]+)$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .95 };
-  if ((m = new RegExp(`^(?:請|幫我|麻煩)*(?:把|將)?\\s*([\\s\\S]*?)\\s*(?:翻譯|翻)(?:成|為|到)\\s*(${NAMES})`).exec(s))) return NOTHING.test(m[1].trim()) ? { text: '', to: langId(m[2]), sure: .9 } : { text: strip(m[1]), to: langId(m[2]), sure: .95 };
+  if ((m = new RegExp(`^(?:請|幫我|麻煩|把|將|[這那]一?[段句])*(?:翻譯|翻)(?:成|為)\\s*(${NAMES})\\s*[：:，,\\s]\\s*([\\s\\S]+)$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .98 };
+  if ((m = new RegExp(`^(?:請|幫我|麻煩)*(?:把|將)?\\s*([\\s\\S]*?)\\s*(?:翻譯|翻)(?:成|為|到)\\s*(${NAMES})`).exec(s))) return NOTHING.test(m[1].trim()) ? { text: '', to: langId(m[2]), sure: .9 } : { text: strip(m[1]), to: langId(m[2]), sure: .98 };
   if ((m = new RegExp(`^([\\s\\S]{1,80}?)\\s*的?\\s*(${NAMES})\\s*(?:怎麼說|怎麼講|怎麼寫|怎麼唸|怎麼念|是什麼|叫什麼)[?？]?$`).exec(s))) return { text: strip(m[1]), to: langId(m[2]), sure: .95 };
   if ((m = new RegExp(`^(${NAMES})的?\\s*([\\s\\S]{1,60}?)\\s*(?:怎麼說|怎麼講|怎麼寫)[?？]?$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .93 };
   if ((m = new RegExp(`^([\\s\\S]{1,60}?)\\s*(?:怎麼說|怎麼講|怎麼寫)\\s*(?:成)?(${NAMES})[?？]?$`).exec(s))) return { text: strip(m[1]), to: langId(m[2]), sure: .93 };

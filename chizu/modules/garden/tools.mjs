@@ -32,3 +32,6 @@ export function reminders({ from, to }, { on, at }) {
   }
   return out;
 }
+
+/** 改之前先讓人看到會變成什麼樣子 */
+export function seeWater({ name, date } = {}) { const at = isDate(date) ? date : today(), list = name ? [need(name)] : dryNow(at); return list.length ? list.slice(0, 20).map((p) => ({ title: p.title, before: `下次 ${shortDate(rhythm(p, at).next)}`, after: `${shortDate(at)} 澆水，下次大約 ${shortDate(addDays(at, rhythm(p, at).days))}` })) : '今天沒有要澆的。'; }

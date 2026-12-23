@@ -1,5 +1,5 @@
 // 天氣與天空
-import { f, circ } from '../draw.mjs';
+import { f } from '../draw.mjs';
 import { A, B, L, O, D, G, C, turn } from './ops.mjs';
 const CLOUD = 'M19 48C12.500 48 8 43.800 8 38.500C8 33.400 12 29.700 17 29.500C18 22.600 24 17.500 31 17.500C38 17.500 43.800 22.300 45.200 29C51.400 29 56 33 56 38.700C56 44.200 51.600 48 45.500 48Z', up = (y, ...o) => G(`translate(0 ${y})`, o);
 const shine = B('M22 27C23.500 23.800 26.500 21.600 30 21.300', 'none');
