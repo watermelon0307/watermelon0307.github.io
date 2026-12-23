@@ -256,6 +256,7 @@ html[data-chat-style="night"] .cr-tool .cr-tool-ic.cr-tool-ic.cr-tool-ic{border-
 html[data-chat-style="night"] .cr-tool:nth-child(5n+1) .cr-tool-ic.cr-tool-ic.cr-tool-ic{background:var(--k-os)!important;box-shadow:none!important;color:var(--k-osi)!important}
 
 /* ===== 五、寬螢幕與很窄的手機 ===== */
+html.wos-wide[data-chat-style="night"] .cs-on .wx-scroll{background-size:100% 440px,100% auto,auto}
 html.wos-wide[data-chat-style="night"] .cr-room .cr-list{padding-left:max(16px,calc(50% - 400px))!important;padding-right:max(16px,calc(50% - 400px))!important}
 html.wos-wide[data-chat-style="night"] .cr-room :is(.cr-chips,.cr-inbar){padding-left:max(16px,calc(50% - 400px))!important;padding-right:max(16px,calc(50% - 400px))!important}
 @media (max-width:350px){
