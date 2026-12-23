@@ -63,6 +63,7 @@ await withTravel(async({page})=>{
   await b.click();
   console.log('Keep click acknowledged in ms',Date.now()-clicked);
   await f.waitForSelector('[data-seetrip]:not([disabled])',{timeout:40000});await shot('kept');
+  assert.equal(await f.locator('#wd-toast').textContent(),'收進「旅行」的遊記了');
   const trips=await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.travel.v1')).trips);
   assert.equal(trips.length,2);for (const t of trips) {assert.equal(t.copied,true);assert.equal(t.city.zh,'上海');assert.ok(t.stops.every(s=>s.text&&s.place));}
   assert.ok(trips.some(t=>t.stops.some(s=>s.photo)),'旅人拍的照片要跟著過來');

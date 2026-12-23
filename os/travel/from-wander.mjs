@@ -41,36 +41,50 @@ async function save(city,at,people,allowed) {
   check();
   const have=new Set(read(true).trips.map(t=>t.id)),list=people.map(p=>build({city,at,...p})).filter(t=>!have.has(t.id));
   if (!list.length) return {added:0,missed:0};
-  let missed=0,a=null;
+  const wanted=new Set(),links=new Map();
+  let a=null;
   for (const t of list) for (const [index,s] of t.stops.entries()) {
     const u=s.shot;
     delete s.shot;
     if (!u) continue;
+    wanted.add(s);
     check();
     try {
-      if(typeof u!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(u))throw Error('photo');
+      if(typeof u!=='string'||!/^data:image\/(?:jpeg|png|webp);base64,/i.test(u))continue;
       a||=await album();
       check();
       const id=await photoKey(t.id,index,u);
       check();
-      // A previous attempt may already have saved the exact photograph
-      // before running out of local text storage. Never replace that file.
-      let p=id&&a.byId(id);
-      if(!p){
-        const b=await (await fetch(u)).blob();
-        check();
-        p=await a.add(b,{id,at,kind:['travel'],src:'travel',chars:[{id:t.cid,name:t.name}],
-          place:t.city.zh,name:t.city.zh+'・'+s.place,note:'平行漫遊裡的 3D 畫面'},undefined,allowed);
-      }
-      if(p?.id&&!p.priv&&!p.del&&p.src==='travel')s.photo={id:p.id,w3d:true};
-      else missed++;
-    } catch {check();missed++;}
+      // An insert can lose a race to another tab or to a previous attempt
+      // whose text didn't fit. Never overwrite that row. The final database
+      // read decides whether the matching photo is still safe to attach.
+      if(id)links.set(s,id);
+      if(id&&a.byId(id))continue;
+      const b=await (await fetch(u)).blob();
+      check();
+      const p=await a.add(b,{id,at,kind:['travel'],src:'travel',chars:[{id:t.cid,name:t.name}],
+        place:t.city.zh,name:t.city.zh+'・'+s.place,note:'平行漫遊裡的 3D 畫面'},undefined,allowed);
+      if(!id&&p?.id)links.set(s,p.id);
+    } catch {check();}
+  }
+  check();
+  if(links.size){
+    try{
+      const visible=await a.travelLinks([...links.values()]);
+      check();
+      for(const [s,id] of links)if(visible.has(id))s.photo={id,w3d:true};
+    }catch{check();} // An unreadable album must not publish a cached reference.
   }
   check();
   return change(s=>{
     const now=new Set(s.trips.map(t=>t.id));
-    let added=0;
-    for(const t of list)if(!now.has(t.id)){s.trips.push(t);now.add(t.id);added++;}
+    let added=0,missed=0;
+    for(const t of list)if(!now.has(t.id)){
+      s.trips.push(t);
+      now.add(t.id);
+      added++;
+      for(const stop of t.stops)if(wanted.has(stop)&&!stop.photo)missed++;
+    }
     return {added,missed};
   });
 }

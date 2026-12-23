@@ -270,3 +270,36 @@ for(const variant of ['unrelated','redirect','private','markup','different','par
   assert.ok(t.opts.lookups.every(([,name])=>name&&name!==previous))
   console.log('✓ rejected recovery from',variant)
 }
+// Optional app files can live in the active shell even though they aren't
+// mandatory on first launch. Simulate both forms of interrupted reads.
+for(const name of ['os/album-store.js','os/travel/from-wander.mjs','os/travel/store.mjs','os/travel/travel.css']){
+  for(const stale of [true,false]){
+    const t=fixture(),url=scope+name
+    t.opts.offline=true
+    if(stale)await assert.rejects(t.get(url))
+    else t.opts.failOnce=url
+    t.stores.set(t.state.SHELL,new Map([[url,resource(url,current,{},'trip')]]))
+    const n=t.opts.lookups.length
+    assert.equal(await (await t.get(url)).text(),'trip',name)
+    assert.deepEqual(t.opts.lookups.slice(n),[[url,t.state.SHELL]])
+    assert.ok(!t.state.REOPEN.includes(url),'optional resources stay optional')
+  }
+  console.log('✓ reopened optional file without adding startup requests',name)
+}
+for(const variant of ['foreign','private','vary','partial','redirect','unknown','html','different','query','previous','staging','pages']){
+  const t=fixture(),script=scope+'os/album-store.js'
+  const url=variant==='query'?script+'?v=untrusted':variant==='unknown'?scope+'os/not-listed.js':script
+  t.opts.offline=true
+  await assert.rejects(t.get(url))
+  const n=t.opts.lookups.length
+  const headers=variant==='private'?{'Cache-Control':'private'}:variant==='vary'?{Vary:'X-Profile'}:
+    variant==='partial'?{'Content-Range':'bytes 0-5/15'}:variant==='html'?{'Content-Type':'text/html'}:{}
+  const file=resource(variant==='different'?scope+'other.js':variant==='foreign'?'https://other.invalid/other.js':url,current,headers)
+  if(variant==='redirect')Object.defineProperty(file,'redirected',{value:true})
+  const name=variant==='previous'?previous:variant==='staging'?t.state.RETRY_CACHE:variant==='pages'?t.state.PAGES:t.state.SHELL
+  t.stores.set(name,new Map([[url,file]]))
+  await assert.rejects(t.get(url),variant)
+  assert.ok(t.opts.lookups.slice(n).every(([k,shell])=>k===url&&shell===t.state.SHELL))
+  if(variant==='unknown'||variant==='query')assert.equal(t.opts.lookups.length,n)
+}
+console.log('✓ rejected wrong, sensitive, unlisted and other-version album recovery')
