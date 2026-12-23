@@ -516,7 +516,10 @@
     var C = S.chat = { id: id, info: null, msgs: [], pend: [], more: false, loading: true, atBottom: true, fresh: 0, seen: 0, readUp: 0, watcher: null, panel: '', nodes: {}, nameVer: 0, dom: null, draft: '', voiceOpen: {} };
     try {
       C.draft=sessionStorage.getItem(draftKey(C)) || '';
-      if (C.draft) C.toGuest=JSON.parse(sessionStorage.getItem(draftKey(C)+'.seat')||'null');
+      if (C.draft) {
+        C.toGuest=JSON.parse(sessionStorage.getItem(draftKey(C)+'.seat')||'null');
+        if (C.toGuest?.ref) C.reply=C.toGuest.ref.id;
+      }
       else sessionStorage.removeItem(draftKey(C)+'.seat');
     } catch { /* A tab may have storage disabled. */ }
     S.nav.push({ v: 'chat', id: id }); render(true);
@@ -811,8 +814,12 @@
       ]);
     } else bub = el('div.lk-bub.dim', { text: '[這個版本看不懂的訊息]' });
     if (m.reply || m.pending && meta.reply) {
-      const id=m.reply || meta.reply, orig=C.msgs.find(x=>x.id===id && !x.recalled);
-      kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':id,text:orig?'引用 · '+summary(orig):'查看原訊息'}));
+      const id=m.reply || meta.reply;
+      const ref=m.pending && m.destination?.ref;
+      const orig=ref?directSource(C,m.destination):C.msgs.find(x=>x.id===id && !x.recalled);
+      if (ref && (!orig || m.restore))
+        kids.unshift(el('small.lk-quote',{text:m.restore?'請重新核對引用':'引用已變更或無法讀取'}));
+      else kids.unshift(el('button.lk-quote',{'data-a':'jump','data-id':id,text:orig?'引用 · '+summary(orig):'查看原訊息'}));
     }
     if (!m.recalled && k==='text' && meta.to_guest) {
       const label = '點名 ' + directName(meta.to_guest);
@@ -833,7 +840,7 @@
     })));
     if (m.edited) kids.push(el('small.lk-st',{text:'已編輯'}));
     var st = null;
-    if (m.pending && m.state === 'failed') st = el('div.lk-st.bad', null, [el('span', { text: m.err || '沒送出去' }), el('button.lk-retry', { 'data-a': 'retry-msg', 'data-cid': m.cid, text: '重試' }), el('button.lk-retry', { 'data-a': 'drop-msg', 'data-cid': m.cid, text: m.kind === 'redpacket' || m.kind === 'transfer' ? '取消並退回' : '刪除' })]);
+    if (m.pending && m.state === 'failed') st = el('div.lk-st.bad', null, [el('span', { text: m.err || '沒送出去' }), el('button.lk-retry', { 'data-a': m.restore?'restore-ask':'retry-msg', 'data-cid': m.cid, text: m.restore?'取回文字':'重試' }), el('button.lk-retry', { 'data-a': 'drop-msg', 'data-cid': m.cid, text: m.kind === 'redpacket' || m.kind === 'transfer' ? '取消並退回' : '刪除' })]);
     else if (m.pending) st = el('div.lk-st', { text: '傳送中…' });
     else if (read) st = el('div.lk-st', { text: read });
     var avn = null;
@@ -861,7 +868,81 @@
   function directName(to) {
     return to.name+' · '+(to.owner===uid()?'你':memName(to.owner))+'帶來';
   }
+  // A tab draft stores the receipt and edit time, never a second copy
+  // of the quoted text. Resolve it from this room after every reopen.
+  function directSource(C,to) {
+    const ref=to?.ref;
+    if (!ref || !Number.isSafeInteger(ref.id) || ref.id<=0) return;
+    const row=C.msgs.find(m=>m.id===ref.id && m.room===C.id && !m.pending && !m.recalled);
+    if (!row || (row.edited||null)!==ref.edited) return;
+    if (!ref.follow) return row;
+    const g=row.meta?.to_guest;
+    if (row.kind!=='text' || !g || g.owner!==to.owner || g.key!==to.key || g.name!==to.name) return;
+    if (ref.via!=null) {
+      if (directedPairs(C.id,C.msgs).get(ref.via)!==row) return;
+      const via=C.msgs.find(m=>m.id===ref.via);
+      if (row.edited && !(Date.parse(row.edited)<=Date.parse(via?.at))) return;
+    }
+    return row;
+  }
+  function followTarget(C,m) {
+    if (m.pending || m.recalled || m.room!==C.id) return;
+    const via=m.kind==='bot'?m.id:null;
+    const question=via?directedPairs(C.id,C.msgs).get(via):m;
+    const seat=question?.meta?.to_guest;
+    if (!seat || question.kind!=='text') return;
+    const to={owner:seat.owner,key:seat.key,name:seat.name,epoch:C.scope?.epoch,
+      ref:{id:question.id,edited:question.edited||null,via,follow:true}};
+    if (!directReady(C,to) || directSource(C,to)!==question) return;
+    return to;
+  }
+  function askSame(C,to,valid) {
+    const question=directSource(C,to), sender=uid();
+    if (!question || !valid() || !directReady(C,to)) return toast('無法核對原提問，請重新選擇');
+    const source=question.body;
+    const controller=new AbortController();
+    const status=el('p.lk-fine',{role:'status'});
+    const button=el('button.wk-btn',{'data-a':'sheet-fn','data-f':'useQuestion',text:'帶入輸入列'});
+    openSheet('問同一位角色',[
+      el('p.lk-p',{text:directName(to)}),
+      el('p.lk-p',{text:'引用原提問 · '+summary(question)}),
+      el('p.lk-fine',{text:'保留你寫的文字，換成這次的引用和點名。按送出後全群可見。'+
+        (sender===to.owner?'':'若由官方模型離線代答，會使用你的對話額度。')}),
+      status,el('div.lk-acts',null,[el('button.wk-btn-ghost',{'data-a':'sheet-close',text:'取消'}),button])
+    ],{onClose:()=>{controller.abort();delete sheetFns.useQuestion;}});
+    const token=shTok;
+    const current=()=>token===shTok && S.chat===C && uid()===sender && C.dom.inp.isConnected;
+    shOpen.checkSource=()=>{
+      if (current() && (!valid() || !directReady(C,to) || directSource(C,to)!==question || question.body!==source)) {
+        closeSheet();toast('原提問或授權已變更，請重新選擇');
+      }
+    };
+    sheetFns.useQuestion=()=>{
+      if (!current() || button.getAttribute('aria-disabled')==='true') return;
+      status.textContent='正在核對引用與群組授權…';
+      run(button,Promise.all([L.rpc('ai',{p_room:C.id},controller.signal),
+        L.rpc('manage',{p_id:to.ref.id,p_action:'get'},controller.signal)])).then(([grant,row])=>{
+        if (!current()) return;
+        if (!valid() || !directReady(C,to) || directSource(C,to)!==question || !grant?.enabled ||
+            !grant.consent || grant.epoch!==to.epoch ||
+            !grant.guests?.some(g=>g.owner===to.owner && g.key===to.key && g.name===to.name) ||
+            !row || row.id!==to.ref.id || row.room!==C.id || row.recalled || row.body!==source ||
+            (row.edited||null)!==to.ref.edited) {
+          closeSheet();toast('原提問或授權已變更，請重新選擇');return;
+        }
+        C.reply=to.ref.id;
+        selectDirect(C,to);paintReply(C);closeSheet();setPanel('');C.dom.inp.focus();
+      },e=>{
+        if (!current()) return;
+        if (/^LINK_/.test(e.code||'')) {closeSheet();fail(e);return;}
+        status.textContent='無法核對，請確認連線後再試。';
+      });
+    };
+  }
   function selectDirect(C,to) {
+    const m=C.reply && C.msgs.find(x=>x.id===C.reply && !x.recalled);
+    if (to && !to.ref && C.reply && !m) return toast('請先取消無法讀取的引用');
+    if (to && !to.ref && m) to={...to,ref:{id:m.id,edited:m.edited||null}};
     C.toGuest=to;
     try {
       if(to) sessionStorage.setItem(draftKey(C)+'.seat',JSON.stringify(to));
@@ -946,6 +1027,7 @@
     }
     sheetFns.directGuest=()=>{
       if (S.chat!==C || !C.dom?.inp.isConnected || !directReady(C,to)) return toast('角色或群組授權已變更，請重新選擇');
+      if (C.toGuest?.ref && !directSource(C,C.toGuest)) return toast('請先取消失效的引用');
       selectDirect(C,to);
       closeSheet();setPanel('');C.dom.inp.focus();
     };
@@ -953,12 +1035,17 @@
   function directReceipt(p,m) {
     const to=p.destination,sent=m?.meta?.to_guest;
     return !!m?.id && !m.recalled && m.kind==='text' && m.room===p.room && m.sender===p.sender && m.cid===p.cid &&
+      (m.reply??null)===(p.meta?.reply??null) &&
       m.body===p.body && sent?.owner===to.owner && sent?.key===to.key && sent?.name===to.name;
   }
   async function sendDirect(p) {
     const to=p.destination;
-    const m=await L.rpc('direct_guest',{p_room:p.room,p_owner:to.owner,p_key:to.key,p_epoch:to.epoch,
-      p_body:p.body,p_client_id:p.cid,p_reply:p.meta?.reply||null});
+    const args={p_room:p.room,p_owner:to.owner,p_key:to.key,p_epoch:to.epoch,
+      p_body:p.body,p_client_id:p.cid,p_reply:p.meta?.reply||null};
+    if (to.ref && to.ref.id!==args.p_reply) throw Object.assign(new Error('請重新確認引用'),{code:'LINK_GONE'});
+    const m=to.ref?.follow
+      ? await L.rpc('reask',{...args,p_edited:to.ref.edited,p_answer:to.ref.via})
+      : await L.rpc('direct_guest',args);
     if(!directReceipt(p,m))
       throw Object.assign(new Error('未收到完整點名回執，請確認後重試'),{code:'LINK_RECEIPT'});
     return m;
@@ -970,13 +1057,16 @@
       paintDirect(C);scope(C).catch(()=>{});
       return toast('點名尚未確認，請檢查授權或重新選擇角色');
     }
+    if (to?.ref && (C.reply!==to.ref.id || !directSource(C,to))) {
+      paintReply(C);return toast('原訊息已變更或尚未載入，請重新引用或取消引用');
+    }
     if (to) selectDirect(C,null);
     C.dom.inp.value = ''; draft(C,''); grow();
     status(C,'stop'); queue('text', v, to?{to_guest:{owner:to.owner,key:to.key,name:to.name}}:{},{destination:to});
   }
   function queue(kind, body, meta, o) {
     var C = S.chat; if (!C) return null;
-    if (C.reply && !o?.paid) {
+    if (C.reply && !o?.paid && !C.toGuest?.ref) {
       meta={...meta,reply:C.reply}; C.reply=null;paintReply(C);
     }
     var p = { cid: L.clientId(), kind: kind, body: body, meta: meta || {}, at: new Date().toISOString(), sender: S.me.id, pending: true, state: 'sending', paid: (o && o.paid) || 0, room: C.id };
@@ -986,7 +1076,7 @@
   }
   function deliver(p) {
     var C = S.chat; if (!C || C.id !== p.room) return;
-    p.state = 'sending'; p.err = ''; paintList();
+    p.state = 'sending'; p.err = ''; p.restore=false; paintList();
     (p.destination?sendDirect(p):L.send(p.room, p.kind, p.body, p.meta, p.cid)).then(function (m) {
       if (S.chat !== C) { if(!p.notified)guestNudge(C, m); return; }        // 送出前就離開了這個聊天室：角色照樣接話
       C.pend = C.pend.filter(function (x) { return x !== p; });
@@ -1006,10 +1096,14 @@
         payTx('in', p.paid, (p.kind === 'transfer' ? '聯機轉帳' : '聯機紅包') + '沒送出，退回').then(function () { toast((e.message || '沒送出去') + '，錢已經退回錢包'); }, function () { toast(e.message || '沒送出去'); });
         return;
       }
+      if (p.destination?.ref?.follow && !p.tries &&
+          ['LINK_GONE','LINK_FORBIDDEN','LINK_BAD','MISSING'].includes(e.code)) p.restore=true;
       if(p.destination && e.code==='MISSING') {
-        p.state='failed';p.err='伺服器尚未提供指定點名，沒有改用一般訊息';paintList();return;
+        p.state='failed';p.err=p.destination.ref?.follow?'伺服器尚未支援追問，這則訊息未送出':'伺服器尚未提供指定點名，沒有改用一般訊息';paintList();return;
       }
-      p.state = 'failed'; p.err = final ? (e.message || '沒送出去') : '沒送出去（網路）'; p.final = final; paintList();
+      p.state = 'failed'; p.err = final ? (e.message || '沒送出去') : '沒送出去（網路）';
+      if (p.restore) p.err='未送出 · '+p.err;
+      p.final = final; paintList();
     });
   }
   function pendBy(cid) { var C = S.chat; return C ? C.pend.filter(function (x) { return x.cid === cid; })[0] : null; }
@@ -2432,6 +2526,7 @@
   function applyScope(C,data) {
     C.scope=data;
     shOpen?.plans?.checkGuest?.();
+    shOpen?.checkSource?.();
     if(!data.enabled||!data.consent)shOpen?.pace?.(false);
     C.questions?.check();
     shOpen?.practice?.check();
@@ -2510,8 +2605,11 @@
     if(canCorrect(C,m)) push('更正稱呼與口吻',()=>correctReply(C,m,valid));
     if (!isMine(m) && m.sender!==S.me.id) push('檢舉',()=>report(m.sender,m.id));
     if (!['text','voice','asset','image','sticker','bot'].includes(m.kind)) return;
+    const to=followTarget(C,m);
+    if (to) push('問同一位角色',()=>askSame(C,to,valid));
     push('引用',()=>{
       C.reply=m.id;
+      if (C.toGuest) selectDirect(C,{...C.toGuest,ref:null});
       paintReply(C);
       C.dom.inp.focus();
     });
@@ -2550,7 +2648,14 @@
     ])) : el('p.lk-p',{text:'長按一則訊息即可收藏。'}));
   }
   function paintReply(C) {
-    const m=C.msgs.find(m=>m.id===C.reply && !m.recalled);
+    shOpen?.checkSource?.();
+    const to=C.toGuest;
+    const m=to?.ref?directSource(C,to):C.msgs.find(m=>m.id===C.reply && !m.recalled);
+    if (to?.ref && !m) {
+      C.dom.reply.hidden=false;
+      C.dom.reply.textContent=(C.loading?'正在確認引用…':'引用已變更或無法讀取，請重新選擇或取消')+'　×';
+      return;
+    }
     C.dom.reply.hidden=!m;
     C.dom.reply.textContent=m?'引用 · '+summary(m)+'　×':'';
     if (!m) C.reply=null;
@@ -2659,8 +2764,12 @@
     record:media.record,
     asset:b=>media.view(b).catch(fail),
     privacy:()=>privacy().catch(fail),
-    'cancel-direct':()=>{ const C=S.chat; if(C){selectDirect(C,null);C.dom.inp.focus();} },
-    'cancel-reply':()=>{ S.chat.reply=null;paintReply(S.chat); },
+    'cancel-direct':()=>{ const C=S.chat; if(C){selectDirect(C,null);paintReply(C);C.dom.inp.focus();} },
+    'cancel-reply':()=>{
+      const C=S.chat;C.reply=null;
+      if (C.toGuest?.ref) selectDirect(C,{...C.toGuest,ref:null});
+      paintReply(C);
+    },
     saved:()=>saved().catch(fail),
     export:exportSheet,
     bubble:()=>bubble(S.chat)(),
@@ -2700,7 +2809,7 @@
     send: function () { sendText(); var C = S.chat; if (C && C.dom) try { C.dom.inp.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } },
     panel: function (b) { setPanel(b.getAttribute('data-p')); },
     stktab: function (b) { var C = S.chat; C.stkTab = b.getAttribute('data-t'); C.panel = ''; setPanel('stk'); },
-    emo: function (b) { var C = S.chat, i = C.dom.inp, e = b.getAttribute('data-e'), a = i.selectionStart == null ? i.value.length : i.selectionStart; i.value = (i.value.slice(0, a) + e + i.value.slice(i.selectionEnd == null ? a : i.selectionEnd)).slice(0, 2000); C.draft = i.value; try { i.selectionStart = i.selectionEnd = a + e.length; } catch (x) { /* 略過 */ } grow(); },
+    emo: function (b) { var C = S.chat, i = C.dom.inp, e = b.getAttribute('data-e'), a = i.selectionStart == null ? i.value.length : i.selectionStart; i.value = (i.value.slice(0, a) + e + i.value.slice(i.selectionEnd == null ? a : i.selectionEnd)).slice(0, 2000); draft(C,i.value); try { i.selectionStart = i.selectionEnd = a + e.length; } catch (x) { /* 略過 */ } grow(); },
     'stk-big': function (b) { queue('sticker', '', { id: b.getAttribute('data-id'), name: b.getAttribute('data-n') }); },
     'stk-lib': function (b) { var s = (stkLib || [])[Number(b.getAttribute('data-i'))], C = S.chat; if (!s) return; run(b, L.stickerFrom(s.url)).then(function (img) { if (S.chat === C) queue('sticker', '', { img: img, name: String(s.name || '').slice(0, 20) }); }, function (e) { if (!e || !e.quiet) toast('這個表情傳不了：' + ((e && e.message) || '')); }); },
     'pick-img': function () {
@@ -2725,7 +2834,15 @@
     voice: function (b) { var C = S.chat, row = b.closest('.lk-msg'), key = row.getAttribute('data-key'), id = Number(row.getAttribute('data-id')), m = id ? C.msgs.filter(function (x) { return x.id === id; })[0] : pendBy(row.getAttribute('data-cid')); if (!m) return; var was = C.voiceOpen[key]; C.voiceOpen[key] = !was; if (!was) speak(key, m.body); else stopSpeak(); paintList(); },
     view: function (b) { var im = b.querySelector('img'); if (im) openViewer(im.getAttribute('src')); },
     packet: function (b) { openPacket(Number(b.getAttribute('data-id'))); },
-    'retry-msg': function (b) { var p = pendBy(b.getAttribute('data-cid')); if (p) deliver(p); },
+    'restore-ask':b=>{
+      const C=S.chat, p=pendBy(b.getAttribute('data-cid'));
+      if (!C || p?.state!=='failed' || !p.restore || !p.destination?.ref?.follow || p.sender!==uid()) return;
+      if (C.dom.inp.value || C.toGuest || C.reply) return toast('輸入列已經有草稿，請先保留原稿');
+      C.dom.inp.value=p.body;
+      C.reply=p.meta.reply;selectDirect(C,p.destination);
+      draft(C,p.body);dropPend(p);grow();paintReply(C);C.dom.inp.focus();
+    },
+    'retry-msg': function (b) { var p = pendBy(b.getAttribute('data-cid')); if (p && !p.restore) deliver(p); },
     'drop-msg': function (b) { dropPend(pendBy(b.getAttribute('data-cid'))); },
     member: function (b) { memberSheet(b.getAttribute('data-id')); },
     info: function () { if (S.chat && S.chat.info) go({ v: 'info' }); },
