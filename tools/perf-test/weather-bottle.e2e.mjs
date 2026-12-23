@@ -19,7 +19,7 @@ async function open({cfg={},night=false,noGL=false,breakable=false,size={width:3
   await page.route('**/*',r=>{
     const u=new URL(r.request().url());
     if(u.origin!==base)return r.abort();
-    return net.down&&W3.test(u.pathname)?r.abort():r.continue();
+    return net.down&&(typeof breakable==='string'?u.pathname.endsWith(breakable):W3.test(u.pathname))?r.abort():r.continue();
   });
   await page.addInitScript(({cfg,night,noGL})=>{
     localStorage.setItem('warmth.bottle.v1',JSON.stringify({src:'real',refresh:30,city:{name:'測試市',lat:25,lon:121.5},...cfg}));
@@ -67,7 +67,14 @@ async function normal(){
 async function lost(){
   const {page,context,errors}=await open({cfg:{quality:'eco'}});
   await three(page);
-  await page.evaluate(()=>{window.__old=__gl.length;__gl.at(-1).getExtension('WEBGL_lose_context').loseContext();});
+  const preserved=await page.evaluate(()=>{
+    const b=__wx.b1(),before=b.canvas.toDataURL();
+    window.__old=__gl.length;
+    __gl.at(-1).getExtension('WEBGL_lose_context').loseContext();
+    // 在瀏覽器送出 webglcontextlost 之前，再畫一次並嘗試收藏。
+    try{b.snapshot();return false;}catch(e){return e.message==='not ready' && b.canvas.toDataURL()===before;}
+  });
+  assert.equal(preserved,true,'失效當下不覆蓋最後一格，也不存空圖');
   await page.waitForFunction(()=>__wx.b1().stats().mode==='');
   assert.ok((await inked(page,'#wx-b1 canvas'))[0]>.05,'等待時留著最後一格');
   await page.waitForFunction(()=>__wx.b1().stats().mode==='3d'&&__gl.length>__old,null,{timeout:30000});
@@ -88,6 +95,30 @@ async function broken(){
   await context.close();
   console.log('✓ 沒載到：照實說、可以重試、不收藏空白圖');
 }
+async function parts(){
+  const files=['/wb-3d.js','/wb-3d-glsl.js','/wb-3d-parts.js','/three.min.js'];
+  for(const file of files){
+    const {page,context,net,seen,errors}=await open({breakable:file,noGL:true});
+    const again=page.locator('#wx-b1 button.wb-note');
+    await again.waitFor({timeout:20000});
+    const attempts=()=>seen.filter(u=>u.endsWith(file)).length;
+    const before=attempts();
+    assert.ok(before>=1,file);
+    // 第一次再試也斷線，必須還能重試。縮圖不得各自重送。
+    await again.click();
+    await again.waitFor({timeout:20000});
+    assert.equal(attempts(),before+1,file);
+    net.down=false;
+    await again.click();
+    await page.waitForFunction(()=>!!window.WB3D && window.WB3D.none,null,{timeout:20000});
+    assert.match(await page.locator('#wx-b1 .wb-note').innerText(),/開不了 3D/);
+    assert.equal(attempts(),before+2,file);
+    for(const other of files)if(other!==file)assert.equal(seen.filter(u=>u.endsWith(other)).length,1,other);
+    assert.deepEqual(errors,[]);
+    await context.close();
+  }
+  console.log('✓ 四個模組各斷兩次，只重載失敗的檔案');
+}
 async function none(){
   const {page,context,errors}=await open({noGL:true,night:true});
   const n=page.locator('#wx-b1 .wb-note');await n.waitFor({timeout:20000});
@@ -103,7 +134,7 @@ async function pad(){
   await three(page);await page.waitForTimeout(5000);await shot(page,'ipad-night');await context.close();
 }
 try{
-  const only=process.argv[2],all={normal,lost,broken,none,pad};
+  const only=process.argv[2],all={normal,lost,broken,parts,none,pad};
   for(const [k,f] of Object.entries(all))if(!only||only===k)await f();
   console.log('天氣瓶 3D 全部通過');
 }finally{await browser.close();srv.close?.();}

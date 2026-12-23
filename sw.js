@@ -496,8 +496,8 @@ const PUBLIC_COPIES = [
   ["os/dream-wall/valentine-live.webp",8650,"3e5a348a96ccdc3d43fe791af981c4497890d03540058ea59e5d194a5097ff91"],
   ["vendor/three/three.min.js",760677,"ae1b0ea208fcc43cfd26264765b8f723c33064fcda3ad8bd51c2720af3d8450e","weather"],
   ["os/weather-bottle/wb-3d-glsl.js",25513,"928b55f6114792424b94b8791411191771c340934efa950370f8bd0c2cdf8398","weather"],
-  ["os/weather-bottle/wb-3d-parts.js",30119,"c61bb86408c4f7c18fa7cbdca530da741f3fa178940ef8fc6a510d9f0dd45fb7","weather"],
-  ["os/weather-bottle/wb-3d.js",35381,"498da5bb0f43e3b6cc041c770f6eefaa1b7479540420266ea4dc2662b4080a00","weather"]
+  ["os/weather-bottle/wb-3d-parts.js",30165,"5ce90868cb74300465a7af1c3005956be98b035a36b00dad8741100afa1e464d","weather"],
+  ["os/weather-bottle/wb-3d.js",35667,"dee77b730499b9d9fbeefb4f93ffea56c023d84c8179d6c27a227976b0973db7","weather"]
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
