@@ -9,6 +9,7 @@
  *   最近互動只列 AI 角色帳號真的按的讚和留言（an_reacts／an_comments），每列標「AI 生成」；沒有紀錄就照實說為什麼，不補假的。
  * 訪客預覽（N6）：「以訪客身分查看」→ 唯讀的預覽（GET /api/an/space/preview?as=public｜friends｜帳號 id）。誰看得到哪一則，用的是後端
  *   yw-angel.js 的 allows()：和角色按讚、留言、聊天時帶的近況、TA 的手機同一套，所以預覽看到的就是角色實際看得到的。
+ *   作品集（an-works.js）：從相簿、畫室、筆記、我的 App 自己挑最多 12 件，an:space.works 只記代號、順序和誰看得到（預設只有自己），預覽照同一套規則。
  *   指定角色時另外列出「和 TA 聊天時會帶上的」（ctxLines，依資料整理）。預覽裡每則你的貼文有「誰看得到」，改的是你自己的貼文（an-feed.js 的 AN.openVis）。 */
 (function () {
   'use strict';
@@ -24,6 +25,7 @@
   var EYE = '<path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>';
   // 區塊：名字、副標（區塊上方）、說明（調整區塊的抽屜）
   var BLK = {
+    works: { t: '作品集', s: '', d: '你自己挑的照片、畫作、筆記和 App' },
     favs: { t: '我的收藏', s: '只有你看得到', d: '你收藏的貼文，只有你看得到' },
     comms: { t: '我加入的社群', s: '', d: '你加入的主題社群' },
     events: { t: '我的活動', s: '你發起和參加的', d: '你發起的活動、和有你一起的公共事件' },
@@ -56,6 +58,8 @@
       '<button type="button" class="an-btn ghost sm" data-op="skip">不用了</button></div></div>';
   }
   // ---------- 置頂 ----------
+  // 作品集的原件在別的 App 改過（回到這一頁時）：重讀那幾件
+  document.addEventListener('wos:shown', function () { if (AN.works && data && !pv && cur && cur.isConnected) paintWorks(cur, data.space.works.items, false); });
   function pinsHTML(r) {
     var list = r.pinned || [], gone = r.pinsGone || 0, max = (r.limits && r.limits.pins) || 3;
     if (!list.length && !gone) return r.account.posts ? '<p class="an-hint an-sp-pinhint">' + svg(PIN) + '<span>在你的貼文按「⋯」，選「置頂到我的空間」，最多 ' + max + ' 則會固定在這裡。</span></p>' : '';
@@ -63,6 +67,50 @@
     if (gone) h += '<div class="an-sp-note" data-pingone><span>你置頂的貼文裡有 ' + gone + ' 則已經刪除，所以不再顯示。</span><button type="button" class="an-link" data-op="pinclean">從置頂拿掉</button></div>';
     if (list.length) h += '<div class="an-card an-sp-pinlist"><div class="an-list">' + list.map(function (p) { return AN.postHTML(p); }).join('') + '</div></div>';
     return h + '</div>';
+  }
+
+  // ---------- 作品集（an-works.js：有作品或要挑的時候才載入） ----------
+  var worksJs = null;
+  function worksLib() {
+    if (AN.works) return Promise.resolve(AN.works);
+    if (!worksJs) worksJs = new Promise(function (res, rej) {
+      var css = document.createElement('link'), js = document.createElement('script'), left = 2;
+      var ok = function () { if (--left) return; if (AN.works) res(AN.works); else bad(); };
+      var bad = function () { css.remove(); js.remove(); worksJs = null; rej(new Error('作品集沒有載入，連上網路再試一次')); };
+      css.rel = 'stylesheet'; css.href = 'angel/an-works.css'; js.src = 'angel/an-works.js';
+      css.onload = js.onload = ok; css.onerror = js.onerror = bad;
+      document.head.appendChild(css); document.head.appendChild(js);
+    });
+    return worksJs;
+  }
+  function visTag(v) { return '<span class="an-wk-vis">' + (v === 'public' ? '' : svg(AN.IC.lock)) + esc(AN.VIS[v]) + '</span>'; }
+  function worksBlock(r) {
+    var w = r.space.works, n = ++uid;
+    return '<section class="an-sp-blk" data-blk="works" aria-labelledby="an-sp-bh-' + n + '"><div class="an-sec"><h2 id="an-sp-bh-' + n + '">作品集</h2><small>' + (w.items.length ? visTag(w.vis) : '最多 ' + r.limits.works + ' 件') + '</small>' +
+      (w.items.length && AN.LIVE ? '<button type="button" class="an-link" data-op="works">編輯</button>' : '') + '</div>' +
+      (w.items.length ? '<div data-works="own" aria-busy="true">' + AN.skel(1) + '</div>'
+        : blockEmpty('放幾件你喜歡的', '從相簿、畫室、筆記和你的 App 挑。預設只有你自己看得到。', AN.LIVE ? '<button type="button" class="an-btn ghost sm an-sp-b" data-op="works">挑作品</button>' : '')) + '</section>';
+  }
+  function paintWorks(box, items, preview) {
+    var el = box.querySelector('[data-works]');
+    if (!el) return;
+    worksLib().then(function (L) { if (el.isConnected) return L.mount(el, items, { preview: preview }); }).catch(function (e) {
+      if (!el.isConnected) return;
+      el.innerHTML = '<div class="an-card an-sp-empty"><b>作品集沒有顯示出來</b><p>' + esc((e && e.message) || '等一下再試') + '</p><div class="an-btns"><button type="button" class="an-btn ghost sm an-sp-b" data-again>再試一次</button></div></div>';
+      el.querySelector('[data-again]').addEventListener('click', function () { el.innerHTML = AN.skel(1); paintWorks(box, items, preview); });
+    });
+  }
+  function editWorks(btn, again) {
+    btn.disabled = true;
+    worksLib().then(function (L) {
+      btn.disabled = false;
+      L.edit({ space: data.space, max: data.limits.works, done: again, save: function (works) {
+        return AN.api('/api/an/space', { rev: data.space.rev, works: works }).catch(function (e) {
+          if (!e || e.status !== 409) throw e;   // 別處改過：先拿最新的版本號，你看過說明再按一次才寫
+          return AN.api('/api/an/space').then(function (fresh) { data = fresh; }, function () { /* 下次再讀 */ }).then(function () { throw e; });
+        });
+      } });
+    }).catch(function (e) { btn.disabled = false; AN.toast((e && e.message) || '作品集沒有打開'); });
   }
 
   // ---------- 區塊：我的收藏、我加入的社群、我的活動、最近互動 ----------
@@ -95,6 +143,7 @@
   }
   var ROW = { favs: favRow, comms: commRow, events: eventRow, recent: recentRow };
   function blockHTML(id, r) {
+    if (id === 'works') return worksBlock(r);
     var b = BLK[id], all = blockList(id, r), total = id === 'favs' ? r.favs.total : all.length, n = ++uid, body;
     if (all.length) body = '<div class="an-rows">' + all.slice(0, 3).map(ROW[id]).join('') + '</div>';
     else if (id === 'favs') body = blockEmpty('還沒有收藏', '在貼文按星號收藏，會出現在這裡；只有你看得到。');
@@ -167,6 +216,7 @@
       AN.remember(r.pinned || []);
       box.innerHTML = pageHTML(r);
       wire(box);
+      paintWorks(box, r.space.works.items, false);
     }).catch(function (e) {
       if (!box.isConnected || my !== seq) return;
       if (e && e.kind === 'missing') { box.innerHTML = AN.gone('account'); return; }
@@ -184,6 +234,7 @@
         else if (op === 'edit') openEditor(again);
         else if (op === 'import' || op === 'skip') legacy(b, op, again);
         else if (op === 'layout') openLayout(again);
+        else if (op === 'works') editWorks(b, again);
         else if (op === 'all') openAll(b.getAttribute('data-blk'));
         else if (op === 'pinclean') cleanPins(b, again);
         else if (op === 'newevent') AN.compose({ event: true, done: again });
@@ -250,6 +301,7 @@
       AN.remember(r.feed); AN.remember(r.pinned || []);
       box.innerHTML = previewHTML(r);
       wire(box);
+      if (r.works) paintWorks(box, r.works.items, true);
     }).catch(function (e) {
       if (!box.isConnected || my !== seq) return;
       box.innerHTML = pvHead(null) + AN.fail(e, 'retry-space');
@@ -312,12 +364,15 @@
     var pins = (r.pinned || []).length ? '<div class="an-sp-blk an-sp-pins"><div class="an-sec"><h2>' + svg(PIN) + '置頂</h2></div><div class="an-card an-sp-pinlist"><div class="an-list">' +
       r.pinned.map(function (p) { return AN.postHTML(p, { preview: true }); }).join('') + '</div></div></div>' : '';
     if (r.pinsHidden) pins += '<p class="an-hint">另外 ' + r.pinsHidden + ' 則置頂' + esc(name) + '看不到，所以不顯示。</p>';
+    var w9 = r.works || { items: [], hidden: 0 }, works = '';
+    if (w9.items.length) works = '<section class="an-sp-blk" data-blk="works"><div class="an-sec"><h2>作品集</h2><small>' + visTag(w9.vis) + '</small></div><div data-works="pv" aria-busy="true">' + AN.skel(1) + '</div></section>';
+    else if (w9.hidden) works = '<p class="an-hint" data-wkhid>作品集的 ' + w9.hidden + ' 件' + (w9.on ? '是「' + esc(AN.VIS[w9.vis]) + '」，' + esc(name) + '看不到，' : '沒有顯示，因為你把這個區塊關掉了，') + '所以這裡不放。</p>';
     return pvHead(r) + AN.page({
       key: 'me-preview', who: r.me, title: r.me.name || '你', sub: [r.me.handle, '預覽'],
       cover: coverSpec(sp.cover, pals), accent: accentOf(sp.accent, pals), bio: sp.bio, chips: sp.interests,
       stats: [[r.shown, '貼文'], [r.followers, '追蹤者'], [r.following, '追蹤中']],
       note: '預覽是唯讀的。收藏、社群、活動、最近互動、關係和動作紀錄只在你自己的空間顯示，這裡不放。',
-      after: countHTML(r) + chatHTML(r) + pins +
+      after: countHTML(r) + chatHTML(r) + pins + works +
         '<section class="an-sp-blk an-pv-posts"><div class="an-sec"><h2>貼文</h2><small>' + esc(name) + ' 看得到的</small></div>' + posts + '</section>'
     });
   }
