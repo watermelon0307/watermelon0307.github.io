@@ -6,12 +6,13 @@ import { store } from '/chizu/core/store.mjs';
 import { settings } from '/chizu/core/settings.mjs';
 import { blobs } from '/chizu/core/blobs.mjs';
 import { addDays, today } from '/chizu/core/time.mjs';
+import * as time from '/chizu/core/time.mjs';
 import { Overlays } from '/chizu/core/ui/overlay.mjs';
 import '/chizu/core/kinds.mjs';
 const T = today(), D = (n) => addDays(T, n), box = document.getElementById('app'), C = document.createElement('canvas').getContext('2d');
 async function pic(i) { const w = 480, h = [300, 420, 360, 600][i % 4], p = [['#e9d9bd', '#b98d5e'], ['#cfdccb', '#7c9a78'], ['#d6dfe6', '#7f9bb0'], ['#ecd3cf', '#b9807c']][i % 4]; C.canvas.width = w; C.canvas.height = h; const g = C.createLinearGradient(0, 0, w, h); g.addColorStop(0, p[0]); g.addColorStop(1, p[1]); C.fillStyle = g; C.fillRect(0, 0, w, h); const b = await new Promise((r) => C.canvas.toBlob(r, 'image/jpeg', .8)); return { id: await blobs.put(b, { name: '照片' + (i + 1) + '.jpg' }), name: '照片' + (i + 1) + '.jpg' }; }
 const st = [{ id: 'todo', name: '還沒開始', color: 'cocoa' }, { id: 'doing', name: '進行中', color: 'cheese' }, { id: 'wait', name: '等師傅', color: 'taro' }, { id: 'done', name: '完成', color: 'matcha', done: true }], room = [{ id: 'k', name: '廚房', color: 'caramel' }, { id: 'l', name: '客廳', color: 'sea' }, { id: 'b', name: '浴室', color: 'taro' }, { id: 'r', name: '臥室', color: 'matcha' }];
-Object.assign(window, { store, settings, D, T, applyView, textOf, toCsv, peek });
+Object.assign(window, { store, settings, time, D, T, applyView, textOf, toCsv, peek });
 window.seed = async ({ big = 0, pics = true } = {}) => {
   const people = ['阿明師傅', '水電小林', '自己來'].map((title) => store.create('person', { title })), col = store.create('collection', { title: '房子整修', icon: 'paint-roller' }), rel = { collectionId: col.id };
   store.update(col.id, { fields: [{ id: 'title', name: '項目', type: 'text' }, { id: 's', name: '狀態', type: 'status', options: st }, { id: 'room', name: '房間', type: 'select', options: room }, { id: 'span', name: '工期', type: 'daterange' }, { id: 'due', name: '期限', type: 'date', future: true }, { id: 'cost', name: '花費', type: 'currency', currency: 'TWD' }, { id: 'pg', name: '進度', type: 'progress' }, { id: 'who', name: '誰做', type: 'person' }, { id: 'tags', name: '標籤', type: 'tags' }, { id: 'star', name: '滿意度', type: 'rating' }, { id: 'pic', name: '照片', type: 'image' }, { id: 'url', name: '參考', type: 'url' }, { id: 'at', name: '店家', type: 'location' }, { id: 'dep', name: '要等', type: 'relation', relation: { ...rel, many: true } }, { id: 'up', name: '屬於', type: 'relation', relation: { ...rel, many: false } }, { id: 'big', name: '重要', type: 'check' }, { id: 'rush', name: '緊急', type: 'check' }, { id: 'vat', name: '含稅', type: 'formula', formula: '{花費} * 1.05' }, { id: 'memo', name: '備註', type: 'longtext' }] });

@@ -6,7 +6,8 @@ const SCOPE = new URL('./', self.location).href, CACHE = 'chizu-' + FILES.v, RUN
 const abs = (p) => new URL(p, SCOPE).href, KNOWN = new Map(Object.entries(FILES.list).map(([p, h]) => [abs(p), h]));
 const HASH = 'x-chizu-hash';
 
-async function tagged(res, hash) { const h = new Headers(res.headers); h.set(HASH, hash); h.delete('content-encoding'); h.delete('content-length'); return new Response(await res.blob(), { status: 200, headers: h }); }
+// 圖示是一個大檔：過期的話，畫面每多一個圖示瀏覽器就整份重讀一次，捲動會卡。換版本時檔案本來就會重抓，所以記成不會過期
+async function tagged(res, hash) { const h = new Headers(res.headers); h.set(HASH, hash); h.delete('content-encoding'); h.delete('content-length'); if (/\/icons\/[\w-]+\.svg$/.test(res.url)) { h.set('cache-control', 'max-age=31536000'); h.delete('expires'); h.delete('age'); } return new Response(await res.blob(), { status: 200, headers: h }); }
 async function install() {
   const cache = await caches.open(CACHE), old = (await caches.keys()).filter((k) => /^chizu-[0-9a-f]+$/.test(k) && k !== CACHE), todo = [...KNOWN], prev = await Promise.all(old.map((k) => caches.open(k)));
   const one = async ([url, hash]) => {

@@ -19,7 +19,7 @@ export function Slider({ value, min = 0, max = 100, step = 1, onChange, onDone, 
 export const Stepper = ({ value = 0, min = -Infinity, max = Infinity, step = 1, onChange, label, unit }) => html`<span class="cz-step" role="group" aria-label=${label}><${IconBtn} n="minus" label="減少" size="s" disabled=${value <= min} onClick=${() => onChange(Math.max(min, +(value - step).toFixed(6)))} /><b>${value}${unit && html`<small>${unit}</small>`}</b><${IconBtn} n="plus" label="增加" size="s" disabled=${value >= max} onClick=${() => onChange(Math.min(max, +(value + step).toFixed(6)))} /></span>`;
 
 export function Input({ value = '', onInput, onChange, onEnter, icon, clear, end, class: c, inputRef, auto, ...p }) {
-  const r = useRef(), ref = inputRef || r; useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), 60); }, []);
+  const r = useRef(), ref = inputRef || r; useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0); }, []);
   return html`<span class=${cx('cz-in', p.disabled && 'is-off', c)}>${icon && html`<${Icon} n=${icon} />`}<input ref=${ref} value=${value} onInput=${(e) => onInput?.(e.target.value)} onChange=${(e) => onChange?.(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing && onEnter) { e.preventDefault(); onEnter(e.target.value); } }} ...${p} />${clear && value ? html`<${IconBtn} n="x" label="清除" size="s" onClick=${() => { onInput?.(''); ref.current?.focus(); }} />` : null}${end}</span>`;
 }
 export const Search = ({ placeholder = '搜尋', ...p }) => html`<${Input} type="search" enterkeyhint="search" icon="magnifying-glass" clear placeholder=${placeholder} aria-label=${placeholder} autocomplete="off" ...${p} />`;
@@ -27,7 +27,7 @@ export const Search = ({ placeholder = '搜尋', ...p }) => html`<${Input} type=
 export function Area({ value = '', onInput, onEnter, rows = 2, max = 320, class: c, areaRef, auto, ...p }) {
   const r = useRef(), ref = areaRef || r;
   useLayoutEffect(() => { const el = ref.current; if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(max, el.scrollHeight) + 'px'; el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden'; }, [value]);
-  useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), 60); }, []);
+  useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0); }, []);
   return html`<textarea ref=${ref} class=${cx('cz-area', c)} rows=${rows} value=${value} onInput=${(e) => onInput?.(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && onEnter && !isPhone.value) { e.preventDefault(); onEnter(e.target.value); } }} ...${p} />`;
 }
 // 下拉：options [{ v, label, icon, color, sub }] 或字串陣列。手機會變成底部選單

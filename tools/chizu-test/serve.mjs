@@ -23,7 +23,8 @@ export function serve(port = 0) {
     try { st = file.startsWith(ROOT) ? statSync(file) : null; } catch { /* 找不到就 404 */ }
     if (st?.isDirectory()) { res.writeHead(301, { location: path + '/' }); res.end(); return; }
     if (!st) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('404 ' + path); return; }
-    const head = { 'content-type': TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-store', 'accept-ranges': 'bytes' };
+    const head = { 'content-type': TYPES[extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': /\/icons\/[\w-]+\.svg$/.test(path) ? 'max-age=600' : 'no-store',   // 圖示照正式網站可以快取，不然每多一個圖示就整份重讀
+      'accept-ranges': 'bytes' };
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
     if (range) {
       const from = range[1] ? +range[1] : Math.max(0, st.size - +range[2]);
