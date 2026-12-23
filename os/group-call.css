@@ -74,7 +74,7 @@ html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
 .gc-stage::-webkit-scrollbar { display: none; }
 .gc-stage[data-n="2"] { grid-template-columns: minmax(0, 1fr); }
 /* 單數時最後一格（你）占整排：鏡頭是橫的，TA 們的頭像多半是直的 */
-.gc-stage:is([data-n="3"], [data-n="5"], [data-n="7"], [data-n="9"]) > :last-child { grid-column: 1 / -1; }
+.gc-stage.odd > :last-child { grid-column: 1 / -1; }
 .gc-tile { position: relative; min-width: 0; border-radius: var(--wk-r); overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px 10px; text-align: center; background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); transition: box-shadow var(--wk-t-base) var(--wk-ease), opacity var(--wk-t-base) var(--wk-ease); }
 .gc-face.l { width: 66px; height: 66px; font-size: 26px; transition: box-shadow var(--wk-t-base) var(--wk-ease); }
 .gc-name { min-width: 0; max-width: 100%; display: grid; justify-items: center; }
@@ -119,6 +119,7 @@ html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
 .gc-acts svg { width: 16px !important; height: 16px !important; }
 
 /* 打字 */
+.gc-why { flex: none; width: 100%; max-width: 620px; margin: 0 auto; padding: 0 24px 2px; font-size: 12.5px; line-height: 1.6; color: var(--wk-ink-2); text-align: center; text-wrap: pretty; }
 .gc-type { flex: none; width: 100%; max-width: 620px; margin: 0 auto; display: flex; align-items: flex-end; gap: 8px; padding: 6px 16px 2px; }
 .gc-type textarea { flex: 1; min-width: 0; min-height: 44px; max-height: 110px; padding: 10px 16px; border: 0; border-radius: 22px; resize: none; font: 400 16px/1.5 var(--wk-sans); color: var(--wk-ink); background: var(--wk-well); box-shadow: var(--wk-inset); outline-offset: 2px; }
 .gc-type textarea::placeholder, .gc-scene textarea::placeholder { color: var(--wk-ink-3); }
@@ -175,6 +176,7 @@ html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
 .gc-toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* 窄機、平板、橫放 */
+@media (max-height: 700px) { .gc-care { max-height: 40%; overflow: hidden auto; padding: 9px 14px 2px; display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); column-gap: 14px; } .gc-care p { grid-column: 1 / -1; font-size: 12.5px; } .gc-care a { align-content: center; padding: 4px 0; } .gc-care a + a { border-top: 0; } }
 @media (max-height: 700px) and (max-width: 699px) { .gc-stage { grid-auto-rows: minmax(108px, 1fr); gap: 8px; } .gc-tile { gap: 5px; padding: 8px; } .gc-face.l { width: 48px; height: 48px; font-size: 20px; } .gc-cap { min-height: 84px; } }
 @media (max-width: 350px) { .gc-local { padding: 4px 7px; } .gc-local svg { display: none !important; } .gc-in { padding-inline: 16px; } .gc-card { padding: 16px; } .gc-ctl > span { width: 44px; height: 44px; } #gc .gc-mini.t { padding: 0 9px; font-size: 13px; } .gc-sheet-b { padding-inline: 16px; } }
 @media (min-width: 700px) {
@@ -189,5 +191,7 @@ html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
   .gc-cap { min-height: 132px; }
   .gc-sheet { bottom: 24px; border-radius: 28px; transform: translateY(110%); }
 }
+/* 直放的平板三格並排會變成細長條，臉會被裁掉：上面兩位、下面是你 */
+@media (min-width: 700px) and (orientation: portrait) { .gc-stage[data-n="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gc-stage[data-n="3"] > :last-child { grid-column: 1 / -1; } }
 @media (max-height: 520px) { .gc-stage { grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); grid-template-columns: none !important; grid-auto-rows: 1fr; overflow: auto hidden; } .gc-stage > :nth-child(n) { grid-column: auto !important; } .gc-cap { min-height: 64px; } .gc-ctl small { display: none; } .gc-face.l { width: 48px; height: 48px; font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .gc-bars i { animation: none; transform: scaleY(.7); } .gc-sheet, .gc-scrim, .gc-toast, .gc-tile { transition: none; } }

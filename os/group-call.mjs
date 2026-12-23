@@ -25,7 +25,14 @@ export function lastRound(history,id) {
 }
 
 /** 這一輪由誰說。群組原本的規矩照舊：禁言不說、「被 @ 才說」的要點名、被點名才說的群要叫名字、輪流的群一次一位 */
-export function pick({call,cfg,actors,text,roster,history,choose,retryIds,prior,advance}) {
+export function pick(o) {
+  const list=choice(o);
+  if(list.length||!o.crisis||o.call.auto||o.retryIds)return list;
+  // 說了讓人擔心的話：就算群組設成點名才說、或大家都先不說話，也要有一位接住（禁言的除外）
+  const heard=o.actors.filter(x=>!(Array.isArray(o.cfg.muted)&&o.cfg.muted.includes(x.id)));
+  return (heard.filter(x=>!o.call.hold.includes(x.id)).concat(heard)).slice(0,1);
+}
+function choice({call,cfg,actors,text,roster,history,choose,retryIds,prior,advance}) {
   const has=(k,id)=>Array.isArray(cfg[k])&&cfg[k].includes(id);
   const active=actors.filter(x=>!has('muted',x.id));
   if(retryIds)return retryIds.map(id=>active.find(x=>x.id===id)).filter(Boolean).slice(0,TALK);
@@ -94,7 +101,7 @@ export function transcript(e,cid,id) {
 }
 
 /** 使用者插話：還沒說出口的句子拿掉，說到一半的只留聽到的部分 */
-export function cut(e,cid,id,body,{pa,pY}) {
+export function cut(e,cid,id,body,{pa,pY,changed}) {
   const mine=new Map(rowsOf(e,cid,id).filter(r=>r.sender!=='user').map(r=>[r.id,r]));
   const drop=[...new Set(Array.isArray(body?.drop)?body.drop:[])].filter(x=>mine.has(x)).slice(0,12);
   for(const x of drop)pY(e,x);
@@ -102,8 +109,10 @@ export function cut(e,cid,id,body,{pa,pY}) {
   if(row) {
     const meta=JSON.parse(row.meta),text=[...row.content],n=Math.trunc(Number(body.part.chars));
     // 說外語的角色有另外一份翻譯，截斷會讓兩邊對不上：全文留著，只標記被打斷
-    if(!meta.cut&&n>=0&&n<text.length)
+    if(!meta.cut&&n>=0&&n<text.length) {
       pa(e,row.id,meta.sub?row.content:(text.slice(0,Math.max(1,n)).join('').replace(/[，、,。.！!？?\s]+$/u,'')||text[0])+'——',{...meta,cut:true});
+      changed?.(e,cid,row.id);   // 沒聽到的部分若已經整理進記憶，跟著重算
+    }
   }
   return {dropped:drop.length,cut:!!row};
 }

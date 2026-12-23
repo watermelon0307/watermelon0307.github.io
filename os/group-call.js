@@ -16,7 +16,7 @@
   const T = (k, zh) => window.WarmthI18n?.t('gcall.' + k, zh) || zh;
   const OPEN = 'warmth.gcall.open', PREF = 'warmth.gcall.prefs', WANT = 'warmth.gcall.conv';
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
-  const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* 空間滿了：這通照常，只是當掉後找不回來 */ } };
+  const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; /* 空間滿了：這通照常，只是當掉後找不回來 */ } };
   const off = k => { try { return localStorage.getItem(k) === 'off'; } catch { return false; } };
   const post = (path, body) => W.api('/api/conversations/' + encodeURIComponent(G.id) + path, { method: 'POST', body });
   const uid = p => p + (crypto.randomUUID ? crypto.randomUUID().replaceAll('-', '') : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
@@ -112,13 +112,14 @@
   }
   function lobby() {
     STATE = 'lobby';
-    const all = members(), able = speakers(), max = Math.min(pref.max, Math.max(1, able.length)), note = rulesText();
+    const all = members(), able = speakers(), max = Math.min(pref.max, Math.max(1, able.length)), note = rulesText(), left = other();
     const canCam = !!navigator.mediaDevices?.getUserMedia;
     view.innerHTML = `<header class="gc-top"><button type="button" class="wk-round" data-c="leave" aria-label="返回">${ico('back')}</button><span></span><span></span></header>
       <main class="gc-lobby"><div class="gc-in">
         <div class="gc-hero"><div class="gc-faces">${all.slice(0, 6).map(id => face(id)).join('')}${all.length > 6 ? `<span class="gc-face more">+${all.length - 6}</span>` : ''}</div>
           <h1>${esc(G.title || '群組')}</h1><p>${able.length ? `${able.length} 位成員能說話${all.length > able.length ? `，${all.length - able.length} 位禁言中` : ''}` : '目前沒有能說話的成員'}</p></div>
         ${private_() ? `<p class="gc-tag">${ico('lock')}<span>只看不記：這通電話不會寫進 TA 們的記憶。</span></p>` : ''}
+        ${left ? `<p class="gc-tag"><span>「${esc(left.title || '另一個群')}」還有一通暫停中的電話。開始這一通時，會先幫你掛斷那一通。</span></p>` : ''}
         ${mock ? '<p class="gc-tag warn"><span>還沒設定 AI，TA 們只會說固定的示範台詞。</span><button type="button" data-c="ai">去設定</button></p>' : ''}
         ${seg('video', [[false, '語音'], [true, '視訊']], pref.video, '通話方式')}
         ${pref.video ? `<div class="gc-privacy">${ico('cam')}<p><b>${esc(T('local', '鏡頭只在這台裝置預覽'))}</b>畫面不會上傳、不會錄下來，也不會送給模型。TA 們看不到你，會照實這樣說。</p></div>
@@ -157,8 +158,7 @@
     const Y = TOP.YWSTT, token = {};
     const fail = code => {
       const h = Y?.hint?.(code) || { title: '這個瀏覽器不能語音輸入', body: '' };
-      micOff(); C.typing = true; C.wantMic = false; paint();
-      toast(`${h.title}。先幫你切到打字，通話不會斷。`);
+      micOff(); C.typing = true; C.wantMic = false; C.micWhy = `${h.title}，先用打字，通話不會斷。${h.body || ''}`; paint(); pump();
     };
     if (!Y?.auto || !Y.canListen) return fail('unsupported');
     C.mic = token;
@@ -167,7 +167,7 @@
       const stop = Y.auto(live(heard), live(hearing), true, { onState: live(micState), onError: live(fail),
         hints: () => [...G.members.map(nameOf), me.name].filter(Boolean).slice(0, 30) });
       if (C?.mic !== token) { stop?.abort ? stop.abort() : stop?.(); return; }
-      C.stopMic = stop;
+      C.stopMic = stop; C.micWhy = '';
     } catch { fail('unsupported'); }
     paint();
   }
@@ -344,13 +344,16 @@
     C.sending = false; paintState(); settle();
   }
   const settle = () => { clearTimeout(C.settleT); C.settleT = setTimeout(() => { if (C && !C.gen) pump(); }, 700); };
+  const drafting = () => !!C.typing && !!$('#gc-text')?.value.trim();   // 字打到一半：先別自己聊下去
   /** 大家都說完了：還有自動輪數就再聊一輪，沒有就停下來等你 */
   function rest() {
-    if (C.rested || C.fail || C.failed) return;
+    if (C.fail || C.failed) return;
+    if (C.dir.next) return void round();   // 你請了某一位：不算自動輪數，點名回覆的群、打字的時候也一樣
+    if (C.rested) return;
     if (!C.round) { C.rested = true; C.none = C.started; return paintState(); }
-    if (C.autoLeft > 0 && !C.crisis && !C.typing && cfg().speakMode !== 'mention') {
+    if (C.autoLeft > 0 && !C.crisis && !drafting() && cfg().speakMode !== 'mention') {
       clearTimeout(C.idleT);
-      C.idleT = setTimeout(() => { if (C && C.phase === 'live' && !C.voice && !C.acc && !C.live && !C.cur && !C.queue.length && !C.gen) { C.autoLeft--; round(); } }, 2200);
+      C.idleT = setTimeout(() => { if (C && C.phase === 'live' && !C.voice && !C.acc && !C.live && !C.cur && !C.queue.length && !C.gen && !drafting()) { C.autoLeft--; round(); } }, 2200);
       return paintState();
     }
     C.rested = true; C.none = false; paintState();
@@ -408,7 +411,7 @@
 
   // ---------- 開始、暫停、掛斷 ----------
   const secs = () => Math.round((C.active + (C.phase === 'live' ? Date.now() - C.since : 0)) / 1000);
-  function keep() { if (C && C.phase !== 'over' && !retired) write(OPEN, { conv: G.id, id: C.id, seconds: secs(), video: C.video, held: C.phase !== 'live', at: Date.now(), tab: TAB, title: G.title || '群組' }); }
+  function keep() { if (C && C.phase !== 'over' && !retired) C.kept = write(OPEN, { conv: G.id, id: C.id, seconds: secs(), video: C.video, held: C.phase !== 'live', at: Date.now(), tab: TAB, title: G.title || '群組' }); }
   function fresh(video, id) {
     return { id: id || uid('gc_').slice(0, 40), video, phase: 'live', active: 0, since: Date.now(), queue: [], cur: null, lines: [], done: new Set(), thinking: new Set(), who: {}, acc: '', live: '',
       sound: pref.sound, wantMic: true, wantCam: video && pref.camera, typing: false, engine: '', autoLeft: 0, round: 0, rested: true, none: false, used: { model: 0, voice: 0 }, lastEnd: 0, lastText: '',
@@ -435,13 +438,27 @@
       const t = $('#gc-time'); if (t) t.textContent = clock(secs() * 1000);
       if (secs() % 5 === 0) keep();
     }, 1000);
+    if (C.draft) C.typing = true;   // 暫停前還沒送出的話：放回打字框
     keep(); STATE = 'call'; paint();
     if (C.wantMic) micOn();
     if (C.wantCam) camOn();
     pump();
   }
-  function start() {
+  /** 別的群留著一通沒掛斷（最近還在另一個分頁進行的，另外算） */
+  const other = () => { const o = read(OPEN); return o?.id && o.conv !== G?.id ? o : null; };
+  const elsewhere = o => o.tab !== TAB && !o.held && Date.now() - o.at < 9000;
+  async function start(b) {
     write(PREF, pref);
+    const o = other();
+    if (o && elsewhere(o)) return toast(`「${o.title || '另一個群'}」正在另一個分頁通話，先掛斷再打。`);
+    if (o) {   // 先替那一通留卡，不然會被這一通蓋掉
+      if (b) b.disabled = true;
+      try { TOP.YWVoiceOut?.unlock?.(); } catch { /* 等一下接通時再試 */ }   // iPhone：要在這一次點擊裡
+      try { await W.api('/api/conversations/' + encodeURIComponent(o.conv) + '/group-call/end', { method: 'POST', body: { id: o.id, seconds: o.seconds || 1, video: !!o.video } }); }
+      catch (e) { if (e?.status !== 404) { if (b) b.disabled = false; return toast('上一通還沒掛好：' + (e?.message || '連線失敗') + '。再按一次試試。'); } }
+      if (retired || STATE !== 'lobby') return;
+      write(OPEN, null);
+    }
     begin(fresh(!!pref.video));
     if (!C) return;
     C.autoLeft = pref.auto;
@@ -490,8 +507,8 @@
   }
   /** 上次沒有掛斷（重新整理、當掉、返回後清掉了畫面）：同一通接著打，或補上掛斷 */
   async function reopen(left) {
-    if (left.tab !== TAB && !left.held && Date.now() - left.at < 9000) { STATE = 'error'; view.innerHTML = '<div class="gc-empty"><p>這通電話正在另一個分頁進行。</p><button type="button" class="wk-btn" data-c="leave">回群聊</button></div>'; return; }
-    C = fresh(!!left.video, left.id); C.phase = 'held'; C.active = (left.seconds || 0) * 1000; C.why = '';
+    if (elsewhere(left)) { STATE = 'error'; view.innerHTML = '<div class="gc-empty"><p>這通電話正在另一個分頁進行。</p><button type="button" class="wk-btn" data-c="leave">回群聊</button></div>'; return; }
+    C = fresh(!!left.video, left.id); C.phase = 'held'; C.active = (left.seconds || 0) * 1000; C.why = ''; C.kept = true;
     try {
       const r = await W.api(`/api/conversations/${encodeURIComponent(G.id)}/group-call/${left.id}`);
       if (!C) return;
@@ -528,8 +545,9 @@
   const ctl = (k, icon, label, on, cls = '') => `<button type="button" class="gc-ctl ${cls}" data-c="${k}"${on == null ? '' : ` aria-pressed="${!!on}"`} aria-label="${esc(label)}"><span>${ico(icon)}</span><small>${esc(label)}</small></button>`;
   function paint() {
     if (STATE !== 'call' || !C) return;
-    const list = members(), n = list.length + 1, keepText = $('#gc-text')?.value, focus = document.activeElement?.id === 'gc-text';
+    const list = members(), n = list.length + 1, keepText = $('#gc-text')?.value, focus = document.activeElement?.id === 'gc-text', at = view.contains(document.activeElement) ? document.activeElement.dataset?.c : '';
     if (C.phase === 'held') {
+      if (keepText?.trim()) C.draft = [keepText.trim(), C.draft].filter(Boolean).join(' ');
       view.innerHTML = `<header class="gc-top"><button type="button" class="wk-round" data-c="leave" aria-label="返回">${ico('back')}</button><span></span><span></span></header>
         <main class="gc-over"><div class="gc-faces">${list.slice(0, 6).map(id => face(id)).join('')}</div><h1>${esc(T('paused', '通話暫停中'))}</h1><p class="wk-num">${esc(G.title || '群組')} · ${clock(C.active)}</p>
         <p class="gc-note">${esc(C.why || '離開畫面時，麥克風、鏡頭、聲音和 TA 們的回覆都停了。')}回到通話後，會從剛才那句接著說。</p>
@@ -540,13 +558,15 @@
         <div class="gc-title"><b>${esc(G.title || '群組')}</b><small>${esc(heading())} · <span id="gc-time" class="wk-num">${clock(secs() * 1000)}</span>${private_() ? ' · 只看不記' : ''}</small></div>
         <button type="button" class="wk-round" data-c="lines" aria-label="逐字稿">${ico('list')}</button></header>
       ${C.crisis ? careHtml() : ''}
-      <main class="gc-stage" data-n="${Math.min(n, 9)}">${list.map(tile).join('')}${meTile()}</main>
+      <main class="gc-stage${n > 1 && n % 2 ? ' odd' : ''}" data-n="${n}">${list.map(tile).join('')}${meTile()}</main>
       <section class="gc-cap" id="gc-cap"></section>
+      ${C.typing && C.micWhy ? `<p class="gc-why" role="status">${esc(C.micWhy)}</p>` : ''}
       <form class="gc-type" id="gc-type"${C.typing ? '' : ' hidden'}><textarea id="gc-text" rows="1" maxlength="2000" placeholder="打字說…" aria-label="打字說"></textarea><button type="submit" class="wk-round" aria-label="送出">${ico('send')}</button></form>
       <nav class="gc-bar${C.video ? ' v' : ''}" aria-label="通話控制">${ctl('mic', C.mic ? 'mic' : 'micoff', C.mic ? '麥克風' : '已靜音', !!C.mic)}${C.video ? ctl('cam', C.cam ? 'cam' : 'camoff', C.cam ? '鏡頭' : '鏡頭關', !!C.cam) : ''}
         ${ctl('sound', C.sound ? 'vol' : 'mute', C.sound ? '聲音' : '只看字', C.sound)}${ctl('typing', 'keys', '打字', C.typing)}${ctl('dir', 'dir', '導演', null, C.dir.scene || C.dir.hold.length || C.dir.manual ? 'dot' : '')}${ctl('hang', 'end', T('hang', '掛斷'), null, 'bad')}</nav>`;
     const v = $('#gc-me-v'); if (v && C.cam) { v.srcObject = C.cam; v.play?.().catch(() => {}); }
-    const box = $('#gc-text'); if (box) { box.value = keepText ?? C.draft ?? ''; C.draft = ''; if (focus) box.focus(); grow(box); }
+    const box = $('#gc-text'); if (box) { box.value = [C.draft, keepText].filter(Boolean).join(' '); C.draft = ''; if (focus) box.focus(); grow(box); }
+    if (at) $(`.gc-ctl[data-c="${at}"]`)?.focus({ preventScroll: true });
     paintState();
   }
   function careHtml() {
@@ -643,7 +663,7 @@
   async function ask(id) {
     if (!C || C.phase !== 'live') return;
     C.dir.hold = C.dir.hold.filter(x => x !== id);
-    if (C.gen || C.cur || C.queue.length || C.sending) { C.dir.next = C.dir.next === id ? '' : id; C.autoLeft = Math.max(1, C.autoLeft); C.dir.next && toast(`這句說完，請${nameOf(id)}說。`); return paintState(); }
+    if (C.gen || C.cur || C.queue.length || C.sending) { C.dir.next = C.dir.next === id ? '' : id; C.dir.next && toast(`這句說完，請${nameOf(id)}說。`); return paintState(); }
     closeSheet(); round(id);
   }
   function set(k, v) {
@@ -661,7 +681,7 @@
     flip(b) { const k = b.dataset.k; pref[k] = !pref[k]; write(PREF, pref); const y = $('.gc-lobby').scrollTop; lobby(); $('.gc-lobby').scrollTop = y; $(`[data-c="flip"][data-k="${k}"]`)?.focus({ preventScroll: true }); },
     mic() { if (C.mic) { micOff(); C.wantMic = false; if (C.acc) merge(60); paint(); if (!C.acc) pump(); } else { C.wantMic = true; C.typing = false; micOn(); } },
     cam() { if (C.cam) { camOff(); C.wantCam = false; paint(); } else camOn(); },
-    sound() { C.sound = !C.sound; pref.sound = C.sound; write(PREF, pref); if (!C.sound && C.cur?.h) { const m = C.cur.m; stopLine(); C.queue.unshift(m); dropWarm(); pump(); } paint(); },
+    sound() { C.sound = !C.sound; pref.sound = C.sound; write(PREF, pref); if (!C.sound && C.cur) { const m = C.cur.m; stopLine(); C.queue.unshift(m); dropWarm(); pump(); } paint(); },
     typing() { C.typing = !C.typing; paint(); if (C.typing) $('#gc-text')?.focus(); else pump(); },
     who(b) { dirSheet(); $(`.gc-dir li[data-id="${CSS.escape(b.dataset.id)}"]`)?.scrollIntoView({ block: 'center' }); },
     more() { C.autoLeft = Math.max(0, pref.auto - 1); round(); },
@@ -689,7 +709,7 @@
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'gc-scene' && C) { C.dir.scene = e.target.value.trim(); }
-    if (e.target.id === 'gc-text') { grow(e.target); if (C) clearTimeout(C.idleT); }
+    if (e.target.id === 'gc-text') { grow(e.target); if (C?.phase === 'live' && drafting()) { clearTimeout(C.idleT); if (!C.cur && !C.queue.length && !C.gen && !C.sending && !C.rested) { C.rested = true; C.none = false; paintState(); } } }
   });
   function submit() { const el = $('#gc-text'), t = el?.value.trim(); if (!t || !C || C.sending) return; el.value = ''; grow(el); say(t); }
   document.addEventListener('submit', e => { if (e.target.id === 'gc-type') { e.preventDefault(); submit(); } });
@@ -706,6 +726,8 @@
   W.onVisibility(show => {
     if (!show) return pause();
     let want = ''; try { want = sessionStorage.getItem(WANT) || ''; } catch { want = ''; }
+    // 暫停的這一通已經在群聊裡掛斷了，或你是從另一個群打來的：照現在的情形重新讀
+    if (C?.phase === 'held' && C.kept && (read(OPEN)?.id !== C.id || want && want !== G?.id)) { C = null; parked = false; return load(); }
     if (!C && STATE !== 'loading' && (parked || want && want !== G?.id)) load();   // 同一頁再被打開：重新讀群組
     parked = false;
   });

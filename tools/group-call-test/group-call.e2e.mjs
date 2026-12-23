@@ -118,7 +118,7 @@ try{
   await ev(()=>{T.secs=.6;}); await f.locator('[data-c="back"]').click(); await f.locator('.gc-stage').waitFor(); await until(()=>ev(()=>!!T.mic),'麥克風回來'); step('離開畫面全部停，回到同一通');
 
   // ── 麥克風被拒絕：切打字、通話不斷 ──
-  await ev(()=>T.mic.error('not-allowed')); await f.locator('#gc-text').waitFor(); assert.match(await f.locator('#gc-toast').innerText(),/打字/); assert.equal(await f.locator('.gc-stage').count(),1);
+  await ev(()=>T.mic.error('not-allowed')); await f.locator('#gc-text').waitFor(); assert.match(await f.locator('.gc-why').innerText(),/先用打字，通話不會斷/); assert.equal(await f.locator('.gc-stage').count(),1);
 
   // ── 掛斷：群聊留一張卡，逐字稿看得到 ──
   await until(()=>f.locator('.gc-cap.idle').count(),'說完',25000); await f.locator('[data-c="hang"]').click(); await f.locator('.gc-over .wk-btn:not([disabled])').waitFor(); await shot('13-over-phone-day');
@@ -155,9 +155,37 @@ try{
   await f.locator('.gc-over .wk-btn:not([disabled])').waitFor(); await ev(()=>{T.gate=null;T.slow=0;T.open();}); await page.waitForTimeout(1500);
   assert.deepEqual((await ev(()=>T.rows('g_two'))).map(m=>[m.sender,m.kind]),[['user','text'],['system','system']],'掛斷後沒有人再說話，卡在最後'); assert.ok(await ev(()=>T.calls.length)<=1); assert.equal(await ev(()=>T.wake),0); step('送出途中掛斷、螢幕保持亮著');
 
+  // ── 點名回覆的群：說話途中點名、打字框開著也會輪到；放棄送出與暫停都留著字；關聲音連系統朗讀一起停 ──
+  await ev(()=>{localStorage.removeItem('warmth.gcall.prefs');T.calls.length=0;T.cloud=new Set(['a','b']);T.secs=4;sessionStorage.setItem('warmth.gcall.conv','g_at');sessionStorage.setItem('warmth.group.open','g_at');}); await nav('Group.html'); await ev(()=>{for(const f of document.querySelectorAll('iframe[src*="Group.html"]'))f.contentWindow.location.reload();}); await page.waitForTimeout(800); g=await frame('Group.html'); await g.locator('.g-roombar').waitFor(); await nav('GroupCall.html'); f=await frame('GroupCall.html'); await until(async()=>/只在點名時說話/.test(await f.locator('.gc-hero h1').innerText()),'點名的群'); await f.locator('[data-c="start"]').click(); await until(()=>ev(()=>!!T.mic),'麥克風');
+  await f.locator('[data-c="typing"]').click(); await f.locator('#gc-text').fill('林霽你在嗎'); await f.locator('.gc-type button').click(); await until(()=>f.locator('.gc-tile.s-on:not(.me)').count(),'說話中');
+  await f.locator('[data-c="dir"]').click(); await f.locator('.gc-dir [data-c="ask"][data-id="b"]').click(); await until(()=>ev(()=>T.calls.length===2),'這句說完就輪到',15000); assert.deepEqual(await ev(()=>T.calls[1].who),['朝倉湊']); await f.locator('[data-c="sheet-x"]').click();
+  await ev(()=>{T.cloud.clear();}); await until(()=>f.locator('.gc-cap.idle').count(),'說完',25000);
+  await f.evaluate(()=>{window.__say={on:0,off:0};speechSynthesis.speak=u=>{__say.on++;setTimeout(()=>u.onstart?.(),0);};speechSynthesis.cancel=()=>{__say.off++;};});
+  await f.locator('#gc-text').fill('林霽再說一次'); await f.locator('.gc-type button').click(); await until(()=>f.evaluate(()=>__say.on===1),'系統朗讀'); let off=await f.evaluate(()=>__say.off); await f.locator('[data-c="sound"]').click(); assert.ok(await f.evaluate(()=>__say.off)>off,'關聲音，系統朗讀也停'); await f.locator('[data-c="sound"]').click();
+  await until(()=>f.locator('.gc-cap.idle').count(),'說完',25000); await ev(()=>{T.realFetch=window.fetch;window.fetch=async(u,o)=>/\/messages$/.test(String(u))&&o?.method==='POST'?new Response('{"error":"斷線了"}',{status:503,headers:{'content-type':'application/json'}}):T.realFetch(u,o);});
+  await f.locator('#gc-text').fill('這句送不出去'); await f.locator('.gc-type button').click(); await f.locator('[data-c="unsend"]').click(); assert.equal(await f.locator('#gc-text').inputValue(),'這句送不出去','放棄送出，字留在框裡'); await ev(()=>{window.fetch=T.realFetch;});
+  await ev(()=>T.mic.error('not-allowed')); await f.locator('.gc-why').waitFor(); assert.match(await f.locator('.gc-why').innerText(),/權限/,'說清楚怎麼打開麥克風'); await page.setViewportSize({width:320,height:568}); await shot('27-mic-denied-320'); await page.setViewportSize({width:390,height:844});
+  await f.locator('[data-c="leave"]').click(); g=await frame('Group.html'); await g.locator('.g-callbar').waitFor(); await page.setViewportSize({width:320,height:640}); await shot('28-group-bar-320'); await page.setViewportSize({width:390,height:844});
+  await g.locator('.g-callbar [data-gcall="open"]').click(); f=await frame('GroupCall.html'); await f.locator('[data-c="back"]').click(); assert.equal(await f.locator('#gc-text').inputValue(),'這句送不出去','暫停再回來，打到一半的字還在'); assert.ok(await f.locator('#gc-text').isVisible()); await f.locator('[data-c="leave"]').click(); step('點名、留住打到一半的字、關聲音');
+
+  // ── 另一個群還有一通暫停中：先說明，開始時替它留卡；在群聊裡掛斷過的，不會又冒出來 ──
+  const openIn=async id=>{await ev(x=>sessionStorage.setItem('warmth.gcall.conv',x),id);await nav('GroupCall.html');return frame('GroupCall.html');};
+  f=await openIn('g_all'); await until(async()=>/末班車/.test(await f.locator('.gc-hero h1').innerText().catch(()=>'')),'打開的是這個群'); assert.match(await f.locator('.gc-in').innerText(),/只在點名時說話.*還有一通暫停中/); await shot('29-lobby-other-call'); const before=await ev(()=>T.rows('g_at').filter(m=>m.meta.groupCall).length);
+  await f.locator('[data-c="start"]').click(); await f.locator('.gc-stage').waitFor(); assert.equal(await ev(()=>T.rows('g_at').filter(m=>m.meta.groupCall).length),before+1,'那一通留了卡'); assert.equal(await ev(()=>JSON.parse(localStorage.getItem('warmth.gcall.open')).conv),'g_all');
+  await ev(()=>{T.secs=5;T.lines['林霽']='我在。先慢慢說，不用急。';}); await until(()=>ev(()=>!!T.mic),'麥克風'); await speakUp('我真的不想活了'); await f.locator('.gc-care a').first().waitFor(); await f.locator('[data-c="typing"]').click(); await page.setViewportSize({width:320,height:568}); await shot('30-care-typing-320'); assert.ok(await f.evaluate(()=>{const r=document.querySelector('.gc-bar').getBoundingClientRect(),s=document.querySelector('.gc-stage').getBoundingClientRect();return r.bottom<=innerHeight+1&&s.height>=60;}),'小螢幕：求助資源、格子和掛斷鍵都在'); await page.setViewportSize({width:390,height:844});
+  await f.locator('[data-c="leave"]').click(); g=await frame('Group.html'); await ev(async()=>{const o=JSON.parse(localStorage.getItem('warmth.gcall.open'));await T.api('conversations/'+o.conv+'/group-call/end',{id:o.id,seconds:3});localStorage.removeItem('warmth.gcall.open');});
+  f=await openIn('g_all'); await f.locator('[data-c="start"]').waitFor(); assert.equal(await f.locator('[data-c="back"]').count(),0,'已經掛斷的不會又要你回去'); step('換群打電話、群聊裡掛斷');
+
   // ── 重新整理：找得回那一通 ──
   await ev(()=>{localStorage.setItem('warmth.gcall.open',JSON.stringify({conv:'g_two',id:'gc_left_behind1',seconds:75,video:false,held:true,at:Date.now(),tab:'x'}));sessionStorage.setItem('warmth.group.open','g_two');}); await nav('Group.html'); g=await frame('Group.html');
   await ev(()=>{for(const f of document.querySelectorAll('iframe[src*="Group.html"]'))f.contentWindow.location.reload();}); await page.waitForTimeout(800); g=await frame('Group.html'); await g.locator('.g-callbar').waitFor(); await g.locator('.g-callbar .bad').click(); await until(()=>ev(()=>T.rows('g_two').some(m=>/1 分 15 秒/.test(m.content))),'補上掛斷'); step('重新整理後能補掛斷');
+
+  // ── 整個 App 關掉重開：通話的句子和卡都還在，沒掛斷的那一通接得回來 ──
+  await ev(()=>{T.secs=.6;T.cloud=new Set(['a','b']);sessionStorage.setItem('warmth.gcall.conv','g_two');}); await nav('GroupCall.html'); f=await frame('GroupCall.html'); await until(async()=>/兩個人/.test(await f.locator('.gc-hero h1').innerText()),'輪流的群'); await f.locator('[data-c="start"]').click(); await until(()=>ev(()=>!!T.mic),'麥克風');
+  await speakUp('重開以後還在嗎'); await until(()=>f.locator('.gc-cap.idle [data-c="more"]').count(),'說完',25000); const kept=await ev(()=>T.rows('g_two').map(m=>[m.id,m.content])); await page.waitForTimeout(2500);
+  await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'}); await page.waitForFunction(()=>window.__yuwenLocal?.ok&&window.YWVecMemApp&&window.WarmthOS?.homeReady,null,{timeout:60000});
+  assert.deepEqual(await ev(()=>YWVecMemApp.db.all("SELECT id,content FROM messages WHERE conversation_id='g_two' AND deleted_at IS NULL ORDER BY created_at").map(r=>[r.id,r.content])),kept,'句子和通話卡都存著');
+  await nav('GroupCall.html'); f=await frame('GroupCall.html'); await f.locator('[data-c="back"]').waitFor(); await f.locator('.wk-btn-ghost[data-c="hang"]').click(); await f.locator('.gc-over .wk-btn:not([disabled])').waitFor(); assert.match(await f.locator('.gc-over').innerText(),/· [2-9] 句/); step('整個 App 重開後接得回來');
   assert.deepEqual(errors,[]); console.log('ok group-call e2e');
 }catch(e){ if(shots)await page.screenshot({path:shots+'/zz-fail.png'}).catch(()=>{}); console.error('頁面錯誤',errors,await page.evaluate(()=>window.T&&{calls:T.calls.map(c=>c.who),tts:T.tts.length,rows:T.rows().slice(-8).map(r=>[r.sender,r.content]),mic:!!T.mic}).catch(()=>null)); throw e; }
 finally{await browser.close();srv.close();}

@@ -35,6 +35,11 @@ assert.deepEqual(say({order:['c','a']},{cfg:{speakMode:'turns',turnIdx:0}}),[['c
 assert.deepEqual(say({},{cfg:{speakMode:'turns',turnIdx:2},prior:'b'}),['b'],'重試不多推進一位');
 assert.deepEqual(say({max:3},{text:'@所有人 晚安',cfg:{quietMembers:['a']}}),['a','b','c']);
 assert.deepEqual(say({max:4},{retryIds:['d','b']}),['d','b']);
+// 讓人擔心的話：群組只在點名才說、或大家都先不說話，也有一位接住；禁言的人照樣不說
+assert.deepEqual(say({},{cfg:{speakMode:'mention'},crisis:true}),['a']);
+assert.deepEqual(say({hold:['a']},{cfg:{speakMode:'mention',muted:['b']},crisis:true}),['c']);
+assert.deepEqual(say({hold:ids},{cfg:{muted:['a']},crisis:true}),['b']);
+assert.deepEqual(say({auto:true},{cfg:{speakMode:'mention'},crisis:true}),[],'沒有新的話就不主動開口');
 const line=(sender,turnId,meta={})=>({sender,turnId,meta:{gcall:base.id,...meta}});
 const said=[line('user'),line('c','t1'),line('a','t2'),line('b','t2')];
 assert.deepEqual(lastRound(said,base.id),['a','b']);assert.deepEqual(lastRound(said,'gc_other000'),[]);
@@ -65,7 +70,9 @@ add('a','舊版本',g,{turn:'t1',variant:0});add('b','不是通話');add('d','�
 const pY=(e,id)=>raw.prepare('UPDATE messages SET deleted_at=1 WHERE id=?').run(id);
 const pa=(e,id,text,meta)=>raw.prepare('UPDATE messages SET content=?,meta=? WHERE id=?').run(text,JSON.stringify(meta),id);
 assert.deepEqual(transcript(e,'g',base.id).map(x=>x.text),['喂','聽得到嗎？今天好冷。','我這裡也是','Bonjour à tous']);
-assert.deepEqual(cut(e,'g',base.id,{drop:[second,'m1','m6'],part:{id:first,chars:5}},{pa,pY}),{dropped:1,cut:true},'使用者的話和別的訊息不會被動到');
+const redo=[];
+assert.deepEqual(cut(e,'g',base.id,{drop:[second,'m1','m6'],part:{id:first,chars:5}},{pa,pY,changed:(e,c,id)=>redo.push(c+id)}),{dropped:1,cut:true},'使用者的話和別的訊息不會被動到');
+assert.deepEqual(redo,['g'+first],'截短的那句通知記憶重算');
 assert.deepEqual(transcript(e,'g',base.id).map(x=>[x.text,!!x.cut]),[['喂',false],['聽得到嗎——',true],['Bonjour à tous',false]]);
 cut(e,'g',base.id,{part:{id:first,chars:2}},{pa,pY});assert.equal(transcript(e,'g',base.id)[1].text,'聽得到嗎——','不會截兩次');
 cut(e,'g',base.id,{part:{id:fr,chars:3}},{pa,pY});assert.deepEqual(transcript(e,'g',base.id)[2].text,'Bonjour à tous');

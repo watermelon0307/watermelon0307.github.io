@@ -46054,7 +46054,7 @@ ${o10.join("\n")}` : "";
 }
 function ywPick(e, A, actors, text, roster, mode, options) {
   const cfg=A.settings||{}, tuning=e.data.tuning.group;
-  if (options.call) return options.callRules.pick({call:options.call,cfg,actors,text,roster,history:options.history,retryIds:options.retryIds,
+  if (options.call) return options.callRules.pick({call:options.call,crisis:options.crisis,cfg,actors,text,roster,history:options.history,retryIds:options.retryIds,
     // 群通話（os/group-call.mjs）：導演排的順序、點名與「先不說話」
     prior:options.turnId?e.db.get("SELECT sender FROM messages WHERE turn_id=? AND sender NOT IN ('system','user') ORDER BY created_at LIMIT 1",options.turnId)?.sender||"":undefined,
     advance:k=>ywConvSet(e,A.id,{turnIdx:k}),
@@ -46824,7 +46824,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   const text=lastUser?.content||"",crisis=!!(callCrisis||lastUser?.meta?.crisis)&&!options.directorNote;
   const roster=engine.roster(listed,cfg.nicknames,user);
   const {mode,limit}=engine.strategy(cfg,provider,options.opening||options.directorNote||crisis);
-  const picks=ywPick(e,A,actors,text,roster,mode,options);
+  const picks=ywPick(e,A,actors,text,roster,mode,call?{...options,crisis}:options);
   if(!picks.length)return [];
   const strict=!!call||options.opening||options.retryIds||(!options.directorNote&&(["mention","turns"].includes(cfg.speakMode)||/[@＠]/.test(text)));
   const members=mode==="shared"&&!strict?actors.filter(m=>!(Array.isArray(cfg.muted)&&cfg.muted.includes(m.id))&&
@@ -56211,6 +56211,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 群通話：round 沒有新的話、請大家接著聊｜cut 使用者插話｜end 掛斷留卡（os/group-call.mjs）
     const cv = Xn(A.db, c.req.param("id")), act = c.req.param("act"), body = await c.req.json().catch(() => null);
     if (cv?.type !== "group") return c.json({ error: "找不到這個群組" }, 404);
+    if (act === "cut" || act === "end") ywStopConversation(cv.id);   // 先停再處理，中間不會又多存一句
     const rules = await import("./os/group-call.mjs");
     if (act === "round") {
       const call = rules.callOf(body?.call, cv.members);
@@ -56220,8 +56221,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({ ok: true });
     }
     if (!rules.validId(body?.id)) return c.json({ error: "這通群通話的資料不對" }, 400);
-    if (act === "cut") return ywStopConversation(cv.id), c.json({ ok: true, ...rules.cut(A, cv.id, body.id, body, { pa, pY }) });
-    if (act === "end") return ywStopConversation(cv.id), c.json({ ok: true, ...rules.finish(A, cv, body.id, body, { Et, ea }) });
+    if (act === "cut") return c.json({ ok: true, ...rules.cut(A, cv.id, body.id, body, { pa, pY, changed: ywSourceChanged }) });
+    if (act === "end") return c.json({ ok: true, ...rules.finish(A, cv, body.id, body, { Et, ea }) });
     return c.json({ error: "not found" }, 404);
   }), i.get("/api/conversations/:id/group-call/:call", async (c) => {
     const cv = Xn(A.db, c.req.param("id")), id = c.req.param("call"), rules = await import("./os/group-call.mjs");
