@@ -108,7 +108,7 @@ function render() {
     <p>${t('scope')}</p>
     <div class="row"><meter min="0" max="${d.capacity}" value="${d.bytes}" aria-label="${t('storage')}"></meter>
       <small>${kb(d.bytes)} / ${kb(d.capacity)}</small></div>
-    ${d.assets>0&&h`<small>${t('assets')} ${mb(d.assets)} / ${mb(d.assetCapacity)}</small>`}
+    ${d.assets>0&&h`<small>${t('assets')} ${kb(d.assets)} / ${mb(d.assetCapacity)}</small>`}
   </section>
   <form id="find" class="row"><input type="search" name="q" placeholder="${t('search')}" aria-label="${t('search')}" value="${state.q}" maxlength="120">
     <button type="submit">${t('searchBtn')}</button>
@@ -137,8 +137,8 @@ function render() {
 }
 const sharedCount=n=>t('shareCount').replace('{n}',n);
 function sharedText(d) {
-  const own=d.shares?.[d.dir.at(-1).id];
-  return own?sharedCount(own):t(d.dir.slice(0,-1).some(p=>d.shares?.[p.id])?'shareUp':'shareNone');
+  const n=d.shares?.[d.dir.at(-1).id];
+  return n?(d.inherited?t('shareUp')+' · ':'')+sharedCount(n):t('shareNone');
 }
 // Preserve an existing draft. Recheck the actual row before opening it,
 // including when a cached file window is reactivated.
@@ -327,14 +327,15 @@ async function putAll(files) {
 }
 async function destination(op,item) {
   const epoch=state.epoch;
-  const {items}=await W.api(api+'?folders=1');
+  const {items,shares}=await W.api(api+'?folders=1');
   if (!check(epoch)||state.edit?.item?.id!==item.id&&op==='move')return;
   const index=new Map(items.map(d=>[d.id,d]));
   const folders=[['',t('root')]];
   for(const dir of items) {
     let p=dir; const titles=[];
     while(p && p.id!==item.id && titles.length<=12){titles.unshift(p.title);p=index.get(p.parent);}
-    if (!p)folders.push([dir.id,titles.join(' / ')]);
+    // Moving something here also shows it to those characters. Say so first.
+    if (!p)folders.push([dir.id,titles.join(' / ')+(shares?.[dir.id]?' ('+sharedCount(shares[dir.id])+')':'')]);
   }
   form(op,item,t(op),h`<b>${item.title}</b>
     ${op==='restore'&&txt('title',t('name'),item.title)}

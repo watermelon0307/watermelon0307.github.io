@@ -36,11 +36,13 @@
   function clean(v) { return String(v == null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '').replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '$1'); }
   function esc(v) { return clean(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
+  // iOS 16.3 以前的 Safari 不認得正規表示式的「後顧」，整支程式會載不進來，所以前一個字是什麼用程式判斷
   function runs(text) {
-    var out = [], re = /(\*\*|__)(?=\S)([\s\S]+?)\1|(?<![\w*])\*(?=\S)([^*\n]+?)\*(?!\*)|`([^`\n]+)`|~~([^~\n]+)~~|\[([^\]\n]{1,300})\]\((https?:\/\/[^\s)]{1,1500})\)/g, at = 0, m;
+    var out = [], re = /(\*\*|__)(?=\S)([\s\S]+?)\1|\*(?=\S)([^*\n]+?)\*(?!\*)|`([^`\n]+)`|~~([^~\n]+)~~|\[([^\]\n]{1,300})\]\((https?:\/\/[^\s)]{1,1500})\)/g, at = 0, m;
     text = String(text);
     function put(t, f) { if (t) out.push(Object.assign({ t: t }, f)); }
     while ((m = re.exec(text))) {
+      if (m[3] != null && m.index && /[\w*]/.test(text[m.index - 1])) { re.lastIndex = m.index + 1; continue; }   // 2*3*4 不是斜體
       put(text.slice(at, m.index));
       if (m[2] != null) runs(m[2]).forEach(function (r) { out.push(Object.assign({}, r, { b: true })); });
       else if (m[3] != null) put(m[3], { i: true });
@@ -143,6 +145,15 @@
   function guard(v) { var s = clean(v); return RISK.test(s) && number(s) === null ? "'" + s : s; }
   function csvText(rows) {
     return '\uFEFF' + rows.map(function (r) { return r.map(function (c) { var s = guard(c); return /[",\n\r]/.test(s) || s !== s.trim() ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }).join('\r\n') + '\r\n';
+  }
+
+  /** 直接當文字存的 CSV：新出現的危險儲存格先加單引號，原本就有的不動；沒有要處理的就一字不改 */
+  function safeCSV(src, old) {
+    var had = {}, hit = false;
+    if (old) parseCSV(old).forEach(function (r) { r.forEach(function (c) { had['$' + c] = 1; }); });
+    var rows = parseCSV(src).map(function (r) { return r.map(function (c) { var g = had['$' + c] ? c : guard(c); if (g !== c) hit = true; return g; }); });
+    if (!hit) return src;
+    return rows.map(function (r) { return r.map(function (s) { return /[",\n\r]/.test(s) || s !== s.trim() ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(','); }).join('\n') + (/\n$/.test(src) ? '\n' : '');
   }
 
   var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -496,5 +507,5 @@
       return clean(src);
     }).then(function (b) { return b instanceof Blob ? b : new Blob([b], { type: MIME[type] }); });
   }
-  G.YWDocWrite = Object.freeze({ make: make, preview: preview, blocks: blocks, sheets: sheets, parseCSV: parseCSV, guard: guard, csv: csvText, MIME: MIME, MAX: MAX, AI_NOTE: AI_NOTE });
+  G.YWDocWrite = Object.freeze({ make: make, preview: preview, blocks: blocks, sheets: sheets, parseCSV: parseCSV, guard: guard, safeCSV: safeCSV, csv: csvText, MIME: MIME, MAX: MAX, AI_NOTE: AI_NOTE });
 })();

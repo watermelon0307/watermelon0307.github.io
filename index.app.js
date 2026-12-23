@@ -36408,7 +36408,7 @@ function IMA(e, A) {
     "AND NOT EXISTS(SELECT 1 FROM characters c WHERE length(c.id)>length(?) AND substr(settings.key,-length(c.id)-1)=':'||c.id)",t,t,A);
 }
 function MtA(e, A) {
-  const t = e.split(/\n+/).map((n) => n.trim()).filter((n) => n && !/^[-—–_*]+$/.test(n));
+  const t = e.replace(/\[\[\s*工作[區区][^\]]*\]\]/g, (x) => x.replace(/\s*\n\s*/g, " ")).split(/\n+/).map((n) => n.trim()).filter((n) => n && !/^[-—–_*]+$/.test(n));
   if (t.length <= A) return t;
   const i = t.slice(0, A - 1);
   return i.push(t.slice(A - 1).join(" ")), i;
@@ -42423,11 +42423,19 @@ function ywVfxSys(ch, conv, mode, crisis, sys) {
   }
 }
 // 串流分則：〔唱〕…〔/唱〕還沒寫完先不切，寫完了段落裡的換行換成「／」（整段唱的留在同一則訊息）
+// [[工作區 …]] 的說明裡換行也一樣：標記寫完之前不切，寫完把換行換成空白，不然一個標記會斷成兩則，檔案就沒有動
 function ywVfxCut(s, set) {
+  let open = -1;
+  if (/\[\[\s*工作[區区]/.test(s)) {
+    const w = s.replace(/\[\[\s*工作[區区][^\]]*\]\]/g, (x) => x.replace(/\s*\n\s*/g, " "));
+    if (w !== s) set(w), s = w;
+    open = s.search(/\[\[\s*工作[區区][^\]]*\]?$/);
+  }
+  const at = (t, i) => { const p = open < 0 ? -1 : t.search(/\[\[\s*工作[區区][^\]]*\]?$/); return p >= 0 && i > p ? -1 : i; };
   const F = globalThis.YWVfx, i = s.indexOf("\n");
-  if (!F || i < 0) return i;
+  if (!F || i < 0) return at(s, i);
   const o = F.nl(s);
-  return o.s !== s && set(o.s), o.i;
+  return o.s !== s && set(o.s), at(o.s, o.i);
 }
 // 閒聊時模型寫成一大段沒換行（例如聊天長度選了劇情／長篇）：寫到句子結束就先出一個氣泡，不用等整段寫完
 // （以前要等上千字寫完才冒出來，看起來像 TA 不回）。〔唱〕、[[…]] 記號和括號裡面不切；引號太長才在引號裡的句尾切。
@@ -42856,6 +42864,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
           console.error("[pm] redo", ywE);
         }
         globalThis.YWVfx && (IA = globalThis.YWVfx.join(IA));
+        ywVfxCut(IA, (ywX) => IA = ywX);   // 標記裡的換行先收成空白
         IA = IA.split(`
 `), IA.slice(0, -1).forEach((ywL) => mA.push(ywL)), IA = IA[IA.length - 1];
       }

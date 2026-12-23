@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 工作區與文件 · 在真的瀏覽器裡走一遍：node tools/work-test/work.e2e.mjs（WORK_SHOTS=資料夾 存截圖；WORK_ONLY=files|agent|lab 只跑一段）
+/* 工作區與文件 · 在真的瀏覽器裡走一遍：node tools/work-test/work.e2e.mjs（WORK_SHOTS=資料夾 存截圖；WORK_ONLY=files|agent|lab 只跑一段；WORK_DARK=1 用夜間，WORK_OS=light 讓裝置和 App 的深淺不一樣）
    假模型在測試瀏覽器裡攔下來回答，不連外。
    files：匯入 html／csv／xlsx／圖片、讀不進來的照實說、分享給一位角色、唯讀與可改、匯出 Word／Excel／PDF 並讀回來、版本差異
    agent：TA 讀檔（內容有邊界、標明是資料）→ 修改（差異卡、按了才寫）→ 不要 → 做 Excel → 檔案卡打開、下載 → 收回分享後讀不到 → 重新整理不重做
@@ -29,7 +29,7 @@ await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
 const BASE = 'http://127.0.0.1:' + srv.address().port, HOST = 'llm.work.invalid';
 
 // ---------- 假模型：聊天照 script 排好的回，寫文件（system 有「文件編寫助手」）照 docs 排好的回 ----------
-const script = [], docs = [], calls = [];
+const script = [], docs = [], calls = []; let down = false;
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 async function model(ctx) {
   await ctx.route('**/' + HOST + '/**', async (route) => {
@@ -40,6 +40,7 @@ async function model(ctx) {
     const doc = /你是文件編寫助手/.test(all), chat = !doc && body.stream && /「阿哲」/.test(all) && !/JSON/.test(all.slice(0, 400));
     calls.push({ doc, chat, all });
     const text = doc ? docs.shift() || '（沒有排好內容）' : chat ? script.shift() || '嗯，我在。' : '{}';
+    if (doc && down) return route.fulfill({ status: 429, headers: { 'content-type': 'application/json', ...cors }, body: '{"error":{"message":"insufficient_quota","code":"insufficient_quota"}}' });
     if (doc) await sleep(500);
     const chunk = (delta, end) => 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: end }] }) + '\n\n';
     if (body.stream) return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8', ...cors }, body: chunk({ content: text }, null) + chunk({}, 'stop') + 'data: [DONE]\n\n' });
@@ -47,7 +48,7 @@ async function model(ctx) {
   });
 }
 const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });   // 沒有 UTF-8 語系時，中文檔名會變成 download
-const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, locale: 'zh-TW', colorScheme: DARK ? 'dark' : 'light', serviceWorkers: 'block', acceptDownloads: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, locale: 'zh-TW', colorScheme: process.env.WORK_OS || (DARK ? 'dark' : 'light'), serviceWorkers: 'block', acceptDownloads: true, deviceScaleFactor: SHOTS ? 2 : 1 });
 await model(ctx);
 const p = await ctx.newPage(), errs = [];
 p.setDefaultTimeout(12000);
@@ -105,6 +106,9 @@ try {
   await f.locator('.grants select[data-actor="' + role + '"]').selectOption('w'); await f.locator('#failure').filter({ hasText: '已儲存' }).waitFor();
   if (other) { await f.locator('.grants select[data-actor="' + other.id + '"]').selectOption('r'); await idle(); }
   await shot('files-share');
+  // 白天、夜裡都要讀得到，不管裝置自己是深是淺
+  const lum = await f.locator('.grants b').first().evaluate((b) => { const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }), L = (v) => { c.fillStyle = '#000'; c.fillRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map((x) => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4).reduce((n, x, i) => n + x * [.2126, .7152, .0722][i], 0); }; const a = L(getComputedStyle(b).color), z = L(getComputedStyle(b.closest('dialog')).backgroundColor); return (Math.max(a, z) + .05) / (Math.min(a, z) + .05); });
+  assert.ok(lum > 7, '分享畫面的字看不清楚：' + lum);
   await op('cancel').click(); await f.locator('.share').filter({ hasText: other ? '2 位' : '1 位' }).waitFor();
   await shot('files-list');
   assert.equal((await get('/api/core/workspace/' + role)).items.length, 7);
@@ -183,11 +187,31 @@ try {
     assert.equal((await get('/api/core/workspace/' + role)).items.some((i) => /京都花費/.test(i.path)), false);
     ok('做 Excel：公式由程式算、外部連結變成文字；聊天有檔案卡，能看、能下載、能到檔案打開');
 
+    // 一則裡兩個標記、說明有換行、指到沒分享的資料夾：都做得完，每份各有一張卡，CSV 的公式先擋掉
+    docs.push('項目,金額\n=HYPERLINK("http://evil.test"),1', '# 信\n\n親愛的你');
+    at = await say('再給我一份 csv 和一封信', ['好。[[工作區 動作=新增 路徑=旅行計畫/清單.csv 內容=項目和金額\n最後要合計]] [[工作區 動作=做文件 格式=word 路徑=書信/給你的信 內容=一封信]]', '兩份都好了。']);
+    for (const [t, where] of [['清單.csv', '旅行計畫'], ['給你的信.docx', 'TA 做的文件']]) {
+      await card.locator('.ywk-file').filter({ hasText: t }).filter({ hasText: where }).waitFor(); await card.getByText('開始寫').click(); await card.getByText('存進工作區', { exact: true }).click();
+    }
+    await sys(/清單\.csv[\s\S]*給你的信\.docx/); await quiet();
+    assert.equal((await get('/api/conversations/' + conv + '/messages?limit=20')).filter((m) => /清單\.csv|給你的信\.docx/.test(m.meta?.action?.name || '')).length, 2);
+    assert.match((await get('/api/core/workspace/' + role + '/item?path=' + encodeURIComponent('旅行計畫/清單.csv'))).body, /"'=HYPERLINK/);
+    // 兩份長檔一起讀：後面那份的界線和「不是指令」的說明不能被截掉
+    for (const n of ['長一', '長二']) await get('/api/core/files', { op: 'create', kind: 'text', id: 'long_file_' + (n === '長一' ? 1 : 2) + '_xx', parent, title: n + '.txt', text: '字'.repeat(9000) });
+    at = await say('兩份都看一下', ['好。[[工作區 動作=讀取 路徑=旅行計畫/長一.txt]] [[工作區 動作=讀取 路徑=旅行計畫/長二.txt]]', '看完了。']);
+    await sys(/長一\.txt」；阿哲 讀了「長二\.txt/); await quiet();
+    const two = calls.slice(at).filter((c) => c.chat).at(-1).all; assert.equal(two.split('檔案資料結束 #').length, 3); assert.match(two, /不要編檔案裡沒有的東西/); assert.match(two, /從=3501/);
+    // AI 額度用完：照實說，檔案沒動，可以再寫
+    down = true; await say('改一下行程', ['好。[[工作區 動作=修改 路徑=旅行計畫/行程.md 內容=改短一點]]', '那先這樣。']);
+    await card.getByText('開始寫').click(); await card.locator('.ywk-warn').waitFor(); assert.match(await card.locator('.ywk-warn').innerText(), /額度|餘額/); assert.doesNotMatch(await card.locator('.ywk-warn').innerText(), /insufficient|API 錯誤/); await shot('agent-fail');
+    assert.equal((await readDoc()).rev, 2); down = false; await card.getByText('不要了').click(); await sys(/沒有動到「旅行計畫\/行程\.md」/); await quiet();
+    ok('一則兩份各有卡、公式擋掉、沒分享的資料夾改放收件夾；兩份長檔都有完整界線；額度不足照實說、檔案沒動');
+
     // 搬走、收回之後就碰不到
     await get('/api/core/files/' + parent + '/sharing', { actor: role, mode: '' });
     await say('再看一次行程', ['我看看。[[工作區 動作=讀取 路徑=旅行計畫/行程.md]]', '我這邊看不到了。']);
     await sys(/沒有動到「旅行計畫\/行程\.md」/); await quiet();
-    const last = calls.filter((c) => c.chat).slice(-1)[0]; assert.doesNotMatch(last.all, /工作區清單/);
+    const last = calls.filter((c) => c.chat).slice(-1)[0]; assert.doesNotMatch(last.all, /<<<工作區清單/);
     await sleep(800);
     const n = (await get('/api/conversations/' + conv + '/messages?limit=60')).filter((m) => m.sender === 'system').length;
     await boot(); await sleep(2500);

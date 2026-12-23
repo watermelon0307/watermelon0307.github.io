@@ -179,6 +179,16 @@ test('same-title projects stay distinct and purge drops the grant',t=>{
   for(const d of [x,y])f.share({id:d.id,actor:'c1',mode:'w'});
   assert.deepEqual(f.agentList('c1').items.map(i=>i.path).sort(),['專案','專案 (2)']);
   assert.equal(f.listing({parent:a.id}).shares[x.id],1);
+  // Counts are what each character can really reach, not rows on the folder.
+  const sub=f.add('子','folder',x.id);
+  f.share({id:sub.id,actor:'c2',mode:'r'});
+  assert.equal(f.listing({parent:x.id}).shares[sub.id],2);
+  assert.equal(f.listing({parent:sub.id}).inherited,false);
+  f.share({id:sub.id,actor:'c2',mode:''});f.share({id:sub.id,actor:'c1',mode:''});
+  assert.equal(f.listing({parent:sub.id}).shares[sub.id],undefined);
+  f.share({id:sub.id,actor:'c1',mode:'w'});
+  assert.deepEqual([f.listing({parent:sub.id}).inherited,f.listing({folders:true}).shares[sub.id]],[true,1]);
+  f.write({op:'purge',id:sub.id,rev:f.write({op:'trash',id:sub.id,rev:sub.rev}).rev,confirm:'子'});
   const gone=f.write({op:'trash',id:x.id,rev:x.rev});
   f.write({op:'purge',id:x.id,rev:gone.rev,confirm:'專案'});
   assert.equal(f.agentList('c1').total,1);

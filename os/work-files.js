@@ -35,7 +35,7 @@
 
   var TONE = { pdf: 'pdf', docx: 'word', doc: 'word', xlsx: 'sheet', xlsm: 'sheet', xls: 'sheet', csv: 'sheet', html: 'code', htm: 'code', json: 'code', js: 'code', css: 'code', png: 'image', jpg: 'image', jpeg: 'image', webp: 'image', gif: 'image' };
   var LABEL = { pdf: 'PDF', word: 'Word', sheet: '表格', code: '程式碼', image: '圖片', text: '文字' };
-  function receipt(row) { try { var b = JSON.parse(row.body); return b && typeof b.url === 'string' ? b : null; } catch (e) { return null; } }
+  function receipt(row) { try { var b = JSON.parse(row.body); return b && /^\/uploads\/wf_[\w]+\.[a-z0-9]+$/i.test(b.url) ? b : null; } catch (e) { return null; } }
   function describe(row) {
     var b = row.kind === 'file' && row.body ? receipt(row) : null, e = ext(row.title) || (b && b.ext) || (row.kind === 'text' ? 'txt' : '');
     var tone = TONE[e] || 'text';

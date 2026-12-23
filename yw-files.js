@@ -181,11 +181,22 @@
         found.push(r);
       }
       const {count,bytes}=usage();
-      const shares=Object.fromEntries(db.all("SELECT dir,count(*) AS n FROM os_shares WHERE mode<>'x' GROUP BY dir").map(r=>[r.dir,r.n]));
       // The row of an uploaded file is only a receipt. Show the file's own size.
       const shown=found.slice(cursor,cursor+pages).map(r=>r.kind!=='file'?r:{...r,
         size:db.get("SELECT json_extract(body,'$.bytes') AS n FROM os_documents WHERE id=? AND json_valid(body)",r.id)?.n||0});
-      return {items:shown,dir,total:found.length,shares,assets:stored(),assetCapacity,assetLimit,
+      // How many characters can reach each folder right now, grants from a
+      // parent and exceptions included. Never only the rows on the folder.
+      const grants=new Map(),shares={},reach=chain=>[...grants.values()].filter(own=>walk(chain,own)).length;
+      for (const g of db.all('SELECT dir,actor,mode FROM os_shares')) {
+        if (!grants.has(g.actor))grants.set(g.actor,new Map());
+        grants.get(g.actor).set(g.dir,g.mode);
+      }
+      if (grants.size&&!trash)for (const r of [...(dir.length?[dir.at(-1)]:[]),...shown]) {
+        const chain=r.kind==='folder'&&path(r.id,get),n=chain?reach(chain):0;
+        if (n)shares[r.id]=n;
+      }
+      const inherited=!!dir.length&&!db.get('SELECT 1 FROM os_shares WHERE dir=?',dir.at(-1).id);
+      return {items:shown,dir,inherited,total:found.length,shares,assets:stored(),assetCapacity,assetLimit,
         next:found.length>cursor+pages?cursor+pages:null,count,bytes,capacity,limit};
     }
     function read(id,rev=0) {

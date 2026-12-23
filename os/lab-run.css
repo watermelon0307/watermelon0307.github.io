@@ -1,4 +1,6 @@
 /* APP 工坊：打開網頁檔、執行記錄、截圖、傳給 TA（os/lab-run.js）。顏色用 os/skin/kit.css 的 --wk-* */
+/* 比 390 窄的手機上畫面是縮小顯示的：捲到記錄或點輸入框時，只捲中間那一欄，不要連整頁一起推走 */
+@supports (overflow: clip) { body { overflow: clip; } }
 .lr-in { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 12px 2px 0; font-size: 12.5px; color: var(--wk-ink-2); }
 .lr-in span { flex: 1; min-width: 86px; }
 :is(.lr-in, .lr-tools, .lr-who) button { min-height: 40px; padding: 0 14px; border-radius: 20px; font-size: 13px; font-weight: 600; color: var(--wk-ink); background: var(--wk-surface-2); }

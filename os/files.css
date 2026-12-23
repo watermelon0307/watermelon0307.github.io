@@ -36,10 +36,14 @@
 #docs .summary {display:grid;gap:9px;background:linear-gradient(123deg,#113642,#265464 56%,#486675);border-radius:20px;padding:18px;color:white}
 #docs .summary :is(p,small) {color:#d6eaf0}
 #docs .summary .light {background:#ffffff17;border-color:#ffffff35;color:white}
-#docs meter {flex:1;min-width:80px}
+#docs meter {position:relative;flex:1;min-width:80px;height:8px;-webkit-appearance:none;appearance:none;border:0;border-radius:4px;background:#ffffff2e;overflow:hidden}
+#docs meter::-webkit-meter-inner-element {display:block;position:absolute;inset:0;height:8px}
+#docs meter::-webkit-meter-bar {position:absolute;inset:0;transform:none;width:100%;height:8px;margin:0;border:0;border-radius:4px;background:none}
+#docs meter::-webkit-meter-optimum-value {height:100%;background:#bfe6e6;border-radius:4px}
+#docs meter::-moz-meter-bar {background:#bfe6e6}
 #find {flex-wrap:nowrap}
 #find input {flex:1}
-#files .file {display:inline-flex;position:relative;overflow:hidden}
+#files .file {display:inline-flex;font-weight:inherit;position:relative;overflow:hidden}
 #files .file input {position:absolute;inset:0;opacity:0;cursor:pointer}
 #files .file:focus-within {outline:2px solid var(--accent)}
 #files .rows {background:var(--paper);border-radius:18px;border:1px solid var(--line);box-shadow:0 10px 32px #18334a08}
@@ -78,3 +82,9 @@
   #files button.primary,#files button.chosen {color:#0c2931}
   #files :is(button.warn,.error) {color:#ffb5a9}
 }
+/* The app's own day/night choice wins over the device's. */
+html.wk #files {--paper:var(--wk-surface-solid,#fff)}
+html.wk-night #files :is(button.warn,.error) {color:#ffb5a9}
+html.wk:not(.wk-night) #files :is(button.warn,.error) {color:#a23b32}
+html.wk-night #files :is(button.primary,button.chosen) {color:#0c2931}
+html.wk:not(.wk-night) #files :is(button.primary,button.chosen) {color:#fff}

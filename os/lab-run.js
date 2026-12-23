@@ -1,6 +1,6 @@
 /* APP 工坊 · 打開網頁檔、執行記錄、截圖、傳給 TA（window.YWLabRun；掛在 os/AppLab.html，由 os/applab.js 呼叫 mount）
    沙盒完全照 os/myapps.js：不透明來源的 iframe（sandbox="allow-scripts"）、CSP 不能連網，這裡沒有放寬任何一項。
-   probe 在沙盒裡跑：轉述 console 與錯誤；收到「截圖」要求時把畫面畫成 PNG 傳出來。只有使用者按下「截圖」才會要。
+   probe 在沙盒裡跑：轉述 console 與錯誤；離開這一頁時讓網頁的動畫、計時器和聲音先停（回來接著跑）；收到「截圖」要求時把畫面畫成 PNG 傳出來。只有使用者按下「截圖」才會要。
    沙盒裡的程式也可能冒充 probe 說話，所以外面收到的東西一律當不可信的資料：文字只用 textContent 顯示、限長限量；
    圖片只在等截圖時收、驗格式與大小、重新編碼，而且都要使用者看過、選了人、按下傳送才會出去。
    截不下來時（有些瀏覽器不讓網頁把自己畫成圖）改請使用者選系統截圖，或只傳記錄。 */
@@ -110,8 +110,32 @@
       var b = await new Promise(function (ok, no) { try { cv.toBlob(function (x) { if (x) { ok(x); } else { no(new Error('draw')); } }, 'image/png'); } catch (e) { no(e); } });
       return b.arrayBuffer();
     };
+    var rest = false, held = [], sound = [], media = [], still = [];
+    var raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window), every = window.setInterval.bind(window);
+    window.requestAnimationFrame = function (f) { if (rest) { held.push(f); return -held.length; } return raf(f); };
+    window.cancelAnimationFrame = function (n) { if (n < 0) { held[-n - 1] = null; } else { caf(n); } };
+    window.setInterval = function (f, t) { if (typeof f !== 'function') { return every(f, t); } var a = Array.prototype.slice.call(arguments, 2); return every(function () { if (!rest) { f.apply(window, a); } }, t); };
+    ['AudioContext', 'webkitAudioContext'].forEach(function (k) { var A = window[k]; if (A) { window[k] = new Proxy(A, { construct: function (T, a) { var c = new T(a[0]); sound.push(c); return c; } }); } });
+    var play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { if (media.indexOf(this) < 0) { media.push(this); } return play.apply(this, arguments); };
+    var pause = function (on) {
+      if (rest === on) { return; }
+      rest = on;
+      if (on) {
+        still = [];
+        try { document.getAnimations().forEach(function (a) { if (a.playState === 'running') { a.pause(); still.push(a); } }); } catch (e) { still = []; }
+        Array.prototype.forEach.call(document.querySelectorAll('audio,video'), function (x) { if (media.indexOf(x) < 0) { media.push(x); } });
+        media.forEach(function (x) { if (!x.paused) { x.pause(); still.push(x); } });
+        sound.forEach(function (c) { if (c.state === 'running') { c.suspend(); still.push({ play: function () { c.resume(); } }); } });
+      } else {
+        still.forEach(function (x) { try { var r = x instanceof HTMLMediaElement ? play.call(x) : x.play(); if (r && r.catch) { r.catch(function () { return; }); } } catch (e) { return; } }); still = [];
+        held.splice(0).forEach(function (f) { if (f) { raf(f); } });
+      }
+    };
     window.addEventListener('message', function (e) {
-      if (e.source !== parent || !e.data || e.data.ywProbe !== tok || e.data.k !== 'shot') { return; }
+      if (e.source !== parent || !e.data || e.data.ywProbe !== tok) { return; }
+      if (e.data.k === 'rest') { pause(e.data.on === true); return; }
+      if (e.data.k !== 'shot') { return; }
       var id = e.data.id;
       shoot().then(function (buf) { send({ k: 'shot', id: id, png: buf }, [buf]); }, function (x) { send({ k: 'shot', id: id, bad: x && x.message === 'too_big' ? 'big' : 'draw' }); });
     });
@@ -252,13 +276,15 @@
             var fd = new FD(); fd.append('file', s.pic.blob, 'page-' + Date.now() + '.jpg');
             var r = await W.host.fetch('/api/upload', { method: 'POST', body: fd }), j = await r.json().catch(function () { return null; });
             if (!r.ok || !j || !j.url) throw new Error(j && j.error || '截圖沒有傳上去');
+            if (s !== sh) return;   // 傳圖的時候關掉了：不送
             url = j.url;
           }
           body = { images: [{ url: url }], text: [words || '這是「' + name + '」跑起來的畫面', attach() ? brief() : ''].filter(Boolean).join('\n\n') };
         } else { var t = whole(); body = { files: [{ name: name.replace(/[\\/:*?"<>|]+/g, '-') + ' 執行記錄.txt', kind: 'txt', size: new Blob([t]).size, total: t.length, text: t }], text: words }; }
         body.operationId = op;
         await W.api('/api/conversations/' + encodeURIComponent(to.id) + '/messages', { method: 'POST', body: body });
-        var id = to.id; close(); H.toast('傳出去了');
+        var id = to.id, gone = s !== sh; H.toast('傳出去了'); if (gone) return;
+        close();
         try { W.conversationIntent.send(id); } catch (e) { /* 只打開聊天 */ }
         H.go('Main');
       } catch (e) { busy = false; say((e && e.message || '沒有傳出去') + '，可以再按一次'); ready(); }
@@ -324,7 +350,7 @@
       else if (navigator.clipboard) navigator.clipboard.writeText(text()).then(function () { H.toast('已複製'); }, function () { H.toast('這裡不能複製，請長按選取文字'); });
       else H.toast('這裡不能複製，請長按選取文字');
     });
-    if (W.onVisibility) W.onVisibility(function (on) { if (on) pick(); });
+    if (W.onVisibility) W.onVisibility(function (on) { var r = H.runner(); if (r) r.ask({ k: 'rest', on: !on }); if (on) pick(); });
   }
   window.YWLabRun = { probe: probe, onProbe: onProbe, reset: reset, mount: mount, openFile: openFile, pick: pick, state: function () { return { logs: logs.slice(), over: over }; } };
 })();

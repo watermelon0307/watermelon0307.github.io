@@ -27,6 +27,7 @@
 .dw-diff .da i { color: #1D7A4A; }
 .dw-diff .dd { background: rgba(214, 84, 70, .15); }
 .dw-diff .dd i { color: #B4402F; }
+html.wk-night .dw-diff .da i { color: #7FE3BD; } html.wk-night .dw-diff .dd i { color: #FF9E8C; }
 .dw-diff .dc { opacity: .72; }
 .dw-diff .dg { justify-content: center; padding: 5px; font-size: 12px; opacity: .62; }
 .dw-stat { font-variant-numeric: tabular-nums; }

@@ -21,6 +21,7 @@ export async function run({ p, nav, get, until, sleep, shot, ok, assert, conv, r
   await list.filter({ hasText: '加一杯 {"n":2}' }).waitFor();
   assert.match(await list.locator('li[data-v=err]').innerText(), /喝太多 is not defined[\s\S]*第 1 行/);
   await list.scrollIntoViewIfNeeded(); await shot('lab-log');
+  assert.deepEqual(await lab.locator('body').evaluate((b) => [b.scrollTop, b.scrollLeft]), [0, 0]);
   ok('檔案頁的 .html 直接在沙盒裡跑；console 和錯誤（含行號）都有記錄');
 
   // 截圖：按了才有；先預覽，選了人才能傳
@@ -64,6 +65,17 @@ export async function run({ p, nav, get, until, sleep, shot, ok, assert, conv, r
   const log = await until(async () => { const m = (await get('/api/conversations/' + conv + '/messages?limit=40')).filter((x) => x.sender === 'user').at(-1); return m.meta?.files && m; }, '只傳記錄');
   assert.match(log.meta.files[0].name, /壞東西 執行記錄\.txt/);
   ok('截不下來會說原因，可以選系統截圖或只傳記錄；沙盒碰不到外面，冒充的截圖不收');
+
+  // 離開這一頁，網頁的動畫和計時器先停；回來接著跑
+  await nav('AppLab.html');
+  await lab.locator('#al-impf').setInputFiles(file('會動.html', '<h1 id="t">0</h1><style>@keyframes a{to{opacity:.5}}h1{animation:a 1s infinite}</style><script>var n=0;function f(){n++;t.textContent=n;requestAnimationFrame(f)}f();setInterval(function(){n++},20)</script>', 'text/html'));
+  await page.locator('#t').waitFor();
+  const inner = await until(async () => { for (const x of p.frames()) if (await x.evaluate(() => !!document.getElementById('t') && typeof n === 'number').catch(() => false)) return x; }, '沙盒');
+  const count = () => inner.evaluate(() => [n, document.getAnimations().filter((a) => a.playState === 'running').length]);
+  await nav('Files.html'); await sleep(800);
+  const [n1, run1] = await count(); await sleep(600); const [n2] = await count(); assert.equal(n2, n1, '離開後還在跑'); assert.equal(run1, 0);
+  await nav('AppLab.html'); await sleep(800); const [n3, run3] = await count(); assert.ok(n3 > n1); assert.equal(run3, 1);
+  ok('離開工坊時，預覽的動畫和計時器都停下來，回來接著跑');
 
   // 還沒存的草稿不會被默默換掉
   await nav('AppLab.html');
