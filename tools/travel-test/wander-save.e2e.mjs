@@ -69,4 +69,58 @@ try{
   await open(page);
   assert.deepEqual(await total(),{trips:2,photos:2,linked:true});
   console.log('✓ Two tabs, one album write, revoked decode, real quota recovery and reload');
+  // Force a delayed notification without mocking the album, locks or the database.
+  // A second renderer can keep an old in-memory index even after a successful IDB commit.
+  const delayed=await context.newPage();
+  await delayed.addInitScript(()=>{
+    addEventListener('storage',e=>{
+      if(e.key==='warmth.album.changed')e.stopImmediatePropagation();
+    },true);
+  });
+  await open(delayed);
+  const orphan=async i=>page.evaluate(async day=>{
+    const set=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(k,v){
+      if(k==='warmth.travel.v1')throw new DOMException('full','QuotaExceededError');
+      set.call(this,k,v);
+    };
+    try{await storeDay(day);throw Error('text unexpectedly saved');}
+    catch(e){if(e.why!=='space')throw e;}
+    finally{Storage.prototype.setItem=set;}
+    const photos=await WarmthAlbum.all();
+    return photos.find(p=>p.at===new Date(2028,4,2,11).getTime()+day*86400000)?.id;
+  },i);
+  const publicPhoto=await orphan(2);
+  assert.ok(publicPhoto);
+  assert.equal(await delayed.evaluate(id=>!!WarmthAlbum.byId(id),publicPhoto),false);
+  const rescued=await delayed.evaluate(()=>storeDay(2));
+  assert.deepEqual(rescued,{added:1,missed:0},'Find the persisted image before the other tab receives storage events');
+  await open(page);
+  assert.deepEqual(await total(),{trips:3,photos:3,linked:true});
+  const hidden=await orphan(3);
+  assert.ok(hidden);
+  await open(delayed);
+  assert.equal(await delayed.evaluate(id=>WarmthAlbum.byId(id)?.priv,hidden),false);
+  await page.evaluate(id=>WarmthAlbum.trash([id]),hidden);
+  assert.ok(!await delayed.evaluate(id=>WarmthAlbum.byId(id)?.del,hidden),'This tab still thinks the image is public');
+  const skipped=await delayed.evaluate(()=>storeDay(3));
+  assert.deepEqual(skipped,{added:1,missed:1},'Never link a removed image, even with an old public index');
+  await open(page);
+  const last=await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.travel.v1')).trips.at(-1));
+  assert.equal(last.stops[0].photo,undefined);
+  assert.equal(last.stops[0].text,'晴天');
+  assert.deepEqual(await total(),{trips:4,photos:4,linked:false});
+  const priv=await orphan(4);
+  assert.ok(priv);
+  await open(delayed);
+  assert.equal(await delayed.evaluate(id=>WarmthAlbum.byId(id)?.priv,priv),false);
+  await page.evaluate(id=>WarmthAlbum.patch([id],p=>{p.priv=true;}),priv);
+  assert.equal(await delayed.evaluate(id=>WarmthAlbum.byId(id)?.priv,priv),false);
+  assert.deepEqual(await delayed.evaluate(()=>storeDay(4)),{added:1,missed:1});
+  await open(page);
+  assert.equal(await page.evaluate(id=>WarmthAlbum.byId(id)?.priv,priv),true);
+  assert.equal(await page.evaluate(id=>localStorage.getItem('warmth.travel.v1').includes(id),priv),false);
+  assert.deepEqual(await total(),{trips:5,photos:5,linked:false});
+  await delayed.close();
+  console.log('✓ Recovered a missing link across tabs without reviving removed or private photos');
 }finally{await (browser||context).close();srv.close();}
