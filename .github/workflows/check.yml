@@ -164,6 +164,7 @@ jobs:
           node tools/check/review-2027.e2e.mjs
           node tools/check/chat-styles.test.mjs
           node tools/look-test/look.test.mjs
+          node tools/look-test/theme-walls.test.mjs
           node tools/look-test/look.e2e.mjs
           node tools/look-test/look-safe.e2e.mjs
           node --check os/chat-cover.js
@@ -174,6 +175,7 @@ jobs:
           node tools/look-test/studio-links.test.mjs
           node tools/look-test/studio.e2e.mjs
           node tools/look-test/studio-back.e2e.mjs
+          node tools/look-test/theme-kit.e2e.mjs
           node tools/look-test/parts.e2e.mjs
           for test in shared-ui preferences character-theme chat-styles recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node --check os/app-switcher.js

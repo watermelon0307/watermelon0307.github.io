@@ -101,8 +101,8 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <div class="tr6" style="position: absolute; inset: -30px; background: {{pv.wall}}; filter: blur({{pv.wBlur}}px); transition: filter .4s, background .6s"></div>
   <div style="position: absolute; inset: 0; background: rgba(0,0,0,{{pv.wDim}}); transition: background .4s"></div>
   <div style="position: absolute; left: 28px; right: 28px; top: 16px; display: flex; justify-content: space-between; font-size: 15px; font-weight: 700"><span>20:31</span><span style="letter-spacing: .1em">●●● 87%</span></div>
-  <sc-if value="{{dk.big}}" hint-placeholder-val="{{true}}"><div data-go="desk" style="position: absolute; left: 30px; top: 66px; text-shadow: {{pv.lblSh}}"><div style="font-size: 96px; line-height: 100px; font-weight: 200; letter-spacing: -.02em">20:31</div><div style="font-size: 1.1em; color: {{pv.hmuted}}; margin-top: 4px">11 月 27 日 星期五 · 小雨 18°</div></div></sc-if>
-  <sc-if value="{{dk.center}}" hint-placeholder-val="{{false}}"><div data-go="desk" style="position: absolute; left: 0; right: 0; top: 70px; text-align: center; text-shadow: {{pv.lblSh}}"><div style="font-size: 1em; color: {{pv.hmuted}}">星期五 · 11 月 27 日</div><div style="font-size: 84px; line-height: 92px; font-weight: 300">20:31</div></div></sc-if>
+  <sc-if value="{{dk.big}}" hint-placeholder-val="{{true}}"><div data-go="desk" style="position: absolute; left: 30px; top: 66px; text-shadow: {{pv.lblSh}}"><div style="font-size: 96px; line-height: 100px; font-family: {{pv.ckF}}; font-weight: {{pv.ckW}}; letter-spacing: -.02em">20:31</div><div style="font-size: 1.1em; color: {{pv.hmuted}}; margin-top: 4px">11 月 27 日 星期五 · 小雨 18°</div></div></sc-if>
+  <sc-if value="{{dk.center}}" hint-placeholder-val="{{false}}"><div data-go="desk" style="position: absolute; left: 0; right: 0; top: 70px; text-align: center; text-shadow: {{pv.lblSh}}"><div style="font-size: 1em; color: {{pv.hmuted}}">星期五 · 11 月 27 日</div><div style="font-size: 84px; line-height: 92px; font-family: {{pv.ckF}}; font-weight: {{pv.ckW}}">20:31</div></div></sc-if>
   <sc-if value="{{dk.mini}}" hint-placeholder-val="{{false}}"><div data-go="desk" style="position: absolute; left: 30px; top: 70px; display: flex; align-items: baseline; gap: 10px; text-shadow: {{pv.lblSh}}"><span style="font-size: 44px; font-weight: 600">20:31</span><span style="font-size: .9em; color: {{pv.hmuted}}">週五 · 小雨 18°</span></div></sc-if>
   <sc-if value="{{dk.card}}" hint-placeholder-val="{{false}}"><div data-go="desk" class="tr6" style="position: absolute; left: 24px; right: 24px; top: 62px; height: 150px; padding: 18px 22px; box-sizing: border-box; border-radius: {{pv.r2}}px; background: {{pv.surf}}; color: {{pv.tx}}; box-shadow: {{pv.surfSh}}; backdrop-filter: {{pv.bf}}; -webkit-backdrop-filter: {{pv.bf}}"><div style="font-size: 64px; line-height: 70px; font-weight: 300">20:31</div><div style="font-size: .95em; color: {{pv.muted}}">星期五 · 小雨 18° · 沈硯在線</div></div></sc-if>
   <div data-go="desk" style="position: absolute; left: 24px; right: 24px; top: {{dk.wTop}}px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; color: {{pv.tx}}">
@@ -206,10 +206,15 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <div class="g2">
     <sc-for list="{{themes}}" as="th" hint-placeholder-count="4">
       <button sc-camel-on-click="{{th.pick}}" aria-pressed="{{th.on}}" class="card th">
-        <span class="th-pv" aria-hidden="true" style="background: {{th.wall}}; color: {{th.tx}}; font-family: {{th.ff}}"><span class="th-l"><b>20:31</b><span><i style="background: {{th.ac}}"></i><i style="background: {{th.surf}}"></i><i style="background: {{th.ac2}}"></i><i style="background: {{th.surf}}"></i></span><u style="background: {{th.surf}}"></u></span><span class="th-r"><i style="background: {{th.surf}}; color: {{th.tx}}; border-radius: {{th.bl}}">晚安</i><i style="background: {{th.ac}}; color: {{th.on2}}; border-radius: {{th.br}}">好夢</i><i style="background: {{th.surf}}; color: {{th.tx}}; border-radius: {{th.bl}}">嗯</i></span><span class="ck" aria-hidden="true" style="opacity: {{th.chk}}; transform: scale({{th.chkS}})"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></span>
+        <span class="th-pv" aria-hidden="true" style="background: {{th.wall}}"><span class="tc-pv" data-tc="{{th.id}}" style="inset: 0"></span><span class="ck" aria-hidden="true" style="opacity: {{th.chk}}; transform: scale({{th.chkS}})"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></span>
         <span class="card-n"><b>{{th.n}}</b><sc-if value="{{th.draft}}" hint-placeholder-val="{{false}}"><em>改過</em></sc-if></span>
         <small>{{th.d}}</small>
       </button>
+      <sc-if value="{{th.kitOn}}" hint-placeholder-val="{{false}}"><div class="kitc" role="group" aria-label="這套會換什麼">
+        <b>{{kit.t}}</b><small>{{kit.d}}</small>
+        <div class="kit-l"><sc-for list="{{kit.rows}}" as="kr" hint-placeholder-count="8"><button type="button" class="kit-r" role="checkbox" data-kit="{{kr.k}}" aria-checked="{{kr.on}}" aria-label="{{kr.aria}}" sc-camel-on-click="{{kr.go}}"><span class="kit-i" aria-hidden="true" data-ki="{{kr.k}}"></span><span class="kit-t"><b>{{kr.n}}</b><small>{{kr.from}}<em>{{kr.to}}</em></small></span><span class="kit-sw" aria-hidden="true"></span></button></sc-for></div>
+        <sc-if value="{{kit.back}}" hint-placeholder-val="{{false}}"><div class="kit-b"><span>不喜歡的話，一下就能換回來</span><button type="button" class="gbtn mini" sc-camel-on-click="{{kit.goBack}}">換回上一個樣子</button></div></sc-if>
+      </div></sc-if>
     </sc-for>
   </div>
   <div class="sh-h"><b>連元件一起換</b><small>主題再配一組按鈕、開關和卡片，整支手機一個樣子</small></div>
@@ -1320,11 +1325,14 @@ class Component extends DCLogic {
   lvlC(r) { const n = document.documentElement.classList.contains('wk-night'); return r >= 4.5 ? (n ? '#5FE0B0' : '#2F6F57') : r >= 3 ? (n ? '#FFC98A' : '#8A5A14') : (n ? '#FF7D93' : '#B14742'); }
 
   // ---------- model ----------
-  diffCount(tok) {
-    return this.diffKeys(tok, this.fromTpl(tok.tpl)).length;
+  diffCount(tok) { return this.ownKeys(tok).length; }
+  // 使用者自己改過的：主題搭好的桌布、氣泡、元件不算（wp0＝這套以前的桌布，也不算）
+  ownKeys(tok) {
+    const b = this.fromTpl(tok.tpl), kb = this.kitBub(tok.tpl), j = (v) => JSON.stringify(v), kp = this.kitParts(tok.tpl);
+    return this.diffKeys(tok, b).filter((k) => !(k === 'kit' || (k === 'wp' && this.wpDef(this.tplOf(tok.tpl), tok.wp)) || (k === 'bubble' && kb && j(tok.bubble) === j(kb)) || (k === 'parts' && kp && window.YWParts.same(tok.parts || {}, kp))));
   }
   diffKeys(tok, b) {
-    const keys = ['tpl', 'parts', 'bg', 'surface', 'accent', 'accent2', 'text', 'mat', 'wp', 'font', 'chatFont', 'fscale', 'radius', 'mode', 'wBlur', 'wDim', 'icon', 'desk', 'btn', 'chat', 'bubble', 'binds', 'player', 'lens'];
+    const keys = ['tpl', 'kit', 'parts', 'bg', 'surface', 'accent', 'accent2', 'text', 'mat', 'wp', 'font', 'chatFont', 'fscale', 'radius', 'mode', 'wBlur', 'wDim', 'icon', 'desk', 'btn', 'chat', 'bubble', 'binds', 'player', 'lens'];
     const j = (v) => JSON.stringify(v === undefined ? null : v);
     return keys.filter((k) => j(tok[k]) !== j(b[k]));
   }
@@ -1369,48 +1377,148 @@ class Component extends DCLogic {
   }
   pickTpl(id, parts) {   // parts：連元件一起換的搭配；沒給就不動元件
     if (id === 'warmth') {   // 原本的樣子：氣泡、聊天室、播放器也一起回到一開始（各位 TA 的專屬設定、存起來的氣泡、元件留著）
-      this.edit((t) => { const keep = { binds: t.binds, saved: t.saved, parts: t.parts }; Object.keys(t).forEach((k) => delete t[k]); Object.assign(t, this.fromTpl(id), { binds: keep.binds || {} }); if (keep.saved) t.saved = keep.saved; if (keep.parts) t.parts = keep.parts; }, null, { noFork: true });
+      this.edit((t) => { const keep = { binds: t.binds, saved: t.saved, parts: t.parts }; Object.keys(t).forEach((k) => delete t[k]); Object.assign(t, this.fromTpl(id), { binds: keep.binds || {} }); if (keep.saved) t.saved = keep.saved; if (keep.parts) t.parts = keep.parts; this.kitPut(t, id); }, null, { noFork: true });
       this._forked = false; return;
     }
-    const s = this.state, dirty = this.diffKeys(s.tok, this.fromTpl(s.tok.tpl)).filter((k) => k !== 'parts').length > 0;
-    if (s.tok.tpl === id && !dirty && !parts) return;
+    const s = this.state, dirty = this.ownKeys(s.tok).filter((k) => k !== 'parts').length > 0;
+    if (s.tok.tpl === id && !dirty && !parts && s.tok.kit) return;
     const wasDirty = dirty;
     this.edit((t) => {
       const n = this.fromTpl(id);
       Object.assign(t, { tpl: n.tpl, bg: n.bg, surface: n.surface, accent: n.accent, accent2: '', text: n.text, mat: n.mat, wp: n.wp, font: n.font, mode: 'auto', lens: null });
       t.icon = Object.assign({}, t.icon, { style: n.icon.style });
-      if (parts) { delete t.parts; if (Object.keys(parts).length) t.parts = Object.assign({}, parts); }
+      this.kitPut(t, id, parts);
     }, null, { noFork: true });
     this._forked = false;
     if (wasDirty) this.toastMsg('換成「' + this.tplOf(id).n + '」· 按右上的復原可以找回剛剛的');
   }
+  // ---------- 主題搭好的東西（look-kit.js 的 KITS）：點主題就放進草稿，一項一項可以關掉；你自己挑過的先留著不換 ----------
+  CKF = { '': ['inherit', 200], sans: ["-apple-system, BlinkMacSystemFont, 'PingFang TC', sans-serif", 300], didone: ["'WarmthDidone', 'Playfair Display', Georgia, serif", 900] };
+  KITN = [['wall', '桌布'], ['cs', '聊天排版'], ['bubble', '氣泡'], ['parts', '按鈕和開關'], ['icons', '圖示'], ['clock', '主畫面時鐘'], ['deco', '你的頭像框'], ['tone', '系統配色']];
+  kitParts(id) { const k = this.KITS[id], P = window.YWParts, x = P && (k ? P.SETS.find((y) => y.id === k.parts) : id === 'warmth' ? { p: {} } : null); return x ? x.p : null; }
+  kitVal(k) { const o = this.state.tok.kit; return o && o[k] !== undefined ? o[k] : this.LK.kitNow()[k]; }
+  kitIcon(n, ic) { const I = window.WarmthIcons, id = { 訊息: 'chat', 廣場: 'forum', 信件: 'mail', 心情: 'mood', 衣櫃: 'closet' }[n] || I.NAME2ID[n] || 'chat', key = id + JSON.stringify(ic), C = this._kIc || (this._kIc = {}); return C[key] || (C[key] = I.url(id, Object.assign({}, I.DEFAULTS, ic, { apps: {} }), {})); }
+  kit0() { let on = true; try { on = window.localStorage.getItem('warmth.dream.ui') !== 'off'; } catch (e) { on = true; } const D = this.LK.KIT0; return on ? Object.assign({}, D, { icons: Object.assign({}, D.icons, { style: 'dream' }) }) : D; }   // 沒挑過的樣子：圖示跟著開場主題
+  kitBase() { try { return JSON.parse(this.state.applied || this._base || 'null') || this.state.tok; } catch (e) { return this.state.tok; } }
+  // 這一項現在的樣子是不是「沒有自己挑過」：預設的，或上一套主題帶來的
+  kitFree(k, base) {
+    const LK = this.LK, j = (v) => JSON.stringify(v), now = LK.kitNow(), P = this.kitOf(base.tpl) || {}, P2 = this.kitOf(this.state.tok.tpl) || {}, t = this.state.tok;
+    if (k === 'bubble') { const L = LK.json('warmth.chat.look', null) || {}, a = L.bub && L.bub.all; if ((a && a.b && a.n !== '介面工作室') || L.mine || L.theirs) return false; return j(t.bubble) === j(this.fromTpl('warmth').bubble) || [t.tpl, base.tpl].some((x) => { const b = this.kitBub(x); return b && j(b) === j(t.bubble); }); }
+    if (k === 'parts') { const S = window.YWParts; return !t.parts || !Object.keys(t.parts).length || [t.tpl, base.tpl].some((x) => { const p = this.kitParts(x); return p && S.same(p, t.parts); }); }
+    if (k === 'icons' && LK.iconFree(now.icons)) return true;
+    return j(now[k]) === j(LK.KIT0[k]) || j(now[k]) === j(P[k]) || j(now[k]) === j(P2[k]) && !!t.kit;
+  }
+  // 把一項放進草稿
+  kitSet(t, k, id) {
+    const N = this.kitOf(id) || this.kit0(), pt = t.parts, now = this.LK.kitNow();
+    if (k === 'wall') { t.wp = this.tplOf(id).wp; if (t.kit) delete t.kit.wall; }
+    else if (k === 'bubble') t.bubble = this.clone(this.kitBub(id) || this.fromTpl(id).bubble);
+    else if (k === 'parts') { const p = this.kitParts(id); if (!p) return; delete t.parts; if (Object.keys(p).length) t.parts = Object.assign({}, p, pt && pt.rad ? { rad: pt.rad } : {}); return; }
+    else if (JSON.stringify(N[k]) !== JSON.stringify(now[k])) { delete t.parts; t.kit = Object.assign({}, t.kit, { [k]: N[k] }); if (pt) t.parts = pt; }
+  }
+  kitPut(t, id, parts) {
+    const base = this.kitBase(), free = {}; this.KITN.forEach((x) => { free[x[0]] = this.kitFree(x[0], base); });
+    const P = this.kitOf(base.tpl) || {}, now = this.LK.kitNow(), j = (v) => JSON.stringify(v), pt = t.parts;
+    delete t.kit; delete t.parts; t.kit = {}; if (pt) t.parts = pt;
+    this.KITN.forEach(([k]) => {
+      if (k === 'wall' || !free[k] || (k === 'parts' && parts)) return;
+      if (id === 'warmth' && (k === 'bubble' || (k !== 'parts' && j(now[k]) !== j(P[k])))) return;   // 原本的樣子：只把上一套主題帶來的收回去
+      this.kitSet(t, k, id);
+    });
+    if (parts) { delete t.parts; if (Object.keys(parts).length) t.parts = Object.assign({}, parts); }
+    if (t.kit && !Object.keys(t.kit).length && base.tpl === id) delete t.kit;
+  }
+  kitToggle(k) {
+    const id = this.state.tok.tpl, on = this.kitOnOf(k), base = this.kitBase();
+    this.edit((t) => {
+      if (!on) { this.kitSet(t, k, id); return; }
+      if (k === 'wall') { const pt = t.parts; delete t.parts; t.wp = this.state.photo ? 'photo' : base.wp; t.kit = Object.assign({}, t.kit, { wall: 0 }); if (pt) t.parts = pt; }
+      else if (k === 'bubble') t.bubble = this.clone(base.tpl === id && JSON.stringify(base.bubble) === JSON.stringify(this.kitBub(id)) ? this.fromTpl(id).bubble : base.bubble);
+      else if (k === 'parts') { delete t.parts; const p = base.tpl === id && window.YWParts.same(base.parts || {}, this.kitParts(id) || {}) ? null : base.parts; if (p) t.parts = this.clone(p); }
+      else { const kt = Object.assign({}, t.kit), pt = t.parts; delete kt[k]; if (JSON.stringify(this.LK.kitNow()[k]) === JSON.stringify((this.kitOf(id) || {})[k])) kt[k] = this.kit0()[k]; delete t.parts; t.kit = kt; if (pt) t.parts = pt; }
+    }, null, { noFork: true });
+  }
+  kitOnOf(k) {
+    const t = this.state.tok, id = t.tpl, N = this.kitOf(id), j = (v) => JSON.stringify(v); if (!N) return false;
+    if (k === 'wall') return !(t.kit && t.kit.wall === 0) && this.wpDef(this.tplOf(id), t.wp);
+    if (k === 'bubble') return j(t.bubble) === j(this.kitBub(id));
+    if (k === 'parts') { const p = this.kitParts(id); return !!p && window.YWParts.same(t.parts || {}, p); }
+    return j(this.kitVal(k)) === j(N[k]);
+  }
+  // 清單：原本 → 換成；關掉的那項寫「不換，留著…」
+  kitVM(t) {
+    const N = this.kitOf(t.tpl), C = window.YWThemeCards; if (!N || !C) return { t: '', d: '', rows: [], back: false };
+    const base = this.kitBase(), now = this.LK.kitNow(), nm = (k, v) => (k === 'tone' ? this.tr('tone.' + v, (this.TONES.find((x) => x[0] === v) || [0, ''])[1]) : C.name(k, v));
+    const cur = { wall: base.wp === 'photo' || this.state.photo ? '你的照片' : base.tpl === 'warmth' ? '原本的' : this.wallOf(base.wp).n, bubble: nm('bubble', base.bubble), parts: nm('parts', base.parts) }, to = { wall: this.wallOf(this.tplOf(t.tpl).wp).n, bubble: nm('bubble', this.kitBub(t.tpl)), parts: nm('parts', this.kitParts(t.tpl)) };
+    const live = base.tpl === t.tpl && !(t.kit && Object.keys(t.kit).length);
+    const rows = this.KITN.map(([k, n]) => {
+      const on = this.kitOnOf(k), a = cur[k] !== undefined ? cur[k] : nm(k, now[k]), b = to[k] !== undefined ? to[k] : nm(k, N[k]), same = a === b;
+      return { k, n, on: String(on), from: !on ? '留著 ' + a : same ? '' : a + ' → ', to: on ? b + (same ? '（使用中）' : '') : '', aria: n + '：' + (on ? (same ? b : a + '換成' + b) : '不換'), go: () => this.kitToggle(k) };
+    });
+    const x = this.tplOf(t.tpl);
+    return { t: live ? '「' + x.n + '」現在的搭配' : '「' + x.n + '」會換這些', d: live ? '不想要的可以關掉，再按「套用」' : '不想換的先關掉，按右上角「套用」才會真的換', rows, back: !!this.state.prevOn && this.state.kitDone === t.tpl && live, goBack: () => this.goPrev() };
+  }
+  // 寫進手機：排版、系統配色走它們自己的開關，其他的 look-kit 寫
+  kitSave(kit) {
+    const LK = this.LK;
+    if (!LK.kitWrite(kit)) return false;
+    if (kit.cs && kit.cs !== this.csNow()) { if (window.WCS) { if (!window.WCS.set(kit.cs)) return false; this.csQuiet(); } else { if (!LK.set('warmth.chat.look.style', kit.cs === 'warmth' ? null : kit.cs)) return false; LK.poke('warmth.chat.look.style'); } }
+    if (kit.tone && kit.tone !== this.curTone()) { if (!LK.set('warmth.ui.tone', kit.tone === 'mist' ? null : kit.tone)) return false; this.showTone(kit.tone); LK.poke('warmth.ui.tone'); setTimeout(() => this.wallSync(this.state.tok), 600); }
+    return true;
+  }
+  // 主題卡：捲到才畫（圖示與氣泡是真的庫畫的，一次畫十七張會頓）
+  cardsIn() {
+    const W = window.WOS; if (this.state.pane !== 'theme' || !W || !W.loadScript) return;
+    if (!window.YWThemeCards || !window.WarmthIcons || !window.YWBubbleShapes) { if (this._tcW) return; this._tcW = true; Promise.all(['theme-cards.js', 'icons.js', 'bubble-shapes.js'].map((f) => W.loadScript(f))).then(() => { this._tcW = false; if (window.YWThemeCards) { this._tcOk = true; this.setState({ tcOk: true }); } }); return; }
+    if (!this.state.tcOk) { this.setState({ tcOk: true }); return; }
+    const draw = (x) => { const id = x.dataset.tc, o = this.cardOf(id), k = JSON.stringify(o); if (x.dataset.k === k) return; x.dataset.k = k; x.innerHTML = window.YWThemeCards.card(o); };
+    if (!this._tcIo && window.IntersectionObserver) this._tcIo = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.dataset.see = '1'; draw(e.target); } }), { root: document.getElementById('sdpanel'), rootMargin: '240px' });
+    document.querySelectorAll('#sdpanel [data-tc]').forEach((x) => { if (!this._tcIo || x.dataset.see) draw(x); else this._tcIo.observe(x); });
+    const t = this.state.tok, N = this.kitOf(t.tpl); if (!N) return;
+    if (!this._tcTone && document.querySelector('.kitc')) { this._tcTone = true; this.toneCss(0); }
+    document.querySelectorAll('#sdpanel [data-ki]').forEach((x) => {
+      const k = x.dataset.ki, on = this.kitOnOf(k), base = this.kitBase(), now = this.LK.kitNow(), src = on ? N : now, B = on ? this.kitBub(t.tpl) : base.bubble, o = { wall: on ? this.wallThumb(this.wallOf(this.tplOf(t.tpl).wp), this.LK.night()) : this.state.photo || this.wallThumb(this.wallOf(base.wp), this.LK.night()), ic: src.icons, clock: src.clock, cs: src.cs, deco: src.deco, tone: src.tone, parts: (on ? this.kitParts(t.tpl) : base.parts) || {}, c: k === 'bubble' ? this.bubbleCss(B, this.chatBase({ chat: t.chat, bubble: B }, this.T())) : null };
+      if (k === 'cs' && window.WCS) { const y = window.WCS.list.find((z) => z.id === src.cs); o.csKit = y ? (y.css === true ? src.cs : y.css || '') : ''; }
+      const key = JSON.stringify(k === 'wall' ? o.wall : k === 'cs' ? [o.cs, o.csKit, this.state.csOk] : k === 'bubble' ? o.c : [o[k === 'icons' ? 'ic' : k]]); if (x.dataset.k === key) return; x.dataset.k = key;
+      x.innerHTML = window.YWThemeCards.mini(k, o);
+    });
+  }
+  cardOf(id) {
+    const C = this._card || (this._card = {}), nt = this.LK.night(), base = id === 'warmth', key = id + nt + (base ? JSON.stringify([this.state.sysWall]) : ''); if (C[key]) return C[key];
+    const tk = this.fromTpl(id), x = this.tplOf(id), T = this.LK.T(tk, { night: nt, sysWall: this.state.sysWall }), N = this.kitOf(id) || this.kit0(), B = this.kitBub(id) || tk.bubble, W = this.wallOf(x.wp);
+    const r = { wall: base ? T.wall : this.wallThumb(W, nt), h: T.wallDark ? '#FFFFFF' : T.tx, clock: N.clock, ic: N.icons, b: { shape: B.shape || '', r: B.r, tail: B.tail }, c: this.bubbleCss(B, this.chatBase({ chat: tk.chat, bubble: B }, T)), parts: this.kitParts(id) || {}, ac: T.ac, on: this.inkOn(T.ac) };
+    if (!base && !this.state.vwOk) return r; C[key] = r; return r;
+  }
   revert() {
     const tpl = this.state.tok.tpl;
-    this.edit((t) => { const saved = t.saved, pt = t.parts; Object.keys(t).forEach((k) => delete t[k]); Object.assign(t, this.fromTpl(tpl)); if (saved) t.saved = saved; if (pt) t.parts = pt; }, null, { noFork: true });
+    this.edit((t) => { const saved = t.saved, pt = t.parts; Object.keys(t).forEach((k) => delete t[k]); Object.assign(t, this.fromTpl(tpl)); if (saved) t.saved = saved; if (pt) t.parts = pt; this.kitPut(t, tpl); }, null, { noFork: true });
     this._forked = false;
     this.toastMsg('「' + this.tplOf(tpl).n + '」換回官方版了');
   }
   apply() {
     if (this.state.holdTok) this.free();
-    const full = this.state.holdTok || this.state.tok, base = JSON.parse(this.state.applied || this._base || '{}');
+    const full = this.clone(this.state.holdTok || this.state.tok), base = JSON.parse(this.state.applied || this._base || '{}');
     const ch = this.diffKeys(full, base), any = (ks) => ch.some((k) => ks.indexOf(k) >= 0);
     if (!ch.length && this.state.applied) { this.toastMsg('手機現在就是這個樣子'); return; }
-    const t = this.clone(full); delete t.parts;
-    const LOOKS = ['tpl', 'bg', 'surface', 'accent', 'accent2', 'text', 'mat', 'mode'], WALL = ['tpl', 'wp', 'wBlur', 'wDim', 'mode'], onlyParts = ch.length === 1 && ch[0] === 'parts';
-    const wall = any(WALL) || (t.mode !== 'auto' && any(LOOKS)), before = this.LK.snap();
+    const t = this.clone(full), kit = t.kit || {}; delete t.parts; delete t.kit; delete full.kit;
+    const csTo = kit.cs || this.csNow(), KT = this.kitOf(t.tpl), own = csTo !== 'warmth' && !!KT && KT.cs === csTo;   // 排版是這套搭的：底留給排版自己畫，只換氣泡
+    const LOOKS = ['tpl', 'bg', 'surface', 'accent', 'accent2', 'text', 'mat', 'mode'], WALL = ['tpl', 'wp', 'wBlur', 'wDim', 'mode'], onlyParts = ch.every((k) => k === 'parts' || (k === 'kit' && !kit.cs));
+    const wall = kit.wall !== 0 && (any(WALL) || (t.mode !== 'auto' && any(LOOKS))), before = this.LK.snap();
     // 套用＝寫進主畫面桌布、聊天室、全部畫面的字體與播放器（look-kit.js 的 apply，市場與方案也走同一條）。
     // 只換了元件就只寫元件；沒動到桌布就不重寫桌布（在主畫面自己換過的照片留著）
     if (!onlyParts) {
-      const r = this.LK.apply(t, { clean: false, env: this.state, wallpaper: wall });
+      const r = this.LK.apply(t, { clean: false, env: this.state, wallpaper: wall, own });
       if (!r.ok) { this.toastMsg(r.msg); return; }
     }
+    if (!this.kitSave(kit)) { this.toastMsg('裝置空間不夠，這套搭配沒有全部換好'); return; }
     if (any(['parts']) && !this.partsWrite(full.parts)) { this.toastMsg('裝置空間不夠，元件沒有換'); return; }
     this.LK.keepPrev(before, '');
-    this.setState({ applied: JSON.stringify(full), dnOn: false, prevOn: this.prevHas() });
+    this.setState({ tok: full, holdTok: null, applied: JSON.stringify(full), dnOn: false, prevOn: this.prevHas(), csT: Date.now(), kitDone: Object.keys(kit).length ? t.tpl : '' });
     const to = [], light = t.tpl === 'warmth' && this.LK.baseChat(t); if (wall) to.push('主畫面桌布');
     if (any(['chat', 'bubble', 'binds', 'saved', 'tpl']) || (any(LOOKS.concat(['wp'])) && !light)) to.push('聊天室');
     if (any(['tpl', 'font', 'chatFont', 'fscale'])) to.push('所有畫面的字體');
     if (any(['player'])) to.push('音樂'); if (any(['parts'])) to.push('所有 App 的按鈕、卡片');
+    [['icons', '圖示'], ['clock', '時鐘的字'], ['deco', '頭像框'], ['tone', '系統配色']].forEach((x) => { if (kit[x[0]] !== undefined) to.push(x[1]); }); if (kit.cs && to.indexOf('聊天室') < 0) to.push('聊天排版');
     this.toastMsg(to.length ? '套用好了：' + to.join('、') : '存進主題了');
   }
 
@@ -1558,7 +1666,7 @@ class Component extends DCLogic {
       const pvw = s.bindWho === 'all' ? Object.keys(this.CHARS)[0] : s.bindWho;
       document.querySelectorAll('#sdpv [data-fr]').forEach((x) => { const css = 'position:absolute;inset:-3px;border-radius:50%;box-sizing:border-box;pointer-events:none;z-index:3;' + V.frameCss(V.frameGet(x.dataset.fr === 'me' ? 'me' : pvw)); let u = x.querySelector(':scope > u'); if (!u) { u = document.createElement('u'); x.appendChild(u); } if (u.dataset.c !== css) { u.dataset.c = css; u.style.cssText = css; } });
     }
-    this.shapePaint();
+    this.shapePaint(); this.cardsIn();
     if (s.zoom !== this._zm) { this._zm = s.zoom; if (s.zoom >= 0) this.zoomIn(s.zoom); }
   }
   setParts(o) { this.edit((x) => { const r = (x.parts || {}).rad, n = Object.assign({}, o); if (r) n.rad = r; delete x.parts; if (Object.keys(n).length) x.parts = n; }); if (this.state.slide !== 3) this.goSlide(3); }
@@ -1615,16 +1723,18 @@ class Component extends DCLogic {
     Array.from(document.styleSheets).forEach((sh) => { if (/\/chat-styles/.test(sh.href || '') && !this._csCut.has(sh)) { this._csCut.add(sh); run(sh); } });
   }
   csIn() {
-    const s = this.state, W = window.WOS; if (this.mainOf(s.pane) !== 'chat' || s.csOk || s.csFail || this._csW || !W || !W.loadScript) return;
-    if (s.pane !== 'cstyle' && this.csNow() === 'warmth') return;
+    const s = this.state, W = window.WOS; if (s.csFail || this._csW || !W || !W.loadScript) return;
+    const chat = this.mainOf(s.pane) === 'chat', kcs = s.pane === 'theme' && s.tok.kit && s.tok.kit.cs;   // 點了主題：先載那一套排版的小預覽；全部排版到「聊天」那頁才載
+    if (s.csOk) { if (chat && !this._csAll) { this._csAll = true; window.WCS.list.map((x) => x.id).reduce((p, id) => p.then(() => window.WCS.need(id)).then(() => this.csTrim()), Promise.resolve()); } else if (kcs && !this._csAll && this._csK !== kcs) { this._csK = kcs; window.WCS.need(kcs).then(() => this.csTrim()); } return; }
+    if (!chat && !kcs) return;
+    if (!kcs && s.pane !== 'cstyle' && this.csNow() === 'warmth') return;
     this._csW = true;
     const css = (f) => new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = f; l.onload = () => { this.csTrim(); ok(true); }; l.onerror = () => { l.remove(); ok(false); }; document.head.appendChild(l); });
     Promise.all([css('chat-styles.css'), css('chat-styles-art.css')]).then((a) => a[0] && a[1] ? W.loadScript('preferences.js') : false).then((ok) => (ok ? W.loadScript('chat-styles.js') : false)).then(() => {
       this._csW = false;
       if (!window.WCS) { document.querySelectorAll('script[data-wos-src="chat-styles.js"],script[data-wos-src="preferences.js"]').forEach((x) => x.remove()); this.setState({ csFail: true }); return; }
       this.csQuiet(); this._csOff = window.WCS.on(() => { this.csQuiet(); this.setState({ csT: Date.now() }); });
-      this.setState({ csOk: true });
-      window.WCS.list.map((x) => x.id).reduce((p, id) => p.then(() => window.WCS.need(id)).then(() => this.csTrim()), Promise.resolve());   // 各主題自己的樣式一份一份載，網路慢也不會塞住
+      this.setState({ csOk: true });   // 各主題自己的樣式接著一份一份載（上面那段），網路慢也不會塞住
     });
   }
   pickCs(id) {
@@ -1721,7 +1831,7 @@ class Component extends DCLogic {
     const T = this.T();
     const tp = this.tplOf(t.tpl);
     const nDiff = this.diffCount(t);
-    const dirty = nDiff > 0, nOwn = this.diffKeys(t, this.fromTpl(t.tpl)).filter((k) => k !== 'parts' && !(k === 'wp' && t.tpl === 'warmth' && t.wp === 'photo')).length;   // 沒換主題、只是主畫面放了自己的照片（或系統配色附的桌布）：不算改過
+    const dirty = nDiff > 0, nOwn = this.ownKeys(t).filter((k) => k !== 'parts' && !(k === 'wp' && t.tpl === 'warmth' && t.wp === 'photo')).length;   // 沒換主題、只是主畫面放了自己的照片（或系統配色附的桌布）：不算改過
     const pane = s.pane, main = this.mainOf(pane);
     const toolK = pane === 'icon' ? 'icons' : pane === 'kbd' ? 'keyboard' : '';
     const baseJ = s.applied || this._base || '', pend = !s.holdTok && !!baseJ && JSON.stringify(t) !== baseJ;
@@ -1741,14 +1851,15 @@ class Component extends DCLogic {
     const rowH = icSz + 7 + (D.labels ? 16 : 0) + 22;
     const rows = Math.max(0, Math.min(3, Math.floor((844 - 150 - wy - 8 + 22) / rowH)));
     const nApps = Math.min(this.APPS.length, rows * D.cols);
+    const kic = t.kit && t.kit.icons && window.WarmthIcons ? t.kit.icons : null, icP = (a) => { const o = this.iconOf(a, T, t.icon.style, htx, T.wallDark); if (kic) { o.bg = 'url("' + this.kitIcon(a.n, kic) + '") center / 100% 100% no-repeat'; o.ink = 'transparent'; o.sh = 'none'; } return o; };
     const pv = {
       bg: T.bg, wall: T.wall, wBlur: t.wBlur, wDim: (t.wDim / 100).toFixed(2), htx, hmuted: this.rgba(htx, 0.72) === htx ? htx : this.rgba(htx, 0.72),
       tx: T.tx, muted: T.muted, font: T.font, fsPx, r2: T.r2, surf: T.surfA, surfSh: T.surfSh, bf: T.bf,
       ac: T.ac, acSoft: this.rgba(T.ac, 0.16), chip: this.rgba(T.tx, 0.08), line: this.rgba(T.tx, 0.16), onAc: T.onAc,
-      icSz, icR, icBf: t.icon.style === 'glass' || t.icon.style === 'mono' ? 'blur(14px) saturate(1.5)' : 'none',
-      apps: this.APPS.slice(0, nApps).map((a) => this.iconOf(a, T, t.icon.style, htx, T.wallDark)),
-      dock: this.DOCK.map((a) => this.iconOf(a, T, t.icon.style, htx, T.wallDark)),
-      cols: D.cols, lblOp: D.labels ? 1 : 0, lblSh: htx === '#FFFFFF' ? '0 1px 3px rgba(0,0,0,.45)' : 'none'
+      icSz, icR, icBf: !kic && (t.icon.style === 'glass' || t.icon.style === 'mono') ? 'blur(14px) saturate(1.5)' : 'none',
+      apps: this.APPS.slice(0, nApps).map(icP),
+      dock: this.DOCK.map(icP),
+      ckF: this.CKF[this.kitVal('clock')][0], ckW: this.CKF[this.kitVal('clock')][1], cols: D.cols, lblOp: D.labels ? 1 : 0, lblSh: htx === '#FFFFFF' ? '0 1px 3px rgba(0,0,0,.45)' : 'none'
     };
     const dockMap = {
       glass: [18, 34, T.dark || T.wallDark ? 'rgba(255,255,255,.12)' : this.rgba(T.sf, 0.42), 'inset 0 0 0 1px rgba(255,255,255,.22), inset 0 1px 0 rgba(255,255,255,.3)', 'blur(22px) saturate(1.6)'],
@@ -1821,12 +1932,10 @@ class Component extends DCLogic {
     const themes = [this.BASE].concat(this.TPL).map((x0) => {
       const x = x0 === this.BASE && nt.dark ? Object.assign({}, x0, { bg: nt.bg, surface: nt.sf, text: nt.tx }) : x0;
       const on = t.tpl === x.id;
-      const glassy = x.mat === 'glass' || x.mat === 'liquid';
-      const wl0 = x0 === this.BASE ? bw : this.wallOf(x.wp), round = x.mat === 'tech' ? 3 : x.mat === 'parchment' || x.mat === 'satin' ? 5 : x.mat === 'paper' ? 8 : 10;
-      return Object.assign(this.sel(on), { pick: () => this.pickTpl(x.id), n: x.n, d: x.d, wall: wl0.bg, surf: glassy ? this.rgba(x.surface, 0.78) : x.surface, tx: wl0.dark && !glassy ? this.inkOn(x.surface) : x.text, ff: this.fontOf(x.font).ff, on2: this.inkOn(x.accent), bl: round + 'px ' + round + 'px ' + round + 'px 2px', br: round + 'px ' + round + 'px 2px ' + round + 'px', ac: x.accent, ac2: this.autoAc2(x.accent), draft: on && nOwn > 0 });
+      return Object.assign(this.sel(on), { id: x.id, kitOn: on && !!this.KITS[x.id] && !!s.tcOk, pick: () => this.pickTpl(x.id), n: x.n, d: x.d, wall: x0 === this.BASE ? bw.bg : this.wallOf(x.wp).c || this.wallOf(x.wp).bg, draft: on && nOwn > 0 });
     });
     const PS = window.YWParts ? window.YWParts.SETS : [], samePt = (a, b) => !!window.YWParts && window.YWParts.same(a || {}, b || {});
-    const combos = this.COMBOS.map((c) => { const x = this.tplOf(c[0]), set = PS.find((y) => y.id === c[1]) || { p: {} }, on = t.tpl === c[0] && samePt(t.parts, set.p) && !!PS.length; return Object.assign(this.sel(on), { n: c[2], d: c[3], wall: this.wallOf(x.wp).bg, av: 'linear-gradient(135deg, ' + x.accent + ', ' + this.autoAc2(x.accent) + ')', p: set.p, pick: () => { if (!PS.length) { this.toastMsg('還在載入，等一下再試'); this.viewIn(); return; } this.pickTpl(c[0], set.p); } }); });
+    const combos = this.COMBOS.map((c) => { const x = this.tplOf(c[0]), set = PS.find((y) => y.id === c[1]) || { p: {} }, on = t.tpl === c[0] && samePt(t.parts, set.p) && !!PS.length; return Object.assign(this.sel(on), { n: c[2], d: c[3], wall: this.wallThumb(this.wallOf(x.wp), this.LK.night()), av: 'linear-gradient(135deg, ' + x.accent + ', ' + this.autoAc2(x.accent) + ')', p: set.p, pick: () => { if (!PS.length) { this.toastMsg('還在載入，等一下再試'); this.viewIn(); return; } this.pickTpl(c[0], set.p); } }); });
 
     // ----- quick: colour -----
     const H = this.toHsl(t.accent);
@@ -1844,10 +1953,10 @@ class Component extends DCLogic {
     const modeCards = this.cards('mode', [['auto', '跟著主題'], ['dark', '深色'], ['light', '淺色']], t.mode, (v) => this.edit((x) => { x.mode = v; }));
 
     // ----- quick: wall -----
-    const wl = [t.tpl === 'warmth' ? bw : this.wallOf('mist')].concat(this.WALLS.filter((w) => w.id !== 'mist')).map((w) => ({ id: w.id, n: w.n, bg: w.bg, dark: w.dark, tagT: '' }));
+    const wl = [t.tpl === 'warmth' ? bw : this.wallOf('mist')].concat(this.WALLS.filter((w) => w.id !== 'mist')).sort((a, b) => (b.art ? 1 : 0) - (a.art ? 1 : 0)).map((w) => ({ id: w.id, n: w.n, bg: this.wallThumb(w, this.LK.night()), dark: w.dark || (!!w.art && this.LK.night()), tagT: '' }));
     if (s.photo) wl.unshift({ id: 'photo', n: '現在這張', bg: s.photo, dark: true, tagT: '目前' });
     if (s.upWall) wl.unshift({ id: 'upload', n: '我匯入的', bg: 'center / cover no-repeat url("' + s.upWall + '")', dark: true, tagT: '匯入' });
-    const walls = wl.map((w) => { const on = t.wp === w.id; return Object.assign(this.sel(on), { pick: () => this.edit((x) => { x.wp = w.id; }), n: w.n, bg: w.bg, tx: w.dark ? '#FFFFFF' : 'rgba(40,40,60,.72)', ring: on ? this.SEL : 'inset 0 0 0 1px rgba(255,255,255,.12)', tag: !!w.tagT, tagT: w.tagT }); });
+    const walls = wl.map((w) => { const on = t.wp === w.id; return Object.assign(this.sel(on), { pick: () => this.edit((x) => { x.wp = w.id; if (x.kit) delete x.kit.wall; }), n: w.n, bg: w.bg, tx: w.dark ? '#FFFFFF' : 'rgba(40,40,60,.72)', ring: on ? this.SEL : 'inset 0 0 0 1px rgba(255,255,255,.12)', tag: !!w.tagT, tagT: w.tagT }); });
     const wallSl = this.sliders([
       { k: 'wBlur', n: '模糊', min: 0, max: 20, v: t.wBlur, txt: t.wBlur + 'px' },
       { k: 'wDim', n: '暗化', min: 0, max: 60, step: 5, v: t.wDim, txt: t.wDim + '%' }
@@ -2055,7 +2164,8 @@ class Component extends DCLogic {
       hold: (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ } this.hold(); }, free: () => this.free(), holdKey: (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); this.hold(); } } });
     const csList = s.csOk && window.WCS ? window.WCS.list.filter((x) => s.csCat === 'all' || (this.CSMAP[x.id] || (x.art ? '' : 'app')).split(' ').indexOf(s.csCat) >= 0).map((x) => { const on = csId === x.id; return Object.assign(this.sel(on), { id: x.id, kit: x.css === true ? x.id : x.css || '', n: window.WCS.nameOf(x), s: String(window.WCS.subOf(x)).split(' · ').pop(), fresh: !!x.fresh, pick: () => this.pickCs(x.id) }); }) : [];
     const csBk = s.csPrev && s.csPrev !== csId && window.WCS ? window.WCS.list.find((x) => x.id === s.csPrev) : null, csCur = window.WCS && window.WCS.list.find((x) => x.id === csId);
-    const cl = { on: s.csOk && csOther && ['bubble', 'frame', 'cbg'].indexOf(pane) < 0, id: csId, kit: csCur ? (csCur.css === true ? csId : csCur.css || '') : '' };
+    const clId = (t.kit && t.kit.cs) || csId, clCur = window.WCS && window.WCS.list.find((x) => x.id === clId);
+    const cl = { on: s.csOk && clId !== 'warmth' && ['bubble', 'frame', 'cbg'].indexOf(pane) < 0, id: clId, kit: clCur ? (clCur.css === true ? clId : clCur.css || '') : '' };
     const slides = this.SLIDES.map((x, i) => { const on = i === s.slide; return { tap: (e) => this.tapSlide(i, e), n: x.n, s: on ? 1 : 0.86, op: on ? 1 : 0.55, c: on ? 'var(--wk-ink)' : 'var(--wk-ink-3)', chat: i === 0, home: i === 1, player: i === 2, comp: i === 3 }; });
     const zOn = s.zoom >= 0;
     const tst = s.toast;
@@ -2070,7 +2180,7 @@ class Component extends DCLogic {
         grabDisp: toolK ? 'none' : 'flex', bg: s.sheetUp && !toolK ? 'var(--wk-surface-solid, var(--wk-glass))' : 'var(--wk-glass)', grabLbl: s.sheetUp ? '收起設定、看預覽' : '展開設定', disp: toolK ? 'block' : 'none', panelDisp: toolK ? 'none' : 'block',
         icLoad: !!(s.toolIc || toolK === 'icons'), icDisp: toolK === 'icons' ? 'block' : 'none', kbLoad: !!(s.toolKb || toolK === 'keyboard'), kbDisp: toolK === 'keyboard' ? 'block' : 'none' },
       goIcons: () => this.go('icon'), goMore: () => this.go('more'), moreRows, fn, dr, combos, rs: { ask: s.resetAsk, idle: !s.resetAsk, open: () => { this.setState({ resetAsk: true }); setTimeout(() => { const p = document.getElementById('sdpanel'); if (p) p.scrollTop = p.scrollHeight; }, 60); }, no: () => this.setState({ resetAsk: false }), yes: () => this.resetAll() }, one: { on: s.oneOn ? 'true' : 'false', op: !!s.oneOn, go: () => this.setState((x) => ({ oneOn: !x.oneOn })), list: bindChips.slice(1).map((b, i) => Object.assign({}, b, { go: () => { this.setState({ bindWho: this.bindOrder(t)[i], oneOn: false }); this.go('bubble'); } })) },
-      hint: { on: s.hint && pane === 'theme' && !s.dnOn, x: () => this.hintOff() }, rv: { on: nOwn > 0, n: tp.n, c: nOwn },
+      kit: this.kitVM(t), hint: { on: s.hint && pane === 'theme' && !s.dnOn, x: () => this.hintOff() }, rv: { on: nOwn > 0, n: tp.n, c: nOwn },
       csCats: this.CSCAT.map((c) => ({ n: c[1], on: String(s.csCat === c[0]), go: () => this.setState({ csCat: c[0] }) })), csList, cl, csWait: !s.csOk, csFail: s.csFail, csWaitT: s.csFail ? '聊天主題沒載入成功' : '正在打開聊天主題…', csRetry: () => this.setState({ csFail: false }), csBack: { on: !!csBk, n: csBk ? window.WCS.nameOf(csBk) : '', go: () => this.pickCs(s.csPrev) },
       roomV: csOther ? '現在用別的聊天主題，這裡先不生效' : (this.CHATSTYLES.find((x) => x.id === E.chat.style) || { n: '' }).n, bindT: pane === 'frame' ? '誰戴' : '給誰用', bubMore, shp: { disp: s.shpOk ? 'block' : 'none' }, bc: bcol,
       revert: () => this.revert(),

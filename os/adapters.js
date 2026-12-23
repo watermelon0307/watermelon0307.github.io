@@ -2492,7 +2492,7 @@
   W.adapt('Main', function (inst) {
     var t0 = Date.now(), style = null;
     var oTheme = inst.lookTheme, oShape = inst.shapeOf, oWall = inst.wallVals, oSet = inst.lookSet;
-    function cur() { var k = readSkin(); return k && k.chat && k.chat.active ? k.chat : null; }
+    function cur() { var k = readSkin(), c = k && k.chat && k.chat.active ? k.chat : null; if (c && window.YWThemeWall && window.YWThemeWall.id(c.wall)) c.wall = window.YWThemeWall.turn(c.wall); return c; }   // 主題桌布：直橫換成對的那張
     // 只給某一位的背景（介面工作室的「專屬設定」）；使用者在聊天室替這位選過的（own）優先。氣泡在 chat-look.js
     function ownWall(who) { var w = ((inst.state && inst.state.look || {}).wall || {})[who]; return !!(w && w.own); }
     function wallSkin(who) { var k = readSkin(), w = k && k.who && k.who[who]; return w && w.hasWall && w.wall && !ownWall(who) ? w : null; }

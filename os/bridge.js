@@ -818,9 +818,34 @@
     if (H.getAttribute('data-dream') !== th) H.setAttribute('data-dream', th);
     Object.keys(C).forEach(function (k) { setVar(H.style, '--d-' + k, C[k]); });
   }
-  dreamSkin();
-  window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') dreamSkin(); });
+  // 開場主題的材質（os/skin/dream-<主題>.css，一次只載一個）：系統配色是霧或夜、沒有套用介面工作室的整套主題時才用；自己挑過顏色的人照他挑的
+  function dreamMat() {
+    var H = document.documentElement, tone = H.getAttribute('data-wos-tone'), tpl = '';
+    try { tpl = (JSON.parse(localStorage.getItem('warmth.tokens') || 'null') || {}).tpl || ''; } catch (e) { tpl = ''; }
+    var th = dreamOn() && (tone === 'mist' || tone === 'night') && (!tpl || tpl === 'warmth') && H.classList.contains('wk') ? dreamTheme() : '', link = document.getElementById('wos-dmat');
+    if (!th) { H.removeAttribute('data-dmat'); if (link) link.remove(); return; }
+    if (link && link.getAttribute('data-k') === th) return;
+    var n = document.createElement('link'); n.id = 'wos-dmat'; n.rel = 'stylesheet'; n.setAttribute('data-k', th);
+    n.href = new URL('skin/dream-' + th + '.css', script && script.src || location.href).href;
+    n.onload = function () { H.setAttribute('data-dmat', th); };
+    if (link) link.remove();
+    (document.head || H).appendChild(n);
+  }
+  dreamSkin(); dreamMat();
+  document.addEventListener('DOMContentLoaded', dreamMat);
+  try { new MutationObserver(dreamMat).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wos-tone'] }); } catch (e) { /* 舊瀏覽器：下次打開再換 */ }
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.intro.settings' || e.key === 'warmth.dream.ui') dreamSkin(); if (/^warmth\.(intro\.settings|dream\.ui|tokens)$/.test(e.key || '')) dreamMat(); });
   var DREAM = { theme: dreamTheme, on: dreamOn, pal: function () { return DREAM_PAL[dreamTheme()]; } };
+
+  // ---------- 整套主題自己的桌布（os/art/themes/<代號>-<day|night>-<p|w>.webp）：存下來的是其中一張的網址，畫的時候照現在是白天還是夜裡、直的還是橫的換成對的那張 ----------
+  //            網址後面有 #on＝主題指定了深色，不跟日夜換。主畫面、聊天室、鎖屏（lock-screen.js 自己有一份）都走這裡
+  var TW = /art\/themes\/([a-z]+)-(day|night)-(?:p|w|pv)\.webp(#on)?/g, TW_DARK = /^(starglass|dream|ribbon|neon|ember|moon)$/;
+  window.YWThemeWall = {
+    id: function (bg) { var m = typeof bg === 'string' && bg.length < 600 ? /art\/themes\/([a-z]+)-(?:day|night)-/.exec(bg) : null; return m ? m[1] : ''; },
+    // night 沒給＝日夜照原本存的
+    turn: function (bg, night) { var w = innerWidth > innerHeight ? 'w' : 'p'; return String(bg).replace(TW, function (_, id, t, on) { return 'art/themes/' + id + '-' + (on || night === undefined ? t : night ? 'night' : 'day') + '-' + w + '.webp' + (on || ''); }); },
+    light: function (bg) { var m = /art\/themes\/([a-z]+)-(day|night)-/.exec(String(bg)); return !!m && m[2] === 'day' && !TW_DARK.test(m[1]); }
+  };
 
   // ---------- 介面工作室「套用」的介面字體（聊天室、工作室、Icon 工坊與自帶主題的 ANIMA 自己處理） ----------
   var FONT_SKIP = { Main: 1, Studio: 1, StudioPro: 1, IconStudio: 1, Anima: 1 };

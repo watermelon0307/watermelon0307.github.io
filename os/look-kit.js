@@ -99,22 +99,22 @@
     FONT_LEGACY = { sans: 'sys', serif: 'noto-serif', hand: 'iansui' };
     FONT_BASE = "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
     TPL = [
-      { id: 'star-glass', n: '星夜玻璃', d: '夜藍玻璃、冰藍柔光', bg: '#0B1026', surface: '#18204A', accent: '#6FB4FF', text: '#EAF1FF', mat: 'glass', wp: 'starglass', font: 'sans' },
-      { id: 'warmth-original', n: '餘溫原色', d: '奶茶紙感、柔和暖光', bg: '#F4F0EA', surface: '#FFFCF8', accent: '#AE8275', text: '#453C39', mat: 'paper', wp: 'paper', font: 'serif' },
-      { id: 'mint-diary', n: '薄荷手帳', d: '薄荷格線、手寫字', bg: '#E4F0E8', surface: '#FAFFFC', accent: '#609C86', text: '#304D42', mat: 'paper', wp: 'mint', font: 'hand' },
-      { id: 'strawberry-letter', n: '草莓信箋', d: '莓果粉、信紙質感', bg: '#F9E6EF', surface: '#FFF9FC', accent: '#C97F9F', text: '#674254', mat: 'paper', wp: 'berry', font: 'hand' },
-      { id: 'midnight-dream', n: '午夜夢境', d: '深藍紫、半透明玻璃', bg: '#1D2030', surface: '#2C3144', accent: '#9C90DA', text: '#EFECFA', mat: 'glass', wp: 'night', font: 'sans' },
-      { id: 'black-ribbon', n: '黑緞緞帶', d: '黑緞光澤、玫瑰粉', bg: '#231F29', surface: '#37303C', accent: '#D58DAF', text: '#F4E7F0', mat: 'satin', wp: 'ribbon', font: 'serif' },
-      { id: 'liquid-aurora', n: '液態極光', d: '液態玻璃、柔和光澤', bg: '#DCE3F4', surface: '#F1EDF8', accent: '#938CCA', text: '#42425F', mat: 'liquid', wp: 'aurora', font: 'sans' },
-      { id: 'neon-system', n: '霓虹系統', d: '網格、霓虹邊框、等寬字', bg: '#111525', surface: '#212B40', accent: '#8178F5', text: '#EBEFFF', mat: 'tech', wp: 'grid', font: 'mono' },
-      { id: 'aether-grimoire', n: '以太魔典', d: '羊皮紙、燙金細節', bg: '#E8DFC9', surface: '#FCF5E4', accent: '#A1834C', text: '#58462D', mat: 'parchment', wp: 'parchment', font: 'serif' },
-      { id: 'clear-sky', n: '晴光', d: '白到淺藍、透亮玻璃', bg: '#EAF2FD', surface: '#FFFFFF', accent: '#4D8EF0', text: '#22324D', mat: 'glass', wp: 'sky', font: 'sans' },
-      { id: 'pink-fog', n: '粉霧', d: '奶油粉與淡紫的霧', bg: '#FBEFF5', surface: '#FFFFFF', accent: '#D86FA5', text: '#5A3550', mat: 'glass', wp: 'pinkfog', font: 'sans' },
-      { id: 'celadon', n: '青瓷', d: '釉色青綠、安靜透光', bg: '#E3F1EC', surface: '#F7FCFA', accent: '#3F9A84', text: '#22463D', mat: 'paper', wp: 'celadon', font: 'serif' },
-      { id: 'wisteria', n: '紫藤', d: '淡紫花簾、夜裡慢慢聊', bg: '#F1ECFB', surface: '#FDFBFF', accent: '#8A6FD8', text: '#3D3360', mat: 'liquid', wp: 'wisteria', font: 'sans' },
-      { id: 'apricot', n: '杏桃', d: '杏色暖光、午後的窗', bg: '#FFF3EA', surface: '#FFFDFB', accent: '#E07D5A', text: '#5A3A2C', mat: 'paper', wp: 'apricot', font: 'sans' },
-      { id: 'ember', n: '炭火', d: '快熄的炭、暖橘一明一暗', bg: '#1A1210', surface: '#2A1E1A', accent: '#F08A4B', text: '#F6E6DC', mat: 'satin', wp: 'ember', font: 'serif' },
-      { id: 'moonlight', n: '月白', d: '冷月與淡藍的霧', bg: '#1E2330', surface: '#2B3244', accent: '#C9D3FF', text: '#EEF1FA', mat: 'glass', wp: 'moon', font: 'sans' }
+      { id: 'star-glass', n: '星夜玻璃', d: '夜藍玻璃、冰藍柔光', bg: '#0B1026', surface: '#18204A', accent: '#6FB4FF', text: '#EAF1FF', mat: 'glass', wp: 'art-starglass', wp0: 'starglass', font: 'sans' },
+      { id: 'warmth-original', n: '餘溫原色', d: '奶茶紙感、柔和暖光', bg: '#F4F0EA', surface: '#FFFCF8', accent: '#AE8275', text: '#453C39', mat: 'paper', wp: 'art-milktea', wp0: 'paper', font: 'serif' },
+      { id: 'mint-diary', n: '薄荷手帳', d: '薄荷格線、手寫字', bg: '#E4F0E8', surface: '#FAFFFC', accent: '#609C86', text: '#304D42', mat: 'paper', wp: 'art-mintdiary', wp0: 'mint', font: 'hand' },
+      { id: 'strawberry-letter', n: '草莓信箋', d: '莓果粉、信紙質感', bg: '#F9E6EF', surface: '#FFF9FC', accent: '#C97F9F', text: '#674254', mat: 'paper', wp: 'art-berrynote', wp0: 'berry', font: 'hand' },
+      { id: 'midnight-dream', n: '午夜夢境', d: '深藍紫、半透明玻璃', bg: '#1D2030', surface: '#2C3144', accent: '#9C90DA', text: '#EFECFA', mat: 'glass', wp: 'art-dream', wp0: 'night', font: 'sans' },
+      { id: 'black-ribbon', n: '黑緞緞帶', d: '黑緞光澤、玫瑰粉', bg: '#231F29', surface: '#37303C', accent: '#D58DAF', text: '#F4E7F0', mat: 'satin', wp: 'art-ribbon', wp0: 'ribbon', font: 'serif' },
+      { id: 'liquid-aurora', n: '液態極光', d: '液態玻璃、柔和光澤', bg: '#DCE3F4', surface: '#F1EDF8', accent: '#938CCA', text: '#42425F', mat: 'liquid', wp: 'art-aurora', wp0: 'aurora', font: 'sans' },
+      { id: 'neon-system', n: '霓虹系統', d: '網格、霓虹邊框、等寬字', bg: '#111525', surface: '#212B40', accent: '#8178F5', text: '#EBEFFF', mat: 'tech', wp: 'art-neon', wp0: 'grid', font: 'mono' },
+      { id: 'aether-grimoire', n: '以太魔典', d: '羊皮紙、燙金細節', bg: '#E8DFC9', surface: '#FCF5E4', accent: '#A1834C', text: '#58462D', mat: 'parchment', wp: 'art-aether', wp0: 'parchment', font: 'serif' },
+      { id: 'clear-sky', n: '晴光', d: '白到淺藍、透亮玻璃', bg: '#EAF2FD', surface: '#FFFFFF', accent: '#4D8EF0', text: '#22324D', mat: 'glass', wp: 'art-clearsky', wp0: 'sky', font: 'sans' },
+      { id: 'pink-fog', n: '粉霧', d: '奶油粉與淡紫的霧', bg: '#FBEFF5', surface: '#FFFFFF', accent: '#D86FA5', text: '#5A3550', mat: 'glass', wp: 'art-pinkfog', wp0: 'pinkfog', font: 'sans' },
+      { id: 'celadon', n: '青瓷', d: '釉色青綠、安靜透光', bg: '#E3F1EC', surface: '#F7FCFA', accent: '#3F9A84', text: '#22463D', mat: 'paper', wp: 'art-celadon', wp0: 'celadon', font: 'serif' },
+      { id: 'wisteria', n: '紫藤', d: '淡紫花簾、夜裡慢慢聊', bg: '#F1ECFB', surface: '#FDFBFF', accent: '#8A6FD8', text: '#3D3360', mat: 'liquid', wp: 'art-wisteria', wp0: 'wisteria', font: 'sans' },
+      { id: 'apricot', n: '杏桃', d: '杏色暖光、午後的窗', bg: '#FFF3EA', surface: '#FFFDFB', accent: '#E07D5A', text: '#5A3A2C', mat: 'paper', wp: 'art-apricot', wp0: 'apricot', font: 'sans' },
+      { id: 'ember', n: '炭火', d: '快熄的炭、暖橘一明一暗', bg: '#1A1210', surface: '#2A1E1A', accent: '#F08A4B', text: '#F6E6DC', mat: 'satin', wp: 'art-ember', wp0: 'ember', font: 'serif' },
+      { id: 'moonlight', n: '月白', d: '冷月與淡藍的霧', bg: '#1E2330', surface: '#2B3244', accent: '#C9D3FF', text: '#EEF1FA', mat: 'glass', wp: 'art-moon', wp0: 'moon', font: 'sans' }
     ];
     /* 原本的樣子：手機一開始的樣子，不算在 16 套裡。單獨套用它＝把主題的設定拿掉（見 plain／reset），所以桌布、聊天室會回到系統自己畫的、跟著系統配色與日夜的樣子；
        在它上面改了別的（氣泡、桌布、字體…）才會存成一份主題，沒改到的地方照系統的 */
@@ -136,8 +136,46 @@
       { id: 'apricot', n: '杏桃', dark: false, bg: 'radial-gradient(60% 50% at 80% 15%, rgba(255,200,160,.9), rgba(255,200,160,0) 70%), linear-gradient(180deg, #FFF4EC, #FADFCC)' },
       { id: 'ember', n: '炭火', dark: true, bg: 'radial-gradient(60% 45% at 50% 100%, rgba(255,120,60,.45), rgba(255,120,60,0) 70%), linear-gradient(180deg, #231815, #110B09)' },
       { id: 'moon', n: '月色', dark: true, bg: 'radial-gradient(50% 35% at 75% 12%, rgba(230,236,255,.55), rgba(230,236,255,0) 70%), linear-gradient(180deg, #2C3243, #191D29)' },
-      { id: 'mist', n: '霧白', dark: false, bg: 'radial-gradient(90% 46% at 82% 0%, rgba(176,200,228,.5), rgba(176,200,228,0) 72%), linear-gradient(180deg, #F4F7FA, #E1E8F0)' }
+      { id: 'mist', n: '霧白', dark: false, bg: 'radial-gradient(90% 46% at 82% 0%, rgba(176,200,228,.5), rgba(176,200,228,0) 72%), linear-gradient(180deg, #F4F7FA, #E1E8F0)' },
+      // 十六套主題自己的桌布（os/art/themes/<代號>-<day|night>-<p|w>.webp，tools/look-art 算出來的）：白天夜裡、直橫各一張，現在該用哪張由 bridge.js 的 YWThemeWall 決定
+      { id: 'art-starglass', n: '星河玻璃', dark: true, art: 'starglass', c: '#0B1026', bg: '' },
+      { id: 'art-milktea', n: '手撕紙', dark: false, art: 'milktea', c: '#EFE4D3', bg: '' },
+      { id: 'art-mintdiary', n: '手帳頁', dark: false, art: 'mintdiary', c: '#E4F0E8', bg: '' },
+      { id: 'art-berrynote', n: '草莓信紙', dark: false, art: 'berrynote', c: '#F6DDE4', bg: '' },
+      { id: 'art-dream', n: '雲海月', dark: true, art: 'dream', c: '#1D2044', bg: '' },
+      { id: 'art-ribbon', n: '黑綢緞帶', dark: true, art: 'ribbon', c: '#1C1820', bg: '' },
+      { id: 'art-aurora', n: '液態光', dark: false, art: 'aurora', c: '#DCE3F4', bg: '' },
+      { id: 'art-neon', n: '霓虹廣場', dark: true, art: 'neon', c: '#141733', bg: '' },
+      { id: 'art-aether', n: '星盤羊皮', dark: false, art: 'aether', c: '#EADFC6', bg: '' },
+      { id: 'art-clearsky', n: '晴天積雲', dark: false, art: 'clearsky', c: '#CFE4F8', bg: '' },
+      { id: 'art-pinkfog', n: '霧湖', dark: false, art: 'pinkfog', c: '#F6DCE6', bg: '' },
+      { id: 'art-celadon', n: '刻花青瓷', dark: false, art: 'celadon', c: '#CFE6DC', bg: '' },
+      { id: 'art-wisteria', n: '紫藤花架', dark: false, art: 'wisteria', c: '#E4DAF4', bg: '' },
+      { id: 'art-apricot', n: '杏桃午後', dark: false, art: 'apricot', c: '#F0C9A6', bg: '' },
+      { id: 'art-ember', n: '炭裂', dark: true, art: 'ember', c: '#17100E', bg: '' },
+      { id: 'art-moon', n: '月湖', dark: true, art: 'moon', c: '#5B768A', bg: '' }
     ];
+    /* 每一套主題搭好的東西：在介面工作室點主題時一起放進草稿，一項一項列出來，不想換的可以關掉；按「套用」才寫進手機（見 kitWrite）。
+       cs 聊天排版、b 氣泡（造型＋顏色）、parts 元件（ui-parts.js 的 SETS）、ic 圖示 [畫法, 底座, 裝飾, 顏色]、clock 主畫面大時鐘的字、deco 聊天室裡你的頭像框、tone 系統配色。
+       已經套用過主題的人什麼都不會變：只有重新點主題、再按套用才會換。 */
+    KITS = {
+      'star-glass': { cs: 'glass', b: { th: '#1D2750', thInk: '#E8EFFF', mi: '#8CC4FF', mi2: '#A9B6FF', miInk: '#0E1E40', r: 18, fill: 'grad', shadow: 22, shape: 'star' }, parts: 'jelly', ic: ['glass', 'squircle', 'none', ''], clock: 'sans', deco: 'white', tone: 'night' },
+      'warmth-original': { cs: 'letter', b: { th: '#FFFBF3', thInk: '#4A3C36', mi: '#D9B8A6', mi2: '#D9B8A6', miInk: '#3A2720', r: 4, fill: 'solid', shape: 'torn' }, parts: 'paper', ic: ['paper', 'squircle', 'none', ''], clock: 'didone', deco: 'double', tone: 'amber' },
+      'mint-diary': { cs: 'syrupmint', b: { th: '#FFF6C9', thInk: '#4A4218', mi: '#A9DCC2', mi2: '#A9DCC2', miInk: '#173A2C', r: 3, fill: 'solid', shape: 'sticky' }, parts: 'lineart', ic: ['crayon', 'squircle', 'none', ''], clock: 'sans', deco: 'dash', tone: 'mint' },
+      'strawberry-letter': { cs: 'lace', b: { th: '#FFF8F4', thInk: '#6B2E42', mi: '#E98BA2', mi2: '#E98BA2', miInk: '#43101F', r: 4, fill: 'solid', shape: 'stamp' }, parts: 'candy', ic: ['jelly', 'squircle', 'bow', '#E8728F'], clock: 'sans', deco: 'lace', tone: 'sakura' },
+      'midnight-dream': { cs: 'dusk', b: { th: '#353A5E', thInk: '#EFEBFF', mi: '#C4B6FA', mi2: '#C4B6FA', miInk: '#231B4A', r: 16, fill: 'solid', shape: 'cloud' }, parts: 'jelly', ic: ['pearl', 'circle', 'star', '#8F84D8'], clock: 'didone', deco: 'grad', tone: 'deep' },
+      'black-ribbon': { cs: 'onyx', b: { th: '#3A3240', thInk: '#F6E9F1', mi: '#E9A9C2', mi2: '#E9A9C2', miInk: '#3D1024', r: 10, fill: 'solid', shadow: 20, shape: 'ribbon' }, parts: 'lineart', ic: ['jirai', 'squircle', 'none', ''], clock: 'didone', deco: 'lace', tone: 'graphite' },
+      'liquid-aurora': { cs: 'soda', b: { th: '#F4F1FE', thInk: '#37345C', mi: '#BDB1F6', mi2: '#A4DBE6', miInk: '#1F1B47', r: 22, fill: 'grad', shadow: 24, shape: 'jelly' }, parts: 'jelly', ic: ['holo', 'squircle', 'none', ''], clock: 'sans', deco: 'rainbow', tone: 'animeglass' },
+      'neon-system': { cs: 'street', b: { th: '#1C2140', thInk: '#DDE6FF', mi: '#A99BFF', mi2: '#7FE0F2', miInk: '#12103A', r: 8, fill: 'grad', shape: 'bevel' }, parts: 'pixel', ic: ['neon', 'square', 'none', ''], clock: 'sans', deco: 'neon', tone: 'night' },
+      'aether-grimoire': { cs: 'chapel', b: { th: '#FBF3DF', thInk: '#4C3A1E', mi: '#C9A55C', mi2: '#C9A55C', miInk: '#2C1E08', r: 3, fill: 'solid', shape: 'double' }, parts: 'paper', ic: ['stitch', 'circle', 'none', '#A1834C'], clock: 'didone', deco: 'gold', tone: 'deardiary' },
+      'clear-sky': { cs: 'snow', b: { th: '#FFFFFF', thInk: '#24405E', mi: '#8CC6FA', mi2: '#76B4F6', miInk: '#0D2B4A', r: 21, fill: 'grad', shadow: 16, shape: 'drop' }, parts: 'warmth', ic: ['glass', 'circle', 'none', '#4D8EF0'], clock: 'sans', deco: 'white', tone: 'ocean' },
+      'pink-fog': { cs: 'curtain', b: { th: '#FFFAFC', thInk: '#5F3A54', mi: '#F3BCD5', mi2: '#DCC4F2', miInk: '#4A1F3B', r: 18, fill: 'grad', shadow: 12, shape: 'pillow' }, parts: 'jelly', ic: ['clay', 'cloud', 'none', '#D86FA5'], clock: 'sans', deco: 'sakura', tone: 'sakura' },
+      'celadon': { cs: 'rain', b: { th: '#F6FBF8', thInk: '#22463D', mi: '#9FCFBE', mi2: '#9FCFBE', miInk: '#0F332A', r: 18, fill: 'solid', shadow: 10, shape: 'leaf' }, parts: 'riso', ic: ['duo', 'circle', 'none', '#3F9A84'], clock: 'didone', deco: 'double', tone: 'mint' },
+      'wisteria': { cs: 'ribbon', b: { th: '#FFFDFF', thInk: '#443768', mi: '#D3C2F6', mi2: '#D3C2F6', miInk: '#33225F', r: 4, fill: 'solid', shape: 'lace' }, parts: 'candy', ic: ['plush', 'squircle', 'pearl', '#8A6FD8'], clock: 'sans', deco: 'dot', tone: 'violet' },
+      'apricot': { cs: 'custard', b: { th: '#FFFBF4', thInk: '#5E3B2A', mi: '#F7B58D', mi2: '#F7B58D', miInk: '#46200E', r: 14, fill: 'solid', shadow: 14, shape: 'stitch' }, parts: 'candy', ic: ['sticker', 'squircle', 'none', ''], clock: 'sans', deco: 'dot', tone: 'amber' },
+      'ember': { cs: 'mono', b: { th: '#332420', thInk: '#F8E9DF', mi: '#F2A062', mi2: '#F2A062', miInk: '#34150A', r: 6, fill: 'solid', shape: 'ticket' }, parts: 'riso', ic: ['chrome', 'squircle', 'none', '#E07A3C'], clock: 'didone', deco: 'gold', tone: 'darkroom' },
+      'moonlight': { cs: 'tide', b: { th: '#2F3A50', thInk: '#EDF2FC', mi: '#D5DFF6', mi2: '#D5DFF6', miInk: '#1B2740', r: 22, fill: 'solid', shadow: 14, shape: 'pill' }, parts: 'plain', ic: ['line', 'none', 'none', '#C9D3FF'], clock: 'sans', deco: 'white', tone: 'night' }
+    };
     CHATSTYLES = [
       { id: 'follow', n: '跟著介面' },
       { id: 'ink', n: '墨染', b0: '#EEEDEA', wall: 'radial-gradient(80% 50% at 20% 0%, rgba(0,0,0,.07), rgba(0,0,0,0) 70%), linear-gradient(180deg, #F5F4F1, #E5E3DE)', surf: 'rgba(255,255,255,.86)', tx: '#1E1D1B', th: '#FFFFFF', thInk: '#1E1D1B', mi: '#1E1D1B', mi2: '#3B3A37', miInk: '#F6F5F1', ac: '#1E1D1B', font: 'serif' },
@@ -274,6 +312,43 @@
     tplOf(id) { return id === this.BASE.id ? this.BASE : this.TPL.find((x) => x.id === id) || this.TPL[0]; }
     hasTpl(id) { return id === this.BASE.id || this.TPL.some((x) => x.id === id); }
     wallOf(id) { return this.WALLS.find((x) => x.id === id) || this.WALLS[0]; }
+    /** 主題桌布的 CSS。hold＝不跟日夜換（主題自己指定深色時） */
+    wallArt(W, night, wide, hold) { return 'url("art/themes/' + W.art + '-' + (night ? 'night' : 'day') + '-' + (wide ? 'w' : 'p') + '.webp' + (hold ? '#on' : '') + '") center / cover no-repeat, ' + W.c; }
+    /** 清單裡的小圖：主題桌布用縮好的那張，其他用它自己 */
+    wallThumb(W, night) { return W.art ? 'url("art/themes/' + W.art + '-' + (night ? 'night' : 'day') + '-pv.webp") center / cover no-repeat, ' + W.c : W.bg; }
+    /** 這張桌布是不是主題自己附的（wp0＝換新桌布以前的那張漸層，舊的主題照樣算） */
+    wpDef(tp, wp) { return wp === tp.wp || (!!tp.wp0 && wp === tp.wp0); }
+    // ---------- 主題搭好的東西 ----------
+    kitBub(id) { const k = this.KITS[id]; if (!k) return null; const C = this._kb || (this._kb = {}); return JSON.parse(JSON.stringify(C[id] || (C[id] = this.sanitize({ tpl: id, bubble: Object.assign({ preset: 'custom', pad: 10, shadow: 0, tail: 'none', bd: false, dash: false }, k.b) }).tok.bubble))); }
+    /** 寫在別的設定裡的那幾項（聊天排版、大時鐘、頭像框、圖示、系統配色），草稿裡放在 tok.kit */
+    kitOf(id) { const k = this.KITS[id]; return k ? { cs: k.cs, clock: k.clock, deco: k.deco, icons: { style: k.ic[0], shape: k.ic[1], deco: k.ic[2], color: k.ic[3] }, tone: k.tone } : null; }
+    KIT0 = { cs: 'warmth', clock: '', deco: 'none', icons: { style: 'design', shape: 'squircle', deco: 'none', color: '' }, tone: 'mist' };
+    /** 圖示沒有自己挑過：原本的畫法，或外殼跟著開場主題放的那一套（style dream） */
+    iconFree(i) { return (i.style === 'design' || i.style === 'dream') && i.deco === 'none' && !i.color; }
+    /** 手機現在用的 */
+    kitNow() {
+      const i = this.json('warmth.icons', null) || {}, d = ((this.json(LOOK, null) || {}).deco || {}).me || {}, D = this.KIT0.icons;
+      return { cs: this.get('warmth.chat.look.style') || 'warmth', clock: this.get('warmth.home.clockfont') || '', deco: d.f || 'none', icons: { style: i.style || D.style, shape: i.shape || D.shape, deco: i.deco || D.deco, color: i.color || '' }, tone: this.get('warmth.ui.tone') || 'mist' };
+    }
+    kitClean(o) {
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+      const r = {}, w = (v) => typeof v === 'string' && /^[a-z0-9]{2,12}$/.test(v), i = o.icons;
+      ['cs', 'deco', 'tone'].forEach((k) => { if (w(o[k])) r[k] = o[k]; });
+      if (['', 'sans', 'didone'].indexOf(o.clock) >= 0) r.clock = o.clock;
+      if (o.wall === 0) r.wall = 0;   // 桌布不換
+      if (i && typeof i === 'object' && w(i.style)) r.icons = { style: i.style, shape: w(i.shape) ? i.shape : 'squircle', deco: w(i.deco) ? i.deco : 'none', color: this.hx(i.color) ? i.color : '' };
+      return Object.keys(r).length ? r : null;
+    }
+    /** 把草稿裡的搭配寫進手機。每個 App 自己換過的圖示、各位 TA 的頭像框都留著；聊天排版與系統配色由呼叫的人換（它們有自己的開關） */
+    kitWrite(kit) {
+      const jobs = [], now = this.kitNow(), j = (v) => JSON.stringify(v);
+      if (kit.clock !== undefined && kit.clock !== now.clock) jobs.push(['warmth.home.clockfont', kit.clock || null]);
+      if (kit.icons && j(kit.icons) !== j(now.icons)) jobs.push(['warmth.icons', JSON.stringify(Object.assign({ v: 1 }, this.json('warmth.icons', null) || {}, kit.icons))]);
+      if (kit.deco && kit.deco !== now.deco) { const L = this.json(LOOK, null) || {}; L.deco = Object.assign({}, L.deco); L.deco.me = Object.assign({ d: 'none' }, L.deco.me, { f: kit.deco }); jobs.push([LOOK, JSON.stringify(L)]); }
+      const was = jobs.map((x) => [x[0], this.get(x[0])]);
+      if (!jobs.every((x) => this.set(x[0], x[1]))) { was.forEach((x) => this.set(x[0], x[1])); return false; }
+      jobs.forEach((x) => this.poke(x[0])); return true;
+    }
     fromTpl(id) {
       const t = this.tplOf(id);
       const icStyle = { glass: 'glass', liquid: 'glass', tech: 'line' }[t.mat] || 'tint';
@@ -329,11 +404,12 @@
         surfSh = dark ? '0 10px 24px -12px rgba(0,0,0,.6)' : '0 1px 2px rgba(60,40,20,.06), 0 10px 22px -12px rgba(60,40,20,.22)';
       }
       const W = this.wallOf(t.wp);
-      let wall = W.bg, wallDark = W.dark;
+      let wall = W.art ? this.wallArt(W, s.night) : W.bg, wallDark = W.dark || (!!W.art && !!s.night);
       if (t.wp === 'photo' && s.photo) { wall = s.photo; wallDark = true; }
       if (s.wall) { wall = s.wall; wallDark = this.lum(bg) < 0.2; }   // 專業工作室：用它自己的底色，不用主題桌布
       if (t.wp === 'upload' && s.upWall) { wall = 'center / cover no-repeat url("' + s.upWall + '")'; wallDark = true; }
-      if (t.mode !== 'auto' && t.wp === tp.wp && W.dark !== dark) {
+      if (W.art && t.mode === 'dark' && this.wpDef(tp, t.wp) && !W.dark) { wall = this.wallArt(W, true, false, true); wallDark = true; }
+      else if (t.mode !== 'auto' && this.wpDef(tp, t.wp) && W.dark !== dark) {
         wall = 'radial-gradient(70% 50% at 70% 8%, ' + this.rgba(ac, dark ? 0.35 : 0.4) + ', rgba(0,0,0,0) 70%), radial-gradient(60% 50% at 10% 90%, ' + this.rgba(ac2, dark ? 0.22 : 0.3) + ', rgba(0,0,0,0) 70%), linear-gradient(180deg, ' + this.mix(bg, dark ? '#FFFFFF' : '#000000', 0.04) + ', ' + bg + ')';
         wallDark = dark;
       }
@@ -341,7 +417,7 @@
       if (nite && t.wp === tp.wp) { wall = nw; wallDark = true; }
       if (tp === this.BASE && t.wp === tp.wp && s.sysWall) { wall = s.sysWall; wallDark = true; }
       const F = this.fontOf(t.font);
-      return { mine: raw && t.accent === tp.accent && !t.accent2 ? (nite ? tp.mineN : tp.mine) : null, cwall: raw ? (nite ? nw : this.wallOf(tp.wp).bg) : wall, bg, sf, tx, ac, ac2, muted, onAc, dark, surfA, surfSh, bf, wall, wallDark, font: F.ff, r2: Math.round(22 * t.radius), H };
+      return { mine: raw && t.accent === tp.accent && !t.accent2 ? (nite ? tp.mineN : tp.mine) : null, cwall: raw ? (nite ? nw : this.wallOf(tp.wp).bg) : /^url\("art\/themes\//.test(wall) ? this.wallArt(W, dark) : wall, bg, sf, tx, ac, ac2, muted, onAc, dark, surfA, surfSh, bf, wall, wallDark, font: F.ff, r2: Math.round(22 * t.radius), H };
     }
     chatBase(cfg, T, chatFont) {
       const st = this.CHATSTYLES.find((x) => x.id === cfg.chat.style) || this.CHATSTYLES[0];
@@ -403,7 +479,7 @@
       const tplId = this.hasTpl(src.tpl) ? src.tpl : null;
       if (!tplId) warn('不認得的主題「' + String(src.tpl).slice(0, 20) + '」，改用星夜玻璃');
       const out = this.fromTpl(tplId || 'star-glass');
-      const known = Object.keys(out).concat(['saved']);
+      const known = Object.keys(out).concat(['saved', 'kit']);
       const unknown = Object.keys(src).filter((k) => known.indexOf(k) < 0);
       if (unknown.length) notes.push({ lv: 'warn', t: '略過不認得的欄位：' + unknown.slice(0, 4).join('、') + (unknown.length > 4 ? '…' : '') });
       const ids = (arr) => arr.map((x) => x.id);
@@ -461,6 +537,7 @@
         run(L, src.lens, { blur: { r: [0, 4] }, distort: { r: [0, 90] }, disp: { r: [0, 100] }, bevel: { r: [6, 44] }, tint: { r: [0, 40] }, hi: { r: [0, 100] }, ang: { r: [0, 360] }, thick: { r: [0.2, 1] }, backend: { e: ['auto', 'svg', 'frost', 'solid'] } }, 'lens.');
         out.lens = L;
       }
+      const kt = this.kitClean(src.kit); if (kt) out.kit = kt;
       const pt = this.partsOf(src.parts); if (pt) out.parts = pt;
       return { tok: out, notes, fixed };
     }
@@ -645,7 +722,7 @@
     savedPhoto() { const w = this.json('warmth.wallpaper', null); return w && w.bg ? String(w.bg) : ''; }
 
     // 把一套主題套到整支手機。tok 可以缺欄位（市場、專業工作室只帶顏色），會用那個主題的預設補滿。
-    // opt：{ env, wallpaper: false＝不動主畫面桌布, chat: false＝不動聊天室, clean: false＝tok 已經整理過 }
+    // opt：{ env, wallpaper: false＝不動主畫面桌布, chat: false＝不動聊天室, clean: false＝tok 已經整理過, own: true＝聊天排版有自己的畫面（底留給它畫，只換氣泡） }
     apply(tok, opt) {
       opt = opt || {};
       const prev = this.json('warmth.tokens', null);
@@ -656,11 +733,12 @@
         if (prev && typeof prev === 'object') ['binds', 'saved', 'player', 'desk'].forEach((k) => { if (prev[k] && !(tok || {})[k]) base[k] = prev[k]; });
         t = this.sanitize(Object.assign(base, tok || {})).tok;
       }
+      if (t && t.kit) { t = Object.assign({}, t); delete t.kit; }   // 搭配寫在別的設定裡，不跟著主題存
       const env = Object.assign({ photo: this.savedPhoto(), night: this.night() }, opt.env || {});
       if (this.plain(t) && opt.chat !== false) return this.reset(t, prev, opt.wallpaper === false);
       const { skin, T } = this.skinOf(t, env);
       // 在「原本的樣子」上只換了氣泡：聊天室的底照系統的（日夜、系統配色都還會跟），氣泡放進「給所有聊天」那一格
-      const light = t.tpl === this.BASE.id && this.baseChat(t);
+      const light = (t.tpl === this.BASE.id && this.baseChat(t)) || (!!opt.own && t.chat.style === 'follow' && t.chat.bg === 'follow');
       if (light) skin.chat.active = false;
       const S = this.SKINS.find((x) => x.id === (t.player || {}).skin) || this.SKINS[0];
       const old = this.json(SKIN, null);
@@ -701,7 +779,7 @@
       return { ok: true, tok, base: true };
     }
     // 套用前後各記一次：換完不喜歡，按一下就回到上一個樣子。照片桌布只有真的被換掉時才記（省空間）；存不下就照實說
-    SNAP = ['warmth.theme', 'warmth.tokens', 'warmth.player', 'warmth.bubbles', SKIN, 'warmth.wallpaper', LOOK, 'warmth.ui.parts', 'warmth.ui.tone', 'warmth.ui.surface', 'warmth.home.clockfont', 'warmth.chat.look.style'];
+    SNAP = ['warmth.theme', 'warmth.tokens', 'warmth.player', 'warmth.bubbles', SKIN, 'warmth.wallpaper', LOOK, 'warmth.ui.parts', 'warmth.ui.tone', 'warmth.ui.surface', 'warmth.home.clockfont', 'warmth.chat.look.style', 'warmth.icons'];
     snap() { const o = {}; this.SNAP.forEach((k) => { o[k] = this.get(k); }); return o; }
     keepPrev(before, name) {
       const k = {}, now = {}; this.SNAP.forEach((x) => { const v = this.get(x); if (v !== before[x]) { k[x] = before[x]; now[x] = this.sig(v); } });
@@ -753,8 +831,8 @@
     }
     // 給 Studio 的實例：資料表共用同一份，純計算的函式照原本的名字放上去
     into(inst) {
-      ['FONTLIB', 'FONT_LEGACY', 'FONT_BASE', 'BASE', 'TPL', 'WALLS', 'CHATSTYLES', 'BUBBLES', 'FRAMES', 'CHATBG', 'SKINS', 'SHAPES'].forEach((k) => { inst[k] = this[k]; });
-      ['hx', 'toHex', 'rgba', 'mix', 'lum', 'contrast', 'inkOn', 'toHsl', 'hsl', 'autoAc2', 'fontById', 'fontIds', 'fontFam', 'fontOf', 'tplOf', 'hasTpl', 'wallOf', 'fromTpl', 'resolveB', 'bubbleCss', 'presetToB', 'findBad', 'sanitize', 'bubbleSch'].forEach((k) => { inst[k] = this[k].bind(this); });
+      ['FONTLIB', 'FONT_LEGACY', 'FONT_BASE', 'BASE', 'TPL', 'KITS', 'WALLS', 'CHATSTYLES', 'BUBBLES', 'FRAMES', 'CHATBG', 'SKINS', 'SHAPES'].forEach((k) => { inst[k] = this[k]; });
+      ['hx', 'toHex', 'rgba', 'mix', 'lum', 'contrast', 'inkOn', 'toHsl', 'hsl', 'autoAc2', 'fontById', 'fontIds', 'fontFam', 'fontOf', 'tplOf', 'hasTpl', 'wallOf', 'wallThumb', 'wpDef', 'kitBub', 'kitOf', 'fromTpl', 'resolveB', 'bubbleCss', 'presetToB', 'findBad', 'sanitize', 'bubbleSch'].forEach((k) => { inst[k] = this[k].bind(this); });
       this.imported = () => (inst.state && inst.state.fontImp) || [];
       return this;
     }
