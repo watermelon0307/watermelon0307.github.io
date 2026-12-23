@@ -164,7 +164,10 @@ html[data-chat-kit="scrap"] .cs-nav .bd{border-radius:var(--k-r5);background:var
 
 /* ===== 三、聊天室 ===== */
 /* 底：整張拼貼（向量＋自己算的黑白照片）；使用者換了桌布會蓋在上面 */
-html[data-chat-kit="scrap"] .cr-room{background:var(--k-room) center top/cover no-repeat,var(--k-b)!important}
+html[data-chat-kit="scrap"]{--k-v:rgba(255,255,255,.34)}
+html.wk-night[data-chat-kit="scrap"]{--k-v:rgba(0,0,0,.36)}
+/* 對話中段壓一層薄紙，拼貼退後一步，字先被看見 */
+html[data-chat-kit="scrap"] .cr-room{background:linear-gradient(transparent 26%,var(--k-v) 42% 76%,transparent 90%),var(--k-room) center top/cover no-repeat,var(--k-b)!important}
 html[data-chat-kit="scrap"]{--cr-toast-top:114px}
 html[data-chat-kit="scrap"] .cr-room .cr-top{min-height:104px;box-sizing:border-box;margin:0!important;padding:43px 9px 14px!important;gap:6px!important;border-radius:0!important;background:var(--k-hd)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-chat-style="scrapbow"] .cr-room .cr-top{min-height:107px;padding-bottom:17px!important}
@@ -288,7 +291,7 @@ html[data-chat-kit="scrap"] .cr-room .xz-os-tx{color:var(--cr-ink)}
 html[data-chat-kit="scrap"] .cr-room .xt-wrap{margin:22px 0 0!important}
 html[data-chat-kit="scrap"] .cr-room .xt-hd{min-height:36px;border-radius:var(--k-r2);background:var(--k-b)!important;color:var(--cr-ink)!important;box-shadow:var(--k-n)!important}
 html[data-chat-kit="scrap"] .cr-room .xt-ic b{opacity:1;border-radius:0;background:var(--k-l)}
-html[data-chat-kit="scrap"] .cr-room .xt-body{margin-top:8px;border-radius:var(--k-r2);background:linear-gradient(var(--k-rule),var(--k-rule)) 0 100%/100% 1px,var(--k-b)!important;color:var(--cr-ink)!important;box-shadow:var(--k-n)!important}
+html[data-chat-kit="scrap"] .cr-room .xt-body{margin-top:8px;border-radius:var(--k-r2);background:linear-gradient(var(--k-rule),var(--k-rule)) 0 100%/100% 1px no-repeat,var(--k-b)!important;color:var(--cr-ink)!important;box-shadow:var(--k-n)!important}
 html[data-chat-kit="scrap"] .cr-room .xt-note{font-style:normal}
 html[data-chat-kit="scrap"] .cr-room :is(.xt-raw,.xt-mems > b){color:var(--cr-ink-3)!important}
 html[data-chat-kit="scrap"] .cr-room .xt-mem{border-radius:var(--k-r2);background:var(--k-b2)!important}

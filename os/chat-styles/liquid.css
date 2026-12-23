@@ -193,7 +193,9 @@ html[data-chat-style="liquid"] .cr-room .cr-row > .cr-col > .cr-hd{display:block
 html[data-chat-style="liquid"] .cr-room .cr-mine > .cr-col > .cr-hd{left:auto;right:-6px}
 html.wos-meav-none[data-chat-style="liquid"] .cr-room .cr-row > .cr-meav::after{top:-2px;right:-3px;bottom:auto;width:14px;height:14px;background:var(--c-acc);color:var(--c-on-acc);font:600 11px/13px var(--c-sans);box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 html[data-chat-style="liquid"] .cr-room .cr-hd :is(.cr-name,.cr-hdd){display:none!important}
-html[data-chat-style="liquid"] .cr-room .cr-hd .cr-ht{display:block;font:500 10.5px/14px var(--c-sans);letter-spacing:-.01em;color:var(--cr-ink-3);text-shadow:var(--l-txt)}
+html[data-chat-style="liquid"] .cr-room .cr-hd .cr-ht{display:block;font:500 10.5px/14px var(--c-sans);letter-spacing:-.01em;color:var(--cr-ink);background:radial-gradient(closest-side,var(--l-halo),transparent);text-shadow:var(--l-txt)}
+html[data-chat-style="liquid"]{--l-halo:rgba(255,255,255,.6)}
+html.wk-night[data-chat-style="liquid"]{--l-halo:rgba(8,9,13,.4)}
 html[data-chat-style="liquid"] .cr-room .cr-their .cr-meta{display:none!important}
 html[data-chat-style="liquid"] .cr-room .cr-mine .cr-meta{align-self:flex-end;margin:-2px 8px 0 0;padding:0!important;color:var(--cr-ink-3)!important;font:500 11px/14px var(--c-sans)!important;letter-spacing:0!important;text-shadow:var(--l-txt)}
 html[data-chat-style="liquid"] .cr-room .cr-mine:not(.g-last) .cr-meta:not([data-st="fail"]){display:none!important}
