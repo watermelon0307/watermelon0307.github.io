@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在生命檔案比較角色近七天內兩個日期的活動時間，篩選有變化的活動，再回到單日紀錄。">
+<title>餘溫｜角色生活兩日比較</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#week">進入</a><a href="#days">讀表</a><a href="#filter">篩選</a><a href="#swap">交換</a><a href="#earlier">選日</a><a href="#single">回顧</a>
+</div></nav>
+<main>
+<section id="week">
+<header><span>餘溫　LIVING SOUL</span><span>01 / 06</span></header>
+<h1>小澄這兩天在忙什麼？</h1>
+<p>打開小澄的「生命檔案」，展開「模擬活動」和「近 7 天的生活紀錄」，按「比較兩天」。</p>
+<figure><img src="warmth-compare-days/week.png" width="390" height="844" alt="生命檔案的每週摘要。近七天裡有三天可查看，按鈕在近期心境下方。"></figure>
+<p class="note">至少要有兩天可查看的紀錄。畫面只比對角色已模擬的活動，不會替空白時段補上行程。</p>
+<footer><span>角色生活兩日比較 · 手機操作圖</span><a href="#days">先讀兩天的數字</a></footer>
+</section>
+<section id="days">
+<header><span>餘溫　LIVING SOUL</span><span>02 / 06</span></header>
+<h2>閱讀時間少了 60 分鐘</h2>
+<p>左邊是基準日，右邊是比較日。「看書學東西」從 150 分鐘變成 90 分鐘，增減欄就顯示 −60。</p>
+<figure><img src="warmth-compare-days/days.png" width="390" height="844" alt="12 月 17 日記錄了 1440 分鐘，18 日有 1050 分鐘。休息和工作各少了 150 分鐘。"></figure>
+<p class="note">兩天的總時長不同。18 日的紀錄只到下午，不能從這張表推斷小澄不愛看書了。</p>
+<footer><span>角色生活兩日比較 · 手機操作圖</span><a href="#filter">找出改變的活動</a></footer>
+</section>
+<section id="filter">
+<header><span>餘溫　LIVING SOUL</span><span>03 / 06</span></header>
+<h2>只看有變化的活動</h2>
+<p>勾選「只看有變化的活動」。兩天睡眠都記到 390 分鐘，畫面會把這一列收起來。</p>
+<figure><img src="warmth-compare-days/filter.png" width="390" height="844" alt="畫面列出時間有差異的活動。「做點東西」增加了 60 分鐘，最下方列出兩天合計。"></figure>
+<p class="note">篩選不影響合計。某一列的 0 代表這一天沒有記到這項活動，不表示每一分鐘都有紀錄。</p>
+<footer><span>角色生活兩日比較 · 手機操作圖</span><a href="#swap">換個方向看</a></footer>
+</section>
+<section id="swap">
+<header><span>餘溫　LIVING SOUL</span><span>04 / 06</span></header>
+<h2>讓 18 日當基準</h2>
+<p>按「交換日期」，把原本的比較日放到左邊。「看書學東西」從 90 分鐘變成 150 分鐘，現在是 +60。</p>
+<figure><img src="warmth-compare-days/swap.png" width="390" height="844" alt="日期欄位已對調。篩選仍然勾著，最下方合計的差異是 +390 分鐘。"></figure>
+<p class="note">增減一律用右邊減左邊。換日期時會重新確認兩天是否都能查看。</p>
+<footer><span>角色生活兩日比較 · 手機操作圖</span><a href="#earlier">再選一天</a></footer>
+</section>
+<section id="earlier">
+<header><span>餘溫　LIVING SOUL</span><span>05 / 06</span></header>
+<h2>也能比較不相鄰的兩天</h2>
+<p>取消篩選。打開右邊的日期選單，選 16 日。當天只記錄了 150 分鐘，這段時間的閱讀就佔了 60 分鐘。</p>
+<figure><img src="warmth-compare-days/earlier.png" width="390" height="844" alt="選單左邊是 18 日，右邊是 16 日。右邊只記到休息和閱讀，其他活動都顯示 0。"></figure>
+<p class="note">日期採用角色當地時間。只有兩天可查看時，可以直接交換。超過兩天就能從選單挑日期。</p>
+<footer><span>角色生活兩日比較 · 手機操作圖</span><a href="#single">回到單日紀錄</a></footer>
+</section>
+<section id="single">
+<header><span>餘溫　LIVING SOUL</span><span>06 / 06</span></header>
+<h2>看看那天的細節</h2>
+<p>關閉比較，回到近七天的清單。在 17 日下方按「回看這一天」，可以核對整天的活動時長。</p>
+<figure><img src="warmth-compare-days/single.png" width="390" height="844" alt="12 月 17 日的生活回顧。活動合計依時間排列，上方還有當日時段可選。"></figure>
+<p class="note">有保留最近 24 小時的時段時，才會出現「當日時段」。心情也只在允許顯示且有取樣時列出。</p>
+<footer><span>角色生活兩日比較 · 手機操作圖</span><a href="../index.html">回到餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

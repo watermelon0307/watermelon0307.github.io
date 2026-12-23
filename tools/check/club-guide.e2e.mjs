@@ -7,6 +7,13 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['KEEP_NAMES','keep-names','v1696'],
+  ['COMPARE_DAYS','compare-days','v1694'],
+  ['ROOM_NAMES','room-names','v1693'],
+  ['FLOW_REVIEW','flow-review','v1691'],
+  ['ROOM_COMPARE','room-compare','v1690'],
+  ['ROOM_BRIEF','room-brief','v1689'],
+  ['CLOUD_BOARDS','cloud-boards','v1688',790],
   ['LAYOUT_MERGE','layout-merge','v1687'],
   ['CITY_PARTY','city-party','v1685'],
   ['STATION_GARDEN','station-garden','v1674'],
@@ -60,7 +67,7 @@ const guides=[
   ['OUTINGS','outings','v1626'],
   ['CLUB','club','v1624'],
 ];
-const [flag,name,edition]=guides.find(([flag])=>process.env[flag+'_GUIDE']==='1')||guides.at(-1);
+const [flag,name,edition,photoHeight=844]=guides.find(([flag])=>process.env[flag+'_GUIDE']==='1')||guides.at(-1);
 const slug='warmth-'+name;
 const {browser,page,base,srv}=await localBrowser({width:390,height:844},[],{mobileTouch:true});
 try{
@@ -77,12 +84,12 @@ try{
       const id=await el.getAttribute('id');
       await links.nth(i).tap();
       await page.waitForURL('**/'+slug+'.html#'+id);
-      assert(await el.evaluate(async step=>{
+      assert(await el.evaluate(async (step,height)=>{
         const img=step.querySelector('img');
         await img.decode();
-        return img.alt.trim() && img.naturalWidth===390 && img.naturalHeight===844 &&
+        return img.alt.trim() && img.naturalWidth===390 && img.naturalHeight===height &&
           img.clientWidth>=260 && document.documentElement.scrollWidth<=innerWidth;
-      }));
+      },photoHeight));
     }
     console.log('✓',width,'six steps and complete images');
   }
