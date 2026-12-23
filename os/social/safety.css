@@ -1,0 +1,39 @@
+/* 帳號安全、AI 權限中心、匯出、註銷：只用 kit.css 的變數，霧、夜、粉跟著換 */
+.sf-head { margin: 2px 24px 22px; } .sf-head svg { display: block; width: 100%; height: auto; margin: -6px 0 6px; overflow: visible; }
+.sf-head h2 { margin: 0; font: 600 25px/1.4 var(--serif); letter-spacing: .03em; } .sf-head p { margin: 3px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.sf-th { fill: none; stroke: var(--ink3); stroke-width: 1; stroke-linecap: round; opacity: .55; }
+.sf-ch { fill: none; stroke: var(--ink3); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; } .sf-ch .bk { fill: var(--surface); }
+.sf-ch.on { stroke: var(--ink); } .sf-ch.on .bk { fill: url(#sf-iris); stroke: var(--sel); } .sf-ch.off .bk { stroke-dasharray: 2.4 3.2; }
+.sf-sw { transform-box: fill-box; transform-origin: 50% 0; animation: sf-sway 5.5s ease-in-out infinite alternate; } .sf-sw.b { animation-duration: 6.6s; animation-delay: -2s; } .sf-sw.c { animation-duration: 7.4s; animation-delay: -4s; }
+@keyframes sf-sway { from { transform: rotate(-1.7deg); } to { transform: rotate(1.7deg); } }
+@media (prefers-reduced-motion: reduce) { .sf-sw { animation: none; } }
+.sf-warn { display: flex; gap: 12px; margin: 0 20px 18px; padding: 15px 16px; border-radius: 18px; background: var(--bad-soft); color: var(--ink); font-size: 14px; line-height: 1.6; } .sf-warn .so-i { flex: none; --i: 20px; margin-top: 1px; color: var(--bad); } .sf-warn b { display: block; font-weight: 600; } .sf-warn span span { color: var(--ink2); } .sf-warn.calm { background: var(--surface2); } .sf-warn.calm .so-i { color: var(--ink2); }
+.so-sb .sf-warn { margin: 0 0 16px; }
+.sf-dev { display: flex; align-items: center; gap: 14px; margin: 0 24px 22px; } .sf-dev > svg { flex: none; width: 74px; height: 74px; } .sf-dev b { display: block; font: 600 23px/1.35 var(--serif); } .sf-dev small { font-size: 13.5px; color: var(--ink2); }
+.sf-qr { display: grid; justify-items: center; gap: 14px; margin: 2px 0 20px; } .sf-qr .so-qr { width: 196px; padding: 14px; border-radius: 20px; box-sizing: border-box; }
+.sf-key { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 0 6px 0 16px; border-radius: 16px; box-sizing: border-box; background: var(--surface2); } .sf-key code { flex: 1; min-width: 0; font: 500 14px/1.5 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .06em; overflow-wrap: anywhere; padding: 8px 0; }
+.so-in1.sf-code { height: 60px; padding-left: calc(16px + .34em); font: 500 26px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .34em; text-align: center; } .so-in1.sf-code::placeholder { letter-spacing: .02em; font: 400 15px/1 var(--sans); }
+.sf-letter { display: block; width: 100%; box-sizing: border-box; padding: 15px 16px 16px; text-align: left; } .sf-letter + .sf-letter { border-top: 1px solid var(--line); } .sf-letter header { display: flex; align-items: baseline; gap: 10px; } .sf-letter b { flex: 1; font-weight: 600; font-size: 15.5px; } .sf-letter time { font-size: 12.5px; color: var(--ink2); } .sf-letter p { margin: 4px 0 0; font-size: 14px; line-height: 1.65; color: var(--ink2); white-space: pre-line; overflow-wrap: anywhere; } .sf-letter.new b::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--sel); vertical-align: 2px; }
+.sf-gap { height: 28px; }
+/* 註銷：十顆珠子串在一條線上，過一天亮一顆 */
+.sf-bead { fill: var(--solid); stroke: var(--ink3); stroke-width: 1; } .sf-bead.on { fill: url(#sf-iris); stroke: var(--sel); } .sf-bead.end { stroke: var(--bad); stroke-width: 1.3; }
+.sf-num { font: 400 11.5px/1 var(--serif); fill: var(--ink2); text-anchor: middle; }
+.sf-day { font: 600 32px/1.3 var(--serif) !important; } .sf-day i { font-style: normal; font-size: 42px; margin: 0 7px; font-variant-numeric: lining-nums; }
+.sf-facts { padding: 4px 16px; } .sf-fact { display: flex; gap: 14px; padding: 12px 0; font-size: 14.5px; line-height: 1.55; } .sf-fact + .sf-fact { border-top: 1px solid var(--line); } .sf-fact > b { flex: 0 0 6.2em; font-weight: 600; } .sf-fact > span { flex: 1; min-width: 0; color: var(--ink2); }
+/* AI 權限中心：一隻眼睛，有授權就睜開 */
+.sf-eye .lid { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; } .sf-eye .lash { fill: none; stroke: var(--ink3); stroke-width: 1; stroke-linecap: round; } .sf-eye .iris { fill: url(#sf-iris); stroke: var(--sel); stroke-width: 1.1; } .sf-eye .star { fill: var(--ink); } .sf-eye .orb { fill: none; stroke: var(--ink3); stroke-width: .9; opacity: .6; stroke-dasharray: 1 5; stroke-linecap: round; }
+.sf-eye .look { animation: sf-look 9s ease-in-out infinite; } @keyframes sf-look { 0%, 34%, 100% { transform: none; } 42%, 58% { transform: translateX(7px); } 66%, 84% { transform: translateX(-6px); } }
+@media (prefers-reduced-motion: reduce) { .sf-eye .look { animation: none; } }
+.sf-uses .so-row-x > small { white-space: normal; }
+/* 通知：一串風鈴，開著才會動 */
+.sf-bell .bk { fill: var(--surface); stroke: var(--ink3); stroke-width: 1.1; } .sf-bell path, .sf-bell circle { fill: none; stroke: var(--ink3); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; } .sf-bell.on .bk { fill: url(#sf-iris); stroke: var(--sel); } .sf-bell.on path:not(.bk), .sf-bell.on circle { stroke: var(--ink); }
+.sf-bell .sw { transform-box: fill-box; transform-origin: 50% 0; } .sf-bell.on .sw { animation: sf-sway 3.800s ease-in-out infinite alternate; } .sf-bell.on .sw.b { animation-duration: 4.700s; animation-delay: -1.300s; } .sf-bell.on .sw.c { animation-duration: 5.300s; animation-delay: -3s; }
+@media (prefers-reduced-motion: reduce) { .sf-bell .sw { animation: none !important; } }
+.sf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sf-two .so-fld { margin: 0; }
+/* 匯出：一只玻璃信匣，整理時光從底下慢慢升上來 */
+.sf-box .gl { fill: var(--surface); stroke: var(--ink3); stroke-width: 1.1; stroke-linejoin: round; } .sf-box .sh { fill: var(--solid); stroke: var(--ink3); stroke-width: 1; } .sf-box .ln { fill: none; stroke: var(--ink3); stroke-width: 1; stroke-linecap: round; }
+.sf-box .up { fill: url(#sf-iris); transform-box: fill-box; transform-origin: 50% 100%; transition: transform .5s ease; } .sf-box.on .gl { stroke: var(--sel); } .sf-box.on .ln { stroke: var(--ink2); }
+.sf-go { display: flex; align-items: baseline; gap: 4px; margin: 2px 24px 12px; } .sf-go b { font: 600 46px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; } .sf-go small { font: 600 18px/1 var(--serif); color: var(--ink2); } .sf-go + .so-prog { margin: 0 24px; } .sf-step { margin: 12px 24px 0; font-size: 14px; color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { .sf-box .up { transition: none; } }
+.sf-note { margin: 0 24px 6px; font-size: 13.5px; line-height: 1.7; color: var(--ink2); } .sf-note.bad { color: var(--bad); }

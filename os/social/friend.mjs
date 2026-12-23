@@ -42,6 +42,7 @@ export function openFriend(stage, { id, ask } = {}) {
     // 上面還疊著別的頁（剛送出檢舉）就先不動，等回到這一頁再換成名片
     const leave = () => { if (!v.alive || stage.top !== v) return; dropFriend(id); openPerson(stage, { id }); v.close(); };
     let mail = false; rpc('box_of', { p_user: id }).then((x) => { mail = !!x?.live; if (mail && v.alive && f) v.redraw(); }, () => {});   // 對方開了匿名箱才有這一列
+    let gone = null; rpc('fading').then((x) => { gone = x?.[id] || null; if (gone && v.alive && f) v.redraw(); }, () => {});   // 對方正在註銷帳號（十天內可以取消）
     let hut = false; import('../den/room.mjs').then((m) => m.open(id)).then((x) => { hut = x; if (hut && v.alive && f) v.redraw(); }, () => {});   // 對方讓我看小窩才有這一列
     const load = async () => {
       error = null;
@@ -90,6 +91,7 @@ export function openFriend(stage, { id, ask } = {}) {
             h('dl.fr-facts', nameOf(f) !== f.nickname && [h('dt', '暱稱'), h('dd', name(f.nickname))],
               f.handle && [h('dt', '虹信號'), h('dd', h('button', { 'aria-label': '複製虹信號', onclick: async () => stage.toast((await copy(f.handle)) ? '已複製虹信號' : '複製不了，請長按選取') }, h('span.so-clip', name(f.handle)), icon('copy')))])),
           h('button.fr-face', { 'aria-label': '看名片', onclick: () => go(stage, 'home', { user: id }) }, avatar(f, 88, { dot: f.online }))),
+        gone && h('p.fr-sign', { key: 'gone', role: 'status' }, '帳號將於 ' + time.date(gone) + '註銷'),
         mood && h('div.fr-say', { key: 'mood' }, moodTag(mood)), f.sign && h('p.fr-sign', { key: 'sign', 'data-no-hans': '' }, f.sign),
         ask.length > 0 && section(null, { key: 'ask' }, list(ask.map(([glyph, title, sub, fn], i) => row({ key: i, icon: glyph, tone: 't3', title, sub, value: '待回覆', onclick: fn })))),
 

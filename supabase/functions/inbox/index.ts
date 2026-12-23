@@ -39,6 +39,7 @@
 //   全部帳號合計 INBOX_TOTAL_MB；送的次數同時用記憶體與資料庫算（換一台執行個體也算得到）。
 
 import { originOk, siteList } from "../_shared/origins.ts";
+import { needsSecond } from "../_shared/second.ts";
 
 const VERSION = 1;
 const MAX_IMAGE = 1536 * 1024;              // 一張圖最多 1.5 MB（捷徑先「調整影像大小」到寬 1080～1280 就遠小於這個）
@@ -222,7 +223,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     try { r = await fx(base() + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey } }); } catch { return null; }
     if (!r.ok) return null;
     const u = await r.json().catch(() => null);
-    if (!u || !u.id) return null;
+    if (!u || !u.id || needsSecond(u, token)) return null;
     if (jwts.size > 500) jwts.clear();
     jwts.set(token, { uid: String(u.id), exp: now() + 5 * 60_000 });
     return String(u.id);

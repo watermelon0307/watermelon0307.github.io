@@ -21,6 +21,8 @@ create table if not exists auth.sessions (
   id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade,
   created_at timestamptz default now(), updated_at timestamptz default now(), refreshed_at timestamp, user_agent text, ip inet,
   aal text, factor_id uuid, not_after timestamptz);
+create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade, friendly_name text, factor_type text, status text, secret text, created_at timestamptz default now(), updated_at timestamptz default now());
+create table if not exists auth.webauthn_credentials (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade, credential_id text, friendly_name text, created_at timestamptz default now(), last_used_at timestamptz);
 create table if not exists auth.refresh_tokens (token text primary key, session_id uuid references auth.sessions(id) on delete cascade, user_id uuid, revoked boolean default false);
 create table if not exists auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users(id) on delete cascade, provider text, identity_data jsonb);
 create or replace function auth.uid() returns uuid language sql stable as $$

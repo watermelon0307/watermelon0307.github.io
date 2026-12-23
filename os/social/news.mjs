@@ -86,6 +86,7 @@ export function start() {
   off = () => { cut?.(); clearInterval(beat); document.removeEventListener('visibilitychange', wake); };
   window.WarmthNews = { unlock };   // 有這個就代表外殼在響：聊天首頁、聊天室不重複響；第一個手勢由 os/bridge.js 轉告
   prefs.get('ring:default').catch(() => {});
+  import('./quiet.mjs').then((m) => m.mirror()).catch(() => {});   // 夜間勿擾也套用到背景推播
   look();
 }
 export function stop() { off?.(); off = null; clearTimeout(timer); hang(); owner = ''; last = null; delete window.WarmthNews; }

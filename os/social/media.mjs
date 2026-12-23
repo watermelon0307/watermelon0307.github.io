@@ -120,8 +120,8 @@ export async function save(content, filename, type = 'application/octet-stream')
 }
 
 // ---------- 錄音 ----------
-/** 開一個錄音面板，回傳 { data, secs, wave:[0-1…] } 或 null。聽過、確認了才算數 */
-export async function record(stage, { max = 60, title = '錄一段語音' } = {}) {
+/** 開一個錄音面板，回傳 { data, secs, wave:[0-1…] } 或 null。聽過、確認了才算數。onstart(聲音串流, 面板)＝真的開始錄了；below('rec'|'done')＝下面多放的東西（字幕） */
+export async function record(stage, { max = 60, title = '錄一段語音', onstart, below } = {}) {
   let media;
   try { media = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { stage.toast(e?.name === 'NotFoundError' ? '找不到麥克風。' : '沒有麥克風權限。到系統設定允許之後再試一次。'); return null; }
   const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg'].find((t) => window.MediaRecorder?.isTypeSupported(t)) || '', rec = new MediaRecorder(media, { mimeType: type || undefined, audioBitsPerSecond: 32000 });
@@ -129,23 +129,23 @@ export async function record(stage, { max = 60, title = '錄一段語音' } = {}
   if (an) { an.fftSize = 512; ac.createMediaStreamSource(media).connect(an); }
   const buf = an && new Uint8Array(an.fftSize), stop = () => { clearInterval(tick); media.getTracks().forEach((t) => t.stop()); ac?.close?.().catch(() => {}); if (rec.state !== 'inactive') rec.stop(); };
   const bars = (list, on) => h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '3px', height: '72px' }, 'aria-hidden': 'true' }, list.map((x) => h('i', { style: { width: '4px', borderRadius: '2px', height: 6 + x * 62 + 'px', background: on ? 'var(--acc)' : 'var(--ink3)' } })));
-  const s = stage.sheet({ title, onClose: () => { document.removeEventListener('visibilitychange', gone); stop(); }, body: () => h('div', { style: { textAlign: 'center', padding: '8px 0 4px' } }, mode === 'rec' ? bars([...Array(Math.max(0, 36 - wave.length)).fill(0), ...wave.slice(-36)], true) : bars(sample(wave, 36), false), h('p.so-num', { style: { font: '500 30px/1.4 var(--latin)' } }, time.track(secs)), h('p', { style: { fontSize: '13px', color: 'var(--ink2)' } }, mode === 'rec' ? '最長 ' + max + ' 秒' : '聽過沒問題再用'), mode === 'done' && h('div', { style: { marginTop: '16px' } }, voice(data, secs, { wave }))) });
+  const s = stage.sheet({ title, onClose: () => { document.removeEventListener('visibilitychange', gone); stop(); }, body: () => h('div', { style: { textAlign: 'center', padding: '8px 0 4px' } }, mode === 'rec' ? bars([...Array(Math.max(0, 36 - wave.length)).fill(0), ...wave.slice(-36)], true) : bars(sample(wave, 36), false), h('p.so-num', { style: { font: '500 30px/1.4 var(--latin)' } }, time.track(secs)), h('p', { style: { fontSize: '13px', color: 'var(--ink2)' } }, mode === 'rec' ? '最長 ' + max + ' 秒' : '聽過沒問題再用'), below?.(mode), mode === 'done' && h('div', { style: { marginTop: '16px' } }, voice(data, secs, { wave }))) });
   const feet = () => s.foot(mode === 'rec' ? [btn('停止', () => finish(), { kind: 'main', icon: 'square' })] : [btn('重錄', () => { s.close('again'); }), btn('使用', () => s.close('ok'), { kind: 'main' })]);
   const finish = () => { if (mode !== 'rec') return; clearInterval(tick); secs = Math.max(1, Math.round((Date.now() - t0) / 1000)); rec.stop(); };
   const gone = () => { if (document.hidden) finish(); };
   document.addEventListener('visibilitychange', gone);
   rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   rec.onstop = async () => { media.getTracks().forEach((t) => t.stop()); if (!s.open) return; const b = new Blob(chunks, { type: (rec.mimeType || 'audio/webm').split(';')[0] }); data = await readData(b); out = { data, secs, wave: sample(wave, 40).map((x) => Math.round(x * 100) / 100) }; mode = 'done'; s.redraw.now(); feet(); };
-  rec.start(500); feet();
+  rec.start(500); onstart?.(media, s); feet();
   tick = setInterval(() => { secs = (Date.now() - t0) / 1000; if (an) { an.getByteTimeDomainData(buf); let p = 0; for (const x of buf) p = Math.max(p, Math.abs(x - 128)); wave.push(Math.min(1, p / 90)); } else wave.push(.3); if (secs >= max) finish(); else s.redraw(); }, 100);
-  const r = await s.done; return r === 'ok' ? out : r === 'again' ? record(stage, { max, title }) : null;
+  const r = await s.done; return r === 'ok' ? out : r === 'again' ? record(stage, { max, title, onstart, below }) : null;
 }
 const sample = (list, n) => { if (!list.length) return Array(n).fill(.1); const o = []; for (let i = 0; i < n; i++) { const a = Math.floor(i * list.length / n), b = Math.max(a + 1, Math.floor((i + 1) * list.length / n)); o.push(Math.max(...list.slice(a, b))); } return o; };
 
 // ---------- 播放一段語音 ----------
 let playing = null;
-/** voice(網址或回傳網址的函式, 秒數, { wave })：一次只會播一個 */
-export function voice(src, secs, { wave, key } = {}) {
+/** voice(網址或回傳網址的函式, 秒數, { wave, ontime(秒, 正在播) })：一次只會播一個 */
+export function voice(src, secs, { wave, key, ontime } = {}) {
   const a = new Audio(); let ready = false; a.preload = 'none';
   const bars = h('span', { style: { flex: 1, display: 'flex', alignItems: 'center', gap: '2px', height: '26px', minWidth: 0, overflow: 'hidden' }, 'aria-hidden': 'true' }, sample(wave || [], 28).map((x) => h('i', { style: { flex: '1 1 2px', maxWidth: '3px', borderRadius: '2px', height: 4 + x * 20 + 'px', background: 'currentColor', opacity: .35 } })));
   const clock = h('span.so-num', { style: { fontSize: '13px', color: 'var(--ink2)', minWidth: '34px', textAlign: 'right' } }, time.track(secs)), b = iconBtn('play', '播放', async () => {
@@ -153,7 +153,7 @@ export function voice(src, secs, { wave, key } = {}) {
     if (playing && playing !== a) playing.pause(); playing = a;
     try { if (!ready) { a.src = typeof src === 'function' ? await src() : src; ready = true; } await a.play(); } catch { paint(clock, '播不出來'); }
   });
-  const show = () => { const on = !a.paused, p = secs ? a.currentTime / secs : 0; paint(b, icon(on ? 'pause' : 'play')); b.setAttribute('aria-label', on ? '暫停' : '播放'); [...bars.children].forEach((x, i, l) => { x.style.opacity = i / l.length < p ? .95 : .35; }); paint(clock, time.track(on || a.currentTime ? a.currentTime : secs)); };
+  const show = () => { const on = !a.paused, p = secs ? a.currentTime / secs : 0; paint(b, icon(on ? 'pause' : 'play')); b.setAttribute('aria-label', on ? '暫停' : '播放'); [...bars.children].forEach((x, i, l) => { x.style.opacity = i / l.length < p ? .95 : .35; }); paint(clock, time.track(on || a.currentTime ? a.currentTime : secs)); ontime?.(a.currentTime, on); };
   for (const e of ['play', 'pause', 'timeupdate']) a.addEventListener(e, show);
   a.addEventListener('ended', () => { a.currentTime = 0; show(); });
   return h('div', { key, keep: true, gone: () => a.pause(), style: { display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 14px 4px 4px', borderRadius: '22px', background: 'var(--surface2)', color: 'var(--acc)', maxWidth: '280px' } }, b, bars, clock);

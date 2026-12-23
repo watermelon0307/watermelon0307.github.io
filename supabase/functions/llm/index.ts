@@ -140,6 +140,7 @@ import { DAILY, PRICES, MONTH_DAYS, modePoints, settlePoints, QPACKS, qpackOf, C
 import { JOBS as ACTION_JOBS, host as HOST_JOB, hostTurn, guessed, translate as TRANSLATE_JOB, assist as ASSIST_JOB } from "./action-prompt.mjs";
 import { selectBook } from "./link-book.mjs";
 import { originOk, siteList } from "../_shared/origins.ts";
+import { needsSecond } from "../_shared/second.ts";
 import { kit as SDK, release as publisher } from "../_shared/app-release.mjs";
 
 // Keep this source together with the Edge handler for single-file deploys.
@@ -1442,7 +1443,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     return modelOk(m) && key ? { id: id as string, ...c, model: m, key, url: (base || llmBase()) + "/chat/completions" } : null;
   };
   const coreList = () => Object.keys(CORES).filter((k) => coreOf(k));
-  const tokens = new Map<string, { uid: string; email: string; exp: number }>();
+  const tokens = new Map<string, { uid: string; email: string; phone?: string; exp: number }>();
   const burst = new Map<string, number[]>();                         // 每個帳號每分鐘最多 20 次（防止迴圈打爆）
 
   const allowed = (o: string) => originOk(o, siteList(get("WARMTH_ORIGINS")));   // 網站＋App（capacitor://localhost、https://localhost）＋本機測試：_shared/origins.ts
@@ -1462,7 +1463,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     try { const m = JSON.parse(get("SUPABASE_PUBLISHABLE_KEYS") || "{}"); const k = m && (m.default || Object.values(m)[0]); return typeof k === "string" ? k : ""; } catch { return ""; }
   }
   class AuthServiceUnavailable extends Error {}
-  async function userOf(req: Request): Promise<{ uid: string; email: string } | null> {
+  async function userOf(req: Request): Promise<{ uid: string; email: string; phone?: string } | null> {
     const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") || "");
     if (!m) return null;
     const token = m[1].trim();
@@ -1481,10 +1482,11 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (!r.ok) throw new AuthServiceUnavailable();
       const user = await r.json();
       if (typeof user?.id !== "string" || !user.id) throw new AuthServiceUnavailable();
+      if (needsSecond(user, token)) return null;                     // 開了兩步驟驗證，還沒過第二步
       return cacheUser(token, user);
     } catch { throw new AuthServiceUnavailable(); }
   });
-  function cacheUser(token: string, u: { id: string; email?: string }) {
+  function cacheUser(token: string, u: { id: string; email?: string; phone?: string }) {
     if (tokens.size > 1000) tokens.clear();
     let exp = Date.now() + 5 * 60_000;
     try {
@@ -1492,7 +1494,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
       if (Number.isFinite(payload.exp)) exp = Math.min(exp, payload.exp * 1000);
     } catch { exp = 0; }
-    const v = { uid: u.id, email: String(u.email || ""), exp };
+    const v = { uid: u.id, email: String(u.email || ""), phone: String(u.phone || ""), exp };
     if (exp > Date.now()) tokens.set(token, v);
     return v;
   }
@@ -1610,13 +1612,15 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     try { const rows = await db("warmth_call_free?user_id=eq." + uid + "&select=voice_sec,video_sec"); const x = rows && rows[0]; return { voiceSec: Number(x && x.voice_sec || 0), videoSec: Number(x && x.video_sec || 0) }; }
     catch (e: any) { if (e && (e.http === 404 || e.http === 400)) return null; throw e; }
   }
-  async function claimWelcome(req: Request, who: { uid: string }) {
+  async function claimWelcome(req: Request, who: { uid: string; email?: string; phone?: string }) {
     const n = welcomeAmount();
     if (!n) return json(req, 404, { error: "現在沒有新人禮" });
     const had = await db("warmth_coin_tx?user_id=eq." + who.uid + "&kind=eq.welcome&select=id&limit=1");
     if (had && had.length) return json(req, 409, { error: "新人禮已經領過了" });
     const need = welcomeShares();
     if (need) { const b = await req.json().catch(() => ({})), have = sharesOf(b); if (have < need) return json(req, 400, { error: "還要轉發 " + (need - have) + " 次到 QQ／微信才能領", code: "need_share", need, have }); }
+    if (await isClosing(who.uid)) return json(req, 409, { error: "帳號註銷中，不能領取", code: "closing" });
+    if (await goneHit([...(await claimMarks(req)).filter((x) => x.startsWith("d:")), ...(await whoMarks(who))])) return json(req, 409, { error: "這個信箱、手機或裝置已經領過新人禮了", code: "returning" });
     const why = await claimGuard("welcome", who.uid, req, "welcome");
     if (why) return json(req, 429, { error: why === "device" ? "這台裝置已經有別的帳號領過新人禮了" : "這個網路今天已經有好幾個帳號領過新人禮了，明天再試試", code: "claim_limit", why });
     let r: any;
@@ -1642,6 +1646,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (k) {
         const other = await db("warmth_orders?payer_key=eq." + encodeURIComponent(k) + "&user_id=neq." + uid + "&kind=eq.coins&status=eq.paid" + (mode === "once" ? "" : "&sku=eq." + encodeURIComponent(sku)) + "&select=id&limit=1");
         if (other && other.length) return false;
+        if (await goneHit(["y:" + k + (mode === "once" ? "" : ":" + sku)])) return false;   // 那個帳號已經註銷也一樣
       }
     } catch (e: any) { if (!(e && e.http === 400)) throw e; }          // 還沒有 payer_key 欄位（遷移還沒套用）：照舊
     return true;
@@ -2447,6 +2452,17 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     if (ip) out.push("n:" + await mac("ip:" + ipKey(ip)));
     return out;
   }
+  // 註銷過的帳號留下的雜湊（20270506）：同一個信箱、手機、裝置、付款人再註冊，不能重複領新用戶優惠。寫法要跟 account 函式一致
+  async function whoMarks(who: { email?: string; phone?: string }) {
+    const [a, d] = String(who.email || "").trim().toLowerCase().split("@"), out: string[] = [];
+    if (a && d) { const host = d === "googlemail.com" ? "gmail.com" : d, box = a.split("+")[0]; out.push("m:" + await mac("mail:" + (host === "gmail.com" ? box.replace(/\./g, "") : box) + "@" + host)); }
+    const phone = String(who.phone || "").replace(/\D/g, "");
+    if (phone) out.push("p:" + await mac("phone:" + phone));
+    return out;
+  }
+  // 資料庫還沒更新（404）就照舊
+  const goneHit = async (marks: string[]) => { if (!marks.length) return false; try { return (await rpc("warmth_gone_hit", { p_marks: marks })) === true; } catch (e: any) { if (e && e.http === 404) return false; throw e; } };
+  const isClosing = async (uid: string) => { try { return !!(await rpc("warmth_account_closing", { p_user: uid }))?.due; } catch (e: any) { if (e && e.http === 404) return false; throw e; } };
   // 回傳 "" 代表可以領；"device"／"network" 代表被擋。資料庫還沒有這層（遷移沒套用）就照舊放行。
   async function claimGuard(kind: string, uid: string, req: Request, which: "welcome" | "task") {
     const marks = await claimMarks(req);
@@ -2653,6 +2669,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     if (t.state === "todo") return json(req, 409, { error: "這個任務還沒完成", ...now });
     // 進度是上面從資料庫算的；資料庫裡同一天同一個任務只收一筆，領過（或同時送了兩次）就什麼都不給
     if (t.state === "ready") {
+      if (await isClosing(who.uid)) return json(req, 409, { error: "帳號註銷中，不能領取", code: "closing", ...now });
       const why = await claimGuard("task:" + now.day + ":" + id, who.uid, req, "task");
       if (why) return json(req, 429, { error: why === "device" ? "這台裝置今天已經有別的帳號領過這個任務了" : "這個網路今天已經有很多帳號領過這個任務了", code: "claim_limit", why, ...now });
     }
@@ -2997,6 +3014,15 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   // ---------- ANGEL TALK 玩家論壇（要先執行 20261229_warmth_forum.sql）----------
   // 讀（清單、一篇）不用登入；發文、留言、按讚、檢舉、刪除、訊息要登入。資料庫函式只給 service role，這裡驗過登入才把帳號帶進去。
   // 內容規則：這裡先用 forumCheck() 擋一次、講清楚；資料庫的觸發器是最後一道（同一份規則），頻率限制也在資料庫。
+  // 好友系統的檢舉（20270505）：LINK_XXX → 看得懂的錯誤
+  async function deskDb(req: Request, run: () => Promise<unknown>) {
+    try { return json(req, 200, await run()); } catch (e: any) {
+      const m = /LINK_([A-Z_]+):\s*([^"\\]+)/.exec(String(e?.message || ""));
+      if (m) return json(req, m[1] === "NOT_FOUND" ? 404 : 400, { error: m[2].trim(), code: "LINK_" + m[1] });
+      if (e?.http === 404) return json(req, 503, { error: "好友檢舉還沒開通：要先套用 20270505_warmth_link_safety.sql", code: "not_ready" });
+      throw e;
+    }
+  }
   async function forumDb(req: Request, run: () => Promise<unknown>) {
     try { return json(req, 200, await run()); } catch (e) {
       const m = String((e as Error).message || ""), hit = /FORUM_([A-Z]+):\s*([^"\\]+)/.exec(m);
@@ -3560,6 +3586,10 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (path === "/admin/scr") return await scrAdmin(req, () => rpc("warmth_admin_scr_list", { p_status: u.searchParams.get("status") || "", p_limit: Number(u.searchParams.get("limit")) || 40 }).then((list) => ({ list })));
       if (path === "/admin/scr/counts") return await scrAdmin(req, () => rpc("warmth_admin_scr_counts", {}));
       if (path === "/admin/forum") { const st = u.searchParams.get("status") || ""; return await forumDb(req, () => rpc("warmth_admin_forum_list", { p_status: ["reported", "hidden", "pending"].includes(st) ? st : "", p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 60, 200)) }).then((list) => ({ list }))); }
+      if (path === "/admin/link") {
+        const w = u.searchParams.get("who") || "", t = Date.parse(u.searchParams.get("before") || "");
+        return await deskDb(req, () => rpc("warmth_link_desk", { p_state: u.searchParams.get("status") === "done" ? "done" : "open", p_before: Number.isFinite(t) ? String(u.searchParams.get("before")) : null, p_who: /^[0-9a-f-]{36}$/.test(w) ? w : null }));
+      }
       if (path === "/admin/forum/counts") return await forumDb(req, () => rpc("warmth_admin_forum_counts", {}));
       if (path === "/admin/forum/image") return await forumDb(req, () => rpc("warmth_admin_forum_image", { p_id: intOf(u.searchParams.get("id")) }));
       if (path === "/admin/market") { const st = u.searchParams.get("status") || ""; return await marketDb(req, () => rpc("warmth_admin_market_list", { p_status: ["pending", "reported", "approved", "rejected", "hidden"].includes(st) ? st : "", p_limit: Math.max(1, Math.min(intOf(u.searchParams.get("limit")) || 60, 200)) }).then((list) => ({ list }))); }
@@ -3583,6 +3613,11 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const action = String(b.action || "");
       if (!["approve", "reject", "hide"].includes(action)) return json(req, 400, { error: "action 只能是 approve、reject、hide" });
       return await scrAdmin(req, () => rpc("warmth_admin_scr_review", { p_id: String(b.id || ""), p_action: action, p_reason: String(b.reason || "").slice(0, 300), p_version: Number.isInteger(b.version) ? b.version : null }));
+    }
+    if (path === "/admin/link/do") {
+      const lift = intOf(b.lift), level = String(b.level || "");
+      if (!lift && !["keep", "remove"].includes(String(b.act || ""))) return json(req, 400, { error: "act 只能是 keep、remove" });
+      return await deskDb(req, () => rpc("warmth_link_desk_do", { p_src: ["r", "f", "p"].includes(b.src) ? b.src : "", p_id: intOf(b.id), p: lift ? { lift } : { act: b.act, level, days: Math.max(0, Math.min(3650, intOf(b.days))), reason: String(b.reason || "").slice(0, 200) } }));
     }
     if (path === "/admin/forum/review") {
       const type = String(b.type || ""), action = String(b.action || "");
@@ -3849,6 +3884,11 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       throw e;
     }
   }
+  // 記下「誰用 AI 讀了幾則」，每位成員在 AI 權限中心看得到；資料庫還沒更新就只記有讀過
+  const noted = async (uid: string, room: string, feature: string, n: number) => {
+    try { return await rpc("warmth_link__ai_noted", { p_caller: uid, p_room: room, p_feature: feature, p_n: n }); }
+    catch (e: any) { if (e?.http === 404) return await rpc("warmth_link__ai_used", { p_caller: uid, p_room: room, p_feature: feature }); throw e; }
+  };
   const roomOf = (v: unknown) => { const s = String(v || "").toLowerCase(); if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s)) throw new ActionStop(400, "bad_request", "請求格式不對"); return s; };
   const whenOf = (v: unknown) => { const t = Date.parse(String(v || "")); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
   const wordsOf = (v: unknown, n: number) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "";
@@ -3882,7 +3922,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const care = action === "chat-digest" && !!awayCrisis(got.lines.map((x: any) => String(x.text || "")).join("\n"));
     return { scope: "room:" + room, ask: J.make(got, opt), parse: (s) => { const d = J.parse(s, got, opt); return d && care ? { ...d, care: true } : d; },
       ...(reads ? { still: async () => (await rpc("warmth_link__ai_gate", { p_caller: uid, p_room: room, p_feature: J.feature, p_was: got.yes }))?.ok === true,
-        used: () => rpc("warmth_link__ai_used", { p_caller: uid, p_room: room, p_feature: J.feature }) } : {}) };
+        used: () => noted(uid, room, J.feature, (got.lines || got.items || []).length) } : {}) };
   }
   // 向上游要串流、在這裡收齊：等整篇寫完才給標頭的話，長的內容會先被 60 秒的標頭逾時切斷
   async function wholeText(U: any): Promise<string> {
@@ -4034,9 +4074,9 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
         }
         ask = ASSIST_JOB.make({ ask: q, lang: String(input.lang || "") }, got); parse = ASSIST_JOB.parse;
         const care = awayCrisis(q); if (care) ask.system += "\n" + care;
-        if (!got) used = null; else used = () => rpc("warmth_link__ai_used", { p_caller: who.uid, p_room: room, p_feature: "assist" });
+        if (!got) used = null; else { const n = (got.lines || []).length; used = () => noted(who.uid, room, "assist", n); }
       }
-      if (feature === "translate") used = () => rpc("warmth_link__ai_used", { p_caller: who.uid, p_room: room, p_feature: "translate" });
+      if (feature === "translate") { const n = Array.isArray(input.ids) ? Math.min(20, input.ids.length) : 0; used = () => noted(who.uid, room, "translate", n); }
       const hit: any = await rpc("warmth_fn_hit", { p_user: who.uid, p_fn: "act-" + item.id, p_max: item.day || 20 }).catch((e: any) => { if (e?.http === 404) return null; throw e; });
       if (hit && hit.ok === false) throw new ActionStop(429, "daily", feature === "translate" ? "今天的雲端翻譯用完了，明天再來" : "今天的提問用完了，明天再來");
     } catch (e) { if (e instanceof ActionStop) return stop(e.status, e.code, e.message); throw e; }

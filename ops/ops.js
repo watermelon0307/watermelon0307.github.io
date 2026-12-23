@@ -16,6 +16,7 @@
  *   使用者回報  錯誤回報與建議（看截圖與診斷資訊、回覆）
  *   聊天監控    ops/ops-monitor.js（OpsMonitor）：最近活躍的對話、安全提醒、被檢舉、存取紀錄（每次查看都留紀錄）
  *   角色審核    ops/ops-lib.js（OpsLib）
+ *   好友檢舉    ops/ops-link.js（OpsLink）：真人好友系統的檢舉與帳號限制
  *   論壇審核    ops/ops-forum.js（OpsForum）：ANGEL TALK 玩家論壇被檢舉、審核中、已隱藏的貼文與留言
  *   劇本審核    ops/ops-scr.js（OpsScr）：劇本庫玩家上傳的 AI 互動劇本（審核中、被檢舉、已上架、被退回、已下架）
  *   市場審核    ops/ops-market.js（OpsMarket）：應用市場玩家上傳的 App、主題、狀態欄等（審核中、被檢舉、已上架、被退回、已下架）
@@ -49,6 +50,7 @@
     gift: '送虹幣、會員或日卡給使用者。對方下次打開餘溫會看到禮物卡，按「收下」才入帳，每份只能領一次。都是 App 裡的權益，不能換成現金。',
     chat: '使用者跟角色的聊天。為了安全與客服才看；只顯示使用者代號，不顯示信箱或手機。查看要不要留存取紀錄，在「安全與權限 → 操作日誌」切換。',
     lib: '玩家上傳到角色庫的角色。大部分會自動上架；戀愛向、像未成年、二創的要你看過才上架。',
+    link: '真人好友、群聊、朋友圈、名片、坑單、提問箱的檢舉。可以移除內容、警告、暫停發言或停用；結果會通知雙方。',
     forum: 'ANGEL TALK 玩家論壇的貼文與留言。被 3 位玩家檢舉的會先自動隱藏；有附圖、有連結的貼文要你看過才公開。',
     scr: '玩家上傳到劇本庫的 AI 互動劇本。每本都要你看過才上架；被 3 位玩家檢舉的會先自動下架。',
     market: '應用市場玩家投稿的 App、主題、狀態欄、桌布、圖示包、聊天氣泡、跑團模組。每件都要你看過才上架；被 3 位玩家檢舉的會先自動下架。',
@@ -217,6 +219,7 @@
     else if (t === 'feedback') feedback();
     else if (t === 'lib') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsLib) window.OpsLib.show(document.getElementById('opsub'), { api: api, toast: toast, esc: esc, when: when, refresh: libCount, oops: oops }); }
     else if (t === 'forum') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsForum) window.OpsForum.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('論壇審核這一頁沒有載入', '重新整理網頁試試。'); }
+    else if (t === 'link') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsLink) window.OpsLink.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('好友檢舉這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'scr') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsScr) window.OpsScr.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('劇本審核這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'market') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsMarket) window.OpsMarket.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('市場審核這一頁沒有載入', '重新整理網頁試試。'); }
     else if (t === 'codes') { box.innerHTML = head(t) + '<div id="opsub"></div>'; if (window.OpsCodes) window.OpsCodes.show(document.getElementById('opsub'), uiHooks()); else box.innerHTML += emptyHtml('兌換碼這一頁沒有載入', '重新整理網頁試試。'); }
@@ -609,6 +612,7 @@
     else if (a === 'grant') doGrant(b);
     else if (window.OpsLib && window.OpsLib.click(a, b)) { /* 角色審核（ops-lib.js） */ }
     else if (window.OpsForum && window.OpsForum.click(a, b)) { /* 論壇審核（ops-forum.js） */ }
+    else if (window.OpsLink && window.OpsLink.click(a, b)) { /* 好友檢舉（ops-link.js） */ }
     else if (window.OpsMarket && window.OpsMarket.click(a, b)) { /* 市場審核（ops-market.js） */ }
     else if (window.OpsScr && window.OpsScr.click(a, b)) { /* 劇本審核（ops-scr.js） */ }
     else if (window.OpsMonitor && window.OpsMonitor.click(a, b)) { /* 聊天監控（ops-monitor.js） */ }

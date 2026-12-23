@@ -34,9 +34,9 @@ export async function enter(stage, title, start) {
       else if (wait.alive && stage.top === wait) wait.draw(() => empty({ icon: 'refresh', title: '這一頁還沒載入', text: '可能是更新到一半，重新整理一次就好。', action: { label: '重新整理', onclick: () => location.reload() } }));
       return;
     }
-    const W = window.WOS, out = gate.state === 'signedOut';
-    wait.draw(() => h('div', { style: { paddingTop: '56px' } }, empty({ icon: out ? 'user' : gate.state === 'offline' ? 'cloud-off' : 'hourglass', title: out ? '先登入 WARMTH 帳號' : gate.state === 'offline' ? '連不上伺服器' : '好友功能還沒開通', text: gate.msg,
-      action: out ? { label: '帳號與登入', onclick: () => W?.go?.('Account') } : null }), h('div', { style: { textAlign: 'center' } }, btn('再試一次', stage.run(go), { kind: 'text', icon: 'refresh' }))));
+    const W = window.WOS, out = gate.state === 'signedOut', held = gate.state === 'held';
+    wait.draw(() => h('div', { style: { paddingTop: '56px' } }, empty({ icon: held ? 'ban' : out ? 'user' : gate.state === 'offline' ? 'cloud-off' : 'hourglass', title: held ? '好友功能已停用' : out ? '先登入 WARMTH 帳號' : gate.state === 'offline' ? '連不上伺服器' : '好友功能還沒開通', text: held ? String(gate.msg || '').replace(/^好友功能已停用，?/, '') : gate.msg,
+      action: held ? { label: '查看處理結果', onclick: () => import('./go.mjs').then((m) => m.go(stage, 'safety')) } : out ? { label: '帳號與登入', onclick: () => W?.go?.('Account') } : null }), h('div', { style: { textAlign: 'center' } }, btn('再試一次', stage.run(go), { kind: 'text', icon: 'refresh' }))));
   };
   await go();
 }

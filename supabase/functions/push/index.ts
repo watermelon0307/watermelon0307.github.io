@@ -28,6 +28,7 @@
 //   推播的 Topic 標頭不加密，所以只送雜湊（推播服務看不出是哪位角色、哪個 App）。
 
 import { originOk, siteList } from "../_shared/origins.ts";
+import { needsSecond } from "../_shared/second.ts";
 
 const VERSION = 1;
 const MAX_ITEMS = 30;
@@ -266,7 +267,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     try { r = await fx(base() + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey } }); } catch { return null; }
     if (!r.ok) return null;
     const u = await r.json().catch(() => null);
-    if (!u || !u.id) return null;
+    if (!u || !u.id || needsSecond(u, token)) return null;
     if (tokens.size > 500) tokens.clear();
     tokens.set(token, { uid: String(u.id), exp: now() + 5 * 60_000 });
     return String(u.id);

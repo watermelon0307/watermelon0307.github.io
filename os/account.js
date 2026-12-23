@@ -4,8 +4,7 @@
      太久沒登入時 Supabase 會要求先收一組驗證碼）、Google（yowen-auth-config.js 有開才出現）。
    * 名字跟著帳號（Supabase 的 user_metadata，換裝置也認得）；頭像存在這台裝置，開了雲端存檔才會同步——畫面上照實說。
    * 登出這台、登出所有裝置（signOut scope:global）。
-   * 匯出資料（這台的備份檔）、刪除帳號：先說清楚刪掉什麼、匿名保留什麼（已付款的訂單）、這台裝置怎麼辦，
-     再用驗證碼（郵箱；沒有郵箱就用簡訊）確認是本人，送到後端 account 函式（supabase/functions/account）。
+   * 匯出資料（這台的備份檔）。註銷帳號（10 天）、兩步驟驗證、通行密鑰、登入裝置在 os/social/closing.mjs、safety.mjs。
    登入介面是外殼的 YowenID.provider()（yowen-supabase.js 的 create()）；錯誤說法也在那裡，這裡直接顯示 error.message。
    不印出郵箱、號碼、驗證碼或憑證。 */
 (function () {
@@ -40,6 +39,7 @@
     out: 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5',
     all: 'M3.5 6.5h11v8h-11zM9.5 17.5h11v-8M7 14.5v3M12 20h6',
     down: 'M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14',
+    shield: 'M12 3.5 5 6v5.500c0 4.300 2.900 7.400 7 9 4.100-1.600 7-4.700 7-9V6zM9 11.800l2.200 2.200 4-4.200',
     trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 11v5M13.5 11v5'
   };
   function svg(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICON[k] + '"/></svg>'; }
@@ -50,7 +50,7 @@
   function localProfile() { try { return JSON.parse(localStorage.getItem('warmth.profile') || 'null') || {}; } catch (e) { return {}; } }
   var phoneOn = CFG.phoneEnabled === true;
 
-  // ---------- 後端（刪除帳號、移除手機號）：Supabase Edge Function「account」 ----------
+  // ---------- 後端（移除手機號）：Supabase Edge Function「account」 ----------
   function fnUrl(path) { return String(CFG.supabaseUrl || '').replace(/\/+$/, '') + '/functions/v1/account' + path; }
   function callFn(method, path, body) {
     return Promise.resolve(P.accessToken()).then(function (tok) {
@@ -113,6 +113,7 @@
 
     // 裝置與登入
     h += '<h2 class="ac-sec">裝置與登入</h2><div class="ac-list">';
+    h += row('safety', 'shield', '帳號安全', '兩步驟・通行密鑰・裝置', '');
     h += row('logout', 'out', '退出登入', '保留本機聊天與角色', '');
     h += row('logout-all', 'all', '登出所有裝置', '所有裝置需重新登入', '');
     h += '</div>';
@@ -121,7 +122,7 @@
     h += '<h2 class="ac-sec">資料</h2><div class="ac-list">';
     h += row('backups', 'down', '存檔備份與還原', '每天自動備份', '');
     h += row('export', 'down', '匯出資料', '含私人聊天，不含 AI 金鑰', '');
-    h += row('delete', 'trash', '刪除帳號', '永久刪除，無法復原', '', 'bad');
+    h += row('delete', 'trash', '註銷帳號', '10 天後刪除，期間可取消', '', 'bad');
     h += '</div>';
     h += '<p class="ac-foot">餘溫不會向你索取驗證碼或密碼。</p>';
     // 隱私權政策與使用條款（商店規定 App 內要找得到）：開在瀏覽器，不離開餘溫
@@ -321,107 +322,11 @@
     toast('請從餘溫主畫面打開這一頁再匯出（設定 › 系統與裝置 › 備份資料）');
   }
 
-  // ---------- 刪除帳號 ----------
-  var DEL = { summary: null, wipe: true };
-  function renderDelete() {
-    var s = DEL.summary;
-    var n = function (v, unit) { return v ? '（<span class="num">' + esc(v) + '</span>' + unit + '）' : ''; };
-    var mb = s && s.saveBytes ? Math.max(1, Math.round(s.saveBytes / 1048576)) : 0;
-    var h = '<div class="ac-del"><h1>刪除帳號</h1><p>刪除之後無法復原。以下是會發生的事，請看完再決定。</p>';
-    h += '<div class="ac-dl"><h3><i></i>會永久刪除</h3><ul>' +
-      '<li>登入帳號本身（郵箱' + (U.phone ? '、手機號' : '') + '、密碼都不能再登入）</li>' +
-      '<li>雲端存檔' + n(mb, ' MB') + '與錄音室的檔案</li>' +
-      '<li>會員、今天的額度、虹幣餘額' + n(s && s.coins, ' 枚') + '與紀錄、已解鎖的素材</li>' +
-      '<li>身分（小號）' + n(s && s.identities, ' 個') + '、在角色庫發布的角色' + n(s && s.sharedCharacters, ' 個') + '</li>' +
-      '<li>推播與捷徑收件匣的裝置、你送出的錯誤回報</li></ul></div>';
-    h += '<div class="ac-dl keep"><h3><i></i>改成匿名保留</h3><ul><li>已付款的訂單' + n(s && s.paidOrders, ' 筆') + '：只留金額、品項、時間與付款編號，和你的帳號不再有關聯（會計與法律需要）</li>' +
-      '<li>沒用完的會員天數與虹幣會跟著帳號一起失效</li></ul></div>';
-    h += '<div class="ac-dl dev"><h3><i></i>這台裝置</h3><ul><li>這台的聊天、角色、照片存在這台裝置上，不在雲端。想留著的話，先匯出一份。</li></ul>' +
-      '<label class="ac-check"><input type="checkbox" id="delwipe"' + (DEL.wipe ? ' checked' : '') + '><span>刪除帳號時，也清掉這台裝置上的餘溫資料</span></label></div>';
-    if (s && s.blocked === 'creator_balance') h += '<p class="ac-note warn">你在創作者商城還有可提現的收入或提現處理中，要先處理完款項才能刪除帳號（設定 › 創作者收益）。</p>';
-    h += '<button type="button" class="ac-btn ghost" data-a="export">先匯出資料</button>';
-    h += '<label class="ac-check"><input type="checkbox" id="delok"><span>我了解刪除後無法復原，已付款的訂單會匿名保留</span></label>';
-    h += '<button type="button" class="ac-btn bad" id="delnext" disabled>下一步：確認是我本人</button>';
-    h += '<button type="button" class="ac-btn ghost" data-a="del-cancel">先不要</button></div>';
-    view.innerHTML = h; view.scrollTop = 0;
-    $('delok').addEventListener('change', function () { $('delnext').disabled = !this.checked || !!(s && s.blocked); });
-    $('delwipe').addEventListener('change', function () { DEL.wipe = this.checked; });
-    $('delnext').addEventListener('click', sheetDeleteVerify);
-  }
-  function openDelete() {
-    if (offline) { toast('要連上網路才能刪除帳號'); return; }
-    DEL.summary = null; renderDelete();
-    callFn('GET', '/summary').then(function (j) { if (j && j.summary && view.querySelector('.ac-del')) { DEL.summary = j.summary; var ok = $('delok') && $('delok').checked; renderDelete(); if (ok) { $('delok').checked = true; $('delnext').disabled = !!DEL.summary.blocked; } } }, function () { /* 摘要拿不到也可以刪 */ });
-  }
-  // 用驗證碼確認是本人（有郵箱寄郵箱；只有手機號就傳簡訊）→ 拿到「剛驗證過」的登入 → 送出刪除
-  function sheetDeleteVerify() {
-    var byPhone = !U.email && !!U.phone, to = byPhone ? U.phone : U.email;
-    openSheet('<h2>確認是你本人</h2><p class="sub">我們會' + (byPhone ? '傳一則簡訊驗證碼到 ' + esc(maskPhone(to)) : '寄一組驗證碼到 ' + esc(maskEmail(to))) + '，輸入後就會刪除帳號。</p>' +
-      '<div id="dv2" hidden>' + codeField('dvcode') + '<div class="ac-resend"><span id="dvcount"></span><button type="button" id="dvre" disabled>重新發送</button></div></div>' +
-      '<p class="ac-err" id="dverr" role="alert"></p><button type="button" class="ac-btn bad" id="dvgo"><i class="spin"></i><span>' + (byPhone ? '傳送簡訊驗證碼' : '寄驗證碼') + '</span></button>' + CANCEL);
-    var err = $('dverr'), go = $('dvgo'), sent = false, cd = null;
-    onlyDigits($('dvcode'));
-    function send() {
-      var p = byPhone ? P.sendPhoneCode(to, { create: false }) : P.sendEmailCode(to, { create: false });
-      return Promise.resolve(p).then(function (r) {
-        sent = true; $('dv2').hidden = false; go.querySelector('span').textContent = '確認並刪除帳號';
-        if (cd) cd.stop(); cd = countdown($('dvre'), $('dvcount'), (r && r.cooldown) || 60);
-        setTimeout(function () { try { $('dvcode').focus(); } catch (e) { /* 略過 */ } }, 50);
-      });
-    }
-    $('dvre').addEventListener('click', function () { busy($('dvre'), true); send().then(function () { busy($('dvre'), false); toast('新的驗證碼已送出'); }, function (x) { busy($('dvre'), false); err.textContent = msgOf(x); }); });
-    go.addEventListener('click', function () {
-      err.textContent = '';
-      if (!sent) { busy(go, true); send().then(function () { busy(go, false); }, function (x) { busy(go, false); err.textContent = msgOf(x); }); return; }
-      var code = $('dvcode').value;
-      if (!/^\d{6}$/.test(code)) { err.textContent = '請輸入 6 位數驗證碼。'; return; }
-      busy(go, true);
-      try { TOP.__warmthSelfAuth = Date.now(); } catch (e) { /* 略過 */ }
-      Promise.resolve(byPhone ? P.verifyPhoneCode(to, code) : P.verifyEmailCode(to, code))
-        .then(function () { return callFn('POST', '/delete', { confirm: 'DELETE' }); })
-        .then(function (j) { closeSheet(); deleted(j); }, function (x) {
-          busy(go, false);
-          if (x && x.code === 'reauth') { err.textContent = '驗證碼確認過了，但太久沒送出：請重新取得一組驗證碼。'; sent = false; $('dv2').hidden = true; go.querySelector('span').textContent = byPhone ? '傳送簡訊驗證碼' : '寄驗證碼'; return; }
-          err.textContent = msgOf(x);
-        });
-    });
-  }
-  function wipeDevice() {
-    var L = null; try { L = TOP.__yuwenLocal || null; } catch (e) { L = null; }
-    var p = Promise.resolve();
-    if (L) { try { if (L.halt) L.halt(); } catch (e) { /* 略過 */ } if (L.wipe) p = Promise.resolve().then(function () { return L.wipe(); }).catch(function () { /* 略過 */ }); }
-    return p.then(function () {
-      try {
-        var ls = TOP.localStorage, ks = [];
-        for (var i = 0; i < ls.length; i++) { var k = ls.key(i); if (k && /^(warmth\.|wos[._]|anima\.|yuwen\.|yw\.|idn:)/.test(k)) ks.push(k); }
-        ks.forEach(function (k) { ls.removeItem(k); });
-      } catch (e) { /* 略過 */ }
-      try { TOP.indexedDB.deleteDatabase('anima'); } catch (e) { /* 略過 */ }
-      try { TOP.indexedDB.deleteDatabase('warmth-chat-video'); } catch (e) { /* 略過 */ }   // 聊天裡傳過的影片本體（chat-pics.js）
-      try { TOP.WMCPVault.wipe(); } catch (e) { /* 略過 */ }   // 萬物互聯的金鑰與 GitHub Token（mcp-vault.js）
-      try { TOP.indexedDB.deleteDatabase('warmth-look-slots'); } catch (e) { /* 略過 */ }   // 外觀方案裡的照片（look-slots.js）
-      try { TOP.indexedDB.deleteDatabase('warmth-social'); } catch (e) { /* 略過 */ }   // 好友頭像、聊天室小程式與照片的快取（os/social/media.mjs）
-      try { TOP.indexedDB.deleteDatabase('warmth-files'); } catch (e) { /* 略過 */ }   // 檔案庫下載過的檔案（mini/files-store.mjs）
-      try { TOP.indexedDB.deleteDatabase('warmth-dav'); } catch (e) { /* 略過 */ }   // WebDAV 的網址與帳密、同步紀錄（mini/notes-dav.mjs）
-      try { TOP.indexedDB.deleteDatabase('warmth-den'); } catch (e) { /* 略過 */ }   // 坑單、推角、周邊（os/den/store.mjs）
-      try { TOP.indexedDB.deleteDatabase('warmth-travel'); } catch (e) { /* 略過 */ }   // 行跡的照片（os/travel/steps.mjs）
-      try { TOP.localStorage.removeItem('yowen_invite'); } catch (e) { /* 略過 */ }   // 登入前點過的邀請（index.html）
-    });
-  }
-  function deleted(j) {
-    view.innerHTML = '<div class="ac-done"><b>帳號已刪除</b><p>謝謝你陪餘溫走過這段時間。' + (j && j.keptOrders ? '已付款的訂單已改成匿名保留。' : '') + '</p><p>正在回到開場…</p></div>';
-    var wipe = DEL.wipe;
-    try { if (ID && ID.forgetAccount) ID.forgetAccount(); } catch (e) { /* 略過 */ }
-    (wipe ? wipeDevice() : Promise.resolve()).then(function () {
-      setTimeout(function () { try { TOP.location.replace(new URL('../intro/', location.href).href); } catch (e) { location.href = '../intro/'; } }, 1600);
-    });
-  }
-
   // ---------- 點擊 ----------
   d.getElementById('ac').addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
     var a = b.getAttribute('data-a');
-    if (a === 'back') { if (view.querySelector('.ac-del')) { render(); return; } if (W && W.back) W.back(); else history.back(); return; }
+    if (a === 'back') { if (W && W.back) W.back(); else history.back(); return; }
     if (!U) { if (a === 'relogin' && ID && ID.logout) ID.logout(); return; }
     if (a === 'reveal') { reveal = !reveal; render(); return; }
     if (offline && /^(email|phone|password|google|nick|logout-all|email-pending|phone-pending)$/.test(a)) { toast('要連上網路才能改'); return; }
@@ -438,8 +343,8 @@
     if (a === 'logout-all') return logoutAll();
     if (a === 'backups') return openBackups();
     if (a === 'export') return exportData();
-    if (a === 'delete') return openDelete();
-    if (a === 'del-cancel') { render(); return; }
+    if (a === 'delete') { if (W && W.go) W.go('Social#close'); else location.href = 'Social.html#close'; return; }
+    if (a === 'safety') { if (W && W.go) W.go('Social#safety'); else location.href = 'Social.html#safety'; return; }
   });
 
   // ---------- 開始 ----------
@@ -457,10 +362,10 @@
       P = p;
       if (!P) { stateOnly('這是本機帳號', '目前沒有雲端帳號可以管理。'); return; }
       var st = ID.status ? ID.status() : {};
-      if (!st.signedIn) { stateOnly('還沒登入', '登入之後，這裡可以改密碼、換郵箱、刪除帳號。'); return; }
+      if (!st.signedIn) { stateOnly('還沒登入', '登入之後，這裡可以改密碼、換郵箱、註銷帳號。'); return; }
       return Promise.resolve(P.user()).then(function (u) {
         U = u; offline = !!(u && u.offline);
-        if (!U) { stateOnly('還沒登入', '登入之後，這裡可以改密碼、換郵箱、刪除帳號。'); return; }
+        if (!U) { stateOnly('還沒登入', '登入之後，這裡可以改密碼、換郵箱、註銷帳號。'); return; }
         render();
       }, function (x) {
         if (x && x.kind === 'session') stateOnly('登入已過期', '請重新登入；這台裝置上的資料都還在。', '<button type="button" class="ac-btn" data-a="relogin">重新登入</button>');

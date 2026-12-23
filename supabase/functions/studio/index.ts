@@ -33,6 +33,7 @@
 //   POST   /studio/pc/jobs/:id/fail      電腦：做不出來（同時刪掉歌檔和參考音）
 
 import { originOk, siteList } from "../_shared/origins.ts";
+import { needsSecond } from "../_shared/second.ts";
 
 const VERSION = 1;
 const BUCKET = "studio";
@@ -111,7 +112,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, now: () => numbe
     try { r = await fx(base() + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey } }); } catch { return null; }
     if (!r.ok) return null;
     const u = await r.json().catch(() => null);
-    if (!u || !u.id) return null;
+    if (!u || !u.id || needsSecond(u, token)) return null;
     if (tokens.size > 500) tokens.clear();
     const ok = allowedUser(u);
     tokens.set(token, { uid: String(u.id), exp: now() + 5 * 60_000, ok });

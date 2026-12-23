@@ -324,6 +324,14 @@ const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.no
   assert.equal(j.chats, 0); assert.equal(j.pack, 0);
 }
 // 新人禮：還沒執行遷移 → 503，不會只送一半
+// 註銷帳號：註銷中不能領；註銷過的信箱或裝置再註冊也不能重複領（20270506）
+{
+  const busy = setup({ rpc: { warmth_welcome2: () => ({ ok: true }), warmth_claim_guard: () => ({ ok: true }), warmth_account_closing: () => ({ due: "2027-01-01T00:00:00Z" }) } });
+  const r = await busy.call("POST", "/welcome", { shares: shares(5) }); assert.equal(r.status, 409); assert.equal((await r.json()).code, "closing"); assert.ok(!busy.calls.some((x) => x.fn === "warmth_welcome2"));
+  const back = setup({ rpc: { warmth_welcome2: () => ({ ok: true }), warmth_claim_guard: () => ({ ok: true }), warmth_account_closing: () => null, warmth_gone_hit: (a: any) => a.p_marks.some((m: string) => m.startsWith("m:")) } });
+  const q = await back.call("POST", "/welcome", { shares: shares(5) }); assert.equal(q.status, 409); assert.equal((await q.json()).code, "returning"); assert.ok(!back.calls.some((x) => x.fn === "warmth_welcome2"));
+  const sent = back.calls.find((x) => x.fn === "warmth_gone_hit")!.args.p_marks; assert.ok(sent.every((m: string) => /^[mdp]:[0-9a-f]{32}$/.test(m)), "送的是雜湊，沒有信箱原文");
+}
 {
   const { call } = setup({ rpc: { warmth_claim_guard: () => ({ ok: true }) } });
   const r = await call("POST", "/welcome", { shares: shares(5) });

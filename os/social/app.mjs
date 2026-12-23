@@ -29,6 +29,8 @@ export const open = (stage, hash) => { const r = parse(hash); return go(stage, r
 const root = document.getElementById('stage');
 if (root && document.getElementById('social')) {
   const stage = new Stage(root, { exit: () => window.WOS.back() });
-  enter(stage, parse(location.hash).title, () => open(stage, location.hash));
+  // 帳號安全、通知、匯出、註銷是帳號自己的事：好友功能被停用、還沒開通時也要打得開
+  const own = ['safety', 'notify', 'export', 'close'].includes(parse(location.hash).key) && window.WarmthLink?.session();
+  if (own) open(stage, location.hash); else enter(stage, parse(location.hash).title, () => open(stage, location.hash));
   addEventListener('hashchange', () => { stage.reset(); open(stage, location.hash); });   // 已經開著又從別的地方點進來
 }

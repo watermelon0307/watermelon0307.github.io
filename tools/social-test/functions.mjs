@@ -1,6 +1,7 @@
 // 本機的 Edge Function：真的 supabase/functions/llm，接本機資料庫；只有「模型」是假的（不連網、沒有金鑰）。
 // 測試可以改假模型的行為：POST /functions/v1/llm/__model { mode: 'ok' | 'bad' | 'down', wait: 毫秒 }；GET 看它收到過什麼。
 import { makeHandler } from '../../supabase/functions/llm/index.ts';
+import { account } from './account-fn.mjs';
 const S = (globalThis.__fakeModel ||= { mode: 'ok', wait: 0, seen: [] });
 const J = JSON.stringify, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const J200 = (v, s = 200) => new Response(J(v), { status: s, headers: { 'content-type': 'application/json' } });
@@ -44,6 +45,7 @@ const fx = async (url, init = {}) => {
   throw new Error('不連外網：' + u.host);
 };
 export default {
+  account,
   async llm({ req, url, path, body, raw, auth, send, rpc, pool, cors, res }) {
     if (path === '/__model') { if (req.method === 'POST') { Object.assign(S, body); if (body.clear) S.seen = []; } return send(200, S); }
     ctx = { auth, rpc, pool }; handler ||= makeHandler({ get: (k) => (S.env?.[k] ?? env[k]) }, fx);

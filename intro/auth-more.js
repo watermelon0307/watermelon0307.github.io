@@ -129,6 +129,24 @@
     });
   });
 
+  // ---------- 通行密鑰：設定過的人用指紋或臉登入（App 裡、太舊的瀏覽器沒有這顆） ----------
+  var PV = I.provider;
+  if (PV && PV.passkey && PV.passkey.supported() && PV.passkeyLogin) {
+    var pk = d.createElement('button'), row0 = $('agreeRow'), pkErr = d.createElement('p');
+    pk.type = 'button'; pk.className = 'pk-go'; pk.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.500-.200 3.200-.700 4.800M14 13.500c0 2.500-.200 4.500-.900 6.500M17.500 20c.500-2.300.700-4.800.500-8a6 6 0 0 0-9.200-5M6.300 9.500A6 6 0 0 0 6 12c0 1.200 0 2.200-.300 3.300M2.800 13.500c.100-.500.200-1 .200-1.500a9 9 0 0 1 15-6.700M20.600 9c.500 1.500.500 4.500.200 6.500"/></svg><span>通行密鑰登入</span>';
+    pkErr.className = 'error'; pkErr.setAttribute('role', 'alert');
+    var st = d.createElement('style'); st.textContent = '#auth .pk-go{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;margin-top:2px;border:0;background:none;color:rgba(var(--c-silver),.82);font:500 13px/1 var(--sans);letter-spacing:.06em;cursor:pointer}#auth .pk-go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}#auth .pk-go[disabled]{opacity:.5}';
+    d.head.appendChild(st); panes.parentNode.insertBefore(pk, panes.nextSibling); panes.parentNode.insertBefore(pkErr, pk.nextSibling);
+    pk.addEventListener('click', function () {
+      pkErr.textContent = ''; if (!agreed(pkErr)) return;
+      busy(pk, true); window.__warmthSelfAuth = Date.now();
+      need().passkeyLogin().then(function (r) { if (r.account && !r.account.phone) remember(r.account.login); finish(r, pk); }, function (x) {
+        busy(pk, false); if (x && x.kind === 'cancel') return;
+        pkErr.textContent = x && x.kind === 'passkey' ? '找不到這把通行密鑰的帳號，請改用其他方式登入。' : (x && x.message) || '登入沒有成功，請再試一次。';
+      });
+    });
+  }
+
   // ---------- 忘記密碼：寄驗證碼 → 輸入驗證碼＋新密碼 → 登入 ----------
   var fgForm = $('pane-forgot'), fgErr = $('fgError'), fgGo = $('fgGo');
   var rsForm = $('pane-reset'), rsErr = $('rsError'), rsGo = $('rsGo'), rsCode = $('rsCode'), rsPass = $('rsPass');

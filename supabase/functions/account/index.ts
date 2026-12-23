@@ -1,14 +1,19 @@
 // 餘溫 WARMTH · 帳號（Supabase Edge Function「account」）
 //
-// 現在做的事：在 App 裡刪除帳號（App Store／Google Play 的要求）。
-//   * 只有本人能刪：要帶登入憑證，而且這張憑證是「剛剛（預設 10 分鐘內）用郵箱驗證碼驗證過」拿到的
+// 現在做的事：在 App 裡註銷帳號（App Store／Google Play 的要求）。
+//   * 提出註銷後等 10 天才真的刪除，期間隨時可以撤回；到期由排程呼叫 /sweep 執行。
+//     （防止註銷再註冊重複領新用戶的免費額度；也讓好友有時間存下聊天。）
+//   * 只有本人能提出：要帶登入憑證，而且這張憑證是「剛剛（預設 10 分鐘內）用驗證碼驗證過」拿到的
 //     （看 JWT 裡的 amr：otp／magiclink／recovery／email_change 的時間；用密碼登入、自動續期的不算）。
-//   * 刪掉：雲端存檔與錄音室的檔案（Storage）、會員、額度、虹幣、身分、角色庫、推播裝置……（資料表 on delete cascade）、錯誤回報、登入帳號本身。
+//     開了兩步驟驗證的帳號，還要是完成第二步的登入（aal2）。
+//   * 刪掉：雲端存檔與錄音室的檔案（Storage）、會員、額度、虹幣、身分、角色庫、推播裝置……（資料表 on delete cascade）、好友與聊天、錯誤回報、登入帳號本身。
+//   * 留下雜湊（信箱、手機、裝置、付款人各一個，HMAC，400 天後刪除）：只用來擋重複領新用戶優惠。
 //   * 改成匿名保留：已付款的訂單、創作者商城的成交與帳本（帳號 id 清空，只留金額與時間；會計與法律需要）。
-//   * 創作者還有可提現的錢或提現處理中：先不刪，回 409 creator_balance。
-//   * 可以重複呼叫：做到一半失敗，再按一次會接著做完；帳號已經刪掉了再呼叫，回 { ok: true, already: true }。
+//   * 創作者還有可提現的錢或提現處理中：不能提出（409 creator_balance）；到期時才發現有，就先不刪，之後每天再試。
+//   * 執行到一半失敗，下一次 /sweep 會接著做完。
 //
-// 先在 SQL Editor 執行 supabase/migrations/20261222_warmth_account_delete.sql。
+// 先在 SQL Editor 執行 supabase/migrations/20261222_warmth_account_delete.sql、20270505_warmth_link_safety.sql、20270506_warmth_account_closing.sql，
+// 再執行 supabase/sql/account-closing.sql（每小時叫一次 /sweep）。
 // 部署：supabase functions deploy account --no-verify-jwt（登入在函式裡自己檢查）。
 //
 // Secrets（都選填；SUPABASE_URL、SUPABASE_SERVICE_ROLE_KEY、SUPABASE_ANON_KEY／SUPABASE_PUBLISHABLE_KEYS 由 Supabase 自動提供）
@@ -18,13 +23,17 @@
 // 路由
 //   GET  /account                     { ok, v }                                    函式有沒有部署好
 //   GET  /account/summary             刪除前的摘要：身分數、雲端存檔大小、虹幣、會員、已付款訂單數、創作者餘額（要登入）
-//   POST /account/delete              { confirm: "DELETE" } → { ok, keptOrders }     刪除帳號（要登入＋剛驗證過）
+//   GET  /account/closing             { ok, closing: null | { asked, due, started, stuck } }  有沒有在註銷（要登入）
+//   POST /account/delete              { confirm: "CLOSE" } → { ok, closing }         提出註銷，10 天後刪除（要登入＋剛驗證過）；舊版送 "DELETE" 會請他更新
+//   POST /account/keep                撤回註銷（要登入）
+//   POST /account/sweep               排程用（標頭 x-warmth-cron）：執行到期的註銷
 //   POST /account/phone/remove        移除手機號（要登入；帳號要還有驗證過的郵箱）
 
 import { originOk, siteList } from "../_shared/origins.ts";
+import { needsSecond } from "../_shared/second.ts";
 
 export type Env = { get(k: string): string | undefined };
-const V = 1;
+const V = 2;
 const FRESH_METHODS = new Set(["otp", "magiclink", "recovery", "email_change", "email/signup", "signup", "invite"]);
 const BUCKETS = ["warmth-saves", "studio"];
 
@@ -49,6 +58,20 @@ export function freshAt(payload: any): number {
     if (FRESH_METHODS.has(m) && ts > t) t = ts;
   }
   return t;
+}
+
+// 信箱整理成同一個寫法：大小寫、+標籤、Gmail 的點都算同一個信箱（只拿來算雜湊，不寄信）
+export function mailKey(email: string): string {
+  const [a, d] = String(email || "").trim().toLowerCase().split("@");
+  if (!a || !d) return "";
+  const host = d === "googlemail.com" ? "gmail.com" : d, box = a.split("+")[0];
+  return (host === "gmail.com" ? box.replace(/\./g, "") : box) + "@" + host;
+}
+// 跟 llm 用同一把鑰匙（service role 衍生）與同一種寫法，兩邊算出來才會一樣
+export async function goneMark(key: string, msg: string): Promise<string> {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode("warmth-claim|" + key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg)));
+  return Array.from(sig.subarray(0, 16), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => number = Date.now) {
@@ -78,7 +101,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
   const svcHeaders = (extra: Record<string, string> = {}) => ({ apikey: service(), Authorization: "Bearer " + service(), "Content-Type": "application/json", ...extra });
 
   // 登入的是誰：{ uid, email, token } ｜ { gone: true }（憑證是真的，但帳號已經不在了）｜ null
-  async function whoami(req: Request): Promise<{ uid: string; email: string; token: string } | { gone: true } | null> {
+  async function whoami(req: Request): Promise<{ uid: string; email: string; token: string; second?: boolean } | { gone: true } | null> {
     const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") || "");
     if (!m) return null;
     const token = m[1].trim();
@@ -94,7 +117,9 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
     }
     const u = await r.json().catch(() => null);
     if (!u || !u.id) return null;
-    return { uid: String(u.id), email: String(u.email || ""), token };
+    // 開了兩步驟、這張憑證還沒過第二步：什麼都不能做
+    const second = needsSecond(u, token);
+    return { uid: String(u.id), email: String(u.email || ""), token, second };
   }
 
   async function db(path: string, init: RequestInit = {}): Promise<any> {
@@ -139,32 +164,71 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
     }
   }
 
-  async function remove(req: Request, who: { uid: string; token: string }) {
-    const b = await req.json().catch(() => ({}));
-    if (!b || b.confirm !== "DELETE") return fail(req, 400, "confirm", "請先確認要刪除帳號");
-    const at = freshAt(jwtPayload(who.token)), sec = Math.max(60, Number(get("WARMTH_REAUTH_SEC")) || 600);
-    if (!at || clock() / 1000 - at > sec) return fail(req, 403, "reauth", "為了確認是你本人，請先用郵箱驗證碼再驗證一次");
-    if (limited("del:" + who.uid, 3)) return fail(req, 429, "rate", "試太多次了，請 10 分鐘後再試");
-    if (!service()) return fail(req, 503, "not_ready", "刪除帳號的功能還沒設定好");
+  const missing = (e: any) => !!e && e.http === 404;
+  async function closing(req: Request, who: { uid: string }) {
+    try { return json(req, 200, { ok: true, closing: (await rpc("warmth_account_closing", { p_user: who.uid })) || null }); }
+    catch (e: any) { if (missing(e)) return fail(req, 503, "not_ready", "註銷帳號還沒開通"); throw e; }
+  }
 
-    // 1) 資料庫：先檢查能不能刪（創作者還有錢沒領就停在這裡，什麼都不動），再刪除／匿名
-    let purged: any;
-    try { purged = await rpc("warmth_account_purge", { p_user: who.uid }); } catch (e: any) {
-      if (e && e.http === 404) return fail(req, 503, "not_ready", "刪除帳號的功能還沒設定好（資料庫）");
-      throw e;
+  // 提出註銷：只記下日期，10 天後由 sweep 執行
+  async function ask(req: Request, who: { uid: string; token: string }) {
+    const b = await req.json().catch(() => ({}));
+    if (b && b.confirm === "DELETE") return fail(req, 409, "update", "請更新餘溫後再註銷帳號");   // 舊版會立刻清掉這台裝置，不能讓它以為成功了
+    if (!b || b.confirm !== "CLOSE") return fail(req, 400, "confirm", "請先確認要註銷帳號");
+    const at = freshAt(jwtPayload(who.token)), sec = Math.max(60, Number(get("WARMTH_REAUTH_SEC")) || 600);
+    if (!at || clock() / 1000 - at > sec) return fail(req, 403, "reauth", "為了確認是你本人，請先用驗證碼再驗證一次");
+    if (limited("del:" + who.uid, 5)) return fail(req, 429, "rate", "試太多次了，請 10 分鐘後再試");
+    if (!service()) return fail(req, 503, "not_ready", "註銷帳號還沒開通");
+    let r: any;
+    try { r = await rpc("warmth_account_close", { p_user: who.uid }); } catch (e: any) { if (missing(e)) return fail(req, 503, "not_ready", "註銷帳號還沒開通"); throw e; }
+    if (r && r.ok === true) return json(req, 200, { ok: true, closing: { asked: r.asked, due: r.due } });
+    if (r && r.reason === "creator_balance") return fail(req, 409, "creator_balance", "創作者收入還沒提領完，請先處理款項再註銷");
+    return fail(req, 500, "server", "沒有提出成功，請稍後再試");
+  }
+
+  async function keep(req: Request, who: { uid: string }) {
+    if (limited("keep:" + who.uid, 10)) return fail(req, 429, "rate", "試太多次了，請 10 分鐘後再試");
+    let r: any;
+    try { r = await rpc("warmth_account_keep", { p_user: who.uid }); } catch (e: any) { if (missing(e)) return fail(req, 503, "not_ready", "註銷帳號還沒開通"); throw e; }
+    if (r && r.ok === true) return json(req, 200, { ok: true, closing: null });
+    return fail(req, 409, "started", "已經開始刪除，不能撤回了");
+  }
+
+  // 真的刪除一個到期的帳號。每一步都能重來：中途失敗，下次 sweep 從頭再走一遍
+  async function finish(uid: string): Promise<string> {
+    const u = await call(sbUrl() + "/auth/v1/admin/users/" + encodeURIComponent(uid), { headers: svcHeaders() });
+    if (u.status === 404) return "gone";
+    if (!u.ok) throw new Error("auth " + u.status);
+    const user = await u.json().catch(() => ({})), marks: string[] = [], mail = mailKey(String(user.email || "")), phone = String(user.phone || "").replace(/\D/g, "");
+    if (mail) marks.push("m:" + await goneMark(service(), "mail:" + mail));
+    if (phone) marks.push("p:" + await goneMark(service(), "phone:" + phone));
+    // 1) 再確認一次日期、欠款，留下雜湊；之後就不能撤回
+    const b = await rpc("warmth_account_begin", { p_user: uid, p_marks: marks });
+    if (!b || b.ok !== true) return String(b && b.reason || "stop");
+    // 2) 資料庫 3) 檔案 4) 登入帳號（其他資料表 on delete cascade）
+    const purged = await rpc("warmth_account_purge", { p_user: uid });
+    if (!purged || purged.ok !== true) return String(purged && purged.reason || "stop");
+    await removeFiles(uid);
+    const r = await call(sbUrl() + "/auth/v1/admin/users/" + encodeURIComponent(uid), { method: "DELETE", headers: svcHeaders(), body: JSON.stringify({ should_soft_delete: false }) }, 20_000);
+    if (!r.ok && r.status !== 404) throw new Error("auth delete " + r.status);
+    return "done";
+  }
+  async function sweep(max = 5) {
+    const ids: string[] = (await rpc("warmth_account_due", { p_max: max })) || [];
+    let done = 0, left = 0;
+    for (const id of ids) {
+      try { const s = await finish(id); if (s === "done" || s === "gone") done++; else { left++; console.warn("[account] 註銷先跳過：" + s); } }
+      catch (e: any) { left++; console.error("[account] 註銷沒做完，下次再接著做：", e && e.message); }   // 不記是誰
     }
-    if (!purged || purged.ok !== true) {
-      if (purged && purged.reason === "creator_balance") return fail(req, 409, "creator_balance", "你在創作者商城還有可提現的收入或提現處理中，請先處理完款項再刪除帳號", { balanceFen: purged.balanceFen || 0, pendingWithdrawals: purged.pendingWithdrawals || 0 });
-      return fail(req, 500, "server", "刪除沒有完成，請稍後再試");
-    }
-    // 2) 雲端檔案
-    let files = 0;
-    try { files = await removeFiles(who.uid); } catch (_e) { return fail(req, 502, "files", "雲端檔案沒刪完，請再按一次（已經刪掉的不會重來）"); }
-    // 3) 登入帳號本身（其他資料表 on delete cascade）
-    let r: Response;
-    try { r = await call(sbUrl() + "/auth/v1/admin/users/" + encodeURIComponent(who.uid), { method: "DELETE", headers: svcHeaders(), body: JSON.stringify({ should_soft_delete: false }) }); } catch { return fail(req, 502, "auth", "登入帳號沒刪掉，請再按一次"); }
-    if (!r.ok && r.status !== 404) return fail(req, 502, "auth", "登入帳號沒刪掉，請再按一次");
-    return json(req, 200, { ok: true, keptOrders: Number(purged.keptOrders) || 0, files });
+    return { done, left };
+  }
+  let swept = 0;
+  // 排程沒裝好也不會永遠不刪：有人用到這個函式時順便檢查，一小時最多一次
+  function nudge() {
+    if (!service() || clock() - swept < 3600_000) return;
+    swept = clock();
+    const job = sweep(2).catch(() => null), E = (globalThis as any).EdgeRuntime;
+    if (E && typeof E.waitUntil === "function") E.waitUntil(job);
   }
 
   // 移除手機號：要還有驗證過的郵箱（不然會登不進來）
@@ -186,14 +250,23 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
     const path = (url.pathname.replace(/^.*?\/account(?=\/|$)/, "") || "/").replace(/\/+$/, "") || "/";
     try {
       if (req.method === "GET" && path === "/") return json(req, 200, { ok: true, v: V });
+      if (req.method === "POST" && path === "/sweep") {
+        const given = req.headers.get("x-warmth-cron") || "";
+        if (!given || !service() || (await rpc("warmth_cron_ok", { s: given }).catch(() => false)) !== true) return fail(req, 401, "cron", "排程密語不對");
+        return json(req, 200, { ok: true, ...(await sweep()) });
+      }
       const who = await whoami(req);
       if (who && "gone" in who) {
         if (req.method === "POST" && path === "/delete") return json(req, 200, { ok: true, already: true });
         return fail(req, 401, "auth", "這個帳號已經不在了");
       }
       if (!who) return fail(req, 401, "auth", "請先登入");
+      if (who.second) return fail(req, 403, "second", "還差一步，請完成兩步驟驗證");
+      nudge();
+      if (req.method === "GET" && path === "/closing") return await closing(req, who);
+      if (req.method === "POST" && path === "/keep") return await keep(req, who);
       if (req.method === "GET" && path === "/summary") return await summary(req, who);
-      if (req.method === "POST" && path === "/delete") return await remove(req, who);
+      if (req.method === "POST" && path === "/delete") return await ask(req, who);
       if (req.method === "POST" && path === "/phone/remove") return await dropPhone(req, who);
       return fail(req, 404, "not_found", "沒有這個路徑");
     } catch (e: any) {

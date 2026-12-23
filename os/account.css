@@ -106,22 +106,9 @@
 .ac-hint { margin: 8px 2px 0; font-size: 12px; color: var(--ink3); line-height: 1.6; }
 .ac-resend { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12.5px; color: var(--ink3); }
 .ac-resend button { color: var(--acc); } .ac-resend button[disabled] { color: var(--ink3); cursor: default; }
-.ac-check { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: 13px; line-height: 1.6; color: var(--ink); cursor: pointer; }
-.ac-check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--bad); flex: none; }
 
-/* 刪除帳號：說明頁 */
-.ac-del h1 { margin: 10px 2px 4px; font: 600 22px/1.4 var(--serif); letter-spacing: .06em; }
-.ac-del > p { margin: 0 2px; font-size: 13px; line-height: 1.8; color: var(--ink2); }
-.ac-dl { margin-top: 14px; padding: 14px 16px; border-radius: var(--r); background: var(--surf); box-shadow: var(--edge), var(--shadow); }
-.ac-dl h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font: 600 14px var(--sans); }
-.ac-dl h3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
-.ac-dl.keep h3 i { background: var(--warn); } .ac-dl.dev h3 i { background: var(--acc); }
-.ac-dl ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.8; color: var(--ink2); }
-.ac-dl .num { color: var(--ink); font-weight: 600; }
-.ac-done { margin-top: 60px; text-align: center; }
-.ac-done b { display: block; font: 600 20px var(--serif); letter-spacing: .08em; }
-.ac-done p { color: var(--ink2); font-size: 13px; }
 
 .ac-toast { position: absolute; z-index: 30; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 40px); padding: 10px 16px; border-radius: 14px; font-size: 13px; color: var(--btnink); background: var(--btn); box-shadow: var(--float); opacity: 0; transform: translate(-50%, 10px); transition: opacity .2s, transform .25s var(--ease); pointer-events: none; }
 .ac-toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { #ac *, #ac *::before { animation: none !important; transition: none !important; } }
+.ac-foot a { color: inherit; text-underline-offset: 3px; }

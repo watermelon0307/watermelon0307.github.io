@@ -32,6 +32,7 @@
 //       （瀏覽器的 WebSocket 帶不了 Authorization 標頭，閘道的 JWT 檢查一定會擋；登入改在函式裡自己驗）
 
 import { originOk, siteList } from "../_shared/origins.ts";
+import { needsSecond } from "../_shared/second.ts";
 
 const VERSION = 1;
 const UPSTREAM = "wss://api.mosi.cn/v1/realtime";
@@ -77,7 +78,7 @@ export function makeHandler(env: Env, deps: Deps) {
     try { r = await deps.fetch(sbUrl() + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey } }); } catch { return ""; }
     if (!r.ok) return "";
     const u = await r.json().catch(() => null);
-    if (!u || !u.id) return "";
+    if (!u || !u.id || needsSecond(u, token)) return "";
     if (tokens.size > 1000) tokens.clear();
     tokens.set(token, { uid: String(u.id), exp: deps.now() + 5 * 60_000 });
     return String(u.id);

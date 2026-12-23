@@ -1,8 +1,8 @@
 // account 函式（刪除帳號）的路由測試：不連網、不用真的 Supabase。
 //   node supabase/functions/account/account_test.ts      （Node 22.6 以上，直接跑 TypeScript）
-// 用假的 Auth／PostgREST／Storage，檢查：要剛驗證過才能刪、順序（先檢查再刪檔案、最後刪帳號）、可以重複呼叫、回應裡沒有金鑰。
+// 用假的 Auth／PostgREST／Storage，檢查：要剛驗證過（開了兩步驟還要完成第二步）才能提出、十天後才由排程刪、順序（先留雜湊與檢查，再刪檔案，最後刪帳號）、可以撤回、中途失敗會接著做、回應裡沒有金鑰。
 import assert from "node:assert/strict";
-import { makeHandler, jwtPayload, freshAt } from "./index.ts";
+import { makeHandler, jwtPayload, freshAt, mailKey, goneMark } from "./index.ts";
 
 const UID = "11111111-2222-3333-4444-555555555555";
 const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
@@ -10,7 +10,7 @@ const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64").r
 const tok = (amr: { method: string; timestamp: number }[]) => "h." + b64u({ sub: UID, amr, exp: NOW / 1000 + 3600 }) + ".sig";
 const fresh = tok([{ method: "otp", timestamp: NOW / 1000 - 60 }]);
 
-type Opts = { user?: "ok" | "gone" | "bad" | "down"; purge?: any; drop?: any; files?: { bucket: string; name: string }[]; storage?: number; admin?: number; noTables?: boolean; env?: Record<string, string> };
+type Opts = { user?: "ok" | "gone" | "bad" | "down"; purge?: any; drop?: any; files?: { bucket: string; name: string }[]; storage?: number; admin?: number; noTables?: boolean; close?: any; keep?: any; due?: string[]; begin?: any; factors?: any[]; env?: Record<string, string> };
 function setup(o: Opts = {}) {
   const log: string[] = [];
   const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc-secret", SUPABASE_ANON_KEY: "anon", ...(o.env || {}) };
@@ -22,14 +22,22 @@ function setup(o: Opts = {}) {
       if (o.user === "down") throw new TypeError("fetch failed");
       if (o.user === "gone") return new Response(JSON.stringify({ code: 403, error_code: "user_not_found", msg: "User from sub claim in JWT does not exist" }), { status: 403 });
       if (o.user === "bad") return new Response(JSON.stringify({ code: 403, error_code: "bad_jwt" }), { status: 403 });
-      return new Response(JSON.stringify({ id: UID, email: "mei@example.com" }));
+      return new Response(JSON.stringify({ id: UID, email: "mei@example.com", factors: o.factors }));
     }
     if (u.pathname.startsWith("/rest/v1/rpc/")) {
       const fn = u.pathname.slice("/rest/v1/rpc/".length);
-      log.push("rpc:" + fn + ":" + JSON.parse(init.body).p_user);
+      const args = JSON.parse(init.body);
+      if (fn === "warmth_cron_ok") return new Response(JSON.stringify(args.s === "cron-secret"));
+      if (fn === "warmth_account_due" && !o.due) return new Response("[]");
+      log.push("rpc:" + fn + ":" + args.p_user + (args.p_marks ? ":" + args.p_marks.map((m: string) => m.slice(0, 2)).join("") : ""));
       assert.equal(init.headers.Authorization, "Bearer svc-secret");
       if (o.noTables) return new Response(JSON.stringify({ code: "PGRST202" }), { status: 404 });
       if (fn === "warmth_account_purge") return new Response(JSON.stringify(o.purge ?? { ok: true, keptOrders: 2, droppedOrders: 1 }));
+      if (fn === "warmth_account_close") return new Response(JSON.stringify(o.close ?? { ok: true, asked: "2026-12-05T12:00:00Z", due: "2026-12-15T12:00:00Z" }));
+      if (fn === "warmth_account_keep") return new Response(JSON.stringify(o.keep ?? { ok: true }));
+      if (fn === "warmth_account_closing") return new Response("null");
+      if (fn === "warmth_account_due") return new Response(JSON.stringify(o.due));
+      if (fn === "warmth_account_begin") return new Response(JSON.stringify(o.begin ?? { ok: true }));
       if (fn === "warmth_account_files") return new Response(JSON.stringify(o.files ?? []));
       if (fn === "warmth_account_drop_phone") return new Response(JSON.stringify(o.drop ?? { ok: true }));
       if (fn === "warmth_account_summary") return new Response(JSON.stringify({ identities: 2, saveBytes: 1024, coins: 30, tier: "free", paidOrders: 1, blocked: null }));
@@ -40,6 +48,7 @@ function setup(o: Opts = {}) {
       return new Response("[]", { status: o.storage || 200 });
     }
     if (u.pathname.startsWith("/auth/v1/admin/users/")) {
+      if (m === "GET") return new Response(JSON.stringify({ id: UID, email: "Mei.Lin+x@gmail.com", phone: "+886900000000" }), { status: o.user === "gone" ? 404 : 200 });
       log.push("admin:" + m + ":" + u.pathname.split("/").pop());
       return new Response("{}", { status: o.admin || 200 });
     }
@@ -68,7 +77,7 @@ const body = async (r: Response) => { const t = await r.text(); assert.ok(!/svc-
   const { call } = setup();
   const r = await call("GET", "");
   assert.equal(r.status, 200);
-  assert.deepEqual(await body(r), { ok: true, v: 1 });
+  assert.deepEqual(await body(r), { ok: true, v: 2 });
   assert.equal(r.headers.get("access-control-allow-origin"), "https://watermelon0307.github.io");
   const app = await call("GET", "/", undefined, fresh, "capacitor://localhost");
   assert.equal(app.headers.get("access-control-allow-origin"), "capacitor://localhost");
@@ -79,7 +88,7 @@ const body = async (r: Response) => { const t = await r.text(); assert.ok(!/svc-
 // 沒登入、憑證壞掉 → 401
 {
   const { call } = setup({ user: "bad" });
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
+  const r = await call("POST", "/delete", { confirm: "CLOSE" });
   assert.equal(r.status, 401);
   assert.equal((await body(r)).error, "auth");
 }
@@ -87,7 +96,7 @@ const body = async (r: Response) => { const t = await r.text(); assert.ok(!/svc-
 // 登入服務連不上 → 503 network
 {
   const { call } = setup({ user: "down" });
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
+  const r = await call("POST", "/delete", { confirm: "CLOSE" });
   assert.equal(r.status, 503);
   assert.equal((await body(r)).error, "network");
 }
@@ -104,102 +113,103 @@ const body = async (r: Response) => { const t = await r.text(); assert.ok(!/svc-
 // 用密碼登入的憑證、或驗證碼超過 10 分鐘 → 403 reauth，什麼都沒動
 {
   const { call, log } = setup();
-  const pw = await call("POST", "/delete", { confirm: "DELETE" }, tok([{ method: "password", timestamp: NOW / 1000 - 5 }]));
+  const pw = await call("POST", "/delete", { confirm: "CLOSE" }, tok([{ method: "password", timestamp: NOW / 1000 - 5 }]));
   assert.equal(pw.status, 403);
   assert.equal((await body(pw)).error, "reauth");
-  const old = await call("POST", "/delete", { confirm: "DELETE" }, tok([{ method: "otp", timestamp: NOW / 1000 - 601 }]));
+  const old = await call("POST", "/delete", { confirm: "CLOSE" }, tok([{ method: "otp", timestamp: NOW / 1000 - 601 }]));
   assert.equal(old.status, 403);
   assert.ok(!log.some((x) => x.startsWith("rpc") || x.startsWith("admin") || x.startsWith("storage")));
 }
 // WARMTH_REAUTH_SEC 可以放寬
 {
   const { call } = setup({ env: { WARMTH_REAUTH_SEC: "1800" } });
-  const r = await call("POST", "/delete", { confirm: "DELETE" }, tok([{ method: "otp", timestamp: NOW / 1000 - 900 }]));
+  const r = await call("POST", "/delete", { confirm: "CLOSE" }, tok([{ method: "otp", timestamp: NOW / 1000 - 900 }]));
   assert.equal(r.status, 200);
 }
 
-// 正常刪除：先 purge（資料庫）→ 刪檔案（每個 bucket 一次，只刪自己資料夾裡的）→ 刪登入帳號
+// 提出註銷：只記日期，什麼都還沒刪
+{
+  const { call, log } = setup();
+  const r = await call("POST", "/delete", { confirm: "CLOSE" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await body(r), { ok: true, closing: { asked: "2026-12-05T12:00:00Z", due: "2026-12-15T12:00:00Z" } });
+  assert.deepEqual(log, ["user", "rpc:warmth_account_close:" + UID]);
+  const k = await call("POST", "/keep"); assert.equal(k.status, 200); assert.deepEqual(await body(k), { ok: true, closing: null });
+  const st = await call("GET", "/closing"); assert.deepEqual(await body(st), { ok: true, closing: null });
+}
+// 舊版 App 送 DELETE（它以為會立刻刪，還會清掉這台裝置）→ 請他更新，什麼都沒動
+{
+  const { call, log } = setup();
+  const r = await call("POST", "/delete", { confirm: "DELETE" });
+  assert.equal(r.status, 409); assert.equal((await body(r)).error, "update"); assert.deepEqual(log, ["user"]);
+}
+// 開了兩步驟驗證：只過第一步的憑證什麼都不能做；完成第二步才行；沒驗證完成的不算
+{
+  const { call, log } = setup({ factors: [{ id: "f", status: "verified" }] });
+  for (const [m, p] of [["POST", "/delete"], ["POST", "/keep"], ["GET", "/summary"], ["POST", "/phone/remove"]]) { const r = await call(m, p, m === "POST" ? { confirm: "CLOSE" } : undefined); assert.equal(r.status, 403); assert.equal((await body(r)).error, "second"); }
+  assert.ok(!log.some((x) => x.startsWith("rpc")));
+  const two = "h." + b64u({ sub: UID, aal: "aal2", amr: [{ method: "totp", timestamp: NOW / 1000 - 30 }, { method: "otp", timestamp: NOW / 1000 - 60 }], exp: NOW / 1000 + 3600 }) + ".sig";
+  assert.equal((await call("POST", "/delete", { confirm: "CLOSE" }, two)).status, 200);
+  assert.equal((await setup({ factors: [{ id: "f", status: "unverified" }] }).call("POST", "/delete", { confirm: "CLOSE" })).status, 200);
+}
+// 創作者還有錢沒領、已經開始刪、資料庫還沒更新、試太多次
+{
+  const a = await setup({ close: { ok: false, reason: "creator_balance" } }).call("POST", "/delete", { confirm: "CLOSE" }); assert.equal(a.status, 409); assert.equal((await body(a)).error, "creator_balance");
+  const b = await setup({ keep: { ok: false, reason: "started" } }).call("POST", "/keep"); assert.equal(b.status, 409); assert.equal((await body(b)).error, "started");
+  const n = setup({ noTables: true });
+  for (const [m, p] of [["POST", "/delete"], ["POST", "/keep"], ["GET", "/closing"]]) { const r = await n.call(m, p, m === "POST" ? { confirm: "CLOSE" } : undefined); assert.equal(r.status, 503); assert.equal((await body(r)).error, "not_ready"); }
+  const l = setup(); for (let i = 0; i < 5; i++) await l.call("POST", "/delete", { confirm: "CLOSE" }); assert.equal((await l.call("POST", "/delete", { confirm: "CLOSE" })).status, 429);
+}
+
+// ---------- 排程執行 ----------
+const sweep = (h: any, secret = "cron-secret") => h(new Request("https://x.test/functions/v1/account/sweep", { method: "POST", headers: { "x-warmth-cron": secret }, body: "{}" }));
 {
   const files = [
     { bucket: "warmth-saves", name: UID + "/main/chat.db" }, { bucket: "warmth-saves", name: UID + "/main/img/1.webp" },
     { bucket: "studio", name: UID + "/job1/song.m4a" }, { bucket: "studio", name: "someone-else/x.m4a" },
   ];
-  const { call, log } = setup({ files });
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
-  assert.equal(r.status, 200);
-  assert.deepEqual(await body(r), { ok: true, keptOrders: 2, files: 3 });
-  assert.deepEqual(log, [
-    "user", "rpc:warmth_account_purge:" + UID, "rpc:warmth_account_files:" + UID,
-    "storage:DELETE:warmth-saves:2", "storage:DELETE:studio:1", "admin:DELETE:" + UID,
-  ]);
+  const { h, log } = setup({ files, due: [UID] });
+  assert.equal((await sweep(h, "wrong")).status, 401); assert.equal((await sweep(h, "")).status, 401); assert.deepEqual(log, []);
+  const r = await sweep(h); assert.deepEqual(await body(r), { ok: true, done: 1, left: 0 });
+  assert.deepEqual(log, ["rpc:warmth_account_due:undefined", "rpc:warmth_account_begin:" + UID + ":m:p:", "rpc:warmth_account_purge:" + UID, "rpc:warmth_account_files:" + UID,
+    "storage:DELETE:warmth-saves:2", "storage:DELETE:studio:1", "admin:DELETE:" + UID]);
 }
-
 // 檔案很多：每 900 個分一批
 {
-  const files = Array.from({ length: 2000 }, (_, i) => ({ bucket: "warmth-saves", name: UID + "/f" + i }));
-  const { call, log } = setup({ files });
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
-  assert.equal(r.status, 200);
-  assert.deepEqual(log.filter((x) => x.startsWith("storage")), ["storage:DELETE:warmth-saves:900", "storage:DELETE:warmth-saves:900", "storage:DELETE:warmth-saves:200"]);
+  const { h, log } = setup({ files: Array.from({ length: 2000 }, (_, i) => ({ bucket: "warmth-saves", name: UID + "/f" + i })), due: [UID] });
+  await sweep(h); assert.deepEqual(log.filter((x) => x.startsWith("storage")), ["storage:DELETE:warmth-saves:900", "storage:DELETE:warmth-saves:900", "storage:DELETE:warmth-saves:200"]);
 }
-
-// 創作者還有錢沒領 → 409，不刪檔案、不刪帳號
-{
-  const { call, log } = setup({ purge: { ok: false, reason: "creator_balance", balanceFen: 12300, pendingWithdrawals: 0 } });
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
-  assert.equal(r.status, 409);
-  const j = await body(r);
-  assert.equal(j.error, "creator_balance");
-  assert.equal(j.balanceFen, 12300);
+// 已經撤回（還沒到期）、還有款項：什麼都不刪
+for (const o of [{ begin: { ok: false, reason: "not_due" } }, { begin: { ok: false, reason: "creator_balance" } }, { purge: { ok: false, reason: "creator_balance" } }]) {
+  const { h, log } = setup({ ...o, due: [UID] }); assert.deepEqual(await body(await sweep(h)), { ok: true, done: 0, left: 1 });
   assert.ok(!log.some((x) => x.startsWith("storage") || x.startsWith("admin")));
 }
-
-// 資料庫還沒執行 migration → 503 not_ready，不刪帳號
+// 檔案沒刪完：登入帳號留著，下次再來；帳號已經不在：算完成；刪登入帳號失敗：留到下次
 {
-  const { call, log } = setup({ noTables: true });
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
-  assert.equal(r.status, 503);
-  assert.equal((await body(r)).error, "not_ready");
-  assert.ok(!log.some((x) => x.startsWith("admin")));
+  const a = setup({ files: [{ bucket: "warmth-saves", name: UID + "/a" }], storage: 500, due: [UID] }); assert.deepEqual(await body(await sweep(a.h)), { ok: true, done: 0, left: 1 }); assert.ok(!a.log.some((x) => x.startsWith("admin")));
+  assert.deepEqual(await body(await sweep(setup({ user: "gone", due: [UID] }).h)), { ok: true, done: 1, left: 0 });
+  assert.deepEqual(await body(await sweep(setup({ admin: 404, due: [UID] }).h)), { ok: true, done: 1, left: 0 });
+  assert.deepEqual(await body(await sweep(setup({ admin: 500, due: [UID] }).h)), { ok: true, done: 0, left: 1 });
 }
-
-// Storage 出錯 → 502 files，帳號還在（再按一次會接著做）
+// 排程沒裝：有人用到這個函式時順便做，一小時一次
 {
-  const { call, log } = setup({ files: [{ bucket: "warmth-saves", name: UID + "/a" }], storage: 500 });
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
-  assert.equal(r.status, 502);
-  assert.equal((await body(r)).error, "files");
-  assert.ok(!log.some((x) => x.startsWith("admin")));
+  const { call, log } = setup({ due: [UID] }); await call("GET", "/closing"); await call("GET", "/closing"); await new Promise((r) => setTimeout(r, 30));
+  assert.equal(log.filter((x) => x.startsWith("rpc:warmth_account_due")).length, 1); assert.ok(log.some((x) => x.startsWith("admin:DELETE")));
 }
-
-// 刪登入帳號時已經不在（404）也算成功；Admin API 其他錯誤 → 502 auth
+// 同一個信箱的不同寫法算同一個；雜湊看不出原本是什麼
 {
-  const a = setup({ admin: 404 });
-  assert.equal((await a.call("POST", "/delete", { confirm: "DELETE" })).status, 200);
-  const b = setup({ admin: 500 });
-  const r = await b.call("POST", "/delete", { confirm: "DELETE" });
-  assert.equal(r.status, 502);
-  assert.equal((await body(r)).error, "auth");
+  assert.equal(mailKey(" Mei.Lin+warmth@GoogleMail.com "), "meilin@gmail.com"); assert.equal(mailKey("a.b+c@Example.com"), "a.b@example.com"); assert.equal(mailKey("壞掉"), "");
+  assert.match(await goneMark("k", "mail:meilin@gmail.com"), /^[0-9a-f]{32}$/); assert.notEqual(await goneMark("k", "x"), await goneMark("k2", "x"));
 }
 
 // 帳號已經刪掉了（憑證是真的、帳號不在）→ 再呼叫回 ok already，不再動任何東西
 {
   const { call, log } = setup({ user: "gone" });
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
+  const r = await call("POST", "/delete", { confirm: "CLOSE" });
   assert.equal(r.status, 200);
   assert.deepEqual(await body(r), { ok: true, already: true });
   assert.deepEqual(log, ["user"]);
-  const s = await call("GET", "/summary");
-  assert.equal(s.status, 401);
-}
-
-// 每個帳號 10 分鐘最多 3 次
-{
-  const { call } = setup({ admin: 500 });
-  for (let i = 0; i < 3; i++) assert.equal((await call("POST", "/delete", { confirm: "DELETE" })).status, 502);
-  const r = await call("POST", "/delete", { confirm: "DELETE" });
-  assert.equal(r.status, 429);
-  assert.equal((await body(r)).error, "rate");
+  assert.equal((await call("GET", "/summary")).status, 401);
 }
 
 // 摘要

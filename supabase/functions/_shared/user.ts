@@ -5,6 +5,8 @@
 //   驗過的結果記 5 分鐘，而且不超過權杖本身的期限。
 // 每天幾次：資料庫的 warmth_fn_hit（20261237_warmth_fn_quota.sql）。資料庫讀不到時先放行並記一筆，不讓轉送整個停掉。
 
+import { needsSecond } from "./second.ts";
+
 type Get = (k: string) => string;
 export type Who = { uid: string; exp: number };
 
@@ -35,7 +37,7 @@ export function makeUserOf(get: Get, fx: typeof fetch) {
       return null;
     }
     const u = await r.json().catch(() => null);
-    if (!u || !u.id || u.is_anonymous === true) return null;
+    if (!u || !u.id || u.is_anonymous === true || needsSecond(u, token)) return null;
     const exp = Math.min(now + 5 * 60_000, jwtExp(token) || now + 60_000);
     const who = { uid: String(u.id), exp };
     if (cache.size > 2000) cache.clear();

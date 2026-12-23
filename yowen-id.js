@@ -173,6 +173,7 @@
 
   function clearSession() {
     cloudAccount = null;
+    if (status.closing) setStatus({ closing: 0 });
     lastAuthenticatedId = "";
     localStorage.removeItem(LS_SESSION);
   }
@@ -621,6 +622,7 @@
     document.dispatchEvent(new CustomEvent("yowen:authenticated", {
       detail: { id: account.id, login: account.login, nick: account.nick, via, mode: authMode },
     }));
+    if (supabase) setTimeout(() => { if (cloudAccount?.id === account.id && !status.offline) checkClosing(account); }, 3500);
   }
 
   function emitLogout(previous) {
@@ -734,13 +736,15 @@
   }
 
   // ---------- 狀態列：登入過期、離線（不擋住 App，這台的資料照常可用） ----------
-  const status = { expired: false, offline: "" };
+  const status = { expired: false, offline: "", closing: 0 };
   const BANNER = {
     expired: ["登入已過期，雲端功能先暫停了；這台裝置上的資料都還在。", "登录已过期，云端功能先暂停了；这台设备上的数据都还在。", "ログインの有効期限が切れました。クラウド機能は一時停止中です（この端末のデータはそのままです）。", "로그인이 만료되어 클라우드 기능이 잠시 멈췄어요. 이 기기의 데이터는 그대로예요.", "Your sign-in expired, so cloud features are paused. Everything on this device is still here."],
     relogin: ["重新登入", "重新登录", "ログインし直す", "다시 로그인", "Sign in again"],
     server: ["登入服務暫時無法使用，先使用本機資料，稍後會自動重試。", "登录服务暂时无法使用，先使用本机数据，稍后会自动重试。", "ログインサービスに接続できません。端末のデータを使用し、後で再試行します。", "로그인 서비스를 이용할 수 없어 기기 데이터를 사용하고 잠시 후 다시 시도합니다.", "Sign-in is temporarily unavailable. Using local data and retrying shortly."],
     network: ["目前離線：先用這台裝置上的資料，連上網路後雲端功能會自動恢復。", "目前离线：先用这台设备上的数据，连上网络后云端功能会自动恢复。", "オフラインです。この端末のデータで動いています。ネットにつながると自動で戻ります。", "오프라인이에요. 이 기기의 데이터로 쓰는 중이고, 인터넷에 연결되면 자동으로 돌아와요.", "You're offline. Using what's on this device; cloud features come back when you reconnect."],
     library: ["登入元件沒有載入完成：先用這台裝置上的資料。", "登录组件没有加载完成：先用这台设备上的数据。", "ログイン部品を読み込めませんでした。この端末のデータで動いています。", "로그인 구성 요소를 불러오지 못했어요. 이 기기의 데이터로 쓰는 중이에요.", "The sign-in component didn't load. Using what's on this device for now."],
+    closing: ["帳號將在 {n} 天後刪除", "账号将在 {n} 天后删除", "アカウントは{n}日後に削除されます。今なら取り消せます。", "계정이 {n}일 후 삭제됩니다. 지금 취소할 수 있습니다.", "Your account will be deleted in {n} days. You can still cancel."],
+    see: ["查看", "查看", "確認", "보기", "View"],
     retry: ["重試", "重试", "再試行", "다시 시도", "Retry"],
     checking: ["正在確認登入…連線慢的話會先用這台裝置上的資料打開。", "正在确认登录…连接慢的话会先用这台设备上的数据打开。", "ログインを確認中…接続が遅いときは、この端末のデータで先に開きます。", "로그인 확인 중… 연결이 느리면 이 기기의 데이터로 먼저 열어요.", "Checking your sign-in… If the connection is slow, we'll open with what's on this device."],
     close: ["關閉", "关闭", "閉じる", "닫기", "Close"],
@@ -752,7 +756,7 @@
   }
   let bannerEl = null, bannerShut = "";
   function paintBanner() {
-    const kind = status.expired ? "expired" : status.offline ? status.offline : "";
+    const kind = status.expired ? "expired" : status.offline ? status.offline : status.closing ? "closing" : "";
     let top = true; try { top = window.top === window; } catch { top = false; }
     if (!kind || bannerShut === kind || !document.body || !top) { bannerEl?.remove(); bannerEl = null; return; }
     if (!bannerEl) {
@@ -763,15 +767,16 @@
       bannerEl.addEventListener("click", (event) => {
         const b = event.target.closest?.("[data-yb]"); if (!b) return;
         const a = b.dataset.yb;
-        if (a === "close") { bannerShut = bannerEl?.dataset.kind || ""; paintBanner(); }
+        if (a === "see") { bannerShut = "closing"; paintBanner(); window.WarmthOS?.nav?.("Social.html#close"); }
+        else if (a === "close") { bannerShut = bannerEl?.dataset.kind || ""; paintBanner(); }
         else if (a === "relogin") relogin();
         else if (a === "retry") retryRestore(true);
       });
     }
     if (bannerEl.dataset.kind !== kind) {
       bannerEl.dataset.kind = kind;
-      const act = kind === "expired" ? ["relogin", bt("relogin")] : ["retry", bt("retry")];
-      bannerEl.innerHTML = `<span class="yid-banner-dot" aria-hidden="true"></span><span class="yid-banner-tx">${esc(bt(kind))}</span>` +
+      const act = kind === "expired" ? ["relogin", bt("relogin")] : kind === "closing" ? ["see", bt("see")] : ["retry", bt("retry")];
+      bannerEl.innerHTML = `<span class="yid-banner-dot" aria-hidden="true"></span><span class="yid-banner-tx">${esc(bt(kind).replace("{n}", String(Math.max(0, Math.ceil((status.closing - Date.now()) / 864e5)))))}</span>` +
         `<button type="button" class="yid-banner-go" data-yb="${act[0]}">${esc(act[1])}</button>` +
         `<button type="button" class="yid-banner-x" data-yb="close" aria-label="${esc(bt("close"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
     }
@@ -785,6 +790,22 @@
     paintBanner();
     try { window.dispatchEvent(new CustomEvent("yowen:status", { detail: { ...status } })); } catch { /* 略過 */ }
   }
+  // 註銷中（10 天）：打開 App 時說一聲。6 小時內問過就不再問伺服器
+  async function checkClosing(account) {
+    const key = "warmth.acct.closing", kept = readJson(key, null);
+    if (kept?.u === account.id && Date.now() - kept.t < 6 * 36e5) { setStatus({ closing: (kept.due ? Date.parse(kept.due) : 0) }); return; }
+    try {
+      const token = await (await cloudProvider()).accessToken(); if (!token) return;
+      const r = await fetch(String(configured.supabaseUrl).replace(/\/+$/, "") + "/rest/v1/rpc/warmth_account_state", { method: "POST", headers: { apikey: configured.supabasePublishableKey, Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: "{}" });
+      if (cloudAccount?.id === account.id && (r.ok || r.status === 404)) closingIs(r.ok ? (await r.json())?.closing : null, account.id);   // 404＝伺服器還沒更新
+    } catch { /* 沒問到就下次再問 */ }
+  }
+  function closingIs(c, id = cloudAccount?.id) {
+    try { localStorage.setItem("warmth.acct.closing", JSON.stringify({ u: id, t: Date.now(), due: c?.due || null })); } catch { /* 略過 */ }
+    setStatus({ closing: (c?.due ? Date.parse(c.due) : 0) });
+  }
+  window.addEventListener("yowen:closing", (event) => { closingIs(event.detail); if (event.detail) { bannerShut = "closing"; paintBanner(); } });
+
   function relogin() {
     try { sessionStorage.setItem("yowen_expired", "1"); } catch { /* 略過 */ }
     if (window.YOWEN_GATE_URL) { window.location.href = window.YOWEN_GATE_URL; return; }

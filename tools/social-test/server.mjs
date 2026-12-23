@@ -5,6 +5,7 @@ import { createReadStream, statSync, readFileSync, existsSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { createHmac, randomUUID, randomBytes, scryptSync } from 'node:crypto';
 import { createRequire } from 'node:module';
+import * as auth2 from './auth2.mjs';
 // 套件：CI 用 npm i --no-save pg ws 裝在專案根目錄；本機可以用 SOCIAL_DEPS 指到別的資料夾
 const need = async (n) => { try { return await import(n); } catch { return createRequire(process.env.SOCIAL_DEPS || import.meta.url)(n); } };
 const pgm = await need('pg'), wsm = await need('ws'), pg = pgm.default || pgm, WebSocketServer = wsm.WebSocketServer || wsm.default.WebSocketServer;
@@ -42,15 +43,17 @@ const verify = (tok) => { try { const [a, b, c] = String(tok).split('.'); if (cr
 const hashPw = (p) => { const s = randomBytes(8).toString('hex'); return s + ':' + scryptSync(p, s, 32).toString('hex'); };
 const okPw = (p, h) => { const [s, v] = String(h || '').split(':'); return !!v && scryptSync(p, s, 32).toString('hex') === v; };
 const userJson = (u) => ({ id: u.id, aud: 'authenticated', role: 'authenticated', email: u.email, phone: u.phone || '', email_confirmed_at: u.email_confirmed_at, confirmed_at: u.email_confirmed_at, last_sign_in_at: u.last_sign_in_at, app_metadata: u.raw_app_meta_data, user_metadata: u.raw_user_meta_data, identities: [], created_at: u.created_at, updated_at: u.updated_at });
-async function newSession(u, ua) {
+const how2 = new Map();   // 這次登入用的方法（JWT 的 amr）
+async function newSession(u, ua, how = 'password') {
   const { rows: [s] } = await pool.query('insert into auth.sessions(user_id,user_agent,aal) values($1,$2,$3) returning id', [u.id, ua || '', 'aal1']);
-  return tokens(u, s.id);
+  how2.set(s.id, how); return tokens(u, s.id);
 }
 async function tokens(u, sid) {
   const now = Math.floor(Date.now() / 1000), rt = randomBytes(12).toString('hex');
   await pool.query('insert into auth.refresh_tokens(token,session_id,user_id) values($1,$2,$3)', [rt, sid, u.id]);
-  const access_token = sign({ sub: u.id, role: 'authenticated', aud: 'authenticated', email: u.email, session_id: sid, aal: 'aal1', iat: now, exp: now + 86400 });
-  return { access_token, token_type: 'bearer', expires_in: 86400, expires_at: now + 86400, refresh_token: rt, user: userJson(u) };
+  const { rows: [s] } = await pool.query('select aal,created_at from auth.sessions where id=$1', [sid]);
+  const access_token = sign({ sub: u.id, role: 'authenticated', aud: 'authenticated', email: u.email, session_id: sid, aal: s?.aal || 'aal1', amr: [{ method: how2.get(sid) || 'password', timestamp: Math.floor((s ? +s.created_at : Date.now()) / 1000) }], iat: now, exp: now + 86400 });
+  return { access_token, token_type: 'bearer', expires_in: 86400, expires_at: now + 86400, refresh_token: rt, user: { ...userJson(u), factors: await auth2.factors(pool, u.id) } };
 }
 
 // ---------- PostgREST-ish rpc ----------
@@ -138,18 +141,20 @@ const api = http.createServer(async (req, res) => {
         await pool.query('update auth.sessions set refreshed_at=now(),updated_at=now() where id=$1', [t.session_id]);
         return send(200, await tokens(u, t.session_id));
       }
+      if (await auth2.open({ op, req, body, send, pool, url, newSession, ua })) return;
       if (!auth) return send(401, { code: 401, error_code: 'no_authorization', msg: 'This endpoint requires a Bearer token' });
       const { rows: [live] } = await pool.query('select 1 from auth.sessions where id=$1', [auth.session_id]);
       if (!live) return send(403, { code: 403, error_code: 'session_not_found', msg: 'Session from session_id claim in JWT does not exist' });
       if (op === 'user') {
         if (req.method === 'PUT' && body?.data) await pool.query('update auth.users set raw_user_meta_data=raw_user_meta_data||$2 where id=$1', [auth.sub, JSON.stringify(body.data)]);
-        return send(200, userJson((await pool.query('select * from auth.users where id=$1', [auth.sub])).rows[0]));
+        return send(200, { ...userJson((await pool.query('select * from auth.users where id=$1', [auth.sub])).rows[0]), factors: await auth2.factors(pool, auth.sub) });
       }
       if (op.startsWith('logout')) {
         const sc = url.searchParams.get('scope') || 'global';
         await pool.query(sc === 'local' ? 'delete from auth.sessions where id=$1' : sc === 'others' ? 'delete from auth.sessions where user_id=(select user_id from auth.sessions where id=$1) and id<>$1' : 'delete from auth.sessions where user_id=(select user_id from auth.sessions where id=$1)', [auth.session_id]);
         return send(204);
       }
+      if (await auth2.mine({ op, req, body, send, pool, auth, tokens })) return;
       return send(404, { msg: 'not implemented locally: ' + op });
     }
     if (path.startsWith('/rest/v1/rpc/')) {

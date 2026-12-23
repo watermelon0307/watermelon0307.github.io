@@ -17,7 +17,7 @@
     { id: 'chars', n: '角色管理中心', p: [['officials', '官方角色'], ['ugc', '自創角色'], ['lib', '角色審核'], ['scr', '劇本審核'], ['voices', '聲音庫']] },
     { id: 'mem', n: '記憶與任務', p: [['memory', '記憶系統'], ['sched', '背景排程'], ['proactive', '主動訊息'], ['queue', '任務佇列']] },
     { id: 'fin', n: '財務中心', p: [['coins', '虹幣'], ['plans', '會員訂閱'], ['money', '訂單'], ['refund', '退款'], ['creator', '創作者分潤']] },
-    { id: 'social', n: '社交管理', p: [['forum', '論壇審核'], ['market', '市場審核'], ['angel', 'ANGEL.NET'], ['posts', '貼文'], ['comments', '留言'], ['reports', '舉報'], ['trends', '熱搜']] },
+    { id: 'social', n: '社交管理', p: [['link', '好友檢舉'], ['forum', '論壇審核'], ['market', '市場審核'], ['angel', 'ANGEL.NET'], ['posts', '貼文'], ['comments', '留言'], ['reports', '舉報'], ['trends', '熱搜']] },
     { id: 'apps', n: '應用管理', p: [['wos', 'WARMTH OS'], ['games', '小遊戲'], ['neon', '新霓市'], ['store', '應用商店']] },
     { id: 'assets', n: '內容與素材', p: [['themes', '主題'], ['outfits', '服裝'], ['furniture', '家具'], ['sfx', '音效'], ['brushes', '筆刷'], ['eventart', '活動素材']] },
     { id: 'mkt', n: '營銷中心', p: [['codes', '兌換碼'], ['welcome', '新手禮'], ['checkin', '簽到'], ['events', '活動'], ['gift', '贈送'], ['notice', '公告']] },
@@ -30,7 +30,7 @@
   // 整頁都還沒接上後端的（左邊欄標「規劃中」）
   var PLANNED = ['ban', 'prompts', 'memory', 'sched', 'proactive', 'queue', 'angel', 'posts', 'comments', 'trends', 'wos', 'games', 'neon', 'store', 'outfits', 'sfx', 'eventart', 'checkin', 'events', 'tickets', 'ideas', 'skills', 'sandbox', 'backup'];
   // 原本的分區換了位置：頁面標題（左邊欄用短的名字）
-  var TITLE = { home: '數據總覽', visits: '訪客分析', chat: '即時監控 · 聊天', tools: '成本分析 · 試算工具', people: '帳號管理', money: '訂單 · 收款', gift: '贈送', codes: '兌換碼', notice: '公告', feedback: '問題回報', lib: '角色審核', forum: '論壇審核 · ANGEL TALK', market: '市場審核 · 應用市場' };
+  var TITLE = { home: '數據總覽', visits: '訪客分析', chat: '即時監控 · 聊天', tools: '成本分析 · 試算工具', people: '帳號管理', money: '訂單 · 收款', gift: '贈送', codes: '兌換碼', notice: '公告', feedback: '問題回報', lib: '角色審核', forum: '論壇審核 · ANGEL TALK', link: '好友檢舉', market: '市場審核 · 應用市場' };
   var INTRO = {
     report: '把訪客與已確認的收入排成每天一列，可以下載成表格檔。數字都是後台讀得到的真實資料；讀不到的那一格會寫出來，不會補 0。',
     ulist: '所有登入過餘溫的帳號：搜尋、看等級、今天用了多少、虹幣。點進去看一個人的會員、額度、虹幣進出、訂單、扣點與退點、官方模型失敗紀錄，也可以直接送會員或虹幣。信箱與手機只顯示一部分。',
@@ -579,11 +579,12 @@
     box.innerHTML = head('reports') + pending('pgrpt', '檢舉數量讀取中');
     var c = X.D.lib.v;
     var tryApi = function (p) { return X.api(p).then(function (v) { return v; }, function (e) { return { err: e }; }); };
-    Promise.all([tryApi('/admin/chats/counts'), tryApi('/admin/forum/counts'), tryApi('/admin/market/counts'), tryApi('/admin/scr/counts')]).then(function (rr) {
-      var cc = rr[0], fc = rr[1], mc = rr[2] || {}, sc = rr[3] || {};
+    Promise.all([tryApi('/admin/chats/counts'), tryApi('/admin/forum/counts'), tryApi('/admin/market/counts'), tryApi('/admin/scr/counts'), tryApi('/admin/link?status=open')]).then(function (rr) {
+      var cc = rr[0], fc = rr[1], mc = rr[2] || {}, sc = rr[3] || {}, kc = rr[4] || {};
       if (!alive('reports')) return;
       var rows = [
         ['角色庫被檢舉的角色', c ? c.reported || 0 : null, X.D.lib.err, 'lib', '3 位不同玩家檢舉會先自動下架'],
+        ['真人好友的檢舉', kc.err ? null : kc.open || 0, kc.err, 'link', '訊息、帳號、動態、名片、坑單、提問箱'],
         ['論壇被檢舉的貼文與留言', fc.err ? null : fc.reported || 0, fc.err, 'forum', 'ANGEL TALK：3 位不同玩家檢舉會先自動隱藏'],
         ['被檢舉的對話', cc.err ? null : cc.reported || 0, cc.err, 'chat', '使用者檢舉自己的一段對話'],
         ['應用市場被檢舉的作品', mc.err ? null : mc.reported || 0, mc.err, 'market', '3 位不同玩家檢舉會先自動下架'],
