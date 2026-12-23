@@ -29,6 +29,10 @@ Web 1.7.1 在「收進遊記」最後一次文字寫入前，用一筆唯讀交�
 
 可用 `node --test tools/travel-test/wander-save.test.mjs` 和 `node tools/travel-test/wander-save.e2e.mjs` 重現文字空間不足、相簿事件延遲、刪除與私人相片異動。設定 `OFFLINE_BASE` 為完整前版目錄再執行 `OFFLINE_TRIPS=1 node tools/check/offline-upgrade.e2e.mjs`，分別中斷轉存程式和相簿更新，檢查離線重開後的原圖與文字。
 
+### 離線遇到暫時無法讀取
+
+[Web 1.7.2](../warmth-v1.7.2-release.md) 對清單內的無參數 JS、MJS、CSS 和 WASM 檔案增加一次同版本、同網址的離線重讀。`node tools/check/offline-resume.test.mjs` 模擬失效的讀取物件和暫時錯誤，也檢查其他版本、不同路徑、私人回應與不完整資料。要在實際 Chromium 測試，指定 `OFFLINE_BASE` 後，以 `OFFLINE_TRIPS=1 OFFLINE_TRIPS_RECHECK=1 node tools/check/offline-upgrade.e2e.mjs` 執行。只在測試用的本機瀏覽器讓兩個檔案第一次讀取失敗，仍由新安裝的程式在斷網期間自行取得原檔。
+
 ## 如何驗收
 
 1. 執行 `node tools/cloud-save-test/album-merge.test.mjs`，再以 Chromium 和 WebKit 跑 `tools/perf-test/album-{permission,copy,races,privacy,bytes}.e2e.mjs`。驗證舊分頁、解鎖取消、撤銷後再解鎖、確認內容及原圖位元組。
