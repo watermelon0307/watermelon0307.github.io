@@ -1,0 +1,34 @@
+/* 節點卡與小流程圖。色調由 .t-* 給：--tc 本色、--ts 淡底、--ti 圖示 */
+.nc { position: relative; display: flex; align-items: center; gap: 11px; width: 224px; min-width: 0; height: 68px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-m); background: var(--surface); color: var(--ink); text-align: left; transition: border-color var(--t-fast) var(--ease), box-shadow var(--t) var(--ease), opacity var(--t) var(--ease); }
+.nc-ic { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--r-s); background: var(--ts); color: var(--ti); --ic: 18px; }
+.nc-b { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.nc-b > b { font-size: .875rem; font-weight: var(--w-m); line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-b > small { font-size: var(--fs-x); line-height: 1.45; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 狀態在右上角，和名稱同一行，不壓到字 */
+.nc-st { align-self: flex-start; margin: 13px -2px 0 -4px; flex: none; color: var(--ti); --ic: 16px; animation: nc-in var(--t) var(--ease) both; }
+.nc.is-compact { height: 44px; gap: 9px; padding: 0 10px; } .nc.is-compact .nc-ic { width: 28px; height: 28px; --ic: 16px; } .nc.is-compact .nc-st { align-self: center; margin: 0; }
+button.nc { cursor: pointer; } @media (hover: hover) { button.nc:hover { border-color: var(--line); } }
+.nc.is-sel { border-color: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line); }
+.nc.is-off { border-style: dashed; } .nc.is-off > .nc-ic, .nc.is-off > .nc-b { opacity: .5; }
+.nc.is-bad .nc-b > small, .nc.s-failed .nc-b > small { color: var(--bad); }
+.nc.s-failed { border-color: var(--bad); } .nc.s-failed.is-sel { box-shadow: 0 0 0 1px var(--bad); }
+.nc.s-skipped > .nc-ic, .nc.s-skipped > .nc-b { opacity: .5; }
+/* 執行中：外框用這一組的顏色緩慢明暗；等你確認：一圈淡色低頻呼吸。只動透明度，節點再多也不會卡 */
+.nc.s-running::after, .nc.s-retrying::after, .nc.s-approval::after, .nc.s-waiting::after, .mf-loop.s-running::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 2px solid var(--tc); pointer-events: none; animation: nc-pulse 1.4s ease-in-out infinite alternate; }
+.nc.s-approval::after { box-shadow: 0 0 0 4px color-mix(in srgb, var(--tc) 30%, transparent); animation-duration: 2.6s; } .nc.s-waiting::after { border-width: 1px; animation-duration: 2.6s; }
+.nc.s-running .nc-st .ic, .nc.s-retrying .nc-st .ic { animation: nc-spin 1.6s linear infinite; }
+@keyframes nc-pulse { from { opacity: .28; } to { opacity: 1; } }
+@keyframes nc-spin { to { transform: rotate(1turn); } }
+@keyframes nc-in { from { opacity: 0; transform: scale(.92); } }
+
+.mf { position: relative; width: 100%; overflow: hidden; } .mf-in { position: absolute; transform-origin: 0 0; } .mf-in > .nc { position: absolute; }
+.mf-wires { position: absolute; inset: 0; overflow: visible; max-width: none; } .mf-wires path { fill: none; stroke: var(--line); stroke-width: 2; stroke-linecap: round; transition: stroke var(--t) var(--ease); } .mf-wires .is-hot { stroke: var(--ink-3); }
+.mf-dot { position: absolute; display: grid; place-items: center; border-radius: var(--r-b); background: var(--ts); color: var(--ti); --ic: 18px; transition: opacity var(--t) var(--ease); }
+.mf-dot.s-idle, .mf-dot.s-skipped, .mf-dot.is-off { opacity: .45; } .mf-dot.s-failed { box-shadow: 0 0 0 2px var(--bad); } .mf-dot.s-running, .mf-dot.s-approval, .mf-dot.s-waiting, .mf-dot.s-retrying { box-shadow: 0 0 0 2px var(--tc); animation: nc-pulse 1.4s ease-in-out infinite alternate; }
+.mf.is-icon .mf-wires path { stroke-width: 1.5; }
+.mf.is-cut { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+.mf-loop { position: absolute; border: 1px solid color-mix(in srgb, var(--tc) 60%, transparent); border-radius: var(--r-l); background: color-mix(in srgb, var(--ts) 45%, transparent); }
+.mf.is-icon .mf-loop { border-radius: var(--r-m); }
+.mf-loop > span { display: flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; font-size: var(--fs-s); --ic: 16px; } .mf-loop > span > .ic { color: var(--ti); } .mf-loop b { font-weight: var(--w-m); flex: none; } .mf-loop small { color: var(--ink-3); font-size: var(--fs-x); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mf-loop.is-sel { border-color: var(--accent-line); }
+.mf .is-new { animation: nc-in 220ms var(--ease) both; } .mf-wires .is-new { animation-name: nc-line; } @keyframes nc-line { from { opacity: 0; } }

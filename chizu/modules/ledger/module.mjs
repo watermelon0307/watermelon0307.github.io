@@ -1,0 +1,5 @@
+import { defineModule } from '../../core/registry.mjs';
+export default defineModule({
+  id: 'ledger', name: '記帳', en: 'Ledger', icon: 'wallet', tint: 'matcha', group: 'life', order: 1, base: import.meta.url, desc: '收支、帳單、預算、訂閱、收據', keywords: '錢 收支 預算 帳單',
+  noStyle: true, load: () => import('../../core/ui/soon.mjs')   // STUB
+});
