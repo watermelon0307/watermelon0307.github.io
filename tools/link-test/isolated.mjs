@@ -85,6 +85,8 @@ async function openPeer(a,width,{opaqueFrame=false,offlineShell=false,exactViewp
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{configurable:true,get(){return {provider:'supabase',supabaseUrl:url,supabasePublishableKey:apikey,friendIceServers:turnKey ? [{urls:'turn:127.0.0.1:53778?transport=tcp',credential:turnKey,username:'test'}] : []}},set(){}});
     if (window===window.top) {
       localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify(session));
+      // 已經回答過「要不要開雲端備份」。沒有這行，邀請卡會在幾秒後蓋住輸入框，後面全部點不到。
+      localStorage.setItem('warmth.cloud.asked',session.user.id);
       localStorage.setItem('warmth.create.auto','off');localStorage.setItem('warmth.beta.welcome.v1','1');localStorage.setItem('warmth.guide.offer.v1','1');
       localStorage.setItem('warmth.intro.v2','1');
       localStorage.setItem('warmth.intro.seen','1');
