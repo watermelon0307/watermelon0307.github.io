@@ -4109,7 +4109,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
         if (!g?.ok) throw whyStop(g?.why);
         const ids = (Array.isArray(input.ids) ? input.ids : []).filter((x: unknown) => Number.isSafeInteger(x) && Number(x) > 0).slice(0, 20);
         const texts: any[] = ids.length ? await linkRpc("warmth_link__ai_text", { p_caller: who.uid, p_room: room, p_ids: ids }) : [];
-        if (!texts?.length) throw new ActionStop(403, "waiting", "說這句話的人沒有同意，不能用雲端翻譯");
+        if (!texts?.length) throw new ActionStop(403, "waiting", "這則不能用雲端翻譯：說的人沒有同意，或是轉發來的");
         ask = TRANSLATE_JOB.make(texts, String(input.to || "")); parse = (s) => TRANSLATE_JOB.parse(s, texts);
       } else {
         const q = wordsOf(input.ask, 500);

@@ -51,7 +51,7 @@ export function ask(m, o) {
 export const PLEDGE = '對方看不到你是誰。若違規，平台查得到。';
 export async function askSheet(s, m) {
   let text = '', anon = false; const may = m.data?.anon, key = uuid();
-  const l = s.sheet({ title: '提問', focus: true, body: () => [area({ value: text, max: 300, rows: 3, placeholder: '想問什麼', label: '提問', oninput: (t) => { const had = !!text.trim(); text = t; if (had !== !!t.trim()) foot(); } }), may && list(switchRow({ title: '匿名', on: anon, onchange: (x) => { anon = x; l.redraw(); foot(); } })), anon && h('p.so-note', PLEDGE + '送達時間會隨機延後。')] });
+  const l = s.sheet({ title: '提問', focus: true, body: () => [area({ value: text, max: 300, rows: 3, placeholder: '想問什麼', label: '提問', oninput: (t) => { const had = !!text.trim(); text = t; if (had !== !!t.trim()) foot(); } }), may && list(switchRow({ title: '匿名', on: anon, onchange: (x) => { anon = x; l.redraw(); foot(); } })), anon && h('p.so-note', PLEDGE + '送達時間會隨機延後；看得到這則的人不多時，仍可能被猜到。')] });
   const foot = () => l.foot(btn('送出', s.run(async () => { await D.call('ask_send', { p: { moment: m.id, text: text.trim(), anon, key } }, false); l.close('ok'); }), { kind: 'main', block: true, disabled: !text.trim() })); foot();
   if ((await l.done) === 'ok') { s.toast(anon ? '已送出，稍後送達' : '已送出'); await D.one(m.id).catch(() => {}); await rest(s); }
 }

@@ -1462,7 +1462,7 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 
 | 名稱 | 放什麼 | 會不會上雲端存檔 |
 |---|---|---|
-| `warmth.acct.social.*` | 別人的內容在這台的副本：好友名單、聊天室摘要、小程式、名片、裝扮、沒送出的訊息（`os/social/net.mjs` 的 `cache`） | 不會；換帳號、登出就清 |
+| `warmth.acct.social.*` | 別人的內容在這台的副本：好友名單、聊天室摘要、小程式、名片、裝扮、沒送出的訊息（`os/social/net.mjs` 的 `cache`）、朋友圈清過的時間（`moments-clr.`） | 不會；換帳號、登出就清 |
 | `warmth.link.badge` | 未讀、申請、聊天室數量，外殼用它決定要不要載入真人訊息提醒 | 會（只有數字） |
 | `warmth.link.bg.<帳號>`、`warmth.link.guest.<帳號>` | 每個好友的聊天背景、帶進聊天室的角色 | 會 |
 | `warmth.acct.closing` | 註銷倒數（橫幅用） | 不會 |
