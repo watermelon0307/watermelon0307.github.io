@@ -184,9 +184,9 @@
 | [Casebook](../os/Casebook.html) | 5 | 5 | 2 | 1 | 3 | 0 | 0 | 1 | 0 |
 | [CatPanic](../os/CatPanic.html) | 2 | 9 | 78 | 10 | 3 | 5 | 0 | 1 | 0 |
 | [ChessClub](../os/ChessClub.html) | 2 | 10 | 69 | 3 | 1 | 2 | 1 | 1 | 0 |
-| [Chizu](../os/Chizu.html) | 2 | 3 | 3 | 1 | 1 | 0 | 0 | 1 | 0 |
-| [ChizuCalendar](../os/ChizuCalendar.html) | 4 | 3 | 3 | 1 | 1 | 0 | 0 | 1 | 0 |
-| [ChizuHealth](../os/ChizuHealth.html) | 4 | 3 | 3 | 1 | 1 | 0 | 0 | 1 | 0 |
+| [Chizu](../os/Chizu.html) | 2 | 3 | 4 | 1 | 1 | 0 | 0 | 1 | 0 |
+| [ChizuCalendar](../os/ChizuCalendar.html) | 4 | 3 | 4 | 1 | 1 | 0 | 0 | 1 | 0 |
+| [ChizuHealth](../os/ChizuHealth.html) | 4 | 3 | 4 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Clock](../os/Clock.dc.html) | 9 | 10 | 70 | 6 | 6 | 15 | 1 | 7 | 0 |
 | [Closet](../os/Closet.dc.html) | 8 | 7 | 208 | 23 | 7 | 97 | 3 | 7 | 0 |
 | [Components](../os/Components.dc.html) | 1 | 7 | 241 | 35 | 6 | 204 | 1 | 7 | 0 |
