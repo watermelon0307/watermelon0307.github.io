@@ -328,9 +328,9 @@ html[data-chat-style="riso"] :is(.tp-sheet.tp-sheet,.wx-sheet .card.cs-gal){bord
 html[data-chat-style="riso"] :is(.tp-search,.tp-tabs,.tp-tabs button,.tp-chips button,.tp-card,.tp-sec button,.tp-acts button,.tp-tags span,.cs-card){border-radius:3px!important}
 html[data-chat-style="riso"] .tp-card{background:var(--c-surface);box-shadow:3px 3px 0 var(--r-pe)}
 html[data-chat-style="riso"] .cr-tool{font-weight:700!important}
-html[data-chat-style="riso"] .cr-tool-ic{border-radius:4px!important;background:var(--r-a)!important;color:var(--r-ai)!important}
-html[data-chat-style="riso"] .cr-tool:nth-child(3n+2) .cr-tool-ic{background:var(--r-c)!important;color:var(--r-ci)!important}
-html[data-chat-style="riso"] .cr-tool:nth-child(3n) .cr-tool-ic{background:var(--c-acc-soft)!important;color:var(--c-acc-ink)!important}
+html[data-chat-style="riso"] .cr-tool .cr-tool-ic.cr-tool-ic.cr-tool-ic{border-radius:4px!important;background:var(--r-a)!important;color:var(--r-ai)!important}
+html[data-chat-style="riso"] .cr-tool:nth-child(3n+2) .cr-tool-ic.cr-tool-ic.cr-tool-ic{background:var(--r-c)!important;color:var(--r-ci)!important}
+html[data-chat-style="riso"] .cr-tool:nth-child(3n) .cr-tool-ic.cr-tool-ic.cr-tool-ic{background:var(--c-acc-soft)!important;color:var(--c-acc-ink)!important}
 html[data-chat-style="riso"] .cr-tool-ic svg{stroke-width:1.9}
 
 /* ===== 五、寬螢幕與很窄的手機 ===== */

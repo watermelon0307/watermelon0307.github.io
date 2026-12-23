@@ -302,8 +302,8 @@ html[data-chat-style="onyx"] :is(.yw-newmsg,.xp-stopgen){bottom:142px}
 /* 抽屜 */
 html[data-chat-style="onyx"] .cr-sheet.cr-sheet{border-radius:36px 36px 0 0!important;background:var(--c-sheet)!important}
 html[data-chat-style="onyx"] .tp-card{border-radius:26px;background:var(--c-surface);box-shadow:var(--o-ln)}
-html[data-chat-style="onyx"] .cr-tool-ic{border-radius:50%!important;background:var(--c-fill-2)!important;color:var(--c-ink)!important}
-html[data-chat-style="onyx"] .cr-tool:nth-child(5n+1) .cr-tool-ic{background:var(--o-blk)!important;color:var(--o-bi)!important}
+html[data-chat-style="onyx"] .cr-tool .cr-tool-ic.cr-tool-ic.cr-tool-ic{border-radius:50%!important;background:var(--c-fill-2)!important;color:var(--c-ink)!important}
+html[data-chat-style="onyx"] .cr-tool:nth-child(5n+1) .cr-tool-ic.cr-tool-ic.cr-tool-ic{background:var(--o-blk)!important;color:var(--o-bi)!important}
 html[data-chat-style="onyx"] .cr-tool-ic svg{stroke-width:1.7}
 
 /* ===== 五、寬螢幕與很窄的手機 ===== */

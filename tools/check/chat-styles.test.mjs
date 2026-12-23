@@ -77,6 +77,7 @@ for (const kit of ['riso', 'onyx']) {
   const skin = rs.filter((r) => /\.mcard/.test(r.sel) && /background\s*:/.test(r.body) && !/::/.test(r.sel));
   for (const c of ['251, 123, 92', '248, 176, 103']) assert.ok(skin.some((r) => r.sel.includes(c)), kit + ' 的預設紅包、轉帳卡要有主題的顏色：' + c);
   for (const r of skin) assert.ok(parts(r.sel).every((p) => !/\.mcard$/.test(p)), kit + ' 不能把使用者挑的卡面蓋掉：' + r.sel.slice(0, 120));
+  for (const r of rs) if (/\.cr-tool-ic[^ ]*$/.test(r.sel) && /[;{]?color\s*:/.test(r.body)) assert.match(r.sel, /(?:\.cr-tool-ic){3}$/, kit + ' 的「更多」圖示顏色要壓得過共用的淡字規則，不然「寫信」會看不見：' + r.sel);
   assert.ok(rs.some((r) => /\.cr-hello/.test(r.sel)), kit + ' 的空聊天室要有主題的樣子');
   for (const r of rs) if (/\.cr-list$/.test(parts(r.sel)[0]) && /mask-image\s*:(?!\s*none)|mask\s*:(?!\s*none)/.test(r.body)) assert.ok(r.sel.includes(':not(.wk-lite)'), kit + ' 的訊息淡出在低階機要關掉：' + r.sel.slice(0, 120));
 }
