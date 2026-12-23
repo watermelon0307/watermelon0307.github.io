@@ -13,12 +13,13 @@ const place = (cv, w, hh, unit) => { cv.width = w; cv.height = hh; cv.style.widt
 function wrap(g, text, wide, max) {
   const out = []; let s = '';
   for (const ch of [...text]) { if (ch === '\n' || (s && g.measureText(s + ch).width > wide * K && !/^[，。、！？：；」』）…]$/.test(ch))) { out.push(s); s = ch === '\n' ? '' : ch.trimStart(); } else s += ch; }
-  if (s) out.push(s); if (out.length <= max) return out; const cut = out.slice(0, max); let last = cut[max - 1]; while (last && g.measureText(last + '…').width > wide * K) last = [...last].slice(0, -1).join(''); cut[max - 1] = last + '…'; return cut;
+  if (s) out.push(s); if (out.length <= max) return out; const cut = out.slice(0, max); let last = cut[max - 1]; while (last && g.measureText(last + '…').width > wide * K) last = [...last].slice(0, -1).join(''); cut[max - 1] = last + '…'; cut.short = true; return cut;
 }
 /** 畫字；回傳的 canvas 可以直接放進 h() */
 export function pxText(text, { size = 12, color = '#fff', unit = 2, wide = 400, lines = 1, weight = 500, lead = 1.3, cls = '', label = true } = {}) {
   const el = h('canvas.px-t', { key: 'x' + text + size + color + wide + lines, keep: true, class: cls, role: label ? 'img' : null, 'aria-label': label ? text : null, 'aria-hidden': label ? null : 'true' });
   const font = weight + ' ' + size * K + 'px ' + FONT; let g = pen(8, 8); g.font = font; const l = wrap(g, String(text || ' '), wide, lines), step = Math.round(size * lead), w = Math.max(1, ...l.map((x) => Math.ceil(g.measureText(x).width / K) + 1)), H = step * (l.length - 1) + Math.round(size * 1.22);
+  if (l.short) el.dataset.cut = '1';   // 放不下、被截短了：名片裡面會再列一次完整的
   g = pen(w * K, H * K); g.font = font; g.textBaseline = 'alphabetic'; g.fillStyle = '#000'; l.forEach((x, i) => g.fillText(x, 0, (i * step + size * .96) * K));
   const src = g.getImageData(0, 0, w * K, H * K).data, o = place(el, w, H, unit), im = o.createImageData(w, H), [r, gg, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
   for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) { let n = 0; for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) n += src[((y * K + j) * w * K + x * K + i) * 4 + 3]; if (n / (K * K) > (size > 13 ? 104 : 116)) im.data.set([r, gg, b, 255], (y * w + x) * 4); }

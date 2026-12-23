@@ -4,7 +4,7 @@ import { h, css } from '../../social/kit.mjs';
 import { fit, widthOf } from '../render.mjs';
 await css(import.meta.url, './araku.css');
 
-const EN = { about: 'ABOUT ME', bars: 'INTERESTS', works: 'WORKS', oshi: 'FAVORITES', make: 'CREATION', oc: 'ORIGINAL', art: 'GALLERY', folio: 'PORTFOLIO', song: 'PLAYLIST', seek: 'CONTACT', bounds: 'BOUNDARY', quote: 'WORDS', qa: 'Q & A', resume: 'HISTORY', games: 'GAME ID', chars: 'CHARACTERS', talk: 'VOICE', links: 'LINKS', now: 'NOW', like: 'LIKES', traits: 'PERSONALITY' };
+const EN = { intro: 'PROFILE', about: 'ABOUT ME', bars: 'INTERESTS', works: 'WORKS', oshi: 'FAVORITES', make: 'CREATION', oc: 'ORIGINAL', art: 'GALLERY', folio: 'PORTFOLIO', song: 'PLAYLIST', seek: 'CONTACT', bounds: 'BOUNDARY', quote: 'WORDS', qa: 'Q & A', resume: 'HISTORY', games: 'GAME ID', chars: 'CHARACTERS', talk: 'VOICE', links: 'LINKS', now: 'NOW', like: 'LIKES', traits: 'PERSONALITY' };
 /** 大字用的羅馬字：自己寫的 → 帳號 → 名字本來就是英文就用名字 → 用途 */
 const roman = (card, p) => { const ok = (s) => /^[\x20-\x7e\u00c0-\u024f]{2,}$/.test(s) && s; return (ok(p.v('roman').trim()) || ok(p.v('at').replace(/^[@＠]/, '').split(/[._\d]/)[0]) || ok(p.name) || { oc: 'ORIGINAL', anime: 'OTAKU', game: 'PLAYER', creator: 'CREATOR' }[card.purpose] || 'PROFILE').toUpperCase().slice(0, 16); };
 

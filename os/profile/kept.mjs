@@ -31,7 +31,7 @@ export function openKept(stage) {
     };
     const filter = (x) => { pick = x || ''; load(); v.redraw(); };
     v.body.addEventListener('scroll', () => { if (more && !busy && v.body.scrollHeight - v.body.scrollTop - v.body.clientHeight < 700) load(true); }, { passive: true });
-    const one = (k) => h('button.kp-one', { key: k.id, onclick: () => openKeptOne(stage, { id: k.id }) }, k.state === 'gone' ? h('span.kp-gone', '已收回') : th(withOwner(k.card, k.who), 'span.cv-th', k.id), k.changed && h('span.new', '有更新'), h('b.so-clip', name(k.name)), h('small.so-clip', k.note || (who(k) && who(k) !== k.name ? who(k) : PURPOSES[k.purpose]?.t || '')));
+    const one = (k) => h('button.kp-one', { key: k.id, onclick: () => openKeptOne(stage, { id: k.id }) }, k.state === 'gone' ? h('span.kp-gone', '已收回') : th(withOwner(k.card, k.who), 'span.cv-th', k.id), h('b.so-clip', name(k.name)), h('small.so-clip', k.changed && h('span.new', '有更新'), k.note || (who(k) && who(k) !== k.name ? who(k) : PURPOSES[k.purpose]?.t || '')));
     v.draw(() => {
       if (error) return broken(error, load); if (!d) return waiting();
       if (!d.total) return empty({ icon: 'id-card', title: '名片夾是空的', text: '收藏或交換的名片會放在這裡。', action: { label: '交換名片', icon: 'repeat', onclick: () => go(stage, 'cardswaps') } });

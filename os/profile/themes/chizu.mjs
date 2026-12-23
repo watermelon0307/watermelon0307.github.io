@@ -5,7 +5,7 @@ import { PURPOSES } from '../fields.mjs';
 import { secs, at } from '../theme-kit.mjs';
 await css(import.meta.url, './chizu.css');
 
-const GLYPH = { about: 'align-left', facts: 'list', traits: 'smile', now: 'clock', bars: 'sliders', like: 'heart', works: 'film', oshi: 'star', make: 'feather', oc: 'user', art: 'image', folio: 'layers', song: 'music', seek: 'users', bounds: 'shield', quote: 'quote', qa: 'message', resume: 'history', games: 'gamepad', chars: 'sparkles', talk: 'mic', links: 'link', hero: 'bookmark' };
+const GLYPH = { intro: 'bookmark', about: 'align-left', facts: 'list', traits: 'smile', now: 'clock', bars: 'sliders', like: 'heart', works: 'film', oshi: 'star', make: 'feather', oc: 'user', art: 'image', folio: 'layers', song: 'music', seek: 'users', bounds: 'shield', quote: 'quote', qa: 'message', resume: 'history', games: 'gamepad', chars: 'sparkles', talk: 'mic', links: 'link', hero: 'bookmark' };
 
 export default {
   accent: '#F0C75E', papers: ['#1E1D1F', '#1E1D1F'], fixed: true,
@@ -16,7 +16,7 @@ export default {
       cover: [
         p.bg && h('div.cz-bg', { key: 'bg', style: { '--dim': p.dim } }, p.shot(p.bg, { key: 'b' + p.bg })),
         h('div.cz-card', { key: 'c', class: !tags && !status && 'few' },
-          h('div.cz-head', h('div.av', { class: card.look?.frame && 'fr' }, face || h('span.none', { 'aria-hidden': 'true', 'data-no-hans': '' }, [...p.name][0])), h('div.t', h('p', PURPOSES[card.purpose]?.t || '自訂'), id && p.raw('at', 'small', id)), icon('pencil', 18)),
+          h('div.cz-head', h('div.av', { class: card.look?.frame && 'fr' }, face || h('span.none', { 'aria-hidden': 'true', 'data-no-hans': '' }, [...p.name][0])), h('div.t', h('p', PURPOSES[card.purpose]?.t || '自訂'), id && p.raw('at', 'small', id))),
           h('div.cz-f.on', h('small', '名字'), h('div.box', h('b.nm', { 'data-no-hans': '', data: { k: 'name' }, style: { fontSize: size + 'px' } }, p.name), p.has('roman') && widthOf(p.name) * size < 150 && p.raw('roman', 'span.ro'))),
           p.has('line') && h('div.cz-f', h('small', '一句話'), h('div.box', p.text('line', 'p.ln'))),
           tags && h('div.cz-f.tg', { class: widthOf(p.v('line')) > 17 && 'one' }, h('small', '標籤'), tags),

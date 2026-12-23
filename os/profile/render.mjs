@@ -80,13 +80,20 @@ export function framed(id, face, px = 420) {
 export const hold = (node, sel = 'div', props = {}) => h(sel, { ...props, keep: true, ref: (el) => { if (!node.isConnected) el.append(node); else if (node.parentNode !== el) queueMicrotask(() => { if (el.isConnected && node.parentNode !== el) el.append(node); }); } });
 
 export function renderCard(card, o = {}) {
-  const thumb = o.size === 'thumb', st = { card, o, live: o.live ?? !thumb, open: new Set(), more: {}, wait: new Set(), talk: null, dead: false, css: [] };
+  const thumb = o.size === 'thumb', st = { card, o, live: o.live ?? !thumb, open: new Set(), more: {}, wait: new Set(), talk: null, dead: false, css: [], cut: '' };
   const body = document.createElement('div'), root = thumb ? document.createElement('span') : body; body.className = 'pc';
   if (thumb) { root.className = 'pc-th'; root.append(body); if (o.width) { root.style.width = o.width + 'px'; body.style.setProperty('--k', o.width / 360); } else new ResizeObserver(() => { const w = root.clientWidth; if (w) body.style.setProperty('--k', w / 360); }).observe(root); }
   if (o.onfield && !thumb) body.addEventListener('click', (e) => { const k = e.target.closest('[data-k]')?.dataset.k; e.preventDefault(); e.stopPropagation(); if (k) o.onfield(k); }, true);
   // 照 360×480 畫的封面：寬度變了就整張放大
-  if (!thumb) new ResizeObserver(() => { const w = body.clientWidth; if (w) body.style.setProperty('--fk', w / 360); }).observe(body);
-  const work = () => {
+  if (!thumb) new ResizeObserver(() => { const w = body.clientWidth; if (w) { body.style.setProperty('--fk', w / 360); if (short() !== st.cut) st.draw(); } }).observe(body);
+  // 封面放不下的一句話與標籤（字太長、標籤太多）：裡面第一塊完整列出來，不然誰都看不到。'l' 一句話、't' 標籤
+  const short = () => {
+    const c = body.clientWidth && !isFree(st.card) && body.querySelector('.pc-cover'); if (!c) return st.cut;
+    const at = (k) => c.querySelector('[data-k="' + k + '"]'), cut = (x) => !!x.querySelector('[data-cut]'), ln = at('line'), t = at('tags'), row = t?.querySelector('.row') || t, n = listOf(st.card, 'tags').length, end = row?.getBoundingClientRect().bottom + 3;
+    return (ln && (cut(ln) || ln.scrollHeight > ln.clientHeight + 3 || ln.scrollWidth > ln.clientWidth + 2) ? 'l' : '')
+      + (n && (!row || row.children.length < n || cut(row) || [...row.children].some((x) => x.getBoundingClientRect().bottom > end || (getComputedStyle(x).textOverflow === 'ellipsis' && x.scrollWidth > x.clientWidth + 2))) ? 't' : '');
+  };
+  const work = (again) => {
     const c = st.card, key = themeKey(c), T = mods.get(key), free = isFree(c), extra = needExtra(c);
     if (!T || (free && !FREE) || (extra && !EXTRA)) { body.className = 'pc pc-blank'; paint(body, h('b', { 'data-no-hans': '' }, nameOn(c))); if (!st.asked) { st.asked = true; Promise.all([loadTheme(key), free && loadFree(), extra && loadExtra()]).then(() => { st.asked = false; st.draw(); }, () => { st.asked = false; }); } return; }
     const acc = okHex(c.look?.accent) ? c.look.accent : T.accent;
@@ -96,6 +103,7 @@ export function renderCard(card, o = {}) {
     const p = partsOf(st), out = T.build(free ? { ...c, look: { ...c.look, bg: undefined } } : c, p, { thumb, live: st.live }), cover = free ? FREE.freeCover(c, p, T, st, EXTRA) : out.cover, kit = extra && !thumb ? EXTRA.extras(c, p, st) : null;
     paint(body, h('div.pc-cover', { key: free ? 'free' : 'cover' }, free || T.fixed ? h('div.pc-fix', { key: 'fix' }, cover) : cover, kit?.over), thumb ? null : h('div.pc-in', { key: 'in' }, kit?.music, out.inside, kit?.qr));
     st.css = applyCSS(body, c.look?.css, st.css);
+    if (!thumb && !again) { const n = short(); if (n !== st.cut) { st.cut = n; work(true); } }
   };
   // 內容怪到封面畫不出來：只放名字，不連累一起列出來的其他名片
   st.draw = () => { try { work(); } catch (e) { console.warn('[card]', e); body.className = 'pc pc-blank'; paint(body, h('b', { 'data-no-hans': '' }, nameOn(st.card))); } };
@@ -198,7 +206,11 @@ function partsOf(st) {
     v: V, list: L, has, thumb, live, portrait, shot, tags, pop, flip, hasFace, st, faceURL, hold: (x) => { const y = Promise.resolve(x).catch(() => {}).finally(() => st.wait.delete(y)); st.wait.add(y); }, bg: card.look?.bg?.img || '', dim: Math.max(0, Math.min(90, +card.look?.bg?.dim || 0)) / 100,
     text: (k, sel, t = V(k)) => (t ? h(sel, { key: k, data: { k } }, t) : null), raw: (k, sel, t = V(k)) => (t ? h(sel, { key: k, 'data-no-hans': '', data: { k } }, t) : null),
     block: (b) => { try { const n = make[b]?.(); return n && flat(n).length ? n : null; } catch (e) { console.warn('[card] ' + b, e); return null; } },
-    blocks() { return blocksOf(card).map((key) => ({ key, title: BLOCKS[key], body: this.block(key) })).filter((x) => x.body); }
+    blocks() {
+      const l = blocksOf(card).map((key) => ({ key, title: BLOCKS[key], body: this.block(key) })).filter((x) => x.body), c = st.cut;
+      if (c) l.unshift({ key: 'intro', title: c === 't' ? '標籤' : '簡介', body: [c.includes('l') && h('p.pc-say', { key: 'say', data: { k: 'line' } }, V('line')), c.includes('t') && tags('tags', { g: 'all' })].filter(Boolean) });
+      return l;
+    }
   };
 }
 const MOOD = { study: '學習中', game: '遊戲中', busy: '忙碌', rest: '休息', work: '工作中', music: '聽歌中', read: '看書中', travel: '旅行中' };
