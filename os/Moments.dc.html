@@ -1423,6 +1423,10 @@ class Component extends DCLogic {
     mom: { who: '媽媽', mark: '媽', color: '#E8A0B0', ink: '#3A1420', job: '家人', tag: '早點睡。' },
     boss: { who: '林主任', mark: '林', color: '#8AA0C8', ink: '#101828', job: '瀾核科技 主管', tag: '本週目標：準時下班。' }
   };
+  // 自訂角色（c…）、小號（alt_…）、真人好友（u_<編號>）是「畫完第一次」之後才登記進來的：先給一個替身。
+  // 少了這一層，存著的動態只要有照片或被按過讚，重新打開時整頁會只剩一行錯誤（tools/moments-test/author-keys.e2e.mjs）。
+  // 只認這三種開頭，其他的鍵照樣是 undefined（下面有些地方靠它判斷「有沒有這個人」）。
+  WHO = new Proxy(this.WHO, { get: (t, k) => k in t || typeof k !== 'string' ? t[k] : (/^(c|alt_|u_)[\w-]+$/.test(k) ? { who: '好友', mark: '…', color: '#8A92B0', ink: '#ffffff', job: '', tag: '' } : undefined) });
   NPCS = ['yan', 'bai', 'zhou', 'xuan', 'qiao', 'mom', 'boss'];
   // 我的頭像：底色 [背景, 文字色]、形狀
   AVC = [['linear-gradient(135deg, #8FD3FF, #A68FFF)', '#06102A'], ['linear-gradient(135deg, #FFC4D8, #FF86AE)', '#3A1022'], ['linear-gradient(135deg, #FFE3A6, #FFAE6E)', '#3A2410'], ['linear-gradient(135deg, #A8F2D6, #5CBFA0)', '#0E2420'], ['linear-gradient(135deg, #D6C8FF, #8F72FF)', '#160A34'], ['linear-gradient(135deg, #7CF5FF, #FF6FD8)', '#10102A'], ['linear-gradient(135deg, #F8F4EC, #D9CFC0)', '#2A2440'], ['linear-gradient(135deg, #2E3858, #121830)', '#E8ECF8']];

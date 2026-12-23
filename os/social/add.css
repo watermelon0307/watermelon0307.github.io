@@ -1,0 +1,30 @@
+/* 新增好友、我的二維碼、邀請連結、手機聯絡人、新的朋友。類別以 ad- 開頭。 */
+/* 我的虹信號：一行字，右邊是二維碼 */
+.ad-mine { display: flex; align-items: center; justify-content: space-between; margin: 0 calc(var(--pad) + 2px) 0 calc(var(--pad) + 4px); min-height: 52px; }
+.ad-mine > .so-ib { margin-right: -4px; }
+.ad-id { position: relative; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; color: var(--ink2); --i: 14px; }
+.ad-id b { color: var(--ink); font-weight: 600; letter-spacing: .02em; }
+.ad-id .so-i { color: var(--ink3); }
+/* 找不到、查太多次 */
+.ad-miss { margin: 22px calc(var(--pad) + 4px) 0; }
+.ad-miss h2 { font: 700 19px/1.5 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.ad-miss p { margin-top: 4px; font-size: 14px; color: var(--ink2); }
+.ad-miss .so-btn { margin: 16px 0 0; }
+
+/* 一張有二維碼的名片：拿給別人看、也會存成圖片，所以固定白紙深字，不跟著夜間變色 */
+.so-in:has(> .ad-mid) { min-height: 100%; display: grid; align-content: center; }
+.ad-mid { padding: 4px 0 24px; }
+.ad-card { position: relative; width: min(330px, calc(100% - 2 * var(--pad))); margin: 0 auto; padding: 26px 26px 20px; border-radius: 28px; color: #27313D; background: #fff; box-shadow: 0 1px 2px -1px rgba(38, 56, 78, .2), 0 22px 44px -26px rgba(38, 56, 78, .45); }
+.ad-card .who { display: flex; align-items: center; gap: 14px; }
+.ad-card .who > div { flex: 1; min-width: 0; }
+.ad-card .who b { display: block; font: 700 20px/1.35 var(--serif); letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-card .who small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.5; color: #5D6B7B; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-card .so-av { color: #27313D; background: color-mix(in srgb, var(--tone, #7F9CC4) 26%, #fff); }
+.ad-card .code { position: relative; width: 244px; max-width: 100%; margin: 22px auto 0; }
+.ad-card .code .so-qr { padding: 0; border-radius: 0; }
+.ad-card .code .so-av { position: absolute; left: 50%; top: 50%; margin: -23px 0 0 -23px; box-shadow: 0 0 0 4px #fff; }
+.ad-card .end { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 20px; font-size: 13px; line-height: 1.5; color: #5D6B7B; }
+.ad-card .end i { flex: none; font: 600 11px/1.5 var(--latin); letter-spacing: .16em; color: #798797; }
+.ad-card.off { opacity: .5; }
+.ad-under { margin: 18px auto 0; width: min(330px, calc(100% - 2 * var(--pad))); text-align: center; font-size: 13px; color: var(--ink2); }
+@media (max-height: 640px) { .ad-card .code { width: 200px; } }

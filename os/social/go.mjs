@@ -11,6 +11,10 @@ const S = {
   add: () => import('./add.mjs').then((m) => m.openAdd),                        // 新增好友（參數：邀請碼字串或不給）
   person: () => import('./person.mjs').then((m) => m.openPerson),               // { person | id | by, key }：名片；是好友就會帶到 friend
   friend: () => import('./friend.mjs').then((m) => m.openFriend),               // { id }：好友資料與設定、關係卡、時間軸
+  line: () => import('./days.mjs').then((m) => m.openLine),                     // { id, open }：認識時間軸
+  days: () => import('./days.mjs').then((m) => m.openDays),                     // { id }：和這位好友的紀念日
+  entry: () => import('./days.mjs').then((m) => m.openEntry),                   // { id, kind: 'day' | 'event' }：記一筆、新增紀念日
+  rings: () => import('./ringpage.mjs').then((m) => m.openRings),               // { id }：專屬鈴聲；不給 id＝全部人的預設
   requests: () => import('./requests.mjs').then((m) => m.openRequests),
   strangers: () => import('./requests.mjs').then((m) => m.openStrangers),
   scan: () => import('./scan.mjs').then((m) => m.openScan),

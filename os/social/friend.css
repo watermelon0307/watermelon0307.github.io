@@ -1,0 +1,89 @@
+/* 好友頁、關係卡（明信片）、時間軸、標籤、狀態、隱私、檢舉、鈴聲。共用的在 kit.css。
+   類別：fr- 好友頁與各設定頁 · fb- 關係卡 · fl- 時間軸 · ft- 標籤與分組 */
+
+/* ── 上半：左邊是名字，右邊是人 ── */
+.fr-top { display: flex; align-items: flex-start; gap: 20px; padding: 8px 24px 0; }
+.fr-id { flex: 1; min-width: 0; }
+.fr-id h2 { font: 700 30px/1.28 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.fr-pair { margin-top: 2px; font: 600 15px/1.6 var(--serif); color: var(--sel); overflow-wrap: anywhere; }
+.fr-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; margin-top: 10px; font-size: 13px; line-height: 1.75; color: var(--ink2); }
+.fr-facts dt { color: var(--ink3); }
+.fr-facts dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-facts button { position: relative; display: inline-flex; align-items: center; gap: 6px; max-width: 100%; --i: 13px; color: var(--ink2); }
+.fr-facts button::after { content: ""; position: absolute; inset: -11px -10px; }
+.fr-face { flex: none; margin-top: 4px; border-radius: 50%; }
+.fr-say { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 24px 0; }
+.fr-sign { padding: 12px 24px 0; font: 400 15.5px/1.75 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
+.fr-mood { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; padding: 0 12px 0 10px; border-radius: 14px; font-size: 13px; color: var(--sel); background: var(--acc-soft); --i: 15px; }
+.fr-gap { height: 24px; }
+
+/* ── 關係卡：一張明信片 ── */
+.fb-post { position: relative; display: flex; align-items: stretch; width: 100%; padding: 18px; border-radius: 10px; text-align: left; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.fb-l { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-right: 16px; }
+.fb-nick { font: 600 14px/1.5 var(--serif); color: var(--sel); overflow-wrap: anywhere; }
+.fb-n { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.fb-n > i { font: 400 13px/1.4 var(--serif); font-style: normal; color: var(--ink2); }
+.fb-n > b { font: 500 60px/1.02 var(--latin); letter-spacing: -.01em; font-variant-numeric: lining-nums tabular-nums; }
+.fb-tx { display: block; margin-top: 10px; font: 400 14px/1.9 var(--serif); color: var(--ink); overflow-wrap: anywhere; text-wrap: balance; }
+.fb-nb { white-space: nowrap; }
+.fb-r { flex: none; width: 112px; display: flex; flex-direction: column; padding-left: 14px; border-left: 1px solid var(--line2); }
+.fb-stamps { position: relative; display: flex; justify-content: flex-end; height: 106px; margin-bottom: auto; }
+.fb-stamp { position: relative; width: 48px; height: 58px; flex: none; }
+.fb-stamp.b { margin-left: -2px; transform: rotate(3deg); }
+.fb-stamp > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--solid2); stroke: var(--line2); stroke-width: .8; }
+.fb-stamp > i { position: absolute; inset: 5px; display: grid; overflow: hidden; }
+.fb-stamp .so-av { width: 100%; height: 100%; border-radius: 1px; font-size: 19px; }
+.fb-stamp .so-av > img { border-radius: 1px; }
+/* 郵戳蓋在郵票的下緣：日期落在紙上才讀得到 */
+.fb-mark { position: absolute; left: -34px; top: 42px; width: 147px; height: 63px; overflow: visible; fill: none; stroke: var(--sel); stroke-width: 1; opacity: .7; pointer-events: none; transform: rotate(-5deg); transform-origin: 31px 31px; }
+.fb-mark text { fill: var(--sel); stroke: none; text-anchor: middle; font: 600 8.5px var(--serif); letter-spacing: .12em; }
+.fb-mark text.d { font: 600 9.5px var(--latin); font-variant-numeric: lining-nums; letter-spacing: 0; }
+.fb-to { display: block; padding: 11px 2px 3px; border-bottom: 1px solid var(--line2); font: 500 14px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-wait { min-height: 196px; }
+/* 聊天裡的小張 */
+.fb-post.sm { width: 236px; flex-direction: column; padding: 14px; }
+.fb-post.sm .fb-l { padding: 0; }
+.fb-post.sm .fb-n > b { font-size: 44px; }
+.fb-post.sm .fb-r { width: auto; flex-direction: row; align-items: flex-end; gap: 10px; margin-top: 10px; padding: 0; border: 0; }
+
+/* ── 時間軸：細線、日期、一句話 ── */
+.fl-y { display: block; padding: 18px 4px 6px; font: 500 24px/1.2 var(--latin); font-variant-numeric: lining-nums; color: var(--ink3); }
+.fl-y:first-child { padding-top: 2px; }
+.fl-row { display: flex; align-items: baseline; gap: 4px; width: 100%; min-height: 48px; padding: 11px 4px; border-top: 1px solid var(--line); text-align: left; }
+.fl-row > time { flex: none; width: 50px; font: 500 16px/1.4 var(--latin); font-variant-numeric: lining-nums; color: var(--ink2); }
+.fl-x { flex: 1; min-width: 0; }
+.fl-x > b { display: block; font: 500 15.5px/1.5 var(--sans); overflow-wrap: anywhere; }
+.fl-x > small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 1px; font-size: 13px; line-height: 1.6; color: var(--ink2); overflow-wrap: anywhere; }
+.fl-row > .so-i { align-self: center; color: var(--ink3); }
+.fl-w { flex: none; align-self: center; font-size: 12.5px; color: var(--sel); }
+
+.fl-more { margin: 2px 0 -14px; }
+
+/* ── 四顆快速開關 ── */
+.fr-quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.fr-quick > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px; border-radius: var(--r-sm); font: 500 12.5px/1.3 var(--sans); color: var(--ink2); background: var(--surface); box-shadow: var(--edge); --i: 21px; }
+.fr-quick > button[aria-pressed="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 34%, transparent); }
+.fr-call { width: 54px; padding: 0; }
+.fr-tools { display: flex; justify-content: flex-end; gap: 4px; margin-top: 4px; }
+.fr-tools .so-tb { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; --i: 17px; }
+
+/* ── 面板裡的小東西 ── */
+.fr-flat { margin: 16px calc(-1 * var(--pad)) 0; } .fr-flat > .so-row { padding-left: 24px; padding-right: 24px; }
+.fr-nick { padding: 14px 0 22px; text-align: center; } .fr-nick p { margin: 6px 0; font: 700 26px/1.4 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; } .fr-nick small { display: block; font-size: 13px; color: var(--ink2); }
+.fr-warn { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border-radius: var(--r-sm); font-size: 14.5px; line-height: 1.7; color: var(--bad); background: var(--bad-soft); --i: 19px; } .fr-warn > .so-i { margin-top: 3px; }
+.fr-date { font-size: 14px; color: var(--ink2); } .fr-body { margin-top: 12px; font: 400 16px/1.85 var(--serif); white-space: pre-line; overflow-wrap: anywhere; }
+/* 最近的紀念日：數字是主角 */
+.fr-near { display: flex; align-items: baseline; gap: 16px; width: calc(100% - 48px); margin: 8px 24px 0; padding: 4px 0 20px; text-align: left; } .fr-near > b { flex: none; font: 500 76px/1 var(--latin); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.02em; }
+.fr-near > span { flex: 1; min-width: 0; } .fr-near strong { display: block; font: 700 20px/1.4 var(--serif); overflow-wrap: anywhere; } .fr-near small { display: block; margin-top: 2px; font-size: 13.5px; color: var(--ink2); }
+
+/* ── 我的狀態：一塊掛在門上的牌子 ── */
+.fm-door { display: flex; flex-direction: column; align-items: center; padding: 4px 24px 26px; }
+.fm-door > svg { display: block; width: 260px; height: 44px; fill: none; stroke: var(--ink3); stroke-width: 1.2; } .fm-door > svg circle { fill: var(--ink3); stroke: none; }
+.fm-plate { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 240px; max-width: 100%; min-height: 84px; margin-top: -1px; padding: 14px 28px; border-radius: 12px; background: var(--solid); box-shadow: var(--edge), var(--shadow); color: var(--sel); transform-origin: 50% -40px; }
+.fm-plate > b { min-width: 0; font: 700 25px/1.35 var(--serif); letter-spacing: .06em; color: var(--ink); overflow-wrap: anywhere; } .fm-plate > i { font: normal 26px/1 var(--sans); }
+.fm-plate.off > b { font-weight: 500; font-size: 18px; color: var(--ink3); }
+.fm-door > small { margin-top: 14px; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.fm-grid { margin: 0 var(--pad); } .fm-grid > button[aria-checked="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 34%, transparent); }
+.fm-own { display: flex; gap: 10px; } .fm-own > .so-in1 { flex: 1; min-width: 0; }
+.fm-face { flex: none; width: 52px; min-height: 48px; display: grid; place-items: center; border-radius: 14px; font-size: 24px; color: var(--ink2); background: var(--well); box-shadow: var(--inset); --i: 22px; }
+.fm-faces { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin: 0 -8px; } .fm-faces > button { height: 44px; display: grid; place-items: center; border-radius: 12px; font-size: 25px; } .fm-faces > button[aria-pressed="true"] { background: var(--acc-soft); }

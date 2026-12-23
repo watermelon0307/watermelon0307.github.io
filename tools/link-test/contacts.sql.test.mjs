@@ -158,12 +158,12 @@ await withRoomDatabase('20270303_warmth_link_contacts.sql', async ({ db, person,
   assert.equal((await a.rpc('contacts')).strangers, 1)
   const talk = r.strangers[0].id
   const say = (p, t) => p.rpc('request_note', { p_id: talk, p_body: t })
-  await say(d, '一'); await say(d, '二'); await say(d, '三')
-  await fails(say(d, '四'), 'LINK_RATE')
+  await say(d, '一'); await say(d, '二')
+  await fails(say(d, '三'), 'LINK_RATE')   // 連同申請時寫的那一句，回覆之前總共三句
   await fails(say(d, 'https://x.test'), 'LINK_SAFETY')
   await fails(say(e, '插嘴'), 'LINK_NOT_FOUND')
   await say(a, '有喔'); await say(d, '太好了')
-  assert.deepEqual((await a.rpc('requests')).strangers[0].notes.map((n) => [n.mine, n.body]), [[false, '一'], [false, '二'], [false, '三'], [true, '有喔'], [false, '太好了']])
+  assert.deepEqual((await a.rpc('requests')).strangers[0].notes.map((n) => [n.mine, n.body]), [[false, '一'], [false, '二'], [true, '有喔'], [false, '太好了']])
   assert.equal((await d.rpc('rooms')).rooms.length, 0, '陌生訊息不會變成聊天室')
   assert.equal((await a.rpc('respond', { p_id: talk, p_accept: true })).state, 'pending_out', '回覆陌生訊息的人按加好友＝向對方申請，還是要對方同意')
   assert.equal((await run('select count(*)::int n from warmth_link_friends where user_id=$1 and friend_id=$2', a.id, d.id))[0].n, 0)
@@ -178,11 +178,12 @@ await withRoomDatabase('20270303_warmth_link_contacts.sql', async ({ db, person,
   let inv = (await a.rpc('invite_new', { p_opts: { title: '漫展認識的', uses: 1, hours: 2 } })).invites[0]
   assert.match(inv.code, /^[2-9A-HJ-NP-Z]{10}$/)
   r = await look(e, inv.code, 'invite')
-  assert.equal(r.person.id, a.id); assert.equal(r.invite.title, '漫展認識的')
+  assert.equal(r.person.id, a.id); assert.equal(r.invite.title, undefined, '邀請的備忘只有主人自己看得到')
+  assert.equal((await look(a, inv.code, 'invite')).invite.title, '漫展認識的')
   assert.equal((await apply(e, a, '用邀請來的')).state, 'pending_out')
   assert.equal((await a.rpc('requests')).incoming[0].source.ref, '漫展認識的')
   const f = await join('後來的人')
-  assert.deepEqual(await look(f, inv.code, 'invite'), { found: false, why: 'gone' }, '一次性邀請用過就失效')
+  assert.deepEqual(await look(f, inv.code, 'invite'), { found: false, why: 'used' }, '一次性邀請用過就失效')
   inv = (await a.rpc('invite_new', { p_opts: { auto: true, hours: 1 } })).invites[0]
   await a.rpc('privacy', { p_options: { requests: false } })
   assert.equal((await look(f, 'Aise_0307')).found, false)

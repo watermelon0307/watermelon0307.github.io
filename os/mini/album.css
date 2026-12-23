@@ -1,0 +1,115 @@
+/* 共同相冊（os/mini/album*.mjs）與「選照片」那一頁（album-photos.mjs，拼貼、回憶冊、週報也用）。類別以 al- 開頭。 */
+
+/* ── 照片格 ── */
+.al-p, .al-c { position: relative; display: block; min-width: 0; overflow: hidden; border-radius: 6px; background: var(--surface2); -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.al-p > img, .al-c > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .24s var(--ease); pointer-events: none; }
+.al-p > img.ok, .al-c > img.ok { opacity: 1; }
+.al-p.lost::before, .al-c.lost::before { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 1px; margin-left: -11px; background: var(--ink3); transform: rotate(-45deg); }
+.al-p > .so-check, .al-c > .so-check { position: absolute; right: 7px; top: 7px; opacity: 0; background: rgba(20, 28, 40, .28); box-shadow: inset 0 0 0 1.6px rgba(255, 255, 255, .9); }
+.al-sel .al-p > .so-check, .al-c > .so-check { opacity: 1; }
+:is(.al-p, .al-c).on > .so-check { color: var(--btn-ink); background: var(--btn); box-shadow: 0 0 0 1.5px var(--solid); }
+.al-p.on::after, .al-c.on::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 3px var(--acc); }
+.al-line { display: flex; gap: 4px; } .al-line + .al-line { margin-top: 4px; }
+.al-line > .al-p { flex: 1 1 0; } .al-line > i { flex: 0 1 0; margin-left: -4px; }
+
+/* ── 首頁：照日子往回翻 ── */
+.al-lock { margin: 0 var(--pad) 16px; font-size: 13px; color: var(--ink2); text-align: center; }
+.al-news { position: relative; display: flex; align-items: center; gap: 14px; width: calc(100% - 2 * var(--pad)); min-height: 64px; margin: 4px var(--pad) 20px; padding: 6px 14px 6px 10px; border-radius: 20px; background: var(--surface); box-shadow: var(--edge), var(--shadow); --i: 16px; }
+.al-news > b { flex: 1; min-width: 0; font: 600 16px/1.4 var(--serif); letter-spacing: .02em; } .al-news > .so-i { color: var(--ink3); }
+.al-fan { position: relative; flex: none; width: 66px; height: 50px; } .al-fan > i { position: absolute; left: 14px; top: 3px; width: 36px; height: 44px; overflow: hidden; border-radius: 4px; background: var(--solid2); box-shadow: 0 0 0 2px var(--solid), 0 4px 10px -4px rgba(20, 30, 46, .4); }
+.al-fan > i:nth-last-child(1) { z-index: 2; } .al-fan > i:nth-last-child(2) { transform: translateX(-10px) rotate(-7deg); } .al-fan > i:nth-last-child(3) { transform: translateX(11px) rotate(6deg); }
+.al-fan img { width: 100%; height: 100%; object-fit: cover; }
+
+.al-shelf { display: flex; align-items: flex-start; gap: 14px; padding: 6px var(--pad) 26px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .al-shelf::-webkit-scrollbar { display: none; }
+.al-book1 { flex: none; width: 116px; text-align: left; } .al-book1 > b { display: block; margin: 10px 2px 0; font: 600 14.5px/1.4 var(--serif); letter-spacing: .02em; } .al-book1 > small { display: block; margin: 1px 2px 0; font-size: 12px; color: var(--ink2); }
+.al-cover { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 3px 10px 10px 3px; background: var(--solid2); box-shadow: 0 10px 20px -12px rgba(24, 36, 54, .5), var(--edge); }
+.al-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .24s var(--ease); } .al-cover > img.ok { opacity: 1; }
+.al-cover::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 11px; background: linear-gradient(90deg, rgba(10, 18, 30, .26), rgba(10, 18, 30, .04) 62%, rgba(255, 255, 255, .2) 80%, rgba(10, 18, 30, .12) 92%, transparent); }
+.al-cover.none { color: var(--ink3); }
+.al-cover.none > i { position: absolute; width: 18px; height: 18px; border: 0 solid currentColor; } .al-cover.none > i:nth-child(1) { left: 20px; top: 26px; border-width: 1.2px 0 0 1.2px; } .al-cover.none > i:nth-child(2) { right: 14px; top: 26px; border-width: 1.2px 1.2px 0 0; } .al-cover.none > i:nth-child(3) { left: 20px; bottom: 26px; border-width: 0 0 1.2px 1.2px; } .al-cover.none > i:nth-child(4) { right: 14px; bottom: 26px; border-width: 0 1.2px 1.2px 0; }
+.al-hero > .al-cover.none > i { width: 26px; height: 26px; } .al-hero > .al-cover.none > i:nth-child(odd) { left: 0; } .al-hero > .al-cover.none > i:nth-child(even) { right: 0; } .al-hero > .al-cover.none > i:nth-child(-n + 2) { top: 0; } .al-hero > .al-cover.none > i:nth-child(n + 3) { bottom: 0; }
+.al-book1.new > .al-cover { display: grid; place-items: center; color: var(--ink2); background: none; box-shadow: inset 0 0 0 1.2px var(--line2); } .al-book1.new > .al-cover::after { display: none; } .al-book1.new > b { color: var(--ink2); }
+
+.al-bar { display: flex; align-items: center; min-height: 44px; padding: 0 calc(var(--pad) - 11px) 0 var(--pad); font-size: 13.5px; color: var(--ink2); --i: 20px; } .al-bar > :first-child { flex: 1; min-width: 0; } .al-bar .so-ib { --i: 20px; }
+.al-clear { display: flex; align-items: center; justify-content: flex-start; min-height: 44px; color: var(--sel); font-weight: 600; --i: 15px; } .al-clear > .so-clip { padding-right: 6px; }
+.al-none { padding: 48px 0; text-align: center; font-size: 14px; color: var(--ink2); }
+.al-year { margin: 44px var(--pad) 8px; font: 700 26px/1.2 var(--serif); letter-spacing: .04em; }
+.al-day { display: grid; grid-template-columns: 58px minmax(0, 1fr); padding: 0 var(--pad); margin-top: 12px; } .al-day + .al-day { margin-top: 32px; }
+.al-day > header { padding-top: 2px; } .al-day > header > b { display: block; font: 700 30px/1 var(--serif); font-variant-numeric: tabular-nums lining-nums; letter-spacing: 0; } .al-day > header > b.w { font-size: 18px; line-height: 1.3; letter-spacing: .02em; }
+.al-day > header > small { display: block; margin-top: 6px; font-size: 12px; line-height: 1.2; color: var(--ink2); } .al-day > header > .so-avs { margin-top: 10px; }
+.al-say { margin-top: 10px; font: 400 14.5px/1.65 var(--serif); color: var(--ink); overflow-wrap: anywhere; } .al-say + .al-say { margin-top: 2px; }
+.al-rest { min-height: 44px; margin-bottom: -10px; padding: 0 2px; font-size: 13.5px; font-weight: 500; color: var(--sel); }
+.al-end { height: 1px; }
+.al-month { margin-top: 8px; } .al-month + .al-month { margin-top: 30px; } .al-month > h2 { margin: 0 var(--pad) 12px; font: 700 20px/1.3 var(--serif); letter-spacing: .03em; }
+.al-sq { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; } .al-sq > .al-p { aspect-ratio: 1 !important; border-radius: 0; }
+html.wos-wide .al-sq { grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0 var(--pad); } html.wos-wide .al-day { grid-template-columns: 88px minmax(0, 1fr); } html.wos-wide .al-book1 { width: 142px; }
+
+/* 第一次打開 */
+.al-zero { padding-top: 72px; text-align: center; } .al-art { width: 220px; margin: 0 auto -8px; color: var(--ink3); }
+
+/* 正在放 */
+.al-up { display: flex; align-items: center; gap: 12px; min-height: 64px; margin: 0 var(--pad) 18px; padding: 8px 14px 8px 10px; border-radius: 20px; background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.al-up-pics { display: flex; flex: none; } .al-up-pics > span { width: 36px; height: 44px; overflow: hidden; border-radius: 5px; background: var(--solid2); box-shadow: 0 0 0 2px var(--solid); } .al-up-pics > span + span { margin-left: -20px; } .al-up-pics img { width: 100%; height: 100%; object-fit: cover; } .al-up-pics .bad img { opacity: .45; }
+.al-up-x { flex: 1; min-width: 0; } .al-up-x > b { display: block; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; } .al-up-x > small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--ink2); } .al-up-x > .so-prog { height: 5px; margin-top: 7px; }
+.al-up .so-ib { margin-right: -10px; margin-left: -8px; }
+
+/* 選很多張：底下四個動作 */
+.al-acts { display: flex; justify-content: space-around; padding: 4px; border-radius: 22px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.al-acts > button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 58px; border-radius: 18px; font-size: 12px; line-height: 1.3; color: var(--ink); text-align: center; } .al-acts .so-i { color: var(--ink2); }
+.al-acts > button:last-child, .al-acts > button:last-child .so-i { color: var(--bad); } .al-acts > button[aria-busy="true"] { opacity: .5; }
+
+/* ── 一本相冊 ── */
+.al-book > .so-bar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; transition: background-color .2s var(--ease); }
+.al-book:not(.stuck, .plain, .al-sel) > .so-bar { --ink: #fff; --ink2: #fff; color: #fff; } .al-book:not(.stuck, .al-sel) > .so-bar .so-bar-t { opacity: 0; }
+.al-book:is(.stuck, .al-sel) > .so-bar { background: var(--solid); box-shadow: 0 1px 0 var(--line); }
+.al-book > .so-body { padding-top: 0; }
+.al-hero { position: relative; height: 348px; overflow: hidden; } .al-hero > .al-cover { position: absolute; inset: 0; width: auto; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+.al-hero > .al-cover::after { left: 0; right: 0; width: auto; background: linear-gradient(180deg, rgba(12, 18, 28, .34), transparent 26%, transparent 46%, rgba(12, 18, 28, .66)); }
+.al-hero > div { position: absolute; left: var(--pad); right: var(--pad); bottom: 22px; color: #fff; } .al-hero h1 { font: 700 32px/1.25 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .al-hero p { margin-top: 6px; font-size: 13.5px; opacity: .92; font-variant-numeric: tabular-nums; }
+.al-book.plain .al-hero { height: 372px; } .al-book.plain .al-hero > div { color: var(--ink); } .al-book.plain .al-hero > .al-cover { inset: 78px var(--pad) auto; height: 196px; color: var(--ink3); background: none; } .al-book.plain .al-hero > .al-cover::after { display: none; } .al-book.plain .al-hero p { color: var(--ink2); opacity: 1; }
+.al-about { display: grid; gap: 14px; padding: 20px var(--pad) 22px; } .al-about > p { font: 400 15.5px/1.85 var(--serif); white-space: pre-line; overflow-wrap: anywhere; }
+.al-book .al-up { margin-top: 16px; }
+.al-wall > .al-line { gap: 3px; } .al-wall > .al-line + .al-line { margin-top: 3px; } .al-wall > .al-line > .al-p { border-radius: 0; } .al-hero + .al-wall, .al-up + .al-wall { margin-top: 3px; } .al-wall > .al-line > i { margin-left: -3px; }
+html.wos-wide .al-hero { height: 420px; border-radius: 0 0 28px 28px; } html.wos-wide .al-book > .so-bar { padding-left: max(16px, calc((100% - 690px) / 2)); padding-right: max(16px, calc((100% - 690px) / 2)); }
+
+/* ── 看大圖 ── */
+.al-view { --ink: #EEF1F6; --ink2: rgba(238, 241, 246, .72); --ink3: rgba(238, 241, 246, .5); --line: rgba(255, 255, 255, .12); --line2: rgba(255, 255, 255, .2); background: rgba(9, 11, 15, var(--dim, 1)); color: var(--ink); }
+.so-view.al-view.in { animation-name: al-fade; } .so-view.al-view.out { animation-name: al-gone; } @keyframes al-fade { from { opacity: 0; } } @keyframes al-gone { to { opacity: 0; } }
+.al-view .so-av { color: #26344A; background: color-mix(in srgb, var(--tone, #7F9CC4) 34%, #F4F7FB); }
+.al-view > .so-bar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; transition: opacity .2s var(--ease); } .al-view > .so-bar h1 { font: 500 14px/1.4 var(--sans); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.al-view > .so-body { position: absolute; inset: 0; padding: 0; overflow: hidden; } .al-view > .so-body > .so-in { height: 100%; }
+.al-stage { position: relative; width: 100%; height: 100%; overflow: hidden; touch-action: none; cursor: grab; } .al-track { position: absolute; inset: 0; }
+.al-slide { position: absolute; top: 0; width: 100%; height: 100%; overflow: hidden; } .al-zoom { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 60px) 0 calc(env(safe-area-inset-bottom, 0px) + 124px); }
+.al-view.bare .al-zoom { inset: 0; }
+.al-zoom > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; -webkit-user-select: none; user-select: none; pointer-events: none; } .al-zoom > .hi { opacity: 0; transition: opacity .2s var(--ease); } .al-zoom > .hi.ok { opacity: 1; }
+.al-view > .so-foot { position: absolute; left: 0; right: 0; bottom: 0; display: block; padding-top: 0; pointer-events: none; transition: opacity .2s var(--ease); } .al-view > .so-foot::before { height: auto; top: -60px; bottom: 0; z-index: -1; opacity: 1; background: linear-gradient(transparent, rgba(9, 11, 15, .82) 45%); }
+.al-view.bare > :is(.so-bar, .so-foot) { opacity: 0; pointer-events: none; } .al-view.bare > .so-foot * { pointer-events: none; }
+.al-info > * { pointer-events: auto; } .al-info .say { max-height: 5.1em; margin-bottom: 10px; overflow-y: auto; scrollbar-width: none; font: 500 17px/1.7 var(--serif); letter-spacing: .02em; white-space: pre-line; overflow-wrap: anywhere; }
+.al-info .by { display: flex; align-items: center; gap: 9px; min-height: 28px; font-size: 13.5px; } .al-info .by > b { max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; } .al-info .by > time { color: var(--ink2); }
+.al-info .line { margin-top: 7px; font-size: 14px; line-height: 1.55; color: rgba(238, 241, 246, .92); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } .al-info .line > b { margin-right: 8px; font-weight: 500; color: var(--ink2); }
+.al-info .do { display: flex; align-items: center; gap: 4px; margin: 14px -10px 0 0; } .al-info .talk { flex: 1; display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 16px; border-radius: 22px; font-size: 14.5px; color: var(--ink2); background: rgba(255, 255, 255, .1); }
+.al-info .heart { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 52px; height: 44px; margin-left: 6px; font-size: 14px; color: var(--ink); } .al-info .heart.on { color: #F0A3AC; } .al-info .so-ib { color: var(--ink); }
+html.wos-wide .al-view > .so-foot { padding-left: max(28px, calc((100% - 640px) / 2)); padding-right: max(28px, calc((100% - 640px) / 2)); }
+.al-notes { display: grid; gap: 18px; padding: 4px 0 8px; } .al-notes > div { display: flex; align-items: flex-start; gap: 12px; } .al-notes p { flex: 1; min-width: 0; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; } .al-notes small { display: flex; gap: 8px; font-size: 12.5px; color: var(--ink2); } .al-notes time { color: var(--ink3); } .al-notes .so-ib { width: 44px; height: 44px; margin: -8px -12px -8px -8px; color: var(--ink3); --i: 16px; }
+.al-quiet { padding: 12px 0 16px; font-size: 14px; color: var(--ink2); }
+.so-sf > .mi-quick { background: var(--solid2); box-shadow: none; }
+
+/* ── 面板 ── */
+.al-strip { display: flex; gap: 8px; margin: 0 -24px 16px; padding: 4px 24px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .al-strip::-webkit-scrollbar { display: none; }
+.al-strip > span { position: relative; flex: none; height: 116px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; color: var(--ink3); background: var(--solid2); } .al-strip.one > span { height: 200px; margin: 0 auto; } .al-strip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.al-strip button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; --i: 13px; } .al-strip button::before { content: ""; position: absolute; right: 6px; top: 6px; width: 22px; height: 22px; border-radius: 50%; background: rgba(14, 20, 30, .56); } .al-strip button > .so-i { position: absolute; right: 10.5px; top: 10.5px; }
+.al-tip { display: flex; align-items: center; min-height: 32px; margin: -6px 0 10px; font-size: 13px; color: var(--ink2); } .al-tip > span { flex: 1; } .al-tip > button { min-height: 44px; margin: -6px 0; padding: 0 4px; font-weight: 600; color: var(--sel); } .al-tip.bad { color: var(--bad); }
+.al-room { margin: 4px var(--pad) 20px; } .al-room > p { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13.5px; color: var(--ink2); } .al-room b { font-weight: 500; color: var(--ink); }
+.al-cal { padding-bottom: 18px; } .al-cal > h3 { margin-bottom: 8px; font: 700 17px/1.4 var(--serif); } .al-cal > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .al-cal button { display: grid; justify-items: center; align-content: center; min-height: 52px; border-radius: 14px; background: var(--solid2); text-align: center; } .al-cal b { font-size: 14.5px; font-weight: 500; } .al-cal small { font-size: 12px; line-height: 1.3; color: var(--ink2); } .al-cal button:disabled { opacity: .36; background: none; }
+
+/* ── 選照片（其他小程式也用） ── */
+.al-tabs { display: flex; gap: 22px; margin-bottom: 12px; padding: 0 var(--pad); overflow-x: auto; scrollbar-width: none; } .al-tabs::-webkit-scrollbar { display: none; }
+.al-tabs > button { position: relative; flex: none; min-height: 44px; font-size: 15px; color: var(--ink2); } .al-tabs > button[aria-selected="true"] { font-weight: 600; color: var(--ink); } .al-tabs > button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 6px; height: 2px; border-radius: 1px; background: var(--acc); }
+.al-grid { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 3px; padding: 0 12px; } .al-c { width: 100%; aspect-ratio: 1; } .al-grid.wide { padding: 0 var(--pad); }
+.al-c.add { display: grid; align-content: center; justify-items: center; gap: 4px; color: var(--ink2); box-shadow: inset 0 0 0 1.2px var(--line2); background: none; text-align: center; } .al-c.add small { font-size: 12px; }
+.al-c[data-n]::after { content: attr(data-n); position: absolute; right: 6px; top: 6px; min-width: 24px; height: 24px; border-radius: 12px; font: 600 13px/24px var(--sans); text-align: center; color: var(--btn-ink); background: var(--btn); box-shadow: 0 0 0 1.5px var(--solid); }
+.al-c.busy > img { opacity: .5; } .al-c[data-left]::after { content: attr(data-left); position: absolute; left: 6px; bottom: 4px; font-size: 11px; line-height: 1.4; color: #fff; text-shadow: 0 0 4px rgba(0, 0, 0, .7); }
+.al-more { text-align: center; padding: 12px 0; }
+html.wos-wide .al-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0 var(--pad); }
+@media (hover: hover) { .al-book1:hover > .al-cover { box-shadow: 0 16px 26px -14px rgba(24, 36, 54, .55), var(--edge); } .al-info .line:hover { color: #fff; } }
+@media (prefers-reduced-motion: reduce) { .al-p > img, .al-c > img, .al-cover > img, .al-zoom > .hi { transition: none; } }

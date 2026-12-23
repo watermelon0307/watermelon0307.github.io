@@ -1,0 +1,14 @@
+/* 五個回憶類小程式共用的零件（搭配 memory-kit.mjs）。 */
+.mk-num { font-family: var(--latin); font-weight: 400; font-variant-numeric: lining-nums tabular-nums; }
+.mk-tcy { -webkit-text-combine: horizontal; text-combine-upright: all; }
+.mk-shots { display: flex; flex-wrap: wrap; gap: 8px; }
+.mk-shot { position: relative; flex: none; width: 72px; height: 72px; border-radius: 6px; overflow: hidden; background: var(--surface2); }
+.mk-shot > img { width: 100%; height: 100%; object-fit: cover; }
+.mk-shot > .so-pic { width: 100%; height: 100%; border-radius: 0; }
+.mk-shot > button { position: absolute; right: 0; top: 0; width: 44px; height: 44px; --i: 14px; }
+.mk-shot > button > .so-i { position: absolute; right: 4px; top: 4px; width: 22px; height: 22px; padding: 4px; border-radius: 11px; color: #fff; background: rgba(20, 26, 36, .5); }
+.mk-shot.add { display: grid; place-items: center; color: var(--ink3); background: none; box-shadow: inset 0 0 0 1px var(--line2); --i: 22px; }
+.mk-ink { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 4.6; stroke-linecap: round; stroke-linejoin: round; }
+.mk-padbox { border-radius: 6px; background: var(--wk-surface-solid, #fff); box-shadow: 0 0 0 1px var(--line2); }
+.mk-pad { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.mk-pad > line { stroke: var(--line2); stroke-width: 1; } .mk-pad > .x { stroke: var(--ink3); stroke-width: 1.2; }

@@ -1,0 +1,37 @@
+/* 霧頁：文庫本。版面照 360×480 畫 */
+.pc-mist { --paper: #F6F4EE; --pi: #2A2B31; --pi2: #68655F; --pl: rgba(42, 43, 49, .15); --serif: var(--wk-serif, serif); }
+html.wk-night .pc-mist:not(.day) { --paper: #25262C; --pi: #DEDAD1; --pi2: #A19D95; --pl: rgba(222, 218, 209, .16); }
+.pc-mist .mi-head { position: absolute; z-index: 2; right: 30px; top: 38px; display: flex; flex-direction: row-reverse; align-items: flex-start; gap: 14px; }
+.pc-mist .nm { writing-mode: vertical-rl; max-height: 300px; font-family: var(--serif); font-weight: 600; line-height: 1.18; letter-spacing: .07em; }
+.pc-mist .ro { writing-mode: vertical-rl; max-height: 270px; overflow: hidden; margin-top: 5px; font: 400 14px/1 var(--wk-latin, serif); letter-spacing: .3em; color: var(--pi2); }
+.pc-mist .mi-art { position: absolute; left: 30px; top: 42px; width: 152px; }
+.pc-mist .mi-art .pc-face { height: 206px; box-shadow: 0 0 0 1px var(--pl); }
+.pc-mist .mi-art .pc-face.framed { width: 178px; height: 178px; margin: 2px 0 0 -12px; box-shadow: none; }
+.pc-mist .mi-moon { display: block; width: 160px; height: 208px; } .pc-mist .mi-moon circle { fill: color-mix(in srgb, var(--pa) 22%, var(--paper)); } .pc-mist .mi-moon path { fill: none; stroke: color-mix(in srgb, var(--pt) 58%, var(--paper)); stroke-width: 1; }
+.pc-mist .mi-bg { position: absolute; inset: 0; } .pc-mist .mi-bg .pc-pic { width: 100%; height: 100%; }
+.pc-mist .mi-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 38%, color-mix(in srgb, var(--paper) 88%, transparent) 78%), color-mix(in srgb, var(--paper) calc(var(--dim, 0) * 100%), transparent); }
+.pc-mist .mi-bg ~ .mi-art { top: 132px; } .pc-mist .mi-bg ~ .mi-art .pc-face:not(.framed) { width: 118px; height: 158px; box-shadow: 0 0 0 5px var(--paper); } .pc-mist .mi-bg ~ .mi-art { top: 150px; }
+/* 書腰：另一種紙包在外面，所以上緣有一道影子 */
+.pc-mist .mi-obi { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; min-height: 124px; padding: 22px 88px 24px 30px; background: color-mix(in srgb, var(--pa) 17%, var(--paper)); box-shadow: 0 -8px 14px -12px rgba(30, 32, 44, .42), 0 -1px 0 rgba(30, 32, 44, .04); }
+.pc-mist .mi-obi.thin { min-height: 68px; padding-top: 22px; }
+.pc-mist .mi-obi .ln { font: 600 16px/1.6 var(--serif); letter-spacing: .03em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pc-mist .mi-obi .pc-tags { margin: 9px -56px 0 0; } .pc-mist .mi-obi .pc-tags .row { gap: 4px 14px; } .pc-mist .mi-obi .pc-tag { padding: 0; font-size: 13px; line-height: 1.7; border: 0; background: none; color: var(--pi); }
+.pc-mist .mi-obi .ln + .pc-tags { margin-top: 8px; }
+.pc-mist .mi-obi .at { margin-top: 9px; font: 400 14px/1.4 var(--wk-latin, serif); letter-spacing: .05em; color: var(--pi2); }
+.pc-mist .mi-seal { position: absolute; right: 30px; top: -20px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 3px; font: 600 23px/1 var(--serif); color: var(--po); background: var(--pa); box-shadow: inset 0 0 0 2.5px var(--pa), inset 0 0 0 3.5px color-mix(in srgb, var(--po) 60%, var(--pa)); transform: rotate(-3deg); }
+/* 內頁 */
+.pc-mist .pc-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 40px 30px 30px; font: 400 15.5px/1.85 var(--serif); }
+.pc-mist .pc-b > h3 { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; font: 600 13px/1.3 var(--serif); letter-spacing: .24em; color: var(--pi2); } .pc-mist .pc-b > h3::after { content: ""; flex: 1; height: 1px; background: var(--pl); }
+.pc-mist .pc-about { line-height: 2; text-align: justify; }
+.pc-mist .pc-tag { padding: 3px 11px; font: 400 14px/1.6 var(--serif); border-radius: 2px; box-shadow: inset 0 0 0 1px var(--pl); } .pc-mist .pc-tag.has { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pt) 50%, transparent); } .pc-mist .pc-tag[aria-expanded="true"] { color: var(--po); background: var(--pa); box-shadow: none; } .pc-mist .mi-obi .pc-tag, .pc-mist .mi-obi .pc-tag[aria-expanded="true"] { color: var(--pi); background: none; box-shadow: none; } .pc-mist .mi-obi .pc-tag.has { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--pt) 50%, transparent); text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.pc-mist .pc-note { padding-left: 12px; border-left: 1px solid var(--pt); font-family: var(--serif); }
+.pc-mist :is(.pc-facts, .pc-dl) > div { padding: 9px 0; border-top: 1px solid var(--pl); } .pc-mist :is(.pc-facts, .pc-dl) > div:last-child { border-bottom: 1px solid var(--pl); } .pc-mist :is(.pc-facts, .pc-dl, .pc-like) dt { width: 72px; font-size: 13px; line-height: 2.1; color: var(--pi2); }
+.pc-mist .pc-row { border-top: 1px solid var(--pl); } .pc-mist .pc-rows li:last-child { border-bottom: 1px solid var(--pl); } .pc-mist .pc-row .no { font: 400 15px/1 var(--wk-latin, serif); }
+.pc-mist .pc-links li + li { border-top: 1px solid var(--pl); }
+.pc-mist .pc-bar .tr > i { background: none; } .pc-mist .pc-bar .tr > i::after { content: ""; position: absolute; } .pc-mist .pc-bar .nu { font: 400 16px/1 var(--wk-latin, serif); color: var(--pi2); }
+.pc-mist .pc-bar .tr { height: 1px; } .pc-mist .pc-bar .tr > i { inset: -1px 0; background: var(--pt); }
+.pc-mist .pc-quote { position: relative; padding: 2px 0 2px 26px; font: 600 18px/1.85 var(--serif); letter-spacing: .02em; } .pc-mist .pc-quote + .pc-quote { margin-top: 18px; } .pc-mist .pc-quote::before { content: "「"; position: absolute; left: 0; top: 0; color: var(--pt); } .pc-mist .pc-quote cite { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--pi2); } .pc-mist .pc-quote .q { text-decoration: none; }
+.pc-mist .pc-qa h4 { font: 600 16px/1.5 var(--serif); }
+.pc-mist .pc-games .g { padding: 14px 16px; box-shadow: inset 0 0 0 1px var(--pl); } .pc-mist .pc-games .g > b { font: 600 16px/1.5 var(--serif); } .pc-mist .pc-games .pc-dl { margin-top: 8px; } .pc-mist .pc-games .pc-dl > div { padding: 4px 0; }
+.pc-mist .pc-bounds .no { display: flex; flex-wrap: wrap; gap: 4px 16px; } .pc-mist .pc-bounds .no span { text-decoration: line-through; text-decoration-color: var(--pt); } .pc-mist .pc-bounds .tx { margin-top: 8px; }
+.pc-mist .mi-end { display: flex; justify-content: space-between; gap: 16px; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--pl); font-size: 12.5px; color: var(--pi2); }

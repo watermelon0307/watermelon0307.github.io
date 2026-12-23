@@ -31,7 +31,7 @@
     // 找不到人時給一個名字，畫面不會因為某個欄位還沒清乾淨就出錯
     var GHOST = { who: '已刪除的角色', mark: '?', color: '#8A92B0', ink: '#ffffff', job: '', tag: '' };
     var base = inst.WHO;
-    inst.WHO = new Proxy(base, { get: function (t, k) { return k in t || typeof k !== 'string' ? t[k] : (/^(c[\w]+|yan|bai|zhou|xuan|qiao|mom|boss)$/.test(k) ? GHOST : undefined); } });
+    inst.WHO = new Proxy(base, { get: function (t, k) { return k in t || typeof k !== 'string' ? t[k] : (/^(c[\w]+|yan|bai|zhou|xuan|qiao|mom|boss)$/.test(k) ? GHOST : t[k]); } });   // 小號、真人好友的替身在 Moments.dc.html 的 WHO 那一層
     // 還沒拿到角色名單之前：先不顯示示範好友
     inst.NPCS = [];
     inst.__autoAllowed = k => {
@@ -42,7 +42,7 @@
     // A preference arriving from another window must not resurrect demo
     // contacts or profiles already removed from this account.
     inst.__livePreferences=per=>loaded ? Object.fromEntries(Object.entries(per).filter(([k])=>!isGone(k))) : {...per};
-    function isGone(k) { return !!k && k !== 'me' && !/^alt_/.test(String(k)) && !real[k]; }
+    function isGone(k) { return !!k && k !== 'me' && !/^(alt|u)_/.test(String(k)) && !real[k]; }   // 小號和真人好友不歸角色名單管
 
     // Do not put ephemeral blob URLs into posts or the roster. The shared
     // bridge resolves mounted backgrounds and releases the upload on eviction.

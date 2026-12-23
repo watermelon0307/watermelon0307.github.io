@@ -1,0 +1,36 @@
+/* 檔案：版面照 360×480 畫 */
+.pc-araku { --paper: #EFEBE3; --pi: #1D1C20; --pi2: #625D59; --pl: rgba(29, 28, 32, .2); --didone: "WarmthDidone", "Didot", var(--wk-serif, serif); --serif: var(--wk-serif, serif); }
+html.wk-night .pc-araku:not(.day) { --paper: #212024; --pi: #E6E1D8; --pi2: #A7A19A; --pl: rgba(230, 225, 216, .2); }
+.pc-araku .ak-photo { position: absolute; top: 0; right: 0; width: 268px; height: 330px; background: var(--pl); }
+.pc-araku .ak-photo > * { width: 100%; height: 100%; } .pc-araku .ak-photo.fr { background: color-mix(in srgb, var(--pa) 15%, var(--paper)); display: grid; place-items: center; } .pc-araku .ak-photo.fr .pc-face { width: 236px; height: 236px; margin-top: -30px; }
+.pc-araku .ak-photo::after { content: ""; position: absolute; inset: 0; background: var(--paper); opacity: var(--dim, 0); }
+.pc-araku .ak-roman { position: absolute; left: 0; top: 0; width: 92px; height: 480px; display: flex; justify-content: center; align-items: flex-start; padding-top: 14px; }
+.pc-araku .ak-roman > b { writing-mode: vertical-rl; font-family: var(--didone); font-weight: 900; line-height: .84; letter-spacing: -.005em; white-space: nowrap; color: var(--pt); }
+.pc-araku .ak-roman.solo { width: 100%; justify-content: flex-start; padding: 18px 0 0 18px; } .pc-araku .ak-roman.solo > b { color: color-mix(in srgb, var(--pt) 92%, var(--paper)); }
+/* 名字：裁開的紙條，壓在照片下緣 */
+.pc-araku .ak-name { position: absolute; z-index: 2; left: 92px; right: 0; bottom: 138px; } .pc-araku .ak-name .pp { display: table; max-width: 268px; margin-left: -14px; padding: 9px 20px 9px 18px; background: var(--paper); }
+.pc-araku .nm { display: block; font-family: var(--serif); font-weight: 900; line-height: 1.14; letter-spacing: .02em; overflow-wrap: anywhere; }
+.pc-araku .ak-name .at { position: relative; padding: 0 24px 0 4px; font: 500 13.5px/1.4 var(--wk-sans, sans-serif); letter-spacing: .04em; color: var(--pi2); }
+.pc-araku .ak-name .sm { width: 72px; height: 72px; margin: 0 0 10px 4px; } .pc-araku .ak-name .sm .pc-face { height: 100%; box-shadow: 0 0 0 4px var(--paper); } .pc-araku .ak-name .sm .pc-face.framed { width: 92px; height: 92px; margin: -14px 0 0 -8px; box-shadow: none; }
+.pc-araku .ak-name.solo { left: auto; right: 24px; width: 224px; bottom: 150px; text-align: right; } .pc-araku .ak-name.solo .pp { display: block; padding: 0; margin: 0; background: none; } .pc-araku .ak-name.solo .at { padding: 6px 0 0; }
+.pc-araku .ak-low { position: absolute; left: 96px; right: 22px; bottom: 26px; height: 96px; display: flex; flex-direction: column; justify-content: flex-start; gap: 12px; } .pc-araku .ak-low .ln { font-size: 14.5px; line-height: 1.55; font-weight: 500; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pc-araku .ak-low .row { gap: 6px; max-height: 58px; overflow: hidden; }
+.pc-araku .pc-tag { padding: 3px 9px; font-size: 13px; font-weight: 500; line-height: 1.55; border: 1px solid var(--pi); } .pc-araku .pc-tag[aria-expanded="true"], .pc-araku .strong .pc-tag { color: var(--paper); background: var(--pi); }
+/* 裡面 */
+.pc-araku .pc-in { padding: 4px 24px 24px; } .pc-araku .pc-b { padding: 22px 0 26px; border-top: 3px solid var(--pi); } .pc-araku .pc-b.facts { padding: 0; }
+.pc-araku .pc-b > h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; } .pc-araku .pc-b > h3 i { font: 900 23px/1.1 var(--didone); letter-spacing: .01em; } .pc-araku .pc-b > h3 span { flex: none; font-size: 13px; font-weight: 500; color: var(--pi2); }
+.pc-araku .pc-facts { display: grid; grid-template-columns: 1fr 1fr; } .pc-araku .pc-facts > div { display: block; padding: 13px 12px 14px 0; border-bottom: 1px solid var(--pl); } .pc-araku .pc-facts > div:nth-child(even) { padding-left: 14px; border-left: 1px solid var(--pl); } .pc-araku .pc-facts > div:last-child:nth-child(odd) { grid-column: 1 / -1; } .pc-araku .pc-facts > div:nth-last-child(1), .pc-araku .pc-facts > div:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+.pc-araku .pc-facts dt { font-size: 12.5px; color: var(--pi2); } .pc-araku .pc-facts dd { font-size: 16.5px; font-weight: 500; line-height: 1.5; }
+.pc-araku .pc-about { font-size: 15.5px; line-height: 1.9; }
+.pc-araku .pc-bar { grid-template-columns: 6.4em minmax(0, 1fr) 1.7em; } .pc-araku .pc-bar .lb { font-weight: 500; } .pc-araku .pc-bar .tr { height: 11px; background: none; box-shadow: inset 0 0 0 1px var(--pi); } .pc-araku .pc-bar .nu { font: 900 19px/1 var(--didone); }
+.pc-araku .pc-row { border-top: 1px solid var(--pl); } .pc-araku .pc-rows li:first-child .pc-row { border-top: 0; } .pc-araku .pc-row > b, .pc-araku .pc-fig .cap b, .pc-araku .pc-links b, .pc-araku .pc-line b { font-weight: 500; font-size: 16px; } .pc-araku .pc-row .no { font: 900 19px/1 var(--didone); min-width: 22px; color: var(--pt); } .pc-araku .pc-more { padding-left: 34px; }
+.pc-araku :is(.pc-dl, .pc-like) > div { padding: 8px 0; border-top: 1px solid var(--pl); } .pc-araku .pc-like > div:first-child { border-top: 0; } .pc-araku :is(.pc-dl, .pc-like) dt { width: 72px; font-size: 13px; line-height: 2; color: var(--pi2); } .pc-araku .pc-tags + .pc-dl { margin-top: 16px; }
+.pc-araku .pc-links li + li { border-top: 1px solid var(--pl); }
+.pc-araku .pc-quote { font: 900 21px/1.6 var(--serif); } .pc-araku .pc-quote + .pc-quote { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--pl); } .pc-araku .pc-quote cite { display: block; margin-top: 6px; font: 400 13px/1.6 var(--wk-sans, sans-serif); color: var(--pi2); } .pc-araku .pc-quote .q { text-decoration: none; }
+.pc-araku .pc-qa h4 { font-weight: 500; font-size: 16px; } .pc-araku .pc-qas dd { font-weight: 500; }
+.pc-araku .pc-line time { font: 900 16px/1.7 var(--didone); color: var(--pt); }
+.pc-araku .pc-games .g { border: 1px solid var(--pi); } .pc-araku .pc-games .g > b { display: block; padding: 9px 14px; font-weight: 500; font-size: 16px; color: var(--paper); background: var(--pi); } .pc-araku .pc-games .pc-dl { padding: 4px 14px 8px; } .pc-araku .pc-games .pc-dl > div:first-child { border-top: 0; }
+.pc-araku .pc-mono { font: 900 46px/1 var(--serif); } .pc-araku .pc-note { color: var(--pi); }
+.pc-araku .pc-bounds .no { display: flex; flex-wrap: wrap; gap: 6px 18px; font-weight: 500; } .pc-araku .pc-bounds .no span::before { content: "×"; margin-right: 6px; color: var(--pt); } .pc-araku .pc-bounds .tx { margin-top: 10px; }
+.pc-araku .pc-now li > b { font-weight: 500; }
+.pc-araku .ak-end { display: flex; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 3px solid var(--pi); font: 500 12px/1.5 var(--wk-sans, sans-serif); letter-spacing: .08em; } .pc-araku .ak-end b { font-weight: 500; }

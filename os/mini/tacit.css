@@ -1,0 +1,167 @@
+/* 默契問答（os/mini/tacit*.mjs）。主題物件：一張卡、兩半 —— 上半是我、下半是對方，寫好就封起來，一起打開。
+   每一疊有自己的牌背花紋（--pat，只當遮罩用，顏色跟著 --tone 與主題走）。類別以 tc- 開頭。 */
+.tc-day { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'%3E%3Cpath d='M-2 2L2-2M0 9L9 0M7 11L11 7' stroke='%23000' stroke-width='1'/%3E%3C/svg%3E"); }
+.tc-like { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23000'%3E%3Cpath d='M8 3.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6zM0-1.6a1.6 1.6 0 0 0 0 3.2M16-1.6a1.6 1.6 0 0 0 0 3.2M0 14.4a1.6 1.6 0 0 1 0 3.2M16 14.4a1.6 1.6 0 0 0 0 3.2M0-1.6a1.6 1.6 0 0 1 0 3.2'/%3E%3C/svg%3E"); }
+.tc-if { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='9' fill='none' stroke='%23000'%3E%3Cpath d='M0 4.5C3.7 0 7.3 0 11 4.5S18.3 9 22 4.5'/%3E%3C/svg%3E"); }
+.tc-past { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23000'%3E%3Cpath d='M0 12a12 12 0 0 1 24 0M4 12a8 8 0 0 1 16 0M8 12a4 4 0 0 1 8 0M-12 24a12 12 0 0 1 24 0M-8 24a8 8 0 0 1 16 0M-4 24a4 4 0 0 1 8 0M12 24a12 12 0 0 1 24 0M16 24a8 8 0 0 1 16 0M20 24a4 4 0 0 1 8 0'/%3E%3C/svg%3E"); }
+.tc-anime { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Cpath d='M5.5 1c.5 2.9 1.6 4 4.5 4.5-2.9.5-4 1.6-4.5 4.5C5 7.1 3.9 6 1 5.5 3.9 5 5 3.9 5.5 1zM16.5 12c.5 2.9 1.6 4 4.5 4.5-2.9.5-4 1.6-4.5 4.5-.5-2.9-1.6-4-4.5-4.5 2.9-.5 4-1.6 4.5-4.5z'/%3E%3C/svg%3E"); }
+.tc-night { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='34' height='15' stroke='%23000'%3E%3Cpath d='M0 2.5h9M14 2.5h20M0 7.5h22M27 7.5h7M0 12.5h4M9 12.5h25'/%3E%3C/svg%3E"); }
+.tc-own { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' stroke='%23000'%3E%3Cpath d='M0 .5h11M.5 0v11' stroke-width='.9'/%3E%3C/svg%3E"); }
+.tc-mix { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' stroke='%23000'%3E%3Cpath d='M0 0l12 12M12 0L0 12'/%3E%3C/svg%3E"); }
+.tc-back { position: relative; background: color-mix(in srgb, var(--tone) 13%, var(--solid)); }
+.tc-back::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--tone) 58%, transparent); -webkit-mask: var(--pat); mask: var(--pat); opacity: .62; pointer-events: none; }
+
+/* ── 一張卡、兩半 ── */
+.tc-pair { display: flex; flex-direction: column; gap: 5px; }
+.tc-half { position: relative; display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 0 20px; background: var(--solid); box-shadow: var(--edge), var(--shadow); overflow: hidden; transition: transform .36s var(--ease); }
+.tc-half:first-child { border-radius: 24px 24px 7px 7px; }
+.tc-half:last-child { border-radius: 7px 7px 24px 24px; }
+.tc-half > b { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.tc-half > .st { flex: none; font-size: 13.5px; color: var(--ink2); }
+/* 封起來的那一半：牌背花紋，字寫在一條留白的標籤上 */
+.tc-half.shut { background: color-mix(in srgb, var(--tone) 13%, var(--solid)); }
+.tc-half.shut > .lbl { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; padding: 6px 14px 6px 6px; border-radius: 19px; background: var(--solid); font-size: 15px; font-weight: 600; --i: 16px; }
+.tc-half.shut > .lbl > .st { font-weight: 400; font-size: 13px; color: var(--ink2); }
+
+.tc-pair.big > .tc-half { min-height: 128px; align-items: flex-start; padding-top: 18px; } .tc-pair.big > .tc-half:last-child { align-items: flex-end; padding: 0 20px 18px; }
+
+.tc-now { padding: 0 var(--pad); }
+/* 沒有進行中的：直接放一題在這裡，點了就從它開始 */
+.tc-first h2 { margin: 6px 6px 16px; font: 700 25px/1.45 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.tc-first > small { display: block; margin: 2px 6px 0; font-size: 13px; color: var(--ink2); }
+.tc-first > .tc-ab { padding: 0; } .tc-first > .tc-ab > button { flex: none; min-height: 92px; font-size: 21px; }
+.tc-now > .t { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.tc-now > .t > div { flex: 1; min-width: 0; }
+.tc-now h2 { font: 700 21px/1.4 var(--serif); letter-spacing: .03em; }
+.tc-now p { font-size: 13.5px; line-height: 1.5; color: var(--ink2); }
+
+/* ── 六疊牌 ── */
+.tc-decks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 14px; }
+.tc-deck { display: block; text-align: center; }
+.tc-deck > .pile { display: grid; place-items: center; width: 100%; aspect-ratio: 5 / 6.6; border-radius: 15px;
+  box-shadow: var(--edge), 0 4px 0 -1.5px var(--solid2), 0 5px 0 -1.5px var(--line2), 0 8px 0 -3px var(--solid2), 0 9px 0 -3px var(--line2), var(--shadow); }
+.tc-deck > .pile > i { position: relative; display: grid; place-items: center; width: 50px; height: 62px; border-radius: 11px; background: var(--solid); font: 700 27px/1 var(--serif); color: color-mix(in srgb, var(--tone) 42%, var(--ink)); }
+.tc-deck > b { display: block; margin-top: 18px; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.tc-deck > small { display: block; font-size: 12px; line-height: 1.5; color: var(--ink2); font-variant-numeric: tabular-nums; }
+
+/* ── 一輪的樣子：一題一根，一樣就合成一整根、不一樣就斷成兩截 ── */
+.tc-tape { display: flex; align-items: center; gap: var(--tg, 4px); height: var(--th, 20px); }
+.tc-tape > i { position: relative; flex: none; width: var(--tw, 5px); height: 100%; }
+.tc-tape > i::before, .tc-tape > i::after { content: ""; position: absolute; left: 0; right: 0; height: 36%; border-radius: 99px; background: color-mix(in srgb, var(--tone) 34%, var(--solid)); }
+.tc-tape > i::before { top: 0; } .tc-tape > i::after { bottom: 0; }
+.tc-tape > i.same::before { height: 100%; background: color-mix(in srgb, var(--tone) 78%, var(--ink)); } .tc-tape > i.same::after { display: none; }
+.tc-tape > i.text::before { top: 50%; height: var(--tw, 5px); margin-top: calc(var(--tw, 5px) / -2); } .tc-tape > i.text::after { display: none; }
+.tc-tape > i.skip::before { top: 50%; height: 1.5px; background: var(--line2); } .tc-tape > i.skip::after { display: none; }
+.tc-tape > i.part::before { top: auto; bottom: 0; height: calc(var(--v) * 100%); background: color-mix(in srgb, var(--tone) 62%, var(--ink) 12%); } .tc-tape > i.part::after { display: none; }
+.tc-past-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 16px 8px 18px; text-align: left; }
+.tc-past-row + .tc-past-row::before { content: ""; position: absolute; left: 18px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.tc-past-row > span:first-child { flex: 1; min-width: 0; }
+.tc-past-row b { display: block; font-size: 16px; font-weight: 500; line-height: 1.45; }
+.tc-past-row small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+
+/* ── 開一輪：題目一題一行 ── */
+.tc-q { position: relative; display: flex; align-items: center; min-height: 60px; padding-left: 18px; }
+.tc-q + .tc-q::before { content: ""; position: absolute; left: 50px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.tc-q > i { flex: none; width: 32px; font: italic 500 17px/1 var(--latin); color: var(--ink3); }
+.tc-q > span { flex: 1; min-width: 0; padding: 9px 0; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+.tc-q small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.tc-q > .so-i { margin-right: 16px; color: var(--ink3); --i: 16px; }
+.tc-q > .so-ib { color: var(--ink3); --i: 18px; margin-right: 6px; }
+.tc-q > button.open { flex: 1; min-width: 0; padding: 9px 0; text-align: left; font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
+
+/* ── 作答：一頁一題 ── */
+.tc-full { min-height: 100%; display: flex; flex-direction: column; }
+.tc-steps { display: flex; gap: 5px; margin: 4px var(--pad) 0; }
+.tc-steps > i { flex: 1; height: 4px; border-radius: 2px; background: var(--well); box-shadow: var(--inset); }
+.tc-steps > i.on { background: var(--acc-fill); box-shadow: none; }
+.tc-steps > i.now { background: color-mix(in srgb, var(--acc-fill) 45%, var(--well)); }
+.tc-steps > i.miss { background: var(--line2); box-shadow: none; }
+.tc-ask { padding: 34px 26px 26px; }
+/* 題目自己佔上面那一塊，選項靠近拇指 */
+.tc-ask.mid { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 170px; } .tc-ask.mid h2 { font-size: 30px; }
+.tc-ask small { display: block; margin-bottom: 8px; font-size: 13px; color: var(--ink2); }
+.tc-ask h2 { font: 700 27px/1.5 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; text-wrap: balance; }
+.tc-ab { flex: 1.6; display: flex; flex-direction: column; gap: 6px; padding: 0 var(--pad) 12px; }
+.tc-ab > button { flex: 1; min-height: 108px; max-height: 210px; padding: 18px 26px; text-align: center; font: 700 24px/1.45 var(--serif); overflow-wrap: anywhere; background: var(--solid); box-shadow: var(--edge), var(--shadow); transition: background-color .16s var(--ease); }
+.tc-ab > button:first-child { border-radius: 28px 28px 8px 8px; }
+.tc-ab > button:last-child { border-radius: 8px 8px 28px 28px; }
+.tc-ab > button[aria-checked="true"], .tc-opt[aria-checked="true"] { color: var(--sel); background: color-mix(in srgb, var(--acc) 22%, var(--solid)); }
+.tc-opts, .tc-two { flex: none; margin-bottom: 8px !important; }
+.tc-opts { margin: 0 var(--pad); border-radius: var(--r); overflow: hidden; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.tc-opt { position: relative; display: flex; align-items: center; width: 100%; min-height: 58px; padding: 10px 20px 10px 0; text-align: left; font-size: 17px; line-height: 1.45; }
+.tc-opt + .tc-opt::before { content: ""; position: absolute; left: 56px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.tc-opt > i { flex: none; width: 56px; text-align: center; font: italic 500 21px/1 var(--latin); color: var(--ink3); }
+.tc-opt[aria-checked="true"] > i { color: inherit; }
+.tc-opt > span { min-width: 0; overflow-wrap: anywhere; }
+/* 猜的題目：一列兩個圈，左邊是我、右邊是我猜對方 */
+.tc-two { margin: 0 var(--pad); border-radius: var(--r); overflow: hidden; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.tc-two > div { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 72px 84px; align-items: center; min-height: 58px; padding-left: 22px; font-size: 17px; line-height: 1.4; }
+.tc-two > div > span { min-width: 0; padding: 8px 0; overflow-wrap: anywhere; }
+.tc-two > div + div::before { content: ""; position: absolute; left: 22px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.tc-two > .hd { min-height: 46px; font-size: 13px; color: var(--ink2); text-align: center; }
+.tc-two > .hd > b { font-weight: 500; padding: 0 4px; }
+.tc-two button { display: grid; place-items: center; align-self: stretch; }
+.tc-two .g { background: color-mix(in srgb, var(--acc) 9%, transparent); align-self: stretch; display: grid; place-items: center; }
+.tc-paper { margin: 0 var(--pad); border-radius: 24px; padding: 10px 24px 22px; background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.tc-paper > textarea { display: block; width: 100%; min-height: 152px; padding: 0; border: 0; outline: none !important; resize: none; font: 400 19px/38px var(--serif); color: var(--ink); background: repeating-linear-gradient(transparent 0 37px, var(--line2) 37px 38px); background-attachment: local; scrollbar-width: none; }
+.tc-paper > textarea::placeholder { color: var(--ink3); }
+
+/* ── 打開 ── */
+.tc-open { flex: 1; display: flex; flex-direction: column; gap: 6px; min-height: 300px; max-height: 480px; margin: 0 var(--pad); }
+.tc-side { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 138px; padding: 44px 26px 22px; text-align: center; background: var(--solid); box-shadow: var(--edge), var(--shadow); overflow: hidden; transition: transform .42s var(--wk-spring, var(--ease)), background-color .3s .12s var(--ease); }
+.tc-side:first-child { border-radius: 28px 28px 8px 8px; }
+.tc-side:last-child { border-radius: 8px 8px 28px 28px; }
+.tc-side > .who { position: absolute; left: 18px; top: 14px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 36px); font-size: 13px; color: var(--ink2); }
+.tc-side > .a { font: 700 25px/1.45 var(--serif); max-width: 100%; overflow-wrap: anywhere; }
+.tc-side > .a.long { font-size: 18px; line-height: 1.65; font-weight: 500; text-align: left; }
+.tc-side > .a.none { font: 400 15px/1.5 var(--sans); color: var(--ink3); }
+.tc-side > .hit { position: absolute; right: 18px; top: 17px; font-size: 12.5px; color: var(--ink2); }
+.tc-side > .flap { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; transition: transform .46s var(--ease), opacity .2s .26s; }
+.tc-side > .flap > span { position: relative; padding: 8px 18px; border-radius: 19px; background: var(--solid); font-size: 14.5px; font-weight: 600; }
+.tc-open.on > .tc-side > .flap { transform: translate3d(0, 104%, 0); opacity: 0; pointer-events: none; }
+/* 一樣：兩半靠攏成一張，兩個答案併成中間那一個 */
+.tc-side > .a > small { display: block; margin-bottom: 4px; font: 400 14px/1.6 var(--sans); color: var(--ink2); }
+.tc-open { container-type: size; }
+.tc-open.on.same > .tc-side { background: color-mix(in srgb, var(--tone) 24%, var(--solid)); box-shadow: none; }
+.tc-open.on.same > .tc-side:first-child { z-index: 2; overflow: visible; border-radius: 28px 28px 0 0; transform: translate3d(0, 3.2px, 0); }
+.tc-open.on.same > .tc-side:last-child { border-radius: 0 0 28px 28px; transform: translate3d(0, -3.2px, 0); }
+.tc-side > .a { transition: transform .46s .08s var(--ease), opacity .2s; }
+@supports (height: 1cqh) { .tc-open.on.same > .tc-side:first-child > .a { transform: translate3d(0, 21cqh, 0); font-size: 30px; } .tc-open.on.same > .tc-side:last-child > .a { opacity: 0; } }
+.tc-line { min-height: 24px; padding: 16px 28px 0; text-align: center; font: 500 16px/1.6 var(--serif); }
+.tc-line small { display: block; font: 400 13px/1.6 var(--sans); color: var(--ink2); }
+@media (prefers-reduced-motion: reduce) { .tc-half, .tc-side, .tc-side > .flap, .tc-side > .a { transition: none; } }
+
+/* ── 結果：先是一樣的答案，再一題一題對照 ── */
+.tc-sum { padding: 14px 26px 0; }
+.tc-sum > small { display: block; font-size: 13.5px; color: var(--ink2); }
+.tc-sum > p { margin: 8px 0 20px; font: 700 28px/1.62 var(--serif); letter-spacing: .02em; }
+.tc-sum > p > span { display: inline-block; max-width: 100%; margin-right: .7em; overflow-wrap: anywhere; }
+.tc-led { margin: 26px var(--pad) 0; }
+.tc-led > .hd { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px 0 2px; }
+.tc-led > .hd > span { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; font-size: 13.5px; color: var(--ink2); }
+.tc-item { padding: 14px 0 16px; }
+.tc-item > .qh { display: flex; align-items: center; min-height: 32px; margin-bottom: 6px; }
+.tc-item > .qh > span { flex: 1; min-width: 0; padding-left: 4px; font-size: 14px; line-height: 1.5; color: var(--ink2); overflow-wrap: anywhere; }
+.tc-item > .qh > .so-ib { margin: -6px -10px -6px 0; color: var(--ink3); --i: 18px; }
+.tc-cells { display: flex; gap: 6px; }
+.tc-cells > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; padding: 11px 14px; text-align: center; font-size: 16px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; background: var(--solid); box-shadow: var(--edge); }
+.tc-cells > div:first-child { border-radius: 18px 6px 6px 18px; } .tc-cells > div:last-child { border-radius: 6px 18px 18px 6px; } .tc-cells > div:only-child { border-radius: 18px; font-weight: 600; background: color-mix(in srgb, var(--tone) 24%, var(--solid)); }
+.tc-cells > div.t { font-size: 15px; font-weight: 400; text-align: left; align-items: flex-start; }
+.tc-cells > div.none { font-weight: 400; color: var(--ink3); }
+.tc-cells small { display: block; margin-top: 1px; font-size: 12px; font-weight: 400; color: var(--ink2); }
+.tc-say { margin: 8px 4px 0; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; } .tc-say > b { margin-right: 8px; font-weight: 500; font-size: 13px; color: var(--ink2); }
+.tc-say[role="button"] { cursor: pointer; }
+
+/* ── 群組的結果 ── */
+.tc-near { display: flex; align-items: center; gap: 16px; }
+.tc-near > div { flex: 1; min-width: 0; } .tc-near b { display: block; font: 700 18px/1.45 var(--serif); overflow-wrap: anywhere; } .tc-near small { font-size: 13px; color: var(--ink2); }
+.tc-poll { border-radius: 18px; overflow: hidden; background: var(--solid); box-shadow: var(--edge); }
+.tc-poll > div { position: relative; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 8px 14px; font-size: 15.5px; line-height: 1.4; }
+.tc-poll > div::before { content: ""; position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(var(--v, 0)); background: color-mix(in srgb, var(--acc) 17%, transparent); }
+.tc-poll > div > * { position: relative; } .tc-poll > div > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; } .tc-poll > div.mine { font-weight: 600; color: var(--sel); }
+.tc-poll > div.zero { color: var(--ink3); }
+.tc-grid { display: grid; grid-template-columns: 34px repeat(var(--n), minmax(0, 1fr)); gap: 3px; align-items: center; justify-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tc-grid > i { font-style: normal; display: grid; place-items: center; width: 100%; aspect-ratio: 1.15; max-height: 44px; border-radius: 9px; background: color-mix(in srgb, var(--acc-fill) calc(var(--v) * 70%), var(--surface2)); }
+.tc-grid > i.no { background: none; }
+html.wos-wide .tc-decks { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+html.wos-wide .tc-decks .pile > i { width: 44px; height: 54px; font-size: 24px; }

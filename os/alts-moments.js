@@ -33,7 +33,7 @@
       var d = inst.state.data, gone = function (k) { return /^alt_/.test(String(k || '')) && !keys[k]; };
       var dirty = d.posts.some(function (p) { return gone(p.by) || p.likes.some(gone) || p.comments.some(function (c) { return gone(c.by) || gone(c.to); }); }) || (d.notes || []).some(function (n) { return gone(n.by); });
       // 還沒清掉之前先給一個名字，畫面不會因為找不到人而出錯
-      d.posts.forEach(function (p) { [p.by].concat(p.likes, p.comments.map(function (c) { return c.by; })).forEach(function (k) { if (gone(k) && !inst.WHO[k]) inst.WHO[k] = { who: '已註銷的帳號', mark: '?', color: '#8A92B0', ink: '#fff', job: '', tag: '' }; }); });
+      d.posts.forEach(function (p) { [p.by].concat(p.likes, p.comments.map(function (c) { return c.by; })).forEach(function (k) { if (gone(k) && !(k in inst.WHO)) inst.WHO[k] = { who: '已註銷的帳號', mark: '?', color: '#8A92B0', ink: '#fff', job: '', tag: '' }; }); });
       if (dirty) {
         inst.setData(function (x) {
           return Object.assign({}, x, {

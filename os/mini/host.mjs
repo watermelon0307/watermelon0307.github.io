@@ -46,9 +46,11 @@ class MiniApp {
     await rpc('mini_share', { p_room: this.host.at, p_app: this.key, p_item: item?.id || null, p_title: title || item?.title || this.meta.name, p_client: uuid() });
     this.host.chat?.sent?.(); this.toast('已經發到聊天裡');
   }
-  more(items = []) {
-    return iconBtn('more', '更多', (e) => this.stage.menu(e.currentTarget, [...(typeof items === 'function' ? items() : items), { icon: 'send', label: '發到聊天', run: () => this.share(null).catch((x) => this.stage.fail(x)) },
-      this.room.lead && { icon: 'x', label: '收起這個小程式', sub: '內容會留著，重新打開就看得到', run: async () => { if (await this.stage.confirm({ title: '收起「' + this.meta.name + '」？', text: '只是從抽屜拿掉，裡面的內容都還在。', ok: '收起' })) { try { await rpc('mini_apps', { p_room: this.room.id, p_action: 'remove', p_app: this.key }); this.leave(); } catch (x) { this.stage.fail(x); } } } }]));
+  /** 右上角的「⋯」。o.share＝() => 這一頁的東西：「發到聊天」就發它，並且不放「收起這個小程式」（那是首頁的事）；o.share＝null 兩個都不放 */
+  more(items = [], o = {}) {
+    const inner = 'share' in o;
+    return iconBtn('more', '更多', (e) => this.stage.menu(e.currentTarget, [...(typeof items === 'function' ? items() : items), o.share !== null && { icon: 'send', label: '發到聊天', run: () => this.share(o.share?.() || null).catch((x) => this.stage.fail(x)) },
+      !inner && this.room.lead && { icon: 'x', label: '收起這個小程式', sub: '內容會留著，重新打開就看得到', run: async () => { if (await this.stage.confirm({ title: '收起「' + this.meta.name + '」？', text: '只是從抽屜拿掉，裡面的內容都還在。', ok: '收起' })) { try { await rpc('mini_apps', { p_room: this.room.id, p_action: 'remove', p_app: this.key }); this.leave(); } catch (x) { this.stage.fail(x); } } } }]));
   }
   async setConfig(patch) { const r = await rpc('mini_apps', { p_room: this.room.id, p_action: 'config', p_app: this.key, p_data: patch }); this.config = r.apps.find((a) => a.app === this.key)?.config || {}; return this.config; }
   open(key, item) { return this.host.open(key, item); }

@@ -6,6 +6,7 @@
 //   await s.save(id, { state: 'done' })          // 只送有改的欄位；data 也是合併，給 null 就是拿掉那個鍵
 //   await s.mark(id, 'join', { s: 'yes' })       // 投票、報名、按讚、同意；給 null 就是取消
 //   await s.drop(id); await s.restore(id)
+//   await s.many([{ kind: 'row', patch }, { id, patch }, { id, drop: true }])   // 一次很多個，見下面
 //
 // 畫面先照自己的動作變（樂觀更新），伺服器不同意就退回去並丟出錯誤。
 // 別人同時改了別的欄位會自動合在一起；改到同一欄才丟 { code:'CONFLICT', item }。
@@ -133,6 +134,25 @@ export class MiniStore {
   mark(id, kind, value = true) { return this.#queue(id, { t: 'mark', kind, value: value === false ? null : value }, async () => { const r = await this.#send('mini_mark', { p_id: id, p_kind: kind, p_value: value === false ? null : value }); this.#take(r.item); return this.items.get(id); }); }
   drop(id) { return this.#queue(id, { t: 'drop' }, async () => { await this.#send('mini_drop', { p_id: id }); this.items.delete(id); for (const [k, x] of this.items) if (x.parent === id) this.items.delete(k); }); }
   async restore(id) { await this.#send('mini_drop', { p_id: id, p_back: true }); await this.sync(); }
+  /** 一次很多個（匯入、整理、搬欄）：[{ kind, patch, id? }] 新增、[{ id, patch }] 改、[{ id, drop: true }] 刪。一批最多 200 個、整批一起成功；
+      改的時候不比版本（後到的算數），只拿來改位置、順序這類東西。promise 上有 .ids；onpart(0–1) 進度 */
+  many(list, onpart) {
+    const work = list.map((o) => { const id = o.id || uuid(); return { id, op: o.drop ? { t: 'drop' } : o.kind ? { t: 'new', kind: o.kind, patch: o.patch || {} } : { t: 'put', patch: o.patch || {} }, wire: o.drop ? { id, drop: true } : o.kind ? { id, kind: o.kind, item: wire(o.patch || {}) } : { id, item: wire(o.patch || {}) } }; });
+    for (const w of work) this.ops.set(w.id, [...(this.ops.get(w.id) || []), w.op]);
+    this.#tell();
+    const free = (part) => { for (const w of part) { const l = (this.ops.get(w.id) || []).filter((x) => x !== w.op); if (l.length) this.ops.set(w.id, l); else this.ops.delete(w.id); } this.#tell(); };
+    const p = Promise.all(work.map((w) => this.line.get(w.id))).then(async () => {
+      for (let i = 0; i < work.length; i += 200) {
+        const part = work.slice(i, i + 200);
+        try { const r = await this.#send('mini_many', { p_room: this.room, p_app: this.app, p_ops: part.map((w) => w.wire) }); for (const x of r.items) this.#take(x); } catch (e) { free(work.slice(i)); throw e; }
+        for (const w of part) if (w.op.t === 'drop') for (const [k, x] of this.items) if (x.parent === w.id) this.items.delete(k);
+        free(part); onpart?.(Math.min(1, (i + 200) / work.length));
+      }
+      return work.map((w) => this.items.get(w.id) || null);
+    });
+    const tail = p.catch(() => {}); for (const w of work) this.line.set(w.id, tail); tail.then(() => { for (const w of work) if (this.line.get(w.id) === tail) this.line.delete(w.id); });
+    p.ids = work.map((w) => w.id); return p;
+  }
   /** 舊版本：[{ ver, title, body, data, editor, at }] */
   async past(id) { const r = await rpc('mini_past', { p_id: id }); return r.past.map((x) => ({ ...x, at: ms(x.at) })); }
   /** 放在最後、最前，或兩個中間的 pos */

@@ -1,0 +1,25 @@
+/* 掃一掃（scan.mjs）。類別以 sn- 開頭。鏡頭畫面固定深色，不跟著主題變。 */
+.so-view.sn { background: #0C1016; color: #F1F5FA; }
+.sn > .so-bar, .sn > .so-bar .so-ib { color: inherit; }
+.sn > .so-bar .so-bar-t { opacity: 0; }   /* 上面那個位置是手機外殼的「相機使用中」；標題只留給讀屏 */
+.sn-cam { position: absolute; inset: 0; overflow: hidden; }
+.sn-cam > :is(video, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sn-cam > video { opacity: 0; transition: opacity var(--wk-t-base, .22s) var(--ease); }
+.sn-cam > video.on { opacity: 1; }
+/* 取景框：四個角，外面壓暗 */
+.sn-frame { position: absolute; left: 50%; top: 43%; width: 252px; height: 252px; margin: -126px 0 0 -126px; border-radius: 30px; box-shadow: 0 0 0 200vmax rgba(8, 11, 16, .46); }
+.sn-frame > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
+.sn-frame > i { position: absolute; left: 22px; right: 22px; top: 22px; height: 1.5px; border-radius: 1px; background: rgba(255, 255, 255, .72); animation: sn-sweep 2.6s cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+@keyframes sn-sweep { to { transform: translate3d(0, 206px, 0); } }
+/* 找到了：框收到二維碼的四邊 */
+.sn-frame.hit { transition: transform var(--wk-t-base, .22s) var(--ease); }
+.sn-frame.hit > i { display: none; }
+.sn-tip { position: absolute; left: 24px; right: 24px; top: calc(43% + 150px); text-align: center; font-size: 14px; line-height: 1.6; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.sn-tools { position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 44px); display: flex; justify-content: center; gap: 36px; }
+.sn-tools > button { width: 72px; display: grid; justify-items: center; gap: 8px; font-size: 12.5px; line-height: 1.4; text-align: center; color: inherit; }
+.sn-tools > button > span:first-child { width: 56px; height: 56px; border-radius: 28px; display: grid; place-items: center; background: rgba(255, 255, 255, .16); --i: 23px; }
+.sn-tools > button[aria-pressed="true"] > span:first-child { color: #14202E; background: #fff; }
+.sn-tools > button[aria-busy="true"] { opacity: .5; }
+.sn-text { margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--surface2); font: 400 15px/1.65 var(--sans); overflow-wrap: anywhere; white-space: pre-wrap; max-height: 40vh; overflow-y: auto; -webkit-user-select: text; user-select: text; }
+@media (prefers-reduced-motion: reduce) { .sn-frame > i { display: none; } .sn-frame.hit { transition: none; } }
+html.wk-lite .sn-frame > i { display: none; } html.wk-lite .sn-frame.hit { transition: none; }
