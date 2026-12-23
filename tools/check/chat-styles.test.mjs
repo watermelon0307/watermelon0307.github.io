@@ -63,6 +63,8 @@ for (const [kit, ids] of Object.entries(kits)) {
     const got = new Set(hit(at, '').flatMap((r) => [...vars(r.body)])), miss = want(night).filter((v) => !got.has(v));
     assert.deepEqual(miss, [], id + (night ? ' 夜裡' : ' 白天') + '少了變數（會漏出預設的霧藍）');
     assert.ok(hit(pv, ' ').some((r) => r.body.includes('--cr-mine:')), id + ' 的小預覽要共用同一組' + (night ? '夜裡' : '白天') + '變數');
+    /* 夜裡的預設組 html.wk-night [data-cs-pv] 比 html [data-cs-kit] 強：寫在共用那組的 --cr-* 夜裡要再掛一次，不然小預覽會變回預設的深藍 */
+    if (night) assert.ok(rs.some((r) => r.sel && r.body.includes('--cr-mine:') && parts(r.sel).some((p) => pv.some((x) => p === 'html.wk-night ' + x))), id + ' 的夜裡小預覽會被預設那組蓋掉');
   }
   const mine = [...ids.flatMap((id) => ['[data-chat-style="' + id + '"]', '[data-cs-pv="' + id + '"]']), '[data-chat-kit="' + kit + '"]', '[data-cs-kit="' + kit + '"]'];
   for (const r of rs) {
