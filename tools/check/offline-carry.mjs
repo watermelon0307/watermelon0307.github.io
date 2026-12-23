@@ -142,7 +142,7 @@ assert.equal(stamped.split(endPlayer).length,2);
 const developer=stamped.slice(0,stamped.indexOf(entry)+entry.length)+pinned.join(',\n')+'\n'+stamped.slice(stamped.indexOf(endPlayer));
 // Only pin the shipped layout CSS and images referenced by it. Exclude
 // imported user themes, URL parameters, data URIs and unlisted files.
-const lookFiles=new Set(['scene','chapel','custard','pocket','soda'].map(name=>'os/chat-styles/'+name+'.css'));
+const lookFiles=new Set(['scene','curtain','snow','street','grove','chapel','custard','pocket','soda'].map(name=>'os/chat-styles/'+name+'.css'));
 for(const path of [...lookFiles]){
   const css=await readFile(new URL(path,root),'utf8');
   for(const [,name] of css.matchAll(/url\(\s*["']?(img\/[a-z0-9-]+\.webp)["']?\s*\)/g)){
