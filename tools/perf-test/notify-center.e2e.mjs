@@ -235,6 +235,8 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     const isl=await page.evaluate(()=>{const r=document.querySelector('#wos-island .isl').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];});
     // 靈動島出現時膠囊讓到左邊（不重疊、還點得到）
     await f.waitForFunction(()=>{const p=document.getElementById('ync');return p.classList.contains('left') && !p.hidden;},null,{timeout:5000});
+    // 靈動島有彈跳動畫：停在同一個位置之後才量（不然會量到半路衝出去的寬度）
+    await page.evaluate(async()=>{const i=document.querySelector('#wos-island .isl');let last=-1,same=0;for(let n=0;n<240&&same<12;n++){const x=i.getBoundingClientRect().left;same=x===last?same+1:0;last=x;await new Promise(requestAnimationFrame);}});
     const gap=await page.evaluate(()=>{
       const f=[...document.querySelectorAll('.wos-win iframe')].find(x=>x.contentWindow.location.pathname.endsWith('/Home.dc.html')), fr=f.getBoundingClientRect();
       const p=f.contentDocument.getElementById('ync').getBoundingClientRect(), i=document.querySelector('#wos-island .isl').getBoundingClientRect();
