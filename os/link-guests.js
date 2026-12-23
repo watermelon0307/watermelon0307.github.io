@@ -46,7 +46,8 @@
   var cardOff = false, aliveT = 0, lastTok = '';
   var away = newSession();
   function newSession() {
-    return { off: false, cards: new Map(), info: new Map(), asked: new Map(),
+    return { off: false, cards: new Map(), info: new Map(), asked: new Map(), direct: new Map(), directRetryAt:0,
+      removed:new Map(), delivery:new Map(), verifying:new Set(),
       typing: Object.create(null), told: new Map(), timers: new Set(), pending: new Set() };
   }
   // Comparing the object, not just an account name, retires A → B → A
@@ -317,6 +318,7 @@
       if (!m || !m.id || have[m.id]) return;
       if (m.kind === 'system' && m.meta && m.meta.recall) {
         var id = m.meta.recall, o = have[id];
+        retract(R.id,id);
         if (o) { o.recalled = true; o.body = ''; }
         if (R.want === id || (R.job && (R.jobTarget === id || R.origin === id))) covered(R, id);
       }
@@ -351,6 +353,7 @@
   /** 清空訊息時同步移除本分頁的送達時間。 */
   function cleared(R, upto) {
     if (!active(R) || !Number.isFinite(upto) || upto <= 0) return;
+    retract(R.id,upto,true);
     R.msgs = R.msgs.filter(function (m) { return m.id > upto; });
     resetPace(R);
     covered(R, upto);
@@ -794,6 +797,88 @@
     cache(away.info, room, { at: Date.now(), p: p }, 128);
     return p;
   }
+  // The sender may have no local character (and thus no room watcher).
+  // The open chat can still retire directed lookups, timers and retries.
+  // Keep bounded receipt numbers only, scoped to this login.
+  function withdrawn(state,room,id) {
+    return state.removed.has(room+':'+id)||id<=(state.removed.get(room)||0);
+  }
+  function retract(room,id,through=false) {
+    const state=away;
+    if (!current(state)||typeof room!=='string'||!room||!Number.isSafeInteger(id)||id<=0) return;
+    if (through) cache(state.removed,room,Math.max(state.removed.get(room)||0,id),1024);
+    else cache(state.removed,room+':'+id,id,1024);
+    for (const [ctrl,r] of state.delivery) {
+      if (r.room===room&&withdrawn(state,room,r.id)) ctrl.abort();
+    }
+  }
+  // A shared card can be enabled, replaced or withdrawn during the normal
+  // 20-second discovery cache. Verify only fresh, explicit invitations.
+  // Both receipts of a paired send arrive in the same turn; flush them
+  // together without waiting on a timer or retaining the transcript.
+  function checkDirected(state, room, m) {
+    const g=m.meta.to_guest,id=m.id;
+    if (m.kind!=='text'||!Number.isSafeInteger(id)||id<=0||typeof m.sender!=='string'||!m.sender||
+        !g||g.owner===m.sender||!['owner','key','name'].every(k=>typeof g[k]==='string'&&g[k])||
+        state.asked.has(room+':'+g.owner+':'+id)||withdrawn(state,room,id)) return;
+    const ref=room+':'+id;
+    if (state.verifying.has(ref)) return;
+    state.verifying.add(ref);
+    let batch=state.direct.get(room);
+    if (!batch||batch.length===2) {
+      batch=[];
+      state.direct.set(room,batch);
+      Promise.resolve().then(function () {
+        if (state.direct.get(room)===batch) state.direct.delete(room);
+        if (!current(state)||state.off) return;
+        const open=batch.filter(r=>!r.recalled);
+        if (open.length) return verifyDirected(state,room,open);
+      }).catch(noop).finally(()=>batch.forEach(r=>state.verifying.delete(room+':'+r.id)));
+    }
+    batch.push({id,sender:m.sender,owner:g.owner,key:g.key,name:g.name,at:Date.now(),
+      get recalled(){ return withdrawn(state,room,id); }});
+  }
+  async function verifyDirected(state,room,batch) {
+    const ctrl=new AbortController();
+    state.pending.add(ctrl);
+    const timeout=laterFor(state,()=>ctrl.abort(),15000);
+    const valid=()=>current(state)&&!state.off&&!ctrl.signal.aborted;
+    try {
+      let matches,legacy=Date.now()<state.directRetryAt;
+      if (!legacy) {
+        try {
+          matches=await L.rpc('direct_checks',{p_room:room,p_ids:batch.map(x=>x.id)},ctrl.signal);
+        } catch(e) {
+          if (!valid()||e?.code!=='DIRECT_CHECK_MISSING') return;
+          state.directRetryAt=Date.now()+120000;
+          legacy=true;
+        }
+      }
+      if (!valid()) return;
+      if (legacy) {
+        // Only an explicit function-missing response enables compatibility.
+        // No cached negative lists and no serial roster/card round-trips.
+        const [cards,info,identity]=await Promise.all([
+          L.rpc('guest_cards',{p_room:room},ctrl.signal),L.room(room),L.ready()
+        ]);
+        if (!valid()||!Array.isArray(cards)||!Array.isArray(info?.guests)||identity?.state!=='ok'||!identity.me?.id) return;
+        matches=batch.filter(x=>x.sender===identity.me.id&&
+          cards.some(c=>!c.mine&&c.owner===x.owner&&c.key===x.key)&&
+          info.guests.some(g=>g.owner===x.owner&&g.key===x.key&&g.name===x.name));
+      }
+      if (!valid()||!Array.isArray(matches)||matches.length>batch.length||
+          new Set(matches.map(x=>x?.id)).size!==matches.length) return;
+      const rows=matches.map(r=>batch.find(x=>x.id===r?.id&&x.sender===r.sender&&x.owner===r.owner&&
+        x.key===r.key&&x.name===r.name));
+      if (!rows.every(Boolean)) return;
+      // The server still checks actual presence, full consent, turn
+      // ownership and delivery under the room lock. No model runs here.
+      for (const r of rows) awayAsk(state,room,r,r,Math.max(0,BOT_START-(Date.now()-r.at)),0);
+    } finally {
+      clearFor(state,timeout);
+      state.pending.delete(ctrl);
+    }
+  }
   /** 我剛說的話（或我帶來的角色剛說的話）叫到了別人帶來的角色：主人不在的，請官方模型代 TA 接（扣我的額度） */
   function awayCheck(room, m, hint) {
     if (!m || !m.id || m.recalled || m.meta?.answered != null || (m.kind !== 'text' && m.kind !== 'bot')) return;
@@ -802,6 +887,7 @@
     var state = away;
     if (a !== acct) { sync().then(function () { if (acct === a && current(away)) awayCheck(room, m, hint); }); return; }
     if (state.off) return;
+    if (m.meta?.to_guest != null) return checkDirected(state,room,m);
     var R = rooms[room];
     if (m.kind === 'bot' && R && !R.dead && botRun(R) >= BOT_RUN) return;   // 角色已經連著聊好幾句了（伺服器也會擋）
     cardsOf(room).then(function (cards) {
@@ -814,11 +900,6 @@
           if (c.mine || c.owner === my) return;
           var g = gs.filter(function (x) { return x.owner === c.owner && x.key === c.key; })[0];
           if (!g || (m.kind === 'bot' && author(m) === seat(g))) return;
-          const selected = destination(m, g);
-          if (selected != null) {
-            if (selected) awayAsk(state, room, g, m, BOT_START, 0);
-            return;
-          }
           var named = t.indexOf(String(g.name).toLowerCase()) >= 0, quoted = !!(hint && hint.replyKey === g.key &&
             (hint.replyOwner ? hint.replyOwner === g.owner : gs.filter(x=>x.key===g.key).length===1));
           if (!named && !quoted && !(c.every && direct)) return;
@@ -829,18 +910,20 @@
     }).catch(noop);
   }
   function awayAsk(state, room, g, m, wait, tries) {
-    if (!current(state) || state.off || m.recalled) return;
+    const gone=()=>m.recalled||withdrawn(state,room,m.id);
+    if (!current(state) || state.off || gone()) return;
     var id = room + ':' + g.owner + ':' + m.id;
     if (!tries) {
       if (state.asked.has(id)) return;
       cache(state.asked, id, true, 1024);
     }
     laterFor(state, function () {
-      if (state.off || m.recalled) return;
+      if (state.off || gone()) return;
       var ctrl = new AbortController(), shown = false;
       state.pending.add(ctrl);
+      state.delivery.set(ctrl,{room,id:m.id});
       var timeout = laterFor(state, () => ctrl.abort(), 150000);
-      var viable = () => current(state) && !ctrl.signal.aborted && !m.recalled;
+      var viable = () => current(state) && !ctrl.signal.aborted && !gone();
       var st = laterFor(state, function () {
         if (viable()) { shown = true; awayTyping(room, g.name, 1); }
       }, AWAY_SHOW);   // 很快就說「不用」的不閃一下
@@ -855,6 +938,7 @@
         if (s === 402 || s === 403 || s === 429) awayNote(room, g.name + ' 沒辦法代說：' + String((e && e.message) || '').slice(0, 140));
       }).finally(function () {
         state.pending.delete(ctrl);
+        state.delivery.delete(ctrl);
         clearFor(state, timeout); clearFor(state, st);
         if (shown && current(state)) awayTyping(room, g.name, -1);
       }).catch(noop);
@@ -1062,7 +1146,7 @@
       resetPace(R);
       return true;
     },
-    sync: sync,
+    sync: sync, retract,
     // 聊天頁有時先收到新訊息。只拿序號喚醒這一群，仍由外殼在
     // 目前登入和游標下讀取新訊息，不接受其他頁面的對話或作者。
     arrived(room, member, id) {
