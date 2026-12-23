@@ -882,7 +882,9 @@ html:not(:is([data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-styl
 :where(html[data-chat-style] .cr-room:not(.cs-dark)) .cr-col > .yvp.yvp-on, :where(html[data-chat-style] .cr-room:not(.cs-dark)) .cr-col > .yvp.yvp-load { background: var(--c-acc-soft); color: var(--c-acc-ink) !important; box-shadow: inset 0 0 0 1px var(--c-acc); }
 .cr-room .cr-col > .yvp .yvp-d { opacity: 1; }
 /* 時間本來就貼在氣泡右下角的排版：膠囊往上讓一行 */
-html:is([data-chat-style="butter"], [data-chat-style="lime"]) .cr-room .cr-row.g-last > .cr-col:has(> .yvp + .xp-bub) > .yvp.yvp { margin-bottom: 18px; }
+@media (min-width: 341px) {
+  html:is([data-chat-style="butter"], [data-chat-style="lime"], [data-chat-style="tide"]) .cr-room .cr-row.g-last > .cr-col:has(> .yvp + .xp-bub) > .yvp.yvp { margin-bottom: 20px; }
+}
 /* 很窄的手機放不下：退回氣泡下面 */
 @media (max-width: 340px) {
   html:not(:is([data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="syrup"], [data-chat-style="syrupmint"], [data-chat-style="curtain"], [data-chat-style="snow"], [data-chat-style="street"], [data-chat-style="grove"])) .cr-room .cr-col:has(> .yvp + .xp-bub) > .yvp.yvp { grid-column: 1 / -1; margin: 3px 0 2px 2px; }
