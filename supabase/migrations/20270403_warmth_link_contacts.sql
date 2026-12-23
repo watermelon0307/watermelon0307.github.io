@@ -122,6 +122,7 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', id, 'code', code, 'nickname', nickname, 'avatar', avatar, 'created_at', created_at,
     'handle', handle, 'handle_at', handle_at, 'uid', uid, 'sign', sign,
     'mood', case when mood ->> 'until' is null or (mood ->> 'until')::timestamptz > now() then mood end)
+    || case when public.warmth_link__minor(id) then '{"minor":true}'::jsonb else '{}'::jsonb end   -- 只給本人：受保護的功能一開始就不要顯示
   from public.warmth_link_profiles where id = p
 $$;
 

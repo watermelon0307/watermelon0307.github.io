@@ -110,7 +110,7 @@ export function openAdd(stage, code) {
         miss ? h('div.ad-miss', { key: 'miss', role: 'status' }, h('h2', miss.title), h('p', miss.text), miss.invite && btn('改用邀請連結', go(WAYS[3][5]), { small: true, icon: 'link' }))
           : ways.length ? list(ways.map((g) => row({ key: g.key, icon: 'search', tone: 't0', title: g.title, sub: g.sub, value: busy === g.key ? '搜尋中…' : '', chevron: busy !== g.key, onclick: () => find(g) }))) : [
             p && h('div.ad-mine', { key: 'mine' }, h('button.ad-id', { 'aria-label': '複製我的虹信號', onclick: async () => stage.toast((await copy(p.handle || p.code)) ? '已複製虹信號' : '複製不了，請長按選取') }, h('span.so-clip', '我的虹信號：', h('b', name(p.handle || p.code))), icon('copy')), iconBtn('qr', '我的二維碼', () => myCode(stage))),
-            list(WAYS.filter((w) => !(minor() && w[0] === 'phones')).map(([key, glyph, tone, title, sub, load]) => row({ key, icon: glyph, tone, title, sub, badge: key === 'requests' ? n : 0, onclick: go(load) })))]
+            list(WAYS.filter((w) => !(minor() && ['phones', 'meet'].includes(w[0]))).map(([key, glyph, tone, title, sub, load]) => row({ key, icon: glyph, tone, title, sub, badge: key === 'requests' ? n : 0, onclick: go(load) })))]
       ];
     });
     v.on(watch(['list'], async () => { const b = badge.set(await rpc('badge')); n = b.requests || 0; v.redraw(); }, { first: true }).stop);

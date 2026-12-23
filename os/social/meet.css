@@ -1,0 +1,38 @@
+/* 面對面添加（meet.mjs）。類別以 mt- 開頭。 */
+.so-in:has(> .mt-in) { min-height: 100%; display: flex; }
+.mt-in { flex: 1; display: flex; flex-direction: column; padding: 12px 0 0; }
+.mt-lead { padding: 0 24px; text-align: center; }
+.mt-lead h2 { font: 700 23px/1.4 var(--serif); letter-spacing: .03em; }
+.mt-lead p { margin-top: 6px; min-height: 22px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+.mt-lead p.err { color: var(--bad); }
+.mt-code { display: flex; justify-content: center; gap: 14px; margin: 30px 0 0; }
+.mt-code > span { position: relative; width: 56px; height: 68px; border-radius: 18px; display: grid; place-items: center; font: 700 34px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; background: var(--well); box-shadow: var(--inset); }
+.mt-code > span.has { background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.mt-code > span.now::after { content: ""; width: 2px; height: 26px; border-radius: 1px; background: var(--acc); animation: mt-blink 1.1s steps(2, jump-none) infinite; }
+.mt-code.busy { opacity: .55; }
+@keyframes mt-blink { from { opacity: 1; } to { opacity: 0; } }
+.mt-pad { width: min(342px, calc(100% - 48px)); margin: auto auto 0; padding: 28px 0 8px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.mt-pad > button { height: 66px; border-radius: 22px; display: grid; place-items: center; font: 500 27px/1 var(--serif); font-variant-numeric: lining-nums; text-align: center; background: var(--surface); box-shadow: var(--edge); transition: background-color .12s, transform .12s var(--ease); touch-action: manipulation; }
+.mt-pad > button:active { background: var(--acc-soft); transform: scale(.97); }
+.mt-pad > button.del { background: none; box-shadow: none; color: var(--ink2); }
+
+/* 進去之後 */
+.mt-head { padding: 14px 24px 0; text-align: center; }
+.mt-head .no { display: flex; justify-content: center; gap: 16px; font: 700 46px/1.15 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.mt-head .sub { margin-top: 8px; font-size: 14px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.mt-wait { position: relative; display: grid; justify-items: center; margin-top: 118px; }
+.mt-wait > .so-av { position: relative; box-shadow: 0 0 0 4px var(--solid); }
+.mt-wait > i { position: absolute; left: 50%; top: 42px; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--acc); opacity: 0; animation: mt-ring 3.2s cubic-bezier(.2, .6, .3, 1) infinite; }
+.mt-wait > i + i { animation-delay: 1.6s; }
+@keyframes mt-ring { 0% { opacity: .5; transform: scale(1); } 100% { opacity: 0; transform: scale(3.1); } }
+.mt-wait > p { position: relative; margin-top: 20px; font: 600 17px/1.5 var(--serif); letter-spacing: .03em; }
+.mt-wait.over > .so-av { opacity: .5; }
+.mt-people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 16px; padding: 40px 24px 0; }
+.mt-people.solo { grid-template-columns: minmax(0, 220px); justify-content: center; padding-top: 64px; }
+.mt-one { display: grid; justify-items: center; min-width: 0; text-align: center; animation: mt-pop .36s var(--wk-spring, var(--ease)) both; }
+.mt-one > b { max-width: 100%; margin: 12px 0 10px; font: 700 17px/1.4 var(--serif); }
+.mt-ok { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; font-size: 13.5px; color: var(--ink2); }
+@keyframes mt-pop { from { opacity: 0; transform: scale(.86); } }
+@media (max-height: 700px) { .mt-code { margin-top: 18px; } .mt-pad { gap: 8px; padding-top: 16px; } .mt-pad > button { height: 54px; } .mt-wait { margin-top: 80px; } }
+@media (prefers-reduced-motion: reduce) { .mt-wait > i, .mt-code > span.now::after, .mt-one { animation: none; } .mt-wait > i { opacity: .3; transform: scale(1.5); } .mt-wait > i + i { opacity: .16; transform: scale(2.1); } }
+html.wk-lite :is(.mt-wait > i, .mt-code > span.now::after, .mt-one) { animation: none; }

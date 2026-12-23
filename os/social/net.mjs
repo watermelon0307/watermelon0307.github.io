@@ -14,7 +14,8 @@ export const uid = () => L()?.session()?.id || '';
 export const me = () => L()?.me() || null;
 /** 我在好友系統裡的編號：訊息的 sender、內容的 author、標記的 p 都是這個 */
 export const pid = () => me()?.id || '';
-export const minor = () => !!L()?.protectedMode?.();
+/** 未成年帳號：這台裝置記得的，或伺服器說的（換了裝置也算） */
+export const minor = () => !!L()?.protectedMode?.() || !!me()?.minor;
 /** 這次登入還是不是同一個人：等很久的動作做完之前再問一次 */
 export const guard = () => L()?.loginGuard?.() || (() => true);
 export const hidden = () => (L()?.hidden ? L().hidden() : document.hidden);

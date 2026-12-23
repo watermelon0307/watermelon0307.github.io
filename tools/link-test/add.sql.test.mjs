@@ -123,6 +123,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   ok('一次完成檢舉與封鎖：附上對方寫的話，之後對方找不到人')
 
   // ---------- 手機聯絡人 ----------
+  assert.equal((await kid.rpc('hello')).minor, true, '自己知道自己是受保護的帳號，入口一開始就不出現'); assert.equal((await b.rpc('hello')).minor, undefined)
   await fails(kid.rpc('phones', { p_phones: ['+886912345678'] }), 'LINK_PROTECTED')
   await fails(a.rpc('phones', { p_phones: Array.from({ length: 201 }, (_, i) => '+88691234' + i) }), 'LINK_BAD')
   await fails(kid.rpc('meet', { p_code: '4827' }), 'LINK_PROTECTED')

@@ -19,6 +19,8 @@
 
   // ---------- 登入過期（主程式轉過來時留的字條）、記住上次的郵箱 ----------
   try { if (sessionStorage.getItem('yowen_expired')) { $('expiredNote').hidden = false; sessionStorage.removeItem('yowen_expired'); } } catch (e) { /* 略過 */ }
+  // 從好友邀請連結進來（index.html 記下的）：說一聲登入之後會看到
+  try { var inv = JSON.parse((ls && ls.getItem('yowen_invite')) || 'null'); if (inv && Date.now() - inv.t < 6048e5 && $('expiredNote').hidden) { $('expiredNote').textContent = inv.k === 'group' ? '登入後查看群聊邀請' : inv.k === 'card' ? '登入後查看名片' : '登入後查看好友邀請'; $('expiredNote').hidden = false; } } catch (e) { /* 略過 */ }
   var last = ''; try { last = (ls && ls.getItem('yowen_last_email')) || ''; } catch (e) { last = ''; }
   ['emailInput', 'pwEmail', 'fgEmail'].forEach(function (id) { var el = $(id); if (el && !el.value && last) el.value = last; });
   function remember(email) { try { ls.setItem('yowen_last_email', email); } catch (e) { /* 略過 */ } }

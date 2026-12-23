@@ -516,6 +516,21 @@
     }
     whenOS(function () { openTarget(open); });
   }
+  /* 好友邀請、名片、群邀請的連結（?add=、?card=、?group=）：index.html 先記在 yowen_invite，因為登入門會把網址後面的字丟掉。
+     等真的登入了才打開那張名片；只是打開，要不要加還是自己按。放超過七天就不算 */
+  function readInvite() {
+    var KEY = "yowen_invite", x = null;
+    try { x = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { x = null; }
+    if (!x || !/^[\w-]{6,40}$/.test(x.c || "") || !(Date.now() - x.t < 7 * 864e5)) { try { localStorage.removeItem(KEY); } catch (e) { /* 略過 */ } return; }
+    var page = x.k === "card" ? "Profile.html#card=" : x.k === "group" ? "Social.html#joingroup=" : "Social.html#add=";
+    whenOS(function () {
+      var ID = W.YowenID;
+      Promise.resolve(ID && ID.ready && ID.ready()).then(function () {
+        if (!ID || !ID.session()) return;   // 還沒登入：留著，登入後重新開啟時再讀
+        try { W.WarmthOS.nav(new URL("os/" + page + x.c, document.baseURI).href, {}); localStorage.removeItem(KEY); } catch (e) { /* 下次再打開 */ }
+      }, function () { /* 下次再打開 */ });
+    });
+  }
   if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
     try {
       navigator.serviceWorker.addEventListener("message", function (e) {
@@ -572,6 +587,7 @@
 
   function boot() {
     readLaunch();
+    readInvite();
     Sched.start();
     setTimeout(recheck, 8000);
     // 登出（登入憑證被清掉）：把這台的推播訂閱收回

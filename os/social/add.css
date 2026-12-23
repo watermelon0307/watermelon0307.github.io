@@ -28,3 +28,13 @@
 .ad-card.off { opacity: .5; }
 .ad-under { margin: 18px auto 0; width: min(330px, calc(100% - 2 * var(--pad))); text-align: center; font-size: 13px; color: var(--ink2); }
 @media (max-height: 640px) { .ad-card .code { width: 200px; } }
+
+/* 一頁開頭的一句話（手機聯絡人） */
+.ad-lead { padding: 4px calc(var(--pad) + 4px) 22px; }
+.ad-lead h2 { font: 700 23px/1.4 var(--serif); letter-spacing: .02em; }
+.ad-lead p { margin-top: 6px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+/* 邀請連結下面的幾項事實：左右對齊、沒有框 */
+.ad-facts { width: min(330px, calc(100% - 2 * var(--pad))); margin: 22px auto 0; padding: 0 4px; }
+.ad-facts > div { display: flex; justify-content: space-between; gap: 20px; padding: 7px 0; font-size: 14px; line-height: 1.5; }
+.ad-facts dt { flex: none; color: var(--ink2); }
+.ad-facts dd { min-width: 0; text-align: right; overflow-wrap: anywhere; }
