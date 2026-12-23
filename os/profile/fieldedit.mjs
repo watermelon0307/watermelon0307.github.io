@@ -105,6 +105,7 @@ const make = {
     if (!v?.snd) return h('div.fe-rec', { key: 'r' }, h('button', { onclick: rec, 'aria-label': '開始錄音' }, icon('mic', 30)), h('p', '最長 60 秒'));
     return [h('div.fe-voice', { key: 'v' }, voice(() => mediaURL(v.snd), v.secs, { wave: v.wave, key: v.snd })), h('div.fe-photo-x', { key: 'x' }, btn('重錄', rec, { small: true, icon: 'mic' }), btn('移除', () => set(null), { small: true, kind: 'text' })), h('div.fe-gap', { key: 'g' }, field('文字稿', area({ value: v.text || '', max: 600, rows: 3, placeholder: '選填，方便不便聽的人', oninput: (t) => set({ ...v, text: t }) })))];
   },
+  pixel(o) { if (!pixels) { import('./pixel-edit.mjs').then((m) => { pixels = m; o.redraw(); }, (e) => o.stage.fail(e)); return waiting(); } return pixels.pixelEditor(o); },
   now({ stage, v, set, redraw }) {
     const d = v || null;
     return list(switchRow({ key: 'on', title: '放在名片上', on: !!d, onchange: (x) => set(x ? { on: true, mood: true } : null) }), d && switchRow({ key: 'mood', title: '顯示我的狀態', on: d.mood !== false, onchange: (x) => set({ ...d, mood: x }) }), row({ key: 'go', title: '編輯最近在看', onclick: () => go(stage, 'cardnow') }));
@@ -116,7 +117,7 @@ const make = {
     return list(row({ key: 'no', title: '不放', checked: !v?.id, onclick: () => set(null) }), sheets.map((s) => row({ key: s.id, title: s.title, sub: s.n + ' 題', checked: v?.id === s.id, onclick: () => set({ id: s.id }) })));
   }
 };
-let sheets = null;
+let sheets = null, pixels = null;
 const strip = (o) => Object.fromEntries(Object.entries(o).filter(([, x]) => x != null && x !== '').map(([k, x]) => [k, typeof x === 'string' ? x.trim() : x]));
 const move = (l, a, b) => { const x = l.slice(); x.splice(b, 0, x.splice(a, 1)[0]); return x; };
 /** 小面板：改一筆。回傳改好的物件、'drop'、'up' 或 null */
@@ -137,7 +138,7 @@ export function control(o) {
 }
 /** 誰看得到這一欄 */
 const SEES = [['', '跟隨名片'], ['friends', '僅好友'], ['me', '僅自己']];
-const WIDE = new Set(['many', 'items', 'langs', 'bars', 'games', 'resume', 'bounds']);
+const WIDE = new Set(['many', 'items', 'langs', 'bars', 'games', 'resume', 'bounds', 'pixel']);
 /** 改一欄。entry＝{ k, v, see }；每改一下就 save(entry)（v 是 null＝拿掉），所以上面的預覽會跟著動 */
 export function openField(stage, { k, entry, alias, face, save, onclose }) {
   const F = FIELDS[k]; let e = { ...entry, k }; if (F.in === 'sheet') sheets = null;

@@ -17,6 +17,12 @@ html.wk-night .pc:not(.day) { --pt: var(--ptn, #B9C6DA); }
 .pc.is-edit :is([data-k]) { cursor: pointer; } .pc.is-edit [data-k] * { pointer-events: none; }
 .pc.is-edit .pc-pic, .pc.is-edit img { pointer-events: none; }
 
+/* 照 360×480 畫好、整張放大的封面（fixed 主題、自由排版） */
+.pc.is-fix .pc-cover { min-height: 0; aspect-ratio: 3 / 4; }
+.pc-fix { position: absolute; left: 0; top: 0; width: 360px; height: 480px; transform-origin: 0 0; transform: scale(var(--fk, 1)); } .pc-th .pc-fix { transform: none; }
+.pc .pc-pop { position: absolute; z-index: 30; left: 16px; right: 16px; bottom: 16px; padding: 13px 16px 14px; text-align: left; color: var(--pi); background: var(--paper); box-shadow: 0 0 0 1px var(--pi), 0 10px 24px -12px rgba(0, 0, 0, .5); animation: pc-open .26s var(--wk-ease, ease) both; }
+.pc-pop b { display: block; font-size: 14px; font-weight: 600; line-height: 1.5; } .pc-pop span { display: block; margin-top: 3px; font-size: 14px; line-height: 1.65; }
+
 /* 縮圖：360×480 的封面整張縮小 */
 .pc-th { position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .pc-th > .pc { position: absolute; left: 0; top: 0; width: 360px; max-width: none; height: 480px; margin: 0; transform-origin: 0 0; transform: scale(var(--k, 1)); }
@@ -58,5 +64,5 @@ html.wk-night .pc:not(.day) { --pt: var(--ptn, #B9C6DA); }
 .pc-games { display: grid; gap: 16px; }
 .pc-talk .pc-wave { display: flex; align-items: center; gap: 12px; color: var(--pt); } .pc-talk .pc-wave .w { flex: 1; display: flex; align-items: center; gap: 2px; height: 26px; } .pc-talk .pc-wave .w > i { flex: 1; max-width: 3px; height: 100%; border-radius: 2px; background: currentColor; opacity: .5; } .pc-talk .pc-wave > b { font-weight: 400; font-size: 13px; }
 .pc-talk .so-ib { --i: 20px; }
-@media (prefers-reduced-motion: reduce) { .pc-note, .pc-more { animation: none; } }
-html.wk-lite :is(.pc-note, .pc-more) { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pc-note, .pc-more, .pc-pop { animation: none; } }
+html.wk-lite :is(.pc-note, .pc-more, .pc-pop) { animation: none; }

@@ -20,12 +20,13 @@ export const cardLink = (code) => new URL('index.html?card=' + encodeURIComponen
 
 /** 存成圖片。自己的名片一律先跟伺服器拿「別人看到的樣子」：只給好友看的欄位不會跑到圖上 */
 export async function saveImage(stage, card) {
-  const kind = await stage.choose({ title: '存成圖片', text: card.mine ? '僅包含不限好友的欄位' : '', items: [{ id: 'cover', title: '封面', icon: 'image' }, { id: 'all', title: '整張名片', icon: 'scroll' }] }); if (!kind) return;
+  const kind = await stage.choose({ title: '存成圖片', text: card.mine ? '僅包含不限好友的欄位' : '', items: [{ id: 'cover', title: '封面', icon: 'image' }, card.look?.layout && { id: 'clear', title: '封面，透明背景', icon: 'sticker' }, { id: 'all', title: '整張名片', icon: 'scroll' }] }); if (!kind) return;
   stage.toast('正在製作圖片'); const box = h('div.cv-shoot', { 'aria-hidden': 'true' }); stage.root.append(box);
   try {
     let c = card; if (card.mine) { c = await rpc('card', { p_id: card.id, p_as: 'other' }); if (c.gone) c = card; }
+    if (kind === 'clear') c = { ...c, look: { ...c.look, back: { k: 'none' } } };
     const el = renderCard(c, { size: 'full', live: false, day: true }); box.append(el); await el.ready();
-    const { snap } = await import('../social/snap.mjs'), blob = await snap(kind === 'cover' ? el.querySelector('.pc-cover') : el, { scale: 3, bg: getComputedStyle(el).backgroundColor });
+    const { snap } = await import('../social/snap.mjs'), blob = await snap(kind === 'all' ? el : el.querySelector('.pc-cover'), { scale: 3, bg: kind === 'clear' || (kind === 'cover' && c.look?.layout && c.look.back?.k === 'none') ? undefined : getComputedStyle(el).backgroundColor });
     await save(blob, nameOn(c) + ' 名片.png', 'image/png');
   } catch (e) { stage.fail(e); } finally { box.remove(); }
 }

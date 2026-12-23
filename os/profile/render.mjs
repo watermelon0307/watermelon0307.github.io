@@ -13,17 +13,31 @@
 //   export default { accent:'#…', papers:['白天的紙色','晚上的紙色'], build(card, p, o) → { cover:[節點…], inside:[節點…] } }
 //   cover 要在 360×480 裡成立（沒有照片、只有名字、名字很長都要像樣）；inside 高度不限。樣式的選擇器用 .pc-<鍵> 開頭。
 //   p（零件）：p.name p.v(k) p.list(k) p.has(k)｜p.portrait()｜p.tags(k,{max})｜p.blocks() → [{ key, title, body }]（裡面每一塊，順序照名片）｜p.shot(圖)
+//   fixed:true  封面一律照 360×480 畫好再整張放大（寬螢幕、存圖都一樣），文字的說明用 p.pop(k) 浮在封面底部，不會把版面撐開
+//   base(card, p) → [節點…]  自由排版時墊在底下的紙、框、花紋（不含任何內容）；沒有就只有紙色
 //   零件已經處理好展開（點標籤、作品、語錄、角色就在原地打開細節）、縮圖、讀屏；主題決定放哪裡、長什麼樣。
 //   顏色：--pa 主色、--pt 主色的字（對紙色一定夠清楚）、--po 主色上面的字；紙色 --paper、墨色 --pi --pi2、線 --pl 由主題的 css 定。
+// 自由排版（look.layout）、背景（look.back）、粒子（look.fx）、音樂（look.music）、自訂樣式（look.css）、二維碼（look.opt.qr）都在這裡接上：
+//   封面換成 free.mjs 畫的；粒子與音樂只有整張看（live）才有，縮圖、存圖沒有。css 是伺服器檢查過的數值，由 safecss.mjs 一個屬性一個屬性放上去。
 // 名片是別人寫的東西：內容一律用 h() 當純文字放，不要拼 HTML，也不要把值直接塞進 style。
 import { h, svg, icon, name as nm, css, paint, okImg, time } from '../social/kit.mjs';
 import { mediaURL, voice } from '../social/media.mjs';
+import { applyCSS } from './safecss.mjs';
 import { FIELDS, BLOCKS, NOW, RESUME, LANG_KIND, ZODIAC, val, field, listOf, blank, nameOn, birthText, dateText, blocksOf } from './fields.mjs';
 await css(import.meta.url, './render.css');
 
 export const THEMES = {
   mist: { name: '霧頁', load: () => import('./themes/mist.mjs') },
-  araku: { name: '檔案', load: () => import('./themes/araku.mjs') }
+  araku: { name: '檔案', load: () => import('./themes/araku.mjs') },
+  jirai: { name: '地雷系', load: () => import('./themes/jirai.mjs') },
+  seishun: { name: '日系青春', load: () => import('./themes/seishun.mjs') },
+  gothic: { name: '暗黑哥德', load: () => import('./themes/gothic.mjs') },
+  pixel: { name: '像素遊戲', load: () => import('./themes/pixel.mjs') },
+  cyber: { name: '賽博霓虹', load: () => import('./themes/cyber.mjs') },
+  chizu: { name: '芝芝奶油', load: () => import('./themes/chizu.mjs') },
+  idcard: { name: '像素身分證', load: () => import('./themes/idcard.mjs') },
+  rpg: { name: '冒險者卡', load: () => import('./themes/rpg.mjs') },
+  radar: { name: '興趣星圖', load: () => import('./themes/radar.mjs') }
 };
 const mods = new Map(), waits = new Map();
 /** 載入一套主題；沒有這一套（別人用了比較新的版本）就用霧頁 */
@@ -32,6 +46,10 @@ export function loadTheme(key) {
   if (!waits.has(k)) { const p = THEMES[k].load().then((m) => { mods.set(k, m.default); return m.default; }); p.catch(() => waits.delete(k)); waits.set(k, p); }
   return waits.get(k);
 }
+let FREE = null, EXTRA = null; const load1 = (get, set, imp) => () => get() || imp().then(set);
+const loadFree = load1(() => FREE, (m) => (FREE = m), () => import('./free.mjs')), loadExtra = load1(() => EXTRA, (m) => (EXTRA = m), () => import('./extras.mjs'));
+const isFree = (card) => Array.isArray(card?.look?.layout);
+const needExtra = (c) => !!(c?.look?.fx?.k || c?.look?.music?.snd || c?.look?.opt?.qr || (isFree(c) && c.look.layout.some((x) => ['qr', 'l2d'].includes(x?.t))));
 const themeKey = (card) => (THEMES[card?.look?.theme] ? card.look.theme : 'mist');
 
 // ---------- 顏色 ----------
@@ -61,23 +79,27 @@ export function framed(id, face, px = 420) {
 export const hold = (node, sel = 'div', props = {}) => h(sel, { ...props, keep: true, ref: (el) => { if (!node.isConnected) el.append(node); else if (node.parentNode !== el) queueMicrotask(() => { if (el.isConnected && node.parentNode !== el) el.append(node); }); } });
 
 export function renderCard(card, o = {}) {
-  const thumb = o.size === 'thumb', st = { card, o, live: o.live ?? !thumb, open: new Set(), more: {}, wait: new Set(), talk: null, dead: false };
+  const thumb = o.size === 'thumb', st = { card, o, live: o.live ?? !thumb, open: new Set(), more: {}, wait: new Set(), talk: null, dead: false, css: [] };
   const body = document.createElement('div'), root = thumb ? document.createElement('span') : body; body.className = 'pc';
   if (thumb) { root.className = 'pc-th'; root.append(body); if (o.width) { root.style.width = o.width + 'px'; body.style.setProperty('--k', o.width / 360); } else new ResizeObserver(() => { const w = root.clientWidth; if (w) body.style.setProperty('--k', w / 360); }).observe(root); }
   if (o.onfield && !thumb) body.addEventListener('click', (e) => { const k = e.target.closest('[data-k]')?.dataset.k; e.preventDefault(); e.stopPropagation(); if (k) o.onfield(k); }, true);
+  // 照 360×480 畫的封面：寬度變了就整張放大
+  if (!thumb) new ResizeObserver(() => { const w = body.clientWidth; if (w) body.style.setProperty('--fk', w / 360); }).observe(body);
   st.draw = () => {
-    const c = st.card, key = themeKey(c), T = mods.get(key);
-    if (!T) { body.className = 'pc pc-blank'; paint(body, h('b', { 'data-no-hans': '' }, nameOn(c))); loadTheme(key).then(() => st.draw(), () => {}); return; }
+    const c = st.card, key = themeKey(c), T = mods.get(key), free = isFree(c), extra = needExtra(c);
+    if (!T || (free && !FREE) || (extra && !EXTRA)) { body.className = 'pc pc-blank'; paint(body, h('b', { 'data-no-hans': '' }, nameOn(c))); if (!st.asked) { st.asked = true; Promise.all([loadTheme(key), free && loadFree(), extra && loadExtra()]).then(() => { st.asked = false; st.draw(); }, () => { st.asked = false; }); } return; }
     const acc = okHex(c.look?.accent) ? c.look.accent : T.accent;
-    body.className = 'pc pc-' + key + (thumb ? ' is-thumb' : '') + (st.live ? ' is-live' : '') + (o.day ? ' day' : '') + (o.onfield ? ' is-edit' : '');
+    body.className = 'pc pc-' + key + (thumb ? ' is-thumb' : '') + (st.live ? ' is-live' : '') + (o.day || free ? ' day' : '') + (o.onfield ? ' is-edit' : '') + (free ? ' is-free' : '') + (free || T.fixed ? ' is-fix' : '') + (free && c.look.back?.k === 'none' ? ' is-clear' : '');
     for (const [n, v] of [['--pa', acc], ['--ptd', inkFor(acc, T.papers[0])], ['--ptn', inkFor(acc, T.papers[1])], ['--po', over(acc)]]) body.style.setProperty(n, v);
-    const p = partsOf(st), out = T.build(c, p, { thumb, live: st.live });
-    paint(body, h('div.pc-cover', { key: 'cover' }, out.cover), thumb ? null : h('div.pc-in', { key: 'in' }, out.inside));
+    if (!thumb && body.clientWidth) body.style.setProperty('--fk', body.clientWidth / 360);
+    const p = partsOf(st), out = T.build(free ? { ...c, look: { ...c.look, bg: undefined } } : c, p, { thumb, live: st.live }), cover = free ? FREE.freeCover(c, p, T, st, EXTRA) : out.cover, kit = extra && !thumb ? EXTRA.extras(c, p, st) : null;
+    paint(body, h('div.pc-cover', { key: free ? 'free' : 'cover' }, free || T.fixed ? h('div.pc-fix', { key: 'fix' }, cover) : cover, kit?.over), thumb ? null : h('div.pc-in', { key: 'in' }, kit?.music, out.inside, kit?.qr));
+    st.css = applyCSS(body, c.look?.css, st.css);
   };
   st.draw();
   Object.assign(root, {
     update(next) { if (next) st.card = next; st.draw(); return root; },
-    async ready() { await loadTheme(themeKey(st.card)); st.draw(); for (let i = 0; i < 3; i++) { await Promise.all([...st.wait]); await new Promise((r) => setTimeout(r, 0)); } await document.fonts?.ready; await Promise.all([...root.querySelectorAll('img')].map((im) => (im.src && im.decode ? im.decode().catch(() => {}) : 0))); return root; }
+    async ready() { await Promise.all([loadTheme(themeKey(st.card)), isFree(st.card) && loadFree(), needExtra(st.card) && loadExtra()]); st.draw(); for (let i = 0; i < 3; i++) { await Promise.all([...st.wait]); await new Promise((r) => setTimeout(r, 0)); } if (EXTRA) await EXTRA.settle(root); await document.fonts?.ready; await Promise.all([...root.querySelectorAll('img')].map((im) => (im.src && im.decode ? im.decode().catch(() => {}) : 0))); return root; }
   });
   return root;
 }
@@ -111,10 +133,12 @@ function partsOf(st) {
   }
   const noteLine = (g, l, key = 'n') => { const i = l.findIndex((x, n) => isOpen(g, n)), x = l[i]; return x && h('p.pc-note', { key: key + i }, x.n || x.s); };
   /** 一排標籤；有寫說明的可以點開。max：最多放幾個 */
-  function tags(k, { max = 99, list, g = k, cls = '' } = {}) {
+  function tags(k, { max = 99, list, g = k, cls = '', pop = false } = {}) {
     const all = list || L(k), l = all.slice(0, max); if (!l.length) return null;
-    return h('div.pc-tags', { key: 't' + g, class: cls, data: { k } }, h('div.row', l.map((x, i) => tap(g, i, !!x.n, '.pc-tag', { key: i, class: x.n && live && 'has' }, x.t))), noteLine(g, l));
+    return h('div.pc-tags', { key: 't' + g, class: cls, data: { k } }, h('div.row', l.map((x, i) => tap(g, i, !!x.n, '.pc-tag', { key: i, class: x.n && live && 'has' }, x.t))), !pop && noteLine(g, l));
   }
+  /** 封面固定大小的主題：點開的說明浮在封面底部，再點一次收起來 */
+  const pop = (k) => { const l = L(k), i = l.findIndex((x, n) => isOpen(k, n)), x = l[i]; return x ? h('button.pc-pop', { key: 'pop' + k + i, 'data-snap': 'off', onclick: () => flip(k, i) }, h('b', x.t), h('span', x.n || x.s)) : null; };
   /** 一筆一筆：點名稱打開說明與圖片 */
   const rows = (k, { num = false } = {}) => h('ol.pc-rows', { data: { k } }, L(k).map((x, i) => { const more = x.s || x.img; return h('li', { key: i, class: isOpen(k, i) && 'on' }, tap(k, i, more, '.pc-row', {}, num && h('i.no', i + 1), h('b', x.t), x.by && h('small', x.by), live && more && h('i.pm')), isOpen(k, i) && h('div.pc-more', { key: 'd' }, x.img && shot(x.img, { r: x.r || 1.6 }), x.s && h('p', x.s))); }));
   /** 圖與名字：推角、原創角色 */
@@ -133,7 +157,7 @@ function partsOf(st) {
       const x = X('now') || {}, it = x.items || []; if (!it.length && !x.mood) return null;
       return h('div.pc-now', { data: { k: 'now' } }, x.mood && h('p.mood', [x.mood.emoji, x.mood.text || MOOD[x.mood.key]].filter(Boolean).join(' ')), h('ul', it.map((i, n) => h('li', { key: n }, h('i', NOW[i.c] || '最近'), h('b', i.t), i.s && h('small', i.s)))), x.at && h('time', '更新於' + time.ago(x.at)));
     },
-    bars: () => h('ul.pc-bars', { data: { k: 'bars' } }, L('bars').map((x, i) => h('li', { key: i }, tap('bars', i, !!x.n, '.pc-bar', {}, h('span.lb', x.t), h('span.tr', { 'aria-hidden': 'true' }, h('i', { style: { transform: 'scaleX(' + Math.max(0, Math.min(100, +x.v || 0)) / 100 + ')' } })), h('b.nu', Math.round(+x.v || 0))), isOpen('bars', i) && h('p.pc-note', { key: 'n' }, x.n)))),
+    bars: (k = 'bars') => h('ul.pc-bars', { data: { k } }, L(k).map((x, i) => h('li', { key: i }, tap(k, i, !!x.n, '.pc-bar', {}, h('span.lb', x.t), h('span.tr', { 'aria-hidden': 'true' }, h('i', { style: { transform: 'scaleX(' + Math.max(0, Math.min(100, +x.v || 0)) / 100 + ')', '--v': Math.max(0, Math.min(100, +x.v || 0)) + '%' } })), h('b.nu', Math.round(+x.v || 0))), isOpen(k, i) && h('p.pc-note', { key: 'n' }, x.n)))),
     like: () => h('dl.pc-like', ['anime', 'music', 'game', 'book'].filter(has).map((k) => { const l = L(k), i = l.findIndex((x, n) => isOpen(k, n)); return h('div', { key: k, data: { k } }, h('dt', FIELDS[k].t), h('dd', l.map((x, n) => tap(k, n, !!x.s, '.it', { key: n }, x.t)), i >= 0 && h('p.pc-note', { key: 'n' + i }, l[i].s))); })),
     works: () => rows('works', { num: true }),
     oshi: () => figs('oshi'), oc: () => figs('oc'), chars: () => figs('chars'),
@@ -153,6 +177,7 @@ function partsOf(st) {
     },
     resume: () => h('ol.pc-line', { data: { k: 'resume' } }, [...L('resume')].sort((a, b) => String(b.d || '').localeCompare(String(a.d || ''))).map((x, i) => h('li', { key: i, class: 'k-' + x.k }, h('time', dateText(x.d)), h('div', h('b', x.t), h('small', RESUME[x.k] || '')), x.s && h('p', x.s)))),
     games: () => h('div.pc-games', { data: { k: 'games' } }, L('games').map((x, i) => h('div.g', { key: i }, h('b', x.t), dl([['s', '暱稱', nm(x.s)], ['sv', '伺服器', x.sv], ['r', '段位', x.r], ['h', '時段', x.h]].filter((r, n) => [x.s, x.sv, x.r, x.h][n]))))),
+    rpg: () => [(has('job') || has('rank')) && dl([['job', '職業', V('job')], ['rank', '稱號', V('rank')]].filter((x) => x[2]), 'dl.pc-dl'), has('stats') && make.bars('stats'), has('skills') && rows('skills')],
     talk() {
       const v = val(card, 'talk'); if (!v?.snd) return null;
       if (st.talk?.id !== v.snd) st.talk = { id: v.snd, el: live ? voice(() => mediaURL(v.snd), v.secs || 0, { wave: v.wave, key: 'v' + v.snd }) : null };
@@ -164,7 +189,7 @@ function partsOf(st) {
   const link = (url, ...kids) => (live && /^https:\/\/[^\s"'<>]+$/.test(url || '') ? h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, ...kids, icon('external-link', 14)) : h('span', ...kids));
   const flat = (x) => [].concat(x).flat(9).filter(Boolean);
   return {
-    name: nameOn(card), v: V, list: L, has, thumb, live, portrait, shot, tags, hasFace, bg: card.look?.bg?.img || '', dim: Math.max(0, Math.min(90, +card.look?.bg?.dim || 0)) / 100,
+    name: nameOn(card), v: V, list: L, has, thumb, live, portrait, shot, tags, pop, flip, hasFace, st, faceURL, hold: (x) => { const y = Promise.resolve(x).catch(() => {}).finally(() => st.wait.delete(y)); st.wait.add(y); }, bg: card.look?.bg?.img || '', dim: Math.max(0, Math.min(90, +card.look?.bg?.dim || 0)) / 100,
     text: (k, sel, t = V(k)) => (t ? h(sel, { key: k, data: { k } }, t) : null), raw: (k, sel, t = V(k)) => (t ? h(sel, { key: k, 'data-no-hans': '', data: { k } }, t) : null),
     block: (b) => { try { const n = make[b]?.(); return n && flat(n).length ? n : null; } catch (e) { console.warn('[card] ' + b, e); return null; } },
     blocks() { return blocksOf(card).map((key) => ({ key, title: BLOCKS[key], body: this.block(key) })).filter((x) => x.body); }

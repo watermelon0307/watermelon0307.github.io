@@ -8,6 +8,7 @@
 //   langs [{ t, k:'native'｜'use'｜'learn', s 程度 }]        bars [{ t, v 0–100, n }]
 //   talk { snd, secs, wave, text }   bounds { tags:[{t}], text }   games [{ t, s 暱稱, sv 伺服器, r 段位, h 時段 }]
 //   resume [{ d:'2024'｜'2024-07', k:'in'｜'make'｜'go'｜'life', t, s }]
+//   pixel 像素人的設定（pixel.mjs 的 spec，加上 sg 手寫簽名）
 //   now、hundred、sheet：這一欄只是「要不要放」，內容（x）由伺服器在讀的時候補上
 // 圖片一律放在 img、聲音 snd、網址 url：伺服器只檢查這三個鍵。
 //
@@ -25,7 +26,7 @@ export const SEE = {
   public: { t: '公開', icon: 'globe', s: '任何人可看' }, friends: { t: '好友', icon: 'users', s: '僅好友可看' }, picked: { t: '指定好友', icon: 'user-check', s: '僅選中的人' },
   link: { t: '有連結的人', icon: 'link', s: '持連結可看' }, private: { t: '僅自己', icon: 'lock', s: '他人不可見' }
 };
-export const CATS = [['basic', '基本資料'], ['self', '人格屬性'], ['lang', '語言'], ['like', '興趣'], ['fan', '二次元屬性'], ['make', '創作者'], ['seek', '交友偏好'], ['habit', '交流習慣'], ['bound', '互動界線'], ['show', '個人展示'], ['quote', '個人語錄'], ['link', '社交連結'], ['more', '動態與問答']];
+export const CATS = [['basic', '基本資料'], ['self', '人格屬性'], ['lang', '語言'], ['like', '興趣'], ['fan', '二次元屬性'], ['make', '創作者'], ['seek', '交友偏好'], ['habit', '交流習慣'], ['bound', '互動界線'], ['show', '個人展示'], ['quote', '個人語錄'], ['rpg', '冒險者與像素'], ['link', '社交連結'], ['more', '動態與問答']];
 
 export const FIELDS = {
   name: { t: '名字', cat: 'basic', in: 'text', max: 24, hint: '輸入名字', q: '想用什麼名字？' },
@@ -77,6 +78,12 @@ export const FIELDS = {
 
   links: { t: '社交連結', cat: 'link', in: 'items', max: 10, with: ['by', 'url'], block: 'links', hint: '平台', by: '帳號', opts: ['Instagram', 'Threads', 'X', 'pixiv', 'Plurk', 'YouTube', 'Discord', 'Bilibili'] },
 
+  job: { t: '職業', cat: 'rpg', in: 'pick', max: 12, block: 'rpg', opts: ['冒險者', '法師', '劍士', '吟遊詩人', '煉金術士', '占星師', '盜賊', '抄寫員', '旅行商人', '馴獸師'] },
+  rank: { t: '稱號', cat: 'rpg', in: 'text', max: 16, block: 'rpg', hint: '例：不睡覺的人' },
+  stats: { t: '能力值', cat: 'rpg', in: 'bars', max: 6, block: 'rpg', opts: ['體力', '智慧', '運氣', '魅力', '專注', '好奇'] },
+  skills: { t: '技能', cat: 'rpg', in: 'items', max: 8, with: ['s'], block: 'rpg', hint: '例：熬夜抗性', say: '技能說明' },
+  pix: { t: '像素人物', cat: 'rpg', in: 'pixel' },
+
   talk: { t: '語音自介', cat: 'more', in: 'talk', block: 'talk' },
   now: { t: '最近', cat: 'more', in: 'now', block: 'now' },
   hundred: { t: '100 問', cat: 'more', in: 'hundred', block: 'qa' },
@@ -86,7 +93,7 @@ export const FIELDS = {
   chars: { t: 'AI 角色', cat: 'more', in: 'items', max: 8, with: ['by', 's', 'img'], block: 'chars', hint: '角色名字', by: '出自', say: '寫一句話' }
 };
 /** 卡片裡面的區塊。順序照名片上欄位第一次出現的先後，主題只決定長相 */
-export const BLOCKS = { about: '關於我', facts: '', traits: '個性', now: '最近', bars: '興趣屬性', like: '喜歡', works: '在坑裡', oshi: '推', make: '創作', oc: '原創角色', art: '插畫', folio: '作品集', song: '歌單', seek: '相處', bounds: '不想聊的', quote: '語錄', qa: '問答', resume: '興趣履歷', games: '遊戲名片', chars: 'AI 角色', talk: '語音自介', links: '社交連結' };
+export const BLOCKS = { about: '關於我', facts: '', traits: '個性', now: '最近', bars: '興趣屬性', like: '喜歡', works: '在坑裡', oshi: '推', make: '創作', oc: '原創角色', art: '插畫', folio: '作品集', song: '歌單', seek: '相處', bounds: '不想聊的', quote: '語錄', qa: '問答', resume: '興趣履歷', games: '遊戲名片', rpg: '冒險者', chars: 'AI 角色', talk: '語音自介', links: '社交連結' };
 
 export const ZODIAC = { aries: '牡羊座', taurus: '金牛座', gemini: '雙子座', cancer: '巨蟹座', leo: '獅子座', virgo: '處女座', libra: '天秤座', scorpio: '天蠍座', sagittarius: '射手座', capricorn: '魔羯座', aquarius: '水瓶座', pisces: '雙魚座' };
 export const LANG_KIND = { native: '母語', use: '日常', learn: '學習中' };
@@ -124,6 +131,7 @@ export function say(k, v) {
   if (f.in === 'birthday') return birthText(v);
   if (f.in === 'zodiac') return ZODIAC[v] || '';
   if (f.in === 'photo') return '已放';
+  if (f.in === 'pixel') return '已建立';
   if (f.in === 'talk') return Math.round(v.secs || 0) + ' 秒';
   if (['now', 'hundred', 'sheet'].includes(f.in)) return '已放上';
   const l = f.in === 'bounds' ? v.tags || [] : v; if (!Array.isArray(l)) return '';
