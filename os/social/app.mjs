@@ -18,14 +18,15 @@ export const ROUTES = {
   phones: ['手機聯絡人', 'phones', same], members: ['群聊好友', 'members', room], tags: ['好友標籤', 'tags', same], folders: ['好友分組', 'folders', same], groups: ['群聊', 'groups', same],
   mood: ['我的狀態', 'mood', same], search: ['查找聊天記錄', 'search', room], favorites: ['我的收藏', 'favorites', same], bookmarks: ['書籤', 'bookmarks', room], group: ['群組', 'group', room], join: ['加入群聊', 'join', (v) => ({ code: v })], schedule: ['定時與提醒', 'schedule', room],
   blocked: ['黑名單', 'blocked', same], privacy: ['隱私', 'privacy', same], ai: ['AI 權限中心', 'ai', same], notify: ['通知', 'notify', same], safety: ['帳號安全', 'safety', same],
-  export: ['匯出資料', 'export', same], close: ['註銷帳號', 'close', same]
+  export: ['匯出資料', 'export', same], close: ['註銷帳號', 'close', same],
+  oshi: ['推角圖鑑', 'oshi', (v) => ({ id: v })], goods: ['周邊收藏', 'goods', (v) => (v === 'due' ? { tab: 'book' } : { id: v })]   // 生日、尾款的通知點進來
 };
 const parse = (hash) => { const [k, v] = String(hash || '').replace(/^#/, '').split('='), r = ROUTES[k] || ROUTES['']; return { title: r[0], key: r[1], params: r[2](v ? decodeURIComponent(v) : undefined) }; };
 /** 開一個畫面；檔案還沒有（舊版快取）就說清楚，不留白 */
 export const open = (stage, hash) => { const r = parse(hash); return go(stage, r.key, r.params); };
 const root = document.getElementById('stage');
 if (root && document.getElementById('social')) {
-  const stage = new Stage(root, { exit: () => window.WOS.back() });
-  enter(stage, parse(location.hash).title, () => open(stage, location.hash));
-  addEventListener('hashchange', () => { stage.reset(); open(stage, location.hash); });   // 已經開著又從別的地方點進來
+  const stage = new Stage(root, { exit: () => window.WOS.back() }); let ready = false;
+  const start = () => enter(stage, parse(location.hash).title, () => { ready = true; return open(stage, location.hash); }); start();
+  addEventListener('hashchange', () => { stage.reset(); if (ready) open(stage, location.hash); else start(); });   // 已經開著又從別的地方點進來；還沒連上就重新確認一次
 }

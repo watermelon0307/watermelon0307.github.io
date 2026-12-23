@@ -13,7 +13,7 @@ const free = () => new Promise((ok) => { const s = createServer(); s.listen(0, '
 const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
 const paths = want.filter((w) => w.includes('/')).map((w) => resolve(w)), names = want.filter((w) => !w.includes('/')), args = (process.env.TEST_ARGS || '').split(' ').filter(Boolean);
 const files = (want.length && !names.length ? [] : readdirSync(HERE).filter((f) => f.endsWith('.e2e.mjs') && (!names.length || names.some((w) => f.startsWith(w)))).sort().filter((_, i) => i % parts === part - 1).map((f) => join(HERE, f))).concat(paths);
-if (!files.length) { console.error('沒有符合的測試'); process.exit(1); }
+if (!files.length) { console.error('沒有符合的測試'); process.exit(parts > 1 && !want.length ? 0 : 1); }   // 份數比檔案多：這一份沒事做，不算沒過
 let dir = '', db = null, web = null; const env = { ...process.env };
 const stop = () => { web?.kill(); if (db) { db.kill('SIGINT'); } if (dir) setTimeout(() => rmSync(dir, { recursive: true, force: true }), 500).unref(); };
 process.on('exit', stop); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(130));

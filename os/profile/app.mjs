@@ -21,6 +21,6 @@ const parse = (hash) => { const [k, v] = String(hash || '').replace(/^#/, '').sp
 const root = document.getElementById('stage');
 if (root && document.getElementById('profile')) {
   const stage = new Stage(root, { exit: () => window.WOS.back() }), open = () => { const r = parse(location.hash); return go(stage, r.key, r.params); };
-  enter(stage, parse(location.hash).title, open);
-  addEventListener('hashchange', () => { stage.reset(); open(); });
+  let ready = false; const start = () => enter(stage, parse(location.hash).title, () => { ready = true; return open(); }); start();
+  addEventListener('hashchange', () => { stage.reset(); if (ready) open(); else start(); });
 }
