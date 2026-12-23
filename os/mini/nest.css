@@ -1,0 +1,52 @@
+/* 共享空間（搭配 pet.css 的版面）。類別以 mnt- 開頭。房間浮在頁面底色上，不另外畫框。 */
+.mnt > .so-bar { --ink: var(--wk-ink); --ink2: var(--wk-ink-2); color: var(--ink); }
+.mnt-scene { position: relative; padding: calc(env(safe-area-inset-top, 0px) + 60px) 0 6px; }
+.mnt-box { position: relative; margin: 0 auto; left: 0; }
+.mnt-box > canvas { display: block; position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.mnt-box > canvas:nth-child(2) { image-rendering: auto; pointer-events: none; }
+.mnt-box > canvas:nth-child(3) { cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.mnt.edit .mnt-box > canvas:nth-child(3) { touch-action: none; cursor: grab; } .mnt.busy .mnt-box > canvas:nth-child(3) { cursor: grabbing; }
+.mnt-scene { --glowy: rgba(255, 255, 255, .7); background: radial-gradient(70% 60% at 50% 62%, var(--glowy), transparent); }
+html.wk-night .mnt-scene { --glowy: rgba(130, 150, 190, .12); }
+.mnt-crowd { position: absolute; inset: 0; pointer-events: none; }
+.mnt-crowd > span { position: absolute; left: 0; top: 0; transition: transform .5s cubic-bezier(.3, .7, .3, 1); }
+.mnt-crowd .so-av { box-shadow: 0 0 0 2px var(--solid), 0 3px 8px rgba(30, 40, 60, .26); }
+.mnt-pane { padding: 10px 0 28px; } .mnt-pane > :is(.so-list, .so-seg) { margin-left: var(--pad); margin-right: var(--pad); }
+.mnt-pane > .mpt-now { padding-bottom: 14px; }
+.mnt-foot { display: grid; grid-template-columns: 1fr 1.6fr; gap: 12px; }
+.mnt-mini { display: grid; place-items: center; width: 40px; height: 36px; } .mnt-mini canvas { width: 40px; height: auto; }
+
+.mnt-notes { display: flex; gap: 12px; padding: 2px var(--pad) 18px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 var(--pad); }
+.mnt-paper { flex: none; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; width: 158px; min-height: 112px; padding: 14px 15px 11px; border-radius: 4px 16px 16px 16px; text-align: left; color: #2F3A46; background: #FBF1D2; scroll-snap-align: start; }
+.mnt-paper.c1 { background: #DFEAF4; } .mnt-paper.c2 { background: #E3EDDC; } .mnt-paper.c3 { background: #F6E2DE; } .mnt-paper.c4 { background: #EAE3F1; }
+.mnt-paper p { font: 400 15px/1.65 var(--serif); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.mnt-paper small { display: flex; align-items: center; gap: 4px; font-size: 12px; color: #5B6775; } .mnt-paper small .so-i { margin-left: auto; color: #C96A7B; --i: 14px; }
+
+/* 佈置：房間在上面不動，下面的盤子自己捲 */
+.mnt.edit > .so-body { overflow: hidden; } .mnt.edit > .so-body > .so-in { height: 100%; } .mnt.edit > .so-body > .so-in > .mnt-tray { flex: 1 1 0; }
+.mnt-tray { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 calc(20px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0; background: var(--solid); box-shadow: var(--shadow); }
+.mnt-tabs, .mnt-tools { position: sticky; top: 0; z-index: 2; padding: 14px var(--pad) 10px; background: var(--solid); }
+.mnt-tools { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 8px 12px 6px; border-bottom: 1px solid var(--line2); }
+.mnt-tool { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 56px; border-radius: 16px; font-size: 12px; color: var(--ink); --i: 21px; } .mnt-tool[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); }
+.mnt-chips, .mnt-lights { padding: 6px var(--pad) 10px; }
+.mnt-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 14px; }
+.mnt-good { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 96px; padding: 8px 2px 8px; border-radius: 18px; }
+.mnt-good > span:not(.mpx) { max-width: 100%; font-size: 12.5px; line-height: 1.4; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mnt-good:active { background: var(--surface2); } .mnt-good[aria-pressed="true"] { background: var(--acc-soft); } .mnt-good[aria-pressed="true"] > span { color: var(--sel); font-weight: 600; }
+.mnt-good.no .mpx { opacity: .42; } .mnt-good.no > span:not(.mpx) { color: var(--ink2); }
+.mnt-good > i { position: absolute; right: 8px; top: 6px; min-width: 19px; padding: 0 5px; border-radius: 10px; font: 600 11.5px/19px var(--sans); text-align: center; color: var(--sel); background: var(--acc-soft); }
+.mnt-grid.flat .mpx canvas { border-radius: 14px; }
+.mnt-h { padding: 14px 24px 6px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.mnt-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); padding: 0 16px; } .mnt-tools + .mnt-colors { padding-top: 14px; }
+.mnt-colors > button { display: grid; place-items: center; min-height: 48px; } .mnt-colors i { width: 34px; height: 34px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(40, 50, 64, .14); }
+.mnt-colors > button[aria-checked="true"] i { box-shadow: inset 0 0 0 1px rgba(40, 50, 64, .14), 0 0 0 2.5px var(--solid), 0 0 0 4.5px var(--acc); }
+
+.mnt-looks { display: flex; gap: 10px; padding: 0 var(--pad) 8px; overflow-x: auto; scrollbar-width: none; }
+.mnt-look { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 132px; padding: 12px 8px 12px; border-radius: 20px; background: var(--surface); box-shadow: var(--edge); }
+.mnt-look canvas { width: 100%; height: auto; } .mnt-look span { font-size: 14px; font-weight: 500; color: var(--ink); }
+.mnt-look[aria-pressed="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); } .mnt-look[aria-pressed="true"] span { color: var(--sel); font-weight: 600; }
+.mnt-looks.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .mnt-looks.two > .mnt-look { width: auto; }
+.mnt-ideas { margin: 4px 0 16px; } .mnt-seg { padding: 4px var(--pad) 16px; }
+.mnt-line { padding: 0 24px; font: 400 17px/1.8 var(--serif); color: var(--ink); } .mnt-tips { margin: 12px 0 0; padding: 0 24px 0 42px; list-style: disc; font-size: 14px; line-height: 1.8; color: var(--ink2); }
+html.wos-wide .mnt-looks.two { grid-template-columns: repeat(4, 1fr); } html.wos-wide .mnt-grid { grid-template-columns: repeat(8, 1fr); }
+html.wos-land .mnt.edit > .so-body { overflow-y: auto; } html.wos-land .mnt.edit > .so-body > .so-in { height: auto; } html.wos-land .mnt.edit > .so-body > .so-in > .mnt-tray { flex: none; }

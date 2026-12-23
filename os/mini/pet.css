@@ -1,0 +1,89 @@
+/* 共同寵物。類別以 mpt- 開頭；mpx 是三個小程式共用的像素圖示格子。畫面上半是牠住的地方（canvas），下半是一塊蓋上來的面板。 */
+.mpx { flex: none; display: inline-grid; place-items: center; vertical-align: middle; }
+.mpx > canvas { display: block; image-rendering: pixelated; }
+.mpx.dim > canvas { filter: grayscale(1) brightness(.4) opacity(.16); }
+html.wk-night .mpx.dim > canvas { filter: grayscale(1) brightness(2.4) opacity(.16); }
+
+.mpt-scene { position: relative; height: 408px; overflow: hidden; background: #E2EAF1; }
+.mpt-scene > canvas { display: block; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.mpt-scene[data-tone="night"] { background: #475570; }
+html.wk-night .mpt-scene:not([data-tone="night"])::after { content: ""; position: absolute; inset: 0; background: rgba(24, 32, 48, .2); pointer-events: none; }
+.mpt > .so-body { padding-top: 0; padding-bottom: 0; }
+.mpt > .so-body > .so-in { display: flex; flex-direction: column; min-height: 100%; } .mpt > .so-body > .so-in > * { flex: none; }
+.mpt > .so-bar { position: absolute; left: 0; right: 0; top: 0; z-index: 3; --ink: #F3F6FA; --ink2: #D3DBE6; color: var(--ink); transition: background .16s; }
+.mpt.lit > .so-bar { --ink: #27313D; --ink2: #4C5968; }
+.mpt.stuck > .so-bar { --ink: var(--wk-ink); --ink2: var(--wk-ink-2); background: var(--wk-surface-solid, #fff); box-shadow: 0 1px 0 var(--line); }
+.mpt-panel { position: relative; margin-top: -24px; padding: 22px 0 28px; border-radius: 26px 26px 0 0; background: var(--wk-bg0, #F4F7FA); }
+.mpt > .so-body > .so-in > .mpt-panel { flex: 1 0 auto; }
+.mpt-panel > :is(.so-list, .so-fld, .so-seg) { margin-left: var(--pad); margin-right: var(--pad); }
+.mpt-now { padding: 0 24px; }
+.mpt-now h2 { font: 700 23px/1.4 var(--serif); letter-spacing: .02em; color: var(--ink); }
+.mpt-now p { margin-top: 2px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+.mpt-meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 14px 24px 20px; }
+.mpt-meter > span:first-child { display: block; margin-bottom: 7px; font-size: 12.5px; color: var(--ink2); }
+.mpt-meter .so-prog { display: block; width: 100%; height: 6px; }
+.mpt-meter.low .so-prog > i { background: var(--wk-warn, #8A6127); }
+.mpt-meter.low > span:first-child { color: var(--wk-warn, #8A6127); font-weight: 600; }
+.mpt-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.mpt-act { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 68px; padding: 7px 4px 8px; border-radius: 20px; background: var(--solid); box-shadow: var(--edge), var(--shadow); font: 600 13px/1.4 var(--sans); color: var(--ink); }
+.mpt-act.want { background: var(--btn); color: var(--btn-ink); box-shadow: var(--wk-btn-shadow, none); }
+.mpt-who { display: flex; gap: 8px; padding: 0 20px 16px; overflow-x: auto; scrollbar-width: none; }
+.mpt-who > button { flex: none; display: flex; align-items: center; gap: 6px; max-width: 150px; min-height: 48px; padding: 3px 14px 3px 6px; border-radius: 24px; font-size: 14px; color: var(--ink2); background: var(--surface2); }
+.mpt-who > button[aria-selected="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); }
+
+/* 領養 */
+.mpt-form { padding-bottom: 8px; }
+.mpt-form > .so-fld { margin-left: var(--pad); margin-right: var(--pad); }
+.mpt-kinds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 12px var(--pad) 0; }
+.mpt-kinds > button { display: grid; place-items: center; min-height: 62px; border-radius: 18px; background: var(--surface); box-shadow: var(--edge); }
+.mpt-kinds > button[aria-checked="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.mpt.new .mpt-scene { height: 348px; }
+.mpt-coats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mpt-coats > button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 16px; font-size: 13px; color: var(--ink2); background: var(--surface); box-shadow: var(--edge); }
+.mpt-coats i { flex: none; width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(40, 50, 64, .14); }
+.mpt-coats > button[aria-checked="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+
+/* 餵食 */
+.mpt-foods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.mpt-food { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 116px; padding: 12px 6px 12px; border-radius: 20px; background: var(--solid2); text-align: center; }
+.mpt-food b { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--ink); } .mpt-food small { font-size: 12px; color: var(--ink2); }
+.mpt-like { position: absolute; right: 10px; top: 10px; color: #D9788A; --i: 15px; }
+
+/* 日記：一張紙，不是清單 */
+.mpt-days { padding: 0 24px 24px; }
+.mpt-month { margin: 22px 0 6px; font: 600 14px/1.5 var(--serif); letter-spacing: .06em; color: var(--ink2); }
+.mpt-day { display: grid; grid-template-columns: 58px 1fr; gap: 0 14px; padding: 18px 0 20px; border-top: 1px solid var(--line2); }
+.mpt-day header { display: flex; flex-direction: column; } .mpt-day header b { font: 700 32px/1.05 var(--serif); font-variant-numeric: lining-nums tabular-nums; color: var(--ink); } .mpt-day header small { margin-top: 6px; font-size: 12px; color: var(--ink2); }
+.mpt-day p { font: 400 16px/1.85 var(--serif); color: var(--ink); overflow-wrap: anywhere; }
+.mpt-day p + p { margin-top: 2px; }
+.mpt-pics { display: flex; gap: 12px; margin-top: 10px; }
+
+/* 成長 */
+.mpt-steps { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; text-align: center; }
+.mpt-steps > div { display: flex; flex-direction: column; align-items: center; } .mpt-steps .mpx { align-items: end; }
+.mpt-steps b { margin-top: 10px; font-size: 15px; } .mpt-steps small { min-height: 18px; font-size: 12px; line-height: 1.5; color: var(--ink2); }
+.mpt-steps .later canvas { filter: grayscale(1) brightness(.5) opacity(.22); } .mpt-steps .later b { color: var(--ink2); font-weight: 500; }
+html.wk-night .mpt-steps .later canvas { filter: grayscale(1) brightness(2) opacity(.2); }
+.mpt-steps .on b { color: var(--sel); }
+.mpt-nums { display: grid; grid-template-columns: repeat(4, 1fr); margin: 18px 0 0; text-align: center; }
+.mpt-nums dt { font-size: 12.5px; color: var(--ink2); } .mpt-nums dd { margin: 2px 0 0; font: 700 19px/1.4 var(--serif); font-variant-numeric: lining-nums; color: var(--ink); }
+
+/* 衣櫃、收藏 */
+.mpt-closet .mpt-scene { height: 372px; }
+.mpt-wears, .mpt-shelf { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 16px var(--pad) 0; }
+.mpt-wears > button, .mpt-shelf > button { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 118px; padding: 10px 6px 12px; border-radius: 20px; background: var(--surface); box-shadow: var(--edge); text-align: center; }
+.mpt-wears b, .mpt-shelf b { margin-top: 6px; font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--ink); } .mpt-wears small, .mpt-shelf small { font-size: 12px; line-height: 1.45; color: var(--ink2); }
+.mpt-wears > button[aria-pressed="true"] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.mpt-wears > .no .mpx { opacity: .45; } .mpt-wears > .no b { color: var(--ink2); }
+.mpt-shelf { gap: 0; padding: 4px 12px 0; }
+.mpt-shelf > button { min-height: 124px; border-radius: 0; background: none; box-shadow: none; border-bottom: 1px solid var(--line2); }
+.so .mpt-shelf > button:disabled { opacity: 1; }
+.mpt-shelf > .no :is(b, small) { color: var(--ink2); } .mpt-shelf > .no b { font-weight: 400; }
+.mpt-big { display: flex; flex-direction: column; align-items: center; padding: 6px 0 14px; text-align: center; }
+.mpt-big h3 { margin-top: 14px; font: 700 21px/1.4 var(--serif); } .mpt-big p { margin-top: 10px; font-size: 15px; color: var(--ink2); } .mpt-big h3 + p { margin-top: 2px; } .mpt-big small { margin-top: 2px; font-size: 13px; color: var(--ink2); }
+
+html.wos-wide .mpt-scene { height: 440px; border-radius: 28px; margin: 0 20px; }
+html.wos-wide .mpt > .so-bar { position: relative; background: none; --ink: var(--wk-ink); --ink2: var(--wk-ink-2); box-shadow: none; }
+html.wos-wide .mpt-panel { margin-top: 0; background: none; }
+@media (max-height: 740px) { .mpt-scene { height: 330px; } }
+.so:has(.mpt-acts) > .so-toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 128px); }   /* 不要蓋住底下四顆 */

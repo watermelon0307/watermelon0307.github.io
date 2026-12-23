@@ -1,0 +1,20 @@
+/* 像素農場（搭配 pet.css 的場景與面板）。類別以 mfm- 開頭。 */
+.mfm-scene { position: relative; overflow: hidden; background: #A9CF8C; }
+.mfm-scene > canvas { display: block; image-rendering: pixelated; touch-action: pan-y; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.mfm-scene[data-tone="night"] { background: #5B6C8C; }
+html.wk-night .mfm-scene:not([data-tone="night"])::after { content: ""; position: absolute; inset: 0; background: rgba(24, 32, 48, .2); pointer-events: none; }
+.mfm-foot { display: grid; grid-template-columns: 60px 1fr 60px; gap: 12px; align-items: stretch; }
+.mfm-foot.one { grid-template-columns: 1fr; }
+.mfm-foot .so-btn { min-height: 60px; border-radius: 20px; }
+.mfm-side { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 60px; border-radius: 18px; background: var(--solid); box-shadow: var(--edge), var(--shadow); font: 600 11.5px/1.3 var(--sans); color: var(--ink); }
+.mpt-food.on { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.mpt-food.no .mpx { opacity: .5; }
+.mfm-trade { position: relative; display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 10px 16px; }
+.mfm-trade + .mfm-trade::before { content: ""; position: absolute; left: 82px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.mfm-trade > .x { flex: 1; min-width: 0; } .mfm-trade b { display: block; font-size: 16px; font-weight: 500; line-height: 1.4; color: var(--ink); } .mfm-trade b small { font-size: 13px; font-weight: 400; color: var(--ink2); }
+.mfm-trade .need { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; } .mfm-trade .need i { display: inline-flex; align-items: center; gap: 4px; font: 400 13px/1.4 var(--sans); font-variant-numeric: tabular-nums; color: var(--ink2); } .mfm-trade .need i.ok { color: var(--sel); font-weight: 600; }
+.mfm-trade .so-btn { min-width: 60px; }
+.mfm-trade .done { flex: none; font-size: 13.5px; color: var(--ink2); }
+.mfm-stock > div { display: flex; flex-direction: column; align-items: center; min-height: 112px; padding: 12px 4px; border-bottom: 1px solid var(--line2); }
+.mfm-stock small { font: 600 15px/1.4 var(--serif); font-variant-numeric: lining-nums; }
+html.wos-wide .mfm-scene { margin: 0 20px; border-radius: 28px; }
