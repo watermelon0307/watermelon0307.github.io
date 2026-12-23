@@ -2834,12 +2834,76 @@ let gF = false;
 async function bD() {
   await Promise.all([...DD].map((e) => e.flush()));
 }
+// A large SQLite value can still be pending in the browser when a frame
+// is discarded, even after commit(). Start while navigation is beginning.
+// Do not request confirmation. Keep pagehide/visibilitychange for phones that
+// skip beforeunload, and don't keep a clean page out of the back cache.
+let ywExitWatching = false;
+function ywSaveBeforeLeave() { bD().catch(() => {}); }
+function ywWatchSaveExit(changed = false) {
+  if (changed === ywExitWatching && !gF) return;
+  const needed = !gF && (changed || [...DD].some(db => db.changed || db.pendingSave));
+  if (needed === ywExitWatching) return;
+  if (needed) window.addEventListener("beforeunload", ywSaveBeforeLeave);
+  else window.removeEventListener("beforeunload", ywSaveBeforeLeave);
+  ywExitWatching = needed;
+}
+// A same-app document navigation can outrun a queued IDB transaction.
+// Only defer script-initiated GETs to this same entry point. Never take
+// over links, forms, downloads, browser history, reloads or SPA changes.
+let ywMoveEpoch = 0, ywResumingMove = false;
+function ywForgetMove() { ++ywMoveEpoch; }
+function ywWaitForSave(event) {
+  if (!event.isTrusted) return;
+  // The router can initialise history.state while the first disk write
+  // is pending. Replacing state at the identical URL isn't a new trip.
+  if (event.destination.sameDocument && event.navigationType === "replace" &&
+      event.destination.url === location.href) return;
+  // WebKit can mark a location.assign from a tap as user-initiated.
+  // Links and forms always keep their native behavior.
+  const epoch = ++ywMoveEpoch;
+  if (ywResumingMove || !ywExitWatching || gF || !ywLoadOk || ywRestoreTransaction ||
+      !event.canIntercept || !event.cancelable || event.defaultPrevented ||
+      (event.userInitiated && !globalThis.navigator?.userActivation?.isActive) ||
+      event.sourceElement || event.formData || event.downloadRequest != null || event.info != null ||
+      event.destination.sameDocument || !["push","replace"].includes(event.navigationType) ||
+      event.destination.getState?.() != null) return;
+  const to = new URL(event.destination.url), from = location.href;
+  if (!/^https?:$/.test(to.protocol) || to.origin !== location.origin || to.pathname !== location.pathname ||
+      to.username || to.password) return;
+  const db = JE, files = ywFileEpoch, owner = ywSessionOwner(), replace = event.navigationType === "replace";
+  const active = () => epoch === ywMoveEpoch && !gF && !ywRestoreTransaction && JE === db &&
+    files === ywFileEpoch && from === location.href && owner === ywSessionOwner() &&
+    globalThis.YWIdn?.isCurrent?.() !== false &&
+    globalThis.ywLock?.writable?.() !== false;
+  if (!db || !owner || !active() || [...DD].some(db => db.inTx)) return;
+  event.preventDefault();
+  if (!event.defaultPrevented) return;
+  const resume = async () => {
+    // Edits can arrive while a previous transaction is in flight. Drain
+    // those edits too, yielding between snapshots. A newer navigation,
+    // restore, writer handoff or change of account supersedes this request.
+    while (active() && ywExitWatching) {
+      try { await bD(); }
+      catch { return; } // The failed writer offers retry and export.
+      if (active() && ywExitWatching) await new Promise(resolve => setTimeout(resolve, 32));
+    }
+    if (!active()) return;
+    ywResumingMove = true;
+    try {
+      if (replace) location.replace(to.href);
+      else location.assign(to.href);
+    } finally { ywResumingMove = false; }
+  };
+  resume().catch(() => console.warn("[存檔] 已取消這次換頁，請重新開啟。"));
+}
 // 寫入型 API 只要求排入存檔。備份、換帳號、離開頁面仍然走 bD 的立即快照。
 function ywAutoSave() {
   for (const db of DD) db.autoFlush();
 }
 function bz() {
   gF = true;
+  ywWatchSaveExit();
   ywStopMediaWrites();
   for (const e of DD) e.cancel();
 }
@@ -2949,6 +3013,7 @@ class FIA {
     // already requested the next copy, further edits share it.
     if (this.pendingSave && this.changed) return;
     this.changed = true;
+    if (this.key && !gF && DD.has(this)) ywWatchSaveExit(true);
     if (this.key && !this.inTx && !gF && !this.timer && this.idleSave === null) {
       this.timer = window.setTimeout(() => {
         this.timer = null;
@@ -3066,6 +3131,7 @@ class FIA {
     } finally {
       if (writing && this.pendingSave === writing) {
         this.pendingSave = null;
+        ywWatchSaveExit();
         // A new write already has a deadline. Keep it, unless an explicit API
         // save or the timer requested a flush while this copy was in flight.
         if (this.changed && !this.timer && !this.saveFailed && DD.has(this)) this.autoFlush();
@@ -3075,6 +3141,7 @@ class FIA {
   close() {
     this.chatIndex?.close();
     this.characterRows.clear(), this.flush().catch(() => {}), DD.delete(this), this.db.close();
+    ywWatchSaveExit();
   }
 }
 var tk = { exports: {} }, Bt = {};
@@ -67517,7 +67584,13 @@ async function hKA() {
   const t = () => {
     bD().catch(() => {});
   };
-  document.addEventListener("visibilitychange", () => document.hidden && t()), window.addEventListener("pagehide", t);
+  if (window.navigation?.addEventListener) {
+    window.navigation.addEventListener("navigate", ywWaitForSave);
+    for (const name of ["yw:guest-changed", "yowen:logout", "yw:writer-paused"])
+      document.addEventListener(name, ywForgetMove);
+  }
+  window.addEventListener("pagehide", () => { ywForgetMove(); t(); });
+  document.addEventListener("visibilitychange", () => document.hidden && t());
   try {
     navigator.storage?.persist && navigator.storage.persist().catch(() => {
     });
