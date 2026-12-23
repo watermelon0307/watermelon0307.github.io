@@ -24,11 +24,11 @@ html[data-chat-style="ribbon"],html [data-cs-pv="ribbon"]{
  --c-title:ui-rounded,'SF Pro Rounded','Hiragino Maru Gothic ProN','Yuanti TC','Yuanti SC','PingFang TC','PingFang SC','Noto Sans TC',sans-serif;
  --c-ring:linear-gradient(#8DBBF2,#8DBBF2);
  --cr-bg:var(--c-bg);--cr-top:#EFF3F9;--cr-bar:#EFF3F9;--cr-line:#5C87C22E;
- --cr-ink:#1E3659;--cr-ink-3:#3B5479;
+ --cr-ink:#1E3659;--cr-ink-3:#334B6E;
  --cr-their:#FCFDFF;--cr-their-c:#FCFDFF;--cr-their-ink:#1E3659;--cr-their-sh:none;
  --cr-mine:#8DBEF6;--cr-mine-c:#8DBEF6;--cr-mine-ink:#0E2B55;--cr-mine-sh:none;
- --cr-chip:#F1F6FDEB;--cr-chip-ink:#3B5479;--cr-quote:#5C87C224;--cr-field:#FFF;
- --cr-send:#4C8EE2;--cr-send-ink:#FFF;--cr-tick:#3B5479;--cr-read:#24589E;--cr-dim:#F7FAFE;
+ --cr-chip:#F1F6FDEB;--cr-chip-ink:#334B6E;--cr-quote:#5C87C224;--cr-field:#FFF;
+ --cr-send:#4C8EE2;--cr-send-ink:#FFF;--cr-tick:#334B6E;--cr-read:#24589E;--cr-dim:#F7FAFE;
  --cr-name:#1E3659;--cr-name-me:#1E3659;--cr-im-their:#4E6588;--cr-im-mine:#23446F;
  /* 白色胖圓鈕、藍色軟糖 */
  --r-puff:radial-gradient(58% 40% at 50% 20%,#FFF,#FFF0),linear-gradient(180deg,#FFF 20%,#DDE7F6);
@@ -138,7 +138,7 @@ html[data-chat-style="ribbon"] .cs-fnrow + .cs-fnrow::before{background:repeatin
 html[data-chat-style="ribbon"] .cs-fi{border-radius:50%;background:var(--r-puff);box-shadow:var(--r-puff-sh);color:var(--r-ico)}
 html[data-chat-style="ribbon"] .cs-fi svg{stroke-width:2.3}
 html[data-chat-style="ribbon"] .cs-stack .av{box-shadow:0 0 0 2px var(--c-surface)}
-html[data-chat-style="ribbon"] .cs-sect{margin:18px 22px 0;padding:0;box-shadow:none;font:700 13px/1.3 var(--c-title);color:var(--c-ink-2)}
+html[data-chat-style="ribbon"] .cs-sect{margin:18px 22px 0;padding:0;box-shadow:none;font:700 13px/1.3 var(--c-title);color:var(--c-ink)}
 html[data-chat-style="ribbon"] .cs-cgrp .cs-group{margin-top:7px}
 html[data-chat-style="ribbon"] :is(.cs-stat,.cs-stin input){border-radius:14px;background:var(--c-fill);box-shadow:none;color:var(--c-ink-2)}
 html[data-chat-style="ribbon"] .cs-chips{padding:4px;border-radius:22px;background:var(--r-satin)}

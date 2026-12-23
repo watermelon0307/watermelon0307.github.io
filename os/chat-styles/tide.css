@@ -217,7 +217,7 @@ html[data-chat-style="tide"] .cr-room .xq-out{border-radius:16px;background:var(
 html[data-chat-style="tide"] .cr-room .cr-list button.mcard{width:240px!important;border-radius:24px!important;background:linear-gradient(100deg,#0B3650E6,#0B3650BF 62%,#0B36508C),var(--t-pic) 50% 40% / cover!important;color:#FFF!important;box-shadow:var(--t-lift)!important}
 html[data-chat-style="tide"] .cr-room .cr-list button.mcard>span:first-child{display:none}
 html[data-chat-style="tide"] .cr-room .cr-list :has(>button.mcard)>span:first-child{display:none!important}
-html[data-chat-style="tide"] .cr-room .cr-list>.in:has(button.mcard){gap:12px!important}
+html[data-chat-style="tide"] .cr-room .cr-list>.in:has(button.mcard){gap:12px!important;margin-top:12px!important}
 html[data-chat-style="tide"] .cr-room .cr-list>.in:has(button.mcard)>span:not(:has(button)){width:38px!important;height:38px!important;border-radius:50%;box-shadow:0 0 0 2.5px var(--cr-their)}
 /* 日期：兩道小波浪夾著一行字 */
 html[data-chat-style="tide"] .cr-room .cr-div{display:flex!important;align-items:center;gap:11px;margin:22px auto 6px!important;padding:0!important;font:500 12px/1.4 var(--c-sans)!important;color:var(--cr-ink-3)!important}
@@ -271,6 +271,7 @@ html[data-chat-style="tide"] .cr-room :is(.emop,.stkp){margin:0!important;border
 html[data-chat-style="tide"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]){--cr-chip:var(--c-sheet)}
 html[data-chat-style="tide"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) :is(.cr-meta,.cr-div,.xp-vtt,.xz-os){padding:2px 9px!important;border-radius:11px;background:var(--c-sheet)!important}
 html[data-chat-style="tide"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) .cr-foot{background:none!important}
+html[data-chat-style="tide"] .cr-room:has(>[style*="filter"][style*="opacity: 1"]) .cr-foot::before{content:none}
 /* 「更多」與話題面板 */
 html[data-chat-style="tide"] .cr-sheet .cr-tool-ic[style]{border-radius:50%!important;background:var(--c-search)!important;box-shadow:none!important;color:var(--c-acc-ink)!important}
 html[data-chat-style="tide"] :is(.cr-sheet,.tp-ov,.tp-bar){font-family:var(--c-sans)}
