@@ -3,7 +3,7 @@
  * 草稿存在 warmth.applab.draft（換頁回來還在）；存好的 App 見 os/myapps.js。 */
 (function () {
   'use strict';
-  var W = window.WOS || {}, M = window.YWMaker, A = window.YWApps, TPL = window.YWAppTpl;
+  var W = window.WOS || {}, M = window.YWMaker, A = window.YWApps, TPL = window.YWAppTpl, R = window.YWLabRun;   // R：打開網頁檔、執行記錄、截圖、傳給 TA（os/lab-run.js）
   var DK = 'warmth.applab.draft';
   var EMOJI = ['💧', '⏳', '🎋', '🔢', '📝', '🍅', '🎯', '🌙', '🌱', '🐱', '🎵', '📚', '💪', '🍱', '💰', '✨'];
   var COLORS = ['#4F9BFF', '#9D8CFF', '#FF8FB8', '#2FD0A6', '#FFB45C', '#FF6B6B', '#5C6B8A', '#C9A15E'];
@@ -106,9 +106,9 @@
   // ---------- 預覽 ----------
   function stage() {
     if (runner) runner.stop();
-    bug = ''; $('al-bug').hidden = true;
+    bug = ''; $('al-bug').hidden = true; if (R) R.reset();
     runner = A.run($('al-stage'), D.html, {
-      title: D.name + '（預覽）',
+      title: D.name + '（預覽）', probe: R && R.probe, onProbe: R && R.onProbe,
       onError: function (m) { if (bug) return; bug = m; $('al-bugt').textContent = 'App 出錯了：' + m; $('al-bug').hidden = false; $('al-fix').hidden = !ready(); },
       onBlocked: function (u) { if (!bug) { bug = 'blocked'; $('al-bugt').textContent = '這個 App 想連網或載入外部資源（' + (u || '外部網址') + '），已經擋掉了。'; $('al-bug').hidden = false; $('al-fix').hidden = !ready(); } }
     });
@@ -118,7 +118,7 @@
     var ic = A.icon(D.emoji, D.color);
     $('al-icon').style.backgroundImage = 'url(' + ic + ')'; $('al-pvic').style.backgroundImage = 'url(' + ic + ')';
     $('al-pvn').textContent = D.name;
-    $('al-pvtag').textContent = D.src === 'tpl' ? '範本' : D.id ? '修改中' : '新的';
+    $('al-pvtag').textContent = D.src === 'tpl' ? '範本' : D.id ? '修改中' : D.src === 'file' ? '網頁檔' : '新的';
     $('al-name').value = D.name;
     $('al-emojis').innerHTML = EMOJI.concat(EMOJI.indexOf(D.emoji) < 0 ? [D.emoji] : []).map(function (e) { return '<button type="button" role="radio" aria-checked="' + (e === D.emoji) + '" data-e="' + esc(e) + '" aria-label="' + esc(e) + '">' + esc(e) + '</button>'; }).join('');
     $('al-colors').innerHTML = COLORS.map(function (c) { return '<button type="button" role="radio" aria-checked="' + (c === D.color) + '" data-c="' + c + '" aria-label="顏色 ' + c + '" style="background:' + c + '"></button>'; }).join('');
@@ -228,10 +228,23 @@
   $('al-impf').addEventListener('change', function () {
     var f = this.files && this.files[0]; this.value = '';
     if (!f) return;
+    if (R && /\.html?$/i.test(f.name)) { R.openFile(f); return; }
     if (f.size > 400000) { toast('檔案太大了'); return; }
     f.text().then(function (t) { var r = A.importText(t); if (!r.ok) { toast(r.msg); return; } toast('已匯入「' + r.app.name + '」'); tab('mine'); });
   });
   window.addEventListener('yw-myapps', function () { if (!$('al-mine').hidden) drawList(); });
+
+  // 打開一份網頁檔（os/lab-run.js 先問過草稿要不要留）
+  function openPage(name, code) {
+    name = String(name || '').replace(/\.html?$/i, '').trim();
+    D = { id: '', name: (name || nameOf(code, '')).slice(0, 16), emoji: '📄', color: COLORS[6], html: code, q: '', prev: [], src: 'file' };
+    saveDraft(); setErr(''); $('al-q').value = ''; tab('make'); showDraft(true);
+  }
+  if (R) R.mount({
+    open: openPage, save: function () { saveApp(); return !!(D && D.id); }, toast: toast, error: setErr, go: go,
+    draft: function () { return D && { name: D.name, html: D.html, saved: !!(D.id && (A.get(D.id) || {}).html === D.html), plain: (D.src === 'file' || D.src === 'tpl') && !(D.prev || []).length }; },
+    runner: function () { return runner; }
+  });
 
   // ---------- 開始 ----------
   if (/^#edit=/.test(location.hash)) {
@@ -243,5 +256,6 @@
   tab(location.hash === '#mine' ? 'mine' : 'make');
   if (D) { $('al-q').value = D.q || ''; showDraft(false); }
   drawMode();
+  if (R) R.pick();   // 從檔案或聊天按「執行」帶過來的網頁
   if (M && M.live) M.info().then(function (i) { inf = i; drawMode(); });
 })();

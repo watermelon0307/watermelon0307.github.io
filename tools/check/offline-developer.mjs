@@ -8,7 +8,7 @@ import demo from '../../os/developer/example.mjs';
 const code='<h1 id="legacy">舊 App</h1><script>document.getElementById("legacy").textContent=window.appStorage.getItem("entry")</script>';
 const text='留在原始應用 · PRIVATE_075';
 const files=['os/Developer.html','yw-release.js','os/market-api.js',...['editions.mjs','keys.mjs','handoff.mjs','app.mjs','example.mjs','player.mjs','strings.mjs','styles.css'].map(n=>'os/developer/'+n),
-  'os/myapps.js','os/MyApp.html','os/myapp.js','os/applab.css','os/skin/MyApp.css','os/AppLab.html','os/applab.js',
+  'os/myapps.js','os/MyApp.html','os/myapp.js','os/applab.css','os/skin/MyApp.css','os/AppLab.html','os/applab.js','os/lab-run.js','os/lab-run.css',
   'os/applab-tpl.js','os/ai-maker.js','os/skin/AppLab.css','yw-sdk.js','yw-extensions.js','os/shared/markup.mjs'];
 let aid;
 async function visit(page,name,hash=''){

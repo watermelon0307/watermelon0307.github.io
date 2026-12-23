@@ -7,13 +7,24 @@ const $=sel=>document.querySelector(sel);
 const root=$('#files'),list=$('#docs'),dialog=$('dialog'),modal=$('#modal'),feedback=$('#feedback'),failure=$('#failure');
 const api='/api/core/files';
 const state={parent:'',trash:false,q:'',cursor:0,data:null,live:false,closed:false,busy:false,edit:null,epoch:0,queued:false};
+const OPEN='warmth.files.open';   // {id,owner,at}: a document card in a chat asks for its file here
+const blobs=[];
+let names=new Map();
 const active=()=>!state.closed&&state.live&&W.isCurrentProfile();
 const time=at=>new Intl.DateTimeFormat(I.lang(),{dateStyle:'medium',timeStyle:'short'}).format(at);
-const kb=n=>(n/1024).toLocaleString(I.lang(),{maximumFractionDigits:1})+' KiB';
-const kind=k=>t(k==='knowledge'?'knowledge':k==='folder'?'folder':k==='table'?'table':k==='stage'?'stage':'text');
+const mb=n=>(n/1048576).toLocaleString(I.lang(),{maximumFractionDigits:1})+' MiB';
+const kb=n=>n>=1048576?mb(n):n<1024?n+' B':(n/1024).toLocaleString(I.lang(),{maximumFractionDigits:1})+' KiB';
+const extOf=name=>/\.([a-z0-9]{1,8})$/i.exec(name||'')?.[1].toLowerCase()||'';
+const TEXT=/^(txt|md|markdown|csv|tsv|json|html?|css|js|mjs|xml|ya?ml|log|srt)$/,BINARY=/^(docx|xlsx|pdf|png|jpe?g|webp|gif)$/;
+const kind=(k,title)=>k==='file'||k==='text'&&TEXT.test(extOf(title))?(extOf(title)||'file').toUpperCase():t(k==='knowledge'?'knowledge':k==='folder'?'folder':k==='table'?'table':k==='stage'?'stage':'text');
 const svg=k=>h`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${k==='folder'?'M2 6a2 2 0 012-2h5l3 3h8a2 2 0 012 2v9a2 2 0 01-2 2H4a2 2 0 01-2-2zM2 11h20':
   k==='table'?'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15':
   'M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h5'}"/></svg>`;
+const tones={pdf:'pdf',docx:'word',xlsx:'sheet',csv:'sheet',tsv:'sheet',png:'image',jpg:'image',jpeg:'image',webp:'image',gif:'image',txt:'text',md:'text',markdown:'text',log:'text',srt:'text'};
+const icon=item=>{
+  const e=extOf(item.title);
+  return item.kind==='file'||item.kind==='text'&&TEXT.test(e)?h`<i class="tag ${tones[e]||'code'}" aria-hidden="true">${e.slice(0,4)||'file'}</i>`:svg(item.kind);
+};
 const button=(op,caption,cls='',id='')=>h`<button type="button" data-op="${op}" data-id="${id}" class="${cls}">${caption}</button>`;
 const txt=(key,caption,value,max=100)=>h`<label>${caption}<input name="${key}" required maxlength="${max}" value="${value}" autocomplete="off"></label>`;
 function say(msg='',error=false) {
@@ -23,6 +34,7 @@ function say(msg='',error=false) {
 }
 function clear() {
   if (dialog.open) dialog.close();
+  for (const url of blobs.splice(0))URL.revokeObjectURL(url);
   modal.replaceChildren();
   failure.textContent='';
   state.edit=null;
@@ -38,7 +50,7 @@ function check(epoch) {
 }
 function error(e) {
   if (!active()) return;
-  const codes=['bad_filename','name_conflict','out_of_space','too_large','invalid_folder','folder_depth','confirm_required','file_changed','missing_file','not_empty','read_only','invalid_excerpt','role_permission','compose_pending'];
+  const codes=['bad_filename','name_conflict','out_of_space','too_large','invalid_folder','folder_depth','confirm_required','file_changed','missing_file','not_empty','read_only','invalid_excerpt','role_permission','compose_pending','asset_space','asset_lost','no_table'];
   const reason=e?.data?.error||e.message;
   if (reason==='profile_changed') return close();
   if (reason==='file_changed'&&state.edit?.op==='edit') {
@@ -64,11 +76,19 @@ async function run(fn) {
   } catch(e){error(e);}
   finally {
     setBusy(false);
-    if (active()&&state.queued&&!dialog.open) {
+    if (active()&&sessionStorage.getItem(OPEN))queueMicrotask(openAsked);
+    else if (active()&&state.queued&&!dialog.open) {
       state.queued=false;
-      queueMicrotask(()=>run(()=>load()));
+      queueMicrotask(refresh);
     }
   }
+}
+// Reload after another page or a character changed a file. The last message
+// stays, for example which of the chosen files could not be added.
+async function refresh() {
+  const text=feedback.textContent,bad=feedback.classList.contains('error');
+  await run(()=>load());
+  if (active()&&text!==t('loading')&&!dialog.open&&!feedback.textContent)say(text,bad);
 }
 function translate() {
   document.documentElement.lang=I.lang();
@@ -88,6 +108,7 @@ function render() {
     <p>${t('scope')}</p>
     <div class="row"><meter min="0" max="${d.capacity}" value="${d.bytes}" aria-label="${t('storage')}"></meter>
       <small>${kb(d.bytes)} / ${kb(d.capacity)}</small></div>
+    ${d.assets>0&&h`<small>${t('assets')} ${kb(d.assets)} / ${mb(d.assetCapacity)}</small>`}
   </section>
   <form id="find" class="row"><input type="search" name="q" placeholder="${t('search')}" aria-label="${t('search')}" value="${state.q}" maxlength="120">
     <button type="submit">${t('searchBtn')}</button>
@@ -95,23 +116,29 @@ function render() {
   </form>
   ${!state.trash&&h`<div class="row">
     ${button('folder',t('newFolder'))}${button('text',t('newFile'),'primary')}${button('knowledge',t('knowledge'))}
-    <label class="file">${t('import')}<input id="source" type="file" accept="text/plain,.txt,.md"></label>
+    <label class="file">${t('import')}<input id="source" type="file" multiple accept=".txt,.md,.csv,.json,.html,.htm,.docx,.xlsx,.pdf,.png,.jpg,.jpeg,.webp,.gif,text/plain,image/png,image/jpeg,image/webp,image/gif"></label>
   </div>`}
   ${!state.trash&&!state.q&&d.dir.length>0&&h`<nav>${button('parent',t('root'),'plain')}
     ${d.dir.slice(0,-1).map(p=>h` / ${button('parent',p.title,'plain',p.id)}`)}</nav>`}
   <div class="line"><h2>${path}</h2><small>${d.total}</small></div>
+  ${!state.trash&&!state.q&&d.dir.length>0&&h`<div class="line share"><span>${sharedText(d)}</span>${button('share',t('share'),'',d.dir.at(-1).id)}</div>`}
   <div class="rows">
   ${!d.items.length&&h`<p class="empty">${t('empty')}</p>`}
   ${d.items.map(item=>h`<article>
     <button type="button" class="document" data-op="${state.trash?'restore':'open'}" data-id="${item.id}">
-      ${svg(item.kind)}
-      <span><b>${item.title}</b><small>${kind(item.kind)} · ${time(item.updated)} ${item.kind!=='folder'&&' · '+kb(item.size)}</small></span>
+      ${icon(item)}
+      <span><b>${item.title}</b><small>${!['folder','text','file'].includes(item.kind)&&h`${kind(item.kind,item.title)} · `}${time(item.updated)}${item.kind!=='folder'&&h` · <span class="n">${kb(item.size)}</span>`}${d.shares?.[item.id]&&h` · <em>${sharedCount(d.shares[item.id])}</em>`}</small></span>
     </button>
     ${state.trash?h`<div class="row">${button('restore',t('restore'),'plain',item.id)}${button('purge',t('purge'),'warn',item.id)}</div>`:
       h`<button type="button" class="more" aria-label="${t('actions')} · ${item.title}" data-op="actions" data-id="${item.id}">•••</button>`}
     </article>`)}
   </div>
   <div class="line">${state.cursor>0&&button('prev',t('prev'))}${d.next!=null&&button('next',t('next'))}</div>`);
+}
+const sharedCount=n=>t('shareCount').replace('{n}',n);
+function sharedText(d) {
+  const n=d.shares?.[d.dir.at(-1).id];
+  return n?(d.inherited?t('shareUp')+' · ':'')+sharedCount(n):t('shareNone');
 }
 // Preserve an existing draft. Recheck the actual row before opening it,
 // including when a cached file window is reactivated.
@@ -170,13 +197,48 @@ function draft(kind='text',name='',text='',parent=state.parent) {
     h`${txt('title',t('name'),name)}
       ${!folder&&h`<label>${t('body')}<textarea name="text" rows="10" maxlength="131072">${text}</textarea></label>`}`,t('create'));
 }
-function doc(d) {
-  const old=d.reading!==d.rev,editable=!old&&d.kind==='text';
+const kit=()=>import('./work-files.js').then(()=>window.YWWork);
+const fetchFile=url=>W.host.fetch(url);
+// Who wrote each version. Only the user or a character with edit access can.
+const by=(d,rev)=>d.edits?.[rev]?names.get(d.edits[rev])||'TA':'';
+function versions(d) {
   const links=[{rev:d.rev,updated:d.updated},...d.history];
-  form(old?'revert':'edit',d,d.title,h`<small>${kind(d.kind)} · v${d.reading} · ${time(d.at)}</small>
+  return links.length>1&&h`<details><summary>${t('versions')}</summary>
+      ${links.map(p=>button('version','v'+p.rev+' · '+time(p.updated)+(by(d,p.rev)?' · '+by(d,p.rev):''),p.rev===d.reading?'chosen':'',p.rev))}</details>`;
+}
+async function loadNames(d) {
+  if (!Object.values(d.edits||{}).some(id=>!names.has(id)))return;
+  try {
+    const data=await W.api('/api/characters');
+    names=new Map((data.characters||data).map(c=>[c.id,c.name]));
+  } catch { /* the version list still works without names */ }
+}
+async function asset(d) {
+  const old=d.reading!==d.rev,epoch=state.epoch;
+  form(old?'revert':'view',d,d.title,h`<small>${kind('file',d.title)} · v${d.reading} · ${time(d.at)}${by(d,d.reading)&&' · '+by(d,d.reading)}</small>
+    <div id="look" role="status"><p>${t('loading')}</p></div>
+    <div class="row">${button('fetch',t('download'),'primary')}${extOf(d.title).startsWith('htm')&&button('play',t('run'))}</div>
+    ${versions(d)}`,old?t('revert'):null);
+  const box=$('#look');
+  try {
+    const K=await kit(),p=await K.preview(d,fetchFile);
+    if (p.image)blobs.push(p.image);
+    if (!check(epoch)||!box.isConnected)return;
+    const made=K.describe(d).made;
+    // Every value in p.html was escaped by os/doc-write.js or work-files.js.
+    box.innerHTML=p.image?'<img src="'+K.esc(p.image)+'" alt="">':p.html;
+    if (made||p.note)box.insertAdjacentHTML('beforeend','<p>'+K.esc(t(made?'aiMade':'plainOnly'))+'</p>');
+  } catch(e) {
+    if (box.isConnected)box.textContent=t(/原檔不在/.test(e.message)?'asset_lost':'failed');
+  }
+}
+function doc(d) {
+  if (d.kind==='file')return asset(d);
+  const old=d.reading!==d.rev,editable=!old&&d.kind==='text';
+  form(old?'revert':'edit',d,d.title,h`<small>${kind(d.kind,d.title)} · v${d.reading} · ${time(d.at)}${by(d,d.reading)&&' · '+by(d,d.reading)}</small>
     ${d.kind==='table'&&h`<p>${t('read_only')}</p>`}
     <label>${t('body')}<textarea rows="10" maxlength="131072" name="text" ${editable?'':'readonly'}>${d.body}</textarea></label>
-    <div class="row">${button('download',t('export'))}${d.kind==='stage'?button('stage',t('openStage'),'primary'):button('copy',t('copy'))}</div>
+    <div class="row">${button('download',t('export'))}${d.kind==='text'&&/^html?$/.test(extOf(d.title))&&button('play',t('run'))}${old&&d.kind==='text'&&button('diff',t('diff'))}${d.kind==='stage'?button('stage',t('openStage'),'primary'):button('copy',t('copy'))}</div>
     ${d.kind==='knowledge'&&h`<p>${t('knowledgeBody')}</p>${!old&&button('knowledge',t('knowledgeOpen'),'primary')}`}
     ${editable&&h`<div class="row">${button('knowledge',t('knowledgeLink'))}</div>`}
     ${!old&&(d.kind==='stage'||editable)&&h`<div class="row">${button('quill','ANGEL Studio')}</div>`}
@@ -184,23 +246,96 @@ function doc(d) {
     ${d.kind==='table'&&h`<p>${t('selection')}</p><div class="row">
       ${button('remember',t('remember'))}${button('compose',t('compose'))}${button('agent',t('agent'))}
     </div>`}
-    ${links.length>1&&h`<details><summary>${t('versions')}</summary>
-      ${links.map(p=>button('version','v'+p.rev+' · '+time(p.updated),p.rev===d.reading?'chosen':'',p.rev))}</details>`}`,
+    ${editable&&h`<div class="as"><small>${t('exportAs')}</small><div class="row">${['docx','xlsx','pdf'].map((x,i)=>button('as',['Word','Excel','PDF'][i],'',x))}</div><p>${t('exportHint')}</p></div>`}
+    ${versions(d)}<div id="changes"></div>`,
     old&&d.kind==='text'?t('revert'):editable?t('save'):null);
 }
 function prompt(item) {
-  form('actions',item,item.title,h`${['rename','move','remove'].map(op=>button(op,t(op),op==='remove'?'warn':''))}`);
+  form('actions',item,item.title,h`${item.kind==='folder'&&button('share',t('share'))}${['rename','move','remove'].map(op=>button(op,t(op),op==='remove'?'warn':''))}`);
+}
+// Sharing is off until the user picks a character and a level here. Each
+// choice is saved at once; access is always resolved from the live tree.
+async function shareForm(id) {
+  const epoch=state.epoch;
+  const [grant,data]=await Promise.all([W.api(api+'/'+id+'/sharing'),W.api('/api/characters')]);
+  if (!check(epoch))return;
+  const own=new Map(grant.grants.map(g=>[g.actor,g]));
+  const roles=(data.characters||data).filter(c=>c?.id&&c.kind!=='npc'&&!c.data?.sandbox&&!c.data?.blocked)
+    .map((c,i)=>({id:c.id,name:c.name,i,...own.get(c.id)})).sort((a,b)=>!!b.mode-!!a.mode||a.i-b.i);
+  form('share',{id},t('share'),h`<p><b>${grant.title}</b></p><p>${t('shareHint')}</p>
+    ${!roles.length&&h`<p class="empty">${t('shareEmpty')}</p>`}
+    <div class="grants">${roles.map(c=>h`<label><span><b>${c.name}</b><small>${c.from&&t('shareFrom')+' '+c.from}</small></span>
+      <select data-actor="${c.id}" aria-label="${c.name}">${[['','shareOff'],['r','shareRead'],['w','shareWrite']].map(([v,k])=>
+        h`<option value="${v}" ${v===(c.mode||'')?'selected':''}>${t(k)}</option>`)}</select></label>`)}</div>`,null);
+}
+async function grantTo(select) {
+  const {id}=state.edit.item,epoch=state.epoch;
+  try {
+    const next=await W.api(api+'/'+id+'/sharing',{body:{actor:select.dataset.actor,mode:select.value}});
+    if (!check(epoch)||!select.isConnected)return;
+    const mine=next.grants.find(g=>g.actor===select.dataset.actor);
+    select.value=mine?.mode||'';
+    select.closest('label').querySelector('small').textContent=mine?.from?t('shareFrom')+' '+mine.from:'';
+    state.queued=true;
+    say(t('shareSaved'));
+  } catch(e) {
+    if (check(epoch)&&select.isConnected)await shareForm(id);
+    throw e;
+  }
+}
+// Text the editor can hold stays editable. Everything else is kept as the
+// original file. A name already in use gets a number.
+async function put(file,parent) {
+  const name=file.name.replace(/[\\/]/g,'-').normalize('NFC'),dot=name.lastIndexOf('.'),e=extOf(name);
+  const stem=(dot>0?name.slice(0,dot):name).slice(0,86),tail=dot>0?name.slice(dot):'';
+  if (!TEXT.test(e)&&!BINARY.test(e))throw Error('unsupported');
+  let text=null;
+  if (TEXT.test(e)&&file.size<=state.data.limit)try {
+    text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if (text.includes('\u0000'))text=null;
+  } catch { text=null; }
+  if (text===null&&file.size>state.data.assetLimit)throw Error('too_big');
+  for (let n=1;;n++) {
+    const title=n===1?stem+tail:stem+' ('+n+')'+tail;
+    try {
+      if (text!==null)return await W.api(api,{body:{op:'create',kind:'text',id:uuid(),parent,title,text}});
+      const body=new FormData();
+      body.append('file',file);body.append('meta',JSON.stringify({id:uuid(),title,parent}));
+      const res=await W.host.fetch(api+'/asset',{method:'POST',body}),data=await res.json().catch(()=>null);
+      if (!res.ok)throw Error(data?.error||'failed');
+      return data;
+    } catch(e2) {
+      if ((e2?.data?.error||e2.message)!=='name_conflict'||n>20)throw e2;
+    }
+  }
+}
+async function putAll(files) {
+  const epoch=state.epoch,parent=state.parent,missed=[];
+  let done=0;
+  for (const file of files.slice(0,20)) {
+    try { await put(file,parent);done++; }
+    catch(e) {
+      const why=e?.data?.error||e.message;
+      if (why==='profile_changed')throw e;
+      missed.push(file.name+' ('+t(['unsupported','too_big','asset_space','out_of_space','bad_filename'].includes(why)?why:'failed')+')');
+    }
+    if (!check(epoch))return;
+  }
+  await load();
+  if (!active())return;
+  say([done&&t('imported').replace('{n}',done),missed.length&&t('importMissed')+' '+missed.join('、'),files.length>20&&t('importMax')].filter(Boolean).join(' '),!!missed.length);
 }
 async function destination(op,item) {
   const epoch=state.epoch;
-  const {items}=await W.api(api+'?folders=1');
+  const {items,shares}=await W.api(api+'?folders=1');
   if (!check(epoch)||state.edit?.item?.id!==item.id&&op==='move')return;
   const index=new Map(items.map(d=>[d.id,d]));
   const folders=[['',t('root')]];
   for(const dir of items) {
     let p=dir; const titles=[];
     while(p && p.id!==item.id && titles.length<=12){titles.unshift(p.title);p=index.get(p.parent);}
-    if (!p)folders.push([dir.id,titles.join(' / ')]);
+    // Moving something here also shows it to those characters. Say so first.
+    if (!p)folders.push([dir.id,titles.join(' / ')+(shares?.[dir.id]?' ('+sharedCount(shares[dir.id])+')':'')]);
   }
   form(op,item,t(op),h`<b>${item.title}</b>
     ${op==='restore'&&txt('title',t('name'),item.title)}
@@ -231,6 +366,7 @@ function back() {
   W.back();
 }
 function exportText(title,text,stage=false) {
+  if (!stage&&TEXT.test(extOf(title)))return kit().then(async K=>K.save(title,await K.blob({kind:'text',title,body:text},fetchFile)));
   const url=URL.createObjectURL(new Blob([text],{type:stage?'application/json':'text/plain;charset=utf-8'}));
   const a=document.createElement('a');a.download=title.replace(/[\\/:*?"<>|]/g,'-')+(stage?'.stage.json':'.txt');a.href=url;
   document.body.append(a);a.click();a.remove();
@@ -245,7 +381,7 @@ async function action(key,id) {
   if (key==='trash') return navigate('','',!state.trash);
   if (key==='reset') return navigate(state.parent,'',state.trash);
   if (key==='next'||key==='prev') return navigate(state.parent,state.q,state.trash,key==='next'?state.data.next:Math.max(0,state.cursor-50));
-  if (!item&&key!=='knowledge')return;
+  if (!item&&!['knowledge','share'].includes(key))return;
   if (key==='agent'&&current?.kind==='table'&&active()) {
     clear();
     return W.go('Flow.html#table='+encodeURIComponent(current.id));
@@ -271,9 +407,37 @@ async function action(key,id) {
   if (key==='open') {
     if(item.kind==='folder')return navigate(item.id);
     const data=await W.api(api+'/'+item.id);
-    if (check(epoch))doc(data);
-  } else if (key==='actions')prompt(item);
-  else if (key==='download')exportText(current.title,$('textarea').value,current.kind==='stage');
+    if (!check(epoch))return;
+    await loadNames(data);
+    if (check(epoch))await doc(data);
+  } else if (key==='share')return shareForm(id||item.id);
+  else if (key==='actions')prompt(item);
+  else if (key==='fetch') {
+    const K=await kit();
+    try { K.save(current.title,await K.blob(current,fetchFile)); } catch { throw Error('asset_lost'); }
+  }
+  else if (key==='play') {
+    const K=await kit(),code=current.kind==='file'?await K.text(current,fetchFile):$('textarea').value;
+    if (!check(epoch))return;
+    sessionStorage.setItem('warmth.applab.open',JSON.stringify({name:current.title,code,at:Date.now()}));
+    if (!discard())return;
+    clear(); W.go('AppLab.html');
+  }
+  else if (key==='as') {
+    const text=$('textarea').value,K=await kit(),D=await K.writer();
+    if (id==='xlsx'&&extOf(current.title)!=='csv'&&!D.blocks(text).some(b=>b.k==='table'))throw Error('no_table');
+    const title=current.title.replace(/\.[a-z0-9]{1,8}$/i,'')||current.title;
+    const file=await D.make(id,text,{title,ai:!!current.edits?.[current.rev]});
+    if (check(epoch))K.save(title+'.'+id,file);
+  }
+  else if (key==='diff') {
+    const [K,now]=await Promise.all([kit(),W.api(api+'/'+current.id)]);
+    if (!check(epoch)||state.edit?.item!==current)return;
+    const d=K.diff(now.body,current.body);
+    $('#changes').innerHTML='<small>'+K.esc(t('diffHint'))+'</small>'+d.html;
+    $('#changes').scrollIntoView({block:'nearest'});
+  }
+  else if (key==='download')return exportText(current.title,$('textarea').value,current.kind==='stage');
   else if (key==='knowledge') {
     if (current && current.reading===current.rev && ['knowledge','text'].includes(current.kind)) {
       if(isDirty())return say(t('knowledgeDirty'),true);
@@ -298,7 +462,7 @@ async function action(key,id) {
   else if (key==='version') {
     if(!discard())return;
     const data=await W.api(api+'/'+current.id+'?at='+Number(id));
-    if (check(epoch)&&dialog.open&&current.id===state.edit?.item.id)doc(data);
+    if (check(epoch)&&dialog.open&&current.id===state.edit?.item.id)await doc(data);
   } else if (key==='restore'||key==='move')return destination(key,item);
   else if (key==='rename')form(key,item,t(key),txt('title',t('name'),item.title),t(key));
   else if (key==='remove')form('trash',item,t(key),h`<p>${item.title}</p><p>${t('trashHint')}</p>`,t(key));
@@ -353,15 +517,19 @@ list.addEventListener('submit',e=>{
 modal.addEventListener('submit',e=>{e.preventDefault();run(()=>save(e.target));});
 list.addEventListener('change',e=>{
   if(e.target.id!=='source')return;
-  const file=e.target.files[0];e.target.value='';
-  if (!file)return;
+  const files=[...e.target.files];e.target.value='';
+  if (!files.length)return;
   run(async()=>{
-    const epoch=state.epoch;
-    if (file.size>state.data.limit)throw Error('too_large');
+    const [file]=files,epoch=state.epoch;
+    // One plain text file opens as a draft first, so it can be checked.
+    if (files.length>1||!/^(txt|md|markdown)?$/.test(extOf(file.name))||file.size>state.data.limit)return putAll(files);
     const body=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
     if (body.includes('\u0000'))throw Error('failed');
     if(check(epoch))draft('text',file.name.slice(0,100),body);
   });
+});
+modal.addEventListener('change',e=>{
+  if (e.target.dataset.actor)run(()=>grantTo(e.target));
 });
 root.addEventListener('click',ev=>{
   const el=ev.target.closest('[data-op]');
@@ -377,6 +545,30 @@ W.handleBack=()=>{
   if (!state.closed&&(state.parent||state.q||state.trash||dialog.open)) {back();return true;}
   return false;
 };
+function asked() {
+  let ask=null;
+  try { ask=JSON.parse(sessionStorage.getItem(OPEN)); } catch { /* damaged */ }
+  sessionStorage.removeItem(OPEN);
+  return ask&&typeof ask.id==='string'&&ask.owner===W.draftOwner()&&Date.now()-ask.at<60000?ask.id:'';
+}
+async function visit(id) {
+  let data;
+  try { data=await W.api(api+'/'+encodeURIComponent(id)); }
+  catch(e) { await navigate();throw e; }
+  if (!active())return;
+  await navigate(data.parent);
+  if (!active())return;
+  await loadNames(data);
+  if (active())await doc(data);
+}
+// While hidden or busy the request stays, and is picked up afterwards.
+function openAsked() {
+  if (!active()||state.busy)return false;
+  const id=asked();
+  if (!id||dialog.open&&!discard())return false;
+  clear();run(()=>visit(id));
+  return true;
+}
 document.addEventListener('warmth:lang',()=>{translate();if(!dialog.open)render();});
 translate();
 if (!W.live) say(t('unavailable'),true);
@@ -385,7 +577,7 @@ else {
   W.on(ev=>{
     if(!active()||ev.type!=='refresh'||!['files:change','core:privacy','all'].includes(ev.scope))return;
     if (dialog.open||state.busy)state.queued=true;
-    else run(()=>load());
+    else refresh();
   });
   W.onVisibility(on=>{
     state.live=on;
@@ -395,6 +587,6 @@ else {
       if (state.busy||dialog.open)return W.toast(I.t('find.editing'));
       return run(()=>visitResult(request));
     }
-    if (!dialog.open) run(()=>load());
+    if (!openAsked()&&!dialog.open) run(()=>load());
   });
 }

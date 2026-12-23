@@ -36,7 +36,7 @@ const lessons=['ja','ko','en','zh','fr','de','it','pt','ru','vi','id','th','es']
 const sdkEntries=['os/Developer.html','os/MyApp.html','os/AppLab.html'];
 const sdkAssets=[...sdkEntries,'yw-release.js','os/market-api.js','os/developer/editions.mjs','os/developer/keys.mjs','os/developer/handoff.mjs',
   'os/shared/markup.mjs','os/skin/MyApp.css','os/skin/AppLab.css','os/ai-maker.js',
-  'os/myapps.js','os/myapp.js','os/applab.js','os/applab.css','os/applab-tpl.js',
+  'os/myapps.js','os/myapp.js','os/applab.js','os/lab-run.js','os/lab-run.css','os/applab.css','os/applab-tpl.js',
   ...['app.mjs','player.mjs','strings.mjs','example.mjs','styles.css'].map(name=>'os/developer/'+name)];
 const casebook='os/Casebook.html';
 const caseFiles=[casebook,...['app.mjs','art.mjs','casefiles.mjs','guide.mjs','session.mjs','sheets.mjs',
@@ -94,7 +94,7 @@ const chatFiles=[
   ['os/chat-tidy.js','os/chat-tidy.css'],
   ['os/chat-travel.js','os/travel-steps.js'],
   ['os/chat-more.js','os/chat-more.css'],
-  ['os/chat-files.js','os/chat-files.css'],
+  ['os/chat-files.js','os/chat-files.css','os/chat-docs.js'],
   ['os/chat-forms.js','os/chat-forms.css'],
   ['os/chat-real.js','os/mood-store.js','os/state-engine.js'],
   ['os/chat-call.js','os/chat-call.css'],
@@ -468,7 +468,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===museum)),[...museumFiles,'os/state-engine.js','os/context-menu.js','os/favorites.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===linkApp)),linkClient);
-    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/vn.js','os/chat-files.js','os/chat-files.css']);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/vn.js','os/chat-files.js','os/chat-files.css','os/chat-docs.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===art)),artFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===skin)),skinFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);

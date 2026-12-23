@@ -13,7 +13,7 @@ const between=(start,end)=>{
 };
 const pending=[],cards=[],memories=[],stores=[];
 const context={
-  AbortController,st:JSON.parse,cv:String,Wi(){},ywCrOn:()=>false,ywCallMark(){},ywTouchCtx(){},
+  AbortController,st:JSON.parse,cv:String,Wi(){},ywCrOn:()=>false,ywCallMark(){},ywTouchCtx(){},ywMP:()=>({longTerm:true}),
   Rt:()=>({id:'chat'}),ot:()=>({nickname:'測試'}),zA:()=>null,
   Et(e,m){cards.push(m.meta.callId);},$s(e,id,m){memories.push(m.content);},
   OJ(e,c,text,ctrl){
@@ -24,7 +24,7 @@ const context={
 const calls=runInNewContext([
   between('function ou(e, A) {','async function Kf('),
   between('/** 接起來的第一句（不是串流）','function ywCallRules('),
-  between('function ywQuietOn(e, convId) {','// 這段聊天的新訊息為什麼不納入記憶'),
+  between('function ywNoMemWhy(e, convId) {','// ───────── 悄悄話（12/12）：隨訊息'),
   between('/** 你拍的還沒送出去的照片','/** 通話留影：'),
   between('function ywCallSay(c, e, A, E) {','async function SAA('),
   '({get:ou,save:ru,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA})'
@@ -34,7 +34,7 @@ const create=()=>{
   stores.push(sql);
   sql.exec(`CREATE TABLE collection(kind TEXT,id TEXT,data TEXT,created_at INTEGER,PRIMARY KEY(kind,id));
     CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);
-    CREATE TABLE conversations(id TEXT PRIMARY KEY,settings TEXT);`);
+    CREATE TABLE conversations(id TEXT PRIMARY KEY,settings TEXT,type TEXT,members TEXT);`);
   return {now:()=>new Date(1000),db:{
     run:(query,...args)=>sql.prepare(query).run(...args),
     get:(query,...args)=>sql.prepare(query).get(...args),
@@ -71,7 +71,7 @@ try {
     lines:record(e,'close'),value,cards:cards.filter(x=>x==='close').length,memories:memories.length};
 
   // 聊天設成「只看不記」：掛斷照樣留通話卡片，但不寫進 TA 的記憶
-  const quiet=create();quiet.db.run("INSERT INTO conversations VALUES('chat','{\"quiet\":true}')");
+  const quiet=create();quiet.db.run("INSERT INTO conversations(id,settings) VALUES('chat','{\"quiet\":true}')");
   add(quiet,'hush');const hush=calls.say(quiet,'hush','這句別記');last('hush').resolve('好');await hush;
   await calls.end(quiet,'hush');
   report.quiet={cards:cards.filter(x=>x==='hush').length,memories:memories.length};

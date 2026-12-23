@@ -76,11 +76,11 @@ const CASE_BUNDLE=["os/Casebook.html","os/casebook/app.mjs","os/casebook/art.mjs
 const SDK_BUNDLE=["os/Developer.html","yw-release.js","os/market-api.js","os/developer/editions.mjs","os/developer/keys.mjs","os/developer/handoff.mjs",
   "os/developer/app.mjs","os/developer/player.mjs","os/developer/example.mjs",
   "os/developer/strings.mjs","os/developer/styles.css","os/myapps.js","os/MyApp.html","os/myapp.js","os/applab.css","os/skin/MyApp.css",
-  "os/AppLab.html","os/applab.js","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
+  "os/AppLab.html","os/applab.js","os/lab-run.js","os/lab-run.css","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
 const SDK_PLAYER_COPIES = [
   ["os/MyApp.html",2463,"0b3201168a749c0aaa87012c0d03f0194954a360a7e53b87b6ee7acaa6b0453b"],
   ["os/myapp.js",3937,"396ede74cf2e082c4bd26d0a43723dfd655beb3278084d881f4cbfe6ae98f420"],
-  ["os/myapps.js",21245,"692e6c0d28cfab31e1feeb7f245eec133d28a61fefbde6af9bcb4060f4c7ced4"],
+  ["os/myapps.js",21870,"af93a52dbbf572ef1129519ad99906f781544d010b0ec9a7c5c423b06d7e73b7"],
   ["os/applab.css",9006,"ef9143fb02744e0d078fdc228262f61f204c05163d64277e70dd59a684d2aac1"],
   ["os/skin/MyApp.css",293,"0127a76e56713f4a6a6d6e560bd09615666946572b5a0e6502cc8a3e24eb1a2f"],
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
@@ -91,7 +91,7 @@ const SDK_PLAYER_COPIES = [
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",246313,"2fce0e1e326476bccf02f3624106120e6939f2800760b78047c1cc4cc7fbe57a"],
+  ["os/i18n.js",253708,"f2acd49bb11fb677426958b8675bee43d21c50a72f1ba681011dd50c35b0e474"],
   ["yw-idn.js",32874,"31e6dce60702a47535aadf5849837a98cae00e77d4a7aa95086d598e7f8db33f"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
@@ -161,7 +161,7 @@ const SHARED_UI = ["os/shared/markup.mjs", "os/shared/uuid.mjs"];
 const KNOWLEDGE_BUNDLE = ["os/Knowledge.html","os/knowledge/app.mjs","os/knowledge/art.mjs","os/knowledge/core.mjs",
   "os/knowledge/document.mjs","os/knowledge/graph.mjs","os/knowledge/search.mjs","os/knowledge/sources.mjs",
   "os/knowledge/strings.mjs","os/knowledge/styles.css","os/knowledge/views.mjs"];
-const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", ...SHARED_UI];
+const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", "os/work-files.js", "os/work-files.css", ...SHARED_UI];
 // Retain the editor and file paths for a previously visited dressing room
 // or theater. Only a prior renderer download opts into its heavy runtime.
 const STAGE_BUNDLE=["os/Stage.html","os/stage/app.mjs","os/stage/cast.mjs","os/stage/media.mjs",
@@ -281,7 +281,7 @@ const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js"
 const APP_REOPEN = [
   [...LINK_BUNDLE, SHARED_REVIEW],
   [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js"],
-  [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js","os/chat-files.js","os/chat-files.css"],
+  [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js","os/chat-files.js","os/chat-files.css","os/chat-docs.js"],
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
   [...FLOW_BUNDLE, "os/mcp.js?v=20261216-mobile1"], FLOW_RUNNER,
   THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
@@ -322,7 +322,7 @@ const CHAT_REOPEN = [
   ["os/chat-channels.js", "os/chat-channels.css"],
   ["os/chat-travel.js", "os/travel-steps.js"],
   ["os/chat-more.js", "os/chat-more.css"],
-  ["os/chat-files.js", "os/chat-files.css"],
+  ["os/chat-files.js", "os/chat-files.css", "os/chat-docs.js"],
   ["os/chat-forms.js", "os/chat-forms.css"],
   ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
   ["os/chat-call.js", "os/chat-call.css"],
@@ -385,8 +385,8 @@ const SHELL_LIST = [
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
   ...NOTES_BUNDLE, ...NOTE_REVIEW, ...ALBUM_BUNDLE, ...GROUP_BUNDLE, ...MEMORY_BUNDLE,
   "os/chat-err.js", "os/home-chat.js", "yw-chat-sync.js", "yw-gift.js", "yw-call-avatar.js", "os/char-alts.js", "os/char-gone.js",
-  "os/dream-store.js", "os/ledger-agent.js", "os/music-shelf.js", "os/music-ta.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js",
-  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-gift.css", "os/chat-gift.js", "os/chat-more.css", "os/chat-more.js", "os/chat-files.css", "os/chat-files.js",
+  "os/dream-store.js", "os/ledger-agent.js", "os/music-shelf.js", "os/music-ta.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js", "os/ws-tools.js",
+  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-gift.css", "os/chat-gift.js", "os/chat-more.css", "os/chat-more.js", "os/chat-files.css", "os/chat-files.js", "os/chat-docs.js",
   "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-travel.js", "os/chat-visit.css", "os/chat-visit.js",
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
@@ -559,7 +559,7 @@ const STARTUP_COPIES = [
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
   ["os/stk-plus.js",86812,"a0a93d908a6fc70f076f70dee93a77a81b30a16e751d02bd0d9af5ee434d395a"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
-  ["os/vn.js",232561,"ba9e522e51c8425a622ffb0957e1767461681509324b9914a77345a09aab093a"],
+  ["os/vn.js",232788,"94cda0845a9a83772a942b72cd49280b4ad439a1e56d31c39076001ac5dc78ab"],
   ["os/write-style.css",6704,"de31b313f4910afcfb2801291c6edc3f6a70204b997449248ebfa0c9a6ebf918"],
   ["os/write-style.js",33503,"26dc3130125ffdbf10a0da9f32604292d82f4dd9a1b8860d4c6808bcf70f38f9"],
   ["os/wx-liquid.css",16063,"410fef60cc4c1e17e2cd3e4c2905583cb4d119839ffcc62e4adc77fb14343e04"],

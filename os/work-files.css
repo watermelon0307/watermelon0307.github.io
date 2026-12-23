@@ -1,0 +1,37 @@
+/* 文件預覽（os/doc-write.js 的 preview）、新舊差異、檔案標籤。虛擬檔案、聊天和確認卡共用，顏色跟著外層的文字色走。 */
+.dw { font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; text-align: start; }
+.dw > :first-child { margin-top: 0 !important; }
+.dw > :last-child { margin-bottom: 0 !important; }
+.dw :is(h2, h3, h4, h5) { margin: 18px 0 6px !important; line-height: 1.4; font-weight: 700; }
+.dw h2 { font-size: 19px !important; } .dw h3 { font-size: 16px !important; } .dw :is(h4, h5) { font-size: 14.5px !important; }
+.dw p { margin: 0 0 10px !important; font-size: 14px !important; color: inherit !important; }
+.dw .dw-li { display: flex; gap: 8px; margin: 0 0 4px !important; padding-left: calc(var(--l, 0) * 18px); }
+.dw .dw-li i { flex: none; min-width: 14px; font-style: normal; opacity: .7; font-variant-numeric: tabular-nums; }
+.dw blockquote { margin: 0 0 10px; padding: 2px 0 2px 12px; border-left: 3px solid color-mix(in srgb, currentColor 30%, transparent); opacity: .85; }
+.dw pre { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, currentColor 6%, transparent); font-size: 13px; line-height: 1.65; font-family: inherit; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.dw pre.mono, .dw code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+.dw code { padding: 1px 5px; border-radius: 5px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.dw hr { margin: 16px 0; border: 0; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.dw .dw-scroll { overflow-x: auto; margin: 0 0 12px; border-radius: 10px; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); overscroll-behavior-x: contain; }
+.dw table { border-collapse: collapse; min-width: 100%; font-size: 13px; line-height: 1.5; }
+.dw :is(th, td) { padding: 7px 10px; border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); text-align: start; vertical-align: top; max-width: 260px; min-width: 56px; }
+.dw tr:last-child td { border-bottom: 0; }
+.dw th { font-weight: 700; background: color-mix(in srgb, currentColor 7%, transparent); white-space: nowrap; }
+.dw :is(th, td).n { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dw .dw-more { opacity: .7; font-size: 12.5px !important; }
+.dw-diff { font: 13px/1.6 ui-monospace, "SF Mono", Menlo, Consolas, "PingFang TC", "Noto Sans TC", monospace; border-radius: 12px; overflow: auto; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent); -webkit-user-select: text; user-select: text; text-align: start; }
+.dw-diff > div { display: flex; gap: 8px; padding: 2px 10px; }
+.dw-diff i { flex: none; width: 12px; font-style: normal; font-weight: 700; text-align: center; }
+.dw-diff span { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dw-diff .da { background: rgba(46, 160, 100, .17); }
+.dw-diff .da i { color: #1D7A4A; }
+.dw-diff .dd { background: rgba(214, 84, 70, .15); }
+.dw-diff .dd i { color: #B4402F; }
+html.wk-night .dw-diff .da i { color: #7FE3BD; } html.wk-night .dw-diff .dd i { color: #FF9E8C; }
+.dw-diff .dc { opacity: .72; }
+.dw-diff .dg { justify-content: center; padding: 5px; font-size: 12px; opacity: .62; }
+.dw-stat { font-variant-numeric: tabular-nums; }
+/* 紙張造型的副檔名標籤：右上折角（和聊天的檔案卡同一種） */
+.yww-b { position: relative; display: grid; place-items: end center; box-sizing: border-box; flex: none; width: 36px; height: 42px; padding-bottom: 7px; border-radius: 7px 13px 7px 7px; font-size: 10px; line-height: 1.2; font-weight: 800; letter-spacing: .02em; color: #fff; background: var(--yww-t, #56657F); }
+.yww-b::after { content: ""; position: absolute; top: 0; right: 0; width: 12px; height: 12px; border-radius: 0 12px 0 5px; background: rgba(255, 255, 255, .42); }
+.yww-pdf { --yww-t: #C2453F; } .yww-word { --yww-t: #2F62B5; } .yww-sheet { --yww-t: #23794D; } .yww-code { --yww-t: #6C4FB3; } .yww-image { --yww-t: #A5653A; } .yww-text { --yww-t: #56657F; }
