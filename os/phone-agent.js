@@ -195,8 +195,10 @@
   }
   const who = (id) => chars.get(id) || { id: id || "", name: "TA", avatar: "" };
   const av = (c, cls) => c.avatar ? `<span class="${cls || "ywp-av"}"><img alt="" src="${esc(c.avatar)}"></span>` : `<span class="${cls || "ywp-av"}" aria-hidden="true">${esc(Array.from(c.name || "T").slice(-1)[0])}</span>`;
+  const rooms = () => window.fetch("/api/conversations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((list) => (Array.isArray(list) ? list : []));
+  const roomOf = (cid) => rooms().then((list) => list.find((c) => c.id === cid) || null).catch(() => null);
   function convOf(id) {
-    return window.fetch("/api/conversations", { cache: "no-store" }).then((r) => (r.ok ? r.json() : [])).then((list) => (Array.isArray(list) ? list : []).find((c) => c.type === "direct" && c.members && c.members[0] === id) || null).catch(() => null);
+    return rooms().then((list) => list.find((c) => c.type === "direct" && c.members && c.members[0] === id) || null).catch(() => null);
   }
 
   /* ============================================================
@@ -697,14 +699,16 @@
       handover: (res) => showCard({ by, kind: "deny", result: { ok: false, title: "交給妳來", text: res.text, tap: goRemote } }),
     };
     const conv = m && (m.conversationId || m.conversation_id);
-    Promise.resolve(conv || convOf(by).then((c) => (c ? c.id : ""))).then((cid) =>
-      T.propose({ tool: call.tool, params: call.params, by, byName: nm, conv: cid || "", authorized: perm(by).device, stillAllowed: (done) => perm(by).device && (done || !document.hidden), ui })
+    // 完全隔離的聊天室（或查不到是哪個聊天室）不沿用已開放的城市，照舊先問
+    const room = conv ? roomOf(conv) : convOf(by);
+    room.then((c) =>
+      T.propose({ tool: call.tool, params: call.params, by, byName: nm, conv: conv || (c ? c.id : ""), shared: !!c && c.type === "direct" && !!c.settings && c.settings.noRecall !== true, authorized: perm(by).device, stillAllowed: (done) => perm(by).device && (done || !document.hidden), ui })
     ).catch((e) => console.warn("[phone-tools]", e));
   }
 
   /* ---------- 給 AI 的動作清單（只有授權了才加進系統提示） ---------- */
   let noteCalls = 0, lastNote = { id: "", text: "" };
-  function note(character) {
+  function note(character, opt) {
     const id = character && (character.id || character);
     noteCalls++;
     const pm = perm(id);
@@ -727,10 +731,10 @@
     // 她真的這台裝置：另外授權（WARMTH Remote 的「真機」），只列這台現在真的做得到的工具
     if (pm.device && tools()) {
       let D = [];
-      try { D = tools().noteLines(); } catch { D = []; }
+      try { D = tools().noteLines({ by: id, shared: !(opt && opt.isolated) }); } catch { D = []; }
       if (D.length) {
         const where = String(D.shift()).replace(/^__/, "");
-        t += " 【目前裝置】對方另外允許你用工具操作他真的這台裝置（現在是" + where + "）。做法跟上面一樣：回覆最後加一個手機標記，一則最多一個；系統會先問過他、真的去做，再把真實結果告訴你，你再決定下一步或告訴他結果。可以用的只有：" + D.join("；") +
+        t += " 【目前裝置】對方另外允許你用工具操作他真的這台裝置（現在是" + where + "）。做法跟上面一樣：回覆最後加一個手機標記，一則最多一個；系統會先問過他（標明已開放的除外）、真的去做，再把真實結果告訴你，你再決定下一步或告訴他結果。可以用的只有：" + D.join("；") +
           "。規則：只在他要你幫忙、或真的有幫助時才用；沒有拿到真實結果之前不能說已經做好；結果寫「看不到」的就照實說看不到；付款、驗證碼、密碼、登入、年齡確認、系統安全設定一律請他自己來，不要嘗試；清單以外的事（在別的 App 裡點按、打字、傳訊息、刪東西）你做不到，照實說。";
       }
     }

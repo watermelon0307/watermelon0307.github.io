@@ -11,6 +11,7 @@ const streetFiles=[...['street','miniature','districts','commuter'].map(n=>'os/c
 const tideFiles=['islands','tide-grid','tide-work','tide-engine','tide-journal','tide-art','tide-panels'].map(n=>'os/city/'+n+'.mjs');
 const tideView='os/city/tide-street.mjs';
 const companyFiles=[...['company','company-map','relay','outing','plan'].map(n=>'os/city/'+n+'.mjs'),'os/shared/live.mjs','os/shared/link-room.mjs'];
+const meetings=['os/city/meet.mjs','os/city/meet-model.mjs','os/city/garden.mjs','os/city/garden-model.mjs'];
 const harbor=['os/city/harbor.mjs','os/city/harbor-model.mjs'];
 const panes=['os/city/glass.mjs','os/city/glass-grid.mjs'];
 let visited=false,used3d=false,team=false;
@@ -31,7 +32,7 @@ async function cityFromAlbum(f){
   await homePage(f);return enter(f);
 }
 export function partialFiles(){
-  return ['os/voyage/views.mjs','os/city/engine.mjs','os/city/tide-engine.mjs','os/city/tide-journal.mjs',...(used3d?['os/city/districts.mjs',tideView]:[]),...(team?['os/city/outing.mjs',...panes,...harbor]:[])];
+  return ['os/voyage/views.mjs','os/city/engine.mjs','os/city/tide-engine.mjs','os/city/tide-journal.mjs',...(used3d?['os/city/districts.mjs',tideView]:[]),...(team?['os/city/outing.mjs',...panes,...harbor,...meetings]:[])];
 }
 const common=['os/album-store.js','yw-voyage.js','os/Dream.html','os/rating.js','os/shared/markup.mjs','os/shared/uuid.mjs'];
 async function visit(page){
@@ -103,7 +104,7 @@ export async function verify(page,build,boot){
       result[path]=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
     }
     return result;
-  },{build,team,files:[...files,...common,...coastFiles,...tideFiles,...(used3d?[...streetFiles,tideView]:[]),...(team?[...companyFiles,...panes,...harbor]:[])]});
+  },{build,team,files:[...files,...common,...coastFiles,...tideFiles,...(used3d?[...streetFiles,tideView]:[]),...(team?[...companyFiles,...panes,...harbor,...meetings]:[])]});
   for(const [path,hash] of Object.entries(hashes)){
     const body=await readFile(new URL('../../'+path,import.meta.url));
     assert.equal(hash,createHash('sha256').update(body).digest('hex'),path);
