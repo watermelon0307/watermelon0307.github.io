@@ -19,7 +19,7 @@ window.WarmthDidi = function ({
     const s = find();
     const action = live(s) ? '查詢出行' : !s ? '連接滴滴' : !s.on ? '已停用 · 管理' : '重新連接';
     return (
-      '<div class="cn-reader"><div><b>滴滴出行</b><p>用個人 Key 查地點、路線和預估車資，不會叫車。</p></div>' +
+      '<div class="cn-reader"><div><b>滴滴出行</b><p>查路線與車資，不會叫車</p></div>' +
       '<button type="button" class="cn-mini go" data-a="didi" data-id="didi">' +
       action +
       '</button></div>'

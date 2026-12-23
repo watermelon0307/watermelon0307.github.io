@@ -56,7 +56,8 @@
 /* 清單 */
 .ac-sec { margin: 22px 4px 6px; font: 600 12px var(--sans); letter-spacing: .16em; color: var(--ink3); }
 .ac-list { border-radius: var(--r); background: var(--surf); box-shadow: var(--edge), var(--shadow); overflow: hidden; }
-.ac-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 16px; text-align: left; min-height: 56px; }
+.ac-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 7px 16px; text-align: left; min-height: 52px; }
+.ac-row:has(.ac-rt small:not(:empty)) { min-height: 62px; }
 .ac-row + .ac-row { border-top: 1px solid var(--line); }
 .ac-row .ac-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; flex: none; color: var(--acc); background: var(--accsoft); }
 .ac-row .ac-ic svg { width: 18px; height: 18px; }

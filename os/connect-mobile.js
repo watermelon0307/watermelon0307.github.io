@@ -3,14 +3,14 @@
 window.WarmthMobileTools = function ({ M, esc, live, openSheet, sheetOpen, openServer, testServer, paint, toast }) {
   const entries = new Map([
     ['baidu', {
-      title: '百度地圖', hint: '用個人 AK 查地點、路線、天氣與路況。', action: '連接地圖',
+      title: '百度地圖', hint: '地點・路線・路況', action: '連接地圖',
     }],
     ['wechat-moments', {
-      title: '微信朋友圈', hint: '寫好草稿，複製或分享至微信後自行發佈。', action: '寫朋友圈',
+      title: '微信朋友圈', hint: '擬好草稿，自行發布', action: '寫朋友圈',
       tools: ['send_moments'], port: 8804,
     }],
     ['xiaohongshu', {
-      title: '小紅書', hint: 'xpzouying 版，需自己的服務與掃碼登入。', action: '連接個人服務',
+      title: '小紅書', hint: '需個人服務與掃碼登入', action: '連接個人服務',
       tools: ['check_login_status','get_login_qrcode','search_feeds'], port: 8807,
     }],
   ]);

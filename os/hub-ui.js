@@ -471,7 +471,7 @@
   function ctx() { return { favs: Object.keys(FAV.items).filter(isFav), views: prefs.personal ? VIEWS.r : [], log: prefs.personal ? ls(K.log, []) : [], viewCount: function (c) { return VIEWS.n[c.id] || 0; }, now: Date.now() }; }
   H.ctx = ctx;
   function homeHtml() {
-    var h = '<section class="hb-hero"><div class="kick">ANGEL.NET // CHARACTER HUB</div><h1>遇見一個新的人。</h1>';
+    var h = '<section class="hb-hero"><h1>遇見一個新的人。</h1>';
     var hot = E.boards(ls(K.log, []), S.list).tags.slice(0, 6).map(function (x) { return x[0]; });
     var quick = D.uniq(hot.concat(['溫柔', '傲嬌', '外冷內熱', '幽默', '黏人', '理性', '腹黑', '毒舌'])).slice(0, 10);
     h += '<div class="hb-quick">' + quick.map(function (t) { return '<button class="hb-tag" data-a="qtag" data-v="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div></section>';

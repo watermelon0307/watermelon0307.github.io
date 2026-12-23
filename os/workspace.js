@@ -180,8 +180,7 @@
     const sum = [];
     if (S.week && S.week.d) { const n = dayCount(S.week.d,ymdOf(today())); sum.push(n ? '今天 ' + n + ' 個安排' : '今天沒有排定的安排'); }
     if (S.todos && S.todos.list) { const n = S.todos.open; sum.push(n ? n + ' 件待辦還沒做' : S.todos.done ? '待辦都做完了' : '還沒有待辦'); }
-    $('ws-hero').innerHTML = '<p class="wk-kicker">' + ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][d.getDay()] + ' · ' + p2(d.getMonth() + 1) + '.' + p2(d.getDate()) + '</p>' +
-      '<h2 class="ws-date">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日<span>週' + WD[d.getDay()] + '</span></h2>' +
+    $('ws-hero').innerHTML = '<h2 class="ws-date">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日<span>週' + WD[d.getDay()] + '</span></h2>' +
       (sum.length ? '<p class="ws-sum">' + esc(sum.join(' · ')) + '</p>' : '') + stats;
   }
   async function loadToday() {
@@ -233,7 +232,7 @@
     const open = t.list.slice(0,Math.min(TODO_SHOW,t.open)).filter(x=>x.doneAt==null), doneN=t.done;
     const add = '<form class="ws-add" data-f="todo"><label class="ws-vh" for="ws-td-in">新增一件待辦</label><input id="ws-td-in" class="wk-input" maxlength="120" placeholder="新增一件待辦" autocomplete="off" enterkeyhint="done"' + (S.addBusy ? ' disabled' : '') + '><button type="submit" class="ws-add-b" aria-label="加進待辦"' + (S.addBusy ? ' disabled' : '') + '>' + svg('plus') + '</button></form>';
     let html = add;
-    if (!open.length) html += empty(doneN ? '待辦都做完了' : '還沒有待辦', doneN ? '做完的 ' + doneN + ' 件在「全部待辦」裡。' : '在上面寫一件，或在聊天裡請 TA 幫你記；TA 記的會寫「TA（名字）幫你加的」。');
+    if (!open.length) html += empty(doneN ? '待辦都做完了' : '還沒有待辦', doneN ? '做完的 ' + doneN + ' 件在「全部待辦」裡。' : '也可在聊天中請 TA 幫你記。');
     else {
       html += '<ul class="ws-tds">' + open.slice(0, TODO_SHOW).map((x) => todoRow(x, true)).join('') + '</ul>';
       if (t.open > TODO_SHOW) html += '<p class="ws-more">還有 ' + (t.open - TODO_SHOW) + ' 件，' + go('Settings.dc.html#todo', '到全部待辦看') + '</p>';
@@ -306,7 +305,7 @@
     right('pins', pins.length ? '<span class="ws-count wk-num">' + pins.length + ' / ' + PIN_MAX + '</span>' : '');
     const nd = notesDb(), notes = nd.notes || [];
     let html = '';
-    if (!pins.length) html = empty('還沒有釘選', '把常看的備忘錄、要盯著的待辦釘在這裡。待辦右邊的圖釘也可以釘。');
+    if (!pins.length) html = empty('還沒有釘選', '釘選常看的備忘錄與待辦。');
     else {
       html = '<ul class="ws-pins">' + pins.map((p) => {
         if (p.type === 'note') {
@@ -665,8 +664,8 @@
     const openN = notes.filter((n) => !n.lock).sort((a, b) => (+b.at || 0) - (+a.at || 0));
     const dy = diaryBooks();
     let html = '<div class="ws-files">';
-    if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Files.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.title') || '虛擬檔案') + '</b><small>' + esc(window.WarmthI18n?.t('files.sub') || '資料夾、文件、戰役紀錄與回收站') + '</small></span></button></div>';
-    if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="GitHub.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('github.title') || 'GitHub 倉庫') + '</b><small>' + esc(window.WarmthI18n?.t('github.sub') || '把檔案帶進來改，確認後再推回去') + '</small></span></button></div>';
+    if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Files.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.title') || '虛擬檔案') + '</b><small>' + esc(window.WarmthI18n?.t('files.sub') || '資料夾・文件・回收站') + '</small></span></button></div>';
+    if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="GitHub.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('github.title') || 'GitHub 倉庫') + '</b><small>' + esc(window.WarmthI18n?.t('github.sub') || '匯入修改，確認後推送') + '</small></span></button></div>';
     if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Knowledge.html"><span class="ws-file-i">' + svg('note') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.knowledge') || '知識庫') + '</b><small>' + esc(window.WarmthI18n?.t('files.knowledgeHint') || '專案、心智圖與摘錄搜尋') + '</small></span></button></div>';
     if (live()) html += '<div class="ws-file"><button type="button" class="ws-file-h" data-go="Stage.html"><span class="ws-file-i">' + svg('folder') + '</span><span><b>' + esc(window.WarmthI18n?.t('files.newStage') || '分鏡劇場') + '</b><small>' + esc(window.WarmthI18n?.t('files.stageNote') || '選角、劇本與多結局演出') + '</small></span></button></div>';
     // 備忘錄

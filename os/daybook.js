@@ -135,8 +135,8 @@
     function overlay(cycleEmpty) {
       const lv = local(), sel = S.sel, h = [];
       const one = (k, t, s) => '<label><span>' + t + '<small>' + s + '</small></span><input type="checkbox" role="switch" data-ov="' + k + '"' + (lv[k] ? ' checked' : '') + '></label>';
-      if (sel === 'all' || sel === 'cycle') h.push(one('cycle', T('ovCycle', '疊上生理期'), lv.cycle && cycleEmpty ? T('ovCycleNone', '月汐裡還沒有紀錄') : T('ovLocal', '只畫在這台裝置的畫面上，不進行事曆，TA 也看不到')));
-      if (sel === 'all' || sel === 'memo') h.push(one('notes', T('ovNotes', '疊上備忘錄的提醒'), T('ovNotesSub', '沒上鎖、設了提醒的筆記。同樣只畫在這台裝置')));
+      if (sel === 'all' || sel === 'cycle') h.push(one('cycle', T('ovCycle', '疊上生理期'), lv.cycle && cycleEmpty ? T('ovCycleNone', '月汐裡還沒有紀錄') : T('ovLocal', '僅本機可見，TA 看不到')));
+      if (sel === 'all' || sel === 'memo') h.push(one('notes', T('ovNotes', '疊上備忘錄的提醒'), T('ovNotesSub', '僅本機可見，不含上鎖筆記')));
       return h.length ? '<div class="db-ov">' + h.join('') + '</div>' : '';
     }
     function drawList() {
@@ -144,7 +144,7 @@
       if (S.dead || !el) return;
       const keep = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute('data-f') : '';
       const left = el.querySelector('.db-chips') ? el.querySelector('.db-chips').scrollLeft : 0;
-      let h = '<div class="db-head"><div><b>' + T('title', '日程總表') + '</b><small>' + T('sub', '接下來的日子都在這裡') + '</small></div>' +
+      let h = '<div class="db-head"><div><b>' + T('title', '日程總表') + '</b><small>' + T('sub', '生日・紀念日・節日') + '</small></div>' +
         '<button type="button" class="db-btn" data-a="view" data-f="view">' + (S.view === 'month' ? T('list', '清單') : T('month', '月曆')) + '</button><button type="button" class="db-btn pri" data-a="add" data-f="add">' + T('add', '新增') + '</button></div>';
       if (!W || !W.live) { el.innerHTML = h + '<p class="db-msg">要從餘溫主畫面打開，才讀得到你的日程。</p>'; return; }
       h += '<div class="db-chips" role="group" aria-label="' + T('filter', '要看哪一類') + '">' + [['all', T('all', '全部')]].concat(KINDS.map((k) => [k[0], T(k[0], k[1])])).map((k) => '<button type="button" class="db-chip" data-a="kind" data-k="' + k[0] + '" data-f="k-' + k[0] + '" aria-pressed="' + (S.sel === k[0]) + '">' + (k[0] === 'all' ? '' : '<span class="db-dot"></span>') + k[1] + '</button>').join('') + '</div>';
@@ -212,7 +212,7 @@
       const el = o.meet, p = S.pair;
       if (S.dead || !el || !p) return;
       if (p.err) { el.innerHTML = '<section class="db-meet" aria-label="' + T('meet', '相遇紀念') + '"><div class="db-empty">' + T('meetErr', '讀不到你和 TA 的資料。') + '<br><button type="button" class="db-btn" data-a="pair">' + T('again', '再讀一次') + '</button></div></section>'; return; }
-      if (p.none) { el.innerHTML = '<section class="db-meet" aria-label="' + T('meet', '相遇紀念') + '"><p class="db-empty">還沒有 TA。加了角色之後，這裡會從你們認識那天開始數。</p></section>'; return; }
+      if (p.none) { el.innerHTML = '<section class="db-meet" aria-label="' + T('meet', '相遇紀念') + '"><p class="db-empty">加入角色後，從認識那天起算</p></section>'; return; }
       const list = ((S.days && S.days.items) || []).filter((x) => x.char === p.id), couple = list.find((x) => x.from === 'start');
       const own = window.WarmthTogether ? window.WarmthTogether.get(p.id) : '', start = own || (couple ? couple.date : ''), from = start || ymd(new Date(p.since)), n = diff(ymd(new Date()), from) * -1 + 1;
       const d = dOf(from), next = list.filter((x) => x.in >= 0 && x.from !== 'start').map((x) => ({ t: x.show, in: x.in }));

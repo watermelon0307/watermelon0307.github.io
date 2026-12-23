@@ -1235,15 +1235,15 @@ class Component extends DCLogic {
   weekVals(s, live, wkv, sel, byDay, evs) {
     const d0 = wkv.days[0], d6 = wkv.days[6], WD = ['一', '二', '三', '四', '五', '六', '日'], c = s.cal;
     const title = (d0.getFullYear() !== wkv.today.getFullYear() ? d0.getFullYear() + ' 年 ' : '') + (d0.getMonth() + 1) + ' 月 ' + d0.getDate() + ' 日 – ' + (d6.getMonth() !== d0.getMonth() ? (d6.getMonth() + 1) + ' 月 ' : '') + d6.getDate() + ' 日';
-    const sub = s.wkOff === 0 ? '本週 · 點一天看安排' : (s.wkOff < 0 ? -s.wkOff + ' 週前' : s.wkOff + ' 週後') + ' · 點一天看安排';
+    const sub = s.wkOff === 0 ? '本週' : s.wkOff < 0 ? -s.wkOff + ' 週前' : s.wkOff + ' 週後';
     let msg = '';
     const date=this.ymd(wkv.days[sel]), count=c.dayCounts?.[date]??evs.length;
     const partial=c.st==='ok'&&count>evs.length;
-    if (!live) msg = '要從餘溫主畫面打開，才讀得到你的行事曆。';
+    if (!live) msg = '請從餘溫主畫面開啟';
     else if (partial) msg=this.tr('agenda.days','這天共 {n} 筆').replace('{n}',count);
     else if (c.st === 'err') msg = '讀不到這週的安排：' + c.err;
-    else if (c.st !== 'ok' && !evs.length) msg = '正在讀這週的安排…';
-    else if (c.st === 'ok' && !evs.length) msg = c.items.length ? '這天沒有安排。' : (s.wkMode === 'mine' ? '這週沒有安排。有到期日的待辦、你的計畫、TA 答應的提醒和約會、生日和紀念日，都會排在這裡。' : '這週沒有安排，TA 們這週也還沒有排好的行程。');
+    else if (c.st !== 'ok' && !evs.length) msg = '讀取中…';
+    else if (c.st === 'ok' && !evs.length) msg = c.items.length ? '這天沒有安排' : (s.wkMode === 'mine' ? '這週沒有安排' : 'TA 們這週沒有行程');
     // 讀不到的照實說：還沒到能看行程的關係、那天是沒接上 AI 的範本（API 的 notes），這週超過 2000 筆沒載入完
     const notes = [];
     if (c.st === 'ok') {

@@ -642,26 +642,26 @@
   /* ---------- 分頁 ---------- */
   var SEC = {
     '': { n: '總覽', ic: 'core' },
-    mobile: { n: '手機工具', ic: 'grid', d: '麥當勞、滴滴、百度地圖、微信朋友圈、小紅書與網頁閱讀' },
-    hub: { n: '服務', ic: 'globe', d: '想接的平台，和它們現在真正的狀態' },
-    food: { n: '外賣', ic: 'bag', d: '美團外賣（社群 MCP）與各地官方外賣平台' },
-    market: { n: '工具市集', ic: 'grid', d: '可以加進來的 MCP Server，一鍵帶入設定' },
-    qq: { n: 'QQ Bot', ic: 'plug', d: 'QQ 官方機器人 · 綁定角色、訊息與記憶' },
-    mcp: { n: 'MCP Server', ic: 'plug', d: '自己加一台，餘溫會真的連上去問它有哪些工具' },
-    perm: { n: '工具權限', ic: 'shield', d: 'TA 可以做到哪裡；交易類每次都要你點頭' },
-    roles: { n: '角色權限', ic: 'key', d: '每個角色、每個工具一個等級 L0–L4' },
-    explorer:{n:'工具探索',ic:'plug',d:'跨服務搜尋、檢查參數及執行測試'},
-    resources:{n:'資源與提示詞',ic:'globe',d:'探索 MCP 資源、動態模板及提示詞'},
+    mobile: { n: '手機工具', ic: 'grid', d: '麥當勞・滴滴・百度地圖' },
+    hub: { n: '服務', ic: 'globe', d: '各平台的連線狀態' },
+    food: { n: '外賣', ic: 'bag', d: '美團與各地外賣平台' },
+    market: { n: '工具市集', ic: 'grid', d: '一鍵加入 MCP 服務' },
+    qq: { n: 'QQ Bot', ic: 'plug', d: '綁定角色・訊息・記憶' },
+    mcp: { n: 'MCP Server', ic: 'plug', d: '自訂伺服器與工具' },
+    perm: { n: '工具權限', ic: 'shield', d: '交易每次都需你確認' },
+    roles: { n: '角色權限', ic: 'key', d: '依角色設定工具等級' },
+    explorer:{n:'工具探索',ic:'plug',d:'搜尋並測試工具'},
+    resources:{n:'資源與提示詞',ic:'globe',d:'資源・模板・提示詞'},
     developer:{n:'開發者控制台',ic:'log',d:'服務診斷、格式與受影響工作流'},
-    memory:{n:'記憶橋接',ic:'key',d:'依角色、來源、日期檢索記憶與世界書'},
+    memory:{n:'記憶橋接',ic:'key',d:'檢索記憶與世界書'},
     skills:{n:'技能工作室',ic:'grid',d:'從發布版本封裝技能，匯入或匯出'},
     agent:{n:'WARMTH Agent',ic:'shield',d:'任務中心、核准、用量與執行紀錄'},
     runs:{n:'執行中心',ic:'log',d:'執行紀錄、操作確認與節點追蹤'},
     schedules:{n:'工作流排程',ic:'flow',d:'定時、週期和指定時間任務'},
     sandbox:{n:'隔離試跑',ic:'shield',d:'只執行本地資料轉換，禁止外部操作'},
-    linkDevices:{n:'WARMTH Link',ic:'globe',d:'配對裝置、同步訊息與觸發工作流'},
-    devices:{n:'裝置中心',ic:'globe',d:'查看這台裝置與可使用的系統能力'},
-    studio: { n: 'Flow Studio', ic: 'flow', d: '編排節點、發布版本、設定排程與審批' },
+    linkDevices:{n:'WARMTH Link',ic:'globe',d:'配對裝置・同步訊息'},
+    devices:{n:'裝置中心',ic:'globe',d:'這台裝置的系統能力'},
+    studio: { n: 'Flow Studio', ic: 'flow', d: '節點・排程・審批' },
     flows: { n: '自動化', ic: 'flow', d: '觸發條件 → 一串工具步驟，隨時可以取消' },
     task: { n: '任務與紀錄', ic: 'log', d: 'TA 做過什麼，包含被擋下來的' },
     cards: { n: '工具卡片', ic: 'card', d: '聊天裡用了工具之後的樣子（示範資料）' }
@@ -768,9 +768,9 @@
   var isRest = function (s) { return !!(rest && rest.is(s)); };
   var mobile = window.WarmthMobileTools({ M, esc, live, openSheet, sheetOpen, openServer, testServer, paint, toast });
   var READERS = {
-    'mcd-mcp': { slug: 'mcd', name: '麥當勞中國', hint: '公開菜單、營養和活動。個人券另需綁定。', aliases: '麦当劳 菜单', more: '綁定個人優惠券', tools: ['mcd_menu','mcd_product','mcd_news'] },
-    bili: { slug: 'bili', name: 'bilibili', hint: '用 BV 號查影片、公開字幕和評論。搜尋依 B 站開放情況提供。', aliases: '哔哩哔哩 嗶哩嗶哩 b站', more: '設定本機版', tools: ['get_video_info','get_video_subtitle','get_comments','search_video'] },
-    fetcher: { slug: 'fetcher', name: 'Fetcher 網頁閱讀', hint: '一次讀取最多 3 個公開 HTTPS 網頁的文字。', aliases: '网页阅读', more: '設定本機版', tools: ['fetch_url','fetch_urls'] }
+    'mcd-mcp': { slug: 'mcd', name: '麥當勞中國', hint: '菜單・營養・活動', aliases: '麦当劳 菜单', more: '綁定個人優惠券', tools: ['mcd_menu','mcd_product','mcd_news'] },
+    bili: { slug: 'bili', name: 'bilibili', hint: '影片・字幕・評論', aliases: '哔哩哔哩 嗶哩嗶哩 b站', more: '設定本機版', tools: ['get_video_info','get_video_subtitle','get_comments','search_video'] },
+    fetcher: { slug: 'fetcher', name: 'Fetcher 網頁閱讀', hint: '讀取公開網頁文字', aliases: '网页阅读', more: '設定本機版', tools: ['fetch_url','fetch_urls'] }
   };
   var readerBusy = new Set();
   function readerServer(c) {
@@ -836,8 +836,8 @@
   /* ===== 總覽 ===== */
   RENDER[''] = function () {
     var st = stats();
-    return '<header class="cn-hero"><small class="cn-kick">Warmth · MCP</small><h1>讓 TA 真的幫得上忙。</h1><p>餘溫可以透過 MCP、官方 API 和授權帳號去完成現實裡的事。每一項都標著它<b>現在</b>真正的狀態——還沒接上的，就寫沒接上。</p></header>' +
-      '<a class="cn-studio" href="Flow.html"><i>' + svg(IC.flow) + '</i><span><small>WARMTH CONNECT</small><b>Flow Studio</b><em>建立工作流 · 管理背景執行</em></span>' + svg(IC.chev) + '</a>' +
+    return '<header class="cn-hero"><h1>讓 TA 真的幫得上忙。</h1><p>狀態皆為目前實際連線結果。</p></header>' +
+      '<a class="cn-studio" href="Flow.html"><i>' + svg(IC.flow) + '</i><span><b>Flow Studio</b><em>工作流・背景執行</em></span>' + svg(IC.chev) + '</a>' +
       mobilePanels() + relayCard(true) + statTiles() +
       '<nav class="cn-menu" aria-label="萬物互聯的分頁">' + menu() + '</nav>' +
       '<section class="cn-starsec" aria-label="服務星圖"><div class="cn-h2"><h2>服務星圖</h2><small>亮著的是真的接上了；暗著的是還沒連接的領域</small></div>' +

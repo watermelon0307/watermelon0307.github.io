@@ -673,19 +673,19 @@
       return '<button type="button" class="cr-tile" data-act="' + act + '"><span class="ic" style="background:linear-gradient(140deg,' + c1 + ',' + c2 + ')">' + svg(ic) + '</span>' +
         (time ? '<span class="time">' + time + '</span>' : '') + '<b>' + zh + '</b><small>' + desc + '</small><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>';
     };
-    main.innerHTML = '<div><div class="cr-hero"><h1>' + (S.first ? '建立你的角色' : '開始創作') + '</h1><p>' + (S.first ? '進入手機之前，先讓一個人住進來吧。' : '建立角色、寫劇本，或把別的地方的角色帶進來；寫到一半會自動存成草稿。') + '</p></div>' +
-      '<button type="button" class="cr-way" data-act="aiwiz"><span class="ic" style="background:linear-gradient(140deg,rgba(143,184,255,.85),rgba(255,159,207,.8))">' + svg(IC.bot) + '</span><span class="tx"><b>AI 創作助手</b><small>從一個靈感出發，生成角色卡或劇本</small></span><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>' +
+    main.innerHTML = '<div><div class="cr-hero"><h1>' + (S.first ? '建立你的角色' : '開始創作') + '</h1><p>' + (S.first ? '進入手機之前，先讓一個人住進來吧。' : '建立或匯入角色與劇本，自動存草稿。') + '</p></div>' +
+      '<button type="button" class="cr-way" data-act="aiwiz"><span class="ic" style="background:linear-gradient(140deg,rgba(143,184,255,.85),rgba(255,159,207,.8))">' + svg(IC.bot) + '</span><span class="tx"><b>AI 創作助手</b><small>由靈感生成角色或劇本</small></span><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>' +
       '<div class="cr-grid">' +
-      tile('quick', IC.quick, 'rgba(143,184,255,.8)', 'rgba(194,176,255,.75)', '快速創建', '填基本資料，AI 幫忙補完', '1–3 分鐘') +
-      tile('adv', IC.who, 'rgba(194,176,255,.8)', 'rgba(255,159,207,.75)', '詳細創建', '人設、頭像、開場白與專屬美化') +
-      tile('ds', IC.whale, 'rgba(110,150,255,.85)', 'rgba(127,227,214,.7)', '從 DeepSeek 匯入', '匯出包 ZIP／JSON 或貼上聊天') +
-      tile('import', IC.up, 'rgba(127,227,214,.75)', 'rgba(143,184,255,.75)', '匯入角色卡', 'PNG／JSON／PDF／Word 都行') +
+      tile('quick', IC.quick, 'rgba(143,184,255,.8)', 'rgba(194,176,255,.75)', '快速創建', 'AI 協助補完資料', '1–3 分鐘') +
+      tile('adv', IC.who, 'rgba(194,176,255,.8)', 'rgba(255,159,207,.75)', '詳細創建', '人設・頭像・開場白') +
+      tile('ds', IC.whale, 'rgba(110,150,255,.85)', 'rgba(127,227,214,.7)', '從 DeepSeek 匯入', 'ZIP・JSON・貼上聊天') +
+      tile('import', IC.up, 'rgba(127,227,214,.75)', 'rgba(143,184,255,.75)', '匯入角色卡', 'PNG・JSON・PDF 等') +
       tile('scnew', IC.book, 'rgba(255,190,150,.8)', 'rgba(255,159,207,.75)', '新建劇本', '寫乙女設定與互動劇情') +
-      tile('scimp', IC.up, 'rgba(255,159,207,.75)', 'rgba(194,176,255,.75)', '匯入劇本', 'JSON／PDF／Word／TXT 都行') +
+      tile('scimp', IC.up, 'rgba(255,159,207,.75)', 'rgba(194,176,255,.75)', '匯入劇本', 'JSON・PDF・Word 等') +
       '</div>' +
       (EXT.views.cslist ? '<button type="button" class="cr-way" data-act="cslist"><span class="ic" style="background:linear-gradient(140deg,rgba(127,227,214,.8),rgba(143,184,255,.8))">' + svg(IC.adv) + '</span><span class="tx"><b>我的角色・角色設定</b><small>改已經建好的角色：名字、頭像、人設、說話方式</small></span><span class="chev" aria-hidden="true">' + svg(IC.next) + '</span></button>' : '') +
       '<div class="cr-links"><button type="button" data-act="drafts">我的草稿' + (nd ? '<b>' + nd + '</b>' : '') + '</button><i></i><button type="button" data-act="scripts">我的劇本' + (ns ? '<b>' + ns + '</b>' : '') + '</button><i></i><button type="button" data-act="templates">角色模板</button><i></i><button type="button" data-act="history">創建紀錄' + (nh ? '<b>' + nh + '</b>' : '') + '</button></div>' +
-      '<p class="cr-note">快速和詳細可以隨時切換，填好的內容都會留著；不需要的部分直接跳過也能建立。</p>' +
+      '<p class="cr-note">切換方式時，已填的內容會保留。</p>' +
       (S.first ? '<button type="button" class="cr-quiet" data-act="noauto">之後打開手機時不要再自動跳出來</button>' : '') + '</div>';
     foot.innerHTML = '';
   }

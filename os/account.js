@@ -83,8 +83,8 @@
     h += '<section class="ac-id"><span class="ac-av">' + av + '</span><div class="ac-id-tx"><b>' + esc(name) + '</b>' +
       '<div class="ac-login"><span id="aclogin">' + esc(loginLine()) + '</span><button type="button" class="ac-eye" data-a="reveal" aria-pressed="' + reveal + '">' + (reveal ? '隱藏' : '顯示') + '</button></div>' +
       '<div class="ac-meta"><span>帳號 ID <code>' + esc(String(U.id || '').slice(0, 8)) + '</code></span>' + (U.createdAt ? '<span>建立於 ' + day(U.createdAt) + '</span>' : '') + '</div></div></section>';
-    if (offline) h += '<p class="ac-note warn">目前連不上登入服務，下面顯示的是這台裝置記得的資料；改密碼、換郵箱這些要連上網路才能做。</p>';
-    if (!U.email && U.phone) h += '<div class="ac-note"><b>加上郵箱比較安心。</b>換了手機號或收不到簡訊時，還能用郵箱找回帳號，也能設定密碼。<div><button type="button" class="ac-link" data-a="email">加上郵箱</button></div></div>';
+    if (offline) h += '<p class="ac-note warn">目前離線，顯示的是本機紀錄；連線後才能修改。</p>';
+    if (!U.email && U.phone) h += '<div class="ac-note"><b>建議加上郵箱</b>　可找回帳號，也能設定密碼。<div><button type="button" class="ac-link" data-a="email">加上郵箱</button></div></div>';
 
     // 登入方式
     h += '<h2 class="ac-sec">登入方式</h2><div class="ac-list">';
@@ -96,34 +96,34 @@
     if (U.phone || phoneOn) {
       if (U.newPhone) h += row('phone-pending', 'phone', '手機號', '等待確認新號碼：' + esc(maskPhone(U.newPhone)), '輸入驗證碼', '', 'pend');
       else if (U.phone) h += row('phone', 'phone', '手機號', esc(reveal ? U.phone : maskPhone(U.phone)) + (U.phoneConfirmed ? '<span class="ac-tag">已驗證</span>' : ''), phoneOn ? '更換' : { t: '已連結', dim: true });
-      else h += row('phone', 'phone', '手機號', '加上之後，也可以用簡訊驗證碼登入', '加上');
+      else h += row('phone', 'phone', '手機號', '可用簡訊驗證碼登入', '加上');
     }
     if (U.email) {
-      var psub = U.password === true ? '已設定。可以用郵箱＋密碼登入' : U.password === false ? '還沒設定：現在用驗證碼登入' : '如果還沒設定過，可以在這裡設定';
+      var psub = U.password === true ? '已設定' : U.password === false ? '未設定，目前用驗證碼登入' : '設定後可用密碼登入';
       h += row('password', 'key', '密碼', psub, U.password === true ? '更改' : '設定');
-    } else h += row('password-need-email', 'key', '密碼', '密碼登入用郵箱：先加上郵箱才能設定', { t: '—', dim: true });
-    if (CFG.googleOAuthEnabled) h += row('google', 'g', 'Google', U.google ? '已連結，可以用 Google 登入' : '連結後可以用 Google 登入', U.google ? { t: '已連結', dim: true } : '連結');
+    } else h += row('password-need-email', 'key', '密碼', '需先加上郵箱', { t: '—', dim: true });
+    if (CFG.googleOAuthEnabled) h += row('google', 'g', 'Google', U.google ? '' : '可用 Google 登入', U.google ? { t: '已連結', dim: true } : '連結');
     h += '</div>';
 
     // 個人資料
     h += '<h2 class="ac-sec">個人資料</h2><div class="ac-list">';
-    h += row('nick', 'user', '名字', U.nick ? esc(U.nick) + ' · 跟著帳號，換裝置也認得你' : (lp.name ? esc(lp.name) + ' · 只在這台裝置，點一下存進帳號' : '還沒取名字'), U.nick ? '修改' : (lp.name ? '存進帳號' : '設定'));
-    h += row('avatar', 'img', '頭像', '存在這台裝置；開了雲端存檔，會跟著存檔一起同步', { t: '說明', dim: true });
+    h += row('nick', 'user', '名字', U.nick ? esc(U.nick) : (lp.name ? esc(lp.name) + '・僅存於本機' : '未設定'), U.nick ? '修改' : (lp.name ? '存進帳號' : '設定'));
+    h += row('avatar', 'img', '頭像', '隨雲端存檔同步', { t: '說明', dim: true });
     h += '</div>';
 
     // 裝置與登入
     h += '<h2 class="ac-sec">裝置與登入</h2><div class="ac-list">';
-    h += row('logout', 'out', '退出登入', '登出這台裝置；這台的聊天和角色會留在這台', '');
-    h += row('logout-all', 'all', '登出所有裝置', '手機、電腦、平板全部要重新登入；覺得帳號被別人用了時用這個', '');
+    h += row('logout', 'out', '退出登入', '保留本機聊天與角色', '');
+    h += row('logout-all', 'all', '登出所有裝置', '所有裝置需重新登入', '');
     h += '</div>';
 
     // 資料
     h += '<h2 class="ac-sec">資料</h2><div class="ac-list">';
-    h += row('backups', 'down', '存檔備份與還原', '這台每天自動備份一份；角色不見時可以從這裡換回來', '');
-    h += row('export', 'down', '匯出資料', '含私人聊天、角色和一般設定。AI 服務金鑰只留在這台裝置。', '');
-    h += row('delete', 'trash', '刪除帳號', '永久刪除帳號與雲端資料；刪除前會再跟你確認一次', '', 'bad');
+    h += row('backups', 'down', '存檔備份與還原', '每天自動備份', '');
+    h += row('export', 'down', '匯出資料', '含私人聊天，不含 AI 金鑰', '');
+    h += row('delete', 'trash', '刪除帳號', '永久刪除，無法復原', '', 'bad');
     h += '</div>';
-    h += '<p class="ac-foot">帳號 ID 是你的帳號在餘溫裡的編號，回報問題時可以附上前 8 碼；不要把驗證碼、密碼告訴任何人，餘溫不會跟你要。</p>';
+    h += '<p class="ac-foot">餘溫不會向你索取驗證碼或密碼。</p>';
     // 隱私權政策與使用條款（商店規定 App 內要找得到）：開在瀏覽器，不離開餘溫
     h += '<p class="ac-foot"><a href="https://watermelon0307.github.io/legal/privacy.html" target="_blank" rel="noopener">隱私權政策</a> · <a href="https://watermelon0307.github.io/legal/terms.html" target="_blank" rel="noopener">使用條款</a></p>';
     view.innerHTML = h;
