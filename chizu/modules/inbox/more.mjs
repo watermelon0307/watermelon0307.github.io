@@ -2,10 +2,9 @@
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
-import { listen, canListen } from '../../core/speech.mjs';
 import { fmtClock } from '../../core/time.mjs';
 import { aiReady } from '../../ai/providers.mjs';
-import { Page, Btn, IconBtn, Icon, Check, Empty, Spinner, Img, Seg, sheet, menu, toast, copyText, isMac, isPhone, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Check, Empty, Spinner, Img, Seg, sheet, menu, toast, useTalk, copyText, isMac, isPhone, cx } from '../../core/ui.mjs';
 import { waiting, propose, applyAll, briefOf, headOf, textOf, hostOf, splitDump, dumpRows, saveDump } from './sort.mjs';
 import { Plan, start, ready, whenOf } from './plan.mjs';
 
@@ -39,16 +38,15 @@ export function SortAll() {
 
 // 腦袋清空：一整頁白紙，想到什麼寫什麼。寫完再一起看每一行是什麼
 export function Dump() {
-  const pane = usePane(), [v, set] = useState(settings.peek('inbox.dump', '')), [rows, setRows] = useState(null), [off, setOff] = useState(new Set()), [mic, setMic] = useState(null), [busy, setBusy] = useState(false), ta = useRef(), base = useRef(''), [left, setLeft] = useState(null), n = splitDump(v).length;
-  useEffect(() => { settings.set('inbox.dump', v || undefined); }, [v]); useEffect(() => { if (!rows) setTimeout(() => { const el = ta.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }, 80); }, [!rows]); useEffect(() => () => mic?.stop(), [mic]);
+  const pane = usePane(), [v, set] = useState(settings.peek('inbox.dump', '')), [rows, setRows] = useState(null), [off, setOff] = useState(new Set()), [busy, setBusy] = useState(false), ta = useRef(), talk = useTalk({ value: v, set, who: 'dump', continuous: true }), mic = talk.on, [left, setLeft] = useState(null), n = splitDump(v).length;
+  useEffect(() => { settings.set('inbox.dump', v || undefined); }, [v]); useEffect(() => { if (!rows) setTimeout(() => { const el = ta.current; el?.focus(); el?.setSelectionRange(el.value.length, el.value.length); }, 80); }, [!rows]);
   useEffect(() => { if (left == null || rows) return; if (left <= 0) { setLeft(null); toast('時間到了，寫到這裡就很好', { icon: 'timer' }); return; } const t = setTimeout(() => setLeft(left - 1), 1000); return () => clearTimeout(t); }, [left, !!rows]);
-  const talk = async () => { if (mic) return mic.stop(); base.current = v ? v.replace(/\s*$/, '\n') : ''; try { const m = await listen({ who: 'dump', continuous: true, onText: (t) => set(base.current + t) }); setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); } setMic(null); };
-  const look = async () => { mic?.stop(); setBusy(true); setRows(await dumpRows(v)); setOff(new Set()); setBusy(false); };
+  const look = async () => { setBusy(true); setRows(await dumpRows(await talk.done())); setOff(new Set()); setBusy(false); };
   const save = async () => { setBusy(true); try { const r = await saveDump(rows.filter((_, i) => !off.has(i))); set(''); toast(r.message, { undo: r.undo, icon: 'check-circle', ms: 9000 }); pane.go('#/inbox', { replace: true }); } catch (e) { toast(e.message, { tone: 'bad' }); setBusy(false); } };
   const back = () => (rows ? setRows(null) : pane.go('#/inbox', { replace: true }));
   if (rows) return html`<${Page} title="看一下每一件" back=${back} class="ib-all" sub="認得出來的會變成待辦或日程，其他先放進收件箱。都可以改。" foot=${html`<${Btn} kind="plain" onClick=${back}>回去再寫一點</${Btn}><span class="sp" /><${Btn} kind="primary" busy=${busy} disabled=${rows.length === off.size} onClick=${save}>收好 ${rows.length - off.size} 件</${Btn}>`}><${Rows} rows=${rows} onChange=${setRows} off=${off} setOff=${setOff} keep="放收件箱" /></${Page}>`;
   return html`<${Page} title="腦袋清空" back=${back} class="ib-dump" actions=${html`${left != null ? html`<${Btn} size="s" kind="plain" icon="timer" onClick=${() => setLeft(null)}><span class="num">${fmtClock(left)}</span></${Btn}>` : html`<${IconBtn} n="timer" label="設個時間" onClick=${(e) => menu(e.currentTarget, [3, 5, 10].map((m) => ({ label: `寫 ${m} 分鐘`, run: () => setLeft(m * 60) })), { title: '設個時間' })} />`}`}
-    foot=${html`${canListen() && html`<${IconBtn} n="microphone" label=${mic ? '停止聽寫' : '用說的'} class=${mic ? 'is-live' : ''} on=${mic ? true : undefined} onClick=${talk} />`}<span class="ib-n">${n ? `${n} 件` : ''}</span><span class="sp" /><${Btn} kind="primary" busy=${busy} disabled=${!n} onClick=${look}>寫完了</${Btn}>`}>
+    foot=${html`${talk.can && html`<${IconBtn} n="microphone" label=${mic ? '停止聽寫' : '用說的'} class=${mic ? 'is-live' : ''} on=${mic || undefined} onClick=${talk.toggle} />`}<span class="ib-n">${n ? `${n} 件` : ''}</span><span class="sp" /><${Btn} kind="primary" busy=${busy} disabled=${!n} onClick=${look}>寫完了</${Btn}>`}>
     <textarea ref=${ta} class="ib-paper" value=${v} placeholder=${'想到什麼寫什麼，一行一件。\n不用管順序，也不用分類。'} aria-label="想到的事" onInput=${(e) => set(e.target.value)} onKeyDown=${(e) => { if (!e.isComposing && e.key === 'Enter' && (e.metaKey || e.ctrlKey) && n) { e.preventDefault(); look(); } }} />
   </${Page}>`;
 }

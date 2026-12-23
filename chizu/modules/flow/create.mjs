@@ -2,8 +2,7 @@
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
-import { canListen, listen } from '../../core/speech.mjs';
-import { Page, Btn, IconBtn, Icon, Area, Input, Note, Options, TimeField, Spinner, popover, prompt, toast, isPhone, reduced, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Area, Input, Note, Options, TimeField, Spinner, popover, prompt, toast, useTalk, isPhone, reduced, cx } from '../../core/ui.mjs';
 import { MODES, normalize } from '../../flow/index.mjs';
 import { generateFlow, answerFlow, editFlow, modelReady } from '../../flow/generate.mjs';
 import { usePlace } from '../../ai/context.mjs';
@@ -20,19 +19,11 @@ const memo = { text: '', mode: null, out: null };
 const defaultMode = () => settings.get('flow.defaults', {})?.executionMode || 'approval';
 
 // ---------- 說一句話 ----------
-function useMic(text, set) {
-  const [mic, setMic] = useState(null), base = useRef(''), live = useRef(null); useEffect(() => () => live.current?.stop(), []);
-  const talk = async () => {
-    if (mic) return mic.stop(); base.current = text.trim() ? text.replace(/\s*$/, '，') : '';
-    try { const m = await listen({ who: 'flow', onText: (t) => set(base.current + t) }); live.current = m; setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); } live.current = null; setMic(null);
-  };
-  return [!!mic, talk];
-}
 function Ask({ text, set, mode, setMode, start, busy, note }) {
-  const pane = usePane(), [on, talk] = useMic(text, set), cols = pane.size === 'narrow' ? 2 : 4;
-  return html`<form class="fm-ask" onSubmit=${(e) => { e.preventDefault(); start(text); }}>
-    <div class=${cx('fs-say', on && 'is-hearing')}><${Area} rows=${3} max=${260} value=${text} onInput=${set} onEnter=${() => start(text)} auto=${!isPhone.peek()} aria-label="想讓什麼自動完成" placeholder="例如：每天早上七點幫我整理今天的行程、天氣和待辦。如果有快到期的任務，就放在最上面。" />
-      <footer>${canListen() && html`<${Btn} kind=${on ? 'soft' : 'plain'} icon=${on ? 'square' : 'mic'} onClick=${talk}>${on ? '說完了' : '用說的'}</${Btn}>`}<span class="sp" /><${Btn} kind="primary" type="submit" icon="sparkles" busy=${busy} disabled=${!text.trim()}>生成工作流</${Btn}></footer></div>
+  const pane = usePane(), talk = useTalk({ value: text, set, who: 'flow', sep: '，' }), on = talk.on, cols = pane.size === 'narrow' ? 2 : 4, go = async () => start(await talk.done());
+  return html`<form class="fm-ask" onSubmit=${(e) => { e.preventDefault(); go(); }}>
+    <div class=${cx('fs-say', on && 'is-hearing')}><${Area} rows=${3} max=${260} value=${text} onInput=${set} onEnter=${go} auto=${!isPhone.peek()} aria-label="想讓什麼自動完成" placeholder="例如：每天早上七點幫我整理今天的行程、天氣和待辦。如果有快到期的任務，就放在最上面。" />
+      <footer>${talk.can && html`<${Btn} kind=${on ? 'soft' : 'plain'} icon=${on ? 'square' : 'mic'} onClick=${talk.toggle}>${on ? '說完了' : '用說的'}</${Btn}>`}<span class="sp" /><${Btn} kind="primary" type="submit" icon="sparkles" busy=${busy} disabled=${!text.trim()}>生成工作流</${Btn}></footer></div>
     ${note}
     <section><h2>試試這些靈感</h2><div class="fs-ideas">${IDEAS.map((t) => html`<button type="button" key=${t} onClick=${() => { set(t); start(t); }}>${t}<${Icon} n="arrow-right" /></button>`)}</div></section>
     <section><h2>執行方式</h2><${Options} label="執行方式" cols=${cols} value=${mode} onChange=${setMode} options=${MODES.map((m) => ({ v: m.id, label: m.name.replace('手動觸發', '手動'), icon: m.icon, sub: m.desc }))} /></section>
@@ -135,7 +126,7 @@ function Done({ out, busy, pane, top, answer, change, undo, put, rename, again, 
   const go = (then) => { if (gaps.left && then && then !== 'edit') { missing.current?.scrollIntoView({ block: 'center', behavior: reduced.peek() ? 'auto' : 'smooth' }); toast(asking.length && !more ? '先回答上面的問題，就能啟用' : `還差 ${gaps.left} 項，填好就能啟用`, { tone: 'warn' }); return; } save(then); };
   const chart = html`<div class=${cx('fm-stage', stack && 'is-thumb')}><${Mini} flow=${flow} reveal height=${small ? 132 : stack ? 190 : undefined} /></div>`, refine = html`<${Refine} flow=${flow} change=${change} busy=${busy} log=${out.log} undo=${undo} />`;
   const need = (out.asked.length > 0 || rest.length > 0) && html`<div ref=${missing} class="fm-need"><${Questions} asked=${out.asked} answers=${out.answers} answer=${answer} />${rest.length > 0 && html`<${Block} title=${more ? `還差 ${more} 項` : '都填好了'} tone="gap"><${Gaps} flow=${flow} list=${rest} onChange=${put} /></${Block}>`}</div>`;
-  const notes = out.notes.length > 0 && html`<ul class="fm-notes">${out.notes.map((t) => html`<li key=${t}><${Icon} n="info" />${t}</li>`)}</ul>`;
+  const told = gaps.left ? out.notes : out.notes.filter((t) => !/^還沒連上/.test(t)), notes = told.length > 0 && html`<ul class="fm-notes">${told.map((t) => html`<li key=${t}><${Icon} n="info" />${t}</li>`)}</ul>`;
   const side = html`${need}<${Plan} flow=${flow} by=${out.by} />${notes}${stack && refine}<${Block} title="執行方式"><${Mode} value=${flow.executionMode} suggest=${out.suggest} onChange=${setMode} /></${Block}><${Block} title="會請你允許"><${Perms} flow=${flow} /></${Block}><${Block} title="大約花費"><${Cost} flow=${flow} /></${Block}>`;
   return html`<${Page} class="fm fm-done" scrollRef=${top} title=${html`<h1 title=${flow.title}><span>${flow.title}</span><${IconBtn} n="pencil" size="s" label="改名" onClick=${rename} /></h1>`} sub=${hand ? '需要的時候按一下' : `${triggerText(flow)}${next ? `，第一次 ${next}` : ''}`} back=${again} actions=${small ? html`<${IconBtn} n="rotate-cw" label="換個說法" onClick=${again} />` : html`<${Btn} size="s" kind="plain" icon="rotate-cw" onClick=${again}>換個說法</${Btn}>`}
     foot=${html`<div class="fm-foot"><${Btn} kind="plain" icon="workflow" onClick=${() => go('edit')}>${small ? '編輯器' : '進編輯器'}</${Btn}><span class="sp" /><${Btn} onClick=${() => go('')}>存成草稿</${Btn}><${Btn} kind="primary" icon=${hand ? 'play' : 'zap'} busy=${busy} onClick=${() => go(hand ? 'run' : 'on')}>${hand ? '存好並執行' : '啟用'}</${Btn}></div>`}>

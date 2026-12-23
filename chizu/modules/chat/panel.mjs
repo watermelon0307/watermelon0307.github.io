@@ -6,11 +6,10 @@ import { blobs } from '../../core/blobs.mjs';
 import { titleOf, tools, commandList } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { fmtAgo } from '../../core/time.mjs';
-import { listen, canListen } from '../../core/speech.mjs';
 import { providers, pickProvider, localOnly } from '../../ai/providers.mjs';
 import { personaList, personaOf } from '../../ai/personas.mjs';
 import { place } from '../../ai/context.mjs';
-import { Icon, IconBtn, Btn, Chip, Img, ObjChip, Row, menu, sheet, toast, pickFiles, pickObject, useFileDrop, cx, isPhone, isTouch } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Chip, Img, ObjChip, Row, menu, sheet, toast, pickFiles, pickObject, useTalk, useFileDrop, cx, isPhone, isTouch } from '../../core/ui.mjs';
 import { Face } from '../../core/ui/face.mjs';
 import { current, session, newChat, openChat, setPersona, keepId } from './session.mjs';
 import { Message } from './message.mjs';
@@ -39,20 +38,19 @@ export function History({ close, onOpen }) {
 }
 
 function Composer({ s, busy, api, at, onSend }) {
-  const [text, set] = useState(settings.peek('ai.draft', '')), [imgs, setImgs] = useState([]), [refs, setRefs] = useState([]), [mic, setMic] = useState(null), ta = useRef(), base = useRef('');
+  const [text, set] = useState(settings.peek('ai.draft', '')), [imgs, setImgs] = useState([]), [refs, setRefs] = useState([]), ta = useRef(), sending = useRef(false), talk = useTalk({ value: text, set, who: 'chat', sep: ' ' }), mic = talk.on;
   useLayoutEffect(() => { const el = ta.current; if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 180) + 'px'; }, [text]);
-  useEffect(() => { settings.set('ai.draft', text || undefined); }, [text]); useEffect(() => { if (!isPhone.peek()) ta.current?.focus({ preventScroll: true }); return () => mic?.stop(); }, []);
+  useEffect(() => { settings.set('ai.draft', text || undefined); }, [text]); useEffect(() => { if (!isPhone.peek()) ta.current?.focus({ preventScroll: true }); }, []);
   const add = async (files) => { for (const f of files) { if (f.type.startsWith('image/')) { const id = await blobs.put(f, { name: f.name }); setImgs((l) => [...l, id].slice(-6)); } else { const o = await importFile(f); if (o) setRefs((l) => [...new Set([...l, o.id])]); } } };
   api.current = { add, focus: () => ta.current?.focus() };
-  const send = () => { if (busy) return; const t = text.trim(); if (!t && !imgs.length && !refs.length) return; mic?.stop(); set(''); setImgs([]); setRefs([]); onSend(); s.send(t, { images: imgs, refs }); };
+  const send = async () => { if (busy || sending.current || (!text.trim() && !imgs.length && !refs.length)) return; sending.current = true; const t = (await talk.done()).trim(); sending.current = false; set(''); setImgs([]); setRefs([]); onSend(); s.send(t, { images: imgs, refs }); };
   const key = (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !e.shiftKey && (!isTouch.peek() || e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } else if (e.key === '@' && !text.trim().match(/\S$/)) { setTimeout(() => attach(), 0); } else if (e.key === '/' && !text && prompts) { e.preventDefault(); fromPrompts(); } };
   // 提示詞庫關著時就沒有這一項
   const prompts = commandList().find((c) => c.id === 'prompts.use'), fromPrompts = () => prompts.run({ insert: (t) => { set((old) => (old.trim() ? old.trimEnd() + '\n\n' : '') + t); setTimeout(() => ta.current?.focus(), 80); } });
   const attach = async () => { const o = await pickObject(ta.current, { title: '附上哪一份內容' }); if (o) { setRefs((l) => [...new Set([...l, o.id])]); set((t) => t.replace(/@$/, '')); } ta.current?.focus(); };
-  const talk = async () => { if (mic) { mic.stop(); return; } base.current = text ? text + ' ' : ''; try { const m = await listen({ who: 'chat', onText: (t) => set(base.current + t) }); setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); } setMic(null); };
   const here = (at?.ids || []).filter((i) => !refs.includes(i) && store.peek(i));
   return html`<footer class="ch-f">${(refs.length > 0 || imgs.length > 0) && html`<div class="ch-att">${refs.map((r) => html`<${ObjChip} key=${r} id=${r} onRemove=${() => setRefs((l) => l.filter((x) => x !== r))} />`)}${imgs.map((b) => html`<span class="ch-th" key=${b}><${Img} id=${b} /><${IconBtn} n="x" size="s" label="移除圖片" onClick=${() => setImgs((l) => l.filter((x) => x !== b))} /></span>`)}</div>`}
-    <div class="ch-in"><${IconBtn} n="plus" label="附上東西" onClick=${(e) => menu(e, [{ label: '圖片', icon: 'image', run: async () => add(await pickFiles({ accept: 'image/*', multiple: true })) }, { label: '檔案', icon: 'file', hint: 'PDF、Word、Markdown、文字', run: async () => add(await pickFiles({ multiple: true })) }, { label: '筆記、待辦、日程…', icon: 'link', keys: '@', run: attach }, prompts && { label: '提示詞', icon: 'quotes', keys: '/', hint: '從提示詞庫挑一份，填好再送', run: fromPrompts }, here.length && { label: `目前打開的「${titleOf(store.peek(here[0]))}」`, icon: 'app-window', run: () => setRefs((l) => [...l, here[0]]) }])} /><textarea ref=${ta} rows="1" value=${text} placeholder=${mic ? '我在聽…' : '跟芝芝說'} aria-label="訊息" onInput=${(e) => set(e.target.value)} onKeyDown=${key} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />${canListen() && !busy && html`<${IconBtn} n="microphone" label=${mic ? '停止聽寫' : '用說的'} on=${!!mic} class=${mic ? 'is-live' : ''} onClick=${talk} />`}${busy ? html`<${IconBtn} n="stop" kind="primary" label="停止" onClick=${() => s.stop()} />` : html`<${IconBtn} n="arrow-up" kind="primary" label="送出" disabled=${!text.trim() && !imgs.length && !refs.length} onClick=${send} />`}</div></footer>`;
+    <div class="ch-in"><${IconBtn} n="plus" label="附上東西" onClick=${(e) => menu(e, [{ label: '圖片', icon: 'image', run: async () => add(await pickFiles({ accept: 'image/*', multiple: true })) }, { label: '檔案', icon: 'file', hint: 'PDF、Word、Markdown、文字', run: async () => add(await pickFiles({ multiple: true })) }, { label: '筆記、待辦、日程…', icon: 'link', keys: '@', run: attach }, prompts && { label: '提示詞', icon: 'quotes', keys: '/', hint: '從提示詞庫挑一份，填好再送', run: fromPrompts }, here.length && { label: `目前打開的「${titleOf(store.peek(here[0]))}」`, icon: 'app-window', run: () => setRefs((l) => [...l, here[0]]) }])} /><textarea ref=${ta} rows="1" value=${text} placeholder=${mic ? '我在聽…' : '跟芝芝說'} aria-label="訊息" onInput=${(e) => set(e.target.value)} onKeyDown=${key} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />${talk.can && !busy && html`<${IconBtn} n="microphone" label=${mic ? '停止聽寫' : '用說的'} on=${mic} class=${mic ? 'is-live' : ''} onClick=${talk.toggle} />`}${busy ? html`<${IconBtn} n="stop" kind="primary" label="停止" onClick=${() => s.stop()} />` : html`<${IconBtn} n="arrow-up" kind="primary" label="送出" disabled=${!text.trim() && !imgs.length && !refs.length} onClick=${send} />`}</div></footer>`;
 }
 // 非圖片的檔案先存進檔案櫃，再讓芝芝讀它的文字
 async function importFile(f) { const t = tools.get('import_file'); if (!t) { toast('要先打開「檔案」功能才能附上檔案', { tone: 'warn' }); return null; } try { const r = await t.run({ file: f }, { source: 'user' }); return store.peek(r.ids[0]); } catch (e) { toast(e.message, { tone: 'bad' }); return null; } }

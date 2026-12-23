@@ -338,6 +338,7 @@ export default defineModule({
 - 物件 `ObjRow ObjChip objectMenu openObject removeObject Relations addLink whenText`：列出別種物件時一律用這些。
 - 拖曳 `useSort useDrag useDrop useFileDrop moveIn`；手勢 `usePress`（長按或右鍵開選單）；長清單 `useVirtual`；快捷鍵 `useHotkey`。
 - 顯示 Markdown `<Md text>`。
+- 輸入框要能用說的：`const talk = useTalk({ value, set, who: '模組 id' })`，按鈕用 `talk.can`、`talk.on`、`talk.toggle`；**送出前 `const text = await talk.done()`**，最後一句才不會漏掉、也不會在清空後又跑回輸入框。離開畫面會自己關麥克風。
 - `Options`（一格一格選）每一項可以給 `icon`，也可以給 `node` 放自己畫的預覽。
 - 換外觀 `await setLook({...})`、`pickTheme(id)`，現在這一套是 `themeNow.value`（`core/theme.mjs`）；提示音 `play('done')`（`core/sound.mjs`，使用者沒開就不會響）。
 - 有自己一整套頁面的大功能（像 Flow）用 `useStudio(def)`（`shell/studio.mjs`）把側欄與底部列換成自己的，並保留「回到芝芝」。

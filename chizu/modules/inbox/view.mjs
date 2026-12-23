@@ -6,11 +6,10 @@ import { blobs, useBlobUrl } from '../../core/blobs.mjs';
 import { runTool, tools } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtAgo, fmtRelDay, dateOf, today, addDays, atISO, startOfWeek, timeOf, hasTime } from '../../core/time.mjs';
-import { listen, canListen } from '../../core/speech.mjs';
 import { aiReady, localOnly } from '../../ai/providers.mjs';
 import { complete } from '../../ai/agent.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { Page, Duo, Btn, IconBtn, Icon, Seg, Empty, Img, ObjChip, menu, toast, confirm, lightbox, sheet, pickFiles, useAsync, useNow, useDebounced, useFileDrop, usePress, useHotkey, copyText, download, cx, isPhone } from '../../core/ui.mjs';
+import { Page, Duo, Btn, IconBtn, Icon, Seg, Empty, Img, ObjChip, menu, toast, confirm, lightbox, sheet, pickFiles, useTalk, useAsync, useNow, useDebounced, useFileDrop, usePress, useHotkey, copyText, download, cx, isPhone } from '../../core/ui.mjs';
 import { waiting, later, sorted, headOf, textOf, hostOf, suggest, briefOf, duplicatesOf, mergeItems, putBack, drop, convert, FROM } from './sort.mjs';
 import { Plan, start, ready } from './plan.mjs';
 
@@ -19,21 +18,21 @@ export const audioOf = (f) => f.mime?.startsWith('audio/'), imageOf = (f) => f.m
 
 // ---------- 丟進來 ----------
 export function Composer({ text0 = '', url = '', auto }) {
-  const [v, set] = useState(text0 || settings.peek('inbox.draft', '')), [files, setFiles] = useState([]), [mic, setMic] = useState(null), box = useRef(), ta = useRef(), base = useRef('');
+  const [v, set] = useState(text0 || settings.peek('inbox.draft', '')), [files, setFiles] = useState([]), [from, setFrom] = useState(url), box = useRef(), ta = useRef(), sending = useRef(false), talk = useTalk({ value: v, set, who: 'inbox' }), mic = talk.on;
   useEffect(() => { settings.set('inbox.draft', v || undefined); const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 220) + 'px'; } }, [v]);
-  useEffect(() => { if (auto) ta.current?.focus(); }, []); useEffect(() => () => mic?.stop(), [mic]);
+  useEffect(() => { if (auto) ta.current?.focus(); }, []);
   const add = async (list) => { for (const f of list) { const id = await blobs.put(f, { name: f.name }); setFiles((l) => [...l, { id, name: f.name, mime: f.type, size: f.size }]); } };
   useFileDrop(box, (d) => { if (d.files.length) add(d.files); else if (d.text || d.url) set((t) => (t ? t + '\n' : '') + (d.text || d.url)); });
-  const save = async (e) => { e?.preventDefault(); if (!v.trim() && !files.length) return; mic?.stop(); try { await runTool('add_inbox', { text: v, files, url, from: mic ? 'voice' : 'manual' }, { source: 'user' }); set(''); setFiles([]); ta.current?.focus(); } catch (err) { toast(err.message, { tone: 'bad' }); } };
-  const talk = async () => { if (mic) return mic.stop(); base.current = v ? v + '\n' : ''; try { const m = await listen({ who: 'inbox', onText: (t) => set(base.current + t) }); setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); } setMic(null); };
+  const save = async (e) => { e?.preventDefault(); if (sending.current || (!v.trim() && !files.length)) return; sending.current = true; try { await runTool('add_inbox', { text: await talk.done(), files, url: from, from: mic ? 'voice' : 'manual' }, { source: 'user' }); set(''); setFiles([]); setFrom(''); ta.current?.focus(); } catch (err) { toast(err.message, { tone: 'bad' }); } sending.current = false; };
   const paste = async () => {
     try { const list = await navigator.clipboard.read(); let got = 0; for (const it of list) { const im = it.types.find((t) => t.startsWith('image/')); if (im) { await add([new File([await it.getType(im)], '剪貼簿圖片.png', { type: im })]); got++; } else if (it.types.includes('text/plain')) { const t = await (await it.getType('text/plain')).text(); if (t.trim()) { set((o) => (o ? o + '\n' : '') + t.trim()); got++; } } } if (!got) toast('剪貼簿裡沒有文字或圖片'); }
     catch { try { const t = await navigator.clipboard.readText(); if (t.trim()) set((o) => (o ? o + '\n' : '') + t.trim()); else toast('剪貼簿是空的'); } catch { toast('瀏覽器不讓網頁直接讀剪貼簿。點一下輸入框，自己貼上就可以。'); } }
     ta.current?.focus();
   };
   return html`<form class="ib-comp" ref=${box} onSubmit=${save}><textarea ref=${ta} rows="1" value=${v} placeholder=${mic ? '我在聽…' : '想到什麼就先丟進來'} aria-label="丟進收件箱的內容" enterkeyhint="enter" onInput=${(e) => set(e.target.value)} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} onKeyDown=${(e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || (!e.shiftKey && !isPhone.value))) save(e); }} />
+    ${from && html`<div class="ib-fs"><span title=${from}><${Icon} n="link" /><small>${hostOf(from)}</small><${IconBtn} n="x" size="s" label="不留網址" onClick=${() => setFrom('')} /></span></div>`}
     ${files.length > 0 && html`<div class="ib-fs">${files.map((f) => html`<span key=${f.id}>${imageOf(f) ? html`<${Img} id=${f.id} />` : html`<${Icon} n="file" />`}<small>${f.name}</small><${IconBtn} n="x" size="s" label=${'移除 ' + f.name} onClick=${() => { setFiles((l) => l.filter((x) => x.id !== f.id)); blobs.remove(f.id); }} /></span>`)}</div>`}
-    <footer><${IconBtn} n="image" size="s" label="圖片" onClick=${async () => add(await pickFiles({ accept: 'image/*', multiple: true }))} /><${IconBtn} n="paperclip" size="s" label="檔案" onClick=${async () => add(await pickFiles({ multiple: true }))} /><${IconBtn} n="clipboard" size="s" label="貼上剪貼簿" onClick=${paste} />${canListen() && html`<${IconBtn} n="microphone" size="s" label=${mic ? '停止聽寫' : '用說的'} class=${mic ? 'is-live' : ''} on=${mic ? true : undefined} onClick=${talk} />`}<span class="sp" />${(v.trim() || files.length > 0) && html`<${Btn} size="s" type="submit">放進去</${Btn}>`}</footer></form>`;
+    <footer><${IconBtn} n="image" size="s" label="圖片" onClick=${async () => add(await pickFiles({ accept: 'image/*', multiple: true }))} /><${IconBtn} n="paperclip" size="s" label="檔案" onClick=${async () => add(await pickFiles({ multiple: true }))} /><${IconBtn} n="clipboard" size="s" label="貼上剪貼簿" onClick=${paste} />${talk.can && html`<${IconBtn} n="microphone" size="s" label=${mic ? '停止聽寫' : '用說的'} class=${mic ? 'is-live' : ''} on=${mic || undefined} onClick=${talk.toggle} />`}<span class="sp" />${(v.trim() || files.length > 0) && html`<${Btn} size="s" type="submit">放進去</${Btn}>`}</footer></form>`;
 }
 
 // ---------- 清單 ----------

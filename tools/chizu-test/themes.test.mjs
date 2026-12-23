@@ -23,6 +23,11 @@ await withBrowser(async ({ open }) => {
     assert.ok(r.before > 4, '一開始就沒問題，這個測試沒有意義'); assert.deepEqual(r.after, []);
   });
 
+  await test('換過的主題記得最近八套，首頁的外觀小工具先列出來', async () => {
+    const r = await run(async (m) => { const { pickTheme, BUILTIN } = await import(m.theme), { settings } = await import(m.set); for (const id of ['taro', 'sea', 'taro']) await pickTheme(id); const a = settings.peek('theme.recent').slice(0, 2); for (const t of BUILTIN) await pickTheme(t.id); const n = settings.peek('theme.recent').length; await pickTheme('origin'); return { a, n, has: BUILTIN.some((t) => t.id === 'taro') && BUILTIN.some((t) => t.id === 'sea') }; }, M);
+    assert.ok(r.has); assert.deepEqual(r.a, ['taro', 'sea']); assert.equal(r.n, 8);
+  });
+
   await test('點一下主題，整個介面馬上換，重新整理還在', async () => {
     const a = await now(); await page.locator('.tm .cz-themes button', { hasText: '抹茶' }).first().click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'matcha'); const b = await now(); assert.notEqual(a.bg, b.bg);
     await page.waitForTimeout(700); await page.reload(); assert.equal((await now()).theme, 'matcha', '畫面還沒載入完就該是抹茶，不能先閃一下原味'); await page.waitForSelector('.tm .cz-themes'); assert.equal((await now()).theme, 'matcha');

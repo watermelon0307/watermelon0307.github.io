@@ -8,19 +8,22 @@ export const listening = signal(null);                                          
 const WHY = { 'not-allowed': '沒有麥克風權限。到瀏覽器的網站設定打開麥克風，再試一次。', 'service-not-allowed': '這個瀏覽器目前不允許語音辨識。', 'no-speech': '沒有聽到聲音。', 'audio-capture': '找不到麥克風。', network: '語音辨識需要網路，現在連不上。', 'language-not-supported': '這個瀏覽器不支援這個語言的語音辨識。' };
 export const LANGS = [['zh-TW', '中文（台灣）'], ['zh-CN', '中文（簡體）'], ['yue-Hant-HK', '粵語'], ['ja-JP', '日文'], ['ko-KR', '韓文'], ['en-US', '英文']];
 // 這台裝置能不能不連網辨識（較新的瀏覽器才有）
-export async function localReady(lang) { const S = SR(); if (!S?.available) return false; try { return (await S.available({ langs: [lang], processLocally: true })) === 'available'; } catch { return false; } }
+// 只在電腦版 Google Chrome 問：有些用同一套核心的瀏覽器有這個函式、卻沒有接上服務，一問整個分頁就當掉
+const canAskLocal = () => { const u = navigator.userAgentData; return !!u && !u.mobile && u.brands.some((b) => b.brand === 'Google Chrome'); };
+export async function localReady(lang) { const S = SR(); if (!S?.available || !canAskLocal()) return false; try { return (await S.available({ langs: [lang], processLocally: true })) === 'available'; } catch { return false; } }
 
 // onText(整段文字, 是否已確定)。回傳 { stop(), done }；done 會在結束時給最後的文字
 export async function listen({ lang = settings.peek('voice.lang', 'zh-TW'), onText, onLevel, continuous = false, who = 'voice' } = {}) {
   const S = SR(); if (!S) throw new Error('這個瀏覽器沒有語音辨識。可以改用鍵盤上的麥克風聽寫，或先錄音再處理。');
   const local = await localReady(lang); if (settings.peek('ai.localOnly', false) && !local) throw new Error('目前是純本機模式，而這個瀏覽器的語音辨識要連網。可以用鍵盤的聽寫，或到設定關閉純本機模式。');
   const r = new S(); r.lang = lang; r.interimResults = true; r.continuous = continuous; if (local && 'processLocally' in r) r.processLocally = true;
-  let fixed = '', tail = '', stopped = false, ok, no; const done = new Promise((a, b) => { ok = a; no = b; }); done.catch(() => {});
+  let fixed = '', tail = '', stopped = false, ended = false, ok, no; const done = new Promise((a, b) => { ok = a; no = b; }); done.catch(() => {});
   r.onresult = (e) => { tail = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fixed += t; else tail += t; } onText?.(fixed + tail, !tail); };
   r.onerror = (e) => { if (e.error === 'aborted' || (e.error === 'no-speech' && (fixed || continuous))) return; stopped = true; const x = new Error(WHY[e.error] || '語音辨識停住了，再試一次。'); x.code = e.error; no(x); };
-  r.onend = () => { if (continuous && !stopped) { try { r.start(); return; } catch { /* 瀏覽器不讓自動重開，就結束 */ } } listening.value = null; ok((fixed + tail).trim()); };
+  r.onend = () => { if (continuous && !stopped) { try { r.start(); return; } catch { /* 瀏覽器不讓自動重開，就結束 */ } } if (ended) return; ended = true; listening.value = null; ok((fixed + tail).trim()); };
   r.start(); listening.value = { who, at: Date.now() };
-  return { stop() { stopped = true; try { r.stop(); } catch { /* 已經停了 */ } }, done };
+  // 有些瀏覽器叫它停也不回報結束，等一下還沒停就直接收掉，麥克風才不會一直開著
+  return { stop() { stopped = true; try { r.stop(); } catch { /* 已經停了 */ } setTimeout(() => { if (ended) return; try { r.abort(); } catch { /* 已經停了 */ } r.onend(); }, 1500); }, done };
 }
 
 // ---- 朗讀 ----
@@ -32,10 +35,10 @@ const langOf = (t) => (/[\u3040-\u30ff]/.test(t) ? 'ja-JP' : /[\uac00-\ud7af]/.t
 export async function speak(text, { id = 'x', lang, rate = settings.peek('voice.rate', 1), pitch = 1, voice, onPart, onEnd } = {}) {
   if (!canSpeak()) throw new Error('這個瀏覽器沒有朗讀功能。'); stopSpeak();
   const parts = [...String(text).matchAll(/[^。！？!?\n；;]+[。！？!?\n；;]*/g)].map((m) => ({ text: m[0], at: m.index })).filter((p) => p.text.trim()); if (!parts.length) return;
-  const all = await voices(), only = settings.peek('ai.localOnly', false), run = (speaking.value = { id, at: 0 });
+  const all = await voices(), only = settings.peek('ai.localOnly', false), mine = settings.peek('voice.pick', {}), run = (speaking.value = { id, at: 0 });
   for (const p of parts) {
     if (speaking.peek()?.id !== id || speaking.peek()?.stop) break; const l = lang || langOf(p.text), u = new SpeechSynthesisUtterance(p.text.trim()); u.lang = l; u.rate = rate; u.pitch = pitch;
-    const pool = all.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(l.slice(0, 2)) && (!only || v.localService)); u.voice = (voice && all.find((v) => v.voiceURI === voice)) || pool.find((v) => v.lang.replace('_', '-') === l) || pool[0] || null;
+    const pool = all.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(l.slice(0, 2)) && (!only || v.localService)); u.voice = (voice && all.find((v) => v.voiceURI === voice)) || pool.find((v) => v.voiceURI === mine[l.slice(0, 2)]) || pool.find((v) => v.lang.replace('_', '-') === l) || pool[0] || null;
     if (only && !u.voice) { speaking.value = null; throw new Error('純本機模式下，這台裝置沒有這個語言的離線聲音。'); }
     onPart?.(p); speaking.value = { id, at: p.at, len: p.text.length }; await new Promise((ok) => { u.onend = ok; u.onerror = ok; speechSynthesis.speak(u); });
   }

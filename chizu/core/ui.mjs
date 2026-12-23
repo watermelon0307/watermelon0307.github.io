@@ -3,6 +3,7 @@ export * from './ui/hooks.mjs';
 export * from './ui/base.mjs';
 export * from './ui/form.mjs';
 export * from './ui/overlay.mjs';
+export * from './ui/talk.mjs';
 export * from './ui/layout.mjs';
 export * from './ui/sort.mjs';
 export * from './ui/pickers.mjs';

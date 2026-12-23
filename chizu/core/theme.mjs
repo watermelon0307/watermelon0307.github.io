@@ -37,7 +37,9 @@ export const pickTheme = (id) => setLook(isDark.peek() && look('night') ? { nigh
 // 做主題時的即時預覽：整個介面先換成草稿，不動到存著的設定。tryTheme(null) 就回到原本的
 export const trying = signal(null);
 export const tryTheme = (t, mode) => { trying.value = t ? { t, mode } : null; };
-export const setLook = (o) => fade(() => { for (const [k, v] of Object.entries(o)) settings.set('theme.' + k, v === LOOK['theme.' + k] ? undefined : v); });
+// 換過的主題記下最近八套，首頁的外觀小工具會先列出來
+const remember = (id) => settings.set('theme.recent', [id, ...settings.peek('theme.recent', []).filter((x) => x !== id)].slice(0, 8));
+export const setLook = (o) => fade(() => { for (const [k, v] of Object.entries(o)) settings.set('theme.' + k, v === LOOK['theme.' + k] ? undefined : v); const t = o.night || o.id; if (t && known(t)) remember(t); });
 export const resetLook = () => fade(() => { for (const k of Object.keys(LOOK)) settings.set(k, undefined); });
 
 const applied = new Set();
