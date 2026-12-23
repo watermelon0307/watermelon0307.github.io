@@ -56,7 +56,8 @@ try{
   const act=label=>m.locator('.xm-sheet.in .xm-act',{hasText:label}).first().click();
   const sheet=m.locator('.xm-sheet.in .xm-card'), on=k=>sheet.locator(`[data-xm="${k}"]`).first();
   const text=()=>sheet.innerText(), lines=()=>m.evaluate(()=>[...document.querySelectorAll('.xz-seal')].filter(e=>e.offsetParent).map(e=>e.innerText.replace(/\s+/g,' ').trim()));
-  const head=t=>until(async()=>(await text()).startsWith(t),'抽屜「'+t+'」');
+  // 抽屜滑進來的動畫停了才算打開：動畫頭兩格位置一樣，太早按會按在還沒到位的地方（按空，什麼都不會發生）
+  const head=t=>until(async()=>(await text()).startsWith(t)&&await m.evaluate(()=>!document.querySelector('.xm-sheet.in .xm-card').getAnimations().length),'抽屜「'+t+'」');
   const flashed=t=>until(()=>m.evaluate(x=>window.__fl.some(y=>y.includes(x)),t),'提示「'+t+'」');
   const val=k=>sheet.locator(`[data-in="${k}"]`).inputValue();
   const ask=async t=>{const n=await page.evaluate(()=>T.chat.length); await page.evaluate(x=>T.api('conversations/r_snow/messages',{text:x}),t); await until(()=>page.evaluate(k=>T.chat.length>k,n),'TA 回覆'); await wait(500); return page.evaluate(()=>T.chat.at(-1));};
@@ -131,5 +132,7 @@ try{
   const kept=await page.evaluate(async()=>{const b=T.recall('snow');await T.api('conversations/r_snow/wipe',{forget:false});return {b,a:T.recall('snow'),n:T.chapters('r_snow').length,seal:T.conv('r_snow').sealAt};}); assert.deepEqual(kept,{b:['a','b','c'],a:['a','b','c'],n:0,seal:undefined});
   step('聊天設定進得去、重新打開還在、刪除聊天');
   assert.deepEqual(errors,[]); console.log('ok chapters e2e');
-}catch(e){ if(shots)await page.screenshot({path:shots+'/zz-fail.png'}).catch(()=>{}); console.error('頁面錯誤',errors,await page.evaluate(()=>window.T&&{ch:T.chapters('r_snow'),set:T.conv('r_snow'),drafts:T.draft.length,chat:T.chat.length}).catch(()=>'')); throw e; }
+}catch(e){ if(shots)await page.screenshot({path:shots+'/zz-fail.png'}).catch(()=>{});
+  for(const f of page.frames().filter(f=>f.url().includes('/os/Main.dc.html')))console.error('畫面上',await f.evaluate(()=>({sheet:[...document.querySelectorAll('.xm-sheet')].map(x=>x.innerText.replace(/\s+/g,' ').slice(0,300)),flash:(window.__fl||[]).slice(-4)})).catch(()=>''));
+  console.error('頁面錯誤',errors,await page.evaluate(()=>window.T&&{ch:T.chapters('r_snow'),set:T.conv('r_snow'),drafts:T.draft.length,chat:T.chat.length}).catch(()=>'')); throw e; }
 finally{await browser.close();srv.close();}
