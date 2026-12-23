@@ -22,7 +22,7 @@
 #gh header>div {flex:1}
 #gh header small {font-size:10.5px;letter-spacing:.1em;font-weight:700}
 #gh svg {width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7;flex-shrink:0}
-#gh #feedback {padding-block:0 12px;font-size:14px}
+#gh #feedback {margin:0 auto;padding:0 clamp(16px,4.4vw,30px) 12px;font-size:14px}
 #gh :is(#feedback,#failure):empty {display:none}
 #gh #failure {padding-top:12px;font-size:14px}
 #gh :is(button,select,input,textarea,.btn) {font:inherit;color:inherit;min-height:44px;line-height:1.45;border:1px solid var(--line);background:var(--paper);border-radius:13px;padding:9px 13px}
@@ -32,6 +32,9 @@
 #gh button:disabled {opacity:.5;cursor:default}
 #gh :is(input:not([type=checkbox],[type=radio]),textarea,select) {font-size:16px;width:100%;-webkit-user-select:text;user-select:text}
 #gh input:is([type=checkbox],[type=radio]) {appearance:auto;width:20px;height:20px;min-height:0;margin:0;padding:0;accent-color:var(--accent);flex:none}
+#gh input:is([type=checkbox],[type=radio]):not(:checked,:indeterminate) {appearance:none;border:1.5px solid color-mix(in srgb,var(--ink) 48%,transparent);border-radius:5px;background:none}
+#gh input[type=radio]:not(:checked) {border-radius:50%}
+#gh input:is([type=checkbox],[type=radio]):disabled {opacity:.35}
 #gh textarea {resize:vertical}
 #gh label {display:grid;gap:6px;font-size:14px}
 #gh button.plain {color:var(--accent);background:transparent;border-color:transparent;padding-inline:9px}
@@ -79,6 +82,8 @@
 #gh .branch {grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;padding-left:4px}
 #gh .branch:has(span) {grid-template-columns:auto auto minmax(0,1fr)}
 #gh .branch svg {color:var(--accent)}
+#gh .branch select {appearance:none;padding-right:38px;text-overflow:ellipsis;background-repeat:no-repeat;background-size:5px 5px;background-position:calc(100% - 20px) 54%,calc(100% - 15px) 54%;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%)}
 #gh nav {gap:2px;margin:-6px 0 -8px}
 #gh nav button {min-height:40px;padding:6px}
 #gh nav .here {color:var(--ink)}
@@ -105,6 +110,7 @@
 #gh .opt:has(input:checked) {border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
 #gh .opt b {font-weight:600}
 #gh #ship>.primary {width:100%}
+#gh #missing:empty {display:none}
 #gh .done {justify-items:center;text-align:center;padding:30px 20px}
 #gh .done .row {justify-content:center}
 #gh .ok {display:grid;place-items:center;width:58px;height:58px;border-radius:50%;color:var(--good);background:color-mix(in srgb,var(--good) 15%,transparent)}

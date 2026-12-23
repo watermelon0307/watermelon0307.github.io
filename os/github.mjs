@@ -36,7 +36,6 @@ const WHY={
 };
 const SKIP={binary:'不是文字檔',large:'超過 128 KB',link:'捷徑檔',submodule:'子模組',edited:'你改過，沒有覆蓋',name_conflict:'同一個資料夾已有同名檔案',
   bad_filename:'檔名不能用（太長或有特殊字元）',folder_depth:'資料夾太多層',too_large:'超過 128 KB',missing:'GitHub 上找不到內容',bad_reply:'內容讀不出來',file_changed:'檔案剛剛被改過'};
-const active=()=>!state.closed&&state.live&&W.isCurrentProfile();
 const kb=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(n<10240?1:0)+' KB':(n/1048576).toFixed(1)+' MB';
 const day=at=>at?new Intl.DateTimeFormat('zh-Hant',{year:'numeric',month:'numeric',day:'numeric'}).format(at):'';
 const extOf=name=>/\.([a-z0-9]{1,8})$/i.exec(name)?.[1].toLowerCase()||'';
@@ -80,7 +79,7 @@ function close() {
 async function run(fn,waiting='讀取中…') {
   if (state.busy||state.closed||!W.isCurrentProfile())return;
   state.busy=true;root.setAttribute('aria-busy','true');$('#reload').disabled=true;
-  if (waiting)say(waiting);
+  say(waiting);
   const box=dialog.open?failure:feedback;
   try { await fn(); if (waiting&&box.textContent===waiting)box.textContent=''; }
   catch(e) {
@@ -133,7 +132,7 @@ function drawHome() {
     <section class="card"><h2>只看公開倉庫</h2><p>不用 Token，可以看和帶入，不能推送。每小時約 60 次查詢。</p>${askRepo()}</section>`);
   const q=home?.q||'',term=q.toLowerCase(),rows=(home?.repos||[]).filter(r=>!term||r.repo.toLowerCase().includes(term));
   set(view,h`<section class="hero me"><span class="face" aria-hidden="true">${secret.login.slice(0,1).toUpperCase()}</span>
-      <div><b data-no-hans>${secret.login}</b><small>${secret.kind==='fine'?'Token 只能用在你選的倉庫':'舊式 Token'} · 只存在這台</small></div>${button('account','管理','light')}</section>
+      <div><b data-no-hans>${secret.login}</b><small>${secret.kind==='fine'?'只限你選的倉庫':'舊式 Token'} · 只存在這台</small></div>${button('account','管理','light')}</section>
     ${secret.kind!=='fine'&&h`<p class="warnbox">你用的是舊式 Token，通常能動到你所有的倉庫。建議換成只給單一倉庫的 Fine-grained Token。</p>`}
     ${linkCards()}
     <section><div class="line"><h2>倉庫</h2><small>${home?.repos?home.repos.length+(home.more?'+':'')+' 個':''}</small></div>
@@ -255,7 +254,7 @@ function pick(path,on) {
 async function look(path) {
   const r=state.repo,row=r.snap.entries.find(e=>e.path===path),epoch=state.epoch,name=path.split('/').pop(),why=blocked(row);
   const picture=/^(?:png|jpe?g|webp|gif)$/.test(extOf(name))&&row.size<=4e6,where=SITE+'/'+r.snap.repo+'/blob/'+r.snap.commit+'/'+path.split('/').map(encodeURIComponent).join('/');
-  open(name,h`<small data-no-hans>${path}</small><small>${kb(row.size)}${why&&' · '+SKIP[why]+'，不能帶進來'}</small><div id="look" data-no-hans><p>${picture||!why||why==='large'&&row.size<=1e6?'讀取中…':'這裡沒辦法預覽，請到 GitHub 看。'}</p></div>
+  open(name,h`<small>${path.includes('/')&&h`<span data-no-hans>${path}</span> · `}${kb(row.size)}${why&&' · '+SKIP[why]+'，不能帶進來'}</small><div id="look" data-no-hans><p>${picture||!why||why==='large'&&row.size<=1e6?'讀取中…':'這裡沒辦法預覽，請到 GitHub 看。'}</p></div>
     <div class="row">${!why&&button('mark',r.picked.has(path)?'取消勾選':'勾選這個檔案','primary',path)}${out(where,'在 GitHub 看')}</div>`);
   $('#task').setAttribute('data-no-hans','');
   const box=$('#look');
@@ -324,7 +323,7 @@ function drawPush() {
   const {ready:list,clash}=data,go=ready(),write=!!secret;
   set(view,h`${p.note&&h`<p class="warnbox">${p.note}</p>`}
     <section class="card tools">${pickBranch('比對')}
-      <small>${data.moved?'這個分支有新的提交，但你改的檔案沒有被動到'+(clash.length?'的可以推，有衝突的列在下面。':'，會接在最新的提交後面。'):'GitHub 上沒有新的提交。'}</small>
+      <small>${data.moved?'這個分支有新的提交。'+(clash.length?'沒有衝突的可以推，有衝突的列在下面。':'你改的檔案沒有被動到，會接在最新的提交後面。'):'GitHub 上沒有新的提交。'}</small>
       ${data.gone>0&&h`<small>${data.gone} 個檔案在虛擬檔案裡刪掉或移走了。這裡不會刪 GitHub 上的檔案。</small>`}
       ${data.other.length>0&&h`<small>圖片和文件檔不能從這裡推：<span data-no-hans>${data.other.slice(0,5).join('、')}</span>${data.other.length>5&&' 等 '+data.other.length+' 個'}</small>`}</section>
     ${clash.length>0&&h`<section><h2>GitHub 上也改過</h2><div class="cards">${clash.map(c=>h`<article class="card bad"><b data-no-hans>${c.path}</b>
@@ -345,6 +344,7 @@ function drawPush() {
         ${p.mode==='new'&&h`<input id="name" value="${p.name}" aria-label="新分支名稱" maxlength="100" autocapitalize="off" autocomplete="off" spellcheck="false" data-no-hans>`}
         <label class="opt"><input type="radio" name="mode" value="same" ${p.mode==='same'?'checked':''}><span><b>直接推到 <span data-no-hans>${link.branch}</span></b><small>這個分支會立刻改變</small></span></label>
         ${p.mode==='same'&&h`<label class="opt sure"><input type="checkbox" id="sure" ${p.sure?'checked':''}><span>我知道會直接改到 <span data-no-hans>${link.branch}</span></span></label>`}</fieldset>
+      <p class="error" id="missing" role="alert"></p>
       <button type="button" class="primary" data-op="ask">${go.length?'推送 '+go.length+' 個檔案':'沒有勾選檔案'}</button></section>`:
       h`<section class="card"><b>要推送，先連接 GitHub</b><p>現在是不用 Token 的瀏覽方式，只能看和帶入。</p><div class="row">${button('home','去連接','primary')}</div></section>`}`}`);
 }
@@ -360,7 +360,8 @@ function plan() {
 }
 function ask() {
   let x;
-  try { x=plan(); } catch(e) { say(e.message,true);W.toast?.(e.message);return; }
+  try { x=plan(); } catch(e) { $('#missing').textContent=e.message;return; }
+  $('#missing').textContent='';
   open('要推送嗎？',h`<dl><dt>倉庫</dt><dd data-no-hans>${state.push.link.repo}</dd><dt>${state.push.mode==='new'?'新分支':'分支'}</dt><dd data-no-hans>${x.target}</dd><dt>說明</dt><dd data-no-hans>${x.message}</dd><dt>檔案</dt><dd data-no-hans>${x.files.slice(0,12).map(f=>h`<span>${f.path}</span>`)}${x.files.length>12&&h`<span>… 共 ${x.files.length} 個</span>`}</dd></dl>
     <p>推送前會再抓一次 GitHub。如果有人剛改過，就會停下來，不會強制覆蓋。</p>
     <div class="row">${button('ship','確認推送','primary')}${button('close','先不要')}</div>`);
@@ -380,6 +381,7 @@ async function ship() {
   if (W.isCurrentProfile())sync.pushed(link,files,result);
   if (stale(epoch))return;
   shut();delete state.counts[link.id];
+  Object.assign(state.push,{message:'',name:'',mode:'new',sure:false});   // 下一次推送重新寫
   state.done={...result,count:files.length,from,link};
   render();view.scrollTop=0;
 }
@@ -460,6 +462,7 @@ root.addEventListener('input',e=>{
   const {id,value}=e.target;
   if (id==='message')state.push.message=value;
   if (id==='name')state.push.name=value;
+  if ((id==='message'||id==='name')&&$('#missing'))$('#missing').textContent='';
   if (id!=='filter'&&id!=='search'||e.isComposing)return;
   clearTimeout(typing);
   typing=setTimeout(()=>{

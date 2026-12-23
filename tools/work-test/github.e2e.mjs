@@ -98,13 +98,13 @@ try {
   ok('改動逐檔列出；有金鑰的不能勾；差異照文字顯示');
 
   // 沒寫說明不能推；程式點的不算；推到新分支
-  const ship = op('ask'); await ship.scrollIntoViewIfNeeded(); await ship.click(); await f.locator('#feedback.error', { hasText: '提交說明' }).waitFor();
-  await f.locator('#message').fill('把出門改成回家'); await f.locator('#name').fill('main'); await ship.click(); await f.locator('#feedback.error', { hasText: '不能和原本的一樣' }).waitFor();
+  const ship = op('ask'); await ship.scrollIntoViewIfNeeded(); await ship.click(); await f.locator('#missing', { hasText: '提交說明' }).waitFor();
+  await f.locator('#message').fill('把出門改成回家'); await f.locator('#name').fill('main'); await ship.click(); await f.locator('#missing', { hasText: '不能和原本的一樣' }).waitFor();
   await f.locator('#name').fill('warmth-walk'); await shot('9-ship');
   await ship.evaluate((el) => el.click()); assert.equal(await f.locator('dialog[open]').count(), 0, '程式觸發的點擊不能推');
   await ship.click(); await f.locator('dialog[open] dl', { hasText: 'warmth-walk' }).waitFor(); await wide('確認'); await shot('10-confirm');
   assert.equal(writes(), 0, '按確認之前不送任何寫入'); await op('ship').evaluate((el) => el.click()); await sleep(200); assert.equal(writes(), 0);
-  const before = g.refs(R).main; await op('ship').click(); await f.locator('.done', { hasText: '推上去了' }).waitFor(); await wide('完成'); await shot('11-done');
+  const before = g.refs(R).main; await op('ship').click(); await f.locator('.done', { hasText: '推上去了' }).waitFor(); assert.equal(await f.locator('#feedback').innerText(), ''); await wide('完成'); await shot('11-done');
   assert.equal(g.refs(R).main, before); assert.equal(g.text(R, 'warmth-walk', 'win.txt'), '第一行\r\n第二行改了\r\n第三行\r\n'); assert.ok(!g.files(R, 'warmth-walk')['src/keys.js'] && !g.files(R, 'warmth-walk')['src/notes.md']);
   assert.equal(g.commit(g.refs(R)['warmth-walk']).message, '把出門改成回家'); assert.equal(await f.locator('.done a').first().getAttribute('href'), 'https://github.com/' + R + '/compare/main...warmth-walk');
   ok('寫了說明、按了確認才推，預設到新分支；原本的分支沒動，沒勾的沒送');
@@ -112,10 +112,10 @@ try {
   // 遠端改過同一個檔案：停下來，拿最新的，自己的留在版本紀錄
   g.edit(R, 'warmth-walk', { 'README.md': '# 別人改的\n' }); await edit('README.md', () => '# 我改的\n');
   await f.locator('.done [data-op=changes]').click(); await f.locator('.card.bad', { hasText: 'README.md' }).waitFor(); await idle(); await shot('12-clash');
-  await op('theirs').click(); await f.locator('.card.bad', { hasText: 'README.md' }).waitFor({ state: 'detached' }); await idle(); const mine = await doc('README.md'); assert.equal(mine.body, '# 別人改的\n'); assert.equal(mine.history.length, 2);
+  assert.equal(await f.locator('#message').inputValue(), '', '推完之後說明要重寫'); await op('theirs').click(); await f.locator('.card.bad', { hasText: 'README.md' }).waitFor({ state: 'detached' }); await idle(); const mine = await doc('README.md'); assert.equal(mine.body, '# 別人改的\n'); assert.equal(mine.history.length, 2);
   // 看完差異之後才有人推：不送，重新比對
   await edit('win.txt', (t) => t.replace('第三行', '第三行也改')); await f.locator('#reload').click(); await f.locator('.change', { hasText: 'win.txt' }).waitFor(); await idle();
-  await f.locator('.change', { hasText: 'notes.md' }).locator('input').uncheck(); await f.locator('#message').fill('第三行'); await f.locator('[name=mode][value=same]').check(); await op('ask').click(); await f.locator('#feedback.error', { hasText: '請先勾選確認' }).waitFor();
+  await f.locator('.change', { hasText: 'notes.md' }).locator('input').uncheck(); await f.locator('#message').fill('第三行'); await f.locator('[name=mode][value=same]').check(); await op('ask').click(); await f.locator('#missing', { hasText: '請先勾選確認' }).waitFor();
   await f.locator('#sure').check(); await op('ask').click(); g.edit(R, 'warmth-walk', { 'soon.txt': '剛剛推的\n' }); const n = writes();
   await op('ship').click(); await f.locator('.warnbox', { hasText: '什麼都沒有送出' }).waitFor(); await idle(); assert.equal(writes(), n); assert.equal(await f.locator('#message').inputValue(), '第三行');
   ok('遠端也改過的不蓋掉；確認前一刻有人推送就停，說明文字留著');
