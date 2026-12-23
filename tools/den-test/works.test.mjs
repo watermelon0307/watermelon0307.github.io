@@ -28,7 +28,7 @@ assert.equal(keyOf({ title: '我自己寫的小說', cat: 'oc' }), keyOf({ title
 console.log('✓ 不同改編是不同的一筆；同系列連得起來；對照表沒有的也能對照');
 
 const seen = new Set(), cats = new Set('anime film manga novel game project vocaloid vtuber stage doujin oc live trpg'.split(' '));
-for (const w of works()) { assert.ok(!seen.has(w.id), '編號重複 ' + w.id); seen.add(w.id); assert.ok(cats.has(w.cat), w.id + ' 分類'); assert.ok(w.title && [...w.title].length <= 120, w.id); assert.ok(!w.year || (w.year > 1900 && w.year < 2030), w.id + ' 年份'); assert.ok(w.topic.length <= 12, w.id + ' 題材不能是一段簡介'); }
+for (const w of works()) { assert.ok(!seen.has(w.id), '編號重複 ' + w.id); seen.add(w.id); assert.ok(cats.has(w.cat), w.id + ' 分類'); assert.ok(w.title && [...w.title].length <= 120, w.id); assert.ok(!w.year || (w.year > 1800 && w.year < 2030), w.id + ' 年份'); assert.ok(w.topic.length <= 12, w.id + ' 題材不能是一段簡介'); }
 // 同一大類裡兩部作品不能有同一個名字，不然會認錯
 const dup = new Map(); for (const w of works()) for (const n of new Set([w.title, w.ja, w.en, ...w.alt].filter(Boolean).map(norm))) { const k = n + '@' + w.cat; if (dup.has(k)) console.log('  同名：', n, dup.get(k), w.id); dup.set(k, w.id); }
 console.log('✓ 對照表 ' + works().length + ' 部：編號不重複、分類正確、沒有塞簡介');

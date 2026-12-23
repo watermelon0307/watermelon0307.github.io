@@ -1,6 +1,6 @@
 // 作品對照表：把「進擊的巨人／進撃の巨人／Attack on Titan／AOT」認成同一部。坑單、辨識、匹配、共同坑單都用這一支。
 //
-//   await loadWorks();                       // 第一次用之前（約 84 KB，之後都在記憶體）
+//   await loadWorks();                       // 第一次用之前（約 270 KB，傳輸時壓縮成 100 KB 左右，之後都在記憶體）
 //   find('小圓')                             // → { work, exact, many } 或 null；many＝同名的其他作品（動畫和漫畫同名時要問人）
 //   suggest('魔法少', { cats:['anime'] })    // → 打字時的提示 [work…]
 //   keyOf({ title, cat })                    // → 'w:madoka@anime' 或 't:正規化的名字@anime'；伺服器用它對照兩個人的作品
@@ -21,6 +21,8 @@ export function norm(s) {
   let o = ''; for (const c of t) { const k = fold.get(c) || kana(c); if (/[\p{L}\p{N}ー]/u.test(k) && !/[ーｰ]/.test(k)) o += k; }
   return o || t.replace(/\s+/g, '');
 }
+/** 一個字換一個字：全形轉半形、小寫、繁簡日漢字換成同一個。長度不變，辨識時拿來找「看過、想看」這種字 */
+export const soft = (s) => { let o = ''; for (const c of String(s ?? '')) { const t = c.normalize('NFKC').toLowerCase(), k = t.length === c.length ? t : c; o += fold.get(k) || k; } return o; };
 const CN = '一二三四五六七八九十';
 const SEASON = [/\s*[（(【\[]?\s*第\s*([0-9０-９]{1,2}|[一二三四五六七八九十])\s*[季期部]\s*[）)】\]]?\s*$/u, /\s*[（(]?\s*(?:season|s)\s*([0-9]{1,2})\s*[）)]?\s*$/iu, /\s*([0-9]{1,2})(?:st|nd|rd|th)\s+season\s*$/iu, /\s*([0-9０-９]{1,2})\s*期\s*$/u];
 /** 「孤獨搖滾 第二季」→ { base:'孤獨搖滾', season:2 }。沒有寫季數 season 是 0 */
@@ -30,7 +32,7 @@ export function season(title) {
   return { base: t, season: 0 };
 }
 // 使用者常寫的外框：《》「」、編號、項目符號
-export const bare = (s) => String(s ?? '').trim().replace(/^[\s\-–—*•・●○◆◇■□▪️☆★✓✔>#]+/u, '').replace(/^\(?\d{1,3}[.)、．:：]\s*/u, '').replace(/^[《「『〈"“'](.+)[》」』〉"”']$/u, '$1').trim();
+export const bare = (s) => String(s ?? '').trim().replace(/^[\s\-–—*•・●○◆◇■□▪️☆★✓✔☐☑☒✅◻◽▢♡♥➤►▶>#]+/u, '').replace(/^\(?\d{1,3}[.)、．:：]\s*/u, '').replace(/^[《「『〈"“'](.+)[》」』〉"”']$/u, '$1').trim();
 
 let all = [], byId = new Map(), names = new Map(), rows = [], loading = null;
 /** 換上一份資料（測試、辨識組要加自己的資料時用 addWorks） */
@@ -54,6 +56,8 @@ export function loadWorks() {
   })().catch((e) => { loading = null; throw e; }));
 }
 export const works = () => all;
+/** 正規化的名字 → [作品…]（辨識組在一段話裡找名字用；只讀） */
+export const nameIndex = () => names;
 export const workById = (id) => byId.get(id) || null;
 /** 同系列的其他作品 */
 /** 對照表裡的系列代號（aot…）不是給人看的；使用者自己寫的系列名才回傳 */

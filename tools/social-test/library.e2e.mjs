@@ -12,8 +12,8 @@ await top(f, '.so-chip', { hasText: '想看' }).click(); await top(f, '.so-find 
 await f.locator('.dn-hero').click(); await sleep(600); assert.deepEqual(await three(f), [2, 0, 1]); console.log('✓ 連續新增三部，數字由資料算出來');
 
 await top(f, '.dn-row', { hasText: '魔法少女小圓' }).click(); await sleep(400); await top(f, '.dn-rate button').nth(3).click(); await sleep(200); await back();
-await menu(f, '坑單設定'); await top(f, '.so-row', { hasText: '匯入' }).click(); await sleep(350); await top(f, '.so-row', { hasText: '貼上' }).click(); await sleep(450); await top(f, 'textarea').fill('1. 進撃の巨人\n《孤獨搖滾！》\n沒聽過的作品'); await top(f, '.so-foot .main').click(); await sleep(400);
-assert.match(await top(f, '.so-foot .main').innerText(), /放進 2 筆/); await top(f, '.so-foot .main').click(); await sleep(700);
+await menu(f, '坑單設定'); await top(f, '.so-row', { hasText: '匯入' }).click(); await sleep(500); await top(f, '.rc-pad textarea').fill('1. 進撃の巨人\n《孤獨搖滾！》\n自己拍的短片'); await top(f, '.so-foot .main').click(); await sleep(400);
+assert.match(await top(f, '.so-foot .main').innerText(), /2 部/); await top(f, '.so-foot .main').click(); await top(f, '.rc-new').waitFor(); await top(f, '.so-foot .main').click(); await sleep(700);
 assert.deepEqual(await three(f), [2, 0, 1]); assert.ok(await top(f, '.dn-st', { hasText: '待確認' }).count() >= 2); await top(f, '.so-chip', { hasText: '全部' }).click(); console.log('✓ 貼上的只進待確認，沒有自己加進已看');
 
 await menu(f, '傳到聊天'); await f.locator('.so-sheet .so-row', { hasText: '好友' }).first().click(); await sleep(1200); await f.locator('.so-sheet .so-row').first().click(); await f.locator('.so-sf .main').click(); await sleep(800);

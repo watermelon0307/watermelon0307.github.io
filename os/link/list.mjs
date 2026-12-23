@@ -7,6 +7,8 @@ await css(import.meta.url, './list.css');
 
 export default function (X) {
   const open = (c) => { X.setPanel(''); X.over.open((stage) => go(stage, 'list', { id: c.id, code: c.code })); };
+  // 長按一句話 → 交給坑單整理員，一部一部確認才會加。別人寫的不提供 AI（other）
+  X.menu(({ C, m, push }) => { if (m.kind === 'text' && m.room === C.id && (m.body || '').trim().length > 1 && !/^https?:\/\/\S+$/.test(m.body.trim())) push('加到坑單', () => X.over.open((stage) => go(stage, 'recognise', { text: m.body, other: !X.isMine(m) })), { id: 'den', icon: 'library' }); });
   X.card('card:list', (m) => {
     const c = m.meta.card || {}, kind = isKind(c.kind) ? c.kind : 'custom', K = kindOf(kind), first = K.count ? c.into : c.done, peek = (c.peek || []).filter(Boolean).slice(0, 3);
     // 剛按送出、伺服器還沒回：只有列表那句話
