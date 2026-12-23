@@ -469,3 +469,10 @@ html[data-chat-style="chapel"] .cs-on .wx-pane .wf-head {margin-left:32px}
 .wx-pane.wx-lq[data-pane="wx-contacts"] .wx-sbox {display:block}
 /* 角色中心是深色的：半透明的分頁列壓在上面會變灰，字看不清，這時候用實色 */
 .cs-on:has(> .wos-hubpane.on) > .cs-nav {background:var(--c-nav-solid)}
+/* 手繪圖示的主題（小芽、塗鴉、小雨滴）：右上角沒有專用圖的鈕用原本的線條圖示，不是一塊實心方塊 */
+html:is([data-chat-style="sprout"],[data-chat-style="doodle"],[data-chat-style="tears"]) .cs-top .cs-ib:not(.cs-home,[data-wx="themes"],[data-wx="quick"],[data-p="Settings"],[data-p="Create.html"])::before {content:none}
+html:is([data-chat-style="sprout"],[data-chat-style="doodle"],[data-chat-style="tears"]) .cs-top .cs-ib:not(.cs-home,[data-wx="themes"],[data-wx="quick"],[data-p="Settings"],[data-p="Create.html"])>svg {display:block!important}
+/* 這兩款的分組標題是給一個字母用的圓圈與水滴；「★ 星標朋友」是一句話，照一般標題排 */
+html:is([data-chat-style="doodle"],[data-chat-style="tears"]) .cs-cgrp:is([data-letter="★"],[data-letter="f"],[data-letter="g"],[data-letter="t"]) .cs-sect {width:auto;height:auto;margin:16px 0 0 24px;padding:0;background:none;text-align:left;font-size:15px;line-height:28px;color:var(--c-ink)}
+/* 撥號：桌面底色深，「真人好友」與字母索引用淺色 */
+html[data-chat-style="dialup"] .cs-on .wx-pane .wf-head, html[data-chat-style="dialup"] .wf-index {color:var(--d-bi,#fff)}

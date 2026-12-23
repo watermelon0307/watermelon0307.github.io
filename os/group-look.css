@@ -245,6 +245,8 @@ html[data-chat-style="candywin"] :is(#groot, #lkroot).gk { --gk-r: 0px; --gk-br:
 html[data-chat-style="capsule"] :is(#groot, #lkroot).gk { --gk-r: 16px; --gk-br: 12px; --gk-ln: var(--xu); }
 html[data-chat-style="scrapdot"] :is(#groot, #lkroot).gk { --gk-r: 4px; --gk-br: 3px; --gk-ln: var(--k-n); }
 html[data-chat-style="scrapbow"] :is(#groot, #lkroot).gk { --gk-r: 13px; --gk-br: 9px; --gk-ln: var(--k-n); --gk-cln: var(--k-n); }
+/* 紫水晶：標題在正中間、下面一行；「⋯」放右上角，不跟返回擠在左邊 */
+html[data-chat-style="crystal"] .gkr.gkr.cr-room .cr-top .cr-video { margin-left: auto; }
 html[data-chat-style="crystal"] :is(#groot, #lkroot).gk { --gk-bar: color-mix(in srgb, var(--c-sheet) 88%, transparent); --gk-r: 0px; --gk-br: 0px; --gk-ln: var(--x-ln); }
 html[data-chat-style="bluefly"] :is(#groot, #lkroot).gk { --gk-r: 0px; --gk-br: 0px; --gk-ln: inset 0 1.5px 0 var(--f-r), inset 0 -1px 0 var(--f-r2); }
 html[data-chat-style="jadedesk"] :is(#groot, #lkroot).gk { --gk-r: 3px; --gk-br: 2px; --gk-ln: inset 0 0 0 1px var(--j-ln2), inset 0 0 0 3px var(--c-sheet), inset 0 0 0 3.5px var(--j-ln2); }
