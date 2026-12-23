@@ -69,6 +69,8 @@ jobs:
           node tools/percept-test/percept.test.mjs
           node tools/percept-test/percept-wake.test.mjs
           node tools/percept-test/collect.test.mjs
+          # 自動定位：沒打開不碰定位、30 分鐘、拒絕不重問、關掉清空、精確座標不留、城市表
+          node tools/percept-test/auto-locate.test.mjs
           node tools/percept-test/chat-tools.test.mjs
           node tools/pay-test/pay-ask.test.mjs
           node tools/check/diary-vault.test.mjs
@@ -275,6 +277,8 @@ jobs:
         run: |
           node tools/percept-test/devices.e2e.mjs
           node tools/percept-test/locate.e2e.mjs
+          # 自動定位：三處同一個開關、天氣跟著走、開放的 TA 直接用、其他照舊先問
+          node tools/percept-test/auto-locate.e2e.mjs
           node tools/pay-test/pay-ask.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
         run: |

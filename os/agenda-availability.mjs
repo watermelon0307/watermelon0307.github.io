@@ -1,4 +1,4 @@
-// One local overlap calculation for Link and ANGEL.NET. This module
+// Shared local overlap calculation for Link, ANGEL.NET and calendar import. This module
 // receives a bounded calendar reader from the active host. It has no
 // access to the network, models, global identity or device storage.
 function check(ok, code) {
@@ -68,4 +68,28 @@ export function availability(calendar, slots, minutes, except) {
     'calendar_unavailable',
   )
   return conflicts(value.items, slots, minutes, except)
+}
+
+// The imported file can contain events years apart. Only read the short
+// ranges that contain selected starts. One read serves nearby occurrences,
+// even when many of them fall in the same minute. Never infer a duration
+// from the file. Only the user's chosen check window is used here.
+export function compareStarts(calendar, starts, minutes) {
+  check(typeof calendar === 'function' && Array.isArray(starts) &&
+    starts.length > 0 && starts.length <= 20 && starts.every(Number.isSafeInteger) &&
+    [1, 30, 60, 120].includes(minutes), 'calendar_unavailable')
+  const times = minutes === 1 ? starts.map(ms => Math.floor(ms / 60000) * 60000) : starts
+  const sorted = [...new Set(times)].sort((a, b) => a - b)
+  const byStart = new Map()
+  for (let i = 0; i < sorted.length;) {
+    let j = i + 1
+    while (j < sorted.length && sorted[j] - sorted[i] < 7 * 86400000) j++
+    const batch = sorted.slice(i, j)
+    availability(calendar, batch, minutes).forEach((row, n) => byStart.set(batch[n], row))
+    i = j
+  }
+  return times.map((ms, i) => {
+    const peers = times.filter((other, j) => i !== j && Math.abs(ms - other) < minutes * 60000).length
+    return { ...byStart.get(ms), peers }
+  })
 }

@@ -65,7 +65,7 @@
     var tpl = document.createElement('template'); tpl.innerHTML = '<div class="wbt-b"></div><div class="wbt-t"><span class="wbt-k" data-no-hans>WEATHER BOTTLE</span><span class="wbt-c"></span><span class="wbt-r"><b class="wbt-n" data-no-hans></b><span class="wbt-s"></span></span><span class="wbt-tip"></span><span class="wbt-u"></span></div>'; el.appendChild(tpl.content);
     var q = function (c) { return el.querySelector(c); }, rec = { el: el, size: size, h: null, dead: false, t: { c: q('.wbt-c'), n: q('.wbt-n'), s: q('.wbt-s'), tip: q('.wbt-tip'), u: q('.wbt-u') } };
     live.push(rec);
-    loadWB().then(function (WB) { return WB.mount(q('.wbt-b'), { interactive: false, maxTier: 'eco', onView: function (i) { fill(rec, i); } }); }).then(function (h) {
+    loadWB().then(function (WB) { return WB.mount(q('.wbt-b'), { interactive: false, homeTile: true, maxTier: 'eco', onView: function (i) { fill(rec, i); } }); }).then(function (h) {
       if (rec.dead) { h.destroy(); return; }
       rec.h = h; fill(rec, h.info());
     }, function () { /* 載不到瓶子的程式：留空，不影響主畫面 */ });

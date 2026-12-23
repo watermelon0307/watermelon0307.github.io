@@ -163,6 +163,25 @@ function skylight(p,x,h,z,panel,colour){
     front(v===1?p.glow:p.box,tint,(k%5-2)*.419,(2-Math.floor(k/5))*.419,.203,.382,.382,.078);
   });
 }
+// A station planter uses existing instanced primitives. Additional
+// contributions fill the planter without adding unbounded geometry.
+function planter(p,x,z,seeds){
+  // Below the station awning, to the window side of the door. Keep the
+  // entire bed clear of the elevated line and its supports.
+  p.box('#784e4a',x,.095,z,2.32,.19,.51);
+  p.box('#935d55',x,.325,z,2.42,.36,.56);
+  p.box('#e6a47d',x,.5,z,2.52,.12,.64);
+  p.box('#704a4e',x,.57,z,2.4,.02,.52);
+  seeds.forEach((count,i)=>{
+    for(let j=0;j<count;j++){
+      const u=x+(i-1)*.8+(j===0?0:j===1?-.256:.256),y=j===0?1.11:.896;
+      p.box('#30806b',u,(y+.57)*.5,z,.057,y-.57,.057);
+      p.bud('#67ad7a',u+.087,.7,z+.074,.148,.104,.127);
+      p.sphere(['#ff95b7','#ffca37','#a191fa'][i],u,y,z,.183,.174,.154);
+      p.sphere('#fff2be',u,y,z+.142,.096,.091,.055,true);
+    }
+  });
+}
 function landmark(p,block,city,night){
   const {pin,area}=block;
   const x=block.x+5.5,z=block.z+5.5;
@@ -172,6 +191,7 @@ function landmark(p,block,city,night){
   gate(p,block,lit);
   switch(pin.kind){
     case 0:
+      if(city.planters?.[area])planter(p,x+.59,z+3.82,city.planters[area]);
       city.windows?.[area]?.forEach((panel,i,all)=>{
         const dx=all.length===1?0:(i-.5)*2.85;
         skylight(p,x+dx*.84-.85,h,z+dx*.55+1.1,panel,color);
