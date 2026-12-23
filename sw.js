@@ -274,7 +274,9 @@ const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 // The notebook is usable offline with text and navigation alone. Do not
 // require the optional 3D runtime for reviewing or deleting a correction.
 const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"];
-const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/finder/group.mjs","os/skin/Group.css"];
+const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/group-call-card.js","os/finder/group.mjs","os/skin/Group.css"];
+// 群通話：第一次從群聊右上角打開才下載，不放進啟動清單
+const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call.js","os/group-call.mjs"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
@@ -312,7 +314,7 @@ const APP_REOPEN = [
   // Upgrading a previously opened ANGEL also keeps its receipt entry in
   // Workspace usable immediately offline, without preloading either app on first install.
   [...ANGEL_BUNDLE,VOICE_OUTPUT,"os/air/music.mjs","os/shared/uuid.mjs",...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js"],
-  NOCTURNE_BUNDLE, READ_BUNDLE, SCHEDULE_BUNDLE, GIFTS_BUNDLE, LIFE_BUNDLE, MEMFILE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js",...VOYAGE_NOTES]
+  NOCTURNE_BUNDLE, READ_BUNDLE, SCHEDULE_BUNDLE, GIFTS_BUNDLE, LIFE_BUNDLE, MEMFILE_BUNDLE, [...GROUPCALL_BUNDLE,"os/chat-err.js","os/chat-err.css","os/group-turns.mjs"], TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js",...VOYAGE_NOTES]
 ];
 // 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
 // 回覆版本等功能。第一個檔案是各組的入口，舊版已存過才保留這組。
@@ -432,7 +434,7 @@ const SHELL_LIST = [
   ...CASE_BUNDLE, SHARED_ROOM, SHARED_REVIEW,
   ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...TRAVEL_BUNDLE, ...VOYAGE_3D, ...COAST_3D, ...COAST_TEAM,
   ...WIDGET_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
-  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
+  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js", "os/mood-store.js",
@@ -457,7 +459,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (NOTE_REVIEW.includes(path) || CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
   if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
-  if (LINK_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
+  if (LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
@@ -1300,7 +1302,7 @@ async function pairedAsset(key) {
 }
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
-const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,NOCTURNE_BUNDLE,READ_BUNDLE,SCHEDULE_BUNDLE,GIFTS_BUNDLE,LIFE_BUNDLE,MEMFILE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
+const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,NOCTURNE_BUNDLE,READ_BUNDLE,SCHEDULE_BUNDLE,GIFTS_BUNDLE,LIFE_BUNDLE,MEMFILE_BUNDLE,GROUPCALL_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
   ACADEMY_BUNDLE,CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,TRAVEL_BUNDLE,VOYAGE_3D,COAST_3D,COAST_TEAM,FLOW_BUNDLE,WIDGET_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();

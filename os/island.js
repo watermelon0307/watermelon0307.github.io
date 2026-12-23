@@ -721,7 +721,7 @@
     if (window.YWPhoneAgent?.locked || !m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
-    if (meta.visit) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段
+    if (meta.visit || meta.gcall) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段；群通話裡的話你正在聽
     if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
     else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
       // 僅核對這位發訊者的字幕偏好。字幕先到時，讓更新事件取代原文。

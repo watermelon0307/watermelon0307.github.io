@@ -25,6 +25,16 @@
 
   // 核心字串表：key → { 各語言 }。zh-Hant 是基準。
   var DICT = {
+    'gcall.entry': { 'zh-Hant':"群通話", 'zh-Hans':"群通话", 'ja':"グループ通話", 'ko':"그룹 통화", 'en':"Group call" },
+    'gcall.voice': { 'zh-Hant':"群語音通話", 'zh-Hans':"群语音通话", 'ja':"グループ音声通話", 'ko':"그룹 음성 통화", 'en':"Group voice call" },
+    'gcall.video': { 'zh-Hant':"群視訊通話", 'zh-Hans':"群视频通话", 'ja':"グループビデオ通話", 'ko':"그룹 영상 통화", 'en':"Group video call" },
+    'gcall.start': { 'zh-Hant':"開始通話", 'zh-Hans':"开始通话", 'ja':"通話を始める", 'ko':"통화 시작", 'en':"Start call" },
+    'gcall.hang': { 'zh-Hant':"掛斷", 'zh-Hans':"挂断", 'ja':"終了", 'ko':"끊기", 'en':"Hang up" },
+    'gcall.more': { 'zh-Hant':"繼續聊", 'zh-Hans':"继续聊", 'ja':"続ける", 'ko':"계속", 'en':"Keep going" },
+    'gcall.paused': { 'zh-Hant':"通話暫停中", 'zh-Hans':"通话已暂停", 'ja':"通話を一時停止中", 'ko':"통화 일시 중지", 'en':"Call paused" },
+    'gcall.lines': { 'zh-Hant':"逐字稿", 'zh-Hans':"逐字稿", 'ja':"文字起こし", 'ko':"대화 기록", 'en':"Transcript" },
+    'gcall.usage': { 'zh-Hant':"每一輪會用掉", 'zh-Hans':"每一轮会用掉", 'ja':"1 ラウンドの使用量", 'ko':"한 차례 사용량", 'en':"Used per round" },
+    'gcall.local': { 'zh-Hant':"鏡頭只在這台裝置預覽", 'zh-Hans':"镜头只在这台设备预览", 'ja':"カメラはこの端末のプレビューだけ", 'ko':"카메라는 이 기기에서만 미리보기", 'en':"Your camera stays on this device" },
     'group.new.quiet': { 'zh-Hant':"直接建立會等你先發言，不會生成開場白。", 'zh-Hans':"直接创建会等你先发言，不会生成开场白。", 'ja':"すぐに作成すると、自分で話し始めるまで挨拶は生成されません。", 'ko':"바로 만들면 먼저 말할 때까지 인사말을 생성하지 않습니다.", 'en':"Quick start waits for your first message without generating an introduction." },
     'group.new.title': { 'zh-Hant':"讓一位角色開場", 'zh-Hans':"让一位角色开场", 'ja':"最初の一言を任せる", 'ko':"첫마디를 캐릭터에게 맡기기", 'en':"Let one character start" },
     'group.new.cost': { 'zh-Hant':"建群後用目前的群聊模型生成一句，可能用到額度。", 'zh-Hans':"建群后用当前的群聊模型生成一句，可能用到额度。", 'ja':"作成後、グループのモデルで一言だけ生成します。利用枠を消費する場合があります。", 'ko':"그룹 생성 후 현재 모델로 한마디를 만듭니다. 사용량이 차감될 수 있습니다.", 'en':"After creation the group model writes one line. This may use your quota." },
