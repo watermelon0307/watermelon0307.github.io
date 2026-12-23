@@ -1,2 +1,24 @@
-/* liquid：製作中 */
-.isk[data-skin="liquid"] { --isk-accent: #7FB4FF; }
+/* 靈動島造型「液態」：一灘停在桌面上的水。外圈是透的、看得到底下，裡面才是實的一片；兩條輪廓故意不平行，左上薄、右下厚，像水的邊把光折過去 */
+.isk[data-skin="liquid"] {
+  --isk-surface: #FFFFFF9E; --isk-ink: #17181B; --isk-ink-2: #303236; --isk-dim: #4B4D52; --isk-line: #4A3E3247;
+  --isk-accent: #17181B; --isk-timer: #17181B; --isk-timer-soft: #17181B; --isk-timer-track: #17181B26; --isk-green: #1C6B40; --isk-red: #A92A22; --isk-red-soft: #FFFFFFC7;
+  --isk-btn: #FFFFFFC7; --isk-bar: #17181B26; --isk-bar-fg: #17181B; --isk-ring-w: 2.2; --isk-focus: #17181B; --isk-hw: #1E2128;
+  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: 0 7px 10px -6px var(--l-drop);
+  --l-in: #EDEAE5FC; --l-drop: #342A2099; --l-on: #fff; --l-edge: linear-gradient(150deg, #fff, #FFFFFFA6 24%, #82766A80 50%, #FFFFFFA6 78%, #fff);
+}
+.isk[data-skin="liquid"][data-night], .isk[data-skin="liquid"][data-hw][data-state="compact"] {
+  --isk-surface: #59606F8C; --isk-ink: #F4F5F7; --isk-ink-2: #DFE1E6; --isk-dim: #BDC1CA; --isk-line: #FFFFFF3D; --isk-accent: #F4F5F7; --isk-timer: #F4F5F7; --isk-timer-soft: #F4F5F7; --isk-timer-track: #FFFFFF33; --isk-green: #8FD3AE; --isk-red: #FFA79E; --isk-red-soft: #FFFFFF1F;
+  --isk-btn: #FFFFFF24; --isk-bar: #FFFFFF33; --isk-bar-fg: #F4F5F7; --isk-focus: #F4F5F7; --l-in: #1B1E25FC; --l-drop: #000; --l-on: #15171C; --l-edge: linear-gradient(150deg, #FFFFFFD9, #FFFFFF57 24%, #FFFFFF24 50%, #FFFFFF47 78%, #FFFFFFB3);
+}
+.isk[data-skin="liquid"][data-state="compact"] { --isk-r: 19px 17px 18px 16px / 18px 17px 19px 18px; }
+/* 裡面那一片水 */
+.isk[data-skin="liquid"] .isl::before { content: ""; position: absolute; inset: 1.5px 5px 4px 3px; border-radius: 17px 13px 19px 14px / 15px 12px 16px 17px; background: var(--l-in); box-shadow: 0 0 0 .8px var(--isk-line); }
+.isk[data-skin="liquid"] .isl.big::before { inset: 3px 7px 7px 4px; border-radius: calc(var(--isl-r) - 5px) calc(var(--isl-r) - 13px) calc(var(--isl-r) - 4px) calc(var(--isl-r) - 11px); }
+.isk[data-skin="liquid"][data-hw][data-state="compact"] .isl::before { background: none; }
+.isk[data-skin="liquid"] .isl-b { background: radial-gradient(circle at 46% 45%, var(--l-in) 14px, var(--isk-line) 14.3px 14.8px, #0000 15.2px), var(--isk-surface); }
+/* 會折光的外緣 */
+.isk[data-skin="liquid"] .ft::before, .isk[data-skin="liquid"] .isl-b::before { content: ""; position: absolute; inset: 0; border: 1.2px solid #0000; border-radius: inherit; background: var(--l-edge) border-box; -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.isk[data-skin="liquid"] .bk { box-shadow: 0 1px 2px var(--l-drop), 0 11px 16px -9px var(--l-drop); }
+.isk[data-skin="liquid"] .isl-pill.orange { color: var(--l-on) !important; }
+.isk[data-skin="liquid"] :is(.isl-av, .isl-pill) { box-shadow: inset 0 0 0 .8px var(--isk-line); }
+.isk[data-skin="liquid"] span.isl-cv::after { background: var(--l-on); }

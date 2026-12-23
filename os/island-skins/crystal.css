@@ -1,2 +1,28 @@
-/* crystal：製作中 */
-.isk[data-skin="crystal"] { --isk-accent: #7FB4FF; }
+/* 靈動島造型「紫晶信箋」：一張霧紫色的信箋，右上角斜切一刀、裡面一圈細線，下緣中間畫一顆線描的小水晶；旁邊的小圓是紫色火漆 */
+.isk[data-skin="crystal"] {
+  --isk-surface: linear-gradient(168deg, #FFF, #EAE0F8); --isk-ink: #2A1D44; --isk-ink-2: #3E2E5E; --isk-dim: #54446F; --isk-line: #7D66B8;
+  --isk-font: Georgia, "Noto Serif TC", "Songti TC", "Songti SC", "Hiragino Mincho ProN", "Noto Serif KR", serif;
+  --isk-accent: #6B3B97; --isk-timer: #5F449F; --isk-timer-soft: #6A4DAB; --isk-timer-track: #5F449F33; --isk-green: #1F6650; --isk-red: #A2263C; --isk-red-soft: #A2263C17;
+  --isk-btn: #5F449F1F; --isk-btn-r: 50%; --isk-pill-r: 1px; --isk-bar: #5F449F33; --isk-bar-fg: #6A4DAB; --isk-bar-r: 0; --isk-r: 0; --isk-b-r: 46% 54% 43% 57% / 56% 45% 55% 44%; --isk-av-r: 50%; --isk-ring-w: 2.2; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #5F449F; --isk-hw: #1F1433;
+  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: inset 0 0 0 3.5px #8450B2, inset 0 0 0 4.3px #A777CF; --x-c: 11px; --x-hair: #5F449F61; --x-glow: #5A409973; --x-gem: #F3EDFB; --x-on: #fff;
+}
+.isk[data-skin="crystal"][data-night], .isk[data-skin="crystal"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(168deg, #6A50AC, #4A3488 62%, #3D2A74); --isk-ink: #FAF7FF; --isk-ink-2: #EDE5FC; --isk-dim: #DED2F6; --isk-line: #D9CBF7; --isk-accent: #F0CDF2; --isk-timer: #EADFFF; --isk-timer-soft: #E4D8FB; --isk-timer-track: #EADFFF38; --isk-green: #B4F0D4; --isk-red: #FFD0D8; --isk-red-soft: #1A102B66;
+  --isk-btn: #1A102B66; --isk-bar: #1A102B73; --isk-bar-fg: #E4D8FB; --isk-focus: #EADFFF; --x-hair: #EADFFF6B; --x-glow: #9C78F0A6; --x-gem: #4A3488; --x-on: #2A1D44;
+}
+.isk[data-skin="crystal"]:not([data-state="compact"]) { --x-c: 17px; }
+/* 紙的外形與外框 */
+.isk[data-skin="crystal"] .isl, .isk[data-skin="crystal"] .bk::before { clip-path: polygon(0 0, calc(100% - var(--x-c)) 0, 100% var(--x-c), 100% 100%, 0 100%); }
+.isk[data-skin="crystal"] .bk { filter: drop-shadow(0 4px 7px var(--x-glow)); }
+.isk[data-skin="crystal"] .bk::before { content: ""; position: absolute; inset: -1px; background: var(--isk-line); }
+.isk[data-skin="crystal"] .isl::before { content: ""; position: absolute; inset: 3px; background: var(--x-hair); --o: calc(100% - .8px); --y: calc(var(--x-c) - 1.5px); clip-path: polygon(evenodd, 0 0, calc(100% - var(--y)) 0, 100% var(--y), 100% 100%, 0 100%, 0 0, .8px .8px, .8px var(--o), var(--o) var(--o), var(--o) calc(var(--y) + .4px), calc(100% - var(--y) - .4px) .8px, .8px .8px); }
+/* 線描的水晶：先墊一塊底色蓋住框線，再畫切面 */
+.isk[data-skin="crystal"] .ft::before, .isk[data-skin="crystal"] .ft::after { content: ""; position: absolute; left: calc(50% - 5px); bottom: -7px; width: 10px; height: 17px; background: var(--x-gem); clip-path: polygon(50% 0, 100% 28%, 86% 78%, 50% 100%, 14% 78%, 0 28%); }
+.isk[data-skin="crystal"] .ft::after { background: var(--isk-line); clip-path: none; -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 17' fill='none' stroke='%23000' stroke-linejoin='round'><path d='M5 .7 9.4 4.8 8.2 13.2 5 16.3 1.8 13.2.6 4.8z'/><path d='M5 .7 3.6 5.8 4.2 13 5 16.3M.6 4.8 3.6 5.8 9.4 4.8M1.8 13.2 4.2 13 8.2 13.2' stroke-width='.7'/></svg>") 0 0 / 100% 100%; }
+.isk[data-skin="crystal"][data-hw][data-state="compact"] .ft::before, .isk[data-skin="crystal"][data-hw][data-state="compact"] .ft::after { display: none; }
+/* 火漆 */
+.isk[data-skin="crystal"] .isl-b { --isk-accent: #FBEFFF; --isk-timer: #FBEFFF; --isk-timer-track: #FFF4; background: #6A3C95; }
+.isk[data-skin="crystal"] .isl-av { border-radius: 0; clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%); }
+.isk[data-skin="crystal"] .isl-cv { border-radius: 0; }
+.isk[data-skin="crystal"] .isl-pill { box-shadow: inset 0 0 0 1px var(--x-hair); }
+.isk[data-skin="crystal"] .isl-pill.orange { color: var(--x-on) !important; }

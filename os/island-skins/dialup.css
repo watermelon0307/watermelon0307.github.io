@@ -1,2 +1,27 @@
-/* dialup：製作中 */
-.isk[data-skin="dialup"] { --isk-accent: #7FB4FF; }
+/* 靈動島造型「撥接年代」：縮小時是一條視窗的標題列（灰色立體框、深藍漸層、白字），打開才是整扇灰視窗。夜裡是待機畫面的琥珀色 */
+.isk[data-skin="dialup"] {
+  --isk-surface: var(--w-bar); --isk-surface-big: #C6C6C6; --isk-ink: #101014; --isk-ink-2: #26262C; --isk-dim: #3C3C44; --isk-line: #101014;
+  --isk-font: "SFMono-Regular", ui-monospace, Menlo, Consolas, "Roboto Mono", "PingFang TC", "PingFang SC", "Noto Sans TC", monospace;
+  --isk-accent: #24249A; --isk-timer: #24249A; --isk-timer-soft: #C6C6C6; --isk-timer-track: #9A9A9A; --isk-green: #0B5A40; --isk-red: #94170E; --isk-red-soft: #C6C6C6;
+  --isk-btn: #C6C6C6; --isk-btn-r: 0; --isk-pill-r: 0; --isk-bar: #fff; --isk-bar-fg: repeating-linear-gradient(90deg, #24249A 0 7px, #0000 7px 9px); --isk-bar-r: 0; --isk-r: 0; --isk-b-r: 0; --isk-av-r: 0; --isk-ring-w: 4; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #24249A; --isk-hw: #0A0A5C;
+  --w-bar: linear-gradient(90deg, #0A0A78, #2E6FC0); --w-face: #C6C6C6; --w-hi: #fff; --w-h2: #DFDFDF; --w-lo: #0A0A0A; --w-l2: #808080; --w-on: #fff; --w-tag: #24249A;
+  --w-up: inset -1px -1px var(--w-lo), inset 1px 1px var(--w-h2), inset -2px -2px var(--w-l2), inset 2px 2px var(--w-hi); --w-dn: inset -1px -1px var(--w-hi), inset 1px 1px var(--w-l2), inset -2px -2px var(--w-h2), inset 2px 2px var(--w-lo);
+  --isk-shadow: var(--w-up), inset 0 0 0 4px var(--w-face); --isk-shadow-big: var(--w-up); --isk-shadow-b: var(--w-up);
+}
+.isk[data-skin="dialup"][data-night], .isk[data-skin="dialup"][data-hw][data-state="compact"] {
+  --isk-surface-big: #2C3757; --isk-ink: #FFD9A0; --isk-ink-2: #F3CB90; --isk-dim: #E6B877; --isk-line: #05081A; --isk-accent: #FFB648; --isk-timer: #FFC56C; --isk-timer-soft: #2C3757; --isk-timer-track: #55607F; --isk-green: #9AD9A8; --isk-red: #FFB59A; --isk-red-soft: #2C3757;
+  --isk-btn: #2C3757; --isk-bar: #0B1330; --isk-bar-fg: repeating-linear-gradient(90deg, #FFB648 0 7px, #0000 7px 9px); --isk-focus: #FFB648; --isk-hw: #1B1408;
+  --w-bar: linear-gradient(90deg, #05081A, #54380F); --w-face: #2C3757; --w-hi: #6E7CA8; --w-h2: #46537C; --w-lo: #05081A; --w-l2: #161E3A; --w-on: #FFC56C; --w-tag: #A8640F;
+}
+/* 標題列上的字與圖示換成白的（夜裡琥珀） */
+.isk[data-skin="dialup"] .isl .isl-c { --isk-ink: var(--w-on); --isk-timer: var(--w-on); --isk-accent: var(--w-on); --isk-green: var(--w-on); --isk-timer-track: #FFFFFF47; }
+.isk[data-skin="dialup"] .isl .isl-mid { color: var(--w-on); }
+/* 外面一圈黑線（圖上每一塊都有） */
+.isk[data-skin="dialup"] .bk { box-shadow: 0 0 0 1px var(--isk-line), 0 8px 16px -10px #000A; }
+.isk[data-skin="dialup"] .isl-b { background: var(--w-face); } .isk[data-skin="dialup"] span.isl-cv::after { background: var(--w-face); }
+/* 打開：標題列在最上面，右邊一顆關閉鈕 */
+.isk[data-skin="dialup"] .isl.big::before { content: ""; position: absolute; left: 4px; right: 4px; top: 4px; height: 9px; background: linear-gradient(var(--isk-line) 0 0) calc(100% - 3px) 5px / 5px 1.5px no-repeat, linear-gradient(var(--w-face) 0 0) calc(100% - 1px) 1px / 9px 7px no-repeat, var(--w-bar); }
+.isk[data-skin="dialup"] .isl.big:has(.isl-c)::before { height: 28px; background: var(--w-bar); }
+.isk[data-skin="dialup"] :is(.isl-pill, .isl-acts .isl-btn) { box-shadow: 0 0 0 1px var(--isk-line), inset 1.5px 1.5px #FFFFFF8C, inset -1.5px -1.5px #0006; }
+.isk[data-skin="dialup"] .isl-bar { height: 12px; box-shadow: var(--w-dn); } .isk[data-skin="dialup"] .isl-bar i { height: 6px; margin: 3px; }
+.isk[data-skin="dialup"] :is(.isl-x .isl-av, .isl-top .isl-cv) { border-radius: 0; box-shadow: 0 0 0 1px var(--isk-line), inset 0 4px var(--w-tag); }

@@ -1,2 +1,22 @@
-/* scrapbow：製作中 */
-.isk[data-skin="scrapbow"] { --isk-accent: #7FB4FF; }
+/* 靈動島造型「黑白剪貼・緞帶」：直條紋的紙籤，下緣橫過一條碎花緞帶，左邊打一個平平的結；圓角、雙線框，夜裡黑白對調 */
+.isk[data-skin="scrapbow"] {
+  --k-sp: #EBEBEB; --isk-surface: repeating-linear-gradient(90deg, var(--k-sp) 0 9px, var(--k-b) 9px 18px); --isk-ink: #0A0A0A; --isk-ink-2: #262626; --isk-dim: #484848; --isk-line: #0A0A0A;
+  --isk-font: "WarmthSans", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: var(--isk-ink); --isk-timer: var(--isk-ink); --isk-timer-soft: var(--isk-ink); --isk-timer-track: #0003; --isk-green: #1C6B40; --isk-red: #A92A22; --isk-red-soft: var(--k-b);
+  --isk-btn: var(--k-b); --isk-btn-r: 16px; --isk-pill-r: 13px; --isk-bar: #0003; --isk-bar-fg: var(--isk-ink); --isk-r: 15px; --isk-b-r: 13px; --isk-av-r: 13px; --isk-ring-w: 2.6; --isk-focus: #0A0A0A; --isk-hw: #1C1C1C;
+  --isk-shadow: inset 0 0 0 2.5px var(--k-b); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: inset 0 0 0 1.5px var(--isk-line), inset 0 0 0 4px var(--k-b); --k-b: #fff; --k-drop: #0006; --k-inv: 0;
+}
+.isk[data-skin="scrapbow"][data-night], .isk[data-skin="scrapbow"][data-hw][data-state="compact"] {
+  --k-sp: #242424; --isk-ink: #fff; --isk-ink-2: #E2E2E2; --isk-dim: #BDBDBD; --isk-line: #fff; --isk-timer-track: #fff4; --isk-green: #93DDB0; --isk-red: #FFACA3; --isk-bar: #fff4; --isk-focus: #fff; --k-b: #0B0B0B; --k-drop: #000; --k-inv: 1;
+}
+.isk[data-skin="scrapbow"] .bk { box-shadow: 0 0 0 1.5px var(--isk-line), 0 10px 16px -10px var(--k-drop); }
+/* 緞帶：黑底白碎花，夜裡反相 */
+.isk[data-skin="scrapbow"] .isl::before { content: ""; position: absolute; inset: auto 0 0; height: 7px; filter: invert(var(--k-inv)); background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='44' height='12'><path fill='%23161616' d='M0 0h44v12H0z'/><path d='M8.3 3.5h0M11.6 3.3h0M11.8 6.5h0M8.5 6.8h0M30.3 5.5h0M33.6 5.3h0M33.8 8.5h0M30.5 8.8h0M21 8h0' stroke='%23fff' stroke-width='2.9' stroke-linecap='round'/></svg>") 0 0 / 26px 100% round; }
+.isk[data-skin="scrapbow"] .isl.big::before { height: 9px; background-size: 33px 100%; }
+/* 結 */
+.isk[data-skin="scrapbow"] .ft::before { content: ""; position: absolute; left: 34px; bottom: -8px; width: 34px; height: 19px; filter: invert(var(--k-inv)); background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 19' fill='%23161616' stroke='%23fff' stroke-linejoin='round'><path d='M15 8 6.5 15.5 10.5 15.8 12 18.5 18 9.5zM18 9 21 18 23.2 15.8 26 17 20 8z'/><path d='M16 9C13 1.5 6 -.2 2.5 2.6 -.8 6 4 11.8 16 9zM18 9C21 2.8 27.5 1.8 31 4.6 33.5 8.2 27 11.6 18 9z'/><path d='M14 8 7.5 5.8M20 8.3 26 6.8' fill='none' stroke-width='.9' stroke-linecap='round'/><path d='M14.6 5.8 19 5.4 19.6 11 14.9 11.4z'/></svg>") 0 0 / 100% 100%; }
+.isk[data-skin="scrapbow"] .isl.big ~ .ft::before { left: 20px; }
+.isk[data-skin="scrapbow"][data-hw][data-state="compact"] .ft::before { left: 4px; scale: .9; }
+.isk[data-skin="scrapbow"] :is(.isl-av, .isl-cv, .isl-pill) { box-shadow: inset 0 0 0 1.5px var(--isk-line); }
+.isk[data-skin="scrapbow"] .isl-acts .isl-btn { box-shadow: inset 0 0 0 1.5px var(--isk-line), inset 0 0 0 3.5px var(--k-b); }
+.isk[data-skin="scrapbow"] .isl-pill.orange { color: var(--k-b) !important; }
