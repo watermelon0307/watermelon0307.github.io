@@ -25,8 +25,10 @@ export async function setup(page) {
 }
 /** 開一頁準備好的引擎。fn({ page, more })：more() 在同一個使用者底下再開一頁 */
 export const withEngine = (fn, options = {}) => withBrowser(async ({ open }) => {
-  const errors = [], watch = (p) => { p.on('pageerror', (e) => errors.push(e.message)); return p; };
+  // 瀏覽器工具關掉 service worker 時，會在隔離的 iframe 裡丟一個和我們無關的錯
+  const errors = [], watch = (p) => { p.on('pageerror', (e) => { if (!/serviceWorker.*sandboxed/.test(e.message)) errors.push(e.message); }); return p; };
   const page = watch(await open({ path: '/chizu/DEV.md', ...options })); await setup(page);
-  const more = async () => { const p = watch(await page.context().newPage()); await p.goto(page.url()); return setup(p); };
+  const more = async () => { const p = watch(await page.context().newPage()); if (options.init) await p.addInitScript(options.init); await p.goto(page.url()); return setup(p); };
   await fn({ page, more, errors, again: async (p = page) => { await p.reload(); return setup(p); } });
+  if (errors.length) throw new Error(`頁面裡有沒接住的錯誤：${errors.join('｜')}`);
 });

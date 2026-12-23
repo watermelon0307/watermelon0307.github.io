@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defineNode, nodeType } from '../../chizu/flow/registry.mjs';
 import { normalize, connect, layout, boxOf, addNode, setNode } from '../../chizu/flow/model.mjs';
-import { docOf, patchesTo, fromPatches, settle, isNeat, moveHome, arranged, portsFor, tailOf } from '../../chizu/modules/flow/editor/doc.mjs';
+import { docOf, patchesTo, fromPatches, settle, isNeat, moveHome, arranged, portsFor, tailOf, canSwap, swapUp } from '../../chizu/modules/flow/editor/doc.mjs';
 
 const make = (d) => { if (!nodeType(d.type)) defineNode({ group: 'action', icon: 'puzzle', fields: [{ id: 'text', type: 'longtext', label: '內容' }], outputs: [{ id: 'text', name: '文字', type: 'text' }], run: async () => ({}), ...d }); };
 make({ type: 'test.step', name: '步驟' });
@@ -70,3 +70,9 @@ test('便條與群組存在流程裡；群組剩一個就解散', () => {
   const h = fromPatches(g, [{ op: 'del', kind: 'node', id: 'b', prev: {} }, { op: 'set', kind: 'node', id: 'n1', value: { 'data.text': '改過', w: 260 } }]).flow; assert.equal(h.groups.length, 0); assert.deepEqual([h.notes[0].text, h.notes[0].w], ['改過', 260]);
 });
 test('自動排列時起點不動', () => { const f = setNode(flowOf([step('a')]), 'trigger', { x: 500, y: 700 }); assert.deepEqual([arranged(f).trigger.x, arranged(f).trigger.y], [500, 700]); });
+test('往前移一步：和前一步對調，線和位置跟著換；分岔的地方不給換', () => {
+  const f = flowOf([step('a'), step('b', { dependsOn: ['a'] }), step('c', { dependsOn: ['b'] })]);
+  assert.equal(canSwap(f, 'c'), 'b'); assert.equal(canSwap(f, 'a'), null);
+  const g = swapUp(f, 'c'), dep = (id) => byId(g, id).dependsOn.join(); assert.deepEqual([dep('a'), dep('c'), dep('b')], ['', 'a', 'c']); assert.equal(byId(g, 'c').x, byId(f, 'b').x);
+  assert.equal(canSwap(flowOf([...f.nodes, step('d', { dependsOn: ['b'] })]), 'c'), null);
+});

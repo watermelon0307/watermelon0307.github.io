@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractArticle, readDate, pageLang } from '../../chizu/fmt/readable.mjs';
+import { cpu } from './cpu.mjs';
 
 const P = (...list) => list.map((s) => `<p>${s}</p>`).join('\n');
 const NAV = '<nav class="site-nav"><ul><li><a href="/">首頁</a></li><li><a href="/life">生活</a></li><li><a href="/tech">科技</a></li><li><a href="/food">美食</a></li></ul></nav>';
@@ -170,7 +171,7 @@ test('怪輸入不會丟例外', () => {
 
 test('1 MB 以上的長網頁也很快', () => {
   const html = '<html><body>' + NAV + '<article>' + P('這是一段用來測速度的文字，裡面有標點，也有一點長度，才像真的文章內容。<a href="/x">連結</a>。').repeat(9000) + '</article></body></html>';
-  const t = performance.now(), r = extractArticle(html, 'https://a.example/');
+  const t = cpu(), r = extractArticle(html, 'https://a.example/');
   assert.ok(Buffer.byteLength(html) > 1_000_000); assert.equal(r.blocks.length, 9000);
-  assert.ok(performance.now() - t < 2500, `花了 ${Math.round(performance.now() - t)} 毫秒`);
+  assert.ok(cpu() - t < 2500, `花了 ${Math.round(cpu() - t)} 毫秒`);
 });

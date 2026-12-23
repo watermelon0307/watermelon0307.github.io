@@ -10,10 +10,11 @@ import { openObject } from '../core/ui/object.mjs';
 import './blocks-text.mjs';
 import { defineBlock, blockType, blockGroups, blockName, blockText, createBlock } from './registry.mjs';
 import { Surface } from './surface.mjs';
-import { bindInput } from './input.mjs';
+import { History } from './history.mjs';
+import { bindInput, eraseSelection } from './input.mjs';
 import { bindKeys } from './keys.mjs';
 import { bindPointer, below } from './pointer.mjs';
-import { bindClipboard } from './clipboard.mjs';
+import { bindClipboard, pastePlain } from './clipboard.mjs';
 import { bindHandle } from './handle.mjs';
 import { makeApi } from './api.mjs';
 import { Popup, popupKey, watchTyping, syncPopup, closePopup } from './popups.mjs';
@@ -23,6 +24,7 @@ import { FloatBar, TopBar, KeyBar, Busy, BAR, barShown, viewItems } from './tool
 import { FindBar, Shades, openFind } from './find.mjs';
 import { runAsk, askItems } from './ask.mjs';
 import { settleSoon, view } from './float.mjs';
+import { followTitles } from './tasks.mjs';
 import { outlineOf, statsOf } from './model.mjs';
 
 export const ready = loadCSS(new URL('./editor.css', import.meta.url).href);
@@ -44,17 +46,22 @@ function wire(s) {
     openAtom: (el, e) => openAtom(s, el, e), openLink: (el, e) => linkMenu(s, el, e), openTag: (tag, e) => openTag(s, tag, e), openHref: (href, e) => openHref(s, href, e),
     search: (q) => import('../shell/palette.mjs').then((m) => m.openPalette(q)),
     link: () => linkPanel(s), math: (el, atom) => mathPanel(s, el, atom), blockMenu: (el) => openBlockMenu(s, el), tone: (el, b) => toneMenu(s, el, b),
-    find: (q) => openFind(s, q), ask: (id) => runAsk(s, id), askItems: () => slashAsk(s), enterView: (id) => enterView(s, id),
+    find: (q) => openFind(s, q), pastePlain: () => pastePlain(s), ask: (id) => runAsk(s, id), askItems: () => slashAsk(s), enterView: (id) => enterView(s, id),
     bottomInset: () => (barShown(s) ? BAR : 0)
   });
 }
 // 「/」選單裡的請芝芝：只放接在後面寫的那幾項
 const slashAsk = (s) => askItems(s).filter((x) => /續寫|摘要/.test(x.label)).map((x) => ({ id: 'ask:' + x.label, section: 'AI', icon: x.icon, name: x.label + (x.label === '摘要' ? '這一篇' : ''), keywords: 'ai 芝芝 summary continue write', pick: (_, r) => {
   s.select({ anchor: { id: r.id, off: r.from }, focus: { id: r.id, off: r.to } });
-  document.execCommand('delete');
+  eraseSelection(s);
   if (x.label === '摘要') s.pick(s.doc.map((b) => b.id));
   x.run();
 } }));
+// 放在面板裡時，告訴面板哪些鍵先給編輯器用（core/ui/overlay.mjs）
+function ownKeys(s) {
+  const { single, readOnly, onEscape } = s.opts;
+  s.root.dataset.ownKeys = readOnly ? '' : !single ? 'Escape Tab' : onEscape || s.popup.peek() ? 'Escape' : '';
+}
 function enterView(s, id) {
   const el = s.rows.get(id)?._isl?.querySelector('[data-enter],textarea,input:not([type=hidden]):not([type=file]),[contenteditable="true"]');
   if (!el) return false;
@@ -64,27 +71,29 @@ function enterView(s, id) {
 }
 
 function Editor({ blocks, single = false, readOnly = false, checkable = true, toolbar = 'float', autoFocus, apiRef, cls, label, tail, ...rest }) {
-  const wrap = useRef(), root = useRef(), live = useRef(null), opts = useRef({}).current, seen = useRef(blocks), pane = usePane(), [s, setS] = useState(null);
+  const wrap = useRef(), root = useRef(), live = useRef(null), opts = useRef({}).current, seen = useRef(blocks), ref = useRef(null), pane = usePane(), [s, setS] = useState(null);
   const typewriter = !single && settings.get('editor.typewriter', false), dim = !single && settings.get('editor.focus', false);
   Object.assign(opts, rest, { single, readOnly, checkable, toolbar, pane, typewriter, touch: isTouch.value, say: (t) => { if (live.current) live.current.textContent = t; } });
   useLayoutEffect(() => {
     const s = new Surface(root.current, seen.current, opts, wire), stops = [bindInput(s), bindKeys(s), bindPointer(s), bindClipboard(s), s.tick.subscribe(() => syncPopup(s)), () => s.destroy()];
-    if (!single) stops.push(bindHandle(s, wrap.current));
+    if (!single) stops.push(bindHandle(s, wrap.current), followTitles(s));
+    stops.push(s.popup.subscribe(() => ownKeys(s)));
     stops.push(s.focused.subscribe((on) => { if (on && opts.touch) settleSoon(isPhone.peek() ? 260 : 60); }));
     stops.push(view.subscribe((v) => { if (v.gap && s.focused.peek()) requestAnimationFrame(() => s.reveal()); }));      // 鍵盤升起來之後，正在寫的那一行要看得到
     if (apiRef) apiRef.current = Object.assign(s._api, { surface: s });
     if (autoFocus) s._api.focus(null, autoFocus === true ? 'end' : autoFocus);
-    setS(s);
+    setS((ref.current = s));
     return () => { stops.reverse().forEach((f) => f()); if (apiRef) apiRef.current = null; };
   }, []);
   useLayoutEffect(() => { if (s && blocks !== seen.current) s.load(blocks); seen.current = blocks; }, [blocks, s]);
-  useLayoutEffect(() => { if (s) { s.refreshViews(); s.arrange(); } }, [readOnly, opts.placeholder, s]);
+  useLayoutEffect(() => { if (s) { s.refreshViews(); s.arrange(); ownKeys(s); } }, [readOnly, opts.placeholder, s]);
+  useEffect(() => () => { if (ref.current) ref.current.history = new History(); }, [opts.noteId]);          // 換到別篇，前一篇的步驟不能接著復原
   return html`<div class=${cx('ed', single && 'is-single', opts.singleLine && 'is-line', dim && 'is-dim', readOnly && 'is-read', cls)} ref=${wrap}>
     ${s && !single && toolbar === 'top' && !readOnly && !isTouch.value && html`<${TopBar} s=${s} />`}
     ${s && !single && html`<${FindBar} s=${s} />`}
     ${s && html`<${Shades} s=${s} />`}
     <div class="ed-body" ref=${root} contenteditable=${readOnly ? 'false' : 'true'} role=${readOnly ? undefined : 'textbox'} aria-multiline=${readOnly ? undefined : String(!opts.singleLine)} aria-label=${label || (readOnly ? undefined : '內文')} data-own-undo="" autocapitalize="sentences" enterkeyhint=${opts.singleLine ? 'done' : undefined} />
-    ${!single && !readOnly && tail !== 0 && html`<div class="ed-tail" style=${{ height: (tail ?? (toolbar === 'none' ? 0 : 72)) + 'px' }} onMouseDown=${(e) => { e.preventDefault(); if (s) below(s); }} />`}
+    ${!single && !readOnly && tail !== 0 && html`<div class="ed-tail" style=${{ height: typewriter ? '50vh' : (tail ?? (toolbar === 'none' ? 0 : 72)) + 'px' }} onMouseDown=${(e) => { e.preventDefault(); if (s) below(s); }} />`}
     ${s && !readOnly && html`<${Chrome} s=${s} />`}
     <span class="sr" ref=${live} role="status" aria-live="polite" /></div>`;
 }
@@ -92,7 +101,7 @@ function Editor({ blocks, single = false, readOnly = false, checkable = true, to
 function Chrome({ s }) {
   if (!s.focused.value && !s.picked.value && !s.busy.value && !s.shade.value) return null;
   const bar = barShown(s);
-  return html`${s.opts.toolbar !== 'none' && !s.opts.touch && html`<${FloatBar} s=${s} />`}<${Popup} s=${s} bar=${bar ? BAR : 0} /><${KeyBar} s=${s} /><${Busy} s=${s} />`;
+  return html`${s.opts.toolbar === 'float' && !s.opts.touch && html`<${FloatBar} s=${s} />`}<${Popup} s=${s} bar=${bar ? BAR : 0} /><${KeyBar} s=${s} /><${Busy} s=${s} />`;
 }
 
 export const BlockEditor = ({ placeholder, ...props }) => html`<${Editor} ...${props} placeholder=${placeholder ?? (isTouch.value ? HINT_TOUCH : HINT)} />`;

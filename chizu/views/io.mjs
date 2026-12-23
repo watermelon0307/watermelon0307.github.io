@@ -18,9 +18,9 @@ export function tableOf(source, view, { query = '', all = false } = {}) { const 
 export function plainValue(source, f, v) { if (isEmpty(v) && v !== false) return null; if (['number', 'currency', 'percent', 'progress', 'rating', 'vote', 'duration', 'check', 'json', 'daterange', 'date', 'location'].includes(f.type)) return v; if (['formula', 'rollup'].includes(f.type)) return typeof v === 'object' && !Array.isArray(v) ? null : v; const s = toExport(f, v, source); return ['multi', 'tags', 'person', 'relation'].includes(f.type) ? s.split('、') : s; }
 export function toMarkdown(source, view, o) { const { fields, rows } = tableOf(source, view, o), num = fields.map((f) => ['number', 'currency', 'percent'].includes(f.type)); return [`| ${fields.map((f) => mdCell(f.name)).join(' | ')} |`, `| ${num.map((n) => (n ? '---:' : '---')).join(' | ')} |`, ...rows.map((r) => `| ${r.map(mdCell).join(' | ')} |`)].join('\n'); }
 async function toXlsx(source, view, o) {
-  const [{ toXLSX }, { textRaw }] = await Promise.all([import('../calc/sheet.mjs'), import('../calc/input.mjs')]), { items, fields } = tableOf(source, view, o);
-  const cell = (f, v) => (isEmpty(v) && v !== false ? null : typeof v === 'number' ? (f.type === 'percent' || f.type === 'progress' ? v + '%' : v) : f.type === 'date' ? toExport(f, v, source) : textRaw(toExport(f, v, source)));
-  return toXLSX({ sheets: [{ name: fileName(view.name || source.name).slice(0, 31), cells: [fields.map((f) => textRaw(f.name)), ...items.map((it) => fields.map((f) => cell(f, source.get(it, f.id))))], widths: fields.map((f) => (f.main ? 260 : typeInfo(f.type).width)), freeze: { rows: 1, cols: 1 } }] });
+  const [{ toXLSX }, { textRaw }, { colName }] = await Promise.all([import('../calc/sheet.mjs'), import('../calc/input.mjs'), import('../calc/refs.mjs')]), { items, fields } = tableOf(source, view, o);
+  const cell = (f, v) => (isEmpty(v) && v !== false ? null : typeof v === 'number' ? (f.type === 'percent' || f.type === 'progress' ? v + '%' : f.as === 'percent' ? +(v * (f.type === 'rollup' ? 1 : 100)).toFixed(2) + '%' : v) : f.type === 'date' ? toExport(f, v, source) : textRaw(toExport(f, v, source)));
+  return toXLSX({ sheets: [{ name: fileName(view.name || source.name).slice(0, 31), cells: [fields.map((f) => textRaw(f.name)), ...items.map((it) => fields.map((f) => cell(f, source.get(it, f.id))))], widths: Object.fromEntries(fields.map((f, i) => [colName(i), f.main ? 260 : typeInfo(f.type).width])), freeze: { rows: 1, cols: 1 } }] });
 }
 export async function exportView(source, view, format, o = {}) {
   const name = fileName(`${source.name}${view.name && view.name !== typeInfo(view.type).name ? ` ${view.name}` : ''} ${today()}`);
@@ -44,7 +44,7 @@ export async function readTable(input, name = '') {
   if (typeof input !== 'string') {
     const file = input, base = file.name.replace(/\.[^.]+$/, ''), bytes = new Uint8Array(await file.arrayBuffer()); if (!bytes.length) throw new Error('這個檔案是空的。');
     if (/\.xlsx$/i.test(file.name) || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
-      const { fromXLSX, Book } = await import('../calc/sheet.mjs'), data = fromXLSX(bytes), book = new Book(data), sheets = book.sheets.map((s) => ({ name: s.name, rows: trimTable(s.texts()) })).filter((s) => s.rows.length); if (!sheets.length) throw new Error('這個 Excel 檔裡沒有資料。'); return make(sheets[0].name && !/^(sheet|工作表)\s*\d*$/i.test(sheets[0].name) ? sheets[0].name : base, sheets[0].rows, looksHead(sheets[0].rows), sheets);
+      const [{ fromXLSX, Book }, { colName }] = await Promise.all([import('../calc/sheet.mjs'), import('../calc/refs.mjs')]), data = fromXLSX(bytes), book = new Book(data), sheets = book.sheets.map((s) => ({ name: s.name, rows: s.used.rows && s.used.cols ? trimTable(s.texts(`A1:${colName(s.used.cols - 1)}${s.used.rows}`)) : [] })).filter((s) => s.rows.length); if (!sheets.length) throw new Error('這個 Excel 檔裡沒有資料。'); return make(sheets[0].name && !/^(sheet|工作表)\s*\d*$/i.test(sheets[0].name) ? sheets[0].name : base, sheets[0].rows, looksHead(sheets[0].rows), sheets);
     }
     if (/\.(xls|numbers|ods)$/i.test(file.name)) throw new Error('這種格式讀不了，先另存成 .xlsx 或 .csv 再試。'); return readTable(decodeText(bytes).text, base);
   }
@@ -86,8 +86,8 @@ export function ImportTable({ table, source, onDone, ok = '匯入', busy, childr
 }
 /** 選檔案或貼上 → 讀成表格。onTable(table)、onError(白話) 由呼叫的人處理。 */
 export function PickTable({ onTable }) {
-  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), box = { current: null }, read = async (x) => { setBusy(true); setErr(''); try { onTable(await readTable(x)); } catch (e) { setErr(e.message); } setBusy(false); };
-  return html`<div class="vw-pickt" ref=${(el) => { box.current = el; }}><${FileBox} onFile=${read} busy=${busy} /><textarea class="cz-area" rows="4" placeholder="或把表格貼在這裡" aria-label="貼上表格" onPaste=${(e) => { const t = e.clipboardData.getData('text/html').includes('<table') ? e.clipboardData.getData('text/html') : e.clipboardData.getData('text/plain'); if (t.trim()) { e.preventDefault(); read(t); } }} />${err && html`<${Note} tone="bad">${err}</${Note}>`}</div>`;
+  const [err, setErr] = useState(''), [busy, setBusy] = useState(false), [text, setText] = useState(''), read = async (x) => { setBusy(true); setErr(''); try { onTable(await readTable(x)); } catch (e) { setErr(e.message); } setBusy(false); };
+  return html`<div class="vw-pickt"><${FileBox} onFile=${read} busy=${busy} /><textarea class="cz-area" rows="4" placeholder="或把表格貼在這裡" aria-label="貼上表格" value=${text} onInput=${(e) => setText(e.target.value)} onPaste=${(e) => { const t = e.clipboardData.getData('text/html').includes('<table') ? e.clipboardData.getData('text/html') : e.clipboardData.getData('text/plain'); if (t.trim()) { e.preventDefault(); read(t); } }} />${err && html`<${Note} tone="bad">${err}</${Note}>`}${text.trim() && html`<footer class="vw-foot"><${Btn} kind="primary" block busy=${busy} onClick=${() => read(text)}>讀取表格</${Btn}></footer>`}</div>`;
 }
 function FileBox({ onFile, busy }) { const ref = useMemo(() => ({ current: null }), []); useFileDrop(ref, ({ files, text, html: h }) => { if (files?.[0]) onFile(files[0]); else if (h || text) onFile(h || text); }); return html`<button type="button" class="vw-filebox" disabled=${busy} ref=${ref} onClick=${async () => { const [f] = await pickFiles({ accept: ACCEPT }); if (f) onFile(f); }}><${Icon} n="upload" size=${24} /><b>${busy ? '讀取中…' : '選檔案'}</b><small>CSV、Excel、JSON、Markdown</small></button>`; }
 

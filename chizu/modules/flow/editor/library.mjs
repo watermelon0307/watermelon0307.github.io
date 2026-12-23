@@ -40,8 +40,8 @@ function StepList({ s, near, onPick, onGrab, triggers = false, auto = false, foo
   const shown = sections.flatMap((x) => (x.fold && open !== x.id ? [] : x.items)), pick = Math.min(at, shown.length - 1);
   useEffect(() => { setAt(0); }, [q, group]);
   useEffect(() => { box.current?.querySelector('.is-at')?.scrollIntoView({ block: 'nearest' }); }, [pick, q]);
-  // 打開就能打字，不等動畫
-  useLayoutEffect(() => { if (auto && !isPhone.peek()) box.current?.parentElement.querySelector('input')?.focus({ preventScroll: true }); }, []);
+  // 打開就能打字：浮窗擺好位置之前是隱藏的，輸入框自己先設成看得見才拿得到焦點
+  useLayoutEffect(() => { const el = auto && !isPhone.peek() && box.current?.parentElement.querySelector('input'); if (el) { el.style.visibility = 'visible'; el.focus({ preventScroll: true }); } }, []);
   const key = (e) => { if (e.isComposing) return; const d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); setAt((pick + d + shown.length) % Math.max(1, shown.length)); } else if (e.key === 'Enter' && shown[pick] && (e.target.tagName === 'INPUT' || e.target.classList.contains('fe-lib-l'))) { e.preventDefault(); onPick(shown[pick]); } };
   let n = -1;
   return html`<div class="fe-lib-b" onKeyDown=${key}>

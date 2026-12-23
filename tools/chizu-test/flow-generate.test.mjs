@@ -110,6 +110,10 @@ test('沒說要寄、要傳，就不會有送到外面的步驟；會送出去�
     if (out.length || flow.nodes.some((n) => /^(note\.(tag|append)|task\.update)/.test(n.type))) assert.equal(flow.executionMode, 'approval', text);
   }
 });
+test('「有人寄信給我」是收信，不是要芝芝寄信', async () => {
+  for (const t of ['有人寄信給我的時候通知我', '老師寄信給我的時候，幫我整理重點']) { const { flow } = await make(t); assert.equal(flow.trigger.type, 'mail', t); assert.ok(!flow.nodes.some((n) => n.type === 'mail.send'), t); }
+});
+test('一件事說到逗號為止', async () => { const { flow } = await make('每天晚上十點提醒我吃藥，然後把今天的行程存成筆記'); assert.ok(flow.nodes.some((n) => n.name === '提醒我吃藥') && step(flow, 'note.create')); });
 test('最多問兩題，選項裡有一個建議值', () => {
   for (const [text, { questions }] of made) { assert.ok(questions.length <= 2, text); for (const q of questions) { assert.ok(q.text && (q.options.length || q.input), text); if (['time', 'when', 'day', 'before', 'repeat'].includes(q.id)) assert.ok(q.options.some((o) => o.best), `${text}：${q.id} 沒有建議`); } }
 });

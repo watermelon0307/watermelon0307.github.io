@@ -54,12 +54,12 @@ async function make(s, job, want, text, before, part, signal) {
   const note = s.opts.noteId && store.peek(s.opts.noteId), share = !note || canShareWithAI(note);
   try {
     if (!share) throw Object.assign(new Error('這篇設定成不給芝芝看'), { code: 'none', hidden: true });
-    const { complete } = await import('../ai/agent.mjs');
-    const out = await complete({ use: 'write', system: '你是筆記裡的寫作助手。' + KEEP, prompt: `${want}\n\n<資料>\n${text}\n</資料>`, signal });
+    const [{ complete }, { wrapData }] = await Promise.all([import('../ai/agent.mjs'), import('../ai/context.mjs')]);
+    const out = await complete({ use: 'write', system: '你是筆記裡的寫作助手。' + KEEP, prompt: `${want}\n\n${wrapData('筆記內容', text)}`, signal });
     return { md: clean(out), by: 'ai' };
   } catch (e) {
     if (signal.aborted) return null;
-    if (e.code !== 'none') { toast(e.message || '芝芝沒有回應，等一下再試', { tone: 'bad' }); return null; }
+    if (e.code !== 'none') { console.warn(e); toast(/[\u4e00-\u9fff]/.test(e.message) ? e.message : '芝芝沒有回應，等一下再試', { tone: 'bad' }); return null; }
     if (job.local) await loadText();
     const local = job.local?.(part ? [M.withRuns(M.paragraph(), part.runs)] : before);
     if (local) return { ...local, by: 'local' };
@@ -68,10 +68,12 @@ async function make(s, job, want, text, before, part, signal) {
   }
 }
 // 有些模型會多包一層程式碼框
-const clean = (t) => t.trim().replace(/^```(?:markdown|md)?\n([\s\S]*)\n```$/, '$1').replace(/^<資料>\s*|\s*<\/資料>$/g, '');
+const clean = (t) => t.trim().replace(/^```(?:markdown|md)?\n([\s\S]*)\n```$/, '$1').replace(/^<資料[^>]*>\s*|\s*<\/資料>$/g, '');
 
 async function review(s, job, got, { before, ids, part }) {
-  const { reviewEdit, reviewText } = await import('./review.mjs');
+  const views = await import('./review.mjs').catch((e) => { console.warn(e); return null; });
+  if (!views) return void toast('預覽畫面打不開，內容沒有動。重新整理後再試一次', { tone: 'bad' });
+  const { reviewEdit, reviewText } = views;
   const title = job.name + (got.by === 'local' && job.note ? '：' + job.note : '');
   if (part) {
     const was = writeInline(part.runs), text = await reviewText({ title, before: was, after: got.md ?? got.blocks.map((b) => b.content).join('\n') }), b = s.block(part.id);

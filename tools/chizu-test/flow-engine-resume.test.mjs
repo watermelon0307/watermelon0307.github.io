@@ -35,7 +35,7 @@ test('重新整理：做完的不重做，沒做完的接著跑，做到一半�
 
 test('重新整理：等待、等確認、迴圈做到一半', () => withEngine(async ({ page, again }) => {
   const ids = await page.evaluate(async () => {
-    const w = save([{ id: 'w', type: 'logic.wait', params: { mode: 'time', minutes: 0.1 } }, { id: 'e', type: 't.echo', params: { value: 1 }, dependsOn: ['w'] }], { title: '等一下' });
+    const w = save([{ id: 'w', type: 'logic.wait', params: { mode: 'for', minutes: 0.1 } }, { id: 'e', type: 't.echo', params: { value: 1 }, dependsOn: ['w'] }], { title: '等一下' });
     const a = save([{ id: 'ask', type: 'user.approval', params: { title: '要送嗎', show: '內容' } }, { id: 'e', type: 't.echo', params: { value: '{{ask.note}}' }, dependsOn: ['ask:approved'] }], { title: '問一下' });
     const l = save([{ id: 'each', type: 'logic.foreach', params: { list: ['一', '二', '三', '四'] } }, { id: 'n', type: 't.note', parent: 'each', params: { title: '迴圈{{item}}' } }, { id: 's', type: 't.echo', parent: 'each', params: { value: '{{item}}', ms: 350 }, dependsOn: ['n'] }], { title: '迴圈' });
     const x = F.runFlow(w), y = F.runFlow(a), z = F.runFlow(l); await until(() => x.run.peek().status === 'waiting' && y.run.peek().status === 'approval' && z.run.peek().nodes['each[2].s']?.status === 'running'); await wait(80); return { x: x.id, y: y.id, z: z.id, until: x.run.peek().nodes.w.until };
@@ -54,9 +54,21 @@ test('從失敗的地方接著跑：做完的不重做、改過的設定算數',
     const out = {}, id = save([{ id: 'n', type: 't.note', params: { title: '只有一則' } }, { id: 'f', type: 't.fail', params: { times: 99, status: 401, message: '帳號不對' }, dependsOn: ['n'] }, { id: 'e', type: 't.echo', params: { value: '{{n.noteId}}' }, dependsOn: ['f'] }]);
     const x = await F.runFlow(id).done; out.first = [x.status, x.error.node]; store.update(id, (f) => ({ ...f, nodes: f.nodes.map((n) => (n.id === 'f' ? { ...n, params: { times: 0 } } : n)) }));
     const h = await F.resumeRun(x.id, { from: 'failed' }), y = await h.done; out.second = [y.status, y.id !== x.id, y.resumeOf === x.id, store.all('note').filter((n) => n.title === '只有一則').length, y.nodes.e.output.value === x.nodes.n.output.noteId];
-    const u = save([{ id: 's', type: 't.send', params: { value: 1, code: 'timeout' } }]), z = await F.runFlow(u).done; out.unsure = [z.status, z.nodes.s.error.unsure, sent()]; const k = await F.resumeRun(z.id, { from: 'failed' }); await until(() => k.run.peek().nodes.s.status === 'unknown'); out.ask = sent(); k.cancel(); await k.done; return out;
+    const u = save([{ id: 's', type: 't.send', params: { value: 1, code: 'timeout' } }]), z = await F.runFlow(u).done; out.unsure = [z.status, z.nodes.s.error.unsure, sent()]; const k = await F.resumeRun(z.id, { from: 'failed' }); await until(() => k.run.peek().nodes.s.status === 'unknown'); out.ask = sent(); k.cancel(); await k.done; const no = await (await F.resumeRun(z.id, { confirmUnknown: false })).done; out.resend = [no.status, sent()]; const yes = await (await F.resumeRun(z.id, { confirmUnknown: true })).done; out.sure = [yes.status, sent()]; return out;
   });
-  assert.deepEqual(r.first, ['failed', 'f']); assert.deepEqual(r.second, ['completed', true, true, 1, true]); assert.deepEqual(r.unsure, ['failed', true, 1], '對外的動作不確定結果時不自動重試'); assert.equal(r.ask, 1);
+  assert.deepEqual(r.first, ['failed', 'f']); assert.deepEqual(r.second, ['completed', true, true, 1, true]); assert.deepEqual(r.unsure, ['failed', true, 1], '對外的動作不確定結果時不自動重試'); assert.equal(r.ask, 1); assert.deepEqual(r.resend, ['failed', 2], '說沒有送出才重送'); assert.deepEqual(r.sure, ['completed', 2]);
+}));
+
+test('子流程做到一半重新整理；從指定的步驟開始；重做某一步之後的', () => withEngine(async ({ page, again }) => {
+  const ids = await page.evaluate(async () => {
+    const child = save([{ id: 'k', type: 't.note', params: { title: '子的' } }, { id: 'z', type: 't.echo', params: { value: '{{k.noteId}}', ms: 1500 }, dependsOn: ['k'] }], { title: '子' }), id = save([{ id: 's', type: 'logic.subflow', params: { flowId: child } }, { id: 'e', type: 't.echo', params: { value: '{{s.output.value}}' }, dependsOn: ['s'] }], { title: '母' });
+    const h = F.runFlow(id); await until(async () => (await F.listRuns({ flowId: child }))[0]?.nodes.z.status === 'running'); await wait(150); return { child, id, run: h.id };
+  });
+  await again(); const r = await page.evaluate(async ({ child, run }) => {
+    const out = {}; await F.startFlows(); const x = await until(async () => { const v = await F.getRun(run); return v.endedAt && v; }); const kids = await F.listRuns({ flowId: child }), note = store.all('note').filter((n) => n.title === '子的'); out.sub = [x.status, kids.length, note.length, x.nodes.e.output?.value === note[0]?.id];
+    const id = save([{ id: 'a', type: 't.fail', params: { times: 0 } }, { id: 'b', type: 't.fail', params: { times: 0 }, dependsOn: ['a'] }, { id: 'c', type: 't.echo', params: { value: '{{a.value}}-{{b.value}}' }, dependsOn: ['b'] }]); T.tries = {}; const p = await F.runFlow(id).done; out.first = p.nodes.c.output.value; const q = await F.runFlow(id, { from: 'b' }).done; out.from = [q.status, q.nodes.c.output.value, T.tries.a]; const s = await (await F.resumeRun(p.id, { from: 'c' })).done; out.last = [s.status, s.nodes.c.output.value, T.tries.a, T.tries.b]; out.none = await F.resumeRun('run_nope'); return out;
+  }, ids);
+  assert.deepEqual(r.sub, ['completed', 1, 1, true], '子流程接著跑，不會重開一份'); assert.equal(r.first, '1-1'); assert.deepEqual(r.from, ['completed', '1-2', 1]); assert.deepEqual(r.last, ['completed', '1-1', 1, 2]); assert.equal(r.none, null);
 }));
 
 test('好幾個分頁：只有一頁值班；別頁關掉由這頁接手；跨頁按確認', () => withEngine(async ({ page, more }) => {

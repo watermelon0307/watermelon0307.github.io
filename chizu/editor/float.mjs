@@ -28,18 +28,19 @@ export function Float({ children }) {
   useLayoutEffect(() => { render(children, box.current); });
   return null;
 }
-// 貼著某個位置的小面板。side：'below'｜'above'；放不下會自己翻面
-export function Pop({ rect, side = 'below', cls, align = 'start', children, ...rest }) {
+// 貼著某個位置的小面板。side：'below'｜'above'，放不下會自己翻面；within：放得下的話，左右不要超出這個元素
+export function Pop({ rect, side = 'below', cls, align = 'start', within, children, ...rest }) {
   const el = useRef(), seen = view.value;
-  useLayoutEffect(() => { if (el.current && rect) place(el.current, rect, side, align, seen); });
+  useLayoutEffect(() => { if (el.current && rect) place(el.current, rect, side, align, seen, within?.getBoundingClientRect()); });
   return html`<${Float}><div ref=${el} class=${cx('ed-pop', cls)} onMouseDown=${hold} ...${rest}>${children}</div></${Float}>`;
 }
 // 按工具列時游標與選取要留在原地；輸入框例外，不然點不進去
 export const hold = (e) => { if (!e.target.closest('input,textarea')) e.preventDefault(); };
-function place(el, r, side, align, v) {
+function place(el, r, side, align, v, box) {
   const w = el.offsetWidth, h = el.offsetHeight, gap = 6, top = v.top + 8, bottom = v.top + v.height - 8;
   const below = r.bottom + gap, above = r.top - gap - h, fitsBelow = below + h <= bottom, fitsAbove = above >= top;
   const y = side === 'above' ? (fitsAbove ? above : fitsBelow ? below : top) : fitsBelow ? below : fitsAbove ? above : Math.max(top, bottom - h);
-  const x = align === 'center' ? (r.left + r.right - w) / 2 : r.left;
-  el.style.transform = `translate(${Math.round(Math.max(8, Math.min(x, innerWidth - w - 8)))}px, ${Math.round(y)}px)`;
+  const x = align === 'center' ? (r.left + r.right - w) / 2 : r.left, fits = box && box.width + 12 >= w;
+  const min = fits ? Math.max(8, box.left - 6) : 8, max = Math.min(innerWidth - 8, fits ? box.right + 6 : Infinity) - w;
+  el.style.transform = `translate(${Math.round(Math.max(min, Math.min(x, max)))}px, ${Math.round(y)}px)`;
 }

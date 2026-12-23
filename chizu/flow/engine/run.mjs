@@ -155,8 +155,11 @@ export class FlowRun {
       if (this.doubt.has(key) && (await this.askDoubt(box))) return await this.passStep(box, null, { assumed: true });
       if (def.container) return await this.passStep(box, await runContainer(this, box));
       await this.passStep(box, await this.work(box));
-    } catch (e) { await this.failStep(box, e); } finally { box.free?.(); this.watching(); both.done(); this.busy.delete(key); this.mood(); }
+    } catch (e) { await this.failStep(box, e); } finally { this.letGo(box); box.free?.(); this.watching(); both.done(); this.busy.delete(key); this.mood(); }
   }
+  /** 正在改資料：記好是誰改的之前，觸發器先不要判斷（見 origin.mjs）。停下來等你的時候要放手，不然別的流程都不會動 */
+  hold(box) { box.changing = true; box.work ||= startWork(`${this.id}/${box.key}`, this.chain); }
+  letGo(box) { box.work?.(); box.work = null; }
   /** 占一個位子，真的開始做事 */
   async sit(box) { if (box.free) return; await orStop(this.seat.take(this.signalOf(box)), box.signal); const t = this.slots.take(); try { box.free = await orStop(t, box.signal); } catch (e) { t.then((f) => f()); throw e; } box.parked = false; this.watching(); }
   signalOf(box) { return box?.signal || this.ctl.signal; }
@@ -168,10 +171,10 @@ export class FlowRun {
   }
   /** 等的時候讓出位子；等完再排隊坐回來 */
   async park(box, state, wait) {
-    box.free?.(); box.free = null; box.parked = true; box.timer?.stop(); this.setStep(box, state); this.watching(); await this.flush();
+    this.letGo(box); box.free?.(); box.free = null; box.parked = true; box.timer?.stop(); this.setStep(box, state); this.watching(); await this.flush();
     try { return await wait(); } finally {
       if (!box.signal.aborted) { await this.open(); if (!box.signal.aborted) await this.sit(box); }
-      box.parked = false; box.timer?.start(); if (!box.signal.aborted) this.setStep(box, { status: 'running', until: undefined, ask: undefined, why: undefined });
+      box.parked = false; box.timer?.start(); if (box.changing && !box.signal.aborted) this.hold(box); if (!box.signal.aborted) this.setStep(box, { status: 'running', until: undefined, ask: undefined, why: undefined });
     }
   }
   scopeOf(layer) {
@@ -217,9 +220,9 @@ export class FlowRun {
     const once = isOnce(def, params), changing = def.level && def.level !== 'read'; if (once) passEmergency();
     if (once && globalThis.navigator?.onLine === false) await this.waitOnline(box);        // 還沒送出去之前先等網路，就不會卡在「到底有沒有送到」
     this.setStep(box, { status: 'running', startedAt: box.startedAt, tries: n, input: brief(params), began: once || undefined, error: undefined, until: undefined, progress: undefined }); if (once) await this.flush();
-    const secs = Number(node.timeoutSeconds) || 0, ctl = new AbortController(), both = anySignal(box.signal, ctl.signal), was = box.signal, done = changing ? startWork(`${this.id}/${box.key}`, this.chain) : null;
+    if (changing) this.hold(box); const secs = Number(node.timeoutSeconds) || 0, ctl = new AbortController(), both = anySignal(box.signal, ctl.signal), was = box.signal;
     box.signal = both.signal; box.timer = new Stopwatch(secs * 1000, () => ctl.abort(new FlowError(`等了 ${seconds(secs)}還沒有做完，先停下來了。`, 'timeout'))); box.timer.start(); box.sent = true;
-    try { return (await orStop(Promise.resolve(def.run(makeCtx(this, box, node, params, scope))), box.signal)) ?? {}; } catch (e) { throw ctl.signal.aborted && !was.aborted ? reasonOf(ctl.signal) : e; } finally { box.timer.stop(); box.timer = null; both.done(); box.signal = was; done?.(); }
+    try { return (await orStop(Promise.resolve(def.run(makeCtx(this, box, node, params, scope))), box.signal)) ?? {}; } catch (e) { throw ctl.signal.aborted && !was.aborted ? reasonOf(ctl.signal) : e; } finally { box.timer.stop(); box.timer = null; both.done(); box.signal = was; }
   }
   async previewOf(box, node, def, params, scope) {
     let text; try { text = await def.preview?.(makeCtx(this, box, node, params, scope)); } catch (e) { text = `內容要等真的執行才知道（${readError(e).message}）`; }

@@ -5,11 +5,10 @@ import { readFileSync } from 'node:fs';
 import { chizuSVG, STATES, MOOD_LIST, HAT_NAMES, OUTFIT_NAMES, COAT_NAMES, STATE_NAMES, PROP_NAMES } from '../../chizu/mascot/svg.mjs';
 import { holidayOn } from '../../chizu/mascot/look.mjs';
 import { festivalDate } from '../../chizu/cal/lunar.mjs';
-import { pickState, nextIdle, surfaces, under, bestSpot, hold, sideAt, late } from '../../chizu/modules/mascot/brain.mjs';
+import { pickState, nextIdle, surfaces, under, bestSpot, hold, sideAt, late, finished } from '../../chizu/modules/mascot/brain.mjs';
 import { matchMascot, HAT_WORDS, OUTFIT_WORDS, COAT_WORDS, STATE_WORDS } from '../../chizu/modules/mascot/words.mjs';
 import { inOrder, sheetPlan, partFor } from '../../chizu/modules/mascot/own.mjs';
-import { readPet } from '../../chizu/modules/mascot/share.mjs';
-import { finished } from '../../chizu/modules/mascot/mood.mjs';
+import { readPet } from '../../chizu/modules/mascot/petfile.mjs';
 
 const BAD = /NaN|undefined|null|Infinity/, ids = (s) => [...s.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 // 標籤有沒有成對：手寫的 path 最容易漏掉結尾
@@ -26,7 +25,8 @@ test('任何搭配、任何大小都畫得出完整的圖', () => {
   for (const state of STATES) for (let i = 0; i < Math.max(hats.length, fits.length); i++) { const s = chizuSVG({ state, hat: hats[i % hats.length], outfit: fits[i % fits.length], coat: coats[(i + n++) % coats.length], size: [40, 96, 160, 320][i % 4] }); assert.ok(!BAD.test(s) && balanced(s), `${state} ${hats[i % hats.length]} ${fits[i % fits.length]}`); }
   for (const mood of MOOD_LIST) for (const size of [16, 20, 32, 48, 96]) { const s = chizuSVG({ face: true, state: mood, size }); assert.ok(!BAD.test(s) && balanced(s), `${mood} ${size}`); }
   for (const p of Object.keys(PROP_NAMES)) { const s = chizuSVG({ prop: p, size: 72 }); assert.ok(!BAD.test(s) && balanced(s), p); }
-  assert.ok(chizuSVG({ state: '沒有這個', hat: '沒有', outfit: '沒有', coat: '沒有' }).length > 2000);     // 不認得的值退回預設，不會整張空白
+  for (const x of ['沒有這個', 'constructor', '__proto__', 'toString']) { const v = { state: x, hat: x, outfit: x, coat: x }; assert.ok(chizuSVG(v).length > 2000, x); assert.ok(chizuSVG({ ...v, face: true, size: 48 }).length > 800, x); }     // 不認得的值退回預設，不會整張空白或當掉
+  assert.ok(balanced(chizuSVG({ title: '"><script>x</script>' })) && !chizuSVG({ title: '"><script>' }).includes('<script'));
 });
 test('同一頁很多隻：裁切用的 id 不重複，引用都找得到', () => {
   const all = STATES.flatMap((state) => ['calico', 'sesame'].map((coat) => chizuSVG({ state, coat, outfit: 'overalls' }))), list = all.flatMap(ids);

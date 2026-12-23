@@ -327,10 +327,12 @@ export class Stage {
   paintWires(ctx, items, cam) {
     if (!items.length) return;
     paintEdges(ctx, items, { zoom: cam.zoom, paperAt: (p) => this.paperAt(p) });
-    this.paintNames(ctx, items.filter((i) => !this.raised(i)), cam);
+    if (this.legible(cam)) this.paintNames(ctx, items.filter((i) => i.edge.label && !this.raised(i)));
   }
-  paintNames(ctx, items, cam) {
-    const { theme } = this.s, list = cam.zoom * LABEL_SIZE >= 6 ? items.filter((i) => i.edge.label && this.s.labelEdit !== i.edge.id) : [];
+  // 縮太小字也看不清楚，整個不畫，也不用算誰被蓋住
+  legible(cam) { return cam.zoom * LABEL_SIZE >= 6; }
+  paintNames(ctx, items) {
+    const { theme } = this.s, list = items.filter((i) => this.s.labelEdit !== i.edge.id);
     if (list.length) paintLabels(ctx, list, { theme, font: theme.font('--f-ui'), paperAt: (p) => this.paperAt(p) });
   }
   raised = (it) => !this.s.liveEdges.has(it.edge.id) && !this.s.wires.isOver(it.edge) && this.s.wires.labelRaised(it.edge, it.route);
@@ -374,8 +376,8 @@ export class Stage {
     if (tops.length) paintBoxes(ctx, tops, { boxOf: this.stillBox, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) });
     if (inks.length) paintInk(ctx, inks, { theme: s.theme, boxOf: this.stillBox, dimmed: (id) => s.dimmed(id) });
     this.paintWires(ctx, wires, cam);
-    const names = cam.zoom * LABEL_SIZE >= 6 ? this.edgesIn(area, false, true).filter(this.raised) : [];
-    this.paintNames(ctx, names, cam);
+    const names = this.legible(cam) ? this.edgesIn(area, false, true).filter(this.raised) : [];
+    this.paintNames(ctx, names);
     return inks.length > 0 || wires.length > 0 || tops.length > 0 || names.length > 0;
   }
 

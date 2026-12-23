@@ -117,7 +117,7 @@ function addData(e, s, ctx) {
   if (has) { const spec = sourceSpec({ ...s, range: s.range || has.params.range }, ctx); if (!s.range || !spec || same2(spec.params, has.params)) return `本來就有${label(s, ctx)}`; e.flow = patch(e.flow, has.id, spec.params, { name: spec.name }); return `改看${RANGE_NAME[s.range]}的${spec.label.replace(/^(?:今天|明天|這週|這個月|上個月|接下來 7 天|過去 7 天)的/, '')}`; }
   const { b, nodes, writer, outs } = open(e.flow, ctx), first = nodes.find((n) => kindOf(n) && !n.parent), p = addSource(b, { ...s, range: s.range || (/week|next7/.test(first?.params.range || '') ? first.params.range : 'today') }, { after: first ? first.dependsOn.slice() : [] }); if (!p) return '';
   const block = `【${p.label}】\n${p.text}`, join = (v) => (!v ? p.text : /^\{\{[^}]*\}\}$/.test(v.trim()) && first ? `【${sourceSpec({ kind: kindOf(first), range: first.params.range }, ctx)?.label || '資料'}】\n${v}\n\n${block}` : `${v}\n\n${block}`), hang = (n) => { n.dependsOn = [...new Set([...n.dependsOn.filter((d) => d !== TRIGGER), p.id])]; };
-  if (writer) { writer.params.input = join(writer.params.input); if (typeof writer.params.prompt === 'string') writer.params.prompt = writer.params.prompt.replace(/^把([^，。\n]{1,80}?)(?=寫成|整理成|排成|合併成|列出)/, (m, a) => `把${a}、${p.label}`); hang(writer); }
+  if (writer) { writer.params.input = join(writer.params.input); if (typeof writer.params.prompt === 'string') writer.params.prompt = writer.params.prompt.replace(/^把([^，,。\n]{1,80}?)(?=寫成|整理成|排成|合併成|列出)/, (m, a) => `把${a}、${p.label}`); hang(writer); }
   else for (const n of outs) { const k = bodyKey(n); if (k && /\{\{/.test(n.params[k] || '') && !upstreamHas(nodes, n, outs)) { n.params[k] = join(n.params[k]); hang(n); } }
   e.flow = { ...e.flow, nodes: b.root.nodes }; if (p.of === 'weather' && !ctx.place) e.notes.push('要看哪裡的天氣？到「查今天的天氣」那一步填上地點。'); return `加上${p.label}`;
 }
@@ -155,7 +155,7 @@ function addIf(e, i, ctx) {
 const STYLE = [
   [G`(?:寫|內容)?(?:再)?(?:短|精簡|簡短|簡潔)(?:一點|一些)?`, '盡量精簡，不超過 200 字。', 'short', '內容寫短一點'], [G`(?:寫|內容)?(?:再)?(?:詳細|仔細|完整|長)(?:一點|一些)?`, '寫詳細一點，把重要的細節都寫進去。', 'detail', '內容寫詳細一點'],
   [G`(?:用)?(?:條列|列點|條列式)(?:就好)?`, '用條列式寫，一項一行。', 'points', '改成條列'], [G`(?:用|寫成?|改成?)(英文|日文|韓文|簡體中文|繁體中文)(?:寫|版)?`, (h) => `全部用${h.raw(1)}寫。`, null, (h) => `改用${h.raw(1)}寫`],
-  [G`(?:語氣|口氣)(?:要|再)?([^，。；\s]{1,6}?)(?:一點|一些)?(?=$|[，。；\s])`, (h) => `語氣${h.raw(1)}一點。`, null, (h) => `語氣${h.raw(1)}一點`]
+  [G`(?:語氣|口氣)(?:要|再)?([^，,。；\s]{1,6}?)(?:一點|一些)?(?=$|[，。；\s])`, (h) => `語氣${h.raw(1)}一點。`, null, (h) => `語氣${h.raw(1)}一點`]
 ];
 function restyle(e, sh) {
   const say = [], n = e.flow.nodes.find((x) => ['ai.generate', 'ai.summarize'].includes(x.type)); if (!n) return say;
@@ -169,12 +169,12 @@ function restyle(e, sh) {
 const FILLER = G`(?:幫我|通知|這個|這條|流程|請|麻煩|可以|把|將|改(?:成|到|為|用|放)?|換(?:成|到)?|調(?:成|到)?|加(?:上|入|進去)?|也要?|還要|順便|再|多|一起|一下|就好|好了|的話|時間|內容|的|了|吧|和|跟|並且?|然後|就|才|要|看|放|存之?前|之?前|後)+`;
 export function editByRules(flow, text, ctx) {
   const e = { flow, notes: [] }, say = [], sh = sheet(text), add = (x) => { for (const s of [].concat(x || [])) if (s && !say.includes(s)) say.push(s); };
-  const name = take(sh, G`(?:(?:把)?(?:名字|名稱|標題)(?:改成?|改為|叫做?|換成?)|改名(?:成|為|叫)?|叫做)\s*(?:${NAME}|([^，。；\s]{1,24}))`); if (name) { const t = name.raw(1) || name.raw(2); e.flow = { ...e.flow, title: t }; add(`名稱改成「${t}」`); }
+  const name = take(sh, G`(?:(?:把)?(?:名字|名稱|標題)(?:改成?|改為|叫做?|換成?)|改名(?:成|為|叫)?|叫做)\s*(?:${NAME}|([^，,。；\s]{1,24}))`); if (name) { const t = name.raw(1) || name.raw(2); e.flow = { ...e.flow, title: t }; add(`名稱改成「${t}」`); }
   const spot = placeIn(sh, R`天氣|地點`.test(sh.s)), sky = spot && flow.nodes.find((n) => n.type === 'weather.forecast');
   if (sky) { e.flow = patch(e.flow, sky.id, { place: spot }); take(sh, G`的?(?:天氣|地點)`); add(`天氣改看${spot}`); } else if (spot) ctx = { ...ctx, place: spot };
   add(control(e, sh)); add(restyle(e, sh)); add(days(e, sh)); const ifs = readIfs(sh);              // 條件要先讀：「沒有行程就不要跑」不是要拿掉行程
   // 先看「不要…」「拿掉…」，剩下的才是要加的
-  for (const re of [G`(?:把)?([^，。；\n]{1,14}?)(?:拿掉|去掉|移除|刪掉|刪除|取消)`, G`(?:不要|不用|別|拿掉|去掉|移除|刪掉|取消|不必|不看)(?:再)?(?:看|放|有|列)?\s*([^，。；\n]{1,16})`]) for (let h; (h = find(sh, re));) { const [a, z] = h.m.indices[1], part = sheet(sh.raw.slice(a, z)), plan = readPlan(part), mute = R`通知|提醒`.test(part.s); strike(sh, h.at, h.end); const did = drop(e, mute ? { sources: [], works: [], outs: [{ kind: 'stop', mute: true }] } : plan, ctx); add(did); }
+  for (const re of [G`(?:把)?([^，,。；\n]{1,14}?)(?:拿掉|去掉|移除|刪掉|刪除|取消)`, G`(?:不要|不用|別|拿掉|去掉|移除|刪掉|取消|不必|不看)(?:再)?(?:看|放|有|列)?\s*([^，,。；\n]{1,16})`]) for (let h; (h = find(sh, re));) { const [a, z] = h.m.indices[1], part = sheet(sh.raw.slice(a, z)), plan = readPlan(part), mute = R`通知|提醒`.test(part.s); strike(sh, h.at, h.end); const did = drop(e, mute ? { sources: [], works: [], outs: [{ kind: 'stop', mute: true }] } : plan, ctx); add(did); }
   add(retime(e, sh, ctx)); const plan = readPlan(sh); add(drop(e, { sources: [], works: [], outs: plan.outs.filter((o) => o.kind === 'stop' && o.mute) }, ctx));
   for (const s of plan.sources) add(addData(e, s, ctx)); for (const w of plan.works.filter((x) => x.kind !== 'tidy')) add(addWork(e, w, ctx)); for (const i of ifs) { const done = i.order ? order(e, i) : addIf(e, i, ctx); if (done) add(done); else e.notes.push(`「${tidy(i.text)}」這個條件我看不懂，先沒有改。`); }
   for (const o of plan.outs.filter((x) => x.kind !== 'stop')) add(addOut(e, o, ctx));

@@ -44,3 +44,11 @@ export function bestSpot(s, size, want, cost, step = 28) {
 export const fallMs = (h) => Math.round(Math.min(640, Math.max(140, Math.sqrt(Math.abs(h)) * 24)));
 // 放手的位置靠近左右邊，就縮進邊邊
 export const sideAt = (x, size, { left, right, W }) => { const c = x + size / 2; return c > right - size * 0.28 && right > W - 2 ? 'r' : c < left + size * 0.28 && left < 2 ? 'l' : null; };
+
+// ---------- 大小與個性 ----------
+export const SIZES = { __proto__: null, s: 84, m: 112, l: 148 };
+export const SIZE_LIST = [{ v: 's', label: '小' }, { v: 'm', label: '中' }, { v: 'l', label: '大' }];
+export const NATURES = [{ v: 'walk', label: '愛散步', icon: 'footprints' }, { v: 'sleepy', label: '愛睡', icon: 'moon-star' }, { v: 'quiet', label: '安靜', icon: 'sofa' }];
+
+// 只有真的從「還沒好」變成「完成」才算；復原、從別的分頁同步來的都不算
+export const finished = (e) => (e.type !== 'change' || e.source === 'undo' ? null : e.changes.find((c) => c.after?.kind === 'task' && c.after.status === 'done' && c.before && c.before.status !== 'done' && !c.after.sample)?.after || null);

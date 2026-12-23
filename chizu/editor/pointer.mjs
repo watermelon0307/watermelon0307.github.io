@@ -1,5 +1,6 @@
 // 滑鼠與觸控：勾選、收合、點連結、三擊選整塊、點圖片選取整塊、點空白處接著寫。
 import { listen } from './surface.mjs';
+import { store } from '../core/store.mjs';
 import * as M from './model.mjs';
 import { isTextType } from './registry.mjs';
 import { ZW } from './inline.mjs';
@@ -20,7 +21,7 @@ function onDown(s, e) {
   s.pressed = t;
   if (e.button !== 0 || !row || t.closest('.ed-body') !== s.root) return;
   s.goalX = null;
-  if (t.closest('.ed-mk,.ed-fd')) { e.preventDefault(); return; }                         // 按勾選框時游標不要跑掉
+  if (t.closest('.ed-mk,.ed-fd,.ed-due')) { e.preventDefault(); return; }                         // 按勾選框時游標不要跑掉
   if (row._isl) return pickByMouse(s, e, t, row);
   if (e.shiftKey && s.picked.peek()) { e.preventDefault(); return s.pick(between(s, s.origin || s.picked.peek()[0], row._b.id)); }
   if (e.detail === 3 && row._txt) { e.preventDefault(); s.select({ anchor: M.startOf(row._b), focus: M.endOf(row._b) }, { reveal: false }); }
@@ -49,6 +50,7 @@ function onMark(s, act, row) {
   const id = row._b.id, what = act.dataset.act;
   if (what === 'check') { if (!row._b.locked) s.toggleCheck(id); }
   else if (what === 'fold') s.toggleFold(id);
+  else if (what === 'task') { const o = store.peek(row._b.taskId); if (o) s.opts.openObject?.(o); }
   else if (what === 'tone' && !s.readOnly) s.opts.tone?.(act, row._b);
 }
 // 點在最後一塊下面：最後是空白行就回到那裡，不然開一行新的

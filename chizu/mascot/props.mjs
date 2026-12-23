@@ -7,7 +7,7 @@ const thin = (d, c = INK, w = 1.700) => ink(d, [w * 0.4, w, w, w * 0.4], c);
 const rod = (d, w, fill) => shape(brush(d, [w, w]), fill);
 const star5 = (cx, cy, r, k = 0.52) => { const p = Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * k : r; return [cx + Math.cos(a) * q, cy + Math.sin(a) * q]; }), m = (a, b, t) => [(a[0] + (b[0] - a[0]) * t).toFixed(1), (a[1] + (b[1] - a[1]) * t).toFixed(1)].join(' '); return p.map((q, i) => { const a = p[(i + 9) % 10], b = p[(i + 1) % 10], t = i % 2 ? 0.12 : 0.34; return `${i ? 'L' : 'M'}${m(q, a, t)}Q${q[0].toFixed(1)} ${q[1].toFixed(1)} ${m(q, b, t)}`; }).join('') + 'Z'; };
 
-const DRAW = {
+const DRAW = { __proto__: null,
   wheel: () => shape('M14 43V60C14 69 29 76 48 76C52 76 56 75.600 60 75V55L48 43Z', C.rind) + shape('M48 43L82 46.500V60C82 62.500 81 64.500 79.500 66.500L48 62Z', C.cream) + shape('M48 43L60 55.500V75L48 62Z', C.light) + shape('M48 43L60 55.700C56 56.500 52 57 48 57C29 57 14 51 14 43C14 35 29 29 48 29C67 29 82 35 82 43C82 44.300 81.900 45.500 81.300 46.500Z', C.cheese) + on(oval(36, 41, 10, 4.200, C.light)),
   slice: () => g('translate(49 62) scale(1)', HATS.plain.draw()),
   single: () => shape('M22 30C22 26.500 24.500 24 28 24H64L74 34V68C74 71.500 71.500 74 68 74H28C24.500 74 22 71.500 22 68Z', C.cheese) + shape('M64 24L74 34H67C65 34 64 33 64 31Z', C.rind, { w: 1.800 }) + on(ink('M30 34C30 32 31 31.500 33 31.500H46', [1, 3, 1], C.light)),
@@ -54,6 +54,6 @@ const DRAW = {
   flag: () => rod('M30 18V84', 5, C.wood) + shape(disc(30, 15, 4.500), C.cheese, { w: 1.900 }) + shape('M33 22C44 16 54 28 78 21C74 30 74 38 78 48C56 55 46 43 33 49Z', C.matcha) + ink('M46 35L52 41L64 30', [3, 3.800, 3], C.paper),
   coin: () => shape(disc(52, 52, 28), C.rind) + shape(disc(47, 49, 28), C.cheese) + shape(disc(47, 49, 20), C.light, { w: 1.800 }) + g('translate(47.500 57) scale(.36)', HATS.plain.draw())
 };
-export const PROPS = { wheel: '起司輪', slice: '三角起司', single: '起司片', tag: '小標籤', fork: '叉子', cracker: '餅乾', milk: '牛奶瓶', leaf: '葉子', star: '星星', yarn: '毛線球', envelope: '信封', box: '空盒子', book: '書', pencil: '鉛筆', cup: '杯子', cloud: '雲', moon: '月亮', calendar: '日曆', bell: '鈴鐺', flower: '小花', bulb: '燈泡', camera: '相機', suitcase: '行李箱', heart: '愛心', sun: '太陽', umbrella: '雨傘', gift: '禮物', key: '鑰匙', clock: '鬧鐘', plant: '盆栽', paw: '腳印', fish: '小魚乾', toast: '吐司', strawberry: '草莓', ribbon: '緞帶', tape: '紙膠帶', photo: '拍立得', note: '音符', magnifier: '放大鏡', plane: '紙飛機', shirt: '衣服', purse: '零錢包', bowl: '碗', flag: '旗子', coin: '起司幣' };
+export const PROPS = { __proto__: null, wheel: '起司輪', slice: '三角起司', single: '起司片', tag: '小標籤', fork: '叉子', cracker: '餅乾', milk: '牛奶瓶', leaf: '葉子', star: '星星', yarn: '毛線球', envelope: '信封', box: '空盒子', book: '書', pencil: '鉛筆', cup: '杯子', cloud: '雲', moon: '月亮', calendar: '日曆', bell: '鈴鐺', flower: '小花', bulb: '燈泡', camera: '相機', suitcase: '行李箱', heart: '愛心', sun: '太陽', umbrella: '雨傘', gift: '禮物', key: '鑰匙', clock: '鬧鐘', plant: '盆栽', paw: '腳印', fish: '小魚乾', toast: '吐司', strawberry: '草莓', ribbon: '緞帶', tape: '紙膠帶', photo: '拍立得', note: '音符', magnifier: '放大鏡', plane: '紙飛機', shirt: '衣服', purse: '零錢包', bowl: '碗', flag: '旗子', coin: '起司幣' };
 export function drawProp(name, k = 1) { weight(k); try { return (DRAW[name] || DRAW.box)(); } finally { weight(1); } }
 

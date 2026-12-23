@@ -33,7 +33,7 @@ function RuleValue({ f, source, input, value: v, onChange }) {
   if (input === 'days') return html`<${Stepper} value=${+v || 7} min=${1} max=${365} unit=" 天" onChange=${onChange} label="幾天" />`; if (input === 'date') return html`<${DateField} size="s" value=${typeof v === 'string' ? v : null} onChange=${onChange} />`; if (input === 'time') return html`<${TimeField} size="s" value=${v} onChange=${onChange} />`;
   if (input === 'dates') return html`<${DateField} size="s" value=${pair[0]} placeholder="從" onChange=${(x) => onChange([x, pair[1]])} /><${DateField} size="s" value=${pair[1]} placeholder="到" onChange=${(x) => onChange([pair[0], x])} />`;
   const as = input === 'options' ? { ...f, type: 'multi' } : { ...f, many: true, relation: { ...f.relation, many: true } }, val = v === undefined || v === null || v === '' ? [] : [].concat(v), fixed = { ...source, editable: () => false };
-  return html`<button type="button" class=${cx('cz-sel sz-s', !val.length && 'is-empty')} onClick=${async (e) => { const r = await editValue(e.currentTarget, { field: as, value: val, source: fixed }); if (r !== undefined) onChange(r); }}>${val.length ? html`<${Value} field=${as} value=${val} source=${source} />` : html`<span>選擇</span>`}<${Icon} n="caret-down" class="cz-sel-c" /></button>`;
+  return html`<button type="button" class=${cx('cz-sel sz-s', !val.length && 'is-empty')} onClick=${async (e) => { const r = await editValue(e.currentTarget, { field: as, value: val, source: fixed, live: onChange }); if (r !== undefined) onChange(r); }}>${val.length ? html`<${Value} field=${as} value=${val} source=${source} />` : html`<span>選擇</span>`}<${Icon} n="caret-down" class="cz-sel-c" /></button>`;
 }
 
 // ---------- 排序 ----------

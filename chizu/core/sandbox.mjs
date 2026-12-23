@@ -11,21 +11,23 @@
 // memoryNote  記憶體不夠時，接在說明後面的建議（例如「一次處理少一點」）
 // signal      中止訊號：停下來時馬上把裡面的程式砍掉
 // error.kind  syntax 寫法錯｜runtime 執行時出錯｜timeout 跑太久｜memory 記憶體不夠｜stopped 被停下來｜unsupported 這個瀏覽器做不到
-// error.message 是瀏覽器原本的訊息，text 是白話；line、column 對應到 code 的第幾行、第幾個字
+// error.text 是白話，可以直接給人看；message 是瀏覽器原本的訊息（多半是英文）；line、column 對應到 code 的第幾行、第幾個字
 //
 // 怎麼隔離的：sandbox="allow-scripts" 的 iframe（來源是空的，碰不到本站的儲存空間、登入狀態和頁面），再加上
 // 不准連線的 CSP；程式跑在 iframe 裡的 Worker，停不下來的迴圈可以直接砍掉。
-// iframe 會連 index.html 的 CSP 一起遵守，所以 BOOT 的雜湊要寫在那裡的 script-src；改了 BOOT，測試會告訴你新的雜湊。
+// iframe 會連外面那一頁的 CSP 一起遵守，所以 BOOT 的雜湊要寫在每個入口頁（index.html、app/*.html）的 script-src；
+// 改了 BOOT，flow-engine-sandbox 的測試會告訴你新的雜湊。
 
 export const BOOT = `addEventListener('message',(e)=>{const p=e.ports[0];let w=null;p.onmessage=({data:m})=>{if(w)return w.postMessage(m);try{w=new Worker(URL.createObjectURL(new Blob([m.source],{type:'text/javascript'})));w.onmessage=(x)=>p.postMessage(x.data);w.onerror=(x)=>{x.preventDefault();p.postMessage({t:'crash',message:x.message,line:x.lineno,column:x.colno})};w.postMessage(m.first)}catch(x){p.postMessage({t:'none',message:String(x&&x.message||x)})}}},{once:true});parent.postMessage('cz-sandbox','*')`;
 const CSP = "default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; connect-src 'none'";
 const PAGE = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${CSP}"><script>${BOOT}</` + 'script>';
 const HEAD = 'self.__main = async (input, api, console) => {\n', TAIL = '\n};\n';            // HEAD 佔一行，回報行數時要扣掉
+const OURS = new Set(['timeout', 'stopped', 'unsupported', 'memory']);                 // 這幾種瀏覽器沒有給有用的訊息，直接用我們寫的
 const OPEN_MS = 15000, MAX_LOGS = 500, MAX_CALLS = 2000;
 
 export async function runSandboxed(code, { input = null, timeout = 10000, memoryNote = '', api = {}, signal } = {}) {
   const t0 = performance.now(), logs = [], rows = String(code).split('\n').length, spent = () => Math.round(performance.now() - t0);
-  const fail = (kind, message, more = {}) => ({ ok: false, error: { message, text: sayWhy(kind, message, more, { timeout, memoryNote }), line: null, column: null, ...more, kind }, logs, ms: spent() });
+  const fail = (kind, message, more = {}) => { const text = sayWhy(kind, message, more, { timeout, memoryNote }); return { ok: false, error: { message: OURS.has(kind) ? text : message, text, line: null, column: null, ...more, kind }, logs, ms: spent() }; };
   if (signal?.aborted) return fail('stopped', 'aborted'); let frame; try { frame = await openFrame(); } catch (e) { return fail('unsupported', e.message); }
   return new Promise((ok) => {
     let up = false, calls = 0; const clock = stopwatch(timeout, () => end(fail('timeout', 'timeout')));

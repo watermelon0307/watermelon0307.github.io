@@ -5,18 +5,17 @@ import { Icon, Btn, IconBtn } from '../core/ui/base.mjs';
 import { menu, popover, toast } from '../core/ui/overlay.mjs';
 import { quickFind } from '../core/search.mjs';
 import { titleOf } from '../core/registry.mjs';
-import { store } from '../core/store.mjs';
-import { parseWhen } from '../nl/index.mjs';
-import { nowISO, localTz } from '../core/time.mjs';
 import { texToMathML } from '../fmt/tex-out.mjs';
 import * as M from './model.mjs';
 import { blockType, blockName, blockGroups, isTextType } from './registry.mjs';
-import { readableOf, parseInline, spliceRuns, lenOf } from './inline.mjs';
+import { parseInline, spliceRuns, lenOf } from './inline.mjs';
 import { toggleMark, setMark, linkHere, setLink, normalHref, markNow, spansOf } from './format.mjs';
 import { turn, move, duplicate } from './keys.mjs';
 import { removePicked } from './input.mjs';
 import { linkRuns, swapAtom, openHref } from './open.mjs';
 import { askItems } from './ask.mjs';
+import { toTasks } from './tasks.mjs';
+import { copyPicked } from './clipboard.mjs';
 import { rectOf } from './popups.mjs';
 import { TONE_LIST } from './blocks-text.mjs';
 
@@ -64,6 +63,7 @@ export function openBlockMenu(s, anchor) {
     !locked && open && { label: '轉成待辦', icon: 'circle-check-big', run: () => toTasks(s, ids) },
     !locked && text && { label: '請芝芝', icon: 'sparkles', sub: askItems(s) },
     '-',
+    s.opts.touch && { label: '複製內容', icon: 'copy', run: () => copyPicked(s, ids) },
     { label: '複製一份', icon: 'copy-plus', keys: keys('mod+d'), run: () => duplicate(s) },
     !locked && { label: '往上搬', icon: 'arrow-up', keys: keys('mod+shift+↑'), run: () => move(s, -1) },
     !locked && { label: '往下搬', icon: 'arrow-down', keys: keys('mod+shift+↓'), run: () => move(s, 1) },
@@ -82,24 +82,6 @@ async function copyLink(s, b) {
   url.hash = `#/notes/${s.opts.noteId}?b=${b.id}`;
   toast((await copyText(url.href)) === false ? '複製不了，請手動複製網址' : '已複製這一塊的連結', { icon: 'link' });
 }
-// 變成真的待辦：兩邊同步勾選
-export function toTasks(s, ids) {
-  const set = new Set(ids), note = s.opts.noteId && store.peek(s.opts.noteId);
-  let n = 0, last;
-  store.tx('轉成待辦', () => {
-    const next = s.doc.map((b) => {
-      if (!set.has(b.id) || b.taskId || !isTextType(b.type) || M.isBlank(b)) return b;
-      const title = readableOf(M.runsOf(b)).replace(/\s+/g, ' ').trim().slice(0, 200), when = whenIn(title);
-      last = store.create('task', { title, status: b.checked ? 'done' : 'todo', ...(b.due || when ? { due: b.due || when } : {}), links: note ? [{ to: note.id, rel: '來自' }] : [], source: note ? { kind: 'note', id: note.id, blockId: b.id } : undefined }, { label: '轉成待辦' });
-      n++;
-      return M.patchBlock(M.turnBlock(b, 'checkbox', {}), { taskId: last.id, checked: !!b.checked });
-    });
-    if (n) s.apply(next, { ...(s.picked.peek() ? { pick: ids } : { sel: s.sel }), label: '轉成待辦' });
-  });
-  if (n) toast(n > 1 ? `已放進待辦，共 ${n} 件` : '已放進待辦', { icon: 'circle-check-big', action: n === 1 && s.opts.openObject ? { label: '看看', run: () => s.opts.openObject(last) } : undefined });
-}
-const whenIn = (text) => { try { return parseWhen(text, { now: nowISO(), tz: localTz() })?.date || null; } catch { return null; } };
-
 // ── 顏色 ──
 export function colorPanel(s, anchor, { block } = {}) {
   const whole = block || !!s.picked.peek(), ids = s.targets(), one = s.block(ids[0]), rect = anchor?.getBoundingClientRect?.() || anchorOf(s);

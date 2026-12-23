@@ -3,6 +3,7 @@ import { html } from '../../../core/lib.mjs';
 import { Btn, IconBtn, Icon, Seg, Select, Input, cx } from '../../../core/ui.mjs';
 import { OPS, describeConditions } from '../../../flow/index.mjs';
 import { VarButton, VarInput, varsFor } from './vars.mjs';
+import { fieldName } from './words.mjs';
 
 const EMPTY = { left: '', op: 'eq', right: '' }, unary = (op) => !!OPS.find((o) => o.id === op)?.unary;
 const pathOf = (left) => /^\s*\{\{\s*([^|}]+?)\s*(\|[^}]*)?\}\}\s*$/.exec(left || '');

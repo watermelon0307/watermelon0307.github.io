@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Book, Sheet, SheetError } from '../../chizu/calc/sheet.mjs';
+import { cpu } from './cpu.mjs';
 
 const NOW = '2026-12-24T09:30:00+08:00';
 const sheet = (cells, options = {}) => new Sheet({ cells }, { now: NOW, ...options });
@@ -178,26 +179,26 @@ test('欄寬、列高、凍結、隱藏、合併資料', () => {
 test('一萬格的速度', () => {
   const cells = {};
   for (let r = 1; r <= 2500; r++) { cells[`A${r}`] = r; cells[`B${r}`] = `=A${r}*2`; cells[`C${r}`] = `=B${r}+A${r}`; cells[`D${r}`] = `=IF(C${r}>100,"大","小")`; }
-  let began = performance.now();
+  let began = cpu();
   const s = sheet(cells);
   s.book.recalc();
-  const first = performance.now() - began;
+  const first = cpu() - began;
   assert.equal(s.value('C2500'), 7500);
   // 一條一萬格的長鏈：改第一格，全部都要重算
   const chain = { A1: 1 };
   for (let r = 2; r <= 10000; r++) chain[`A${r}`] = `=A${r - 1}+1`;
   const t = sheet(chain);
   t.book.recalc(); t.set('A1', 5);
-  began = performance.now();
+  began = cpu();
   assert.equal(t.book.recalc(), 9999);
-  const again = performance.now() - began;
+  const again = cpu() - began;
   assert.equal(t.value('A10000'), 10004);
   // 一萬格 COUNTIF 掃同一欄
   const many = {};
   for (let r = 1; r <= 10000; r++) { many[`A${r}`] = r % 100; many[`B${r}`] = `=COUNTIF($A$1:$A$10000,A${r})`; }
   const u = sheet(many);
-  began = performance.now(); u.book.recalc();
-  const counted = performance.now() - began;
+  began = cpu(); u.book.recalc();
+  const counted = cpu() - began;
   assert.equal(u.value('B7'), 100);
   // 其他測試同時在跑時機器會慢，所以留一倍的空間；平常大約是 30、20、90 毫秒
   assert.ok(first < 400 && again < 400 && counted < 600, `第一次 ${first.toFixed(0)}、重算 ${again.toFixed(0)}、COUNTIF ${counted.toFixed(0)} 毫秒`);

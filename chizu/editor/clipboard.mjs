@@ -49,6 +49,13 @@ function cutWhole(s) {
   const left = M.paragraph({ indent: b.indent || 0 });
   s.apply(r.blocks.map((x) => (x === b ? left : x)), { sel: M.at(left.id), label: '剪下' });
 }
+// 手機上選了整塊之後的「複製內容」：讓瀏覽器送一次 copy 事件，走跟 ⌘C 一樣的路
+export function copyPicked(s, ids) {
+  s.pick(ids, { quiet: true });
+  const ok = document.execCommand('copy');
+  if (s.opts.touch) s.pick(ids, { focus: false, quiet: true });
+  toast(ok ? '已複製' : '複製不了，請改用長按選字', { icon: 'copy' });
+}
 export function writeSlice(to, slice, cut = false) {
   const base = Math.min(...slice.blocks.map((b) => b.indent || 0)), blocks = base ? slice.blocks.map((b) => ({ ...b, indent: b.indent - base })) : slice.blocks;
   const own = JSON.stringify({ v: 1, cut, inline: slice.inline, blocks });
@@ -65,6 +72,15 @@ function onPaste(s, e) {
   const plain = s.plainPaste && e.timeStamp - s.plainPaste < 1200;
   s.plainPaste = 0;
   paste(s, e.clipboardData, { plain });
+}
+// Safari 的 ⌘Shift+V 不會送出貼上事件，等一下沒有等到就自己讀剪貼簿
+export function pastePlain(s) {
+  setTimeout(async () => {
+    if (!s.plainPaste) return;
+    s.plainPaste = 0;
+    const text = await navigator.clipboard?.readText?.().catch(() => '');
+    if (text && !s.readOnly && !s.refuseLocked()) paste(s, { files: [], getData: (t) => (t === 'text/plain' ? text : '') }, { plain: true });
+  }, 60);
 }
 export function paste(s, data, { plain } = {}) {
   const text = data.getData('text/plain').replace(/\r\n?/g, '\n'), html = plain ? '' : data.getData('text/html'), files = plain ? [] : [...data.files];
@@ -156,7 +172,7 @@ async function asBlock(file) {
   if (kind === 'audio' || kind === 'video') return createBlock(kind, { blobId, title: name });
   return createBlock('file', { blobId, name, size: file.size, mime });
 }
-const canDrop = (s, e) => !s.readOnly && !s.opts.single && [...(e.dataTransfer?.types || [])].some((t) => t === 'Files' || t === 'text/uri-list' || t === 'text/html') && !foreign(s, e);
+const canDrop = (s, e) => !s.readOnly && !s.opts.single && [...(e.dataTransfer?.types || [])].some((t) => t === 'Files' || t === 'text/uri-list' || t === 'text/html' || t === 'text/plain') && !foreign(s, e);
 function onDrop(s, e) {
   if (!canDrop(s, e)) return;
   e.preventDefault();

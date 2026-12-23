@@ -1,6 +1,6 @@
 // 自己的圖當桌寵：GIF 直接播；一次選好幾張圖就照檔名順序拼成一張連續圖，照設定的速度播。檔案只留在這台裝置。
-import { html, useEffect, useRef } from '../../core/lib.mjs';
-import { blobs, useBlobUrl } from '../../core/blobs.mjs';
+import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
+import { blobs, blobIdsIn, useBlobUrl } from '../../core/blobs.mjs';
 
 export const PARTS = [['idle', '平常'], ['walk', '走路'], ['rest', '睡覺'], ['happy', '開心']];
 const WANT = { walk: 'walk', run: 'walk', rest: 'rest', happy: 'happy', done: 'happy', wave: 'happy' }, MAX = 120, EDGE = 4096;
@@ -20,6 +20,12 @@ export async function makePart(files) {
   return { kind: 'sheet', ...p, n: pics.length, blob: await blobs.put(blob, { name: 'pet.png' }) };
 }
 
+// 從別台裝置同步來的角色，圖檔可能不在這台：先問一聲，才不會變成看不見的桌寵
+export function useHere(body) {
+  const ids = body ? [...blobIdsIn(body)].join() : '', [lost, set] = useState('');
+  useEffect(() => { let live = true; if (ids) blobs.keys().then((k) => { const have = new Set(k); if (live) set(ids.split(',').every((i) => have.has(i)) ? '' : ids); }, () => {}); return () => { live = false; }; }, [ids]);
+  return !ids || lost !== ids;
+}
 export function Frames({ body, state, size, still }) {
   const part = partFor(body, state), url = useBlobUrl(part?.blob), ref = useRef(), sheet = part?.kind === 'sheet', box = { width: size + 'px', height: size + 'px' };
   useEffect(() => {

@@ -1,5 +1,5 @@
 // 憑證：每一把鑰匙叫什麼、能送到哪裡、誰在用、多久沒用了。看不到內容，只有末四碼。
-import { html, useState } from '../../core/lib.mjs';
+import { html, useState, useRef } from '../../core/lib.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
@@ -22,18 +22,21 @@ const hostList = (t) => [...new Set(String(t || '').split(/[\s,，、]+/).map((h
 const badHost = (h) => !/^(localhost|(\d{1,3}\.){3}\d{1,3}|([a-z0-9-]+\.)+[a-z]{2,})$/.test(h);
 
 function Edit({ k, close }) {
-  const [name, setName] = useState(k?.name || ''), [value, setValue] = useState(''), [hosts, setHosts] = useState((k?.hosts || []).join('、')), [note, setNote] = useState(k?.note || ''), [err, setErr] = useState({}), [busy, setBusy] = useState(false);
+  const [name, setName] = useState(k?.name || ''), [value, setValue] = useState(''), [hosts, setHosts] = useState((k?.hosts || []).join('、')), [note, setNote] = useState(k?.note || ''), [err, setErr] = useState({}), [busy, setBusy] = useState(false), now = useRef({ name, value, hosts, note });
+  // 儲存時讀最新打的字：畫面還沒重畫就按下去，也不會漏掉剛填的主機限制
+  const typing = (key, set) => (v) => { now.current[key] = v; set(v); };
   const save = async () => {
+    const { name, value, hosts, note } = now.current;
     const list = hostList(hosts), bad = list.filter(badHost), e = {};
     if (!name.trim()) e.name = '取個名字，之後在流程裡用名字找它'; else if (/[{}\n]/.test(name)) e.name = '名稱不能有大括號或換行'; else if (!k && await secrets.has(name.trim())) e.name = '這個名稱已經有了。要換內容的話，用那一把的「換新」';
     if (!k && !value.trim()) e.value = '貼上金鑰、密碼或權杖'; if (bad.length) e.hosts = `「${bad[0]}」不像主機名稱，例如 api.example.com`;
     setErr(e); if (Object.keys(e).length) return; setBusy(true);
     try { if (k && !value.trim()) await secrets.edit(k.name, { hosts: list, note: note.trim() }); else await secrets.set(name.trim(), value.trim(), { hosts: list, note: note.trim() }); close(); toast(k ? (value.trim() ? `「${k.name}」換成新的了` : '已儲存') : `「${name.trim()}」存好了`, { icon: 'key-round' }); } catch (x) { fail(x); setBusy(false); }
   };
-  return html`<div class="ag-form">${!k && html`<${Field} label="名稱" error=${err.name} hint="例如：天氣服務"><${Input} value=${name} onInput=${setName} auto /></${Field}>`}
-    <${Field} label=${k ? '新的內容' : '內容'} error=${err.value} hint=${k ? `現在是 ••••${k.tail || ''}。只改下面的設定就不用填` : '金鑰、密碼或權杖。存好之後就看不到全部了，自己另外留一份'}><${Input} type="password" value=${value} onInput=${setValue} autocomplete="new-password" spellcheck="false" /></${Field}>
-    <${Field} label="只能送到這些主機" error=${err.hosts} hint="用頓號或空白分開，子網域也算。填了之後，就算流程被改掉，也不會送去別的地方"><${Input} value=${hosts} onInput=${setHosts} placeholder="api.example.com" autocapitalize="off" spellcheck="false" /></${Field}>
-    <${Field} label="備註"><${Input} value=${note} onInput=${setNote} placeholder="什麼時候會過期、在哪裡申請的" /></${Field}>
+  return html`<div class="ag-form">${!k && html`<${Field} label="名稱" error=${err.name} hint="例如：天氣服務"><${Input} value=${name} onInput=${typing('name', setName)} auto /></${Field}>`}
+    <${Field} label=${k ? '新的內容' : '內容'} error=${err.value} hint=${k ? `現在是 ••••${k.tail || ''}。只改下面的設定就不用填` : '金鑰、密碼或權杖。存好之後就看不到全部了，自己另外留一份'}><${Input} type="password" value=${value} onInput=${typing('value', setValue)} autocomplete="new-password" spellcheck="false" /></${Field}>
+    <${Field} label="只能送到這些主機" error=${err.hosts} hint="用頓號或空白分開，子網域也算。填了之後，就算流程被改掉，也不會送去別的地方"><${Input} value=${hosts} onInput=${typing('hosts', setHosts)} placeholder="api.example.com" autocapitalize="off" spellcheck="false" /></${Field}>
+    <${Field} label="備註"><${Input} value=${note} onInput=${typing('note', setNote)} placeholder="什麼時候會過期、在哪裡申請的" /></${Field}>
     <footer class="ag-foot"><${Btn} onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" busy=${busy} onClick=${save}>${k ? '儲存' : '存起來'}</${Btn}></footer></div>`;
 }
 const openKey = (k) => sheet(({ close }) => html`<${Edit} k=${k} close=${close} />`, { title: k ? `「${k.name}」` : '新增憑證', size: 'm' });

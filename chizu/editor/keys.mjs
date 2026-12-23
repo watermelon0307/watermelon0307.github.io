@@ -6,7 +6,7 @@ import { isTextType, blockName } from './registry.mjs';
 import { plainOf, ATOM, lenOf } from './inline.mjs';
 import { offsetIn } from './dom.mjs';
 import { foreign, imeKey, removePicked } from './input.mjs';
-import { toggleMark, clearFormat } from './format.mjs';
+import { toggleMark, linkHere } from './format.mjs';
 
 export function bindKeys(s) {
   return listen(s.root, 'keydown', (e) => {
@@ -14,6 +14,7 @@ export function bindKeys(s) {
     if (onKey(s, e)) { e.preventDefault(); e.stopPropagation(); }
   });
 }
+const isSafari = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Android/.test(navigator.userAgent);
 const VERTICAL = { ArrowUp: -1, ArrowDown: 1 }, SIDE = { ArrowLeft: -1, ArrowRight: 1 };
 
 // 回 true 表示處理掉了
@@ -50,13 +51,12 @@ function shortcut(s, e) {
   if (k === 'z') { if (shift) s.redo(); else s.undo(); return true; }
   if (k === 'y' && !shift) { s.redo(); return true; }
   if (k === 'a' && !shift) return selectMore(s);
-  if (k === 'v') { s.plainPaste = shift ? e.timeStamp : 0; return false; }            // ⌘Shift+V 只貼文字；貼上本身由 paste 事件處理
+  if (k === 'v') { s.plainPaste = shift ? e.timeStamp : 0; if (shift && isSafari) s.opts.pastePlain?.(); return false; }            // ⌘Shift+V 只貼文字；貼上本身由 paste 事件處理
   if (s.readOnly) return k === 'f' && !shift && !single ? s.opts.find?.() ?? true : undefined;
   if (!shift && !e.altKey && MARK_KEYS[k]) { toggleMark(s, MARK_KEYS[k]); return true; }
   if (shift && (k === 'x' || k === 's')) { toggleMark(s, 'strike'); return true; }
   if (shift && k === 'h') { toggleMark(s, 'mark'); return true; }
-  if (k === '\\') { clearFormat(s); return true; }
-  if (k === 'k' && !shift) { s.opts.link?.(); return true; }
+  if (k === 'k' && !shift) { s.refresh(); if (s.picked.peek() || (M.isCaret(s.sel) && !linkHere(s))) return undefined; s.opts.link?.(); return true; }          // 沒選字時 ⌘K 還是整個 App 的搜尋
   if (single) return undefined;
   if (k === 'f' && !shift && !e.altKey) { s.opts.find?.(); return true; }
   if (k === 'd' && !shift) { duplicate(s); return true; }
@@ -179,8 +179,7 @@ function pickedKey(s, e, mod) {
   }
   if (SIDE[e.key] && s.passing) { s.goalX = null; return sideways(s, SIDE[e.key], ids[0]); }
   if (SIDE[e.key] && ids.length === 1 && !mod) { const p = SIDE[e.key] < 0 ? M.startOf(s.block(ids[0])) : M.endOf(s.block(ids[0])); if (isTextType(s.block(ids[0]).type)) s.select({ anchor: p, focus: p }); return true; }
-  // 單獨打一個字不會蓋掉整塊；要取代就先按 Enter 進去改
-  return e.key.length === 1 && !mod && !e.ctrlKey && !e.metaKey;
+  return e.key === ' ';          // 不要讓頁面跳一頁；其他的字接在這一塊後面寫（input.mjs）
 }
 export function between(s, a, b) {
   const [i, j] = [M.indexOf(s.doc, a), M.indexOf(s.doc, b)].sort((x, y) => x - y);

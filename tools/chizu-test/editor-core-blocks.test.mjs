@@ -38,6 +38,7 @@ test('區塊操作', { timeout: 58000 }, async (t) => {
       await page.click('#lab .ed-mk'); assert.equal((await task()).status, 'done'); assert.equal((await ed.blocks())[0].checked, true);
       await task('todo'); await page.waitForTimeout(40); assert.equal(await page.locator('#lab .ed-mk').getAttribute('aria-checked'), 'false');
       await page.click('#lab .ed-mk'); await ed.caret(1, 1); await key('Control+z'); assert.equal((await task()).status, 'todo');
+      await ed.caret(0, 5); await ed.type('A'); await page.waitForTimeout(850); assert.equal((await task()).title, '明天交報告A'); assert.equal(await page.locator('#lab .ed-due').innerText(), '明天');          // 筆記裡改了字，待辦的名稱也跟著改
     });
 
     await t.test('收合、鎖定、外面換掉內容時游標不亂跳', async () => {

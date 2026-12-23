@@ -6,6 +6,7 @@ import { vaultToObjects, objectsToVault, linkResolver } from '../../chizu/fmt/ob
 import { newBlock, walk } from '../../chizu/fmt/blocks.mjs';
 import { zip, unzip, listZip, toBytes, toText } from '../../chizu/fmt/zip.mjs';
 import { fileTitle, uniquePath, diaryDate, LinkIndex } from '../../chizu/fmt/vault-paths.mjs';
+import { cpu } from './cpu.mjs';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 13, 10, 26, 10, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 64, 0, 0, 0, 200, 8, 2, 0, 0, 0, 1, 2, 3, 4]);
 const VAULT = {
@@ -157,7 +158,7 @@ test('真實的說明文件（這個 repo 裡的 .md）當筆記庫：來回一�
 
 test('兩千則筆記幾秒內讀完、寫完', () => {
   const files = {}; for (let i = 0; i < 2000; i++) files[`第${i % 40}組/筆記 ${i}.md`] = `---\ntags: [組${i % 40}]\n---\n\n## 今天\n\n- 接續 [[筆記 ${i - 1}]] 與 [[筆記 ${(i * 7) % 2000}|那則]]\n- [ ] 待辦 ${i} #標籤${i % 9}\n\n雨下了一整夜，巷口的燈還亮著，第 ${i} 則筆記寫到這裡。\n`;
-  const t = performance.now(), r = vaultToObjects(files), t1 = performance.now(), back = objectsToVault(r), t2 = performance.now();
+  const t = cpu(), r = vaultToObjects(files), t1 = cpu(), back = objectsToVault(r), t2 = cpu();
   assert.equal(r.notes.length, 2000); sameVault(files, back);
   assert.ok(t1 - t < 6000 && t2 - t1 < 3000, `讀 ${Math.round(t1 - t)} ms、寫 ${Math.round(t2 - t1)} ms`);
 });

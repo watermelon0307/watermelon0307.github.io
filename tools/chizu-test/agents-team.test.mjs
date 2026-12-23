@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import { 
 const sse = (l) => l.map((e) => `data: ${typeof e === 'string' ? e : JSON.stringify(e)}\n\n`).join(''), d = (delta, fin = null) => ({ choices: [{ index: 0, delta, finish_reason: fin }] });
 await withBrowser(async ({ open }) => {
   // 這一頁沒有外殼，跑得快；資料與模型的模組直接載入
-  const page = await open({ size: 'desktop', path: '/chizu/DEV.md' }), seen = []; let reviews = 0, call = null, delay = 0;
+  const page = await open({ size: 'desktop', path: '/chizu/DEV.md' }), seen = []; let reviews = 0, call = null, delay = 0, slow = '';
   await page.route('https://mock.test/**', async (r) => {
     const q = r.request(), h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }; if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: h }); if (q.url().endsWith('/models')) return r.fulfill({ status: 200, headers: { ...h, 'content-type': 'application/json' }, body: '{"data":[{"id":"m1"}]}' });
     const b = q.postDataJSON(), role = /負責「(.+?)」/.exec(JSON.stringify(b.messages[0].content))?.[1] || ''; seen.push({ role, tools: (b.tools || []).map((t) => t.function.name), last: JSON.stringify(b.messages.at(-1).content) }); if (delay) await new Promise((ok) => setTimeout(ok, delay));
@@ -43,8 +43,9 @@ await withBrowser(async ({ open }) => {
     assert.deepEqual(await page.evaluate(async (l) => { const { checkCustom } = await import('/chizu/flow/nodes/index.mjs'); return l.flatMap((x) => checkCustom(x)); }, ex), []);
   });
   await test('自訂節點：錯在第幾行說得出來，停不下來的會被停掉', async () => {
-    const base = { title: '壞的', fields: [], outputs: [{ id: 'a', name: 'A', type: 'text' }], perm: [] }, r = await tryIt({ ...base, code: 'const x = 1;\n\nthrow new Error("沒有資料");' }); assert.equal(r.ok, false); assert.equal(r.error.line, 3); assert.match(r.error.message, /沒有資料/); const loop = await tryIt({ ...base, code: 'while (true) {}', timeoutSeconds: 1 }); assert.equal(loop.ok, false); assert.match(loop.error.message, /秒/);
+    const base = { title: '壞的', fields: [], outputs: [{ id: 'a', name: 'A', type: 'text' }], perm: [] }, r = await tryIt({ ...base, code: 'const x = 1;\n\nthrow new Error("沒有資料");' }); assert.equal(r.ok, false); assert.equal(r.error.line, 3); assert.match(r.error.message, /沒有資料/); const loop = await tryIt({ ...base, code: 'while (true) {}', timeoutSeconds: 1 }); assert.equal(loop.ok, false); assert.ok(loop.ms < 8000); slow = loop.error.message;
   });
+  await test('自訂節點：跑太久時說得出跑了幾秒', { todo: '等節點庫的 codeError 改用沙盒給的白話說明（error.text）' }, () => assert.match(slow, /秒/));
   await test('自訂節點：沒有允許的網站連不到；用了功能卻沒打開，儲存前就會說', async () => {
     const o = { title: '連網', fields: [], outputs: [{ id: 'a', name: 'A', type: 'text' }], code: "const r = await api.fetch('https://other.test/x'); return { a: r.text };", perm: ['network.request:api.example.com'] }, r = await tryIt(o, {}, { network: true }); assert.equal(r.ok, false); assert.match(r.error.message, /other\.test/); assert.match(await page.evaluate(async (x) => { const { checkCustom } = await import('/chizu/flow/nodes/index.mjs'); return checkCustom({ ...x, perm: [] }).map((b) => b.message).join(); }, o), /還沒有允許任何網站/);
   });

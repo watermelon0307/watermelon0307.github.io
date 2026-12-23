@@ -4,12 +4,10 @@ import { store } from '../../core/store.mjs';
 import { alerts } from '../../core/remind.mjs';
 import { isOn as moduleOn } from '../../core/registry.mjs';
 import { doing, moment, cheer } from '../../mascot/doing.mjs';
-import { pickState } from './brain.mjs';
+import { pickState, finished } from './brain.mjs';
 import { whenNow } from './pet.mjs';
 
 const RUN = new Set(['running', 'retrying']), WAIT = new Set(['waiting', 'approval', 'paused']), cut = (s, n = 12) => ([...String(s || '')].length > n ? [...s].slice(0, n).join('') + '…' : s || '');
-// 只有真的從「還沒好」變成「完成」才算；復原、從別的分頁同步來的都不算
-export const finished = (e) => (e.type !== 'change' || e.source === 'undo' ? null : e.changes.find((c) => c.after?.kind === 'task' && c.after.status === 'done' && c.before && c.before.status !== 'done' && !c.after.sample)?.after || null);
 const loud = () => navigator.mediaSession?.playbackState === 'playing' || [...document.querySelectorAll('audio,video')].some((m) => !m.paused && !m.ended && !m.muted && m.readyState > 2);
 
 function useSound(on) {

@@ -18,11 +18,11 @@ function Missing({ id }) { const c = store.get(id), dead = c?.deletedAt; return 
 
 const lastView = (id) => settings.peek('db.views', {})[id];
 function DbPage({ id, v }) {
-  const source = collectionSource(id); if (!source) return html`<${Missing} id=${id} />`;
+  const source = collectionSource(id), narrow = usePane().size === 'narrow'; if (!source) return html`<${Missing} id=${id} />`;
   const c = source.collection, views = source.views.length ? source.views : [defaultView(source, 'table', { id: 'v_first', name: '全部' })], active = views.some((x) => x.id === v) ? v : lastView(id) || views[0].id, view = views.find((x) => x.id === active) || views[0];
   const pick = (vid) => { settings.set('db.views', { ...settings.peek('db.views', {}), [id]: vid }); if (v) go(`#/database/${id}`, { replace: true }); }, add = () => { try { source.open(source.create(valuesFromFilter(source, view.filter))); } catch (e) { toast(e.message, { tone: 'warn' }); } };
-  const title = html`<div class="db-t"><button type="button" aria-label="換圖示" onClick=${async (e) => { const icon = await pickIcon(e.currentTarget, c.icon); if (icon) store.update(id, { icon }, { label: '換圖示' }); }}><${Icon} n=${c.icon || 'database'} /></button><${EditText} tag="h1" value=${c.title} placeholder="未命名" onSave=${(t) => store.update(id, { title: t || '未命名' }, { label: '改名' })} /></div>`;
-  return html`<${Page} title=${title} class="db-page" wide flush back=${() => go('#/database')} actions=${html`<${Btn} kind="primary" size="s" icon="plus" onClick=${add}>新增</${Btn}>`} more=${() => dbMenu(source)}>
+  const title = html`<h1 class="db-t"><button type="button" aria-label="換圖示" onClick=${async (e) => { const icon = await pickIcon(e.currentTarget, c.icon); if (icon) store.update(id, { icon }, { label: '換圖示' }); }}><${Icon} n=${c.icon || 'database'} /></button><${EditText} class="db-tn" value=${c.title} placeholder="未命名" onSave=${(t) => store.update(id, { title: t || '未命名' }, { label: '改名' })} /></h1>`;
+  return html`<${Page} title=${title} class="db-page" wide flush back=${() => go('#/database')} actions=${narrow ? html`<${IconBtn} n="plus" label="新增一筆" onClick=${add} />` : html`<${Btn} kind="primary" size="s" icon="plus" onClick=${add}>新增</${Btn}>`} more=${() => dbMenu(source)}>
     <${ViewHost} source=${source} views=${views} activeId=${view.id} onActive=${pick} onViews=${(list, o) => source.setViews(list, o)} /></${Page}>`;
 }
 function dbMenu(source) {

@@ -14,7 +14,7 @@
 /* ── 排好了 ── */
 .fm-said { position: relative; margin: -4px 0 16px; padding-left: 13px; font-size: .9rem; line-height: 1.7; color: var(--ink-2); overflow-wrap: anywhere; } .fm-said::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 2px; border-radius: 1px; background: var(--line); }
 .fm-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px 36px; align-items: start; } .fm-cols > div { display: grid; gap: 22px; min-width: 0; }
-.fm-done h1 .cz-ib { margin-left: -4px; color: var(--ink-3); } .fm-stack { display: grid; gap: 22px; } .fm-stack > * { min-width: 0; }
+.fm-done h1 .cz-ib { margin-left: -4px; color: var(--ink-3); } .fm-ask footer { margin-top: 10px; } .fm-stack { display: grid; gap: 22px; } .fm-stack > * { min-width: 0; }
 .fm-block { display: grid; gap: 10px; min-width: 0; } .fm-block.is-gap { padding: 14px 16px 16px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
 .fm-plan > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .fm-by { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border-radius: var(--r-full); background: var(--fill); font-size: var(--fs-x); color: var(--ink-2); --ic: 13px; } .fm-by.t-ai { background: var(--ai-soft); color: var(--ai-ink); }

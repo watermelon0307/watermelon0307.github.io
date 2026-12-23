@@ -1,7 +1,7 @@
 // 步驟檢視：由上到下的清單，分支用縮排和小標籤。手機預設用它，鍵盤與螢幕閱讀器也用它，所有編輯都做得到。
 import { html, useRef, useEffect, useMemo } from '../../../core/lib.mjs';
 import { Icon, IconBtn, cx } from '../../../core/ui.mjs';
-import { TRIGGER, edgesOf, downstream, portsOf, isContainer, order, parseDep, depStr } from '../../../flow/index.mjs';
+import { TRIGGER, edgesOf, downstream, portsOf, isContainer, order, parseDep } from '../../../flow/index.mjs';
 import { NodeCard, nodeInfo } from '../node-card.mjs';
 import { hasError, mainPort } from './doc.mjs';
 import { pickStep } from './library.mjs';
@@ -34,13 +34,6 @@ export function outline(flow, home = null) {
   for (const id of seq) if (!done.has(id)) { done.add(id); items.push({ node: byId.get(id), prev: null }); }                     // 繞成一圈的也要看得到，才修得了
   return items;
 }
-/** 和前一步對調：兩步之間只有一條線時才行 */
-export function canSwap(flow, id) { const n = flow.nodes.find((x) => x.id === id); if (!n || n.dependsOn.length !== 1) return null; const p = parseDep(n.dependsOn[0]).id, prev = flow.nodes.find((x) => x.id === p); return prev && portsOf(prev).length === 1 && portsOf(n).length === 1 && flow.nodes.filter((x) => x.dependsOn.some((d) => parseDep(d).id === p)).length === 1 ? p : null; }
-export function swapUp(flow, id) {
-  const p = canSwap(flow, id); if (!p) return flow; const n = flow.nodes.find((x) => x.id === id), prev = flow.nodes.find((x) => x.id === p), was = depStr(id, mainPort(n)), now = depStr(p, mainPort(prev));
-  return { ...flow, nodes: flow.nodes.map((x) => (x.id === id ? { ...x, dependsOn: prev.dependsOn } : x.id === p ? { ...x, dependsOn: [was] } : x.dependsOn.some((d) => parseDep(d).id === id) ? { ...x, dependsOn: x.dependsOn.map((d) => (parseDep(d).id === id ? (parseDep(d).port === 'error' ? depStr(p, 'error') : now) : d)) } : x)) };
-}
-
 const Plus = ({ s, where, label = '在這裡加一步', text }) => html`<div class=${cx('fe-sp-p', text && 'is-text')}><button type="button" aria-label=${label} title=${label} onClick=${(e) => pickStep(e.currentTarget, s, where)}><${Icon} n="plus" />${text && html`<span>${text}</span>`}</button></div>`;
 export function Steps({ s }) {
   const flow = s.flow.value, items = useMemo(() => outline(flow), [flow.nodes]), states = s.states.value, issues = s.issueOf.value, sel = s.sel.value, box = useRef(), edges = useMemo(() => edgesOf(flow), [flow.nodes]);

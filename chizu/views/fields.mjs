@@ -113,7 +113,9 @@ export function toText(field, v, ctx) {
 }
 const RE_DAY = /^\d{4}-\d{2}-\d{2}(T|$)/;
 export function computedText(field, v) {
-  if (typeof v === 'number') return field.as === 'currency' || field.currency ? moneyText(v, field) : field.as === 'percent' ? numberText(v * (field.type === 'rollup' ? 1 : 100), { decimals: field.decimals ?? undefined }) + '%' : field.as === 'duration' ? fmtDuration(v) : numberText(v, { format: field.format, decimals: field.decimals }) + (field.unit ? ' ' + field.unit : '');
+  // 沒指定小數位數時留短一點：算出來的 36.153846% 沒有人想看
+  const short = (n, digits) => (field.decimals != null || !Number.isFinite(n) ? n : Math.abs(n) >= 1 || n === 0 ? +n.toFixed(digits) : +n.toPrecision(2));
+  if (typeof v === 'number') return field.as === 'currency' || field.currency ? moneyText(v, field) : field.as === 'percent' ? numberText(short(v * (field.type === 'rollup' ? 1 : 100), 1), { decimals: field.decimals ?? undefined }) + '%' : field.as === 'duration' ? fmtDuration(v) : numberText(short(v, 2), { format: field.format, decimals: field.decimals }) + (field.unit ? ' ' + field.unit : '');
   if (typeof v === 'string' && RE_DAY.test(v)) return dateText(v, field);
   return Array.isArray(v) ? v.map((x) => computedText(field, x)).filter(Boolean).join('、') : plainText(v);
 }
@@ -141,8 +143,9 @@ export function readDate(text, { today = todayOf() } = {}) {
   const d = parseDate(s.replace(/\s*\((?:週|星期)?[一二三四五六日天]\)\s*/, ' ').trim(), { year: +today.slice(0, 4) }); if (!d || d.kind === 'time' || d.kind === 'duration') return null;
   return d.kind === 'date' ? d.toISO() : toISO(toDate(d.toISO()));
 }
+const DIGIT = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
 export function readDuration(text) {
-  const s = String(text).trim(); let m; if ((m = /^(\d+):(\d{2})$/.exec(s))) return +m[1] * 60 + +m[2]; if (/^\d+(\.\d+)?$/.test(s)) return Math.round(+s);
+  const s = String(text).trim().replace(/[一二兩三四五六七八九十](?=\s*(?:個|小時|分|時))/g, (c) => DIGIT[c]).replace(/(\d+)\s*個半(?:小時|鐘頭)?/, '$1小時30分'); let m; if ((m = /^(\d+):(\d{2})$/.exec(s))) return +m[1] * 60 + +m[2]; if (/^\d+(\.\d+)?$/.test(s)) return Math.round(+s);
   const h = /(\d+(?:\.\d+)?)\s*(?:個)?\s*(?:小時|時|hours?|hrs?|h)(半)?/i.exec(s), n = /(\d+(?:\.\d+)?)\s*(?:分鐘|分|minutes?|mins?|m(?!o))/i.exec(s), half = /半(?:個)?小時/.test(s) && !h;
   return h || n || half ? Math.round((h ? +h[1] * 60 + (h[2] ? 30 : 0) : 0) + (n ? +n[1] : 0) + (half ? 30 : 0)) : null;
 }
@@ -177,6 +180,7 @@ export function fromText(field, text, ctx = {}) {
     case 'color': return RE_COLOR.test(s) ? { value: s.length === 4 ? '#' + [...s.slice(1)].map((c) => c + c).join('').toUpperCase() : s.toUpperCase() } : bad;
     case 'location': { const m = /\(?\s*(-?\d{1,2}(?:\.\d+)?)\s*[,，]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?$/.exec(s); return { value: m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180 ? { name: s.slice(0, m.index).trim(), lat: +m[1], lng: +m[2] } : { name: s } }; }
     case 'json': try { return { value: JSON.parse(s) }; } catch { return bad; }
+    case 'text': case 'email': case 'phone': return { value: s };                    // 從別的表格貼過來常帶前後空白
     default: return { value: String(text) };
   }
 }
@@ -190,20 +194,20 @@ const findOption = (field, s) => { const k = s.toLowerCase(); return field.optio
 export function convertColumn(from, to, values, ctx = {}) {
   const field = { ...to, options: to.options ? [...to.options] : undefined }, listy = ['multi', 'select', 'status'].includes(to.type); if (listy) field.options ||= [];
   if (listy && !field.options.length && from.options?.length) field.options = from.options.map((o) => ({ ...o }));
-  let lost = 0;
+  let lost = 0, cut = 0;                                                          // lost：看不懂變空白；cut：好幾個只留第一個
   const out = values.map((v) => {
     if (isEmpty(v) && v !== false) return normalize(field, null);
     const r = convertValue(from, field, v, ctx); if (r.add?.length) { const ids = r.add.map((name) => { let o = findOption(field, name); if (!o) field.options.push(o = newOption(name, field.options)); return [name, o.id]; }); const m = new Map(ids); r.value = Array.isArray(r.value) ? [...new Set(r.value.map((x) => m.get(x) ?? x))] : m.get(r.value) ?? r.value; }
-    if (r.bad) lost++; return r.value;
+    if (r.bad) lost++; else if (r.cut) cut++; return r.value;
   });
-  return { field, values: out, lost };
+  return { field, values: out, lost, cut };
 }
 function convertValue(from, to, v, ctx) {
   if (from.type === to.type) return { value: v };
   if (NUMERIC.includes(from.type) && NUMERIC.includes(to.type)) return { value: to.type === 'rating' ? Math.max(0, Math.min(to.max || 5, Math.round(v))) : to.type === 'progress' ? Math.max(0, Math.min(100, v)) : v };
   if (from.type === 'date' && to.type === 'daterange') return { value: { start: v, end: v } }; if (from.type === 'daterange' && to.type === 'date') return { value: v.start || v.end };
   if (['select', 'status'].includes(from.type) && to.type === 'check') return { value: !!optionOf(from, v)?.done || YES.test(optionOf(from, v)?.name || '') };
-  if (from.type === 'multi' && ['select', 'status'].includes(to.type)) return fromText(to, optionOf(from, list(v)[0])?.name || '', ctx);
+  if (from.type === 'multi' && ['select', 'status'].includes(to.type)) return { ...fromText(to, optionOf(from, list(v)[0])?.name || '', ctx), cut: list(v).length > 1 };
   if (['file', 'image'].includes(from.type) && ['file', 'image'].includes(to.type)) return { value: v };
   if (from.type === 'check' && ['select', 'status'].includes(to.type)) return fromText(to, v ? '是' : '否', ctx);
   return fromText(to, toExport(from, v, ctx), ctx);

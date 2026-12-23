@@ -2,7 +2,7 @@
 import { HEAD, path, oval } from './parts.mjs';
 const base = { ear: '#f9cfc0', brow: '#e8b068', tip: '#ffd062', blush: '#f7b9a6', nose: '#d98a76' };
 const inHead = (id, body) => `<clipPath id="${id}-hd"><path d="${HEAD}"/></clipPath><g clip-path="url(#${id}-hd)">${body}</g>`;
-export const COATS = {
+export const COATS = { __proto__: null,                                              // 沒有原型：名稱可能來自匯入的檔案或工具，查不到就是查不到
   cream: { ...base, name: '奶油', fur: '#fffaf1', shade: '#f8ecd9', belly: null, dot: '#fff4de' },
   caramel: { ...base, name: '焦糖', fur: '#f8dcb4', shade: '#eec795', ear: '#f5bfa6', brow: '#c98a45', blush: '#f0a084', nose: '#c4705c', belly: '#fff6e6', dot: '#f3c78b',
     mark: (id) => inHead(id, path('M0 5C9 5 15 9 20 14C29 18 34 26 32 36C30 46 15 50 0 50C-15 50 -30 46 -32 36C-34 26 -29 18 -20 14C-15 9 -9 5 0 5Z', '#fff6e6') + path('M-66 8C-58 8 -52 9.500 -48 12C-53 13.500 -60 14 -67 13ZM-66 21C-60 20.500 -55.500 21.500 -52 23.500C-56 25.500 -61 26.500 -66 26ZM66 8C58 8 52 9.500 48 12C53 13.500 60 14 67 13ZM66 21C60 20.500 55.500 21.500 52 23.500C56 25.500 61 26.500 66 26Z', '#edbd80')) },

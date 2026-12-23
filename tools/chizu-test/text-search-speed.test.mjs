@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { SearchIndex } from '../../chizu/text/search.mjs';
 import { wordsOfClass } from '../../chizu/text/lexicon.mjs';
 import { CORPUS } from './text-corpus.test.mjs';
+import { cpu } from './cpu.mjs';
 
 const COUNT = 10000, NOW = '2026-12-23T10:00:00+08:00';
 let seed = 7;
@@ -19,7 +20,7 @@ function makeDoc(i) {
   return { title: pick(NOUNS) + pick(NOUNS), text, tags: rnd() < 0.5 ? [pick(NOUNS)] : [], kind: pick(['note', 'task', 'event']), time: new Date(1.76e12 + i * 3e6).toISOString() };
 }
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
-const timed = (fn) => { const t = performance.now(); fn(); return performance.now() - t; };
+const timed = (fn) => { const t = cpu(); fn(); return cpu() - t; };
 
 const docs = Array.from({ length: COUNT }, (_, i) => makeDoc(i)), index = new SearchIndex();
 

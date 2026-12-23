@@ -1,6 +1,7 @@
 // 屬性欄位：registry 裡每一種 Field 型別要用什麼控制項。認得變數的欄位都能改用變數，畫面上永遠是看得懂的標籤。
 import { html, useState, useEffect, useRef } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
+import { go } from '../../../core/router.mjs';
 import { titleOf, iconOf, kindInfo, moduleList, toolList, modules, PERMS } from '../../../core/registry.mjs';
 import { dateOf, timeOf, atISO, today } from '../../../core/time.mjs';
 import { secrets, secretsSig } from '../../../core/secrets.mjs';
@@ -13,7 +14,6 @@ import { VarInput, VarButton } from './vars.mjs';
 import { Conditions } from './conditions.mjs';
 import { cleanHint, cleanSample } from './words.mjs';
 
-const go = (hash) => { location.hash = hash; };
 const hasVar = (v) => typeof v === 'string' && v.includes('{{');
 
 // ---------- 時間 ----------

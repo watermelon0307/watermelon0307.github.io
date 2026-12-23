@@ -38,7 +38,7 @@ export function clean(d) {
 const importNode = async (pane, base) => { try { const [f] = await pickFiles({ accept: '.json' }) || []; if (!f) return; let d; try { d = JSON.parse(await f.text()); } catch { throw new Error('這個檔案不是 JSON'); } make(pane, base, clean(d), '匯入自訂節點'); toast('匯入了。別人寫的程式，先看過、試跑過再放進自動化', { undo: true }); } catch (e) { fail(e); } };
 function Ask({ now, close, done, base }) {
   const [t, set] = useState(''), [busy, setBusy] = useState(false);
-  const go = async () => { setBusy(true); try { const j = await complete({ system: DRAFT, prompt: now ? `這是現在的節點：\n${JSON.stringify(now)}\n\n請照這個要求修改，輸出改好的完整 JSON：${t}` : t, json: true, use: 'code', maxTokens: 6000 }); done(clean(j)); close(); } catch (e) { fail(e); setBusy(false); } };
+  const go = async () => { setBusy(true); try { const j = await complete({ system: DRAFT, prompt: now ? `這是現在的節點：\n${JSON.stringify(now)}\n\n請照這個要求修改，輸出改好的完整 JSON：${t}` : t, json: true, use: 'code', maxTokens: 6000 }); const d = clean(j); close(); done(d); } catch (e) { fail(e); setBusy(false); } };
   return html`<div class="ag-gap"><${NeedModel} base=${base} what="請芝芝寫程式" /><${Area} rows=${4} value=${t} onInput=${set} placeholder=${now ? '想改什麼？例如：多一格可以選語言' : '這個節點要做什麼？例如：把一段文字裡的電話號碼都挑出來，去掉重複的'} aria-label="說明" /><footer class="ag-foot"><${Btn} onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" icon="sparkles" busy=${busy} disabled=${!t.trim() || !aiReady('code')} onClick=${go}>${now ? '請芝芝改' : '請芝芝寫'}</${Btn}></footer></div>`;
 }
 const askAI = (now, done, base) => sheet(({ close }) => html`<${Ask} now=${now} close=${close} done=${done} base=${base} />`, { title: now ? '請芝芝改這個節點' : '請芝芝寫一個節點', sub: '寫好先給你看，試跑過再儲存', size: 'm' });
@@ -69,7 +69,7 @@ function Editor({ o, base }) {
     <${Parts} isOut list=${d.outputs} onChange=${(outputs) => put({ outputs })} bad=${why('outputs')} /><${Powers} perm=${d.perm} onChange=${(perm) => put({ perm })} timeout=${d.timeoutSeconds} onTimeout=${(timeoutSeconds) => put({ timeoutSeconds })} bad=${why('perm')} /></div>`;
   const info = { tone: { data: 'sea', action: 'matcha' }[d.group] || 'gray', icon: d.icon || 'puzzle', name: d.title || '未命名的節點', sum: d.desc || '還沒寫說明', def: {} };
   const seen = html`<aside class="ag-view"><section><h2>在自動化裡的樣子</h2><div class="ag-stage"><${Lazy} h=${56} load=${loadCard} node=${{ id: 'x', type: customType(o.id) }} info=${info} /></div><div class="ag-seg"><small>放在元件庫的</small><${Seg} size="s" label="分類" value=${d.group} options=${[{ v: 'data', label: '資料' }, { v: 'action', label: '動作' }, { v: 'code', label: '自訂程式' }]} onChange=${(group) => put({ group })} /></div></section>
-    <section><h2>填資料試跑</h2><${TryRun} key=${JSON.stringify(d.fields.map((f) => [f.id, f.type, f.default]))} node=${d} base=${base} onLine=${jump} /></section></aside>`;
+    <section><h2>填資料試跑</h2><${TryRun} id=${o.id} key=${JSON.stringify(d.fields.map((f) => [f.id, f.type, f.default]))} node=${d} base=${base} onLine=${jump} /></section></aside>`;
   return html`<${Frame} base=${base} up=${base + '/nodes'} title="自訂節點" wide class="ag-node" more=${more} actions=${html`<${Btn} kind="primary" disabled=${!dirty} onClick=${save}>${dirty ? '儲存' : '已儲存'}</${Btn}>`} tabs=${!wide && html`<${Seg} block label="節點" value=${tab} onChange=${setTab} options=${[{ v: 'make', label: '寫' }, { v: 'view', label: '看與試跑' }]} />`}>
     ${wide ? html`<div class="ag-node-g">${made}${seen}</div>` : tab === 'make' ? made : seen}</${Frame}>`;
 }

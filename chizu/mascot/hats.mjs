@@ -13,7 +13,7 @@ const pom = (x, y, r, c = '#fffdf8') => shape(disc(x, y, r), c) + ink(`M${x - r 
 const band = (c, h = 6) => shape(`M-37 ${-h}C-41 ${-h + 0.500} -43 ${-h + 4} -42 ${1}C-41.300 4.500 -38.500 6 -35.500 5C-13 -0.500 13 -0.500 35.500 5C38.500 6 41.300 4.500 42 1C43 ${-h + 4} 41 ${-h + 0.500} 37 ${-h}C13 ${-h - 6} -13 ${-h - 6} -37 ${-h}Z`, c);
 
 const WEDGE = { tilt: -8 };
-export const HATS = {
+export const HATS = { __proto__: null,
   plain: { ...WEDGE, name: '原味', draw: () => wedge('#ffd262', '#ffe9a9', '#f8bd60') },
   blue: { ...WEDGE, name: '藍紋', draw: () => wedge('#f7f1e0', '#fffdf5', '#dccfb4', { more: ink('M-30 -2C-24 -6 -20 1 -14 -4C-11 -6.500 -8 -5 -6 -6.500', [0.8, 2.4, 1.6, 0.6], '#9ab6d3') + ink('M3 1C8 -5 13 0 17 -5C19 -7.500 21 -8 23 -8', [0.8, 2.6, 1.6, 0.6], '#9ab6d3') + ink('M-14 -15.500C-9 -16.500 -7 -18.500 -2 -19', [0.6, 1.9, 0.6], '#b4cae0') + ink('M11 -18.500C15 -17.500 17 -20.500 21 -19.500', [0.6, 1.9, 0.6], '#b4cae0') }) },
   berry: { ...WEDGE, name: '草莓', draw: () => strawberry(6, -30, 8) + wedge('#f8bcc3', '#fee4e5', '#ee98a3') },

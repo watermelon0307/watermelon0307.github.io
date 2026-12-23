@@ -41,14 +41,15 @@ const show = (id, run) => { if (live.peek().get(id) !== run) live.value = new Ma
 export const handleOf = (run) => ({ id: run.id, run: run.record, done: run.done, cancel: () => run.stop('cancelled'), pause: () => run.pause(), resume: () => run.resume() });
 /** 讓一次執行跑起來。queue：同一條流程一次只跑一份，其餘排隊。before：開始之前要先準備好的事 */
 export function launch(run, { queue = true, before = null } = {}) {
-  const line = queue && run.flow.id; if (line && waitingOf(run.flow.id) >= MAX_QUEUE) throw new FlowError(`「${run.flow.title}」已經有 ${MAX_QUEUE} 次在排隊了，等前面的跑完再試。`, 'limit');
+  const line = queue && run.flow.id; if (line && waitingOf(line) >= MAX_QUEUE) throw new FlowError(`「${run.flow.title}」已經有 ${MAX_QUEUE} 次在排隊了，等前面的跑完再試。`, 'limit');
+  if (line) { queued.set(line, waitingOf(line) + 1); run.leaveLine = () => { run.leaveLine = () => {}; queued.set(line, waitingOf(line) - 1); }; }   // 當下就算進去，一口氣進來很多次也擋得住
   run.tab = tabId; listenChanges(); runs.set(run.id, run); show(run.id, run.record); let told = 0; const news = () => { told = 0; tell('saved', { id: run.id }); };
   run.onSaved = () => { told ||= setTimeout(news, 200); for (const f of onChange) f(run.now); };
   run.done = (async () => {
     try {
       openHub(); await before; await run.keepOpen(); await run.save(); if (run.saved) await saveOut(run.id, '$trigger', run.data);
       return line ? await inLine(run) : await run.go();
-    } catch (e) { run.ending ||= null; if (!run.halt) console.error('執行到一半，引擎自己出了錯', e); return run.watch ? run.finish(run.halt ? null : e) : giveUp(run, e); } finally { runs.delete(run.id); run.seat.give(); clearTimeout(told); news(); setTimeout(() => forgetLive(run.id), SHOW_MINUTES * 60000); }
+    } catch (e) { run.ending ||= null; if (!run.halt) console.error('執行到一半，引擎自己出了錯', e); return run.watch ? run.finish(run.halt ? null : e) : giveUp(run, e); } finally { run.leaveLine?.(); runs.delete(run.id); run.seat.give(); clearTimeout(told); news(); setTimeout(() => forgetLive(run.id), SHOW_MINUTES * 60000); }
   })();
   if (run.saved) run.done.then((r) => { for (const f of onEnd) try { f(r, run); } catch (e) { console.error(e); } });
   return handleOf(run);
@@ -56,9 +57,8 @@ export function launch(run, { queue = true, before = null } = {}) {
 // 還在排隊就被停掉
 async function giveUp(run, e) { const halt = run.halt, status = halt?.status || 'failed'; run.set({ status, error: status === 'cancelled' ? null : { node: null, message: e.message, code: e.code || 'internal' }, endedAt: nowISO() }); run.log(status === 'cancelled' ? '還在排隊時就停掉了' : e.message, status === 'cancelled' ? 'info' : 'error'); await run.flush(); await dropOpen(run.id); return run.now; }
 async function inLine(run) {
-  const id = run.flow.id; queued.set(id, waitingOf(id) + 1); let out = false; const leave = () => { if (out) return; out = true; queued.set(id, waitingOf(id) - 1); };
   const slow = setTimeout(() => run.log('前面還有別的在跑，先排隊'), 300);
-  try { return await alone(`run:${id}`, async () => { clearTimeout(slow); leave(); return run.go(); }, run.ctl.signal); } finally { clearTimeout(slow); leave(); }
+  try { return await alone(`run:${run.flow.id}`, async () => { clearTimeout(slow); run.leaveLine(); return run.go(); }, run.ctl.signal); } finally { clearTimeout(slow); }
 }
 const forgetLive = (id) => { const s = live.peek().get(id); if (!s || !isEnded(s.peek())) return; const next = new Map(live.peek()); next.delete(id); live.value = next; };
 

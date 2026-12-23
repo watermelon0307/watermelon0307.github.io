@@ -16,7 +16,7 @@ export const textsOf = (p) => (isMedia(p) ? [p.body, p.neg || '', p.params || ''
 /** 空格一格一格填。長的可以直接放進一篇筆記 */
 export function Fill({ p, values, onChange, auto }) {
   const list = holes(...textsOf(p)); if (!list.length) return null; const put = (n, v) => onChange({ ...values, [n]: v });
-  const note = async (e, n) => { const o = await pickObject(e.currentTarget, { title: '放進哪一篇的內容' }); const x = o && store.peek(o.id || o); if (x) put(n, kindInfo(x.kind).text?.(x) || x.title || ''); };
+  const note = async (e, n) => { const o = await pickObject(e.currentTarget, { kinds: ['note', 'journal'], title: '放進哪一篇的內容' }); const x = o && store.peek(o.id || o); if (x) put(n, kindInfo(x.kind).text?.(x) || x.title || ''); };
   return html`<div class="pp-fill">${list.map((h, i) => html`<${Field} key=${h.name} label=${h.name}>${h.options.length ? html`<div class="cz-chips">${h.options.map((o) => html`<${Chip} key=${o} on=${(values[h.name] || h.value) === o} onClick=${() => put(h.name, o)}>${o}</${Chip}>`)}</div>`
     : h.long ? html`<${Area} rows=${3} max=${220} value=${values[h.name] ?? h.value} onInput=${(v) => put(h.name, v)} auto=${auto && !i} placeholder="貼在這裡" /><${Btn} size="s" kind="plain" icon="notebook-text" onClick=${(e) => note(e, h.name)}>放進一篇筆記</${Btn}>`
       : html`<${Input} value=${values[h.name] ?? h.value} onInput=${(v) => put(h.name, v)} auto=${auto && !i} />`}</${Field}>`)}</div>`;

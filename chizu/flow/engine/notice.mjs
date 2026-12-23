@@ -34,6 +34,9 @@ export function noticeAsk(record) {
   for (const [key, s] of Object.entries(record.nodes)) { const id = `${record.id}/${key}`; if (!['approval', 'unknown'].includes(s.status) || asked.has(id)) continue; asked.add(id); const name = record.flow.nodes.find((n) => n.id === parseKey(key).id)?.name || ''; tellYou('ask', { key: id, title: `「${record.name}」等你確認`, body: s.ask?.title || (s.status === 'unknown' ? `不確定「${name}」有沒有送出去，請看一下` : name), url: `#/flow/run/${record.id}`, label: '去看看', tone: 'warn' }, record.id); }
 }
 
+/** 引擎自己把一條流程停掉 */
+export const noticeStop = (flow, body) => tellYou('bad', { key: `stop-${flow.id}`, title: `暫停了「${flow.title}」`, body, url: `#/flow/edit/${flow.id}`, label: '去看看', tone: 'bad' }, flow.id);
+
 async function tellYou(what, n, runId) {
   const way = wayFor(what); if (way === 'none' || watching(runId)) return; const quiet = settings.peek('flow.quiet', {});
   if (quiet?.on && inQuiet() && what !== 'ask' && !seen()) { const held = (await db.kvGet('flow.hush')) || []; await db.kvSet('flow.hush', [...held, n].slice(-50)); return; }

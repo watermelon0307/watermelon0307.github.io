@@ -9,7 +9,8 @@ export const nlContext = () => ({ now: nowISO(), tz: localTz(), prefs: { default
 // → [{ tool, args, score, ask, text }]，一行一件事
 export async function plan(text, extra = {}) {
   const ctx = { ...nlContext(), ...extra }, lines = String(text).split(/\n+/).map((s) => s.trim()).filter(Boolean), out = [], list = toolList().filter((t) => t.match);
-  for (const line of lines.length <= 8 ? lines : [text]) {
+  const table = /\t|^\s*\|.*\|/m.test(text) && lines.length > 1;                    // 貼上的表格要整段一起看，拆開就讀不懂了
+  for (const line of lines.length <= 8 && !table ? lines : [text]) {
     let best = null;
     for (const t of list) { let m = null; try { m = await t.match(line, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line }; }
     if (best && best.score >= 0.45) out.push(best);

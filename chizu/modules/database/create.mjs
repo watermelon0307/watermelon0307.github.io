@@ -21,10 +21,12 @@ export async function designOfText(text, { signal } = {}) {
 }
 export const newFromText = (text) => openDesign({ text }), newFromTemplate = (id) => openDesign({ design: designOf(templateById(id)) }), newBlank = () => openDesign({ design: { name: '', icon: 'database', title: '名稱', fields: [{ name: '狀態', type: 'status' }, { name: '日期', type: 'date' }], views: null } });
 /** 打開設計畫面，建立好回傳 collection。 */
+// 已經有同名的資料庫，就連過去，不另外建一個
+const linkExisting = (d) => ({ ...d, fields: d.fields.map((f) => { const hit = f.to?.startsWith('new:') && databases().find((c) => titleOf(c) === f.to.slice(4)); return hit ? { ...f, to: hit.id } : f; }) });
 export function openDesign(opt) { return sheet(({ close }) => html`<${DesignSheet} ...${opt} close=${close} />`, { title: '新的資料庫', size: 'm', center: true, sticky: false }).done.then((c) => { if (c && opt.stay !== true) go('#/database/' + c.id); return c; }); }
 
 function DesignSheet({ text, design: given, close }) {
-  const [d, set] = useState(given || null), [err, setErr] = useState('');
+  const [d, set] = useState(given ? linkExisting(given) : null), [err, setErr] = useState('');
   useEffect(() => { if (given) return undefined; const stop = new AbortController(); designOfText(text, { signal: stop.signal }).then(set).catch((e) => { if (e.name !== 'AbortError') setErr(e.message); }); return () => stop.abort(); }, []);
   if (err) return html`<${Note} tone="bad">${err}</${Note}>`; if (!d) return html`<div class="db-wait"><${Spinner} /><p>正在想要哪些欄位…</p><${Btn} kind="plain" size="s" onClick=${() => set(designFrom(text, { databases: dbList() }))}>不等了，先用內建的</${Btn}></div>`;
   return html`<${DesignForm} d=${d} set=${set} close=${close} />`;

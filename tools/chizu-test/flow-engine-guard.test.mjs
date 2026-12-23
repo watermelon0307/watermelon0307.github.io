@@ -35,10 +35,10 @@ test('費用：估算、單次、每天、全部加起來的上限', () => withE
     const id = save([c('a', 60)], { limits: { maxCostPerDay: 100 } }); await F.runFlow(id).done; x = await F.runFlow(id).done; out.day = [x.status, /每天/.test(x.error?.message), F.spentIn({ flowId: id })]; await F.dropRuns([x.id]); out.keep = F.spentIn({ flowId: id });
     settings.set('flow.caps', { run: null, day: 70, month: null }); x = await F.runFlow(save([c('a', 30)])).done; out.all = [x.status, x.error.message, F.limitsLeft(flow([])).day]; settings.set('flow.caps', { run: null, day: null, month: null });
     const e = F.estimate(F.normalize(flow([c('a', 50, [], 10), { id: 'each', type: 'logic.foreach', params: { list: [1], max: 4 } }, { ...c('in', 10), parent: 'each' }]))); out.guess = [e.perRun, e.nodes.map((n) => [n.id, n.low, n.high]), F.toYuan(500)];
-    const child = save([c('k', 25)]); x = await F.runFlow(flow([{ id: 's', type: 'logic.subflow', params: { flowId: child } }])).done; out.sub = [x.cost, x.status]; return out;
+    const child = save([c('k', 25)]); x = await F.runFlow(flow([{ id: 's', type: 'logic.subflow', params: { flowId: child } }])).done; out.sub = [x.cost, x.status]; const m = (trigger) => F.monthlyRuns({ timezone: 'Asia/Taipei', trigger }); out.month = [m({ type: 'repeat', every: 'day', time: '07:00' }), m({ type: 'schedule', cron: '* * * * *' }), m({ type: 'schedule', cron: '* * * * *', guard: { perDay: 3 } }), m({ type: 'note.created' })]; return out;
   });
   assert.deepEqual(r.run, ['failed', 'budget', 80, ['a', 'b'], true, 'failed']); assert.deepEqual(r.day, ['failed', true, 60]); assert.equal(r.keep, 60, '刪掉紀錄不會讓上限重算'); assert.equal(r.all[0], 'failed'); assert.match(r.all[1], /每天的費用上限：最多 70/); assert.equal(r.all[2], 10);
-  assert.deepEqual(r.guess[0], [20, 90]); assert.deepEqual(r.guess[1], [['a', 10, 50], ['each', 0, 0], ['in', 10, 40]]); assert.equal(r.guess[2], 1); assert.deepEqual(r.sub, [25, 'completed']);
+  assert.deepEqual(r.guess[0], [20, 90]); assert.deepEqual(r.guess[1], [['a', 10, 50], ['each', 0, 0], ['in', 10, 40]]); assert.equal(r.guess[2], 1); assert.deepEqual(r.sub, [25, 'completed']); assert.deepEqual(r.month, [30, 43200, 90, 30]);
 }));
 
 test('撤銷：重新整理後也能做，你後來改過的不動，送出去的說明白', () => withEngine(async ({ page, again }) => {

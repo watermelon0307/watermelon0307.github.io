@@ -49,7 +49,8 @@ export const Meta = ({ source, item, fields }) => fields.map((f) => { const v = 
 
 // ---------- 選取器 ----------
 // 點外面關掉也算完成，多選不用再找「完成」按鈕：把目前的值放在 box.value
-function pickWith(anchor, Pop, props, width) { const box = {}, p = popover(anchor, ({ close }) => html`<${Pop} ...${props} box=${box} close=${close} />`, { width, cls: 'vw-pop' }); return p.done.then((v) => (v !== undefined ? v : 'value' in box ? box.value : undefined)); }
+// live：每選一個就先回報一次（篩選條件要馬上看到結果）
+function pickWith(anchor, Pop, { live, ...props }, width) { let cur, touched = false; const box = { get value() { return cur; }, set value(v) { cur = v; touched = true; live?.(v); } }, p = popover(anchor, ({ close }) => html`<${Pop} ...${props} box=${box} close=${close} />`, { width, cls: 'vw-pop' }); return p.done.then((v) => (v !== undefined ? v : touched ? cur : undefined)); }
 
 function OptionPop({ field, value, source, box, close, text = '' }) {
   const multi = field.type === 'multi', [q, setQ] = useState(text), [opts, setOpts] = useState(field.options || []), [sel, setSel] = useState(many(value)), [at, setAt] = useState(0), k = q.trim().toLowerCase(), list = opts.filter((o) => !k || o.name.toLowerCase().includes(k)), fresh = k && !opts.some((o) => o.name.toLowerCase() === k) && source.editable?.(field);
@@ -112,8 +113,8 @@ const allTagsOf = (source, field) => { const n = new Map(); for (const it of sou
 /** 用選取器改的型別；其他的直接打字 */
 export const usesPicker = (field) => ['select', 'status', 'multi', 'tags', 'person', 'relation', 'date', 'daterange', 'time', 'file', 'image', 'location', 'color', 'longtext', 'json', 'progress', 'duration'].includes(field.type);
 /** 打開對應的選取器，回傳新的值；沒改就是 undefined。text 是使用者已經打的字。 */
-export function editValue(anchor, { field, value, source, item, text }) {
-  const p = { field, value, source, item, text };
+export function editValue(anchor, { field, value, source, item, text, live }) {
+  const p = { field, value, source, item, text, live };
   switch (field.type) {
     case 'select': case 'status': case 'multi': return pickWith(anchor, OptionPop, p, 260); case 'tags': return pickWith(anchor, TagPop, { ...p, all: allTagsOf(source, field) }, 260); case 'person': case 'relation': return pickWith(anchor, RefPop, p, 300);
     case 'date': case 'daterange': return pickWith(anchor, DatePop, p, 316); case 'time': return pickTime(anchor, value); case 'color': return pickColor(anchor, value); case 'file': case 'image': return pickWith(anchor, FilePop, p, 300);

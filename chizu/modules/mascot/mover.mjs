@@ -7,7 +7,7 @@ const typers = (root, bottom) => [...document.querySelectorAll('textarea,input:n
   .map((e) => { let n = e; const w = e.getBoundingClientRect().width; while (n.parentElement) { const p = n.parentElement.getBoundingClientRect(); if (p.height > Math.max(96, e.offsetHeight + 60) || p.width > w + 260) break; n = n.parentElement; } return n.getBoundingClientRect(); });
 
 export class Mover {
-  constructor(root, el, on) { Object.assign(this, { root, el, on, x: 0, y: 0, size: 112, still: false, floor: null, done: null, t: 0 }); }
+  constructor(root, el, on) { Object.assign(this, { root, el, on, x: 0, y: 0, size: 112, still: false, floor: null, done: null, t: 0, watch: null }); }
   get foot() { return this.size * 0.95; }                                           // 圖的下緣留了一點邊，腳底在這裡
   // 外殼上固定的東西：側欄、芝芝面板、手機底部列、輸入列、加號按鈕（class 名稱來自 css/shell.css）
   room() {
@@ -24,7 +24,7 @@ export class Mover {
   }
   here() { const m = new DOMMatrixReadOnly(getComputedStyle(this.el).transform); return { x: m.m41, y: m.m42 }; }
   put(x, y, ms = 0, ease = 'linear') {
-    this.stop(); this.x = x; this.y = y; if (this.still) ms = 0;
+    this.stop(); this.x = x; this.y = y; if (this.still) ms = 0; this.watch?.();           // 頭上的泡泡跟著換位置
     this.el.style.transition = ms ? `transform ${Math.round(ms)}ms ${ease}` : 'none'; this.el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
     if (!ms) return Promise.resolve(true);
     return new Promise((ok) => { this.done = ok; this.t = setTimeout(() => { this.done = null; ok(true); }, ms + 30); });

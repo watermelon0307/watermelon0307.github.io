@@ -4,6 +4,12 @@ import { nodeType, groupOf } from '../registry.mjs';
 import { describeTrigger } from '../triggers.mjs';
 import { describeConditions } from '../expr.mjs';
 
+/** 沒有模型就做不到的步驟，回傳要哪一種模型；其他 AI 步驟沒有模型時會改用內建規則 */
+export const modelFor = (n) => {
+  const p = n.params || {}; if (n.type === 'audio.transcribe') return 'speech'; if (n.type === 'image.describe') return 'vision';
+  return n.type === 'ai.translate' || (n.type === 'ai.extract' && p.what === 'custom') || (n.type === 'ai.generate' && (p.format === 'json' || !String(p.input || '').trim())) ? 'write' : '';
+};
+
 const clip = (s, n) => { const t = [...String(s)]; return t.length > n ? t.slice(0, n - 1).join('') + '…' : t.join(''); };
 const summary = (flow, n) => { try { return nodeType(n.type)?.summary?.(n.params || {}, { flow, node: n }) || ''; } catch { return ''; } };
 // 使用者（或芝芝）取過名字的步驟，名字就是最好的說明；還是預設名稱時補上設定的內容

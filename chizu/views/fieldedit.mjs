@@ -4,7 +4,7 @@ import { cx, Icon, IconBtn, Btn, Input, Area, Field, Select, Toggle, Stepper, Se
 import { store } from '../core/store.mjs';
 import { titleOf, kindInfo } from '../core/registry.mjs';
 import { FUNCTIONS } from '../calc/formula.mjs';
-import { TYPES, TYPE_GROUPS, typeInfo, TONES, TONE_NAMES, newField, newOption, CURRENCIES, isComputed, iconFor, toText, isErr, isEmpty } from './fields.mjs';
+import { STATS, statsFor, TYPES, TYPE_GROUPS, typeInfo, TONES, TONE_NAMES, newField, newOption, CURRENCIES, isComputed, iconFor, toText, isErr, isEmpty } from './fields.mjs';
 import { ROLLUPS, rollupsFor, computeField, formulaLoop, compileFormula } from './compute.mjs';
 import { familyOf } from './filter.mjs';
 import { Cell, Opt, toneProps, Value } from './cell.mjs';
@@ -23,7 +23,7 @@ export function headMenu({ source, field: f, view, patch, ro, anchor }) {
     { label: up, icon: 'arrow-up', checked: !!cur && cur.dir !== 'desc' || undefined, run: () => patch(setSort(view, f.id, 'asc')) }, { label: down, icon: 'arrow-down', checked: cur?.dir === 'desc' || undefined, run: () => patch(setSort(view, f.id, 'desc')) },
     !f.main && !['longtext', 'json', 'file', 'image', 'autonumber'].includes(f.type) && { label: view.group === f.id ? '取消分組' : '用這一欄分組', icon: 'rows', run: () => patch({ group: view.group === f.id ? null : f.id }) }, { label: '用這一欄篩選', icon: 'funnel', run: () => patch({ filter: { op: view.filter?.op || 'and', rules: [...(view.filter?.rules || []), { field: f.id }] } }, { open: 'filter' }) },
     !ro && source.addField && '-', !ro && source.addField && { label: '在右邊加欄位', icon: 'plus', run: () => editField(source, null, { after: f.main ? null : f.id, view, patch, anchor }) }, own && { label: '複製欄位', icon: 'copy-simple', run: () => { const c = source.copyField(f.id); if (view.show) { const s = show(); s.splice(s.indexOf(f.id) + 1, 0, c.id); patch({ show: s }); } } },
-    !f.main && { label: '在這個視圖隱藏', icon: 'eye-closed', run: () => { patch({ show: show().filter((x) => x !== f.id) }); toast(`「${f.name}」藏起來了，資料還在`); } }, own && '-', own && { label: '刪除欄位', icon: 'trash', danger: true, run: () => dropField(source, f, view, patch) }
+    !f.main && { label: '在這個視圖隱藏', icon: 'eye-closed', run: () => { patch({ show: show().filter((x) => x !== f.id) }); toast(`「${f.name}」藏起來了，資料還在`); } }, !f.main && view.type === 'table' && { label: '底部統計', icon: 'sigma', sub: statsFor(f, familyOf(f, source)).map((k) => ({ label: STATS[k], checked: k === (view.opts?.stats?.[f.id] || 'none'), run: () => patch({ opts: { ...view.opts, stats: { ...view.opts?.stats, [f.id]: k } } }) })) }, own && '-', own && { label: '刪除欄位', icon: 'trash', danger: true, run: () => dropField(source, f, view, patch) }
   ];
 }
 export async function dropField(source, f, view, patch) {
@@ -51,12 +51,14 @@ function FieldSheet({ source, field, close, after, view, patch }) {
 /** 換型別之前先看會變成什麼 */
 function TypePreview({ look, source, to }) {
   const rows = look.values.map((v, i) => [source.get(source.items[i], look.from.id), v]).filter(([a]) => !isEmpty(a)), seen = new Set(), picks = rows.filter(([a]) => { const k = toText(look.from, a, source); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 5); if (!rows.length) return null;
-  return html`<div class="vw-look"><div class="vw-look-h"><span>${look.from.name}（現在）</span><span>${typeInfo(to.type).name}（之後）</span></div>${picks.map(([a, b], i) => html`<div key=${i}><span><${Value} field=${look.from} value=${a} source=${source} /></span><${Icon} n="arrow-right" /><span>${isEmpty(b) && b !== false ? html`<em>空白</em>` : html`<${Value} field=${look.field} value=${b} source=${source} />`}</span></div>`)}${look.lost > 0 && html`<${Note} tone="warn">有 ${look.lost} 筆看不懂，換過去會變空白。</${Note}>`}</div>`;
+  return html`<div class="vw-look"><div class="vw-look-h"><span>${look.from.name}（現在）</span><span>${typeInfo(to.type).name}（之後）</span></div>${picks.map(([a, b], i) => html`<div key=${i}><span><${Value} field=${look.from} value=${a} source=${source} /></span><${Icon} n="arrow-right" /><span>${isEmpty(b) && b !== false ? html`<em>空白</em>` : html`<${Value} field=${look.field} value=${b} source=${source} />`}</span></div>`)}${look.lost > 0 && html`<${Note} tone="warn">有 ${look.lost} 筆看不懂，換過去會變空白。</${Note}>`}${look.cut > 0 && html`<${Note} tone="warn">有 ${look.cut} 筆選了好幾個，只會留下第一個。</${Note}>`}</div>`;
 }
 
 /** 受控的欄位設定表單：field 是欄位定義，onChange(新的定義)。 */
+const COMMON = ['text', 'longtext', 'number', 'select', 'status', 'multi', 'check', 'date', 'image', 'relation', 'currency', 'formula'];
 export function FieldEditor({ field: f, onChange, onType, source, fresh }) {
-  const [types, setTypes] = useState(fresh && !f.type), [more, setMore] = useState(false), put = (p) => onChange({ ...f, ...p }), type = (t) => { setTypes(false); if (onType) onType(t); else onChange(newField(t, { id: f.id, name: f.name, desc: f.desc })); }, grid = html`<div class="vw-types">${TYPE_GROUPS.map(([g, list]) => html`<section key=${g}><h4>${g}</h4><div>${list.map((t) => html`<button type="button" key=${t} class=${f.type === t ? 'is-on' : ''} onClick=${() => type(t)}><${Icon} n=${TYPES[t].icon} /><span>${TYPES[t].name}</span></button>`)}</div></section>`)}</div>`;
+  const [types, setTypes] = useState(fresh && !f.type), [more, setMore] = useState(false), [every, setEvery] = useState(!!f.type && !COMMON.includes(f.type)), put = (p) => onChange({ ...f, ...p }), type = (t) => { setTypes(false); if (onType) onType(t); else onChange(newField(t, { id: f.id, name: f.name, desc: f.desc })); }, tile = (t) => html`<button type="button" key=${t} class=${f.type === t ? 'is-on' : ''} onClick=${() => type(t)}><${Icon} n=${TYPES[t].icon} /><span>${TYPES[t].name}</span></button>`,
+    grid = html`<div class="vw-types">${every ? TYPE_GROUPS.map(([g, list]) => html`<section key=${g}><h4>${g}</h4><div>${list.map(tile)}</div></section>`) : html`<section><div>${COMMON.map(tile)}</div></section><${Btn} kind="plain" size="s" icon="caret-down" class="vw-more" onClick=${() => setEvery(true)}>全部型別</${Btn}>`}</div>`;
   const S = SETTINGS[f.type], plainType = ['text', 'number', 'url', 'email', 'phone', 'currency', 'date', 'location'].includes(f.type), canDef = ['text', 'number', 'select', 'status', 'check', 'currency', 'percent', 'progress', 'rating', 'multi', 'tags'].includes(f.type);
   return html`<div class="cz-form"><${Field} label="名稱"><${Input} value=${f.name} onInput=${(name) => put({ name })} placeholder=${f.type ? typeInfo(f.type).name : '這一欄要記什麼'} maxlength="60" auto=${fresh && !isPhone.value} /></${Field}>
     <${Field} label="型別">${types ? grid : html`<button type="button" class="cz-sel" onClick=${() => setTypes(true)}><${Icon} n=${iconFor(f)} /><span>${typeInfo(f.type).name}</span><${Icon} n="caret-down" class="cz-sel-c" /></button>`}</${Field}>

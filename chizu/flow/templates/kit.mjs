@@ -1,6 +1,7 @@
 // 寫模板用的小工具：一行一個步驟、常用的觸發與變數。模板本身只寫「做什麼」，補齊欄位、排版都在這裡。
 import { blankFlow, layout } from '../model.mjs';
 import { nodeType, defaultsOf } from '../registry.mjs';
+import { modelFor } from '../gen/explain.mjs';
 
 export const DAY = '{{current_date | date:"M月D日"}}';
 export const BASED = '只根據下面的資料寫，沒有的段落就不要寫，不要自己補內容。';
@@ -62,8 +63,8 @@ export function needsOf(flow, vars = []) {
   for (const f of vars) if (f.type === 'connection') add('conn', f.service, SERVICE[f.service] || f.label);
   for (const x of [flow.trigger, ...flow.nodes]) { const s = /^service\.([^.]+)/.exec(x.type)?.[1]; if (s) add('conn', s, SERVICE[s] || s); }
   if (flow.trigger.type === 'github') add('conn', 'github', 'GitHub'); if (flow.trigger.type === 'mail') add('conn', 'gmail', '信箱');
-  if (flow.nodes.some((x) => x.type === 'audio.transcribe')) add('ai', 'speech', '語音轉文字的模型'); else if (flow.nodes.some((x) => x.type === 'image.describe')) add('ai', 'vision', '看得懂圖片的模型');
-  else if (flow.nodes.some((x) => x.type.startsWith('ai.'))) add('ai', 'text', '有 AI 會寫得更好，沒有也能跑');
+  const must = new Set(flow.nodes.map(modelFor)); for (const [k, label] of [['speech', '語音轉文字的模型'], ['vision', '看得懂圖片的模型'], ['write', '會讀寫文字的 AI 模型']]) if (must.has(k)) add('ai', k, label);
+  if (!out.some((x) => x.kind === 'ai') && flow.nodes.some((x) => x.type.startsWith('ai.'))) add('ai', 'text', '有 AI 會寫得更好，沒有也能跑');
   for (const f of vars) if (f.required && ['collection', 'project', 'object', 'file'].includes(f.type)) add('data', f.type, f.need || f.label);
   return out;
 }

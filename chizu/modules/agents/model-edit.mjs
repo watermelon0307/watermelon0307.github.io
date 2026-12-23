@@ -91,7 +91,7 @@ export function Trouble({ e, p }) {
     : net ? ['先確認網路，再看網址有沒有打錯。', '有些服務不允許網頁直接連線，這種要改用有開放的中轉服務（例如 OpenRouter），或本機模型。'] : (HOW[e.code] || []).filter(Boolean);
   return html`<div class="ag-trouble" role="alert"><p><${Icon} n="circle-alert" />${e.message}</p>${steps.length > 0 && html`<ul>${steps.map((s) => html`<li key=${s}>${s}</li>`)}</ul>`}</div>`;
 }
-export const editProvider = (p, onDone) => sheet(({ close }) => html`<${Form} start=${p} close=${close} onDone=${onDone} />`, { title: p.id ? `「${p.name}」的設定` : `接上${presetOf(p).name}`, size: 'm' });
+export const editProvider = (p, onDone) => sheet(({ close }) => html`<${Form} start=${p} close=${close} onDone=${onDone} />`, { title: p.id ? `「${p.name}」的設定` : `接上${/^\w/.test(presetOf(p).name) ? ' ' : ''}${presetOf(p).name}`, size: 'm' });
 export function addProvider(anchor, onDone) {
   menu(anchor, PRESETS.filter((x) => x.id !== 'warmth').map((x) => ({ label: x.name, hint: x.note, icon: x.keyless ? 'hard-drive' : 'plug', run: () => editProvider({ preset: x.id }, onDone) })), { title: '接上自己的模型', width: 340 });
 }

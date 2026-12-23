@@ -1,12 +1,13 @@
 // 無限畫布：把畫布引擎接到流程。節點、迴圈、便條由引擎擺位置；「＋」、流動光點、群組名稱疊在上面一層，跟著鏡頭走。
 import { html, render, signal, effect, useRef, useEffect, useLayoutEffect } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
+import { go } from '../../../core/router.mjs';
 import { Icon, IconBtn, cx, loadCSS, menu, toast, reduced, isTouch, showKey } from '../../../core/ui.mjs';
 import { createSurface } from '../../../canvas/surface.mjs';
 import { routeEdge } from '../../../canvas/edges.mjs';
-import { TRIGGER, LOOP_PAD, edgesOf, whyNot, disconnect, isContainer, groupOf, nodeType } from '../../../flow/index.mjs';
+import { TRIGGER, LOOP_PAD, edgesOf, whyNot, disconnect, isContainer, groupOf } from '../../../flow/index.mjs';
 import { NodeCard, NODE_STATES, nodeInfo } from '../node-card.mjs';
-import { docOf, patchesTo, fromPatches, outsOf, mainPort } from './doc.mjs';
+import { docOf, patchesTo, fromPatches, outsOf, mainPort, canSwap, swapUp } from './doc.mjs';
 import { pickStep } from './library.mjs';
 
 loadCSS(new URL('../../../canvas/canvas.css', import.meta.url).href);
@@ -126,7 +127,12 @@ function mount(host, s) {
   const note = (at) => { const c = at || surface.toWorld(host.clientWidth / 2, host.clientHeight / 2), id = s.addNote(c); setTimeout(() => surface.edit(id), 60); };
   const fit = (ms = 260) => { const b = surface.contentBox(), w = host.clientWidth - 48, h = host.clientHeight - 100; if (!b) return; if (ms === 0 && w / b.w < 0.5) { const z = Math.max(0.6, Math.min(1, h / b.h)); surface.setView({ x: b.x + w / z / 2 - 24, y: b.y + b.h / 2 + 26 / z, zoom: z }); return; } surface.fit(null, { padding: 24, maxZoom: 1 }); };
   // 選到的節點被面板蓋到、或在畫面外時，才移鏡頭
-  const reveal = (id, { force } = {}) => { const n = surface.node(id); if (!n) return; const a = surface.toScreen(n.x, n.y), b = surface.toScreen(n.x + n.w, n.y + n.h), W = host.clientWidth, H = host.clientHeight; if (force || a.x < 16 || a.y < 16 || b.x > W - 16 || b.y > H - 72) surface.center(id, { zoom: Math.max(surface.view.zoom, 0.7), ms: 260 }); };
+  // 鏡頭只移動剛好的距離，前面的步驟才不會跑出畫面；要你處理的那一步才移到正中間。near：遠看時順便拉近，不然看不清楚
+  const reveal = (id, { force, near: closer } = {}) => {
+    const n = surface.node(id), v = surface.view; if (!n) return; if (force || (closer && v.zoom < 0.45)) { surface.center(id, { zoom: Math.max(v.zoom, 0.8), ms: 260 }); return; }
+    const p = surface.toScreen(n.x, n.y), q = surface.toScreen(n.x + n.w, n.y + n.h), off = (lo, hi, min, max) => (hi - lo > max - min || lo < min ? min - lo : hi > max ? max - hi : 0), dx = off(p.x, q.x, 24, host.clientWidth - 64), dy = off(p.y, q.y, 24, host.clientHeight - 96);
+    if (dx || dy) surface.setView({ x: v.x - dx / v.zoom, y: v.y - dy / v.zoom }, 260);
+  };
 
   const offs = [
     surface.on('view', follow), surface.on('doc', () => { geo.value++; }), surface.on('resize', () => { if (home && surface.view.x === home.x && surface.view.zoom === home.zoom) { fit(0); home = surface.view; } follow(); }), surface.on('selbox', (r) => { box = r && !r.editing ? { x: r.x, y: r.y, w: r.w, h: r.h } : null; clip(); }),
@@ -134,7 +140,7 @@ function mount(host, s) {
     // 失敗、等你確認：把鏡頭帶過去
     effect(() => { const r = s.run.value, bad = r && Object.entries(s.states.value).find(([, x]) => x.status === 'failed' || x.status === 'approval'); const key = bad && `${r.id}|${bad[0]}|${bad[1].status}`; if (key && key !== mount.told) { mount.told = key; setTimeout(() => !dead && reveal(bad[0], { force: true }), 80); } })
   ];
-  const look = (id, { fresh } = {}) => setTimeout(() => !dead && reveal(id), fresh ? 260 : 30); s.looks.add(look);
+  const look = (id, { fresh } = {}) => setTimeout(() => !dead && reveal(id, { near: true }), fresh ? 260 : 30); s.looks.add(look);
   readCards(flowNow()); surface.refresh(); const old = views.get(s.id); if (old) surface.setView(old); else { fit(0); home = surface.view; } follow(); ready = true;
 
   return {
@@ -187,8 +193,8 @@ function Over({ s, geo, hover, dropOn, routes, surface }) {
 export function stepMenu(at, s, id) {
   if (id === TRIGGER) { menu(at, [{ label: '設定觸發方式', icon: 'sliders-horizontal', run: () => s.show(TRIGGER) }, { label: '後面加一步', icon: 'plus', run: () => pickStep(at, s, { after: TRIGGER }) }], { title: '觸發器' }); return; }
   const n = s.node(id); if (!n) return; const many = s.sel.peek().length > 1 && s.sel.peek().includes(id) ? s.sel.peek() : [id], flowId = n.type === 'logic.subflow' && store.peek(n.params.flowId) && n.params.flowId;
-  menu(at, [{ label: '打開設定', icon: 'sliders-horizontal', hint: 'Enter', run: () => s.show(id) }, flowId && { label: '打開那條流程', icon: 'workflow', run: () => { location.hash = '#/flow/edit/' + flowId; } }, { label: '只跑這一步', icon: 'play', run: () => { s.show(id); s.tab.value = 'props'; s.test(id); } }, '-',
-    { label: '前面加一步', icon: 'arrow-left', run: () => pickStep(at, s, { before: id }) }, { label: '後面加一步', icon: 'arrow-right', run: () => pickStep(at, s, { after: id }) }, n.parent && { label: '移出迴圈', icon: 'log-out', run: () => s.move(many, null) }, '-',
+  menu(at, [{ label: '打開設定', icon: 'sliders-horizontal', hint: 'Enter', run: () => s.show(id) }, flowId && { label: '打開那條流程', icon: 'workflow', run: () => go('#/flow/edit/' + flowId) }, { label: '只跑這一步', icon: 'play', run: () => { s.show(id); s.tab.value = 'props'; s.test(id); } }, '-',
+    { label: '前面加一步', icon: 'arrow-left', run: () => pickStep(at, s, { before: id }) }, { label: '後面加一步', icon: 'arrow-right', run: () => pickStep(at, s, { after: id }) }, many.length < 2 && canSwap(s.flow.peek(), id) && { label: '往前移一步', icon: 'arrow-up', run: () => s.edit('往前移一步', (f) => swapUp(f, id)) }, n.parent && { label: '移出迴圈', icon: 'log-out', run: () => s.move(many, null) }, '-',
     { label: '再來一份', icon: 'copy', hint: showKey('mod+d'), run: () => s.duplicate(many) }, many.length > 1 && s.canvas && { label: '組成群組', icon: 'group', hint: showKey('mod+g'), run: () => s.canvas.surface.group() }, { label: n.off ? '啟用' : '停用', icon: n.off ? 'eye' : 'eye-off', run: () => s.toggleOff(many) }, { label: '刪除', icon: 'trash-2', danger: true, run: () => s.remove(many) }].filter(Boolean), { title: many.length > 1 ? `${many.length} 個步驟` : n.name });
 }
 

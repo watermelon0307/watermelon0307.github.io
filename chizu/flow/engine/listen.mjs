@@ -26,10 +26,11 @@ function hearChange(e) {
   if (e.type === 'change') for (const c of e.changes) list.push({ id: c.id, before: c.before || null, after: c.after || store.peek(c.id) });
   else if (e.type === 'remote') for (const id of e.ids) list.push({ id, before: shadow.get(id) || null, after: store.peek(id) });
   const mine = list.filter((c) => WATCHED.has((c.after || c.before)?.kind)); for (const c of mine) remember(c.id); if (!mine.length) return;
-  line = line.then(async () => { await sleep(SETTLE); for (let i = 0; i < 1200 && busyWork(); i++) await sleep(250); for (const c of mine) for (const s of [...subs]) try { judge(s, c, e); } catch (err) { console.error('判斷觸發條件時出錯', err); } });
+  const due = Date.now() + SETTLE; line = line.then(async () => { await sleep(Math.max(0, due - Date.now())); for (let i = 0; i < 1200 && busyWork(); i++) await sleep(250); for (const c of mine) for (const s of [...subs]) try { judge(s, c, e); } catch (err) { console.error('判斷觸發條件時出錯', err); } });
 }
 const remember = (id) => { const o = store.peek(id); if (o && WATCHED.has(o.kind)) shadow.set(id, o); else shadow.delete(id); };
 function judge({ trigger, emit }, change, event) {
+  if ((change.after || change.before).kind !== trigger.type.split('.')[0]) return;    // note.created 只看筆記、task.done 只看待辦
   const hit = MATCH[trigger.type]?.(trigger, change); if (!hit) return; const chain = originOf(change.after || change.before, event);
   Promise.resolve(hit.later ? null : dataOf(trigger, change.id, hit)).then((data) => emit(data, { key: hit.key, chain, later: hit.later && { ...hit.later, id: change.id } })).catch((e) => console.error('準備觸發資料時出錯', e));
 }

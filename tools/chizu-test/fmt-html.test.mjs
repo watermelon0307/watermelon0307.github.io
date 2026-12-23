@@ -5,6 +5,7 @@ import { htmlToBlocks, blocksToHtml, inlineToHtml, sanitize, safeUrl, cleanStyle
 import { mdToBlocks } from '../../chizu/fmt/md.mjs';
 import { newBlock, BLOCK_TYPES } from '../../chizu/fmt/blocks.mjs';
 import { changedFields } from '../../chizu/fmt/md-typed.mjs';
+import { cpu } from './cpu.mjs';
 
 const show = (blocks) => blocks.map((b) => {
   const f = changedFields(b); delete f.content; if (b.type === 'columns') f.cols = b.cols.map((c) => show(c.blocks).join(' / '));
@@ -38,7 +39,7 @@ test('網頁常見的髒 HTML：延遲載入的圖、合併儲存格、註腳、
     ['heading "標題" {"level":1}', 'paragraph "第一段第二行😀文字"', 'paragraph "另一段\\n同段"', 'image {"caption":"圖說**粗**","url":"https://site.tw/img/a.jpg"}', 'paragraph "置中" {"align":"center"}', 'paragraph "**名詞**"', '  paragraph "解釋"', 'table {"rows":[["a","b",""],["**r**","1","2"],["","3\\n4","• x\\n• y"]],"align":[null,null,null]}', 'paragraph "H<sub>2</sub>O <kbd>Ctrl</kbd> 漢（ㄏㄢˋ） 見[^1]"', 'embed {"url":"https://www.youtube.com/embed/abc","h":315}', 'paragraph "[^1]: 註腳內容"']);
   paste(`<div>a<div>b</div>c</div><p><b> 前後空白 </b>接字</p><p>1*2*3 _a_ [b](c) #標籤 my_file</p><ul><li><img src="a.jpg"></li><li>字<pre>code\n  x</pre></li><li><p>一</p><p>二</p><blockquote><p>q1</p><p>q2</p><ul><li>qq</li></ul></blockquote></li></ul><a href="https://a.com"><img src="b.png" alt="B"></a><p><a href="javascript:alert(1)">壞</a><a href="https://a.com">x<b>y</b></a></p>`,
     ['paragraph "a"', 'paragraph "b"', 'paragraph "c"', 'paragraph "**前後空白** 接字"', 'paragraph "1*2*3 _a_ \\\\[b](c) \\\\#標籤 my_file"', 'bullet', '  image {"url":"https://site.tw/post/a.jpg"}', 'bullet "字"', '  code "code\\n  x"', 'bullet "一"', '  paragraph "二"', '  quote "q1\\n\\nq2"', '    bullet "qq"', 'image {"caption":"B","url":"https://site.tw/post/b.png","href":"https://a.com"}', 'paragraph "壞[x**y**](https://a.com)"']);
-  for (const s of ['', '<', '<p', '純文字', '<<<>>>', '</p></div>', '<b>'.repeat(20000), '<table>'.repeat(3000), '<ul><li>'.repeat(3000) + 'x', '<a href="' + 'x'.repeat(100000), '&'.repeat(50000), '<!--'.repeat(9000), null, undefined]) { const t = performance.now(); const b = htmlToBlocks(s); assert.ok(Array.isArray(b)); sanitize(s); assert.ok(performance.now() - t < 3000, String(s).slice(0, 12)); }
+  for (const s of ['', '<', '<p', '純文字', '<<<>>>', '</p></div>', '<b>'.repeat(20000), '<table>'.repeat(3000), '<ul><li>'.repeat(3000) + 'x', '<a href="' + 'x'.repeat(100000), '&'.repeat(50000), '<!--'.repeat(9000), null, undefined]) { const t = cpu(); const b = htmlToBlocks(s); assert.ok(Array.isArray(b)); sanitize(s); assert.ok(cpu() - t < 3000, String(s).slice(0, 12)); }
 });
 
 test('別人的網頁偽造芝芝的區塊資料：按鈕的動作、藏在分欄裡的、壞網址都進不來', () => {

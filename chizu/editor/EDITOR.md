@@ -5,10 +5,18 @@
 
 ```js
 import { BlockEditor, BlockView, RichText, defineBlock, reviewEdit, reviewText } from '../../editor/index.mjs';
-<BlockEditor blocks onChange={(blocks, { merge, label })=>…} readOnly placeholder autoFocus toolbar={'float'|'top'|'none'} noteId apiRef onLink />
-   // apiRef.current：focus(id?, 'start'|'end') insert(blocks, afterId) getSelection()→{ ids, text } replace(ids, blocks) scrollTo(id) undo() redo()
+<BlockEditor blocks onChange={(blocks, { merge, label })=>…} readOnly checkable placeholder autoFocus toolbar={'float'|'top'|'none'} noteId apiRef onLink onLeave label tail />
+   // 存檔照抄 info：store.update(id, { blocks }, info)，連續打字才會併成同一步復原。不同的筆記給不同的 key
+   // checkable：唯讀時能不能勾選（預設可以，一樣走 onChange）　onLeave('up'|'down')：在最前面按 ↑、Backspace，或最後面按 ↓（回 true 表示你接手了，例如把游標放回標題）
+   // onLink({ type:'wiki'|'blockref'|'mention'|'tag'|'link', target?, href?, tag?, object? }, 事件)：回 true 表示你處理了，不然照平常打開
+   // tail：最後一塊下面可以點的空白高度（預設 72，toolbar='none' 是 0）　label：給螢幕閱讀器的名稱
+   // apiRef.current：focus(id?, 'start'|'end') blur() insert(blocks, afterId, { focus }) getSelection()→{ ids, text } replace(ids, blocks) remove(ids) scrollTo(id)
+   //   undo() redo() find(文字?) ask('rewrite'|'proof'|'summary'|'next'|'tasks'…) outline() stats() viewItems()→放進頁面「更多」的選單項目（尋找、打字機模式、專注模式）
+   //   insert 的 afterId：不給＝游標那一塊後面，null＝最前面。網址帶 ?b=區塊id 時，頁面自己呼叫 scrollTo(id)
 <BlockView blocks compact max />            // 唯讀顯示（卡片、預覽、分享）
-<RichText value onChange placeholder singleLine />   // 只有一段行內文字
+<RichText value onChange={(value, info)=>…} placeholder singleLine readOnly onEnter onEscape onLeave />   // 只有一段行內文字
+<Inline content />                          // 唯讀顯示一段行內 Markdown；整張卡片可以點時加 plain，裡面的連結就不搶
+outlineOf(blocks)→大綱　statsOf(blocks)→{ words, chars, blocks, tasks, done, minutes }
 defineBlock({ type, name, group, icon, keywords, text, make()→欄位, View({ block, update, api, readOnly, selected }), toText(block), menu?, turnInto?, from?, variants?, when? })    // 其他模組可以加自己的區塊；完整說明在 registry.mjs 開頭
 reviewEdit({ title, before, after })→Promise<blocks|null>     reviewText({ title, before, after })→Promise<string|null>          // 芝芝改內容：差異預覽，逐段接受或拒絕
 ```
@@ -26,5 +34,15 @@ reviewEdit({ title, before, after })→Promise<blocks|null>     reviewText({ tit
 - `update(patch, { merge, label })` 改這一塊的欄位；`api` 另外有：
   `noteId readOnly blocks() block(id) update(id, patch, opts) insert(blocks, afterId, { focus }) replace(ids, blocks) remove(ids) selectBlocks(ids) focus(id, 'start'|'end') leave(id, 'up'|'down') scrollTo(id) toggleFold(id) openLink(連結, 事件) outline() stats() undo() redo()`
   `leave(id, 'down')`：在自己的輸入框裡按方向鍵到底、或 ⌘Enter 時呼叫，游標會到下一塊（沒有就新增一段）。
+- 新增之後游標會進到裡面第一個輸入框；想指定哪一個就加 `data-enter`。自己有長按、拖曳手勢的元素加 `data-live`，手指長按才不會變成搬移。
 - `selected`：整塊被選取時是 true（外框由編輯器畫，自己不用畫）。
 - 要在編輯器外面畫行內文字，用 `<Inline content />`（從 `../inline-view.mjs`），粗體、顏色、連結的樣子和編輯器裡一樣。
+
+## 鍵盤
+⌘ 在 Windows 是 Ctrl。`⌘B I U` 粗斜底、`⌘E` 程式碼、`⌘⇧X` 刪除線、`⌘⇧H` 螢光、`⌘K` 連結（有選字時；沒選字是全站搜尋）、`⌘⌥0–6` 內文與標題、`⌘⇧7 8 9` 編號、項目、核取、`⌘Enter` 勾選或收合、`⌘/` 區塊選單、`⌘D` 複製一份、`⌘⇧↑↓` 搬移、`⌘F` 尋找、`⌘A` 先選一塊再選全部、`⌘⇧V` 只貼文字、`Esc` 選取整塊（再按一次離開編輯器）。
+
+## 檔案
+`surface.mjs` 編輯面（內容、選取、重畫）；`model.mjs` 區塊陣列的編輯動作與 `inline.mjs` 行內文字（都不碰畫面，可以在 Node 測）；`dom.mjs` 內容↔DOM；`history.mjs` 復原；`input` 打字與輸入法、`keys` 鍵盤、`pointer` 滑鼠、`clipboard` 剪貼簿、`handle`＋`drag` 把手與搬移、`popups` 打字叫出的小選單、`panels` 區塊選單與面板、`toolbar` 工具列、`find` 尋找、`ask` 請芝芝、`tasks` 轉成待辦與名稱同步、`open`＋`links` 連結。
+測試：`node --test tools/chizu-test/editor-core*.test.mjs`；`tools/chizu-test/editor-lab.mjs` 可以在任何測試裡放一個編輯器。
+
+輸入法組字時不要動 DOM：所有改動都走 `surface.apply` 或 `setRuns`，它們知道什麼時候可以畫。

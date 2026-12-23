@@ -123,7 +123,6 @@ function compute(src, scope) {
 }
 
 // ---------- 變成文字 ----------
-const two = (n) => String(n).padStart(2, '0');
 const clock = (iso) => (typeof iso === 'string' ? /T(\d{2}:\d{2})/.exec(iso)?.[1] : null);
 /** 清單裡的一項變成一行字：日程帶時間、待辦帶期限，其他用標題。 */
 export function itemText(o) {
@@ -194,7 +193,7 @@ const COERCE = {
 export function resolveParams(params = {}, fields = [], scope = {}) {
   const out = {}, byId = new Map(fields.map((f) => [f.id, f]));
   for (const [k, raw] of Object.entries(params)) {
-    const f = byId.get(k); if (f && RAW.has(f.type)) { out[k] = raw; continue; }
+    const f = byId.get(k); if (f && (f.raw || RAW.has(f.type))) { out[k] = raw; continue; }
     try { const v = deep(raw, scope); out[k] = f && COERCE[f.type] && v !== undefined ? COERCE[f.type](v, f) : v; } catch (e) { if (e instanceof ExprError) { e.field ||= k; if (f && !e.message.startsWith('「' + (f.label || k))) e.message = `「${f.label || k}」裡面${e.message}`; } throw e; }
   }
   for (const f of fields) if (out[f.id] === undefined && f.default !== undefined) out[f.id] = structuredClone(f.default);
@@ -259,8 +258,9 @@ export function nameOf(path, flow) {
   if (own(GLOBAL_NAMES, root)) return GLOBAL_NAMES[root];
   const def = root === 'trigger' ? triggerType(flow?.trigger?.type) : nodeType(flow?.nodes?.find((n) => n.id === root)?.type), node = flow?.nodes?.find((n) => n.id === root);
   const outs = typeof def?.outputs === 'function' ? def.outputs(node?.params || {}) : def?.outputs || [], o = key === undefined ? outs[0] : outs.find((x) => x.id === key);
-  const base = o?.name || (key === undefined ? node?.name || String(root) : FIELD_NAMES[key] || String(key)); return tail ? `${base}的${FIELD_NAMES[tail] || tail}` : base;
+  const said = o?.name || (key === undefined ? node?.name || String(root) : FIELD_NAMES[key] || String(key)), base = node && VAGUE.has(said) ? `「${node.name}」的${said}` : said; return tail ? `${base}的${FIELD_NAMES[tail] || tail}` : base;
 }
+const VAGUE = new Set(['數量', '筆數', '文字', '內容', '結果', '值', '標題', '名稱', '狀態', '清單']);   // 光說「數量」看不出是誰的，要加上步驟名稱
 const FIELD_NAMES = { title: '標題', name: '名稱', status: '狀態', due: '期限', count: '數量', length: '數量', text: '內容', tags: '標籤', message: '訊息', priority: '重要度' };
 function sideText(side, flow) {
   if (typeof side !== 'string' || !side.includes('{{')) return { text: Array.isArray(side) ? side.join('、') : toText(side) };

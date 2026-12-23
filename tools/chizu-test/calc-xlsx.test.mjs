@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Book, ImportError, Sheet, fromXLSX, toXLSX } from '../../chizu/calc/sheet.mjs';
 import { fflate } from '../../chizu/calc/xlsx-read.mjs';
 import { parseXml } from '../../chizu/calc/xml.mjs';
+import { cpu } from './cpu.mjs';
 
 const NOW = '2026-12-24T09:30:00+08:00';
 const book = (data) => new Book(data, { now: NOW });
@@ -135,7 +136,7 @@ test('打不開的檔案：說明原因', () => {
 test('大檔：十萬格寫出、讀回都在幾秒內', () => {
   const cells = {};
   for (let r = 1; r <= 20000; r++) { cells[`A${r}`] = r; cells[`B${r}`] = `品項 ${r % 500}`; cells[`C${r}`] = `=A${r}*2`; cells[`D${r}`] = '2026-12-24'; cells[`E${r}`] = r / 7; }
-  const s = new Sheet({ cells }, { now: NOW }), t = performance.now(), bytes = toXLSX(s), write = performance.now() - t, t2 = performance.now(), back = fromXLSX(bytes).sheets[0].cells, read = performance.now() - t2;
+  const s = new Sheet({ cells }, { now: NOW }), t = cpu(), bytes = toXLSX(s), write = cpu() - t, t2 = cpu(), back = fromXLSX(bytes).sheets[0].cells, read = cpu() - t2;
   assert.deepEqual([back.A20000, back.B20000, back.C20000, back.D20000, back.E20000], [20000, '品項 0', '=A20000*2', '2026-12-24', 20000 / 7]);
   assert.ok(write < 8000 && read < 8000, `寫 ${Math.round(write)} 毫秒、讀 ${Math.round(read)} 毫秒`);
 });

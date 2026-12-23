@@ -24,7 +24,7 @@ const SOURCES = [
   ['github', G`(?:([\w-]+\/[\w.-]+)\s*)?(?:的\s*)?github(?:\s*(?:上|的|專案|repo|儲存庫))*\s*([\w-]+\/[\w.-]+)?\s*(?:的)?\s*(?:更新|動態|進度|活動|提交(?:紀錄)?|commits?|議題|issues?|合併請求|pull requests?|prs?|releases?|版本)?`, (h) => ({ repo: h.raw(1) || h.raw(2) })],
   ['rss', G`${URL}\s*(?:的\s*)?(?:rss|feed)?(?:的)?(?:新?文章|更新|消息)|${URL}\s*(?:的\s*)?(?:rss|feed)`, (h) => ({ url: h.raw(1) || h.raw(2) })],
   ['rss', G`(?:rss|訂閱的(?:文章|網站|部落格|頻道)|部落格(?:的)?(?:新?文章|更新)?|電子報)(?:的)?(?:新?文章|更新|內容)?(?:\s*:?\s*${URL})?`, (h) => ({ url: h.raw(1) })],
-  ['web', G`(?:網站|網頁|網址|api)?\s*${URL}`, (h) => ({ url: h.raw(1) })],
+  ['web', G`(?:網站|網頁|網址|api)?\s*${URL}(?:\s*的?(?:網頁|網站|頁面)(?:內容)?)?`, (h) => ({ url: h.raw(1) })],
   ['weather', G`天氣(?:預報|狀況)?|氣溫|降雨機率|會不會下雨|要不要帶傘`],
   ['slots', G`空檔|有空的?時(?:間|段)|空閒的?時(?:間|段)`],
   ['birthdays', G`(?:快到的?|重要的?)?生日`],
@@ -101,11 +101,11 @@ const LEAD = '(?:請|幫我|就|再|然後|並且?|最後|自動|先|順便|也|
 const STOP = G`${LEAD}(?:不(?:用|要|必)?(?:跑|執行|做)(?!完)|什麼都不(?:用|要)做|停下來|跳過|略過|(?:不(?:用|要|必)|別)(?:再)?(?:發|傳|跳)?(?:通知|提醒|理)(?:我)?)`;
 const OUTS = [
   // 備份那一整句都是在說備份什麼、備份到哪
-  ['backup', G`[^，。；\n]{0,24}?備份[^，。；\n]*`, (h) => { const s = h.m[0]; return { target: targetOf(s), what: R`附件|檔案|圖片|照片`.test(s) ? 'files' : R`筆記`.test(s) ? 'notes' : R`提示詞`.test(s) ? 'prompts' : 'all', full: R`完整|整份|全量`.test(s), name: named(h) }; }],
+  ['backup', G`[^，,。；\n]{0,24}?備份[^，,。；\n]*`, (h) => { const s = h.m[0]; return { target: targetOf(s), what: R`附件|檔案|圖片|照片`.test(s) ? 'files' : R`筆記`.test(s) ? 'notes' : R`提示詞`.test(s) ? 'prompts' : 'all', full: R`完整|整份|全量`.test(s), name: named(h) }; }],
   ['snapshot', G`${LEAD}(?:建立|留|存|做|保存)?(?:一[份個])?(?:本地|工作區)?的?(?:快照|存檔點|還原點|歷史版本)`],
   ['mail', G`${LEAD}(?:用\s*(?:gmail|email|信箱)\s*)?(?:寄|發|傳|送)(?:出|成)?(?:一封)?(?:e-?mail|電子郵件|郵件|信)?(?:寄?給|到|去)\s*${MAIL}|${LEAD}${MAIL}(?=收)`, (h) => ({ to: h.raw(1) || h.raw(2) })],
-  ['mail', G`${LEAD}(?:寄|發)(?:出|成)?(?:一封)?(?:e-?mail|電子郵件|郵件|信)(?:寄?給|到|去)?\s*((?:我(?:自己)?|[^，。；\s的]{1,8}))?`, (h) => ({ who: h.raw(1) })],
-  ['mail', G`${LEAD}寄(?:給|到)\s*([^，。；\s]{1,8})`, (h) => ({ who: h.raw(1) })],
+  ['mail', G`${LEAD}(?:寄|發)(?:出|成)?(?:一封)?(?:e-?mail|電子郵件|郵件|信)(?:寄?給|到|去)?\s*((?:我(?:自己)?|[^，,。；\s的]{1,8}))?`, (h) => ({ who: h.raw(1) })],
+  ['mail', G`${LEAD}寄(?:給|到)\s*([^，,。；\s]{1,8})`, (h) => ({ who: h.raw(1) })],
   ['service', G`${LEAD}(?:傳|發|送|推|同步|存|寫|貼|備份|丟|記)(?:一則|訊息|通知)?(?:到|去|給|進|在)\s*${SERVICE}(?:\s*的?${NAME})?(?:\s*(?:頻道|群組))?(?:通知我|給我)?`, (h) => ({ service: SERVICES[h.m[1].trim()], name: h.raw(2) })],
   ['append', G`${LEAD}(?:加|附加|寫|記|貼|接|補)(?:到|在|進)\s*(?:${NAME}(?:這[則篇])?(?:筆記)?|(今天的筆記|今日筆記|每日筆記|日記|同一則筆記|原本的筆記|(?:那|這)則筆記|筆記(?:的)?(?:最?後面|下面|裡面?)))(?:的?(?:最?後面|下面|裡面?|開頭|最上面))?`, (h) => ({ name: h.raw(1), which: h.raw(2) })],
   ['task', G`${LEAD}(?:建立|新增|加入?|排|記|寫|放|丟|變|轉|列)(?:到|進|成|出)?(?:一[個件])?(?:新的?)?(?:我的)?(?:待辦|任務)(?:事項|清單|裡面?)?(?:\s*[:：]?\s*${NAME})?`, (h) => ({ title: h.raw(1) })],
@@ -117,12 +117,12 @@ const OUTS = [
 ];
 const named = (h) => { const m = new RegExp(fold(NAME)).exec(h.m[0]); return m ? h.raw(0).slice(m.index + 1, m.index + 1 + m[1].length) : ''; };
 const SAY = '(?:(?:傳|發|跳|送|推)(?:出|個|一?[個則條])?(?:系統|桌面|手機)?(?:通知|推播|提醒)(?:給我|到手機|我)?|(?:通知|提醒|告訴|叫)(?:一下)?我|跟我說|(?:唸|念|讀|播報|說)(?:出來)?給我聽|(?:唸|念)出來|推播(?:給我)?|通知(?=$|[，。；\\s])|給我看(?!過|完|一下再|再))';
-const NOTIFY = G`${LEAD}(${SAY})(?:一聲|一下)?(?:說|:|要|去|該|記得|得|可以)?\s*([^，。；;!?\n]*)`;
+const NOTIFY = G`${LEAD}(${SAY})(?:一聲|一下)?(?:說|:|要|去|該|記得|得|可以)?\s*([^，,。；;!?\n]*)`;
 // 「提醒我」後面是一件要做的事（喝水、繳卡費），還是要看的資料（今天有哪些行程）
 const DATA_HEAD = R`^(?:今天|明天|這週|本週|下週|昨天|這個月|有(?!空)|沒有|哪|還|快|到期|逾期|未完成|沒|結果|重點|摘要|內容|更新|最新|新的|多少|幾|剩|天氣|行程|待辦|生日|訂閱|花費)`;
 const chore = (s) => s.length > 0 && !DATA_HEAD.test(s) && (startsAction(s) || !R`天氣|行程|日程|待辦|任務|單字|卡片|生日|訂閱|花費|支出|筆記|文章|結果|重點|摘要`.test(s));
 function readNotify(sh) {
-  const out = [], aloud = find(sh, G`${LEAD}(?:讓芝芝|請芝芝)?(?:唸|念|讀|播報)(?:出)?(?=([^，。；\n]{1,20}?)給我聽)`);   // 「唸今天的行程給我聽」：中間夾著內容
+  const out = [], aloud = find(sh, G`${LEAD}(?:讓芝芝|請芝芝)?(?:唸|念|讀|播報)(?:出)?(?=([^，,。；\n]{1,20}?)給我聽)`);   // 「唸今天的行程給我聽」：中間夾著內容
   if (aloud) { out.push({ kind: 'notify', at: aloud.at, voice: true, say: '' }); strike(sh, aloud.at, aloud.end); take(sh, G`給我聽`); }
   for (let h; (h = find(sh, NOTIFY));) {
     const [from, to] = h.m.indices[2], object = sh.s.slice(from, to).trim(), own = chore(object), voice = R`唸|念|播報|給我聽`.test(h.m[1]);
@@ -130,8 +130,10 @@ function readNotify(sh) {
   }
   return out;
 }
+// 「有人寄信給我」是別人寄的，不是要芝芝寄信
+const OTHERS = R`(?:有人|別人|誰|對方|客戶|老師|同事|主管|同學|家人|他們?|她們?)\s*$`;
 export function readOuts(sh) {
-  const stops = takeAll(sh, STOP).map((h) => ({ kind: 'stop', at: h.at, mute: R`通知|提醒|理`.test(h.m[0]) })), out = [...stops, ...readNotify(sh)]; for (const [kind, re, read] of OUTS) for (const h of takeAll(sh, re)) out.push({ kind, at: h.at, ...read?.(h) });
+  const stops = takeAll(sh, STOP).map((h) => ({ kind: 'stop', at: h.at, mute: R`通知|提醒|理`.test(h.m[0]) })), out = [...stops, ...readNotify(sh)]; for (const [kind, re, read] of OUTS) for (const h of findAll(sh, re).filter((x) => kind !== 'mail' || !OTHERS.test(sh.s.slice(0, x.at)))) strike(sh, h.at, h.end) || out.push({ kind, at: h.at, ...read?.(h) });
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -179,10 +181,10 @@ const ANY_SPOT = G`(${CITY})`;
 export function placeIn(sh, loose = false) { const h = find(sh, SPOT) || (loose ? find(sh, ANY_SPOT) : null); if (!h) return ''; const n = h.m.indices[1] || h.m.indices[2]; strike(sh, ...n); return sh.raw.slice(...n); }
 
 // 看懂之後還剩下的字：真的有內容的才算漏掉，虛字和時間不算
-const FILLER = G`(?:請|麻煩|幫我|幫忙|讓|把|將|給我|給|和|跟|與|及|或|並且?|再|然後|接著|最後|自動|就|也|都|要|想|的|了|時|後|當|用|在|到|成|裡|上|檢查|一下|查|看看?|抓|列|有沒有(?:正常|問題)|哪些|有哪些|有|還|快|重要|名稱|知識|考我|每次|每當|以及|還有|另外|順便|直接|可以|希望|我|這些|那些|它們?|所有|全部|內容|資料|是|會|先|才|每|個|一)`;
+const FILLER = G`(?:芝芝|謝謝(?:你|您)?|感謝|拜託|請|麻煩(?:你|您)?|可不可以|能不能|好嗎|喔|啦|吧|嗎|呢|啊|自動化|工作流程?|流程|建立|新增|做|弄|處理|需要|應該|記得|如何|怎麼樣?|什麼|時候|之後|其中|事情|東西|我的|你|幫我|幫忙|讓|把|將|給我|給|和|跟|與|及|或|並且?|再|然後|接著|最後|自動|就|也|都|要|想|的|了|時|後|當|用|在|到|成|裡|上|檢查|一下|查|看看?|抓|列|有沒有(?:正常|問題)|哪些|有哪些|有|還|快|重要|名稱|知識|考我|每次|每當|以及|還有|另外|順便|直接|可以|希望|我|這些|那些|它們?|所有|全部|內容|資料|是|會|先|才|每|個|一)`;
 export const noRange = (s) => fold(s).replace(RANGE, ' ');
 /** 沒排進去的部分，拿來老實告訴使用者 */
-export const missed = (left) => left.split(/[\s，。、；：,.;:！!？?~～（）()「」]+/).map((t) => ({ t, rest: fold(t).replace(RANGE, '').replace(FILLER, '') })).filter(({ rest }) => rest.length > 1 && /[一-龥]{2}|[a-z]{3}/i.test(rest)).map(({ t }) => t.replace(/^(?:並且?|和|跟|再|然後|也|就|把)+|(?:並|和|跟|的|再)+$/g, '')).slice(0, 2);
+export const missed = (left) => left.split(/[\s，。、；：,.;:！!？?~～（）()「」]+/).map((t) => ({ t, rest: fold(t).replace(RANGE, '').replace(FILLER, '') })).filter(({ rest }) => rest.length > 1 && /[一-龥]{2}|[a-z]{3}/i.test(rest)).map(({ t }) => t.replace(/^(?:並且?|和|跟|再|然後|也|就|把|的)+|(?:並|和|跟|的|再)+$/g, '')).slice(0, 2);
 
 export function readPlan(sh) {
   const ctl = readControls(sh), ranges = findAll(sh, RANGE).filter((h) => !R`[移延挪改]期?[到至成]\s*$`.test(sh.s.slice(0, h.at))).map((h) => ({ at: h.at, end: h.end, range: rangeOf(h.m) })), ifs = readIfs(sh, ranges);

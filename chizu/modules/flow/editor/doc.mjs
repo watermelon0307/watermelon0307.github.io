@@ -194,3 +194,10 @@ export function makeRoom(flow, id) {
 }
 /** 進場時補齊位置 */
 export const seated = (flow) => (needsLayout(flow) ? keep(arranged(flow), flow) : flow);
+
+/** 和前一步對調：兩步之間只有一條線時才行 */
+export function canSwap(flow, id) { const n = flow.nodes.find((x) => x.id === id); if (!n || n.dependsOn.length !== 1) return null; const p = parseDep(n.dependsOn[0]).id, prev = flow.nodes.find((x) => x.id === p); return prev && portsOf(prev).length === 1 && portsOf(n).length === 1 && flow.nodes.filter((x) => x.dependsOn.some((d) => parseDep(d).id === p)).length === 1 ? p : null; }
+export function swapUp(flow, id) {
+  const p = canSwap(flow, id); if (!p) return flow; const n = flow.nodes.find((x) => x.id === id), prev = flow.nodes.find((x) => x.id === p), was = depStr(id, mainPort(n)), now = depStr(p, mainPort(prev));
+  return { ...flow, nodes: flow.nodes.map((x) => (x.id === id ? { ...x, x: prev.x, y: prev.y, dependsOn: prev.dependsOn } : x.id === p ? { ...x, x: n.x, y: n.y, dependsOn: [was] } : x.dependsOn.some((d) => parseDep(d).id === id) ? { ...x, dependsOn: x.dependsOn.map((d) => (parseDep(d).id === id ? (parseDep(d).port === 'error' ? depStr(p, 'error') : now) : d)) } : x)) };
+}

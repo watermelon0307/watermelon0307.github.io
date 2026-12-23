@@ -3,6 +3,7 @@
 //   flow.open:<runId>        沒跑完的執行：在哪一頁跑、觸發資料、等到什麼時候、你回覆過什麼、用掉多少時間
 //   flow.out:<runId>:<key>   那一步的完整輸出。機密一樣會遮掉；遮過或太大的記成 hidden，接著跑時重新讀一次
 import { db } from '../../core/db.mjs';
+import { store } from '../../core/store.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { nowISO } from '../../core/time.mjs';
 import { plain, sizeOf } from './brief.mjs';
@@ -30,7 +31,6 @@ export async function readOuts(runId) {
 export const dropOut = async (runId, keys) => { for (const k of keys) await db.kvDel(`${OUT}${runId}:${k}`); };
 /** 接著跑的時候開了新的一次執行：把前面做完的結果帶過去 */
 export async function copyOuts(from, to, keys) { for (const [k, v] of await readOuts(from)) if (keys(k)) await db.kvSet(`${OUT}${to}:${k}`, v); }
-export async function dropOuts(runId, test = () => true) { const head = `${OUT}${runId}:`; for (const k of await keysWith(head)) if (test(k.slice(head.length))) await db.kvDel(k); }
 
 /** 這次執行改了什麼（撤銷要用）：[{ key, id, label, at, made:{ 物件: 指紋 }, changes }] */
 export const readUndo = async (runId) => (await db.kvGet(UNDO + runId)) || [];
@@ -45,6 +45,7 @@ export const copyUndo = async (from, to) => { const list = await readUndo(from);
 export async function cleanKept() {
   const now = Date.now(), ids = new Map();
   for (const k of [...(await keysWith(OUT)), ...(await keysWith(UNDO))]) { const id = k.split(':')[1]; if (!ids.has(id)) ids.set(id, []); ids.get(id).push(k); }
+  for (const k of await keysWith('flow.fired:')) if (!store.peek(k.slice(11))) await db.kvDel(k);                 // 流程永久刪掉了，它的次數紀錄也不用留
   const open = new Set((await keysWith(OPEN)).map((k) => k.slice(OPEN.length))), seen = new Set(); let n = 0;
   const runs = (await db.getMany('runs', [...ids.keys()])).map((r, i) => r || { id: [...ids.keys()][i], gone: true }).sort((a, b) => String(b.startedAt || '').localeCompare(String(a.startedAt || '')));
   for (const r of runs) {

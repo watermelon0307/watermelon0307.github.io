@@ -4,6 +4,7 @@ import { buildFlow } from './gen/build.mjs';
 import { context } from './gen/context.mjs';
 import { editByRules } from './gen/edit.mjs';
 import { draftByModel, editByModel, modelReady, loadBrain } from './gen/ai.mjs';
+import { modelFor } from './gen/explain.mjs';
 import { layout, order, TRIGGER } from './model.mjs';
 export { explainFlow, explainSteps } from './gen/explain.mjs';
 export { modelReady };
@@ -12,6 +13,12 @@ const wait = (ms, signal) => new Promise((ok) => { const t = setTimeout(ok, ms);
 /** 讓畫面上的節點一個一個長出來 */
 async function play(flow, onStep, pace, signal) {
   const ids = order(flow); for (let i = 0; i <= ids.length && !signal?.aborted; i++) { const on = new Set(ids.slice(0, i)); onStep({ ...flow, nodes: flow.nodes.filter((n) => on.has(n.id) || on.has(n.parent)) }); if (i < ids.length) await wait(pace, signal); }
+}
+// 有些步驟沒有模型就做不到（寫詩、翻譯、聽錄音）：排好就先說，不要等到執行失敗才知道
+const NEED = { speech: '要用能聽錄音的模型', vision: '要用看得懂圖片的模型', write: '要接上模型才做得到' };
+async function modelNote(flow) {
+  const n = flow.nodes.find(modelFor); if (!n) return ''; const use = modelFor(n), ai = await import('../ai/providers.mjs').catch(() => null); let ready = false; try { ready = !!ai?.pickProvider(use); } catch { /* 沒有設定 */ }
+  return ready ? '' : `「${n.name}」${NEED[use]}，還沒設定的話，啟用前先到「AI 中心」選一個。`;
 }
 /**
  * text → { flow, questions:[{ id, text, options:[{ label, value, best }], input, hint }], notes:[給使用者看的話], by:'ai'|'rules', known }
@@ -25,7 +32,7 @@ export async function generateFlow(text, { answers = {}, onStep, signal, mode, a
   if (signal?.aborted) throw Object.assign(new Error('已停止'), { name: 'AbortError' });
   const suggest = out.flow.executionMode; if (mode && !rules.plan.ctl.mode) out.flow = { ...out.flow, executionMode: mode };
   if (onStep && out.by === 'rules' && out.flow.nodes.length) await play(out.flow, onStep, pace, signal);
-  const { flow, notes, known, by } = out; return { flow, questions: rules.questions.slice(0, 2), notes, by, known: by === 'ai' ? flow.nodes.length > 0 : known, suggest };
+  const { flow, known, by } = out, hint = await modelNote(flow), notes = hint ? [...out.notes, hint] : out.notes; return { flow, questions: rules.questions.slice(0, 2), notes, by, known: by === 'ai' ? flow.nodes.length > 0 : known, suggest };
 }
 /**
  * 回答問題之後的流程。規則排的重新排一次（很快）；模型排的只換掉這個答案影響到的設定，步驟不動，不必再等一次模型。

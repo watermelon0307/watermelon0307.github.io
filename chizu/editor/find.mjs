@@ -25,6 +25,7 @@ export function search(doc, q, same) {
 export function openFind(s, q) {
   const now = s.finder.peek(), text = q ?? (s.text().split('\n')[0].slice(0, 80) || now?.q || ''), at = s.sel?.focus;
   const hits = search(s.doc, text, now?.same), here = at ? hits.findIndex((h) => M.indexOf(s.doc, h.id) > M.indexOf(s.doc, at.id) || (h.id === at.id && (h.whole || h.to >= at.off))) : 0;
+  if (s.picked.peek()) s.showPicks(null);
   s.finder.value = { same: false, replacing: false, ...now, q: text, hits, i: Math.max(0, here), ask: (now?.ask || 0) + 1 };
 }
 export function closeFind(s) {
@@ -98,9 +99,10 @@ function boxesOf(s, id, from, to) {
   r.setStart(a[0], a[1]); r.setEnd(b[0], b[1]);
   return [...r.getClientRects()].filter((x) => x.width > 0.5);
 }
-export function Shades({ s }) {
+export const Shades = ({ s }) => (s.finder.value || s.shade.value ? html`<${ShadeLayer} s=${s} />` : null);
+function ShadeLayer({ s }) {
   const f = s.finder.value, sel = s.shade.value, el = useRef(), [w, setW] = useState(0);
-  if (f || sel) s.tick.value;
+  s.tick.value;
   useEffect(() => { const o = new ResizeObserver(() => setW(s.root.clientWidth)); o.observe(s.root); return () => o.disconnect(); }, []);
   useLayoutEffect(() => {
     const wrap = s.root.parentElement.getBoundingClientRect(), frag = document.createDocumentFragment();

@@ -18,7 +18,7 @@ const clampN = (n, a, b) => Math.max(a, Math.min(b, n));
 const widthOf = (view, f, narrow) => view.opts?.widths?.[f.id] || (f.main ? (narrow ? 158 : 260) : f.width || typeInfo(f.type).width);
 const isNum = (f, source) => ['number', 'currency', 'percent', 'autonumber', 'duration'].includes(f.type) || (typeInfo(f.type).computed && familyOf(f, source) === 'number');
 
-export default function TableView({ source, view, items, groups, patch, selection, select, open, create, readonly, narrow, empty }) {
+export default function TableView({ source, view, items, groups, patch, selection, select, open, create, readonly, narrow, empty, width }) {
   const box = useRef(), head = useRef(), key = useRef(), size = view.opts?.size || 'm', rowH = ROW[size] + (isTouch.value && size !== 'l' ? 4 : 0), folded = view.opts?.folded || [], ro = readonly || source.readonly, canAdd = !ro && !!source.create;
   const cols = useMemo(() => [source.fields[0], ...shownFields(source, view)], [source, view.show]), widths = cols.map((f, i) => widthOf(view, f, narrow) + (i || narrow ? 0 : GUT)), xs = widths.reduce((a, w) => [...a, a.at(-1) + w], [0]), W = xs.at(-1) + (!ro && !narrow ? ADD : 0);
   const lay = useMemo(() => layoutRows({ items, groups, folded, h: rowH, gh: 46, ah: rowH, add: canAdd }), [items, groups, folded, rowH, canAdd]), rows = useRows(box, lay, HEAD), flat = lay.flat;
@@ -35,7 +35,7 @@ export default function TableView({ source, view, items, groups, patch, selectio
   return html`<div class=${cx('vw-tb', 'sz-' + size, narrow && 'is-narrow')} style=${Object.fromEntries(widths.map((w, i) => ['--c' + i, w + 'px']))} role="grid" aria-rowcount=${flat.length} aria-colcount=${cols.length} aria-label=${view.name || source.name}><div class="vw-tb-s" ref=${box} ...${grid.pointer}><div class="vw-tb-in" style=${{ width: W + 'px' }}>
     <div class="vw-tr is-h" ref=${head} data-list="cols" data-axis="x" role="row" style=${{ height: HEAD + 'px' }}>${cols.map((f, i) => html`<${Th} key=${f.id} f=${f} i=${i} source=${source} view=${view} patch=${patch} ro=${ro} narrow=${narrow} box=${box} width=${widths[i]} all=${picking && items.length > 0 && items.every((o) => selection.has(o.id))} picking=${picking} onAll=${() => select(items.every((o) => selection.has(o.id)) ? [] : items.map((o) => o.id), 'set')} />`)}${!ro && !narrow && source.addField && html`<button type="button" class="vw-th is-add" aria-label="加欄位" title="加欄位" onClick=${(e) => editField(source, null, { anchor: e.currentTarget, view, patch })}><${Icon} n="plus" /></button>`}</div>
     <div class="vw-tb-b" style=${{ height: lay.total + 'px' }}>${rows.map(draw)}${!narrow && html`<textarea ref=${key} class=${cx('vw-tb-k', ed?.text && 'is-on')} style=${grid.edStyle} aria-label=${sel ? `${cols.find((f) => f.id === sel.a.f)?.name || ''}，按 Enter 編輯` : '表格'} rows="1" spellcheck=${false} autocapitalize="off" autocomplete="off" ...${grid.keys} />`}${grid.handle && html`<i class="vw-fill" data-fill style=${grid.handle} />`}</div>
-    ${!items.length && empty}
+    ${!items.length && html`<div class="vw-tb-0" style=${{ width: Math.min(width - (narrow ? 0 : 50), Math.max(W, 280)) + 'px' }}>${empty}</div>`}
     ${foot && html`<div class="vw-tr is-f" role="row" style=${{ height: FOOT + 'px' }}>${cols.map((f, i) => html`<${Stat} key=${f.id} f=${f} i=${i} view=${view} patch=${patch} source=${source} items=${items} />`)}</div>`}
   </div></div></div>`;
 }

@@ -30,6 +30,9 @@ test('剪貼簿與小選單', { timeout: 58000 }, async (t) => {
       const plain = await start([P('')]); await plain.paste({ 'text/plain': '第一行\n第二行 *不是斜體\n第三行' }); assert.equal(await plain.md(), 'paragraph:第一行\nparagraph:第二行 *不是斜體\nparagraph:第三行'); assert.equal(await plain.sel(), '2:3');
       const only = await start([P('')]); await page.evaluate(() => document.activeElement?.blur()); await only.caret(0, 0); await page.evaluate(() => { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'V', code: 'KeyV', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true })); });
       await only.paste({ 'text/html': '<h1>大</h1>', 'text/plain': '# 大' }); assert.equal(await only.md(), 'paragraph:# 大');
+      const bad = await start([P('[點](javascript:alert(1))'), P('')]); await bad.caret(1, 0);          // 貼進來的東西不能夾帶會執行的內容
+      await bad.paste({ 'text/html': '<p><a href="javascript:alert(1)">壞</a> <a href="https://b.tw">好</a><img src="x" onerror="window.hurt=1"></p>' }); await bad.paste({ 'text/html': `<div data-chizu-slice="${encodeURIComponent(JSON.stringify({ v: 1, blocks: [{ type: 'paragraph', content: '[x](javascript:alert(2))' }, { type: '沒有這種', content: '<img src=x onerror=window.hurt=2>' }] }))}">x</div>`, 'text/plain': 'x' });
+      await page.waitForTimeout(120); assert.deepEqual(await page.evaluate(() => [window.hurt, [...document.querySelectorAll('#lab a')].map((a) => a.getAttribute('href'))]), [undefined, ['https://b.tw']]);
     });
 
     await t.test('網址：貼在選取的字上變連結；圖片與檔案存進裝置', async () => {

@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { mdToBlocks, blocksToMd, splitRow } from '../../chizu/fmt/md.mjs';
 import { newBlock, toBlocks, walk, blocksToText, BLOCK_TYPES, sameInline, inlineTokens, listNumbers, hiddenIds, outline, cloneBlocks, mapAssets } from '../../chizu/fmt/blocks.mjs';
 import { changedFields } from '../../chizu/fmt/md-typed.mjs';
+import { cpu } from './cpu.mjs';
 
 // 區塊寫成一行一個好比對：縮排 種類 "內容" {和預設值不同的欄位}
 const show = (blocks) => blocks.map((b) => {
@@ -129,7 +130,7 @@ test('區塊工具：修外來資料、編號、收合、大綱、複製、換�
 
 test('奇怪的輸入不會壞、不會卡', () => {
   for (const s of ['', '\n\n\n', null, undefined, '\u0000', '\uFEFF# a', '- '.repeat(3000), '> '.repeat(3000) + 'x', '#'.repeat(5000), '|'.repeat(5000) + '\n' + '|-'.repeat(2500) + '|', '```'.repeat(2000), '<div>'.repeat(3000), '[a]: '.repeat(3000), '$$\n'.repeat(3001), '  '.repeat(5000) + 'x', '- a\n'.repeat(1).repeat(8000), '<!-- chizu:columns {"w":[1]} -->\n'.repeat(400), '<details>\n'.repeat(1500), '<!-- chizu {"type":"columns","cols":5} -->', '<!-- chizu {"indent":"x","type":"nope"} -->', '<!-- chizu {"__proto__":{"a":1}} -->\n字']) {
-    const t = performance.now(), d = mdToBlocks(s), out = blocksToMd(d), ms = performance.now() - t; assert.equal(typeof out, 'string'); assert.ok(ms < 2500, `${String(s).slice(0, 20)}… ${Math.round(ms)} ms`);
+    const t = cpu(), d = mdToBlocks(s), out = blocksToMd(d), ms = cpu() - t; assert.equal(typeof out, 'string'); assert.ok(ms < 2500, `${String(s).slice(0, 20)}… ${Math.round(ms)} ms`);
   }
   assert.equal({}.a, undefined);
 });
@@ -138,6 +139,6 @@ test('1 MB 的 Markdown 在 300 毫秒內讀完', () => {
   const part = '## 第一節\n\n雨下了一整夜，巷口的燈還亮著。**書店**的門半掩，裡面有人翻書的聲音，看 [[另一則|筆記]] 與 [網站](https://example.com)。\n\n- 第一項 #標籤\n  - 裡面\n- [ ] 待辦\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\nThe quick brown fox jumps over the lazy dog, again and again, until the page is full.\n\n';
   const big = part.repeat(Math.ceil(1048576 / new TextEncoder().encode(part).length)), times = [];
   assert.ok(new TextEncoder().encode(big).length >= 1048576);
-  for (let i = 0; i < 4; i++) { const t = performance.now(); mdToBlocks(big); times.push(performance.now() - t); }
+  for (let i = 0; i < 4; i++) { const t = cpu(); mdToBlocks(big); times.push(cpu() - t); }
   assert.ok(Math.min(...times) < 300, times.map(Math.round).join('、') + ' ms');
 });

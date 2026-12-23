@@ -19,8 +19,12 @@ function rangeOf(flow, node, seen) {
   if (node.type === 'logic.subflow') { const id = node.params?.flowId?.id || node.params?.flowId, child = id && !seen.includes(id) && seen.length < 5 ? store.peek(id) : null; if (!child?.nodes) return [0, 0]; const all = child.nodes.filter((n) => !n.off).map((n) => rangeOf(child, n, [...seen, id])); return [all.reduce((s, x) => s + x[0], 0), all.reduce((s, x) => s + x[1], 0)]; }
   const [low, high] = costRange(node); return [low, high * timesIn(flow, node)];
 }
-/** 一個月大概跑幾次；事件類算不出來，先當作一天一次 */
-export function monthlyRuns(flow) { if (flow.trigger?.type === 'manual') return 30; try { return nextRuns(flow, { count: 1000, until: 30 }).length || (['once'].includes(flow.trigger?.type) ? 1 : 30); } catch { return 30; } }
+const MONTH = 30 * 86400000, MANY = 1000;
+/** 一個月大概跑幾次；事件類算不出來，先當作一天一次。太密的（每分鐘）用前一千次的間隔去推 */
+export function monthlyRuns(flow) {
+  const t = flow.trigger || {}, most = Number(t.guard?.perDay) > 0 ? t.guard.perDay * 30 : Infinity; if (t.type === 'manual') return 30;
+  try { const list = nextRuns(flow, { count: MANY, until: 30 }), n = list.length < MANY ? list.length : Math.round((MONTH * (MANY - 1)) / (Date.parse(list.at(-1)) - Date.parse(list[0]))); return Math.min(most, n || (t.type === 'once' ? 1 : 30)); } catch { return 30; }
+}
 /** 估算 → { perRun:[最少, 最多], perMonth, runsPerMonth, nodes:[{ id, name, coins, low, high, local }], yuan } */
 export function estimate(flow, { runsPerMonth = monthlyRuns(flow) } = {}) {
   const nodes = (flow.nodes || []).filter((n) => !n.off).map((n) => { const [low, high] = rangeOf(flow, n, flow.id ? [flow.id] : []); return { id: n.id, name: n.name, coins: high, low, high, local: !high }; });

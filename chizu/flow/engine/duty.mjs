@@ -9,7 +9,7 @@ import { inQuiet } from '../../core/remind.mjs';
 import { triggerType } from '../registry.mjs';
 import { missed } from '../triggers.mjs';
 import { cleanRuns } from '../runs.mjs';
-import { watchVersions } from '../versions.mjs';
+import { saveAllVersions, watchVersions } from '../versions.mjs';
 import { runFlow } from '../runner.mjs';
 import { hear, openHub, stand, tell } from './tabs.mjs';
 import { TIMED, FOLLOW, timesOf, dataTimes, dayAllowed } from './schedule.mjs';
@@ -17,9 +17,9 @@ import { listenTo, dataOf, newFiles, lastFile, flowEnded } from './listen.mjs';
 import { mirrorAll, onEnd, onFar, rescue, runs, waitingOf } from './launch.mjs';
 import { cleanKept } from './keep.mjs';
 import { emergencyOn, masterOn } from './gate.mjs';
-import { flushHeld } from './notice.mjs';
+import { flushHeld, noticeStop } from './notice.mjs';
 
-const TICK = 20000, GRACE = 600000, LOOK_BACK = 14 * 86400000, REMEMBER = 30 * 86400000, FILES_EVERY = 30000;
+const BRAKE = 100, TICK = 20000, GRACE = 600000, LOOK_BACK = 14 * 86400000, REMEMBER = 30 * 86400000, FILES_EVERY = 30000;
 const HERE = new Set(['hotkey', 'voice', 'app.open', 'nfc']);                         // 跟著畫面走的，每一頁都要聽
 const NET = new Set(['mail', 'webhook', 'rss', 'github']);                             // 沒有網路時先不要去問
 const active = () => store.all('flow').filter((f) => f.enabled && !f.deletedAt && f.executionMode !== 'manual');
@@ -39,9 +39,19 @@ export const fire = (flowId, o) => inTurn(flowId, async () => {
     const quiet = settings.peek('flow.quiet', {}); if (quiet?.on && quiet.mode === 'hold' && inQuiet()) { await setLater(`${flowId}|quiet`, { flowId, at: quietEnd(), data, key, chain, source }); return null; }
     if (source === 'schedule' && waitingOf(flowId) > 0) return null;                  // 前一次還沒跑完、已經有一次在排：不要越積越多
   }
+  if (!force && tooOften(flow)) return null;
   if (key) s.keys[key] = Date.now(); await db.kvSet(FIRED + flowId, { ...s, last: nowISO(), count: s.count + 1 });
-  try { return runFlow(flowId, { source, data: { at, ...data }, chain, due: at }); } catch (e) { console.warn(`「${flow.title}」沒有開始：${e.message}`); return null; }
+  try { return runFlow(flowId, { source, data: { at, ...data }, chain, due: at }); } catch (e) { sayFull(flowId, e.message); return null; }
 });
+// 排隊滿了：在正在跑的那一次的紀錄裡說，一次就好
+const full = new Set();
+function sayFull(flowId, text) { for (const run of runs.values()) if (run.flow.id === flowId && !full.has(run.id)) { full.add(run.id); run.log(`${text}後面進來的這幾次沒有執行。`, 'warn'); return; } }
+/** 最後一道煞車：十分鐘內被觸發一百次，多半是停不下來了（例如自訂程式改到自己在聽的東西）。先暫停，再告訴你 */
+const lately = new Map();
+function tooOften(flow) {
+  const now = Date.now(), list = (lately.get(flow.id) || []).filter((t) => now - t < 600000); list.push(now); lately.set(flow.id, list); if (list.length <= BRAKE) return false;
+  lately.delete(flow.id); store.update(flow.id, { enabled: false }, { label: `暫停「${flow.title}」` }); noticeStop(flow, `十分鐘內被觸發了 ${BRAKE} 次，先幫你暫停。請檢查它是不是一直觸發自己。`); return true;
+}
 function sayLoop(flow, chain) { for (const run of runs.values()) if (run.chain.at(-1) === chain.at(-1)) run.log(`這次的變動也符合「${flow.title}」的觸發條件，但變動就是它造成的，所以沒有再觸發，免得停不下來`); return null; }
 function quietEnd() { const to = settings.peek('remind.quiet', {})?.to || '07:30'; return atISO(to > hm() ? today() : addDays(today(), 1), to); }
 
@@ -59,7 +69,7 @@ let cursor = null, timer = 0, sweeping = null, saved = 0, fileMark = null, files
 export const sweep = () => (sweeping ||= (async () => { try { await look(); } catch (e) { console.error('看時間的時候出錯', e); } finally { sweeping = null; plan(); } })());
 async function look() {
   if (!onDuty) return; const now = nowISO(), since = new Date(Math.max(Date.parse(cursor || now), Date.now() - LOOK_BACK)).toISOString();
-  for (const flow of active()) if (TIMED.has(flow.trigger.type)) await byClock(flow, since, now); else if (FOLLOW.has(flow.trigger.type)) await byData(flow, since, now);
+  for (const flow of active()) try { if (TIMED.has(flow.trigger.type)) await byClock(flow, since, now); else if (FOLLOW.has(flow.trigger.type)) await byData(flow, since, now); } catch (e) { console.warn(`「${flow.title}」的時間設定有問題，這次先跳過：${e.message}`); }   // 一條寫壞了，不能連累別條
   if (Date.now() - saved > 55000 || Date.parse(now) - Date.parse(cursor || now) > 60000) { saved = Date.now(); await db.kvSet('flow.clock', now); } cursor = now;
   await runLater(); await lookFiles(); await flushHeld();
 }
@@ -104,13 +114,15 @@ function keepListening(mine, stopSignal) {
   const off = effect(() => {
     const on = settings.get('flow.on', true) !== false, up = online.value, want = new Map(); store.all('flow');
     if (on) for (const f of active()) { const type = f.trigger.type; if (!TIMED.has(type) && !FOLLOW.has(type) && mine(type) && (up || !NET.has(type))) { const { guard, x, y, ...core } = f.trigger, lack = lackFor(f); want.set(f.id, { sig: JSON.stringify([core, lack]), flow: f, lack }); } }
-    for (const [id, o] of now) if (want.get(id)?.sig !== o.sig) end(id); for (const [id, w] of want) if (!now.has(id)) now.set(id, { sig: w.sig, stop: w.lack.length ? tellLack(w.flow, w.lack) : begin(w.flow) });
+    for (const [id, o] of now) if (want.get(id)?.sig !== o.sig) end(id); for (const [id, w] of want) if (!now.has(id)) now.set(id, { sig: w.sig, stop: w.lack.length ? tellLack(w.flow) : begin(w.flow) });
   });
   stopSignal?.addEventListener('abort', () => { off(); for (const id of [...now.keys()]) end(id); }, { once: true });
 }
 const lackFor = (f) => { const p = triggerType(f.trigger.type)?.perm, list = [].concat((typeof p === 'function' ? p(f.trigger) : p) || []); return list.filter((x) => !(f.granted || []).includes(x)); };
-function tellLack(flow) { const put = (v) => import('../nodes/triggers.mjs').then((m) => m.report(flow.id, v)).catch(() => {}); put({ ok: false, text: '還沒有允許這個觸發方式要用的權限，所以沒有在聽。' }); return () => put(null); }
-const begin = (flow) => listenTo({ trigger: flow.trigger, flow, emit: (data, o = {}) => (o.later ? setLater(`${flow.id}|${o.later.slot}`, { flowId: flow.id, id: o.later.id, key: o.key, chain: o.chain, at: new Date(Date.now() + o.later.minutes * 60000).toISOString() }) : fire(flow.id, { data, key: o.key || null, chain: o.chain || [], at: data?.at || nowISO() })) });
+const say = (flow, text) => { const put = (v) => import('../nodes/triggers.mjs').then((m) => m.report(flow.id, v)).catch(() => {}); put({ ok: false, text }); return () => put(null); };
+const tellLack = (flow) => say(flow, '還沒有允許這個觸發方式要用的權限，所以沒有在聽。');
+const begin = (flow) => { try { return listen(flow); } catch (e) { console.warn(`「${flow.title}」的觸發方式沒有開始聽`, e); return say(flow, `沒有開始聽：${e.message}`); } };
+const listen = (flow) => listenTo({ trigger: flow.trigger, flow, emit: (data, o = {}) => (o.later ? setLater(`${flow.id}|${o.later.slot}`, { flowId: flow.id, id: o.later.id, key: o.key, chain: o.chain, at: new Date(Date.now() + o.later.minutes * 60000).toISOString() }) : fire(flow.id, { data, key: o.key || null, chain: o.chain || [], at: data?.at || nowISO() })) });
 
 // ---------- 開機 ----------
 let started = null;
@@ -124,6 +136,6 @@ async function takeOver(lost) {
   cursor = (await db.kvGet('flow.clock')) || nowISO(); fileMark = await db.kvGet('flow.files'); await laterMap(); await rescue(); if (lost.aborted) return;
   keepListening((type) => !HERE.has(type), lost); watchVersions(lost); await sweep();
   const help = () => { if (!lost.aborted) rescue().catch((e) => console.error('接手沒跑完的執行時出錯', e)); }, noBye = hear('bye', () => { setTimeout(help, 1500); return undefined; }); setTimeout(help, 3000);   // 剛關掉的分頁要一點時間才會放開
-  const wake = () => { if (!document.hidden) { sweep(); help(); } }; document.addEventListener('visibilitychange', wake); const often = setInterval(help, 60000), tidy = () => cleanRuns().then(cleanKept).catch((e) => console.warn('整理舊紀錄時出錯', e)), rarely = setInterval(tidy, 6 * 3600000), first = setTimeout(tidy, 8000);
+  const wake = () => { if (!document.hidden) { sweep(); help(); } }; document.addEventListener('visibilitychange', wake); const often = setInterval(help, 60000), tidy = () => cleanRuns().then(cleanKept).then(saveAllVersions).catch((e) => console.warn('整理舊紀錄時出錯', e)), rarely = setInterval(tidy, 6 * 3600000), first = setTimeout(tidy, 8000);
   const off = effect(() => { store.all('flow'); queueMicrotask(plan); }); lost.addEventListener('abort', () => { document.removeEventListener('visibilitychange', wake); clearInterval(often); clearInterval(rarely); clearTimeout(first); off(); noBye(); }, { once: true });
 }

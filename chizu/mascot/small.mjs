@@ -5,7 +5,7 @@ import { coatOf } from './coats.mjs';
 import { HATS, hat, tinyHat } from './hats.mjs';
 
 // 心情：[左右眼, 嘴, 眉毛高低與角度, 旁邊的小記號]
-const MOODS = {
+const MOODS = { __proto__: null,
   idle: ['open', 'w', [0, 0]], happy: ['happy', 'smile', [-2, 3]], think: ['up', 'flat', [-3, -4], 'dots'], work: ['open', 'flat', [1, -10]], busy: ['open', 'flat', [1, -10]],
   oops: [['squeezeL', 'squeezeR'], 'wavy', [-1, 12], 'sweat'], fail: ['sad', 'frown', [-1, 14], 'sweat'], sleep: ['shut', 'w', [0, 0], 'zz'], rest: ['shut', 'w', [0, 0], 'zz'], wave: ['open', 'smile', [-2, 2], 'paw'], listen: ['wide', 'w', [-3, 0], 'sound'],
   read: ['shut', 'w', [0, 0]], remind: ['wide', 'smile', [-3, -4]], done: [['open', 'happy'], 'smile', [-2, 0]], wait: ['up', 'flat', [0, 0]], love: ['happy', 'smile', [-2, 3]], sad: ['sad', 'frown', [-1, 14]]

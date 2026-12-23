@@ -10,7 +10,8 @@
 import { store } from '../core/store.mjs';
 import { kindInfo, titleOf } from '../core/registry.mjs';
 import { openObject, objectMenu } from '../core/ui/object.mjs';
-import { shortId } from '../core/id.mjs';
+import { shortId, newId } from '../core/id.mjs';
+import { today } from '../core/time.mjs';
 import { normalize, isEmpty, isComputed, isReadonly, isDone, typeInfo, toText } from './fields.mjs';
 import { computeField, rollupLook, isStable } from './compute.mjs';
 import { viewInfo, NEEDS } from './registry.mjs';
@@ -32,7 +33,7 @@ function reader(source, own) {
     const f = byId.get(id); if (!f || !item) return undefined; if (f.read) return f.read(item) ?? normalize(f, null);
     if (f.main) return item.title || null; if (f.type === 'created') return item.createdAt; if (f.type === 'updated') return item.updatedAt;
     if (f.type === 'formula' || f.type === 'rollup') { if (!steady.has(id)) steady.set(id, isStable(f, source.fields)); const bag = steady.get(id) ? kept : fresh; let m = bag.get(item); if (!m) bag.set(item, m = new Map()); if (!m.has(id)) m.set(id, computeField(source, item, f)); return m.get(id); }
-    return normalize(f, source.valueOf(item, f));
+    const v = normalize(f, source.valueOf(item, f)); return (f.type === 'relation' || f.type === 'person') && Array.isArray(v) && !v.every(alive) ? v.filter(alive) : v;   // 對方刪掉了就不顯示；救回來會自己接上
   };
   // 公式與彙總的結果是哪一種，看前幾筆算出來的值
   source.familyOf = (f) => { if (!families.has(f.id)) { let fam = 'text'; for (const it of source.items.slice(0, 60)) { const v = source.get(it, f.id); if (isEmpty(v) && v !== false) continue; fam = typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'check' : typeof v === 'string' && /^\d{4}-\d{2}-\d{2}(T|$)/.test(v) ? 'date' : 'text'; break; } families.set(f.id, fam); } return families.get(f.id); };
@@ -79,7 +80,14 @@ function buildCollection(col, all) {
   source.textKey = base.some((f) => ['person', 'relation', 'rollup', 'formula'].includes(f.type)) ? source : base;
   reader(source, base);
 
-  function unique(f, id, v) { if (isEmpty(v)) return; const t = toText(f, v, source).toLowerCase(), hit = source.items.find((o) => o.id !== id && toText(f, source.get(o, f.id), source).toLowerCase() === t); if (hit) throw new Error(`「${f.name}」不能重複，「${titleOf(hit)}」已經是 ${toText(f, v, source)} 了。`); }
+  // 不能重複的欄位：值 → 哪一筆。同一批裡彼此重複也要抓到，所以邊寫邊記；整批失敗時清掉重算
+  const taken = new Map();
+  function unique(f, id, v) {
+    let m = taken.get(f.id); if (!m) { taken.set(f.id, m = { by: new Map(), of: new Map() }); for (const o of source.items) { const x = source.get(o, f.id); if (!isEmpty(x)) { const t = toText(f, x, source).toLowerCase(); m.by.set(t, o.id); m.of.set(o.id, t); } } }
+    if (m.by.get(m.of.get(id)) === id) m.by.delete(m.of.get(id)); if (isEmpty(v)) return;
+    const t = toText(f, v, source).toLowerCase(), hit = m.by.get(t); if (hit && hit !== id && alive(hit)) throw new Error(`「${f.name}」不能重複，「${titleOf(store.peek(hit))}」已經是 ${toText(f, v, source)} 了。`); m.by.set(t, id); m.of.set(id, t);
+  }
+  const careful = (fn) => { try { return fn(); } catch (e) { taken.clear(); throw e; } };
   // 關聯的另一邊：有對應欄位就寫進去，沒有就記成一般的關聯，對方那一頁也看得到
   function mirror(f, id, was, now) {
     const added = now.filter((x) => !was.includes(x)), gone = was.filter((x) => !now.includes(x)), r = f.relation || {}, bf = r.back && store.peek(r.collectionId)?.fields?.find((x) => x.id === r.back); if (!added.length && !gone.length) return;
@@ -88,31 +96,31 @@ function buildCollection(col, all) {
     for (const to of added) { if (bf.relation?.many === false) many(store.peek(to)?.props?.[bf.id]).filter((x) => x !== id).forEach((old) => edit(old, f.id, (c) => c.filter((x) => x !== to))); edit(to, bf.id, (c) => (c.includes(id) ? c : bf.relation?.many === false ? [id] : [...c, id])); }
     for (const to of gone) edit(to, bf.id, (c) => (c.includes(id) ? c.filter((x) => x !== id) : c));
   }
-  function write(changes) {
-    for (const [id, patch] of changes) {
-      const o = store.peek(id); if (!o) continue; const props = { ...o.props }, up = {}, links = [];
-      for (const [fid, v] of Object.entries(patch)) {
-        const f = source.field(fid); if (!f || isReadonly(f)) continue; if (f.main) { up.title = String(v ?? ''); continue; }
-        const next = f.type === 'relation' && f.relation?.many === false ? many(v).slice(-1) : normalize(f, v); if (f.unique) unique(f, id, next);
-        if (f.type === 'relation') links.push([f, many(props[fid]), next]); if (isEmpty(next)) delete props[fid]; else props[fid] = next; if (f.type === 'tags') up.tags = [...new Set(source.fields.filter((x) => x.type === 'tags').flatMap((x) => many(props[x.id])))];
-      }
-      store.update(id, { ...up, props }); links.forEach(([f, a, b]) => mirror(f, id, a, b));
+  /** 把要改的值放進 props。回傳 { props, up:其他要改的, links:關聯的另一邊要跟著改的 } */
+  function apply(id, before, patch) {
+    const props = { ...before }, up = {}, links = [];
+    for (const [fid, v] of Object.entries(patch)) {
+      const f = source.field(fid); if (!f || isReadonly(f)) continue; if (f.main) { up.title = String(v ?? ''); continue; }
+      const next = f.type === 'relation' && f.relation?.many === false ? many(v).slice(-1) : normalize(f, v); if (f.unique) unique(f, id, next);
+      if (f.type === 'relation') links.push([f, many(props[fid]), next]); if (isEmpty(next)) delete props[fid]; else props[fid] = next; if (f.type === 'tags') up.tags = [...new Set(source.fields.filter((x) => x.type === 'tags').flatMap((x) => many(props[x.id])))];
     }
+    return { props, up, links };
   }
+  const write = (changes) => careful(() => { for (const [id, patch] of changes) { const o = store.peek(id); if (!o) continue; const { props, up, links } = apply(id, o.props, patch); store.update(id, { ...up, props }); links.forEach(([f, a, b]) => mirror(f, id, a, b)); } });
   Object.assign(source, {
     set(ids, fid, value, o = {}) { ids = [].concat(ids); return store.tx(o.label || label(source, ids, fid), () => write(new Map(ids.map((id) => [id, { [fid]: value }]))), o); },
     setMany(list, o = {}) { return store.tx(o.label || `修改 ${list.length} 格`, () => write(grouped(list)), o); },
     create(values, o) { return source.createMany([values || {}], o)[0]; },
     createMany(list, { label: text, after, before, more, ...o } = {}) {
-      return store.tx(text || (list.length > 1 ? `新增 ${list.length} 筆` : '新增一筆'), () => {
+      return store.tx(text || (list.length > 1 ? `新增 ${list.length} 筆` : '新增一筆'), () => careful(() => {
         const autos = source.fields.filter((f) => f.type === 'autonumber'), next = new Map(autos.map((f) => [f.id, f.next || source.items.reduce((n, r) => Math.max(n, +r.props?.[f.id] || 0), 0) + 1])); let last = Math.max(0, source.items.at(-1)?.order || 0);
         const out = list.map((values) => {
-          const { title = '', ...rest } = values, props = {}; for (const f of source.fields) { if (f.type === 'autonumber') { props[f.id] = next.get(f.id); next.set(f.id, props[f.id] + 1); } else if (f.def !== undefined && f.def !== null) props[f.id] = f.def === 'today' ? new Date().toLocaleDateString('sv') : f.def; else if (f.type === 'status' && f.options?.[0]) props[f.id] = f.options[0].id; }
-          const o2 = store.create('record', { title: String(title ?? ''), collectionId: col.id, order: (last += GAP), props, ...(col.home ? { home: col.home } : null), ...(col.spaceId ? { spaceId: col.spaceId } : null), ...more }); if (Object.keys(rest).length) write(new Map([[o2.id, rest]])); return store.peek(o2.id);
+          const first = {}; for (const f of source.fields) { if (f.type === 'autonumber') { first[f.id] = next.get(f.id); next.set(f.id, first[f.id] + 1); } else if (f.def !== undefined && f.def !== null) first[f.id] = f.def === 'today' ? today() : f.def; else if (f.type === 'status' && f.options?.[0]) first[f.id] = f.options[0].id; }
+          const id = newId('record'), { title = '', ...rest } = values, { props, up, links } = apply(id, first, rest), made = store.create('record', { id, title: String(title ?? ''), collectionId: col.id, order: (last += GAP), props, ...up, ...(col.home ? { home: col.home } : null), ...(col.spaceId ? { spaceId: col.spaceId } : null), ...more }); links.forEach(([f, a, b]) => mirror(f, id, a, b)); return links.length ? store.peek(id) : made;
         });
         if (autos.length) store.update(col.id, { fields: store.peek(col.id).fields.map((f) => (next.has(f.id) ? { ...f, next: next.get(f.id) } : f)) });
         if (after || before) for (const [id, order] of orderAt([...source.items, ...out], out.map((x) => x.id), { after, before })) store.update(id, { order }); return out;
-      }, o);
+      }), o);
     },
     remove(ids) { ids = [].concat(ids); return store.remove(ids, { label: ids.length > 1 ? `刪除 ${ids.length} 筆` : `刪除「${titleOf(store.peek(ids[0]))}」` }); },
     duplicate(ids) { ids = [].concat(ids); return store.tx(ids.length > 1 ? `複製 ${ids.length} 筆` : '複製一筆', () => ids.map((id) => { const o = store.peek(id), values = { title: titleOf(o) + '（副本）' }; for (const f of source.fields) if (!f.main && !isComputed(f) && !f.unique && o.props?.[f.id] !== undefined) values[f.id] = o.props[f.id]; return source.create(values, { after: id, more: { icon: o.icon, cover: o.cover, blocks: o.blocks ? structuredClone(o.blocks) : undefined } }); })); },

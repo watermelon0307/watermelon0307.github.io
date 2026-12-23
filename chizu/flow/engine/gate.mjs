@@ -82,7 +82,7 @@ async function foresee(run, box, node) {
   const def = nodeType(node.type), first = node.id === box.node.id, roots = refsIn(node.params).map((r) => String(r).split(/[.[]/)[0]).filter((r) => run.flow.nodes.some((n) => n.id === r)), before = (node.dependsOn || []).map((d) => String(d).split(':')[0]);
   const known = first || (!node.parent && [...roots, ...before].every((id) => isSettled(run, id))); let text = '';
   if (known) { const layer = first ? box.layer : { up: null, parent: null, prefix: '', frame: null }, look = { ...box, node, def, layer }; try { text = await previewText(run, look, node, def, run.fill(look, node, def).params); } catch { /* 還換不出內容，用設定來說明 */ } }
-  text ||= String(def.summary?.(node.params, { flow: run.flow }) || def.desc || '');
+  if (!text) { const sum = String(def.summary?.(node.params, { flow: run.flow }) || ''); text = sum ? `${def.name}：${sum}` : def.desc || def.name; }
   return { id: node.id, name: node.name, icon: def.icon, level: def.level, text: text.slice(0, 1500), known, again: !known && BIG.has(def.level) };
 }
 // 照順序列出全部步驟，迴圈裡面的接在迴圈後面

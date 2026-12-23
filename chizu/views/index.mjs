@@ -6,7 +6,7 @@ export { DataView, loadView } from './dataview.mjs';
 export { ViewHost } from './host.mjs';
 export { collectionSource, kindSource, defaultView, shownFields } from './source.mjs';
 export { defineView, viewInfo, viewList, viewTypes, NEEDS } from './registry.mjs';
-export { applyView, groupsOf, regroupValue, sortItems, describeRule, opsFor, opInfo, countRules } from './filter.mjs';
+export { applyView, groupsOf, regroupValue, sortItems, describeRule, opsFor, opInfo, countRules, ruleReady } from './filter.mjs';
 export { TYPES, typeInfo, iconFor, newField, newOption, statusOptions, toText, toExport, fromText, inferType, guessType, isEmpty, isErr, isComputed, isReadonly, isDone, optionOf, normalize, convertColumn, statsFor, statOf, TONES, TONE_NAMES } from './fields.mjs';
 export { Cell, Value, Opt, Meta, editValue, picsOf, keepFiles, toneProps } from './cell.mjs';
 export { FieldForm, openRecord, recordMenu } from './form.mjs';

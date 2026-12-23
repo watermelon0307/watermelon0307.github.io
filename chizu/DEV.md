@@ -307,7 +307,10 @@ export default defineModule({
 ### 規矩
 - **不要碰**：`core/ shell/ ai/ css/` 與別人的模組資料夾。真的有錯或缺一個小東西，改最小的一處，並在回報裡寫清楚改了什麼、為什麼；不要改既有函式的行為。
 - **不要用 git**（不 add、不 commit、不 checkout、不 stash），不要動 repo 裡 `chizu/`、`tools/chizu-*` 以外的檔案。
-- 元件裡不要直接改 `location`，用 `usePane().go('#/…')`。
+- 換頁一律用 `usePane().go('#/…')`，元件外用 `core/router.mjs` 的 `go`，退一頁用 `goBack`；連結直接寫 `<a href="#/…">` 就好。**不要自己寫 `location.hash = …`、`history.pushState`**：芝芝也會在《餘溫》的視窗裡打開，那裡的瀏覽紀錄歸外殼管，直接改會讓返回鍵跑到錯的地方。
+- 浮層用 `sheet`／`dialog`／`menu`，返回鍵才會先關浮層；自己畫的全畫面層，用 `slots.overlay` 或頁面內的狀態，並用 `<Page back>` 給出口。
+- 頁面最底下固定的東西要留 `var(--safe-b)`（手機的橫條、餘溫的 Home 條）。
+- 起司日曆、起司健康會單獨變成 App（`chizu/app/*.html`，`html[data-solo]`，沒有側欄與底部列），這兩個模組的首頁要能獨立成立。改了 `chizu/index.html` 之後跑 `node tools/chizu-build/solo.mjs`。
 
 ## 7. 共用資料
 

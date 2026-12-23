@@ -28,7 +28,11 @@ export function bindInput(s) {
 function onBeforeInput(s, e) {
   const type = e.inputType;
   if (s.readOnly) return e.preventDefault();
-  if (s.picked.peek()) { e.preventDefault(); if (type.startsWith('delete')) removePicked(s); return; }
+  if (s.picked.peek() && !COMPOSE.has(type)) {
+    e.preventDefault();
+    if (type.startsWith('delete')) removePicked(s); else if (type === 'insertText' && e.data) { writeAfter(s); typeText(s, e.data); }
+    return;
+  }
   if (s.composing || e.isComposing || COMPOSE.has(type)) return;
   s.refresh();
   if (!s.sel) return e.preventDefault();
@@ -92,7 +96,8 @@ export function syncFromDom(s, id) {
 // ── 輸入法 ──
 // 組字期間完全不碰這一塊的畫面，也不改內容；開始前把選到的字先刪掉、把游標放進樣式正確的位置。
 function onComposeStart(s) {
-  if (s.readOnly || s.picked.peek()) return;
+  if (s.readOnly) return;
+  if (s.picked.peek()) writeAfter(s);
   s.refresh();
   if (!s.sel) return;
   if (!M.isCaret(s.sel) && !s.refuseLocked()) { const r = M.deleteRange(s.doc, s.sel); s.apply(r.blocks, { sel: r.sel, label: '打字', merge: 'type:' + r.sel.focus.id }); }
@@ -122,6 +127,14 @@ function onComposeEnd(s, e) {
     if (changed) { s.reveal(); afterTyping(s, e.data || ''); }
   }, 0);
 }
+// 整塊選取時直接打字：接在那一塊後面寫。不蓋掉它，也不會吃掉打的字（輸入法擋不住，一定要給它一個落點）
+function writeAfter(s) {
+  const id = s.head || s.picked.peek().at(-1), b = s.block(id);
+  if (isTextType(b.type) && !b.locked) return s.select(M.at(id, M.sizeOf(b)));
+  const p = M.paragraph({ indent: b.indent || 0 }), list = s.doc.slice();
+  list.splice(M.indexOf(s.doc, id) + 1, 0, p);
+  return s.apply(list, { sel: M.at(p.id), label: '新增一段' });
+}
 // 這個按鍵是不是輸入法的。Safari 會在組字結束後才送出那個 Enter，要多擋一次
 export function imeKey(s, e) {
   if (e.isComposing || e.keyCode === 229 || s.composing) return true;
@@ -144,7 +157,7 @@ function erase(s, e, type) {
   if (!M.isCaret(s.sel)) return eraseSelection(s);
   if (s.refuseLocked()) return;
   const back = !/Forward/.test(type), { id, off } = s.sel.focus, n = M.sizeOf(s.block(id));
-  if (back && off === 0) return join(s, M.joinBackward(s.doc, id));
+  if (back && off === 0) return join(s, M.joinBackward(s.doc, id)) ?? s.opts.onLeave?.('up');          // 最前面再往前刪：交給外面（通常是回到標題）
   if (!back && off >= n) return join(s, M.joinForward(s.doc, id));
   const to = target(s, e, id, off, back), range = { anchor: { id, off: Math.min(off, to) }, focus: { id, off: Math.max(off, to) } }, r = M.deleteRange(s.doc, range);
   s.apply(r.blocks, { sel: r.sel, label: '刪除', merge: 'erase:' + id });
@@ -162,9 +175,12 @@ export function eraseSelection(s, label = '刪除') {
   const r = M.deleteRange(s.doc, s.sel);
   s.apply(r.blocks, { sel: r.sel, label });
 }
+// 回 null 表示前面（或後面）沒有東西可以接
 function join(s, r) {
-  if (!r) return;
-  if (r.pick) s.apply(r.blocks, { pick: r.pick, label: '刪除' }); else s.apply(r.blocks, { sel: r.sel, label: '接成一段' });
+  if (!r) return null;
+  const left = new Set(r.blocks), hurt = s.doc.filter((b) => b.locked && !left.has(b)).map((b) => b.id);
+  if (hurt.length) return s.refuseLocked(hurt);
+  return r.pick ? s.apply(r.blocks, { pick: r.pick, label: '刪除' }) : s.apply(r.blocks, { sel: r.sel, label: '接成一段' });
 }
 export function removePicked(s, label = '刪除') {
   const picked = s.picked.peek(), ids = picked && s.withHidden(picked).map((b) => b.id);

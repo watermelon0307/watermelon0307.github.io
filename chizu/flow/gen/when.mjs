@@ -31,8 +31,9 @@ const EVENTS = [
   [G`${EVERY}離開(${PLACES}|${NAME})\s*${AFTER}`, (h) => ({ type: 'location', on: 'leave', ...placeOf(h) })],
   [G`${EVERY}(?:到了?|抵達|回到|走到|靠近)(${PLACES}|${NAME})\s*${AFTER}`, (h) => ({ type: 'location', on: 'arrive', ...placeOf(h) })],
   [G`${EVERY}(?:github|repo|儲存庫|專案)?\s*(?:上|裡)?(?:有人|有|收到|出現)?(?:新增|開了?|建立|發了?|推送)?(?:新的?)?\s*(issue|pr|pull request|release|commit|push|star|議題|合併請求|新版本|推送|提交)s?\s*(?:被?建立|合併|更新|發布)?\s*${AFTER}`, (h) => ({ type: 'github', events: [gitEvent(h.m[1])].filter(Boolean) })],
-  [G`${EVERY}(?:收到|有)(?:一封)?(?:新的?)?(?:來自)?([^，。\s]{0,16}?)(?:寄來)?的?(?:新的?)?(?:電子)?(?:信件?|郵件|email|e-mail|gmail|mail)\s*(?:進來)?${AFTER}`, (h) => ({ type: 'mail', query: mailQuery(h) })],
-  [G`${EVERY}(?:${URL}|[^，。\s]{0,12}?)\s*(?:的)?\s*(?:rss|部落格|網誌|頻道|專欄|電子報|訂閱(?:的網站|來源)?)\s*(?:有|出|更新|發布|發)(?:了|現)?(?:新的?)?(?:文章|內容|東西|消息|影片|集數|一集)?\s*${AFTER}?`, (h) => ({ type: 'rss', url: h.raw(1) || '' })],
+  [G`${EVERY}(?:有人|([^，,。\s]{1,12}?))(?:寄|發|傳|寫)(?:來|了)?(?:一封)?(?:e-?mail|電子郵件|郵件|信件?)(?:給我|過來|來|進來)了?\s*${AFTER}`, (h) => ({ type: 'mail', query: (h.raw(1) || '').replace(/^(?:每次|每當|當|只要|如果|一)+/, '') })],
+  [G`${EVERY}(?:收到|有)(?:一封)?(?:新的?)?(?:來自)?([^，,。\s]{0,16}?)(?:寄來)?的?(?:新的?)?(?:電子)?(?:信件?|郵件|email|e-mail|gmail|mail)\s*(?:進來)?${AFTER}`, (h) => ({ type: 'mail', query: mailQuery(h) })],
+  [G`${EVERY}(?:${URL}|[^，,。\s]{0,12}?)\s*(?:的)?\s*(?:rss|部落格|網誌|頻道|專欄|電子報|訂閱(?:的網站|來源)?)\s*(?:有|出|更新|發布|發)(?:了|現)?(?:新的?)?(?:文章|內容|東西|消息|影片|集數|一集)?\s*${AFTER}?`, (h) => ({ type: 'rss', url: h.raw(1) || '' })],
   [G`${EVERY}(?:有|出現|發布|更新)了?新的?(?:文章|貼文|新聞|報導)\s*${AFTER}`, () => ({ type: 'rss', url: '' })],
   [G`(?:待辦|任務|作業|報告|工作|事項)*(?:快要?)?(?:到期|截止|期限)日?的?(?:之?前)\s*的?\s*${LENGTH}(?:前)?(?:的?時候)?`, (h) => ({ type: 'task.due', beforeMinutes: minutes(h.m[1], h.m[2]) })],
   [G`(?:待辦|任務|作業|報告|工作|事項)+(?:快要?)?(?:到期|截止)(?:的)?(?:之?前)\s*(?=提醒|通知|叫|告訴|跟)`, () => ({ type: 'task.due', beforeMinutes: 1440, $ask: { kind: 'before', of: 'task' } })],
@@ -88,7 +89,7 @@ export function without(t, off) {
 const HOURLY = G`(?:(平日|工作日|上班日|上班時間)的?)?(?:\s*(?:從)?(${CLOCK})\s*(?:到|至|~|-)\s*(${CLOCK})(?:之?間|期間)?[，,]?)?\s*每(?:隔|過)?\s*(${NUM})?\s*個?(半)?\s*(分鐘?|小時|鐘頭|刻鐘)(?:整點)?`;
 const ONCE = G`(?:在|於)?\s*((?:今天|今晚|明天|明早|明晚|後天|大後天|(?:下?個?|這個?|本)${WEEK}${WD}|\d{1,2}\s*\/\s*\d{1,2}|(?:\d{1,2}|[一二三四五六七八九十]{1,3})\s*月\s*(?:\d{1,2}|[一二三四五六七八九十]{1,3})\s*[日號]|${NUM}\s*天後)的?\s*(${CLOCK}))`;
 const SOON = G`(?:^|[，。,；;\s])(?:在|過|再過?)?\s*((${NUM})\s*(個?半?(?:小時|鐘頭)|分鐘?|刻鐘))\s*(?:之?後|以後)的?\s*[，,]?`;
-const ONCE_DAY = G`((?:${NUM}\s*天後|明天|明早|明晚|今晚|後天|下?個?${WEEK}${WD}|\d{1,2}\s*\/\s*\d{1,2})(?:${PART})?)的?(?=[^，。]{0,3}(?:提醒|通知|叫)我)`;
+const ONCE_DAY = G`((?:${NUM}\s*天後|明天|明早|明晚|今晚|後天|下?個?${WEEK}${WD}|\d{1,2}\s*\/\s*\d{1,2})(?:${PART})?)的?(?=[^，,。]{0,3}(?:提醒|通知|叫)我)`;
 const BARE = G`(?:^|[，。,；;\s])(?:在)?(${CLOCK})(?=\s*(?:提醒|通知|叫|幫|自動|整理|備份|把|告訴|跟|寄|傳|產生|生成|執行|跑|就|，|,|$))`;
 
 const hhmm = (h, m = 0) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
@@ -145,7 +146,7 @@ function readRepeat(sh, ctx) {
   return { trigger: t, cut: [h.at, h.end], also: loose ? [loose.at, loose.end] : null, said: R`^每個?$`.test(h.m[1]) ? '每天' : h.raw(1), ask, notes };
 }
 // 「每日晨間簡報 07:00」：時刻寫在後面。只認寫成 07:00 的，「每天提醒我三點開會」的三點是內容
-const LOOSE = G`^[^，。；;]{0,12}?[\s，,]((?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)`;
+const LOOSE = G`^[^，,。；;]{0,12}?[\s，,]((?:[01]?\d|2[0-3]):[0-5]\d)(?!\d)`;
 function looseClock(sh, from) { const m = LOOSE.exec(sh.s.slice(from)); LOOSE.lastIndex = 0; return m ? { m, at: from + m.indices[1][0], end: from + m.indices[1][1] } : null; }
 const PARTS = [[R`起床|出門`, 'wake'], [R`清晨|早|上午|上班前`, 'morning'], [R`中午|正午|午休`, 'noon'], [R`傍晚|下班|放學`, 'dusk'], [R`下午`, 'afternoon'], [R`睡|就寢`, 'bed'], [R`凌晨|半夜|午夜|深夜`, 'night'], [R`晚`, 'evening']];
 const partOf = (s) => PARTS.find(([re]) => re.test(s))?.[1] || '';

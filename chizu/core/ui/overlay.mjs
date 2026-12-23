@@ -82,9 +82,11 @@ export function Overlays() {
   useEffect(() => {
     const h = (e) => {
       const top = stack.peek().filter((l) => !l.closing).at(-1); if (!top) return;
+      const box = [...document.querySelectorAll('.cz-sheet,.cz-pop')].at(-1), own = e.target.closest?.('[data-own-keys]');
+      if (own && box?.contains(own) && own.dataset.ownKeys.includes(e.key)) return;  // 編輯器自己要用 Esc（收小選單、選整塊）和 Tab（縮排），用完才輪到面板
       if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); if (!top.sticky) top.close(); return; }
       if (e.key !== 'Tab') return;                                                  // 焦點留在最上層的浮層裡
-      const box = [...document.querySelectorAll('.cz-sheet,.cz-pop')].at(-1); if (!box) return;
+      if (!box) return;
       const f = [...box.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled),textarea,select,[tabindex]:not([tabindex="-1"]),[contenteditable=true]')].filter((x) => x.offsetParent); if (!f.length) return;
       const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
     };

@@ -37,6 +37,14 @@ test('打字', { timeout: 58000 }, async (t) => {
       assert.equal(await ed.sel(), '0:2');
     });
 
+    await t.test('整塊選取時直接打字會接在後面；外面慢半拍送回舊內容時不吃字', async () => {
+      let ed = await start([P('甲'), { type: 'divider' }, P('乙')]);
+      await ed.caret(0, 0); await key('Escape'); await ed.type('ab'); await key('Escape'); await ed.ime(['ㄋ', 'ㄋㄧ'], '你'); await key('Escape'); await key('ArrowDown'); await ed.ime(['ㄏ'], '好');
+      assert.equal(await ed.md(), 'paragraph:甲ab你\ndivider:\nparagraph:好\nparagraph:乙'); assert.equal(await ed.seen(), '甲ab你\n\n好\n乙');
+      ed = await start([P('')]); await ed.caret(0, 0);
+      for (const c of 'hello world') { await key(c === ' ' ? 'Space' : c); await page.evaluate(() => { const b = structuredClone(window.lab.blocks); setTimeout(() => window.lab.set(b), 5); }); }
+      await page.waitForTimeout(400); assert.equal(await ed.md(), 'paragraph:hello world'); assert.equal(await ed.seen(), 'hello world'); assert.equal(await ed.sel(), '0:11');
+    });
     await t.test('Enter 切開、Backspace 合併、清單、縮排、換行', async () => {
       const ed = await start([{ type: 'bullet', content: '甲乙' }, P('丙')]);
       await ed.caret(0, 1); await key('Enter'); assert.equal(await ed.md(), 'bullet:甲\nbullet:乙\nparagraph:丙');

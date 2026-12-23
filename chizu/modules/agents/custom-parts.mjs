@@ -74,15 +74,19 @@ export function FieldForm({ fields = [], value, onChange }) {
 
 // ---------- 試跑 ----------
 const show = (v) => (v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v, null, 2));
+// 一串簡單的東西一行一個，比整段 JSON 好讀
+const simple = (v) => Array.isArray(v) && v.length > 0 && v.length <= 200 && v.every((x) => ['string', 'number'].includes(typeof x));
+// 試跑填的內容先記著：切去改程式再回來，不用重打
+const typed = new Map();
 const first = (fields) => Object.fromEntries((fields || []).map((f) => [f.id, f.default !== undefined && f.default !== '' ? f.default : f.type === 'date' ? today() : undefined]).filter(([, v]) => v !== undefined));
-export function TryRun({ node, base, onLine }) {
-  const [v, setV] = useState(() => first(node.fields)), [busy, setBusy] = useState(false), [r, setR] = useState(null), [net, setNet] = useState(false), [ai, setAi] = useState(false), hosts = hostsOf(node.perm || []), wantsAI = (node.perm || []).includes('ai.generate'), acts = (node.perm || []).some((p) => p.startsWith('tool.'));
+export function TryRun({ id, node, base, onLine }) {
+  const [v, keep] = useState(() => ({ ...first(node.fields), ...typed.get(id) })), setV = (x) => { keep(x); typed.set(id, x); }, [busy, setBusy] = useState(false), [r, setR] = useState(null), [net, setNet] = useState(false), [ai, setAi] = useState(false), hosts = hostsOf(node.perm || []), wantsAI = (node.perm || []).includes('ai.generate'), acts = (node.perm || []).some((p) => p.startsWith('tool.'));
   const run = async () => { setBusy(true); const x = await tryCustom(node, v, { network: net, ai }); setR(x); setBusy(false); onLine(x.ok ? null : x.error.line); };
   const outs = node.outputs?.length ? node.outputs : [{ id: 'result', name: '結果' }];
   return html`<div class="ag-gap"><${FieldForm} fields=${node.fields} value=${v} onChange=${setV} />
     ${hosts.length > 0 && html`<${Field} row label="這次真的連出去" hint=${hosts.join('、')}><${Toggle} on=${net} label="真的連出去" onChange=${setNet} /></${Field}>`}${wantsAI && (aiReady('write') ? html`<${Field} row label="這次真的用 AI" hint="會花一點用量"><${Toggle} on=${ai} label="真的用 AI" onChange=${setAi} /></${Field}>` : html`<${NeedModel} base=${base} what="api.ai " />`)}${acts && html`<p class="cz-dim">試跑時，芝芝的功能只會記下「會做什麼」，不會真的動到資料。</p>`}
     <${Btn} icon="play" busy=${busy} onClick=${run}>試跑</${Btn}>
     ${r && html`<div class=${cx('ag-out', !r.ok && 'is-bad')} role="status"><header><${Icon} n=${r.ok ? 'circle-check' : 'circle-alert'} /><b>${r.ok ? '跑完了' : '沒有跑完'}</b><small>${r.ms} 毫秒</small></header>
-      ${r.ok ? html`<dl class="ag-outs">${outs.map((o) => html`<div key=${o.id}><dt>${o.name || o.id}</dt><dd>${r.output[o.id] === undefined ? html`<em>程式沒有回傳 ${o.id}</em>` : show(r.output[o.id]).slice(0, 4000) || html`<em>空的</em>`}</dd></div>`)}</dl>` : html`<p class="ag-bad">${r.error.message}</p>${r.error.line && html`<${Btn} size="s" onClick=${() => onLine(r.error.line, true)}>看第 ${r.error.line} 行</${Btn}>`}`}
+      ${r.ok ? html`<dl class="ag-outs">${outs.map((o) => html`<div key=${o.id}><dt>${o.name || o.id}</dt><dd>${r.output[o.id] === undefined ? html`<em>程式沒有回傳 ${o.id}</em>` : simple(r.output[o.id]) ? html`<ul>${r.output[o.id].map((x, i) => html`<li key=${i}>${x}</li>`)}</ul>` : show(r.output[o.id]).slice(0, 4000) || html`<em>空的</em>`}</dd></div>`)}</dl>` : html`<p class="ag-bad">${r.error.message}</p>${r.error.line && html`<${Btn} size="s" onClick=${() => onLine(r.error.line, true)}>看第 ${r.error.line} 行</${Btn}>`}`}
       ${r.logs.length > 0 && html`<ul class="ag-logl">${r.logs.slice(0, 60).map((l, i) => html`<li key=${i} class=${'is-' + l.level}>${l.text}</li>`)}</ul>`}</div>`}</div>`;
 }

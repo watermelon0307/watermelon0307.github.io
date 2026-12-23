@@ -1,7 +1,7 @@
 // 執行控制台：逐步的耗時長條、逐行的紀錄、選到那一步的輸入與輸出，可以切換歷次執行。
 import { html, useState, useEffect, useMemo, useRef } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { usePane } from '../../../core/router.mjs';
+import { usePane, go } from '../../../core/router.mjs';
 import { Btn, IconBtn, Icon, Seg, Search, menu, toast, cx } from '../../../core/ui.mjs';
 import { TRIGGER, stateInfo, cancelRun, pauseRun, resumeRun, nodeType, groupOf } from '../../../flow/index.mjs';
 import { NODE_STATES } from '../node-card.mjs';
@@ -60,7 +60,7 @@ export function Console({ s, play, lift = 0 }) {
       ${run ? html`<${Tag} s=${run.status} />${pane.size !== 'narrow' && html`<span class="fe-dock-i">${[run.mode === 'draft' ? '試跑' : START[run.source] || '', run.ms ? fmtMs(run.ms) : '', run.cost ? coinText(run.cost) : ''].filter(Boolean).join('・')}</span>`}` : html`<span class="fe-dock-i">${s.runs.value.length ? `上次 ${dayAt(s.runs.value[0].startedAt)}` : '還沒有執行過'}</span>`}<i class="fe-gap" />
       ${open && run && pane.size !== 'narrow' && html`<${Seg} size="s" value=${tab} options=${[{ v: 'steps', label: '步驟' }, { v: 'log', label: '紀錄', count: run.log?.length || undefined }]} onChange=${setTab} label="看什麼" />`}
       ${live && html`${run.status === 'paused' ? html`<${IconBtn} n="play" size="s" label="繼續" onClick=${() => resumeRun(run.id)} />` : html`<${IconBtn} n="pause" size="s" label="暫停" onClick=${() => { if (pauseRun(run.id) === false) toast('做完現在這一步就會停下來'); }} />`}<${IconBtn} n="square" size="s" label="停止" onClick=${stop} />`}
-      ${run?.status === 'failed' && html`<${Btn} size="s" icon="stethoscope" onClick=${() => { location.hash = '#/flow/doctor/' + run.id; }}>找原因</${Btn}>`}${run && !live && open && pane.size !== 'narrow' && html`<${IconBtn} n="external-link" size="s" label="打開完整的執行面板" onClick=${() => { location.hash = '#/flow/run/' + run.id; }} />`}
+      ${run?.status === 'failed' && html`<${Btn} size="s" icon="stethoscope" onClick=${() => go('#/flow/doctor/' + run.id)}>找原因</${Btn}>`}${run && !live && open && pane.size !== 'narrow' && html`<${IconBtn} n="external-link" size="s" label="打開完整的執行面板" onClick=${() => { location.hash = '#/flow/run/' + run.id; }} />`}
       <${IconBtn} n="history" size="s" label="看別次執行" onClick=${list} /></header>
     ${open && html`<div class="fe-dock-b">${!run ? html`<div class="fe-dock-0"><p>執行一次，這裡會逐步顯示每一步做了什麼、花了多久。</p><div><${Btn} icon="eye" onClick=${() => play('draft')}>試跑一次</${Btn}><small>試跑不會動到任何資料</small></div></div>` : pane.size === 'narrow' ? html`<div class="fe-dock-m">${ask || html`<${Seg} block size="s" value=${tab} options=${[{ v: 'steps', label: '步驟' }, { v: 'log', label: '紀錄' }]} onChange=${setTab} label="看什麼" />${at ? html`<${Detail} run=${run} at=${at} onClose=${() => setAt(null)} />` : tab === 'steps' ? html`<${Bars} s=${s} run=${run} rows=${rows} at=${at} pick=${pick} />` : html`<${Lines} s=${s} run=${run} pick=${pick} />`}`}</div>`
         : html`<div class=${cx('fe-dock-2', (at || ask) && 'has-det')}>${tab === 'steps' ? html`<${Bars} s=${s} run=${run} rows=${rows} at=${at} pick=${pick} />` : html`<${Lines} s=${s} run=${run} pick=${pick} />`}${at && !asks.some((a) => a.key === at) ? html`<${Detail} key=${at} run=${run} at=${at} onClose=${() => setAt(null)} />` : ask}</div>`}</div>`}</section>`;

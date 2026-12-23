@@ -28,7 +28,7 @@ function Pet({ mood }) {
   const now = useRef({}); now.current = { side, held, open, quiet, T, still };
   const tucks = () => phone.peek() && now.current.T.tuck;                           // 手機上平常縮在邊邊
 
-  const tuck = (s, y = settings.peek('mascot.at', {}).y ?? 0.62) => { const m = mv.current, r = m.room(); setSide(s); setPose('idle'); setOpen(false); m.floor = null; const x = s === 'l' ? -m.size * 0.17 : r.right - m.size * 0.83, at = bestSpot({ from: 56, to: Math.max(56 + m.size, r.bottom) }, m.size, y * r.H, (v) => m.covers(x, v)); m.put(x, at.x, 260, 'ease-out'); };
+  const tuck = (s, y = settings.peek('mascot.at', {}).y ?? 0.62) => { const m = mv.current, r = m.room(); setSide(s); setPose('idle'); setOpen(false); m.floor = null; const x = s === 'l' ? r.left - m.size * 0.03 : r.right - m.size * 0.97, at = bestSpot({ from: 56, to: Math.max(56 + m.size, r.bottom) }, m.size, y * r.H, (v) => m.covers(x, v)); m.put(x, at.x, 260, 'ease-out'); };
   const come = async () => { const m = mv.current, r = m.room(); setSide(null); await m.put(clamp(m.x, r.left + 14, r.right - m.size - 14), m.y, 200, 'ease-out'); await m.settle(); };
   const keepAt = (s) => { const m = mv.current, r = m.room(); settings.set('mascot.at', { f: (m.x - r.left) / Math.max(1, r.right - r.left - m.size), side: s || null, y: m.y / r.H }); };
 
@@ -42,12 +42,12 @@ function Pet({ mood }) {
   useEffect(() => { const m = mv.current; m.still = still; if (m.size !== size) { m.stop(); m.y += (m.size - size) * 0.95; m.size = size; side ? tuck(side) : m.settle(); } }, [size, still]);
   // 換頁、開關面板、轉方向：地形變了就重新站好，擋到按鈕就讓開
   useEffect(() => {
-    let t = 0, last = 0; const fit = async () => { const m = mv.current, s = now.current; if (s.held) return; if (s.side) return tuck(s.side); m.stop(); await m.settle(); if (!now.current.quiet) await m.giveWay(); }, later = (ms) => { clearTimeout(t); t = setTimeout(fit, ms); };
+    let t = 0, t2 = 0, last = 0; const again = () => { const s = now.current, m = mv.current; if (!s.held && !s.side && !s.open && !s.quiet && !m.done) m.giveWay(); }, fit = async () => { const m = mv.current, s = now.current; if (s.held) return; if (s.side) return tuck(s.side); m.stop(); await m.settle(); if (!now.current.quiet) await m.giveWay(); }, later = (ms) => { clearTimeout(t); t = setTimeout(fit, ms); };
     const ro = new ResizeObserver(() => later(180)); ro.observe(root.current);
-    const off = effect(() => { route.value; aiOpen.value; askOn.value; bare.value; untracked(() => { setOpen(false); later(520); }); });
+    const off = effect(() => { route.value; aiOpen.value; askOn.value; bare.value; untracked(() => { setOpen(false); later(520); clearTimeout(t2); t2 = setTimeout(again, 2400); }); });
     const scroll = () => { if (Date.now() - last > 9000 && !now.current.side) { last = Date.now(); later(1100); } }; document.addEventListener('scroll', scroll, true);
     const vis = () => setSeen(!document.hidden); document.addEventListener('visibilitychange', vis);
-    return () => { clearTimeout(t); ro.disconnect(); off(); document.removeEventListener('scroll', scroll, true); document.removeEventListener('visibilitychange', vis); };
+    return () => { clearTimeout(t); clearTimeout(t2); ro.disconnect(); off(); document.removeEventListener('scroll', scroll, true); document.removeEventListener('visibilitychange', vis); };
   }, []);
   // 你在打字：停下來、不說話；正好站在輸入框上就走開
   useEffect(() => {
@@ -62,41 +62,50 @@ function Pet({ mood }) {
   // 閒著的時候照個性過日子；有事、被拎著、縮在邊邊、你在打字、分頁在背景時都停下來
   useEffect(() => {
     if (!up || held || open || side || quiet || !seen || mood.state || act) return; const box = {}, m = mv.current; let live = true;
-    (async () => { let first = true; while (live) { const n = nextIdle({ nature, hour, canWalk: T.walk && !still && !bare.peek(), acts: acts().filter((a) => a.auto && a.steps?.length) }); if (!first && n.act) { setAct(n.act); return; } if (!first && n.walk) await m.stroll(); if (!live) return; setPose(n.state); first = false; await after(n.ms, box); } })();
+    (async () => { let first = true; while (live) { await m.giveWay(); if (!live) return; const n = nextIdle({ nature, hour, canWalk: T.walk && !still && !bare.peek(), acts: acts().filter((a) => a.auto && a.steps?.length) }); if (!first && n.act) { setAct(n.act); return; } if (!first && n.walk) await m.stroll(); if (!live) return; setPose(n.state); first = false; await after(n.ms, box); } })();
     return () => { live = false; clearTimeout(box.t); box.ok?.(); m.stop(); setPose((p) => (p === 'walk' ? 'idle' : p)); };
   }, [up, held, open, side, quiet, seen, mood.state, nature, hour, act, T.walk, still]);
   // 自訂動作：一步一步演完
   const [step, setStep] = useState(0); useEffect(() => { if (!act) return; if (held || side || quiet || mood.state || step >= act.steps.length) { setAct(null); setStep(0); return; } const t = setTimeout(() => setStep(step + 1), clamp(act.steps[step].sec || 2, 0.5, 60) * 1000); return () => clearTimeout(t); }, [act, step, held, side, quiet, mood.state]);
-  // 縮在邊邊時有事發生：探出來一下再回去
-  useEffect(() => { if (!side || !mood.state || mood.why === 'music' || mood.why === 'focus') return; const s = side; let live = true; come(); return () => { if (live) { live = false; if (tucks()) timer.current = setTimeout(() => !now.current.open && !now.current.held && tuck(s), 1200); } }; }, [mood.state, mood.at]);
+  // 探出來之後要縮回哪一邊：記著，等選單關了、事情也做完了才回去
+  const back = useRef(null), goBack = (s, ms) => { back.current = s; clearTimeout(timer.current); timer.current = setTimeout(() => { if (now.current.open || now.current.held) return; back.current = null; tuck(s); }, ms); };
+  useEffect(() => { const s = side || back.current; if (!s || !mood.state || mood.why === 'music' || mood.why === 'focus') return; clearTimeout(timer.current); if (side) { back.current = side; come(); } return () => { if (back.current && tucks()) goBack(back.current, 1200); }; }, [mood.state, mood.at]);
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const down = (e) => { if (e.button) return; const m = mv.current; clearTimeout(timer.current); m.stop(); drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: m.here(), moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 合成事件沒有指標可以抓 */ } };
-  const move = (e) => { const d = drag.current; if (!d || e.pointerId !== d.id || d.over) return; const x = e.clientX - d.x, y = e.clientY - d.y; if (!d.moved) { if (Math.hypot(x, y) < 6 || !T.drag) return; d.moved = true; setHeld(true); setOpen(false); setSide(null); } const R = root.current.getBoundingClientRect(); mv.current.put(clamp(d.at.x + x, -size * 0.4, R.width - size * 0.6), clamp(d.at.y + y, -size * 0.2, R.height - size * 0.7)); };
+  const move = (e) => { const d = drag.current; if (!d || e.pointerId !== d.id || d.over) return; const x = e.clientX - d.x, y = e.clientY - d.y; if (!d.moved) { if (Math.hypot(x, y) < 6 || !T.drag) return; d.moved = true; back.current = null; setHeld(true); setOpen(false); setSide(null); } const R = root.current.getBoundingClientRect(); mv.current.put(clamp(d.at.x + x, -size * 0.4, R.width - size * 0.6), clamp(d.at.y + y, -size * 0.2, R.height - size * 0.7)); };
   const drop = async () => { const d = drag.current; if (!d || d.over) return; d.over = true; if (!d.moved) return; const m = mv.current, r = m.room(), s = sideAt(m.x, size, r); setHeld(false); if (s) { tuck(s, m.y / r.H); keepAt(s); return; } await m.settle(); keepAt(null); m.giveWay(); };
-  const tap = async () => { if (drag.current?.moved) { drag.current = null; return; } drag.current = null; if (!T.tap) return; if (open) return close(); const s = side; if (s) await come(); mv.current.stop(); setAct(null); setHello(true); setPoke((n) => n + 1); setOpen(s || true); };
-  const close = () => { const from = open; setOpen(false); if (typeof from === 'string' && tucks()) timer.current = setTimeout(() => !now.current.held && tuck(from), 1600); };
-  useEffect(() => { if (!open) return; const t = setTimeout(() => setHello(false), 2600), out = (e) => !root.current?.contains(e.target) && close(), esc = (e) => e.key === 'Escape' && close(); addEventListener('pointerdown', out, true); addEventListener('keydown', esc); return () => { clearTimeout(t); setHello(false); removeEventListener('pointerdown', out, true); removeEventListener('keydown', esc); }; }, [open]);
+  const tap = async () => { if (drag.current?.moved) { drag.current = null; return; } drag.current = null; if (!T.tap) return; if (open) return close(); const s = side; if (s) await come(); mv.current.stop(); setAct(null); setHello(true); setPoke((n) => n + 1); setOpen(s || back.current || true); };
+  const close = () => { const from = open; setOpen(false); if (typeof from === 'string' && tucks()) goBack(from, 1600); };
+  useEffect(() => { if (!open) return; const t = setTimeout(() => setHello(false), 2600), out = (e) => !root.current?.contains(e.target) && close(), esc = (e) => { if (e.key !== 'Escape') return; close(); root.current?.querySelector('.mp-hit')?.focus({ preventScroll: true }); }; addEventListener('pointerdown', out, true); addEventListener('keydown', esc); return () => { clearTimeout(t); setHello(false); removeEventListener('pointerdown', out, true); removeEventListener('keydown', esc); }; }, [open]);
   const keys = (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], m = mv.current; if (!d || side || !m.floor || !T.drag) return; e.preventDefault(); setOpen(false); m.stop(); m.walkTo(clamp(m.x + d * size * 0.7, m.floor.from, m.floor.to - size)).then((ok) => ok && keepAt(null)); };
 
-  const state = held ? 'hang' : side ? 'peek' : hello ? 'wave' : mood.state || act?.steps[step]?.state || pose, words = T.talk && !quiet && !open && !held ? mood.say || (act && !step ? act.say : '') : '';
+  const state = held ? 'hang' : side ? 'peek' : hello ? 'wave' : pose === 'walk' ? 'walk' : mood.state || act?.steps[step]?.state || pose, words = T.talk && !quiet && !open && !held ? mood.say || (act && !step ? act.say : '') : '';
   return html`<div class="mp-root" ref=${root} data-state=${state} data-why=${mood.why || ''}>
     <div class=${cx('mp', up && 'is-up', side && 'is-' + side, held && 'is-held')} ref=${el} style=${{ '--s': size + 'px', '--dir': flip && state === 'walk' ? -1 : 1 }}>
       <div class="mp-in"><${Body} state=${state} size=${size} body=${body} flip=${flip && state === 'walk'} still=${still} poke=${poke} key=${body?.id || 'chizu'} /></div>
       ${mood.burst && T.fx && !still && !side && html`<${Burst} key=${mood.at} />`}
       ${(T.tap || T.drag) && html`<button type="button" class="mp-hit" aria-label="芝芝" aria-haspopup=${T.tap ? 'dialog' : undefined} aria-expanded=${T.tap ? !!open : undefined} onPointerDown=${down} onPointerMove=${move} onPointerUp=${drop} onPointerCancel=${drop} onClick=${tap} onKeyDown=${keys} />`}
     </div>
-    ${open ? html`<${Bubble} mv=${mv.current} mood=${mood} close=${close} play=${(a) => { setOpen(false); setStep(0); setAct(a); }} />` : up && words && !side ? html`<${Words} key=${words} mv=${mv.current} text=${words} />` : null}
+    ${open ? html`<${Bubble} mv=${mv.current} mood=${mood} close=${close} play=${(a) => { setOpen(false); setStep(0); setAct(a); }} />` : up && words && !side ? html`<${Words} key=${words} mv=${mv.current} text=${words} state=${state} />` : null}
   </div>`;
 }
 
 // 泡泡掛在頭上：不超出畫面，小尾巴指著牠。位置用「要去的地方」算，落到一半也不會對不準
-function useAnchor(mv, w) { const ref = useRef(), [p, set] = useState(null); useLayoutEffect(() => { const r = mv.room(), at = { x: mv.x, y: mv.y }, c = at.x + mv.size / 2, W = Math.min(w || ref.current.offsetWidth, r.W - 20), left = clamp(c - W / 2, 10, r.W - W - 10); set({ left: left + 'px', bottom: Math.max(8, r.H - at.y - mv.size * 0.06) + 'px', '--tip': clamp(c - left, 18, W - 18) + 'px', ...(w && { width: W + 'px' }) }); }, []); return [ref, p || { opacity: 0 }]; }
-function Words({ mv, text }) { const [ref, style] = useAnchor(mv); return html`<p class="mp-say" ref=${ref} style=${style} aria-hidden="true">${text}</p>`; }
+function useAnchor(mv, { w, lift = 0.05 } = {}) {
+  const ref = useRef(), [p, set] = useState(null);
+  useLayoutEffect(() => {
+    const fit = () => { if (!ref.current) return; const r = mv.room(), c = mv.x + mv.size / 2, W = Math.min(w || ref.current.offsetWidth, r.W - 20), left = clamp(c - W / 2, 10, r.W - W - 10); set({ left: left + 'px', bottom: Math.max(8, r.H - mv.y + mv.size * lift) + 'px', '--tip': clamp(c - left, 18, W - 18) + 'px', ...(w && { width: W + 'px' }) }); };
+    fit(); mv.watch = fit; return () => { if (mv.watch === fit) mv.watch = null; };
+  }, [lift]);
+  return [ref, p || { opacity: 0 }];
+}
+// 開心時會跳起來，泡泡要再高一點才不會壓到帽子
+function Words({ mv, text, state }) { const [ref, style] = useAnchor(mv, { lift: state === 'happy' ? 0.17 : 0.05 }); return html`<p class="mp-say" ref=${ref} style=${style} aria-hidden="true">${text}</p>`; }
 
 const hi = (mood) => (mood.why === 'focus' ? '專注中，我會小聲一點' : alerts.peek()[0]?.title ? `別忘了：${alerts.peek()[0].title}` : `${greeting()}，要做什麼？`);
 function Bubble({ mv, mood, close, play }) {
-  const [ref, style] = useAnchor(mv, 232), shows = acts().filter((a) => a.steps?.length).slice(0, 3), run = (fn) => () => { close(); fn(); };
+  const [ref, style] = useAnchor(mv, { w: 232 }), shows = acts().filter((a) => a.steps?.length).slice(0, 3), run = (fn) => () => { close(); fn(); };
   useEffect(() => { if (document.activeElement?.closest?.('.mp') && !phone.peek()) ref.current?.querySelector('.mp-go')?.focus({ preventScroll: true }); }, []);
   const leave = () => { hidePet(); toast('芝芝回房間了', { icon: 'house', action: { label: '叫牠回來', run: () => showPet() } }); };
   const list = [['message-circle', '問芝芝', () => showAI(true)], ['square-pen', '記一筆', () => openCapture()], ['timer', mood.why === 'focus' ? '看這次的專注' : '開始專注', () => go(mood.why === 'focus' ? '#/focus' : '#/focus?start=' + settings.peek('focus.minutes', 25))], ['house', '讓牠回房間', leave]];

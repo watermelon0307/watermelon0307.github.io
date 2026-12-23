@@ -64,7 +64,7 @@ export function syncPopup(s) {
   if (q === p.q) return;
   const items = LISTS[p.kind](s, q.trim(), p);
   if (!items.length && q) return closePopup(s);
-  s.popup.value = { ...p, q, items, i: 0 };
+  s.popup.value = { ...p, q, items, i: items[0]?.quiet ? -1 : 0 };
 }
 export function popupKey(s, e) {
   const p = s.popup.peek(), n = p.items.length;
@@ -151,7 +151,7 @@ function atItems(s, q) {
   const w = q.toLowerCase(), people = store.all('person').filter((p) => !w || hit(w, p.title, p.nick)).slice(0, 6);
   const rows = people.map((p) => ({ id: p.id, section: '人物', icon: 'user', name: titleOf(p), note: p.company || '', pick: (s, r) => swap(s, r, personRuns(p), { label: '提到人物' }) }));
   const free = q && !found?.date && !people.some((p) => titleOf(p) === q) && q.length <= 20 && !/\s/.test(q);
-  if (free) rows.push({ id: 'new', section: '人物', icon: 'user-plus', name: `新增人物「${q}」`, pick: (s, r) => swap(s, r, personRuns(store.create('person', { title: q }, { label: `新增人物「${q}」` })), { label: '提到人物' }) });
+  if (free) rows.push({ id: 'new', quiet: true, section: '人物', icon: 'user-plus', name: `新增人物「${q}」`, pick: (s, r) => swap(s, r, personRuns(store.create('person', { title: q }, { label: `新增人物「${q}」` })), { label: '提到人物' }) });
   return [...days, ...rows];
 }
 const personRuns = (p) => parseInline(`[@${titleOf(p).replace(/[[\]\\]/g, '')}](#/contacts/${p.id})`);
@@ -161,7 +161,8 @@ function tagItems(s, q) {
   const put = (t) => (s, r) => swap(s, r, textRun('#' + t, NONE), { label: '加標籤' });
   const rows = names.filter((t) => !/\s/.test(t) && (!w || t.toLowerCase().includes(w))).sort((a, b) => hit(w, b) - hit(w, a)).slice(0, 7).map((t) => ({ id: t, icon: 'hash', name: t, pick: put(t) }));
   const exact = own.has(q) || allTags().some((x) => x[0] === q);
-  return q && !exact ? [...rows, { id: 'new', icon: 'plus', name: `新的標籤「${q}」`, pick: put(q) }] : q ? [{ id: q, icon: 'hash', name: q, pick: put(q) }, ...rows] : rows;
+  // quiet：先不選它，按 Enter 照樣換行；要用方向鍵或點一下才算
+  return q && !exact ? [...rows, { id: 'new', quiet: true, icon: 'plus', name: `新的標籤「${q}」`, pick: put(q) }] : q ? [{ id: q, quiet: true, icon: 'hash', name: q, pick: put(q) }, ...rows] : rows;
 }
 
 // ── 畫面 ──

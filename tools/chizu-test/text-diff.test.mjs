@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { diffWords, diffLines, diffBlocks, summarizeDiff, merge3 } from '../../chizu/text/diff.mjs';
+import { cpu } from './cpu.mjs';
 
 let seed = 41;
 const rnd = (n) => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * n); };
@@ -134,7 +135,7 @@ test('三方合併：整個物件丟進來也可以，標籤兩邊加的都加�
 });
 
 test('夠快：一萬五千字改四百處在一秒內', () => {
-  const a = Array.from({ length: 1500 }, line), b = edit(a, 400), t = performance.now();
+  const a = Array.from({ length: 1500 }, line), b = edit(a, 400), t = cpu();
   diffWords(a.join('\n'), b.join('\n'));
-  assert.ok(performance.now() - t < 1000);
+  assert.ok(cpu() - t < 1000);
 });

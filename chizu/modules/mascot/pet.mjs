@@ -3,10 +3,9 @@
 import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
 import { cheer } from '../../mascot/doing.mjs';
+import { SIZES, NATURES } from './brain.mjs';
+export { SIZES, SIZE_LIST, NATURES } from './brain.mjs';
 
-export const SIZES = { s: 84, m: 112, l: 148 };
-export const SIZE_LIST = [{ v: 's', label: '小' }, { v: 'm', label: '中' }, { v: 'l', label: '大' }];
-export const NATURES = [{ v: 'walk', label: '愛散步', icon: 'footprints' }, { v: 'sleepy', label: '愛睡', icon: 'moon-star' }, { v: 'quiet', label: '安靜', icon: 'sofa' }];
 export const WHEN = [['always', '平常就在'], ['focus', '專注的時候'], ['music', '播放聲音的時候'], ['think', '芝芝在想的時候'], ['flow', '自動化在跑的時候'], ['remind', '有提醒的時候'], ['done', '完成待辦的時候']];
 export const TOUCH = [['tap', '點一下打招呼、開小選單'], ['drag', '拖著牠走'], ['walk', '自己散步'], ['look', '眼睛跟著游標'], ['talk', '冒出一句話'], ['fx', '完成時撒星星'], ['tuck', '手機上縮在邊邊']];
 const allOn = (list) => Object.fromEntries(list.map(([k]) => [k, true])), key = (k) => 'mascot.' + k;

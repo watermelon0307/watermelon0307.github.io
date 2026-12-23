@@ -8,6 +8,7 @@ import { changedFields } from '../../chizu/fmt/md-typed.mjs';
 import { zip, unzip, toText } from '../../chizu/fmt/zip.mjs';
 import { parseXml, xmlText } from '../../chizu/fmt/xml.mjs';
 import { findAll } from '../../chizu/fmt/html-parse.mjs';
+import { cpu } from './cpu.mjs';
 
 const PNG = new Uint8Array(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACUAAAAVCAIAAABOhrD5AAAAJ0lEQVR42mM8oWHDQEfAxEBfMGrfqH2j9o3aN2rfqH2j9o3aRykAAI05AVYiX9gTAAAAAElFTkSuQmCC', 'base64'));
 const show = (blocks) => blocks.map((b) => { const f = changedFields(b); delete f.content; if (f.blobId) f.blobId = 'blob'; if (b.type === 'columns') f.cols = b.cols.map((c) => show(c.blocks).join(' / ')); return '  '.repeat(b.indent) + b.type + (b.content ? ' ' + JSON.stringify(b.content) : '') + (Object.keys(f).length ? ' ' + JSON.stringify(f) : ''); });
@@ -83,5 +84,5 @@ test('打不開的檔：說得出是什麼、該怎麼辦', () => {
 
 test('一百頁的 Word 三秒內讀寫完', () => {
   const blocks = Array.from({ length: 6000 }, (_, i) => newBlock(['paragraph', 'bullet', 'numbered', 'heading', 'checkbox'][i % 5], { content: `第 ${i} 段，雨下了一整夜，**巷口**的燈還亮著，[書店](https://a.com/${i})的門半掩。` }));
-  const t = performance.now(), back = docxToBlocks(blocksToDocx({ title: '長', blocks })), ms = performance.now() - t; assert.equal(back.blocks.length, blocks.length); assert.equal(back.blocks[4000].content, blocks[4000].content); assert.ok(ms < 3000, Math.round(ms) + ' ms');
+  const t = cpu(), back = docxToBlocks(blocksToDocx({ title: '長', blocks })), ms = cpu() - t; assert.equal(back.blocks.length, blocks.length); assert.equal(back.blocks[4000].content, blocks[4000].content); assert.ok(ms < 3000, Math.round(ms) + ' ms');
 });

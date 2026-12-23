@@ -7,6 +7,7 @@ import { Guard } from '../core/ui/base.mjs';
 import { toast } from '../core/ui/overlay.mjs';
 import { store } from '../core/store.mjs';
 import { setTaskDone } from '../core/agenda.mjs';
+import { today, fmtRelDay } from '../core/time.mjs';
 import { listNumbers, hiddenIds, RICH_TYPES } from '../fmt/blocks.mjs';
 import { blockType, blockName, isTextType, blocksSig } from './registry.mjs';
 import { toneOf } from './blocks-text.mjs';
@@ -16,6 +17,8 @@ import { make, iconEl, drawRuns, readRuns, isDrawn, offsetIn, pointAt } from './
 import { drawAtom, onNames } from './links.mjs';
 import { History } from './history.mjs';
 
+const ECHO = 120;
+const sameBlock = (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const samePoint = (a, b) => a.id === b.id && a.off === b.off;
 export const sameSel = (a, b) => a === b || (!!a && !!b && samePoint(a.anchor, b.anchor) && samePoint(a.focus, b.focus));
 const CK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.6l3.6 3.5 7.4-8"/></svg>';
@@ -37,7 +40,7 @@ export class Surface {
     root._surface = this;
     wire?.(this);
     this.history = new History();
-    this.sent = new WeakSet();
+    this.recent = [];                      // 剛送出去的幾版內容，用來認出外面慢半拍的回音
     this.doc = blocks?.length ? blocks : [M.paragraph()];
     this.draw();
     this.stops = [
@@ -48,6 +51,7 @@ export class Surface {
     ];
   }
   destroy() {
+    clearTimeout(this.behind);
     this.stops.forEach((f) => f());
     for (const row of this.rows.values()) this.unmount(row);
     this.rows.clear();
@@ -87,9 +91,26 @@ export class Surface {
     this.tick.value++;
   }
   emit(info) {
-    this.sentAt = performance.now();
-    this.sent.add(this.doc);
+    const now = performance.now();
+    this.recent = this.recent.filter((r) => now - r.t < ECHO);
+    this.recent.push({ t: now, doc: this.doc, info });
     this.opts.onChange?.(this.doc, info);
+  }
+  // 外面送進來的：內容一樣的沿用，不必重畫；慢半拍、其實是我們剛剛送出去的舊內容也不理它，不然連續打字會被吃掉
+  withMine(blocks) {
+    const now = performance.now(), recent = this.recent.filter((r) => now - r.t < ECHO), mine = new Map(this.doc.map((b) => [b.id, b]));
+    let news = false, late = false;
+    const next = blocks.map((b) => {
+      const had = mine.get(b.id);
+      if (had && sameBlock(had, b)) return had;
+      if (recent.some((r) => { const o = r.doc.find((x) => x.id === b.id); return o && sameBlock(o, b); })) { late = true; return had || b; }
+      news = true;
+      return b;
+    });
+    const shape = (d) => d.length === next.length && d.every((b, i) => b.id === next[i].id);
+    if (news || !(shape(this.doc) || recent.some((r) => shape(r.doc)))) return next;
+    if (late || !shape(this.doc)) this.behind = setTimeout(() => this.emit(recent.at(-1).info), ECHO * 2);         // 之後都沒有送新的來，就再告訴外面一次，存檔才會是最新的
+    return this.doc;
   }
   update(id, patch, { merge, label = '修改內容' } = {}) {
     const i = M.indexOf(this.doc, id);
@@ -100,9 +121,10 @@ export class Surface {
   }
   // 外面換掉內容（復原、同步、芝芝修改）：只重畫不一樣的，游標留在原本的字旁邊
   load(blocks) {
+    clearTimeout(this.behind);
+    if (!blocks?.length && this.doc.length === 1 && this.doc[0].type === 'paragraph' && M.isBlank(this.doc[0])) return;          // 兩邊都是空的，不用換
+    if (blocks !== this.doc && blocks?.length) blocks = this.withMine(blocks);
     if (blocks === this.doc) return;
-    if (this.sent.has(blocks) && performance.now() - this.sentAt < 60) return;           // 外面慢半拍，還在回我們前一個字的內容
-    if (blocks?.length) { const old = new Map(this.doc.map((b) => [b.id, b])); blocks = blocks.map((b) => { const had = old.get(b.id); return had && had !== b && JSON.stringify(had) === JSON.stringify(b) ? had : b; }); }       // 內容一樣就沿用，不必整篇重畫
     if (this.composing) return this.loadLater(blocks);
     const next = blocks?.length ? blocks : [M.paragraph()], prev = this.doc, sel = this.sel && this.carry(prev, next, this.sel), had = this.hasFocus();
     this.doc = next;
@@ -197,7 +219,7 @@ export class Surface {
   dressA11y(row, b) {
     const t = row._txt, head = b.type === 'heading';
     if (head) { t.setAttribute('role', 'heading'); t.setAttribute('aria-level', b.level); }
-    if (b.type !== 'paragraph') { row.setAttribute('role', 'group'); row.setAttribute('aria-roledescription', blockName(b)); row.setAttribute('aria-label', blockName(b)); }
+    if (b.type !== 'paragraph') { row.setAttribute('role', 'group'); row.setAttribute('aria-label', blockName(b)); }
   }
   isChecked(b) { const t = b.taskId && store.peek(b.taskId); return t && !t.deletedAt ? t.status === 'done' : !!b.checked; }
   dressCheck(id, row = this.rows.get(id)) {
@@ -207,6 +229,18 @@ export class Surface {
     row._mk.classList.toggle('is-linked', !!row._b.taskId);
     row._mk.setAttribute('aria-checked', on);
     row._mk.setAttribute('aria-label', (on ? '取消完成：' : '完成：') + (readableOf(M.runsOf(row._b)).slice(0, 40) || '這一項'));
+    this.dressDue(row, on);
+  }
+  // 右邊的期限；已經是真的待辦的話，點下去可以打開它
+  dressDue(row, on) {
+    const task = row._b.taskId && store.peek(row._b.taskId), real = task && !task.deletedAt, due = real ? task.due : row._b.due, key = `${due || ''}|${!!real}|${on}`;
+    if (row._due === key) return;
+    row._due = key;
+    row.querySelector(':scope > .ed-due')?.remove();
+    if (!due && !real) return;
+    const el = make(real ? 'button' : 'span', 'ed-due' + (due && !on && due < today() ? ' is-late' : ''), { contenteditable: 'false', ...(real ? { type: 'button', tabindex: '-1', 'data-act': 'task', 'aria-label': (due ? fmtRelDay(due) + '，' : '') + '打開這件待辦' } : {}) });
+    el.append(due ? fmtRelDay(due) : iconEl('arrow-up-right'));
+    row.append(el);
   }
   drawText(row, host) {
     drawRuns(row._txt, M.runsOf(row._b), { host, atom: (el, atom) => drawAtom(el, atom, this.doc) });

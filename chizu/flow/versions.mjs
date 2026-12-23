@@ -15,6 +15,7 @@ const lines = new Map();
 export function saveVersion(flowId, note = '') { const next = (lines.get(flowId) || Promise.resolve()).catch(() => {}).then(() => keep(flowId, note)); lines.set(flowId, next); return next; }
 async function keep(flowId, note) {
   const flow = store.peek(flowId); if (!flow || flow.deletedAt) return null; const old = await listOf(flowId), last = old[0], changes = last ? diffFlows(last.data, flow) : []; if (last && !changes.length && !note) return last.key;
+  if (last && !changes.length && !last.label) { const { key, ...same } = last; await db.delVersions([key]); return db.addVersion({ ...same, label: note }); }   // 剛才自動留的就是這一版，替它取名字就好
   if (last && changes.length) store.update(flowId, { version: bumpVersion(last.data.version || '1.0.0', sizeOf(changes)) }, { undo: false, keepTime: true, label: '更新版本' });
   const text = changes.map((c) => c.text), reason = !last ? '第一個版本' : text.length > 3 ? `${text.slice(0, 3).join('；')}，還有 ${text.length - 3} 處` : text.join('；') || '沒有變動', key = await db.addVersion({ obj: flowId, at: nowISO(), reason, label: note, changes, data: structuredClone(store.peek(flowId)) });
   const extra = old.slice(KEEP - 1).filter((v) => !v.label).map((v) => v.key); if (extra.length) await db.delVersions(extra); return key;
@@ -25,6 +26,8 @@ export async function restoreFlowVersion(flowId, key) {
   await saveVersion(flowId, ''); const { id, kind, createdAt, updatedAt, deletedAt, version, syncStatus, granted, enabled, enabledAt, lastRun, pinned, archived, ...data } = v.flow;
   store.update(flowId, data, { label: `回到版本 ${v.version}` }); await saveVersion(flowId, `還原到 ${v.version}`); return store.peek(flowId);
 }
+/** 每一條都看一次，有改過還沒留的就補上（關掉芝芝之前來不及留的） */
+export async function saveAllVersions() { for (const f of store.all('flow')) if (!f.deletedAt) await saveVersion(f.id); }
 /** 值班的那一頁負責自動留版本 */
 export function watchVersions(signal) {
   const timers = new Map(), later = (id) => { clearTimeout(timers.get(id)); timers.set(id, setTimeout(() => { timers.delete(id); saveVersion(id).catch((e) => console.warn('版本沒有留成功', e)); }, QUIET)); };

@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sheet, decodeText, detectDelimiter, fromCSV, parseDelimited, toCSV, toDelimited } from '../../chizu/calc/sheet.mjs';
+import { cpu } from './cpu.mjs';
 
 const NOW = '2026-12-24T09:30:00+08:00';
 const bytes = (...list) => Uint8Array.from(list);
@@ -66,8 +67,8 @@ test('來回：匯出再匯入，內容一樣', () => {
 
 test('大檔：十萬列在幾秒內讀完、寫完', () => {
   const line = Array.from({ length: 100000 }, (_, i) => `${i},"品項 ${i % 97}, 大",${(i * 1.25).toFixed(2)},2026-12-${String(i % 28 + 1).padStart(2, '0')}`).join('\r\n');
-  const t = performance.now(), { sheets } = fromCSV(line), read = performance.now() - t;
-  const s = new Sheet(sheets[0], { now: NOW }), t2 = performance.now(), out = toCSV(s, { bom: false, as: 'value' }), write = performance.now() - t2;
+  const t = cpu(), { sheets } = fromCSV(line), read = cpu() - t;
+  const s = new Sheet(sheets[0], { now: NOW }), t2 = cpu(), out = toCSV(s, { bom: false, as: 'value' }), write = cpu() - t2;
   assert.deepEqual([s.value('A100000'), s.value('B100000'), s.value('C100000')], [99999, `品項 ${99999 % 97}, 大`, 124998.75]);
   assert.equal(out.split('\r\n').length, 100001);
   assert.ok(read < 5000 && write < 5000, `讀 ${Math.round(read)} 毫秒、寫 ${Math.round(write)} 毫秒`);

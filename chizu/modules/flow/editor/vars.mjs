@@ -1,6 +1,7 @@
 // 變數：依來源分組的挑選單，和把 {{calendar.events}} 顯示成「行程 › 行程清單」的輸入框。
-import { html, render, useState, useMemo, useRef, useEffect, useLayoutEffect } from '../../../core/lib.mjs';
-import { Icon, IconBtn, Search, popover, menu, prompt, cx, isPhone } from '../../../core/ui.mjs';
+import { html, render, useState, useMemo, useRef, useLayoutEffect } from '../../../core/lib.mjs';
+import { Icon, IconBtn, Search, popover, menu, prompt, cx, isPhone, useAsync } from '../../../core/ui.mjs';
+import { secrets, secretsSig } from '../../../core/secrets.mjs';
 import { TRIGGER, variablesFor, split, toText } from '../../../flow/index.mjs';
 import { varInfo, varText, cutPipes, fieldName } from './words.mjs';
 
@@ -28,15 +29,24 @@ function inside(v) {
 }
 
 const VarRow = ({ v, sub, open, onOpen, onPick }) => html`<div class=${cx('fe-vr', sub && 'is-sub')}><button type="button" class="fe-vr-b" onClick=${() => onPick(v.path)}><span><b>${v.name}</b>${!sub && typeName(v.type) && html`<em>${typeName(v.type)}</em>`}</span><small class=${v.demo ? 'is-demo' : ''}>${peekText(v.value) || (sub ? '' : '還沒有值')}</small></button>${onOpen && html`<${IconBtn} n=${open ? 'chevron-down' : 'chevron-right'} size="s" label=${open ? '收起' : `看「${v.name}」裡面有什麼`} onClick=${onOpen} />`}</div>`;
+// 送網路要求時可以帶上機密：這裡只列名稱，值要到送出那一刻才由機密保管處放進去
+const WITH_KEYS = ['http.request'];
+function Keys({ q, onPick }) {
+  const [list] = useAsync(() => secrets.list(), [secretsSig.value]), hit = (list || []).filter((k) => !q || k.name.toLowerCase().includes(q)); if (!hit.length) return null;
+  return html`<section class="t-cocoa"><h4><${Icon} n="key-round" />機密</h4>${hit.map((k) => html`<div key=${k.name}><div class="fe-vr"><button type="button" class="fe-vr-b" onClick=${() => onPick('secret:' + k.name)}><span><b>${k.name}</b></span><small>送出時才帶上，流程裡只留名稱</small></button></div></div>`)}</section>`;
+}
 /** 變數清單。onPick(路徑) */
 export function VarList({ s, id, onPick, auto, want }) {
-  const [q, setQ] = useState(''), [open, setOpen] = useState(null), all = varsFor(s, id);
+  const [q, setQ] = useState(''), [open, setOpen] = useState(null), box = useRef(), all = varsFor(s, id), keys = WITH_KEYS.includes(s.node(id)?.type);
+  // 浮窗擺好位置之前是隱藏的，輸入框自己先設成看得見才拿得到焦點
+  useLayoutEffect(() => { const el = auto && !isPhone.peek() && box.current?.querySelector('input'); if (el) { el.style.visibility = 'visible'; el.focus({ preventScroll: true }); } }, []);
   const list = useMemo(() => { const w = q.trim().toLowerCase(), l = w ? all.filter((v) => `${v.name} ${v.label} ${v.path}`.toLowerCase().includes(w)) : all, by = new Map(); for (const v of l) (by.get(v.node) || by.set(v.node, []).get(v.node)).push(v); return [...by.values()]; }, [q, s.flow.value, s.states.value, s.tests.value, id]);
   // 最近的一步排最上面，最常用；共用的放最後
   const order = [...list].sort((a, b) => rank(a[0].node) - rank(b[0].node)); function rank(n) { return n === 'global' ? 900 : n === 'vars' ? 800 : n === TRIGGER ? 700 : -all.findIndex((v) => v.node === n); }
-  return html`<div class="fe-vl"><${Search} placeholder="找變數" value=${q} onInput=${setQ} auto=${auto && !isPhone.peek()} /><div class="fe-vl-l">
-    ${order.map((g) => html`<section key=${g[0].node} class=${`t-${g[0].tone}`}><h4><${Icon} n=${g[0].icon || 'circle'} />${g[0].label}</h4>${g.map((v) => { const kids = inside(v), on = open === v.path || (!!q.trim() && false); return html`<div key=${v.path}><${VarRow} v=${v} open=${on} onOpen=${kids.length ? () => setOpen(on ? null : v.path) : null} onPick=${onPick} />${on && kids.map((k) => html`<${VarRow} key=${k.path} v=${{ ...k, demo: v.demo }} sub onPick=${onPick} />`)}</div>`; })}</section>`)}
-    ${!order.length && html`<p class="fe-none">找不到「${q}」</p>`}</div><p class="fe-vl-f">${want ? `這一格要${want}。` : ''}斜體是示範資料，跑過一次就會換成真的。</p></div>`;
+  const sec = (g) => html`<section key=${g[0].node} class=${`t-${g[0].tone}`}><h4><${Icon} n=${g[0].icon || 'circle'} />${g[0].label}</h4>${g.map((v) => { const kids = inside(v), on = open === v.path; return html`<div key=${v.path}><${VarRow} v=${v} open=${on} onOpen=${kids.length ? () => setOpen(on ? null : v.path) : null} onPick=${onPick} />${on && kids.map((k) => html`<${VarRow} key=${k.path} v=${{ ...k, demo: v.demo }} sub onPick=${onPick} />`)}</div>`; })}</section>`;
+  return html`<div class="fe-vl" ref=${box}><${Search} placeholder="找變數" value=${q} onInput=${setQ} onEnter=${() => { const v = order[0]?.[0]; if (v && q.trim()) onPick(v.path); }} /><div class="fe-vl-l">
+    ${order.filter((g) => g[0].node !== 'global').map(sec)}${keys && html`<${Keys} q=${q.trim().toLowerCase()} onPick=${onPick} />`}${order.filter((g) => g[0].node === 'global').map(sec)}
+    ${!order.length && !keys && html`<p class="fe-none">${q.trim() ? `找不到「${q}」` : '前面還沒有步驟，這裡還沒有東西可以挑'}</p>`}</div><p class="fe-vl-f">${want ? `這一格要${want}。` : ''}斜體是示範資料，跑過一次就會換成真的。</p></div>`;
 }
 export const pickVar = (anchor, s, id, { want } = {}) => popover(anchor, ({ close }) => html`<div class="fe-pick is-var"><header><b>插入變數</b></header><${VarList} s=${s} id=${id} auto want=${want} onPick=${(p) => close(p)} /></div>`, { width: 340, cls: 'fe-pick-pop' }).done.then((v) => (typeof v === 'string' ? v : null));
 

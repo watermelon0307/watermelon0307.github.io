@@ -1,6 +1,6 @@
 // 一筆資料的完整樣子：標題、欄位一行一行、關聯、內文。openRecord() 用側邊面板打開（手機是底部面板），<RecordPage/> 是整頁。
 import { html, useState, useEffect, useRef } from '../core/lib.mjs';
-import { cx, Icon, IconBtn, Btn, Area, Img, Relations, Empty, sheet, menu, toast, pickIcon, pickFiles, openObject } from '../core/ui.mjs';
+import { cx, Icon, IconBtn, Btn, Area, Img, Relations, addLink, Empty, sheet, menu, toast, pickIcon, pickFiles, openObject } from '../core/ui.mjs';
 import { store } from '../core/store.mjs';
 import { titleOf } from '../core/registry.mjs';
 import { fmtAgo } from '../core/time.mjs';
@@ -17,13 +17,12 @@ function split(source, item, all) {
 }
 export function FieldForm({ source: given, item, full, readonly, children }) {
   const source = fresh(given), o = store.get(item.id), [all, setAll] = useState(false); if (!o || o.deletedAt) return html`<${Empty} small icon="trash" title="這一筆已經刪除了" action=${o && html`<${Btn} onClick=${() => store.restore(o.id)}>救回來</${Btn}>`} />`;
-  const ro = readonly || source.readonly, [first, rest] = split(source, o, all), set = (f, v) => { try { source.set([o.id], f.id, v); } catch (e) { toast(e.message, { tone: 'warn' }); } };
+  const ro = readonly || source.readonly, links = store.linksOf(o.id).length, [first, rest] = split(source, o, all), set = (f, v) => { try { source.set([o.id], f.id, v); } catch (e) { toast(e.message, { tone: 'warn' }); } };
   const name = html`<div class="vw-fh">${!ro && html`<button type="button" class="vw-fh-i" aria-label="換圖示" onClick=${async (e) => { const v = await pickIcon(e.currentTarget, o.icon); if (v !== undefined) store.update(o.id, { icon: v }, { label: '換圖示' }); }}><${Icon} n=${o.icon || source.icon || 'file-text'} /></button>`}<${TitleInput} o=${o} ro=${ro} placeholder=${source.kind === 'record' ? '未命名' : source.fields[0].name} /></div>`;
   const fields = html`<div class="vw-ff" role="list">${first.map((f) => html`<${FormRow} key=${f.id} f=${f} o=${o} source=${source} ro=${ro} set=${set} />`)}
-    ${(rest.length > 0 || (!ro && source.addField)) && html`<div class="vw-ff-a">${!ro && source.addField && html`<${Btn} kind="plain" size="s" icon="plus" onClick=${() => editField(source, null)}>加欄位</${Btn}>`}${rest.length > 0 && html`<${Btn} kind="plain" size="s" icon="caret-down" onClick=${() => setAll(true)}>更多欄位</${Btn}>`}</div>`}</div>`;
+    ${(rest.length > 0 || !ro) && html`<div class="vw-ff-a">${!ro && source.addField && html`<${Btn} kind="plain" size="s" icon="plus" onClick=${() => editField(source, null)}>加欄位</${Btn}>`}${rest.length > 0 && html`<${Btn} kind="plain" size="s" icon="caret-down" onClick=${() => setAll(true)}>更多欄位</${Btn}>`}${!ro && !links && html`<${Btn} kind="plain" size="s" icon="link" onClick=${() => addLink(o.id)}>連到其他內容</${Btn}>`}</div>`}</div>`;
   const body = (source.kind === 'record' || Array.isArray(o.blocks)) && html`<${Body} o=${o} ro=${ro} />`, meta = html`<p class="vw-stamp">建立於 ${fmtAgo(o.createdAt)}${o.updatedAt !== o.createdAt ? `，${fmtAgo(o.updatedAt)}改過` : ''}</p>`;
-  if (full) return html`<div class="vw-page">${o.cover && html`<${Cover} o=${o} ro=${ro} />`}<div class="vw-page-m">${name}${body}</div><aside class="vw-page-a">${fields}${children}<${Relations} id=${o.id} />${meta}</aside></div>`;
-  return html`<div class="vw-form">${o.cover && html`<${Cover} o=${o} ro=${ro} />`}${name}${fields}${children}${body}<${Relations} id=${o.id} />${meta}</div>`;
+  return html`<div class=${cx('vw-form', full && 'is-full')}>${o.cover && html`<${Cover} o=${o} ro=${ro} />`}${name}${fields}${children}${links > 0 && html`<${Relations} id=${o.id} />`}${body}${meta}</div>`;
 }
 function FormRow({ f, o, source, ro, set }) {
   const own = !ro && source.editable?.(f), v = source.get(o, f.id), lack = f.required && isEmpty(v), more = (e) => menu(e.currentTarget, [{ label: '欄位設定與型別', icon: 'sliders-horizontal', run: () => editField(source, f.id) }, { label: '刪除欄位', icon: 'trash', danger: true, run: () => dropField(source, f) }], { title: f.name, width: 200 }), label = html`<${Icon} n=${iconFor(f)} /><span>${f.name}</span>`;

@@ -38,6 +38,8 @@ button.ed-mk { cursor: pointer; }
 .is-checkbox.is-done > .ed-txt { color: var(--ink-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink-3) 60%, transparent); }
 @media (hover: hover) { .is-checkbox:not(.is-done) > .ed-mk:hover::before { border-color: var(--accent-line); background: var(--accent-soft); } .is-toggle > .ed-mk:hover { color: var(--ink); } }
 
+.ed-due { flex: none; align-self: flex-start; display: inline-flex; align-items: center; height: calc(1em * 1.7 * 15 / 12); margin-left: 10px; padding: 0 6px; border-radius: 6px; font-size: var(--fs-x); color: var(--ink-3); user-select: none; -webkit-user-select: none; --ic: 15px; } button.ed-due { cursor: pointer; } .ed-due.is-late { color: var(--bad); } @media (hover: hover) { button.ed-due:hover { background: var(--fill); color: var(--ink); } }
+
 /* 引用與提示框 */
 .is-quote { padding: 2px 0 2px 14px; margin-block: 4px; color: var(--c, var(--ink-2)); } .is-quote::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: var(--line); }
 .is-callout { margin-block: 6px; padding: 11px 14px 11px 12px; border-radius: var(--r-m); background: var(--b, var(--ts)); } .is-callout > .ed-mk { --ic: 18px; width: 28px; color: var(--ti); font-size: 1.05em; }

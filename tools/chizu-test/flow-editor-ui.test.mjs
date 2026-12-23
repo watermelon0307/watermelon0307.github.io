@@ -32,10 +32,10 @@ test('復原與重做', async () => {
 });
 test('從「＋」拖出去放在空白處，會問接什麼', async () => {
   await page.locator('.fe-surface').click({ position: { x: 40, y: 60 } }); await page.keyboard.press('f'); await page.waitForTimeout(400); const p = await page.locator('.fe-plus').last().boundingBox(), x = p.x + p.width / 2, y = p.y + p.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 30, y + 80, { steps: 6 }); await page.mouse.move(x + 40, y + 120, { steps: 4 }); await page.mouse.up();
-  await page.waitForSelector('.fe-pick'); await page.keyboard.type('發通知'); await page.waitForSelector('.fe-pick .fe-row.is-at'); await page.keyboard.press('Enter');
+  await page.waitForSelector('.fe-pick'); await page.keyboard.type('發通知'); await page.waitForFunction(() => /發通知/.test(document.querySelector('.fe-pick .fe-row.is-at')?.textContent)); await page.keyboard.press('Enter'); await page.waitForSelector('.cz-pop-w', { state: 'detached' });
   const made = await until(async () => (await nodes(page, ids[0])).find((n) => n.type === 'notification.send')); assert.equal(made?.after, 'b');
 });
-test('只跑這一步，看得到輸出', async () => { await page.locator('.cv-node', { hasText: '讀取行程' }).click({ position: { x: 60, y: 24 } }); await page.click('.fe-try .cz-btn'); await page.waitForSelector('.fe-try .fe-j', { timeout: 8000 }).catch(async () => assert.fail('沒有輸出：' + (await page.locator('.fe-try').innerText()) + '｜' + (await page.locator('.cz-over').innerText().catch(() => '')))); assert.match(await page.locator('.fe-try .fe-tag').textContent(), /完成/); });
+test('只跑這一步，看得到輸出', async () => { await page.keyboard.press('f'); await page.waitForTimeout(500); await page.locator('.cv-node', { hasText: '讀取行程' }).click({ position: { x: 60, y: 24 } }); await page.click('.fe-try .cz-btn'); await page.waitForSelector('.fe-try .fe-j', { timeout: 8000 }).catch(async () => assert.fail('沒有輸出：' + (await page.locator('.fe-try').innerText()) + '｜' + (await page.locator('.cz-over').innerText().catch(() => '')))); assert.match(await page.locator('.fe-try .fe-tag').textContent(), /完成/); });
 test('刪除之後，前後自動接回去', async () => {
   await page.locator('.cv-node', { hasText: '記一個值' }).click({ position: { x: 60, y: 24 } }); await page.keyboard.press('Delete'); const list = await until(async () => { const l = await nodes(page, ids[0]); return !l.some((n) => n.id === 'b') && l; }); assert.equal(list.find((n) => n.type === 'notification.send').after, 'a');
 });

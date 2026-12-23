@@ -58,7 +58,11 @@ export function filterTest(filter, source, ctx) {
   if (!filter?.rules?.length) return null; const tests = filter.rules.map((r) => (r.rules ? filterTest(r, source, ctx) : ruleTest(r, source, ctx))).filter(Boolean); if (!tests.length) return null;
   return filter.op === 'or' ? (it) => tests.some((t) => t(it)) : (it) => tests.every((t) => t(it));
 }
-export const countRules = (filter) => (filter?.rules || []).reduce((n, r) => n + (r.rules ? countRules(r) : 1), 0);
+/** 這條條件填完了沒。還空著的不算數，也不顯示成膠囊。 */
+export const ruleReady = (r, source) => { if (r.rules) return r.rules.some((x) => ruleReady(x, source)); const f = source.fields.find((x) => x.id === r.field), info = f && opInfo(f, r.op, source); return !!info && (!info.input || info.input === 'days' || !noValue(r.value)); };
+export const countRules = (filter, source) => (filter?.rules || []).reduce((n, r) => n + (r.rules ? countRules(r, source) : !source || ruleReady(r, source) ? 1 : 0), 0);
+/** 拿掉沒填完的條件 */
+export const pruneRules = (filter, source) => ({ ...filter, rules: (filter?.rules || []).filter((r) => ruleReady(r, source)).map((r) => (r.rules ? pruneRules(r, source) : r)) });
 export const fieldsIn = (filter) => (filter?.rules || []).flatMap((r) => (r.rules ? fieldsIn(r) : [r.field]));
 
 /** 條件說成一句話：「狀態 是 進行中」。 */
