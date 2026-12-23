@@ -38,3 +38,6 @@ html body .cr-room.ct-y2k:not(#ct) :is(.cr-send, .xp-mic) { background: linear-g
 html body .cr-room.ct-y2k:not(#ct) .xp-pic { --ct-pic-b: 4px solid var(--ct-paper); --ct-pic-r: 20px; }
 @media (prefers-reduced-motion: no-preference) { .cr-room.ct-y2k .cr-top { animation: ct-pop .36s cubic-bezier(.2, .7, .4, 1.35); } }
 @keyframes ct-pop { from { transform: scale(.94); opacity: .5; } }
+/* 通話控制區很高：不沿用頂欄那道短短的反光 */
+html body .call.ct-y2k:not(#ct) .ctrls { background: linear-gradient(180deg, #fbf3ff, #eadaff); }
+html.wk-night body .call.ct-y2k:not(#ct) .ctrls { background: linear-gradient(180deg, #4b2d80, #2b1553); }

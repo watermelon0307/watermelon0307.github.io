@@ -70,7 +70,7 @@ html body .cr-room.ct-active:not(#ct) :is(.xp-bub, .xp-voice, .cr-tybub) {
 html body .cr-room.ct-active:not(#ct) .xp-bub { padding: var(--ct-pad, 10px 15px) !important; font-family: var(--ct-font) !important; line-height: var(--ct-lh, 1.62) !important; letter-spacing: var(--ct-ls, .01em); }
 html body .cr-room.ct-active:not(#ct) :is(.cr-mine .xp-bub, .xp-voice.xp-me, .cr-mine .xp-voice) { color: var(--ct-own-ink) !important; background: var(--ct-own) !important; border-color: var(--ct-own-edge, var(--ct-edge)) !important; border-radius: var(--ct-own-radius, var(--ct-radius)) !important; box-shadow: var(--ct-mine-sh, none) !important; }
 html body .cr-room.ct-active:not(#ct) .xp-bub :is(.xs-orig, .xs-sub, span) { color: inherit !important; font-family: inherit !important; }
-html body .cr-room.ct-active:not(#ct) .yvp { color: var(--ct-wall-ink) !important; background: var(--ct-chip) !important; border-color: var(--c-line-2) !important; opacity: 1; }
+html body .cr-room.ct-active:not(#ct) .yvp { color: var(--ct-wall-ink) !important; background: var(--ct-chip) !important; border-color: var(--c-line-2) !important; opacity: 1; position: relative; z-index: 1; }
 html body .cr-room.ct-active:not(#ct) .xp-voice { min-width: 132px; height: 44px; }
 html body .cr-room.ct-active:not(#ct) .cr-tybub { height: 44px !important; padding: 0 18px !important; color: var(--ct-acc) !important; }
 html body .cr-room.ct-active:not(#ct) .cr-tybub::after { background: none !important; animation: none !important; }
@@ -181,15 +181,14 @@ html body .call.ct-active:not(#ct) .top > div:first-child { border: 5px solid va
 /* 聲波是白線畫的：白天的名牌是亮的，反相成深線才看得見 */
 html:not(.wk-night) body .call.ct-active:not(#ct, .ycl) .ywa-callviz canvas { filter: invert(1) hue-rotate(180deg); }
 html body .call.ct-active:not(#ct) .ywa-callviz-label { color: var(--ct-ink); }
-html body .call.ct-active:not(#ct) .subs { box-sizing: border-box; color: var(--ct-ink); text-shadow: none; background: var(--ct-paper); border: 1px solid var(--ct-edge); border-radius: var(--ct-card-r, 14px); box-shadow: var(--ct-their-sh, none); }
+html body .call.ct-active:not(#ct) .subs { box-sizing: border-box; justify-content: center; padding-block: 12px; color: var(--ct-ink); text-shadow: none; background: var(--ct-paper); border: 1px solid var(--ct-edge); border-radius: var(--ct-card-r, 14px); box-shadow: var(--ct-their-sh, none); }
+html body .call.ct-active:not(#ct) .subs > div:first-child { background: none; box-shadow: none; }
 html body .call.ct-active:not(#ct) .subs .me { color: var(--ct-ink); opacity: .84; }
 html body .call.ct-active:not(#ct) .ctrls { box-sizing: border-box; margin-bottom: 0; padding: 24px 26px calc(env(safe-area-inset-bottom, 0px) + 34px); color: var(--ct-bar-ink); background: var(--ct-bar); border: 1px solid var(--ct-edge); border-width: 1px 0 0; border-radius: var(--ct-sheet-r, 20px 20px 0 0); text-shadow: none; }
 html body .call.ct-active:not(#ct) .cbtn { color: var(--ct-bar-ink) !important; font-family: var(--ct-font); }
 html body .call.ct-active:not(#ct) .cbtn .c:not(.red, .green) { color: var(--ct-ink); background: var(--ct-paper); box-shadow: inset 0 0 0 1px var(--ct-edge); }
 html body .call.ct-active:not(#ct) .cbtn .c.on:not(.red, .green) { color: var(--ct-on-acc); background: var(--ct-acc); }
 html body .call.ct-active:not(#ct) .cbtn .c:is(.red, .green) { color: #fff; box-shadow: 0 0 0 3px var(--ct-bar-solid, var(--ct-paper)), 0 0 0 4px var(--ct-bar-ink); }
-html body .call.ct-active:not(#ct) .cbtn .c.red { background: #d8323f; }
-html body .call.ct-active:not(#ct) .cbtn .c.green { background: #1f8a53; }
 html body .call.ct-active:not(#ct) .typebox input { min-width: 0; color: var(--ct-ink); background: var(--ct-paper); border-radius: var(--ct-field-r, 10px); box-shadow: inset 0 0 0 1px var(--ct-edge); font-family: var(--ct-font); }
 html body .call.ct-active:not(#ct) .typebox input::placeholder { color: var(--ct-ink); opacity: .78; }
 html body .call.ct-active:not(#ct) .typebox input:focus-visible { outline: 2px solid var(--ct-acc); }
