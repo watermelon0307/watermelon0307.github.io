@@ -794,7 +794,7 @@
     let tried=0,used=0;
     for(const a of list) {
       if(tried>=4 || occupied+used>=WORLD_VISIT_MAX)break;
-      if(!awakeAt(a,now) || !awakeAt(a,w.starts_at) || !allowed(D,a,'world'))continue;
+      if(!allowed(D,a,'world') || !awakeAt(D,a,now) || !awakeAt(D,a,w.starts_at))continue;
       tried++;
       const raw=J(a.interests,[]), topics=Array.isArray(raw)?raw:[];
       const state=D.decideEvent(a.id,{start:Number(w.starts_at),end:Number(w.ends_at),interested:topics.some(x=>interestOf(x)===w.topic)});
@@ -897,10 +897,13 @@
     return c.participate && c.participateSince>0 && c.participateSince<=D.now() &&
       typeof D.current==='function' && typeof D.allowed==='function' && activeNow(D,c);
   }
-  function awakeAt(a,at) {
+  function awakeAt(D,a,at) {
     const {sleep}=J(a.habit,{})||{};
-    if (Array.isArray(sleep) && mins(sleep[0])!=null && mins(sleep[1])!=null && inWindow(at,sleep[0],sleep[1])) return false;
-    return true;
+    if (!Array.isArray(sleep))return true;
+    const start=mins(sleep[0]),end=mins(sleep[1]);
+    if (start==null || end==null)return true;
+    if (a.mine && typeof D.roleAwake==='function')return D.roleAwake(a.id,at,start,end)===true;
+    return !inWindow(at,sleep[0],sleep[1]);
   }
   // 每次最多看 12 份邀約，最多寫 4 個決定。限制依 log 而非可覆寫的表態列計算，改期也會佔用名額。
   function interestOf(topic) {
@@ -918,7 +921,7 @@
     let count=0;
     for(const a of rows) {
       if(count>=4)break;
-      if(J(a.basis,{})?.crisis || !awakeAt(a,now) || !allowed(D,a,'event'))continue;
+      if(J(a.basis,{})?.crisis || !allowed(D,a,'event') || !awakeAt(D,a,now))continue;
       const choices=J(a.interests,[]);
       const state=D.decideEvent(a.id,{start:Number(a.starts_at),end:eventWindow(a,now).endsAt,
         interested:Array.isArray(choices) && choices.some(k=>interestOf(k)===interestOf(a.topic))});
@@ -1222,7 +1225,7 @@
   // An explicit check in the schedule editor needs only time windows.
   // Never return the title, post, other participants, reason or an event id.
   // Existing membership/version rules and consent dates also apply here.
-  function roleCommitments(D,id,from,to,born) {
+  function roleCommitments(D,id,from,to,born,{overlap=false}={}) {
     if (!id || typeof D?.current!=='function' || !current(D) ||
         typeof D.allowed!=='function' || D.canCompare?.(id)!==true ||
         !Number.isSafeInteger(from) || !Number.isSafeInteger(to) || !(to>from) ||
@@ -1236,15 +1239,16 @@
       if(!(since>0 && since<=now) || !allowed(D,a,source==='world'?'world':'event'))return;
       sources.push(source);
       // One sentinel row distinguishes an oversized result from no conflict.
-      // Ongoing or past events are outside this upcoming-only view.
+      // The schedule editor only checks future starts. The phone also
+      // needs the occupied tail of an event already underway.
       const rows=db.all('SELECT e.starts_at,e.ends_at,e.spread,p.basis'+base+
         " AND a.id=? AND e.starts_at>=? AND e.starts_at<? AND r.updated_at BETWEEN ? AND ? "+
         "AND length(trim(e.title))>0 ORDER BY e.starts_at,e.id LIMIT 129",
-        id,Math.max(now,from),to,Math.max(since,born,1),now);
+        id,overlap ? from-MAX_EVENT : Math.max(now,from),to,Math.max(since,born,1),now);
       if (rows.length>128)return false;
       for (const row of rows) {
         const win=eventWindow(row,now);
-        if (win.endsAt && !J(row.basis,{})?.crisis)
+        if (win.endsAt && (!overlap || win.endsAt>Math.max(from,now)) && !J(row.basis,{})?.crisis)
           items.push({start:row.starts_at,end:win.endsAt,source});
       }
       return items.length<=128;
@@ -1388,7 +1392,7 @@
     const actions={music:'watch_show',art:'create',photo:'create',books:'study',tech:'study',games:'watch_show',stage:'watch_show',stars:'reflect'};
     return function(at,state,tuning) {
       if(at<since || at>=to || state.energy<30 || state.fatigue>=.8 || quietNow(c,at) ||
-          recent.filter(r=>r.at>at-DAY && r.at<=at).length>=cap || !awakeAt(actor,at))return null;
+          recent.filter(r=>r.at>at-DAY && r.at<=at).length>=cap || !awakeAt(D,actor,at))return null;
       for(const e of rows) {
         const end=eventWindow(e,at).endsAt;
         if(taken.has(e.id) || at<e.since || J(e.basis,{})?.crisis || at<Number(e.updated_at) || at<Number(e.starts_at) || at>=end)continue;
@@ -1437,7 +1441,7 @@
     const a=db.get('SELECT a.id,a.mine,a.ai,a.active,a.habit,e.starts_at,e.ends_at,p.basis'+(city?WORLD_FROM:EVENT_FROM+AGREED)+
       ' AND a.id=? AND e.id=? AND e.ver=? AND r.updated_at<=?',id,visit.id,ver,at);
     return !!(a && !J(a.basis,{})?.crisis && at>=Number(a.starts_at) && until<=eventWindow(a,at).endsAt &&
-      awakeAt(a,at) && allowed(D,a,city?'world':'event'));
+      allowed(D,a,city?'world':'event') && awakeAt(D,a,at));
   }
   function meet(D,id,v) {
     const db=D.db;
