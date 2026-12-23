@@ -10,6 +10,7 @@ import {format} from './relay.mjs';
 import {tool,chip} from './controls.mjs';
 import {styling} from './workshop.mjs';
 import {preview} from './portrait.mjs';
+import {myPlants} from './garden.mjs';
 
 const $=id=>document.getElementById('city-'+id);
 const dock='新霓市・群組同行';
@@ -28,6 +29,7 @@ function list(rooms,hint){
         ${signal?.inside?h`<p>${t('你已入場，請從原分頁離開，或等候四十秒。')}</p>`:''}
         <div class="ct-actions">
           ${chip('glass','車站光窗',r.room,'','lamp')}
+          ${r.myPlants?chip('my-plants','我種的花',r.room,'','tree'):''}
           ${signal&&!signal.inside?chip('style','選擇旅人',r.room,'strong','person'):''}
           ${r.host?signal?chip('finish','結束同行',r.room):chip('organize','開啟同行',r.room,'strong','map'):''}
         </div></div>`;
@@ -36,6 +38,7 @@ function list(rooms,hint){
 }
 function review(form){
   const {mode,r}=form;
+  if(mode==='my-plants'||mode==='check-remove')return myPlants(form);
   if(mode==='style'){
     const body=styling(form).body;
     return {title:'選擇旅人',body,actions:[chip('undo','還原'),chip('review','確認分享範圍','','strong','next')]};
@@ -103,7 +106,8 @@ export class Company{
     if(this.busy)return this.shutdown();
     if(this.desk)return this.glassCommand('gw-back');
     if(!this.form)return this.shutdown();
-    if(this.form.mode==='review')this.form.mode='style';
+    if(this.form.mode==='check-remove'){this.form.mode='my-plants';delete this.form.plant;}
+    else if(this.form.mode==='review')this.form.mode='style';
     else this.form=null;
     this.paint(false);
   }
@@ -199,6 +203,25 @@ export class Company{
     if(op==='glass'&&!f&&net?.rooms.some(r=>r.room===key))return this.run(()=>net.browse(key));
     if(op==='retry')return this.start();
     if(op==='refresh')return this.run(()=>net.retry());
+    if(op==='my-plants'&&!f){
+      const r=net.rooms.find(x=>x.room===key);
+      if(!r?.myPlants)return;
+      this.form={mode:op,r};
+      return this.paint(false);
+    }
+    if(op==='check-remove'&&f?.mode==='my-plants'){
+      const plant=f.r.myPlants.find(p=>String(p[0])===key);
+      if(!plant)return;
+      this.form={mode:op,r:f.r,plant};
+      return this.paint(false);
+    }
+    if(op==='uproot'&&f?.mode==='check-remove'&&String(f.plant[0])===key){
+      this.form=null;
+      return this.run(async()=>{
+        await net.uproot(f.r.room,f.plant);
+        if(!this.gone&&net===this.net)this.bridge.toast(t('已收回這盆花。'));
+      });
+    }
     if(['organize','finish','style'].includes(op)){
       const r=net.rooms.find(x=>x.room===key);
       if(!r)return;
