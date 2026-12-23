@@ -1,0 +1,105 @@
+// 浮層：底部面板／對話框／選單／提示。全部用函式打開，關閉時回傳結果：
+//   const name = await prompt({ title:'改名', value:'…' })
+//   if (await confirm({ title:'要刪除嗎？', danger:true })) …
+//   menu(按鈕元素或{x,y}, [{ label, icon, run, danger, checked, hint, keys, disabled, sub:[…] }, '-'])
+//   const s = sheet(({ close }) => html`…`, { title, sub:'標題下的小字', icon:'標題左邊的圖示', size:'s'|'m'|'l'|'full', side:true, clear:true（背後不變暗） })
+//   toast('已移到垃圾桶', { undo:true })
+import { html, signal, useState, useRef, useEffect, useLayoutEffect } from '../lib.mjs';
+import { cx, isPhone, showKey, inField } from './hooks.mjs';
+import { popStart, popDone, goBack } from '../router.mjs';
+import { store } from '../store.mjs';
+import { shortId } from '../id.mjs';
+import { useBlobUrl } from '../blobs.mjs';
+import { Icon, IconBtn, Btn, Guard, Tile } from './base.mjs';
+
+const stack = signal([]), toasts = signal([]);
+let ignore = 0;
+// 手機的返回手勢要先關浮層：打開時多一格歷史，關閉時退掉
+if (typeof addEventListener === 'function') addEventListener('popstate', () => { if (ignore) { ignore--; popDone(); return; } const top = stack.peek().at(-1); if (top?.hist) { top.hist = false; closeLayer(top.id, undefined, true); } });
+function openLayer(o) {
+  const id = shortId(), layer = { id, from: document.activeElement, ...o }; let ok; layer.done = new Promise((r) => { ok = r; }); layer.resolve = ok;
+  if (isPhone.peek() && o.type !== 'menu-pop') { layer.hist = true; history.pushState({ ov: id }, ''); }
+  stack.value = [...stack.peek(), layer]; layer.close = (v) => closeLayer(id, v); return layer;
+}
+function closeLayer(id, value, fromPop) {
+  const l = stack.peek().find((x) => x.id === id); if (!l || l.closing) return;
+  l.closing = true; l.resolve(value); stack.value = [...stack.peek()];
+  if (l.hist && !fromPop) { l.hist = false; ignore++; popStart(); history.back(); }
+  setTimeout(() => { stack.value = stack.peek().filter((x) => x.id !== id); try { if (!l.keepFocus && l.from?.isConnected && !isPhone.peek()) l.from.focus({ preventScroll: true }); } catch { /* 原本的按鈕不在了 */ } }, 240);
+}
+export const closeAll = () => stack.peek().slice().reverse().forEach((l) => closeLayer(l.id));
+export const hasLayer = () => stack.value.some((l) => !l.closing);
+
+export function sheet(render, opts = {}) { const l = openLayer({ type: 'sheet', render, ...opts }); return { close: l.close, done: l.done }; }
+export const dialog = (render, opts = {}) => sheet(render, { center: true, size: 's', ...opts });
+export const confirm = ({ title, text, ok = '確定', cancel = '取消', danger, icon, body }) => dialog(({ close }) => html`<div class="cz-ask">${icon && html`<span class=${cx('cz-ask-ic', danger && 't-bad')}><${Icon} n=${icon} size=${26} /></span>`}<h3>${title}</h3>${text && html`<p>${text}</p>`}${body}<footer>${cancel && html`<${Btn} onClick=${() => close(false)} data-auto=${danger ? '' : undefined}>${cancel}</${Btn}>`}<${Btn} kind=${danger ? 'danger' : 'primary'} onClick=${() => close(true)} data-auto=${danger ? undefined : ''}>${ok}</${Btn}></footer></div>`, { bare: true }).done.then((v) => !!v);
+export const alertBox = (title, text, opts) => confirm({ title, text, ok: '知道了', cancel: null, ...opts });
+export const prompt = ({ title, text, value = '', placeholder = '', ok = '儲存', multiline, type, validate }) => dialog(({ close }) => html`<${PromptBody} ...${{ title, text, value, placeholder, ok, multiline, type, validate, close }} />`, { bare: true }).done.then((v) => (v === undefined ? null : v));
+function PromptBody({ title, text, value, placeholder, ok, multiline, type, validate, close }) {
+  const [v, set] = useState(value), [err, setErr] = useState(''), r = useRef();
+  useEffect(() => { const t = setTimeout(() => { r.current?.focus(); r.current?.select?.(); }, 80); return () => clearTimeout(t); }, []);
+  const done = () => { const e = validate?.(v); if (e) setErr(e); else close(v); };
+  return html`<form class="cz-ask" onSubmit=${(e) => { e.preventDefault(); done(); }}><h3>${title}</h3>${text && html`<p>${text}</p>`}${multiline ? html`<textarea ref=${r} class="cz-area" rows="5" placeholder=${placeholder} value=${v} onInput=${(e) => set(e.target.value)} />` : html`<span class="cz-in"><input ref=${r} type=${type || 'text'} placeholder=${placeholder} value=${v} onInput=${(e) => { set(e.target.value); setErr(''); }} /></span>`}${err && html`<small class="cz-err">${err}</small>`}<footer><${Btn} onClick=${() => close()}>取消</${Btn}><${Btn} kind="primary" type="submit">${ok}</${Btn}></footer></form>`;
+}
+
+const rectOf = (a) => { if (!a) return { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 2, bottom: innerHeight / 2 }; if (a.getBoundingClientRect) return a.getBoundingClientRect(); const x = a.clientX ?? a.x, y = a.clientY ?? a.y; return { left: x, right: x, top: y, bottom: y }; };
+export function menu(anchor, items, { title, width } = {}) { const list = items.filter(Boolean); if (!list.length) return Promise.resolve(); anchor?.preventDefault?.(); return openLayer(isPhone.peek() ? { type: 'sheet', bare: true, title, cls: 'is-menu', render: ({ close }) => html`<${MenuList} items=${list} close=${close} title=${title} />` } : { type: 'menu-pop', rect: rectOf(anchor?.currentTarget || anchor), width, items: list, title }).done; }
+export function popover(anchor, render, { width = 300, cls } = {}) { const l = openLayer(isPhone.peek() ? { type: 'sheet', bare: true, cls, render } : { type: 'menu-pop', rect: rectOf(anchor?.currentTarget || anchor), width, render, cls }); return { close: l.close, done: l.done }; }
+
+// 提示：undo:true 會在右邊放「復原」，復原剛剛那一步
+export function toast(text, { tone, icon, action, undo, ms = undo || action ? 6000 : 2600 } = {}) {
+  const id = shortId(), step = undo ? (typeof undo === 'string' ? undo : store.lastTx) : null;
+  const act = step ? { label: '復原', run: () => { const l = store.undoStep(step); if (l) toast('已復原：' + l); } } : action;
+  toasts.value = [...toasts.peek().slice(-2), { id, text, tone, icon, act }]; const drop = () => { toasts.value = toasts.peek().map((t) => (t.id === id ? { ...t, out: true } : t)); setTimeout(() => { toasts.value = toasts.peek().filter((t) => t.id !== id); }, 220); };
+  setTimeout(drop, ms); return drop;
+}
+
+function MenuList({ items, close, title }) {
+  const [sub, setSub] = useState(null), r = useRef(), list = sub ? sub.sub : items;
+  useEffect(() => { if (!isPhone.peek()) r.current?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true }); }, [sub]);
+  const key = (e) => { const bs = [...r.current.querySelectorAll('button:not(:disabled)')], i = bs.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]?.focus(); } else if (e.key === 'ArrowLeft' && sub) setSub(null); else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) bs.find((b) => b.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()))?.focus(); };
+  return html`<div class="cz-menu" role="menu" ref=${r} onKeyDown=${key}>${(title || sub) && html`<div class="cz-menu-t">${sub ? html`<button type="button" class="cz-menu-b" onClick=${() => setSub(null)}><${Icon} n="caret-left" />${sub.label}</button>` : title}</div>`}${list.filter(Boolean).map((it, i) => (it === '-' ? html`<hr key=${i} />` : html`<button type="button" role=${it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked=${it.checked === undefined ? undefined : !!it.checked} key=${i} class=${cx(it.danger && 'is-danger', it.checked && 'is-on')} disabled=${it.disabled} onClick=${() => { if (it.sub) { setSub(it); return; } close(it); setTimeout(() => it.run?.(), 0); }}>${it.color ? html`<i class="cz-dot" style=${{ background: it.color }} />` : it.icon ? html`<${Icon} n=${it.icon} />` : null}<span>${it.label}${it.hint && html`<small>${it.hint}</small>`}</span>${it.keys && html`<kbd class="cz-kbd">${showKey(it.keys)}</kbd>`}${it.checked && html`<${Icon} n="check" class="end" />`}${it.sub && html`<${Icon} n="caret-right" class="end" />`}</button>`))}</div>`;
+}
+function Pop({ l }) {
+  const r = useRef(), [pos, set] = useState(null);
+  const place = () => { const el = r.current; if (!el) return; const b = el.getBoundingClientRect(), a = l.rect, m = 10, w = el.offsetWidth, h = el.offsetHeight; let x = Math.min(a.left, innerWidth - w - m), y = a.bottom + 6; if (y + h > innerHeight - m) y = a.top - h - 6 >= m ? a.top - h - 6 : Math.max(m, innerHeight - h - m); set({ left: Math.max(m, x) + 'px', top: y + 'px', transformOrigin: `${Math.max(12, a.left - x + 14)}px ${y < a.top ? '100%' : '0'}` }); return b; };
+  useLayoutEffect(() => { place(); const ro = new ResizeObserver(place); ro.observe(r.current); return () => ro.disconnect(); }, []);
+  return html`<div class=${cx('cz-pop', l.cls, l.closing && 'is-out')} ref=${r} style=${{ ...(pos || { visibility: 'hidden' }), width: l.width ? l.width + 'px' : undefined }}>${l.render ? html`<${Guard}>${l.render({ close: l.close })}</${Guard}>` : html`<${MenuList} items=${l.items} close=${l.close} title=${l.title} />`}</div>`;
+}
+function Sheet({ l }) {
+  const box = useRef(), g = useRef({}), phone = isPhone.value, side = l.side && !phone, center = (l.center || !l.side) && !phone;
+  useEffect(() => { const el = box.current; if (!el) return; const a = el.querySelector('[data-auto],[autofocus]'); if (!phone) (a || el).focus({ preventScroll: true }); }, []);
+  // 手機：抓著上緣往下拖就關閉
+  const down = (e) => { if (!phone) return; const o = g.current; o.y = e.clientY; o.t = e.timeStamp; o.d = 0; e.currentTarget.setPointerCapture(e.pointerId); box.current.style.transition = 'none'; };
+  const move = (e) => { const o = g.current; if (o.y == null) return; o.d = Math.max(0, e.clientY - o.y); box.current.style.transform = `translateY(${o.d}px)`; };
+  const up = (e) => { const o = g.current; if (o.y == null) return; const v = o.d / Math.max(1, e.timeStamp - o.t); o.y = null; const el = box.current; el.style.transition = ''; if (o.d > 110 || (v > 0.55 && o.d > 24)) { el.style.transform = ''; l.close(); } else el.style.transform = ''; };
+  return html`<div class=${cx('cz-sheet-w', side ? 'is-side' : center ? 'is-center' : 'is-bottom', l.closing && 'is-out', l.cls === 'is-light' && 'is-light-w', l.clear && 'is-clear')} onPointerDown=${(e) => { if (e.target === e.currentTarget && !l.sticky) l.close(); }}><div class=${cx('cz-sheet', 'sz-' + (l.size || 'm'), l.bare && 'is-bare', l.cls)} ref=${box} role="dialog" aria-modal="true" aria-label=${l.title || '面板'} tabindex="-1">${phone && html`<div class="cz-grab" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} />`}${!l.bare && html`<header class="cz-sheet-h">${l.icon && html`<${Tile} n=${l.icon} main />`}${l.sub ? html`<div><h3>${l.title}</h3><small>${l.sub}</small></div>` : html`<h3>${l.title}</h3>`}<span class="sp" />${l.actions?.({ close: l.close })}<${IconBtn} n="x" label="關閉" onClick=${() => l.close()} /></header>`}<div class="cz-sheet-b"><${Guard}>${l.render({ close: l.close })}</${Guard}></div></div></div>`;
+}
+export function Overlays() {
+  const list = stack.value;
+  useEffect(() => {
+    const h = (e) => {
+      const top = stack.peek().filter((l) => !l.closing).at(-1); if (!top) return;
+      if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); if (!top.sticky) top.close(); return; }
+      if (e.key !== 'Tab') return;                                                  // 焦點留在最上層的浮層裡
+      const box = [...document.querySelectorAll('.cz-sheet,.cz-pop')].at(-1); if (!box) return;
+      const f = [...box.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled),textarea,select,[tabindex]:not([tabindex="-1"]),[contenteditable=true]')].filter((x) => x.offsetParent); if (!f.length) return;
+      const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    };
+    document.addEventListener('keydown', h, true); return () => document.removeEventListener('keydown', h, true);
+  }, []);
+  return html`<div class="cz-over">${list.map((l) => (l.type === 'menu-pop' ? html`<div key=${l.id} class="cz-pop-w" onPointerDown=${(e) => { if (e.target === e.currentTarget) l.close(); }} onContextMenu=${(e) => { if (e.target === e.currentTarget) { e.preventDefault(); l.close(); } }}><${Pop} l=${l} /></div>` : html`<${Sheet} key=${l.id} l=${l} />`))}</div>
+  <div class="cz-toasts" role="status" aria-live="polite">${toasts.value.map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out')}>${(t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${t.act && html`<button type="button" onClick=${() => { t.act.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${t.act.label}</button>`}</div>`)}</div>`;
+}
+// 全螢幕看圖：可左右換張、雙指縮放
+export function lightbox(items, start = 0) { return sheet(({ close }) => html`<${Light} items=${items} start=${start} close=${close} />`, { bare: true, size: 'full', cls: 'is-light', title: '看圖' }); }
+function Light({ items, start, close }) {
+  const [i, set] = useState(start), z = useRef({ s: 1, x: 0, y: 0, p: new Map() }), im = useRef(), it = items[i];
+  const draw = () => { if (im.current) im.current.style.transform = `translate(${z.current.x}px,${z.current.y}px) scale(${z.current.s})`; };
+  useEffect(() => { Object.assign(z.current, { s: 1, x: 0, y: 0 }); draw(); const h = (e) => { if (e.key === 'ArrowRight') set((n) => Math.min(items.length - 1, n + 1)); if (e.key === 'ArrowLeft') set((n) => Math.max(0, n - 1)); }; addEventListener('keydown', h); return () => removeEventListener('keydown', h); }, [i]);
+  const mv = (e) => { const o = z.current, a = o.p.get(e.pointerId); if (!a) return; const old = [...o.p.values()].map((q) => ({ ...q })); a.x = e.clientX; a.y = e.clientY; const now = [...o.p.values()]; if (now.length > 1) { const d = (q) => Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y); o.s = Math.max(1, Math.min(8, o.s * d(now) / Math.max(1, d(old)))); } if (o.s > 1 || now.length === 1) { o.x += now[0].x - old[0].x; o.y += (o.s > 1 ? now[0].y - old[0].y : 0); } draw(); };
+  const up = (e) => { const o = z.current; o.p.delete(e.pointerId); if (!o.p.size && o.s <= 1.02) { if (o.x < -70 && i < items.length - 1) set(i + 1); else if (o.x > 70 && i > 0) set(i - 1); o.s = 1; o.x = o.y = 0; draw(); } };
+  return html`<div class="cz-light" onWheel=${(e) => { const o = z.current; o.s = Math.max(1, Math.min(8, o.s * Math.exp(-e.deltaY / 300))); if (o.s === 1) o.x = o.y = 0; draw(); }} onPointerDown=${(e) => { if (e.target.closest('button')) return; e.currentTarget.setPointerCapture(e.pointerId); z.current.p.set(e.pointerId, { x: e.clientX, y: e.clientY }); }} onPointerMove=${mv} onPointerUp=${up} onPointerCancel=${up} onDblClick=${() => { const o = z.current; o.s = o.s > 1 ? 1 : 2.5; o.x = o.y = 0; draw(); }}><${LightImg} it=${it} r=${im} /><footer><span>${it.caption || ''}</span>${items.length > 1 && html`<small>${i + 1} / ${items.length}</small>`}<${IconBtn} n="x" label="關閉" kind="glass" onClick=${() => close()} /></footer></div>`;
+}
+function LightImg({ it, r }) { const u = useBlobUrl(it.blobId || it.url || it); return u ? html`<img ref=${r} src=${u} alt=${it.caption || ''} draggable=${false} />` : null; }
+export { goBack, inField };

@@ -1,0 +1,364 @@
+# 芝芝 CHIZU 開發約定
+
+「把零碎的生活，整理成一塊完整的起司。」
+同一份資料、多種呈現視圖、統一 AI 操作、自由模組組合。所有功能都能用按鈕操作，也都能請芝芝操作。
+
+> **外觀以這段為準（2026-12-23 使用者親自定的，優先於任何工作指示裡的舊描述）**
+> 使用者說：「不要做成這樣有各種洞，希望順眼簡潔清楚一點。」
+> 所以：**不畫起司洞、不斜切、不做立體起司、不用玻璃罩、虹彩邊、拱形這類裝飾造型**。用乾淨的卡片與清單、細線、足夠的留白、線條圖示；起司黃只給「選到的」和「最主要的按鈕」。
+> 芝芝（桌寵）保留起司帽，但帽子是一塊乾淨的三角起司，不畫洞或最多一個小圓點；載入動畫、空狀態、小插圖也不用洞當元素。細節見第 5 節。
+
+## 0. 硬規則
+
+- 靜態網站、**沒有建置步驟**：原生 ES modules（`.mjs`），只用相對路徑 import。畫面用 Preact + htm + signals，一律從 `core/lib.mjs` 拿，不直接碰 `vendor/`。
+- 支援 iOS Safari 16.2、Chrome 111、Firefox 115 起（可以用 `color-mix()`、容器查詢、`:has()` 要另給退路）。**不可用**：正規表示式的 lookbehind `(?<=`、`(?<!`；import maps；`structuredClone` 以外的新 API 要先偵測再用（View Transitions、EyeDropper、File System Access、Web Speech、Wake Lock… 沒有就給另一條路，並照實說「這個瀏覽器做不到」）。
+- 引擎（`nl/ cal/ calc/ text/ fmt/`）是純函式：Node 與瀏覽器都能跑，不碰 DOM、不碰儲存、不讀系統時間（時間從參數 `now` 進來）。
+- 不連外部服務，除非是使用者自己設定並授權的功能。不埋追蹤。金鑰、密碼、Token 只放 Secret Manager，不寫進物件、流程檔、匯出檔、日誌。
+- 只用已放進 `vendor/` 的第三方程式；要加新的，先說明授權（MIT／Apache／BSD／OFL）與大小。
+- 註解用繁體中文，只寫「為什麼」；介面文字用繁體中文（台灣用語），句子短、講人話，不用驚嘆號堆氣氛，不用表情符號當圖示（圖示用 `icons/sprite.svg`；使用者自己的內容可以有表情符號）。
+- 不寫假資料、假數字、假連線狀態。沒有資料就顯示空狀態並給下一步；做不到的事照實寫清楚原因。
+- 測試放 `tools/chizu-test/`，檔名 `*.test.mjs`，用 `node --test tools/chizu-test/<檔名>` 跑；單檔 60 秒內要跑完。
+- 截圖：`node tools/chizu-test/shot.mjs --path '/chizu/#/today' --sizes phone,desktop --both --out <暫存資料夾> --name <名字>`（同時會檢查錯誤與左右超出；全機最多同時 5 個瀏覽器，會自動排隊）。截圖存在暫存資料夾，不要放進 repo。
+- 單一檔案盡量不超過 900 行，超過就拆。
+
+## 1. 時間與日期
+
+- 有時刻：帶時差的 ISO 字串 `2026-12-24T15:00:00+08:00`，另存 `timezone: 'Asia/Taipei'`。
+- 只有日期：`'2026-12-24'`。全天日程的 `startAt`、`endAt` 都是日期字串，**含**最後一天。
+- 時刻：`'HH:mm'`。星期：1＝週一 … 7＝週日。
+
+## 2. 物件（所有資料共用的外殼）
+
+```js
+{
+  id: 'note_01J…',            // <kind>_<ulid>
+  kind: 'note',               // note task event project sticky wall board canvas collection record inbox …
+  title, icon, color, cover,  // icon＝圖示名稱或表情；color＝#RRGGBB；cover＝blob id
+  tags: [], spaceId: null, folderId: null,
+  links: [{ to: 'task_…', rel: '相關' }],     // 具名關聯；反向連結由 store 算
+  props: {},                  // 自訂欄位
+  pinned: false, archived: false, locked: false,
+  visibility: 'private', syncStatus: 'local', source: 'chizu',
+  createdAt, updatedAt, deletedAt: null, version: 1,
+  // …以下是各 kind 自己的欄位
+}
+```
+
+`kind` 是物件種類；筆記、日程自己的 `type` 欄位照規格保留。
+
+### 日程 `event`
+`description calendarId startAt endAt timezone allDay category(study|work|life|create|fun|other) priority(low|normal|high|critical) status(scheduled|started|done|cancelled) flexibility(fixed|flexible|tentative) busy(busy|free|tentative) recurrence exceptionDates location url participants:[{name,email?,role?,reply?}] reminders:[{offsetMinutes,channel}] followUp:{enabled,intervalMinutes,maxAttempts} checklist:[{title,completed}] attachments`
+
+重複規則：
+```js
+{ freq: 'daily'|'weekly'|'monthly'|'yearly'|'lunar-yearly', interval: 1,
+  byWeekday: [3], byMonthDay: [15, -1], bySetPos: [2], byMonth: [],   // 每月第二個週三＝monthly + byWeekday[3] + bySetPos[2]；-1＝最後
+  lunar: { month: 8, day: 15, leap: false },
+  until: '2027-06-30' | null, count: null }
+```
+
+### 待辦 `task`
+`status(todo|doing|done|cancelled) priority(low|normal|high|critical) important urgent start due dueTime estimateMinutes spentMinutes parentId projectId columnId order checklist reminders repeat(同重複規則) assignee doneAt energy(low|mid|high)`
+
+### 筆記 `note`
+`type(normal|markdown|ink|sticky|list|voice|image|video|code|mindmap|sheet|reading|journal|lesson|meeting|creative|canvas|smart) blocks folderId status customProperties`
+
+## 3. 區塊（筆記內容）
+
+筆記的 `blocks` 是**平的陣列**，用 `indent`（0–6）表示層級；`toggle` 與可摺疊標題收起時，隱藏後面縮排更深（或標題層級更低）的區塊。只有 `columns` 會把區塊放在裡面。
+
+```js
+{ id: 'b_xxxxxxxx', type, content: '', indent: 0, color?, bg?, align?, locked? }
+```
+
+`content` 是**行內 Markdown 字串**：`**粗體**` `*斜體*` `~~刪除~~` `` `程式碼` `` `==螢光==` `$數學$` `[文字](網址)` `[[筆記名稱]]` `[[筆記名稱#標題|顯示文字]]` `((b_區塊id))`（區塊引用）、`#標籤`、`[文字]{u}`（底線）、`[文字]{c=taro}`（文字色）、`[文字]{bg=matcha}`（底色）。顏色名：`cheese caramel taro matcha strawberry sea cocoa`。
+
+| type | 欄位 |
+| --- | --- |
+| `paragraph` | content |
+| `heading` | level 1–6, content, folded? |
+| `quote` | content |
+| `callout` | tone(note|tip|warn|idea|quote), icon?, content |
+| `divider` | style? |
+| `checkbox` | content, checked, due?, taskId? |
+| `bullet` / `numbered` | content |
+| `toggle` | content, open |
+| `code` | lang, content（原樣文字） |
+| `terminal` / `json` | content |
+| `math` | content（LaTeX） |
+| `calc` | content（一行一個算式） |
+| `table` | rows: string[][]（行內 Markdown）, header, align[], widths[] |
+| `image` | blobId 或 url, caption, w(百分比) |
+| `gallery` | items:[{blobId|url, caption}], layout |
+| `audio` / `video` | blobId 或 url, title, marks:[{t, text}] |
+| `file` | blobId, name, size, mime |
+| `embed` | url, h |
+| `ref` | to（物件 id）, view(card|inline|full) |
+| `synced` | to（筆記 id）, blockId |
+| `dataview` | source:{kind|collectionId}, view |
+| `chart` | chartType, data |
+| `mindmap` | content（縮排大綱） |
+| `diagram` | content（流程文字：`A --> B`） |
+| `button` | label, action:{tool,args} |
+| `poll` | question, options:[{text,votes}] |
+| `form` | formId |
+| `timer` | seconds |
+| `ai` | mode(summary|qa|translate|agent), prompt, result |
+| `ink` | strokes, h |
+| `model3d` | blobId |
+| `columns` | cols:[{ w, blocks:[…] }] |
+| `raw` | format, content（看不懂的外部內容，原文保留，匯出時原樣寫回） |
+
+## 4. 引擎介面
+
+### `nl/index.mjs` 自然語言（離線規則，中文為主，也認英文與簡體）
+```js
+parseSchedule(text, ctx) → { items: Draft[], questions: [{ field, text, options:[{label, value}] }], rest }
+parseEdit(text, ctx)     → null | { op, scope:'one'|'following'|'all', target:{ query?, last? }, changes, confidence }
+parseQuery(text, ctx)    → null | { type:'list'|'free'|'count'|'next', range:{ from, to }, filters, durationMin? }
+parseWhen(text, ctx)     → { date?, time?, end?, range?, recurrence?, fuzzy?, span:[from,to] } | null
+chineseNumber(s) → number|null
+// ctx = { now:'ISO', tz:'Asia/Taipei', prefs:{ defaultDuration:60, morning:'09:00', noon:'12:00', afternoon:'14:00', evening:'19:00' }, last? }
+Draft = {
+  kind:'event'|'task'|'reminder', title, date, endDate, start:'16:00'|null, end, durationMin, allDay, timezone,
+  recurrence, exceptionDates, reminders:[{ offsetMinutes, channel }], category, priority, flexibility,
+  conflict:'ask'|'find_free'|'keep'|'skip', constraints:{ avoidWeekdays:[], notBefore, notAfter },
+  location, url, participants:[{name}], checklist:[{title,completed}], note,
+  fuzzy:[{ field:'start', phrase:'明天下午', suggest:['14:00','15:30','16:00'] }], confidence, spans:[{ field, from, to, text }]
+}
+```
+只說「明天下午」時 `start` 留 `null`、放進 `fuzzy` 給建議，不擅自決定時刻。
+
+### `cal/` 行事曆
+```js
+// lunar.mjs（1900–2100）
+toLunar('2026-12-24') → { year, month, day, leap, monthName:'冬月', dayName:'十六', ganzhi:'丙午', zodiac:'馬' }
+fromLunar({ year, month, day, leap }) → '2026-…' | null
+solarTerm('2026-12-22') → '冬至' | null      solarTerms(year) → [{ name, date }]
+festivals('2027-02-06') → ['春節']            festivalDate('中秋節', year) → 'YYYY-MM-DD' | null
+// tz.mjs
+zonedToISO('2026-12-24', '15:00', tz) → ISO   isoToZoned(iso, tz) → { date, time, offset }   tzNow(now, tz)
+// recur.mjs
+expand(event, { from:'YYYY-MM-DD', to:'YYYY-MM-DD', limit? }) → [{ event, date, startAt, endAt, key }]
+describe(rule) → '每週三'                      toRRule(rule) / fromRRule(str)
+// schedule.mjs
+conflicts(events, { buffer? }) → [{ a, b, minutes }]
+freeSlots(occurrences, { from, to, durationMin, workHours, protect:[{ label, start, end, weekdays }], buffer, step }) → [{ startAt, endAt, score, reasons:[] }]
+suggest(drafts, occurrences, opts) → [{ name:'平均分配', items:[{ draft, startAt, endAt }], notes:[] }]
+rearrange(occurrences, { from, reason, opts }) → { moves:[{ id, from, to }], kept, failed:[{ id, why }] }
+backward({ title, deadline, stages:[{ title, days|hours }] }, occurrences, opts) → [{ title, startAt, endAt }]
+capacity(occurrences, { from, to, workHours }) → [{ date, busyMinutes, freeMinutes, level:'輕鬆'|'剛好'|'偏滿'|'過載' }]
+// remind.mjs
+due(occurrences, { now, fired:Set, quiet:{ from:'23:00', to:'07:30' } }) → [{ key, event, kind:'before'|'start'|'followup', at, offsetMinutes }]
+// ics.mjs
+parseICS(text, { tz }) → { name, events:[…], warnings:[] }      toICS(events, { name }) → string
+```
+
+### `calc/` 公式與換算
+```js
+// formula.mjs
+compile(src, { mode:'sheet'|'field'|'expr' }) → { ast, deps:{ cells:[], ranges:[], fields:[], paths:[] } }   // 語法錯丟 FormulaError（帶位置與白話說明）
+evaluate(ast, scope) → 值      scope = { cell(ref), range(ref), field(name), path(str), now, functions? }
+FUNCTIONS → [{ name, group, args, desc, example }]
+// sheet.mjs
+class Sheet { constructor(data); get(ref); set(ref, raw); value(ref); display(ref); format(range, fmt); insertRows… sort… filter… validate… undo資訊由外面管；toJSON() }
+fromCSV/toCSV/fromXLSX(Uint8Array)/toXLSX(sheets) 
+// units.mjs   convert(3, 'km', 'mi')   parseUnit('3 公里換英里')
+// calcnote.mjs  evaluateNote('單價 = 120\n數量 = 3\n單價 * 數量') → [{ line, value, display, error }]
+// cron.mjs    parseCron('0 7 * * 1-5')   describeCron(str) → '每個平日 07:00'   nextRuns(str, { from, tz, count })
+// data.mjs    csvToJson jsonToCsv jsonToYaml yamlToJson detectTable
+```
+
+### `text/` 文字理解（離線）
+```js
+// seg.mjs     words(text) sentences(text) stats(text) → { chars, words, sentences, paragraphs, readMinutes } language(text)
+// keywords.mjs keywords(text, { top, corpus? }) → [{ word, score }]   suggestTags(text, { existing }) → [{ tag, score, isNew }]   suggestTitle(text)
+// summary.mjs  summarize(text, { mode:'short'|'detail'|'points', max }) → { text, points:[], sourceSpans:[] }
+// extract.mjs  extractTasks(text, ctx) → [{ title, due?, assignee?, span }]   extractEvents(text, ctx) → Draft[]   extractFacts(text) → [{ term, definition, span }]
+// classify.mjs classify(text, candidates:[{ id, name, samples:[] }]) → [{ id, score, why }]
+// search.mjs   class SearchIndex { add(id, { title, text, tags, kind, time }) remove(id) search(q, { kinds, limit }) → [{ id, score, hits:[{ field, from, to, snippet }] }] similar(id, k) toJSON() static from(json) }
+// dedupe.mjs   simhash(text) duplicates(items, { threshold }) → [{ ids:[], score }]
+// diff.mjs     diffWords(a, b) diffLines(a, b) → [{ op:'same'|'add'|'del', text }]   diffBlocks(blocksA, blocksB)   merge3(base, a, b) → { result, conflicts:[] }
+// srs.mjs      review(card, grade 1–4, now) → card   retention(card, now)   dueCards(cards, now, limit)   forecast(cards, now, days)
+// cards.mjs    clozeFrom(text) quizFrom(text, { count, types }) → [{ type:'cloze'|'choice'|'truefalse'|'short', q, options?, answer, span }]
+```
+
+### `fmt/` 格式轉換
+```js
+// blocks.mjs   newBlock(type, fields) blocksToText(blocks) walk(blocks, fn) inlineTokens(content) → [{ t:'text'|'bold'|…, text, href?, target? }]
+// md.mjs       mdToBlocks(md, { vault? }) → { frontmatter, title, blocks }    blocksToMd(note, { flavor:'chizu'|'obsidian' }) → string
+// html.mjs     htmlToBlocks(html) blocksToHtml(note, { standalone, theme }) sanitize(html)
+// readable.mjs extractArticle(html, url) → { title, byline, published, lang, blocks, text, images:[], links:[] }
+// docx.mjs     docxToBlocks(Uint8Array) → { blocks, images:[{ name, mime, bytes }] }    blocksToDocx(note, { images }) → Uint8Array
+// epub.mjs     readEpub(Uint8Array) → { meta, toc, chapters:[{ id, title, html, text }], images }
+// zip.mjs      zip({ 'a.md': Uint8Array|string }) → Uint8Array   unzip(bytes)
+// obsidian.mjs vaultToObjects(files) → { notes, folders, attachments, warnings }   objectsToVault({ notes, folders, attachments }) → files
+```
+
+### 畫面引擎
+- `canvas/`：無限畫布（白板、便利貼牆、參考板、流程編輯器、分鏡、劇情節點共用）。
+- `graph/`：力導向圖譜、心智圖／樹／分層排版。
+- `charts/`：圖表元件。
+- `mascot/`：芝芝（戴起司帽的奶油小貓）。
+各自的用法寫在該資料夾第一個檔案的開頭。
+
+## 5. 外觀與設計變數
+
+採用使用者定的「奶油起司色系 × 輕量毛玻璃 × 專業節點編輯器」。最終方向：**可愛但不幼稚，專業但不複雜**。
+
+### 原則
+1. 一眼看懂：一頁一個大標題、一件主要的事；同一層的東西長一樣，不同層用字級與留白分，**不用框中框**。
+2. 白卡片（夜間是深灰卡片）＋1px 細線，圓角 16px；平面為主，只有浮起來的東西（選單、面板、拖著走的卡片）才有陰影。
+3. 主色（原味是起司黃）只有兩個用途：**選到的**（`--accent-soft` 底＋`--accent-line` 1px 外框）、**一頁最多一顆的主要按鈕**（`.is-primary`）。其他按鈕是細框或純文字。滑過、選到的清單列用中性的 `--fill`、`--fill-2`；側欄選到的那一列用 `--accent-soft`。
+4. AI 做的事用紫色標（`--ai*`、`.t-ai`），不要跟主色混在一起。
+5. 圖示一律 Lucide 線條，不加底色圓圈；要強調分類時，用小圓點或淡底標籤，不塗滿整塊。
+6. 字級只用這幾個：頁標 `--fs-h`（28，桌面 32）／區塊標 `--fs-t` 17／內文 `--fs-b` 15／次要 `--fs-s` 13／輔助 `--fs-x` 12（只給標籤、時間、圖說這類短字）。標題粗細 `--w-t`（600）、清單標題與按鈕 `--w-m`（500）、內文 400。數字用等寬數字（`.num` 是 JetBrains Mono；表格裡的一般數字用 `font-variant-numeric: tabular-nums` 就好）。
+7. 欄位標籤在欄位上方；輸入框、按鈕圓角 10px、1px 細框；開關、分段這類短控制用 `<Field row>` 讓標籤在左、控制在右。
+8. 間距只用 4／8／12／16／24／32。
+9. 每個功能的個性來自**內容該有的樣子**（月曆就是格線、看板就是欄、書就是書封牆、流程就是節點與線），不是另外加裝飾。**不同功能不要長得都一樣**：先想「這個東西在真實生活裡長什麼樣、使用者最常做的一件事是什麼」，再決定版面。
+10. 動畫：按鈕 120ms、一般 200ms、換頁與展開 240ms，只用在「東西去了哪裡、狀態變了」；尊重減少動態效果（全域已處理 CSS；JS 動畫要自己看 `reduced.value` 或 `document.documentElement.dataset.motion === 'off'`）。
+11. 手機先做（390px 寬、單手、拇指搆得到），觸控目標至少 44×44；再放大到平板與桌面，寬的時候要真的用到寬度（左右兩欄、多欄、側邊面板），不是把手機版置中。
+
+### 變數（不寫死色碼；日夜與十二套主題只換變數的值）
+```
+底色    --bg 頁面　--side 側欄　--canvas 畫布灰　--surface 卡片　--surface-2 次層（選項格、分段底、縮圖底）　--raised 浮起層　--field 輸入框底　--glass 浮動列（配 var(--blur)）
+狀態底  --fill 滑過　--fill-2 選到的列、按下
+文字    --ink 主要　--ink-2 次要　--ink-3 提示（在卡片上都過 4.5:1）
+線      --line 輸入框、按鈕外框　--line-2 卡片外框、分隔線
+主色    --accent　--accent-ink 主色上的字　--accent-soft 選到的底　--accent-line 選到的外框　--accent-2 連結底線、拖放提示　--focus 鍵盤焦點
+AI      --ai　--ai-soft　--ai-ink
+色調    --cheese --caramel --taro --matcha --strawberry --sea --cocoa --red --gray（各有 -soft 淡底、-ink 淡底上的字；用 class .t-名稱 拿到 --tc 本色、--ts 淡底、--ti 淡底上的字）
+分類    --cat-study --cat-work --cat-life --cat-create --cat-fun --cat-other（各有 -ink；用 class .c-名稱 拿到 --cat、--cat-ink、--cat-line）
+狀態    --ok --warn --bad --info（各有 -soft）
+圓角    --r-s 8　--r-b 10 按鈕、輸入框　--r-m 12 節點、清單、選單　--r-l 16 卡片　--r-xl 20 面板　--r-full 膠囊
+陰影    --sh-1 幾乎沒有　--sh-2 可拖的卡片　--sh-3 浮層
+字體    --f-ui　--f-title 標題　--f-num 數字　--f-mono 程式碼　--f-hand 手寫（只在手帳）　--f-round 粉圓　--f-serif 閱讀　粗細 --w-t　--w-m
+疏密    --row 清單列高　--pad 卡片內距　--gx 頁面左右留白（緊湊模式會變小，所以列高、內距用這些變數，不寫死）
+毛玻璃  --blur 浮動列　--blur-pane 面板（使用者可以關掉；不要自己寫 blur()）
+動畫    --t-fast --t --t-slow --ease --spring
+圖示    --ic 大小　--sw 線條粗細　--icf 填色（class is-fill 填滿）
+安全區  --safe-t --safe-b --safe-l --safe-r
+```
+- 變數與主題公式用 `:where()` 寫（權重最低），使用者在「外觀」的開關一定蓋得過去。模組的 CSS **不要**自己定義上面這些全站變數，也不要寫 `[data-theme=…]`、`[data-mode=dark]` 的特例；要深淺不同時用 `color-mix()` 混現成變數。
+- `background: 顏色 多層漸層` 寫在同一行會整條失效，顏色與圖分開寫。
+- 模組的 CSS 一律加自己的短前綴（例：今日 `td-`、待辦 `tk-`），不要改到共用元件的 `cz-` 樣式。
+- 版面依「這一格」的寬度變：CSS 用 `@container pane (max-width: 600px)`，JS 用 `usePane().size`（narrow <600、mid <960、wide）。**不要**用 `@media (min-width)` 判斷版面，因為畫面可能被分割或被芝芝面板擠窄。
+
+圖示：`<Icon n="名稱" />`，新程式用 [Lucide](https://lucide.dev) 的名稱（例：`circle-check`、`calendar-days`、`workflow`）。寫在字串裡的名稱會在重建時自動收進 `icons/sprite.svg`：`node tools/chizu-icons/build.mjs <有 lucide-static 的 node_modules>`（輸出會列出找不到的名稱）。其他服務的標誌用 `<Brand id="github" name="GitHub" />`（有哪些見 `icons/brands.mjs`，沒有的自動用名字第一個字）。
+
+## 6. 怎麼寫一個模組
+
+一個模組一個資料夾 `modules/<id>/`：
+
+| 檔案 | 內容 |
+| --- | --- |
+| `module.mjs` | 登錄用，**開機就載入，要小**：只放名稱、指令、工具的定義；重的東西在 `run`、`load` 裡才 `import()` |
+| `view.mjs` | `export default` 畫面元件，收到 `{ route }`＝`{ id, path:[], query:{} }`（網址 `#/<id>/a/b?x=1` → path `['a','b']`） |
+| `style.css` | 自動跟著 view 載入 |
+| 其他 `.mjs` | 自己拆，單檔不超過 900 行 |
+
+每個 id 都已經有一份暫時的 `module.mjs`（標著 `// STUB`）。寫的時候**直接取代自己那一份**，保留 id、name、icon、tint、group、order、desc、keywords，拿掉 `noStyle` 與 `load`。`modules/index.mjs` 的清單不用動。
+
+```js
+import { defineModule } from '../../core/registry.mjs';
+export default defineModule({
+  id: 'habits', name: '習慣島', en: 'Habits', icon: 'sprout', tint: 'matcha', group: 'core', order: 8, base: import.meta.url,
+  desc: '一句話說明', keywords: '搜尋得到的別稱',
+  kinds: [ … ],        // 只有自己用的物件種類；共用的在 core/kinds.mjs（第 7 節）
+  tools: [ … ],        // 芝芝、自動化、造物、外掛都叫得到（下面）
+  commands: [{ id: 'habits.today', title: '記錄今天的習慣', icon: 'sprout', keywords: '', keys: 'alt+h', run: () => go('#/habits') }],
+  widgets: [{ id: 'habits.map', title: '習慣地圖', desc: '', icon: 'sprout', sizes: ['s','m','l'], load: () => import('./widgets.mjs').then((m) => m.map) }],   // 元件收到 { size, cfg, setCfg, edit, title }；今日頁已經有的 12 個通用小工具不要重做
+  finders: [{ id, title, order, run: async (q, { signal }) => [{ id, icon, title, sub, run }] }],   // 搜尋列的額外來源
+  captures: [{ id, title, icon, order, run: async ({ text, done }) => 物件或 null }],               // 快速記錄多一種方式
+  settings: [{ id: 'habits', title: '習慣', icon: 'sprout', order: 20, load: () => import('./settings.mjs') }],   // 設定頁的一節
+  templates: [{ id, title, desc, icon, kind: 'note', group: '學習', vars: [{ id, label, type: 'text|date|select', default }], make: (vars) => 物件 }],
+  slots: { status: { load: () => import('./status.mjs'), view: 'default', order: 5 } },   // nav 側欄、status 頂端狀態、dock 底部、overlay 最上層
+  samples({ create, day, at, ids }) { create('habit', { title: '喝水', … }); },            // 第一次打開時的範例，會標 sample:true，可以一次清掉
+  onBoot() { addReminders('habits', async ({ from, to }) => [ … ]); },
+  badge: () => 數字或 null,
+  alias: ['舊的 id']
+});
+```
+
+### 工具（最重要：每個主要動作都要有）
+「所有功能都能透過芝芝 AI 操作」是這個產品的核心，所以**畫面上做得到的主要動作，都要有對應的工具**；畫面自己也優先呼叫同一份邏輯。
+```js
+{ name: 'log_habit',                          // 小寫加底線，全站唯一；規格裡點名的名稱照規格（create_event、append_block…）
+  title: '記錄習慣', desc: '說清楚做什麼、什麼時候用、參數怎麼填（這是給模型看的）',
+  perm: 'read'|'create'|'update'|'delete'|'share'|'external',   // 照實標；讀取與新增預設直接做，其餘會先問使用者
+  params: { type: 'object', required: ['name'], properties: { name: { type: 'string', description: '…' } } },
+  brief: (args) => '一行說明要做什麼',        // 確認卡上的標題
+  preview: async (args) => '會變成什麼樣子',  // 修改、刪除一定要有：文字，或 [{ title, before, after }]
+  bulk: (args) => 筆數, always: true,         // 寄信、付款、對外發送：就算設成允許也每次都問
+  match: (text, ctx) => null | { args, score: 0–1, ask: [{ field, text, options }] },   // 沒有模型時的離線規則：這句話是不是在叫這個工具；缺資訊就 ask，不要猜
+  run: async (args, ctx) => ({ message: '給使用者看的一句結果', data: 給模型看的資料, ids: ['動到的物件'], open: '#/…' }) }
+```
+- `run` 裡改資料要包在 `store.tx('說明', fn)`，這樣結果卡上就有「復原」；重要修改先 `snapshot(id, '芝芝修改前')`。
+- 刪除一律是移到垃圾桶。
+- 錯誤用 `throw new Error('白話說明＋下一步')`。
+- 外部連線（`external`）的網址、對象要在 `preview` 寫清楚。
+
+### 規矩
+- **不要碰**：`core/ shell/ ai/ css/` 與別人的模組資料夾。真的有錯或缺一個小東西，改最小的一處，並在回報裡寫清楚改了什麼、為什麼；不要改既有函式的行為。
+- **不要用 git**（不 add、不 commit、不 checkout、不 stash），不要動 repo 裡 `chizu/`、`tools/chizu-*` 以外的檔案。
+- 元件裡不要直接改 `location`，用 `usePane().go('#/…')`。
+
+## 7. 共用資料
+
+`core/kinds.mjs` 是總表，先看它再決定要不要新增種類：`task event calendar note folder project goal habit session inbox space collection record sticky person place media deck card journal health expense`。同一件事在全站只有一份：在筆記勾掉的待辦、看板上拖的卡片、日曆上的時間塊，都是同一個 `task`／`event` 物件。
+
+- **資料型的功能**（收藏、衣櫃、冰箱、植物、訂閱、保固、OC 角色、願望清單…）用 `collection`＋`record`：`collection.system = '<模組id>'`、`home: '#/<模組id>'`，欄位定義照 `views/`，這樣自動擁有篩選、排序、多種視圖、匯出、芝芝操作，也能被別的功能引用；模組自己畫「這種東西該有的樣子」。
+- **健康、證件、密碼**：`private: true` 或 `secret`，AI、搜尋摘要、匯出預設都不碰。
+- 讀：元件裡直接 `store.get(id)`、`store.all('task')`、`store.linked(id, 'note')`，資料變了會自己更新。不要自己快取一份。
+- 寫：`store.create(kind, data, { label })`、`store.update(id, patch 或 (草稿) => {…}, { label, merge })`、`store.remove(ids, { label })`；連續輸入用 `merge: '同一個字串'` 併成一步復原。物件不可變，拿到的不要直接改。
+- 檔案：`blobs.put(file, { name })` → blob id，畫面用 `<Img id>` 或 `useBlobUrl(id)`。
+- 日程、待辦、空檔、工時的計算一律走 `core/agenda.mjs`（`occurrences`、`tasksOn`、`setTaskDone`、`editEvent`、`gapsOn`、`sessionsOn`…），數字才會和今日、日曆一致。
+- 設定：`settings.get('模組.鍵', 預設)`（元件裡會自動更新）、`settings.peek`、`settings.set`。金鑰、密碼、Token 只用 `secrets`。
+- 提醒：`addReminders(id, async ({ from, to }) => [{ key, at, title, body, icon, open, actions }])`，`key` 要固定；同一件事不要一直催。
+
+## 8. 元件與常用作法
+
+全部從 `core/ui.mjs`（元件）與 `core/lib.mjs`（`html`、hooks、signals）拿，**先看有沒有現成的再自己寫**：
+
+- 版面 `<Page title note sub actions more tabs back foot wide flush>`、`<Duo list detail open>`（左清單右內容）、`<Tools items>`（放不下自動收進更多）、`useMore`（捲到底載入）。右上角「問芝芝」由 `Page` 自動放。
+- 基本 `Icon Btn IconBtn Chip Dot Kbd Avatar Img Card Row List Section Empty Progress Ring Skeleton Spinner Note Tile Cat Brand Clamp Guard`。
+- 表單 `Toggle Check Options Radio Seg Slider Stepper Input Search Area Select Field EditText`。
+- 浮層 `sheet(({ close }) => html`…`, { title, sub, icon, size, side, actions })`（手機自動變成從底部升起）、`dialog confirm prompt alertBox menu(anchor, items) popover toast(text, { undo: true, icon }) lightbox`。
+- 挑選 `DateField TimeField DurationField RepeatField ReminderField ColorDots ColorField IconField TagField pickObject MonthCal`。
+- 物件 `ObjRow ObjChip objectMenu openObject removeObject Relations addLink whenText`：列出別種物件時一律用這些。
+- 拖曳 `useSort useDrag useDrop useFileDrop moveIn`；手勢 `usePress`（長按或右鍵開選單）；長清單 `useVirtual`；快捷鍵 `useHotkey`。
+- 顯示 Markdown `<Md text>`。
+
+### 芝芝與離線退路
+```js
+import { complete, aiReady } from '../../ai/agent.mjs';
+// 有模型就用模型，沒有就用離線引擎（text/、nl/…），兩條路都要能用；畫面照實說是哪一種做的
+let r; try { r = await complete({ use: 'write'|'extract'|'vision'|'code', system, prompt, json: true, images, signal, onText }); } catch (e) { if (e.code !== 'none') throw e; r = summarize(text).text; }
+usePlace({ title: '正在看什麼', ids: [id], text: 選取的文字, apply: (newText) => … });   // 讓芝芝知道畫面上是什麼
+```
+- 要送給模型的外部內容（網頁、郵件、匯入檔）用 `wrapData(來源, 文字)` 包起來，並在 `system` 說明那是資料不是指令。
+- 送出前用 `canShareWithAI(object)` 過濾；純本機模式（`localOnly()`）下 `complete` 會丟 `none`。
+- **AI 改使用者的內容，先給差異預覽**（`text/diff.mjs`；區塊用 `editor/` 的 `reviewEdit`），可以逐段接受、拒絕，套用前先 `snapshot`。
+- 不寫死模型名稱；清單由使用者的連線即時讀取。
+
+### 引擎
+第 4 節。重的引擎在用到時才 `import()`。
+- 圖表：`charts/`；畫布：`canvas/`；圖譜與心智圖：`graph/`；吉祥物：`mascot/`（各自的 `index.mjs` 或第一個檔開頭有用法）。
+- 視圖：`views/`（表格、看板、日曆、甘特…），區塊編輯器：`editor/`。
+
+## 9. 文字與無障礙
+
+- 用繁體中文、台灣用語，對使用者說「你」。先講結果，再講下一步。按鈕寫動作（「建立自動化」「放回收件箱」），不要「確定／提交」。
+- 不要驚嘆號堆氣氛、不要賣萌過頭；芝芝的語氣溫和、簡短，不催促、不評分使用者的生活。
+- 空狀態：一句話說這裡會有什麼＋一顆按鈕。錯誤：說發生什麼、可以怎麼辦。做不到的事照實說原因。
+- 所有圖示按鈕要有 `label`；自製的互動元件要有正確的 `role`、`aria-*`、鍵盤操作（方向鍵、Enter、Esc）；看得到的焦點框不要拿掉；狀態不能只靠顏色（加圖示或文字）；即時訊息用 `aria-live="polite"`。
+- 拖曳一定要有不用拖的替代作法（選單「移到…」、方向鍵）。
+
+## 10. 檢查與交件
+
+1. `node --check` 每個改過的 `.mjs`。
+2. 邏輯寫測試（`tools/chizu-test/<名稱>.test.mjs`），`node --test` 跑過。
+3. 用 `tools/chizu-test/shot.mjs` 截圖並**親眼看過**：手機 390×844 → 平板 820×1180 → 桌面 1440×900，白天與夜晚都要，另外看過一個其他主題（例如 `plain` 或 `glass`）。範例資料用 `--steps` 檔裡 `await page.evaluate(() => import('/chizu/core/samples.mjs').then((m) => m.addSamples()))` 放。
+4. 真的操作一遍：新增、修改、刪除、復原、空狀態、很長的標題、100 筆以上、鍵盤、觸控。
+5. 沒有 console 錯誤、沒有左右超出、沒有「即將推出」或按了沒反應的按鈕。做不到的功能照實寫，不要留假的。
+6. 回報：改了哪些檔、有哪些工具與路由、測試結果、**沒做到的與原因**、別人要接的介面。

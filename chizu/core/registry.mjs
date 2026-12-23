@@ -1,0 +1,111 @@
+// 模組、物件種類、工具、指令、小工具的登錄處。
+// 芝芝 AI、指令面板、自動化、造物（App 產生器）、開發者中心看到的都是同一份工具清單。
+import { signal, untracked } from './lib.mjs';
+import { store } from './store.mjs';
+import { settings } from './settings.mjs';
+import { secrets } from './secrets.mjs';
+import { check } from './schema.mjs';
+import { nowISO } from './time.mjs';
+import { shortId } from './id.mjs';
+
+export const modules = new Map(), kinds = new Map(), tools = new Map(), commands = new Map(), widgets = new Map();
+export const regSig = signal(0);
+const bump = () => { regSig.value = regSig.peek() + 1; };
+
+// ---------- 模組 ----------
+export const GROUPS = [['core', '每天'], ['make', '創作'], ['learn', '學習'], ['life', '生活'], ['ai', '智能'], ['tool', '工具'], ['small', '小應用'], ['system', '系統']];
+// { id, name, en, icon, tint, group, order, desc, base:import.meta.url, required?, hidden?, noStyle?, alias:[],
+//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], templates:[], slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples()→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
+export function defineModule(m) {
+  modules.set(m.id, m);
+  for (const [at, load] of Object.entries(m.slots || {})) defineSlot({ at, id: m.id + ':' + at, module: m.id, ...(typeof load === 'function' ? { load } : load) });
+  (m.kinds || []).forEach((k) => defineKind({ module: m.id, ...k }));
+  (m.tools || []).forEach((t) => defineTool({ module: m.id, ...t }));
+  (m.commands || []).forEach((c) => defineCommand({ module: m.id, ...c }));
+  (m.widgets || []).forEach((w) => defineWidget({ module: m.id, ...w }));
+  (m.finders || []).forEach((f) => defineFinder({ module: m.id, ...f }));
+  (m.captures || []).forEach((c) => defineCapture({ module: m.id, ...c }));
+  bump(); return m;
+}
+// 精簡模式只留 core；使用者可以逐一開關（關掉只是收起來，資料都還在）
+export const isOn = (id) => { const m = modules.get(id); if (!m) return false; if (m.required) return true; const v = settings.get('modules.off', []); return !v.includes(id); };
+export const setOn = (id, on) => settings.set('modules.off', (v = []) => (on ? v.filter((x) => x !== id) : [...new Set([...v, id])]));
+export const moduleList = () => { regSig.value; return [...modules.values()].filter((m) => !m.hidden).sort((a, b) => GROUPS.findIndex((g) => g[0] === a.group) - GROUPS.findIndex((g) => g[0] === b.group) || (a.order || 99) - (b.order || 99)); };
+
+// ---------- 物件種類 ----------
+// { kind, name, icon, color, defaults, route(o)→'#/notes/id', text(o)→可搜尋的文字, when(o)→日期, sub(o)→一行說明,
+//   private:true（健康、證件這類：AI、搜尋摘要、匯出預設都不碰，要使用者在權限頁另外打開） }
+export function defineKind(k) { kinds.set(k.kind, { icon: 'cube', route: () => null, text: (o) => o.title, ...k }); if (k.defaults) store.setDefaults(k.kind, k.defaults); return k; }
+export const kindInfo = (kind) => kinds.get(kind) || { kind, name: kind, icon: 'cube', route: () => null, text: (o) => o?.title || '' };
+export const routeOf = (o) => (o ? kindInfo(o.kind).route(o) : null);
+export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
+// 這個物件的內容能不能給 AI 看（設了密碼的、私密種類、使用者關掉的種類都不行）
+export function canShareWithAI(o) { if (!o || o.secret) return false; const own = settings.peek('ai.kinds', {})[o.kind]; return own === undefined ? !kindInfo(o.kind).private : !!own; }
+export const titleOf = (o) => (o?.title || '').trim() || `未命名的${kindInfo(o?.kind).name}`;
+
+// ---------- 工具 ----------
+export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };
+export const PERM_DEFAULT = { read: 'allow', create: 'allow', update: 'ask', delete: 'ask', share: 'ask', external: 'ask' };
+// { name, title, desc, perm, params(JSON Schema), run(args, ctx)→{ message, data?, ids?, open? }, preview?(args)→文字或變更清單, bulk?(args)→筆數,
+//   always?:true（付款、寄信這類：就算設成允許也每次都問）, match?(text, ctx)→null|{ args, score } }
+export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
+export const toolList = () => { regSig.value; return [...tools.values()].filter((t) => !t.module || isOn(t.module)); };
+export function permFor(tool, ctx = {}) {
+  const t = typeof tool === 'string' ? tools.get(tool) : tool; if (!t) return 'deny';
+  if (!ctx.source || ctx.source === 'user') return 'allow';                        // 使用者自己按的按鈕
+  const own = settings.peek('perm.tool', {})[t.name]; if (own) return own === 'allow' && t.always ? 'ask' : own;
+  const base = { ...PERM_DEFAULT, ...settings.peek('perm.class', {}), ...(ctx.spaceId ? settings.peek('perm.space', {})[ctx.spaceId] : null) }[t.perm];
+  return base === 'allow' && t.always ? 'ask' : base;
+}
+export const toolLog = signal([]);
+const MAXLOG = 400;
+function writeLog(e) { const list = [secrets.redact(e), ...toolLog.peek()].slice(0, MAXLOG); toolLog.value = list; settings.set('log.tools', list.slice(0, 120)); }
+untracked(() => { toolLog.value = settings.peek('log.tools', []); });
+
+export class Denied extends Error {}
+// ctx：{ source:'user'|'ai'|'flow'|'plugin'|'app'|'voice', confirm(info)→Promise<false|true|改過的參數>, signal, spaceId, who }
+export async function runTool(name, args = {}, ctx = {}) {
+  const t = tools.get(name), started = performance.now();
+  if (!t) throw new Error(`沒有「${name}」這個工具`);
+  if (t.module && !isOn(t.module)) throw new Error(`「${modules.get(t.module)?.name || t.module}」目前是關閉的，到應用中心打開就能用`);
+  const v = check(t.params, args); if (v.errors.length) throw new Error(v.errors.join('；'));
+  args = v.value;
+  const base = { id: shortId(8), tool: name, title: t.title, perm: t.perm, source: ctx.source || 'user', who: ctx.who || null, at: nowISO(), args };
+  let perm = permFor(t, ctx);
+  if (perm === 'allow' && ctx.source && ctx.source !== 'user' && t.perm !== 'read' && (t.bulk?.(args) || 1) > 5) perm = 'ask';   // 一次動很多筆，一律先問
+  if (perm === 'deny') { writeLog({ ...base, ok: false, error: '沒有權限' }); throw new Denied(`「${t.title}」目前不允許自動執行，可以到權限設定打開`); }
+  if (perm === 'ask') {
+    if (!ctx.confirm) throw new Denied(`「${t.title}」需要你確認才能執行`);
+    let preview = null; try { preview = await t.preview?.(args, ctx); } catch { /* 預覽做不出來就只列參數 */ }
+    const ans = await ctx.confirm({ tool: t, args, preview });
+    if (!ans) { writeLog({ ...base, ok: false, error: '你選擇不執行' }); throw new Denied('你選擇不執行'); }
+    if (typeof ans === 'object') args = ans;
+  }
+  if (ctx.signal?.aborted) throw new Denied('已停止');
+  try {
+    const before = store.lastTx, r = (await t.run(args, ctx)) || {}, out = typeof r === 'object' && !Array.isArray(r) ? r : { data: r };
+    let undoId = store.lastTx !== before ? store.lastTx : null; if (typeof out.undo === 'function') { undoId ||= store.addUndo(out.message || t.title, out.undo); delete out.undo; }
+    writeLog({ ...base, args, ok: true, message: out.message || '', undoId, ms: Math.round(performance.now() - started) });
+    return { ok: true, undoId, ...out };
+  } catch (e) { writeLog({ ...base, args, ok: false, error: e.message, ms: Math.round(performance.now() - started) }); throw e; }
+}
+
+// ---------- 外殼上的位置 ----------
+// 模組可以把小東西放進外殼：nav（側欄上方）、status（頂端狀態，例如專注倒數、錄音中）、dock（畫面底部，例如播放器）、overlay（最上層，例如桌寵、浮動便利貼）
+export const slots = new Map();
+export function defineSlot(s) { slots.set(s.id, s); return s; }
+export const slotList = (at) => { regSig.value; return [...slots.values()].filter((s) => s.at === at && (!s.module || isOn(s.module))).sort((a, b) => (a.order || 9) - (b.order || 9)); };
+
+// ---------- 指令與小工具 ----------
+// 指令：{ id, title, icon, keywords, keys:'mod+shift+n' 或 ['mod+shift+n','alt+n'], run(), when? }　小工具：{ id, title, icon, sizes:['s','m','l'], load()→元件 }
+export function defineCommand(c) { commands.set(c.id, c); return c; }
+export const commandList = () => { regSig.value; return [...commands.values()].filter((c) => (!c.module || isOn(c.module)) && (!c.when || c.when())); };
+export function defineWidget(w) { widgets.set(w.id, { sizes: ['m'], ...w }); return w; }
+export const widgetList = () => { regSig.value; return [...widgets.values()].filter((w) => !w.module || isOn(w.module)); };
+// 搜尋列的額外來源：{ id, title, order, run(q, { signal })→[{ id, icon, title, sub, run, object? }] }
+export const finders = new Map();
+export function defineFinder(f) { finders.set(f.id, f); return f; }
+// 快速記錄的方式：{ id, title, icon, run({ text, done })→已建立的物件或 null }（例如語音、拍照、掃描）
+export const captures = new Map();
+export function defineCapture(c) { captures.set(c.id, c); return c; }
+export const captureList = () => { regSig.value; return [...captures.values()].filter((c) => !c.module || isOn(c.module)).sort((a, b) => (a.order || 9) - (b.order || 9)); };

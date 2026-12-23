@@ -1,0 +1,18 @@
+// 第一個畫面出現前先套好主題，避免閃一下白色。其餘在 core/theme.mjs。
+(function () {
+  var s = {}, d = document.documentElement, q = new URLSearchParams(location.search);
+  try { s = JSON.parse(localStorage.getItem('chizu.settings') || '{}') || {}; } catch (e) { /* 讀不到就用預設 */ }
+  var mode = s['theme.mode'] || 'auto', dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  var id = (dark && s['theme.night']) || s['theme.id'] || 'origin', mine = (s['theme.mine'] || []).filter(function (t) { return t.id === id; })[0];
+  d.dataset.theme = id; d.dataset.mode = dark ? 'dark' : 'light';
+  if (mine) for (var c in mine.k) d.style.setProperty('--k-' + c, mine.k[c]);
+  ['icons', 'paper', 'turn', 'live'].forEach(function (k) { if (s['theme.' + k]) d.dataset[k] = s['theme.' + k]; });
+  if (s['theme.motion'] === 'off') d.dataset.motion = 'off';
+  if (s['theme.glass'] === false) d.dataset.glass = 'off'; if (s['theme.round']) d.dataset.round = s['theme.round']; if (s['theme.dense']) d.dataset.dense = 'on';
+  if (s['theme.scale']) d.style.setProperty('--scale', s['theme.scale']);
+  var v = s['theme.vars'] || {}; for (var k in v) if (/^--[\w-]+$/.test(k)) d.style.setProperty(k, v[k]);
+  var solo = d.dataset.solo || q.get('solo'); if (solo && /^[\w-]+$/.test(solo)) { d.dataset.solo = solo; if (!location.hash) location.hash = '#/' + solo; }
+  try { if (window.top !== window) d.dataset.framed = ''; } catch (e) { d.dataset.framed = ''; }
+  // 太舊的瀏覽器：照實說，不要留一片空白
+  if (!('noModule' in document.createElement('script')) || !window.indexedDB || !CSS.supports('color', 'color-mix(in srgb, red, blue)') || !CSS.supports('container-type', 'inline-size')) d.dataset.old = '';
+})();

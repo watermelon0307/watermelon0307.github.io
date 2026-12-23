@@ -1,0 +1,211 @@
+/* 芝芝 CHIZU　設計變數：原味（預設）的日與夜。其他主題在 themes.css，只給幾個主色，其餘自動推算。
+   外觀只有一個原則：乾淨、清楚。白卡片配細線，留白夠，圖示一律線條（Lucide）；起司黃只給「選到的」和「最主要的按鈕」；不做裝飾造型。
+   任何元素加上 data-theme／data-mode 就能單獨換一套（主題縮圖就是這樣畫的）。
+   優先順序：這裡與公式用 :where()（最低）＜ 個別主題的特別設定 ＜ 使用者在「外觀」裡的開關 ＜ 行內樣式（自訂變數）。 */
+
+:where(:root, [data-theme]) {
+  color-scheme: light;
+
+  /* 底色 */
+  --bg: #fff9ed;                         /* 奶油白：頁面 */
+  --bg-img: none;
+  --side: #fbf4e6;                       /* 側欄 */
+  --canvas: #f2eee6;                     /* 畫布灰：無限畫布、流程編輯器 */
+  --surface: #ffffff;                    /* 卡片 */
+  --surface-2: #f8f3e9;                  /* 次層：選項格、分段底、縮圖底 */
+  --raised: #ffffff;                     /* 浮起層：選單、面板 */
+  --field: #ffffff;                      /* 輸入框 */
+  --glass: rgba(255, 255, 255, .86);     /* 浮動列，配 backdrop-filter */
+  --sheet: var(--raised);
+  --fill: rgba(68, 59, 50, .05);         /* 滑過 */
+  --fill-2: rgba(68, 59, 50, .09);       /* 選到的列、按下 */
+
+  /* 文字：可可棕 */
+  --ink: #443b32;
+  --ink-2: #6a5f54;
+  --ink-3: #746859;
+
+  /* 線 */
+  --line: rgba(68, 59, 50, .19);
+  --line-2: rgba(68, 59, 50, .105);
+
+  /* 主色：起司黃 */
+  --accent: #ffd66b;
+  --accent-ink: #443b32;
+  --accent-2: #e9af63;                   /* 焦糖橘：連結底線、游標、拖放提示 */
+  --accent-soft: #fff1c9;                /* 選到的底 */
+  --accent-line: #e3b144;                /* 選到的外框 */
+  --focus: #b07a24;                      /* 鍵盤焦點 */
+
+  /* AI 做的事用紫色標出來，不跟主色混 */
+  --ai: #b8a7d9;
+  --ai-soft: #f3eff9;
+  --ai-ink: #5b4a86;
+
+  /* 色調（流程節點：cheese 觸發、sea 資料、taro AI、matcha 動作、strawberry 條件、cocoa 權限、red 錯誤、gray 程式） */
+  --cheese: #ffd66b;      --cheese-soft: #fff1c9;      --cheese-ink: #72510e;
+  --caramel: #e9af63;     --caramel-soft: #fcefdc;     --caramel-ink: #7f4a16;
+  --taro: #b8a7d9;        --taro-soft: #f3eff9;        --taro-ink: #5b4a86;
+  --matcha: #b4cb95;      --matcha-soft: #edf4e4;      --matcha-ink: #466130;
+  --strawberry: #eeaab0;  --strawberry-soft: #fcebec;  --strawberry-ink: #953c47;
+  --sea: #a3c8de;         --sea-soft: #e8f2f8;         --sea-ink: #2c5c78;
+  --cocoa: #a8988a;       --cocoa-soft: #f1ece6;       --cocoa-ink: #5d5046;
+  --red: #e0857c;         --red-soft: #fcebe9;         --red-ink: #a13a33;
+  --gray: #b4aea6;        --gray-soft: #efedea;        --gray-ink: #5c5852;
+
+  /* 日程分類 */
+  --cat-study: #dfd5f3;   --cat-study-ink: #4f438a;
+  --cat-work: #d8e8f3;    --cat-work-ink: #2a5670;
+  --cat-life: #dce8cd;    --cat-life-ink: #415c2a;
+  --cat-create: #ffe6bf;  --cat-create-ink: #7a4a12;
+  --cat-fun: #fbdcdc;     --cat-fun-ink: #8c3a40;
+  --cat-other: #ebe6de;   --cat-other-ink: #5a5047;
+
+  /* 狀態 */
+  --ok: #4c7034;    --ok-soft: #edf4e4;
+  --warn: #8a560c;  --warn-soft: #fff1d6;
+  --bad: #b0413a;   --bad-soft: #fcebe9;
+  --info: #326581;  --info-soft: #e8f2f8;
+
+  /* 圓角：按鈕與輸入 10、節點與清單 12、卡片 16、面板 20 */
+  --r-s: 8px;
+  --r-b: 10px;
+  --r-m: 12px;
+  --r-l: 16px;
+  --r-xl: 20px;
+  --r-full: 999px;
+
+  /* 陰影：平面為主，只有浮起來的東西才有影子 */
+  --sh-1: 0 1px 2px rgba(68, 59, 50, .045);
+  --sh-2: 0 1px 2px rgba(68, 59, 50, .04), 0 8px 24px -12px rgba(68, 59, 50, .18);
+  --sh-3: 0 2px 6px rgba(68, 59, 50, .05), 0 20px 48px -16px rgba(68, 59, 50, .28);
+  --shadow-ink: 68, 59, 50;
+
+  --scrim: rgba(50, 43, 36, .34);
+  --pop: #3b332b;
+  --pop-ink: #fffaf0;
+
+  /* 字體：英文 Inter、中文 Noto Sans TC、數字與程式碼 JetBrains Mono；還沒下載好之前用系統字 */
+  --f-ui: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans CJK TC', 'Microsoft JhengHei UI', 'Microsoft JhengHei', system-ui, sans-serif;
+  --f-title: var(--f-ui);
+  --f-num: 'JetBrains Mono', 'Inter', 'Noto Sans TC', ui-monospace, 'SF Mono', Menlo, monospace;
+  --f-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Noto Sans TC', monospace;
+  --f-hand: 'Iansui', 'Huninn', 'Kaiti TC', cursive;
+  --f-round: 'Huninn', 'PingFang TC', 'Noto Sans TC', sans-serif;
+  --f-serif: 'Songti TC', 'Noto Serif TC', 'Noto Serif CJK TC', Georgia, serif;
+  --w-t: 600;                            /* 標題粗細 */
+  --w-m: 500;                            /* 按鈕、清單標題粗細 */
+}
+
+:where([data-mode=dark]) {
+  color-scheme: dark;
+
+  --bg: #0f0e0d;
+  --side: #151413;
+  --canvas: #131211;
+  --surface: #1b1a18;
+  --surface-2: #262421;
+  --raised: #232120;
+  --field: transparent;
+  --glass: rgba(35, 33, 31, .86);
+  --fill: rgba(255, 250, 240, .06);
+  --fill-2: rgba(255, 250, 240, .105);
+
+  --ink: #f7f2e9;
+  --ink-2: #bdb5aa;
+  --ink-3: #9a9186;
+
+  --line: rgba(255, 250, 240, .19);
+  --line-2: rgba(255, 250, 240, .1);
+
+  --accent: #ffd66b;
+  --accent-ink: #3a322a;
+  --accent-2: #e9af63;
+  --accent-soft: #3a3323;
+  --accent-line: #c9a64d;
+  --focus: #ffd66b;
+
+  --ai: #b8a7d9;  --ai-soft: #2f2a3d;  --ai-ink: #d3c6ee;
+
+  --cheese-soft: #3a3323;      --cheese-ink: #ffdf8f;
+  --caramel-soft: #3d3022;     --caramel-ink: #f3c691;
+  --taro-soft: #2f2a3d;        --taro-ink: #d3c6ee;
+  --matcha: #a9c288;           --matcha-soft: #2c3524;      --matcha-ink: #c8dcaf;
+  --strawberry: #e59aa1;       --strawberry-soft: #40292b;  --strawberry-ink: #f5bcc1;
+  --sea: #92bad2;              --sea-soft: #243541;         --sea-ink: #b9d9ea;
+  --cocoa: #a8988a;            --cocoa-soft: #322d28;       --cocoa-ink: #d8ccbf;
+  --red: #dd8077;              --red-soft: #432a28;         --red-ink: #f5b3ac;
+  --gray: #8f8a83;             --gray-soft: #2c2a27;        --gray-ink: #cdc7be;
+
+  --cat-study: #3d3757;   --cat-study-ink: #ddd3f8;
+  --cat-work: #2a3e4b;    --cat-work-ink: #c8e1f0;
+  --cat-life: #35422a;    --cat-life-ink: #d3e5bf;
+  --cat-create: #4a3921;  --cat-create-ink: #ffdba3;
+  --cat-fun: #4d3032;     --cat-fun-ink: #f9c9cb;
+  --cat-other: #37322d;   --cat-other-ink: #ddd2c5;
+
+  --ok: #b0cf8d;    --ok-soft: #2c3524;
+  --warn: #f0bf6c;  --warn-soft: #3d3221;
+  --bad: #f2a199;   --bad-soft: #432a28;
+  --info: #9fc8e0;  --info-soft: #243541;
+
+  --sh-1: none;
+  --sh-2: 0 10px 28px -12px rgba(0, 0, 0, .6);
+  --sh-3: 0 2px 8px rgba(0, 0, 0, .3), 0 24px 60px -16px rgba(0, 0, 0, .8);
+  --shadow-ink: 0, 0, 0;
+
+  --scrim: rgba(0, 0, 0, .58);
+  --pop: #35322e;
+  --pop-ink: #f8f4ec;
+}
+
+:root {
+  /* 毛玻璃：可以在外觀裡關掉 */
+  --blur: blur(20px) saturate(1.5);
+  --blur-pane: none;                     /* 面板與選單；液態玻璃主題才開 */
+
+  /* 動畫：按鈕 120、一般 200、換頁與展開 240 */
+  --t-fast: 120ms;
+  --t: 200ms;
+  --t-slow: 240ms;
+  --ease: cubic-bezier(.25, .7, .25, 1);
+  --spring: cubic-bezier(.3, 1.2, .5, 1);
+
+  /* 字級：大標、小標、內文、次要、輔助（跟著「字的大小」設定縮放） */
+  --fs-h: 1.75rem;
+  --fs-t: 1.0625rem;
+  --fs-b: .9375rem;
+  --fs-s: .8125rem;
+  --fs-x: .75rem;
+  --scale: 1;
+
+  /* 疏密：緊湊模式會改小 */
+  --row: 50px;
+  --pad: 16px;
+
+  --sw: 1.75;                            /* 圖示線條粗細 */
+
+  /* 安全區 */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+}
+@media (min-width: 760px) { :root { --fs-h: 2rem; } }
+
+/* 底紋：很淡的方格、點點、橫線、漸層，也給主題工坊的縮圖用（.cz-paper） */
+:is(html[data-theme][data-mode], .cz-paper)[data-paper=grid] { --bg-img: linear-gradient(var(--line-2) 1px, transparent 1px), linear-gradient(90deg, var(--line-2) 1px, transparent 1px); --bg-size: 24px 24px; }
+:is(html[data-theme][data-mode], .cz-paper)[data-paper=dots] { --bg-img: radial-gradient(circle at 1.5px 1.5px, var(--line) 1.1px, transparent 1.6px); --bg-size: 20px 20px; }
+:is(html[data-theme][data-mode], .cz-paper)[data-paper=lines] { --bg-img: linear-gradient(transparent calc(100% - 1px), var(--line-2) 0); --bg-size: 100% 32px; }
+:is(html[data-theme][data-mode], .cz-paper)[data-paper=wash] { --bg-img: radial-gradient(70% 60% at 0% 0%, color-mix(in srgb, var(--accent) 34%, transparent), transparent), radial-gradient(60% 60% at 100% 100%, color-mix(in srgb, var(--ai) 26%, transparent), transparent); --bg-size: auto; }
+html[data-icons=tint] { --ict: color-mix(in srgb, var(--accent) 46%, transparent); }
+
+html[data-dense=on] { --row: 40px; --pad: 12px; --fs-h: 1.5rem; --fs-b: .875rem; }
+html[data-theme][data-mode][data-glass=off] { --blur: none; --blur-pane: none; --glass: var(--raised); }
+html[data-theme][data-mode][data-round=sharp] { --r-s: 4px; --r-b: 6px; --r-m: 7px; --r-l: 9px; --r-xl: 12px; }
+html[data-theme][data-mode][data-round=soft] { --r-s: 12px; --r-b: 16px; --r-m: 18px; --r-l: 24px; --r-xl: 28px; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-fast: 1ms; --t: 1ms; --t-slow: 1ms; }
+}
+html[data-motion=off] { --t-fast: 1ms; --t: 1ms; --t-slow: 1ms; }
