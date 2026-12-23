@@ -1,5 +1,6 @@
-// 霓虹系統：下過雨的格線廣場，三圈燈管浮在上面，倒影被水面拉長。白天＝傍晚剛開燈
-float tube(vec2 p,int k,bool w){ vec2 c=w?vec2(.34,.09):vec2(.03,.115); float s=w?1.18:1.; vec2 q=(p-c)/s; if(k==0) return (abs(length(q)-.150))*s; if(k==1){ q=rot(.52)*q; vec2 a=abs(q); float hx=max(a.x*.866+a.y*.5,a.y)-.098; return abs(hx)*s; } q=rot(-.2)*q; float an=atan(q.x,q.y),kk=2.0944; an=mod(an+kk*.5,kk)-kk*.5; float W=.56,l=length(q); vec2 v=l*vec2(sin(an),cos(an)); return (abs(an)<W?abs(l-.186):length(v-.186*vec2(sin(W)*sign(an),cos(W))))*s; }
+// 霓虹系統：下過雨的格線廣場，三支燈管立成一道門，倒影被水面拉長。白天＝傍晚剛開燈
+float arch(vec2 p,float w,float t,float y0){ vec2 q=vec2(abs(p.x),p.y-t+w); return max(q.y>0.?abs(length(q)-w):abs(q.x-w),y0-p.y); }
+float tube(vec2 p,int k,bool w){ float hz=w?-.135:-.10,s=w?1.15:1.; vec2 q=(p-vec2(w?.34:.03,hz))/s; if(k==0) return arch(q,.112,.335,.002)*s; if(k==1) return arch(q-vec2(.016,0.),.074,.270,.002)*s; return max(abs(q.x+.150),max(q.y-.205,.002-q.y))*s; }
 vec3 glow(vec2 p,bool w,float sp){ vec3 c=vec3(0); vec3 C[3]; C[0]=hex(0x8A78FF);C[1]=hex(0x35D6F5);C[2]=hex(0xFF5FB4); for(int k=0;k<3;k++){ float d=tube(p,k,w); float r=k==0?.0034:.0022; float core=S(r+sp,r-sp*.5,d); c+=C[k]*(.00075/(d*d+.00030)*.10+.020/(d+.05)*.13)+mix(C[k],vec3(1.),.55)*core*1.15; } return c; }
 vec3 scene(vec2 p,float A,float px){
   bool wide=A>.4; float hz=wide?-.135:-.10; vec3 up=mix(mix(hex(0x5A4C92),hex(0x151A3C),S(-.1,.5,p.y)),mix(hex(0x181C40),hex(0x05070F),S(-.12,.42,p.y)),N); up+=mix(hex(0xF08AA0)*.42,hex(0x3A3AA0)*.22,N)*exp(-max(p.y-hz,0.)*mix(8.,9.,N));

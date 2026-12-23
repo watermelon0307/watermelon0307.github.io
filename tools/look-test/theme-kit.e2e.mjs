@@ -24,7 +24,7 @@ try {
   await tap(s, '.kit-r[data-kit="bubble"]'); await tap(s, '.kit-r[data-kit="clock"]'); on = await st(s); assert(!on.bubble && !on.clock && on.cs);
   assert(await s.evaluate(() => [...document.querySelectorAll('.kit-r')].every((x) => x.getBoundingClientRect().height >= 44)), '每一列都好按');
   await tap(s, APPLY, 900); let a = await all(s);
-  assert.equal(a['warmth.chat.look.style'], 'dusk'); assert.match(a['warmth.wallpaper'], /art\/themes\/dream-/); assert(a['warmth.ui.parts']); assert.match(a['warmth.icons'] || '', /"style"/); assert.equal(a['warmth.ui.tone'], 'deep');
+  assert.equal(a['warmth.chat.look.style'], 'curtain'); assert.match(a['warmth.wallpaper'], /art\/themes\/dream-/); assert(a['warmth.ui.parts']); assert.match(a['warmth.icons'] || '', /"style"/); assert.equal(a['warmth.ui.tone'], 'deep');
   assert(!a['warmth.home.clockfont'], '時鐘關掉就不換'); assert(!(bubOf(a) || {}).shape, '氣泡關掉就不換');
   ok('選一套先列出會換什麼；關掉的不換，其他真的寫進手機');
 

@@ -40,7 +40,7 @@ for (const id of ids) {
       }
       if (draw) new Function('c', 'W', 'H', 'n', 'wide', draw)(c, W, H, n, wide);
       const bytes = async (cv, q) => { const b = await new Promise((ok) => cv.toBlob(ok, 'image/webp', q)); return b; }, url = async (b) => { const a = new Uint8Array(await b.arrayBuffer()); let s = ''; for (let i = 0; i < a.length; i += 8192) s += String.fromCharCode.apply(null, a.subarray(i, i + 8192)); return btoa(s); };
-      let q = .86, b = await bytes(cv, q); while (b.size > 75000 && q > .3) { q -= .04; b = await bytes(cv, q); }
+      let q = .86, b = await bytes(cv, q); while (b.size > 75000 && q > .2) { q -= .04; b = await bytes(cv, q); }
       const o = { img: await url(b), q, size: b.size };
       if (pv) { const s = document.createElement('canvas'); s.width = 240; s.height = 300; const x = s.getContext('2d'); x.imageSmoothingQuality = 'high'; const hh = W * 300 / 240; x.drawImage(cv, 0, (H - hh) * .42, W, hh, 0, 0, 240, 300); let pq = .8, pb = await bytes(s, pq); while (pb.size > 7000 && pq > .3) { pq -= .06; pb = await bytes(s, pq); } o.pv = await url(pb); }
       return o;

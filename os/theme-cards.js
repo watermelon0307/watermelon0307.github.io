@@ -60,7 +60,7 @@
     '.tc-ck{left:11px;top:9px;font-size:27px;line-height:30px;letter-spacing:-.01em}',
     '.tc-ics{left:11px;right:11px;top:46px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}',
     '.tc-ic{display:block;aspect-ratio:1;background:center/contain no-repeat}',
-    '.tc-m{left:9px;right:9px;bottom:10px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;line-height:15px;pointer-events:none}',
+    '.tc-m{left:9px;right:9px;bottom:10px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;line-height:15px;pointer-events:none}.tc-m .bsh{font-size:inherit;line-height:inherit;gap:5px}.tc-m :is(.bsh-r,.bsh-b){white-space:nowrap;max-width:none}.tc-m .bsh-b{flex:none}',
     '.tc-m .tc-b,.tc-m>*{align-self:flex-start;max-width:78%}.tc-m .tc-b{font-style:normal;padding:5px 10px}.tc-m .me{align-self:flex-end}',
     '.tc-p{left:12px;bottom:12px;display:flex}',
     '#sdroot .kitc{grid-column:1/-1;padding:14px 14px 6px;border-radius:18px;background:var(--wk-surface);box-shadow:var(--wk-edge),var(--wk-shadow)}',

@@ -29,14 +29,13 @@ vec3 hex(int c){ vec3 v=vec3(float((c>>16)&255),float((c>>8)&255),float(c&255))/
 vec3 aces(vec3 x){ return sat((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14)); }
 vec3 over(vec3 a,vec3 b,float k){ return mix(a,b,sat(k)); }
 float ln(float d,float w,float px){ return 1.-S(w-px,w+px,abs(d)); }   // 線：w 半寬、px 羽化
-// 星星：少而有大小之分，亮的帶細細的十字光（光只在自己的格子裡收掉）
+// 星星：少而有大小之分，只有點，不畫十字光（光只在自己的格子裡收掉）
 vec3 stars(vec2 p,float dens,float px){
   vec3 c=vec3(0);
   for(int k=0;k<4;k++){ float s=k==0?9.:26.+float(k)*24.; vec2 q=p*s+float(k)*37.,i=floor(q),f=fract(q)-.5; float r=h2(i+3.7);
     if(r<dens*(k==0?.42:.20)){ vec2 o=(h22(i)-.5)*.5,v=f-o; float win=S(.5,.12,max(abs(f.x),abs(f.y))); float d=length(v)/s,m=pow(h2(i+9.1),3.),w=px*(k==0?.9+m*1.1:.62);
       vec3 t=mix(vec3(.70,.82,1.),vec3(1.,.90,.78),h2(i+5.));
-      c+=win*t*(exp(-d*d/(w*w))*(k==0?1.5:.18+.8*m)+(k==0?m*.20*exp(-d/(px*6.)):0.));
-      if(k==0){ vec2 g=abs(v)/s; c+=win*t*.5*m*(exp(-g.x/(px*.6)-g.y/(px*9.))+exp(-g.y/(px*.6)-g.x/(px*9.))); } } }
+      c+=win*t*(exp(-d*d/(w*w))*(k==0?1.5:.18+.8*m)+(k==0?m*.20*exp(-d/(px*6.)):0.)); } }
   return c; }
 vec3 fin(vec3 c){ return pow(sat(c),vec3(1./2.2)); }
 vec3 film(vec3 c){ return pow(aces(c),vec3(1./2.2)); }

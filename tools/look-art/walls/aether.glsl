@@ -9,8 +9,8 @@ float gold(vec2 p,float px,bool wide){
   // 指針（細長的菱形）和星芒
   vec2 r=rot(-.62)*p; float al=abs(dot(vec2(abs(r.x)*22.,abs(r.y)),vec2(1.))-.255); g+=S(px*2.,-px,abs(r.x)*22.+abs(r.y)-.255)*S(.030,.032,length(p))*.9; 
   vec2 s=p; float an=atan(s.x,s.y),l=length(s); float k=abs(fract(an/6.28318*16.+.5)-.5)*2.; float ray=.0170+.0095*(1.-k); g+=S(px,-px,l-ray)*S(.0125,.0130,l)+S(px,-px,l-.0085);
-  // 星星：環上的七顆
-  for(int i=0;i<9;i++){ float a=float(i)*.698+.35,rr=i%2==0?.206:.232; vec2 c=vec2(sin(a),cos(a))*rr; vec2 v=abs(p-c); float d=pow(v.x,.5)+pow(v.y,.5)-sqrt(i%3==0?.0145:.0085); g+=S(.006,-.003,d); }
+  // 星星：環上的九個小點
+  for(int i=0;i<9;i++){ float a=float(i)*.698+.35,rr=i%2==0?.206:.232; vec2 c=vec2(sin(a),cos(a))*rr; vec2 v=abs(p-c); float d=length(v)-(i%3==0?.0030:.0017); g+=S(px,-px,d); }
   return sat(g); }
 vec3 scene(vec2 p,float A,float px){
   bool wide=A>.4; vec2 c=wide?vec2(A*.60,-.06):vec2(A*.34,-.155); float z=wide?1.42:1.0; vec2 q=(p-c)/z; float e=.0012;
