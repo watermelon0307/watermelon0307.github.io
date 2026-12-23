@@ -16,7 +16,7 @@ export default function Database({ path = [], query = {} }) { const [id, rec] = 
 
 function Missing({ id }) { const c = store.get(id), dead = c?.deletedAt; return html`<${Page} title="資料庫" back=${() => go('#/database')}><${Empty} icon="database" title=${dead ? `「${titleOf(c)}」在垃圾桶裡` : '找不到這個資料庫'} text=${dead ? '' : '可能已經刪掉了，或是連結不完整。'} action=${dead ? html`<${Btn} onClick=${() => { const at = c.deletedAt; store.restore([id, ...store.all('record', { trash: true }).filter((r) => r.collectionId === id && Math.abs(Date.parse(r.deletedAt) - Date.parse(at)) < 5000).map((r) => r.id)]); }}>救回來</${Btn}>` : html`<${Btn} onClick=${() => go('#/database')}>看所有資料庫</${Btn}>`} /></${Page}>`; }
 
-const lastView = (id) => settings.peek('db.views', {})[id];
+const lastView = (id) => settings.get('db.views', {})[id];                           // 用 get：按了別的視圖，這一頁才會跟著換
 function DbPage({ id, v }) {
   const source = collectionSource(id), narrow = usePane().size === 'narrow'; if (!source) return html`<${Missing} id=${id} />`;
   const c = source.collection, views = source.views.length ? source.views : [defaultView(source, 'table', { id: 'v_first', name: '全部' })], active = views.some((x) => x.id === v) ? v : lastView(id) || views[0].id, view = views.find((x) => x.id === active) || views[0];
