@@ -633,7 +633,7 @@
       }
       if (!current()) return;
       var r = await keeper.keep({ id: cityId, name: CDEF.name, en: String(CDEF.en).toLowerCase().replace(/\b[a-z]/g, function (x) { return x.toUpperCase(); }), country: CDEF.country, lat: CDEF.lat, lng: CDEF.lng }, date, people, current);
-      if (current()) toast(r.missed ? '收進遊記了，有 ' + r.missed + ' 張照片放不下' : '收進「旅行」的遊記了');
+      if (current()) toast(!r.added ? '這一天已收進遊記' : r.missed ? '已收進遊記，有 ' + r.missed + ' 張照片未附上' : '收進「旅行」的遊記了');
     } catch (e) {
       if (current()) toast(e && e.why === 'space' ? '遊記沒有存好，已存的照片會保留在相簿。請騰出空間後重試。' :
         e && e.why === 'unreadable' ? e.message : '沒有收進去，等一下再試');

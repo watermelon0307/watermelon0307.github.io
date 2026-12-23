@@ -2834,12 +2834,76 @@ let gF = false;
 async function bD() {
   await Promise.all([...DD].map((e) => e.flush()));
 }
+// A large SQLite value can still be pending in the browser when a frame
+// is discarded, even after commit(). Start while navigation is beginning.
+// Do not request confirmation. Keep pagehide/visibilitychange for phones that
+// skip beforeunload, and don't keep a clean page out of the back cache.
+let ywExitWatching = false;
+function ywSaveBeforeLeave() { bD().catch(() => {}); }
+function ywWatchSaveExit(changed = false) {
+  if (changed === ywExitWatching && !gF) return;
+  const needed = !gF && (changed || [...DD].some(db => db.changed || db.pendingSave));
+  if (needed === ywExitWatching) return;
+  if (needed) window.addEventListener("beforeunload", ywSaveBeforeLeave);
+  else window.removeEventListener("beforeunload", ywSaveBeforeLeave);
+  ywExitWatching = needed;
+}
+// A same-app document navigation can outrun a queued IDB transaction.
+// Only defer script-initiated GETs to this same entry point. Never take
+// over links, forms, downloads, browser history, reloads or SPA changes.
+let ywMoveEpoch = 0, ywResumingMove = false;
+function ywForgetMove() { ++ywMoveEpoch; }
+function ywWaitForSave(event) {
+  if (!event.isTrusted) return;
+  // The router can initialise history.state while the first disk write
+  // is pending. Replacing state at the identical URL isn't a new trip.
+  if (event.destination.sameDocument && event.navigationType === "replace" &&
+      event.destination.url === location.href) return;
+  // WebKit can mark a location.assign from a tap as user-initiated.
+  // Links and forms always keep their native behavior.
+  const epoch = ++ywMoveEpoch;
+  if (ywResumingMove || !ywExitWatching || gF || !ywLoadOk || ywRestoreTransaction ||
+      !event.canIntercept || !event.cancelable || event.defaultPrevented ||
+      (event.userInitiated && !globalThis.navigator?.userActivation?.isActive) ||
+      event.sourceElement || event.formData || event.downloadRequest != null || event.info != null ||
+      event.destination.sameDocument || !["push","replace"].includes(event.navigationType) ||
+      event.destination.getState?.() != null) return;
+  const to = new URL(event.destination.url), from = location.href;
+  if (!/^https?:$/.test(to.protocol) || to.origin !== location.origin || to.pathname !== location.pathname ||
+      to.username || to.password) return;
+  const db = JE, files = ywFileEpoch, owner = ywSessionOwner(), replace = event.navigationType === "replace";
+  const active = () => epoch === ywMoveEpoch && !gF && !ywRestoreTransaction && JE === db &&
+    files === ywFileEpoch && from === location.href && owner === ywSessionOwner() &&
+    globalThis.YWIdn?.isCurrent?.() !== false &&
+    globalThis.ywLock?.writable?.() !== false;
+  if (!db || !owner || !active() || [...DD].some(db => db.inTx)) return;
+  event.preventDefault();
+  if (!event.defaultPrevented) return;
+  const resume = async () => {
+    // Edits can arrive while a previous transaction is in flight. Drain
+    // those edits too, yielding between snapshots. A newer navigation,
+    // restore, writer handoff or change of account supersedes this request.
+    while (active() && ywExitWatching) {
+      try { await bD(); }
+      catch { return; } // The failed writer offers retry and export.
+      if (active() && ywExitWatching) await new Promise(resolve => setTimeout(resolve, 32));
+    }
+    if (!active()) return;
+    ywResumingMove = true;
+    try {
+      if (replace) location.replace(to.href);
+      else location.assign(to.href);
+    } finally { ywResumingMove = false; }
+  };
+  resume().catch(() => console.warn("[存檔] 已取消這次換頁，請重新開啟。"));
+}
 // 寫入型 API 只要求排入存檔。備份、換帳號、離開頁面仍然走 bD 的立即快照。
 function ywAutoSave() {
   for (const db of DD) db.autoFlush();
 }
 function bz() {
   gF = true;
+  ywWatchSaveExit();
   ywStopMediaWrites();
   for (const e of DD) e.cancel();
 }
@@ -2949,6 +3013,7 @@ class FIA {
     // already requested the next copy, further edits share it.
     if (this.pendingSave && this.changed) return;
     this.changed = true;
+    if (this.key && !gF && DD.has(this)) ywWatchSaveExit(true);
     if (this.key && !this.inTx && !gF && !this.timer && this.idleSave === null) {
       this.timer = window.setTimeout(() => {
         this.timer = null;
@@ -3066,6 +3131,7 @@ class FIA {
     } finally {
       if (writing && this.pendingSave === writing) {
         this.pendingSave = null;
+        ywWatchSaveExit();
         // A new write already has a deadline. Keep it, unless an explicit API
         // save or the timer requested a flush while this copy was in flight.
         if (this.changed && !this.timer && !this.saveFailed && DD.has(this)) this.autoFlush();
@@ -3075,6 +3141,7 @@ class FIA {
   close() {
     this.chatIndex?.close();
     this.characterRows.clear(), this.flush().catch(() => {}), DD.delete(this), this.db.close();
+    ywWatchSaveExit();
   }
 }
 var tk = { exports: {} }, Bt = {};
@@ -39221,6 +39288,28 @@ function _kA(e, A, t) {
 // 每一塊記 src（'ai'／'template'）、why（no-model／failed）；track 記寫的時候是戀愛線還是親情線（相冊用來分開「偷拍你」）。
 // 範本只留在快取裡，不給畫面（zkA、qkA、PkA、相冊都會濾掉）。opt.regen（「重試」）：只重寫還是範本的那幾塊，'ai' 的不動；
 // 同一位角色同一天同時只跑一次。舊快取沒有 src 的，ywTpExtraSrc 用同樣的種子重算範本比對。
+// Use only the bounded, already visible list to decide who needs a suffix.
+// Contact and permission views may have different members. A display label
+// is never a capability, a model input or a key for changing a grant.
+function ywTpLabels(from,visible) {
+  const match=name=>String(name).normalize("NFKC").replace(/\s+/gu,"").toLowerCase();
+  const own=match(from.name), counts=new Map([[own,1]]), used=new Set([own]), labels=new Map();
+  for(const peer of visible){
+    const key=match(peer.name);
+    counts.set(key,(counts.get(key)||0)+1);
+    used.add(key);
+  }
+  for(const peer of visible){
+    let name=peer.name;
+    if(counts.get(match(name))>1){
+      name+=" · "+AM(JSON.stringify([peer.id,peer.createdAt])).toString(36).slice(-4).toUpperCase();
+      while(used.has(match(name)))name+="·";
+      used.add(match(name));
+    }
+    labels.set(peer.id,name);
+  }
+  return labels;
+}
 // 聯絡人與 App 紀錄共用手機鎖。只讀取本機已經存在的關係與活動，
 // 不會開起其他 App、產生日程或對話，也不會把點閱動作寫回角色生活。
 function ywTpDirectory(A,id,mode) {
@@ -39252,11 +39341,14 @@ function ywTpDirectory(A,id,mode) {
       for(const r of db.all("SELECT a,b FROM social_friends WHERE status='friends' AND (a=? OR b=?) "+
           "ORDER BY updated_at DESC,a,b LIMIT 32",id,id))add(r.a===id?r.b:r.a,"friend");
     }
-    const relations=db.all("SELECT b,description FROM relations WHERE a=? ORDER BY b LIMIT 32",id);
-    for(const r of relations)add(r.b,"relation");
+    const descriptions=new Map();
+    for(const r of db.all("SELECT b,description FROM relations WHERE a=? ORDER BY b LIMIT 32",id)){
+      add(r.b,"relation");
+      descriptions.set(r.b,r.description);
+    }
     for(const peer of globalThis.YWAngel?.phonePeers?.(ywEventBridge(A),id)||[])add(peer,"meeting");
     if(!sources.size)return [empty,200];
-    const peers=db.all("SELECT id,name,data,kind FROM characters c WHERE c.id IN (SELECT value FROM json_each(?))"+
+    const peers=db.all("SELECT id,name,data,kind,created_at FROM characters c WHERE c.id IN (SELECT value FROM json_each(?))"+
       (blocks?" AND NOT EXISTS(SELECT 1 FROM an_blocks b WHERE b.target=c.id)":"")+
       (tables.has("an_accounts")?" AND NOT EXISTS(SELECT 1 FROM an_accounts a WHERE a.id=c.id AND a.active=0)":""),
       JSON.stringify([...sources.keys()]));
@@ -39264,16 +39356,17 @@ function ywTpDirectory(A,id,mode) {
     for(const row of peers){
       const peer=Q7(row);
       if(!visible(peer))continue;
-      const desc=relations.find(x=>x.b===peer.id)?.description;
+      const desc=descriptions.get(peer.id);
       if(desc && (ch.data.familyLock || peer.data.familyLock) && (u7(desc) || ywKinRomRe.test(desc)))continue;
-      allowed.set(peer.id,peer.name);
+      allowed.set(peer.id,{id:peer.id,name:peer.name,createdAt:peer.createdAt});
     }
-    const items=[];
-    for(const [peer,source] of sources){
-      if(allowed.has(peer))items.push({name:allowed.get(peer),source});
-      if(items.length===32)break;
+    const list=[];
+    for(const peer of sources.keys()){
+      if(allowed.has(peer))list.push(allowed.get(peer));
+      if(list.length===32)break;
     }
-    return [{contacts:items},200];
+    const labels=ywTpLabels(ch,list);
+    return [{contacts:list.map(p=>({name:labels.get(p.id),source:sources.get(p.id)}))},200];
   }
   // 依本地曆日（今天及前六天），不將存取時間、範本或角色未曾參與的排程算成 App 使用。
   const date=A.now(), now=date.getTime(), start=new Date(now);
@@ -39544,16 +39637,8 @@ function ywTpLinks(e,id) {
       version:saved||"",born:Math.max(from.createdAt,peer.createdAt)});
     if(out.size===64)break;
   }
-  // Match the same locally disambiguated name in both the approval card and
-  // the thread. An opaque suffix is a display cue only, never a lookup key.
-  const counts=new Map([[from.name,1]]), used=new Set();
-  for(const x of out.values())counts.set(x.peer.name,1+(counts.get(x.peer.name)||0));
-  for(const x of out.values()){
-    let label=x.peer.name;
-    if(counts.get(label)>1)label+=" · "+AM(JSON.stringify([x.peer.id,x.peer.createdAt])).toString(36).slice(-4).toUpperCase();
-    while(used.has(label))label+="·";
-    used.add(label);x.label=label;
-  }
+  const labels=ywTpLabels(from,Array.from(out.values(),x=>x.peer));
+  for(const x of out.values())x.label=labels.get(x.b);
   return out;
 }
 function ywTpLinkStamp(e,x,brief=false) {
@@ -56008,36 +56093,51 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 聯機好友（os/Link.html）：你帶進聯機聊天室的角色，用你自己的模型、看著最近的對話回一兩句（外殼的 os/link-guests.js 再把這幾句以角色的名義發到聊天室）。
     // 人設只在這台裝置上組成提示詞、送給你自己設定的模型；聯機伺服器只收到角色說出來的話。沒設定 AI 時回 { text: null, mock: true }，角色就不接話。
     // 聊天室裡有別的真人，所以一律全年齡（不套 18+ 模式、不寫戀愛親密內容），不提你私下跟 TA 說過的事；有人說到想傷害自己或被傷害時照 App 原本的求助提示回。
-    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, String(E.characterId ?? ""));
-    if (!d || d.kind === "npc" || d.data?.sandbox) return c.json({ error: "找不到這個角色" }, 404);
-    if (d.data.blocked) return c.json({ error: "你拉黑了 TA，TA 不會說話" }, 403);
-    let L = A.llm.forRoom(d.id);
-    if (L.name === "mock" && !A.llm.forceMock && E.guestKey && globalThis.YWOfficial?.prepareLink &&
-        !d.data?.model?.providerId && !A.llm.configs().length && ywRelOf(A,d).group) {
-      // Only wait for first-run setup BEFORE any claim or model call. Bind
-      // this wait to the original room, character, account and loaded save.
-      const db = A.db, epoch = ywFileEpoch, owner = ywSessionOwner(), auth = window.YowenID?.session?.()?.id;
-      const live = () => {
-        if (!owner || !auth || c.req.raw.signal.aborted || gF || ywRestoreTransaction ||
-            db !== A.db || epoch !== ywFileEpoch || owner !== ywSessionOwner() || !ywBurstCurrent(A) ||
-            window.YowenID?.mode !== "supabase" || window.YowenID?.session?.()?.id !== auth || A.llm.forceMock ||
-            globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,E.epoch,[])?.key !== E.guestKey) return false;
-        const now=zA(db,d.id);
-        return now && now.createdAt === d.createdAt && now.updatedAt === d.updatedAt && now.name === d.name &&
-          !now.data?.blocked && !now.data?.sandbox && ywRelOf(A,now).group && !now.data?.model?.providerId;
-      };
-      if (!live()) return c.json({text:null});
-      let alarm, waiting = true;
-      try {
-        await Promise.race([globalThis.YWOfficial.prepareLink(() => waiting && live() && !A.llm.configs().length),
-          new Promise(resolve => {alarm=setTimeout(resolve,2500);})]);
-      } finally { waiting=false; clearTimeout(alarm); }
-      if (!live()) return c.json({text:null});
-      const next = A.llm.forRoom(d.id);
-      if (next.ywSrc?.official) L=next;
+    // The body can finish parsing under a different login. Capture the
+    // reader before the first await, including logout and immediate sign-in.
+    const db = A.db, epoch = ywFileEpoch, owner = ywSessionOwner(), auth = window.YowenID?.session?.()?.id;
+    let left = false;
+    const logout = () => { left = true; };
+    const sameReader = () => !left && owner && auth && !c.req.raw.signal.aborted &&
+      !gF && !ywRestoreTransaction && db === A.db && epoch === ywFileEpoch &&
+      owner === ywSessionOwner() && ywBurstCurrent(A) && window.YowenID?.mode === "supabase" &&
+      window.YowenID.session?.()?.id === auth;
+    if (!sameReader()) return c.json({text:null});
+    document.addEventListener("yowen:logout",logout);
+    try {
+      const E = await c.req.json().catch(() => null) ?? {};
+      if (!sameReader()) return c.json({text:null});
+      const d = zA(db, String(E.characterId ?? ""));
+      if (!d || d.kind === "npc" || d.data?.sandbox) return c.json({ error: "找不到這個角色" }, 404);
+      if (d.data.blocked) return c.json({ error: "你拉黑了 TA，TA 不會說話" }, 403);
+      let L = A.llm.forRoom(d.id);
+      if (L.name === "mock" && !A.llm.forceMock && E.guestKey && globalThis.YWOfficial?.prepareLink &&
+          !d.data?.model?.providerId && !A.llm.configs().length && ywRelOf(A,d).group) {
+        // Only wait for first-run setup BEFORE any claim or model call. Bind
+        // this wait to the original room, character, account and loaded save.
+        const live = () => {
+          if (!sameReader() || A.llm.forceMock ||
+              globalThis.WarmthGuests?.roomContext?.(E.roomId,d.id,E.epoch,[])?.key !== E.guestKey) return false;
+          const now=zA(db,d.id);
+          return now && now.createdAt === d.createdAt && now.updatedAt === d.updatedAt && now.name === d.name &&
+            !now.data?.blocked && !now.data?.sandbox && ywRelOf(A,now).group && !now.data?.model?.providerId;
+        };
+        if (!live()) return c.json({text:null});
+        let alarm, waiting = true;
+        try {
+          await Promise.race([globalThis.YWOfficial.prepareLink(() => waiting && live() && !A.llm.configs().length),
+            new Promise(resolve => {alarm=setTimeout(resolve,2500);})]);
+        } finally { waiting=false; clearTimeout(alarm); }
+        if (!live()) return c.json({text:null});
+        const next = A.llm.forRoom(d.id);
+        if (next.ywSrc?.official) L=next;
+      }
+      if (L.name === "mock") return c.json({ text: null, mock: true });
+      return ywGuestReply(A,c,E,d,L);
+    } finally {
+      // ywGuestReply installs its own cancellation listeners synchronously.
+      document.removeEventListener("yowen:logout",logout);
     }
-    if (L.name === "mock") return c.json({ text: null, mock: true });
-    return ywGuestReply(A,c,E,d,L);
   }), i.post("/api/link/card", async (c) => {
     // 聯機好友「我不在時也能聊」：外殼的 os/link-guests.js 要存到伺服器的角色卡（人設，和上面回話用的同一段，1200 字內），
     // 以及這台裝置會不會自己回話（設定了 AI 才會；不會就不報「我在」，別人的 App 會請官方模型代說）。拉黑了 TA：角色卡是空的（伺服器上的會清掉）。
@@ -67667,7 +67767,13 @@ async function hKA() {
   const t = () => {
     bD().catch(() => {});
   };
-  document.addEventListener("visibilitychange", () => document.hidden && t()), window.addEventListener("pagehide", t);
+  if (window.navigation?.addEventListener) {
+    window.navigation.addEventListener("navigate", ywWaitForSave);
+    for (const name of ["yw:guest-changed", "yowen:logout", "yw:writer-paused"])
+      document.addEventListener(name, ywForgetMove);
+  }
+  window.addEventListener("pagehide", () => { ywForgetMove(); t(); });
+  document.addEventListener("visibilitychange", () => document.hidden && t());
   try {
     navigator.storage?.persist && navigator.storage.persist().catch(() => {
     });

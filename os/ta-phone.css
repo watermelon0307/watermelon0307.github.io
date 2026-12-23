@@ -448,3 +448,16 @@
 .tp-confirm { margin-top: 10px; padding-top: 10px; border-top: 1px solid #d8ddea; }
 .tp-confirm > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .tp-thread .tp-with { overflow-wrap: anywhere; }
+.tp-find { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; margin:12px 14px 0; color:#26334f; }
+.tp-links .tp-find { margin-inline:0; }
+.tp-find input, .tp-find select { min-width:0; min-height:44px; width:100%; background:#fff; color:inherit;
+  padding:7px 9px; border:1px solid #ccd6ea; border-radius:11px; font:inherit; font-size:16px; }
+.tp-find input { user-select:text; -webkit-user-select:text; }
+.tp-find input::placeholder { color:#63708b; }
+.tp-find button { min-height:44px; padding:0 5px; border-radius:11px; font-size:13px; font-weight:600; color:#374e83; }
+.tp-find div { grid-column:1 / -1; display:flex; gap:8px; min-width:0; }
+.tp-find select { flex:1 1 0; padding-inline:6px; font-size:14px; }
+.tp-find select:focus-visible { outline:2px solid #5178bc; outline-offset:1px; }
+.tp-find p { grid-column:1 / -1; font-size:13px; color:#4a536a; }
+[data-dir-rows] article { min-width:0; overflow-wrap:anywhere; word-break:normal; }
+[data-dir-rows] b { unicode-bidi:plaintext; }
