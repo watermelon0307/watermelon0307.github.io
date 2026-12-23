@@ -52,7 +52,7 @@
       var a = cv(w, h), cw = w, ch = h; a[1].drawImage(img, 0, 0, w, h);
       while (cw > 22) { var nw = Math.round(cw / 2), nh = Math.max(1, Math.round(ch / 2)), b = cv(nw, nh); b[1].drawImage(a[0], 0, 0, nw, nh); a[0].width = 0; a = b; cw = nw; ch = nh; }
       while (cw < w) { var mw = Math.min(w, cw * 2), mh = Math.min(h, ch * 2), d = cv(mw, mh); d[1].drawImage(a[0], 0, 0, mw, mh); a[0].width = 0; a = d; cw = mw; ch = mh; if (mw === w) break; }
-      a[1].fillStyle = night ? 'rgba(6,8,13,.64)' : 'rgba(255,255,255,.5)'; a[1].fillRect(0, 0, a[0].width, a[0].height);   // 不管桌布多亮多暗，字都看得清楚
+      a[1].fillStyle = night ? 'rgba(6,8,13,.64)' : 'rgba(255,255,255,.62)'; a[1].fillRect(0, 0, a[0].width, a[0].height);   // 不管桌布多亮多暗，字都看得清楚
       return a[0];
     }
     function setWall(l) {
