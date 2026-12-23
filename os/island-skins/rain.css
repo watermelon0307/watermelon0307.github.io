@@ -1,2 +1,24 @@
-/* 靈動島造型「雨霧」（代號 rain）：製作中，先用經典黑加這一款的強調色 */
-.isk[data-skin="rain"] { --isk-accent: #CFE0D8; --isk-focus: #CFE0D8; }
+/* 靈動島造型「雨霧」：起霧的窗玻璃。上面凝著水珠和兩道流下來的水痕，下緣掛著一滴快落下的雨；字細、字距寬 */
+.isk[data-skin="rain"] {
+  --isk-surface: linear-gradient(180deg, #F0F4F1, #D3DDD8 70%, #DDE6E1); --isk-ink: #1C2924; --isk-ink-2: #2D3B35; --isk-dim: #44534C; --isk-line: #FFFFFFD9;
+  --isk-font: "Helvetica Neue", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #36564B; --isk-timer: #2E4A40; --isk-timer-soft: #36564B; --isk-timer-track: #36564B33; --isk-green: #1F6243; --isk-red: #96362B; --isk-red-soft: #FFFFFF8C;
+  --isk-btn: #FFFFFF8C; --isk-bar: #36564B38; --isk-bar-fg: #36564B; --isk-ring-w: 1.8; --isk-eq-r: 2px; --isk-focus: #36564B; --isk-hw: #1C2723;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 -5px 8px -6px var(--r-wet); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 0 0 1px var(--r-rim), 0 8px 16px -10px var(--r-drop);
+  --r-wet: #18342A6B; --r-rim: #283E3633; --r-drop: #182C24B2; --r-on: #F2F6F3;
+  --r-bead: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='118' height='36' stroke='%2336564B' stroke-opacity='.45' stroke-width='.7' fill='%23fff' fill-opacity='.75'><path d='M36 0v15a2 2 0 0 1-4 0c0-4 1.4-9 1.6-15zM82 0v8a1.5 1.5 0 0 1-3 0c0-3 1-5 1.2-8z'/><circle cx='14' cy='7' r='2.4'/><circle cx='22' cy='15' r='1.2'/><circle cx='46' cy='6' r='1.3'/><circle cx='57' cy='11' r='2.7'/><circle cx='68' cy='4' r='1.6'/><circle cx='93' cy='6' r='2'/><circle cx='104' cy='11' r='1.3'/><circle cx='50' cy='28' r='1.2'/></svg>");
+}
+html.wk-night .isk[data-skin="rain"], .isk[data-skin="rain"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #3A4843, #222D29 70%, #2A3631); --isk-ink: #F0F5F2; --isk-ink-2: #D9E3DE; --isk-dim: #B3C3BB; --isk-line: #CFE0D83D; --isk-accent: #CFE0D8; --isk-timer: #DDEAE4; --isk-timer-soft: #CFE0D8; --isk-timer-track: #CFE0D833; --isk-green: #9AD8B6; --isk-red: #FFB4A9; --isk-red-soft: #FFFFFF1A;
+  --isk-btn: #FFFFFF21; --isk-bar: #CFE0D833; --isk-bar-fg: #CFE0D8; --isk-focus: #CFE0D8; --r-wet: #CFE0D84C; --r-rim: transparent; --r-drop: #000; --r-on: #16201C;
+  --r-bead: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='118' height='36' stroke='%23fff' stroke-opacity='.4' stroke-width='.7' fill='%23CFE0D8' fill-opacity='.24'><path d='M36 0v15a2 2 0 0 1-4 0c0-4 1.4-9 1.6-15zM82 0v8a1.5 1.5 0 0 1-3 0c0-3 1-5 1.2-8z'/><circle cx='14' cy='7' r='2.4'/><circle cx='22' cy='15' r='1.2'/><circle cx='46' cy='6' r='1.3'/><circle cx='57' cy='11' r='2.7'/><circle cx='68' cy='4' r='1.6'/><circle cx='93' cy='6' r='2'/><circle cx='104' cy='11' r='1.3'/><circle cx='50' cy='28' r='1.2'/></svg>");
+}
+/* 玻璃上的水珠與水痕（在字的後面） */
+.isk[data-skin="rain"] .isl::before { content: ""; position: absolute; inset: 0; background: var(--r-bead) 38% 0 no-repeat; }
+.isk[data-skin="rain"] .isl.big::before { background: var(--r-bead) 62% 0 no-repeat, var(--r-bead) 18% 0 no-repeat; }
+.isk[data-skin="rain"] .bk { box-shadow: 0 0 0 1px var(--r-rim), 0 12px 22px -13px var(--r-drop); }
+/* 掛在下緣、快要落下的一滴 */
+.isk[data-skin="rain"] .ft::before { content: ""; position: absolute; left: 34px; bottom: -8px; width: 9px; height: 12px; border-radius: 50% 50% 50% 50% / 68% 68% 32% 32%; background: radial-gradient(circle at 36% 66%, #fff 0 1.1px, transparent 1.6px), linear-gradient(180deg, transparent, #FFFFFF80), var(--isk-surface); box-shadow: inset 0 0 0 .7px var(--r-wet), 0 2px 3px -1px var(--r-drop); }
+.isk[data-skin="rain"] :is(.isl-txt, .isl-trail, .isl-mid) { letter-spacing: .05em; }
+.isk[data-skin="rain"] .isl-big { font-weight: 200; letter-spacing: .08em; }
+.isk[data-skin="rain"] .isl-pill { font-weight: 500 !important; box-shadow: inset 0 0 0 1px var(--isk-line); } .isk[data-skin="rain"] .isl-pill.orange { color: var(--r-on) !important; }

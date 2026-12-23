@@ -1,2 +1,23 @@
-/* 靈動島造型「雪站」（代號 snow）：製作中，先用經典黑加這一款的強調色 */
-.isk[data-skin="snow"] { --isk-accent: #A9CBEA; --isk-focus: #A9CBEA; }
+/* 靈動島造型「雪站」：雪停之後的月台牌。晴空藍的霧面玻璃，上緣積著兩堆鬆雪，玻璃上還黏著幾片雪；夜裡是藍調雪夜，右邊透進一盞暖燈 */
+.isk[data-skin="snow"] {
+  --isk-surface: linear-gradient(180deg, #E4F1FE, #B4D9FA 72%, #CBE4FB); --isk-ink: #0E2036; --isk-ink-2: #1B3049; --isk-dim: #33475F; --isk-line: #FFFFFFD9;
+  --isk-font: "WarmthSans", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #17548F; --isk-timer: #17548F; --isk-timer-soft: #17548F; --isk-timer-track: #FFFFFFB3; --isk-green: #135A3F; --isk-red: #9A2B33; --isk-red-soft: #FFFFFFB3;
+  --isk-btn: #FFFFFFB3; --isk-bar: #FFFFFFB3; --isk-bar-fg: #1C67AE; --isk-bar-r: 5px; --isk-ring-w: 2.6; --isk-focus: #1C67AE; --isk-hw: #16233C;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 -4px 7px -4px var(--s-low); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 0 0 1px var(--s-rim), 0 8px 16px -9px var(--s-drop);
+  --s-low: #fff; --s-rim: #2C3C5829; --s-drop: #2C3C58B3; --s-flake: #fff; --s-lamp: #fff0; --s-on: #fff;
+  --s-cap: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='78' height='14'><path d='M1 13C0 9 4 7 9 7 11 3 18 2 23 4.5 27 .5 38 0 43 4 49 1.5 57 3 59 6.5 66 6 74 8 77 11.5 70 10 66 13.5 60 11.5 54 14 49 11 44 12.5 38 14.5 33 11 27 12.5 21 14 17 11.5 12 12.5 7 13.5 4 11.5 1 13z' fill='%23fff'/><path d='M4 11.800C8 13 9 11.3 13 11.4 18 11.5 21 13 27 11.4 33 10 38 13.3 44 11.4 49 10 54 12.8 60 10.5 65 12 70 9.5 75 10.5' fill='none' stroke='%239DBFE2' stroke-width='1.1'/></svg>");
+}
+html.wk-night .isk[data-skin="snow"], .isk[data-skin="snow"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #34507F, #213253 72%, #2A3E64); --isk-ink: #F4F8FD; --isk-ink-2: #DEE8F5; --isk-dim: #C0CEE2; --isk-line: #D6E6FF33; --isk-accent: #F2C68E; --isk-timer: #FADFB9; --isk-timer-soft: #F2C68E; --isk-timer-track: #F2C68E33; --isk-green: #97DBBD; --isk-red: #FFD0CE; --isk-red-soft: #0F1B3059;
+  --isk-btn: #FFFFFF24; --isk-bar: #FFFFFF2B; --isk-bar-fg: #F2C68E; --isk-focus: #F2C68E; --s-low: #BCD4F259; --s-rim: #0000; --s-drop: #02060F; --s-flake: #DEEAFC99; --s-lamp: #F0BE7836; --s-on: #2C1C08;
+}
+/* 黏在玻璃上的雪、夜裡站燈的暖光 */
+.isk[data-skin="snow"] .isl::before { content: ""; position: absolute; inset: 0; --f: var(--s-flake) 0 1.3px, #0000 1.9px; background: radial-gradient(circle at 26% 74%, var(--f)), radial-gradient(circle at 38% 38%, var(--f)), radial-gradient(circle at 52% 82%, var(--f)), radial-gradient(circle at 61% 30%, var(--f)), radial-gradient(circle at 72% 86%, var(--f)), radial-gradient(70px 60px at 94% 0, var(--s-lamp), #0000); }
+.isk[data-skin="snow"] .isl.big::before { background: radial-gradient(150px 110px at 96% 0, var(--s-lamp), #0000); }
+.isk[data-skin="snow"] .bk { box-shadow: 0 0 0 1px var(--s-rim), 0 12px 22px -12px var(--s-drop); }
+/* 積雪：左邊一大堆、右邊一小堆 */
+.isk[data-skin="snow"] .ft::before, .isk[data-skin="snow"] .ft::after { content: ""; position: absolute; left: calc(var(--isl-r) * .6); top: -7px; width: 70px; height: 12.5px; background: var(--s-cap) 0 0 / 100% 100%; }
+.isk[data-skin="snow"] .ft::after { left: auto; right: calc(var(--isl-r) * .75); top: -3px; width: 34px; height: 7px; scale: -1 1; }
+.isk[data-skin="snow"] .isl-pill.orange { color: var(--s-on) !important; }
+.isk[data-skin="snow"] .isl-av { box-shadow: 0 0 0 2px var(--isk-line); }

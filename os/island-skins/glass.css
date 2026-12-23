@@ -1,2 +1,26 @@
-/* 靈動島造型「清透」（代號 glass）：製作中，先用經典黑加這一款的強調色 */
-.isk[data-skin="glass"] { --isk-accent: #AEC8F5; --isk-focus: #AEC8F5; }
+/* 靈動島造型「清透」：一塊厚玻璃。外面包著一圈虹彩玻璃壁，上緣一道亮光、下緣透光；白天是霧藍，夜裡是裝著星空的深藍玻璃 */
+.isk[data-skin="glass"] {
+  --isk-surface: radial-gradient(60% 90% at 14% -20%, #fff, transparent 70%), linear-gradient(180deg, #F6F9FD, #D5E1F0 58%, #E6EEF8); --isk-ink: #1D2939; --isk-ink-2: #33445A; --isk-dim: #4A5A70; --isk-line: #5474A057;
+  --isk-accent: #3D628C; --isk-timer: #2F5682; --isk-timer-soft: #2B4A70; --isk-timer-track: #3D628C33; --isk-green: #1B6B45; --isk-red: #A23430; --isk-red-soft: #FFFFFF9E;
+  --isk-btn: #FFFFFF9E; --isk-bar: #3D628C33; --isk-bar-fg: #3D628C; --isk-ring-w: 2.2; --isk-focus: #3D628C; --isk-hw: #131B2B;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 1.5px 0 1px var(--g-hi), inset 0 -8px 10px -7px var(--g-lo); --isk-shadow-big: var(--isk-shadow), inset 0 0 22px -6px var(--g-lo); --isk-shadow-b: var(--isk-shadow), 0 0 0 1.5px var(--g-wall), 0 10px 20px -10px var(--g-drop);
+  --g-hi: #fff; --g-lo: #FFFFFFF2; --g-wall: #FFFC; --g-drop: #243C6099; --g-gloss: #FFFFFFE6; --g-star: #7E9CC8; --g-on: #F5F8FB;
+  --g-ring: linear-gradient(115deg, #fff, #A9C6F2 26%, #EBC9E6 50%, #BFE6DF 72%, #fff);
+}
+html.wk-night .isk[data-skin="glass"], .isk[data-skin="glass"][data-hw][data-state="compact"] {
+  --isk-surface: radial-gradient(circle at 23% 30%, #fff 0 .5px, transparent 1.1px), radial-gradient(circle at 41% 70%, #E7D7B4 0 .7px, transparent 1.3px), radial-gradient(circle at 57% 26%, #C9DAF8 0 .7px, transparent 1.3px), radial-gradient(circle at 73% 80%, #fff 0 .5px, transparent 1.1px), radial-gradient(60% 90% at 14% -20%, #AEC8F54C, transparent 70%), linear-gradient(180deg, #24334F, #111A2C 60%, #1A2740);
+  --isk-ink: #EEF3FB; --isk-ink-2: #D5DFF0; --isk-dim: #A9B8D0; --isk-line: #AEC8F53D; --isk-accent: #AEC8F5; --isk-timer: #C9DAF8; --isk-timer-soft: #C9DAF8; --isk-timer-track: #AEC8F533; --isk-green: #86D9B0; --isk-red: #FFB0A8; --isk-red-soft: #FFFFFF1A;
+  --isk-btn: #FFFFFF21; --isk-bar: #AEC8F538; --isk-bar-fg: #C9DAF8; --isk-focus: #AEC8F5;
+  --g-hi: #FFFFFF4C; --g-lo: #AEC8F557; --g-wall: #AEC8F54C; --g-drop: #000; --g-gloss: #D6E4FF33; --g-star: #E3CC9C; --g-on: #0B1222;
+  --g-ring: linear-gradient(115deg, #DCE8FF, #5B78B0 26%, #CDB58A 52%, #3C5486 74%, #B9CDF2);
+}
+/* 上緣的亮光（在字的後面） */
+.isk[data-skin="glass"] .isl::before { content: ""; position: absolute; left: 14px; right: 26%; top: 3px; height: 7px; border-radius: 7px; background: linear-gradient(90deg, transparent, var(--g-gloss) 12%, var(--g-gloss) 50%, transparent); }
+/* 玻璃壁：往外 3px 的虹彩圈，和裡面隔一道細縫 */
+.isk[data-skin="glass"] .bk { background: var(--g-ring); box-shadow: 0 14px 26px -14px var(--g-drop); }
+.isk[data-skin="glass"] .bk::before { content: ""; position: absolute; inset: -3px; border-radius: calc(var(--isl-r) + 3px); background: var(--g-ring); }
+/* 折射點：左上角一顆小小的四角星光 */
+.isk[data-skin="glass"] .ft::before { content: ""; position: absolute; left: 3px; top: -6px; width: 15px; height: 15px; background: var(--g-star); clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); }
+.isk[data-skin="glass"] :is(.isl-txt b, .isl-big) { font-family: Georgia, "Songti TC", "Songti SC", "Noto Serif TC", "Noto Serif SC", serif; letter-spacing: .04em; }
+.isk[data-skin="glass"] .isl-pill.orange { color: var(--g-on) !important; }
+.isk[data-skin="glass"] :is(.isl-acts .isl-btn, .isl-pill, .isl-av, .isl-cv) { box-shadow: inset 0 1.5px 0 #FFFFFF80, inset 0 0 0 1px #FFFFFF38, inset 0 -6px 8px -6px #FFFFFF80; }

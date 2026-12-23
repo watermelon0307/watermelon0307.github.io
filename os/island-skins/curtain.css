@@ -1,2 +1,21 @@
-/* 靈動島造型「窗紗」（代號 curtain）：製作中，先用經典黑加這一款的強調色 */
-.isk[data-skin="curtain"] { --isk-accent: #E8C4CC; --isk-focus: #E8C4CC; }
+/* 靈動島造型「窗紗」：窗桿上掛著的一片紗。上緣一根黑色窗桿、兩端圓球，紗一褶一褶垂下來，下襬是軟軟的波浪，光從左邊透進來、右下帶一點霧粉 */
+.isk[data-skin="curtain"] {
+  --isk-surface: linear-gradient(100deg, #fff 10%, #fff0 46%), linear-gradient(290deg, #EFC8D7 2%, #EFC8D700 46%), #F0EEF1; --isk-ink: #242126; --isk-ink-2: #37323A; --isk-dim: #544D56; --isk-line: #1D1A1F;
+  --isk-font: "WarmthSans", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #9A4763; --isk-timer: #8E3F5A; --isk-timer-soft: #EFC8D7; --isk-timer-track: #9A476333; --isk-green: #226848; --isk-red: #A4303A; --isk-red-soft: #F3D9DF;
+  --isk-btn: #1D1A1F; --isk-btn-ink: #fff; --isk-bar: #1D1A1F2B; --isk-bar-fg: #9A4763; --isk-r: 3px 3px 9px 9px; --isk-b-r: 18px; --isk-ring-w: 2.2; --isk-focus: #9A4763; --isk-hw: #2A2732;
+  --isk-shadow: none; --isk-shadow-big: none; --isk-shadow-b: inset 0 0 0 1px #fff, 0 0 0 1px #1D1A1F1F, 0 8px 16px -9px var(--s-drop);
+  --s-fold: #4A424E1F; --s-lit: #FFFFFFB0; --s-drop: #342E388C; --s-on: #46212F;
+}
+html.wk-night .isk[data-skin="curtain"], .isk[data-skin="curtain"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(100deg, #565269 0, #56526900 42%), linear-gradient(290deg, #6E4253 0, #6E425300 46%), #3A3643; --isk-ink: #F5F1F6; --isk-ink-2: #E4DDE6; --isk-dim: #DAD3DE; --isk-line: #A79DAC; --isk-accent: #F0C3D2; --isk-timer: #F0C3D2; --isk-timer-soft: #E3AFC1; --isk-timer-track: #E3AFC133; --isk-green: #9BDDB9; --isk-red: #FFC6CA; --isk-red-soft: #1A151F66;
+  --isk-btn: #E9DCE3; --isk-btn-ink: #251A20; --isk-bar: #F5F1F633; --isk-bar-fg: #E3AFC1; --isk-focus: #E3AFC1; --isk-shadow-b: inset 0 0 0 1px #FFFFFF33, 0 8px 16px -9px #000; --s-fold: #0E0B1440; --s-lit: #FFFFFF0F; --s-drop: #000; --s-on: #2B1720;
+}
+/* 紗的褶子；下襬剪成波浪 */
+.isk[data-skin="curtain"] .isl { --m: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='6'><path d='M0 0H26V2C22 2 20 6 13 6S4 2 0 2z'/></svg>"); -webkit-mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 5px) no-repeat, var(--m) 0 100% / 26px 6px round no-repeat; mask: linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 5px) no-repeat, var(--m) 0 100% / 26px 6px round no-repeat; }
+.isk[data-skin="curtain"] .isl::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--s-fold), transparent 5px 9px, var(--s-lit) 12px, transparent 14px 20px, var(--s-fold) 26px); -webkit-mask: linear-gradient(#0006, #0005 60%, #000); mask: linear-gradient(#0006, #0005 60%, #000); }
+.isk[data-skin="curtain"] .bk { box-shadow: 0 9px 16px -9px var(--s-drop); }
+/* 窗桿與兩端的圓球 */
+.isk[data-skin="curtain"] .ft::before { content: ""; position: absolute; left: -4px; right: -4px; top: -4px; height: 6px; background: radial-gradient(circle at 3px 3px, var(--isk-line) 2.7px, #0000 3.2px), radial-gradient(circle at calc(100% - 3px) 3px, var(--isk-line) 2.7px, #0000 3.2px), linear-gradient(var(--isk-line) 0 0) 50% 50% / calc(100% - 6px) 2px no-repeat; }
+.isk[data-skin="curtain"] .isl-pill.orange { color: var(--s-on) !important; }
+.isk[data-skin="curtain"] .isl-av { box-shadow: 0 0 0 2px var(--s-lit); }

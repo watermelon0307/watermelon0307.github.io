@@ -1,2 +1,27 @@
-/* 靈動島造型「奶油」（代號 custard）：製作中，先用經典黑加這一款的強調色 */
-.isk[data-skin="custard"] { --isk-accent: #9CC3D1; --isk-focus: #9CC3D1; }
+/* 靈動島造型「奶油」：手撕的奶油色便條，一角是直的。後面斜斜墊著一張粉的、一張藍的，底下有一筆蠟筆線，上緣坐著一顆布丁 */
+.isk[data-skin="custard"] {
+  --isk-surface: linear-gradient(180deg, #FFFAEB, #FBEFCB); --isk-ink: #54392B; --isk-ink-2: #5E4233; --isk-dim: #6D4F3F; --isk-line: #7A5D4D3D;
+  --isk-font: "Iansui", "Klee One", "Klee", "Kaiti TC", "Hannotate TC", "HanziPen TC", "PingFang TC", "PingFang SC", sans-serif;
+  --isk-accent: #A03C5C; --isk-timer: #33677D; --isk-timer-soft: #F9CBD8; --isk-timer-track: #CDEAF3; --isk-green: #2F6A4C; --isk-red: #A5392F; --isk-red-soft: #FDE3EA;
+  --isk-btn: #CDEAF3; --isk-btn-r: 21px 21px 21px 7px; --isk-pill-r: 15px 15px 15px 4px; --isk-bar: #CDEAF3; --isk-bar-fg: #EE9DB4; --isk-bar-r: 5px 4px 6px 3px; --isk-r: 18px 18px 18px 5px; --isk-b-r: 17px 17px 17px 5px; --isk-av-r: 15px; --isk-ring-w: 3.6; --isk-eq-r: 3px; --isk-focus: #4A8AA3; --isk-hw: #33261F;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 6px 12px -8px var(--u-drop);
+  --u-a: #F9CBD8; --u-b: #BFE3EE; --u-drop: #54392B99;
+  --u-line: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='74' height='8' fill='none' stroke-linecap='round'><path d='M3 5C14 2 21 2.5 30 4.500S52 6 71 3' stroke='%23F4AFC2' stroke-width='3.4' stroke-opacity='.75'/><path d='M5 3.800C17 1.8 24 3.5 33 5S56 5 68 4.5' stroke='%23fff' stroke-width='.8' stroke-dasharray='5 3 9 2' stroke-opacity='.7'/></svg>");
+}
+html.wk-night .isk[data-skin="custard"], .isk[data-skin="custard"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #59463A, #463629); --isk-ink: #F9EEDC; --isk-ink-2: #EBDCC7; --isk-dim: #D6C1AB; --isk-line: #F7EAD633; --isk-accent: #F6BECB; --isk-timer: #B9D9E4; --isk-timer-soft: #D995A7; --isk-timer-track: #B9D9E433; --isk-green: #A9DDBC; --isk-red: #FFB9AD; --isk-red-soft: #6B424E;
+  --isk-btn: #46606C; --isk-bar: #2C2019; --isk-bar-fg: #D995A7; --isk-focus: #9CC3D1; --u-a: #7A4C5A; --u-b: #48606C; --u-drop: #000;
+}
+.isk[data-skin="custard"] .isl.big, .isk[data-skin="custard"] .isl.big ~ .ft { --isk-r: 30px 30px 30px 8px; }
+/* 墊在後面的兩張便條 */
+.isk[data-skin="custard"] .bk::before, .isk[data-skin="custard"] .bk::after { content: ""; position: absolute; inset: 0 -1px -2px -2px; border-radius: 15px 22px 9px 14px; background: var(--u-a); rotate: calc(var(--u, 1) * -1.1deg); box-shadow: 0 10px 16px -10px var(--u-drop); }
+.isk[data-skin="custard"] .bk::after { inset: -1px -3px -3px 0; background: var(--u-b); rotate: calc(var(--u, 1) * .9deg); }
+.isk[data-skin="custard"]:not([data-state="compact"]) .bk { --u: .5; }
+/* 蠟筆線 */
+.isk[data-skin="custard"] .isl::before { content: ""; position: absolute; left: 84px; bottom: 3px; width: 74px; height: 8px; background: var(--u-line); }
+.isk[data-skin="custard"][data-state="compact"] .isl::before { left: 32px; width: 40px; }
+/* 布丁 */
+.isk[data-skin="custard"] .ft::before { content: ""; position: absolute; left: 40px; top: -7px; width: 23px; height: 16px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 32' stroke='%236D4F3F' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'><path d='M7 29C8 21 10 14 12 9 18 6 28 6 34 9 36 14 38 21 39 29 30 31 16 31 7 29z' fill='%23FCEBB6'/><path d='M12 9C18 6 28 6 34 9L36 15C34 18 32 17 31 15 30 19 26 19 25 15.5 23 18 21 18 20 15 18 19 15 18 14.5 15 13 17 11 17 10 15z' fill='%23C98F5C'/><circle cx='23' cy='5' r='3' fill='%23F08FA6'/><path d='M3 29.500Q23 33 43 29.5' fill='none'/><path d='M17 23v.4M29 23v.4M21.5 25q1.5 1.5 3 0' stroke-width='2' fill='none'/></svg>") center / contain no-repeat; }
+.isk[data-skin="custard"][data-hw][data-state="compact"] .ft::before { left: 12px; }
+.isk[data-skin="custard"] .isl-pill.orange { color: #4A2C22 !important; }
+.isk[data-skin="custard"] .isl-av { box-shadow: 0 0 0 2.500px var(--u-a); }
