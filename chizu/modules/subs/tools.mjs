@@ -1,5 +1,6 @@
 // 芝芝用的訂閱工具。
 import { store } from '../../core/store.mjs';
+import { foldText, same } from '../../core/find.mjs';
 import { fmtRelDay, isDate } from '../../core/time.mjs';
 import { ensureAccount } from '../ledger/data.mjs';
 import { cycleOf } from '../ledger/cycles.mjs';
@@ -14,7 +15,7 @@ const day = (v) => {
   },
   stateName = (v) => STATES.find((s) => s.v === v)?.label;
 export function add(a) {
-  const old = subs().find((s) => !s.off && s.title.toLowerCase() === String(a.title).trim().toLowerCase());
+  const old = subs().find((s) => !s.off && same(s.title, a.title));
   if (old) throw new Error(`訂閱簿裡已經有「${old.title}」了，要改金額或日期可以直接說`);
   const currency = a.currency?.toUpperCase();
   if (currency && !CODES.includes(currency)) throw new Error(`不認得幣別「${a.currency}」`);
@@ -54,9 +55,9 @@ export function list() {
   };
 }
 export function find(title) {
-  const q = String(title || '').toLowerCase(),
+  const q = foldText(String(title || '').trim()),
     l = subs()
-      .filter((s) => s.title.toLowerCase().includes(q) || q.includes(s.title.toLowerCase()))
+      .filter((s) => foldText(s.title).includes(q) || q.includes(foldText(s.title)))
       .sort((a, b) => a.off - b.off);
   if (!q || !l.length) throw new Error(`訂閱簿裡沒有「${title}」`);
   return l[0];

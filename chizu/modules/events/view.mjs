@@ -1,7 +1,7 @@
 import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Page, Btn, Icon, Img, Empty, objectMenu, usePress, menu, cx } from '../../core/ui.mjs';
+import { Page, Btn, Icon, Img, Empty, objectMenu, usePress, menu, cx, loadCSS } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { dateOf, timeOf } from '../../core/time.mjs';
 import { usePlace } from '../../ai/context.mjs';
@@ -11,6 +11,7 @@ import { dayName } from './poll.mjs';
 import { openNew } from './new.mjs';
 import { One } from './detail.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const coverOf = (g) => ({ backgroundImage: coverURL(lookOf(g).cover, lookOf(g), { w: 900, h: 420 }) });
 function Ticket({ g, pane }) {
   const w = whenOf(g), t = typeOf(g.type), press = usePress((at) => menu(at, objectMenu(g), { title: titleFor(g) })), n = votesOf(g).filter((v) => !v.me).length, d = w && dateOf(w.startAt), s = stageOf(g, w);

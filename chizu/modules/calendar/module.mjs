@@ -8,7 +8,7 @@ const open = (fn) => () => import('./open.mjs').then(fn);
 const s = (description, more) => ({ type: 'string', description, ...more }), n = (description) => ({ type: 'integer', description }), list = (description, items = { type: 'string' }) => ({ type: 'array', description, items });
 const DAY = 'YYYY-MM-DD', AT = 'ISO 8601，要帶時差，例如 2026-08-18T16:00:00+08:00；整天的用 YYYY-MM-DD', SCOPE = s('重複的日程要動哪幾次：one 這一次、following 這次和之後、all 全部', { enum: ['one', 'following', 'all'] });
 const WHICH = { id: s('日程的 id'), query: s('不知道 id 時用名稱找'), date: s(`重複的日程是哪一次（${DAY}）`) };
-const REMIND = list('提醒', { type: 'object', properties: { offsetMinutes: n('提前幾分鐘，0 是開始時'), text: s('提醒時要說的話'), channel: s('怎麼提醒', { enum: ['notification', 'voice', 'alarm'] }) } });
+const REMIND = list('提醒', { type: 'object', properties: { offsetMinutes: n('提前幾分鐘，0 是開始時'), text: s('提醒時要說的話'), channel: s('怎麼提醒', { enum: ['notification', 'pet', 'voice', 'alarm'] }) } });
 const EVENT = {
   title: s('名稱'), startAt: s(`開始。${AT}`), endAt: s(`結束。${AT}；整天的寫最後一天`), timezone: s('IANA 時區，例如 Asia/Taipei；不寫就用使用者的'), allDay: { type: 'boolean', description: '是不是整天' }, description: s('備註'),
   category: s('分類', { enum: ['study', 'work', 'life', 'create', 'fun', 'other'] }), priority: s('優先', { enum: ['low', 'normal', 'high', 'critical'] }), flexibility: s('fixed 固定、flexible 可以挪、tentative 還沒確定', { enum: ['fixed', 'flexible', 'tentative'] }),

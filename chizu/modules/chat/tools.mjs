@@ -1,7 +1,7 @@
 // 芝芝自己用的工具：找工具、問使用者、全站搜尋、讀內容、開畫面、記住事情、請其他助手幫忙、復原。
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { tools, toolList, runTool, kinds, kindInfo, titleOf, routeOf, canShareWithAI, PERMS, modules } from '../../core/registry.mjs';
+import { tools, toolList, commandList, runTool, kinds, kindInfo, titleOf, routeOf, canShareWithAI, PERMS, modules } from '../../core/registry.mjs';
 import { find } from '../../core/search.mjs';
 import { go } from '../../core/router.mjs';
 import { shortId } from '../../core/id.mjs';
@@ -31,13 +31,15 @@ export const chatTools = [
   { name: 'open_page', title: '打開畫面', core: true, perm: 'read', keywords: '打開 開啟 切到 帶我去 顯示', desc: '打開某個功能的畫面，或打開某一筆內容。page 填功能代號，id 填內容編號，二選一。', params: obj({ page: S('功能代號'), id: S('內容編號') }),
     run({ page, id }) { const o = id && store.peek(id), h = o ? routeOf(o) : page && modules.has(page.split('/')[0]) ? '#/' + page : null; if (!h) throw new Error(`沒有這個畫面。可用的有：${[...modules.values()].filter((m) => !m.hidden).map((m) => `${m.id}（${m.name}）`).join('、')}`); go(h); return { message: `已打開${o ? `「${titleOf(o)}」` : modules.get(page.split('/')[0]).name}`, open: h }; },
     match(text) { const m = /^(?:請|幫我)?(?:打開|開啟|開|切到|切換到|去|到|帶我去|顯示)\s*(.+?)(?:頁面|畫面|功能)?[。.！!]?$/.exec(text.trim()); if (!m) return null; const w = m[1].trim(), hit = [...modules.values()].find((x) => !x.hidden && (x.name === w || x.id === w.toLowerCase() || x.alias?.includes(w))); return hit ? { args: { page: hit.id }, score: 0.97 } : null; } },
+  { name: 'use_feature', title: '打開功能', perm: 'read', offline: true, desc: '打開一個功能的畫面或小視窗（指令）。', params: obj({ id: S('指令代號'), title: S('功能名稱') }, ['id']), brief: (a) => a.title || '打開一個功能',
+    async run({ id }) { const c = commandList().find((x) => x.id === id); if (!c) throw new Error('這個功能現在沒有打開，到應用中心開啟就能用。'); await c.run(); return { message: `打開了「${c.title}」` }; } },
   { name: 'use_skill', title: '讀技能', perm: 'read', desc: '讀取一個技能的完整做法，然後照著做。', params: obj({ name: S('技能名稱'), file: S('附檔名稱（要讀附檔才填）') }, ['name']), run({ name, file }) { const r = readSkill(name, file); return { message: `已讀「${r.skill.title}」${file ? '的附檔' : ''}`, data: r.text }; },
     match(text) { const m = /^(?:請|幫我)?(?:用|使用|套用|打開)\s*[「『]?(.+?)[」』]?\s*(?:這個)?技能/.exec(text.trim()), s = m && skillList().find((x) => x.title === m[1].trim()); return s ? { args: { name: s.title }, score: 0.9 } : null; } },
   { name: 'remember', title: '記住一件事', perm: 'create', keywords: '記得 記住 以後都', desc: '使用者明確請你記住關於他的偏好或事實時使用。只記他說的，不記推測，也不記密碼、健康、證件資料。', params: obj({ text: S('要記住的內容') }, ['text']),
     match: async (t) => { const a = (await import('../../ai/aim.mjs')).aimOf(t); return a?.kind === 'keep' && a.what.length > 1 ? { args: { text: a.what }, score: 0.94 } : null; },
     run({ text }) { if (/(?:密碼|卡號|身分證|護照|金鑰|驗證碼|api\s*key|token|pin\s*碼?)/i.test(text) && /[0-9a-z]{4,}/i.test(text)) throw new Error('密碼、卡號和證件號碼不記在這裡，放進密碼箱比較安全'); settings.set('ai.memory', (l = []) => (l.some((m) => m.text === text) ? l : [...l, { id: shortId(), text: text.slice(0, 300), at: nowISO() }].slice(-80))); return { message: '記住了，可以在芝芝設定裡查看或刪除' }; } },
   { name: 'undo_last', title: '復原上一步', perm: 'update', keywords: '復原 還原 取消剛剛 不要了 undo', desc: '復原最近一次的資料變更。', params: obj({}), preview: () => `會復原：${store.history()[0]?.label || '（沒有可以復原的步驟）'}`, run() { const l = store.undo(); if (!l) throw new Error('沒有可以復原的步驟'); return { message: `已復原「${l}」` }; },
-    match: (t) => (/^(復原|還原|undo|取消剛剛(那|的)(步|操作|動作)?|剛剛那步不要)[。.]?$/i.test(t.trim()) ? { args: {}, score: 0.95 } : null) },
+    match: (t) => (/^(?:請|幫我)?(?:復原|還原|撤銷|undo|取消|收回)(?:一下)?(?:我?(?:剛剛|剛才|上一步|最後一?步|前一?步)(?:那|的)?(?:一?步|個|操作|動作|修改|變更|刪除|刪掉的.{0,8})?)?[。.]?$|^(?:剛剛|剛才)那?一?(?:步|個)?(?:不要|不算|取消)了?[。.]?$/i.test(t.trim()) && !/^(?:取消|收回)$/.test(t.trim()) ? { args: {}, score: 0.95 } : null) },
   { name: 'ask_agent', title: '請其他助手幫忙', perm: 'read', desc: '把一件可以獨立完成的子任務交給專門的助手，拿回他的結果。persona 可以是：' + PERSONAS.slice(1).map((p) => `${p.id}（${p.role}）`).join('、') + '。task 要寫清楚目標與需要的背景。', params: obj({ persona: S('助手代號'), task: S('任務') }, ['persona', 'task']),
     async run({ persona, task }, ctx) {
       const p = personaList().find((x) => x.id === persona || x.title === persona); if (!p) throw new Error('沒有這位助手'); if (ctx.session?.sub) throw new Error('助手不能再叫其他助手');

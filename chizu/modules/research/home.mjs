@@ -4,7 +4,7 @@ import { store } from '../../core/store.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { has, foldReady } from '../../core/find.mjs';
 import { fmtAgo } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Seg, Search, Field, Input, Area, Options, Empty, menu, sheet, toast, confirm, download, useMore } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Seg, Search, Field, Input, Area, Options, Empty, menu, sheet, toast, confirm, download, useMore, loadCSS } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { rooms, sources, quotesOf, addRoom, dropRoom, statOf } from './data.mjs';
 import { Balance, SourceRow } from './parts.mjs';
@@ -12,6 +12,7 @@ import { openAdd, importFiles } from './add.mjs';
 import { toBib } from './cite/bib.mjs';
 import { toRis } from './cite/ris.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export function openRoom(init = {}) { return sheet(({ close }) => html`<${NewRoom} init=${init} close=${close} />`, { title: '開一個題目', size: 's' }).done; }
 function NewRoom({ init, close }) {
   const [title, setTitle] = useState(init.title || ''), [why, setWhy] = useState(''), [kind, setKind] = useState('study'), save = () => { if (!title.trim()) return; const r = addRoom({ title, why, compare: kind === 'compare' }); close(r); if (!init.stay) go('#/research/' + r.id + (kind === 'compare' ? '/evidence?view=table' : '')); };

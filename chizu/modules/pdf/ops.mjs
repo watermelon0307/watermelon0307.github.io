@@ -5,7 +5,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { has } from '../../core/find.mjs';
 import { fmtAgo } from '../../core/time.mjs';
-import { Btn, IconBtn, Icon, Seg, Input, Field, Toggle, Stepper, Slider, Search, Empty, Spinner, sheet, menu, confirm, toast, pickFiles, download, useSort, useAsync, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Seg, Input, Field, Toggle, Stepper, Slider, Search, Empty, Spinner, sheet, menu, confirm, toast, pickFiles, download, useSort, useAsync, cx, loadCSS } from '../../core/ui.mjs';
 import { books, bookOf, marksOf, addBooks, bareName, isExcerpt } from '../reader/data.mjs';
 import { oops } from '../reader/select.mjs';
 import { toNote } from '../reader/panels.mjs';
@@ -16,6 +16,7 @@ import { bytesOf, fileOf, passOf, keepPass, replaceFile, goBackTo, newPdf } from
 import { withProgress } from './work.mjs';
 import { Thumb } from './thumbs.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const pdfs = () => books().filter((b) => b.format === 'pdf').sort((a, b) => ((a.readAt || a.createdAt) < (b.readAt || b.createdAt) ? 1 : -1)), sizeText = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'), nameOf = (b) => bareName(b.fileName || b.title), get = (id) => { const b = store.peek(id); if (!b) throw new Error('這份 PDF 已經不在了。'); return b; };
 const made = (id, text) => toast(text, { icon: 'check', action: { label: '打開', run: () => go('#/pdf/' + id) }, ms: 8000 });
 /** 有密碼、這次又還沒輸入過的，先問一次 */

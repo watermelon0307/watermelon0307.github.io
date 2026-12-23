@@ -5,13 +5,14 @@ import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { has } from '../../core/find.mjs';
-import { Page, IconBtn, Search, Empty, toast, menu, pickFiles, objectMenu, useMore, useFileDrop, confirm, Spinner, cx } from '../../core/ui.mjs';
+import { Page, IconBtn, Search, Empty, toast, menu, pickFiles, objectMenu, useMore, useFileDrop, confirm, Spinner, cx, loadCSS } from '../../core/ui.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { inkNotes, createInk, pagesOf, inkTitle, paperLine, templates, newPage, pagesFromFiles, wordsOf, SHAPES, lastPaper } from './data.mjs';
 import { PAPERS, TONES } from './engine/paper.mjs';
 import { Thumb, nearOf } from './thumb.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 選 PDF、圖片 → 開一本，直接在上面寫 */
 export async function importFiles(files, go) {
   files ||= await pickFiles({ accept: 'application/pdf,image/*', multiple: true }); if (!files?.length) return null; const stop = toast('正在打開…', { ms: 60000 });

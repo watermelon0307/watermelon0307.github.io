@@ -3,7 +3,7 @@ import { html, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../
 import { modules, isOn, setOn, regSig } from '../core/registry.mjs';
 import { PaneCtx, parseHash, direction, go, goBack, closeSplit, HOME } from '../core/router.mjs';
 import { Guard, Empty, Btn, Skeleton } from '../core/ui.mjs';
-import { loadCSS, cx } from '../core/ui/hooks.mjs';
+import { loadCSS, stylesReady, cx } from '../core/ui/hooks.mjs';
 import { store } from '../core/store.mjs';
 import { booting } from './state.mjs';
 
@@ -12,7 +12,7 @@ export async function loadView(id) {
   if (views.has(id)) return views.get(id);
   const m = modules.get(id); if (!m) return null;
   const css = m.base && !m.noStyle ? loadCSS(new URL('./style.css', m.base).href) : null;
-  const mod = m.load ? await m.load() : await import(new URL('./view.mjs', m.base).href); await css;
+  const mod = m.load ? await m.load() : await import(new URL('./view.mjs', m.base).href); await css; await stylesReady(1500);   // 這一頁用到別的模組的畫面時，也等它們的樣式
   const v = mod.default || mod; views.set(id, v); return v;
 }
 const sizeOf = (w) => (w < 600 ? 'narrow' : w < 960 ? 'mid' : 'wide');

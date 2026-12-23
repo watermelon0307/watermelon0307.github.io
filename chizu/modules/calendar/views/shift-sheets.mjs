@@ -3,9 +3,10 @@ import { html, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { today, endOfMonth, diffDays } from '../../../core/time.mjs';
-import { Btn, Icon, Field, Input, Select, Toggle, TimeField, DateField, ColorDots, Note, sheet, menu, prompt, confirm, toast } from '../../../core/ui.mjs';
+import { Btn, Icon, Field, Input, Select, Toggle, TimeField, DateField, ColorDots, Note, sheet, menu, prompt, confirm, toast, loadCSS } from '../../../core/ui.mjs';
 import { shiftSetup, saveSetup, newId, shiftEvent, fillShifts } from './shift-data.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 export const Badge = ({ t }) => html`<span class="cv-sh cv-own" style=${{ '--own': t.color }}>${t.name}</span>`;
 
 // ---------- 班別 ----------

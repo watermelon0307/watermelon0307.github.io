@@ -21,7 +21,7 @@ after(() => setTimeout(() => process.exit(), 50));                              
 const photo = (i) => ({ id: 'ph' + i, t: 'photo', x: 40 + i * 90, y: 300, w: 80, h: 80, r: i, frame: 'white', blob: 'blob' + i, iw: 400, ih: 300 });
 
 test('規格要的數量：每種風格至少五種用途，紙、筆、貼紙都夠', () => {
-  assert.ok(LAYOUTS.length >= 60 && PAPERS.length >= 30 && BRUSHES.length >= 20); assert.equal(new Set(LAYOUTS.map((l) => l.id)).size, LAYOUTS.length); const n = SHEETS.reduce((s, x) => s + (Array.isArray(x.items) ? x.items.length : Object.keys(x.items).length), 0); assert.ok(n >= 80, `貼紙 ${n}`);
+  assert.ok(LAYOUTS.length >= 100 && PAPERS.length >= 30 && BRUSHES.length >= 20); assert.equal(new Set(LAYOUTS.map((l) => l.id)).size, LAYOUTS.length); const n = SHEETS.reduce((s, x) => s + (Array.isArray(x.items) ? x.items.length : Object.keys(x.items).length), 0); assert.ok(n >= 80, `貼紙 ${n}`);
   for (const s of new Set(LAYOUTS.map((l) => l.style))) { const uses = new Set(LAYOUTS.filter((l) => l.style === s).map((l) => l.use)); assert.ok(uses.size >= 5, s); for (const u of ['day', 'week', 'month', 'collage']) assert.ok(uses.has(u) || s === 'sea' || s === 'taro', `${s} 少了 ${u}`); } assert.ok(USES.length >= 7);
   for (const l of LAYOUTS) { const p = blankPage(l.id), ids = p.elements.map((e) => e.id); assert.equal(new Set(ids).size, ids.length, l.id); assert.ok(PAPERS.some((x) => x.id === p.paper), l.id); assert.ok(p.elements.some((e) => e.role), `${l.id} 沒有可以寫的地方`); }
 });

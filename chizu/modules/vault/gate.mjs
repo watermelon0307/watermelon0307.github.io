@@ -3,7 +3,7 @@ import { html, signal, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { go } from '../../core/router.mjs';
 import { today } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Field, Input, Note, Skeleton, sheet, prompt, toast, useNow, useAsync, download, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Field, Input, Note, Skeleton, sheet, prompt, toast, useNow, useAsync, download, cx, loadCSS } from '../../core/ui.mjs';
 import * as safe from './safe.mjs';
 import { makePhrase, strength } from './gen.mjs';
 import { cleanCode } from './crypt.mjs';
@@ -11,6 +11,7 @@ import { canUse, ask } from './device.mjs';
 import { copyOut } from './clip.mjs';
 import { Strength } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const paper = signal('');                                                    // 剛產生、還沒抄下來的復原碼；上鎖就清掉
 safe.onLock(() => { paper.value = ''; });
 

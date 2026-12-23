@@ -44,8 +44,9 @@ export async function takeFile(file, { keep = false, ask: canAsk = false, boxId,
     // 內容壞掉也不要弄丟：收進檔案櫃，並說為什麼沒有交過去
     if (canAsk && !asking) try { const h = await handOver(ext, file); if (h) return h; } catch (e) { sorry = /[\u4e00-\u9fff]/.test(e.message) ? e.message : '這個檔案讀不出來'; }
   }
-  const r = await addFiles([file], { boxId, tags }); if (r.failed.length) throw new Error(r.failed[0].why); const id = r.ids[0] || r.same[0], row = rowOf(id), reader = !keep && openersOf(ext)[0], objId = row?.obj?.id;
-  const open = (reader && (await reader.run({ id, objId, name: row.name }))) || '#/files/all?f=' + id, said = sayKept(r, reader, ext, viewFor(row.name, row.mime));
+  const r = await addFiles([file], { boxId, tags }); if (r.failed.length) throw new Error(r.failed[0].why); const id = r.ids[0] || r.same[0], row = rowOf(id), reader = !keep && openersOf(ext).find((o) => !o.ask || (canAsk && !asking)), objId = row?.obj?.id;
+  if (reader?.ask) asking = true; let to = null; try { to = reader && (await reader.run({ id, objId, name: row.name })); } finally { if (reader?.ask) asking = false; }
+  const open = to || '#/files/all?f=' + id, said = sayKept(r, reader, ext, viewFor(row.name, row.mime));
   return { ids: [objId].filter(Boolean), blobId: id, open, undo: r.undo, message: sorry ? `${sorry.replace(/[。.]$/, '')}，先收進檔案櫃了` : said, trouble: !!sorry };
 }
 

@@ -1,6 +1,6 @@
 // 「形狀」和「插入」兩個選單：挑了就放到畫面中間，或交給形狀工具自己拉大小。
 import { html, useState } from '../../core/lib.mjs';
-import { Icon, Btn, Area, Note, Seg, popover, dialog, prompt, pickObject, pickIcon, pickFiles, useDebounced } from '../../core/ui.mjs';
+import { Icon, Btn, Area, Note, Seg, popover, dialog, prompt, pickObject, pickIcon, pickFiles, useDebounced, loadCSS } from '../../core/ui.mjs';
 import { kinds } from '../../core/registry.mjs';
 import { webUrl } from '../../editor/blocks/kit.mjs';
 import { ShapeIcon } from './parts.mjs';
@@ -8,6 +8,7 @@ import { Thumb } from './thumb.mjs';
 import { DEVICES } from './make.mjs';
 import { lookFor, sizeFor, readText, toDoc, isEmptyDiagram } from './diagram/index.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const BASIC = [['rect', '矩形'], ['round', '圓角'], ['pill', '膠囊'], ['ellipse', '圓'], ['triangle', '三角'], ['diamond', '菱形'], ['hexagon', '六角'], ['parallelogram', '平行四邊形'], ['star', '星形'], ['cloud', '雲朵']];
 const FLOW = [['pill', '開始、結束'], ['round', '步驟'], ['diamond', '判斷'], ['parallelogram', '輸入、輸出'], ['document', '文件'], ['cylinder', '資料'], ['lane', '泳道', { dir: 'row' }], ['lane', '直的泳道', { dir: 'col' }]];
 const ICONS = [['server', '伺服器'], ['database', '資料庫'], ['cloud', '雲端'], ['router', '入口'], ['monitor', '電腦'], ['smartphone', '手機'], ['user', '使用者'], ['users', '一群人'], ['globe', '網際網路'], ['shield', '安全'], ['key', '金鑰'], ['mail', '信件'], ['hard-drive', '儲存'], ['cpu', '運算'], ['zap', '快取'], ['box', '服務']];

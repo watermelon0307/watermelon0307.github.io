@@ -1,10 +1,11 @@
 // 壓縮與轉檔：先拿第一張給人比前後，看得下去才整批做。
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
-import { Btn, Icon, Seg, Slider, Select, Spinner, sheet, toast, useDebounced, cx } from '../../core/ui.mjs';
+import { Btn, Icon, Seg, Slider, Select, Spinner, sheet, toast, useDebounced, cx, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { fileOf, replaceFile, addFiles, withJob } from './data.mjs';
 import { splitName, sizeText } from './types.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const EXT = { 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/png': 'png', 'image/avif': 'avif' }, KIND = [{ v: 'same', label: '原本的格式' }, { v: 'image/jpeg', label: 'JPEG' }, { v: 'image/webp', label: 'WebP' }, { v: 'image/png', label: 'PNG' }, { v: 'image/avif', label: 'AVIF' }];
 const EDGE = [{ v: 0, label: '不縮小' }, { v: 3840, label: '最長邊 3840' }, { v: 2560, label: '最長邊 2560' }, { v: 1920, label: '最長邊 1920' }, { v: 1280, label: '最長邊 1280' }];
 let able = null;

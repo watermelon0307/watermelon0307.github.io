@@ -5,13 +5,14 @@ import { settings } from '../../core/settings.mjs';
 import { route, split, goBack, go } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { fmtClock, fmtDuration } from '../../core/time.mjs';
-import { Btn, IconBtn, Input, Check, menu, prompt, toast, cx, useNow, useHotkey } from '../../core/ui.mjs';
+import { Btn, IconBtn, Input, Check, menu, prompt, toast, cx, useNow, useHotkey, loadCSS } from '../../core/ui.mjs';
 import { run, elapsed, leftOf, nameOf, toggle, finish, complete, discard, takeBreak, nextRound, extend, goOn, breakLength, resting, prefs } from './engine.mjs';
 import { chooseTask } from './pick.mjs';
 import { Room } from './room.mjs';
 import { openNoise } from '../noise/quick.mjs';
 import { noise } from '../noise/player.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const overlaid = signal(false);
 const leave = () => { if (route.peek().id === 'focus') goBack(); };
 // 只有數字每 0.25 秒更新，其他部分不用跟著重畫

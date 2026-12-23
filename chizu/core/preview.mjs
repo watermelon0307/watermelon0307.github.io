@@ -4,8 +4,10 @@
 
 /** 參數的名字：title，或說明的第一句（不含格式） */
 export const labelOf = (p, k) => String(p?.title || p?.description || k).split(/[。，；：（(\n]/)[0].replace(/\s*(?:HH:mm|YYYY-MM-DD(?:THH:mm)?|ISO|例如).*$/, '').slice(0, 24) || k;
-/** 任何值 → 看得懂的字（不會出現 [object Object]） */
-export const words = (v) => (v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? '是' : '否') : Array.isArray(v) ? v.map(words).filter(Boolean).join('、') : typeof v === 'object' ? words(v.title ?? v.name ?? v.label ?? v.text ?? Object.entries(v).map(([k, x]) => (words(x) ? `${k}：${words(x)}` : '')).filter(Boolean).join('，')) : String(v));
+/** 看起來是不是物件編號（flow_01M…） */
+export const isId = (v) => typeof v === 'string' && /^[a-z]+_[0-9A-HJKMNP-TV-Z]{26}$/.test(v);
+/** 任何值 → 看得懂的字（不會出現 [object Object]）。name：編號 → 名稱，不給就照原樣 */
+export const words = (v, name) => (v === null || v === undefined ? '' : typeof v === 'boolean' ? (v ? '是' : '否') : Array.isArray(v) ? v.map((x) => words(x, name)).filter(Boolean).join('、') : typeof v === 'object' ? words(v.title ?? v.name ?? v.label ?? v.text ?? Object.entries(v).map(([k, x]) => (words(x, name) ? `${k}：${words(x, name)}` : '')).filter(Boolean).join('，'), name) : typeof name === 'function' && isId(v) ? name(v) : String(v));
 const line = (c) => (c !== null && typeof c === 'object' ? { title: words(c.title ?? c.name ?? c.label), field: words(c.field), from: words(c.from ?? c.before), to: words(c.to ?? c.after), note: words(c.note ?? c.sub ?? c.hint) } : { title: words(c), field: '', from: '', to: '', note: '' });
 export function tidyPreview(p) {
   if (p === null || p === undefined || p === '') return null; if (typeof p !== 'object') return { text: String(p), changes: [], items: [] };
@@ -20,4 +22,4 @@ export function previewWords(p, { max = 30, title = (id) => id } = {}) {
   return [v.text, [...rows, ...(more > 0 ? [`- 還有 ${more} 項`] : []), ...items, ...(rest > 0 ? [`- 還有 ${rest} 項`] : [])].join('\n')].filter(Boolean).join('\n\n');
 }
 /** 工具沒有預覽時，把要用的參數講成人話 */
-export const argWords = (tool, args) => Object.entries(args || {}).filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => `- ${labelOf(tool?.params?.properties?.[k], k)}：${words(v)}`).join('\n');
+export const argWords = (tool, args, name) => Object.entries(args || {}).filter(([, v]) => v !== '' && v !== null && v !== undefined).map(([k, v]) => `- ${labelOf(tool?.params?.properties?.[k], k)}：${words(v, name)}`).join('\n');

@@ -3,7 +3,7 @@ import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { html } from '../../core/lib.mjs';
 import { colorsOf, nameOf } from '../../core/color.mjs';
-import { pickFiles, toast } from '../../core/ui.mjs';
+import { pickFiles, toast, loadCSS } from '../../core/ui.mjs';
 import { openForm } from '../home/life/form.mjs';
 import { attempt } from '../home/life/kit.mjs';
 import { canvasOf, keep, savePhoto, toBlob } from '../home/life/photo.mjs';
@@ -12,6 +12,7 @@ import { works } from '../creator/data.mjs';
 import { KINDS, SHOWN_3D, assets, guessKind, readAse, readGpl } from './data.mjs';
 import { LICENSES, licenseOf } from './licenses.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const MAX = 200e6;
 /** 3D 模型沒有縮圖，先在看不到的地方轉一下拍一張 */
 async function shoot3d(file, ext) { const { show3d } = await import('../../editor/blocks/model3d-view.mjs'), v = await show3d(canvasOf(640, 480), await file.arrayBuffer(), ext); try { v.resize(640, 480); return await v.shot(); } finally { v.stop(); } }

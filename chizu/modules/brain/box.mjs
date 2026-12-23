@@ -4,12 +4,13 @@ import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { go, usePane } from '../../core/router.mjs';
 import { fmtAgo } from '../../core/time.mjs';
-import { Btn, Duo, Empty, Icon, IconBtn, Search, cx, menu, pickObject, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Duo, Empty, Icon, IconBtn, Search, cx, menu, pickObject, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { foldText } from '../../core/find.mjs';
 import { excerptOf, paragraph, wordsOf } from '../notes/data.mjs';
 import { backlinksOf, outlinksOf } from '../notes/links.mjs';
 import { nextZk, zkCompare, zkDepth, zkParent } from './think.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const boxCards = () => store.all('note').filter((n) => n.zk && !n.sealed).sort((a, b) => zkCompare(a.zk, b.zk));
 const used = () => store.all('note').map((n) => n.zk).filter(Boolean);
 /** 寫一張新的。after 接在哪一張後面 */

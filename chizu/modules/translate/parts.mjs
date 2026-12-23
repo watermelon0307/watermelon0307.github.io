@@ -4,11 +4,12 @@ import { usePane } from '../../core/router.mjs';
 import { settings } from '../../core/settings.mjs';
 import { runTool, tools } from '../../core/registry.mjs';
 import { speak, stopSpeak, canSpeak, speaking } from '../../core/speech.mjs';
-import { Page, Seg, Icon, IconBtn, Search, popover, toast, cx } from '../../core/ui.mjs';
+import { Page, Seg, Icon, IconBtn, Search, popover, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { LANGS, langOf, nameOfLang, isChinese } from './langs.mjs';
 import { deviceQuiet } from './engine.mjs';
 import { has } from '../../core/find.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const TABS = [{ v: '', label: '文字' }, { v: 'doc', label: '文件' }, { v: 'talk', label: '對話' }, { v: 'saved', label: '收藏' }, { v: 'terms', label: '固定譯名' }];
 export function Shell({ tab, children, ...rest }) { const pane = usePane(); return html`<${Page} title="翻譯" class="tr" tabs=${html`<${Seg} label="翻什麼" value=${tab} options=${TABS} onChange=${(v) => pane.go('#/translate' + (v ? '/' + v : ''))} />`} ...${rest}>${children}</${Page}>`; }
 

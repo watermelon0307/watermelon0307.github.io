@@ -4,10 +4,11 @@ import { settings } from '../../core/settings.mjs';
 import { today, fmtDate } from '../../core/time.mjs';
 import { smoothInput, simplify } from '../../canvas/ink.mjs';
 import { packPoints } from '../../canvas/inkpack.mjs';
-import { Btn, IconBtn, Check, sheet, menu, prompt } from '../../core/ui.mjs';
+import { Btn, IconBtn, Check, sheet, menu, prompt, loadCSS } from '../../core/ui.mjs';
 import { strokePath } from './marks.mjs';
 import { LINE } from './ink.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const W = 480, H = 200;
 export const SignPic = ({ s, color = 'ink' }) => html`<svg class="pf-sig" viewBox=${`0 0 ${s.w} ${s.h}`} aria-hidden="true"><path d=${s.strokes.map((x) => strokePath(x.pts, x.size)).join('')} fill=${LINE[color] || LINE.ink} /></svg>`;
 function Pad({ close }) {

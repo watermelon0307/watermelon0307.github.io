@@ -1,8 +1,9 @@
 // 設定頁共用的一行：左邊名稱（下面最多一行說明）、右邊控制項。id 是搜尋跳過來要找的那一行。
 import { html } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Section, Toggle, Icon, cx } from '../../core/ui.mjs';
+import { Section, Toggle, Icon, cx, loadCSS } from '../../core/ui.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const Group = ({ title, note, action, children }) => html`<${Section} title=${title} note=${note} action=${action} class="st-grp"><div class="st-lines">${children}</div></${Section}>`;
 // wide：手機上控制項放不下時換到下一行；lead：最左邊放圖示或頭像
 export const Line = ({ id, title, sub, wide, lead, bad, children }) => html`<div class=${cx('st-line', wide && 'is-wide', lead && 'has-lead', bad && 'is-bad')} data-set=${id}>${lead && html`<span class="st-lead">${lead}</span>`}<div class="st-t"><b>${title}</b>${sub && html`<small>${sub}</small>`}</div>${children ? html`<div class="st-c">${children}</div>` : null}</div>`;

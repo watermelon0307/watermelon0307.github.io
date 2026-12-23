@@ -1,6 +1,6 @@
 // 開啟與匯出：Excel、CSV、TSV。大檔案放到背景讀，畫面不會卡住。
 import { html } from '../../core/lib.mjs';
-import { toast, download, pickFiles, sheet, Spinner } from '../../core/ui.mjs';
+import { toast, download, pickFiles, sheet, Spinner, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
@@ -11,6 +11,7 @@ import { colNeeds } from './text.mjs';
 import { createSheet } from './list.mjs';
 import { liveDoc } from './doc.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const LIMIT = 80 * 1024 * 1024, ROWS = 200000;
 const fileName = (s) => (s || '試算表').replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 60) || '試算表';
 export async function parseBook(name, bytes) {

@@ -1,12 +1,13 @@
 // 匯出簡報：PowerPoint、PDF、圖片、單一網頁檔、Markdown。
 import { html, useState } from '../../core/lib.mjs';
-import { sheet, toast, download, Btn, Field, Options, Seg } from '../../core/ui.mjs';
+import { sheet, toast, download, Btn, Field, Options, Seg, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { deckToMd } from './outline.mjs';
 import { ratioOf } from './model.mjs';
 import { blobOf } from './ready.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const safe = (o) => titleOf(o).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80) || '簡報', PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
 /** .pptx 只吃 PNG、JPEG、GIF，其他的先轉成 PNG */
 export async function officeAsset(src) {

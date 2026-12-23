@@ -1,10 +1,11 @@
 // 牆上用的小圖。原圖一張好幾 MB，一面牆直接放原圖手機會當掉；做過的存起來（和檔案櫃同一份），下次馬上有。
 import { html, useEffect, useState } from '../../core/lib.mjs';
 import { blobs } from '../../core/blobs.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
 import { keepThumb, thumbOf } from '../files/about.mjs';
 import { shownOf } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SIDE = 520, KEEP = 600, urls = new Map(), waiting = new Map(), queue = [];
 let busy = 0;
 

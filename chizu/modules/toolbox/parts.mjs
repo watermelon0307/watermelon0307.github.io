@@ -1,9 +1,10 @@
 // 工具箱共用的小件：左右兩格、程式碼輸入框、複製、讀檔、錯誤一行字。
 import { decodeText } from '../../calc/csv.mjs';
 import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
-import { Icon, IconBtn, Btn, Check, toast, copyText, pickFiles, useFileDrop, cx } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Check, toast, copyText, pickFiles, useFileDrop, cx, loadCSS } from '../../core/ui.mjs';
 import { go, usePane } from '../../core/router.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 只在開著的時候記得：貼進來的東西可能有私密內容，不寫進瀏覽器
 const memory = new Map();
 export function useKept(key, first) { const [v, set] = useState(() => (memory.has(key) ? memory.get(key) : first)); return [v, (x) => set((old) => { const next = typeof x === 'function' ? x(old) : x; memory.set(key, next); return next; })]; }

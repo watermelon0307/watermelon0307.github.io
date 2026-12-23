@@ -5,7 +5,9 @@ import { lookFor } from './look.mjs';
 import { wallOf } from './data.mjs';
 import { paintPaper, isNight, planOf } from './paper.mjs';
 import { editText, fromEdit, toggleLine } from './text.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** fill：填滿外面的盒子（小窗）；不然就照 width 等比縮放。onOpen 有給就點了打開，不直接改字 */
 export function NotePaper({ id, fill, width, onOpen }) {
   const o = store.get(id), box = useRef(), paper = useRef(), [size, setSize] = useState(null), [edit, setEdit] = useState(false), look = lookFor(o, o && wallOf(o));

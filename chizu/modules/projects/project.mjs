@@ -4,7 +4,7 @@ import { Page, Icon, IconBtn, Btn, EditText, Empty, Seg, pickIcon, cx } from '..
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { titleOf, iconOf } from '../../core/registry.mjs';
+import { titleOf, iconOf, isOn } from '../../core/registry.mjs';
 import { go, usePane } from '../../core/router.mjs';
 import { ViewHost } from '../../views/index.mjs';
 import { tasksOf, statsOf, healthOf, needsLook, leftText } from './data.mjs';
@@ -15,7 +15,7 @@ import { openInfo, openAdd, openTemplates } from './create.mjs';
 import { openColumns } from './columns.mjs';
 import { openReport } from './report.mjs';
 import { Milestones } from './milestones.mjs';
-import { Notes } from './notes.mjs';
+import { Notes, openWall } from './notes.mjs';
 import { Log } from './log.mjs';
 import { Analysis } from './analysis.mjs';
 
@@ -28,7 +28,7 @@ export function ProjectPage({ p, tab, query }) {
   usePlace?.({ title: `專案「${titleOf(p)}」`, ids: open ? [p.id, open] : [p.id] });
   const title = html`<h1 class="pj-t"><button type="button" aria-label="換圖示" style=${p.color ? { '--tc': p.color } : undefined} onClick=${async (e) => { const icon = await pickIcon(e.currentTarget, p.icon); if (icon) store.update(p.id, { icon }, { label: '換圖示' }); }}><${Icon} n=${iconOf(p)} /></button><${EditText} class="pj-tn" value=${p.title} placeholder="未命名" onSave=${(t) => store.update(p.id, { title: t || '未命名' }, { label: '改名' })} /></h1>`;
   const sub = html`<button type="button" class="pj-sum" aria-label="專案資訊" onClick=${() => openInfo(p)}><${Track} s=${s} /><b>${s.total ? `${s.done}/${s.total} 完成` : '還沒有任務'}</b>${s.left !== null && p.status !== 'done' && html`<span class=${s.left < 0 ? 'is-bad' : ''}>${leftText(s.left)}</span>`}${needsLook(h) && s.left !== null && s.left >= 0 ? html`<${Health} h=${h} />` : ''}${!narrow && p.desc && html`<span class="pj-desc">${p.desc}</span>`}</button>`;
-  const more = () => [{ label: '專案資訊', icon: 'pencil-simple', run: () => openInfo(p) }, { label: '看板的欄', icon: 'columns', run: () => openColumns(p.id) }, { label: '套用範本', icon: 'copy', run: () => openTemplates(p) }, { label: '進度報告', icon: 'file-text', run: () => openReport(p) }, '-', ...stateItems(p, { after: () => go('#/projects') })];
+  const more = () => [{ label: '專案資訊', icon: 'pencil-simple', run: () => openInfo(p) }, { label: '看板的欄', icon: 'columns', run: () => openColumns(p.id) }, { label: '套用範本', icon: 'copy', run: () => openTemplates(p) }, { label: '進度報告', icon: 'file-text', run: () => openReport(p) }, p.work && isOn('creator') && { label: '到創作工坊', icon: 'palette', run: () => go('#/creator/w/' + p.id) }, isOn('sticky') && { label: '便利貼牆', icon: 'sticker', run: () => openWall(p) }, '-', ...stateItems(p, { after: () => go('#/projects') })];
   return html`<${Page} class=${cx('pj-page', beside && open && 'has-panel')} wide flush=${!Tab} title=${title} sub=${sub} back=${() => go('#/projects')} more=${more} actions=${!Tab && (narrow ? html`<${IconBtn} n="plus" label="新增任務" onClick=${() => openAdd(p)} />` : html`<${Btn} kind="primary" size="s" icon="plus" onClick=${() => openAdd(p)}>新增任務</${Btn}>`)}
     tabs=${html`<${Seg} size="s" block=${narrow} label="專案分頁" value=${TABS.some((t) => t[0] === tab) ? tab : ''} onChange=${(v) => go('#/projects/' + p.id + (v ? '/' + v : ''), { replace: true })} options=${TABS.map(([v, label]) => ({ v, label }))} />`}>
     ${Tab ? html`<div class="pj-body"><${Tab} p=${p} list=${list} s=${s} /></div>` : html`<div class="pj-work"><${Work} p=${p} v=${query.v} empty=${!list.length} />${beside && open && html`<${TaskPanel} projectId=${p.id} id=${open} onOpen=${setOpen} onClose=${() => setOpen(null)} />`}</div>`}</${Page}>`;

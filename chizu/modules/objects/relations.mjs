@@ -4,12 +4,13 @@ import { store } from '../../core/store.mjs';
 import { kindInfo, titleOf, iconOf, routeOf } from '../../core/registry.mjs';
 import { usePane, openSplit } from '../../core/router.mjs';
 import { today, fmtShort, fmtDate, dateOf, timeOf, hasTime } from '../../core/time.mjs';
-import { Icon, IconBtn, Btn, Avatar, Img, Seg, Empty, Skeleton, menu, toast, prompt, cx, usePress, useAsync } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Avatar, Img, Seg, Empty, Skeleton, menu, toast, prompt, cx, usePress, useAsync, loadCSS } from '../../core/ui.mjs';
 import { useRelations, disconnect, connect, src } from './data.mjs';
 import { timelineOf, graphOf } from './relate.mjs';
 import { isPlainRel, inverseOf } from './names.mjs';
 import { typeKey, typeInfo, picOf } from './types.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const money = (n) => 'NT$' + Math.round(n).toLocaleString('zh-TW');
 const near = (d) => { const s = String(d).slice(0, 10); return s.slice(0, 4) === today().slice(0, 4) ? fmtShort(s) : fmtDate(s, { week: false }); }, dayText = (v) => (v ? near(dateOf(v)) + (hasTime(v) && String(v).length > 10 ? ' ' + timeOf(v) : '') : '');
 /** 小圖：有照片放照片，人放頭像，其他放圖示 */

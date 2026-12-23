@@ -5,10 +5,11 @@ import { settings } from '../../../core/settings.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { calTz, occurrences } from '../../../core/agenda.mjs';
 import { today, addDays, nowISO, localTz } from '../../../core/time.mjs';
-import { sheet, Btn, Field, Select, DateField, Toggle, toast, useNow } from '../../../core/ui.mjs';
+import { sheet, Btn, Field, Select, DateField, Toggle, toast, useNow, loadCSS } from '../../../core/ui.mjs';
 import { ZONES, zoneName, allZones } from '../create/zones.mjs';
 import { localTime, localDay, md, weekName } from '../create/words.mjs';
 
+loadCSS(new URL('../make.css', import.meta.url).href);
 export const placeName = zoneName, travel_ = () => settings.get('cal.travel', { on: false });
 export function startTravel(away, { from = null, to = null } = {}) { const old = settings.peek('cal.travel', {}), home = old.on ? old.home : calTz(); settings.set('cal.travel', { on: true, home, away, from, to }); settings.set('cal.tz', away); }
 export function endTravel() { const t = settings.peek('cal.travel', {}); settings.set('cal.travel', { ...t, on: false, from: null, to: null }); settings.set('cal.tz', t.home && t.home !== localTz() ? t.home : null); }

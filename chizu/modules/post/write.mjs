@@ -35,7 +35,7 @@ function Sheet({ l, set, ids, onDone, pane }) {
   useEffect(() => { ensureFont(l.face); }, [l.face]);
   // 紙隨著字變長；直書是往左長，高度固定
   useLayoutEffect(() => { const el = ta.current; if (!el || l.paper === 'vert') return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }, [text, l.paper, l.face, box.w]);
-  const add = async () => { try { const ids = await pickPhotos({ multiple: true }); if (ids.length) set({ photos: [...l.photos, ...ids] }); } catch (e) { toast(e.message, { tone: 'bad' }); } };
+  const add = async (e) => { try { const ids = await pickPhotos({ multiple: true, at: e.currentTarget }); if (ids.length) set({ photos: [...l.photos, ...ids] }); } catch (e) { toast(e.message, { tone: 'bad' }); } };
   return html`<${Page} title="寫信" back=${() => { flush(); pane.go('#/post'); }} class="po po-w" actions=${html`<${IconBtn} n="image" label="放照片" onClick=${add} /><${IconBtn} n="palette" label="換信紙" onClick=${() => sheet(() => html`<${PaperSheet} draft=${l} set=${set} ids=${ids} />`, { title: '信紙', icon: 'palette', size: 's' })} />`}
     foot=${html`<div class="po-foot"><${Btn} kind="primary" size="l" block icon="mail" disabled=${!ready} onClick=${() => { flush(); onDone(); }}>裝進信封</${Btn}></div>`}>
     <div ref=${ref} class="po-desk"><${Paper} l=${l}>

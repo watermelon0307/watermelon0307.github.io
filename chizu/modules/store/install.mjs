@@ -2,13 +2,14 @@
 import { html, useState } from '../../core/lib.mjs';
 import { kindInfo, tools } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
-import { Btn, Icon, Field, Input, Select, Toggle, Note, Tile, sheet, toast, pickFiles, useFileDrop } from '../../core/ui.mjs';
+import { Btn, Icon, Field, Input, Select, Toggle, Note, Tile, sheet, toast, pickFiles, useFileDrop, loadCSS } from '../../core/ui.mjs';
 import { inspect, install, extOf } from '../../ext/installed.mjs';
 import { download, subscribe, tidyURL } from '../../ext/feeds.mjs';
 import { sayPerm } from '../../ext/perms.mjs';
 import { kindsIn, kindOf, needsCode } from '../../ext/kinds.mjs';
 import { note } from '../../ext/log.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const kindNames = (kinds) => kinds.map((k) => kindOf(k)?.name || k).join('、');
 const hostOf = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
 /** 說權限時要用的名字：物件種類、工具、使用者填的網址 */

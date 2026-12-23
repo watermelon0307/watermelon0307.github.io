@@ -15,7 +15,7 @@ const didOf = (parts) => parts.filter((x) => x.t === 'step').map((x) => ({ title
 const doneText = (acts) => bullets(acts.filter((a) => a.status === 'ok' && a.perm !== 'read').map((a) => `${a.title}${a.message ? '：' + oneLine(a.message, 60) : ''}`));
 const undoIds = (acts) => acts.map((a) => a.undoId).filter(Boolean);
 const undoAll = async (out) => { let n = 0; for (const id of [...(out?.undoIds || [])].reverse()) if (store.undoStep(id)) n++; return n; };
-const allow = (ctx, { title, preview, args }) => ctx.approve({ title, show: previewWords(preview, { title: nameOfId }) || argWords(null, args) || title, value: null, allowEdit: false, kind: 'tool' }).then((r) => r?.ok === true);
+const allow = (ctx, { title, preview, args }) => ctx.approve({ title, show: previewWords(preview, { title: nameOfId }) || argWords(null, args, nameOfId) || title, value: null, allowEdit: false, kind: 'tool' }).then((r) => r?.ok === true);
 
 targetNames['ai.agent'] = (t) => `讓助手自己${{ create: '新增內容', update: '修改內容', delete: '刪除內容', share: '分享內容', external: '連到外面' }[t] || PERMS[t] || t}`;
 

@@ -2,13 +2,14 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Btn, Seg, Toggle, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Seg, Toggle, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { RULES, tidyBlocks, defaultRules } from './tidy.mjs';
 import { autoLayout } from './layout.mjs';
 import { partsOf, savePart, unitOf, keep, partName } from './data.mjs';
 import { countBlocks } from './count.mjs';
 import { reviewBlocks } from './review.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 好幾章一起看差異：只列有改的那幾段，收下之後照 id 放回各自的章節 */
 export async function reviewMany(changes, { title, why = '整理前' }) {
   const before = [], after = []; for (const { part, blocks } of changes) blocks.forEach((b) => { const old = part.blocks.find((x) => x.id === b.id); if (old && old !== b) { before.push(old); after.push(b); } });

@@ -2,7 +2,7 @@
 // 整天和跨日的畫成長條，有時刻的只留小點，才看得出一年的輪廓；點日期看那天有什麼。
 import { html, useRef, useMemo } from '../../../core/lib.mjs';
 import { today, addDays, addMonths, daysOf, endOfMonth, weekday, fmtDate } from '../../../core/time.mjs';
-import { useSize, cx } from '../../../core/ui.mjs';
+import { useSize, cx, loadCSS } from '../../../core/ui.mjs';
 import { WEEK_ZH, weekHead, monthOf, Dots } from '../mini.mjs';
 import { dayNote } from '../layers.mjs';
 import { useSwipe, Track } from '../drag.mjs';
@@ -10,6 +10,7 @@ import { weekLayout, reachOf, clamp } from './lay.mjs';
 import { byDay, Chip } from './parts.mjs';
 import { useDateGrab, dayPop } from './month.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const COLS = 37, GUT = 56, HEAD = 26, LANE = 18;                                    // 31 天的月份從一週的最後一天開始時，要 37 欄
 const monthsOf = (y) => Array.from({ length: 12 }, (_, k) => `${y}-${String(k + 1).padStart(2, '0')}`);
 const daysIn = (m) => daysOf(m + '-01', endOfMonth(m + '-01'));

@@ -1,6 +1,7 @@
 // 圖表：資料先在 node.mjs 算好（分組、加總），這裡只挑圖。圖表引擎比較大，用到才載入。
 import { html, useEffect, useState } from '../../core/lib.mjs';
 import { view, chartRows, valueOf } from '../node.mjs';
+import { calcOf, fieldOf, groupRows } from '../scope.mjs';
 import { Nothing, num, words } from './parts.mjs';
 
 let lib = null; const load = () => (lib ||= import('../../charts/index.mjs'));
@@ -15,6 +16,11 @@ const dated = (rows) => rows.length > 0 && rows.every((r) => r.date), sorted = (
 chart('bar', ({ m, v, rows, base }) => html`<${m.BarChart} ...${base} data=${rows.map((r) => ({ name: r.name, value: r.value }))} x="name" y="value" sort=${v.p.sort || undefined} direction=${v.p.horizontal ? 'horizontal' : undefined} colorOf=${rows.some((r) => r.tone) ? (d) => toneColor(rows.find((r) => r.name === (d.name ?? d.label ?? d.x))?.tone) : undefined} />`);
 const line = (more) => ({ m, v, rows, base }) => html`<${m.LineChart} ...${base} data=${rows.map((r) => (r.date ? { date: r.date, value: r.value } : { name: r.name, value: r.value }))} x=${dated(rows) ? 'date' : 'name'} y="value" target=${v.p.target ? +v.p.target : undefined} area=${more.area || undefined} />`;
 chart('line', line({})); chart('area', line({ area: true }));
+// 每條再照另一個欄位分段：疊起來、看比例或並排
+chart('stackbar', ({ m, v, rows, base }) => {
+  const q = v.n.data || {}, s = q.table ? v.rt.table(q.table) : null, by = s && (fieldOf(s, v.p.by) || s.fields.find((f) => ['select', 'status', 'multi'].includes(f.type) && f.id !== q.group)); if (!by) return html`<${Nothing} text="再選一個要分段的欄位" icon="chart-bar-stacked" />`; const f = (x) => v.rt.resolve(x, v.ctx), all = [...new Set(rows.flatMap((r) => r.items || []))], parts = groupRows(s, all, { group: by.id }, f).filter((g) => g.items.length).slice(0, 8);
+  const series = parts.map((g) => { const ids = new Set(g.items.map((x) => x.id)); return { name: g.name, values: rows.map((r) => Number(calcOf(s, (r.items || []).filter((x) => ids.has(x.id)), { calc: q.calc || 'count', field: q.field }, f)) || 0) }; }); return html`<${m.BarChart} ...${base} data=${{ labels: rows.map((r) => r.name), series }} stacked=${v.p.look === 'side' ? undefined : v.p.look === 'percent' ? 'percent' : true} direction=${v.p.horizontal ? 'horizontal' : undefined} />`;
+});
 chart('donut', ({ m, rows, base }) => html`<${m.DonutChart} ...${base} data=${sorted(rows).map((r) => ({ name: r.name, value: r.value, color: toneColor(r.tone) }))} />`);
 chart('radar', ({ m, rows, base }) => html`<${m.RadarChart} ...${base} data=${rows.map((r) => ({ name: r.name, value: r.value }))} x="name" y="value" />`);
 chart('treemap', ({ m, rows, base }) => html`<${m.Treemap} ...${base} data=${sorted(rows).map((r) => ({ name: r.name, value: r.value, color: toneColor(r.tone) }))} />`);

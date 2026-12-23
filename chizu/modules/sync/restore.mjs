@@ -2,13 +2,14 @@
 import { html, useState, useEffect, useAsync, useMemo } from './use.mjs';
 import { usePane } from '../../core/router.mjs';
 import { titleOf, kindInfo, iconOf } from '../../core/registry.mjs';
-import { Page, Section, List, Row, Btn, Icon, Check, Note, Empty, Spinner, Progress, Skeleton, Field, Input, pickFiles, sheet, toast, prompt, useMore } from '../../core/ui.mjs';
+import { Page, Section, List, Row, Btn, Icon, Check, Note, Empty, Spinner, Progress, Skeleton, Field, Input, pickFiles, sheet, toast, prompt, useMore, loadCSS } from '../../core/ui.mjs';
 import { fmtDate, hm, toDate, dateOf } from '../../core/time.mjs';
 import { restorePoints, openPoint, openFile, compare, restore, sizeText } from '../../sync/index.mjs';
 import { when } from './look.mjs';
 import { labelOf } from './values.mjs';
 import { Oops } from './bits.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 let opened = null;                                         // 從檔案打開的那一份，換頁回來還在；重新整理就要再選一次
 // 不對就留在原地說哪裡不對，不用重來
 function Pass({ label, ok, open, close }) {

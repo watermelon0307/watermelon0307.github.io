@@ -2,13 +2,14 @@
 import { html, useState, useRef, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
-import { Btn, IconBtn, Icon, Img, Avatar, Check, Field, Input, Area, Select, Seg, TimeField, menu, prompt, sheet, toast, copyText, pickFiles, lightbox, useFileDrop, useNow, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Img, Avatar, Check, Field, Input, Area, Select, Seg, TimeField, menu, prompt, sheet, toast, copyText, pickFiles, lightbox, useFileDrop, useNow, cx, loadCSS } from '../../core/ui.mjs';
 import { dateOf, timeOf, addMinutes, atISO, diffMinutes, today } from '../../core/time.mjs';
 import { typeOf, titleFor, whenOf, stageOf, peopleOf, setPerson, heads, claims, moneyOf, money, row, going, whenText, placeOf } from './model.mjs';
 import { splitNames } from './new.mjs';
 import { openShare, openTake } from './share.mjs';
 import { openCard } from './card.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const save = (g, p, label, merge) => store.update(g.id, p, { label, ...(merge && { merge: merge + g.id }) }), swap = (l, id, p) => l.map((x) => (x.id === id ? { ...x, ...p } : x));
 const REPLY = [{ v: 'yes', label: '會來' }, { v: 'maybe', label: '不確定' }, { v: 'no', label: '不能來' }, { v: null, label: '還沒回' }];
 function Adder({ placeholder, label = '加', onAdd, list, big }) { const [v, set] = useState(''); return html`<form class="ev-add" onSubmit=${(e) => { e.preventDefault(); if (v.trim()) { onAdd(v.trim()); set(''); } }}><${Input} value=${v} onInput=${set} placeholder=${placeholder} maxlength=${big || 60} list=${list} aria-label=${placeholder} /><${Btn} type="submit" disabled=${!v.trim()}>${label}</${Btn}></form>`; }

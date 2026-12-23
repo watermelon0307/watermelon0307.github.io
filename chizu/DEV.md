@@ -259,10 +259,18 @@ AI      --ai　--ai-soft　--ai-ink
 | --- | --- |
 | `module.mjs` | 登錄用，**開機就載入，要小**：只放名稱、指令、工具的定義；重的東西在 `run`、`load` 裡才 `import()` |
 | `view.mjs` | `export default` 畫面元件，收到 `{ route }`＝`{ id, path:[], query:{} }`（網址 `#/<id>/a/b?x=1` → path `['a','b']`） |
-| `style.css` | 自動跟著 view 載入 |
+| `style.css` | 自己的頁面會自動載入；**會被別的頁面打開的畫面檔要自己帶**（下面「樣式跟著畫面走」） |
 | 其他 `.mjs` | 自己拆，單檔不超過 900 行 |
 
-每個 id 都已經有一份暫時的 `module.mjs`（標著 `// STUB`）。寫的時候**直接取代自己那一份**，保留 id、name、icon、tint、group、order、desc、keywords，拿掉 `noStyle` 與 `load`。`modules/index.mjs` 的清單不用動。
+新增一個模組：開資料夾、寫 `module.mjs`，再把 id 加進 `modules/index.mjs` 的清單（清單的順序也是工具同分時誰先的順序）。沒有自己的樣式就寫 `noStyle: true`；畫面不叫 `view.mjs` 才需要寫 `load`。
+
+**樣式跟著畫面走**：`style.css` 只有打開那個模組自己的頁面時才會自動載入。小視窗、面板、選單、小工具、別人拿去用的元件，都可能在樣式還沒載入的頁面上出現，所以每個用到自己樣式的畫面檔，import 之後加一行：
+```js
+loadCSS(new URL('./style.css', import.meta.url).href);   // 從 core/ui/hooks.mjs 來；同一份只會載一次
+```
+`sheet()`、`dialog()`、`menu()` 會等樣式到了才顯示（最多 0.9 秒）；自己畫浮層的可以先 `await stylesReady()`。漏掉的話 `tools/chizu-test/css-loaded.test.mjs` 會列出是哪個檔、少哪一份。
+
+`module.mjs` 長這樣：
 
 ```js
 import { defineModule } from '../../core/registry.mjs';
@@ -277,7 +285,7 @@ export default defineModule({
   captures: [{ id, title, icon, order, run: async ({ text, done }) => 物件或 null }],               // 快速記錄多一種方式
   settings: [{ id: 'habits', title: '習慣', icon: 'sprout', order: 20, load: () => import('./settings.mjs') }],   // 設定頁的一節
   templates: [{ id, title, desc, icon, kind: 'note', group: '學習', vars: [{ id, label, type: 'text|date|select', default }], make: (vars) => 物件 }],   // 很多份就寫成 () => import('./templates.mjs').then((m) => m.list)，用到才載；全部的模板用 registry 的 templateList() 拿
-  slots: { status: { load: () => import('./status.mjs'), view: 'default', order: 5 } },   // nav 側欄、status 頂端狀態、dock 底部、overlay 最上層
+  slots: { status: { load: () => import('./status.mjs'), view: 'default', order: 5 } },   // nav 側欄、status 頂端狀態、dock 底部、overlay 最上層；'object.menu': { item: (o) => ({ label, icon, run }) } 在每個東西的「更多」裡加一項
   samples({ create, day, at, ids }) { create('habit', { title: '喝水', … }); },            // 第一次打開時的範例，會標 sample:true，可以一次清掉
   onBoot() { addReminders('habits', async ({ from, to }) => [ … ]); },
   badge: () => 數字或 null,
@@ -318,8 +326,24 @@ export default defineModule({
 - 已經有物件編號、要寫出它的名稱：`nameOfId(id)`（上鎖、刪掉的會給安全的說法）。要從使用者說的名稱找回東西：`ai/recall.mjs`。
 - 外部連線（`external`）的網址、對象要在 `preview` 寫清楚。
 - 自己要顯示預覽時用 `<${ToolPreview} value=${preview} />`（沒有預覽就 `<${ToolArgs} tool args />`）；只能放文字的地方用 `core/preview.mjs` 的 `previewWords`。不要自己拆 `before`、`after`。
-- `ask` 的每一題可以帶 `type: 'date'|'time'|'number'|'text'|'pick'`（不寫會照參數猜）與 `apply(args, value)`。使用者自己打的回答用 `ai/rules.mjs` 的 `readAnswer(q, 文字)` 讀成工具要的值。
-- 同一句話好幾個工具都搶時：`ai/aim.mjs` 的 `aimOf` 先判斷這句話是要改、要找、要問、要記下來，還是已經做過的事；`create_task`、`create_event` 這種什麼都收的，只在它沒有意見時才會出場。
+- `ask` 的每一題可以帶 `type: 'date'|'time'|'number'|'text'|'pick'`（不寫會照參數猜）與 `apply(args, value)`；`field` 可以指到裡面去，例如 `'items.0.amount'`。使用者自己打的回答用 `ai/rules.mjs` 的 `readAnswer(q, 文字)` 讀成工具要的值。
+- 參數裡有不該留在操作紀錄的內容（封起來的信、密語）：工具上寫 `hush: ['欄位名']`。
+- 要接手別的模組已經有的同名工具，寫 `over: '那個模組的 id'`，不然主控台會說撞名。
+- 同一句話好幾個工具都搶時，分數高的贏；同分照 `modules/index.mjs` 的順序，收件箱永遠讓給別人。`ai/aim.mjs` 的 `aimOf` 先判斷這句話是要改、要找、要問、要記下來，還是已經做過的事；`create_task`、`create_event` 這種什麼都收的，只在它沒有意見時才會出場。
+
+### 一句話怎麼走到工具（沒有模型時）
+1. `ai/aim.mjs` 的 `aimOf(句子)` 先看用意：`change` 改、`drop` 刪、`do` 要芝芝對手上的東西動手（「把這兩份 PDF 合併」「做一份畢業專題的簡報」「這兩天先不要提醒我」）、`find` 找、`ask` 問、`write` 要寫字（要有模型）、`note` 只是記下來、`keep` 要芝芝記住、`auto` 定時自動做、`did` 已經做過的事。看不出來是 `null`。
+2. 有用意時，`create_task`、`create_event` 這種什麼都收的工具不出場，其他工具低於 0.6 分的猜測也不算。所以**別的工具不接，畫面就會照實說做不到，不會多出一件怪待辦**。
+3. 每個工具的 `match(text, ctx)` 打分數，最高的贏；同分照模組順序，收件箱讓給別人。`text` 已經換成繁體，`args` 會自動換回使用者打的字。`ctx.last` 是剛剛做出來的東西的編號（新的在前），「改成十點」「地點改在圖書館」說的就是它。
+4. 都沒有人接時，`ai/feature.mjs` 看這句話是不是某個功能的名字（工具的 `title`、指令的 `title` 與 `keywords`）：「合併 PDF」「打開聚光燈」會直接打開。還是不像，就列出最像的三個讓人點。**所以指令和工具的標題要取成人會說的話。**
+
+分數怎麼給：0.92 以上會直接執行（接了模型也不再問它），只給一看就確定的句子；0.75～0.9 很像；0.6～0.75 可能是；更低不要回。句型寫緊一點，寧可不接：
+- 句子**開頭和結尾都要對**，不要只看有沒有出現某個字（「專注」「喝水」「應用」都誤傷過別人）。先想三句「有這個字、但不是要做這件事」的話，寫進測試。
+- 問句（多少、什麼、嗎）不是要改東西；「還沒」「要繳」「到期」不是已經發生。
+- 名稱要乾淨：把句子裡的動詞、日期、數量、「放進冰箱」這種話拿掉再當名稱。
+- 數字中文、阿拉伯都要認：`nl/number.mjs` 的 `N`、`num`、`QTY`。日期用 `parseWhen`，不要自己拆年月日。
+
+每一組句子寫在 `tools/chizu-test/say/<名稱>.mjs`（一行一句：句子、該選到的工具、參數裡至少要有什麼），`node --test tools/chizu-test/say.test.mjs` 會全部問一遍，連參數格式一起檢查。想先看結果：`node tools/chizu-test/say-kit.mjs '句子一' '句子二'`。
 
 ### 規矩
 - **不要碰**：`core/ shell/ ai/ css/` 與別人的模組資料夾。真的有錯或缺一個小東西，改最小的一處，並在回報裡寫清楚改了什麼、為什麼；不要改既有函式的行為。
@@ -350,22 +374,23 @@ export default defineModule({
 - 版面 `<Page title note sub actions more tabs back foot wide flush>`、`<Duo list detail open>`（左清單右內容；窄的時候清單最少 268px，標題四個字以內）、`<Tools items>`（放不下自動收進更多）、`useMore`（捲到底載入）。右上角「問芝芝」由 `Page` 自動放。左右並排時，右邊那格的右上角有「放大、關閉」兩顆按鈕：`Page` 會自己讓開，自己畫的頂列要加 `padding-right: var(--pane-end, 0px)`。
 - 基本 `Icon Btn IconBtn Chip Dot Kbd Avatar Img Card Row List Section Empty Progress Ring Skeleton Spinner Note Tile Cat Brand Clamp Guard`。
 - 表單 `Toggle Check Options Radio Seg Slider Stepper Input Search Area Select Field EditText`。
-- 浮層 `sheet(({ close }) => html`…`, { title, sub, icon, size, side, actions })`（手機自動變成從底部升起）、`dialog confirm prompt alertBox menu(anchor, items) popover toast(text, { undo: true, icon }) lightbox`。
+- 浮層 `sheet(({ close }) => html`…`, { title, sub, icon, size, side, actions })`（手機自動變成從底部升起）、`dialog confirm prompt alertBox（標題, 說明 或一個物件） menu(anchor, items) popover toast(text, { undo: true, icon }) lightbox`。
 - 挑選 `DateField TimeField DurationField RepeatField ReminderField ColorDots ColorField IconField TagField pickObject MonthCal`。
 - 物件 `ObjRow ObjChip objectMenu openObject removeObject Relations addLink whenText`：列出別種物件時一律用這些。
+- 照片 `modules/countdown/photo.mjs` 的 `pickPhotos({ at: 按的那顆按鈕, multiple, max })` → 檔案編號：相冊裡有照片時會先問要從相冊還是裝置拿。
 - 拖曳 `useSort useDrag useDrop useFileDrop moveIn`；手勢 `usePress`（長按或右鍵開選單）；長清單 `useVirtual`；快捷鍵 `useHotkey`。
 - 顯示 Markdown `<Md text>`。
 - 換頁會收起打開的浮層；使用者在裡面打過字的不收，免得白打。要一直留著的加 `sticky: true`。
 - 輸入框要能用說的：`const talk = useTalk({ value, set, who: '模組 id' })`，按鈕用 `talk.can`、`talk.on`、`talk.toggle`；**送出前 `const text = await talk.done()`**，最後一句才不會漏掉、也不會在清空後又跑回輸入框。離開畫面會自己關麥克風。
 - 右上角的狀態（錄音中、計時中、朗讀中）放 `slots.status`：有分頁列時收進分頁列，沒有就自己佔一列，不會蓋到內容。
-- 三個容易踩到的：htm 裡 `draggable="false"` 是有值的字串，會變成可以拖，要寫 `draggable=${false}`；`Btn` 會把文字包進 `<span>`，樣式寫 `> span`；模組的 `style.css` 離開頁面後還留著，類別名稱一定要有自己的前綴（`tools/chizu-test/css-names.test.mjs` 會抓撞名；@keyframes 的名稱也一樣）。
+- 容易踩到的：htm 裡 `draggable="false"` 是有值的字串，會變成可以拖，要寫 `draggable=${false}`；`style` 裡的數字不會自動補 px，寫 `n + 'px'`；`Btn` 會把文字包進 `<span>`，樣式寫 `> span`；模組的 `style.css` 離開頁面後還留著，類別名稱一定要有自己的前綴（`tools/chizu-test/css-names.test.mjs` 會抓撞名；@keyframes 的名稱也一樣）。
 - `Options`（一格一格選）每一項可以給 `icon`，也可以給 `node` 放自己畫的預覽。
 - 換外觀 `await setLook({...})`、`pickTheme(id)`，現在這一套是 `themeNow.value`（`core/theme.mjs`）；提示音 `play('done')`（`core/sound.mjs`，使用者沒開就不會響）。
 - 有自己一整套頁面的大功能（像 Flow）用 `useStudio(def)`（`shell/studio.mjs`）把側欄與底部列換成自己的，並保留「回到芝芝」。
 
 ### 搜尋與名稱
 - 找使用者的東西用 `core/search.mjs`：`find(一句話, { kinds, limit, filter, forAI })` 看得懂時間、種類、顏色、人（回傳 `{ best, near, sense }`）；`search()` 只比字；`quickFind()` 馬上有、只看標題。背景才算得出來的內容（逐字稿、圖片裡的字）存好後呼叫 `touchSearch([id])`。要讓人看到搜尋結果就 `openPalette(文字)`，要問筆記就連到 `#/brain/ask?q=…`。
-- 比對文字一律用 `core/find.mjs`：`has(文字或 [文字…], 要找的字)`。全形、大小寫、簡體都對得上（打簡體找得到繁體）；清單用 `useMemo` 時把 `foldReady.value` 放進依賴。
+- 比對文字一律用 `core/find.mjs`：`has(文字或 [文字…], 要找的字)`；比兩個名字是不是同一個用 `same(a, b)`，不要自己 `toLowerCase()`。全形、大小寫、簡體都對得上（打簡體找得到繁體）；清單用 `useMemo` 時把 `foldReady.value` 放進依賴。
 - 要把句子交給規則引擎前先 `const u = await understood(原句)`（`ai/hant.mjs`），用 `u.text` 判斷，存起來的字用 `u.back(結果)` 換回使用者原本打的。
 - 刪檔案之前先問 `modules/trash/used.mjs` 的 `filesInUse(除了誰)`，還有人在用的不能刪；`localStorage` 的鍵用 `myKeys()`，不要自己列（會列到別的帳號）。
 - 壞掉的資料（標題不是文字、少了欄位）由 `core/mend.mjs` 在記憶體裡補成說得通的值，不改存著的那一份；一筆壞資料不能讓整頁打不開（`broken-data.test.mjs`）。

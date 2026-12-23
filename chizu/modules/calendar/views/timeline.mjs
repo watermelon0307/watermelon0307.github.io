@@ -4,7 +4,7 @@ import { settings } from '../../../core/settings.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { workHours } from '../../../core/agenda.mjs';
 import { today, addDays, daysOf, mins, minsToTime, weekday } from '../../../core/time.mjs';
-import { Seg, useNow, cx } from '../../../core/ui.mjs';
+import { Seg, useNow, cx, loadCSS } from '../../../core/ui.mjs';
 import { pack, textWidth } from '../../../views/more-scale.mjs';
 import { CATS } from '../create/draft.mjs';
 import { calendars } from '../layers.mjs';
@@ -13,6 +13,7 @@ import { absOf, fromAbs, snapTo, clamp } from './lay.mjs';
 import { press, toneClass, canMove, isTask, Tick, itemMenu, planTask, byTouch, hhmm, nowIn, weekName, isoAt, md } from './parts.mjs';
 import { moveEvent } from '../open.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 // px 是一小時多寬；手機用 slim，一個畫面才看得到大半天。every 是幾小時標一次
 const SPANS = [{ v: 1, label: '一天', px: 72, slim: 46, every: 1 }, { v: 3, label: '三天', px: 34, slim: 24, every: 3 }, { v: 7, label: '一週', px: 17, slim: 12, every: 6 }];
 const BY = [{ v: 'category', label: '依分類' }, { v: 'calendar', label: '依行事曆' }], DAY = 1440, ROW = 34;

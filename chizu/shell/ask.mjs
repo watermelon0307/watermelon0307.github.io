@@ -14,10 +14,11 @@ import { openCapture } from './capture.mjs';
 
 export async function hear(text) {
   const t = text.trim(); if (!t) return;
-  const { plan, aim } = await import('../ai/rules.mjs'), ps = await plan(t), lines = t.split(/\n+/).filter((s) => s.trim()).length, all = ps.length === lines, adds = all && ps.every((p) => p.tool.perm === 'create');
-  if (adds && ps.every((p) => p.score >= 0.6 && !p.ask?.length)) { let r; for (const p of ps) r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(ps.length > 1 ? `已建立 ${ps.length} 項` : r.message, { undo: r.undoId, icon: 'check-circle' }); return; }
-  if (adds && ps.some((p) => p.ask?.length)) return void openCapture({ text: t });
-  if (ps.length || pickProvider('chat') || !tools.has('add_inbox') || (await aim(t))) return void ask(t);
+  const [{ plan, aim }, { plainTodo }] = await Promise.all([import('../ai/rules.mjs'), import('../ai/aim.mjs')]), ps = await plan(t), lines = t.split(/\n+/).filter((s) => s.trim()).length, all = ps.length === lines, adds = all && ps.every((p) => p.tool.perm === 'create');
+  const model = !!pickProvider('chat'), sure = model && !plainTodo(t) ? 0.75 : 0.6;                    // 接了模型：看不太出來的句子交給它，不要急著當成待辦
+  if (adds && ps.every((p) => p.score >= sure && !p.ask?.length)) { let r; for (const p of ps) r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(ps.length > 1 ? `已建立 ${ps.length} 項` : r.message, { undo: r.undoId, icon: 'check-circle' }); return; }
+  if (adds && ps.some((p) => p.ask?.length) && ps.every((p) => p.score >= sure)) return void openCapture({ text: t });
+  if (ps.length || model || !tools.has('add_inbox') || (await aim(t))) return void ask(t);
   const r = await runTool('add_inbox', { text: t }, { source: 'user' }); toast('先放進收件箱', { action: { label: '看看', run: () => go('#/inbox') }, icon: 'tray' }); return r;
 }
 export function AskLine({ float }) {

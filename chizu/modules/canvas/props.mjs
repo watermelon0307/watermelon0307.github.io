@@ -1,12 +1,13 @@
 // 選到東西才出現的小列：只放這種東西最常改的幾樣，其他收在「更多」。右鍵、長按打開的是同一份選單。
 import { html, useRef, useLayoutEffect } from '../../core/lib.mjs';
-import { Icon, Slider, Seg, Toggle, Row, Btn, IconBtn, menu, popover, toast, pickObject, pickIcon, openObject, cx, isPhone } from '../../core/ui.mjs';
+import { Icon, Slider, Seg, Toggle, Row, Btn, IconBtn, menu, popover, toast, pickObject, pickIcon, openObject, cx, isPhone, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf, iconOf } from '../../core/registry.mjs';
 import { Swatches, ShapeIcon, Sizes, Tool, PopTitle, toneOf } from './parts.mjs';
 import { LINKABLE } from './insert.mjs';
 import { putPicture } from './nodes.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const nodesOf = (s) => s.sel.value.ids.map((id) => s.surface.node(id)).filter(Boolean), edgesOf = (s) => s.sel.value.edges.map((id) => s.surface.edge(id)).filter(Boolean);
 const all = (list, fn) => list.length > 0 && list.every(fn), first = (list, key) => { const v = list[0]?.style?.[key]; return list.every((n) => n.style?.[key] === v) ? v : undefined; };
 const pop = (anchor, title, body, width = 300) => popover(anchor, ({ close }) => html`<div class="cnv-panel"><${PopTitle} close=${isPhone.peek() ? close : null}>${title}</${PopTitle}>${body(close)}</div>`, { width, cls: 'cnv-pop' });

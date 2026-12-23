@@ -2,7 +2,7 @@
 import { html } from '../../core/lib.mjs';
 import { go } from '../../core/router.mjs';
 import { canShareWithAI } from '../../core/registry.mjs';
-import { Btn, menu, sheet, toast, prompt } from '../../core/ui.mjs';
+import { Btn, menu, sheet, toast, prompt, loadCSS } from '../../core/ui.mjs';
 import { newBlock } from '../../fmt/blocks.mjs';
 import { aiReady, complete } from '../../ai/agent.mjs';
 import { wrapData } from '../../ai/context.mjs';
@@ -15,6 +15,7 @@ import { reviewBlocks } from './review.mjs';
 import { isLine } from './script/format.mjs';
 import { readerAsks } from './asks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const RULE = '你是小說家與編劇的編輯助手。守則：照作者原本的語氣、用詞、人稱與時態寫，不評論、不說教；不要加作者沒有提過的重大設定；用台灣繁體中文與全形標點，對話用「」；只輸出成品，不要前言、說明或標題。';
 const busy = new Set();
 async function ask(key, opts) {
@@ -74,7 +75,7 @@ async function reader(c) {
 // ── 文章 ──
 async function report(c) {
   const text = textOf(c.part.blocks); if (!text.trim()) { toast('先把手上的資料貼進來'); return; } const { mdToBlocks } = await import('../../fmt/md.mjs'), out = await ask('rp:' + c.part.id, { system: '你是文件編輯。把零碎的文字整理成一份完整、好讀的報告。只能用裡面有的事實，缺的地方寫「（待補：……）」，不要編造。用台灣繁體中文，輸出 Markdown。', prompt: `${wrapData('零碎的資料', text.slice(0, 16000))}\n\n整理成有標題層級、段落通順、重點條列的報告。` }); if (!out) return;
-  const blocks = mdToBlocks(out.replace(/^```\w*\n?|\n?```$/g, '')); await put(c.part, c.part.blocks, blocks.blocks || blocks, '整理成報告');
+  await put(c.part, c.part.blocks, mdToBlocks(out.replace(/^```\w*\n?|\n?```$/g, ''), { keepTitle: true }).blocks, '整理成報告');
 }
 async function sumUp(c) { const text = textOf(c.part.blocks); if (!text.trim()) return toast('這裡還沒有內容'); const said = aiReady() && canShareWithAI(c.book) ? await ask('su:' + c.part.id, { prompt: `${wrapData('這一章', text.slice(0, 12000))}\n\n用一到兩句話說這一章發生什麼事。` }) : (await import('../../text/summary.mjs')).summarize(text, { mode: 'short', max: 2 }).text; const t = await prompt({ title: '這一章發生什麼事', value: said || c.part.line || '', multiline: true, ok: '記下來' }); if (t !== null) store.update(c.part.id, { line: t.trim() }, { label: '改摘要' }); return t; }
 

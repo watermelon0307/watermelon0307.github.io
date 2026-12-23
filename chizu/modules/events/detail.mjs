@@ -1,7 +1,7 @@
 // 一場活動：左邊（手機是第一頁）是總覽，每一列點進去做那件事。最上面的大按鈕隨著進度換。
 import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { Page, Btn, Icon, Img, Empty, List, Row, Duo, objectMenu, confirm, toast } from '../../core/ui.mjs';
+import { Page, Btn, Icon, Img, Empty, List, Row, Duo, objectMenu, confirm, toast, loadCSS } from '../../core/ui.mjs';
 import { dateOf, timeOf } from '../../core/time.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { typeOf, titleFor, whenOf, whenText, placeOf, stageOf, countdown, peopleOf, countText, votesOf, claims, moneyOf, money } from './model.mjs';
@@ -13,6 +13,7 @@ import { openCard } from './card.mjs';
 import { Time } from './time.mjs';
 import { People, Bring, Cost, Plan, Photos } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const PARTS = [
   { id: 'time', name: '時間', icon: 'calendar-clock', View: Time, sub: (g, w) => { if (w) return whenText(w); const n = votesOf(g).length, best = g.slots?.length && rank(g.slots, votesOf(g))[0]; return !g.slots?.length ? '挑幾個時間問大家' : n > 1 ? `${n} 人投了，${slotLabel(best.slot)} 最多人可以` : `${g.slots.length} 個時間，等大家回`; } },
   { id: 'people', name: '名單', icon: 'users', View: People, sub: (g) => countText(g) }, { id: 'bring', name: '帶什麼', icon: 'backpack', View: Bring, sub: (g) => { const l = claims(g), n = l.filter((b) => !b.who.length).length; return !l.length ? '列出來讓大家認領' : n ? `${n} 樣還沒有人帶` : `${l.length} 樣都有人帶了`; } },

@@ -2,9 +2,10 @@
 import { html, signal, useState, useEffect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { speak, stopSpeak, canSpeak } from '../../core/speech.mjs';
-import { IconBtn, menu, toast } from '../../core/ui.mjs';
+import { IconBtn, menu, toast, loadCSS } from '../../core/ui.mjs';
 import { sentencesIn, textAt } from './logic.mjs';
 
+loadCSS(new URL('./marks.css', import.meta.url).href);
 export function createAloud({ pack, lang, show, clear }) {
   const state = signal({ on: false, playing: false, text: '' }); let c = 0, i = 0, turn = 0, until = 0, quick = 0;
   const list = () => sentencesIn(textAt(pack, c)), put = (p) => { state.value = { ...state.peek(), ...p }; };

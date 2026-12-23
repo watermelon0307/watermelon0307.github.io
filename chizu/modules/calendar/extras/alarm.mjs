@@ -1,10 +1,11 @@
 // 選了「唸出來」或「全螢幕鬧鐘」的提醒。兩種都要芝芝開著；聲音要先在頁面上點過一下，瀏覽器才肯播。
 import { html, useState, useEffect } from '../../../core/lib.mjs';
-import { sheet, Btn, Icon, useNow } from '../../../core/ui.mjs';
+import { sheet, Btn, Icon, useNow, loadCSS } from '../../../core/ui.mjs';
 import { speak, canSpeak } from '../../../core/speech.mjs';
 import { dismiss } from '../../../core/remind.mjs';
 import { hm } from '../../../core/time.mjs';
 
+loadCSS(new URL('../make.css', import.meta.url).href);
 // 柔和的兩個音，每兩秒一次，最多響兩分鐘
 function ring() {
   let ctx, t, n = 0; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return { ok: () => false, stop() {} }; }

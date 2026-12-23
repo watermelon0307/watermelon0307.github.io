@@ -3,13 +3,14 @@ import { html, useState, useMemo, useRef, useEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf, isOn } from '../../core/registry.mjs';
 import { today, addDays, atISO, timeOf, fmtDuration } from '../../core/time.mjs';
-import { sheet, Btn, Icon, Area, Check, Seg, Stepper, Spinner, Empty, toast, cx } from '../../core/ui.mjs';
+import { sheet, Btn, Icon, Area, Check, Seg, Stepper, Spinner, Empty, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { draftDay, applyDay, overflow, easyPlan, applyRows, estimateText, SIZES } from './day.mjs';
 import { roomOn } from './days.mjs';
 import { tasksOf } from './goals.mjs';
 import { propose, applyRows as applySplit, canSplit, childLevelName } from './breakdown.mjs';
 import { Who, roughly } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const open = (View, props, title, more) => sheet(({ close }) => html`<${View} ...${props} close=${close} />`, { title, size: 'm', cls: 'pl-sheet', ...more }).done;
 
 // ---------- 幫我排今天 ----------

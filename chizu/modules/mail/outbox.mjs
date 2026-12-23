@@ -3,11 +3,12 @@ import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { fmtRelDay, nowISO, timeOf } from '../../core/time.mjs';
-import { Btn, Icon, Note, copyText, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Icon, Note, copyText, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { runAction } from '../../connect/index.mjs';
 import { showAddress } from './parse.mjs';
 import { addressOf, can, judge, mailbox, sizeText } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const QUIET = { undo: false, label: '草稿' }, GRACE = 15 * 6e4, SENT_KEY = 'chizu.mail.sent';
 export const emptyDraft = (p = {}) => ({ to: [], cc: [], subject: '', body: '', files: [], account: mailbox()?.id || null, thread: null, threadId: null, mid: '', follow: 0, state: 'draft', sendAt: null, sealed: '', error: '', ...p });
 export const drafts = () => store.all('maildraft').filter((d) => d.state !== 'sent').sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));

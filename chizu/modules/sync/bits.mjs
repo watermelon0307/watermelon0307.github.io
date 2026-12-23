@@ -1,8 +1,9 @@
 // 這個模組的頁面共用的小零件。
 import { html, useState } from '../../core/lib.mjs';
-import { Brand, Icon, Btn, Note, Field, Input, IconBtn, Toggle, Progress, sheet, toast, copyText, download, confirm, cx } from '../../core/ui.mjs';
+import { Brand, Icon, Btn, Note, Field, Input, IconBtn, Toggle, Progress, sheet, toast, copyText, download, confirm, cx, loadCSS } from '../../core/ui.mjs';
 import { serviceOfPlace, unlockPlace, restartPlace, syncPlace, stopPlace, passProblem, nameOf } from '../../sync/index.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const back = (hash) => encodeURIComponent(hash), NEED = 'read,update,delete';
 export const connectTo = (service, hash) => `#/flow/connect${service ? '/' + service : ''}?back=${back(hash)}${service && !service.startsWith('conn_') ? '&need=' + NEED : ''}`;
 export const Mark = ({ s, size = 22 }) => html`<span class="sy-mark" aria-hidden="true">${s?.logo ? html`<${Brand} id=${s.logo} name=${s.name} size=${size} />` : html`<${Icon} n=${s?.icon || 'unplug'} size=${size} />`}</span>`;

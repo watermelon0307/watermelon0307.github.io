@@ -1,10 +1,11 @@
 // 用鏡頭讀條碼或 QR。瀏覽器自己會讀就用它；不會的（iPhone、iPad）商品條碼自己讀，QR 交給 ocr/codes.mjs；都不行就手動輸入。
 //   const code = await scanCode({ title:'掃條碼', kind:'item'|'qr', manual:'輸入條碼數字' })  → 文字；取消回 undefined
 import { html, useEffect, useRef, useState } from '../../../core/lib.mjs';
-import { Btn, Input, pickFiles, sheet } from '../../../core/ui.mjs';
+import { Btn, Input, pickFiles, sheet, loadCSS } from '../../../core/ui.mjs';
 import { readEan } from './ean.mjs';
 import { canvasOf, openImage } from './photo.mjs';
 
+loadCSS(new URL('./life.css', import.meta.url).href);
 const FORMATS = { item: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128'], qr: ['qr_code'] };
 async function builtIn(kind) {
   if (!('BarcodeDetector' in globalThis)) return null;

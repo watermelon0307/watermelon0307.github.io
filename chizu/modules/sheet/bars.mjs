@@ -1,6 +1,6 @@
 // 格子四周的列：標題、工具、工作表分頁、狀態。手機把常用的放在底部。
 import { html, useRef, useState, useEffect } from '../../core/lib.mjs';
-import { Icon, IconBtn, EditText, Btn, popover, toast, sheet as openSheet, headStart, headEnd, cx, copyText, useSort, pickColor, showKey, confirm } from '../../core/ui.mjs';
+import { Icon, IconBtn, EditText, Btn, popover, toast, sheet as openSheet, headStart, headEnd, cx, copyText, useSort, pickColor, showKey, confirm, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { formatText } from '../../calc/sheet.mjs';
@@ -9,6 +9,7 @@ import { menu, active, numMenu, numName, BorderPick, AlignPick, colorOf, tidyIte
 import { KEYS } from './grid/keys.mjs';
 import { whyBad } from './fx.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const keep = (e) => e.preventDefault();                                              // 按工具列時不要把焦點從格子拿走
 /** 打到一半去按工具：先把打的放好，放不進去就不動。 */
 const after = (s, fn) => (e) => { if (s.edit.peek() && !s.commit()) return; fn(e?.currentTarget || e); };

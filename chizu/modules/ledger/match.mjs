@@ -1,7 +1,7 @@
 // 沒有連上 AI 時，從一句話看出使用者要記帳、查帳還是設預算。
 import { chineseNumber } from '../../nl/index.mjs';
 import { addDays, addMonths, dateOf, endOfMonth, startOfMonth, startOfWeek, today } from '../../core/time.mjs';
-import { has } from '../../core/find.mjs';
+import { foldText, has } from '../../core/find.mjs';
 import { bills, cats, entries, latest, nameOf, say } from './data.mjs';
 import { ahead, pending } from './plan.mjs';
 import { balances } from './sums.mjs';
@@ -224,8 +224,8 @@ export function quit(text) {
   return hit ? { args: { title: hit.title, wants_out: true }, score: 0.94 } : null;
 }
 function subOf(said) {
-  const q = said.trim().toLowerCase();
-  return q && subs().find((x) => !x.off && (x.title.toLowerCase().includes(q) || q.includes(x.title.toLowerCase())));
+  const q = foldText(said.trim());
+  return q && subs().find((x) => !x.off && (foldText(x.title).includes(q) || q.includes(foldText(x.title))));
 }
 /** 一個訂閱變了：想取消、已經取消、價錢變了。說「那筆、昨天的」是在改舊帳，不是改訂閱 */
 export function resub(text) {

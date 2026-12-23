@@ -4,10 +4,11 @@ import { themeNow, themeOf, isDark, tryTheme, BUILTIN, pickTheme } from '../../c
 import { settings } from '../../core/settings.mjs';
 import { themeFrom, colorsOf, leadOf, toHex, nameOf } from '../../core/color.mjs';
 import { aiReady } from '../../ai/providers.mjs';
-import { Btn, IconBtn, Icon, Field, Input, Seg, Note, Spinner, ColorField, sheet, toast, pickFiles, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Field, Input, Seg, Note, Spinner, ColorField, sheet, toast, pickFiles, cx, loadCSS } from '../../core/ui.mjs';
 import { measure, mend, shown } from './check.mjs';
 import { saveTheme, themeFromWords } from './tools.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const PARTS = [['main', '主色', '按鈕、選取'], ['rind', '深的主色', '外框、焦點'], ['paper', '頁面', '白天的底'], ['cream', '次層', '側欄、淺底'], ['ink', '文字', '白天的字'], ['night', '夜晚', '夜晚的底']];
 const QUICK = ['#ffd66b', '#f7b4bb', '#f3b48c', '#c5d98c', '#a6dcc4', '#a4d2ea', '#a9b2f0', '#c8b8ec', '#d9b48f', '#b9b4ac'];
 const IDEAS = ['雨天的咖啡店', '夏天傍晚的海邊', '抹茶拿鐵', '深夜的圖書館', '櫻花與奶油'];

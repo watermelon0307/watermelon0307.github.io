@@ -2,13 +2,14 @@
 import { html, useRef, useState, useEffect, useLayoutEffect } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { today, addDays, daysOf, diffDays, startOfWeek, weekday, fmtDate } from '../../../core/time.mjs';
-import { useSize, Seg, cx } from '../../../core/ui.mjs';
+import { useSize, Seg, cx, loadCSS } from '../../../core/ui.mjs';
 import { WeekHead, monthOf, landing } from '../mini.mjs';
 import { weekLayout, clamp } from './lay.mjs';
 import { Chip, DayNote } from './parts.mjs';
 import { useDateGrab, dayPop, oneCell, cellKeys } from './month.mjs';
 import { YearWall } from './wall-year.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 export const WALL_ZOOMS = [{ v: 'month', label: '一個月', weeks: 5.6 }, { v: 'two', label: '兩個月', weeks: 9.6 }, { v: 'season', label: '一季', weeks: 14 }, { v: 'year', label: '全年' }];
 export const wallZoom = () => settings.get('cal.wallZoom', 'two');
 export const WallZoom = ({ block }) => html`<${Seg} size="s" block=${block} label="一個畫面看多久" value=${wallZoom()} options=${WALL_ZOOMS.map(({ v, label }) => ({ v, label }))} onChange=${(v) => settings.set('cal.wallZoom', v)} />`;

@@ -6,7 +6,7 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane, useBare, go } from '../../core/router.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { Btn, IconBtn, Seg, Empty, Spinner, Slider, popover, toast, useAsync, isTouch, reduced, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Seg, Empty, Spinner, Slider, popover, toast, useAsync, isTouch, reduced, cx, loadCSS } from '../../core/ui.mjs';
 import { loadSource, textSource } from '../reader/source.mjs';
 import { mapText, offsetOf, rangeOf } from '../reader/textmap.mjs';
 import { textAt, phrasesOf, phraseMs, shareOf, whereOf } from '../reader/logic.mjs';
@@ -15,6 +15,7 @@ import { trackReading } from '../reader/session.mjs';
 import { useAwake } from '../reader/look.mjs';
 import { fontOf, ensureFont } from '../../core/fonts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const MODES = [{ v: 'para', label: '一段' }, { v: 'line', label: '一行' }, { v: 'ruler', label: '閱讀尺' }, { v: 'phrase', label: '詞組' }], AT = .42;
 export default function LampRead({ query }) {
   useBare(true); const id = query.id || query.book || query.note || query.clip || '', key = id || query.text || '', [src, err, again] = useAsync(async () => { if (id) return loadSource(id); const t = await db.kvGet('lamp.text'); if (!t?.text) throw new Error('沒有可以讀的文字，回去貼一段。'); return textSource(t.text, t.title); }, [key]); useEffect(() => () => src?.close(), [src]);

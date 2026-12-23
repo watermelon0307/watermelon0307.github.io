@@ -1,10 +1,11 @@
 // 釘在上面的圖：在芝芝裡是可以拖、可以縮放的小窗；瀏覽器做得到時，可以跳成浮在所有視窗上面的小窗。
 import { html, render, useRef, useState } from '../../core/lib.mjs';
-import { IconBtn, Img, menu, toast, cx } from '../../core/ui.mjs';
+import { IconBtn, Img, menu, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const KEY = 'capture.pins',
   all = () => settings.get(KEY, []),
   save = (fn) => settings.set(KEY, fn(settings.peek(KEY, [])));

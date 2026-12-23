@@ -1,8 +1,9 @@
 // 計算的共用小件：外框與分頁、只收數字的輸入框、用到才載入的頁。
 import { html, useState, useEffect } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Page, Seg, Input, Spinner } from '../../core/ui.mjs';
+import { Page, Seg, Input, Spinner, loadCSS } from '../../core/ui.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const TABS = [{ v: '', label: '計算' }, { v: 'note', label: '公式筆記' }, { v: 'convert', label: '換算' }, { v: 'sums', label: '小算式' }];
 export function Shell({ tab, children, ...rest }) {
   const pane = usePane();

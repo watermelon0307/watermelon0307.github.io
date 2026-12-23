@@ -3,7 +3,7 @@ import { html, useMemo, useState } from '../../core/lib.mjs';
 import { has } from '../../core/find.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today } from '../../core/time.mjs';
-import { Btn, Chip, Empty, Icon, IconBtn, Img, Page, Seg, Search, confirm, cx, lightbox, menu, pickFiles, toast } from '../../core/ui.mjs';
+import { Btn, Chip, Empty, Icon, IconBtn, Img, Page, Seg, Search, confirm, cx, lightbox, menu, pickFiles, toast, loadCSS } from '../../core/ui.mjs';
 import { Gone, attempt, money, relDate, shortDate } from '../home/life/kit.mjs';
 import { openForm } from '../home/life/form.mjs';
 import { keep, savePhoto } from '../home/life/photo.mjs';
@@ -13,6 +13,7 @@ import { Garment, picOf } from './garments.mjs';
 import { CARE, CUTS, OCCASIONS, SEASONS, TYPES, cutFrom, cutOf, typeName } from './kinds.mjs';
 import { idleDays, perWear } from './pick.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const now = () => '春春夏夏夏夏夏夏秋秋冬冬'.charAt((new Date().getMonth() + 10) % 12), HUNG = ['top', 'bottom', 'dress', 'outer'];
 export function Closet({ tabs, query }) {
   const all = inCloset(), pane = usePane(), [q, setQ] = useState(''), [season, setSeason] = useState(''), [mode, setMode] = useState(query?.looks ? 'looks' : 'all'), saved = looks.all();

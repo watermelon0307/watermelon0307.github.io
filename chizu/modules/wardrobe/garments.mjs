@@ -1,7 +1,8 @@
 // 衣服的畫法：沒有照片的衣服照它的顏色畫一件，有照片的用照片。
 import { html } from '../../core/lib.mjs';
-import { Img } from '../../core/ui.mjs';
+import { Img, loadCSS } from '../../core/ui.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const F = 'var(--f)', D = 'var(--d)', L = 'var(--l)';
 const ln = (d, c = D, w = 1.8) => html`<path d=${d} fill="none" stroke=${c} stroke-width=${w} stroke-linecap="round" stroke-linejoin="round" />`;
 const SLEEVES = 'L81 20C88 40 91 61 93 81L81 85L71 50V97A3 3 0 0 1 68 100H32A3 3 0 0 1 29 97V50L19 85L7 81C9 61 12 40 19 20Z';

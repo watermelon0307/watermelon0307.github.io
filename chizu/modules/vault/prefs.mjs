@@ -3,13 +3,14 @@ import { html, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtDate, today } from '../../core/time.mjs';
-import { Page, Btn, Field, Toggle, Select, Note, Icon, confirm, prompt, toast, useAsync } from '../../core/ui.mjs';
+import { Page, Btn, Field, Toggle, Select, Note, Icon, confirm, prompt, toast, useAsync, loadCSS } from '../../core/ui.mjs';
 import * as safe from './safe.mjs';
 import { canUse, enroll } from './device.mjs';
 import { openSheet, tried } from './parts.mjs';
 import { PassInput, NewPass, CodeCard, paper } from './gate.mjs';
 import { openImport, openExport } from './io-sheet.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 function PassStep({ text, ok, danger, work, close }) {
   const [v, set] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const go = async () => { if (!v || busy) return; setBusy(true); setErr(''); try { close({ got: await work(v) }); } catch (e) { setBusy(false); if (e.code === 'wrong') set(''); setErr(e.code === 'wrong' ? '主密碼不對' : e.message); } };

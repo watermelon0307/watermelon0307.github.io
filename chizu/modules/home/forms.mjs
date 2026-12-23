@@ -3,12 +3,13 @@ import { html, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
 import { addDays, fmtShort, today } from '../../core/time.mjs';
-import { Btn, Check, DateField, Field, Icon, IconBtn, Input, TimeField, Toggle, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Check, DateField, Field, Icon, IconBtn, Input, TimeField, Toggle, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { MultiChips, openForm } from './life/form.mjs';
 import { Foot, attempt } from './life/kit.mjs';
 import { addChore, chores, everyText, inkFor, people, tripNow } from './data.mjs';
 import { COMMON, choreIcon, readChore } from './facts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const RATES = [[1, '每天'], [2, '2 天'], [3, '3 天'], [7, '每週'], [14, '2 週'], [30, '每個月'], [91, '每季'], [182, '半年']], WEEK = '一二三四五六日';
 /** 一件家事。名稱裡寫「每兩週」會自己讀出來 */
 export const openChore = ({ id, value } = {}) => { const c = id ? chores.peek(id) : null, names = people(); return openForm({

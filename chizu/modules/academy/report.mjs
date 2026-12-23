@@ -9,7 +9,9 @@ import { Chizu } from '../../mascot/index.mjs';
 import { Sub } from './bits.mjs';
 import { weekReport } from './data.mjs';
 import { weekLabel } from './terms.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const range = (r) => `${fmtDate(r.from, { week: false })} – ${fmtDate(r.to, { week: false })}`, esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 /** 同一份內容給列印、筆記、複製三個地方用：[{ title, lines }] */
 export function reportParts(r) {

@@ -1,11 +1,12 @@
 // 牆上的一件，和它的說明牌
 import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
 import { useBlobUrl } from '../../core/blobs.mjs';
-import { Btn, cx } from '../../core/ui.mjs';
+import { Btn, cx, loadCSS } from '../../core/ui.mjs';
 import { shownOf } from '../album/data.mjs';
 import { Thumb } from '../album/thumb.mjs';
 import { Cover, toneFor } from '../collection/cover.mjs';
 
+loadCSS(new URL('./halls.css', import.meta.url).href); loadCSS(new URL('./style.css', import.meta.url).href);
 export const hash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 /** 先看縮圖，快走到的時候才換成原圖：幾十張大圖不會一次全載 */
 function Shot({ o, alt }) {

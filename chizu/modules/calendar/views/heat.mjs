@@ -3,12 +3,13 @@ import { html, useMemo } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { today, daysOf, weekday, dateOf, fmtDuration, fmtDate, addDays, endOfMonth, startOfWeek } from '../../../core/time.mjs';
-import { Seg, Empty, cx } from '../../../core/ui.mjs';
+import { Seg, Empty, cx, loadCSS } from '../../../core/ui.mjs';
 import { busyByDay } from './lay.mjs';
 import { dayPop } from './month.mjs';
 import { Legend } from './year.mjs';
 import { WEEK_ZH, weekHead } from '../mini.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 /** 每一天完成幾件：待辦（含重複的每一次）加上標記完成的日程 */
 export function doneByDay(list, days) {
   const m = new Map(days.map((d) => [d, 0])), add = (d) => { if (d && m.has(d)) m.set(d, m.get(d) + 1); };

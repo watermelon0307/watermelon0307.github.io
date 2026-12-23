@@ -4,7 +4,7 @@ import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { calTz, restOn, workHours } from '../../../core/agenda.mjs';
 import { today, addDays, daysOf, diffDays, startOfWeek, mins, minsToTime, weekday } from '../../../core/time.mjs';
-import { useDrop, useNow, useSize, Icon, IconBtn, toast, cx } from '../../../core/ui.mjs';
+import { useDrop, useNow, useSize, Icon, IconBtn, toast, cx, loadCSS } from '../../../core/ui.mjs';
 import { isoToZoned, zonedToISO } from '../../../cal/tz.mjs';
 import { zoneName } from '../create/zones.mjs';
 import { packDay, pieceOn, weekLayout, snapTo, absOf, fromAbs, spanOf, clamp } from './lay.mjs';
@@ -14,6 +14,7 @@ import { dayWords } from '../layers.mjs';
 import { byDay, Chip, Line, DayNote, Tick, press, toneClass, canMove, isTask, byTouch, itemMenu, dropObjects, planTask, moveAllDay, moveDays, isoAt, hhmm, nowIn, weekName, dayTitle, relDay } from './parts.mjs';
 import { moveEvent } from '../open.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const BASE = '2020-01-01', COUNT = { day: 1, three: 3, week: 7 }, LANES = 3;
 export const hourHeight = () => clamp(settings.get('cal.hourH', 52), 36, 96);
 export const secondZone = () => { const t = settings.get('cal.travel'), z = t?.on ? t.home : settings.get('cal.tz2'); return z && z !== calTz() ? z : null; };

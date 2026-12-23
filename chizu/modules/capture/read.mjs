@@ -12,7 +12,7 @@ import {
   sheet,
   menu,
   toast,
-  copyText,
+  copyText, loadCSS,
 } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -23,6 +23,7 @@ import { readCodes } from '../../ocr/codes.mjs';
 import { fileOf, toNote, toInbox } from './send.mjs';
 import { unwrap } from './unwrap.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 公告最後的「有問題請寄信到…」是聯絡方式，不是要做的事
 const CONTACT = /^\s*(?:[如若]果?)?(?:您|你|大家)?有(?:任何|其他)?(?:問題|疑問|疑慮|问题|疑问)/;
 

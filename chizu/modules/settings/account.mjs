@@ -5,9 +5,10 @@ import { me, quota, readCoins, openWarmth } from '../../core/account.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { usedIn } from '../../ai/limits.mjs';
 import { online } from '../../shell/state.mjs';
-import { Avatar, Input, Area, Field, Btn, Icon, menu, pickFiles, toast } from '../../core/ui.mjs';
+import { Avatar, Input, Area, Field, Btn, Icon, menu, pickFiles, toast, loadCSS } from '../../core/ui.mjs';
 import { Group, Line, Jump } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 頭像裁成正方形再存：原圖可能十幾 MB，側欄每次都要畫它
 async function square(file, side = 320) {
   const bmp = await createImageBitmap(file), n = Math.min(bmp.width, bmp.height), c = document.createElement('canvas'); c.width = c.height = side;

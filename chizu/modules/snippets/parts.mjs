@@ -1,12 +1,13 @@
 // 兩種頁面共用的零件：填空格、複製、危險提醒、執行結果。
 import { html, useState } from '../../core/lib.mjs';
-import { Icon, Btn, Field, Input, popover, sheet, toast, copyText, cx } from '../../core/ui.mjs';
+import { Icon, Btn, Field, Input, popover, sheet, toast, copyText, cx, loadCSS } from '../../core/ui.mjs';
 import { highlight, langOf } from '../../editor/blocks/tokens.mjs';
 import { blanksOf, fill, isSecret } from './vars.mjs';
 import { dangersOf } from './danger.mjs';
 import { markUsed } from './data.mjs';
 import { showValue } from './run.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 上了色的一段文字 */
 export const Tokens = ({ text, lang }) => highlight(text, lang).map((l, i) => [i > 0 && '\n', l.map(([c, t]) => (c ? html`<i class=${'tk-' + c}>${t}</i>` : t))]);
 export const Risks = ({ list }) => list.length > 0 && html`<ul class="sn-risk">${list.map((r) => html`<li key=${r.text} class=${'is-' + r.level}><${Icon} n="triangle-alert" /><span><b>${r.text}</b>${r.safer && html`<small>${r.safer}</small>`}</span></li>`)}</ul>`;

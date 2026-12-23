@@ -5,7 +5,9 @@ import { Area, Btn, Chip, ColorDots, DateField, Field, IconBtn, Input, Options, 
 import { addDays, addMinutes, atISO, dateOf, diffMinutes, fmtRelDay, mins, minsToTime, timeOf, today } from '../../core/time.mjs';
 import { COLORS, addAssignment, addClass, addCourse, addExam, addGrade, courses, findCourse, moveClass, saveClass, saveCourse, saveExam, splitScope, scopeOf } from './data.mjs';
 import { PARITY, PERIODS, parityOfEvent, periods, periodsOf, setPeriods, setTerm, term } from './terms.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const DAYS = [1, 2, 3, 4, 5, 6, 7].map((v) => ({ v, label: '一二三四五六日'[v - 1] }));
 const REMIND = [{ v: 0, label: '不提醒' }, { v: 5, label: '5 分鐘前' }, { v: 10, label: '10 分鐘前' }, { v: 30, label: '30 分鐘前' }];
 const Go = ({ children, ...p }) => html`<${Btn} kind="primary" size="l" block ...${p}>${children}</${Btn}>`;

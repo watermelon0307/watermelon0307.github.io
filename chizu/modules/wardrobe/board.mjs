@@ -1,9 +1,10 @@
 // 穿搭板：一件一件疊在一起，像紙娃娃。可以拖動、放大縮小、換前後。位置都是百分比，放大縮小都不會跑掉。
 import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
-import { Icon, cx } from '../../core/ui.mjs';
+import { Icon, cx, loadCSS } from '../../core/ui.mjs';
 import { Garment } from './garments.mjs';
 import { cutOf } from './kinds.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // [左右, 上下, 寬度, 前後]：外套在後面露出半邊，上衣壓著褲子
 const SPOT = { outer: [30, 36, 50, 1], bottom: [58, 64, 44, 2], top: [56, 31, 50, 3], dress: [56, 46, 60, 3], shoes: [27, 86, 29, 4], bag: [85, 55, 27, 5], acc: [84, 13, 24, 6] };
 const LONG = { shorts: [58, 58, 40], skirt: [58, 57, 40], coat: [31, 42, 54], cap: [85, 11, 24], scarf: [86, 17, 25], belt: [84, 30, 22] };

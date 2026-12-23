@@ -56,7 +56,7 @@ async function useTool(run, box, name, args) {
 async function mayUse(run, box, { tool, args, preview }) {
   const granted = [...(run.flow.granted || []), ...run.allow], covered = box.node.type === `tool.${tool.name}` || granted.includes(`tool.${tool.name}`) || (tool.mcp && granted.some((p) => p === 'mcp.call' || p === `mcp.call:${tool.mcp.sid}/${tool.mcp.name}`));
   const many = (tool.bulk?.(args) || 1) > 5 && ['delete', 'share', 'external'].includes(tool.perm); if (covered && !tool.always && !many) return true;
-  const text = previewWords(preview, { title: nameOfId }) || argWords(tool, args);
+  const text = previewWords(preview, { title: nameOfId }) || argWords(tool, args, nameOfId);
   return (await run.ask(box, { title: `要使用「${tool.title}」，可以嗎`, show: text || tool.desc || tool.title, kind: 'tool', allowEdit: false, value: null }, 'tool')).ok;
 }
 

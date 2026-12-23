@@ -7,13 +7,14 @@ import { db, isTemporary } from '../../core/db.mjs';
 import { permission, push } from '../../core/notify.mjs';
 import { inShell, me } from '../../core/account.mjs';
 import { update, online } from '../../shell/state.mjs';
-import { Btn, List, Row, Skeleton, sheet, copyText, toast } from '../../core/ui.mjs';
+import { Btn, List, Row, Skeleton, sheet, copyText, toast, loadCSS } from '../../core/ui.mjs';
 import { Face } from '../../core/ui/face.mjs';
 import { Group, Jump, sizeText } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const at = (p) => new URL('../../' + p, import.meta.url).href;
 export const versionNow = async () => { const t = await fetch(at('files.js')).then((r) => (r.ok ? r.text() : '')).catch(() => ''); return /"v":"([0-9a-f]+)"/.exec(t)?.[1]?.slice(0, 7) || ''; };
-const LICENSES = [['Preact', 'MIT', 'preact-LICENSE.txt'], ['Preact Signals', 'MIT', 'preact-signals-LICENSE.txt'], ['htm', 'Apache 2.0', 'htm-LICENSE.txt'], ['KaTeX 公式排版', 'MIT', 'katex-LICENSE.txt'], ['pdf-lib', 'MIT', 'pdf-lib-LICENSE.txt'], ['Tesseract 文字辨識', 'Apache 2.0', 'tesseract-LICENSE.txt'], ['jsQR', 'Apache 2.0', 'jsqr-LICENSE.txt'], ['Lucide 圖示', 'ISC', 'lucide-LICENSE.txt'], ['Simple Icons 品牌圖示', 'CC0 1.0', 'simple-icons-CC0.txt'], ['Inter 字體', 'SIL OFL 1.1', 'inter-OFL.txt'], ['Noto Sans TC 字體', 'SIL OFL 1.1', 'noto-sans-tc-OFL.txt'], ['JetBrains Mono 字體', 'SIL OFL 1.1', 'jetbrains-mono-OFL.txt'], ['粉圓字體', 'SIL OFL 1.1', 'huninn-OFL.txt'], ['芫荽字體', 'SIL OFL 1.1', 'iansui-OFL.txt'], ['Nunito 字體', 'SIL OFL 1.1', 'nunito-OFL.txt']];
+const LICENSES = [['Preact', 'MIT', 'preact-LICENSE.txt'], ['Preact Signals', 'MIT', 'preact-signals-LICENSE.txt'], ['htm', 'Apache 2.0', 'htm-LICENSE.txt'], ['KaTeX 公式排版', 'MIT', 'katex-LICENSE.txt'], ['pdf-lib', 'MIT', 'pdf-lib-LICENSE.txt'], ['Tesseract 文字辨識', 'Apache 2.0', 'tesseract-LICENSE.txt'], ['jsQR', 'Apache 2.0', 'jsqr-LICENSE.txt'], ['fzstd', 'MIT', 'fzstd-LICENSE.txt'], ['Lucide 圖示', 'ISC', 'lucide-LICENSE.txt'], ['Simple Icons 品牌圖示', 'CC0 1.0', 'simple-icons-CC0.txt'], ['Inter 字體', 'SIL OFL 1.1', 'inter-OFL.txt'], ['Noto Sans TC 字體', 'SIL OFL 1.1', 'noto-sans-tc-OFL.txt'], ['JetBrains Mono 字體', 'SIL OFL 1.1', 'jetbrains-mono-OFL.txt'], ['粉圓字體', 'SIL OFL 1.1', 'huninn-OFL.txt'], ['芫荽字體', 'SIL OFL 1.1', 'iansui-OFL.txt'], ['Nunito 字體', 'SIL OFL 1.1', 'nunito-OFL.txt'], ['手帳的英文字體：Jost、Quicksand、Cormorant、Caveat、DM Mono、Special Elite', 'SIL OFL 1.1、Apache 2.0', '../../modules/journal/fonts/LICENSE.txt']];
 function Text({ url }) { const [t, bad] = useAsync(() => fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); }), [url]); return bad ? html`<p class="st-say">現在讀不到這份文件，連上網再試一次。</p>` : t == null ? html`<${Skeleton} lines=${6} />` : html`<pre class="st-pre" tabindex="0">${t}</pre>`; }
 const read = (title, url) => sheet(() => html`<${Text} url=${url} />`, { title });
 const licenses = () => sheet(() => html`<${List}>${LICENSES.map(([name, kind, file]) => html`<${Row} key=${file} title=${name} meta=${kind} onClick=${() => read(name, at('vendor/licenses/' + file))} />`)}<${Row} title="網站其他部分用到的" sub="餘溫一起使用的元件與字體" onClick=${() => read('第三方授權', at('../THIRD_PARTY_NOTICES.md'))} /></${List}>`, { title: '開放原始碼授權', size: 's' });

@@ -1,6 +1,6 @@
 // 新增簡報：先選內容從哪裡來，文字和筆記會先排成大綱給人改，再變成投影片。
 import { html, useState, useMemo, useRef, useEffect } from '../../core/lib.mjs';
-import { Page, Btn, Options, Field, Area, Input, Icon, Seg, toast, pickObject, pickFiles, cx } from '../../core/ui.mjs';
+import { Page, Btn, Options, Field, Area, Input, Icon, Seg, toast, pickObject, pickFiles, cx, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
@@ -14,6 +14,7 @@ import { TemplateGrid } from './list.mjs';
 import { list as templates, templateOf } from './templates.mjs';
 import { textToDraft, noteToDraft, draftToBlocks, blocksToDraft, draftToSlides } from './outline.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 停下來一會兒才跟上的值：打字時右邊的預覽不用每個字都重排 */
 export function useLater(value, ms) { const [v, set] = useState(value); useEffect(() => { const t = setTimeout(() => set(value), ms); return () => clearTimeout(t); }, [value]); return v; }
 const WAYS = [{ v: 'text', label: '貼上文字', icon: 'clipboard-text' }, { v: 'note', label: '一則筆記', icon: 'notebook' }, { v: 'template', label: '範本', icon: 'squares-four' }, { v: 'blank', label: '空白', icon: 'square' }];

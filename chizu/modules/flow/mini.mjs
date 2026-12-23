@@ -1,8 +1,9 @@
 // 流程圖：畫法是編輯器的 node-card.mjs（全站同一種節點），這裡只負責用到才載入，並在載入前先留好位置。
 //   給 height 是縮圖（只有圖示）；不給就是看得到字的預覽
 import { html, useState, useEffect } from '../../core/lib.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 let Draw = null, wait = null;
 const get = () => (wait ||= import('./node-card.mjs').then((m) => { Draw = m.MiniFlow; return Draw; }, (e) => { wait = null; throw e; }));
 export function Mini({ flow, height, class: c, ...p }) {

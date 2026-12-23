@@ -1,11 +1,12 @@
 // 沙龍、閱覽室、唱片行、紙上展
 import { html, useRef, useState } from '../../core/lib.mjs';
 import { go } from '../../core/router.mjs';
-import { Btn, Icon, cx, toast, useSize } from '../../core/ui.mjs';
+import { Btn, Icon, cx, toast, useSize, loadCSS } from '../../core/ui.mjs';
 import { toneFor } from '../collection/cover.mjs';
 import { Hung, Intro, Label, Outro, Piece, hash, toneOf } from './piece.mjs';
 import { useWalk } from './walk.mjs';
 
+loadCSS(new URL('./halls.css', import.meta.url).href);
 const GOLD = ['#c6a45f', '#3a2a20', '#a9803f', '#241d1a', '#d8bf8a'];
 const WEIGHT = { s: 0.62, m: 0.8, l: 1, xl: 1.24 };
 /** 一整面掛滿：小的兩張疊成一格，每一列高度不同但寬度都剛好填滿；最後一列不夠寬就置中 */

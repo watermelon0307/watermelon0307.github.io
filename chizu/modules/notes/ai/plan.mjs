@@ -4,10 +4,11 @@ import { store } from '../../../core/store.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { today, timeOf, localTz } from '../../../core/time.mjs';
 import { go } from '../../../core/router.mjs';
-import { sheet, toast, Field, DateField, TimeField, ReminderField, Seg, Input, Btn, Chip } from '../../../core/ui.mjs';
+import { sheet, toast, Field, DateField, TimeField, ReminderField, Seg, Input, Btn, Chip, loadCSS } from '../../../core/ui.mjs';
 import { nameOf } from '../data.mjs';
 import { dropPlan, isLate, planOf, planText, savePlan } from '../todo.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export { dropPlan, followName, planOf, planText, savePlan } from '../todo.mjs';
 
 const PRI = [{ v: 'low', label: '低' }, { v: 'normal', label: '一般' }, { v: 'high', label: '重要' }, { v: 'urgent', label: '緊急' }], STATE = [{ v: 'todo', label: '還沒開始' }, { v: 'doing', label: '進行中' }, { v: 'done', label: '完成' }];

@@ -1,12 +1,13 @@
 // 年：十二個小月曆，顏色越深那天越忙。點日期看那一天，點月份進月檢視。
 import { html, useMemo } from '../../../core/lib.mjs';
 import { today, daysOf, monthGrid, weekday, fmtDate } from '../../../core/time.mjs';
-import { cx } from '../../../core/ui.mjs';
+import { cx, loadCSS } from '../../../core/ui.mjs';
 import { WeekHead, monthOf, landing } from '../mini.mjs';
 import { dayNote } from '../layers.mjs';
 import { busyByDay, busyLevel } from './lay.mjs';
 import { dayPop } from './month.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const LEVELS = ['沒有安排', '有一點事', '半天', '快滿了', '很滿'];
 /** 每天忙到第幾階。有整天的事但沒有排時間的，至少算一點 */
 export function yearBusy(list, days) {

@@ -4,11 +4,13 @@ import { settings } from '../../core/settings.mjs';
 import { permission, whyNot, askPermission, show, push, enablePush, disablePush } from '../../core/notify.mjs';
 import { alerts, upcoming, chime, dismiss } from '../../core/remind.mjs';
 import { me, openWarmth } from '../../core/account.mjs';
+import { isOn as petIsOn, tells, tellOn } from '../mascot/pet.mjs';
 import { today, ymd, hm, fmtRelDay } from '../../core/time.mjs';
 import { go } from '../../core/router.mjs';
-import { Toggle, TimeField, Btn, Icon, toast } from '../../core/ui.mjs';
+import { Toggle, TimeField, Btn, Icon, toast, loadCSS } from '../../core/ui.mjs';
 import { Group, Line, Jump, Switch } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const UA = navigator.userAgent;
 const REOPEN = /iPhone|iPad/.test(UA) ? '到 iPhone 的「設定」，找到「通知」裡的芝芝，打開允許通知。' : /Android/.test(UA) ? '按網址列左邊的圖示，進「權限」，把通知改成允許。' : /Firefox/.test(UA) ? '按網址列左邊的鎖頭，把「傳送通知」的封鎖拿掉。' : /Safari/.test(UA) && !/Chrome/.test(UA) ? '到 Safari 的「設定」→「網站」→「通知」，把這個網站改成允許。' : '按網址列左邊的圖示，把通知改成允許。';
 // 在瀏覽器或手機的設定裡打開通知，芝芝不會收到消息；回到這一頁時自己再看一次
@@ -19,8 +21,17 @@ function Now() {
   const say = { granted: ['bell-ring', '通知開著', '時間到了會跳系統通知。'], default: ['bell', '還沒打開系統通知', '沒打開的話，只有看著芝芝時才會知道時間到了。'], denied: ['bell-off', '通知被瀏覽器關掉了', REOPEN], unsupported: ['bell-off', '這裡沒辦法跳系統通知', whyNot()] }[p] || [];
   return html`<div class=${'st-top' + (p === 'granted' ? '' : ' is-bad')} data-set="allow"><${Icon} n=${say[0]} /><div><b>${say[1]}</b><small>${say[2]}</small></div>${p === 'default' ? html`<${Btn} kind="primary" onClick=${ask}>打開通知</${Btn}>` : ''}</div>`;
 }
+// 三種各自開關。同一則在畫面裡只說一次：桌寵在就由牠說，不會再跳一張卡
+const ways = () => ({ pet: tells(), card: settings.get('remind.card', true), system: settings.get('remind.system', true) });
+function Ways() {
+  const w = ways(), pet = w.pet ? '走過來用泡泡說，就不再跳提醒卡' : petIsOn() ? '牠在桌面上，但不說提醒' : '打開的話，芝芝會到桌面上來說';
+  return html`<${Group} title="時間到了，用什麼告訴你"><${Line} id="pet" title="芝芝桌寵" sub=${pet}><${Toggle} on=${w.pet} label="芝芝桌寵" onChange=${tellOn} /></${Line}>
+    <${Switch} id="card" k="remind.card" def=${true} title="提醒卡" sub="從畫面上方滑出來" /><${Switch} id="system" k="remind.system" def=${true} title="系統通知" sub="沒在看芝芝的時候跳出來" />
+    ${!w.pet && !w.card && !w.system && html`<p class="st-say">三種都關著，時間到了不會告訴你。</p>`}</${Group}>`;
+}
 async function tryOne() {
-  const key = 'try' + Date.now(), body = '看得到這一則，就表示提醒是通的。'; alerts.value = [...alerts.peek(), { key, t: Date.now(), title: '芝芝試一則提醒', body, icon: 'bell-ring', tone: 'cheese' }].slice(-6);
+  if (!Object.values(ways()).some(Boolean)) return toast('三種都關著，先打開一種再試。', { tone: 'warn' });
+  const key = 'try' + Date.now(), body = '看得到這一則，就表示提醒是通的。'; alerts.value = [...alerts.peek(), { key, t: Date.now(), channel: 'pet', title: '芝芝試一則提醒', body, icon: 'bell-ring', tone: 'cheese' }].slice(-6);
   setTimeout(dismiss, 6000, key);                                                    // 試的這一則會蓋住右邊的開關，看到了就自己收掉
   if (settings.peek('remind.sound', true)) chime(); const sent = settings.peek('remind.system', true) && (await show({ title: '芝芝試一則提醒', body, tag: 'cz-try', url: '#/settings/remind' }));
   if (!sent) toast(permission.peek() === 'granted' ? '只跳在芝芝裡：系統通知在這一頁關著。' : '只跳在芝芝裡：系統通知還沒打開。', { tone: 'warn' });
@@ -43,7 +54,8 @@ function Next() {
 export default function Remind() {
   const q = settings.get('remind.quiet', { on: true, from: '23:00', to: '07:30' }), put = (p) => settings.set('remind.quiet', { ...q, ...p });
   return html`<${Now} />
-    <${Group}><${Switch} id="system" k="remind.system" def=${true} title="跳系統通知" sub="關掉的話，看著芝芝時只在畫面裡提醒" /><${Switch} id="sound" k="remind.sound" def=${true} title="提醒時有聲音" />
+    <${Ways} />
+    <${Group}><${Switch} id="sound" k="remind.sound" def=${true} title="提醒時有聲音" />
       <${Line} id="try" title="試一則"><${Btn} size="s" onClick=${tryOne}>試試看</${Btn}></${Line}></${Group}>
     <${Group} title="安靜時段"><${Line} id="quiet" title="晚上不要吵我" sub="這段時間的提醒先收著，結束時一次告訴你。急的還是會響。"><${Toggle} on=${q.on} label="安靜時段" onChange=${(on) => put({ on })} /></${Line}>
       ${q.on && html`<${Line} title="從幾點到幾點" wide><span class="st-span"><${TimeField} size="s" label="安靜時段開始" clear=${false} value=${q.from} onChange=${(from) => from && put({ from })} /><i>到</i><${TimeField} size="s" label="安靜時段結束" clear=${false} value=${q.to} onChange=${(to) => to && put({ to })} /></span></${Line}>`}</${Group}>

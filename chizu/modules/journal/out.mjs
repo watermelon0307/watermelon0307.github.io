@@ -3,6 +3,7 @@ import { html, render } from '../../core/lib.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { PageView, W, H, photoRect, filterOf } from './page.mjs';
 import { paperOf, artURL, texture, washOf } from './papers.mjs';
+import { layers } from './dusk.mjs';
 import { frameGeo } from './tapes.mjs';
 import { styleOf, wakeFonts } from './styles.mjs';
 import { drawStamp } from './stamps.mjs';
@@ -62,7 +63,7 @@ export async function pageCanvas(page, K = 3) {
     await wakeFonts([...new Set((page.elements || []).map((e) => e.font).filter(Boolean)), styleOf(page.style).pen, styleOf(page.style).small, styleOf(page.style).num]).catch(() => {});
     render(html`<${PageView} page=${page} w=${W} mode="out" />`, host); await tick(); await document.fonts?.ready; await tick(); const root = host.querySelector('.jn-page'), nodes = [...root.querySelectorAll(':scope > .jn-el')]; for (const n of nodes) n.style.transform = 'none'; await drawPaper(c, page);
     let pile = ''; const flush = async () => { if (!pile) return; const s = pile; pile = ''; c.drawImage(await imageOf(urlOf(`<svg ${NS} width="${W * K}" height="${H * K}" viewBox="0 0 ${W} ${H}">${s}</svg>`)), 0, 0, W, H); };
-    const byId = new Map((page.elements || []).map((e) => [e.id, e]));
+    const byId = new Map(layers(page.elements || [], paperOf(page.paper), page.style).map(([e]) => [e.id, e]));
     for (const n of nodes) {
       const el = byId.get(n.dataset.el); if (!el || el.hide || (el.t === 'photo' && !el.blob)) continue; const pics = [...n.querySelectorAll('.jn-svg, .jn-mk')], words = [...n.querySelectorAll('.jn-tx')].filter((x) => x.textContent.trim()), lift = n.querySelector('.has-lift, .has-edge'), t = `translate(${el.x} ${el.y})${el.r ? ` rotate(${el.r} ${el.w / 2} ${el.h / 2})` : ''}${el.flip ? ` translate(${el.w} 0) scale(-1 1)` : ''}`;
       // 沒有字、沒有影子的線條和圖案先疊著，一次畫完快很多

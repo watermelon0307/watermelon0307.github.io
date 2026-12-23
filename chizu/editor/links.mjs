@@ -1,6 +1,7 @@
 // 行內的連結指到哪裡、長什麼樣子：筆記名稱、區塊、人物、日期、公式。編輯器與唯讀顯示共用。
 import { store } from '../core/store.mjs';
 import { titleOf, iconOf, routeOf } from '../core/registry.mjs';
+import { blobs } from '../core/blobs.mjs';
 import { texToMathML } from '../fmt/tex-out.mjs';
 import { inlineText, walk } from '../fmt/blocks.mjs';
 import { untracked } from '../core/lib.mjs';
@@ -55,7 +56,11 @@ const LOOK = { wiki: 'ed-wl', embed: 'ed-wl', blockref: 'ed-rf', mention: 'ed-at
 export function drawAtom(el, atom, doc) {
   el.className = 'ed-atom ' + (LOOK[atom.t] || '');
   if (atom.t === 'math') return drawMath(el, atom);
-  if (atom.t === 'image') return el.replaceChildren(make('img', '', { src: okHref(atom.src) || atom.src, alt: atom.text || '圖片', width: atom.w, title: atom.title }));
+  if (atom.t === 'image') {
+    const own = /^chizu:blob\/(.+)$/.exec(atom.src || '')?.[1], img = make('img', '', { src: own ? null : okHref(atom.src) || atom.src, alt: atom.text || '圖片', width: atom.w, title: atom.title });
+    if (own) blobs.url(own).then((u) => { if (u) img.src = u; });                       // 存在這台裝置上的圖：瀏覽器不認得 chizu: 開頭的網址，要先換掉
+    return el.replaceChildren(img);
+  }
   if (atom.t === 'footnote') { el.title = atom.inline ? atom.text : '註腳 ' + atom.target; return el.replaceChildren(atom.inline ? '註' : atom.target); }
   if (atom.t === 'comment') { el.title = '註解：' + (atom.raw || '').replace(/^(%%|<!--)|(%%|-->)$/g, '').trim(); return el.replaceChildren(iconEl('message-square-text')); }
   const info = atomInfo(atom, doc);

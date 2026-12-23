@@ -18,8 +18,8 @@ loadCSS(new URL('../home/life/life.css', import.meta.url).href);
 export default function Keepsake({ path = [], query = {} }) { return path[0] ? html`<${One} id=${path[0]} />` : html`<${Wall} query=${query} />`; }
 
 function Wall({ query }) {
-  const pane = usePane(), list = allDays(), add = async (more) => { const a = await editDay(null, more); if (a?.id) pane.go('#/keepsake/' + a.id); }; usePlace({ title: '紀念冊', text: list.slice(0, 8).map((a) => sayFace(faceOf(a))).join('；') });
-  useEffect(() => { if (query.add) add(query.photo ? { photo: [{ blobId: query.photo }] } : {}).then(() => { if (location.hash.includes('add=')) pane.go('#/keepsake', { replace: true }); }); }, [query.add]);
+  const pane = usePane(), list = allDays(), add = async (more, replace) => { const a = await editDay(null, more); if (a?.id) pane.go('#/keepsake/' + a.id, { replace }); return a; }; usePlace({ title: '紀念冊', text: list.slice(0, 8).map((a) => sayFace(faceOf(a))).join('；') });
+  useEffect(() => { if (!query.add) return undefined; let on = true; add(query.photo ? { photo: [{ blobId: query.photo }] } : {}, true).then((x) => { if (on && !x?.id) pane.go('#/keepsake', { replace: true }); }); return () => { on = false; }; }, [query.add]);
   return html`<${Page} wide title="紀念冊" actions=${html`<${Btn} kind="primary" icon="plus" onClick=${() => add()}>加一個日子</${Btn}>`}>${!list.length ? html`<${Empty} art=${html`<${Chizu} state="happy" size=${116} label="" />`} title="放第一個日子" text="在一起的那天、毛孩來家裡的那天、家人的生日。" action=${html`<${Btn} kind="primary" size="l" icon="heart" onClick=${() => add()}>加一個日子</${Btn}>`} />` : html`<div class="ks-wall">${list.map((a, i) => { const n = nextOf(a), f = faceOf(a); return html`<a key=${a.id} class=${cx(i === 0 && 'is-big')} href=${'#/keepsake/' + a.id}><${Face} a=${a} /><b>${a.title}</b><small class=${n.days <= 7 ? 'is-soon' : ''}>${f.today ? f.next : n.days <= 60 ? f.next || `再 ${n.days} 天` : fmtDate(n.target)}</small></a>`; })}</div>`}</${Page}>`;
 }
 

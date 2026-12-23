@@ -1,9 +1,10 @@
 // 上鎖空間的密碼面板：打開、第一次設定、忘記時用備用碼、關掉鎖。
 import { html, useState } from '../../core/lib.mjs';
-import { sheet, Btn, Input, Field, Icon, toast, copyText } from '../../core/ui.mjs';
+import { sheet, Btn, Input, Field, Icon, toast, copyText, loadCSS } from '../../core/ui.mjs';
 import { setPin, checkPin, dropPin, hasPin, open } from './guard.mjs';
 import { setSpace } from './space.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const ask = (View, s, title) => sheet(({ close }) => html`<${View} s=${s} close=${close} />`, { title, size: 's', center: true, cls: 'sp-pin' }).done;
 /** 問密碼，對了就打開。這台裝置還沒設過密碼（從別台同步來的）就先設一組 */
 export async function askCode(s) { const ok = (await hasPin(s.id)) ? await ask(Enter, s, `打開「${s.title}」`) : await ask(Make, s, '設定這台裝置的密碼'); if (ok) open(s.id); return !!ok; }

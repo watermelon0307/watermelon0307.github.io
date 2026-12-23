@@ -3,13 +3,14 @@ import { html, useMemo, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
-import { Btn, Toggle, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Toggle, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { newBlock } from '../../fmt/blocks.mjs';
 import { createNote, excerptOf, paragraph, plain, wordsIn } from '../notes/data.mjs';
 import { mapOf, pool, topicName, topicSig } from './data.mjs';
 import { cardsFrom, mocBlocks, mocDraft } from './moc.mjs';
 import { nextZk } from './think.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const textOfBlock = (b) => wordsIn(b).map(plain).filter(Boolean).join(' ');
 export const piecesFor = (note) => cardsFrom(note.blocks || [], textOfBlock);
 export const zkList = () => store.all('note').map((n) => n.zk).filter(Boolean);

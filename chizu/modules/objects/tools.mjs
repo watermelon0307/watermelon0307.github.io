@@ -4,7 +4,7 @@ import { kindInfo, titleOf, routeOf } from '../../core/registry.mjs';
 import { today, fmtDate, dateOf } from '../../core/time.mjs';
 import { foldText } from '../../core/find.mjs';
 import { newField, TYPES as FIELD_TYPES, newOption } from '../../views/index.mjs';
-import { typeList, typeInfo, typeKey, createObject, makeType } from './types.mjs';
+import { typeList, typeInfo, typeKey, createObject, ready, openOf, makeType } from './types.mjs';
 import { relations, connect } from './data.mjs';
 import { factsOf } from './relate.mjs';
 import { PAIRS, SAME, inverseOf } from './names.mjs';
@@ -18,9 +18,9 @@ export function findThing(q, kinds = POOL) {
 }
 const must = (q) => { const o = findThing(q); if (!o) throw new Error(`找不到「${q}」，先新增或換個名稱`); return o; };
 const typeBy = (name) => { const s = String(name || '').trim(), list = typeList(); return list.find((t) => t.key === s || t.name === s) || list.find((t) => s && (t.name.includes(s) || s.includes(t.name))) || null; };
-export function create(a) {
-  const t = typeBy(a.type); if (!t) throw new Error(`沒有「${a.type}」這個種類。可以用的有：${typeList().map((x) => x.name).join('、')}`); const to = a.link_to ? must(a.link_to) : null, o = store.tx(`新增${t.name}「${a.title}」`, () => { const made = createObject({ type: t.key, title: a.title, props: a.fields || {}, note: a.note || '', tags: a.tags || [] }); if (to) connect(made.id, to.id, a.relation || '相關'); return made; });
-  return { message: `新增了${t.name}「${a.title}」${to ? `，連到「${titleOf(to)}」` : ''}`, ids: [o.id], open: routeOf(o) };
+export async function create(a) {
+  const t = typeBy(a.type); if (!t) throw new Error(`沒有「${a.type}」這個種類。可以用的有：${typeList().map((x) => x.name).join('、')}`); const to = a.link_to ? must(a.link_to) : null; await ready(t.key); const o = store.tx(`新增${t.name}「${a.title}」`, () => { const made = createObject({ type: t.key, title: a.title, props: a.fields || {}, note: a.note || '', tags: a.tags || [] }); if (to) connect(made.id, to.id, a.relation || '相關'); return made; });
+  return { message: `新增了${t.name}「${a.title}」${to ? `，連到「${titleOf(to)}」` : ''}`, ids: [o.id], open: openOf(o) };
 }
 export function link(a) { const x = must(a.a), y = must(a.b), rel = (a.relation || '相關').trim(); connect(x.id, y.id, rel, a.back || ''); return { message: rel === '相關' ? `把「${titleOf(x)}」和「${titleOf(y)}」連起來了` : `記下來了：${titleOf(y)} 是 ${titleOf(x)} 的${rel}`, ids: [x.id, y.id], open: routeOf(x) }; }
 export function overview({ name }) {

@@ -5,11 +5,12 @@ import { store } from '../../core/store.mjs';
 import { routeOf, titleOf } from '../../core/registry.mjs';
 import { fmtAgo, fmtDate, nowISO, today } from '../../core/time.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Btn, Empty, Icon, IconBtn, Seg, menu, prompt, toast, useMore } from '../../core/ui.mjs';
+import { Btn, Empty, Icon, IconBtn, Seg, menu, prompt, toast, useMore, loadCSS } from '../../core/ui.mjs';
 import { excerptOf, plain, wordsIn, eachBlock } from '../notes/data.mjs';
 import { degrees, mapOf, pool, stampOf, vitals } from './data.mjs';
 import { STAGES, pickRecall, planRecall } from './think.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export function recallItems() { const list = pool({ archived: false }).filter((o) => o.kind === 'note' && !o.daily), deg = degrees(mapOf(list).edges); return list.map((o) => ({ o, ...vitals(o, deg) })); }
 /** 今天要看的：早上挑好就固定，看過一則才少一則，不會越看越多 */
 export function todayRecall(items = recallItems()) {

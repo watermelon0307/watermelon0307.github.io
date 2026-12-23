@@ -2,13 +2,14 @@
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today } from '../../core/time.mjs';
-import { Btn, Icon, Input, Area, Field, Select, Note, Spinner, TagField, sheet, toast, pickFiles, pickObject } from '../../core/ui.mjs';
+import { Btn, Icon, Input, Area, Field, Select, Note, Spinner, TagField, sheet, toast, pickFiles, pickObject, loadCSS } from '../../core/ui.mjs';
 import { cleanUrl, hostOf } from '../clipper/url.mjs';
 import { addSource, shapeSource, findSource, takeObject, fromObject, byline, CAN } from './data.mjs';
 import { detect, lookup, readRefs } from './lookup.mjs';
 import { nameText, parseNames } from './cite/names.mjs';
 import { TYPES } from './cite/cite.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const KIND = { doi: 'DOI', arxiv: 'arXiv', isbn: 'ISBN' };
 /** → 加好的來源（一個）或 undefined */
 export function openAdd({ roomId = null, text = '' } = {}) { return sheet(({ close }) => html`<${Add} roomId=${roomId} first=${text} close=${close} />`, { title: '加來源', size: 'm' }).done; }

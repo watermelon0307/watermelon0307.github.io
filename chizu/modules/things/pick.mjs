@@ -1,12 +1,13 @@
 // 三張小表單：放東西、挑一個地方、加一個地方。挑地方時最近用過的在最前面，沒有的打字就能新增。
 import { html, useState } from '../../core/lib.mjs';
 import { has } from '../../core/find.mjs';
-import { Btn, Icon, Input, cx, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Icon, Input, cx, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { attempt } from '../home/life/kit.mjs';
 import { openForm } from '../home/life/form.mjs';
 import { LEVELS, addPlace, allPlaces, chain, ensurePlace, pathText, placeIcon, places, putText, recentPlaces, savePlace } from './data.mjs';
 import { ROOM_NAMES, pathOf, readThings } from './words.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 選一格。回傳編號；按掉回 undefined */
 export const pickPlace = ({ title = '放在哪裡', not = [] } = {}) => sheet(({ close }) => html`<${Picker} close=${close} not=${not} />`, { title, size: 's' }).done;
 function Picker({ close, not }) {

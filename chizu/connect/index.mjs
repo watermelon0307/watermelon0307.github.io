@@ -12,7 +12,7 @@ export { ConnectError, fail, canRetry } from './errors.mjs';
 export { request, checkUrl } from './http.mjs';
 export { readFeed, parseFeed, feedsIn, feedVia, setFeedVia, FEED_VIA } from './feed.mjs';
 export { signIn, takeReturn, keepTokens, redirectUri, PROVIDERS } from './oauth.mjs';
-export { relayUrl, setRelay } from './relay.mjs';
+export { relayUrl, relayHost, setRelay } from './relay.mjs';
 export { canPickFolder, pickFolder, folderReady } from './folder.mjs';
 export { listenTopic, readTopic } from './services/ntfy.mjs';
 export { readFlomo, toNotes } from './flomo-import.mjs';

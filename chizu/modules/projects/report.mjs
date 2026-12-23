@@ -1,6 +1,6 @@
 // 進度報告：照資料整理成幾段短文字。有接模型時可以請芝芝改寫得更順，內容以這裡的事實為準。
 import { html, useState } from '../../core/lib.mjs';
-import { Btn, Md, Seg, sheet, toast, copyText } from '../../core/ui.mjs';
+import { Btn, Md, Seg, sheet, toast, copyText, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
@@ -9,6 +9,7 @@ import { complete } from '../../ai/agent.mjs';
 import { today, addDays, fmtDate, fmtDuration, fmtShort, ymd, toDate } from '../../core/time.mjs';
 import { tasksOf, statsOf, healthOf, needsLook, leftText, doneDay, hoursOf, paceOf } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SPANS = [{ v: 7, label: '這七天' }, { v: 30, label: '這三十天' }, { v: 0, label: '從頭到現在' }];
 export function reportOf(p, { days = 7, T = today() } = {}) {
   const list = tasksOf(p.id), s = statsOf(p, list, T), h = healthOf(p, s), from = days ? addDays(T, -days + 1) : '0000', done = list.filter((t) => doneDay(t) && doneDay(t) >= from).sort((a, b) => (doneDay(a) < doneDay(b) ? 1 : -1)), pace = paceOf(p, list, T), time = hoursOf(p, list), spent = Math.round(time.sessions.filter((x) => ymd(toDate(x.startAt)) >= from).reduce((n, x) => n + (x.minutes || 0), 0));

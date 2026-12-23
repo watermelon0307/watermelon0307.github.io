@@ -2,7 +2,7 @@
 import { html, useMemo, useRef } from '../../core/lib.mjs';
 import { fmtDate, today } from '../../core/time.mjs';
 import { BarChart } from '../../charts/bar.mjs';
-import { Btn, Card, Empty, Icon, IconBtn, Progress, Section, cx, menu, toast } from '../../core/ui.mjs';
+import { Btn, Card, Empty, Icon, IconBtn, Progress, Section, cx, menu, toast, loadCSS } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { Prop } from '../../mascot/index.mjs';
@@ -15,6 +15,7 @@ import { Days } from './list.mjs';
 import { budgetState, costOf, daysIn, isOut, monthKey, shiftMonth, sumUp, versus } from './sums.mjs';
 import { askAmount } from './ask.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const monthName = (key, now = today()) => `${key.slice(0, 4) === now.slice(0, 4) ? '' : key.slice(0, 4) + ' 年 '}${+key.slice(5)} 月`;
 const to = (key, q) => `#/ledger/month/${key}${q ? '?' + new URLSearchParams(q) : ''}`;
 

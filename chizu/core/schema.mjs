@@ -5,7 +5,8 @@ import { foldText } from './find.mjs';
 // 說明裡寫著 YYYY-MM-DD、HH:mm（或 format 是 date、time）的欄位，看起來像日期的就要是真的日期：模型偶爾會給 2027-02-30
 const notReal = (s, v) => { const says = (re) => re.test(s.description || ''); if (/^date/.test(s.format || '') || says(/YYYY-MM-DD/)) { const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(v); if (m) return !isDate(m[1]) || !!(m[2] && !isTime(m[2])); } return (s.format === 'time' || says(/HH:mm/)) && /^\d{1,2}:\d{2}$/.test(v) && !isTime(v.padStart(5, '0')); };
 
-export function check(schema, value, path = '') {
+// rich：這幾個參數也收得下一整組資料（芝芝自己讀句子得到的重複規則這類）。給模型看的說明仍然是文字
+export function check(schema, value, path = '', rich = null) {
   const errs = [], name = path || '內容';
   const fail = (m) => errs.push(m);
   if (value === undefined || value === null) { if (schema?.default !== undefined) return { value: structuredClone(schema.default), errors: [] }; return { value, errors: [] }; }
@@ -27,10 +28,10 @@ export function check(schema, value, path = '') {
   if (schema.enum && !schema.enum.includes(value) && typeof value === 'string') { const w = foldText(value.trim()), hit = schema.enum.find((x) => foldText(x) === w); if (hit !== undefined) value = hit; }   // 大小寫、繁簡不同算同一個
   if (schema.enum && !schema.enum.includes(value)) fail(`${name} 只能是 ${schema.enum.join('、')}`);
   if (typeof value === 'number') { if (schema.minimum != null && value < schema.minimum) fail(`${name} 不能小於 ${schema.minimum}`); if (schema.maximum != null && value > schema.maximum) fail(`${name} 不能大於 ${schema.maximum}`); }
-  if (Array.isArray(value) && schema.items) value = value.map((v, i) => { const r = check(schema.items, v, `${name}第 ${i + 1} 項`); errs.push(...r.errors); return r.value; });
+  if (Array.isArray(value) && schema.items) value = value.map((v, i) => { const r = check(schema.items, v, `${name}第 ${i + 1} 項`, rich); errs.push(...r.errors); return r.value; });
   if (types.includes('object') && schema.properties && value && typeof value === 'object') {
     const out = { ...value };
-    for (const [k, s] of Object.entries(schema.properties)) { const r = check(s, value[k], s.title || k); errs.push(...r.errors); if (r.value !== undefined) out[k] = r.value; }
+    for (const [k, s] of Object.entries(schema.properties)) { if (rich?.includes(k) && value[k] && typeof value[k] === 'object') continue; const r = check(s, value[k], s.title || k); errs.push(...r.errors); if (r.value !== undefined) out[k] = r.value; }
     for (const k of schema.required || []) if (out[k] === undefined || out[k] === null || out[k] === '') fail(`少了「${schema.properties[k]?.title || k}」`);
     value = out;
   }

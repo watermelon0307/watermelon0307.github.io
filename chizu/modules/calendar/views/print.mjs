@@ -2,11 +2,12 @@
 import { html, useEffect, useRef, useState } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { calTz } from '../../../core/agenda.mjs';
-import { sheet, Btn, Field, Seg, Select, Stepper, Toggle, Note, TimeField, toast, download } from '../../../core/ui.mjs';
+import { sheet, Btn, Field, Seg, Select, Stepper, Toggle, Note, TimeField, toast, download, loadCSS } from '../../../core/ui.mjs';
 import { ZONES, zoneName } from '../create/zones.mjs';
 import { paint, TYPES } from './paint.mjs';
 import { hourHeight } from './time.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const nameOf = (type, date, i, n) => `日程-${type === 'year' ? date.slice(0, 4) : date.slice(0, type === 'week' ? 10 : 7)}${n > 1 ? `-${i + 1}` : ''}.png`;
 const blobOf = (c) => new Promise((ok, no) => { c.toBlob((b) => (b ? ok(b) : no(new Error('這張圖沒有存成功'))), 'image/png'); });
 /** 送去列印：一頁一張圖 */

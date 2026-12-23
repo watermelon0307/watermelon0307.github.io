@@ -6,10 +6,11 @@ import { localTz } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
 import { timeZones, tzLabel } from '../../cal/index.mjs';
 import { zone, offsetName } from '../../cal/tz.mjs';
-import { Seg, Select, TimeField, Field, Input, Btn, List, Row, Search, sheet, toast, cx } from '../../core/ui.mjs';
+import { Seg, Select, TimeField, Field, Input, Btn, List, Row, Search, sheet, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { Group, Line, Switch } from './parts.mjs';
 import { has } from '../../core/find.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const utc = (tz) => { const m = zone(tz).offsetAt(Date.now()); return 'UTC' + offsetName(m).replace(/:00$/, '').replace(/([+-])0/, '$1'); };
 const FIRST = ['Asia/Taipei', 'Asia/Tokyo', 'Asia/Seoul', 'Asia/Hong_Kong', 'Asia/Shanghai', 'Asia/Singapore', 'Asia/Bangkok', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney'];
 function Zones({ close, now }) {

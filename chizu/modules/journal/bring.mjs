@@ -1,6 +1,6 @@
 // 從餘溫帶進來。按了才讀那邊的手帳，只讀不改；先列出會帶進什麼，選好再放進來。
 import { html, useState } from '../../core/lib.mjs';
-import { sheet, Btn, Toggle, Field, Empty, toast } from '../../core/ui.mjs';
+import { sheet, Btn, Toggle, Field, Empty, toast, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { isDate, today, dateOf } from '../../core/time.mjs';
@@ -12,6 +12,7 @@ import { stickerRatio, stickerOf } from './stickers.mjs';
 import { newBook, elId, settle } from './data.mjs';
 import { keepPhoto } from './photos.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const KEY = 'warmth.diary', S = 560 / 480, DX = (400 - 340 * S) / 2;                      // 那邊的紙是 340×480，等比放大後左右差一點點，置中
 const FEEL = { happy: [5, '開心'], spark: [5, '雀躍'], calm: [4, '平靜'], miss: [3, '想念'], tired: [2, '疲憊'], blue: [2, '低落'] };
 const STK = { bow: 'mark.bow', bow2: 'mark.bow', bow3: 'mark.bow', heart: 'mark.heart', star: 'mark.star', moon: 'sky.moon', cloud: 'sky.cloud', envelope: 'desk.envelope', cat: 'life.cat', bunny: 'fest.rabbit', berry: 'food.strawberry', cherry: 'plant.berries', cake: 'food.shortcake', macaron: 'food.donut', pudding: 'food.pudding', flower: 'mark.bloom', rose: 'plant.rose', leaf: 'mark.leafy', crown: 'mark.crown', note: 'life.note', sparkle: 'mark.spark', gem: 'mark.spark', ticket: 'life.ticket' };

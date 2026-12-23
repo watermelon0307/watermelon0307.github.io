@@ -8,6 +8,10 @@ import { ChizuFace } from '../../mascot/index.mjs';
 import { bodies, bodyNow, put } from './pet.mjs';
 import { PARTS, makePart, Frames, useHere } from './own.mjs';
 import { LiveSet } from './live-set.mjs';
+import { isLive } from './live-file.mjs';
+
+// Live2D 的入口。官方把「使用者可以自己加模型」的作品歸在 Expandable Application，公開前要先向他們申請（見 THIRD_PARTY_NOTICES.md）。想先關掉就改成 false
+const LIVE2D = true;
 
 const PIC = 'image/png,image/gif,image/webp,image/jpeg,image/apng', base = (n) => n.replace(/\.[^.]+$/, '').slice(0, 12) || '我的桌寵', is3D = (f) => /\.(glb|vrm)$/i.test(f.name), isPic = (f) => /^image\//.test(f.type), BIG = 120e6;
 async function addPic(files) { const part = await makePart(files), o = store.create('mascot', { type: 'body', form: 'pic', title: base(files[0].name), fps: 10, faces: 'r', parts: { idle: part } }, { label: '加入自己的角色' }); put('body', o.id); return o; }
@@ -22,7 +26,7 @@ async function addLive(files) {
   if (lost || more) toast(more ? `裡面有 ${more + 1} 個模型，先放了「${o.title}」。` : `「${o.title}」有 ${lost} 個動作或表情的檔案找不到，先略過。`, { tone: 'warn', ms: 7000 }); return o;
 }
 export async function addBody(files) {
-  const model = files.find(is3D), live = !model && files.some((f) => /\.(zip|rar|7z|moc3?|model3\.json|cmo3|can3)$/i.test(f.name)); if (!model && !live && !files.some(isPic) && files.every((f) => !/\.\w+$/.test(f.name))) throw new Error('資料夾要先壓成 zip，或按「Live2D」選整個資料夾。');
+  const model = files.find(is3D), live = LIVE2D && !model && files.some(isLive); if (!model && !live && !files.some(isPic) && files.every((f) => !/\.\w+$/.test(f.name))) throw new Error(LIVE2D ? '資料夾要先壓成 zip，或按「Live2D」選整個資料夾。' : '這個檔案放不進來，換成圖片、GLB 或 VRM。');
   const o = await (model ? addSolid(model) : live ? addLive(files) : addPic(files)); toast(`換成「${o.title}」了`, { icon: 'check' }); return o;
 }
 
@@ -34,9 +38,9 @@ export function Bodies({ now: play }) {
   useFileDrop(box, ({ files }) => add(files)); const more = (e, o) => menu(e, [{ label: '改名字', icon: 'pencil', run: async () => { const t = await prompt({ title: '改名字', value: o.title, validate: (v) => (!v.trim() ? '名字不能空白' : [...v.trim()].length > 16 ? '最多 16 個字' : '') }); if (t?.trim()) store.update(o.id, { title: t.trim() }, { label: '改名字' }); } }, { label: '刪除', icon: 'trash-2', danger: true, run: () => { if (settings.peek('mascot.body') === o.id) put('body', null); store.remove(o.id, { label: `刪除角色「${o.title}」` }); toast('已移到垃圾桶', { undo: true }); } }], { title: o.title });
   return html`<div class="ms-drop" ref=${box}>
     <${List}><${Who} on=${!now} title="芝芝" lead=${html`<${ChizuFace} size=${36} animated=${false} />`} pick=${() => put('body', null)} />${list.map((o) => html`<${Own} key=${o.id} o=${o} on=${now?.id === o.id} more=${more} />`)}</${List}>
-    <div class="ms-kinds"><${Btn} icon="plus" disabled=${busy} onClick=${async () => add(await pickFiles({ accept: PIC, multiple: true }))}>圖片</${Btn}><${Btn} icon="plus" disabled=${busy} onClick=${pickLive}>Live2D</${Btn}><${Btn} icon="plus" disabled=${busy} onClick=${async () => add(await pickFiles({ accept: '.glb,.vrm,model/gltf-binary' }))}>3D 模型</${Btn}></div>
+    <div class="ms-kinds"><${Btn} icon="plus" disabled=${busy} onClick=${async () => add(await pickFiles({ accept: PIC, multiple: true }))}>圖片</${Btn}>${LIVE2D && html`<${Btn} icon="plus" disabled=${busy} onClick=${pickLive}>Live2D</${Btn}>`}<${Btn} icon="plus" disabled=${busy} onClick=${async () => add(await pickFiles({ accept: '.glb,.vrm,model/gltf-binary' }))}>3D 模型</${Btn}></div>
     ${busy && html`<p class="ms-hint"><${Spinner} />正在讀檔案</p>`}${err && html`<${Note} tone="bad">${err}</${Note}>`}
-    <p class="ms-hint">圖片可以是 GIF，或一次選好幾張 PNG。Live2D 放 zip，3D 放 GLB 或 VRM。請用你有權使用的檔案。</p>
+    <p class="ms-hint">圖片可以是 GIF，或一次選好幾張 PNG。${LIVE2D && 'Live2D 放 zip，'}3D 放 GLB 或 VRM。請用你有權使用的檔案。</p>
     ${now && html`<${{ '3d': Solid, live2d: LiveSet }[now.form] || Pic} key=${now.id} o=${now} play=${play} setErr=${setErr} />`}</div>`;
 }
 const Who = ({ on, title, sub, lead, pick, end }) => html`<${Row} on=${on} title=${title} sub=${sub} lead=${html`<span class="ms-lead">${lead}</span>`} onClick=${pick} end=${html`${on && html`<${Icon} n="check" class="ms-tick" />`}${end}`} />`;

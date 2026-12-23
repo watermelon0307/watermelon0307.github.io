@@ -3,6 +3,7 @@
 //   blocksToDocx(note, { images, page, font, nameOf, now, author }) → Uint8Array
 //     images   圖片內容：{ blobId 或網址或區塊 id: { bytes, mime } }、Map，或 docxToBlocks 回傳的那種陣列
 //              圖表、手寫、心智圖也可以先畫成 PNG，用「區塊 id」當鍵放進來；沒放就改成文字或表格
+//              可以多給 width（放在紙上幾像素寬，沒給就和版心一樣寬）和 alt（替代文字）
 //     page     'A4'（預設）｜'Letter'　　font { latin, cjk }　　now：寫進檔案資訊的時間（ISO 或毫秒）
 //   docxAssets(note) → [{ key, type:'image'|'render', block }]　匯出前要先準備哪些圖
 //   docxImageOk(mime)　Word 收不收這種圖（WebP、SVG、AVIF 不收，要先轉成 PNG）
@@ -139,7 +140,7 @@ class DocxWriter {
   block(b, depth, inner) {
     const left = depth * STEP, tint = PALETTE[b.color]?.text.slice(1), fill = PALETTE[b.bg]?.bg.slice(1), base = { tint, fill }, align = typeof b.align === 'string' ? b.align : '';
     if (b.type !== 'numbered') this.open.length = b.type === 'bullet' || b.type === 'checkbox' ? Math.min(this.open.length, b.indent) : Math.min(this.open.length, b.indent);
-    if (PICTURES.has(b.type)) { const pic = this.picture(b.id, { percent: 100, alt: b.title || '' }); if (pic) return this.p('', pic, { align: 'center' }); }
+    if (PICTURES.has(b.type)) { const { width, alt } = this.images(b.id) || {}, pic = this.picture(b.id, { ...(width ? { w: width * 15 } : { percent: 100 }), alt: alt || b.title || '' }); if (pic) return this.p('', pic, { align: 'center' }); }
     switch (b.type) {
       case 'paragraph': return this.p('', this.inline(b.content, base), { left, align });
       case 'heading': return this.p('Heading' + b.level, this.inline(b.content, { ...base, bold: true }), { align });

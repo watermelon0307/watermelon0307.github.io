@@ -1,6 +1,6 @@
 // 簡報清單。每張卡片就是封面，點了直接打開編輯；要上台時從選單播放。
 import { html, useState, useMemo } from '../../core/lib.mjs';
-import { Page, Btn, IconBtn, Icon, Search, Empty, menu, prompt, usePress, useMore, toast, pickFiles, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Search, Empty, menu, prompt, usePress, useMore, toast, pickFiles, cx, loadCSS } from '../../core/ui.mjs';
 import { removeObject } from '../../core/ui/object.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { store } from '../../core/store.mjs';
@@ -13,6 +13,7 @@ import { deckText, copySlide, ratioOf } from './model.mjs';
 import { Thumb } from './page.mjs';
 import { list as templates } from './templates.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const copyDeck = (o) => { const c = createDeck({ title: titleOf(o) + '（副本）', slides: o.slides.map(copySlide), ratio: o.ratio, look: o.look, trans: o.trans, foot: o.foot, no: o.no, auto: o.auto }, { label: '複製簡報' }); toast('已複製一份', { undo: true }); return c; };
 export async function importFile() {
   const [f] = await pickFiles({ accept: '.pptx,.md,.markdown,.txt,.docx' }); if (!f) return null;

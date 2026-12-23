@@ -1,6 +1,6 @@
 // 右邊的一格（手機是底部面板）：圖層、找字、記住的位置、版本。一次只看一種。
 import { html, useState, useEffect, useMemo } from '../../core/lib.mjs';
-import { Icon, IconBtn, Btn, Seg, Search, Empty, Row, EditText, Skeleton, confirm, menu, toast, useAsync, cx } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Seg, Search, Empty, Row, EditText, Skeleton, confirm, menu, toast, useAsync, cx, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { versionsOf, restoreVersion, snapshot } from '../../core/versions.mjs';
 import { fmtAgo } from '../../core/time.mjs';
@@ -10,6 +10,7 @@ import { layersOf, wordsOf } from './doc.mjs';
 import { Thumb } from './thumb.mjs';
 import { has } from '../../core/find.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const TYPE = { text: ['type', '文字'], sticky: ['sticky-note', '便利貼'], shape: ['square', '形狀'], image: ['image', '圖片'], ink: ['pen', '筆畫'], path: ['spline', '曲線'], frame: ['frame', '外框'], group: ['group', '群組'], ref: ['link', '資料卡'], video: ['film', '影片'], audio: ['music', '聲音'], web: ['globe', '網頁'], table: ['table', '表格'], code: ['code', '程式碼'], shot: ['clapperboard', '分鏡'], device: ['smartphone', '裝置框'], icon: ['box', '圖示'] };
 export const nameOf = (n) => { const o = n.type === 'ref' && store.peek(n.ref); return n.data?.name || (o ? titleOf(o) : wordsOf(n).split('\n')[0].slice(0, 40)) || (TYPE[n.type] || ['', '物件'])[1]; };
 export const glyphOf = (n) => { const o = n.type === 'ref' && store.peek(n.ref); return o ? iconOf(o) : n.type === 'icon' ? n.data.icon : (TYPE[n.type] || ['box'])[0]; };

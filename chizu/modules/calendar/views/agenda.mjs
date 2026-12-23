@@ -1,11 +1,12 @@
 // 清單：依日期往下排，捲到底自動多載入。跨日的只列在開始那天（或清單的第一天）。
 import { html, useRef, useState, useEffect, useLayoutEffect, useMemo } from '../../../core/lib.mjs';
 import { today, addDays, weekday } from '../../../core/time.mjs';
-import { Icon, Btn, Empty, cx } from '../../../core/ui.mjs';
+import { Icon, Btn, Empty, cx, loadCSS } from '../../../core/ui.mjs';
 import { monthOf } from '../mini.mjs';
 import { dayWords } from '../layers.mjs';
 import { Line, weekName, relDay, dayTitle } from './parts.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const STEP = 60, FAR = 720;                                                         // 一次多看兩個月；自動看到兩年後，再遠要自己按
 /** 依日期分組；from 之前就開始、還沒結束的放在第一天 */
 export function groupDays(list, from) {

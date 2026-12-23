@@ -13,7 +13,7 @@ import { Nodes } from './node.mjs';
 import './kit/index.mjs';
 import { AppChat } from './kit/ai.mjs';
 
-loadCSS(new URL('./runner.css', import.meta.url).href); loadCSS(new URL('./kit.css', import.meta.url).href); loadCSS(new URL('./kit-data.css', import.meta.url).href);
+loadCSS(new URL('./runner.css', import.meta.url).href); loadCSS(new URL('./kit.css', import.meta.url).href); loadCSS(new URL('./kit-data.css', import.meta.url).href); loadCSS(new URL('./kit-more.css', import.meta.url).href);
 const sizeOf = (w) => (w < 600 ? 'narrow' : w < 960 ? 'mid' : 'wide');
 const plainSpec = (app) => { try { return normalizeApp(app).spec; } catch { return null; } };
 

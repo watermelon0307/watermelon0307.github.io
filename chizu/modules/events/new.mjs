@@ -2,10 +2,11 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
-import { Btn, Field, Input, Area, Options, Seg, DateField, TimeField, sheet } from '../../core/ui.mjs';
+import { Btn, Field, Input, Area, Options, Seg, DateField, TimeField, sheet, loadCSS } from '../../core/ui.mjs';
 import { addDays, addMinutes, atISO, today } from '../../core/time.mjs';
 import { TYPES, typeOf, createGathering, setTime, saveInfo, titleFor } from './model.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const kinds = TYPES.map((t) => ({ v: t.id, label: t.name, icon: t.icon })), HINT = { dinner: '週末火鍋', trip: '陽明山一日', club: '期初社大', reunion: '高中同學會', party: '小安生日', other: '看展' };
 export const splitNames = (s) => String(s || '').split(/[、，,;；\n\t]|\s{2,}|和|跟/).map((x) => x.trim()).filter(Boolean);
 export const openNew = (seed = {}) => sheet(({ close }) => html`<${New} close=${close} seed=${seed} />`, { title: '約一場', size: 'm' }).done;

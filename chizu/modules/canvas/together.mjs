@@ -1,7 +1,7 @@
 // 兩台裝置一起畫：掃一次 QR、再回掃一次就連上，之後每一筆直接傳給對方。內容不經過任何伺服器，兩台要在同一個 Wi‑Fi。
 // 三個人以上、不在同一個地方，需要一台中間的伺服器，這裡做不到，畫面上會照實說。
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
-import { Btn, Field, Area, Note, Spinner, Empty, sheet, toast, copyText } from '../../core/ui.mjs';
+import { Btn, Field, Area, Note, Spinner, Empty, sheet, toast, copyText, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs, blobIdsIn } from '../../core/blobs.mjs';
 import { snapshot } from '../../core/versions.mjs';
@@ -17,6 +17,7 @@ import { cardName } from './nodes.mjs';
 import { tame } from './convert.mjs';
 import { dataBlob } from './import.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const CHUNK = 12000, FULL = 1 << 20, WITH = ['title', 'mode', 'grid', 'dir', 'source', 'textStyle', 'autoLayout'];
 const toURL = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 

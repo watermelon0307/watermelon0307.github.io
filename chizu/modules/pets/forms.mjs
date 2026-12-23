@@ -2,12 +2,13 @@
 import { html, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { addDays, today } from '../../core/time.mjs';
-import { Btn, Field, IconBtn, Input, TimeField, Toggle, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Field, IconBtn, Input, TimeField, Toggle, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { openForm } from '../home/life/form.mjs';
 import { Foot, attempt, uid } from '../home/life/kit.mjs';
 import { KINDS, RECORDS, SEX, namesFor, nextDays } from './facts.mjs';
 import { addRecord, family, pets, records, saveRecord } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const BREEDS = { cat: ['米克斯', '英國短毛貓', '美國短毛貓', '布偶貓', '暹羅貓', '波斯貓', '摺耳貓', '橘貓', '三花貓'], dog: ['米克斯', '柴犬', '貴賓', '柯基', '臘腸', '黃金獵犬', '拉布拉多', '馬爾濟斯', '法國鬥牛犬', '雪納瑞'] };
 /** 護照。open:'life' 時直接寫照顧說明那一段 */
 export const openPet = ({ id, open } = {}) => { const p = id ? pets.peek(id) : null, mate = !p && family()[0]; return openForm({

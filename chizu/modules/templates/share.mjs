@@ -2,11 +2,12 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
-import { sheet, toast, pickFiles, download, Btn, Check, Note, Icon } from '../../core/ui.mjs';
+import { sheet, toast, pickFiles, download, Btn, Check, Note, Icon, loadCSS } from '../../core/ui.mjs';
 import { readFile, writeFile, typeOf, MAX_FILE } from './format.mjs';
 import { filesOf, adoptFiles } from './kinds.mjs';
 import { Look } from './look.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const trouble = (e) => toast(e.message || String(e), { tone: 'bad' });
 const nameOf = (t) => t.replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || '模板';
 /** 存成檔案，用到的圖片一起放進去 */

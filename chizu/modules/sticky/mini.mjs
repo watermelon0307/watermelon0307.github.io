@@ -2,7 +2,9 @@
 import { html, useRef, useLayoutEffect } from '../../core/lib.mjs';
 import { lookOf, PAPERS } from './look.mjs';
 import { paintPaper } from './paper.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 後面那張不寫字：小圖裡的字不能被切掉
 const SAMPLE = [['', PAPERS[1][0], -1], ['想做的甜點', PAPERS[0][0], 1]];
 export function MiniLook({ id, night, texts = SAMPLE, scale = 0.34 }) {

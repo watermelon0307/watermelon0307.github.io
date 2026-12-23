@@ -12,7 +12,7 @@ import { route, go } from '../../core/router.mjs';
 import { setTaskDone } from '../../core/agenda.mjs';
 import { toISO, fmtDuration, ymd } from '../../core/time.mjs';
 import { newId } from '../../core/id.mjs';
-import { addReminders, alerts, dismiss, hush, checkReminders } from '../../core/remind.mjs';
+import { addReminders, alerts, dismiss, hush, checkReminders, toSystem } from '../../core/remind.mjs';
 import { show } from '../../core/notify.mjs';
 import { setDoing, cheer } from '../../mascot/doing.mjs';
 import { addEntry, editEntry, removeEntries, labelOf } from '../time/logic.mjs';
@@ -98,7 +98,7 @@ function timeUp(r) {
 // 專注頁開著就只響一聲；在別頁或別的程式才跳提醒
 function tell({ late, title: t, body, actions }) {
   const here = !document.hidden && route.peek().id === 'focus'; if (!late && prefs().bell) bell.ring(); if (!late) cheer('happy', { say: t, from: 'remind' }); if (here) return;
-  alerts.value = [...alerts.peek().filter((a) => a.key !== 'focus'), { key: 'focus', t: Date.now(), title: t, body, icon: 'timer', tone: 'strawberry', open: '#/focus', actions }]; if (!late) show({ title: t, body, tag: 'cz-focus', url: '#/focus', actions });
+  alerts.value = [...alerts.peek().filter((a) => a.key !== 'focus'), { key: 'focus', t: Date.now(), title: t, body, icon: 'timer', tone: 'strawberry', open: '#/focus', actions }]; if (!late && toSystem({ key: 'focus' })) show({ title: t, body, tag: 'cz-focus', url: '#/focus', actions });
 }
 
 // ---------- 鬧鐘 ----------

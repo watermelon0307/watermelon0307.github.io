@@ -11,6 +11,8 @@ import { normalizeApp } from './normalize.mjs';
 
 const MAX = { nodes: 3000, depth: 24, pages: 80, tables: 40, steps: 4000 };
 const ROOTS = new Set([...RESERVED].filter((x) => !['true', 'false', 'null', 'and', 'or', 'not'].includes(x)));
+// 沒選資料也能用的：自己寫項目就好，或資料只是用來擋掉已經有人的
+const SELF = ['audio', 'gallery', 'wheel', 'lots', 'custom', 'habit', 'announce', 'accordion', 'pricing', 'scoreboard', 'teams', 'bingo', 'slots', 'seats'];
 export function validateApp(json) {
   let spec, warnings; try { ({ spec, warnings } = normalizeApp(json)); } catch (e) { return [{ level: 'error', path: '', node: null, text: e.message }]; }
   return [...checkSpec(spec), ...warnings.map((text) => ({ level: 'warn', path: '', node: null, text }))].sort((a, b) => (a.level === b.level ? 0 : a.level === 'error' ? -1 : 1));
@@ -63,7 +65,7 @@ export function checkSpec(spec) {
     if (node.bind) { const [root, a] = node.bind.split('.'); if (!['vars', 'form', 'item', 'record'].includes(root) || !a) err(path, `「${name}」的值要放在 vars.名字、form.名字、item.欄位或 record.欄位，現在是「${node.bind}」。`, { node: node.id }); else if (root === 'vars' && !vars.has(a)) err(path, `「${name}」要放到變數「${a}」，但沒有這個變數。`, { node: node.id }); else if (root === 'item' && o.table) checkFields(o.table, [a], path, node.id); }
     // 看起來忘了做的
     if (['button', 'iconbutton', 'float'].includes(node.type) && !node.on?.click?.length && !p.submit) warn(path, `「${p.text || p.label || name}」按了還不會做任何事。`, { node: node.id, fix: '在事件裡加一個步驟。' }); if (d.bind && d.group === 'input' && !node.bind) warn(path, `「${p.label || name}」填的值還沒有地方放。`, { node: node.id, fix: '在「值放在」選一個變數或表單欄位。' });
-    if (node.type === 'image' && !p.src && !d.data) warn(path, `「${name}」還沒選圖片。`, { node: node.id }); if (node.type === 'form' && !p.table && !node.children?.length) warn(path, '表單還沒選要存到哪張表。', { node: node.id }); if (d.data === 'list' && !node.data?.table && !node.data?.list && !node.children?.length && !['audio', 'gallery', 'wheel', 'lots', 'custom', 'habit'].includes(node.type)) warn(path, `「${name}」還沒選資料從哪來。`, { node: node.id });
+    if (node.type === 'image' && !p.src && !d.data) warn(path, `「${name}」還沒選圖片。`, { node: node.id }); if (node.type === 'form' && !p.table && !node.children?.length) warn(path, '表單還沒選要存到哪張表。', { node: node.id }); if (d.data === 'list' && !node.data?.table && !node.data?.list && !node.children?.length && !SELF.includes(node.type)) warn(path, `「${name}」還沒選資料從哪來。`, { node: node.id });
   });
   for (const p of spec.pages) if (typeof p.title === 'string') refs(p.title, `pages.${p.id}.title`, {}); for (const p of spec.pages) if (p.of && !tables.has(p.of)) err(`pages.${p.id}`, `這一頁要顯示「${p.of}」的一筆，但沒有這張表。`);
   if (spec.assistant && !spec.assistant.can?.read) warn('assistant', '助手沒有「讀」的權限，什麼都看不到。'); return dedupe(out);

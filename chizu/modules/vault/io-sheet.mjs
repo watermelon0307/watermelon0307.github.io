@@ -1,7 +1,7 @@
 // 匯入與匯出的面板。匯完一定提醒刪掉那個沒有加密的檔案；匯出明文要再輸入一次主密碼。
 import { html, useState } from '../../core/lib.mjs';
 import { today } from '../../core/time.mjs';
-import { Btn, Icon, Field, Options, Select, Input, Note, download, pickFiles, toast } from '../../core/ui.mjs';
+import { Btn, Icon, Field, Options, Select, Input, Note, download, pickFiles, toast, loadCSS } from '../../core/ui.mjs';
 import * as safe from './safe.mjs';
 import { readTable, toItems, splitNew, PICKABLE } from './import-csv.mjs';
 import { readCopy, restoreVault, vaultCopy, plainCsv, plainJson, fileName } from './io.mjs';
@@ -9,6 +9,7 @@ import { titleOf, subOf } from './kinds.mjs';
 import { openSheet, Avatar } from './parts.mjs';
 import { PassInput } from './gate.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const FROM = [
   { v: 'chrome', label: 'Chrome', how: '設定 → 自動填入和密碼 → Google 密碼管理工具 → 設定 → 匯出密碼' }, { v: 'apple', label: 'Apple 密碼', how: 'Mac 打開「密碼」App → 檔案 → 匯出所有密碼' }, { v: 'one', label: '1Password', how: '電腦版 → 檔案 → 匯出 → 選帳號 → 格式選 CSV' },
   { v: 'bit', label: 'Bitwarden', how: '工具 → 匯出密碼庫 → 格式選 .csv' }, { v: 'own', label: '密碼箱', how: '之前從這裡匯出的「芝芝密碼箱-日期.json」' }, { v: 'other', label: '其他', how: '任何有名稱、帳號、密碼欄位的 CSV' }

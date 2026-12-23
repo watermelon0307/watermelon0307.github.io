@@ -10,7 +10,7 @@ export const LEVELS = [{ v: 'room', label: '房間', icon: 'door-open' }, { v: '
 export const places = defineBook({ system: 'things', part: 'place', title: '收納位置', icon: 'archive', color: 'cocoa', home: '#/things/at', fields: [
   field('level', '種類', 'select', { options: LEVELS.map((l) => option(l.v, l.label)) }), field('inside', '在哪裡面', 'text'), field('no', '編號', 'number'), field('photo', '照片', 'image'), field('note', '備註', 'longtext')] });
 export const things = defineBook({ system: 'things', part: 'thing', title: '收納盒', icon: 'package', color: 'cocoa', home: '#/things', fields: [
-  field('where', '放在哪', 'text'), field('placeId', '位置編號', 'text'), field('qty', '數量', 'number'), field('unit', '單位', 'text'), field('cat', '分類', 'select', { options: CATS.map((c) => option(c.v, c.label)) }), field('photo', '照片', 'image'),
+  field('where', '放在哪', 'text'), field('placeId', '位置編號', 'text', { hidden: true }), field('qty', '數量', 'number'), field('unit', '單位', 'text'), field('cat', '分類', 'select', { options: CATS.map((c) => option(c.v, c.label)) }), field('photo', '照片', 'image'),
   field('bought', '買的日期', 'date'), field('shop', '哪裡買的', 'text'), field('price', '買的價格', 'currency'), field('until', '保固到', 'date'), field('value', '現在值多少', 'currency'), field('serial', '序號', 'text'),
   field('proof', '購買證明', 'file'), field('manual', '說明書', 'file'), field('manualUrl', '說明書網址', 'url'), field('lentTo', '借給誰', 'text'), field('lentWay', '借的方向', 'select', { options: [option('out', '借給別人'), option('in', '跟別人借的')] }), field('lentAt', '哪天借的', 'date'), field('lentDue', '說好哪天還', 'date'), field('note', '備註', 'longtext')] });
 

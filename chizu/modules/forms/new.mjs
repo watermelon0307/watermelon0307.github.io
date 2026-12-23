@@ -1,11 +1,12 @@
 // 開始一份表單：說一句話、貼上現成的題目，或拿範本改。
 import { html, useState, useRef } from '../../core/lib.mjs';
 import { usePane, go } from '../../core/router.mjs';
-import { Area, Btn, sheet, toast, isPhone, cx } from '../../core/ui.mjs';
+import { Area, Btn, sheet, toast, isPhone, cx, loadCSS } from '../../core/ui.mjs';
 import { TEMPLATES, designFrom, makeForm, isPaper } from './make.mjs';
 import { createForm, newQuestion } from './model.mjs';
 import { FormMini } from './mini.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export function Start({ onMade, first }) {
   const [text, set] = useState(''), [busy, setBusy] = useState(false), stop = useRef(null), done = (f) => { onMade?.(f); go('#/forms/' + f.id); };
   const make = async () => { if (!text.trim() || busy) return; setBusy(true); stop.current = new AbortController(); try { const d = await designFrom(text, { signal: stop.current.signal }); if (d.note) toast(d.note); done(makeForm(d)); } catch (e) { if (e.name !== 'AbortError') toast(e.message, { tone: 'bad' }); } setBusy(false); };

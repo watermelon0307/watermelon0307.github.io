@@ -1,6 +1,6 @@
 // 字幕組首頁：接著做上次那一支，或拿一支影片、一個字幕檔、一張圖片開始。
 import { html, useRef } from '../../core/lib.mjs';
-import { Btn, Empty, Icon, Img, Options, Page, menu, objectMenu, pickFiles, sheet, toast, useFileDrop, usePress } from '../../core/ui.mjs';
+import { Btn, Empty, Icon, Img, Options, Page, menu, objectMenu, pickFiles, sheet, toast, useFileDrop, usePress, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { usePane, go } from '../../core/router.mjs';
@@ -12,6 +12,7 @@ import { Cover } from '../media/player.mjs';
 import { addTrack, hasTr, isPicture, projects } from './model.mjs';
 import { parseSubs, readSubFile, spread } from './formats.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SUBS = '.srt,.vtt,.ass,.ssa,.lrc,.sbv,.ttml,.txt';
 /** 丟什麼進來都接：影片、字幕檔、圖片。影片和字幕檔一起放就直接配好 → 要去的那一頁。不能做字幕的會丟錯 */
 export async function take(files) {

@@ -1,12 +1,13 @@
 // 月檢視。電腦與平板是一格一天的大月曆；手機是上面可以收合的月曆、下面那天的清單。
 import { html, useRef, useState } from '../../../core/lib.mjs';
 import { today, addDays, diffDays, monthGrid, weekday, fmtDate } from '../../../core/time.mjs';
-import { useSize, useDrop, popover, cx } from '../../../core/ui.mjs';
+import { useSize, useDrop, popover, cx, loadCSS } from '../../../core/ui.mjs';
 import { weekLayout, clamp } from './lay.mjs';
 import { useGrab, ghostOf, useSwipe, Track } from '../drag.mjs';
 import { WeekHead, monthOf, shiftMonth, landing, focusDay, PhoneMonth } from '../mini.mjs';
 import { Chip, DayNote, DayList, canMove, moveDays, moveAllDay, itemMenu, dropObjects } from './parts.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const HEAD = 34, LANE = 24, LOW = 86;                                               // 日期那一行、一條日程、一列最矮多高
 const least = (a, b) => (a < b ? a : b), most = (a, b) => (a > b ? a : b);
 /** 這一天的全部，放在小視窗裡 */

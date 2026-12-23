@@ -1,5 +1,6 @@
 // 模板工坊的入口：挑一份、先填空、變成筆記；把筆記存成模板；每日筆記的預設。
 import { store } from '../../../core/store.mjs';
+import { foldText } from '../../../core/find.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { nowISO, today } from '../../../core/time.mjs';
 import { go } from '../../../core/router.mjs';
@@ -22,8 +23,8 @@ const clean = (s) => String(s || '').replace(/^note\./, '').trim();
 export async function templateOf(ref) {
   const id = clean(ref), own = store.peek(id);
   if (own?.kind === KIND && !own.deletedAt) return asTemplate(own);
-  const low = id.toLowerCase(), mine = myTemplates().find((t) => t.title.toLowerCase() === low); if (mine) return asTemplate(mine);
-  const t = TEMPLATES.find((x) => x.id === id) || TEMPLATES.find((x) => x.title.toLowerCase() === low) || (low && TEMPLATES.find((x) => x.title.toLowerCase().includes(low)));
+  const low = foldText(id), mine = myTemplates().find((t) => foldText(t.title) === low); if (mine) return asTemplate(mine);
+  const t = TEMPLATES.find((x) => x.id === id) || TEMPLATES.find((x) => foldText(x.title) === low) || (low && TEMPLATES.find((x) => foldText(x.title).includes(low)));
   return t ? { ...t, body: (await loadGroup(t.group))[t.id] } : null;
 }
 export const varsOf = (t) => varsFor(t.body ?? [t.name, ...(t.tags || []), JSON.stringify(t.blocks || [])].join('\n'), t.vars);

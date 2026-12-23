@@ -5,11 +5,12 @@ import { titleOf } from '../../../core/registry.mjs';
 import { has } from '../../../core/find.mjs';
 import { occurrences, editEvent, dropEvent } from '../../../core/agenda.mjs';
 import { today, addDays, addMinutes, startOfWeek } from '../../../core/time.mjs';
-import { sheet, Btn, Icon, Check, Search, Select, Stepper, Field, menu, confirm, toast, cx } from '../../../core/ui.mjs';
+import { sheet, Btn, Icon, Check, Search, Select, Stepper, Field, menu, confirm, toast, cx, loadCSS } from '../../../core/ui.mjs';
 import { CATS } from '../create/draft.mjs';
 import { sayDay, saySpan, localDay } from '../create/words.mjs';
 import { Moves } from './parts.mjs';
 
+loadCSS(new URL('../make.css', import.meta.url).href);
 const RANGES = { week: ['這週', () => [startOfWeek(today()), addDays(startOfWeek(today()), 6)]], next: ['下週', () => [addDays(startOfWeek(today()), 7), addDays(startOfWeek(today()), 13)]], month: ['接下來 30 天', () => [today(), addDays(today(), 30)]], quarter: ['接下來 90 天', () => [today(), addDays(today(), 90)]], past: ['過去 30 天', () => [addDays(today(), -30), addDays(today(), -1)]] };
 export const shifted = (o, { days = 0, minutes = 0 }) => (o.allDay ? { startAt: addDays(o.startAt, days), endAt: addDays(o.endAt, days) } : { startAt: addMinutes(o.startAt, days * 1440 + minutes), endAt: addMinutes(o.endAt, days * 1440 + minutes) });
 export const shiftMany = (list, by, label = `一次挪 ${list.length} 個日程`) => store.tx(label, () => list.map((o) => editEvent(o, shifted(o, by), { scope: 'one' })));

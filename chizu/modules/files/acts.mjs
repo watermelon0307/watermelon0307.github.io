@@ -3,11 +3,12 @@ import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { titleOf, modules, isOn } from '../../core/registry.mjs';
-import { Btn, Icon, Row, List, TagField, ColorDots, menu, sheet, popover, pickObject, prompt, toast, download, pickFiles, confirm } from '../../core/ui.mjs';
+import { Btn, Icon, Row, List, TagField, ColorDots, menu, sheet, popover, pickObject, prompt, toast, download, pickFiles, confirm, loadCSS } from '../../core/ui.mjs';
 import { boxes, newBox, putIn, takeFrom, addTags, setStar, setMark, rename, removeFiles, objOf, addFiles, withJob, fileOf, rowOf, allFileTags, load } from './data.mjs';
 import { sizeText, splitName, MARKS, markName } from './types.mjs';
 import { openersOf } from './hand.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const oops = (e) => { if (e?.name !== 'AbortError') toast(/[\u4e00-\u9fff]/.test(e?.message) ? e.message : '沒有成功，再試一次', { tone: 'bad' }); };
 
 /** 放進檔案櫃，說清楚結果。list 是 File；回傳 blob id */

@@ -1,10 +1,11 @@
 // 面板共用的小東西：範圍欄位、欄位名稱、樣式色塊。
 import { html, useState, useEffect } from '../../../core/lib.mjs';
-import { IconBtn, Input, Field } from '../../../core/ui.mjs';
+import { IconBtn, Input, Field, loadCSS } from '../../../core/ui.mjs';
 import { colName } from '../../../calc/sheet.mjs';
 import { readPlace, boxText } from '../fx.mjs';
 import { nameOf, wholeCols, wholeRows } from '../session.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 /** 選到的範圍。整欄、整列照原樣，其他夾在表裡面。 */
 export const picked = (s) => nameOf(s.box);
 export const placeOf = (s, text) => { const p = readPlace(s.book, s.sheet, text); return p && !p.sheet.hidden ? p : null; };

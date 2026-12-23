@@ -9,13 +9,14 @@ import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { occurrences, taskBlocks, calTz } from '../../core/agenda.mjs';
 import { today, addDays, mins, daysOf, diffMinutes } from '../../core/time.mjs';
-import { Icon, IconBtn, Btn, Toggle, Check, Field, Seg, sheet, popover, menu, prompt, confirm, pickColor, toast, isPhone, cx } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Toggle, Check, Field, Seg, sheet, popover, menu, prompt, confirm, pickColor, toast, isPhone, cx, loadCSS } from '../../core/ui.mjs';
 import { isoToZoned } from '../../cal/tz.mjs';
 import { toLunar, fromLunar, festivals, solarTerm } from '../../cal/lunar.mjs';
 import { dueOn, doneOn } from '../habits/logic.mjs';
 import { nextDate } from '../countdown/days.mjs';
 import { orderItems } from './views/lay.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // ---------- 開關 ----------
 export const lunarOn = () => settings.get('cal.lunar', true);
 export const festOn = () => settings.get('cal.festivals', settings.get('cal.lunar', true));

@@ -19,7 +19,7 @@ const grams = (s) => { const t = String(s).toLowerCase(), out = new Set(t.match(
 export function rankTools(text, list) { const q = grams(text); if (!q.size) return []; return list.map((t) => { const g = t._g || (t._g = grams([t.title, t.desc, t.keywords || '', t.name.replace(/_/g, ' ')].join(' '))); let n = 0; for (const x of q) if (g.has(x)) n++; return { t, s: n / Math.sqrt(g.size + 8) }; }).filter((x) => x.s > 0).sort((a, b) => b.s - a.s).map((x) => x.t); }
 // 給模型看的工具：固定的幾個＋目前畫面的＋和這句話有關的；其餘靠 find_tools 找、use_tool 執行。同一輪裡清單不變。
 function pickTools(persona, text, max) {
-  const all = allowedTools(persona, toolList()).filter((t) => t.name !== 'ask_agent' || !persona.sub), out = new Map(), add = (t) => { if (t && out.size < max && !out.has(t.name)) out.set(t.name, t); };
+  const all = allowedTools(persona, toolList()).filter((t) => !t.offline && (t.name !== 'ask_agent' || !persona.sub)), out = new Map(), add = (t) => { if (t && out.size < max && !out.has(t.name)) out.set(t.name, t); };
   META.forEach((n) => add(all.find((t) => t.name === n))); all.filter((t) => t.core).forEach(add); all.filter((t) => t.module === route.peek().id).slice(0, 8).forEach(add); rankTools(text, all).forEach(add);
   return [...out.values()].sort((a, b) => (a.name < b.name ? -1 : 1));
 }
@@ -47,6 +47,8 @@ export class Session {
   }
   async retry() { if (this.busy.peek()) return; const l = this.messages.peek(), i = l.map((m) => m.role).lastIndexOf('user'); if (i < 0) return; this.messages.value = l.slice(0, i + 1); return this.#answer(l[i]); }
   stop() { this.ctl?.abort(); for (const [, r] of this.wait) r(null); this.wait.clear(); }
+  // 手上還有事時又說了一句：先停下來，停好了再接這句（直接送會被「忙碌中」擋掉，那句話就不見了）
+  async interrupt(text, opts) { const turn = (this.turn = (this.turn || 0) + 1); if (this.busy.peek()) { this.stop(); await new Promise((r) => { const off = this.busy.subscribe((b) => { if (!b) { r(); queueMicrotask(() => off()); } }); }); } return turn === this.turn ? this.send(text, opts) : null; }   // 等的時候又說了別的：以最後一句為準
   // 使用者在確認卡、選項卡上的回覆
   reply(id, value) { const r = this.wait.get(id); if (r) { this.wait.delete(id); r(value); } }
   clear() { this.stop(); this.id = null; this.messages.value = []; }
@@ -55,7 +57,7 @@ export class Session {
     const ai = 'm' + shortId(8); this.ctl = new AbortController(); this.busy.value = true;
     this.messages.value = [...this.messages.peek(), { id: ai, role: 'ai', who: this.persona.peek(), parts: [], at: nowISO(), state: 'run', via: null }]; this.#store();
     try {
-      const simple = this.over?.tools?.mode !== 'none' && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
+      const simple = this.over?.tools?.mode !== 'none' && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text, { last: this.#last() }) : [];
       if (quick.length && quick.every((p) => p.score >= 0.92 && !p.ask?.length)) await this.#rules(ai, u, quick);
       else if (aiReady(this.use)) await this.#model(ai, u);
       else await this.#rules(ai, u, quick.length ? quick : null);
@@ -67,6 +69,9 @@ export class Session {
     } finally { this.busy.value = false; this.#store(); }
     return this.messages.peek().find((m) => m.id === ai);
   }
+
+  // 上一輪做出來、改過的東西：接著說「改成十點」指的就是它
+  #last() { for (const m of this.messages.peek().slice(-7).reverse()) for (const p of [...(m.parts || [])].reverse()) if (p.t === 'step' && p.status === 'ok' && p.ids?.length) { const l = p.ids.filter((i) => store.peek(i) && !store.peek(i).deletedAt); if (l.length) return l; } return []; }
 
   // ---- 模型 ----
   async #model(ai, u) {
@@ -103,7 +108,8 @@ export class Session {
     let { name, args } = c; if (name === 'use_tool') { name = args?.name; args = args?.args ?? {}; if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = null; } } }
     const t = registry.get(name), id = c.id, quiet = t?.quiet;
     if (!quiet) this.#push(ai, { t: 'step', id, name, title: t?.title || name || '不知道的工具', perm: t?.perm, args: secrets.redact(args), status: 'run' });
-    const fail = (message, status = 'bad') => { if (!quiet) this.#step(ai, id, { status, message }); return { content: JSON.stringify({ ok: false, error: message }), error: true }; };
+    const fail = (message, status = 'bad', open = null) => { if (!quiet) this.#step(ai, id, { status, message, open });   // open：要去哪裡處理（錯誤物件的 open）
+      return { content: JSON.stringify({ ok: false, error: message }), error: true }; };
     if (!t) return fail('沒有這個工具，先用 find_tools 查有哪些'); if (args === null) return fail('參數不完整，請重新整理後再呼叫一次');
     if (!allowedTools(persona, [t]).length) return fail(`「${persona.title}」沒有使用這個工具的權限`);
     try {
@@ -111,35 +117,38 @@ export class Session {
       if (!quiet) this.#step(ai, id, { status: 'ok', message: r.message || '', undoId: r.undoId || null, ids: r.ids || [], open: r.open || null, show: r.show || null });
       if (r.sources) this.#patch(ai, (m) => ({ ...m, sources: [...(m.sources || []), ...r.sources.filter((s) => !(m.sources || []).some((x) => x.id === s.id))] }));
       const body = clip({ ok: true, message: r.message, ids: r.ids, data: r.data }); return { content: r.external || t.perm === 'read' ? wrapData(t.title, body) : body };
-    } catch (e) { if (e.name === 'AbortError' || this.ctl.signal.aborted) { this.#step(ai, id, { status: 'stop' }); return { content: JSON.stringify({ ok: false, error: '使用者按了停止' }), error: true }; } return fail(e.message, e instanceof Denied ? 'no' : 'bad'); }
+    } catch (e) { if (e.name === 'AbortError' || this.ctl.signal.aborted) { this.#step(ai, id, { status: 'stop' }); return { content: JSON.stringify({ ok: false, error: '使用者按了停止' }), error: true }; } return fail(e.message, e instanceof Denied ? 'no' : 'bad', e.open); }
   }
   #wait(id) { return new Promise((r) => { if (this.ctl.signal.aborted) r(null); else this.wait.set(id, r); }); }
   async askUser(ai, question, options = []) { const id = 'q' + shortId(6); this.#push(ai, { t: 'ask', id, question, options, answer: null }); const v = await this.#wait(id); this.#step(ai, id, { answer: v == null ? null : v.label ?? v, done: true }); return v; }
 
   // ---- 離線規則 ----
   async #rules(ai, u, plans) {
-    this.#patch(ai, (m) => ({ ...m, via: { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text); const persona = { ...personaOf(this.persona.peek()), ...this.over };
+    this.#patch(ai, (m) => ({ ...m, via: { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text, { last: this.#last() }); const persona = { ...personaOf(this.persona.peek()), ...this.over };
     for (const p of plans) {
       const args = structuredClone(p.args); let quit = false;
       for (const q of p.ask || []) { let v = await this.askUser(ai, q.text, q.options), val = v == null ? null : await readAnswer(q, v); if (v != null && val == null) { v = await this.askUser(ai, `看不懂「${v.label ?? v}」，換個說法？${q.text}`, q.options); val = v == null ? null : await readAnswer(q, v); } if (val == null) { quit = true; break; } const path = String(q.field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = val; if (q.apply) q.apply(args, val); }
       if (quit) { this.#say(ai, '好，先不處理。'); continue; }
-      const r = await this.#call(ai, { id: 'c' + shortId(8), name: p.tool.name, args }, persona); let j = {}; try { j = JSON.parse(r.content.replace(/^<資料[^>]*>\n|\n<\/資料>$/g, '')); } catch { /* 內容太長被截斷 */ }
-      if (r.error && j.error) this.#say(ai, j.error); else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);
+      const id = 'c' + shortId(8), r = await this.#call(ai, { id, name: p.tool.name, args }, persona); let j = {}; try { j = JSON.parse(r.content.replace(/^<資料[^>]*>\n|\n<\/資料>$/g, '')); } catch { /* 內容太長被截斷 */ }
+      if (r.error && j.error) { this.#step(ai, id, { message: '' }); this.#say(ai, j.error); } else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);
     }
     if (plans.length) return;
-    const { kind, what } = (await aim(u.text)) || {}, edits = kind === 'change' || kind === 'drop', { recall, named } = await import('./recall.mjs'), seen = !kind || kind === 'find' ? await recall(what || u.text) : null, show = (l) => this.#push(ai, { t: 'objects', id: shortId(6), ids: l.map((o) => o.id) });
+    const { kind, what, body } = (await aim(u.text)) || {}, edits = ['change', 'drop', 'do'].includes(kind), { recall, named } = await import('./recall.mjs'), seen = !kind || kind === 'find' ? await recall(what || u.text) : null, show = (l) => this.#push(ai, { t: 'objects', id: shortId(6), ids: l.map((o) => o.id) });
     if (seen) { this.#say(ai, seen.total ? `${seen.title}有 ${seen.total} 筆${seen.total > seen.list.length ? `，先列出 ${seen.list.length} 筆` : ''}：` : `${seen.title}：一筆都沒有。`); if (seen.total) show(seen.list); return; }
+    if (edits && !what) return void this.#say(ai, '要改哪一個？把名字也說出來，例如「把開會改到十點」。');
     const hits = kind === 'write' ? [] : await (edits ? named(what) : lookup(what || u.text)).catch(() => []);
     // 要改、要刪的東西找不到，或是要寫東西卻沒有模型：照實說，再問要不要先記下來
     if (!hits.length && (edits || kind === 'write') && registry.has('create_task')) {
-      const note = kind === 'write' && registry.has('create_note'); this.#say(ai, kind === 'write' ? '要我寫內容，得先接上一個模型。' : `沒有找到「${what}」，所以什麼都沒有改。`);
-      const v = await this.askUser(ai, '要先把這句話記下來嗎？', [note && '開一則空白筆記', '加成待辦', !note && '放進收件箱', '不用'].filter(Boolean)), use = { 開一則空白筆記: ['create_note', { title: what }], 加成待辦: ['create_task', { title: u.text, parsed: true }], 放進收件箱: ['add_inbox', { text: u.text }] }[v?.label ?? v];
+      const note = kind === 'write' && registry.has('create_note'); this.#say(ai, kind === 'write' ? '要我寫內容，得先接上一個模型。' : kind === 'do' ? '沒有接上模型時，這件事我還不會直接做。' : `沒有找到「${what}」，所以什麼都沒有改。`); if (kind === 'do') await this.#like(ai, u.text);
+      const v = await this.askUser(ai, '要先把這句話記下來嗎？', [note && '開一則空白筆記', '加成待辦', !note && '放進收件箱', '不用'].filter(Boolean)), use = { 開一則空白筆記: ['create_note', what ? { title: what } : { markdown: body || u.text }], 加成待辦: ['create_task', { title: u.text, parsed: true }], 放進收件箱: ['add_inbox', { text: u.text }] }[v?.label ?? v];
       if (use) await this.#call(ai, { id: 'c' + shortId(8), name: use[0], args: use[1] }, persona); else if (typeof v === 'string' && v.trim() && v !== '不用') return this.#rules(ai, { ...u, text: v.trim() });   // 換一句話說
       return;
     }
     if (hits.length) { this.#say(ai, edits ? '是不是這個？沒有模型時，這一種我還不會直接改，點進去就能改：' : `找到 ${hits.length} 筆可能有關的內容：`); show(hits); return; }
-    this.#say(ai, kind === 'find' ? `沒有找到「${what}」。換個說法，或少打幾個字再試試。` : '我現在用的是離線規則，聽得懂的事比較有限。'); if (kind !== 'find') this.#push(ai, { t: 'help', id: shortId(6) });
+    this.#say(ai, kind === 'find' ? `沒有找到「${what}」。換個說法，或少打幾個字再試試。` : '我現在用的是離線規則，聽得懂的事比較有限。'); if (kind !== 'find' && !(await this.#like(ai, u.text))) this.#push(ai, { t: 'help', id: shortId(6) });
   }
+  // 聽不懂的時候：有像的功能就列出來，按一下就用
+  async #like(ai, text) { const { near } = await import('./feature.mjs'), { understood } = await import('./hant.mjs'), l = near((await understood(text)).text); if (l.length) this.#push(ai, { t: 'help', id: shortId(6), list: l.map((f) => f.title) }); return l.length > 0; }
   // ---- 存檔 ----
   #store() {
     if (!this.save) return; const msgs = this.messages.peek(); if (!msgs.length) return;

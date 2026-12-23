@@ -3,12 +3,13 @@ import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today, addDays, fmtRelDay } from '../../core/time.mjs';
 import { go } from '../../core/router.mjs';
-import { cx, Btn, Icon, List, Row, Seg, Note, Skeleton, Md, toast } from '../../core/ui.mjs';
+import { cx, Btn, Icon, List, Row, Seg, Note, Skeleton, Md, toast, loadCSS } from '../../core/ui.mjs';
 import { Mini } from '../../core/ui/look.mjs';
 import { draft, runExt } from '../../ext/run.mjs';
 import { ExtPart, runnerOf } from '../../ext/parts.mjs';
 import { sampleNote } from '../../ext/sample.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SIZE = { s: '小', m: '中', l: '大' };
 /** 還沒裝的開一份試跑的；裝好的用真的那一份 */
 export function useRunner(pack, rec) {

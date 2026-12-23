@@ -29,5 +29,5 @@ export function useMood() {
   const when = whenNow(), sound = useSound(when.music), flow = useFlow(when.flow), thinking = useThinking(when.think), d = doing.value, m = moment.value, a = alerts.value[0];
   useEffect(() => store.on((e) => { const t = finished(e); if (t) cheer('happy', { from: 'done', say: `完成「${cut(t.title)}」` }); }), []);
   const s = pickState({ moment: m, alert: !!a, thinking: thinking || d.think, flow: d.flow === 'wait' ? 'wait' : d.flow ? 'run' : flow, focus: d.focus, music: d.music || sound, when });
-  return { ...s, at: m?.at || 0, burst: s.why === 'moment' && m.state === 'happy' && m.from === 'done', say: s.why === 'moment' ? m.say : s.why === 'remind' ? cut(a.title, 18) : '' };
+  return { ...s, at: m?.at || 0, burst: s.why === 'moment' && m.state === 'happy' && m.from === 'done', say: s.why === 'moment' ? m.say : '' };
 }

@@ -1,11 +1,12 @@
 // 播放：一個外框就是一頁。沒有外框時改用「記住的位置」，都沒有就整張看。
 import { html, useRef, useState, useEffect, useLayoutEffect } from '../../core/lib.mjs';
-import { IconBtn, sheet, cx, toast } from '../../core/ui.mjs';
+import { IconBtn, sheet, cx, toast, loadCSS } from '../../core/ui.mjs';
 import { createSurface } from '../../canvas/surface.mjs';
 import { nodeTypes } from './nodes.mjs';
 import { framesOf, subtree } from './doc.mjs';
 import { inside } from './session.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 function Player({ s, pages, start, close }) {
   const host = useRef(), f = useRef(), box = useRef(), [i, set] = useState(start), [quiet, setQuiet] = useState(false), idle = useRef(0), touch = useRef(null), go = (n) => set((v) => Math.max(0, Math.min(pages.length - 1, typeof n === 'function' ? n(v) : n)));
   const show = (ms = 0) => { const p = pages[i], c = f.current; if (!c) return; if (p.doc) { c.setDoc(p.doc); c.fit([p.id], { padding: 0, ms }); } else if (p.view) c.setView(p.view, ms); else c.fit(undefined, { ms }); };

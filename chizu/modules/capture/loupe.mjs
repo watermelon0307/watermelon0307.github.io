@@ -1,7 +1,9 @@
 // 像素放大鏡：手指會擋住要點的地方，所以把那一小塊放大顯示在旁邊。取色、裁切、掃描拉四個角都用它。
 import { html, useRef, useLayoutEffect } from '../../core/lib.mjs';
 import { hexOf } from '../../core/color.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const hexAt = (src, x, y) => {
   x = Math.max(0, Math.min(src.width - 1, Math.floor(x)));
   y = Math.max(0, Math.min(src.height - 1, Math.floor(y)));

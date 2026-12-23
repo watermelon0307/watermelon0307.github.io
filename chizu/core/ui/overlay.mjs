@@ -5,7 +5,7 @@
 //   const s = sheet(({ close }) => html`…`, { title, sub:'標題下的小字', icon:'標題左邊的圖示', size:'s'|'m'|'l'|'full', side:true, clear:true（背後不變暗） })
 //   toast('已移到垃圾桶', { undo:true })
 import { html, signal, useState, useRef, useEffect, useLayoutEffect } from '../lib.mjs';
-import { cx, isPhone, showKey, inField } from './hooks.mjs';
+import { cx, isPhone, showKey, inField, stylesReady } from './hooks.mjs';
 import { popStart, popDone, goBack, held, layers } from '../router.mjs';
 import { store } from '../store.mjs';
 import { shortId } from '../id.mjs';
@@ -21,7 +21,9 @@ if (typeof addEventListener === 'function') addEventListener('popstate', () => {
 function openLayer(o) {
   const id = shortId(), layer = { id, from: document.activeElement, ...o }; let ok; layer.done = new Promise((r) => { ok = r; }); layer.resolve = ok;
   if (isPhone.peek() && o.type !== 'menu-pop' && !held) { if (ignore) late.push(layer); else addStep(layer); }
-  stack.value = [...stack.peek(), layer]; layer.close = (v) => closeLayer(id, v); return layer;
+  stack.value = [...stack.peek(), layer]; layer.close = (v) => closeLayer(id, v);
+  const css = stylesReady(); if (css) { layer.wait = true; css.then(() => { layer.wait = false; stack.value = [...stack.peek()]; }); }   // 第一次打開別的模組的面板：等它的樣式到了再出現，不要先閃一下沒排版的樣子
+  return layer;
 }
 function closeLayer(id, value, fromPop) {
   const l = stack.peek().find((x) => x.id === id); if (!l || l.closing) return;
@@ -98,7 +100,7 @@ export function Overlays() {
     document.addEventListener('keydown', h, true); return () => document.removeEventListener('keydown', h, true);
   }, []);
   // out：同一個 l 只改了 closing，畫面不會自己重畫；多傳一個值，收起的動畫與「焦點還給原本的按鈕」才會發生
-  return html`<div class="cz-over">${list.map((l) => (l.type === 'menu-pop' ? html`<div key=${l.id} class="cz-pop-w" onPointerDown=${(e) => { if (e.target === e.currentTarget) l.close(); }} onContextMenu=${(e) => { if (e.target === e.currentTarget) { e.preventDefault(); l.close(); } }}><${Pop} l=${l} out=${!!l.closing} /></div>` : html`<${Sheet} key=${l.id} l=${l} out=${!!l.closing} />`))}</div>
+  return html`<div class="cz-over">${list.filter((l) => !l.wait).map((l) => (l.type === 'menu-pop' ? html`<div key=${l.id} class="cz-pop-w" onPointerDown=${(e) => { if (e.target === e.currentTarget) l.close(); }} onContextMenu=${(e) => { if (e.target === e.currentTarget) { e.preventDefault(); l.close(); } }}><${Pop} l=${l} out=${!!l.closing} /></div>` : html`<${Sheet} key=${l.id} l=${l} out=${!!l.closing} />`))}</div>
   <div class="cz-toasts" role="status" aria-live="polite">${toasts.value.map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out')}>${(t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${[t.act, t.act2].map((a) => a && html`<button type="button" key=${a.label} onClick=${() => { a.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${a.label}</button>`)}</div>`)}</div>`;
 }
 // 全螢幕看圖：可左右換張、雙指縮放

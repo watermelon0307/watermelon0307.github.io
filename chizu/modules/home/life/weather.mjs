@@ -6,8 +6,9 @@ import { html, useEffect, useState } from '../../../core/lib.mjs';
 import { db } from '../../../core/db.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { addDays, addMonths, daysOf, diffDays, localTz, today } from '../../../core/time.mjs';
-import { Btn, Icon, Input, List, Row, Spinner, dialog } from '../../../core/ui.mjs';
+import { Btn, Icon, Input, List, Row, Spinner, dialog, loadCSS } from '../../../core/ui.mjs';
 
+loadCSS(new URL('./life.css', import.meta.url).href);
 const TEXT = { 0: '晴', 1: '大致晴朗', 2: '多雲時晴', 3: '陰', 45: '有霧', 48: '有霧', 51: '毛毛雨', 53: '毛毛雨', 55: '毛毛雨', 56: '凍雨', 57: '凍雨', 61: '小雨', 63: '下雨', 65: '大雨', 66: '凍雨', 67: '凍雨', 71: '小雪', 73: '下雪', 75: '大雪', 77: '米雪', 80: '短暫陣雨', 81: '陣雨', 82: '強陣雨', 85: '陣雪', 86: '大陣雪', 95: '雷雨', 96: '雷雨夾冰雹', 99: '雷雨夾冰雹' };
 export const isSnow = (c) => (c >= 71 && c <= 77) || c === 85 || c === 86;
 export const isWet = (d) => !!d && ((d.rain ?? 0) >= 50 || (d.code >= 51 && !isSnow(d.code)));

@@ -1,9 +1,10 @@
 // 工具列與面板共用的小零件：顏色、形狀小圖、圓點大小。
 import { html, useMemo } from '../../core/lib.mjs';
-import { Icon, IconBtn, pickColor, cx } from '../../core/ui.mjs';
+import { Icon, IconBtn, pickColor, cx, loadCSS } from '../../core/ui.mjs';
 import { shapeCommands, toPath, shapeName } from '../../canvas/shapes.mjs';
 import { cssColor } from '../../canvas/theme.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const TONES = [['cheese', '起司黃'], ['caramel', '焦糖'], ['strawberry', '草莓粉'], ['red', '番茄紅'], ['taro', '芋泥紫'], ['sea', '海鹽藍'], ['matcha', '抹茶綠'], ['cocoa', '可可'], ['gray', '石灰']];
 export const toneOf = (fill) => /^([a-z]+?)(?:-soft)?$/.exec(fill || '')?.[1] || null;
 

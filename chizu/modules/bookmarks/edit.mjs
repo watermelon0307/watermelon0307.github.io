@@ -1,10 +1,11 @@
 // 收藏、編輯、搬到哪個資料夾。
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { Btn, Icon, Input, Area, Field, Toggle, TagField, Note, sheet, toast, cx } from '../../core/ui.mjs';
+import { Btn, Icon, Input, Area, Field, Toggle, TagField, Note, sheet, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { cleanUrl, hostOf } from '../clipper/url.mjs';
 import { addBookmark, findBookmark, folders, makeFolder, cleanFolder } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 開表單。傳書籤進來是編輯，傳 { url, title… } 是先填好的新書籤 → 存好的書籤或 undefined */
 export function openBookmark(init = {}) { const old = init.id && store.peek(init.id); return sheet(({ close }) => html`<${Form} init=${old || init} old=${old} close=${close} />`, { title: old ? '編輯書籤' : '收藏網址', size: 's' }).done; }
 

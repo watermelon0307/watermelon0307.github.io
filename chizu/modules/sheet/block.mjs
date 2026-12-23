@@ -2,9 +2,10 @@
 import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { useAsync } from '../../core/ui/hooks.mjs';
+import { useAsync, loadCSS } from '../../core/ui/hooks.mjs';
 import { defineBlock } from '../../editor/registry.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 function SheetBlock(props) {
   const [m, error, again] = useAsync(() => import('./block-view.mjs'), []);
   if (m) return html`<${m.SheetBlock} ...${props} />`;

@@ -1,10 +1,11 @@
 // 附檔：保單、合約、簽證的 PDF。跟照片一樣切成小塊加密；檔名寫在那一筆裡面，所以鎖著也看不到。
 import { html } from '../../core/lib.mjs';
 import { shortId } from '../../core/id.mjs';
-import { IconBtn, Icon, Btn, pickFiles, toast, useAsync } from '../../core/ui.mjs';
+import { IconBtn, Icon, Btn, pickFiles, toast, useAsync, loadCSS } from '../../core/ui.mjs';
 import { during, photoURL } from './safe.mjs';
 import { openSheet } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const MAX = 25, MB = 1048576, slot = (id) => 'file-' + id;
 const sizeText = (n) => (n < MB ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / MB).toFixed(1)} MB`), iconFor = (type) => (/^image\//.test(type) ? 'image' : /pdf/.test(type) ? 'file-text' : 'file');
 // 只有這幾種可以直接在瀏覽器打開；網頁、SVG 之類的可能帶程式，只讓人存下來

@@ -51,7 +51,7 @@ async function bringIn() {
   const [f] = await pickFiles({ accept: '.json,application/json' }); if (!f) return; try { if (f.size > 60e6) throw new Error('這個檔案太大了。'); const { readPet, applyPet } = await import('./share.mjs'), p = readPet(await f.text()), old = remember(), about = ['一套搭配', p.body && `角色「${p.body.title}」`, p.acts.length && `${p.acts.length} 個動作`].filter(Boolean).join('、'); if (!(await confirm({ title: `換成「${p.name}」？`, text: `會加入${about}，現在這一套不會不見。`, ok: '換上' }))) return; await applyPet(p); const step = store.lastTx; toast('換好了', { icon: 'check', action: { label: '復原', run: () => { store.undoStep(step); putBack(old); } } }); } catch (e) { toast(e.message || '讀不懂這個檔案', { tone: 'bad', ms: 5000 }); }
 }
 async function sendOut() { const { packPet } = await import('./share.mjs'), solid = (bodyNow()?.form || 'pic') !== 'pic', p = await packPet(bodyNow()?.title || '我的芝芝'); download(JSON.stringify(p), `${p.name}.chizu-pet.json`, 'application/json'); toast(solid ? '匯出好了，不含模型檔' : '匯出好了', { icon: 'check' }); }
-function reset() { const old = remember(); ['look', 'size', 'nature', 'when', 'touch', 'body', 'holiday', 'skip'].forEach((k) => put(k, undefined)); toast('回到原本的樣子了', { action: { label: '復原', run: () => putBack(old) } }); }
+function reset() { const old = remember(); ['look', 'size', 'nature', 'when', 'touch', 'body', 'holiday', 'skip'].forEach((k) => put(k, undefined)); settings.set('remind.pet', undefined); toast('回到原本的樣子了', { action: { label: '復原', run: () => putBack(old) } }); }
 
 export default function Room({ path, pane }) {
   const tab = TABS.some((t) => t.v === path[0]) ? path[0] : '', [show, setShow] = useState(0), now = usePlay(), on = isOn(); useEffect(() => { checkHoliday(); }, []);

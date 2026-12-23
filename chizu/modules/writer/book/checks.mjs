@@ -3,7 +3,7 @@ import { html, useState, useEffect } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { usePane } from '../../../core/router.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { Btn, Icon, Empty, Skeleton, menu, toast } from '../../../core/ui.mjs';
+import { Btn, Icon, Empty, Skeleton, menu, toast, loadCSS } from '../../../core/ui.mjs';
 import { flat } from '../tree.mjs';
 import { checkAll, replaceIn, TYPES } from '../check.mjs';
 import { defaultRules } from '../tidy.mjs';
@@ -11,6 +11,7 @@ import { partName, peopleOf, placesOf, urlOf } from '../data.mjs';
 import { tidyChanges, openTidy, reviewMany } from '../tidy-view.mjs';
 import { toBlocks } from '../script/format.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const iconOf = (t) => TYPES.find((x) => x.id === t)?.icon || 'circle-alert';
 /** 檢查要看的各部分，照書的順序。短影片把旁白當成內文 */
 export const rowsFor = (book, parts) => flat(parts).filter((r) => r.part.type !== 'volume').map((r) => ({ id: r.part.id, no: r.no, title: partName(book, r.part, parts), blocks: book.style === 'short' ? toBlocks([], { style: 'short', shots: r.part.shots }) : r.part.blocks }));

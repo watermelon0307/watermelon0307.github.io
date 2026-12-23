@@ -1,6 +1,7 @@
 // 執行前給人看的樣子：會改哪幾項、從什麼變成什麼。資料的格式見 core/preview.mjs
 import { html } from '../lib.mjs';
 import { tidyPreview, labelOf, words } from '../preview.mjs';
+import { nameOfId } from '../registry.mjs';
 import { Icon } from './base.mjs';
 import { Md } from './md.mjs';
 import { ObjRow } from './object.mjs';
@@ -15,5 +16,5 @@ export function ToolPreview({ value, max = 30 }) {
 /** 沒有預覽的工具：把要用的參數列出來 */
 export function ToolArgs({ tool, args }) {
   const l = Object.entries(args || {}).filter(([, v]) => v !== '' && v !== null && v !== undefined);
-  return l.length ? html`<dl class="cz-args">${l.map(([k, v]) => html`<div key=${k}><dt>${labelOf(tool?.params?.properties?.[k], k)}</dt><dd>${words(v)}</dd></div>`)}</dl>` : null;
+  return l.length ? html`<dl class="cz-args">${l.map(([k, v]) => html`<div key=${k}><dt>${labelOf(tool?.params?.properties?.[k], k)}</dt><dd>${words(v, nameOfId)}</dd></div>`)}</dl>` : null;
 }

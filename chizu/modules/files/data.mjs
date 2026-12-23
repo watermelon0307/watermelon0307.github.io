@@ -34,8 +34,9 @@ function refsOf(o) {
   const walk = (v, key) => { if (typeof v === 'string') { if (v.includes('blob_')) for (const [id] of v.matchAll(/blob_[0-9A-Z]{26}/g)) add(id, key); } else if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) for (const k in v) walk(v[k], Array.isArray(v) ? key : k); };
   walk(o, ''); cache.set(o, out); return out;
 }
-// 影片封面、聲音波形、模型預覽是程式自己做的，剪貼簿的圖過幾天會自己清掉：都不列出來，只算空間
-const isMade = (o, keys) => [...keys].every((k) => k === 'poster' || (o.kind === 'media' && (k === 'cover' || k === 'peaks')));
+// 影片封面、聲音波形、模型預覽、封起來的膠囊、信件排版、掃描前的原圖是程式自己存的，剪貼簿的圖過幾天會自己清掉：都不列出來，只算空間
+const MADE = { media: ['cover', 'peaks'], capsule: ['sealedId'], mail: ['htmlId'], scan: ['raw'] };
+const isMade = (o, keys) => [...keys].every((k) => k === 'poster' || MADE[o.kind]?.includes(k));
 // 顯示的名字一定帶副檔名：影音的標題沒有、貼上的圖沒有，都照檔案本身補上
 const fullName = (o, f) => { const ext = extFor(f.name, f.mime), t = (o?.title || '').trim() || f.name; return !ext || (extOf(t) && typeOf(t) === typeOf(f.name, f.mime)) ? t : `${t}.${ext}`; };
 function build() {

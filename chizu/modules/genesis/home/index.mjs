@@ -3,13 +3,14 @@ import { html, useEffect, useRef, useState } from '../../../core/lib.mjs';
 import { usePane } from '../../../core/router.mjs';
 import { blobs } from '../../../core/blobs.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { Page, Btn, IconBtn, Icon, Img, Area, Seg, Row, List, Chip, Spinner, useTalk, useFileDrop, useDebounced, pickFiles, sheet, toast, prompt, isPhone, cx } from '../../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Img, Area, Seg, Row, List, Chip, Spinner, useTalk, useFileDrop, useDebounced, pickFiles, sheet, toast, prompt, isPhone, cx, loadCSS } from '../../../core/ui.mjs';
 import { usePlace } from '../../../ai/context.mjs';
 import { modelFor, eyes } from '../generate/model.mjs';
 import { job, loadJob, start, discard } from '../generate/job.mjs';
 import { myApps } from '../apps/list.mjs';
 import { AppIcon, Phone, LookPick, MODES, lookName } from './parts.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 // 靈感：按了填進輸入框，句子裡先把該想到的欄位講好
 export const IDEAS = [['動漫收藏館', 'clapperboard', '動漫收藏館，記錄看過的作品、評分、進度和標籤'], ['OC 管理器', 'users-round', 'OC 管理器，放角色的設定、立繪、關係和故事'], ['日文學習 App', 'languages', '日文學習 App，背單字、看例句，記得哪些還不熟'], ['個人記帳', 'wallet', '個人記帳，記每天的花費和分類，看這個月花到哪裡'], ['遊戲圖鑑', 'gamepad-2', '遊戲圖鑑，記怪物、道具、出現的地點和收集到了沒'], ['虛擬桌寵', 'cat', '虛擬桌寵，可以餵牠、陪牠玩，看牠的心情'], ['專案管理', 'folder-kanban', '專案管理，看板、期限、負責的人和進度'], ['個人網站', 'globe', '個人網站，放自我介紹、作品和文章']];
 const memo = { text: '', mode: null, look: null, images: [] };

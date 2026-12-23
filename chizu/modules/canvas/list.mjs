@@ -1,6 +1,6 @@
 // 畫布清單：每張都是真的縮圖。新增時挑一種開始方式。
 import { html, useState, useMemo } from '../../core/lib.mjs';
-import { Page, Btn, IconBtn, Icon, Search, Seg, Empty, sheet, menu, prompt, usePress, useMore, pickFiles, toast } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Search, Seg, Empty, sheet, menu, prompt, usePress, useMore, pickFiles, toast, loadCSS } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf, routeOf } from '../../core/registry.mjs';
@@ -12,6 +12,7 @@ import { docText } from './doc.mjs';
 import { copyCanvas, removeCanvas } from './bars.mjs';
 import { has } from '../../core/find.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const made = new Map(), docOf = (s) => { if (!made.has(s.id)) made.set(s.id, s.make()); return made.get(s.id); };
 const StartCard = ({ st, onPick }) => html`<button type="button" class="cnv-start" onClick=${() => onPick(st)}><${Thumb} doc=${docOf(st)} px=${200} /><b>${st.name}</b></button>`;
 const BLANK = { id: 'blank', name: '空白', make: () => ({ nodes: [], edges: [] }) };

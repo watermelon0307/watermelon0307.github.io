@@ -13,6 +13,7 @@ const dayIn = (t, ctx) => { const d = dateOf(ctx.now), k = /前天/.test(t) ? -2
 const OTHER = /咖啡|茶|酒|奶|果汁|可樂|湯|飲料|豆漿|汽水|藥/;
 export function water(text, ctx) {
   const t = clean(text); if (t.length > 30 || !past(t) || OTHER.test(t)) return null;
+  if (/習慣|問卷|表單|報告|計畫|目標|紀錄|應用|app|提醒|時間|挑戰|知識|好處|文章|清單|圖$|圖表|(?:做|建立?|設計?|畫|寫|列|查|看|分析|統計|產生)(?:一|個|份|張|看|出)/i.test(t) && !/喝了|喝完/.test(t)) return null;   // 在說喝水這件事，不是剛喝了一杯
   const has = /水/.test(t), a = new RegExp(`(${N})\\s*(cc|c\\.c\\.|ml|毫升|公升|升|l(?![a-z])|大?小?杯|瓶|壺|罐|口)`, 'i').exec(t), did = /喝|補/.test(t) || /^水/.test(t);
   if (!did || (!has && !a)) return null; if (/水費|水果|水電|水族|墨水|香水/.test(t)) return null;
   const args = {}, d = dayIn(t, ctx), n = num(a?.[1]) ?? 1, u = (a?.[2] || '').toLowerCase(); if (d !== dateOf(ctx.now)) args.date = d;

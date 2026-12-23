@@ -2,7 +2,7 @@
 import { html, useMemo } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Page, Btn, IconBtn, Icon, Empty, Ring, Note, confirm, toast } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Empty, Ring, Note, confirm, toast, loadCSS } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import * as safe from './safe.mjs';
 import { checkup, passAge } from './health.mjs';
@@ -12,6 +12,7 @@ import { Avatar, tried } from './parts.mjs';
 import { openGenerator } from './gen-sheet.mjs';
 import { openImport } from './io-sheet.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const useCheck = () => { const items = safe.live.value, oldDays = settings.get('vault.old', 365); return useMemo(() => checkup(items, { oldDays }), [items, oldDays]); };
 export const ageText = (days) => (days < 1 ? '今天才設的' : days < 60 ? `用了 ${days} 天` : days < 730 ? `用了 ${Math.floor(days / 30.4)} 個月` : `用了 ${Math.floor(days / 365)} 年`);
 

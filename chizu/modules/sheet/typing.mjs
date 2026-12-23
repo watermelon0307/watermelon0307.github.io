@@ -1,12 +1,13 @@
 // 打字的地方：格子裡的輸入框、公式列、函式提示、手機上的快捷鍵。兩個輸入框看的是同一份 edit，打哪一個都一樣。
 import { html, useRef, useLayoutEffect, useEffect, useState, useMemo } from '../../core/lib.mjs';
-import { Icon, IconBtn, cx, isTouch } from '../../core/ui.mjs';
+import { Icon, IconBtn, cx, isTouch, loadCSS } from '../../core/ui.mjs';
 import { pieces, helpAt, isFormula, argList, boxText } from './fx.mjs';
 import { inputText } from '../../calc/input.mjs';
 import { typingKey, readyKey, insertAt } from './grid/keys.mjs';
 import { fontOf, widthOf, uiFont, lineHeight } from './text.mjs';
 import { nameOf, one } from './session.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const Ink = ({ text }) => html`${pieces(text).map((p, i) => (p.kind ? html`<span key=${i} class=${'is-' + p.kind} style=${p.tone ? { color: `var(--${p.tone}-ink)` } : undefined}>${p.text}</span>` : p.text))}${text.endsWith('\n') ? ' ' : ''}`;
 const typingIn = (el) => el?.classList?.contains('ss-type') || el?.classList?.contains('ss-fxi');
 /** 讓輸入框跟著 edit 走。正在組字（注音、拼音）時不要去動它的內容，組到一半會斷掉。 */

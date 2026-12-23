@@ -1,6 +1,6 @@
 // 芝芝、指令面板、造物都叫得到的自動化工具。這份開機就載入，所以引擎一律在 run 裡才拿。
 import { store } from '../../core/store.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import { titleOf, Denied } from '../../core/registry.mjs';
 import { fmtRelDay, timeOf } from '../../core/time.mjs';
 import { engine, start, ended } from './live.mjs';
 
@@ -35,10 +35,12 @@ const when = (iso) => `${fmtRelDay(iso)} ${timeOf(iso)}`;
 const line = (m, f) => ({ id: f.id, 名稱: titleOf(f), 觸發: m.describeTrigger(f.trigger), 狀態: f.enabled ? '啟用中' : '已暫停', 下次: (f.enabled && m.nextRuns(f, { count: 1 })[0]) || undefined, 上次: f.lastRun ? `${m.stateInfo(f.lastRun.status).name}（${when(f.lastRun.at)}）` : '還沒跑過' });
 const steps = (m, f) => m.order(f).map((id) => f.nodes.find((n) => n.id === id)).filter((n) => n && !n.off).map((n) => n.name);
 const lacking = (m, f) => m.neededPermissions(m.normalize(f)).filter((p) => !(f.granted || []).includes(p));
-// 沒允許過的權限不能由芝芝代為允許，只能帶使用者去按
-function mustAllow(m, f) {
-  const bad = m.validate(m.normalize(f)).find((x) => x.level === 'error'); if (bad) throw new Error(`「${titleOf(f)}」還不能執行：${bad.text}。打開它設定好再試：#/flow/edit/${f.id}`);
-  const n = lacking(m, f).length; if (n) throw new Error(`「${titleOf(f)}」有 ${n} 項權限還沒經過使用者允許，這只能由使用者自己按。請他打開 #/flow/list ，把這一條的開關打開或按執行，畫面會列出要允許什麼。`);
+// 沒允許過的權限不能由芝芝代為允許。人就在對話前面時，跳出和按「執行」一樣的那一張，由他自己看過、自己按；其他時候說清楚要去哪裡允許
+async function mustAllow(m, f, ctx, ok) {
+  const stop = (text, open) => Object.assign(new Error(text), { open }), bad = m.validate(m.normalize(f)).find((x) => x.level === 'error'); if (bad) throw stop(`「${titleOf(f)}」還不能執行：${bad.text}。打開它設定好再試。`, '#/flow/edit/' + f.id);
+  const n = lacking(m, f).length; if (!n) return f;
+  if (((ctx?.session && !ctx.session.sub) || ctx?.source === 'user') && !document.hidden) { const { askPerms } = await import('./parts.mjs'); if (await askPerms(f, ok)) return store.peek(f.id); throw new Denied('你選擇先不允許，所以沒有執行'); }
+  throw stop(`「${titleOf(f)}」有 ${n} 項權限還沒允許過，要由你自己看過再決定。在「自動化 → 工作流」打開它的開關，就會列出要允許什麼。`, '#/flow/list');
 }
 const doing = async (which) => { const m = await engine(), f = pick(which); return `${titleOf(f)}（${m.describeTrigger(f.trigger)}）\n步驟：${steps(m, f).join(' → ') || '還沒有步驟'}`; };
 const settle = (r, ms) => Promise.race([r.done, new Promise((ok) => setTimeout(() => ok(null), ms))]);
@@ -71,8 +73,8 @@ export const flowTools = [
     async run({ workflow, change }) { const m = await engine(), f = pick(workflow), r = await m.editFlow(f, change), d = m.diffFlows(f, r.flow); if (!d.length) throw new Error('沒有找到可以改的地方。說清楚是哪一步、要改成什麼。'); await m.saveVersion(f.id, '芝芝修改前'); const { id, granted, enabled, ...data } = r.flow, more = m.neededPermissions(r.flow).some((p) => !(f.granted || []).includes(p)); store.update(f.id, { ...data, ...(more && f.enabled ? { enabled: false } : null) }, { label: `修改「${titleOf(f)}」` }); return { message: `改好了：${d.map((x) => x.text).join('；')}${more && f.enabled ? '。多了新的權限，先停用，請使用者看過再打開' : ''}`, ids: [f.id], open: '#/flow/edit/' + f.id, data: { 改動: r.changes || d } }; } },
 
   { name: 'run_workflow', title: '執行自動化', core: true, perm: 'update', keywords: '執行 跑 啟動 現在', desc: '立刻執行一條自動化。preview 為 true 時只預覽、不改任何資料。權限沒允許過的會拒絕，並說明要使用者去哪裡允許。', params: obj({ workflow: WHICH, preview: { type: 'boolean', title: '只預覽', default: false } }, ['workflow']), brief: ({ preview }) => (preview ? '預覽一條自動化' : '立刻執行一條自動化'), preview: ({ workflow }) => doing(workflow),
-    async run({ workflow, preview }) {
-      const m = await start(), f = pick(workflow); if (!preview) mustAllow(m, f);
+    async run({ workflow, preview }, ctx) {
+      const m = await start(); let f = pick(workflow); if (!preview) f = await mustAllow(m, f, ctx, '允許並執行');
       const r = await m.runFlow(f.id, { mode: preview ? 'draft' : 'live', source: 'ai' }), end = await settle(r, 20000), now = end || r.run.peek(), s = m.stateInfo(now.status).name, where = '#/flow/run/' + r.id;
       if (now.status === 'failed' || now.status === 'timed_out') { const d = m.diagnose(now); return { message: `「${titleOf(f)}」${s}：${d.why}`, ids: [f.id], open: '#/flow/doctor/' + r.id, data: { run: r.id, 原因: d.why, 修法: d.steps.map((x) => x.text) } }; }
       return { message: ended(now) ? `「${titleOf(f)}」${preview ? '預覽好了，沒有動到資料' : s}` : `「${titleOf(f)}」${now.status === 'approval' ? '停下來等你確認' : '還在跑'}`, ids: [f.id], open: where, data: { run: r.id, 狀態: s, 每一步: Object.entries(now.nodes).map(([k, n]) => ({ 步驟: f.nodes.find((x) => x.id === k)?.name || k, 狀態: n.status, 結果: n.output ? JSON.stringify(n.output).slice(0, 400) : undefined })) } };
@@ -80,7 +82,7 @@ export const flowTools = [
     match: (t) => byName(t, /^(?:請|幫我)?(?:立刻|馬上|現在)?(?:執行|跑一下|跑|啟動一次|試跑)/) },
 
   { name: 'enable_workflow', title: '啟用自動化', perm: 'update', keywords: '打開 啟用 開始 恢復', desc: '把一條自動化打開，之後會照觸發方式自動執行。權限沒允許過的會拒絕。', params: obj({ workflow: WHICH }, ['workflow']), brief: () => '啟用一條自動化', preview: ({ workflow }) => doing(workflow),
-    async run({ workflow }) { const m = await start(), f = pick(workflow); if (f.enabled) return { message: `「${titleOf(f)}」本來就是啟用的`, ids: [f.id] }; mustAllow(m, f); await m.setEnabled(f.id, true); const next = m.nextRuns(store.peek(f.id), { count: 1 })[0]; return { message: `已啟用「${titleOf(f)}」${next ? `，下次 ${when(next)}` : ''}。芝芝開著的時候才會執行`, ids: [f.id], open: '#/flow/list' }; },
+    async run({ workflow }, ctx) { const m = await start(), f = pick(workflow); if (f.enabled) return { message: `「${titleOf(f)}」本來就是啟用的`, ids: [f.id] }; await mustAllow(m, f, ctx, '允許並啟用'); await m.setEnabled(f.id, true); const next = m.nextRuns(store.peek(f.id), { count: 1 })[0]; return { message: `已啟用「${titleOf(f)}」${next ? `，下次 ${when(next)}` : ''}。芝芝開著的時候才會執行`, ids: [f.id], open: '#/flow/list' }; },
     match: (t) => byName(t, /^(?:請|幫我)?(?:啟用|打開|開啟|恢復|重新啟用)/, 0.93) },
 
   { name: 'pause_workflow', title: '暫停自動化', perm: 'update', keywords: '暫停 停用 關掉 不要再', desc: '暫停一條自動化，不再自動執行；正在跑的那一次會跑完。', params: obj({ workflow: WHICH }, ['workflow']), brief: () => '暫停一條自動化', preview: async ({ workflow }) => `「${titleOf(pick(workflow))}」不會再自動執行，隨時可以再打開。`,

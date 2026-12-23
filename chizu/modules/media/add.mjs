@@ -1,6 +1,6 @@
 // 加進影音庫：選檔案、錄一段、貼連結。
 import { html, signal, useEffect, useRef, useState } from '../../core/lib.mjs';
-import { Btn, Check, Icon, IconBtn, Input, Note, Seg, Spinner, cx, isTouch, menu, pickFiles, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Check, Icon, IconBtn, Input, Note, Seg, Spinner, cx, isTouch, menu, pickFiles, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { go } from '../../core/router.mjs';
 import { fmtRelDay } from '../../core/time.mjs';
 import { ACCEPT, isMedia } from './engine/probe.mjs';
@@ -9,6 +9,7 @@ import { clock } from './logic.mjs';
 import { nowId, voice } from './deck.mjs';
 import { cleanUrl, look } from './links.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const adding = signal([]); // [{ id, name, bad }]
 const SUBS = /\.(srt|vtt|ass|ssa|lrc|sbv)$/i;
 let n = 0;

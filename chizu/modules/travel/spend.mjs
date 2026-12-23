@@ -3,7 +3,7 @@ import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtDate, today } from '../../core/time.mjs';
-import { Btn, Empty, Input, cx, prompt, toast } from '../../core/ui.mjs';
+import { Btn, Empty, Input, cx, prompt, toast, loadCSS } from '../../core/ui.mjs';
 import { hasRates, rateNote, rateOf } from '../calc/rates.mjs';
 import { entries, rates, record, say } from '../ledger/data.mjs';
 import { CODES, money, nameOf } from '../ledger/money.mjs';
@@ -13,6 +13,7 @@ import { attempt, groupBy, sum } from '../home/life/kit.mjs';
 import { currencyOf, trips } from './data.mjs';
 import { daysOfTrip } from './facts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const mine = (t) => (e) => e.links?.some((l) => l.to === t.id), isOut = (e) => !e.type || e.type === 'out';
 export const spentIn = (t) => entries().filter((e) => isOut(e) && mine(t)(e));
 /** 旅行期間記的、還沒放進這一趟的 */

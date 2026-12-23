@@ -17,10 +17,13 @@ source.items　source.fields　source.field(id)　source.item(id)            // 
 source.get(item, 欄位id)　source.text(item, 欄位id)                       // 值；給人看的字
 source.set(ids, 欄位id, 值)　source.setMany([{ id, field, value }])       // 一步可復原。出錯丟 Error('白話')，例如不能重複
 source.create({ title, [欄位id]: 值 }, { before, after })　source.createMany([…])　source.remove(ids)　source.duplicate(ids)
+source.create(值, { strict:true })　source.createMany(列, { strict:true })   // 照「一定要填、不能重複、範圍」檢查，不合就丟 Error；平常在表格裡新增空白列不檢查
+problemsOf(source, 值, { id, whole }) → [{ field, text, hit? }]　dupesOf(source, 欄位)　outside(source, 欄位)   // views/rules.mjs；標題不能重複是 collection.titleUnique
+importProblems(source, body, plan, { match })　applyImport(…, { skip:[第幾列] })   // 匯入前先列出放不進去的
 source.move(ids, { before, after, values })　source.open(item, 'page'|'split'|'tab')　source.menu(item)
 source.stateField　source.done(item)　source.nameOf(id)　source.idOf(名字, 欄位)　source.again()     // again：拿最新的一份（選單、面板裡用）
 source.editable(欄位)　addField　updateField　previewType　changeType　dropField　copyField　moveField   // 只有資料庫有（schema.mjs）
-Field = { id, name, type, icon?, options?:[{ id, name, color, done? }], readonly?, width?, desc?, required?, unique?, def?, formula?, as?, relation?:{ collectionId|kind, many, back? }, rollup?:{ relation, field, fn }, currency?, unit?, decimals?, max?, format?, due? }
+Field = { id, name, type, icon?, options?:[{ id, name, color, done? }], readonly?, width?, desc?, required?, unique?, min?, def?, formula?, as?, relation?:{ collectionId|kind, many, back? }, rollup?:{ relation, field, fn }, currency?, unit?, decimals?, max?, format?, due? }
 type：text longtext number currency percent rating progress check select multi status date daterange time duration tags person relation rollup formula file image url email phone color location vote autonumber json created updated
 ```
 值的樣子：percent／progress 是 0–100（公式算出來的百分比是 0–1）；select／status 存選項 id，multi 是 [id]；tags 是 [字]；person／relation 是 [物件 id]；daterange `{ start, end }`；duration 是分鐘；file／image 是 `[{ blobId 或 url, name, size, mime }]`；location `{ name, lat?, lng? }`；日期 'YYYY-MM-DD' 或帶時差的 ISO。

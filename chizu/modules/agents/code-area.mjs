@@ -2,7 +2,9 @@
 //   <CodeArea value onInput(文字) error=${行號} label="程式" />　focusLine(元素, 行號) 跳到那一行
 // 底下那層 pre 負責撐開大小和上色，上面疊一個透明的輸入框，所以不用同步捲動。
 import { html, useRef, useMemo } from '../../core/lib.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const TOKEN = /(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|\b(const|let|var|return|if|else|for|of|in|while|do|break|continue|function|async|await|new|try|catch|finally|throw|typeof|instanceof|switch|case|default|true|false|null|undefined)\b|\b(input|api|console)\b|\b(\d[\d_.]*)\b/g;
 const TONE = ['', 'c', 's', 'k', 'g', 'n'];
 export function paint(code) {

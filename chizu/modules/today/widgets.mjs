@@ -8,9 +8,10 @@ import { today, addDays, weekOf, WEEK, toDate, timeOf, fmtAgo, fmtDuration, fmtR
 import { occurrences, occurrencesOn, openTasks, tasksOn, setTaskDone, isLate, gapsOn, minutesOn, childrenOf, inboxNow } from '../../core/agenda.mjs';
 import { catName } from '../../core/kinds.mjs';
 import { dueOn, doneOn, valueOn, targetOf, unitOf, measureOf, stepOf, setValue, tap } from '../habits/logic.mjs';
-import { Btn, IconBtn, Icon, Check, Chip, Cat, Row, List, Progress, MonthCal, menu, objectMenu, usePress, useNow, toast, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Check, Chip, Cat, Row, List, Progress, MonthCal, menu, objectMenu, usePress, useNow, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { openCapture } from '../../shell/capture.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 點連結走這一格的導覽；按住 Ctrl／⌘ 開新分頁
 export const Go = ({ to, children, class: c, ...p }) => { const pane = usePane(); return html`<a href=${to} class=${c} ...${p} onClick=${(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); pane.go(to); }}>${children}</a>`; };
 export const Box = ({ title, to, note, action, children }) => html`<section class="td-b"><header><h3>${to ? html`<${Go} to=${to}>${title}<${Icon} n="caret-right" /></${Go}>` : title}</h3>${note && html`<span class="cz-side">${note}</span>`}<span class="sp" />${action}</header>${children}</section>`;

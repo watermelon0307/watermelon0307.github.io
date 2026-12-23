@@ -3,7 +3,7 @@ import { html, useMemo, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 
 import { go, openSplit } from '../../core/router.mjs';
-import { Btn, Row, Search, Field, Input, Toggle, TagField, ColorDots, Icon, Seg, sheet, dialog, popover, menu, toast, confirm, prompt, pickFiles, copyText } from '../../core/ui.mjs';
+import { Btn, Row, Search, Field, Input, Toggle, TagField, ColorDots, Icon, Seg, sheet, dialog, popover, menu, toast, confirm, prompt, pickFiles, copyText, loadCSS } from '../../core/ui.mjs';
 import { INBOX, childFolders, folderPath, makeFolder, homeOf, nameOf, createNote, blocksOf, isSealed } from './data.mjs';
 import * as ops from './ops.mjs';
 import { splitChoices } from './ops.mjs';
@@ -11,6 +11,7 @@ import { ext } from './ext.mjs';
 import { canFloat, floatNote } from './float.mjs';
 import { has } from '../../core/find.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const get = (ids) => [].concat(ids).map((id) => store.peek(id)).filter(Boolean);
 const fail = (e) => toast(e?.message || '沒有完成，再試一次。', { tone: 'bad' });
 
@@ -85,9 +86,10 @@ export async function askExport(anchor, ids) {
 export async function importHere(files, where = {}) {
   const { importFiles } = await import('./files.mjs'), stop = toast('正在讀檔案…', { ms: 60000 });
   try {
-    const { notes, failed } = await importFiles(files, where); stop();
+    const { notes, failed, hints } = await importFiles(files, where); stop();
     if (notes.length) toast(notes.length > 1 ? `匯入 ${notes.length} 則筆記了` : `匯入「${nameOf(notes[0])}」了`, { undo: true });
     if (failed.length) toast(failed[0] + (failed.length > 1 ? `（還有 ${failed.length - 1} 個檔案也打不開）` : ''), { tone: 'warn' });
+    if (hints.length) toast(hints[0] + (hints.length > 1 ? `（還有 ${hints.length - 1} 件類似的）` : ''), { tone: 'warn', ms: 8000 });
     if (notes.length === 1) go('#/notes/' + notes[0].id);
     return notes;
   } catch (e) { stop(); fail(e); return []; }

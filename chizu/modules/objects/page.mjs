@@ -1,34 +1,34 @@
 // 物件頁：上面照種類長得不一樣，下面都是同一套——資料、關係、時間線、圖譜。
 import { html, useState, useEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { kindInfo, titleOf, iconOf, routeOf } from '../../core/registry.mjs';
+import { titleOf, iconOf, routeOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today, diffDays, fmtDate, fmtRelDay, dateOf, timeOf, toDate } from '../../core/time.mjs';
 import { Page, Btn, Icon, Img, Avatar, Empty, EditText, TagField, Progress, objectMenu, cx, lightbox } from '../../core/ui.mjs';
 import { kindSource, collectionSource, Cell, isEmpty, isReadonly, iconFor } from '../../views/index.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { typeInfo, typeKey, picOf } from './types.mjs';
+import { typeInfo, typeKey, typeName, openOf, picOf } from './types.mjs';
 import { mapUrl, useRelations } from './data.mjs';
 import { factsOf } from './relate.mjs';
 import { RelPanel, money, dayText } from './relations.mjs';
 import { openLink, openType, takePicture, addPhotos } from './sheets.mjs';
 
-const HERO_FIELDS = { book: ['author', 'state', 'stars'], place: ['place'], work: ['medium', 'state', 'version', 'made'], item: ['keep', 'warranty'] }, HIDE = new Set(['title', 'tags', 'color', 'pinned', 'cover', 'icon']);
+const HERO_FIELDS = { book: ['author', 'creator', 'state', 'stars'], place: ['place'], work: ['medium', 'state', 'version', 'made'], item: ['keep', 'warranty'] }, HIDE = new Set(['title', 'tags', 'color', 'pinned', 'cover', 'icon']);
 const sourceOf = (o) => { try { return o.kind === 'record' ? collectionSource(o.collectionId) : kindSource(o.kind); } catch { return null; } };
 
 export function ObjectPage({ id }) {
   const o = store.get(id), pane = usePane(), groups = useRelations(id), t = typeInfo(typeKey(o)), title = o ? titleOf(o) : ''; usePlace({ title, ids: [id] });
   // 合併掉的舊連結，直接帶到留下來的那一個
-  const moved = o?.mergedInto && store.peek(o.mergedInto) && !store.peek(o.mergedInto).deletedAt ? o.mergedInto : null, home = o && routeOf(o), elsewhere = home && !home.startsWith('#/objects/') ? home : null;
-  useEffect(() => { if (moved) pane.go(routeOf(store.peek(moved)) || '#/objects/' + moved, { replace: true }); else if (o?.kind === 'person' && !o.deletedAt) pane.go(home, { replace: true }); }, [moved, o?.kind]);
+  const moved = o?.mergedInto && store.peek(o.mergedInto) && !store.peek(o.mergedInto).deletedAt ? o.mergedInto : null, home = o && openOf(o), elsewhere = home && !home.startsWith('#/objects/') ? home : null;
+  useEffect(() => { if (moved) pane.go(openOf(store.peek(moved)), { replace: true }); else if (o?.kind === 'person' && !o.deletedAt) pane.go(home, { replace: true }); }, [moved, o?.kind]);
   if (!o || o.deletedAt) return html`<${Page} title="萬物" back=${() => pane.go('#/objects')}><${Empty} icon=${o ? 'trash' : 'question'} title=${o ? `「${title}」在垃圾桶裡` : '找不到這個東西'} text=${o ? '放回來就能繼續看。' : '可能在別的裝置上，或已經刪掉了。'} action=${o ? html`<${Btn} onClick=${() => store.restore(id)}>放回來</${Btn}>` : html`<${Btn} onClick=${() => pane.go('#/objects')}>回萬物</${Btn}>`} /></${Page}>`;
-  const link = () => openLink(id), setPic = async () => { const p = await takePicture(); if (p) store.update(id, { cover: p }, { label: '換圖片' }); }, more = objectMenu(o, { extra: [{ label: '加照片', icon: 'images', run: () => addPhotos(id) }, { label: picOf(o) ? '換封面圖片' : '放封面圖片', icon: 'image', run: setPic }, o.cover && { label: '拿掉封面圖片', icon: 'x', run: () => store.update(id, { cover: null }, { label: '拿掉圖片' }) }, elsewhere && { label: `到${kindInfo(o.kind).name}的頁面`, icon: 'arrow-square-out', run: () => pane.go(elsewhere) }, t?.custom && { label: '改這個種類的欄位', icon: 'sliders-horizontal', run: () => openType(t.set.id) }].filter(Boolean), hide: ['open', 'link', 'rename', 'tags'] });
+  const link = () => openLink(id), setPic = async () => { const p = await takePicture(); if (p) store.update(id, { cover: p }, { label: '換圖片' }); }, more = objectMenu(o, { extra: [{ label: '加照片', icon: 'images', run: () => addPhotos(id) }, { label: picOf(o) ? '換封面圖片' : '放封面圖片', icon: 'image', run: setPic }, o.cover && { label: '拿掉封面圖片', icon: 'x', run: () => store.update(id, { cover: null }, { label: '拿掉圖片' }) }, elsewhere && { label: `到${typeName(o)}的頁面`, icon: 'arrow-square-out', run: () => pane.go(elsewhere) }, t?.custom && { label: '改這個種類的欄位', icon: 'sliders-horizontal', run: () => openType(t.set.id) }].filter(Boolean), hide: ['open', 'link', 'rename', 'tags'] });
   const Hero = HEROES[t?.key] || Plain, facts = factsOf(groups, today()), source = sourceOf(o);
   return html`<${Page} title=" " class=${cx('ob ob-page', 'is-' + (t?.key || 'other'))} wide back=${pane.size === 'narrow' || !elsewhere ? () => pane.go(t && t.key !== 'event' ? '#/objects/type/' + t.key : '#/objects') : undefined} more=${more}>
     <div class="ob-one"><div class="ob-l"><${Hero} o=${o} t=${t} source=${source} facts=${facts} groups=${groups} setPic=${setPic} /><${Info} o=${o} source=${source} skip=${HERO_FIELDS[t?.key]} /></div><div class="ob-r"><${RelPanel} id=${id} o=${o} groups=${groups} onLink=${link} /></div></div></${Page}>`;
 }
 const Name = ({ o }) => html`<${EditText} tag="h1" class="ob-name" value=${o.title} placeholder=${titleOf(o)} onSave=${(title) => title && store.update(o.id, { title }, { label: '改名' })} />`;
-const KindTag = ({ o, t }) => html`<span class="ob-kind"><${Icon} n=${t?.icon || iconOf(o)} />${t?.name || kindInfo(o.kind).name}</span>`;
+const KindTag = ({ o, t }) => html`<span class="ob-kind"><${Icon} n=${t?.icon || iconOf(o)} />${typeName(o)}</span>`;
 const Picture = ({ o, setPic, class: c, children }) => { const p = picOf(o); return p ? html`<button type="button" class=${cx('ob-hp', c)} aria-label="看大圖" onClick=${() => lightbox([{ id: p, title: titleOf(o) }])}><${Img} id=${p} alt=${titleOf(o)} /></button>` : html`<button type="button" class=${cx('ob-hp is-none', c)} onClick=${setPic} aria-label="放圖片">${children || html`<${Icon} n="image" size=${24} />`}</button>`; };
 // 一排重點數字：有的才列
 const Facts = ({ list }) => { const l = list.filter((x) => x && x[0]); return l.length ? html`<dl class="ob-facts">${l.map(([n, name]) => html`<div key=${name}><dt>${name}</dt><dd>${n}</dd></div>`)}</dl>` : null; };
@@ -39,7 +39,7 @@ function Place({ o, t, facts, setPic }) {
     <${Facts} list=${[facts.times && [`${facts.times} 次`, '去過'], facts.last && [shortDay(facts.last), '上次'], facts.next && [shortDay(facts.next), '下次'], facts.spent && [money(facts.spent), '花費']]} /><div class="ob-acts"><a class="cz-btn is-soft sz-m" href=${mapUrl(o)} target="_blank" rel="noopener"><${Icon} n="map-trifold" />開地圖</a><${Btn} icon="images" onClick=${() => addPhotos(o.id)}>加照片</${Btn}></div></header>`;
 }
 const cell = (o, source, id, onlyValue) => { const f = source?.field?.(id) || source?.fields?.find((x) => x.id === id); return f ? html`<${Cell} field=${f} value=${source.get(o, id)} item=${o} source=${source} placeholder=${onlyValue || f.name} onChange=${isReadonly(f) ? undefined : (v) => source.set(o.id, id, v)} />` : null; };
-function Book({ o, t, source, setPic, facts }) { return html`<header class="ob-hero is-book"><${Picture} o=${o} setPic=${setPic}><em>${titleOf(o)}</em></${Picture}><div><${KindTag} o=${o} t=${t} /><${Name} o=${o} /><div class="ob-by">${cell(o, source, 'author', '作者')}</div><div class="ob-state">${cell(o, source, 'state', '讀到哪')}${cell(o, source, 'stars')}</div>${facts.notes > 0 && html`<p class="ob-sub">${facts.notes} 篇心得和摘錄</p>`}</div></header>`; }
+function Book({ o, t, source, setPic, facts }) { return html`<header class="ob-hero is-book"><${Picture} o=${o} setPic=${setPic}><em>${titleOf(o)}</em></${Picture}><div><${KindTag} o=${o} t=${t} /><${Name} o=${o} /><div class="ob-by">${cell(o, source, source?.field?.('creator') ? 'creator' : 'author', '作者')}</div><div class="ob-state">${cell(o, source, 'state', '讀到哪')}${cell(o, source, 'stars')}</div>${facts.notes > 0 && html`<p class="ob-sub">${facts.notes} 篇心得和摘錄</p>`}</div></header>`; }
 function Work({ o, t, source, setPic }) { const state = source?.field?.('state')?.options?.find((x) => x.id === o.props?.state), made = [source?.field?.('medium')?.options?.find((x) => x.id === o.props?.medium)?.name, o.props?.version, o.props?.made && fmtDate(o.props.made, { year: true, week: false }), state?.name].filter(Boolean).join('・'); return html`<header class="ob-hero is-work"><${Picture} o=${o} setPic=${setPic}><${Icon} n="image" size=${26} /><span>放上作品</span></${Picture}><${KindTag} o=${o} t=${t} /><${Name} o=${o} />${made && html`<p class="ob-sub">${made}</p>`}</header>`; }
 function Item({ o, t, setPic, groups }) {
   const p = o.props || {}, left = p.warranty ? diffDays(today(), p.warranty) : null, whole = p.bought && p.warranty ? diffDays(p.bought, p.warranty) : 0, spot = groups.find((g) => g.key === 'place')?.items.find((i) => i.rel === '收在');

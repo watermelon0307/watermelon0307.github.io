@@ -7,7 +7,7 @@ import { runTool, tools } from '../../core/registry.mjs';
 import { go, usePane } from '../../core/router.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { decodeText } from '../../calc/csv.mjs';
-import { Btn, IconBtn, Icon, Seg, Select, Field, Progress, Empty, Note, Spinner, EditText, Page, sheet, menu, confirm, toast, download, pickObject, useAsync, useMore, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Seg, Select, Field, Progress, Empty, Note, Spinner, EditText, Page, sheet, menu, confirm, toast, download, pickObject, useAsync, useMore, cx, loadCSS } from '../../core/ui.mjs';
 import { DropZone } from '../toolbox/parts.mjs';
 import { detect, nameOfLang } from './langs.mjs';
 import { TONES, chooseWay, waysFor } from './engine.mjs';
@@ -15,6 +15,7 @@ import { FORMATS, columnsOf, formatOf, plainSeg, splitDoc } from './doc-parts.mj
 import { isRunning, jobs, partsOf, runDoc, stopDoc } from './doc-run.mjs';
 import { Closed, LangPick, Pair, Shell } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const ACCEPT = '.md,.markdown,.txt,.srt,.vtt,.csv,.tsv,.docx';
 export const doneOf = (d) => (d.out || []).filter(Boolean).length;
 /** 建立一份要翻的文件。source 是文字，或 Word 的 bytes */

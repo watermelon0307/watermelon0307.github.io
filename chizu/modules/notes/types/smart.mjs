@@ -1,12 +1,13 @@
 // AI 智能筆記：上面一格一直幫你整理好——這則在說什麼、接下來做什麼、和哪些筆記有關。沒有模型時用這台裝置上的方法，會寫明。
 import { html, useEffect, useRef, useState } from '../../../core/lib.mjs';
-import { Btn, Icon, IconBtn, Chip } from '../../../core/ui.mjs';
+import { Btn, Icon, IconBtn, Chip, loadCSS } from '../../../core/ui.mjs';
 import { summarize, extractTasks, suggestTags } from '../../../text/index.mjs';
 import { blocksToText } from '../../../fmt/blocks.mjs';
 import { ready, askModel } from '../ai/engine.mjs';
 import { openJob } from '../ai/index.mjs';
 import { sigOf } from './convert.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const REST = 12000, ENOUGH = 60;
 const local = (text) => ({ by: 'local', text: summarize(text, { mode: 'short' }).text, next: extractTasks(text).slice(0, 3).map((t) => t.title).filter(Boolean) });
 async function digest(note, text) {

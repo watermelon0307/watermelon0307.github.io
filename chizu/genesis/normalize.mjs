@@ -71,7 +71,8 @@ function nodes(v, ctx) { return (typeof v === 'string' ? [{ type: 'text', props:
 const asChildren = (v) => (Array.isArray(v) ? v : plain(v) ? [v] : []);
 function node(raw, ctx) {
   if (typeof raw === 'string') raw = { type: 'text', props: { text: raw } }; if (!plain(raw)) return null;
-  const want = String(raw.type ?? raw.component ?? ''), type = compOf(want) ? want : compOf(key(want)) ? key(want) : ALIAS[key(want)] || want, d = compOf(type), out = { id: typeof raw.id === 'string' && raw.id && !ctx.seen.has(raw.id) ? raw.id : nodeId(), type };
+  // 只有標題和內容、沒有一項一項的手風琴，其實是一個摺疊
+  const want = String(raw.type ?? raw.component ?? ''), shut = key(want) === 'accordion' && !raw.items && !raw.props?.items && !raw.data && !!(raw.title || raw.props?.title || raw.children?.length), type = shut ? 'fold' : compOf(want) ? want : compOf(key(want)) ? key(want) : ALIAS[key(want)] || want, d = compOf(type), out = { id: typeof raw.id === 'string' && raw.id && !ctx.seen.has(raw.id) ? raw.id : nodeId(), type };
   if (type !== want) ctx.note(`元件「${want}」改成「${type}」。`); ctx.seen.add(out.id);
   const props = { ...(plain(raw.props) ? raw.props : null) }, known = new Set((d?.props || []).map((p) => p.id));
   // 屬性直接寫在節點上：認得的搬進 props

@@ -32,13 +32,16 @@ test('區塊操作', { timeout: 58000 }, async (t) => {
 
     await t.test('轉成待辦：兩邊同步勾選，復原也一起', async () => {
       const ed = await start([P('明天交報告'), P('別的')]);
-      const task = (f) => page.evaluate(async (f) => { const { store } = await import('/chizu/core/store.mjs'), id = window.lab.blocks[0].taskId, t = store.peek(id); if (f) { const a = await import('/chizu/core/agenda.mjs'); a.setTaskDone(id, f === 'done'); } return { title: t?.title, status: store.peek(id)?.status, due: t?.due }; }, f);
+      const task = (f) => page.evaluate(async (f) => { const { store } = await import('/chizu/core/store.mjs'), id = window.lab.blocks[0].taskId, t = store.peek(id); if (f) { const a = await import('/chizu/core/agenda.mjs'); a.setTaskDone(id, f === 'done'); } return { title: t?.title, status: store.peek(id)?.status, due: t?.due, at: t?.plannedAt?.slice(0, 16) }; }, f);
       await ed.caret(0, 1); await key('Control+/'); await page.waitForTimeout(80); await page.click('.cz-menu button:has-text("轉成待辦")'); await page.waitForTimeout(80);
-      assert.equal((await ed.blocks())[0].type, 'checkbox'); const made = await task(); assert.equal(made.title, '明天交報告'); assert.ok(made.due);
+      assert.equal((await ed.blocks())[0].type, 'checkbox'); const made = await task(); assert.equal(made.title, '交報告'); assert.ok(made.due); assert.equal((await ed.blocks())[0].content, '明天交報告');        // 筆記那一行的字不動
       await page.click('#lab .ed-mk'); assert.equal((await task()).status, 'done'); assert.equal((await ed.blocks())[0].checked, true);
       await task('todo'); await page.waitForTimeout(40); assert.equal(await page.locator('#lab .ed-mk').getAttribute('aria-checked'), 'false');
       await page.click('#lab .ed-mk'); await ed.caret(1, 1); await key('Control+z'); assert.equal((await task()).status, 'todo');
-      await ed.caret(0, 5); await ed.type('A'); await page.waitForTimeout(850); assert.equal((await task()).title, '明天交報告A'); assert.equal(await page.locator('#lab .ed-due').innerText(), '明天');          // 筆記裡改了字，待辦的名稱也跟著改
+      await ed.caret(0, 5); await ed.type('A'); await page.waitForTimeout(850); assert.equal((await task()).title, '交報告A'); assert.equal(await page.locator('#lab .ed-due').innerText(), '明天');          // 筆記裡改了字，待辦的名稱也跟著改
+      const two = await start([P('交設計稿 明天下午三點')]); await two.caret(0, 1); await key('Control+/'); await page.waitForTimeout(80); await page.click('.cz-menu button:has-text("轉成待辦")'); await page.waitForTimeout(80);
+      const got = await task(); assert.deepEqual([got.title, got.at], ['交設計稿', made.due + 'T15:00']); assert.equal(await page.locator('#lab .ed-due').innerText(), '明天 15:00');       // 幾點也帶過去
+      await two.caret(0, 12); await key('Backspace'); await key('Backspace'); await two.type('四點'); await page.waitForTimeout(850); assert.deepEqual([(await task()).at, (await task()).title], [made.due + 'T16:00', '交設計稿']);          // 改了時間，待辦也跟著改
     });
 
     await t.test('放在面板裡：Esc 先收小選單、再選整塊，Tab 是縮排，都不會關掉面板', async () => {

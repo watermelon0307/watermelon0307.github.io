@@ -1,6 +1,8 @@
 // 縮圖：看到才畫，一張一張來；離開畫面很遠就把圖放掉，幾千頁也不會吃光記憶體。
 import { html, useRef, useEffect } from '../../core/lib.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
+
+loadCSS(new URL('./style.css', import.meta.url).href);
 const queue = []; let busy = false;
 async function pump() { if (busy) return; busy = true; while (queue.length) { const job = queue.pop(); if (!job.off) try { await job.run(); } catch { /* 這一張畫不出來就留白 */ } } busy = false; }
 /** w：畫出來的寬度（CSS 像素） */

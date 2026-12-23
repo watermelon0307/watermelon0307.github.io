@@ -2,7 +2,7 @@
 // 不會無限催：追蹤最多問設定的次數，結束時只再問一次「做完了嗎」；開始、完成或取消後就停。
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { titleOf } from '../../../core/registry.mjs';
+import { titleOf, isOn } from '../../../core/registry.mjs';
 import { calTz, occurrences, occurrenceByKey, isTaskOpen, setTaskDone } from '../../../core/agenda.mjs';
 import { addDays, ymd } from '../../../core/time.mjs';
 import { toast } from '../../../core/ui/overlay.mjs';
@@ -20,7 +20,7 @@ const join = (ev) => ev.url && { id: 'join', label: '加入會議', run: () => w
 export async function eventReminders({ from, to }) {
   const tz = calTz(), base = { from, to, tz, defaults: [], allDayAt: settings.peek('cal.allDayAt', '09:00') }, all = store.all('event', { veiled: true }).filter((e) => !['done', 'cancelled'].includes(e.status) || e.recurrence), nap0 = naps();
   const plain = all.filter((e) => !e.quiet?.on), own = all.filter((e) => e.quiet?.on);
-  const list = [...remindersFor(plain, { ...base, quiet: quietNow() }), ...own.flatMap((e) => remindersFor([e], { ...base, quiet: { from: e.quiet.from, to: e.quiet.to } })), ...remindersFor(store.all('task', { veiled: true }).filter(isTaskOpen), { ...base, quiet: quietNow() })];
+  const list = [...remindersFor(plain, { ...base, quiet: quietNow() }), ...own.flatMap((e) => remindersFor([e], { ...base, quiet: { from: e.quiet.from, to: e.quiet.to } })), ...remindersFor(store.all('task', { veiled: true }).filter((t) => isTaskOpen(t) && (store.veiled(t) || !isOn('tasks'))), { ...base, quiet: quietNow() })];   // 待辦自己會提醒，這裡只補它看不到的（上鎖的）
   const out = list.map((r) => card(r, nap0)).filter(Boolean);
   for (const [key, at] of Object.entries(nap0)) { const t = ms(at), o = t >= from && t <= to ? occurrenceByKey(key) : null; if (o && !closed(o.event.status)) out.push(napCard(o, t)); }
   return [...out, ...endings(from, to)];
@@ -29,15 +29,16 @@ export async function eventReminders({ from, to }) {
 function card(r, nap0) {
   const at = ms(r.at), o = r.occurrence, ev = o?.event || r.event; if (!ev) return null; if (ev.kind === 'task' || r.event?.kind === 'task') return taskCard(r, ev.kind === 'task' ? ev : r.event);
   if (closed(ev.status)) return null; const napAt = nap0[o.key]; if (napAt && at <= ms(napAt)) return null; const span = saySpan(o.startAt, o.endAt), key = `${r.key}@${o.startAt.slice(0, 16)}`, title = titleOf(ev), open = `#/calendar/${localDay(o.startAt)}/${ev.id}`, extra = { channel: r.channel, icon: 'calendar-clock', open, key, at, event: o.key };
-  if (store.veiled(ev)) return { ...extra, icon: 'lock-keyhole', title: '上鎖的行程', body: o.allDay ? sayDay(localDay(o.startAt)) : span, urgent: r.urgent, actions: [] };   // 鎖著的空間：時間照提醒，地點和內容不寫出來
+  if (store.veiled(ev)) return { ...extra, icon: 'lock-keyhole', title: '上鎖的行程', body: o.allDay ? sayDay(localDay(o.startAt)) : span, urgent: r.urgent, veiled: true, actions: [] };   // 鎖著的空間：時間照提醒，地點和內容不寫出來
   const ask = r.kind === 'followup' || (r.kind === 'start' && ev.followUp?.enabled);
+  const nap10 = () => { const n = nap(o, 10); toast('10 分鐘後再提醒你', { undo: n.undo }); }; Object.assign(extra, { ask, done: () => finish(o), later: ask || r.kind === 'start' ? () => snooze(o, 10) : nap10 });
   if (ask) return { ...extra, title: `「${title}」開始了嗎？`, body: r.kind === 'followup' && r.attempt >= r.attempts ? '這是最後一次問，之後不會再催' : [span, ev.location].filter(Boolean).join('・'), actions: [{ id: 'start', label: '開始執行', run: () => start(o) }, { id: 'd10', label: '延後10分', run: () => snooze(o, 10) }, { id: 'd30', label: '延後30分', run: () => snooze(o, 30) }, { id: 'plan', label: '重新安排', run: () => openPlan('free', { event: o }) }] };
-  const text = ev.reminders?.find((x) => x.offsetMinutes === r.offsetMinutes)?.text, acts = r.kind === 'start' ? [join(ev), { id: 'start', label: '開始執行', run: () => start(o) }, { id: 'd10', label: '延後10分', run: () => snooze(o, 10) }] : [join(ev), { id: 'open', label: '看詳細', run: () => openEvent(o) }, { id: 'nap', label: '10 分鐘後再提醒', run: () => { const n = nap(o, 10); toast('10 分鐘後再提醒你', { undo: n.undo }); } }];
+  const text = ev.reminders?.find((x) => x.offsetMinutes === r.offsetMinutes)?.text, acts = r.kind === 'start' ? [join(ev), { id: 'start', label: '開始執行', run: () => start(o) }, { id: 'd10', label: '延後10分', run: () => snooze(o, 10) }] : [join(ev), { id: 'open', label: '看詳細', run: () => openEvent(o) }, { id: 'nap', label: '10 分鐘後再提醒', run: nap10 }];
   return { ...extra, title: text ? `${title}：${text}` : title, body: [r.text, o.allDay ? '' : span, where(ev)].filter(Boolean).join('・'), urgent: r.urgent, actions: acts.filter(Boolean) };
 }
-const napCard = (o, at) => ({ key: `nap:${o.key}:${at}`, at, urgent: true, icon: 'calendar-clock', event: o.key, open: `#/calendar/${localDay(o.startAt)}/${o.event.id}`, title: titleOf(o.event), body: ['你說晚點再提醒', saySpan(o.startAt, o.endAt)].join('・'), actions: [{ id: 'start', label: '開始執行', run: () => start(o) }, { id: 'done', label: '已經完成', run: () => finish(o) }, { id: 'd10', label: '延後10分', run: () => snooze(o, 10) }, { id: 'plan', label: '重新安排', run: () => openPlan('free', { event: o }) }] });
+const napCard = (o, at) => ({ key: `nap:${o.key}:${at}`, at, urgent: true, icon: 'calendar-clock', event: o.key, open: `#/calendar/${localDay(o.startAt)}/${o.event.id}`, title: titleOf(o.event), body: ['你說晚點再提醒', saySpan(o.startAt, o.endAt)].join('・'), done: () => finish(o), later: () => snooze(o, 10), actions: [{ id: 'start', label: '開始執行', run: () => start(o) }, { id: 'done', label: '已經完成', run: () => finish(o) }, { id: 'd10', label: '延後10分', run: () => snooze(o, 10) }, { id: 'plan', label: '重新安排', run: () => openPlan('free', { event: o }) }] });
 function endings(from, to) {
   const a = ymd(new Date(from)), b = ymd(new Date(to));
   return occurrences(addDays(a, -1), b, { all: true }).filter((o) => o.event.followUp?.enabled && !o.allDay && !['done', 'cancelled'].includes(o.event.status) && ms(o.endAt) >= from && ms(o.endAt) <= to).map((o) => ({ key: `end:${o.key}@${o.endAt.slice(0, 16)}`, at: ms(o.endAt), icon: 'circle-check', event: o.key, open: `#/calendar/${localDay(o.startAt)}/${o.event.id}`, title: `「${titleOf(o.event)}」做完了嗎？`, body: '只問這一次', actions: [{ id: 'done', label: '已經完成', run: () => finish(o) }, { id: 'plan', label: '重新安排', run: () => openPlan('free', { event: o }) }] }));
 }
-function taskCard(r, t) { const block = !!t.plannedAt && !t.due, at = ms(r.at); return { key: r.key, at, icon: 'list-checks', open: `#/tasks/${t.id}`, title: titleOf(t), body: block ? `排在 ${localTime(t.plannedAt)}` : r.text || (t.due ? `${sayDay(t.due)}到期` : ''), urgent: r.urgent, channel: r.channel, actions: [{ id: 'done', label: '做完了', run: () => { setTaskDone(t.id, true); toast(`「${titleOf(t)}」完成了`, { undo: true }); } }, { id: 'open', label: '打開', run: () => go(`#/tasks/${t.id}`) }] }; }
+function taskCard(r, t) { if (store.veiled(t)) return { key: r.key, at: ms(r.at), icon: 'lock-keyhole', open: '#/tasks', title: '上鎖的待辦', body: '', urgent: r.urgent, channel: r.channel, veiled: true, actions: [] }; const block = !!t.plannedAt && !t.due, at = ms(r.at); return { key: r.key, at, icon: 'list-checks', open: `#/tasks/${t.id}`, title: titleOf(t), body: block ? `排在 ${localTime(t.plannedAt)}` : r.text || (t.due ? `${sayDay(t.due)}到期` : ''), urgent: r.urgent, channel: r.channel, actions: [{ id: 'done', label: '做完了', run: () => { setTaskDone(t.id, true); toast(`「${titleOf(t)}」完成了`, { undo: true }); } }, { id: 'open', label: '打開', run: () => go(`#/tasks/${t.id}`) }] }; }

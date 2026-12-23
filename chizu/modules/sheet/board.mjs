@@ -1,6 +1,6 @@
 // 打開一本試算表的畫面：格子在中間，工具在四周。寬螢幕的面板靠右，窄螢幕從下面出來，都不蓋住整張表，邊看邊調。
 import { html, useState, useRef, useLayoutEffect, useEffect } from '../../core/lib.mjs';
-import { Icon, IconBtn, Btn, Skeleton, Empty, toast, cx, isTouch, useLatest, useFileDrop } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Skeleton, Empty, toast, cx, isTouch, useLatest, useFileDrop, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { usePane, useBare, go } from '../../core/router.mjs';
 import { usePlace } from '../../ai/context.mjs';
@@ -16,6 +16,7 @@ import { onCopy, onPaste } from './clipboard.mjs';
 import { Charts, startChart } from './charts.mjs';
 import * as ops from './ops.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 很大的表要一兩秒才排得好，先讓外框出來。 */
 export function useSession(id, opts) {
   const [s, set] = useState(null);

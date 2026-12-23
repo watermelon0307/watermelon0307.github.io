@@ -1,6 +1,6 @@
 // 上面一條（名字、復原、縮放、分享）和下面一條（工具）。畫筆的顏色粗細只有在畫的時候才出現。
 import { html } from '../../core/lib.mjs';
-import { Icon, IconBtn, Btn, EditText, Slider, Toggle, menu, popover, toast, headEnd, headStart, showKey, pickFiles } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, EditText, Slider, Toggle, menu, popover, toast, headEnd, headStart, showKey, pickFiles, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { route } from '../../core/router.mjs';
@@ -10,6 +10,7 @@ import { openShapes, openInsert, addFiles } from './insert.mjs';
 import { framesOf } from './doc.mjs';
 import { pair } from './live.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const later = (file, name) => (...a) => import(file).then((m) => m[name](...a));
 export const openExport = later('./export.mjs', 'openExport'), present = later('./present.mjs', 'present'), openTimeline = later('./timeline.mjs', 'openTimeline'), shareLive = later('./together.mjs', 'shareLive');
 

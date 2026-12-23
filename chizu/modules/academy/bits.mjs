@@ -4,10 +4,11 @@ import { go, usePane } from '../../core/router.mjs';
 import { isOn, runTool, tools } from '../../core/registry.mjs';
 import { canSpeak, speak, speaking, stopSpeak, voices } from '../../core/speech.mjs';
 import { LANGS } from './bank/index.mjs';
-import { IconBtn, Page, Seg, cx, toast } from '../../core/ui.mjs';
+import { IconBtn, Page, Seg, cx, toast, loadCSS } from '../../core/ui.mjs';
 import { dateOf, diffDays, timeOf, today } from '../../core/time.mjs';
 import { courseOf, isMoved, isOff, logStudy } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const TABS = [{ v: '', label: '今天' }, { v: 'timetable', label: '課表' }, { v: 'lang', label: '語言' }, { v: 'exams', label: '考試' }, { v: 'read', label: '教材' }];
 /** 有分頁列的主要頁面。次要的地方（作業、口語、學習檔案）收在「更多」 */
 export function Frame({ tab = '', title, more = [], children, ...p }) {

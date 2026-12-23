@@ -13,8 +13,8 @@ export const TICKETS = [{ v: 'flight', label: '飛機', icon: 'plane' }, { v: 't
 export const typeOf = (v) => TICKETS.find((x) => x.v === v) || TICKETS[3];
 export const TONES = ['sea', 'matcha', 'strawberry', 'caramel', 'taro', 'cheese'];
 export const trips = defineBook({ system: 'travel', part: 'trip', title: '旅行', icon: 'luggage', color: 'sea', fields: [field('start', '出發', 'date'), field('end', '回來', 'date'), field('place', '去哪裡', 'text'), field('budget', '預算', 'number'), field('currency', '當地的錢', 'text')] });
-export const stops = defineBook({ system: 'travel', part: 'stop', title: '旅行的地方', icon: 'map-pin', color: 'sea', fields: [field('tripId', '哪一趟', 'text'), field('date', '哪天', 'date'), field('at', '幾點', 'text'), field('done', '去過了', 'checkbox'), field('note', '備註', 'longtext')] });
-export const tickets = defineBook({ system: 'travel', part: 'ticket', title: '票券', icon: 'ticket', color: 'caramel', fields: [field('tripId', '哪一趟', 'text'), field('type', '種類', 'select', { options: TICKETS.map((x) => option(x.v, x.label)) }), field('date', '哪天', 'date'), field('at', '幾點', 'text'), field('from', '從', 'text'), field('to', '到', 'text'), field('toDate', '到哪天', 'date'), field('toAt', '到幾點', 'text'), field('code', '訂位代號', 'text'), field('price', '價錢', 'number')] });
+export const stops = defineBook({ system: 'travel', part: 'stop', title: '旅行的地方', icon: 'map-pin', color: 'sea', fields: [field('tripId', '哪一趟', 'text', { hidden: true }), field('date', '哪天', 'date'), field('at', '幾點', 'text'), field('done', '去過了', 'checkbox'), field('note', '備註', 'longtext')] });
+export const tickets = defineBook({ system: 'travel', part: 'ticket', title: '票券', icon: 'ticket', color: 'caramel', fields: [field('tripId', '哪一趟', 'text', { hidden: true }), field('type', '種類', 'select', { options: TICKETS.map((x) => option(x.v, x.label)) }), field('date', '哪天', 'date'), field('at', '幾點', 'text'), field('from', '從', 'text'), field('to', '到', 'text'), field('toDate', '到哪天', 'date'), field('toAt', '到幾點', 'text'), field('code', '訂位代號', 'text'), field('price', '價錢', 'number')] });
 
 // ── 一趟 ──
 export const toneOf = (t) => (TONES.includes(t?.color) ? t.color : 'sea');

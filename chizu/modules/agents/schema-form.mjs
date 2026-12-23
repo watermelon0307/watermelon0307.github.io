@@ -2,8 +2,9 @@
 //   <SchemaForm schema value onChange errors/>　start(schema) → 預設值　verify(schema, value) → { value, errors:{ 欄位: 說明 } }
 import { html, useState } from '../../core/lib.mjs';
 import { check } from '../../core/schema.mjs';
-import { Field, Input, Area, Select, Toggle, Seg, Chip } from '../../core/ui.mjs';
+import { Field, Input, Area, Select, Toggle, Seg, Chip, loadCSS } from '../../core/ui.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const typeOf = (s) => { const t = [].concat(s?.type || []).filter((x) => x !== 'null'); return s?.enum ? 'enum' : t[0] || (s?.properties ? 'object' : s?.items ? 'array' : 'string'); };
 const nice = (id, s) => s?.title || id.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ');
 const LONG = /text|body|content|message|prompt|description|html|markdown|內容|說明|訊息/i;

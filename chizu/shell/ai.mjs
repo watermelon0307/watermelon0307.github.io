@@ -15,4 +15,4 @@ effect(() => {
   else if (over && (!on || w || here)) { const o = over; over = null; o.close(); }
 });
 // 從任何地方把一句話交給芝芝
-export async function ask(text, opts = {}) { showAI(true); const { session, setPersona } = await import('../modules/chat/session.mjs'); if (opts.persona) setPersona(opts.persona); const s = session(); if (s.busy.peek()) s.stop(); return s.send(text, opts); }
+export async function ask(text, opts = {}) { showAI(true); const { session, setPersona } = await import('../modules/chat/session.mjs'); if (opts.persona) setPersona(opts.persona); return session().interrupt(text, opts); }

@@ -8,6 +8,7 @@ import { mdToBlocks } from '../../fmt/md.mjs';
 import { viewInfo } from '../../views/registry.mjs';
 import { fill } from './format.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const css = (...l) => Promise.all(l.map((p) => loadCSS(new URL(p, import.meta.url).href)));
 /** 用到才載入畫法；載不到就留白，不讓整頁壞掉 */
 function useLate(load, deps = []) { const [m, set] = useState(null); useEffect(() => { let on = true; load().then((v) => on && set(() => v), (e) => { console.warn('縮圖沒有載入', e); if (on) set(false); }); return () => { on = false; }; }, deps); return m; }

@@ -3,11 +3,12 @@ import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { WEEK, today } from '../../core/time.mjs';
-import { sheet, Field, Input, Options, Chip, Stepper, Toggle, TimeField, ColorDots, DOTS, Btn, Icon, IconBtn, toast, cx } from '../../core/ui.mjs';
+import { sheet, Field, Input, Options, Chip, Stepper, Toggle, TimeField, ColorDots, DOTS, Btn, Icon, IconBtn, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { measureOf, targetOf, unitOf } from './logic.mjs';
 import { ARTS, artFor } from './art.mjs';
 import { ArtView } from './island.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const HOW = [{ v: 'check', label: '有做就好', icon: 'check-circle' }, { v: 'count', label: '記數量', icon: 'hash' }, { v: 'time', label: '記時間', icon: 'timer' }, { v: 'avoid', label: '想少做', icon: 'trending-down' }];
 const OFTEN = [['daily', '每天'], ['weekdays', '固定星期幾'], ['weekly', '每週幾次'], ['every', '每隔幾天'], ['monthly', '每月幾次']], CAP = [['daily', '每天'], ['weekly', '每週'], ['monthly', '每月']];
 export const openForm = (h, start) => sheet(({ close }) => html`<${Form} h=${h} start=${start} close=${close} />`, { title: h ? '修改習慣' : '新的習慣', cls: 'hab-sheet' }).done;

@@ -2,11 +2,12 @@
 import { html, useMemo, useRef, useState, useLayoutEffect } from '../../core/lib.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today } from '../../core/time.mjs';
-import { Icon, cx, usePress } from '../../core/ui.mjs';
+import { Icon, cx, usePress, loadCSS } from '../../core/ui.mjs';
 import * as L from './logic.mjs';
 import { drawArt, artFor } from './art.mjs';
 import { hit, habitMenu } from './acts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 固定的亂數：同一個習慣每次都站在同一個地方
 const seed = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ (h >>> 13)) >>> 0) / 4294967296; };
 // 每一排幾個：一排多一排少交錯著站，才像隨意長的；湊不齊就平均分，不會剩一個孤零零在最後

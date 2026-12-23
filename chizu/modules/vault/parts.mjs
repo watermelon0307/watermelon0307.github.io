@@ -1,12 +1,13 @@
 // 密碼箱共用的小零件：頭像、按住才看得到、碰一下就複製的一列、驗證碼倒數、強度、QR。
 import { html, useState, useEffect, useMemo, useRef } from '../../core/lib.mjs';
-import { Icon, Ring, sheet, toast, useNow, useAsync, cx } from '../../core/ui.mjs';
+import { Icon, Ring, sheet, toast, useNow, useAsync, cx, loadCSS } from '../../core/ui.mjs';
 import { onLock, used } from './safe.mjs';
 import { titleOf, iconOf, toneOf, cover, show, toCopy, siteURL } from './kinds.mjs';
 import { strength } from './gen.mjs';
 import { readOtp, codeAt, leftOf } from './totp.mjs';
 import { copyOut } from './clip.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const TONES = { cheese: '起司黃', caramel: '焦糖', strawberry: '草莓粉', taro: '芋頭紫', sea: '海藍', matcha: '抹茶綠', cocoa: '可可' };
 const sum = (s) => [...s].reduce((a, c) => (a * 31 + c.codePointAt(0)) >>> 0, 7);
 export const toneFor = (it) => it.color || (it.type === 'login' ? Object.keys(TONES)[sum(titleOf(it)) % 7] : toneOf(it));

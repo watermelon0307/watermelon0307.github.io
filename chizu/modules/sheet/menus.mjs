@@ -1,12 +1,13 @@
 // 選單與小面板：右鍵、長按、下拉、框線、對齊、篩選。
 import { html, useState, useMemo } from '../../core/lib.mjs';
-import { Icon, Btn, Check, Search, Seg, Input, Select, menu as openMenu, popover, pickColor, toast, cx, useMore, isPhone } from '../../core/ui.mjs';
+import { Icon, Btn, Check, Search, Seg, Input, Select, menu as openMenu, popover, pickColor, toast, cx, useMore, isPhone, loadCSS } from '../../core/ui.mjs';
 import { NUMBER_FORMATS, formatText, colName } from '../../calc/sheet.mjs';
 import * as ops from './ops.mjs';
 import { copyNow, pasteNow } from './clipboard.mjs';
 import { wholeCols, wholeRows, nameOf } from './session.mjs';
 import { today } from '../../core/time.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 手機沒有鍵盤，選單裡就不寫快速鍵
 const bare = (items) => items.map((x) => (x && x !== '-' ? { ...x, keys: undefined, ...(x.sub ? { sub: bare(x.sub) } : {}) } : x));
 export const menu = (at, items, opts) => openMenu(at, isPhone.peek() ? bare(items) : items, opts);

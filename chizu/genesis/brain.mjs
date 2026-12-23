@@ -22,7 +22,7 @@ export function modelFor(own, need = {}) {
   const mode = modeOf(own), ask = { use: 'chat', text: '', ...need }; let r;
   if (mode === 'pick') { const p = pickedOf(own); if (!usable(p)) return { mode, provider: null, why: '', heat: null, trouble: p ? `指定的「${p.name}」現在不能用。` : '指定的模型已經拿掉了。' }; r = { provider: p, why: '這個應用指定用它' }; }      // 指定了就不偷偷換別家，內容才不會送到沒答應的地方
   else r = mode === 'auto' ? auto(ask) : routeFor({ use: ask.use, text: ask.text, images: ask.images });
-  return { mode, ...r, heat: own?.heat != null && takesHeat(r.provider) ? own.heat : null, trouble: r.provider ? '' : '還沒接上模型。' };
+  return { mode, ...r, heat: Number.isFinite(own?.heat) && takesHeat(r.provider) ? own.heat : null, trouble: r.provider ? '' : '還沒接上模型。' };
 }
 export const MODES = [{ v: 'auto', label: '芝芝選', icon: 'sparkles', sub: '做不到才換' }, { v: 'site', label: '跟著全站', icon: 'globe', sub: '照 AI 中心' }, { v: 'pick', label: '指定', icon: 'cpu', sub: '固定用一個' }];
 export const HEATS = [{ v: 0.2, label: '穩定' }, { v: null, label: '剛好' }, { v: 1, label: '多變' }];

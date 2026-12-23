@@ -173,6 +173,7 @@ OpenCC：Copyright (c) BYVoid 等，Apache License 2.0（https://github.com/BYVo
 # 真的放進專案裡的第三方程式（runtime dependency）
 
 以下不是「只研究過」，是**打包在 `/vendor/live2d/` 裡、使用者打開形象頁時會下載執行**的檔案。加入日期：2026-12-03。
+芝芝的桌寵（`chizu/app/live2d-stage.js`）放使用者自己的 Live2D 模型時也用這三個檔案，條件相同；用到才下載。使用者的模型只存在自己的裝置，不放進這個專案。
 
 ## Live2D Cubism Core（`vendor/live2d/live2dcubismcore.min.js`）
 
@@ -183,6 +184,10 @@ OpenCC：Copyright (c) BYVoid 等，Apache License 2.0（https://github.com/BYVo
 - **⚠️ 商用要注意**：Live2D 對「上一個會計年度營業額超過門檻」的法人另外要求簽 Publication License（條件與門檻以 Live2D 官網當期公告為準）。
   餘溫有金流，之後營運規模變大時請先去 <https://www.live2d.com/en/sdk/license/> 確認這一條，必要時向 Live2D 申請授權。
   授權全文副本：`vendor/live2d/LICENSE.live2d-cubism-core.md`。
+- **⚠️ 讓使用者自己加模型，要先申請**：Live2D 把「可以不斷加入模型」的作品歸在 **Expandable Application**，說明頁寫著這一類對所有發布者都適用（個人和小規模也算），
+  公開前要送審、簽約，而且完全免費的作品原則上不核准。餘溫的形象頁和芝芝的桌寵都讓使用者匯入自己的模型，公開或擴大之前請先向 Live2D 確認：
+  <https://www.live2d.com/en/sdk/license/expandable/>、<https://help.live2d.com/en/sdk/sdk_004/>。（2026-12-23 由搜尋結果的摘要得知，沒有讀到全文，以官網為準。）
+  要先關掉芝芝這邊的入口：`chizu/modules/mascot/bodies.mjs` 開頭的 `LIVE2D` 改成 `false`。
 - 為什麼用 v5 而不是 v4：使用者提供的模型是 moc3 version 5，Core 4.2 會直接拒絕載入（`The Core unsupport later than moc3 ver:[4]`）。
 
 ## pixi.js 7.4.3（`vendor/live2d/pixi.min.js`）
@@ -1618,6 +1623,7 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | [tessdata_best](https://github.com/tesseract-ocr/tessdata_best) 語言資料（整數版，取自 [tesseract.js-data](https://github.com/naptha/tessdata)） | 4.0.0 | Apache-2.0 | 繁中、簡中、英、日、韓的辨識資料（`chizu/vendor/tesseract/*.gz`，用到才下載） |
 | [pdf-lib](https://github.com/cantoo-scribe/pdf-lib)（Hopding/pdf-lib 的分支，多了加密與解密；打包檔內含 fflate MIT、culori MIT、node-html-better-parser MIT、tslib 0BSD） | 2.11.1 | MIT | 寫 PDF：合併、拆分、批註、浮水印、密碼（`chizu/vendor/pdf-lib/pdf-lib.mjs`，用到才下載，只拿掉最後一行除錯檔的網址） |
 | [jsQR](https://github.com/cozmo/jsQR) | 1.4.0 | Apache-2.0 | 瀏覽器沒有內建時讀 QR（`chizu/vendor/jsqr.mjs`，只縮小過） |
+| [fzstd](https://github.com/101arrowz/fzstd) | 0.1.1 | MIT | 解開新版 Anki 的牌組檔（Zstandard 壓縮；`chizu/vendor/fzstd.mjs`，匯入這種檔案才載入） |
 | [Simple Icons](https://simpleicons.org/) | 16.41.0 | CC0-1.0 | 「連接應用程式」裡的服務標誌（`chizu/icons/brands.svg`）。標誌是各服務自己的商標，只用來指出連的是哪一個服務 |
 | [Inter](https://github.com/rsms/inter) | 5.3.2（Fontsource） | OFL-1.1 | 英文與數字 |
 | [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | 5.3.1（Fontsource） | OFL-1.1 | 數據與程式碼 |
@@ -1625,3 +1631,9 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | [Huninn 粉圓](https://github.com/justfont/Huninn) | 5.3.2（Fontsource） | OFL-1.1 | 外觀 → 字體 |
 | [Iansui 芫荽](https://github.com/ButTaiwan/iansui) | 5.3.2（Fontsource） | OFL-1.1 | 外觀 → 字體 |
 | [Nunito](https://github.com/googlefonts/nunito) | 5.3.1（Fontsource） | OFL-1.1 | 搭配粉圓的英文 |
+| [Jost](https://github.com/indestructible-type/Jost) | Fontsource | OFL-1.1 | 數位手帳的英文與數字（`chizu/modules/journal/fonts/jost-*.woff2`，只留英數字與常用標點；授權全文在同一個資料夾的 `LICENSE.txt`，以下幾種也是） |
+| [Quicksand](https://github.com/andrew-paglinawan/QuicksandFamily) | Fontsource | OFL-1.1（保留字體名稱） | 數位手帳的英文與數字（`chizu/modules/journal/fonts/quicksand-400.woff2`，原檔沒有改動） |
+| [Cormorant](https://github.com/CatharsisFonts/Cormorant) | Fontsource | OFL-1.1 | 數位手帳的英文與數字（`chizu/modules/journal/fonts/cormorant-*.woff2`） |
+| [Caveat](https://github.com/googlefonts/caveat) | Fontsource | OFL-1.1 | 數位手帳的英文與數字（`chizu/modules/journal/fonts/caveat-500.woff2`） |
+| [DM Mono](https://github.com/googlefonts/dm-mono) | Fontsource | OFL-1.1 | 數位手帳的英文與數字（`chizu/modules/journal/fonts/dmmono-300.woff2`） |
+| [Special Elite](https://fonts.google.com/specimen/Special+Elite) | Fontsource | Apache-2.0 | 數位手帳的英文與數字（`chizu/modules/journal/fonts/elite-400.woff2`） |

@@ -6,11 +6,12 @@ import { titleOf } from '../../../core/registry.mjs';
 import { nextOf } from '../../../core/agenda.mjs';
 import { today, addDays, addMonths, weekday, dateOf } from '../../../core/time.mjs';
 import { nextFestival } from '../../../cal/index.mjs';
-import { sheet, Btn, Field, Input, Select, Seg, Stepper, DateField, Toggle, TimeField, Icon, pickObject, toast } from '../../../core/ui.mjs';
+import { sheet, Btn, Field, Input, Select, Seg, Stepper, DateField, Toggle, TimeField, Icon, pickObject, toast, loadCSS } from '../../../core/ui.mjs';
 import { blankForm, isHoliday, createForms } from '../create/draft.mjs';
 import { shifted } from '../plan/batch.mjs';
 import { sayDay, localDay } from '../create/words.mjs';
 
+loadCSS(new URL('../make.css', import.meta.url).href);
 const FEST = ['元旦', '除夕', '春節', '元宵節', '清明節', '勞動節', '母親節', '端午節', '父親節', '七夕', '中元節', '中秋節', '國慶日', '冬至', '聖誕節', '跨年'], UNIT = { day: '天', workday: '個工作天', week: '週', month: '個月' };
 export function baseDate(b, from = today()) {
   if (b?.type === 'date') return b.date; if (b?.type === 'festival') return nextFestival(b.name, from); const o = b?.id && store.peek(b.id); if (!o || o.deletedAt) return null;

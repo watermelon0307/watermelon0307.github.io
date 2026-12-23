@@ -1,12 +1,13 @@
 // 表單的縮圖：照它自己的版型、顏色、封面畫一張小的，一排看過去就認得是哪一份。
 import { html, useMemo } from '../../core/lib.mjs';
 import { ensureFont } from '../../core/fonts.mjs';
-import { Img } from '../../core/ui.mjs';
+import { Img, loadCSS } from '../../core/ui.mjs';
 import { useBlobUrl } from '../../core/blobs.mjs';
 import { isDark } from '../../core/theme.mjs';
 import { DEFAULT_LOOK, varsOf, coverURL, fontOf } from './fill/look.mjs';
 import { formTitle } from './model.mjs';
 
+loadCSS(new URL('./fill/player.css', import.meta.url).href); loadCSS(new URL('./style.css', import.meta.url).href);
 export const wantFont = (look) => { const f = fontOf(look?.font); if (f.load) ensureFont(f.load); };
 /** 給填寫畫面用的照片元件：id 可能是這台裝置的檔案，也可能直接是網址 */
 export const Pic = ({ id, alt = '' }) => { const src = useBlobUrl(id); return src ? html`<img src=${src} alt=${alt} />` : html`<span class="ff-noimg" />`; };

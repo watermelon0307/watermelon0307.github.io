@@ -6,11 +6,12 @@ import { usePane } from '../../core/router.mjs';
 import { today, addDays, toDate, WEEK } from '../../core/time.mjs';
 import { nextFestival } from '../../cal/lunar.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { Page, Btn, IconBtn, Icon, Img, Empty, Section, Clamp, Relations, menu, objectMenu, usePress, useNow, toast, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Img, Empty, Section, Clamp, Relations, menu, objectMenu, usePress, useNow, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { look, sayOf, isOver, milestones, spanText, lunarLine } from './days.mjs';
 import { openEdit } from './edit.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const num = (n) => n.toLocaleString('en-US');
 export const dateText = (d) => { const x = toDate(d); if (!x) return '還沒選日子'; const y = x.getFullYear() === new Date().getFullYear() ? '' : x.getFullYear() + '年'; return `${y}${x.getMonth() + 1}月${x.getDate()}日 週${WEEK[x.getDay()]}`; };
 const lunarOf = (c, l) => (c.lunar || c.festival ? lunarLine(l.target) : '');

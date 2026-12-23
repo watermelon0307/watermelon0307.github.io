@@ -1,12 +1,13 @@
 // 右邊寫字的地方：選到哪個節點就寫哪個。沒選的時候是整份劇情的概況：結局、變數、要修的地方。
 import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
-import { Area, Btn, Chip, Icon, IconBtn, Input, Options, Seg, Select, Stepper, Toggle, cx, menu, pickFiles, toast, Img } from '../../core/ui.mjs';
+import { Area, Btn, Chip, Icon, IconBtn, Input, Options, Seg, Select, Stepper, Toggle, cx, menu, pickFiles, toast, Img, loadCSS } from '../../core/ui.mjs';
 import { attempt } from '../home/life/kit.mjs';
 import { savePhoto } from '../home/life/photo.mjs';
 import { openForm } from '../home/life/form.mjs';
 import { Portrait, looksOf } from '../creator/portrait.mjs';
 import { TONES, TYPES, nameOf, readLines, routes, saySet, sayRule, stats, toneName, uid } from './model.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 打字先留在這裡，停下來才寫進畫布；外面改了（復原、別的裝置）就換成新的 */
 export function useDraft(value, push, wait = 450) {
   const [d, set] = useState(value), s = useRef({ sent: value, timer: 0, last: value }); s.current.push = push;

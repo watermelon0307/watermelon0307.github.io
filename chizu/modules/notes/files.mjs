@@ -6,6 +6,7 @@ import { download } from '../../core/ui.mjs';
 import { fmtDate, today } from '../../core/time.mjs';
 import { nameOf, blocksOf, isSealed, noteFrom, putNote, folderPath, homeOf, dayOf } from './data.mjs';
 import { homeOfBlock } from './links.mjs';
+import { drawAll, dataUrl } from './pictures.mjs';
 
 export const FORMATS = [
   { id: 'md', name: 'Markdown', ext: 'md', icon: 'hash', desc: '別的筆記軟體都打得開' },
@@ -29,7 +30,6 @@ async function filesOf(note) {
   return out;
 }
 const bytesOf = async (blob) => new Uint8Array(await blob.arrayBuffer());
-const dataUrl = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('附件讀不出來')); r.readAsDataURL(blob); });
 // Word 不收 WebP、SVG 這些圖，先畫成 PNG
 async function toPng(blob) {
   const url = URL.createObjectURL(blob);
@@ -53,18 +53,16 @@ async function asMd(note) {
   return { text: blocksToMd(note, { ...helpers, asset: (id) => paths.get(id) || '' }), files: out };
 }
 async function asHtml(note, opts = {}) {
-  const { blocksToHtml } = await import('../../fmt/html.mjs'), urls = new Map();
+  const { blocksToHtml } = await import('../../fmt/html.mjs'), urls = new Map(), drawn = await drawAll(note.blocks, { print: opts.print });
   for (const [id, f] of await filesOf(note)) urls.set(id, await dataUrl(f.blob));
-  return blocksToHtml(note, { ...helpers, standalone: true, meta: metaOf(note), asset: (id) => urls.get(id) || '', ...opts });
+  return blocksToHtml(note, { ...helpers, standalone: true, meta: metaOf(note), asset: (id) => urls.get(id) || '', render: (b) => drawn.get(b.id)?.html || null, ...opts });
 }
 const metaOf = (note) => [fmtDate(dayOf(note), { year: true }), homeOf(note) && folderPath(note.folderId), ...(note.tags || []).map((t) => '#' + t)].filter(Boolean);
 async function asDocx(note) {
-  const { blocksToDocx, docxAssets } = await import('../../fmt/docx.mjs'), { docxImageOk } = await import('../../fmt/docx-write.mjs'), images = {};
-  for (const a of docxAssets(note)) {
-    if (a.type !== 'image' || images[a.key]) continue;
-    const f = await blobs.get(a.key).catch(() => null);
-    if (f) try { const b = docxImageOk(f.mime) ? f.blob : await toPng(f.blob); images[a.key] = { bytes: await bytesOf(b), mime: b.type || f.mime }; } catch { /* 這張畫不出來就留文字 */ }
-  }
+  const { blocksToDocx, docxImageOk } = await import('../../fmt/docx.mjs'), images = {};
+  // 表格、清單裡夾在字中間的圖也要，所以找的是整則筆記用到的檔案，不只圖片區塊
+  for (const [id, f] of await filesOf(note)) if (/^image\//.test(f.mime || '')) try { const b = docxImageOk(f.mime) ? f.blob : await toPng(f.blob); images[id] = { bytes: await bytesOf(b), mime: b.type || f.mime }; } catch { /* 這張畫不出來就留文字 */ }
+  for (const [id, pic] of await drawAll(note.blocks, { as: 'png' })) images[id] = pic;
   return blocksToDocx(note, { ...helpers, images, author: settings.peek('user.name', '') || undefined });
 }
 const asJson = (note) => { const { version: _v, ...o } = note; return JSON.stringify({ format: 'chizu-note', v: 1, note: o }, null, 2); };
@@ -114,7 +112,7 @@ async function readFile(f) {
   if (ext === 'docx') {
     const { docxToBlocks } = await import('../../fmt/docx.mjs'), r = docxToBlocks(await bytesOf(f));
     for (const im of r.images) await blobs.put(new Blob([im.bytes], { type: im.mime }), { name: im.name, id: im.id });
-    return { title: r.title || stem(f), blocks: r.blocks };
+    return { title: r.title || stem(f), blocks: r.blocks, hints: r.warnings };
   }
   if (ext === 'json') {
     let data; try { data = JSON.parse(await readText(f)); } catch { throw new Error(`「${f.name}」不是完整的 JSON，打不開。`); }
@@ -124,10 +122,10 @@ async function readFile(f) {
   }
   return { title: stem(f), files: [await keep(f)] };
 }
-/** 一個檔案一則筆記。讀不了的不會擋住其他的：回傳 { notes, failed:[白話原因] } */
+/** 一個檔案一則筆記。讀不了的不會擋住其他的：回傳 { notes, failed:[白話原因], hints:[讀進來了，但有東西留不住] } */
 export async function importFiles(files, { folderId = null, tags = [] } = {}) {
-  const got = [], failed = [], notes = [];
-  for (const f of files) try { got.push(await noteFrom(await readFile(f))); } catch (e) { failed.push(e?.message || `「${f.name}」讀不出來`); }
+  const got = [], failed = [], notes = [], hints = [];
+  for (const f of files) try { const { hints: said = [], ...fields } = await readFile(f); got.push(await noteFrom(fields)); hints.push(...said); } catch (e) { failed.push(e?.message || `「${f.name}」讀不出來`); }
   store.tx(got.length > 1 ? `匯入 ${got.length} 個檔案` : '匯入筆記', () => { for (const g of got) notes.push(putNote({ ...g, folderId: g.folderId || folderId, tags: [...new Set([...g.tags, ...tags])] })); });
-  return { notes, failed };
+  return { notes, failed, hints };
 }

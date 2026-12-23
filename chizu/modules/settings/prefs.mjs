@@ -21,7 +21,7 @@ export const PREFS = [
   pref('cal.hours', '可以排事情的時間', 'time', 'hours', { start: '08:00', end: '21:00' }, span('start', 'end')),
   pref('cal.buffer', '行程之間留空檔', 'time', 'buffer', 0, { hint: '分鐘，0 到 120', read: (v) => { const n = parseInt(v, 10); if (!(n >= 0 && n <= 120)) throw new Error('要是 0 到 120 分鐘'); return n; }, say: (v) => (v ? `${v} 分鐘` : '不留') }),
   pref('remind.quiet', '安靜時段', 'remind', 'quiet', { on: true, from: '23:00', to: '07:30' }, span('from', 'to', { on: true }), '安靜時段|勿擾|免打擾'),
-  pref('remind.system', '系統通知', 'remind', 'system', true, bool, '系統通知'), pref('remind.sound', '提醒的聲音', 'remind', 'sound', true, bool, '提醒(?:的)?(?:聲音|音效)'),
+  pref('remind.pet', '桌寵說提醒', 'remind', 'pet', true, bool, '桌寵(?:說)?提醒'), pref('remind.card', '提醒卡', 'remind', 'card', true, bool, '提醒卡'), pref('remind.system', '系統通知', 'remind', 'system', true, bool, '系統通知'), pref('remind.sound', '提醒的聲音', 'remind', 'sound', true, bool, '提醒(?:的)?(?:聲音|音效)'),
   pref('sound.on', '介面音效', 'look', '', false, bool, '介面音效|按鍵音'), pref('theme.mode', '日夜', 'look', '日夜', 'auto', choose([['auto', '跟著系統'], ['light', '白天'], ['dark', '夜晚']])),
   pref('voice.lang', '說話的語言', 'voice', 'lang', 'zh-TW', choose(LANGS)), pref('voice.rate', '朗讀速度', 'voice', 'rate', 1, { hint: '0.6 到 2 倍', read: (v) => { const n = +parseFloat(v).toFixed(1); if (!(n >= 0.6 && n <= 2)) throw new Error('要在 0.6 到 2 倍之間'); return n; }, say: (v) => `${v} 倍` }),
   pref('trash.days', '垃圾桶放幾天', 'data', '', 30, choose([[7, '7 天'], [14, '14 天'], [30, '30 天'], [90, '90 天'], [0, '一直放著']])), pref('history.daily', '每天自動留一份', 'data', '', true, bool, '每天自動留一份'),

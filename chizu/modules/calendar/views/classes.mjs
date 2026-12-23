@@ -7,6 +7,7 @@ import { periods, periodsOf, weekLabel } from '../../academy/terms.mjs';
 import { WEEK_ZH } from '../mini.mjs';
 import { press, toneClass, hhmm, nowIn } from './parts.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 function isClass(i) {
   if (i.type !== 'event' || i.wide || i.s == null || i.from !== i.to) return false; const ev = i.occ.event;
   return !!ev.recurrence && (!!ev.courseId || ev.category === 'study');

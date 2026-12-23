@@ -1,13 +1,14 @@
 // 傳給大家與收下回覆。連結填的、群組裡回號碼的，都收得進來。
 import { html, useState, useEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { Btn, Area, Note, Spinner, Field, Toggle, sheet, copyText, toast } from '../../core/ui.mjs';
+import { Btn, Area, Note, Spinner, Field, Toggle, sheet, copyText, toast, loadCSS } from '../../core/ui.mjs';
 import { linkOf } from '../forms/send.mjs';
 import { loadQR, QR, QR_MAX } from '../forms/fill/qr.mjs';
 import { receiveText, summary, openBox } from '../forms/receive.mjs';
 import { formFor, whenOf, whenText, placeOf, titleFor, vote } from './model.mjs';
 import { parseReplies, slotLabel } from './poll.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const openShare = (id, kind) => sheet(() => html`<${Share} id=${id} kind=${kind} />`, { title: kind === 'poll' ? '問大家哪天可以' : '問大家會不會來', size: 'm', center: true });
 /** 群組用的文字版：不想點連結的人回號碼就好 */
 export const pollText = (g) => `${titleFor(g)}，哪幾天可以？${g.place ? `\n地點：${g.place}` : ''}\n${g.slots.map((s, i) => `${i + 1}. ${slotLabel(s)}`).join('\n')}\n回我「名字：號碼」就好，例如「小安：1、3」`;

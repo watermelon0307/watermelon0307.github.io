@@ -1,5 +1,6 @@
 // 檔案交給別的功能：誰能打開這種檔案、怎麼交過去。
 // 別的模組在 defineModule 裡寫 opens:[{ title, icon, exts:['epub'], run:({ id, objId, name })→'#/reader/…' }]，這裡就會多一顆按鈕，import_file 也會直接打開它。
+// 打開前要先讓人挑的（例如簡報要保留原樣還是重新排）加上 ask:true：沒有人在看的時候（自動化、聊天附檔）只收進檔案櫃。
 import { modules, isOn } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { toast } from '../../core/ui/overlay.mjs';

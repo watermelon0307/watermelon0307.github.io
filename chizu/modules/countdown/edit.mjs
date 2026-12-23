@@ -3,11 +3,12 @@ import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today, toDate, WEEK } from '../../core/time.mjs';
 import { LUNAR_MONTHS, LUNAR_DAYS, festivalName, toLunar } from '../../cal/lunar.mjs';
-import { sheet, Field, Input, Options, Seg, Select, ColorDots, Btn, IconBtn, Img, Area, Toggle, TimeField, Chip, toast, pickObject } from '../../core/ui.mjs';
+import { sheet, Field, Input, Options, Seg, Select, ColorDots, Btn, IconBtn, Img, Area, Toggle, TimeField, Chip, toast, pickObject, loadCSS } from '../../core/ui.mjs';
 import { dateOfObject } from './link.mjs';
 import { pickPhoto } from './photo.mjs';
 import { nextDate } from './days.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const MODES = [{ v: 'until', label: '等那一天', icon: 'hourglass' }, { v: 'since', label: '從那天算起', icon: 'footprints' }, { v: 'yearly', label: '每年這一天', icon: 'cake' }];
 const REMIND = [[0, '當天'], [1, '前一天'], [3, '前三天'], [7, '前一週'], [30, '前一個月']];
 const FESTS = ['春節', '情人節', '母親節', '端午節', '父親節', '中秋節', '聖誕節', '跨年夜'];
@@ -31,7 +32,7 @@ function Form({ id, init, close }) {
     const keep = d.mode === 'yearly' ? {} : { lunar: null, festival: null }, data = { ...d, ...keep, title: d.title.trim(), date: d.date || today() };
     const o = id ? store.update(id, data, { label: '修改倒數' }) : store.create('countdown', data, { label: '加倒數' }); toast(id ? '改好了' : `「${o.title}」加好了`, { undo: true, tone: 'ok' }); close(o);
   };
-  const photo = async () => { try { const b = await pickPhoto(); if (b) set({ cover: b }); } catch (e) { toast(e.message, { tone: 'bad' }); } };
+  const photo = async (e) => { try { const b = await pickPhoto({ at: e.currentTarget }); if (b) set({ cover: b }); } catch (e) { toast(e.message, { tone: 'bad' }); } };
   const from = async (e) => { const o = await pickObject(e.currentTarget, { kinds: ['event', 'task', 'project', 'person'], title: '從日程、待辦或人物帶入' }); if (o) set(dateOfObject(o)); };
   const next = d.mode === 'yearly' && (cal !== 'solar' || d.date) ? nextDate({ ...d, date: d.date || today() }, today()) : cal === 'solar' ? d.date : null;
   return html`<form class="cz-form" onSubmit=${(e) => { e.preventDefault(); save(); }}>

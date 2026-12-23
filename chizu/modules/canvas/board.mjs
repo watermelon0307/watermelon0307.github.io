@@ -1,6 +1,6 @@
 // 編輯畫面：整格都是畫布，工具浮在上面。流程室、會議也用這一個元件，只是工具不一樣。
 import { html, useRef, useState, useEffect, useLayoutEffect } from '../../core/lib.mjs';
-import { Icon, Btn, Guard, Spinner, menu, useDrop, useHotkey, cx, openObject } from '../../core/ui.mjs';
+import { Icon, Btn, Guard, Spinner, menu, useDrop, useHotkey, cx, openObject, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf, iconOf } from '../../core/registry.mjs';
 import { usePane, useBare } from '../../core/router.mjs';
@@ -12,6 +12,7 @@ import { Side } from './side.mjs';
 import { docText } from './doc.mjs';
 import { pair } from './live.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 開一張畫布並裝到 host 上。元件拿掉時會存檔、關掉引擎 */
 export function useSession(id, { readOnly, ...mount } = {}) {
   const host = useRef(), [s, set] = useState(null), opts = useRef(mount); opts.current = mount;

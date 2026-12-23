@@ -12,7 +12,7 @@ import {
   download,
   pickFiles,
   useFileDrop,
-  cx,
+  cx, loadCSS,
 } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -23,6 +23,7 @@ import { zip } from '../../fmt/zip.mjs';
 import { addShot, isImage } from './data.mjs';
 import { sizeOf } from './send.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const EXT = { webp: 'image/webp', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
 /** 壓一張。kb 有給就自己找剛好小於這個大小的畫質；真的壓不到就連尺寸一起縮 */
 export async function squeeze(p, { type, quality = 0.8, max = 0, kb = 0 }) {

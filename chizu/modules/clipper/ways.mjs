@@ -12,7 +12,7 @@ const Way = ({ icon, title, sub, children }) => html`<section class="cw-way"><he
 
 export function Ways({ back, first }) {
   const pane = usePane(), [tab, set] = useState(ios ? 'ios' : android ? 'android' : 'pc'), code = bookmarklet(homeUrl()), [zip, setZip] = useState(''), [relay, setRelay] = useState(null), [wait, setWait] = useState(0);
-  useEffect(() => { import('../../connect/index.mjs').then((m) => setRelay(m.relayUrl() ? m.relayHost?.() || '已經設定好' : '')); waitingCount().then(setWait); }, []);
+  useEffect(() => { import('../../connect/index.mjs').then((m) => setRelay(m.relayUrl() ? m.relayHost() || '已經設定好' : '')); waitingCount().then(setWait); }, []);
   const get = async () => { setZip('busy'); try { download(await buildZip(homeUrl()), '芝芝剪藏.zip', 'application/zip'); setZip('done'); } catch (e) { toast(e.message, { tone: 'bad' }); setZip(''); } };
   const copy = async () => { if (await copyText(code)) toast('複製好了', { icon: 'check' }); };
   const pull = async () => { try { const { takeQueue } = await import('./queue.mjs'), n = await takeQueue(); setWait(0); toast(`收進 ${n} 頁`, { undo: true, icon: 'scissors' }); } catch (e) { toast(e.message, { tone: 'warn' }); } };

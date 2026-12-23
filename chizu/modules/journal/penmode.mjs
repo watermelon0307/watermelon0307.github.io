@@ -3,7 +3,9 @@ import { html, useRef, useState, useEffect } from '../../core/lib.mjs';
 import { makeStroke, liveStroke, strokesBox, shiftStroke, touched } from './brushes.mjs';
 import { elId } from './layouts/kit.mjs';
 import { spin, center } from './gear.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const MANY = 60;                                                                       // 一個元素裡太多筆，每多一筆就要重算整疊
 /** 元素裡的筆畫 → 整頁座標 */
 const onPage = (e) => { const k = e.w / (e.vw || e.w); return e.strokes.map((s) => shiftStroke(s, e.x / k, e.y / k, k)); };

@@ -9,6 +9,7 @@
 .ob-hint { display: flex; align-items: center; gap: 8px; width: 100%; margin: -8px 0 22px; padding: 11px 12px; border-radius: var(--r-m); color: var(--ink); background: var(--accent-soft); font-size: var(--fs-s); text-align: left; --ic: 17px; } .ob-hint span { flex: 1; }
 
 /* 最近：封面照種類有不同形狀 */
+.ob-from { margin: 0 0 12px; }
 .ob-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px 6px; margin: 0 -8px; }
 .ob-card { display: grid; gap: 2px; justify-items: center; min-width: 0; padding: 10px 6px 8px; border-radius: var(--r-l); color: var(--ink); text-align: center; }
 .ob-card b { max-width: 100%; margin-top: 6px; font-size: var(--fs-s); font-weight: var(--w-m); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ob-card small { font-size: var(--fs-x); color: var(--ink-3); }

@@ -1,7 +1,7 @@
 // 匯入別人給的應用：先看裡面有什麼、會用到什麼，同意才裝。權限一律先關著，用到的時候再問。
 import { html, signal, useMemo, useRef, useState } from '../../../core/lib.mjs';
 import { usePane } from '../../../core/router.mjs';
-import { Page, Section, Btn, Icon, Area, Note, Field, Toggle, pickFiles, useFileDrop, sheet, toast, cx } from '../../../core/ui.mjs';
+import { Page, Section, Btn, Icon, Area, Note, Field, Toggle, pickFiles, useFileDrop, sheet, toast, cx, loadCSS } from '../../../core/ui.mjs';
 import { importApp, installApp } from '../../../genesis/install.mjs';
 import { walkApp, walkSteps, eachStep, list } from '../../../genesis/spec.mjs';
 import { unzip, decodeUtf8 } from '../../../fmt/zip.mjs';
@@ -10,6 +10,7 @@ import { mend } from '../generate/mend.mjs';
 import { pageSays } from '../generate/stages.mjs';
 import { withoutSamples } from '../templates/index.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const taken = signal(null), LIMIT = 60e6, NEED_ICON = { ai: 'sparkles', notify: 'bell', flow: 'workflow', camera: 'camera', mic: 'mic', location: 'map-pin' };
 /** 檔案 → 等著確認的應用。收 .json，也收網頁版的 .html 和 .zip（裡面都有同一份規格） */
 export async function takeFile(file) {

@@ -1,12 +1,13 @@
 // 一張證件的卡面。有拍照就是照片；沒有就畫一張乾淨的卡，不模仿真的證件圖樣。碰一下翻面。
 import { html, useState, useEffect } from '../../core/lib.mjs';
-import { Icon, cx } from '../../core/ui.mjs';
+import { Icon, cx, loadCSS } from '../../core/ui.mjs';
 import { photoURL } from '../vault/safe.mjs';
 import { fieldsOf, idKind, titleOf, show, expiry } from '../vault/kinds.mjs';
 import { toneFor } from '../vault/parts.mjs';
 import { today } from '../../core/time.mjs';
 import { Barcode, canBar } from './barcode.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 換了照片時舊的網址還在畫面上一下子，不會閃白
 export function usePhoto(ref) {
   const [url, set] = useState(''), [bad, setBad] = useState(false), id = ref?.parts?.[0];

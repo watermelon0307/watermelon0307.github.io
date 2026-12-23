@@ -3,8 +3,10 @@ import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { FONTS, userFonts, fontOf, ensureFont } from '../../core/fonts.mjs';
-import { Seg, Slider, Stepper, Toggle, Row, popover, cx } from '../../core/ui.mjs';
+import { Seg, Slider, Stepper, Toggle, Row, popover, cx, loadCSS } from '../../core/ui.mjs';
 import { lookOf, setLook, bookOf } from './data.mjs';
+
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const PAPERS = [['auto', '主題'], ['white', '白紙'], ['cream', '奶油'], ['kraft', '牛皮'], ['mint', '薄荷'], ['night', '夜色']];
 /** 排版要用的（紙色、亮度不影響排版，不必重排） */
 export const layoutOf = (l) => ({ mode: l.mode, size: l.size, line: l.line, gap: l.gap, margin: l.margin, spread: l.spread, indent: l.indent, justify: l.justify, writing: l.writing, family: fontOf(l.font).stack });

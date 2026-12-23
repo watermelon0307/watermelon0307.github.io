@@ -6,7 +6,7 @@ import { titleOf } from '../../../core/registry.mjs';
 import { go } from '../../../core/router.mjs';
 import { calTz, setTaskDone, isTaskOpen, byUrgency, scheduleOpts, workHours } from '../../../core/agenda.mjs';
 import { today, addDays, minsToTime, mins, fmtDuration, fmtRelDay, nowISO, weekday, WEEK, toDate, diffDays } from '../../../core/time.mjs';
-import { Icon, IconBtn, Btn, menu, popover, toast, openObject, useDrag, useNow, pickDate, pickTime, justDragged, cx } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Btn, menu, popover, toast, openObject, useDrag, useNow, pickDate, pickTime, justDragged, cx, loadCSS } from '../../../core/ui.mjs';
 import { zonedToISO, isoToZoned } from '../../../cal/tz.mjs';
 import { openEvent, moveEvent, eventMenu } from '../open.mjs';
 import { justSwiped } from '../drag.mjs';
@@ -14,6 +14,7 @@ import { dayNote, dayWords, habitsOn, habitDone } from '../layers.mjs';
 import { measureOf, valueOn, targetOf, unitOf, setValue, tap } from '../../habits/logic.mjs';
 import { pieceOn } from './lay.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 // ---------- 時間的寫法 ----------
 export const hhmm = (min) => (min >= 1440 ? '24:00' : minsToTime(min));
 export const isoAt = (date, min, tz = calTz()) => (min >= 1440 ? zonedToISO(addDays(date, 1), minsToTime(min - 1440), tz) : zonedToISO(date, minsToTime(min), tz));

@@ -14,7 +14,7 @@ import {
   prompt,
   download,
   useFileDrop,
-  cx,
+  cx, loadCSS,
 } from '../../core/ui.mjs';
 import { settings } from '../../core/settings.mjs';
 import { shortId } from '../../core/id.mjs';
@@ -25,6 +25,7 @@ import { colorForms, scaleOf } from '../toolbox/items/color.mjs';
 import { toCanvas } from '../../ocr/image.mjs';
 import { Loupe, hexAt } from './loupe.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const KEY = 'color.palettes'; // 跟參考板共用同一份色票
 export const palettes = () => settings.get(KEY, []);
 const save = (fn) => settings.set(KEY, fn(settings.peek(KEY, []))),

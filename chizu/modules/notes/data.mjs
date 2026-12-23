@@ -196,10 +196,10 @@ export function fileBlock(f) {
 }
 export const paragraph = (content = '') => ({ id: blockId(), type: 'paragraph', content, indent: 0 });
 /** 各種來源 → 區塊。回傳 { title, blocks }，title 是 Markdown 開頭寫的標題 */
-export async function toContent({ blocks, markdown, text, html, files }) {
+export async function toContent({ blocks, markdown, text, html, files, title: own }) {
   let out = [], title = '';
   if (blocks?.length) out = (await import('../../fmt/blocks.mjs')).toBlocks(blocks);
-  else if (isText(markdown)) { const r = (await import('../../fmt/md.mjs')).mdToBlocks(markdown); out = r.blocks; title = r.title || ''; }
+  else if (isText(markdown)) { const r = (await import('../../fmt/md.mjs')).mdToBlocks(markdown, { title: own }); out = r.blocks; title = r.title || ''; }
   else if (isText(html)) out = (await import('../../fmt/html.mjs')).htmlToBlocks(html);
   else if (isText(text)) out = text.replace(/\r/g, '').split('\n').map(paragraph);
   return { title, blocks: [...out, ...(files || []).map(fileBlock)] };
@@ -208,7 +208,7 @@ export const noteFields = ({ title, blocks }) => ({ ...(title !== undefined && {
 /** 各種來源 → 可以直接存的欄位（還沒存） */
 export async function noteFrom(input = {}) {
   const { title, blocks, markdown, text, html, files, folder, folderId, tags, type, ...rest } = input;
-  const got = await toContent({ blocks, markdown, text, html, files }), first = got.blocks[0];
+  const got = await toContent({ blocks, markdown, text, html, files, title }), first = got.blocks[0];
   if (isText(html) && title && got.blocks.length > 1 && first.type === 'heading' && plain(first.content) === String(title).trim()) got.blocks.shift();   // 網頁常把標題又寫成第一個大標，留一個就好
   return { ...rest, type: byType.has(type) ? type : 'block_document', title: String(title || got.title || '').trim(), folderId: folderId || null, folder, tags: cleanTags(tags), ...noteFields({ blocks: got.blocks }) };
 }

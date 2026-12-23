@@ -2,13 +2,14 @@
 import { html, useState, useEffect } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { sheet, toast, download, copyText, Btn, Field, Options, Seg, Toggle, Input, Stepper, Note } from '../../../core/ui.mjs';
+import { sheet, toast, download, copyText, Btn, Field, Options, Seg, Toggle, Input, Stepper, Note, loadCSS } from '../../../core/ui.mjs';
 import { partsOf, partName, unitOf, bookName, chaptersOf } from '../data.mjs';
 import { formatsFor, defaultsFor, makeFile, partsFor, loadPictures } from './make.mjs';
 import { WAYS, toPlain, cutPosts } from './text.mjs';
 import { bookPage } from './page.mjs';
 import { printHTML } from '../../../fmt/print.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 function Export({ id, partId, format, close }) {
   const book = store.get(id), many = chaptersOf(id).length > 1, [o, set] = useState(() => ({ format: 'docx', ...defaultsFor(book), ...settings.peek('writer.export', {})[book.form], ...(format && { format }), vertical: book.form === 'novel' && !!book.vertical, author: book.author || '' })), [scope, setScope] = useState('all'), [busy, setBusy] = useState(false), [pics, setPics] = useState(null), [err, setErr] = useState(''), put = (patch) => set((x) => ({ ...x, ...patch })), only = scope === 'one' ? partId : null, f = o.format, page = f === 'docx' || f === 'pdf';
   useEffect(() => { loadPictures(book, partsFor(book, null, o)).then(setPics); }, []);

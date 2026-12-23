@@ -1,12 +1,13 @@
 // 把一個日子畫出來的元件：放在格子裡、整頁、小工具都用它。
 import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
 import { blobs } from '../../core/blobs.mjs';
-import { cx, useSize } from '../../core/ui.mjs';
+import { cx, useSize, loadCSS } from '../../core/ui.mjs';
 import { shrinkTo } from '../album/thumb.mjs';
 import { photoOf } from '../home/life/photo.mjs';
 import { faceOf, sayFace } from './data.mjs';
 import { paint, ready } from './paint.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const kept = new Map();
 // 有些瀏覽器解不開的格式，用 <img> 再試一次
 const open = async (b) => { try { return await createImageBitmap(b); } catch { const u = URL.createObjectURL(b), im = new Image(); im.src = u; await im.decode(); URL.revokeObjectURL(u); return im; } };

@@ -14,6 +14,7 @@ import { nodeTypes } from './nodes.mjs';
 import { Panel, varForm } from './panel.mjs';
 import { toRows } from './formats.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 loadCSS(new URL('../../canvas/canvas.css', import.meta.url).href);
 const ADD = ['talk', 'pick', 'if', 'do', 'go', 'end', 'note'];
 const pickType = async (anchor, title = '接什麼？') => { let made = null; await menu(anchor, ADD.map((id) => ({ label: TYPES[id].name, icon: TYPES[id].icon, run: () => { made = id; } })), { title }); return made; };

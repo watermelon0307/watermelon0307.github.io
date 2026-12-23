@@ -4,12 +4,13 @@ import { store } from '../../core/store.mjs';
 import { CATEGORIES } from '../../core/kinds.mjs';
 import { today } from '../../core/time.mjs';
 import { go } from '../../core/router.mjs';
-import { Btn, Icon, Seg, Select, Input, Field, DateField, Empty, sheet, confirm, cx } from '../../core/ui.mjs';
+import { Btn, Icon, Seg, Select, Input, Field, DateField, Empty, sheet, confirm, cx, loadCSS } from '../../core/ui.mjs';
 import { RANGES, rangeOf } from './range.mjs';
 import { METRICS, TEMPLATES, AGG, askOf, metricOf } from './metrics.mjs';
 import { gather, healthOn, setHealth, block, createBoard, titleOf, isDate, isNum, canSplit } from './data.mjs';
 import { Block, SIZES, put, spanText, answer } from './board.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export async function askHealth() { if (healthOn()) return true; const ok = await confirm({ title: '讓儀表板讀健康紀錄？', text: '睡眠、喝水、步數、體重會變成圖放在儀表板上。別人看得到你的螢幕時也看得到，之後可以在「更多」裡關掉。', ok: '打開' }); if (ok) setHealth(true); return ok; }
 const nowOf = (b) => { const r = rangeOf(b.range, b.custom, today()); return [r, gather(r)]; };
 

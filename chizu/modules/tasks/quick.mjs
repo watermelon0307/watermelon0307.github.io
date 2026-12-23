@@ -9,6 +9,7 @@ import { parseSchedule } from '../../nl/index.mjs';
 import { nlContext } from '../../ai/rules.mjs';
 import { fromDraft } from '../../core/agenda.mjs';
 import { store } from '../../core/store.mjs';
+import { foldText } from '../../core/find.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { addDays, startOfWeek, endOfMonth, dateOf } from '../../core/time.mjs';
 
@@ -24,7 +25,7 @@ const TOKENS = [
 // 這些字照原樣留在標題裡，先墊起來不讓解析器碰：信箱、「合約 1.5 小時」的約（會被當成「大約」）
 const HOLD = '\uE000', KEEP = [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, /[合租條契公簽續解違邀誓]約(?=\s*[\d一二兩三四五六七八九十半])/g], URL_RE = /https?:\/\/[^\s，。、）)」』]+/g;
 const people = () => store.all('person'), projects = () => store.all('project', { archived: false });
-const findBy = (list, q) => { const s = q.toLowerCase(), n = (o) => titleOf(o).toLowerCase(); return list.find((o) => n(o) === s || (o.nick || '').toLowerCase() === s) || (s.length > 1 ? list.find((o) => n(o).startsWith(s)) : null); };
+const findBy = (list, q) => { const s = foldText(q), n = (o) => foldText(titleOf(o)); return list.find((o) => n(o) === s || foldText(o.nick || '') === s) || (s.length > 1 ? list.find((o) => n(o).startsWith(s)) : null); };
 const pad = (s, from, to, ch) => s.slice(0, from) + ch.repeat(to - from) + s.slice(to), hits = (m, list) => list.some((x) => m.from < x.to && m.to > x.from);
 
 function takeTokens(text, skip) {

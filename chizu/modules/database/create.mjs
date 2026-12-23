@@ -1,6 +1,6 @@
 // 建立資料庫的三條路：一句話描述、範本、匯入檔案。都先給一份可以改的設計，按下建立才會真的寫資料。
 import { html, useState, useEffect } from '../../core/lib.mjs';
-import { Icon, IconBtn, Btn, Input, Field, Select, Toggle, Note, Spinner, sheet, toast, pickIcon } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Input, Field, Select, Toggle, Note, Spinner, sheet, toast, pickIcon, loadCSS } from '../../core/ui.mjs';
 import { go } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { TYPES, TYPE_GROUPS } from '../../views/fields.mjs';
@@ -13,6 +13,7 @@ import { designPrompt, designFrom, cleanDesign, viewsFor } from './design.mjs';
 import { buildDatabase, databases, restoreDatabase } from './build.mjs';
 import { relationTargets } from '../../views/fieldedit.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const dbList = () => databases().map((c) => ({ id: c.id, name: titleOf(c) }));
 /** 一句話 → 設計。先試模型，不能用就用規則；signal 可以中途取消。 */
 export async function designOfText(text, { signal } = {}) {

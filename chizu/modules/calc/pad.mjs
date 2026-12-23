@@ -2,10 +2,11 @@
 import { html, useState, useRef, useEffect, useLayoutEffect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
-import { IconBtn, Icon, toast, copyText, inField, cx } from '../../core/ui.mjs';
+import { IconBtn, Icon, toast, copyText, inField, cx, loadCSS } from '../../core/ui.mjs';
 import { calculate, pretty, showNumber } from './expr.mjs';
 import { Shell } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const MAX = 200, OPERATOR = /^[+−×÷^%!]/;
 const TYPED = { '*': '×', '/': '÷', '-': '−', x: '×', X: '×', '**': '^' };
 /** 記進紙帶；跟上一條一樣就不重複記。 */

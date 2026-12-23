@@ -7,12 +7,13 @@ import { titleOf } from '../../core/registry.mjs';
 import { has } from '../../core/find.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { fmtAgo, fmtDate, fmtDuration } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Icon, Img, Seg, Search, Empty, Field, Input, Area, Select, TagField, Note, List, Row, menu, sheet, toast, alertBox, pickFiles, pickObject, download, usePress, useFileDrop, useMore, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Img, Seg, Search, Empty, Field, Input, Area, Select, TagField, Note, List, Row, menu, sheet, toast, alertBox, pickFiles, pickObject, download, usePress, useFileDrop, useMore, cx, loadCSS } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { shelfBooks, shelfNames, bookOf, bookFor, addBooks, removeBook, percent, marksOf, minutesFor, lookPdf, ACCEPT, FORMATS, STATUS } from './data.mjs';
 import { spanText } from './logic.mjs';
 import { oops } from './select.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const hashOf = (b) => (b.format === 'pdf' ? '#/pdf/' : '#/reader/') + b.id;
 const TINTS = ['cocoa', 'matcha', 'sea', 'strawberry', 'taro', 'caramel'], tintOf = (b) => TINTS[[...String(b.title || b.id)].reduce((n, c) => (n * 31 + c.codePointAt(0)) >>> 0, 7) % TINTS.length];
 /** 沒有封面的書，用書名排一張 */

@@ -692,7 +692,10 @@ export function mdToBlocks(md, opts = {}) {
   r.run(lines, 0, !!opts.segments);
   let blocks = r.finish(), title = '';
   if (typeof fm.data.title === 'string' || typeof fm.data.title === 'number') title = String(fm.data.title);
-  else if (!opts.keepTitle) ({ title, blocks } = takeTitle(blocks));
+  else if (!opts.keepTitle) {
+    const got = takeTitle(blocks), own = String(opts.title || '').trim();
+    if (!own || !got.title || got.title.trim() === own) ({ title, blocks } = got);
+  }
   dedupeIds(blocks);
   const out = { frontmatter: fm.data, frontmatterText: fm.text, title, blocks, warnings: r.warnings };
   if (opts.segments) out.segments = { lines, head: src.length - fm.rest.length, list: r.segments };

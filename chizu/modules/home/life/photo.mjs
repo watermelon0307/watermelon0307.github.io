@@ -2,8 +2,9 @@
 // 欄位的值照視圖的約定：[{ blobId, name, size, mime }]
 import { html, useRef, useState } from '../../../core/lib.mjs';
 import { blobs } from '../../../core/blobs.mjs';
-import { Icon, IconBtn, Img, Spinner, cx, download, lightbox, menu, pickFiles, toast, useFileDrop } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Img, Spinner, cx, download, lightbox, menu, pickFiles, toast, useFileDrop, loadCSS } from '../../../core/ui.mjs';
 
+loadCSS(new URL('./life.css', import.meta.url).href);
 const MB = 1024 * 1024;
 export const photoOf = (x, key = 'photo') => { const p = x?.[key]?.[0]; return p?.blobId || p?.url || null; };
 export const photosOf = (x, key = 'photo') => (x?.[key] || []).map((p) => p.blobId || p.url).filter(Boolean);

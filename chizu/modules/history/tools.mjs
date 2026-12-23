@@ -3,12 +3,12 @@ import { store } from '../../core/store.mjs';
 import { versionsByTime } from './past.mjs';
 import { titleOf, kindInfo } from '../../core/registry.mjs';
 import { today, addDays, ymd, timeOf, fmtRelDay, hm } from '../../core/time.mjs';
-import { has } from '../../core/find.mjs';
+import { has, same as alike } from '../../core/find.mjs';
 
 const at = (iso) => `${fmtRelDay(ymd(new Date(iso)))} ${timeOf(iso)}`, clean = (s) => String(s || '').trim().replace(/^[「『"]|[」』"]$/g, '');
 function find({ id, title }) {
   if (id) { const o = store.peek(id); if (!o) throw new Error('找不到這一個，它可能已經永久刪除了'); return o; } const q = clean(title).toLowerCase(); if (!q) throw new Error('要說是哪一個');
-  const all = [...store.everything(), ...store.everything({ trash: true })].filter((o) => titleOf(o)), same = all.filter((o) => titleOf(o).toLowerCase() === q), like = same.length ? same : all.filter((o) => has(titleOf(o), q)); if (!like.length) throw new Error(`找不到「${title}」`);
+  const all = [...store.everything(), ...store.everything({ trash: true })].filter((o) => titleOf(o)), same = all.filter((o) => alike(titleOf(o), q)), like = same.length ? same : all.filter((o) => has(titleOf(o), q)); if (!like.length) throw new Error(`找不到「${title}」`);
   if (like.length > 1) throw new Error(`有 ${like.length} 個符合「${title}」，說清楚是哪一個：${like.slice(0, 5).map((o) => `${titleOf(o)}（${kindInfo(o.kind).name}）`).join('、')}`); return like[0];
 }
 // 還原到哪一版：指定編號、指定日期（那天結束時的樣子），都沒說就是上一版

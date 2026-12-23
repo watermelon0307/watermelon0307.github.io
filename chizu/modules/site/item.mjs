@@ -10,7 +10,7 @@ import { Text } from './fields.mjs';
 const goodURL = (u) => !u || /^(https?:\/\/|mailto:)\S+$/i.test(u);
 function Pictures({ x, set }) {
   const list = x.images || [], put = (images) => set({ images }, '改圖片'), swap = (i, d) => { const l = [...list]; [l[i], l[i + d]] = [l[i + d], l[i]]; put(l); };
-  const add = async () => { try { const got = await pickPhotos({ max: 2400, multiple: true }); if (got.length) put([...list, ...got.map((blob) => ({ blob, alt: '' }))]); } catch (e) { toast(e.message, { tone: 'bad' }); } };
+  const add = async (e) => { try { const got = await pickPhotos({ max: 2400, multiple: true, at: e.currentTarget }); if (got.length) put([...list, ...got.map((blob) => ({ blob, alt: '' }))]); } catch (e) { toast(e.message, { tone: 'bad' }); } };
   return html`<div class="si-pics">${list.map((m, i) => html`<figure key=${m.blob}><${Img} id=${m.blob} alt=${m.alt || ''} /><div><${Text} value=${m.alt} onSave=${(alt) => put(list.map((o) => (o === m ? { ...o, alt } : o)))} placeholder="這張圖裡有什麼" aria-label=${`第 ${i + 1} 張圖的說明`} />
     <span>${i > 0 && html`<${IconBtn} n="arrow-up" size="s" label="往前" onClick=${() => swap(i, -1)} />`}${i < list.length - 1 && html`<${IconBtn} n="arrow-down" size="s" label="往後" onClick=${() => swap(i, 1)} />`}<${IconBtn} n="trash-2" size="s" label="拿掉這張" onClick=${() => put(list.filter((o) => o !== m))} /></span></div></figure>`)}
     <${Btn} icon="image-plus" onClick=${add}>${list.length ? '再加圖片' : '放圖片'}</${Btn}></div>`;

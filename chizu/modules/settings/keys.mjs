@@ -2,11 +2,12 @@
 import { html, useState, useLayoutEffect, useRef } from '../../core/lib.mjs';
 import { commandList, modules, defineCommand, tools } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Search, Seg, Btn, Kbd, Icon, Empty, dialog, confirm, toast, showKey, useMore, cx } from '../../core/ui.mjs';
+import { Search, Seg, Btn, Kbd, Icon, Empty, dialog, confirm, toast, showKey, useMore, cx, loadCSS } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
 import { comboOf, tidy, keysOf, flowKeys, judge, setKeys, bindable, toolCommand } from './keymap.mjs';
 import { has } from '../../core/find.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 function Recorder({ c, close }) {
   const [combo, set] = useState(''), box = useRef(), own = settings.get('keys.custom', {})[c.id], now = keysOf(c), r = combo ? judge(combo, c.id) : null;
   useLayoutEffect(() => {

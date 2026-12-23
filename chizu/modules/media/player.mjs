@@ -1,6 +1,6 @@
 // 播放器的畫面：影片（或波形）、進度條、一排按鈕。用在播放頁與字幕組。
 import { html, useEffect, useMemo, useRef, useState, useCallback } from '../../core/lib.mjs';
-import { Btn, Icon, IconBtn, Img, Note, Seg, Slider, menu, popover, toast, useSize, cx, isPhone, isTouch } from '../../core/ui.mjs';
+import { Btn, Icon, IconBtn, Img, Note, Seg, Slider, menu, popover, toast, useSize, cx, isPhone, isTouch, loadCSS } from '../../core/ui.mjs';
 import { useBlobUrl, blobs } from '../../core/blobs.mjs';
 import { settings } from '../../core/settings.mjs';
 import { WebFrame } from '../../editor/blocks/embed.mjs';
@@ -12,6 +12,7 @@ import { RATES, makeDeck, openVoice, nowId, remoteDeck, tellSystem, voice } from
 import { cardOf } from './albums.mjs';
 import { madeOf } from './links.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 開一段影音 → { deck, src, gone, made, videoRef }。聲音用共用播放器，離開頁面也繼續播 */
 export function useMedia(o, { start } = {}) {
   const made = useMemo(() => madeOf(o), [o.url, o.site]),

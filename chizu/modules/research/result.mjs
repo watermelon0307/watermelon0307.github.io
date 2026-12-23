@@ -3,12 +3,13 @@ import { html, useState, useMemo, useEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Btn, Area, Note, Empty, Spinner, toast, copyText, useAsync, useDebounced } from '../../core/ui.mjs';
+import { Btn, Area, Note, Empty, Spinner, toast, copyText, useAsync, useDebounced, loadCSS } from '../../core/ui.mjs';
 import { sourcesOf, evidenceOf, jot, style, zhEmph } from './data.mjs';
 import { buildReport } from './report.mjs';
 import { makeCiter, asText } from './cite/cite.mjs';
 import { StyleSelect } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const reportOf = (room, st) => buildReport({ room, sources: sourcesOf(room.id), evidence: evidenceOf(room.id), style: st || style(), zhEmph: zhEmph() });
 /** 報告草稿 → 筆記。引用連回來源，沒有來源的句子畫了螢光 */
 export async function reportToNote(room, st) {

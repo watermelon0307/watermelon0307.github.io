@@ -2,11 +2,12 @@
 import { html, useState, useRef, useEffect } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { go } from '../../../core/router.mjs';
-import { Btn, Icon, Spinner, toast } from '../../../core/ui.mjs';
+import { Btn, Icon, Spinner, toast, loadCSS } from '../../../core/ui.mjs';
 import { applyBlocks } from './extract.mjs';
 import { plainError } from './engine.mjs';
 import { changed } from './jobs.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 跑一件會等的事：可以停、離開畫面自動停、錯誤留在畫面上 */
 export function useJob() {
   const [s, set] = useState({ state: 'idle' }), ctl = useRef();

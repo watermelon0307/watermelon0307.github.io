@@ -2,7 +2,7 @@
 import { html, useMemo, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { dateOf, fmtRelDay, fmtShort, today, weekday, WEEK } from '../../core/time.mjs';
-import { Btn, Chip, Empty, Icon, List, Row, Search, cx, menu, toast, useMore, usePress } from '../../core/ui.mjs';
+import { Btn, Chip, Empty, Icon, List, Row, Search, cx, menu, toast, useMore, usePress, loadCSS } from '../../core/ui.mjs';
 import { has } from '../../core/find.mjs';
 import { usePane } from '../../core/router.mjs';
 import { accountName, accounts, base, cats, entries, iconOf, nameOf, rates, record } from './data.mjs';
@@ -10,6 +10,7 @@ import { catName } from './cats.mjs';
 import { money, num } from './money.mjs';
 import { costOf, isIn, isOut, sumUp } from './sums.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const same = (a, b) => String(a || '').trim() === String(b || '').trim();
 export function subOf(e, { account = true } = {}) {
   const name = nameOf(e),

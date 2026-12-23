@@ -1,7 +1,9 @@
 // 島上的東西。每一種畫在 96×96 的格子裡，腳底在 y=86；lv 0–5 是長大的程度，越大東西越多。
 // 顏色全部是變數（--hk-*）：--k 是這個習慣自己的顏色，其他跟著主題；還沒做的時候由 CSS 把整組變數換成淡的。
 import { shape, ink, disc, oval, g, on, weight } from '../../mascot/parts.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const V = (n) => `var(--hk-${n})`, K = V('main'), KD = V('deep'), KL = V('light'), WOOD = V('wood'), WOOD2 = V('wood2'), PAPER = V('paper'), LEAF = V('leaf'), LEAF2 = V('leaf2'), GLOW = V('glow'), STONE = V('stone'), WATER = V('water'), INK = V('ink');
 const S = (d, fill, w) => shape(d, fill, { c: INK, ...(w && { w }) }), L = (d, w = 1.8, c = INK) => d.split(/(?=M)/).map((p) => ink(p, [w * 0.5, w, w, w * 0.5], c)).join(''), box = (x, y, w, h, r = 2) => `M${x + r} ${y}H${x + w - r}Q${x + w} ${y} ${x + w} ${y + r}V${y + h - r}Q${x + w} ${y + h} ${x + w - r} ${y + h}H${x + r}Q${x} ${y + h} ${x} ${y + h - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
 const dot = (x, y, r, c) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`, glow = (x, y, r) => `<circle class="k-glow" cx="${x}" cy="${y}" r="${r}" fill="${GLOW}"/>`, tuft = (x, y, k = 1) => `<path d="M${x - 4 * k} ${y}q0-5 ${-2 * k}-7M${x} ${y}q0-7 ${0.6 * k}-9M${x + 4 * k} ${y}q0-5 ${2.4 * k}-6.500" fill="none" stroke="${LEAF2}" stroke-width="1.700" stroke-linecap="round"/>`;

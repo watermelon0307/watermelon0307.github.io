@@ -3,7 +3,7 @@ import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { ensureFont } from '../../core/fonts.mjs';
-import { Btn, Field, Options, Seg, Input, Note, sheet, download, toast } from '../../core/ui.mjs';
+import { Btn, Field, Options, Seg, Input, Note, sheet, download, toast, loadCSS } from '../../core/ui.mjs';
 import { dateOf, timeOf } from '../../core/time.mjs';
 import { coverSVG, varsOf, fontOf } from '../forms/fill/look.mjs';
 import { loadQR, qrPath, QR_MAX } from '../forms/fill/qr.mjs';
@@ -11,6 +11,7 @@ import { linkOf } from '../forms/send.mjs';
 import { typeOf, titleFor, whenOf, placeOf, lookOf, formFor, going, heads, stageOf, countdown } from './model.mjs';
 import { dayName } from './poll.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SIZE = { tall: [1080, 1350], square: [1080, 1080] }, picture = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
 const cover = (x, img, a, b, w, h) => { const k = Math.max(w / img.width, h / img.height), iw = img.width * k, ih = img.height * k; x.save(); x.beginPath(); x.rect(a, b, w, h); x.clip(); x.drawImage(img, a + (w - iw) / 2, b + (h - ih) / 2, iw, ih); x.restore(); };
 const round = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect ? x.roundRect(a, b, w, h, r) : x.rect(a, b, w, h); };

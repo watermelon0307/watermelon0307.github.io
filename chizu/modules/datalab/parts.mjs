@@ -1,8 +1,9 @@
 // 好幾個畫面都用到的小零件：種類圖示、小分布圖、把每一欄說成一句話。
 import { html } from '../../core/lib.mjs';
-import { Icon, cx } from '../../core/ui.mjs';
+import { Icon, cx, loadCSS } from '../../core/ui.mjs';
 import { show, TYPES } from './engine/frame.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const TYPE_ICON = { number: 'hash', date: 'calendar', text: 'type', bool: 'square-check' };
 export const TypeIcon = ({ type, size = 16 }) => html`<${Icon} n=${TYPE_ICON[type] || 'type'} size=${size} title=${TYPES[type]} />`;
 export const num = (n) => (n ?? 0).toLocaleString('en-US');

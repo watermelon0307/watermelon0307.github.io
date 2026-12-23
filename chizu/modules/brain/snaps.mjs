@@ -4,10 +4,11 @@ import { db } from '../../core/db.mjs';
 import { go } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today } from '../../core/time.mjs';
-import { Btn, Toggle, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Toggle, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { compareSnapshot, createSnapshot, dropSnapshot, listSnapshots, restoreSnapshot } from '../../flow/nodes/backup.mjs';
 import { loadTopics, mapOf, pool, topicName } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const KEEP = 'brain.shapes', shapes = async () => (await db.kvGet(KEEP).catch(() => null)) || {};
 async function shapeNow() { const t = await loadTopics(), list = pool(); return { notes: list.length, links: mapOf(list).edges.filter((e) => !String(e.to).startsWith('want:')).length, topics: t.topics.map((x) => ({ name: topicName(x), n: x.ids.length })) }; }
 export async function take(label = '') {

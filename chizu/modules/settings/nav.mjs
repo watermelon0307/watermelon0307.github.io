@@ -3,11 +3,12 @@ import { html, useRef, useState } from './use.mjs';
 import { settings } from '../../core/settings.mjs';
 import { modules, moduleList, isOn, GROUPS, regSig } from '../../core/registry.mjs';
 import { pins, barItems, togglePin } from '../../shell/nav.mjs';
-import { Btn, Icon, IconBtn, Row, List, Search, Empty, sheet, useSort, moveIn, toast, cx } from '../../core/ui.mjs';
+import { Btn, Icon, IconBtn, Row, List, Search, Empty, sheet, useSort, moveIn, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { wide } from '../../shell/state.mjs';
 import { Group, Switch } from './parts.mjs';
 import { has } from '../../core/find.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 function Picker({ close, not }) {
   const [q, set] = useState(''), k = q.trim().toLowerCase(), all = moduleList().filter((m) => isOn(m.id) && !m.noNav && !not.includes(m.id) && (!k || has([m.name, m.en, m.desc, m.keywords], k)));
   const groups = GROUPS.map(([g, name]) => [name, all.filter((m) => m.group === g)]).filter(([, l]) => l.length);

@@ -1,9 +1,10 @@
 // 波形：錄音時從右邊長出來、錄完是整段可以點的、剪的時候兩邊有把手。
 import { html, useEffect, useRef } from '../../core/lib.mjs';
-import { cx, reduced, useSize } from '../../core/ui.mjs';
+import { cx, reduced, useSize, loadCSS } from '../../core/ui.mjs';
 import { clock } from '../media/logic.mjs';
 import { PER, live, secs, wave } from './engine.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 畫布對齊螢幕像素。顏色寫在 CSS：color 唸過的、border-color 其他的、outline-color 標記 */
 function pen(c) { const r = Math.min(3, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight, W = Math.round(w * r), H = Math.round(h * r); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } const g = c.getContext('2d'), s = getComputedStyle(c); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h); return { g, w, h, on: s.color, off: s.borderTopColor, flag: s.outlineColor }; }
 const bar = (g, x, y, w, h) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y - h / 2, w, h, w / 2); else g.rect(x, y - h / 2, w, h); g.fill(); };

@@ -1,11 +1,12 @@
 // 資料庫：自己設計欄位、關聯與視圖。視圖本身在 views/，這裡是首頁、建立、匯入、備份與工具。
-import { kindInfo, defineModule, titleOf } from '../../core/registry.mjs';
+import { kindInfo, defineModule, titleOf, nameOfId } from '../../core/registry.mjs';
+import { isId } from '../../core/preview.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { dateOf } from '../../core/time.mjs';
 
 // 搜尋結果、連結卡片上的副標：「書單・在讀・村上春樹」。只讀簡單的值，不載入整套欄位邏輯。
-const glance = (o) => { const c = store.peek(o.collectionId); if (!c) return ''; const words = (c.fields || []).map((f) => { const v = o.props?.[f.id]; if (v === undefined || v === null || v === '') return ''; if (['select', 'status'].includes(f.type)) return f.options?.find((x) => x.id === v)?.name || ''; return f.type === 'text' ? String(v).slice(0, 24) : f.type === 'date' ? dateOf(v) : ''; }).filter(Boolean).slice(0, 2); return [titleOf(c), ...words].join('・'); };
+const glance = (o) => { const c = store.peek(o.collectionId); if (!c) return ''; const words = (c.fields || []).filter((f) => !f.hidden).map((f) => { const v = o.props?.[f.id]; if (v === undefined || v === null || v === '') return ''; if (isId(v)) return store.has(v) ? nameOfId(v) : ''; if (['select', 'status'].includes(f.type)) return f.options?.find((x) => x.id === v)?.name || ''; return f.type === 'text' ? String(v).slice(0, 24) : f.type === 'date' ? dateOf(v) : ''; }).filter(Boolean).slice(0, 2); return [titleOf(c), ...words].join('・'); };
 const valuesText = (o) => { const c = store.peek(o.collectionId), f = new Map((c?.fields || []).map((x) => [x.id, x])); return [o.title, ...Object.entries(o.props || {}).map(([k, v]) => { const x = f.get(k); return x?.options ? [].concat(v).map((id) => x.options.find((p) => p.id === id)?.name || '').join(' ') : x && ['relation', 'person', 'file', 'image', 'json'].includes(x.type) ? '' : [].concat(v).filter((t) => typeof t === 'string' && t.length < 4000).join(' '); }).filter(Boolean)].join('\n'); };
 const create = () => import('./create.mjs');
 

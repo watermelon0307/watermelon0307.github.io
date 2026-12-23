@@ -1,11 +1,12 @@
 // 印標籤：每個櫃子、盒子一張，QR 用手機相機掃就會打開那一格。大小選一種，畫面上先看得到印出來的樣子。
 import { html, useEffect, useState } from '../../core/lib.mjs';
-import { Btn, Check, Field, Seg, download, sheet } from '../../core/ui.mjs';
+import { Btn, Check, Field, Seg, download, sheet, loadCSS } from '../../core/ui.mjs';
 import { printHTML } from '../../fmt/print.mjs';
 import { qrCells, qrPNG, qrPath, qrSVG } from '../toolbox/logic/qr.mjs';
 import { Foot, attempt } from '../home/life/kit.mjs';
 import { allPlaces, chain, linkTo, places, thingsIn, within } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SIZES = [{ v: 's', label: '小', cols: 4, h: 34 }, { v: 'm', label: '中', cols: 3, h: 46 }, { v: 'l', label: '大', cols: 2, h: 63 }], esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const codeOf = async (id) => qrSVG(qrPath(await qrCells(linkTo(id)), 2));
 export const labelText = (p) => ({ name: p.moving ? `${p.no}` : p.title, up: p.moving ? p.moving.to || '' : chain(p.id).slice(0, -1).map((x) => x.title).join(' › '), what: thingsIn(p.id, true).map((t) => t.title).slice(0, 8).join('、'), big: !!p.moving, fragile: !!p.moving?.fragile });

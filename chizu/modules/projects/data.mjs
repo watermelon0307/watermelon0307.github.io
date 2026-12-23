@@ -1,8 +1,8 @@
 // 專案的資料邏輯：任務在哪一欄、做到哪裡、誰需要注意。畫面、工具、小工具都用這一份，數字才會一樣。
 import { store } from '../../core/store.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import { titleOf, kinds } from '../../core/registry.mjs';
 import { setTaskDone, isTaskOpen } from '../../core/agenda.mjs';
-import { has } from '../../core/find.mjs';
+import { has, foldText, same as alike } from '../../core/find.mjs';
 import { today, addDays, diffDays, nowISO, dateOf, fmtShort } from '../../core/time.mjs';
 
 export const DEFAULT_COLUMNS = [{ id: 'todo', name: '待處理', color: 'cocoa' }, { id: 'doing', name: '進行中', color: 'cheese' }, { id: 'done', name: '已完成', color: 'matcha', done: true }];
@@ -92,11 +92,15 @@ export function logOf(p, list = tasksOf(p.id)) {
   for (const s of hoursOf(p, list).sessions) add(s.endAt || s.startAt, 'timer', `花了 ${s.minutes} 分鐘${store.peek(s.taskId) ? `在「${titleOf(store.peek(s.taskId))}」` : ''}`, s.taskId); for (const n of notesOf(p.id)) add(n.createdAt, 'note', `寫了「${titleOf(n)}」`, n.id);
   return out.sort((a, b) => (a.at < b.at ? 1 : -1));
 }
+/** 屬於這個專案的牆、畫布、簡報、表格……（筆記、待辦、附件另外列） */
+const MADE = ['wall', 'canvas', 'board', 'slides', 'sheet', 'form', 'meeting', 'research', 'manuscript', 'story', 'shots', 'site', 'dashboard'];
+export const madeOf = (id) => { const ids = new Set(store.linksOf(id).map((l) => l.id)); return MADE.filter((k) => kinds.has(k)).flatMap((k) => store.all(k, { archived: false })).filter((o) => o.projectId === id || ids.has(o.id)).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)); };
+export const madeKinds = () => MADE.filter((k) => kinds.has(k));
 export const notesOf = (id) => { const ids = new Set(store.linksOf(id).map((l) => l.id)); return store.all('note', { archived: false }).filter((n) => ids.has(n.id) || n.projectId === id).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)); };
 export const milestonesOf = (list) => list.filter((t) => t.milestone).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'));
 export const shortDay = (d) => (d ? fmtShort(d) : '');
 /** 用名字或編號找專案；找不到或太像時丟出看得懂的說明 */
 export function findProject(q, { quiet } = {}) {
-  const s = String(q || '').trim(), byId = s && store.peek(s); if (byId?.kind === 'project' && !byId.deletedAt) return byId; const low = s.toLowerCase().replace(/(?:這個)?專案$/, ''), all = store.all('project', { archived: false }), same = all.filter((p) => titleOf(p).toLowerCase() === low), like = low ? all.filter((p) => has(titleOf(p), low) || (titleOf(p).length > 1 && low.includes(titleOf(p).toLowerCase()))) : [];
+  const s = String(q || '').trim(), byId = s && store.peek(s); if (byId?.kind === 'project' && !byId.deletedAt) return byId; const low = s.replace(/(?:這個|这个)?(?:專案|专案)$/, ''), all = store.all('project', { archived: false }), same = all.filter((p) => alike(titleOf(p), low)), like = low ? all.filter((p) => has(titleOf(p), low) || (titleOf(p).length > 1 && foldText(low).includes(foldText(titleOf(p))))) : [];
   const l = same.length ? same : like; if (l.length === 1) return l[0]; if (quiet) return l[0] || null; if (!l.length) throw new Error(s ? `找不到「${s}」這個專案` : '是哪一個專案？'); throw new Error(`有 ${l.length} 個很像：${l.slice(0, 4).map((p) => `「${titleOf(p)}」`).join('、')}，說完整一點`);
 }

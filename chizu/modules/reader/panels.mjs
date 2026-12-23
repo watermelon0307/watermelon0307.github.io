@@ -1,12 +1,13 @@
 // 閱讀時的側欄：目錄、畫線、書籤、搜尋。
 import { html, useState, useEffect, useRef, useMemo } from '../../core/lib.mjs';
-import { Seg, Search, Empty, Btn, IconBtn, menu, toast, copyText, useMore } from '../../core/ui.mjs';
+import { Seg, Search, Empty, Btn, IconBtn, menu, toast, copyText, useMore, loadCSS } from '../../core/ui.mjs';
 import { go } from '../../core/router.mjs';
 import { foldText, foldReady } from '../../core/find.mjs';
 import { searchPack, tocAt, spotsOf, shareOf, whereOf } from './logic.mjs';
 import { MarkList, oops } from './select.mjs';
 import { markPlace } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 打字停下來才更新的值 */
 export function useSlow(v, ms = 200) { const [s, set] = useState(v); useEffect(() => { const t = setTimeout(() => set(v), ms); return () => clearTimeout(t); }, [v]); return s; }
 

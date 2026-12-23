@@ -1,11 +1,12 @@
 // 批次改名：規則一條一條疊上去，下面馬上看到每個檔案改完的樣子，按了才真的改。
 import { html, useState, useMemo } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Btn, IconBtn, Icon, Input, Select, Seg, Stepper, Toggle, Chip, sheet, menu, toast } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Input, Select, Seg, Stepper, Toggle, Chip, sheet, menu, toast, loadCSS } from '../../core/ui.mjs';
 import { RULES, newRule, wrongWith, plan, changedPart, DATE_FORMS, dateText } from './rename.mjs';
 import { aboutOf } from './about.mjs';
 import { rename } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const START = [
   ['統一名字，後面編號', 'list-ordered', ['whole', 'number']], ['把某幾個字換掉', 'replace', ['replace']],
   ['前面加上拍攝日期', 'calendar', ['date']], ['清掉「(1)」「複製」', 'eraser', ['clean']]

@@ -1,6 +1,6 @@
 // 把一張投影片畫到畫面上：編輯區、縮圖、播放都用它。只換有變的那幾塊，打字和拖拉時圖才不會閃。
 import { html, signal, useRef, useLayoutEffect, useEffect, useState } from '../../core/lib.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { ensureFont } from '../../core/fonts.mjs';
 import { isSafeSrc } from '../../fmt/chars.mjs';
@@ -9,6 +9,7 @@ import { paint, fontsIn } from './paint.mjs';
 import { chartNow, chartsReady } from './chart.mjs';
 import { ratioOf } from './model.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const urls = new Map(), urlsReady = signal(0);
 /** 圖片代號 → 現在能用的網址；還沒好先給空的，好了會自己重畫 */
 export function urlNow(src) {

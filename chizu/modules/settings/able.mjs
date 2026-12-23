@@ -4,10 +4,11 @@ import { canListen, canSpeak, localReady } from '../../core/speech.mjs';
 import { whyNot, permission } from '../../core/notify.mjs';
 import { db } from '../../core/db.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Skeleton } from '../../core/ui.mjs';
+import { Skeleton, loadCSS } from '../../core/ui.mjs';
 import { canBio } from './lock.mjs';
 import { Group, Line, State } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const UA = navigator.userAgent, ios = /iPhone|iPad/.test(UA) || (/Mac/.test(UA) && navigator.maxTouchPoints > 1), android = /Android/.test(UA), hand = ios || android;
 const home = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 export function browserName() { const m = [[/Edg\/(\d+)/, 'Edge'], [/OPR\/(\d+)/, 'Opera'], [/SamsungBrowser\/(\d+)/, '三星瀏覽器'], [/Firefox\/(\d+)/, 'Firefox'], [/(?:Chrome|CriOS)\/(\d+)/, 'Chrome'], [/Version\/([\d.]+).*Safari/, 'Safari']].find(([r]) => r.test(UA)), os = ios ? (/iPad|Mac/.test(UA) ? 'iPad' : 'iPhone') : android ? 'Android' : /Windows/.test(UA) ? 'Windows' : /Mac/.test(UA) ? 'macOS' : /CrOS/.test(UA) ? 'ChromeOS' : /Linux/.test(UA) ? 'Linux' : '其他系統'; return `${m ? `${m[1]} ${UA.match(m[0])[1]}` : '其他瀏覽器'}，${os}`; }

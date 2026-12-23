@@ -12,7 +12,7 @@ import {
   prompt,
   download,
   pickObject,
-  isPhone,
+  isPhone, loadCSS,
 } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
@@ -21,6 +21,7 @@ import { runTool, titleOf, modules, isOn } from '../../core/registry.mjs';
 import { toCanvas, canvasBlob } from '../../ocr/image.mjs';
 import { fileNameOf } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const fileOf = (o) => ({
   id: o.blobId,
   name: o.fileName || fileNameOf(o),

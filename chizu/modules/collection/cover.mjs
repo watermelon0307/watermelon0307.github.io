@@ -1,11 +1,12 @@
 // 封面。有圖就用圖；沒有圖時用書名和兩個顏色排一張，同一件每次都長一樣。
 import { html } from '../../core/lib.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
 import { lum } from '../../core/color.mjs';
 import { Thumb } from '../album/thumb.mjs';
 import { photoOf } from '../home/life/photo.mjs';
 import { platformColor } from './kinds.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // [底, 字與圖形, 第三個顏色]
 const PAIRS = [['#2f4858', '#f6e3c0', '#e58f65'], ['#f3e6cf', '#7a2f35', '#d9a441'], ['#3f5d4c', '#f3ecd3', '#e2b04a'], ['#e7b657', '#3b2b25', '#fff6df'], ['#5a4a86', '#f3e9fb', '#f1b5a5'], ['#1f2a44', '#f4c987', '#7fa3a1'], ['#d9694c', '#fff1de', '#3d2b2a'], ['#dfe8e2', '#27474a', '#e07a5f'], ['#e9c9c4', '#4a2b36', '#a14d57'], ['#37322e', '#f1e8d8', '#c9a15a'], ['#a9c3cf', '#22384a', '#fdf3da'], ['#8a3f3a', '#f8e4cd', '#e9b35f']];
 const seedOf = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };

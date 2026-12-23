@@ -1,10 +1,11 @@
 // 排程畫面共用的小零件：會動到哪些（勾選後套用）、一列日程、工作時間內的選項。
 import { html } from '../../../core/lib.mjs';
-import { Icon, Btn, Check, cx } from '../../../core/ui.mjs';
+import { Icon, Btn, Check, cx, loadCSS } from '../../../core/ui.mjs';
 import { store } from '../../../core/store.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { sayDay, saySpan, localDay } from '../create/words.mjs';
 
+loadCSS(new URL('../make.css', import.meta.url).href);
 export const spanText = (x) => `${sayDay(localDay(x.startAt))} ${saySpan(x.startAt, x.endAt)}`;
 // 原本 → 之後。同一天只換時刻時不重複寫日期
 export function Shift({ from, to }) { const same = localDay(from.startAt) === localDay(to.startAt); return html`<span class="cm-shift"><s>${spanText(from)}</s><${Icon} n="arrow-right" /><b>${same ? saySpan(to.startAt, to.endAt) : spanText(to)}</b></span>`; }

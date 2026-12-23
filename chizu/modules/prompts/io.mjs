@@ -2,10 +2,11 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today } from '../../core/time.mjs';
-import { sheet, prompt, toast, pickFiles, download, Btn, Row, List, Area, Check, Clamp, Field, Toggle } from '../../core/ui.mjs';
+import { sheet, prompt, toast, pickFiles, download, Btn, Row, List, Area, Check, Clamp, Field, Toggle, loadCSS } from '../../core/ui.mjs';
 import { parsePrompts, createPrompt, looseHoles, tighten, toJSON, toMarkdown, catOf } from './logic.mjs';
 import { STARTERS } from './starters.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const fail = (e) => { console.warn(e); toast(e.message || '沒有成功', { tone: 'bad' }); };
 const same = (d) => store.all('prompt').some((p) => p.body.trim() === d.body.trim());
 function Review({ found, from, close, done }) {

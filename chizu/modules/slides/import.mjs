@@ -1,6 +1,6 @@
 // 匯入：.pptx 可以照原本的位置放，或只拿內容重新排；Markdown、文字、Word 當大綱排成投影片。
 import { html, useState } from '../../core/lib.mjs';
-import { sheet, toast, Btn, Options, Note, Field, pickFiles } from '../../core/ui.mjs';
+import { sheet, toast, Btn, Options, Note, Field, pickFiles, loadCSS } from '../../core/ui.mjs';
 import { go } from '../../core/router.mjs';
 import { mimeOf } from '../../fmt/media.mjs';
 import { createDeck, insertSlides, deckOf } from './deck.mjs';
@@ -8,6 +8,7 @@ import { textToDraft, draftToSlides } from './outline.mjs';
 import { storePicture } from './pics.mjs';
 import { LookPicker } from './new.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const nameOf = (f) => (f.name || '').replace(/\.[^.]+$/, '').trim(), MAX = 300e6;
 /** 文字檔 → 可以當大綱的文字 */
 export async function readText(file) {

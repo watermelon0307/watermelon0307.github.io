@@ -5,10 +5,11 @@ import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { today } from '../../core/time.mjs';
 import { toLunar, fromLunar, LUNAR_MONTHS, LUNAR_DAYS } from '../../cal/index.mjs';
-import { sheet, toast, Btn, IconBtn, Icon, Input, Area, Select, Field, Seg, TagField, Avatar, Img } from '../../core/ui.mjs';
+import { sheet, toast, Btn, IconBtn, Icon, Input, Area, Select, Field, Seg, TagField, Avatar, Img, loadCSS } from '../../core/ui.mjs';
 import { takePicture } from '../objects/sheets.mjs';
 import { val, listOf, compare, people, groupsOf, EVERY } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const LABELS = { phones: ['手機', '住家', '公司', '傳真', '其他'], emails: ['個人', '公司', '學校', '其他'], addresses: ['住家', '公司', '其他'], socials: ['LINE', 'Instagram', 'Facebook', 'X', 'Threads', 'Telegram', 'Discord', 'GitHub', 'LinkedIn', 'YouTube', '網站'] };
 const pad = (n) => String(n).padStart(2, '0');
 /** 開表單。given：先填好的資料；image：核對名片時放在上面對照的圖 */

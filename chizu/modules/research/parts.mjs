@@ -1,10 +1,11 @@
 // 研究室各頁共用的小東西：來源的一列、支持與反對的長條、選立場、書目的樣子。
 import { html } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Icon, Options, Select, cx } from '../../core/ui.mjs';
+import { Icon, Options, Select, cx, loadCSS } from '../../core/ui.mjs';
 import { STANCE, TRUST, byline } from './data.mjs';
 import { STYLES, TYPES, asHtml } from './cite/cite.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const Mark = ({ stance, size = 14 }) => html`<span class=${'rs-mk t-' + STANCE[stance].tone} title=${STANCE[stance].name}><${Icon} n=${STANCE[stance].icon} size=${size} /></span>`;
 /** 支持、部分、反對各佔多少。數字另外寫在旁邊，不只靠顏色 */
 export function Balance({ n, words }) { const total = n.for + n.part + n.against; if (!total) return null; const said = ['for', 'part', 'against'].filter((k) => n[k]).map((k) => `${STANCE[k].name} ${n[k]}`).join('・'); return html`<span class="rs-bal" role="img" aria-label=${said}><i>${['for', 'part', 'against'].map((k) => n[k] > 0 && html`<b key=${k} class=${'t-' + STANCE[k].tone} style=${{ flex: n[k] }} />`)}</i>${words && html`<small>${said}</small>`}</span>`; }

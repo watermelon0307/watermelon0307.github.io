@@ -1,6 +1,6 @@
 // 提醒：日曆、待辦、習慣、流程……各自登記來源，時間到就提醒。
 // 同時開很多分頁時只有一頁負責；安靜時段的提醒先收著，時段結束再一次告訴你；不會為了同一件事一直催。
-import { signal } from './lib.mjs';
+import { signal, effect } from './lib.mjs';
 import { settings } from './settings.mjs';
 import { store, ready } from './store.mjs';
 import { db } from './db.mjs';
@@ -8,11 +8,24 @@ import { hm, mins } from './time.mjs';
 import { show, clear, permission, schedulePush } from './notify.mjs';
 
 const sources = new Map();
-// 來源：async ({ from, to }) → [{ key, at:毫秒, title, body, icon, tone, open:'#/…', urgent?, actions:[{ id, label, run() }] }]
+// 來源：async ({ from, to }) → [{ key, at:毫秒, title, body, icon, tone, open:'#/…', urgent?, actions:[{ id, label, run() }], done?()、later?()＝完成、延後 10 分（桌寵的泡泡用） }]
 // key 要固定（同一個提醒永遠同一個），已經提醒過的不會再響
 export function addReminders(id, fn) { sources.set(id, fn); return () => sources.delete(id); }
 export const alerts = signal([]);                                                 // 目前畫面上的提醒卡
 export const dismiss = (key) => { alerts.value = alerts.peek().filter((a) => a.key !== key); clear(tagOf(key)); };
+// 用什麼告訴你：提醒卡、系統通知、桌寵各自開關。同一則在畫面裡只出現在一個地方：桌寵在就由牠說，不然才出卡片。
+const on = (k) => settings.get('remind.' + k, true), kept = new Set(), teller = signal(null);   // kept：已經出成卡片的就留著，不在兩邊跳來跳去
+/** 桌寵登記：fn(提醒)＝這一則牠說不說；現在說不了就給 null，說到一半的由卡片接手 */
+export function setTeller(fn) { if (!fn) for (const a of alerts.peek()) if (wayOf(a) === 'pet') kept.add(a.key); teller.value = fn || null; }
+/** 這一則在哪裡說：pet｜card｜system（只跳系統通知）｜''（三種都關了）。打開的管道剛好都到不了時一律出卡片，提醒不會不見 */
+export function wayOf(a) {
+  if (on('pet') && !kept.has(a.key) && teller.value?.(a)) return 'pet'; if (on('card') || kept.has(a.key)) return 'card';
+  return a.sent ? 'system' : on('system') || (on('pet') && settings.get('mascot.on', false)) ? 'card' : '';
+}
+effect(() => { const live = new Set(alerts.value.map((a) => a.key)); for (const a of alerts.value) if (wayOf(a) === 'card') kept.add(a.key); for (const k of kept) if (!live.has(k)) kept.delete(k); });
+// 系統通知只在沒看著芝芝時跳，不然同一件事會響兩次；指定給桌寵的，看得到牠就不跳
+const away = () => document.hidden || !document.hasFocus() || (!!document.fullscreenElement && document.fullscreenElement !== document.documentElement);
+export const toSystem = (r) => on('system') && permission.peek() === 'granted' && (wayOf(r) === 'pet' ? (r.channel === 'pet' ? document.hidden : away()) : away() || !on('card'));
 export const upcoming = signal([]);                                               // 接下來 48 小時，今日頁與設定頁會用
 const tagOf = (k) => ('cz-' + k).replace(/[^\w-]/g, '_').slice(0, 60);
 let fired = new Map(), leader = false, timer = 0, busy = false, held = [];
@@ -28,12 +41,22 @@ async function check() {
     due.forEach((r) => fired.set(r.key, now)); settings.set('remind.last', now); if (due.length) saveFired();
     const quiet = inQuiet() || !!hush.fn?.(), late = due.filter((r) => now - r.t > 15 * 60000), fresh = due.filter((r) => now - r.t <= 15 * 60000), loud = fresh.filter((r) => r.urgent || !quiet); held.push(...fresh.filter((r) => !loud.includes(r)));
     if (!quiet && held.length) { late.push(...held); held = []; }
-    put(loud); for (const r of loud) if (document.hidden || settings.peek('remind.system', true)) show({ title: r.title, body: r.body, tag: tagOf(r.key), url: r.open, actions: r.actions, keep: r.urgent });
-    if (loud.length && settings.peek('remind.sound', true) && !document.hidden) chime();
+    for (const r of loud) if (toSystem(r)) { r.sent = true; show({ title: r.title, body: r.body, tag: tagOf(r.key), url: r.open, actions: r.actions, keep: r.urgent }).then((ok) => { if (!ok) { r.sent = false; alerts.value = [...alerts.peek()]; } }); }
+    put(loud); if (loud.some(wayOf) && settings.peek('remind.sound', true) && !document.hidden) chime();
     if (late.length) put(late.length === 1 ? late : [{ key: 'late' + now, title: `你不在的時候有 ${late.length} 個提醒`, list: late, icon: 'clock-counter-clockwise', t: now, open: '#/today' }]);
     upcoming.value = (await collect(now, now + 48 * 3600000)).filter((r) => !fired.has(r.key)); schedulePush(upcoming.peek());
   } finally { busy = false; plan(); }
 }
+// ---------- 延後 ----------
+// 自己沒有延後功能的來源（待辦、喝水、繳費…）共用這一份：只記住是哪一則，到時候回去問原本的來源，已經做完或改期的就不再提醒
+const LATER = 'remind.later', again = (x) => ({ from: x.from, key: x.key, t: x.t });
+export function later(a, minutes = 10) {
+  const o = a.again || { from: a.source, key: a.key, t: a.t }, old = settings.peek(LATER, []), now = Date.now();
+  settings.set(LATER, [...old.filter((x) => x.key !== o.key && x.at > now - 86400000), { ...again(o), at: now + minutes * 60000 }]); return () => settings.set(LATER, old);
+}
+addReminders('later', async ({ from, to }) => (await Promise.all(settings.peek(LATER, []).filter((x) => x.at >= from && x.at <= to).map(async (x) => {
+  const r = ((await sources.get(x.from)?.({ from: x.t - 1000, to: x.t + 1000 })) || []).find((y) => y.key === x.key); return r && { ...r, key: `${x.key}~${x.at}`, at: x.at, urgent: true, again: again(x) };
+}))).filter(Boolean));
 function plan() { clearTimeout(timer); const n = upcoming.peek()[0]; timer = setTimeout(check, Math.max(400, Math.min(30000, n ? n.t - Date.now() + 50 : 30000))); }
 function saveFired() { const old = Date.now() - 8 * 86400000; for (const [k, t] of fired) if (t < old) fired.delete(k); db.kvSet('remind.fired', [...fired]); }
 // 兩個柔和的音，不用音檔

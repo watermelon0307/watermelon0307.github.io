@@ -74,7 +74,7 @@ export const match = {
   complete_event: mark(/^(?<q>.{1,30}?)(?:已經)?(?:做完|完成|結束|上完|開完)了?[。.!！]?$/), start_event: mark(/^(?:開始|現在開始)(?<q>.{1,30})$/),
   snooze_event: (text) => { const m = /(?<q>.{0,20}?)(?:延後|晚)\s*(?<n>\d{1,3})\s*分/.exec(text), q = m?.groups.q.replace(/^(?:把|將)/, '').trim(); return q ? target(q, null, () => ({ minutes: +m.groups.n }), 0.93) : null; },
   sync_calendar: (text) => (/同步/.test(text) && /(?:日曆|行事曆|日程|google|行程)/i.test(text) ? { args: {}, score: 0.9 } : null),
-  undo_event_change: (text) => (/^(?:復原|撤銷|還原|undo).{0,6}(?:日程|行程|修改|剛剛)/i.test(text) ? { args: {}, score: 0.85 } : null),
+  undo_event_change: (text) => (/^(?:復原|撤銷|還原|undo).{0,8}(?:日程|行程|會議)/i.test(text) ? { args: {}, score: 0.85 } : null),
   rearrange_schedule: (text, c) => { if (!/(?:臨時有事|臨時要|突然有事|沒空了|重新安排今天|重排今天)/.test(text)) return null; const d = parseSchedule(text, ctxOf(c)).items[0], day = d?.date || today(); return { args: { from: `${day}T${d?.start || (day === today() ? new Date().toTimeString().slice(0, 5) : '08:00')}`, until: `${day}T${d?.start && d?.end ? d.end : '23:45'}` }, score: 0.82 }; },
   schedule_capacity: (text) => (/(?:會不會太滿|多滿|太滿|多忙|忙不忙|容量)/.test(text) ? { args: { from: today(), days: 7 }, score: 0.84 } : null),
   review_schedule: (text) => (/(?:回顧|時間花在哪|完成了多少)/.test(text) && !/日記|專案/.test(text) ? { args: { from: addDays(today(), -6), to: today() }, score: 0.72 } : null),

@@ -1,10 +1,11 @@
 // 劇本變分鏡：一場一場、一句一句拆開，秒數先照字數估。也可以把分支劇情拆成分鏡。
 import { html, useMemo, useState } from '../../core/lib.mjs';
-import { Area, Btn, sheet, toast } from '../../core/ui.mjs';
+import { Area, Btn, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { castFor, create, newShot, save } from './data.mjs';
 import { store } from '../../core/store.mjs';
 import { readLines } from './model.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const secs = (t, min = 1.5) => Math.max(min, Math.round(([...String(t)].length / 4.5) * 2) / 2);
 /** 純函式。認得：「場景一　海灘　清晨」「【海灘】」「△ 動作」「（動作）」「名字：台詞」「音效：潮聲」；其他當動作 */
 export function scriptShots(text, cast = []) {

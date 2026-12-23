@@ -1,12 +1,13 @@
 // 約時間：先從日曆挑出大家可能有空的時段，再看誰哪天可以，最後定下來。
 import { html, useState, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { Btn, Icon, Seg, Options, Check, Field, Input, DateField, TimeField, DurationField, Note, menu, sheet, toast, cx } from '../../core/ui.mjs';
+import { Btn, Icon, Seg, Options, Check, Field, Input, DateField, TimeField, DurationField, Note, menu, sheet, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { today, addDays, dateOf, timeOf, atISO, addMinutes, diffMinutes } from '../../core/time.mjs';
 import { typeOf, whenOf, whenText, setTime, busyIn, votesOf, vote, titleFor } from './model.mjs';
 import { SPANS, candidates, slotLabel, makeSlot, rank, clashOf } from './poll.mjs';
 import { openShare, openTake } from './share.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const RANGE = [{ v: 14, label: '這兩週' }, { v: 31, label: '一個月內' }, { v: 62, label: '兩個月內' }], order = (l) => [...l].sort((a, b) => (a.startAt < b.startAt ? -1 : 1));
 export function decide(g, slot) { setTime(g, slot); toast(`定在 ${slotLabel(slot)}，也放進日曆了`, { undo: true }); }
 

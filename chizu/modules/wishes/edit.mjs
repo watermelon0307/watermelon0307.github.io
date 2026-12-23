@@ -1,11 +1,12 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { addDays, today, fmtDate } from '../../core/time.mjs';
-import { sheet, Field, Input, Options, Area, Btn, IconBtn, Img, Toggle, TagField, toast, pickObject } from '../../core/ui.mjs';
+import { sheet, Field, Input, Options, Area, Btn, IconBtn, Img, Toggle, TagField, toast, pickObject, loadCSS } from '../../core/ui.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { pickPhoto } from '../countdown/photo.mjs';
 import { add, setProps, TYPES } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const HINT = { want: '例如：一台好的檯燈', go: '例如：去花蓮看海', do: '例如：學會煮滷肉', be: '例如：說話溫柔的人', gift: '例如：手沖咖啡壺' };
 export function openEdit(id, init) { return sheet(({ close }) => html`<${Form} id=${id} init=${init} close=${close} />`, { title: id ? '修改願望' : '掛一個願望', icon: 'leaf' }).done; }
 function Form({ id, init, close }) {
@@ -22,7 +23,7 @@ function Form({ id, init, close }) {
     ${cost && html`<${Field} label=${p.type === 'go' ? '大概要多少' : '價格'} error=${err.price}><${Input} type="number" inputmode="decimal" min="0" value=${p.price ?? ''} onInput=${(price) => set({ price })} placeholder="可以不填" end=${html`<span class="cz-dim">元</span>`} /></${Field}>`}
     ${!gift && html`<${Field} label="為什麼想要"><${Area} value=${p.why || ''} onInput=${(why) => set({ why })} rows=${2} placeholder="寫給以後猶豫的自己" /></${Field}>`}
     ${p.type === 'want' && !p.done && html`<${Field} row label="放三十天再決定" hint=${p.until ? `${fmtDate(p.until)}再問你一次` : '不急著買的時候用'}><${Toggle} label="放三十天再決定" on=${!!p.until} onChange=${(on) => set({ until: on ? addDays(today(), 30) : null })} /></${Field}>`}
-    <div class="cz-line">${photo ? html`<span class="wi-th"><${Img} id=${photo} alt="" /><${IconBtn} n="x" size="s" kind="glass" label="拿掉照片" onClick=${() => set({ photo: [] })} /></span>` : html`<${Btn} size="s" icon="image" onClick=${async () => { try { const b = await pickPhoto(); if (b) set({ photo: [{ blobId: b }] }); } catch (e) { toast(e.message, { tone: 'bad' }); } }}>放照片</${Btn}>`}${!more && html`<${Btn} size="s" kind="plain" icon="caret-down" onClick=${() => setMore(true)}>更多</${Btn}>`}</div>
+    <div class="cz-line">${photo ? html`<span class="wi-th"><${Img} id=${photo} alt="" /><${IconBtn} n="x" size="s" kind="glass" label="拿掉照片" onClick=${() => set({ photo: [] })} /></span>` : html`<${Btn} size="s" icon="image" onClick=${async (e) => { try { const b = await pickPhoto({ at: e.currentTarget }); if (b) set({ photo: [{ blobId: b }] }); } catch (e) { toast(e.message, { tone: 'bad' }); } }}>放照片</${Btn}>`}${!more && html`<${Btn} size="s" kind="plain" icon="caret-down" onClick=${() => setMore(true)}>更多</${Btn}>`}</div>
     ${more && html`<${Field} label="連結" error=${err.url}><${Input} type="url" value=${p.url || ''} onInput=${(url) => set({ url: url.trim() })} placeholder="https://" /></${Field}><${Field} label="標籤"><${TagField} value=${p.tags || []} onChange=${(tags) => set({ tags })} /></${Field}>`}
     <${Btn} kind="primary" size="l" block type="submit">${id ? '儲存' : '掛到樹上'}</${Btn}></form>`;
 }

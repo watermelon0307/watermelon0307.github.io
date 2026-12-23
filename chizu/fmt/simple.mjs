@@ -18,7 +18,7 @@ export function plainBlocks(b, { nameOf } = {}) {
     case 'ai': return b.result ? mdToBlocks(b.result, { keepTitle: true }).blocks : [];
     case 'form': return [text('（表單，請在芝芝裡填寫）')];
     case 'dataview': return [text('（資料檢視，請在芝芝裡查看）')];
-    case 'ink': return [text('（手寫內容）')];
+    case 'ink': return b.strokes?.length ? [text('（手寫內容）')] : [];
     case 'model3d': return [text('（3D 模型）')];
     case 'ref': case 'synced': return [text(plainInline(b.target || nameOf?.(b.to) || '（引用的內容）'))];
     case 'raw': return /^\s*(?:%%[\s\S]*%%|\[[^\]]+\]:\s*\S+.*)\s*$/.test(b.content) || !b.content.trim() ? [] : [newBlock('code', { content: b.content })];      // Obsidian 註解、連結定義：本來就不顯示

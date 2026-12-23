@@ -1,11 +1,12 @@
 // 造物各頁共用的小東西：手機預覽、風格縮圖、三種做法。
 import { html, useEffect, useMemo, useRef, useState } from '../../../core/lib.mjs';
 import { isDark } from '../../../core/theme.mjs';
-import { cx, useSize } from '../../../core/ui.mjs';
+import { cx, useSize, loadCSS } from '../../../core/ui.mjs';
 import { Mini } from '../../../core/ui/look.mjs';
 import { AppRunner } from '../../../genesis/index.mjs';
 import { fakeRows } from '../../../genesis/tables.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 export { AppIcon } from './icon.mjs';
 
 // 預覽用範例資料；沒有範例的表就排幾筆假的，才看得出版面

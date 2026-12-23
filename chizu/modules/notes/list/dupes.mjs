@@ -2,12 +2,13 @@
 import { html, useEffect, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { go } from '../../../core/router.mjs';
-import { Btn, Empty, Progress, sheet, toast, cx } from '../../../core/ui.mjs';
+import { Btn, Empty, Progress, sheet, toast, cx, loadCSS } from '../../../core/ui.mjs';
 import { fmtRelDay, dateOf } from '../../../core/time.mjs';
 import { nameOf, previewOf, wordsOf, folderPath, homeOf } from '../data.mjs';
 import { findDupes, keepOne, notDupes } from '../ops.mjs';
 import { askMerge } from '../acts.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 export const openDupes = () => sheet(({ close }) => html`<${Dupes} close=${close} />`, { title: '找重複的筆記', icon: 'copy', size: 'm', side: true });
 function Dupes({ close }) {
   const [groups, set] = useState(null), [i, setI] = useState(0), [keep, setKeep] = useState(null);

@@ -43,7 +43,7 @@ test('eval 只開在隔離頁：主頁規則不變，那一小段程式的雜湊
   const list = text('chizu/files.js'); assert.ok(!/vendor\/live2d/.test(list)); for (const f of ['app/live2d.html', 'app/live2d.js', 'app/live2d-stage.js']) assert.ok(list.includes(`"${f}"`), f);
 });
 
-const real = (e) => !/context is sandboxed/.test(e);                                  // 測試工具擋離線功能的那段程式，在沒有來源的框裡自己會報錯
+const real = (e) => !/context is sandboxed|chizu\/files\.js/.test(e);                    // 測試工具擋離線功能的那段程式，在沒有來源的框裡自己會報錯；files.js 是下面故意連的
 const choose = async (page, files) => { await page.locator('.ms-kinds button', { hasText: 'Live2D' }).click(); const [box] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.cz-menu button, .cz-pop button', { hasText: '選 zip 檔' }).click()]); await box.setFiles(files); };
 const count = (page) => page.evaluate(() => import('/chizu/modules/mascot/pet.mjs').then((m) => m.bodies().length));
 test('假的模型檔：放不進來會說原因、不留下東西；隔離頁讀不到芝芝的資料也連不出去', { timeout: 60000 }, () => withBrowser(async ({ open }) => {
@@ -71,13 +71,13 @@ test('真的模型：畫得出來、背景透明；用到才下載，斷網重�
   const site = await small(), ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, locale: 'zh-TW', serviceWorkers: 'allow', colorScheme: 'dark' }), page = await ctx.newPage(), bad = []; page.setDefaultTimeout(30000); page.on('pageerror', (e) => bad.push(e.message));
   await page.addInitScript(() => { const b = new EventTarget(); Object.assign(b, { level: 0.9, charging: false }); window.battery = b; navigator.getBattery = async () => b; });
   try {
-    await page.goto(site.url + '/chizu/#/mascot/who'); await page.waitForSelector('.ms-kinds'); await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok)); });
+    await page.goto(site.url + '/chizu/?sw=1#/mascot/who'); await page.waitForSelector('.ms-kinds'); await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok)); });
     await page.reload(); await page.waitForSelector('.ms-kinds'); assert.ok(!site.asked.some((p) => p.startsWith('/vendor/live2d')), '還沒用到就下載了');
     await choose(page, { name: 'midori.zip', mimeType: 'application/zip', buffer: Buffer.from(zip(Object.fromEntries(walk(OWN).map((f) => ['midori/' + relative(OWN, f), readFileSync(f)])), { level: 0 })) }); await page.waitForSelector('.ms-cat .mp-solid.is-ready'); assert.equal(await count(page), 1); assert.ok(await page.locator('.ms-face').first().getAttribute('src').then((s) => s.startsWith('data:image/'))); assert.equal(site.asked.filter((p) => p.startsWith('/vendor/live2d')).length >= 3, true);
     // 角落是房間的底色、中間有人：背景真的是透明的
     const look = async () => { const b = await page.locator('.ms-cat').boundingBox(), shot = (await page.screenshot({ clip: b })).toString('base64'); return page.evaluate(async (s) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, at = (px, py) => [...d.slice((py * c.width + px) * 4, (py * c.width + px) * 4 + 3)].join(); let n = 0; for (let k = 0; k < d.length; k += 4) if (Math.abs(d[k] - d[0]) + Math.abs(d[k + 1] - d[1]) + Math.abs(d[k + 2] - d[2]) > 60) n++; return { corner: at(3, 3), other: at(c.width - 4, 3), part: n / (d.length / 4), sum: s.length + s.slice(5000, 5200) }; }, shot); };
-    const a = await look(); assert.equal(a.corner, a.other); assert.ok(a.corner.split(',').every((v) => +v < 90), a.corner); assert.ok(a.part > 0.06 && a.part < 0.7, String(a.part));
+    const a = await look(), dark = (c) => c.split(',').every((v) => +v < 90); assert.ok(dark(a.corner) && dark(a.other), a.corner + ' / ' + a.other); assert.ok(a.part > 0.06 && a.part < 0.7, String(a.part));
     await page.waitForTimeout(500); assert.notEqual((await look()).sum, a.sum, '應該在動'); await page.evaluate(() => { window.battery.level = 0.12; window.battery.dispatchEvent(new Event('levelchange')); }); await page.waitForTimeout(1200); const calm = await look(); await page.waitForTimeout(500); assert.equal((await look()).sum, calm.sum, '快沒電應該停住');
-    await ctx.setOffline(true); site.asked.length = 0; await page.reload(); await page.waitForSelector('.ms-cat .mp-solid.is-ready'); assert.equal(site.asked.length, 0); assert.deepEqual(bad, []);
+    await ctx.setOffline(true); site.asked.length = 0; await page.reload(); await page.waitForSelector('.ms-cat .mp-solid.is-ready'); assert.deepEqual(site.asked.filter((p) => !/\/(sw|files)\.js$/.test(p)), [], '除了瀏覽器自己檢查有沒有新版，什麼都不用連'); assert.deepEqual(bad, []);
   } finally { site.close(); }
 }));

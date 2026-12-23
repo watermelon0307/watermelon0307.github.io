@@ -6,6 +6,8 @@ import { settings } from '../core/settings.mjs';
 import { nowISO, localTz, isDate, isTime } from '../core/time.mjs';
 import { understood } from './hant.mjs';
 import { aimOf } from './aim.mjs';
+import { featureOf } from './feature.mjs';
+import { labelOf } from '../core/preview.mjs';
 
 // 什麼句子都收得下的工具。明擺著是要改、要刪、要找、要問的句子不給它們，不然會多出一筆「把明天的開會改到後天」
 const LOOSE = new Set(['create_task', 'create_tasks', 'create_event']);
@@ -14,16 +16,26 @@ export const nlContext = () => ({ now: nowISO(), tz: localTz(), prefs: { default
 /** 這句話的用意（打簡體也行）→ null｜{ kind, what }，見 aim.mjs */
 export async function aim(text) { const u = await understood(text), a = aimOf(u.text); return a && { ...a, what: u.back(a.what) }; }
 // → [{ tool, args, score, ask, text }]，一行一件事
+// extra.last：剛剛做出來的東西的編號（新的在前），match 的 ctx.last 拿得到，「改成十點」說的就是它
 export async function plan(text, extra = {}) {
   await moreReady();
   const ctx = { ...nlContext(), ...extra }, lines = String(text).split(/\n+/).map((s) => s.trim()).filter(Boolean), out = [], list = toolList().filter((t) => t.match);
   const table = /\t|^\s*\|.*\|/m.test(text) && lines.length > 1;                    // 貼上的表格要整段一起看，拆開就讀不懂了
-  for (const line of lines.length <= 8 && !table ? lines : [text]) {
+  for (const line of lines.length <= 8 && !table ? lines : [text]) {                // 收件箱什麼都收：同分時讓給別的工具
     let best = null; const u = await understood(line), aim = aimOf(u.text);          // 打簡體就換成繁體去比對，內容再換回來
-    for (const t of list) { if (aim && LOOSE.has(t.name)) continue; let m = null; try { m = await t.match(u.text, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: u.back(m.args || {}, t.params), score: m.score, ask: asksOf(m, t), text: line }; }
+    for (const t of list) { if (aim && LOOSE.has(t.name)) continue; let m = null; try { m = await t.match(u.text, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && (m.score > (best?.score || 0) || (m.score === best?.score && best.tool.name === 'add_inbox'))) best = { tool: t, args: u.back(m.args || {}, t.params), score: m.score, ask: asksOf(m, t), text: line }; }
+    if (aim && best && best.score < 0.6) best = null;                                  // 已經看得出用意時，沒什麼把握的猜測不算
+    if (!best || best.score < 0.45 || (LOOSE.has(best.tool.name) && best.score < 0.8 && !best.ask)) best = byName(u.text, line) || best;   // 沒有人接、或只是勉強當成待辦：看看是不是在說某個功能
     if (best && best.score >= 0.45) out.push(best);
   }
   return out;
+}
+// 「合併 PDF」「整理畫布」：說的就是功能的名字 → 打開它，或直接用那個工具（少的東西先問）
+function byName(text, line) {
+  const f = featureOf(text), use = f && (f.kind === 'tool' ? f.it : toolList().find((t) => t.name === 'use_feature')); if (!use) return null;
+  const score = f.p >= 1000 ? 0.95 : 0.9;                                            // 一字不差就直接做，接了模型也不用再問它
+  if (f.kind === 'command') return { tool: use, args: { id: f.id, title: f.title }, score, ask: null, text: line };
+  return { tool: use, args: {}, score, text: line, ask: asksOf({ ask: (use.params?.required || []).map((field) => ({ field, text: `${labelOf(use.params.properties?.[field], field)}？`, options: use.params.properties?.[field]?.enum })) }, use) };
 }
 // 還缺什麼：可以給 [{ field, text, options }]，也可以只給欄位名稱。寫錯的（欄位不存在）不問，也不能讓整句話跟著壞掉
 function asksOf(m, t) {

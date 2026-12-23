@@ -5,11 +5,12 @@ import { db } from '../../core/db.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { store } from '../../core/store.mjs';
 import { addSamples, removeSamples, hasSamples } from '../../core/samples.mjs';
-import { Btn, Row, List, Field, Input, Skeleton, sheet, confirm, toast, download } from '../../core/ui.mjs';
+import { Btn, Row, List, Field, Input, Skeleton, sheet, confirm, toast, download, loadCSS } from '../../core/ui.mjs';
 import { today } from '../../core/time.mjs';
 import { Group, Line, Jump, State, sizeText } from './parts.mjs';
 import { measure, unusedFiles } from './space.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const PARTS = [['objects', '內容', 'var(--cheese)'], ['files', '附件', 'var(--sea)'], ['versions', '舊版本', 'var(--taro)'], ['points', '還原點', 'var(--matcha)'], ['runs', '執行紀錄', 'var(--strawberry)']];
 const bytesIn = (m, k) => (k === 'objects' ? m.objects : m[k].bytes);
 function Room({ m }) {

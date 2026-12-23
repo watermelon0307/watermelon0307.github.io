@@ -4,11 +4,12 @@ import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { has } from '../../core/find.mjs';
 import { fmtAgo } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Icon, Empty, Search, Section, Progress, Img, pickFiles, toast, useFileDrop, useMore, usePress, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Empty, Search, Section, Progress, Img, pickFiles, toast, useFileDrop, useMore, usePress, cx, loadCSS } from '../../core/ui.mjs';
 import { books, addBooks, marksOf, percent } from '../reader/data.mjs';
 import { oops } from '../reader/select.mjs';
 import { bookMenu } from '../reader/shelf.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const isPdf = (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf', isImage = (f) => /^image\//.test(f.type) || /\.(?:jpe?g|png|webp|heic|gif|bmp)$/i.test(f.name);
 /** 加進來。只有一份就直接打開；拿到的是圖片就改成做 PDF */
 export async function addPdfs(files) {

@@ -2,12 +2,13 @@
 import { html, useRef, useLayoutEffect } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { today, daysOf, monthGrid, startOfMonth, endOfMonth, weekday } from '../../../core/time.mjs';
-import { Btn, Icon, Seg, menu, cx } from '../../../core/ui.mjs';
+import { Btn, Icon, Seg, menu, cx, loadCSS } from '../../../core/ui.mjs';
 import { WeekHead, WEEK_ZH, monthOf } from '../mini.mjs';
 import { DayNote, weekName, md } from './parts.mjs';
 import { shiftSetup, shiftMap, setShift, minutesOf } from './shift-data.mjs';
 import { Badge, openTypes, openFill, addPerson, personMenu } from './shift-sheets.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 export { shiftSetup, shiftMap, setShift, fillShifts } from './shift-data.mjs';
 
 /** 一格的行為：點一下換下一種班，長按或右鍵直接選 */

@@ -7,10 +7,11 @@ import { calTz, occurrences } from '../../../core/agenda.mjs';
 import { today, addDays } from '../../../core/time.mjs';
 import { filesOf, connections, serviceOf } from '../../../connect/index.mjs';
 import { parseICS, toICS, uidOf } from '../../../cal/ics.mjs';
-import { sheet, Btn, Check, Chip, Field, Area, Seg, Select, Toggle, Icon, IconBtn, DateField, Note, pickFiles, download, toast, useFileDrop } from '../../../core/ui.mjs';
+import { sheet, Btn, Check, Chip, Field, Area, Seg, Select, Toggle, Icon, IconBtn, DateField, Note, pickFiles, download, toast, useFileDrop, loadCSS } from '../../../core/ui.mjs';
 import { sayWhen, sayRepeat } from '../create/words.mjs';
 import { sigOf, FIELDS } from './run.mjs';
 
+loadCSS(new URL('../make.css', import.meta.url).href);
 // ---------- 讀 ----------
 const pick = (e) => Object.fromEntries(FIELDS.filter((k) => e[k] !== undefined).map((k) => [k, e[k]]));
 export function readICS(data) {

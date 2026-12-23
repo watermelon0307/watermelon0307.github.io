@@ -1,7 +1,8 @@
 // 連結變成 QR 圖。不管日夜都是白底深色：手機相機要這樣才掃得到。
 import { html, useState, useEffect } from '../../core/lib.mjs';
-import { loadScript, cx } from '../../core/ui.mjs';
+import { loadScript, cx, loadCSS } from '../../core/ui.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const QR_MAX = 1200;                                                         // 再長格子就太密，隔著螢幕掃不起來
 async function pathOf(text) {
   await loadScript(new URL('../../../vendor/qrcode-generator/qrcode.js', import.meta.url).href);

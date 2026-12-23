@@ -1,8 +1,10 @@
 // 知識卡的設定
 import { html } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Field, Stepper, Slider, Toggle, TimeField } from '../../core/ui.mjs';
+import { Field, Stepper, Slider, Toggle, TimeField, loadCSS } from '../../core/ui.mjs';
 import { base } from './data.mjs';
+
+loadCSS(new URL('./style.css', import.meta.url).href);
 export default function CardSettings() {
   const b = base(), set = (k) => (v) => settings.set('cards.' + k, v);
   return html`<div class="ke"><${Field} row label="每天新的"><${Stepper} value=${b.perDay} min=${0} max=${500} step=${5} unit="張" label="每天新的" onChange=${set('perDay')} /></${Field}><${Field} row label="每天最多複習"><${Stepper} value=${b.perDayReview} min=${10} max=${2000} step=${10} unit="張" label="每天最多複習" onChange=${set('perDayReview')} /></${Field}>

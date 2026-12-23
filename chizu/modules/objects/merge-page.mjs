@@ -4,12 +4,13 @@ import { store } from '../../core/store.mjs';
 import { titleOf, routeOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtDate } from '../../core/time.mjs';
-import { Page, Btn, Empty, Img, Avatar, sheet, toast, pickObject, cx } from '../../core/ui.mjs';
+import { Page, Btn, Empty, Img, Avatar, sheet, toast, pickObject, cx, loadCSS } from '../../core/ui.mjs';
 import { findDupes, mergePlan, applyMerge, notSame, LABELS } from './merge.mjs';
 import { countLinks } from './data.mjs';
 import { typeKey, typeInfo } from './types.mjs';
 import { Pic } from './relations.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export function useDupes(only) { const people = store.all('person'), places = store.all('place'), recs = store.all('record'); return useMemo(() => { const by = new Map(); for (const r of only ? [] : recs) { const c = store.peek(r.collectionId); if (c?.system === 'objects') (by.get(c.id) || by.set(c.id, []).get(c.id)).push(r); } return [...findDupes(people), ...(only === 'person' ? [] : [...findDupes(places), ...[...by.values()].flatMap(findDupes)])]; }, [people, places, recs]); }
 const about = (o) => [(o.phones?.[0]?.value || o.phones?.[0]), (o.emails?.[0]?.value || o.emails?.[0]), o.company, o.address, o.props?.author].filter((x) => typeof x === 'string' && x).slice(0, 2).join('・') || `${countLinks(o)} 個關聯`;
 

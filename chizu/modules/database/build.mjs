@@ -10,6 +10,7 @@ import { viewInfo } from '../../views/registry.mjs';
 import { resolveText } from '../../views/edit.mjs';
 import { newOption, fromText } from '../../views/fields.mjs';
 import { templateById } from './templates.mjs';
+import { same } from '../../core/find.mjs';
 
 export const databases = () => store.all('collection').filter((c) => !c.system);
 const STATUS_TONES = ['gray', 'cheese', 'sea', 'taro', 'strawberry'];
@@ -45,7 +46,7 @@ export function addTexts(source, list, { sample, label } = {}) {
   });
   return { ids: made.map((o) => o.id), unknown: [...unknown], bad };
 }
-export const fieldBy = (source, name) => { const k = String(name).trim().toLowerCase(); if (['title', '名稱', '標題', 'name'].includes(k) && !source.fields.some((f) => !f.main && f.name.toLowerCase() === k)) return source.fields[0]; return source.fields.find((f) => f.id === name || f.name.toLowerCase() === k); };
+export const fieldBy = (source, name) => { if (['title', '名稱', '標題', 'name'].some((x) => same(x, name)) && !source.fields.some((f) => !f.main && same(f.name, name))) return source.fields[0]; return source.fields.find((f) => f.id === name || same(f.name, name)); };
 /** 模型或人給的值 → 欄位值：文字照打字的規則讀，已經是對的型別就直接用。 */
 export function valueOf(source, f, v) { if (typeof v === 'string') return resolveText(source, f, v); if (Array.isArray(v) && ['multi', 'tags', 'person', 'relation'].includes(f.type)) return resolveText(source, f, v.join('、')); if (typeof v === 'boolean') return { value: f.type === 'check' ? v : v ? '是' : '否' }; if (typeof v === 'number') return fromText(f, String(v)).bad ? { bad: true } : fromText(f, String(v)); return { value: v }; }
 

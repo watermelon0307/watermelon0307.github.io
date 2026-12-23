@@ -1,7 +1,8 @@
 // 日曆的手勢：拖日程（滑鼠直接拖、觸控按住再拖）、左右滑換日週月。手感和其他頁面共用 core/ui 的 dragPress。
 import { html, useRef, useState, useEffect, useLayoutEffect } from '../../core/lib.mjs';
-import { dragPress, dragScroll, useLatest, reduced, cx } from '../../core/ui.mjs';
+import { dragPress, dragScroll, useLatest, reduced, cx, loadCSS } from '../../core/ui.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const EDGE = 26, TURN = 620;                                                        // 停在左右邊緣多久會翻頁
 /**
  * 拖曳。opts：

@@ -7,18 +7,24 @@ import { SIZES, NATURES } from './brain.mjs';
 export { SIZES, SIZE_LIST, NATURES } from './brain.mjs';
 
 export const WHEN = [['always', '平常就在'], ['focus', '專注的時候'], ['music', '播放聲音的時候'], ['think', '芝芝在想的時候'], ['flow', '自動化在跑的時候'], ['remind', '有提醒的時候'], ['done', '完成待辦的時候']];
-export const TOUCH = [['tap', '點一下打招呼、開小選單'], ['drag', '拖著牠走'], ['walk', '自己散步'], ['look', '眼睛跟著游標'], ['talk', '冒出一句話'], ['fx', '完成時撒星星'], ['tuck', '手機上縮在邊邊']];
+export const TOUCH = [['tap', '點一下打招呼、開小選單'], ['drag', '拖著牠走'], ['walk', '自己散步'], ['look', '眼睛跟著游標'], ['talk', '冒出一句話'], ['tell', '走過來說提醒'], ['fx', '完成時撒星星'], ['tuck', '手機上縮在邊邊']];
 const allOn = (list) => Object.fromEntries(list.map(([k]) => [k, true])), key = (k) => 'mascot.' + k;
 
 export const isOn = () => !!settings.get('mascot.on', false);
 export const whenNow = () => ({ ...allOn(WHEN), ...settings.get('mascot.when', {}) });
-export const touchNow = () => ({ ...allOn(TOUCH), ...settings.get('mascot.touch', {}) });
+// 「走過來說提醒」存在 remind.pet：提醒設定頁的「芝芝桌寵」是同一個開關
+const TELL = 'remind.pet';
+export const touchNow = () => ({ ...allOn(TOUCH), ...settings.get('mascot.touch', {}), tell: settings.get(TELL, true) });
+/** 時間到了牠會不會說：在桌面上、有開，而且沒有設成有提醒也不出來 */
+export const tells = (when = whenNow()) => isOn() && touchNow().tell && (when.always || when.remind);
 export const natureNow = () => { const n = settings.get('mascot.nature', 'walk'); return NATURES.some((x) => x.v === n) ? n : 'walk'; };
 export const sizeNow = () => { const s = settings.get('mascot.size', 'm'); return SIZES[s] ? s : 'm'; };
 export const put = (k, v) => settings.set(key(k), v);
 export const setWhen = (k, on) => put('when', { ...whenNow(), [k]: on });
-export const setTouch = (k, on) => put('touch', { ...touchNow(), [k]: on });
-export const allTouch = (on) => put('touch', Object.fromEntries(TOUCH.map(([k]) => [k, on])));
+export const setTouch = (k, on) => (k === 'tell' ? settings.set(TELL, on) : put('touch', { ...settings.peek('mascot.touch', {}), [k]: on }));
+export const allTouch = (on) => TOUCH.forEach(([k]) => setTouch(k, on));
+/** 提醒設定頁打開「芝芝桌寵」：牠不在桌面上就叫出來，打開了就真的會說 */
+export function tellOn(on) { setTouch('tell', on); if (!on) return; if (!isOn()) showPet('有提醒我來說'); if (!whenNow().always) setWhen('remind', true); }
 
 export function showPet(say = '我來了') { put('on', true); cheer('wave', { say, ms: 3000 }); }
 export const hidePet = () => put('on', false);
@@ -35,5 +41,5 @@ export const wearing = (set, now = outfitNow()) => ['hat', 'outfit', 'coat'].eve
 
 // 改之前記一份，之後可以整個還原
 const KEYS = ['on', 'look', 'holiday', 'skip', 'size', 'nature', 'when', 'touch', 'body'];
-export const remember = () => Object.fromEntries(KEYS.map((k) => [k, settings.peek(key(k))]));
-export const putBack = (old) => KEYS.forEach((k) => put(k, old[k]));
+export const remember = () => Object.fromEntries([...KEYS.map(key), TELL].map((k) => [k, settings.peek(k)]));
+export const putBack = (old) => Object.entries(old).forEach(([k, v]) => settings.set(k, v));

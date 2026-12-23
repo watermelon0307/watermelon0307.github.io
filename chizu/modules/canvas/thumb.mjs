@@ -1,6 +1,6 @@
 // 縮圖：把文件畫成一小張 SVG，顏色用主題變數，換外觀、日夜都跟著變。畫布本體不用打開。
 import { html, useMemo } from '../../core/lib.mjs';
-import { Img } from '../../core/ui.mjs';
+import { Img, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf, iconOf } from '../../core/registry.mjs';
 import { shapeCommands, toPath, textBox, LANE_HEAD } from '../../canvas/shapes.mjs';
@@ -15,6 +15,7 @@ import { emWidth } from './diagram/place.mjs';
 import { boundsOf, DEVICES } from './make.mjs';
 import { spriteUse } from './glyph.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const MAX = 420, em = (s) => emWidth(s);
 const inkFor = (fill) => { const m = /^([a-z]+)-soft$/.exec(fill || ''); return m ? `var(--${m[1]}-ink)` : fill === 'accent' ? 'var(--accent-ink)' : 'var(--ink)'; };
 

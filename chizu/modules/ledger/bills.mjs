@@ -2,7 +2,7 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { fmtRelDay, fmtShort, today } from '../../core/time.mjs';
-import { Btn, Card, DateField, Empty, Field, Icon, Input, List, Row, Section, Seg, Select, confirm, sheet, toast } from '../../core/ui.mjs';
+import { Btn, Card, DateField, Empty, Field, Icon, Input, List, Row, Section, Seg, Select, confirm, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
 import { subs } from '../subs/data.mjs';
 import { accountChoices, base, bills, cats, myCats, saveBill } from './data.mjs';
@@ -13,6 +13,7 @@ import { money, num, work } from './money.mjs';
 import { ahead, pending } from './plan.mjs';
 import { Waiting } from './month.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const KNOWN = [
   ['房租', 'house'],
   ['水費', 'droplet'],

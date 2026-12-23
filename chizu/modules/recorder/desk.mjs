@@ -3,7 +3,7 @@ import { html, useEffect, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { useBare, usePane } from '../../core/router.mjs';
 import { canListen, canSpeak, speak, speaking, stopSpeak } from '../../core/speech.mjs';
-import { Btn, EditText, Icon, IconBtn, Input, Seg, confirm, copyText, cx, isTouch, menu, toast, useHotkey } from '../../core/ui.mjs';
+import { Btn, EditText, Icon, IconBtn, Input, Seg, confirm, copyText, cx, isTouch, menu, toast, useHotkey, loadCSS } from '../../core/ui.mjs';
 import { clock } from '../media/logic.mjs';
 import { useWhere } from '../voice/where.mjs';
 import { punctuate } from '../voice/tidy.mjs';
@@ -11,6 +11,7 @@ import { asking, awake, begin, canRecord, cancel, dropMark, draft, editMark, fin
 import { roomText } from './sound.mjs';
 import { LiveWave } from './wave.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SAY = '等一下的談話我想錄下來，方便之後整理重點，可以嗎？';
 export const textOn = () => canListen() && settings.get('recorder.text', !isTouch);
 /** 開始錄，錯了用白話講。按鍵、小工具、指令都走這裡 */

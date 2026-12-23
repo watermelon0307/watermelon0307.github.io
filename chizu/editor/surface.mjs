@@ -7,7 +7,7 @@ import { Guard } from '../core/ui/base.mjs';
 import { toast } from '../core/ui/overlay.mjs';
 import { store } from '../core/store.mjs';
 import { setTaskDone } from '../core/agenda.mjs';
-import { today, fmtRelDay } from '../core/time.mjs';
+import { today, fmtRelDay, dateOf, timeOf } from '../core/time.mjs';
 import { listNumbers, hiddenIds, RICH_TYPES } from '../fmt/blocks.mjs';
 import { blockType, blockName, isTextType, blocksSig } from './registry.mjs';
 import { toneOf } from './blocks-text.mjs';
@@ -231,15 +231,15 @@ export class Surface {
     row._mk.setAttribute('aria-label', (on ? '取消完成：' : '完成：') + (readableOf(M.runsOf(row._b)).slice(0, 40) || '這一項'));
     this.dressDue(row, on);
   }
-  // 右邊的期限；已經是真的待辦的話，點下去可以打開它
+  // 右邊的期限（沒有期限就看排在哪天幾點）；已經是真的待辦的話，點下去可以打開它
   dressDue(row, on) {
-    const task = row._b.taskId && store.peek(row._b.taskId), real = task && !task.deletedAt, due = real ? task.due : row._b.due, key = `${due || ''}|${!!real}|${on}`;
+    const task = row._b.taskId && store.peek(row._b.taskId), real = task && !task.deletedAt, due = real ? task.due || dateOf(task.plannedAt || task.start || '') : row._b.due, at = (real && (task.due ? task.dueTime : timeOf(task.plannedAt || ''))) || '', key = `${due || ''}|${at}|${!!real}|${on}`, say = due && fmtRelDay(due) + (at && ' ' + at);
     if (row._due === key) return;
     row._due = key;
     row.querySelector(':scope > .ed-due')?.remove();
     if (!due && !real) return;
-    const el = make(real ? 'button' : 'span', 'ed-due' + (due && !on && due < today() ? ' is-late' : ''), { contenteditable: 'false', ...(real ? { type: 'button', tabindex: '-1', 'data-act': 'task', 'aria-label': (due ? fmtRelDay(due) + '，' : '') + '打開這件待辦' } : {}) });
-    el.append(due ? fmtRelDay(due) : iconEl('arrow-up-right'));
+    const el = make(real ? 'button' : 'span', 'ed-due' + (due && !on && due < today() ? ' is-late' : ''), { contenteditable: 'false', ...(real ? { type: 'button', tabindex: '-1', 'data-act': 'task', 'aria-label': (due ? say + '，' : '') + '打開這件待辦' } : {}) });
+    el.append(due ? say : iconEl('arrow-up-right'));
     row.append(el);
   }
   drawText(row, host) {

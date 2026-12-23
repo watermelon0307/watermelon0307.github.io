@@ -3,7 +3,7 @@ import { html } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { fmtDuration, timeOf } from '../../core/time.mjs';
-import { Icon, Ring, menu, toast, cx } from '../../core/ui.mjs';
+import { Icon, Ring, menu, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { setTaskDone, isTaskOpen } from '../../core/agenda.mjs';
 import { today } from '../../core/time.mjs';
@@ -11,6 +11,7 @@ import { blockersOf } from '../tasks/logic.mjs';
 import { progressOf, paceOf } from './goals.mjs';
 import { KINDS, kindOf, setKind } from './days.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 走這一格的連結；按住 Ctrl／⌘ 開新分頁 */
 export const Go = ({ to, class: c, children, ...p }) => { const pane = usePane(); return html`<a href=${to} class=${c} ...${p} onClick=${(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); pane.go(to); }}>${children}</a>`; };
 export const goalLink = (g) => '#/planner/goal/' + g.id;

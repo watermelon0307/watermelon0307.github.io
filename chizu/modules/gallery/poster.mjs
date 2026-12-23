@@ -1,9 +1,10 @@
 // 每一場展的海報。展場不同，海報的排法就不同；大廳、小工具、匯出的圖都看得出是哪一種。
 import { html } from '../../core/lib.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
 import { roomVars } from './halls.mjs';
 import { Piece, hash, toneOf } from './piece.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const RANK = { xl: 0, l: 1, m: 2, s: 3 }, len = (s) => [...s].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? 1 : 0.56), 0);
 export const starsOf = (show) => show.works.filter((w) => w.kind !== 'words').sort((a, b) => RANK[a.size] - RANK[b.size]);
 const Pic = ({ w, class: c, style }) => (w ? html`<span class=${cx('gy-po-p is-' + w.kind, c)} style=${{ '--k': w.ratio, ...style }}><${Piece} w=${w} small /></span>` : null), T = ({ show }) => html`<b>${show.title}</b>`, count = (show) => `${show.works.length} 件`;

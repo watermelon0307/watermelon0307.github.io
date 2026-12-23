@@ -18,7 +18,7 @@ export const foods = book('food', '冰箱', 'refrigerator', 'sea', [
   field('bought', '買的日期', 'date'), field('opened', '開封日', 'date'), field('code', '條碼', 'text'), field('note', '備註', 'longtext'), field('photo', '照片', 'image')], '#/kitchen');
 export const recipes = book('recipe', '食譜', 'chef-hat', 'caramel', [
   field('serves', '幾人份', 'number'), field('minutes', '分鐘', 'number'), field('cookedAt', '上次煮', 'date'), field('cooked', '煮過幾次', 'number'), field('rating', '評分', 'rating'), field('source', '出處', 'url'), field('note', '筆記', 'longtext'), field('photo', '照片', 'image')]);
-export const meals = book('meal', '菜單', 'utensils', 'matcha', [field('date', '日期', 'date'), field('meal', '哪一餐', 'select', { options: MEALS.map((m) => option(m.v, m.label)) }), field('serves', '幾人份', 'number'), field('recipeId', '食譜', 'text')], '#/kitchen/week');
+export const meals = book('meal', '菜單', 'utensils', 'matcha', [field('date', '日期', 'date'), field('meal', '哪一餐', 'select', { options: MEALS.map((m) => option(m.v, m.label)) }), field('serves', '幾人份', 'number'), field('recipeId', '食譜', 'text', { hidden: true })], '#/kitchen/week');
 export const wants = book('want', '購物清單', 'shopping-basket', 'cheese', [field('amount', '數量', 'text'), field('aisle', '分類', 'select', { options: aisles }), field('done', '拿了', 'check'), field('why', '為了', 'text'), field('note', '備註', 'text')], '#/kitchen/shop');
 export const buys = book('buy', '購買紀錄', 'receipt-text', 'cocoa', [field('date', '日期', 'date'), field('total', '金額', 'currency'), field('count', '幾樣', 'number'), field('things', '買了什麼', 'longtext')], '#/kitchen/bought');
 

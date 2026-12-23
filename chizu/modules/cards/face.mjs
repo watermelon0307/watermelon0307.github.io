@@ -2,7 +2,7 @@
 //   <Face card side="q|a" />　　一張卡的題目或答案
 //   <Rich text />　　　　　　　 任何一段寫法相同的文字　　<Tex tex block />
 import { html, useState, useEffect, cloneElement } from '../../core/lib.mjs';
-import { Icon, Img, mdInline, toast, cx } from '../../core/ui.mjs';
+import { Icon, Img, mdInline, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { parse } from '../../core/ui/md.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { speak, stopSpeak, canSpeak, speaking } from '../../core/speech.mjs';
@@ -10,6 +10,7 @@ import { store } from '../../core/store.mjs';
 import { clozeSide, plainText, BLANK_OPEN, BLANK_CLOSE } from './model.mjs';
 import { readingBefore } from './ruby.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // 特別的東西先換成一個佔位的記號，剩下的交給 Markdown，最後再換回來；這樣公式裡的底線、星號才不會被當成粗斜體
 const A = '\uE010', Z = '\uE011', DOLLAR = '\uE012', BRACKET = '\uE013', MARK = /\uE010(\d+)\uE011/;
 function lift(text) {

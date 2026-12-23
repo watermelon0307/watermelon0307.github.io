@@ -20,6 +20,12 @@ test('檔案櫃', { timeout: 58000 }, async (t) => withFiles(async (page) => {
     await page.evaluate(async () => { const b = await K.blobs.put(K.text('訪談逐字稿.txt', '四點就開門'), { name: '訪談逐字稿.txt' }); K.store.create('note', { title: '豆漿店田野', blocks: [{ id: 'b_f', type: 'file', blobId: b, name: '訪談逐字稿.txt' }] }); }); await page.waitForFunction(() => K.D.allRows().some((r) => r.name === '訪談逐字稿.txt')); const f = await page.evaluate(() => K.D.allRows().find((r) => r.name === '訪談逐字稿.txt').id);
     await page.evaluate((f) => K.go('#/files/all?f=' + f), f); await page.waitForSelector('.fx-own >> text=豆漿店田野'); const r = await page.evaluate(async (f) => { const x = K.D.removeFiles([f]); return [x.removed.length, x.blocked.length]; }, f); assert.deepEqual(r, [0, 1]);
   });
+  await t.test('程式自己存的內部檔案不列出來：封起來的膠囊、信件排版、掃描前的原圖', async () => {
+    const got = await page.evaluate(async () => {
+      const { store } = await K.load('core/store.mjs'), { blobs } = await K.load('core/blobs.mjs'), put = (name) => blobs.put(new Blob([name], { type: 'text/plain' }), { name }), id = await Promise.all(['內部一.json', '內部二.html', '內部三.jpg', '掃好的.jpg'].map(put));
+      store.create('capsule', { title: '給以後的我', sealedId: id[0] }); store.create('mail', { title: '一封信', htmlId: id[1] }); store.create('scan', { title: '一份掃描', pages: [{ id: 'p1', raw: id[2], out: id[3] }] }); await new Promise((ok) => setTimeout(ok, 300)); return K.D.allRows().map((r) => r.name).filter((n) => /內部|掃好/.test(n));
+    }); assert.deepEqual(got, ['掃好的.jpg']);
+  });
   await t.test('找得到文件裡面的字，簡體和全形也行', async () => {
     await page.evaluate(() => K.go('#/files')); await page.fill('.fx-find input', '六家'); await page.waitForFunction(() => [...document.querySelectorAll('.fx-list [data-f] b')].some((x) => x.textContent === '專題報告 初稿.docx'), null, { timeout: 9000 }); await page.fill('.fx-find input', '专题报告'); await page.waitForFunction(() => document.querySelectorAll('.fx-list [data-f]').length === 1); assert.deepEqual(await names(), ['專題報告 初稿.docx']); await page.fill('.fx-find input', '');
   });

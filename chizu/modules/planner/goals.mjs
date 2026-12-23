@@ -5,6 +5,7 @@
 import { store } from '../../core/store.mjs';
 import { today, addDays, diffDays, dateOf, nowISO } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
+import { foldText } from '../../core/find.mjs';
 import { rangeOf, periodOf, dayText, toDay, daysText } from './periods.mjs';
 
 export const BY = [{ v: 'tasks', label: '做完的事', icon: 'list-checks' }, { v: 'number', label: '自己記的數字', icon: 'hash' }, { v: 'habit', label: '習慣的次數', icon: 'repeat' }, { v: 'minutes', label: '花的時間', icon: 'timer' }];
@@ -134,6 +135,6 @@ export function logNumber(g, value, { krId, day = today() } = {}) {
 export const removeGoal = (id) => store.tx('刪除目標', () => { const g = store.peek(id); childGoals(id).forEach((k) => store.update(k.id, { parentId: g.parentId || null })); tasksOf(id).filter((t) => t.goalId === id).forEach((t) => store.update(t.id, { goalId: g.parentId || null })); store.remove(id); });
 export const linkTasks = (ids, goalId, label = '連到目標') => store.tx(label, () => [].concat(ids).forEach((id) => store.update(id, { goalId })));
 export function findGoal(q) {
-  const s = String(q || '').trim().toLowerCase(), byId = goalOf(q); if (byId) return byId; if (!s) return null;
-  const l = goals(); return l.find((g) => g.title.toLowerCase() === s) || l.find((g) => g.title.toLowerCase().includes(s)) || null;
+  const s = foldText(String(q || '').trim()), byId = goalOf(q); if (byId) return byId; if (!s) return null;
+  const l = goals(); return l.find((g) => foldText(g.title) === s) || l.find((g) => foldText(g.title).includes(s)) || null;
 }

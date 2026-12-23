@@ -8,9 +8,11 @@ import { makeApi, secretName } from './api.mjs';
 import { readPack, hashOf } from './pack.mjs';
 import { API } from './kinds.mjs';
 
-export const allExts = () => store.all('ext');
+// 紀錄壞掉的（同步到一半、被別的程式改過）當成沒裝，不能讓全部外掛都接不上
+const sound = (r) => typeof r.extId === 'string' && typeof r.title === 'string' && r.manifest && typeof r.manifest === 'object' && Array.isArray(r.manifest.permissions);
+export const allExts = () => store.all('ext').filter(sound);
 export const extOf = (extId) => allExts().find((r) => r.extId === extId) || null;
-const now = (extId) => store.all('ext').find((r) => r.extId === extId) || null;
+const now = (extId) => allExts().find((r) => r.extId === extId) || null;
 
 // ---------- 自己的小儲存空間 ----------
 const boxOf = (extId) => store.all('extdata').find((o) => o.extId === extId);

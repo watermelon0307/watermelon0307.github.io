@@ -11,3 +11,6 @@ import './player.mjs';
 import './fun.mjs';
 import './game.mjs';
 import './ai.mjs';
+import './more.mjs';
+import './more-input.mjs';
+import './more-fun.mjs';

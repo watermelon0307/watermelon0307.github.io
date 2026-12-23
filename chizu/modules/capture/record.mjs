@@ -13,7 +13,7 @@ import {
   Empty,
   toast,
   download,
-  pickFiles,
+  pickFiles, loadCSS,
 } from '../../core/ui.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane, go } from '../../core/router.mjs';
@@ -21,6 +21,7 @@ import { fmtClock, fmtShort, ymd, hm } from '../../core/time.mjs';
 import { askScreen, videoOf, canGrab } from './data.mjs';
 import { resizeBox, clampBox } from './marks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const rec = signal(null); // { state:'pick'|'count'|'on'|'pause'|'done', left, ms, blob, url, video, name }
 const put = (p) => {
   rec.value = rec.peek() ? { ...rec.peek(), ...p } : p;

@@ -2,10 +2,11 @@
 import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
-import { Btn, Icon, Spinner, dialog, sheet, toast, isTouch, isMac, cx } from '../../core/ui.mjs';
+import { Btn, Icon, Spinner, dialog, sheet, toast, isTouch, isMac, cx, loadCSS } from '../../core/ui.mjs';
 import { addClip, refreshClip, findClip, hasText } from './data.mjs';
 import { cleanUrl, hostOf } from './url.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const open = (id) => go('#/clipper/' + id);
 /** 存一個網址。抓得到就連內容一起；抓不到就問要怎麼辦 → clip 或 null */
 export async function takeUrl(raw, { title = '', tags, quiet = false } = {}) {

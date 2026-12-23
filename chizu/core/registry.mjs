@@ -21,8 +21,10 @@ const later = []; let more = null, gate = null;
 /** 開機時先擋著：模組還沒讀完就有人要找工具，要等到讀完（p），不能說沒有 */
 export const holdMore = (p) => { gate = p; };
 function put(m, key, define) { const add = (l) => (l || []).forEach((x) => define({ module: m.id, ...x })), v = m[key]; if (typeof v === 'function') later.push(async () => { try { add(await v()); } catch (e) { console.error(`「${m.name}」有一部分沒有載入`, key, e); } }); else add(v); }
+// 哪個模組先載入完不一定。登記完照模組清單排好，同分的句子才會每次都選到同一個工具，給模型的工具表順序也固定
+const inOrder = (map) => { const at = new Map([...modules.keys()].map((k, i) => [k, i])), l = [...map].sort((a, b) => (at.get(a[1].module) ?? 1e3) - (at.get(b[1].module) ?? 1e3)); map.clear(); l.forEach(([k, v]) => map.set(k, v)); };
 /** 等後面才載入的工具、搜尋、指令都登記好。畫面出來之後自己會跑一次；要找工具的地方先等它，重複呼叫沒關係 */
-export async function moreReady() { await gate; if (later.length) { const now = later.splice(0).map((f) => f()); more = Promise.all([more, ...now]).then(bump); } await more; arrived(); return more; }
+export async function moreReady() { await gate; if (later.length) { const now = later.splice(0).map((f) => f()); more = Promise.all([more, ...now]).then(() => { [tools, commands].forEach(inOrder); bump(); }); } await more; arrived(); return more; }
 let arrived; /** 第一個畫面出來、後面才載入的也登記好了。模組開機時不急的事接在這後面；直接叫 moreReady 會讓大家提早載入，拖慢第一個畫面 */
 export const settled = new Promise((ok) => { arrived = ok; });
 /** 開機就要聽資料變動、但程式不急著載入的：先把變動接住，程式到了照順序補給它。load()→import(…)→監聽的函式 */
@@ -64,7 +66,8 @@ export const nameOfId = (id) => { const o = store.peek(id); return o ? titleOf(o
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };
 export const PERM_DEFAULT = { read: 'allow', create: 'allow', update: 'ask', delete: 'ask', share: 'ask', external: 'ask' };
 // { name, title, desc, perm, params(JSON Schema), run(args, ctx)→{ message, data?, ids?, open? }, preview?(args)→文字或變更清單, bulk?(args)→筆數,
-//   over?:'模組'（功能包含那個模組的同名工具，由這一支接手），always?:true（付款、寄信這類：就算設成允許也每次都問）, dry?(args)→這一次只是看看、不會改東西（照「讀取」的權限走）, match?(text, ctx)→null|{ args, score } }
+//   over?:'模組'（功能包含那個模組的同名工具，由這一支接手），always?:true（付款、寄信這類：就算設成允許也每次都問）, dry?(args)→這一次只是看看、不會改東西（照「讀取」的權限走）,
+//   rich?:['repeat']（這幾個參數也收得下一整組資料，見 schema.mjs）, offline?:true（只給離線規則用，不列給模型）, match?(text, ctx)→null|{ args, score } }
 export function defineTool(t) { if (!PERMS[t.perm]) throw new Error(`工具 ${t.name} 沒有標明權限`); const had = tools.get(t.name); if (had && had.over === t.module) return; if (had && had.module !== t.module && t.over !== had.module) console.error(`工具 ${t.name} 有兩個模組在用：${had.module}、${t.module}`); tools.set(t.name, { params: { type: 'object', properties: {} }, ...t }); return t; }
 export const toolList = () => { regSig.value; return [...tools.values()].filter((t) => !t.module || isOn(t.module)); };
 export function permFor(tool, ctx = {}) {
@@ -88,7 +91,7 @@ export async function runTool(name, args = {}, ctx = {}) {
   if (!tools.has(name)) await moreReady(); const t = tools.get(name), started = performance.now();
   if (!t) throw new Error(`沒有「${name}」這個工具`);
   if (t.module && !isOn(t.module)) throw new Error(`「${modules.get(t.module)?.name || t.module}」目前是關閉的，到應用中心打開就能用`);
-  const v = check(t.params, args); if (v.errors.length) throw new Error(v.errors.join('；'));
+  const v = check(t.params, args, '', t.rich); if (v.errors.length) throw new Error(v.errors.join('；'));
   args = v.value;
   const base = { id: shortId(8), tool: name, title: t.title, perm: t.perm, source: ctx.source || 'user', who: ctx.who || null, at: nowISO(), args };
   const dry = !!t.dry?.(args); let perm = permFor(dry ? { ...t, perm: 'read', always: false } : t, ctx);

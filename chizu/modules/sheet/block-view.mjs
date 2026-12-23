@@ -3,12 +3,13 @@ import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Btn, Icon, menu, pickObject } from '../../core/ui.mjs';
+import { Btn, Icon, menu, pickObject, loadCSS } from '../../core/ui.mjs';
 import { Box, Tool, More, Trouble } from '../../editor/blocks/kit.mjs';
 import { openBook } from './model.mjs';
 import { createSheet } from './list.mjs';
 import { SheetView, SheetChart } from './embed.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const HEIGHTS = [['矮一點', 180], ['中等', 300], ['高一點', 460]];
 /** 這本裡可以放什麼：整張工作表，或其中一張圖表 */
 function partsOf(o) {

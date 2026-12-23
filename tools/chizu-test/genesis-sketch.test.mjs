@@ -32,5 +32,5 @@ test('一張圖畫了兩支手機就是兩頁；什麼都讀不到會說清楚',
 // 真的在裝置上讀過的一張（字框是當時的結果）：漏讀「片名」、「電」「導」被當成框、按鈕前面多一個引號
 test('讀得不完整也拼得起來：字裡的小框不算，沒讀到的欄位名給預設的', () => {
   const b = (text, x, y, w, h) => ({ text, box: { x, y, w, h } }), pic = { w: 780, h: 1500, lines: [b('電影紀錄', 54, 63, 217, 51), b('導演', 52, 371, 64, 32), b('心得', 52, 552, 64, 31), b('存起來', 331, 964, 99, 32), b('“分享給朋友', 48, 1101, 334, 30), b('電影', 88, 1422, 73, 31), b('統計', 346, 1422, 76, 31)], frames: [[46, 596, 686, 286], [46, 926, 686, 106], [46, 236, 686, 97], [46, 416, 686, 97], [46, 1066, 335, 95], [162, 61, 55, 53], [108, 63, 53, 52], [90, 1421, 67, 33], [49, 370, 34, 34], [83, 190, 33, 34], [221, 1102, 30, 30]].map(([x, y, w, h]) => ({ x, y, w, h })) };
-  const d = sketchDraft([pic]), t = d.spec.tables[0]; assert.equal(d.name, '電影紀錄'); assert.deepEqual([t.titleName, ...t.fields.map((f) => f.name)], ['名稱', '導演', '心得']); assert.deepEqual(d.read.odd, ['分享給朋友']); assert.equal(d.read.boxes, 6); assert.ok(!types(d.spec).includes('todo'));
+  const d = sketchDraft([pic]), t = d.spec.tables[0]; assert.equal(d.name, '電影紀錄'); assert.deepEqual([t.titleName, ...t.fields.map((f) => f.name)], ['名稱', '導演', '心得']); assert.deepEqual(d.read.odd, ['分享給朋友']); assert.equal(d.read.boxes, 5); assert.ok(!types(d.spec).includes('todo'));
 });

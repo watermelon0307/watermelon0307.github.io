@@ -18,8 +18,15 @@ const styled = (s, font) => (MATH_AZ[font] ? [...s].map((c) => {
 }).join('') : s);
 
 // ── MathML ──
+// 公式區塊裡直接換行就是另一行，和編輯時看到的一樣；括號要跨行才成對的，是一條式子寫成好幾行，不能拆
+function byLine(tex) {
+  const t = String(tex ?? '').trim().replace(/^\$\$|\$\$$/g, '').trim(), count = (s, re) => (s.match(re) || []).length;
+  if (!t.includes('\n') || /\\begin\b/.test(t)) return tex;
+  const lines = t.split(/(?:\\\\)?[ \t]*\n\s*/).filter((l) => l.trim());
+  return lines.every((l, i) => { const s = l.replace(/\\[{}\\]/g, ''); return count(s, /\{/g) === count(s, /\}/g) && count(s, /\\left\b/g) === count(s, /\\right\b/g) && !(i && /^[{^_]/.test(l)); }) ? lines.join(' \\\\ ') : tex;
+}
 export function texToMathML(tex, { display = false } = {}) {
-  const { node } = parseTex(tex), src = String(tex ?? '').trim();
+  const { node } = parseTex(display ? byLine(tex) : tex), src = String(tex ?? '').trim();
   return `<math xmlns="http://www.w3.org/1998/Math/MathML"${display ? ' display="block"' : ''}><semantics><mrow>${ml(node, { display, font: '' })}</mrow><annotation encoding="application/x-tex">${escapeText(src)}</annotation></semantics></math>`;
 }
 const items = (n) => (n.t === 'row' ? n.list : [n]);
@@ -89,7 +96,7 @@ function table(n, o) {
 
 // ── Word 算式 ──
 export function texToOmml(tex, { display = false } = {}) {
-  const inner = om(parseTex(tex).node, { font: '' });
+  const inner = om(parseTex(display ? byLine(tex) : tex).node, { font: '' });
   return display ? `<m:oMathPara><m:oMath>${inner}</m:oMath></m:oMathPara>` : `<m:oMath>${inner}</m:oMath>`;
 }
 const CM = '<w:rPr><w:rFonts w:ascii="Cambria Math" w:hAnsi="Cambria Math"/></w:rPr>', CTRL = `<m:ctrlPr>${CM}</m:ctrlPr>`;

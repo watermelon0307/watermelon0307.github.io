@@ -7,12 +7,13 @@ import { usePane } from '../../core/router.mjs';
 import { openTasks, sessionsOn } from '../../core/agenda.mjs';
 import { fmtDuration, fmtClock } from '../../core/time.mjs';
 import { foldText } from '../../core/find.mjs';
-import { Page, Btn, IconBtn, Icon, Options, Input, Field, Select, Stepper, Toggle, Note, menu, prompt, popover, toast, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Options, Input, Field, Select, Stepper, Toggle, Note, menu, prompt, popover, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { start, run, patch, prefs, nameOf, finish } from './engine.mjs';
 import { Room } from './room.mjs';
 import { recents } from '../time/logic.mjs';
 import { noise, playNoise, stopNoise, mine, PRESETS } from '../noise/player.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const MODES = [{ v: 'pomo', label: '番茄鐘', icon: 'timer' }, { v: 'up', label: '正計時', icon: 'hourglass' }, { v: 'five', label: '先做五分鐘', icon: 'sprout' }];
 const LENGTHS = [10, 15, 20, 25, 30, 40, 45, 50, 60, 90];
 // 開始專注的唯一入口：順便放選好的白噪音，並說一聲剛才的手動計時已經記下來

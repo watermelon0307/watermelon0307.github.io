@@ -5,12 +5,13 @@ import { store } from '../../core/store.mjs';
 import { blobs, useBlobUrl } from '../../core/blobs.mjs';
 import { W, H, f, svg, uid, mix, isDark, rrect, circ, rng, seedOf, dataURL } from './draw.mjs';
 import { STYLES, styleOf, faceOf, wakeFonts } from './styles.mjs';
+import { spark } from './layouts/kit.mjs';
 import { stickerSVG, stickerRatio, SHEETS, stickerOf } from './stickers.mjs';
 import { roughLines, newBook } from './data.mjs';
 import { keepPhoto } from './photos.mjs';
 
-export const MATS = [['linen', '亞麻'], ['cloth', '粗布'], ['velvet', '絨面'], ['gingham', '格子布'], ['smooth', '平滑'], ['leather', '皮革']];
-export const LABELS = [['line', '細線'], ['plate', '燙金框'], ['tag', '書標'], ['note', '便條'], ['band', '書腰'], ['moon', '月亮']];
+export const MATS = [['linen', '亞麻'], ['cloth', '粗布'], ['velvet', '絨面'], ['gingham', '格子布'], ['smooth', '平滑'], ['leather', '皮革'], ['mist', '霧面']];
+export const LABELS = [['line', '細線'], ['plate', '燙金框'], ['tag', '書標'], ['note', '便條'], ['band', '書腰'], ['moon', '月亮'], ['poster', '大標'], ['pane', '霧面牌']];
 const COLORS = [['#EFE6D3', '奶油'], ['#F2D27C', '起司'], ['#F2B9BF', '草莓'], ['#C6BCE4', '芋泥'], ['#A9B98C', '抹茶'], ['#BBD7E5', '海鹽'], ['#A06B42', '焦糖'], ['#4C5B6B', '深藍'], ['#5E4A44', '可可'], ['#F7F4EE', '白']];
 const MOTIFS = ['plant.lavender', 'plant.daisy', 'plant.fern', 'sky.moon', 'sky.sun', 'food.cheese', 'food.coffee', 'life.camera', 'life.suitcase', 'desk.book', 'chizu.c0', 'chizu.c3'];
 
@@ -21,6 +22,7 @@ const cloth = {
   velvet: (c, id) => [`<pattern id="${id}" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0L1.200 1.400M2 1.600L3 3" stroke="${mix(c, '#2A2040', 0.35)}" stroke-width=".5" opacity=".2"/></pattern><radialGradient id="${id}g" cx=".34" cy=".24" r=".95"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2A2040" stop-opacity=".2"/></radialGradient>`, `url(#${id}g)`],
   gingham: (c, id) => [`<pattern id="${id}" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M0 0H18V36H0Z" fill="#fff" opacity=".4"/><path d="M0 0H36V18H0Z" fill="#fff" opacity=".4"/><path d="M0 9H36M0 27H36M9 0V36M27 0V36" stroke="#fff" stroke-width=".5" opacity=".35"/></pattern>`],
   smooth: (c, id) => [`<pattern id="${id}" width="4" height="4" patternUnits="userSpaceOnUse"></pattern><linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".34" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="${mix(c, '#5A4630', 0.4)}" stop-opacity=".12"/></linearGradient>`, `url(#${id}g)`],
+  mist: (c, id) => [`${[['a', '#FFC2DC', 0.9], ['b', '#B4D9FF', 0.9], ['c', '#FFFFFF', 0.7]].map(([k, x, o]) => `<radialGradient id="${id}${k}"><stop offset="0" stop-color="${mix(c, x, 0.8)}" stop-opacity="${o}"/><stop offset="1" stop-color="${mix(c, x, 0.8)}" stop-opacity="0"/></radialGradient>`).join('')}<pattern id="${id}" width="400" height="560" patternUnits="userSpaceOnUse"><path d="${circ(350, 70, 270)}" fill="url(#${id}a)"/><path d="${circ(70, 500, 300)}" fill="url(#${id}b)"/><path d="${circ(130, 130, 200)}" fill="url(#${id}c)"/></pattern>`],
   leather: (c, id) => { const r = rng(7); return [`<pattern id="${id}" width="22" height="22" patternUnits="userSpaceOnUse">${Array.from({ length: 16 }, () => { const x = r() * 22, y = r() * 22; return `<path d="M${f(x)} ${f(y)}q${f(1.5 + r() * 2)} ${f(-1.5 - r())} ${f(3 + r() * 2)} 0" stroke="${mix(c, '#1E1008', 0.5)}" stroke-width=".6" fill="none" opacity=".3"/>`; }).join('')}</pattern><radialGradient id="${id}g" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#1E1008" stop-opacity=".28"/></radialGradient>`, `url(#${id}g)`]; }
 };
 const BIG = `font-family="'JN Jost','Inter',sans-serif" font-weight="200" font-size="176"`;
@@ -36,6 +38,8 @@ export function coverModel(book) {
   if (v.label === 'tag') { const y = low ? 356 : 150; t = { x: 104, y: y + 20, w: 220, h: 96, color: '#4A3A2C', font: st.pen, align: 'center', max: 36 }; art = `<path d="${rrect(84, y, 260, 138, 4)}" fill="#FBF6EA"/><path d="${rrect(92, y + 8, 244, 122, 2)}" stroke="${mix(c, '#5A4630', 0.45)}" stroke-width="1" fill="none"/>`; }
   if (v.label === 'note') { const y = low ? 362 : 146, r = f((seed() - 0.5) * 4 - 2); t = { x: 92, y: y + 26, w: 232, h: 96, color: '#4A3A2C', font: st.pen, align: 'center', max: 36, r }; art = `<g transform="rotate(${r} 208 ${y + 70})"><path d="M76 ${y}H340V${y + 142}H76Z" fill="#FFFDF7"/><path d="M76 ${y + 104}H340" stroke="#E9E0D0" stroke-width="1"/><path d="M162 ${y - 12}H254V${y + 11}H162Z" fill="${mix(c, '#FFFFFF', 0.45)}" opacity=".88"/></g>`; }
   if (v.label === 'band') { t = { x: 58, y: 398, w: 300, h: 84, color: '#4A3A2C', font: st.pen, align: 'left', max: 34 }; art = `<path d="M26 378H400V504H26Z" fill="#FDFAF3"/><path d="M26 378H400M26 504H400" stroke="#3A2C1C" stroke-opacity=".16" stroke-width="1"/>`; }
+  if (v.label === 'poster') { t = { x: 56, y: low ? 372 : 70, w: 308, h: low ? 110 : 190, color: ink, font: 'grot', align: 'left', max: 46 }; art = `<path d="M58 ${low ? 358 : 56}H364" stroke="${ink}" stroke-width="4"/>`; }
+  if (v.label === 'pane') { const y = low ? 356 : 196; t = { x: 94, y: y + 24, w: 240, h: 92, color: '#3F416B', font: st.pen, align: 'center', max: 38 }; art = `<path d="${rrect(74, y, 280, 140, 26)}" fill="#fff" fill-opacity=".66" stroke="#fff" stroke-width="1.600"/>${low ? '' : `<path d="${spark(118, 150, 13)}${spark(146, 128, 6)}" fill="#fff"/>`}`; }
   if (v.label === 'moon') { const y = low ? 0 : 190; t = { x: 70, y: low ? 372 : 300, w: 288, h: 84, color: ink, font: st.pen, align: 'center', max: 38 }; if (!low) art = `<path d="M232 ${y - 52}a56 56 0 1 0 34 86a45 45 0 1 1 -34 -86Z" fill="${gold}"/>${[[116, 120, 3], [302, 150, 2.4], [142, 236, 2], [286, 250, 3], [206, 84, 2]].map(([x, yy, r]) => `<path d="${circ(x, yy, r)}" fill="${gold}"/>`).join('')}`; }
   // 年度小冊：上下兩排大數字。字另外畫，存成圖的時候才用得到網頁裡的字體
   let big = null; if (v.label === 'year' && /^\d{4}$/.test(name)) { t = { ...t, x: 58, y: 452, w: 290, h: 44, max: 18, font: st.pen, text: '這一年' }; art = `<path d="M58 84H92" stroke="${gold}" stroke-width="2.400"/>`; big = [{ s: name.slice(0, 2), x: 50, y: 250 }, { s: name.slice(2), x: 50, y: 410 }]; }

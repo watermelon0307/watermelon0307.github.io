@@ -1,12 +1,13 @@
 // 選位置：打地名上網找（按了才送出）、貼 Google 地圖連結或座標、或直接點地圖。
 import { html, useEffect, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Btn, Icon, IconBtn, Input, List, Row, sheet } from '../../core/ui.mjs';
+import { Btn, Icon, IconBtn, Input, List, Row, sheet, loadCSS } from '../../core/ui.mjs';
 import { hasSpot } from '../../views/more-geo.mjs';
 import { Foot } from '../home/life/kit.mjs';
 import { MapView, cities } from './map.mjs';
 import { readPlace } from './facts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 只送出你打的那個名字和大概在哪一帶，不帶其他資料 */
 export async function searchPlaces(q, near) {
   if (settings.peek('ai.localOnly', false)) throw new Error('純本機模式開著，不會連出去找。可以直接在地圖上點位置。');

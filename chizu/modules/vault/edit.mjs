@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { shortId } from '../../core/id.mjs';
-import { Page, Btn, IconBtn, Icon, Field, Input, Area, Select, Toggle, Options, TagField, Empty, confirm, menu, toast, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Field, Input, Area, Select, Toggle, Options, TagField, Empty, confirm, menu, toast, cx, loadCSS } from '../../core/ui.mjs';
 import * as safe from './safe.mjs';
 import { KINDS, IDS, idKind, fieldsOf, fresh, nameOf, titleOf, hintFor, readDate, slash, digits, groupCard, month, show, untilOf, readWifi, leadOf } from './kinds.mjs';
 import { readOtp, otpUri } from './totp.mjs';
@@ -12,6 +12,7 @@ import { TONES, toneFor, Strength, useCode, splitCode } from './parts.mjs';
 import { FilesEdit } from './files.mjs';
 import { PhotoSlot } from '../idcards/photo.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const TITLES = { login: '例如 Netflix', card: '例如 平常刷的那張', id: '可以不填', wifi: '例如 家裡、公司', bank: '例如 薪轉戶', license: '軟體的名字', note: '例如 保險箱', custom: '例如 腳踏車鎖' };
 const plain = { autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', spellcheck: 'false', 'data-1p-ignore': '', 'data-lpignore': 'true', 'data-bwignore': '' };
 const KEYS = { digits: 'numeric', tel: 'tel', email: 'email', url: 'url', month: 'numeric', date: 'numeric' };

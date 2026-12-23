@@ -27,9 +27,16 @@ async function slot() {
   }
 }
 
+// 測試的人不會半夜用芝芝：台灣時間 0～8 點跑的時候，把畫面裡的時鐘往回撥十小時（變成前一天 14～22 點）。
+// 不然凌晨說「明天」會多問一句是哪一天，Node 這邊（UTC）和畫面的日期也會差一天。要用真的時間就傳 realClock: true
+const hourIn = (d, tz) => +new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(d);
+function shiftClock(off) {
+  const D = Date, now = D.now.bind(D); if (D.__shifted) return;
+  globalThis.Date = new Proxy(D, { construct: (T, a, N) => (a.length ? Reflect.construct(T, a, N === globalThis.Date ? T : N) : new T(now() + off)), apply: () => new D(now() + off).toString(), get: (T, k) => (k === 'now' ? () => now() + off : k === '__shifted' ? true : Reflect.get(T, k)) });
+}
 // CHIZU_BUSY='clipper|reader'：別人正在寫的模組先不算錯。只在邊寫邊測時用，上線前的檢查不設。
 const BUSY = process.env.CHIZU_BUSY ? new RegExp(process.env.CHIZU_BUSY) : null;
-// fn({ browser, url, open })；open({size, dark, path, reduced, dsf, init}) → page（page.errors 收集錯誤）
+// fn({ browser, url, open })；open({size, dark, path, reduced, dsf, init, realClock}) → page（page.errors 收集錯誤）
 export async function withBrowser(fn, { args = [] } = {}) {
   const free = await slot(), site = await serve();
   const done = () => free();
@@ -37,9 +44,11 @@ export async function withBrowser(fn, { args = [] } = {}) {
   for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { done(); process.exit(1); });
   const { chromium } = require('playwright');
   const browser = await chromium.launch({ args, env: { ...process.env, LC_ALL: 'C.UTF-8' } });          // 系統語系不是 UTF-8 時，Chromium 會把中文檔名換成 download
+  const plain = browser.newContext.bind(browser), night = hourIn(new Date(), 'Asia/Taipei') < 8;       // 同一個測試裡開的每一頁、每一台都要一樣
+  browser.newContext = async (o) => { const c = await plain(o); if (night) await c.addInitScript(shiftClock, -36e6); return c; };
   try {
-    const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [] } = {}) => {
-      const ctx = await browser.newContext({ ...(SIZES[size] || size), deviceScaleFactor: dsf, colorScheme: dark ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference', locale: 'zh-TW', timezoneId: 'Asia/Taipei', permissions, serviceWorkers: 'block' });
+    const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [], realClock = false } = {}) => {
+      const ctx = await (realClock ? plain : browser.newContext)({ ...(SIZES[size] || size), deviceScaleFactor: dsf, colorScheme: dark ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference', locale: 'zh-TW', timezoneId: 'Asia/Taipei', permissions, serviceWorkers: 'block' });
       const page = await ctx.newPage();
       page.setDefaultTimeout(15000);
       page.errors = [];

@@ -1,12 +1,13 @@
 // 離線地圖：海岸線和城市名用《餘溫》隨附的公有領域資料，不連任何地圖服務，也不會把你要去的地方送出去。
 // 用 SVG 畫，顏色跟著主題走。底圖只準到幾公里，所以放大到市區時改成素的底和每公里的格線，只看相對位置。
 import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
-import { Img, IconBtn, cx, useSize } from '../../core/ui.mjs';
+import { Img, IconBtn, cx, useSize, loadCSS } from '../../core/ui.mjs';
 import { hasSpot, toLat, toLng, toX, toY } from '../../views/more-geo.mjs';
 import { photoOf } from '../home/life/photo.mjs';
 import { toneOf } from './data.mjs';
 import { km } from './facts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const TURN = 2 * Math.PI, CLOSE = 20000, FAR = 90, NEAR = 420000, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const geo = () => import('../../../os/travel/geo.mjs');
 let world = { coast: null, fine: null, cities: null, fail: false };

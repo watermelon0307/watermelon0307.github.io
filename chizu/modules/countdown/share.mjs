@@ -4,11 +4,12 @@ import { blobs } from '../../core/blobs.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today } from '../../core/time.mjs';
 import { mix, inkOn } from '../../core/color.mjs';
-import { sheet, Seg, Btn, Spinner, Note, download } from '../../core/ui.mjs';
+import { sheet, Seg, Btn, Spinner, Note, download, loadCSS } from '../../core/ui.mjs';
 import { decode, canvasOf, toBlob, canShareFile, shareFile } from './photo.mjs';
 import { look, sayOf } from './days.mjs';
 import { dateText } from './view.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SHAPES = { tall: ['直式', 1080, 1350], square: ['方形', 1080, 1080], wall: ['桌布', 1170, 2532] };
 // 依寬度斷行，最多幾行，放不下的最後一行加刪節號
 export function wrap(ctx, text, max, lines = 2) {

@@ -1,8 +1,9 @@
 // 讀 QR：瀏覽器有內建的就用，沒有就用「掃描」那邊的解碼器。相機畫面只在這裡用，不存照片。
 import { html, signal, useState, useEffect, useRef } from '../../core/lib.mjs';
-import { Btn, sheet, menu, pickFiles, toast } from '../../core/ui.mjs';
+import { Btn, sheet, menu, pickFiles, toast, loadCSS } from '../../core/ui.mjs';
 import { during } from './safe.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const READER = new URL('../../ocr/codes.mjs', import.meta.url).href, ours = signal(null);
 const builtIn = () => 'BarcodeDetector' in window;
 export const canScan = () => !!ours.value || builtIn();

@@ -1,6 +1,6 @@
 // 資料從哪裡來：檔案、貼上的表格、手上的試算表或資料庫。都先讀讀看，讀得懂才新增一份。
 import { html, useState } from '../../core/lib.mjs';
-import { Btn, Area, toast, pickFiles, pickObject, sheet, Spinner } from '../../core/ui.mjs';
+import { Btn, Area, toast, pickFiles, pickObject, sheet, Spinner, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { titleOf } from '../../core/registry.mjs';
@@ -9,6 +9,7 @@ import { shortId } from '../../core/id.mjs';
 import { Caller, keepWarm } from './client.mjs';
 import { fileOf } from './own.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const ACCEPT = '.csv,.tsv,.txt,.xlsx,.json,text/csv,application/json';
 const LIMIT = 80 * 1024 * 1024, bare = (name) => name.replace(/\.[^.]+$/, '');
 const why = (e) => (/[\u4e00-\u9fff]/.test(e?.message) ? e.message : '這個檔案沒有讀成功。確認它可以用別的程式打開，再試一次。');

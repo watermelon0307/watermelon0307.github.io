@@ -23,25 +23,25 @@ const linesOf = (t) => String(t || '').replace(/\r/g, '').split('\n').map((l) =>
 const strip = (l) => l.trim().replace(/^(?:[-*+•・]|\d+[.)、]|\[[ xX]?\]|[-*]\s*\[[ xX]\])\s*/, '');
 const URL_RE = /https?:\/\/[^\s<>"」）]+/;
 const MAKE = {
-  markdown: ({ text }) => ({ markdown: text || '', blocks: mdToBlocks(text || '').blocks }),
+  markdown: ({ title, text }) => ({ markdown: text || '', blocks: mdToBlocks(text || '', { title }).blocks }),
   list: ({ text }) => ({ blocks: linesOf(text).map((l) => newBlock('checkbox', { content: strip(l), checked: /^\s*[-*]?\s*\[[xX]\]/.test(l) })) }),
   code: async ({ text }) => { const { guessLang } = await import('../../../editor/blocks/tokens.mjs'); return { blocks: [newBlock('code', { lang: text ? guessLang(text) || 'js' : settings.peek('notes.type.lang', 'js'), content: text || '' })] }; },
   mindmap: ({ title, text }) => { const l = String(text || '').replace(/\t/g, '  ').split('\n').filter((x) => x.trim()); return { ...(!title && l[0] && { title: l[0].trim() }), blocks: [newBlock('mindmap', { content: l.length > 1 && /^\S/.test(l[0]) && l.slice(1).every((x) => /^\s/.test(x)) ? l.join('\n') : [title || (l.length > 1 ? '中心' : l[0]) || '中心', ...(l.length > 1 || (title && l.length) ? l.map((x) => '  ' + x) : [])].join('\n') })] }; },
   sheet: async ({ text }) => { const { detectTable } = await import('../../../calc/data.mjs'), t = text && detectTable(text); return { blocks: [newBlock('table', { rows: t ? t.rows.map((r) => r.map(String)) : [['項目', '數量', '備註'], ...(text ? linesOf(text).map((l) => [l.trim(), '', '']) : [['', '', ''], ['', '', ''], ['', '', '']])], header: true })] }; },
-  lesson: ({ text }) => ({ info: { date: today() }, blocks: [...(text ? mdToBlocks(text).blocks : [para()]), newBlock('bullet', { zone: 'cue' }), para('', { zone: 'sum' })] }),
-  meeting: ({ text }) => ({ info: { date: today(), start: timeOf(nowISO()).slice(0, 3) + '00' }, blocks: [head('要談的'), ...(text ? mdToBlocks(text).blocks : [newBlock('bullet')]), head('決定了什麼'), newBlock('bullet'), head('接下來誰做什麼'), newBlock('checkbox')] }),
-  reading: ({ title, text }) => ({ info: { book: title || '', status: 'reading' }, blocks: text ? mdToBlocks(text).blocks : [para()] }),
-  journal: ({ text }) => ({ info: { date: today() }, blocks: text ? mdToBlocks(text).blocks : [para()] }),
+  lesson: ({ title, text }) => ({ info: { date: today() }, blocks: [...(text ? mdToBlocks(text, { title }).blocks : [para()]), newBlock('bullet', { zone: 'cue' }), para('', { zone: 'sum' })] }),
+  meeting: ({ title, text }) => ({ info: { date: today(), start: timeOf(nowISO()).slice(0, 3) + '00' }, blocks: [head('要談的'), ...(text ? mdToBlocks(text, { title }).blocks : [newBlock('bullet')]), head('決定了什麼'), newBlock('bullet'), head('接下來誰做什麼'), newBlock('checkbox')] }),
+  reading: ({ title, text }) => ({ info: { book: title || '', status: 'reading' }, blocks: text ? mdToBlocks(text, { title }).blocks : [para()] }),
+  journal: ({ title, text }) => ({ info: { date: today() }, blocks: text ? mdToBlocks(text, { title }).blocks : [para()] }),
   video: ({ text }) => { const url = URL_RE.exec(text || '')?.[0], rest = (text || '').replace(url || '', '').trim(); return { blocks: [...(url ? [newBlock('video', { url })] : []), ...(rest ? mdToBlocks(rest).blocks : [para()])] }; },
   canvas: ({ text }) => ({ canvas: boardFrom(linesOf(text).map((t) => para(t)), '') }),
   ink: ({ text }) => ({ blocks: [...linesOf(text).map((t) => para(t)), newBlock('ink', { strokes: [], h: 1018, paper: settings.peek('notes.type.paper', 'line') })] }),
-  creative: ({ text }) => ({ blocks: text ? mdToBlocks(text).blocks : [para()] }), smart: ({ text }) => (text ? { blocks: mdToBlocks(text).blocks } : {}),
+  creative: ({ title, text }) => ({ blocks: text ? mdToBlocks(text, { title }).blocks : [para()] }), smart: ({ title, text }) => (text ? { blocks: mdToBlocks(text, { title }).blocks } : {}),
   sticky: ({ text }) => ({ color: settings.peek('notes.type.sticky', '#FFD66B'), blocks: text ? linesOf(text).map((l) => para(l)) : [para()] })
 };
 /** 建立表單按「建立」時：這一種一開始要放什麼。回 null＝照一般的方式把字變成段落 */
 export async function starter(type, { title = '', text = '', files = [] } = {}) {
   const make = MAKE[type], f = files.filter(Boolean); if (!make && !f.length) return null;
-  const out = make ? await make({ title, text }) : { blocks: text ? mdToBlocks(text).blocks : [] };
+  const out = make ? await make({ title, text }) : { blocks: text ? mdToBlocks(text, { title }).blocks : [] };
   // 語音、圖片、影片：檔案就是主角，放在文字前面
   if (f.length) { const some = f.map(fileBlock); out.blocks = ['voice', 'image', 'video'].includes(type) ? [...some, ...(out.blocks || []).filter((b) => b.content || b.type !== 'paragraph')] : [...(out.blocks || []), ...some]; }
   return { ...out, title: out.title || title };

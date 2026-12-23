@@ -1,13 +1,14 @@
 // 一塊：一個問題、一句答案、一張圖
 import { html, useRef, useState, useMemo, useEffect, computed } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { Icon, IconBtn, Seg, menu, toast, useSort, moveIn, useNow, cx } from '../../core/ui.mjs';
+import { Icon, IconBtn, Seg, menu, toast, useSort, moveIn, useNow, cx, loadCSS } from '../../core/ui.mjs';
 import { today, fmtShort } from '../../core/time.mjs';
 import { BarChart, LineChart, Heatmap, DonutChart } from '../../charts/index.mjs';
 import { rangeOf } from './range.mjs';
 import { metricOf } from './metrics.mjs';
 import { gather, readHealth, healthOn, titleOf, result } from './data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const CHART = { bar: BarChart, line: LineChart, heat: Heatmap, donut: DonutChart };
 // 同一種紀錄永遠同一個顏色，換位置、換模板都不變
 const TINT = { 待辦: 'cheese', 專注: 'taro', 記帳: 'matcha', 習慣: 'mint', 日程: 'sea', 筆記: 'caramel', 健康: 'strawberry' };

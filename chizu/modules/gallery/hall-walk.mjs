@@ -1,9 +1,10 @@
 // 白牆美術館、展台：往右走的兩種展場
 import { html, useRef } from '../../core/lib.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
 import { Hung, Intro, Label, Outro, Piece, hash, toneOf } from './piece.mjs';
 import { useWalk } from './walk.mjs';
 
+loadCSS(new URL('./halls.css', import.meta.url).href);
 const TALL = { s: 23, m: 34, l: 45, xl: 55 }, WOOD = ['#2b2521', '#f9f5ec', '#a98358', '#2b2521', '#bf9b5a'], pairs = (works) => { const out = []; for (let i = 0; i < works.length; i++) { const a = works[i], b = works[i + 1]; if (a.size === 's' && b?.size === 's') { out.push([a, b]); i++; } else out.push([a]); } return out; };
 export function White({ show, look, ends, ...nav }) {
   const box = useRef(); useWalk(box, nav);

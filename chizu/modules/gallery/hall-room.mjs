@@ -1,12 +1,13 @@
 // 長廊（2.5D，往前走）與放映廳
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
-import { reduced, useHotkey, useSize } from '../../core/ui.mjs';
+import { reduced, useHotkey, useSize, loadCSS } from '../../core/ui.mjs';
 import { Thumb } from '../album/thumb.mjs';
 import { photoOf } from '../home/life/photo.mjs';
 import { White } from './hall-walk.mjs';
 import { Hung, Intro, Label, Outro, Piece, hash, toneOf } from './piece.mjs';
 import { useWalk } from './walk.mjs';
 
+loadCSS(new URL('./halls.css', import.meta.url).href);
 const px = (n) => Math.round(n * 10) / 10 + 'px', BIG = { s: 0.3, m: 0.38, l: 0.46, xl: 0.54 }, WOOD = ['#c2a064', '#2a2320', '#8d6a45', '#f3ede1'], ease = (t) => t * t * (3 - 2 * t), rad = Math.PI / 180;
 /** 走廊的路：每個停點記鏡頭站在哪、看哪裡；作品左右輪流掛 */
 function route(show, w, h) {
@@ -33,7 +34,7 @@ function Walk({ show, look, ends, api, onAt, keys = true }) {
   return html`<div class="gy-co" ref=${box}><div class="gy-co-v" style=${{ perspective: R ? px(R.P) : null, height: h ? px(h) : '100%' }}><div class="gy-co-w" ref=${world}>${R && html`${room}
     <div class="gy-co-e" data-z=${R.end} style=${{ ...pos(0, 0, R.end), width: px(R.RW), height: px(R.RH) }}>${near > R.stops.length - 4 && html`<${Outro} show=${show} ...${ends} />`}</div>
     ${near < 3 && html`<div class="gy-co-in" style=${{ ...pos(0, -R.RH * 0.04, -R.P), width: px(Math.min(R.RW * 0.86, w * 0.92)) }}><${Intro} show=${show} /></div>`}
-    ${R.signs.filter((s) => s.z < z0 + 60 && s.z > z0 - R.P * 5).map((s) => html`<div key=${s.s.id} class="gy-co-s" data-z=${s.z} style=${{ ...pos(0, -R.RH * 0.24, s.z), maxWidth: px(R.RW * 0.8) }}><i>${s.i + 1}</i><h2>${s.s.title}</h2>${s.s.text && html`<p>${s.s.text}</p>`}</div>`)}
+    ${near > 0 && R.signs.filter((s) => s.z < z0 + 60 && s.z > z0 - R.P * 5).map((s) => html`<div key=${s.s.id} class="gy-co-s" data-z=${s.z} style=${{ ...pos(0, -R.RH * 0.24, s.z), maxWidth: px(R.RW * 0.8) }}><i>${s.i + 1}</i><h2>${s.s.title}</h2>${s.s.text && html`<p>${s.s.text}</p>`}</div>`)}
     ${R.hung.filter((g) => Math.abs(g.i - near) < 6).map((g) => html`<figure key=${g.w.id} data-z=${g.z} class=${R.phone ? 'is-col' : g.dir > 0 ? 'is-rt' : ''} style=${{ ...pos((g.dir * R.RW) / 2 - g.dir * 3, -R.RH * 0.03, g.z, `rotateY(${-g.dir * 90}deg)`), '--ww': px(g.wide), '--fr': WOOD[hash(g.w.id) % WOOD.length], '--mark': px(Math.max(11, R.RW * 0.0145)) }}><${Hung} w=${g.w} look=${look} />${Math.abs(g.i - near) < 2 && html`<${Label} w=${g.w} />`}</figure>`)}`}</div><i class="gy-co-d" /></div><div class="gy-co-n" style=${{ height: px((R?.stops.length || 1) * (h || 1)), marginTop: px(-(h || 0)) }}>${R?.stops.map((_, i) => html`<i key=${i} style=${{ top: px(i * h), height: px(h) }} />`)}</div></div>`;
 }
 

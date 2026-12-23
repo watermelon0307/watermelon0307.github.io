@@ -3,7 +3,7 @@ import { html, useState, useRef } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { shortId } from '../../../core/id.mjs';
-import { sheet, Field, Input, Area, Btn, IconBtn, IconField, Icon, menu, toast, confirm, useSort, moveIn } from '../../../core/ui.mjs';
+import { sheet, Field, Input, Area, Btn, IconBtn, IconField, Icon, menu, toast, confirm, useSort, moveIn, loadCSS } from '../../../core/ui.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
 import { EDITS } from './jobs.mjs';
 import { ready, askLong } from './engine.mjs';
@@ -11,6 +11,7 @@ import { findTasks } from './extract.mjs';
 import { joined } from './logic.mjs';
 import { review, scopeOf } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const LANG = [['英文'], ['日文'], ['韓文'], ['簡體中文']];
 // need：一定要模型才做得到的
 export const STEPS = {

@@ -7,9 +7,10 @@ import { titleOf, kindInfo } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { has } from '../../core/find.mjs';
 import { fmtAgo } from '../../core/time.mjs';
-import { Page, Btn, Icon, Search, Empty, Area, Section, sheet, toast, useMore, useAsync } from '../../core/ui.mjs';
+import { Page, Btn, Icon, Search, Empty, Area, Section, sheet, toast, useMore, useAsync, loadCSS } from '../../core/ui.mjs';
 import { shelfBooks, percent, readable, bareName, FORMATS } from '../reader/data.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const read = () => import('./read.mjs');
 export default function Lamp({ path = [], query }) {
   const [m, err, again] = useAsync(() => (path[0] === 'read' ? read() : null), [path[0]]); if (path[0] !== 'read') return html`<${Home} />`; if (err) return html`<div class="lp-wait"><${Empty} icon="cloud-off" title="這一頁還沒下載到" text="連上網路後再試一次。" action=${html`<${Btn} onClick=${again}>再試一次</${Btn}>`} /></div>`; return m ? html`<${m.default} query=${query || {}} />` : null;

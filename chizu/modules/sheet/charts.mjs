@@ -1,11 +1,12 @@
 // 放在表上的圖表。圖存在工作表的 charts 裡，只記範圍和樣子；資料永遠從格子現讀，格子變了圖就跟著變。
 import { html, useRef, useState, useLayoutEffect, useEffect, useMemo } from '../../core/lib.mjs';
-import { IconBtn, menu, toast, cx } from '../../core/ui.mjs';
+import { IconBtn, menu, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { shortId } from '../../core/id.mjs';
 import { tableIn } from './model.mjs';
 import { dataBox } from './ops.mjs';
 import { nameOf } from './session.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 let lib = null; const load = () => (lib ||= import('../../charts/index.mjs'));
 export const homeOf = (s, c, home = s.sheet) => (c.sheet ? s.book.find(c.sheet) : home);
 /** 範圍 → 圖表吃的物件列。第一個不是數字的欄當名稱，其餘數字欄各是一組。 */

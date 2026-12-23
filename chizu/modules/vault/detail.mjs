@@ -2,7 +2,7 @@
 import { html, useState } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { fmtDate, today, dateOf } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Icon, Empty, Note, Chip, toast, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Empty, Note, Chip, toast, cx, loadCSS } from '../../core/ui.mjs';
 import * as safe from './safe.mjs';
 import { fieldsOf, nameOf, titleOf, hostOf, siteURL, show, slash, expiry, wifiText, brandOf, digits } from './kinds.mjs';
 import { sharedWith, passAge } from './health.mjs';
@@ -12,6 +12,7 @@ import { ageText } from './pages.mjs';
 import { FileRow } from './files.mjs';
 import { IdCard } from '../idcards/face.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 // ---------- 各種東西本來的樣子 ----------
 export function CardFace({ it }) {
   const f = it.f, [on, peek] = usePeek(), number = { k: 'number', tail: true };

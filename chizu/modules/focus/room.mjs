@@ -1,9 +1,10 @@
 // 自習室：窗、桌燈、書、芝芝。窗外跟著現在的時間變；正在放雨聲，窗外就下雨。桌緣那條線就是進度。
 import { html, useEffect, useState } from '../../core/lib.mjs';
 import { Chizu } from '../../mascot/index.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
 import { noise } from '../noise/player.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const skyOf = (h) => (h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16.5 ? 'day' : h >= 16.5 && h < 18.5 ? 'dusk' : 'night');
 const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 function useSky() { const [h, set] = useState(hourNow); useEffect(() => { const t = setInterval(() => set(hourNow()), 300000); return () => clearInterval(t); }, []); return skyOf(h); }

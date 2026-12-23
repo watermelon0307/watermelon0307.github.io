@@ -2,7 +2,7 @@
 import { html } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
-import { Field, Toggle, Select, Btn, Input } from '../../core/ui.mjs';
+import { Field, Toggle, Select, Btn, Input, loadCSS } from '../../core/ui.mjs';
 import { go } from '../../core/router.mjs';
 import { faceOf, styleOf, wakeFonts, faceList } from './styles.mjs';
 import { layoutOf } from './layouts.mjs';
@@ -11,6 +11,7 @@ import { pickNew } from './pick.mjs';
 import { askBring } from './bring.mjs';
 import { today } from '../../core/time.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export default function JournalSettings() {
   const bs = books().filter((b) => !b.report), own = settings.get('journal.layout'), lay = own && (layoutOf(own) || store.get(own)), font = settings.get('journal.font', null), remind = settings.get('journal.remind', { on: false, at: '21:30' }); if (font) wakeFonts([font]).catch(() => {});
   return html`<div class="cz-form">

@@ -1,18 +1,19 @@
 // 新增物件、連起兩個東西、自訂種類：三張表單。
 import { html, useState, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { kinds, kindInfo, titleOf, iconOf, routeOf } from '../../core/registry.mjs';
+import { kinds, kindInfo, titleOf, iconOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { shortId } from '../../core/id.mjs';
-import { sheet, toast, confirm, Btn, IconBtn, Icon, Img, Input, Area, Search, Field, Options, Select, Toggle, ColorDots, IconField, TagField, Row, Empty, pickFiles, cx, moveIn } from '../../core/ui.mjs';
+import { sheet, toast, confirm, Btn, IconBtn, Icon, Img, Input, Area, Search, Field, Options, Select, Toggle, ColorDots, IconField, TagField, Row, Empty, pickFiles, cx, moveIn, loadCSS } from '../../core/ui.mjs';
 import { has } from '../../core/find.mjs';
 import { typeInfo as fieldInfo, newField } from '../../views/index.mjs';
-import { typeList, typeInfo, typeKey, createObject, makeType, itemsOf, STARTERS } from './types.mjs';
+import { typeList, typeInfo, typeKey, createObject, ready, openOf, makeType, itemsOf, STARTERS } from './types.mjs';
 import { relChoices, inverseOf } from './names.mjs';
 import { connect } from './data.mjs';
 import { Pic } from './relations.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 收一張圖片，回傳檔案編號 */
 export async function takePicture() { const [f] = await pickFiles({ accept: 'image/*' }); return f ? blobs.put(f, { name: f.name || '圖片' }) : null; }
 /** 把幾張照片連到一個物件 */
@@ -23,11 +24,11 @@ export async function addPhotos(id, rel = '相關') {
 
 // ---------- 新增 ----------
 const KEY_FIELDS = { person: [['company', '公司或學校'], ['met', '怎麼認識的']], place: [['address', '地址']], book: [['author', '作者']], work: [['url', '網址']], item: [['keep', '收在哪'], ['shop', '在哪買的']] };
-export function openNew(type = 'place', { title = '', link, onDone } = {}) { return sheet(({ close }) => html`<${NewForm} first=${type} title=${title} link=${link} done=${(o) => { close(o); if (onDone) onDone(o); else if (routeOf(o)) go(routeOf(o)); toast(`已新增「${titleOf(o)}」`, { undo: true }); }} />`, { title: '新增', size: 'm', sticky: true }).done; }
+export function openNew(type = 'place', { title = '', link, onDone } = {}) { return sheet(({ close }) => html`<${NewForm} first=${type} title=${title} link=${link} done=${(o) => { close(o); if (onDone) onDone(o); else go(openOf(o)); toast(`已新增「${titleOf(o)}」`, { undo: true }); }} />`, { title: '新增', size: 'm', sticky: true }).done; }
 function NewForm({ first, title: t0, link, done }) {
   const list = typeList(), [type, setType] = useState(list.some((t) => t.key === first) ? first : 'place'), [title, setTitle] = useState(t0), [v, setV] = useState({}), [note, setNote] = useState(''), [tags, setTags] = useState([]), [pic, setPic] = useState(null), [all, setAll] = useState(false), [err, setErr] = useState(''), t = typeInfo(type);
   const main = ['place', 'book', 'work', 'item', 'person'], shown = all || !main.includes(type) ? list : list.filter((x) => main.includes(x.key)), custom = t.custom ? t.set.fields.filter((f) => ['text', 'url', 'phone'].includes(f.type)).slice(0, 2).map((f) => [f.id, f.name]) : [], fields = KEY_FIELDS[type] || custom;
-  const save = () => { if (!title.trim()) return setErr('先寫個名稱'); try { done(createObject({ type, title, props: Object.fromEntries(Object.entries(v).filter(([, x]) => x?.trim())), cover: pic, tags, note: note.trim(), links: link ? [link] : [] })); } catch (e) { setErr(e.message); } };
+  const save = async () => { if (!title.trim()) return setErr('先寫個名稱'); try { await ready(type); done(createObject({ type, title, props: Object.fromEntries(Object.entries(v).filter(([, x]) => x?.trim())), cover: pic, tags, note: note.trim(), links: link ? [link] : [] })); } catch (e) { setErr(e.message); } };
   return html`<div class="cz-form ob-new"><${Field} label="種類"><${Options} value=${type} cols=${3} label="種類" options=${[...shown.map((x) => ({ v: x.key, label: x.name, icon: x.icon })), ...(shown.length < list.length ? [{ v: '…', label: '其他', icon: 'dots-three' }] : [])]} onChange=${(k) => (k === '…' ? setAll(true) : (setType(k), setErr('')))} /></${Field}>
     <${Field} label="名稱" error=${err}><${Input} value=${title} onInput=${(x) => { setTitle(x); setErr(''); }} placeholder=${t.ask} auto onEnter=${save} /></${Field}>
     ${fields.length > 0 && html`<div class=${fields.length > 1 ? 'cz-form-2' : ''}>${fields.map(([id, name]) => html`<${Field} key=${type + id} label=${name}><${Input} value=${v[id] || ''} onInput=${(x) => setV({ ...v, [id]: x })} /></${Field}>`)}</div>`}

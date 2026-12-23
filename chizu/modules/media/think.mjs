@@ -239,11 +239,11 @@ export async function toNote(o, { parts = ['digest', 'chapters', 'marks'] } = {}
         .join('\n\n')
     );
   }
-  if (md.length) blocks.push(...mdToBlocks(md.join('\n\n')));
+  if (md.length) blocks.push(...mdToBlocks(md.join('\n\n')).blocks);
   if (parts.includes('marks') && o.marks?.length) {
-    if (md.length) blocks.push(...mdToBlocks('## 我的筆記'));
+    if (md.length) blocks.push(...mdToBlocks('## 我的筆記').blocks);
     for (const m of o.marks) {
-      blocks.push(...mdToBlocks(`${at(m.t)} ${m.text || ''}`));
+      blocks.push(...mdToBlocks(`${at(m.t)} ${m.text || ''}`).blocks);
       if (m.image) blocks.push(newBlock('image', { blobId: m.image, caption: clock(m.t) }));
     }
   }

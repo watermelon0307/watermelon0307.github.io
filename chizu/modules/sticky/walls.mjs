@@ -1,6 +1,6 @@
 // 換一面牆、開一面新的。每面牆的小圖照真的位置和顏色畫。
 import { html, useState } from '../../core/lib.mjs';
-import { sheet, Field, Input, Btn, Icon, Options, IconBtn, menu, prompt, cx } from '../../core/ui.mjs';
+import { sheet, Field, Input, Btn, Icon, Options, IconBtn, menu, prompt, cx, loadCSS } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
@@ -11,6 +11,7 @@ import { TEMPLATES, templateOf } from './templates.mjs';
 import { MiniLook } from './mini.mjs';
 import { isNight } from './paper.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 function WallMap({ zones, notes, look }) {
   const all = [...zones, ...notes], night = isNight(), box = unionBoxes(all.map((o) => ({ x: o.x, y: o.y, w: o.w, h: o.h }))), pad = box ? Math.max(box.w, box.h) * 0.07 + 30 : 0, b = box && { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 };
   return html`<span class=${cx('sw-map', night && 'is-night')} data-look=${look} aria-hidden="true"><i class="sw-back" />${b && html`<svg viewBox=${`${b.x} ${b.y} ${b.w} ${b.h}`}>${zones.map((z) => html`<rect key=${z.id} x=${z.x} y=${z.y} width=${z.w} height=${z.h} rx=${b.w / 60} fill=${z.data?.tint || '#9c9384'} opacity=".24" />`)}${notes.slice(0, 400).map((o) => html`<rect key=${o.id} x=${o.x} y=${o.y} width=${o.w} height=${o.h} rx=${look === 'swiss' ? 0 : b.w / 160} transform=${`rotate(${o.r || 0} ${o.x + o.w / 2} ${o.y + o.h / 2})`} fill=${look === 'swiss' ? o.color || '#FFD66B' : toneOf(o.look || look, o.color, night).solid} />`)}</svg>`}</span>`;

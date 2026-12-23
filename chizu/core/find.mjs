@@ -7,4 +7,6 @@ export const warmFind = () => (loading ||= import('../text/hans.mjs').then((m) =
 export const foldText = (s) => { const t = String(s ?? ''); if (fold.value) return fold.value(t); if (typeof document !== 'undefined') warmFind(); return t.toLowerCase(); };
 export const foldReady = () => !!fold.value;                                         // 放進 useMemo 的依賴，對照表到了會重算
 export const wordsOf = (q) => foldText(q).split(/\s+/).filter(Boolean);
+/** 兩個名字一樣嗎（「会议」＝「會議」）；完全相同才算 */
+export const same = (a, b) => foldText(String(a ?? '').trim()) === foldText(String(b ?? '').trim());
 export const has = (text, q) => { const w = wordsOf(q); if (!w.length) return true; const t = foldText([].concat(text).filter(Boolean).join('\n')); return w.every((x) => t.includes(x)); };

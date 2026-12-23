@@ -7,11 +7,12 @@ import { today, addDays, nowISO, fmtDuration, dateOf } from '../../../core/time.
 import { nlContext } from '../../../ai/rules.mjs';
 import { parseSchedule } from '../../../nl/index.mjs';
 import { suggest } from '../../../cal/index.mjs';
-import { sheet, Btn, Icon, IconBtn, Input, Select, Field, DateField, Chip, Seg, toast, pickObject, cx } from '../../../core/ui.mjs';
+import { sheet, Btn, Icon, IconBtn, Input, Select, Field, DateField, Chip, Seg, toast, pickObject, cx, loadCSS } from '../../../core/ui.mjs';
 import { createForms, blankForm } from '../create/draft.mjs';
 import { busyList } from './check.mjs';
 import { sayDay, localTime, md, weekName } from '../create/words.mjs';
 
+loadCSS(new URL('../make.css', import.meta.url).href);
 const LONG = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 480, 600, 900, 1200], taskItem = (t) => ({ title: titleOf(t), minutes: Math.max(15, (t.estimate || 60) - (t.spentMinutes || 0)), due: t.due ? dateOf(t.due) : null, taskId: t.id, priority: t.priority });
 export function split(args = {}) { const items = args.items || (args.task ? [taskItem(args.task)] : args.text ? readItems(args.text) : []); return sheet(({ close }) => html`<${Split} first=${items} date=${args.date} close=${close} />`, { title: '把事情拆進行程', cls: 'cm-sheet', size: 'm' }).done; }
 // 「企劃書 6 小時，週五前；剪影片 3 小時」→ 一件一件

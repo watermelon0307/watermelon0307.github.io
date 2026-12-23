@@ -5,7 +5,7 @@ import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { widgets, tools, commands, slots, regSig, defineWidget, defineTool, defineCommand, defineSlot, moreReady } from '../core/registry.mjs';
 import { widgetFor, blockFor } from './parts.mjs';
-import { runExt, tellConfig, extOf } from './run.mjs';
+import { runExt, tellConfig, extOf, allExts } from './run.mjs';
 import { cleanShapes, paint } from './ui-check.mjs';
 import * as goods from './goods.mjs';
 
@@ -50,7 +50,7 @@ async function language(list) {
 let going = null, again = false;
 async function match() {
   if (going) { again = true; return going; }
-  going = (async () => { do { again = false; const list = store.all('ext'); for (const [id, s] of [...live]) { if (id === '#blocks') continue; const r = list.find((x) => x.extId === id); if (!r?.on || r.hash !== s.key) unplug(id); } await wireBlocks(list); for (const r of list) { if (r.on && !live.has(r.extId)) await plug(r); else if (r.on) tellConfig(r); } await language(list); } while (again); })().finally(() => { going = null; }); return going;
+  going = (async () => { do { again = false; const list = allExts(); for (const [id, s] of [...live]) { if (id === '#blocks') continue; const r = list.find((x) => x.extId === id); if (!r?.on || r.hash !== s.key) unplug(id); } await wireBlocks(list); for (const r of list) { if (r.on && !live.has(r.extId)) await plug(r); else if (r.on) tellConfig(r); } await language(list); } while (again); })().finally(() => { going = null; }); return going;
 }
 /** 開機後叫一次；之後自己跟著變。多叫幾次也只會開始一次 */
 let started = null;

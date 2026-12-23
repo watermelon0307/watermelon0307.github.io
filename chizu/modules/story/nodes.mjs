@@ -1,8 +1,9 @@
 // 劇情畫布上的卡片：看得到誰說了什麼、哪個選項接到哪裡，不用點開。
 import { html, render } from '../../core/lib.mjs';
-import { Icon, cx } from '../../core/ui.mjs';
+import { Icon, cx, loadCSS } from '../../core/ui.mjs';
 import { TONES, TYPES, nameOf, outsOf, rowTop, sayRule, saySet, toneName } from './model.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const Head = ({ n, name, note }) => html`<header><i class=${'t-' + TYPES[n.type].color}><${Icon} n=${TYPES[n.type].icon} /></i><b>${name || TYPES[n.type].name}</b>${note}</header>`;
 function Card({ n, ctx }) {
   const { vars, cast, nodes, issue, seen, now } = ctx, d = n.data, who = (id) => cast.get(id)?.title || '？', bad = issue.get(n.id), box = (kids, c) => html`<div class=${cx('ju-n is-' + n.type, c, now === n.id && 'is-now', bad && (bad.level === 'bad' ? 'is-bad' : 'is-warn'))}>${kids}${bad && html`<span class="ju-n-x" title=${bad.text}><${Icon} n="circle-alert" /></span>`}</div>`;

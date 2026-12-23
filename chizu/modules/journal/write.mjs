@@ -4,7 +4,7 @@ import { IconBtn, Btn, cx, menu, prompt, pickDate, pickFiles, lightbox, toast, u
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { modelOf, boxStyle, textStyle, FILTERS } from './page.mjs';
-import { paperOf } from './papers.mjs';
+import { paperUnder } from './dusk.mjs';
 import { frameGeo } from './tapes.mjs';
 import { styleOf, faceList } from './styles.mjs';
 import { settle, setEl, setMood, setSky, savePage, spill, roomOf, TIGHT } from './data.mjs';
@@ -31,7 +31,7 @@ function fieldOf(page, el, k) {
   if (el.t === 'text') return { box: [0, 0, el.w, el.h], t: el, text: el.text || '', list: !!el.mark, one: el.role === 'title' || (el.fit && el.h < el.lh * 1.9) };
   const st = styleOf(page.style);
   if (el.t === 'photo') { const g = frameGeo(el.frame, el.w, el.h).cap; return g && { box: g, t: { font: el.capFont || st.pen, size: Math.min(14, g[3] * 0.5), lh: g[3], color: el.capColor || '#5B4A40', align: 'center' }, text: el.cap || '', one: true }; }
-  if (el.t !== 'table') return null; const c = modelOf(el, page).cells.find((x) => x.k === k), lh = c && Math.min(c.lh || 18, c.box[3]); return c && { box: c.box, t: { font: st.pen, size: c.size, lh, color: el.color || st.ink, align: el.look === 'soft' ? 'center' : 'left', py: Math.max(0, (c.box[3] - lh) / 2) }, text: c.text, one: true };
+  if (el.t !== 'table') return null; const c = modelOf(el, page).cells.find((x) => x.k === k), lh = c && Math.min(c.lh || 18, c.box[3]); return c && { box: c.box, t: { font: st.pen, size: c.size, lh, color: el.color || st.ink, align: c.align || 'left', py: Math.max(0, (c.box[3] - lh) / 2) }, text: c.text, one: true };
 }
 function offsetAt(e) {
   const d = document, p = d.caretPositionFromPoint?.(e.clientX, e.clientY), r = p ? { n: p.offsetNode, o: p.offset } : ((x) => x && { n: x.startContainer, o: x.startOffset })(d.caretRangeFromPoint?.(e.clientX, e.clientY)), tx = r?.n?.nodeType === 3 && r.n.parentElement.closest('.jn-tx'); if (!tx || tx.classList.contains('is-hint')) return null;
@@ -75,7 +75,11 @@ export function useWriter({ page, save, peek }, { onPhoto } = {}) {
     if (tx) { const spots = tx.classList.contains('is-list') ? [...tx.querySelectorAll('.jn-lis .jn-li>span')] : [tx]; for (const s of spots) { const t = s.firstChild?.nodeType === 3 ? s.firstChild : s.querySelector?.('span')?.firstChild; const len = t ? t.data.replace('\u200b', '').length : 0; if (i <= len && t) { const g = document.createRange(); g.setStart(t, Math.min(i, t.length)); g.collapse(true); r = g.getBoundingClientRect(); break; } i -= len + 1; } }
     if (!r?.height) r = n.getBoundingClientRect(); const vv = visualViewport, b = box.getBoundingClientRect(), low = Math.min(b.bottom, vv ? vv.offsetTop + vv.height : innerHeight) - 74, high = b.top + 10, bottom = Math.min(r.bottom, r.top + 40); if (bottom > low) box.scrollTop += bottom - low + 14; else if (r.top < high) box.scrollTop -= high - r.top + 14;
   }
-  const hop = (d) => { const list = peek().elements.filter((e) => e.t === 'text' && e.role && !e.d && !e.hide && !e.vert).sort((a, b) => Math.round((a.y - b.y) / 14) || a.x - b.x), i = list.findIndex((e) => e.id === live.current?.id), n = list[i + d]; if (n) start(n.id); else ta.current.blur(); };
+  /** Enter、Tab：表格裡走到隔壁那一格，一列寫完接下一列；其他的走到下一個能寫的地方 */
+  const hop = (d) => {
+    const v = live.current, p = peek(), el = p.elements.find((e) => e.id === v?.id); if (el?.t === 'table') { const c = modelOf(el, p).cells, n = c[c.findIndex((x) => x.k === v.k) + d]; return n ? start(el.id, n.k) : ta.current.blur(); }
+    const list = p.elements.filter((e) => e.t === 'text' && e.role && !e.d && !e.hide && !e.vert).sort((a, b) => Math.round((a.y - b.y) / 14) || a.x - b.x), i = list.findIndex((e) => e.id === v?.id), n = list[i + d]; if (n) start(n.id); else ta.current.blur();
+  };
   const key = (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); e.stopPropagation(); ta.current.blur(); } else if (e.key === 'Tab') { e.preventDefault(); hop(e.shiftKey ? -1 : 1); } else if (e.key === 'Enter' && fd?.one) { e.preventDefault(); hop(1); } };
   /** 改正在寫的那一格的字型、大小、顏色 */
   const look = (patch) => { flush(); save((p) => ({ elements: setEl(p, at.id, patch) }), { label: '改字的樣子', merge: 'jnlook' + at.id }); if (live.current) live.current.need = undefined; };
@@ -93,7 +97,7 @@ export function useWriter({ page, save, peek }, { onPhoto } = {}) {
     if (x.t === 'text') start(id, undefined, offsetAt(e) ?? undefined);
   };
   const talk = useTalk({ value: l?.text || '', set: (t) => { if (ta.current) ta.current.value = t; type(t); } });
-  const q = l?.q || 1, z = fd ? zoom(fd.t.size * q) : 1, t = fd?.t, css = fd ? { ...textStyle(t, paperOf(page.paper)), writingMode: undefined, '--s': undefined, '--l': undefined, left: fd.box[0] + 'px', top: fd.box[1] + 'px', width: fd.box[2] * z + 'px', fontSize: t.size * q * z + 'px', lineHeight: t.lh * q * z + 'px', letterSpacing: t.ls ? t.ls * z + 'px' : 'normal', padding: `${(t.py || 0) * z}px ${(t.px || 0) * z}px`, paddingLeft: ((t.px || 0) + (fd.list ? MARK : 0)) * z + 'px', transform: `scale(${1 / z})` } : {};
+  const q = l?.q || 1, z = fd ? zoom(fd.t.size * q) : 1, t = fd?.t, css = fd ? { ...textStyle(t, paperUnder(page, l.id)), writingMode: undefined, '--s': undefined, '--l': undefined, left: fd.box[0] + 'px', top: fd.box[1] + 'px', width: fd.box[2] * z + 'px', fontSize: t.size * q * z + 'px', lineHeight: t.lh * q * z + 'px', letterSpacing: t.ls ? t.ls * z + 'px' : 'normal', padding: `${(t.py || 0) * z}px ${(t.px || 0) * z}px`, paddingLeft: ((t.px || 0) + (fd.list ? MARK : 0)) * z + 'px', transform: `scale(${1 / z})` } : {};
   const field = html`<div class=${cx('jn-pen', at && 'is-on')} style=${cur ? boxStyle(cur) : {}}><textarea ref=${ta} style=${css} rows="1" tabindex=${at ? 0 : -1} aria-hidden=${!at} aria-label=${cur?.hint || '寫字'} spellcheck="false" onInput=${(e) => { type(e.target.value); requestAnimationFrame(see); }} onKeyDown=${key} onBlur=${() => end()} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])].filter((x) => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); addFiles(f, { save, peek }); } }}></textarea></div>`;
   const full = !!cur?.fit && !!cur.role && at.k === undefined && !fitsHere(cur);
   return { page: shown, at: at && { id: at.id, k: at.k }, el: cur, full, field, start, cell, end: stop, look, talk, on: { onClick: click, onKeyDown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.jn-el[role=button]')) { e.preventDefault(); click(e); } } } };

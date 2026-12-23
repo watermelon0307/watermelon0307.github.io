@@ -259,7 +259,7 @@ class DocxReader {
 
   // ── 圖片、圖表、文字方塊 ──
   drawing(c) {
-    const add = (x) => { if (this.flat) this.buf.push(x.id ? { t: 'image', src: 'chizu:blob/' + x.id, text: x.alt || '' } : { t: 'text', text: x.text || '' }); else { this.parts.push(trim(this.buf), x); this.buf = []; } };
+    const add = (x) => { if (this.flat) this.buf.push(x.id && BROWSER_OK.test(x.image.mime) ? { t: 'image', src: 'chizu:blob/' + x.id, text: x.alt || '', ...(x.cx ? { w: Math.max(8, Math.round(x.cx / 9525)) } : {}) } : { t: 'text', text: x.image ? `（圖片 ${x.image.name}）` : x.text || '' }); else { this.parts.push(trim(this.buf), x); this.buf = []; } };
     const size = find(c, 'wp:extent')?.attrs, alt = find(c, 'wp:docPr')?.attrs, click = this.rels.get(find(c, 'a:hlinkClick')?.attrs['r:id']), href = click?.external ? safeUrl(click.target, '') : '';
     for (const pic of findAll(c, 'a:blip')) this.picture(pic.attrs['r:embed'] || pic.attrs['r:link'], { cx: +size?.cx || 0, alt: alt?.descr || '', href }, add);
     for (const v of findAll(c, 'v:imagedata')) { const css = up(v, 'v:shape')?.attrs.style || '', w = /(?:^|;)\s*width:\s*([\d.]+)(pt|in|px|cm)?/i.exec(css); this.picture(v.attrs['r:id'], { cx: w ? +w[1] * ({ in: 914400, px: 9525, cm: 360000 }[w[2]] || 12700) : 0, alt: v.attrs['o:title'] || '', href }, add); }

@@ -1,13 +1,14 @@
 // 決策室：一步一頁。不用每一步都做，隨時可以直接跳到最後決定。
 import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { Page, Btn, IconBtn, Icon, Seg, Select, Options, Input, Area, Field, Slider, DateField, Empty, Note, objectMenu, toast, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Seg, Select, Options, Input, Area, Field, Slider, DateField, Empty, Note, objectMenu, toast, cx, loadCSS } from '../../core/ui.mjs';
 import { nowISO, fmtDate } from '../../core/time.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { BarChart } from '../../charts/index.mjs';
 import { totals, gap, sensitivity, MAX } from './score.mjs';
 import { row, titleFor, nameOf, isDue, stateText, REVIEW, later, WEIGHTS } from './model.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const named = (l) => l.filter((x) => x.name.trim()), cells = (d) => named(d.options).flatMap((o) => named(d.criteria).map((c) => d.scores[o.id]?.[c.id])), full = (d) => { const l = cells(d); return l.length > 0 && l.every((x) => x > 0); }, any = (o) => Object.values(o || {}).some((x) => (typeof x === 'string' ? x.trim() : Object.values(x || {}).some(Boolean)));
 export const STEPS = [{ id: 'options', name: '選項', done: (d) => named(d.options).length > 1 }, { id: 'care', name: '在意的事', done: (d) => named(d.criteria).length > 0 }, { id: 'score', name: '打分', done: full }, { id: 'result', name: '結果', done: full }, { id: 'worst', name: '好壞與最糟', done: (d) => any(d.pros) || any(d.cons) || any(d.worst) }, { id: 'ahead', name: '之後會怎樣', done: (d) => any(d.ahead) }, { id: 'decide', name: '決定', done: (d) => d.state !== 'open' }];
 const put = (d, p, label = '修改決定', merge) => store.update(d.id, p, { label, merge: 'dec:' + d.id + (merge || Object.keys(p)[0]) }), deep = (d, k, id, p) => put(d, { [k]: { ...d[k], [id]: typeof p === 'object' ? { ...d[k]?.[id], ...p } : p } }, undefined, k + id);

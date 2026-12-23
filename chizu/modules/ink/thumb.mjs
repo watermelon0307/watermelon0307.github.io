@@ -1,10 +1,11 @@
 // 縮圖：真的把那一頁畫小。看到了才畫，畫過的記著，寫了新的字再補畫。
 import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
-import { cx } from '../../core/ui.mjs';
+import { cx, loadCSS } from '../../core/ui.mjs';
 import { paintPage } from './engine/paint.mjs';
 import { rowsOf, PAGE_H } from './engine/paper.mjs';
 import { lookFor } from './export.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 只有線條的紙放近一點看，有版面的紙看整張 */
 export const nearOf = (paper) => (['line', 'grid', 'dot'].includes(paper) ? 2.6 : 1);
 const made = new WeakMap(), A4 = PAGE_H / 720;

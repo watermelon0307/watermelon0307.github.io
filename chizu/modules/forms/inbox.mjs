@@ -1,10 +1,11 @@
 // 收回覆：把別人傳來的代碼、檔案、QR 照片變成一份份回覆。
 import { html, useState, useRef } from '../../core/lib.mjs';
 import { go } from '../../core/router.mjs';
-import { Area, Btn, Note, sheet, toast, pickFiles, useFileDrop } from '../../core/ui.mjs';
+import { Area, Btn, Note, sheet, toast, pickFiles, useFileDrop, loadCSS } from '../../core/ui.mjs';
 import { findCodes } from './fill/pack.mjs';
 import { receiveText, receiveFiles, summary } from './receive.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 function Inbox({ form, close }) {
   const [text, set] = useState(''), [busy, setBusy] = useState(false), [bad, setBad] = useState(''), box = useRef(), n = findCodes(text).length;
   const finish = (r) => { const s = summary(r); if (!s.ok) { setBad(s.text); return; } const id = r.forms.size === 1 ? [...r.forms][0] : null; close(r); toast(s.text, { tone: 'ok', undo: true, ...(id && id !== form?.id && { action: { label: '看回覆', run: () => go(`#/forms/${id}/answers`) } }) }); };

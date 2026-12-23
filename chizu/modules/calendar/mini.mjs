@@ -2,11 +2,12 @@
 import { html, useRef, useState, useMemo, useLayoutEffect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, addDays, addMonths, monthGrid, startOfWeek, daysOf, weekday, fmtDate } from '../../core/time.mjs';
-import { IconBtn, Btn, popover, cx } from '../../core/ui.mjs';
+import { IconBtn, Btn, popover, cx, loadCSS } from '../../core/ui.mjs';
 import { useSwipe, Track } from './drag.mjs';
 import { byDay, DayNote } from './views/parts.mjs';
 import { dayNote } from './layers.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 export const WEEK_ZH = ['', '一', '二', '三', '四', '五', '六', '日'];
 /** 一週的星期標題，照使用者設定的第一天 */
 export const weekHead = (first) => Array.from({ length: 7 }, (_, i) => ((first - 1 + i) % 7) + 1);

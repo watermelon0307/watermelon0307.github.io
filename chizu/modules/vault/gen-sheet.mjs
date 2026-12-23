@@ -1,11 +1,12 @@
 // 產生密碼的面板。編輯時按「用這一組」填回去；單獨打開時按「複製」。
 import { html, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Btn, IconBtn, Field, Seg, Slider, Toggle, Options, sheet } from '../../core/ui.mjs';
+import { Btn, IconBtn, Field, Seg, Slider, Toggle, Options, sheet, loadCSS } from '../../core/ui.mjs';
 import { GEN, generate } from './gen.mjs';
 import { copyOut } from './clip.mjs';
 import { Letters, Strength } from './parts.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const SETS = [{ v: 'upper', label: 'ABC' }, { v: 'lower', label: 'abc' }, { v: 'digit', label: '123' }, { v: 'sign', label: '#$&' }];
 const SEPS = [{ v: '-', label: 'a-b' }, { v: '.', label: 'a.b' }, { v: ' ', label: 'a b' }, { v: '', label: 'ab' }];
 function Generator({ onUse, close, first }) {

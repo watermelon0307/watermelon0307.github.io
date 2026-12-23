@@ -29,7 +29,8 @@ export async function cropImage(strokes, { pad = 24, max = 1500, tone = 'white' 
 
 // ---------- SVG ----------
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]), n2 = (v) => Math.round(v * 100) / 100;
-const hex = (rgb) => { const v = (rgb || '').match(/[\d.]+/g); return v ? '#' + v.slice(0, 3).map((x) => Math.round(+x).toString(16).padStart(2, '0')).join('') : '#333333'; };
+// 格線的顏色是半透明的，只取前三個數字會變成全黑：先跟底下的紙混好
+const nums = (rgb) => (rgb || '').match(/[\d.]+/g), hex = (rgb, under) => { const v = nums(rgb), a = under ? +(v?.[3] ?? 1) : 1, u = a < 1 && nums(under); return v ? '#' + v.slice(0, 3).map((x, i) => Math.round(u ? +x * a + +u[i] * (1 - a) : +x).toString(16).padStart(2, '0')).join('') : '#333333'; };
 /** 一筆要畫成哪幾塊：PDF 和 SVG 共用。[{ d, color, alpha, width? }] */
 export function inkParts(s, look) {
   const br = brushOf(s.b), color = hex(look.color(s.b, s.c)); if (br.flat) return [{ d: pathOf(s), color, alpha: br.alpha, width: widthOf(s) }];
@@ -37,7 +38,7 @@ export function inkParts(s, look) {
   return [{ d: pathOf(s), color, alpha: br.alpha }];
 }
 export async function toSVG(page, { tone, paper = true, fill = true } = {}) {
-  const look = lookFor(toneOf(page, tone)), H = n2(rowsOf(page)), line = hex(look.line), strong = hex(look.lineStrong), out = []; if (fill) out.push(`<rect width="1000" height="${H}" fill="${hex(look.paper)}"/>`);
+  const look = lookFor(toneOf(page, tone)), H = n2(rowsOf(page)), line = hex(look.line, look.paper), strong = hex(look.lineStrong, look.paper), out = []; if (fill) out.push(`<rect width="1000" height="${H}" fill="${hex(look.paper)}"/>`);
   if (page.bg) { const c = await backdrop(page, 1600); out.push(`<image width="1000" height="${H}" preserveAspectRatio="none" href="${toURL(c)}"/>`); } else if (paper && page.paper) {
     const m = marksOf(page.paper, rowsOf(page)); for (const st of [false, true]) { const l = m.lines.filter((x) => !!x[4] === st); if (l.length) out.push(`<path d="${l.map(([a, b, c, d]) => `M${n2(a)} ${n2(b)}L${n2(c)} ${n2(d)}`).join('')}" stroke="${st ? strong : line}" stroke-width="1.1" fill="none"/>`); }
     if (m.dots) out.push(`<defs><pattern id="d" width="${m.dots}" height="${m.dots}" patternUnits="userSpaceOnUse"><circle cx="${m.dots / 2}" cy="${m.dots / 2}" r="1.6" fill="${strong}"/></pattern></defs><rect x="${m.dots / 2}" y="${m.dots / 2}" width="${1000 - m.dots}" height="${H - m.dots}" fill="url(#d)"/>`);
@@ -61,8 +62,8 @@ export async function toPDF(pages, { title = '手寫', onProgress } = {}) {
     out.push(`${rgb(hex(look.paper))} rg 0 0 1000 ${n2(H)} re f`);
     const words = (text, size, color) => pdf.mask(text, size, look.font, color.replace('#', ''));
     if (page.bg) await pic(pdf.jpeg(await backdrop(page, 1700)), 0, 0, 1000, H); else if (page.paper) {
-      const m = marksOf(page.paper, H); out.push('1 w'); for (const st of [false, true]) { out.push(`${rgb(hex(st ? look.lineStrong : look.line))} RG`); for (const [a, b, c, d, s] of m.lines) if (!!s === st) out.push(`${n2(a)} ${n2(b)} m ${n2(c)} ${n2(d)} l S`); }
-      if (m.dots) { out.push(`${rgb(hex(look.lineStrong))} RG 1 J 3 w`); for (let y = m.dots; y < H; y += m.dots) out.push(`[0 ${m.dots}] 0 d ${m.dots} ${y} m ${1000 - m.dots} ${y} l S`); out.push('[] 0 d 0 J'); }
+      const m = marksOf(page.paper, H); out.push('1 w'); for (const st of [false, true]) { out.push(`${rgb(hex(st ? look.lineStrong : look.line, look.paper))} RG`); for (const [a, b, c, d, s] of m.lines) if (!!s === st) out.push(`${n2(a)} ${n2(b)} m ${n2(c)} ${n2(d)} l S`); }
+      if (m.dots) { out.push(`${rgb(hex(look.lineStrong, look.paper))} RG 1 J 3 w`); for (let y = m.dots; y < H; y += m.dots) out.push(`[0 ${m.dots}] 0 d ${m.dots} ${y} m ${1000 - m.dots} ${y} l S`); out.push('[] 0 d 0 J'); }
       for (const [x, y, s] of m.boxes) out.push(`1.4 w ${n2(x)} ${n2(y)} ${s} ${s} re S`); for (const w of m.words) { const t = words(w.text, w.size, hex(look.words)); await pic(t.image, w.x, w.y - w.size * 1.08, t.w, t.h); }
     }
     for (const s of orderOf(page.strokes || [])) {

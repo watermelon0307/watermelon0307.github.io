@@ -1,6 +1,6 @@
 // 樞紐分析：把欄位拖到「列、欄、值」就交叉統計出來。結果寫在自己的一張工作表上，來源改了再打開就會重算。
 import { html, useRef, useState } from '../../../core/lib.mjs';
-import { Btn, Icon, Toggle, Check, Search, menu, sheet, toast, useDrag, useDrop, cx } from '../../../core/ui.mjs';
+import { Btn, Icon, Toggle, Check, Search, menu, sheet, toast, useDrag, useDrop, cx, loadCSS } from '../../../core/ui.mjs';
 import { textRaw } from '../../../calc/input.mjs';
 import { tableIn } from '../model.mjs';
 import { dataBox } from '../ops.mjs';
@@ -8,6 +8,7 @@ import { colNeeds } from '../text.mjs';
 import { pivot, firstPivot, FNS, BYS, fnName } from '../pivot.mjs';
 import { RangeField, placeName } from './parts.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v), raw = (v) => (typeof v === 'string' ? (isDay(v) ? v : textRaw(v)) : v ?? null);
 /** 來源下面又接著加了幾列，也算進來。 */
 function grown(sheet, box) { const b = { ...box }, has = (r) => { for (let c = b.c1; c <= b.c2; c++) if (sheet.peek(r, c)?.value != null) return true; return false; }; while (b.r2 + 1 < sheet.rows && has(b.r2 + 1)) b.r2++; return b; }

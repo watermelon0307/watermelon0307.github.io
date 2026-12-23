@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { readAnki, htmlToMd, fromSm2 } from '../../chizu/modules/cards/anki.mjs';
 import { openSqlite, columnsOf } from '../../chizu/modules/cards/sqlite.mjs';
 import { unzip, zip } from '../../chizu/fmt/zip.mjs';
-const bytes = new Uint8Array(readFileSync(new URL('./cards-small.apkg', import.meta.url))), NOW = '2026-12-23T09:00:00+08:00', got = readAnki(bytes, { now: NOW, off: 480 });
+const bytes = new Uint8Array(readFileSync(new URL('./cards-small.apkg', import.meta.url))), NOW = '2026-12-23T09:00:00+08:00', got = await readAnki(bytes, { now: NOW, off: 480 });
 const find = (re) => got.cards.filter((c) => re.test(c.front + c.text));
 
 test('SQLite：多頁的表、接到別頁的長內容、整數主鍵', () => {
@@ -26,8 +26,10 @@ test('排程：到期日、穩定度、暫停、紀錄都搬過來', () => {
   const [a] = find(/法國/); assert.equal(a.due.slice(0, 10), '2026-12-28'); assert.equal(a.srs.state, 'review'); assert.equal(a.srs.lapses, 1); assert.equal(a.srs.stability, 10); assert.equal(a.log.length, 5); assert.deepEqual(a.log.map((l) => [l[1], l[3]]), [[3, 0], [3, 1], [3, 2], [1, 2], [3, 3]]);
   const [ja] = find(/食べる/); assert.deepEqual([ja.srs.stability, ja.srs.difficulty], [31.5, 4.25]); const both = got.cards.filter((c) => c.type === 'both'); assert.deepEqual([both[0].srs, both[1].srs.suspended, both[1].srs.lapses], [null, true, 7]); assert.ok(both[1].srs.difficulty > a.srs.difficulty, '容易度低的比較難'); assert.equal(find(/1\+1/)[0].due.slice(0, 10), '2026-12-24', '篩選牌組用原本的到期日'); const d = fromSm2(10, 2500); assert.ok(d.difficulty >= 1 && d.difficulty <= 10);
 });
-test('媒體一次拿一批；檔案不對說得出原因', () => {
-  assert.deepEqual(got.media.need.sort(), ['cell.png', 'mountain 1.png', 'taberu.mp3']); assert.equal(got.media.get(['cell.png'])['cell.png'][1], 0x50); assert.deepEqual(got.warnings, []);
-  assert.throws(() => readAnki(new Uint8Array([1, 2, 3, 4]), {}), /打不開/); assert.throws(() => readAnki(zip({ 'collection.anki21b': new Uint8Array(50), 'collection.anki2': new Uint8Array(50) }), {}), /支援舊版 Anki/); assert.throws(() => readAnki(zip({ 'a.txt': new Uint8Array(5) }), {}), /找不到/); const cut = unzip(bytes)['collection.anki2']; assert.throws(() => readAnki(cut.slice(0, 5000), {}), /不完整|讀不/);
+test('媒體要用時才拿；檔案不對說得出原因', async () => {
+  assert.deepEqual(got.media.need.sort(), ['cell.png', 'mountain 1.png', 'taberu.mp3']); assert.equal((await got.media.get(['cell.png']))['cell.png'][1], 0x50); assert.deepEqual(got.warnings, []);
+  const says = (b, re) => assert.rejects(readAnki(b, {}), (e) => e.name === 'AnkiError' && re.test(e.message)), db = unzip(bytes)['collection.anki2'];
+  await says(new Uint8Array([1, 2, 3, 4]), /打不開/); await says(bytes.slice(0, 9000), /打不開/); await says(zip({ 'a.txt': new Uint8Array(5) }), /找不到/); await says(db.slice(0, 5000), /不完整|讀不/);
+  assert.equal((await readAnki(zip({ 'collection.anki21': db, 'collection.anki2': new Uint8Array(50) }), {})).cards.length, 311, '兩個都有的時候，真正的牌組在 anki21');
   assert.equal(htmlToMd('<ruby>漢字<rt>かんじ</rt></ruby>&amp;<u>底線</u>'), '漢字[かんじ]&[底線]{u}');
 });

@@ -3,6 +3,7 @@
 //   mdToBlocks(md, opts) → { frontmatter, title, blocks, warnings, frontmatterText }
 //     opts.vault.resolve(名稱, { embed }) → { kind:'note', id } 或 { kind:'file', blobId | url }：把 ![[嵌入]] 接到真的物件
 //     opts.keepTitle：第一個大標題留在內文，不拿去當標題
+//     opts.title：標題另外給了。第一個大標題和它一樣才拿掉，不一樣就留在內文
 //     opts.tex：把 \( … \)、\[ … \] 也當數學（AI 的回答常這樣寫；一般的 Markdown 檔不要開，那是括號的跳脫寫法）
 //   blocksToMd(note, opts) → string
 //     note：{ title, blocks, frontmatter? }、筆記物件，或區塊陣列

@@ -6,7 +6,7 @@ import { usePane } from '../../core/router.mjs';
 import { allThemes } from '../../core/theme.mjs';
 import { WEEK } from '../../core/time.mjs';
 import { CATEGORIES } from '../../core/kinds.mjs';
-import { Page, Btn, Icon, EditText, Field, Options, Select, Toggle, TimeField, Input, Chip, Seg, Empty, Spinner, menu, sheet, toast, useAsync, confirm, cx } from '../../core/ui.mjs';
+import { Page, Btn, Icon, EditText, Field, Options, Select, Toggle, TimeField, Input, Chip, Seg, Empty, Spinner, menu, sheet, toast, useAsync, confirm, cx, loadCSS } from '../../core/ui.mjs';
 import { PRESETS } from '../noise/sounds.mjs';
 import { layouts } from '../today/board.mjs';
 import { prefs } from '../planner/daykind.mjs';
@@ -14,6 +14,7 @@ import { NOTIFY } from './presets.mjs';
 import { contextOf, setContext, dropContext, now, start, end } from './context.mjs';
 import { prepare } from './offline.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const opt = (l) => l.map(([v, label]) => ({ v, label })), SAME = { v: '', label: '不變' };
 export default function ContextPage({ id }) {
   const pane = usePane(), c = contextOf(id), n = now(), on = n?.id === id;

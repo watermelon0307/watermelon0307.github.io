@@ -12,6 +12,7 @@ import { useGrab } from '../drag.mjs';
 import { openEvent } from '../open.mjs';
 import { md, moveAllDay } from './parts.mjs';
 
+loadCSS(new URL('../style.css', import.meta.url).href);
 if (typeof document !== 'undefined') await loadCSS(new URL('../../../views/more.css', import.meta.url).href);
 const ROW = 40, HEAD = 40, dayOf = (v) => (v ? dateOf(v) : null);
 

@@ -2,6 +2,9 @@
 import { strokeOutline, toPoints, outlinePath, strokeTouched } from '../../canvas/ink.mjs';
 import { packPoints } from '../../canvas/inkpack.mjs';
 import { FILL, colorOf, arrowHead } from './ink.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
+
+loadCSS(new URL('./style.css', import.meta.url).href);
 const r = (v) => Math.round(v * 100) / 100, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const rect = ([a, b, c, d], more = '') => `<rect x="${r(a)}" y="${r(b)}" width="${r(c - a)}" height="${r(d - b)}" ${more}/>`;
 export const strokePath = (pts, size) => outlinePath(strokeOutline(Array.isArray(pts) && typeof pts[0] === 'object' ? pts : toPoints(pts), { size, thinning: .45 }));

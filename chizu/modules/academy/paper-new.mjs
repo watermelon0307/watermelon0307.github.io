@@ -8,7 +8,9 @@ import { Area, Btn, Chip, Field, Note, Options, Seg, Spinner, pickObject, sheet,
 import { LANGS, SKILLS, TESTABLE, levelName, questions, testName } from './bank/index.mjs';
 import { checkQuiz, language, offlineQuiz, pickQuestions, quizPrompt, say } from './quiz.mjs';
 import { goals, seenTimes, setGoal, startPaper, uid } from './data.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 const open = (p) => { go('#/academy/paper/' + p.id); return p; };
 /** 語言題庫 → 考卷。沒有計時的是練習，每答一題就講解；計時的是模擬考，交卷才看答案 */
 export async function fromBank({ lang, level, skills = TESTABLE, count = 10, minutes = null, title, stay }) {

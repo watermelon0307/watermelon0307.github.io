@@ -46,8 +46,12 @@ html`<${AppScreen} id=${appId} path=${path} query=${query} />`       // 整頁�
   tables: { movies:'collection_…' },                      // spec 的資料表 → 真正的資料庫（collection.appId＝這個應用）
   flows: { weekly:'flow_…' },                             // spec 的自動化 → 真正的流程
   granted: ['net:api.example.com'],                       // 使用者按過允許的
-  by:'user'|'ai'|'template'|'import', from:null, openedAt }
+  by:'user'|'ai'|'template'|'import', from:null, openedAt,
+  onlyHere:true,                                         // 只留在這台：它的資料表、紀錄、流程都不同步（sync/parts.mjs 的 staysHere；任何物件寫 onlyHere:true 都一樣）
+  helper:{ mode:'auto'|'site'|'pick', provider, model, modelSpec, heat, tone, length, refs:[], skills:[], mcp:[], about:false, voice, rate, say } }   // 使用者自己調的助手設定，不寫進 spec，也不匯出
 ```
+`helper.about` 沒打開時，全站的稱呼、自我介紹、記憶、語氣都不會帶進這個助手。`heat` 是 0～1，null 照服務自己的；不收的服務不會送。外部工具每次使用前都會問。選模型的規則在 `brain.mjs`：指定的服務不能用就說不能用，不會偷偷換別家。
+
 資料一律是 `collection`＋`record`，所以全站搜尋、備份、匯出、芝芝都看得到，也有篩選、公式、關聯、匯入匯出。
 
 ## 3. 規格
@@ -77,7 +81,12 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
   on:{ created:[步驟], updated:[步驟], deleted:[步驟] } }                      // 應用開著時，資料一變就做；用得到 {{item.…}}
 { id:'todo', kind:'task' }                                                     // 直接用芝芝本來就有的資料：task event note project habit person media expense …
 ```
-欄位型別與設定見 `views/VIEWS.md`（text longtext number currency percent rating progress check select multi status date daterange time duration tags person relation rollup formula file image url email phone color location autonumber created updated …）。選項可以寫字串，也可以寫 `{ id, name, color, done }`（`done:true` 表示這算完成）。關聯寫 `relation:{ table }` 或 `{ kind:'note' }`。
+欄位型別與設定見 `views/VIEWS.md`（text longtext number currency percent rating progress check select multi status date daterange time duration tags person relation rollup formula file image url email phone color location autonumber created updated …）。選項可以寫字串，也可以寫 `{ id, name, color, done }`（`done:true` 表示這算完成）。
+
+欄位的規則：`required:true` 一定要填、`unique:true` 不能重複（文字、數字、網址、信箱、電話、日期、地點；空白不算，大小寫與前後空白視為一樣）、`min`／`max` 數字的範圍。標題欄不能重複寫在表上：`titleUnique:true`。表格、表單、匯入、助手、流程都走 `views/rules.mjs` 同一套，擋下來時說得出跟哪一筆重複。改規格時如果現在的資料就有重複，`saveSpec` 會丟錯並說是哪幾筆，不會存一半。
+一萬筆（Node 量的，毫秒，第一次／之後）：篩選狀態 6～17／1，兩個條件 20／1，排序價格 24～30／4～7，排序日期 40／10～14，排序中文名稱 86／8，篩選＋排序取前 50 筆 4／4，全文搜尋 95／1，改一筆不能重複的欄位 6～13／4～7。
+
+關聯寫 `relation:{ table }` 或 `{ kind:'note' }`。
 
 ### vars 變數
 `{ id:'q', name:'搜尋字', type:'text'|'number'|'bool'|'list'|'date'|'json', value:'', keep:false }`　`keep:true` 會記在這台裝置，下次打開還在。
@@ -103,6 +112,15 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
 ```
 `style`（全部選填）：`w` 寬 `full|auto|1/2|1/3|2/3|1/4|3/4|像素`、`h` 像素、`grow` 填滿剩下的、`align` 在容器裡靠 `start|center|end|stretch`、`text` 文字靠 `left|center|right`、`pad` `mt` `mb`（4 8 12 16 24 32）、`bg` `color`（色名或 #RRGGBB）、`radius` `none|s|m|l|full`、`border`、`shadow`、`sticky`。
 色名：`ink muted hint card soft accent cheese caramel taro matcha strawberry sea cocoa red gray`。`bg`、`color` 也可以寫 `{{item.hex}}`，顏色就跟著資料走。清單類的元件寫 `empty:false`，沒有資料時什麼都不畫。
+
+元件共 161 種（`catalog.mjs`，畫面在 `kit/`）。後來補的 38 種：
+- 基本／版面：contact 名片、highlight 螢光筆、announce 公告、accordion 手風琴
+- 輸入：datetime month weekdays combobox（可以打字的選單）rangeslider（兩頭都能拉）tel address otp（驗證碼格）mood likert（量表題組）slots（預約時段）seats（選座位）。slots、seats 給一張資料表和 `field`，已經有人的就不能選
+- 資料：comments versus（比較表）pricing（價目卡）tagcloud pivot（交叉表）trend（跟上期比）cart（明細）timetable（週課表）；gantt tree quadrant wall 直接用 `views/` 的同一套檢視，拖一拖會改到資料
+- 圖表、影音：stackbar（堆疊、比例、並排）、barcode（Code 128）
+- 互動：scoreboard coin random teams bingo scratch breath metronome
+
+加元件：`catalog.mjs` 加一筆、`kit/` 加畫面、`tools/chizu-test/genesis-more-app.mjs` 放一個用法；用 `views/` 檢視的要寫 `view:'gantt'`，單檔匯出才會把那個檢視帶走。
 
 ### data 資料從哪來
 - `filter`：`{ 欄位: 值 }`（全部要符合；值可以是 `{ gte:4 }`、`['想看','觀看中']`），或 views/ 的 `{ op:'and'|'or', rules:[{ field, op, value }] }`。**值算出來是空的，那一條就不算數**，所以「全部」就把變數設成空字串。
@@ -146,7 +164,7 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
 節點型別看 `flow/FLOW.md`；寫進資料庫是 `record.save`（`values` 的鍵是欄位名稱），資料變動觸發時用 `{{trigger.title}}`、`{{trigger.recordId}}`。
 
 ### assistant 助手
-`{ name:'館員', greeting:'想找什麼？', prompt:'你是這個收藏館的館員…', can:{ read:true, create:true, update:true, delete:false, external:false } }`。沒有寫的一律不行；刪除就算允許也每次都問。
+`{ name:'館員', greeting:'想找什麼？', prompt:'你是這個收藏館的館員…', can:{ read:true, create:true, update:true, delete:false, external:false } }`。沒有寫的一律不行；刪除就算允許也每次都問。用哪個模型、聲音、參考內容是使用者的設定，放在 `app.helper`（第 2 節）。
 
 ## 4. 完整的小例子
 

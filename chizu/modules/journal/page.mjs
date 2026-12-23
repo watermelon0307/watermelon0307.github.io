@@ -3,15 +3,18 @@
 import { html, Component, useMemo, useLayoutEffect, useEffect, useRef, useState, useId, signal } from '../../core/lib.mjs';
 import { Icon, cx, loadCSS } from '../../core/ui.mjs';
 import { useBlobUrl } from '../../core/blobs.mjs';
-import { W, H, f, svg, seedOf, mix, isDark } from './draw.mjs';
+import { W, H, f, svg, seedOf, mix } from './draw.mjs';
 import { paperOf, artURL, texture, washOf } from './papers.mjs';
 import { faceOf, styleOf, wakeFonts } from './styles.mjs';
+import { inkOn, layers } from './dusk.mjs';
 import { tapeSVG, frameGeo } from './tapes.mjs';
 import { stickerSVG } from './stickers.mjs';
 import { drawStamp } from './stamps.mjs';
 import { strokeSVG } from './brushes.mjs';
 import { labelArt, labelOf } from './labels.mjs';
 import { autoText, calModel, tableModel, trackModel, shapeSVG, markSVG, moonSVG, shiftDate, safe } from './model.mjs';
+
+loadCSS(new URL('./style.css', import.meta.url).href);
 loadCSS(new URL('./paper.css', import.meta.url).href);
 
 export { W, H };
@@ -41,7 +44,6 @@ function useFit(ref, on, key, vert) {
     let k = fits.get(key); if (k === undefined) { if (!n.clientHeight) return; for (const q of [1, 0.93, 0.86, 0.79, 0.72]) { set(q); k = q; if (vert ? n.scrollWidth <= n.clientWidth + 1 : n.scrollHeight <= n.clientHeight + 1) break; } fits.set(key, k); if (fits.size > 3000) fits.clear(); } set(k);
   }, [on, key, tick]);
 }
-const inkOn = (c, paper) => (paper.dark && c && /^#[0-9a-f]{6}$/i.test(c) && isDark(c) ? paper.ink : c);
 const ruleY = (i, lh, size) => lh * i + (lh + size) / 2 + size * 0.22;
 /** 字底下的線。畫在字的底線下面一點點，字再小也不會壓到 */
 function rules(t, paper) {
@@ -111,10 +113,10 @@ function Box({ el, page, paper, mode, writing, children }) {
 export function ElThumb({ el, page, w, h, pad = 0.84 }) { const k = Math.min((w * pad) / el.w, (h * pad) / el.h), e = { ...el, x: (w / k - el.w) / 2, y: (h / k - el.h) / 2 }; return html`<span class="jn-thumb" aria-hidden="true" style=${{ width: w + 'px', height: h + 'px' }}><span style=${{ transform: `scale(${f(k)})` }}><${Box} el=${e} page=${page} paper=${{}} mode="mini" /></span></span>`; }
 /** page：{ date, style, paper, elements, mood, weather, place }；w：畫面上的寬。writing：正在打字的 { id, k }；children 會疊在紙上面（編輯用的框） */
 export function PageView({ page, w = W, mode = 'mini', writing, class: cls, children, pageRef, ...rest }) {
-  const meta = useMemo(() => ({ date: page.date, style: page.style, mood: page.mood, weather: page.weather, place: page.place }), [page.date, page.style, page.mood, page.weather, page.place]), paper = paperOf(page.paper), plain = mode === 'mini' && w < 180, bg = usePaper(page.paper, plain), list = page.elements || [];
+  const meta = useMemo(() => ({ date: page.date, style: page.style, mood: page.mood, weather: page.weather, place: page.place }), [page.date, page.style, page.mood, page.weather, page.place]), paper = paperOf(page.paper), plain = mode === 'mini' && w < 180, bg = usePaper(page.paper, plain), list = page.elements || [], shown = useMemo(() => layers(list, paper, page.style), [page.elements, paper, page.style]);
   useEffect(() => { wakeFonts([...new Set(list.map((e) => e.font).filter(Boolean)), styleOf(page.style).pen, styleOf(page.style).small]); }, [page.elements, page.style]);
   return html`<div class=${cx('jn-sheet', 'is-' + mode, paper.dark && 'is-dark', cls)} style=${{ width: f(w) + 'px', height: f((w * H) / W) + 'px' }} ...${rest}><div class="jn-page" ref=${pageRef} style=${{ ...bg, transform: w === W ? undefined : `scale(${w / W})` }}>
-    ${list.map((el) => (el.hide && mode !== 'edit' ? null : html`<${Keep} of=${Box} key=${el.id} el=${el} page=${meta} paper=${paper} mode=${mode} writing=${writing?.id === el.id ? writing.k ?? true : undefined} />`))}${children}</div></div>`;
+    ${shown.map(([el, under]) => (el.hide && mode !== 'edit' ? null : html`<${Keep} of=${Box} key=${el.id} el=${el} page=${meta} paper=${under} mode=${mode} writing=${writing?.id === el.id ? writing.k ?? true : undefined} />`))}${children}</div></div>`;
 }
 /** 照外框的寬自動決定大小 */
 export const paperEdge = (id) => mix(paperOf(id).base, '#5B4636', 0.16);

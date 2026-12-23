@@ -41,6 +41,11 @@ export function bestSpot(s, size, want, cost, step = 28) {
   for (let d = step; d <= to - s.from && spots.length < 40; d += step) { if (w + d <= to) spots.push(w + d); if (w - d >= s.from) spots.push(w - d); }
   let best = null; for (const x of spots) { const n = cost(x); if (!best || n < best.n) best = { x, n }; if (!n) break; } return best;
 }
+// 說提醒時站哪裡最不擋路。spots：[{ rects:[泡泡, 牠], far:離想去的地方多遠 }]；things：[{ left, top, right, bottom, w }]，w 是蓋到的代價，主要按鈕算 100
+const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+export function clearSpot(spots, things) {
+  let best = null; for (const s of spots) { const n = things.reduce((sum, x) => sum + (s.rects.some((r) => hit(r, x)) ? x.w : 0), 0), cost = n + (s.far || 0) / 160; if (!best || cost < best.cost) best = { ...s, n, cost }; } return best;
+}
 export const fallMs = (h) => Math.round(Math.min(640, Math.max(140, Math.sqrt(Math.abs(h)) * 24)));
 // 放手的位置靠近左右邊，就縮進邊邊
 export const sideAt = (x, size, { left, right, W }) => { const c = x + size / 2; return c > right - size * 0.28 && right > W - 2 ? 'r' : c < left + size * 0.28 && left < 2 ? 'l' : null; };
@@ -52,3 +57,11 @@ export const NATURES = [{ v: 'walk', label: '愛散步', icon: 'footprints' }, {
 
 // 只有真的從「還沒好」變成「完成」才算；復原、從別的分頁同步來的都不算
 export const finished = (e) => (e.type !== 'change' || e.source === 'undo' ? null : e.changes.find((c) => c.after?.kind === 'task' && c.after.status === 'done' && c.before && c.before.status !== 'done' && !c.after.sample)?.after || null);
+
+// ---------- 說提醒 ----------
+/** 泡泡上的按鈕：完成、延後 10 分、打開。線上會議先放「加入會議」，在問「開始了嗎」先放「開始執行」；來源自己的說法（喝了、付了、休息 5 分鐘）照用 */
+export function choices(a, { later, open } = {}) {
+  const own = a.actions || [], pick = (...ids) => own.find((x) => ids.includes(x.id)), mine = a.done ? { id: 'done', run: a.done } : pick('done', 'drink', 'pay');
+  const done = mine && (mine.id === 'done' ? { ...mine, label: '完成' } : mine), lead = pick('join') || (a.ask && pick('start')), rest = done ? [] : own.filter((x) => !['open', 'join'].includes(x.id)).slice(0, 2);
+  return [lead && { ...lead, lead: true }, done, ...rest, (a.later || a.source) && !a.list && { id: 'later', label: '延後 10 分', run: a.later || later }, a.open && { id: 'open', label: a.list ? '看今天' : '打開', run: open }].filter(Boolean);
+}

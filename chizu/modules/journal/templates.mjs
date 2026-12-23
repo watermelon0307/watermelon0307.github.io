@@ -1,4 +1,4 @@
-// 給模板中心的清單：六十個版型都可以從那裡開一頁。
+// 給模板中心的清單：一百多個版型都可以從那裡開一頁。
 import { today } from '../../core/time.mjs';
 import { LAYOUTS, USES, blankPage } from './layouts.mjs';
 import { styleOf } from './styles.mjs';

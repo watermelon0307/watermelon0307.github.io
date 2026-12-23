@@ -3,13 +3,14 @@ import { html, useEffect, useMemo, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { has } from '../../core/find.mjs';
-import { Avatar, Btn, Empty, Icon, Input, Row, Search, cx, prompt, sheet, toast } from '../../core/ui.mjs';
+import { Avatar, Btn, Empty, Icon, Input, Row, Search, cx, prompt, sheet, toast, loadCSS } from '../../core/ui.mjs';
 import { Foot } from '../home/life/kit.mjs';
 import { albums, coverOf, dayOf, inAlbum, newAlbum, people, photos, putIn, spots } from './data.mjs';
 import { search } from './find.mjs';
 import { spotFrom, suggestPlaces } from './places.mjs';
 import { Thumb } from './thumb.mjs';
 
+loadCSS(new URL('./style.css', import.meta.url).href);
 /** 選一個人：聯絡人、標過的名字，或打新的 → { id?, name } */
 export const pickWho = (title = '這是誰') => sheet(({ close }) => html`<${Who} close=${close} />`, { title, size: 's' }).done;
 function Who({ close }) {
