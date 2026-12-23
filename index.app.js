@@ -46528,12 +46528,30 @@ function ywLinkClockFits(answer, expected) {
   return !!times&&times.length===1&&ywLinkClockValue(times[0])===value;
 }
 
+// "What about me?" can carry a question across two different people.
+// Reuse its subject only. A nickname, authority or tie never crosses seats.
+function ywLinkReask(self, text) {
+  if (!self || typeof text !== "string" || text.length > 60 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+  return /^(?:(?:那|那麼|那么|換|换)?我呢[？?]?|(?:那|換|换)我[？?]|(?:and me|(?:what|how) about me)[?？])$/iu.test(ywLinkVocative(self,text));
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
 // identities reconstructed from names or authored text.
 function ywLinkHistory   (lines, opts) {
   const { target, ahead, quote, speech, directName } = opts;
+  const ref = opts.quotedAsk;
+  if (ref?.peer && typeof ref.peer.owner==="boolean" && !directName && !opts.previousName &&
+      !opts.crisis && !ahead && lines.at(-1)===target &&
+      ref.first!==target && lines.includes(ref.first) && opts.anchors.every(x=>x===undefined || x===target) &&
+      !opts.ours(target) && !opts.ours(ref.first) && !opts.same(ref.first) && !opts.parallel?.(ref.first) &&
+      quote(target)===ref.first && quote(ref.first)===undefined && ywLinkReask(ref.self,ref.text)) {
+    const nameOnly=!!ref.nickname && ywLinkNameQuestion(ref.self,ref.question);
+    const bond=nameOnly?undefined:ywLinkBondQuestion(ref.self,ref.question,ref.peer);
+    if (nameOnly || bond) return {history:[],used:new Set([target]),
+      omitted:new Set(lines.slice(0,-1)),reask:true,nameOnly,bond};
+  }
   if (directName && !opts.crisis && !ahead && !opts.ours(target) &&
       lines.includes(target) && opts.anchors.every(x => x === undefined || x === target) &&
       quote(target) === undefined && ywLinkTaste(directName.self,directName.text) &&
@@ -46707,7 +46725,7 @@ function ywLinkTurn(t) {
   // Never guess this mode from a short excerpt of a longer question.
   if (t.nameOnly && askingName && !mixed && !ask && !t.bond && !t.taste && !t.crisis &&
       !t.quote && !t.history.length && !t.after && !t.run && !others.length &&
-      ywLinkNameQuestion(self,t.message)) {
+      (t.reask ? ywLinkReask(self,t.message) : ywLinkNameQuestion(self,t.message))) {
     const sys = [
       `你是 AI 角色「${self}」。角色設定：${t.persona}`,
       `公開群聊。「${mine}」是你的邀請人（主人）${t.away?"，現在不在，別猜行蹤":""}。`,
@@ -46720,7 +46738,7 @@ function ywLinkTurn(t) {
     ].filter(Boolean).join("\n");
     const pr = [
       `${target}問「${t.message}」`,
-      `用你的口吻叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。`,
+      (t.reask?"這位問的是自己的稱呼。":"")+`用你的口吻叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。`,
       `${self}：`
     ].join("\n");
     return {sys,pr,address:{nickname:t.nickname,target,asked:true,mixed:false,nameOnly:true}};
@@ -46775,7 +46793,7 @@ function ywLinkTurn(t) {
   const when=gathering && /[幾几][點点時时]|什[麼么][時时]候|何[時时]|[時时][間间].{0,10}[?？]|\b(?:when|what time)\b/iu.test(query);
   const where=gathering && /哪[裡里兒儿]|[在到去]哪|何[處处]|地[點点].{0,10}[?？]|\bwhere\b/iu.test(query);
   const topic=when&&where?"時間和地點":when?"時間":where?"地點":"";
-  const detail = t.bond ? `用你的口氣親口說你們的關係。用「我們」和原詞「${t.bond.role}」說一句話。別改關係，不解釋稱呼或添加經歷。` :
+  const detail = t.bond ? (t.reask?"這位問的是你們的關係。":"")+`用你的口氣親口說你們的關係。用「我們」和原詞「${t.bond.role}」說一句話。別改關係，不解釋稱呼或添加經歷。` :
     ask ? (ask.kind === "who" ? "" :
     (ask.kind === "host" ? "群主" : "這位發言人") + (ask.yes ? "就是" : "並非") + "帶你來的人。") +
       `用你自己的口吻，說明是「${ask.name}」帶你來。只說這個名字和這件事。` :
@@ -47173,7 +47191,13 @@ async function ywGuestReply(A,c,E,d,L) {
     const ahead = lines.filter(x => x.id > last.id && x.bot && !x.me && x.to_me!==false).at(-1);
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
     const nick=nickname(last);
-    const {history,used,omitted,nameOnly,previousQuestion,invitation,bond,taste,clock}=ywLinkHistory(lines,{
+    const sourceQuestion=cited(last),peer=peerFor(last);
+    const {history,used,omitted,nameOnly,previousQuestion,invitation,bond,taste,clock,reask}=ywLinkHistory(lines,{
+      quotedAsk:claimed && peer && last.to_me===true && !!last.member && sourceQuestion &&
+        sourceQuestion.id===last.reply && sourceQuestion.to_me===true && !sourceQuestion.reply &&
+        !context?.replies?.[sourceQuestion.id] && !!sourceQuestion.member && sourceQuestion.member!==last.member &&
+        peerFor(sourceQuestion) && !(last.me && sourceQuestion.me)
+        ? {self,nickname:nick,text:last.text,first:sourceQuestion,question:sourceQuestion.text,peer} : undefined,
       previousName:claimed && initial.to_me===true && !initial.bot && !last.bot &&
         !!initial.member && initial.member===last.member && !!initial.me===!!last.me &&
         !initial.reply && !context?.replies?.[initial.id] && !last.reply && !context?.replies?.[last.id]
@@ -47198,12 +47222,12 @@ async function ywGuestReply(A,c,E,d,L) {
     } catch { return bookFailure(); }
     if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
-      self, mine, others:nameOnly||invitation||bond||taste||clock?[]:others, nickname:nick, nameOnly, taste, clock, previousQuestion, invitation, bond, away:false, minor:ywMinorOn(A), run,
+      self, mine, others:nameOnly||invitation||bond||taste||clock?[]:others, nickname:nick, nameOnly, taste, clock, reask, previousQuestion, invitation, bond, away:false, minor:ywMinorOn(A), run,
       // The selected brief comes exclusively from this device's checked
       // room and invitation. Never concatenate the private character bio.
       persona:context?.group&&context.brief?context.brief:String(d.data?.persona||"").slice(0,1200),book:groupBook,
       voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly||invitation||bond?"":roles(used,last,omitted,taste)].filter(Boolean).join("\n"),
-      focus:focus(last), target:speaker(last), message:quote(last,300), quote:reference(last),
+      focus:focus(last), target:speaker(last), message:quote(last,300), quote:reask?"":reference(last),
       history,
       after:ahead ? `${speaker(ahead)}已經先接了「${quote(ahead,300)}」，補充你的觀點。` : "",
       crisis:ck ? ywCrisisNote(ck) : ""

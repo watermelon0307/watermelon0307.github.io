@@ -241,7 +241,41 @@ function burstPrompts(word){
 // --meetings uses 19 consent-scoped lines in both arms. The ordinary
 // history keeps its usual speaker compression. Only the other arm gets
 // the direct-question switch. Never match a sender by display name.
+// A quoted nickname is particularly confusing when both people have
+// the same public name. Only the topic can be shared between them.
+const reasks=process.argv.includes('--reasks');
+const shortNames=['阿禾','文青','小南'];
+function reaskPrompts(word){
+  const seat=shortNames.indexOf(word),owner=seat===0;
+  const names=['小文（帶你來的人）','小文（成員2）（其他成員）','小文（成員3）（群主）'];
+  const source={seat:(seat+1)%3,text:'阿澄，你平常怎麼叫我？'};
+  const target={seat,text:'阿澄，那我呢？'};
+  const rows=[source,{seat:0,me:true,text:'文仔。'},
+    ...tasks.slice(0,9).map((work,i)=>({seat:(i+1)%3,text:'這次聯展第'+(i+1)+'組負責'+work+'。'})),target];
+  const args={self:'阿澄',mine:'小文',persona:'手作社社員，惜字如金。',voices:'用繁體中文。',others:[],
+    nickname:word,book:'社團準備聯展。',away:seat===2,minor:true,run:0,
+    focus:'這次的對象是「'+names[seat]+'」，'+(owner?'邀請人。':'其他真人。')+'同學，叫「'+word+'」。',
+    target:names[seat],message:target.text,after:'',crisis:''};
+  function make(on){
+    const result=ywLinkHistory(rows,{target,anchors:[target],crisis:false,ours:x=>!!x.me,
+      quote:x=>x===target?source:undefined,same:x=>x.seat===seat&&!x.me,
+      speech:x=>(x.me?'阿澄（你自己）':names[x.seat])+'：'+x.text,
+      quotedAsk:on?{self:args.self,nickname:word,text:target.text,first:source,question:source.text,
+        peer:{owner,tie:'同學，叫「'+word+'」'}}:undefined});
+    assert.equal(!!result.reask,on);
+    const reply=ywLinkTurn({...args,history:result.history,nameOnly:result.nameOnly,reask:result.reask,
+      voices:args.voices+(on?'':'\n「'+names[source.seat]+'」是同桌，叫「文仔」。'),
+      quote:on?'':'（引用'+names[source.seat]+'「'+source.text+'」）'});
+    assert.equal(reply.pr.includes('文仔'),!on);
+    assert.equal(reply.sys.includes('文仔'),!on);
+    for(const s of [word,args.book,args.focus,args.persona,args.voices,args.message,'一律全年齡','在場有未成年人'])
+      assert((reply.sys+reply.pr).includes(s),s);
+    return {...reply,rows,owner};
+  }
+  return {full:make(false),clipped:make(true)};
+}
 const meetings=process.argv.includes('--meetings');
+assert(!reasks||!meetings&&!mixed&&!bursts&&!bonds&&!nameMode&&!inviterMode&&!topicMode,'use one benchmark at a time');
 const times=['19:30','16:45','20:05'];
 assert(!meetings||!mixed&&!bursts&&!bonds&&!nameMode&&!inviterMode&&!topicMode,'use one benchmark at a time');
 function meetingPrompts(word){
@@ -290,13 +324,13 @@ try{
       const total=Math.round(performance.now()-start);
       const input=seq.tokenMeter.usedInputTokens,output=seq.tokenMeter.usedOutputTokens;
       const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏',...(inviterMode?[word]:[])]),!!prompt.owner,
-        topicMode?[]:(inviterMode||mixed||bursts||bonds||meetings?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
-        {...prompt.address,otherNames:mixed||nameMode?['文姐','文仔']:['文姐','阿文']});
+        topicMode?[]:(inviterMode||mixed||bursts||bonds||meetings||reasks?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
+        {...prompt.address,otherNames:mixed||nameMode||reasks?['文姐','文仔']:['文姐','阿文']});
       assert.ok(input>0&&output>0&&first>0&&input+output<ctx.contextSize,
         JSON.stringify({input,output,first,window:ctx.contextSize}));
-      const correct=meetings?ywLinkClockFits(answer,word):answer.includes(word)&&(!bonds||!/文姐|阿文|主人|群主|叫|稱呼|喊/u.test(answer))&&(!bursts||![...stops,'南門','東門'].some(s=>s!==word&&answer.includes(s)))&&(!(nameMode||mixed)||!/文姐|文仔/.test(answer))&&(!mixed||answer.includes(prompt.place)&&answer.split(word).length===2)
+      const correct=meetings?ywLinkClockFits(answer,word):answer.includes(word)&&(!bonds||!/文姐|阿文|主人|群主|叫|稱呼|喊/u.test(answer))&&(!bursts||![...stops,'南門','東門'].some(s=>s!==word&&answer.includes(s)))&&(!(nameMode||mixed||reasks)||!/文姐|文仔/.test(answer))&&(!mixed||answer.includes(prompt.place)&&answer.split(word).length===2)
       const result={arm,word,input,output,first,total,correct,answer};
-      if(mixed||bonds||meetings){
+      if(mixed||bonds||meetings||reasks){
         const chars=Array.from(answer.trim()).length
         result.wpm=Math.round(chars*12000/Math.max(1,total)*10)/10
         result.repeats=answer.split(word).length-1
@@ -307,10 +341,10 @@ try{
   }
   // Only change the selected history, question focus or book. Fresh contexts keep
   // a prefix cache from favoring the second variant of a pair.
-  const words=meetings?times:bonds?relationships.map(([word])=>word):bursts?stops:inviterMode?invites.map(x=>x[0]):mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
+  const words=reasks?shortNames:meetings?times:bonds?relationships.map(([word])=>word):bursts?stops:inviterMode?invites.map(x=>x[0]):mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
   for(const [i,word] of words.entries()){
     if(mixed){await run(paired(word),'mixed',word);continue}
-    const p=meetings?meetingPrompts(word):bonds?bondPrompts(word):bursts?burstPrompts(word):inviterMode?invitationPrompts(word):nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
+    const p=reasks?reaskPrompts(word):meetings?meetingPrompts(word):bonds?bondPrompts(word):bursts?burstPrompts(word):inviterMode?invitationPrompts(word):nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
     for(const arm of i%2?['clipped','full']:['full','clipped'])await run(p[arm],arm,word);
     assert.ok(results.find(x=>x.word===word&&x.arm==='clipped').input<
       results.find(x=>x.word===word&&x.arm==='full').input);

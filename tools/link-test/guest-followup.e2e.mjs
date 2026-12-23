@@ -23,12 +23,13 @@ const clock=['clock','clockOwner','clockCancel'].includes(mode)
 const burst=mode==='burst'
 const split=['nameSplit','nameReverse'].includes(mode)
 const asksName=mode==='name'||mode==='nameOwner'
-const timed=clock||late||invite||bond||taste||asksName
+const reask=['reask','reaskOwner','reaskRole','reaskOther','reaskMore','reaskBaseline'].includes(mode)
+const timed=reask||clock||late||invite||bond||taste||asksName
 const naming=split||['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
 const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
 assert.ok(!live||!late||mode==='late','Controlled drain tests use a counting adapter')
 const name='阿澄',key='followup-seat',charId='test_sail'
-assert(clock||taste||late||naming||invite||bond||burst||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
+assert(reask||clock||taste||late||naming||invite||bond||burst||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
 
 async function run(lab){
   const a=await account(invite && mode!=='inviterSame'?'小麥':'小文'),b=await account('小文'),c=await account('小文')
@@ -51,6 +52,11 @@ async function run(lab){
     epoch=saved.epoch
   }
   for(const u of [a,b,c])await u.rpc('ai',{...args,p_consent:true,p_expected:epoch})
+  // Before the watcher opens, a different member addresses the role.
+  // Both seats have the same display name, as do both invited characters.
+  const source=reask?await c.rpc('direct_guest',{...args,p_owner:mode==='reaskOther'?c.me.id:a.me.id,
+    p_key:key,p_epoch:epoch,p_body:mode==='reaskRole'?'阿澄，我們是什麼關係？':'阿澄，你平常怎麼叫我？',
+    p_client_id:randomUUID()}):null
   const p=await openPeer(a,Number(process.env.DIRECT_WIDTH||390),{exactViewport:true})
   const posts=[],claims=[],errors=[]
   const infer=lab?.infer,spans=[]
@@ -79,7 +85,7 @@ async function run(lab){
     p.on('request',r=>{
       if(r.method()==='POST' && r.url().endsWith('/rpc/warmth_link_send_checked'))posts.push(r.postDataJSON())
     })
-    const user=['owner','lateOwner','clockOwner','nameOwner','inviterSelf','bondOwner','tasteOwner'].includes(mode)?a:b
+    const user=['owner','lateOwner','clockOwner','reaskOwner','nameOwner','inviterSelf','bondOwner','tasteOwner'].includes(mode)?a:b
     const secondAsk=['again','overlap','concurrent'].includes(mode)
     const tie=secondAsk?'文仔':user===a?'文姐':'阿文'
     await p.evaluate(async ({room,key,name,charId,id,second,live,tie,late,mode})=>{
@@ -132,6 +138,9 @@ async function run(lab){
           }
         }
         if(mode==='waitMore')return tie+'，明天一起帶藍色紙船。'
+        if(mode==='reaskRole')return '我們是新同學呀。'
+        if(mode==='reaskMore')return tie+'，南門集合。'
+        if(mode.startsWith('reask'))return tie+'。'
         if(mode==='clock'||mode==='clockOwner')return tie+'，19:30。'
         if(mode==='clockCancel')return '你說取消了。'
         if(mode==='bondOwner')return '我們是搭檔啊。'
@@ -174,11 +183,11 @@ async function run(lab){
         await route.abort().catch(()=>{})
       }
     })
-    const directed=(to,body)=>user.rpc('direct_guest',{...args,p_owner:to.me.id,p_key:key,p_body:body,p_epoch:epoch,p_client_id:randomUUID()})
+    const directed=(to,body,reply)=>user.rpc('direct_guest',{...args,p_reply:reply,p_owner:to.me.id,p_key:key,p_body:body,p_epoch:epoch,p_client_id:randomUUID()})
     const say=(u,p_body)=>u.rpc('send',{...args,p_kind:'text',p_body,p_client_id:randomUUID()})
     const read=async()=> (await user.rpc('messages',{...args,p_after:first.id})).messages.filter(x=>x.kind==='bot')
     const arrived=m=>p.waitForFunction(([r,c,e,id])=>Number.isInteger(WarmthGuests.roomContext(r,c,e,[])?.authors[id]),[room,charId,epoch,m.id],{timeout:18000})
-    if(clock||naming||invite||bond||mode==='tasteHistory'){
+    if(reask||clock||naming||invite||bond||mode==='tasteHistory'){
       // The authorized earlier turns are unrelated to the direct question.
       // For ambiguous inviters the entire context should still be retained.
       for(let i=1;i<=6;i++)await say(i%2?c:a,'社團輪值第'+i+'組，聯展集合地點在南門，請把週末的器材清單帶去簽到處。')
@@ -202,10 +211,10 @@ async function run(lab){
       if(mode==='clockCancel')await say(user,'我先取消了。')
       await arrived(await say(c,'我改成21:00集合。'))
     }
-    const direct=clock||taste||bond||burst||invite||naming&&!split&&mode!=='nameMore'
+    const direct=reask||clock||taste||bond||burst||invite||naming&&!split&&mode!=='nameMore'
     const identity=['inviterSelf','inviterPeer'].includes(mode)?'阿澄，我是你的邀請人嗎？':
       ['inviterHost','inviterOtherHost'].includes(mode)?'阿澄，群主是你的主人嗎？':'阿澄，誰帶你來的？'
-    first=await directed(a,clock?'阿澄，我剛才改成幾點集合？':taste?'阿澄，你最喜歡摺什麼？':bond?'阿澄，我們是什麼關係？':burst?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?identity:split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
+    first=reask?await directed(a,mode==='reaskMore'?'阿澄，那我呢？輪值在哪裡？':'阿澄，那我呢？',source.id):await directed(a,clock?'阿澄，我剛才改成幾點集合？':taste?'阿澄，你最喜歡摺什麼？':bond?'阿澄，我們是什麼關係？':burst?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?identity:split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
     await until(()=>waiting||errors.length>0)
     if(errors.length)throw errors[0]
     let last=first,invitation=first
@@ -299,7 +308,7 @@ async function run(lab){
     // room for both 60 s provider windows, without changing any deadlines
     // in the running app or the edge service.
     try{
-      await until(async()=>posts.length>0||errors.length>0||live&&(clock||bond||taste||asksName)&&
+      await until(async()=>posts.length>0||errors.length>0||live&&(reask||clock||bond||taste||asksName)&&
         await p.evaluate(()=>lastGuestAlert==='filtered'),live?(late?141000:93000):18000)
     }catch(error){
       console.log('Pending turn',JSON.stringify({
@@ -310,7 +319,7 @@ async function run(lab){
       throw error
     }
     if(errors.length)throw errors[0]
-    if(live&&(clock||bond||taste||asksName)&&!posts.length)assert.fail('The room did not receive the local rehearsal: '+JSON.stringify(lab.answers.at(-1)).slice(0,220))
+    if(live&&(reask||clock||bond||taste||asksName)&&!posts.length)assert.fail('The room did not receive the local rehearsal: '+JSON.stringify(lab.answers.at(-1)).slice(0,220))
     await until(async()=>(await read()).length>0)
     const rows=await read(),elapsed=Date.now()-start
     const prompts=live?lab.requests.map(x=>JSON.stringify(x.messages)):await p.evaluate(()=>generations)
@@ -352,6 +361,27 @@ async function run(lab){
       assert.match(prompt,/週六在美術室/)
       assert.match(prompt,/手作社的旗子是淺紫色/)
       assert.doesNotMatch(prompt,/向日葵/)
+    }
+    if(reask){
+      assert.equal(first.reply,source.id)
+      const narrow=!['reaskBaseline','reaskOther','reaskMore'].includes(mode)
+      assert.match(prompt,/那我呢/)
+      assert.match(prompt,/用繁體中文/)
+      assert.match(prompt,/一律全年齡/)
+      assert.equal(prompt.includes('聯展集合地點'),!narrow)
+      assert.ok(prompt.includes(tie))
+      if(narrow){
+        assert.doesNotMatch(prompt,/文仔|鄰班同學/)
+        assert(!prompt.includes(user===a?'阿文':'文姐'))
+        if(mode==='reaskRole'){
+          assert.match(prompt,/親口說你們的關係/)
+          assert.match(rows[0].body,/新同[學学]/)
+        }else{
+          assert.match(prompt,/只答這個稱呼一次/)
+          assert(rows[0].body.includes(tie))
+        }
+      }else if(mode==='reaskBaseline')assert.match(prompt,/文仔/)
+      console.log('Reasked prompt characters',Array.from(prompt).length,live?rows[0].body:'')
     }
     if(clock){
       const narrow=mode!=='clockCancel'

@@ -151,7 +151,7 @@ type LinkTurn = {
   self: string; mine: string; persona: string; book: string; voices: string; others: string[];
   away: boolean; minor: boolean; focus: string; target: string; message: string;
   quote: string; history: string[]; after: string; run: number; crisis: string; nickname: string;
-  nameOnly?: boolean; taste?: boolean; clock?: string; previousQuestion?: string; invitation?: LinkQuestion; bond?: LinkBond;
+  reask?: boolean; nameOnly?: boolean; taste?: boolean; clock?: string; previousQuestion?: string; invitation?: LinkQuestion; bond?: LinkBond;
 };
 type LinkRecent = { text: string; ours: boolean };
 type LinkAddress = { nickname: string; target: string; asked: boolean; mixed?: boolean; nameOnly?: boolean; otherNames: string[]; clock?: string; invitation?: LinkQuestion; bond?: LinkBond };
@@ -163,6 +163,7 @@ type LinkWindow<T> = {
   plain?: (x: T) => string | undefined;
   together?: (a: T, b: T) => boolean;
   directName?: {self: string; nickname: string; text: unknown; inviter?: LinkInviter; peer?: LinkPeer};
+  quotedAsk?: {self:string; nickname:string; text:unknown; first:T; question:unknown; peer:LinkPeer};
   previousName?: {self: string; nickname: string; first:T; text: unknown};
 };
 
@@ -429,12 +430,30 @@ function ywLinkClockFits(answer:string, expected:string) {
   return !!times&&times.length===1&&ywLinkClockValue(times[0])===value;
 }
 
+// "What about me?" can carry a question across two different people.
+// Reuse its subject only. A nickname, authority or tie never crosses seats.
+function ywLinkReask(self: string, text: unknown) {
+  if (!self || typeof text !== "string" || text.length > 60 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+  return /^(?:(?:那|那麼|那么|換|换)?我呢[？?]?|(?:那|換|换)我[？?]|(?:and me|(?:what|how) about me)[?？])$/iu.test(ywLinkVocative(self,text));
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
 // identities reconstructed from names or authored text.
 function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   const { target, ahead, quote, speech, directName } = opts;
+  const ref = opts.quotedAsk;
+  if (ref?.peer && typeof ref.peer.owner==="boolean" && !directName && !opts.previousName &&
+      !opts.crisis && !ahead && lines.at(-1)===target &&
+      ref.first!==target && lines.includes(ref.first) && opts.anchors.every(x=>x===undefined || x===target) &&
+      !opts.ours(target) && !opts.ours(ref.first) && !opts.same(ref.first) && !opts.parallel?.(ref.first) &&
+      quote(target)===ref.first && quote(ref.first)===undefined && ywLinkReask(ref.self,ref.text)) {
+    const nameOnly=!!ref.nickname && ywLinkNameQuestion(ref.self,ref.question);
+    const bond=nameOnly?undefined:ywLinkBondQuestion(ref.self,ref.question,ref.peer);
+    if (nameOnly || bond) return {history:[] as string[],used:new Set([target]),
+      omitted:new Set(lines.slice(0,-1)),reask:true,nameOnly,bond};
+  }
   if (directName && !opts.crisis && !ahead && !opts.ours(target) &&
       lines.includes(target) && opts.anchors.every(x => x === undefined || x === target) &&
       quote(target) === undefined && ywLinkTaste(directName.self,directName.text) &&
@@ -608,7 +627,7 @@ function ywLinkTurn(t: LinkTurn) {
   // Never guess this mode from a short excerpt of a longer question.
   if (t.nameOnly && askingName && !mixed && !ask && !t.bond && !t.taste && !t.crisis &&
       !t.quote && !t.history.length && !t.after && !t.run && !others.length &&
-      ywLinkNameQuestion(self,t.message)) {
+      (t.reask ? ywLinkReask(self,t.message) : ywLinkNameQuestion(self,t.message))) {
     const sys = [
       `你是 AI 角色「${self}」。角色設定：${t.persona}`,
       `公開群聊。「${mine}」是你的邀請人（主人）${t.away?"，現在不在，別猜行蹤":""}。`,
@@ -621,7 +640,7 @@ function ywLinkTurn(t: LinkTurn) {
     ].filter(Boolean).join("\n");
     const pr = [
       `${target}問「${t.message}」`,
-      `用你的口吻叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。`,
+      (t.reask?"這位問的是自己的稱呼。":"")+`用你的口吻叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。`,
       `${self}：`
     ].join("\n");
     return {sys,pr,address:{nickname:t.nickname,target,asked:true,mixed:false,nameOnly:true}};
@@ -676,7 +695,7 @@ function ywLinkTurn(t: LinkTurn) {
   const when=gathering && /[幾几][點点時时]|什[麼么][時时]候|何[時时]|[時时][間间].{0,10}[?？]|\b(?:when|what time)\b/iu.test(query);
   const where=gathering && /哪[裡里兒儿]|[在到去]哪|何[處处]|地[點点].{0,10}[?？]|\bwhere\b/iu.test(query);
   const topic=when&&where?"時間和地點":when?"時間":where?"地點":"";
-  const detail = t.bond ? `用你的口氣親口說你們的關係。用「我們」和原詞「${t.bond.role}」說一句話。別改關係，不解釋稱呼或添加經歷。` :
+  const detail = t.bond ? (t.reask?"這位問的是你們的關係。":"")+`用你的口氣親口說你們的關係。用「我們」和原詞「${t.bond.role}」說一句話。別改關係，不解釋稱呼或添加經歷。` :
     ask ? (ask.kind === "who" ? "" :
     (ask.kind === "host" ? "群主" : "這位發言人") + (ask.yes ? "就是" : "並非") + "帶你來的人。") +
       `用你自己的口吻，說明是「${ask.name}」帶你來。只說這個名字和這件事。` :
@@ -4032,7 +4051,11 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       ? {name:mine,owner:last.owner,host:typeof c.owner_host === "boolean" ? c.owner_host : undefined} : undefined;
     const peer = c.kind === "group" && !last.bot && seat(last) && typeof last.owner === "boolean"
       ? {owner:last.owner, tie:last.owner ? c.owner_tie : last.tie} : undefined;
-    const { history, used, nameOnly, previousQuestion, invitation, bond, taste, clock } = ywLinkHistory(lines, {
+    const cited=quote(last);
+    const { history, used, nameOnly, previousQuestion, invitation, bond, taste, clock, reask } = ywLinkHistory(lines, {
+      quotedAsk: peer && last.to_me===true && cited && !cited.bot && !cited.reply && cited.to_me===true &&
+        !!seat(cited) && seat(cited)!==seat(last) && typeof cited.owner==="boolean" && !(last.owner && cited.owner)
+        ? {self,nickname,text:last.text,first:cited,question:cited.text,peer} : undefined,
       previousName: trig.to_me === true && !trig.bot && !trig.reply && !last.bot && !last.reply &&
         !!seat(trig) && seat(trig)===seat(last) && !!trig.owner===!!last.owner
         ? { self, nickname, first:trig, text:trig.text } : undefined,
@@ -4068,10 +4091,10 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       return json(req, 409, { code: "link_book", error: "群世界書格式已變動，請重新核對。" });
     }
     const { sys, pr, address } = ywLinkTurn({
-      self, mine, others: nameOnly || invitation || bond || taste || clock ? [] : others, nickname, nameOnly, taste, clock, previousQuestion, invitation, bond, away: true, minor: !!c.minor, voices: extra, run, crisis,
+      self, mine, others: nameOnly || invitation || bond || taste || clock ? [] : others, nickname, nameOnly, taste, clock, reask, previousQuestion, invitation, bond, away: true, minor: !!c.minor, voices: extra, run, crisis,
       persona: String(c.persona || "").slice(0,1200), book,
       focus: "這次的對象是"+focus+"。", target: actor(last), message: Array.from(line(last.text)).slice(0,300).join(""),
-      quote: reference(last), history,
+      quote: reask ? "" : reference(last), history,
       after: ahead ? `${actor(ahead)}已經先接了「${line(ahead.text).slice(0,300)}」，補充你的觀點。` : ""
     });
     // 走一般的官方聊天（扣呼叫的人）。同一句重送用同一個扣點編號，不會扣兩次

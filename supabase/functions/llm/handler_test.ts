@@ -1500,6 +1500,48 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     lines: [{ who: "阿原", bot: false, self: false, owner: false, text: "阿澈，我最近不想活了", id: 41 },
             { who: "小雪", bot: true, self: false, owner: false, text: "抱抱你", id: 42 }], ...over });
   const away = { room: ROOM, owner: OWNER, trigger: 41 };
+  // A group quote carries the topic, never the previous member's identity.
+  for (const [mode,reply,accept] of [
+    ["name","阿文。",true],["name","文仔。",false],["name","文姐。",false],
+    ["bond","我們是新同學。",true],["bond","我們是同桌。",false],["bond","你就是我的主人。",false],
+    ["other","我想確認一下。",true],["nested","先確認一下。",true],
+    ["same","先確認一下。",true],["missing","你希望我怎麼叫你？",true]
+  ] as const) {
+    const member={who:"小文",seat:2,owner:false,bot:false,tie:"新同學，叫「阿文」",to_me:true};
+    const lines=[
+      {...member,id:38,seat:mode==="same"?2:3,tie:mode==="same"?member.tie:"同桌，叫「文仔」",
+        text:mode==="bond"?"阿澈，我們是什麼關係？":"阿澈，你平常怎麼叫我？",
+        reply:mode==="nested"?32:undefined,to_me:mode!=="other"},
+      {...member,id:39,seat:1,owner:true,tie:"",text:"桌上有一張星圖。",to_me:undefined},
+      {...member,id:41,reply:38,text:"阿澈，那我呢？",tie:mode==="missing"?"":member.tie}
+    ];
+    let prompt="";
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,owner_name:"小文",owner_tie:"搭檔，叫「文姐」",
+        style:"話少，常說天文。",book:"今晚有流星雨。"}),
+      warmth_consume2:()=>({ok:true,src:"day",used:1,month:1,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:43,kind:"bot",body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join("\n");
+      return Response.json({choices:[{message:{role:"assistant",content:reply}}]});
+    }});
+    const response=await call("POST","/link/away",{...away,reask:true,question:"假問題",nickname:"假稱呼",seat:3});
+    assert.equal(response.status,200);
+    const data:any=await response.json();
+    for(const field of ["那我呢","今晚有流星雨","話少，常說天文","在場有未成年人","現在不在"])assert(prompt.includes(field),field);
+    assert.doesNotMatch(prompt,/假問題|假稱呼/);
+    if(mode==="name"||mode==="bond"){
+      assert.match(prompt,/新同學/);
+      assert.match(prompt,/阿文/);
+      assert.doesNotMatch(prompt,/文仔|文姐|同桌|搭檔|星圖/);
+      assert.match(prompt,mode==="bond"?/親口說你們的關係/:/只答這個稱呼一次/);
+    }else assert.match(prompt,/星圖/);
+    assert.equal(calls.filter(c=>c.fn==="warmth_consume2").length,1);
+    assert.equal(calls.filter(c=>c.fn==="warmth_link__away_post").length,accept?1:0,reply);
+    assert.equal(calls.filter(c=>c.fn==="warmth_refund").length,accept?0:1,reply);
+    if(accept)assert.equal(data.msg.body,reply);
+    else assert.deepEqual(data,{skip:true});
+  }
   // For a direct time question only the most recent statement by that
   // exact member counts. A conflicting generation must never be posted.
   for (const [reply, accept] of [
