@@ -6,7 +6,7 @@
 //   toast('已移到垃圾桶', { undo:true })
 import { html, signal, useState, useRef, useEffect, useLayoutEffect } from '../lib.mjs';
 import { cx, isPhone, showKey, inField } from './hooks.mjs';
-import { popStart, popDone, goBack } from '../router.mjs';
+import { popStart, popDone, goBack, held } from '../router.mjs';
 import { store } from '../store.mjs';
 import { shortId } from '../id.mjs';
 import { useBlobUrl } from '../blobs.mjs';
@@ -18,17 +18,19 @@ let ignore = 0;
 if (typeof addEventListener === 'function') addEventListener('popstate', () => { if (ignore) { ignore--; popDone(); return; } const top = stack.peek().at(-1); if (top?.hist) { top.hist = false; closeLayer(top.id, undefined, true); } });
 function openLayer(o) {
   const id = shortId(), layer = { id, from: document.activeElement, ...o }; let ok; layer.done = new Promise((r) => { ok = r; }); layer.resolve = ok;
-  if (isPhone.peek() && o.type !== 'menu-pop') { layer.hist = true; history.pushState({ ov: id }, ''); }
+  if (isPhone.peek() && o.type !== 'menu-pop' && !held) { layer.hist = true; history.pushState({ ...history.state, ov: id }, ''); }
   stack.value = [...stack.peek(), layer]; layer.close = (v) => closeLayer(id, v); return layer;
 }
 function closeLayer(id, value, fromPop) {
   const l = stack.peek().find((x) => x.id === id); if (!l || l.closing) return;
   l.closing = true; l.resolve(value); stack.value = [...stack.peek()];
   if (l.hist && !fromPop) { l.hist = false; ignore++; popStart(); history.back(); }
-  setTimeout(() => { stack.value = stack.peek().filter((x) => x.id !== id); try { if (!l.keepFocus && l.from?.isConnected && !isPhone.peek()) l.from.focus({ preventScroll: true }); } catch { /* 原本的按鈕不在了 */ } }, 240);
+  setTimeout(() => { stack.value = stack.peek().filter((x) => x.id !== id); try { const now = document.activeElement; if (!l.keepFocus && l.from?.isConnected && !isPhone.peek() && (!now || now === document.body || now.closest('.is-out'))) l.from.focus({ preventScroll: true }); } catch { /* 原本的按鈕不在了 */ } }, 240);
 }
 export const closeAll = () => stack.peek().slice().reverse().forEach((l) => closeLayer(l.id));
 export const hasLayer = () => stack.value.some((l) => !l.closing);
+// 外殼按返回：先關最上面那一層。關了就回 true（不能關的也算擋下來，例如正在存檔的視窗）
+export const closeTop = () => { const l = stack.peek().filter((x) => !x.closing).at(-1); if (!l) return false; if (!l.sticky) closeLayer(l.id); return true; };
 
 export function sheet(render, opts = {}) { const l = openLayer({ type: 'sheet', render, ...opts }); return { close: l.close, done: l.done }; }
 export const dialog = (render, opts = {}) => sheet(render, { center: true, size: 's', ...opts });

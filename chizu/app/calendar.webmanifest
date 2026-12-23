@@ -1,0 +1,46 @@
+{
+  "id": "/chizu/app/calendar.html",
+  "name": "起司日曆",
+  "short_name": "起司日曆",
+  "description": "行程、提醒、農曆節氣與空檔，和芝芝的待辦、筆記用同一份資料。",
+  "lang": "zh-Hant-TW",
+  "start_url": "./calendar.html",
+  "scope": "./calendar.html",
+  "display": "standalone",
+  "background_color": "#fff9ed",
+  "theme_color": "#fff9ed",
+  "categories": [
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "calendar-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "calendar-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "calendar-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "新增日程",
+      "url": "./calendar.html#/calendar?new=1"
+    },
+    {
+      "name": "今天",
+      "url": "./calendar.html#/calendar"
+    }
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  }
+}

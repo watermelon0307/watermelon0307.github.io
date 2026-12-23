@@ -24,7 +24,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Chizu","ChizuCalendar","ChizuHealth","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -93,6 +93,9 @@
   NAMES.Quill = "雙人創作室";
   NAMES.Festival = "公開展演";
   NAMES.Knowledge = "知識庫";
+  NAMES.Chizu = "芝芝";   // 芝芝 CHIZU（chizu/，獨立的 App）。這三頁只是把它放進視窗的殼，共用 os/chizu/frame.js
+  NAMES.ChizuCalendar = "起司日曆";
+  NAMES.ChizuHealth = "起司健康";
   NAMES.Casebook = "霧港調查社";
   NAMES.Isles = "渡星群島";
   NAMES.Voyage = "旅途手帳";
@@ -3088,7 +3091,7 @@
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile" || /^Chizu/.test(page)) into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {

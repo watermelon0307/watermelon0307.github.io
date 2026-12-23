@@ -1,0 +1,10 @@
+/* 芝芝在餘溫桌面上的殼（os/chizu/frame.js）：整面都是芝芝，只有打不開的時候才看得到這裡的字 */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #fff9ed; }
+html[data-dark="1"], html[data-dark="1"] body { background: #0f0e0d; }
+#cz { position: fixed; inset: 0; display: grid; }
+#cz iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
+.cz-off { place-self: center; width: min(320px, calc(100% - 48px)); text-align: center; color: #443b32; font: 15px/1.7 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+.cz-off b { font-size: 18px; } .cz-off p { margin: 8px 0 20px; color: #7d7164; }
+.cz-off button { min-height: 44px; padding: 0 22px; border: 0; border-radius: 10px; background: #ffd66b; color: #443b32; font: inherit; font-weight: 600; cursor: pointer; }
+.cz-off button:focus-visible { outline: 2px solid #b98a1e; outline-offset: 2px; }
+html[data-dark="1"] .cz-off { color: #f6efe3; } html[data-dark="1"] .cz-off p { color: #b9ad9c; }

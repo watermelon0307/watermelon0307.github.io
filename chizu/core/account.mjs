@@ -10,6 +10,10 @@ let cfg = null, provider = null;
 // 在餘溫的主畫面裡打開時，往上找外殼（可能隔一層 iframe）；直接打開 /chizu/ 時是 null
 export function shell() { try { for (let w = window; w !== w.parent; w = w.parent) if (w.parent.WarmthOS) return w.parent; } catch { /* 跨網域嵌入 */ } return null; }
 export const inShell = () => !!shell();
+// 收起芝芝、回到餘溫。外殼按返回時會先問 handleBack，這裡說好「這次是真的要走」
+let bye = 0;
+export const leaving = () => Date.now() - bye < 900;
+export function leave() { const up = shell(); if (!up) return; bye = Date.now(); up.WarmthOS.back(); }
 
 function stored() { try { const r = JSON.parse(localStorage.getItem(KEY) || 'null'), s = r?.currentSession || r; return s?.access_token ? s : null; } catch { return null; } }
 const view = (s) => ({ signedIn: !!s, id: s?.user?.id || '', name: s?.user?.user_metadata?.name || s?.user?.user_metadata?.full_name || s?.user?.email?.split('@')[0] || '' });

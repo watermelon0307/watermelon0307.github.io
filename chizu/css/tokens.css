@@ -191,6 +191,8 @@
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
 }
+/* 在《餘溫》的視窗裡，最底下有外殼的 Home 條：沒有安全區的螢幕也要讓出一點，字才不會被蓋到 */
+html[data-shell] { --safe-b: max(env(safe-area-inset-bottom, 0px), 18px); }
 @media (min-width: 760px) { :root { --fs-h: 2rem; } }
 
 /* 底紋：很淡的方格、點點、橫線、漸層，也給主題工坊的縮圖用（.cz-paper） */

@@ -4,7 +4,7 @@ import { modules, moduleList, isOn, GROUPS, titleOf, iconOf, slotList, regSig } 
 import { settings } from '../core/settings.mjs';
 import { store, saveState } from '../core/store.mjs';
 import { route, go, link, tabs, activeTab, switchTab, closeTab, openSplit, closeSplit, split, parseHash, HOME } from '../core/router.mjs';
-import { me, coins, openWarmth } from '../core/account.mjs';
+import { me, coins, openWarmth, inShell, leave } from '../core/account.mjs';
 import { Icon, IconBtn, Kbd, Avatar, Dot } from '../core/ui/base.mjs';
 import { menu, toast } from '../core/ui/overlay.mjs';
 import { useSort, moveIn } from '../core/ui/sort.mjs';
@@ -36,6 +36,7 @@ export function Sidebar() {
   const open = settings.get('nav.groups', []), groups = GROUPS.map(([g, name]) => [g, name, moduleList().filter((m) => m.group === g && isOn(m.id) && !isPinned(m.id) && !m.noNav)]).filter(([, , l]) => l.length);
   return html`<nav class=${cx('sh-nav', full ? 'is-full' : 'is-rail')} aria-label="主選單">
     <header class="sh-brand"><button type="button" class="sh-logo" onClick=${() => go(HOME)} aria-label="回今日">${slotList('brand').length ? html`<${Slot} at="brand" class="sh-mk" full=${full} />` : html`<${Face} size=${30} />`}${full && html`<span><b>芝芝</b><small>CHIZU</small></span>`}</button><${IconBtn} n="sidebar-simple" label=${full ? '收合側欄' : '展開側欄'} onClick=${() => settings.set('nav.full', !full)} /></header>
+    ${inShell() && html`<button type="button" class="sh-it sh-leave" onClick=${leave} title="回餘溫"><${Icon} n="arrow-left" /><span>回餘溫</span></button>`}
     <${Slot} at="nav" full=${full} />
     <div class="sh-do"><button type="button" class="sh-find" onClick=${() => openPalette()} title="搜尋或輸入指令" aria-label="搜尋或輸入指令"><${Icon} n="magnifying-glass" />${full && html`<span>搜尋</span><${Kbd}>${showKey('mod+k')}</${Kbd}>`}</button><button type="button" class="sh-plus" onClick=${() => openCapture()} title=${`記下新的東西（${showKey('alt+n')}）`} aria-label="記下新的東西"><${Icon} n="plus" /></button></div>
     <div class="sh-list cz-scroll">

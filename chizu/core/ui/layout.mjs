@@ -9,11 +9,13 @@ import { settings } from '../settings.mjs';
 
 // 每一頁標題列最右邊都有的東西（外殼放「問芝芝」）
 export const headEnd = signal(null);
+// 沒有上一頁的畫面，標題列最左邊放的東西（在餘溫裡打開時放「回餘溫」）
+export const headStart = signal(null);
 // title 大標；note 標題旁的小字；sub 一行說明；actions 右上按鈕；tabs 標題下的分頁列；back 顯示返回（函式或 true）；more 三點選單項目
 export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, wide, flush, class: c, children, headless, scrollRef, onScroll }) {
   const pane = usePane(), r = useRef(), sr = scrollRef || r, [stuck, set] = useState(false);
   return html`<div class=${cx('cz-page', wide && 'is-wide', flush && 'is-flush', foot && 'has-foot', c)}>
-    ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${headEnd.value && html`<${headEnd.value} />`}</div></header>`}
+    ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}${!back && headStart.value && html`<${headStart.value} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${headEnd.value && html`<${headEnd.value} />`}</div></header>`}
     ${tabs && html`<div class="cz-ph-tabs">${tabs}</div>`}
     <div class="cz-pb" ref=${sr} onScroll=${(e) => { const s = e.currentTarget.scrollTop > 6; if (s !== stuck) set(s); onScroll?.(e); }}>${children}</div>
     ${foot && html`<footer class="cz-pf">${foot}</footer>`}

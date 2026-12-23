@@ -6,7 +6,8 @@ import { modules, commandList } from '../core/registry.mjs';
 import { Overlays, hasLayer } from '../core/ui/overlay.mjs';
 import { DragLayer } from '../core/ui/sort.mjs';
 import { IconBtn } from '../core/ui/base.mjs';
-import { headEnd } from '../core/ui/layout.mjs';
+import { headEnd, headStart } from '../core/ui/layout.mjs';
+import { inShell, leave } from '../core/account.mjs';
 import { matchKey, inField, cx } from '../core/ui/hooks.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { store } from '../core/store.mjs';
@@ -25,10 +26,12 @@ export const solo = document.documentElement.dataset.solo || '';                
 // 問芝芝：每一頁標題列的右上角；芝芝已經開著、或那一頁本來就有輸入列時不重複放
 export const AskBtn = () => (solo || aiHere.value || askOn.value || route.value.id === 'chat' ? null : html`<button type="button" class="cz-ib sh-cat" aria-label="問芝芝" title="問芝芝" onClick=${() => showAI(true)}><${Face} size=${26} /></button>`);
 headEnd.value = AskBtn;
+// 從餘溫的桌面打開時，沒有上一頁的畫面左上角是「回餘溫」；有側欄的寬畫面放在側欄（nav.mjs）
+if (inShell()) headStart.value = () => (mid.value && !solo ? null : html`<${IconBtn} n="caret-left" label="回餘溫" class="cz-ph-back" onClick=${leave} />`);
 export function App() {
   const w = wide.value, m = mid.value, r = route.value, sp = m && !solo ? split.value : null, ai = aiHere.value && w, ratio = settings.get('split.r', 0.5), aw = settings.get('ai.w', 372), box = useRef(), [drag, setDrag] = useState(null), bar = w && !solo && (tabs.value.length > 1 || !!sp), asking = askOn.value && !solo, quiet = bare.value > 0;
   useEffect(() => { noteBefore(r.hash); }, [r.hash]);
-  useEffect(() => { document.title = (modules.get(r.id)?.name ? modules.get(r.id).name + '・' : '') + '芝芝'; }, [r.id]);
+  useEffect(() => { if (!solo) document.title = (modules.get(r.id)?.name ? modules.get(r.id).name + '・' : '') + '芝芝'; }, [r.id]);
   useEffect(() => {
     const h = (e) => {
       if (e.isComposing || e.defaultPrevented) return; const field = inField(e.target), z = matchKey(e, 'mod+z'), y = matchKey(e, 'mod+shift+z') || matchKey(e, 'mod+y');

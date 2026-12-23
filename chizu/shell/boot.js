@@ -13,6 +13,8 @@
   var v = s['theme.vars'] || {}; for (var k in v) if (/^--[\w-]+$/.test(k)) d.style.setProperty(k, v[k]);
   var solo = d.dataset.solo || q.get('solo'); if (solo && /^[\w-]+$/.test(solo)) { d.dataset.solo = solo; if (!location.hash) location.hash = '#/' + solo; }
   try { if (window.top !== window) d.dataset.framed = ''; } catch (e) { d.dataset.framed = ''; }
+  // 在《餘溫》的視窗裡：底部要讓出外殼的 Home 條（見 tokens.css 的 --safe-b）
+  try { for (var w = window; w !== w.parent; w = w.parent) if (w.parent.WarmthOS) { d.dataset.shell = ''; break; } } catch (e) { /* 被別的網站嵌進去 */ }
   // 太舊的瀏覽器：照實說，不要留一片空白
   if (!('noModule' in document.createElement('script')) || !window.indexedDB || !CSS.supports('color', 'color-mix(in srgb, red, blue)') || !CSS.supports('container-type', 'inline-size')) d.dataset.old = '';
 })();
