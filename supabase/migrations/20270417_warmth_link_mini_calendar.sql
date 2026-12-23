@@ -521,31 +521,50 @@ end $$;
 /* ---------- 每五分鐘：到期的投票、該提醒的活動 ---------- */
 create or replace function public.warmth_link__cal_sweep() returns integer
 language plpgsql volatile security definer set search_path = '' as $$
-declare k record; b record; i public.warmth_mini_items; r public.warmth_link_rooms; peer uuid; n integer := 0; gap integer; soon text;
+declare k record; b record; i public.warmth_mini_items; r public.warmth_link_rooms; peer uuid; n integer := 0; gap integer; soon text; t0 timestamptz := clock_timestamp(); busy uuid[] := '{}';
 begin
-  for k in select id from public.warmth_mini_items where app = 'poll' and kind = 'poll' and not gone and state = '' and data ? 'until' and data ->> 'until' <= to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') order by data ->> 'until' limit 300 loop
-    begin perform public.warmth_link__poll_settle(k.id, null, null); n := n + 1; exception when others then raise notice '投票 % 沒有結算：%', k.id, sqlerrm; end;
+  -- 有聊天室正忙著就先跳過（下一輪再做），不等它；要叫的人最後一次叫。一輪最多幾秒，沒輪到的五分鐘後接著做。
+  -- 每個人輪流一件（turn）：一個人同時到期幾千件，不會把別人的擠到後面
+  perform set_config('lock_timeout', '400ms', true); perform set_config('warmth.wakes', ';', true);
+  for k in select x.* from (select id, room_id, author, data ->> 'until' u, row_number() over (partition by author order by data ->> 'until') turn from public.warmth_mini_items
+      where app = 'poll' and kind = 'poll' and not gone and state = '' and data ? 'until' and data ->> 'until' <= to_char(now() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) x order by x.turn, x.u limit 300 loop
+    exit when clock_timestamp() > t0 + interval '4 seconds';
+    if k.room_id = any (busy) then continue; end if;
+    begin perform set_config('warmth.from', coalesce(k.author::text, ''), true); perform public.warmth_link__poll_settle(k.id, null, null); n := n + 1;
+    exception when lock_not_available then busy := busy || k.room_id;
+    when others then raise notice '投票 % 沒有結算：%', k.id, sqlerrm; end;
   end loop;
-  for b in select * from public.warmth_mini_bells where ring <= now() + interval '5 minutes' order by ring limit 5000 for update skip locked loop
-    update public.warmth_mini_bells set told = b.at, ring = null, at = null where item = b.item and pid = b.pid;
-    select * into i from public.warmth_mini_items where id = b.item;
-    if i.gone or i.state <> '' then continue; end if;
-    select * into r from public.warmth_link_rooms where id = i.room_id;
-    if not exists (select from public.warmth_link_members where room_id = r.id and user_id = b.pid) then continue; end if;
-    peer := case when r.kind = 'direct' then case when r.a_id = b.pid then r.b_id else r.a_id end end;
-    if peer is not null and (public.warmth_link__is_blocked(b.pid, peer) or not public.warmth_link__is_friend(b.pid, peer)) then continue; end if;
-    if exists (select from public.warmth_link_blocks x where x.user_id = b.pid and x.blocked_id = i.author) then continue; end if;
-    if b.ring > now() - interval '1 hour' then
-      gap := round(extract(epoch from b.at - b.ring) / 60);
-      -- 說「多久之後」，不寫幾點：伺服器不知道他的手機在哪個時區
-      soon := case when i.data ->> 'allDay' = 'true' then case when gap <= 0 then '今天' when gap <= 1440 then '明天' else ceil(gap / 1440.0) || ' 天後' end
-        when gap <= 0 then '現在' when gap < 60 then gap || ' 分鐘後' when gap % 1440 = 0 then (gap / 1440) || ' 天後' when gap % 60 = 0 then (gap / 60) || ' 小時後' else (gap / 60) || ' 小時 ' || (gap % 60) || ' 分後' end;
-      perform public.warmth_link__push(array[b.pid], 'mini', case when peer is null then r.name else public.warmth_link__name(peer) end, soon || '有約',
-        '/link/mini/' || r.id || '/calendar/' || i.id, 'cal:' || i.id, greatest(b.ring - now(), interval '0'));
-      n := n + 1;
-    end if;
-    if i.data ? 'repeat' then perform public.warmth_link__cal_bells(i.id, b.pid); end if;
+  for k in select x.item, x.pid from (select item, pid, ring, row_number() over (partition by pid order by ring) turn from public.warmth_mini_bells where ring <= now() + interval '5 minutes') x order by x.turn, x.ring limit 5000 loop
+    exit when clock_timestamp() > t0 + interval '6 seconds';
+    select * into b from public.warmth_mini_bells where item = k.item and pid = k.pid and ring <= now() + interval '5 minutes' for update skip locked;
+    if not found then continue; end if;
+    begin   -- 一個提醒出錯，不能讓所有人的提醒都停掉
+      update public.warmth_mini_bells set told = b.at, ring = null, at = null where item = b.item and pid = b.pid;
+      select * into i from public.warmth_mini_items where id = b.item;
+      if i.gone or i.state <> '' then continue; end if;
+      select * into r from public.warmth_link_rooms where id = i.room_id;
+      if not exists (select from public.warmth_link_members where room_id = r.id and user_id = b.pid) then continue; end if;
+      peer := case when r.kind = 'direct' then case when r.a_id = b.pid then r.b_id else r.a_id end end;
+      if peer is not null and (public.warmth_link__is_blocked(b.pid, peer) or not public.warmth_link__is_friend(b.pid, peer)) then continue; end if;
+      if exists (select from public.warmth_link_blocks x where x.user_id = b.pid and x.blocked_id = i.author) then continue; end if;
+      if b.ring > now() - interval '1 hour' then
+        gap := round(extract(epoch from b.at - b.ring) / 60);
+        -- 說「多久之後」，不寫幾點：伺服器不知道他的手機在哪個時區
+        soon := case when i.data ->> 'allDay' = 'true' then case when gap <= 0 then '今天' when gap <= 1440 then '明天' else ceil(gap / 1440.0) || ' 天後' end
+          when gap <= 0 then '現在' when gap < 60 then gap || ' 分鐘後' when gap % 1440 = 0 then (gap / 1440) || ' 天後' when gap % 60 = 0 then (gap / 60) || ' 小時後' else (gap / 60) || ' 小時 ' || (gap % 60) || ' 分後' end;
+        perform set_config('warmth.from', b.pid::text, true);
+        perform public.warmth_link__push(array[b.pid], 'mini', case when peer is null then r.name else public.warmth_link__name(peer) end, soon || '有約',
+          '/link/mini/' || r.id || '/calendar/' || i.id, 'cal:' || i.id, greatest(b.ring - now(), interval '0'));
+        n := n + 1;
+      end if;
+      if i.data ? 'repeat' then perform public.warmth_link__cal_bells(i.id, b.pid); end if;
+    exception when lock_not_available then null;   -- 有人正在改這個約定：下一輪再響
+    when others then
+      raise notice '提醒 % 沒有響：%', b.item, sqlerrm;
+      update public.warmth_mini_bells set told = b.at, ring = null, at = null where item = b.item and pid = b.pid;   -- 不要每一輪都再錯一次
+    end;
   end loop;
+  perform set_config('warmth.from', '', true); perform public.warmth_link__wake_all();
   return n;
 end $$;
 do $$ begin
@@ -600,13 +619,13 @@ create or replace function public.warmth_link__export_calendar(p_me uuid) return
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'events', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title', title, 'note', nullif(body, ''), 'at', due, 'end', data -> 'end', 'place', data -> 'place', 'repeat', data -> 'repeat', 'state', nullif(state, ''), 'made', made)) order by due), '[]'::jsonb)
-      from public.warmth_mini_items where app = 'calendar' and kind = 'event' and author = p_me and not gone),
+      from public.warmth_link__mini_wrote(p_me, array['calendar']) where kind = 'event'),
     'replies', (select coalesce(jsonb_agg(jsonb_build_object('title', i.title, 'at', i.due, 'reply', m.value ->> 's', 'when', m.at) order by m.at), '[]'::jsonb)
-      from public.warmth_mini_marks m join public.warmth_mini_items i on i.id = m.item and i.app = 'calendar' and not i.gone where m.pid = p_me and m.kind = 'join'),
+      from public.warmth_mini_marks m join public.warmth_mini_items i on i.id = m.item and i.app = 'calendar' and not i.gone where m.pid = p_me and m.kind = 'join' and public.warmth_link__mini_seen(p_me, i, m.at)),
     'polls', (select coalesce(jsonb_agg(jsonb_build_object('title', title, 'options', (select jsonb_agg(o ->> 't') from jsonb_array_elements(data -> 'options') o), 'made', made) order by made), '[]'::jsonb)
-      from public.warmth_mini_items where app = 'poll' and kind = 'poll' and author = p_me and not gone),
+      from public.warmth_link__mini_wrote(p_me, array['poll']) where kind = 'poll'),
     'votes', (select coalesce(jsonb_agg(jsonb_build_object('title', i.title, 'picked', (select jsonb_agg(i.data -> 'options' -> x::integer ->> 't') from jsonb_array_elements_text(m.value -> 'o') x), 'when', m.at) order by m.at), '[]'::jsonb)
-      from public.warmth_mini_marks m join public.warmth_mini_items i on i.id = m.item and i.app = 'poll' and not i.gone where m.pid = p_me and m.kind = 'vote'))
+      from public.warmth_mini_marks m join public.warmth_mini_items i on i.id = m.item and i.app = 'poll' and not i.gone where m.pid = p_me and m.kind = 'vote' and public.warmth_link__mini_seen(p_me, i, m.at)))
 $$;
 
 /* ---------- 權限 ---------- */

@@ -246,6 +246,21 @@ try {
   r = await call("/schedule", "PUT", { deviceId: "dev-iphone-1", items: [{ ...items[0], body: "長".repeat(130) }] }, A);
   eq([r.j.scheduled, r.j.dropped], [0, 1], "內文超過 120 字拒收");
   await call("/schedule", "PUT", { deviceId: "dev-iphone-1", items }, A);
+  // 記得是哪一次登入開的：重新登入後編號會換；資料庫還沒有這一欄時照常
+  {
+    const tok = (sid: unknown) => "h." + btoa(JSON.stringify({ sub: "u-a", session_id: sid })) + ".s", s1 = "11111111-1111-4111-8111-111111111111", s2 = "22222222-2222-4222-8222-222222222222", N = fakeSupabase({ now: () => NOW });
+    const HN = makeHandler(env, (async (u: any, i: any = {}) => String(u).includes("/auth/v1/user") ? new Response(JSON.stringify({ id: "u-a" })) : old && String(i.body || "").includes("session_id") ? new Response('{"code":"PGRST204"}', { status: 400 }) : await N.fx(u, i)) as typeof fetch, { now: () => NOW }), sub = await newUA();
+    let old = false;
+    const go = async (path: string, t: string, b: unknown) => { const x = await HN(new Request(BASE + path, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + t }, body: JSON.stringify(b) })); return { status: x.status, j: await x.json() }; };
+    const on = { deviceId: "dev-seat-1", subscription: { endpoint: "https://web.push.apple.com/seat", keys: { p256dh: sub.p256dh, auth: sub.authB64 } } }, seat = () => N.T.warmth_push_subs.map((x) => x.session_id);
+    r = await go("/subscribe", tok(s1), on); eq([r.status, seat()], [200, [s1]], "開通知時記下是哪一次登入");
+    r = await go("/schedule", tok(s2), { deviceId: "dev-seat-1", items: [] }); eq([r.j.subscribed, seat()], [true, [s2]], "重新登入後換成新的");
+    r = await go("/schedule", tok("not-a-session"), { deviceId: "dev-seat-1", items: [] }); eq([r.j.subscribed, seat()], [true, [s2]], "看不懂的編號不寫進去");
+    r = await go("/schedule", tok(s1), { deviceId: "dev-other-9", items: [] }); eq([r.j.subscribed, seat()], [false, [s2]], "別台的不動");
+    old = true; N.T.warmth_push_subs = [];
+    r = await go("/subscribe", tok(s1), on); eq([r.status, N.T.warmth_push_subs.length, "session_id" in N.T.warmth_push_subs[0]], [200, 1, false], "資料庫還沒更新：照常訂閱");
+    r = await go("/schedule", tok(s1), { deviceId: "dev-seat-1", items: [] }); eq([r.status, r.j.subscribed], [200, true], "資料庫還沒更新：照常排程");
+  }
   // 帳號 B 不能動到帳號 A 的
   await call("/schedule", "PUT", { deviceId: "dev-iphone-1", items: [] }, { authorization: "Bearer tok-b" });
   eq(S.T.warmth_push_queue.filter((x) => x.user_id === "u-a").length, 3, "別的帳號清不掉她的排程");

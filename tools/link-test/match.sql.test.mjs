@@ -74,6 +74,13 @@ await withRoomDatabase('20270502_warmth_link_match.sql', async ({ db, person, se
   const d = await person('小夏'); await join(d, { lines: { anime: '小夏' } }); const tok = has(await a.call('match_draw'), '小夏').token
   await a.call('match_ask', tok, '嗨'); const q = (await d.call('requests')).incoming[0]; await d.call('respond', q.id, true); assert.equal((await a.call('requests')).outgoing.find((x) => x.status === 'accepted').to.nickname, '小夏')
   ok('走一般好友申請；對方接受之前，申請人這邊沒有帳號')
+  // 送了之後，就算同一個群裡看得到這個人的名片，也看不出匹配到的就是他；照一般的路再申請，是另外一筆，接受其中一筆兩筆都結束
+  const host = await person('開群的人'), near = await person('同群的人'); await pal(host, a); await pal(host, near); const hall = (await host.call('group_create', '讀書會', [a.id, near.id])).room
+  const face = async () => (await a.call('lookup', 'member', near.id + ':' + hall)).person.state, open = async () => (await a.call('requests')).outgoing.filter((x) => x.status === 'pending' && x.note.startsWith('同群')).map((x) => x.to.nickname).sort()
+  await join(near, { lines: { anime: '同群的那位' } }); await a.call('match_ask', has(await a.call('match_draw'), '同群的那位').token, '同群一'); assert.equal(await face(), 'none', '名片上看不出來')
+  assert.equal((await a.call('apply', near.id, '同群二')).state, 'pending_out'); assert.equal(await face(), 'pending_out'); assert.deepEqual(await open(), ['動漫搭子', '同群的人'].sort())
+  const two = (await near.call('requests')).incoming.filter((x) => x.from.id === a.id); assert.deepEqual(two.map((x) => x.source.by).sort(), ['match', 'member']); await near.call('respond', two[0].id, true); assert.equal(await face(), 'friend'); assert.deepEqual(await open(), []); assert.equal((await near.call('requests')).incoming.length, 0)
+  ok('從名片、群聊看不出匹配到的是誰')
 
   // ---------- 略過、不再看到、封鎖、檢舉 ----------
   const crowd = []; for (let i = 0; i < 9; i++) { const p = await person('路人' + i); await join(p, { kinds: ['trpg'], lines: { trpg: '第' + i } }); crowd.push(p) }

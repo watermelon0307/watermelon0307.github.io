@@ -197,7 +197,8 @@ await withRoomDatabase('20270405_warmth_link_chat.sql', async ({ db, person, loa
   await a.call('read', ad); await say(d, ad, '還沒看的'); await due(l1); assert.deepEqual(await tick(), { sent: 1, fail: 0, rang: 0 }); assert.deepEqual(await tick(), { sent: 0, fail: 0, rang: 0 })
   got = (await d.call('messages', ad)).messages.at(-1); assert.deepEqual([got.body, got.sender, got.meta], ['生日快樂！', a.id, { silent: true }]); assert.deepEqual(await a.call('later', ad), []); assert.equal((await a.call('rooms')).rooms.find((x) => x.id === ad).unread, 1, '定時送出不會順便把別人的話標成已讀')
   await a.call('later_set', l2, room, '我們還是朋友嗎', soon(3600e3)); await a.call('later_set', l3, t.id, '串裡也可以', soon(3600e3)); await b.call('block', a.id); await run('delete from warmth_push_queue'); await due(l2); await due(l3)
-  assert.equal((await tick()).fail, 2); my = await a.call('later', room); assert.deepEqual([my[0].state, my[0].why], ['fail', '你們之間有封鎖，不能傳訊息']); assert.equal((await alarms(a))[0].title, '定時訊息沒有送出'); assert.equal((await a.call('mine', room)).later.fail, 1)
+  assert.equal((await tick()).fail, 2); my = await a.call('later', room); assert.deepEqual([my[0].state, my[0].why], ['fail', '你們目前無法傳訊息']); assert.equal((await alarms(a))[0].title, '定時訊息沒有送出'); assert.equal((await a.call('mine', room)).later.fail, 1)
+  await fails(say(a, room, '在嗎'), 'LINK_NOT_FRIEND: 你們目前無法傳訊息')   // 被封鎖跟不再是好友說的話一樣，不讓人看出自己被封鎖
   await fails(a.call('later_set', l2, room, '再試', soon(3600e3)), 'LINK_NOT_FRIEND'); await a.call('later_drop', l2); await a.call('later_drop', l3)
   const quoted = await say(d, ad, '引用我'), l4 = uuid(); await a.call('later_set', l4, ad, '回你', soon(3600e3), { reply: quoted.id }); await d.call('recall', quoted.id); await due(l4); await tick(); await tick(); assert.equal((await d.call('messages', ad)).messages.at(-1).body, '回你', '引用的那則收回了，話還是要送到')
   ok('定時訊息：改、取消、到時間送一次、封鎖後不送並說原因、引用被收回也送得到')

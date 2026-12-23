@@ -57,13 +57,15 @@ language sql stable security definer set search_path = '' as $$
   select exists (select from public.warmth_link_match_seats s where s.p = p_who and s.on_ and not s.hidden and s.seen_at > now() - interval '60 days') and not public.warmth_link__minor(p_who)
 $$;
 -- 這兩個人現在能不能在匹配裡看到彼此
+-- 分成兩句：叫別的函式的放在 if 裡，計畫才留得住；全寫在同一句，抽一次要重新規劃幾千次
 create or replace function public.warmth_link__match_ok(p_me uuid, p_who uuid) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select p_me <> p_who and public.warmth_link__match_live(p_me) and public.warmth_link__match_live(p_who)
-    and not public.warmth_link__is_blocked(p_me, p_who) and not public.warmth_link__is_friend(p_me, p_who)
-    and exists (select from public.warmth_link_profiles where id = p_who and requests_on)
-    and not exists (select from public.warmth_link_match_deals d where d.act = 'never' and ((d.mine = p_me and d.who = p_who) or (d.mine = p_who and d.who = p_me)))
-$$;
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if (p_me <> p_who and public.warmth_link__match_live(p_me) and public.warmth_link__match_live(p_who)
+    and not public.warmth_link__is_blocked(p_me, p_who) and not public.warmth_link__is_friend(p_me, p_who)) is not true then return false; end if;
+  return exists (select from public.warmth_link_profiles where id = p_who and requests_on)
+    and not exists (select from public.warmth_link_match_deals d where d.act = 'never' and ((d.mine = p_me and d.who = p_who) or (d.mine = p_who and d.who = p_me)));
+end $$;
 
 -- 參加計算的作品：本人選的坑單裡、別人本來就看得到的那幾筆（待確認、標了不給看的不算），棄坑、退坑、只是聽過的不算。想看算一半
 create or replace function public.warmth_link__match_vec(p_who uuid) returns table (k text, title text, cat text, topic text, s real)

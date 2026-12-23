@@ -178,7 +178,7 @@ async function run(lab) {
       JSON.stringify(rect),
     )
     const bad = await node.evaluate((el) =>
-      [el, ...el.querySelectorAll('button,.lk-sample,p')]
+      [el, ...el.querySelectorAll('button:not(.cr-av),.lk-sample,p')]   // 頭像的可按範圍本來就比圖大一圈（::after 往外 6px）
         .filter((c) => c.scrollWidth > c.clientWidth + 1)
         .map((c) => [c.tagName, c.className, c.scrollWidth, c.clientWidth]),
     )

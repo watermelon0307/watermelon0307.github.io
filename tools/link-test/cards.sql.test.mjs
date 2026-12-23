@@ -60,7 +60,7 @@ await withRoomDatabase('20270411_warmth_link_cards.sql', async ({ db, person, lo
   await save(a, day, { see: 'picked', see_ids: [b.id, z.id] })
   assert.deepEqual((await see(a, day)).see_ids, [b.id], '只能指定好友'); assert.equal((await see(b, day)).how, 'open'); assert.equal((await see(c, day)).gone, true); assert.equal((await see(z, day)).gone, true)
   await save(a, day, { see: 'link' }); const code = (await see(a, day)).code
-  assert.equal((await see(z, null, { code: code.slice(0, 5).toLowerCase() + '-' + code.slice(5) })).how, 'code'); assert.equal((await see(z, day)).gone, true, '光有編號看不到'); assert.equal((await see(b, day)).gone, true)
+  assert.equal((await see(z, null, { code: code.slice(0, 5).toLowerCase() + '-' + code.slice(5) })).how, 'code'); assert.equal((await see(z, day)).gone, true, '光有編號看不到'); assert.equal((await see(b, day)).how, 'open', '開了連結分享，好友頁還是看得到'); assert.equal((await b.call('card_list', a.id)).cards.length, 1)
   await z.call('card_keep', day, true, code); assert.equal((await z.call('card_kept')).items[0].state, 'ok')
   await a.call('card_code', day); assert.equal((await see(z, null, { code })).gone, true); assert.equal((await z.call('card_kept')).items[0].state, 'gone', '換了分享碼，用舊碼收著的也看不到')
   assert.ok(!has(await z.call('card_kept'), '懸疑')); await z.call('card_kept_drop', [(await z.call('card_kept')).items[0].id])

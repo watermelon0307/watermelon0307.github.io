@@ -138,13 +138,14 @@ end $$;
 
 create or replace function public.warmth_link__files_sweep() returns integer
 language plpgsql volatile security definer set search_path = '' as $$
-declare n integer;
+declare n integer; r uuid; dead uuid[] := '{}'; t0 timestamptz := clock_timestamp();
 begin
-  -- 傳一半就放棄的、兩天前放的但沒有任何內容（含舊版本）還提到的
-  delete from public.warmth_mini_files f where (f.have < f.parts and f.at < now() - interval '1 day')
-    or (f.at < now() - interval '2 days'
-      and not exists (select from public.warmth_mini_items i where i.room_id = f.room_id and (strpos(i.data::text, f.id::text) > 0 or strpos(i.body, f.id::text) > 0))
-      and not exists (select from public.warmth_mini_items i join public.warmth_mini_past h on h.item = i.id where i.room_id = f.room_id and (strpos(h.data::text, f.id::text) > 0 or strpos(h.body, f.id::text) > 0)));
+  -- 傳一半就放棄的、兩天前放的但沒有任何內容（含舊版本）還提到的。一個聊天室只看一遍（__mini_refs）；沒看完的明天接著看
+  for r in select x.room_id from (select distinct room_id from public.warmth_mini_files where at < now() - interval '2 days') x order by random() loop
+    exit when clock_timestamp() > t0 + interval '40 seconds';
+    dead := dead || array(select id from public.warmth_mini_files where room_id = r and at < now() - interval '2 days' except select unnest(public.warmth_link__mini_refs(r)));
+  end loop;
+  delete from public.warmth_mini_files f where f.id = any (dead) or (f.have < f.parts and f.at < now() - interval '1 day');
   get diagnostics n = row_count; return n;
 end $$;
 do $$ begin
@@ -159,7 +160,7 @@ create or replace function public.warmth_link__export_notes(p_me uuid) returns j
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'items', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'room', room_id, 'app', app, 'kind', kind, 'in', parent, 'title', title, 'body', body, 'data', data, 'made', made, 'changed', changed) order by made), '[]'::jsonb)
-      from public.warmth_mini_items where author = p_me and not gone and app in ('notes', 'files', 'clips')),
+      from public.warmth_link__mini_wrote(p_me, array['notes', 'files', 'clips'])),
     'files', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'room', room_id, 'name', name, 'mime', mime, 'size', size, 'at', at) order by at), '[]'::jsonb)
       from public.warmth_mini_files where author = p_me and have = parts))
 $$;

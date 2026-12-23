@@ -1670,8 +1670,9 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const need = welcomeShares();
     if (need) { const b = await req.json().catch(() => ({})), have = sharesOf(b); if (have < need) return json(req, 400, { error: "還要轉發 " + (need - have) + " 次到 QQ／微信才能領", code: "need_share", need, have }); }
     if (await isClosing(who.uid)) return json(req, 409, { error: "帳號註銷中，不能領取", code: "closing" });
-    if (await goneHit([...(await claimMarks(req)).filter((x) => x.startsWith("d:")), ...(await whoMarks(who))])) return json(req, 409, { error: "這個信箱、手機或裝置已經領過新人禮了", code: "returning" });
-    const why = await claimGuard("welcome", who.uid, req, "welcome");
+    const own = await whoMarks(who);
+    if (await goneHit([...(await claimMarks(req)).filter((x) => x.startsWith("d:")), ...own])) return json(req, 409, { error: "這個信箱、手機或裝置已經領過新人禮了", code: "returning" });
+    const why = await claimGuard("welcome", who.uid, req, "welcome", own);   // 領的當下就記住信箱與手機：註銷前才換掉，也還認得原本那個
     if (why) return json(req, 429, { error: why === "device" ? "這台裝置已經有別的帳號領過新人禮了" : "這個網路今天已經有好幾個帳號領過新人禮了，明天再試試", code: "claim_limit", why });
     let r: any;
     try { r = await rpc("warmth_welcome2", { p_user: who.uid, p_amount: n, p_chats: WELCOME.chats, p_voice_sec: WELCOME.voiceSec, p_video_sec: WELCOME.videoSec, p_badge: WELCOME.badge }); }
@@ -2514,8 +2515,8 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   const goneHit = async (marks: string[]) => { if (!marks.length) return false; try { return (await rpc("warmth_gone_hit", { p_marks: marks })) === true; } catch (e: any) { if (e && e.http === 404) return false; throw e; } };
   const isClosing = async (uid: string) => { try { return !!(await rpc("warmth_account_closing", { p_user: uid }))?.due; } catch (e: any) { if (e && e.http === 404) return false; throw e; } };
   // 回傳 "" 代表可以領；"device"／"network" 代表被擋。資料庫還沒有這層（遷移沒套用）就照舊放行。
-  async function claimGuard(kind: string, uid: string, req: Request, which: "welcome" | "task") {
-    const marks = await claimMarks(req);
+  async function claimGuard(kind: string, uid: string, req: Request, which: "welcome" | "task", own: string[] = []) {
+    const marks = [...(await claimMarks(req)), ...own];
     if (!marks.length) return "";
     const lim = (await claimLimits())[which];
     try {

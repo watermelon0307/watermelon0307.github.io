@@ -203,7 +203,7 @@ create or replace function public.warmth_link__export_ai(p_me uuid) returns json
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('scopes', (select coalesce(jsonb_agg(jsonb_build_object('room', room_id, 'feature', feature, 'all', since = '-infinity', 'at', at)), '[]'::jsonb) from public.warmth_link_ai_scopes where user_id = p_me),
     'uses', (select coalesce(jsonb_agg(jsonb_build_object('room', room_id, 'feature', feature, 'at', at) order by id), '[]'::jsonb) from public.warmth_link_ai_uses where user_id = p_me),
-    'games', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'title', title, 'body', body, 'data', data, 'at', made) order by made), '[]'::jsonb) from public.warmth_mini_items where app = 'host' and author = p_me and not gone))
+    'games', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'title', title, 'body', body, 'data', data, 'at', made) order by made), '[]'::jsonb) from public.warmth_link__mini_wrote(p_me, array['host'])))
 $$;
 
 /* ---------- 主持人：題庫、投票 ---------- */

@@ -139,19 +139,23 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
     return false;
   }
 
+  // 資料 API 一次最多回 1000 列，檔案比這多的要一直拿到沒有為止。沒刪完就丟錯：登入帳號還留著，下次再接著刪
   async function removeFiles(uid: string): Promise<number> {
-    const rows: { bucket: string; name: string }[] = (await rpc("warmth_account_files", { p_user: uid })) || [];
     let n = 0;
-    for (const bucket of BUCKETS) {
-      const names = rows.filter((r) => r && r.bucket === bucket && typeof r.name === "string" && r.name.startsWith(uid + "/")).map((r) => r.name);
-      for (let i = 0; i < names.length; i += 900) {
-        const chunk = names.slice(i, i + 900);
-        const r = await call(sbUrl() + "/storage/v1/object/" + encodeURIComponent(bucket), { method: "DELETE", headers: svcHeaders(), body: JSON.stringify({ prefixes: chunk }) }, 20_000);
-        if (!r.ok && r.status !== 404) throw Object.assign(new Error("storage " + r.status), { http: 502, step: "files" });
-        n += chunk.length;
+    for (let round = 0; round < 40; round++) {
+      const rows: { bucket: string; name: string }[] = ((await rpc("warmth_account_files", { p_user: uid })) || []).filter((r: any) => r && BUCKETS.includes(r.bucket) && typeof r.name === "string" && r.name.startsWith(uid + "/"));
+      if (!rows.length) return n;
+      for (const bucket of BUCKETS) {
+        const names = rows.filter((r) => r.bucket === bucket).map((r) => r.name);
+        for (let i = 0; i < names.length; i += 900) {
+          const chunk = names.slice(i, i + 900);
+          const r = await call(sbUrl() + "/storage/v1/object/" + encodeURIComponent(bucket), { method: "DELETE", headers: svcHeaders(), body: JSON.stringify({ prefixes: chunk }) }, 20_000);
+          if (!r.ok && r.status !== 404) throw Object.assign(new Error("storage " + r.status), { http: 502, step: "files" });
+          n += chunk.length;
+        }
       }
     }
-    return n;
+    throw Object.assign(new Error("files left"), { http: 502, step: "files" });
   }
 
   async function summary(req: Request, who: { uid: string }) {
@@ -183,6 +187,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
     try { r = await rpc("warmth_account_close", { p_user: who.uid }); } catch (e: any) { if (missing(e)) return fail(req, 503, "not_ready", "註銷帳號還沒開通"); throw e; }
     if (r && r.ok === true) return json(req, 200, { ok: true, closing: { asked: r.asked, due: r.due } });
     if (r && r.reason === "creator_balance") return fail(req, 409, "creator_balance", "創作者收入還沒提領完，請先處理款項再註銷");
+    if (r && r.reason === "often") return fail(req, 429, "often", "今天提出太多次了，請明天再試");   // 每次都會通知所有好友
     return fail(req, 500, "server", "沒有提出成功，請稍後再試");
   }
 
@@ -213,14 +218,17 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
     if (!r.ok && r.status !== 404) throw new Error("auth delete " + r.status);
     return "done";
   }
-  async function sweep(max = 5) {
-    const ids: string[] = (await rpc("warmth_account_due", { p_max: max })) || [];
-    let done = 0, left = 0;
-    for (const id of ids) {
-      try { const s = await finish(id); if (s === "done" || s === "gone") done++; else { left++; console.warn("[account] 註銷先跳過：" + s); } }
-      catch (e: any) { left++; console.error("[account] 註銷沒做完，下次再接著做：", e && e.message); }   // 不記是誰
+  // 一次拿幾個，還有人在排就接著拿，做到 ms 用完為止（同一個帳號剛試過，半小時內不會再拿到）
+  async function sweep(max = 5, ms = 0) {
+    const t0 = clock(); let done = 0, left = 0;
+    for (;;) {
+      const ids: string[] = (await rpc("warmth_account_due", { p_max: max })) || [];
+      for (const id of ids) {
+        try { const s = await finish(id); if (s === "done" || s === "gone") done++; else { left++; console.warn("[account] 註銷先跳過：" + s); } }
+        catch (e: any) { left++; console.error("[account] 註銷沒做完，下次再接著做：", e && e.message); }   // 不記是誰
+      }
+      if (ids.length < max || clock() - t0 >= ms) return { done, left };
     }
-    return { done, left };
   }
   let swept = 0;
   // 排程沒裝好也不會永遠不刪：有人用到這個函式時順便檢查，一小時最多一次
@@ -253,7 +261,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, clock: () => num
       if (req.method === "POST" && path === "/sweep") {
         const given = req.headers.get("x-warmth-cron") || "";
         if (!given || !service() || (await rpc("warmth_cron_ok", { s: given }).catch(() => false)) !== true) return fail(req, 401, "cron", "排程密語不對");
-        return json(req, 200, { ok: true, ...(await sweep()) });
+        return json(req, 200, { ok: true, ...(await sweep(5, 45_000)) });   // 排程等 60 秒
       }
       const who = await whoami(req);
       if (who && "gone" in who) {

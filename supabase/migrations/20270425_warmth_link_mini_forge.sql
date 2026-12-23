@@ -91,7 +91,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); m public.warmth_link_messages := public.warmth_link__visible(p_id, me);
 begin
   if not (m.kind = 'card' and m.meta #>> '{card,t}' = 'game' or m.kind = 'activity' and m.meta ->> 'type' in ('play', 'casebook')) or m.sender_id = me then raise exception 'LINK_BAD: 這則不是給你的邀請'; end if;
-  perform public.warmth_link__hit(me, 'later', 30, interval '1 minute', '按得太快了，休息一下');
+  perform public.warmth_link__hit(me, 'game_later', 30, interval '1 minute', '按得太快了，休息一下');
   if p_on then insert into public.warmth_link_game_later(mid, pid) values (p_id, me) on conflict do nothing;
   else delete from public.warmth_link_game_later where mid = p_id and pid = me; end if;
   perform public.warmth_link__wake(array[m.sender_id], 'game');
@@ -206,22 +206,33 @@ create trigger warmth_todo_told after insert or update on public.warmth_mini_ite
 -- 到時間了：提醒負責的人；沒有分給誰，就提醒聊天室裡沒關通知的人。不寫是哪件事（鎖定畫面看得到）
 create or replace function public.warmth_link__todo_ring() returns integer
 language plpgsql volatile security definer set search_path = '' as $$
-declare b record; i public.warmth_mini_items; r public.warmth_link_rooms; ids uuid[]; n integer := 0; gap integer;
+declare k uuid; b record; i public.warmth_mini_items; r public.warmth_link_rooms; ids uuid[]; n integer := 0; gap integer; t0 timestamptz := clock_timestamp();
 begin
-  for b in select * from public.warmth_todo_bells where ring <= now() order by ring limit 1000 for update skip locked loop
-    delete from public.warmth_todo_bells where item = b.item;
-    select * into i from public.warmth_mini_items where id = b.item;
-    if i.gone or i.state <> '' or b.ring < now() - interval '3 hours' then continue; end if;
-    select * into r from public.warmth_link_rooms where id = i.room_id;
-    if r.kind = 'direct' and (public.warmth_link__is_blocked(r.a_id, r.b_id) or not public.warmth_link__is_friend(r.a_id, r.b_id)) then continue; end if;
-    select array_agg(x.user_id) into ids from public.warmth_link_members x where x.room_id = r.id and (x.user_id = i.duty or i.duty is null and not x.muted)
-      and not exists (select from public.warmth_link_blocks k where k.user_id = x.user_id and k.blocked_id = i.author);
-    gap := round(extract(epoch from i.due - now()) / 60);
-    perform public.warmth_link__push(ids, 'mini', case when r.kind = 'group' then r.name else '共同待辦' end,
-      case when gap < 1 then '有一件待辦到期了' when gap < 60 then '有一件待辦 ' || gap || ' 分鐘後到期' when gap < 1440 then '有一件待辦 ' || round(gap / 60.0) || ' 小時後到期' else '有一件待辦 ' || round(gap / 1440.0) || ' 天後到期' end,
-      '/link/mini/' || r.id || '/todo/' || i.id, 'todo:' || i.id, interval '0');
-    n := n + 1;
+  -- 每個人輪流一件：一個人同時到期幾千件，不會把別人的擠到後面
+  for k in select x.item from (select t.item, t.ring, row_number() over (partition by m.author order by t.ring) turn from public.warmth_todo_bells t join public.warmth_mini_items m on m.id = t.item where t.ring <= now()) x order by x.turn, x.ring limit 1000 loop
+    exit when clock_timestamp() > t0 + interval '2 seconds';   -- 剩下的下一分鐘接著做
+    select * into b from public.warmth_todo_bells where item = k and ring <= now() for update skip locked;
+    if not found then continue; end if;
+    begin   -- 一件出錯，不能讓別人的提醒和自動化都停掉
+      delete from public.warmth_todo_bells where item = b.item;
+      select * into i from public.warmth_mini_items where id = b.item;
+      if i.gone or i.state <> '' or b.ring < now() - interval '3 hours' then continue; end if;
+      select * into r from public.warmth_link_rooms where id = i.room_id;
+      if r.kind = 'direct' and (public.warmth_link__is_blocked(r.a_id, r.b_id) or not public.warmth_link__is_friend(r.a_id, r.b_id)) then continue; end if;
+      select array_agg(x.user_id) into ids from public.warmth_link_members x where x.room_id = r.id and (x.user_id = i.duty or i.duty is null and not x.muted)
+        and not exists (select from public.warmth_link_blocks k where k.user_id = x.user_id and k.blocked_id = i.author);
+      gap := round(extract(epoch from i.due - now()) / 60);
+      perform set_config('warmth.from', coalesce(i.author::text, ''), true);
+      perform public.warmth_link__push(ids, 'mini', case when r.kind = 'group' then r.name else '共同待辦' end,
+        case when gap < 1 then '有一件待辦到期了' when gap < 60 then '有一件待辦 ' || gap || ' 分鐘後到期' when gap < 1440 then '有一件待辦 ' || round(gap / 60.0) || ' 小時後到期' else '有一件待辦 ' || round(gap / 1440.0) || ' 天後到期' end,
+        '/link/mini/' || r.id || '/todo/' || i.id, 'todo:' || i.id, interval '0');
+      n := n + 1;
+    exception when others then
+      raise notice '待辦 % 沒有提醒：%', b.item, sqlerrm;
+      if sqlstate <> '55P03' then delete from public.warmth_todo_bells where item = b.item; end if;   -- 不是在等鎖：不要每分鐘都再錯一次
+    end;
   end loop;
+  perform set_config('warmth.from', '', true);
   return n;
 end $$;
 
@@ -231,7 +242,7 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('now', now(), 'items', coalesce(jsonb_agg(x.j order by x.due nulls last, x.made), '[]'::jsonb)) from (
     select i.due, i.made, jsonb_strip_nulls(jsonb_build_object('id', i.id, 'room', i.room_id, 'ver', i.ver, 'title', i.title, 'due', i.due, 'repeat', i.data -> 'repeat',
         'name', case when r.kind = 'group' then r.name else coalesce(nullif(f.remark, ''), p.nickname) end)) j
-      from (select public.warmth_link__me() id) me join public.warmth_link_members m on m.user_id = me.id join public.warmth_link_rooms r on r.id = m.room_id and r.parent is null
+      from (select public.warmth_link__me() id offset 0) me join public.warmth_link_members m on m.user_id = me.id join public.warmth_link_rooms r on r.id = m.room_id and r.parent is null
         join public.warmth_mini_items i on i.room_id = r.id and i.app = 'todo' and i.kind = 'task' and i.duty = me.id and i.state = '' and not i.gone
         left join public.warmth_link_profiles p on r.kind = 'direct' and p.id = case when r.a_id = me.id then r.b_id else r.a_id end
         left join public.warmth_link_friends f on f.user_id = me.id and f.friend_id = p.id
@@ -527,7 +538,9 @@ begin
       perform public.warmth_link__sys(r.id, boss, txt, jsonb_build_object('app', 'flow', 'item', i.id, 'auto', true), false);
       if a -> 'loud' = 'true'::jsonb then
         select array_agg(x.user_id) into ids from public.warmth_link_members x where x.room_id = r.id and not x.muted and not exists (select from public.warmth_link_blocks b where b.user_id = x.user_id and b.blocked_id = boss);
+        perform set_config('warmth.from', boss::text, true);
         perform public.warmth_link__push(ids, 'mini', case when r.kind = 'group' then r.name else '自動化' end, '有一則自動提醒', '/link/room/' || r.id, 'flow:' || i.id);
+        perform set_config('warmth.from', '', true);
       end if;
     when 'todo' then
       if (select count(*) from public.warmth_mini_items where room_id = r.id and app = 'todo' and kind = 'task' and not gone) >= 3000 then raise exception 'LINK_LIMIT: 待辦已經放滿了'; end if;
@@ -630,26 +643,43 @@ create constraint trigger warmth_flow_turn after update on public.warmth_mini_it
 -- 每分鐘：到時間的規則、剛才鎖住沒做成的、該提醒的待辦
 create or replace function public.warmth_link__flow_tick() returns integer
 language plpgsql volatile security definer set search_path = '' as $$
-declare k record; i public.warmth_mini_items; t timestamptz; n integer := 0;
+declare k record; q uuid; busy uuid[] := '{}'; i public.warmth_mini_items; t timestamptz; n integer := 0; t0 timestamptz := clock_timestamp();
 begin
+  -- 做完的聊天室都鎖到整輪結束：太久的話裡面的人會傳不出去，所以一輪最多幾秒，沒輪到的下一分鐘接著做。要叫的人最後一次叫（__wake_all）
+  perform set_config('lock_timeout', '400ms', true); perform set_config('warmth.wakes', ';', true);
   for k in select * from public.warmth_mini_flow_queue order by id limit 200 for update skip locked loop
+    exit when clock_timestamp() > t0 + interval '2 seconds';
     if k.tries >= 10 or k.at < now() - interval '1 hour' or public.warmth_link__flow_run(k.item, k.who, k.what) then delete from public.warmth_mini_flow_queue where id = k.id; n := n + 1;
     else update public.warmth_mini_flow_queue set tries = tries + 1 where id = k.id; end if;
   end loop;
-  for k in select * from public.warmth_mini_flow_next where run_at <= now() order by run_at limit 500 for update skip locked loop
-    select * into i from public.warmth_mini_items where id = k.item;
-    -- 伺服器停了很久才回來：超過兩小時的就跳過，不要半夜補一堆提醒
-    if k.run_at > now() - interval '2 hours' and not public.warmth_link__flow_run(k.item, null, '') then continue; end if;
-    n := n + 1; t := public.warmth_link__flow_when(i.data, now());
-    if t is not null then update public.warmth_mini_flow_next set run_at = t where item = k.item;
-    else   -- 只有一次的：做完就關掉
-      delete from public.warmth_mini_flow_next where item = k.item;
-      perform set_config('warmth.flow', 'on', true);
-      update public.warmth_mini_items set state = 'off', rev = public.warmth_link__mini_rev(i.room_id), ver = ver + 1, changed = clock_timestamp() where id = k.item and state = '';
-      perform set_config('warmth.flow', '', true);
-    end if;
+  -- 每個人輪流一條；正忙著的聊天室這一輪不再等它，不然它的幾十條規則每條都等一次，就輪不到別人
+  for q in select x.item from (select f.item, f.run_at, row_number() over (partition by m.author order by f.run_at) turn from public.warmth_mini_flow_next f join public.warmth_mini_items m on m.id = f.item where f.run_at <= now()) x order by x.turn, x.run_at limit 500 loop
+    exit when clock_timestamp() > t0 + interval '4 seconds';
+    select * into k from public.warmth_mini_flow_next where item = q and run_at <= now() for update skip locked;
+    if not found then continue; end if;
+    begin   -- 一條規則出錯，不能讓所有聊天室的自動化都停掉
+      select * into i from public.warmth_mini_items where id = k.item;
+      if i.room_id = any (busy) then continue; end if;
+      -- 伺服器停了很久才回來：超過兩小時的就跳過，不要半夜補一堆提醒
+      if k.run_at > now() - interval '2 hours' and not public.warmth_link__flow_run(k.item, null, '') then busy := busy || i.room_id; continue; end if;
+      t := public.warmth_link__flow_when(i.data, now());
+      if t is not null then update public.warmth_mini_flow_next set run_at = t where item = k.item;
+      else   -- 只有一次的：做完就關掉
+        delete from public.warmth_mini_flow_next where item = k.item;
+        perform set_config('warmth.flow', 'on', true);
+        update public.warmth_mini_items set state = 'off', rev = public.warmth_link__mini_rev(i.room_id), ver = ver + 1, changed = clock_timestamp() where id = k.item and state = '';
+        perform set_config('warmth.flow', '', true);
+      end if;
+      n := n + 1;
+    exception when lock_not_available then busy := busy || i.room_id;   -- 那個聊天室正忙著：下一分鐘再做
+    when others then
+      raise notice '自動化 % 沒有排下一次：%', k.item, sqlerrm;
+      delete from public.warmth_mini_flow_next where item = k.item;   -- 不要每分鐘都再錯一次；改一下規則就會重新排
+    end;
   end loop;
-  return n + public.warmth_link__todo_ring();
+  n := n + public.warmth_link__todo_ring();
+  perform public.warmth_link__wake_all();
+  return n;
 end $$;
 do $$ begin
   if exists (select from pg_extension where extname = 'pg_cron') then
@@ -663,13 +693,15 @@ create or replace function public.warmth_link__export_forge(p_me uuid) returns j
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'todos', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title', title, 'note', nullif(body, ''), 'due', due, 'done', state = 'done', 'mine', duty = p_me, 'made', made)) order by made), '[]'::jsonb)
-      from public.warmth_mini_items where app = 'todo' and kind = 'task' and not gone and (author = p_me or duty = p_me)),
-    'programs', (select coalesce(jsonb_agg(jsonb_build_object('title', i.title, 'version', p.ver, 'at', p.at, 'html', p.html) order by p.at), '[]'::jsonb)
+      from (
+      select * from public.warmth_link__mini_wrote(p_me, array['todo'])
+      union all select * from public.warmth_mini_items i where i.app = 'todo' and i.duty = p_me and i.author is distinct from p_me and not i.gone and public.warmth_link__mini_seen(p_me, i)) x where kind = 'task'),
+    'programs', (select coalesce(jsonb_agg(jsonb_build_object('title', case when public.warmth_link__mini_seen(p_me, i, p.at) then i.title end, 'version', p.ver, 'at', p.at, 'html', p.html) order by p.at), '[]'::jsonb)
       from public.warmth_mini_programs p join public.warmth_mini_items i on i.id = p.item and not i.gone where p.author = p_me),
-    'records', (select coalesce(jsonb_agg(jsonb_build_object('app', u.title, 'group', i.slot, 'data', i.data, 'at', i.made) order by i.made), '[]'::jsonb)
-      from public.warmth_mini_items i join public.warmth_mini_items u on u.id = i.parent where i.app = 'forge' and i.kind = 'store' and i.author = p_me and not i.gone),
+    'records', (select coalesce(jsonb_agg(jsonb_build_object('app', case when public.warmth_link__mini_seen(p_me, u, i.changed) then u.title end, 'group', i.slot, 'data', i.data, 'at', i.made) order by i.made), '[]'::jsonb)
+      from public.warmth_link__mini_wrote(p_me, array['forge']) i join public.warmth_mini_items u on u.id = i.parent where i.kind = 'store'),
     'rules', (select coalesce(jsonb_agg(jsonb_build_object('title', title, 'rule', data, 'on', state = '', 'made', made) order by made), '[]'::jsonb)
-      from public.warmth_mini_items where app = 'flow' and kind = 'rule' and author = p_me and not gone))
+      from public.warmth_link__mini_wrote(p_me, array['flow']) where kind = 'rule'))
 $$;
 
 /* ---------- 權限 ---------- */

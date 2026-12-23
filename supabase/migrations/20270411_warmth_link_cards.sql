@@ -163,6 +163,35 @@ begin
   return o;
 end $$;
 
+-- 每一欄都要是它該有的形狀：字的欄位只收字；清單裡每一筆只有字、數字、是否；要放物件的只有下面這幾欄，底下也只到清單為止。
+-- 看名片的畫面把「字」直接放進網頁元素，這裡放過一個物件，就可能變成那個元素的屬性：點了執行、蓋住整頁、去連站外的圖。
+-- 加一種「內容是物件」的欄位時（os/profile/fields.mjs），要一起加進這裡的名單
+create or replace function public.warmth_link__pc_fit(k text, v jsonb) returns jsonb
+language plpgsql immutable security definer set search_path = '' as $$
+declare t text := jsonb_typeof(v); x jsonb; y jsonb;
+begin
+  if v is null or t = 'string' then return v; end if;
+  if t = 'object' then
+    if k not in ('avatar', 'birthday', 'bounds', 'talk', 'now', 'hundred', 'sheet', 'pix', 'bg', 'opt') then raise exception 'LINK_BAD: 名片的格式不對'; end if;
+    for x in select value from jsonb_each(v) loop
+      if jsonb_typeof(x) = 'object' then raise exception 'LINK_BAD: 名片的格式不對'; end if;
+      if jsonb_typeof(x) = 'array' then perform public.warmth_link__pc_fit('', x); end if;
+    end loop;
+    return v;
+  end if;
+  if t = 'array' then
+    if k in ('name', 'roman', 'at', 'line', 'about', 'call', 'pronoun', 'status', 'mbti', 'zodiac', 'pace', 'voice', 'hours', 'sign', 'job', 'rank') then raise exception 'LINK_BAD: 名片的格式不對'; end if;
+    for x in select value from jsonb_array_elements(v) loop
+      if jsonb_typeof(x) = 'array' then raise exception 'LINK_BAD: 名片的格式不對'; end if;
+      if jsonb_typeof(x) = 'object' then
+        for y in select value from jsonb_each(x) loop if jsonb_typeof(y) in ('array', 'object') then raise exception 'LINK_BAD: 名片的格式不對'; end if; end loop;
+      end if;
+    end loop;
+    return v;
+  end if;
+  return case when k in ('now', 'hundred') then v when t = 'number' then to_jsonb(trim_scale((v #>> '{}')::numeric)::text) else to_jsonb(v #>> '{}') end;   -- 單獨一個數字、是否：當字存
+end $$;
+
 -- 內容裡用到的檔案編號
 create or replace function public.warmth_link__pc_media(p text) returns uuid[]
 language sql immutable security definer set search_path = '' as $$
@@ -198,7 +227,7 @@ begin
   for f in select value from jsonb_array_elements(p_data) loop
     k := f ->> 'k';
     if jsonb_typeof(f) <> 'object' or coalesce(k, '') !~ '^[a-z][a-z0-9]{1,11}$' or k = any (seen) then raise exception 'LINK_BAD: 名片的格式不對'; end if;
-    seen := seen || k; v := public.warmth_link__pc_clean(f -> 'v');
+    seen := seen || k; v := public.warmth_link__pc_fit(k, public.warmth_link__pc_clean(f -> 'v'));
     if v is null or v in ('""'::jsonb, '[]'::jsonb, '{}'::jsonb) then continue; end if;
     if k = 'birthday' then
       v := public.warmth_link__pc_birth(v); if v is null then continue; end if;
@@ -225,7 +254,7 @@ begin
   o := jsonb_build_object('theme', coalesce(l ->> 'theme', 'mist'));
   if l ->> 'accent' ~ '^#[0-9a-fA-F]{6}$' then o := o || jsonb_build_object('accent', lower(l ->> 'accent')); end if;
   foreach k in array array['bg', 'frame', 'music', 'fx', 'opt'] loop
-    x := public.warmth_link__pc_clean(l -> k);
+    x := public.warmth_link__pc_clean(l -> k); if k in ('bg', 'frame', 'opt') then x := public.warmth_link__pc_fit(k, x); end if;
     if x is not null and x not in ('""'::jsonb, '{}'::jsonb, '[]'::jsonb) and jsonb_typeof(x) in ('object', 'string') then
       if octet_length(x::text) > 2000 then raise exception 'LINK_TOO_BIG: 名片外觀的內容太多了'; end if;
       o := o || jsonb_build_object(k, x);
@@ -255,10 +284,11 @@ create or replace function public.warmth_link__pc_field(p_data jsonb, p_key text
 language sql immutable security definer set search_path = '' as $$
   select f -> 'v' from jsonb_array_elements(coalesce(p_data, '[]'::jsonb)) f where f ->> 'k' = p_key limit 1
 $$;
--- 卡上的名字：卡片自己寫的 → 帳號暱稱（另一個身分沒有這個後備）
-create or replace function public.warmth_link__pc_name(c public.warmth_link_cards) returns text
+-- 卡上的名字：卡片自己寫的 → 帳號暱稱（另一個身分沒有這個後備）。名字那一欄設成只給好友、只有自己看時，其他人看到的是暱稱。p_level 和 __pc_show 一樣，沒帶＝當成陌生人
+drop function if exists public.warmth_link__pc_name(public.warmth_link_cards);
+create or replace function public.warmth_link__pc_name(c public.warmth_link_cards, p_level integer default 0) returns text
 language sql stable security definer set search_path = '' as $$
-  select left(coalesce(nullif(public.warmth_link__pc_field(c.data, 'name') #>> '{}', ''), case when c.alias then nullif(c.title, '') else public.warmth_link__name(c.owner) end, '沒有名字'), 24)
+  select left(coalesce((select nullif(f ->> 'v', '') from jsonb_array_elements(c.data) f where f ->> 'k' = 'name' and (p_level > 1 or f ->> 'see' is null or (f ->> 'see' = 'friends' and p_level = 1)) limit 1), case when c.alias then nullif(c.title, '') else public.warmth_link__name(c.owner) end, '沒有名字'), 24)
 $$;
 
 -- 這個人為什麼看得到這張卡：own 自己的、open 照「誰看得到」、code 分享碼、msg 本人傳到聊天室的、swap 交換來的；看不到是 null
@@ -274,11 +304,12 @@ begin
   if c.id is null then return null; end if;
   if c.owner = p_me then return 'own'; end if;
   if c.hidden_at is not null or w = 'private' or public.warmth_link__pc_shut(c, p_me) then return null; end if;
-  if w in ('public', 'link') and public.warmth_link__minor(c.owner) then w := 'friends'; end if;
+  if w in ('public', 'link') and (public.warmth_link__minor(c.owner) or public.warmth_link__is_quiet(c.owner)) then w := 'friends'; end if;
   if w = 'public' then return 'open'; end if;
   if w = 'link' and p_code <> '' and public.warmth_link__code_in(p_code) = c.code then return 'code'; end if;
   pal := public.warmth_link__is_friend(p_me, c.owner);
-  if pal and not c.alias and (w = 'friends' or (w = 'picked' and p_me = any (c.see_ids))) then return 'open'; end if;
+  -- 有連結的人：好友不用連結也看得到。不然在好友限定的主要名片放上二維碼，好友頁反而空了；另一個身分還是只認連結
+  if pal and not c.alias and (w in ('friends', 'link') or (w = 'picked' and p_me = any (c.see_ids))) then return 'open'; end if;
   if pal and exists (select from public.warmth_link_card_swaps s where (s.give = c.id and s.from_id = c.owner and s.to_id = p_me and s.state in ('wait', 'done')) or (s.back = c.id and s.to_id = c.owner and s.from_id = p_me and s.state = 'done')) then return 'swap'; end if;
   if p_msg is not null then
     begin m := public.warmth_link__visible(p_msg, p_me); exception when others then return null; end;
@@ -360,10 +391,11 @@ begin
         'keepers', (select count(*) from public.warmth_link_card_kept where card = c.id)) else '{}'::jsonb end;
 end $$;
 
--- 小小一塊：聊天卡片、名片頁上的摘要
-create or replace function public.warmth_link__pc_mini(c public.warmth_link_cards) returns jsonb
+-- 小小一塊：聊天卡片（整個聊天室都看得到，照陌生人的樣子）、名片頁上的摘要
+drop function if exists public.warmth_link__pc_mini(public.warmth_link_cards);
+create or replace function public.warmth_link__pc_mini(c public.warmth_link_cards, p_level integer default 0) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('id', c.id, 'name', public.warmth_link__pc_name(c), 'title', c.title, 'purpose', c.purpose, 'look', jsonb_strip_nulls(jsonb_build_object('theme', c.look -> 'theme', 'accent', c.look -> 'accent')))
+  select jsonb_build_object('id', c.id, 'name', public.warmth_link__pc_name(c, p_level), 'title', c.title, 'purpose', c.purpose, 'look', jsonb_strip_nulls(jsonb_build_object('theme', c.look -> 'theme', 'accent', c.look -> 'accent')))
 $$;
 
 /* ---------- 名片夾用的 ---------- */
@@ -401,7 +433,7 @@ begin
       where t.f ->> 'k' <> all (hide) and (l.g is not null or t.f ->> 'k' not in ('birthday', 'now', 'hundred', 'sheet'))));
   end if;
   if not c.alias then
-    select * into p from public.warmth_link_profiles where id = c.owner; face := left(md5(coalesce(p.avatar, '')), 10);
+    select * into p from public.warmth_link_profiles where id = c.owner; face := p.face;
     o := o || jsonb_build_object('who', jsonb_build_object('id', p.id, 'nickname', p.nickname, 'face', face, 'avatar', case when p_known ->> p.id::text = face then null else p.avatar end,
       'remark', coalesce((select remark from public.warmth_link_friends where user_id = k.keeper and friend_id = p.id), '')));
   end if;
@@ -421,7 +453,7 @@ begin
     if n >= 300 then raise exception 'LINK_LIMIT: 名片夾滿了（最多 300 張），先拿掉幾張'; end if;
   end if;
   insert into public.warmth_link_card_kept(keeper, owner, card, name, purpose, snap, rev, code, given, via)
-    values (p_me, c.owner, c.id, public.warmth_link__pc_name(c), c.purpose, s, c.rev, case when p_how = 'code' then c.code end, p_how in ('msg', 'swap'), p_via)
+    values (p_me, c.owner, c.id, public.warmth_link__pc_name(c, least(1, public.warmth_link__pc_level(c, p_me))), c.purpose, s, c.rev, case when p_how = 'code' then c.code end, p_how in ('msg', 'swap'), p_via)
   on conflict (keeper, card) do update set snap = excluded.snap, rev = excluded.rev, name = excluded.name, purpose = excluded.purpose, code = coalesce(excluded.code, public.warmth_link_card_kept.code),
     given = public.warmth_link_card_kept.given or excluded.given, via = case when excluded.via = 'swap' then 'swap' else public.warmth_link_card_kept.via end
   returning id into v;
@@ -430,6 +462,10 @@ begin
 end $$;
 
 /* ---------- 刪除與解除好友 ---------- */
+-- 刪掉的編號只有原本的主人能再用。不然別人拿同一個編號建一張，舊聊天裡的名片打開就變成他的
+create table if not exists public.warmth_link_card_gone (
+  id uuid primary key, owner uuid references public.warmth_link_profiles(id) on delete set null,   -- 帳號註銷了就是空的：誰都不能用
+  at timestamptz not null default now());
 -- 名片刪掉：別人收著的內容一起清掉（只剩夾子上的名字），還沒完成的交換作廢，檔案放掉
 create or replace function public.warmth_link__pc_gone() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -437,6 +473,7 @@ begin
   delete from public.warmth_link_media_uses where ref = 'card:' || old.id or ref in (select 'kept:' || id from public.warmth_link_card_kept where card = old.id);
   update public.warmth_link_card_kept set snap = '{}'::jsonb, code = null, given = false where card = old.id;
   update public.warmth_link_card_swaps set state = 'gone' where (give = old.id or back = old.id) and state in ('wait', 'done');
+  insert into public.warmth_link_card_gone(id, owner) values (old.id, (select id from public.warmth_link_profiles where id = old.owner)) on conflict (id) do update set owner = excluded.owner, at = now();
   return old;
 end $$;
 drop trigger if exists warmth_link_cards_gone on public.warmth_link_cards;
@@ -451,7 +488,7 @@ create or replace function public.warmth_link__pc_part() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   update public.warmth_link_card_swaps set state = 'gone' where state in ('wait', 'done') and ((from_id = old.user_id and to_id = old.friend_id) or (from_id = old.friend_id and to_id = old.user_id));
-  update public.warmth_link_card_kept k set given = false, snap = case when c.alias then k.snap else public.warmth_link__pc_snap(c, k.keeper) end, rev = case when c.alias then k.rev else c.rev end
+  update public.warmth_link_card_kept k set given = false, snap = case when c.alias then k.snap else public.warmth_link__pc_snap(c, k.keeper) end, rev = case when c.alias then k.rev else c.rev end, name = case when c.alias then k.name else public.warmth_link__pc_name(c) end
     from public.warmth_link_cards c where c.id = k.card and k.keeper = old.user_id and k.owner = old.friend_id;   -- 另一個身分照舊：跟著變就看得出是誰
   return null;
 end $$;
@@ -464,8 +501,8 @@ begin
   select coalesce(array_agg(r ->> 'i') filter (where r ->> 'see' = 'me'), '{}'), coalesce(array_agg(r ->> 'i') filter (where r ->> 'see' = 'friends'), '{}') into my_i, pal_i
     from jsonb_array_elements(case when jsonb_typeof(new.look -> 'layout') = 'array' then new.look -> 'layout' else '[]'::jsonb end) r where r ? 'i';
   if mine || pals || my_i || pal_i = '{}' then return null; end if;
-  update public.warmth_link_card_kept k set snap = z.s from (
-    select t.id, t.snap || case when jsonb_typeof(t.snap -> 'data') = 'array' then jsonb_build_object('data', (select coalesce(jsonb_agg(f order by n), '[]'::jsonb) from jsonb_array_elements(t.snap -> 'data') with ordinality e(f, n) where f ->> 'k' <> all (mine || case when p.pal then '{}' else pals end))) else '{}'::jsonb end
+  update public.warmth_link_card_kept k set snap = z.s, name = case when 'name' = any (mine || pals) then z.nm else k.name end from (
+    select t.id, public.warmth_link__pc_name(new, case when p.pal then 1 else 0 end) as nm, t.snap || case when jsonb_typeof(t.snap -> 'data') = 'array' then jsonb_build_object('data', (select coalesce(jsonb_agg(f order by n), '[]'::jsonb) from jsonb_array_elements(t.snap -> 'data') with ordinality e(f, n) where f ->> 'k' <> all (mine || case when p.pal then '{}' else pals end))) else '{}'::jsonb end
         || case when jsonb_typeof(t.snap #> '{look,layout}') = 'array' then jsonb_build_object('look', (t.snap -> 'look') || jsonb_build_object('layout', (select coalesce(jsonb_agg(r order by n), '[]'::jsonb) from jsonb_array_elements(t.snap #> '{look,layout}') with ordinality e(r, n)
           where coalesce(r ->> 'i', '') <> all (my_i || case when p.pal then '{}' else pal_i end)))) else '{}'::jsonb end as s
       from public.warmth_link_card_kept t cross join lateral (select not new.alias and public.warmth_link__is_friend(t.keeper, new.owner) as pal) p where t.card = new.id) z
@@ -526,6 +563,8 @@ begin
   perform public.warmth_link__hit(me, 'cardsave', 300, interval '1 day', '今天改太多次了，明天再改');
   fresh := o.id is null; c := o;
   if fresh then
+    delete from public.warmth_link_card_gone where id = p_id and owner = me;   -- 自己刪掉又重送的：照樣可以
+    if exists (select from public.warmth_link_card_gone where id = p_id) then raise exception 'LINK_NOT_FOUND: 找不到這張名片'; end if;
     select count(*) into n from public.warmth_link_cards where owner = me;
     if n >= 12 then raise exception 'LINK_LIMIT: 最多 12 張名片，先刪掉一張'; end if;
     c.id := p_id; c.owner := me; c.purpose := coalesce(p ->> 'purpose', 'daily'); c.title := ''; c.data := '[]'; c.look := '{"theme":"mist"}'; c.see := 'friends'; c.see_ids := '{}'; c.alias := false; c.main := false; c.rev := 0;
@@ -644,7 +683,7 @@ begin
   if n = 0 then return null; end if;
   if public.warmth_link__pc_may(c, me) is null then select x.* into c from public.warmth_link_cards x where x.owner = p_user and not x.alias and public.warmth_link__pc_may(x, me) is not null order by x.pos, x.made limit 1; end if;
   d := public.warmth_link__pc_show(c, c.data, me, least(1, public.warmth_link__pc_level(c, me)));
-  return public.warmth_link__pc_mini(c) || jsonb_build_object('rev', c.rev, 'n', n, 'look', jsonb_strip_nulls(jsonb_build_object('theme', c.look -> 'theme', 'accent', c.look -> 'accent', 'bg', c.look -> 'bg', 'frame', c.look -> 'frame')),
+  return public.warmth_link__pc_mini(c, least(1, public.warmth_link__pc_level(c, me))) || jsonb_build_object('rev', c.rev, 'n', n, 'look', jsonb_strip_nulls(jsonb_build_object('theme', c.look -> 'theme', 'accent', c.look -> 'accent', 'bg', c.look -> 'bg', 'frame', c.look -> 'frame')),
     'line', left(coalesce(public.warmth_link__pc_field(d, 'line') #>> '{}', ''), 60), 'intro', left(coalesce(public.warmth_link__pc_field(d, 'about') #>> '{}', ''), 90),
     'avatar', public.warmth_link__pc_field(d, 'avatar'), 'roman', public.warmth_link__pc_field(d, 'roman'),
     'tags', (select coalesce(jsonb_agg(t order by n_), '[]'::jsonb) from (select value as t, ordinality as n_ from jsonb_array_elements(case when jsonb_typeof(public.warmth_link__pc_field(d, 'tags')) = 'array' then public.warmth_link__pc_field(d, 'tags') else '[]'::jsonb end) with ordinality limit 6) z));
@@ -751,7 +790,8 @@ begin
   select * into c from public.warmth_link_cards where id = k.card;
   if (p ? 'follow' or p ? 'take') and not public.warmth_link__pc_kept_ok(k, c) then raise exception 'LINK_GONE: 這張名片已經收回了'; end if;
   if p ->> 'take' = 'new' or (p ? 'follow' and k.follow is distinct from (p ->> 'follow')::boolean) then   -- 不再跟著更新的時候，把現在的樣子留下來
-    k.snap := public.warmth_link__pc_snap(c, me); k.rev := c.rev; k.name := public.warmth_link__pc_name(c); k.purpose := c.purpose;
+    perform public.warmth_link__hit(me, 'cardtake', 120, interval '1 day', '今天更新太多次了，明天再更新');   -- 每次都重寫一整份
+    k.snap := public.warmth_link__pc_snap(c, me); k.rev := c.rev; k.name := public.warmth_link__pc_name(c, least(1, public.warmth_link__pc_level(c, me))); k.purpose := c.purpose;
     perform public.warmth_link__media_use(c.owner, 'kept:' || k.id, public.warmth_link__pc_media(k.snap::text));
   elsif p ->> 'take' = 'old' then k.skip := c.rev;
   end if;
@@ -867,14 +907,24 @@ begin
 end $$;
 
 /* ---------- 檢舉 ---------- */
+-- 檢舉附的內容：p 是一塊一塊的清單，只留寫的字，每一塊分到一樣長。長度有上限，不這樣分的話，前面放一大段沒事的字，後台就看不到難聽的那一句
+create or replace function public.warmth_link__pc_words(p jsonb, p_max integer) returns text
+language sql immutable security definer set search_path = '' as $$
+  select coalesce(string_agg(left(w.s, greatest(40, p_max / w.c::integer)), E'\n' order by w.n), '') from (select q.n, q.s, count(*) over () c from (
+    select e.n, (select string_agg(v #>> '{}', ' ') from jsonb_path_query(e.v, 'strict $.**') v where jsonb_typeof(v) = 'string' and v #>> '{}' !~ '^[0-9a-f-]{36}$') s
+      from jsonb_array_elements(case when jsonb_typeof(p) = 'array' then p else '[]' end) with ordinality e(v, n)) q where q.s <> '') w
+$$;
 create or replace function public.warmth_link_card_report(p_id uuid, p_reason text, p_note text default '') returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); c public.warmth_link_cards; k public.warmth_link_card_kept; n integer;
+declare me uuid := public.warmth_link__me(); c public.warmth_link_cards; seen jsonb; n integer;
 begin
   select * into c from public.warmth_link_cards where id = p_id;
   -- 收著的、交換來的、在聊天裡看到的都能檢舉；已經看不到的卡也可以（剛被收回）
   if c.id is null then raise exception 'LINK_NOT_FOUND: 找不到這張名片'; end if;
-  n := public.warmth_link__report(me, c.owner, 'card', c.id::text, p_reason, p_note, jsonb_build_object('title', c.title, 'purpose', c.purpose, 'alias', c.alias, 'text', left(c.data::text, 2400)));
+  -- 檢舉紀錄會跟著檢舉人的資料匯出，所以 text 只放他自己看得到的欄位；現在看不到的，內容放在 desk，只有後台看得到
+  if public.warmth_link__pc_may(c, me) is not null then seen := public.warmth_link__pc_show(c, c.data, me, least(1, public.warmth_link__pc_level(c, me))); end if;
+  n := public.warmth_link__report(me, c.owner, 'card', c.id::text, p_reason, p_note, case when seen is not null then jsonb_build_object('title', c.title, 'purpose', c.purpose, 'alias', c.alias, 'text', left(public.warmth_link__pc_words(jsonb_path_query_array(seen, '$[*].v'), 2300), 2400))
+    else jsonb_build_object('desk', jsonb_build_object('title', c.title, 'purpose', c.purpose, 'alias', c.alias, 'text', left(public.warmth_link__pc_words(jsonb_path_query_array(c.data, '$[*].v'), 2300), 2400))) end);
   if n >= 3 and c.hidden_at is null then update public.warmth_link_cards set hidden_at = now() where id = c.id; perform public.warmth_link__wake(array[c.owner], 'cards'); end if;
   return jsonb_build_object('ok', true);
 end $$;
@@ -1068,20 +1118,20 @@ do $$
 declare t text; f record;
 begin
   foreach t in array array['warmth_link_cards', 'warmth_link_card_versions', 'warmth_link_card_swaps', 'warmth_link_card_kept', 'warmth_link_card_sheets',
-    'warmth_link_card_fills', 'warmth_link_card_now'] loop
+    'warmth_link_card_fills', 'warmth_link_card_now', 'warmth_link_card_gone'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated, service_role', t);
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__pc_clean', 'warmth_link__pc_media', 'warmth_link__pc_birth', 'warmth_link__pc_sign', 'warmth_link__pc_data', 'warmth_link__pc_look',
+    'warmth_link__pc_clean', 'warmth_link__pc_fit', 'warmth_link__pc_media', 'warmth_link__pc_birth', 'warmth_link__pc_sign', 'warmth_link__pc_data', 'warmth_link__pc_look',
     'warmth_link__pc_newcode', 'warmth_link__pc_field', 'warmth_link__pc_name', 'warmth_link__pc_shut', 'warmth_link__pc_may', 'warmth_link__pc_more', 'warmth_link__pc_show',
     'warmth_link__pc_level', 'warmth_link__pc_lite', 'warmth_link__pc_json', 'warmth_link__pc_mini', 'warmth_link__pc_snap', 'warmth_link__pc_plain',
     'warmth_link__pc_kept_ok', 'warmth_link__pc_kept_json', 'warmth_link__pc_keep', 'warmth_link__pc_gone', 'warmth_link__pc_unkeep',
     'warmth_link__pc_part', 'warmth_link__pc_trim', 'warmth_link_cards', 'warmth_link__pc_version', 'warmth_link__pc_files', 'warmth_link_card_save', 'warmth_link_card_drop',
     'warmth_link_card_sort', 'warmth_link_card_code', 'warmth_link_card', 'warmth_link_card_brief', 'warmth_link_card_list', 'warmth_link_card_versions',
     'warmth_link_card_version', 'warmth_link_card_keep', 'warmth_link_card_kept', 'warmth_link_card_kept_set', 'warmth_link_card_kept_drop',
-    'warmth_link__pc_swap_json', 'warmth_link_card_swaps', 'warmth_link_card_swap', 'warmth_link__card_profile', 'warmth_link_card_report',
+    'warmth_link__pc_swap_json', 'warmth_link_card_swaps', 'warmth_link_card_swap', 'warmth_link__card_profile', 'warmth_link__pc_words', 'warmth_link_card_report',
     'warmth_link_card_now', 'warmth_link_card_hundred', 'warmth_link_card_sheets', 'warmth_link_card_sheet_save', 'warmth_link_card_sheet_drop',
     'warmth_link__pc_sheet_ok', 'warmth_link_card_sheet', 'warmth_link_card_sheet_fill', 'warmth_link__card_asks', 'warmth_link__export_cards']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);

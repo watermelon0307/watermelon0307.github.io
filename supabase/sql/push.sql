@@ -24,6 +24,8 @@ create table if not exists public.warmth_push_subs (
   fail_count int not null default 0,
   unique (user_id, device_id)
 );
+-- 是哪一次登入開的：在「登入裝置」登出那一台時，才知道要停哪一個（好友系統的 20270505 會用）
+alter table public.warmth_push_subs add column if not exists session_id uuid;
 
 -- 什麼時候跳哪一則（頁面開著時排上來；收件匣的「放下手機」提醒也寫在這裡，device_id 留空＝這個帳號的每台裝置）
 create table if not exists public.warmth_push_queue (

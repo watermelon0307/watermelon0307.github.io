@@ -104,10 +104,10 @@ begin
       select * into h from public.warmth_draw_here where canvas = i.id and pid = me for update;
       came := h.pid is null or h.at < clock_timestamp() - interval '25 seconds';
       if h.pid is null then delete from public.warmth_draw_here where canvas = i.id and at < now() - interval '1 day'; end if;
-      insert into public.warmth_draw_here as x (canvas, pid, cast_, live, hits) values (i.id, me, coalesce(p_here ->> 'cast', '') = 'true', case when jsonb_typeof(p_here -> 'live') = 'object' then p_here -> 'live' end, 1)
-        on conflict (canvas, pid) do update set at = clock_timestamp(), cast_ = excluded.cast_, live = excluded.live,
+      if h.pid is null then insert into public.warmth_draw_here(canvas, pid, hits) values (i.id, me, 0) on conflict (canvas, pid) do nothing; end if;
+      update public.warmth_draw_here x set at = clock_timestamp(), cast_ = coalesce(p_here ->> 'cast', '') = 'true', live = case when jsonb_typeof(p_here -> 'live') = 'object' then p_here -> 'live' end,
           win = case when x.win < now() - interval '1 minute' then now() else x.win end, hits = case when x.win < now() - interval '1 minute' then 1 else x.hits + 1 end
-        returning * into h;
+        where x.canvas = i.id and x.pid = me returning * into h;
       if h.hits > 900 then raise exception 'LINK_RATE: 畫得太快了，休息一下'; end if;
     end if;
   end if;
@@ -314,7 +314,7 @@ create trigger warmth_draw_leave before delete on public.warmth_link_profiles fo
 create or replace function public.warmth_link__export_draw(p_me uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('drawings', coalesce(jsonb_agg(d.j order by d.first_), '[]'::jsonb)) from (
-    select min(k.at) first_, jsonb_build_object('canvas', k.canvas, 'title', max(i.title), 'width', max(i.data ->> 'w'), 'height', max(i.data ->> 'h'), 'from', min(k.at), 'to', max(k.at), 'ops', jsonb_agg(k.ops order by k.n)) j
+    select min(k.at) first_, jsonb_build_object('canvas', k.canvas, 'title', max(i.title) filter (where public.warmth_link__mini_seen(p_me, i, k.at)), 'width', max(i.data ->> 'w'), 'height', max(i.data ->> 'h'), 'from', min(k.at), 'to', max(k.at), 'ops', jsonb_agg(k.ops order by k.n)) j
       from (select * from public.warmth_draw_ink where author = p_me order by at desc limit 3000) k join public.warmth_mini_items i on i.id = k.canvas group by k.canvas) d
 $$;
 

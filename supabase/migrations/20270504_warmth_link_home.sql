@@ -139,7 +139,7 @@ create or replace function public.warmth_link__hm_gate(p_me uuid, p_owner uuid) 
 language sql stable security definer set search_path = '' as $$
   select case when p_owner is null or not exists (select from public.warmth_link_profiles where id = p_owner) then -1 when p_me = p_owner then 2
     when public.warmth_link__is_blocked(p_me, p_owner) then -1 when public.warmth_link__is_friend(p_me, p_owner) then 1
-    when public.warmth_link__met(p_me, p_owner) or exists (select from public.warmth_link_cards where owner = p_owner and see = 'public' and main and not alias and hidden_at is null and not public.warmth_link__minor(p_owner)) then 0 else -1 end
+    when public.warmth_link__met(p_me, p_owner) or exists (select from public.warmth_link_cards where owner = p_owner and see = 'public' and main and not alias and hidden_at is null and not public.warmth_link__minor(p_owner) and not public.warmth_link__is_quiet(p_owner)) then 0 else -1 end
 $$;
 -- p_as：本人看「別人眼中的我」：other 不是好友、friend 好友（沒有標籤）、<標籤編號> 這個標籤裡的好友；一般是 null
 create or replace function public.warmth_link__hm_sees(p_owner uuid, p_me uuid, p_as text, p_see text, p_ids jsonb default '[]'::jsonb) returns boolean
@@ -149,7 +149,7 @@ begin
   if p_as is null and p_me = p_owner then return true; end if;
   if p_see = 'me' then return false; end if;
   pal := case when p_as is null then public.warmth_link__is_friend(p_me, p_owner) else p_as <> 'other' end;
-  if p_see = 'all' then return pal or not public.warmth_link__minor(p_owner); end if;
+  if p_see = 'all' then return pal or not (public.warmth_link__minor(p_owner) or public.warmth_link__is_quiet(p_owner)); end if;   -- 未成年、不公開（註銷中也是）：只剩好友看得到
   if not pal then return false; end if;
   if p_see = 'friends' then return true; end if;
   if p_as is not null then return coalesce(p_ids, '[]'::jsonb) @> to_jsonb(p_as); end if;
@@ -166,7 +166,7 @@ $$;
 /* ---------- 內容檢查 ---------- */
 create or replace function public.warmth_link__hm_mod(p_me uuid, m jsonb) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare t text := m ->> 't'; o jsonb; d jsonb; r jsonb; y jsonb; l jsonb := '[]'; n integer := 0; f public.warmth_link_media; spec jsonb; item jsonb; most integer := 0;
+declare t text := m ->> 't'; o jsonb; d jsonb; r jsonb; y jsonb; l jsonb := '[]'; n integer := 0; f public.warmth_link_media; spec jsonb; item jsonb; most integer := 0; have text[];
 begin
   if jsonb_typeof(m) is distinct from 'object' then raise exception 'LINK_BAD: 主頁的格式不對'; end if;
   spec := case t
@@ -188,13 +188,14 @@ begin
   item := case t when 'likes' then '{"t":"t16","v":[1,5]}' when 'chars' then '{"n":"t24","x":"t60","img":"uuid"}' when 'games' then '{"g":"t30","n":"t30","s":"t20","h":"t30"}' end;
   most := case t when 'likes' then 16 when 'chars' then 12 when 'games' then 8 when 'badges' then 6 when 'lists' then 6 when 'vault' then 6 else 0 end;
   if most > 0 and jsonb_typeof(m #> '{d,l}') = 'array' then
-    for r in select value from jsonb_array_elements(m #> '{d,l}') loop
+    if t = 'badges' then select array_agg(x) into have from (select id x from public.warmth_link_badges where owner = p_me union select public.warmth_link__badge_calc(p_me)) z; end if;   -- 先查好一次，不要每一筆都重算
+    for r in select value from jsonb_array_elements(m #> '{d,l}') limit 60 loop
       exit when n >= most;
       if item is not null then
         if jsonb_typeof(r) <> 'object' then continue; end if;
         y := public.warmth_link__pc_shape(r, item, false);
         if not y ? (case t when 'likes' then 't' when 'chars' then 'n' else 'g' end) then continue; end if;
-      elsif t = 'badges' then if not public.warmth_link__badge_has(p_me, r #>> '{}') then continue; end if; y := to_jsonb(r #>> '{}');
+      elsif t = 'badges' then if (r #>> '{}' = any (have)) is not true then continue; end if; y := to_jsonb(r #>> '{}');
       else if r #>> '{}' !~ '^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$' then continue; end if; y := to_jsonb(r #>> '{}'); end if;
       if l @> jsonb_build_array(y) then continue; end if;
       l := l || jsonb_build_array(y); n := n + 1;
@@ -228,6 +229,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare o jsonb; x jsonb; r jsonb; l jsonb := '[]'; ids text[] := '{}'; n integer := 0;
 begin
   if jsonb_typeof(p) is distinct from 'object' then raise exception 'LINK_BAD: 主頁的格式不對'; end if;
+  if octet_length(p::text) > 200000 then raise exception 'LINK_TOO_BIG: 主頁的文字太多了，刪掉一些再存'; end if;   -- 先量再檢查
   o := jsonb_build_object('lay', case when p ->> 'lay' ~ '^[a-z]{3,12}$' then p ->> 'lay' else 'mist' end, 'cover', public.warmth_link__hm_cover(p -> 'cover'));
   if public.warmth_link__pc_hex(p -> 'acc') is not null then o := o || jsonb_build_object('acc', left(lower(p ->> 'acc'), 7)); end if;
   if jsonb_typeof(p -> 'css') = 'array' and p -> 'css' <> '[]'::jsonb then x := public.warmth_link__pc_css(p -> 'css'); if x <> '[]'::jsonb then o := o || jsonb_build_object('css', x); end if; end if;
@@ -249,6 +251,7 @@ end $$;
 create or replace function public.warmth_link__work_ok(w public.warmth_link_works, p_me uuid, p_as text default null) returns boolean
 language sql stable security definer set search_path = '' as $$
   select w.id is not null and (w.held_at is null or (p_as is null and p_me = w.owner)) and public.warmth_link__hm_sees(w.owner, p_me, p_as, w.see)
+    and public.warmth_link__hm_sees(w.owner, p_me, p_as, coalesce((select h.see from public.warmth_link_homes h where h.owner = w.owner), 'all'))   -- 整頁關起來，作品也跟著看不到
 $$;
 create or replace function public.warmth_link__work_json(w public.warmth_link_works, p_me uuid, p_full boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -261,14 +264,15 @@ $$;
 /* ---------- 把模組要的內容帶出來 ---------- */
 create or replace function public.warmth_link__hm_card(p_owner uuid, p_me uuid, p_as text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare c public.warmth_link_cards; d jsonb; other boolean := p_as = 'other'; v_own boolean := p_as is not null or p_me = p_owner;
+declare c public.warmth_link_cards; d jsonb; other boolean := p_as = 'other'; v_own boolean := p_as is not null or p_me = p_owner; lv integer;
 begin
   select x.* into c from public.warmth_link_cards x where x.owner = p_owner and not x.alias and x.hidden_at is null
     and case when v_own then x.see = 'public' and not (other and public.warmth_link__minor(p_owner)) or (x.see = 'friends' and not coalesce(other, false)) else public.warmth_link__pc_may(x, p_me) is not null end
     order by x.main desc, x.pos, x.made limit 1;
   if c.id is null then return null; end if;
-  d := public.warmth_link__pc_show(c, c.data, case when v_own then null else p_me end, case when v_own then (case when coalesce(other, false) then 0 else 1 end) else least(1, public.warmth_link__pc_level(c, p_me)) end);
-  return public.warmth_link__pc_mini(c) || jsonb_build_object('look', jsonb_strip_nulls(jsonb_build_object('theme', c.look -> 'theme', 'accent', c.look -> 'accent', 'bg', c.look -> 'bg', 'frame', c.look -> 'frame')),
+  lv := case when v_own then (case when coalesce(other, false) then 0 else 1 end) else least(1, public.warmth_link__pc_level(c, p_me)) end;
+  d := public.warmth_link__pc_show(c, c.data, case when v_own then null else p_me end, lv);
+  return public.warmth_link__pc_mini(c, lv) || jsonb_build_object('look', jsonb_strip_nulls(jsonb_build_object('theme', c.look -> 'theme', 'accent', c.look -> 'accent', 'bg', c.look -> 'bg', 'frame', c.look -> 'frame')),
     'line', left(coalesce(public.warmth_link__pc_field(d, 'line') #>> '{}', ''), 60), 'intro', left(coalesce(public.warmth_link__pc_field(d, 'about') #>> '{}', ''), 160),
     'avatar', public.warmth_link__pc_field(d, 'avatar'), 'roman', public.warmth_link__pc_field(d, 'roman'),
     'tags', case when jsonb_typeof(public.warmth_link__pc_field(d, 'tags')) = 'array' then public.warmth_link__pc_field(d, 'tags') else '[]'::jsonb end);
@@ -282,13 +286,13 @@ $$;
 create or replace function public.warmth_link__hm_guests(p_home uuid, p_me uuid, p_before bigint, p_n integer) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_agg(public.warmth_link__hm_guest(z, p_me) order by (z).id desc), '[]'::jsonb) from (select g.* from public.warmth_link_home_notes g where g.home = p_home and (p_before is null or g.id < p_before)
-    and (g.held_at is null or g.who = p_me) and not public.warmth_link__is_blocked(p_me, g.who) order by g.id desc limit p_n) z
+    and (g.held_at is null or g.who = p_me) and not public.warmth_link__is_blocked(p_me, g.who) and not public.warmth_link__is_blocked(p_home, g.who) order by g.id desc limit p_n) z   -- 主人封鎖的人：主人自己看不到、刪不掉，不能留給別人看
 $$;
 
 -- 一個模組給這個人看的內容。沒有東西就回 null（客戶端那一塊不出現）
 create or replace function public.warmth_link__hm_x(p_owner uuid, p_me uuid, p_as text, m jsonb) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare v_t text := m ->> 't'; v_d jsonb := coalesce(m -> 'd', '{}'); res jsonb; cap integer := coalesce((v_d ->> 'n')::integer, 0); tot integer; ids jsonb := v_d -> 'l'; me_ boolean := p_me = p_owner and p_as is null;
+declare v_t text := m ->> 't'; v_d jsonb := coalesce(m -> 'd', '{}'); res jsonb; cap integer := coalesce(trunc((v_d ->> 'n')::numeric)::integer, 0); tot integer; ids jsonb := v_d -> 'l'; me_ boolean := p_me = p_owner and p_as is null;
 begin
   if v_t = 'about' then return public.warmth_link__hm_card(p_owner, p_me, p_as); end if;
   if v_t = 'works' then
@@ -308,10 +312,10 @@ begin
     return jsonb_build_object('n', tot, 'l', res);
   end if;
   if v_t = 'lists' then
-    select jsonb_agg(z.j order by z.r, z.m desc, z.o, z.born) into res from (select public.warmth_link__den_face(l, 'see', 12) j, coalesce((l.v ->> 'main')::boolean, false) m, coalesce((l.v ->> 'ord')::numeric, 1e15) o, l.born,
+    select jsonb_agg(public.warmth_link__den_face(z.l, 'see', 12) order by z.r, z.m desc, z.o, z.born) into res from (select l, coalesce((l.v ->> 'main')::boolean, false) m, coalesce((l.v ->> 'ord')::numeric, 1e15) o, l.born,
         coalesce((select min(q.n) from jsonb_array_elements_text(coalesce(ids, '[]'::jsonb)) with ordinality q(e, n) where q.e = l.id::text), 99) r
       from public.warmth_link_den_lists l where l.owner = p_owner and l.kind not in ('oshi', 'vault', 'goods', 'nest', 'oc', 'ocpast') and public.warmth_link__hm_den(l, p_me, p_as) and (ids is null or ids @> to_jsonb(l.id::text))
-        and exists (select from public.warmth_link__den_open_items(l.id)) order by 5, 2 desc, 3, 4 limit 6) z;
+        and public.warmth_link__den_any(l.id) order by 5, 2 desc, 3, 4 limit 6) z;
     return case when res is not null then jsonb_build_object('l', res) end;
   end if;
   if v_t = 'recent' then
@@ -334,7 +338,8 @@ begin
   end if;
   if v_t in ('chars', 'games') then return case when ids is not null then jsonb_build_object('l', ids) end; end if;
   if v_t = 'board' then
-    return jsonb_build_object('l', public.warmth_link__hm_guests(p_owner, p_me, null, 4), 'n', (select count(*) from public.warmth_link_home_notes g where g.home = p_owner and g.held_at is null),
+    return jsonb_build_object('l', public.warmth_link__hm_guests(p_owner, p_me, null, 4), 'n', (select count(*) from public.warmth_link_home_notes g where g.home = p_owner and (g.held_at is null or g.who = p_me)   -- 跟上面那幾則同一套條件：數字對不起來，就看得出有人被封鎖或被收起來
+        and not exists (select from public.warmth_link_blocks b where (b.user_id in (p_me, p_owner) and b.blocked_id = g.who) or (b.user_id = g.who and b.blocked_id in (p_me, p_owner)))),
       'can', case when p_as is not null then p_as <> 'other' or v_d ->> 'who' = 'met' else me_ or public.warmth_link__is_friend(p_me, p_owner) or (v_d ->> 'who' = 'met' and not public.warmth_link__minor(p_owner)) end);
   end if;
   if v_t = 'pix' then res := public.warmth_link__worn_by(p_owner) -> 'pix'; return case when res is not null then jsonb_build_object('pix', res) end; end if;
@@ -350,7 +355,7 @@ language sql immutable security definer set search_path = '' as $$
 $$;
 create or replace function public.warmth_link__hm_mods(p_owner uuid, p_me uuid, p_as text, p_mods jsonb, p_edit boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(case when p_edit or (p_me = p_owner and p_as is null) then z.m || jsonb_build_object('x', z.x) else (z.m - 'see' - 'ids') || jsonb_build_object('x', z.x) end order by z.n), '[]'::jsonb)
+  select coalesce(jsonb_agg(case when p_edit or (p_me = p_owner and p_as is null) then z.m || jsonb_build_object('x', z.x) else (case when z.m ->> 't' in ('lists', 'vault') then z.m #- '{d,l}' else z.m end - 'see' - 'ids') || jsonb_build_object('x', z.x) end order by z.n), '[]'::jsonb)   -- 挑了哪幾份也不說：有幾份看不到就數得出來
     from (select m, n, public.warmth_link__hm_x(p_owner, p_me, p_as, m) x from jsonb_array_elements(coalesce(p_mods, '[]'::jsonb)) with ordinality q(m, n)
       where public.warmth_link__hm_sees(p_owner, p_me, p_as, m ->> 'see', m -> 'ids')) z where p_edit or z.x is not null
 $$;
@@ -487,7 +492,9 @@ create or replace function public.warmth_link_work_sort(p_ids uuid[]) returns js
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me();
 begin
-  update public.warmth_link_works w set pos = q.n from unnest(p_ids[1:200]) with ordinality q(id, n) where w.id = q.id and w.owner = me;
+  perform public.warmth_link__hit(me, 'work_sort', 120, interval '1 hour', '排得太頻繁了，等一下再試');   -- 兩百件一起換位置，每次都重寫幾百 KB
+  -- 畫面只送看得到的那一頁：送來的照順序排前面，其他的照原本的順序接在後面。位置沒變的不寫
+  update public.warmth_link_works w set pos = z.n from (select x.id, row_number() over (order by array_position(p_ids[1:200], x.id), x.pos, x.born desc) n from public.warmth_link_works x where x.owner = me) z where w.id = z.id and w.pos is distinct from z.n;
   return jsonb_build_object('ok', true);
 end $$;
 create or replace function public.warmth_link_work_like(p_id uuid, p_on boolean default true) returns jsonb
@@ -530,6 +537,7 @@ begin
   if p_user <> me and not public.warmth_link__is_friend(me, p_user) and (m #>> '{d,who}' is distinct from 'met' or public.warmth_link__minor(p_user)) then raise exception 'LINK_FORBIDDEN: 僅好友可以留言'; end if;
   if s = '' then raise exception 'LINK_BAD: 先寫一句話'; end if;
   if char_length(s) > 200 then raise exception 'LINK_TOO_BIG: 留言最多 200 字'; end if;
+  if p_user <> me and s ~* '(https?://|www\.)' and not public.warmth_link__is_friend(me, p_user) then raise exception 'LINK_SAFETY: 還不是好友，不能傳連結'; end if;
   if to_regprocedure('public.warmth_link__held(uuid,text)') is not null then
     declare t timestamptz; begin execute 'select public.warmth_link__held($1, ''mute'')' into t using me; if t is not null then raise exception 'LINK_HELD: 暫停發言中，暫時不能留言'; end if; end;
   end if;
@@ -557,27 +565,31 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); s text := public.warmth_link__line(p_text, 200); g public.warmth_link_home_notes;
 begin
   perform public.warmth_link__safe(s); perform public.warmth_link__hit(me, 'guest', 30, interval '1 hour', '留言太快了，等一下再試');
-  update public.warmth_link_home_notes set back = s where id = p_id and home = me returning * into g;
+  update public.warmth_link_home_notes set back = s where id = p_id and home = me and held_at is null and not public.warmth_link__is_blocked(me, who) returning * into g;   -- 清單上看不到的，也不能從這裡問出是誰
   if g.id is null then raise exception 'LINK_NOT_FOUND: 這則留言已經不在了'; end if;
   return public.warmth_link__hm_guest(g, me);
 end $$;
 
 /* ---------- 檢舉（report_send 會來問） ---------- */
+-- 檢舉的內容會跟著檢舉人的資料匯出，所以只放他自己看得到的那幾塊；整頁都看不到的不能檢舉。
+-- 只留寫的字，每一塊分到一樣長：最多存 1200 字，不然塞滿自訂樣式、或前面放一大段沒事的字，後台就看不到難聽的那一句
 create or replace function public.warmth_link__reported_home(p_me uuid, p_ref text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('owner', h.owner, 'text', left(h.pub::text, 1200)) from public.warmth_link_homes h where h.owner::text = p_ref and h.pub is not null and public.warmth_link__hm_gate(p_me, h.owner) >= 0
+  select jsonb_build_object('owner', h.owner, 'text', public.warmth_link__pc_words((select jsonb_agg(jsonb_build_array(m -> 'n', (m -> 'd') - 'who') order by n)
+      from jsonb_array_elements(h.pub -> 'mods') with ordinality q(m, n) where public.warmth_link__hm_sees(h.owner, p_me, null, m ->> 'see', m -> 'ids')), 1150))
+    from public.warmth_link_homes h where h.owner::text = p_ref and h.pub is not null and h.held_at is null and public.warmth_link__hm_gate(p_me, h.owner) >= 0 and public.warmth_link__hm_sees(h.owner, p_me, null, h.see)
 $$;
 create or replace function public.warmth_link__hush_home(p_ref text) returns void
 language sql volatile security definer set search_path = '' as $$ update public.warmth_link_homes set held_at = now() where owner::text = p_ref and held_at is null $$;
 create or replace function public.warmth_link__reported_work(p_me uuid, p_ref text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('owner', w.owner, 'text', w.title || E'\n' || w.body || E'\n' || w.link) from public.warmth_link_works w where w.id::text = p_ref and public.warmth_link__hm_gate(p_me, w.owner) >= 0 and public.warmth_link__work_ok(w, p_me)
+  select jsonb_build_object('owner', w.owner, 'text', concat_ws(E'\n', w.title, nullif(w.link, ''), nullif(array_to_string(w.tags, ' '), ''), w.body)) from public.warmth_link_works w where w.id::text = p_ref and public.warmth_link__hm_gate(p_me, w.owner) >= 0 and public.warmth_link__work_ok(w, p_me)
 $$;
 create or replace function public.warmth_link__hush_work(p_ref text) returns void
 language sql volatile security definer set search_path = '' as $$ update public.warmth_link_works set held_at = now() where id::text = p_ref and held_at is null $$;
 create or replace function public.warmth_link__reported_guest(p_me uuid, p_ref text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('owner', g.who, 'text', g.body) from public.warmth_link_home_notes g where g.id::text = p_ref and g.who <> p_me and public.warmth_link__hm_board(g.home, p_me) is not null and not public.warmth_link__is_blocked(p_me, g.who)
+  select jsonb_build_object('owner', g.who, 'text', g.body) from public.warmth_link_home_notes g where g.id::text = p_ref and g.who <> p_me and g.held_at is null and public.warmth_link__hm_board(g.home, p_me) is not null and not public.warmth_link__is_blocked(p_me, g.who) and not public.warmth_link__is_blocked(g.home, g.who)
 $$;
 create or replace function public.warmth_link__hush_guest(p_ref text) returns void
 language sql volatile security definer set search_path = '' as $$ update public.warmth_link_home_notes set held_at = now() where id::text = p_ref and held_at is null $$;
@@ -588,8 +600,8 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('home', (select jsonb_build_object('published', h.pub, 'draft', h.draft, 'see', h.see, 'at', h.pub_at) from public.warmth_link_homes h where h.owner = p_me),
     'works', (select coalesce(jsonb_agg(jsonb_build_object('title', w.title, 'kind', w.kind, 'body', w.body, 'link', w.link, 'media', to_jsonb(w.media), 'progress', w.prog, 'tags', to_jsonb(w.tags), 'own', w.own, 'see', w.see, 'born', w.born, 'likes', (select count(*) from public.warmth_link_work_likes k where k.work = w.id)) order by w.pos), '[]'::jsonb) from public.warmth_link_works w where w.owner = p_me),
     'badges', (select coalesce(jsonb_agg(jsonb_build_object('id', b.id, 'at', b.at) order by b.at), '[]'::jsonb) from public.warmth_link_badges b where b.owner = p_me),
-    'guests', (select coalesce(jsonb_agg(jsonb_build_object('from', public.warmth_link__name(g.who), 'text', g.body, 'back', g.back, 'at', g.at) order by g.id), '[]'::jsonb) from public.warmth_link_home_notes g where g.home = p_me),
-    'left', (select coalesce(jsonb_agg(jsonb_build_object('at_home_of', public.warmth_link__name(g.home), 'text', g.body, 'at', g.at) order by g.id), '[]'::jsonb) from public.warmth_link_home_notes g where g.who = p_me))
+    'guests', (select coalesce(jsonb_agg(jsonb_build_object('from', case when public.warmth_link__is_blocked(p_me, g.who) then '' else public.warmth_link__name(g.who) end, 'text', g.body, 'back', g.back, 'at', g.at) order by g.id), '[]'::jsonb) from public.warmth_link_home_notes g where g.home = p_me),
+    'left', (select coalesce(jsonb_agg(jsonb_build_object('at_home_of', case when public.warmth_link__hm_gate(p_me, g.home) >= 0 then public.warmth_link__name(g.home) else '' end, 'text', g.body, 'at', g.at) order by g.id), '[]'::jsonb) from public.warmth_link_home_notes g where g.who = p_me))
 $$;
 
 /* ---------- 權限 ---------- */

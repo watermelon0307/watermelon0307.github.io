@@ -55,7 +55,7 @@ end $$;
 -- 一次拿一批縮圖 { 編號: data URL }；沒有縮圖的不會在裡面（用原圖）
 create or replace function public.warmth_link_album_thumbs(p_ids uuid[]) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_object_agg(t.blob, t.data), '{}'::jsonb) from (select public.warmth_link__me() id) me
+  select coalesce(jsonb_object_agg(t.blob, t.data), '{}'::jsonb) from (select public.warmth_link__me() id offset 0) me
     join public.warmth_mini_blobs b on b.id = any (p_ids[1:48]) join public.warmth_mini_thumbs t on t.blob = b.id
    where exists (select from public.warmth_link_members m where m.room_id = b.room_id and m.user_id = me.id)
 $$;
@@ -85,11 +85,13 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); x uuid; n integer := 0;
 begin
   if me is null or coalesce(cardinality(p_ids), 0) not between 1 and 300 then raise exception 'LINK_BAD: 一次最多 300 張'; end if;
+  perform public.warmth_link__hit(me, 'many', 90, interval '1 minute', '改得太快了，休息一下'), set_config('warmth.batch', 'on', true);
   foreach x in array p_ids loop
     begin
       if exists (select from public.warmth_mini_items where id = x and app = 'album' and kind = 'photo' and gone = p_back) then perform public.warmth_link_mini_drop(x, p_back); n := n + 1; end if;
     exception when raise_exception then if sqlerrm not like 'LINK_FORBIDDEN%' and sqlerrm not like 'LINK_GONE%' then raise; end if; end;
   end loop;
+  perform set_config('warmth.batch', '', true);
   return jsonb_build_object('n', n);
 end $$;
 
@@ -109,7 +111,7 @@ begin
   return jsonb_build_object('gone', true, 'kept', n);
 end $$;
 
--- 最近刪除：30 天內刪掉的照片。自己放的，管理者看得到全部
+-- 最近刪除：30 天內刪掉的照片。自己放的（管理者拿掉的不算，自己放不回來），管理者看得到全部
 create or replace function public.warmth_link_album_bin(p_room uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); rid uuid := public.warmth_link__mini_room(p_room, me);
@@ -117,7 +119,7 @@ begin
   return jsonb_build_object('now', now(), 'bytes', coalesce((select bytes from public.warmth_mini_rooms where room_id = rid), 0), 'most', (select mb::bigint * 1048576 from public.warmth_link_limits where name = 'room'),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'author', x.author, 'changed', x.changed, 'editor', x.editor, 'data', x.data, 'body', x.body) order by x.changed desc), '[]'::jsonb)
       from (select i.* from public.warmth_mini_items i where i.room_id = rid and i.app = 'album' and i.kind = 'photo' and i.gone and i.changed > now() - interval '30 days'
-        and public.warmth_link__mini_may(i, 'lead', rid, me) and not public.warmth_link__is_blocked(me, i.author) order by i.changed desc limit 300) x));
+        and public.warmth_link__mini_may(i, 'lead', rid, me) and (i.pulled = 0 or public.warmth_link__lead(rid, me)) and not public.warmth_link__is_blocked(me, i.author) order by i.changed desc limit 300) x));
 end $$;
 
 -- 永久刪除：空間馬上還回來。拼貼、回憶冊、筆記、聊天室外觀還在用的檔案留著；別人放的檔案只有管理者刪得掉
@@ -131,10 +133,8 @@ begin
   rid := public.warmth_link__mini_room(rid, me, true);
   with dead as (delete from public.warmth_mini_items i where i.id = any (p_ids) and i.room_id = rid and i.app = 'album' and i.kind = 'photo' and i.gone and public.warmth_link__mini_may(i, 'lead', rid, me) returning i.data ->> 'blob' f)
     select array_agg(f::uuid) filter (where f ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'), count(*) into files, n from dead;
-  delete from public.warmth_mini_blobs b where b.id = any (files) and b.room_id = rid and (b.author = me or public.warmth_link__lead(rid, me))
-    and not exists (select from public.warmth_mini_items i where i.room_id = rid and (strpos(i.data::text, b.id::text) > 0 or strpos(i.body, b.id::text) > 0))
-    and not exists (select from public.warmth_mini_items i join public.warmth_mini_past h on h.item = i.id where i.room_id = rid and (strpos(h.data::text, b.id::text) > 0 or strpos(h.body, b.id::text) > 0))
-    and not exists (select from public.warmth_mini_apps c where c.room_id = rid and strpos(c.config::text, b.id::text) > 0);
+  if files is not null then files := array(select unnest(files) except select unnest(public.warmth_link__mini_refs(rid))); end if;
+  delete from public.warmth_mini_blobs b where b.id = any (files) and b.room_id = rid and (b.author = me or public.warmth_link__lead(rid, me));
   return jsonb_build_object('n', n, 'bytes', coalesce((select bytes from public.warmth_mini_rooms where room_id = rid), 0));
 end $$;
 
@@ -291,7 +291,7 @@ end $$;
 create or replace function public.warmth_link_weekly_mine(p_from timestamptz, p_to timestamptz) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('items', coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'room', x.room_id, 'week', x.week, 'body', x.body, 'data', x.data, 'at', x.made) order by x.made), '[]'::jsonb))
-    from (select i.*, w.slot week from (select public.warmth_link__me() id) me join public.warmth_mini_items i on i.author = me.id and i.app = 'weekly' and i.kind = 'part' and not i.gone and i.made >= p_from and i.made < p_to
+    from (select i.*, w.slot week from (select public.warmth_link__me() id offset 0) me join public.warmth_mini_items i on i.author = me.id and i.app = 'weekly' and i.kind = 'part' and not i.gone and i.made >= p_from and i.made < p_to
       join public.warmth_mini_items w on w.id = i.parent and not w.gone join public.warmth_link_members m on m.room_id = i.room_id and m.user_id = me.id order by i.made desc limit 400) x
 $$;
 
@@ -300,7 +300,7 @@ create or replace function public.warmth_link__export_album(p_me uuid) returns j
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'items', (select coalesce(jsonb_agg(jsonb_build_object('room', room_id, 'app', app, 'kind', kind, 'title', title, 'body', body, 'data', data, 'made', made) order by made), '[]'::jsonb)
-      from public.warmth_mini_items where author = p_me and not gone and app in ('album', 'collage', 'weekly', 'yearbook')),
+      from public.warmth_link__mini_wrote(p_me, array['album', 'collage', 'weekly', 'yearbook'])),
     'files', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'room', room_id, 'name', name, 'mime', mime, 'size', size, 'at', at) order by at), '[]'::jsonb)
       from public.warmth_mini_blobs where author = p_me))
 $$;

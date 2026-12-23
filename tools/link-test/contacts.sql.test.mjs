@@ -79,6 +79,18 @@ await withRoomDatabase('20270403_warmth_link_contacts.sql', async ({ db, person,
   r = await b.rpc('phones', { p_phones: ['+886 912-345-678', '+15550001111', 'abc'] })
   assert.deepEqual(r.people.map((x) => [x.phone, x.person.id]), [['+886 912-345-678', a.id]])
   ok('虹信號、UID、好友碼、手機號碼都能找到；每一種都能關；手機預設關閉')
+  // 剛看到過的人，之後只點他的名字也打得開，來源照當時的；沒看過、超過兩天、同好匹配還沒答應的都不行，被封鎖的理由一樣
+  const byId = async (p) => { const x = await look(p, a.id, 'member'); return [x.found, x.by ?? x.why] }
+  const saw = (via, at = 'now()') => run(`insert into warmth_link_looks(viewer, pid, via, at) values ($1, $2, $3, ${at}) on conflict (viewer, pid) do update set via = excluded.via, at = excluded.at`, e.id, a.id, via)
+  assert.deepEqual(await byId(b), [true, 'phone']); assert.deepEqual(await byId(e), [false, 'closed'])
+  await saw('moment'); assert.deepEqual(await byId(e), [true, 'moment'])
+  await run('insert into warmth_link_blocks(user_id, blocked_id) values ($1, $2)', a.id, e.id); assert.deepEqual(await byId(e), [false, 'closed']); await run('delete from warmth_link_blocks where user_id = $1', a.id)
+  await saw('match'); assert.deepEqual(await byId(e), [false, 'closed']); await saw('card', "now() - interval '3 days'"); assert.deepEqual(await byId(e), [false, 'closed'])
+  await run('delete from warmth_link_looks where viewer = $1', e.id)
+  // 加過又解除的人：不能靠當初的紀錄打開名片或再申請，跟被封鎖看起來一樣；重新找到對方就可以
+  { const x = await join('舊識'), y = await join('舊識乙'); await y.rpc('request', { p_code: x.code }); await x.rpc('respond', { p_id: (await x.rpc('requests')).incoming[0].id, p_accept: true }); assert.equal((await look(y, x.id, 'member')).person.state, 'friend'); await x.rpc('unfriend', { p_friend: y.id })
+    assert.deepEqual(await look(y, x.id, 'member'), { found: false, why: 'closed' }); assert.equal((await y.rpc('apply', { p_user: x.id, p_note: '', p_opts: {} })).state, 'not_found'); await look(y, x.code); assert.equal((await look(y, x.id, 'member')).person.state, 'none') }
+  ok('剛從公開的名片、動態、搜尋看到的人，點名字打得開名片；解除之後要重新找')
 
   // ---------- 申請、驗證問題、備註與標籤 ----------
   const tag = (await b.rpc('tag_save', { p_name: '繪師', p_color: 3 })).id
@@ -173,6 +185,14 @@ await withRoomDatabase('20270403_warmth_link_contacts.sql', async ({ db, person,
   await fails(apply(e, a, '哈囉', { talk: true }), 'LINK_FORBIDDEN')
   ok('陌生訊息隔離：不進聊天列表、沒回覆前最多三句、不能傳連結、可以整個關掉')
 
+  // 先打招呼、再申請：招呼那句不會被驗證訊息蓋掉（空白的也一樣），檢舉時也附得上
+  const h1 = await join('先招呼的人'), h2 = await join('被招呼的人'), words = (q) => [q.kind, q.note, ...q.notes.map((n) => n.body)]
+  await look(h1, h2.code, 'code'); await apply(h1, h2, '第一句招呼', { talk: true }); await apply(h1, h2, '想加你，我是一起排隊的')
+  r = await h2.rpc('requests'); assert.equal(r.strangers.length, 0); assert.deepEqual(r.incoming.map(words), [['add', '第一句招呼', '想加你，我是一起排隊的']])
+  await h2.rpc('request_report', { p_id: r.incoming[0].id, p_reason: '騷擾' }); assert.match((await run('select evidence::text v from public.warmth_friend_reports where target = $1', h1.id))[0].v, /第一句招呼[^]*想加你/)
+  await look(h2, b.code, 'code'); await apply(h2, b, '只打招呼', { talk: true }); await apply(h2, b, ''); assert.deepEqual((await b.rpc('requests')).incoming.filter((q) => q.from.id === h2.id).map(words), [['add', '只打招呼']])
+  ok('打過招呼再申請：兩句都留著')
+
   // ---------- 邀請連結 ----------
   await fails(a.rpc('invite_new', { p_opts: { uses: 5, auto: true } }), 'LINK_BAD')
   let inv = (await a.rpc('invite_new', { p_opts: { title: '漫展認識的', uses: 1, hours: 2 } })).invites[0]
@@ -251,6 +271,13 @@ await withRoomDatabase('20270403_warmth_link_contacts.sql', async ({ db, person,
   assert.ok(mine.special && mine.hidden); assert.equal(mine.memo, '對花生過敏')
   assert.ok(!JSON.stringify(await a.rpc('contacts')).includes('花生'), '私人筆記只有自己看得到')
   ok('標籤與四層分組只屬於自己，刪分組不會刪好友')
+
+  // ---------- 不讓人拉進群 ----------
+  await a.rpc('friend_set', { p_friend: b.id, p_patch: { remark: '小晴' } }); await b.rpc('friend_set', { p_friend: a.id, p_patch: { invites: false } })
+  await assert.rejects(a.rpc('group_create', { p_name: '讀書會', p_ids: [b.id] }), (e) => /^LINK_NO_INVITE: 「小晴」未開放群聊邀請$/.test(e.message), '要說出是誰，用我自己取的備註')
+  await b.rpc('friend_set', { p_friend: a.id, p_patch: { invites: true } }); assert.ok((await a.rpc('group_create', { p_name: '讀書會', p_ids: [b.id] })).room)
+  await a.rpc('friend_set', { p_friend: b.id, p_patch: { remark: '' } })
+  ok('關掉「允許邀請入群」：邀請的人看得到是哪一位')
 
   // ---------- 共同暱稱與紀念日 ----------
   r = await a.rpc('pair_nick', { p_friend: b.id, p_action: 'offer', p_nick: '月光同盟' })

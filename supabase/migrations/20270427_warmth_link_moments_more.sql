@@ -215,7 +215,7 @@ end $$;
 create or replace function public.warmth_link__box_lets(p_me uuid, b public.warmth_link_boxes, p_code text default null) returns boolean
 language sql stable security definer set search_path = '' as $$
   select coalesce(b.live, false) and b.pid <> p_me and not public.warmth_link__is_blocked(p_me, b.pid) and (public.warmth_link__is_friend(p_me, b.pid)
-    or (not public.warmth_link__minor(b.pid) and not public.warmth_link__minor(p_me) and (
+    or (not public.warmth_link__minor(b.pid) and not public.warmth_link__minor(p_me) and not public.warmth_link__is_quiet(b.pid) and (
       (b.who = 'link' and coalesce(b.code = p_code, false)) or (b.who = 'fof' and exists (select from public.warmth_link_friends x join public.warmth_link_friends y on y.user_id = x.friend_id and y.friend_id = b.pid where x.user_id = p_me)))))
 $$;
 
@@ -528,7 +528,7 @@ end $$;
 create or replace function public.warmth_link_joints() returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('list', coalesce(jsonb_agg(public.warmth_link__joint_json(z.me, z.j) order by (z.j).at desc), '[]'::jsonb)) from (
-    select me.id as me, j from (select public.warmth_link__me() id) me join public.warmth_link_joint_people x on x.pid = me.id and x.state in ('asked', 'in') join public.warmth_link_joints j on j.id = x.joint
+    select me.id as me, j from (select public.warmth_link__me() id offset 0) me join public.warmth_link_joint_people x on x.pid = me.id and x.state in ('asked', 'in') join public.warmth_link_joints j on j.id = x.joint
      where not exists (select from public.warmth_link_moments m where m.id = j.moment and m.gone) and (x.state = 'in' or not public.warmth_link__is_blocked(me.id, j.owner)) order by j.at desc limit 60) z
 $$;
 create or replace function public.warmth_link_joint(p_id uuid) returns jsonb
@@ -697,7 +697,7 @@ language sql stable security definer set search_path = '' as $$
     'anon', (select count(*) from public.warmth_link_asks a where a.owner = me.id and a.moment is null and not a.gone and not a.cut and a.show_at <= now() and a.read_at is null and a.answer is null),
     'back', (select count(*) from public.warmth_link_asks a where a.sender = me.id and not a.told and a.moment is null),
     'joint', (select count(*) from public.warmth_link_joint_people x join public.warmth_link_joints j on j.id = x.joint where x.pid = me.id and j.owner <> me.id and j.moment is null and (x.state = 'asked' or (x.state = 'in' and x.rev < j.rev)) and not public.warmth_link__is_blocked(me.id, j.owner)))
-  from (select public.warmth_link__me() id) me
+  from (select public.warmth_link__me() id offset 0) me
 $$;
 
 -- 匯出：匿名收到的不寫是誰投的

@@ -481,9 +481,10 @@ async function run() {
   await fa.evaluate(() => { document.getElementById('lk-msgs').scrollTop = 0; });
   ok(await until(async () => (await count(fa, '#lk-msgs .lk-msg')) > n1, 6000), '滑到最上面：載入更早的訊息', await count(fa, '#lk-msgs .lk-msg'));
   ok(await fa.evaluate(() => document.getElementById('lk-msgs').scrollTop > 200), '載入之後畫面停在原來那一則，不會跳走');
+  ok(/回到最新/.test(await text(fa, '#lkroot .lk-pill').catch(() => '')), '往上翻遠了：給一顆「回到最新」');
   await openRoomRow(fb, dAB.id);
   await say(fb, '你看到這句了嗎');
-  const pillOk = await until(() => has(fa, '#lkroot .lk-pill'), 9000);
+  const pillOk = await until(async () => await has(fa, '#lkroot .lk-pill') && /新訊息/.test(await text(fa, '#lkroot .lk-pill')), 9000);
   ok(pillOk, '正在看舊訊息時有新的進來：出現「新訊息」提示', pillOk ? '' : { last: dAB.msgs.slice(-1).map((m) => m.body), bSees: (await bubbles(fb)).slice(-2), aTail: (await bubbles(fa)).slice(-2).map((x) => x.t), sc: await fa.evaluate(() => { const b = document.getElementById('lk-msgs'); return [b.scrollTop, b.scrollHeight, b.clientHeight]; }), errs: A.errs, wire: WIRE.slice(-6).map((w) => w.uid + ':' + w.name) });
   ok(/1 則新訊息/.test(await text(fa, '#lkroot .lk-pill')), '提示寫幾則新訊息', await text(fa, '#lkroot .lk-pill'));
   await shot(A, 'chat-new-pill');

@@ -22,6 +22,13 @@ alter table public.warmth_link_messages drop constraint if exists warmth_link_me
 /* ---------- 資料表 ---------- */
 alter table public.warmth_link_rooms add column if not exists parent uuid references public.warmth_link_rooms(id) on delete cascade;
 alter table public.warmth_link_rooms add column if not exists thread_of bigint references public.warmth_link_messages(id) on delete cascade;
+alter table public.warmth_link_rooms add column if not exists gone timestamptz;   -- 已經刪掉、沒有人進得去，內容等 __dust 分批清掉
+create index if not exists warmth_link_rooms_gone on public.warmth_link_rooms (gone) where gone is not null;
+-- 私聊的一邊走了（解除好友、封鎖）：{走的人: {nickname, avatar, face}}，那一刻的樣子。留著聊天的那一邊之後只看得到這一份，換了名字、照片都不會知道
+alter table public.warmth_link_rooms add column if not exists was jsonb;
+update public.warmth_link_rooms r set was = (select jsonb_build_object(p.id, jsonb_build_object('nickname', p.nickname, 'avatar', p.avatar, 'face', p.face)) from public.warmth_link_profiles p
+    where p.id in (r.a_id, r.b_id) and not exists (select from public.warmth_link_members m where m.room_id = r.id and m.user_id = p.id) limit 1)
+  where r.kind = 'direct' and r.was is null and (select count(*) from public.warmth_link_members m where m.room_id = r.id) = 1;
 do $$ begin
   if not exists (select from pg_constraint where conrelid = 'public.warmth_link_rooms'::regclass and conname = 'warmth_link_rooms_kind_v2_ck') then
     alter table public.warmth_link_rooms add constraint warmth_link_rooms_kind_v2_ck check (kind in ('direct', 'group', 'thread')) not valid;
@@ -74,6 +81,9 @@ create table if not exists public.warmth_link_bookmarks (
   primary key (pid, mid)
 );
 create index if not exists warmth_link_bookmarks_topic on public.warmth_link_bookmarks (topic) where topic is not null;
+create index if not exists warmth_link_bookmarks_mid on public.warmth_link_bookmarks (mid);   -- 刪聊天室、刪帳號時每刪一則訊息都要查一次，沒有索引就是整張表找一遍
+create index if not exists warmth_friend_marks_mid on public.warmth_friend_marks (mid);
+create index if not exists warmth_friend_activities_invite on public.warmth_friend_activities (invite) where invite is not null;
 
 -- 提醒：一則訊息一個人一個。時間到了變成 due，本人看過才刪
 create table if not exists public.warmth_link_reminders (
@@ -86,6 +96,7 @@ create table if not exists public.warmth_link_reminders (
   unique (pid, mid)
 );
 create index if not exists warmth_link_reminders_due on public.warmth_link_reminders (due) where state = 'wait';
+create index if not exists warmth_link_reminders_mid on public.warmth_link_reminders (mid);
 
 -- 定時訊息：送出去之後這一列就刪掉；送不出去變成 fail，why 是給本人看的原因
 create table if not exists public.warmth_link_later (
@@ -268,9 +279,10 @@ begin
         ids := array(select user_id from public.warmth_link_members where room_id = new.room_id and user_id <> new.user_id);
         what := 'typing';
       elsif new.last_read_id is distinct from old.last_read_id or new.delivered_id is distinct from old.delivered_id then
-        -- 關掉已讀回執的人看到哪裡，只告訴他自己的其他裝置
-        ids := array(select user_id from public.warmth_link_members where room_id = new.room_id
-          and (user_id = new.user_id or new.delivered_id is distinct from old.delivered_id or public.warmth_link__can(new.user_id, 'receipts')));
+        -- 關掉已讀回執的人看到哪裡，只告訴他自己的其他裝置。
+        -- 群組不顯示誰看過了，也只告訴他自己：不然五十人的群每一則訊息，四十九個人各看一次、每次都叫醒全群，一則就是兩千多次
+        ids := array(select x.user_id from public.warmth_link_members x join public.warmth_link_rooms r on r.id = x.room_id where x.room_id = new.room_id
+          and (x.user_id = new.user_id or (r.kind = 'direct' and (new.delivered_id is distinct from old.delivered_id or public.warmth_link__can(new.user_id, 'receipts')))));
         what := 'read';
       else ids := array[new.user_id]; end if;
   end case;
@@ -340,7 +352,7 @@ create or replace function public.warmth_link__card_merge(p_me uuid, p_room uuid
 language plpgsql volatile security definer set search_path = '' as $$
 declare
   ids bigint[]; m public.warmth_link_messages; top public.warmth_link_rooms; first_room uuid; b uuid := gen_random_uuid();
-  names text[] := '{}'; who text; lines jsonb := '[]'::jsonb; ttl text; kid uuid; info jsonb; bytes bigint := 0; raw bytea; v_mime text; pic text;
+  names text[] := '{}'; who text; lines jsonb := '[]'::jsonb; ttl text; kid uuid; info jsonb; bytes bigint := 0; pic text; copy bigint[] := '{}';
 begin
   if p_card ? 'from' then   -- 把收到的聊天記錄再轉出去：同一包，不用再抄
     m := public.warmth_link__visible((p_card ->> 'from')::bigint, p_me);
@@ -361,7 +373,7 @@ begin
     if first_room is null then first_room := top.id; elsif first_room <> top.id then raise exception 'LINK_BAD: 一次只能轉發同一個聊天室的訊息'; end if;
     who := case when m.kind = 'bot' then coalesce(m.meta ->> 'name', 'AI') else public.warmth_link__name(m.sender_id) end;
     if not who = any (names) then names := array_append(names, who); end if;
-    kid := null; raw := null; pic := null;
+    kid := null; pic := null;
     info := case m.kind
       when 'voice' then jsonb_build_object('dur', m.meta -> 'dur')
       when 'sticker' then jsonb_build_object('name', m.meta -> 'name', 'id', m.meta -> 'id')
@@ -373,18 +385,19 @@ begin
     end if;   -- 其他卡片只留那一句話：裡面看不看得到，要問原本的人
     if m.kind in ('image', 'sticker') then pic := m.meta ->> 'img'; end if;
     if (pic is not null or m.kind = 'asset') and not exists (select from public.warmth_link_copies where src = m.id) then
-      if m.kind = 'asset' then v_mime := m.meta ->> 'mime'; select content into raw from public.warmth_friend_assets where id = m.id;
-      else v_mime := substring(pic from '^data:([a-z]+/[a-z]+);'); raw := decode(split_part(pic, ',', 2), 'base64'); end if;
-      bytes := bytes + coalesce(octet_length(raw), 0);
+      bytes := bytes + coalesce(case when m.kind = 'asset' then (select octet_length(f.content) from public.warmth_friend_assets f where f.id = m.id) else octet_length(pic) * 3 / 4 end, 0);
       if bytes > 25165824 then raise exception 'LINK_TOO_BIG: 圖片和檔案太多了，分幾次轉發'; end if;
-      perform public.warmth_link__fits('database', 0, bytes);   -- 抄出來的檔案也占伺服器空間
-      if raw is not null then insert into public.warmth_link_copies(src, mime, data) values (m.id, v_mime, raw) on conflict (src) do nothing; end if;
+      copy := copy || m.id;
     end if;
     insert into public.warmth_link_bundle_rows(bundle, i, kind, name, at, body, meta, child, src)
     values (b, i, m.kind, who, m.created_at, case when m.kind in ('text', 'bot', 'voice', 'card') then m.body else '' end, jsonb_strip_nulls(info), kid,
       case when pic is not null or m.kind = 'asset' then m.id end);
     if i <= 4 then lines := lines || to_jsonb(who || '：' || public.warmth_link__gist(m, 30)); end if;
   end loop;
+  -- 每一則都看過、也放得下，才抄圖片和檔案（也占伺服器空間）：抄到一半才退回，占掉的磁碟不會馬上還
+  if bytes > 0 then perform public.warmth_link__fits('database', 0, bytes); end if;
+  insert into public.warmth_link_copies(src, mime, data) select x.id, x.meta ->> 'mime', f.content from public.warmth_link_messages x join public.warmth_friend_assets f on f.id = x.id where x.id = any (copy) and x.kind = 'asset' and x.recalled_at is null on conflict (src) do nothing;
+  insert into public.warmth_link_copies(src, mime, data) select x.id, substring(x.meta ->> 'img' from '^data:([a-z]+/[a-z]+);'), decode(split_part(x.meta ->> 'img', ',', 2), 'base64') from public.warmth_link_messages x where x.id = any (copy) and x.kind <> 'asset' and x.recalled_at is null on conflict (src) do nothing;
   -- 標題只寫說話的人，不寫聊天室的名字：收到的人不一定在裡面
   ttl := left(case when cardinality(names) = 1 then names[1] || '的聊天記錄' when cardinality(names) = 2 then names[1] || '和' || names[2] || '的聊天記錄' else '群聊的聊天記錄' end, 80);
   update public.warmth_link_bundles x set title = ttl where x.id = b;
@@ -457,11 +470,12 @@ begin
   if jsonb_typeof(meta) <> 'object' then raise exception 'LINK_BAD: 訊息格式不對'; end if;
   if top.kind = 'direct' then
     peer := case when top.a_id = me then top.b_id else top.a_id end;
-    if public.warmth_link__is_blocked(me, peer) then raise exception 'LINK_BLOCKED: 你們之間有封鎖，不能傳訊息'; end if;
-    if not exists(select from public.warmth_link_friends where user_id=peer and friend_id=me and messages_on) then raise exception 'LINK_NOT_FRIEND: 你們目前無法傳訊息'; end if;
+    -- 被封鎖、不再是好友、對方關掉「允許傳訊息」：說的話一樣，不讓人從這裡看出自己被封鎖（封鎖別人的那一邊已經不在這個聊天室）
+    if public.warmth_link__is_blocked(me, peer) or not exists(select from public.warmth_link_friends where user_id=peer and friend_id=me and messages_on) then raise exception 'LINK_NOT_FRIEND: 你們目前無法傳訊息'; end if;
   end if;
   if r.kind = 'thread' and k in ('bot', 'redpacket', 'transfer') then raise exception 'LINK_BAD: 訊息串裡不能傳這個，請回到聊天室'; end if;
-  select count(*) into n from public.warmth_link_messages where sender_id = me and kind <> 'system' and created_at > clock_timestamp() - interval '1 minute';
+  -- 時間先算好（多包一層 select）：直接寫 clock_timestamp() 用不到索引，每說一句話就把自己以前說過的全部數一遍，說得越多越慢
+  select count(*) into n from public.warmth_link_messages where sender_id = me and kind <> 'system' and created_at > (select clock_timestamp() - interval '1 minute');
   if n >= 30 then raise exception 'LINK_RATE: 傳得太快了，休息一下再傳（每分鐘最多 30 則）'; end if;
 
   perform public.warmth_link__speak(top.id, me, k, body);   -- 頻道權限、禁言、反垃圾
@@ -834,10 +848,17 @@ $$;
 
 /* ---------- 清單用的簡短版 ---------- */
 -- 我怎麼叫這個人：備註 → 群裡的暱稱 → 名片上的名字
+-- 已經走掉的那一邊當時的 {nickname, avatar, face}；人還在（或本來就是群）就是 null，用現在的
+create or replace function public.warmth_link__was(p_room uuid, p_who uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select r.was -> p_who::text from public.warmth_link_rooms x join public.warmth_link_rooms r on r.id = coalesce(x.parent, x.id)
+   where x.id = p_room and r.kind = 'direct' and r.was ? p_who::text and not exists (select from public.warmth_link_members m where m.room_id = r.id and m.user_id = p_who)
+$$;
 create or replace function public.warmth_link__called(p_me uuid, p_room uuid, p_who uuid) returns text
 language sql stable security definer set search_path = '' as $$
   select coalesce((select nullif(f.remark, '') from public.warmth_link_friends f where f.user_id = p_me and f.friend_id = p_who),
-    (select nullif(x.nick, '') from public.warmth_link_members x where x.room_id = p_room and x.user_id = p_who), public.warmth_link__name(p_who))
+    (select nullif(x.nick, '') from public.warmth_link_members x where x.room_id = p_room and x.user_id = p_who),
+    public.warmth_link__was(p_room, p_who) ->> 'nickname', public.warmth_link__name(p_who))
 $$;
 
 -- 收藏、書籤、查找的一列：不含圖片原檔（圖片另外拿），文字太長就取關鍵字附近那一段
@@ -1057,10 +1078,11 @@ create or replace function public.warmth_link__chat_tick(p_max integer default 2
 language plpgsql volatile security definer set search_path = '' as $$
 declare x public.warmth_link_later; y public.warmth_link_reminders; sent integer := 0; bad integer := 0; rang integer := 0; msg text; code text; t0 timestamptz := clock_timestamp();
 begin
-  -- 等不到鎖就下一分鐘再來：資料庫一秒後才判定死結，這裡先讓開，不會害正在傳訊息的人失敗
-  perform set_config('lock_timeout', '400ms', true);
+  -- 等不到鎖就下一分鐘再來：資料庫一秒後才判定死結，這裡先讓開，不會害正在傳訊息的人失敗。要叫的人最後一次叫（__wake_all）
+  perform set_config('lock_timeout', '400ms', true); perform set_config('warmth.wakes', ';', true);
   for x in select * from public.warmth_link_later where state = 'wait' and run_at <= now() order by run_at, id limit p_max for update skip locked loop
-    exit when clock_timestamp() > t0 + interval '20 seconds';
+    exit when clock_timestamp() > t0 + interval '4 seconds';   -- 收到訊息的聊天室都鎖到整輪做完，太久的話裡面的人會傳不出去。剩下的下一分鐘接著送
+    perform set_config('warmth.from', x.pid::text, true);   -- 通知算在寫的人頭上（__push）
     begin
       -- 好友、封鎖、禁言都在 __send 裡重新檢查一次。cid 固定：同一則不會送兩次
       perform public.warmth_link__send(x.pid, x.room_id, 'text', x.body, x.meta || '{"later":true}'::jsonb, 'later:' || x.id);
@@ -1069,11 +1091,10 @@ begin
       sent := sent + 1;
     exception when others then
       msg := sqlerrm; code := sqlstate;
-      if x.tries < 15 and (msg like 'LINK_RATE%' or code in ('55P03', '40P01', '40001')) then
-        update public.warmth_link_later set tries = tries + 1, run_at = now() + interval '50 seconds' where id = x.id;
-      else
-        -- 引用的那則被收回了：不要整則不送，拿掉引用再送一次
-        if x.meta ? 'reply' and x.tries < 15 and msg like 'LINK_FORBIDDEN: 無法讀取%' then
+      begin
+        if x.tries < 15 and (msg like 'LINK_RATE%' or code in ('55P03', '40P01', '40001')) then
+          update public.warmth_link_later set tries = tries + 1, run_at = now() + interval '50 seconds' where id = x.id;
+        elsif x.meta ? 'reply' and x.tries < 15 and msg like 'LINK_FORBIDDEN: 無法讀取%' then   -- 引用的那則被收回了：不要整則不送，拿掉引用再送一次
           update public.warmth_link_later set meta = meta - 'reply', tries = tries + 1, run_at = now() where id = x.id;
         else
           update public.warmth_link_later set state = 'fail', why = left(case when msg ~ '^LINK_[A-Z_]+:' then btrim(regexp_replace(msg, '^LINK_[A-Z_]+:', '')) else '伺服器沒有送成功' end, 120) where id = x.id;
@@ -1081,10 +1102,13 @@ begin
           perform public.warmth_link__wake(array[x.pid], 'mine');
           bad := bad + 1;
         end if;
-      end if;
+      exception when others then null;   -- 連記下來都等不到鎖：這一則下一分鐘再說，別人的照樣送
+      end;
     end;
   end loop;
   for y in select * from public.warmth_link_reminders where state = 'wait' and due <= now() order by due limit p_max for update skip locked loop
+    exit when clock_timestamp() > t0 + interval '6 seconds';
+    perform set_config('warmth.from', y.pid::text, true);
     begin
       update public.warmth_link_reminders set state = 'due' where id = y.id;
       perform public.warmth_link__push(array[y.pid], 'message', '訊息提醒', '你請我現在提醒你一則訊息',
@@ -1094,6 +1118,7 @@ begin
     exception when others then null;   -- 鎖住了：下一分鐘再響
     end;
   end loop;
+  perform set_config('warmth.from', '', true); perform public.warmth_link__wake_all();
   return jsonb_build_object('sent', sent, 'fail', bad, 'rang', rang);
 end $$;
 
@@ -1124,7 +1149,7 @@ declare me uuid := public.warmth_link__me(); a public.warmth_link_members := pub
   k text := coalesce(p_kind, 'all'); lim integer := least(greatest(coalesce(p_limit, 30), 1), 60); w text[]; cond text; sql text; ids bigint[]; first_w text;
 begin
   if k not in ('all', 'text', 'photo', 'file', 'link', 'music', 'voice', 'card') or length(q) > 80 then raise exception 'LINK_BAD: 請檢查搜尋條件'; end if;
-  perform public.warmth_link__hit(me, 'find', 120, interval '1 minute', '查得太快了，等一下再試');
+  perform public.warmth_link__hit(me, 'chat_find', 120, interval '1 minute', '查得太快了，等一下再試');   -- 跟找人（find）分開算
   w := case when q = '' then '{}'::text[] else (string_to_array(q, ' '))[1:5] end; first_w := w[1];
   -- 每一類各走自己的索引：先用種類篩掉，才不會為了看檔名把每張圖片的原檔都讀出來
   cond := case k
@@ -1147,7 +1172,7 @@ end $$;
 -- 聊天首頁的搜尋框：所有聊天室一起找說過的話，每個聊天室回最近的三則和總數。只看最近有說話的 50 個聊天室、每個最近 2000 則（more＝有聊天室更長，到裡面找）。
 -- 隱藏的聊天不出現；頻道各自一列，名字是「群名・頻道」；訊息串到聊天室裡找
 create or replace function public.warmth_link_find_all(p_query text) returns jsonb
-language plpgsql volatile security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' set jit = off as $$
 declare me uuid := public.warmth_link__me(); q text := btrim(regexp_replace(lower(coalesce(p_query, '')), '\s+', ' ', 'g')); w text[]; v_away jsonb;
 begin
   if q = '' or length(q) > 80 then raise exception 'LINK_BAD: 請檢查搜尋條件'; end if;
@@ -1277,10 +1302,66 @@ begin
       order by 4 desc limit 8) q));
 end $$;
 
+/* ---------- 刪掉整個聊天室 ---------- */
+-- 話很多的（幾萬則）在按下去的當下刪不完，會被切斷：最後一個人永遠退不出去、頻道刪不掉、帳號也註銷不了。
+-- 所以超過五千則的先讓誰都進不去（成員、加入方式馬上清掉），內容由 __dust 分批刪完，最後才刪聊天室本身
+create or replace function public.warmth_link__room_drop(p_room uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare ids uuid[]; n integer;
+begin
+  with recursive t as (select id from public.warmth_link_rooms where id = p_room union select c.id from t join public.warmth_link_rooms c on c.parent = t.id) select array_agg(id) into ids from t;
+  select count(*) into n from (select from public.warmth_link_messages where room_id = any (ids) limit 5001) x;
+  if n <= 5000 then delete from public.warmth_link_rooms where id = p_room; return; end if;
+  delete from public.warmth_link_later where room_id = any (ids);
+  delete from public.warmth_groups where room_id = p_room; delete from public.warmth_group_joins where room_id = p_room;
+  delete from public.warmth_link_members where room_id = any (ids);
+  update public.warmth_link_rooms set gone = now(), kind = 'group', a_id = null, b_id = null, owner_id = null, parent = null, chan = null where id = p_room;
+end $$;
+create or replace function public.warmth_link__dust(p_for interval default interval '20 seconds') returns integer
+language plpgsql volatile security definer set search_path = '' as $$
+declare r uuid; k uuid; c integer; n integer := 0; t0 timestamptz := clock_timestamp();
+begin
+  for r in select id from public.warmth_link_rooms where gone is not null order by gone limit 50 for update skip locked loop
+    begin
+      -- 先清子話題，再清本體：反過來的話，刪掉一則開話題的訊息會連帶刪掉整串，又變成一次刪太多
+      for k in with recursive t as (select id, 0 d from public.warmth_link_rooms where id = r union select x.id, t.d + 1 from t join public.warmth_link_rooms x on x.parent = t.id) select id from t order by d desc loop
+        loop
+          delete from public.warmth_link_messages where id in (select id from public.warmth_link_messages where room_id = k limit 2000);
+          get diagnostics c = row_count; n := n + c;
+          exit when c = 0;
+          if clock_timestamp() > t0 + p_for then return n; end if;   -- 剩下的下一輪
+        end loop;
+      end loop;
+      delete from public.warmth_link_rooms where id = r;
+    exception when others then raise warning '聊天室 % 還沒清完：%', r, sqlerrm; end;
+    exit when clock_timestamp() > t0 + p_for;
+  end loop;
+  return n;
+end $$;
+-- 取代 20270104 的那一支：兩邊都不要這個聊天了，才整個刪掉
+create or replace function public.warmth_link__drop_direct(p_me uuid, p_other uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare v uuid; look jsonb;
+begin
+  select id into v from public.warmth_link_rooms where kind = 'direct' and a_id = least(p_me, p_other) and b_id = greatest(p_me, p_other);
+  if v is null then return; end if;
+  delete from public.warmth_link_members where room_id = v and user_id = p_me;
+  if not found then return; end if;   -- 早就走了（先解除好友、後來才封鎖）：什麼都不動，對方那邊看不出又發生了什麼
+  if not exists (select from public.warmth_link_members where room_id = v) then perform public.warmth_link__room_drop(v);
+  else
+    select jsonb_build_object('nickname', p.nickname, 'avatar', p.avatar, 'face', p.face) into look from public.warmth_link_profiles p where p.id = p_me;
+    begin update public.warmth_link_rooms set rev = rev + 1, was = jsonb_build_object(p_me, look) where id = v;
+    exception when others then   -- 照片算在走的人今天放的東西裡（20270505 的秤重）。滿了就不留照片，人一定走得了
+      if sqlerrm !~ '^LINK_(LIMIT|FULL)' then raise; end if;
+      update public.warmth_link_rooms set rev = rev + 1, was = jsonb_build_object(p_me, look || jsonb_build_object('avatar', null, 'face', left(md5(''), 10))) where id = v;
+    end;
+  end if;
+end $$;
+
 /* ---------- 每天清一次 ---------- */
 create or replace function public.warmth_link__chat_sweep() returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare a integer := 0; b integer := 0; n integer;
+declare a integer := 0; b integer := 0; n integer; r uuid;
 begin
   -- 沒有任何訊息、也沒有別包用到的聊天記錄。一層一層往裡面清，所以做到沒有東西可清為止
   loop
@@ -1293,6 +1374,11 @@ begin
   get diagnostics b = row_count;
   delete from public.warmth_link_later where state = 'fail' and due < now() - interval '30 days';
   delete from public.warmth_link_reminders where state = 'due' and due < now() - interval '30 days';
+  -- 斷開來往又加回來的：停在那一刻的那一份（有照片）用不到了。先鎖住再看一次兩個人是不是都在，不會清掉剛剛才留下的
+  for r in select x.id from public.warmth_link_rooms x where x.was is not null and (select count(*) from public.warmth_link_members m where m.room_id = x.id) > 1 limit 2000 loop
+    perform from public.warmth_link_rooms where id = r for update skip locked;
+    if found then update public.warmth_link_rooms set was = null where id = r and (select count(*) from public.warmth_link_members m where m.room_id = r) > 1; end if;
+  end loop;
   return jsonb_build_object('bundles', a, 'copies', b);
 end $$;
 
@@ -1300,6 +1386,7 @@ do $$ begin
   if exists (select from pg_extension where extname = 'pg_cron') then
     execute $q$select cron.schedule('warmth-chat-tick', '* * * * *', 'select public.warmth_link__chat_tick()')$q$;
     execute $q$select cron.schedule('warmth-chat-sweep', '23 19 * * *', 'select public.warmth_link__chat_sweep()')$q$;
+    execute $q$select cron.schedule('warmth-chat-dust', '*/5 * * * *', 'select public.warmth_link__dust()')$q$;
   end if;
 exception when others then raise notice 'cron 沒有開：%', sqlerrm;
 end $$;
@@ -1330,13 +1417,14 @@ begin
     'warmth_link__seat_of', 'warmth_link__seat', 'warmth_link__top', 'warmth_link__sees', 'warmth_link__visible', 'warmth_link__late_seat',
     'warmth_link__thread', 'warmth_link__mj', 'warmth_link__loud', 'warmth_link__sent', 'warmth_link__notify', 'warmth_link__unread',
     'warmth_link__card', 'warmth_link__card_person', 'warmth_link__gist', 'warmth_link__card_merge', 'warmth_link__bundle', 'warmth_link_bundle',
-    'warmth_link_bundle_file', 'warmth_link__sent_bytes', 'warmth_link__send', 'warmth_link_send', 'warmth_link__top_text', 'warmth_link_recall', 'warmth_link_messages',
-    'warmth_link_read', 'warmth_link_changes', 'warmth_link_clear', 'warmth_link_react', 'warmth_link_manage', 'warmth_link_thread',
-    'warmth_link_follow', 'warmth_link_threads', 'warmth_link__thread_unread', 'warmth_link__called', 'warmth_link__lite', 'warmth_link__sort',
-    'warmth_link__place', 'warmth_link__favor', 'warmth_link_favorite', 'warmth_link_favorites', 'warmth_link_topic', 'warmth_link_bookmark',
-    'warmth_link_bookmarks', 'warmth_link_remind', 'warmth_link_reminders', 'warmth_link_later', 'warmth_link_later_set', 'warmth_link_later_drop',
-    'warmth_link__chat_tick', 'warmth_link_mine', 'warmth_link_find', 'warmth_link_find_all', 'warmth_link_chat_days', 'warmth_link_forward',
-    'warmth_link_badge', 'warmth_link_news', 'warmth_link__chat_sweep', 'warmth_link__export_chat']) loop
+    'warmth_link_bundle_file', 'warmth_link__sent_bytes', 'warmth_link__send', 'warmth_link_send', 'warmth_link__top_text', 'warmth_link_recall',
+    'warmth_link_messages', 'warmth_link_read', 'warmth_link_changes', 'warmth_link_clear', 'warmth_link_react', 'warmth_link_manage',
+    'warmth_link_thread', 'warmth_link_follow', 'warmth_link_threads', 'warmth_link__thread_unread', 'warmth_link__was', 'warmth_link__called', 'warmth_link__lite',
+    'warmth_link__sort', 'warmth_link__place', 'warmth_link__favor', 'warmth_link_favorite', 'warmth_link_favorites', 'warmth_link_topic',
+    'warmth_link_bookmark', 'warmth_link_bookmarks', 'warmth_link_remind', 'warmth_link_reminders', 'warmth_link_later', 'warmth_link_later_set',
+    'warmth_link_later_drop', 'warmth_link__chat_tick', 'warmth_link_mine', 'warmth_link_find', 'warmth_link_find_all', 'warmth_link_chat_days',
+    'warmth_link_forward', 'warmth_link_badge', 'warmth_link_news', 'warmth_link__room_drop', 'warmth_link__dust', 'warmth_link__drop_direct',
+    'warmth_link__chat_sweep', 'warmth_link__export_chat']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

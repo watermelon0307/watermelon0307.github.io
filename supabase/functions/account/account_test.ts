@@ -10,9 +10,10 @@ const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64").r
 const tok = (amr: { method: string; timestamp: number }[]) => "h." + b64u({ sub: UID, amr, exp: NOW / 1000 + 3600 }) + ".sig";
 const fresh = tok([{ method: "otp", timestamp: NOW / 1000 - 60 }]);
 
-type Opts = { user?: "ok" | "gone" | "bad" | "down"; purge?: any; drop?: any; files?: { bucket: string; name: string }[]; storage?: number; admin?: number; noTables?: boolean; close?: any; keep?: any; due?: string[]; begin?: any; factors?: any[]; env?: Record<string, string> };
+type Opts = { user?: "ok" | "gone" | "bad" | "down"; purge?: any; drop?: any; files?: { bucket: string; name: string }[]; storage?: number; admin?: number; noTables?: boolean; close?: any; keep?: any; due?: string[]; begin?: any; factors?: any[]; env?: Record<string, string>; stuck?: boolean; queue?: string[]; each?: number };   // queue＝排隊等著刪的人；each＝刪一個花幾毫秒
 function setup(o: Opts = {}) {
-  const log: string[] = [];
+  let now = NOW;
+  const log: string[] = [], left = [...(o.files ?? [])];   // 檔案真的會被刪掉；資料 API 一次最多回 1000 列
   const env: Record<string, string> = { SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "svc-secret", SUPABASE_ANON_KEY: "anon", ...(o.env || {}) };
   const fx = (async (url: string, init: any = {}) => {
     const u = new URL(String(url));
@@ -28,6 +29,7 @@ function setup(o: Opts = {}) {
       const fn = u.pathname.slice("/rest/v1/rpc/".length);
       const args = JSON.parse(init.body);
       if (fn === "warmth_cron_ok") return new Response(JSON.stringify(args.s === "cron-secret"));
+      if (fn === "warmth_account_due" && o.queue) return new Response(JSON.stringify(o.queue.splice(0, args.p_max)));
       if (fn === "warmth_account_due" && !o.due) return new Response("[]");
       log.push("rpc:" + fn + ":" + args.p_user + (args.p_marks ? ":" + args.p_marks.map((m: string) => m.slice(0, 2)).join("") : ""));
       assert.equal(init.headers.Authorization, "Bearer svc-secret");
@@ -38,27 +40,28 @@ function setup(o: Opts = {}) {
       if (fn === "warmth_account_closing") return new Response("null");
       if (fn === "warmth_account_due") return new Response(JSON.stringify(o.due));
       if (fn === "warmth_account_begin") return new Response(JSON.stringify(o.begin ?? { ok: true }));
-      if (fn === "warmth_account_files") return new Response(JSON.stringify(o.files ?? []));
+      if (fn === "warmth_account_files") return new Response(JSON.stringify(left.slice(0, 1000)));
       if (fn === "warmth_account_drop_phone") return new Response(JSON.stringify(o.drop ?? { ok: true }));
       if (fn === "warmth_account_summary") return new Response(JSON.stringify({ identities: 2, saveBytes: 1024, coins: 30, tier: "free", paidOrders: 1, blocked: null }));
     }
     if (u.pathname.startsWith("/storage/v1/object/")) {
       const b = JSON.parse(init.body);
-      log.push("storage:" + m + ":" + decodeURIComponent(u.pathname.slice("/storage/v1/object/".length)) + ":" + b.prefixes.length);
+      const bucket = decodeURIComponent(u.pathname.slice("/storage/v1/object/".length)); log.push("storage:" + m + ":" + bucket + ":" + b.prefixes.length);
+      if (!o.storage && !o.stuck) for (let i = left.length - 1; i >= 0; i--) if (left[i].bucket === bucket && b.prefixes.includes(left[i].name)) left.splice(i, 1);
       return new Response("[]", { status: o.storage || 200 });
     }
     if (u.pathname.startsWith("/auth/v1/admin/users/")) {
       if (m === "GET") return new Response(JSON.stringify({ id: UID, email: "Mei.Lin+x@gmail.com", phone: "+886900000000" }), { status: o.user === "gone" ? 404 : 200 });
-      log.push("admin:" + m + ":" + u.pathname.split("/").pop());
+      log.push("admin:" + m + ":" + u.pathname.split("/").pop()); now += o.each || 0;
       return new Response("{}", { status: o.admin || 200 });
     }
     return new Response("?", { status: 599 });
   }) as unknown as typeof fetch;
-  const h = makeHandler({ get: (k: string) => env[k] }, fx, () => NOW);
+  const h = makeHandler({ get: (k: string) => env[k] }, fx, () => now);
   const call = (method: string, path: string, body?: unknown, token = fresh, origin = "https://watermelon0307.github.io") => h(new Request("https://x.test/functions/v1/account" + path, {
     method, headers: { authorization: "Bearer " + token, "content-type": "application/json", origin }, body: body === undefined ? undefined : JSON.stringify(body),
   }));
-  return { log, call, h };
+  return { log, call, h, left };
 }
 const body = async (r: Response) => { const t = await r.text(); assert.ok(!/svc-secret/.test(t), "回應裡不可以有 service role"); return JSON.parse(t); };
 
@@ -172,13 +175,22 @@ const sweep = (h: any, secret = "cron-secret") => h(new Request("https://x.test/
   assert.equal((await sweep(h, "wrong")).status, 401); assert.equal((await sweep(h, "")).status, 401); assert.deepEqual(log, []);
   const r = await sweep(h); assert.deepEqual(await body(r), { ok: true, done: 1, left: 0 });
   assert.deepEqual(log, ["rpc:warmth_account_due:undefined", "rpc:warmth_account_begin:" + UID + ":m:p:", "rpc:warmth_account_purge:" + UID, "rpc:warmth_account_files:" + UID,
-    "storage:DELETE:warmth-saves:2", "storage:DELETE:studio:1", "admin:DELETE:" + UID]);
+    "storage:DELETE:warmth-saves:2", "storage:DELETE:studio:1", "rpc:warmth_account_files:" + UID, "admin:DELETE:" + UID]);
 }
-// 檔案很多：每 900 個分一批
+// 檔案很多：一次只拿得到 1000 個，要一直拿到沒有為止，全部刪完才刪登入帳號（不然剩下的永遠沒人刪）
 {
-  const { h, log } = setup({ files: Array.from({ length: 2000 }, (_, i) => ({ bucket: "warmth-saves", name: UID + "/f" + i })), due: [UID] });
-  await sweep(h); assert.deepEqual(log.filter((x) => x.startsWith("storage")), ["storage:DELETE:warmth-saves:900", "storage:DELETE:warmth-saves:900", "storage:DELETE:warmth-saves:200"]);
+  const { h, log, left } = setup({ files: Array.from({ length: 2300 }, (_, i) => ({ bucket: i % 2 ? "studio" : "warmth-saves", name: UID + "/f" + i })), due: [UID] });
+  assert.deepEqual(await body(await sweep(h)), { ok: true, done: 1, left: 0 }); assert.equal(left.length, 0, "一個都不剩"); assert.ok(log.filter((x) => x.startsWith("storage")).every((x) => Number(x.split(":").pop()) <= 900));
+  const s = setup({ files: [{ bucket: "studio", name: UID + "/a" }], stuck: true, due: [UID] }); assert.deepEqual(await body(await sweep(s.h)), { ok: true, done: 0, left: 1 }); assert.ok(!s.log.some((x) => x.startsWith("admin")), "說刪了卻還在：登入帳號先留著");
 }
+// 到期的人很多：接著拿到沒有為止，時間快到就停（以前一小時只刪五個，排後面的人會晚好幾天）
+{
+  const many = () => Array.from({ length: 23 }, (_, i) => UID.slice(0, -2) + String(i).padStart(2, "0"));
+  assert.deepEqual(await body(await sweep(setup({ queue: many() }).h)), { ok: true, done: 23, left: 0 });
+  const slow = many(); assert.deepEqual(await body(await sweep(setup({ queue: slow, each: 4000 }).h)), { ok: true, done: 15, left: 0 }); assert.equal(slow.length, 8, "剩下的還在排，下一次再做");
+}
+// 一天提出太多次（資料庫算的）
+{ const r = await setup({ close: { ok: false, reason: "often" } }).call("POST", "/delete", { confirm: "CLOSE" }); assert.equal(r.status, 429); assert.equal((await body(r)).message, "今天提出太多次了，請明天再試"); }
 // 已經撤回（還沒到期）、還有款項：什麼都不刪
 for (const o of [{ begin: { ok: false, reason: "not_due" } }, { begin: { ok: false, reason: "creator_balance" } }, { purge: { ok: false, reason: "creator_balance" } }]) {
   const { h, log } = setup({ ...o, due: [UID] }); assert.deepEqual(await body(await sweep(h)), { ok: true, done: 0, left: 1 });

@@ -54,7 +54,7 @@ create table if not exists public.warmth_link_den_items (
   gone timestamptz
 );
 create index if not exists warmth_link_den_items_owner on public.warmth_link_den_items (owner, rev);
-create index if not exists warmth_link_den_items_list on public.warmth_link_den_items (list) where gone is null;
+create index if not exists warmth_link_den_items_list on public.warmth_link_den_items (list);   -- 刪掉的也要：清掉整份坑單時要找它底下的
 
 /* ---------- 一個欄位一個欄位檢查 ---------- */
 -- 不合規定的值回 null（那一欄當作清空），不讓一筆怪資料害整批都存不上去。長度上限和 os/den/store.mjs 的 LIMIT 一致
@@ -206,11 +206,13 @@ begin
       n_lists := n_lists + 1;
     end if;
     cur := cur + 1;
-    insert into public.warmth_link_den_lists(id, owner, kind, v, t, veil, rev, born, gone)
-      values (v_id, me, x ->> 'kind', m -> 'v', m -> 't', bad and public.warmth_link__den_veil((m -> 'v')::text), cur, to_timestamp(least(greatest(coalesce(public.warmth_link__den_num(x -> 'born'), stamp), 0), stamp) / 1000.0), null)
-      on conflict (id) do update set v = excluded.v, t = excluded.t, rev = excluded.rev, at = now(),
-        veil = excluded.veil or (public.warmth_link_den_lists.veil and public.warmth_link__den_veil(excluded.v::text)),
-        gone = case when (m ->> 'dead')::boolean then coalesce(public.warmth_link_den_lists.gone, now()) end;
+    -- 新的和改舊的分開寫：改舊的只算變大的部分（20270404 的 __weigh），放滿了還刪得掉
+    if l.id is null then insert into public.warmth_link_den_lists(id, owner, kind, v, t, veil, rev, born, gone)
+      values (v_id, me, x ->> 'kind', m -> 'v', m -> 't', bad and public.warmth_link__den_veil((m -> 'v')::text), cur, to_timestamp(least(greatest(coalesce(public.warmth_link__den_num(x -> 'born'), stamp), 0), stamp) / 1000.0), null);
+    else update public.warmth_link_den_lists z set v = m -> 'v', t = m -> 't', rev = cur, at = now(),
+        veil = (bad or z.veil) and public.warmth_link__den_veil((m -> 'v')::text),
+        gone = case when (m ->> 'dead')::boolean then coalesce(z.gone, now()) end where z.id = v_id;
+    end if;
     perform public.warmth_link__den_media(me, 'denlist:' || v_id, l.v::text, case when not (m ->> 'dead')::boolean then (m -> 'v')::text end);
     if (m ->> 'lost')::boolean then fix_l := fix_l || (select public.warmth_link__den_list(z) from public.warmth_link_den_lists z where z.id = v_id); end if;
   end loop;
@@ -231,11 +233,12 @@ begin
     -- 名稱在別台裝置改過了，這台照舊名稱算的鍵就不能用
     v_key := case when jsonb_typeof(x -> 'key') = 'string' and coalesce(public.warmth_link__den_num(x -> 'kt'), 0) >= coalesce((i.t ->> 'title')::bigint, 0) then left(x ->> 'key', 160) else coalesce(i.key, '') end;
     cur := cur + 1;
-    insert into public.warmth_link_den_items(id, list, owner, key, v, t, veil, rev, born, gone)
-      values (v_id, v_list, me, v_key, (m -> 'v') - 'list', m -> 't', bad and public.warmth_link__den_veil((m -> 'v')::text), cur, to_timestamp(least(greatest(coalesce(public.warmth_link__den_num(x -> 'born'), stamp), 0), stamp) / 1000.0), null)
-      on conflict (id) do update set list = excluded.list, key = excluded.key, v = excluded.v, t = excluded.t, rev = excluded.rev, at = now(),
-        veil = excluded.veil or (public.warmth_link_den_items.veil and public.warmth_link__den_veil(excluded.v::text)),
-        gone = case when (m ->> 'dead')::boolean then coalesce(public.warmth_link_den_items.gone, now()) end;
+    if i.id is null then insert into public.warmth_link_den_items(id, list, owner, key, v, t, veil, rev, born, gone)
+      values (v_id, v_list, me, v_key, (m -> 'v') - 'list', m -> 't', bad and public.warmth_link__den_veil((m -> 'v')::text), cur, to_timestamp(least(greatest(coalesce(public.warmth_link__den_num(x -> 'born'), stamp), 0), stamp) / 1000.0), null);
+    else update public.warmth_link_den_items z set list = v_list, key = v_key, v = (m -> 'v') - 'list', t = m -> 't', rev = cur, at = now(),
+        veil = (bad or z.veil) and public.warmth_link__den_veil((m -> 'v')::text),
+        gone = case when (m ->> 'dead')::boolean then coalesce(z.gone, now()) end where z.id = v_id;
+    end if;
     perform public.warmth_link__den_media(me, 'den:' || v_id, i.v::text, case when not (m ->> 'dead')::boolean then ((m -> 'v') - 'list')::text end);
     -- 坑單在別台刪掉了，這台後來又往裡面放東西：坑單留著
     late := case when not (m ->> 'dead')::boolean then (select max(value::bigint) from jsonb_each_text(m -> 't')) end;
@@ -265,8 +268,8 @@ language sql stable security definer set search_path = '' as $$
     when l.id is null or l.gone is not null then null
     when l.owner = p_me then 'own'
     when l.hidden or l.veil or public.warmth_link__is_blocked(p_me, l.owner) then null
-    when l.code is not null and l.code = public.warmth_link__code_in(p_code) and not public.warmth_link__minor(l.owner) then 'code'
-    when l.see = 'public' and not public.warmth_link__minor(l.owner) then 'see'
+    when l.code is not null and l.code = public.warmth_link__code_in(p_code) and not public.warmth_link__minor(l.owner) and not public.warmth_link__is_quiet(l.owner) then 'code'
+    when l.see = 'public' and not public.warmth_link__minor(l.owner) and not public.warmth_link__is_quiet(l.owner) then 'see'
     when l.see = 'me' or not public.warmth_link__is_friend(l.owner, p_me) then null
     when l.see <> 'picked' or p_me = any (l.see_ids) then 'see'
   end
@@ -283,6 +286,11 @@ create or replace function public.warmth_link__den_open_items(p_list uuid) retur
 language sql stable security definer set search_path = '' as $$
   select i.* from public.warmth_link_den_items i where i.list = p_list and i.gone is null and not i.veil and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false)
 $$;
+-- 有沒有別人看得到的（同一套條件，找到一筆就停：幾千筆的坑單不用整份讀過）
+create or replace function public.warmth_link__den_any(p_list uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select from public.warmth_link_den_items i where i.list = p_list and i.gone is null and not i.veil and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false))
+$$;
 -- 三個數字怎麼算（和 os/den/kinds.mjs 一致）：看完＝已看完、重刷中；還沒看完＝觀看中、暫時擱置；待看＝想看；推人的坑單第一個數字用 into（已入坑）
 create or replace function public.warmth_link__den_sum(p_list uuid, p_all boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
@@ -295,7 +303,8 @@ create or replace function public.warmth_link__den_face(l public.warmth_link_den
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', l.id, 'kind', l.kind, 'title', coalesce(l.v ->> 'title', ''), 'note', coalesce(l.v ->> 'note', ''), 'cover', coalesce(l.v -> 'cover', '{}'), 'main', coalesce((l.v ->> 'main')::boolean, false),
     'at', l.at, 'by', p_by, 'pub', l.see = 'public', 'peek', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title', z.v -> 'title', 'cover', z.v -> 'cover', 'cat', z.v -> 'cat', 'state', z.v -> 'state')) order by z.at desc, z.rev desc), '[]'::jsonb)
-      from (select o.* from public.warmth_link__den_open_items(l.id) o order by o.at desc, o.rev desc limit least(greatest(p_peek, 0), 24)) z)) || public.warmth_link__den_sum(l.id, p_by = 'own')
+      from (select o.v, o.at, o.rev from public.warmth_link_den_items o where o.list = l.id and o.gone is null and not o.veil and coalesce(o.v ->> 'state', 'wait') <> 'wait' and not coalesce((o.v ->> 'hide')::boolean, false)
+        order by o.at desc, o.rev desc limit least(greatest(p_peek, 0), 24)) z)) || public.warmth_link__den_sum(l.id, p_by = 'own')
 $$;
 
 /* ---------- 公開權限與分享碼 ---------- */
@@ -475,7 +484,7 @@ begin
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
     'warmth_link__den_ok', 'warmth_link__den_merge', 'warmth_link__den_veil', 'warmth_link__den_media', 'warmth_link__den_list', 'warmth_link__den_item',
     'warmth_link_den_pull', 'warmth_link_den_push', 'warmth_link__den_num', 'warmth_link__den_see', 'warmth_link__den_cut',
-    'warmth_link__den_open_items', 'warmth_link__den_sum', 'warmth_link__den_face', 'warmth_link_den_share', 'warmth_link_den_of',
+    'warmth_link__den_open_items', 'warmth_link__den_any', 'warmth_link__den_sum', 'warmth_link__den_face', 'warmth_link_den_share', 'warmth_link_den_of',
     'warmth_link_den_open', 'warmth_link_den_same', 'warmth_link_den_report', 'warmth_link__card_list', 'warmth_link__den_works',
     'warmth_link__export_den', 'warmth_link__den_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);

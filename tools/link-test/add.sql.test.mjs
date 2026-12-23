@@ -148,6 +148,8 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await db.query('delete from warmth_push_queue'); await n3.look(n2.code, 'code')
   for (let i = 0; i < 4; i++) { assert.equal((await n3.apply(n2, '第 ' + i + ' 次')).state, 'pending_out'); if (i < 3) await n3.rpc('request_cancel', { p_id: (await sent()).id }); await db.query("update warmth_push_queue set id = 'old' || id where id not like 'old%'") }
   assert.equal((await queue(n2)).length, 1, '四次申請只推播一次'); assert.equal((await n2.rpc('requests')).incoming.filter((x) => x.from.id === n3.id).length, 1)
+  const n4 = await join('先招呼再申請'); await n4.look(n2.code, 'code'); await n4.apply(n2, '嗨', { talk: true }); await db.query('delete from warmth_push_queue'); await n4.apply(n2, '想加你')
+  p = await queue(n2); assert.equal(p.length, 1); assert.equal(p[0].title, '新的朋友', '當天打過招呼，申請還是要通知（打招呼、申請各算一次）')
   ok('通知只說有這件事，不放驗證訊息、回答與陌生人的話；撤回再送不會一直敲')
 
   // ---------- 面對面 ----------

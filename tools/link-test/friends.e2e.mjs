@@ -82,7 +82,7 @@ async function open(a,width) {
   },{url,apikey,session:a.session,turnKey:process.env.LOCAL_TURN_KEY});
   await p.goto(base+'/index.html?from=intro');
   await p.waitForFunction(()=>window.WarmthOS && window.__yuwenLocal && window.YowenID?.session()?.id,null,{timeout:45000});
-  await p.waitForSelector('iframe[src*="Home.dc.html"]');
+  await p.waitForSelector('iframe[src*="Home.dc.html"]',{timeout:45000});
 
   const created=await p.evaluate(async()=>{
     const post=async(path,body)=>(await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
@@ -99,7 +99,7 @@ async function open(a,width) {
   await p.evaluate(()=>WarmthOS.nav('Main.dc.html',{}));
   const main=p.frameLocator('iframe[src*="Main.dc.html"]').first();
   a.main=main; a.chat=main.frameLocator('iframe[title="Link"]');
-  await main.locator('.wf-tabs').first().waitFor({state:'visible'});
+  await main.locator('.wf-tabs').first().waitFor({state:'visible',timeout:45000});
   await sleep(650);
 }
 async function image(a,name) {
@@ -141,13 +141,13 @@ async function run(a,b) {
   await send(b,'好，來畫海邊的夏天！');
   await a.chat.getByText('好，來畫海邊的夏天！',{exact:true}).first().waitFor({timeout:4500});
   await image(a,'chat');
-  await b.chat.getByText('好，來畫海邊的夏天！',{exact:true}).first().press('Enter');
+  await b.chat.locator('.lk-bub',{hasText:'好，來畫海邊的夏天！'}).first().press('Enter');
   await b.chat.locator('.lkc-more').click();
   await b.chat.getByRole('menuitem',{name:'編輯'}).click();
   await send(b,'好，來畫海邊的夏天。');
   await a.chat.getByText('好，來畫海邊的夏天。',{exact:true}).first().waitFor();
   await a.chat.getByText('已編輯',{exact:true}).first().waitFor();
-  await a.chat.getByText('好，來畫海邊的夏天。',{exact:true}).first().press('Enter');
+  await a.chat.locator('.lk-bub',{hasText:'好，來畫海邊的夏天。'}).first().press('Enter');
   await a.chat.locator('.lkc-faces').getByText('👍',{exact:true}).click();
   await b.chat.locator('.lk-reactions').getByText('👍 1',{exact:true}).waitFor();
   await b.chat.locator('[data-a=info]').click();
@@ -171,7 +171,7 @@ async function run(a,b) {
   const plus=u=>u.chat.locator('[data-p=plus]').click();
   const cell=(u,n)=>u.chat.locator('.lk-board button').nth(n-1);
   await plus(a);await image(a,'tools');
-  await a.chat.locator('[data-type=grid]').click();
+  await a.chat.locator('[data-a=play-menu]').click(); await a.chat.getByText('圈圈叉叉',{exact:true}).click();   // 圈圈叉叉收進「一起玩」
   await cmd(a,'建立房間並發送邀請');
   await b.chat.locator('[data-a=activity]').click({timeout:4000});
   await cmd(b,'接受邀請並加入');
@@ -212,24 +212,24 @@ async function run(a,b) {
   await plus(a);
   await a.chat.locator('[data-a=call-video]').click();
   await chooseRelay(a.chat);
-  await cmd(a,'發送通話邀請');
-  await b.chat.locator('[data-a=call]').click();
-  const answer=b.chat.locator('#lksheet').getByText('接聽',{exact:true});
-  for(let retry=0;retry<6 && !await answer.isVisible();retry++){
-    await sleep(500);
-    if (!await answer.isVisible()) await b.chat.locator('[data-a=call]').click();
-  }
+  const press=(u,name)=>u.chat.getByRole('button',{name,exact:true}).last();
+  await press(a,'撥出').click();
+  await press(b,'接聽').waitFor();   // 正在這個聊天室：來電自己跳出來；連線資料還沒到也只要按一次
   await chooseRelay(b.chat);
-  await answer.click();
+  await press(b,'接聽').click();
   for(const u of [a,b]) {
-    await u.chat.getByText('已接通',{exact:true}).waitFor();
-    const video=u.chat.locator('#lksheet video').first();
+    const video=u.chat.locator('.lc.on video.far');
+    await video.waitFor({timeout:20000});
     await video.evaluate(v=>v.play());
     await assertRelay(video,'friendPeers');
     assert.ok(await video.evaluate(v=>v.srcObject.getVideoTracks().length===1 && v.srcObject.getAudioTracks().length===1));
   }
-  await cmd(a,'掛斷');
-  await b.chat.getByText('已接通',{exact:true}).waitFor({state:'detached'});
+  await a.chat.locator('.lc-min').click(); await a.chat.locator('.lc.min').waitFor();   // 縮小不會掛斷
+  assert.equal(await b.chat.locator('.lc.on').count(),1);
+  await a.chat.locator('.lc-back').click();
+  await press(a,'掛斷').click();
+  await b.chat.locator('.lc').waitFor({state:'detached'});
+  await b.chat.locator('.lk-call').filter({hasText:/通話 \d+:\d\d/}).waitFor();
   console.log('PASS WebRTC A/V (Chromium synthetic devices) and hangup');
   await plus(a);
   await a.chat.locator('[data-a=record]').click();
@@ -241,8 +241,8 @@ async function run(a,b) {
   await b.chat.locator('.lkc-voice').getByRole('button',{name:'播放'}).click();
   await b.chat.locator('.lkc-voice').getByRole('button',{name:'暫停'}).waitFor();
   console.log('PASS MediaRecorder, private upload, lazy download and playback');
-  await plus(a);
-  await a.chat.locator('[data-type=music]').click();
+  // ＋面板改放新的「一起聽」；舊的共享音訊房間還在（以前發過的卡片點得開），直接叫它出來測
+  await a.chat.locator('body').evaluate(()=>{const b=document.createElement('button');b.dataset.type='music';window.WarmthLinkExt.call('create-activity',b);});
   await cmd(a,'邀請 · 語音訊息');
   await b.chat.locator('[data-a=activity]').filter({hasText:'一起聽歌'}).click();
   await cmd(b,'接受邀請並加入');
@@ -448,7 +448,7 @@ async function suite(a,b) {
     await play(b,'leave'); assert.equal(state.phase,'done');
   }
   await b.rpc('block',{p_user:A});
-  await a.rpc('send',msg(p_room,'no'),/LINK_BLOCKED/);
+  await a.rpc('send',msg(p_room,'no'),/LINK_NOT_FRIEND/);   // 被封鎖跟不再是好友說的話一樣
   await a.rpc('create_activity',invite,/LINK_FORBIDDEN/);
   await play(a,'get',null,/LINK_FORBIDDEN/);
   await b.rpc('unblock',{p_user:A});

@@ -331,6 +331,10 @@ const shares = (n: number) => Array.from({ length: n }, (_, i) => ({ at: Date.no
   const back = setup({ rpc: { warmth_welcome2: () => ({ ok: true }), warmth_claim_guard: () => ({ ok: true }), warmth_account_closing: () => null, warmth_gone_hit: (a: any) => a.p_marks.some((m: string) => m.startsWith("m:")) } });
   const q = await back.call("POST", "/welcome", { shares: shares(5) }); assert.equal(q.status, 409); assert.equal((await q.json()).code, "returning"); assert.ok(!back.calls.some((x) => x.fn === "warmth_welcome2"));
   const sent = back.calls.find((x) => x.fn === "warmth_gone_hit")!.args.p_marks; assert.ok(sent.every((m: string) => /^[mdp]:[0-9a-f]{32}$/.test(m)), "送的是雜湊，沒有信箱原文");
+  // 領的當下就記住信箱：之後換了信箱才註銷，原本那個還是認得
+  const first = setup({ rpc: { warmth_welcome2: () => ({ ok: true }), warmth_claim_guard: () => ({ ok: true }), warmth_account_closing: () => null, warmth_gone_hit: () => false } });
+  assert.equal((await first.call("POST", "/welcome", { shares: shares(5) })).status, 200); const kept = first.calls.find((x) => x.fn === "warmth_claim_guard")!.args.p_marks;
+  assert.ok(kept.some((m: string) => m.startsWith("m:")) && kept.every((m: string) => /^[mdnp]:[0-9a-f]{32}$/.test(m)), "領取紀錄裡有信箱的雜湊");
 }
 {
   const { call } = setup({ rpc: { warmth_claim_guard: () => ({ ok: true }) } });

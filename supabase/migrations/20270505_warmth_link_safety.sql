@@ -114,29 +114,90 @@ begin
   return v;
 end $$;
 
--- 暫停發言：不管從哪個功能送出，寫進資料表之前都擋下來
+-- 暫停發言：不管從哪個功能送出，寫進資料表之前都擋下來。停用的人：排好的訊息、設好的自動化也不再替他說話
 create or replace function public.warmth_link__hush() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare who uuid; t timestamptz;
+declare who uuid; t timestamptz; auto boolean := coalesce(current_setting('warmth.flow', true), '') = 'on';
 begin
-  if not exists (select from public.warmth_link_holds where lifted_at is null and level = 'mute' and (until is null or until > now())) then return new; end if;
-  if tg_argv[0] = 'sender_id' then
-    if new.kind = 'system' then return new; end if;
-    who := new.sender_id;
-  else execute format('select ($1).%I', tg_argv[0]) into who using new; end if;
+  if not exists (select from public.warmth_link_holds where lifted_at is null and level in ('mute', 'stop') and (until is null or until > now())) then return new; end if;
+  execute format('select ($1).%I', tg_argv[0]) into who using new;
+  if tg_table_name = 'warmth_link_messages' then
+    if new.kind = 'system' and new.meta -> 'auto' is distinct from 'true'::jsonb then return new; end if;   -- 自動化的提醒是他寫的字
+  -- 別人的動作替他多寫的一筆（朋友做完重複待辦，自動排下一次）不算他發言，更不能因為他被暫停就害別人做不了
+  elsif not auto and (pg_trigger_depth() > 1 or who is distinct from public.warmth_link_my_pid()) then return new; end if;
   t := public.warmth_link__held(who, 'mute');
-  if t is not null then raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
+  if t is not null then
+    if auto then raise exception 'LINK_HELD: 這次沒有執行'; end if;   -- 執行紀錄整個聊天室都看得到，不說是誰被處分
+    raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t);
+  end if;
+  t := public.warmth_link__held(who, 'stop');
+  if t is not null then
+    if auto then raise exception 'LINK_HELD: 這次沒有執行'; end if;
+    raise exception 'LINK_HELD: 好友功能已停用%', public.warmth_link__until(t);
+  end if;
   return new;
 end $$;
-do $$
-declare x text[];
+
+-- 有沒有寫下新的字。清空、拿掉、照抄原本就有的都不算；整包的資料（jsonb）裡，代號、編號、時間、表情也不算
+create or replace function public.warmth_link__wrote(n jsonb, o jsonb) returns boolean
+language sql immutable set search_path = '' as $$
+  select case when n is null or n = 'null'::jsonb or n is not distinct from o then false
+    when jsonb_typeof(n) = 'string' then btrim(n #>> '{}', E' \n\r\t') <> ''
+    else exists (
+      select from (
+        select v #>> '{}' s from jsonb_path_query(n, 'strict $.**') v where jsonb_typeof(v) = 'string' and v #>> '{}' !~ '^([a-z0-9_.:#-]{1,24}|[0-9a-fA-F-]{36}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9:]+)?)$'
+        union all select v #>> '{}' from jsonb_path_query(n, 'strict $.** ? (@.type() == "object").keyvalue() ? (@.key like_regex "^(v|a|q|tx|text|title|name|note|line|say)$").value') v where jsonb_typeof(v) = 'string'
+      ) x where s ~ '[0-9A-Za-z\u00C0-\u1FFF\u2C00-\uD7FF\uF900-\uFDFF\uFF10-\uFFDC\U00020000-\U0003FFFF]'
+        and s not in (select v #>> '{}' from jsonb_path_query(coalesce(o, 'null'), 'strict $.**') v where jsonb_typeof(v) = 'string')) end
+$$;
+-- 暫停發言的另一半：把舊的內容改掉、換名字、改簽名和群介紹，一樣是說話。只看現在動手的人。清空、收回、刪除、勾選、投票、退出都不擋
+create or replace function public.warmth_link__hush_text() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare t timestamptz; n jsonb; o jsonb := '{}'; k text;
 begin
-  foreach x slice 1 in array array[['warmth_link_messages', 'sender_id'], ['warmth_link_requests', 'from_id'], ['warmth_link_request_notes', 'sender'],
-      ['warmth_link_moments', 'owner'], ['warmth_link_moment_comments', 'pid'], ['warmth_link_asks', 'sender'], ['warmth_group_topics', 'author'], ['warmth_group_replies', 'author'],
-      ['warmth_group_news', 'author'], ['warmth_mini_items', 'author']] loop
-    if to_regclass('public.' || x[1]) is null then continue; end if;
-    execute format('drop trigger if exists warmth_link_hush on public.%I', x[1]);
-    execute format('create trigger warmth_link_hush before insert on public.%I for each row execute function public.warmth_link__hush(%L)', x[1], x[2]);
+  if auth.uid() is null or not exists (select from public.warmth_link_holds where lifted_at is null and level = 'mute' and (until is null or until > now())) then return new; end if;
+  t := public.warmth_link__held(public.warmth_link_my_pid(), 'mute');
+  if t is null then return new; end if;
+  n := to_jsonb(new); if tg_op = 'UPDATE' then o := to_jsonb(old); end if;
+  if tg_op = 'INSERT' and (pg_trigger_depth() > 1 or n ->> 'kind' in ('owner', 'admin', 'host', 'maker', 'member')) then return new; end if;   -- 系統自己補的：下一次的待辦、群裡內建的身分組
+  foreach k in array tg_argv loop
+    if public.warmth_link__wrote(n -> k, o -> k) then raise exception 'LINK_HELD: 暫停發言中%', public.warmth_link__until(t); end if;
+  end loop;
+  return new;
+end $$;
+-- 以後加了別人看得到文字的表，要加進下面兩份清單：第一份＝新增時看作者，第二份＝看有沒有寫下新的字（空的欄位＝新增和修改都看，u＝只看修改，i＝只看新增）
+do $$ declare r record; c text;
+begin
+  for r in select tgname, tgrelid::regclass::text t from pg_catalog.pg_trigger where not tgisinternal and tgfoid in ('public.warmth_link__hush()'::regprocedure, 'public.warmth_link__hush_text()'::regprocedure) loop
+    execute format('drop trigger %I on %s', r.tgname, r.t);
+  end loop;
+  for r in select * from (values
+    ('public.warmth_link_messages', 'sender_id', ''), ('public.warmth_link_requests', 'from_id', ''), ('public.warmth_link_request_notes', 'sender', ''), ('public.warmth_link_moments', 'owner', ''), ('public.warmth_link_moment_comments', 'pid', ''),
+    ('public.warmth_link_asks', 'sender', ''), ('public.warmth_group_topics', 'author', ''), ('public.warmth_group_replies', 'author', ''), ('public.warmth_group_news', 'author', ''), ('public.warmth_mini_items', 'author', ''), ('public.warmth_draw_ink', 'author', ''),
+    ('public.warmth_link_home_notes', 'who', ''), ('warmth_studio_private.takes', 'author', ''), ('warmth_studio_private.edits', 'proposer', ''),
+    ('warmth_table_private.ledger', 'actor', $w$new.op in ('say', 'narrate', 'act', 'npc', 'card', 'checkpoint', 'finish')$w$)) x(t, who, cond) where to_regclass(x.t) is not null loop
+    execute format('create trigger warmth_link_hush before insert on %s for each row %s execute function public.warmth_link__hush(%L)', r.t, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, r.who);
+  end loop;
+  for r in select * from (values
+    ('public.warmth_link_messages', 'u', array['body'], ''), ('public.warmth_link_requests', 'u', array['note', 'answer'], ''), ('public.warmth_link_moments', 'u', array['body', 'data'], ''), ('public.warmth_link_asks', 'u', array['answer'], ''),
+    ('public.warmth_group_topics', 'u', array['title', 'body', 'tag'], ''), ('public.warmth_group_replies', 'u', array['body'], ''), ('public.warmth_group_news', 'u', array['title', 'body'], ''),
+    ('public.warmth_mini_items', 'u', array['title', 'body', 'data', 'vault'], 'not new.gone'), ('public.warmth_mini_marks', '', array['value'], ''), ('public.warmth_mini_programs', '', array['html', 'note'], ''), ('public.warmth_mini_apps', '', array['config'], ''),
+    ('public.warmth_link_profiles', 'u', array['nickname', 'handle', 'sign', 'avatar', 'mood', 'ask'], ''), ('public.warmth_link_rooms', '', array['name', 'topic', 'tags', 'avatar'], ''), ('public.warmth_link_members', 'u', array['nick'], ''),
+    ('public.warmth_groups', '', array['about', 'hello', 'rules', 'questions', 'bot'], ''), ('public.warmth_group_roles', '', array['name'], ''), ('public.warmth_group_plans', '', array['title'], ''), ('public.warmth_group_joins', '', array['note', 'answers'], ''),
+    ('public.warmth_link_boxes', '', array['title'], ''), ('public.warmth_link_joints', '', array['body'], ''), ('public.warmth_link_joint_people', '', array['body'], ''), ('public.warmth_link_match_seats', '', array['lines'], ''),
+    ('public.warmth_link_cards', '', array['title', 'data', 'look'], ''), ('public.warmth_link_card_sheets', '', array['title', 'items'], ''), ('public.warmth_link_card_fills', '', array['answers'], ''), ('public.warmth_link_card_swaps', '', array['note'], ''), ('public.warmth_link_card_now', '', array['items'], ''),
+    ('public.warmth_link_days', '', array['title', 'body'], 'new.shared'), ('public.warmth_link_pairs', '', array['want'], ''), ('public.warmth_link_gifts', '', array['note', 'thanks'], ''), ('public.warmth_link_guests', '', array['name', 'avatar'], ''),
+    ('public.warmth_link_themes', '', array['name', 'note'], ''), ('public.warmth_link_sticker_packs', '', array['name'], ''), ('public.warmth_link_stickers', '', array['name'], ''), ('public.warmth_link_homes', '', array['pub'], ''), ('public.warmth_link_works', '', array['title', 'body', 'link', 'tags'], ''), ('public.warmth_link_home_notes', 'u', array['back'], ''),
+    ('public.warmth_link_party_rooms', '', array['cfg'], ''), ('public.warmth_link_party_chat', 'i', array['txt'], 'new.seat is not null'), ('public.warmth_link_party_drafts', '', array['txt'], ''), ('public.warmth_link_party_pages', 'i', array['txt'], 'not new.auto'),
+    ('warmth_air_private.shows', '', array['title'], ''), ('warmth_air_private.entries', 'i', array['words', 'artist', 'track'], ''),
+    ('warmth_table_private.games', '', array['title'], ''), ('warmth_table_private.pawns', '', array['name', 'career'], ''), ('warmth_table_private.saves', '', array['caption'], ''), ('warmth_studio_private.projects', 'i', array['title', 'body'], '')
+  ) x(t, ev, cols, cond) where to_regclass(x.t) is not null loop
+    foreach c in array r.cols loop
+      if not exists (select from pg_catalog.pg_attribute where attrelid = to_regclass(r.t) and attname = c and not attisdropped) then raise exception '暫停發言的清單寫錯了：% 沒有 %', r.t, c; end if;
+    end loop;
+    select string_agg(quote_ident(x), ', ') into c from unnest(r.cols) x;
+    execute format('create trigger warmth_link_hush_text before %s on %s for each row %s execute function public.warmth_link__hush_text(%s)',
+      case r.ev when 'i' then 'insert' when 'u' then 'update of ' || c else 'insert or update of ' || c end, r.t, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, (select string_agg(quote_literal(x), ', ') from unnest(r.cols) x));
   end loop;
 end $$;
 
@@ -146,7 +207,7 @@ language plpgsql security definer set search_path = '' as $$
 declare q public.warmth_link_quiet;
 begin
   if p is null then return; end if;
-  perform 1 from public.warmth_link_profiles where id = p for update;
+  perform 1 from public.warmth_link_profiles where id = p for no key update;   -- 不用 for update：好友正在傳訊息給他時會互相等
   if p_on then
     insert into public.warmth_link_quiet(user_id, why, searchable, requests_on) select id, array[p_why], searchable, requests_on from public.warmth_link_profiles where id = p
       on conflict (user_id) do update set why = case when p_why = any (public.warmth_link_quiet.why) then public.warmth_link_quiet.why else public.warmth_link_quiet.why || p_why end;
@@ -155,7 +216,7 @@ begin
     update public.warmth_link_quiet set why = array_remove(why, p_why) where user_id = p returning * into q;
     if q.user_id is not null and q.why = '{}' then
       delete from public.warmth_link_quiet where user_id = p;
-      update public.warmth_link_profiles set searchable = q.searchable, requests_on = q.requests_on where id = p;
+      update public.warmth_link_profiles set searchable = q.searchable and not public.warmth_link__minor(p), requests_on = q.requests_on where id = p;
     end if;
   end if;
 end $$;
@@ -172,13 +233,23 @@ end $$;
 drop trigger if exists warmth_link_quiet_keep on public.warmth_link_profiles;
 create trigger warmth_link_quiet_keep before update of searchable, requests_on on public.warmth_link_profiles for each row execute function public.warmth_link__quiet_keep();
 
+-- 不公開期間在隱私設定裡改的、看到的，都是這一份（20270403 的 warmth_link_privacy 會問）。p_options 空＝只看
+create or replace function public.warmth_link__quiet_pick(p uuid, p_options jsonb default null) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if p_options ?| array['requests', 'searchable'] then
+    update public.warmth_link_quiet set requests_on = coalesce((p_options ->> 'requests')::boolean, requests_on), searchable = coalesce((p_options ->> 'searchable')::boolean, searchable) where user_id = p;
+  end if;
+  return (select jsonb_build_object('requests', requests_on, 'searchable', searchable) from public.warmth_link_quiet where user_id = p);
+end $$;
+
 create or replace function public.warmth_link__is_quiet(p uuid) returns boolean
 language sql stable security definer set search_path = '' as $$ select exists (select from public.warmth_link_quiet where user_id = p) $$;
 
 create or replace function public.warmth_link__can(p uuid, k text) returns boolean
 language sql stable security definer set search_path = '' as $$
   select case when k in ('handle', 'uid', 'phone', 'group', 'card', 'strangers', 'mood') and public.warmth_link__minor(p) then false
-    when k in ('handle', 'uid', 'phone', 'group', 'strangers') and public.warmth_link__is_quiet(p) then false
+    when k in ('handle', 'uid', 'phone', 'group', 'card', 'strangers') and public.warmth_link__is_quiet(p) then false
     else coalesce((select (privacy ->> k)::boolean from public.warmth_link_profiles where id = p), k <> 'phone') end
 $$;
 
@@ -321,7 +392,15 @@ begin
   return jsonb_build_object('ok', true, 'list', out);
 end $$;
 
--- p_id 空＝除了這台以外全部；p_device＝這台的推播裝置編號（只有它會留著）
+-- 同一台裝置更新過瀏覽器，版本數字會變：比對時不看數字
+create or replace function public.warmth_link__ua(p text) returns text
+language sql immutable set search_path = '' as $$ select regexp_replace(coalesce(p, ''), '[0-9._]+', '', 'g') $$;
+-- 通知記得是哪一次登入開的（push 函式寫的）：登出那一台，就只停那一台
+do $$ begin
+  if to_regclass('public.warmth_push_subs') is not null then alter table public.warmth_push_subs add column if not exists session_id uuid; end if;
+end $$;
+
+-- p_id 空＝除了這台以外全部；p_device＝這台的推播裝置編號（只有它會留著）。空字串＝這台沒有開通知；沒帶＝不動通知（註銷流程自己會清）
 create or replace function public.warmth_link_device_drop(p_id uuid default null, p_device text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare u uuid := public.warmth_link__uid(); here uuid := public.warmth_link__session(); n integer; v_ua text;
@@ -334,9 +413,11 @@ begin
     get diagnostics n = row_count;
   exception when insufficient_privilege or undefined_table then raise exception 'LINK_LATER: 目前不能單獨登出，請改用登出其他裝置';
   end;
-  -- 登出的裝置不該再收到訊息通知
-  if to_regclass('public.warmth_push_subs') is not null and coalesce(p_device, '') <> '' and (p_id is null or v_ua is not null) then
-    begin execute 'delete from public.warmth_push_subs where user_id = $1 and device_id <> $2 and ($3 is null or ua = left($3, length(ua)))' using u, p_device, case when p_id is null then null else v_ua end;
+  -- 登出的裝置不該再收到訊息通知。沒記到是哪一次登入開的（以前開的，或那台後來重新登入過）：用裝置的樣子認
+  if to_regclass('public.warmth_push_subs') is not null and p_device is not null then
+    begin
+      execute $q$delete from public.warmth_push_subs s where s.user_id = $1 and s.device_id <> $2 and s.session_id is distinct from $3 and ($4 is null or s.session_id = $4
+        or ((s.session_id is null or not exists (select from auth.sessions a where a.id = s.session_id)) and coalesce(s.ua, '') <> '' and starts_with(public.warmth_link__ua($5), public.warmth_link__ua(s.ua))))$q$ using u, p_device, here, p_id, v_ua;
     exception when undefined_column then null; end;
   end if;
   perform public.warmth_link__wake((select array_agg(id) from public.warmth_link_profiles where user_id = u), 'devices');
@@ -359,19 +440,33 @@ begin
 exception when others then return null;   -- 時區或時間寫壞了：照常通知
 end $$;
 
+-- 一個人（或他設的待辦、膠囊、自動化）讓別人多出來的通知有上限：十分鐘兩千則、一天一萬則。五十人的群放一件待辦就是四十九則，不擋的話幾分鐘就能塞滿資料庫。
+-- 超過的只是不跳通知，內容照樣在。聊天的通知一個聊天室只有一則、重複用，不算。排程替誰跳的寫在 warmth.from。
+-- 推播全站一分鐘只送得出一百則（supabase/functions/push 的 TICK_MAX），先到期的先送，晚了半小時的就不送：一個人一次引起幾百則，大家的通知（角色傳的、日程提醒、
+-- 別人的訊息）就都卡在後面。所以每個人一分鐘只排五十則，多的一分鐘一分鐘往後排，別人的插得進來。私聊不用排：訊息一分鐘本來就最多三十則
 create or replace function public.warmth_link__push(p_ids uuid[], p_kind text, p_title text, p_body text, p_url text, p_tag text, p_after interval default interval '6 seconds') returns void
 language plpgsql security definer set search_path = '' as $$
+declare v_from uuid; a bigint; b bigint; n integer; chat boolean := p_kind = 'message' and starts_with(p_tag, 'room:');
 begin
   if to_regclass('public.warmth_push_queue') is null or coalesce(cardinality(p_ids), 0) = 0 then return; end if;
+  v_from := coalesce(nullif(current_setting('warmth.from', true), '')::uuid, public.warmth_link_my_pid());
+  select coalesce(sum(r.n) filter (where r.at > now() - interval '10 minutes'), 0), coalesce(sum(r.n), 0) into a, b from public.warmth_link_rate r where r.user_id = v_from and r.what = 'push' and r.at > now() - interval '1 day';
+  if not chat and (a >= 2000 or b >= 10000) then return; end if;
+  if v_from is null or (chat and cardinality(p_ids) < 3) then a := null; end if;
+  -- k.n＝這個人十分鐘裡已經引起幾則。聊天的那一種沒有記，從他還在哪些群說過話算
   execute $q$
-    insert into public.warmth_push_queue(id, user_id, device_id, kind, title, body, url, tag, due_at)
+    with k as (select $8 + (select count(*) from public.warmth_link_members m join public.warmth_link_profiles u on u.id = m.user_id
+        where $9 is not null and m.room_id in (select y.room_id from public.warmth_link_messages y where y.sender_id = $9 and y.kind <> 'system' and y.created_at > (select now() - interval '10 minutes')) and 'room:' || m.room_id <> $6
+          and exists (select from public.warmth_push_subs s where s.user_id = u.user_id)) n),
+    x as (insert into public.warmth_push_queue(id, user_id, device_id, kind, title, body, url, tag, due_at)
     select 'link:' || $6 || ':' || p.id, p.user_id, null, 'message', left(case when n.value ->> 'plain' = 'true' then '餘溫' else $3 end, 60), left(case when n.value ->> 'plain' = 'true' then '有新的通知' else $4 end, 120), $5, left('link:' || $6, 100),
-        greatest(now() + $7, public.warmth_link__rest(n.value, $2))
-      from public.warmth_link_profiles p left join public.warmth_link_prefs n on n.user_id = p.id and n.key = 'notify'
+        greatest(now() + $7 + coalesce((k.n + row_number() over (order by p.id) - 1) / 50, 0) * interval '1 minute', public.warmth_link__rest(n.value, $2))
+      from k cross join public.warmth_link_profiles p left join public.warmth_link_prefs n on n.user_id = p.id and n.key = 'notify'
      where p.id = any ($1) and exists (select from public.warmth_push_subs s where s.user_id = p.user_id) and coalesce(n.value ->> $2, 'true') <> 'false'
     on conflict (id) do update set title = excluded.title, body = excluded.body, url = excluded.url, due_at = excluded.due_at, sent_at = null, cancelled_at = null
-      where public.warmth_push_queue.sent_at is not null or public.warmth_push_queue.cancelled_at is not null
-  $q$ using p_ids, p_kind, p_title, p_body, p_url, p_tag, p_after;
+      where public.warmth_push_queue.sent_at is not null or public.warmth_push_queue.cancelled_at is not null or excluded.due_at < public.warmth_push_queue.due_at returning xmax = 0 fresh) select count(*) from x where fresh
+  $q$ into n using p_ids, p_kind, p_title, p_body, p_url, p_tag, p_after, a, case when chat then v_from end;
+  if not chat and v_from is not null and n > 0 then insert into public.warmth_link_rate(user_id, what, n) values (v_from, 'push', n); end if;
 exception when undefined_table or undefined_column or check_violation then null;   -- 推播沒裝好不能害訊息送不出去
 end $$;
 
@@ -441,6 +536,42 @@ do $$ begin
   end if;
 end $$;
 
+-- 使用者自己寫得進大段文字、圖片、檔案的表，都在寫進去之前秤重（20270404 的 __weigh）。以後加了新的表，也要加進這裡。
+-- 不秤的：系統訊息（上面有限次）、收回和刪除（滿了也要能刪）、只有短字或數字的表（各有筆數或次數的上限）、排程和伺服器寫的
+do $$ declare r record; begin
+  for r in select * from (values
+    ('warmth_link_messages', 'insert or update of body, meta', $w$new.kind <> 'system' and new.recalled_at is null$w$),
+    ('warmth_link_thumbs', 'insert', ''), ('warmth_friend_assets', 'insert', ''), ('warmth_link_copies', 'insert', ''), ('warmth_link_bundle_rows', 'insert', ''), ('warmth_link_later', 'insert', ''),
+    ('warmth_link_media_parts', 'insert', ''), ('warmth_link_prefs', 'insert or update of value', ''), ('warmth_link_guests', 'insert', ''),
+    ('warmth_link_profiles', 'update of avatar', 'new.avatar is distinct from old.avatar'), ('warmth_link_rooms', 'insert or update of avatar, was', 'new.avatar is not null or pg_column_size(new.was) > 4000'),
+    ('warmth_link_moments', 'insert or update of body, data', ''), ('warmth_link_moment_comments', 'insert', ''), ('warmth_link_yearbooks', 'insert', ''), ('warmth_link_asks', 'insert', ''),
+    ('warmth_link_joints', 'insert or update of body', ''), ('warmth_link_joint_people', 'update of body, media', ''),
+    ('warmth_link_den_lists', 'insert or update of v', ''), ('warmth_link_den_items', 'insert or update of v', ''),
+    ('warmth_link_cards', 'insert or update of data, look', ''), ('warmth_link_card_versions', 'insert or update of data, look', ''), ('warmth_link_card_kept', 'insert', ''),
+    ('warmth_link_card_sheets', 'insert or update of items', ''), ('warmth_link_card_fills', 'insert', ''), ('warmth_link_card_now', 'insert', ''), ('warmth_link_match_seats', 'update of lines, talk', ''),
+    ('warmth_groups', 'update of about, hello, questions, rules, bot', ''), ('warmth_group_joins', 'insert', ''), ('warmth_group_topics', 'insert or update of body', ''), ('warmth_group_replies', 'insert or update of body', ''),
+    ('warmth_group_news', 'insert or update of body', ''), ('warmth_group_signals', 'insert', ''), ('warmth_stage_signals', 'insert', ''),
+    ('warmth_link_wear', 'update of data', ''), ('warmth_link_wear_sets', 'insert', ''), ('warmth_link_themes', 'insert', ''), ('warmth_link_stickers', 'insert', ''),
+    ('warmth_mini_items', 'insert or update of title, body, data, vault', 'not new.gone'), ('warmth_mini_past', 'insert', ''), ('warmth_mini_marks', 'insert or update of value', ''), ('warmth_mini_apps', 'insert or update of config', ''),
+    ('warmth_mini_blobs', 'insert', ''), ('warmth_mini_thumbs', 'insert', ''), ('warmth_mini_file_parts', 'insert', ''), ('warmth_mini_programs', 'insert', ''),
+    ('warmth_draw_ink', 'insert', ''), ('warmth_draw_here', 'insert or update of live', 'new.live is not null'), ('warmth_study_tries', 'insert', ''),
+    ('warmth_link_homes', 'insert or update of draft, pub', ''), ('warmth_link_works', 'insert or update of body, prog, src', ''), ('warmth_link_home_notes', 'insert', '')
+  ) x(t, ev, cond) where to_regclass('public.' || x.t) is not null loop
+    execute format('drop trigger if exists warmth_weigh on public.%I', r.t);
+    execute format('create trigger warmth_weigh before %s on public.%I for each row %s execute function public.warmth_link__weigh(%s)', r.ev, r.t, case when r.cond <> '' then 'when (' || r.cond || ')' else '' end, case when r.t like '%\_den\_%' then '''gone''' else '' end);
+  end loop;
+  -- 刪一整張表格、改讀到哪裡，一次會重寫好幾千列
+  drop trigger if exists warmth_weigh_row on public.warmth_mini_items;
+  create trigger warmth_weigh_row before update on public.warmth_mini_items for each row execute function public.warmth_link__weigh('row');
+end $$;
+
+-- 停用、不公開、註銷中的人不接群主（20270413 的 __heir 和轉讓群主都問這一個）
+create or replace function public.warmth_link__can_own(p_top uuid, p_user uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.warmth_link__held(p_user, 'stop') is null and not public.warmth_link__is_quiet(p_user)
+    and not (public.warmth_link__minor(p_user) and exists (select from public.warmth_groups where room_id = p_top and enter <> 'invite'))
+$$;
+
 -- 帳號刪除時自己當群主的群：交給管理員或最早加入的人；只剩自己的群一起刪掉，不留沒人進得去的群
 create or replace function public.warmth_link__room_pass() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -481,8 +612,10 @@ begin
 end $$;
 
 /* ---------- 處理檢舉（只給營運後台） ---------- */
--- 下架或還原一則內容。回傳有沒有這種內容可以動
-create or replace function public.warmth_link__take(p_kind text, p_ref text, p_down boolean) returns boolean
+-- 下架或還原一則內容（p_who：誰寫的，同一份東西兩個人都寫了字的時候才用到）。回傳有沒有這種內容可以動。
+-- 新增一種可以檢舉的內容（warmth_link__reported_<種類>），這裡也要加：不加的話，滿 3 個人檢舉收起來之後就再也救不回來
+drop function if exists public.warmth_link__take(text, text, boolean);
+create or replace function public.warmth_link__take(p_kind text, p_ref text, p_down boolean, p_who uuid default null) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare m public.warmth_link_messages; who uuid; n integer := 0;
 begin
@@ -513,7 +646,25 @@ begin
   elsif p_kind = 'match' and p_ref ~ '^[0-9a-f-]{36}$' then update public.warmth_link_match_seats set hidden = p_down where p = p_ref::uuid; return true;
   elsif p_kind = 'theme' then update public.warmth_link_themes set hush = p_down where id::text = p_ref; return true;
   elsif p_kind = 'stickers' then update public.warmth_link_sticker_packs set hush = p_down where id::text = p_ref; return true;
-  elsif p_kind = 'forge' and p_ref ~ '^[0-9a-f-]{36}$' then if p_down then update public.warmth_mini_items set gone = true, changed = now() where id = p_ref::uuid; get diagnostics n = row_count; end if; return true;
+  elsif p_kind = 'forge' and p_ref ~ '^[0-9a-f-]{36}$' then   -- 下架的，寫的人和群的管理者都放不回來（pulled＝2）
+    select room_id into who from public.warmth_mini_items where id = p_ref::uuid and app = 'forge';
+    if who is not null then
+      n := public.warmth_link__mini_rev(who);
+      if p_down then update public.warmth_mini_items set gone = true, pulled = 2, changed = clock_timestamp(), rev = n where id = p_ref::uuid;
+      else update public.warmth_mini_items set gone = false, pulled = 0, changed = clock_timestamp(), rev = n where id = p_ref::uuid and gone and pulled = 2; end if;
+      perform public.warmth_link__mini_wake(who, '00000000-0000-0000-0000-000000000000');
+    end if; return true;
+  elsif p_kind = 'home' and p_ref ~ '^[0-9a-f-]{36}$' then
+    update public.warmth_link_homes set held_at = case when p_down then coalesce(held_at, now()) end where owner = p_ref::uuid returning owner into who;
+    perform public.warmth_link__wake(array[who], 'home'); return true;
+  elsif p_kind = 'work' and p_ref ~ '^[0-9a-f-]{36}$' then
+    update public.warmth_link_works set held_at = case when p_down then coalesce(held_at, now()) end where id = p_ref::uuid returning owner into who;
+    perform public.warmth_link__wake(array[who], 'home'); return true;
+  elsif p_kind = 'guest' and p_ref ~ '^[0-9]{1,18}$' then
+    update public.warmth_link_home_notes set held_at = case when p_down then coalesce(held_at, now()) end where id = p_ref::bigint returning home into who;
+    perform public.warmth_link__wake(array[who], 'home'); return true;
+  elsif p_kind = 'gift' and p_ref ~ '^[0-9a-f-]{36}$' then   -- 只拿掉被檢舉的那一句，禮物和另一個人寫的留著
+    if p_down then update public.warmth_link_gifts set note = case when from_id = p_who then '' else note end, thanks = case when to_id = p_who then '' else thanks end where id = p_ref::uuid; end if; return true;
   end if;
   return false;
 end $$;
@@ -528,18 +679,21 @@ $$;
 
 create or replace function public.warmth_link_desk(p_state text default 'open', p_before timestamptz default null, p_who uuid default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare rows jsonb;
+declare rows jsonb; n integer;
 begin
-  select coalesce(jsonb_agg(z.j order by z.at desc), '[]'::jsonb) into rows from (
+  -- 三張檢舉表整份只讀兩次：一次數次數（f），一次拿這一頁的內容。每一筆都回頭重讀的話，檢舉一多後台就打不開
+  with f as materialized (select x.src, x.id, x.reporter, x.target, x.kind, x.ref, x.state, x.at from public.warmth_link__desk_rows() x),
+  p as (select f.src, f.id from f where (p_state is null or (p_state = 'open') = (f.state = 'open')) and (p_before is null or f.at < p_before) and (p_who is null or f.target = p_who) order by f.at desc limit 40)
+  select (select count(*) from f where state = 'open'), coalesce(jsonb_agg(z.j order by z.at desc), '[]'::jsonb) into n, rows from (
     select d.at, jsonb_build_object('src', d.src, 'id', d.id, 'kind', d.kind, 'ref', d.ref, 'reason', d.reason, 'note', d.note, 'evidence', d.evidence, 'state', d.state, 'at', d.at, 'done', d.done_at,
-        'same', (select count(distinct x.reporter) from public.warmth_link__desk_rows() x where x.kind = d.kind and x.ref = d.ref),
-        'reporter', (select jsonb_build_object('id', a.id, 'nickname', a.nickname, 'handle', a.handle, 'n', (select count(*) from public.warmth_link__desk_rows() x where x.reporter = a.id), 'kept', (select count(*) from public.warmth_link__desk_rows() x where x.reporter = a.id and x.state = 'kept')) from public.warmth_link_profiles a where a.id = d.reporter),
+        'same', (select count(distinct x.reporter) from f x where x.kind = d.kind and x.ref = d.ref),
+        'reporter', (select jsonb_build_object('id', a.id, 'nickname', a.nickname, 'handle', a.handle, 'n', (select count(*) from f x where x.reporter = a.id), 'kept', (select count(*) from f x where x.reporter = a.id and x.state = 'kept')) from public.warmth_link_profiles a where a.id = d.reporter),
         -- 匿名提問：證據裡不放是誰，只有後台查得到
-        'target', (select jsonb_build_object('id', a.id, 'nickname', a.nickname, 'handle', a.handle, 'minor', public.warmth_link__minor(a.id), 'removed', (select count(*) from public.warmth_link__desk_rows() x where x.target = a.id and x.state = 'removed'),
+        'target', (select jsonb_build_object('id', a.id, 'nickname', a.nickname, 'handle', a.handle, 'minor', public.warmth_link__minor(a.id), 'removed', (select count(*) from f x where x.target = a.id and x.state = 'removed'),
             'holds', (select coalesce(jsonb_agg(jsonb_build_object('id', h.id, 'level', h.level, 'until', h.until, 'reason', h.reason, 'at', h.at, 'live', h.lifted_at is null and (h.until is null or h.until > now())) order by h.id desc), '[]'::jsonb) from public.warmth_link_holds h where h.user_id = a.id))
           from public.warmth_link_profiles a where a.id = public.warmth_link__desk_who(d.kind, d.ref, d.target))) j
-      from public.warmth_link__desk_rows() d where (p_state is null or (p_state = 'open') = (d.state = 'open')) and (p_before is null or d.at < p_before) and (p_who is null or d.target = p_who) order by d.at desc limit 40) z;
-  return jsonb_build_object('list', rows, 'open', (select count(*) from public.warmth_link__desk_rows() where state = 'open'));
+      from p join public.warmth_link__desk_rows() d on d.src = p.src and d.id = p.id) z;
+  return jsonb_build_object('list', rows, 'open', n);
 end $$;
 
 create or replace function public.warmth_link__desk_who(p_kind text, p_ref text, p_target uuid) returns uuid
@@ -568,8 +722,9 @@ begin
   if act is null or act not in ('keep', 'remove') then raise exception 'LINK_BAD: 選一個處理方式'; end if;
   if lv is not null and lv not in ('warn', 'mute', 'hide', 'stop') then raise exception 'LINK_BAD: 沒有這種限制'; end if;
   who := public.warmth_link__desk_who(d.kind, d.ref, d.target);
-  what := case d.kind when 'message' then '訊息' when 'moment' then '動態' when 'mcomment' then '留言' when 'ask' then '提問' when 'card' then '名片' when 'list' then '坑單' when 'match' then '配對名片' when 'theme' then '主題' when 'stickers' then '貼圖' when 'forge' then '小程式' when 'party' then '派對發言' else '帳號' end;
-  done := d.kind <> 'account' and public.warmth_link__take(d.kind, d.ref, act = 'remove');
+  what := case d.kind when 'message' then '訊息' when 'moment' then '動態' when 'mcomment' then '留言' when 'ask' then '提問' when 'card' then '名片' when 'list' then '坑單' when 'match' then '配對名片' when 'theme' then '主題' when 'stickers' then '貼圖' when 'forge' then '小程式' when 'party' then '派對發言'
+    when 'home' then '主頁' when 'work' then '作品' when 'guest' then '主頁留言' when 'gift' then '禮物附的話' when 'account' then '帳號' else '內容' end;
+  done := d.kind <> 'account' and public.warmth_link__take(d.kind, d.ref, act = 'remove', who);
   if act = 'remove' and lv is not null and who is not null then
     upto := case when lv = 'warn' or days < 1 then null else now() + make_interval(days => least(days, 3650)) end;
     insert into public.warmth_link_holds(user_id, level, until, reason) values (who, lv, upto, why);
@@ -626,7 +781,8 @@ $$;
 create or replace function public.warmth_link__export_safety(p_me uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'reports', (select coalesce(jsonb_agg(jsonb_build_object('kind', d.kind, 'reason', d.reason, 'note', d.note, 'content', d.evidence, 'state', d.state, 'at', d.at) order by d.at), '[]'::jsonb) from public.warmth_link__desk_rows() d where d.reporter = p_me),
+    -- 證據裡只給後台看的（desk）不給；派對的證據可能是這一題的答案、猜中的人才看得到的話，也不給
+    'reports', (select coalesce(jsonb_agg(jsonb_build_object('kind', d.kind, 'reason', d.reason, 'note', d.note, 'content', case when d.src = 'p' then '{}'::jsonb else d.evidence - 'desk' end, 'state', d.state, 'at', d.at) order by d.at), '[]'::jsonb) from public.warmth_link__desk_rows() d where d.reporter = p_me),
     'notices', (select coalesce(jsonb_agg(jsonb_build_object('title', title, 'body', body, 'at', at) order by id), '[]'::jsonb) from public.warmth_link_letters where user_id = p_me),
     'holds', (select coalesce(jsonb_agg(jsonb_build_object('level', level, 'reason', reason, 'at', at, 'until', until, 'lifted', lifted_at) order by id), '[]'::jsonb) from public.warmth_link_holds where user_id = p_me))
 $$;
@@ -643,8 +799,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare o jsonb; x jsonb;
 begin
   select coalesce(jsonb_agg(jsonb_build_object('emoji', e.emoji, 'text', left(m.body, 80), 'room', public.warmth_link__room_called(p_me, m.room_id), 'at', m.created_at) order by m.id), '[]'::jsonb) into x
-    from public.warmth_friend_reactions e join public.warmth_link_messages m on m.id = e.mid join public.warmth_link_members b on b.room_id = m.room_id and b.user_id = p_me
-   where e.pid = p_me and m.recalled_at is null and m.id > b.cleared_before_id;
+    from public.warmth_friend_reactions e join public.warmth_link_messages m on m.id = e.mid where e.pid = p_me and public.warmth_link__sees(m, p_me);
   o := jsonb_build_object('reactions', x);
   select coalesce(jsonb_agg(jsonb_build_object('kind', case p.kind when 'transfer' then '轉帳' else '紅包' end, 'to', case when p.to_id is null then null else public.warmth_link__called(p_me, p.room_id, p.to_id) end,
       'room', public.warmth_link__room_called(p_me, p.room_id), 'total', p.total, 'claimed', p.claimed_total, 'refunded', p.refunded, 'note', p.note, 'at', p.created_at) order by p.id), '[]'::jsonb) into x
@@ -712,11 +867,11 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__gate', 'warmth_link__uid', 'warmth_link__held', 'warmth_link__self_id', 'warmth_link__until', 'warmth_link__me', 'warmth_link__hush',
-    'warmth_link__quiet_set', 'warmth_link__quiet_keep', 'warmth_link__is_quiet', 'warmth_link__can', 'warmth_link__moment_lets', 'warmth_link__fading',
+    'warmth_link__gate', 'warmth_link__uid', 'warmth_link__held', 'warmth_link__self_id', 'warmth_link__until', 'warmth_link__me', 'warmth_link__hush', 'warmth_link__wrote', 'warmth_link__hush_text',
+    'warmth_link__quiet_set', 'warmth_link__quiet_keep', 'warmth_link__quiet_pick', 'warmth_link__is_quiet', 'warmth_link__can', 'warmth_link__moment_lets', 'warmth_link__fading',
     'warmth_link__brief', 'warmth_link_fading', 'warmth_link__room_called', 'warmth_link_ai_center', 'warmth_link_ai_stop', 'warmth_link__ai_noted',
-    'warmth_link_ai_read', 'warmth_link__session', 'warmth_link_devices', 'warmth_link_device_drop', 'warmth_link__rest', 'warmth_link__push',
-    'warmth_link__room_new', 'warmth_link__pester', 'warmth_link__room_pass', 'warmth_link__export_play', 'warmth_link__room_left', 'warmth_link__room_back', 'warmth_link__letter', 'warmth_link_standing', 'warmth_link__take',
+    'warmth_link_ai_read', 'warmth_link__session', 'warmth_link_devices', 'warmth_link__ua', 'warmth_link_device_drop', 'warmth_link__rest', 'warmth_link__push',
+    'warmth_link__room_new', 'warmth_link__pester', 'warmth_link__can_own', 'warmth_link__room_pass', 'warmth_link__export_play', 'warmth_link__room_left', 'warmth_link__room_back', 'warmth_link__letter', 'warmth_link_standing', 'warmth_link__take',
     'warmth_link__desk_rows', 'warmth_link_desk', 'warmth_link__desk_who', 'warmth_link_desk_do', 'warmth_link_safety_sweep', 'warmth_link__export_me',
     'warmth_link__export_safety', 'warmth_link__export_rooms', 'warmth_link_export', 'warmth_link_export_read']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);

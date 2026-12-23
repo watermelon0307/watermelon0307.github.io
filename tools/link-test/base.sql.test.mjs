@@ -12,6 +12,16 @@ await withRoomDatabase('20270404_warmth_link_base.sql', async ({ db, person, loa
   const pal = async (x, y) => { await x.call('request', y.code, ''); const q = (await y.call('requests')).incoming.find((r) => r.from.id === x.id); return (await y.call('respond', q.id, true)).room }
   const ab = await pal(a, b); await pal(a, c)
 
+  // ---------- 名字 ----------
+  const blank = '\u200b\u200d\u2060\u3164', flip = '\u202e', tall = 'Z' + '\u0335\u0342'.repeat(12)
+  assert.equal((await (await person(blank)).call('hello')).nickname, '旅人', '看不見的字不能當名字'); await fails(a.call('profile_set', blank), 'LINK_BAD')
+  assert.match(await one('select name v from public.warmth_link_rooms where id = $1', (await a.call('group_create', blank, [b.id, c.id])).room), /藍瀨/, '沒寫群名就用大家的名字')
+  assert.equal((await a.call('profile_set', '小安' + flip + 'txt')).nickname, '小安txt', '不能把旁邊的字倒過來'); assert.equal([...(await a.call('profile_set', tall)).nickname].length, 4, '疊很多層的符號最多三層')
+  for (const n of ['👩‍💻', '❤️', 'ที่นี่', 'Việt Nam', 'نام‌ها']) assert.equal((await a.call('profile_set', n)).nickname, n); await a.call('profile_set', '小安')
+  await db.query(`update public.warmth_link_profiles set nickname = $2 where id = $1`, [c.id, blank]); await db.query(`update public.warmth_link_profiles set nickname = $2 where id = $1`, [b.id, '藍' + flip + '瀨']); await load()
+  assert.equal((await c.call('hello')).nickname, '旅人'); assert.equal((await b.call('hello')).nickname, '藍瀨'); await c.call('profile_set', 'Akira')
+  ok('名字：看不見的、會把旁邊倒過來的、疊很多層的都收拾好，表情和各國文字照舊')
+
   // ---------- 設定 ----------
   await a.call('pref_set', 'draft:' + ab, JSON.stringify({ text: '晚點說' }))
   assert.deepEqual((await a.call('prefs', 'draft:'))['draft:' + ab].v, { text: '晚點說' })

@@ -272,6 +272,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
     tokens.set(token, { uid: String(u.id), exp: now() + 5 * 60_000 });
     return String(u.id);
   }
+  // 這是哪一次登入（憑證的簽章已經由 /auth/v1/user 驗過，這裡只讀欄位）：在「登入裝置」登出那一台時，資料庫才知道要停哪一個（20270505）
+  function sessionOf(req: Request): string | null {
+    try { const s = String(JSON.parse(atob((req.headers.get("authorization") || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).session_id || ""); return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s) ? s : null; } catch { return null; }
+  }
   function limited(uid: string, perMin = 30) {
     const t = now(), a = (usage.get(uid) || []).filter((x) => t - x < 60_000);
     if (a.length >= perMin) return true;
@@ -392,7 +396,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
       try { if (unb64u(p256dh).length !== 65 || unb64u(auth).length < 16) throw new Error("x"); } catch { return fail(req, 400, "keys", "推播金鑰格式不對"); }
       if (!(await vapid())) return fail(req, 503, "not_ready", st.vapidErr || "推播後端還沒準備好");
       await db("warmth_push_subs?endpoint=eq." + q(endpoint), { method: "DELETE" });   // 同一個推播網址只留一筆（換帳號登入時搬過來）
-      const w = await db("warmth_push_subs?on_conflict=user_id,device_id", { method: "POST", body: { user_id: uid, device_id: dev, endpoint, p256dh, auth, ua: String(req.headers.get("user-agent") || "").slice(0, 200), fail_count: 0 }, prefer: "resolution=merge-duplicates,return=minimal" });
+      const row = { user_id: uid, device_id: dev, endpoint, p256dh, auth, ua: String(req.headers.get("user-agent") || "").slice(0, 200), fail_count: 0 }, sid = sessionOf(req);
+      const put = (b: Record<string, unknown>) => db("warmth_push_subs?on_conflict=user_id,device_id", { method: "POST", body: b, prefer: "resolution=merge-duplicates,return=minimal" });
+      let w = await put({ ...row, session_id: sid });
+      if (w.status === 400) w = await put(row);   // 資料庫還沒有 session_id 這一欄
       if (!w.ok) return fail(req, 502, "db", "存不進訂閱（" + w.status + "）");
       // 每個帳號最多 MAX_SUBS 台：多的刪最舊的（還沒送的排程一起刪）
       const all = await db("warmth_push_subs?user_id=eq." + q(uid) + "&select=id,device_id,created_at&order=created_at.desc");
@@ -427,7 +434,10 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
           if (!w.ok) return fail(req, 502, "db", "排程沒有存進去（" + w.status + "）");
         }
       }
-      const s = await db("warmth_push_subs?user_id=eq." + q(uid) + "&device_id=eq." + q(dev) + "&select=id");
+      // 順便記下這台現在是哪一次登入：重新登入過，編號就換了
+      const mine = "warmth_push_subs?user_id=eq." + q(uid) + "&device_id=eq." + q(dev) + "&select=id", sid = sessionOf(req);
+      let s = sid ? await db(mine, { method: "PATCH", body: { session_id: sid }, prefer: "return=representation" }) : null;
+      if (!s || !s.ok) s = await db(mine);
       return json(req, 200, { ok: true, scheduled: items.length, dropped: c.dropped, subscribed: !!(s.ok && Array.isArray(s.data) && s.data.length) });
     }
     // /test

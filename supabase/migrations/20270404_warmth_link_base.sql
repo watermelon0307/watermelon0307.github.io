@@ -8,6 +8,20 @@
 begin;
 set local lock_timeout = '5s';
 
+/* ---------- 一行的短字：暱稱、備註、群名、標題 ---------- */
+-- 換掉 20270104 的那一個。除了控制字元，也拿掉會把旁邊的字倒過來的方向記號、看不見的字，疊很多層的符號最多留三層。
+-- 整句都是看不見的字就當作沒寫：不然會有人的名字是一片空白，看不出是誰。表情要用的 200D、FE0F 和阿拉伯文要用的 200C 留著。
+create or replace function public.warmth_link__line(p text, p_max integer) returns text
+language sql immutable set search_path = '' as $$
+  select case when t ~ '[^\s\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0]' then t else '' end
+    from (select left(btrim(regexp_replace(regexp_replace(regexp_replace(coalesce(p, ''), '[\x01-\x1F\x7F\u0085\u2028\u2029]+', ' ', 'g'),
+      '[\u200B\u202A-\u202E\u2060-\u206F\uFEFF]+', '', 'g'),
+      '([\u0300-\u036F\u0483-\u0489\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]{3})[\u0300-\u036F\u0483-\u0489\u0E31\u0E34-\u0E3A\u0E47-\u0E4E\u1AB0-\u1AFF\u1DC0-\u1DFF\u20D0-\u20FF\uFE20-\uFE2F]+', '\1', 'g')), p_max) as t) x
+$$;
+-- 以前就取好的名字也照新的規則整理一次
+update public.warmth_link_profiles set nickname = coalesce(nullif(public.warmth_link__line(nickname, 24), ''), '旅人') where nickname <> public.warmth_link__line(nickname, 24);
+update public.warmth_link_rooms set name = public.warmth_link__line(name, 30) where kind = 'group' and name <> public.warmth_link__line(name, 30);
+
 /* ---------- 設定：跟著帳號走的小東西（草稿、常用回覆、裝扮、通知偏好） ---------- */
 create table if not exists public.warmth_link_prefs (
   user_id uuid not null references public.warmth_link_profiles(id) on delete cascade,
@@ -37,7 +51,8 @@ begin
   if p_value is null or jsonb_typeof(p_value) = 'null' then delete from public.warmth_link_prefs where user_id = me and key = p_key;
   else
     if old.key is null and (select count(*) from public.warmth_link_prefs where user_id = me) >= 600 then raise exception 'LINK_LIMIT: 存的東西太多了，先清掉一些舊的'; end if;
-    insert into public.warmth_link_prefs(user_id, key, value, at) values (me, p_key, p_value, stamp) on conflict (user_id, key) do update set value = excluded.value, at = excluded.at;
+    if old.key is null then insert into public.warmth_link_prefs(user_id, key, value, at) values (me, p_key, p_value, stamp);
+    else update public.warmth_link_prefs set value = p_value, at = stamp where user_id = me and key = p_key; end if;   -- 分開寫：改舊的只算變大的部分（__weigh）
   end if;
   perform public.warmth_link__wake(array[me], 'prefs');
   return jsonb_build_object('key', p_key, 'v', p_value, 'at', stamp);
@@ -45,7 +60,7 @@ end $$;
 
 /* ---------- 空間上限：寫在表裡，店主在 Supabase 後台改了數字就生效，不用重新部署 ---------- */
 -- 照片、影片和檔案都存在資料庫裡。免費方案的資料庫上限是 500 MB，超過會整個變成唯讀（聊天、錢包、存檔都不能寫），
--- 所以先停在 400：到了這裡只是不收新的照片和檔案，文字照常。升級方案之後把 database 改大（例如 7000），其他幾項也可以跟著放寬。
+-- 所以先停在 400：到了這裡只是不收新的照片和檔案，文字照常（文字也到 460 才停，不讓它走到唯讀）。升級方案之後把 database 改大（例如 7000），其他幾項也可以跟著放寬。
 create table if not exists public.warmth_link_limits (
   name text primary key check (name ~ '^[a-z_]{2,30}$'),
   mb integer not null check (mb between 1 and 1000000),
@@ -57,15 +72,135 @@ insert into public.warmth_link_limits(name, mb, about) values
   ('room', 60, '每個聊天室小程式裡的照片'),
   ('chat', 120, '每個人在聊天裡傳過的檔案、影片和錄音'),
   ('files', 100, '每個聊天室的檔案庫'),
-  ('files_person', 200, '每個人放進所有檔案庫的總量')
+  ('files_person', 200, '每個人放進所有檔案庫的總量'),
+  ('day', 80, '每個人連續 24 小時裡放進來的所有東西（文字、照片、檔案；放了又刪的也算）')
 on conflict (name) do nothing;
--- 這一類（p_name）已經用了 p_used，再放 p_add 位元組放不放得下；放不下就擋下來。p_full＝這一類滿了要說的話，%s 換成上限的 MB
-create or replace function public.warmth_link__fits(p_name text, p_used bigint, p_add bigint, p_full text default '') returns void
-language plpgsql stable security definer set search_path = '' as $$
-declare lim integer := (select mb from public.warmth_link_limits where name = p_name); whole integer := (select mb from public.warmth_link_limits where name = 'database');
+-- 不會跟著交易退回的計數（下面兩支用；為什麼要這樣記，見 __weigh）
+do $$ declare t text; begin
+  foreach t in array array(select 'warmth_link_meter_' || i from generate_series(0, 127) i) || 'warmth_link_meter_ok'::text loop
+    execute format('create sequence if not exists public.%I', t);
+    execute format('revoke all on sequence public.%I from public, anon, authenticated, service_role', t);
+  end loop;
+end $$;
+-- 這一類（p_name）已經用了 p_used，再放 p_add 位元組放不放得下；放不下就擋下來。p_full＝這一類滿了要說的話，%s 換成上限的 MB。
+-- p_spare＝可以多用百分之幾：照片停了之後，文字還有一點餘地
+drop function if exists public.warmth_link__fits(text, bigint, bigint, text);
+create or replace function public.warmth_link__fits(p_name text, p_used bigint, p_add bigint, p_full text default '', p_spare integer default 0) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare lim integer := (select mb from public.warmth_link_limits where name = p_name); whole bigint := (select mb::bigint * 1048576 from public.warmth_link_limits where name = 'database'); size bigint;
 begin
-  if p_used + p_add > lim::bigint * 1048576 then raise exception 'LINK_LIMIT: %', replace(p_full, '%s', lim::text); end if;
-  if pg_catalog.pg_database_size(pg_catalog.current_database()) + p_add > whole::bigint * 1048576 then raise exception 'LINK_FULL: 伺服器的空間快滿了，暫時不能放新的照片和檔案'; end if;
+  if p_used + p_add > lim * 10485.76 * (100 + p_spare) then raise exception 'LINK_LIMIT: %', replace(p_full, '%s', lim::text); end if;
+  size := pg_catalog.pg_database_size(pg_catalog.current_database()) + p_add;
+  perform setval('public.warmth_link_meter_ok', case when size <= whole then extract(epoch from clock_timestamp())::bigint + 20 else 1 end);   -- 量過放得下：20 秒內的小東西不用再量
+  if size > whole / 100 * (100 + p_spare) then raise exception 'LINK_FULL: 伺服器的空間快滿了，暫時不能放新的東西'; end if;
+end $$;
+
+/* ---------- 次數與份量 ---------- */
+-- 跟 20270109 的一樣，差別是記法：一分鐘 900 次以前是 900 列，一個帳號光是計次一天就能寫幾百 MB。現在上限大的，同一小段時間（期限的二十分之一）
+-- 併成一列、n 是次數；上限小的還是一次一列。過期的在下次用到時清掉，再也沒用到的由每天的 __base_sweep 清
+alter table public.warmth_link_rate add column if not exists n bigint not null default 1;
+create or replace function public.warmth_link__hit(p_me uuid, p_what text, p_max integer, p_span interval, p_msg text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare t timestamptz;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(p_me::text || p_what, 0));
+  t := clock_timestamp();
+  if (select coalesce(sum(n), 0) from public.warmth_link_rate where user_id = p_me and what = p_what and at > t - p_span) >= p_max then raise exception 'LINK_RATE: %', p_msg; end if;
+  if p_max > 40 then
+    update public.warmth_link_rate set n = n + 1 where ctid = (select r.ctid from public.warmth_link_rate r where r.user_id = p_me and r.what = p_what and r.at > t - p_span / 20 order by r.at desc limit 1);
+    if found then return; end if;
+  end if;
+  delete from public.warmth_link_rate where user_id = p_me and what = p_what and at < t - greatest(p_span, interval '2 days');
+  insert into public.warmth_link_rate(user_id, what, at) values (p_me, p_what, t);
+end $$;
+
+-- 每一張會長大的表，寫進去「之前」都在這裡秤重（哪些表：20270505）。只看各種東西自己的次數不夠：幾十種加起來、放了又刪、改了又改，一天寫得了好幾 GB。
+-- · 一天：新放的，加上改舊的時候變大的部分，連續 24 小時最多 day MB。放滿了還是能收回、能刪。
+-- · 一小時：寫進磁碟的也最多 day MB，沒成功的也算（改舊的算一半：舊的那一份整理過就能再用）。寫到一半被退回，佔掉的磁碟不會馬上還，次數和上面那個卻跟著退回去了：
+--   同一個壞請求一直送，十幾秒就能塞滿 500 MB。sequence 不會跟著退回，所以記在 128 個 sequence 裡：每個人每小時換兩個，兩個都滿了才算——別人剛好跟塞滿的人撞到其中一個，不會被連累。
+-- · 不到 8 KB 的（文字）兩種上限和整個資料庫都多讓 15%：照片放滿了還能說話。沒有變大的（刪除、改短）讓 50%：文字也停了還能刪。
+-- · 以 8 KB 為一格，不滿一格的照比例抽；沒抽到的，同一個請求只看第一次有沒有滿。
+-- · 排程、AI 代寫、註銷不算在誰頭上（沒有 auth.uid()）。
+create or replace function public.warmth_link__weigh() returns trigger
+language plpgsql volatile security definer set search_path = '' as $$
+declare size bigint := 400; kept bigint := 0; wrote bigint := 400; r double precision := random(); a integer; b integer;
+  me uuid; sec bigint := extract(epoch from clock_timestamp())::bigint; base bigint := (sec / 3600) << 24; h bigint; slot regclass; t bigint; tick bigint; used bigint;
+begin
+  if tg_nargs = 0 or tg_argv[0] <> 'row' then   -- row＝大段內容沒有動，只重寫那一列本身（改編號、刪除、復原；一次可能好幾千列）
+    size := pg_column_size(new); size := size + 400 + least(size / 4, 2048);   -- 索引和分段存放的零頭，照實際量的加
+    kept := size; wrote := size;
+    if tg_op = 'UPDATE' then
+      kept := octet_length(new::text) - octet_length(old::text);
+      if tg_nargs > 0 then if old.gone is null and new.gone is not null then kept := kept - 100; end if; end if;   -- 坑單的刪除是在同一列記一筆「刪掉了」
+      kept := greatest(kept, 0); wrote := greatest(size / 2, kept);
+    end if;
+  end if;
+  a := floor(wrote / 8192.0 + r); b := floor(kept / 8192.0 + r);
+  if a = 0 and current_setting('warmth.weighed', true) = '1' then return new; end if;
+  select id into me from public.warmth_link_profiles where user_id = auth.uid();
+  if me is null then return new; end if;
+  h := hashtextextended(me::text, base + 'public.warmth_link_rate'::regclass::oid::bigint);
+  foreach slot in array array['public.warmth_link_meter_' || (h & 63), 'public.warmth_link_meter_' || (64 + ((h >> 6) & 63))]::regclass[] loop
+    if a > 0 then
+      select max(nextval(slot)) into t from generate_series(1, a);
+      if t < base then t := setval(slot, base + a); end if;   -- 新的一個小時
+    else t := greatest(pg_sequence_last_value(slot), base); end if;
+    tick := least(tick, t);
+  end loop;
+  used := (tick - base) * 8192;
+  if kept > 0 then used := greatest(used, (select coalesce(sum(n), 0) from public.warmth_link_rate where user_id = me and what = 'bytes' and at > now() - interval '1 day') + b * 8192); end if;
+  -- 滿了、平均每多 1 MB、或 20 秒內沒有人量過：連整個資料庫一起看
+  if used + 8192 > (select mb from public.warmth_link_limits where name = 'day') * 1048576::bigint or random() * 128 < a or coalesce(pg_sequence_last_value('public.warmth_link_meter_ok'), 0) < sec then
+    perform public.warmth_link__fits('day', used, 8192, '今天放的東西太多了（一天最多 %s MB），晚一點再繼續', case when size >= 8192 then 0 when kept = 0 then 50 else 15 end);
+  end if;
+  if b > 0 then   -- 自己的另一個請求正在記就不等它，另開一列
+    update public.warmth_link_rate set n = n + b * 8192 where ctid = (select x.ctid from public.warmth_link_rate x where x.user_id = me and x.what = 'bytes' and x.at > now() - interval '1 hour' order by x.at desc limit 1 for update skip locked);
+    if not found then insert into public.warmth_link_rate(user_id, what, n) values (me, 'bytes', b * 8192); end if;
+  end if;
+  perform set_config('warmth.weighed', '1', true);
+  return new;
+end $$;
+
+/* ---------- 叫醒：告訴那些人的裝置有新東西 ---------- */
+-- 20270109 的那一支，多了「先記著」。排程一輪會處理很多聊天室，每處理一個就叫一次的話，那些人的那一列從第一個開始鎖到整輪做完，這段時間誰傳訊息
+-- 給他們都卡住；同一列在一個交易裡改幾百次也越改越慢。所以排程先 set_config('warmth.wakes', ';', true)，最後 __wake_all() 一次叫完。
+-- 一個人十分鐘最多叫醒 90,000 人次（「正在輸入」和「看到哪裡」超過 20,000 就先停），再多的不叫：每叫一次，對方的手機就重新讀一次聊天列表。
+-- 正常玩到底也用不完：十六個人同行、一直走不停，十分鐘是 56,000。
+-- 五十人的群裡一直切換「正在輸入」、一直刪掉又復原，一個人就能讓整個伺服器忙不過來。內容照樣存好，對方下次讀取就看得到。
+create or replace function public.warmth_link__wake(ids uuid[], what text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare held text := coalesce(current_setting('warmth.wakes', true), ''); one text; me uuid; used bigint; topic_ text := what;
+begin
+  if held <> '' then
+    one := what || '=' || array_to_string(ids, ',') || ';';
+    if strpos(held, ';' || one) = 0 then perform set_config('warmth.wakes', held || one, true); end if;
+    return;
+  end if;
+  if coalesce(cardinality(ids), 0) = 0 then return; end if;
+  if auth.uid() is not null then select id into me from public.warmth_link_profiles where user_id = auth.uid(); end if;   -- 排程和 AI 代寫不算在誰頭上
+  if me is not null then
+    select coalesce(sum(r.n), 0) into used from public.warmth_link_rate r where r.user_id = me and r.what = 'wake' and r.at > now() - interval '10 minutes';
+    if used > (case when topic_ in ('typing', 'read') then 20000 else 90000 end) then return; end if;
+    -- 兩分鐘記一列。自己的另一個請求正在記就不等它，另開一列
+    update public.warmth_link_rate x set n = x.n + cardinality(ids) where x.ctid = (select r.ctid from public.warmth_link_rate r where r.user_id = me and r.what = 'wake' and r.at > now() - interval '2 minutes' order by r.at desc limit 1 for update skip locked);
+    if not found then
+      delete from public.warmth_link_rate x where x.ctid = any (array(select r.ctid from public.warmth_link_rate r where r.user_id = me and r.what = 'wake' and r.at < now() - interval '10 minutes' for update skip locked));
+      insert into public.warmth_link_rate(user_id, what, n) values (me, 'wake', cardinality(ids));
+    end if;
+  end if;
+  update public.warmth_friend_pulse set rev = rev + 1, topic = topic_ where pid in (select pid from public.warmth_friend_pulse where pid = any (ids) order by pid for update);
+end $$;
+create or replace function public.warmth_link__wake_all() returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare r record; held text := coalesce(current_setting('warmth.wakes', true), '');
+begin
+  perform set_config('warmth.wakes', '', true); perform set_config('lock_timeout', '300ms', true);
+  for r in select split_part(x, '=', 1) what, array_agg(distinct i::uuid) ids from unnest(string_to_array(held, ';')) x, unnest(string_to_array(split_part(x, '=', 2), ',')) i where i <> '' group by 1 order by 1 loop
+    begin perform public.warmth_link__wake(r.ids, r.what);
+    exception when lock_not_available then   -- 有幾個人的那一列正被別人改著（那邊做完也會叫到他）：叫得到的先叫，不要整批作廢
+      update public.warmth_friend_pulse set rev = rev + 1, topic = r.what where pid in (select pid from public.warmth_friend_pulse where pid = any (r.ids) for update skip locked);
+    end;
+  end loop;
 end $$;
 
 /* ---------- 個人媒體：名片、主頁、朋友圈用的圖片、聲音、短影片 ---------- */
@@ -215,7 +350,8 @@ begin
   perform public.warmth_link__hit(p_me, 'report', 10, interval '1 day', '今天的檢舉已達上限');
   insert into public.warmth_link_reports(reporter, target, kind, ref, reason, note, evidence) values (p_me, p_target, p_kind, p_ref, p_reason, left(coalesce(p_note, ''), 300), coalesce(p_evidence, '{}'))
     on conflict (reporter, kind, ref) do update set reason = excluded.reason, note = excluded.note, at = now(), state = 'open';
-  return (select count(distinct reporter) from public.warmth_link_reports where kind = p_kind and ref = p_ref);
+  -- 幾個不同的人檢舉了，滿 3 個就先收起來。後台處理過的（done_at 有值）不再算：判過沒事的，同一批人再按一次不能又把它收起來
+  return (select count(distinct reporter) from public.warmth_link_reports where kind = p_kind and ref = p_ref and done_at is null);
 end $$;
 
 /* ---------- AI 讀取授權：一個聊天室、一個用途、一個人，各自同意 ---------- */
@@ -260,7 +396,8 @@ declare me uuid := public.warmth_link__me();
 begin
   if p_clear then delete from public.warmth_link_ai_scopes where user_id = me; end if;
   return jsonb_build_object('scopes', (select coalesce(jsonb_agg(jsonb_build_object('room', s.room_id, 'feature', s.feature, 'all', s.since = '-infinity', 'since', case when s.since > '-infinity' then s.since end, 'at', s.at,
-      'kind', r.kind, 'name', case when r.kind = 'group' then r.name else coalesce(nullif((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = o.id), ''), public.warmth_link__name(o.id)) end) order by s.at desc), '[]'::jsonb)
+      'kind', r.kind, 'name', case when r.kind = 'group' then r.name else coalesce(nullif((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = o.id), ''),
+        case when exists (select from public.warmth_link_members x where x.room_id = r.id and x.user_id = o.id) then public.warmth_link__name(o.id) else '' end) end) order by s.at desc), '[]'::jsonb)
     from public.warmth_link_ai_scopes s join public.warmth_link_rooms r on r.id = s.room_id, lateral (select case when r.a_id = me then r.b_id else r.a_id end id) o where s.user_id = me));
 end $$;
 
@@ -324,6 +461,9 @@ begin
   delete from public.warmth_link_media f where (f.at < now() - interval '2 days' and not exists (select from public.warmth_link_media_uses u where u.media = f.id)) or (f.have < f.parts and f.at < now() - interval '1 day');
   get diagnostics n = row_count;
   delete from public.warmth_link_prefs where key like 'draft:%' and at < now() - interval '90 days';
+  delete from public.warmth_link_rate where at < now() - interval '3 days';   -- 沒有超過一天的期限；再也沒用到的那幾種，平常沒有人清
+  -- 送過的通知：大群裡一件事就是幾百則，不等 push.sql 的七天
+  if to_regclass('public.warmth_push_queue') is not null then execute $q$delete from public.warmth_push_queue where starts_with(id, 'link:') and coalesce(sent_at, cancelled_at, due_at) < now() - interval '1 day'$q$; end if;
   return n;
 end $$;
 do $$ begin
@@ -339,15 +479,17 @@ end $$;
 do $$
 declare t text; f record;
 begin
-  foreach t in array array['warmth_link_prefs', 'warmth_link_limits', 'warmth_link_media', 'warmth_link_media_parts', 'warmth_link_media_uses', 'warmth_link_reports', 'warmth_link_ai_scopes'] loop
+  foreach t in array array['warmth_link_prefs', 'warmth_link_limits', 'warmth_link_media', 'warmth_link_media_parts', 'warmth_link_media_uses', 'warmth_link_reports',
+    'warmth_link_ai_scopes'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated, service_role', t);
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link_prefs', 'warmth_link_pref_set', 'warmth_link_media_put', 'warmth_link_media', 'warmth_link_media_mine', 'warmth_link_media_drop',
-    'warmth_link__fits', 'warmth_link__media_use', 'warmth_link__push', 'warmth_link__push_off', 'warmth_link__report', 'warmth_link_ai_scope', 'warmth_link_ai_scopes',
-    'warmth_link__ai_lines', 'warmth_link__may', 'warmth_link__speak', 'warmth_link__sent', 'warmth_link__base_sweep']) loop
+    'warmth_link_prefs', 'warmth_link_pref_set', 'warmth_link__fits', 'warmth_link__hit', 'warmth_link__weigh', 'warmth_link__wake',
+    'warmth_link__wake_all', 'warmth_link_media_put', 'warmth_link_media', 'warmth_link_media_mine', 'warmth_link_media_drop', 'warmth_link__media_use',
+    'warmth_link__push', 'warmth_link__push_off', 'warmth_link__report', 'warmth_link_ai_scope', 'warmth_link_ai_scopes', 'warmth_link__ai_lines',
+    'warmth_link__may', 'warmth_link__speak', 'warmth_link__sent', 'warmth_link__base_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
     if f.proname = any (array['warmth_link__ai_lines']) then execute format('grant execute on function %s to service_role', f.sig); end if;

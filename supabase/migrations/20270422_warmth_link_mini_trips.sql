@@ -217,7 +217,7 @@ end $$;
 /* ---------- 匯出 ---------- */
 create or replace function public.warmth_link__export_study(p_me uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('quiz', i.title, 'right', cardinality(t.good), 'wrong', cardinality(t.bad), 'whole', t.whole, 'seconds', t.secs, 'answers', t.answers, 'at', t.at) order by t.at), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('quiz', case when public.warmth_link__mini_seen(p_me, i, t.at) then i.title end, 'right', cardinality(t.good), 'wrong', cardinality(t.bad), 'whole', t.whole, 'seconds', t.secs, 'answers', t.answers, 'at', t.at) order by t.at), '[]'::jsonb)
   from public.warmth_study_tries t join public.warmth_mini_items i on i.id = t.quiz where t.pid = p_me
 $$;
 

@@ -505,8 +505,9 @@ create or replace function public.warmth_link__export_stage(p_me uuid) returns j
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('items', coalesce(jsonb_agg(jsonb_build_object('room', i.room_id, 'app', i.app, 'kind', i.kind, 'title', i.title, 'body', i.body, 'data', i.data - 'play' - 'host', 'made', i.made,
       'rate', (select value from public.warmth_mini_marks m where m.item = i.id and m.kind = 'rate' and m.pid = p_me)) order by i.made), '[]'::jsonb))
-  from public.warmth_mini_items i where not i.gone and i.app in ('music', 'cinema', 'live')
-    and (i.author = p_me or exists (select from public.warmth_mini_marks m where m.item = i.id and m.kind = 'rate' and m.pid = p_me))
+  from (select * from public.warmth_link__mini_wrote(p_me, array['music', 'cinema', 'live'])
+    union all select i.* from public.warmth_mini_items i join public.warmth_mini_marks m on m.item = i.id and m.kind = 'rate' and m.pid = p_me
+      where i.author is distinct from p_me and not i.gone and i.app in ('music', 'cinema', 'live') and public.warmth_link__mini_seen(p_me, i, m.at)) i
 $$;
 
 /* ---------- 權限 ---------- */

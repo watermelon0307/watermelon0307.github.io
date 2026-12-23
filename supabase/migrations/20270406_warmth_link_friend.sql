@@ -14,6 +14,7 @@ set local lock_timeout = '5s';
 
 -- 頻道的上層群組。0307 也有同一行，誰先跑都可以
 alter table public.warmth_link_rooms add column if not exists parent uuid references public.warmth_link_rooms(id) on delete cascade;
+alter table public.warmth_link_rooms add column if not exists face text generated always as (left(md5(coalesce(avatar, '')), 10)) stored;   -- 群頭像的短碼，跟 profiles.face 一樣
 
 /* ---------- 共同暱稱是哪一天定下來的 ---------- */
 alter table public.warmth_link_pairs add column if not exists nick_at timestamptz;
@@ -72,13 +73,16 @@ end $$;
 drop trigger if exists warmth_link_mood_tag_gone on public.warmth_link_tags;
 create trigger warmth_link_mood_tag_gone before delete on public.warmth_link_tags for each row execute function public.warmth_link__mood_tag_gone();
 
--- 換掉 0303 的同名函式：多問一句「這個人在不在我選的範圍裡」。通訊錄、名片、好友頁都從這裡拿狀態
+-- 換掉 0303 的同名函式：多問一句「這個人在不在我選的範圍裡」。通訊錄、名片、好友頁都從這裡拿狀態。
+-- 寫成 plpgsql：裡面還叫了三支函式，寫成 sql 的話每一位好友都要重新規劃一次，五百位好友的通訊錄要多等半秒
 create or replace function public.warmth_link__mood(me uuid, p uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select mood from public.warmth_link_profiles where id = p and mood is not null
-    and (mood ->> 'until' is null or (mood ->> 'until')::timestamptz > now())
-    and (p = me or (public.warmth_link__is_friend(me, p) and public.warmth_link__can(p, 'mood') and public.warmth_link__mood_to(p, me)))
-$$;
+language plpgsql stable security definer set search_path = '' as $$
+declare m jsonb;
+begin
+  select x.mood into m from public.warmth_link_profiles x where x.id = p and x.mood is not null;
+  if m is null or (m ->> 'until')::timestamptz <= now() then return null; end if;
+  return case when p = me or (public.warmth_link__is_friend(me, p) and public.warmth_link__can(p, 'mood') and public.warmth_link__mood_to(p, me)) then m end;
+end $$;
 
 -- p 現在在不在線上，p_me 有沒有權看：online、busy，看不到就是 null
 create or replace function public.warmth_link__online(p_me uuid, p uuid) returns text
@@ -231,13 +235,14 @@ begin
   if to_regclass('public.warmth_link_den_items') is not null then
     begin
       return query execute $q$
-        select k.key, btrim(i.v ->> 'title'), 1000 + row_number() over (order by i.at desc)
-          from public.warmth_link_den_lists l
-            cross join lateral public.warmth_link__den_open_items(l.id) i
-            cross join lateral (values (public.warmth_link__like_key(i.v ->> 'title')), (split_part(i.key, '@', 1))) k(key)
-         where l.owner = $2 and l.gone is null and public.warmth_link__den_see($1, l) is not null
-           and btrim(coalesce(i.v ->> 'title', '')) <> '' and coalesce(i.v ->> 'state', '') not in ('drop', 'out') and k.key <> ''
-         limit 4000 $q$ using p_viewer, p_user;
+        select k.key, btrim(z.title), 1000 + z.n   -- 先挑最近的兩千部，再整理書名：整理一萬個書名要零點幾秒
+          from (select i.v ->> 'title' as title, i.key, row_number() over (order by i.at desc) as n
+              from public.warmth_link_den_lists l cross join lateral public.warmth_link__den_open_items(l.id) i
+             where l.owner = $2 and l.gone is null and public.warmth_link__den_see($1, l) is not null
+               and btrim(coalesce(i.v ->> 'title', '')) <> '' and coalesce(i.v ->> 'state', '') not in ('drop', 'out')
+             order by i.at desc limit 2000) z
+            cross join lateral (values (public.warmth_link__like_key(z.title)), (split_part(z.key, '@', 1))) k(key)
+         where k.key <> '' $q$ using p_viewer, p_user;
     exception when others then null;
     end;
   end if;
@@ -324,18 +329,21 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare d public.warmth_link_days; today date := coalesce(p_today, (now() at time zone 'Asia/Taipei')::date); nxt date; who uuid; n integer := 0; gap integer;
 begin
   for d in select * from public.warmth_link_days where remind >= 0 and state = 'ok' loop
-    nxt := d.day;
-    if d.yearly then
-      nxt := (d.day + make_interval(years => extract(year from today)::integer - extract(year from d.day)::integer))::date;   -- 2/29 在平年會落在 2/28
-      if nxt < today then nxt := (d.day + make_interval(years => extract(year from today)::integer + 1 - extract(year from d.day)::integer))::date; end if;
-    end if;
-    gap := nxt - today;
-    if gap <> d.remind then continue; end if;
-    foreach who in array case when d.shared then array[d.a, d.b] else array[d.author] end loop
-      perform public.warmth_link__push(array[who], 'special', '紀念日', case when gap = 0 then '今天是和' else '再過 ' || gap || ' 天，是和' end || public.warmth_link__name(case when who = d.a then d.b else d.a end) || '的一個日子',
-        '/link/social/friend=' || case when who = d.a then d.b else d.a end, 'day:' || d.id || ':' || to_char(nxt, 'YYYYMMDD'), interval '1 minute');
-      n := n + 1;
-    end loop;
+    begin   -- 一個日子出錯，不能讓大家今天都收不到
+      nxt := d.day;
+      if d.yearly then
+        nxt := (d.day + make_interval(years => extract(year from today)::integer - extract(year from d.day)::integer))::date;   -- 2/29 在平年會落在 2/28
+        if nxt < today then nxt := (d.day + make_interval(years => extract(year from today)::integer + 1 - extract(year from d.day)::integer))::date; end if;
+      end if;
+      gap := nxt - today;
+      if gap <> d.remind then continue; end if;
+      foreach who in array case when d.shared then array[d.a, d.b] else array[d.author] end loop
+        perform set_config('warmth.from', d.author::text, true);
+        perform public.warmth_link__push(array[who], 'special', '紀念日', case when gap = 0 then '今天是和' else '再過 ' || gap || ' 天，是和' end || public.warmth_link__name(case when who = d.a then d.b else d.a end) || '的一個日子',
+          '/link/social/friend=' || case when who = d.a then d.b else d.a end, 'day:' || d.id || ':' || to_char(nxt, 'YYYYMMDD'), interval '1 minute');
+        n := n + 1;
+      end loop;
+    exception when others then raise notice '紀念日 % 沒有提醒：%', d.id, sqlerrm; end;
   end loop;
   return n;
 end $$;
@@ -370,13 +378,17 @@ end $$;
 -- p_mids：檢舉人自己勾選要一起送的訊息，最多 10 則；伺服器只收兩個人之間、檢舉人現在看得到的
 create or replace function public.warmth_link_report_send(p_user uuid, p_kind text, p_ref text default null, p_reason text default null, p_note text default '', p_mids bigint[] default null, p_block boolean default false) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); k text := coalesce(p_kind, ''); v_to uuid; v_ref text := left(coalesce(p_ref, ''), 80); o jsonb; proof jsonb := '{}'; m public.warmth_link_messages; n integer; cut integer := 160; said jsonb;
+declare me uuid := public.warmth_link__me(); k text := coalesce(p_kind, ''); v_to uuid; v_ref text := left(coalesce(p_ref, ''), 80); o jsonb; proof jsonb := '{}'; m public.warmth_link_messages; n integer; cut integer := 160; said jsonb; cap text;
 begin
   if k !~ '^[a-z]{3,20}$' then raise exception 'LINK_BAD: 沒有這種檢舉'; end if;
   if k = 'account' then
     -- 不要求認識：看到公開的動態、名片、坑單就能檢舉那個人。編號猜不到，不會變成查帳號的方法
     if not exists (select from public.warmth_link_profiles where id = p_user) then raise exception 'LINK_NOT_FOUND: 找不到這個帳號'; end if;
     v_to := p_user; v_ref := p_user::text;
+    if to_regprocedure('public.warmth_link__worn_text(uuid,uuid)') is not null then   -- 頭像框上自己打的字：檢舉的人看得到的才記
+      execute 'select public.warmth_link__worn_text($1, $2)' into cap using me, p_user;
+      if cap <> '' then proof := jsonb_build_object('text', left('框上的字：' || cap, 300)); end if;
+    end if;
   elsif k = 'message' then
     if v_ref !~ '^[0-9]{1,18}$' then raise exception 'LINK_NOT_FOUND: 找不到這則訊息'; end if;
     m := public.warmth_link__visible(v_ref::bigint, me);
@@ -444,11 +456,10 @@ language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('groups', coalesce(jsonb_agg(x.j order by x.pinned desc, x.last_at desc), '[]'::jsonb)) from (
     select m.pinned, r.last_at, jsonb_build_object('id', r.id, 'name', r.name, 'owner', coalesce(r.owner_id = who.id, false), 'muted', m.muted, 'pinned', m.pinned, 'at', r.last_at, 'nick', m.nick,
       'n', (select count(*) from public.warmth_link_members c where c.room_id = r.id), 'ai', exists (select from public.warmth_link_guests g where g.room_id = r.id),
-      'face', h.face, 'avatar', case when p_known ->> r.id::text = h.face then null else r.avatar end,
+      'face', r.face, 'avatar', case when p_known ->> r.id::text = r.face then null else r.avatar end,
       'heads', (select coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'nickname', z.nickname) order by z.joined_at), '[]'::jsonb) from (
         select p.id, p.nickname, c.joined_at from public.warmth_link_members c join public.warmth_link_profiles p on p.id = c.user_id where c.room_id = r.id and c.user_id <> who.id order by c.joined_at limit 3) z)) j
-    from (select public.warmth_link__me() as id) who join public.warmth_link_members m on m.user_id = who.id join public.warmth_link_rooms r on r.id = m.room_id
-      cross join lateral (select left(md5(coalesce(r.avatar, '')), 10) as face) h
+    from (select public.warmth_link__me() as id offset 0) who join public.warmth_link_members m on m.user_id = who.id join public.warmth_link_rooms r on r.id = m.room_id
     where r.kind = 'group' and r.parent is null) x
 $$;
 

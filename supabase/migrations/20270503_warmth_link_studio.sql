@@ -119,13 +119,14 @@ begin
   o := jsonb_build_object('theme', coalesce(l ->> 'theme', 'mist'));
   if l ->> 'accent' ~ '^#[0-9a-fA-F]{6}$' then o := o || jsonb_build_object('accent', lower(l ->> 'accent')); end if;
   foreach k in array array['bg', 'frame', 'opt'] loop
-    x := public.warmth_link__pc_clean(l -> k);
+    x := public.warmth_link__pc_clean(l -> k); if k = 'frame' and coalesce(x #>> '{}', '') !~ '^[A-Za-z0-9_-]{1,60}$' then continue; end if;   -- 頭像框只存目錄裡的編號，網址不收
+    x := public.warmth_link__pc_fit(k, x);
     if x is not null and x not in ('""'::jsonb, '{}'::jsonb, '[]'::jsonb) and jsonb_typeof(x) in ('object', 'string') then
       if octet_length(x::text) > 2000 then raise exception 'LINK_TOO_BIG: 名片外觀的內容太多了'; end if;
       o := o || jsonb_build_object(k, x);
     end if;
   end loop;
-  x := public.warmth_link__pc_clean(l -> 'stickers'); if jsonb_typeof(x) = 'array' and x <> '[]'::jsonb then o := o || jsonb_build_object('stickers', x); end if;
+  x := public.warmth_link__pc_fit('', public.warmth_link__pc_clean(l -> 'stickers')); if jsonb_typeof(x) = 'array' and x <> '[]'::jsonb then o := o || jsonb_build_object('stickers', x); end if;
   if coalesce(l -> 'css', 'null'::jsonb) not in ('null'::jsonb, '""'::jsonb, '[]'::jsonb) then
     x := public.warmth_link__pc_css(l -> 'css'); if x <> '[]'::jsonb then o := o || jsonb_build_object('css', x); end if;
   end if;
@@ -147,7 +148,7 @@ begin
     if f.size > 2097152 then raise exception 'LINK_TOO_BIG: 音樂最大 2 MB'; end if;
     o := o || jsonb_build_object('music', x);
   end if;
-  if octet_length(o::text) > 24000 then raise exception 'LINK_TOO_BIG: 名片外觀的內容太多了'; end if;
+  if octet_length(o::text) > 20000 then raise exception 'LINK_TOO_BIG: 名片外觀的內容太多了'; end if;   -- 跟表格的上限一樣，才說得出原因
   return o;
 end $$;
 

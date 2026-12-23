@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   var H = null, S = { st: 'open', list: null, open: 0, who: '', sure: '', pick: {}, more: false };
-  var KIND = { account: '帳號', message: '訊息', moment: '動態', mcomment: '動態留言', ask: '提問箱', card: '名片', list: '坑單', match: '配對名片', theme: '主題', stickers: '貼圖', forge: '自訂小程式', party: '派對發言' };
+  var KIND = { account: '帳號', message: '訊息', moment: '動態', mcomment: '動態留言', ask: '提問箱', card: '名片', list: '坑單', match: '配對名片', theme: '主題', stickers: '貼圖', forge: '自訂小程式', party: '派對發言', home: '個人主頁', work: '作品', guest: '主頁留言', gift: '禮物附的話' };
   var LV = [['', '不加限制'], ['warn', '警告'], ['mute', '暫停發言'], ['hide', '不公開'], ['stop', '停用好友功能']], DAYS = [[1, '1 天'], [3, '3 天'], [7, '7 天'], [30, '30 天'], [0, '沒有期限']];
   var LN = { warn: '警告', mute: '暫停發言', hide: '不公開', stop: '停用' };
   function esc(s) { return H.esc(s); }
@@ -41,6 +41,7 @@
   }
   function text(e) {
     var h = '', v = e || {}, skip = { messages: 1, text: 1, media: 1, at: 1, kind: 1, type: 1, id: 1 }, NAME = { title: '標題', name: '名稱', nickname: '暱稱', handle: '餘溫號', sign: '簽名', data: '內容', body: '內容', purpose: '用途', by: '來源', room: '聊天室', answer: '回答' };
+    if (v.desk) { h += '<p class="op-fine">檢舉人現在看不到這份內容，只有後台看得到</p>'; v = Object.assign({}, v, v.desk); delete v.desk; }
     if (v.text) h += '<div class="op-body" style="white-space:pre-wrap">' + esc(v.text) + '</div>';
     var rest = Object.keys(v).filter(function (k) { return !skip[k] && v[k] != null && v[k] !== ''; }).map(function (k) { return (NAME[k] || k) + '：' + (typeof v[k] === 'object' ? JSON.stringify(v[k]) : v[k]); });
     if (rest.length) h += '<p class="op-fine">' + esc(rest.join('・').slice(0, 600)) + '</p>';

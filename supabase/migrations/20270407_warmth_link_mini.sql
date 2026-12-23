@@ -77,6 +77,10 @@ create table if not exists public.warmth_mini_items (
 );
 -- 作者以外，改過內容（標題、內文、資料）的人。AI 要讀一個東西，寫過它的每個人都要同意
 alter table public.warmth_mini_items add column if not exists hands uuid[] not null default '{}';
+-- 誰拿掉的：0 自己或一般成員、1 群的管理者（只有管理者放得回來）、2 平台下架（誰都放不回來）
+alter table public.warmth_mini_items add column if not exists pulled smallint not null default 0;
+-- rev 到這裡之前的，手機裡那一份不能再用、要整個重新拿：有人註銷，他寫的和標記過的直接刪掉了，沒有一筆一筆的通知
+alter table public.warmth_mini_rooms add column if not exists wiped bigint not null default 0;
 create index if not exists warmth_mini_items_sync on public.warmth_mini_items (room_id, app, rev);
 create index if not exists warmth_mini_items_parent on public.warmth_mini_items (parent) where parent is not null;
 create index if not exists warmth_mini_items_due on public.warmth_mini_items (due) where due is not null and not gone;
@@ -329,24 +333,28 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 /* ---------- 給 App 用 ---------- */
--- 從 p_since 之後變過的東西。p_app 空白＝這個聊天室的全部小程式
-create or replace function public.warmth_link_mini(p_room uuid, p_app text default null, p_since bigint default 0) returns jsonb
+drop function if exists public.warmth_link_mini(uuid, text, bigint);
+-- 從 p_since 之後變過的東西。p_app 空白＝這個聊天室的全部小程式。
+-- 回傳 json（不是 jsonb）：一頁四百件，少把整份搬兩次，快一半
+create or replace function public.warmth_link_mini(p_room uuid, p_app text default null, p_since bigint default 0) returns json
 language plpgsql stable security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); rid uuid := public.warmth_link__mini_room(p_room, me); out jsonb; n integer; last_ bigint; top_ bigint;
+declare me uuid := public.warmth_link__me(); rid uuid := public.warmth_link__mini_room(p_room, me); out json; n integer; last_ bigint; top_ bigint; wiped_ bigint;
 begin
-  select coalesce((select rev from public.warmth_mini_rooms where room_id = rid), 0) into top_;
-  select coalesce(jsonb_agg(public.warmth_link__mini_json(x, me) order by x.rev), '[]'::jsonb), count(*), max(x.rev) into out, n, last_ from (
+  select coalesce(max(rev), 0), coalesce(max(wiped), 0) into top_, wiped_ from public.warmth_mini_rooms where room_id = rid;
+  select coalesce(json_agg(public.warmth_link__mini_json(x, me) order by x.rev), '[]'::json), count(*), max(x.rev) into out, n, last_ from (
     select i.* from public.warmth_mini_items i where i.room_id = rid and (p_app is null or i.app = p_app) and i.rev > coalesce(p_since, 0)
       and (p_since > 0 or not i.gone)
       and not exists (select from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = i.author)
      order by i.rev fetch first 400 rows with ties) x;   -- 同一次動作會讓好幾個東西有同一個 rev：剛好卡在邊界也要整批給完
-  return jsonb_build_object('room', rid, 'items', out, 'more', n >= 400, 'rev', case when n >= 400 then last_ else top_ end, 'now', now(), 'lead', public.warmth_link__lead(rid, me));
+  return json_build_object('room', rid, 'items', out, 'more', n >= 400, 'rev', case when n >= 400 then last_ else top_ end, 'now', now(), 'lead', public.warmth_link__lead(rid, me), 'wiped', wiped_,
+    -- 我封鎖的人變了，手機裡那一份也要整個重新拿：封鎖後他寫的要收掉、解除後那段時間的要補回來
+    'veil', (select coalesce(left(md5(string_agg(b.blocked_id::text, ',' order by b.blocked_id)), 10), '') from public.warmth_link_blocks b where b.user_id = me));
 end $$;
 
 create or replace function public.warmth_link_mini_get(p_ids uuid[]) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('now', now(), 'items', coalesce(jsonb_agg(public.warmth_link__mini_json(i, me.id) || jsonb_build_object('room', i.room_id)), '[]'::jsonb))
-  from (select public.warmth_link__me() id) me join public.warmth_mini_items i on i.id = any (p_ids[1:60])
+  from (select public.warmth_link__me() id offset 0) me join public.warmth_mini_items i on i.id = any (p_ids[1:60])
     and exists (select from public.warmth_link_members m where m.room_id = i.room_id and m.user_id = me.id)
     and not exists (select from public.warmth_link_blocks b where b.user_id = me.id and b.blocked_id = i.author)
 $$;
@@ -387,7 +395,7 @@ begin
     if p ? 'due' then i.due := (p ->> 'due')::timestamptz; end if;
     if p ? 'opens' then i.opens := (p ->> 'opens')::timestamptz; end if;
     if p ? 'duty' then i.duty := (p ->> 'duty')::uuid; end if;
-    if p ? 'pos' then i.pos := (p ->> 'pos')::double precision; end if;
+    if p ? 'pos' then i.pos := coalesce((p ->> 'pos')::double precision, 0); end if;
     if fresh or p ? 'parent' then i.parent := (p ->> 'parent')::uuid; end if;
     -- 'infinity'、'NaN' 也轉得過去，但是重複的待辦會一直往後數、停不下來
     if i.due not between '1000-01-01' and '3000-01-01' or i.opens not between '1000-01-01' and '3000-01-01' or abs(i.pos) > 1e15 then raise exception 'x'; end if;
@@ -443,19 +451,23 @@ end $$;
 
 create or replace function public.warmth_link_mini_drop(p_id uuid, p_back boolean default false) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
-declare me uuid := public.warmth_link__me(); i public.warmth_mini_items; k public.warmth_mini_kinds; rid uuid; v bigint;
+declare me uuid := public.warmth_link__me(); i public.warmth_mini_items; k public.warmth_mini_kinds; rid uuid; v bigint; lead_ boolean;
 begin
   select * into i from public.warmth_mini_items where id = p_id;
   if i.id is null then return jsonb_build_object('gone', true); end if;
-  rid := public.warmth_link__mini_room(i.room_id, me, true);
+  rid := public.warmth_link__mini_room(i.room_id, me, true); lead_ := public.warmth_link__lead(rid, me);
+  if coalesce(current_setting('warmth.batch', true), '') <> 'on' then perform public.warmth_link__hit(me, 'mini', 240, interval '1 minute', '改得太快了，休息一下'); end if;   -- 一次刪很多張照片的那支自己算次數
   v := public.warmth_link__mini_rev(rid);
   select * into i from public.warmth_mini_items where id = p_id for update;
   select * into k from public.warmth_mini_kinds where app = i.app and kind = i.kind;
   if not public.warmth_link__mini_may(i, k.lose, rid, me) and not (p_back and i.editor = me) then raise exception 'LINK_FORBIDDEN: 只有寫的人或管理者可以刪除'; end if;
+  if p_back and not i.gone then return jsonb_build_object('gone', false); end if;   -- 沒刪掉的不用復原：不然開討論的人對自己那一間按復原，會把別人自己收回的發言放出來
   if p_back and i.changed < now() - interval '30 days' then raise exception 'LINK_GONE: 超過 30 天，已經不能復原'; end if;
+  if p_back and i.pulled = 2 then raise exception 'LINK_FORBIDDEN: 這個因為檢舉被移除了，不能復原'; end if;
+  if p_back and i.pulled = 1 and not lead_ then raise exception 'LINK_FORBIDDEN: 管理者刪掉的，只有管理者可以復原'; end if;
   with recursive tree as (select id from public.warmth_mini_items where id = i.id union select c.id from public.warmth_mini_items c join tree t on c.parent = t.id)
-    update public.warmth_mini_items x set gone = not p_back, rev = v, editor = me, changed = case when p_back then x.changed else clock_timestamp() end from tree
-      where x.id = tree.id and x.gone = p_back and (not p_back or x.changed >= i.changed);
+    update public.warmth_mini_items x set gone = not p_back, rev = v, editor = me, changed = case when p_back then x.changed else clock_timestamp() end, pulled = case when not p_back and lead_ and x.author is distinct from me then 1 else 0 end from tree
+      where x.id = tree.id and x.gone = p_back and (not p_back or x.changed >= i.changed and (x.pulled = 0 or x.pulled = 1 and lead_));
   if k.hide in ('both', 'swap') then
     update public.warmth_mini_items set rev = v where room_id = rid and app = i.app and kind = i.kind and parent is not distinct from i.parent and slot = i.slot;
   end if;
@@ -620,9 +632,8 @@ language sql stable security definer set search_path = '' as $$
     select i.due, jsonb_build_object('id', i.id, 'room', i.room_id, 'app', i.app, 'kind', i.kind, 'title', i.title, 'due', i.due, 'state', i.state, 'mine', i.duty = me.id,
         'data', jsonb_strip_nulls(jsonb_build_object('end', i.data -> 'end', 'allDay', i.data -> 'allDay', 'place', i.data -> 'place', 'repeat', i.data -> 'repeat')),
         'answer', (select value ->> 's' from public.warmth_mini_marks where item = i.id and kind = 'join' and pid = me.id),
-        'name', case when r.kind = 'group' then r.name else (select coalesce(nullif(f.remark, ''), p.nickname) from public.warmth_link_profiles p
-           left join public.warmth_link_friends f on f.user_id = me.id and f.friend_id = p.id where p.id = case when r.a_id = me.id then r.b_id else r.a_id end) end) j
-      from (select public.warmth_link__me() id) me join public.warmth_link_members m on m.user_id = me.id join public.warmth_link_rooms r on r.id = m.room_id
+        'name', case when r.kind = 'group' then r.name else public.warmth_link__called(me.id, r.id, case when r.a_id = me.id then r.b_id else r.a_id end) end) j
+      from (select public.warmth_link__me() id offset 0) me join public.warmth_link_members m on m.user_id = me.id join public.warmth_link_rooms r on r.id = m.room_id
         join public.warmth_mini_items i on i.room_id = r.id and not i.gone and i.due is not null
           and ((i.app = 'calendar' and i.kind = 'event' and i.state <> 'canceled' and (i.data ->> 'repeat' is not null or i.due between p_from - interval '7 days' and p_to))
             or (i.app = 'todo' and i.kind = 'task' and i.duty = me.id and i.state <> 'done' and i.due < p_to))
@@ -642,12 +653,40 @@ begin
     'messages', (select coalesce(jsonb_agg(jsonb_build_object('day', d, 'kind', k, 'by', s, 'n', n) order by d), '[]'::jsonb) from (
         select (created_at at time zone 'Asia/Taipei')::date d, kind k, sender_id s, count(*) n from public.warmth_link_messages
          where room_id = rid and recalled_at is null and kind <> 'system' and created_at >= p_from and created_at < p_to group by 1, 2, 3) x),
-    'first', (select min(created_at) from public.warmth_link_messages where room_id = rid));
+    'first', (select created_at from public.warmth_link_messages where room_id = rid order by id limit 1));
+end $$;
+
+/* ---------- 匯出資料 ---------- */
+-- 這樣東西現在的樣子，是不是他看過的：人還在那個聊天室、最後一次是他自己改的，或他最後碰它（p_at）之後就沒有再被改過
+create or replace function public.warmth_link__mini_seen(p_me uuid, i public.warmth_mini_items, p_at timestamptz default null) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(i.editor = p_me, i.author = p_me, false) or coalesce(i.changed <= p_at, false) or exists (select from public.warmth_link_members where room_id = i.room_id and user_id = p_me)
+$$;
+-- 他寫的東西。已經離開的聊天室、之後又被別人改過的，只給他自己最後寫的那一版；時間、狀態那幾格沒有留舊的，就空著
+create or replace function public.warmth_link__mini_wrote(p_me uuid, p_apps text[]) returns setof public.warmth_mini_items
+language plpgsql stable security definer set search_path = '' as $$
+declare i public.warmth_mini_items; o public.warmth_mini_past;
+begin
+  for i in select * from public.warmth_mini_items where author = p_me and app = any (p_apps) and not gone loop
+    if not public.warmth_link__mini_seen(p_me, i) then
+      select * into o from public.warmth_mini_past where item = i.id and editor = p_me order by ver desc limit 1;
+      continue when not found;
+      i.title := o.title; i.body := o.body; i.data := o.data; i.changed := o.at; i.state := ''; i.slot := ''; i.due := null; i.duty := null;
+    end if;
+    return next i;
+  end loop;
 end $$;
 
 /* ---------- 註銷與清理 ---------- */
+-- 哪些聊天室的小程式裡有他寫的或標記過的東西（固定順序：好幾個一起鎖的時候不會互相等）
+create or replace function public.warmth_link__mini_mine_in(p uuid) returns uuid[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(x.r order by x.r), '{}') from (select room_id r from public.warmth_mini_items where author = p
+    union select i.room_id from public.warmth_mini_marks m join public.warmth_mini_items i on i.id = m.item where m.pid = p) x
+$$;
 create or replace function public.warmth_link__mini_leave() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare r uuid;
 begin
   -- 自己寫的東西跟著帳號刪掉；底下有別人內容的（旅行、看板），不管隔幾層都只拿掉作者，不連累別人
   with recursive keep as (
@@ -656,29 +695,49 @@ begin
     delete from public.warmth_mini_items i where i.author = old.id and i.id not in (select id from keep);
   delete from public.warmth_mini_past h using public.warmth_mini_items i where i.id = h.item and i.author = old.id;   -- 留下來的只有標題，舊版本裡他寫的字也要拿掉
   update public.warmth_mini_items set author = null, body = '' where author = old.id;
+  foreach r in array coalesce(nullif(current_setting('warmth.leave_in', true), ''), '{}')::uuid[] loop perform public.warmth_link__mini_wake(r, old.id); end loop;
   return old;
 end $$;
 -- 名字排在最前面：先說「現在是註銷」，內容的檢查（已經結束的投票不能改…）才不會把刪帳號擋下來
 create or replace function public.warmth_link__mini_leaving() returns trigger
-language plpgsql set search_path = '' as $$ begin perform set_config('warmth.leave', 'on', true); return old; end $$;
+language plpgsql security definer set search_path = '' as $$
+declare r uuid; v bigint; rooms_ uuid[] := public.warmth_link__mini_mine_in(old.id);
+begin
+  perform set_config('warmth.leave', 'on', true), set_config('warmth.leave_in', rooms_::text, true);
+  -- 他寫的、標記過的等一下就直接不見了：別人手機裡的那一份要整個重新拿。先鎖這裡、之後才動聊天室，和平常寫東西的順序一樣，才不會互相等
+  foreach r in array rooms_ loop v := public.warmth_link__mini_rev(r); update public.warmth_mini_rooms set wiped = v where room_id = r; end loop;
+  return old;
+end $$;
 drop trigger if exists a_warmth_leaving on public.warmth_link_profiles;
 create trigger a_warmth_leaving before delete on public.warmth_link_profiles for each row execute function public.warmth_link__mini_leaving();
 drop trigger if exists warmth_mini_leave on public.warmth_link_profiles;
 create trigger warmth_mini_leave before delete on public.warmth_link_profiles for each row execute function public.warmth_link__mini_leave();
 
+-- 這個聊天室的內容（含最近刪除、舊版本、設定）提到的所有編號。清檔案時整個聊天室只看一遍：一個檔案從頭找一遍的話，
+-- 幾百個檔案配上幾十 MB 的文字要跑好幾分鐘，會被切斷，每天的清理就永遠做不完
+create or replace function public.warmth_link__mini_refs(p_room uuid) returns uuid[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(distinct m[1]::uuid), '{}') from (
+      select data::text || ' ' || body t from public.warmth_mini_items where room_id = p_room
+      union all select h.data::text || ' ' || h.body from public.warmth_mini_past h join public.warmth_mini_items i on i.id = h.item where i.room_id = p_room
+      union all select config::text from public.warmth_mini_apps where room_id = p_room) x
+    cross join lateral regexp_matches(x.t, '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})', 'g') m
+$$;
 create or replace function public.warmth_link__mini_sweep() returns integer
 language plpgsql volatile security definer set search_path = '' as $$
-declare n integer;
+declare n integer; r uuid; dead uuid[] := '{}'; t0 timestamptz := clock_timestamp();
 begin
   delete from public.warmth_mini_items where gone and changed < now() - interval '30 days';
   get diagnostics n = row_count;
   delete from public.warmth_mini_items where app = 'study' and kind = 'log' and made < now() - interval '400 days';
   delete from public.warmth_mini_items where app = 'pet' and kind = 'care' and made < now() - interval '120 days';
-  -- 沒有任何內容（含舊版本、設定）還提到的檔案。只看放了超過兩天的：剛上傳、內容還沒存好的不能動
-  delete from public.warmth_mini_blobs b where b.at < now() - interval '2 days'
-    and not exists (select from public.warmth_mini_items i where i.room_id = b.room_id and (strpos(i.data::text, b.id::text) > 0 or strpos(i.body, b.id::text) > 0))
-    and not exists (select from public.warmth_mini_items i join public.warmth_mini_past h on h.item = i.id where i.room_id = b.room_id and (strpos(h.data::text, b.id::text) > 0 or strpos(h.body, b.id::text) > 0))
-    and not exists (select from public.warmth_mini_apps c where c.room_id = b.room_id and strpos(c.config::text, b.id::text) > 0);
+  -- 沒有任何內容（含舊版本、設定）還提到的檔案。只看放了超過兩天的：剛上傳、內容還沒存好的不能動。
+  -- 先全部看完再一起刪：刪的時候會鎖住那些聊天室。沒看完的明天接著看（每天的順序不一樣，一個很大的聊天室不會一直擋著別人）
+  for r in select x.room_id from (select distinct room_id from public.warmth_mini_blobs where at < now() - interval '2 days') x order by random() loop
+    exit when clock_timestamp() > t0 + interval '40 seconds';
+    dead := dead || array(select id from public.warmth_mini_blobs where room_id = r and at < now() - interval '2 days' except select unnest(public.warmth_link__mini_refs(r)));
+  end loop;
+  delete from public.warmth_mini_blobs where id = any (dead);
   return n;
 end $$;
 do $$ begin
@@ -702,7 +761,7 @@ begin
     'warmth_link__mini_seal', 'warmth_link__mini_secret', 'warmth_link__mini_json', 'warmth_link__mini_may', 'warmth_link_mini', 'warmth_link_mini_get',
     'warmth_link_mini_put', 'warmth_link_mini_drop', 'warmth_link_mini_mark', 'warmth_link_mini_past', 'warmth_link_mini_blob_put',
     'warmth_link_mini_blob', 'warmth_link_mini_blob_drop', 'warmth_link_mini_apps', 'warmth_link_mini_share', 'warmth_link_mini_mine',
-    'warmth_link_mini_stats', 'warmth_link__mini_leave', 'warmth_link__mini_leaving', 'warmth_link__mini_free', 'warmth_link__mini_sweep']) loop
+    'warmth_link_mini_stats', 'warmth_link__mini_seen', 'warmth_link__mini_wrote', 'warmth_link__mini_mine_in', 'warmth_link__mini_leave', 'warmth_link__mini_leaving', 'warmth_link__mini_free', 'warmth_link__mini_refs', 'warmth_link__mini_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

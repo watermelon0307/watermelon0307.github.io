@@ -65,7 +65,7 @@ begin
         if i.gone then continue; end if;
         if not public.warmth_link__mini_may(i, k.lose, rid, me) then raise exception 'LINK_FORBIDDEN: 裡面有你不能刪的東西'; end if;
         with recursive tree as (select id from public.warmth_mini_items where id = i.id union select c.id from public.warmth_mini_items c join tree t on c.parent = t.id)
-          update public.warmth_mini_items x set gone = true, rev = v, editor = me, changed = clock_timestamp() from tree where x.id = tree.id and not x.gone;
+          update public.warmth_mini_items x set gone = true, rev = v, editor = me, changed = clock_timestamp(), pulled = case when lead_ and x.author is distinct from me then 1 else 0 end from tree where x.id = tree.id and not x.gone;
         ids := ids || i.id; continue;
       end if;
       if i.gone then raise exception 'LINK_GONE: 有一個已經被刪掉了，重新整理再試'; end if;

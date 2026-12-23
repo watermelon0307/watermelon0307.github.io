@@ -125,6 +125,16 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await b.drop(reply.id)
   assert.equal((await b.one(ab, 'diary', mine.id)).sealed, 'both', '刪掉自己那一頁，對方的又蓋回去'); assert.equal((await b.one(ab, 'diary', ps.id)).body, '')
   await b.drop(reply.id, true); assert.equal((await b.one(ab, 'diary', ps.id)).body, '補一句：其實有哭')
+  // 寫好了、先不分享：只有自己看得到，也換不到對方的；分享之後才一起打開，而且不能再收回去
+  const ago = new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10), open1 = await a.put(ab, 'diary', 'entry', { parent: book.id, slot: ago, body: 'A 分享的' }); await pushes()
+  const keep = await b.put(ab, 'diary', 'entry', { parent: book.id, slot: ago, body: 'B 還在想要不要說', state: 'keep' }); assert.equal(keep.state, 'keep'); const memo = await b.put(ab, 'diary', 'note', { parent: keep.id, body: '其實是在說你' })
+  assert.deepEqual(await pushes(), [], '先不分享的不通知'); assert.equal((await b.one(ab, 'diary', open1.id)).sealed, 'both', '自己沒分享就換不到'); assert.equal((await b.one(ab, 'diary', keep.id)).body, 'B 還在想要不要說')
+  see = await a.all(ab, 'diary'); assert.equal(see.find((x) => x.id === keep.id).sealed, 'keep'); assert.ok(!JSON.stringify(see).match(/要不要說|在說你/), '內容和旁邊的回覆都拿不到'); await fails(a.put(ab, 'diary', 'note', { parent: keep.id, body: '說啦' }), 'LINK_FORBIDDEN'); await fails(a.rpc('mini_past', { p_id: keep.id }), 'LINK_FORBIDDEN')
+  await fails(a.put(ab, 'diary', 'entry', { state: '' }, { id: keep.id, ver: keep.ver }), 'LINK_FORBIDDEN'); assert.ok(!JSON.stringify((await run('select public.warmth_link__export_memory($1) v', a.id))[0].v).includes('要不要說'))
+  const k0 = [(await a.rpc('mini', { p_room: ab, p_app: 'diary', p_since: 0 })).rev, (await b.rpc('mini', { p_room: ab, p_app: 'diary', p_since: 0 })).rev], gave = await b.put(ab, 'diary', 'entry', { state: '' }, { id: keep.id, ver: keep.ver }); assert.equal(gave.state, undefined)
+  assert.equal((await b.rpc('mini', { p_room: ab, p_app: 'diary', p_since: k0[1] })).items.find((x) => x.id === open1.id).body, 'A 分享的', '分享之後，對方那一頁跟著送過來'); see = (await a.rpc('mini', { p_room: ab, p_app: 'diary', p_since: k0[0] })).items
+  assert.equal(see.find((x) => x.id === keep.id).body, 'B 還在想要不要說'); assert.equal(see.find((x) => x.id === memo.id).body, '其實是在說你'); assert.match((await pushes())[0].body, /兩頁都寫好了/, '晚幾天才分享也會通知')
+  await fails(b.put(ab, 'diary', 'entry', { state: 'keep' }, { id: keep.id, ver: gave.ver }), 'LINK_BAD'); assert.equal((await b.put(ab, 'diary', 'entry', { parent: plain.id, slot: day, body: '共同日記沒有先不分享', state: 'keep' })).state, undefined); await b.drop((await b.all(ab, 'diary')).find((x) => x.body === '共同日記沒有先不分享').id)
   const second = await a.put(ab, 'diary', 'entry', { parent: plain.id, slot: day, body: '第一篇' }); await a.put(ab, 'diary', 'entry', { parent: plain.id, slot: day + '~k3', body: '同一天第二篇' })
   assert.equal((await b.one(ab, 'diary', second.id)).body, '第一篇', '共同日記直接看得到')
   // 三個人的交換日記：回覆不能漏給還沒寫的人
@@ -132,7 +142,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   const ga = await a.put(group, 'diary', 'entry', { parent: gb.id, slot: day, body: 'A 的一天' }); await b.put(group, 'diary', 'entry', { parent: gb.id, slot: day, body: 'B 的一天' })
   await b.put(group, 'diary', 'note', { parent: ga.id, body: '原來你昨天去面試' }); await b.mark(ga.id, 'like')
   const dd = JSON.stringify(await d.all(group, 'diary')); assert.ok(!dd.match(/面試|一天/)); assert.ok(!dd.includes('"like"'))
-  ok('交換日記：單邊拿不到（內容、心情、照片、回覆、標記），換寫法、宣布結束、搬走都打不開；寫好就一起打開，刪掉又蓋回去')
+  ok('交換日記：單邊拿不到（內容、心情、照片、回覆、標記），換寫法、宣布結束、搬走都打不開；寫好就一起打開，刪掉又蓋回去；先不分享的誰都拿不到，也換不到別人的')
 
   // ---------- 時間膠囊 ----------
   const img = 'data:image/png;base64,iVBORw0KGgo=', pic = id()

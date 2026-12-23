@@ -29,9 +29,10 @@ begin
   if h = 'no' then return case when p.id is not null and public.warmth_link__mini_seal(p, p_me) is not null then 'both' end; end if;
   if h = 'close' then return case when public.warmth_link__mini_closed(p) then null else 'close' end; end if;
   if h = 'swap' and p.data ->> 'mode' is distinct from 'swap' then return null; end if;
+  if h = 'swap' and i.state = 'keep' then return 'keep'; end if;   -- 寫的人選了先不分享
   return case when p.id is not null and public.warmth_link__mini_closed(p) then null
     when exists (select from public.warmth_mini_items x where x.room_id = i.room_id and x.app = i.app and x.kind = i.kind and x.author = p_me
-      and x.parent is not distinct from i.parent and x.slot = i.slot and not x.gone) then null else 'both' end;
+      and x.parent is not distinct from i.parent and x.slot = i.slot and not x.gone and (h <> 'swap' or x.state <> 'keep')) then null else 'both' end;   -- 我那一頁也要分享了才換得到
 end $$;
 
 -- 跟 20270407 的一樣，多一件事：還蓋著的時候，只給我自己的標記（別人寫在標記裡的話也是內容）
@@ -168,9 +169,12 @@ begin
     if new.data ->> 'mode' = 'swap' and (new.state in ('done', 'closed') or new.data ? 'until') then raise exception 'LINK_BAD: 交換日記不能設結束，要收起來可以放回書架'; end if;
     return new;
   end if;
+  select * into p from public.warmth_mini_items where id = new.parent;
+  -- state='keep'：寫好了、先不分享。只有交換日記有；分享出去就不能再收回（要收回就刪掉這一頁）
+  if new.kind = 'entry' and (new.state <> 'keep' or p.data ->> 'mode' is distinct from 'swap') then new.state := ''; end if;
+  if tg_op = 'UPDATE' and new.state = 'keep' and old.state <> 'keep' then raise exception 'LINK_BAD: 已經分享的不能收回，可以刪除這一頁'; end if;
   if tg_op = 'UPDATE' and new.parent is not distinct from old.parent and new.slot is not distinct from old.slot then return new; end if;
   if tg_op = 'UPDATE' then raise exception 'LINK_BAD: 寫好的不能搬到別的地方'; end if;
-  select * into p from public.warmth_mini_items where id = new.parent;
   if new.kind = 'entry' then
     if p.kind is distinct from 'book' then raise exception 'LINK_BAD: 先選要寫在哪一本'; end if;
     if new.slot !~ '^[0-9]{4}-(0[0-9]|1[0-2])-([0-2][0-9]|3[01])(~[0-9a-z]{1,8})?$' or (p.data ->> 'mode' = 'swap' and strpos(new.slot, '~') > 0) then raise exception 'LINK_BAD: 日期不對，重新整理一下再寫'; end if;
@@ -184,18 +188,21 @@ end $$;
 drop trigger if exists warmth_diary_guard on public.warmth_mini_items;
 create trigger warmth_diary_guard before insert or update on public.warmth_mini_items for each row when (new.app = 'diary') execute function public.warmth_link__diary_guard();
 
--- 我寫了（或刪了）這一天：別人那一頁打開（或蓋回去），寫在旁邊的回覆也要重新拿一次。私聊順便告訴對方「寫好了」，不說寫了什麼
+-- 我寫了（或刪了、分享了）這一天：別人那一頁打開（或蓋回去），寫在旁邊的回覆也要重新拿一次。私聊順便告訴對方「寫好了」，不說寫了什麼；先不分享的不通知
 create or replace function public.warmth_link__diary_open() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare b public.warmth_mini_items; ids uuid[]; v_both boolean;
+declare b public.warmth_mini_items; ids uuid[]; v_both boolean; v_late boolean := tg_op = 'UPDATE' and new.state is distinct from old.state;
 begin
+  if v_late then
+    update public.warmth_mini_items e set rev = new.rev where e.room_id = new.room_id and e.app = 'diary' and e.kind = 'entry' and e.parent is not distinct from new.parent and e.slot = new.slot and e.id <> new.id and not e.gone and e.rev < new.rev;
+  end if;
   update public.warmth_mini_items c set rev = new.rev from public.warmth_mini_items e
     where e.room_id = new.room_id and e.app = 'diary' and e.kind = 'entry' and e.parent is not distinct from new.parent and e.slot = new.slot and c.parent = e.id and not c.gone and c.rev < new.rev;
-  if tg_op = 'INSERT' and exists (select from public.warmth_link_rooms where id = new.room_id and kind = 'direct')
-    and public.warmth_link__day_of(new.slot) between (now() - interval '40 hours')::date and (now() + interval '14 hours')::date then
+  if (tg_op = 'INSERT' or v_late) and new.state <> 'keep' and exists (select from public.warmth_link_rooms where id = new.room_id and kind = 'direct')
+    and (v_late or public.warmth_link__day_of(new.slot) between (now() - interval '40 hours')::date and (now() + interval '14 hours')::date) then
     select * into b from public.warmth_mini_items where id = new.parent;
     ids := array(select user_id from public.warmth_link_members where room_id = new.room_id and user_id <> new.author);
-    v_both := exists (select from public.warmth_mini_items x where x.parent = new.parent and x.kind = 'entry' and x.slot = new.slot and x.author = any (ids) and not x.gone);
+    v_both := exists (select from public.warmth_mini_items x where x.parent = new.parent and x.kind = 'entry' and x.slot = new.slot and x.author = any (ids) and x.state <> 'keep' and not x.gone);
     perform public.warmth_link__push(ids, 'mini', case when b.data ->> 'mode' = 'swap' then '交換日記' else '共同日記' end,
       case when b.data ->> 'mode' <> 'swap' or b.data ->> 'mode' is null then public.warmth_link__name(new.author) || ' 寫了一篇'
         when v_both then '兩頁都寫好了，可以打開看' else public.warmth_link__name(new.author) || ' 那一頁寫好了，等你的' end,
@@ -205,25 +212,35 @@ begin
 end $$;
 drop trigger if exists warmth_diary_open on public.warmth_mini_items;
 create trigger warmth_diary_open after insert or update of gone on public.warmth_mini_items for each row when (new.app = 'diary' and new.kind = 'entry') execute function public.warmth_link__diary_open();
+drop trigger if exists warmth_diary_share on public.warmth_mini_items;
+create trigger warmth_diary_share after update of state on public.warmth_mini_items for each row when (new.app = 'diary' and new.kind = 'entry' and old.state is distinct from new.state) execute function public.warmth_link__diary_open();
 
 /* ---------- 時間膠囊：到了日子通知大家 ---------- */
 create index if not exists warmth_mini_items_opens on public.warmth_mini_items (opens) where opens is not null and state = '' and not gone;
 create or replace function public.warmth_link__capsule_ring() returns integer
 language plpgsql volatile security definer set search_path = '' as $$
-declare i record; v bigint; ids uuid[]; n integer := 0;
+declare i record; v bigint; ids uuid[]; n integer := 0; t0 timestamptz := clock_timestamp(); busy uuid[] := '{}';
 begin
-  for i in select id, room_id from public.warmth_mini_items where app = 'capsule' and opens <= now() and state = '' and not gone order by opens limit 200 loop
+  -- 有聊天室正忙著就先跳過（下一分鐘再開），不等它；要叫的人最後一次叫。每個人輪流一封（turn），一個人同時到期幾百封不會擠掉別人的
+  perform set_config('lock_timeout', '400ms', true); perform set_config('warmth.wakes', ';', true);
+  for i in select x.* from (select id, room_id, author, opens, row_number() over (partition by author order by opens) turn from public.warmth_mini_items where app = 'capsule' and opens <= now() and state = '' and not gone) x order by x.turn, x.opens limit 200 loop
+    exit when clock_timestamp() > t0 + interval '4 seconds';
+    if i.room_id = any (busy) then continue; end if;
     begin   -- 一封出錯不能連累別的聊天室
       v := public.warmth_link__mini_rev(i.room_id);   -- 先鎖聊天室再鎖內容，跟 mini_put 同一個順序
       update public.warmth_mini_items set state = 'open', rev = v where id = i.id and state = '' and not gone and opens <= now();
       if found then
         ids := array(select user_id from public.warmth_link_members where room_id = i.room_id);
         perform public.warmth_link__wake(ids, 'mini');
+        perform set_config('warmth.from', coalesce(i.author::text, ''), true);
         perform public.warmth_link__push(ids, 'mini', '時間膠囊', '有一封信到了打開的日子', '/link/mini/' || i.room_id || '/capsule/' || i.id, 'capsule:' || i.id, interval '0');
         n := n + 1;
       end if;
-    exception when others then raise warning '時間膠囊 % 沒有打開：%', i.id, sqlerrm; end;
+    exception when lock_not_available then busy := busy || i.room_id;
+    when others then raise warning '時間膠囊 % 沒有打開：%', i.id, sqlerrm; end;
   end loop;
+  perform set_config('warmth.from', '', true);
+  perform public.warmth_link__wake_all();
   return n;
 end $$;
 do $$ begin
@@ -243,9 +260,10 @@ end $$;
 
 -- 這個聊天室一起完成過的事，一件一列。只有已經發生、我看得到的；沒有任何地點欄位。
 -- 日期：自己填的那一天（data.done、data.day、data.end）優先，沒有就用完成的時間
+-- 不用 jit：這一句很長，資料庫估得很貴，會先花半秒把它編譯過，真的查只要二十毫秒
 create or replace function public.warmth_link__trail(p_room uuid, p_me uuid, p_tz text)
 returns table (id uuid, app text, kind text, type text, at timestamptz, day date, title text, note text, pics jsonb, who uuid[], author uuid, made timestamptz)
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' set jit = off as $$
 #variable_conflict use_column
 declare today date := (now() at time zone p_tz)::date;
 begin
@@ -346,13 +364,12 @@ end $$;
 create or replace function public.warmth_link__export_memory(p_me uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_object_agg(x.app, x.items), '{}'::jsonb) from (
-    select i.app, jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', i.id, 'kind', i.kind, 'room', i.room_id, 'in', case when r.kind = 'group' then r.name else public.warmth_link__name(case when r.a_id = p_me then r.b_id else r.a_id end) end,
+    select i.app, jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', i.id, 'kind', i.kind, 'room', i.room_id, 'in', public.warmth_link__place(r.id, p_me),
         'title', nullif(i.title, ''), 'day', nullif(i.slot, ''), 'state', nullif(i.state, ''), 'made', i.made, 'opens', i.opens,
         'body', case when i.app = 'capsule' and i.opens > now() then null else nullif(i.body, '') end,
         'data', case when i.app = 'capsule' and i.opens > now() then jsonb_strip_nulls(jsonb_build_object('to', i.data -> 'to')) else i.data end,
         'sealed', case when i.app = 'capsule' and i.opens > now() then true end)) order by i.made) as items
-      from public.warmth_mini_items i join public.warmth_link_rooms r on r.id = i.room_id
-     where i.author = p_me and i.app in ('memory', 'diary', 'capsule', 'wish', 'trail') and not i.gone group by i.app) x
+      from public.warmth_link__mini_wrote(p_me, array['memory', 'diary', 'capsule', 'wish', 'trail']) i join public.warmth_link_rooms r on r.id = i.room_id group by i.app) x
 $$;
 
 /* ---------- 權限 ---------- */

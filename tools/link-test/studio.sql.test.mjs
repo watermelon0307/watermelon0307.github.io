@@ -36,6 +36,7 @@ await withRoomDatabase('20270503_warmth_link_studio.sql', async ({ db, person, l
   await fails(look({ layout: Array.from({ length: 41 }, () => part('stk', { k: 'star' })) }), 'LINK_TOO_BIG'); await fails(look({ layout: [{ t: 'stk', k: 'star' }] }), 'LINK_BAD'); await fails(look({ layout: [part('txt', { tx: 'x'.repeat(121) })] }), 'LINK_TOO_BIG')
   assert.deepEqual((await look({ back: { k: 'grad', a: '#FFFFFF', b: 'url(x)', g: 999 }, fx: { k: 'snow', n: 9, c: 'x' } })).look, { theme: 'jirai', back: { k: 'grad', a: '#ffffff', g: 360 }, fx: { k: 'snow', n: 3 } })
   assert.equal((await look({ back: { k: 'fixed' }, fx: { k: 'evil' } })).look.fx, undefined)
+  for (const frame of ['https://evil.example/f.png', '//evil.example/f', { src: 'https://evil.example/f' }]) assert.equal((await look({ frame })).look.frame, undefined, '頭像框只收編號'); assert.equal((await look({ frame: 'sweet-5-0' })).look.frame, 'sweet-5-0')
   ok('零件的設定照表收：多的鍵、壞的顏色、超出範圍的數值都不會存進去')
 
   // ---------- 看不到的零件不送出 ----------

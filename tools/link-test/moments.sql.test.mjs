@@ -170,7 +170,8 @@ await withRoomDatabase('20270408_warmth_link_moments.sql', async ({ db, person, 
   await fails(b.call('send', g, 'card', '', J({ card: { t: 'moment', id: at.friends } }), id()), 'LINK_FORBIDDEN'); await fails(b.call('send', g, 'card', '', J({ card: { t: 'moment', id: at.picked } }), id()), 'LINK_NOT_FOUND')
   const y = await person('小Y'); await pal(b, y); const g2 = (await b.call('group_create', '群二', [y.id, c.id])).id ?? (await b.call('rooms')).rooms.find((x) => x.name === '群二').id
   assert.equal(await sees(y, at.public), false); await b.call('send', g2, 'card', '', J({ card: { t: 'moment', id: at.public } }), id()); const msg = await one(`select max(id) v from public.warmth_link_messages where room_id = $1 and kind = 'card'`, g2)
-  await fails(z.call('moment', at.friends, msg), 'LINK_NOT_FOUND'); assert.equal((await y.call('moment', at.public, msg)).pal, false, '公開的動態可以從聊天裡的卡片打開')
+  await fails(z.call('moment', at.friends, msg), 'LINK_NOT_FOUND'); assert.equal((await y.call('lookup', 'member', a.id)).found, false); assert.equal((await y.call('moment', at.public, msg)).pal, false, '公開的動態可以從聊天裡的卡片打開')
+  const face = await y.call('lookup', 'member', a.id); assert.deepEqual([face.found, face.by, face.person.state], [true, 'moment', 'none'], '看過公開動態的人，點作者打得開名片、加得了好友')
   ok('自己的動態可以傳到聊天，別人的只有公開的能傳；沒開放的人點卡片也看不到')
 
   // ---------- 受保護帳號、限次、匯出、註銷 ----------

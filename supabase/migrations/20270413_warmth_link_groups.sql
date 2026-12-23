@@ -177,6 +177,7 @@ create table if not exists public.warmth_group_replies (
   edited_at timestamptz
 );
 create index if not exists warmth_group_replies_topic on public.warmth_group_replies (topic, at);
+create index if not exists warmth_group_replies_to on public.warmth_group_replies (to_id) where to_id is not null;   -- 刪主題時每則回覆都要查「誰回它」：沒有索引，被洗版的主題會刪不掉
 create table if not exists public.warmth_group_topic_seen (
   topic uuid not null references public.warmth_group_topics(id) on delete cascade,
   user_id uuid not null references public.warmth_link_profiles(id) on delete cascade,
@@ -368,6 +369,7 @@ end $$;
 /* ---------- 內部小工具 ---------- */
 create or replace function public.warmth_link__log(p_top uuid, p_actor uuid, p_target uuid, p_what text, p_info jsonb default '{}'::jsonb) returns void
 language sql volatile security definer set search_path = '' as $$
+  select public.warmth_link__hit(p_actor, 'group_log', 1000, interval '1 day', '今天的管理操作太多了，明天再試') where p_actor is not null and auth.uid() is not null;   -- 紀錄留 400 天：一直開關禁言，一小時就能寫好幾百 MB
   insert into public.warmth_group_log(room_id, actor, target, what, info) values (p_top, p_actor, p_target, p_what, jsonb_strip_nulls(coalesce(p_info, '{}'::jsonb)))
 $$;
 -- 群資料有變：主群先，頻道後（喚醒的人一定是前面那批的一部分，不會互相等）
@@ -434,11 +436,23 @@ create trigger group_gone after delete on public.warmth_group_topics for each ro
 drop trigger if exists group_gone on public.warmth_group_replies;
 create trigger group_gone after delete on public.warmth_group_replies for each row execute function public.warmth_link__group_gone();
 
+-- 能不能接手當群主。未成年不能接開放陌生人申請的群（自己也打不開這個設定）；停用、不公開、註銷中的人由 20270505 補上
+create or replace function public.warmth_link__can_own(p_top uuid, p_user uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select not (public.warmth_link__minor(p_user) and exists (select from public.warmth_groups where room_id = p_top and enter <> 'invite'))
+$$;
+-- 換人當群主。剩下的人都不適合也還是要有人接：改成只能邀請，不讓陌生人再申請進來
+create or replace function public.warmth_link__crown(p_top uuid, p_user uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if not public.warmth_link__can_own(p_top, p_user) then update public.warmth_groups set enter = 'invite' where room_id = p_top and enter <> 'invite'; end if;
+  update public.warmth_link_rooms set owner_id = p_user, rev = rev + 1 where id = p_top;
+end $$;
 -- 群主不見了（帳號刪除）→ 管理員先接，沒有就最早加入的人。頻道算主群的
 create or replace function public.warmth_link__heir(p_top uuid) returns uuid
 language sql stable security definer set search_path = '' as $$
   select m.user_id from public.warmth_link_members m where m.room_id = p_top
-   order by exists (select from public.warmth_group_people x join public.warmth_group_roles g on g.id = x.role_id and g.kind = 'admin' where x.room_id = p_top and x.user_id = m.user_id) desc, m.joined_at, m.user_id limit 1
+   order by public.warmth_link__can_own(p_top, m.user_id) desc, exists (select from public.warmth_group_people x join public.warmth_group_roles g on g.id = x.role_id and g.kind = 'admin' where x.room_id = p_top and x.user_id = m.user_id) desc, m.joined_at, m.user_id limit 1
 $$;
 create or replace function public.warmth_link__fix_owner(p_room uuid) returns void
 language plpgsql volatile security definer set search_path = '' as $$
@@ -448,8 +462,8 @@ begin
   if r.id is null or r.kind <> 'group' then return; end if;
   if r.owner_id is not null and exists (select from public.warmth_link_members where room_id = r.id and user_id = r.owner_id) then return; end if;
   nx := public.warmth_link__heir(r.id);
-  if nx is null then delete from public.warmth_link_rooms where id = r.id; return; end if;
-  update public.warmth_link_rooms set owner_id = nx, rev = rev + 1 where id = r.id;
+  if nx is null then perform public.warmth_link__room_drop(r.id); return; end if;
+  perform public.warmth_link__crown(r.id, nx);
 end $$;
 
 -- 管理動作的開場：我 → 主群，一次一個人改；順便確認有這個權限
@@ -544,7 +558,7 @@ begin
   mins := coalesce((b ->> 'flood')::integer, 0);
   if mins > 0 and not exists (select from public.warmth_group_mutes where room_id = top_ and user_id = m.sender_id and (until_at is null or until_at > now())) then
     select count(*) filter (where created_at > clock_timestamp() - interval '10 seconds' and kind in ('text', 'sticker', 'voice', 'card', 'activity')), count(*) filter (where kind = 'text' and body = m.body and m.body <> '' and m.kind = 'text') into n, same
-      from public.warmth_link_messages where sender_id = m.sender_id and room_id = m.room_id and kind <> 'system' and created_at > clock_timestamp() - interval '1 minute';
+      from public.warmth_link_messages where sender_id = m.sender_id and room_id = m.room_id and kind <> 'system' and created_at > (select clock_timestamp() - interval '1 minute');
     if n >= 8 or same >= 4 or (rule is not null and (select count(*) from public.warmth_group_log where room_id = top_ and target = m.sender_id and what = 'bot' and at > now() - interval '10 minutes') >= 3) then
       insert into public.warmth_group_mutes(room_id, user_id, until_at, why, auto) values (top_, m.sender_id, now() + make_interval(mins => mins), '訊息傳得太密集', true)
         on conflict (room_id, user_id) do update set until_at = excluded.until_at, why = excluded.why, by_id = null, auto = true, at = now();
@@ -654,8 +668,10 @@ drop trigger if exists group_gate on public.warmth_link_guests;
 create trigger group_gate before insert on public.warmth_link_guests for each row execute function public.warmth_link__group_gate();
 
 /* ---------- 聊天列表、聊天室資訊 ---------- */
--- 頻道不自己占一列：最新的一則、未讀都算在主群那一列上。單獨關掉通知的頻道不算
-create or replace function public.warmth_link_rooms() returns jsonb
+drop function if exists public.warmth_link_rooms();
+-- 頻道不自己占一列：最新的一則、未讀都算在主群那一列上。單獨關掉通知的頻道不算。
+-- p_known：{編號: 頭像的短碼 face}，手上有的頭像不再傳。這一支每 20 秒、每來一則訊息就問一次，幾百位好友的頭像一次是十幾 MB
+create or replace function public.warmth_link_rooms(p_known jsonb default '{}'::jsonb) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); out jsonb;
 begin
@@ -663,7 +679,8 @@ begin
     select m.pinned, l.last_at,
       jsonb_build_object('id', r.id, 'kind', r.kind, 'rev', r.rev,
         'name', case when r.kind = 'group' then r.name else '' end,
-        'avatar', case when r.kind = 'group' then r.avatar else null end,
+        'avatar', case when r.kind = 'group' and (p_known ->> r.id::text = r.face) is not true then r.avatar end,
+        'face', case when r.kind = 'group' then r.face end,
         'n', (select count(*) from public.warmth_link_members mm where mm.room_id = r.id),
         'owner', coalesce(r.kind = 'group' and r.owner_id = me, false),
         'ai', exists(select from public.warmth_link_guests where room_id=r.id),
@@ -681,10 +698,13 @@ begin
                 else null end,
         'at', l.last_at,
         'peer', case when r.kind = 'direct' then (
-            select public.warmth_link__pj(o.id) || jsonb_build_object(
+            select case when w.v is not null then jsonb_build_object('id', o.id, 'nickname', w.v ->> 'nickname', 'face', w.v ->> 'face', 'avatar', case when p_known ->> o.id::text = w.v ->> 'face' then null else w.v ->> 'avatar' end)   -- 對方走了：停在那一刻
+                  when p.id is null then public.warmth_link__pj(o.id) else jsonb_build_object('id', p.id, 'nickname', p.nickname, 'face', p.face, 'avatar', case when p_known ->> p.id::text = p.face then null else p.avatar end) end
+                || jsonb_build_object(
                      'remark', coalesce((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = o.id), ''),
                      'friend', public.warmth_link__is_friend(me, o.id))
-              from (select case when r.a_id = me then r.b_id else r.a_id end as id) o)
+              from (select case when r.a_id = me then r.b_id else r.a_id end as id) o left join public.warmth_link_profiles p on p.id = o.id
+                cross join lateral (select case when r.was ? o.id::text and not exists (select from public.warmth_link_members x where x.room_id = r.id and x.user_id = o.id) then r.was -> o.id::text end v) w)
           else null end) j
       from public.warmth_link_members m join public.warmth_link_rooms r on r.id = m.room_id
       cross join lateral (
@@ -755,7 +775,7 @@ begin
     'created_at', r.created_at, 'last_id', r.last_id,
     'me', jsonb_build_object('id', me, 'nick', my_nick, 'muted', mem.muted, 'pinned', mem.pinned, 'owner', coalesce(r.owner_id = me, false)) || coalesce(extra -> 'mine', '{}'::jsonb),
     'members', ms, 'guests', gs,
-    'peer', case when peer is null then null else public.warmth_link__pj(peer) || jsonb_build_object(
+    'peer', case when peer is null then null else public.warmth_link__pj(peer) || coalesce(public.warmth_link__was(r.id, peer) - 'face', '{}'::jsonb) || jsonb_build_object(
               'remark', coalesce((select f.remark from public.warmth_link_friends f where f.user_id = me and f.friend_id = peer), ''),
               'friend', public.warmth_link__is_friend(me, peer)) end) || (extra - 'mine');
 end $$;
@@ -907,11 +927,11 @@ begin
   delete from public.warmth_link_members where room_id = r.id and user_id = me;
   nx := public.warmth_link__heir(r.id);
   if nx is null then
-    delete from public.warmth_link_rooms where id = r.id;
+    perform public.warmth_link__room_drop(r.id);
     return jsonb_build_object('left', true, 'deleted', true);
   end if;
   if r.owner_id = me then
-    update public.warmth_link_rooms set owner_id = nx where id = r.id;
+    perform public.warmth_link__crown(r.id, nx);
     perform public.warmth_link__sys(r.id, me, public.warmth_link__name(me) || ' 退出了群聊，' || public.warmth_link__name(nx) || ' 成為新的群主');
   else
     perform public.warmth_link__sys(r.id, me, public.warmth_link__name(me) || ' 退出了群聊');
@@ -927,6 +947,7 @@ begin
   if r.owner_id is distinct from me then raise exception 'LINK_FORBIDDEN: 只有群主可以轉讓群主'; end if;
   if p_user = me then return jsonb_build_object('owner', me); end if;
   if not exists (select 1 from public.warmth_link_members where room_id = r.id and user_id = p_user) then raise exception 'LINK_NOT_FOUND: 這個人不在群裡'; end if;
+  if not public.warmth_link__can_own(r.id, p_user) then raise exception 'LINK_FORBIDDEN: 對方目前不能接手，請選別人'; end if;   -- 不說是哪一種原因
   update public.warmth_link_rooms set owner_id = p_user where id = r.id;
   delete from public.warmth_group_mutes where room_id = r.id and user_id = p_user;
   perform public.warmth_link__sys(r.id, me, public.warmth_link__name(p_user) || ' 成為新的群主');
@@ -1076,6 +1097,7 @@ declare me uuid := public.warmth_link__me(); r public.warmth_link_rooms := publi
 begin
   perform public.warmth_link__hit(me, 'group_admin', 200, interval '10 minutes', '改得太快了，等一下再試');
   if fresh then
+    perform public.warmth_link__hit(me, 'chan_new', 200, interval '1 day', '今天建立的頻道太多了，明天再試');   -- 每開一個，全群的人都要加一列
     if (select count(*) from public.warmth_link_rooms where parent = r.id and chan is not null) >= 30 then raise exception 'LINK_LIMIT: 一個群最多 30 個頻道'; end if;
     if coalesce(p_patch ->> 'chan', '') not in ('text', 'voice', 'forum', 'event') then raise exception 'LINK_BAD: 選一種頻道'; end if;
     c.chan := p_patch ->> 'chan';
@@ -1125,7 +1147,7 @@ declare me uuid := public.warmth_link__me(); r public.warmth_link_rooms := publi
 begin
   select * into c from public.warmth_link_rooms where id = p_id and parent = r.id and chan is not null;
   if c.id is null then return jsonb_build_object('gone', true); end if;
-  delete from public.warmth_link_rooms where id = c.id;
+  perform public.warmth_link__room_drop(c.id);
   perform public.warmth_link__log(r.id, me, null, 'chan_drop', jsonb_build_object('name', c.name, 'chan', c.chan));
   perform public.warmth_link__bump(r.id);
   return jsonb_build_object('gone', true);
@@ -1361,6 +1383,7 @@ begin
       'done', case when j.done_by is not null then public.warmth_link__name(j.done_by) end, 'done_at', j.done_at)) order by j.state = 'wait' desc, coalesce(j.done_at, j.at) desc), '[]'::jsonb)
     from (select * from public.warmth_group_joins where room_id = t and state <> 'off' order by state = 'wait' desc, coalesce(done_at, at) desc limit 100) j));
 end $$;
+-- 回 state：yes、no；off＝被邀的人已不接受邀請人的邀請，沒有加入
 create or replace function public.warmth_link_join_answer(p_id uuid, p_ok boolean, p_ban boolean default false) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); j public.warmth_group_joins; r public.warmth_link_rooms; who text;
@@ -1550,7 +1573,7 @@ begin
   if not fresh and (p.room_id <> p_room or p.author is distinct from me) then raise exception 'LINK_FORBIDDEN: 只能改自己寫的主題'; end if;
   pics := public.warmth_link__media_use(me, 'topic:' || p_id, pics);
   if fresh then
-    perform public.warmth_link__hit(me, 'topic', 40, interval '1 day', '今天發的主題已經到上限，明天再發');
+    perform public.warmth_link__hit(me, 'forum_topic', 40, interval '1 day', '今天發的主題已經到上限，明天再發');   -- topic 是書籤的分類
     if (select count(*) from public.warmth_group_topics where room_id = p_room) >= 5000 then raise exception 'LINK_LIMIT: 這個論壇放滿了，請管理者清掉一些舊的'; end if;
     insert into public.warmth_group_topics(id, room_id, author, title, body, tag, photos, last_by) values (p_id, p_room, me, v_title, v_body, v_tag, pics, me) returning * into p;
   else update public.warmth_group_topics set title = v_title, body = v_body, tag = v_tag, photos = pics, edited_at = now() where id = p_id returning * into p; end if;
@@ -1770,9 +1793,10 @@ language sql stable security definer set search_path = '' as $$
     'groups', (select coalesce(jsonb_agg(jsonb_build_object('name', r.name, 'joined_at', m.joined_at, 'nick', m.nick, 'owner', r.owner_id = p_me,
         'roles', (select coalesce(jsonb_agg(g.name), '[]'::jsonb) from public.warmth_group_people x join public.warmth_group_roles g on g.id = x.role_id where x.room_id = r.id and x.user_id = p_me)) order by m.joined_at), '[]'::jsonb)
       from public.warmth_link_members m join public.warmth_link_rooms r on r.id = m.room_id where m.user_id = p_me and r.kind = 'group' and r.parent is null),
-    'news', (select coalesce(jsonb_agg(jsonb_build_object('title', title, 'body', body, 'at', at) order by at), '[]'::jsonb) from public.warmth_group_news where author = p_me),
+    'news', (select coalesce(jsonb_agg(jsonb_build_object('title', title, 'body', body, 'at', at) order by at), '[]'::jsonb) from public.warmth_group_news n where author = p_me
+      and (edited_at is null or exists (select from public.warmth_link_members m where m.room_id = n.room_id and m.user_id = p_me))),   -- 離開之後可能被其他管理員改過
     'topics', (select coalesce(jsonb_agg(jsonb_build_object('title', title, 'body', body, 'tag', tag, 'photos', to_jsonb(photos), 'at', at) order by at), '[]'::jsonb) from public.warmth_group_topics where author = p_me),
-    'replies', (select coalesce(jsonb_agg(jsonb_build_object('topic', p.title, 'body', y.body, 'photos', to_jsonb(y.photos), 'at', y.at) order by y.at), '[]'::jsonb) from public.warmth_group_replies y join public.warmth_group_topics p on p.id = y.topic where y.author = p_me),
+    'replies', (select coalesce(jsonb_agg(jsonb_build_object('topic', case when p.author = p_me or p.edited_at is null or exists (select from public.warmth_link_members m where m.room_id = p.room_id and m.user_id = p_me) then p.title end, 'body', y.body, 'photos', to_jsonb(y.photos), 'at', y.at) order by y.at), '[]'::jsonb) from public.warmth_group_replies y join public.warmth_group_topics p on p.id = y.topic where y.author = p_me),
     'applications', (select coalesce(jsonb_agg(jsonb_build_object('group', r.name, 'note', j.note, 'answers', j.answers, 'state', j.state, 'at', j.at) order by j.at), '[]'::jsonb) from public.warmth_group_joins j join public.warmth_link_rooms r on r.id = j.room_id where j.user_id = p_me and j.inviter is null))
 $$;
 
@@ -1809,7 +1833,7 @@ begin
     'warmth_link__all_rights', 'warmth_link__role_rights', 'warmth_link__top_id', 'warmth_link__grant', 'warmth_link__role_ids', 'warmth_link__raw',
     'warmth_link__level', 'warmth_link__group', 'warmth_link__hush', 'warmth_link__rights', 'warmth_link__may', 'warmth_link__lead', 'warmth_link__need',
     'warmth_link__log', 'warmth_link__bump', 'warmth_link__staff', 'warmth_link__chan_sync', 'warmth_link__chan_follow', 'warmth_link__group_gone',
-    'warmth_link__heir', 'warmth_link__fix_owner', 'warmth_link__desk', 'warmth_link__above', 'warmth_link__let_in', 'warmth_link__take_back',
+    'warmth_link__can_own', 'warmth_link__crown', 'warmth_link__heir', 'warmth_link__fix_owner', 'warmth_link__desk', 'warmth_link__above', 'warmth_link__let_in', 'warmth_link__take_back',
     'warmth_link__plain', 'warmth_link__bot_catch', 'warmth_link__fresh', 'warmth_link__bot_guard', 'warmth_link__speak', 'warmth_link__sent',
     'warmth_link__mark_gate', 'warmth_link__group_gate', 'warmth_link_rooms', 'warmth_link__group_json', 'warmth_link_room', 'warmth_link_group_create', 'warmth_link_trio',
     'warmth_link_room_update', 'warmth_link_invite', 'warmth_link_remove', 'warmth_link_leave', 'warmth_link_owner_set', 'warmth_link_guest_remove',
