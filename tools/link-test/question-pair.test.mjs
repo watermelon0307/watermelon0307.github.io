@@ -16,6 +16,15 @@ const records = () => build().rows.map(({destination:{owner,key,name},cid,body},
   id: i + 6, room, sender, cid, body, kind: 'text', meta: { to_guest: { owner,key,name } }
 }))
 
+test('a single-seat receipt needs the requested quote, even when the two messages look identical',()=>{
+  const row=build().rows[0], m=records()[0], quoted={...row,meta:{reply:3}};
+  assert(verify(row,m));
+  assert(verify({...row,meta:{}},{...m,reply:null}));
+  assert(verify(quoted,{...m,reply:3}));
+  for(const reply of [undefined,null,2,'3',4])assert(!verify(quoted,{...m,reply}));
+  assert(!verify(row,{...m,reply:3}));
+});
+
 test('count characters consistently with PostgreSQL and keep the question literal', () => {
   for (const txt of ['🌸'.repeat(300), '📚\n好\t嗎？', '🏳️‍🌈', '<a href="#x">哪一頁？</a>', '去年 2025-10-19'])
     assert.equal(body('  ' + txt + ' \n'),txt)
