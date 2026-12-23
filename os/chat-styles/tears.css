@@ -34,7 +34,7 @@ html.wk-night[data-chat-style="tears"],html.wk-night [data-cs-pv="tears"]{
 
 /* == 列表四頁 == */
 html[data-chat-style="tears"] .cs-on{--cs-pad:16px;--cs-navh:98px}
-html[data-chat-style="tears"] body .cs-on>.wos-pane.wx-pane.wx-pane,html[data-chat-style="tears"] .cs-on>.wx-floor{background:var(--t-bg) right -14px bottom -210px/min(390px,100%) no-repeat,var(--t-ls),var(--c-bg)!important}
+html[data-chat-style="tears"] body .cs-on>.wos-pane.wx-pane.wx-pane,html[data-chat-style="tears"] .cs-on>.wx-floor{background:var(--t-bg) right 46px bottom -376px/min(390px,100%) no-repeat,var(--t-ls),var(--c-bg)!important}
 html[data-chat-style="tears"] .cs-on .wx-scroll{overflow-x:hidden}
 html[data-chat-style="tears"] .cs-ib{border-radius:50%;color:var(--c-ink)}
 html[data-chat-style="tears"] .cs-ib svg{width:22px;height:22px}
@@ -98,7 +98,7 @@ html[data-chat-style="tears"] :is(.cs-ib,.cr-room :is(.cr-back,.cr-look,.cr-call
 html[data-chat-style="tears"] .cr-room .stkbtn{display:grid;place-items:center}
 /* 頂上一排水滴，標題在滴落的空檔裡，被圈了兩圈 */
 html[data-chat-style="tears"] :is(.cs-on .wx-scroll>.wx-ihead,.cs-on .wx-scroll>.cs-top){position:sticky;top:0;z-index:4;background-color:var(--c-top);box-shadow:700px 0 var(--c-top),-700px 0 var(--c-top)}
-html[data-chat-style="tears"] .cs-top{position:relative;min-height:122px;padding:62px 8px 4px!important;gap:0;align-items:center;background:var(--t-row) 50% 0/440px repeat-x,var(--c-top)}
+html[data-chat-style="tears"] .cs-top{position:relative;min-height:122px;padding:62px 8px 4px!important;gap:0;align-items:center;background:var(--t-row) 50% 0/400px repeat-x,var(--c-top)}
 html[data-chat-style="tears"] .cs-title{justify-content:center;padding:0 4px 0 48px;font-size:22px}
 html[data-chat-style="tears"] :is(.cs-top[data-k="contacts"] .cs-title,.cs-top[data-k="discover"] .cs-title){padding:0 4px}
 html[data-chat-style="tears"] .cs-title>span{padding:12px 34px 13px;margin:0 -12px;background:var(--t-ttl) 50% 50%/100% 100% no-repeat}
@@ -226,18 +226,21 @@ html[data-chat-style="tears"] .cr-tool{font-size:12.5px!important}
 html[data-chat-style="tears"] .cr-tool .cr-tool-ic.cr-tool-ic.cr-tool-ic{color:var(--c-ink)!important}
 html[data-chat-style="tears"] .cr-room .cr-foot:has(.emop,.stkp) .cr-inbar{margin-bottom:10px!important}
 html[data-chat-style="tears"] .cr-room :is(.stks,.stkmg){background:var(--c-fill-2);color:var(--c-ink);box-shadow:none}
-html[data-chat-style="tears"] .cr-room .cr-top{min-height:112px;box-sizing:border-box;align-items:center!important;gap:0!important;padding:54px 6px 4px 2px!important;background:var(--t-row) 50% 0/440px repeat-x,var(--cr-top)!important}
+html[data-chat-style="tears"] .cr-room .cr-top{min-height:112px;box-sizing:border-box;align-items:center!important;gap:0!important;padding:54px 6px 4px 2px!important;background:var(--t-row) 50% 0/400px repeat-x,var(--cr-top)!important}
 html[data-chat-style="tears"] .cr-room .cr-top :is(.cr-back,.cr-look,.cr-call,.cr-video){color:var(--c-acc-ink)!important}
 html[data-chat-style="tears"] .cr-room .cr-who-av{display:none!important}
 html[data-chat-style="tears"] .cr-room .cr-who{justify-content:center!important;text-align:center!important}
-html[data-chat-style="tears"] .cr-room .cr-who>span:last-child{flex:0 1 auto!important;padding:7px 30px 13px 28px;margin:0 -6px;background:var(--t-ttl) 50% 50%/100% 100% no-repeat}
+html[data-chat-style="tears"] .cr-room .cr-who>span:last-child{flex:0 1 auto!important;padding:8px 38px 15px 36px;margin:0 -14px;background:var(--t-ttl) 50% 50%/100% 100% no-repeat}
 html[data-chat-style="tears"] .cr-room .cr-who-n{font-size:18px!important;line-height:21px!important}
 html[data-chat-style="tears"] .cr-room .cr-list{padding:12px 16px 20px!important}
 html[data-chat-style="tears"] .cr-room .cr-row{align-items:flex-start!important;max-width:82%!important;gap:13px!important;margin-top:15px!important}
 html[data-chat-style="tears"] .cr-room .cr-row.g-first{margin-top:22px!important}
 html[data-chat-style="tears"] .cr-room .cr-row>.cr-av{width:42px!important;height:42px!important;border-radius:12px!important;font:400 16px/1 var(--c-title)!important}
 html[data-chat-style="tears"] .cr-room .cr-row>.cr-av>span:first-child{border-radius:12px!important}
+html[data-chat-style="tears"] .cr-room .cr-row.g-first>.cr-av::before{content:"";position:absolute;z-index:1;inset:-3px;border:1px solid transparent;border-image:var(--t-tag);pointer-events:none}
+html[data-chat-style="tears"] .cr-room .cr-row>.cr-av:has(>[style*="display: block"])::before{content:none}
 html[data-chat-style="tears"] .cr-room .cr-row:not(.g-first)>.cr-av{opacity:0!important;height:1px!important}
+html[data-chat-style="tears"] .cr-room .cr-meav::after{z-index:2;background:var(--c-acc);color:var(--c-on-acc);box-shadow:0 0 0 2px var(--cr-bg)}
 html[data-chat-style="tears"] .cr-room .cr-col{gap:9px!important}
 html[data-chat-style="tears"] .cr-room .cr-their.g-first .cr-hd{display:block;width:0;height:20px;margin-bottom:-4px;font-size:14px;line-height:18px;white-space:nowrap;color:var(--cr-name)}
 html[data-chat-style="tears"] .cr-room .cr-hd .cr-name{display:block;width:max-content;max-width:170px;overflow:hidden;text-overflow:ellipsis;font-weight:400}
