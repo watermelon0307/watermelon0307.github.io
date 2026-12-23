@@ -40,6 +40,70 @@
   function defaults(){
     return [{kind:'clock',size:'s'},{kind:'month',size:'s'},{kind:'agenda',size:'m'},{kind:'tasks',size:'m'}];
   }
+  // Reconcile only card kinds, sizes and relative order, never grants,
+  // rendered values or the source documents. No database mutation here.
+  function combine(base,draft,saved,choices={}) {
+    guard(choices&&typeof choices==='object'&&!Array.isArray(choices)&&
+      Object.keys(choices).every(k=>(kinds.includes(k)||k==='order')&&['draft','saved'].includes(choices[k])));
+    const lists=[base,draft,saved].map(layout);
+    const [original,mine,current]=lists.map(list=>new Map(list.map(({kind,size})=>[kind,size])));
+    const [old,local,latest]=lists.map(list=>list.map(x=>x.kind));
+    const side=k=>Object.hasOwn(choices,k)?choices[k]:null;
+    const direction=(list,a,b)=>{
+      const i=list.indexOf(a),j=list.indexOf(b);
+      return i<0||j<0?0:Math.sign(j-i);
+    };
+    // Deleting a card conflicts with intentionally moving it, even if
+    // neither editor changed its size. An insertion alone is not a move.
+    const moved=(list,k)=>old.some(j=>j!==k&&direction(old,k,j)*direction(list,k,j)<0);
+    const picked=new Map(),conflicts=[];
+    for(const k of kinds){
+      const was=original.get(k),a=mine.get(k),b=current.get(k);
+      const opposite=was&&((!b&&a&&moved(local,k))||(!a&&b&&moved(latest,k)));
+      let size;
+      if(a===b)size=a;
+      else if(!opposite&&a===was)size=b;
+      else if(!opposite&&b===was)size=a;
+      else{
+        conflicts.push({kind:k,draft:a??null,saved:b??null});
+        if(!side(k))continue;
+        size=side(k)==='draft'?a:b;
+      }
+      if(size)picked.set(k,size);
+    }
+    if(conflicts.some(x=>!side(x.kind)))return {conflicts,order:false,items:null};
+
+    // Each pair keeps the orientation changed from base. Two editor
+    // orders can form a cycle, or disagree on a newly added pair. Never
+    // silently discard a move. Ask which full order should take priority.
+    const remaining=new Set([...latest,...local].filter(k=>picked.has(k)));
+    const before=new Map([...remaining].map(k=>[k,new Set()]));
+    let order=false;
+    const keys=[...remaining];
+    for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++){
+      const a=keys[i],b=keys[j],v=direction(old,a,b);
+      const x=direction(local,a,b),y=direction(latest,a,b);
+      if(x&&y&&x!==y&&!v){order=true;continue;}
+      const chosen=x&&y&&x!==y?(x===v?y:x):x||y;
+      if(chosen>0)before.get(b).add(a);
+      if(chosen<0)before.get(a).add(b);
+    }
+    let sorted=[];
+    while(!order&&remaining.size){
+      // Independent insertions in the same gap keep the saved card first.
+      const next=[...remaining].find(k=>![...before.get(k)].some(x=>remaining.has(x)));
+      if(!next){order=true;break;}
+      remaining.delete(next);
+      sorted.push(next);
+    }
+    if(order){
+      if(!side('order'))return {conflicts,order,items:null};
+      const first=side('order')==='draft'?[...local,...latest]:[...latest,...local];
+      sorted=[...new Set(first)].filter(k=>picked.has(k));
+    }
+    guard(sorted.length===picked.size);
+    return {conflicts,order,items:layout(sorted.map(kind=>({kind,size:picked.get(kind)})))};
+  }
   function clean(settings) {
     guard(same(settings,['version','boards'])&&settings.version===1&&Array.isArray(settings.boards)&&
       settings.boards.length<=64,'unsupported_board',409);
@@ -131,7 +195,12 @@
       // source state is still allowed after another window moved a card.
       if(cmd.op!=='display'||cmd.enable!==false)guard(cmd.revision===board.revision,'board_changed',409);
       if(cmd.op==='layout'){
-        guard(same(cmd,['op','desk','revision','items']));
+        if(Object.hasOwn(cmd,'before')){
+          // Independent saves can have matching revision numbers after
+          // restore. A reviewed draft is bound to the exact starting board.
+          guard(same(cmd,['op','desk','revision','items','before']));
+          guard(JSON.stringify(layout(cmd.before))===JSON.stringify(board.items),'board_changed',409);
+        }else guard(same(cmd,['op','desk','revision','items']));
         const items=layout(cmd.items);
         if(JSON.stringify(board.items)===JSON.stringify(items))return read(board.id);
         guard(Number.isSafeInteger(board.revision+1),'board_changed',409);
@@ -164,5 +233,5 @@
     }
     return {read,write};
   }
-  root.YWDeskWidgets=Object.freeze({open,kinds,scopes,sizes,layout,pack,defaults});
+  root.YWDeskWidgets=Object.freeze({open,kinds,scopes,sizes,layout,pack,defaults,combine});
 })(globalThis);
