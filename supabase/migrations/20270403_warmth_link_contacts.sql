@@ -605,6 +605,21 @@ begin
     'invite', case when i.code is null then null else jsonb_strip_nulls(jsonb_build_object('title', case when i.pid = me then i.title end, 'auto', i.auto, 'expires', i.expires_at)) end);
 end $$;
 
+-- 舊版 App 用好友碼找人走這一支（20270104 就有）：關掉申請、不公開、註銷中的人，跟上面一樣說找不到；已經認識的照舊。
+-- 關係用 __state 算：從同好匹配送出申請、封鎖過的，不能拿好友碼一個一個比對出是誰
+create or replace function public.warmth_link_find(p_code text) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare me uuid := public.warmth_link__me(); v text := public.warmth_link__code_in(p_code); r public.warmth_link_profiles; st text;
+begin
+  if v !~ '^[2-9A-HJ-NP-Z]{8}$' then raise exception 'LINK_BAD: 好友碼是 8 個字（英文和數字，沒有 0、1、I、O）'; end if;
+  perform public.warmth_link__hit(me, 'find', 40, interval '10 minutes', '查得太頻繁了，等十分鐘再試');
+  select * into r from public.warmth_link_profiles where code = v;
+  if r.id is null or exists (select from public.warmth_link_blocks where user_id = r.id and blocked_id = me) then return jsonb_build_object('found', false); end if;
+  st := public.warmth_link__state(me, r.id);
+  if (st = 'none' and not r.requests_on) or (st = 'blocked' and exists (select from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = r.id and to_jsonb(b) ->> 'label' is not null)) then return jsonb_build_object('found', false); end if;
+  return jsonb_build_object('found', true, 'code', r.code, 'nickname', r.nickname, 'avatar', r.avatar, 'state', st);
+end $$;
+
 -- 暱稱搜尋也留下「從哪裡看到」的紀錄，之後才能打開名片
 create or replace function public.warmth_link_search(p_query text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
@@ -642,7 +657,7 @@ end $$;
 create or replace function public.warmth_link__met(me uuid, p uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
   select p = me or public.warmth_link__is_friend(me, p)
-    or exists (select from public.warmth_link_looks where viewer = me and pid = p and via <> 'match' and at > now() - interval '2 days')
+    or (exists (select from public.warmth_link_looks where viewer = me and pid = p and via <> 'match' and at > now() - interval '2 days') and not public.warmth_link__is_quiet(p))   -- 不公開、註銷中：以前看過的也不算
     or exists (select from public.warmth_link_requests where status = 'pending' and ((from_id = p and to_id = me) or (from_id = me and to_id = p and coalesce(source ->> 'by', '') <> 'match')))
     or exists (select from public.warmth_link_members x join public.warmth_link_members y using (room_id) where x.user_id = me and y.user_id = p)
 $$;
@@ -1378,7 +1393,7 @@ begin
     'warmth_link__handle', 'warmth_link__uid_new', 'warmth_link__ids', 'warmth_link__is_quiet', 'warmth_link__can', 'warmth_link_privacy', 'warmth_link__self',
     'warmth_link_hello', 'warmth_link_profile_set', 'warmth_link_handle_set', 'warmth_link_mood', 'warmth_link__pair_end', 'warmth_link__pair_lock', 'warmth_link__cut', 'warmth_link_block', 'warmth_link_unblock', 'warmth_link_unfriend', 'warmth_link_direct', 'warmth_link__state',
     'warmth_link__mutuals', 'warmth_link__mutual', 'warmth_link__mood', 'warmth_link__lets', 'warmth_link__brief', 'warmth_link__look', 'warmth_link__phone',
-    'warmth_link_lookup', 'warmth_link_search', 'warmth_link_phones', 'warmth_link__met', 'warmth_link_mutuals', 'warmth_link__answer',
+    'warmth_link_lookup', 'warmth_link_find', 'warmth_link_search', 'warmth_link_phones', 'warmth_link__met', 'warmth_link_mutuals', 'warmth_link__answer',
     'warmth_link_ask', 'warmth_link__veil', 'warmth_link__first', 'warmth_link__knock', 'warmth_link_request_seen', 'warmth_link__expire', 'warmth_link__befriend', 'warmth_link__mine',
     'warmth_link_apply', 'warmth_link_requests', 'warmth_link_respond', 'warmth_link_request_note', 'warmth_link_request_report',
     'warmth_link_request_cancel', 'warmth_link_request', 'warmth_link_badge', 'warmth_link_invite_new', 'warmth_link_invites', 'warmth_link_invite_drop',

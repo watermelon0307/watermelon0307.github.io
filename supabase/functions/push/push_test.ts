@@ -249,8 +249,8 @@ try {
   // 記得是哪一次登入開的：重新登入後編號會換；資料庫還沒有這一欄時照常
   {
     const tok = (sid: unknown) => "h." + btoa(JSON.stringify({ sub: "u-a", session_id: sid })) + ".s", s1 = "11111111-1111-4111-8111-111111111111", s2 = "22222222-2222-4222-8222-222222222222", N = fakeSupabase({ now: () => NOW });
-    const HN = makeHandler(env, (async (u: any, i: any = {}) => String(u).includes("/auth/v1/user") ? new Response(JSON.stringify({ id: "u-a" })) : old && String(i.body || "").includes("session_id") ? new Response('{"code":"PGRST204"}', { status: 400 }) : await N.fx(u, i)) as typeof fetch, { now: () => NOW }), sub = await newUA();
-    let old = false;
+    const HN = makeHandler(env, (async (u: any, i: any = {}) => String(u).includes("/auth/v1/user") ? out ? new Response('{"code":"session_not_found"}', { status: 403 }) : new Response(JSON.stringify({ id: "u-a" })) : old && String(i.body || "").includes("session_id") ? new Response('{"code":"PGRST204"}', { status: 400 }) : await N.fx(u, i)) as typeof fetch, { now: () => NOW }), sub = await newUA();
+    let old = false, out = false;
     const go = async (path: string, t: string, b: unknown) => { const x = await HN(new Request(BASE + path, { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + t }, body: JSON.stringify(b) })); return { status: x.status, j: await x.json() }; };
     const on = { deviceId: "dev-seat-1", subscription: { endpoint: "https://web.push.apple.com/seat", keys: { p256dh: sub.p256dh, auth: sub.authB64 } } }, seat = () => N.T.warmth_push_subs.map((x) => x.session_id);
     r = await go("/subscribe", tok(s1), on); eq([r.status, seat()], [200, [s1]], "開通知時記下是哪一次登入");
@@ -260,6 +260,10 @@ try {
     old = true; N.T.warmth_push_subs = [];
     r = await go("/subscribe", tok(s1), on); eq([r.status, N.T.warmth_push_subs.length, "session_id" in N.T.warmth_push_subs[0]], [200, 1, false], "資料庫還沒更新：照常訂閱");
     r = await go("/schedule", tok(s1), { deviceId: "dev-seat-1", items: [] }); eq([r.status, r.j.subscribed], [200, true], "資料庫還沒更新：照常排程");
+    // 在別台把它登出了：剛剛查過身分的那五分鐘裡，也不能再把通知開回來（開了就會一直收到）
+    old = false; out = true; N.T.warmth_push_subs = [];
+    r = await go("/subscribe", tok(s1), on); eq([r.status, seat()], [401, []], "被登出的裝置不能重新開通知");
+    r = await go("/schedule", tok(s1), { deviceId: "dev-seat-1", items: [] }); eq(r.status, 401, "問過一次就知道已經登出");
   }
   // 帳號 B 不能動到帳號 A 的
   await call("/schedule", "PUT", { deviceId: "dev-iphone-1", items: [] }, { authorization: "Bearer tok-b" });

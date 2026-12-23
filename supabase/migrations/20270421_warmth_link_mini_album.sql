@@ -147,7 +147,7 @@ $$;
 -- 兩個人的聊天＝兩個人；群組＝做書的人、書裡寫到的人、書裡每張照片是誰放的。已經離開的人不用等
 create or replace function public.warmth_link__book_who(i public.warmth_mini_items) returns uuid[]
 language sql stable security definer set search_path = '' as $$
-  with ref as (select public.warmth_link__book_refs(i.data) ids)
+  with ref as materialized (select public.warmth_link__book_refs(i.data) ids)   -- 整本書只讀一次；不寫 materialized 會每個成員各讀一次
   select coalesce(array_agg(m.user_id), '{}') from public.warmth_link_members m join public.warmth_link_rooms r on r.id = m.room_id cross join ref where m.room_id = i.room_id
     and (r.kind = 'direct' or m.user_id = i.author or m.user_id = any (ref.ids)
       or exists (select from public.warmth_mini_blobs b where b.id = any (ref.ids) and b.room_id = i.room_id and b.author = m.user_id))

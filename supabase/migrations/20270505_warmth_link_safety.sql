@@ -138,7 +138,7 @@ begin
   return new;
 end $$;
 
--- 有沒有寫下新的字。清空、拿掉、照抄原本就有的都不算；整包的資料（jsonb）裡，代號、編號、時間、表情也不算
+-- 有沒有寫下新的字。清空、拿掉、照抄原本就有的都不算；整包的資料（jsonb）裡，代號、編號、時間、表情也不算；花體、圈圈、方塊、點字的字母算字
 create or replace function public.warmth_link__wrote(n jsonb, o jsonb) returns boolean
 language sql immutable set search_path = '' as $$
   select case when n is null or n = 'null'::jsonb or n is not distinct from o then false
@@ -147,7 +147,7 @@ language sql immutable set search_path = '' as $$
       select from (
         select v #>> '{}' s from jsonb_path_query(n, 'strict $.**') v where jsonb_typeof(v) = 'string' and v #>> '{}' !~ '^([a-z0-9_.:#-]{1,24}|[0-9a-fA-F-]{36}|[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(Z|[+-][0-9:]+)?)$'
         union all select v #>> '{}' from jsonb_path_query(n, 'strict $.** ? (@.type() == "object").keyvalue() ? (@.key like_regex "^(v|a|q|tx|text|title|name|note|line|say)$").value') v where jsonb_typeof(v) = 'string'
-      ) x where s ~ '[0-9A-Za-z\u00C0-\u1FFF\u2C00-\uD7FF\uF900-\uFDFF\uFF10-\uFFDC\U00020000-\U0003FFFF]'
+      ) x where s ~ '[0-9A-Za-z\u00C0-\u1FFF\u2070-\u209C\u2100-\u218B\u2460-\u24FF\u2800-\u28FF\u2C00-\uD7FF\uF900-\uFDFF\uFE70-\uFEFC\uFF10-\uFFDC\U00010000-\U0001EFFF\U0001F100-\U0001F1E5\U00020000-\U0003FFFF]'
         and s not in (select v #>> '{}' from jsonb_path_query(coalesce(o, 'null'), 'strict $.**') v where jsonb_typeof(v) = 'string')) end
 $$;
 -- 暫停發言的另一半：把舊的內容改掉、換名字、改簽名和群介紹，一樣是說話。只看現在動手的人。清空、收回、刪除、勾選、投票、退出都不擋
@@ -413,11 +413,12 @@ begin
     get diagnostics n = row_count;
   exception when insufficient_privilege or undefined_table then raise exception 'LINK_LATER: 目前不能單獨登出，請改用登出其他裝置';
   end;
-  -- 登出的裝置不該再收到訊息通知。沒記到是哪一次登入開的（以前開的，或那台後來重新登入過）：用裝置的樣子認
+  -- 登出的裝置不該再收到訊息通知。沒記到是哪一次登入開的（以前開的，或那台後來重新登入過）：用裝置的樣子認；別台一台都不剩了，就全部停掉（樣子是那台自己報的，不能只靠它）
   if to_regclass('public.warmth_push_subs') is not null and p_device is not null then
     begin
       execute $q$delete from public.warmth_push_subs s where s.user_id = $1 and s.device_id <> $2 and s.session_id is distinct from $3 and ($4 is null or s.session_id = $4
-        or ((s.session_id is null or not exists (select from auth.sessions a where a.id = s.session_id)) and coalesce(s.ua, '') <> '' and starts_with(public.warmth_link__ua($5), public.warmth_link__ua(s.ua))))$q$ using u, p_device, here, p_id, v_ua;
+        or ((s.session_id is null or not exists (select from auth.sessions a where a.id = s.session_id)) and (coalesce(s.ua, '') <> '' and starts_with(public.warmth_link__ua($5), public.warmth_link__ua(s.ua))
+          or not exists (select from auth.sessions a where a.user_id = $1 and a.id <> $3 and (a.not_after is null or a.not_after > now())))))$q$ using u, p_device, here, p_id, v_ua;
     exception when undefined_column then null; end;
   end if;
   perform public.warmth_link__wake((select array_agg(id) from public.warmth_link_profiles where user_id = u), 'devices');
@@ -585,6 +586,39 @@ begin
 end $$;
 drop trigger if exists warmth_link_room_pass on public.warmth_link_profiles;
 create trigger warmth_link_room_pass before delete on public.warmth_link_profiles for each row execute function public.warmth_link__room_pass();
+
+/* ---------- 刪掉的編號 ---------- */
+-- 圖片與聲音、表情包、主題、聊天室裡的照片和檔案，編號是手機自己取的；刪掉之後，以前的動態、名片、聊天卡片、日記裡還留著那個編號。
+-- 只有原本的主人能再用：不然別人拿同一個編號放一張圖，就出現在他的名片和他傳過的訊息裡（名片自己另外記在 warmth_link_card_gone）。
+-- 坑單不放進來：換帳號、註銷後重新註冊的人，手機上那一份要能帶過去
+create table if not exists public.warmth_link_gone_ids (
+  id uuid primary key, owner uuid references public.warmth_link_profiles(id) on delete set null,   -- 帳號註銷了就是空的：誰都不能用
+  at timestamptz not null default now());
+create index if not exists warmth_link_gone_ids_owner on public.warmth_link_gone_ids (owner) where owner is not null;
+create or replace function public.warmth_link__gone_id() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare g public.warmth_link_gone_ids; who uuid;
+begin
+  if tg_op = 'DELETE' then
+    if tg_argv[0] = 'author' then who := old.author; else who := old.owner; end if;
+    insert into public.warmth_link_gone_ids(id, owner) values (old.id, (select id from public.warmth_link_profiles where id = who)) on conflict (id) do update set owner = excluded.owner, at = now();
+    return null;
+  end if;
+  if tg_argv[0] = 'author' then who := new.author; else who := new.owner; end if;
+  select * into g from public.warmth_link_gone_ids where id = new.id;
+  if g.id is null then return new; end if;
+  if g.owner is distinct from who then raise exception 'LINK_BAD: 編號衝突，重新選一次'; end if;
+  delete from public.warmth_link_gone_ids where id = new.id;
+  return new;
+end $$;
+do $$ declare t text; c text; begin
+  for t, c in select * from (values ('warmth_link_media', 'owner'), ('warmth_link_sticker_packs', 'owner'), ('warmth_link_themes', 'owner'), ('warmth_mini_blobs', 'author'), ('warmth_mini_files', 'author')) v(a, b) loop
+    if to_regclass('public.' || t) is null then continue; end if;
+    execute format('drop trigger if exists warmth_gone_id on public.%I', t); execute format('drop trigger if exists warmth_gone_id_back on public.%I', t);
+    execute format('create trigger warmth_gone_id after delete on public.%I for each row execute function public.warmth_link__gone_id(%L)', t, c);
+    execute format('create trigger warmth_gone_id_back before insert on public.%I for each row execute function public.warmth_link__gone_id(%L)', t, c);
+  end loop;
+end $$;
 
 /* ---------- 官方通知與帳號狀態 ---------- */
 create or replace function public.warmth_link__letter(p uuid, p_kind text, p_title text, p_body text) returns void
@@ -861,7 +895,7 @@ end $$;
 do $$
 declare t text; f record;
 begin
-  foreach t in array array['warmth_link_holds', 'warmth_link_letters', 'warmth_link_quiet', 'warmth_link_left'] loop
+  foreach t in array array['warmth_link_holds', 'warmth_link_letters', 'warmth_link_quiet', 'warmth_link_left', 'warmth_link_gone_ids'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated, service_role', t);
   end loop;
@@ -871,7 +905,7 @@ begin
     'warmth_link__quiet_set', 'warmth_link__quiet_keep', 'warmth_link__quiet_pick', 'warmth_link__is_quiet', 'warmth_link__can', 'warmth_link__moment_lets', 'warmth_link__fading',
     'warmth_link__brief', 'warmth_link_fading', 'warmth_link__room_called', 'warmth_link_ai_center', 'warmth_link_ai_stop', 'warmth_link__ai_noted',
     'warmth_link_ai_read', 'warmth_link__session', 'warmth_link_devices', 'warmth_link__ua', 'warmth_link_device_drop', 'warmth_link__rest', 'warmth_link__push',
-    'warmth_link__room_new', 'warmth_link__pester', 'warmth_link__can_own', 'warmth_link__room_pass', 'warmth_link__export_play', 'warmth_link__room_left', 'warmth_link__room_back', 'warmth_link__letter', 'warmth_link_standing', 'warmth_link__take',
+    'warmth_link__room_new', 'warmth_link__pester', 'warmth_link__can_own', 'warmth_link__room_pass', 'warmth_link__gone_id', 'warmth_link__export_play', 'warmth_link__room_left', 'warmth_link__room_back', 'warmth_link__letter', 'warmth_link_standing', 'warmth_link__take',
     'warmth_link__desk_rows', 'warmth_link_desk', 'warmth_link__desk_who', 'warmth_link_desk_do', 'warmth_link_safety_sweep', 'warmth_link__export_me',
     'warmth_link__export_safety', 'warmth_link__export_rooms', 'warmth_link_export', 'warmth_link_export_read']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
