@@ -56,6 +56,8 @@ html body .cr-room.ct-active:not(#ct) .cr-sys { color: var(--ct-wall-ink) !impor
 html body .cr-room.ct-active:not(#ct) .cr-meta { width: fit-content; margin-top: 4px; padding: 1px 8px !important; font: 500 11px/17px var(--ct-font) !important; letter-spacing: .02em; color: var(--ct-wall-ink) !important; background: var(--ct-chip); border-radius: 9px; }
 html body .cr-room.ct-active:not(#ct) .cr-mine .cr-meta { align-self: flex-end; }
 html body .cr-room.ct-active:not(#ct) .cr-meta[data-st="fail"] { color: var(--ct-bad, #b3303c) !important; background: var(--ct-paper); }
+/* 使用者替這位放了自己的背景：時間還是寫在主題的小標籤底上，字色跟著標籤走 */
+html body .cr-room.ct-active.ct-wall:not(#ct) .cr-list .cr-meta { color: var(--ct-wall-ink) !important; text-shadow: none; }
 html body .cr-room.ct-active:not(#ct) .xc-ft > span { padding: 2px 9px; color: var(--ct-wall-ink) !important; background: var(--ct-chip); border-radius: 9px; }
 html body .cr-room.ct-active:not(#ct) .xp-meta { color: var(--ct-wall-ink); background: var(--ct-chip); }
 html body .cr-room.ct-active:not(#ct) .cr-col { max-width: 100%; overflow-wrap: anywhere; }

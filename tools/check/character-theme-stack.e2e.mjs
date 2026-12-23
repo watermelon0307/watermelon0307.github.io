@@ -62,6 +62,27 @@ try {
     await m.evaluate(() => { WOS.instance().setState((st) => ({ look: { ...st.look, bub: {} } })); });
   }
   ok('使用者自己選的氣泡仍然優先');
+  /* 使用者替這一位放了自己的背景照片：主題不蓋掉照片，直接寫在背景上的時間、日期在亮照片和暗照片上都看得清楚 */
+  for (const [name, fill] of [['亮照片', '#f2ead8'], ['暗照片', '#20242c']]) {
+    await m.evaluate(async (fill) => {
+      const c = document.createElement('canvas'); c.width = 300; c.height = 600; const g = c.getContext('2d'); g.fillStyle = fill; g.fillRect(0, 0, 300, 600); g.fillStyle = 'rgba(128,128,128,.25)'; g.fillRect(40, 60, 120, 300);
+      const f = new File([await new Promise((res) => c.toBlob(res, 'image/jpeg', .9))], 'a.jpg', { type: 'image/jpeg' }), I = WOS.instance(), key = 'warmth.chat.wallimg.' + I.state.who, was = localStorage.getItem(key);
+      I.setState({ lkScope: 'one' }); await new Promise((res) => setTimeout(res, 50)); I.wallUp({ target: { files: [f] } });
+      for (let i = 0; i < 80; i++) { await new Promise((res) => setTimeout(res, 100)); const v = localStorage.getItem(key); if (v && v !== was) return; } throw new Error('照片沒存進去');
+    }, fill);
+    for (const code of THEMES) for (const night of [false, true]) {
+      await put('warmth', code, night); const tag = code + (night ? ' 夜' : ' 日') + '＋' + name;
+      const got = await m.evaluate((fill) => {
+        const cv = document.createElement('canvas').getContext('2d'), on = (c) => { cv.fillStyle = fill; cv.fillRect(0, 0, 1, 1); cv.fillStyle = c; cv.fillRect(0, 0, 1, 1); return [...cv.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255).map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0); };
+        const q = document.querySelector('.cr-room'), low = [];
+        for (const e of q.querySelectorAll('.cr-meta, .cr-div span')) { if (!e.offsetParent || !e.textContent.trim()) continue; let box = e; while (box !== q && getComputedStyle(box).backgroundColor === 'rgba(0, 0, 0, 0)') box = box.parentElement; const a = on(getComputedStyle(e).color), b = on(box === q ? fill : getComputedStyle(box).backgroundColor), k = (Math.max(a, b) + .05) / (Math.min(a, b) + .05); if (k < 4.5) low.push(e.className + ' ' + k.toFixed(2)); }
+        return { cls: q.className, bg: getComputedStyle(q).backgroundImage, photo: [q, ...q.querySelectorAll('*')].some((e) => getComputedStyle(e).backgroundImage.includes('data:image/jpeg') && getComputedStyle(e).visibility === 'visible'), low };
+      }, fill);
+      assert.match(got.cls, /ct-wall/, tag); assert.equal(got.bg, 'none', tag + '：主題底圖蓋住照片'); assert.ok(got.photo, tag + '：照片不見了'); assert.deepEqual(got.low, [], tag);
+      if (SHOT) await r.page.screenshot({ path: join(SHOT, 'wall-' + code + '-' + (night ? 'n' : 'd') + '-' + (fill === '#20242c' ? 'dark' : 'light') + '.png') });
+    }
+  }
+  ok('使用者自己的背景照片：主題不蓋掉，時間與日期都看得清楚');
   /* 改回原有主題：底下的排版完整回來 */
   await m.evaluate((id) => { localStorage.setItem(YWPreferences.chat.keys.character + id, ''); WCS.set('chapel'); WOS.instance().setState({}); }, A.id); await sleep(700);
   assert.equal(await m.evaluate(() => document.documentElement.hasAttribute('data-ct') || !!document.querySelector('.cr-room.ct-active')), false); ok('改回原有主題：標記一起拿掉');

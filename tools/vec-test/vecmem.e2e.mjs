@@ -1289,9 +1289,9 @@ async function run(BR) {
       return preSearchApi(path,opts);
     };
   });
-  const papers={campus:'rgb(255, 254, 248)',y2k:'rgb(255, 247, 255)',metro:'rgb(243, 251, 248)',letter:'rgb(255, 250, 236)',velvet:'rgb(253, 244, 225)',trial:'rgb(255, 251, 238)',film:'rgb(255, 252, 245)'};
+  const papers={campus:'rgb(255, 254, 248)',y2k:'rgb(253, 249, 255)',metro:'rgb(243, 251, 248)',letter:'rgb(255, 250, 236)',velvet:'rgb(253, 244, 225)',trial:'rgb(255, 251, 238)',film:'rgb(255, 252, 245)'};
   // 輸入列用各款自己的頂欄材質：實色，或畫在 background-image 的漸層（這時底色是透明的）
-  const bars={campus:'rgb(255, 254, 248)',y2k:'gradient',metro:'rgb(16, 61, 75)',letter:'rgb(251, 242, 220)',velvet:'gradient',trial:'rgb(29, 30, 58)',film:'rgb(32, 41, 42)'};
+  const bars={campus:'rgb(255, 254, 248)',y2k:'rgb(244, 238, 255)',metro:'rgb(16, 61, 75)',letter:'rgb(251, 242, 220)',velvet:'gradient',trial:'rgb(29, 30, 58)',film:'rgb(32, 41, 42)'};
   for (const code of [...Object.keys(papers),'']) {
     await draft.fill('/');
     await dm.locator('#yw-theme-picker').evaluate(el=>el.click(),null,{timeout:4000});

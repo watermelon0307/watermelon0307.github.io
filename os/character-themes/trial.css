@@ -32,7 +32,7 @@ html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub { bord
 html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-row:not(.g-first) .xp-bub { --ct-radius: 2px 14px 20px 14px; --ct-own-radius: 14px 2px 14px 20px; }
 html body .cr-room.ct-trial:not(#ct) .xp-voice { border-width: 0 !important; }
 /* 選項：編號是一個實心圓，外框換成左邊的色條 */
-html body .cr-room.ct-trial:not(#ct) .xc-opt { border-width: 0 0 0 4px !important; }
+html body .cr-room.ct-trial:not(#ct) .xc-opt { border-width: 0 0 0 4px !important; padding-left: 9px !important; padding-right: 6px !important; }
 html body .cr-room.ct-trial:not(#ct) .xc-opt > i { color: var(--ct-on-acc); background: var(--ct-acc); box-shadow: none; }
 html body .cr-room.ct-trial:not(#ct) .xc-tag { border-radius: 0 !important; }
 html body .cr-room.ct-trial:not(#ct) .xc-hd { padding-left: 0; padding-block: 0; }
