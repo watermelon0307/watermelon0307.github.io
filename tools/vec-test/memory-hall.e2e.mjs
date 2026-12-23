@@ -66,8 +66,34 @@ try {
   const see=e=>{ let p=e.parentElement; while(p&&!(/auto|scroll/.test(getComputedStyle(p).overflowY)&&p.scrollHeight>p.clientHeight))p=p.parentElement;
     if(p){ const a=e.getBoundingClientRect(), b=p.getBoundingClientRect(), k=b.height/p.offsetHeight||1; p.scrollTop+=((a.top+a.height/2)-(b.top+b.height/2))/k; } };
   const row=id=>page.evaluate(id=>YWVecMemApp.db.get('SELECT * FROM memories WHERE id=?',id),id);
+  let late=false
+  if(process.env.MEMORY_LATE_SHORE==='1'){
+    // Hold the real script until the real data and header are visible.
+    // Only the network ordering changes. No synthetic model or panel.
+    await page.route(/\/os\/memory-shore\.js(?:\?|$)/,async route=>{
+      const frame=route.request().frame()
+      try{
+        await frame.waitForFunction(()=>window.MM?.S?.active?.length && !MM.S.loading &&
+          !!document.querySelector('#mview .mm-core'),null,{timeout:15000})
+        late=await frame.evaluate(()=>{
+          window.initialCore=document.querySelector('#mview .mm-core')
+          return !window.MMShore && !!document.getElementById('mm-wait-shore')
+        })
+      }catch{late=false}
+      finally{await route.continue()}
+    })
+  }
   const open=async()=>{ await page.evaluate(()=>WarmthOS.nav('Memory.html',{})); const f=await frame('Memory.html'); await f.waitForFunction(()=>window.MM?.S?.active?.length&&!MM.S.loading&&document.getElementById('mshore'),null,{timeout:45000}); return f; };
   const f=await open();
+  if(process.env.MEMORY_LATE_SHORE==='1'){
+    assert(late,'test requires the read to finish before the shoreline script')
+    assert.deepEqual(await f.evaluate(()=>[
+      window.initialCore===document.querySelector('#mview .mm-core'),
+      document.querySelectorAll('#mshore').length,document.querySelectorAll('#mrc').length,
+      document.querySelectorAll('#mm-wait-shore,#mm-wait-recalls').length
+    ]),[true,1,1,0])
+    ok('資料先到，保留同一個角色畫面，海岸線與最近想起的各補一次')
+  }
   const $=s=>f.locator(s), tap=async s=>{ await $(s).first().evaluate(see); await $(s).first().click(); };
   // 只捲真的能捲的那一層；外層是固定畫面，不能被帶著移動
   const wait=(fn,a)=>f.waitForFunction(fn,a,{timeout:15000});

@@ -412,7 +412,7 @@
   // ---------- 01 首頁：記憶核心 ----------
   VIEWS.core = function () {
     var n = S.active.length, days = (S.rel && S.rel.days) || (S.album && S.album.days) || 1;
-    var h = (window.MMShore ? window.MMShore.html() : '') + '<section class="mm-core"><div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div>' +
+    var h = (window.MMShore ? window.MMShore.html() : '<template id="mm-wait-shore"></template>') + '<section class="mm-core"><div class="mm-stage" id="mstage"><div class="mm-fallback"></div></div>' +
       '<p class="mm-hint" id="mhint">滑動旋轉 · 點展品展開 · 雙指進入星圖</p>' +
       '<div class="mm-coremeta">' +
       '<p class="mm-count"><b>' + n + '</b> 段記憶 · 相識 <b>' + days + '</b> 天' + (S.pending.length ? ' · <b>' + S.pending.length + '</b> 段等你同意' : '') + '</p></div></section>';
@@ -435,7 +435,7 @@
     var recent = S.active.slice().sort(function (a, b) { return b.createdAt - a.createdAt; }).slice(0, 3);
     h += '<div class="mm-secthead"><h2>最近收進來的</h2></div>';
     h += recent.length ? '<div class="mm-list">' + recent.map(card).join('') + '</div>' : emptyBox();
-    h += (window.MMShore ? window.MMShore.recalls() : '') + carry();
+    h += (window.MMShore ? window.MMShore.recalls() : '<template id="mm-wait-recalls"></template>') + carry();
     if (S.mock) h += '<p class="mm-note">現在沒有設定 AI 模型，TA 只能用簡單的規則記下「我喜歡…」這類句子。到「設定 → AI」接上模型，記憶會更完整。</p>';
     return h;
   };
