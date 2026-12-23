@@ -99,6 +99,8 @@ export function open({ W, L, sheet, el, room, name, valid, close, guest = () => 
     lead,
     text,
     plan,
+    latest: () => latest,
+    guest,
     now,
     live,
     draw,
@@ -472,7 +474,7 @@ export function open({ W, L, sheet, el, room, name, valid, close, guest = () => 
     const banner = el('p.lk-plan-note', { 'data-notice': true, tabindex: '-1', role: 'status', text: note })
     heading.textContent = title
     content.dataset.plans = view
-    content.setAttribute('aria-busy', String(writing || proposal.busy()))
+    content.setAttribute('aria-busy', String(writing || proposal.busy() || agenda.busy()))
     content.replaceChildren(banner, ...children)
     let focus
     if (keep) {
@@ -507,7 +509,7 @@ export function open({ W, L, sheet, el, room, name, valid, close, guest = () => 
       return draw('已重新連線。保留原草稿，請重新核對時段和成員。')
     }
     const current = plan()
-    agenda.compatible(current)
+    const sameAgenda = agenda.compatible(current)
     if (!proposal.compatible()) return
     if (checking) {
       const message = checking
@@ -530,6 +532,7 @@ export function open({ W, L, sheet, el, room, name, valid, close, guest = () => 
       selection = current.choices?.slice() ?? null
       return draw('你在其他裝置改過回覆，請重新核對。')
     }
+    if (!sameAgenda) return draw('揪團或角色有變動，請重新比對。尚未送票。')
     if (review && !stillValid(review.action, review.input, value, now())) {
       review = null
       return draw('時間、成員或統計有變動，請重新核對。')
@@ -686,6 +689,7 @@ export function open({ W, L, sheet, el, room, name, valid, close, guest = () => 
     latest = selection = review = form = held = focusId = checking = null
     content.replaceChildren()
   }
+  const revoke = () => { proposal.revoke(); agenda.revoke() }
   queueMicrotask(() => {
     if (!live()) return
     const hide = () => {
@@ -699,9 +703,9 @@ export function open({ W, L, sheet, el, room, name, valid, close, guest = () => 
     )
     for (const listen of [
       () => W.onOwnerChange(close),
-      () => W.listenHost?.('yw:phone-permission', () => proposal.revoke()),
+      () => W.listenHost?.('yw:phone-permission', revoke),
       () => W.listenHost?.('storage', event => {
-        if (!event?.key || event.key.startsWith('warmth.link.guest.')) proposal.revoke()
+        if (!event?.key || event.key.startsWith('warmth.link.guest.')) revoke()
       }),
       () =>
         W.onVisibility((visible) => {
@@ -724,5 +728,8 @@ export function open({ W, L, sheet, el, room, name, valid, close, guest = () => 
     }, 15000)
     refresh()
   })
-  return { stop, back, checkGuest: () => proposal.compatible() }
+  return { stop, back, checkGuest() {
+    if (!proposal.compatible()) return
+    if (!agenda.compatible(plan())) draw('角色或分享權限有變動，請重新比對。尚未送票。')
+  } }
 }
