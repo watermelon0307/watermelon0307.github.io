@@ -178,7 +178,7 @@ const run=lab=>withAngel(async page=>{
   await page.evaluate(()=>__yuwenLocal.flush());
   const saved=await rpc('conversations/'+id);
   assert.equal(saved.settings.rules,settings.rules);
-  await act('list');await q('.g-hero').waitFor();
+  await act('list');await q('.g-new').waitFor();
   await act('new');await act('c-pick','first');await act('c-pick','third');
   await act('c-quick');await q('.g-roombar').waitFor();
   const quick=await q('#groot').evaluate(el=>el.ownerDocument.defaultView.GR.S.conv);

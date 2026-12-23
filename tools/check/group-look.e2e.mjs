@@ -99,7 +99,8 @@ await withAngel(async page=>{
   await style('riso');await tone(false);
   const riso=await seen();
   const bub=v=>page.evaluate(v=>localStorage.setItem('warmth.chat.look',JSON.stringify(v)),v).then(()=>page.waitForTimeout(700));
-  await bub({bub:{all:{q:{shape:'s_ticket',mine:'grass',theirs:'lemon'}},inky:{q:{shape:'pill',mine:'theme',theirs:'pink'}}}});
+  await bub({shape:'s_ticket',mine:'grass',theirs:'lemon',bub:{inky:{q:{shape:'pill',mine:'theme',theirs:'pink'}}}});
+  await q('.g-msg.me .cr-meav').first().waitFor({state:'attached'});
   const of=who=>ev((el,who)=>{
     const w=el.ownerDocument.defaultView,row=[...el.querySelectorAll('.g-msg')].find(r=>who==='me'?r.classList.contains('me'):r.querySelector('.g-name')?.textContent.trim().startsWith(who));
     const b=row.querySelector('.g-bub'),c=w.getComputedStyle(b);return {bg:c.backgroundColor+c.backgroundImage,ink:c.color,cls:row.closest('.gk-own')?.className||'',mark:row.closest('.gk-own')?.getClientRects().length};

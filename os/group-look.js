@@ -126,6 +126,22 @@
     a.className = 'cr-room gk-own ' + w.cls; b.className = 'cr-list'; b.setAttribute('data-shape', w.shape);
     b.appendChild(n); a.appendChild(b); return a;
   }
+  // 自己的頭像：私聊「顯示我的頭像」開著（預設），或這種排版本來就兩邊都有頭像（夜談）才去拿；聊天室專用的優先，再來是個人頭像
+  var me = { src: '', asked: false };
+  function askMe(again) {
+    if (me.asked && !again) return; me.asked = true;
+    var go = function () { window.WarmthAvatar.profile().then(function (p) { if (p.src !== me.src) { me.src = p.src || ''; changed(); } }); };
+    if (window.WarmthAvatar) return go();
+    var x = document.createElement('script'); x.src = 'me-avatar.js'; x.onload = go; document.head.appendChild(x);
+  }
+  function myAvatar(last) {
+    var on = look().L.meShow !== false;   // 沒設過就是開著，跟私聊一樣
+    if (!on && styleId() !== 'night') return '<span class="cr-av cr-meav" style="display: none"></span>';
+    var img = raw('warmth.chat.meav'); if (!img) { askMe(); img = me.src; }
+    return '<span class="cr-av cr-meav" aria-hidden="true" style="display:' + (on ? 'block' : 'none') + ';opacity:' + (last ? 1 : 0) + '"><span style="position:absolute;inset:0;border-radius:inherit;display:flex;align-items:center;justify-content:center;font-weight:800;color:#4A2A5A;background:' +
+      (img ? 'url(&quot;' + esc(img.replace(/["\\\n]/g, '')) + '&quot;) center/cover' : 'linear-gradient(135deg, #FFD3DF, #C9BCFF)') + '">' + (img ? '' : esc(meName().slice(0, 1))) + '</span></span>';
+  }
+  function meName() { return String(window.WCS && window.WCS.meName || '我'); }
   /** o: { id, mine, who, first, last, name, tags, av, act, body, quote:{who,text}, foot, time, media, extra } → HTML */
   function row(o) {
     var M = look(), q = M.q, side = o.mine ? 'mine' : 'their', w = wrapOf(o.mine ? 'all' : o.who), im = /^(plane|mint)$/.test(styleId());
@@ -133,11 +149,11 @@
     var qt = o.quote && o.quote.text ? o.quote : null, who = qt ? '<b class="xq-who">' + esc(qt.who || '') + '</b><span class="xq-tx">' + esc(qt.text) + '</span>' : '';
     var tail = !o.media && M.S[2] === 'tail' && o.first ? '<span class="cr-tail gk-tail" aria-hidden="true" style="background:' + tok(o.mine ? q.m : q.t) + '"></span>' : '';
     var h = '<div class="' + (o.cls || '') + ' cr-row cr-' + side + (o.first ? ' g-first' : '') + (o.last ? ' g-last' : '') + '" ' + (o.attr || '') + '>' + (o.mine ? '' : o.av || '') +
-      '<div class="cr-col">' + (o.first && !o.mine ? '<span class="cr-hd"><b class="cr-name ' + (o.nameCls || '') + '">' + esc(o.name) + (o.tags || '') + '</b><span class="cr-ht">' + esc(o.time) + '</span></span>' : '') +
+      '<div class="cr-col">' + (o.first && o.mine ? '<span class="cr-hd"><b class="cr-name">' + esc(meName()) + '</b><span class="cr-ht">' + esc(o.time) + '</span></span>' : '') + (o.first && !o.mine ? '<span class="cr-hd"><b class="cr-name ' + (o.nameCls || '') + '">' + esc(o.name) + (o.tags || '') + '</b><span class="cr-ht">' + esc(o.time) + '</span></span>' : '') +
       '<div class="' + (o.bubCls || '') + (o.media ? ' gk-media' : ' xp-bub') + '" ' + (o.bubAttr || '') + ' style="' + esc(bub) + '">' + tail + (who && !o.media ? '<span class="xq xq-in"><span class="xq-cl">' + who + '</span></span>' : '') + o.body +
       (im && !o.media ? '<span class="cr-im" aria-hidden="true"><span class="cr-t">' + esc(o.time) + '</span></span>' : '') + '</div>' +
       (who ? '<div class="xq xq-out' + (o.media ? ' gk-qm' : '') + '"><span class="xq-cl">' + who + '</span></div>' : '') + (o.foot || '') +
-      '<span class="cr-meta"><span class="cr-t">' + esc(o.time) + '</span>' + (o.edited ? '<span class="gk-ed">' + esc(t('edited')) + '</span>' : '') + '</span></div></div>';
+      '<span class="cr-meta"><span class="cr-t">' + esc(o.time) + '</span>' + (o.edited ? '<span class="gk-ed">' + esc(t('edited')) + '</span>' : '') + '</span></div>' + (o.mine ? myAvatar(o.last) : '') + '</div>';
     return w ? '<section class="cr-room gk-own ' + w.cls + '"><section class="cr-list" data-shape="' + w.shape + '">' + h + '</section></section>' : h;
   }
   /** 上一則後面又接了同一個人的：它不再是這一組的最後一則 */
@@ -155,7 +171,10 @@
   }
   function shape() { return look().sid === 'soft' ? 'def' : 'custom'; }
 
-  window.addEventListener('storage', function (e) { if (!e.key || e.key === 'warmth.chat.look' || e.key === 'warmth.os.skin' || e.key === 'warmth.lowpower') changed(); });
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'warmth.local.meav.at' && me.asked) askMe(true);
+    if (!e.key || e.key === 'warmth.chat.look' || e.key === 'warmth.os.skin' || e.key === 'warmth.lowpower' || e.key === 'warmth.chat.meav') changed();
+  });
   var dark = night();   // 日夜換了：氣泡實驗室做的那幾套日夜各有一份
   try { new MutationObserver(function () { if (night() !== dark) { dark = night(); changed(); } }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* 略過 */ }
 
