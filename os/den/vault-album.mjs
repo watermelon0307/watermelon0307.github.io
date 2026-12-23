@@ -1,0 +1,44 @@
+// 角色紀念冊：一位一本，照時間自己排好（入坑、相冊、周邊、票根、狀態變化），再貼上自己寫的。
+//   d＝{ o 推角編號, n 名字, c 應援色 }，x.n 自己寫的 [{ id, d, t, i }]，x.off 不要的，x.s 排好的內容（給好友看的那一份，最多 40 則）
+import { h, icon, iconBtn, btn, field, input, area, waiting, empty, time, css } from '../social/kit.mjs';
+import { den, pieces, piece, keep, people, person, goods, cpName, colorOf, plate, photo, art, nothing, ghost, ship, shoot, shown, fanName, mix, seed, toss } from './made.mjs';
+import { fit, dots } from './vault-maker.mjs';
+import { mark } from './vault-seal.mjs';
+await css(import.meta.url, './vault-more.css');
+/** 把散在各處的紀錄照時間排成一則一則 */
+function gather(p, x = {}) {
+  const off = new Set(x.off || []), out = [], add = (id, d, t, i, k) => { if (d && !off.has(id)) out.push({ id, d: String(d).slice(0, 10), t, ...(i ? { i } : {}), k }); };
+  if (p) { if (p.since) add('since', p.since, '入坑', '', 'in'); for (const [n, e] of p.hist.entries()) if (e.t || (e.s !== 'doing' && e.d !== p.since)) add('h' + n, e.d, e.t || (e.s === 'in' ? '成為本命' : fanName(e.s)), '', 'hist'); for (const q of p.pics) add('p' + q.i, q.d, [q.n, q.by && '作者 ' + q.by].filter(Boolean).join('・'), q.i, 'pic');
+    for (const g of goods().filter((y) => y.who === p.id && !['want', 'drop'].includes(y.state))) add('g' + g.id, g.since, g.name, g.cover, 'good'); for (const t of pieces('ticket')) if ([p.work, p.name].some((w) => w && (t.d.t || '').includes(w))) add('t' + t.id, t.d.d, t.title, t.d.i, 'ticket'); }
+  for (const n of x.n || []) add(n.id, n.d, n.t, n.i, 'note'); return out.sort((a, b) => (a.d < b.d ? -1 : 1));
+}
+/** 一頁放幾則：有圖的兩則、沒圖的多一點；不照年份硬分頁，頁首寫這一頁的年份 */
+function pages(l) { const out = []; let cur = null, room = 0; for (const e of l) { const cost = e.i ? 2.300 : e.k === 'in' ? 1.500 : 1; if (!cur || room < cost) { cur = { l: [] }; out.push(cur); room = 4.600; } cur.l.push(e); room -= cost; } for (const p of out) { const a = p.l[0].d.slice(0, 4), b = p.l.at(-1).d.slice(0, 4); p.y = a === b ? a : a + ' – ' + b; p.many = a !== b; } return out; }
+const TAPE = ['M0 2l3-2 3 2 3-2 3 2', ''], cover = (d, p) => h('div.ab-cv', { style: { '--c': d.c || '#8E8CC4', '--dk': mix(d.c || '#8E8CC4', '#141C28', .36) } }, h('i.sp'), h('span.wn', plate(p || { name: d.n, color: d.c, k: 'solo', mem: [], cover: '', work: '' }, { sub: '' })), h('b', { 'data-no-hans': '' }, d.n), h('small', '紀念冊'));
+const leaf = (pg, i, tap) => h('div.ab-pg', { class: 'l' + (seed(pg.l[0].id) % 3) }, h('h3', pg.y), h('div.its', pg.l.map((e, n) => h(tap ? 'button' : 'div', { key: e.id, class: ['it', e.i ? 'im' : 'tx', e.k], style: { '--r': [-2.200, 1.600, -1, 2.400][(seed(e.id) + n) % 4] + 'deg' }, onclick: tap && (() => tap(e)) }, e.i ? h('span.ph', photo(e.i), h('i.tp')) : e.k === 'in' ? h('span.mk', mark({ k: 'round', t: '入坑', b: '紀念', g: 'heart', d: e.d, c: '#7A4A58', s: seed(e.id) }, 92)) : null, h('span.cp', h('time', pg.many ? dots(e.d) : dots(e.d).slice(5) || ''), e.t && h('p', { 'data-no-hans': '' }, e.t))))), h('em', String(i + 1)));
+export const look = (p, w = 300) => fit(cover(p.d, p.d.o ? person(p.d.o) : null), 300, 400, w); export const mini = (w) => look({ d: { n: '他', c: '#C98FAE' } }, w);
+export function openAlbums(stage) {
+  return stage.push((v) => {
+    let ok = false; v.title('角色紀念冊').right(iconBtn('plus', '開一本', () => fresh(stage))); den.ready().then(() => { ok = true; v.redraw(); });
+    v.draw(() => { if (!ok) return waiting(); const l = pieces('album'), w = (Math.min(560, (v.body.clientWidth || innerWidth)) - 62) / 2; if (!l.length) return nothing({ art: ghost(['M26 18h62a6 6 0 0 1 6 6v78H32a6 6 0 0 1-6-6zM36 18v84', 'M48 34h32v28H48zM54 74h20', 'M56 56l6-8 6 6 4-4 6 8']), title: '還沒有紀念冊', action: { label: '開一本', onclick: () => fresh(stage) } }); return h('div.ab-list', l.map((p) => h('button', { key: p.id, onclick: () => openAlbumOf(stage, { id: p.id }), 'aria-label': p.d.n + '的紀念冊' }, look(p, w), shown(p.id) && h('small', '好友可見')))); });
+    v.on(den.on(() => v.redraw()));
+  });
+}
+async function fresh(stage) { const has = new Set(pieces('album').map((p) => p.d.o)), l = people().filter((p) => !has.has(p.id)); if (!l.length) { stage.toast(people().length ? '每一位都有紀念冊了' : '先新增一位推角'); return; } const id = l.length === 1 ? l[0].id : await stage.choose({ title: '為誰開一本', items: l.map((p) => ({ id: p.id, title: cpName(p), lead: h('span.od-dot', plate(p, { flat: true })) })) }); if (id) openAlbumOf(stage, { oshi: id }); }
+/** 給別人看的那一份 */
+export const pagesOf = (p) => [cover(p.d, null), ...pages(p.x.s || []).map((g, i) => leaf(g, i))];
+export function openAlbumOf(stage, { id, oshi } = {}) {
+  return stage.push((v) => {
+    let p = null, at = 0, w = 300; v.title(''); v.el.classList.add('ab-page');
+    const boot = async () => { await den.ready(); p = id ? piece(id) : pieces('album').find((x) => x.d.o === oshi); if (!p && oshi) { const o = person(oshi); p = await keep({ t: 'album', title: cpName(o) + '的紀念冊', d: { o: o.id, n: cpName(o), c: colorOf(o) } }); } id = p?.id; v.redraw(); };
+    const live = () => { const now = piece(id); return now && { p: now, o: now.d.o ? person(now.d.o) : null, l: gather(now.d.o ? person(now.d.o) : null, now.x) }; };
+    const snap = () => { const x = live(); if (!x) return; const s = x.l.slice(-40).map(({ id: q, d, t, i, k }) => ({ id: q.slice(0, 12), d, t: [...(t || '')].slice(0, 40).join(''), ...(i ? { i } : {}), k })); if (JSON.stringify(s) !== JSON.stringify(x.p.x.s || [])) return keep({ id, s }); };
+    const write = async (e) => { const old = e?.k === 'note' ? (piece(id).x.n || []).find((y) => y.id === e.id) : null, x = { d: old?.d || time.dayKey(), t: old?.t || '', i: old?.i || '' }; const s = stage.sheet({ title: old ? '編輯這一則' : '寫一則', body: () => [area({ value: x.t, max: 120, rows: 4, placeholder: '那天發生了什麼', label: '內容', oninput: (t) => { x.t = t; } }), h('div.oe-mini', { key: 'i' }, x.i && photo(x.i), btn(x.i ? '換圖' : '放圖', async () => { const q = await art(stage, { side: 1000, bytes: 240000 }); if (q) { x.i = q; s.redraw(); } }, { small: true, icon: 'image-plus' })), field('日期', input({ type: 'date', value: x.d, onchange: (t) => { x.d = t; } }))], foot: btn('貼上去', () => s.close('ok'), { kind: 'main', block: true }) }); if ((await s.done) !== 'ok' || (!x.t.trim() && !x.i) || !x.d) return; const n = piece(id).x.n || [], one = { id: old?.id || 'n' + Date.now().toString(36), d: x.d, t: x.t.trim(), ...(x.i ? { i: x.i } : {}) }; try { await keep({ id, n: old ? n.map((y) => (y.id === old.id ? one : y)) : [...n, one].slice(-40) }); } catch (er) { stage.fail(er); } };
+    const tap = async (e) => { const k = await stage.choose({ title: e.t || dots(e.d), items: [e.i && { id: 'see', icon: 'image', title: '看大圖' }, e.k === 'note' && { id: 'edit', icon: 'pencil', title: '編輯' }, { id: 'off', icon: 'eye-off', title: e.k === 'note' ? '刪除' : '不放這一則', bad: e.k === 'note' }] }); if (k === 'see') stage.viewer([{ src: () => den.imageURL(e.i), text: e.t }], 0); if (k === 'edit') write(e); if (k === 'off') { const x = piece(id).x, was = { n: x.n || null, off: x.off || null }; await keep(e.k === 'note' ? { id, n: x.n.filter((y) => y.id !== e.id) } : { id, off: [...(x.off || []), e.id].slice(-120) }); stage.toast('拿掉了', { action: { label: '復原', run: () => keep({ id, ...was }) } }); } };
+    v.right(iconBtn('share', '分享', async () => { await snap(); const x = live(), all = [cover(x.p.d, x.o), ...pages(x.l).map((g, i) => leaf(g, i))]; ship(stage, { id, name: x.p.title, title: at ? '分享第 ' + at + ' 頁' : '分享封面', make: () => shoot(fit(all[Math.min(at, all.length - 1)], 300, 400, 360), { scale: 4 }) }); }), iconBtn('more', '更多', (e) => stage.menu(e.currentTarget, [{ icon: 'eye', label: '拿回隱藏的', run: async () => { await keep({ id, off: null }); stage.toast('都放回來了'); } }, { icon: 'trash', label: '刪除紀念冊', bad: true, run: async () => { await toss(stage, id); v.close(); } }])));
+    v.draw(() => { if (!p) return waiting(); const x = live(); if (!x) return empty({ title: '這本紀念冊已經刪掉了' }); w = Math.min((v.body.clientWidth || innerWidth) - 56, ((v.body.clientHeight || innerHeight - 140) - 60) * .75, 440); const pg = pages(x.l);
+      return [h('div.ab-sw', { key: 'sw', onscroll: (e) => { const n = Math.round(e.currentTarget.scrollLeft / (w + 16)); if (n !== at) { at = n; const c = v.el.querySelector('.cd-no'); if (c) c.textContent = at ? at + ' / ' + pg.length : '封面'; } }, style: { '--w': w + 'px' } }, h('div', { key: 'cv' }, fit(cover(x.p.d, x.o), 300, 400, w)), pg.map((g, i) => h('div', { key: i }, fit(leaf(g, i, tap), 300, 400, w))), !pg.length && h('div', { key: 'e' }, fit(h('div.ab-pg', h('p.none', '寫下第一則，或在推角圖鑑填入坑日')), 300, 400, w))), h('p.cd-no', { key: 'no' }, at ? at + ' / ' + pg.length : '封面')]; });
+    v.foot(btn('寫一則', () => write(), { kind: 'main', block: true, icon: 'pencil' })); v.on(den.on(() => v.redraw())); v.on(() => { snap()?.catch?.(() => {}); }); boot().catch((e) => stage.fail(e));
+  });
+}
+export { TAPE, icon };

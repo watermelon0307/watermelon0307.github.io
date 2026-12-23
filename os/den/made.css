@@ -1,0 +1,55 @@
+/* 推角圖鑑、周邊、虛擬收藏共用（made.mjs）。類別以 md- 開頭 */
+:root { --md-iris: linear-gradient(128deg, #D9CDF3 0%, #C4E0F5 24%, #F5DCE8 46%, #D3EFE6 66%, #F3E8CF 82%, #D9CDF3 100%); }
+
+/* 應援色 */
+.md-sw { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 0; justify-items: center; }
+.md-sw > * { position: relative; width: 44px; height: 44px; display: grid; place-items: center; cursor: pointer; }
+.md-sw > *::before { content: ""; width: 28px; height: 28px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(20, 30, 45, .1); }
+.md-sw > [aria-checked="true"]::after, .md-sw > .on::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; box-shadow: inset 0 0 0 1.6px var(--ink); }
+.md-sw > label > .so-i { position: absolute; color: #fff; } .md-sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+
+/* 字牌：沒有圖的推角 */
+.md-np { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; container-type: size; color: var(--k);
+  background: radial-gradient(90% 70% at 84% 8%, rgba(255, 255, 255, .62), transparent 70%), radial-gradient(80% 60% at 8% 96%, color-mix(in srgb, var(--c) 82%, transparent), transparent 76%), color-mix(in srgb, var(--c) 42%, #F8F9FB); }
+.md-np.v1 { background: radial-gradient(100% 70% at 78% 0%, color-mix(in srgb, var(--c) 66%, #fff), transparent 72%), linear-gradient(200deg, color-mix(in srgb, var(--c) 92%, #fff), color-mix(in srgb, var(--c) 82%, #1C2636)); }
+.md-np.v2 { background: linear-gradient(162deg, #FBFBFC 0 38%, color-mix(in srgb, var(--c) 30%, #F6F7FA) 38.4% 100%); }
+.md-np > b { position: absolute; right: 13cqw; top: 9cqh; bottom: 18cqh; writing-mode: vertical-rl; font: 700 min(23cqw, 17cqh)/1.18 var(--wk-serif, serif); letter-spacing: .1em; overflow: hidden; text-wrap: balance; overflow-wrap: anywhere; }
+.md-np.mid > b { font-size: min(17cqw, 11.4cqh); letter-spacing: .05em; } .md-np.long > b { font-size: min(12.5cqw, 9cqh); letter-spacing: .03em; }
+.md-np.latin > b { writing-mode: horizontal-tb; left: 11cqw; right: 8cqw; top: 14cqh; letter-spacing: 0; font-size: min(22cqw, 16cqh); } .md-np.latin.mid > b { font-size: min(16cqw, 13cqh); } .md-np.latin.long > b { font-size: min(13cqw, 10cqh); }
+.md-np > small { position: absolute; left: 11cqw; bottom: 8cqh; max-width: 66cqw; font: 500 max(8px, min(6.4cqw, 11px))/1.3 var(--wk-sans, sans-serif); opacity: .74; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-np > .md-scr { position: absolute; left: 10cqw; bottom: 17cqh; width: 26cqw; height: 26cqw; }
+.md-np.flat > b, .md-np.flat.latin > b { inset: 0; display: grid; place-items: center; writing-mode: horizontal-tb; font-size: 46cqmin; letter-spacing: 0; line-height: 1; }
+.md-scr { display: block; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+.md-pic { display: block; width: 100%; height: 100%; } .md-pic > .so-pic, .md-team > .so-pic { width: 100%; height: 100%; border-radius: 0; }
+.md-duo { display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: 100%; } .md-duo > .md-np + .md-np { box-shadow: -1px 0 0 rgba(255, 255, 255, .8); }
+.md-team { display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 1px; width: 100%; height: 100%; background: rgba(255, 255, 255, .7); }
+
+/* 挑圖 */
+.md-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .md-grid > button { position: relative; aspect-ratio: 1; } .md-grid .so-pic { width: 100%; height: 100%; border-radius: 12px; }
+.md-grid .so-check { position: absolute; right: 6px; top: 6px; opacity: 0; } .md-grid .so-check.on { opacity: 1; color: var(--btn-ink); background: var(--btn); }
+
+/* 空的 */
+.md-none { display: flex; flex-direction: column; align-items: center; padding: 36px 32px 24px; text-align: center; }
+.md-none > h2 { margin-top: 20px; font: 700 20px/1.5 var(--serif); letter-spacing: .04em; } .md-none > p { margin-top: 4px; font-size: 14px; color: var(--ink2); } .md-none > .so-btn { margin-top: 20px; }
+.md-ghost { display: block; width: 148px; height: 148px; fill: none; stroke: var(--ink3); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+/* 縮到很小放在畫面裡：延後載入的圖才會全部讀進來（放在畫面外就一張都不讀） */
+.md-shoot { position: fixed; left: 0; top: 0; z-index: -1; pointer-events: none; opacity: 0; transform-origin: 0 0; transform: scale(.01); } .md-shoot .so-pic > img { transition: none; opacity: 1; }
+
+/* 工具列：圖示在上、字在下（編輯器底部） */
+.md-tools { display: flex; gap: 0; overflow-x: auto; scrollbar-width: none; margin: 0 -4px; } .md-tools::-webkit-scrollbar { display: none; }
+.md-tools > button { flex: 1 0 49px; min-width: 0; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: 500 11.5px/1.2 var(--sans); color: var(--ink2); --i: 21px; border-radius: 14px; }
+.md-tools > button[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); } .md-tools > button:disabled { opacity: .36; }
+
+/* 虹彩細邊：放在相框、卡片、透明件上 */
+.md-iris { position: relative; } .md-iris::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: var(--e, 1.4px); background: var(--md-iris); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+
+/* 自由擺放的板子（board.mjs） */
+.bd { position: relative; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; } .bd-layer, .bd-guides { position: absolute; inset: 0; } .bd-guides { pointer-events: none; }
+.bd-it { position: absolute; left: 0; top: 0; cursor: grab; touch-action: none; outline: none; -webkit-touch-callout: none; } .bd-it > * { display: block; width: 100%; height: 100%; pointer-events: none; }
+.bd-it.move { cursor: grabbing; } .bd-it.on::after { content: ""; position: absolute; inset: -5px; border-radius: var(--on, 10px); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.8px var(--acc-fill); pointer-events: none; }
+.bd-guides > i { position: absolute; background: var(--acc-fill); opacity: .8; } .bd-guides > .v { top: 0; bottom: 0; width: 1px; } .bd-guides > .h { left: 0; right: 0; height: 1px; }
+
+/* 一排可以滑的選項、兩欄的表單、圓形小圖（好幾頁共用） */
+.md-line { padding: 0 var(--pad); margin: 12px 0 4px; }
+.oe-two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; margin: 0 var(--pad); } .oe-two > .so-fld { min-width: 0; margin: 0; } .oe-two + .so-fld, .oe-two + .oe-two, .so-fld + .oe-two { margin-top: 18px; }
+.od-dot { flex: none; display: block; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; }

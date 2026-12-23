@@ -328,7 +328,7 @@ async function uploads() {
 
 // ---------- 別人的 ----------
 /** 伺服器給的一份 → 和自己的一樣的樣子，多了 owner、mine:false、by（code＝拿分享碼進來的） */
-const foreign = (r) => ({ id: r.id, kind: isKind(r.kind) ? r.kind : 'custom', title: r.title || kindOf(r.kind).name, note: r.note || '', cover: r.cover || {}, main: r.main, fields: r.fields || [], priv: [], view: {}, rate: r.rate || 'five', reveal: r.reveal || [], at: Date.parse(r.at) || 0, n: r.n, sum: r, peek: r.peek || [], owner: r.owner || null, by: r.by, pub: r.pub, mine: false });
+const foreign = (r) => ({ id: r.id, kind: isKind(r.kind) ? r.kind : 'custom', raw: r.kind, title: r.title || kindOf(r.kind).name, note: r.note || '', cover: r.cover || {}, main: r.main, fields: r.fields || [], priv: [], view: {}, rate: r.rate || 'five', reveal: r.reveal || [], at: Date.parse(r.at) || 0, n: r.n, sum: r, peek: r.peek || [], owner: r.owner || null, by: r.by, pub: r.pub, mine: false });
 async function open({ id, code }) {
   if (id && liveList(id)) return { list: api.list(id), items: api.items(id) };
   let after = 0, first = null; const items = [];

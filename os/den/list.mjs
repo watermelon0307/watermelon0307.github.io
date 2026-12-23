@@ -21,6 +21,7 @@ export function openList(stage, { id, code, state = '' } = {}) {
     const read = async (first) => {
       try {
         await den.ready(); if (id && den.list(id)) data = { list: den.list(id), items: den.items(id) }; else if (first || !data) { data = await den.open({ id, code }) || { none: true }; if (data.list?.mine) id = data.list.id; }
+        if (first && data.list && !data.list.mine) { const room = (await import('./library.mjs')).ownRoom(data.list); if (room) { const m = await room(); if (v.alive) { stage.top === v ? m.openShared(stage, data) : null; stage.pop(v); } return; } }   // 推角、周邊、虛擬收藏用自己的畫面
         err = null; if (data.list && first) Object.assign(look, data.list.view?.layout && { layout: data.list.view.layout }, data.list.view?.sort && { sort: data.list.view.sort });
         if (data.list && !my()) have = new Set(den.items(null).filter((i) => i.state !== 'wait').map((i) => baseKey(i.key)));
       } catch (e) { err = e; }

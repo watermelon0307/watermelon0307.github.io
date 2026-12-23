@@ -16,7 +16,7 @@ export function openLibrary(stage, { user } = {}) {
     let ready = false, err = null;
     v.title('坑單', { big: true });
     v.right(iconBtn('search', '搜尋作品', () => openSearch(stage)), iconBtn('plus', '新增', (e) => stage.menu(e.currentTarget, [
-      { icon: 'plus', label: '新增坑單', run: () => openKinds(stage) }, { icon: 'ticket', label: '輸入分享碼', run: () => byCode(stage) }, { icon: 'download', label: '匯入檔案', run: () => import('./io.mjs').then((m) => m.openImport(stage)) }])));
+      { icon: 'plus', label: '新增坑單', run: () => openKinds(stage) }, { icon: 'ticket', label: '輸入分享碼', run: () => byCode(stage) }, { icon: 'clipboard-list', label: '辨識坑單', run: () => import('./io.mjs').then((m) => m.openImport(stage)) }])));
     v.draw(() => {
       if (!ready) return err ? empty({ icon: 'circle-alert', title: '坑單打不開', text: err, action: { label: '再試一次', onclick: load } }) : waiting();
       const main = den.main(), rest = den.lists().filter((l) => l !== main && l.id !== main?.id), W = Math.min(v.root?.clientWidth || v.el.clientWidth, 720) - 64;
@@ -45,7 +45,13 @@ function theirs(stage, user) {
   });
 }
 const cell = (stage, l, menu) => h('button.dn-cell', { key: l.id, onclick: () => open(stage, l), oncontextmenu: menu }, h('span.up', thing(l.kind, { tone: toneOf(l), n: l.n, img: l.cover?.img })), h('span.dn-plank'), h('b', l.title), h('small', l.n + ' ' + kindOf(l.kind).unit));
-const open = (stage, l, o) => go(stage, 'list', { id: l.id, ...o });
+/** 推角、周邊、虛擬收藏各有自己的畫面；其他都是一般坑單。別人的那幾種先向伺服器拿看得到的部分 */
+const OWN = { oshi: () => import('./oshi.mjs'), goods: () => import('./goods.mjs'), vault: () => import('./vault.mjs') };
+export const ownRoom = (l) => OWN[l?.raw || l?.kind] || null;
+const open = async (stage, l, o) => {
+  const room = ownRoom(l); if (!room) return go(stage, 'list', { id: l.id, ...o }); if (l.mine !== false) return go(stage, l.kind);
+  try { const [m, d] = await Promise.all([room(), den.open({ id: l.id })]); if (d) m.openShared(stage, d); else stage.toast('這一份已經收回了'); } catch (e) { stage.fail(e); }
+};
 /** 書背放到剛好排滿；放不下的不擠，沒放滿就留白（最後一本斜靠著） */
 function books(items, width) {
   const out = []; let used = 0;

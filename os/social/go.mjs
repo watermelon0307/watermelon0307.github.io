@@ -53,6 +53,7 @@ const S = {
   card: () => import('../profile/card.mjs').then((m) => m.openCard),            // { id | code | user }：看一張自我介紹卡
   cards: () => import('../profile/cards.mjs').then((m) => m.openCards),         // 我的名片們
   cardedit: () => import('../profile/cardedit.mjs').then((m) => m.openCardEdit),// { id }
+  studio: () => import('../profile/studio.mjs').then((m) => m.openStudio),      // { id }：名片工坊的自由排版；{ card, onsave } 從編輯名片進來
   kept: () => import('../profile/kept.mjs').then((m) => m.openKept),            // 收藏的名片
   keptone: () => import('../profile/kept.mjs').then((m) => m.openKeptOne),      // { id }：名片夾裡的一張
   cardswaps: () => import('../profile/kept.mjs').then((m) => m.openSwaps),      // 交換名片：等我回的、已遞出的
@@ -66,6 +67,7 @@ const S = {
   moment: () => import('../moments/post.mjs').then((m) => m.openMoment),        // { id }：看一則真人動態
   compose: () => import('../moments/compose.mjs').then((m) => m.openCompose),   // { type, … }：發動態（遊戲成績、OC、進度會帶內容進來）
   wall: () => import('../moments/wall.mjs').then((m) => m.openWall),            // { user }：一個人的動態；{ kept:true } 我的收藏
+  joint: () => import('../moments/joint.mjs').then((m) => m.openJoint),         // { id }：一份共同動態；不給就是發起新的；{ list:true } 全部
   anon: () => import('../moments/anon.mjs').then((m) => m.openAnon),            // { user }：匿名箱
   review: () => import('../moments/review.mjs').then((m) => m.openReview),      // 年度回顧
   // ---- 次元小窩（os/den）----

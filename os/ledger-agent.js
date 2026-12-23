@@ -473,7 +473,13 @@
 .ywl-err[hidden]{display:none}
 `;
 
-  window.YWLedgerAgent = { note, perm, setPerm, onChange: (f) => { listeners.add(f); return () => listeners.delete(f); }, refresh, summary: () => SUM, summaryLine, parse: parseMarks, strip, handleMessage, simulate };
+  /** 別的頁面（周邊收藏）經使用者按過「記下」之後記一筆。{ type, amount, cat, item, note, date:'2026-12-24' } → 那一筆或 null */
+  function add(o) {
+    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(o.date || ""), now = Date.now(), amount = Math.round((+o.amount || 0) * 100) / 100; if (!(amount > 0)) return Promise.resolve(null);
+    const rec = { id: "t" + now.toString(36) + Math.floor(Math.random() * 46656).toString(36), created: now, type: o.type === "income" ? "income" : "expense", amount, at: d ? new Date(+d[1], d[2] - 1, +d[3], 12).getTime() : now, account: "", cat: pickCat(o.cat || "", "", o.type || "expense"), note: String(o.note || "").slice(0, 200), item: String(o.item || "").slice(0, 60) };
+    return writeTx(rec).then((ok) => { if (ok) { try { localStorage.setItem(REV, JSON.stringify({ t: Date.now(), by: "ta" })); } catch { /* 略過 */ } refresh(); } return ok; });
+  }
+  window.YWLedgerAgent = { add, currency: () => currency, note, perm, setPerm, onChange: (f) => { listeners.add(f); return () => listeners.delete(f); }, refresh, summary: () => SUM, summaryLine, parse: parseMarks, strip, handleMessage, simulate };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 0), { once: true });
   else setTimeout(start, 0);
 })();

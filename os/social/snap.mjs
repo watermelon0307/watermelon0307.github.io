@@ -44,6 +44,7 @@ async function copy(el, ctx) {
   const pairs = styleOf(cs, defaults(tag === 'canvas' || tag === 'video' ? 'img' : tag, el.namespaceURI));
   // 會繼承的：值等於預設就不會寫出來，結果吃到上一層的（粗體裡的細字、有描邊的郵戳裡的字）。跟上一層不同就補寫
   if (el !== ctx.root && el.parentElement) { const up = getComputedStyle(el.parentElement), has = new Set(pairs.map((x) => x[0])); for (const k of INHERIT) { const v = cs.getPropertyValue(k); if (!has.has(k) && v !== up.getPropertyValue(k)) pairs.push([k, v]); } }
+  if (cs.transform !== 'none' && !pairs.some((x) => x[0] === 'transform-origin')) pairs.push(['transform-origin', cs.transformOrigin]);   // 0 0 剛好等於空元素的預設值，不寫就會變回正中間
   if (tag === 'canvas' || tag === 'video') pairs.push(['width', cs.width], ['height', cs.height]);
   if (tag === 'input' || tag === 'select') pairs.push(['line-height', cs.height], ['white-space', 'nowrap']);
   to.setAttribute('style', await write(pairs));
