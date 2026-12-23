@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23y-save";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-23z-chapter";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -445,7 +445,7 @@ const CHAT_STYLE_COPIES = [
   ["os/chat-styles/img/street-pv-night.webp",1526,"564a3076f83f05ecc3f1f68506ed32a3e41ffc35c7c3bd259d6ae85d733ed36c"],
   ["os/chat-styles/img/street-pv.webp",2366,"b98ee7ed96636ab6c846f58d92fa1cb1cee42626364125f4f2611ef9d938fc57"],
   ["os/chat-styles/pocket.css",46324,"8fafa6d7c91c71902bd8f3b4e852e472a3b09faebd7c8fb00d9049276a6003ae"],
-  ["os/chat-styles/scene.css",34745,"f60db18addcfbc575ce7eec1393870080c598cf2db1330f36054e41f571cb904"],
+  ["os/chat-styles/scene.css",34841,"f50d05b73c7441b70bc7a47869e872b3b1f97a5c2d82321078c21be28eda8fa3"],
   ["os/chat-styles/snow.css",12903,"76c31d880b97accd8ecd6a2d70f535398856dfdb58a526b87a0c15867d81597d"],
   ["os/chat-styles/soda.css",48072,"2cb9009466c05f9f63ba11386e13771398d7665903b8fd0b31143c18a5aefc4a"],
   ["os/chat-styles/street.css",11478,"a8ad257158e5bfde7fe11bb24df7f30aaa14ac54155772ab87391739967d671a"]
@@ -637,7 +637,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23y-save";
+const STARTUP_VERSION = "2026-12-23z-chapter";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
