@@ -1233,10 +1233,14 @@ const pagesCache = () => pagesC || (pagesC = caches.open(PAGES).catch((e) => { p
 // caches on this origin, or content that varies by account.
 const restartAssets = new Set(REOPEN);
 async function reopenFromShell(key) {
-  if (!restartAssets.has(key)) return null;
+  // A visited app can depend on an optional script that's already in this
+  // shell. Retrying that exact read doesn't add any install-time requests.
+  const startup=restartAssets.has(key);
+  if (!startup && (!IN_SHELL.has(key) || key.includes("?") || !/\.(?:m?js|css|wasm)$/i.test(key))) return null;
   try {
     const entry = await caches.match(key, {cacheName:SHELL, ignoreVary:true});
     if (entry?.url !== key || entry.type !== "basic" || !sharedFile(key,entry)) return null;
+    if (!startup && !variesByEncoding(entry)) return null;
     shellC = null;
     return entry;
   } catch { return null; }

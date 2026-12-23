@@ -53,8 +53,77 @@ export async function rollback(page){
   assert.deepEqual(await read(frame),first);
   assert.deepEqual(await frame.evaluate(()=>recordPage(0)),{added:0,missed:0});
 }
+// Exercise the installed Chromium worker. Interrupt each app file's first
+// cache read while the browser and the server are offline. Never supply a
+// replacement response from the fixture.
+async function interruptedOpen(page){
+  // A failed installation can still appear first in serviceWorkers().
+  // Ask the controller of this page which worker actually receives requests.
+  const workers=page.context().serviceWorkers().filter(w=>new URL(w.url()).pathname==='/sw.js');
+  const token='test-trip-reader-'+Date.now();
+  await Promise.all(workers.map((w,i)=>w.evaluate(({i,token})=>{
+    function respond(event){
+      if(event.data!==token)return;
+      self.removeEventListener('message',respond);
+      event.ports[0].postMessage(i);
+    }
+    self.addEventListener('message',respond);
+  },{i,token}).catch(()=>{})));
+  const index=await page.evaluate(token=>new Promise((resolve,reject)=>{
+    const c=new MessageChannel();
+    const timer=setTimeout(()=>reject(Error('No active trip reader')),5000);
+    c.port1.onmessage=e=>{clearTimeout(timer);c.port1.close();resolve(e.data);};
+    navigator.serviceWorker.controller.postMessage(token,[c.port2]);
+  }),token);
+  console.log('Travel worker',index+1,'of',workers.length);
+  const worker=workers[index];
+  assert(worker,'A running service worker must own this profile');
+  const version=await page.locator('meta[name=yw-build]').getAttribute('content');
+  await worker.evaluate(({paths,version})=>{
+    if(typeof VERSION==='undefined'||VERSION!==version)throw Error('Wrong active worker');
+    const expected=new Set(paths.map(p=>new URL(p,self.registration.scope).href));
+    const read=Cache.prototype.match,reopen=CacheStorage.prototype.match;
+    const dropped=[],named=[];
+    Cache.prototype.match=async function(key,...args){
+      const url=typeof key==='string'?key:key.url;
+      if(expected.delete(url)){
+        dropped.push(url);
+        throw new DOMException('Interrupted cache lookup','AbortError');
+      }
+      return read.call(this,key,...args);
+    };
+    CacheStorage.prototype.match=function(key,options){
+      const url=typeof key==='string'?key:key.url;
+      if(dropped.includes(url))named.push([url,options?.cacheName]);
+      return reopen.call(this,key,options);
+    };
+    self.endTripRead=()=>{
+      Cache.prototype.match=read;
+      CacheStorage.prototype.match=reopen;
+      delete self.endTripRead;
+      return {dropped,named};
+    };
+  },{paths:files,version});
+  let frame,observed;
+  try{
+    // Explicit fetches still reach the worker when a renderer has a warm
+    // module map. Require complete responses for both app dependencies.
+    await page.evaluate(async paths=>{
+      for(const path of paths){
+        const r=await fetch('/'+path,{cache:'reload'});
+        if(!r.ok||!(await r.arrayBuffer()).byteLength)throw Error('Empty '+path);
+      }
+    },files);
+    frame=await open(page);
+  }finally{observed=await worker.evaluate(()=>self.endTripRead());}
+  const expected=files.map(file=>new URL('/'+file,page.url()).href).sort();
+  assert.deepEqual(observed.dropped.sort(),expected);
+  assert.deepEqual(observed.named.sort(),expected.map(url=>[url,'yw-shell-'+version]));
+  console.log('✓ 轉存與相簿程式各中斷一次，從當前版本精確重讀各一次');
+  return frame;
+}
 export async function verify(page,reopen){
-  const frame=await open(page);
+  const frame=process.env.OFFLINE_TRIPS_RECHECK==='1'?await interruptedOpen(page):await open(page);
   assert.equal(await frame.evaluate(()=>navigator.onLine),false);
   for(const file of files){
     const local=await readFile(new URL('../../'+file,import.meta.url));
