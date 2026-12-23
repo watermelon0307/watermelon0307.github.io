@@ -259,6 +259,7 @@ html[data-chat-style="candywin"] :is(.xm-banner,.xm-pinbar){top:98px}
 html[data-chat-style="candywin"] .xm-pinbar.below{top:152px}
 html[data-chat-style="capsule"] .cr-room .cr-top{min-height:62px;padding:8px 8px 10px!important;background:linear-gradient(var(--p-mt),var(--p-mt)) 0 100%/100% 2px no-repeat,var(--cr-top)!important;box-shadow:none!important}
 html[data-chat-style="capsule"] .cr-room .cr-who-av{display:none!important}
+html[data-chat-kit="dream"] .cr-room .cr-who{min-height:40px}
 html[data-chat-style="capsule"] .cr-room .cr-who{margin:0;text-align:center!important}
 html[data-chat-style="capsule"] .cr-room .cr-top .cr-aff{order:-1}
 html[data-chat-style="capsule"] .cr-room .cr-top .cr-back{order:-2}
@@ -276,7 +277,7 @@ html[data-chat-kit="dream"] .cr-room .xc-opt i,html[data-chat-kit="dream"].wos-m
 html[data-chat-kit="dream"] .cr-room .cr-meav>span{border-radius:inherit!important;font:inherit!important;box-shadow:none!important}
 html[data-chat-kit="dream"].wos-meav-none .cr-meav>span{background:none!important;color:inherit!important}
 html[data-chat-kit="dream"].wos-meav-none .cr-meav::after{right:-6px;bottom:-6px;border-radius:var(--xr);background:var(--c-badge);color:var(--c-badge-ink);font:14px/15px var(--xf)}
-/* 時間在氣泡旁邊：對方排在唸出來的小鍵下面，我的貼在左下角 */
+/* 時間在氣泡旁邊 */
 html[data-chat-kit="dream"] .cr-room .cr-col:has(>.yvp)>.xp-bub{grid-row:1/span 2}
 html[data-chat-kit="dream"] .cr-room .cr-col>.yvp.yvp{grid-row:1;align-self:start;margin:2px 0 0}
 html[data-chat-kit="dream"] .cr-room .cr-col:has(>.yvp)>.cr-meta{grid-column:2;grid-row:2;align-self:end}
