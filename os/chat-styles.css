@@ -890,8 +890,8 @@ html:not(:is([data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-styl
   html:not(:is([data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="syrup"], [data-chat-style="syrupmint"], [data-chat-style="curtain"], [data-chat-style="snow"], [data-chat-style="street"], [data-chat-style="grove"])) .cr-room .cr-col:has(> .yvp + .xp-bub) > .yvp.yvp { grid-column: 1 / -1; margin: 3px 0 2px 2px; }
 }
 
-/* 輸入中：那道彩虹光是「餘溫」的，其他排版只留點點 */
-:where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) .cr-list .cr-typing .cr-tybub::after { background: none; animation: none; }
+/* 輸入中的流光：彩虹色是「餘溫」的，其他排版換成自己的主色（動態與大小照 chat-live.css） */
+:where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) .cr-list .cr-typing .cr-tybub::after { background-image: linear-gradient(105deg, transparent 32%, var(--c-acc-soft) 50%, transparent 68%); }
 
 /* 選項卡（A／B／C）：字母、選中的框、還不能按的「發出」 */
 :where(html[data-chat-style] .cr-room:not(.cs-dark)) .xc-opts .xc-opt i { background: var(--c-acc-soft); color: var(--c-acc-ink); }
