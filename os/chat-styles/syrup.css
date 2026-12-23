@@ -1,1 +1,285 @@
-/* 餘溫 · 聊天排版（代號 syrup）：製作中 */
+/* 滴糖 syrup（莓）／syrupmint（薄荷）：濃稠的糖漿從頂欄往下滴，圓點紙、粗線小方框，兩隻自己設計的糖漿小怪獸趴在每組第一則的框上
+   （對方是頭上長葉子、正在融化的糖漿團；我是插著攪拌棒的奶油糖塊；各三種姿勢）。時間在框外下角，輸入列是積在底下的一汪糖漿。
+   夜裡：莓是關了燈的黑莓果醬，薄荷是巧克力往薄荷底上滴；線條變亮、圓點沉下去。
+   怪獸只畫一次：a 輪廓、i 裡面（都當遮罩，填上 --y-ln 與身體色）、f 臉和葉子，兩種口味、日夜共用。 */
+/* ===== 變數 ===== */
+html[data-chat-kit="syrup"], html [data-cs-kit="syrup"] {
+  --c-title: ui-rounded, 'Yuanti TC', 'Yuanti SC', 'YouYuan', 'Hiragino Maru Gothic ProN', 'PingFang TC', 'PingFang SC', 'Apple SD Gothic Neo', 'Noto Sans TC', sans-serif;
+  --c-sans: var(--c-title); --c-av-r: 11px; --c-ring: linear-gradient(var(--c-badge), var(--c-badge)); --cr-toast-top: 92px; --xch-r: 9px;
+  --y-d: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='960' height='76'><path id='a' d='M-6 0V12c24 0 24 6 22 18a10 10 0 0 0 20 0c-2-11-2-17 12-17c10 0 10 13 6 37a16 16 0 0 0 32 0c-4-27-4-41 7-41c16 0 16 6 14 16a9 9 0 0 0 18 0c-2-6-2-9 8-9c8 0 8 7 5 19a12 12 0 0 0 24 0c-4-18-4-27 14-27c16 0 16 6 13 16a14 14 0 0 0 28 0c-2-6-2-9 6-9c14 0 14 11 10 32a10 10 0 0 0 20 0c-4-24-4-37 12-37c8 0 8 16 5 45a17 17 0 0 0 34 0c-4-27-4-41 8-41c16 0 16 3 14 9a11 11 0 0 0 22 0c-2-9-2-14 12-14c16 0 16 9 14 26a9 9 0 0 0 18 0c-2-12-2-19 8-19c6 0 6 10 4 30a14 14 0 0 0 28 0c-2-25-2-38 15-38c20 0 20 5 17 14a12 12 0 0 0 24 0c-2-6-2-9 8-9c14 0 14 9 11 27a10 10 0 0 0 20 0c-2-20-2-31 13-31c10 0 10 15 7 44a16 16 0 0 0 32 0c-2-25-2-38 7-38c16 0 16 4 13 12a9 9 0 0 0 18 0c-2-12-2-19 15-19c12 0 12 5 10 15a13 13 0 0 0 26 0c-2-6-2-9 8-9c14 0 14 10 11 30a10 10 0 0 0 20 0c-2-22-2-34 13-34c10 0 10 5 6 15a16 16 0 0 0 32 0c-4-6-4-9 4-9c14 0 14 14 11 39a9 9 0 0 0 18 0c-2-30-2-46 14-46c12 0 12 5 9 13a14 14 0 0 0 28 0c-4-5-4-8 8-8c14 0 14 8 12 24a10 10 0 0 0 20 0c-2-20-2-30 14-30c12 0 12 12 9 34a16 16 0 0 0 32 0c-4-20-4-30 17-30V0Z'/><use href='%23a' x='960'/></svg>");
+  --y-g: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='960' height='76'><path d='M60 34V48m.6 7.5v.1M112 24v.1M144 27V34m.6 7.5v.1M194 23v.1M238 35V46m.6 7.5v.1M275 37V53m.6 7.5v.1M332 22v.1M380 34v.1M408 32V44m.6 7.5v.1M470 21v.1M512 30V38m.6 7.5v.1M552 35V50m.6 7.5v.1M604 26v.1M648 22v.1M692 32V42m.6 7.5v.1M732 24v.1M778 40V53m.6 7.5v.1M867 29V36m.6 7.5v.1M910 30V40m.6 7.5v.1' stroke='%23fff' stroke-opacity='.62' stroke-width='3.4' fill='none' stroke-linecap='round'/></svg>");
+  --y-w: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='16'><path d='M0 16V10C20 10 26 3 48 3S78 11 100 11 126 6 146 6 172 12 196 12 224 1 250 1 280 10 300 10V16Z'/></svg>");
+  --y-p0: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='15'><path d='M6 1.200C8.500 5 10.800 7 10.800 9.700A4.800 4.300 0 0 1 1.200 9.700C1.200 7 3.500 5 6 1.200Z' fill='%23EE8DB4' stroke='%236E2B3F' stroke-width='1.600'/></svg>");
+  --y-a1: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='396' height='88' viewBox='0 -8 396 88'><g stroke='%23000' stroke-width='4' stroke-linejoin='round'><g id='h'><g id='t'><path d='M47 13C46 7 46 3 49-2'/><path d='M47 12C40 13 33 8 32 0 41 0 46 5 47 12ZM48 11C49 3 56-2 65 0 63 8 56 13 48 11Z'/></g><path d='M13 54C9 40 11 24 24 17 31 13 38 10 48 11 62 11 74 18 78 32 80 41 78 48 81 54Z'/></g><use href='%23h' x='92'/><use href='%23h' x='184'/><use href='%23t' x='277'/><path d='M17 46C11 46 9 51 9 57 9 63 25 63 25 57 25 51 23 46 17 46ZM74 46C68 46 66 51 66 58 66 65 82 65 82 58 82 51 80 46 74 46ZM109 46C103 46 101 51 101 57 101 63 117 63 117 57 117 51 115 46 109 46ZM174 27C168 26 165 30 165 36 165 42 169 46 174 45 179 45 180 40 180 35 180 30 179 27 174 27ZM226 55C226 50 222 49 217 49 210 49 206 51 206 56 206 61 210 63 217 63 223 63 226 61 226 55ZM252 56C252 51 248 49 242 49 236 49 232 51 232 56 232 61 236 63 242 63 249 63 252 61 252 56Z'/><path d='M284 63C276 59 280 51 289 50 293 47 291 41 292 34 293 22 299 15 311 14 325 10 341 11 349 18 358 25 357 36 359 45 361 51 368 48 376 52 386 56 384 64 374 65 371 74 361 72 357 69 350 77 336 74 331 70 322 79 308 76 304 69 298 71 288 70 284 63Z'/><path d='M303 50C298 47 292 52 294 57 296 62 303 60 306 56 307 53 306 51 303 50ZM347 50C352 47 358 52 356 57 354 62 347 60 344 56 343 53 344 51 347 50Z'/></g></svg>");
+  --y-i1: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='396' height='88' viewBox='0 -8 396 88'><mask id='m'><g fill='%23fff' stroke='%23000' stroke-width='4' stroke-linejoin='round'><g id='h'><g id='t'><path d='M47 12C40 13 33 8 32 0 41 0 46 5 47 12ZM48 11C49 3 56-2 65 0 63 8 56 13 48 11Z'/></g><path d='M13 54C9 40 11 24 24 17 31 13 38 10 48 11 62 11 74 18 78 32 80 41 78 48 81 54Z'/></g><use href='%23h' x='92'/><use href='%23h' x='184'/><use href='%23t' x='277'/><path d='M17 46C11 46 9 51 9 57 9 63 25 63 25 57 25 51 23 46 17 46ZM74 46C68 46 66 51 66 58 66 65 82 65 82 58 82 51 80 46 74 46ZM109 46C103 46 101 51 101 57 101 63 117 63 117 57 117 51 115 46 109 46ZM174 27C168 26 165 30 165 36 165 42 169 46 174 45 179 45 180 40 180 35 180 30 179 27 174 27ZM226 55C226 50 222 49 217 49 210 49 206 51 206 56 206 61 210 63 217 63 223 63 226 61 226 55ZM252 56C252 51 248 49 242 49 236 49 232 51 232 56 232 61 236 63 242 63 249 63 252 61 252 56Z'/><path d='M284 63C276 59 280 51 289 50 293 47 291 41 292 34 293 22 299 15 311 14 325 10 341 11 349 18 358 25 357 36 359 45 361 51 368 48 376 52 386 56 384 64 374 65 371 74 361 72 357 69 350 77 336 74 331 70 322 79 308 76 304 69 298 71 288 70 284 63Z'/><path d='M303 50C298 47 292 52 294 57 296 62 303 60 306 56 307 53 306 51 303 50ZM347 50C352 47 358 52 356 57 354 62 347 60 344 56 343 53 344 51 347 50Z'/></g></mask><path d='M0-8h396v88H0Z' mask='url%28%23m)'/></svg>");
+  --y-f1: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='396' height='88' viewBox='0 -8 396 88'><g fill='%23fff' fill-opacity='.46'><path d='M77 54V42C76 34 69 33 66 26 63 34 52 34 50 25 47 36 36 35 33 27 31 38 23 37 21 30 17 32 15 37 15 42V54ZM17 46C11 46 9 51 9 57 9 63 25 63 25 57 25 51 23 46 17 46ZM74 46C68 46 66 51 66 58 66 65 82 65 82 58 82 51 80 46 74 46ZM169 54V42C168 34 161 33 158 26 155 34 144 34 142 25 139 36 128 35 125 27 123 38 115 37 113 30 109 32 107 37 107 42V54ZM109 46C103 46 101 51 101 57 101 63 117 63 117 57 117 51 115 46 109 46ZM174 27C168 26 165 30 165 36 165 42 169 46 174 45 179 45 180 40 180 35 180 30 179 27 174 27ZM261 54V42C260 34 253 33 250 26 247 34 236 34 234 25 231 36 220 35 217 27 215 38 207 37 205 30 201 32 199 37 199 42V54ZM226 55C226 50 222 49 217 49 210 49 206 51 206 56 206 61 210 63 217 63 223 63 226 61 226 55ZM252 56C252 51 248 49 242 49 236 49 232 51 232 56 232 61 236 63 242 63 249 63 252 61 252 56ZM296 58V42C298 34 304 36 306 29 308 36 319 36 321 27 323 35 336 35 340 27 343 33 349 35 351 43V58C340 66 306 66 296 58Z'/></g><g id='h'><path d='M47 12C40 13 33 8 32 0 41 0 46 5 47 12ZM48 11C49 3 56-2 65 0 63 8 56 13 48 11Z' fill='%236CB56F'/><path d='M21 31C22 25 26 21 32 18.5M37.5 16.5h.1' stroke='%23fff' stroke-opacity='.85' stroke-width='3.5' stroke-linecap='round' fill='none'/><g fill='%23FF4F86' fill-opacity='.42'><ellipse cx='23' cy='47' rx='5' ry='3'/><ellipse cx='69' cy='47' rx='5' ry='3'/></g></g><use href='%23h' x='92'/><use href='%23h' x='184'/><use href='%23h' x='277'/><g fill='none' stroke='%234A1B2B' stroke-linecap='round'><path d='M31 40v2M60 40v2M125 39v2M153 39v2M310 39v2M338 39v2' stroke-width='7'/><path d='M32 39v.1M61 39v.1M126 38v.1M154 38v.1M311 38v.1M339 38v.1' stroke='%23fff' stroke-width='2.8'/><path d='M39 44c3 5 12 5 15 0M210 41c2 4 8 4 10 0m19 0c2 4 8 4 10 0m-22 4c1 2 4 2 5 0' stroke-width='2.8'/></g><path d='M132 45h14c0 5-3 8-7 8s-7-3-7-8ZM317 45h14c0 5-3 8-7 8s-7-3-7-8Z' fill='%234A1B2B'/><path d='M42 48h5l-1 4h-3ZM135 45h5v3h-5ZM320 45h5v3h-5Z' fill='%23fff'/><path d='M135 51c2-2 6-2 8 0-2 2-6 2-8 0ZM320 51c2-2 6-2 8 0-2 2-6 2-8 0Z' fill='%23FF7E9E'/></svg>");
+  --y-a2: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='396' height='88' viewBox='0 -8 396 88'><g stroke='%23000' stroke-width='4' stroke-linejoin='round'><g id='h'><g id='t'><path d='M57 13 61 1' stroke-width='6.5'/><path d='M58-6C60-9 68-7 69-3L67 3C65 6 58 4 57 1Z'/></g><path d='M13 54C11 42 10 32 13 24 15 14 23 12 33 14 43 11 56 12 65 14 76 14 81 21 80 31 78 40 80 47 80 54Z'/></g><use href='%23h' x='92'/><use href='%23h' x='184'/><path d='M17 46C11 46 9 51 9 58 9 65 25 65 25 58 25 51 23 46 17 46ZM75 46C69 46 67 51 67 57 67 63 83 63 83 57 83 51 81 46 75 46ZM103 28C97 28 96 32 96 37 96 42 98 46 103 46 108 46 111 42 111 36 111 30 108 27 103 28ZM167 46C161 46 159 51 159 57 159 63 175 63 175 57 175 51 173 46 167 46ZM217 47C211 47 209 52 209 57 209 63 225 63 225 57 225 52 223 47 217 47ZM244 47C238 47 236 52 236 57 236 63 252 63 252 57 252 52 250 47 244 47Z'/></g></svg>");
+  --y-i2: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='396' height='88' viewBox='0 -8 396 88'><mask id='m'><g fill='%23fff' stroke='%23000' stroke-width='4' stroke-linejoin='round'><g id='h'><g id='t'><path d='M58-6C60-9 68-7 69-3L67 3C65 6 58 4 57 1Z'/></g><path d='M13 54C11 42 10 32 13 24 15 14 23 12 33 14 43 11 56 12 65 14 76 14 81 21 80 31 78 40 80 47 80 54Z'/></g><use href='%23h' x='92'/><use href='%23h' x='184'/><path d='M17 46C11 46 9 51 9 58 9 65 25 65 25 58 25 51 23 46 17 46ZM75 46C69 46 67 51 67 57 67 63 83 63 83 57 83 51 81 46 75 46ZM103 28C97 28 96 32 96 37 96 42 98 46 103 46 108 46 111 42 111 36 111 30 108 27 103 28ZM167 46C161 46 159 51 159 57 159 63 175 63 175 57 175 51 173 46 167 46ZM217 47C211 47 209 52 209 57 209 63 225 63 225 57 225 52 223 47 217 47ZM244 47C238 47 236 52 236 57 236 63 252 63 252 57 252 52 250 47 244 47Z'/></g></mask><path d='M0-8h396v88H0Z' mask='url%28%23m)'/></svg>");
+  --y-f2: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='396' height='88' viewBox='0 -8 396 88'><g fill='%23fff' fill-opacity='.84'><path d='M80 54V36C79 28 72 26 69 31 66 36 60 35 59 29 52 25 42 27 35 28 34 41 24 41 23 30 18 28 13 32 12 38V54ZM17 46C11 46 9 51 9 58 9 65 25 65 25 58 25 51 23 46 17 46ZM75 46C69 46 67 51 67 57 67 63 83 63 83 57 83 51 81 46 75 46ZM172 54V36C171 28 164 26 161 31 158 36 152 35 151 29 144 25 134 27 127 28 126 41 116 41 115 30 110 28 105 32 104 38V54ZM103 28C97 28 96 32 96 37 96 42 98 46 103 46 108 46 111 42 111 36 111 30 108 27 103 28ZM167 46C161 46 159 51 159 57 159 63 175 63 175 57 175 51 173 46 167 46ZM264 54V36C263 28 256 26 253 31 250 36 244 35 243 29 236 25 226 27 219 28 218 41 208 41 207 30 202 28 197 32 196 38V54ZM217 47C211 47 209 52 209 57 209 63 225 63 225 57 225 52 223 47 217 47ZM244 47C238 47 236 52 236 57 236 63 252 63 252 57 252 52 250 47 244 47Z'/></g><g id='h'><path d='M58-6C60-9 68-7 69-3L67 3C65 6 58 4 57 1Z' fill='%23F2BE73'/><path d='M59-3.5l8 2.5M58.5.5l7 2.5' stroke='%239A5F2E' stroke-width='1.8'/><path d='M19 26C19 21 22 19 27 18.5M33 18.5h.1' stroke='%23fff' stroke-opacity='.85' stroke-width='3.5' stroke-linecap='round' fill='none'/><g fill='%23FF5F8A' fill-opacity='.42'><ellipse cx='24' cy='46' rx='5' ry='3'/><ellipse cx='69' cy='46' rx='5' ry='3'/></g></g><use href='%23h' x='92'/><use href='%23h' x='184'/><g fill='none' stroke='%234A1B2B' stroke-linecap='round'><path d='M124 39v2M218 37v2M243 37v2' stroke-width='7'/><path d='M125 38v.1M219 36v.1M244 36v.1' stroke='%23fff' stroke-width='2.8'/><path d='M28 41c2-5 7-5 9 0m18 0c2-5 7-5 9 0M147 42c2-4 7-4 9 0m-23 3c2 4 8 4 10 0' stroke-width='2.8'/></g><path d='M40 43h12c0 5-2 8-6 8s-6-3-6-8ZM228 45c0-4 5-4 5 0s-5 4-5 0Z' fill='%234A1B2B'/><path d='M42.5 49c2-2 5-2 7 0-1 2-6 2-7 0Z' fill='%23FF7E9E'/></svg>");
+  --c-line: rgba(var(--y-rgb),.16); --c-line-2: rgba(var(--y-rgb),.34); --c-fill: rgba(var(--y-rgb),.07); --c-fill-2: rgba(var(--y-rgb),.12); --c-fill-3: rgba(var(--y-rgb),.3);
+  --c-bg: radial-gradient(circle, var(--y-dot) 2.7px, transparent 3.2px) 0 0 / 34px 34px, radial-gradient(circle, var(--y-dot) 2.7px, transparent 3.2px) 17px 17px / 34px 34px, var(--y-bg); --c-bg2: var(--c-bg); --cr-bg: var(--c-bg);
+  --c-solid: var(--y-bg); --cr-dim: var(--y-bg); --c-top: var(--y-sy); --c-nav: var(--y-sy); --c-nav-solid: var(--y-sy); --cr-top: var(--y-sy); --cr-bar: var(--y-sy);
+  --c-surface: var(--y-sf); --c-search: var(--y-sf); --cr-field: var(--y-sf); --c-sheet: var(--y-sh); --c-scrim: var(--y-sc);
+  --c-ink: var(--y-k1); --c-ink-2: var(--y-k2); --c-ink-3: var(--y-k3); --cr-ink: var(--y-k1); --cr-ink-3: var(--y-k3); --cr-tick: var(--y-k3); --cr-im-their: var(--y-k3); --cr-im-mine: var(--y-mt); --cr-name: var(--y-k2); --cr-name-me: var(--y-ac);
+  --c-nav-ink: var(--y-on); --c-nav-on: var(--y-k1); --c-acc: var(--y-ac); --c-acc-ink: var(--y-ac); --cr-read: var(--y-ac); --c-on-acc: var(--y-oa); --c-acc-soft: var(--y-so); --cr-quote: var(--y-so);
+  --c-badge: var(--y-bd); --c-badge-ink: var(--y-bi); --c-btn: var(--y-bn); --c-btn-ink: var(--y-bk); --cr-send: var(--y-bn); --cr-send-ink: var(--y-bk); --c-ok: var(--y-ok); --c-love: var(--y-lv); --c-bad: var(--y-no);
+  --cr-their: var(--y-bt); --cr-their-c: var(--y-bt); --cr-their-ink: var(--y-k1); --cr-mine: var(--y-bm); --cr-mine-c: var(--y-bm); --cr-mine-ink: var(--y-mk); --cr-chip: var(--y-pl); --cr-chip-ink: var(--y-pk); --cr-line: var(--c-line);
+  --c-edge: none; --c-shadow: none; --cr-their-sh: none; --cr-mine-sh: none; --c-float: 0 16px 34px -20px rgba(20,4,12,.55);
+  /* 小怪獸：--y-ma／-mi／-mf 是現在這隻的輪廓、裡面、臉，--y-hd 是身體色，--y-x 是姿勢（一格 46px）；預設是我那隻 */
+  --y-ma: var(--y-a2); --y-mi: var(--y-i2); --y-mf: var(--y-f2); --y-hd: var(--y-h2); --y-x: 0px; --y-z: 198px 44px; --y-show: "";
+  --y-bx: 2px solid var(--y-ln); --y-key: inset 0 0 0 2px var(--y-ln), inset 0 -5px 0 var(--y-cut); --y-deep: inset 0 -3px 0 var(--y-cut);
+}
+/* 莓：白天 */
+html[data-chat-style="syrup"], html [data-cs-pv="syrup"] {
+  --y-bg: #FFFCFC; --y-dot: #F6D9E3; --y-sf: #FFFFFF; --y-sh: #FFF8FA; --y-k1: #4A1B2B; --y-k2: #74364B; --y-k3: #8A4A60; --y-sy: #F29BBD; --y-on: #5F2036; --y-ln: #6E2B3F; --y-bt: #FFCBDD; --y-bm: #FFFFFF; --y-mk: #4A1B2B; --y-mt: #8A4A60; --y-so: #FFE9F0; --y-ac: #B8325F; --y-oa: #FFFFFF; --y-bd: #CF3767; --y-bi: #FFFFFF; --y-bn: #6E2B3F; --y-bk: #FFF4F7; --y-ok: #2F7D5B; --y-lv: #A32450; --y-no: #B3261E; --y-pl: #F1EEF0; --y-pk: #69515A; --y-h1: #F29BBD; --y-h2: #F8B9D0; --y-cut: rgba(110,43,63,.13); --y-vl: transparent; --y-sc: rgba(74,27,43,.32); --y-rgb: 110,43,63;
+}
+/* 莓：夜裡，黑莓果醬 */
+html.wk-night[data-chat-style="syrup"], html.wk-night [data-cs-pv="syrup"] {
+  --y-bg: #1B1021; --y-dot: #33203B; --y-sf: #291831; --y-sh: #28172F; --y-k1: #FFE9F1; --y-k2: #E4C0D1; --y-k3: #CBA2B7; --y-sy: #8A2C5F; --y-on: #FFD3E3; --y-ln: #EDA6C4; --y-bt: #642549; --y-bm: #38234C; --y-mk: #F6ECFF; --y-mt: #D9BEE6; --y-so: #3A2038; --y-ac: #F29ABF; --y-oa: #2B0F1E; --y-bd: #F28DB5; --y-bi: #2B0F1E; --y-bn: #F2A6C5; --y-bk: #2B0F1E; --y-ok: #9BD4B2; --y-lv: #FFB3CD; --y-no: #FF9C92; --y-pl: #322438; --y-pk: #D8BFCE; --y-h1: #C2578C; --y-h2: #6A4488; --y-cut: rgba(0,0,0,.24); --y-vl: rgba(27,12,33,.08); --y-sc: rgba(10,4,14,.62); --y-rgb: 255,205,224;
+}
+/* 薄荷：白天 */
+html[data-chat-style="syrupmint"], html [data-cs-pv="syrupmint"] {
+  --y-bg: #FCFFFD; --y-dot: #CFEDE3; --y-sf: #FFFFFF; --y-sh: #F7FDFA; --y-k1: #40281F; --y-k2: #66483C; --y-k3: #7A5A4D; --y-sy: #A2E5D0; --y-on: #54382D; --y-ln: #4B2F27; --y-bt: #C9F3E6; --y-bm: #7A5344; --y-mk: #FFF9F3; --y-mt: #F3E1D5; --y-so: #E4F8F1; --y-ac: #1F7863; --y-oa: #FFFFFF; --y-bd: #7A5344; --y-bi: #FFF9F3; --y-bn: #4B2F27; --y-bk: #F4FFFB; --y-ok: #1F7863; --y-lv: #A2425A; --y-no: #B3261E; --y-pl: #EEF0EE; --y-pk: #5B534D; --y-h1: #A2E5D0; --y-h2: #7A5344; --y-cut: rgba(75,47,39,.13); --y-vl: transparent; --y-sc: rgba(64,40,31,.34); --y-rgb: 75,47,39;
+}
+/* 薄荷：夜裡，薄荷巧克力 */
+html.wk-night[data-chat-style="syrupmint"], html.wk-night [data-cs-pv="syrupmint"] {
+  --y-bg: #0F1E1A; --y-dot: #1D362F; --y-sf: #17302A; --y-sh: #162C26; --y-k1: #EAF8F2; --y-k2: #C0DCD2; --y-k3: #9FC2B5; --y-sy: #5A3728; --y-on: #F1D9C9; --y-ln: #93DCC5; --y-bt: #1D5447; --y-bm: #5F3D2D; --y-mk: #FFF3EA; --y-mt: #E9CDBB; --y-so: #1C3B33; --y-ac: #8FE0C6; --y-oa: #0F241E; --y-bd: #8FE0C6; --y-bi: #0F241E; --y-bn: #93DCC5; --y-bk: #0F241E; --y-ok: #8FE0C6; --y-lv: #F4B3BF; --y-no: #FFA396; --y-pl: #22332E; --y-pk: #C4D6CE; --y-h1: #3FA48C; --y-h2: #7A4C39; --y-cut: rgba(0,0,0,.24); --y-vl: rgba(12,28,24,.08); --y-sc: rgba(4,12,9,.64); --y-rgb: 190,240,224;
+}
+
+/* ===== 列表四頁 ===== */
+html[data-chat-kit="syrup"] .cs-on { --cs-pad: 16px; --cs-navh: 82px; }
+html[data-chat-kit="syrup"] .cs-on .wx-scroll { overflow-x: hidden; }
+/* 頂上那一條糖漿：回主畫面、標題、動作在同一行，底下往下滴 */
+html[data-chat-kit="syrup"] .cs-on .wx-scroll > :is(.wx-ihead, .cs-top) { position: sticky; top: 0; z-index: 4; background: var(--c-top); box-shadow: 700px 0 var(--c-top), -700px 0 var(--c-top); }
+html[data-chat-kit="syrup"] .cs-on .cs-top { flex-wrap: nowrap; min-height: 54px; padding: 5px 8px 3px 6px; gap: 0; background: var(--c-top); }
+html[data-chat-kit="syrup"] .cs-title { order: 0; flex: 1 1 0; margin: 0; padding: 0 4px; font: 800 22px/1.3 var(--c-title); letter-spacing: .03em; align-items: baseline; gap: 8px; }
+html[data-chat-kit="syrup"] .cs-title small { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12.5px/1.3 var(--c-sans); color: var(--y-on); }
+html[data-chat-kit="syrup"] .cs-ib { color: var(--c-ink); border-radius: 10px; }
+html[data-chat-kit="syrup"] .cs-ib svg, html[data-chat-kit="syrup"] .cr-room .cr-top :is(.cr-back, .cr-look, .cr-call, .cr-video) svg { width: 22px; height: 22px; stroke-width: 2.2; }
+html[data-chat-kit="syrup"] .cs-on :is(.wx-search > svg, .wf-add svg) { stroke-width: 2.2; }
+/* 滴下來的糖漿：兩層同一個形狀，下面那層是粗線的顏色、低 2.5px，看起來就有厚度 */
+html[data-chat-kit="syrup"] :is(.wx-ihead, .wx-scroll > .cs-top, .cr-top, .cr-lb, .xch-bar)::before, html[data-chat-kit="syrup"] :is(.wx-ihead, .wx-scroll > .cs-top, .cr-top, .cr-lb, .xch-bar)::after {
+  content: var(--y-show); position: absolute; z-index: -1; left: 50%; top: calc(100% - 1px); width: max(100vw, 100%); height: calc(var(--y-dh) + 3px); margin-left: calc(max(100vw, 100%) / -2); pointer-events: none;
+  background: var(--y-ln); -webkit-mask: var(--y-d) 50% 2.5px / auto var(--y-dh) repeat-x; }
+html[data-chat-kit="syrup"] :is(.wx-ihead, .wx-scroll > .cs-top, .cr-top, .cr-lb, .xch-bar)::after { background: var(--y-g) 50% 0 / auto var(--y-dh) repeat-x, var(--c-top); -webkit-mask-position: 50% 0; }
+html[data-chat-kit="syrup"] :is(.cr-top:has(~ :is(.cr-lb, .xch-bar)), .cr-lb:has(~ .xch-bar)) { --y-show: none; }
+html[data-chat-kit="syrup"] .cs-on { --y-dh: 54px; }
+html[data-chat-kit="syrup"] .cr-room { --y-dh: 72px; }
+/* 搜尋：糖漿底下第一個框，右上角趴著那顆奶油糖塊 */
+html[data-chat-kit="syrup"] .cs-on .wx-sbox { position: relative; margin: 68px 16px 0; }
+html[data-chat-kit="syrup"] .cs-on .wx-search { height: 46px; border-radius: 10px; background: var(--c-search); box-shadow: inset 0 0 0 2px var(--y-ln); color: var(--c-ink-2); }
+html[data-chat-kit="syrup"] .cs-on .wx-search:focus-within { box-shadow: inset 0 0 0 2px var(--y-ln), 0 0 0 3px var(--c-top); }
+html[data-chat-kit="syrup"] .cs-on .wx-search input { font: 500 16px/1.3 var(--c-sans); outline: none; }
+/* 小怪獸：一格 46×40，框的上緣在 30px 的地方。::before 是輪廓，::after 是身體和臉 */
+html[data-chat-kit="syrup"] :is(.wx-sbox, .cs-top + *, .cs-empty, .wf-none, .cr-row.g-first > .cr-col, .cr-typing)::before, html[data-chat-kit="syrup"] :is(.wx-sbox, .cs-top + *, .cs-empty, .wf-none, .cr-row.g-first > .cr-col, .cr-typing)::after, [data-cs-kit="syrup"] .pr :is(.bt, .bm)::before, [data-cs-kit="syrup"] .pr :is(.bt, .bm)::after {
+  content: var(--y-show); position: absolute; z-index: 2; top: -30px; right: 14px; width: 46px; height: 40px; pointer-events: none; background: var(--y-ln); -webkit-mask: var(--y-ma) var(--y-x) 0 / var(--y-z) no-repeat; }
+html[data-chat-kit="syrup"] :is(.wx-sbox, .cs-top + *, .cs-empty, .wf-none, .cr-row.g-first > .cr-col, .cr-typing)::after, [data-cs-kit="syrup"] .pr :is(.bt, .bm)::after { background: linear-gradient(var(--y-vl), var(--y-vl)), var(--y-mf) var(--y-x) 0 / var(--y-z) no-repeat, var(--y-hd); -webkit-mask-image: var(--y-mi); }
+html[data-chat-kit="syrup"] :is(.cr-their, .cs-lead, .cs-prof, .cs-empty, .wf-none), [data-cs-kit="syrup"] .pr .bt { --y-ma: var(--y-a1); --y-mi: var(--y-i1); --y-mf: var(--y-f1); --y-hd: var(--y-h1); }
+html[data-chat-kit="syrup"] .cs-top + .cs-fn:not(.cs-lead) { --y-x: -46px; }
+html[data-chat-kit="syrup"] .cs-prof { --y-x: -92px; }
+/* 篩選：一顆一顆的小方鈕，選中的填滿糖漿 */
+html[data-chat-kit="syrup"] .cs-on .wx-pane .wf-tabs { margin: 12px 0 0; padding: 0 16px; gap: 7px; border-radius: 0; background: none; color: var(--c-ink); scrollbar-width: none; }
+html[data-chat-kit="syrup"] :is(.cs-on .wx-pane .wf-tabs button, .cs-chip) { flex: 0 0 auto; height: 40px; padding: 0 13px; border-radius: 9px; background: var(--c-surface); box-shadow: inset 0 0 0 1.5px var(--c-line-2); font: 700 13.5px/1 var(--c-sans); }
+html[data-chat-kit="syrup"] :is(.cs-on .wx-pane .wf-tabs button[aria-pressed="true"], .cs-chip[aria-pressed="true"], .cs-chips > .wk-cap, .cs-empty-go) { border-radius: 9px; background: var(--c-top); color: var(--c-ink); font-weight: 800; box-shadow: var(--y-key); }
+html[data-chat-kit="syrup"] .cs-on .wx-pane .wf-tabs .wf-add { flex: 0 0 40px; margin-left: auto; padding: 0; }
+html[data-chat-kit="syrup"] .wx-pane .wf-request { font: 700 13.5px/1 var(--c-sans); color: var(--c-acc-ink); }
+html[data-chat-kit="syrup"] .cs-chips { padding: 0; gap: 7px; background: none; }
+html[data-chat-kit="syrup"] .cs-on .wx-pane .wf-type { margin: 0; padding: 2px 6px; border-radius: 6px; background: var(--c-acc-soft); color: var(--c-ink-2); font: 700 10.5px/1.35 var(--c-sans); }
+/* 每位一個框；有沒讀的那一框是糖漿色，數字裝在一顆小糖豆裡 */
+html[data-chat-kit="syrup"] .cs-on .cs-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+html[data-chat-kit="syrup"] .cs-list :is(.cs-row, .wf-slot > .cs-row) { min-height: 72px; padding: 10px 14px 12px 12px; gap: 12px; border: var(--y-bx); border-radius: 10px; background: var(--c-surface); box-shadow: var(--y-deep); }
+html[data-chat-kit="syrup"] .cs-list .cs-row.un { background: var(--cr-their); }
+html[data-chat-kit="syrup"] .cs-row + .cs-row::before { content: none; }
+html[data-chat-kit="syrup"] .cs-row:active { background: var(--c-acc-soft); }
+html[data-chat-kit="syrup"] .cs-name { font-size: 16.5px; font-weight: 800; }
+html[data-chat-kit="syrup"] :is(.cs-time, .cs-pn small, .cs-count) { font-weight: 600; color: var(--c-ink-2); }
+html[data-chat-kit="syrup"] .cs-row.un .cs-prev { color: var(--c-ink); }
+html[data-chat-kit="syrup"] .cs-on .av { border-radius: 12px; background: var(--c-acc-soft); color: var(--c-ink-2); font-weight: 800; }
+html[data-chat-kit="syrup"] .cs-list .cs-row.un .av { background-color: var(--c-surface); }
+html[data-chat-kit="syrup"] .cs-badge, html[data-chat-kit="syrup"] .cs-nav .bd { border-radius: 11px 9px 11px 9px / 9px 12px 9px 12px; }
+html[data-chat-kit="syrup"] .cs-badge { height: 22px; min-width: 25px; font: 800 12.5px/22px var(--c-sans); box-shadow: inset 0 -2.5px 0 rgba(0,0,0,.14); }
+/* 分組與個人卡：一個大框，裡面用虛線隔開 */
+html[data-chat-kit="syrup"] .cs-on .cs-group, html[data-chat-kit="syrup"] .cs-on .cs-prof { position: relative; margin-top: 14px; padding: 4px 0 6px; border: var(--y-bx); border-radius: 12px; background: var(--c-surface); box-shadow: var(--y-deep); overflow: visible; }
+html[data-chat-kit="syrup"] .cs-on .cs-top + * { margin-top: 70px; }
+html[data-chat-kit="syrup"] .cs-fnrow { min-height: 58px; padding: 9px 12px; border-radius: 9px; }
+html[data-chat-kit="syrup"] .cs-fnrow + .cs-fnrow::before, html[data-chat-kit="syrup"] .cs-crow + .cs-crow::before { content: ""; left: 14px; right: 14px; height: 0; border-top: 2px dotted var(--c-line-2); background: none; }
+html[data-chat-kit="syrup"] .cs-fi { border-radius: 10px; background: var(--c-acc-soft); color: var(--c-ink); }
+html[data-chat-kit="syrup"] .cs-stack .av { border-radius: 8px; box-shadow: 0 0 0 2px var(--c-surface); }
+html[data-chat-kit="syrup"] .cs-sect { width: max-content; margin: 18px 16px 0; padding: 3px 11px 4px; border-radius: 9px; box-shadow: none; background: var(--c-top); font: 800 13px/1.3 var(--c-title); color: var(--c-ink); }
+html[data-chat-kit="syrup"] .cs-on .cs-prof { padding: 18px 16px 20px; gap: 16px; }
+html[data-chat-kit="syrup"] .av.cs-av-xl { width: 72px; height: 72px; border-radius: 16px; box-shadow: 0 0 0 2px var(--y-ln); }
+html[data-chat-kit="syrup"] .cs-pn b { font: 800 22px/1.3 var(--c-title); }
+html[data-chat-kit="syrup"] .cs-stat, html[data-chat-kit="syrup"] .cs-stin input { min-height: 40px; border-radius: 9px; background: var(--c-acc-soft); color: var(--c-ink-2); font-weight: 600; }
+html[data-chat-kit="syrup"] .cs-on .wx-sres :is(.wx-cur, .wx-sgrp), html[data-chat-kit="syrup"] .cs-music .wx-music { border: var(--y-bx); border-radius: 12px; background: var(--c-surface); box-shadow: none; }
+/* 空的時候：整隻小怪獸慢慢融化在那裡 */
+html[data-chat-kit="syrup"] :is(.cs-empty, .wf-none) { --y-x: -350px; --y-z: 503px 112px; position: relative; padding-top: 148px; opacity: 1; color: var(--c-ink-2); font-size: 14.5px; }
+html[data-chat-kit="syrup"] :is(.cs-empty, .wf-none)::before, html[data-chat-kit="syrup"] :is(.cs-empty, .wf-none)::after { left: 50%; top: 24px; width: 146px; height: 112px; margin-left: -73px; }
+/* 分頁列：糖漿積在底下的一汪，選中的是一顆白色方糖 */
+html[data-chat-kit="syrup"] .cs-nav[data-kind="bar"] { height: 78px; padding: 6px 6px 17px; background: var(--c-nav-solid); box-shadow: none; }
+html[data-chat-kit="syrup"] :is(.cs-nav, .cr-foot)::before, html[data-chat-kit="syrup"] :is(.cs-nav, .cr-foot)::after { content: var(--y-show); position: absolute; z-index: -1; left: 0; right: 0; bottom: calc(100% - 1px); height: 18px; pointer-events: none; background: var(--y-ln); -webkit-mask: var(--y-w) 50% 0 / 300px 16px repeat-x; }
+html[data-chat-kit="syrup"] :is(.cs-nav, .cr-foot)::after { background: var(--c-nav-solid); -webkit-mask-position: 50% 2.5px; }
+html[data-chat-kit="syrup"] .cs-nav [data-wx-tab] { gap: 2px; font-size: 11.5px; font-weight: 700; }
+html[data-chat-kit="syrup"] .cs-nav .ic { width: 46px; height: 32px; border-radius: 9px; }
+html[data-chat-kit="syrup"] .cs-nav .ic svg { width: 23px; height: 23px; stroke-width: 2; }
+html[data-chat-kit="syrup"] .cs-nav [data-wx-tab].on .ic { background: var(--c-surface); box-shadow: var(--y-key); }
+html[data-chat-kit="syrup"] .cs-nav .bd { top: -4px; left: calc(50% + 10px); min-width: 20px; height: 18px; font: 800 11px/18px var(--c-sans); box-shadow: 0 0 0 2px var(--c-nav-solid); }
+
+/* ===== 聊天室 ===== */
+html[data-chat-kit="syrup"] .cr-room :is(.cr-top, .cr-lb, .cr-reply, .cr-inbar, .xq-out), html[data-chat-kit="syrup"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .xp-card, .ysg, .cr-tybub) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html[data-chat-kit="syrup"] :is(.xt-hd, .xt-body, .xc-opt, .xw-card, .xmf, .cr-chip, .cr-reply), html[data-chat-kit="syrup"] :is(.yw-newmsg, .yw-older) { background: var(--c-surface) !important; color: var(--c-ink) !important; }
+html[data-chat-kit="syrup"] .cr-room :is(.cr-chip, .cr-reply, .cr-aff), html[data-chat-kit="syrup"] .xch-pill { box-shadow: inset 0 0 0 1.5px var(--y-ln) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-row > .cr-av, html[data-chat-kit="syrup"] .cr-room :is(.cr-row > .cr-av > span:first-child, .cr-who-av .sf) { border-radius: 12px !important; font-weight: 800 !important; }
+html[data-chat-kit="syrup"] .cr-room :is(.xq-out .xq-tx, .xz-os-lb, .xt-hd .xt-ic b) { opacity: 1; }
+html[data-chat-kit="syrup"] .cr-room .cr-top { margin: 0 !important; min-height: 56px; padding: 5px 6px 3px 4px !important; border-radius: 0 !important; background: var(--cr-top) !important; box-shadow: none !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-top :is(.cr-back, .cr-look, .cr-call, .cr-video) { height: 44px !important; border-radius: 10px !important; color: var(--cr-ink) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-who-av { width: 38px !important; height: 38px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-who-av .sf { inset: 0 !important; box-shadow: 0 0 0 2px var(--y-ln); }
+html[data-chat-kit="syrup"] .cr-room .cr-dot { right: -4px !important; bottom: -4px !important; box-shadow: 0 0 0 2px var(--y-ln) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-who-n { font: 800 17px/22px var(--c-title) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-who-s { font-weight: 600; color: var(--y-on) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-aff { height: 32px !important; padding: 0 9px !important; border-radius: 9px !important; background: var(--c-surface) !important; color: var(--c-love) !important; font-weight: 800 !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-lb { margin: 0 !important; border-radius: 0 !important; background: var(--cr-top) !important; box-shadow: none !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-lb :is(span, a, button, b) { color: var(--cr-ink) !important; }
+html[data-chat-kit="syrup"] .xch-bar { background: var(--cr-top); box-shadow: none; }
+html[data-chat-kit="syrup"] .xch-pill { background: var(--c-surface); color: var(--c-ink); font-weight: 700; }
+html[data-chat-kit="syrup"] .xch-tab.on .xch-pill { background: var(--c-btn); color: var(--c-btn-ink); font-weight: 800; }
+html[data-chat-kit="syrup"] .cr-room .cr-list { padding: 84px 14px 26px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-tail { display: none !important; }
+/* 一列：頭像對齊名字那一行，後面接著的往上靠，時間在框外的下角 */
+html[data-chat-kit="syrup"] .cr-room .cr-row { max-width: min(77%, 620px) !important; align-items: flex-start !important; gap: 9px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-row:not(.g-first) { margin-top: 6px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-their.g-first { margin-top: 20px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-mine.g-first { margin-top: 42px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-div + .cr-mine.g-first { margin-top: 34px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-row > .cr-av { width: 40px !important; height: 40px !important; font-size: 16px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-row > .cr-av > span:first-child { box-shadow: none !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-row.g-first > .cr-av { opacity: 1 !important; box-shadow: 0 0 0 2px var(--y-ln); }
+html[data-chat-kit="syrup"] .cr-room .cr-row:not(.g-first) > .cr-av { opacity: 0 !important; height: 1px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-col { position: relative; }
+html[data-chat-kit="syrup"] .cr-room .cr-their.g-first .cr-hd { display: block; width: 0; height: 24px; box-sizing: border-box; padding: 4px 0 0 57px; font-size: 13px; line-height: 18px; white-space: nowrap; color: var(--cr-name); }
+html[data-chat-kit="syrup"] .cr-room .cr-hd .cr-name { display: block; width: max-content; max-width: 170px; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+html[data-chat-kit="syrup"] .cr-room .cr-hd .cr-ht { display: none; }
+/* 聽這一句：跟時間一起靠在框外的下角，不把同一組的框撐開 */
+html[data-chat-kit="syrup"] .cr-room .cr-their .yvp { position: absolute; z-index: 1; left: 100%; bottom: 1px; margin: 0 0 0 7px; font: 700 11.5px/1 var(--c-sans); color: var(--c-ink-2) !important; background: var(--c-surface); box-shadow: inset 0 0 0 1.5px var(--c-line-2); white-space: nowrap; }
+html[data-chat-kit="syrup"] .cr-room .cr-their.g-last .yvp { bottom: 17px; }
+html[data-chat-kit="syrup"] .cr-room .cr-meta { position: absolute; bottom: 1px; left: 100%; margin-left: 7px; padding: 0 !important; font-size: 11px !important; font-weight: 600; line-height: 14px; letter-spacing: 0 !important; color: var(--cr-ink-3) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-mine .cr-meta { left: auto; right: 100%; margin: 0 7px 0 0; flex-direction: column; align-items: flex-end; gap: 0; }
+html[data-chat-kit="syrup"] .cr-room .cr-rd::after { content: none; }
+/* 趴在框上的小怪獸：對方在左上、我在右上，姿勢輪流；貼圖沒有框就不放，自己選了別的氣泡形狀也不放 */
+html[data-chat-kit="syrup"] .cr-row.g-first > .cr-col::before, html[data-chat-kit="syrup"] .cr-row.g-first > .cr-col::after { right: 6px; }
+html[data-chat-kit="syrup"] .cr-their.g-first > .cr-col::before, html[data-chat-kit="syrup"] .cr-their.g-first > .cr-col::after { top: -2px; left: 6px; }
+html[data-chat-kit="syrup"] .cr-row.g-first:nth-child(3n+1) { --y-x: -46px; }
+html[data-chat-kit="syrup"] .cr-row.g-first:nth-child(3n) { --y-x: -92px; }
+html[data-chat-kit="syrup"] :is(.cr-room.ts-on, .cr-room.ob-r .cr-list, .cr-list:not([data-shape="def"]), .cr-col:has(> .stkm)) { --y-show: none; }
+/* 框：2px 粗線、小圓角，底邊厚一點點 */
+html[data-chat-kit="syrup"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .xp-card, .ysg, .cr-tybub) { border: var(--y-bx) !important; border-radius: 9px !important; background: var(--cr-their) !important; color: var(--cr-their-ink) !important; box-shadow: var(--y-deep) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice, .xp-card) { background: var(--cr-mine) !important; color: var(--cr-mine-ink) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-list[data-shape="def"] .xp-bub { padding: 9px 13px 11px !important; min-width: 44px; font-weight: 500; }
+html[data-chat-kit="syrup"] .cr-room .cr-list[data-shape="def"] .cr-row.g-first .xp-bub { min-width: 60px; padding-top: 12px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-list[data-shape="def"] .xp-voice { height: 46px; min-width: 92px; }
+html[data-chat-kit="syrup"] .cr-room .cr-list[data-shape="def"] .cr-row.g-first .xp-voice { min-width: 108px; }
+html[data-chat-kit="syrup"] .cr-room .cr-list[data-shape="def"] .xp-pic { margin: 2px; border-radius: 8px; box-shadow: 0 0 0 2px var(--y-ln); }
+html[data-chat-kit="syrup"] .cr-room .xp-cart { border-radius: 9px; }
+html[data-chat-kit="syrup"] .cr-room .xp-vtt { color: var(--c-ink-2) !important; background: var(--c-fill-2); border-radius: 8px; }
+html[data-chat-kit="syrup"] .cr-room .xp-meta { border-radius: 7px; font-weight: 600; }
+/* 對方正在輸入 */
+html[data-chat-kit="syrup"] .cr-room .cr-typing { position: relative; margin-top: 40px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-typing.cr-row { --y-x: -92px; }
+html[data-chat-kit="syrup"] .cr-typing::before, html[data-chat-kit="syrup"] .cr-typing::after { left: 55px; }
+html[data-chat-kit="syrup"] .cr-room .cr-tybub { height: 42px !important; min-width: 64px; justify-content: center; }
+html[data-chat-kit="syrup"] .cr-room .cr-tybub::after { background: none !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-tybub > span { background: var(--cr-their-ink) !important; }
+/* 引用：從框底下接出來的一張虛線小籤 */
+html[data-chat-kit="syrup"] .xq-out { margin: -6px 8px 0; padding: 6px 11px 7px; border-radius: 0 0 9px 9px; border: 1.5px dashed var(--y-ln); border-top: 0; background: var(--cr-quote) !important; box-shadow: none; font: 500 12.5px/1.5 var(--c-sans); color: var(--c-ink-2); }
+html[data-chat-kit="syrup"] .xq .xq-who { font-weight: 800; }
+/* 日期：淡灰膠囊，前面一滴糖漿 */
+html[data-chat-kit="syrup"] .cr-room .cr-div { display: flex !important; align-items: center; gap: 7px; margin: 24px 0 4px !important; padding: 5px 14px 5px 11px !important; border-radius: 15px !important; background: var(--cr-chip) !important; color: var(--cr-chip-ink) !important; font: 700 12px/18px var(--c-sans) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-div::before { content: ""; flex: none; width: 10px; height: 13px; background: var(--y-p0) no-repeat center / contain; }
+html[data-chat-kit="syrup"] .cr-room .cr-sys { border-radius: 9px !important; background: var(--cr-chip) !important; color: var(--cr-chip-ink) !important; font-weight: 600; }
+html[data-chat-kit="syrup"] :is(.yw-newmsg, .yw-older) { border: var(--y-bx) !important; border-radius: 10px !important; box-shadow: none !important; font-family: var(--c-sans) !important; font-weight: 700 !important; }
+/* 停止回覆：靠右，不壓到左邊正在輸入的框 */
+html[data-chat-kit="syrup"] .xp-stopgen { left: auto; right: 14px; transform: none; border: var(--y-bx); border-radius: 10px; background: var(--c-surface); color: var(--c-ink); box-shadow: none; font-weight: 700; }
+html[data-chat-kit="syrup"] .xp-stopgen i { background: var(--c-acc); box-shadow: none; }
+html[data-chat-kit="syrup"] .yw-newmsg { background: var(--c-top) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-inv { border: var(--y-bx) !important; border-radius: 10px !important; }
+/* 思路、心裡的話、選項、搜尋 */
+html[data-chat-kit="syrup"] :is(.xt-wrap, .xw-card, .xc-card, .xmf) { margin-left: 49px; max-width: calc(88% - 49px); }
+html[data-chat-kit="syrup"] .xc-card { width: calc(100% - 49px); max-width: 344px; }
+html[data-chat-kit="syrup"] .xt-hd { min-height: 40px; padding: 0 13px 0 11px; border-radius: 9px !important; box-shadow: none !important; border: 1.5px dashed var(--y-ln); font-size: 13px; font-weight: 700; }
+html[data-chat-kit="syrup"] .xt-hd .xt-ic b { background: var(--c-acc); }
+html[data-chat-kit="syrup"] .xt-body { padding: 12px 14px; border-radius: 9px !important; border: 1.5px dashed var(--y-ln); box-shadow: none !important; }
+html[data-chat-kit="syrup"] .xt-note { font-style: normal; font-size: 14px; line-height: 1.6; }
+html[data-chat-kit="syrup"] .xt-mem { border-radius: 7px !important; background: var(--c-acc-soft) !important; }
+html[data-chat-kit="syrup"] .xz-os { border: 1.5px dashed var(--c-line-2) !important; border-radius: 9px; color: var(--c-ink-2) !important; background: var(--c-solid); }
+html[data-chat-kit="syrup"] .xc-tag { border-radius: 7px; background: var(--c-acc-soft) !important; color: var(--c-ink-2) !important; box-shadow: none !important; }
+html[data-chat-kit="syrup"] .xc-hd b { font-size: 15.5px; font-weight: 800; }
+/* 選項：一塊一塊的糖，選了就換成糖漿色 */
+html[data-chat-kit="syrup"] .xc-opt { min-height: 104px; border: var(--y-bx) !important; border-radius: 10px; box-shadow: inset 0 -5px 0 var(--y-cut) !important; }
+html[data-chat-kit="syrup"] .xc-opt i { width: 26px; height: 24px; border-radius: 11px 9px 11px 9px / 9px 12px 9px 12px; background: var(--c-top); color: var(--c-ink); }
+html[data-chat-kit="syrup"] .xc-opt.on { background: var(--c-top) !important; box-shadow: 0 0 0 2px var(--y-ln) !important; }
+html[data-chat-kit="syrup"] .xc-opt.on i, html[data-chat-kit="syrup"] .xw-c .xw-it i { background: var(--c-btn); color: var(--c-btn-ink); }
+html[data-chat-kit="syrup"] .xc-ft > span { color: var(--cr-ink-3) !important; font-weight: 600; }
+html[data-chat-kit="syrup"] .xc-send { height: 40px; border-radius: 10px; background: var(--c-btn) !important; color: var(--c-btn-ink) !important; font-weight: 800; }
+html[data-chat-kit="syrup"] :is(.xw-card, .xmf) { border: var(--y-bx) !important; border-radius: 10px !important; box-shadow: var(--y-deep) !important; }
+html[data-chat-kit="syrup"] .xw-ic { border-radius: 9px; background: var(--c-top); color: var(--c-ink); }
+html[data-chat-kit="syrup"] .xw-cite { border-radius: 8px; background: var(--c-acc-soft) !important; box-shadow: none; }
+/* 輸入列：跟頂欄同一鍋糖漿。貼圖、表情、話題跟文字框連成一個框，外面只留加號和傳送 */
+html[data-chat-kit="syrup"] .cr-room .cr-foot { padding: 0 !important; background: var(--cr-bar); box-shadow: none; }
+html[data-chat-kit="syrup"] .cr-room .cr-chips { margin: 0 !important; padding: 6px 12px 2px !important; gap: 7px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-chip { height: 34px !important; padding: 0 12px 0 10px !important; border-radius: 9px !important; font-weight: 700 !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-reply { margin: 6px 12px 2px !important; border-radius: 10px !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-inbar { align-items: stretch !important; gap: 0 !important; padding: 7px 10px 16px !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-plus { align-self: flex-end; width: 40px !important; height: 44px !important; margin-right: 4px; border-radius: 10px !important; background: none !important; color: var(--cr-ink) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-plus svg { width: 24px; height: 24px; stroke-width: 2.6; }
+html[data-chat-kit="syrup"] .cr-room .cr-input { min-height: 44px !important; box-sizing: border-box; padding: 9px 4px 9px 12px !important; border: var(--y-bx) !important; border-right: 0 !important; border-radius: 10px 0 0 10px; background: var(--cr-field) !important; font: 500 16px/22px var(--c-sans) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-input::placeholder { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-chat-kit="syrup"] .cr-room .cr-inbar .stkbtn { width: 36px !important; height: auto !important; min-height: 44px; margin: 0 !important; padding: 0 0 9px; align-items: flex-end; border: solid var(--y-ln) !important; border-width: 2px 0 !important; border-radius: 0 !important; background: var(--cr-field) !important; color: var(--c-ink-2) !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-inbar .stkbtn:not(.tpbtn, .emobtn) { border-right-width: 2px !important; border-radius: 0 10px 10px 0 !important; }
+html[data-chat-kit="syrup"] .cr-room .cr-inbar .stkbtn svg { width: 22px; height: 22px; }
+html[data-chat-kit="syrup"] .cr-room .cr-inbar .stkbtn[aria-pressed="true"] { color: var(--c-acc) !important; }
+html[data-chat-kit="syrup"] .cr-room :is(.cr-send, .xp-mic) { align-self: flex-end; width: 44px !important; height: 44px !important; margin-left: 7px; border-radius: 10px !important; background: var(--cr-send) !important; color: var(--cr-send-ink) !important; box-shadow: none !important; }
+html[data-chat-kit="syrup"] .cr-room :is(.cr-send, .xp-mic) svg { stroke-width: 2.6; }
+html[data-chat-kit="syrup"] .cr-room :is(.emop, .stkp) { margin: 0 10px 14px; border-radius: 10px !important; background: var(--c-surface) !important; box-shadow: inset 0 0 0 2px var(--y-ln) !important; }
+
+/* ===== 換了桌布：框外的小字各自墊一塊紙 ===== */
+html[data-chat-kit="syrup"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) :is(.cr-meta, .cr-hd .cr-name, .xz-os, .xc-card, .xp-vtt) { background: var(--c-solid) !important; }
+html[data-chat-kit="syrup"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) :is(.cr-meta, .cr-hd .cr-name) { padding: 1px 6px !important; border-radius: 6px; }
+html[data-chat-kit="syrup"] .cr-room:has(> [style*="filter"][style*="opacity: 1"]) .xc-card { box-sizing: border-box; padding: 12px; border-radius: 10px; }
+
+/* ===== 「更多」與話題面板 ===== */
+html[data-chat-kit="syrup"] :is(.cr-sheet, .tp-ov, .tp-bar) { font-family: var(--c-sans); color: var(--c-ink); }
+html[data-chat-kit="syrup"] .cr-sheet .cr-tool { color: var(--c-ink) !important; font-weight: 700 !important; }
+html[data-chat-kit="syrup"] .cr-sheet .cr-tool-ic[style] { border-radius: 12px !important; background: var(--c-surface) !important; color: var(--c-ink) !important; box-shadow: var(--y-key) !important; }
+html[data-chat-kit="syrup"] .cr-sheet .cr-tool:nth-child(3n+1) .cr-tool-ic[style] { background: var(--c-top) !important; }
+html[data-chat-kit="syrup"] .tp-ov .tp-dim { background: var(--c-scrim); }
+html[data-chat-kit="syrup"] .tp-ov .tp-sheet, html[data-chat-kit="syrup"] :is(.tp-strip, .tp-fu) { background: var(--c-sheet); color: var(--c-ink); box-shadow: 0 0 0 2px var(--y-ln); }
+html[data-chat-kit="syrup"] .tp-ov .tp-grab { background: var(--c-fill-3); }
+html[data-chat-kit="syrup"] :is(.tp-ov, .tp-bar) :is(small, .tp-acts button, .tp-note, .tp-empty, .tp-help, .tp-row, .tp-ed label.fl, .tx span), html[data-chat-kit="syrup"] .tp-ov .tp-search input::placeholder { color: var(--c-ink-2); }
+html[data-chat-kit="syrup"] :is(.tp-ov, .tp-bar) :is(h2, h3, input, textarea, select, .tp-txt, b, .hd) { color: var(--c-ink); }
+html[data-chat-kit="syrup"] :is(.tp-ov, .tp-bar) :is(.tp-ibtn, .tp-search, .tp-tabs, .tp-tabs button, .tp-chips button, .tp-tags span, .tp-more, .tp-pill, select, textarea, input[type=text], .tp-strip button) { background: var(--c-acc-soft); box-shadow: none; border-radius: 9px; color: var(--c-ink); }
+html[data-chat-kit="syrup"] .tp-ov :is(.tp-card, .tp-form) { border-radius: 10px; background: var(--c-surface); box-shadow: inset 0 0 0 2px var(--y-ln); }
+html[data-chat-kit="syrup"] :is(.tp-ov, .tp-bar) :is(button[aria-selected="true"], button[aria-pressed="true"]:not(.on), .tp-sec button, button.go) { background: var(--c-btn); color: var(--c-btn-ink); }
+html[data-chat-kit="syrup"] .tp-ov .tp-acts button.on { color: var(--c-love); }
+
+/* ===== 選擇器的小預覽 ===== */
+[data-cs-kit="syrup"] .pl { background: linear-gradient(var(--c-top) 13px, transparent 13px), var(--c-bg); }
+[data-cs-kit="syrup"] .pl .t { position: relative; z-index: 1; width: 20px; height: 4px; margin: 5px 0 17px 1px; opacity: 1; }
+[data-cs-kit="syrup"] .pl .t::before, [data-cs-kit="syrup"] .pl .t::after, [data-cs-kit="syrup"] .pr .t::before, [data-cs-kit="syrup"] .pr .t::after { content: ""; position: absolute; left: -6px; top: 8px; width: 90px; height: 17px; background: var(--y-ln); -webkit-mask: var(--y-d) -20px 1px / auto 16px; }
+[data-cs-kit="syrup"] .pl .t::after, [data-cs-kit="syrup"] .pr .t::after { background: var(--c-top); -webkit-mask-position: -20px 0; }
+[data-cs-kit="syrup"] .pl .r { height: 15px; margin-bottom: 3px; border: 1px solid var(--y-ln); border-radius: 3px !important; }
+[data-cs-kit="syrup"] .pl .r:nth-child(2) { background: var(--cr-their); }
+[data-cs-kit="syrup"] .pl .a { width: 8px; height: 8px; border-radius: 2.5px; background: var(--c-top); }
+[data-cs-kit="syrup"] .pl .n, [data-cs-kit="syrup"] .pr .in { left: 0; right: 0; bottom: 0; height: 12px; border-radius: 0; background: var(--c-top); box-shadow: 0 -1px 0 var(--y-ln); }
+[data-cs-kit="syrup"] .pl .n i { background: var(--c-ink); }
+[data-cs-kit="syrup"] .pr { background: var(--c-bg); }
+[data-cs-kit="syrup"] .pr .t { position: relative; height: 11px; margin-bottom: 15px; box-shadow: none; }
+[data-cs-kit="syrup"] .pr .t::before, [data-cs-kit="syrup"] .pr .t::after { left: 0; top: 10px; -webkit-mask-position: -92px 1px; }
+[data-cs-kit="syrup"] .pr .t::after { -webkit-mask-position: -92px 0; }
+[data-cs-kit="syrup"] .pr .bt, [data-cs-kit="syrup"] .pr .bm { position: relative; height: 13px; border: 1px solid var(--y-ln); border-radius: 3px; box-sizing: border-box; box-shadow: none; }
+[data-cs-kit="syrup"] .pr .bt.s { display: none; }
+[data-cs-kit="syrup"] .pr .bm { margin-top: 10px; }
+[data-cs-kit="syrup"] .pr :is(.bt, .bm)::before, [data-cs-kit="syrup"] .pr :is(.bt, .bm)::after { top: -13.5px; right: 1px; width: 18px; height: 15.5px; }
+[data-cs-kit="syrup"] .pr .bt::before, [data-cs-kit="syrup"] .pr .bt::after { left: 1px; }
+[data-cs-kit="syrup"] .pr { --y-z: 77px 17px; }
+[data-cs-kit="syrup"] .pr .in::before { content: ""; position: absolute; left: 5px; top: 3px; width: 42px; height: 6px; border-radius: 2px; background: var(--cr-field); }
+[data-cs-kit="syrup"] .pr .in::after { right: 5px; top: 3px; border-radius: 2px; }
