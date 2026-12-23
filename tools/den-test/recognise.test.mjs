@@ -3,7 +3,9 @@
 import { strict as assert } from 'node:assert';
 import { loadWorks, find } from '../../os/den/works.mjs';
 import { readText, alike, peel, resolve, fromRow, merge } from '../../os/den/parse.mjs';
-import { readFile, columns, fromTable } from '../../os/den/formats.mjs';
+import { readFile, columns, fromTable, ownFields, csv as toText } from '../../os/den/formats.mjs';
+import { ledger } from '../../os/den/money.mjs';
+import { kindOf } from '../../os/den/kinds.mjs';
 await loadWorks();
 /** 每一部寫成「編號或名稱 狀態」：=done 有說看完、=off 說了不看／沒看過、=? 沒有說 */
 const short = (r) => r.items.map((i) => (i.work?.id || i.title) + (i.cat && i.work && i.cat !== i.work.cat ? '@' + i.cat : '') + (i.season ? '#' + i.season : '') + '=' + (i.said?.off ? 'off' : i.said?.state || '?')).join(' ');
@@ -71,6 +73,14 @@ assert.deepEqual(columns([['作品', '看完了嗎', '分數', '首播'], ['孤�
 assert.deepEqual(columns([['片子', '進展'], ['孤獨搖滾', '看過'], ['冰菓', '在看']]), { head: true, map: { title: 0, state: 1 } });
 const own = readFile('l.json', JSON.stringify({ app: 'WARMTH', kind: 'den-list', list: { kind: 'goods', title: '周邊' }, items: [{ title: '徽章', state: 'done', f: { type: '徽章' } }, { title: '立牌', state: 'wait' }] })); assert.deepEqual([own.list.kind, own.rows[0].said.state, own.rows[1].said], ['goods', 'done', undefined]);
 for (const [n, t, re] of [['x.json', '{"a":', /讀不出來/], ['x.xml', '<?xml version="1.0"?><a/>', /還讀不懂/], ['x.csv', '', /空的/], ['g.json', '{"lists":[{"series_id":1,"status":0}]}', /只有編號/]]) assert.throws(() => readFile(n, t), re);
+// 周邊：存成試算表再讀回來，幣別、數量、運費、退款都還在；合計那幾列不會變成周邊
+const gf = ownFields('goods', kindOf('goods').fields), sheet = readFile('周邊收藏.csv', toText(ledger([{ name: '通販, 立牌', type: '立牌', cost: 1100, num: 2, cur: 'JPY', ship: 300, back: 1100, state: 'out', ret: true, st: 'ret', since: '2026-11-03', series: '小圓', who: 'a' }, { name: '=徽章', cost: 12.5, cur: 'TWD', state: 'want', st: 'want' }], { every: true, who: (k) => (k ? '曉美焰' : ''), state: (g) => ({ ret: '已退款', want: '願望' }[g.st]) }))), gm = columns(sheet.table, gf), gr = fromTable(sheet.table, gm.map, gm.head, gf);
+assert.equal(gr.length, 2); assert.deepEqual(['title', 'topic', 'since', 'f.type', 'f.cost', 'f.num', 'x.cur', 'x.ship', 'x.back', 'x.ret', 'x.who'].map((k) => gr.find((r) => r.title === '通販, 立牌')[k]), ['通販, 立牌', '小圓', '2026-11-03', '立牌', 1100, 2, 'JPY', 300, 1100, 1, '曉美焰']);
+assert.deepEqual(gr.map((r) => r.said.state).sort(), ['out', 'want']); assert.equal(gr.find((r) => r['f.cost'] === 12.5).title, '=徽章');
+// 自己加的欄位：匯出的欄名對得回來；沒有欄位可以對的就不帶
+const own2 = ownFields('place', [{ id: 'work', name: '作品' }, { id: 'when', name: '去的日期', type: 'date' }, { id: 'u1', name: '好拍', type: 'check' }, { id: 'pic', name: '照片', type: 'image' }]), t2 = [['名稱', '狀態', '作品', '去的日期', '好拍', '照片'], ['大原海岸', '去過', '前進吧！登山少女', '2024/5/3', '是', 'x']], c2 = columns(t2, own2), r2 = fromTable(t2, c2.map, c2.head, own2)[0];
+assert.deepEqual([r2.title, r2['f.work'], r2['f.when'], r2['f.u1'], r2['f.pic'], r2.said.state], ['大原海岸', '前進吧！登山少女', '2024-05-03', true, undefined, 'done']); assert.equal(columns([['名稱', '數量'], ['a', '1']]).map['f.num'], undefined);
+const pack = readFile('g.json', JSON.stringify({ app: 'WARMTH', kind: 'den-list', list: { kind: 'goods', title: '周邊' }, items: [{ title: '立牌', state: 'done', f: { cost: 1100 }, x: { cur: 'JPY', ship: 300, book: { a: 1 }, who: '曉美焰' } }, { title: '壞的', x: 'x' }] })); assert.deepEqual([pack.rows[0]['x.cur'], pack.rows[0]['x.ship'], pack.rows[0]['x.who'], pack.rows[0]['x.book']], ['JPY', 300, '曉美焰', undefined]); assert.equal(pack.rows.length, 2);
 console.log('✓ MyAnimeList、AniList、Bangumi、CSV、本站檔案；檔案裡的狀態都只是「他寫了什麼」');
 
 // ---------- 很多、很怪的 ----------

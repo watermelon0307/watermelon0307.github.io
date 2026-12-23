@@ -3,7 +3,7 @@
 // 存在虛擬收藏 t='altar'：d＝{ o 推角編號, n 名字, c 應援色, b 'MM-DD' 生日, bg 背景, say 那句話, on 燭光亮不亮 }，x.a 桌上的東西
 // 生日當天：蠟燭自己亮起來，桌上多一塊小蛋糕，花瓣慢慢落（減少動態時是靜止的幾片）。
 import { h, svg, icon, iconBtn, btn, field, input, waiting, empty, css } from '../social/kit.mjs';
-import { den, people, person, pieces, piece, keep, toss, cpName, colorOf, plate, photo, art, goods, ship, shoot, shown, mix, nothing, ghost, tools } from './made.mjs';
+import { den, people, person, pieces, piece, keep, toss, cpName, colorOf, plate, photo, art, goods, kept, ship, shoot, shown, mix, nothing, ghost, tools } from './made.mjs';
 import { Board, nid } from './board.mjs';
 import { nextOf, readDay } from './oshi-days.mjs';
 await css(import.meta.url, './oshi-altar.css');
@@ -75,7 +75,7 @@ export function openAltar(stage, { id, oshi } = {}) {
     const bg = () => { const s = stage.sheet({ title: '背景', body: () => h('div.al-backs', BACKS.map(([k, n]) => h('button', { key: k, 'aria-pressed': (d.bg || 'mist') === k, onclick: () => { change({ bg: k }); s.redraw(); } }, h('span', back({ ...d, bg: k })), n))) }); };
     const say = async () => { const x = await stage.ask({ title: '一句話', value: d.say, max: 40, placeholder: '寫給他', raw: true }); if (x != null) change({ say: x }); };
     const word = async (it) => { const x = await stage.ask({ title: '卡片', value: it?.w || '', max: 40, placeholder: '寫在卡片上', allowEmpty: false, raw: true }); if (!x) return; if (it) b.edit(it.id, { w: x }); else add({ t: 'card', w: x, y: 366 }); };
-    const fromGoods = async () => { const l = goods().filter((g) => g.cover && !['want', 'drop'].includes(g.state)); if (!l.length) { stage.toast('周邊還沒有照片'); return; } const s = stage.sheet({ title: '擺上周邊', full: l.length > 9, body: h('div.md-grid', l.map((g) => h('button', { 'aria-label': g.name, onclick: () => { s.close(); add({ t: 'good', i: g.cover, f: g.type }); } }, photo(g.cover)))) }); };
+    const fromGoods = async () => { const l = goods().filter((g) => g.cover && kept(g)); if (!l.length) { stage.toast('周邊還沒有照片'); return; } const s = stage.sheet({ title: '擺上周邊', full: l.length > 9, body: h('div.md-grid', l.map((g) => h('button', { 'aria-label': g.name, onclick: () => { s.close(); add({ t: 'good', i: g.cover, f: g.type }); } }, photo(g.cover)))) }); };
     boot().catch((e) => stage.fail(e));
   });
 }

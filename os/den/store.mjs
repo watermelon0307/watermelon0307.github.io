@@ -28,7 +28,7 @@
 import { edit, take, pack, settle, waits, isGone, resend, join } from './merge.mjs';
 import { uuid } from '../shared/uuid.mjs';
 import { loadWorks, keyOf, norm, baseKey } from './works.mjs';
-import { GROUPS, isKind, isState, trio, kindOf } from './kinds.mjs';
+import { GROUPS, isKind, isState, trio, kindOf, billOf } from './kinds.mjs';
 
 const DB = 'warmth-den', L = () => window.WarmthLink, uid = () => L()?.session?.()?.id || '';
 const LISTED = ['title', 'note', 'cover', 'main', 'ord', 'fields', 'priv', 'view', 'rate'];
@@ -210,10 +210,10 @@ async function back(ls, is) {
   await mutate([...ls.map((r) => ['lists', r.id, put1(r)]), ...is.map((r) => ['items', r.id, ls.length ? (c) => c || resend(r) : put1(r)])]); later();
 }
 async function importItems(list, data, { ask = true, onpart } = {}) {
-  const have = new Set(api.items(list).map((i) => i.key + '|' + norm(i.title))), add = []; let skip = 0;
+  const bill = rows.lists.get(list)?.kind === 'goods' ? (o) => '|' + billOf(o) : () => '', have = new Set(api.items(list).map((i) => i.key + '|' + norm(i.title) + bill(i))), add = []; let skip = 0;
   for (const r of data) {
     const title = line(r.title || '', 120); if (!title) continue;
-    const k = keyOf({ title, cat: r.cat || '' }) + '|' + norm(title); if (have.has(k)) { skip++; continue; } have.add(k);
+    const k = keyOf({ title, cat: r.cat || '' }) + '|' + norm(title) + bill(r); if (have.has(k)) { skip++; continue; } have.add(k);
     const { id: _, list: __, key: ___, ...rest } = r; add.push({ ...rest, title, list, state: ask ? 'wait' : isState(r.state) ? r.state : 'wait' });
   }
   const out = []; for (let i = 0; i < add.length; i += 500) { out.push(...await put(add.slice(i, i + 500))); onpart?.(Math.min(1, (i + 500) / add.length)); }

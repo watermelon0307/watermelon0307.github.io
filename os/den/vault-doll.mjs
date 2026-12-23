@@ -2,7 +2,7 @@
 //   三種都放在 t='doll'：d.k＝'doll' 娃娃 { i, z 公分, from }｜'wear' 衣物 { i, p 部位, z, from, st, on 穿在誰身上, w 備註 }｜'look' 搭配 { b 背景色 }，x.im 圖、x.a [[圖, x, y, 倍率, 角度]]
 import { h, svg, icon, iconBtn, btn, row, list, field, input, chips, segmented, waiting, empty, css } from '../social/kit.mjs';
 import { pickPhotos, shrink } from '../social/media.mjs';
-import { den, pieces, piece, keep, toss, photo, goods, nothing, ghost, ship, shoot, draft, tools, strip, swatches } from './made.mjs';
+import { den, pieces, piece, keep, toss, photo, goods, kept, nothing, ghost, ship, shoot, draft, tools, strip, swatches } from './made.mjs';
 import { Board } from './board.mjs';
 import { cutSheet } from './cutout.mjs';
 import { fit } from './vault-maker.mjs';
@@ -48,7 +48,7 @@ function see(stage, id) {
 export function edit(stage, { id, k = 'wear' } = {}) {
   return stage.push((v) => {
     const src = id && piece(id), d = src ? { ...src.d } : { k, z: '20', ...(k === 'wear' ? { p: 'set', st: 'ok' } : {}) }; let name = src?.title || '', dirty = false, err = ''; k = d.k; v.title((id ? '編輯' : '新增') + (k === 'doll' ? '娃娃' : '衣物')).right(id && iconBtn('trash', '刪除', async () => { dirty = false; if (k === 'doll') for (const q of wears().filter((q) => q.d.on === id)) await keep({ id: q.id, d: { ...q.d, on: '' } }); await toss(stage, id); v.close(); })); const put = (f, x) => { d[f] = x; dirty = true; v.redraw(); };
-    v.guard(async () => (dirty ? stage.confirm({ title: '放棄這次的內容？', text: '離開後不會保留。', ok: '放棄', danger: true }) : true)); const own = k === 'doll' ? goods().filter((g) => g.type === '玩偶' && g.cover) : [];
+    v.guard(async () => (dirty ? stage.confirm({ title: '放棄這次的內容？', text: '離開後不會保留。', ok: '放棄', danger: true }) : true)); const own = k === 'doll' ? goods().filter((g) => g.type === '玩偶' && g.cover && kept(g)) : [];
     v.draw(() => [h('div.do-hero.ed', { key: 'h' }, h('button', { onclick: stage.run(async () => { const x = await snapArt(stage); if (x) put('i', x); }), 'aria-label': d.i ? '換照片' : '拍照去背' }, d.i ? h('span.do-im', photo(d.i, { class: 'fit' })) : h('span.ph', icon('camera', 26), '拍照去背'))), !d.i && own.length ? strip(own.slice(0, 20).map((g) => [g.id, g.name]), '', (x) => { const g = own.find((y) => y.id === x); name ||= g.name; put('i', g.cover); }, { key: 'own', label: '從周邊帶入' }) : null, field('名稱', input({ value: name, max: 30, raw: true, placeholder: k === 'doll' ? '娃娃的名字' : '水手服', oninput: (t) => { name = t; dirty = true; err = ''; } }), { key: 'n', error: err }), k === 'wear' && h('div.so-fld', { key: 'p' }, h('label', '部位'), chips(PARTS, d.p, (x) => put('p', x), { label: '部位' })), h('div.so-fld', { key: 'z' }, h('label', '尺寸'), chips(CM, d.z, (x) => put('z', x), { label: '尺寸' })), k === 'wear' && h('div.so-fld', { key: 'st' }, h('label', '狀況'), chips(ST, d.st, (x) => put('st', x), { label: '狀況' })), field('來源', input({ value: d.from || '', max: 40, raw: true, placeholder: '店家或作者', oninput: (t) => { d.from = t; dirty = true; } }), { key: 'f' }), field('備註', input({ value: d.w || '', max: 80, raw: true, placeholder: '選填', oninput: (t) => { d.w = t; dirty = true; } }), { key: 'w' })]);
     v.foot(btn(id ? '儲存' : '放進衣櫃', stage.run(async () => { if (!name.trim()) { err = '輸入名稱'; v.redraw(); return; } await keep({ ...(id ? { id } : { t: 'doll' }), title: name.trim(), d }); dirty = false; v.close(); }), { kind: 'main', block: true }));
   });

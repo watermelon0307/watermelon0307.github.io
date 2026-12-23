@@ -14,6 +14,7 @@
 // · Bangumi：API v0 的收藏（data[].subject.name／name_cn、type 1 想看 2 看過 3 在看 4 擱置 5 拋棄、rate 0–10）。
 import { STATES, KINDS, CATS, isState, isKind } from './kinds.mjs';
 import { soft } from './works.mjs';
+import { MONEY, readMoney } from './money.mjs';
 
 export const LIMIT = 5000;
 const oops = (m) => Object.assign(new Error(m), { code: 'LOCAL' });
@@ -23,7 +24,7 @@ const day = (s) => { const m = /^(\d{4})[-/.年](\d{1,2})(?:[-/.月](\d{1,2}))?/
 const scale = (list) => { const top = Math.max(0, ...list.filter((x) => x > 0)); return top <= 5 ? 20 : top <= 10 ? 10 : 1; };
 
 // ---------- 狀態的字 ----------
-const WORDS = { 看完: 'done', 看过: 'done', 已看: 'done', 读过: 'done', 玩过: 'done', 听过: 'done', completed: 'done', complete: 'done', finished: 'done', watched: 'done', read: 'done', watching: 'doing', reading: 'doing', playing: 'doing', current: 'doing', 在看: 'doing', 在读: 'doing', 在玩: 'doing', 追番中: 'doing', 持续追踪: 'doing',
+const WORDS = { 看完: 'done', 看过: 'done', 已看: 'done', 读过: 'done', 玩过: 'done', 听过: 'done', completed: 'done', complete: 'done', finished: 'done', watched: 'done', read: 'done', watching: 'doing', reading: 'doing', playing: 'doing', current: 'doing', 已收: 'done', 预购: 'hold', 愿望: 'want', 已退款: 'out', 在看: 'doing', 在读: 'doing', 在玩: 'doing', 追番中: 'doing', 持续追踪: 'doing',
   'on-hold': 'hold', 'on hold': 'hold', paused: 'hold', 搁置: 'hold', dropped: 'drop', 弃番: 'drop', 弃坑: 'drop', 抛弃: 'drop', 'plan to watch': 'want', 'plan to read': 'want', planning: 'want', planned: 'want', 待看: 'want', 想看: 'want', 想读: 'want', 想玩: 'want', 重刷: 'again', 二刷: 'again', rewatching: 'again', rereading: 'again', repeating: 'again' };
 const BY = new Map(); for (const [k, n] of STATES) BY.set(soft(n), k); for (const K of KINDS) for (const [k, n] of Object.entries(K.say)) if (!BY.has(soft(n))) BY.set(soft(n), k); for (const [n, k] of Object.entries(WORDS)) BY.set(soft(n), k);
 /** 狀態的字 → 代碼；認不得就是 null */
@@ -31,6 +32,10 @@ export const readState = (s) => { const t = soft(String(s || '').trim()); return
 const saying = (text, state = readState(text)) => (text && state !== 'wait' ? { text: String(text).trim().slice(0, 20), state } : null);
 
 // ---------- 試算表 ----------
+/** 一格。試算表會把 = + - @ 開頭的當公式跑，前面加一個 '；真的負數不用 */
+const cell = (x) => { let s = x == null ? '' : Array.isArray(x) ? x.join('、') : String(x); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replaceAll('"', '""') + '"' : s; };
+/** 一列一列 → 試算表打得開的 CSV（開頭的 BOM 讓中文不會變亂碼） */
+export const csv = (rows) => '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
 export function parseCSV(text) {
   const s = text.replace(/^\ufeff/, ''), first = s.slice(0, 4000).split('\n')[0], d = [',', '\t', ';', '|'].sort((a, b) => first.split(b).length - first.split(a).length)[0], out = []; let r = [], c = '', q = false;
   for (let i = 0; i < s.length; i++) {
@@ -42,11 +47,16 @@ export function parseCSV(text) {
 }
 /** 可以對的欄位：[代碼, 給人看的名稱, 常見的欄名] */
 export const FIELDS = [['title', '名稱', ['名稱', '作品', '作品名稱', '作品名', '片名', '標題', '中文名', '中文名稱', '動畫', '番名', 'title', 'name', 'anime', 'series_title', 'タイトル', '作品タイトル']], ['alt', '別名', ['別名', '原名', '日文名', '日文', 'alternative title', 'english', 'japanese', 'original title', '原題']], ['state', '狀態', ['狀態', '收藏狀態', '觀看狀態', 'status', 'state', 'my_status', '状態', 'ステータス']], ['score', '評分', ['評分', '分數', '我的評分', 'score', 'rating', 'my_score', 'rate', '評価', '点数']], ['year', '年份', ['年份', '年', '年代', '上映年份', 'year', '放送年']],
-  ['n', '進度', ['進度', '集數', '看到第幾集', '已看集數', 'episode', 'episodes watched', 'progress', '話数']], ['of', '總集數', ['全部', '總集數', '總話數', 'episodes', 'total episodes']], ['cat', '分類', ['分類', '大類', '類別', 'category', 'media type']], ['sub', '類型', ['類型', 'type', 'format']], ['topic', '題材', ['題材', 'genre', 'genres']], ['series', '系列', ['系列', 'series', 'franchise']], ['times', '次數', ['次數', '觀看次數', 'times', 'rewatches']], ['since', '開始日期', ['入坑日期', '開始日期', 'started', 'start date', 'start_date']], ['last', '看完日期', ['看完日期', '完成日期', '觀看日期', '日期', 'finished', 'finish date', 'completed date', 'date', 'watched date']], ['note', '短評', ['短評', '備註', '感想', '心得', '評論', 'comment', 'comments', 'note', 'notes', 'review']], ['tags', '標籤', ['標籤', 'tags', 'tag']], ['unit', '單位', ['單位', 'unit']]];
+  ['n', '進度', ['進度', '集數', '看到第幾集', '已看集數', 'episode', 'episodes watched', 'progress', '話数']], ['of', '總集數', ['全部', '總集數', '總話數', 'episodes', 'total episodes']], ['cat', '分類', ['分類', '大類', '類別', 'category', 'media type']], ['sub', '類型', ['類型', 'type', 'format']], ['topic', '題材', ['題材', 'genre', 'genres']], ['series', '系列', ['系列', 'series', 'franchise']], ['times', '次數', ['次數', '觀看次數', 'times', 'rewatches']], ['since', '開始日期', ['入坑日期', '開始日期', '購買日', '購買日期', 'started', 'start date', 'start_date']], ['last', '看完日期', ['看完日期', '完成日期', '觀看日期', '日期', 'finished', 'finish date', 'completed date', 'date', 'watched date']], ['note', '短評', ['短評', '備註', '感想', '心得', '評論', 'comment', 'comments', 'note', 'notes', 'review']], ['tags', '標籤', ['標籤', 'tags', 'tag']], ['unit', '單位', ['單位', 'unit']]];
 const HEAD = new Map(FIELDS.flatMap(([k, , names]) => names.map((n) => [soft(n), k])));
-/** 猜每個欄位在第幾欄。回傳 { head:第一列是不是欄名, map:{ title:0, … } }；連名稱都猜不出來就挑字最多的那一欄 */
-export function columns(table) {
-  const first = table[0] || [], map = {}; first.forEach((x, i) => { const k = HEAD.get(soft(x)); if (k && map[k] == null) map[k] = i; });
+const ALSO = { cost: ['單價', 'price'], num: ['件數', 'quantity', 'qty'], place: ['放在', '位置'] }, GOODS = [['topic', '作品', ['作品']], ['since', '購買日', ['購買日']], ['x.who', '推角', ['推角', '角色', 'character']], ['x.cur', '幣別', ['幣別', '貨幣', 'currency'], 'cur'], ['x.ship', '運費', ['運費', 'shipping'], 'number'], ['x.back', '退款與轉讓', ['退款與轉讓', '退款'], 'number'], ['x.from', '來源', ['來源']]];
+/** 這份坑單自己的欄位也對得進去：[代碼, 名稱, 常見的欄名, 種類]。圖片不在檔案裡；周邊多了幣別、運費、退款這幾樣 */
+export const ownFields = (kind, fields = []) => [...fields.filter((f) => f.type !== 'image').map((f) => ['f.' + f.id, f.name, [f.name, ...(kind === 'goods' ? ALSO[f.id] || [] : [])], f.type]), ...(kind === 'goods' ? GOODS : [])];
+const CUR = new Map(Object.entries(MONEY).flatMap(([k, m]) => [k, m[0], m[1]].map((n) => [soft(n), k])));
+const readOwn = (s, type) => (!s ? null : type === 'number' ? ((n) => (Number.isFinite(n) ? n : null))(readMoney(s) ?? NaN) : type === 'check' ? /^(是|有|v|✓|○|true|yes|1)$/i.test(s) || null : type === 'date' ? day(s) : type === 'stars' ? Math.min(5, Math.max(0, Math.round(parseFloat(s) || 0))) || null : type === 'cur' ? CUR.get(soft(s)) || null : s.slice(0, 1000));
+/** 猜每個欄位在第幾欄。more＝這份坑單自己的欄位。回傳 { head:第一列是不是欄名, map:{ title:0, … } }；連名稱都猜不出來就挑字最多的那一欄 */
+export function columns(table, more = []) {
+  const first = table[0] || [], map = {}, own = new Map(more.flatMap(([k, , names]) => names.map((n) => [soft(n), k]))); first.forEach((x, i) => { const k = [HEAD.get(soft(x)), own.get(soft(x))].find((y) => y && map[y] == null); if (k) map[k] = i; });
   // 欄名看不懂的，看裡面的字：狀態的字很多就是狀態、都是 19xx／20xx 就是年份。評分不猜（可能是集數）
   const guess = (body, used, all) => { const wide = Math.max(0, ...body.map((r) => r.length)), look = Array.from({ length: wide }, (_, i) => { const v = body.map((r) => r[i] || '').filter(Boolean); return { i, v, text: v.filter((x) => !/^[\d\s./\-:%]+$/.test(x) && !readState(x)).length, kinds: new Set(v).size, st: v.filter((x) => readState(x)).length, yr: v.filter((x) => /^(18|19|20)\d\d$/.test(x)).length, num: v.filter((x) => /^\d{1,3}(\.\d)?$/.test(x)).length }; });
     if (used.title == null) used.title = [...look].filter((c) => !Object.values(used).includes(c.i)).sort((a, b) => b.text * b.kinds - a.text * a.kinds)[0]?.i ?? 0;
@@ -55,11 +65,11 @@ export function columns(table) {
   if (!head && table.length > 2) { const m = guess(table.slice(1, 80), {}, true), odd = (k, ok) => m[k] != null && first[m[k]] && !ok(first[m[k]]); if (odd('state', readState) || odd('year', (x) => /\d/.test(x)) || odd('score', (x) => /\d/.test(x))) head = true; }   // 欄名都不認得，但「狀態、年份、評分」那一欄的第一格明顯不是資料
   return { head, map: guess(table.slice(head ? 1 : 0, 80), head ? map : {}, !head) };
 }
-export function fromTable(table, map, head = true) {
+export function fromTable(table, map, head = true, more = []) {
   const body = table.slice(head ? 1 : 0, LIMIT + 1), get = (r, k) => (map[k] == null ? '' : r[map[k]] || ''), k = scale(body.map((r) => parseFloat(get(r, 'score')))), cut = (s) => s.split(/[、,，;；|/]/).map((x) => x.trim()).filter(Boolean);
   return body.filter((r) => get(r, 'title')).map((r) => {
     const n = int(get(r, 'n')), of = int(get(r, 'of') || (/\/\s*(\d+)/.exec(get(r, 'n')) || [])[1]), sc = parseFloat(get(r, 'score')), y = /(?:18|19|20)\d\d/.exec(get(r, 'year')), st = get(r, 'state'), c = soft(get(r, 'cat'));
-    return clean({ title: get(r, 'title'), alt: cut(get(r, 'alt')), cat: CATS.find((x) => x[0] === c || soft(x[1]) === c)?.[0], sub: get(r, 'sub'), topic: get(r, 'topic'), series: get(r, 'series'), year: y && +y[0], score: sc > 0 ? Math.min(100, Math.round(sc * k)) : null, progress: n > 0 || of > 0 ? { n: n || 0, of: of || 0, unit: get(r, 'unit') || '集' } : null, times: int(get(r, 'times')) || null, since: day(get(r, 'since')), last: day(get(r, 'last')), note: get(r, 'note'), tags: cut(get(r, 'tags')), said: saying(st) });
+    return clean({ title: get(r, 'title'), alt: cut(get(r, 'alt')), cat: CATS.find((x) => x[0] === c || soft(x[1]) === c)?.[0], sub: get(r, 'sub'), topic: get(r, 'topic'), series: get(r, 'series'), year: y && +y[0], score: sc > 0 ? Math.min(100, Math.round(sc * k)) : null, progress: n > 0 || of > 0 ? { n: n || 0, of: of || 0, unit: get(r, 'unit') || '集' } : null, times: int(get(r, 'times')) || null, since: day(get(r, 'since')), last: day(get(r, 'last')), note: get(r, 'note'), tags: cut(get(r, 'tags')), said: saying(st), 'x.ret': st === '已退款' ? 1 : null, ...Object.fromEntries(more.filter(([k]) => /^[fx]\./.test(k)).map(([k, , , type]) => [k, readOwn(get(r, k), type)])) });
   });
 }
 const clean = (o) => { const x = {}; for (const [k, v] of Object.entries(o)) if (v != null && v !== '' && !(Array.isArray(v) && !v.length)) x[k] = v; return x; };
@@ -80,10 +90,13 @@ function fromMAL(text) {
 
 // ---------- JSON ----------
 const KEEP = ['title', 'alt', 'cat', 'sub', 'topic', 'series', 'year', 'vers', 'since', 'last', 'times', 'progress', 'score', 'note', 'tags', 'hide'];
+/** 周邊的幣別、運費、退款，推角的成員、紀念日、歷史：跟著坑單檔案走（圖片不放進檔案） */
+export const MORE = { goods: ['cur', 'ship', 'back', 'ret', 'who', 'from', 'shop', 'due', 'at', 'mm'], oshi: ['k', 'c', 'f', 'mem', 'pair', 'days', 'hist'] };
 function ours(j) {
   const rows = []; for (const i of j.items.slice(0, LIMIT)) {
     if (!i || typeof i.title !== 'string' || !i.title.trim()) continue; const o = {}; for (const k of KEEP) if (i[k] != null) o[k] = i[k]; for (const k of ['alt', 'tags', 'vers']) if (o[k] && !Array.isArray(o[k])) delete o[k];
     if (o.vers) o.vers = o.vers.filter((v) => v && typeof v === 'object'); if (o.progress && typeof o.progress !== 'object') delete o.progress; if (i.f && typeof i.f === 'object') o.f = Object.fromEntries(Object.entries(i.f).filter(([k]) => /^[a-z0-9]{1,16}$/.test(k)));
+    if (i.x && typeof i.x === 'object') for (const k of MORE[j.list?.kind] || []) if (i.x[k] != null && JSON.stringify(i.x[k]).length < 7000) o['x.' + k] = i.x[k];
     const st = readState(i.state); if (st && st !== 'wait') o.said = { text: '', state: st }; rows.push(o);
   }
   const l = j.list && isKind(j.list.kind) ? { kind: j.list.kind, title: String(j.list.title || '').slice(0, 40), note: String(j.list.note || '').slice(0, 300), rate: ['five', 'ten', 'off'].includes(j.list.rate) ? j.list.rate : 'five', fields: (Array.isArray(j.list.fields) ? j.list.fields : []).filter((f) => f && /^[a-z0-9]{1,16}$/.test(f.id) && typeof f.name === 'string').slice(0, 30) } : null;

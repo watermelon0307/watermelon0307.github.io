@@ -7,7 +7,7 @@
 // 一定要成立的事：c.said 只是他寫了什麼（「看過」「沒看過」），任何地方都不能自己把它變成 c.state；
 // 能把 said 變成 state 的只有 follow()，而且只有「照原文」那顆按鈕會叫它。
 import { norm, keyOf, baseKey, kin, find } from './works.mjs';
-import { statesOf, kindOf } from './kinds.mjs';
+import { statesOf, kindOf, billOf } from './kinds.mjs';
 
 let serial = 0;
 const CN = '〇一二三四五六七八九十';
@@ -25,14 +25,14 @@ export function settle(list, have) {
   const alive = new Map(have.map((i) => [i.id, i]));
   for (const c of list) {
     if (c.mate?.chosen) { if (!alive.has(c.mate.id)) { c.mate = null; } continue; }
-    const hit = [baseKey(keyOf(c)), 'n:' + norm(c.title)].flatMap((k) => by.get(k) || []).find((i) => same(c, i));
+    const hit = [baseKey(keyOf(c)), 'n:' + norm(c.title)].flatMap((k) => by.get(k) || []).find((i) => same(c, i) && (!c.bill || c.bill === billOf(i)));
     c.mate = hit ? { id: hit.id } : null; if (hit && !c.state && !c.out) c.out = 'had'; if (!hit && c.out === 'had') c.out = '';
   }
   return list;
 }
 /** 併進手上這一批。回傳真的多出來的那幾筆 */
 export function join(list, more, have) {
-  const at = new Map(), key = (c) => baseKey(keyOf(c)) + '|' + c.cat + '|' + c.ver, fresh = []; for (const c of list) at.set(key(c), c);
+  const at = new Map(), key = (c) => baseKey(keyOf(c)) + '|' + c.cat + '|' + c.ver + '|' + (c.bill || ''), fresh = []; for (const c of list) at.set(key(c), c);
   for (const c of more) { const old = at.get(key(c)) || (!c.work && c.maybe.length === 1 && /(?:…|⋯|\.\.)\s*$/.test(c.title) && list.find((x) => x.work === c.maybe[0])); if (!old) { at.set(key(c), c); list.push(c); fresh.push(c); continue; } if (c.said && !old.state) { old.said = c.said; old.out = c.out; } for (const k of ['year', 'score', 'progress']) old[k] = c[k] ?? old[k]; if (old.out === 'skip' && !c.mark) old.out = ''; }   // 同一部又說一次：後面說的算，但本人選過狀態的不動
   settle(list, have); return fresh;
 }

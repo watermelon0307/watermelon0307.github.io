@@ -18,7 +18,7 @@ export function itemRow(it, list, o = {}) {
   const kind = list?.kind || 'anime', sub = o.where ? list?.title : lineOf(it) || extra(it, list) || kindOf(kind).name, pr = it.progress && ['doing', 'hold', 'again'].includes(it.state) ? it.progress : null;
   return h('button.dn-row', { key: it.id, onclick: o.onclick, oncontextmenu: o.hold ? (e) => { e.preventDefault(); o.hold(e); } : undefined, role: o.checked != null ? 'checkbox' : undefined, 'aria-checked': o.checked != null ? String(o.checked) : undefined },
     o.checked != null && h('span.so-check', icon('check')), h('span.dn-mini', face(it, { mini: true })),
-    h('span.x', h('b', { 'data-no-hans': '' }, it.title), h('small', h('span.so-clip', sub), pr && h('em', pr.of ? pr.n + '/' + pr.of : pr.n + (pr.unit || '')))),
+    h('span.x', h('b', { 'data-no-hans': '' }, it.title), h('small', h('span.so-clip', sub), pr && h('em', pr.of && pr.unit !== '%' ? pr.n + '/' + pr.of : pr.n + (pr.unit || '')))),
     h('span.dn-end', stateChip(it, kind), o.also ? h('span.dn-also', '你也有') : list?.rate !== 'off' ? rating(it.score, list?.rate || 'five') : null));
 }
 /** 沒有分類的坑單（聖地、展會…）：副標用第一個填了的欄位 */

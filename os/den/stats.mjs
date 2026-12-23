@@ -1,7 +1,7 @@
 // 坑單統計：都從資料算。一種顏色的長條＋直接寫數字；點年份或評分的柱子看那一格是多少。
 import { h, section, empty, waiting, segmented, css } from '../social/kit.mjs';
 import { den, count } from './store.mjs';
-import { CATS, STATES, stateName, kindOf } from './kinds.mjs';
+import { CATS, STATES, stateName, kindOf, ownCats, groupOf } from './kinds.mjs';
 await css(import.meta.url, './den.css');
 
 const pct = (x) => Math.round(x * 100) + '%';
@@ -10,9 +10,10 @@ export function openStats(stage, { id, data } = {}) {
     const on = {}; let by = 'years';
     v.title('統計', { sub: id ? den.list(id)?.title : data?.list.title });
     v.draw(() => {
-      const l = id ? den.list(id) : data.list; if (!l) return waiting(); const s = count(id ? den.items(id) : data.items, l.kind), K = kindOf(l.kind);
+      const l = id ? den.list(id) : data.list; if (!l) return waiting(); const items = id ? den.items(id) : data.items, s = count(items, l.kind), K = kindOf(l.kind);
       if (!s.n) return empty({ icon: 'chart', title: '還沒有可以算的' + K.one });
-      const states = STATES.map(([k]) => [stateName(k, { kind: l.kind }), s.states[k] || 0]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), cats = CATS.map((c) => [c[1], s.cats[c[0]] || 0]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
+      const states = STATES.map(([k]) => [stateName(k, { kind: l.kind }), s.states[k] || 0]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]), own = {}; if (ownCats(l.kind)) for (const i of items) { const g = i.state !== 'wait' && groupOf(i, l.kind); if (g) own[g] = (own[g] || 0) + 1; }
+      const cats = (ownCats(l.kind) ? Object.entries(own) : CATS.map((c) => [c[1], s.cats[c[0]] || 0])).filter((x) => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 13);
       const five = l.rate !== 'ten', scores = five ? [0, 1, 2, 3, 4].map((i) => [i + 1 + ' 星', s.scores[i * 2] + s.scores[i * 2 + 1], String(i + 1)]) : s.scores.map((n, i) => [i + 1 + ' 分', n, String(i + 1)]);
       const span = (o) => { const ks = Object.keys(o).map(Number); if (!ks.length) return []; const a = Math.min(...ks), b = Math.max(...ks); if (b - a > 34) { const m = {}; ks.forEach((k) => { const d = Math.floor(k / 5) * 5; m[d] = (m[d] || 0) + o[k]; }); const out = []; for (let d = Math.floor(a / 5) * 5; d <= b; d += 5) out.push([d + '–' + (d + 4) + ' 年', m[d] || 0, String(d)]); return out; } const out = []; for (let y = a; y <= b; y++) out.push([y + ' 年', o[y] || 0, String(y)]); return out; };
       const years = span(s.years), joined = span(s.months), pickBy = years.length && joined.length;
