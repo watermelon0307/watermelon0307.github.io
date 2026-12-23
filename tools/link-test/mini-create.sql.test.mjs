@@ -92,9 +92,11 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
 
   for (const bad of [{ k: 's' }, stroke(4, { c: 'red' }), stroke(4, { b: 'oil' }), stroke(4, { l: 3 }), stroke(4, { w: 9999 }), stroke(4, { p: '<b>' }), stroke(4, { evil: 1 }), stroke(4, { i: 'x' }), { k: 'u', x: [] }, { k: 'u', x: ['<img>'] }, { k: 'f', i: 'fill0001', l: 1, p: pts }, 'x', null])
     await fails(a.draw(sheet.id, { ops: [bad] }), 'LINK_BAD')
+  const word = (x = {}) => ({ k: 't', i: 'word0001', l: 2, b: 'say', c: '#1d2430', t: '要不要下去走走', x: 200, y: 300, w: 40, ...x })
+  await a.draw(sheet.id, { ops: [word()] }); await fails(a.draw(sheet.id, { ops: [word({ t: '' })] }), 'LINK_BAD'); await fails(a.draw(sheet.id, { ops: [word({ t: '字'.repeat(81) })] }), 'LINK_BAD'); await fails(a.draw(sheet.id, { ops: [word({ b: 'star' })] }), 'LINK_BAD')
   await fails(a.draw(sheet.id, { ops: [] }), 'LINK_BAD'); await fails(a.draw(sheet.id, { ops: Array(81).fill(stroke(5)) }), 'LINK_BAD')
   await fails(a.draw(sheet.id, { ops: [stroke(5, { p: 'A'.repeat(24000) })] }), 'LINK_TOO_BIG')
-  assert.equal((await a.draw(sheet.id, { ops: [{ k: 'f', i: 'fill0001', l: 1, c: '#aabbcc', o: 0.5, p: pts }, { k: 'c', i: 'clear001', l: null }] })).mine, 3)
+  assert.equal((await a.draw(sheet.id, { ops: [{ k: 'f', i: 'fill0001', l: 1, c: '#aabbcc', o: 0.5, p: pts }, { k: 'c', i: 'clear001', l: null }] })).mine, 4)
   const gs = (await c.put(group, 'draw', 'canvas', { title: '群畫', data: { w: 1024, h: 1024 } })).item
   await fails(b.draw(gs.id, { ops: [{ k: 'c', i: 'clear002' }] }), 'LINK_FORBIDDEN')
   await a.draw(gs.id, { ops: [{ k: 'c', i: 'clear003' }] }); await c.draw(gs.id, { ops: [{ k: 'c', i: 'clear004', l: 2 }] })
@@ -145,6 +147,8 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   const p1 = (await a.put(g2, 'cowrite', 'part', { parent: story.id, body: '字 '.repeat(20) })).item
   await fails(c.put(g2, 'cowrite', 'part', { parent: story.id, body: '接錯地方', data: { prev: id() } }), 'LINK_BAD')
   const p2 = (await c.put(g2, 'cowrite', 'part', { parent: story.id, body: '接下去', data: { prev: p1.id } })).item
+  await fails(c.put(g2, 'cowrite', 'part', { parent: story.id, body: '還沒輪到', data: { prev: p2.id } }), 'LINK_TOO_SOON')
+  await c.put(g2, 'cowrite', 'part', { parent: story.id, body: '另一種寫法', data: { prev: p1.id } })
   await fails(c.put(g2, 'cowrite', 'part', { data: { prev: null } }, { id: p2.id, ver: 1 }), 'LINK_BAD')
   await fails(a.put(g2, 'cowrite', 'part', { body: '改別人的' }, { id: p2.id, ver: 1 }), 'LINK_FORBIDDEN')
   await c.put(g2, 'cowrite', 'part', { body: '改過的一段' }, { id: p2.id, ver: 1 })
@@ -156,8 +160,23 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await fails(c.put(g3, 'cowrite', 'work', { title: '搶改書名' }, { id: novel.id, ver: 1 }), 'LINK_FORBIDDEN')
   assert.equal((await c.put(g3, 'cowrite', 'work', { data: { turn: c.id } }, { id: novel.id, ver: 1 })).item.data.turn, c.id)
   assert.equal((await c.put(g3, 'cowrite', 'work', { title: '澪', data: { age: '17' } }, { id: oc.id, ver: 1 })).item.title, '澪')
+  const mind = (await a.put(g3, 'cowrite', 'part', { parent: oc.id, title: '雨天', body: '撿到一把傘', data: { at: 'tale' } })).item
+  assert.equal((await c.put(g3, 'cowrite', 'part', { body: '撿到兩把傘' }, { id: mind.id, ver: 1 })).item.body, '撿到兩把傘')
+  const manga = (await a.put(g3, 'cowrite', 'work', { title: '四格', data: { t: 'comic' } })).item, leaf = (await c.put(g3, 'draw', 'canvas', { title: '', data: { w: 1500, h: 2130, frame: 'four', work: manga.id } })).item
+  await fails(a.put(g3, 'cowrite', 'part', { parent: manga.id }), 'LINK_BAD')
+  await fails(a.put(g3, 'cowrite', 'part', { parent: manga.id, data: { canvas: id() } }), 'LINK_BAD')
+  const page = (await c.put(g3, 'cowrite', 'part', { parent: manga.id, data: { canvas: leaf.id } })).item
+  assert.equal((await a.put(g3, 'cowrite', 'part', { body: '第一格：下雨了' }, { id: page.id, ver: 1 })).item.body, '第一格：下雨了')
+  const away = (await a.put(g2, 'draw', 'canvas', { title: '別的聊天室', data: { w: 1024, h: 1024 } })).item
+  await fails(a.put(g3, 'cowrite', 'part', { parent: manga.id, data: { canvas: away.id } }), 'LINK_BAD')
+  ok('漫畫的一頁要連到同一個聊天室的畫板；設定稿的小故事、漫畫的分鏡大家都能改')
   await a.put(g3, 'cowrite', 'work', { state: 'done' }, { id: novel.id, ver: 2 })
   await fails(c.put(g3, 'cowrite', 'part', { parent: novel.id, body: '再寫一段' }), 'LINK_TOO_LATE')
+  const relay = (await a.put(g3, 'cowrite', 'work', { title: '輪流', data: { t: 'story', order: 'turn', who: [a.id, c.id] } })).item, r1 = (await a.put(g3, 'cowrite', 'part', { parent: relay.id, body: '第一段' })).item
+  await fails(a.put(g3, 'cowrite', 'part', { parent: relay.id, body: '搶著寫', data: { prev: r1.id } }), 'LINK_TOO_SOON')
+  await c.put(g3, 'cowrite', 'work', { data: { turn: { at: r1.id, p: a.id } } }, { id: relay.id, ver: 1 }); await a.put(g3, 'cowrite', 'part', { parent: relay.id, body: '他讓我寫', data: { prev: r1.id } })
+  await fails(c.put(g3, 'cowrite', 'work', { data: { turn: { at: id(), p: c.id } } }, { id: relay.id, ver: 2 }), 'LINK_FORBIDDEN')
+  ok('輪流：沒輪到寫不了；正輪到的人可以讓給別人，其他人不能自己換')
   const den = (await c.put(g3, 'cowrite', 'studio', { title: '某部作品', body: '二創，與原作無關', data: { warn: ['劇透'] } })).item
   await a.rpc('mini_mark', { p_id: den.id, p_kind: 'read', p_value: true })
   const d2 = await join('新人'); await friend(d2, a); await a.call('invite', g3, [d2.id])

@@ -87,7 +87,7 @@ async function stone(app, projectId, x, fail) {
 }
 
 // ---------- 文件：連到同一個聊天室的筆記、參考板、表格，或一個網址 ----------
-export const DOCS = { notes: ['筆記', 'notebook', 't1', 'page'], board: ['參考板', 'sticky-note', 't5', 'board'], table: ['表格', 'table', 't6', 'sheet'], url: ['網址', 'link', 't7'] };
+export const DOCS = { notes: ['筆記', 'notebook', 't1', 'page'], board: ['參考板', 'sticky-note', 't5', 'board'], table: ['表格', 'table', 't6', 'sheet'], cowrite: ['共同創作', 'feather', 't5', 'work'], draw: ['共同畫板', 'brush', 't4', 'canvas'], url: ['網址', 'link', 't7'] };
 export const link = (u) => { try { const x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u); return x.protocol === 'https:' && x.hostname.includes('.') ? x.href : null; } catch { return null; } };
 export async function addDoc(app, p, fail) {
   const s = app.store, put = (title, data) => s.add('doc', { title, parent: p.id, pos: s.after(s.list('doc', { parent: p.id })), data });
@@ -101,9 +101,9 @@ export async function addDoc(app, p, fail) {
   } catch (e) { fail(e); }
 }
 async function existing(app, projectId) {
-  let all = null, error = null; const used = new Set(app.store.list('doc', { parent: projectId }).map((d) => d.data.item)), keys = ['notes', 'board', 'table'];
+  let all = null, error = null; const used = new Set(app.store.list('doc', { parent: projectId }).map((d) => d.data.item)), keys = ['notes', 'board', 'table', 'cowrite', 'draw'];
   const l = app.stage.sheet({ title: '選現有的', body: () => { if (!all) return error ? h('p.so-lead', '現在讀不到，等一下再試。') : h('p.so-wait', '讀取中…'); const groups = keys.map((k) => [k, all.filter((x) => x.app === k)]).filter(([, a]) => a.length);
-    return groups.length ? groups.map(([k, a]) => section(DOCS[k][0], { class: 'pj-sec' }, list(a.slice(0, 80).map((x) => row({ key: x.id, icon: DOCS[k][1], tone: DOCS[k][2], title: x.title || '未命名', sub: used.has(x.id) ? '已經加過' : '', disabled: used.has(x.id), chevron: false, onclick: () => l.close(x) }))))) : h('p.so-lead', '這個聊天室還沒有筆記、參考板或表格。'); } });
+    return groups.length ? groups.map(([k, a]) => section(DOCS[k][0], { class: 'pj-sec' }, list(a.slice(0, 80).map((x) => row({ key: x.id, icon: DOCS[k][1], tone: DOCS[k][2], title: x.title || '未命名', sub: used.has(x.id) ? '已經加過' : '', disabled: used.has(x.id), chevron: false, onclick: () => l.close(x) }))))) : h('p.so-lead', '這個聊天室還沒有可以連的內容。'); } });
   Promise.allSettled(keys.map(async (k) => { const s = new MiniStore(app.room.id, k); try { await s.open(); return s.list(DOCS[k][3]).sort((a, b) => b.changed - a.changed).map((x) => ({ id: x.id, app: k, title: x.title })); } finally { s.close(); } })).then((r) => { all = r.flatMap((x) => x.value || []); error = !all.length && r.every((x) => x.status === 'rejected'); if (error) all = null; l.redraw(); });
   const r = await l.done; return r?.id ? r : null;
 }

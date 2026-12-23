@@ -1,0 +1,102 @@
+/* 共同畫板（os/mini/draw*.mjs）。主角永遠是那張紙：牆上只有紙和一行字，桌面只有紙和一排筆。類別以 dr- 開頭。 */
+
+/* ── 牆 ── */
+.dr-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; padding: 4px var(--pad) 0; }
+.dr-wall.one { grid-template-columns: minmax(0, 1fr) 0; gap: 0; padding: 4px 48px 0; }
+.dr-hang { display: block; width: 100%; margin-bottom: 26px; text-align: left; }
+.dr-pic { position: relative; display: block; width: 100%; overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px var(--line2), var(--shadow); }
+.dr-pic > img { width: 100%; height: 100%; object-fit: cover; }
+.dr-frame { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #1d2430; stroke-width: 1.2; opacity: .55; }
+.dr-hang > .cap { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 8px; padding: 10px 2px 0; }
+.dr-hang > .cap > b { font-size: 15px; font-weight: 600; line-height: 1.45; }
+.dr-hang > .cap > small { grid-row: 2; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.dr-hang > .cap > :nth-child(3) { grid-column: 2; grid-row: 1 / 3; }
+html.wos-wide .dr-wall { padding: 4px max(var(--pad), calc((100% - 640px) / 2)) 0; }
+
+/* ── 第一次：四種紙直接擺在桌上 ── */
+.dr-first { padding: 16px var(--pad) 0; }
+.dr-first > h2 { margin: 0 4px 28px; font: 700 26px/1.45 var(--serif); letter-spacing: .02em; }
+.dr-shapes { display: flex; gap: 6px; justify-content: space-between; margin-bottom: 20px; }
+.dr-shapes > button { flex: 1; min-width: 0; display: grid; grid-template-rows: 64px auto; justify-items: center; align-items: end; gap: 8px; padding: 10px 2px 8px; border-radius: 14px; font-size: 13px; color: var(--ink2); }
+.dr-shapes > button > i { align-self: center; display: block; max-width: 82%; max-height: 100%; min-width: 0; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px var(--line2), 0 2px 6px -3px rgba(60, 78, 100, .4); }
+.dr-shapes > button[aria-pressed="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.dr-shapes.big { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.dr-shapes.big > button { grid-template-rows: 150px auto; padding: 24px 12px 14px; border-radius: 20px; background: var(--surface); box-shadow: var(--edge); font-size: 15px; color: var(--ink); }
+.dr-colors { display: flex; gap: 4px; margin-left: -6px; }
+.dr-colors > button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; }
+.dr-colors i { width: 32px; height: 32px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--line2); }
+.dr-colors > button[aria-checked="true"] i { box-shadow: 0 0 0 3px var(--solid), 0 0 0 5px var(--acc); }
+.dr-frames { display: flex; gap: 10px; margin: 0 calc(var(--pad) * -1) 20px; padding: 2px var(--pad); overflow-x: auto; scrollbar-width: none; }
+.dr-frames::-webkit-scrollbar { display: none; }
+.dr-frames > button { flex: none; width: 66px; text-align: center; font-size: 12px; line-height: 1.4; color: var(--ink2); }
+.dr-frames .dr-frame { position: static; display: block; width: 66px; height: 94px; margin-bottom: 6px; border-radius: 5px; background: #fff; opacity: 1; box-shadow: 0 0 0 1px var(--line2); }
+.dr-frames > button[aria-checked="true"] { color: var(--sel); font-weight: 600; } .dr-frames > button[aria-checked="true"] .dr-frame { box-shadow: 0 0 0 2px var(--acc); }
+
+/* ── 桌面 ── */
+.so-view.dr-view > .so-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+html.wos-wide .so-view.dr-view > .so-body { padding: 0; }
+.dr-room { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.dr-paper { position: absolute; left: 0; top: 0; transform-origin: 0 0; box-shadow: 0 0 0 calc(1px * var(--k, 1)) var(--line2), 0 calc(8px * var(--k, 1)) calc(26px * var(--k, 1)) calc(-12px * var(--k, 1)) rgba(38, 54, 76, .38); }
+.dr-paper canvas, .dr-paper img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.dr-stack { position: absolute; inset: 0; } .dr-stack.faint > .dr-layer { opacity: .1; }
+.dr-under { object-fit: contain; opacity: 0; } .dr-under.on { opacity: .34; }
+.dr-cover:not([src]) { display: none; }
+.dr-tips { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.dr-tip { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .24s var(--ease), transform .09s linear; }
+.dr-tip.on { opacity: 1; }
+.dr-tip > i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff; }
+.dr-tip > b { position: absolute; left: 10px; top: 8px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 9px 3px; border-radius: 4px 11px 11px 11px; font-size: 12px; font-weight: 600; line-height: 1.5; color: #fff; background: color-mix(in srgb, var(--c) 86%, #000); }
+.dr-tip.flip > b { left: auto; right: 10px; border-radius: 11px 4px 11px 11px; }
+.dr-note { position: absolute; left: 0; right: 0; top: 4px; display: flex; justify-content: center; pointer-events: none; }
+.dr-note > * { pointer-events: auto; position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--ink2); background: var(--solid); box-shadow: var(--edge), var(--float); --i: 15px; }
+.dr-note > button::after { content: ""; position: absolute; inset: -5px 0; }
+.dr-room.off > :is(.dr-paper, .dr-tips) { display: none; } .dr-gone { position: absolute; inset: 0; display: grid; place-items: center; }
+.dr-place { position: absolute; inset: 0; cursor: move; touch-action: none; }
+.dr-ref { position: absolute; right: 14px; top: 44px; width: 132px; border-radius: 12px; overflow: hidden; background: var(--solid); box-shadow: var(--edge), var(--float); touch-action: none; }
+.dr-ref > img { width: 100%; max-height: 190px; object-fit: contain; pointer-events: none; }
+.dr-ref > .b { display: flex; justify-content: space-between; --i: 18px; } .dr-ref > .b > .so-ib { --i: 18px; }
+
+/* ── 一排筆 ── */
+.dr-dock { flex: none; position: relative; z-index: 3; }
+.dr-bar { position: relative; padding: 6px 12px calc(env(safe-area-inset-bottom, 0px) + 26px); background: var(--solid); border-radius: 24px 24px 0 0; box-shadow: var(--edge), 0 -10px 30px -22px rgba(38, 54, 76, .5); }
+html.wos-wide .dr-bar { width: 600px; max-width: calc(100% - 40px); margin: 0 auto calc(env(safe-area-inset-bottom, 0px) + 24px); padding-bottom: 10px; border-radius: 24px; }
+.dr-row { display: flex; align-items: center; min-height: 48px; }
+.dr-row.wide { gap: 12px; } .dr-row.wide > .so-range { flex: 1; min-width: 0; } .dr-row .lab { flex: none; font-size: 13.5px; color: var(--ink2); } .dr-row output { flex: none; width: 42px; text-align: right; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.dr-now, .dr-size { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; }
+.dr-now > i { width: 34px; height: 34px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(40, 54, 74, .16), 0 0 0 2.5px var(--solid), 0 0 0 4px var(--line2); }
+.dr-size > i { border-radius: 50%; background: var(--ink); } .dr-size:disabled { opacity: .3 !important; }
+.dr-size[aria-expanded="true"] { background: var(--surface2); }
+.dr-line { flex: 1; min-width: 0; display: flex; margin: 0 4px; overflow-x: auto; scrollbar-width: none; -webkit-mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 16px), transparent); mask: linear-gradient(90deg, transparent, #000 10px, #000 calc(100% - 16px), transparent); }
+.dr-line::-webkit-scrollbar { display: none; }
+.dr-dot { flex: none; width: 44px; height: 46px; display: grid; place-items: center; } .dr-line > .dr-dot + .dr-dot { margin-left: 0; }
+.dr-dot > i { width: 24px; height: 24px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(40, 54, 74, .16); transition: transform var(--wk-t-fast, .16s) var(--ease); }
+.dr-dot[aria-pressed="true"] > i { box-shadow: inset 0 0 0 1px rgba(40, 54, 74, .16), 0 0 0 2.5px var(--solid), 0 0 0 4.5px var(--acc); }
+.dr-back { flex: none; display: flex; margin-right: -4px; }
+.dr-tools { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.dr-tools > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 54px; border-radius: 15px; font-size: 11.5px; line-height: 1.3; color: var(--ink2); --i: 21px; }
+.dr-tools > button[aria-checked="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); }
+.dr-pop { position: absolute; left: 12px; right: 12px; bottom: calc(100% + 10px); padding: 10px 16px; border-radius: 22px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.dr-pop > small { display: block; margin: 8px 4px 0; font-size: 12.5px; color: var(--ink2); }
+.dr-sample { width: 100%; height: 56px; } .dr-inks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); justify-items: center; margin: 0 -8px; } .dr-inks > .dr-dot { width: 100%; min-width: 0; height: 44px; } .dr-inks > .dr-dot > i { width: 28px; height: 28px; }
+.dr-acts { display: flex; gap: 10px; padding: 6px 0 4px; } .dr-acts > * { flex: 1; } .dr-acts > label { position: relative; cursor: pointer; } .dr-acts input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.dr-say { padding: 8px 4px 12px; text-align: center; font-size: 15px; }
+.dr-bar > .so-btns { padding: 6px 4px 8px; } .dr-bar[class] > .so-btn.block { margin: 6px 0 8px; }
+
+.dr-who { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 6px; scrollbar-width: none; }
+.dr-who > button { flex: none; width: 78px; display: grid; justify-items: center; gap: 1px; padding: 8px 4px 7px; border-radius: 16px; }
+.dr-who > button > b { max-width: 100%; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500; line-height: 1.4; } .dr-who > button > small { font-size: 11.5px; line-height: 1.4; color: var(--ink2); }
+.dr-who > button > :first-child { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--c, transparent); } .dr-who .all { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--ink2); background: var(--surface2); }
+.dr-who > button[aria-checked="true"] { background: var(--acc-soft); } .dr-who > button[aria-checked="true"] > b { color: var(--sel); font-weight: 600; }
+.dr-playing { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 4px 4px 8px 0; } .dr-playing > div { flex: 1; min-width: 0; } .dr-playing small { display: block; height: 18px; margin-top: 6px; font-size: 12.5px; line-height: 18px; color: var(--ink2); } .dr-playing > .so-ib { color: var(--sel); --i: 24px; }
+
+/* ── 圖層、對話框 ── */
+.dr-lay { position: relative; display: flex; align-items: center; min-height: 64px; padding-right: 4px; }
+.dr-lay + .dr-lay::before { content: ""; position: absolute; left: 76px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.dr-lay > .go { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 8px 8px 14px; text-align: left; }
+.dr-lay .th { flex: none; width: 48px; height: 48px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--line2); } .dr-lay .th > canvas { width: 48px; }
+.dr-lay b { display: block; font-size: 16px; font-weight: 500; line-height: 1.4; } .dr-lay small { display: block; font-size: 12.5px; line-height: 1.4; color: var(--ink2); } .dr-lay.on b { color: var(--sel); font-weight: 600; } .dr-lay .ck { margin-left: auto; color: var(--acc); }
+.dr-bubbles { display: flex; gap: 6px; margin: 16px 0; }
+.dr-bubbles > button { flex: 1; display: grid; justify-items: center; gap: 8px; padding: 14px 0 10px; border-radius: 14px; font-size: 13px; color: var(--ink2); background: var(--surface2); }
+.dr-bubbles > button[aria-checked="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }
+.dr-bubbles i { display: block; width: 34px; height: 22px; border: 1.6px solid currentColor; border-radius: 50%; } .dr-bubbles i.box { border-radius: 2px; } .dr-bubbles i.think { border-style: dotted; border-width: 2.4px; } .dr-bubbles i.shout { border-radius: 0; border: 0; background: currentColor; clip-path: polygon(50% 0, 60% 22%, 82% 8%, 78% 34%, 100% 42%, 80% 58%, 92% 88%, 64% 74%, 50% 100%, 38% 76%, 10% 90%, 20% 60%, 0 46%, 22% 34%, 14% 8%, 40% 22%); } .dr-bubbles i.plain { border: 0; border-bottom: 1.6px solid currentColor; border-radius: 0; height: 14px; margin-bottom: 8px; width: 26px; }
+.dr-lay > .slot { flex: none; width: 44px; }

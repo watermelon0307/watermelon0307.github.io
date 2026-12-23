@@ -12,8 +12,8 @@ insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, a
   ('tacit',   'answer', 'any', 'author', 'author', 'both', '{}',                    false, false, 8000,  200,   12000),   -- data.a 作答、data.g 猜的、data.say 翻開之後聊的一句
   ('tacit',   'ask',    'any', 'author', 'lead',   'no',   '{}',                    false, false, 400,   200,   3000),    -- 自己出的題目，放進這個聊天室的題庫
   ('draw',    'canvas', 'any', 'any',    'lead',   'no',   '{"like":{}}',           false, false, 300,   500,   30000),   -- data：紙的大小與顏色、圖層名字、色票、參考圖、縮圖
-  ('cowrite', 'work',   'any', 'any',    'lead',   'no',   '{"star":{},"like":{}}', false, true,  200,   8000,  24000),   -- data.t：story 接力小說、oc 設定稿
-  ('cowrite', 'part',   'any', 'author', 'lead',   'no',   '{"like":{},"pick":{}}', false, true,  10000, 12000, 6000),
+  ('cowrite', 'work',   'any', 'any',    'lead',   'no',   '{"star":{},"like":{},"here":{"size":60}}', false, true,  200,   8000,  24000),   -- data.t：story 接力小說、oc 設定稿、comic 漫畫（一頁＝一個 part，data.canvas 指到共同畫板的那張紙）
+  ('cowrite', 'part',   'any', 'any',    'lead',   'no',   '{"like":{},"pick":{}}', false, true,  10000, 12000, 6000),
   ('cowrite', 'studio', 'any', 'lead',   'lead',   'no',   '{"star":{},"read":{}}', false, true,  40,    6000,  12000)
 on conflict (app, kind) do update set post = excluded.post, edit = excluded.edit, lose = excluded.lose, hide = excluded.hide,
   marks = excluded.marks, agree = excluded.agree, history = excluded.history, most = excluded.most, body = excluded.body, data = excluded.data;
@@ -62,6 +62,12 @@ begin
   end if;
   if coalesce(o ->> 'i', '') !~ '^[a-z0-9]{6,20}$' then return false; end if;
   if o ->> 'k' = 'c' then return coalesce(o ->> 'l', '0') ~ '^[0-2]$' and o - array['k', 'i', 'l'] = '{}'::jsonb; end if;
+  -- 字與對話框：t 內容、b 樣子、x y 中心、w 字的大小、q 尾巴指向哪裡
+  if o ->> 'k' = 't' then
+    return coalesce(o ->> 'l', '') ~ '^[0-2]$' and coalesce(o ->> 'c', '') ~ '^#[0-9a-f]{6}$' and o ->> 'b' in ('plain', 'say', 'think', 'shout', 'box') and jsonb_typeof(o -> 't') = 'string' and length(btrim(o ->> 't')) between 1 and 80
+      and coalesce(o ->> 'x', '') ~ '^\d{1,4}$' and coalesce(o ->> 'y', '') ~ '^\d{1,4}$' and coalesce(o ->> 'w', '') ~ '^\d{2,3}$' and coalesce(o ->> 'q', '0') ~ '^[0-4]$' and coalesce(o ->> 'v', '0') ~ '^[01]$'
+      and o - array['k', 'i', 'l', 'c', 'b', 't', 'x', 'y', 'w', 'q', 'v'] = '{}'::jsonb;
+  end if;
   if coalesce(o ->> 'l', '') !~ '^[0-2]$' or coalesce(o ->> 'p', '') !~ '^[A-Za-z0-9+/]{4,}={0,2}$' or coalesce(o ->> 'o', '1') !~ '^(1|0?\.\d{1,3})$' then return false; end if;
   if o ->> 'k' = 'f' then return coalesce(o ->> 'c', '') ~ '^#[0-9a-f]{6}$' and o - array['k', 'i', 'l', 'c', 'o', 'p'] = '{}'::jsonb; end if;
   return o ->> 'k' = 's' and o ->> 'b' in ('pencil', 'ink', 'marker', 'glow', 'soft', 'eraser') and coalesce(o ->> 'c', '#000000') ~ '^#[0-9a-f]{6}$'
@@ -107,6 +113,7 @@ begin
     if p_batch is null or count_ not between 1 and 80 then raise exception 'LINK_BAD: 筆畫的格式不對'; end if;
     if size_ > 24000 then raise exception 'LINK_TOO_BIG: 這一筆太長了'; end if;
     if exists (select from jsonb_array_elements(p_ops) o where not public.warmth_link__draw_op(o)) then raise exception 'LINK_BAD: 筆畫的格式不對'; end if;
+    perform public.warmth_link__safe((select string_agg(o ->> 't', ' ') from jsonb_array_elements(p_ops) o where o ->> 'k' = 't'));
     if exists (select from jsonb_array_elements(p_ops) o where o ->> 'k' = 'c') and i.author is distinct from me and not public.warmth_link__lead(rid, me) then
       raise exception 'LINK_FORBIDDEN: 只有開這張紙的人或管理者可以整張清掉'; end if;
     select * into s from public.warmth_draw_sheets where canvas = i.id for update;   -- 同一張紙的筆畫在這裡排隊
@@ -119,7 +126,7 @@ begin
   end if;
 
   if p_ops is not null or came or (h.live is not null) then
-    select array_agg(x.pid) into ids from public.warmth_draw_here x where x.canvas = i.id and x.pid <> me and x.at > clock_timestamp() - interval '40 seconds' and (not x.cast_ or came);
+    select array_agg(x.pid) into ids from public.warmth_draw_here x where x.canvas = i.id and x.pid <> me and x.at > clock_timestamp() - interval '40 seconds' and (not x.cast_ or came or not coalesce(h.cast_, false));   -- 我連不上即時頻道，就連得上的人也要叫
     if ids is not null then perform public.warmth_link__wake(ids, 'draw'); end if;
   end if;
 
@@ -141,9 +148,22 @@ begin
 end $$;
 
 /* ---------- 內容的規則 ---------- */
+-- 接力小說接在 p_prev 後面輪到誰。有人讓出這一棒（data.turn = { at: 接在哪一段, p: 給誰 }）就是那個人；名單上只剩一個人、或上一段是名單外的人寫的，就不擋
+create or replace function public.warmth_link__cowrite_next(w public.warmth_mini_items, p_prev uuid) returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+declare everyone uuid[]; spot integer; last_ uuid;
+begin
+  select array_agg(m.user_id order by x.ordinality) into everyone from jsonb_array_elements_text(w.data -> 'who') with ordinality x join public.warmth_link_members m on m.room_id = w.room_id and m.user_id::text = x.value;
+  if everyone is null or cardinality(everyone) < 2 then return null; end if;
+  if w.data #>> '{turn,at}' = p_prev::text and w.data #>> '{turn,p}' = any (array(select x::text from unnest(everyone) x)) then return (w.data #>> '{turn,p}')::uuid; end if;
+  select author into last_ from public.warmth_mini_items where id = p_prev;
+  spot := array_position(everyone, last_); if spot is null then return null; end if;
+  return everyone[spot % cardinality(everyone) + 1];
+end $$;
+
 create or replace function public.warmth_link__create_guard() returns trigger
 language plpgsql volatile security definer set search_path = '' as $$
-declare up public.warmth_mini_items; q jsonb; a jsonb; o jsonb; v jsonb; g jsonb; n integer; m integer; skip integer := 0; fresh boolean := tg_op = 'INSERT';
+declare up public.warmth_mini_items; q jsonb; a jsonb; o jsonb; v jsonb; g jsonb; n integer; m integer; skip integer := 0; next_ uuid; fresh boolean := tg_op = 'INSERT';
 begin
   if not fresh and (new.gone or old.gone or new.author is distinct from old.author) then return new; end if;   -- 刪掉、復原、作者註銷
   if new.app = 'tacit' and new.kind = 'round' then
@@ -194,20 +214,34 @@ begin
     if not fresh and (new.data -> 'w', new.data -> 'h') is distinct from (old.data -> 'w', old.data -> 'h') then raise exception 'LINK_BAD: 開始畫之後不能改紙的大小'; end if;
 
   elsif new.app = 'cowrite' and new.kind = 'work' then
-    if coalesce(new.data ->> 't', '') not in ('story', 'oc') then raise exception 'LINK_BAD: 沒有這種作品'; end if;
-    -- 設定稿大家一起補；小說的書名、開場、約定只有開這本的人或管理者能改（輪到誰例外）
+    if coalesce(new.data ->> 't', '') not in ('story', 'oc', 'comic') then raise exception 'LINK_BAD: 沒有這種作品'; end if;
+    -- 設定稿、漫畫大家一起補；小說的書名、開場、約定只有開這本的人或管理者能改（輪到誰例外）
     if not fresh and old.data ->> 't' = 'story' and (old.title, old.body, old.state, old.data - 'turn') is distinct from (new.title, new.body, new.state, new.data - 'turn')
       and old.author is distinct from new.editor and not public.warmth_link__lead(new.room_id, new.editor) then raise exception 'LINK_FORBIDDEN: 只有開這本的人或管理者可以改這裡'; end if;
+    -- 輪到誰：正輪到的人可以讓給別人；其他人要開這本的人或管理者才能改
+    if not fresh and old.data ->> 't' = 'story' and old.data ->> 'order' = 'turn' and new.data -> 'turn' is distinct from old.data -> 'turn' and old.author is distinct from new.editor and not public.warmth_link__lead(new.room_id, new.editor)
+      and public.warmth_link__cowrite_next(old, case when new.data #>> '{turn,at}' ~ '^[0-9a-f-]{36}$' then (new.data #>> '{turn,at}')::uuid end) is distinct from new.editor then raise exception 'LINK_FORBIDDEN: 還沒輪到你，不能換人'; end if;
 
   elsif new.app = 'cowrite' and new.kind = 'part' then
     select * into up from public.warmth_mini_items where id = new.parent;
     if up.id is null or up.kind <> 'work' then raise exception 'LINK_BAD: 找不到這個作品'; end if;
     if fresh and up.state = 'done' then raise exception 'LINK_TOO_LATE: 這一篇已經寫完了'; end if;
+    -- 小說的每一段只有寫的人能改；設定稿的關係與故事、漫畫的分頁，大家都能改
+    if not fresh and up.data ->> 't' = 'story' and new.author is distinct from new.editor then raise exception 'LINK_FORBIDDEN: 只有寫這一段的人可以改'; end if;
     if up.data ->> 't' = 'story' then
       if btrim(new.body) = '' then raise exception 'LINK_BAD: 還沒寫內容'; end if;
       if (fresh or new.body is distinct from old.body) and up.data ->> 'max' ~ '^\d{2,4}$' and length(regexp_replace(new.body, '\s', '', 'g')) > (up.data ->> 'max')::integer then raise exception 'LINK_TOO_BIG: 說好一段最多 % 字', up.data ->> 'max'; end if;
       if new.data ->> 'prev' is not null and (new.data ->> 'prev' !~ '^[0-9a-f-]{36}$' or not exists (select from public.warmth_mini_items x where x.id = (new.data ->> 'prev')::uuid and x.parent = new.parent and x.kind = 'part')) then raise exception 'LINK_BAD: 接不上前面那一段'; end if;
       if not fresh and new.data -> 'prev' is distinct from old.data -> 'prev' then raise exception 'LINK_BAD: 接在哪一段後面不能改'; end if;
+      -- 說好輪流：接在最後面的那一段要輪到才能寫；「另一種寫法」（前面那一段已經有人接了）誰都可以
+      if fresh and up.data ->> 'order' = 'turn' and jsonb_typeof(up.data -> 'who') = 'array' and new.data ->> 'prev' is not null
+        and not exists (select from public.warmth_mini_items x where x.parent = new.parent and x.kind = 'part' and not x.gone and x.data ->> 'prev' = new.data ->> 'prev') then
+        next_ := public.warmth_link__cowrite_next(up, (new.data ->> 'prev')::uuid);
+        if next_ is not null and next_ <> new.author then raise exception 'LINK_TOO_SOON: 還沒輪到你，等對方寫完這一段'; end if;
+      end if;
+    end if;
+    if up.data ->> 't' = 'comic' and (fresh or new.data -> 'canvas' is distinct from old.data -> 'canvas') then
+      if coalesce(new.data ->> 'canvas', '') !~ '^[0-9a-f-]{36}$' or not exists (select from public.warmth_mini_items x where x.id = (new.data ->> 'canvas')::uuid and x.room_id = new.room_id and x.app = 'draw' and x.kind = 'canvas' and not x.gone) then raise exception 'LINK_BAD: 找不到這一頁的紙'; end if;
     end if;
   end if;
   return new;
@@ -218,7 +252,7 @@ create trigger warmth_mini_create_guard before insert or update on public.warmth
 -- 只在「輪到你了」「都寫好了」的時候推播，不帶任何內容
 create or replace function public.warmth_link__create_after() returns trigger
 language plpgsql volatile security definer set search_path = '' as $$
-declare up public.warmth_mini_items; ids uuid[]; everyone uuid[]; next_ uuid; said text; spot integer;
+declare up public.warmth_mini_items; ids uuid[]; everyone uuid[]; next_ uuid; said text;
 begin
   if to_regprocedure('public.warmth_link__push(uuid[],text,text,text,text,text,interval)') is null then return null; end if;
   select array_agg(m.user_id) into everyone from public.warmth_link_members m where m.room_id = new.room_id;
@@ -231,10 +265,10 @@ begin
   end if;
   select * into up from public.warmth_mini_items where id = new.parent;
   if up.data ->> 't' is distinct from 'story' or up.data ->> 'order' is distinct from 'turn' or jsonb_typeof(up.data -> 'who') is distinct from 'array' then return null; end if;
-  select array_agg(m.user_id order by w.ordinality) into everyone from jsonb_array_elements_text(up.data -> 'who') with ordinality w join public.warmth_link_members m on m.room_id = new.room_id and m.user_id::text = w.value;
-  spot := array_position(everyone, new.author);
-  if spot is null or cardinality(everyone) < 2 then return null; end if;
-  next_ := everyone[spot % cardinality(everyone) + 1];
+  -- 「另一種寫法」不算接棒
+  if new.data ->> 'prev' is not null and exists (select from public.warmth_mini_items x where x.parent = new.parent and x.kind = 'part' and not x.gone and x.id <> new.id and x.data ->> 'prev' = new.data ->> 'prev') then return null; end if;
+  next_ := public.warmth_link__cowrite_next(up, new.id);
+  if next_ is null or next_ = new.author then return null; end if;
   if exists (select from public.warmth_link_members m where m.room_id = new.room_id and m.user_id = next_ and not m.muted) and not exists (select from public.warmth_link_blocks b where b.user_id = next_ and b.blocked_id = new.author) then
     perform public.warmth_link__push(array[next_], 'mini', '共同創作', '輪到你接下去寫了', '/link/mini/' || new.room_id || '/cowrite/' || new.parent, 'cowrite:' || new.parent);
   end if;
@@ -274,7 +308,7 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__draw_op', 'warmth_link_draw', 'warmth_link__create_guard', 'warmth_link__create_after', 'warmth_link__draw_leave',
+    'warmth_link__draw_op', 'warmth_link_draw', 'warmth_link__cowrite_next', 'warmth_link__create_guard', 'warmth_link__create_after', 'warmth_link__draw_leave',
     'warmth_link__export_draw']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
