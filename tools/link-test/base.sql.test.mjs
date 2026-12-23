@@ -78,6 +78,25 @@ await withRoomDatabase('20270312_warmth_link_base.sql', async ({ db, person, loa
   assert.equal(await one('select count(*)::int v from public.warmth_push_queue'), 1, '關掉的種類不通知')
   ok('推播只通知有開的人，看過就收回，內容不含訊息')
 
+  // ---------- 誰看得到 ----------
+  const tag = (await a.call('tag_save', null, '繪師', 3, [b.id])).id
+  const sees = (me, who, tags = null, people = null, owner = a.id) => one('select public.warmth_link__sees($1,$2,$3,$4,$5) v', me, owner, who, tags, people)
+  const z2 = await person('陌生人')
+  assert.deepEqual(await Promise.all([a, b, c, z2].map((p) => sees(p.id, 'me'))), [true, false, false, false])
+  assert.deepEqual(await Promise.all([a, b, c, z2].map((p) => sees(p.id, 'friends'))), [true, true, true, false])
+  assert.deepEqual(await Promise.all([a, b, c, z2].map((p) => sees(p.id, 'all'))), [true, true, true, true])
+  assert.deepEqual(await Promise.all([a, b, c, z2].map((p) => sees(p.id, 'tags', [tag]))), [true, true, false, false])
+  assert.deepEqual(await Promise.all([a, b, c, z2].map((p) => sees(p.id, 'except', [tag]))), [true, false, true, false])
+  assert.deepEqual(await Promise.all([a, b, c, z2].map((p) => sees(p.id, 'tags', null, [c.id, z2.id]))), [true, false, true, false], '名單裡的人也要是好友')
+  assert.deepEqual(await Promise.all([a, b, c, z2].map((p) => sees(p.id, 'except', [tag], [c.id]))), [true, false, false, false])
+  assert.equal(await sees(b.id, 'tags', [tag], null, c.id), false, '別人的標籤不算')
+  assert.equal(await sees(b.id, '亂寫'), false); assert.equal(await sees(null, 'all'), false)
+  await db.query('create table if not exists public.warmth_caps(user_id uuid primary key, caps jsonb)'); await db.query(`insert into public.warmth_caps values ($1,'{"minor":true}')`, [a.uid])
+  assert.deepEqual(await Promise.all([b, z2].map((p) => sees(p.id, 'all'))), [true, false], '保護中的帳號只到好友')
+  await db.query('delete from public.warmth_caps'); await b.call('block', a.id)
+  assert.deepEqual(await Promise.all(['all', 'friends', 'tags'].map((w) => sees(b.id, w, [tag]))), [false, false, false]); assert.equal(await sees(a.id, 'all', null, null, b.id), false, '封鎖兩邊都看不到')
+  ok('給誰看：本人、好友、標籤、排除、所有人、封鎖和保護帳號都照規則')
+
   const open_ = (await db.query(`select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'warmth\\_link\\_\\_%' and has_function_privilege('authenticated',p.oid,'execute')`)).rows
   assert.deepEqual(open_, [])
   assert.deepEqual((await db.query(`select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'warmth\\_link\\_\\_a%' and has_function_privilege('service_role',p.oid,'execute')`)).rows.map((x) => x.proname).filter((x) => x === 'warmth_link__ai_lines'), ['warmth_link__ai_lines'])

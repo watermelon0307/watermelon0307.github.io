@@ -303,6 +303,22 @@ do $$ begin
 exception when others then raise notice 'cron 沒有開：%', sqlerrm;
 end $$;
 
+/* ---------- 誰看得到 ---------- */
+-- 主頁、名片、動態、坑單共用同一套「給誰看」。me＝只有自己；friends＝好友；tags＝帶這些標籤的（或名單裡的）好友；except＝這些標籤和名單以外的好友；all＝所有人。
+-- 封鎖一律看不到；保護中的帳號選「所有人」也只到好友。
+create or replace function public.warmth_link__sees(p_me uuid, p_owner uuid, p_who text, p_tags uuid[] default null, p_people uuid[] default null) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select case
+    when p_me = p_owner then true
+    when p_me is null or p_owner is null or public.warmth_link__is_blocked(p_me, p_owner) then false
+    when p_who = 'all' and not public.warmth_link__minor(p_owner) then true
+    when p_who not in ('all', 'friends', 'tags', 'except') or not public.warmth_link__is_friend(p_owner, p_me) then false
+    when p_who in ('all', 'friends') then true
+    else (p_who = 'tags') = (p_me = any (coalesce(p_people, '{}')) or exists (
+      select from public.warmth_link_tag_members where pid = p_owner and friend = p_me and tag = any (coalesce(p_tags, '{}'))))
+  end
+$$;
+
 /* ---------- 權限 ---------- */
 do $$
 declare t text; f record;
@@ -315,7 +331,7 @@ begin
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
     'warmth_link_prefs', 'warmth_link_pref_set', 'warmth_link_media_put', 'warmth_link_media', 'warmth_link_media_mine', 'warmth_link_media_drop',
     'warmth_link__media_use', 'warmth_link__push', 'warmth_link__push_off', 'warmth_link__report', 'warmth_link_ai_scope', 'warmth_link_ai_scopes',
-    'warmth_link__ai_lines', 'warmth_link__may', 'warmth_link__speak', 'warmth_link__sent', 'warmth_link__base_sweep']) loop
+    'warmth_link__ai_lines', 'warmth_link__may', 'warmth_link__speak', 'warmth_link__sent', 'warmth_link__base_sweep', 'warmth_link__sees']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
     if f.proname = any (array['warmth_link__ai_lines']) then execute format('grant execute on function %s to service_role', f.sig); end if;
