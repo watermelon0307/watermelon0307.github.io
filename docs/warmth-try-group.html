@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在真人群聊私下試問自己帶來的角色，核對關係與稱呼。要呼叫模型前，先看清楚會用到的資料。">
+<title>餘溫｜群聊角色私下試句</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#open">人設</a><a href="#choices">成員</a><a href="#question">問題</a><a href="#relation">核對</a><a href="#consent">確認</a><a href="#result">結果</a>
+</div></nav>
+<main>
+<section id="open">
+<header><span>餘溫　WARMTH LINK</span><span>01 / 06</span></header>
+<h1>先試一句，再存人設</h1>
+<p>在真人群組點你帶來的角色，打開「群內人設與關係」。這裡有兩位小文，邀請人叫「文姐」，新同學叫「阿文」。</p>
+<figure><img src="warmth-try-group/open.png" width="390" height="844" alt="人設畫面分開填寫邀請人及同名成員的關係和稱呼。"></figure>
+<p class="note">試句需要全員同意使用 AI。先填好群內設定，點下方的「先試一句」。</p>
+<footer><span>群內試句 · 手機操作圖</span><a href="#choices">選說話的人</a></footer>
+</section>
+<section id="choices">
+<header><span>餘溫　WARMTH LINK</span><span>02 / 06</span></header>
+<h2>選對同名的那位</h2>
+<p>在「誰說這句話」選小文（成員2）。試句空白時，可以點「問關係」或「問稱呼」。想自己寫也可以。</p>
+<figure><img src="warmth-try-group/choices.png" width="390" height="844" alt="小文（成員2）已選取，試句框下方有兩個問題按鈕。"></figure>
+<p class="note">這兩個按鈕只填字。已經寫好的草稿會保留，清空後會再看到題目。</p>
+<footer><span>群內試句 · 手機操作圖</span><a href="#question">填入問題</a></footer>
+</section>
+<section id="question">
+<header><span>餘溫　WARMTH LINK</span><span>03 / 06</span></header>
+<h2>我們是什麼關係？</h2>
+<p>點「問關係」，確認上方還是小文（成員2）。這次不勾「帶入本群世界書」，點「核對內容」。</p>
+<figure><img src="warmth-try-group/question.png" width="390" height="844" alt="試句欄顯示我們是什麼關係，世界書沒有勾選。"></figure>
+<p class="note">試句不讀群聊紀錄。請避開真實姓名、地址、電話等私人資料。</p>
+<footer><span>群內試句 · 手機操作圖</span><a href="#relation">核對資料</a></footer>
+</section>
+<section id="relation">
+<header><span>餘溫　WARMTH LINK</span><span>04 / 06</span></header>
+<h2>先看角色會知道什麼</h2>
+<p>往下看「這次核對」。這位小文和阿澄是新同學，邀請人另外填的「帶你入社的搭檔」不會一起交給模型。</p>
+<figure><img src="warmth-try-group/relation.png" width="390" height="844" alt="核對畫面顯示模型、角色、說話方式及新同學這層關係。"></figure>
+<p class="note">若看見的關係不對，點底部「返回修改」，再回到人設檢查。</p>
+<footer><span>群內試句 · 手機操作圖</span><a href="#consent">看額度提醒</a></footer>
+</section>
+<section id="consent">
+<header><span>餘溫　WARMTH LINK</span><span>05 / 06</span></header>
+<h2>確認後才用模型</h2>
+<p>再看一次「辨識到的稱呼」是阿文。畫面底部會提醒額度，想試才點「確認試一句」。</p>
+<figure><img src="warmth-try-group/consent.png" width="390" height="844" alt="阿文的稱呼、未帶入世界書、額度提醒及確認按鈕。"></figure>
+<p class="note">會使用你的聊天額度，依帳號設定可能扣虹幣。兩分鐘內確認，送出後停止仍可能計費。</p>
+<footer><span>群內試句 · 手機操作圖</span><a href="#result">看實測回覆</a></footer>
+</section>
+<section id="result">
+<header><span>餘溫　WARMTH LINK</span><span>06 / 06</span></header>
+<h2>結果只有自己看得見</h2>
+<p>這次阿澄回答「我們是新同學。」想再問平常怎麼稱呼對方，點「換人或改句」，清空試句，選「問稱呼」。</p>
+<figure><img src="warmth-try-group/result.png" width="390" height="844" alt="阿澄的私下試句回覆與核對關係一致，底部可回到人設或改句。"></figure>
+<p class="note">示範使用本機測試模型。回答和耗時因模型而異。試句不會發到群裡，回到人設儲存才會套用。</p>
+<footer><span>群內試句 · 手機操作圖</span><a href="../index.html">回餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

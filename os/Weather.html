@@ -30,6 +30,7 @@
         <div class="wx-now"><b class="wx-temp wk-num" id="wx-temp" data-no-hans></b><div class="wx-cond"><strong id="wx-state"></strong><span id="wx-sub"></span></div></div>
         <p class="wx-tip" id="wx-tip"></p>
         <p class="wx-status" id="wx-status"></p>
+        <p class="wx-loc" id="wx-loc"></p><!-- 這座城市怎麼來的：自動定位多久前更新、沿用上次、或時區猜的 -->
         <p class="wx-note" id="wx-note" hidden><span>示意預覽，非即時氣象資料</span><button type="button" id="wx-live">回到即時</button></p><!-- 預覽時取代上面那行「即時天氣 · 更新時間」，高度一樣，版面不會跳 -->
         <button type="button" class="wk-btn" id="wx-pick" hidden>選擇城市</button>
       </div>
@@ -66,7 +67,7 @@
       <div class="wk-seg" id="wx-src" data-wk-capsule role="radiogroup" aria-label="天氣來源"><button type="button" data-v="real" role="radio">真實天氣</button><button type="button" data-v="neon" role="radio">新霓市</button></div>
       <p class="wx-fine" id="wx-src-note"></p>
     </div>
-    <p class="wx-fine wx-foot">天氣資料來自 Open-Meteo（open-meteo.com）。查詢時只送出城市的大約經緯度；你選的城市只存在這台裝置。</p>
+    <p class="wx-fine wx-foot">天氣資料來自 Open-Meteo（open-meteo.com）。查詢時只送出城市的大約經緯度，自動定位只到約 10 公里。</p>
   </main>
 
   <div class="wx-scrim" id="wx-scrim" hidden></div>
@@ -79,6 +80,7 @@
 <script src="weather-bottle/wb-shapes.js"></script>
 <script src="weather-bottle/wb-audio.js"></script>
 <script src="weather-bottle/wb.js"></script>
+<script src="locate-panel.js"></script>
 <script src="weather.js"></script>
 </body>
 </html>

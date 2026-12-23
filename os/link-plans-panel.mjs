@@ -50,7 +50,7 @@ const short = (ms) =>
   })
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || '裝置時區'
 
-export function open({ W, L, sheet, el, room, name, valid, close }) {
+export function open({ W, L, sheet, el, room, name, valid, close, guest = () => null }) {
   const content = sheet.querySelector('.lk-sh-b'),
     heading = sheet.querySelector('h2')
   const disposers = []
@@ -109,7 +109,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     },
   })
   const proposal = proposalPanel({
-    W, room, el, button, acts, lead, text, form:()=>form, latest:()=>latest, now, live, draw, warn, wake,
+    W, room, el, button, acts, lead, text, guest, form:()=>form, latest:()=>latest, now, live, draw, warn, wake,
   })
   const goList = () => {
     proposal.stop()
@@ -238,9 +238,14 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
           'lk-link',
         ),
       )
+    const invited = guest()
     fields.push(
       acts(button('suggest', '比對我的行程', proposal.start)),
       text('只向伺服器核對群組資格。比對使用這部裝置的餘溫行事曆，草稿和結果只有你看得到。'),
+      ...(invited ? [
+        acts(button('suggest-guest', '也比對我帶來的角色', () => proposal.start(invited))),
+        text('只比對「' + invited.name + '」已開放的作息。需能查看行程，且角色隱私已開放手機。暫時借閱無法比對。'),
+      ] : []),
       acts(
         button('back', '返回清單', goList),
         button(
@@ -452,7 +457,7 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
       title = agenda.title()
       children = agenda.view()
     } else if (form && proposal.active()) {
-      title = '比對我的行程'
+      title = proposal.together() ? '比對我和角色的行程' : '比對我的行程'
       view = proposal.busy() ? 'comparing' : 'alternatives'
       children = proposal.view()
     } else if (form) {
@@ -694,6 +699,10 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     )
     for (const listen of [
       () => W.onOwnerChange(close),
+      () => W.listenHost?.('yw:phone-permission', () => proposal.revoke()),
+      () => W.listenHost?.('storage', event => {
+        if (!event?.key || event.key.startsWith('warmth.link.guest.')) proposal.revoke()
+      }),
       () =>
         W.onVisibility((visible) => {
           if (!visible) close()
@@ -715,5 +724,5 @@ export function open({ W, L, sheet, el, room, name, valid, close }) {
     }, 15000)
     refresh()
   })
-  return { stop, back }
+  return { stop, back, checkGuest: () => proposal.compatible() }
 }

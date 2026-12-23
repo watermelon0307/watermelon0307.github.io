@@ -136,6 +136,9 @@ dialog.yw-agenda { width:min(530px,calc(100vw - 20px)); --ag-tap:max(44px,calc(4
   border:solid var(--wk-surface-solid,#fff); border-width:0 2px 2px 0;
   transform:translateY(-1px) rotate(45deg);
 }
+.yw-import .ci-line:has([data-ics=omit]) { flex-wrap:wrap }
+.yw-import .ci-line:has([data-ics=omit]) .ag-info { flex:1 1 153px }
+.yw-import .ci-line [data-ics=omit] { flex:none; max-width:100%; margin-inline-start:auto; border:1px solid var(--wk-line,#dbe1e9) }
 .yw-import .ci-line time,.yw-import .ci-line small {
   display:block; width:100%; font:400 13px/1.5 var(--wk-sans,system-ui); overflow-wrap:anywhere;
 }
