@@ -52,7 +52,7 @@ decisions 只放已經說定的事；todos 只放真的有人要做的事，who 
 /* ---------- 共同回憶整理：只給建議（格式照 os/mini/memory-write.mjs） ---------- */
 const KINDS = ['promise', 'past', 'like', 'day'];
 const tidy = {
-  feature: 'memory', app: 'memory', least: 2, none: '收進來的記憶太少，還不需要整理',
+  feature: 'memory', app: 'memory', least: 2, none: 'AI 讀得到的記憶不到兩頁，還不需要整理',
   make: (got, o = {}) => ({
     system: `你幫朋友整理他們共同收下的記憶，用${langOf(o.lang)}寫。${SAFE}
 只提出真的需要改的地方：分類放錯（kind）、內文寫了日期卻沒填（day）、兩三頁在說同一件事（merge）。合併時保留每一頁的細節，不加新的內容。沒有要改的就給空陣列。
