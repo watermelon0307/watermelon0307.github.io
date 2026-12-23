@@ -1,7 +1,7 @@
 // 像素人：一個 32×48 的小人，頭髮、眼睛、上衣、下身、配件都用程式排出來的像素畫；同一份設定在誰的手機上畫出來都一樣。
 //
 //   const spec = { hair:'bob', hc:3, skin:1, eye:'round', ec:0, top:'sailor', tc:2, low:'skirt', lc:1, acc:['glasses'], face:'smile' };
-//   drawPixel(canvas, spec, { scale:4, pose:'stand'｜'bust' })     bust＝只有上半身（證件照）
+//   drawPixel(canvas, spec, { scale:4, pose:'stand'｜'wave'｜'hip'｜'sit'｜'bust' })     bust＝只有上半身（證件照）；不給 pose 就用 spec.pose
 //   pixelPix(spec, pose) → Pix                                      要疊在別的像素畫上
 //   fixPixel(任何東西) → 乾淨的 spec                                 別人的資料一律先過這一支
 // 設定只有代號與色票編號，沒有任何文字或圖片。加新部件：在下面的表加一個；裝扮（outfit）與房間也用這一份。
@@ -32,12 +32,13 @@ export const FACE = { smile: '微笑', flat: '平靜', open: '開心', pout: '�
 export const TOP = { tee: '素 T', stripe: '條紋衫', shirt: '襯衫', hoodie: '連帽衣', sailor: '水手服', blazer: '西裝外套', knit: '高領毛衣', cardigan: '針織外套', haori: '羽織', coat: '長大衣', jersey: '運動外套', overall: '吊帶', cape: '斗篷', dress: '洋裝' };
 export const LOW = { pants: '長褲', wide: '寬褲', short: '短褲', skirt: '百褶裙', long: '長裙', jeans: '牛仔褲', boots: '長靴', stripe: '條紋襪' };
 export const ACC = { none: '沒有', glasses: '眼鏡', round: '圓框眼鏡', mask: '口罩', phones: '耳機', beret: '貝雷帽', cap: '棒球帽', beanie: '毛帽', ribbon: '髮帶', bow: '蝴蝶結', clip: '髮夾', cat: '貓耳', horn: '小角', halo: '光環', scarf: '圍巾', patch: '眼罩', flower: '花' };
+export const POSE = { stand: '站著', wave: '揮手', hip: '叉腰', sit: '坐著' };
 const HATS = ['beret', 'cap', 'beanie', 'cat', 'horn', 'halo', 'ribbon', 'bow'];
 export const DEFAULT = { hair: 'short', hc: 0, skin: 0, eye: 'round', ec: 0, face: 'smile', top: 'hoodie', tc: 2, low: 'pants', lc: 0, acc: [] };
 const has = (T, v) => typeof v === 'string' && Object.hasOwn(T, v), idx = (v, l, d) => (Number.isInteger(v) && v >= 0 && v < l.length ? v : d);
 export function fixPixel(s) {
   const x = s && typeof s === 'object' ? s : {}, d = DEFAULT;
-  return { hair: has(HAIR, x.hair) ? x.hair : d.hair, hc: idx(x.hc, DYE, d.hc), skin: idx(x.skin, SKIN, d.skin), eye: has(EYE, x.eye) ? x.eye : d.eye, ec: idx(x.ec, IRIS, d.ec), face: has(FACE, x.face) ? x.face : d.face, top: has(TOP, x.top) ? x.top : d.top, tc: idx(x.tc, CLOTH, d.tc), low: has(LOW, x.low) ? x.low : d.low, lc: idx(x.lc, CLOTH, d.lc), acc: (Array.isArray(x.acc) ? x.acc : []).filter((a) => has(ACC, a) && a !== 'none').slice(0, 3) };
+  return { hair: has(HAIR, x.hair) ? x.hair : d.hair, hc: idx(x.hc, DYE, d.hc), skin: idx(x.skin, SKIN, d.skin), eye: has(EYE, x.eye) ? x.eye : d.eye, ec: idx(x.ec, IRIS, d.ec), face: has(FACE, x.face) ? x.face : d.face, top: has(TOP, x.top) ? x.top : d.top, tc: idx(x.tc, CLOTH, d.tc), low: has(LOW, x.low) ? x.low : d.low, lc: idx(x.lc, CLOTH, d.lc), acc: (Array.isArray(x.acc) ? x.acc : []).filter((a) => has(ACC, a) && a !== 'none').slice(0, 3), ...(has(POSE, x.pose) && x.pose !== 'stand' ? { pose: x.pose } : {}) };
 }
 export const randomPixel = () => { const r = (n) => Math.floor(Math.random() * n), k = (T) => Object.keys(T)[r(Object.keys(T).length)]; return fixPixel({ hair: k(HAIR), hc: r(DYE.length), skin: r(3), eye: k(EYE), ec: r(IRIS.length), face: k(FACE), top: k(TOP), tc: r(CLOTH.length), low: k(LOW), lc: r(CLOTH.length), acc: [k(ACC)] }); };
 
@@ -46,8 +47,8 @@ const tones = (c) => { const b = hex(c); return { l: step(b, .07), a: b, s: step
 const rows = (p, y0, halves, c) => halves.forEach((w, i) => { for (let x = 16 - w; x < 16 + w; x++) p.set(x, y0 + i, typeof c === 'function' ? c(x, i, w) : c); });
 const mirror = (p, pts, c) => { for (const [x, y] of pts) p.set(x, y, c).set(31 - x, y, c); };
 
-export function pixelPix(spec, pose = 'stand') {
-  const s = fixPixel(spec), S = tones(SKIN[s.skin]), H = tones(DYE[s.hc]), T = tones(CLOTH[s.tc]), L = tones(CLOTH[s.lc]), hair = HAIR[s.hair], W = tones('#F5F3EE'), ink = hex('#2A2430'), acc = new Set(s.acc), I = tones(IRIS[s.ec]);
+export function pixelPix(spec, pose) {
+  const s = fixPixel(spec), at = pose && pose !== 'bust' ? pose : s.pose || 'stand', S = tones(SKIN[s.skin]), H = tones(DYE[s.hc]), T = tones(CLOTH[s.tc]), L = tones(CLOTH[s.lc]), hair = HAIR[s.hair], W = tones('#F5F3EE'), ink = hex('#2A2430'), acc = new Set(s.acc), I = tones(IRIS[s.ec]);
   const p = new Pix(32, 48), put = (f) => { const q = new Pix(32, 48); f(q); q.outline((c) => step(c, -.27)); p.blit(q, 0, 0); }, shade = (R, w0 = 0) => (x, i, w) => (x < 16 - w + 1 + w0 ? R.s : x >= 16 + w - 2 - w0 ? R.s : R.a);
   // 後面的頭髮、尾巴
   put((q) => {
@@ -57,7 +58,7 @@ export function pixelPix(spec, pose = 'stand') {
     if (hair.bun) for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) if (x * x + y * y < 18) q.set(16 + x, 4 + y, x + y > 2 ? H.s : x + y < -3 ? H.l : H.a);
   });
   // 腿與下身
-  put((q) => {
+  if (at !== 'sit') put((q) => {
     const bare = ['short', 'skirt', 'stripe'].includes(s.low), leg = (R, y, n) => { for (let i = 0; i < n; i++) { q.rect(12, y + i, 3, 1, R.a).rect(17, y + i, 3, 1, R.a); q.set(12, y + i, R.s).set(19, y + i, R.s); } };
     if (s.low === 'long' || s.top === 'dress') rows(q, 36, s.top === 'dress' ? [6, 7, 7, 8] : [6, 6, 7, 7, 7, 8, 8, 8], (x, i, w) => ((x + 1) % 4 === 0 ? (s.top === 'dress' ? T : L).s : (s.top === 'dress' ? T : L).a));
     if (s.top === 'dress') leg(S, 40, 5); else if (bare) leg(S, 38, 7); else if (s.low !== 'long') leg(L, 37, 8); else leg(S, 44, 1);
@@ -88,6 +89,10 @@ export function pixelPix(spec, pose = 'stand') {
     if (t === 'overall') { rows(q, 27, [6, 6, 6, 6], W.a); q.rect(14, 27, 4, 1, S.a); mirror(q, [[12, 28], [12, 29], [12, 30]], T.a); rows(q, 31, [4], T.a); q.rect(8, 29, 2, 7, W.a).rect(22, 29, 2, 7, W.a); q.rect(14, 33, 4, 2, T.s); }
     if (t === 'cape') { rows(q, 27, [5, 7, 8, 9, 9, 9, 9, 9], (x, i, w) => (x === 16 - w || x === 15 + w || (x + 2) % 5 === 0 ? T.s : T.a)); q.rect(15, 28, 2, 2, tones('#C9A227').a); }
     if (t === 'dress') { rows(q, 27, [3, 2], W.a); q.rect(15, 27, 2, 1, S.a); q.rect(11, 32, 10, 1, T.d); }
+    // 舉起來的手、叉腰的手：先擦掉垂著的，再畫新的
+    const off = (x) => { if (t !== 'cape') q.rect(x, 28, 3, 9, 0); }, sleeve = t === 'overall' ? W : T, bare = t === 'tee' ? S : sleeve;
+    if (at === 'wave') { off(22); [[22, 28], [22, 29], [23, 27], [23, 28], [24, 26], [24, 27]].forEach(([x, y]) => q.set(x, y, sleeve.a)); [[25, 25], [25, 26], [26, 24], [26, 25], [27, 23], [27, 24]].forEach(([x, y]) => q.set(x, y, bare.a)); q.rect(27, 20, 3, 3, S.a).set(28, 19, S.a); }
+    if (at === 'hip') { off(7); off(22); mirror(q, [[9, 28], [8, 29], [9, 29], [7, 30], [8, 30]], sleeve.a); mirror(q, [[6, 31], [7, 31], [6, 32], [7, 32], [7, 33], [8, 33]], bare.a); mirror(q, [[8, 34], [9, 34]], S.a); }
     if (acc.has('scarf')) { const c = tones('#B5515F'); rows(q, 25, [5, 6, 5], c.a); q.rect(18, 28, 3, 6, c.a).rect(18, 32, 3, 1, c.s); }
   });
   // 頭
@@ -131,6 +136,12 @@ export function pixelPix(spec, pose = 'stand') {
   if (acc.has('mask')) { const m = tones('#EDEFF2'); rows(e, 21, [7, 7, 6, 5], (x, i) => (i === 1 ? m.s : m.a)); mirror(e, [[8, 20], [7, 19]], m.s); }
   if (acc.has('patch')) { e.rect(18, 17, 5, 4, ink); for (let i = 0; i < 7; i++) e.set(17 - i * 1.4, 16 - i * .5, ink); }
   p.blit(e, 0, 0);
+  if (at === 'sit') {   // 坐著：上半身往下移，腿往前伸
+    const q = new Pix(32, 48), g = new Pix(32, 48); q.blit(p, 0, 6); const skirt = ['skirt', 'long', 'stripe'].includes(s.low) || s.top === 'dress', R = s.top === 'dress' ? T : L, foot = tones(s.low === 'boots' ? '#4A3A36' : '#3A3844');
+    for (const x of [11, 17]) g.rect(x, 41, 4, 4, ['short', 'skirt', 'stripe'].includes(s.low) || s.top === 'dress' ? S.a : L.a).rect(x, 44, 4, 3, foot.a).rect(x, 44, 4, 1, foot.l);
+    if (skirt) rows(g, 40, [7, 8, 8], (x) => (x % 3 === 0 ? R.s : R.a)); else g.rect(10, 40, 12, 2, L.a);
+    g.outline((c) => step(c, -.27)); q.blit(g, 0, 0); return pose === 'bust' ? q.crop(0, 6, 32, 34) : q;
+  }
   return pose === 'bust' ? p.crop(0, 0, 32, 34) : p;
 }
-export function drawPixel(canvas, spec, { scale = 4, pose = 'stand' } = {}) { show(canvas, pixelPix(spec, pose), { css: scale }); return canvas; }
+export function drawPixel(canvas, spec, { scale = 4, pose } = {}) { show(canvas, pixelPix(spec, pose), { css: scale }); return canvas; }

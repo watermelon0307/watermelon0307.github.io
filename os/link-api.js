@@ -186,6 +186,10 @@
         ME = null;
         if (e.code === 'MISSING') return { state: 'notDeployed', msg: '伺服器那邊還沒準備好。開通之後，這裡就能加好友。' };
         if (e.code === 'AUTH' || e.code === 'LINK_AUTH') return { state: 'signedOut', msg: '登入過期了，請重新登入 WARMTH 帳號。' };
+        if (e.code === 'LINK_HELD') return { state: 'held', msg: e.message };   // 檢舉處理後停用：帳號安全、匯出、註銷仍可開
+        if (e.code === 'LINK_SECOND') {   // 別台開了兩步驟驗證：在外殼問一次 6 位數，過了再開
+          return Promise.resolve(Y && Y.provider && Y.provider()).then(function (P) { return P && P.secondFactor && P.secondFactor.ask(); }).then(function (ok) { if (!ok) throw e; readyP = null; return ready(true); }).catch(function () { return { state: 'signedOut', msg: '請重新登入，並完成兩步驟驗證。' }; });
+        }
         if (e.code === 'NET') return { state: 'offline', msg: '現在連不上伺服器。檢查一下網路，再試一次。' };
         return { state: 'offline', msg: e.message || '現在用不了，等一下再試。' };
       });
@@ -243,8 +247,22 @@
   }
   function compress(file) { return shrink(file, 1280, 400 * 1024 - 2048); }
   function avatarFrom(src, max) { if (!src) return Promise.resolve(''); return shrink(src, 256, (max || 190 * 1024), true).then(function (r) { return r.img; }); }
-  /** 表情：縮到 200 以內、100 KB 以內（動圖只留第一格） */
-  function stickerFrom(src) { return shrink(src, 200, 96 * 1024).then(function (r) { return r.img; }); }
+  /** 表情：縮到 200 以內、100 KB 以內（動圖只留第一格）。透明的地方要留著，所以存 PNG，太大才用 WebP；都不行才退回白底 JPEG */
+  function stickerFrom(src) {
+    return blobURL(src).then(function (b) {
+      return loadImage(b.url).then(function (im) {
+        var out = '', max = 96 * 1024;
+        for (var s = 200; s >= 96 && !out; s = Math.round(s * 0.8)) {
+          var k = Math.min(1, s / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.naturalWidth * k)); cv.height = Math.max(1, Math.round(im.naturalHeight * k));
+          var g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, cv.width, cv.height);
+          var png = cv.toDataURL('image/png'); if (png.length <= max) { out = png; break; }
+          var webp = cv.toDataURL('image/webp', 0.86); if (/^data:image\/webp/.test(webp) && webp.length <= max) out = webp;
+        }
+        if (b.revoke) try { URL.revokeObjectURL(b.url); } catch (e) { /* 略過 */ }
+        return out && IMG_RE.test(out) ? out : shrink(src, 200, max).then(function (r) { return r.img; });
+      });
+    });
+  }
 
   // Server signals never carry message content. Do not advance a cursor on a socket event.
   function listen(cb) {
@@ -463,7 +481,7 @@
     me: function () { return bound === account() ? ME : null; },
     session: session, protectedMode, protect, voiceRoute,
     rpc: rpc, tidy: tidy,
-    okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, clientId: cid,
+    okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, imageOf: blobURL, clientId: cid,
     hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
     // 名片
     setProfile: function (nick, avatar) { return rpc('profile_set', { p_nick: nick == null ? null : nick, p_avatar: avatar == null ? null : avatar }).then(function (m) { ME = m; return m; }); },

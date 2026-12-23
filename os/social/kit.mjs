@@ -105,13 +105,14 @@ export const chips = (options, value, onchange, o = {}) => {
   return h('div.so-chips', { class: [o.line && 'line'], role: o.multi ? 'group' : 'radiogroup', key: o.key, 'aria-label': o.label }, options.map(([v, label, glyph]) => h('button.so-chip', { key: str(v), role: o.multi ? undefined : 'radio', 'aria-pressed': o.multi ? has(v) : undefined, 'aria-checked': o.multi ? undefined : has(v), onclick: () => { if (o.multi) onchange(has(v) ? value.filter((x) => x !== v) : [...(value || []), v].slice(0, o.max || 99)); else if (!has(v) || o.off) onchange(has(v) ? null : v); } }, glyph && icon(glyph), h('span.so-clip', label))), o.tail);
 };
 export const stepper = (value, onchange, o = {}) => { const lo = o.min ?? 0, hi = o.max ?? 99, st = o.step || 1; return h('div.so-step', { key: o.key, role: 'group', 'aria-label': o.label }, h('button', { 'aria-label': '減少', disabled: value <= lo, onclick: () => onchange(Math.max(lo, value - st)) }, icon('minus')), h('output', String(value)), h('button', { 'aria-label': '增加', disabled: value >= hi, onclick: () => onchange(Math.min(hi, value + st)) }, icon('plus'))); };
-export const range = (value, onchange, o = {}) => h('input.so-range', { type: 'range', key: o.key, min: o.min ?? 0, max: o.max ?? 100, step: o.step || 1, value: str(value), 'aria-label': o.label, 'data-no-press': '', oninput: (e) => onchange(+e.currentTarget.value, false), onchange: (e) => onchange(+e.currentTarget.value, true) });
+const run = (v, o) => { const a = o.min ?? 0, b = o.max ?? 100; return Math.round(((+v - a) / (b - a || 1)) * 1000) / 10 + '%'; };   // 滑到哪裡，畫已經走過的那一段
+export const range = (value, onchange, o = {}) => h('input.so-range', { type: 'range', key: o.key, min: o.min ?? 0, max: o.max ?? 100, step: o.step || 1, value: str(value), style: { '--v': run(value, o) }, 'aria-label': o.label, 'data-no-press': '', oninput: (e) => { e.currentTarget.style.setProperty('--v', run(e.currentTarget.value, o)); onchange(+e.currentTarget.value, false); }, onchange: (e) => onchange(+e.currentTarget.value, true) });
 
 // ---------- 空的、讀取中、出錯 ----------
 /** 空的時候：一句標題、一句話、最多一個動作 */
 export const empty = (o) => h('div.so-empty', { key: o.key || 'empty', class: o.small && 'small' }, o.icon && icon(o.icon), o.title && h('h2', o.title), o.text && h('p', o.text), o.action && btn(o.action.label, o.action.onclick, { kind: o.action.kind || 'main', icon: o.action.icon }));
 export const waiting = (text = '打開中…') => h('p.so-wait', { role: 'status', key: 'wait' }, text);
-export const broken = (e, retry) => empty({ key: 'broken', icon: e?.code === 'NET' ? 'cloud-off' : e?.code === 'MISSING' ? 'hourglass' : 'circle-alert', title: e?.code === 'NET' ? '連不上伺服器' : e?.code === 'MISSING' ? '這個功能還沒開通' : '沒有打開', text: explain(e), action: retry && e?.code !== 'MISSING' ? { label: '再試一次', onclick: retry, kind: 'ghost' } : null });
+export const broken = (e, retry) => e?.code === 'LINK_HELD' ? empty({ key: 'broken', icon: 'ban', title: '好友功能已停用', text: explain(e).replace(/^好友功能已停用，?/, ''), action: { label: '查看處理結果', onclick: () => window.WOS?.go?.('Social.html#safety') } }) : empty({ key: 'broken', icon: e?.code === 'NET' ? 'cloud-off' : e?.code === 'MISSING' ? 'hourglass' : 'circle-alert', title: e?.code === 'NET' ? '連不上伺服器' : e?.code === 'MISSING' ? '這個功能還沒開通' : '沒有打開', text: explain(e), action: retry && e?.code !== 'MISSING' ? { label: '再試一次', onclick: retry, kind: 'ghost' } : null });
 /** 任何錯誤 → 一句看得懂、知道怎麼辦的話 */
 export function explain(e) {
   if (!e) return '沒有成功，等一下再試。';
@@ -323,3 +324,5 @@ export async function copy(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { /* 沒權限時改用舊方法 */ }
   const t = h('textarea', { value: text, style: { position: 'fixed', opacity: 0 } }); document.body.append(t); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; } t.remove(); return ok;
 }
+// 每個人穿的頭像框：掛在 avatar.wear 上，載不到就是一般頭像
+import('../profile/wear.mjs').catch(() => {});

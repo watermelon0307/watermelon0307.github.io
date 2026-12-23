@@ -37,6 +37,7 @@ const S = {
   report: () => import('./report.mjs').then((m) => m.openReport),               // { user, kind, ref, name }：檢舉（帳號、動態、名片、坑單…共用）
   // ---- 聊天（os/social，聊天組）----
   search: () => import('./search.mjs').then((m) => m.openSearch),               // { room }：查找聊天記錄；不給 room 就找全部
+  gifts: () => import('../link/gifts.mjs').then((m) => m.openGifts),            // { user }：收到的禮物；不給 user 是我的
   favorites: () => import('./favorites.mjs').then((m) => m.openFavorites),      // 我的收藏
   bookmarks: () => import('./bookmarks.mjs').then((m) => m.openBookmarks),      // { room }：書籤目錄
   group: () => import('./group.mjs').then((m) => m.openGroup),                  // { room }：群組設定、頻道、身分組、審核
@@ -63,6 +64,7 @@ const S = {
   asks: () => import('../profile/asks.mjs').then((m) => m.openAsks),            // { id, msg } 一份問卷；不給就是我的問卷；{ create }
   outfit: () => import('../profile/outfit.mjs').then((m) => m.openOutfit),      // { tab }：頭像框、氣泡、背景、進場特效、像素形象、表情包
   workshop: () => import('../profile/workshop.mjs').then((m) => m.openWorkshop),
+  theme: () => import('../profile/workshop.mjs').then((m) => m.openTheme),      // { id }
   // ---- 朋友圈（os/moments）----
   moment: () => import('../moments/post.mjs').then((m) => m.openMoment),        // { id }：看一則真人動態
   compose: () => import('../moments/compose.mjs').then((m) => m.openCompose),   // { type, … }：發動態（遊戲成績、OC、進度會帶內容進來）

@@ -2059,7 +2059,7 @@
     add(main, [topbar(i.kind === 'group' ? '群聊資訊' : '聊天資訊'), body]);
     // 三個地方共用的兩段：找東西、這個聊天室的樣子與資料
     var finds = function () { var n = C.mine; return el('div.lk-list', null, [kv('查找聊天記錄', null, 'search')].concat(ACT.bookmarks ? [kv('書籤目錄', n?.books.size || '', 'bookmarks'), kv('訊息串', n?.threads.length ? n.threads.length + ' 個未讀' : '', 'threads'), kv('定時訊息', n?.later.fail ? '沒有送出' : n?.later.n || '', 'later-list')] : [], [kv(ACT.bookmarks ? '我的收藏' : '本聊天室收藏', null, 'saved')])); };
-    var looks = function () { return el('div.lk-list', null, [kv('氣泡工坊', null, 'bubble'), kv('聊天背景', hasBg ? '已設定' : '', 'bg-set'), hasBg ? kv('恢復預設背景', null, 'bg-clear', null, { plain: true }) : null, kv('AI 授權與世界書', null, 'scope'), kv('匯出文字紀錄', null, 'export')]); };
+    var looks = function () { return el('div.lk-list', null, [...(ext.skin?.rows(C)?.map(function (x) { return kv(x[0], x[1], x[2]); }) || [kv('氣泡工坊', null, 'bubble'), kv('聊天背景', hasBg ? '已設定' : '', 'bg-set'), hasBg ? kv('恢復預設背景', null, 'bg-clear', null, { plain: true }) : null]), kv('AI 授權與世界書', null, 'scope'), kv('匯出文字紀錄', null, 'export')]); };
     var quiet = function () { return el('div.lk-list', null, [sw('消息免打擾', '', i.me.muted, 'tg-mute'), sw('置頂聊天', '', i.me.pinned, 'tg-pin')]); };
     var more = each(ext.infos, i, C), at = function (where) { return more.filter(function (x) { return (x.at || 'main') === where; }).map(function (x) { return x.node || x; }); };
     add(body, at('head'));

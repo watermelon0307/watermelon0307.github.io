@@ -392,11 +392,11 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 .lk-board {display:grid;grid-template-columns:repeat(3,72px);gap:5px}
 #lkroot .lk-board button {width:72px;height:72px;border-radius:16px;text-align:center;background:var(--acc-soft);font:500 32px var(--serif);color:var(--ink)}
 #lkroot .lk-board button:enabled {box-shadow:var(--edge);background:var(--surface2)}
-#lkroot .custom-bubbles .lk-msg:not(.bot) .lk-bub:not(.xp-bub) {
+#lkroot .custom-bubbles .lk-msg:not(.bot, .bsh) .lk-bub:not(.xp-bub) {
   color:var(--bubble-theirs-ink);background:color-mix(in srgb,var(--bubble-theirs) var(--bubble-opacity),transparent);
   border-radius:var(--bubble-radius)
 }
-#lkroot .custom-bubbles .lk-msg.me .lk-bub {color:var(--bubble-mine-ink);background:color-mix(in srgb,var(--bubble-mine) var(--bubble-opacity),transparent)}
+#lkroot .custom-bubbles .lk-msg.me:not(.bsh) .lk-bub {color:var(--bubble-mine-ink);background:color-mix(in srgb,var(--bubble-mine) var(--bubble-opacity),transparent)}
 .lk-qr {display:block;width:198px;max-width:100%;margin:auto;border-radius:14px;background:white}
 .lk-room-title,.lk-seats,.lk-stage {margin-bottom:14px}
 .lk-media video {max-height:200px;border-radius:14px}

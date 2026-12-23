@@ -1,0 +1,23 @@
+/* 聊天室的裝扮 */
+/* 穿著氣泡的那一則：借用氣泡造型的 class，但排版照聊天室的 */
+#lkroot .lk-msg.bsh { flex-direction: row; gap: 8px; width: auto; font-size: inherit; line-height: inherit; text-align: inherit; } #lkroot .lk-msg.me.bsh { flex-direction: row-reverse; } #lkroot .lk-msg.bsh > .lk-col.bsh-r { display: flex; flex-direction: column; } #lkroot .lk-msg.bsh > .lk-col.them { align-items: flex-start; } #lkroot .lk-msg.bsh > .lk-col.me { align-items: flex-end; }
+#lkroot .lk-msg.bsh .lk-bub.bsh-b { max-width: 100%; min-height: 38px; font-size: 15px; line-height: 1.55; }
+#lkroot .lk-msg.bsh .them > .lk-bub.bsh-b { color: var(--ob-ti); } #lkroot .lk-msg.bsh .me > .lk-bub.bsh-b { color: var(--ob-mi); }
+#lkroot .lk-msg.bsh .them > .lk-bub.bb { padding: var(--ob-pv) var(--ob-ph); border-radius: var(--ob-r); background: var(--ob-tb); border: var(--ob-tl, 0); box-shadow: var(--ob-ts, none); } #lkroot .lk-msg.bsh .me > .lk-bub.bb { padding: var(--ob-pv) var(--ob-ph); border-radius: var(--ob-r); background: var(--ob-mb); border: var(--ob-ml, 0); box-shadow: var(--ob-ms, none); }
+#lkroot .lk-msg.bsh.bb-sharp .them > .bb { border-bottom-left-radius: 4px; } #lkroot .lk-msg.bsh.bb-sharp .me > .bb { border-bottom-right-radius: 4px; } #lkroot .lk-msg.bsh.bb-corner .them > .bb { border-top-left-radius: 5px; } #lkroot .lk-msg.bsh.bb-corner .me > .bb { border-top-right-radius: 5px; }
+#lkroot .lk-msg.bsh .lk-bub:not(.bb) { background: var(--ob-tb); border-radius: 18px; box-shadow: none; } #lkroot .lk-msg.bsh .me > .lk-bub:not(.bb) { background: var(--ob-mb); }
+/* 背景上的字：照背景深淺換，不加底板 */
+:is(.lk-bg, .sw-card > .th) > .bd { position: absolute; inset: 0; }
+.lk-chatwrap.sw-l :is(.lk-sep, .lk-sys, .lk-older, .lk-st, .lk-who, .lk-empty) { color: #44536c; --ink: #22304a; --ink2: #44536c; --ink3: #44536c; } .lk-chatwrap.sw-l :is(.lk-sep, .lk-st, .lk-who) { text-shadow: 0 0 5px rgba(255, 255, 255, .9); }
+.lk-chatwrap.sw-d :is(.lk-sep, .lk-sys, .lk-older, .lk-st, .lk-who, .lk-empty) { color: #e8eef8; --ink: #fff; --ink2: #e8eef8; --ink3: #e8eef8; } .lk-chatwrap.sw-d :is(.lk-sep, .lk-st, .lk-who) { text-shadow: 0 0 5px rgba(10, 18, 34, .75); }
+.lk-chatwrap:is(.sw-l, .sw-d) .lk-st.bad { padding: 2px 8px; border-radius: 10px; background: var(--solid); color: var(--bad); text-shadow: none; }
+/* 表情 */
+#lkroot .sw-st { width: var(--w, 132px); height: var(--h, 132px); border-radius: 0; font-size: 13px; } .sw-st > .sk-a { width: 100%; height: 100%; } #lkroot .sw-st img { width: 100%; height: 100%; max-width: none; max-height: none; border-radius: 0; object-fit: contain; }
+.sk-a { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-width: 0; overflow: hidden; font-size: 12px; line-height: 1.3; color: var(--ink3); } .sk-a > img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#lkroot .lk-stks button > .sk-a { width: 100%; height: 100%; padding: 4px; }
+.sw-tabs { display: flex; gap: 4px; margin: 8px -4px 0; overflow-x: auto; scrollbar-width: none; } .sw-tabs::-webkit-scrollbar { display: none; } .sw-tabs > button { flex: none; width: 44px; height: 44px; padding: 7px; border-radius: 13px; display: grid; place-items: center; } .sw-tabs > button[aria-selected="true"] { background: var(--surface2); box-shadow: inset 0 0 0 1px var(--line); } .sw-tabs > .i { color: var(--ink2); } .sw-tabs .sk-a { width: 100%; height: 100%; }
+.sw-tabs svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .sw-no { display: grid; justify-items: center; gap: 12px; padding: 18px 0 14px; } .sw-no > p { margin: 0; color: var(--ink2); font-size: 14px; }
+/* 卡片 */
+#lkroot .sw-card { display: block; width: 214px; max-width: 100%; border-radius: 16px; overflow: hidden; text-align: left; color: var(--ink); background: var(--solid); box-shadow: inset 0 0 0 1px var(--line); } .sw-card .tx { display: grid; gap: 3px; padding: 11px 14px 12px; } .sw-card b { font-size: 14.5px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; } .sw-card small { font-size: 12.5px; color: var(--ink2); }
+.sw-card .pk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 10px 10px 0; } .sw-card .pk > .sk-a { aspect-ratio: 1; } .sw-card > .th { position: relative; display: block; height: 118px; overflow: hidden; } .sw-card > .th .of-sc.mini { border-radius: 0; } .sw-card.bg > .th { height: 128px; }
+.sw-card .go { display: flex; gap: 8px; margin-top: 8px; } .sw-card .go > button { flex: 1; text-align: center; min-height: 40px; border-radius: 13px; font-size: 14px; font-weight: 600; color: var(--ink2); background: var(--surface2); } .sw-card .go > .y { color: var(--btn-ink); background: var(--btn); }

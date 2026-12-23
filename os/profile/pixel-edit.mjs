@@ -2,24 +2,26 @@
 //   pixelEditor({ stage, v, set, redraw }) → 節點     v＝pixel.mjs 的 spec＋sg（簽名筆畫）；改一下就 set(新的)
 //   signPad(v, set)                                    手寫簽名板；存「x,y x,y;…」，240×96 的格子，最多 1200 字
 import { h, btn, chips, css, icon } from '../social/kit.mjs';
-import { SKIN, DYE, CLOTH, IRIS, HAIR, EYE, FACE, TOP, LOW, ACC, DEFAULT, fixPixel, randomPixel, drawPixel } from './pixel.mjs';
+import { SKIN, DYE, CLOTH, IRIS, HAIR, EYE, FACE, TOP, LOW, ACC, POSE, DEFAULT, fixPixel, randomPixel, drawPixel } from './pixel.mjs';
 await css(import.meta.url, './edit-pixel.css');
 
-const TABS = [['hair', '髮型', HAIR, [['hc', '髮色', DYE]]], ['face', '臉', FACE, [['skin', '膚色', SKIN]]], ['eye', '眼睛', EYE, [['ec', '眼睛顏色', IRIS]]], ['top', '上衣', TOP, [['tc', '上衣顏色', CLOTH]]], ['low', '下身', LOW, [['lc', '下身顏色', CLOTH]]], ['acc', '配件', ACC, []], ['sign', '簽名', null, []]];
+const TABS = [['hair', '髮型', HAIR, [['hc', '髮色', DYE]]], ['face', '臉', FACE, [['skin', '膚色', SKIN]]], ['eye', '眼睛', EYE, [['ec', '眼睛顏色', IRIS]]], ['top', '上衣', TOP, [['tc', '上衣顏色', CLOTH]]], ['low', '下身', LOW, [['lc', '下身顏色', CLOTH]]], ['acc', '配件', ACC, []], ['pose', '姿勢', POSE, []], ['sign', '簽名', null, []]];
 const nameOf = (x) => (typeof x === 'string' ? x : x.n);
 let tab = 'hair';
 const pic = (spec, scale, pose) => h('canvas', { key: scale + pose + JSON.stringify(spec), keep: true, 'aria-hidden': 'true', ref: (el) => { if (!el.dataset.on) { el.dataset.on = 1; drawPixel(el, spec, { scale, pose }); } } });
 
-export function pixelEditor({ v, set, redraw }) {
+/** only＝裝扮間用：不要簽名、不要上面那張大圖 */
+export function pixelEditor({ v, set, redraw, only = false }) {
+  if (only && tab === 'sign') tab = 'hair';
   const s = fixPixel(v || DEFAULT), sg = typeof v?.sg === 'string' ? v.sg : '', put = (x) => { set({ ...s, ...(sg ? { sg } : {}), ...x }); }, [key, , T, dyes] = TABS.find((x) => x[0] === tab);
-  const picked = (k) => (key === 'acc' ? (k === 'none' ? !s.acc.length : s.acc.includes(k)) : s[key] === k);
+  const picked = (k) => (key === 'acc' ? (k === 'none' ? !s.acc.length : s.acc.includes(k)) : (s[key] || 'stand') === k);
   const with_ = (k) => (key === 'acc' ? { ...s, acc: k === 'none' ? [] : [k] } : { ...s, [key]: k });
   const tapOn = (k) => { if (key !== 'acc') return put({ [key]: k }); if (k === 'none') return put({ acc: [] }); put({ acc: s.acc.includes(k) ? s.acc.filter((x) => x !== k) : [...s.acc, k].slice(-3) }); };
   return [
-    h('div.px-top', { key: 'top' }, h('div.px-me', pic(s, 4, 'stand')), h('div.px-act', btn('隨機搭配', () => put(randomPixel()), { icon: 'shuffle', small: true }), v && btn('移除', () => set(null), { kind: 'text', small: true }))),
-    chips(TABS.map(([k, t]) => [k, t]), tab, (k) => { tab = k; redraw(); }, { line: true, key: 'tabs', label: '部位' }),
+    !only && h('div.px-top', { key: 'top' }, h('div.px-me', pic(s, 4)), h('div.px-act', btn('隨機搭配', () => put(randomPixel()), { icon: 'shuffle', small: true }), v && btn('移除', () => set(null), { kind: 'text', small: true }))),
+    chips(TABS.filter(([k]) => !only || k !== 'sign').map(([k, t]) => [k, t]), tab, (k) => { tab = k; redraw(); }, { line: true, key: 'tabs', label: '部位' }),
     dyes.map(([k, label, L]) => h('div.px-dye', { key: k, role: 'radiogroup', 'aria-label': label }, L.map((c, i) => h('button', { key: i, role: 'radio', 'aria-checked': s[k] === i, 'aria-label': label + ' ' + (i + 1), style: { '--c': c }, onclick: () => put({ [k]: i }) })))),
-    T ? h('div.px-grid', { key: 'g' + key }, Object.entries(T).map(([k, x]) => h('button', { key: k, 'aria-pressed': picked(k), onclick: () => tapOn(k) }, pic(with_(k), 2, ['top', 'low'].includes(key) ? 'stand' : 'bust'), h('span', nameOf(x))))) : signPad(sg, (t) => { const n = { ...s, sg: t }; if (!t) delete n.sg; set(n); })
+    T ? h('div.px-grid', { key: 'g' + key }, Object.entries(T).map(([k, x]) => h('button', { key: k, 'aria-pressed': picked(k), onclick: () => tapOn(k) }, pic(with_(k), 2, key === 'pose' ? k : ['top', 'low'].includes(key) ? 'stand' : 'bust'), h('span', nameOf(x))))) : signPad(sg, (t) => { const n = { ...s, sg: t }; if (!t) delete n.sg; set(n); })
   ];
 }
 

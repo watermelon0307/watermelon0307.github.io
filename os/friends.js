@@ -406,3 +406,5 @@
     };
   };
 })();
+// 真人頭像戴上 TA 穿的頭像框（os/profile/wear.mjs；載不到就是原本的頭像）
+import('./profile/wear.mjs').then(m => m.wearFaces(document.body)).catch(() => {});

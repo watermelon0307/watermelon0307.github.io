@@ -28,9 +28,9 @@ export const moodText = (m) => (m ? [m.emoji, m.text || MOODS[m.key]?.[1]].filte
 const HEX = /^#[0-9a-f]{6}$/i, dead = new Set();   // 讀不到的背景圖：這次不再試
 /** 頭像、名字、虹信號、個性簽名。look 是主要名片的樣子（有背景圖就放在上面，主題色用在簽名前面那一小段） */
 export function hero(p, { stage, size = 76, look } = {}) {
-  const img = look?.bg?.img || (typeof look?.bg === 'string' ? look.bg : ''), mine = HEX.test(look?.accent || '') ? look.accent : null;
+  const img = look?.bg?.img || (typeof look?.bg === 'string' ? look.bg : ''), own = HEX.test(look?.accent || ''), mine = own ? look.accent : avatar.look?.(p.id)?.acc || null;   // 名片沒選主題色就用裝扮的名片色
   const pic = /^[0-9a-f-]{36}$/.test(img) && !dead.has(img) && h('div.ps-cover', { key: 'cover' + img, keep: true, ref: (el) => { if (el.__got) return; el.__got = true; mediaURL(img).then((u) => el.append(h('img', { src: u })), () => { dead.add(img); el.remove(); }); } });
-  return [pic, h('div.ps-hero', { key: 'hero', style: mine ? { '--mine': mine } : null }, avatar(p, size), h('h2.nm', name(nameOf(p))),
+  return [pic, h('div.ps-hero', { key: 'hero', data: own ? null : { acc: p.id }, style: mine ? { '--mine': mine } : null }, avatar(p, size), h('h2.nm', name(nameOf(p))),
     h('div.meta', p.remark && p.nickname !== p.remark && h('span.so-clip', '暱稱：', name(p.nickname)),
       p.handle && h('button.ps-id', { 'aria-label': '複製虹信號 ' + p.handle, onclick: async () => stage?.toast((await copy(p.handle)) ? '已複製虹信號' : '複製不了，請長按選取') }, h('span.so-clip', '虹信號：', name(p.handle)), icon('copy')),
       p.mood && h('span', { style: { marginTop: '6px' } }, tag(moodText(p.mood), { quiet: true }))),

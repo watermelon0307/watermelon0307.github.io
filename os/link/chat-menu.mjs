@@ -6,7 +6,7 @@ import { h, icon } from '../social/kit.mjs';
 export const FACES = ['👍', '❤️', '😂', '😮', '😢', '🙏'];   // 伺服器只收這六個
 const TALK = ['text', 'voice', 'asset', 'image', 'sticker', 'bot', 'card'];
 // 排前面的先出現；一則訊息沒有的就跳過，前六個放第一頁
-const RANK = ['quote', 'copy', 'forward', 'favorite', 'pick', 'recall', 'translate', 'totext', 'edit', 'remind', 'bookmark', 'thread', 'pin', 'correct'];
+const RANK = ['quote', 'copy', 'forward', 'favorite', 'stk-keep', 'pick', 'recall', 'translate', 'totext', 'edit', 'remind', 'bookmark', 'thread', 'pin', 'correct'];
 const rank = (x) => { const i = RANK.indexOf(x.id); return x.id === 'report' ? 99 : i < 0 ? 50 : i; };
 const FIRST = 6, FACE_H = 48, GAP = 8;
 
@@ -26,6 +26,7 @@ export default function (X) {
     const skin = h('div.lkc-skin', h('div.lk-msg', { class: row.className.replace(/\b(lk-msg|hi|picked)\b/g, '') }, h('div.lk-col', copy)));
     skin.classList.add(...[...main.classList].filter((c) => !/^(lk-main|in|v-.+|lkc-.+)$/.test(c)));
     for (const k of main.style) if (k.startsWith('--')) skin.style.setProperty(k, main.style.getPropertyValue(k));
+    const col = node.closest('.lk-col'); if (col && row.classList.contains('bsh')) { skin.querySelector('.lk-col').className = col.className; for (const k of row.style) if (k.startsWith('--')) skin.style.setProperty(k, row.style.getPropertyValue(k)); }   // 穿著氣泡的
     return skin;
   }
 
