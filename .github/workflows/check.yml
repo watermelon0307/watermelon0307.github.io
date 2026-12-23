@@ -209,6 +209,11 @@ jobs:
           ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs
           node tools/check/review-2027.e2e.mjs
           node tools/check/chat-styles.test.mjs
+          # 其他聊天室（群聊、好友聊天）跟著聊天主題：六種主題 × 日夜、即時換、自己選色的群不變、自己的氣泡
+          node --check os/group-look.js
+          node tools/check/group-look.test.mjs
+          node tools/check/group-look.e2e.mjs
+          node tools/check/island-skins.test.mjs
           node tools/look-test/look.test.mjs
           node tools/look-test/look.e2e.mjs
           node tools/look-test/look-safe.e2e.mjs
@@ -240,6 +245,7 @@ jobs:
           node tools/check/lock-screen.e2e.mjs
           # 通知中心與控制中心：主畫面頂端往下拉／小膠囊／靈動島往下滑，真的訊息與待辦、暫停與勿擾開關、身分隔離（390×844、820×1180）
           node tools/perf-test/notify-center.e2e.mjs
+          node tools/check/island-skins.e2e.mjs
           node tools/check/life-calendar.e2e.mjs
           # 設定 › 待辦與行事曆：真的待辦、本週＝行事曆 API、TA 加的寫是誰加的、關掉「讓 TA 知道你的行程」後送給模型的內容沒有待辦（手機與 iPad）
           node tools/perf-test/todos.e2e.mjs

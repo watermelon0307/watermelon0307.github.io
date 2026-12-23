@@ -234,6 +234,11 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <div class="card line reset"><span><b>全部回到一開始</b><small>主題、桌布、聊天主題、氣泡、元件、配色和大時鐘的字都換回原本。圖示、鍵盤和各位 TA 的專屬設定不會動。</small></span><sc-if value="{{rs.idle}}" hint-placeholder-val="{{true}}"><button type="button" class="gbtn mini" sc-camel-on-click="{{rs.open}}">換回原本</button></sc-if><sc-if value="{{rs.ask}}" hint-placeholder-val="{{false}}"><span class="rs-a"><button type="button" class="gbtn mini" sc-camel-on-click="{{rs.no}}">先不要</button><button type="button" class="pbtn mini" sc-camel-on-click="{{rs.yes}}">確定換回</button></span></sc-if></div>
 </div></sc-if>
 
+<sc-if value="{{pn.island}}" hint-placeholder-val="{{false}}"><div class="in">
+  <div class="sh-h"><b>靈動島</b><i class="sh-live">點了就換</i><small>畫面最上面的小膠囊：計時、音樂、來電和新訊息</small></div>
+  <div id="sd-isl"></div><!-- 外殼的 os/island-skins.js（WarmthIslandSkins.picker）畫在這裡 -->
+</div></sc-if>
+
 <sc-if value="{{pn.color}}" hint-placeholder-val="{{false}}"><div class="in">
   <!-- 系統配色（warmth.ui.tone）：整個 App 一起換，點了就生效，不用按套用。每張卡的預覽用的是那個色調真正的變數（kit.css＋bridge.js 的 TONE_CSS，見 toneCss()） -->
   <section id="sdtone" aria-labelledby="sdtone-h">
@@ -349,6 +354,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <button class="card cs" role="radio" aria-checked="{{c.on}}" data-cs="{{c.id}}" sc-camel-on-click="{{c.pick}}"><span class="cs-w"><span class="cs-pv" data-cs-pv="{{c.id}}" data-cs-kit="{{c.kit}}" aria-hidden="true"><span class="pl"><i class="t"></i><i class="r"><i class="a"></i><i class="l"><i></i><i></i></i><i class="b"></i></i><i class="r"><i class="a"></i><i class="l"><i></i><i></i></i></i><i class="r"><i class="a"></i><i class="l"><i></i><i></i></i></i><i class="n"><i></i><i></i><i></i></i></span><span class="pr"><i class="t"></i><i class="bt"></i><i class="bm"></i><i class="bt s"></i><i class="in"></i></span></span></span><span class="card-n"><b>{{c.n}}</b><sc-if value="{{c.fresh}}" hint-placeholder-val="{{false}}"><em>新</em></sc-if></span><small>{{c.s}}</small><span class="ck" aria-hidden="true" style="opacity: {{c.chk}}; transform: scale({{c.chkS}})"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></button>
     </sc-for>
   </div>
+  <sc-if value="{{isl.on}}" hint-placeholder-val="{{false}}"><div class="more" style="margin-top: 14px"><button type="button" class="more-r" data-more="island" sc-camel-on-click="{{isl.go}}"><span class="more-i" aria-hidden="true"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{isl.icon}}"></path></svg></span><span class="more-t"><b>靈動島</b><small>{{isl.d}}</small></span><span class="more-v">{{isl.v}}</span><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button></div></sc-if>
   <div class="fine"><button type="button" class="fine-h" sc-camel-on-click="{{fn.room.go}}" aria-expanded="{{fn.room.on}}"><b>「餘溫」的房間色調</b><small>{{roomV}}</small><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></button>
   <sc-if value="{{fn.room.op}}" hint-placeholder-val="{{false}}"><div class="fine-b in">
   <div class="sh-h s"><b>{{bindT}}</b></div><div class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 40px; padding: 0 13px 0 6px; border-radius: 20px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: var(--wk-warn)"></span></sc-if></button></sc-for></div>
@@ -877,7 +883,10 @@ class Component extends DCLogic {
     { k: 'more', n: '更多', icon: 'M5 7h14M5 12h14M5 17h9' }
   ];
   SUBS = { chat: [['cstyle', '聊天主題'], ['bubble', '氣泡'], ['frame', '頭像框'], ['cbg', '背景']], home: [['wall', '桌布'], ['icon', '圖示'], ['desk', '排版']] };
+  // 靈動島造型：選擇器在外殼（os/island-skins.js）；外殼沒有（單獨開這一頁、舊的外殼）就整個不出現
+  isl() { try { const X = window.parent !== window && window.parent.WarmthIslandSkins; return X && X.picker ? X : null; } catch (e) { return null; } }
   MORE = [
+    { k: 'island', n: '靈動島', d: '最上面的小膠囊，可以跟著聊天主題換造型', icon: 'M8 8.5h8a3.5 3.5 0 0 1 0 7H8a3.5 3.5 0 0 1 0-7zM8.5 12h.01M12.5 12h3' },
     { k: 'color', n: '配色', d: '整個 App 的底色、強調色、面板透明度', icon: 'M12 4c3 3.6 5.5 6.6 5.5 9.6a5.5 5.5 0 0 1-11 0C6.5 10.6 9 7.6 12 4z' },
     { k: 'font', n: '字體', d: '介面、聊天、時鐘的字，也能匯入自己的', icon: 'M5 19L11 5h2l6 14M7.6 13.5h8.8' },
     { k: 'kbd', n: '鍵盤', d: '鍵盤的皮膚、按鍵、音效和小寵物', icon: 'M4 7h16v10H4zM7.5 10h.01M11 10h.01M14.5 10h.01M8 14h8' },
@@ -886,7 +895,7 @@ class Component extends DCLogic {
     { k: 'scheme', n: '我的方案', d: '把整套外觀存起來、分享、匯入匯出', icon: 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4' },
     { k: 'widgets', n: '組件編輯器', d: '自己做主畫面的小工具', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v6M13.5 16.5h6' },
     { k: 'pro', n: '專業畫布', d: '圖層、尺規、逐格微調，做完整的主題', pro: true, icon: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4' }
-  ];
+  ].filter((x) => x.k !== 'island' || this.isl());
   // 舊的 #連結、warmth.studio.open 的名字 → 現在的位置（tools/look-test/studio-links.test.mjs 逐條對）
   ALIAS = { icons: 'icon', keyboard: 'kbd', kb: 'kbd', wallpaper: 'wall', fonts: 'font', colors: 'color', tone: 'color', tones: 'color', material: 'color', chat: 'cstyle', style: 'cstyle', styles: 'cstyle', bubbles: 'bubble', frames: 'frame', bg: 'cbg', home: 'wall', comp: 'parts', component: 'parts', components: 'parts', schemes: 'scheme', assets: 'asset' };
   // 主題＋元件的搭配（兩樣都是現成的，只是幫忙配好）
@@ -1017,7 +1026,7 @@ class Component extends DCLogic {
     // 草稿：主題一有變動（停手 0.6 秒）就記下來；跟套用中的一樣（剛套用、復原到底、捨棄）就清掉
     const tj = JSON.stringify(this.state.tok);
     if (tj !== this._draftJ || this.state.applied !== this._draftA) { this._draftJ = tj; this._draftA = this.state.applied; clearTimeout(this._dt); this._dt = setTimeout(() => this.writeDraft(), 600); }
-    this.slotsIn(); this.surfIn(); this.csIn(); this.shapesIn();
+    this.slotsIn(); this.surfIn(); this.csIn(); this.shapesIn(); this.islIn();
     const o = this.state.sf;   // 開著「用到全部畫面」時，換了強調色就跟著換
     if (o && o.acc && o.acc.toUpperCase() !== this.state.tok.accent.toUpperCase()) this.surfSet({ acc: this.state.tok.accent.toUpperCase() });
   }
@@ -1118,7 +1127,7 @@ class Component extends DCLogic {
     document.removeEventListener('scroll', this._onScr, true);
   }
   // ---------- 直接開到某個分頁 ----------
-  // Studio.dc.html#theme #chat #bubble #frame #cbg #wall #icon #desk #parts #color（#tone、以前的 #material 也到這裡）#font #keyboard #player #asset #scheme #more；'quick:…'、'creator:…' 是舊寫法，照樣認得
+  // Studio.dc.html#theme #chat #bubble #frame #cbg #wall #icon #desk #parts #color（#tone、以前的 #material 也到這裡）#font #keyboard #player #asset #scheme #island #more；'quick:…'、'creator:…' 是舊寫法，照樣認得
   takeIntent() { const ls = this.ls(); let v = ''; try { v = (ls && ls.getItem('warmth.studio.open')) || ''; if (v) ls.removeItem('warmth.studio.open'); } catch (e) { v = ''; } return v; }
   linkOf(raw) {
     const v = String(raw || '').trim().toLowerCase(); if (!v) return null;
@@ -1583,6 +1592,7 @@ class Component extends DCLogic {
     this._shpK = key;
     this._shp = Object.assign(window.YWBubbleShapes.picker(host, Object.assign({ onPick: (id) => this.editBubble({ shape: id === 'round' ? '' : id }, true) }, o)), { host });
   }
+  islIn() { const h = document.getElementById('sd-isl'), X = this.isl(); if (!h || !X || h.firstChild) return; X.picker(h); h.addEventListener('change', () => this.setState({ islT: Date.now() })); }
   shapePaint() {   // 有造型的氣泡：小卡片和上面的預覽都用造型庫自己的畫法
     const X = window.YWBubbleShapes; if (!X || !this.state.shpOk) return;
     const T = this.T(), E = this.ecfg(), base = this.chatBase(E, T);
@@ -2040,6 +2050,7 @@ class Component extends DCLogic {
     const kbOn = (() => { try { const k = JSON.parse(window.localStorage.getItem('warmth.kb') || 'null'); return k && k.v === 1; } catch (e) { return false; } })();
     const toneN = this.TONES.find((x) => x[0] === (this._displayTone || this.curTone())) || this.TONES[0];
     const moreV = { color: this.tr('tone.' + toneN[0], toneN[1]), font: this.fontOf(t.font).n, kbd: kbOn ? '換過了' : '原本的', player: S.n, asset: allAssets.length + ' 組', scheme: s.schemes.length ? s.schemes.length + ' 份' : '', widgets: '', pro: '' };
+    const X = this.isl(), isl = Object.assign({ on: !!X, go: () => this.go('island') }, this.MORE.find((x) => x.k === 'island')); if (X) isl.v = moreV.island = X.label();
     const moreRows = this.MORE.map((x) => ({ k: x.k, n: x.n, d: x.d, icon: x.icon, pro: !!x.pro, v: moreV[x.k] || '', go: () => this.goMore(x.k) }));
     const fn = {}; ['color', 'wall', 'desk', 'room', 'bub', 'frame', 'parts', 'player', 'trace'].forEach((k) => { const op = !!s.fine[k]; fn[k] = { op, on: String(op), go: () => this.setState({ fine: Object.assign({}, this.state.fine, { [k]: !op }) }) }; });
     const tl0 = toolK ? (toolK === 'icons' ? '圖示' : '鍵盤') : '';
@@ -2081,7 +2092,7 @@ class Component extends DCLogic {
       closeSheet: () => this.closeSheet(), sh,
       toast: { t: tst ? 'translateY(0)' : 'translateY(16px)', op: tst ? 1 : 0, text: tst ? tst.text : s.toastLast },
       pv, cv, pl, dk,
-      pn: { [pane]: true },
+      pn: { [pane]: true }, isl,
       tn, dn: { on: !!s.dnOn && pend, drop: () => this.dropDraft(), x: () => this.setState({ dnOn: false }) }, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pk: this.pickVals(), sf: this.surfVals(), pickWall: () => this.pickFromWall(), ac2Sw, modeCards, ctd,
       walls, wallSl, fontTargets, clockFonts, fontCard, fl, fontSl, icStyle, icShape,
       bindChips, subs, chatNote,

@@ -1,0 +1,25 @@
+/* 靈動島造型「汽水」：一顆薄荷果凍。上半一道亮光、下緣透著水色，右上角一枚小小的瓶蓋（兩色剪紙，和篩選列的冰品同一種畫法），底下冒著小氣泡 */
+.isk[data-skin="soda"] {
+  --isk-surface: linear-gradient(180deg, #D9F7F2 0%, #B5EBE4 50%, #A6E3E4 62%, #C9F1F3 100%); --isk-ink: #14414E; --isk-ink-2: #1B4B59; --isk-dim: #2A5866; --isk-line: rgba(40, 140, 148, .5);
+  --isk-font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Yuanti TC", "Yuanti SC", "PingFang TC", sans-serif;
+  --isk-accent: #A8244F; --isk-timer: #1B5E80; --isk-timer-soft: #F9B7CE; --isk-timer-track: rgba(255, 255, 255, .75); --isk-green: #0F5F38; --isk-red: #8F1F36; --isk-red-soft: rgba(255, 255, 255, .66);
+  --isk-btn: rgba(255, 255, 255, .66); --isk-bar: rgba(255, 255, 255, .72); --isk-bar-fg: #D9527F; --isk-bar-r: 5px; --isk-ring-w: 3.6; --isk-eq-r: 3px; --isk-focus: #1B5E80; --isk-hw: #0C3A48;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 -7px 9px -5px rgba(255, 255, 255, .75); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 8px 16px -10px rgba(28, 110, 120, .8);
+  --s-gloss: rgba(255, 255, 255, .85); --s-drop: rgba(28, 110, 120, .62); --s-bub: #fff; --s-cap: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24' stroke-width='3' stroke-dasharray='2.7 1.79'><circle cx='1.6' cy='1.4' r='8.6' fill='%23ee5479' stroke='%23ee5479'/><circle cx='-1' cy='-1' r='8.6' fill='%2317505e' stroke='%2317505e'/><circle cx='-1' cy='-1' r='5' fill='none' stroke='%23fff8e8' stroke-width='1.6' stroke-dasharray='none'/></svg>");
+}
+.isk[data-skin="soda"][data-night], .isk[data-skin="soda"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #1C6478 0%, #124D62 52%, #0F4659 62%, #1A6072 100%); --isk-ink: #EFFCFC; --isk-ink-2: #DDF6F6; --isk-dim: #C0E6EA; --isk-line: rgba(160, 232, 238, .42);
+  --isk-accent: #FFB7CF; --isk-timer: #BDEBFF; --isk-timer-track: rgba(160, 232, 238, .26); --isk-green: #A2F0C2; --isk-red: #FFC9D2; --isk-red-soft: rgba(12, 46, 60, .5);
+  --isk-btn: rgba(12, 46, 60, .5); --isk-bar: rgba(12, 46, 60, .55); --isk-bar-fg: #FFB7CF; --isk-focus: #BDEBFF;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 -7px 10px -6px rgba(150, 236, 240, .5);
+  --s-gloss: rgba(210, 252, 255, .12); --s-drop: rgba(2, 20, 28, .8); --s-bub: rgba(190, 244, 250, .85); --s-cap: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24' stroke-width='3' stroke-dasharray='2.7 1.79'><circle cx='1.6' cy='1.4' r='8.6' fill='%23ee5479' stroke='%23ee5479'/><circle cx='-1' cy='-1' r='8.6' fill='%23fff1dc' stroke='%23fff1dc'/><circle cx='-1' cy='-1' r='5' fill='none' stroke='%2317505e' stroke-width='1.6' stroke-dasharray='none'/></svg>");
+}
+/* 果凍的高光（在字的後面） */
+.isk[data-skin="soda"] .isl::before { content: ""; position: absolute; left: 12px; right: 12px; top: 2.5px; height: min(42%, 26px); border-radius: 14px; background: linear-gradient(180deg, var(--s-gloss), transparent); }
+.isk[data-skin="soda"] .bk { box-shadow: 0 12px 24px -12px var(--s-drop); }
+/* 下緣冒出來的氣泡、右上角的瓶蓋 */
+.isk[data-skin="soda"] .ft::before { content: ""; position: absolute; left: 20px; bottom: -6px; width: 34px; height: 12px; background: radial-gradient(circle at 5px 5px, var(--s-bub) 0 2.6px, transparent 3.2px), radial-gradient(circle at 15px 8px, var(--s-bub) 0 1.6px, transparent 2.2px), radial-gradient(circle at 25px 6px, var(--s-bub) 0 2px, transparent 2.6px); }
+.isk[data-skin="soda"]:not([data-state="compact"]) .ft::before { left: 54px; }
+.isk[data-skin="soda"] .ft::after { content: ""; position: absolute; right: 15px; top: -7px; width: 14px; height: 14px; background: var(--s-cap) center / contain no-repeat; }
+.isk[data-skin="soda"] .isl-pill.orange { color: #6B1B3C !important; }
+.isk[data-skin="soda"] :is(.isl-btn.red, .isl-btn.green, .isl-pill) { box-shadow: inset 0 2px 1px rgba(255, 255, 255, .55), inset 0 -5px 7px -4px rgba(255, 255, 255, .45); }

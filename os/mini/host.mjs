@@ -91,7 +91,8 @@ export class MiniHost {
 
   /** 開一個小程式。item：直接看某一個東西 */
   async open(key, item = null) {
-    const meta = APPS[key]; if (!meta) { this.stage.toast('這個版本還沒有這個小程式，更新之後再試。'); return null; }
+    const meta = APPS[key];
+    if (!meta) { this.stage.push((v) => { v.title('小程式', { sub: this.room.title }); v.draw(() => empty({ icon: 'package', title: '這個版本還沒有', text: '更新餘溫之後就能打開。', action: { label: '看其他小程式', onclick: () => { v.close(); this.drawer(); } } })); }); return null; }
     const gate = this.stage.push((v) => { v.title(meta.name); v.draw(() => waiting()); });
     try {
       await this.ready(); const store = new MiniStore(this.room.id, key), mem = cache('mini.' + this.at);

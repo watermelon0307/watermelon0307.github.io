@@ -225,9 +225,25 @@
     return el('div.lk-row.kv', null, [el('span.lk-tx', null, [el('b', { text: title }), sub ? el('small', { text: sub }) : null]), el('button.wk-switch', a)]);
   }
   function section(title, kids, note) { return el('section.lk-sec', null, [title ? el('h2.lk-h', null, [title, note ? el('small', { text: note }) : null]) : null, el('div.lk-list', null, kids)]); }
+  // ---------- 聊天室的樣子跟著聊天主題（os/group-look.js；節點帶私聊那一套 class，這位好友自己的氣泡顏色照舊） ----------
+  const LK = window.YWRoomLook && window.WCS ? window.YWRoomLook : null;
+  if (LK) root.classList.add('gk');
+  const mark = (node, cls) => { if (LK && node) node.className += ' ' + cls; return node; };
+  function chatTop(title, right, sub) {
+    const i = S.chat.info, group = i?.kind === 'group';
+    const pic = group ? el('span.sf', null, svg('people')) : el('span.sf', null, av(title, i?.peer?.avatar, 38));
+    return el('header.lk-top.cr-top', null, [mark(iconBtn('back', 'back', '返回'), 'cr-back'),
+      el('div.lk-tt.cr-who', null, [el('span.cr-who-av.gk-gav', { 'aria-hidden': 'true' }, [el('span'), pic]), el('span.gk-who', null, [el('h1.cr-who-n', { text: title }), sub ? el('small.cr-who-s', { text: sub }) : null])]), mark(right, 'cr-video')]);
+  }
   function topbar(title, right, sub) {
     return el('header.lk-top', null, [iconBtn('back', 'back', '返回'), el('div.lk-tt', null, [el('h1', { text: title }), sub ? el('small', { text: sub }) : null]), right || el('span.lk-ib-sp', { 'aria-hidden': 'true' })]);
   }
+
+  // 換了聊天主題、氣泡、日夜：聊天室就地換，草稿與捲到的位置不動
+  if (LK) LK.on(function () {
+    const C = S.chat; if (!C?.dom?.list.isConnected) return;
+    C.nodes = {}; C.dom.list.setAttribute('data-shape', LK.shape()); paintList();
+  });
 
   // ---------- 啟動 ----------
   const directRoute = /^#(room=|requests)/.test(location.hash);
@@ -613,14 +629,18 @@
     var head = el('div', { id: 'lk-chead' }), list = el('div.lk-msgs', { id: 'lk-msgs', role: 'log', 'aria-label': '聊天訊息', tabindex: '0' }), pill = el('button.lk-pill', { 'data-a': 'tobottom', hidden: true }), bg = el('div.lk-bg', { 'aria-hidden': 'true' });
     var inp = el('textarea.lk-in', { id: 'lk-in', rows: 1, maxlength: 2000, placeholder: '說點什麼…', 'aria-label': '訊息', enterkeyhint: 'send' });
     inp.value = C.draft || '';
-    var comp = el('div.lk-comp', null, [
+    var parts = [
       el('button.lk-cb', { 'data-a': 'panel', 'data-p': 'plus', 'aria-label': '更多功能', 'aria-expanded': 'false' }, svg('plus')), inp,
       el('button.lk-cb', { 'data-a': 'panel', 'data-p': 'stk', 'aria-label': '表情', 'aria-expanded': 'false' }, svg('smile')),
       el('button.lk-send', { 'data-a': 'send', 'aria-label': '送出', 'aria-disabled': 'true' }, svg('send'))
-    ]);
+    ];
+    if (LK) { mark(parts[0], 'cr-plus'); mark(inp, 'cr-input'); mark(parts[2], 'stkbtn'); mark(parts[3], 'cr-send'); mark(list, 'cr-list'); mark(main, 'gkr cr-room'); list.setAttribute('data-shape', LK.shape()); }
+    if (LK) parts.splice(3, 0, el('button.lk-cb.stkbtn.gk-qt', { 'data-a': 'pick-img', 'aria-label': '圖片' }, svg('photo')));   // 晴藍的輸入列下面有一排工具
+    var comp = el('div.lk-comp', null, LK ? el('div.cr-inbar', null, parts) : parts);
+    mark(comp, 'cr-foot');
     const direct=el('button.lk-direct',{'data-a':'cancel-direct',hidden:true});
     const reply=el('button.lk-strip',{'data-a':'cancel-reply',hidden:true});
-    var panel = el('div.lk-panel', { id: 'lk-panel', hidden: true });
+    var panel = mark(el('div.lk-panel', { id: 'lk-panel', hidden: true }), 'cr-sheet');
     add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill]), reply, direct, comp, panel]);
     C.dom = { direct, reply, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
     C.nodes = {}; C.panel = '';
@@ -633,7 +653,7 @@
   }
   function grow() {
     var C = S.chat; if (!C || !C.dom) return; var i = C.dom.inp;
-    i.style.height = 'auto'; i.style.height = Math.min(120, Math.max(44, i.scrollHeight)) + 'px';
+    i.style.setProperty('height', 'auto', 'important'); i.style.setProperty('height', Math.min(120, Math.max(44, i.scrollHeight)) + 'px', 'important');
     var sb = C.dom.comp.querySelector('.lk-send'); if (i.value.trim()) sb.removeAttribute('aria-disabled'); else sb.setAttribute('aria-disabled', 'true');
   }
   function paintHead() {
@@ -641,7 +661,7 @@
     paintDirect(C);
     var i = C.info, h = clear(C.dom.head);
     const kind = i?.guests?.length ? '真人與 AI · 混合群聊' : i?.kind === 'group' ? '真人群聊 · '+i.members.length+' 人' : i?.peer?.friend===false?'真人 · 非好友':'真人好友';
-    add(h, topbar(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind, C.presence, guestTyping(C)].filter(Boolean).join(' · ')));
+    add(h, (LK ? chatTop : topbar)(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind, C.presence, guestTyping(C)].filter(Boolean).join(' · ')));
     if (C.scope?.pin) add(h,el('button.lk-notice',{'data-a':'jump','data-id':C.scope.pin,text:'置頂訊息 · 點此查看'}));
     if (i && i.guests && i.guests.length) {
       add(h, el('button.lk-notice',{'data-a':'scope',text:C.scope?.enabled?'AI 已授權 · 最近 20 則新文字 · 管理':'AI 暫停 · 查看存取範圍與授權'}));
@@ -657,7 +677,7 @@
     if (u) { var im = document.createElement('img'); im.alt = ''; im.src = u; b.appendChild(im); b.appendChild(el('i')); }
     main.classList.toggle('hasbg', !!u);
   }
-  function sepNode(t, withDay) { var d = dayLabel(t); return el('div.lk-sep', null, el('span', { text: (withDay && d !== '今天' ? d + ' ' : '') + hm(t) })); }
+  function sepNode(t, withDay) { var d = dayLabel(t); return el(LK ? 'div.lk-sep.cr-div' : 'div.lk-sep', null, el('span', { text: (withDay && d !== '今天' ? d + ' ' : '') + hm(t) })); }
   // Derive the two directions from server receipts in this rendered room.
   // No text preview, local history copy or lookup by nickname. A late or
   // older page can complete a pair, and a recall removes it on next paint.
@@ -685,14 +705,21 @@
     if (C.loading) frag.appendChild(el('p.lk-loading', { role: 'status', text: '讀取訊息…' }));
     if (C.older) frag.appendChild(el('div.lk-older', { role: 'status', text: '載入更早的訊息…' }));
     if (C.info && C.info.kind === 'direct') for (var k = C.msgs.length - 1; k >= 0; k--) { var x = C.msgs[k]; if (isMine(x) && !x.recalled && x.kind !== 'system') { readId = x.id; break; } }
-    const pairs = directedPairs(C.id, C.msgs);
+    const pairs = directedPairs(C.id, C.msgs), shown = [];
     C.msgs.concat(C.pend).forEach(function (m) {
       if (m.recalled) return;
       var t = +new Date(m.at) || Date.now(), dk = dayKey(t);
-      if (dk !== lastDay || t - lastAt > 6e5) frag.appendChild(sepNode(t, dk !== lastDay));
+      if (dk !== lastDay || t - lastAt > 6e5) { frag.appendChild(sepNode(t, dk !== lastDay)); shown.push(null); }
       lastDay = dk; lastAt = t; n++;
-      frag.appendChild(msgNode(m, m.id && m.id === readId ? (m.id<=C.seen?'已讀':m.id<=C.delivered?'已送達':'已傳送') : '', pairs.get(m.id)));
+      const node = msgNode(m, m.id && m.id === readId ? (m.id<=C.seen?'已讀':m.id<=C.delivered?'已送達':'已傳送') : '', pairs.get(m.id));
+      if (!LK) return frag.appendChild(node);
+      const mine = m.pending || isMine(m), bot = m.kind === 'bot';
+      // 自己的氣泡：自己的裝置上的設定；角色（AI）用「給所有聊天」的那一份
+      frag.appendChild(m.kind === 'system' || main.classList.contains('custom-bubbles') && !bot ? node : LK.wrap(node, 'all'));
+      shown.push(m.kind === 'system' ? null : { node, mine, key: [mine, bot, m.sender, m.meta?.key].join() });
     });
+    // 同一個人連著說的算一組：名字只在第一則、頭像只在最後一則（跟私聊一樣）
+    shown.forEach(function (x, i) { if (x) LK.dress(x.node, { mine: x.mine, first: shown[i - 1]?.key !== x.key, last: shown[i + 1]?.key !== x.key }); });
     if (!C.loading && !n) frag.appendChild(el('div.lk-empty.small', null, [el('h2', { text: '還沒有訊息' }), el('p', { text: '說聲嗨吧。' })]));
     clear(box); box.appendChild(frag);
     if (stick) { box.scrollTop = box.scrollHeight; C.atBottom = true; } else box.scrollTop = C.keepFromTop ? box.scrollHeight - prevH + prevTop : prevTop;
@@ -843,7 +870,7 @@
   function p_state(m) { return m.state==='waiting' ? el('div.lk-st',null,[svg('refresh'),el('span',{text:'等待連線'})]) : el('div.lk-st', { text: '傳送中…' }); }
   function buildMsg(m, read, key, pair) {
     var C = S.chat, meta = m.meta || {};
-    if (m.kind === 'system') return el('div.lk-sys' + (meta.packet ? '.pk' : ''), { 'data-id': m.id }, el('span', { text: L.tidy(m.body) }));
+    if (m.kind === 'system') return el('div.lk-sys' + (LK ? '.cr-sys' : '') + (meta.packet ? '.pk' : ''), { 'data-id': m.id }, el('span', { text: L.tidy(m.body) }));
     var mine = m.pending || isMine(m), bot = m.kind === 'bot', group = C.info && C.info.kind === 'group', g = bot ? seatFor(C,m.sender,meta.key) : null;
     var name = bot ? (meta.name || '角色') : memName(m.sender), who = null, bub, kids = [];
     if (bot) who = el('div.lk-who', null, [el('b', { text: name }), el('span', { text: 'AI 角色 · 由 ' + (m.sender === S.me.id ? '你' : memName(m.sender)) + ' 帶來' })]);
@@ -912,8 +939,18 @@
       avn = bot ? av(name, g && g.avatar, 36) : av(name, C.mem[m.sender] && C.mem[m.sender].avatar, 36);
       if (!bot && group) { var ab = el('button.lk-avb', { 'data-a': 'member', 'data-id': m.sender, 'aria-label': name + ' 的資料' }, avn); avn = ab; }
     }
+    if (LK) {
+      // 名字與時間：群裡一定寫；私聊跟自己這一側只有本來就會寫的主題（夜談、緞帶、掌機、照片底的幾款）才看得到
+      const at = el('span.cr-ht', { text: hm(+new Date(m.at) || Date.now()) });
+      if (mine) { who = el('div.cr-hd', null, [el('b.cr-name', { text: LK.meName() }), at]); avn = el('span.cr-av.cr-meav', { 'aria-hidden': 'true', style: LK.meShown() ? null : 'display: none' }, [el('span'), av(S.me.nickname || LK.meName(), S.me.avatar, 36)]); }
+      else if (who) who.appendChild(at); else who = el('div.cr-hd.gk-dm', null, [el('b', { text: name }), at]);
+      mark(who, 'cr-hd'); mark(who?.firstChild, 'cr-name'); mark(st, 'cr-meta');
+      if (avn && !mine) { avn = el((bot || !group ? 'span' : 'button') + '.sf.cr-av', bot || !group ? { 'aria-hidden': 'true' } : { 'data-a': 'member', 'data-id': m.sender, 'aria-label': name + ' 的資料' }, [el('span', { 'aria-hidden': 'true' }), avn.matches('.lk-avb') ? avn.firstChild : avn]); }
+      // 這位好友自己選過氣泡顏色（氣泡工坊）：真人的那幾則不套主題的泡泡
+      if (bub === null || bub?.classList.contains('lk-bub')) { const b = bub || kids.find(k => k.classList.contains('lk-bub')); if (b && !b.matches('.lk-invite,.dim') && (bot || !main.classList.contains('custom-bubbles'))) mark(b, 'xp-bub'); }
+    }
     var a = { 'data-key': key }; if (m.id) a['data-id'] = m.id; if (m.cid && m.pending) a['data-cid'] = m.cid;
-    return el('div.lk-msg' + (mine ? '.me' : '') + (bot ? '.bot' : '') + (m.pending ? (m.state === 'failed' ? '.failed' : '.pending') : ''), a, [avn, el('div.lk-col', null, [who].concat(kids, [st]))]);
+    return el('div.lk-msg' + (mine ? '.me' : '') + (bot ? '.bot' : '') + (m.pending ? (m.state === 'failed' ? '.failed' : '.pending') : ''), a, [mine ? null : avn, el(LK ? 'div.lk-col.cr-col' : 'div.lk-col', null, [who].concat(kids, [st])), mine ? avn : null]);
   }
 
   // ---------- 送出 ----------
@@ -1129,7 +1166,7 @@
       if (C.info?.peer?.friend && !L.protectedMode()) tools.push(['phone','語音通話','call-voice'],['camera','視訊通話','call-video']);
       tools.push(['play','文字朗讀','voice-new'], ['packet','紅包','packet-new'],['transfer','轉帳','transfer-new']);
       if (!ext.panel || !each([ext.panel], C, box, tools).length) add(box, el('div.lk-grid', null, tools.map(function (x) {
-        return el('button.lk-tool', { 'data-a': x[2] || 'create-activity', 'data-type': x[3]||x[0] }, [el('span', { 'aria-hidden': 'true' }, svg(x[0])), el('b', { text: x[1] })]);
+        return el(LK ? 'button.lk-tool.cr-tool' : 'button.lk-tool', { 'data-a': x[2] || 'create-activity', 'data-type': x[3]||x[0] }, [el(LK ? 'span.cr-tool-ic' : 'span', { 'aria-hidden': 'true', style: LK ? 'flex:none' : null }, svg(x[0])), el('b', { text: x[1] })]);
       })));
       paintPlanCounts(C);
     } else if (p === 'stk') {
@@ -2473,7 +2510,8 @@
       }
       main.style.setProperty('--bubble-radius',Number(colors.radius)+'px');
       main.style.setProperty('--bubble-opacity',Number(colors.opacity)+'%');
-      main.classList.toggle('custom-bubbles',!!colors.mine);
+      const own=!!colors.mine;
+      if (main.classList.toggle('custom-bubbles',own)!==C.ownBub) { C.ownBub=own;C.nodes={};paintList(); }
     };
     apply();
     return ()=>{

@@ -19,10 +19,11 @@ export default function (X) {
     const all = [...shown.map(([label, ic, act]) => ({ label, icon: ic, act })), { label: '小程式', icon: 'grid', act: 'mini' },
       ...builtin.filter((t) => !used.has(t[2])).map((t) => ({ label: t[1], icon: ICON[t[2]] || TYPE[t[3] || t[0]] || 'circle', act: t[2] || 'create-activity', type: t[3] || t[0] })),
       ...more.filter((t) => !t.show || t.show(C.info, C)).map((t) => ({ label: t.label, icon: t.icon, act: 'tool', type: t.id }))];
+    const themed = C.dom.panel.classList.contains('cr-sheet');   // 跟著聊天主題：圖示的底、線條照那一款
     const pages = []; for (let i = 0; i < all.length; i += 12) pages.push(all.slice(i, i + 12));
     const dots = h('div.lk-dots', { 'aria-hidden': 'true' }, pages.map((_, i) => h('i', { class: i === 0 && 'on' })));
     const strip = h('div.lk-pages', { tabindex: '-1', onscroll: () => { const i = Math.round(strip.scrollLeft / strip.clientWidth); C.toolPage = i; [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i)); } },
-      pages.map((p, i) => h('div.lk-grid', { role: 'group', 'aria-label': '第 ' + (i + 1) + ' 頁' }, p.map((t) => h('button.lk-tool', { 'data-a': t.act, 'data-type': t.type }, h('span', { 'aria-hidden': 'true' }, icon(t.icon)), h('b', t.label))))));
+      pages.map((p, i) => h('div.lk-grid', { role: 'group', 'aria-label': '第 ' + (i + 1) + ' 頁' }, p.map((t) => h('button.lk-tool' + (themed ? '.cr-tool' : ''), { 'data-a': t.act, 'data-type': t.type }, h('span' + (themed ? '.cr-tool-ic' : ''), { 'aria-hidden': 'true', style: themed && { flex: 'none' } }, icon(t.icon)), h('b', t.label))))));
     box.append(strip, pages.length > 1 ? dots : '');
     if (C.toolPage) strip.scrollLeft = C.toolPage * strip.clientWidth;
     return true;

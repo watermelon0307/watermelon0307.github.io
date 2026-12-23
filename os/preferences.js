@@ -62,6 +62,13 @@
     theme:id=>id ? value(keys.character+id,'') : '',
     setTheme:(id,code)=>!!id && write(keys.character+id,code || null)
   });
+  // 靈動島造型：沒設＝跟著主題；'classic'＝經典黑；其他＝固定那一款（代號由 os/island-skins.js 檢查）
+  const islandKey='warmth.island.skin';
+  const island=Object.freeze({
+    key:islandKey,
+    skin:()=>value(islandKey,''),
+    setSkin:id=>write(islandKey,id || null)
+  });
   function desktopNames(uid,names) {
     const defaults=['桌面 1','桌面 2'];
     const legacy='warmth.desktops.names.v1';
@@ -148,5 +155,5 @@
     const prev = read().onlinePrev;
     return proactive({mode: on ? (MODES.includes(prev) ? prev : 'all') : 'none'});
   }
-  root.YWPreferences = Object.freeze({read,save,low,setLow,chat,desktopNames,notifications,quiet,migrateMessages,proactive,online});
+  root.YWPreferences = Object.freeze({read,save,low,setLow,chat,island,desktopNames,notifications,quiet,migrateMessages,proactive,online});
 })(window);
