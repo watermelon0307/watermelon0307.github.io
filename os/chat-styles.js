@@ -173,7 +173,7 @@
     { id: 'candywin', n: ['粉雲視窗', '粉云窗口', 'ピンク雲の窓', '분홍 구름 창', 'Pink Cloud'], s: ['粉紫雲海與像素視窗 · 水藍泡泡', '粉紫云海与像素窗口 · 水蓝泡泡', 'ピンクの雲海とドットの窓', '분홍 구름과 픽셀 창', 'Pink clouds and pixel windows · aqua bubbles'], art: true, css: 'dream', fresh: true, font: 'px',
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'capsule', n: ['糖衣夢', '糖衣梦', '糖衣の夢', '사탕 꿈', 'Sugar Dream'], s: ['丁香色的天 · 圓潤泡泡掛一顆糖', '丁香色的天 · 圆润泡泡挂一颗糖', 'ライラックの空 · 飴をひとつ添えた吹き出し', '라일락 하늘 · 사탕 하나 단 말풍선', 'Lilac sky · round bubbles with one candy'], art: true, css: 'dream', fresh: true, font: 'px',
+    { id: 'capsule', n: ['糖衣夢', '糖衣梦', '糖衣の夢', '사탕 꿈', 'Sugar Dream'], s: ['丁香色的天 · 圓潤泡泡與電影字幕', '丁香色的天 · 圆润泡泡与电影字幕', 'ライラックの空 · 丸い吹き出しと映画の字幕', '라일락 하늘 · 둥근 말풍선과 영화 자막', 'Lilac sky · round bubbles, film-style captions'], art: true, css: 'dream', fresh: true, font: 'px',
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
     { id: 'scrapdot', n: ['黑白剪貼・圓點', '黑白剪贴・圆点', '白黒スクラップ・水玉', '흑백 스크랩 · 물방울', 'Scrapbook Dots'], s: ['活頁夾與圓點紙 · 琴鍵、方框泡泡', '活页夹与圆点纸 · 琴键、方框泡泡', 'リングノートと水玉 · 鍵盤と四角い吹き出し', '링노트와 물방울 · 건반과 네모 말풍선', 'Ring binder and dots · piano keys, boxed bubbles'], art: true, css: 'scrap', fresh: true,
