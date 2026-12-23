@@ -100,3 +100,4 @@
 #mroot .slide .mvx-one { display: none; }   /* 沉浸式：單張照片已經是整頁背景 */
 .mvx-likes button::after { inset: -7px -7px; } .mw-foot { min-width: 44px; }
 
+#mroot .qa4 { flex-wrap: wrap; } #mroot .qa4 button { flex: 1 0 21%; }   /* 匿名箱、共同動態、年度回顧、收藏排第二列 */

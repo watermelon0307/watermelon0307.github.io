@@ -41,6 +41,8 @@ export function openFriend(stage, { id, ask } = {}) {
     const bind = () => { v.title(f ? name(nameOf(f)) : '好友'); if (f) v.right(iconBtn('star', f.starred ? '取消星標' : '設為星標', stage.run(() => set({ starred: !f.starred })), { on: f.starred, fill: f.starred })); };
     // 上面還疊著別的頁（剛送出檢舉）就先不動，等回到這一頁再換成名片
     const leave = () => { if (!v.alive || stage.top !== v) return; dropFriend(id); openPerson(stage, { id }); v.close(); };
+    let mail = false; rpc('box_of', { p_user: id }).then((x) => { mail = !!x?.live; if (mail && v.alive && f) v.redraw(); }, () => {});   // 對方開了匿名箱才有這一列
+    let hut = false; import('../den/room.mjs').then((m) => m.open(id)).then((x) => { hut = x; if (hut && v.alive && f) v.redraw(); }, () => {});   // 對方讓我看小窩才有這一列
     const load = async () => {
       error = null;
       const [c, x] = await Promise.all([contacts().catch((e) => { error = e; return null; }), rpc('bond', { p_friend: id }).catch((e) => ({ e }))]);
@@ -99,7 +101,7 @@ export function openFriend(stage, { id, ask } = {}) {
         section('關於對方', { key: 'about' }, list(
           row({ key: 'remark', title: '備註與標籤', value: f.tags.length > 2 ? f.tags.length + ' 個標籤' : f.tags.length ? f.tags.map((t) => all.tags.find((x) => x.id === t)?.name).filter(Boolean).join('、') : f.remark || f.memo ? '已設定' : '未設定', onclick: () => openRemark(stage, f, all, set) }),
           b && row({ key: 'nick', title: '共同暱稱', value: nick.want ? (nick.mine ? '待對方同意' : '待你同意') : nick.nick ? name(nick.nick) : '未設定', onclick: () => openNick(stage, f, b, load) }),
-          b && row({ key: 'days', title: '紀念日', value: near ? inDays(near.days) : '未設定', onclick: () => go(stage, 'days', { id }) }), row({ key: 'wall', title: '動態', onclick: () => go(stage, 'wall', { user: id }) }), row({ key: 'library', title: '坑單', onclick: () => go(stage, 'library', { user: { id, nickname: f.nickname, remark: f.remark } }) }))),
+          b && row({ key: 'days', title: '紀念日', value: near ? inDays(near.days) : '未設定', onclick: () => go(stage, 'days', { id }) }), row({ key: 'wall', title: '動態', onclick: () => go(stage, 'wall', { user: id }) }), mail && row({ key: 'anon', title: '匿名投稿', onclick: () => go(stage, 'anon', { user: id }) }), hut && row({ key: 'nest', title: '次元小窩', onclick: () => go(stage, 'nest', { user: { id, nickname: f.nickname, remark: f.remark } }) }), row({ key: 'library', title: '坑單', onclick: () => go(stage, 'library', { user: { id, nickname: f.nickname, remark: f.remark } }) }))),
 
         section('聊天', { key: 'chat' }, h('div.fr-quick', { role: 'group', class: !b && 'two' },
           b && quick('pin', '置頂', b.pinned, (on) => roomSet({ pinned: on })), b && quick('bell-off', '免打擾', b.muted, (on) => roomSet({ muted: on })),

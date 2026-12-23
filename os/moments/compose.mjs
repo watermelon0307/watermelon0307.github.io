@@ -7,6 +7,7 @@ import { uid, uuid } from '../social/net.mjs';
 import { vault, record, mediaURL } from '../social/media.mjs';
 import { pickFriends } from '../social/share.mjs';
 import { safeURL } from '../social/markdown.mjs';
+import { go } from '../social/go.mjs';
 import * as D from './data.mjs';
 import { body, gist, inkOn, CUTS } from './body.mjs';
 import { photo, photos, film, upload, small, forAI } from './media.mjs';
@@ -14,7 +15,7 @@ import { pickAim, askWaiting, pickAllowed, tell, lastAim, keepAim } from './see.
 import { handToAI } from './ai.mjs';
 css(import.meta.url, './compose.css');
 
-export const TYPES = { post: ['發布動態', 'edit'], story: ['限時動態', 'timer', '24 小時後消失'], mood: ['心情', 'smile'], voice: ['語音', 'mic'], music: ['音樂', 'disc'], article: ['長文章', 'feather'], progress: ['創作進度', 'brush'], oc: ['原創角色', 'palette'], game: ['遊戲成績', 'trophy'] };
+export const TYPES = { post: ['發布動態', 'edit'], story: ['限時動態', 'timer', '24 小時後消失'], mood: ['心情', 'smile'], voice: ['語音', 'mic'], music: ['音樂', 'disc'], article: ['長文章', 'feather'], progress: ['創作進度', 'brush'], oc: ['原創角色', 'palette'], game: ['遊戲成績', 'trophy'], ask: ['問答', 'circle-help'], poll: ['投票', 'vote'], joint: ['共同動態', 'users', '和好友一起發'] };
 const OLD = [['poll', '投票', 'list-checks'], ['qa', '提問', 'message'], ['diary', '日記', 'book-open'], ['checkin', '打卡', 'map-pin'], ['outfit', '穿搭', 'tag'], ['food', '美食', 'heart']];
 const str = (x) => (x == null ? '' : String(x)), len = (s) => [...String(s || '')].length, two = (n) => String(n).padStart(2, '0');
 const PAIRS = [['#C9D8E4', '#5F7F9C'], ['#F1DFC8', '#C58B62'], ['#E7D3D9', '#8F5B70'], ['#DCE5D6', '#5E7A62'], ['#DAD6EA', '#5B5688'], ['#F4E7B8', '#D39A3A'], ['#CFD4DA', '#39434F'], ['#F0C9BE', '#A9423A'], ['#1F2A3C', '#C9B27E'], ['#BFE0DC', '#2F6C74']];
@@ -23,10 +24,13 @@ const WORDS = ['平靜', '開心', '期待', '想念', '疲倦', '煩躁', '低�
 export function nowPlaying() { for (const w of [window, window.parent, window.top]) { try { const s = w.WarmthOS?.music?.state?.song; if (s?.name) return { title: str(s.name).slice(0, 80), artist: str(s.artist).slice(0, 80), album: str(s.album).slice(0, 80) }; } catch { /* 跨網域讀不到 */ } } return null; }
 /** 存著的照片 → 可以顯示的；影片檔要重新拿一次網址 */
 const wake = (f) => (f.file ? { ...f, src: URL.createObjectURL(f.file) } : f);
-const blank = (type) => ({ type, text: '', files: [], data: type === 'mood' ? { word: '平靜', a: PAIRS[0][0], b: PAIRS[0][1], cut: 0 } : type === 'progress' ? { total: 10, done: 1, unit: '' } : type === 'story' ? { a: PAIRS[0][0], b: PAIRS[0][1] } : type === 'oc' ? { lines: [['年齡', ''], ['個性', '']] } : {}, men: [] });
+const blank = (type) => ({ type, text: '', files: [], data: type === 'mood' ? { word: '平靜', a: PAIRS[0][0], b: PAIRS[0][1], cut: 0 } : type === 'progress' ? { total: 10, done: 1, unit: '' } : type === 'story' ? { a: PAIRS[0][0], b: PAIRS[0][1] } : type === 'oc' ? { lines: [['年齡', ''], ['個性', '']] } : type === 'poll' ? { opts: ['', ''], span: 3 } : type === 'ask' ? { anon: true } : {}, men: [] });
+/** 投票多久截止：天數；0＝不截止 */
+const SPAN = [[1 / 24, '1 小時'], [1, '1 天'], [3, '3 天'], [7, '7 天'], [30, '30 天'], [0, '不截止']];
 
 export async function openCompose(stage, o = {}) {
   if ((o.type || 'post') === 'article' || o.edit && D.row(o.edit)?.type === 'article') return (await import('./write.mjs')).openWrite(stage, o);
+  if (o.type === 'joint') return go(stage, 'joint', { text: o.text });
   const type0 = o.type === 'text' || o.type === 'image' || o.type === 'video' ? 'post' : o.type || 'post';
   let d = blank(TYPES[type0] ? type0 : 'post'), aim = null, circle = null, busy = 0, touched = false, key = uuid(), src = null;
   const slot = (t) => 'moments:draft:' + uid() + ':' + t;
@@ -41,10 +45,10 @@ export async function openCompose(stage, o = {}) {
     const forget = (t = d.type) => { clearTimeout(st); vault.del('kv', slot(t)); };
     const ch = (full = true) => { const was = touched; touched = true; save(); if (full) v.redraw(); foot(); if (!was && !edit) guard(); };
     const guard = () => v.guard(async () => { if (busy) { stage.toast('正在發布'); return false; } if (!touched || !hasAny()) { if (!edit) forget(); return true; } const l = stage.sheet({ title: edit ? '放棄修改？' : '保留草稿？', body: h('p.so-lead', edit ? '這次的修改不會儲存。' : '下次發布時可以接著寫。'), foot: (s) => (edit ? [btn('繼續編輯', () => s.close()), btn('放棄修改', () => s.close('cut'), { kind: 'bad' })] : [btn('捨棄', () => s.close('cut'), { kind: 'bad' }), btn('保留', () => s.close('keep'), { kind: 'main' })]) }); const r = await l.done; if (!r) return false; if (r === 'cut' && !edit) forget(); return true; });
-    const hasAny = () => !!d.text.trim() || d.files.length > 0 || !!(d.data.title || d.data.name || d.data.project || d.data.game) || edit;
+    const hasAny = () => !!d.text.trim() || d.files.length > 0 || !!(d.data.title || d.data.name || d.data.project || d.data.game || d.data.opts?.some((x) => x.trim())) || edit;
     guard();
     // ---------- 種類 ----------
-    const turn = (t) => { if (t === 'article') { v.ask = null; forget(); const text = d.text; import('./write.mjs').then((m) => m.openWrite(stage, { ...o, text, photos: null, replace: true }), (e) => stage.fail(e)); return; } const keep = { text: d.text, files: t === 'story' || t === 'music' ? d.files.slice(0, 1) : d.files }; forget(); d = { ...blank(t), text: keep.text, files: t === 'mood' ? [] : t === 'voice' ? keep.files.filter((f) => f.mime?.startsWith('image/')).slice(0, 1) : t === 'post' ? keep.files.filter((f) => /^(image|video)\//.test(f.mime)) : keep.files.filter((f) => f.mime?.startsWith('image/')) }; aim = null; ready(); v.body.scrollTop = 0; ch(); };
+    const turn = (t) => { if (t === 'joint') { v.ask = null; forget(); const text = d.text; go(stage, 'joint', { text }).then(() => stage.pop(v)); return; } if (t === 'article') { v.ask = null; forget(); const text = d.text; import('./write.mjs').then((m) => m.openWrite(stage, { ...o, text, photos: null, replace: true }), (e) => stage.fail(e)); return; } const keep = { text: d.text, files: t === 'story' || t === 'music' ? d.files.slice(0, 1) : d.files }; forget(); d = { ...blank(t), text: keep.text, files: t === 'mood' || t === 'poll' || t === 'ask' ? [] : t === 'voice' ? keep.files.filter((f) => f.mime?.startsWith('image/')).slice(0, 1) : t === 'post' ? keep.files.filter((f) => /^(image|video)\//.test(f.mime)) : keep.files.filter((f) => f.mime?.startsWith('image/')) }; aim = null; ready(); v.body.scrollTop = 0; ch(); };
     const more = async () => {
       const own = Object.entries(TYPES).filter(([k]) => k !== d.type).map(([id, [title, ic, sub]]) => ({ id, title, icon: ic, sub }));
       const k = await stage.choose({ title: '選擇類型', items: [...own, o.old && { id: 'old', title: 'AI 角色專用', icon: 'sparkles', sub: '投票、日記、打卡等' }] });
@@ -95,13 +99,17 @@ export async function openCompose(stage, o = {}) {
         h('div.mc-pad', field('繪師', put('art', 30, { raw: true, placeholder: '自己畫的可不填' })), field('文字', area({ value: d.text, max: 2000, rows: 2, placeholder: '選填', oninput: (t) => { d.text = t; ch(false); } }))), list(switchRow({ title: '這是我的原創角色', on: !!d.data.own, onchange: (x) => { d.data.own = x; ch(false); } })), h('p.so-note', '委託繪製的圖，請先取得繪師同意。')]; },
       progress: () => { const old = [...new Set([...D.S.rows.values()].filter((m) => D.mine(m) && m.type === 'progress').map((m) => m.data.project))].slice(0, 4), last = (p) => [...D.S.rows.values()].filter((m) => D.mine(m) && m.type === 'progress' && m.data.project === p).sort((a, b) => b.id - a.id)[0]?.data, num = (k) => put(k, 6, { mode: 'numeric', oninput: (t) => { d.data[k] = Number(t.replace(/\D/g, '')) || 0; ch(false); } });
         return [h('div.mc-pad', field('專案', put('project', 40, { placeholder: '作品名稱' })), old.length > 0 && !d.data.project && chips(old.map((x) => [x, x]), null, (p) => { const l = last(p); d.data = { ...d.data, project: p, total: l.total, unit: l.unit, done: Math.min(l.total, l.done + 1) }; ch(); }, { label: '最近的專案' }), h('div.mc-three', field('完成', num('done')), field('總共', num('total')), field('單位', put('unit', 6, { placeholder: '頁' }))), field('這次做了什麼', area({ value: d.text, max: 1000, rows: 3, placeholder: '寫一句話', oninput: (t) => { d.text = t; ch(false); } }))),
-          h('div.mc-pad', field('對照圖', h('div.mc-pair', one(d.files[1] ? d.files[0] : d.old, '上次', (x) => { if (d.files.length === 2) d.files[0] = x; else if (d.files.length === 1) d.files = [x, d.files[0]]; else d.old = x; }), one(d.files[1] || (d.files[0] !== d.old ? d.files[0] : null), '這次', (x) => { d.files = d.files.length === 2 ? [d.files[0], x] : d.old ? [d.old, x] : [x]; d.old = null; }))))]; }
+          h('div.mc-pad', field('對照圖', h('div.mc-pair', one(d.files[1] ? d.files[0] : d.old, '上次', (x) => { if (d.files.length === 2) d.files[0] = x; else if (d.files.length === 1) d.files = [x, d.files[0]]; else d.old = x; }), one(d.files[1] || (d.files[0] !== d.old ? d.files[0] : null), '這次', (x) => { d.files = d.files.length === 2 ? [d.files[0], x] : d.old ? [d.old, x] : [x]; d.old = null; }))))]; },
+      ask: () => [words('想讓大家問什麼', 200, 'big'), section('', { tight: true, note: d.data.anon ? '匿名提問不會顯示名字，你也看不到是誰。違規時平台查得到。' : '' }, list(switchRow({ title: '接受匿名提問', on: !!d.data.anon, onchange: (x) => { d.data.anon = x; ch(); } }), edit && switchRow({ title: '停止提問', on: !!d.data.shut, onchange: (x) => { d.data.shut = x; ch(false); } })))],
+      poll: () => { const L = d.data.opts, lock = edit && src.data.n > 0; if (lock) return [h('div.mc-pad', body({ ...src, type: 'poll', text: d.text }, {})), h('p.so-note', '已有人投票，只能提早截止。'), h('div.mc-pad', btn('提早截止', stage.run(async () => { if (!await stage.confirm({ title: '現在截止？', text: '截止後無法重新開放。', ok: '截止' })) return; const m = await D.call('vote_end', { p_id: src.id }); v.ask = null; v.close(m); }), { block: true }))];
+        return [words('想問什麼', 200, 'big'), section('選項', { class: 'mc-lines' }, L.map((x, i) => h('div.mc-line', { key: 'o' + i }, input({ value: x, max: 40, placeholder: '選項 ' + (i + 1), label: '選項 ' + (i + 1), oninput: (t) => { L[i] = t; ch(false); } }), L.length > 2 && iconBtn('x', '刪除選項 ' + (i + 1), () => { L.splice(i, 1); ch(); }))), L.length < 10 && h('button.mc-plus', { key: 'plus', onclick: () => { L.push(''); ch(); setTimeout(() => [...v.inner.querySelectorAll('.mc-line input')].at(-1)?.focus(), 60); } }, icon('plus'), '新增選項')),
+          section('', { tight: true, note: d.data.anon ? '滿 3 票才顯示結果，不會顯示誰投了什麼。' : '記名投票：好友看得到彼此的選擇。' }, list(switchRow({ title: '可複選', on: !!d.data.multi, onchange: (x) => { d.data.multi = x; ch(false); } }), switchRow({ title: '匿名投票', on: !!d.data.anon, onchange: (x) => { d.data.anon = x; ch(); } }), !edit && row({ title: '截止時間', value: SPAN.find((x) => x[0] === d.data.span)?.[1], onclick: async () => { const k = await stage.choose({ title: '截止時間', value: d.data.span, items: SPAN.map(([id, title]) => ({ id, title })) }); if (k != null) { d.data.span = k; ch(); } } })))]; }
     };
     function swatches(cut) { return h('div.mc-sw', h('div', { role: 'radiogroup', 'aria-label': '顏色' }, PAIRS.map(([a, b]) => h('button', { key: a + b, role: 'radio', 'aria-checked': d.data.a === a && d.data.b === b, 'aria-label': '配色 ' + a, style: { '--a': a, '--b': b }, onclick: () => { d.data.a = a; d.data.b = b; ch(); } }))), cut && chips(CUTS.map((x, i) => [i, x]), d.data.cut || 0, (x) => { d.data.cut = x; ch(); }, { label: '構圖', line: true })); }
     // ---------- 可以發了嗎 ----------
     function lack() {
       const x = d.data, n = d.files.length;
-      return { post: () => (edit && src.type !== 'text' ? !n : !d.text.trim() && !n), story: () => !d.text.trim() && !n, mood: () => !x.word, voice: () => !d.files.some((f) => f.mime?.startsWith('audio/')), music: () => !x.title?.trim() || !!x.url && !safeURL(x.url), game: () => !str(x.game).trim() || !str(x.score).trim(), oc: () => !n || !x.name?.trim() || !x.own, progress: () => !x.project?.trim() || !(x.total > 0) || x.done > x.total }[d.type]();
+      return { post: () => (edit && src.type !== 'text' ? !n : !d.text.trim() && !n), story: () => !d.text.trim() && !n, mood: () => !x.word, voice: () => !d.files.some((f) => f.mime?.startsWith('audio/')), music: () => !x.title?.trim() || !!x.url && !safeURL(x.url), game: () => !str(x.game).trim() || !str(x.score).trim(), oc: () => !n || !x.name?.trim() || !x.own, progress: () => !x.project?.trim() || !(x.total > 0) || x.done > x.total, ask: () => !d.text.trim(), poll: () => !d.text.trim() || new Set(x.opts.map((y) => y.trim()).filter(Boolean)).size < 2 }[d.type]();
     }
     async function pack() {
       const x = { ...d.data }, f = [...d.files], T = d.type; let type = T, data = x, files = f;
@@ -110,6 +118,7 @@ export async function openCompose(stage, o = {}) {
       if (T === 'voice') files = [f.find((y) => y.mime.startsWith('audio/')), f.find((y) => y.mime.startsWith('image/'))].filter(Boolean);
       if (T === 'music') { data = { title: x.title.trim(), artist: str(x.artist).trim(), album: str(x.album), url: x.url ? safeURL(x.url) : '', from: x.from || 'self' }; }
       if (T === 'oc') data = { ...x, lines: x.lines.filter((l) => str(l[1]).trim()).map((l) => l.map((y) => str(y).trim())) }; if (T === 'game') data = { ...x, from: x.from || 'self' };
+      if (T === 'ask') data = { anon: !!x.anon, shut: !!x.shut }; if (T === 'poll') data = { opts: x.opts.map((y) => y.trim()).filter(Boolean), multi: !!x.multi, anon: !!x.anon, ends: edit ? x.ends : x.span ? new Date(Date.now() + x.span * 864e5).toISOString() : null };
       const media = await upload(files, step);
       if (type === 'image') { data = { caps: f.map((y) => (y.cap || '').trim()), tint: f.map((y) => y.tint || '#C9CED4'), place: d.place || '' }; if (f.length > 1) { const th = await small(f); if (th) data.th = th; } } if (type === 'video') data = { secs: f[0].secs || x.secs };
       return { type, text: d.text.trim(), data, media };

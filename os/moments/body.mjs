@@ -6,12 +6,13 @@
 // 顏色：在朋友圈裡跟著那一頁的主題（--mi --ms --ma），別的地方跟著 --wk-*；見 moments.css。
 import { h, svg, icon, pic, name, css, time, paint } from '../social/kit.mjs';
 import { mediaURL } from '../social/media.mjs';
+import { poll, ask, anon, joint, year } from './more.mjs';
 css(import.meta.url, './moments.css');
 
 const src = (f, o) => () => (f.src ? f.src : o.media ? o.media(f) : mediaURL(f.id));
 const thumb = (m, i, o) => () => { const t = m.data?.th?.[i], f = m.media[i]; return f.src ? f.src : t ? mediaURL(t) : src(f, o)(); };
 const isPic = (f) => !f.gone && String(f.mime || 'image/').startsWith('image/');
-const shot = (f, o, x = {}) => (f.gone ? h('span.mvx-gone', { class: x.class }, icon('image'), '圖片已移除') : pic(x.src || src(f, o), { key: f.id || f.src, keep: true, class: x.class, ratio: x.ratio, alt: x.alt, onclick: x.onclick }));
+export const shot = (f, o, x = {}) => (f.gone ? h('span.mvx-gone', { class: x.class }, icon('image'), '圖片已移除') : pic(x.src || src(f, o), { key: f.id || f.src, keep: true, class: x.class, ratio: x.ratio, alt: x.alt, onclick: x.onclick }));
 const views = (m, o) => m.media.filter(isPic).map((f, i) => ({ src: src(f, o), text: m.data?.caps?.[i] || '' }));
 const see = (m, o, i) => (o.view ? (e) => { e.stopPropagation(); o.view(views(m, o), i); } : null);
 /** 深色底放淺字、淺色底放深字 */
@@ -104,17 +105,17 @@ function article(m, o) {
   return h(o.open ? 'button.mvx-art' : 'div.mvx-art', { onclick: o.open && ((e) => { e.stopPropagation(); o.open(); }) }, c && shot(c, o, { ratio: 1.9 }), h('b', d.title), d.lead && h('p', d.lead), h('small', '約 ' + minutes(d.chars) + ' 分鐘'));
 }
 
-const KINDS = { text: () => null, image, video, voice, music, mood, game, oc, progress, article };
-/** 其他檔案（問答、投票、共同動態…）在這裡登記自己的畫法：kinds.ask = (m, o) => 節點 */
+const KINDS = { text: () => null, image, video, voice, music, mood, game, oc, progress, article, poll, ask, anon, joint, year };
+/** 其他檔案可以在這裡登記自己的畫法：kinds.ask = (m, o) => 節點 */
 export const kinds = KINDS;
 /** 文字寫在內容裡面的種類（心情卡片），外面就不要再放一次 */
-export const inside = (m) => m.type === 'mood' || m.type === 'article';
+export const inside = (m) => ['mood', 'article', 'poll', 'ask', 'anon'].includes(m.type);
 export function body(m, o = {}) {
   const f = KINDS[m.type]; if (!f) return h('p.mvx-new', '更新餘溫後可查看');
   try { return h('div.mvx', { class: ['k-' + m.type, o.full && 'full'] }, f(m, o)); } catch (e) { console.warn('[moments]', m.type, e); return h('p.mvx-new', '這則內容無法顯示'); }
 }
 /** 一句話說這是什麼（通知、回覆列、分享預覽、給 AI 角色看的摘要） */
 export function gist(m, max = 40) {
-  const d = m.data || {}, t = { image: '照片', video: '影片', voice: d.title || (d.time ? d.time + ' 的聲音' : '一段聲音'), music: [d.title, d.artist].filter(Boolean).join(' － '), mood: d.word, game: (d.game || '') + ' ' + (d.score || '') + (d.unit || ''), oc: d.name, progress: (d.project || '') + ' ' + (d.done ?? '') + '/' + (d.total ?? ''), article: d.title }[m.type] || '';
+  const d = m.data || {}, t = { image: '照片', video: '影片', voice: d.title || (d.time ? d.time + ' 的聲音' : '一段聲音'), music: [d.title, d.artist].filter(Boolean).join(' － '), mood: d.word, game: (d.game || '') + ' ' + (d.score || '') + (d.unit || ''), oc: d.name, progress: (d.project || '') + ' ' + (d.done ?? '') + '/' + (d.total ?? ''), article: d.title, poll: '投票：' + (m.text || ''), ask: '問答：' + (m.text || ''), anon: '匿名提問：' + (d.q || ''), joint: m.text || (d.parts || []).map((p) => p.text).find(Boolean) || '共同動態', year: d.title || (d.year || '') + ' 年度回顧' }[m.type] || '';
   const s = (['image', 'video', 'text'].includes(m.type) ? m.text || t : t).replace(/\s+/g, ' ').trim() || '動態', a = [...s]; return a.length > max ? a.slice(0, max).join('') + '…' : s;
 }

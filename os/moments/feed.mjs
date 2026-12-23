@@ -38,7 +38,7 @@ export async function install(inst, W, openOld) {
   window.WMoments = {
     draw(el, m, big) {
       if (!m) return; const sig = JSON.stringify([m.id, m.type, m.data, m.media, m.type === 'mood' && m.text]); if (drawn.get(el) === sig) return; drawn.set(el, sig);
-      paint(el, body(m, { view, big, open: () => open('moment', { id: m.id }) }));
+      paint(el, body(m, { view, big, act: (fn) => brief(async (s) => { const n = await fn(s); return n; }), open: () => open('moment', { id: m.id }) }));
     },
     drop(el) { drawn.delete(el); paint(el); }
   };
@@ -103,9 +103,11 @@ export async function install(inst, W, openOld) {
     const cs = o?.compact ? p.comments.slice(-2) : p.comments;
     return Object.assign(v, { x: m, hasX: m.type !== 'text', hasImgs: false, isImg: false, place: m.data?.place || '', hasPlace: !!m.data?.place, hasVis: own ? m.see !== 'friends' || m.held : !!m.called || m.open, visTxt: own ? (m.held ? '審核中' : D.SEE[m.see]) : m.called ? '提醒你看' : '公開',
       time: v.time + (m.edited ? '・已編輯' : ''), menu: () => menu(p), face: () => person(m.by), share: () => share(p), saved: !!m.kept, savedOn: String(!!m.kept), cm: () => reply(p, null),
-      comments: cs.map((c, i) => ({ ...v.comments[i], tap: tap(c) })), ...(own ? mineFace() : {}), avc: own ? '' : 'mvx-real',
+      comments: cs.map((c, i) => ({ ...v.comments[i], tap: tap(c) })), ...(own ? mineFace() : {}), ...(m.co?.length ? { who: joined(m) } : {}), avc: own ? '' : 'mvx-real',
       ibg: p.imgs[0]?.url ? 'url("' + p.imgs[0].url + '") center / cover no-repeat' : m.type === 'mood' ? 'linear-gradient(165deg,' + m.data.a + ',' + m.data.b + ')' : v.ibg });
   };
+  /** 共同動態：名字寫每一位作者 */
+  const joined = (m) => { const l = [m.by, ...m.co].map((k) => nameOf(k === pid() ? L.me?.() || D.who(k) : D.who(k))); return l.length > 2 ? l[0] + '、' + l[1] + ' 等 ' + l.length + ' 人' : l.join('、'); };
   /** 我發給好友的那一則，頭像和名字用好友看到的那一份 */
   const mineFace = () => { const a = L.me?.() || D.who(pid()), n = a.nickname || '我'; return { who: n, mark: a.avatar ? '' : [...n][0], color: a.avatar ? 'url("' + a.avatar + '") center / cover no-repeat' : HUES[hash(pid()) % 8][0], ink: HUES[hash(pid()) % 8][1] }; };
   // ---------- 選單 ----------
@@ -122,7 +124,7 @@ export async function install(inst, W, openOld) {
   inst.refresh = () => { D.soon(); return orig.refresh(); };
   const drain = listenAI(inst);
   // ---------- 整頁 ----------
-  const IC = { real: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.2a6.5 6.5 0 0 1 3 5.8', ai: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z' };
+  const IC = { box: 'M4 13V8.5A4.5 4.5 0 0 1 8.5 4H16a4 4 0 0 1 4 4v9H4v-4M4 17h8.8V8.4A4.4 4.4 0 0 0 8.4 4M9.5 17v3.5M16 8h-3', two: 'M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM15.5 11a3 3 0 1 0 0-6M3 19a5.5 5.5 0 0 1 11 0M16.5 13.8A5.5 5.5 0 0 1 21 19', book: 'M12 6.5C10 5 7 4.6 3.5 5v13c3.500-.4 6.500 0 8.500 1.500 2-1.500 5-1.900 8.500-1.500V5C17 4.600 14 5 12 6.500zM12 6.500v13', keep: 'M7 4h10v16l-5-4-5 4z', real: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.3a3.5 3.5 0 0 1 0 6.4M18.5 14.2a6.5 6.5 0 0 1 3 5.8', ai: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z' };
   inst.renderVals = () => {
     names(); const s = inst.state, out = orig.renderVals(), ok = D.S.state === 'ok' || D.S.state === 'old'; if (!ok) return out;
     const chip = (id, n) => { const nw = inst.gNew(id); return { id, n, ic: IC[id], on: String(s.grp === id && s.filter === 'all'), nw: nw || '', hasNw: false, lp: () => null, lpE: () => inst.lpEnd(), go: () => { inst.setState({ grp: id, filter: 'all' }); if (s.mode === 'time' && s.grp !== id) inst.toPosts(); } }; };
@@ -135,7 +137,7 @@ export async function install(inst, W, openOld) {
     out.stories = [...rows.map(({ id, done, l }) => ({ ...inst.face('u_' + id), ring: done ? 'color-mix(in srgb, var(--ink) 16%, transparent)' : RING, n: l.length, go: () => open2(id) })), ...out.stories]; out.hasStories = out.stories.length > 0;
     const own = by.get(pid()); out.myStory = () => (own ? open2(pid()) : inst.openComp({ t: 'story' })); if (own) out.me = { ...out.me, ring: RING };
     out.t = { ...out.t, unread: (out.t.unread || 0) + D.S.badge.notes, hasUn: (out.t.unread || 0) + D.S.badge.notes > 0, notes: openNotes };
-    if (out.pc?.acts) { out.pc.acts = out.pc.acts.map((a) => (a.n === '消息' ? { ...a, go: out.t.notes, badge: out.t.unread, hasB: out.t.hasUn } : a)); }
+    if (out.pc?.acts) { out.pc.acts = out.pc.acts.map((a) => (a.n === '消息' ? { ...a, go: out.t.notes, badge: out.t.unread, hasB: out.t.hasUn } : a)); if (D.S.desk) { const k = D.S.desk, more = (n, ic, key, p, c) => ({ n, ic, go: () => open(key, p), badge: c || 0, hasB: c > 0 }); out.pc.acts.push(more('匿名箱', IC.box, 'anon', {}, k.anon + k.back), more('共同動態', IC.two, 'joint', { list: true }, k.joint), more('年度回顧', IC.book, 'review'), more('收藏', IC.keep, 'wall', { kept: true })); } }
     if (out.pc?.stats) { const L1 = reals().filter((p) => p.by === 'me'), lone = L1.filter((p) => !p.lid); out.pc.stats = [{ ...out.pc.stats[0], l: 'AI 角色' }, { ...out.pc.stats[1], n: out.pc.stats[1].n + lone.length }, { ...out.pc.stats[2], n: out.pc.stats[2].n + L1.reduce((a, p) => a + p.x.likes.length, 0) }]; }
     if (!out.hasMore && D.S.next && s.grp !== 'ai' && s.filter === 'all') { out.hasMore = true; const more = out.loadMore; out.loadMore = () => { more(); D.more().catch(fail); }; }
     if (D.S.state === 'ok' && D.S.badge.feed && s.mode === 'time' && !hiddenNow()) seenSoon();
@@ -148,7 +150,7 @@ export async function install(inst, W, openOld) {
   // ---------- 通知：和 AI 角色的放在同一個面板 ----------
   let notes = [], cleared = 0; const CLR = () => 'warmth.acct.social.moments-clr.' + uid(); try { cleared = +localStorage.getItem(CLR()) || 0; } catch { /* 沒有就全部顯示 */ }
   const loadNotes = () => D.notes().then((r) => { notes = r.list; if (notes[0]) D.read(null, notes[0].id); names(); inst.setState({}); }).catch(() => {});
-  const SAID = { mention: '提醒你看這則動態' };
+  const SAID = { mention: '提醒你看這則動態', ask: '向你提問', answer: '回答了你的提問', joint: '發布了你們的共同動態' };
   inst.panelVals = () => {
     const o = orig.panelVals(); if (!o.pn.notes) return o; const d = inst.state.data, at = d.notes.filter((n) => n.rel || !d.cfg.onlyMe).map((n) => n.at);
     const mine = notes.filter((n) => n.id > cleared).map((n) => ({ ...inst.face('u_' + n.by), at: Date.parse(n.at), like: n.kind === 'like', isText: n.kind !== 'like', text: n.kind === 'reply' ? '回覆你：' + (n.text || '') : SAID[n.kind] || n.text || '', kw: false, time: time.ago(n.at), thumb: n.pic ? '' : (n.line || '').slice(0, 8), thumbBg: n.pic && url(n.pic) ? 'url("' + url(n.pic) + '") center / cover no-repeat' : 'color-mix(in srgb, var(--ink) 6%, transparent)', go: () => { inst.setState({ panel: '' }); open('moment', { id: n.moment, comment: n.comment }); } }));

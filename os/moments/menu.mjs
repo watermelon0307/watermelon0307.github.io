@@ -6,11 +6,14 @@ import { gist } from './body.mjs';
 
 /** o：{ open(畫面, 參數), local() 本機給 AI 的那一份一起刪, gone() 這則不在了 }。回傳做了什麼 */
 export async function momentMenu(s, m, o = {}) {
-  const own = D.mine(m), can = own ? !m.until : m.open && !m.until;
+  const own = D.mine(m), co = !own && m.co?.includes(D.meId()), can = own ? !m.until : m.open && !m.until;
   const k = await s.choose({ title: own ? '我的動態' : name(nameOf(D.who(m.by))) , items: [
-    own && !m.until && { id: 'see', icon: 'eye', title: '誰可以看', sub: await seeText(m) }, own && !m.until && m.type !== 'game' && { id: 'edit', icon: 'edit', title: '編輯' }, own && m.until && { id: 'views', icon: 'users', title: '誰看過' },
+    own && !m.until && { id: 'see', icon: 'eye', title: '誰可以看', sub: await seeText(m) }, own && !m.until && !['game', 'joint', 'year', 'anon'].includes(m.type) && { id: 'edit', icon: 'edit', title: '編輯' }, own && m.until && { id: 'views', icon: 'users', title: '誰看過' },
+    co && { id: 'cosee', icon: 'eye', title: '我的可見範圍' }, co && { id: 'leave', icon: 'log-out', title: '退出這則', bad: true },
     can && { id: 'send', icon: 'send', title: '傳到聊天' }, !own && !m.until && { id: 'keep', icon: 'bookmark', title: m.kept ? '取消收藏' : '收藏' },
-    !own && { id: 'hide', icon: 'eye-off', title: '不看這則' }, !own && { id: 'report', icon: 'flag', title: '檢舉', bad: true }, own && { id: 'drop', icon: 'trash', title: '刪除', bad: true }] });
+    !own && { id: 'hide', icon: 'eye-off', title: '不看這則' }, !own && !co && { id: 'report', icon: 'flag', title: '檢舉', bad: true }, own && { id: 'drop', icon: 'trash', title: '刪除', bad: true }] });
+  if (k === 'cosee' || k === 'see' && m.type === 'joint') { await (await import('./joint.mjs')).changeAim(s, m.data.joint); return k; }
+  if (k === 'leave') { if (await (await import('./joint.mjs')).leave(s, m.data.joint)) { await wait0(s); } return k; }
   if (k === 'see') { const { pickAim } = await import('./see.mjs'), a = await pickAim(s, { see: m.see, see_ids: m.see_ids }, { ok: '儲存', ai: false }); if (a) { await D.edit(m.id, { see: a.see, see_ids: a.see_ids }); s.toast('可見範圍已更新'); } }
   if (k === 'edit') await o.open?.('compose', { edit: m.id });
   if (k === 'send') await sendMoment(s, m);
@@ -21,8 +24,9 @@ export async function momentMenu(s, m, o = {}) {
   if (k === 'drop' && await s.confirm({ title: '刪除這則動態？', text: '讚與留言會一起刪除。一天後無法復原。', ok: '刪除', danger: true })) { await D.drop(m.id); o.local?.(); o.gone?.(); s.toast('已刪除', { action: { label: '復原', run: () => D.drop(m.id, true).catch((e) => s.fail(e)) } }); await wait(s); }
   return k;
 }
+const wait0 = (s) => (s.views.length ? null : new Promise((r) => setTimeout(r, 2000)));
 const wait = (s) => (s.views.length ? null : new Promise((r) => setTimeout(r, 5000)));   // 沒有整頁墊著的時候，提示要留到按得到「復原」
-export async function seeText(m) { if (m.see === 'private' || m.see === 'public') return D.SEE[m.see]; const c = await D.circle().catch(() => null); if (!c) return D.SEE[m.see]; const n = D.reach(m, c).see.length; return n ? n + ' 位好友' : '還沒有人看得到'; }
+export async function seeText(m) { if (m.type === 'joint') return '每位作者都開放的好友'; if (m.see === 'private' || m.see === 'public') return D.SEE[m.see]; const c = await D.circle().catch(() => null); if (!c) return D.SEE[m.see]; const n = D.reach(m, c).see.length; return n ? n + ' 位好友' : '還沒有人看得到'; }
 /** 只有公開的、或自己的，能傳到聊天（伺服器也會擋） */
 export async function sendMoment(s, m) {
   if (m.until) { s.toast('限時動態無法轉傳'); return pause(s); } if (!D.mine(m) && !m.open) { s.toast('僅好友可見的動態無法轉傳'); return pause(s); }

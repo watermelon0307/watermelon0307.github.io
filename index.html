@@ -82,7 +82,7 @@
     var base = location.pathname.replace(/[^/]*$/, "") || "/";
     window.YOWEN_GATE_URL = "/intro/?next=" + encodeURIComponent(base);
     var ls = localStorage, ss = sessionStorage, q = location.search, d = document.documentElement;
-    var inv = /[?&](add|card|group)=([\w-]{6,40})(&|$)/.exec(q);
+    var inv = /[?&](add|card|group|ask)=([\w-]{6,40})(&|$)/.exec(q);
     if (inv) {
       ls.setItem("yowen_invite", JSON.stringify({ k: inv[1], c: inv[2], t: Date.now() }));
       q = q.replace(inv[0], inv[3] && inv[0].charAt(0) === "?" ? "?" : inv[3]).replace(/^\?$/, "");

@@ -36,6 +36,15 @@ create table if not exists public.warmth_link_moments (
 create index if not exists warmth_link_moments_owner on public.warmth_link_moments (owner, id desc) where not gone;
 create index if not exists warmth_link_moments_story on public.warmth_link_moments (owner, until) where until is not null and not gone;
 
+-- 共同動態的其他作者（發起人是 owner）。只有 20270427 的共同動態會寫；別的種類永遠是空的
+do $$ begin
+  if not exists (select from pg_attribute where attrelid = 'public.warmth_link_moments'::regclass and attname = 'co' and not attisdropped) then
+    drop function if exists public.warmth_link__moment_words(uuid, jsonb, public.warmth_link_moments);   -- 它的預設值用到整列的型別，會擋住加欄位；下面會重建
+    alter table public.warmth_link_moments add column co uuid[] not null default '{}';
+  end if;
+end $$;
+create index if not exists warmth_link_moments_co on public.warmth_link_moments using gin (co) where co <> '{}';
+
 create table if not exists public.warmth_link_moment_likes (
   moment bigint not null references public.warmth_link_moments(id) on delete cascade,
   pid uuid not null references public.warmth_link_profiles(id) on delete cascade,
@@ -112,9 +121,21 @@ $$;
 
 create or replace function public.warmth_link__moment_sees(p_me uuid, m public.warmth_link_moments) returns boolean
 language plpgsql stable security definer set search_path = '' as $$
+declare yes boolean;
 begin
   if m.id is null or m.gone then return false; end if;
   if m.owner = p_me then return true; end if;
+  if m.co <> '{}' then   -- 共同動態：每位作者的設定都要通過（20270427）
+    execute 'select public.warmth_link__joint_sees($1, $2)' into yes using p_me, m;
+    return coalesce(yes, false);
+  end if;
+  return public.warmth_link__moment_lets(p_me, m);
+end $$;
+
+-- 只看發的那個人的設定
+create or replace function public.warmth_link__moment_lets(p_me uuid, m public.warmth_link_moments) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin
   if m.held_at is not null or m.see = 'private' or coalesce(m.until <= now(), false) or public.warmth_link__is_blocked(p_me, m.owner) then return false; end if;
   if m.see = 'public' and m.until is null and not public.warmth_link__minor(m.owner) then return true; end if;
   if not exists (select from public.warmth_link_friends f where f.user_id = m.owner and f.friend_id = p_me and f.see_me) then return false; end if;
@@ -139,7 +160,8 @@ begin
   if p_own then who := who || p_me; end if;
   loop
     n := 0;
-    for x in select m.* from unnest(who) o(pid) cross join lateral (select y.* from public.warmth_link_moments y where y.owner = o.pid and y.id < top and not y.gone and y.until is null and (y.see <> 'private' or y.owner = p_me) order by y.id desc limit lot) m order by m.id desc limit lot loop
+    for x in select m.* from (select a.* from unnest(who) o(pid) cross join lateral (select y.* from public.warmth_link_moments y where y.owner = o.pid and y.id < top and not y.gone and y.until is null and (y.see <> 'private' or y.owner = p_me) order by y.id desc limit lot) a
+      union (select y.* from public.warmth_link_moments y where y.co <> '{}' and y.co && who and y.id < top and not y.gone order by y.id desc limit lot)) m order by m.id desc limit lot loop
       n := n + 1; top := x.id;
       if public.warmth_link__moment_sees(p_me, x) and not exists (select from public.warmth_link_moment_hides h where h.pid = p_me and h.moment = x.id) then z := z || x; end if;
       exit when cardinality(z) >= p_n;
@@ -152,8 +174,8 @@ end $$;
 -- 這一則有變化要通知哪些人（只說「有變」，內容各自再問一次）
 create or replace function public.warmth_link__moment_crowd(m public.warmth_link_moments) returns uuid[]
 language sql stable security definer set search_path = '' as $$
-  select coalesce(array_agg(g.user_id), '{}') || m.owner from public.warmth_link_friends g
-   where g.friend_id = m.owner and g.see_them and not g.hidden and m.see <> 'private' and public.warmth_link__moment_sees(g.user_id, m)
+  select coalesce(array_agg(distinct g.user_id), '{}') || m.owner || m.co from public.warmth_link_friends g
+   where g.friend_id = any (m.owner || m.co) and g.see_them and not g.hidden and m.see <> 'private' and public.warmth_link__moment_sees(g.user_id, m)
 $$;
 
 -- 拿一則來動作。p_pal：讚和留言只開放給好友（公開的動態，陌生人可以看，不能留言）
@@ -162,8 +184,8 @@ language plpgsql stable security definer set search_path = '' as $$
 declare m public.warmth_link_moments;
 begin
   select * into m from public.warmth_link_moments where id = p_id;
-  if not public.warmth_link__moment_sees(p_me, m) or not public.warmth_link__met(p_me, m.owner) then raise exception 'LINK_NOT_FOUND: 看不到這則動態，可能已刪除或沒有開放'; end if;
-  if p_pal and m.owner <> p_me and not public.warmth_link__is_friend(p_me, m.owner) then raise exception 'LINK_NOT_FRIEND: 加為好友後才能互動'; end if;
+  if not public.warmth_link__moment_sees(p_me, m) or not (public.warmth_link__met(p_me, m.owner) or exists (select from unnest(m.co) c where public.warmth_link__met(p_me, c))) then raise exception 'LINK_NOT_FOUND: 看不到這則動態，可能已刪除或沒有開放'; end if;
+  if p_pal and m.owner <> p_me and p_me <> all (m.co) and not public.warmth_link__is_friend(p_me, m.owner) and not exists (select from unnest(m.co) c where public.warmth_link__is_friend(p_me, c)) then raise exception 'LINK_NOT_FRIEND: 加為好友後才能互動'; end if;
   return m;
 end $$;
 
@@ -391,17 +413,17 @@ declare own boolean := m.owner = p_me; o jsonb; x jsonb;
 begin
   o := jsonb_build_object('id', m.id, 'by', m.owner, 'type', m.type, 'text', case when m.type = 'article' and not p_full then '' else m.body end, 'data', m.data,
     'media', case when m.type = 'article' and not p_full then public.warmth_link__moment_media(array_remove(array[public.warmth_link__moment_uuid(m.data ->> 'cover')], null)) else public.warmth_link__moment_media(m.media) end,
-    'at', m.at, 'edited', m.edited_at, 'until', m.until, 'open', m.see = 'public',
+    'at', m.at, 'edited', m.edited_at, 'until', m.until, 'open', m.see = 'public' and (m.co = '{}' or m.data ->> 'open' = 'true'), 'co', to_jsonb(m.co),
     'liked', exists (select from public.warmth_link_moment_likes l where l.moment = m.id and l.pid = p_me),
     'kept', exists (select from public.warmth_link_moment_keeps k where k.moment = m.id and k.pid = p_me),
     -- 只送看得到的人，數字也只算這些，不洩漏「還有別人」
     'likes', (select coalesce(jsonb_agg(z.pid order by z.at), '[]'::jsonb) from (select l.pid, l.at from public.warmth_link_moment_likes l where l.moment = m.id
-        and (l.pid in (p_me, m.owner) or (exists (select from public.warmth_link_friends a where a.user_id = m.owner and a.friend_id = l.pid) and (own or exists (select from public.warmth_link_friends b where b.user_id = p_me and b.friend_id = l.pid))))
+        and (l.pid in (p_me, m.owner) or l.pid = any (m.co) or (exists (select from public.warmth_link_friends a where a.user_id = m.owner and a.friend_id = l.pid) and (own or exists (select from public.warmth_link_friends b where b.user_id = p_me and b.friend_id = l.pid))))
         order by l.at limit case when p_full then 500 else 80 end) z),
     'comments', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', z.id, 'by', z.pid, 'to', z.to_pid, 'text', z.body, 'at', z.at)) order by z.id), '[]'::jsonb) from (select c.* from public.warmth_link_moment_comments c
         where c.moment = m.id and (c.held_at is null or c.pid = p_me)
-          and (c.pid in (p_me, m.owner) or (exists (select from public.warmth_link_friends a where a.user_id = m.owner and a.friend_id = c.pid) and (own or exists (select from public.warmth_link_friends b where b.user_id = p_me and b.friend_id = c.pid))))
-          and (c.to_pid is null or c.to_pid in (p_me, m.owner) or (exists (select from public.warmth_link_friends a where a.user_id = m.owner and a.friend_id = c.to_pid) and (own or exists (select from public.warmth_link_friends b where b.user_id = p_me and b.friend_id = c.to_pid))))
+          and (c.pid in (p_me, m.owner) or c.pid = any (m.co) or (exists (select from public.warmth_link_friends a where a.user_id = m.owner and a.friend_id = c.pid) and (own or exists (select from public.warmth_link_friends b where b.user_id = p_me and b.friend_id = c.pid))))
+          and (c.to_pid is null or c.to_pid in (p_me, m.owner) or c.to_pid = any (m.co) or (exists (select from public.warmth_link_friends a where a.user_id = m.owner and a.friend_id = c.to_pid) and (own or exists (select from public.warmth_link_friends b where b.user_id = p_me and b.friend_id = c.to_pid))))
         order by c.id desc limit case when p_full then 500 else 30 end) z));
   if to_regprocedure('public.warmth_link__mview_' || m.type || '(uuid,public.warmth_link_moments)') is not null then   -- 投票結果這一類「每個人看到的不一樣」的種類自己算
     execute format('select public.%I($1, $2)', 'warmth_link__mview_' || m.type) into x using p_me, m;
@@ -421,6 +443,8 @@ language sql stable security definer set search_path = '' as $$
   select coalesce(jsonb_object_agg(p.id, jsonb_build_object('nickname', p.nickname, 'remark', coalesce(f.remark, ''), 'face', z.face, 'avatar', case when coalesce(p_known, '{}'::jsonb) ->> p.id::text = z.face then null else p.avatar end)), '{}'::jsonb)
     from (select distinct public.warmth_link__moment_uuid(v) as id from (
         select x ->> 'by' as v from jsonb_array_elements(p_list) x
+        union all select l from jsonb_array_elements(p_list) x, jsonb_array_elements_text(case when jsonb_typeof(x -> 'co') = 'array' then x -> 'co' else '[]'::jsonb end) l
+        union all select l from jsonb_array_elements(p_list) x, jsonb_array_elements_text(case when jsonb_typeof(x -> 'data' -> 'pids') = 'array' then x -> 'data' -> 'pids' else '[]'::jsonb end) l   -- 投票的人、提問的人（mview 算的）
         union all select l from jsonb_array_elements(p_list) x, jsonb_array_elements_text(case when jsonb_typeof(x -> 'likes') = 'array' then x -> 'likes' else '[]'::jsonb end) l
         union all select c ->> k from jsonb_array_elements(p_list) x, jsonb_array_elements(case when jsonb_typeof(x -> 'comments') = 'array' then x -> 'comments' else '[]'::jsonb end) c, unnest(array['by', 'to']) k) y) w
     join public.warmth_link_profiles p on p.id = w.id
@@ -451,10 +475,10 @@ begin
     perform public.warmth_link__hit(me, 'moment_visit', 300, interval '1 hour', '操作太頻繁，請稍後再試');
   end if;
   select array_agg(z) into rows from (select x.* from public.warmth_link_moments x
-    where x.owner = p_who and x.id < top and not x.gone and x.until is null and public.warmth_link__moment_sees(me, x) order by x.id desc limit lim + 1) z;
+    where (x.owner = p_who or (x.co <> '{}' and x.co @> array[p_who])) and x.id < top and not x.gone and x.until is null and public.warmth_link__moment_sees(me, x) order by x.id desc limit lim + 1) z;
   o := public.warmth_link__moment_page(me, rows, lim, p_known);
   return o || jsonb_build_object('who', public.warmth_link__brief(me, p_who),
-    'n', case when p_before is null then (select count(*) from public.warmth_link_moments x where x.owner = p_who and not x.gone and x.until is null and public.warmth_link__moment_sees(me, x)) end);
+    'n', case when p_before is null then (select count(*) from public.warmth_link_moments x where (x.owner = p_who or (x.co <> '{}' and x.co @> array[p_who])) and not x.gone and x.until is null and public.warmth_link__moment_sees(me, x)) end);
 end $$;
 
 -- 打開一則。p_msg：從聊天裡的動態卡片打開時給那則訊息的編號（公開的動態可以這樣看，不用先找到過作者）
@@ -546,7 +570,7 @@ begin
   if not found then return; end if;
   if exists (select from public.warmth_link_friends where user_id = p_to and friend_id = p_actor and not hidden) then
     perform public.warmth_link__push(array[p_to], 'moment', public.warmth_link__name(p_actor),
-      case p_kind when 'like' then '讚了你的動態' when 'comment' then '在你的動態留言' when 'reply' then '回覆了你的留言' when 'mention' then '發了一則動態，提醒你看' else '有新的互動' end,
+      case p_kind when 'like' then '讚了你的動態' when 'comment' then '在你的動態留言' when 'reply' then '回覆了你的留言' when 'mention' then '發了一則動態，提醒你看' when 'ask' then '向你提問' when 'answer' then '回答了你的提問' when 'joint' then '發布了你們的共同動態' else '有新的互動' end,
       '/link/moment/' || p_id, 'moment:' || p_id, case when p_kind = 'like' then interval '40 seconds' else interval '6 seconds' end);
   end if;
 end $$;
@@ -559,8 +583,8 @@ begin
     if not exists (select from public.warmth_link_moment_likes where moment = p_id and pid = me) then
       perform public.warmth_link__hit(me, 'moment_like', 300, interval '1 hour', '操作太頻繁，請稍後再試');
       insert into public.warmth_link_moment_likes(moment, pid) values (p_id, me) on conflict do nothing;
-      perform public.warmth_link__moment_note(m.owner, me, p_id, 'like', null);
-      perform public.warmth_link__wake(array[m.owner, me], 'moment');
+      perform public.warmth_link__moment_note(x, me, p_id, 'like', null) from unnest(m.owner || m.co) x;
+      perform public.warmth_link__wake(array[m.owner, me] || m.co, 'moment');
     end if;
   else
     delete from public.warmth_link_moment_likes where moment = p_id and pid = me;
@@ -595,8 +619,8 @@ begin
   if (select count(*) from public.warmth_link_moment_comments where moment = p_id) >= 500 then raise exception 'LINK_LIMIT: 留言已滿'; end if;
   insert into public.warmth_link_moment_comments(moment, pid, to_id, to_pid, body, ckey) values (p_id, me, r.id, nullif(r.pid, me), t, p_key) returning * into c;
   if c.to_pid is not null then perform public.warmth_link__moment_note(c.to_pid, me, p_id, 'reply', c.id); end if;
-  if m.owner is distinct from c.to_pid then perform public.warmth_link__moment_note(m.owner, me, p_id, 'comment', c.id); end if;
-  perform public.warmth_link__wake(array_remove(array[m.owner, me, c.to_pid], null), 'moment');
+  perform public.warmth_link__moment_note(x, me, p_id, 'comment', c.id) from unnest(m.owner || m.co) x where x is distinct from c.to_pid;
+  perform public.warmth_link__wake(array_remove(array[m.owner, me, c.to_pid] || m.co, null), 'moment');
   return jsonb_strip_nulls(jsonb_build_object('id', c.id, 'by', me, 'to', c.to_pid, 'text', c.body, 'at', c.at));
 end $$;
 
@@ -717,7 +741,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); list jsonb; seen bigint := coalesce((select note_id from public.warmth_link_moment_marks where pid = me), 0); n integer; last bigint;
 begin
   select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', z.id, 'kind', z.kind, 'by', z.actor, 'at', z.at, 'moment', z.moment, 'comment', z.comment, 'text', c.body, 'new', z.id > seen,
-      'type', m.type, 'line', left(coalesce(nullif(m.data ->> 'title', ''), nullif(m.body, ''), m.data ->> 'name', m.data ->> 'project', m.data ->> 'word', m.data ->> 'game', ''), 40),
+      'type', m.type, 'line', left(coalesce(nullif(m.data ->> 'title', ''), nullif(m.body, ''), m.data ->> 'name', m.data ->> 'project', m.data ->> 'word', m.data ->> 'game', m.data ->> 'q', ''), 40),
       'pic', (select f.id from unnest(m.media) with ordinality u(id, i) join public.warmth_link_media f on f.id = u.id where f.mime like 'image/%' order by u.i limit 1))) order by z.id desc), '[]'::jsonb), count(*), min(z.id) into list, n, last
     from public.warmth_link__moment_notes(me, 0, coalesce(p_before, 9223372036854775807), 40) z join public.warmth_link_moments m on m.id = z.moment left join public.warmth_link_moment_comments c on c.id = z.comment;
   return jsonb_build_object('list', list, 'next', case when n = 40 then last end, 'people', public.warmth_link__moment_people(me, list, p_known));
@@ -788,10 +812,10 @@ begin
   i := case when p_card ->> 'id' ~ '^\d{1,18}$' then (p_card ->> 'id')::bigint end;
   if i is null then raise exception 'LINK_BAD: 找不到動態'; end if;
   m := public.warmth_link__moment_get(p_me, i);
-  if m.owner <> p_me and m.see <> 'public' then raise exception 'LINK_FORBIDDEN: 僅好友可見的動態無法轉傳'; end if;
+  if m.owner <> p_me and (m.see <> 'public' or (m.co <> '{}' and m.data ->> 'open' is distinct from 'true')) then raise exception 'LINK_FORBIDDEN: 僅好友可見的動態無法轉傳'; end if;
   if m.until is not null then raise exception 'LINK_BAD: 限時動態無法轉傳'; end if;
   who := public.warmth_link__name(m.owner);
-  line := left(regexp_replace(case m.type when 'article' then m.data ->> 'title' when 'oc' then m.data ->> 'name' when 'progress' then (m.data ->> 'project') || ' ' || (m.data ->> 'done') || '/' || (m.data ->> 'total')
+  line := left(regexp_replace(case m.type when 'article' then m.data ->> 'title' when 'oc' then m.data ->> 'name' when 'anon' then m.data ->> 'q' when 'year' then (m.data ->> 'year') || ' ' || (m.data ->> 'title') when 'progress' then (m.data ->> 'project') || ' ' || (m.data ->> 'done') || '/' || (m.data ->> 'total')
     when 'music' then concat_ws(' － ', m.data ->> 'title', m.data ->> 'artist') when 'mood' then concat_ws('　', m.data ->> 'word', nullif(m.body, '')) when 'game' then (m.data ->> 'game') || ' ' || (m.data ->> 'score') || coalesce(m.data ->> 'unit', '') else m.body end, '\s+', ' ', 'g'), 80);
   select f.id into pic from unnest(m.media) with ordinality u(id, n) join public.warmth_link_media f on f.id = u.id where f.mime like 'image/%' order by u.id::text = m.data ->> 'cover' desc nulls last, u.n limit 1;
   return jsonb_strip_nulls(jsonb_build_object('id', m.id, 'type', m.type, 'name', who, 'line', nullif(line, ''), 'pic', pic, 'n', nullif(cardinality(m.media), 0), 'body', '[動態] ' || coalesce(nullif(line, ''), who || ' 的動態')));
@@ -841,7 +865,7 @@ begin
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
-    'warmth_link__moment_in', 'warmth_link__moment_sees', 'warmth_link__moment_pals', 'warmth_link__moment_feed', 'warmth_link__moment_crowd',
+    'warmth_link__moment_in', 'warmth_link__moment_sees', 'warmth_link__moment_lets', 'warmth_link__moment_pals', 'warmth_link__moment_feed', 'warmth_link__moment_crowd',
     'warmth_link__moment_get', 'warmth_link__moment_uuid', 'warmth_link__moment_ids', 'warmth_link__moment_text', 'warmth_link__moment_hex',
     'warmth_link__moment_files', 'warmth_link__mtype_text', 'warmth_link__mtype_image', 'warmth_link__mtype_video', 'warmth_link__mtype_voice',
     'warmth_link__mtype_music', 'warmth_link__mtype_mood', 'warmth_link__mtype_game', 'warmth_link__mtype_oc', 'warmth_link__mtype_progress',

@@ -41,7 +41,7 @@ export async function openMoment(stage, { id, msg, comment, write } = {}) {
     const view = (list, i) => stage.viewer(list, i);
     function top() {
       const p = D.who(m.by);
-      return h('header.mvx-by', h('button.mvx-av', { 'aria-label': '看名片', onclick: () => who(m.by) }, avatar(p, 44)), h('div', h('b', name(nameOf(p))), h('small', [time.at(m.at), m.edited && '已編輯', m.data?.place, D.mine(m) ? (m.held ? '審核中' : m.until ? time.left(m.until, '已過期') : D.SEE[m.see]) : m.open && '公開'].filter(Boolean).join('・'))));
+      return h('header.mvx-by', h('button.mvx-av', { 'aria-label': '看名片', onclick: () => who(m.by) }, avatar(p, 44)), h('div', h('b', name([m.by, ...(m.co || [])].map((k) => nameOf(D.who(k))).join('、'))), h('small', [time.at(m.at), m.edited && '已編輯', m.data?.place, D.mine(m) ? (m.held ? '審核中' : m.until ? time.left(m.until, '已過期') : D.SEE[m.see]) : m.open && '公開'].filter(Boolean).join('・'))));
     }
     function article() {
       const d = m.data, marks = outline(m.text).filter((x) => x.level <= 3), c = m.media.find((f) => f.id === d.cover), jump = (n) => v.inner.querySelector('[data-h="' + n + '"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -53,7 +53,7 @@ export async function openMoment(stage, { id, msg, comment, write } = {}) {
     function draw() {
       chrome(); foot(); v.el.classList.toggle('mvx-paper', art());
       v.draw(() => { if (!m) return error ? (error.code === 'LINK_NOT_FOUND' ? empty({ icon: 'eye-off', title: '這則動態看不到了', text: '可能已刪除，或沒有開放給你。' }) : broken(error, load)) : waiting();
-        return art() ? article() : h('div.mvx-post', top(), m.text && !inside(m) && h('p.mvx-text', m.text), body(m, { full: true, view }), h('div.mvx-end', social())); });
+        return art() ? article() : h('div.mvx-post', top(), m.text && !inside(m) && h('p.mvx-text', m.text), body(m, { full: true, view, act: (fn) => Promise.resolve().then(() => fn(stage)).catch((e) => stage.fail(e)) }), h('div.mvx-end', social())); });
     }
     draw(); load(); v.on(D.on(() => { const n = D.row(id); if (n && n !== m) { m = { pal: m?.pal, ...n }; if (fresh) { v.redraw(); foot(); } } })); if (write) setTimeout(() => v.f?.querySelector('textarea')?.focus(), 380);
   });

@@ -516,13 +516,13 @@
     }
     whenOS(function () { openTarget(open); });
   }
-  /* 好友邀請、名片、群邀請的連結（?add=、?card=、?group=）：index.html 先記在 yowen_invite，因為登入門會把網址後面的字丟掉。
+  /* 好友邀請、名片、群邀請的連結（?add=、?card=、?group=、?ask= 匿名箱）：index.html 先記在 yowen_invite，因為登入門會把網址後面的字丟掉。
      等真的登入了才打開那張名片；只是打開，要不要加還是自己按。放超過七天就不算 */
   function readInvite() {
     var KEY = "yowen_invite", x = null;
     try { x = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { x = null; }
     if (!x || !/^[\w-]{6,40}$/.test(x.c || "") || !(Date.now() - x.t < 7 * 864e5)) { try { localStorage.removeItem(KEY); } catch (e) { /* 略過 */ } return; }
-    var page = x.k === "card" ? "Profile.html#card=" : x.k === "group" ? "Social.html#joingroup=" : "Social.html#add=";
+    var page = x.k === "card" ? "Profile.html#card=" : x.k === "group" ? "Social.html#joingroup=" : x.k === "ask" ? "Social.html#anon=" : "Social.html#add=";
     whenOS(function () {
       var ID = W.YowenID;
       Promise.resolve(ID && ID.ready && ID.ready()).then(function () {

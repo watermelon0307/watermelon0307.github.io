@@ -5,13 +5,13 @@
 // · 誰看得到由伺服器決定。這裡拿到什麼就畫什麼，不猜「還有別人」。
 // · 先改畫面再送出；失敗就改回來，並把錯誤丟給畫面說明。
 import { rpc, maybe, cache, watch, uuid, pid, uid } from '../social/net.mjs';
-import { faces } from '../social/media.mjs';
+import { faces, mediaURL } from '../social/media.mjs';
 import { contacts } from '../social/share.mjs';
 
 const store = cache('moments', 900000);
 const subs = new Set();
 /** 現在知道的全部。ids 是時間線的順序（新到舊）；state：idle｜ok｜old（只有上次的）｜missing（伺服器還沒有）｜out（沒登入） */
-export const S = { state: 'idle', people: new Map(), rows: new Map(), ids: [], next: null, stories: [], badge: { notes: 0, feed: null, stories: false }, error: null };
+export const S = { state: 'idle', people: new Map(), rows: new Map(), ids: [], next: null, stories: [], badge: { notes: 0, feed: null, stories: false }, desk: null, error: null };
 export const on = (fn) => { subs.add(fn); return () => subs.delete(fn); };
 let telling = 0;
 const tell = () => { if (telling) return; telling = 1; queueMicrotask(() => { telling = 0; for (const f of [...subs]) { try { f(); } catch (e) { console.warn('[moments]', e); } } }); };
@@ -22,6 +22,8 @@ export const meId = () => pid() || S.me || '';
 export const mine = (m) => !!m && m.by === meId();
 export const row = (id) => S.rows.get(Number(id)) || S.stories.find((x) => x.id === Number(id)) || null;
 
+/** 其他回傳裡帶著的人（陣列或 { 編號: 人 }）也記下來，畫面才寫得出名字 */
+export const meet = (people) => learn(Array.isArray(people) ? Object.fromEntries(people.map(({ id, ...p }) => [id, p])) : people);
 async function learn(people) {
   const list = Object.entries(people || {}).map(([id, p]) => ({ id, ...p })); if (!list.length) return;
   const had = new Map(list.map((p) => [p.id, S.people.get(p.id)?.avatar])); await faces.fill(list);
@@ -40,7 +42,7 @@ export async function recall() {
 export async function pull() {
   const me = uid(), known = await faces.known(); if (!pid()) await window.WarmthLink?.ready?.().catch(() => {});
   try {
-    const [r, st, b] = await Promise.all([rpc('moments', { p_known: known }), maybe(rpc('moment_stories', { p_known: known }), { list: [], people: {} }), maybe(rpc('moment_badge'), S.badge)]);
+    const [r, st, b] = await Promise.all([rpc('moments', { p_known: known }), maybe(rpc('moment_stories', { p_known: known }), { list: [], people: {} }), maybe(rpc('moment_badge'), S.badge), maybe(rpc('moment_desk'), null).then((x) => { S.desk = x; }).catch(() => {})]);
     if (me !== uid()) return; await learn(r.people); await learn(st.people);
     const got = r.list.map(keep).map((m) => m.id), low = r.next ?? 0;
     const rest = r.next ? S.ids.filter((id) => id < low) : [];
@@ -97,6 +99,9 @@ export async function report(id, reason, note, comment) { await rpc('moment_repo
 /** 發布。key 讓斷線重送不會變兩則 */
 export async function post(p) { const m = await rpc('moment_post', { p }); await self(); if (m.until) S.stories = [...S.stories.filter((x) => x.id !== m.id), { ...m, seen: true }]; else { keep(m); S.ids = [m.id, ...S.ids.filter((x) => x !== m.id)]; } save(); tell(); return m; }
 export async function edit(id, p) { const m = await rpc('moment_edit', { p_id: id, p }); keep(m); save(); tell(); return m; }
+/** 會改到一則動態的其他動作（投票、回答…）：伺服器回傳那一則，直接換上。put=false＝回傳的不是動態 */
+export async function call(fn, args, put = true) { const r = await rpc(fn, args); if (!put || !r?.id || !r.type) return r; await learn(r.people); const { people, ...m } = r; keep(m); save(); tell(); return S.rows.get(m.id); }
+export const url = (f) => mediaURL(f.id);
 async function self() { const me = window.WarmthLink?.me?.(); if (me && !S.people.get(me.id)) S.people.set(me.id, { id: me.id, nickname: me.nickname, remark: '', avatar: me.avatar || '' }); }
 
 // ---------- 誰看得到 ----------

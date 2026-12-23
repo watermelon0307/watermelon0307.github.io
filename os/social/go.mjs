@@ -71,6 +71,8 @@ const S = {
   anon: () => import('../moments/anon.mjs').then((m) => m.openAnon),            // { user }：匿名箱
   review: () => import('../moments/review.mjs').then((m) => m.openReview),      // 年度回顧
   // ---- 次元小窩（os/den）----
+  nest: () => import('../den/nest.mjs').then((m) => m.openNest),                // 我的小窩；{ user }：他讓我看的小窩
+  oc: () => import('../den/oc.mjs').then((m) => m.openOc),                      // OC 圖鑑；{ user }
   library: () => import('../den/library.mjs').then((m) => m.openLibrary),       // 我的坑單；{ user }：他讓我看的坑單
   list: () => import('../den/list.mjs').then((m) => m.openList),                // { id | code }：一份坑單（自己的或別人公開的）
   recognise: () => import('../den/recognise.mjs').then((m) => m.openRecognise), // { text | images | file }：辨識成坑單，一定要本人確認
