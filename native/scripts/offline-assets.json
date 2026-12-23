@@ -8,6 +8,6 @@
   "shortcuts": ["os/Shortcuts.html", "os/shortcuts-page.js", "os/shortcuts.css", "os/skin/Shortcuts.css"],
   "weather": [
     "os/weather-bottle/home-widget.js", "os/weather-bottle/wb-core.js",
-    "os/weather-bottle/wb.js", "os/weather-bottle/wb-shapes.js", "os/weather-bottle/wb-2d.js"
+    "os/weather-bottle/wb.js", "os/weather-bottle/wb-shapes.js"
   ]
 }

@@ -49,9 +49,9 @@ const OST_BUNDLE = ["os/OST.html", "os/ost-page.js", "os/ost-page.css", "os/skin
 // 裝置頁只探測捷徑是否存在。只在實際開過時保留捷徑頁的相依檔，不快取收件匣的 API。
 const SHORTCUTS_BUNDLE = ["os/Shortcuts.html", "os/shortcuts-page.js", "os/shortcuts.css", "os/skin/Shortcuts.css"];
 const SHORTCUTS_FILES = [...SHORTCUTS_BUNDLE, "yw-idn.js", "os/bridge.js", "os/bridge.css", "os/ai.css", "os/phone-theme.css"];
-// 主畫面文字天氣只需要 core。用過天氣瓶時另保留其資料層與 2D 模組，3D 資源仍按需載入。
+// 主畫面文字天氣只需要 core。用過天氣瓶時另保留其資料層與瓶身輪廓，3D 資源仍按需載入。
 const WEATHER_CORE = "os/weather-bottle/wb-core.js";
-const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottle/wb-shapes.js", "os/weather-bottle/wb-2d.js"];
+const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottle/wb-shapes.js"];
 // 這兩頁使用帶版本參數的實際網址。只在舊版已快取該入口時保留完整相依檔。
 const CONNECT_BUNDLE = [
   "os/Connect.html", "os/connect.css?v=20261216-mobile1", "os/mcp.js?v=20261216-mobile1",
@@ -497,7 +497,7 @@ const PUBLIC_COPIES = [
   ["vendor/three/three.min.js",760677,"ae1b0ea208fcc43cfd26264765b8f723c33064fcda3ad8bd51c2720af3d8450e","weather"],
   ["os/weather-bottle/wb-3d-glsl.js",25513,"928b55f6114792424b94b8791411191771c340934efa950370f8bd0c2cdf8398","weather"],
   ["os/weather-bottle/wb-3d-parts.js",30119,"c61bb86408c4f7c18fa7cbdca530da741f3fa178940ef8fc6a510d9f0dd45fb7","weather"],
-  ["os/weather-bottle/wb-3d.js",35163,"571bcd207fb2d86719afba620ad08812c05aaea9395d04aac9e46d1997d9c6f3","weather"]
+  ["os/weather-bottle/wb-3d.js",35381,"498da5bb0f43e3b6cc041c770f6eefaa1b7479540420266ea4dc2662b4080a00","weather"]
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
@@ -888,7 +888,7 @@ async function copyIfPresent(read,signal) {
   const group=PUBLIC_COPIES.filter(row=>row[3]==="weather");
   const pick=row=>pinnedFile(row,read,signal).catch(()=>null);
   // Check the weather entry before loading the shared 3D library. Publish
-  // the entry last so a missing dependency still uses the existing 2D path.
+  // the entry last so a missing dependency is fetched again on demand.
   const entry=await pick(group.pop());
   if (entry && !signal.aborted) {
     const deps=await Promise.all(group.map(pick));
@@ -899,7 +899,7 @@ async function copyIfPresent(read,signal) {
           if (signal.aborted) return;
           await cache.put(...pair);
         }
-      } catch { /* 2D 仍然可用 */ }
+      } catch { /* 下次打開天氣瓶時再載入 */ }
     }
   }
   let i=0;

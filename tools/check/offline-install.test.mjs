@@ -87,7 +87,7 @@ const audioFiles=[music,'os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
 const shortcuts='os/Shortcuts.html';
 const shortcutFiles=[shortcuts,'os/shortcuts-page.js','os/shortcuts.css','os/skin/Shortcuts.css'];
 const weather='os/weather-bottle/wb-core.js';
-const bottle=['os/weather-bottle/wb.js',weather,'os/weather-bottle/wb-shapes.js','os/weather-bottle/wb-2d.js'];
+const bottle=['os/weather-bottle/wb.js',weather,'os/weather-bottle/wb-shapes.js'];
 const dedicated=[workspace,'os/workspace.js','os/workspace.css','os/skin/Workspace.css'];
 const routine='os/Schedule.html',life='os/LifeFile.html',memfile='os/MemFile.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html',nocturne='os/Nocturne.html',read='os/Read.html';
 const chatFiles=[
@@ -196,7 +196,7 @@ const outage={
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
   'device-style-outage':'os/skin/Device.css','weather-outage':weather,
-  'weather-bottle-outage':bottle[3],'weather-home-outage':'os/weather-bottle/home-widget.js',
+  'weather-bottle-outage':bottle[2],'weather-home-outage':'os/weather-bottle/home-widget.js',
   'workspace-outage':'os/workspace.js','workspace-style-outage':'os/skin/Workspace.css',
   'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',

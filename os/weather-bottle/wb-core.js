@@ -295,7 +295,7 @@
     c.skin = SKINS.some(function (s) { return s[0] === o.skin && (s[3] === 0 || c.own[s[0]]); }) ? o.skin : 'classic';
     c.biome = BIOMES.some(function (b) { return b[0] === o.biome; }) ? o.biome : 'meadow';
     c.residents = Array.isArray(o.residents) ? RESIDENTS.map(function (r) { return r[0]; }).filter(function (r) { return o.residents.indexOf(r) >= 0; }) : ['house'];
-    c.quality = ['auto', 'high', 'eco', '2d'].indexOf(o.quality) >= 0 ? o.quality : 'auto';
+    c.quality = o.quality === '2d' ? 'eco' : ['auto', 'high', 'eco'].indexOf(o.quality) >= 0 ? o.quality : 'auto';   // 2D 已經拿掉：以前選 2D 的人換成最省電的 3D
     c.reduce = o.reduce === true || o.reduce === false ? o.reduce : 'auto';
     c.sound = !!o.sound; c.clink = o.clink !== false; c.haptic = o.haptic !== false; c.motion = !!o.motion;
     c.refresh = REFRESH_CHOICES.indexOf(+o.refresh) >= 0 ? +o.refresh : 30;

@@ -9,7 +9,7 @@ const bottle=process.env.OFFLINE_DEVICE==='bottle';
 const weather=bottle?groups.weather:['os/weather-bottle/home-widget.js',core];
 const required=[...groups.common,...groups.device,...groups.shortcuts,...weather,'yw-idn.js'];
 const paths=required.map(p=>'/'+p);
-export const interrupted=['os/shortcuts-page.js',bottle?'os/weather-bottle/wb-2d.js':core];
+export const interrupted=['os/shortcuts-page.js',bottle?'os/weather-bottle/wb-shapes.js':core];
 
 async function home(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
@@ -52,7 +52,7 @@ async function loadBottle(frame){
   await frame.waitForFunction(()=>!!window.WeatherBottle,null,{timeout:12000});
   assert.equal(await frame.evaluate(async()=>{
     await WeatherBottle.ready();
-    return !!(window.WBCore&&window.WBShapes&&window.WB2D);
+    return !!(window.WBCore&&window.WBShapes);
   }),true);
 }
 
