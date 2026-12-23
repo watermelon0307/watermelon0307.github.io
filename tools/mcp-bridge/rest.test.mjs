@@ -92,7 +92,7 @@ try {
   await $('[data-a=rest-new]').click();
   await $('[data-a=rest-demo]').click();
   await $('#cnrview.ok').waitFor();
-  assert.match(await $('#cnrview').innerText(), /搜尋公開資訊/);
+  assert.match(await $('#cnrview').innerText(), /搜尋公開資訊・每次確認[\s\S]*地點、地址或電話/);
   await shot('http-form');
   // 說明寫得再無害，POST 都是每次確認；說明提到付款會變嚴
   await $('.cn-seg label:has([value=POST])').click();
@@ -106,11 +106,15 @@ try {
   await $('.cn-rlist li').waitFor();
   assert.deepEqual(sent.map((x) => x.url), [], '儲存時不偷打對方');
   await shot('http-card');
-  // 試一次：預設 GET 查資料不用跳卡（本人按的），結果只剩指定欄位
+  // 座標會送出去：GET 也要先按確認，按了才送；結果只剩指定欄位
   await $('.cn-rlist [data-a=tool]').click();
   await $('#cn-tool-form [data-field="0"]').fill('31.23');
   await $('#cn-tool-form [data-field="1"]').fill('121.47');
   await $('#cn-tool-form [type=submit]').click();
+  await $('[data-wmc=allow]').waitFor();
+  assert.match(await $('.wmc-card').innerText(), /31\.23[\s\S]*地點、地址或電話會送給對方/);
+  assert.deepEqual(sent, [], '沒按確認就不送出座標');
+  await $('[data-wmc=allow]').click();
   await $('.cn-output').waitFor();
   const out = await $('.cn-output').innerText();
   assert.match(out, /21\.5/); assert.doesNotMatch(out, /"big"/);
@@ -123,6 +127,7 @@ try {
   await $('.cn-rlist [data-a=tool]').click();
   await $('#cn-tool-form [data-field="0"]').fill('1'); await $('#cn-tool-form [data-field="1"]').fill('1');
   await $('#cn-tool-form [type=submit]').click();
+  await $('[data-wmc=allow]').click();
   await page.waitForFunction(() => /跨網域/.test(document.getElementById('cntoast').textContent));
   mode = 'ok';
   await $('.cn-shx').click();

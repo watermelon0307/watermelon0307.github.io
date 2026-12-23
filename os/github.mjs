@@ -11,7 +11,7 @@ const $=sel=>document.querySelector(sel);
 const root=$('#gh'),view=$('#view'),bar=$('#bar'),dialog=$('dialog'),modal=$('#modal'),feedback=$('#feedback'),failure=$('#failure');
 const SECRET='github',ROWS=200;
 const sync=createSync({api:W.api,store:localStorage,owner:()=>W.draftOwner(),uuid});
-const state={view:'home',live:false,closed:false,busy:false,epoch:0,home:null,repo:null,push:null,done:null,counts:{}};
+const state={view:'home',closed:false,busy:false,writing:false,epoch:0,home:null,repo:null,push:null,done:null,counts:{}};
 let secret=null,client=connect(),control=null;   // secret：{token,login,kind}
 const pictures=[];
 
@@ -60,6 +60,13 @@ function explain(e) {
   return WHY[code]||'沒有完成，請再試一次。';
 }
 const next=()=>{control?.abort();control=new AbortController();client=connect({token:secret?.token||'',signal:control.signal});return ++state.epoch;};
+// 離開這一頁就停掉還在讀的；帶進來和推送已經動手了，讓它做完。
+function leave() {
+  if (!state.busy||state.writing)return;
+  control?.abort();
+  if (dialog.open&&$('#look'))shut();
+  control=new AbortController();client=connect({token:secret?.token||'',signal:control.signal});
+}
 const stale=epoch=>{
   if (state.closed||!W.isCurrentProfile()) { close();return true; }
   return epoch!==state.epoch;
@@ -86,7 +93,7 @@ async function run(fn,waiting='讀取中…') {
     if ((e?.data?.error||e?.message)==='profile_changed')close();
     else if (e?.code==='stopped') { if (box.textContent===waiting)box.textContent=''; }
     else if (!state.closed)say(explain(e),true);
-  } finally { state.busy=false;root.setAttribute('aria-busy','false');$('#reload').disabled=false; }
+  } finally { state.busy=state.writing=false;root.setAttribute('aria-busy','false');$('#reload').disabled=false; }
 }
 function open(title,content) {
   shut();
@@ -325,16 +332,17 @@ function drawPush() {
     <section class="card tools">${pickBranch('比對')}
       <small>${data.moved?'這個分支有新的提交。'+(clash.length?'沒有衝突的可以推，有衝突的列在下面。':'你改的檔案沒有被動到，會接在最新的提交後面。'):'GitHub 上沒有新的提交。'}</small>
       ${data.gone>0&&h`<small>${data.gone} 個檔案在虛擬檔案裡刪掉或移走了。這裡不會刪 GitHub 上的檔案。</small>`}
+      ${data.renamed>0&&h`<small>${data.renamed} 個檔案在虛擬檔案裡改了名字或換了位置。GitHub 上維持原本的路徑，要改名請到 GitHub 改。</small>`}
       ${data.other.length>0&&h`<small>圖片和文件檔不能從這裡推：<span data-no-hans>${data.other.slice(0,5).join('、')}</span>${data.other.length>5&&' 等 '+data.other.length+' 個'}</small>`}</section>
     ${clash.length>0&&h`<section><h2>GitHub 上也改過</h2><div class="cards">${clash.map(c=>h`<article class="card bad"><b data-no-hans>${c.path}</b>
       <p>${!c.there?'GitHub 上已經沒有這個檔案了。要放回去，就當成新檔案推。':c.fresh?'GitHub 上已經有同名的檔案，這一份先不推，免得蓋掉。':'你帶進來之後，GitHub 上又有人改過。這一份先不推，免得蓋掉。'}</p>
       <div class="row">${c.there?button('theirs','改用 GitHub 的版本','',c.doc):button('asnew','當成新檔案','',c.doc)}</div>${c.there&&h`<small>你現在的內容會留在這份檔案的「版本紀錄」，可以再合併回來。</small>`}</article>`)}</div></section>`}
-    ${!list.length&&!clash.length&&h`<section class="card"><b>沒有要推的改動</b><p>虛擬檔案裡的內容和 GitHub 一樣。</p><div class="row">${button('folder','打開資料夾','primary',link.id)}</div></section>`}
+    ${!list.length&&!clash.length&&h`<section class="card"><b>沒有要推的改動</b><p>帶進來的檔案，內容和 GitHub 一樣。</p><div class="row">${button('folder','打開資料夾','primary',link.id)}</div></section>`}
     ${list.length>0&&h`<section><div class="line"><h2>你的改動</h2><small>${go.length} / ${list.length} 個要推</small></div>
       <div class="cards">${list.map(i=>{const bad=i.named||i.leaks.length>0;return h`<article class="card change ${bad?'bad':''}"><div class="line"><label class="tick"><input type="checkbox" data-doc="${i.doc}" aria-label="推送 ${i.path}" ${!bad&&!p.off.has(i.doc)?'checked':''} ${bad?'disabled':''}><b data-no-hans>${i.path}</b></label><span class="stat"><i class="add">+${i.diff.add}</i> <i class="del">−${i.diff.del}</i></span></div>
         ${(i.fresh||i.ai||/^\.github\/workflows\//.test(i.path))&&h`<div class="row tags">${i.fresh&&h`<span class="tag on">新檔案</span>`}${i.ai&&h`<span class="tag">TA 寫的，AI 生成</span>`}${/^\.github\/workflows\//.test(i.path)&&h`<span class="tag">推上去可能會自動執行</span>`}</div>`}
         ${i.named&&h`<p class="error">這個檔名通常放金鑰，不能推。</p>`}
-        ${i.leaks.length>0&&h`<p class="error">像是有金鑰，先不能推：${i.leaks.slice(0,3).map(l=>'第 '+l.line+' 行的'+l.what).join('、')}。請先從檔案裡拿掉。</p>`}
+        ${i.leaks.length>0&&h`<p class="error">像是有金鑰，先不能推：${i.leaks.slice(0,3).map(l=>'第 '+l.line+' 行（'+l.what+'）').join('、')}。請先從檔案裡拿掉。</p>`}
         <details data-doc="${i.doc}"><summary>看差異</summary><div class="diff" data-no-hans></div></details>
         ${bad&&h`<div class="row">${button('edit','打開來改','',i.doc)}</div>`}</article>`;})}</div></section>
     ${write?h`<section class="card" id="ship"><h2>推回 GitHub</h2>
@@ -404,6 +412,7 @@ function toFolder(id,doc='') {
 // ---------- 操作 ----------
 async function act(op,id) {
   const p=state.push;
+  state.writing=op==='bring'||op==='ship'||op==='theirs';
   if (op==='repo')return openRepo(id);
   if (op==='dir')return enter(id);
   if (op==='look')return look(id);
@@ -536,12 +545,12 @@ if (!W.live)say('請從 WARMTH OS 打開這一頁。',true);
 else {
   W.onOwnerChange(close);
   W.onVisibility(on=>{
-    state.live=on;
-    if (state.closed||!on)return;
+    if (state.closed)return;
+    if (!on) { if (!document.hidden)leave();return; }   // 只是切到別的 App（去複製 Token）不算離開
     if (!started)return void run(start);
     // 從虛擬檔案改完回來：重新比對；正在寫說明的話留著
     if (state.busy||dialog.open)return;
     if (state.view==='push'&&!state.done)run(()=>openPush(state.push.link.id),'');
-    else if (state.view==='home')count(state.epoch);
+    else if (state.view==='home')secret&&!state.home?.repos?run(()=>goHome(),''):count(state.epoch);
   });
 }

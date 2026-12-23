@@ -148,7 +148,7 @@ window.WarmthRestTools = function ({ M, S, esc, svg, IC, paint, toast, go, openS
       const ask = sensitive(tool);
       view.innerHTML = '<small>TA 會看到的工具</small><b>' + esc(def.title) + ' <code>' + esc(def.name) + '</code></b>' +
         '<p class="mono">' + esc(def.method + ' ' + host + def.template) + '</p>' +
-        '<p><i class="cn-tag ' + (ask ? 'wait' : 'ok') + '">' + esc(needName(tool)) + (ask ? '・每次確認' : '') + '</i>' + esc(ask ? def.method === 'GET' ? '名稱或說明提到付款、下單、發文或刪除，所以每次都會先問你。' : '會改到對方資料的方法，每次都會先問你，不能設成自動。' : '只有查資料。預設也會先問你，想讓 TA 自己查，到「角色權限」設 L4。') + '</p>';
+        '<p><i class="cn-tag ' + (ask ? 'wait' : 'ok') + '">' + esc(needName(tool)) + (ask ? '・每次確認' : '') + '</i>' + esc(ask ? M.rest.personal(tool) && def.method === 'GET' ? '參數裡有地點、地址或電話，所以每次都會先問你，不能設成自動。' : def.method === 'GET' ? '名稱或說明提到付款、下單、發文或刪除，所以每次都會先問你。' : '會改到對方資料的方法，每次都會先問你，不能設成自動。' : '只有查資料。預設也會先問你，想讓 TA 自己查，到「角色權限」設 L4。') + '</p>';
       view.className = 'cn-rview ok';
     } catch (e) {
       view.className = 'cn-rview'; view.innerHTML = '<p>' + esc(e.message) + '</p>';

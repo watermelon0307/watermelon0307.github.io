@@ -632,6 +632,7 @@
     return new Promise(function (res) {
       var to = tool.http ? [tool.http.method + ' ' + tool.http.origin + tool.http.template] : M.targets ? M.targets(args) : [];
       var html = C ? C.render('confirm', { who: ctx.who || '工作流', tool: (s.name || '') + ' · ' + (tool.http && tool.title || tool.name), need: DEL.test(tool.name) ? 'del' : tool.need, args: Object.keys(args || {}).length ? args : null, warning: M.actionWarning(tool), to: to, toLabel: tool.http ? '送到' : moderate(tool) ? '對誰做' : '操作對象' }, { source: s.name || 'MCP' }) : '<p class="cn-p">' + esc((s.name || '') + ' · ' + tool.name) + '</p>' + (to.length ? '<p class="cn-p">對象：' + esc(to.join('、')) + '</p>' : '') + '<div class="cn-acts"><button type="button" class="cn-btn ghost" data-a="deny">不要</button><button type="button" class="cn-btn" data-a="allow">確認這一次</button></div>';
+      document.getElementById('cntoast')?.classList.remove('on');   // 剛才的提示別蓋住「確認／不要」
       openSheet('<h3 class="cn-sh3">這一步要你確認</h3>' + html, '這一步要你確認', function (a) {
         if (a === 'allow' || a === 'deny') { closeSheet(); res(a === 'allow'); return true; }
       }, function () { res(false); });

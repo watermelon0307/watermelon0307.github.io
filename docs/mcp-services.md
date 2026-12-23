@@ -48,7 +48,7 @@
 
 - 核對過的：端點格式來自高德官方文件 <https://lbs.amap.com/api/mcp-server/gettingstarted>；12 個工具的名稱與參數來自官方 npm 套件 `@amap/amap-maps-mcp-server` 0.0.8（`fixtures/amap-tools.json`）。
 - 沒核對過的：官方雲端端點實際的 `tools/list`（需要真的 Key）。清單以測連線列出來的為準；認不得的工具一律每次確認，`maps_schema_…`（叫車、導航這類喚起連結）也是。
-- 會送出地點的查詢每次都先問。叫車與導航由本人在高德 App 完成。
+- 會送出地點的查詢（地理編碼、周邊、距離、路線、IP 定位）最多 L3，聊天、任務、工作流每次都先問；城市天氣與關鍵字搜尋可以設 L4。叫車與導航由本人在高德 App 完成。
 
 ### 瑞幸咖啡 · 填官方給的網址
 
@@ -61,6 +61,7 @@
 - 一個服務是一台固定的 `https://` 主機，底下最多 20 個工具。網址寫成樣板，例如 `https://api.example.com/v1/items/{id}?lang={lang}`；主機不能放參數。
 - 參數編碼後才代入。路徑參數不能有斜線、`.`、`..`；送出前再驗一次主機與路徑。IP 位址、localhost、內網網域與把 IP 包成網域的服務一律擋掉。瀏覽器看不到 DNS 結果，一般網域若自己解析到內網，無從得知。
 - 只有 GET 可能算「查資料」；其他方法每次都要本人確認，角色最多 L3。使用者寫的說明只會讓分類變嚴，存檔裡的分類不算數，每次由定義重推。
+- 參數名稱或說明像地點、地址、電話的（`latitude`、`address`、`phone`…），就算是 GET 也每次確認，不能設 L4。
 - 金鑰放在「驗證方式」（Bearer、X-API-Key、自訂標頭、網址參數），走同一個裝置加密保管；定義會跟著雲端存檔，金鑰不會。
 - 只從瀏覽器直連，對方沒開跨網域（CORS）就用不了，畫面會照實說。餘溫的轉送函式目前只轉 MCP，不轉一般 HTTP。
 
@@ -68,10 +69,10 @@
 
 入口：虛擬檔案 ›「GitHub」、工作空間 › 檔案、工具市集 ›「GitHub 倉庫」。畫面 `os/github.mjs`，連線 `os/github-api.js`，和虛擬檔案的對照 `os/github-files.mjs`。
 
-- 只連 `https://api.github.com`，從瀏覽器直連，拒絕轉址。Token 用 `os/mcp-vault.js` 的裝置金鑰加密存在這台的 IndexedDB，不進雲端存檔、匯出、紀錄與提示詞；換裝置要重新填。
+- 只連 `https://api.github.com`，從瀏覽器直連，拒絕轉址。Token 用 `os/mcp-vault.js` 的裝置金鑰加密存在這台的 IndexedDB，不進雲端存檔、匯出、紀錄與提示詞；換裝置要重新填；設定的「清除全部資料」和刪除帳號會一起刪掉。
 - 建議用只給單一倉庫的 Fine-grained Token：只看選 Contents Read-only，要推送選 Read and write。
 - 只收 128 KB 以內的文字檔，一次最多 200 個；其餘列在「跳過」。放進虛擬檔案的「GH·倉庫名」，對照表 `warmth.github.links` 只有路徑與版本，沒有內容。
-- 推送前重抓遠端並逐檔列差異，像金鑰的內容不能推；要寫提交說明並親手按確認，預設新分支。遠端變過就停，`force` 一律是 false，沒有刪除。TA 與工具載不到連線模組。
+- 推送前重抓遠端並逐檔列差異，像金鑰的內容不能推；要寫提交說明並親手按確認，預設新分支。遠端變過就停。搬出資料夾的檔案不再推；只改名字的推回原路徑。`force` 一律是 false，沒有刪除。TA 與工具載不到連線模組。
 - 測試：`node tools/work-test/github.test.mjs`、`node tools/work-test/github.e2e.mjs`，全用 `fake-github.mjs`，不連真的 GitHub。
 
 ### 三項公開資料服務的雲端部署與檢查

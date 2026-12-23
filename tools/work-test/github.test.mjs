@@ -71,6 +71,7 @@ function drive() {
   return { api, rows, find, type(p, body, by) { const r = find(p); r.old.push(r.body); r.body = body; r.rev++; if (by) r.edits[r.rev] = by; } };
 }
 const mem = new Map(), store = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
+const rowsGone = (r) => { r.gone = true; };
 let who = 'me'; const d = drive(), S = F.createSync({ api: d.api, store, owner: () => who, uuid: () => webcrypto.randomUUID() });
 const R = 'demo-user/walk-map';
 
@@ -92,6 +93,18 @@ let v = await S.review({ client: c, link });
 assert.deepEqual(v.ready.map((i) => [i.path, i.fresh, i.ai]), [['src/app.js', false, true], ['src/new.js', true, false], ['win.txt', false, false]]);
 assert.equal(v.ready[2].text, '第一行\r\n第二行改了\r\n第三行\r\n'); assert.equal(v.ready[2].before, SAMPLE['win.txt']); assert.equal(v.clash.length, 0); assert.equal(v.moved, false);
 ok('本機算得出改動與新檔案，TA 改的有標；原本的換行保留');
+
+// 改名：內容照樣推回原本的路徑，並說出來；搬出資料夾的不再推，重新帶入會另外帶一份
+{
+  const app = d.find('GH·walk-map/src/app.js'), route = d.find('GH·walk-map/src/lib/route.js'), home = route.parent;
+  app.title = 'main.js'; route.parent = ''; d.type('route.js', '搬走之後寫的私事\n');
+  const x = await S.changes(link); assert.deepEqual([x.renamed, x.gone], [1, 1]); assert.deepEqual(x.items.map((i) => i.path), ['src/app.js', 'src/new.js', 'win.txt']);
+  assert.ok(!JSON.stringify(x.items).includes('私事'), '搬出資料夾的內容不會被推');
+  o = await S.bring({ client: c, snap, entries: snap.entries.filter((e) => e.path === 'src/lib/route.js') }); assert.equal(o.added, 1);
+  assert.equal(route.body, '搬走之後寫的私事\n'); assert.equal(d.find('GH·walk-map/src/lib/route.js').body, SAMPLE['src/lib/route.js']);
+  app.title = 'app.js'; rowsGone(route); link = S.links()[0]; assert.ok(home); v = await S.review({ client: c, link }); assert.deepEqual([v.renamed, v.gone, v.ready.length], [0, 0, 3]);
+}
+ok('改名的照推回原路徑；搬走的不推，也不會被蓋掉');
 
 // ---------- 推送 ----------
 const send = (x = {}) => c.push({ repo: R, branch: 'main', review: v.snap, target: 'warmth-1', files: v.ready, message: '改文字', confirmed: true, ...x });

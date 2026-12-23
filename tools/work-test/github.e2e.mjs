@@ -3,7 +3,7 @@
    GH_SHOTS=資料夾 存截圖；GH_VIEW=寬x高；GH_DARK=1 夜間；GH_TAG=檔名尾巴。GitHub 是假的（fake-github.mjs），其他外部網址一律擋掉。 */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { createReadStream, mkdirSync, statSync } from 'node:fs';
+import { createReadStream, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fakeGitHub, SAMPLE, FULL } from './fake-github.mjs';
@@ -27,12 +27,13 @@ const g = fakeGitHub(); g.add(R, SAMPLE, { about: '兩個人的散步地圖' });
 const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
 const ctx = await browser.newContext({ viewport: { width: VW, height: VH }, locale: 'zh-TW', colorScheme: DARK ? 'dark' : 'light', serviceWorkers: 'block', deviceScaleFactor: SHOTS ? 2 : 1 });
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,PATCH', 'access-control-expose-headers': 'x-ratelimit-remaining,x-ratelimit-reset' };
-let offline = false;
-await ctx.route((u) => u.origin !== BASE, (route) => {
+let offline = false, hold = 0;
+await ctx.route((u) => u.origin !== BASE, async (route) => {
   const q = route.request(), u = new URL(q.url());
   if (!/^https?:$/.test(u.protocol)) return route.fallback();
   if (u.hostname !== 'api.github.com' || offline) return route.abort();
   if (q.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+  if (hold) await sleep(hold);
   const a = g.handle(q.method(), q.url(), q.headers(), q.postData() || '');
   return a.drop ? route.abort() : route.fulfill({ status: a.status, headers: { ...cors, ...a.headers }, json: a.json });
 });
@@ -90,7 +91,7 @@ try {
   await nav('GitHub.html'); await f.locator('#back').click(); await f.locator('.tag.on', { hasText: '4 個有改動' }).waitFor(); await shot('7-linked');
   await op('changes').click(); await f.locator('#ship').waitFor(); await idle(); await wide('改動'); await small('改動');
   assert.deepEqual(await f.locator('.change .tick b').allInnerTexts(), ['src/app.js', 'src/keys.js', 'src/notes.md', 'win.txt']);
-  const bad = f.locator('.change.bad'); await bad.locator('.error', { hasText: '第 1 行的你現在用的 Token' }).waitFor(); assert.ok(await bad.locator('input').isDisabled());
+  const bad = f.locator('.change.bad'); await bad.locator('.error', { hasText: '第 1 行（你現在用的 Token）' }).waitFor(); assert.ok(await bad.locator('input').isDisabled());
   await f.locator('.change', { hasText: 'win.txt' }).locator('.stat', { hasText: '+1' }).waitFor();
   await f.locator('.change', { hasText: 'app.js' }).locator('summary').click(); await f.locator('.dw-diff .da', { hasText: '回家' }).waitFor(); await shot('8-diff');
   await f.locator('.change', { hasText: 'notes.md' }).locator('summary').click(); await f.locator('.dw-diff .da', { hasText: 'onerror' }).waitFor(); assert.equal(await p.evaluate(() => window.hacked), undefined);
@@ -122,6 +123,11 @@ try {
 
   offline = true; await f.locator('#reload').click(); await f.locator('.card', { hasText: '沒辦法和 GitHub 比對' }).waitFor(); await idle(); offline = false;
   await op('again').click(); await f.locator('#ship').waitFor(); await idle(); await f.locator('#back').click(); await op('account').waitFor(); await idle();
+  // 讀到一半離開這一頁：請求停掉；回來自己接著讀
+  {
+    const seen = g.log.length; hold = 1500; await f.locator('#reload').click(); await sleep(200); await nav('Files.html'); await f.locator('#gh[aria-busy=false]').waitFor({ state: 'attached', timeout: 1200 }); hold = 0; await sleep(300);
+    await nav('GitHub.html'); await op('repo', R).waitFor(); await idle(); await op('repo', R).click(); await op('look', 'README.md').waitFor(); await idle(); assert.ok(g.log.length > seen); await f.locator('#back').click(); await op('account').waitFor(); await idle();
+  }
   // 重新打開 App 還在；中斷後刪掉，帶進來的檔案留著
   await boot(); await nav('GitHub.html'); await op('account').waitFor(); await op('account').click(); await wide('Token'); await shot('13-token'); await op('logout').click(); await f.locator('#login').waitFor(); await idle();
   assert.equal(await op('changes').count(), 1); assert.equal((await doc('README.md')).body, '# 別人改的\n');
@@ -130,6 +136,11 @@ try {
   assert.ok(!g.log.some((l) => ['DELETE', 'PUT'].includes(l.method) || l.body?.force)); const saved = await p.evaluate(() => localStorage.getItem('warmth.github.links')); assert.ok(saved.includes('walk-map') && !saved.includes('github_pat'));
   await nav('Workspace.html'); await p.frameLocator('iframe[src*="Workspace.html"]').last().locator('[data-go="GitHub.html"]').first().waitFor({ state: 'attached' });
   ok('連不上照實說；重開還在，中斷就刪掉 Token、檔案留著；不用 Token 也能看公開倉庫');
+  // 「清除全部資料」連加密庫一起刪：重開後不會還連著 GitHub
+  await nav('GitHub.html'); await f.locator('#login input').fill(FULL); await f.locator('#login button').click(); await op('account').waitFor(); await idle();
+  await p.evaluate(() => WMCPVault.wipe()); await sleep(500); await boot(); await nav('GitHub.html'); await f.locator('#login').waitFor(); await idle();
+  for (const file of ['os/account.js', 'os/adapters.js']) assert.match(readFileSync(join(ROOT, file), 'utf8'), /WMCPVault\.wipe\(\)/, file);
+  ok('清除全部資料會刪掉 Token');
   assert.deepEqual(errs, []);
   console.log('GitHub 倉庫 e2e 通過');
 } catch (e) { if (SHOTS) await p.screenshot({ path: join(SHOTS, 'gh-fail.png') }); console.error(errs); throw e; } finally { await browser.close(); srv.close(); }

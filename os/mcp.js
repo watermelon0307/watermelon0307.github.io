@@ -754,15 +754,25 @@
   // 名字結尾就是「狀態」：xhs_status 這種（服務名開頭，所以 READV 認不出來）。照讀取算
   var STATN = /[_\-]status$/i;
   function writes(t) { return !!(t && t.http && t.http.method !== 'GET'); }
+  // HTTP 工具的參數是不是地點、地址或聯絡方式：看名稱和使用者寫的說明。是的話每次都要確認，不能設成自動。
+  var PLACE = /(?:^|_)(?:lat|lng|lon|long|latitude|longitude|latlng|latlon|lnglat|lonlat|coords?|coordinates?|location|geo|gps|position|address|addr|street|phone|mobile|tel|telephone|contact|consignee|receiver|recipient)(?:_|$)/;
+  var PLACEZ = /座標|坐标|經度|经度|緯度|纬度|經緯|经纬|地址|位置|門牌|门牌|電話|电话|手機|手机|收件|收貨|收货|聯絡方式|联系方式/;
+  function personal(t) {
+    return !!(t && t.http) && (t.http.params || []).some(function (p) {
+      return p && (PLACEZ.test(p.desc || '') || PLACE.test(String(p.name || '').replace(/([a-z0-9])([A-Z])/g,'$1_$2').replace(/[^a-z0-9]+/gi,'_').toLowerCase()));
+    });
+  }
   function userOnly(t) { return USERN.test(String((t && t.name) || '')) || /^(delete_cookies|browser_install|qqbot_discard_event)$/.test(t && t.name); }
   function moderate(t) { return MODN.test(String((t && t.name) || '')); }
   // 好友私訊與 QQ 帳號只給這次操作使用，不把回傳內容抄進操作紀錄。
   function privateQQ(t) { return /^(get_qqbot_status|read_qqbot_messages|send_qqbot_message|qqbot_list_pending|qqbot_list_history|qqbot_reply_event)$/.test(t.name); }
   // 高德的官方工具（2026-03 官方 npm 套件 @amap/amap-maps-mcp-server 0.0.8 的清單）。有三個和滴滴同名，所以提示要看是哪一台給的。
   var AMAP = /^maps_(regeocode|geo|ip_location|weather|search_detail|bicycling|direction_(walking|driving|transit_integrated)|distance|text_search|around_search)$/;
+  // 這幾個會把地址、座標或目前位置送出去：聊天、任務、工作流都一樣，每次確認
+  var AMAP_PLACE = /^maps_(geo|regeocode|ip_location|bicycling|distance|around_search|direction_\w+|schema_\w+)$/;
   function actionWarning(t) {
     if (AMAP.test(t.name) && (t[foreign] || !Object.hasOwn(didiQueries,t.name))) return '本次查詢會送往高德地圖。請確認願意提供上方的地點或座標，並使用你自己 Key 的額度。';
-    if (t.http) return '會直接連到 ' + t.http.origin.replace(/^https:\/\//,'') + '（' + t.http.method + '）' + (writes(t) ? '，可能會新增、修改或刪除那邊的資料。請核對內容。' : '，上面的參數會送給對方。');
+    if (t.http) return '會直接連到 ' + t.http.origin.replace(/^https:\/\//,'') + '（' + t.http.method + '）' + (writes(t) ? '，可能會新增、修改或刪除那邊的資料。請核對內容。' : personal(t) ? '，填進去的地點、地址或電話會送給對方。請核對內容。' : '，參數會送給對方。');
     if (Object.hasOwn(baiduQueries,t.name)) return '本次查詢會送往百度地圖。請核對地址或座標，並確認願意使用個人 AK 的額度。';
     if (Object.hasOwn(didiQueries,t.name)) return '本次查詢會經餘溫轉送至滴滴。請確認願意提供上方地點或座標，不會叫車。';
     if (t.name === 'add_food_to_cart') return '即將在美團視窗加購一份餐點。請核對店家、餐點和價格。若無法確認結果，請先檢查購物車。';
@@ -1284,7 +1294,7 @@
   ];
   // 付款、下單、對外發訊息、刪除：再怎麼開都最多 L3（每次都要你確認）
   var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
-  function sensitive(t) { if (!t) return false; if (writes(t)) return true; if (t.http) return !!ALWAYS[t.need] || DEL.test(t.name || ''); return Object.hasOwn(baiduQueries,t.name) || Object.hasOwn(didiQueries,t.name) || /^(add_food_to_cart|click_target)$/.test(t.name) || !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
+  function sensitive(t) { if (!t) return false; if (writes(t)) return true; if (t.http) return !!ALWAYS[t.need] || DEL.test(t.name || '') || personal(t); return AMAP_PLACE.test(t.name) || Object.hasOwn(baiduQueries,t.name) || Object.hasOwn(didiQueries,t.name) || /^(add_food_to_cart|click_target)$/.test(t.name) || !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
   function maxLv(t) { return userOnly(t) ? 0 : sensitive(t) ? 3 : 4; }
   function roles() { return readGrant(RK) ?? {}; }
   function level(cid, sid, t, snapshot) {
@@ -1554,7 +1564,7 @@
     log: log, logs: logs, clearLogs: clearLogs,
     role: { LEVELS: LV, DEL: DEL, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive, maxLv: maxLv, roles: roles },
     chatOn: chatOn, setChatOn: setChatOn, stopped:stopped, stop:stop, routingState:routingState, owner:owner,keyFor:keyFor,
-    rest: { is: rest, tools: restTools, AUTH: REST_AUTH },
+    rest: { is: rest, tools: restTools, AUTH: REST_AUTH, personal: personal },
     MEM: MEM
   };
 })();

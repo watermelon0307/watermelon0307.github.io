@@ -107,13 +107,18 @@
     return !!(s.auth || s.session || (s.url && endpoint(s) !== s.url))
   }
   let database,
+    key,
     revision = 0
   function open() {
     if (!database)
       database = new Promise((ok, no) => {
         const r = indexedDB.open('warmth.mcp.vault.' + initial, 1)
         r.onupgradeneeded = () => r.result.createObjectStore('vault')
-        r.onsuccess = () => ok(r.result)
+        r.onsuccess = () => {
+          // 別的頁面要刪掉整個庫（清除資料）時讓開，下次用到再重開
+          r.result.onversionchange = () => { r.result.close(); database = key = undefined }
+          ok(r.result)
+        }
         r.onerror = () => no(r.error)
       })
     return database
@@ -137,7 +142,6 @@
       tx.onabort = () => no(tx.error)
     })
   }
-  let key
   async function deviceKey() {
     if (!key) {
       const candidate = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
@@ -218,6 +222,12 @@
     return JSON.parse(decoder.decode(plain))
   }
   const dropSecret = async (name) => { await transaction(sealed(name).id, () => null) }
+  // 「清除全部資料」與刪除帳號用：整個庫連同裝置金鑰一起刪掉。只刪這一頁打開時的那個帳號。
+  function wipe() {
+    cache.clear()
+    revision++
+    if (initial) indexedDB.deleteDatabase('warmth.mcp.vault.' + initial)
+  }
   function here() {
     return !!initial && owner() === initial && window.YWIdn?.isCurrent?.() !== false
   }
@@ -312,6 +322,7 @@
     putSecret,
     getSecret,
     dropSecret,
+    wipe,
     ready,
     hydrate,
     get revision() {

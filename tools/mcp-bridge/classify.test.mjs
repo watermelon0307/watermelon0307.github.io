@@ -299,6 +299,8 @@ for (const name of ['maps_schema_take_taxi', 'maps_schema_navi']) eq(need({ name
   ok(/滴滴/.test(M.actionWarning({ name: 'maps_direction_walking', need: 'search' })), '滴滴的提示沒變');
   const list = win.YWMcpAgent.avail('test').filter(x => x.sid === 'amap');
   ok(['maps_geo', 'maps_direction_driving', 'maps_around_search'].every(k => list.find(x => x.t.name === k).confirm), '會送出地點的都先問');
+  for (const k of ['maps_geo', 'maps_regeocode', 'maps_ip_location', 'maps_direction_driving', 'maps_around_search']) eq(M.role.maxLv(all.find(t => t.name === k)), 3, '高德 ' + k + ' 不能設成自動');
+  eq(M.role.maxLv(all.find(t => t.name === 'maps_weather')), 4, '查城市天氣可以設成自動');
   ok(win.YWMcpAgent.route('test', '用高德查一下外灘附近').some(x => x.sid === 'amap'), '說到高德會找到');
 }
 // 瑞幸：工具名沒有核對過，只確認下單與付款這類名字一定要問
@@ -316,6 +318,12 @@ for (const [name, description, want] of [['createOrder', '提交订单', 'order'
     ok(M.ALWAYS[x.need] && M.role.maxLv(x) === 3 && M.role.sensitive(x), 'HTTP ' + method + ' 說明再無害都要確認');
   }
   eq(t({ desc: '幫我付款' }).need, 'pay', '說明只會變嚴'); eq(t({ name: 'delete_all' }).need, 'order', '刪除類的 GET 要確認');
+  // 地點、地址、電話：查資料也每次確認，不能設成自動
+  for (const [name, desc] of [['latitude'], ['userLat'], ['lon'], ['origin', '起點座標'], ['to_address'], ['phoneNumber'], ['q', '收件地址']]) {
+    const x = t({ params: [{ name: 'a', type: 'string' }, { name, type: 'string', desc }] });
+    ok(x.need === 'search' && M.role.sensitive(x) && M.role.maxLv(x) === 3 && /地點、地址或電話/.test(M.actionWarning(x)), 'HTTP 參數 ' + name + ' 每次確認');
+  }
+  for (const [name, desc] of [['language'], ['translate'], ['longest'], ['city', '城市名稱'], ['platform']]) eq(M.role.maxLv(t({ params: [{ name, type: 'string', desc }] })), 4, 'HTTP 參數 ' + name + ' 不算地點');
   M.putServer(http({ method: 'POST' }));
   eq(M.server('h').tools[0].need, 'order', '存檔裡寫 search 不算數');
   M.putServer(http());

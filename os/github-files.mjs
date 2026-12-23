@@ -64,6 +64,18 @@ export function createSync({api,store,owner,uuid}) {
   }
   // 一個倉庫一個資料夾。每個檔案各自記版本，所以換分支比對也不會把沒改過的當成改過。
   const find=repo=>links().find(l=>l.repo===repo);
+  // 這個資料夾底下現在有哪些檔案：{doc,path,kind}。path 是現在的名字，不一定等於 GitHub 上的。
+  async function inside(link) {
+    const dirs=(await api(DOCS+'?folders=1')).items,live=dirs.some(d=>d.id===link.dir),rows=[];
+    async function walk(id,prefix,depth) {
+      for (const row of await children(id)) {
+        if (row.kind==='folder') { if (depth<12)await walk(row.id,prefix+row.title+'/',depth+1); }
+        else rows.push({doc:row.id,path:prefix+row.title,kind:row.kind});
+      }
+    }
+    if (live)await walk(link.dir,'',1);
+    return {live,rows};
+  }
   /* 帶進來。已經有的：沒改過就更新成最新版，改過就跳過（不覆蓋）。
      每做完一批就存對照表，中斷後再按一次會接著做。 */
   async function bring({client,snap,entries,step=()=>{}}) {
@@ -83,10 +95,11 @@ export function createSync({api,store,owner,uuid}) {
       dirs.set(path,row.id);
       return row.id;
     }
+    const here=new Set((await inside(link)).rows.map(r=>r.doc));
     const known=new Map(Object.entries(link.files).map(([doc,f])=>[f.path,doc]));
     async function put(entry,text) {
       const crlf=isCrlf(text),record={path:entry.path,sha:entry.sha,mode:entry.mode,...(crlf?{crlf:true}:{})};
-      const old=known.get(entry.path),now=old&&await read(old);
+      const old=known.get(entry.path),now=old&&here.has(old)&&await read(old);   // 搬出資料夾的不去動，重新帶一份
       if (now?.kind==='text') {
         const mine=await blobSha(withEol(now.body,link.files[old].crlf));
         if (mine===entry.sha)out.same++;
@@ -137,23 +150,21 @@ export function createSync({api,store,owner,uuid}) {
     out.left=list.length-done;
     return out;
   }
-  /* 本機改了什麼：對照表裡內容不一樣的，加上資料夾裡後來新增的。
-     不用連網。刪掉、改名、搬走的不會推（GitHub 上維持原樣）。 */
+  /* 本機改了什麼：對照表裡內容不一樣的，加上資料夾裡後來新增的。不用連網。
+     刪掉或搬出資料夾的不推（GitHub 上維持原樣）；只改名字的，內容照樣推回原本的路徑。 */
   async function changes(link) {
-    const items=[],seen=new Set(),other=[];
-    let gone=0;
-    async function walk(id,prefix,depth) {
-      for (const row of await children(id)) {
-        if (row.kind==='folder') { if (depth<12)await walk(row.id,prefix+row.title+'/',depth+1);continue; }
-        if (link.files[row.id])continue;
-        if (row.kind!=='text') { other.push(prefix+row.title);continue; }
-        items.push({doc:row.id,path:prefix+row.title,fresh:true});
-      }
+    const items=[],seen=new Set(),other=[],{live,rows}=await inside(link),at=new Map(rows.map(r=>[r.doc,r.path]));
+    let gone=0,renamed=0;
+    for (const {doc,path,kind} of rows) {
+      if (link.files[doc])continue;
+      if (kind!=='text')other.push(path);
+      else items.push({doc,path,fresh:true});
     }
-    const dirs=(await api(DOCS+'?folders=1')).items;
-    const live=dirs.some(d=>d.id===link.dir);
-    if (live)await walk(link.dir,'',1);
-    for (const [doc,file] of Object.entries(link.files))items.push({doc,...file,fresh:false});
+    for (const [doc,file] of Object.entries(link.files)) {
+      if (!at.has(doc)) { gone++;continue; }
+      if (key(at.get(doc))!==key(file.path))renamed++;
+      items.push({doc,...file,fresh:false});
+    }
     const out=[];
     for (let at=0;at<items.length;at+=8)for (const [item,row] of await Promise.all(items.slice(at,at+8).map(async x=>[x,await read(x.doc)]))) {
       if (!row||row.kind!=='text') { if (!item.fresh)gone++;continue; }
@@ -163,7 +174,7 @@ export function createSync({api,store,owner,uuid}) {
       seen.add(item.path);
       out.push({doc:item.doc,rev:row.rev,path:item.path,mode:item.mode||'100644',base:item.fresh?'':item.sha,crlf:!!item.crlf,text,sha:id,fresh:item.fresh,ai:!!row.edits?.[row.rev]});
     }
-    return {items:out.sort((a,b)=>a.path.localeCompare(b.path)),gone,other,live};
+    return {items:out.sort((a,b)=>a.path.localeCompare(b.path)),gone,renamed,other,live};
   }
   /* 重抓遠端再逐檔核對。ready 可以推；clash 是遠端也動過的，不能推、要先處理。 */
   async function review({client,link}) {
