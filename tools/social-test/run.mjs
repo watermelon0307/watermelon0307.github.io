@@ -1,14 +1,15 @@
 // 開一個用完就丟的 PostgreSQL、套用全部 migrations、開本機伺服器，然後一支一支跑 *.e2e.mjs。
 //   node tools/social-test/run.mjs                    全部
 //   node tools/social-test/run.mjs contacts chat      只跑檔名符合的
+//   node tools/social-test/run.mjs 1/3                分成三份跑第一份（CI 三台同時，每台有自己的資料庫）
 // 需要 PG_BIN（pg_config --bindir）或已經有 PGHOST／PGPORT／PGUSER 可以建資料庫；PostgreSQL 不能用 root 開。
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
-const HERE = new URL('./', import.meta.url).pathname, REPO = join(HERE, '../..'), bin = process.env.PG_BIN || '', want = process.argv.slice(2);
+const HERE = new URL('./', import.meta.url).pathname, REPO = join(HERE, '../..'), bin = process.env.PG_BIN || '', want = process.argv.slice(2).filter((x) => !/^\d+\/\d+$/.test(x)), [part, parts] = (process.argv.slice(2).find((x) => /^\d+\/\d+$/.test(x)) || '1/1').split('/').map(Number);
 const free = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
-const files = readdirSync(HERE).filter((f) => f.endsWith('.e2e.mjs') && (!want.length || want.some((w) => f.startsWith(w)))).sort();
+const files = readdirSync(HERE).filter((f) => f.endsWith('.e2e.mjs') && (!want.length || want.some((w) => f.startsWith(w)))).sort().filter((_, i) => i % parts === part - 1);
 if (!files.length) { console.error('沒有符合的測試'); process.exit(1); }
 let dir = '', db = null, web = null; const env = { ...process.env };
 const stop = () => { web?.kill(); if (db) { db.kill('SIGINT'); } if (dir) setTimeout(() => rmSync(dir, { recursive: true, force: true }), 500).unref(); };
@@ -25,6 +26,7 @@ const NAME = 'warmth_social_' + process.pid; psql('postgres', '', `create databa
 const MIG = join(REPO, 'supabase/migrations'); for (const f of readdirSync(MIG).filter((x) => x.endsWith('.sql')).sort()) psql(NAME, join(MIG, f));
 const W = await free(), A = await free(); Object.assign(env, { DEV_DB: NAME, WEB_PORT: String(W), API_PORT: String(A), LOCAL_WEB_URL: 'http://127.0.0.1:' + W, LOCAL_SUPABASE_URL: 'http://127.0.0.1:' + A });
 env.LOCAL_FUNCTIONS ||= join(HERE, 'functions.mjs');   // Edge Function 用真的程式，只有模型是假的
+env.MINI_PETS_GROW ||= join(HERE, 'grow.mjs');        // 農場收成那一步：把臨時資料庫往前撥一天
 web = spawn(process.execPath, [join(HERE, 'server.mjs')], { env, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise((ok, no) => { web.stdout.once('data', ok); web.once('exit', () => no(new Error('本機伺服器沒有開起來'))); });
 let bad = 0;
 for (const f of files) { console.log('\n=== ' + f); const t = Date.now(), r = spawnSync(process.execPath, [join(HERE, f)], { env, stdio: 'inherit', timeout: 600000 }); console.log((r.status ? '✗ ' : '✓ ') + f + '（' + Math.round((Date.now() - t) / 1000) + ' 秒）'); if (r.status !== 0) bad++; }

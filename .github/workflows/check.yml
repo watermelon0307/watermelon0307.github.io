@@ -42,19 +42,17 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
 
-  social:
-    name: 真人好友、群組、朋友圈與小程式
+  social-rules:
+    name: 真人好友的資料庫規則與資料格式
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: 安裝 Playwright（Chromium）、PostgreSQL 與 WebSocket 套件
-        run: |
-          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 pg@8.16.3 ws@8.18.3
-          npx playwright install --with-deps chromium
+      - name: 安裝 PostgreSQL 連線套件
+        run: npm i --no-save --no-package-lock --no-audit --no-fund pg@8.16.3 ws@8.18.3
       - name: 離線清單、日期與作品辨識、筆記與看板的資料規則（不用瀏覽器）
         run: |
           node tools/check/social-files.mjs
@@ -66,8 +64,27 @@ jobs:
           # 固定價的 AI 功能：先看到價錢才扣、沒做成就退回、十六條連線同時按也只扣一次
           node tools/link-test/ai-route.test.mjs
           node tools/relay-test/action-concurrency.test.mjs
+
+  social:
+    name: 真人好友、群組、朋友圈與小程式
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # 每一支都是兩三個帳號真的走一遍；分三台同時跑，每台有自己的資料庫
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/3", "2/3", "3/3"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 安裝 Playwright（Chromium）、PostgreSQL 與 WebSocket 套件
+        run: |
+          npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 pg@8.16.3 ws@8.18.3
+          npx playwright install --with-deps chromium
       - name: 兩個帳號走一遍（本機的假登入與真的資料庫，不連正式環境）
-        run: PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs
+        run: PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs ${{ matrix.part }}
 
   check:
     name: 每一頁打開一次
@@ -388,7 +405,7 @@ jobs:
 
   deploy:
     name: 發佈到 GitHub Pages（檢查通過才發佈）
-    needs: [check, connect, social, mode]
+    needs: [check, connect, social, social-rules, mode]
     if: needs.mode.outputs.type == 'workflow'
     runs-on: ubuntu-latest
     permissions:
