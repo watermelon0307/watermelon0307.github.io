@@ -163,6 +163,7 @@ type LinkWindow<T> = {
   plain?: (x: T) => string | undefined;
   together?: (a: T, b: T) => boolean;
   directName?: {self: string; nickname: string; text: unknown; inviter?: LinkInviter; peer?: LinkPeer};
+  quotedSelf?: {self:string; nickname:string; text:unknown; first:T; peer:LinkPeer};
   quotedAsk?: {self:string; nickname:string; text:unknown; first:T; question:unknown; peer:LinkPeer};
   previousName?: {self: string; nickname: string; first:T; text: unknown};
 };
@@ -185,7 +186,7 @@ function ywLinkNickname(tie: string) {
 
 // Limit a self-contained name question to the verified relationship.
 // Never infer a tie from the speaker's words or use a clipped question.
-// Callers pass the full text only for a direct, unquoted human invitation.
+// Callers verify the speaker and pass the full, unmodified question.
 function ywLinkNameQuestion(self: string, text: unknown) {
   if (!self || typeof text !== "string" || text.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
   return ywLinkIsNameRequest(ywLinkVocative(self,text));
@@ -443,6 +444,20 @@ function ywLinkReask(self: string, text: unknown) {
 // identities reconstructed from names or authored text.
 function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   const { target, ahead, quote, speech, directName } = opts;
+  // Quoting our own line can be the entire address. The two readers
+  // validate the invitation key and the human independently of labels.
+  // Only a complete question about this speaker may omit the quote.
+  const own = opts.quotedSelf;
+  if (own?.peer && typeof own.peer.owner==="boolean" && !directName && !opts.previousName &&
+      !opts.quotedAsk && !opts.crisis && !ahead && lines.at(-1)===target &&
+      opts.anchors.every(x=>x===undefined || x===target) && !opts.ours(target) &&
+      own.first!==target && lines.includes(own.first) && opts.ours(own.first) &&
+      quote(target)===own.first && !opts.parallel?.(own.first)) {
+    const nameOnly=!!own.nickname && ywLinkNameQuestion(own.self,own.text);
+    const bond=nameOnly?undefined:ywLinkBondQuestion(own.self,own.text,own.peer);
+    if (nameOnly || bond) return {history:[] as string[],used:new Set([target]),
+      omitted:new Set(lines.slice(0,-1)),nameOnly,bond};
+  }
   const ref = opts.quotedAsk;
   if (ref?.peer && typeof ref.peer.owner==="boolean" && !directName && !opts.previousName &&
       !opts.crisis && !ahead && lines.at(-1)===target &&
@@ -954,7 +969,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
 }
 // END shared room dialogue
 
-const VERSION = 30;   // 30 同名群友直接問自己的改約時間時核對本人最近發言。29：群內單問稱呼核對完整名字，略去無關的接話指示。28：真人點名單問喜好時保留角色人設和提問者關係，略去無關名單。27：單獨問關係時只使用本群已核對的單一關係。 26：群友連發時只列一次身分。25：直接問邀請人時核對真人與群主身分。24：同時回答稱呼與話題，縮短重複公告。23：真人群聊單獨問稱呼時只讀已核對的關係。22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 31;   // 31 引用本角色單問稱呼或關係時只使用本輪對象。30 同名群友直接問自己的改約時間時核對本人最近發言。29：群內單問稱呼核對完整名字，略去無關的接話指示。28：真人點名單問喜好時保留角色人設和提問者關係，略去無關名單。27：單獨問關係時只使用本群已核對的單一關係。 26：群友連發時只列一次身分。25：直接問邀請人時核對真人與群主身分。24：同時回答稱呼與話題，縮短重複公告。23：真人群聊單獨問稱呼時只讀已核對的關係。22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -4053,6 +4068,11 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       ? {owner:last.owner, tie:last.owner ? c.owner_tie : last.tie} : undefined;
     const cited=quote(last);
     const { history, used, nameOnly, previousQuestion, invitation, bond, taste, clock, reask } = ywLinkHistory(lines, {
+      // by is set only for a bot row joined to this room's current
+      // guest key. self comes from the authenticated sender id.
+      quotedSelf: peer && last.bot===false && last.to_me==null && cited?.bot===true &&
+        cited.self===true && seat(cited) && cited.by && cited.by===c.owner_name && cited.who===c.name
+        ? {self,nickname,text:last.text,first:cited,peer} : undefined,
       quotedAsk: peer && last.to_me===true && cited && !cited.bot && !cited.reply && cited.to_me===true &&
         !!seat(cited) && seat(cited)!==seat(last) && typeof cited.owner==="boolean" && !(last.owner && cited.owner)
         ? {self,nickname,text:last.text,first:cited,question:cited.text,peer} : undefined,
@@ -4094,7 +4114,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       self, mine, others: nameOnly || invitation || bond || taste || clock ? [] : others, nickname, nameOnly, taste, clock, reask, previousQuestion, invitation, bond, away: true, minor: !!c.minor, voices: extra, run, crisis,
       persona: String(c.persona || "").slice(0,1200), book,
       focus: "這次的對象是"+focus+"。", target: actor(last), message: Array.from(line(last.text)).slice(0,300).join(""),
-      quote: reask ? "" : reference(last), history,
+      quote: reask || nameOnly || bond ? "" : reference(last), history,
       after: ahead ? `${actor(ahead)}已經先接了「${line(ahead.text).slice(0,300)}」，補充你的觀點。` : ""
     });
     // 走一般的官方聊天（扣呼叫的人）。同一句重送用同一個扣點編號，不會扣兩次
