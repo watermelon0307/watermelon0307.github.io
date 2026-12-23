@@ -96,7 +96,9 @@ const shot = async (page, name) => { if (OUT) await page.screenshot({ path: `${O
     await box.scrollIntoViewIfNeeded(); await shot(page, 'panel-auto');
     const before = hits.length;
     await box.locator('.iskp-seg label').nth(2).click();
-    assert.equal(await box.locator('.iskp-c').count(), 36);
+    const all = await page.evaluate(() => WarmthIslandSkins.list().length);
+    assert.ok(all >= 49, '造型少了：' + all);
+    assert.equal(await box.locator('.iskp-c').count(), all, '每一款都在選單裡');
     await page.waitForFunction(() => document.querySelectorAll('#wos-fxp .isl-sample[data-skin]').length >= 4);
     const loaded = new Set(hits.slice(before)).size;
     assert.ok(loaded < 30, '捲到才載，一次載了 ' + loaded);
