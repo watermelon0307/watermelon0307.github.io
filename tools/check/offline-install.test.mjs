@@ -518,7 +518,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     const angelReceipt=APP_REOPEN.find(b=>b[0]===angel);
     for(const path of [...dedicated,'os/album-store.js','os/mood-store.js'])
       assert.ok(angelReceipt.includes(path),'offline social receipt needs '+path);
-    for(const path of ['os/todo-core.js','os/todo-editor.css','yw-todo.js','os/agenda-sheet.mjs','os/agenda-export.mjs','os/agenda-availability.mjs','os/agenda-browser.mjs','os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs','os/flow/calendar-file.mjs'])assert.ok(REOPEN.includes(scope+path),path);
+    for(const path of ['os/todo-core.js','os/todo-editor.css','yw-todo.js','os/agenda-sheet.mjs','os/agenda-export.mjs','os/agenda-availability.mjs','os/agenda-holds.mjs','os/agenda-browser.mjs','os/agenda-ics.mjs','os/agenda-import.mjs','os/agenda-import-panel.mjs','os/flow/calendar-file.mjs'])assert.ok(REOPEN.includes(scope+path),path);
     const controls=[settings,'os/Percept.html','os/Proactive.html','os/Device.html',
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/soul-day.js','os/soul-day.css'];
     for(const asset of [...controls,'yw-stage.js','yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
