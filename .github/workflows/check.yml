@@ -265,6 +265,7 @@ jobs:
           node tools/cloud-save-test/portable.e2e.mjs
           node tools/cloud-save-test/restore.e2e.mjs
           node tools/cloud-save-test/worker.e2e.mjs
+          node tools/cloud-save-test/leave.e2e.mjs
       - name: Theme Studio 切換草稿、儲存與衝突
         run: node tools/check/studio-draft.e2e.mjs
       - name: 世界書案例與長對話撤回、綁到夢境世界線的詞條不出現在別條線和主線聊天
