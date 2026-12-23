@@ -28,12 +28,44 @@
 這是另一個選項。有 Mac 直接用 Xcode 時不需要為此設定 GitHub 金鑰。
 
 - 工作流程是 `.github/workflows/store-release.yml`（**商店上架打包**）。請在已審查、含本次修改的可信任版本執行，並確認預設分支已有 workflow_dispatch。公開網站和後端須另行部署。請留意合併至網站分支可能同時更新公開網站。
-- 有權限的團隊管理員在 GitHub Actions Secrets 安全設定 `APPLE_TEAM_ID`、`ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_KEY_P8_BASE64`。使用可管理必要識別碼、描述檔和簽署並能上傳此 App 的團隊 API 金鑰，最後一項為對應 .p8 的單行 Base64。請勿把金鑰、密碼或驗證碼貼進聊天、程式碼、工單或建置紀錄。
+- 請由有權限的團隊管理員準備下方四項設定。金鑰只能交給可信任的工作流程。先審查倉庫寫入權和工作流程，不要在不受信的分支上執行，也不要把密碼、驗證碼、金鑰或 Base64 放進聊天、程式碼、工單或建置紀錄。
 - Actions → 商店上架打包 → Run workflow。平台選 `ios`，版本用三段數字。建議第一次保留「上傳 TestFlight」未勾選，確認未簽署的 Release 封存通過檢查。此模式不需要 Apple 金鑰，也不會產生可安裝版本。
 - GitHub 若回報 Apple Silicon 主機容量不足，先確認前一次沒有送出組建，再手動勾選「改用 Intel Mac」（`ios_intel`）重試。這會在 Intel Mac 使用 Xcode 26，實機 App 仍編譯為 arm64。上傳前要確認 Apple 當時仍接受該 SDK。預設的實機封存使用 Xcode 27。
 - 實際發佈時勾選「上傳 TestFlight」，**保留「限 TestFlight 內部測試」**。組建預設使用執行編號和重跑次數，如 `12.1`。先核對這個數字比 App Store Connect 同版本的既有編號大，曾用 Xcode 上傳時，可在「iOS 組建編號」手動填入更高的編號。
-- 工作流程會先核對四個簽署設定是否存在，這一步只接收「有或沒有」的結果。若缺少設定，該步驟會列出缺少的名稱並標記為失敗。此時 macOS 仍會嘗試封存及驗證商店版，不能簽署或上傳。補齊設定後請重新執行整個工作流程。
+- 選 `ios` 並要求上傳時，若設定不全，工作流程會列出缺少的名稱並標記失敗。此時 macOS 仍會嘗試封存並驗證未簽署的商店版。設定齊全時，Mac 在簽署前核對兩個 ID、Issuer ID 與金鑰格式。補齊或修正設定後請重新執行整個工作流程。
 - 成功送出只代表交給 Apple 處理。`app-build.yml` 的未簽署 IPA 不能代替這個流程。
+
+### 從手機設定 GitHub Secrets
+
+由已獲授權的管理員在 [GitHub Actions Secrets](https://github.com/watermelon0307/watermelon0307.github.io/settings/secrets/actions) 點 **New repository secret**，每次填一個 Name 和對應的 Secret。若已有同名設定，先確認用途和所屬團隊。倉庫的多個工作流程可能共用這些值。請勿貼到 Variables 或公開檔案。
+
+| Name | Secret 來源 |
+| --- | --- |
+| `APPLE_TEAM_ID` | [Apple Developer 帳戶](https://developer.apple.com/account/) 的 Membership，10 碼 Team ID |
+| `ASC_KEY_ID` | [App Store Connect 團隊 API 金鑰](https://appstoreconnect.apple.com/access/integrations/api) 的 10 碼 Key ID，須與 `AuthKey_XXXXXXXXXX.p8` 對應 |
+| `ASC_ISSUER_ID` | 同一團隊的 Issuer ID，形如 8-4-4-4-12 碼的 UUID |
+| `ASC_KEY_P8_BASE64` | 上述 .p8 檔的單行 Base64。這個內測分支也接受完整原文，包含 BEGIN PRIVATE KEY 與 END PRIVATE KEY 兩行 |
+
+使用的是 **App Store Connect 團隊 API 金鑰**，需要能管理必要識別碼、描述檔、雲端簽署與上傳此 App 的權限。請勿使用個人 API 金鑰、推播或 Apple 登入金鑰。下載後妥善保存備份。若在手機上無法安全開啟 .p8，改用下方離線讀檔方式。不要使用線上轉碼器。原文格式只適用於已支援此格式的流程，須與舊流程共用時請用 Base64。
+
+### 從管理員電腦首次匯入（選用）
+
+在可信任的電腦上使用 Node.js 22 或更新版本，以及已登入正確帳號的 [官方 GitHub CLI](https://cli.github.com/)。在本分支的 `tools/store` 目錄，或設定工具包解壓縮後的目錄執行下列指令。無需安裝 npm 套件。
+
+```sh
+node setup-testflight.mjs --check
+node setup-testflight.mjs --setup
+```
+
+第一行只讀取設定名稱，缺少設定或無權讀取時會回傳失敗。第二行會先核對倉庫身分和現有名稱，僅在四項皆未設定時才要求輸入 .p8 的本機路徑、Team ID 和 Issuer ID。檔名不含 Key ID 時會另行要求輸入。輸入會隱藏。核對授權後輸入 `SET`，工具才會逐一透過 GitHub CLI 的標準輸入寫入，私鑰最後才送出。請勿同時由其他人改設定。操作中斷時可能已有部分寫入，請重新用 `--check` 核對後到 GitHub 補齊。
+
+### 只核對是否齊全
+
+在「商店上架打包」選擇本分支和 `ios-settings`。若畫面沒有此選項，有權限的成員可使用以下指令。這個模式不建置、不簽署、不上傳，只接收四個「有或沒有」的結果。若缺少項目，執行結果會列出名稱並標記失敗。即使通過也不代表 Apple 已接受金鑰。
+
+```sh
+gh workflow run store-release.yml --repo watermelon0307/watermelon0307.github.io --ref codex/testflight-mobile-20261222 -f platform=ios-settings -f upload_testflight=false -f upload_play=false -f internal_only=true
+```
 
 ### 模擬器檢查（選用）
 

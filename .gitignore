@@ -21,3 +21,9 @@ tools/warmth-connect/*.pem
 tools/warmth-connect/*.key
 tools/warmth-connect/config.json
 tools/warmth-connect/share.json
+
+# Apple 簽署資料不得提交到公開倉庫
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
