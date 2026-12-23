@@ -3,7 +3,7 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { toolList, runTool, titleOf, canShareWithAI, kindInfo } from '../../core/registry.mjs';
-import { nowISO, today, toDate, fmtRelDay, hasTime, dateOf, timeOf, fmtRange } from '../../core/time.mjs';
+import { nowISO, today, toDate, fmtRelDay, hasTime, dateOf, timeOf, fmtRange, isDate, isTime } from '../../core/time.mjs';
 import { fromDraft } from '../../core/agenda.mjs';
 import { blockId } from '../../core/id.mjs';
 import { allTags } from '../../core/ui/pickers.mjs';
@@ -154,14 +154,13 @@ export async function propose(items, { ai = false, signal } = {}) {
   for (const x of list?.rows || []) { const r = can[x.n - 1]; if (!r) continue; r.plan = clean(x, r.plan); }
   return { by: 'ai', rows: base };
 }
-const DATE = /^\d{4}-\d{2}-\d{2}$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 // 模型的回答不直接相信：日期、時間、種類都檢查過，不對的退回離線的判斷
 function clean(x, old) {
   const tags = (Array.isArray(x.tags) ? x.tags : []).filter((t) => typeof t === 'string' && t.trim() && t.length <= 12).slice(0, 2), title = typeof x.title === 'string' && x.title.trim() ? x.title.trim().slice(0, 80) : old.title, next = { ...old, title, tags, why: '芝芝看過的' };
   if (x.to === 'drop' || x.to === 'keep') return { ...next, to: x.to, drafts: [] };
   if (x.to === 'note') { const f = store.all('folder').find((v) => v.title === x.folder); return { ...next, to: 'note', drafts: [], folderId: f?.id || null }; }
   const items = (Array.isArray(x.items) && x.items.length ? x.items : [{ kind: x.to, title }]).filter((i) => typeof i.title === 'string' && i.title.trim()).slice(0, 12);
-  const drafts = items.map((i) => { const date = DATE.test(i.date || '') ? i.date : null, start = date && TIME.test(i.start || '') ? i.start : null, event = i.kind === 'event' && date; return fromDraft(event ? { kind: 'event', title: i.title.trim(), date, start, end: start && TIME.test(i.end || '') && i.end > i.start ? i.end : null, allDay: !start } : { kind: 'task', title: i.title.trim(), date, due: i.deadline ? date : null, dueTime: i.deadline ? start : null, start }); });
+  const drafts = items.map((i) => { const date = isDate(i.date) ? i.date : null, start = date && isTime(i.start) ? i.start : null, event = i.kind === 'event' && date; return fromDraft(event ? { kind: 'event', title: i.title.trim(), date, start, end: start && isTime(i.end) && i.end > i.start ? i.end : null, allDay: !start } : { kind: 'task', title: i.title.trim(), date, due: i.deadline ? date : null, dueTime: i.deadline ? start : null, start }); });
   if (!drafts.length) return next; return { ...next, to: drafts.length > 1 ? 'split' : drafts[0].kind, drafts };
 }
 // 套用整批：一步復原全部

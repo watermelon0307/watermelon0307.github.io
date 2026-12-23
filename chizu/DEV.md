@@ -301,6 +301,7 @@ export default defineModule({
 - 想讓收件箱建議「變成我這裡的東西」（收據、名片、食譜、網頁…），在工具上加 `inbox: { label: '收據', icon: 'receipt', verb: '記一筆', match(item, text) }`。`match` 回 `{ score, args, why?, brief? }` 或 `null`：`score` 0–1，超過 0.6 才會被建議，`args` 直接交給 `run`，`why` 是一句「為什麼這樣猜」，`brief` 是套用前給人看的一行字。`item` 是收件（`content url files[] type from`），`text` 是全部文字。猜錯比猜不到更惹人厭，分數不要灌水。
 - 一句話要變成待辦或日程，用 `parseSchedule(text, nlContext())` 讀，再用 `core/agenda.mjs` 的 `fromDraft(draft)` 變成 `{ kind, data }`，直接 `store.create(kind, data)`。
 - 刪除一律是移到垃圾桶。
+- 日期、時間的參數在 `description` 寫 `YYYY-MM-DD`、`HH:mm`（或 `format: 'date'`）：`runTool` 會先擋掉 2027-02-30 這種不存在的日期。自己讀模型或檔案給的日期時，用 `core/time.mjs` 的 `isDate`、`isTime` 檢查，不要只看格式。
 - 錯誤用 `throw new Error('白話說明＋下一步')`。
 - 外部連線（`external`）的網址、對象要在 `preview` 寫清楚。
 

@@ -1,5 +1,5 @@
 // 芝芝 AI：寫作、摘要、抽取、分類、翻譯、出題。每一步都能指定模型；沒有模型時改用內建規則，並在 by 標明。
-import { addDays, addMinutes, dateOf, timeOf, today } from '../../core/time.mjs';
+import { addDays, addMinutes, dateOf, timeOf, today, isDate, isTime } from '../../core/time.mjs';
 import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
 import { defineNode } from '../registry.mjs';
@@ -19,8 +19,17 @@ function sources(ctx, data) {
   const own = ctx.params.input ? one('內容', materialOf(ctx)) : [], list = [...data, ...own].filter((x) => x.text); if (list.length) return list;
   return upstreamText(ctx, { rich: true }).map(({ name, text }) => ({ name, text }));
 }
-// 沒有模型時能做的：把前面的結果排整齊，很長的只留重點。不假裝看得懂提示詞
-async function digest(list, format) {
+// 用【標題】分段的材料拆成一段一段，才排得出小標題
+const sections = (list) => list.flatMap(({ name, text }) => { const cut = String(text).split(/^【([^】\n]{1,30})】[ \t]*$/m); if (cut.length < 3) return [{ name, text }]; const out = cut[0].trim() ? [{ name, text: cut[0].trim() }] : []; for (let i = 1; i < cut.length; i += 2) if (cut[i + 1]?.trim()) out.push({ name: cut[i], text: cut[i + 1].trim() }); return out; });
+const DUE_FIRST = /(?:到期|過期|期限|截止)[^。\n]{0,16}(?:最上面|最前面|最上方|最先|開頭|第一)/, SOON = /^\s*[-*•]\s.*（[^（）]*(?:過期|前天|昨天|今天|明天|後天|\d+ ?天前)[^（）]*）\s*$/, COUNT = /^\S{0,12} ?\d+ 件\S{0,8}$/;
+/** 交代裡說了「快到期的放最上面」：把今明後天到期和過期的那幾行提到最前面，其他的留在原本的段落 */
+function dueFirst(list) {
+  const top = [], rest = list.flatMap((s) => { const lines = s.text.split('\n'), due = lines.filter((l) => SOON.test(l)); if (!due.length) return [s]; top.push(...due); const left = lines.filter((l) => !SOON.test(l) && !COUNT.test(l.trim())).join('\n').trim(); return left ? [{ ...s, text: left }] : []; });
+  return top.length ? [{ name: '先做這些', text: top.join('\n') }, ...rest] : list;
+}
+// 沒有模型時能做的：把前面的結果排整齊，很長的只留重點。除了誰放最前面，不假裝看得懂其他的交代
+async function digest(given, format, ask = '') {
+  const parted = sections(given), list = DUE_FIRST.test(ask) ? dueFirst(parted) : parted;
   if (!list.length) throw needModel('寫一篇新的內容'); const { summarize } = await import('../../text/summary.mjs');
   const parts = list.map(({ name, text }) => { const listy = /^\s*(?:[-*•]|\d+[.、])\s/m.test(text), t = text.length > 500 && !listy ? bullets(summarize(plainText(text), { mode: 'points', max: 5 }).points) || clip(text, 500) : text; return list.length === 1 ? t : format === 'text' ? `【${name}】\n${plainText(t)}` : `## ${name}\n\n${t}`; });
   const text = parts.join('\n\n'); return { text: format === 'text' ? plainText(text) : text, json: null };
@@ -41,7 +50,7 @@ defineNode({
     return aiOr(ctx, '寫這一段', async () => {
       if (format !== 'json') return { text: await callModel(ctx, { use: 'write', system: await system(), prompt: prompt() }), json: null };
       const json = await callJSON(ctx, { use: 'extract', schema, system: await system(), prompt: prompt() }); return { json, text: toText(json) || JSON.stringify(json) };
-    }, () => { if (format === 'json') throw needModel('整理成固定格式'); return digest(list, format); });
+    }, () => { if (format === 'json') throw needModel('整理成固定格式'); return digest(list, format, ask); });
   }
 });
 
@@ -67,7 +76,6 @@ defineNode({
 // ---------- 抽取 ----------
 const DAY = { type: 'string', description: 'YYYY-MM-DD，沒有就空字串' }, TIME = { type: 'string', description: 'HH:mm 24 小時制，沒有就空字串' }, str = { type: 'string' };
 const rows = (properties, required) => ({ type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties, required } } }, required: ['items'] });
-const isDay = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && !Number.isNaN(Date.parse(d)), isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || '');
 const WHAT = {
   tasks: { label: '待辦', ask: '找出裡面要做的事。只列真的有要求或答應要做的；已經做完、別人的事、一般描述都不算。標題用動詞開頭、20 字以內。', schema: rows({ title: str, due: DAY, dueTime: TIME, priority: { type: 'string', enum: ['critical', 'high', 'medium', 'low', ''] }, assignee: str }, ['title']) },
   events: { label: '日程', ask: '找出裡面約好時間的事。沒有說哪一天的不要列，也不要自己猜。', schema: rows({ title: str, date: DAY, start: TIME, end: TIME, location: str }, ['title', 'date']) },
@@ -75,8 +83,8 @@ const WHAT = {
   facts: { label: '名詞與解釋', ask: '找出值得記下來的名詞、概念與它的解釋。解釋要能從內容裡找到根據，一兩句話。', schema: rows({ term: str, definition: str }, ['term', 'definition']) },
   custom: { label: '自己決定' }
 };
-const TASK = (t) => ({ title: clip(t.title, 120), ...(isDay(t.due) ? { due: t.due } : {}), ...(isDay(t.due) && isTime(t.dueTime) ? { dueTime: t.dueTime } : {}), ...(t.priority ? { priority: t.priority } : {}), ...(t.assignee ? { assignee: t.assignee } : {}) });
-const EVENT = (e) => { if (!isDay(e.date)) return null; const allDay = !isTime(e.start), startAt = allDay ? e.date : atISO(e.date, e.start), late = !allDay && isTime(e.end) ? atISO(e.end <= e.start ? addDays(e.date, 1) : e.date, e.end) : null; return { title: clip(e.title, 120), startAt, endAt: late || (allDay ? e.date : addMinutes(startAt, settings.peek('nl.prefs', {}).defaultDuration || 60)), allDay, location: e.location || '' }; };
+const TASK = (t) => ({ title: clip(t.title, 120), ...(isDate(t.due) ? { due: t.due } : {}), ...(isDate(t.due) && isTime(t.dueTime) ? { dueTime: t.dueTime } : {}), ...(t.priority ? { priority: t.priority } : {}), ...(t.assignee ? { assignee: t.assignee } : {}) });
+const EVENT = (e) => { if (!isDate(e.date)) return null; const allDay = !isTime(e.start), startAt = allDay ? e.date : atISO(e.date, e.start), late = !allDay && isTime(e.end) ? atISO(e.end <= e.start ? addDays(e.date, 1) : e.date, e.end) : null; return { title: clip(e.title, 120), startAt, endAt: late || (allDay ? e.date : addMinutes(startAt, settings.peek('nl.prefs', {}).defaultDuration || 60)), allDay, location: e.location || '' }; };
 const TIDY = { tasks: (l) => l.filter((t) => t.title?.trim()).map(TASK), events: (l) => l.filter((e) => e.title?.trim()).map(EVENT).filter(Boolean), keywords: (l) => [...new Set(l.map((k) => String(k.word ?? k).trim()).filter(Boolean))], facts: (l) => l.filter((f) => f.term?.trim() && f.definition?.trim()).map(({ term, definition }) => ({ term, definition })), custom: (l) => l };
 const eventText = (e) => `${dayTitle(dateOf(e.startAt))} ${e.allDay ? '整天' : timeOf(e.startAt)}　${e.title}${e.location ? `（${e.location}）` : ''}`, taskText = (t) => `${t.title}${t.due ? `（${dayTitle(t.due)}${t.dueTime ? ' ' + t.dueTime : ''} 前）` : ''}`;
 const LINES = { tasks: taskText, events: eventText, keywords: String, facts: (f) => `${f.term}：${f.definition}`, custom: (x) => toText(x) };

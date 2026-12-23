@@ -28,6 +28,9 @@ export const atISO = (date, time) => toISO(at(date, time));
 export const dateOf = (v) => (typeof v === 'string' && v.length === 10 ? v : ymd(toDate(v)));
 export const timeOf = (v) => (typeof v === 'string' && v.length === 10 ? null : hm(toDate(v)));
 export const hasTime = (v) => typeof v === 'string' && v.length > 10;
+// 真的有這一天、這個時間（2027-02-30、25:99 這種只有格式對的不算）。模型或別人給的日期一律先過這關
+export const isDate = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); if (!m) return false; const d = new Date(+m[1], m[2] - 1, +m[3]); return d.getFullYear() === +m[1] && d.getMonth() === m[2] - 1 && d.getDate() === +m[3]; };
+export const isTime = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(v || '');
 
 export function addDays(date, n) { const d = toDate(date); return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); }
 export function addMonths(date, n) {
