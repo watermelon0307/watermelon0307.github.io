@@ -13,13 +13,15 @@ import { go } from './go.mjs';
 await css(import.meta.url, './requests.css');
 
 const box = cache('requests', 900000);
-const read = async () => box.set(await rpc('requests'));
+// 後端還沒更新時少幾個欄位，補成空的；接受申請也退回舊的寫法（備註、標籤之後再設）
+const read = async () => { const r = await rpc('requests'); return box.set({ ...r, incoming: r.incoming || [], outgoing: r.outgoing || [], strangers: r.strangers || [] }); };
+const respond = (id, opts) => rpc('respond', { p_id: id, p_accept: true, p_opts: opts }).catch((e) => { if (e.code !== 'MISSING') throw e; return rpc('respond', { p_id: id, p_accept: true }); });
 const seen = () => maybe(rpc('request_seen'), null).catch(() => {});   // 已經看到了：還沒送出的推播就不用送
 const friend = async (stage, v, id) => { try { const m = await import('./friend.mjs'); if ((await m.openFriend(stage, { id })) && v.alive) stage.pop(v); } catch (e) { console.warn('[social] 好友頁打不開', e); if (v.alive) v.close(); } };
 
 /** 接受：備註、標籤、分組、權限可以現在填，也可以不填。成為好友回傳 { state, room } */
 export async function accept(stage, q) {
-  const f = blank(), s = stage.sheet({ title: '接受申請', body: () => extras(stage, f, q.from, () => s.redraw()), foot: btn('接受', stage.run(async () => s.close(await rpc('respond', { p_id: q.id, p_accept: true, p_opts: optsOf(f) }))), { kind: 'main', block: true }) });
+  const f = blank(), s = stage.sheet({ title: '接受申請', body: () => extras(stage, f, q.from, () => s.redraw()), foot: btn('接受', stage.run(async () => s.close(await respond(q.id, optsOf(f)))), { kind: 'main', block: true }) });
   const r = await s.done; if (r?.state === 'friend') befriended(stage, r.room); else if (r) stage.toast('申請已過期');
   return r || null;
 }
@@ -54,7 +56,7 @@ function draw(v, q, reload) {
   const stage = v.stage, mine = !!q.to, p = mine ? q.to : q.from, f = v.say ||= { text: '' }, live = q.status === 'pending', lines = words(q, mine);
   v.title(mine ? '我的申請' : '好友申請');
   const send = stage.run(async () => { const t = f.text.trim(); if (!t) return; await rpc('request_note', { p_id: q.id, p_body: t }); f.text = ''; await reload(); });
-  const again = stage.run(async () => { const { openPerson } = await import('./person.mjs'); await openPerson(stage, { id: p.id }); if (v.alive) stage.pop(v); });
+  const again = stage.run(async () => { if (q.source?.by === 'match') { await go(stage, 'match'); if (v.alive) stage.pop(v); return; } const { openPerson } = await import('./person.mjs'); await openPerson(stage, { id: p.id }); if (v.alive) stage.pop(v); });
   if (mine) {
     v.right();
     v.foot(live ? btn('撤回申請', stage.run(async () => { await rpc('request_cancel', { p_id: q.id }); stage.toast('申請已撤回'); v.close(); }), { block: true }) : btn('重新申請', again, { block: true }));

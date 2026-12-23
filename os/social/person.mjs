@@ -12,7 +12,7 @@ import { go } from './go.mjs';
 await css(import.meta.url, './person.css');
 
 // ---------- 來源、狀態 ----------
-export const SOURCE = { handle: '虹信號', uid: 'UID', phone: '手機號', code: '好友碼', qr: '二維碼', invite: '邀請連結', member: '群聊', group: '群聊', card: '好友推薦', meet: '面對面', name: '暱稱', talk: '陌生訊息' };
+export const SOURCE = { handle: '虹信號', uid: 'UID', phone: '手機號', code: '好友碼', qr: '二維碼', invite: '邀請連結', member: '群聊', group: '群聊', card: '好友推薦', meet: '面對面', name: '暱稱', talk: '陌生訊息', match: '同好匹配' };
 /** 好友來源：來自群聊《週末看片會》、來自邀請連結（社團招新）。邀請的備註只有邀請的主人拿得到 */
 export const sourceText = (s) => {
   if (!s?.by) return '';
@@ -103,11 +103,12 @@ async function friendPage(stage, id) { try { const m = await import('./friend.mj
 
 export async function openPerson(stage, o = {}) {
   if (o.person?.state === 'friend' || isPal(o.id)) { const f = await friendPage(stage, o.person?.id || o.id); if (f) return f; }
-  let p = o.person || null, invite = o.invite || null, from = o.from || null, error = null, gone = '', look = null, card = null, mutuals = null;
+  let p = o.person || null, invite = o.invite || null, from = o.from || null, error = null, gone = '', look = null, card = null, mutuals = null, hut = false;
   return stage.push((v) => {
     v.title('名片');
     const extra = (q) => {   // 主要名片的樣子、共同好友的頭像：慢一點補上，拿不到就不顯示
       if (briefs) rpc('card_brief', { p_user: q.id }).then((c) => { if (c && v.alive) { card = c; look = c.look || null; v.redraw(); } }, (e) => { if (e.code === 'MISSING') briefs = false; });
+      if (q.id !== pid() && q.state !== 'blocked') import('../den/room.mjs').then((m) => m.open(q.id)).then((x) => { hut = x; if (hut && v.alive) v.redraw(); }, () => {});   // 對方讓我看小窩才有這一列
       if (q.mutual > 0) maybe(rpc('mutuals', { p_user: q.id }), null).then((r) => { if (r && v.alive) { mutuals = r; v.redraw(); } }, () => {});
     };
     const settle = async () => {   // 換成更合適的那一頁
@@ -167,6 +168,7 @@ export async function openPerson(stage, o = {}) {
         !me && p.mutual > 0 && row({ key: 'mutual', title: '共同好友', end: h('span.ps-mutual', mutuals && avatars(mutuals, 26, 3), h('span.so-row-v', p.mutual + ' 位')), chevron: true, onclick: () => openMutuals(stage, p, mutuals) }),
         (card || me) && row({ key: 'card', title: '自我介紹卡', value: name(card?.title || ''), onclick: () => (me ? go(stage, 'cards') : go(stage, 'card', { user: p.id })) }),
         row({ key: 'home', title: '個人空間', onclick: () => go(stage, 'home', { user: p.id }) }),
+        hut && row({ key: 'nest', title: '次元小窩', onclick: () => go(stage, 'nest', { user: { id: p.id, nickname: nameOf(p) } }) }),
         from && !me && row({ key: 'from', title: '來源', value: name(sourceText(from)), chevron: false }))];
     });
     if (p) { extra(p); if (p.state === 'pending_in') settle(); } else load();
