@@ -35,7 +35,7 @@ export function tasks({ size }) {
 // ── 日程 ──
 const toEvent = (o) => `#/calendar/${o.date}/${o.event.id}`;
 export function EventLine({ o, now }) {
-  const e = o.event, past = e.status === 'done' || (now && o.endAt < now), sub = [e.location, e.participants?.length && e.participants.map((p) => p.name || p).slice(0, 3).join('、')].filter(Boolean).join('・');
+  const e = o.event, past = e.status === 'done' || (now && Date.parse(o.endAt) < Date.parse(now)), sub = [e.location, e.participants?.length && e.participants.map((p) => p.name || p).slice(0, 3).join('、')].filter(Boolean).join('・');
   return html`<${Go} to=${toEvent(o)} class=${cx('sd c-' + (e.category || 'other'), past && 'is-past')}><time>${timeOf(o.startAt)}<small>${timeOf(o.endAt)}</small></time><i /><span class="sd-t"><b>${e.title || '未命名的日程'}</b><small>${sub || fmtDuration((Date.parse(o.endAt) - Date.parse(o.startAt)) / 60000)}</small></span>${e.status === 'started' && html`<${Chip} tone="cheese">進行中</${Chip}>`}${e.flexibility === 'tentative' && html`<${Chip}>暫定</${Chip}>`}</${Go}>`;
 }
 export function DayPlan({ date = today(), max = 6, gaps = true }) {

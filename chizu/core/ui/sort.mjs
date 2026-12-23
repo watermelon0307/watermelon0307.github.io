@@ -16,7 +16,8 @@ const hover = (was, now) => { if (was !== now) { was?.o.current.onLeave?.(); was
 let lastDrag = 0;
 export const justDragged = () => Date.now() - lastDrag < 120;                       // 拖完的那一下 click 不算點擊
 
-function press(el, { delay = 220, handle, skip, begin, move, end }) {
+// 自己畫拖曳畫面的地方（日曆的格子、時間軸）用這個，手感才會跟其他地方一樣：begin(e, s) 回傳 false 就不拖；move、end(e, s, 取消了嗎)
+export function press(el, { delay = 220, handle, skip, begin, move, end }) {
   const down = (e) => {
     if (e.button || e.isPrimary === false || (handle && !e.target.closest(handle)) || e.target.closest(skip || 'input,textarea,select,[contenteditable=true],[data-nodrag]')) return;
     const s = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, el: e.target, mouse: e.pointerType === 'mouse' };
@@ -34,7 +35,7 @@ function press(el, { delay = 220, handle, skip, begin, move, end }) {
   el.addEventListener('pointerdown', down); el.addEventListener('click', click, true);
   return () => { el.removeEventListener('pointerdown', down); el.removeEventListener('click', click, true); };
 }
-function autoScroll(x, y) { let el = document.elementFromPoint(x, y); while (el && el !== document.body) { const s = getComputedStyle(el), r = el.getBoundingClientRect(); if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 2) { if (y < r.top + 56) el.scrollTop -= 9; else if (y > r.bottom - 56) el.scrollTop += 9; } if (/(auto|scroll)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 2) { if (x < r.left + 48) el.scrollLeft -= 9; else if (x > r.right - 48) el.scrollLeft += 9; } el = el.parentElement; } }
+export function autoScroll(x, y) { let el = document.elementFromPoint(x, y); while (el && el !== document.body) { const s = getComputedStyle(el), r = el.getBoundingClientRect(); if (/(auto|scroll)/.test(s.overflowY) && el.scrollHeight > el.clientHeight + 2) { if (y < r.top + 56) el.scrollTop -= 9; else if (y > r.bottom - 56) el.scrollTop += 9; } if (/(auto|scroll)/.test(s.overflowX) && el.scrollWidth > el.clientWidth + 2) { if (x < r.left + 48) el.scrollLeft -= 9; else if (x > r.right - 48) el.scrollLeft += 9; } el = el.parentElement; } }
 
 export function useSort(ref, opts) {
   const o = useLatest(opts);

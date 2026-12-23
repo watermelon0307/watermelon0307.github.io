@@ -6,7 +6,8 @@ import { today, addDays, startOfWeek, fmtRelDay, fmtDuration, weekday, WEEK } fr
 import { setTaskDone, isTaskOpen, isLate } from '../../core/agenda.mjs';
 import { PRIORITIES, TASK_STATUS, catName } from '../../core/kinds.mjs';
 import { go } from '../../core/router.mjs';
-import { Icon, IconBtn, Btn, Check, Avatar, Dot, Swipe, cx, usePress, useSort, moveIn, useDebounced, menu, pickDate, pickObject, toast, objectMenu, isTouch, isPhone, showKey } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Check, Avatar, Dot, Swipe, cx, usePress, useSort, moveIn, useDebounced, menu, pickDate, pickObject, toast, objectMenu, isTouch, isPhone, showKey, loadCSS } from '../../core/ui.mjs';
+loadCSS(new URL('./style.css', import.meta.url).href);
 
 // 母項 id → 子待辦。每列都要用，一次算好
 export const kidsOf = computed(() => { const m = new Map(); for (const t of store.all('task')) if (t.parentId) m.set(t.parentId, [...(m.get(t.parentId) || []), t]); for (const l of m.values()) l.sort((a, b) => (a.order || 0) - (b.order || 0)); return m; });

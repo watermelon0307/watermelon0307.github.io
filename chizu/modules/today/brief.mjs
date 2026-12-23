@@ -23,7 +23,7 @@ export function briefText(date = today()) {
   }
   const a = [c.tasks && `${c.tasks} 項待辦`, c.events && `${c.events} 個日程`].filter(Boolean), tail = c.inbox ? (a.length ? '和一些尚未整理的靈感' : '一些尚未整理的靈感') : '';
   out.push(a.length || tail ? `今天有 ${a.join('、')}${tail}。` : '今天還沒有安排。');
-  const next = c.occ.find((o) => !o.allDay && o.startAt > now && o.event.status === 'scheduled');
+  const next = c.occ.find((o) => !o.allDay && Date.parse(o.startAt) > Date.parse(now) && o.event.status === 'scheduled');
   if (next) out.push(`接下來是${say(timeOf(next.startAt))}的「${next.event.title}」。`);
   const from = Math.max(mins(hm()), 540), gap = gapsOn(date, { min: 60 }).map((g) => ({ s: Math.max(mins(timeOf(g.startAt)), from), e: mins(timeOf(g.endAt)) || 1440 })).filter((g) => g.e - g.s >= 60).sort((x, y) => y.e - y.s - (x.e - x.s))[0];
   if (c.late) out.push(`有 ${c.late} 項過了期限，看看要不要改天做。`);

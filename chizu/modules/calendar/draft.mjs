@@ -24,12 +24,15 @@ const IDEA = /^(如果|要是|假如|為什麼|為何|怎麼會|是不是|會不
 const DOING = /^(記得|別忘|不要忘|要|得|需要|去|先)|^(買|寫|交|繳|打|回|寄|約|訂|整理|準備|洗|拿|送|修|查|看|讀|練|複習|預習|完成|做|改|更新|聯絡|問|找|丟|倒|搬|退|還|領|預約|報名|申請|填|印|影印|掃|拖|收|晾|煮|備份|上傳|下載|安裝|設定|設計|畫|剪|錄|拍|發|貼|討論|確認|檢查|測試|處理|安排|規劃|報告|付|匯款|轉帳|存|換|加|刪|列|念|背|運動|澆|餵|遛|接|載|開會|call|email|buy|send|pay|book|fix|write|finish)/i;
 const TAG = /(^|\s)[#＃]([\p{L}\p{N}_\-/]+)/gu;
 let last = null;
+// 從某一天點進來時，只說「晚上八點」就是那天的晚上八點；自己說了哪一天才聽他的。
+// 引擎會把只有時間的算成今天，所以拿那一天當成今天再讀一次：結果跟著跑的就是沒說哪天
+function saysDay(text, { date, now }) { if (/今[天日晚早晨夜]/.test(text)) return true; const real = context(now ? { now } : {}), a = parseWhen(text, real)?.date; if (!a) return false; return parseWhen(text, { ...real, now: `${date}T00:00:00${String(real.now).slice(19)}` })?.date !== date || a === date; }
 export function readLine(text, extra) {
   const key = text + '|' + (extra?.now || '') + (extra?.date || ''); if (last?.key === key) return last.value;
-  const ctx = context(extra), tags = [], clean = text.replace(TAG, (_, a, t) => { tags.push(t); return a; }).trim(), r = parseSchedule(clean, ctx), dated = !!parseWhen(clean, ctx);
+  const ctx = context(extra), tags = [], clean = text.replace(TAG, (_, a, t) => { tags.push(t); return a; }).trim(), r = parseSchedule(clean, ctx), dated = !!parseWhen(clean, ctx), day = extra?.date && !saysDay(clean, extra) ? extra.date : null;
   const idea = IDEA.test(clean) && !(dated && /[點点:：]\s*\d|\d\s*[點点:：]/.test(clean)), items = idea ? [] : r.items.map((d, i) => {
     const ask = r.questions.filter((q) => q.item === i).map((q) => ({ field: q.field, text: q.text, options: q.options, apply: APPLY[q.field] })), kind = d.kind === 'event' ? 'event' : 'task', args = kind === 'event' ? eventArgs(d, ctx) : taskArgs(d, ctx);
-    if (tags.length) args.tags = tags; if (extra?.date && kind === 'event' && !d.date) { args.date = extra.date; ask.splice(0, ask.length, ...ask.filter((q) => q.field !== 'date')); } if (extra?.date && kind === 'task' && !d.date) args.due = extra.date;
+    if (tags.length) args.tags = tags; if (day && kind === 'event' && d.date !== day) { if (args.endDate) args.endDate = addDays(day, diffDays(d.date || day, args.endDate)); args.date = day; ask.splice(0, ask.length, ...ask.filter((q) => q.field !== 'date')); } if (day && kind === 'task') args.due = day;
     const score = kind === 'event' ? Math.min(0.96, d.confidence) : d.kind === 'reminder' ? 0.95 : args.due ? Math.max(0.86, d.confidence) : DOING.test(clean) ? 0.78 : 0.5;
     return { kind, args, ask: ask.length ? ask : null, score, text: clean };
   });

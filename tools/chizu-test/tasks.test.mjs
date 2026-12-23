@@ -6,7 +6,7 @@ import { withBrowser, overflow } from './browser.mjs';
 const only = process.env.ONLY, shots = process.env.SHOTS, T = (name, fn) => (only && !name.includes(only) ? null : test(name, fn));
 await withBrowser(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/tasks?view=today', sample = true) => {
-    const p = await open({ size, path: '/chizu/' + hash }); await p.waitForSelector('.ts');
+    const p = await open({ size, path: '/chizu/' + hash }); p.setDefaultTimeout(5000); await p.waitForSelector('.ts');
     p.S = (fn, a) => p.evaluate(`Promise.all([import('/chizu/core/store.mjs'), import('/chizu/core/time.mjs')]).then(([m, t]) => (${fn})(m.store, t, ${JSON.stringify(a) ?? 'undefined'}))`);
     if (sample) await p.S((S, T) => { const D = T.today(), pr = S.create('project', { title: '搬家' }); S.create('task', { title: '打包書', due: D, estimate: 60, order: 1 }); S.create('task', { title: '約搬家公司', due: D, priority: 'critical', order: 2 }); S.create('task', { title: '繳電費', due: T.addDays(D, -2), order: 3 }); S.create('task', { title: '整理相片', order: 4 }); S.create('task', { title: '買紙箱', due: T.addDays(D, 1), order: 5 }); return pr.id; });
     await p.waitForTimeout(250); return p;
@@ -42,7 +42,7 @@ await withBrowser(async ({ open }) => {
       const add = p.locator('.ts-step.is-new input'); await add.fill('找箱子'); await add.press('Enter'); await add.fill('分類'); await add.press('Enter'); await p.waitForTimeout(120); assert.deepEqual((await one(p, '打包書和相框')).checklist.map((c) => c.title), ['找箱子', '分類']);
       await p.locator('.ts-step textarea').first().press('Enter'); await p.keyboard.type('寫標籤'); await p.waitForTimeout(150); assert.deepEqual((await one(p, '打包書和相框')).checklist.map((c) => c.title), ['找箱子', '寫標籤', '分類']);
       await p.click('.ts-help'); await p.waitForSelector('.ts-tip'); await shot(p, 'split'); const n = await p.locator('.ts-tip > button').count(); assert.ok(n >= 3); await p.locator('.ts-tip > button').first().click(); await p.waitForTimeout(120); assert.equal((await one(p, '打包書和相框')).checklist.length, 4); assert.equal(await p.locator('.ts-tip > button').count(), n - 1);
-      await p.locator('.ts-more button', { hasText: '排進日曆' }).click(); await p.waitForSelector('.ts-slots > button'); await shot(p, 'slots'); await p.locator('.ts-slots > button').first().click(); await p.waitForTimeout(350); assert.ok((await one(p, '打包書和相框')).plannedAt);
+      await p.locator('.cz-prop-more button', { hasText: '排進日曆' }).click(); await p.waitForSelector('.ts-slots > button'); await shot(p, 'slots'); await p.locator('.ts-slots > button').first().click(); await p.waitForTimeout(350); assert.ok((await one(p, '打包書和相框')).plannedAt);
       await p.click('[aria-label="加一件子待辦"]'); await p.waitForTimeout(300); assert.match(await p.textContent('.ts-up'), /打包書和相框/); await p.click('.ts-up'); await p.waitForTimeout(250); assert.equal(await p.locator('.ts-one .ts-l .ts-row').count(), 1); assert.deepEqual(p.errors, []);
     }),
     T('1-3-5：幫我挑、按數字放進去、滿了會說', async () => {

@@ -1,6 +1,6 @@
 // 外觀切換：點一下整個介面就換。側欄、今日、指令列、設定、芝芝（工具 change_look）都叫得出這一塊。
 import { html } from '../lib.mjs';
-import { cx, isPhone } from './hooks.mjs';
+import { cx } from './hooks.mjs';
 import { Icon, Btn } from './base.mjs';
 import { Seg, Toggle, Slider, Select, Field } from './form.mjs';
 import { sheet } from './overlay.mjs';

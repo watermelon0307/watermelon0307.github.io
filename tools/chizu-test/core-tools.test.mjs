@@ -18,6 +18,8 @@ await test('一句話：日程、待辦、想法分得開', () => {
   for (const t of ['如果主城的鐘每天只準兩次，大家會怎麼約見面？', '想做一個會說故事的燈', '為什麼貓喜歡紙箱']) assert.equal(kind(t), 'idea', t);
   const r = readLine('明天下午三點和小安開會 #專題', { now }).items[0]; assert.equal(r.args.date, '2026-12-24'); assert.equal(r.args.start, '15:00'); assert.deepEqual(r.args.tags, ['專題']); assert.match(r.args.title, /開會/);
   assert.equal(readLine('開會', { now, date: '2026-12-30' }).items[0].args.due || readLine('開會', { now, date: '2026-12-30' }).items[0].args.date, '2026-12-30', '從某一天打開時補上日期');
+  const from = (t) => { const i = readLine(t, { now, date: '2026-12-30' }).items[0]; return [i.args.date || i.args.due, i.args.start || i.args.dueTime]; };
+  assert.deepEqual(from('晚上八點半和小安看電影'), ['2026-12-30', '20:30'], '只說幾點就是點進來的那天'); assert.deepEqual(from('早上九點看牙醫'), ['2026-12-30', '09:00'], '今天已經過了的時間也一樣'); assert.deepEqual(from('明天早上九點看牙醫'), ['2026-12-24', '09:00'], '自己說了哪天就聽他的'); assert.deepEqual(from('今晚八點看電影'), ['2026-12-23', '20:00']); assert.deepEqual(from('1/5 下午兩點開會'), ['2027-01-05', '14:00']); assert.deepEqual(from('12/30 下午兩點開會'), ['2026-12-30', '14:00']);
 });
 
 await test('規則會挑對工具，分數夠高才直接做', async () => {
