@@ -344,7 +344,10 @@
       const jobs = [], now = this.kitNow(), j = (v) => JSON.stringify(v);
       if (kit.clock !== undefined && kit.clock !== now.clock) jobs.push(['warmth.home.clockfont', kit.clock || null]);
       if (kit.icons && j(kit.icons) !== j(now.icons)) jobs.push(['warmth.icons', JSON.stringify(Object.assign({ v: 1 }, this.json('warmth.icons', null) || {}, kit.icons))]);
-      if (kit.deco && kit.deco !== now.deco) { const L = this.json(LOOK, null) || {}; L.deco = Object.assign({}, L.deco); L.deco.me = Object.assign({ d: 'none' }, L.deco.me, { f: kit.deco }); jobs.push([LOOK, JSON.stringify(L)]); }
+      if (kit.deco && kit.deco !== now.deco) { const L = this.json(LOOK, null) || {}; L.deco = Object.assign({}, L.deco); L.deco.me = Object.assign({ d: 'none' }, L.deco.me, { f: kit.deco });
+        // 換回沒有框：空的紀錄不留著，跟沒換過一樣
+        if (kit.deco === 'none' && L.deco.me.d === 'none') { delete L.deco.me; if (!Object.keys(L.deco).length) delete L.deco; }
+        jobs.push([LOOK, Object.keys(L).length ? JSON.stringify(L) : null]); }
       const was = jobs.map((x) => [x[0], this.get(x[0])]);
       if (!jobs.every((x) => this.set(x[0], x[1]))) { was.forEach((x) => this.set(x[0], x[1])); return false; }
       jobs.forEach((x) => this.poke(x[0])); return true;

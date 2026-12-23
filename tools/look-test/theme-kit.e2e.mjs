@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { start, sleep } from './rig.mjs';
 const r = await start({ seed: { 'warmth.tutorial': '{"v":0,"steps":{},"hints":false}', 'warmth.studio.hint.v1': '1' } }), ok = (t) => console.log('✓ ' + t);
 const KS = ['warmth.theme', 'warmth.tokens', 'warmth.os.skin', 'warmth.wallpaper', 'warmth.chat.look', 'warmth.chat.look.style', 'warmth.ui.parts', 'warmth.ui.tone', 'warmth.home.clockfont', 'warmth.icons'];
-const all = (s) => s.evaluate((ks) => Object.fromEntries(ks.map((k) => [k, localStorage.getItem(k)])), KS), st = (s) => s.evaluate(() => Object.fromEntries(WOS.instance().kitVM(WOS.instance().state.tok).rows.map((x) => [x.k, x.on])));
+const all = (s) => s.evaluate((ks) => Object.fromEntries(ks.map((k) => [k, localStorage.getItem(k)])), KS), st = (s) => s.evaluate(() => Object.fromEntries(WOS.instance().kitVM(WOS.instance().state.tok).rows.map((x) => [x.k, x.on === true || x.on === 'true'])));
 const tap = async (s, sel, ms = 500) => { await s.locator(sel).first().click(); await sleep(ms); }, APPLY = 'role=button[name=/^套用$/]';
 const bubOf = (a) => { const l = JSON.parse(a['warmth.chat.look'] || '{}'); return l.bub && l.bub.all && l.bub.all.b; };
 try {
@@ -21,7 +21,7 @@ try {
   await tap(s, '#sdpanel .card:has-text("午夜夢境")', 900);
   let on = await st(s); assert.deepEqual(Object.keys(on).sort(), ['bubble', 'clock', 'cs', 'deco', 'icons', 'parts', 'tone', 'wall']); assert(Object.values(on).every(Boolean), '沒挑過的都一起換 ' + JSON.stringify(on));
   assert.deepEqual(await all(s), zero, '還沒套用：手機沒有變');
-  await tap(s, '.kit-r[data-kit="bubble"]'); await tap(s, '.kit-r[data-kit="clock"]'); on = await st(s); assert(!on.bubble && !on.clock && on.cs);
+  await tap(s, '.kit-r[data-kit="bubble"]'); await tap(s, '.kit-r[data-kit="clock"]'); on = await st(s); assert(!on.bubble && !on.clock && on.cs, '關掉的兩項 ' + JSON.stringify(on));
   assert(await s.evaluate(() => [...document.querySelectorAll('.kit-r')].every((x) => x.getBoundingClientRect().height >= 44)), '每一列都好按');
   await tap(s, APPLY, 900); let a = await all(s);
   assert.equal(a['warmth.chat.look.style'], 'curtain'); assert.match(a['warmth.wallpaper'], /art\/themes\/dream-/); assert(a['warmth.ui.parts']); assert.match(a['warmth.icons'] || '', /"style"/); assert.equal(a['warmth.ui.tone'], 'deep');
@@ -34,7 +34,7 @@ try {
   /* 自己挑過的：先留著，要換再打開 */
   await s.evaluate(() => { localStorage.setItem('warmth.chat.look.style', 'riso'); localStorage.setItem('warmth.home.clockfont', 'sans'); }); await s.evaluate(() => WOS.instance().reTok()); await sleep(400);
   await tap(s, '#sdpanel .card:has-text("黑緞緞帶")', 900); on = await st(s); assert(!on.cs && !on.clock && on.wall && on.bubble, '自己挑的先留著 ' + JSON.stringify(on));
-  await tap(s, APPLY, 900); a = await all(s); assert.equal(a['warmth.chat.look.style'], 'riso'); assert.equal(a['warmth.home.clockfont'], 'sans'); assert(bubOf(a).shape, '氣泡換成這套的造型');
+  await tap(s, APPLY, 900); a = await all(s); assert.equal(a['warmth.chat.look.style'], 'riso'); assert.equal(a['warmth.home.clockfont'], 'sans'); assert.equal(JSON.parse(a['warmth.tokens']).bubble.shape, 'lace', '氣泡換成這套的造型'); assert(JSON.parse(a['warmth.os.skin']).chat.active, '排版留著自己的，氣泡走主題那一格');
   /* 再換另一套：上一套主題帶來的可以換，自己挑的還是留著 */
   await tap(s, '#sdpanel .card:has-text("青瓷")', 900); on = await st(s); assert(!on.cs && !on.clock && on.bubble && on.icons && on.parts, '主題帶來的會跟著換 ' + JSON.stringify(on));
   ok('自己挑過的聊天排版和時鐘字先留著；上一套主題帶來的跟著換');
