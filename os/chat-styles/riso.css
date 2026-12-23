@@ -342,8 +342,7 @@ html.wos-wide[data-chat-style="riso"] .cr-room .cr-top{padding-left:max(14px,cal
 html.wos-wide[data-chat-style="riso"] .cr-room .cr-inbar{padding-left:max(14px,calc(50% - 370px))!important;padding-right:max(14px,calc(50% - 370px))!important}
 html.wos-wide[data-chat-style="riso"] .cr-room :is(.cr-chips,.emop,.stkp){padding-left:max(18px,calc(50% - 370px))!important;padding-right:max(18px,calc(50% - 370px))!important}
 html.wos-wide[data-chat-style="riso"] .cs-on .wx-scroll{overflow-x:clip}
-html.wos-wide[data-chat-style="riso"] .cs-top{background:linear-gradient(90deg,transparent calc(100% - 170px),var(--c-top) calc(100% - 20px)),var(--r-ht) no-repeat right 40px top/290px auto,var(--c-top);background-blend-mode:normal;box-shadow:-300px 0 0 var(--c-top),300px 0 0 var(--c-top)}
-html.wos-wide[data-chat-style="riso"] .cs-top::before,html.wos-wide[data-chat-style="riso"] .cs-top::after{left:-360px;right:-360px}
+html.wos-wide[data-chat-style="riso"] .cs-top{width:auto;max-width:none;margin-inline:-200px;padding-inline:214px;background-position:0 0,right 130px top,0 0}
 html.wos-wide[data-chat-style="riso"] .cs-nav[data-kind="bar"]{padding-left:max(8px,calc(50% - 300px));padding-right:max(8px,calc(50% - 300px))}
 @media (max-width:350px){
   html[data-chat-style="riso"] .cr-room .cr-who-av{display:none!important}
