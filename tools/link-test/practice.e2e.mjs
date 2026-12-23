@@ -287,7 +287,7 @@ async function run(lab) {
       await assert.rejects(ask(canceled, draft), /(consent|role|profile)_changed/)
       await verifyMeter(owner, 2)
     } else {
-      assert(['ui', 'lite', 'interrupt', 'character', 'reverse', 'own', 'member', 'relation', 'relationLive', 'brief', 'compareOwner', 'compareMember', 'compareRevoke', 'compareEdit', 'names', 'namesAbort', 'namesConsent'].includes(trialMode))
+      assert(['versionKeep','versionKeepLive','versionLive','version','versionEdit','versionRevoke','versionChange','versionLeave','ui', 'lite', 'interrupt', 'character', 'reverse', 'own', 'member', 'relation', 'relationLive', 'brief', 'compareOwner', 'compareMember', 'compareRevoke', 'compareEdit', 'names', 'namesAbort', 'namesConsent'].includes(trialMode))
       const frame = p.frameLocator('iframe[src*="Link.html"]').last()
       const q = (s) => frame.locator(s),
         panel = q('#lksheet.on .lk-practice')
@@ -324,7 +324,7 @@ async function run(lab) {
         target = panel.locator('select'),
         box = panel.locator('input[type=checkbox]')
       const shot = async (label, node = panel) => {
-        if (['example', 'peer', 'inviter', 'result'].includes(label))
+        if (['example', 'peer', 'inviter', 'result','first','both','secondcheck','keep'].includes(label))
           await p.locator('.ywc.on').waitFor({ state: 'hidden', timeout: 5000 })
         await node.evaluate(async (el) => {
           await document.fonts.ready
@@ -521,6 +521,33 @@ async function run(lab) {
         console.log('✓ Cancel, local save, stale review, one approved short bio, explicit local reset and remote withdrawal')
         return
       }
+      const versions=trialMode.startsWith('version')
+      const longBio='手作社的阿澄，說話乾脆，最喜歡用藍紙摺紙船，還會在船帆上畫一顆星。住在一條種滿榕樹的小巷，每天去社團前都會繞過紅色郵筒。美術教室最靠窗的櫃子裡有一只裝滿回收紙的盒子，封面上畫著海鷗。有空會幫忙收拾教室，把剪刀放回固定的位置。'
+      const keeper=trialMode.startsWith('versionKeep')
+      const compact='手作社的阿澄，話少，最愛摺藍色紙船，在船帆畫星星。'
+      const shortBio=keeper?'手作社的阿澄，話少，最愛摺藍色紙船，在船帆上畫一顆星。':compact
+      const editBio=q('#lksheet.on [data-role-brief]')
+      if(versions){
+        await editBio.fill(longBio)
+        await editBio.blur()
+        if(!lab)await p.evaluate(()=>{
+          // Count calls and inspect inputs deterministically when testing
+          // withdrawal, cancellation or an interrupted edit, never for the guide.
+          const service=YWVecMemApp.llm
+          const provider=service.forRoom.bind(service)
+          window.versions=[]
+          service.forRoom=(...args)=>{
+            const original=provider(...args)
+            const client=Object.create(original)
+            client.stream=async request=>{
+              versions.push([request.system,...request.messages.map(x=>x.content)].join('\n'))
+              await new Promise(done=>setTimeout(done,80))
+              return versions.length===1?'我在摺一艘藍紙船。':'我喜歡星星紙船。'
+            }
+            return client
+          }
+        })
+      }
       const unsaved = style + '多用短句。'
       await voice.fill(unsaved)
       await voice.blur()
@@ -693,6 +720,163 @@ async function run(lab) {
         await target.selectOption(id)
       }
       await selectOther()
+      if(versions){
+        const question='阿澄，你最喜歡摺什麼？'
+        const currentCalls=async()=>lab?lab.requests.map(req=>JSON.stringify(req.messages)):p.evaluate(()=>versions)
+        const checkModel=async n=>{
+          const all=await currentCalls()
+          assert.equal(all.length,n)
+          assert.equal(requests.length,lab?n:0)
+          for(const [i,text] of all.entries()){
+            assert(text.includes(i===0?longBio:shortBio))
+            assert(text.includes(question))
+            assert(!text.includes(i===0?shortBio:longBio))
+            assert(!text.includes(persona))
+            assert(!text.includes(key)&&!text.includes(epoch)&&!text.includes(room))
+            assert.match(text,/帶你入社的搭檔，叫「文姐」/)
+            assert.match(text,/新同學，叫「阿文」/)
+            assert.doesNotMatch(text,/PRIVATE|夏社長|同一句換人問|第一版|第二版|比較倒數|WPM|試句結果|已保留|要保留的原文|核對原文|未逐字提到/)
+            if(keeper)assert.equal(text.split('一顆星').length,2)
+          }
+          await verifyMeter(owner,lab?n:0)
+          await saved()
+          assert.equal(await count(),0)
+          assert.deepEqual(rpc.filter(k=>/send|claim|begin_turn|share|guest_card|guest_profile/.test(k)),[])
+        }
+        const generate=async step=>{
+          await click('ask')
+          await panel.locator('[role=alert],.spoken').first().waitFor({timeout:98000})
+          if(await panel.locator('[role=alert]').count())throw Error((await panel.innerText()).slice(0,105))
+          await stage(step)
+        }
+        await line.fill(question)
+        await line.blur()
+        await shot('question')
+        await click('review')
+        await stage('review')
+        const firstReview=await panel.innerText()
+        assert(firstReview.includes(longBio))
+        for(const detail of ['帶你入社的搭檔，叫「文姐」','新同學，叫「阿文」']) assert(firstReview.includes(detail))
+        await shot('firstcheck')
+        await checkModel(0)
+        await generate('result')
+        const first=await panel.locator('.spoken p').first().innerText()
+        assert(first.trim().length>0)
+        await checkModel(1)
+        await panel.locator('[data-trial=version]').scrollIntoViewIfNeeded()
+        await shot('first')
+        await click('version')
+        await stage('version')
+        const bio=panel.locator('[aria-label="第二版短人設"]')
+        const next=panel.locator('[data-trial=versionReview]')
+        assert.equal(await bio.inputValue(),longBio)
+        assert(await next.isDisabled())
+        for(const wrong of [' ',' '+longBio+' ','\u202e']){
+          await bio.fill(wrong)
+          assert(await next.isDisabled())
+        }
+        const keep=panel.locator('[aria-label="要保留的原文"]')
+        if(keeper){
+          await bio.fill(compact)
+          const button=panel.locator('details summary')
+          await button.tap()
+          await keep.fill('三顆星')
+          assert(await next.isDisabled())
+          assert.match(await panel.innerText(),/請逐字填入/)
+          await keep.fill('一顆星')
+          assert(await next.isDisabled())
+          await keep.blur()
+          await next.scrollIntoViewIfNeeded()
+          assert.match(await panel.innerText(),/還缺少「一顆星」/)
+          await shot('missing')
+          await button.tap()
+          assert(await next.isDisabled())
+          await button.tap()
+          await checkModel(1)
+        }
+        await bio.fill(shortBio)
+        await bio.blur()
+        assert(await next.isEnabled())
+        if(keeper){
+          assert.match(await panel.innerText(),/已保留 1 段原文/)
+          await next.scrollIntoViewIfNeeded()
+        }
+        await shot('draft2')
+        await next.tap()
+        await stage('review')
+        assert.match(await q('#lksh-t').innerText(),/第二版/)
+        const secondReview=await panel.innerText()
+        assert(!secondReview.includes(longBio)&&!secondReview.includes(first))
+        assert(secondReview.includes(shortBio)&&secondReview.includes(question))
+        for(const detail of ['帶你入社的搭檔，叫「文姐」','新同學，叫「阿文」']) assert(secondReview.includes(detail))
+        await shot('secondcheck')
+        await checkModel(1)
+        await click('edit')
+        await stage('version')
+        assert.equal(await bio.inputValue(),shortBio)
+        if(keeper)assert.equal(await keep.inputValue(),'一顆星')
+        if(trialMode==='versionLeave'){
+          await click('back')
+          await trigger.waitFor()
+          assert.equal(await editBio.inputValue(),longBio)
+          await checkModel(1)
+        }else{
+          await next.tap()
+          await stage('review')
+          if(trialMode==='versionRevoke'){
+            await host.rpc('ai',{...args,p_consent:false,p_expected:epoch})
+            if(await panel.locator('[data-trial=ask]').isVisible())
+              await panel.locator('[data-trial=ask]').tap({timeout:1200}).catch(()=>{})
+            await panel.waitFor({state:'detached'})
+            await checkModel(1)
+          }else{
+            await generate('versions')
+            await checkModel(2)
+            const calls=await currentCalls()
+            assert(!calls[1].includes(first))
+            // Only the reviewed character description may change.
+            assert.equal(calls[0].replace(longBio, '<bio>'), calls[1].replace(shortBio, '<bio>'))
+            const cards=panel.locator('.spoken')
+            assert.equal(await cards.count(),2)
+            assert.equal(await cards.first().locator('p').first().innerText(),first)
+            const second=await cards.last().locator('p').first().innerText()
+            for(const row of await cards.allInnerTexts())assert.match(row,/模型用時 .* · [0-9.]+ WPM/)
+            if(keeper)for(const [i,line] of [first,second].entries())
+              assert((await cards.nth(i).innerText()).includes((line.includes('一顆星')?'有提到':'未逐字提到')+'「一顆星」'))
+            assert.doesNotMatch(await panel.innerText(),/PRIVATE|夏社長|proof|ticket/)
+            assert.equal(await panel.locator('[data-trial=compare]').count(),0)
+            await shot('both')
+            await panel.locator('[data-trial=adoptVersion]').scrollIntoViewIfNeeded()
+            await shot('keep')
+            console.log('✓ Two private replies',JSON.stringify([first,second]),JSON.stringify(await cards.locator('.lk-fine').allInnerTexts()))
+            if(trialMode==='versionChange')await editBio.evaluate(el=>el.value='另一份未存的草稿')
+            await click(trialMode==='versionEdit'?'back':'adoptVersion')
+            if(trialMode==='versionChange'){
+              await stage('draft')
+              assert.match(await panel.innerText(),/草稿已經變更/)
+              await click('back')
+            }
+            await trigger.waitFor()
+            assert.equal(await editBio.inputValue(),trialMode==='versionEdit'?longBio:trialMode==='versionChange'?'另一份未存的草稿':shortBio)
+            assert.equal(await voice.inputValue(),unsaved)
+            await saved()
+            await shot('return',q('#lksheet.on .lk-sh-b'))
+            if(keeper||trialMode==='version'||trialMode==='versionLive'){
+              await q('#lksheet.on [data-f=saveRole]').tap()
+              await q('#lksheet.on').waitFor({state:'hidden'})
+              const profile=JSON.parse(await snapshot()).profile
+              assert.equal(profile.brief,shortBio)
+              assert.equal(Object.keys(profile).filter(x=>/keep|guard|kept|parts/i.test(x)).length,0)
+              await card()
+              assert.equal(await editBio.inputValue(),shortBio)
+            }
+          }
+        }
+        assert.equal(owner.errors,0)
+        assert.equal(await count(),0)
+        console.log('✓',trialMode,'Two draft versions do not share input, approvals or chat posts')
+        return
+      }
       if (trialMode.startsWith('compare')) {
         const meFirst = trialMode !== 'compareMember'
         if (meFirst) await target.selectOption('0')
