@@ -17,10 +17,11 @@
   G.infoHtml = function () {
     var c = g(), s = st(c), t = G.tint(c), ty = G.typeOf(c), lv = level();
     var cover = s.cover && s.cover.image ? 'url("' + String(s.cover.image).replace(/"/g, '') + '") center/cover' : 'radial-gradient(120% 90% at 20% 0%, rgba(255,255,255,.35), transparent 60%), linear-gradient(150deg,' + t.a + ',' + t.b + ')';
+    var own = !!(s.cover && s.cover.image) || G.owns(c);   // 沒換過封面又跟著聊天主題的群：封面就是那一款聊天室的底圖
     var anns = (s.announcements || []).length || (s.announcement ? 1 : 0);
     var h = G.bar('群聊資訊', '<button type="button" class="g-pill" data-g="i-back" aria-label="返回聊天室">' + ico(I.back) + '聊天</button>');
     h += '<main class="g-scroll g-info">';
-    h += '<section class="g-ihero"><div class="g-icover" style="background:' + cover + '"></div><div class="g-iid">' + G.gIcon(c, 78) +
+    h += '<section class="g-ihero">' + (own ? '<div class="g-icover" style="background:' + cover + '"></div>' : '<div class="g-icover gk-cover cr-room" aria-hidden="true"></div>') + '<div class="g-iid">' + G.gIcon(c, 78) +
       '<h2>' + esc(c.title || '群組') + '</h2><p class="meta"><span class="ty">' + esc(ty.zh) + '</span><span class="mono">群號 ' + esc(G.groupNo(c)) + '</span><span class="lv">Lv.' + lv.lv + ' ' + lv.name + '</span></p>' +
       (s.intro ? '<p class="intro">' + esc(s.intro) + '</p>' : '') + ((s.tags || []).length ? '<p class="tags">' + s.tags.map(function (x) { return '<span>#' + esc(x) + '</span>'; }).join('') + '</p>' : '') + '</div></section>';
     h += '<div class="g-iquick">' + [['search', '搜尋紀錄', I.search], ['i-album', '群相冊', I.photo], ['i-files', '群文件', 'M6 3.5h8l4 4V20H6zM14 3.5V8h4M9 13h6M9 16.5h6'], ['i-acts', '群活動', I.act]].map(function (x) { return '<button type="button" data-g="' + x[0] + '"><span>' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '</div>';
@@ -32,7 +33,7 @@
       '<button type="button" class="g-im add" data-g="i-add" aria-label="邀請成員"><span class="g-addc">' + ico(I.plus) + '</span><b>邀請</b></button></div>' +
       (c.members.length > 7 ? '<button type="button" class="g-imore" data-g="i-members">查看全部 ' + (c.members.length + 1) + ' 位成員' + ico(I.chev) + '</button>' : '<button type="button" class="g-imore" data-g="i-members">管理成員、群暱稱與頭銜' + ico(I.chev) + '</button>') + '</div>';
     h += sec('群組資料');
-    h += '<div class="g-icard">' + row('i-name', '群聊名稱', esc(c.title || '')) + row('i-look', '群頭像與封面', s.cover && s.cover.image ? '自訂封面' : '主題漸層') + row('i-intro', '群簡介與標籤', esc(s.intro || '還沒有簡介')) +
+    h += '<div class="g-icard">' + row('i-name', '群聊名稱', esc(c.title || '')) + row('i-look', '群頭像與封面', s.cover && s.cover.image ? '自訂封面' : own ? '主題漸層' : esc(YWRoomLook.t('follow'))) + row('i-intro', '群簡介與標籤', esc(s.intro || '還沒有簡介')) +
       row('i-ties',esc(WarmthI18n.t('group.new.ties')),String(s.roomTies?.length||0))+
       row('ann', '群公告', anns ? anns + ' 篇' : '還沒有公告') + row('i-rules', '群規', esc(s.rules ? String(s.rules).slice(0, 26) : '還沒有群規')) + row('i-invite', '群號與邀請', 'No. ' + esc(G.groupNo(c))) + '</div>';
     h += sec('群組空間');

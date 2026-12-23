@@ -231,15 +231,17 @@
       '<h1 class="cs-title"><span>' + esc(W3.t('groups')) + '</span>' + (n ? '<small>' + esc(W3.t('nUnread', n)) + '</small>' : '') + '</h1><span class="cs-acts"><button type="button" class="cs-ib cs-add g-new" data-g="new" aria-label="發起群聊">' + ico(I.plus) + '</button></span></div>';
     if (S.loading) return h + W.ui.loading('讀取中…', 'cs-empty') + '</main></div></div>';
     if (S.groups.length < 4) h += '<section class="g-hero gk-hero"><p>拉幾位角色進同一個群，每個人用自己的個性說話、彼此接話。</p></section>';
-    if (S.groups.length > 3) h += '<div class="wx-sbox"><label class="wx-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label></div>';
+    if (S.groups.length > 3) h += '<div class="wx-sbox"><label class="wx-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label></div>' +
+      '<div class="wf-tabs ns" role="group" aria-label="' + esc(W3.t('groups')) + '">' + ['all', 'unread', 'pinned'].map(function (k) { return '<button type="button" data-g="l-filter" data-v="' + k + '" aria-pressed="' + (k === (S.lf || 'all')) + '">' + esc(LK.t('f_' + k)) + '</button>'; }).join('') + '</div>';
+    var lf = S.groups.length > 3 ? S.lf : '';
     if (!S.groups.length) return h + '<div class="cs-empty"><b>還沒有群組</b><p>先挑兩位以上的角色，名字之後再取也可以。</p><button type="button" class="cs-empty-go" data-g="new">發起第一個群聊</button></div></main></div></div>';
-    var list = S.groups.filter(function (g) { return !S.q || String(g.title).indexOf(S.q) >= 0; });
+    var list = S.groups.filter(function (g) { return (!S.q || String(g.title).indexOf(S.q) >= 0) && (lf === 'unread' ? +g.unread > 0 : lf === 'pinned' ? g.pinned : true); });
     h += '<div class="cs-list">' + (list.length ? list.map(function (g) {
       var s = st(g), tm = when(g.lastMessageAt);
       return '<button type="button" class="cs-row' + (g.unread && !s.dnd ? ' un' : '') + '" data-g="open" data-id="' + esc(g.id) + '"><span class="av cs-av gk-gav">' + gIcon(g, 48) + '</span>' +
         '<span class="cs-tx"><span class="cs-l1"><b class="cs-name">' + esc(g.title || '群組') + '</b>' + (g.pinned ? '<i class="gk-mk" role="img" aria-label="置頂">' + ico(I.pin) + '</i>' : '') + (s.dnd ? '<i class="gk-mk" role="img" aria-label="免打擾">' + ico(I.mute) + '</i>' : '') + '<time class="cs-time">' + esc(tm) + '</time></span>' +
-        '<span class="cs-l2"><span class="cs-prev">' + esc(preview(g)) + '</span><time class="cs-time2">' + esc(tm) + '</time>' + (g.unread && !s.dnd ? '<i class="cs-badge">' + (g.unread > 99 ? '99+' : g.unread) + '</i>' : '') + '</span></span><span class="sr">' + (g.members || []).length + ' 位 AI 成員</span></button>';
-    }).join('') : '<div class="cs-empty"><p>找不到「' + esc(S.q) + '」</p></div>') + '</div>';
+        '<span class="cs-l2"><span class="cs-prev">' + (s.type && s.type !== 'private' ? '<i class="wf-type">' + esc(typeOf(g).zh) + '</i>' : '') + esc(preview(g)) + '</span><time class="cs-time2">' + esc(tm) + '</time>' + (g.unread && !s.dnd ? '<i class="cs-badge">' + (g.unread > 99 ? '99+' : g.unread) + '</i>' : '') + '</span></span><span class="sr">' + (g.members || []).length + ' 位 AI 成員</span></button>';
+    }).join('') : '<div class="cs-empty"><p>' + (S.q ? '找不到「' + esc(S.q) + '」' : esc(LK.t('f_none'))) + '</p></div>') + '</div>';
     return h + '</main></div></div>';
   }
   function listHtml() {
@@ -654,7 +656,7 @@
       '<div class="gls cr-sheet gk-pop gk-tools" id="gtools" hidden>' + TOOLS.map(function (x) { return '<button type="button" class="cr-tool" data-g="' + x[0] + '"><span class="cr-tool-ic" style="flex:none">' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '<input type="file" accept="image/*" data-in="t-file" hidden></div>' +
       '<div class="g-replying cr-reply" id="greply" hidden></div>' +
       '<div class="cr-inbar"><button type="button" class="cr-plus" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" class="cr-input" aria-label="群聊訊息" rows="1" maxlength="4000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea>' +
-      '<button type="button" class="stkbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="cr-send" data-g="send" aria-label="送出">' + ico('M12 19V5M6 11l6-6 6 6') + '</button></div></footer>';
+      '<button type="button" class="stkbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button>' + TOOLS.slice(0, 2).map(function (x) { return '<button type="button" class="stkbtn gk-qt" data-g="' + x[0] + '" aria-label="' + x[1] + '">' + ico(x[2]) + '</button>'; }).join('') + '<button type="button" class="cr-send" data-g="send" aria-label="送出">' + ico('M12 19V5M6 11l6-6 6 6') + '</button></div></footer>';
   }
   function roomHtml() {
     var g = S.conv, s = st(g), aiN = g.members.length, gk = follows(g);
@@ -1396,6 +1398,7 @@
     if (a === 'unreply') { S.reply = null; $('#greply').hidden = true; return; }
     if (a === 'ai') { W.go('AI.html', b); return; }
     if (a === 'stop') { finishReveal(); api('/api/generation/stop', { body: { conversationId: S.conv?.id } }).then(function (r) { toast(r && r.stopped ? '已停止這次回覆' : 'TA 們已經說完了'); }); return; }
+    if (a === 'l-filter') { S.lf = b.getAttribute('data-v'); render(); var on = $('[data-g="l-filter"][aria-pressed="true"]'); if (on) on.focus({ preventScroll: true }); return; }
     if (a === 'atmenu') { var m = $('#gment'); $('#gtools').hidden = true; if (m) m.hidden = !m.hidden; return; }
     if (a === 'tools') { var tl = $('#gtools'); $('#gment').hidden = true; if (tl) tl.hidden = !tl.hidden; b.classList.toggle('on', !tl.hidden); return; }
     if (a === 'at') {

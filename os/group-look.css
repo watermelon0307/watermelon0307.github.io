@@ -56,6 +56,7 @@
 :where(.gkr) :where(.cr-input) { flex: 1; min-width: 0; resize: none; min-height: 40px; max-height: 120px; border: 0; outline: 0; background: transparent; font-size: 16px; line-height: 24px; padding: 8px 6px; }
 html:not([data-chat-style="pocket"]) .gkr.gkr.cr-room textarea.cr-input.cr-input { padding-block: 8px !important; line-height: 24px; overflow-y: auto; scrollbar-width: none; }   /* 高度由 group.js／link.js 依內容寫在行內 */
 .gkr :is(.cr-top > button:not(.cr-who), .cr-inbar > button) { min-width: 40px; min-height: 40px; }
+html:not([data-chat-style="sky"]) .gkr.cr-room .gk-qt.gk-qt { display: none !important; }   /* 晴藍的輸入框下面是一整排工具：照片、群紅包直接放在那裡 */
 .gkr .cr-send:active, .gkr .cr-plus:active { opacity: .78; }
 .gkr .cr-plus svg { transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
 .gkr .cr-plus.on svg { transform: rotate(45deg); }
@@ -96,9 +97,15 @@ html:is([data-chat-style="onyx"], [data-chat-kit="scene"]) .gkr.cr-room .cr-list
 html[data-chat-style="onyx"] .gkr.cr-room .cr-top :is(.cr-look, .cr-who + .cr-video) { margin-left: auto; }
 html[data-chat-style="onyx"] .gkr.cr-room .cr-look::before { width: 120px; }
 html[data-chat-style="onyx"] .gkr.cr-room .cr-back::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 21px; background: var(--o-cap); box-shadow: var(--o-sh); }
-/* 掌機：頂欄與輸入列的圖示是一張小圖，搜尋、更多、@ 不在裡面，用原本的線條圖示；輸入框那一格備忘紙跟私聊同一種畫法 */
-html[data-chat-style="pocket"] .gkr.cr-room :is(.gk-find, .cr-video, .stkbtn)::before { content: none !important; }
-html[data-chat-style="pocket"] .gkr.cr-room :is(.gk-find, .cr-video, .stkbtn) > svg { display: block; width: 22px; height: 22px; stroke-width: 2.4; stroke-linecap: square; }
+/* 有些主題把頂欄、輸入列的圖示換成自己畫的一張小圖（依位置放：美化、視訊、貼圖）。群裡這幾顆是搜尋、更多、@，意思不同，用原本的線條圖示。以後有主題也這樣畫，加在這裡；group-look.e2e 會量 */
+html:is([data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="crystal"], [data-chat-kit="scrap"]) .gkr.gkr.cr-room :is(.gk-find, .cr-video, .stkbtn:not([data-p]))::before { content: none !important; }
+html:is([data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="crystal"], [data-chat-kit="scrap"]) .gkr.gkr.cr-room :is(.gk-find, .cr-video, .stkbtn:not([data-p])) > svg { display: block !important; }
+/* 像素：同一種格子（12×12）補上搜尋、更多、@ */
+html[data-chat-style="pixel"] .gkr.cr-room .cr-top .gk-find { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M2 1h4v1h-4zM1 2h2v1h-2zM5 2h2v1h-2zM0 3h2v1h-2zM6 3h2v1h-2zM0 4h1v1h-1zM7 4h1v1h-1zM0 5h1v1h-1zM7 5h1v1h-1zM0 6h2v1h-2zM6 6h2v1h-2zM1 7h2v1h-2zM5 7h3v1h-3zM2 8h7v1h-7zM7 9h3v1h-3zM8 10h3v1h-3zM9 11h2v1h-2z'/%3E%3C/svg%3E"); }
+html[data-chat-style="pixel"] .gkr.cr-room .cr-top .cr-video { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M0 5h2v1h-2zM5 5h2v1h-2zM10 5h2v1h-2zM0 6h2v1h-2zM5 6h2v1h-2zM10 6h2v1h-2z'/%3E%3C/svg%3E"); }
+html[data-chat-style="pixel"] .gkr.cr-room .stkbtn:not([data-p]) { --pi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h7v1h-7zM1 1h2v1h-2zM8 1h2v1h-2zM0 2h2v1h-2zM4 2h3v1h-3zM9 2h2v1h-2zM0 3h1v1h-1zM3 3h2v1h-2zM6 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM2 4h2v1h-2zM6 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM2 5h1v1h-1zM6 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM2 6h1v1h-1zM5 6h2v1h-2zM9 6h2v1h-2zM0 7h1v1h-1zM2 7h9v1h-9zM0 8h1v1h-1zM3 8h2v1h-2zM7 8h2v1h-2zM0 9h2v1h-2zM1 10h2v1h-2zM8 10h1v1h-1zM2 11h7v1h-7z'/%3E%3C/svg%3E"); }
+/* 掌機：圖示筆畫粗一點、收方角；輸入框那一格備忘紙跟私聊同一種畫法 */
+html[data-chat-style="pocket"] .gkr.cr-room :is(.gk-find, .cr-video, .stkbtn:not([data-p])) > svg { width: 22px; height: 22px; stroke-width: 2.4; stroke-linecap: square; }
 html[data-chat-style="pocket"] .gkr.cr-room textarea.cr-input.cr-input { order: -1; flex: 0 0 100% !important; min-height: 64px !important; padding: 28px 12px 6px !important; line-height: 28px; font-weight: 500; background: linear-gradient(var(--k-rule), var(--k-rule)) 0 26px / 100% 1px no-repeat, var(--cr-field) !important; box-shadow: inset 0 0 0 2px var(--k-gln), inset 0 0 0 3px var(--k-out), var(--k-2dk) !important; }
 html[data-chat-style="pocket"] .gkr.cr-room .cr-their.g-first > .cr-col > .cr-hd { max-width: none; padding: 0 5px 0 20px; }
 html[data-chat-style="pocket"] .gkr.cr-room .cr-their.g-first > .cr-col > .cr-hd:has(.g-role, .g-title-b) { width: calc(var(--k-w) + 42px); }
@@ -132,15 +139,15 @@ html[data-chat-style="pocket"] .gkr .g-stop { bottom: 164px; }
 .gkr.cr-room .xq-out { color: var(--c-ink-2); background: var(--c-sheet); box-shadow: inset 0 0 0 1px var(--c-line-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .gkr .xq-out .xq-tx { opacity: 1; }
 .gkr .yw-newmsg { min-height: 40px; bottom: 96px; color: var(--c-ink); background: var(--c-sheet); box-shadow: 0 0 0 1px var(--c-line-2), 0 10px 22px -14px rgba(0, 0, 0, .6); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.gkr .yw-newmsg svg { color: var(--gk-acc); }
+.gkr .yw-newmsg svg { color: inherit; }
 .gkr .yw-newmsg.has { background: color-mix(in srgb, var(--c-acc) 24%, var(--c-sheet)); color: var(--c-ink); }
 .gkr .yw-newmsg:focus-visible { outline-color: var(--c-acc); }
 .gkr .cr-sys { color: color-mix(in srgb, var(--cr-chip-ink) 78%, var(--c-ink)) !important; }
 
 /* 群通話卡 */
 #groot.gk .gkr .g-call { align-self: center; width: 100%; margin: 14px 0 2px; }
-#groot.gk .gkr .g-call > button { color: var(--c-ink); background: var(--c-surface); box-shadow: inset 0 0 0 1px var(--c-line-2); }
-#groot.gk .gkr .g-call .ic { color: var(--c-on-acc); background: var(--c-acc); }
+#groot.gk .gkr .g-call > button { border-radius: var(--gk-r); color: var(--c-ink); background: var(--gk-bar); box-shadow: var(--gk-ln); }
+#groot.gk .gkr .g-call .ic { border-radius: var(--gk-br); color: var(--c-on-acc); background: var(--c-acc); }
 #groot.gk .gkr .g-call .t small { color: var(--c-ink-2); }
 #groot.gk .gkr .g-call em { color: var(--gk-acc); }
 
@@ -148,14 +155,14 @@ html[data-chat-style="pocket"] .gkr .g-stop { bottom: 164px; }
 #groot.gk .gk-strip { position: relative; z-index: 2; flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 8px 12px 2px; }
 #groot.gk .gk-strip > * { grid-column: 1 / -1; min-width: 0; }
 #groot.gk .gk-strip > .g-pinbar:has(+ .g-chainbar), #groot.gk .gk-strip > .g-pinbar + .g-chainbar { grid-column: auto; }
-#groot.gk .gk-strip :is(.g-ann, .g-pinbar, .g-chainbar, .g-callbar) { min-height: 40px; padding-block: 6px; border-radius: 13px; color: var(--c-ink); background: var(--gk-bar); box-shadow: inset 0 0 0 1px var(--c-line-2); }
+#groot.gk .gk-strip :is(.g-ann, .g-pinbar, .g-chainbar, .g-callbar) { min-height: 40px; padding-block: 6px; border-radius: var(--gk-r); color: var(--c-ink); background: var(--gk-bar); box-shadow: var(--gk-ln); }
 #groot.gk .gk-strip :is(.g-ann, .g-pinbar, .g-chainbar) b { color: var(--gk-acc); font-weight: 700; }
 #groot.gk .gk-strip :is(.g-ann, .g-pinbar, .g-chainbar, .g-callbar) > svg { width: 17px; height: 17px; color: var(--gk-acc); }
 #groot.gk .gk-strip :is(.g-ann, .g-pinbar, .g-chainbar) > .ch { width: 14px; height: 14px; color: var(--c-ink-3); }
 #groot.gk .gk-strip .g-pinbar em { background: var(--c-fill-2); color: var(--c-ink-2); }
 #groot.gk .gk-strip .g-callbar b { color: var(--c-ink); } #groot.gk .gk-strip .g-callbar button { color: var(--gk-acc); } #groot.gk .gk-strip .g-callbar .bad { color: var(--c-bad); }
-#groot.gk .gk-strip .g-warn { border-radius: 13px; color: var(--c-ink); background: var(--gk-bar); box-shadow: inset 0 0 0 1px var(--c-line-2); }
-#groot.gk .gk-strip .g-warn button { position: relative; color: var(--c-ink); background: color-mix(in srgb, var(--c-acc) 26%, var(--c-sheet)); box-shadow: none; }
+#groot.gk .gk-strip .g-warn { border-radius: var(--gk-r); color: var(--c-ink); background: var(--gk-bar); box-shadow: var(--gk-ln); }
+#groot.gk .gk-strip .g-warn button { position: relative; border-radius: var(--gk-br); color: var(--c-ink); background: color-mix(in srgb, var(--c-acc) 26%, var(--c-sheet)); box-shadow: none; }
 
 /* 輸入列上面的東西：回覆誰、@ 誰、更多 */
 .gkr .cr-reply { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; padding: 4px 4px 4px 14px; min-height: 44px; border-radius: 18px; font-size: 13px; }
@@ -191,10 +198,47 @@ html :is(#groot, #lkroot).gk {
   --wk-glass: var(--c-sheet); --wk-glass-blur: none; --wk-btn: var(--c-btn); --wk-btn-ink: var(--c-btn-ink); --wk-btn-shadow: none; --wk-scrim: var(--c-scrim); --wk-bad: var(--c-bad); --wk-bad-soft: color-mix(in srgb, var(--c-bad) 14%, transparent);
   --wk-sans: var(--c-sans); --wk-cap: var(--c-sheet); --wk-puff: 0 1px 4px rgba(0, 0, 0, .3); --wk-sel-ink: var(--c-ink);
   --gk-acc: color-mix(in srgb, var(--c-acc-ink) 60%, var(--c-ink));   /* 小字用的重點色：主題的重點色壓深（夜裡提亮），小字才夠清楚 */
-  --gk-bar: var(--c-surface);
+  --gk-bar: var(--c-surface); --gk-r: 14px; --gk-br: 10px; --gk-ln: inset 0 0 0 1px var(--c-line-2); --gk-cr: 22px; --gk-cln: var(--wk-edge), var(--wk-shadow);
   background: var(--c-bg2); color: var(--c-ink); font-family: var(--c-sans);
 }
 html:is([data-chat-kit="scene"], [data-chat-style="chapel"]) #groot.gk { --gk-bar: color-mix(in srgb, var(--c-sheet) 86%, transparent); }   /* 照片、線稿的底：公告、釘選、接龍後面的訊息不能透過來 */
+/* 公告、釘選、接龍、通話卡是群裡才有的：外框跟著那一款氣泡與卡片的輪廓（圓角、邊線），不是每一款都同一張圓角卡 */
+html[data-chat-style="warmth"] #groot.gk { --gk-r: 18px; --gk-br: 14px; }
+html[data-chat-style="glass"] #groot.gk { --gk-r: 18px; --gk-br: 14px; --gk-ln: inset 0 0 0 1px var(--c-line-2), inset 0 1.5px 0 rgba(255, 255, 255, .5), inset 0 -6px 10px -8px rgba(150, 140, 220, .55); }
+html.wk-night[data-chat-style="glass"] #groot.gk { --gk-ln: inset 0 0 0 1px var(--c-line-2), inset 0 1px 0 rgba(220, 230, 255, .28), inset 0 -6px 10px -8px rgba(150, 160, 240, .5); }
+html[data-chat-style="letter"] #groot.gk { --gk-r: 2px; --gk-br: 2px; --gk-ln: inset 0 0 0 1px var(--c-line), 0 2px 5px -3px rgba(70, 50, 24, .45); }
+html[data-chat-style="lace"] #groot.gk { --gk-r: 18px; --gk-br: 14px; }
+html[data-chat-style="lace"] #groot.gk .gk-strip { padding-top: 20px; }   /* 頂欄下緣的花邊垂下來 */
+html[data-chat-style="pixel"] #groot.gk { --gk-r: 0px; --gk-br: 0px; --gk-ln: var(--x-up, inset 0 0 0 1.5px var(--c-line-2)); }
+html[data-chat-style="rain"] #groot.gk { --gk-r: 18px; --gk-br: 14px; }
+html[data-chat-style="mono"] #groot.gk { --gk-r: 1px; --gk-br: 0px; --gk-ln: inset 0 0 0 1px var(--c-line), 0 3px 8px -5px rgba(0, 0, 0, .6); }
+html[data-chat-style="riso"] #groot.gk { --gk-r: 2px; --gk-br: 2px; --gk-ln: inset 0 0 0 1.5px var(--r-b, var(--c-ink)), 2.5px 2.5px 0 var(--c-acc); }
+html[data-chat-style="riso"] #groot.gk .gk-strip { row-gap: 8px; }
+html[data-chat-style="ribbon"] #groot.gk { --gk-r: 15px; --gk-br: 11px; --gk-ln: 0 2px 6px -4px rgba(40, 80, 140, .6); }
+html[data-chat-style="ribbon"] #groot.gk .gk-strip :is(.g-ann, .g-pinbar, .g-chainbar, .g-callbar, .g-warn) { outline: 1px dashed var(--c-line-2); outline-offset: -4px; }
+html[data-chat-style="tide"] #groot.gk { --gk-r: 18px; --gk-br: 14px; }
+html[data-chat-kit="syrup"] #groot.gk { --gk-r: 9px; --gk-br: 6px; --gk-ln: inset 0 0 0 1.5px var(--y-ln, var(--c-line-2)); }
+html[data-chat-style="onyx"] #groot.gk { --gk-r: 20px; --gk-br: 15px; --gk-ln: var(--o-ln, inset 0 0 0 1px var(--c-line-2)); }
+html[data-chat-kit="scene"] #groot.gk { --gk-r: 18px; --gk-br: 14px; --gk-ln: var(--s-edge, inset 0 0 0 1px var(--c-line-2)); }
+html[data-chat-style="grove"] #groot.gk { --gk-r: 18px 18px 18px 4px; }
+html[data-chat-style="chapel"] #groot.gk { --gk-r: 0px; --gk-br: 0px; --gk-ln: inset 0 0 0 1px var(--c-line-2), inset 0 0 0 3px var(--c-sheet), inset 0 0 0 4px var(--c-line); }
+html[data-chat-style="custard"] #groot.gk { --gk-r: 4px 14px 14px 14px; --gk-br: 3px 10px 10px 10px; }
+html[data-chat-style="pocket"] #groot.gk { --gk-r: 0px; --gk-br: 0px; }
+html[data-chat-style="soda"] #groot.gk { --gk-r: 16px; --gk-br: 12px; }
+html:is([data-chat-style="green"], [data-chat-style="night"], [data-chat-style="mint"]) #groot.gk { --gk-r: 8px; --gk-br: 6px; }
+html[data-chat-style="butter"] #groot.gk { --gk-r: 10px; --gk-br: 7px; }
+/* 群資訊、建群、抽屜裡的卡片：有稜有角的幾款不用大圓角 */
+html:is([data-chat-style="letter"], [data-chat-style="pixel"], [data-chat-style="mono"], [data-chat-style="riso"], [data-chat-style="chapel"], [data-chat-style="pocket"]) #groot.gk { --gk-cr: var(--gk-r); --gk-cln: var(--gk-ln); --gk-pr: var(--gk-br); --gk-ir: var(--gk-br); }
+html[data-chat-kit="syrup"] #groot.gk { --gk-cr: 14px; --gk-cln: var(--gk-ln); --gk-ir: 12px; }
+html[data-chat-style="custard"] #groot.gk { --gk-cr: 4px 20px 20px 20px; --gk-ir: 4px 16px 16px 16px; }
+html:is([data-chat-style="green"], [data-chat-style="night"], [data-chat-style="mint"]) #groot.gk { --gk-cr: 12px; --gk-ir: 12px; }
+#groot.gk :is(.g-icard, .g-card, .g-list) { border-radius: var(--gk-cr); box-shadow: var(--gk-cln); }
+#groot.gk .g-iquick span { border-radius: var(--gk-ir, 18px); } #groot.gk .g-type .tic { border-radius: var(--gk-br); }
+#groot.gk :is(.g-pill, .g-chip, .g-x) { border-radius: var(--gk-pr, 18px); } #groot.gk .g-btn { border-radius: var(--gk-pr, 23px); }
+#groot.gk .g-iid .meta .lv { color: var(--c-ink); background: color-mix(in srgb, var(--c-acc) 26%, var(--c-sheet)); }
+#groot.gk .g-iquick button { color: var(--c-ink); }
+#groot.gk .gk-cover { position: relative; isolation: isolate; overflow: hidden; height: 150px; }
+#groot.gk .gk-cover + .g-iid { margin-top: -58px; }
 #groot.gk > .g-sky { display: none; }
 #groot.gk .gk-page h1, #groot.gk .g-iid h2, #groot.gk .g-shead b { font-family: var(--c-title); }
 #groot.gk .g-av { color: var(--c-ink-2); background: var(--c-fill-3); box-shadow: inset 0 0 0 1px var(--c-line-2); border-radius: var(--c-av-r); }
@@ -223,7 +267,18 @@ html:is([data-chat-kit="scene"], [data-chat-style="chapel"]) #groot.gk { --gk-ba
 .gk-list .wx-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font-size: 16px; }
 :where(.gk-list) .av { flex: none; display: grid; place-items: center; overflow: hidden; }
 .gk-list .gk-gav > span { font-size: 22px; }
+.gk-list .wf-tabs { display: flex; align-items: center; gap: 3px; margin: 14px var(--cs-pad, 16px) 4px; padding: 4px; border-radius: 18px; overflow: auto; scrollbar-width: none; color: var(--c-ink); background: color-mix(in srgb, var(--c-acc) 14%, transparent); }   /* 篩選膠囊：底子同 wx.css，各款自己的樣子由主題檔蓋上 */
+.gk-list .wf-tabs button { position: relative; flex: 1 0 auto; height: 34px; padding: 0 12px; border-radius: 14px; font: 600 13px/1 var(--c-sans); white-space: nowrap; }
+.gk-list .wf-tabs button::after { content: ""; position: absolute; inset: -4px 0; }
+.gk-list .wf-tabs button[aria-pressed="true"] { color: var(--c-btn-ink); background: var(--c-btn); }
+:where(.gk-list) .wf-type { display: inline-block; vertical-align: 1px; padding: 1px 6px; border-radius: 7px; font: 600 10.5px/1.45 var(--c-sans); white-space: nowrap; background: var(--c-acc-soft); color: var(--c-ink-2); }
+.gk-list .cs-prev > .wf-type { margin: 0 6px 0 0 !important; }   /* 普通群聊不標；其他類型標在預覽前面 */
 .gk-list .cs-name { flex: 0 1 auto; }
+html[data-chat-style] .gk-list .cs-top > .cs-title { display: flex !important; }   /* 有的主題消息頁頂上寫的是使用者的名字，這裡沒有，標題要在 */
+.gk-list .cs-top .cs-ib { min-width: 40px; min-height: 40px; }
+html[data-chat-style] .gk-list.gk-list .cs-top > .cs-home { display: flex !important; align-items: center; justify-content: center; }   /* 夜談的返回在左邊那一欄分頁列上；這裡沒有分頁列，返回鈕自己要在 */
+html[data-chat-style="night"] .gk-list.gk-list .wx-scroll { left: 0; }
+html[data-chat-style="night"] .gk-list.gk-list .cs-top { padding-left: 6px; }
 .gk-list .cs-l1 .cs-time { margin-left: auto; }
 .gk-list .gk-mk { flex: none; align-self: center; color: var(--c-ink-3); }
 .gk-list .gk-mk svg { display: block; width: 13px; height: 13px; }

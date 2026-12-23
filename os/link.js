@@ -602,6 +602,7 @@
       el('button.lk-send', { 'data-a': 'send', 'aria-label': '送出', 'aria-disabled': 'true' }, svg('send'))
     ];
     if (LK) { mark(parts[0], 'cr-plus'); mark(inp, 'cr-input'); mark(parts[2], 'stkbtn'); mark(parts[3], 'cr-send'); mark(list, 'cr-list'); mark(main, 'gkr cr-room'); list.setAttribute('data-shape', LK.shape()); }
+    if (LK) parts.splice(3, 0, el('button.lk-cb.stkbtn.gk-qt', { 'data-a': 'pick-img', 'aria-label': '圖片' }, svg('photo')));   // 晴藍的輸入列下面有一排工具
     var comp = el('div.lk-comp', null, LK ? el('div.cr-inbar', null, parts) : parts);
     mark(comp, 'cr-foot');
     const direct=el('button.lk-direct',{'data-a':'cancel-direct',hidden:true});
