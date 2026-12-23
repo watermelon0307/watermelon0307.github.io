@@ -24,7 +24,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Mini","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Social","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -96,6 +96,7 @@
   NAMES.Casebook = "霧港調查社";
   NAMES.Isles = "渡星群島";
   NAMES.Voyage = "旅途手帳";
+  NAMES.Social = "好友"; NAMES.Profile = "個人主頁"; NAMES.Mini = "小程式";   // 真人好友：os/Social.html（添加好友、通訊錄、名片、權限）、os/Profile.html（主頁與自我介紹卡）、os/Mini.html（聊天室小程式）；都用 #路徑 決定開哪裡
   NAMES.Travel = "旅行";   // 旅行（os/Travel.html）：地球儀、TA 自己去或一起去的旅行與遊記、只存這台裝置的行跡；模組在 os/travel/
   NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，在應用市場取得，也從桌遊俱樂部的遊戲目錄進去）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
   NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
@@ -3089,7 +3090,7 @@
     if (busy) { interrupt(() => nav(url, opts)); return true; }
     if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
-    if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
+    if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp" || page === "Social" || page === "Profile" || page === "Mini") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
       u.pathname = u.pathname.replace(/[^/]*$/, pageFile(to));

@@ -940,9 +940,10 @@
 
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈、錢包），不用跳出 App；返回就收起來 ----------
   // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
-  var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay', 'Link'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
+  var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay', 'Link', 'Social', 'Profile', 'Mini'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null,
+    ROUTED = new Set(['Link', 'Social', 'Profile', 'Mini']);   // 這幾頁用 #路徑 決定開哪裡：每次重新開，收起來就放掉（真人聊天的連線不留在背後）
   // 獨立開頁或舊版外殼沒有 pageFile 時，使用同一批檔名產生的相容清單。
-  var PLAIN_PG = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  var PLAIN_PG = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Mini","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Social","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   function pageFile(target) {
     if (host && typeof host.pageFile === 'function') return host.pageFile(target);
     var text = String(target || ''), match = /^([a-zA-Z0-9_-]+)([?#].*)?$/.exec(text);
@@ -965,7 +966,7 @@
     document.head.appendChild(st);
   }
   function nestFrame(pg, route) {
-    if (nest && nest.page === pg && pg !== 'Link') return nest;
+    if (nest && nest.page === pg && !ROUTED.has(pg)) return nest;
     if (nest) dropNest();
     nestCSS();
     var layer = document.createElement('div'), fr = document.createElement('iframe'), edge = document.createElement('div'), shade = document.createElement('div'), wait = document.createElement('i');
@@ -979,7 +980,7 @@
     me.markReady = function () { if (nest === me && !me.ready) { me.ready = true; layer.classList.add('ready'); nestCrumb(); setTimeout(nestCrumb, 900); } };
     fr.addEventListener('load', function () { me.cov = false; me.park = false; if (nest === me) nestSync(); setTimeout(me.markReady, 1500); });   // 新載入的頁面從「看得見」開始算，再照現況補發   // 畫面沒回報也一定顯示
     // 內嵌虹幣錢包直接載入目的頁，略過 Wallet.dc.html 的二次導向和重複身分初始化。
-    fr.src = pg === 'Wallet' ? 'Store.html#wallet' : pageFile(pg) + (pg === 'Link' ? route || '' : '');
+    fr.src = pg === 'Wallet' ? 'Store.html#wallet' : pageFile(pg) + (ROUTED.has(pg) ? route || '' : '');
     // 從左邊緣往右滑：收起來
     var sx = 0, sw = 1, st0 = 0, pid = null, dx = 0;
     edge.addEventListener('pointerdown', function (e) { if (!me.open) return; pid = e.pointerId; sx = e.clientX; dx = 0; st0 = performance.now(); sw = layer.getBoundingClientRect().width || 1; layer.classList.add('drag'); try { edge.setPointerCapture(pid); } catch (er) {} });
@@ -1065,7 +1066,7 @@
     nestCrumb();
     try { var O = window.top.WarmthOST; if (O && O.sub) O.sub(null); } catch (e) {}
     setTimeout(function () { if (nest === n && !n.open) { n.layer.style.visibility = 'hidden'; n.layer.setAttribute('aria-hidden', 'true'); nestSync(); } }, n.quiet ? 0 : 320);
-    n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, n.page === 'Link' ? 340 : 180000);   // 三分鐘沒再打開就收掉，省記憶體
+    n.idleT = setTimeout(function () { if (nest === n && !n.open) dropNest(); }, ROUTED.has(n.page) ? 340 : 180000);   // 三分鐘沒再打開就收掉，省記憶體
     try { window.focus(); } catch (e) {}
     return true;
   }

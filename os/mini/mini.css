@@ -1,0 +1,24 @@
+/* 聊天室小程式的樣子（搭配 os/social/kit.css）。類別以 mi- 開頭；某個小程式專用的寫成 mi-<小程式>-…。 */
+.mi-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px 4px; }
+.mi-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 92px; padding: 8px 2px; border-radius: 16px; text-align: center; }
+.mi-tile > .so-tile { width: 48px; height: 48px; border-radius: 15px; --i: 23px; }
+.mi-tile > b { max-width: 100%; font-size: 13px; font-weight: 500; line-height: 1.35; color: var(--ink); }
+
+/* 共同待辦 */
+.mi-todo { position: relative; display: flex; align-items: center; min-height: 60px; }
+.mi-todo + .mi-todo::before { content: ""; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
+.mi-todo > .tick { flex: none; width: 56px; align-self: stretch; display: grid; place-items: center; padding-left: 4px; }
+.mi-todo > .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 9px 16px 9px 4px; }
+.mi-todo .t { flex: 1; min-width: 0; font-size: 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.mi-todo .t small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.mi-todo .t small .late { color: var(--bad); }
+.mi-todo.done .t > span { color: var(--ink2); text-decoration: line-through; text-decoration-color: var(--ink3); text-decoration-thickness: 1px; }
+.mi-quick { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 16px; border-radius: 18px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.mi-quick > input { flex: 1; min-width: 0; height: 44px; border: 0; background: none; outline: none; font-size: 16px; }
+.mi-quick > input::placeholder { color: var(--ink3); }
+.mi-quick:focus-within { box-shadow: 0 0 0 2px var(--acc), var(--float); }
+.mi-quick > .so-ib { color: var(--sel); }
+.mi-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.mi-who { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; max-width: 100%; padding: 4px 14px 4px 5px; border-radius: 20px; font-size: 14px; color: var(--ink2); background: var(--surface2); }
+.mi-who::after { content: ""; position: absolute; inset: -2px 0; }
+.mi-who[aria-pressed="true"] { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); }

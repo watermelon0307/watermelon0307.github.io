@@ -2,6 +2,8 @@
 /* WARMTH Together · the server owns the two seats, turns, clock and saved drawing. */
 window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,toast,setPanel,memName,onIncoming,media}) {
   const titles={voicecall:'語音通話',videocall:'視訊通話',grid:'圈圈叉叉',draw:'一起畫畫',study:'一起學習',music:'一起聽歌',video:'一起看影片'};
+  /** 這個檔案畫得出來的邀請；其他型別交給 os/link/ 的擴充 */
+  const knows=m=>m.kind==='activity' && !!m.meta && (m.meta.type in titles || ['casebook','studio','play'].includes(m.meta.type));
   function card(m) {
     if(m.meta?.type==='casebook'){
       const title=['第七封潮信','消失的首映','玻璃花房的雪'][m.meta.story];
@@ -188,5 +190,5 @@ window.WarmthTogether = function ({L,S,el,add,action,openSheet,closeSheet,fail,t
     timer=setInterval(sync,5000);
     sync();
   }
-  return {create,open,card};
+  return {create,open,card,knows};
 };

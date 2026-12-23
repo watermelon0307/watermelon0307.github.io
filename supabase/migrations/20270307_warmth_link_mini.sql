@@ -298,8 +298,8 @@ begin
     select i.* from public.warmth_mini_items i where i.room_id = rid and (p_app is null or i.app = p_app) and i.rev > coalesce(p_since, 0)
       and (p_since > 0 or not i.gone)
       and not exists (select from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = i.author)
-     order by i.rev limit 400) x;
-  return jsonb_build_object('room', rid, 'items', out, 'more', n = 400, 'rev', case when n = 400 then last_ else top_ end, 'now', now(), 'lead', public.warmth_link__lead(rid, me));
+     order by i.rev fetch first 400 rows with ties) x;   -- 同一次動作會讓好幾個東西有同一個 rev：剛好卡在邊界也要整批給完
+  return jsonb_build_object('room', rid, 'items', out, 'more', n >= 400, 'rev', case when n >= 400 then last_ else top_ end, 'now', now(), 'lead', public.warmth_link__lead(rid, me));
 end $$;
 
 create or replace function public.warmth_link_mini_get(p_ids uuid[]) returns jsonb
@@ -487,6 +487,16 @@ begin
   return jsonb_build_object('id', p_id);
 end $$;
 
+-- 檔案不管怎麼消失（自己刪、註銷、每天清理），占用的空間都要還回去
+create or replace function public.warmth_link__mini_free() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.warmth_mini_rooms set bytes = greatest(0, bytes - old.size) where room_id = old.room_id;
+  return null;
+end $$;
+drop trigger if exists warmth_mini_free on public.warmth_mini_blobs;
+create trigger warmth_mini_free after delete on public.warmth_mini_blobs for each row execute function public.warmth_link__mini_free();
+
 create or replace function public.warmth_link_mini_blob(p_id uuid) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); b public.warmth_mini_blobs;
@@ -506,7 +516,6 @@ begin
   perform public.warmth_link__mini_room(b.room_id, me);
   if b.author <> me and not public.warmth_link__lead(b.room_id, me) then raise exception 'LINK_FORBIDDEN: 只有放的人或管理者可以刪除'; end if;
   delete from public.warmth_mini_blobs where id = b.id;
-  update public.warmth_mini_rooms set bytes = greatest(0, bytes - b.size) where room_id = b.room_id;
   return jsonb_build_object('gone', true);
 end $$;
 
@@ -548,6 +557,9 @@ begin
     if s = '' then s := left(i.title, 60); end if;
   end if;
   if s = '' then s := '一起打開看看'; end if;
+  -- 卡片也是一則訊息：對方關掉我的訊息，就跟一般訊息一樣送不到
+  if exists (select from public.warmth_link_rooms r join public.warmth_link_friends f on f.user_id = case when r.a_id = me then r.b_id else r.a_id end and f.friend_id = me
+      where r.id = p_room and r.kind = 'direct' and not f.messages_on) then raise exception 'LINK_NOT_FRIEND: 對方現在不收訊息'; end if;
   perform public.warmth_link__safe(s);
   perform public.warmth_link__hit(me, 'send', 30, interval '1 minute', '發得太快了，等一下再發');
   m := public.warmth_link__post(p_room, me, 'activity', s, jsonb_strip_nulls(jsonb_build_object('type', 'mini', 'activity', coalesce(p_item::text, p_app), 'app', p_app, 'kind', i.kind, 'item', p_item)), p_client, s);
@@ -606,6 +618,11 @@ begin
   get diagnostics n = row_count;
   delete from public.warmth_mini_items where app = 'study' and kind = 'log' and made < now() - interval '400 days';
   delete from public.warmth_mini_items where app = 'pet' and kind = 'care' and made < now() - interval '120 days';
+  -- 沒有任何內容（含舊版本、設定）還提到的檔案。只看放了超過兩天的：剛上傳、內容還沒存好的不能動
+  delete from public.warmth_mini_blobs b where b.at < now() - interval '2 days'
+    and not exists (select from public.warmth_mini_items i where i.room_id = b.room_id and (strpos(i.data::text, b.id::text) > 0 or strpos(i.body, b.id::text) > 0))
+    and not exists (select from public.warmth_mini_items i join public.warmth_mini_past h on h.item = i.id where i.room_id = b.room_id and strpos(h.data::text, b.id::text) > 0)
+    and not exists (select from public.warmth_mini_apps c where c.room_id = b.room_id and strpos(c.config::text, b.id::text) > 0);
   return n;
 end $$;
 do $$ begin
@@ -629,7 +646,7 @@ begin
     'warmth_link__mini_seal', 'warmth_link__mini_secret', 'warmth_link__mini_json', 'warmth_link__mini_may', 'warmth_link_mini', 'warmth_link_mini_get',
     'warmth_link_mini_put', 'warmth_link_mini_drop', 'warmth_link_mini_mark', 'warmth_link_mini_past', 'warmth_link_mini_blob_put',
     'warmth_link_mini_blob', 'warmth_link_mini_blob_drop', 'warmth_link_mini_apps', 'warmth_link_mini_share', 'warmth_link_mini_mine',
-    'warmth_link_mini_stats', 'warmth_link__mini_leave', 'warmth_link__mini_sweep']) loop
+    'warmth_link_mini_stats', 'warmth_link__mini_leave', 'warmth_link__mini_free', 'warmth_link__mini_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;

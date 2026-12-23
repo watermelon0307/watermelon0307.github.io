@@ -2302,6 +2302,7 @@
           try { top.indexedDB.deleteDatabase('warmth-travel'); } catch (er) {}   // 行跡的照片（os/travel/steps.mjs）
           try { top.WMCPVault.wipe(); } catch (er) {}   // 萬物互聯的金鑰與 GitHub Token（mcp-vault.js）
           try { top.indexedDB.deleteDatabase('warmth-look-slots'); } catch (er) {}   // 外觀方案裡的照片（look-slots.js）
+          try { top.indexedDB.deleteDatabase('warmth-social'); } catch (er) {}   // 好友頭像、聊天室小程式與照片的快取（os/social/media.mjs）
           setTimeout(function () { top.location.reload(); }, 300);
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };

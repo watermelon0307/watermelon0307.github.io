@@ -25,7 +25,7 @@ html.wk:not(.wk-night) #lkroot { --gold-ink: #7A6234; --veil: rgba(244, 247, 250
 :where(#lkroot) :is(input, textarea) { font: inherit; color: inherit; }
 :where(#lkroot) :is(h1, h2, h3, p) { margin: 0; padding: 0; }
 #lkroot :is(button, input, textarea, [tabindex="0"]):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
-#lkroot svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#lkroot svg:where(:not([data-so])) { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #lkroot [hidden] { display: none !important; }
 #lkroot [aria-disabled="true"] { opacity: .5; pointer-events: none; }
 #lkroot .wk-num { font-variant-numeric: tabular-nums; }
@@ -416,3 +416,26 @@ html.wk-lite #lkroot .lk-main.in { animation: none; }
 .lk-plan-confirmed { display:block; font-size:16px; color:var(--acc); margin-top:10px; line-height:1.6 }
 #lkroot [data-plans-pending] { position:relative }
 #lkroot [data-plans-pending]::after { content:attr(data-plans-pending); position:absolute; inset:0 0 auto auto; min-width:18px; height:18px; padding:0 4px; border-radius:12px; color:var(--solid); background:var(--acc); font:600 11px/18px var(--sans); pointer-events:none }
+
+/* 疊在聊天室上面的一層（os/link/over.mjs）：小程式、名片 */
+.lk-over { position: absolute; inset: 0; z-index: 8; background: var(--bg); animation: lkOver .32s var(--sheet-ease) both; }
+.lk-over.out { animation: lkOverOut .22s ease-in both; }
+@keyframes lkOver { from { opacity: 0; transform: translate3d(32px, 0, 0); } }
+@keyframes lkOverOut { to { opacity: 0; transform: translate3d(32px, 0, 0); } }
+@media (prefers-reduced-motion: reduce) { .lk-over, .lk-over.out { animation-duration: .01s; } }
+
+/* ＋面板（os/link/tools.mjs）：一頁 12 個，左右滑 */
+.lk-pages { display: flex; margin: 0 -14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+.lk-pages::-webkit-scrollbar { display: none; }
+#lkroot .lk-pages > .lk-grid { flex: none; width: 100%; padding: 10px 14px 0; grid-template-rows: repeat(3, auto); align-content: start; scroll-snap-align: start; scroll-snap-stop: always; }
+.lk-dots { display: flex; justify-content: center; gap: 7px; height: 20px; align-items: center; }
+.lk-dots > i { width: 6px; height: 6px; border-radius: 3px; background: var(--ink3); opacity: .35; transition: opacity .2s; }
+.lk-dots > i.on { opacity: 1; }
+#lkroot .lk-panel:has(.lk-pages) { max-height: none; overflow: hidden; }
+
+/* 小程式卡片 */
+#lkroot .lk-minicard { display: flex; align-items: center; gap: 12px; width: 232px; max-width: 100%; padding: 12px 14px 12px 12px; border-radius: 18px; text-align: left; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); }
+.lk-minicard .so-tile { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.lk-minicard > span:last-child { min-width: 0; flex: 1; }
+.lk-minicard small { display: block; font-size: 12px; line-height: 1.4; color: var(--ink2); }
+.lk-minicard b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }

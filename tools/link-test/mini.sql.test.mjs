@@ -176,7 +176,24 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   assert.equal((await a.rpc('mini_apps', { p_room: ab })).bytes, img.length)
   await a.rpc('mini_blob_drop', { p_id: bid })
   assert.equal((await a.rpc('mini_apps', { p_room: ab })).bytes, 0)
-  ok('圖片只給聊天室的人看，不收網頁與 SVG，容量有記帳')
+  const kept = id(), lost = id(), fresh = id()
+  for (const x of [kept, lost, fresh]) await a.rpc('mini_blob_put', { p_room: ab, p_id: x, p_data: img })
+  const clip = (await a.put(ab, 'clips', 'clip', { title: '票根', data: { image: kept } })).item
+  await db.query(`update warmth_mini_blobs set at = now() - interval '3 days' where id = any($1)`, [[kept, lost]])
+  await db.query('select public.warmth_link__mini_sweep()')
+  assert.deepEqual((await run('select id from warmth_mini_blobs where room_id=$1 order by at', ab)).map((x) => x.id ?? x), [kept, fresh], '還有人用的、剛放的都留著')
+  assert.equal((await a.rpc('mini_apps', { p_room: ab })).bytes, img.length * 2)
+  await a.call('mini_drop', clip.id); for (const x of [kept, fresh]) await a.rpc('mini_blob_drop', { p_id: x })
+  ok('圖片只給聊天室的人看，不收網頁與 SVG，容量有記帳；沒人用的檔案會清掉、空間會還回來')
+
+  // ---------- 一次變很多 ----------
+  const pile = (await a.put(ab, 'album', 'album', { title: '海邊' })).item
+  await db.query(`insert into warmth_mini_items(id, room_id, app, kind, author, parent, title, rev) select gen_random_uuid(), $1, 'album', 'photo', $2, $3, 'p' || g, 900000 + least(g, 395) from generate_series(1, 420) g`, [ab, a.id, pile.id])
+  await db.query('update warmth_mini_rooms set rev = 900500 where room_id = $1', [ab])
+  const seen = new Set(); let from = pile.rev; for (let i = 0; i < 5; i++) { const r = await a.sync(ab, 'album', from); r.items.forEach((x) => seen.add(x.id)); from = r.rev; if (!r.more) break }
+  assert.equal(seen.size, 420)
+  await db.query(`delete from warmth_mini_items where app = 'album' and room_id = $1`, [ab])
+  ok('同一次變動超過一頁，也不會漏')
 
   // ---------- 小程式清單與分享卡 ----------
   s = await b.rpc('mini_apps', { p_room: group })
@@ -225,3 +242,5 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   assert.deepEqual(tables, [])
   ok('資料表不能直接讀寫')
 })
+
+await withRoomDatabase('20270307_warmth_link_mini.sql', async ({ load }) => { await load(); await load(); ok('同一個 migration 跑兩次也沒事') })
