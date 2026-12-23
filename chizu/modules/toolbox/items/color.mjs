@@ -1,6 +1,6 @@
 // 顏色：一大塊顏色擺在最上面，下面是各種寫法、跟別的顏色配起來看不看得清楚、深淺一排、從照片取色。
 import { html, useState, useRef, useMemo } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Input, Slider, Seg, Field, toast, pickFiles, download, useFileDrop, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Input, Slider, toast, pickFiles, download, useFileDrop } from '../../../core/ui.mjs';
 import { toHex, rgbOf, toHsl, fromHsl, toLch, fromLch, contrast, inkOn, nameOf, colorsOf } from '../../../core/color.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { Values, useKept, copy } from '../parts.mjs';

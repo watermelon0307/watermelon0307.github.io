@@ -14,7 +14,8 @@ export const justDragged = () => Date.now() - lastDrag < 120;                   
 
 function press(el, { delay = 220, handle, skip, begin, move, end }) {
   const down = (e) => {
-    if (e.button || e.isPrimary === false || (handle && !e.target.closest(handle)) || e.target.closest(skip || 'input,textarea,select,[contenteditable=true],[data-nodrag]')) return;
+    const typing = e.target.closest(skip || 'input,textarea,select,[contenteditable=true],[data-nodrag]');
+    if (e.button || e.isPrimary === false || (handle && !e.target.closest(handle)) || (typing && el.contains(typing))) return;        // 只看清單裡面的：清單放在文章裡時，外面整篇本來就是可以打字的
     const s = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, el: e.target, mouse: e.pointerType === 'mouse' };
     const go = (ev) => { if (s.on) return; if (!begin(ev, s)) { off(); return; } s.on = true; try { el.setPointerCapture(s.id); } catch { /* 指標已放開 */ } document.body.classList.add('is-dragging'); if (!s.mouse) navigator.vibrate?.(8); };
     const t = s.mouse || handle ? 0 : setTimeout(() => go(e), delay);
@@ -74,7 +75,8 @@ export function moveIn(list, id, index, key = 'id') { const a = list.slice(), i 
 export function useDrag(ref, make, { handle, disabled } = {}) {
   const f = useLatest(make), d = useLatest(disabled);
   useEffect(() => { const el = ref.current; if (!el) return; let over = null, raf = 0, pt = null;
-    const find = (x, y) => { let best = null; for (const t of drops) { const r = t.el.getBoundingClientRect(); if (r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && t.o.current.accept?.(dragging.peek().data) !== false && (!best || best.el.contains(t.el))) best = t; } return best; };
+    // 捲到看不見、或被別的東西蓋住的放置點不算：它的位置還在，手指下面卻是別的
+    const find = (x, y) => { const top = document.elementFromPoint(x, y); let best = null; for (const t of drops) { const r = t.el.getBoundingClientRect(); if ((!top || t.el.contains(top)) && r.width && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom && t.o.current.accept?.(dragging.peek().data) !== false && (!best || best.el.contains(t.el))) best = t; } return best; };
     const at = (t, x, y) => { const r = t.el.getBoundingClientRect(); return { x: x - r.left + t.el.scrollLeft, y: y - r.top + t.el.scrollTop, clientX: x, clientY: y }; };
     return press(el, { handle,
       begin(e) { if (d.current) return false; const data = f.current(); if (!data) return false; dragging.value = { data, x: e.clientX, y: e.clientY, title: data.title, icon: data.icon }; return true; },

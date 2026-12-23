@@ -7,6 +7,7 @@ import { runTool, tools } from '../../../core/registry.mjs';
 import { diffLines, diffWords } from '../../../text/diff.mjs';
 import { mdToBlocks } from '../../../fmt/md.mjs';
 import { blocksToHtml } from '../../../fmt/html.mjs';
+import { escapeHtml } from '../../../fmt/chars.mjs';
 import { Two, Pane, Code, CopyBtn, Bad, useKept, openText, copy } from '../parts.mjs';
 import { ACTIONS, countText, replaceAll } from '../logic/cases.mjs';
 
@@ -45,8 +46,8 @@ export function Diff() {
 // ---------- Markdown ----------
 const FIRST = '# 週末小旅行\n\n去**宜蘭**住一晚，帶簡單的東西就好。\n\n- [x] 訂房\n- [ ] 查火車時刻\n- [ ] 帶雨傘\n\n| 時間 | 去哪裡 |\n| --- | --- |\n| 10:00 | 羅東車站 |\n| 15:00 | 海邊 |\n\n> 下雨就改去泡溫泉。';
 export function Markdown() {
-  const pane = usePane(), [text, setText] = useKept('markdown.text', ''), note = useMemo(() => ({ title: '', blocks: mdToBlocks(text).blocks || mdToBlocks(text) }), [text]), out = useMemo(() => blocksToHtml(note), [note]), title = () => /^#\s+(.+)$/m.exec(text)?.[1] || '筆記';
-  const save = async () => { const args = { title: title(), blocks: note.blocks }, id = tools.has('create_note') ? null : store.create('note', args, { label: '存成筆記' }).id, open = id ? '#/notes/' + id : (await runTool('create_note', { title: title(), markdown: text }, { source: 'user' })).open; toast('存成筆記了', { action: { label: '打開', run: () => pane.go(open) } }); };
+  const pane = usePane(), [text, setText] = useKept('markdown.text', ''), note = useMemo(() => { const d = mdToBlocks(text); return { title: d.title || '', blocks: d.blocks || d }; }, [text]), out = useMemo(() => (note.title ? `<h1>${escapeHtml(note.title)}</h1>` : '') + blocksToHtml({ title: '', blocks: note.blocks }), [note]), title = () => note.title || /^#+\s+(.+)$/m.exec(text)?.[1] || '筆記';
+  const save = async () => { try { const open = tools.has('create_note') ? (await runTool('create_note', { title: title(), markdown: text }, { source: 'user' })).open : '#/notes/' + store.create('note', { title: title(), blocks: note.blocks }, { label: '存成筆記' }).id; toast('存成筆記了', { action: { label: '打開', run: () => pane.go(open) } }); } catch (e) { toast(e.message, { tone: 'bad' }); } };
   const print = async () => { const { printHTML } = await import('../../../fmt/print.mjs'); printHTML(blocksToHtml(note, { standalone: true, theme: 'light', print: true }), title()).catch((e) => toast(e.message, { tone: 'bad' })); };
   return html`<${Two}><${Pane} title="Markdown" actions=${html`<${Btn} size="s" kind="plain" icon="folder-open" onClick=${() => openText('.md,.markdown,.txt', (f) => setText(f.text))}>開檔案</${Btn}>${!text && html`<${Btn} size="s" kind="plain" onClick=${() => setText(FIRST)}>放一份範例</${Btn}>`}<${CopyBtn} text=${text} />`}><${Code} rows=${20} value=${text} onInput=${setText} label="Markdown" placeholder="# 標題、**粗體**、- 清單" /></${Pane}>
     <${Pane} title="看起來" actions=${html`<${Btn} size="s" kind="plain" icon="notebook-pen" disabled=${!text.trim()} onClick=${save}>存成筆記</${Btn}><${IconBtn} n="code-xml" label="複製 HTML" disabled=${!text} onClick=${() => copy(out, 'HTML 複製好了')} /><${IconBtn} n="printer" label="列印" disabled=${!text} onClick=${print} />`}><div class="cz-md tb-md" dangerouslySetInnerHTML=${{ __html: out }} /></${Pane}></${Two}>`;

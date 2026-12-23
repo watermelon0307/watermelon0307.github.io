@@ -125,7 +125,19 @@ export function finishPaper(id) {
     }
     store.update(id, { state: 'done', doneAt: nowISO(), result });
   }, { undo: false });
-  logStudy({ title: p.title, seconds: p.used, courseId: p.courseId, lang: p.lang, ref: id }); return { result, fresh };
+  if (p.state !== 'done') logStudy({ title: p.title, seconds: p.used, courseId: p.courseId, lang: p.lang, ref: id }); return { result, fresh };
+}
+/** 把題目直接放進錯題本，今天就能再考；已經在裡面的跳過 → 放了幾題 */
+export function toMistakes(list) {
+  const have = new Set(store.all('mistake').map((m) => m.q.id)), fresh = list.filter((q) => !have.has(q.id)), yesterday = addDays(today(), -1);
+  store.tx(`${fresh.length} 題放進錯題本`, () => fresh.forEach((q) => store.create('mistake', { title: q.q.slice(0, 80), q, given: null, courseId: null, ...afterTry({}, false, yesterday) }))); return fresh.length;
+}
+/** 簡答題自己對答案：對了就算分，沒答到就放進錯題本 */
+export function judgeShort(id, qid, ok) {
+  const p = store.peek(id), q = p.questions.find((x) => x.id === qid); return store.tx(ok ? '這題算對' : '這題放進錯題本', () => {
+    const answers = { ...p.answers, [qid]: { ...p.answers[qid], ok } }, m = store.where('mistake', (x) => x.q.id === qid)[0]; store.update(id, { answers, result: score(p.questions, answers) });
+    if (m) store.update(m.id, { ...afterTry(m, ok, today()), given: answers[qid] }); else if (!ok) store.create('mistake', { title: q.q.slice(0, 80), q, given: answers[qid], courseId: p.courseId || null, paperId: id, ...afterTry({}, false, today()) });
+  });
 }
 /** 錯題變成記憶卡：交給知識卡模組，不自己排複習 */
 export async function toCards(list) {
@@ -136,7 +148,7 @@ export async function toCards(list) {
 /** 今天要複習的卡片有幾張：知識卡模組算好的數字，沒開那個模組就是 null */
 export const cardsDue = () => (isOn('cards') ? +(modules.get('cards')?.badge?.() || 0) : null);
 /** 答對率：最近的試卷每一類加起來 */
-export function accuracy(lang) { const by = new Map(); for (const p of papers({ done: true }).slice(0, 60)) if (!lang || p.lang === lang) for (const s of p.result?.by || []) { const x = by.get(s.skill) || { skill: s.skill, right: 0, total: 0 }; x.right += s.right; x.total += s.total; by.set(s.skill, x); } return [...by.values()]; }
+export function accuracy(lang) { const by = new Map(); for (const p of papers({ done: true }).slice(0, 60)) if (p.source !== 'scan' && (!lang || p.lang === lang)) for (const s of p.result?.by || []) { const x = by.get(s.skill) || { skill: s.skill, right: 0, total: 0 }; x.right += s.right; x.total += s.total; by.set(s.skill, x); } return [...by.values()]; }
 
 // ---------- 教材 ----------
 export const textbooks = ({ courseId } = {}) => store.all('textbook').filter((b) => !courseId || b.courseId === courseId).slice().sort((a, b) => ((a.readAt || a.createdAt) < (b.readAt || b.createdAt) ? 1 : -1));
@@ -157,16 +169,23 @@ export function weekReport(date = today()) {
 }
 
 // ---------- 今天要讀什麼 ----------
-/** 接下來最該做的事，照順序：做到一半的考卷 → 今天排好的讀書時段 → 讀到一半的教材 → 快到期的作業 → 要重考的錯題與卡片 → 選定的語言 */
+/** 接下來最該做的事，照順序：做到一半的考卷 → 今天要交的 → 排好的讀書時段 → 讀到一半的教材 → 三天內要交的 → 要重考的錯題與卡片 → 選定的語言 */
 export function nextUp() {
-  const out = [], T = today(), p = openPaper(); if (p) out.push({ id: p.id, icon: 'file-pen-line', title: p.title, sub: `做到第 ${Math.min((p.at || 0) + 1, p.questions.length)} 題，共 ${p.questions.length} 題`, go: `#/academy/paper/${p.id}` });
+  const T = today(), workItem = (t) => ({ id: t.id, icon: 'file-text', title: t.title, sub: t.due < T ? '已經過期' : t.due === T ? '今天要交' : `${diffDays(T, t.due)} 天後要交`, go: `#/academy/work/${t.id}` }), work = assignments().filter((x) => x.due && diffDays(T, x.due) <= 3), out = [];
+  const p = openPaper(); if (p) out.push({ id: p.id, icon: 'file-pen-line', title: p.title, sub: `做到第 ${Math.min((p.at || 0) + 1, p.questions.length)} 題，共 ${p.questions.length} 題`, go: `#/academy/paper/${p.id}` });
+  out.push(...work.filter((t) => t.due <= T).slice(0, 2).map(workItem));
   for (const t of store.where('task', (x) => x.examId && isTaskOpen(x) && x.plannedAt && dateOf(x.plannedAt) <= T).slice().sort((a, b) => (a.plannedAt < b.plannedAt ? 1 : -1)).slice(0, 2)) out.push({ id: t.id, icon: 'target', title: t.title, sub: `${dateOf(t.plannedAt) === T ? timeOf(t.plannedAt) : '之前沒讀的'}，${t.estimate || 25} 分鐘`, focus: { minutes: t.estimate || 25, taskId: t.id, title: t.title } });
   const b = textbooks().find((x) => x.readAt && diffDays(dateOf(x.readAt), T) <= 21 && readParts(x).done < readParts(x).total); if (b) { const r = readParts(b); out.push({ id: b.id, icon: 'book-open', title: b.title, sub: `讀到第 ${Math.min(r.done + 1, r.total)} 段，共 ${r.total} 段`, go: `#/academy/read/${b.id}` }); }
-  for (const t of assignments().filter((x) => x.due && diffDays(T, x.due) <= 3).slice(0, 2)) out.push({ id: t.id, icon: 'file-text', title: t.title, sub: t.due < T ? '已經過期' : t.due === T ? '今天要交' : `${diffDays(T, t.due)} 天後要交`, go: `#/academy/work/${t.id}` });
+  out.push(...work.filter((t) => t.due > T).slice(0, 2).map(workItem));
   const m = mistakes({ due: true }).length; if (m) out.push({ id: 'mistakes', icon: 'rotate-ccw', title: `再考一次 ${m} 題錯題`, sub: '上次答錯的題目', go: '#/academy/mistakes' });
   const c = cardsDue(); if (c) out.push({ id: 'cards', icon: 'cards-three', title: `複習 ${c} 張卡片`, sub: '知識卡', go: '#/cards' });
   for (const g of goals()) out.push({ id: 'lang:' + g.lang, icon: 'languages', title: `${testName(g.lang, g.level)} 練習`, sub: '十題，大約 8 分鐘', go: `#/academy/lang/${g.lang}/${g.level}` });
   return out;
+}
+/** 課堂筆記：同一堂課只有一份，再按一次是打開原本那份；會連到科目，複習時一起看 */
+export function classNote(course, o = null) {
+  const key = o ? o.key : null, old = key && store.where('note', (n) => n.classKey === key)[0]; if (old) return old; const date = o ? dateOf(o.startAt) : today(), h = (content) => ({ id: uid(), type: 'heading', level: 2, content, indent: 0 }), li = () => ({ id: uid(), type: 'bullet', content: '', indent: 0 });
+  return store.tx(`新增「${course.title}」的筆記`, () => { const n = store.create('note', { title: `${course.title} ${+date.slice(5, 7)}/${+date.slice(8)}`, tags: ['課堂'], courseId: course.id, classKey: key, blocks: [h('今天的重點'), li(), h('還不懂的'), li()] }); store.link(course.id, n.id, 'related'); return n; });
 }
 /** 正在學的語言與級數 [{ lang, level }]，第一個是最近練的 */
 export const goals = () => settings.get('academy.langs', []) || [];

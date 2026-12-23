@@ -7,7 +7,7 @@ import { Sub } from './bits.mjs';
 import { go } from '../../core/router.mjs';
 
 const LATER = {
-  course: () => import('./course.mjs'), work: () => import('./work.mjs'), exams: () => import('./exams.mjs'), exam: () => import('./exam.mjs'), mistakes: () => import('./mistakes.mjs'), paper: () => import('./paper.mjs'),
+  course: () => import('./course.mjs'), check: () => import('./check.mjs'), work: () => import('./work.mjs'), exams: () => import('./exams.mjs'), exam: () => import('./exam.mjs'), mistakes: () => import('./mistakes.mjs'), paper: () => import('./paper.mjs'),
   lang: () => import('./lang.mjs'), read: () => import('./read.mjs'), talk: () => import('./talk.mjs'), report: () => import('./report.mjs')
 };
 const ready = new Map();

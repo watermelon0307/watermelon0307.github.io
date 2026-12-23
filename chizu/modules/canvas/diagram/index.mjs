@@ -8,6 +8,7 @@ export { parseArrows, writeArrows, sentenceToArrows, hasArrow, parseMermaid, isM
 export { arrange, arrangeMind, sizeFor, mindDoc, lookFor } from './place.mjs';
 export { toOutline, mindRootOf } from './read.mjs';
 export { grow, relayout, refit } from './grow.mjs';
+export { aim } from './aim.mjs';
 
 /** 不管貼什麼都試著變成圖：Mermaid、箭頭文字、一行一步的清單、一般的句子 */
 export function readText(text) {

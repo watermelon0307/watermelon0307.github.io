@@ -24,6 +24,8 @@ await withBrowser(async ({ open }) => {
     await reset([{ title: '完成企劃', in: 0, estimate: 90, priority: 'high' }, ...Array.from({ length: 12 }, (_, i) => ({ title: `事情 ${i}`, in: i % 3, estimate: i % 2 ? 30 : 10 }))], '#/tasks?as=five'); await page.locator('.tk-paper button', { hasText: '幫我排' }).click(); await page.waitForTimeout(200);
     const n = () => page.evaluate(() => { const s = P.slotsOf(); return [s.big.length, s.mid.length, s.small.length, s.big[0]?.title]; }); assert.deepEqual(await n(), [1, 3, 5, '完成企劃']);
     await page.locator('.tk-paper .tk-mini .tk-ck').first().click(); await page.waitForSelector('.tk-paper .tk-mini.is-done'); assert.deepEqual((await n()).slice(0, 3), [1, 3, 5]); await page.evaluate(() => { const s = P.slotsOf().small[0]; P.dropSlot(s.id); }); assert.equal((await n())[2], 4);
+    // 行動模式先建議紙條上還沒做的大事／中事，而不是另外挑
+    assert.equal(await page.evaluate(() => P.upNext()[0].id === (P.slotsOf().big.concat(P.slotsOf().mid).find((t) => t.status !== 'done')).id), true);
   });
 
   await test('逐條整理：要做 → 第一步 → 自己做 → 明天；交給別人會放到「等別人」；最後說整理好幾件', async () => {

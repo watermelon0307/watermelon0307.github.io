@@ -6,7 +6,7 @@ import { blobs } from '../../core/blobs.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { fmtRelDay, dateOf } from '../../core/time.mjs';
 import { complete, aiReady } from '../../ai/agent.mjs';
-import { Page, Btn, IconBtn, Icon, Chip, Field, Input, Area, Select, Options, TagField, Note, Empty, Img, sheet, toast, pickFiles, loadCSS, useDebounced, cx } from '../../core/ui.mjs';
+import { Page, Btn, Icon, Chip, Field, Input, Area, Select, Options, TagField, Note, Empty, Img, sheet, toast, pickFiles, loadCSS, useDebounced, cx } from '../../core/ui.mjs';
 import { Say, Ruby } from '../cards/face.mjs';
 import { furigana } from '../cards/ruby.mjs';
 import { stateOf } from '../cards/plan.mjs';
@@ -56,4 +56,3 @@ function WordForm({ word, init = {}, close }) {
     ${!word && html`<label class="lx-card"><input type="checkbox" checked=${card} onChange=${(e) => setCard(e.currentTarget.checked)} />同時放進複習</label><footer class="ke-foot"><${Btn} kind="primary" size="l" block disabled=${!w.title.trim()} onClick=${() => save(true)}>存起來，再加一個</${Btn}><${Btn} kind="plain" disabled=${!w.title.trim()} onClick=${() => save(false)}>存好就好</${Btn}></footer>`}</div>`;
 }
 export const openWord = (word, init) => sheet(({ close }) => html`<${WordForm} word=${word} init=${init} close=${close} />`, { title: word ? '編輯單字' : '加單字', size: 'm', side: !!word });
-export { IconBtn };

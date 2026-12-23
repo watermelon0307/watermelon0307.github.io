@@ -18,11 +18,13 @@ const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const redo = (f, over) => (over ? Object.entries(over).reduce((x, [k, v]) => put(x, { [k]: v }), f) : f);
 const diff = (from, to) => Object.fromEntries(Object.keys(to).filter((k) => !['was', 'length', 'sure', 'choices', 'fuzzy'].includes(k) && !same(from[k], to[k])).map((k) => [k, to[k]]));
 
+let kept = null;   // 「先幫你留著」的提示只留最新的一個
 export async function openPanel(init = {}) {
   const mode = signal(init.mode || init.resume?.mode || (init.template ? 'full' : settings.peek('cal.mode', 'quick'))), held = {};
+  kept?.(); kept = null;
   const ids = await sheet(({ close }) => html`<${Panel} init=${init} mode=${mode} held=${held} close=${close} />`, { title: '新增日程', cls: 'cm-sheet', actions: () => html`<${ModeSeg} mode=${mode} />` }).done;
   if (ids?.length) { if (!init.mode && !init.template) settings.set('cal.mode', mode.peek()); return ids; }
-  if (held.state?.dirty) toast('還沒建立，先幫你留著', { icon: 'file-clock', action: { label: '繼續填', run: () => openPanel({ ...init, text: undefined, files: undefined, resume: { ...held.state, mode: mode.peek() } }) } }); return [];
+  if (held.state?.dirty) kept = toast('還沒建立，先幫你留著', { icon: 'file-clock', action: { label: '繼續填', run: () => openPanel({ ...init, text: undefined, files: undefined, resume: { ...held.state, mode: mode.peek() } }) } }); return [];
 }
 const ModeSeg = ({ mode }) => html`<${Seg} size="s" label="怎麼填" value=${mode.value} options=${[{ v: 'quick', label: '一句話' }, { v: 'full', label: '完整' }]} onChange=${(v) => { mode.value = v; }} />`;
 

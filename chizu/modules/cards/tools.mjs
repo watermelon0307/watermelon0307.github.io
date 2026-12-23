@@ -2,7 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { place } from '../../ai/context.mjs';
 import { today } from '../../core/time.mjs';
-import { createCards, decks, deckAt, tree, todayQueue, countByDeck, cards, ahead } from './data.mjs';
+import { createCards, decks, deckAt, tree, todayQueue, countByDeck, cards, ahead, quizable } from './data.mjs';
 import { countOf, reviewDays, keepRate } from './plan.mjs';
 import { openReview } from './session.mjs';
 import { readTable, guessRoles, toSpecs } from './table.mjs';
@@ -32,7 +32,7 @@ const RUN = {
     const d = deck ? deckNamed(deck) : null; if (deck && !d) throw new Error(`找不到「${deck}」這副牌組。`); const q = todayQueue({ deckId: d?.id }), n = countOf(q), by = countByDeck(q), top = decks().filter((x) => !x.parentId && by.get(x.id)).map((x) => ({ deck: x.title, count: by.get(x.id) })), days = reviewDays(cards(), nowISO()), r = keepRate(days, addDays(today(), -29), today()), next = ahead({ days: 2, deckId: d?.id })[1];
     if (open && n) openReview({ deckId: d?.id }); return { message: n ? `今天還有 ${n} 張要複習${top.length > 1 ? `：${top.map((x) => `${x.deck} ${x.count} 張`).join('、')}` : ''}。` : `今天的都看完了，明天有 ${next.due + next.fresh} 張。`, data: { today: n, fresh: q.counts.fresh, tomorrow: next.due + next.fresh, decks: top, kept30days: r.rate == null ? null : Math.round(r.rate * 100) + '%' }, open: '#/cards' };
   },
-  quiz_me({ deck, count = 10 }) { const d = deck ? deckNamed(deck) : null; if (deck && !d) throw new Error(`找不到「${deck}」這副牌組。`); if (!cards().length) throw new Error('還沒有卡片可以考。先做幾張，或匯入一副牌組。'); const to = link('cards', 'test', { deck: d?.id, n: count }); go(to); return { message: `出好了，${count} 題。`, open: to }; },
+  quiz_me({ deck, count = 10 }) { const d = deck ? deckNamed(deck) : null; if (deck && !d) throw new Error(`找不到「${deck}」這副牌組。`); const n = Math.min(+count || 10, quizable(d?.id).length); if (!n) throw new Error(d ? `「${d.title}」裡沒有可以考的卡片。先加幾張。` : '還沒有卡片可以考。先做幾張，或匯入一副牌組。'); const to = link('cards', 'test', { deck: d?.id, n }); go(to); return { message: `準備好了，${n} 題。`, open: to }; },
   import_deck({ text, deck }) { const t = readTable(text); if (!t) throw new Error('看不出來怎麼分成兩欄。一行一張，正面和背面中間用 Tab 或逗號隔開。'); const { specs, bad } = toSpecs(t, guessRoles(t)); if (!specs.length) throw new Error('沒有一行是完整的，至少要有正面和背面。'); const r = createCards(specs, { deck: deck || '匯入的卡片', source: 'import', skipSame: true }); return { message: `匯入 ${r.added} 張${r.skipped ? `，跳過 ${r.skipped} 張重複的` : ''}${bad ? `，${bad} 行少了正面或背面` : ''}。`, ids: r.ids, open: link('cards', r.deckId), undo: true }; }
 };
 export const run = (name, args = {}, ctx) => RUN[name](args, ctx);

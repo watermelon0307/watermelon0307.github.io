@@ -9,17 +9,19 @@ import { framesOf, subtree } from './doc.mjs';
 import { readDoc, writeMermaid, isEmptyDiagram } from './diagram/index.mjs';
 import { toJSONCanvas } from './convert.mjs';
 import { nameOf } from './side.mjs';
+import { cardName } from './nodes.mjs';
 
-const safe = (s) => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80) || '畫布', KIND = { png: ['PNG 圖片', 'image'], svg: ['SVG 向量', 'spline'], pdf: ['PDF', 'file-text'], json: ['專案檔', 'package'], mermaid: ['Mermaid 文字', 'code'], canvas: ['JSON Canvas', 'file-json'] };
+const safe = (s) => String(s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80) || '畫布', KIND = { png: ['PNG 圖片', 'image'], svg: ['SVG 向量', 'spline'], pdf: ['PDF', 'file-text'], json: ['專案檔', 'package'], mermaid: ['Mermaid', 'code'], canvas: ['JSON Canvas', 'file-json'] };
 const toDataURL = (b) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 async function jpeg(png, w, h) { const pic = await createImageBitmap(png), c = Object.assign(document.createElement('canvas'), { width: pic.width, height: pic.height }); c.getContext('2d').drawImage(pic, 0, 0); pic.close(); const b = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92)); c.width = 1; return { jpeg: new Uint8Array(await b.arrayBuffer()), w, h }; }
 
 /** 專案檔：圖片包在裡面，換一台裝置也打得開。連到的筆記、待辦只留名稱，內容不會跟著出去 */
 export async function projectFile(o, doc = o.doc) {
   const files = {}; for (const id of blobIdsIn(doc)) { const b = await blobs.blob(id); if (b) files[id] = await toDataURL(b); }
-  return { app: 'chizu.canvas', version: 1, title: o.title, mode: o.mode, dir: o.dir, grid: o.grid, source: o.source || '', doc: { nodes: doc.nodes.map((n) => (n.type === 'ref' ? { ...n, data: { ...n.data, name: titleOf(store.peek(n.ref)) } } : n)), edges: doc.edges }, files };
+  return { app: 'chizu.canvas', version: 1, title: o.title, mode: o.mode, dir: o.dir, grid: o.grid, source: o.source || '', doc: { nodes: doc.nodes.map((n) => (n.type === 'ref' ? { ...n, data: { ...n.data, name: cardName(store.peek(n.ref)) || n.data.name } } : n)), edges: doc.edges }, files };
 }
-export function mermaidOf(o, doc = o.doc) { const d = readDoc(doc, { dir: o.dir || 'TB', titleOf: nameOf }); if (isEmptyDiagram(d)) throw Object.assign(new Error('畫布上沒有連起來的形狀，轉不成 Mermaid'), { friendly: true }); return writeMermaid(d); }
+const outName = (ai) => (n) => (n.type === 'ref' ? cardName(store.peek(n.ref), ai) || n.data.name || '資料卡' : nameOf(n));
+export function mermaidOf(o, doc = o.doc, { ai = false } = {}) { const d = readDoc(doc, { dir: o.dir || 'TB', titleOf: outName(ai) }); if (isEmptyDiagram(d)) throw Object.assign(new Error('畫布上沒有連起來的形狀，轉不成 Mermaid'), { friendly: true }); return writeMermaid(d); }
 
 /** → { blob, name, text?, width?, height?, warnings } */
 export async function makeExport(s, { format = 'png', ids = null, scale = 2, transparent = false, pages = 'all', onProgress } = {}) {
@@ -31,7 +33,7 @@ export async function makeExport(s, { format = 'png', ids = null, scale = 2, tra
     for (const [i, one] of (frames.length ? frames.map((n) => [n.id]) : [ids]).entries()) { const r = await f.exportPNG({ scale: 2, ids: one, ...(frames.length ? { padding: 0 } : {}) }); warnings.push(...r.warnings); list.push(await jpeg(r.blob, r.width / r.scale, r.height / r.scale)); onProgress?.((i + 1) / (frames.length || 1)); }
     return { blob: new Blob([makePDF(list, { title: titleOf(o) })], { type: 'application/pdf' }), name: base + '.pdf', warnings: [...new Set(warnings)], count: list.length };
   }
-  const text = format === 'mermaid' ? mermaidOf(o, part) : JSON.stringify(format === 'canvas' ? toJSONCanvas(part, nameOf) : await projectFile(o, part), null, format === 'canvas' ? 2 : 0);
+  const text = format === 'mermaid' ? mermaidOf(o, part) : JSON.stringify(format === 'canvas' ? toJSONCanvas(part, outName(false)) : await projectFile(o, part), null, format === 'canvas' ? 2 : 0);
   return { text, blob: new Blob([text], { type: format === 'mermaid' ? 'text/plain' : 'application/json' }), name: base + { mermaid: '.mmd', canvas: '.canvas', json: '.chizu.json' }[format], warnings: [] };
 }
 

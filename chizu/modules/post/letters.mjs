@@ -10,7 +10,8 @@ import { toB64, fromB64 } from './b64.mjs';
 export const arrivedAt = (l, now = Date.now()) => l.state === 'sent' && l.to === 'self' && Date.parse(l.openAt) <= now;
 export const dayText = (iso) => { const d = dateOf(iso); return `${+d.slice(0, 4)}年${+d.slice(5, 7)}月${+d.slice(8, 10)}日`; };
 export const addressOf = (l) => (l.toName ? l.toName : l.from ? '我' : `${l.openAt ? dayText(l.openAt) : '未來'}的我`);
-export const firstLine = (s) => String(s || '').split('\n').map((x) => x.trim()).find(Boolean) || '';
+const HELLO = /^.{0,12}[，,：:！!～~]$/;                                               // 「嗨，」這種稱呼不拿來當標題（module.mjs 有一樣的一份，開機時不用載入這個檔）
+export const firstLine = (s) => { const l = String(s || '').split('\n').map((x) => x.trim()).filter(Boolean); return l.find((x) => !HELLO.test(x)) || l[0] || ''; };
 
 const pack = async (id) => { const r = await blobs.get(id); return r && { id, name: r.name, mime: r.mime, data: toB64(await r.blob.arrayBuffer()) }; };
 const packAll = async (ids) => (await Promise.all(ids.map(pack))).filter(Boolean);
@@ -30,7 +31,7 @@ export async function send(id, { date, pass = '', hideNote = false } = {}) {
 export async function tidy() { for (const l of store.all('letter')) if (l.state === 'sent' && l.rest?.length) { const ids = l.rest; store.update(l.id, { rest: [] }, { undo: false, keepTime: true }); await blobs.remove(ids); } }
 
 /** 試開：時間還沒到、密語不對會丟錯誤；成功回傳內容，還不動信本身 */
-export const peekInside = async (l, pass = '') => unseal(l.sealed, { id: l.sealId || l.id, openAt: l.openAt, pass }, await trueNow());
+export const peekInside = async (l, pass = '') => { if (!l.sealed) throw new Error('這封信的內容沒有一起過來，請從原本的裝置再同步一次'); return unseal(l.sealed, { id: l.sealId || l.id, openAt: l.openAt, pass }, await trueNow()); };
 /** 拆開，內容放回信裡 */
 export async function open(id, pass = '', inside) {
   const l = store.peek(id); if (!l || l.state !== 'sent') return l;
@@ -47,6 +48,7 @@ export function capsuleFrom(note) { return store.create('letter', { capsule: { t
 /** 朋友寄來的信檔放進信箱。看不懂的檔案丟白話錯誤 */
 export function receive(text) {
   const m = /<script type="application\/json" id="chizu-letter">([\s\S]*?)<\/script>/.exec(text); let d; try { d = JSON.parse(m[1]); } catch { throw new Error('這不是芝芝的信檔，請選朋友寄來的那個 .html 檔案'); }
+  if (typeof d?.sealed?.box !== 'string' || !(Date.parse(d.openAt) > 0) || !d.id) throw new Error('這個信檔不完整，請對方重新傳一次');
   if (store.all('letter').some((l) => l.sealId === d.id)) throw new Error('這封信已經在信箱裡了');
   return store.create('letter', { state: 'sent', to: 'self', from: d.from || '朋友', sealId: d.id, sealed: d.sealed, openAt: d.openAt, sentAt: d.sentAt, paper: d.paper, stamp: d.stamp, face: d.face }, { label: '收進信箱' });
 }

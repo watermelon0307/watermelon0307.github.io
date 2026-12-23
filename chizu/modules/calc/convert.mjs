@@ -3,7 +3,7 @@ import { html, useState, useRef } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Icon, IconBtn, Btn, Select, Chip, toast, copyText, confirm, cx } from '../../core/ui.mjs';
-import { UNIT_KINDS, CURRENCIES, convert, parseUnit } from '../../calc/units.mjs';
+import { CURRENCIES, UNIT_KINDS, convert, parseUnit } from '../../calc/units.mjs';
 import { rateBook, rateNote, rateOf, updateRates } from './rates.mjs';
 import { editRates } from './rate-sheet.mjs';
 import { Shell, toNumber } from './parts.mjs';
@@ -44,7 +44,7 @@ function Pair({ kind }) {
   const row = (u) => html`<li key=${u.id} class=${u.id === s.to ? 'is-on' : ''}><button type="button" disabled=${kind.id === 'currency' && u.value === null} onClick=${() => put({ to: u.id, ...(reverse && base !== null ? { a: String(Number(base.toPrecision(12))), b: null } : {}) })}><span>${u.name}</span><b>${u.value === null ? '—' : showAmount(u.value)}</b></button>${u.value !== null && html`<${IconBtn} n="copy" size="s" label=${'複製' + u.name} onClick=${async () => { if (await copyText(String(Number(u.value.toPrecision(12))))) toast('複製好了', { ms: 1400 }); }} />`}</li>`;
   return html`<div class="cl-pair">${Side({ side: 'a' })}<button type="button" class="cl-swap" aria-label="兩邊對調" title="對調" onClick=${swap}><${Icon} n="arrow-up-down" /></button>${Side({ side: 'b' })}</div>
     ${book ? html`<div class="cl-ratebar"><span>${book.at ? rateNote(book) : '先填匯率，或從網路抓今天的。'}</span><${Btn} size="s" kind="plain" onClick=${editRates}>自己填</${Btn}><${Btn} size="s" icon="rotate-cw" busy=${busy} onClick=${update}>更新</${Btn}></div>` : typed !== null && other !== null && html`<p class="cl-by">1 ${nameOf(s.from)} ＝ ${kind.id === 'temperature' ? '—' : showAmount(turn(kind.id, 1, s.from, s.to))} ${nameOf(s.to)}</p>`}
-    <section class="cl-units"><h2>其他單位</h2><ul>${common.map(row)}${all && rest.map(row)}</ul>${rest.length > 0 && html`<${Btn} size="s" kind="plain" icon=${all ? 'chevron-up' : 'chevron-down'} onClick=${() => setAll(!all)}>${all ? '收起來' : `還有 ${rest.length} 種`}</${Btn}>`}</section>`;
+    <section class="cl-units"><h2>${kind.id === 'currency' ? '其他幣別' : '其他單位'}</h2><ul>${common.map(row)}${all && rest.map(row)}</ul>${rest.length > 0 && html`<${Btn} size="s" kind="plain" icon=${all ? 'chevron-up' : 'chevron-down'} onClick=${() => setAll(!all)}>${all ? '收起來' : `還有 ${rest.length} 種`}</${Btn}>`}</section>`;
 }
 
 export default function ConvertTab({ rest }) {

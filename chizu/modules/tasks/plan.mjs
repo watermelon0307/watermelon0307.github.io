@@ -27,6 +27,8 @@ export function slotsOf(date = today()) {
   const out = { big: [], mid: [], small: [] }; for (const t of live()) if (t.slot?.date === date && t.status !== 'cancelled') out[t.slot.size]?.push(t);
   for (const k in out) out[k].sort((a, b) => (a.slot.order || 0) - (b.slot.order || 0)); return out;
 }
+// 接下來做哪件：先看今天排好的 1-3-5（大事在前），再看其他該做的
+export const upNext = (date = today()) => [...Object.values(slotsOf(date)).flat().filter((t) => ready(t) && !doneFor(t, date)), ...candidates(date)];
 // 過期的不改期限：它本來就在今天的清單裡，改了就看不出已經晚了
 const slotPatch = (t, size, order, date) => ({ slot: { date, size, order }, ...(!isLate(t) && dayOf(t) !== date && t.due !== date && { ...dayPatch(t, date) }) });
 export const putSlot = (id, size, date = today(), order) => { const n = slotsOf(date)[size].filter((t) => t.id !== id); return store.tx('排進今天的 1-3-5', () => { const at = order ?? n.length; n.forEach((t, i) => store.update(t.id, { slot: { ...t.slot, order: i < at ? i : i + 1 } })); store.update(id, slotPatch(store.peek(id), size, at, date)); }); };

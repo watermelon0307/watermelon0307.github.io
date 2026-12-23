@@ -16,10 +16,10 @@ function Dupes({ close }) {
   const g = groups?.[i], notes = g ? g.ids.map((id) => store.get(id)).filter((n) => n && !n.deletedAt) : [];
   // 預設留寫得最多的那一則
   useEffect(() => { setKeep(notes.slice().sort((a, b) => wordsOf(b).length - wordsOf(a).length)[0]?.id || null); }, [g]);
-  if (!groups) return html`<div class="cz-pad nt-dupe"><${Progress} /><p class="cz-dim">正在比對每一則的內容…</p></div>`;
+  if (!groups) return html`<div class="nt-dupe"><${Progress} /><p class="cz-dim">正在比對每一則的內容…</p></div>`;
   if (!g) return html`<${Empty} icon="circle-check" title=${groups.length ? '都看完了' : '沒有重複的筆記'} text=${groups.length ? '' : '內容很像的筆記會列在這裡。'} action=${html`<${Btn} onClick=${() => close()}>好</${Btn}>`} />`;
   const next = () => setI(i + 1);
-  return html`<div class="cz-pad nt-dupe"><p class="cz-dim">第 ${i + 1} 組，共 ${groups.length} 組・${g.type === 'copy' ? '內容幾乎一樣' : '看起來在寫同一件事'}</p>
+  return html`<div class="nt-dupe"><p class="cz-dim">第 ${i + 1} 組，共 ${groups.length} 組・${g.type === 'copy' ? '內容幾乎一樣' : '看起來在寫同一件事'}</p>
     ${notes.map((n) => html`<button type="button" key=${n.id} class=${cx('nt-dupe-i', keep === n.id && 'is-on')} aria-pressed=${keep === n.id} onClick=${() => setKeep(n.id)}><b>${nameOf(n)}${keep === n.id && html`<small>留這一則</small>`}</b><p>${previewOf(n)}</p><span>${fmtRelDay(dateOf(n.updatedAt))}改過・${wordsOf(n).length} 字・${folderPath(homeOf(n))}</span></button>`)}
     <div class="nt-dupe-a"><${Btn} kind="primary" block onClick=${() => { keepOne(keep, notes.map((n) => n.id)); toast('留下一則了', { undo: true }); next(); }}>留下選的，其他丟到垃圾桶</${Btn}>
       <div><${Btn} icon="git-merge" onClick=${async () => { if (await askMerge(notes.map((n) => n.id))) close(); }}>合併成一則</${Btn}><${Btn} kind="plain" onClick=${() => { notDupes(notes.map((n) => n.id)); next(); }}>不是重複</${Btn}><${Btn} kind="plain" onClick=${() => { close(); go('#/notes/' + keep); }}>打開看</${Btn}></div></div></div>`;

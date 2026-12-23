@@ -5,7 +5,7 @@ import { usePane } from '../../../core/router.mjs';
 import { today, nowISO, fmtDate, fmtAgo } from '../../../core/time.mjs';
 import { keywords } from '../../../text/index.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
-import { Page, List, Row, Btn, IconBtn, Empty, Card, Select, Input, Icon, toast, loadCSS, menu } from '../../../core/ui.mjs';
+import { Page, List, Row, Btn, IconBtn, Empty, Card, Select, Input, Icon, toast, loadCSS } from '../../../core/ui.mjs';
 import { Chizu } from '../../../mascot/index.mjs';
 import { nameOf, previewOf, folders, folderPath, dayOf, createNote, iconOfNote, wordsOf } from '../data.mjs';
 import { halfDone, pickPair, sparkQuestions, pastDays } from './logic.mjs';
@@ -50,4 +50,3 @@ function AskAll({ pane, query }) {
 }
 const PAGES = { ask: AskAll, unfinished: Unfinished, spark: Spark, memories: Memories };
 export default function More({ path, query = {} }) { const pane = usePane(), key = [].concat(typeof path === 'string' ? path.split('/') : path || []).find((x) => PAGES[x]) || 'ask'; return html`<${PAGES[key]} pane=${pane} query=${query} />`; }
-export { menu };

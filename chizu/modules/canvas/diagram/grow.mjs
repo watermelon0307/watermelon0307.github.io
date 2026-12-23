@@ -3,6 +3,7 @@
 //   relayout(doc, { dir, root }) → patches
 import { arrange, arrangeMind, sizeFor, mindLook, mindSize, lookFor } from './place.mjs';
 import { mindRootOf } from './read.mjs';
+import { aim } from './aim.mjs';
 
 const set = (id, value) => ({ op: 'set', kind: 'node', id, value });
 const moves = (doc, at) => { const node = new Map(doc.nodes.map((n) => [n.id, n])), out = []; for (const [id, b] of at) { const n = node.get(id); if (n && (Math.abs(n.x - b.x) > 0.5 || Math.abs(n.y - b.y) > 0.5 || (n.type === 'frame' && (Math.abs(n.w - b.w) > 0.5 || Math.abs(n.h - b.h) > 0.5)))) out.push(set(id, n.type === 'frame' ? b : { x: b.x, y: b.y })); } return out; };
@@ -22,10 +23,11 @@ export function grow(doc, id, how, { dir = 'TB', auto = true, newId }) {
   const edge = from && { id: newId('e'), from: { node: from.id }, to: { node: nid }, kind: link?.kind || doc.edges.find((e) => e.from.node === from.id)?.kind || (at.data?.role ? 'curve' : 'elbow'), arrow: 'end', label: from.data?.shape === 'diamond' ? branchName(doc, from.id) : '', color: 'ink-3' };
   const next = { nodes: [...doc.nodes, node], edges: edge ? [...doc.edges, edge] : doc.edges };
   let patches = [];
-  if (auto) { const to = arrange(next, { dir }); Object.assign(node, pick(to.get(nid))); patches = moves(doc, to); }
+  if (auto) { const to = arrange(next, { dir }); Object.assign(node, pick(to.get(nid))); patches = [...moves(doc, to), ...aim(doc, { dir, at: to })]; }
+  if (edge && !at.data?.role) { const now = auto ? aim(next, { dir, at: arrangedOf(next, patches) }) : aim(next, { dir }), mine = now.find((p) => p.id === edge.id); if (mine) Object.assign(edge, mine.value); }
   return { id: nid, patches: [{ op: 'add', kind: 'node', id: nid, value: node }, ...(edge ? [{ op: 'add', kind: 'edge', id: edge.id, value: edge }] : []), ...patches] };
 }
-const pick = (b) => (b ? { x: b.x, y: b.y } : {});
+const pick = (b) => (b ? { x: b.x, y: b.y } : {}), arrangedOf = (doc, patches) => new Map(patches.filter((p) => p.kind === 'node').map((p) => [p.id, p.value]));
 function blank(like, id, doc) {
   const z = Math.max(0, ...doc.nodes.map((n) => n.z || 0)) + 1;
   if (like?.type === 'sticky') return { id, type: 'sticky', w: like.w, h: like.h, z, data: { text: '' }, style: { ...like.style } };
@@ -58,7 +60,7 @@ function growMind(doc, at, how, newId) {
 export function relayout(doc, { dir = 'TB', ids = null, type } = {}) {
   const minds = doc.nodes.filter((n) => n.data?.mind && !doc.edges.some((e) => e.mind && e.to.node === n.id));
   if (minds.length && !ids) return minds.flatMap((r) => moves(doc, arrangeMind(doc, r.id)));
-  return moves(doc, arrange(doc, { dir, ids, type }));
+  const at = arrange(doc, { dir, ids, type }); return [...moves(doc, at), ...aim(doc, { dir, at, only: ids && new Set(ids) })];
 }
 /** 字改了之後：形狀要不要跟著變大（只會變大，不會把人拉大的縮回去） */
 export function refit(node) {

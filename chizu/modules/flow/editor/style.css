@@ -15,6 +15,8 @@
 .fe-on { display: inline-flex; align-items: center; gap: 8px; flex: none; padding: 0 4px; font-size: var(--fs-s); color: var(--ink-2); cursor: pointer; }
 .is-mid .fe-dry { width: 40px; padding: 0; } .fe-top .is-ai { color: var(--ai); }
 .is-narrow .fe-top { gap: 2px; padding: 0 4px; border-bottom: 0; } .is-narrow .fe-top-t { gap: 4px; } .is-narrow .fe-top-t > .cz-edit { margin-left: 0; padding: 4px; } .is-narrow .fe-ver { display: none; } .is-narrow .fe-run { --h: 36px; padding: 0 12px; margin: 0 2px; }
+/* 並排時右邊那格的右上角是「放大、關掉」，工具列讓出位置並對齊 */
+.sh-second .fe-top { padding-top: 12px; padding-right: calc(var(--pane-end) + 16px); }
 .fe-sub { grid-area: sub; display: flex; align-items: center; gap: 4px; padding: 4px 16px 8px; border-bottom: 1px solid var(--line-2); background: var(--surface); }
 
 /* ---------- 畫布 ---------- */

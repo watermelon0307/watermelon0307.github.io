@@ -10,7 +10,7 @@ const RO = { readonly: true }, one = (k) => ({ read: (o) => (o[k] ? [o[k]] : [])
 const opts = (list) => list.map(([id, name, color, more]) => ({ id, name, color, ...more }));
 const TITLE = F('title', '名稱', 'text', { main: true }), TAGS = F('tags', '標籤', 'tags'), STAMPS = [F('created', '建立時間', 'created'), F('updated', '修改時間', 'updated')];
 const STATUS_TONE = { todo: 'gray', doing: 'cheese', waiting: 'taro', done: 'matcha', cancelled: 'cocoa' }, PRIO_TONE = { critical: 'red', high: 'caramel', normal: 'sea', low: 'gray' }, CAT_TONE = { study: 'taro', work: 'sea', life: 'matcha', create: 'caramel', fun: 'strawberry', other: 'gray' };
-const PRIORITY = F('priority', '優先', 'select', { options: PRIORITIES.map((p) => ({ id: p.id, name: p.name, color: PRIO_TONE[p.id] })), write: (o, v) => ({ priority: v || 'normal' }) });
+const PRIORITY = F('priority', '優先', 'select', { quiet: 'normal', options: PRIORITIES.map((p) => ({ id: p.id, name: p.name, color: PRIO_TONE[p.id] })), write: (o, v) => ({ priority: v || 'normal' }) });
 const CATEGORY = F('category', '分類', 'select', { options: CATEGORIES.map((c) => ({ id: c.id, name: c.name, color: CAT_TONE[c.id] })) });
 const dateTime = (d, t) => ({ read: (o) => (o[d] ? (o[t] ? atISO(o[d], o[t]) : o[d]) : null), write: (o, v) => ({ [d]: v ? dateOf(v) : null, [t]: v && hasTime(v) ? timeOf(v) : null }) });
 const ratio = (list, done) => (list?.length ? Math.round((list.filter(done).length / list.length) * 100) : null);

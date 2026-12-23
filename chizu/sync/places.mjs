@@ -2,6 +2,7 @@
 //   how: 'sync'  多台裝置同步、有還原點、可以加密（預設）
 //        'files' 看得懂的檔案：Markdown、JSON、附件，只從芝芝寫過去（GitHub 適合這種）
 //        'vault' Obsidian 的筆記庫
+import { sendSafe } from './safebox.mjs';
 import { signal } from '../core/lib.mjs';
 import { store, ready } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
@@ -32,7 +33,9 @@ export const setDeviceName = (v) => settings.set('sync.name', String(v || '').tr
 
 // ── 地點 ──
 const keyName = (id) => 'sync.' + id, join = (...p) => p.filter(Boolean).join('/');
-export const nameOf = (p) => p.name || connection(p.connId)?.name || '連線已移除', serviceOfPlace = (p) => serviceOf(connection(p.connId)?.service);
+// 同一個連線放了兩種，名稱後面加上放法，才分得出來
+const HOW_NAME = { files: '看得懂的檔案', vault: 'Obsidian' }, twice = (p) => places.value.some((x) => x.id !== p.id && x.connId === p.connId);
+export const nameOf = (p) => p.name || [connection(p.connId)?.name || '連線已移除', twice(p) && (HOW_NAME[p.how] || p.dir)].filter(Boolean).join('・'), serviceOfPlace = (p) => serviceOf(connection(p.connId)?.service);
 const onDisk = (p) => ['folder', 'obsidian'].includes(connection(p.connId)?.service);
 /** 還缺哪些權限：加地點之前要先講清楚 */
 export const lacking = (connId) => ['read', 'update', 'delete'].filter((l) => !connection(connId)?.allow?.includes(l));
@@ -61,7 +64,7 @@ export async function dropPlace(id) { stopPlace(id); await writePlaces((l) => l.
 export async function unlockPlace(id, words) { const p = peek(id), repo = new Repo({ files: filesOf(p.connId), root: join(p.dir, ROOT) }), card = await repo.card(); if (!card?.lock) return; await secrets.set(keyName(id), b64(await openLock(card.lock, words)), { note: `「${nameOf(p)}」備份的加密金鑰` }); await setPlace(id, { sealed: true }); await setStatus(id, { error: null }); }
 export async function newPass(id, pass) { const p = peek(id), repo = await repoOf(p), card = await repo.card(), dek = unb64(await secrets.use(keyName(id))); await repo.setLock(card, await changePass(card.lock, dek, pass)); }
 /** 那裡的東西整份不見了，從這台重新放一份 */
-export async function restartPlace(id) { const p = peek(id), old = p.sealed ? await repoOf(p) : null, repo = old || new Repo({ files: filesOf(p.connId), root: join(p.dir, ROOT) }); if (!(await repo.card())) { const lock = p.sealed ? await book.get('kv', 'lock:' + id) : null; if (p.sealed && !lock) throw new RepoError('加密設定也不見了，沒辦法用原來的密語', 'locked', ['把這個地點拿掉，再加一次並設定新的通關密語']); await repo.create({ id: 'lib_' + shortId(12), lock, at: nowISO() }); } await stateOf(id).clear(); return syncPlace(id, { manual: true }); }
+export async function restartPlace(id) { const p = peek(id), old = p.sealed ? await repoOf(p) : null, repo = old || new Repo({ files: filesOf(p.connId), root: join(p.dir, ROOT) }); if (!(await repo.card())) { const lock = p.sealed ? await book.get('kv', 'lock:' + id) : null; if (p.sealed && !lock) throw new RepoError('加密設定也不見了，沒辦法用原來的密語', 'locked', ['把這個地點拿掉，再加一次並設定新的通關密語']); await repo.create({ id: 'lib_' + shortId(12), lock, at: nowISO() }); } await stateOf(id).clear(); await setStatus(id, { safe: null }); return syncPlace(id, { manual: true }); }
 
 // ── 跑一次 ──
 const plain = (e) => ({ message: e?.message || '出了一點問題', steps: e?.steps || [], code: e?.code || 'error' });
@@ -70,7 +73,8 @@ const WAIT = ['auth', 'expired', 'locked', 'gone', 'empty', 'missing', 'denied',
 async function runSync(p, { point, signal, report }) {
   const repo = await repoOf(p, signal), e = new Engine({ repo, local: appLocal, state: stateOf(p.id), rules: rulesOf(p), name: deviceName(), report, canDelete: true }), out = await e.run({ point }), files = [...e.files.values()].filter((f) => f.up && !f.big);
   if (repo.box && e.card?.lock) await book.set('kv', 'lock:' + p.id, e.card.lock);
-  return { ...out, count: [...e.rows.values()].filter((r) => r.s && !r.s.deletedAt && r.s.kind !== 'conflict').length, files: files.length, bytes: files.reduce((n, f) => n + f.size, e.meta.base?.size || 0), devices: Object.values(e.meta.heads).map((h) => ({ name: h.name, at: h.at, me: h.dev === e.meta.dev })), pointAt: e.meta.base?.at || null, moved: repo.moved };
+  const safe = p.secret && repo.box ? await sendSafe(repo, e.meta.dev, deviceName(), p.status?.safe) : p.status?.safe || null;
+  return { ...out, safe, count: [...e.rows.values()].filter((r) => r.s && !r.s.deletedAt && r.s.kind !== 'conflict').length, files: files.length, bytes: files.reduce((n, f) => n + f.size, e.meta.base?.size || 0), devices: Object.values(e.meta.heads).map((h) => ({ name: h.name, at: h.at, me: h.dev === e.meta.dev })), pointAt: e.meta.base?.at || null, moved: repo.moved };
 }
 const HOW = { sync: runSync, files: async (p, x) => (await import('./tree.mjs')).runTree(p, x), vault: async (p, x) => (await import('./vault.mjs')).runVault(p, x) };
 const locked = (id, fn) => (typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('chizu-sync:' + id, { ifAvailable: true }, (l) => (l ? fn() : { ok: true, elsewhere: true })) : fn());
@@ -84,7 +88,7 @@ export function syncPlace(id, { point = false } = {}) {
     try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false && !onDisk(p)) throw new RepoError('現在沒有網路', 'offline', ['改過的都還在這台，連上網路會自動放上去']);
       const r = await HOW[p.how](p, { point, signal: stop.signal, report: report(id) }), at = nowISO(); sentTo.set(id, upTo);
-      await setStatus(id, { ok: true, at, error: null, fails: 0, retryAt: null, count: r.count, bytes: r.bytes, files: r.files, devices: r.devices || null, gap: r.gap || null, skipped: r.skipped || 0, waiting: r.waiting || 0, pointAt: r.pointAt || null, notes: r.notes || null, healed: r.healed || 0 }); return { ok: true, at, ...r };
+      await setStatus(id, { ok: true, at, error: null, fails: 0, retryAt: null, count: r.count, bytes: r.bytes, files: r.files, devices: r.devices || null, gap: r.gap || null, skipped: r.skipped || 0, waiting: r.waiting || 0, pointAt: r.pointAt || null, notes: r.notes || null, healed: r.healed || 0, safe: r.safe || null }); return { ok: true, at, ...r };
     } catch (e) {
       if (stop.signal.aborted) { await setStatus(id, { retryAt: null }); return { ok: false, stopped: true, error: { message: '已經停止，下次會接著做', steps: [], code: 'stopped' } }; }
       const error = plain(e), fails = (peek(id)?.status?.fails || 0) + 1, again = !WAIT.includes(error.code) && (canRetry(e) || fails < 4) ? [1, 5, 15, 60][Math.min(fails - 1, 3)] * 60000 : 0; if (!e?.code) console.warn('同步沒有成功', e);

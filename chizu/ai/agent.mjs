@@ -12,7 +12,7 @@ import { chat, pickProvider, aiReady, AIError } from './providers.mjs';
 import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
-import { plan, lookup } from './rules.mjs';
+import { plan, lookup, aim } from './rules.mjs';
 
 const MAX_STEPS = 12, META = ['find_tools', 'use_tool', 'ask_user', 'search_all', 'get_object', 'open_page'];
 const grams = (s) => { const t = String(s).toLowerCase(), out = new Set(t.match(/[a-z0-9]{2,}/g) || []); const h = t.replace(/[^\u3400-\u9fff\u3040-\u30ff]/g, ' '); for (const w of h.split(/\s+/)) for (let i = 0; i < w.length - 1; i++) out.add(w.slice(i, i + 2)); return out; };
@@ -55,7 +55,7 @@ export class Session {
     const ai = 'm' + shortId(8); this.ctl = new AbortController(); this.busy.value = true;
     this.messages.value = [...this.messages.peek(), { id: ai, role: 'ai', who: this.persona.peek(), parts: [], at: nowISO(), state: 'run', via: null }]; this.#store();
     try {
-      const simple = !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
+      const simple = this.over?.tools?.mode !== 'none' && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
       if (quick.length && quick.every((p) => p.score >= 0.92 && !p.ask?.length)) await this.#rules(ai, u, quick);
       else if (aiReady(this.use)) await this.#model(ai, u);
       else await this.#rules(ai, u, quick.length ? quick : null);
@@ -125,9 +125,18 @@ export class Session {
       if (r.error && j.error) this.#say(ai, j.error); else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);
     }
     if (plans.length) return;
-    const hits = await lookup(u.text).catch(() => []);
-    if (hits.length) { this.#say(ai, `找到 ${hits.length} 筆可能有關的內容：`); this.#push(ai, { t: 'objects', id: shortId(6), ids: hits.map((h) => h.id) }); } else this.#say(ai, '我現在用的是離線規則，聽得懂的事比較有限。');
-    this.#push(ai, { t: 'help', id: shortId(6) });
+    const { kind, what } = (await aim(u.text)) || {}, edits = kind === 'change' || kind === 'drop', { recall, named } = await import('./recall.mjs'), seen = !kind || kind === 'find' ? await recall(what || u.text) : null, show = (l) => this.#push(ai, { t: 'objects', id: shortId(6), ids: l.map((o) => o.id) });
+    if (seen) { this.#say(ai, seen.total ? `${seen.title}有 ${seen.total} 筆${seen.total > seen.list.length ? `，先列出 ${seen.list.length} 筆` : ''}：` : `${seen.title}：一筆都沒有。`); if (seen.total) show(seen.list); return; }
+    const hits = kind === 'write' ? [] : await (edits ? named(what) : lookup(what || u.text)).catch(() => []);
+    // 要改、要刪的東西找不到，或是要寫東西卻沒有模型：照實說，再問要不要先記下來
+    if (!hits.length && (edits || kind === 'write') && registry.has('create_task')) {
+      const note = kind === 'write' && registry.has('create_note'); this.#say(ai, kind === 'write' ? '要我寫內容，得先接上一個模型。' : `沒有找到「${what}」，所以什麼都沒有改。`);
+      const v = await this.askUser(ai, '要先把這句話記下來嗎？', [note && '開一則空白筆記', '加成待辦', !note && '放進收件箱', '不用'].filter(Boolean)), use = { 開一則空白筆記: ['create_note', { title: what }], 加成待辦: ['create_task', { title: u.text, parsed: true }], 放進收件箱: ['add_inbox', { text: u.text }] }[v?.label ?? v];
+      if (use) await this.#call(ai, { id: 'c' + shortId(8), name: use[0], args: use[1] }, persona); else if (typeof v === 'string' && v.trim() && v !== '不用') return this.#rules(ai, { ...u, text: v.trim() });   // 換一句話說
+      return;
+    }
+    if (hits.length) { this.#say(ai, edits ? '是不是這個？沒有模型時，這一種我還不會直接改，點進去就能改：' : `找到 ${hits.length} 筆可能有關的內容：`); show(hits); return; }
+    this.#say(ai, kind === 'find' ? `沒有找到「${what}」。換個說法，或少打幾個字再試試。` : '我現在用的是離線規則，聽得懂的事比較有限。'); if (kind !== 'find') this.#push(ai, { t: 'help', id: shortId(6) });
   }
   // ---- 存檔 ----
   #store() {

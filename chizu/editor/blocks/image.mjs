@@ -42,8 +42,9 @@ const ALIGN = [['left', '靠左', 'align-start-vertical'], ['center', '置中', 
 const alignOf = (b) => (b.align === 'left' || b.align === 'right' ? b.align : 'center');
 
 function ImageBlock({ block, update, api, readOnly, selected }) {
-  const box = useRef(), [live, setLive] = useState(null), [cap, setCap] = useState(false), [swap, setSwap] = useState(false);
+  const box = useRef(), [room, setRoom] = useState(0), [live, setLive] = useState(null), [cap, setCap] = useState(false), [swap, setSwap] = useState(false);
   const has = !!(block.blobId || block.url), align = alignOf(block), w = live ?? block.w ?? 100, zoom = () => lightbox([lightItem(block)]);
+  useEffect(() => { if (!box.current) return undefined; const ro = new ResizeObserver(([e]) => setRoom(Math.round(e.contentRect.width))); ro.observe(box.current); return () => ro.disconnect(); }, [has, swap]);
   const tap = useSecondTap(selected, readOnly, zoom);
   const put = async (files) => {
     const [first, ...rest] = await Promise.all(files.map(fromFile));
@@ -69,10 +70,11 @@ function ImageBlock({ block, update, api, readOnly, selected }) {
     w < 100 && { label: '放回滿版', icon: 'move-horizontal', run: () => update({ w: 100 }, { label: '調整圖片大小' }) },
     { label: '下載', icon: 'download', run: () => saveFile(block) }
   ];
-  return html`<${Box} kind="image" class=${cx('al-' + align, live && 'is-sizing')} ...${{ selected, readOnly }}>
+  const all = room || 720, shown = Math.min(all, w >= 100 && block.nw ? block.nw : (all * w) / 100), slim = shown < 210;      // 圖太窄，工具放到旁邊才不會把圖蓋住
+  return html`<${Box} kind="image" class=${cx('al-' + align, live && 'is-sizing', slim && 'is-slim')} ...${{ selected, readOnly }}>
     <figure ref=${box}><div class="eb-img-w" style=${style}>
       <div class="eb-img" ...${tap}><${Picture} item=${block} onReady=${(el) => { if (!readOnly && !block.nw && el.naturalWidth) update({ nw: el.naturalWidth, nh: el.naturalHeight }, { merge: 'size' + block.id }); }} /></div>
-      ${!readOnly && html`${align !== 'left' && grip('l')}${align !== 'right' && grip('r')}${live && html`<span class="eb-rs-n">${Math.round(live)}%</span>`}
+      ${!readOnly && html`${shown > 40 && html`${align !== 'left' && grip('l')}${align !== 'right' && grip('r')}`}${live && html`<span class="eb-rs-n">${Math.round(live)}%</span>`}
         <div class="eb-tl" role="toolbar" aria-label="圖片工具">
           <${Tool} n=${ALIGN.find((x) => x[0] === align)[2]} label="對齊" aria-haspopup="menu" onClick=${(e) => menu(e.currentTarget, ALIGN.map(([v, label, icon]) => ({ label, icon, checked: v === align, run: () => update({ align: v }, { label: '圖片對齊' }) })))} />
           <${Tool} n="text-cursor-input" label="說明" on=${!!(cap || block.caption)} onClick=${() => setCap(true)} />

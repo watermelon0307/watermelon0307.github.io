@@ -2,7 +2,7 @@
 import { diffBlocks } from '../../../text/index.mjs';
 import { similarity } from '../../../text/diff.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
-import { askModel, toBlocksOf, mdOf, ready } from './engine.mjs';
+import { askModel, toBlocksOf, ready } from './engine.mjs';
 import { flat, tidyBlocks, TEXTY } from './logic.mjs';
 import { findTasks } from './extract.mjs';
 
@@ -68,4 +68,3 @@ export const EDITS = {
   own: { name: '我的指令', doing: '處理', run: async (note, part, o, opts) => { const md = await askModel(note, `${o.prompt}\n\n輸出 Markdown。`, { ...opts, blocks: part }); return o.add ? toBlocksOf(md) : back(part, md); } }
 };
 export const changed = (before, after) => diffBlocks(before, after).some((d) => d.op !== 'same');
-export { mdOf };

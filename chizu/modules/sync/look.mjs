@@ -5,7 +5,7 @@ import { nameOf, waitingOf, sizeText } from '../../sync/index.mjs';
 export const ago = (at) => (at ? fmtAgo(at) : '還沒有');
 /** 今天 14:20、昨天 09:05、5 月 1 日 */
 export const when = (at) => { if (!at) return ''; const d = typeof at === 'number' ? new Date(at) : toDate(at); return `${fmtRelDay(dateOf(toISO(d)))} ${hm(d)}`; };
-export const HOWS = { sync: { name: '同步與備份', icon: 'cloud-arrow-up', text: '幾台裝置都會一樣，也能回到以前。可以加密' }, files: { name: '看得懂的檔案', icon: 'folder-open', text: '筆記是 Markdown，其他是 JSON，只從這台寫過去' }, vault: { name: 'Obsidian 筆記', icon: 'file-text', text: '只放筆記，寫進筆記庫裡的一個資料夾' } };
+export const HOWS = { sync: { name: '同步與備份', icon: 'cloud-arrow-up', text: '幾台裝置都會一樣，也能回到以前。可以加密' }, files: { name: '看得懂的檔案', icon: 'folder-open', text: '筆記是 Markdown，其他是 JSON' }, vault: { name: 'Obsidian 筆記', icon: 'file-text', text: '只放筆記，寫進筆記庫裡的一個資料夾' } };
 const WAIT_USER = ['auth', 'expired', 'locked', 'gone', 'empty', 'missing', 'denied', 'forbidden', 'setup', 'quota', 'broken', 'brake'];
 export const needsYou = (p) => p.status?.error && WAIT_USER.includes(p.status.error.code);
 

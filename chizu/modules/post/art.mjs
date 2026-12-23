@@ -22,9 +22,10 @@ export const markSVG = (iso) => `<g fill="none" stroke="currentColor" stroke-wid
 export const Postmark = ({ iso, fresh }) => html`<svg class=${cx('po-mark', fresh && 'is-fresh')} viewBox="0 0 98 56" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: markSVG(iso) }} />`;
 
 // 信封正面
-export function Envelope({ l, mark, fresh, size }) {
+/** to 換掉信封上的收件人（小工具的信封很小，只寫「給我」） */
+export function Envelope({ l, mark, fresh, size, to }) {
   const from = l.from ? `${l.from}寄` : l.sentAt ? dayText(l.sentAt) + '寄' : '';
-  return html`<div class=${cx('po-env', size && 'is-' + size)} data-paper=${l.paper}><span class="po-to"><small>給</small><b>${size === 's' && !l.toName && !l.from && l.openAt ? `${+l.openAt.slice(0, 4)}.${+l.openAt.slice(5, 7)}.${+l.openAt.slice(8, 10)} 的我` : addressOf(l)}</b></span>${from && html`<span class="po-from">${from}</span>`}<${Stamp} id=${l.stamp} />${mark && html`<${Postmark} iso=${l.sentAt || mark} fresh=${fresh} />`}</div>`;
+  return html`<div class=${cx('po-env', size && 'is-' + size)} data-paper=${l.paper}><span class="po-to"><small>給</small><b>${to || (size === 's' && !l.toName && !l.from && l.openAt ? `${+l.openAt.slice(0, 4)}.${+l.openAt.slice(5, 7)}.${+l.openAt.slice(8, 10)} 的我` : addressOf(l))}</b></span>${from && html`<span class="po-from">${from}</span>`}<${Stamp} id=${l.stamp} />${mark && html`<${Postmark} iso=${l.sentAt || mark} fresh=${fresh} />`}</div>`;
 }
 // 信封背面：蓋子會翻開，信紙滑出來
 export const EnvelopeBack = ({ l, opening }) => html`<div class=${cx('po-back', opening && 'is-open')} data-paper=${l.paper} aria-hidden="true"><i class="po-in" /><i class="po-slip" /><i class="po-pocket" /><i class="po-flap" /></div>`;

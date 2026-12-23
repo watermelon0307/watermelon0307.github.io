@@ -7,6 +7,7 @@ import { canShareWithAI } from '../../core/registry.mjs';
 import { fmtDate, today, dateOf } from '../../core/time.mjs';
 import { play } from '../../core/sound.mjs';
 import { usePlace, wrapData } from '../../ai/context.mjs';
+import { has } from '../../core/find.mjs';
 import { aiReady, complete } from '../../ai/agent.mjs';
 import { Page, Btn, IconBtn, Input, Area, Search, Empty, Field, Toggle, List, Row, menu, objectMenu, sheet, toast, reduced, useMore, cx } from '../../core/ui.mjs';
 import { spanText } from '../countdown/days.mjs';
@@ -52,7 +53,7 @@ function Pair({ pair, pane, onBack, onSwap, onDone }) {
     <div class="cz-line bt-end"><${Btn} kind="plain" icon="shuffle" onClick=${onSwap}>換一張</${Btn}>${can && html`<${Btn} kind="plain" icon="sparkles" busy=${busy} onClick=${help}>請芝芝說一個</${Btn}>`}<span class="sp" /><${Btn} disabled=${!text.trim()} onClick=${() => { const n = grow(pair, text.trim()); toast('長成一則筆記了', { undo: true }); pane.go('#/notes/' + n.id); }}>延伸成筆記</${Btn}><${Btn} kind="primary" disabled=${!text.trim()} onClick=${keep}>丟回瓶子</${Btn}></div></${Page}>`;
 }
 function openInside(pane) {
-  sheet(({ close }) => { const [q, setQ] = useState(''), list = ideas().filter((o) => !q || o.content.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [n, more] = useMore(list.length, 40);
+  sheet(({ close }) => { const [q, setQ] = useState(''), list = ideas().filter((o) => has(o.content, q)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)), [n, more] = useMore(list.length, 40);
     return html`<div class="bt-list">${ideas().length > 8 && html`<${Search} value=${q} onInput=${setQ} placeholder="找一張紙條" />`}${list.length ? html`<${List}>${list.slice(0, n).map((o) => html`<${Row} key=${o.id} title=${o.content.split('\n')[0]} sub=${fmtDate(dateOf(o.createdAt))} onClick=${() => { close(); pane.go('#/bottle/' + o.id); }} end=${html`<${IconBtn} n="ellipsis" size="s" label="這張紙條" onClick=${(e) => menu(e.currentTarget, objectMenu(o, { hide: ['rename', 'dup'] }))} />`} />`)}${more}</${List}>` : html`<${Empty} small icon="milk" title=${q ? '沒有這張紙條' : '瓶子是空的'} />`}</div>`; }, { title: '瓶子裡有什麼', icon: 'milk' });
 }
 function openSources() { sheet(() => { const from = settings.get('bottle.from', []); return html`<div class="cz-form"><p class="cz-dim">打開後，放了一個月以上的舊東西也會被搖出來。</p>${SOURCES.map(([k, name]) => html`<${Field} key=${k} row label=${name}><${Toggle} label=${name} on=${from.includes(k)} onChange=${(on) => settings.set('bottle.from', on ? [...from, k] : from.filter((x) => x !== k))} /></${Field}>`)}</div>`; }, { title: '還可以撈到哪些', icon: 'waypoints', size: 's' }); }

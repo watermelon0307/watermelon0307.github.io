@@ -1,6 +1,8 @@
 // 圖片、聲音、影片：全部在這台裝置上處理，原本的檔案不會動，結果另存新檔。
 // 瀏覽器做不到的（存成 MP3、剪影片、開某些相機格式）會直接說，不會給一個壞掉的檔案。
 import { defineNode } from '../registry.mjs';
+import * as A from '../../modules/media/engine/audio.mjs';
+import { openVideo, seek } from '../../modules/media/engine/video.mjs';
 import { dropFiles, baseName, fileOf, saveFile } from './files.mjs';
 import { bullets, clampNum, clip, fail, joinParts, num, show, sizeText, stopped, toText } from './util.mjs';
 
@@ -73,23 +75,12 @@ defineNode({
 });
 
 // ---------- 聲音 ----------
-const MAX_DECODE = 480e6;
-const decode = async (f, rate = 44100) => {
-  if (f.size > MAX_DECODE) throw fail(`「${clip(f.name, 24)}」有 ${sizeText(f.size)}，太大了，瀏覽器放不下。先分成幾段再處理。`, 'limit'); const Ctx = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext; if (!Ctx) throw fail('這個瀏覽器不能處理聲音。', 'unsupported');
-  try { return await new Ctx(1, 1, rate).decodeAudioData(await f.blob.arrayBuffer()); } catch { throw fail(/^video\//.test(f.mime) ? `「${clip(f.name, 24)}」沒有聲音，或這個瀏覽器解不開它的聲音格式。` : `這個瀏覽器解不開「${clip(f.name, 24)}」的聲音格式。先轉成 MP3、M4A 或 WAV 再試。`, 'unsupported'); }
-};
-const channelsOf = (buf) => Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)), mono = (ch) => { if (ch.length < 2) return ch[0]; const out = new Float32Array(ch[0].length); for (const c of ch) for (let i = 0; i < out.length; i++) out[i] += c[i] / ch.length; return out; };
-/** 聲音 → 16 位元 WAV */
-export function wav(channels, rate) {
-  const n = channels[0].length, k = channels.length, buf = new ArrayBuffer(44 + n * k * 2), v = new DataView(buf), word = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
-  word(0, 'RIFF'); v.setUint32(4, 36 + n * k * 2, true); word(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, k, true); v.setUint32(24, rate, true); v.setUint32(28, rate * k * 2, true); v.setUint16(32, k * 2, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, n * k * 2, true);
-  const out = new Int16Array(buf, 44); for (let i = 0, at = 0; i < n; i++) for (let c = 0; c < k; c++) { const s = Math.max(-1, Math.min(1, channels[c][i])); out[at++] = s < 0 ? s * 32768 : s * 32767; } return new Blob([buf], { type: 'audio/wav' });
-}
+// 解碼、切段、開影片都在 modules/media/engine/，影音工作室用同一份
+const { decode, channelsOf, mono, voiced } = A;
+export const wav = A.wav;
 // 「90」「1:30」「1:02:03」→ 秒
 export const secondsOf = (v) => { const s = toText(v).trim(); if (!s) return null; const m = /^(?:(\d+):)?(?:(\d+):)?(\d+(?:\.\d+)?)$/.exec(s); if (!m) throw fail(`「${clip(s, 16)}」不是時間，請寫秒數或 1:30 這種樣子。`); const l = [m[1], m[2], m[3]].filter((x) => x !== undefined).map(Number); return l.reduce((a, b) => a * 60 + b, 0); };
 const len = (s) => { s = Math.round(s); return s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`; };
-// 頭尾小聲的部分。用 20 毫秒一格的音量看，門檻跟著整段的最大聲走
-function voiced(data, rate) { const w = Math.round(rate * 0.02); let peak = 0; const v = []; for (let i = 0; i < data.length; i += w) { let s = 0; const e = Math.min(data.length, i + w); for (let k = i; k < e; k++) s += data[k] ** 2; const r = Math.sqrt(s / (e - i)); v.push(r); if (r > peak) peak = r; } const min = Math.max(0.0015, peak * 0.03), a = v.findIndex((x) => x > min), b = v.findLastIndex ? v.findLastIndex((x) => x > min) : v.length - 1 - [...v].reverse().findIndex((x) => x > min); return a < 0 ? null : [Math.max(0, (a * w) / rate - 0.15), Math.min(data.length / rate, ((b + 1) * w) / rate + 0.25)]; }
 const AUDIO = { trim: '剪掉頭尾', normalize: '調整音量', convert: '轉成 WAV' };
 defineNode({
   type: 'audio.process', name: '處理聲音', desc: '剪一段、把音量調到剛好，或轉成 WAV', icon: 'audio-waveform', group: 'action', keywords: '錄音 音訊 剪輯 音量 轉檔 wav 靜音',
@@ -107,23 +98,15 @@ defineNode({
     if (op === 'trim') {
       const own = secondsOf(p.start) !== null || secondsOf(p.end) !== null, [a, b] = own ? [secondsOf(p.start) ?? 0, Math.min(secondsOf(p.end) ?? buf.duration, buf.duration)] : voiced(mono(ch), rate) || [0, 0]; if (!own && !b) throw fail('整段都沒有聲音，沒有東西可以留下。', 'empty'); if (a >= b) throw fail(`開始的時間要早於結束的時間，這段聲音長 ${len(buf.duration)}。`); ch = ch.map((c) => c.slice(Math.floor(a * rate), Math.ceil(b * rate)));
     }
-    if (op === 'normalize') { let peak = 0, sum = 0; for (const c of ch) for (let i = 0; i < c.length; i++) { const x = Math.abs(c[i]); if (x > peak) peak = x; sum += x * x; } if (peak < 1e-4) throw fail('整段都沒有聲音，沒有東西可以調。', 'empty'); const rms = Math.sqrt(sum / (ch[0].length * ch.length)), gain = Math.min(0.126 / rms, 0.89 / peak); ch = ch.map((c) => c.map((x) => x * gain)); }
+    if (op === 'normalize') ch = A.normalize(ch);
     const file = await saveFile(wav(ch, rate), `${baseName(f.name)}（${{ trim: '剪輯', normalize: '音量', convert: '轉檔' }[op]}）.wav`), seconds = Math.round((ch[0].length / rate) * 10) / 10; return { file, files: [file], seconds, text: `${file.name}：${len(seconds)}，${sizeText(file.size)}` };
   },
   undo: undoFiles
 });
 /** 太大的錄音切成一段一段（16 kHz 單聲道），在比較安靜的地方切，不會把字切成兩半 */
-export async function speechParts(f, ctx, minutes = 10) {
-  const buf = await decode(f, 16000), rate = buf.sampleRate, d = mono(channelsOf(buf)), size = Math.floor(minutes * 60 * rate), look = Math.floor(rate * 8), step = Math.floor(rate * 0.1), out = []; stopped(ctx?.signal);
-  for (let from = 0; from < d.length;) { let to = Math.min(d.length, from + size); if (to < d.length) { let low = Infinity, at = to; for (let i = to - look; i < to; i += step) { let s = 0; for (let k = i; k < i + step; k++) s += Math.abs(d[k]); if (s < low) { low = s; at = i + step / 2; } } to = Math.floor(at); } out.push({ blob: wav([d.subarray(from, to)], rate), name: `${baseName(f.name)}-${out.length + 1}.wav`, from: from / rate, seconds: (to - from) / rate }); from = to; } return out;
-}
+export const speechParts = (f, ctx, minutes = 10) => A.speechParts(f, { minutes, signal: ctx?.signal });
 
 // ---------- 影片 ----------
-const once = (el, ok, ms, signal) => new Promise((yes, no) => { const off = () => { clearTimeout(t); el.removeEventListener(ok, good); el.removeEventListener('error', bad); signal?.removeEventListener('abort', quit); }, good = () => { off(); yes(); }, bad = () => { off(); no(fail('這個瀏覽器播不了這種影片。先轉成 MP4（H.264）再試。', 'unsupported')); }, quit = () => { off(); no(Object.assign(new Error('已停止'), { name: 'AbortError', code: 'abort' })); }, t = setTimeout(() => { off(); no(fail('這段影片讀太久沒有反應，檔案可能壞了。', 'timeout')); }, ms); el.addEventListener(ok, good); el.addEventListener('error', bad); signal?.addEventListener('abort', quit); });
-async function openVideo(f, signal) {
-  const v = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' }), url = URL.createObjectURL(f.blob), close = () => { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); };
-  try { const loaded = once(v, 'loadeddata', 20000, signal); v.src = url; await loaded; if (!Number.isFinite(v.duration)) { const s = once(v, 'durationchange', 10000, signal); v.currentTime = 1e7; await s; v.currentTime = 0; await once(v, 'seeked', 10000, signal).catch(() => {}); } if (!v.videoWidth) throw fail(`「${clip(f.name, 24)}」沒有畫面。`, 'unsupported'); return { v, close }; } catch (e) { close(); throw e; }   // 直接錄下來的影片沒有寫長度，要先跳到最後才知道
-}
 const VIDEO = { frames: '擷取畫面', audio: '取出聲音' };
 defineNode({
   type: 'video.process', name: '處理影片', desc: '每隔一段擷取一張畫面，或把聲音取出來', icon: 'film', group: 'action', keywords: '影片 截圖 影格 畫面 聲音 音軌 字幕',
@@ -139,7 +122,7 @@ defineNode({
     if (p.op === 'audio') { const buf = await decode(f), file = await saveFile(wav(channelsOf(buf), buf.sampleRate), `${baseName(f.name)}（聲音）.wav`); return { files: [file], file, count: 1, seconds: Math.round(buf.duration), text: `從「${f.name}」取出 ${len(buf.duration)}的聲音，${sizeText(file.size)}` }; }
     const { v, close } = await openVideo(f, ctx.signal), files = []; try {
       const max = Math.round(clampNum(p.max, 12, 1, 60)), every = clampNum(p.everySeconds, 10, 0.2, 3600), all = Math.floor(v.duration / every) + 1, n = Math.min(max, all), gap = all > max ? v.duration / n : every, k = Math.min(1, clampNum(p.width, 1280, 160, 3840) / v.videoWidth); if (all > max) ctx.log?.(`影片長 ${len(v.duration)}，每 ${every} 秒一張會有 ${all} 張，改成平均取 ${n} 張`);
-      for (let i = 0; i < n; i++) { stopped(ctx.signal); const t = Math.min(i * gap, Math.max(0, v.duration - 0.05)); if (Math.abs(v.currentTime - t) > 0.01) { const s = once(v, 'seeked', 15000, ctx.signal); v.currentTime = t; await s; } const c = draw(Object.assign(v, { width: v.videoWidth, height: v.videoHeight }), v.videoWidth * k, v.videoHeight * k), m = `${String(Math.floor(t / 60)).padStart(2, '0')}-${String(Math.floor(t % 60)).padStart(2, '0')}${gap < 1 ? `.${Math.floor((t * 10) % 10)}` : ''}`; files.push({ ...(await saveFile(await toBlob(c, 'image/jpeg', 0.86), `${baseName(f.name)}（${m}）.jpg`)), at: Math.round(t * 10) / 10 }); ctx.progress?.((i + 1) / n); }
+      for (let i = 0; i < n; i++) { stopped(ctx.signal); const t = Math.min(i * gap, Math.max(0, v.duration - 0.05)); await seek(v, t, ctx.signal); const c = draw(Object.assign(v, { width: v.videoWidth, height: v.videoHeight }), v.videoWidth * k, v.videoHeight * k), m = `${String(Math.floor(t / 60)).padStart(2, '0')}-${String(Math.floor(t % 60)).padStart(2, '0')}${gap < 1 ? `.${Math.floor((t * 10) % 10)}` : ''}`; files.push({ ...(await saveFile(await toBlob(c, 'image/jpeg', 0.86), `${baseName(f.name)}（${m}）.jpg`)), at: Math.round(t * 10) / 10 }); ctx.progress?.((i + 1) / n); }
       return { files, file: files[0] || null, count: files.length, seconds: Math.round(v.duration), text: `從「${f.name}」擷取了 ${files.length} 張畫面` };
     } catch (e) { await dropFiles(files); throw e; } finally { close(); }
   },

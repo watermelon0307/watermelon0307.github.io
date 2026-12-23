@@ -3,7 +3,7 @@ import { html, useState, useRef } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { shortId } from '../../../core/id.mjs';
-import { sheet, Field, Input, Area, Btn, IconBtn, IconField, Seg, Icon, menu, toast, confirm, useSort, moveIn, cx } from '../../../core/ui.mjs';
+import { sheet, Field, Input, Area, Btn, IconBtn, IconField, Icon, menu, toast, confirm, useSort, moveIn } from '../../../core/ui.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
 import { EDITS } from './jobs.mjs';
 import { ready, askLong } from './engine.mjs';
@@ -59,4 +59,3 @@ function Edit({ r, close }) {
     <footer class="ntai-ft">${r.id && html`<${Btn} kind="plain" onClick=${async () => { if (await confirm({ title: `刪除「${r.name}」？`, ok: '刪除', danger: true })) { drop(r.id); close(); } }}>刪除</${Btn}>`}<${Btn} kind="primary" disabled=${!ok} onClick=${() => { save({ ...v, id: r.id || 'r_' + shortId(8), name: v.name.trim(), steps: v.steps.map(({ key, ...s }) => s) }); close(); }}>存起來</${Btn}></footer></div>`;
 }
 export const editRecipe = (r) => sheet(({ close }) => html`<${Edit} r=${r || { name: '', icon: 'wand-sparkles', steps: [{ do: 'prompt', text: '' }] }} close=${close} />`, { title: r ? '改指令' : '新的指令', size: 's' }).done;
-export { cx, Seg };

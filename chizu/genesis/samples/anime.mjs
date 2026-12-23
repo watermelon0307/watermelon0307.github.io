@@ -20,7 +20,7 @@ const spec = {
       { title: '星空故事 C', type: '動畫', status: '想看', total: 24, tags: ['治癒'] }
     ]
   }],
-  vars: [{ id: 'q', name: '搜尋字', type: 'text', value: '' }, { id: 'tab', name: '狀態篩選', type: 'text', value: '' }, { id: 'kind', name: '類型篩選', type: 'text', value: '' }, { id: 'order', name: '排序', type: 'text', value: '最近加入', keep: true }],
+  vars: [{ id: 'q', name: '搜尋字', type: 'text', value: '' }, { id: 'tab', name: '狀態篩選', type: 'text', value: '' }, { id: 'order', name: '排序', type: 'text', value: '最近加入', keep: true }],
   pages: [
     { id: 'home', title: '收藏', icon: 'library', header: 'none', children: [
       { id: 'welcome', type: 'heading', props: { level: 1, text: '我的動漫收藏館', sub: '收藏每一部喜歡的故事。' }, style: { mt: 16 } },
@@ -72,7 +72,7 @@ const spec = {
     { id: 'work', title: '{{record.title}}', of: 'works', nav: false, width: 'narrow', children: [
       { id: 'w_state', type: 'segment', bind: 'record.status', props: { label: '看到哪裡了' }, on: { change: [{ do: 'if', if: '{{event.value == "已看完"}}', then: [{ do: 'update', table: 'works', id: '{{record.id}}', values: { finished: '{{today}}', seen: '{{record.total}}' } }] }] } },
       { id: 'w_score', type: 'rating', bind: 'record.score', props: { label: '評分', max: 5 } },
-      { id: 'w_info', type: 'detail', props: { table: 'works', record: '{{params.id}}', fields: ['type', 'cover', 'seen', 'total', 'tags', 'finished'], edit: true, title: true } },
+      { id: 'w_info', type: 'detail', props: { table: 'works', record: '{{params.id}}', fields: ['title', 'type', 'cover', 'seen', 'total', 'tags', 'finished'], edit: true, title: false } },
       { id: 'w_note', type: 'textarea', bind: 'record.note', props: { label: '心得', placeholder: '看完想說的話', rows: 4 } },
       { id: 'w_del', type: 'button', props: { text: '刪除這部作品', icon: 'trash-2', kind: 'danger' }, style: { align: 'start', mt: 8 }, on: { click: [{ do: 'delete', table: 'works', id: '{{params.id}}', confirm: '要刪除「{{record.title}}」嗎？', as: 'gone' }, { do: 'back' }, { do: 'notify', text: '已刪除「{{gone.title}}」' }] } }
     ] }
@@ -82,8 +82,11 @@ const spec = {
     { do: 'update', table: 'works', id: '{{args.id}}', values: { status: '已看完', finished: '{{today}}' }, as: 'work' }, { do: 'update', table: 'works', id: '{{args.id}}', if: '{{work.total > 0}}', values: { seen: '{{work.total}}' } }, { do: 'sound', name: 'done' }, { do: 'notify', text: '「{{work.title}}」看完了' }
   ] }],
   automations: [{ id: 'weekly', name: '每週收藏整理', desc: '星期日晚上告訴你這週看了什麼', flow: {
-    trigger: { type: 'schedule', every: 'week', days: [7], time: '20:30' },
-    nodes: [{ id: 'look', type: 'record.query', params: { collectionId: 'table:works', limit: 200 }, next: 'tell' }, { id: 'tell', type: 'notify', params: { title: '動漫收藏館', text: '目前收藏 {{look.count}} 部作品，打開看看下一部要看什麼。' } }]
+    trigger: { type: 'repeat', every: 'week', days: [7], time: '20:30' },
+    nodes: [
+      { id: 'look', type: 'data.query', name: '看收藏', params: { collectionId: 'table:works', limit: 200 }, dependsOn: [] },
+      { id: 'tell', type: 'notification.send', name: '告訴我', params: { title: '動漫收藏館', body: '目前收藏 {{look.count}} 部作品，打開看看下一部要看什麼。', channel: 'app' }, dependsOn: ['look'] }
+    ]
   } }],
   assistant: { name: '館員', greeting: '想找哪一部？也可以叫我幫你加作品。', prompt: '你是這個動漫收藏館的館員，幫使用者找作品、推薦下一部要看的，語氣輕鬆簡短。只能從收藏裡推薦。', can: { read: true, create: true, update: true, delete: true, external: false }, suggest: ['下一部看哪個好？', '我最喜歡哪一類？'] }
 };

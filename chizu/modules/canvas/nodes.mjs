@@ -4,7 +4,7 @@ import { html, render, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { Icon, IconBtn, Btn, Check, Progress, cx, whenText, openObject, pickFiles } from '../../core/ui.mjs';
 import { useBlobUrl } from '../../core/blobs.mjs';
 import { store } from '../../core/store.mjs';
-import { kindInfo, titleOf, iconOf } from '../../core/registry.mjs';
+import { kindInfo, titleOf, iconOf, canShareWithAI } from '../../core/registry.mjs';
 import { setTaskDone } from '../../core/agenda.mjs';
 import { loadIcons, iconPaths } from '../../graph/pen.mjs';
 import { embedOf } from '../../editor/blocks/sites.mjs';
@@ -33,17 +33,19 @@ export async function putPicture(session, id, files) { const f = (files || await
 const done = (id) => { const tasks = store.all('task').filter((t) => t.projectId === id && !t.parentId && t.status !== 'cancelled'); return [tasks.filter((t) => t.status === 'done').length, tasks.length]; };
 const cell = (v) => (Array.isArray(v) ? v.map(cell).join('、') : v && typeof v === 'object' ? v.name || v.title || v.start || '' : v === true ? '是' : v === false ? '否' : store.peek(v)?.title || String(v ?? ''));
 function facts(o) { const c = store.get(o.collectionId); return (c?.fields || []).filter((f) => f.type !== 'title' && o.props?.[f.id] !== undefined && o.props[f.id] !== '' && o.props[f.id] !== null).slice(0, 3).map((f) => [f.name, cell(o.props[f.id])]).filter(([, v]) => v); }
+/** 匯出的檔案、傳給另一台、交給芝芝的文字裡，資料卡叫什麼：上鎖的和私密的只寫是哪一種，名字和內容都不跟著出去 */
+export const cardName = (o, ai = false) => (!o ? '' : o.secret ? '上鎖的內容' : kindInfo(o.kind).private || (ai && !canShareWithAI(o)) ? kindInfo(o.kind).name : titleOf(o));
 export function lineOf(o) {
   if (o.secret) return '內容有上鎖';
   if (o.kind === 'task') return [whenText(o), store.peek(o.projectId)?.title, (o.checklist || []).length && `${o.checklist.filter((c) => c.completed).length}/${o.checklist.length}`].filter(Boolean).join('・');
   if (o.kind === 'event') return [whenText(o), o.location].filter(Boolean).join('・');
   if (o.kind === 'project') { const [a, b] = done(o.id); return b ? `完成 ${a}／${b}` : o.desc || '還沒有待辦'; }
-  return kindInfo(o.kind).sub?.(o) || whenText(o) || kindInfo(o.kind).name;
+  return kindInfo(o.kind).sub?.(o) || o.excerpt || whenText(o) || kindInfo(o.kind).name;
 }
 export const REF_SIZE = { task: [280, 76], event: [280, 76], project: [280, 104], note: [280, 132], record: [280, 132] };
 function RefCard({ id, node }) {
   const o = store.get(id);
-  if (!o || o.deletedAt) return html`<div class="cn-ref is-gone"><${Icon} n="link-2-off" /><p>這份內容已經刪除了</p></div>`;
+  if (!o || o.deletedAt) return html`<div class="cn-ref is-gone"><${Icon} n="link-2-off" /><p>${!o && node.data.name ? `「${node.data.name}」不在這台裝置上` : '這份內容已經刪除了'}</p></div>`;
   const task = o.kind === 'task', ok = o.status === 'done', bits = o.kind === 'record' && !o.secret ? facts(o) : [], [a, b] = o.kind === 'project' ? done(id) : [0, 0], roomy = node.h > 100;
   return html`<div class=${cx('cn-ref', ok && 'is-done')}>${task ? html`<${Check} on=${ok} label=${ok ? '改成還沒完成' : '完成'} onChange=${(on) => setTaskDone(id, on)} />` : html`<${Icon} n=${iconOf(o)} />`}<div><b>${titleOf(o)}</b>${bits.length ? bits.map(([k, v]) => html`<small key=${k}><i>${k}</i>${v}</small>`) : html`<small class=${roomy ? 'is-long' : ''}>${lineOf(o)}</small>`}${b > 0 && html`<${Progress} value=${a} max=${b} label="完成多少" />`}</div></div>`;
 }
@@ -54,9 +56,9 @@ const ref = {
     const o = store.peek(n.ref); paper(p, w, h);
     if (!o) return p.text('這份內容已經刪除了', 16, h / 2, { size: 14, color: 'ink-3' });
     const ok = o.status === 'done';
-    if (o.kind === 'task') { p.circle(28, 27, 10, { fill: ok ? 'accent' : 'none', stroke: ok ? 'accent-line' : 'ink-3', width: 1.5 }); if (ok) p.path('M23.5 27l3 3l6-6', { stroke: 'accent-ink', width: 2 }); } else await drawIcon(p, iconOf(o), 17, 16, 22, 'ink-2');
-    const used = p.textBox(titleOf(o), { x: 50, y: 16, w: w - 64, h: h - 40 }, { size: 15, bold: true, color: ok ? 'ink-3' : 'ink', maxLines: 2 });
-    const bits = o.kind === 'record' && !o.secret ? facts(o).map(([k, v]) => `${k}　${v}`).join('\n') : lineOf(o);
+    if (o.kind === 'task') { p.rect(18, 17, 20, 20, { radius: 6, fill: ok ? 'accent' : 'none', stroke: ok ? 'accent-line' : 'ink-3', width: 1.5 }); if (ok) p.path('M23.5 27l3 3l6-6', { stroke: 'accent-ink', width: 2 }); } else await drawIcon(p, iconOf(o), 17, 16, 22, 'ink-2');
+    const used = p.textBox(cardName(o), { x: 50, y: 16, w: w - 64, h: h - 40 }, { size: 15, bold: true, color: ok ? 'ink-3' : 'ink', maxLines: h < 84 ? 1 : 2 });
+    const bits = o.kind === 'record' && !o.secret && !kindInfo(o.kind).private ? facts(o).map(([k, v]) => `${k}　${v}`).join('\n') : kindInfo(o.kind).private ? '' : lineOf(o);
     p.textBox(bits, { x: 50, y: 16 + used + 3, w: w - 64, h: h - used - 28 }, { size: 13, color: 'ink-2', maxLines: Math.max(1, Math.floor((h - used - 28) / 18)) });
   }
 };
@@ -84,9 +86,11 @@ const audio = {
 
 // ── 網頁：先是一張卡片，按了才真的連出去 ──
 const mine = (url) => { try { return new URL(url).origin === location.origin; } catch { return true; } };
+// 匯入的檔案裡可能藏著 javascript: 這種網址，只認 http(s)
+const webOnly = (url) => (/^https?:\/\//i.test(url || '') ? url : '');
 function Web({ n, selected }) {
-  const [open, set] = useState(false), { url, title } = n.data, em = embedOf(url), name = title || em?.name || hostOf(url) || url;
-  return html`<div class=${cx('cn-web', open && 'is-open', selected && 'is-sel')}><header><${Icon} n=${em?.video ? 'play' : 'globe'} /><b>${name}</b>${open && html`<${IconBtn} n="x" size="s" label="收起來" onClick=${() => set(false)} />`}<a href=${url} target="_blank" rel="noopener noreferrer" class="cn-ext" aria-label="用新分頁打開"><${Icon} n="external-link" /></a></header>${open ? html`<iframe src=${em?.src || url} title=${name} loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy=${em ? 'strict-origin-when-cross-origin' : 'no-referrer'} sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" />` : html`<p>${n.data.note || hostOf(url)}</p>${!mine(url) && n.h > 96 && html`<${Btn} size="s" onClick=${() => set(true)}>${em?.video ? '在這裡播放' : '在這裡打開'}</${Btn}>`}`}</div>`;
+  const [open, set] = useState(false), url = webOnly(n.data.url), { title } = n.data, em = embedOf(url), name = title || em?.name || hostOf(url) || url;
+  return html`<div class=${cx('cn-web', open && 'is-open', selected && 'is-sel')}><header><${Icon} n=${em?.video ? 'play' : 'globe'} /><b>${name}</b>${open && html`<${IconBtn} n="x" size="s" label="收起來" onClick=${() => set(false)} />`}<a href=${url || undefined} target="_blank" rel="noopener noreferrer" class="cn-ext" aria-label="用新分頁打開"><${Icon} n="external-link" /></a></header>${open ? html`<iframe src=${em?.src || url} title=${name} loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy=${em ? 'strict-origin-when-cross-origin' : 'no-referrer'} sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation" />` : html`<p>${n.data.note || hostOf(url)}</p>${!mine(url) && n.h > 96 && html`<${Btn} size="s" onClick=${() => set(true)}>${em?.video ? '在這裡播放' : '在這裡打開'}</${Btn}>`}`}</div>`;
 }
 const web = {
   label: '網頁', w: 320, h: 132, minW: 180, minH: 64, rotate: false, title: (n) => n.data.title || hostOf(n.data.url) || '網頁', render: (n, el, { selected }) => show(el, 'cn-card', html`<${Web} n=${n} selected=${selected} />`),

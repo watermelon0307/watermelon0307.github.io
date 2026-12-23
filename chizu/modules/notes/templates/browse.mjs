@@ -4,14 +4,14 @@ import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { BlockView } from '../../../editor/index.mjs';
-import { Icon, IconBtn, Btn, Search, Field, Input, Area, DateField, TimeField, Stepper, Options, Chip, Empty, Skeleton, Spinner, menu, toast, download, useAsync, cx } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Search, Field, Input, Area, DateField, TimeField, Stepper, Options, Chip, Empty, Skeleton, menu, toast, download, useAsync, cx } from '../../../core/ui.mjs';
 import { Chizu } from '../../../mascot/index.mjs';
 import { plain } from '../data.mjs';
 import { TEMPLATES, GROUPS } from './list.mjs';
 import { fillTemplate, listOf } from './fill.mjs';
 import { nowISO, today } from '../../../core/time.mjs';
 import { templateOf, loadGroup, varsOf, fillIn, groupName, dailyId, setDaily } from './index.mjs';
-import { myTemplates, asTemplate, addTemplate, toFile, KIND } from './own.mjs';
+import { myTemplates, asTemplate, addTemplate, toFile } from './own.mjs';
 
 const PICKS = ['daily', 'meeting', 'cornell', 'weekreview', 'book', 'projectplan', 'travel', 'oc', 'recipe', 'swot', 'mistake', 'diary'];
 const byId = new Map(TEMPLATES.map((t) => [t.id, t]));
@@ -51,7 +51,7 @@ export function Browse({ onUse, openId, onOpen, onEdit, onNew }) {
   return html`<div class="nttp"><${Search} value=${q} onInput=${setQ} placeholder=${`搜尋 ${TEMPLATES.length + mine.length} 份模板`} />
     <div class="nttp-body"><nav class="nttp-rail" aria-label="分類" ref=${rail}>${cats.map(([v, n, ic, c]) => html`<button type="button" key=${v} class=${!q.trim() && g === v ? 'is-on' : ''} aria-current=${g === v ? 'true' : undefined} onClick=${() => go(v)}><${Icon} n=${ic} />${n}${c ? html`<em>${c}</em>` : ''}</button>`)}</nav>
     ${list.length ? html`<div class="nttp-grid">${list.map((t) => html`<${Card} key=${t.id} t=${t} onOpen=${open} />`)}</div>`
-      : g === 'mine' && !q.trim() ? html`<${Empty} small art=${html`<${Chizu} state="write" size=${92} />`} title="還沒有自己的模板" text="在任何一則筆記按「更多 → 存成模板」，下次就能直接用。" action=${onNew && html`<${Btn} icon="plus" onClick=${onNew}>從空白做一份</${Btn}>`} />`
+      : g === 'mine' && !q.trim() ? html`<${Empty} small art=${html`<${Chizu} state="create" label="" size=${92} />`} title="還沒有自己的模板" text="在任何一則筆記按「更多 → 存成模板」，下次就能直接用。" action=${onNew && html`<${Btn} icon="plus" onClick=${onNew}>從空白做一份</${Btn}>`} />`
         : html`<${Empty} small icon="search" title="沒有這樣的模板" text="換個詞，或用一句話生一份。" />`}</div></div>`;
 }
 

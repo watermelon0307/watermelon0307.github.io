@@ -4,7 +4,7 @@ import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { search, searchSig } from '../../../core/search.mjs';
 import { usePane } from '../../../core/router.mjs';
-import { Page, Duo, Btn, IconBtn, Icon, Search, Empty, Chip, ColorDots, Seg, Field, popover, useFileDrop, cx } from '../../../core/ui.mjs';
+import { Page, Duo, Btn, IconBtn, Icon, Search, Empty, Chip, ColorDots, Seg, Field, Guard, popover, useFileDrop, cx } from '../../../core/ui.mjs';
 import { Chizu } from '../../../mascot/index.mjs';
 import { TYPES, typeOf, createNote } from '../data.mjs';
 import { importHere, askImport, fromClipboard } from '../acts.mjs';
@@ -60,7 +60,7 @@ function DropIn({ scope, children, ...p }) {
 }
 
 export function Center({ path, query, openId, daily }) {
-  const pane = usePane(), { size } = pane, narrow = size === 'narrow', wide = size === 'wide', templates = useExt('templates'), share = useExt('share'), types = useExt('types'), ai = useExt('ai');
+  const pane = usePane(), { size } = pane, narrow = S.oneColumn(pane), wide = size === 'wide', templates = useExt('templates'), share = useExt('share'), types = useExt('types'), ai = useExt('ai');
   const fixed = S.scopeOf(path), saved = S.lastScope(), view = settings.get('notes.view', 'list'), inList = view === 'list', sideOn = wide && settings.get('notes.side', true), only = settings.get('notes.only', false);
   const scope0 = fixed && S.scopeAlive(fixed) ? fixed : saved;
   // 從別的地方直接打開一則：它不在現在的範圍裡，就把清單換成全部，左右才對得起來
@@ -91,7 +91,8 @@ export function Center({ path, query, openId, daily }) {
     { label: '找重複的筆記', icon: 'copy', run: () => import('./dupes.mjs').then((m) => m.openDupes()) }
   ].filter(Boolean);
 
-  const page = (id) => html`<${NotePage} key=${id} id=${id} query=${query} columns=${!narrow && inList} />`;
+  // 有一則打不開時，清單和其他筆記照樣能用
+  const page = (id) => html`<${Guard} key=${id} name="這則筆記"><${NotePage} id=${id} query=${query} columns=${!narrow && inList} /></${Guard}>`;
   if (narrow && (openId || daily)) return daily ? html`<${Daily} date=${daily} query=${query} />` : page(openId);
   if (!inList && openId) return page(openId);
   const side = html`<${Side} scope=${scope} page=${!wide} onHide=${() => settings.set('notes.side', false)} />`, folders = path[0] === 'folders';

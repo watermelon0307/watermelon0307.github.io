@@ -2,7 +2,7 @@
 import { html, useState, useEffect } from './use.mjs';
 import { settings } from '../../core/settings.mjs';
 import { permission, whyNot, askPermission, show, push, enablePush, disablePush } from '../../core/notify.mjs';
-import { alerts, upcoming, chime } from '../../core/remind.mjs';
+import { alerts, upcoming, chime, dismiss } from '../../core/remind.mjs';
 import { me, openWarmth } from '../../core/account.mjs';
 import { today, ymd, hm, fmtRelDay } from '../../core/time.mjs';
 import { go } from '../../core/router.mjs';
@@ -10,7 +10,7 @@ import { Toggle, TimeField, Btn, Icon, toast } from '../../core/ui.mjs';
 import { Group, Line, Jump, Switch } from './parts.mjs';
 
 const UA = navigator.userAgent;
-const REOPEN = /iPhone|iPad/.test(UA) ? '到 iPhone 的「設定」，找到「通知」裡的芝芝，打開允許通知。' : /Android/.test(UA) ? '按網址列左邊的圖示，進「權限」，把通知改成允許。' : /Firefox/.test(UA) ? '按網址列左邊的鎖頭，把「傳送通知」的封鎖拿掉。' : /Safari/.test(UA) && !/Chrome/.test(UA) ? '到 Safari 的「設定」→「網站」→「通知」，把這個網站改成允許。' : '按網址列左邊的圖示，把通知改成允許，再重新整理一次。';
+const REOPEN = /iPhone|iPad/.test(UA) ? '到 iPhone 的「設定」，找到「通知」裡的芝芝，打開允許通知。' : /Android/.test(UA) ? '按網址列左邊的圖示，進「權限」，把通知改成允許。' : /Firefox/.test(UA) ? '按網址列左邊的鎖頭，把「傳送通知」的封鎖拿掉。' : /Safari/.test(UA) && !/Chrome/.test(UA) ? '到 Safari 的「設定」→「網站」→「通知」，把這個網站改成允許。' : '按網址列左邊的圖示，把通知改成允許。';
 // 在瀏覽器或手機的設定裡打開通知，芝芝不會收到消息；回到這一頁時自己再看一次
 const look = () => { if (typeof Notification !== 'undefined' && permission.peek() !== Notification.permission) permission.value = Notification.permission; };
 function Now() {
@@ -21,6 +21,7 @@ function Now() {
 }
 async function tryOne() {
   const key = 'try' + Date.now(), body = '看得到這一則，就表示提醒是通的。'; alerts.value = [...alerts.peek(), { key, t: Date.now(), title: '芝芝試一則提醒', body, icon: 'bell-ring', tone: 'cheese' }].slice(-6);
+  setTimeout(dismiss, 6000, key);                                                    // 試的這一則會蓋住右邊的開關，看到了就自己收掉
   if (settings.peek('remind.sound', true)) chime(); const sent = settings.peek('remind.system', true) && (await show({ title: '芝芝試一則提醒', body, tag: 'cz-try', url: '#/settings/remind' }));
   if (!sent) toast(permission.peek() === 'granted' ? '只跳在芝芝裡：系統通知在這一頁關著。' : '只跳在芝芝裡：系統通知還沒打開。', { tone: 'warn' });
 }

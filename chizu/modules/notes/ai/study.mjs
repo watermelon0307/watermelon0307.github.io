@@ -8,7 +8,7 @@ import { Chizu } from '../../../mascot/index.mjs';
 import { nameOf, noteFields } from '../data.mjs';
 import { joined, blockAt, blockOfQuote } from './logic.mjs';
 import { askModel, whyNot } from './engine.mjs';
-import { useJob, Need, Busy, Bad, jump } from './parts.mjs';
+import { useJob, Busy, Bad, jump } from './parts.mjs';
 
 const TF = { true: '對', false: '不對' };
 export function localQuiz(blocks, count = 8) { const { text, map } = joined(blocks); return quizFrom(text, { count, types: ['choice', 'truefalse', 'cloze'] }).map((q) => ({ type: q.type, q: q.q, options: q.type === 'truefalse' ? ['對', '不對'] : q.options, answer: q.type === 'truefalse' ? TF[String(q.answer)] || String(q.answer) : String(q.answer), explain: q.explain || '', blockId: blockAt(map, q.span?.[0] ?? 0)?.id })); }

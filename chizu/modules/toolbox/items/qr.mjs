@@ -1,6 +1,6 @@
 // QR Code：左邊填，右邊就是可以掃的圖。也能反過來讀一張圖裡的 QR。
 import { html, useState, useEffect, useMemo } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Seg, Input, Area, Field, Select, ColorDots, pickFiles, download, toast, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Seg, Input, Area, Field, Select, ColorDots, pickFiles, download, toast } from '../../../core/ui.mjs';
 import { contrast } from '../../../core/color.mjs';
 import { Bad, useKept, copy, Tick } from '../parts.mjs';
 import { wifiText, cardText } from '../logic/small.mjs';

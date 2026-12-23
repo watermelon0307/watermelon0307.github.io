@@ -4,12 +4,14 @@ import { settings } from '../../core/settings.mjs';
 import { nowISO, addDays, today } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
 import { cardsOf, planSave, checkSpec, frontKey } from './model.mjs';
-import { queueOf, outlook, deckTree, rulesFor, srsOpts, answer, choices, BASE } from './plan.mjs';
+import { queueOf, outlook, deckTree, rulesFor, srsOpts, answer, choices, stateOf, BASE } from './plan.mjs';
 
 export const base = () => ({ perDay: settings.get('cards.perDay', BASE.perDay), perDayReview: settings.get('cards.perDayReview', BASE.perDayReview), retention: settings.get('cards.retention', BASE.retention), leech: settings.get('cards.leech', BASE.leech) });
 export const decks = () => store.all('deck');
 export const cards = () => store.all('card');
 export const tree = () => deckTree(decks());
+// 可以拿來考的：遮圖沒辦法出題，雙向的只算一次，暫停的不考
+export const quizable = (deckId) => (deckId ? cardsIn(deckId) : cards()).filter((c) => c.type !== 'mask' && stateOf(c) !== 'suspended' && !(c.type === 'both' && c.ord === 1));
 export const cardsIn = (deckId, t = tree()) => { const set = new Set(t.under(deckId)); return cards().filter((c) => set.has(c.deckId)); };
 export const family = (card) => (card?.group ? cards().filter((c) => c.group === card.group).sort((a, b) => (a.ord > b.ord ? 1 : -1)) : card ? [card] : []);
 export const todayQueue = (o = {}) => queueOf({ cards: cards(), decks: decks(), now: nowISO(), base: base(), ...o });

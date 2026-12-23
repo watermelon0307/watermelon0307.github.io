@@ -26,6 +26,10 @@ function words(text, box, size, { color, align = 'center', valign = 'middle', k,
   return lines.map((line, i) => { if (!line.trim()) return null; const y = y0 + lead * (i + 0.5); if (!small) return html`<text key=${i} x=${x} y=${y} font-size=${size} fill=${color} text-anchor=${align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start'} dominant-baseline="central" font-weight=${bold ? 600 : undefined}>${line}</text>`; const w = Math.min(box.w, em(line) * size), h = size * 0.42; return html`<rect key=${i} x=${align === 'center' ? x - w / 2 : align === 'right' ? x - w : x} y=${y - h / 2} width=${w} height=${h} rx=${h / 2} fill=${color} opacity=".42" />`; });
 }
 
+// 圖片剪成的形狀、裁切和黑白，縮圖也要看得出來
+const CUT = { round: 'border-radius:10%', ellipse: 'border-radius:50%', pill: 'border-radius:999px', diamond: 'clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)', hexagon: 'clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)', star: 'clip-path:polygon(50% 0,62% 36%,100% 36%,69% 58%,81% 95%,50% 73%,19% 95%,31% 58%,0 36%,38% 36%)' };
+const cut = (n) => `width:100%;height:100%;overflow:hidden;position:relative;background:var(--surface-2);${CUT[n.data.mask] || 'border-radius:6px'}`;
+const part = (n) => { const c = n.data.crop, on = c && c.w > 0 && c.h > 0; return `object-fit:fill;${on ? `position:absolute;width:${100 / c.w}%;height:${100 / c.h}%;left:${(-c.x / c.w) * 100}%;top:${(-c.y / c.h) * 100}%;max-width:none;` : ''}${n.data.gray ? 'filter:grayscale(1)' : ''}`; };
 const DRAW = {
   text: (n, k) => words(n.data.text, { x: 0, y: 0, w: n.w, h: n.h }, n.style.fontSize || 16, { color: cssColor(n.style.color, 'var(--ink)'), align: n.style.align || 'left', valign: 'top', k, bold: n.style.bold, wrap: !n.data.autoW, max: 12 }),
   sticky: (n, k) => { const fill = n.style.fill || 'cheese-soft', size = n.style.fontSize || fitFontSize(n.data.text || '', n.w - 28, n.h - 28, em); return html`<rect width=${n.w} height=${n.h} rx="4" fill=${cssColor(fill)} stroke="var(--line-2)" />${words(n.data.text, { x: 14, y: 14, w: n.w - 28, h: n.h - 28 }, size, { color: cssColor(n.style.color, inkFor(fill)), align: 'left', valign: 'top', k })}`; },
@@ -37,7 +41,7 @@ const DRAW = {
     const box = textBox(name, n.w, n.h); return html`${body}${words(n.data.text, box, size, { color, align: n.style.align || 'center', valign: n.style.valign || 'middle', k, bold: n.style.bold })}`;
   },
   frame: (n, k) => html`<rect width=${n.w} height=${n.h} rx="10" fill=${cssColor(n.style.fill, 'var(--surface)')} stroke=${cssColor(n.style.stroke, 'var(--line)')} stroke-width=${Math.max(1, 0.7 / k)} />${words(n.data.title, { x: 14, y: 8, w: n.w - 28, h: 22 }, 14, { color: 'var(--ink-2)', align: 'left', valign: 'top', k: Math.max(k, 0.12), max: 1, bold: true })}`,
-  image: (n, k) => (n.data.blobId ? html`<foreignObject width=${n.w} height=${n.h}><div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;overflow:hidden;border-radius:6px;background:var(--surface-2)"><${Img} id=${n.data.blobId} class="cn-th-img" /></div></foreignObject>` : html`<rect width=${n.w} height=${n.h} rx="6" fill="var(--surface-2)" stroke="var(--line)" stroke-width=${Math.max(1, 0.7 / k)} />${mark('image', n.w / 2, n.h / 2, Math.min(n.w, n.h) * 0.26)}`),
+  image: (n, k) => (n.data.blobId ? html`<foreignObject width=${n.w} height=${n.h}><div xmlns="http://www.w3.org/1999/xhtml" style=${cut(n)}><${Img} id=${n.data.blobId} class="cn-th-img" style=${part(n)} /></div></foreignObject>` : html`<rect width=${n.w} height=${n.h} rx="6" fill="var(--surface-2)" stroke="var(--line)" stroke-width=${Math.max(1, 0.7 / k)} />${mark('image', n.w / 2, n.h / 2, Math.min(n.w, n.h) * 0.26)}`),
   ink: (n) => html`<path d=${inkPath(n)} fill=${cssColor(n.style.color, 'var(--ink)')} opacity=${n.style.opacity ?? brushOf(n.data.brush).opacity} />`,
   path: (n, k) => html`<path d=${toPath(pathCommands(n.data, n.w, n.h))} fill=${cssColor(n.style.fill, 'none')} stroke=${cssColor(n.style.stroke, 'var(--ink)')} stroke-width=${Math.max(n.style.strokeWidth || 2, 0.8 / k)} />`,
   icon: (n, k) => { const t = n.style.color || 'sea'; return html`<rect x=${n.w / 2 - 28} width="56" height="56" rx="14" fill=${`var(--${t}-soft)`} stroke=${`var(--${t})`} stroke-width="1.5" />${mark(n.data.icon || 'box', n.w / 2, 28, 28, `var(--${t}-ink)`)}${words(n.data.text, { x: 0, y: 62, w: n.w, h: 34 }, 14, { color: 'var(--ink)', valign: 'top', k, max: 2 })}`; },
@@ -53,9 +57,11 @@ DRAW.web = (n, k) => html`<rect width=${n.w} height=${n.h} rx="12" fill="var(--s
 const other = (n) => html`<rect width=${n.w} height=${n.h} rx="8" fill="var(--surface)" stroke="var(--line)" />`;
 const mark = (name, x, y, s, color = 'var(--ink-3)') => html`<use href=${spriteUse(name)} x=${x - s / 2} y=${y - s / 2} width=${s} height=${s} style=${{ color, fill: 'none', stroke: color, strokeWidth: 1.75 }} />`;
 
-function wire(e, node, k) {
+// 附近的節點：線要繞過去，和畫布上看到的一樣走法
+const solid = (n) => !['frame', 'group', 'ink', 'path', 'device'].includes(n.type) && n.data?.shape !== 'lane' && !n.hidden;
+function wire(e, node, k, near) {
   const info = (id) => { const n = node.get(id); return n && { box: n, shape: n.type === 'shape' ? n.data.shape || 'rect' : n.type === 'icon' ? 'rect' : 'rect', shapeOpts: laneOpts(n) || undefined }; };
-  let r; try { r = routeEdge(e, { info, others: [] }); } catch { return null; }
+  let r; try { r = routeEdge(e, { info, others: near && ((area) => near.filter((n) => n.id !== e.from.node && n.id !== e.to.node && n.x < area.x + area.w && n.x + n.w > area.x && n.y < area.y + area.h && n.y + n.h > area.y)) }); } catch { return null; }
   if (!r) return null;
   const parts = edgeParts(e, r), line = new PathText(), w = Math.max(edgeWidth(e), 1 / k), color = cssColor(e.color, 'var(--ink-3)'), dash = dashOf(e, w); traceLine(line, r, parts.cutA, parts.cutB);
   const heads = k > 0.09 ? parts.heads.map((h, i) => { const p = new PathText(), q = new PathText(); for (const poly of h.polys || []) tracePoly(p, poly, true); for (const l of h.lines || []) tracePoly(q, l, false); return html`<g key=${i}>${p.d && html`<path d=${p.d} fill=${h.fill === 'paper' ? 'var(--surface)' : color} stroke=${color} stroke-width=${w} />`}${q.d && html`<path d=${q.d} fill="none" stroke=${color} stroke-width=${w} />`}</g>`; }) : null, at = e.label && labelPoint(r, e);
@@ -66,16 +72,18 @@ function wire(e, node, k) {
 export function Thumb({ doc, px = 300, ratio = 1.6, pad = 0.07, whole = false, label, class: c }) {
   const body = useMemo(() => {
     const b = boundsOf(doc); if (!b.w && !b.h) return null;
-    const m = Math.max(b.w, b.h * ratio) * pad + 8, full = Math.max(b.w + m * 2, (b.h + m * 2) * ratio, 260), w = whole ? full : Math.min(full, Math.max((b.w + m * 2) * 2, 420)), h = w / ratio, k = px / w, x = b.x + b.w / 2 - w / 2, y = w < full ? b.y - 24 : b.y + b.h / 2 - h / 2, node = new Map(doc.nodes.map((n) => [n.id, n]));
+    const m = Math.max(b.w, b.h * ratio) * pad + 8, full = Math.max(b.w + m * 2, (b.h + m * 2) * ratio, 260), w = whole ? full : Math.min(full, Math.max((b.w + m * 2) * 3, 640)), h = w / ratio, k = px / w, x = b.x + b.w / 2 - w / 2, y = w < full ? b.y - 24 : b.y + b.h / 2 - h / 2, node = new Map(doc.nodes.map((n) => [n.id, n]));
     const gone = (n) => { for (let at = n, i = 0; at && i < 20; i++) { if (at.hidden) return true; at = node.get(at.parentId) || node.get(at.groupId); } return false; };
     // 上層的框先畫；再多就只畫比較大的，兩千個物件的縮圖也不會卡
     const depth = (n) => { let d = 0; for (let at = node.get(n.parentId); at && d < 12; at = node.get(at.parentId)) d++; return d; };
     let list = doc.nodes.filter((n) => n.type !== 'group' && !gone(n) && Math.max(n.w, n.h) * k > 1.2);
+    const speck = (n) => Math.max(n.w, n.h) * k < 9 && !['ink', 'path', 'frame', 'device'].includes(n.type) && !n.rot, dust = new Map();
+    if (list.length > MAX) { for (const n of list) if (speck(n)) { const c = cssColor(n.type === 'text' ? n.style?.color || 'ink-3' : n.style?.fill, 'var(--surface)'), y0 = n.type === 'text' ? n.y + n.h * 0.3 : n.y, h0 = n.type === 'text' ? n.h * 0.4 : n.h; if (c && c !== 'none') dust.set(c, (dust.get(c) || '') + `M${n.x} ${y0}h${n.w}v${h0}h${-n.w}z`); } list = list.filter((n) => !speck(n)); }
     if (list.length > MAX) list = list.sort((a, b2) => b2.w * b2.h - a.w * a.h).slice(0, MAX);
     const level = new Map(list.map((n) => [n.id, depth(n)])); list.sort((a, b2) => level.get(a.id) - level.get(b2.id) || (a.z || 0) - (b2.z || 0));
-    const back = list.filter((n) => n.type === 'frame' || n.data?.shape === 'lane' || n.type === 'device'), front = list.filter((n) => !back.includes(n));
+    const near = doc.nodes.length < 160 ? doc.nodes.filter(solid) : null, back = list.filter((n) => n.type === 'frame' || n.data?.shape === 'lane' || n.type === 'device'), front = list.filter((n) => !back.includes(n));
     const one = (n) => { let v; try { v = (DRAW[n.type] || other)(n, k); } catch { v = other(n); } return html`<g key=${n.id} transform=${`translate(${n.x} ${n.y})${n.rot ? ` rotate(${n.rot} ${n.w / 2} ${n.h / 2})` : ''}`} opacity=${n.type !== 'ink' && n.style?.opacity < 1 ? n.style.opacity : undefined}>${v}</g>`; };
-    return html`<svg viewBox=${`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">${back.map(one)}${doc.edges.length <= MAX && doc.edges.filter((e) => !e.hidden).map((e) => wire(e, node, k))}${front.map(one)}</svg>`;
+    return html`<svg viewBox=${`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true">${back.map(one)}${[...dust].map(([c, d]) => html`<path key=${c} d=${d} fill=${c} />`)}${doc.edges.length <= MAX && doc.edges.filter((e) => !e.hidden).map((e) => wire(e, node, k, near))}${front.map(one)}</svg>`;
   }, [doc, px, ratio, whole]);
-  return html`<span class=${'cn-th' + (c ? ' ' + c : '')} role=${label ? 'img' : undefined} aria-label=${label}>${body}</span>`;
+  return html`<span class=${'cn-th' + (c ? ' ' + c : '')} role=${label ? 'img' : undefined} aria-label=${label} style=${ratio === 1.6 ? undefined : { aspectRatio: String(ratio) }}>${body}</span>`;
 }

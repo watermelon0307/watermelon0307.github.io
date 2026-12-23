@@ -45,10 +45,12 @@ export const plain = (s) => String(s || '')
   .replace(/\\([\\`*_{}[\]()#+\-.!~=$|<>])/g, '$1')
   .trim();
 
+// 壞掉的資料（少一塊、不是清單）跳過就好，清單才不會因為一則壞掉就整頁打不開
 export function eachBlock(blocks, fn) {
-  for (const b of blocks || []) {
+  for (const b of Array.isArray(blocks) ? blocks : []) {
+    if (!b || typeof b !== 'object') continue;
     fn(b);
-    for (const c of b.cols || []) eachBlock(c.blocks, fn);
+    for (const c of b.cols || []) eachBlock(c?.blocks, fn);
     if (b.children) eachBlock(b.children, fn);
   }
 }
@@ -106,7 +108,7 @@ export function wordsOf(n) {
   if (!n.blocks?.length && n.markdown) out.push(plain(n.markdown));
   return out.filter(Boolean).join('\n');
 }
-export const dayOf = (n) => n.day || n.daily || dateOf(n.createdAt);
+export const dayOf = (n) => n.day || n.daily || (n.createdAt ? dateOf(n.createdAt) : null);
 export function firstImage(blocks) {
   for (const b of blocks || []) {
     if (b.type === 'image' && (b.blobId || b.url)) return b.blobId || b.url;
@@ -206,7 +208,8 @@ export const noteFields = ({ title, blocks }) => ({ ...(title !== undefined && {
 /** 各種來源 → 可以直接存的欄位（還沒存） */
 export async function noteFrom(input = {}) {
   const { title, blocks, markdown, text, html, files, folder, folderId, tags, type, ...rest } = input;
-  const got = await toContent({ blocks, markdown, text, html, files });
+  const got = await toContent({ blocks, markdown, text, html, files }), first = got.blocks[0];
+  if (isText(html) && title && got.blocks.length > 1 && first.type === 'heading' && plain(first.content) === String(title).trim()) got.blocks.shift();   // 網頁常把標題又寫成第一個大標，留一個就好
   return { ...rest, type: byType.has(type) ? type : 'block_document', title: String(title || got.title || '').trim(), folderId: folderId || null, folder, tags: cleanTags(tags), ...noteFields({ blocks: got.blocks }) };
 }
 /** 把 noteFrom 準備好的存起來；資料夾用名稱指定時沒有就順便建 */
@@ -242,7 +245,7 @@ export function writeNote(id, patch, info = {}) {
 export function tidyUp(id) {
   const n = store.peek(id);
   if (!born.has(id) || !n || n.deletedAt) return;
-  if (isBlankNote(n) && !n.daily && !n.tags?.length) { born.delete(id); store.destroy([id]); }
+  if (isBlankNote(n) && !n.daily) { born.delete(id); store.destroy([id]); }
 }
 
 // ---------- 每日筆記 ----------

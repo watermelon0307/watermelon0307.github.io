@@ -31,7 +31,7 @@
 .st-span { display: inline-flex; align-items: center; gap: 8px; } .st-span > i { font-style: normal; color: var(--ink-3); font-size: var(--fs-s); }
 
 /* 提醒：現在能不能收到 */
-.st-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 14px; padding: 4px 0 20px; } .st-top > .ic { --ic: 26px; color: var(--ink-2); } .st-top b { display: block; font-size: var(--fs-t); line-height: 1.5; } .st-top small { display: block; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); text-wrap: pretty; } .st-top.is-bad > .ic { color: var(--warn); }
+.st-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 14px; padding: 4px 0; } .st-top > .ic { --ic: 26px; color: var(--ink-2); } .st-top b { display: block; font-size: var(--fs-t); line-height: 1.5; } .st-top small { display: block; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); text-wrap: pretty; } .st-top.is-bad > .ic { color: var(--warn); }
 @container pane (max-width: 599px) { .st-top > .cz-btn { grid-column: 1 / -1; } }
 
 /* 快捷鍵 */

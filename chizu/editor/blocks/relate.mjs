@@ -10,7 +10,6 @@ import { pickObject } from '../../core/ui/pickers.mjs';
 import { ObjChip, openObject, whenText } from '../../core/ui/object.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { blocksToText, childEnd, cloneBlocks } from '../../fmt/blocks.mjs';
-import { objectText } from '../../ai/context.mjs';
 import { defineBlock, blockName, blockText } from '../registry.mjs';
 import { BlockEditor } from '../index.mjs';
 import { BlockView } from '../view.mjs';
@@ -22,8 +21,13 @@ const alive = (id) => { const o = id && store.get(id); return o && !o.deletedAt 
 const VIEWS = [['card', '卡片', 'square'], ['inline', '一行', 'minus'], ['full', '全文', 'file-text']];
 const PickBtn = ({ text, icon, onPick, not, kinds: only, title }) => html`<${Btn} size="s" icon=${icon} data-enter="" onClick=${async (e) => { const o = await pickObject(e.currentTarget, { title, not, kinds: only }); if (o) onPick(o); }}>${text}</${Btn}>`;
 
+// 給人看的內文：用搜尋的那份文字，拿掉開頭重複的標題
+function bodyOf(o, max) {
+  let t = ''; if (!o.secret) try { t = String(kindInfo(o.kind).text(o) || '').trim(); } catch { /* 這種內容沒有文字 */ }
+  const title = titleOf(o); return (t.startsWith(title) ? t.slice(title.length) : t).trim().slice(0, max);
+}
 export function RefCard({ o, onOpen }) {
-  const text = o.secret ? '' : objectText(o, 240).replace(/\s+/g, ' ').trim(), title = titleOf(o), body = text.startsWith(title) ? text.slice(title.length).trim() : text;
+  const title = titleOf(o), body = bodyOf(o, 240).replace(/\s+/g, ' ');
   return html`<button type="button" class="eb-rc" onClick=${onOpen}><${Icon} n=${iconOf(o)} /><span><b>${title}</b>${body && html`<p>${body}</p>`}<small>${kindInfo(o.kind).name}${whenText(o) ? '・' + whenText(o) : o.updatedAt ? '・' + fmtAgo(o.updatedAt) : ''}</small></span></button>`;
 }
 function RefBlock({ block, update, api, readOnly, selected }) {
@@ -34,7 +38,7 @@ function RefBlock({ block, update, api, readOnly, selected }) {
   const tools = html`${VIEWS.map(([v, label, n]) => html`<${Tool} key=${v} n=${n} label=${label} on=${v === view} onClick=${() => update({ view: v }, { label: '引用的樣子' })} />`)}<${More} items=${(el) => [{ label: '在旁邊打開', icon: 'panel-right-open', run: () => openObject(o, 'split') }, { label: '換一個', icon: 'replace', run: async () => { const x = await pickObject(el, { title: '引用哪一個', not: [api.noteId] }); if (x) set(x); } }]} />`;
   const full = view === 'full' && depth < 1 && o.id !== api.noteId;
   return html`<${Box} kind="ref" class=${'is-' + view} ...${{ selected, readOnly, tools }}>${view === 'inline' ? html`<${ObjChip} id=${o.id} />` : full ? html`<div class="eb-full"><button type="button" class="eb-full-h" onClick=${open}><${Icon} n=${iconOf(o)} /><b>${titleOf(o)}</b></button>
-      <${Depth.Provider} value=${depth + 1}>${o.blocks ? html`<${BlockView} blocks=${o.blocks} noteId=${o.id} />` : html`<p class="eb-plain">${objectText(o, 4000) || '沒有內文'}</p>`}</${Depth.Provider}></div>` : html`<${RefCard} o=${o} onOpen=${open} />`}</${Box}>`;
+      <${Depth.Provider} value=${depth + 1}>${o.blocks ? html`<${BlockView} blocks=${o.blocks} noteId=${o.id} />` : html`<p class="eb-plain">${bodyOf(o, 4000) || '沒有內文'}</p>`}</${Depth.Provider}></div>` : html`<${RefCard} o=${o} onOpen=${open} />`}</${Box}>`;
 }
 
 // ── 同步區塊 ──

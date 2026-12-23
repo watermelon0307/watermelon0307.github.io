@@ -71,7 +71,7 @@ function drop(p, g, day) {
 }
 
 // ---------- 月 ----------
-const WeekHead = ({ days, cols }) => html`<div class="mv-cal-w" aria-hidden="true">${days.slice(0, cols).map((d) => html`<span key=${d}>${'日一二三四五六日'[weekday(d)]}</span>`)}</div>`;
+const WeekHead = ({ days, cols }) => html`<div class="mv-cal-w" aria-hidden="true" style=${{ '--cols': cols }}>${days.slice(0, cols).map((d) => html`<span key=${d}>${'日一二三四五六日'[weekday(d)]}</span>`)}</div>`;
 function Month({ ctx, days, month, bars, auto }) {
   const box = useRef(), h = useSize(box).h, weeks = chunk(days, ctx.cols), row = auto ? 118 : Math.max(92, (h || 600) / weeks.length), fit = Math.max(1, Math.floor((row - 36) / 24));
   return html`<${WeekHead} days=${days} cols=${ctx.cols} /><div class="mv-cal-m" ref=${box} role="grid" aria-label="月曆" style=${{ '--rows': weeks.length, '--cols': ctx.cols, '--rh': row + 'px' }} onKeyDown=${walk}>${weeks.map((w) => html`<${MonthWeek} key=${w[0]} ctx=${ctx} days=${w} month=${month} bars=${bars} fit=${fit} />`)}</div>`;
@@ -86,7 +86,7 @@ function MonthWeek({ ctx, days, month, bars, fit }) {
   return html`<div class="mv-wk" role="row">${days.map((d, i) => { const hidden = tight ? lay.list.filter((b) => b.lane >= show && b.from <= i && b.to >= i).length : 0; return html`<div key=${d} role="gridcell" data-day=${d} class=${cx('mv-dc', d.slice(0, 7) !== month && 'is-off', d === today && 'is-today', weekday(d) > 5 && 'is-we', aim && aim.start <= d && aim.end >= d && 'is-aim')}>
       <button type="button" class="mv-dn" data-num=${d} aria-label=${`${fmtDate(d)}，${bars.filter((b) => covers(b, d)).length} 筆`} onClick=${(e) => dayList(e, ctx, d, bars)}><span>${+d.slice(8) === 1 ? `${+d.slice(5, 7)}月1日` : +d.slice(8)}</span></button>${add && html`<button type="button" class="mv-da" aria-label=${`在 ${fmtShort(d)} 新增`} onClick=${() => add(d)}><${Icon} n="plus" /></button>`}
       ${hidden > 0 && html`<button type="button" class="mv-dm" onClick=${(e) => dayList(e, ctx, d, bars)}>還有 ${hidden} 筆</button>`}</div>`; })}
-    <div class="mv-wb">${lay.list.filter((b) => b.lane < show).map((b) => html`<${DayBar} key=${b.key} b=${b} ctx=${ctx} lift=${aim?.id === b.item.id} />`)}</div>${p.readonly ? null : ''}</div>`;
+    <div class="mv-wb">${lay.list.filter((b) => b.lane < show).map((b) => html`<${DayBar} key=${b.key} b=${b} ctx=${ctx} lift=${aim?.id === b.item.id} />`)}</div></div>`;
 }
 function DayBar({ b, ctx, lift }) {
   const { p, fields, paint, today } = ctx, { item, span } = b, tone = toneOf(p.source, paint, item), title = nameOf(p.source, item), done = p.source.done(item);

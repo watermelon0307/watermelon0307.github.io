@@ -51,12 +51,13 @@ function edge(el) {
 function TableBlock({ block, update, api, readOnly, selected }) {
   const wrap = useRef(), act = useRef({}), near = useNear(wrap), t = T.square(block), { rows, align, widths } = t, cols = rows[0].length, few = rows.length * cols <= MANY, [hot, setHot] = useState({}), fixed = widths.some((w) => w > 0);
   const now = () => api.block?.(block.id) || block, put = (patch, label) => update(patch, { label });
-  const focus = (r, c, where = 'end') => requestAnimationFrame(() => { const el = wrap.current?.querySelector(`[data-r="${r}"][data-c="${c}"] .ed-body`); if (!el) return setHot((h) => ({ ...h, [r]: true })); el._surface?._api.focus(null, where); el.closest('[data-r]').scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
-  const step = (r, c, d) => { const n = r * cols + c + d; if (n < 0) return api.leave(block.id, 'up'); if (n >= rows.length * cols) { put(T.addRow(now(), rows.length), '加一列'); return focus(rows.length, 0); } return focus(Math.floor(n / cols), n % cols, d < 0 ? 'end' : 'end'); };
+  const into = (r, c, where, tried) => { const el = wrap.current?.querySelector(`[data-r="${r}"][data-c="${c}"] .ed-body`); if (!el) { setHot((h) => ({ ...h, [r]: true })); if (!tried) requestAnimationFrame(() => requestAnimationFrame(() => into(r, c, where, true))); return; } el._surface?._api.focus(null, where); el.closest('[data-r]').scrollIntoView({ block: 'nearest', inline: 'nearest' }); };
+  const focus = (r, c, where = 'end') => requestAnimationFrame(() => into(r, c, where));          // 剛加了列或欄：等畫好再過去
+  const step = (r, c, d) => { const n = r * cols + c + d; if (n < 0) return api.leave(block.id, 'up'); if (n >= rows.length * cols) { put(T.addRow(now(), rows.length), '加一列'); return focus(rows.length, 0); } return into(Math.floor(n / cols), n % cols, 'end'); };
   Object.assign(act.current, {
     set: (r, c, v, info) => { const b = T.square(now()); update({ rows: b.rows.map((row, i) => (i === r ? row.map((x, j) => (j === c ? v : x)) : row)) }, { label: info?.label || '改表格', merge: info?.merge ? `${block.id}:${r}:${c}` : undefined }); },
-    enter: (r, c) => { if (r + 1 < rows.length) focus(r + 1, c); else { put(T.addRow(now(), r + 1), '加一列'); focus(r + 1, c); } return true; },
-    leave: (r, c, dir) => { const to = r + (dir === 'up' ? -1 : 1); if (to < 0 || to >= rows.length) api.leave(block.id, dir); else focus(to, c); return true; },
+    enter: (r, c) => { if (r + 1 < rows.length) into(r + 1, c, 'end'); else { put(T.addRow(now(), r + 1), '加一列'); focus(r + 1, c); } return true; },
+    leave: (r, c, dir) => { const to = r + (dir === 'up' ? -1 : 1); if (to < 0 || to >= rows.length) api.leave(block.id, dir); else into(to, c, 'end'); return true; },
     escape: () => api.selectBlocks([block.id]),
     colMenu: (el, c) => menu(el, [
       { label: '由小到大', icon: 'arrow-up-narrow-wide', run: () => put(T.sortRows(now(), c), '排序') }, { label: '由大到小', icon: 'arrow-down-wide-narrow', run: () => put(T.sortRows(now(), c, true), '排序') }, '-',

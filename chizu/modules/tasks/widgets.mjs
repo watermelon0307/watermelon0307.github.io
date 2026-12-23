@@ -14,7 +14,7 @@ import { openTask } from './detail.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
 export function Next({ size }) {
-  const pane = usePane(), g = currentGo(), t = g ? store.get(g.taskId) : P.candidates()[0], s = t && S.stepOf(t), go = () => pane.go('#/tasks/go' + (g ? '/' + t.id : ''));
+  const pane = usePane(), g = currentGo(), t = g ? store.get(g.taskId) : P.upNext()[0], s = t && S.stepOf(t), go = () => pane.go('#/tasks/go' + (g ? '/' + t.id : ''));
   if (!t) return html`<${Box} title="下一步" to="#/tasks/go"><p class="td-quiet">今天沒有要做的事。</p></${Box}>`;
   return html`<${Box} title="下一步" to="#/tasks/go"><div class="tk-w-n"><small>${s ? t.title : g ? '做到一半' : '可以先做這件'}</small><b>${s ? s.title : t.title}</b><div>${g && s ? html`<${Btn} icon="check" onClick=${() => { S.markStep(t.id, s.id, 'done'); touch(); play('check'); }}>做完了</${Btn}><${Btn} kind="plain" onClick=${go}>打開</${Btn}>` : html`<${Btn} icon="footprints" onClick=${go}>${size === 's' ? '開始' : '幫我開始'}</${Btn}>`}</div></div></${Box}>`;
 }

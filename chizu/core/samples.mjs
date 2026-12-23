@@ -15,7 +15,7 @@ function core({ create, day, at, ids }) {
   const game = ids.game = create('project', { title: '遊戲開發計畫', desc: '原創開放世界，先做出能走的主城', icon: 'game-controller', due: day(60), start: day(-20) }).id;
   const chz = ids.cheese = create('project', { title: '起司開發工作區', desc: '把自己的工作區整理成順手的樣子', icon: 'kanban', due: day(30), start: day(-10) }).id;
   // 今天的四件事
-  create('task', { title: '整理專案需求', due: T, priority: 'high', category: 'work', estimate: 45, projectId: chz, columnId: 'doing', status: 'doing', order: 1, checklist: [{ title: '列出一定要有的', completed: true }, { title: '問小安美術要多久', completed: false }, { title: '寫成一頁', completed: false }] });
+  create('task', { title: '整理專案需求', due: T, priority: 'high', category: 'work', estimate: 45, status: 'doing', order: 1, checklist: [{ title: '列出一定要有的', completed: true }, { title: '問小安美術要多久', completed: false }, { title: '寫成一頁', completed: false }] });
   create('task', { title: '複習日文單字', due: T, category: 'study', estimate: 20, order: 2, repeat: { freq: 'daily', interval: 1 } });
   create('task', { title: '完成每日筆記', due: T, category: 'life', estimate: 10, order: 3 });
   create('task', { title: '整理創作素材', due: T, category: 'create', estimate: 30, order: 4, projectId: game, columnId: 'todo' });
@@ -53,12 +53,13 @@ function core({ create, day, at, ids }) {
 }
 
 export async function addSamples() {
-  const { flush } = store; let n = 0;
+  const { flush } = store, later = []; let n = 0;
   store.tx('放入範例資料', () => {
     const ids = {}, ctx = { ids, day: (k = 0) => addDays(today(), k), at: (k, time) => atISO(addDays(today(), k), time), create: (kind, data) => { n++; return store.create(kind, { ...data, sample: true }); } };
     core(ctx);
-    for (const m of modules.values()) if (m.samples && isOn(m.id)) { try { m.samples(ctx); } catch (e) { console.error('範例沒有放成功', m.id, e); } }
+    for (const m of modules.values()) if (m.samples && isOn(m.id)) { const bad = (e) => console.error('範例沒有放成功', m.id, e); try { const r = m.samples(ctx); if (r?.then) later.push(r.catch(bad)); } catch (e) { bad(e); } }
   });
+  await Promise.all(later);                                                          // 有的要先載入程式才放得進來；不等的話，馬上按清掉就會漏掉它
   settings.set('samples.at', nowISO()); await flush(); return n;
 }
 export function removeSamples() { const list = samplesOf(); return store.remove(list.map((o) => o.id), { label: '清掉範例資料' }); }

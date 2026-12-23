@@ -160,7 +160,7 @@ export function calculate(source, { ans = null, degrees = true } = {}) {
     if (parser.i < parser.tokens.length) stop(parser.peek() === ')' ? '多了一個右括號' : '算式裡有看不懂的地方');
     const value = valueOf(tree, { ans, degrees }), big = Math.abs(value) > Number.MAX_SAFE_INTEGER ? exact(tree) : null;
     if (!Number.isFinite(value)) return { ok: false, error: '數字太大，算不出來' };
-    return { ok: true, value, text: showNumber(big ?? value), raw: big === null ? String(tidy(value)) : String(big), plain: tree.t === 'num' };
+    return { ok: true, value: big === null ? tidy(value) : value, text: showNumber(big ?? value), raw: big === null ? String(tidy(value)) : String(big), plain: tree.t === 'num' };
   } catch (e) {
     if (e instanceof Pending) return { ok: false, pending: true };
     if (e instanceof ExprError) return { ok: false, error: e.message };

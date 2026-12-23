@@ -35,6 +35,8 @@ export function readAsk(input, langId) {
   if ((m = new RegExp(`^(?:請|幫我|麻煩)*(?:翻譯|翻)(?:成|為)\\s*(${NAMES})\\s*[：:，,\\s]\\s*([\\s\\S]+)$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .95 };
   if ((m = new RegExp(`^([\\s\\S]{1,80}?)\\s*的?\\s*(${NAMES})\\s*(?:怎麼說|怎麼講|怎麼寫|怎麼唸|怎麼念|是什麼|叫什麼)[?？]?$`).exec(s))) return { text: strip(m[1]), to: langId(m[2]), sure: .95 };
   if ((m = new RegExp(`^(${NAMES})的?\\s*([\\s\\S]{1,60}?)\\s*(?:怎麼說|怎麼講|怎麼寫)[?？]?$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .93 };
+  if ((m = new RegExp(`^([\\s\\S]{1,60}?)\\s*(?:怎麼說|怎麼講|怎麼寫)\\s*(?:成)?(${NAMES})[?？]?$`).exec(s))) return { text: strip(m[1]), to: langId(m[2]), sure: .93 };
+  if ((m = new RegExp(`^(?:用)?(${NAMES})(?:要|該)?(?:怎麼說|怎麼講|怎麼寫|說|講)\\s*([\\s\\S]{1,60}?)[?？]?$`).exec(s))) return { text: strip(m[2]), to: langId(m[1]), sure: .92 };
   if ((m = new RegExp(`^([\\s\\S]{1,60}?)\\s+(${NAMES})$`).exec(s))) return { text: strip(m[1]), to: langId(m[2]), sure: .8 };
   if ((m = /^(?:請|幫我|麻煩)*(?:翻譯|translate)(?:一下)?(?:這段|這句)?\s*[：:\s]\s*([\s\S]+)$/i.exec(s))) return { text: strip(m[1]), to: null, sure: .93 };
   return null;

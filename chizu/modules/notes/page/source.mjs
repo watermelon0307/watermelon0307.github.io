@@ -5,7 +5,7 @@ import { Btn, Area } from '../../../core/ui.mjs';
 import { keepIds } from '../ops.mjs';
 
 export function Source({ note, save, onDone }) {
-  const [text, set] = useState(() => blocksToMd({ ...note, title: '' })), before = useRef(note.blocks || []), timer = useRef(0), last = useRef(text);
+  const [text, set] = useState(() => blocksToMd({ title: '', blocks: note.blocks || [] })), before = useRef(note.blocks || []), timer = useRef(0), last = useRef(text);
   const flush = () => { clearTimeout(timer.current); if (last.current === null) return; const next = keepIds(before.current, mdToBlocks(last.current, { keepTitle: true }).blocks); before.current = next; last.current = null; save({ blocks: next }, { merge: 'src:' + note.id, label: '修改原始碼' }); };
   useEffect(() => { last.current = null; return flush; }, []);
   const type = (v) => { set(v); last.current = v; clearTimeout(timer.current); timer.current = setTimeout(flush, 400); };

@@ -20,7 +20,7 @@ export function readClock(text) {
   return t && zh ? (+zh[1] || 0) * 3600 + (+zh[2] || 0) * 60 + (+zh[3] || 0) : null;
 }
 /** 播放器的狀態。錄音檔常常沒寫長度，要先跳到最後面才問得到 */
-function usePlayer() {
+export function usePlayer() {
   const ref = useRef(), [s, set] = useState({ t: 0, dur: 0, on: false, rate: 1, bad: false });
   const put = (p) => set((o) => ({ ...o, ...p })), probing = useRef(false);
   const dur = (el) => {
@@ -59,7 +59,7 @@ function Bar({ s, marks, seek }) {
 const speeds = (p) => (e) => menu(e.currentTarget, RATES.map((r) => ({ label: r + ' 倍', checked: p.s.rate === r, run: () => { p.ref.current.playbackRate = r; p.ref.current.preservesPitch = true; } })));
 
 // YouTube、Vimeo 的播放器用公開的 postMessage 介面回報時間；其他網站沒有，就從那個時間重新載入
-function useRemote(made, on) {
+export function useRemote(made, on) {
   const frame = useRef(), [t, setT] = useState(null), [from, setFrom] = useState(null), origin = made ? new URL(made.src).origin : '', yt = made?.api === 'youtube';
   const say = (m) => frame.current?.contentWindow?.postMessage(JSON.stringify(m), origin);
   useEffect(() => {

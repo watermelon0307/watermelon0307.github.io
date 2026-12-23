@@ -1,0 +1,3 @@
+// 走過一則筆記裡每一段看得到的字（內文、表格、說明、欄位裡的區塊），套上 fn，回傳新的區塊。
+const KEYS = ['content', 'caption', 'title', 'question', 'text', 'name', 'ocr', 'result'];
+export const mapWords = (blocks, fn) => blocks.map((b) => { const o = { ...b }; for (const k of KEYS) if (typeof o[k] === 'string' && o[k]) o[k] = fn(o[k]); if (Array.isArray(o.rows)) o.rows = o.rows.map((r) => (Array.isArray(r) ? r.map((c) => (typeof c === 'string' ? fn(c) : c)) : r)); if (o.cols) o.cols = o.cols.map((c) => ({ ...c, blocks: mapWords(c.blocks || [], fn) })); if (Array.isArray(o.transcript)) o.transcript = o.transcript.map((l) => ({ ...l, text: fn(l.text || '') })); if (Array.isArray(o.marks)) o.marks = o.marks.map((l) => ({ ...l, text: fn(l.text || '') })); return o; });

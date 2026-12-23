@@ -4,7 +4,8 @@ import { settings } from '../../../core/settings.mjs';
 import { store } from '../../../core/store.mjs';
 import { usePane } from '../../../core/router.mjs';
 import { Icon, Options, Guard, Empty, Toggle, popover, menu, cx, usePress, useDrag, useDrop, justDragged, useAsync } from '../../../core/ui.mjs';
-import { childFolders, homeOf, nameOf, iconOfNote, INBOX, typeOf, createNote } from '../data.mjs';
+import { childFolders, homeOf, nameOf, iconOfNote, INBOX, typeOf, createNote, dayOf } from '../data.mjs';
+import { dateOf } from '../../../core/time.mjs';
 import { graphOf } from '../links.mjs';
 import { noteMenu } from '../acts.mjs';
 import * as ops from '../ops.mjs';
@@ -59,10 +60,14 @@ function Shared({ type, notes, seed, picked, onPicked, onOpen }) {
   if (err) return html`<${Empty} icon="wifi-off" title="這個看法沒有載入成功" text="檢查一下網路再試一次。" action=${html`<button class="cz-btn" onClick=${again}>再試一次</button>`} />`;
   return m && html`<${SharedView} key=${type} m=${m} ...${{ type, notes, seed, picked, onPicked, onOpen }} />`;
 }
+// 沒取標題的用第一行當名字，和清單一樣
+const NAME_FIELD = { id: 'title', read: (n) => nameOf(n) };
+// 日曆與時間軸照筆記自己的日期排；拖到別天就是改那個日期（每日筆記屬於那一天，不能搬）
+const DAY_FIELD = { id: 'day', name: '日期', type: 'date', read: (n) => dayOf(n), write: (n, v) => (n.daily ? {} : { day: v ? dateOf(v) : null }) };
 const TYPE_FIELD = { id: 'type', name: '種類', type: 'text', readonly: true, hidden: true, read: (n) => typeOf(n.type).full };
 function SharedView({ m, type, notes, seed, picked, onPicked, onOpen }) {
-  const source = m.kindSource('note', { items: notes, create: { type: 'block_document', tags: [], blocks: [], ...seed }, fields: [TYPE_FIELD] }), all = settings.get('notes.views', {});
-  const [first] = useState(() => all[type] || { ...m.defaultView(source, type), ...(type === 'calendar' || type === 'timeline' ? { date: source.field('created') ? 'created' : null } : {}) }), view = all[type] || first;
+  const source = m.kindSource('note', { items: notes, create: { type: 'block_document', tags: [], blocks: [], ...seed }, fields: [NAME_FIELD, DAY_FIELD, TYPE_FIELD] }), all = settings.get('notes.views', {});
+  const [first] = useState(() => all[type] || { ...m.defaultView(source, type), ...(type === 'calendar' || type === 'timeline' ? { date: 'day', start: 'day' } : {}) }), view = all[type] || first;
   return html`<${m.DataView} source=${source} view=${view} onView=${(patch) => settings.set('notes.views', (o = {}) => ({ ...o, [type]: { ...(o[type] || first), ...patch } }))} selection=${picked || undefined} onSelection=${onPicked} onOpen=${(n) => onOpen(n)} />`;
 }
 

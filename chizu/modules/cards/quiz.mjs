@@ -6,7 +6,7 @@ import { Btn, IconBtn, Icon, Input, isTouch, useHotkey, loadCSS, cx } from '../.
 import { play } from '../../core/sound.mjs';
 import { stopSpeak } from '../../core/speech.mjs';
 import { Chizu } from '../../mascot/index.mjs';
-import { checkAnswer, plainText } from './model.mjs';
+import { plainText, checkAnswer } from './model.mjs';
 import { Rich, RichLine, Say, say } from './face.mjs';
 import { Compare, Tiles } from './run.mjs';
 import { asked } from './quiz-logic.mjs';

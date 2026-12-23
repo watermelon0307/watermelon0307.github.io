@@ -1,0 +1,21 @@
+// 看板的欄：改名、換顏色、放幾件、哪一欄算完成、排順序、刪掉（裡面的任務搬到旁邊）。
+import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
+import { Icon, IconBtn, Btn, Input, menu, prompt, sheet, toast, useSort, moveIn } from '../../core/ui.mjs';
+import { store } from '../../core/store.mjs';
+import { shortId } from '../../core/id.mjs';
+import { TONES, TONE_NAMES } from '../../views/index.mjs';
+import { columnsOf, columnOf, setColumns, statusOfColumn, tasksOf } from './data.mjs';
+
+const colorVar = (c) => `var(--${c === 'gray' ? 'ink-3' : c === 'red' ? 'bad' : c || 'ink-3'})`, MEANS = { todo: '還沒開始', doing: '進行中', waiting: '等別人', done: '完成' };
+export function openColumns(id) { return sheet(() => html`<${Columns} id=${id} />`, { title: '看板的欄', size: 's', center: true }); }
+function Columns({ id }) {
+  const p = store.get(id), box = useRef(), cols = columnsOf(p), list = tasksOf(id), count = (c) => list.filter((t) => columnOf(cols, t).id === c.id).length, save = (next, o) => setColumns(id, next, o), put = (c, patch, o) => save(cols.map((x) => (x.id === c.id ? { ...x, ...patch } : x)), o);
+  useSort(box, { handle: '.pj-grip', onSort: ({ id: x, index }) => save(moveIn(cols, x, index), { label: '欄換位置' }) });
+  const limit = async (c) => { const v = await prompt({ title: `「${c.name}」最多放幾件`, text: '超過時數字會變紅。', value: c.limit ? String(c.limit) : '', type: 'number', placeholder: '不限', validate: (x) => (x && !(+x >= 1) ? '寫 1 以上的數字，不限就空著' : '') }); if (v !== null) put(c, { limit: +v || undefined }, { label: '設定上限' }); };
+  const drop = (c) => { const n = count(c); setColumns(id, cols.filter((x) => x.id !== c.id), { label: `刪除「${c.name}」` }); toast(n ? `刪掉「${c.name}」，${n} 件搬到旁邊` : `刪掉「${c.name}」了`, { undo: true }); };
+  const shift = (c, d) => { const i = cols.indexOf(c), l = [...cols]; l.splice(i, 1); l.splice(i + d, 0, c); save(l, { label: '欄換位置' }); }, last = (c) => c.done && cols.filter((x) => x.done).length < 2;
+  const opts = (c, i) => (e) => menu(e.currentTarget, [{ label: '代表什麼', icon: 'circle-half', sub: Object.entries(MEANS).map(([k, name]) => ({ label: name, checked: statusOfColumn(cols, c) === k, disabled: last(c) && k !== 'done', run: () => put(c, k === 'done' ? { done: true, status: undefined } : { done: false, status: k }, { label: `「${c.name}」代表${name}` }) })) }, { label: c.limit ? `最多 ${c.limit} 件` : '最多放幾件', icon: 'gauge', run: () => limit(c) }, i > 0 && { label: '往前移', icon: 'arrow-up', run: () => shift(c, -1) }, i < cols.length - 1 && { label: '往後移', icon: 'arrow-down', run: () => shift(c, 1) }, '-', { label: '刪除這一欄', icon: 'trash', danger: true, disabled: cols.length < 2 || last(c), hint: last(c) ? '要留一欄算完成' : undefined, run: () => drop(c) }].filter(Boolean));
+  return html`<div class="pj-cols"><div ref=${box} data-list="cols">${cols.map((c, i) => html`<div class="pj-col" key=${c.id} data-id=${c.id}><span class="pj-grip" aria-hidden="true"><${Icon} n="dots-six-vertical" /></span><button type="button" class="pj-col-c" aria-label=${`「${c.name}」的顏色`} onClick=${(e) => menu(e.currentTarget, TONES.map((t) => ({ label: TONE_NAMES[t], checked: c.color === t, color: colorVar(t), run: () => put(c, { color: t }, { label: '換顏色' }) })))}><i style=${{ background: colorVar(c.color) }} /></button><${Name} value=${c.name} onSave=${(name) => put(c, { name }, { label: '欄改名' })} /><small>${[c.done && '算完成', !c.done && c.status === 'waiting' && '等別人', c.limit && `最多 ${c.limit}`].filter(Boolean).join('・')}</small><${IconBtn} n="dots-three" label=${`「${c.name}」的選項`} onClick=${opts(c, i)} /></div>`)}</div>
+    <${Btn} block icon="plus" onClick=${async () => { const name = (await prompt({ title: '新的一欄叫什麼', placeholder: '例如 檢查中' }))?.trim(); if (!name) return; const at = cols.findIndex((c) => c.done), l = [...cols]; l.splice(at < 0 ? l.length : at, 0, { id: 'c_' + shortId(6), name, color: TONES.find((t) => !cols.some((c) => c.color === t)) || 'sea' }); save(l, { label: `加一欄「${name}」` }); }}>加一欄</${Btn}></div>`;
+}
+function Name({ value, onSave }) { const [v, set] = useState(value); useEffect(() => set(value), [value]); return html`<${Input} class="is-bare" value=${v} aria-label="欄的名稱" onInput=${set} onBlur=${() => { const t = v.trim(); if (!t) set(value); else if (t !== value) onSave(t); }} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); }} />`; }

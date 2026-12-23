@@ -3,8 +3,8 @@ import { html, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { shortId } from '../../../core/id.mjs';
 import { sentences } from '../../../text/index.mjs';
-import { sheet, Btn, IconBtn, Area, Seg, Icon, Input, toast, cx } from '../../../core/ui.mjs';
-import { plain, noteFields, nameOf } from '../data.mjs';
+import { sheet, Btn, IconBtn, Area, Seg, Input, toast } from '../../../core/ui.mjs';
+import { plain } from '../data.mjs';
 import { flat, TEXTY } from './logic.mjs';
 import { askModel, whyNot } from './engine.mjs';
 import { useJob, Need, Busy, Bad } from './parts.mjs';
@@ -34,4 +34,3 @@ export function openDrafts(id, blockId, api) {
   if (!pick) { toast('先寫一段文字，才有東西可以換寫法。', { tone: 'warn' }); return; }
   return sheet(({ close }) => html`<${Drafts} id=${id} blockId=${pick} close=${close} />`, { title: '平行草稿', sub: '同一段，幾種寫法', size: 'l' }).done;
 }
-export { noteFields, nameOf, Icon, cx };

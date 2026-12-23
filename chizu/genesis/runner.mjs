@@ -28,9 +28,12 @@ export function AppRunner({ app, page, params, onNavigate, memory, design, rows,
   // 編輯對話框時，把它打開來看
   useLayoutEffect(() => { if (!rt || !design || !screen) return; const isDialog = rt.sig.peek().dialogs.some((d) => d.id === screen); rt.dialogs.value = isDialog ? [{ key: 'edit-' + screen, id: screen, params: {} }] : []; if (!isDialog) rt.show(screen, {}, { replace: true }); }, [rt, design, screen, spec]);
   const theme = themeAttrs(spec?.theme, { outer: themeNow.value, dark: isDark.value, force: mode });
+  const [asking, setAsking] = useState(false), [hello, setHello] = useState(false);
+  useEffect(() => { if (!spec?.splash?.on || design || still) return; setHello(true); const t = setTimeout(() => setHello(false), 900); return () => clearTimeout(t); }, [rt, design, !!spec?.splash?.on]);
+  useKeys(rt, spec, root, design);
   if (!rt) return html`<div class=${cx('gn', c)} ref=${root}><${Empty} icon="app-window" title="打不開這個應用" text="它可能被刪掉了，或是內容不完整。" /></div>`;
   const now = rt.page.value, def = spec.pages.find((x) => x.id === now.id) || spec.pages[0], items = navItems(spec), nav = items.length > 1 ? spec.nav?.type || 'bottom' : 'none', side = (nav === 'side' && size !== 'narrow') || (nav === 'bottom' && size !== 'narrow'), low = nav === 'bottom' && size === 'narrow', isRoot = items.some((x) => x.page === def.id) || def.id === rt.first;
-  const go = (id) => rt.go(id, {}, { replace: true }), [asking, setAsking] = useState(false); rt.assist = () => setAsking(true);
+  const go = (id) => rt.go(id, {}, { replace: true }); rt.assist = () => setAsking(true);
   return html`<div class=${cx('gn', 's-' + size, 'nav-' + nav, side && 'has-side', low && 'has-low', design && 'is-design', still && 'is-still', spec.theme?.dense && 'is-dense', c)} ref=${root} ...${theme.attrs} style=${theme.style} lang=${lang}>
     ${side && html`<nav class=${cx('gn-side', size === 'mid' && 'is-slim')} aria-label="頁面"><div class="gn-brand"><span class=${'t-' + (spec.color || 'cheese')}><${Icon} n=${spec.icon || 'app-window'} /></span><b>${spec.name}</b></div>${items.map((x) => html`<${NavItem} key=${x.page} x=${x} on=${x.page === def.id} go=${go} />`)}</nav>`}
     <div class="gn-main"><${Head} rt=${rt} def=${def} now=${now} isRoot=${isRoot} nav=${nav} size=${size} items=${items} bar=${bar} spec=${spec} go=${go} design=${design} />
@@ -38,10 +41,17 @@ export function AppRunner({ app, page, params, onNavigate, memory, design, rows,
       <div class="gn-body" key=${'b' + now.key + def.id}><${Guard} name=${def.title}><${PageView} rt=${rt} def=${def} now=${now} design=${design} isRoot=${isRoot} bar=${bar} low=${low} /></${Guard}></div>
       ${low && html`<nav class="gn-low" aria-label="頁面">${items.slice(0, items.length > 5 ? 4 : 5).map((x) => html`<${NavItem} key=${x.page} x=${x} on=${x.page === def.id} go=${go} />`)}${items.length > 5 && html`<button type="button" class="gn-ni" onClick=${(e) => menu(e.currentTarget, items.slice(4).map((x) => ({ label: x.label, icon: x.icon, run: () => go(x.page), checked: x.page === def.id })), { title: '更多' })}><${Icon} n="ellipsis" /><span>更多</span></button>`}</nav>`}
     </div>
-    ${rt.dialogs.value.map((d) => html`<${Dialog} key=${d.key} rt=${rt} d=${d} spec=${spec} design=${design} top=${d === rt.dialogs.value.at(-1)} />`)}${asking && spec.assistant && html`<${Helper} rt=${rt} a=${spec.assistant} onClose=${() => setAsking(false)} />`}</div>`;
+    ${rt.dialogs.value.map((d) => html`<${Dialog} key=${d.key} rt=${rt} d=${d} spec=${spec} design=${design} top=${d === rt.dialogs.value.at(-1)} />`)}${asking && spec.assistant && html`<${Helper} rt=${rt} a=${spec.assistant} onClose=${() => setAsking(false)} />`}${hello && html`<div class="gn-hello" aria-hidden="true"><span class=${'t-' + (spec.color || 'cheese')}><${Icon} n=${spec.icon || 'app-window'} size=${34} /></span><b>${spec.name}</b>${spec.splash.text && html`<p>${spec.splash.text}</p>`}</div>`}</div>`;
+}
+// 共用動作的快捷鍵：正在打字、或焦點在別的地方時不搶
+function useKeys(rt, spec, root, design) {
+  useEffect(() => {
+    const keys = (spec?.actions || []).filter((a) => a.key); if (!rt || design || !keys.length) return; const press = (e) => { const t = e.target, mod = e.ctrlKey || e.metaKey, typing = t.closest?.('input,textarea,select,[contenteditable=true]'); if (e.isComposing || e.repeat || e.altKey || (t !== document.body && !root.current?.contains(t)) || (typing && !mod)) return; const now = (mod ? 'ctrl+' : '') + e.key.toLowerCase(), hit = keys.find((a) => a.key.replace(/\s/g, '').replace(/^(cmd|mod|meta|⌘)\+/, 'ctrl+') === now); if (!hit) return; e.preventDefault(); e.stopPropagation(); rt.play([{ do: 'run', action: hit.id }], { rt, screen: rt.page.value.id, params: rt.page.value.params || {} }, `快捷鍵 ${hit.key}`); };
+    addEventListener('keydown', press, true); return () => removeEventListener('keydown', press, true);
+  }, [rt, spec, design]);
 }
 function navItems(spec) { const l = spec.nav?.items?.length ? spec.nav.items : spec.pages.filter((p) => p.nav !== false && !p.of).map((p) => ({ page: p.id })); return l.map((x) => { const p = spec.pages.find((y) => y.id === x.page); return p && { page: p.id, label: x.label || p.title || p.id, icon: x.icon || p.icon || 'square' }; }).filter(Boolean); }
-const NavItem = ({ x, on, go }) => html`<button type="button" class=${cx('gn-ni', on && 'is-on')} aria-current=${on ? 'page' : undefined} onClick=${() => go(x.page)}><${Icon} n=${x.icon} fill=${on} /><span>${x.label}</span></button>`;
+const NavItem = ({ x, on, go }) => html`<button type="button" class=${cx('gn-ni', on && 'is-on')} aria-current=${on ? 'page' : undefined} onClick=${() => go(x.page)}><${Icon} n=${x.icon} /><span>${x.label}</span></button>`;
 const titleOf = (rt, def, now, ctx) => rt.soft(def.title, ctx || { screen: def.id, params: now.params }, '') || '';
 
 function Head({ rt, def, now, isRoot, nav, size, items, bar, spec, go, design }) {

@@ -17,6 +17,7 @@ export const upcoming = signal([]);                                             
 const tagOf = (k) => ('cz-' + k).replace(/[^\w-]/g, '_').slice(0, 60);
 let fired = new Map(), leader = false, timer = 0, busy = false, held = [];
 
+export const hush = { fn: null };                                                  // 專注時先收著：回傳 true 就跟安靜時段一樣，等結束再一次告訴你
 export const inQuiet = (d = new Date()) => { const q = settings.peek('remind.quiet', { on: true, from: '23:00', to: '07:30' }); if (!q.on) return false; const n = mins(hm(d)), a = mins(q.from), b = mins(q.to); return a <= b ? n >= a && n < b : n >= a || n < b; };
 async function collect(from, to) { const out = []; await Promise.all([...sources].map(async ([id, fn]) => { try { for (const r of (await fn({ from, to })) || []) out.push({ ...r, source: id, t: +r.at || Date.parse(r.at) }); } catch (e) { console.warn('提醒來源出錯', id, e); } })); return out.filter((r) => r.t >= from && r.t <= to).sort((a, b) => a.t - b.t); }
 function put(list) { if (!list.length) return; const keys = new Set(list.map((r) => r.key)); alerts.value = [...alerts.peek().filter((a) => !keys.has(a.key)), ...list].slice(-6); }
@@ -25,7 +26,7 @@ async function check() {
   try {
     const now = Date.now(), last = Math.max(settings.peek('remind.last', now), now - 3 * 86400000), due = (await collect(last - 60000, now)).filter((r) => !fired.has(r.key));
     due.forEach((r) => fired.set(r.key, now)); settings.set('remind.last', now); if (due.length) saveFired();
-    const quiet = inQuiet(), late = due.filter((r) => now - r.t > 15 * 60000), fresh = due.filter((r) => now - r.t <= 15 * 60000), loud = fresh.filter((r) => r.urgent || !quiet); held.push(...fresh.filter((r) => !loud.includes(r)));
+    const quiet = inQuiet() || !!hush.fn?.(), late = due.filter((r) => now - r.t > 15 * 60000), fresh = due.filter((r) => now - r.t <= 15 * 60000), loud = fresh.filter((r) => r.urgent || !quiet); held.push(...fresh.filter((r) => !loud.includes(r)));
     if (!quiet && held.length) { late.push(...held); held = []; }
     put(loud); for (const r of loud) if (document.hidden || settings.peek('remind.system', true)) show({ title: r.title, body: r.body, tag: tagOf(r.key), url: r.open, actions: r.actions, keep: r.urgent });
     if (loud.length && settings.peek('remind.sound', true) && !document.hidden) chime();

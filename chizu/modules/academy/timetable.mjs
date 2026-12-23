@@ -6,7 +6,7 @@ import { Btn, Empty, IconBtn, Section, List, Row, Dot, cx, download, sheet, toas
 import { Chizu } from '../../mascot/index.mjs';
 import { addDays, dateOf, fmtDate, mins, startOfWeek, timeOf, today, weekday } from '../../core/time.mjs';
 import { Frame } from './bits.mjs';
-import { cancelClass, classEvents, classesBetween, courseOf, courses, gradeOf, isMoved, isOff, restoreClass } from './data.mjs';
+import { cancelClass, classEvents, classNote, classesBetween, courseOf, courses, gradeOf, isMoved, isOff, restoreClass } from './data.mjs';
 import { periodText, periods, periodsOf, weekLabel } from './terms.mjs';
 import { classForm, courseForm, moveForm, periodsForm, termForm } from './forms.mjs';
 import { store } from '../../core/store.mjs';
@@ -21,7 +21,7 @@ function ClassSheet(o) {
   return sheet(({ close }) => {
     const pane = usePane(), c = courseOf(o.event), off = isOff(o), d = dateOf(o.startAt), then = (f) => () => { close(); f(); };
     return html`<div class="ac-one"><p><b class="num">${fmtDate(d)} ${timeOf(o.startAt)}–${timeOf(o.endAt)}</b><span>${[periodText(timeOf(o.startAt), timeOf(o.endAt)), o.event.location, c?.teacher].filter(Boolean).join('・')}</span>${off ? html`<em>這一堂停課</em>` : isMoved(o) && html`<em>這一堂調過課</em>`}</p>
-      <${List}>${off ? html`<${Row} icon="rotate-ccw" title="恢復上課" onClick=${then(() => { restoreClass(o); toast('已恢復這一堂', { undo: true }); })} />` : html`<${Row} icon="calendar-clock" title="這一堂改時間或教室" onClick=${then(() => moveForm(o))} /><${Row} icon="calendar-x" title="這一堂停課" onClick=${then(() => { cancelClass(o); toast('只有這一堂停課', { undo: true }); })} />`}
+      <${List}>${c && !off && html`<${Row} icon="notebook-pen" title="寫這一堂的筆記" onClick=${then(() => pane.go('#/notes/' + classNote(c, o).id))} />`}${off ? html`<${Row} icon="rotate-ccw" title="恢復上課" onClick=${then(() => { restoreClass(o); toast('已恢復這一堂', { undo: true }); })} />` : html`<${Row} icon="calendar-clock" title="這一堂改時間或教室" onClick=${then(() => moveForm(o))} /><${Row} icon="calendar-x" title="這一堂停課" onClick=${then(() => { cancelClass(o); toast('只有這一堂停課', { undo: true }); })} />`}
         <${Row} icon="repeat" title="修改每週的時間" onClick=${then(() => classForm({ event: store.peek(o.event.id) }))} /><${Row} icon="trash" title="從課表拿掉" onClick=${then(async () => { if (await confirm({ title: `把「${o.event.title}」的這個時段拿掉？`, text: '每週這個時間的課都會從課表和日曆消失，科目和作業還在。', ok: '拿掉', danger: true })) { store.remove(o.event.id, { label: '從課表拿掉一堂課' }); toast('已從課表拿掉', { undo: true }); } })} /></${List}>
       ${c && html`<${Btn} block size="l" iconEnd="caret-right" onClick=${then(() => pane.go('#/academy/course/' + c.id))}>看「${c.title}」</${Btn}>`}</div>`;
   }, { title: o.event.title, size: 's' });

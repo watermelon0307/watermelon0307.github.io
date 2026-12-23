@@ -1,7 +1,7 @@
 // 抽籤、骰子、硬幣、分組；倒數與碼錶。
 import { html, useState, useEffect, useRef } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { Btn, IconBtn, Icon, Seg, Area, Stepper, Field, Ring, reduced, toast, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Seg, Area, Stepper, Field, Ring, reduced, cx } from '../../../core/ui.mjs';
 import { play } from '../../../core/sound.mjs';
 import { permission, askPermission } from '../../../core/notify.mjs';
 import { useKept, copy, Tick } from '../parts.mjs';

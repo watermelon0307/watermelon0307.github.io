@@ -7,7 +7,7 @@ import { Bad, useStop } from '../parts.mjs';
 // ---------- 螢幕尺 ----------
 const CARD = { w: 85.6, h: 53.98 }, INCH = 25.4;                                        // 悠遊卡、信用卡、身分證都是這個大小（ISO 7810 ID-1）
 function Calibrate({ ppm, done }) {
-  const [v, setV] = useState(ppm), box = useRef(), size = useSize(box), max = Math.max(3, Math.min(12, (size?.width || 340) / CARD.w));
+  const [v, setV] = useState(ppm), box = useRef(), size = useSize(box), max = Math.max(3, Math.min(12, (size.w || 340) / CARD.w));
   return html`<div class="tb-cal" ref=${box}><p>拿一張悠遊卡或信用卡貼在螢幕上，拉到一樣大。</p><div class="tb-card" style=${{ width: CARD.w * Math.min(v, max) + 'px', height: CARD.h * Math.min(v, max) + 'px' }}><i /></div><${Slider} label="卡片大小" min=${2.4} max=${max} step=${.01} value=${Math.min(v, max)} onChange=${setV} /><div class="tb-line is-wrap"><${IconBtn} n="minus" label="小一點點" onClick=${() => setV((x) => Math.max(2.4, x - .01))} /><${IconBtn} n="plus" label="大一點點" onClick=${() => setV((x) => Math.min(max, x + .01))} /><span class="sp" /><${Btn} kind="primary" onClick=${() => done(Math.min(v, max))}>一樣大了</${Btn}></div></div>`;
 }
 /** 刻度：公分一邊、英吋一邊；直的橫的都用同一份 */
@@ -17,13 +17,16 @@ function Marks({ length, ppm, up }) {
   return html`<svg class="tb-marks" width=${up ? 96 : length} height=${up ? length : 96} aria-hidden="true"><path d=${d} /><path class="is-in" d=${e} />${lines}</svg>`;
 }
 export function Ruler() {
-  const [ppm, setPpm] = settings.use('toolbox.ppm', null), [cal, setCal] = useState(!ppm), box = useRef(), size = useSize(box), [up, setUp] = useState(isTouch.peek()), [ends, setEnds] = useState([20, 60]), grab = useRef(null), length = Math.max(0, Math.floor((up ? size?.height : size?.width) || 0)), k = ppm || 3.78;
-  if (cal) return html`<${Calibrate} ppm=${k} done=${(v) => { setPpm(v); setCal(false); toast('校正好了，之後都用這個大小'); }} />`;
+  const [ppm, setPpm] = settings.use('toolbox.ppm', null), [cal, setCal] = useState(!ppm);
+  return cal ? html`<${Calibrate} ppm=${ppm || 3.78} done=${(v) => { setPpm(v); setCal(false); toast('校正好了，之後都用這個大小'); }} />` : html`<${Measure} k=${ppm} again=${() => setCal(true)} />`;
+}
+function Measure({ k, again }) {
+  const box = useRef(), size = useSize(box), [up, setUp] = useState(isTouch.peek()), [ends, setEnds] = useState([20, 60]), grab = useRef(null), length = Math.max(0, Math.floor(up ? size.h : size.w));
   const mmAt = (e) => { const r = box.current.getBoundingClientRect(); return Math.max(0, Math.min(length / k, (up ? e.clientY - r.top : e.clientX - r.left) / k)); };
   const down = (e) => { const m = mmAt(e), i = Math.abs(ends[0] - m) < Math.abs(ends[1] - m) ? 0 : 1; grab.current = i; e.currentTarget.setPointerCapture(e.pointerId); setEnds((x) => x.map((v, j) => (j === i ? m : v))); }, move = (e) => { if (grab.current === null) return; const m = mmAt(e); setEnds((x) => x.map((v, j) => (j === grab.current ? m : v))); };
   const top = length / k, [a, b] = ends.map((v) => Math.min(v, top)).sort((x, y) => x - y), span = b - a, key = (i) => (e) => { const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (d) { e.preventDefault(); setEnds((x) => x.map((v, j) => (j === i ? Math.max(0, Math.min(top, v + d * (e.shiftKey ? 5 : .5))) : v))); } };
-  return html`<div class=${cx('tb-ruler', up && 'is-up')}><div class="tb-ruler-a" ref=${box} onPointerDown=${down} onPointerMove=${move} onPointerUp=${() => { grab.current = null; }}>${length > 0 && html`<${Marks} length=${length} ppm=${k} up=${up} />`}<i class="tb-span" style=${up ? { top: a * k + 'px', height: span * k + 'px' } : { left: a * k + 'px', width: span * k + 'px' }} />${ends.map((v, i) => html`<button type="button" key=${i} class="tb-end" aria-label=${`第 ${i + 1} 條線，方向鍵微調`} style=${up ? { top: Math.min(v, top) * k + 'px' } : { left: Math.min(v, top) * k + 'px' }} onKeyDown=${key(i)} />`)}</div>
-    <div class="tb-ruler-b"><strong>${(span / 10).toFixed(2)}<small>公分</small></strong><span>${(span / INCH).toFixed(2)} 吋</span><div class="tb-line is-wrap"><${Seg} label="方向" value=${up} onChange=${setUp} options=${[{ v: false, label: '橫的' }, { v: true, label: '直的' }]} /><${Btn} kind="plain" icon="credit-card" onClick=${() => setCal(true)}>重新校正</${Btn}></div><p class="tb-hint">拉兩條線夾住要量的東西。換了螢幕或縮放比例要重新校正。</p></div></div>`;
+  return html`<div class=${cx('tb-ruler', up && 'is-tall')}><div class="tb-ruler-a" ref=${box} onPointerDown=${down} onPointerMove=${move} onPointerUp=${() => { grab.current = null; }}>${length > 0 && html`<${Marks} length=${length} ppm=${k} up=${up} />`}<i class="tb-span" style=${up ? { top: a * k + 'px', height: span * k + 'px' } : { left: a * k + 'px', width: span * k + 'px' }} />${ends.map((v, i) => html`<button type="button" key=${i} class="tb-end" aria-label=${`第 ${i + 1} 條線，方向鍵微調`} style=${up ? { top: Math.min(v, top) * k + 'px' } : { left: Math.min(v, top) * k + 'px' }} onKeyDown=${key(i)} />`)}</div>
+    <div class="tb-ruler-b"><strong>${(span / 10).toFixed(2)}<small>公分</small></strong><span>${(span / INCH).toFixed(2)} 吋</span><div class="tb-line is-wrap"><${Seg} label="方向" value=${up} onChange=${setUp} options=${[{ v: false, label: '橫的' }, { v: true, label: '直的' }]} /><${Btn} kind="plain" icon="credit-card" onClick=${again}>重新校正</${Btn}></div><p class="tb-hint">拉兩條線夾住要量的東西。換了螢幕或縮放比例要重新校正。</p></div></div>`;
 }
 
 // ---------- 鍵盤 ----------

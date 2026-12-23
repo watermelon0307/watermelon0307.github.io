@@ -23,26 +23,26 @@ test('程式上色：不管什麼內容，拼回來都要和原文一字不差',
 
 test('嵌入網址：影片換成官方播放器，帶著開始時間；冒充的網域不換', () => {
   assert.match(embedOf('https://youtu.be/dQw4w9WgXcQ?t=1m5s').src, /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
-  assert.equal(embedOf('https://youtu.be/dQw4w9WgXcQ?t=1m5s').at, 65);
+  assert.match(embedOf('https://youtu.be/dQw4w9WgXcQ?t=1m5s').src, /start=65/);
   assert.ok(isVideoUrl('https://vimeo.com/76979871'));
   assert.ok(!embedOf('https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ'));
   assert.ok(!isVideoUrl('https://example.com/a'));
 });
 
 test('表格：貼上試算表會自動長大，欄寬與對齊跟著欄走，排序看得懂數字', () => {
-  const t = T.square({ rows: [['名稱', '價格'], ['蘋果', '9'], ['香蕉', '100']], header: true, align: ['left', 'right'] });
-  const pasted = T.pasteCells(t, 2, 1, T.readCells({ text: '30\t新的\n40\t"有\n換行"' }));
+  const raw = { rows: [['名稱', '價格'], ['蘋果', '9'], ['香蕉', '100']], header: true, align: ['left', 'right'] }, t = T.square(raw);
+  const pasted = T.pasteCells(t, 2, 1, T.readCells('30\t新的\n40\t"有\n換行"'));
   assert.deepEqual([pasted.rows.length, pasted.rows[0].length, pasted.rows[3][1]], [4, 3, '40']);
   assert.equal(pasted.align[1], 'right');
-  assert.deepEqual(T.sortRows(t, 1).rows.map((r) => r[1]), ['價格', '9', '100']);
-  assert.deepEqual(T.moveCol(t, 1, 0).align.slice(0, 2), ['right', 'left']);
+  assert.deepEqual(T.sortRows(raw, 1).rows.map((r) => r[1]), ['價格', '9', '100']);
+  assert.deepEqual(T.moveCol(t, 1, -1).align.slice(0, 2), ['right', 'left']);
   assert.equal(T.dropCol({ ...t, rows: [['a'], ['b']] }, 0).rows[0].length, 1, '最後一欄刪不掉，表格不會變成空的');
 });
 
 test('流程圖：看得懂箭頭、標籤、形狀；看不懂的那行說出是第幾行', () => {
   const m = readDiagram('開始 --> 檢查{夠嗎}\n檢查 -->|夠| 出發\n檢查 -->|不夠| 開始');
   assert.deepEqual([m.nodes.length, m.edges.length, m.edges[1].label], [3, 3, '夠']);
-  assert.equal(readDiagram('A --> B\n--> \nC').errors?.[0]?.line ?? readDiagram('A --> B\n--> \nC').bad?.line, 2);
+  assert.equal(readDiagram('A --> B\n--> \nC').bad[0].line, 2);
 });
 
 test('圖表資料：小表格改完存回去再讀出來一樣，空格不變成 0', () => {

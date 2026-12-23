@@ -3,13 +3,12 @@ import { html, useState, useEffect, useRef, useMemo } from '../../../core/lib.mj
 import { store } from '../../../core/store.mjs';
 import { go } from '../../../core/router.mjs';
 import { similar } from '../../../core/search.mjs';
-import { fmtRelDay } from '../../../core/time.mjs';
 import { suggestTitle, suggestTags, summarize, classify, extractFacts, keywords } from '../../../text/index.mjs';
 import { newBlock } from '../../../fmt/blocks.mjs';
 import { mdToBlocks } from '../../../fmt/md.mjs';
-import { Btn, IconBtn, Icon, Row, List, Seg, Chip, Check, DateField, Input, Area, Options, Toggle, Field, Empty, Spinner, Skeleton, EditText, toast, copyText, useAsync, useTalk, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Row, List, Seg, Chip, Check, DateField, Input, Area, Options, Toggle, Field, Empty, Spinner, Skeleton, EditText, toast, copyText, useAsync, useTalk } from '../../../core/ui.mjs';
 import { Chizu, ChizuFace } from '../../../mascot/index.mjs';
-import { nameOf, plain, iconOfNote, noteFields, createNote, folders, folderPath, homeOf, findNote, wordsOf, excerptOf } from '../data.mjs';
+import { nameOf, plain, iconOfNote, noteFields, createNote, folders, folderPath, homeOf, wordsOf } from '../data.mjs';
 import { linksIn, backlinksOf } from '../links.mjs';
 import { joined, outlineOf, checkNote } from './logic.mjs';
 import { whyNot, ready, askModel, askLong, plainError } from './engine.mjs';
@@ -141,4 +140,3 @@ export function AiPanel({ id, api, close, start }) {
     <div class="ntai-b" ref=${body}>${shut ? html`<${Empty} small icon="lock" title="這則筆記上了鎖" text="先打開，芝芝才看得到內容。" />` : view === 'talk' ? html`<${Talk} ...${{ id, note, log, api, job, stop }} />` : V ? html`<${V} key=${view + id} id=${id} note=${note} api=${api} kind=${view} back=${() => open(null)} open=${open} />` : html`<${Home} ...${{ id, note, api, open }} />`}</div>
     ${!shut && (!view || view === 'talk') && html`<form class="ntai-f" onSubmit=${(e) => { e.preventDefault(); ask(); }}><${Input} value=${q} onInput=${setQ} placeholder="問這則筆記" aria-label="問這則筆記" />${talk.can && !q && html`<${IconBtn} n="mic" label=${talk.on ? '停止聽寫' : '用說的'} on=${talk.on || undefined} class=${talk.on ? 'is-live' : ''} onClick=${talk.toggle} />`}<${IconBtn} n="arrow-up" kind="soft" type="submit" label="問" disabled=${!q.trim() || job.state === 'busy'} /></form>`}</aside>`;
 }
-export { excerptOf, findNote, cx };

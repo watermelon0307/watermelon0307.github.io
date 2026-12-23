@@ -34,7 +34,7 @@ export function memoryFiles(map = new Map()) {
 
 /** 一台裝置。時間自己走（clock），才測得出先後 */
 export class Device {
-  constructor(name, { files, clock = { t: Date.UTC(2026, 4, 1) }, rules, dek = null, canDelete = false } = {}) { Object.assign(this, { name, files, clock, rules, dek, canDelete, db: new Map(), blobs: new Map(), gone: new Set(), kept: { meta: null, rows: new Map(), files: new Map() }, big: [] }); }
+  constructor(name, { files, clock = { t: Date.UTC(2026, 4, 1) }, rules, dek = null, canDelete = false, batch = false } = {}) { Object.assign(this, { name, files, clock, rules, dek, canDelete, batch, db: new Map(), blobs: new Map(), gone: new Set(), kept: { meta: null, rows: new Map(), files: new Map() }, big: [] }); }
   stamp() { this.clock.t += 1000; return new Date(this.clock.t + 8 * 3600000).toISOString().slice(0, 19) + '+08:00'; }
   add(kind, id, data = {}) { const t = this.stamp(), o = { id, kind, title: '', tags: [], links: [], props: {}, spaceId: null, archived: false, createdAt: t, updatedAt: t, deletedAt: null, version: 1, syncStatus: 'local', source: 'chizu', ...data }; this.db.set(id, o); return o; }
   edit(id, patch) { const o = this.db.get(id); this.db.set(id, { ...o, ...(typeof patch === 'function' ? patch(structuredClone(o)) : patch), updatedAt: this.stamp(), version: o.version + 1 }); }
@@ -55,12 +55,12 @@ export class Device {
     return { load: async () => structuredClone(me.kept), clear: async () => { me.kept = { meta: null, rows: new Map(), files: new Map() }; }, save: async ({ meta, rows, files, drop }) => { const c = structuredClone({ meta, rows, files }); me.kept.meta = c.meta; c.rows.forEach((r) => me.kept.rows.set(r.id, r)); c.files.forEach((f) => f && me.kept.files.set(f.id, f)); drop.forEach((i) => me.kept.rows.delete(i)); } };
   }
   async sync(opts = {}) {
-    const repo = new Repo({ files: this.files }); await repo.unlock(this.dek);
+    const repo = new Repo({ files: this.files, batch: this.batch }); await repo.unlock(this.dek);
     return new Engine({ repo, local: this.local(), state: this.state(), rules: this.rules, name: this.name, now: () => (this.clock.t += 10), canDelete: this.canDelete }).run(opts);
   }
 }
 const sortKeys = (v) => (Array.isArray(v) ? v.map(sortKeys) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v);
-export async function newRepo(files, { lock = null } = {}) { const repo = new Repo({ files }); return repo.create({ id: 'repo_' + Math.random().toString(36).slice(2), lock, at: '2026-05-01T08:00:00+08:00' }); }
+export async function newRepo(files, { lock = null, batch = false } = {}) { const repo = new Repo({ files, batch }); return repo.create({ id: 'repo_' + Math.random().toString(36).slice(2), lock, at: '2026-05-01T08:00:00+08:00' }); }
 export const para = (id, content) => ({ id, type: 'paragraph', content });
 
 /** 附件的編號要是真的樣子：blob_ 加 26 個字 */

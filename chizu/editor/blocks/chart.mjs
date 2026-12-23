@@ -12,11 +12,13 @@ const ONE = { gauge: '只看第一個數字', ring: '只看第一個數字', sta
 
 /** 填資料的小表格：Enter 往下、方向鍵上下移動、貼上整塊儲存格 */
 function DataGrid({ data, onChange }) {
-  const [t, setT] = useState(() => readData(data)), box = useRef(), mine = useRef(data);
-  useEffect(() => { if (data !== mine.current) setT(readData(data)); }, [data]);                       // 復原或別處改了，小表格跟著換
-  const put = (next) => { setT(next); mine.current = writeData(next); onChange(mine.current); }, w = t.cols.length, h = t.rows.length;
-  const cell = (r, c, v) => put(r < 0 ? { ...t, cols: t.cols.map((x, i) => (i === c ? v : x)) } : { ...t, rows: t.rows.map((x, i) => (i === r ? x.map((y, j) => (j === c ? v : y)) : x)) });
-  const go = (r, c) => requestAnimationFrame(() => box.current?.querySelector(`[data-p="${r}:${c}"]`)?.focus()), addRow = () => put({ ...t, rows: [...t.rows, t.cols.map(() => '')] });
+  // 打得比畫面更新還快時也不能漏字：內容放在 ref，永遠拿最新的。sent 是送出去還沒繞回來的，繞回來的不用再讀一次（空的列才不會不見）
+  const [, redraw] = useState(0), box = useRef(), grid = useRef(null), sent = useRef([]), t = (grid.current ||= readData(data));
+  useEffect(() => { const i = sent.current.indexOf(JSON.stringify(data)); if (i >= 0) sent.current.splice(0, i + 1); else if (sent.current.length || JSON.stringify(writeData(grid.current)) !== JSON.stringify(data)) { sent.current = []; grid.current = readData(data); redraw((n) => n + 1); } }, [data]);
+  const put = (next) => { const out = writeData(next); grid.current = next; sent.current.push(JSON.stringify(out)); redraw((n) => n + 1); onChange(out); }, w = t.cols.length, h = t.rows.length;
+  const cell = (r, c, v) => { const g = grid.current; put(r < 0 ? { ...g, cols: g.cols.map((x, i) => (i === c ? v : x)) } : { ...g, rows: g.rows.map((x, i) => (i === r ? x.map((y, j) => (j === c ? v : y)) : x)) }); };
+  const find = (r, c) => box.current?.querySelector(`[data-p="${r}:${c}"]`), go = (r, c) => { const el = find(r, c); if (el) el.focus(); else requestAnimationFrame(() => find(r, c)?.focus()); },      // 格子已經在的話馬上過去，打得快也不會漏字
+    addRow = () => { const g = grid.current; put({ ...g, rows: [...g.rows, g.cols.map(() => '')] }); };
   const key = (e, r, c) => { if (e.isComposing) return; const d = e.key === 'Enter' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0; if (!d) return; e.preventDefault(); if (r + d >= h) { if (e.key === 'Enter') { addRow(); go(r + 1, c); } return; } go(Math.max(-1, r + d), c); };
   const paste = (e, r, c) => {
     const got = readCells(e.clipboardData.getData('text/plain'), e.clipboardData.getData('text/html')); if (!got) return;
@@ -42,9 +44,9 @@ function ChartBlock({ block, update, readOnly, selected }) {
     ready && { label: '存成圖片', icon: 'download', run: () => C.downloadChart(pic.current, { name: block.title || '圖表' }).catch(() => toast('圖片沒有存成功，再試一次', { tone: 'bad' })) }
   ];
   return html`<${Box} kind="chart" ...${{ selected, readOnly }} tools=${C && html`<${Tool} n=${info?.icon || 'chart-column'} text=${info?.name || '圖表'} label="換圖表種類" onClick=${(e) => popover(e.currentTarget, ({ close }) => html`<${Types} C=${C} value=${type} onPick=${pick} close=${close} />`, { width: 340 })} />
-      ${ready && html`<${Tool} n="table" label="資料" on=${edit} onClick=${() => setEdit(!edit)} />`}<${More} items=${more} />`}>
+      ${ready && html`<${Tool} n="pencil" label="改資料" on=${edit} onClick=${() => setEdit(!edit)} />`}<${More} items=${more} />`}>
     <div ref=${box}>${err ? html`<${Offline} what="圖表" again=${again} />` : !C ? html`<${Wait} h=${240} />` : ready ? html`<div ref=${pic} class="eb-pic"><${C.Chart} type=${type} data=${data} title=${block.title || undefined} unit=${block.unit || undefined} label=${block.title || info?.name} /></div>` : readOnly ? null : html`<p class="eb-tip">${ONE[type] || '填上數字，圖就會出現'}</p>`}
-      ${open && C && html`<${DataGrid} data=${data} onChange=${(next) => update({ data: next }, { label: '圖表資料', merge: 'data' + block.id })} />`}</div></${Box}>`;
+      ${open && C && html`<${DataGrid} data=${data} onChange=${(next) => { setEdit(true); update({ data: next }, { label: '圖表資料', merge: 'data' + block.id }); }} />`}</div></${Box}>`;
 }
 const say = (b) => { const { cols, rows } = readData(b.data); return [b.title, ...(hasNumbers(b.data) ? [cols.join('　'), ...rows.map((r) => r.join('　'))] : [])].filter(Boolean).join('\n'); };
 defineBlock({ type: 'chart', name: '圖表', group: 'visual', icon: 'chart-column', keywords: 'chart graph 長條圖 折線圖 圓餅圖 統計 數據', View: ChartBlock, toText: say, turnInto: ['table'], from: (b) => (b.rows ? tableToChart(b) || {} : {}) });

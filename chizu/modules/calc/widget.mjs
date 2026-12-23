@@ -1,7 +1,8 @@
 // 首頁小工具：一格輸入，馬上有答案。算式、單位都可以。
 import { html, useState, useEffect } from '../../core/lib.mjs';
-import { Input, toast, copyText } from '../../core/ui.mjs';
+import { Input, loadCSS } from '../../core/ui.mjs';
 import { findAnswers } from './finder.mjs';
+loadCSS(new URL('./style.css', import.meta.url).href);                                       // 小工具出現在別的頁面，樣式要自己帶
 
 export default function QuickSum() {
   const [text, setText] = useState(''), [answers, setAnswers] = useState([]);

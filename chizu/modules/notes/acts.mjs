@@ -38,10 +38,10 @@ export function askTags(ids) {
   if (one) return sheet(() => html`<${OneTags} id=${one} />`, { title: '標籤', center: true, size: 's' }).done;
   return sheet(({ close }) => html`<${ManyTags} ids=${list.map((n) => n.id)} close=${close} />`, { title: `標籤：${list.length} 則筆記`, center: true, size: 's' }).done;
 }
-const OneTags = ({ id }) => html`<div class="cz-pad"><${TagField} value=${store.get(id)?.tags || []} onChange=${(tags) => store.update(id, { tags }, { label: '修改標籤', merge: 'tag' + id, keepTime: true })} /></div>`;
+const OneTags = ({ id }) => html`<div><${TagField} value=${store.get(id)?.tags || []} onChange=${(tags) => store.update(id, { tags }, { label: '修改標籤', merge: 'tag' + id, keepTime: true })} /></div>`;
 function ManyTags({ ids, close }) {
   const [add, set] = useState([]), used = [...new Set(ids.flatMap((id) => store.get(id)?.tags || []))];
-  return html`<div class="cz-form cz-pad"><${Field} label="全部加上"><${TagField} value=${add} onChange=${set} /></${Field}>
+  return html`<div class="cz-form"><${Field} label="全部加上"><${TagField} value=${add} onChange=${set} /></${Field}>
     ${used.length > 0 && html`<${Field} label="按一下就從全部拿掉"><div class="nt-chips">${used.map((t) => html`<button type="button" key=${t} class="cz-chip" onClick=${() => { ops.dropTag(ids, t); toast(`拿掉 #${t} 了`, { undo: true }); }}>#${t}<${Icon} n="x" /></button>`)}</div></${Field}>`}
     <${Btn} kind="primary" block disabled=${!add.length} onClick=${() => { ops.addTags(ids, add); toast('加上標籤了', { undo: true }); close(); }}>加上</${Btn}></div>`;
 }
@@ -56,7 +56,7 @@ export function askMerge(ids) {
 function Merge({ list, close }) {
   const [title, setTitle] = useState(nameOf(list[0])), [keep, setKeep] = useState(false);
   const run = async () => { try { const n = await ops.mergeNotes(list.map((x) => x.id), { title, keep }); close(n); toast('合併好了', { undo: true }); go('#/notes/' + n.id); } catch (e) { fail(e); } };
-  return html`<div class="cz-form cz-pad"><${Field} label="合併後的標題"><${Input} value=${title} onInput=${setTitle} onEnter=${run} /></${Field}>
+  return html`<div class="cz-form"><${Field} label="合併後的標題"><${Input} value=${title} onInput=${setTitle} onEnter=${run} /></${Field}>
     <${Field} row label="原本的幾則留著" hint=${keep ? '新的這一則會連回去' : '會移到垃圾桶，30 天內找得回來'}><${Toggle} on=${keep} onChange=${setKeep} label="原本的幾則留著" /></${Field}>
     <${Btn} kind="primary" block onClick=${run}>合併</${Btn}></div>`;
 }
@@ -69,7 +69,7 @@ export async function askSplit(id, picked = []) {
 function Split({ id, picked, levels, close }) {
   const [how, setHow] = useState(picked.length ? 'pick' : 'head'), [level, setLevel] = useState(levels[0]?.level), [title, setTitle] = useState(''), titles = levels.find((x) => x.level === level)?.titles || [];
   const run = async () => { try { const made = await ops.splitNote(id, how === 'pick' ? { ids: picked, title } : { level }); close(true); toast(made.length > 1 ? `拆成 ${made.length} 則了` : '拆出一則了', { undo: true }); } catch (e) { fail(e); } };
-  return html`<div class="cz-form cz-pad">${picked.length && levels.length ? html`<${Seg} block value=${how} onChange=${setHow} options=${[{ v: 'pick', label: '選到的這段' }, { v: 'head', label: '照標題' }]} />` : null}
+  return html`<div class="cz-form">${picked.length && levels.length ? html`<${Seg} block value=${how} onChange=${setHow} options=${[{ v: 'pick', label: '選到的這段' }, { v: 'head', label: '照標題' }]} />` : null}
     ${how === 'pick' ? html`<${Field} label="新筆記的標題"><${Input} value=${title} onInput=${setTitle} placeholder="不填就用第一行" onEnter=${run} /></${Field}>` : html`${levels.length > 1 && html`<${Field} label="照哪一層標題"><${Seg} block value=${level} onChange=${setLevel} options=${levels.map((x) => ({ v: x.level, label: `標題 ${x.level}`, count: x.titles.length }))} /></${Field}>`}
       <ul class="nt-split">${titles.slice(0, 8).map((t, i) => html`<li key=${i}><${Icon} n="file-text" /><span>${t}</span></li>`)}${titles.length > 8 && html`<li><small>還有 ${titles.length - 8} 則</small></li>`}</ul>`}
     <p class="cz-dim">原本的地方會留下連結。</p><${Btn} kind="primary" block onClick=${run}>${how === 'pick' ? '拆出來' : `拆成 ${titles.length} 則`}</${Btn}></div>`;
@@ -126,7 +126,7 @@ function LockForm({ id, close }) {
     setBusy(true);
     try { const { lockNote } = await import('./lock.mjs'); await lockNote(id, a); close(true); toast('鎖好了，內容已經加密', { icon: 'lock' }); } catch (x) { setBusy(false); setErr(x?.message || '沒有鎖成功，再試一次。'); }
   };
-  return html`<form class="cz-form cz-pad nt-lockf" onSubmit=${run}><p>鎖著的時候，搜尋和芝芝都看不到內容。標題還是看得到；裡面的圖片和檔案不會加密。</p>
+  return html`<form class="cz-form nt-lockf" onSubmit=${run}><p>鎖著的時候，搜尋和芝芝都看不到內容。標題還是看得到；裡面的圖片和檔案不會加密。</p>
     <${Field} label="密碼"><${Input} type="password" auto autocomplete="new-password" value=${a} onInput=${(v) => { setA(v); setErr(''); }} /></${Field}>
     <${Field} label="再輸入一次" error=${err}><${Input} type="password" autocomplete="new-password" value=${b} onInput=${(v) => { setB(v); setErr(''); }} /></${Field}>
     <p class="nt-warn"><${Icon} n="triangle-alert" />密碼忘記就打不開了，沒有人能幫你救回來。之前的版本紀錄也會清掉。</p>

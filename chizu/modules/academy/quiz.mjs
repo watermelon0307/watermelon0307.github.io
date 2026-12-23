@@ -96,3 +96,5 @@ export function checkQuiz(data, { text = '', prefix = 'ai', lang, level } = {}) 
   }
   return { good, dropped };
 }
+/** 模型沒成功時的前半句，後面接「先…」；訊息本身有沒有句號都接得起來 */
+export const say = (e) => String(e?.message || '模型沒有回應').replace(/[。.\s]+$/, '') + '。';

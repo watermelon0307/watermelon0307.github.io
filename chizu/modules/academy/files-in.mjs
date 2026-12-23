@@ -24,8 +24,8 @@ function lines(items) { let out = '', y = null, end = 0; for (const it of items)
 /** 書本排版的換行接回一句話：行尾不是句號就接下一行（中日文不加空白） */
 export const unwrap = (s) => s.split(/\n{2,}/).map((p) => p.split('\n').map((l) => l.trim()).filter(Boolean).reduce((a, l) => (!a ? l : /[。．.!?！？：:」』”]$/.test(a) || /^[-•·●○◆■\d一二三四五六七八九十][.、)）]?\s*/.test(l) ? a + '\n' + l : /[A-Za-z]-$/.test(a) ? a.slice(0, -1) + l : a + (/[A-Za-z0-9,;가-힣]$/.test(a) && /^[A-Za-z0-9가-힣“"(]/.test(l) ? ' ' : '') + l), '')).filter(Boolean).join('\n\n');
 export async function readPDF(bytes, { onProgress, signal, maxPages = 200, langs } = {}) {
-  const lib = await import(PDF + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = PDF + 'pdf.worker.min.mjs'; let doc;
-  try { doc = await lib.getDocument({ data: bytes, cMapUrl: PDF + 'cmaps/', cMapPacked: true, isEvalSupported: false }).promise; } catch (e) { throw oops(e?.name === 'PasswordException' ? '這份 PDF 有密碼。先另存一份沒有密碼的，再加進來。' : '這份 PDF 打不開，檔案可能壞了。', { paste: true }); }
+  const lib = await import(PDF + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = PDF + 'pdf.worker.min.mjs'; const task = lib.getDocument({ data: bytes, cMapUrl: PDF + 'cmaps/', cMapPacked: true, isEvalSupported: false }); let doc;
+  try { doc = await task.promise; } catch (e) { throw oops(e?.name === 'PasswordException' ? '這份 PDF 有密碼。先另存一份沒有密碼的，再加進來。' : '這份 PDF 打不開，檔案可能壞了。', { paste: true }); }
   try {
     const n = Math.min(doc.numPages, maxPages), out = []; let empty = 0;
     for (let i = 1; i <= n; i++) { if (signal?.aborted) throw oops('已停止', { name: 'AbortError' }); const page = await doc.getPage(i), t = unwrap(lines((await page.getTextContent()).items)); out.push(t); if (!t.trim()) empty++; page.cleanup(); onProgress?.(i / n); }
@@ -33,7 +33,7 @@ export async function readPDF(bytes, { onProgress, signal, maxPages = 200, langs
     // 整份都是掃描的圖：一頁一頁畫出來再認字
     const scans = Math.min(n, 12), got = []; for (let i = 1; i <= scans; i++) { const page = await doc.getPage(i), view = page.getViewport({ scale: 2 }), canvas = document.createElement('canvas'); canvas.width = view.width; canvas.height = view.height; await page.render({ canvasContext: canvas.getContext('2d'), viewport: view, canvas }).promise; const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.9)); got.push((await readImage(blob, { langs, signal })).text); onProgress?.(i / scans); }
     return { text: got.join('\n\n'), pages: doc.numPages, cut: doc.numPages > scans, scanned: scans, ocr: true };
-  } finally { doc.destroy(); }
+  } finally { task.destroy(); }
 }
 
 /** 任何支援的檔案 → { title, text, note 要讓使用者知道的事, blobId } */

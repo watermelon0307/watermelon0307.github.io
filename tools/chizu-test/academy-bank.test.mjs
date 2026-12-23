@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { LANGS, SKILLS, TESTABLE, expand, practice, rawBank, sizeOf } from '../../chizu/modules/academy/bank/index.mjs';
 import { convert } from '../../chizu/modules/academy/bank/yuwen.mjs';
 
-test('每個語言、每一級、每種題型都有題目，而且寫得完整', async () => {
+test('每個語言、每一級、每種題型都有題目，寫得完整；選項順序固定，正確答案不會都在同一格', async () => {
   const ids = new Set();
   for (const lang of Object.keys(LANGS)) {
     const raw = await rawBank(lang); assert.deepEqual(Object.keys(raw), LANGS[lang].levels.map(String), lang);
@@ -23,12 +23,8 @@ test('每個語言、每一級、每種題型都有題目，而且寫得完整',
     }
   }
   assert.ok(ids.size > 380, '題數 ' + ids.size);
-});
-
-test('選項順序固定，正確答案不會都在同一格', async () => {
-  const raw = await rawBank('ja'), a = expand(raw, 'ja', 'N3', 'grammar'), b = expand(raw, 'ja', 'N3', 'grammar');
-  assert.deepEqual(a, b);
-  const all = Object.keys(raw).flatMap((lv) => expand(raw, 'ja', lv, 'vocab')), spread = [0, 1, 2, 3].map((n) => all.filter((q) => q.answer === n).length);
+  const ja = await rawBank('ja'); assert.deepEqual(expand(ja, 'ja', 'N3', 'grammar'), expand(ja, 'ja', 'N3', 'grammar'));
+  const all = Object.keys(ja).flatMap((lv) => expand(ja, 'ja', lv, 'vocab')), spread = [0, 1, 2, 3].map((n) => all.filter((q) => q.answer === n).length);
   assert.ok(Math.min(...spread) >= 4, spread.join('/'));
   assert.equal((await practice('ko', '3', 'speaking')).length, 5);
 });

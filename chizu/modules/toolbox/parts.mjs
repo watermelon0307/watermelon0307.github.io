@@ -1,7 +1,7 @@
 // 工具箱共用的小件：左右兩格、程式碼輸入框、複製、讀檔、錯誤一行字。
+import { decodeText } from '../../calc/csv.mjs';
 import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
 import { Icon, IconBtn, Btn, Check, toast, copyText, pickFiles, useFileDrop, cx } from '../../core/ui.mjs';
-import { decodeText } from '../../calc/csv.mjs';
 import { go, usePane } from '../../core/router.mjs';
 
 // 只在開著的時候記得：貼進來的東西可能有私密內容，不寫進瀏覽器
@@ -22,7 +22,7 @@ export function Code({ value, onInput, label, placeholder, rows = 12, readonly, 
   const own = useRef(), box = useRef(), ref = areaRef || own, narrow = usePane().size === 'narrow';
   useFileDrop(box, async ({ files, text }) => { if (files.length) onDrop ? onDrop(files) : onInput?.((await readText(files[0])).text); else if (text) onInput?.(text); });
   const tab = (e) => { if (e.key !== 'Tab' || plain || readonly || e.shiftKey) return; e.preventDefault(); const el = e.target, a = el.selectionStart, next = value.slice(0, a) + '  ' + value.slice(el.selectionEnd); onInput(next); setTimeout(() => el.setSelectionRange(a + 2, a + 2)); };
-  return html`<div class=${cx('tb-code', plain && 'is-plain', readonly && 'is-out', c)} ref=${box}><textarea ref=${ref} rows=${narrow ? Math.min(rows, readonly ? 14 : 9) : rows} value=${value} readonly=${readonly} aria-label=${label} placeholder=${placeholder} spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" onInput=${(e) => onInput?.(e.target.value)} onKeyDown=${tab} /></div>`;
+  return html`<div class=${cx('tb-code', plain && 'is-plain', readonly && 'is-out', c)} ref=${box} style=${{ '--rows': narrow ? Math.min(rows, readonly ? 14 : 9) : rows }}><textarea ref=${ref} value=${value} readonly=${readonly} aria-label=${label} placeholder=${placeholder} spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" onInput=${(e) => onInput?.(e.target.value)} onKeyDown=${tab} /></div>`;
 }
 /** 名稱與值一列一列，點一下就複製 */
 export const Values = ({ rows }) => html`<dl class="tb-vals">${rows.filter((r) => r.value !== null && r.value !== undefined && r.value !== '').map((r) => html`<div key=${r.name}><dt>${r.name}</dt><dd><button type="button" title="複製" onClick=${() => copy(String(r.value))}><span>${r.show ?? r.value}</span><${Icon} n="copy" /></button></dd></div>`)}</dl>`;

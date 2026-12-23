@@ -13,10 +13,15 @@ export const fail = (message, code) => Object.assign(new Error(message), { code 
 /** 哪國話：自己看得出來就不問瀏覽器 */
 export async function detectLang(text) {
   const own = detect(text); if (own && own.sure >= .75 || !globalThis.LanguageDetector) return own?.id || null;
-  try { const d = await globalThis.LanguageDetector.create(), [r] = await d.detect(text.slice(0, 1000)); d.destroy?.(); const id = r?.detectedLanguage === 'zh' ? 'zh-Hans' : r?.detectedLanguage; return r?.confidence > .5 && langOf(id) ? id : own?.id || null; } catch { return own?.id || null; }
+  try { const d = await within(globalThis.LanguageDetector.create(), 2000), [r] = await within(d.detect(text.slice(0, 1000)), 2000); d.destroy?.(); const id = r?.detectedLanguage === 'zh' ? 'zh-Hans' : r?.detectedLanguage; return r?.confidence > .5 && langOf(id) ? id : own?.id || null; } catch { return own?.id || null; }
 }
+// 有些瀏覽器有這個功能的名字、卻沒有接上服務，一問就永遠不回：問不到就當作沒有，這次開著都不再問
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(fail('瀏覽器的翻譯沒有回應。', 'device')), ms))]);
+let dead = false;
+/** 有內建翻譯卻一直不回應（給說明文字用） */
+export const deviceQuiet = () => dead;
 /** 瀏覽器內建翻譯能不能翻這一對：'available' 馬上能用、'downloadable' 要先下載、'none' 不行 */
-export async function deviceState(from, to) { if (!T()?.availability) return 'none'; try { const s = await T().availability({ sourceLanguage: code(from), targetLanguage: code(to) }); return s === 'unavailable' ? 'none' : s; } catch { return 'none'; } }
+export async function deviceState(from, to) { if (dead || !T()?.availability) return 'none'; try { const s = await within(T().availability({ sourceLanguage: code(from), targetLanguage: code(to) }), 1500); return s === 'unavailable' ? 'none' : s; } catch (e) { if (e.code === 'device') dead = true; return 'none'; } }
 export async function modelFor(use = 'write') { const { aiReady, pickProvider } = await agent(); return aiReady(use) ? pickProvider(use) : null; }
 
 /** 這一對語言現在有哪些翻法。table 繁簡互換、device 瀏覽器內建、model 你的模型 */
@@ -25,13 +30,18 @@ export function chooseWay(ways, { prefer = settings.peek('translate.way', 'auto'
 
 // ── 瀏覽器內建 ──
 const ready = new Map();
+/** 建立翻譯器。第一次要下載語言包，可能要幾分鐘；45 秒都沒有進度才算失敗 */
+function build(from, to, onLoad) {
+  let t = 0, stir = () => {}; const stuck = new Promise((_, no) => { stir = () => { clearTimeout(t); t = setTimeout(() => no(fail('瀏覽器的翻譯一直沒有準備好，等一下再試，或改用你的模型。', 'device')), 45000); }; }); stir();
+  const made = T().create({ sourceLanguage: code(from), targetLanguage: code(to), monitor: (m) => m.addEventListener('downloadprogress', (e) => { stir(); onLoad?.(e.loaded); }) }), end = () => clearTimeout(t); made.then(end, end); return Promise.race([made, stuck]);
+}
 async function translator(from, to, onLoad) {
-  const key = from + '>' + to; if (!ready.has(key)) { const made = T().create({ sourceLanguage: code(from), targetLanguage: code(to), monitor: (m) => m.addEventListener('downloadprogress', (e) => onLoad?.(e.loaded)) }); ready.set(key, made); made.catch(() => ready.delete(key)); }
-  try { return await ready.get(key); } catch (e) { throw fail(e?.name === 'NotAllowedError' ? '第一次用這個語言要先下載，請按一次「翻譯」。' : '瀏覽器的翻譯沒有準備好，等一下再試，或改用你的模型。', 'device'); }
+  const key = from + '>' + to; if (!ready.has(key)) { const p = build(from, to, onLoad); ready.set(key, p); p.catch(() => ready.delete(key)); }
+  try { return await ready.get(key); } catch (e) { throw e.code ? e : fail(e?.name === 'NotAllowedError' ? '第一次用這個語言要先下載，請按一次「翻譯」。' : '瀏覽器的翻譯沒有準備好，等一下再試，或改用你的模型。', 'device'); }
 }
 /** 一行一行翻：換行自己留著；網址、程式碼用編號保護，弄丟了就改成一塊一塊翻 */
 async function byDevice(text, { from, to, list, signal, onLoad, onText }) {
-  const t = await translator(from, to, onLoad), say = async (s) => { if (!/\p{L}/u.test(s)) return s; signal?.throwIfAborted?.(); const [, a, mid, b] = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); let out = ''; for (const c of chunks(mid)) out += (out && !/\s$/.test(out) && /^[\p{Script=Latin}]/u.test(c) ? ' ' : '') + await t.translate(c); return a + out + b; };
+  const t = await translator(from, to, onLoad), say = async (s) => { if (!/\p{L}/u.test(s)) return s; signal?.throwIfAborted?.(); const [, a, mid, b] = /^(\s*)([\s\S]*?)(\s*)$/.exec(s); let out = ''; for (const c of chunks(mid)) out += (out && !/\s$/.test(out) && /^[\p{Script=Latin}]/u.test(c) ? ' ' : '') + await within(t.translate(c), 30000); return a + out + b; };
   let done = ''; for (const line of plantTerms(text, list).split(/(\n+)/)) { if (/^\n*$/.test(line)) { done += line; continue; } const g = shield(line); let out = g.back(await say(g.text)); if (out === null) { out = ''; for (const p of g.pieces()) out += p.keep ?? await say(p.text); } done += fixMarks(out); onText?.(done); } return done;
 }
 

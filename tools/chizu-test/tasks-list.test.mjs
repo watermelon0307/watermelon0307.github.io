@@ -12,9 +12,12 @@ await withBrowser(async ({ open }) => {
 
   await test('一句話新增：日期、時刻、時長、標籤、重要性都認得；拿掉膠囊就變回標題', async () => {
     await reset(); await ta.fill('明天下午三點前交報告 #工作 !高 30分鐘'); await page.waitForSelector('.tk-new-hl mark'); assert.ok(await page.locator('.tk-new-hl mark').count() >= 4);
+    // 夜晚的全域 mark 有字色和內距：這層只能有底色，不然會疊出兩層字
+    assert.deepEqual(await page.evaluate(() => { const d = document.documentElement.dataset, was = d.mode; return ['dark', 'light'].map((m) => { d.mode = m; const c = getComputedStyle(document.querySelector('.tk-new-hl mark')), r = [c.color, c.padding]; d.mode = was; return r.join(' '); }); }), ['rgba(0, 0, 0, 0) 0px', 'rgba(0, 0, 0, 0) 0px']);
     await ta.press('Enter'); assert.equal(await ta.inputValue(), ''); let [t] = await tasks(); assert.deepEqual([t.title, t.due, t.dueTime, t.estimate, t.priority, t.tags], ['交報告', 1, '15:00', 30, 'high', ['工作']]);
     await page.waitForSelector('.tk-new-n:has-text("加好了")');                                                       // 不在今天的清單裡，要說放到哪去了
     await ta.fill('明天 觀後感'); await page.locator('.tk-pill', { hasText: '明天' }).locator('.cz-chip-x').click(); await ta.press('Enter'); t = (await tasks()).at(-1); assert.equal(t.title, '明天 觀後感'); assert.equal(t.due, null);
+    assert.deepEqual(await page.evaluate(async () => { const { parseLine } = await import('/chizu/modules/tasks/quick.mjs'); return ['先看冰箱剩多少', '要買的東西', '明天再打一次電話', '明天要交報告', '記得買牛奶'].map((s) => parseLine(s).title); }), ['先看冰箱剩多少', '要買的東西', '再打一次電話', '交報告', '買牛奶']);
   });
 
   await test('貼上多行：一行一件，打勾的算完成，一次復原', async () => {
@@ -44,8 +47,21 @@ await withBrowser(async ({ open }) => {
   await test('批次：選三件一起改日期，刪除，再復原', async () => {
     const ids = await reset(['甲', '乙', '丙', '丁'].map((title) => ({ title, in: 0 }))); await n('.tk-row', 4); await page.locator('.cz-ph .cz-ib').first().click(); await page.locator('.cz-menu button, [role=menuitem]', { hasText: '選取好幾件' }).click();
     for (const x of ['甲', '乙', '丙']) await row(x).locator('a, .tk-pk').first().click(); await page.waitForSelector('.tk-batch:has-text("3")'); await page.locator('.tk-batch button[aria-label*="日期"], .tk-batch button[aria-label*="改期"]').first().click(); await page.locator('[role=menuitem]', { hasText: '明天' }).first().click(); await page.waitForFunction((i) => { const t = S.peek(i); return (t.due || t.start) !== T.today(); }, ids[0]);
-    assert.deepEqual(await page.evaluate((l) => l.map((i) => { const t = S.peek(i); return T.diffDays(T.today(), t.due || t.start); }), ids), [1, 1, 1, 0]);
+    assert.deepEqual(await page.evaluate((l) => l.map((i) => { const t = S.peek(i); return T.diffDays(T.today(), t.due || t.start); }), ids), [1, 1, 1, 0]); await page.waitForSelector('.tk-batch:has-text("點一下選取")');   // 離開畫面的不能還算選著，接著按刪除會刪到看不見的
     await page.evaluate((l) => L.dropTasks(l.slice(0, 3)), ids); assert.equal((await tasks()).length, 1); await page.evaluate(() => S.undo()); assert.equal((await tasks()).length, 4);
+  });
+
+  await test('批次：一起放進專案、加標籤；標籤打完直接按「好了」也算', async () => {
+    const ids = await reset(['甲', '乙', '丙'].map((title) => ({ title, in: 0 }))), pid = await page.evaluate(() => S.create('project', { title: '搬家' }).id); await n('.tk-row', 3);
+    for (const x of ['甲', '乙']) await row(x).locator('a').first().click({ modifiers: ['Control'] }); await page.waitForSelector('.tk-batch:has-text("2 件")'); await page.locator('.tk-batch button[aria-label="放進專案"]').click(); await page.locator('.cz-menu button', { hasText: '搬家' }).click(); await page.waitForFunction(([i, p]) => S.peek(i).projectId === p, [ids[1], pid]);
+    await page.locator('.tk-batch button[aria-label="加標籤"]').click(); await page.waitForFunction(() => document.activeElement?.closest('.tk-tagp') && document.activeElement.tagName === 'INPUT'); await page.keyboard.type('一起加'); await page.locator('.tk-tagp .is-primary').click();
+    await page.waitForFunction((i) => S.peek(i).tags?.length, ids[1]); assert.deepEqual(await page.evaluate((l) => l.map((i) => (S.peek(i).tags || []).join()), ids), ['一起加', '一起加', '']);
+  });
+
+  await test('排進日曆：只給空著的時段、照時間先後，選了就排好', async () => {
+    const [id] = await reset([{ title: '寫企劃', in: 3, estimate: 60 }]); const l = await page.evaluate(async (i) => { S.create('event', { title: '整天開會', startAt: T.atISO(T.addDays(T.today(), 1), '08:00'), endAt: T.atISO(T.addDays(T.today(), 1), '21:00') }); return (await (await import('/chizu/modules/tasks/detail.mjs')).openSlots(S.peek(i))).map((s) => [s.date, +new Date(s.startAt)]); }, id);
+    assert.ok(l.length > 0); assert.deepEqual(l.map((x) => x[1]), l.map((x) => x[1]).slice().sort((a, b) => a - b)); assert.ok(await page.evaluate((ds) => !ds.includes(T.addDays(T.today(), 1)), l.map((x) => x[0])));
+    await page.evaluate((i) => import('/chizu/core/router.mjs').then((m) => m.go('#/tasks/' + i + '?list=all')), id); await page.locator('.tk-side .tk-add-on button', { hasText: '排進日曆' }).click(); await page.locator('[role=menuitem]').first().click(); await page.waitForFunction((i) => S.peek(i).plannedAt, id); assert.equal(await page.evaluate((i) => +new Date(S.peek(i).plannedAt), id), l[0][1]); await page.evaluate(() => S.remove(S.all('event').map((e) => e.id)));
   });
 
   await test('鍵盤：n 新增、j k 移動、x 勾選、t 今天、e 改', async () => {
@@ -58,6 +74,15 @@ await withBrowser(async ({ open }) => {
   await test('300 筆與很長的標題：畫得出來、左右不超出、一次只畫一部分', async () => {
     await reset(); await page.evaluate(() => S.tx('塞', () => { for (let i = 0; i < 300; i++) S.create('task', { title: i === 3 ? '這是一個很長很長的標題'.repeat(12) + 'https://example.com/' + 'a'.repeat(120) : `第 ${i} 件`, order: i }); })); const t0 = Date.now(); await page.evaluate(() => import('/chizu/core/router.mjs').then((m) => m.go('#/tasks?list=all'))); await page.waitForSelector('.tk-row'); assert.ok(Date.now() - t0 < 4000);
     assert.deepEqual(await overflow(page), []); assert.ok(await page.locator('.tk-row').count() < 200);
+  });
+
+  await test('自訂篩選：存起來就跳過去，只留符合的；刪掉篩選不會刪待辦', async () => {
+    await reset([{ title: '重要的', in: 0, priority: 'high' }, { title: '普通的', in: 0 }]); await page.locator('.tk-nav button[aria-label="新的篩選"]').click(); await page.waitForSelector('.cz-sheet .cz-form'); await page.locator('.cz-sheet .cz-chip', { hasText: /^高$/ }).click(); await page.locator('.cz-sheet .is-primary').click(); await page.waitForFunction(() => location.hash.includes('list=f')); await n('.tk-row', 1); assert.match(await page.locator('.tk-row').innerText(), /重要的/);
+    await page.locator('.cz-ph .cz-ib').first().click(); await page.locator('[role=menuitem]', { hasText: '刪除這個篩選' }).click(); await page.locator('.cz-sheet button, .cz-dialog button, [role=dialog] button, [role=alertdialog] button').filter({ hasText: /^刪除$/ }).last().click(); await page.waitForFunction(() => location.hash === '#/tasks'); assert.equal((await tasks()).length, 2);
+  });
+
+  await test('從別的頁面打開待辦：openTask 不用先進過待辦頁', async () => {
+    const p2 = await open({ size: 'phone', path: '/chizu/#/today' }); await p2.waitForSelector('html[data-ready]', { timeout: 30000 }); await p2.waitForTimeout(500); const css = await p2.evaluate(async () => { const { store } = await import('/chizu/core/store.mjs'), { openTask } = await import('/chizu/modules/tasks/detail.mjs'), t = store.create('task', { title: '別頁打開的' }); openTask(t.id); await new Promise((ok) => setTimeout(ok, 900)); return [getComputedStyle(document.querySelector('.tk-d-b')).display, document.querySelector('.tk-d-title')?.value || document.querySelector('.tk-d-title textarea')?.value]; }); assert.deepEqual(css, ['grid', '別頁打開的']); await p2.close();
   });
 
   await test('從便利貼建立的待辦：兩邊的期限一起改', async () => {

@@ -1,6 +1,6 @@
 // 批次改名、找重複檔案。瀏覽器不能直接動電腦裡的檔案，所以改名是打包一份新的給你。
 import { html, useState, useMemo } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Input, Seg, Select, Stepper, Field, Progress, download, toast, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Input, Seg, Stepper, Field, Progress, download, toast, cx } from '../../../core/ui.mjs';
 import { zip } from '../../../fmt/zip.mjs';
 import { DropZone, Bad, useKept, sizeText, copy, Tick } from '../parts.mjs';
 import { renameAll } from '../logic/small.mjs';

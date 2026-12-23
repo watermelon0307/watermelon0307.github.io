@@ -1,6 +1,7 @@
 // 圖 → 畫布文件，以及把畫布上連著線的東西重新排整齊（純函式，Node 也能跑）。
 //   toDoc(圖, { old }) → { nodes, edges }　　old：原本那份文件，同一個步驟會沿用原本的 id、顏色和自己調過的大小
 //   arrange(doc, { ids, dir, type }) → Map(id → { x, y, w, h })　　位置以原本的左上角為準，不會整張圖跳走
+import { aim } from './aim.mjs';
 import { layered, layoutTree } from '../../../graph/layout.mjs';
 
 const FONT = 14, LEAD = 20, HEAD = 44, PAD = 24;
@@ -71,7 +72,7 @@ export function toDoc(d, { old = null, avoid = [] } = {}) {
   for (const e of d.edges) {
     if (!id.has(e.from) || !id.has(e.to)) continue;
     const label = d.type === 'class' ? cardLabel(e) : e.text || '', o = oldEdge.get(`${id.get(e.from)}>${id.get(e.to)}>${label}`), eid = o?.id && !edges.some((x) => x.id === o.id) ? o.id : fresh('l');
-    edges.push({ id: eid, from: { node: id.get(e.from) }, to: { node: id.get(e.to) }, kind: o?.kind || (d.type === 'state' ? 'curve' : 'elbow'), label, color: o?.color || 'ink-3', ...edgeLook(e), ...(e.fromCard || e.toCard ? { card: [e.fromCard || '', e.toCard || ''], text: e.text || '' } : {}) });
+    edges.push({ id: eid, from: { node: id.get(e.from) }, to: { node: id.get(e.to) }, kind: o?.kind || (d.type === 'state' ? 'curve' : 'elbow'), label, color: o?.color || 'ink-3', ...edgeLook(e), ...(o?.auto ? { from: o.from, to: o.to, auto: o.auto } : {}), ...(e.fromCard || e.toCard ? { card: [e.fromCard || '', e.toCard || ''], text: e.text || '' } : {}) });
   }
   for (const n of d.nodes) if (n.shape === 'note' && n.of && id.has(n.of)) edges.push({ id: fresh('l'), from: { node: id.get(n.of) }, to: { node: id.get(n.id) }, kind: 'straight', arrow: 'none', dash: 'dot', label: '', color: 'ink-3' });
   const doc = { nodes, edges }, at = arrange(doc, { dir: d.dir, type: d.type });
@@ -79,8 +80,11 @@ export function toDoc(d, { old = null, avoid = [] } = {}) {
   // 打字的時候圖一直在長：讓第一個節點留在原地，眼睛才不會跟丟
   const first = nodes.find((n) => n.type !== 'frame' && was.has(n.data.key)), o = first && was.get(first.data.key);
   if (o) { const dx = o.x + o.w / 2 - first.x - first.w / 2, dy = o.y - first.y; for (const n of nodes) { n.x += dx; n.y += dy; } }
+  aimed(doc, d.dir);
   return doc;
 }
+
+const aimed = (doc, dir) => { const edge = new Map(doc.edges.map((e) => [e.id, e])); for (const p of aim(doc, { dir })) Object.assign(edge.get(p.id), p.value); };
 
 /** 把文件裡連著線的東西照箭頭排好。外框當作一整塊，裡面自己再排一次 */
 export function arrange(doc, { ids = null, dir = 'TB', type = 'flow' } = {}) {

@@ -1,21 +1,16 @@
 // 今天要讀什麼：先回答「接著讀哪一個」，下面才是今天的課、要交的作業、考試與複習。
 import { html, useState } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
-import { runTool, tools } from '../../core/registry.mjs';
 import { setTaskDone, isTaskOpen } from '../../core/agenda.mjs';
 import { fmtDate, startOfWeek, today } from '../../core/time.mjs';
 import { Btn, Check, Icon, IconBtn, Section, cx, menu, toast, useNow } from './kit.mjs';
-import { ClassLine, Frame, Name, leftText } from './bits.mjs';
+import { ClassLine, Frame, Name, leftText, startFocus } from './bits.mjs';
 import { assignments, cardsDue, classesOn, courses, exams, examDate, goals, minutesBy, mistakes, nextUp, planOf, progressOf, textbooks } from './data.mjs';
 import { weekLabel } from './terms.mjs';
 import { courseForm, examForm, workForm } from './forms.mjs';
 
-/** 開始：有排好的讀書時段就開專注計時，其他直接打開那份東西 */
-export async function begin(x, pane) {
-  if (!x.focus) return pane.go(x.go); const { minutes, taskId, title } = x.focus;
-  if (tools.has('start_focus')) { try { await runTool('start_focus', { minutes, taskId, title }, { source: 'user' }); return pane.go('#/focus'); } catch (e) { toast(e.message, { tone: 'bad' }); return; } }
-  pane.go(`#/focus?start=${minutes}&task=${taskId}`);
-}
+/** 有排好的讀書時段就開專注計時，其他直接打開那份東西 */
+const begin = (x, pane) => (x.focus ? startFocus(x.focus) : pane.go(x.go));
 function Next() {
   const pane = usePane(), list = nextUp(), [at, setAt] = useState(null), x = list.find((n) => n.id === at) || list[0]; if (!x) return null;
   const pick = (e) => menu(e.currentTarget, list.map((n) => ({ label: n.title, icon: n.icon, hint: n.sub, checked: n.id === x.id, run: () => setAt(n.id) })), { title: '換一個來讀' });

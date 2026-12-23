@@ -3,14 +3,14 @@ import { html, useState, useEffect, useRef, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { go, goBack, canBack, useBare, link } from '../../core/router.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Btn, IconBtn, Icon, Kbd, Input, isTouch, reduced, useHotkey, loadCSS, menu, sheet, toast, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Kbd, Input, isTouch, reduced, useHotkey, loadCSS, menu, toast, cx } from '../../core/ui.mjs';
 import { play } from '../../core/sound.mjs';
 import { stopSpeak } from '../../core/speech.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { Session, optOf } from './session.mjs';
 import { gradesOf, buryCards, pauseCards, tree } from './data.mjs';
 import { Face, Rich, Say, say, langOfCard, sideText } from './face.mjs';
-import { checkAnswer, answersOf, plainText } from './model.mjs';
+import { answersOf, plainText, checkAnswer } from './model.mjs';
 import { today } from '../../core/time.mjs';
 loadCSS(new URL('./style.css', import.meta.url).href);
 

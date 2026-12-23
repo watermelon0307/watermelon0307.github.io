@@ -6,7 +6,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today, fmtDate } from '../../core/time.mjs';
 import { usePlace } from '../../ai/context.mjs';
-import { Page, Icon, IconBtn, Btn, Empty, Search, Skeleton, menu, toast, confirm, useAsync, useHotkey, hasLayer, cx } from '../../core/ui.mjs';
+import { Page, Icon, IconBtn, Btn, Kbd, Empty, Search, Skeleton, menu, sheet, toast, confirm, useAsync, useHotkey, hasLayer, isTouch, cx } from '../../core/ui.mjs';
 import * as L from './logic.mjs';
 import { TaskList, DoneList, BatchBar, askDay, check, short } from './list.mjs';
 import { AddBar } from './add.mjs';
@@ -19,6 +19,7 @@ const VIEWS = [
   { v: 'list', label: '清單', icon: 'list-checks' }, { v: 'matrix', label: '四象限', icon: 'grid-four', load: () => import('./matrix.mjs') }, { v: 'board', label: '看板', icon: 'kanban', load: () => import('./board.mjs') },
   { v: 'week', label: '這一週', icon: 'columns', own: true, load: () => import('./week.mjs') }, { v: 'five', label: '1-3-5', icon: 'list-numbers', own: true, load: () => import('./five.mjs') }, { v: 'gtd', label: '逐條整理', icon: 'funnel', own: true, load: () => import('./gtd.mjs') }
 ];
+const KEYS = [['N', '新增'], ['J', '下一件'], ['K', '上一件'], ['X', '勾選'], ['Enter', '打開'], ['E', '改標題'], ['T', '排到今天'], ['D', '改日期'], ['/', '在這裡找']];
 export const hrefOf = ({ list = 'today', as = 'list', id } = {}) => { const p = new URLSearchParams(); if (list !== 'today') p.set('list', list); if (as !== 'list') p.set('as', as); const s = p.toString(); return `#/tasks${id ? '/' + id : ''}${s ? '?' + s : ''}`; };
 export function Later({ load, ...p }) { const [m, err, again] = useAsync(load, [load]); return err ? html`<${Empty} icon="warning-circle" title="這一頁沒有載入成功" text="可能是網路斷了一下。" action=${html`<${Btn} onClick=${again}>再試一次</${Btn}>`} />` : m ? html`<${m.default} ...${p} />` : html`<div class="cz-pad"><${Skeleton} rows=${4} /></div>`; }
 const loadGo = () => import('./go.mjs');
@@ -31,7 +32,8 @@ function Home({ id, query }) {
   const to = (p) => pane.go(hrefOf({ list: key, as, id: wide ? id : undefined, ...p }), { replace: true }), open = (tid) => { setCur(tid); if (wide) pane.go(hrefOf({ list: key, as, id: tid }), { replace: !!id }); else openTask(tid); }, shut = () => pane.go(hrefOf({ list: key, as }), { replace: true });
   useEffect(() => { setSel(new Set()); setPicking(false); setCur(null); setFind(null); }, [key, as]);
   useEffect(() => { if (query.new) { setTimeout(() => add.current?.focus(), 120); pane.go(hrefOf({ list: key, as }), { replace: true }); } }, [query.new]);
-  const list = as === 'list' && key !== 'done', ids = list ? L.groupsOf(key, { text: find }).flatMap((g) => g.items.map((t) => t.id)) : [], pickMode = { on: picking, ids: sel }, onSel = (s) => { setSel(s); setPicking(true); }, endPick = () => { setSel(new Set()); setPicking(false); };
+  // 選取只算這張清單上看得到的：改到明天而離開畫面的，不能還留在選取裡被一起刪掉
+  const list = as === 'list' && key !== 'done', ids = list ? L.groupsOf(key, { text: find }).flatMap((g) => g.items.map((t) => t.id)) : [], picked = ids.filter((i) => sel.has(i)), pickMode = { on: picking, ids: new Set(picked) }, onSel = (s) => { setSel(s); setPicking(true); }, endPick = () => { setSel(new Set()); setPicking(false); };
   usePlace({ title: id ? titleOf(store.peek(id)) || '待辦' : `待辦・${view.own ? view.label : info.name}`, ids: id ? [id] : ids.slice(0, 20), text: () => L.sumText(L.tasksIn(key)) });
   // ---- 鍵盤：n 新增、j k 上下、x 勾、e 打開來改、t 今天、d 改日期 ----
   const hot = (k, fn) => useHotkey(k, (e) => { if (!hasLayer()) fn(e); }), at = () => cur || id || ids[0], step = (n) => { const i = ids.indexOf(cur); setKb(true); setCur(ids[Math.max(0, Math.min(ids.length - 1, i < 0 ? (n > 0 ? 0 : ids.length - 1) : i + n))] || null); }, keep = (fn) => { const i = ids.indexOf(cur); fn(); if (cur) setCur(ids[i + 1] || ids[i - 1] || null); };
@@ -44,7 +46,8 @@ function Home({ id, query }) {
   const late = L.tasksIn('today').some((t) => L.isLate(t)), more = () => [
     list && { label: '選取好幾件', icon: 'checks', run: () => setPicking(true) }, as === 'list' && { label: '在這裡找', icon: 'magnifying-glass', keys: '/', run: () => setFind('') }, list && { label: '排序', icon: 'sort-ascending', sub: L.SORTS.map((s) => ({ label: s.label, checked: settings.peek('tasks.sort', 'smart') === s.v, run: () => settings.set('tasks.sort', s.v) })) }, '-',
     { label: '今天很累，少做一點', icon: 'battery-low', run: () => import('./light.mjs').then((m) => m.openLight()) }, late && { label: '重新排過期的', icon: 'calendar-check', run: () => import('./light.mjs').then((m) => m.openOverdue()) }, '-',
-    info.project && { label: '打開專案', icon: 'kanban', run: () => pane.go('#/projects/' + info.project) }, info.filter ? { label: '改這個篩選', icon: 'funnel', run: () => editFilter(info.filter) } : { label: '新的篩選', icon: 'funnel', run: () => editFilter() }, info.filter && { label: '刪除這個篩選', icon: 'trash', danger: true, run: async () => { if (await confirm({ title: `刪除「${info.name}」這個篩選？`, text: '只是拿掉這個看法，待辦都還在。', ok: '刪除', danger: true })) { settings.set('tasks.filters', L.filters().filter((f) => f.id !== info.filter.id)); to({ list: 'today' }); } } }
+    info.project && { label: '打開專案', icon: 'kanban', run: () => pane.go('#/projects/' + info.project) }, info.filter ? { label: '改這個篩選', icon: 'funnel', run: () => editFilter(info.filter) } : { label: '新的篩選', icon: 'funnel', run: () => editFilter() }, info.filter && { label: '刪除這個篩選', icon: 'trash', danger: true, run: async () => { if (await confirm({ title: `刪除「${info.name}」這個篩選？`, text: '只是拿掉這個看法，待辦都還在。', ok: '刪除', danger: true })) { settings.set('tasks.filters', L.filters().filter((f) => f.id !== info.filter.id)); to({ list: 'today' }); } } },
+    list && !isTouch.value && { label: '快捷鍵', icon: 'keyboard', run: () => sheet(() => html`<div class="tk-keys">${KEYS.map(([k, l]) => html`<div key=${k}><span>${l}</span><${Kbd}>${k}</${Kbd}></div>`)}</div>`, { title: '快捷鍵', center: true, size: 's' }) }
   ].filter(Boolean).filter((x, i, l) => x !== '-' || (i && i < l.length - 1 && l[i - 1] !== '-'));
   const editFilter = (f) => import('./filters.mjs').then((m) => m.editFilter(f)).then((fid) => fid && to({ list: 'f:' + fid, as: 'list' }));
   const pickView = (e) => menu(e.currentTarget, VIEWS.map((v) => ({ label: v.label, icon: v.icon, checked: v.v === as, run: () => to({ as: v.v, id: undefined, ...(key === 'done' && { list: 'today' }) }) })), { title: '怎麼看' });
@@ -54,7 +57,7 @@ function Home({ id, query }) {
     ${key === 'today' && find == null && html`<${GoLine} quiet=${wide} go=${pane.go} has=${ids.length > 0} />`}${find != null && html`<${Search} auto value=${find} onInput=${setFind} placeholder=${`在「${info.name}」裡找`} onKeyDown=${(e) => { if (e.key === 'Escape') { e.preventDefault(); setFind(null); } }} />`}
     ${!narrow && canAdd && bar}${key === 'done' ? (L.doneEntries({ text: find }).length ? html`<${DoneList} text=${find} onOpen=${open} />` : html`<${Empty} icon="check-circle" title=${find ? '沒有找到' : '還沒有做完的'} text=${find ? '換個字試試。' : '打勾之後會收在這裡。'} />`) : html`${!ids.length && html`<${Nothing} list=${key} find=${find} info=${info} to=${to} focus=${() => add.current?.focus()} />`}<${TaskList} list=${key} text=${find} onOpen=${open} openId=${id} cur=${kb ? cur : null} sel=${pickMode} onSel=${onSel} fresh=${fresh} />`}</div>`;
   const side = html`<aside class="tk-side" aria-label="詳細"><${TaskDetail} key=${id} id=${id} onClose=${shut} onOpen=${open} /></aside>`;
-  const page = html`<${Page} title=${title} note=${note} actions=${actions} more=${more} wide=${as !== 'list' && as !== 'gtd'} class=${cx('tk-page', 'as-' + as, as === 'week' || as === 'board' ? 'is-fill' : '')} tabs=${(!wide || as === 'week') && html`<${Tabs} cur=${key} as=${as} to=${to} own=${view.own} />`} foot=${picking ? html`<${BatchBar} ids=${[...sel]} all=${ids.length} onDone=${endPick} onAll=${() => setSel(sel.size === ids.length ? new Set() : new Set(ids))} />` : narrow && canAdd ? bar : null}>${body}</${Page}>`;
+  const page = html`<${Page} title=${title} note=${note} actions=${actions} more=${more} wide=${as !== 'list' && as !== 'gtd'} class=${cx('tk-page', 'as-' + as, as === 'week' || as === 'board' ? 'is-fill' : '')} tabs=${(!wide || as === 'week') && html`<${Tabs} cur=${key} as=${as} to=${to} own=${view.own} />`} foot=${picking ? html`<${BatchBar} ids=${picked} all=${ids.length} onDone=${endPick} onAll=${() => setSel(picked.length === ids.length ? new Set() : new Set(ids))} />` : narrow && canAdd ? bar : null}>${body}</${Page}>`;
   const mouse = () => { if (kb) setKb(false); };
   if (!wide || as === 'week') return html`<div onPointerDown=${mouse} class=${cx('tk-app', wide && id && 'is-wide has-side is-week')}>${page}${wide && id && side}</div>`;
   return html`<div onPointerDown=${mouse} class=${cx('tk-app is-wide', id && 'has-side')}><${Nav} cur=${view.own ? null : key} to=${to} addFilter=${() => editFilter()} />${page}${id && side}</div>`;

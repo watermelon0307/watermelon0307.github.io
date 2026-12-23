@@ -36,17 +36,21 @@ function ButtonBlock({ block, update, api, readOnly, selected }) {
 }
 
 // ── 設定 ──
-const labelOf = (p, k) => p?.title || String(p?.description || k).split(/[。，；（(\n]/)[0].slice(0, 24) || k;
+const labelOf = (p, k) => String(p?.title || p?.description || k).split(/[。，；：（(\n]/)[0].slice(0, 24) || k;
+// 工具的說明是寫給模型看的：只留第一句，提到參數或別的工具名稱的就不顯示
+const plain = (t) => { const s = String(t.desc || '').split(/[。；\n]/)[0].split(/[（(]/)[0].trim(); return /[a-z]+[_A-Z]|\b[a-z]{2,}\b.*[：:]|使用者|用戶/.test(s) || s.length > 46 ? '' : s; };
+const rank = (t, w) => { const name = t.title.toLowerCase(); return name.startsWith(w) ? 3 : name.includes(w) ? 2 : `${t.desc || ''} ${t.keywords || ''}`.toLowerCase().includes(w) ? 1 : 0; };
 function Setup({ block, close }) {
   const [label, setLabel] = useState(block.label || ''), [name, setName] = useState(block.action?.tool || ''), [args, setArgs] = useState(block.action?.args || {}), [q, setQ] = useState(''), tool = tools.get(name);
-  const list = useMemo(() => toolList().filter((t) => !t.hidden), []), hits = useMemo(() => { const w = q.trim().toLowerCase(); return list.filter((t) => !w || `${t.title} ${t.desc || ''} ${t.keywords || ''}`.toLowerCase().includes(w)); }, [q]);
-  if (!tool) return html`<div class="eb-pick"><${Search} value=${q} onInput=${setQ} placeholder="按下去要做什麼" auto />${hits.length ? html`<${List}>${hits.slice(0, 80).map((t) => html`<${Row} key=${t.name} title=${t.title} sub=${t.desc} meta=${modules.get(t.module)?.name || ''} onClick=${() => { setName(t.name); setArgs({}); if (!label) setLabel(t.title); }} />`)}</${List}>` : html`<p class="eb-tip">沒有這個動作</p>`}</div>`;
-  const props = Object.entries(tool.params?.properties || {}), need = new Set(tool.params?.required || []), miss = props.filter(([k]) => need.has(k) && (args[k] === undefined || args[k] === '')).map(([k, p]) => labelOf(p, k));
+  const list = useMemo(() => toolList().filter((t) => !t.hidden), []), hits = useMemo(() => { const w = q.trim().toLowerCase(); return w ? list.map((t) => ({ t, n: rank(t, w) })).filter((x) => x.n).sort((a, b) => b.n - a.n).map((x) => x.t) : list; }, [q]);
+  if (!tool) return html`<div class="eb-pick"><${Search} value=${q} onInput=${setQ} placeholder="按下去要做什麼" auto />${hits.length ? html`<${List}>${hits.slice(0, 80).map((t) => html`<${Row} key=${t.name} title=${t.title} sub=${plain(t)} meta=${modules.get(t.module)?.name || ''} onClick=${() => { setName(t.name); setArgs({}); if (!label) setLabel(t.title); }} />`)}</${List}>` : html`<p class="eb-tip">沒有這個動作</p>`}</div>`;
+  const props = Object.entries(tool.params?.properties || {}), need = new Set(tool.params?.required || []), [all, setAll] = useState(false), first = props.filter(([k], i) => need.has(k) || args[k] !== undefined || (!need.size && i === 0)), shown = all ? props : first, miss = props.filter(([k]) => need.has(k) && (args[k] === undefined || args[k] === '')).map(([k, p]) => labelOf(p, k));
   const put = (k, v) => setArgs((a) => { const n = { ...a }; if (v === '' || v === undefined || v === null) delete n[k]; else n[k] = v; return n; });
   return html`<div class="cz-form"><${Field} label="按鈕上的字"><${Input} value=${label} onInput=${setLabel} placeholder=${tool.title} /></${Field}>
-    <${Field} label="要做的事" hint=${tool.desc}><button type="button" class="eb-choice" onClick=${() => setName('')}><span>${tool.title}</span><${Icon} n="chevron-down" /></button></${Field}>
-    ${props.map(([k, p]) => html`<${Arg} key=${k} p=${p} k=${k} need=${need.has(k)} value=${args[k]} onChange=${(v) => put(k, v)} />`)}
-    ${props.some(([, p]) => (p.type || 'string') === 'string' && !p.enum) && html`<p class="eb-tip">可以用 {今天}、{現在}、{這篇}，按的時候才換成當下的內容</p>`}
+    <${Field} label="要做的事" hint=${plain(tool)}><button type="button" class="eb-choice" onClick=${() => setName('')}><span>${tool.title}</span><${Icon} n="chevron-down" /></button></${Field}>
+    ${shown.map(([k, p]) => html`<${Arg} key=${k} p=${p} k=${k} need=${need.has(k)} value=${args[k]} onChange=${(v) => put(k, v)} />`)}
+    ${shown.length < props.length && html`<button type="button" class="eb-link" onClick=${() => setAll(true)}>還可以設定${props.filter((x) => !first.includes(x)).slice(0, 3).map(([k, p]) => labelOf(p, k)).join('、')}${props.length - first.length > 3 ? '等' : ''}</button>`}
+    ${shown.some(([, p]) => (p.type || 'string') === 'string' && !p.enum) && html`<p class="eb-tip">可以用 {今天}、{現在}、{這篇}，按的時候才換成當下的內容</p>`}
     <footer class="eb-foot"><${Btn} kind="primary" block disabled=${miss.length > 0} onClick=${() => close({ label: label.trim() || tool.title, action: { tool: name, args } })}>${miss.length ? `還沒填：${miss.join('、')}` : '好了'}</${Btn}></footer></div>`;
 }
 function Arg({ p, k, need, value, onChange }) {

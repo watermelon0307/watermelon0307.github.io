@@ -6,7 +6,7 @@ import { today, addDays, fmtRelDay, dateOf, timeOf, fmtDate } from '../../core/t
 import { play } from '../../core/sound.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { go, openSplit } from '../../core/router.mjs';
-import { Icon, IconBtn, Btn, menu, toast, pickDate, sheet, TagField, allTags, useSort, moveIn, cx, reduced, copyText, useMore, justDragged } from '../../core/ui.mjs';
+import { Icon, IconBtn, Btn, menu, toast, pickDate, sheet, TagField, allTags, useSort, moveIn, cx, reduced, copyText, useMore, justDragged, isPhone } from '../../core/ui.mjs';
 import * as L from './logic.mjs';
 
 const calm = () => reduced.value || document.documentElement.dataset.motion === 'off';
@@ -44,6 +44,8 @@ export function MiniRow({ t, done = t.status === 'done', meta, big, onOpen, move
 }
 
 // ---------- 選單 ----------
+// 一格放不下太多：先給前面幾件，其他的點一下再展開
+export function Cap({ items, n = 30, children }) { const [all, set] = useState(false), rest = items.length - n; return html`${(all ? items : items.slice(0, n)).map(children)}${!all && rest > 0 && html`<button type="button" class="tk-fold" data-nodrag onClick=${() => set(true)}>還有 ${rest} 件</button>`}`; }
 export const dayItems = (ids, anchor) => [
   { label: '今天', icon: 'sun', run: () => { L.moveTo(ids, today()); toast('排到今天', { undo: true }); } }, { label: '明天', icon: 'arrow-right', run: () => { L.moveTo(ids, addDays(today(), 1)); toast('排到明天', { undo: true }); } },
   { label: '挑一天', icon: 'calendar-blank', run: () => askDay(anchor, ids) }, { label: '拿掉日期', icon: 'calendar-x', run: () => { L.moveTo(ids, null); toast('拿掉日期了', { undo: true }); } }
@@ -52,7 +54,11 @@ export async function askDay(anchor, ids) { const t = store.peek(ids[0]), d = aw
 export const projectItems = (ids) => [...L.projects().map((p) => ({ label: titleOf(p), icon: 'kanban', checked: ids.length === 1 && store.peek(ids[0])?.projectId === p.id, run: () => { L.setProject(ids, p.id); toast(`放進「${titleOf(p)}」`, { undo: true }); } })), { label: '不放專案', icon: 'x', run: () => { L.setProject(ids, null); toast('拿出專案了', { undo: true }); } }];
 export const priItems = (ids) => ['critical', 'high', 'normal', 'low'].map((p) => ({ label: L.PRI[p], icon: 'flag', checked: ids.length === 1 && (store.peek(ids[0])?.priority || 'normal') === p, run: () => L.setPriority(ids, p) }));
 export const askTags = (ids) => sheet(({ close }) => html`<${TagPick} ids=${ids} close=${close} />`, { title: '加標籤', center: true, size: 's' });
-function TagPick({ ids, close }) { const one = ids.length === 1, [v, set] = useState(one ? store.peek(ids[0])?.tags || [] : []); return html`<div class="cz-pad tk-tagp"><${TagField} value=${v} onChange=${set} suggest=${allTags().slice(0, 8).map((x) => x[0])} /><${Btn} kind="primary" block disabled=${!one && !v.length} onClick=${() => { if (one) store.update(ids[0], { tags: v }, { label: '修改標籤' }); else { L.addTags(ids, v); toast(`${ids.length} 件都加上了`, { undo: true }); } close(); }}>好了</${Btn}></div>`; }
+function TagPick({ ids, close }) {
+  const one = ids.length === 1, [v, set] = useState(one ? store.peek(ids[0])?.tags || [] : []), box = useRef(); useEffect(() => { if (!isPhone.peek()) setTimeout(() => box.current?.querySelector('input')?.focus(), 90); }, []);
+  // 打完字沒按 Enter 就直接按「好了」，也算有加
+  const all = () => { const last = (box.current?.querySelector('input')?.value || '').replace(/^#/, '').trim(); return last && !v.includes(last) ? [...v, last] : v; };
+  return html`<div class="cz-pad tk-tagp" ref=${box}><${TagField} value=${v} onChange=${set} suggest=${allTags().slice(0, 8).map((x) => x[0])} /><${Btn} kind="primary" block onClick=${() => { const tags = all(); if (one) store.update(ids[0], { tags }, { label: '修改標籤' }); else if (tags.length) { L.addTags(ids, tags); toast(`${ids.length} 件都加上了`, { undo: true }); } close(); }}>好了</${Btn}></div>`; }
 export const statusItems = (ids) => [['todo', '還沒開始', 'circle'], ['doing', '進行中', 'play'], ['waiting', '等別人', 'hourglass'], ['cancelled', '不做了', 'x-circle']].map(([v, label, icon]) => ({ label, icon, checked: ids.length === 1 && store.peek(ids[0])?.status === v, run: () => { L.setStatus(ids, v); if (v === 'cancelled') toast('收起來了，不會再出現在清單', { undo: true }); } }));
 export function taskMenu(at, t, { onOpen, onPick, move } = {}) {
   const ids = [t.id], open = L.isOpen(t), a = at.currentTarget || at;

@@ -72,7 +72,7 @@ run = { id:'run_…', flowId, name, version, mode:'live'|'draft'|'test', source:
 blankFlow(data) normalize(flow) edgesOf(flow)→[{ id, from, port, to }] upstream(flow, id) downstream(flow, id) order(flow)
 addNode(flow, type, { after, port, before, parent, x, y, params, id })→{ flow, id }   removeNodes(flow, ids, { heal:true })   duplicateNodes(flow, ids)
 connect(flow, from, port, to)→flow 或丟錯（說明為什麼不能接）   disconnect(flow, from, port, to)   setNode(flow, id, patch)   renameNode(flow, id, 新id)（連同引用一起改）
-layout(flow)→flow（自動排列）   validate(flow)→[{ level:'error'|'warn', node, field, text, fix:{ label, apply(flow)→flow } }]   neededPermissions(flow)   variablesFor(flow, nodeId)→[{ node, label, path, type, sample }]
+layout(flow)→flow（自動排列）   validate(flow)→[{ level:'error'|'warn', node, field, text, fix:{ label, apply(flow)→flow }, open:{ label, path }（要到別頁才修得好的） }]   neededPermissions(flow)   variablesFor(flow, nodeId)→[{ node, label, path, type, sample }]
 toJSON(flow) fromJSON(json)→{ flow, warnings }   diffFlows(a, b)→[{ what, node, text }]   bumpVersion('1.0.0', 'patch')
 // registry.mjs
 defineNode defineTrigger nodeType(type) triggerType(type) nodeList() triggerList() GROUPS groupOf(type) resolveFields(def, params)
@@ -80,13 +80,13 @@ defineNode defineTrigger nodeType(type) triggerType(type) nodeList() triggerList
 resolve(template, scope) resolveParams(params, fields, scope) evaluate(expr, scope) testConditions(conditions, scope) refsIn(value)→[path] describeConditions(conditions, flow)→白話
 // runner.mjs
 runFlow(flowOrId, { mode, source, data, from })→{ id, run: Signal, done: Promise<run>, pause() resume() cancel() }     live: Signal<Map<runId, Signal<run>>>     testNode(flow, nodeId, { data })→run（只跑這一步，上游用最近一次或範例資料）
-approve(runId, key, { ok, value, note })   cancelRun(id)   pauseRun(id)   resumeRun(id, { from:'failed'|key, confirmUnknown })   rollback(runId)（撤銷這次改過、可以撤銷的東西）   stopAll()（緊急停止）
+approve(runId, key, { ok, value, note })   cancelRun(id)   pauseRun(id)   resumeRun(id, { from:'failed'|key, confirmUnknown })   rollback(runId)（撤銷這次改過、可以撤銷的東西） canRollback(runId)（有沒有東西可以撤銷）   stopAll()（緊急停止）   onScreen(runId)→收掉（畫面正擺著這次執行，引擎就不另外跳提示；元件裡用 modules/flow/parts.mjs 的 useOnScreen(ids)）
 // runs.mjs
-listRuns({ flowId, status, days, limit, before }) getRun(id) dropRuns(ids) runStats({ flowId, days })→{ total, ok, failed, cancelled, savedMinutes, cost, byDay }     runsSig（有變動就加一）     exportRuns(ids)
+listRuns({ flowId, status, days, limit, before }) getRun(id) dropRuns(ids) runStats({ flowId, days })→{ total, ok, failed, cancelled, savedMinutes, cost, byDay }     runsSig（有變動就加一）     exportRuns(ids)   cleanRuns()（照 flow.keepDays 清舊的）
 // triggers.mjs
 startFlows()（開機呼叫一次；同時開很多分頁只有一頁負責） setEnabled(flowId, on)（先檢查錯誤與權限） nextRuns(flow, { count, from })→[ISO] describeTrigger(trigger)→'每天 07:00' missed: Signal<[{ flowId, at }]> runMissed(list) skipMissed(list) sampleData(trigger)
 // cost.mjs
-estimate(flow, { runsPerMonth })→{ perRun:[低, 高], perMonth, nodes:[{ id, coins, local }], yuan } spentIn({ flowId, since }) limitsLeft(flow)
+estimate(flow, { runsPerMonth })→{ perRun:[低, 高], perMonth, nodes:[{ id, coins, local }], yuan } spentIn({ flowId, since }) limitsLeft(flow)   costRange(node, params)→[低, 高]   monthlyRuns(flow)→一個月大約跑幾次
 // diagnose.mjs
 diagnose(run)→{ title, why, node, steps:[{ text, action:{ label, open } | { label, run } }], canResume, code }
 // versions.mjs
@@ -109,6 +109,9 @@ ctx = { params（變數已經換好）, node, flow, run, item, index, signal, mo
 Field = { id, label, type, default, required, hint, placeholder, options:[{ v, label }] 或 (params)=>[…], when:(params)=>bool, advanced:true, vars:true（可以放變數） }
 type：text longtext number toggle select multi date time datetime cron duration tags color json code conditions list（要給一個清單變數）map（名稱＝值）object（全站物件，配 kinds:[…]）collection folder project file flow connection（配 service）secret model persona tools（工具多選）module keys place
 ```
+- 節點可以多給 `check:(params, { flow })→[{ level='error', text, field, open:{ label, path }, fix }]`，`validate` 會一起列出來。用到連線的節點呼叫 `nodes/conn.mjs` 的 `connIssues(連線, ['update'])`：連線不在了、沒有允許要做的事，存檔和啟用時就說清楚。
+- 欄位可以帶 `connect:'files'`（能做這件事的服務）或 `service`，再加 `need:['update']`。欄位旁邊會出現「連接新的」，連好回來自動選上；連線頁收 `?back=<回到哪一頁>` 與 `?need=<這一步要的權限>`，會把要的那幾項先打開並寫明，由使用者按下連接才算數。已經有的連線不會被放寬。
+- 沒有允許過的權限，一次執行只問一次：把後面步驟也缺的一起列出來，答應只算這一次。「權限」頁（`perm.class`、`perm.space`）設成「不允許」的那幾類，流程也不能做，以前允許過的也一樣（代號 `ruled`）；用模型和發通知不算在內，它們有自己的開關。
 - `mode:'draft'` 時，會改資料的節點不真的動手：呼叫 `preview`，把「會做什麼」記進輸出。`mode:'approval'` 的流程在第一個會改資料或對外的步驟之前先給使用者看一次全部預覽。
 - 芝芝的每個工具自動就是一個節點：`tool.<工具名>`（欄位由 params 產生）；MCP 工具是 `mcp.call`。
 
@@ -146,7 +149,7 @@ type：text longtext number toggle select multi date time datetime cron duration
 | `#/flow/runs` | UI-011 執行歷史與日誌 | `runs.mjs` |
 | `#/flow/doctor/<runId>` | UI-012 錯誤診斷工作室 | `doctor.mjs` |
 | `#/flow/market[/<id>]` | UI-013 模板市場 | `market.mjs` |
-| `#/flow/connect[/<服務>]` | UI-014 第三方應用連接 | `../agents/connect.mjs` |
+| `#/flow/connect[/<服務>][?back=&need=]` | UI-014 第三方應用連接 | `../agents/connect.mjs` |
 | `#/flow/mcp` | UI-015 MCP 工具控制台 | `../agents/mcp.mjs` |
 | `#/flow/skills` | UI-016 Skills 技能管理 | `../agents/skills.mjs` |
 | `#/flow/keys` | UI-017 API 憑證管理 | `../agents/keys.mjs` |

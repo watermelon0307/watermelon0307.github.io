@@ -22,7 +22,7 @@ function Card({ f, pane }) {
   return html`<a class=${cx('fz-card', isClosed(f) && 'is-closed')} href=${`#/forms/${f.id}${rows.length ? '/answers' : ''}`} ...${press}><${FormMini} form=${f} /><strong>${formTitle(f)}</strong><small>${sub}</small></a>`;
 }
 export function Home({ pane }) {
-  const list = allForms(); usePlace({ title: '表單', ids: list.map((f) => f.id), text: () => list.map((f) => `${formTitle(f)}：${rowsOf(f).length} 份回覆`).join('\n') });
+  const list = allForms(); usePlace({ title: '表單', ids: list.map((f) => f.id)});
   if (!list.length) return html`<${Page} title="表單"><${Start} first /></${Page}>`;
   return html`<${Page} title="表單" wide actions=${html`<${Btn} kind="primary" icon="plus" onClick=${openNew}>新的表單</${Btn}>`} more=${[{ label: '收下回覆', icon: 'inbox', run: () => openInbox() }]}><div class="fz-shelf">${list.map((f) => html`<${Card} key=${f.id} f=${f} pane=${pane} />`)}</div></${Page}>`;
 }

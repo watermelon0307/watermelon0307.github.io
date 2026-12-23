@@ -1,10 +1,10 @@
 // 大寫金額與羅馬數字、假文。
 import { html, useState, useMemo } from '../../../core/lib.mjs';
-import { Btn, Seg, Input, Stepper, Field, Icon } from '../../../core/ui.mjs';
+import { Btn, Seg, Input, Stepper } from '../../../core/ui.mjs';
 import { chineseNumeral, readChinese } from '../../../calc/chinese.mjs';
 import { capitalMoney } from '../../calc/money.mjs';
 import { toNumber } from '../../calc/parts.mjs';
-import { Values, CopyBtn, Bad, Code, useKept } from '../parts.mjs';
+import { Values, CopyBtn, Bad, useKept } from '../parts.mjs';
 import { toRoman, fromRoman, lorem } from '../logic/small.mjs';
 import { below } from '../logic/chance.mjs';
 

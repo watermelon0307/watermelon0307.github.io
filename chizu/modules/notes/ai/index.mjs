@@ -2,7 +2,7 @@
 import { store } from '../../../core/store.mjs';
 import { loadCSS, sheet, toast } from '../../../core/ui.mjs';
 import { html } from '../../../core/lib.mjs';
-import { nameOf, noteFields } from '../data.mjs';
+import { noteFields } from '../data.mjs';
 import { AiPanel } from './panel.mjs';
 import { startSync } from './sync.mjs';
 loadCSS(new URL('./style.css', import.meta.url).href); startSync();
@@ -25,6 +25,5 @@ export async function draftWith({ id, prompt }) {
   const put = (blocks, title) => { const fresh = empty(); store.update(id, { ...noteFields({ blocks: fresh ? blocks : [...store.peek(id).blocks, ...blocks] }), ...(!note.title?.trim() || note.title === want ? { title } : {}) }, { label: '起草' }); };
   if (why) { const { nearest } = await import('../templates/make.mjs'), [t] = nearest(want); if (!t) { toast(`${why.text}先自己寫一點，之後再請芝芝幫忙。`, { ms: 5000 }); return; } const { makeFrom } = await import('../templates/index.mjs'), f = await makeFrom(t.id); put(f.blocks, want.slice(0, 40)); toast(`${why.text}先放了「${t.title}」的骨架。`, { undo: true, ms: 6000 }); return; }
   const t = toast('芝芝在起草…', { icon: 'sparkles', ms: 60000 });
-  try { const { mdToBlocks } = await import('../../../fmt/md.mjs'), md = await askModel(note, `照這個說明起草一則筆記，寫得具體、可以直接用。第一行用「# 」寫標題，內文用小標題分段；不知道的事實留「（待補）」，不要編造。說明：${want.slice(0, 1500)}`, { text: want }), r = mdToBlocks(md); put(r.blocks.length ? r.blocks : toBlocksOf(md), r.title || want.slice(0, 40)); toast('起草好了，接著改成你的', { undo: true }); } catch (e) { toast(e.message || '這次沒有寫成，再試一次。', { tone: 'bad' }); } finally { t?.close?.(); }
+  try { const { mdToBlocks } = await import('../../../fmt/md.mjs'), md = await askModel(note, `照這個說明起草一則筆記，寫得具體、可以直接用。第一行用「# 」寫標題，內文用小標題分段；不知道的事實留「（待補）」，不要編造。說明：${want.slice(0, 1500)}`, { text: want }), r = mdToBlocks(md); put(r.blocks.length ? r.blocks : toBlocksOf(md), r.title || want.slice(0, 40)); toast('起草好了，接著改成你的', { undo: true }); } catch (e) { toast(e.message || '這次沒有寫成，再試一次。', { tone: 'bad' }); } finally { t(); }
 }
-export { nameOf };

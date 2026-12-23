@@ -1,9 +1,9 @@
 // 時間戳、編碼、雜湊、UUID 與密碼。
 import { html, useState, useEffect, useMemo } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Seg, Input, Select, Slider, Stepper, Field, useNow, pickFiles, toast, cx } from '../../../core/ui.mjs';
+import { Btn, Icon, Seg, Input, Select, Slider, Stepper, Field, useNow, pickFiles, toast, cx } from '../../../core/ui.mjs';
 import { localTz } from '../../../core/time.mjs';
 import { CITIES, cityOf } from '../../calc/cities.mjs';
-import { Two, Pane, Code, Values, CopyBtn, Bad, DropZone, useKept, copy, sizeText, openTool, Tick } from '../parts.mjs';
+import { Two, Pane, Code, Values, CopyBtn, Bad, DropZone, useKept, copy, sizeText, Tick } from '../parts.mjs';
 import { readTime, timeForms, agoText } from '../logic/time.mjs';
 import { CODECS, guessCodec, bytesToBase64 } from '../logic/encode.mjs';
 import { HASHES, hashOf, sameHash } from '../logic/hash.mjs';
@@ -13,7 +13,7 @@ import { uuid4, uuid7, shortId, password, strength, numbers } from '../logic/cha
 export function Time() {
   const now = useNow(1000), [text, setText] = useKept('time.text', ''), [tz, setTz] = useKept('time.tz', localTz()), read = text.trim() ? readTime(text, tz) : { ms: Math.floor(+now / 1000) * 1000, kind: 'now' };
   const zones = [...new Set([localTz(), 'UTC', ...CITIES.map((c) => c.tz)])];
-  return html`<div class="tb-one"><div class="tb-line"><${Input} value=${text} onInput=${setText} clear auto class="tb-mono" placeholder="貼上 1766458800 或 2026-12-23 10:00" aria-label="時間" /><${Select} label="時區" value=${tz} options=${zones.map((z) => ({ v: z, label: cityOf(z).name, sub: z }))} onChange=${setTz} /></div>
+  return html`<div class="tb-one"><div class="tb-line"><${Input} value=${text} onInput=${setText} clear auto class="tb-mono" placeholder="1766458800、2026-12-23 10:00" aria-label="時間" /><${Select} label="時區" value=${tz} options=${zones.map((z) => ({ v: z, label: cityOf(z).name, sub: z }))} onChange=${setTz} /></div>
     ${read ? html`<p class="tb-ok">${read.kind === 'now' ? html`<${Icon} n="clock" />現在` : html`<${Icon} n="check" />當作${read.kind}讀・${agoText(read.ms, +now)}`}</p><${Values} rows=${timeForms(read.ms, tz)} />` : html`<${Bad}>看不懂這個時間。可以貼 Unix 秒或毫秒、ISO，或寫 2026/12/23 10:00。</${Bad}>`}</div>`;
 }
 

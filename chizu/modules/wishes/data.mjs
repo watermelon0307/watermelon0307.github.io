@@ -1,18 +1,11 @@
 // 願望的資料與動作。放在共用的資料庫格式裡：collection.system 'wishes' ＋ record.props
 import { store } from '../../core/store.mjs';
 import { addDays, nowISO, today, fmtDate } from '../../core/time.mjs';
+import { FIELDS, VIEWS } from './fields.mjs';
 
 export const TYPES = [{ v: 'want', label: '想要的', icon: 'gift' }, { v: 'go', label: '想去的', icon: 'map-pin' }, { v: 'do', label: '想做的', icon: 'sparkles' }, { v: 'be', label: '想成為的', icon: 'sprout' }, { v: 'gift', label: '送人的', icon: 'hand-heart' }];
 export const typeOf = (w) => TYPES.find((t) => t.v === w.props?.type) || TYPES[0];
-const opt = (id, name, color, done) => ({ id, name, color, ...(done && { done }) });
-export const FIELDS = [
-  { id: 'type', name: '種類', type: 'select', options: [opt('want', '想要的', 'cheese'), opt('go', '想去的', 'sea'), opt('do', '想做的', 'strawberry'), opt('be', '想成為的', 'matcha'), opt('gift', '送人的', 'taro')] },
-  { id: 'state', name: '狀態', type: 'status', options: [opt('want', '還想要', 'matcha'), opt('wait', '先放著', 'gray'), opt('done', '實現了', 'cheese', true), opt('drop', '放下了', 'gray', true)] },
-  { id: 'price', name: '價格', type: 'currency', currency: 'TWD' }, { id: 'saved', name: '存到', type: 'currency', currency: 'TWD' }, { id: 'stars', name: '多想要', type: 'rating', max: 5 }, { id: 'why', name: '為什麼', type: 'longtext' }, { id: 'photo', name: '照片', type: 'image' }, { id: 'url', name: '連結', type: 'url' }, { id: 'tags', name: '標籤', type: 'tags' },
-  { id: 'until', name: '放到哪天再決定', type: 'date' }, { id: 'done', name: '實現的日子', type: 'date' }, { id: 'forName', name: '送給', type: 'text' }, { id: 'by', name: '哪天之前', type: 'date' }
-];
-export const VIEWS = [{ id: 'cards', type: 'gallery', name: '卡片', sort: [], filter: { op: 'and', rules: [] }, show: ['type', 'price'], cover: 'photo', opts: {} }, { id: 'table', type: 'table', name: '表格', sort: [], filter: { op: 'and', rules: [] }, show: ['type', 'state', 'price', 'saved', 'stars'], opts: {} }];
-
+export { FIELDS, VIEWS };
 export const book = () => store.all('collection').find((c) => c.system === 'wishes');
 export const ensureBook = () => book() || store.create('collection', { title: '願望', system: 'wishes', home: '#/wishes', icon: 'tree-deciduous', color: 'matcha', fields: FIELDS, views: VIEWS }, { undo: false });
 export const wishes = () => { const b = book(); return b ? store.all('record').filter((r) => r.collectionId === b.id) : []; };
@@ -44,7 +37,8 @@ export const previewSave = ({ title, amount }) => { const w = find(title); retur
 export function saveTool({ title, amount }) { if (!amount) throw new Error('要存多少呢'); const w = save(find(title).id, amount), p = part(w); return { message: `「${w.title}」存到 ${money(w.props.saved)}${w.props.price ? `，${p >= 1 ? '已經夠了' : `還差 ${money(w.props.price - w.props.saved)}`}` : ''}`, ids: [w.id], open: '#/wishes/' + w.id }; }
 const priceIn = (s) => { const m = /(?:\$|NT\$?\s*)?(\d[\d,]*(?:\.\d+)?)\s*(萬)?\s*(?:元|塊|塊錢)/i.exec(s); return m ? { price: +m[1].replaceAll(',', '') * (m[2] ? 1e4 : 1), rest: s.replace(m[0], '').trim() } : { rest: s }; };
 export function matchAdd(text) {
-  const m = /^(?:請|幫我)*(?:許願|(?:把|將)?(.*?)(?:加到|加進|放進|掛到|掛上)?(?:我的)?(?:願望(?:清單|樹)?)(?:加上|加|新增|上|裡)?)[：:，,\s]*(.*)$/.exec(text.trim()); if (!m || /(有什麼|哪些|看|打開|找)/.test(text)) return null;
-  const { price, rest } = priceIn((m[2] || m[1] || '').trim()), title = rest.replace(/^(我)?想要?(?=[一買])|^(我)?想要/, '').replace(/[，,、\s]+$/, '').trim(); return title ? { args: { title, ...(price && { price }) }, score: 0.9 } : { args: {}, score: 0.7, ask: [{ field: 'title', text: '想許什麼願？', options: [] }] };
+  const t = text.trim(), wish = /^(?:請|幫我)*(?:我想|我要)?許願[：:，,\s]*(.*)$/.exec(t), m = wish || /^(?:請|幫我)*(?:把|將)?(.*?)(?:加到|加進|放進|掛到|掛上)?(?:我的)?(?:願望(?:清單|樹)?)(?:加上|加|新增|上|裡)?[：:，,\s]*(.*)$/.exec(t); if (!m || (!wish && /^(看|打開|找)|有什麼|有?哪些|(看|找)(一下|看)/.test(t))) return null;
+  const { price, rest } = priceIn((wish ? m[1] : m[2] || m[1] || '').trim()), said = rest.replace(/^我/, '').replace(/[，,、\s]+$/, ''), type = /^想?去/.test(said) ? 'go' : /^想?(學|做|試)/.test(said) ? 'do' : null, title = said.replace(/^想要(?!是)|^想(?=[一買去學做試])/, '').trim();
+  return title ? { args: { title, ...(type && { type }), ...(price && { price }) }, score: 0.9 } : { args: {}, score: 0.7, ask: [{ field: 'title', text: '想許什麼願？', options: [] }] };
 }
 export function matchSave(text) { const m = /^(?:請|幫我)*(?:為|幫|替)?(.+?)(?:又|再)?存了?\s*(\d[\d,]*)\s*(?:元|塊)?$/.exec(text.trim()); if (!m) return null; const name = m[1].replace(/(的)?願望$/, '').trim(); return wishes().some((w) => w.title.includes(name) || name.includes(w.title)) ? { args: { title: name, amount: +m[2].replaceAll(',', '') }, score: 0.9 } : null; }

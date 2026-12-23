@@ -48,3 +48,6 @@ html[data-calm] .gn * { animation: none; }
 .gn-drop { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 64px; padding: 12px; border: 1.5px dashed var(--line); border-radius: var(--r-b); color: var(--ink-3); font-size: var(--fs-s); text-align: center; }
 .gn-bad { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: var(--r-b); background: var(--bad-soft); color: var(--bad); font-size: var(--fs-s); } .gn-bad button { min-height: 32px; padding: 0 12px; border-radius: var(--r-full); background: var(--surface); }
 .gn.is-design :is(input, textarea, select, iframe, video, audio, canvas, a) { pointer-events: none; }
+
+/* 開場：圖示和名字，一秒內淡掉 */
+.gn-hello { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--bg); animation: gn-bye .9s var(--ease) forwards; pointer-events: none; } .gn-hello span { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 22px; background: var(--ts); color: var(--ti); } .gn-hello b { font-size: 1.25rem; } .gn-hello p { color: var(--ink-2); } @keyframes gn-bye { 0%, 72% { opacity: 1; } to { opacity: 0; } }

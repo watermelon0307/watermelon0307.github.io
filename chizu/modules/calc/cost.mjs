@@ -3,7 +3,7 @@ import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Page, Btn, IconBtn, Input, Select, Empty, EditText, Section, List, menu, toast, copyText } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Input, Select, Empty, EditText, Section, List, toast, copyText } from '../../core/ui.mjs';
 import { Num } from './parts.mjs';
 import { UNITS, costTotals, money } from './money.mjs';
 import { newQuote } from './quote-data.mjs';

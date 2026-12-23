@@ -45,7 +45,7 @@ export function Value({ field, value: v, source, item, link, wrap, bare }) {
   }
 }
 /** 卡片與清單上的小資訊：有意義才顯示，沒填的不佔位子 */
-export const Meta = ({ source, item, fields }) => fields.map((f) => { const v = source.get(item, f.id); return isEmpty(v) || isErr(v) ? null : html`<span class=${cx('vw-meta', 'k-' + f.type)} key=${f.id} title=${f.name}>${f.type === 'check' ? html`<span class="vw-ic"><${Icon} n="check" />${f.name}</span>` : ['number', 'duration', 'percent'].includes(f.type) || (f.type === 'formula' && typeof v === 'number') ? html`<span class="vw-kv"><small>${f.name}</small><${Value} field=${f} value=${v} source=${source} item=${item} bare /></span>` : html`<${Value} field=${f} value=${v} source=${source} item=${item} bare />`}</span>`; });
+export const Meta = ({ source, item, fields }) => fields.map((f) => { const v = source.get(item, f.id); return isEmpty(v) || isErr(v) || v === f.quiet ? null : html`<span class=${cx('vw-meta', 'k-' + f.type)} key=${f.id} title=${f.name}>${f.type === 'check' ? html`<span class="vw-ic"><${Icon} n="check" />${f.name}</span>` : ['number', 'duration', 'percent'].includes(f.type) || (f.type === 'formula' && typeof v === 'number') ? html`<span class="vw-kv"><small>${f.name}</small><${Value} field=${f} value=${v} source=${source} item=${item} bare /></span>` : html`<${Value} field=${f} value=${v} source=${source} item=${item} bare />`}</span>`; });
 
 // ---------- 選取器 ----------
 // 點外面關掉也算完成，多選不用再找「完成」按鈕：把目前的值放在 box.value

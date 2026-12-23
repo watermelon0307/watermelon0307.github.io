@@ -20,6 +20,7 @@ export async function wipeAll() {
   for (const store of ['objects', 'blobs', 'versions', 'runs', 'kv']) { const keys = await db.keys(store); for (let i = 0; i < keys.length; i += 2000) await db.write(store, [], keys.slice(i, i + 2000)); }
   for (const name of await names()) await empty(name);
   forget(); addEventListener('pagehide', forget); tellTabs('wipe');                  // 設定在離開頁面時會再存一次，所以那時候要再清一遍
-  try { await caches.delete('chizu-share'); await caches.delete('chizu-run'); } catch { /* 沒有離線快取 */ }
+  // 只丟掉剛分享進來、還沒收的。其他離線快取全是網站自己的檔案，裡面有分開各帳號資料的程式：離線時刪掉，重新整理後會看到別人的東西
+  try { await caches.delete('chizu-share'); } catch { /* 沒有離線快取 */ }
   setTimeout(() => location.replace(location.pathname + location.search), 60);       // 不帶 # 才會真的重新載入，也不會在返回紀錄裡多一格
 }

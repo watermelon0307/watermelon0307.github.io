@@ -8,7 +8,7 @@ import { ago } from './look.mjs';
 import { Oops, Steps, connectTo } from './bits.mjs';
 import { openFrom } from './restore.mjs';
 
-const LOGO = { notion: 'notion', obsidian: 'obsidian', keep: 'google-keep', logseq: 'logseq' }, SAY = { chizu: '以前存下來的', warmth: '筆記與日記', notion: '頁面、資料庫、圖片', obsidian: '整個筆記庫', logseq: '頁面與日誌', mubu: 'OPML 大綱', flomo: '匯出的 zip', memos: '連線或 JSON', ics: 'Google、Apple 的 .ics', keep: 'Takeout 的 zip', markdown: '檔案或資料夾', csv: '變成資料庫' };
+const LOGO = { notion: 'notion', obsidian: 'obsidian', logseq: 'logseq' }, SAY = { chizu: '以前存下來的', warmth: '筆記與日記', notion: '頁面、資料庫、圖片', obsidian: '整個筆記庫', logseq: '頁面與日誌', mubu: 'OPML 大綱', flomo: '匯出的 zip', memos: '連線或 JSON', ics: 'Google、Apple 的 .ics', keep: 'Takeout 的 zip', markdown: '檔案或資料夾', csv: '變成資料庫' };
 const Badge = ({ s }) => html`<span class="sy-mark" aria-hidden="true">${LOGO[s.id] ? html`<${Brand} id=${LOGO[s.id]} name=${s.name} size=${22} />` : html`<${Icon} n=${s.icon} size=${22} />`}</span>`;
 const pickFolder = () => new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.webkitdirectory = true; i.multiple = true; i.style.display = 'none'; i.onchange = () => { ok([...i.files]); i.remove(); }; i.addEventListener('cancel', () => { ok([]); i.remove(); }); document.body.append(i); i.click(); });
 const canFolder = () => !isTouch.value && 'webkitdirectory' in document.createElement('input');
@@ -39,7 +39,7 @@ function Preview({ s, batch, p, reset }) {
     <div class="sy-samples">${p.samples.map((x, i) => html`<div key=${i}><${Icon} n=${x.icon} /><span><b>${x.title}</b><small>${x.sub}</small></span></div>`)}${p.total > p.samples.length && html`<p>還有 ${p.total - p.samples.length} 則</p>`}</div>
     ${(p.same > 0 || p.update.length > 0 || p.lift.length > 0) && html`<p class="sy-quiet">${[p.same && `${p.same} 則已經有了，略過`, p.update.length && `${p.update.length} 則在${s.name}改過，會跟著更新`, p.lift.length && `${p.lift.length} 則從垃圾桶放回來`].filter(Boolean).join('；')}。</p>`}
     ${batch.warnings.length > 0 && html`<${Note} tone="warn"><b>有 ${batch.warnings.length} 個地方要留意</b><${Steps} list=${batch.warnings.slice(0, 5)} /></${Note}>`}${bad && html`<${Oops} e=${bad} />`}${run && html`<div class="sy-going"><${Progress} value=${run.at || 0} label=${run.text} /></div>`}
-    <div class="sy-two is-act"><${Btn} size="l" disabled=${!!run} onClick=${reset}>換一個檔案</${Btn}><${Btn} kind="primary" size="l" busy=${!!run} onClick=${go}>放進來 ${p.total} 則</${Btn}></div></div>`;
+    <div class="sy-two is-act"><${Btn} size="l" disabled=${!!run} onClick=${reset}>${s.pick === 'local' ? '先不要' : '換一個檔案'}</${Btn}><${Btn} kind="primary" size="l" busy=${!!run} onClick=${go}>放進來 ${p.total} 則</${Btn}></div></div>`;
 }
 function From({ s }) {
   const pane = usePane(), [got, setGot] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState(null), conns = s.service ? connectionsFor({ service: s.service }) : [], live = useRef(true); useEffect(() => () => { live.current = false; }, []);

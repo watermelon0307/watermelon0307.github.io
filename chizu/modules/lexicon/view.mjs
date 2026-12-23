@@ -6,7 +6,7 @@ import { usePane } from '../../core/router.mjs';
 import { fold } from '../../text/hans.mjs';
 import { Page, Btn, IconBtn, Seg, Select, Search, Check, Empty, useMore, menu, toast, cx } from '../../core/ui.mjs';
 import { Chizu } from '../../mascot/index.mjs';
-import { words, cardsByWord, familiarity, langName, LEVELS } from './words.mjs';
+import { words, cardsByWord, familiarity, langName } from './words.mjs';
 import { openWord, openCards, WordPage, Head, Level, showsReading } from './word.mjs';
 import Academy from './academy.mjs';
 import Test from './test.mjs';
@@ -25,4 +25,3 @@ function Book({ add }) {
     ${!list.length ? html`<${Empty} small icon="search" title=${`沒有「${q}」`} action=${html`<${Btn} icon="plus" onClick=${() => openWord(null, { title: q.trim() })}>加這個字</${Btn}>`} />` : html`<div class="lx-book">${list.slice(0, n).map((w) => { const open = seen.has(w.id), covered = hide !== 'none' && !open; return html`<div key=${w.id} class=${cx(open && 'is-open')}>${sel && html`<${Check} on=${sel.has(w.id)} label=${`選「${w.title}」`} onChange=${() => flip(setSel, w.id)} />`}<button type="button" aria-label=${covered ? '點一下看答案' : w.title} onClick=${() => (sel ? flip(setSel, w.id) : covered ? flip(setSeen, w.id) : pane.go('#/lexicon/' + w.id))}><b lang=${w.lang}><i><${Head} w=${w} /></i>${showsReading(w) && html`<small>${w.reading}</small>`}</b><span><i>${w.meaning || '—'}</i></span></button><${Level} n=${lv.get(w.id)} /></div>`; })}${end}</div>`}
   </${Page}>`;
 }
-export { LEVELS };

@@ -40,7 +40,8 @@ export default function CanvasView(p) {
       onBlank: ({ x, y }) => { if (!readonly) addCard(x, y); },
       onContext: ({ node, clientX, clientY }) => { const o = node && now.current.source.item(node.id); if (o) itemMenu(pointAt(clientX, clientY), now.current, o); }
     });
-    if (!cams.has(key)) requestAnimationFrame(() => { if (board.current !== s) return; s.fit(); if (s.view.zoom < 0.6 && list.length) { s.zoomTo(0.75); s.center(list[0].id); } });      // 手機上全部塞進來會小到看不見字，改從第一張看起
+    const start = () => { const b = s.contentBox(), { clientWidth: w, clientHeight: h } = host.current; if (b && Math.min(w / b.w, h / b.h) < 0.6) s.setView({ x: b.x + (w / 2 - 20) / 0.8, y: b.y + (h / 2 - 20) / 0.8, zoom: 0.8 }); else s.fit(); };      // 全部塞進來會小到看不見字時，改從左上角看起
+    if (!cams.has(key)) requestAnimationFrame(() => { if (board.current !== s) return; start(); const { x, y } = s.view; setTimeout(() => { if (board.current === s && s.view.x === x && s.view.y === y) start(); }, 260); });      // 版面第一次量完高度還會變；沒被動過才重擺
     return () => { s.endEdit(); cams.set(key, s.view); s.destroy(); board.current = null; };
   }, []);
 

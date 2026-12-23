@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useRef } from '../core/lib.mjs';
 import { cx, isPhone, showKey, pickFiles } from '../core/ui/hooks.mjs';
 import { Icon, Spinner } from '../core/ui/base.mjs';
-import { menu } from '../core/ui/overlay.mjs';
+import { menu, hasLayer } from '../core/ui/overlay.mjs';
 import { settings } from '../core/settings.mjs';
 import * as M from './model.mjs';
 import { blockName, isTextType } from './registry.mjs';
@@ -104,7 +104,9 @@ export function insertHere(s) {
 
 // ── 手機：貼著鍵盤 ──
 export const BAR = 48;
-export const barShown = (s) => !!s.opts.touch && !s.readOnly && !s.away.value && s.opts.toolbar !== 'none' && (s.focused.value || !!s.picked.value);
+// 上面蓋著別的面板（差異預覽、區塊的設定）時收起來，不然會擋住面板最下面的按鈕；編輯器自己就在面板裡時照常
+const covered = (s) => hasLayer() && !s.root.closest('.cz-sheet-w');
+export const barShown = (s) => !!s.opts.touch && !s.readOnly && !s.away.value && !covered(s) && s.opts.toolbar !== 'none' && (s.focused.value || !!s.picked.value);
 export function KeyBar({ s }) {
   const [format, setFormat] = useState(false), v = view.value, picked = !!s.picked.value, shown = barShown(s);
   s.tick.value;

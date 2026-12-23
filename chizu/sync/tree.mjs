@@ -16,7 +16,7 @@ export async function runTree(p, { signal, report }) {
     const list = []; for (const f of g) list.push({ path: repo.at(f.path), data: f.read ? await f.read() : new TextEncoder().encode(f.data), type: typeOf(f.path), f });
     await repo.send(list, `芝芝備份${groups.length > 1 ? `（${i + 1}/${groups.length}）` : ''}：${g.length} 個檔案`, { onDone: ({ f }) => { old[f.path] = f.hash; sent += f.size; report({ text: '放上檔案', at: 0.1 + 0.85 * (sent / total) }); } }); await book.set('kv', key, old);
   }
-  const gone = Object.keys(old).filter((x) => !(x in now)); if (p.prune) for (const x of gone) { await repo.remove(repo.at(x)); delete old[x]; } if (gone.length) await book.set('kv', key, old);
+  const gone = Object.keys(old).filter((x) => !(x in now)); if (p.prune) { await repo.removeMany(gone.map((x) => repo.at(x))); for (const x of gone) delete old[x]; } if (gone.length) await book.set('kv', key, old);
   return { pushed: news.length, count: plan.counts.filter((c) => c.v !== 'files').reduce((n, c) => n + c.n, 0), files: files.filter((f) => f.read).length, bytes: files.reduce((n, f) => n + f.size, 0), skipped: big.length };
 }
 /** 讀回來核對：每個檔案都真的下載一次 */

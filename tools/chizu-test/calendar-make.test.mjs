@@ -22,6 +22,10 @@ await withBrowser(async ({ open }) => {
     await page.locator('.cm-times button').first().click(); await foot.click(); await page.waitForFunction(() => S.all('event').length === 1); assert.match((await events())[0].startAt, /T1[2-7]:/);
   });
 
+  await test('在某一天的頁面打一句話，就排在那一天；說了別天照說的；半小時後從現在算', async () => {
+    const r = await page.evaluate(async () => { const { readText } = await import('/chizu/modules/calendar/create/draft.mjs'), t = T.today(), d = T.addDays(t, 3), f = (x) => readText(x, { date: d }).forms[0]; return [f('下午三點跟小安討論企劃').date === d, f('明天下午三點開會').date === T.addDays(t, 1), f('看牙醫').date === d, f('晚上十一點到隔天一點趕工').endDate === T.addDays(d, 1), f('半小時後打給媽媽').date !== d]; }); assert.deepEqual(r, [true, true, true, true, true]);
+  });
+
   await test('撞到時列出撞到誰和三個替代時間，選一個就排到那裡', async () => {
     await wipe(); await add('牙醫', 1, '15:00', '16:00'); await page.evaluate(() => { C.openCreate({ mode: 'quick', text: '明天下午三點開會一小時' }); }); await page.locator('.cm-clash').waitFor(); assert.match(await page.locator('.cm-clash').innerText(), /牙醫/); assert.equal(await page.locator('.cm-clash .cm-times button').count(), 3);
     await page.locator('.cm-clash .cm-times button').first().click(); await page.locator('.cm-foot .is-block').click(); await page.waitForFunction(() => S.all('event').length === 2); const l = await events(), a = l.find((e) => e.title === '牙醫'), b = l.find((e) => e.title !== '牙醫'); assert.ok(b.endAt <= a.startAt || b.startAt >= a.endAt);

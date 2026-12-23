@@ -1,6 +1,6 @@
 // 正規表示式：上面寫樣式，左邊的字馬上標出配到的地方；右邊看結果、取代、白話解釋。跑太久會自動停（在 Worker 裡跑）。
 import { html, useState, useEffect, useMemo, useRef } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Seg, Input, Chip, menu, useDebounced, cx } from '../../../core/ui.mjs';
+import { Btn, Icon, Seg, Input, Chip, menu, useDebounced } from '../../../core/ui.mjs';
 import { runRegex, replaceRegex } from '../../../calc/regex.mjs';
 import { Two, Pane, Code, CopyBtn, Bad, useKept } from '../parts.mjs';
 import { COMMON, explainRegex } from '../logic/regex.mjs';

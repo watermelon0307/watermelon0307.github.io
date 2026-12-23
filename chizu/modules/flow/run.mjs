@@ -60,7 +60,7 @@ function Log({ run }) {
 }
 
 export default function RunPage({ route }) {
-  const id = route.path[1], pane = usePane(), run = useRun(id), [sel, setSel] = useState(null), narrow = pane.size !== 'wide', small = phone.value;
+  const id = route.path[1], pane = usePane(), run = useRun(id), [sel, setSel] = useState(null), narrow = pane.size !== 'wide', small = phone.value || pane.width < 720;
   useEffect(() => { start().catch(() => {}); }, []);
   usePlace(run ? { title: `「${run.name}」的執行`, ids: [run.flowId], text: () => [`狀態：${stateInfo(run.status).name}`, ...run.flow.nodes.map((n) => `${n.name}：${run.nodes[n.id]?.status || 'idle'} ${resultLine(n, run.nodes[n.id]) || run.nodes[n.id]?.error?.message || ''}`)].join('\n').slice(0, 4000) } : { title: '執行面板' });
   if (run === null) return html`<${Page} title="執行面板" back=${() => pane.go('#/flow/runs')}><${Skeleton} lines=${6} /></${Page}>`;

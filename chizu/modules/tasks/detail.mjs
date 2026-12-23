@@ -89,9 +89,13 @@ async function dueMenu(a, t) {
   if (!t.due) { const v = await pickDate(a, null); if (v) set({ due: v, ...(t.start && t.start > v && { start: null }) }); return; }
   menu(a, [{ label: '換日期', icon: 'calendar-blank', run: async () => { const v = await pickDate(a, t.due); if (v !== undefined) set(v ? { due: v } : { due: null, dueTime: null }); } }, { label: t.dueTime ? '換時刻' : '加上時刻', icon: 'clock', run: async () => { const v = await pickTime(a, t.dueTime || ''); if (v !== undefined) set({ dueTime: v }); } }, '-', { label: '今天', icon: 'sun', run: () => set({ due: today() }) }, { label: '明天', icon: 'arrow-right', run: () => set({ due: addDays(today(), 1) }) }, { label: '拿掉期限', icon: 'x', run: () => set({ due: null, dueTime: null }) }]);
 }
-async function planMenu(a, t) {
+// 期限之前空著的時段，照時間先後
+export async function openSlots(t, limit = 5) {
   const { freeSlots } = await import('../../cal/schedule.mjs'), need = t.estimate || 30, from = today(), to = addDays(from, 6), last = t.due && t.due >= from && t.due < to ? t.due : to;
-  let slots = []; try { slots = freeSlots([...occurrences(from, to), ...taskBlocks(from, to).filter((b) => b.event.id !== t.id)], scheduleOpts({ from, to: last, durationMin: need, limit: 5, now: nowISO() })); } catch { /* 找不到空檔就自己挑 */ }
+  try { return freeSlots([...occurrences(from, to), ...taskBlocks(from, to).filter((b) => b.event.id !== t.id)], scheduleOpts({ from, to: last, durationMin: need, limit, now: nowISO() })).sort((x, y) => new Date(x.startAt) - new Date(y.startAt)); } catch { return []; }   // 找不到空檔就自己挑
+}
+async function planMenu(a, t) {
+  const need = t.estimate || 30, slots = await openSlots(t);
   const put = (iso) => { const t0 = store.peek(t.id); store.update(t.id, { plannedAt: iso, someday: false, ...(!t0.due && { start: dateOf(iso) }), ...(!t0.estimate && { estimate: need }) }, { label: '排進日曆' }); toast(`排在 ${fmtRelDay(dateOf(iso))} ${timeOf(iso)}`, { undo: true, icon: 'calendar-check' }); };
   menu(a, [...slots.map((s) => ({ label: `${fmtRelDay(s.date)} ${timeOf(s.startAt)}–${timeOf(s.endAt)}`, icon: 'clock', run: () => put(s.startAt) })), ...(slots.length ? ['-'] : []), { label: '自己挑時間', icon: 'calendar-blank', run: async () => { const d = await pickDate(a, t.plannedAt ? dateOf(t.plannedAt) : t.start || today(), { clear: false }); if (!d) return; const h = await pickTime(a, t.plannedAt ? timeOf(t.plannedAt) : '', { clear: false }); if (h) put(atISO(d, h)); } }], { title: slots.length ? `空著的 ${fmtDuration(need)}` : `這幾天找不到空著的 ${fmtDuration(need)}` });
 }

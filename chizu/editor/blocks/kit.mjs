@@ -13,8 +13,19 @@ import { RichText } from '../index.mjs';
 // ── 外框與工具 ──
 // 平常沒有框；滑過、選到、焦點在裡面時，右上角才出現工具
 export function Box({ kind, tools, selected, readOnly, children, class: c, ...p }) {
-  return html`<div class=${cx('eb', 'eb-' + kind, selected && 'is-sel', readOnly && 'is-read', c)} ...${p}>${children}${!readOnly && tools ? html`<${Tools}>${tools}</${Tools}>` : null}</div>`;
+  return html`<div class=${cx('eb', 'eb-' + kind, selected && 'is-sel', readOnly && 'is-read', c)} onKeyDown=${readOnly ? undefined : boxKeys} onFocusIn=${readOnly ? undefined : boxFocus} ...${p}>${children}${!readOnly && tools ? html`<${Tools}>${tools}</${Tools}>` : null}</div>`;
 }
+// 焦點在按鈕、畫布上時，復原和 Esc 選整塊也要有用；打字的地方各自處理
+function boxKeys(e) {
+  if (e.defaultPrevented || e.isComposing || !e.target.closest('input,textarea,select,[contenteditable]')?.matches('.ed-isl')) return;
+  const row = e.currentTarget.closest('.ed-b'), api = row?.closest('.ed-body')?._surface?._api, k = e.key.toLowerCase(), undo = (e.metaKey || e.ctrlKey) && (k === 'z' || k === 'y');
+  if (!api || !(undo || k === 'escape')) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!undo) api.selectBlocks([row.dataset.id]); else if (k === 'y' || e.shiftKey) api.redo(); else api.undo();
+}
+/** 開始在裡面打字或畫圖，就不再是「選取整塊」 */
+export function unpick(el) { const s = el?.closest('.ed-body')?._surface; if (s?.picked.peek()) { s.showPicks(null); s.tick.value++; } }
+const boxFocus = (e) => { if (e.target.matches('input,textarea,[contenteditable="true"]')) unpick(e.currentTarget); };
 export const Tools = ({ children, label = '工具' }) => html`<div class="eb-tl" role="toolbar" aria-label=${label}>${children}</div>`;
 export const Tool = ({ n, label, text, on, class: c, ...p }) => html`<button type="button" class=${cx('eb-t', on && 'is-on', c)} title=${label} aria-label=${label} aria-pressed=${on === undefined ? undefined : !!on} ...${p}><${Icon} n=${n} />${text && html`<span>${text}</span>`}</button>`;
 export const More = ({ items, n = 'ellipsis', label = '更多', text }) => html`<${Tool} n=${n} label=${label} text=${text} aria-haspopup="menu" onClick=${(e) => menu(e.currentTarget, items(e.currentTarget))} />`;

@@ -2,9 +2,9 @@
 import { html, useState, useMemo, useRef, useEffect, useLayoutEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { blobs, useBlobUrl } from '../../core/blobs.mjs';
+import { blobs } from '../../core/blobs.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Page, Btn, IconBtn, Icon, Input, Area, Select, Seg, Field, DateField, Stepper, ColorDots, Empty, List, Section, menu, sheet, toast, confirm, pickFiles, download, useSize, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Input, Area, Select, Seg, Field, DateField, Stepper, ColorDots, Empty, List, Section, menu, sheet, toast, pickFiles, download, useSize, cx } from '../../core/ui.mjs';
 import { CURRENCIES } from '../../calc/units.mjs';
 import { printHTML } from '../../fmt/print.mjs';
 import { Num } from './parts.mjs';
@@ -19,7 +19,7 @@ const PARTY = [['name', '名稱'], ['contact', '聯絡人'], ['taxId', '統一�
 // ---------- 成品 ----------
 /** 紙照 A4 的寬度排好，再整張縮放，畫面上看到的換行跟印出來一樣。放在 shadow 裡，樣式不會互相影響。 */
 function Sheet({ q, logo }) {
-  const box = useRef(), paper = useRef(), size = useSize(box), k = (size?.width || 0) / 794, [high, setHigh] = useState(1123), page = useMemo(() => quoteHTML(q, { logo }), [q, logo]);
+  const box = useRef(), paper = useRef(), size = useSize(box), k = size.w / 794, [high, setHigh] = useState(1123), page = useMemo(() => quoteHTML(q, { logo }), [q, logo]);
   useLayoutEffect(() => {
     const root = paper.current.shadowRoot || paper.current.attachShadow({ mode: 'open' }); root.innerHTML = `<div style="padding:68px 64px 60px;background:#fff">${page}</div>`;
     setHigh(Math.max(1123, root.lastElementChild.offsetHeight));

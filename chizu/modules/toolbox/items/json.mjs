@@ -1,6 +1,6 @@
 // JSON：左邊貼，右邊馬上整理好；錯了會說在第幾行，能修就幫忙修。
 import { html, useState, useMemo, useRef } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Seg, Input, Select, download, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Seg, Input, Select, download } from '../../../core/ui.mjs';
 import { readJson, jsonToYaml, jsonToCsv } from '../../../calc/data.mjs';
 import { Two, Pane, Code, CopyBtn, Bad, useKept, openText, copy } from '../parts.mjs';
 import { queryJson, readLoose, sizeOf, sortKeys, toTypes } from '../logic/json.mjs';

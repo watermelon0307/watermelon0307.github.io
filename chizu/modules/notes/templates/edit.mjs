@@ -5,7 +5,7 @@ import { BlockEditor } from '../../../editor/index.mjs';
 import { Page, Btn, Chip, Field, Input, Select, IconField, TagField, Empty, prompt, Seg } from '../../../core/ui.mjs';
 import { usePane } from '../../../core/router.mjs';
 import { TYPES } from '../data.mjs';
-import { varsFor, varsText, parseVars } from './fill.mjs';
+import { varsFor, varsText } from './fill.mjs';
 
 const QUICK = [['{{date}}', '日期'], ['{{date|weekday}}', '星期'], ['{{date|week}}', '第幾週'], ['{{project}}', '專案'], ['{{people}}', '有誰'], ['{{place}}', '地點']];
 const KINDS = [['text', '文字'], ['date', '日期'], ['number', '數字'], ['list', '好幾項'], ['select', '選項']];

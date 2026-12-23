@@ -2,10 +2,10 @@
 import { html, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { titleOf } from '../../../core/registry.mjs';
-import { fmtRelDay, today, dateOf, timeOf, localTz, nowISO } from '../../../core/time.mjs';
+import { fmtRelDay, today, timeOf, localTz } from '../../../core/time.mjs';
 import { setTaskDone } from '../../../core/agenda.mjs';
 import { go } from '../../../core/router.mjs';
-import { sheet, toast, Field, DateField, TimeField, ReminderField, Seg, Input, Btn, Chip, cx, Icon } from '../../../core/ui.mjs';
+import { sheet, toast, Field, DateField, TimeField, ReminderField, Seg, Input, Btn, Chip } from '../../../core/ui.mjs';
 import { nameOf } from '../data.mjs';
 
 const PRI = [{ v: 'low', label: '低' }, { v: 'normal', label: '一般' }, { v: 'high', label: '重要' }, { v: 'urgent', label: '緊急' }], STATE = [{ v: 'todo', label: '還沒開始' }, { v: 'doing', label: '進行中' }, { v: 'done', label: '完成' }];
@@ -47,4 +47,3 @@ function Plan({ id, close }) {
 export const openPlan = (id) => sheet(({ close }) => html`<${Plan} id=${id} close=${close} />`, { title: '排進日程', sub: nameOf(store.peek(id)), size: 's' }).done;
 /** 筆記改了名字，待辦跟著改（待辦那邊自己改過就不動） */
 export function followName(note, was) { const t = planOf(note, true); if (t && was && t.title === was && nameOf(note) !== was) store.update(t.id, { title: nameOf(note) }, { undo: false }); }
-export { cx, Icon, dateOf, nowISO };

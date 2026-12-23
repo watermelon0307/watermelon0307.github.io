@@ -55,7 +55,9 @@ export function AddBar({ list = 'today', date, inputRef, onAdded, placeholder = 
       ${p?.split && html`<button type="button" class=${cx('cz-chip', split && 'is-on')} aria-pressed=${!!split} onClick=${() => setApart(!split)}><${Icon} n="arrows-split" /><span>拆成 ${p.split.length} 件</span></button>`}</div>`}
   </div>`;
 }
-const hl = (text, marks) => { const out = []; let i = 0; for (const m of marks) { if (m.from < i) continue; out.push(text.slice(i, m.from), html`<mark key=${m.from}>${text.slice(m.from, m.to)}</mark>`); i = m.to; } out.push(text.slice(i) + '\u200b'); return out; };
+// 「明天」「下午」「三點」緊接著就畫成一塊，不然接縫的底色會疊深
+const joined = (marks) => { const out = []; for (const m of marks) { const last = out[out.length - 1]; if (last && m.from <= last.to) last.to = Math.max(last.to, m.to); else out.push({ from: m.from, to: m.to }); } return out; };
+const hl = (text, marks) => { const out = []; let i = 0; for (const m of joined(marks)) { out.push(text.slice(i, m.from), html`<mark key=${m.from}>${text.slice(m.from, m.to)}</mark>`); i = m.to; } out.push(text.slice(i) + '\u200b'); return out; };
 
 function Hints({ tok, onPick }) {
   const q = tok.q.toLowerCase(), f = (l) => l.filter((x) => x.toLowerCase().includes(q)).slice(0, 8), list = tok.sign === '#' ? f(allTags().map((x) => x[0])) : tok.sign === '@' ? f(store.all('person').map((x) => titleOf(x))) : tok.sign === '+' ? f(L.projects().map((x) => titleOf(x).replace(/\s+/g, ''))) : f(['重要', '高', '低']);

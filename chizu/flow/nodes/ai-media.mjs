@@ -1,7 +1,5 @@
 // AI 看圖、聽錄音。都會把檔案送到你選的模型，所以要另外允許。
-import { settings } from '../../core/settings.mjs';
-import { secrets } from '../../core/secrets.mjs';
-import { providers, usable, isLocal, localOnly, listModels } from '../../ai/providers.mjs';
+import { MAX_BYTES, earOf, hear, rememberEar } from '../../modules/media/engine/speech.mjs';
 import { defineNode } from '../registry.mjs';
 import { BY, MODEL, RULES, callModel, coins, needModel, providerFor } from './ai-kit.mjs';
 import { fileOf } from './files.mjs';
@@ -21,23 +19,8 @@ defineNode({
 });
 
 // ---------- 語音轉文字 ----------
-// 用連線裡「相容 /audio/transcriptions」的服務。哪個模型會聽，先看使用者填的，再從模型清單的名稱與規格找
-const MAX_BYTES = 24e6, HEARS = /transcri|speech[-_ ]?to[-_ ]?text|(?:^|[-_/])(?:asr|stt)(?:$|[-_/])/i, found = new Map();
-const HOW = ['到 AI 中心加一個支援「語音轉文字」的連線（相容 /audio/transcriptions，也可以是自己電腦上的服務）', '在這一步的「語音模型」填上那個服務寫的模型名稱', '或先用錄音功能的即時字幕，再把文字交給後面的步驟'];
-async function earOf(p) {
-  const list = providers().filter((x) => x.type === 'openai' && x.base && !(localOnly() && !isLocal(x))), saved = settings.peek('ai.speech', {}), own = p.model && p.model !== 'auto' ? providerFor(p.model) : null, name = toText(p.speechModel).trim();
-  const order = own ? [own] : [...list.filter((x) => x.id === saved.provider), ...list.filter((x) => x.id !== saved.provider)]; if (!order.length) throw fail('還沒有可以把聲音轉成文字的連線。', 'none', { steps: HOW });
-  if (name) return { provider: order[0], model: name }; if (saved.model && order[0].id === saved.provider) return { provider: order[0], model: saved.model };
-  for (const x of order) { if (!found.has(x.id)) found.set(x.id, await listModels(x).then((l) => l.find((m) => HEARS.test(`${m.id} ${m.name}`))?.id || null, () => null)); if (found.get(x.id)) return { provider: x, model: found.get(x.id) }; }
-  throw fail(`「${order.map((x) => x.name).slice(0, 3).join('」「')}」裡找不到會聽聲音的模型。`, 'none', { steps: HOW });
-}
-async function hear({ provider: p, model }, file, { lang, signal }) {
-  const url = p.base.replace(/\/+$/, '') + '/audio/transcriptions', key = p.secret ? await secrets.use(p.secret, new URL(url).host) : '';
-  const send = async (format) => { const form = new FormData(); form.append('file', file.blob, file.name); form.append('model', model); form.append('response_format', format); if (format === 'verbose_json') form.append('timestamp_granularities[]', 'segment'); if (lang) form.append('language', lang); return fetch(url, { method: 'POST', body: form, signal, headers: key ? { Authorization: 'Bearer ' + key } : {} }).catch((e) => { if (e.name === 'AbortError') throw e; throw fail(`連不到「${p.name}」，或它不允許網頁直接傳檔案。`, 'unreachable'); }); };
-  let r = await send('verbose_json'); if (r.status === 400 || r.status === 422) r = await send('json');                  // 有些模型不給時間，只有文字
-  if (!r.ok) { const why = await r.text().then((t) => { try { return JSON.parse(t).error?.message || t; } catch { return t; } }, () => ''); throw fail(r.status === 401 ? `「${p.name}」說金鑰不對。` : r.status === 404 ? `「${p.name}」沒有語音轉文字的功能，或模型名稱「${model}」不對。` : r.status === 413 ? '這段錄音太大，服務不收。' : `「${p.name}」沒有轉成功：${clip(secrets.redact(why), 120) || r.status}`, r.status === 401 ? 'auth' : r.status === 404 ? 'notfound' : r.status === 429 ? 'rate' : r.status >= 500 ? 'server' : 'bad', { status: r.status, steps: r.status === 404 ? HOW : undefined }); }
-  return r.json();
-}
+// 找會聽的模型、送出去、看懂錯誤都在 modules/media/engine/speech.mjs，影音工作室用同一份
+const earFor = (p) => earOf({ own: p.model && p.model !== 'auto' ? providerFor(p.model) : null, name: toText(p.speechModel).trim() });
 export const clock = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${String(m).padStart(2, '0')}:${x}`; };
 const LANG = [{ v: '', label: '自動判斷' }, { v: 'zh', label: '中文' }, { v: 'en', label: '英文' }, { v: 'ja', label: '日文' }, { v: 'ko', label: '韓文' }, { v: 'yue', label: '粵語' }];
 defineNode({
@@ -47,12 +30,12 @@ defineNode({
   perm: 'ai.audio', level: 'read', summary: (p) => joinParts([clip(nameOfFile(p.file), 18), LANG.find((l) => l.v === (p.lang || ''))?.label], '・'),
   run: async (ctx) => {
     const p = ctx.params, f = await fileOf(p.file, '錄音'); if (!/^(audio|video)\//.test(f.mime || '')) throw fail(`「${clip(f.name, 24)}」不是錄音或影片。`, 'unsupported');
-    const ear = await earOf(p), { speechParts } = await import('./media.mjs'), parts = f.size <= MAX_BYTES ? [{ blob: f.blob, name: f.name, from: 0 }] : await speechParts(f, ctx), lines = [], texts = []; let seconds = 0; if (parts.length > 1) ctx.log?.(`錄音有 ${sizeText(f.size)}，分成 ${parts.length} 段送`);
+    const ear = await earFor(p), { speechParts } = await import('./media.mjs'), parts = f.size <= MAX_BYTES ? [{ blob: f.blob, name: f.name, from: 0 }] : await speechParts(f, ctx), lines = [], texts = []; let seconds = 0; if (parts.length > 1) ctx.log?.(`錄音有 ${sizeText(f.size)}，分成 ${parts.length} 段送`);
     for (const [i, x] of parts.entries()) {
       stopped(ctx.signal); const r = await hear(ear, x, { lang: p.lang, signal: ctx.signal }), text = String(r.text || '').trim(); if (text) texts.push(text);
       for (const s of asList(r.segments)) if (String(s.text || '').trim()) lines.push({ t: Math.round((x.from + (s.start || 0)) * 10) / 10, time: clock(x.from + (s.start || 0)), text: String(s.text).trim() }); seconds = x.from + (r.duration || x.seconds || 0); ctx.progress?.((i + 1) / parts.length);
     }
-    settings.set('ai.speech', { provider: ear.provider.id, model: ear.model }); const text = texts.join('\n'); if (!text) throw fail('這段錄音聽不出內容，可能沒有人聲或聲音太小。', 'empty');
+    rememberEar(ear); const text = texts.join('\n'); if (!text) throw fail('這段錄音聽不出內容，可能沒有人聲或聲音太小。', 'empty');
     return { text, lines: lines.length ? lines : text.split(/\n+/).map((t) => ({ t: 0, time: '00:00', text: t })), seconds: Math.round(seconds), by: 'ai' };
   }
 });

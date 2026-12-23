@@ -5,7 +5,7 @@ import { settings } from '../../../core/settings.mjs';
 import { snapshot } from '../../../core/versions.mjs';
 import { usePane, useBare } from '../../../core/router.mjs';
 import { usePlace } from '../../../ai/context.mjs';
-import { Page, Btn, IconBtn, Empty, Icon, menu, toast, useSize, useHotkey, cx } from '../../../core/ui.mjs';
+import { Page, Btn, IconBtn, Empty, Icon, menu, toast, useSize, useHotkey, isTouch, cx } from '../../../core/ui.mjs';
 import { BlockEditor } from '../../../editor/index.mjs';
 import { nameOf, writeNote, draftOf, tidyUp, markOpened, wordsOf, isSealed, folderPath, homeOf } from '../data.mjs';
 import { homeOfBlock } from '../links.mjs';
@@ -40,13 +40,13 @@ function Opened({ note, ...p }) {
 }
 function Broken({ note }) {
   const pane = usePane();
-  return html`<${Page} title=${nameOf(note)} back=${pane.size === 'narrow' && pane.back}><${Empty} icon="triangle-alert" title="這則筆記的內容有些地方壞掉了" text="可能是同步到一半，或被別的程式改過。修復會留下讀得懂的部分，現在的樣子也會存成一個版本。" action=${html`<${Btn} kind="primary" onClick=${async () => { await ops.repair(note.id); toast('修好了'); }}>修復這則筆記</${Btn}>`} /></${Page}>`;
+  return html`<${Page} title=${nameOf(note)} back=${!columns && pane.back}><${Empty} icon="triangle-alert" title="這則筆記的內容有些地方壞掉了" text="可能是同步到一半，或被別的程式改過。修復會留下讀得懂的部分，現在的樣子也會存成一個版本。" action=${html`<${Btn} kind="primary" onClick=${async () => { await ops.repair(note.id); toast('修好了'); }}>修復這則筆記</${Btn}>`} /></${Page}>`;
 }
 
 function Sheet({ note, query, columns, head, tabs, hideTitle }) {
   const id = note.id, pane = usePane(), box = useRef(), scroll = useRef(), api = useRef(null), dim = useSize(box), narrow = pane.size === 'narrow', now = useRef(note); now.current = note;
   const [mode, setMode] = useState(query.read ? 'read' : 'edit'), [aside, setAside] = useState(() => !narrow && settings.peek('notes.aside', false)), zen = mode === 'zen', read = mode === 'read', float = !!query.float;
-  const types = useExt('types'), share = useExt('share'), ai = useExt('ai'), Body = useBody(types.bodies?.[note.type]), Strip = useBody(types.strips?.[note.type]), blocks = note.review?.blocks || note.blocks || EMPTY_BLOCKS;
+  const types = useExt('types'), share = useExt('share'), ai = useExt('ai'), Body = useBody(types.bodies?.[note.type]), Strip = useBody(types.strips?.[note.type], true), blocks = note.review?.blocks || note.blocks || EMPTY_BLOCKS;
   const width = dim?.width || dim?.w || pane.width || 0, dock = aside && width >= 880;
   // 手機在打字的時候把底下那一排收起來，畫面多一行，也不會跟編輯列疊在一起
   const only = settings.get('notes.only', false), [typing, setTyping] = useState(false), typed = (e) => setTyping(e.type === 'focusin' && e.target.matches('textarea,input,[contenteditable]'));
@@ -58,7 +58,7 @@ function Sheet({ note, query, columns, head, tabs, hideTitle }) {
     const n = now.current;
     if (first.current && !n.draft && !n.sealed) { first.current = false; snapshot(id, '開始修改之前'); }
     if (patch.blocks && n.review) return saveReview(id, patch.blocks, info);
-    if (n.sealed) return import('../lock.mjs').then((m) => m.writeOpen(id, patch));
+    if (n.sealed) return import('../lock.mjs').then((m) => m.writeOpen(id, patch, info));
     writeNote(id, patch, info);
   };
   useEffect(() => { if (note.draft) return; markOpened(id); settings.set('notes.last', id); }, [!!note.draft]);
@@ -84,7 +84,8 @@ function Sheet({ note, query, columns, head, tabs, hideTitle }) {
   const openMenu = (e) => menu(e.currentTarget, pageMenu({ note, api: api.current, mode, setMode, pane, at: e.currentTarget, share: share.openShare, ai, types, openAside: () => setAside(true) }));
 
   const crumb = html`<button type="button" class="nt-crumb" onClick=${(e) => import('../acts.mjs').then((m) => m.askMove(e.currentTarget, [id]))} disabled=${note.draft} aria-label="位置：${folderPath(homeOf(note))}"><${Icon} n=${homeOf(note) ? 'folder' : 'inbox'} /><span>${folderPath(homeOf(note))}</span></button>`;
-  const editor = { blocks, readOnly: read, checkable: true, noteId: id, apiRef: api, onLink, label: nameOf(note), autoFocus: !!note.draft, onChange: (list, info) => save({ blocks: list }, info), onLeave: (way) => way === 'up' && focusTitle() };
+  // 手機翻每日筆記時多半只是看，不要每翻一天就跳出鍵盤那一列
+  const editor = { blocks, readOnly: read, checkable: true, noteId: id, apiRef: api, onLink, label: nameOf(note), autoFocus: !!note.draft && !(note.daily && isTouch.peek()), onChange: (list, info) => save({ blocks: list }, info), onLeave: (way) => way === 'up' && focusTitle() };
   return html`<div class=${cx('nt-page-w', dock && 'has-aside', zen && 'is-zen', read && 'is-read', float && 'is-float', note.wide && 'is-wide')} ref=${box} style=${note.color ? { '--nc': note.color } : undefined}>
     <${Page} class=${cx('nt-page', note.color && 'has-c')} tabs=${!zen && !float && tabs} flush scrollRef=${scroll} headless=${float} back=${!columns && !float && pane.back} title=${head || html`${!zen && columns && html`<${IconBtn} n=${only ? 'panel-left-open' : 'panel-left-close'} label=${only ? '打開清單' : '只看這一則'} class="nt-only" onClick=${() => settings.set('notes.only', !only)} />`}${crumb}`}
       actions=${zen ? html`<${Btn} size="s" onClick=${() => setMode('edit')}>離開全畫面</${Btn}>` : html`${share.openShare && !note.draft && html`<${IconBtn} n="share-2" label="分享" onClick=${() => share.openShare([id])} />`}<${IconBtn} n="panel-right" label="大綱、連結與資料" on=${aside} onClick=${toggleAside} /><${IconBtn} n="ellipsis" label="更多" onClick=${openMenu} />`}>
@@ -98,8 +99,9 @@ function Sheet({ note, query, columns, head, tabs, hideTitle }) {
     ${read && html`<${ReadBar} note=${note} box=${box} onExit=${() => setMode('edit')} />`}
     ${aside && html`<${Aside} note=${note} save=${save} api=${api} dock=${dock} ai=${ai} onClose=${toggleAside} />`}</div>`;
 }
-function useBody(load) {
+// 類型自己的畫面；quiet：只是多一條小工具，沒載入到就不說
+function useBody(load, quiet) {
   const [m, set] = useState(null);
-  useEffect(() => { set(null); if (!load) return; let on = true; load().then((x) => on && set(() => x.default || x)).catch((e) => { console.error(e); if (on) toast('這種筆記的畫面沒有載入成功，先用一般的方式打開。', { tone: 'warn' }); }); return () => { on = false; }; }, [load]);
+  useEffect(() => { set(null); if (!load) return; let on = true; load().then((x) => on && set(() => x.default || x)).catch((e) => { console.error(e); if (on && !quiet) toast('這種筆記的畫面沒有載入成功，先用一般的方式打開。', { tone: 'warn' }); }); return () => { on = false; }; }, [load]);
   return m;
 }

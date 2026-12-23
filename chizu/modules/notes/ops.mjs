@@ -5,7 +5,7 @@ import { fmtDate, dateOf } from '../../core/time.mjs';
 import { blockId } from '../../core/id.mjs';
 import { cloneBlocks, inlineText } from '../../fmt/blocks.mjs';
 import { blockText } from '../../text/diff.mjs';
-import { nameOf, wordsOf, excerptOf, cleanTags, paragraph, blocksOf, isSealed, eachBlock, homeOf } from './data.mjs';
+import { nameOf, wordsOf, excerptOf, cleanTags, paragraph, blocksOf, isSealed, homeOf } from './data.mjs';
 import { renameLinks } from './links.mjs';
 
 const many = (ids) => [].concat(ids).map((id) => store.peek(id)).filter((n) => n && !n.deletedAt);
@@ -132,7 +132,6 @@ export async function repair(id) {
 export function isBroken(note) {
   if (note.blocks == null) return false;
   if (!Array.isArray(note.blocks)) return true;
-  let bad = false; const ids = new Set();
-  eachBlock(note.blocks, (b) => { if (!b || typeof b !== 'object' || !b.id || !b.type || ids.has(b.id)) bad = true; else ids.add(b.id); });
-  return bad;
+  const ids = new Set(), fine = (list) => list === undefined || (Array.isArray(list) && list.every((b) => b && typeof b === 'object' && b.id && b.type && !ids.has(b.id) && ids.add(b.id) && (b.cols === undefined || (Array.isArray(b.cols) && b.cols.every((c) => c && fine(c.blocks)))) && fine(b.children)));
+  return !fine(note.blocks);
 }

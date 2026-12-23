@@ -4,7 +4,7 @@
 // 卡片上和複習有關的欄位：
 //   due 下次什麼時候　srs FSRS 的狀態（srs.suspended＝暫停）　bury 這天以前先不要出現（YYYY-MM-DD，含當天）
 //   log [[秒, 評分 1–4, 排了幾天, 之前的狀態 0 新 1 學習中 2 複習 3 重學, 花了幾毫秒], …]，由舊到新
-import { newCard, review, preview, retention } from '../../text/srs.mjs';
+import { review, preview, retention, newCard } from '../../text/srs.mjs';
 import { localDate, addDays, daysBetween, epoch } from '../../text/when.mjs';
 
 export const CODE = { new: 0, learning: 1, review: 2, relearning: 3 };

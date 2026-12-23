@@ -57,7 +57,7 @@ await withBrowser(async ({ open }) => {
   });
 
   await test('芝芝的工具：先給看會變成什麼，做完可以復原；說「先記著」會放進來', async () => {
-    await clear(); await add('買牛奶', '主角怕冷'); const r = await run(async (m) => { const { runTool, tools } = await import(m.reg), { store } = await import(m.store), pv = await tools.get('sort_inbox').preview({}), x = await runTool('sort_inbox', {}, { source: 'ai', confirm: async () => ({ ok: true }) }), mid = [store.all('task').length, store.all('note').length]; store.undoStep(x.undoId); const l = await runTool('list_inbox', {}, { source: 'user' }); return { pv: pv.map((p) => [p.title, p.after]), mid, back: [store.all('task').length, store.all('note').length], n: l.data.length, s: [tools.get('add_inbox').match('先記著：明天問房東漏水的事')?.args.text, tools.get('add_inbox').match('明天三點開會')] }; });
+    await clear(); await add('買牛奶', '主角怕冷'); const r = await run(async (m) => { const { runTool, tools } = await import(m.reg), { store } = await import(m.store), pv = await tools.get('sort_inbox').preview({}), x = await runTool('sort_inbox', {}, { source: 'ai', confirm: async () => ({ ok: true }) }), mid = [store.all('task').length, store.all('note').length]; store.undoStep(x.undoId); const l = await runTool('list_inbox', {}, { source: 'user' }); return { pv: pv.map((p) => [p.title, p.after]), mid, back: [store.all('task').length, store.all('note').length], n: l.data.length, s: [(await tools.get('add_inbox').match('先記著：明天問房東漏水的事'))?.args.text, await tools.get('add_inbox').match('明天三點開會')] }; });
     assert.deepEqual(r.pv.sort(), [['買牛奶', '待辦'], ['主角怕冷', '筆記']].sort()); assert.deepEqual(r.mid, [1, 1]); assert.deepEqual(r.back, [0, 0]); assert.equal(r.n, 2); assert.deepEqual(r.s, ['明天問房東漏水的事', null]);
   });
 

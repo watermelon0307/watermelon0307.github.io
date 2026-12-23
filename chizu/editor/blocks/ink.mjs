@@ -6,7 +6,7 @@ import { Btn, Icon } from '../../core/ui/base.mjs';
 import { menu } from '../../core/ui/overlay.mjs';
 import { smoothInput, simplify, strokeOutline, outlinePath, toPoints, toFlat, cutStroke, brushOf } from '../../canvas/ink.mjs';
 import { defineBlock } from '../registry.mjs';
-import { Box, Tool, HeightGrip } from './kit.mjs';
+import { Box, Tool, HeightGrip, unpick } from './kit.mjs';
 
 const W = 1000, COLORS = [['ink', '黑'], ['strawberry', '紅'], ['caramel', '橘'], ['matcha', '綠'], ['sea', '藍'], ['taro', '紫'], ['cocoa', '棕']], SIZES = [[3, '細'], [6, '中'], [11, '粗']], PAPER = [['', '空白'], ['line', '橫線'], ['grid', '方格'], ['dot', '點']];
 const fillOf = (s) => (s.b === 'highlighter' ? `var(--${s.c === 'ink' ? 'cheese' : s.c})` : s.c === 'ink' || !s.c ? 'var(--ink)' : `var(--${s.c}-ink)`);
@@ -21,8 +21,8 @@ function InkBlock({ block, update, api, readOnly, selected }) {
   const box = useRef(), svg = useRef(), wet = useRef(), ring = useRef(), [on, setOn] = useState(false), [tool, setTool] = useState('pen'), [color, setColor] = useState('ink'), [size, setSize] = useState(6), [live, setLive] = useState(null), [penHere, setPen] = useState(false);
   const strokes = block.strokes || [], full = live ?? (block.h || 240), state = useRef({}), now = () => api.block?.(block.id)?.strokes || strokes;
   Object.assign(state.current, { on, tool, color, size, readOnly });
-  useOutside(box, () => { setOn(false); setPen(false); }, on || penHere);
-  const put = (next, label) => update({ strokes: next }, { label });
+  useOutside({ get current() { return box.current?.closest('.eb'); } }, () => { setOn(false); setPen(false); }, on || penHere);
+  const put = (next, label) => update({ strokes: next }, { label }), begin = () => { setOn(true); unpick(box.current); };
   useEffect(() => {
     const el = svg.current; if (!el || readOnly) return undefined;
     let raw = null, id = null, rub = null, k = 1, style = null, left = 0, top = 0;
@@ -31,8 +31,8 @@ function InkBlock({ block, update, api, readOnly, selected }) {
       const s = state.current, pen = e.pointerType === 'pen';
       if (e.button > 0 && e.button !== 5 || (!s.on && !pen) || id !== null) return;
       e.preventDefault(); e.stopPropagation();
-      if (pen && !s.on) setPen(true);
-      const r = el.getBoundingClientRect(); left = r.left; top = r.top; k = W / r.width; id = e.pointerId; el.setPointerCapture(id);
+      if (pen && !s.on) { setPen(true); unpick(el); }
+      const r = el.getBoundingClientRect(); left = r.left; top = r.top; k = W / r.width; id = e.pointerId; el.setPointerCapture(id); box.current.focus({ preventScroll: true });                             // 焦點留在紙上，⌘Z 才接得到
       if (s.tool === 'eraser' || e.button === 5) { rub = { list: now(), last: at(e), hit: false }; erase(at(e)); } else { style = { b: s.tool, c: s.color, s: s.size }; raw = [at(e)]; paint(false); }
     };
     const erase = (p) => {                                                      // 只擦掉碰到的那一小段，其餘留著
@@ -57,14 +57,14 @@ function InkBlock({ block, update, api, readOnly, selected }) {
   }, [readOnly]);
   const width = box.current?.clientWidth || 720, bar = !readOnly && (on || penHere), blank = !strokes.length && !bar, h = blank ? 60 : full, rows = Math.round((h / width) * W) || 333;      // 還沒畫之前先收成一條，不佔一大塊空白
   const brush = (v, n, label) => html`<${Tool} n=${n} label=${label} on=${tool === v} onClick=${() => setTool(v)} />`;
-  return html`<${Box} kind="ink" class=${cx(bar && 'is-on', block.paper && 'p-' + block.paper)} ...${{ selected, readOnly }} tools=${!bar && !blank && html`<${Tool} n="pencil" label="開始畫" text="開始畫" onClick=${() => setOn(true)} /><${Tool} n="grid-3x3" label="紙張" onClick=${(e) => menu(e.currentTarget, PAPER.map(([v, label]) => ({ label, checked: (block.paper || '') === v, run: () => update({ paper: v || undefined }, { label: '換紙張' }) })))} />`}>
-    <div ref=${box} class="eb-pad" data-live=${bar ? '' : undefined} style=${{ height: h + 'px' }}><svg ref=${svg} viewBox=${`0 0 ${W} ${rows}`} preserveAspectRatio="xMinYMin meet" role="img" aria-label="手寫內容" style=${{ touchAction: on ? 'none' : 'pan-y', cursor: on ? 'crosshair' : undefined }} onDblClick=${() => !readOnly && setOn(true)}>
+  return html`<${Box} kind="ink" class=${cx(bar && 'is-on', block.paper && 'p-' + block.paper)} ...${{ selected, readOnly }} tools=${!bar && !blank && html`<${Tool} n="pencil" label="開始畫" text="開始畫" onClick=${begin} /><${Tool} n="grid-3x3" label="紙張" onClick=${(e) => menu(e.currentTarget, PAPER.map(([v, label]) => ({ label, checked: (block.paper || '') === v, run: () => update({ paper: v || undefined }, { label: '換紙張' }) })))} />`}>
+    <div ref=${box} class="eb-pad" tabindex="-1" onKeyDown=${(e) => { if (e.key === 'Escape' && bar) { e.preventDefault(); setOn(false); setPen(false); } }} data-live=${bar ? '' : undefined} style=${{ height: h + 'px' }}><svg ref=${svg} viewBox=${`0 0 ${W} ${rows}`} preserveAspectRatio="xMinYMin meet" role="img" aria-label="手寫內容" style=${{ touchAction: on ? 'none' : 'pan-y', cursor: on ? 'crosshair' : undefined }} onDblClick=${() => !readOnly && begin()}>
         <g class="eb-ink-s"><${Strokes} list=${strokes} /></g><path ref=${wet} /><circle ref=${ring} r="16" class="eb-ink-r" style="display:none" /></svg>
-      ${!readOnly && blank && html`<div class="eb-pad-0"><${Icon} n="pen-tool" /><span>手寫</span><${Btn} size="s" data-enter="" onClick=${() => setOn(true)}>開始畫</${Btn}></div>`}</div>
-    ${bar && html`<div class="eb-pad-b" role="toolbar" aria-label="畫筆">${brush('pen', 'pen-tool', '筆')}${brush('highlighter', 'highlighter', '螢光筆')}${brush('eraser', 'eraser', '橡皮擦')}<i />
-      ${COLORS.map(([v, label]) => html`<button type="button" key=${v} class=${cx('eb-dot', color === v && 'is-on')} aria-label=${label} aria-pressed=${color === v} title=${label} style=${{ '--d': v === 'ink' ? 'var(--ink)' : `var(--${v}-ink)` }} onClick=${() => { setColor(v); if (tool === 'eraser') setTool('pen'); }} />`)}<i />
-      ${SIZES.map(([v, label]) => html`<button type="button" key=${v} class=${cx('eb-wt', size === v && 'is-on')} aria-label=${label} aria-pressed=${size === v} title=${label} onClick=${() => setSize(v)}><i style=${{ '--w': Math.min(14, v + 2) + 'px' }} /></button>`)}<i />
-      <${Tool} n="undo-2" label="拿掉最後一筆" disabled=${!strokes.length} onClick=${() => put(now().slice(0, -1), '拿掉一筆')} /><${Tool} n="trash-2" label="清空" disabled=${!strokes.length} onClick=${() => put([], '清空手寫')} /><${Btn} size="s" onClick=${() => { setOn(false); setPen(false); }}>完成</${Btn}></div>`}
+      ${!readOnly && blank && html`<div class="eb-pad-0"><${Icon} n="pen-tool" /><span>手寫</span><${Btn} size="s" data-enter="" onClick=${begin}>開始畫</${Btn}></div>`}</div>
+    ${bar && html`<div class="eb-pad-b" role="toolbar" aria-label="畫筆"><div>${brush('pen', 'pen-tool', '筆')}${brush('highlighter', 'highlighter', '螢光筆')}${brush('eraser', 'eraser', '橡皮擦')}</div>
+      <div class="is-ink">${COLORS.map(([v, label]) => html`<button type="button" key=${v} class=${cx('eb-dot', color === v && 'is-on')} aria-label=${label} aria-pressed=${color === v} title=${label} style=${{ '--d': v === 'ink' ? 'var(--ink)' : `var(--${v}-ink)` }} onClick=${() => { setColor(v); if (tool === 'eraser') setTool('pen'); }} />`)}<i />
+        ${SIZES.map(([v, label]) => html`<button type="button" key=${v} class=${cx('eb-wt', size === v && 'is-on')} aria-label=${label} aria-pressed=${size === v} title=${label} onClick=${() => setSize(v)}><i style=${{ '--w': Math.min(14, v + 2) + 'px' }} /></button>`)}</div>
+      <div class="is-end"><${Tool} n="undo-2" label="拿掉最後一筆" disabled=${!strokes.length} onClick=${() => put(now().slice(0, -1), '拿掉一筆')} /><${Tool} n="trash-2" label="清空" disabled=${!strokes.length} onClick=${() => put([], '清空手寫')} /><${Btn} size="s" onClick=${() => { setOn(false); setPen(false); }}>完成</${Btn}></div></div>`}
     ${!readOnly && !blank && html`<${HeightGrip} h=${h} min=${120} max=${1600} onLive=${setLive} onDone=${(v) => update({ h: v }, { label: '調整高度', merge: 'h' + block.id })} />`}</${Box}>`;
 }
 defineBlock({ type: 'ink', name: '手寫', group: 'visual', icon: 'pen-tool', keywords: 'ink draw handwriting pencil 畫圖 塗鴉 手繪 簽名 觸控筆', View: InkBlock, toText: (b) => b.title || '' });

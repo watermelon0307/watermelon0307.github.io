@@ -52,3 +52,15 @@ exportView(source, view, 'csv'|'json'|'md'|'xlsx', { query })　importInto(sourc
 - `patch({ date:欄位id })` 改視圖設定；`select(ids, 'set'|'toggle'|'add'|'range')`；`open(item)`；`create({ [欄位id]: 值 })` 會補上篩選條件的值並回傳新的一筆；`empty` 是沒有資料時的節點，直接放。
 - 外層是直排的 flex、撐滿高度，捲動自己做，底部留 `calc(var(--dock-h, 0px) + var(--safe-b))`，左右留白用 `var(--vx)`；`auto` 為真時跟著內容長高（放在頁面中間時）。
 - 共用小元件：`Value`、`Meta`（卡片上的小資訊）、`Opt`（選項標籤）、`GroupHead`、`coverOf`（代表圖）。
+
+## 各視圖自己的設定（view.opts）
+都可以省略；使用者在「顯示」面板或畫面上改過才會寫進來。日期看 `view.date`（開始）和 `view.end`（結束），缺的時候會請使用者選欄位。
+- calendar：`mode:'month'|'week'`、`noWeekend`、`side:false`（收起沒排日期的）、`color`（依哪個欄位上色）
+- timeline：`zoom:'day'|'week'|'month'`、`side`、`color`；有 `view.group` 時一組一列，拖到別列會改那一欄
+- gantt：`zoom`、`parent`（母項欄位）、`wait`（要先等的欄位）、`mark`（里程碑的勾選欄位，'none' 不標）、`critical`（標出最長的一串）、`folded`、`color`
+- matrix：`y`、`x` 各是 `{ field, yes:[選項], days, min }`；待辦預設重要 × 緊急，和待辦頁同一套規則
+- tree：`parent`、`folded`　mindmap：`branch`（第一層依哪個欄位，'none' 直接放每一筆）　tags：`tags`（哪個欄位）　map：`view.place`、`color`
+- canvas：`canvas:{ at:{ 編號:{ x, y } }, nodes, edges }`，便利貼、文字、外框、連線只存在這個視圖
+- graph：`off`（不畫的關聯）、`alone`（要不要顯示沒連到的）、`spots`（固定的位置）、`color`
+- dashboard：`cards:[{ id, w:1|2, kind:'stat'|'chart'|'auto'|'list', … }]`
+共用的拖曳、日期、樹狀、相依計算在 `more-*.mjs`；樣式在 `more.css`（前綴 `mv-`）。

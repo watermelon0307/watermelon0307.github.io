@@ -31,9 +31,9 @@ function StepList({ s, near, onPick, onGrab, triggers = false, auto = false, foo
   const [q, setQ] = useState(''), [group, setGroup] = useState(null), [open, setOpen] = useState(null), [at, setAt] = useState(0), box = useRef();
   const all = useMemo(() => [...(triggers ? triggerList().map((d) => ({ ...d, group: 'trigger' })) : []), ...nodeList()], [triggers]), groups = GROUPS.filter((g) => triggers || g.id !== 'trigger');
   const sections = useMemo(() => {
-    if (q.trim()) {   // 觸發方式選了會換掉開頭，和「加一步」分開列；已經選著一個步驟時，步驟排前面
+    if (q.trim()) {   // 觸發方式選了會換掉開頭，和「加一步」分開列；選著開頭、或還沒有任何步驟時才先列開頭，免得按 Enter 就把開頭換掉
       const l = findSteps(all, q).slice(0, 60), starts = l.filter((d) => d.group === 'trigger'), steps = l.filter((d) => d.group !== 'trigger'), both = starts.length && steps.length, a = { id: 'q', name: both ? '加一步' : '', items: steps }, b = { id: 'qt', name: both ? '換掉開頭的觸發方式' : '', items: starts };
-      return (near && near !== TRIGGER ? [a, b] : [b, a]).filter((x) => x.items.length);
+      return (near === TRIGGER || !s.flow.peek().nodes.length ? [b, a] : [a, b]).filter((x) => x.items.length);
     }
     if (group) {
       const l = all.filter((d) => d.group === group), app = l.filter((d) => /^(service|mcp)\./.test(d.type)), tool = l.filter((d) => d.type.startsWith('tool.')), rest = l.filter((d) => !app.includes(d) && !tool.includes(d));

@@ -18,7 +18,7 @@ function NewPass({ p, close }) {
 async function remove(p, pane) { if (await confirm({ title: `不再放到「${nameOf(p)}」？`, text: '已經放在那裡的東西不會動，之後想用可以再加回來。', ok: '不再放', danger: true })) { await dropPlace(p.id); toast('拿掉了，那裡的檔案都還在'); pane.go('#/sync', { replace: true }); } }
 
 function What({ p }) {
-  const parts = p.parts || ALL, spaces = store.all('space'), set = (patch) => { setPlace(p.id, patch); }, secretHint = p.sealed ? '健康、上鎖的筆記。加密後才會離開這台' : '這個地點沒有加密，不能放。要放的話，另外加一個有加密的';
+  const parts = p.parts || ALL, spaces = store.all('space'), set = (patch) => { setPlace(p.id, patch); }, secretHint = p.sealed ? '健康、上鎖的筆記、密碼箱。加密後才會離開這台' : '這個地點沒有加密，不能放。要放的話，另外加一個有加密的';
   const flip = (v) => { const next = parts.includes(v) ? parts.filter((x) => x !== v) : [...parts, v]; if (!next.some((x) => x !== 'files')) return toast('至少要放一種內容'); set({ parts: ALL.filter((x) => next.includes(x)) }); };
   return html`<${Section} title="放哪些"><div class="cz-form sy-set">
     ${p.how !== 'vault' && html`<${Field} label="內容"><div class="cz-chips">${PARTS.filter((x) => x.v !== 'files').map((x) => html`<${Chip} key=${x.v} icon=${x.icon} on=${parts.includes(x.v)} onClick=${() => flip(x.v)}>${x.label}</${Chip}>`)}</div></${Field}>`}

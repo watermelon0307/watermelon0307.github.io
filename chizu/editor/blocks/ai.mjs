@@ -85,7 +85,7 @@ function AiBlock({ block, update, api, readOnly, selected }) {
       ${mode === 'translate' && html`<button type="button" class="eb-ai-s" onClick=${lang}>翻成${block.lang || LANGS[0]}</button>`}${mode === 'agent' && html`<button type="button" class="eb-ai-s" onClick=${who}>${personas.find((p) => p.id === block.persona)?.title || '芝芝'}</button>`}<i />
       ${busy ? html`<${Btn} size="s" onClick=${() => stop.current?.abort()}>停下來</${Btn}>` : html`<${Btn} size="s" class="is-ai" icon=${result ? 'refresh-cw' : 'sparkles'} data-enter=${M.ask ? undefined : ''} onClick=${run}>${result ? '再做一次' : M.go}</${Btn}>`}</header>
     ${M.ask && html`<${Grow} value=${block.prompt || ''} data-enter="" placeholder=${M.ask} aria-label=${M.name} onInput=${(v) => update({ prompt: v }, { label: '打字', merge: 'p' + block.id })} onEnter=${run} />`}
-    ${err && html`<p class="eb-err" role="alert">${err.text}${err.setup && html` <button type="button" class="eb-link" onClick=${() => pane.go('#/settings/ai')}>去接模型</button>`}</p>`}
+    ${err && html`<p class="eb-err" role="alert">${err.text}${err.setup && html` <button type="button" class="eb-link" onClick=${() => pane.go('#/agents/models')}>去接模型</button>`}</p>`}
     ${busy && !draft && html`<p class="eb-ai-w"><${Spinner} />在看內容了</p>`}
     ${result && html`<div class="eb-ai-r" aria-live=${busy ? 'polite' : undefined}><${BlockView} blocks=${blocks} noteId=${api.noteId} /></div>
       ${!busy && html`<footer class="eb-ai-f"><small>${block.by === 'text' ? '沒有用模型，這些是原文裡的句子' : block.at ? fmtAgo(block.at) + '寫的' : ''}</small><i /><${Tool} n="copy" label="複製" onClick=${() => copy(result)} /><${Tool} n="between-horizontal-end" label="變成一般內容" text="變成一般內容" onClick=${melt} /></footer>`}`}</${Box}>`;

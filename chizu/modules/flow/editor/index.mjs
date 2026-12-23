@@ -1,8 +1,8 @@
 // 節點編輯器：工具列、元件庫、畫布（或步驟清單）、屬性面板、控制台排在一起。手機預設是步驟清單，設定從底部升起。
-import { html, signal, useState, useEffect, useRef } from '../../../core/lib.mjs';
+import { html, signal, useState, useEffect, useRef, useMemo } from '../../../core/lib.mjs';
 import { store, flush } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { usePane, useBare } from '../../../core/router.mjs';
+import { usePane, useBare, PaneCtx } from '../../../core/router.mjs';
 import { Btn, IconBtn, Icon, Empty, Seg, Skeleton, sheet, toast, hasLayer, inField, matchKey, loadCSS, cx } from '../../../core/ui.mjs';
 import { TRIGGER, fromJSON, editFlow, explainFlow, order } from '../../../flow/index.mjs';
 import { usePlace } from '../../../ai/context.mjs';
@@ -112,8 +112,10 @@ function Shell({ s, route }) {
 }
 export default function Editor({ route, id: given }) {
   const id = given || route?.path?.[1] || '', raw = store.get(id), pane = usePane(), [s, set] = useState(null), ok = raw?.kind === 'flow' && !raw.deletedAt;
+  // 並排的一格只有六百出頭，桌面的工具列和右側面板放不下，照手機的排法
+  const tight = pane.size === 'mid' && pane.width < 720, seat = useMemo(() => (tight ? { ...pane, size: 'narrow' } : pane), [pane, tight]);
   useEffect(() => { if (!ok) return; let live = true; const x = createSession(id); dressed.then(() => { if (live) set(x); }); return () => { live = false; set(null); x.dispose(); }; }, [id, ok]);
   if (!raw || raw.kind !== 'flow') return html`<div class="cz-page"><${Empty} icon="workflow" title=${id ? '找不到這條流程' : '還沒選要編輯哪一條'} text=${id ? '可能已經刪除，或是在另一台裝置上還沒同步過來。' : '從「我的工作流」挑一條，或建立新的。'} action=${html`<${Btn} kind="primary" onClick=${() => pane.go('#/flow/list')}>看我的工作流</${Btn}>`} /></div>`;
   if (raw.deletedAt) return html`<div class="cz-page"><${Empty} icon="trash-2" title=${`「${raw.title}」在垃圾桶裡`} text="放回來就能繼續編輯。" action=${html`<${Btn} kind="primary" icon="undo-2" onClick=${() => store.restore(id)}>放回來</${Btn}>`} /></div>`;
-  return s?.id === id && s.flow.value ? html`<${Shell} key=${id} s=${s} route=${route} />` : html`<div class="cz-page"><${Skeleton} lines=${4} /></div>`;
+  return s?.id === id && s.flow.value ? html`<${PaneCtx.Provider} value=${seat}><${Shell} key=${id} s=${s} route=${route} /></${PaneCtx.Provider}>` : html`<div class="cz-page"><${Skeleton} lines=${4} /></div>`;
 }

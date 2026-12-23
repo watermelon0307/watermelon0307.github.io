@@ -7,7 +7,7 @@ import { createSurface } from '../../../canvas/surface.mjs';
 import { routeEdge } from '../../../canvas/edges.mjs';
 import { TRIGGER, LOOP_PAD, edgesOf, whyNot, disconnect, isContainer, groupOf } from '../../../flow/index.mjs';
 import { NodeCard, NODE_STATES, nodeInfo } from '../node-card.mjs';
-import { docOf, patchesTo, fromPatches, outsOf, mainPort, canSwap, swapUp, NOTE } from './doc.mjs';
+import { docOf, patchesTo, fromPatches, outsOf, mainPort, canSwap, swapUp } from './doc.mjs';
 import { pickStep } from './library.mjs';
 
 loadCSS(new URL('../../../canvas/canvas.css', import.meta.url).href);
@@ -191,7 +191,7 @@ function Over({ s, geo, hover, dropOn, routes, surface }) {
 
 // 接線與拆線也能從選單做：只用鍵盤、或手指不好拉線的時候用
 function wires(s, id) {
-  const f = s.flow.peek(), name = (x) => nodeInfo(f, s.node(x)).name, outs = outsOf(s.node(id)).map((o) => ({ label: o.label || '接著做', icon: 'arrow-right', sub: f.nodes.filter((x) => x.id !== id && x.type !== NOTE && !whyNot(f, id, o.id, x.id)).map((x) => ({ label: x.name, icon: nodeInfo(f, x).icon, run: () => { try { s.link(id, o.id, x.id); } catch (e) { toast(e.message, { tone: 'warn' }); } } })) })).filter((o) => o.sub.length);
+  const f = s.flow.peek(), name = (x) => nodeInfo(f, s.node(x)).name, outs = outsOf(s.node(id)).map((o) => ({ label: o.label || '接著做', icon: 'arrow-right', sub: f.nodes.filter((x) => x.id !== id && !whyNot(f, id, o.id, x.id)).map((x) => ({ label: x.name, icon: nodeInfo(f, x).icon, run: () => { try { s.link(id, o.id, x.id); } catch (e) { toast(e.message, { tone: 'warn' }); } } })) })).filter((o) => o.sub.length);
   const lines = edgesOf(f).filter((e) => (e.to === id && e.from !== TRIGGER && e.port !== 'body') || (e.from === id && e.port !== 'body')), cut = lines.map((e) => ({ label: `「${name(e.from)}」到「${name(e.to)}」`, icon: 'x', run: () => s.unlink(e) }));
   return [outs.length > 0 && { label: '接到…', icon: 'link', sub: outs.length > 1 ? outs : outs[0].sub }, cut.length > 0 && { label: '拿掉連線…', icon: 'unlink', sub: cut }];
 }

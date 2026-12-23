@@ -2,7 +2,7 @@
 import { html, useState, useRef, useEffect, useLayoutEffect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Btn, IconBtn, Icon, toast, copyText, inField, cx } from '../../core/ui.mjs';
+import { IconBtn, Icon, toast, copyText, inField, cx } from '../../core/ui.mjs';
 import { calculate, pretty, showNumber } from './expr.mjs';
 import { Shell } from './parts.mjs';
 

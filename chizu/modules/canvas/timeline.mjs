@@ -6,6 +6,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { createSurface } from '../../canvas/surface.mjs';
 import { nodeTypes } from './nodes.mjs';
 import { readingOrder } from './doc.mjs';
+import { inside } from './session.mjs';
 import { nameOf, glyphOf } from './side.mjs';
 import { boundsOf } from './make.mjs';
 
@@ -23,7 +24,7 @@ export function squeeze(steps, most = MOST) { if (steps.length <= most) return s
 
 function useReplay(s, host) {
   const ref = useRef(null), doc = useMemo(() => s.surface.getDoc(), []);
-  useLayoutEffect(() => { const c = ref.current = createSurface(host.current, { doc: { nodes: doc.nodes, edges: doc.edges }, nodeTypes: nodeTypes({ readOnly: true, shots: s.shots, blob: s.blob, surface: null }), readOnly: true, hotkeys: false, grid: s.grid(), loadImage: (n) => (n.data.blobId ? s.blob(n.data.blobId) : n.data.src), insets: { top: 70, bottom: 170, left: 16, right: 16 }, label: '重播' }); c.fit(undefined, { ms: 0 }); return () => { c.destroy(); ref.current = null; }; }, []);
+  useLayoutEffect(() => { const c = ref.current = createSurface(host.current, { doc: { nodes: doc.nodes, edges: doc.edges }, nodeTypes: nodeTypes({ readOnly: true, shots: s.shots, blob: s.blob, surface: null }), readOnly: true, hotkeys: false, grid: s.grid(), loadImage: (n) => (n.data.blobId ? s.blob(n.data.blobId) : inside(n.data.src)), insets: { top: 70, bottom: 170, left: 16, right: 16 }, label: '重播' }); c.fit(undefined, { ms: 0 }); return () => { c.destroy(); ref.current = null; }; }, []);
   return [ref, doc];
 }
 function Timeline({ s, close }) {
@@ -55,7 +56,7 @@ export async function recordVideo(s, steps, { width = 1280, seconds = 0.8, onPro
   const type = videoType(); if (!type) throw new Error('這個瀏覽器不能錄影片，請用新版的 Chrome、Edge 或 Safari');
   const list = squeeze(steps), doc = s.surface.getDoc(), b = boundsOf(doc), pad = 48, host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-4000px;top:0;width:800px;height:600px'; document.body.append(host);
   // 對角兩個看不見的點撐住範圍，每一張圖的大小和位置才會一樣
-  const corner = (id, x, y) => ({ id, type: 'shape', x, y, w: 1, h: 1, z: -1e6, data: { shape: 'rect', text: '' }, style: { fill: 'none', stroke: 'none', strokeWidth: 0 } }), edge = (e) => ({ ...e }), c = createSurface(host, { doc: { nodes: [corner('·a', b.x, b.y), corner('·b', b.x + b.w - 1, b.y + b.h - 1), ...doc.nodes], edges: doc.edges.map(edge) }, nodeTypes: nodeTypes({ readOnly: true, shots: s.shots, blob: s.blob, surface: null }), readOnly: true, grid: null, loadImage: (n) => (n.data.blobId ? s.blob(n.data.blobId) : n.data.src) });
+  const corner = (id, x, y) => ({ id, type: 'shape', x, y, w: 1, h: 1, z: -1e6, data: { shape: 'rect', text: '' }, style: { fill: 'none', stroke: 'none', strokeWidth: 0 } }), edge = (e) => ({ ...e }), c = createSurface(host, { doc: { nodes: [corner('·a', b.x, b.y), corner('·b', b.x + b.w - 1, b.y + b.h - 1), ...doc.nodes], edges: doc.edges.map(edge) }, nodeTypes: nodeTypes({ readOnly: true, shots: s.shots, blob: s.blob, surface: null }), readOnly: true, grid: null, loadImage: (n) => (n.data.blobId ? s.blob(n.data.blobId) : inside(n.data.src)) });
   try {
     const shots = [], ids = ['·a', '·b'], have = new Set(), scale = Math.min(3, width / (b.w + pad * 2)), hide = (on, kind, id) => ({ op: 'set', kind, id, value: { hidden: on ? true : null } });
     c.apply(doc.edges.map((e) => hide(true, 'edge', e.id)));

@@ -10,6 +10,7 @@ import { TopBar, ToolBar } from './bars.mjs';
 import { PropsBar, menuItems } from './props.mjs';
 import { Side } from './side.mjs';
 import { docText } from './doc.mjs';
+import { pair } from './live.mjs';
 
 /** 開一張畫布並裝到 host 上。元件拿掉時會存檔、關掉引擎 */
 export function useSession(id, { readOnly, ...mount } = {}) {
@@ -31,9 +32,16 @@ function Badges({ s }) {
   if (!list.length) return null;
   return html`<div class=${cx('cn-badges cv-ui', busy && 'is-busy')} ref=${box}>${list.slice(0, 300).map((n) => { const objs = n.data.links.map((id) => store.get(id)).filter((o) => o && !o.deletedAt); return objs.length ? html`<button type="button" key=${n.id} style=${{ left: n.x + n.w + 'px', top: n.y + 'px' }} title=${objs.map(titleOf).join('、')} aria-label=${'打開連到的' + objs.map(titleOf).join('、')} onClick=${(e) => { if (objs.length === 1) openObject(objs[0]); else menu(e.currentTarget, objs.map((o) => ({ label: titleOf(o), icon: iconOf(o), run: () => openObject(o) }))); }}><${Icon} n=${objs.length === 1 ? iconOf(objs[0]) : 'link'} size=${14} />${objs.length > 1 && objs.length}</button>` : null; })}</div>`;
 }
+/** 另一台的人現在指著哪裡 */
+function Cursors({ s }) {
+  const box = useRef(), list = [...s.cursors.value], name = pair.value?.name;
+  useLayoutEffect(() => { const put = () => { const f = s.surface; box.current?.childNodes.forEach((el, i) => { const p = list[i]?.[1] && f?.toScreen(list[i][1].x, list[i][1].y); if (p && el.style) el.style.transform = `translate(${p.x}px,${p.y}px)`; }); }; put(); return s.surface.on('view', put); });
+  return html`<div class="cn-curs cv-ui" ref=${box} aria-hidden="true">${list.map(([who]) => html`<span key=${who}><${Icon} n="mouse-pointer-2" size=${20} fill />${name && html`<b>${name}</b>`}</span>`)}</div>`;
+}
 function Hint({ s }) { s.rev.value; const doc = s.surface.getDoc(); return doc.nodes.length || doc.edges.length || s.readOnly || s.tool.value.name !== 'select' ? null : html`<div class="cn-hello"><p>點兩下就能寫字</p><span>或從下面挑一樣工具</span></div>`; }
 
-export function Board({ id, back, tools, extra, children, embed, readOnly }) {
+/** tools：只放哪幾樣（false＝不要工具列）　extra／extraItems：上面那條、「更多」裡多放的　tight：這一格比較窄　embed：放在別的畫面裡 */
+export function Board({ id, back, tools, extra, extraItems, tight, children, embed, readOnly }) {
   const pane = usePane(), small = pane.size === 'narrow', o = store.get(id), [host, s] = useSession(id, { readOnly, insets: { top: embed ? 12 : 66, bottom: 96, left: 10, right: 10 } }), wrap = useRef();
   useBare(small && pane.id === 'main' && !embed);
   usePlace(embed || !o ? null : { title: titleOf(o), ids: [id], text: () => docText(store.peek(id)?.doc).slice(0, 6000) });
@@ -41,6 +49,6 @@ export function Board({ id, back, tools, extra, children, embed, readOnly }) {
   useHotkey('mod+f', (e) => { if (!s || embed) return; e.preventDefault(); s.panel.value = 'find'; }, { allowInput: false });
   // 小地圖只在夠寬的時候放，手機上會擋到手指
   useEffect(() => { if (!s || pane.size !== 'wide' || embed) return undefined; const m = s.surface.minimap({ corner: 'bottom-right', width: 168, height: 112 }); return () => m.destroy(); }, [s, pane.size]);
-  useEffect(() => { s?.surface?.setOptions({ insets: { top: embed ? 12 : 66, bottom: small ? 150 : 96, left: 10, right: s.panel.value && !small ? 330 : 10 } }); }, [s, small, s?.panel.value]);
-  return html`<div class=${cx('cn-board', small && 'is-small', embed && 'is-embed')} ref=${wrap}><div class="cn-host" ref=${host} />${s && html`<${Guard}><${Badges} s=${s} /><${Hint} s=${s} />${!embed && o && html`<${TopBar} s=${s} o=${o} pane=${pane} back=${back} small=${small} extra=${extra} />`}${!s.readOnly && html`<${PropsBar} s=${s} docked=${small} /><${ToolBar} s=${s} small=${small} tools=${tools} />`}<${Side} s=${s} small=${small} />${s.trouble.value && html`<div class="cn-trouble cn-ui" role="alert"><${Icon} n="triangle-alert" />剛剛的改動沒有存進去，可能是空間滿了<${Btn} size="s" onClick=${() => { s.since = 1; s.flush(); }}>再存一次</${Btn}></div>`}${s.busy.value && html`<div class="cn-wait cn-ui" role="status"><${Spinner} />${s.busy.value}</div>`}${typeof children === 'function' ? children(s) : children}${s.cover.value && html`<${s.cover.value} />`}</${Guard}>`}</div>`;
+  useEffect(() => { s?.surface?.setOptions({ insets: { top: embed ? 12 : 66, bottom: s.panel.value && small ? Math.min(460, s.surface.el.clientHeight * 0.56) + 16 : tools === false ? 16 : small ? 150 : 96, left: 10, right: s.panel.value && !small ? 330 : 10 } }); }, [s, small, tools === false, s?.panel.value]);
+  return html`<div class=${cx('cn-board', small && 'is-small', embed && 'is-embed', tools === false && 'no-tools')} ref=${wrap} onPointerMove=${(e) => { if (pair.peek() && s?.surface) s.live?.point(s.surface.clientToWorld(e.clientX, e.clientY)); }}><div class="cn-host" ref=${host} />${s && html`<${Guard}><${Badges} s=${s} />${s.cursors.value.size > 0 && html`<${Cursors} s=${s} />`}<${Hint} s=${s} />${!embed && o && html`<${TopBar} s=${s} o=${o} pane=${pane} back=${back} small=${small} tight=${tight} extra=${extra} extraItems=${extraItems} />`}${!s.readOnly && html`<${PropsBar} s=${s} docked=${small} />${tools !== false && html`<${ToolBar} s=${s} small=${small} tools=${tools} />`}`}<${Side} s=${s} small=${small} />${s.trouble.value && html`<div class="cn-trouble cn-ui" role="alert"><${Icon} n="triangle-alert" />剛剛的改動沒有存進去，可能是空間滿了<${Btn} size="s" onClick=${() => { s.since = 1; s.flush(); }}>再存一次</${Btn}></div>`}${s.busy.value && html`<div class="cn-wait cn-ui" role="status"><${Spinner} />${s.busy.value}</div>`}${typeof children === 'function' ? children(s) : children}${s.cover.value && html`<${s.cover.value} />`}</${Guard}>`}</div>`;
 }

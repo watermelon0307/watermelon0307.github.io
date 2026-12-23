@@ -1,6 +1,6 @@
 // API 測試：填網址、按送出、看對方回什麼。金鑰只從「金鑰」裡選，畫面、紀錄、匯出的 curl 都只有名字，沒有內容。
 import { html, useState, useRef, useEffect } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Seg, Input, Select, menu, toast, prompt, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Seg, Input, Select, menu, toast, prompt } from '../../../core/ui.mjs';
 import { secrets } from '../../../core/secrets.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { store } from '../../../core/store.mjs';
@@ -27,7 +27,7 @@ function Heads({ list, put, host }) {
   };
   // 貼進來的金鑰換成名字：之後存紀錄、匯出都不會帶到內容
   const keep = async (i) => { const [, word, value] = /^((?:bearer|token|basic)\s+)?(.*)$/is.exec(list[i].value.trim()), name = await prompt({ title: '幫這個金鑰取名字', value: host || '我的金鑰', ok: '存起來' }); if (!name) return; await secrets.set(name, value, { hosts: host ? [host] : [] }); set(i, { value: `${word || ''}{{secret:${name}}}` }); toast('存好了，只會送到 ' + (host || '你選的網站')); };
-  return html`<ul class="tb-heads">${list.map((h, i) => html`<li key=${i}><${Input} class="tb-mono" value=${h.name} onInput=${(name) => set(i, { name })} placeholder="名稱" aria-label="標頭名稱" autocapitalize="off" /><${Input} class="tb-mono" value=${h.value} onInput=${(value) => set(i, { value })} placeholder="內容" aria-label="標頭內容" autocapitalize="off" /><${IconBtn} n="key-round" label="用存好的金鑰" on=${h.value.includes('{{secret:')} onClick=${(e) => use(e, i)} /><${IconBtn} n="x" label="拿掉" onClick=${() => put(list.filter((_, k) => k !== i))} />${looksSecret(h) && html`<p><${Icon} n="lock" />這串看起來是金鑰。<button type="button" onClick=${() => keep(i)}>存成金鑰</button>，紀錄和匯出就只會有名字。</p>`}</li>`)}</ul>
+  return html`<ul class="tb-heads">${list.map((h, i) => html`<li key=${i}><${Input} class="tb-mono" value=${h.name} onInput=${(name) => set(i, { name })} placeholder="名稱" aria-label="標頭名稱" autocapitalize="off" /><${Input} class="tb-mono" value=${h.value} onInput=${(value) => set(i, { value })} placeholder="內容" aria-label="標頭內容" autocapitalize="off" /><${IconBtn} n="key-round" label="用存好的金鑰" on=${h.value.includes('{{secret:')} onClick=${(e) => use(e, i)} /><${IconBtn} n="x" label="拿掉" onClick=${() => put(list.filter((_, k) => k !== i))} />${looksSecret(h) && html`<p><${Icon} n="lock" />看起來是金鑰。<button type="button" onClick=${() => keep(i)}>存成金鑰</button>之後只會看到名字。</p>`}</li>`)}</ul>
     <${Btn} size="s" kind="plain" icon="plus" onClick=${(e) => menu(e, [...COMMON.filter(([n]) => !list.some((h) => h.name === n)).map(([name, value]) => ({ label: name, run: () => put([...list, { name, value }]) })), { label: '其他', run: () => put([...list, { name: '', value: '' }]) }])}>加標頭</${Btn}>`;
 }
 const pretty = (t) => { try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return t; } };

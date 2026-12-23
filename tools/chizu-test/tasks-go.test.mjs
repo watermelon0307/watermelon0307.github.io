@@ -39,6 +39,7 @@ await withBrowser(async ({ open }) => {
 
   await test('五分鐘：倒數可以暫停，時間到會問要不要繼續', async () => {
     const [id] = await reset([{ title: '整理桌面', in: 0 }]); await nav('#/tasks/go'); await page.waitForSelector('.tk-cand'); await page.locator('.tk-go .cz-opts button', { hasText: '先做五分鐘' }).click(); await btn('幫我開始第一步').click(); await page.waitForSelector('.tk-timer b'); assert.match(await page.locator('.tk-timer b').innerText(), /^0?[45]:\d\d$/);
+    assert.equal(await page.evaluate(async () => { const R = await import('/chizu/core/remind.mjs'); await R.checkReminders(); await new Promise((ok) => setTimeout(ok, 200)); return R.upcoming.value.filter((x) => String(x.key).startsWith('tasks:five')).length; }), 1);   // 切到別的 App 也叫得到
     await page.locator('.tk-timer').click(); const a = await page.locator('.tk-timer b').innerText(); await page.waitForTimeout(1300); assert.equal(await page.locator('.tk-timer b').innerText(), a); await page.locator('.tk-timer').click();
     await page.evaluate(() => { const g = settings.peek('tasks.go'); settings.set('tasks.go', { ...g, five: { ...g.five, left: null, endAt: new Date(Date.now() - 500).toISOString() } }); }); await page.waitForSelector('.tk-over'); assert.match(await page.locator('.tk-over').innerText(), /要繼續嗎/); await btn('再五分鐘').click(); await page.waitForSelector('.tk-timer'); assert.equal(id.length > 3, true);
   });
@@ -47,6 +48,16 @@ await withBrowser(async ({ open }) => {
     const ids = await reset([{ title: '交報告', in: 0, priority: 'high' }, { title: '整理相簿', in: 0 }, { title: '買收納盒', in: 0 }, { title: '看文章', in: 0 }]); await page.evaluate(() => import('/chizu/modules/tasks/light.mjs').then((m) => m.openLight())); await page.waitForSelector('.tk-lt'); assert.equal(await page.locator('.tk-lt').count(), 4); assert.equal(await page.locator('.tk-lt.is-keep').count(), 1);
     await page.locator('.tk-lt', { hasText: '看文章' }).locator('[role=switch], button').first().click(); assert.equal(await page.locator('.tk-lt.is-keep').count(), 2); const day = () => page.evaluate((l) => l.map((i) => T.diffDays(T.today(), S.peek(i).due)), ids); assert.deepEqual(await day(), [0, 0, 0, 0]);
     await page.locator('.tk-ltw .is-primary').click(); const d = await day(); assert.deepEqual([d[0], d[3]], [0, 0]); assert.ok(d[1] > 0 && d[2] > 0); await page.locator('.cz-toast button', { hasText: '復原' }).last().click(); assert.deepEqual(await day(), [0, 0, 0, 0]);
+  });
+
+  await test('有接模型就請模型拆，步驟太長的時間會縮到五分鐘內；連不上時改用一般的做法，不會卡住', async () => {
+    let status = 200; const seen = []; await page.route('https://mock.test/**', async (r) => {
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); seen.push(JSON.stringify(q.postDataJSON()));
+      const chunk = (d, f) => `data: ${JSON.stringify({ choices: [{ index: 0, delta: d, finish_reason: f || null }] })}\n\n`, reply = JSON.stringify({ steps: [{ title: '打開去年的企劃', minutes: 2 }, { title: '抄下三個標題', minutes: 40 }, { title: '寫第一段', minutes: 5 }] }); await r.fulfill({ status, headers: { ...cors, 'content-type': 'text/event-stream' }, body: status === 200 ? chunk({ content: reply }) + chunk({}, 'stop') + 'data: [DONE]\n\n' : '{"error":{"message":"壞了"}}' }).catch(() => {});
+    });
+    await page.evaluate(async () => { const P = await import('/chizu/ai/providers.mjs'), { secrets } = await import('/chizu/core/secrets.mjs'); await secrets.set('假金鑰', 'sk-test-1234567890abcdef', { hosts: ['mock.test'] }); P.saveProvider({ id: 'oa', type: 'openai', name: '假的服務', base: 'https://mock.test/v1', model: 'm1', secret: '假金鑰', tools: true }); settings.set('ai.default', 'oa'); });
+    const [a, b] = await reset([{ title: '寫明年企劃', in: 0, note: '要給主管看' }, { title: '寫週報', in: 0 }]); await nav('#/tasks/go/' + a); await is('打開去年的企劃'); assert.deepEqual(await page.evaluate((i) => { const t = S.peek(i); return [t.stepsBy, t.steps.map((s) => s.minutes)]; }, a), ['model', [2, 5, 5]]); assert.match(seen[0], /要給主管看/);
+    status = 500; await nav('#/tasks/go/' + b); await page.waitForFunction((i) => S.peek(i).steps?.length > 2, b, { timeout: 20000 }); assert.equal(await page.evaluate((i) => S.peek(i).stepsBy, b), 'rules'); await page.evaluate(() => { settings.set('ai.default', undefined); settings.set('ai.providers', undefined); }); page.errors.length = 0;
   });
 
   await test('沒開關心提醒就不會有；開了只在停下來時問一次', async () => {

@@ -5,10 +5,10 @@ import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
 import { runTool, tools } from '../../core/registry.mjs';
 import { fmtShort, fmtAgo, nowISO } from '../../core/time.mjs';
-import { Btn, IconBtn, Icon, Note, menu, prompt, toast, copyText, sheet, useNow, useDebounced, isTouch, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Note, menu, prompt, toast, copyText, sheet, useNow, isTouch, cx } from '../../core/ui.mjs';
 import { evaluateNote, NOTE_HELP } from '../../calc/calcnote.mjs';
 import { newBlock } from '../../fmt/blocks.mjs';
-import { rateBook, rateValues, rateNote } from './rates.mjs';
+import { rateBook, rateNote } from './rates.mjs';
 import { editRates } from './rate-sheet.mjs';
 import { Shell } from './parts.mjs';
 
@@ -19,8 +19,10 @@ const firstLine = (text = '') => text.split('\n').map((l) => l.replace(/^#+\s*|^
 /** 變成一般的筆記：整張放成一個「公式」區塊，在筆記裡也會繼續算。 */
 async function saveAsNote(o, go) {
   const title = sheetName(o), blocks = [newBlock('calc', { content: o.text })];
-  const open = tools.has('create_note') ? (await runTool('create_note', { title, blocks }, { source: 'user' })).open : null, id = open ? null : store.create('note', { title, blocks, excerpt: o.text.slice(0, 80) }, { label: '存成筆記' }).id;
-  toast('存成筆記了', { action: { label: '打開', run: () => go(open || '#/notes/' + id) } });
+  try {
+    const open = tools.has('create_note') ? (await runTool('create_note', { title, blocks }, { source: 'user' })).open : '#/notes/' + store.create('note', { title, blocks, excerpt: o.text.slice(0, 80) }, { label: '存成筆記' }).id;
+    toast('存成筆記了', { action: { label: '打開', run: () => go(open) } });
+  } catch (e) { toast(e.message, { tone: 'bad' }); }
 }
 
 function Help({ onPick, close }) {
@@ -37,7 +39,7 @@ function Paper({ text, onText, area }) {
     ${needRates && html`<${Note} tone="info" icon="coins" action=${html`<${Btn} size="s" onClick=${editRates}>填匯率</${Btn}>`}>這張有外幣，先填匯率才算得出來。</${Note}>`}${!needRates && rates.at && /美金|日圓|歐元|USD|JPY|EUR|港幣|人民幣|韓元|英鎊/i.test(text) && html`<p class="cl-by">${rateNote(rates)}<button type="button" onClick=${editRates}>改</button></p>`}`;
 }
 /** 算不出來的那一行：先不打擾，點驚嘆號才說原因。 */
-function Why({ text }) { const [open, set] = useState(false); return html`<button type="button" class="cl-why" aria-label=${text} title=${text} onClick=${() => set(!open)}>${open ? html`<span>${text}</span>` : html`<${Icon} n="circle-alert" />`}</button>`; }
+function Why({ text }) { const [open, set] = useState(false); return html`<button type="button" class="cl-why" aria-label=${text} title=${text} onClick=${() => set(!open)} onBlur=${() => set(false)}><${Icon} n="circle-alert" />${open && html`<span>${text}</span>`}</button>`; }
 
 export default function NoteTab({ rest }) {
   const pane = usePane(), all = store.all('calcsheet').slice().sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)), cur = rest[0] === 'new' ? null : store.get(rest[0] || settings.get('calc.sheet')) || (rest[0] ? null : all[0]) || null;

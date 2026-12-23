@@ -9,10 +9,12 @@ import { createSurface, imageSize, newId } from '../../canvas/surface.mjs';
 import { nodeTypes, openNode, REF_SIZE } from './nodes.mjs';
 import { diffDocs, fitPatches, shotNumbers } from './doc.mjs';
 import { fresh } from './make.mjs';
-import { grow, refit, relayout, arrangeMind, mindRootOf } from './diagram/index.mjs';
+import { grow, refit, relayout, arrangeMind, mindRootOf, aim } from './diagram/index.mjs';
 import { openLive } from './live.mjs';
 
 const WAIT = 350, LONGEST = 2500, SNAP_EVERY = 10 * 60000, EMPTY = { nodes: [], edges: [] };
+// 圖片只收存在這台裝置上的：別人給的檔案裡夾著外部網址時，不會一打開就連出去
+export const inside = (src) => (/^(data:image\/|blob:)/.test(src || '') ? src : null);
 const kids = (doc) => ({ nodes: doc?.nodes || [], edges: doc?.edges || [] });
 
 export class Session {
@@ -20,7 +22,7 @@ export class Session {
     const o = store.peek(id);
     Object.assign(this, { id, readOnly: readOnly || !!o?.locked, saved: kids(o?.doc), growAll: o?.mode === 'flow', timer: 0, since: 0, snapAt: 0, stops: [] });
     this.sel = signal({ ids: [], edges: [] }); this.tool = signal({ name: 'select' }); this.zoom = signal(1); this.hist = signal([false, false]); this.rev = signal(0);
-    this.rect = signal(null); this.mode = signal(null); this.shots = signal(shotNumbers(this.saved)); this.peers = signal(0); this.trouble = signal(false); this.panel = signal(null); this.busy = signal(''); this.cover = signal(null);
+    this.rect = signal(null); this.mode = signal(null); this.shots = signal(shotNumbers(this.saved)); this.peers = signal(0); this.trouble = signal(false); this.panel = signal(null); this.busy = signal(''); this.cover = signal(null); this.cursors = signal(new Map());
   }
   get obj() { return store.peek(this.id); }
   get dir() { return this.obj?.dir || 'TB'; }
@@ -30,7 +32,7 @@ export class Session {
     const s = this.surface = createSurface(host, {
       doc: view ? doc : { ...kids(doc) }, nodeTypes: nodeTypes(this), readOnly: this.readOnly, history: true, freeEdges: true, penOnly: 'auto', grid: this.grid(), snap: { objects: true, gaps: true, grid: o?.snapGrid || false },
       wheel: settings.peek('canvas.wheel', 'pan'), insets, edgeDefaults: { kind: o?.mode === 'flow' ? 'elbow' : 'curve', arrow: 'end', color: 'ink-3' }, label: `畫布：${o?.title || '未命名'}`,
-      loadImage: (n) => (n.data.blobId ? this.blob(n.data.blobId) : n.data.src),
+      loadImage: (n) => (n.data.blobId ? this.blob(n.data.blobId) : inside(n.data.src)),
       onChange: (patches, info) => this.changed(patches, info), onOpen: (n) => openNode(this, n), onLinkDrop: (d) => this.linkDrop(d),
       onBlank: ({ x, y }) => { if (!this.readOnly) s.add({ type: 'text', x, y: y - 12, data: { text: '' } }, { edit: true, select: true, label: '新增文字' }); },
       // 拖放的資料離開事件就讀不到了，要先拿出來才去載匯入的程式
@@ -44,7 +46,7 @@ export class Session {
     on('doc', () => { history(); this.rev.value++; this.renumber(); if (this.sel.peek().ids.length || this.sel.peek().edges.length) selected(); }); on('change', history); on('selbox', (r) => { this.rect.value = r; }); on('edit', () => this.typed()); on('rest', () => this.keepView());
     this.zoom.value = s.view.zoom;
     this.stops.push(effect(() => this.outside(store.get(this.id))));
-    if (!extra.alone) { this.live = openLive(this.id, { onPatches: (p) => this.quiet(p, false), onPeers: (n) => { this.peers.value = n; } }); this.stops.push(() => this.live.close()); }
+    if (!extra.alone) { this.live = openLive(this.id, { onPatches: (p, far) => { this.quiet(p, false); if (far) this.later(); }, onPeers: (n) => { this.peers.value = n; }, onCursor: (who, p) => { const m = new Map(this.cursors.peek()); if (p) m.set(who, p); else m.delete(who); this.cursors.value = m; }, onBlob: (b) => { const ids = s.getDoc().nodes.filter((n) => n.data.blobId === b || n.data.poster === b).map((n) => n.id); if (ids.length) s.refresh(ids); } }); this.stops.push(() => this.live.close()); }
     const hide = () => { if (document.visibilityState === 'hidden') this.flush(); }, bye = () => this.flush();
     document.addEventListener('visibilitychange', hide); addEventListener('pagehide', bye); this.stops.push(() => { document.removeEventListener('visibilitychange', hide); removeEventListener('pagehide', bye); });
     if (!this.readOnly) { const key = (e) => this.key(e); host.addEventListener('keydown', key, true); this.stops.push(() => host.removeEventListener('keydown', key, true)); }
@@ -63,6 +65,9 @@ export class Session {
     if (extra.length) queueMicrotask(() => this.quiet(extra));
     const wrote = !info.undo && !info.redo && patches.filter((p) => p.op === 'set' && p.kind === 'node' && 'data.text' in p.value).map((p) => p.id);
     if (wrote?.length) queueMicrotask(() => this.fitText(wrote));
+    // 搬動節點後，自動接的線重新看要從哪一邊出去
+    const moved = !info.undo && !info.redo && patches.filter((p) => p.op === 'set' && p.kind === 'node' && ('x' in p.value || 'y' in p.value)).map((p) => p.id);
+    if (moved?.length && moved.length < 400) queueMicrotask(() => this.surface && this.quiet(aim(this.surface.getDoc(), { dir: this.dir, only: new Set(moved), fresh: false })));
     this.later();
   }
   /** 不進復原的改動。別人傳來的只套用，不再往外傳 */

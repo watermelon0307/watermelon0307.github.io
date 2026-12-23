@@ -83,13 +83,22 @@ export function fromTldraw(json) {
   return { title: records.find((r) => r?.typeName === 'document')?.name || '', doc: { nodes, edges: edges.filter((e) => [e.from, e.to].every((p) => !p.node || nodes.some((n) => n.id === p.node))) }, files, notes: lost.list() };
 }
 
+/** 別人給的檔案不一定完整：少了位置大小的補上，壞掉的丟掉，免得整張畫布打不開 */
+export function tame(doc, most = 8000) {
+  const num = (v, d) => (Number.isFinite(+v) && v !== null && Math.abs(+v) < 1e7 ? +v : d), obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}), seen = new Set();
+  const nodes = (doc?.nodes || []).filter((n) => n && typeof n.type === 'string' && n.id != null && !seen.has(String(n.id)) && seen.add(String(n.id))).slice(0, most).map((n, i) => ({ ...n, id: String(n.id), x: num(n.x, 0), y: num(n.y, 0), w: Math.max(1, num(n.w, 160)), h: Math.max(1, num(n.h, 80)), rot: num(n.rot, 0), z: num(n.z, i + 1), data: obj(n.data), style: obj(n.style), parentId: n.parentId ? String(n.parentId) : null, groupId: n.groupId ? String(n.groupId) : null })), ids = new Set(nodes.map((n) => n.id));
+  for (const n of nodes) { if (!ids.has(n.parentId) || n.parentId === n.id) n.parentId = null; if (!ids.has(n.groupId) || n.groupId === n.id) n.groupId = null; }
+  const end = (p) => (p?.node != null ? (ids.has(String(p.node)) ? { ...p, node: String(p.node) } : null) : p && Number.isFinite(+p.x) && Number.isFinite(+p.y) ? { x: +p.x, y: +p.y } : null);
+  return { nodes, edges: (doc?.edges || []).filter((e) => e && e.id != null).slice(0, most).map((e) => ({ ...e, id: String(e.id), from: end(e.from), to: end(e.to) })).filter((e) => e.from && e.to) };
+}
+
 // ── JSON Canvas ──
 const JC = { 1: 'red', 2: 'caramel', 3: 'cheese', 4: 'matcha', 5: 'sea', 6: 'taro' };
 export function fromJSONCanvas(json) {
   const lost = tally(), color = (c) => JC[c] || (hex(c) ? c : null), nodes = json.nodes.flatMap((n, i) => {
     const box = { id: String(n.id), x: n.x, y: n.y, w: n.width, h: n.height, z: i + 1 }, c = color(n.color), look = { fill: c ? (hex(c) ? c : c + '-soft') : 'surface', stroke: c || 'line' };
     if (n.type === 'group') return [{ ...box, z: i - 1e5, type: 'frame', data: { title: n.label || '' }, style: look }];
-    if (n.type === 'link') return [{ ...box, type: 'web', data: { url: n.url } }];
+    if (n.type === 'link') { if (/^https?:/i.test(n.url || '')) return [{ ...box, type: 'web', data: { url: n.url } }]; lost.add('網址'); return []; }
     if (n.type === 'file') return [{ ...box, type: 'shape', data: { shape: 'document', text: String(n.file || '').split('/').pop() }, style: look }];
     if (n.type === 'text') return [{ ...box, type: 'shape', data: { shape: 'round', text: String(n.text || '').replace(/^#+\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '$1') }, style: { ...look, align: 'left', valign: 'top' } }];
     lost.add(n.type); return [];

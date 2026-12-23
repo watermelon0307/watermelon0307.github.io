@@ -39,11 +39,16 @@ export async function unlock(id, password) {
   open.set(id, { key, pass: p.pass, body }); changed(); rest(id);
   return body;
 }
-/** 打開著的時候改內容：先更新畫面，再把加密過的存起來 */
-export function writeOpen(id, patch) {
+/** 打開著的時候改東西：內容先更新畫面、再把加密過的存起來；標題、標籤這些門牌上的字照常存 */
+export function writeOpen(id, patch, info) {
   const o = open.get(id);
   if (!o) return;
-  o.body = { ...o.body, ...patch }; changed(); rest(id);
+  const inside = {}, outside = {};
+  for (const [k, v] of Object.entries(patch)) (PARTS.includes(k) ? inside : outside)[k] = v;
+  delete outside.excerpt;
+  if (Object.keys(outside).length) store.update(id, outside, info);
+  if (!Object.keys(inside).length) return;
+  o.body = { ...o.body, ...inside }; changed(); rest(id);
   clearTimeout(o.save); o.dirty = true;
   o.save = setTimeout(() => flush(id), 500);
 }

@@ -7,6 +7,8 @@ import { planStudy, spreadSteps, stagesOf } from '../../chizu/modules/academy/pl
 import { makeLookup, paragraphsOf, tokensOf } from '../../chizu/modules/academy/explain.mjs';
 import { findPatterns } from '../../chizu/modules/academy/patterns.mjs';
 import { expand, rawBank } from '../../chizu/modules/academy/bank/index.mjs';
+import { checkItems, splitPaper } from '../../chizu/modules/academy/paper-read.mjs';
+import { compareSaid } from '../../chizu/modules/academy/say-check.mjs';
 
 test('算分：各類分開算、空白算錯、填空不計較全半形與標點，簡答照自己對的結果', () => {
   const qs = [{ id: 'a', type: 'choice', skill: 'vocab', options: ['x', 'y'], answer: 1 }, { id: 'b', type: 'cloze', skill: 'grammar', answer: 'Ａpple' }, { id: 'c', type: 'choice', skill: 'vocab', options: ['x', 'y'], answer: 0 }, { id: 'd', type: 'short', skill: 'note', answer: '光合作用' }];
@@ -36,13 +38,10 @@ test('讀書計畫：每段都在考試前、避開已有的日程、只排勾�
   assert.deepEqual(spreadSteps(['a', 'b', 'c'], '2026-10-01', '2026-10-07').map((s) => s.start), ['2026-10-01', '2026-10-03', '2026-10-05']);
 });
 
-test('模型出的題：引用的句子不在原文裡、選項重複、答案不在選項裡都丟掉', () => {
+test('從課文出題：模型引用的句子不在原文、選項重複、答案不在選項裡都丟掉；沒有模型時日韓英中都出得來', () => {
   const text = '光合作用在葉綠體裡進行，會產生氧氣。', item = { type: 'choice', q: '在哪裡進行？', options: ['A. 葉綠體', 'B. 粒線體', 'C. 細胞核', 'D. 液泡'], answer: 'A', explain: '課文寫的', quote: '光合作用在葉綠體裡進行' };
   const r = checkQuiz({ items: [item, { ...item, quote: '課文沒有這句話' }, { ...item, options: ['葉綠體', '葉綠體', '核'], answer: '葉綠體' }, { ...item, answer: '根' }] }, { text });
   assert.equal(r.good.length, 1); assert.equal(r.dropped, 3); assert.equal(r.good[0].options[r.good[0].answer], '葉綠體');
-});
-
-test('沒有模型也能從課文出題：日文、韓文、英文、中文，答案都在原句裡', () => {
   const src = { en: 'The library opens at nine every morning. Many students borrow novels during the summer holidays. A librarian repaired the broken window yesterday. Visitors must return magazines before Friday. The museum displays ancient pottery from several villages.', ja: '昨日、図書館で新しい本を借りました。週末は友達と映画を見る予定です。会社の近くに大きい公園があります。母は毎朝コーヒーを飲んでから出かけます。来月、北海道へ旅行に行くつもりです。', ko: '어제 도서관에서 새로운 소설을 빌렸습니다. 주말에는 친구와 함께 영화를 볼 예정입니다. 회사 근처에 커다란 공원이 있습니다. 어머니는 아침마다 신문을 읽습니다. 다음 달에 제주도로 여행을 갑니다.', zh: '光合作用是植物利用光能，把二氧化碳和水變成葡萄糖的過程。這個過程發生在葉綠體裡，分成光反應和暗反應。光反應需要光，會分解水並產生氧氣。暗反應不需要光，會把二氧化碳固定成葡萄糖。葉綠體裡的葉綠素會吸收紅光和藍光，所以葉子看起來是綠色。' };
   for (const [lang, text] of Object.entries(src)) { const qs = offlineQuiz(text, { count: 4 }); assert.ok(qs.length >= 2, `${lang} 只出了 ${qs.length} 題`); for (const q of qs) if (q.type === 'choice' && q.options.length > 2) assert.ok(text.includes(q.options[q.answer]), `${lang} ${q.options[q.answer]}`); }
   assert.throws(() => offlineQuiz('太短'), /至少/);
@@ -55,4 +54,12 @@ test('課文講解：日文活用形、韓文助詞、英文變化都查得到�
   assert.equal(tokensOf('昨日、友達と会った。', 'ja', ja).map((x) => x.t).join(''), '昨日、友達と会った。');
   assert.deepEqual(findPatterns('宿題を忘れてしまったので、先生に聞いてみます。', 'ja').map((p) => p.form), ['〜てしまう', '〜てみる']); assert.ok(findPatterns('집에 오자마자 잤어요.', 'ko').some((p) => p.form === '-자마자')); assert.ok(findPatterns('If I had time, I would go.', 'en').some((p) => p.form.startsWith('if')));
   assert.deepEqual(paragraphsOf('一段\n\n二段\n還是二段'), ['一段', '二段\n還是二段']);
+});
+
+test('檢討考卷與跟讀：題號照順序切、內文的年份不算題號；跟讀標出沒聽到的字，漢字假名兩種寫法都認', () => {
+  const text = '期中考\n1. 下列何者正確？\n(A) 甲 (B) 乙\n2. 民國 38 年\n1949 年發生什麼事？\n3、請說明原因。';
+  assert.deepEqual(splitPaper(text).map((q) => [q.no, q.text.split('\n').length]), [[1, 2], [2, 2], [3, 1]]);
+  assert.deepEqual(checkItems({ items: [{ no: 1, q: '下列何者正確？ (A) 甲 (B) 乙', right: false }, { no: 9, q: '這題是模型自己編的' }] }, text).map((x) => [x.no, x.right]), [[1, false]]);
+  const r = compareSaid('I like green tea.', 'i like tea', 'en'); assert.equal(r.percent, 75); assert.deepEqual(r.parts.filter((x) => x.hit === false).map((x) => x.t), ['green']);
+  assert.equal(compareSaid('水を飲みます。', 'みずをのみます', 'ja', 'みずをのみます。').percent, 100);
 });

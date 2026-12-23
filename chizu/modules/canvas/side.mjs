@@ -38,7 +38,7 @@ function Versions({ s }) {
   const [list, , again] = useAsync(() => { s.flush(); return versionsOf(s.id); }, [s.id]);
   if (!list) return html`<${Skeleton} lines=${4} />`;
   const keep = async () => { s.flush(); await snapshot(s.id, '自己留的', { force: true }); toast('留了一份', { icon: 'check' }); again(); };
-  const back = async (v) => { if (!(await confirm({ title: '回到這個版本？', text: '現在的樣子也會先留一份，隨時可以再換回來。', ok: '回到這裡' }))) return; s.flush(); await snapshot(s.id, '還原前', { force: true }); await restoreVersion(s.id, v.key); s.surface?.fit(); toast('已經換回來了', { icon: 'history' }); again(); };
+  const back = async (v) => { if (!(await confirm({ title: '回到這個版本？', text: '現在的樣子也會先留一份，隨時可以再換回來。', ok: '回到這裡' }))) return; s.flush(); await restoreVersion(s.id, v.key); s.surface?.fit(); toast('已經換回來了', { icon: 'history' }); again(); };
   return html`<div class="cn-vers"><${Btn} block icon="plus" onClick=${keep}>留下現在的樣子</${Btn}>${list.length ? list.slice(0, 40).map((v) => html`<button type="button" class="cn-ver" key=${v.key} onClick=${() => back(v)}><${Thumb} doc=${v.data?.doc || { nodes: [], edges: [] }} px=${110} /><span><b>${fmtAgo(v.at)}</b><small>${v.label || v.reason}・${v.data?.doc?.nodes?.length || 0} 個物件</small></span></button>`) : html`<p class="cn-hint">編輯的時候會自動留版本，也可以自己留</p>`}</div>`;
 }
 const VIEWS = { layers: ['圖層', Layers], find: ['找字', Find], marks: ['位置', Marks], versions: ['版本', Versions] };

@@ -2,7 +2,7 @@
 import { blobs } from '../../core/blobs.mjs';
 import { toast } from '../../core/ui.mjs';
 import { imageSize } from '../../canvas/surface.mjs';
-import { convert, detect } from './convert.mjs';
+import { convert, detect, tame } from './convert.mjs';
 import { readText, isMermaid, hasArrow, toDoc, isEmptyDiagram, mindDoc } from './diagram/index.mjs';
 
 const BIG = 60 * 1024 * 1024, name = (f) => f.name.replace(/\.[^.]+$/, '');
@@ -30,8 +30,9 @@ export function outline(text) {
   return root.children.length === 1 ? root.children[0] : { ...root, text: '中心主題' };
 }
 const fromProject = (json) => { if (!Array.isArray(json.doc?.nodes)) throw friendly('這個專案檔裡沒有畫布的內容'); return { title: json.title || '', mode: json.mode, doc: { nodes: json.doc.nodes, edges: json.doc.edges || [] }, files: json.files || {}, notes: [], own: true }; };
-async function settle({ doc, files, own }) {
-  const ids = new Map(); for (const [key, url] of Object.entries(files)) { try { ids.set(key, await blobs.put(await dataBlob(url), { name: '圖片' })); } catch (e) { console.warn('圖片讀不出來', e); } }
+async function settle({ doc: raw, files, own }) {
+  const doc = tame(raw);
+  const ids = new Map(); for (const [key, url] of Object.entries(files)) { if (!/^data:/.test(url)) continue; try { ids.set(key, await blobs.put(await dataBlob(url), { name: '圖片' })); } catch (e) { console.warn('圖片讀不出來', e); } }
   // 專案檔裡存的是原本的檔案代號，換成這台裝置上新存的
   const swap = (v) => (typeof v === 'string' ? ids.get(v) || v : Array.isArray(v) ? v.map(swap) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v);
   return { nodes: doc.nodes.map((n) => (own ? { ...n, data: swap(n.data) } : n.data?.file ? { ...n, data: { ...n.data, file: undefined, blobId: ids.get(n.data.file) } } : n)), edges: doc.edges };

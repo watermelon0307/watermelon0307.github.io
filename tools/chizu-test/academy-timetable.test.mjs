@@ -14,14 +14,11 @@ test('一行一堂課的幾種常見寫法', () => {
   const r = readTimetable('週一 3-4 日文會話 E301\n備註：第一週不上課\n週三 1 體育', PERIODS); assert.equal(r.slots.length, 2); assert.deepEqual(r.left, ['備註：第一週不上課']);
 });
 
-test('從試算表複製的表格：連堂合成一堂，星期與節次對得上', () => {
+test('從試算表複製的表格、照片的文字框：連堂合成一堂，星期與節次對得上', () => {
   const t = ['節次\t一\t二\t三\t四\t五', '1\t國文 A101\t\t英文 B203 林老師\t\t', '2\t國文 A101\t\t\t\t體育', '3\t\t\t\t\t'].join('\n'), r = readTimetable(t, PERIODS);
   assert.equal(r.by, 'table'); assert.deepEqual(r.slots.map(pick), [['國文', 1, '08:10', '10:00', 'A101', '', 'every'], ['英文', 3, '08:10', '09:00', 'B203', '林老師', 'every'], ['體育', 5, '09:10', '10:00', '', '', 'every']]);
-});
-
-test('照片的文字框：依位置放進對的那一欄', () => {
-  const b = (text, x, y) => ({ text, box: { x, y, w: 60, h: 20 } }), r = readBoxes([b('週一', 100, 0), b('週二', 200, 0), b('週三', 300, 0), b('1', 10, 50), b('2', 10, 100), b('國文', 100, 45), b('A101', 100, 65), b('體育', 305, 100)], PERIODS);
-  assert.deepEqual(r.slots.map((s) => [s.title, s.day, s.from, s.room]), [['國文', 1, '08:10', 'A101'], ['體育', 3, '09:10', '']]);
+  const b = (text, x, y) => ({ text, box: { x, y, w: 60, h: 20 } }), boxes = readBoxes([b('週一', 100, 0), b('週二', 200, 0), b('週三', 300, 0), b('1', 10, 50), b('2', 10, 100), b('國文', 100, 45), b('A101', 100, 65), b('體育', 305, 100)], PERIODS);
+  assert.deepEqual(boxes.slots.map((s) => [s.title, s.day, s.from, s.room]), [['國文', 1, '08:10', 'A101'], ['體育', 3, '09:10', '']]);
 });
 
 test('單雙週：第一次上課的日期、重複規則、第幾週', () => {

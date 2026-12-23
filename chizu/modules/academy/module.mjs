@@ -7,7 +7,7 @@ const tool = (name, title, icon, perm, desc, params, more = {}) => ({ name, titl
 const go = (h) => () => import('../../core/router.mjs').then((m) => m.go(h));
 const slot = obj({ day: num('星期幾，1 是星期一、7 是星期日'), from: str('開始時間 HH:mm'), to: str('結束時間 HH:mm'), periods: str('第幾節，例如 3-4；有 from、to 就不用給'), parity: { type: 'string', enum: ['every', 'odd', 'even'], description: '每週、單週、雙週' }, room: str('教室') }, ['day']);
 const vars = [{ id: 'course', label: '科目', type: 'text' }, { id: 'topic', label: '今天的主題', type: 'text' }];
-const h = (text) => ({ type: 'heading', level: 2, text }), p = (text = '') => ({ type: 'paragraph', text }), li = (text = '') => ({ type: 'bullet', text }), td = (text = '') => ({ type: 'todo', text, done: false });
+const block = (type, content = '', more) => ({ id: 'b_' + Math.random().toString(36).slice(2, 10), type, content, indent: 0, ...more }), h = (t) => block('heading', t, { level: 2 }), p = () => block('paragraph'), li = () => block('bullet'), td = () => block('checkbox', '', { checked: false });
 
 export default defineModule({
   id: 'academy', name: '學院', en: 'Academy', icon: 'graduation-cap', tint: 'taro', group: 'learn', order: 1, base: import.meta.url, desc: '課表、作業、考試、語言與教材', keywords: 'JLPT TOPIK 日文 韓文 英文 考試 作業 課表 錯題 教材 讀書 自習 面試 口說',

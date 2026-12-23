@@ -8,6 +8,7 @@ import { RepoError } from './repo.mjs';
 import { sha256, utf8, gzip, steadyId } from './bytes.mjs';
 
 const HOUR = 3600000, DAY = 24 * HOUR, PART = 1.5e6, MARK_DAYS = 90, GONE_DAYS = 180, GAP_DAYS = 14;
+const BAD = new Set(['notfound', 'broken']), HALF_DAYS = 3;                              // 放到一半的完整一份：兩天內接著放，三天後當成沒用的清掉
 const code = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b & 31]).join('');
 const sigOf = (o) => `${o.updatedAt}|${o.version}|${o.rev ?? ''}`;
 const editsOf = (o) => (typeof o.version === 'string' ? o.rev : o.version) || 0;
@@ -81,26 +82,29 @@ export class Engine {
     const { meta, repo } = this, mine = await repo.name(meta.dev), bases = [];
     for (const h of list) {
       const old = meta.heads[h.name]; if (old && h.etag && old.etag === h.etag) continue;
-      const head = await repo.readJson(repo.headAt(h.name));
+      // 一張小卡壞了，不要讓大家都停住：自己的重放一張，別台的先用上次看到的
+      let head; try { head = await repo.readJson(repo.headAt(h.name)); } catch (e) { if (!BAD.has(e.code)) throw e; if (h.name === mine) this.asked = true; continue; }
       if (h.name === mine) {
         // 整台複製到另一台（換機、還原系統備份）時，兩台會用同一個代號：每次放都換暗號，看到不是自己寫的就知道
         if (head.tag !== meta.tag && head.tag !== meta.next) { await this.rename(); throw new RepoError('這台裝置的代號和另一台一樣', 'twin'); }
         meta.sent = Math.max(meta.sent, head.seq); meta.pending = meta.pending.filter((p) => p.seq > head.seq);
-      } else { this.tick(head.at); if ((head.want?.[meta.dev] || 0) > (meta.base?.vector[meta.dev] || 0)) this.asked = true; }
-      meta.heads[h.name] = { etag: h.etag, dev: head.device, name: head.name, seq: head.seq, at: head.at, base: head.base, late: head.late || [] }; if (head.base) bases.push(head.base);
+      } else this.tick(head.at);
+      meta.heads[h.name] = { etag: h.etag, dev: head.device, name: head.name, seq: head.seq, at: head.at, base: head.base, late: head.late || [], want: head.want || null, bad: head.bad || null }; if (head.base) bases.push(head.base);
     }
     if (meta.heads[mine] && !list.some((h) => h.name === mine)) this.asked = true;         // 自己的卡片不見了：重放一份完整的
     if (!meta.base && !list.length) return;
-    const best = [meta.base, ...bases].filter(Boolean).sort(newer)[0], before = new Map();
-    if (best && best.id !== meta.base?.id) await this.adopt(best, before);
+    const before = new Map(); await this.catchUp(bases, before);
+    if (!meta.base && this.out.broken) throw new RepoError('放在這裡的內容讀不出來', 'broken', ['在還有內容的那台裝置打開芝芝，到「檢查備份能不能還原」檢查一次，再按「從這台補上去」']);
     if (!meta.base) throw new RepoError('另一台還在放第一份，等它放完再試', 'wait', ['讓另一台的芝芝開著，直到它顯示已備份']);
+    // 別台說它少了我放的東西，或是讀不出我這一份：重放一份完整的
+    if (Object.values(meta.heads).some((h) => { const n = h.want?.[meta.dev] || 0; return h.dev !== meta.dev && ((n > (meta.base.vector[meta.dev] || 0) && n <= meta.sent) || (h.bad && h.bad === meta.base.id)); })) this.asked = true;
     // 依序讀每台還沒看過的變更檔；某一台少了一個就先停在那裡，不影響其他台
     const got = [], todo = Object.values(meta.heads).flatMap((h) => Array.from({ length: Math.max(0, Math.min(h.seq, h.dev === meta.dev ? meta.sent : h.seq) - (meta.vector[h.dev] || 0)) }, (_, i) => [h.dev, (meta.vector[h.dev] || 0) + i + 1])), stuck = new Set();
     for (const [i, [dev, n]] of todo.entries()) {
       if (stuck.has(dev)) continue; this.report({ text: '讀別台的改動', at: 0.1 + 0.3 * (i / todo.length) });
       try { got.push(await repo.readJson(await repo.changeAt(dev, n))); meta.vector[dev] = n; } catch (e) { if (e.code !== 'notfound' && e.code !== 'broken') throw e; this.missed(dev, n, stuck); }
     }
-    if (!this.out.gap) meta.want = null;
+    if (!this.out.gap) meta.want = null; else if (this.out.broken && meta.want.bad !== this.out.broken) Object.assign(meta.want, { bad: this.out.broken, told: false });
     for (const f of got.sort((a, b) => a.at - b.at)) {
       this.tick(f.at); meta.since.files++;
       f.changes.forEach((c, i) => { const row = this.rows.get(c.id) || { id: c.id, kind: c.kind, b: null, c: [], s: null }; this.rows.set(c.id, row); if (!before.has(c.id)) before.set(c.id, row.held ? row.l : row.s); this.add(row, { ...c, d: f.device, n: f.seq, at: f.at, i, k: f.seen }); });
@@ -111,10 +115,16 @@ export class Engine {
     if (before.size) await this.apply(before); else await this.save();
     this.out.pulled += got.reduce((n, f) => n + f.changes.length, 0);
   }
+  // 換到最新的底稿。那一份讀不出來也不要卡住：本來就有的照舊用自己的，並重放一份完整的；第一次加入的往前找一份讀得出來的，再接上後來的改動
+  async catchUp(bases, before) {
+    const { meta, repo } = this, tried = new Set(), attempt = async (b) => { tried.add(b.id); try { await this.adopt(b, before); return true; } catch (e) { if (!BAD.has(e.code)) throw e; this.asked = true; this.out.broken ||= b.id; return false; } };
+    for (const b of [meta.base, ...bases].filter(Boolean).sort(newer)) if (b.id === meta.base?.id || (!tried.has(b.id) && (await attempt(b)))) return;
+    for (const id of (await repo.points()).filter((x) => pointTime(x) && !tried.has(x)).sort().reverse()) if (await attempt({ id })) return;
+  }
   // 少了別台的一個檔案：先停在那裡，請那一台補一份完整的；等了兩個星期還沒有，就跳過它
   missed(dev, n, stuck) {
     const { meta } = this, old = meta.want; if (old?.dev !== dev || old.seq !== n) meta.want = { dev, seq: n, at: this.now(), told: false };
-    else if (this.now() - old.at > GAP_DAYS * DAY) { meta.vector[dev] = n; meta.want = null; }
+    else if (this.now() - old.at > GAP_DAYS * DAY) { meta.vector[dev] = n; meta.want = null; meta.skips = { ...meta.skips, [dev]: n }; }
     if (meta.want) { stuck.add(dev); this.out.gap = { device: Object.values(meta.heads).find((h) => h.dev === dev)?.name || '', seq: n }; }
   }
   // 換一個新的代號；還沒放上去的改動改掛在新代號下
@@ -127,7 +137,9 @@ export class Engine {
   /** 換成比較新的那份底稿。自己算得出來就不用下載 */
   async adopt(base, before) {
     const { meta, repo, rows } = this, index = await repo.readJson(repo.baseAt(base.id, 0)), v = index.vector, root = index.root || index.id;
-    const kin = meta.base?.root === root, set = () => { meta.base = { id: base.id, at: index.at, vector: v, root, size: index.size }; meta.since = { files: 0, bytes: 0 }; };
+    // 做那一份的裝置跳過了一個讀不到的改動，而這台看過：少掉的不是有人刪的，也要列出來讓人選
+    const short = Object.entries(index.skips || {}).some(([d, n]) => (meta.vector[d] || 0) >= n && (meta.skips?.[d] || 0) < n);
+    const kin = meta.base?.root === root && !short, set = () => { meta.base = { id: base.id, at: index.at, vector: v, root, size: index.size }; meta.since = { files: 0, bytes: 0 }; meta.skips = index.skips || null; };
     // 不是同一份長出來的（兩台同時第一次放）：這台記得的不算共同的上一版，不一樣的要列出來讓人選
     const keep = (row, s) => { if (!before.has(row.id)) before.set(row.id, !kin ? null : row.held ? row.l : s); };
     if (meta.base && index.prev === meta.base.id && Object.entries(v).every(([d, n]) => (meta.vector[d] || 0) >= n)) {
@@ -177,7 +189,7 @@ export class Engine {
   }
 
   // ── 放上去 ──
-  headCard() { const { meta } = this; return { type: 'chizu.device', version: 1, device: meta.dev, tag: meta.next, name: this.name, seq: meta.sent, at: meta.clock, base: meta.base, seen: meta.vector, ...(meta.want ? { want: { [meta.want.dev]: meta.want.seq } } : {}), ...(meta.late?.length ? { late: meta.late } : {}) }; }
+  headCard() { const { meta } = this; return { type: 'chizu.device', version: 1, device: meta.dev, tag: meta.next, name: this.name, seq: meta.sent, at: meta.clock, base: meta.base, seen: meta.vector, ...(meta.want ? { want: { [meta.want.dev]: meta.want.seq } } : {}), ...(meta.want?.bad ? { bad: meta.want.bad } : {}), ...(meta.late?.length ? { late: meta.late } : {}) }; }
   async sendHead(before = []) {
     const { meta, repo } = this, name = await repo.name(meta.dev), path = repo.headAt(name); meta.next = code(12); await this.save();
     const card = { path, data: await repo.pack(this.headCard(), path) }; await repo.send([...before, card], '芝芝同步'); meta.tag = meta.next; if (meta.want) meta.want.told = true;
@@ -213,7 +225,7 @@ export class Engine {
       const list = []; for (const f of group) { const b = await local.blob.get(f.id); if (!b?.blob) { f.have = false; this.moved.add(f.id); continue; } const path = await repo.fileAt(f.hash); list.push({ f, path, data: await repo.sealFile(b.blob, path), blobId: f.id }); }
       await repo.send(list, `芝芝同步：${list.length} 個附件`, { onDone: (x) => { x.f.up = true; this.moved.add(x.f.id); this.out.up++; this.meta.bytes += x.data.size ?? x.data.length; step(x.f, '放上附件'); } }); await this.save();
     };
-    if (repo.batch) for (const g of slices(up, 20e6, (f) => f.size)) await sendOne(g); else await pool(up, 3, (f) => sendOne([f]));
+    if (repo.batch) for (const g of slices(up, 20e6, (f) => f.size)) await sendOne(g); else await pool(up, 3, async (f) => { await repo.ensure(await repo.fileAt(f.hash)); await sendOne([f]); });
     await pool(down, 3, async (f) => {
       const path = await repo.fileAt(f.hash); let bytes; try { bytes = await repo.openFile(await repo.read(path), path); } catch (e) { if (e.code !== 'notfound' && e.code !== 'broken') throw e; this.out.waiting++; return; }    // 另一台還沒放完，下次再拿
       if ((await sha256(bytes)) !== f.hash) { this.out.waiting++; return; }
@@ -235,7 +247,7 @@ export class Engine {
     return age > 20 * HOUR || since.files > 150 || since.bytes > 4e6 || (point && (age > HOUR || (base.size || 0) < 3e6));
   }
   async makeBase() {
-    const { meta, repo } = this; if (!meta.base) { if (meta.pending.length) { meta.sent = meta.seq; meta.pending = []; } }              // 第一份：全部都在底稿裡，不用另外放變更檔
+    const { meta, repo } = this; if (meta.making && this.now() - pointTime(meta.making.id) > 2 * DAY) delete meta.making; if (!meta.base) { if (meta.pending.length) { meta.sent = meta.seq; meta.pending = []; } }              // 第一份：全部都在底稿裡，不用另外放變更檔
     const at = this.tick(), list = [...this.rows.values()].map((row) => ({ row, r: row.c.length ? fold(row) : { s: row.s, dk: row.dk, ek: row.ek } })), live = list.filter((x) => x.r.s).sort((a, b) => (a.row.id < b.row.id ? -1 : 1)), old = at - MARK_DAYS * DAY;
     const making = meta.making ||= { id: `${iso(at).slice(0, 19).replace(/[-:]/g, '')}-${code(6)}`, done: {} }, parts = [], marks = (k, keep) => Object.fromEntries(list.filter((x) => x.r[k] && keep(x)).map((x) => [x.row.id, [x.r[k].d, x.r[k].n, x.r[k].i, x.r[k].at || at]]));
     const kinds = [...new Set(live.map((x) => x.r.s.kind))].sort(), content = kinds.flatMap((kind) => slices(live.filter((x) => x.r.s.kind === kind).map((x) => x.r.s)).map((objects) => ({ type: 'chizu.backup', version: 1, kind, objects })));
@@ -245,7 +257,7 @@ export class Engine {
       if (making.done[name]?.hash !== hash) { const data = await repo.pack(part, path); await repo.send([{ path, data }], '芝芝同步：完整的一份'); making.done[name] = { hash, size: data.length }; await this.save(); }
       parts.push({ name, kind: part.kind || 'files', n: (part.objects || part.files).length, hash, size: making.done[name].size });
     }
-    const vector = { ...meta.vector, ...(meta.sent ? { [meta.dev]: meta.sent } : {}) }, size = parts.reduce((n, p) => n + p.size, 0), root = meta.base?.root || making.id, index = { type: 'chizu.base', version: 1, id: making.id, root, prev: meta.base?.id || null, device: this.name, at, vector, count: live.filter((x) => !x.r.s.deletedAt).length, kinds: Object.fromEntries(kinds.map((k) => [k, live.filter((x) => x.r.s.kind === k && !x.r.s.deletedAt).length])), files: files.length, size, parts, digest: digestOf(live.map((x) => x.r.s)), gone: marks('dk', (x) => !x.r.s && (x.r.dk.at || at) > at - GONE_DAYS * DAY), dels: marks('dk', (x) => x.r.s), edits: marks('ek', (x) => x.r.s && (x.r.ek.at || at) > old) };
+    const vector = { ...meta.vector, ...(meta.sent ? { [meta.dev]: meta.sent } : {}) }, size = parts.reduce((n, p) => n + p.size, 0), root = meta.base?.root || making.id, index = { type: 'chizu.base', version: 1, id: making.id, root, prev: meta.base?.id || null, device: this.name, at, vector, ...(meta.skips ? { skips: meta.skips } : {}), count: live.filter((x) => !x.r.s.deletedAt).length, kinds: Object.fromEntries(kinds.map((k) => [k, live.filter((x) => x.r.s.kind === k && !x.r.s.deletedAt).length])), files: files.length, size, parts, digest: digestOf(live.map((x) => x.r.s)), gone: marks('dk', (x) => !x.r.s && (x.r.dk.at || at) > at - GONE_DAYS * DAY), dels: marks('dk', (x) => x.r.s), edits: marks('ek', (x) => x.r.s && (x.r.ek.at || at) > old) };
     const path = repo.baseAt(making.id, 0), data = await repo.pack(index, path); meta.base = { id: index.id, at, vector, root, size }; delete meta.making;
     await this.sendHead([{ path, data }]);                                             // 目錄最後才放：看得到目錄，內容就一定齊了
     for (const { row, r } of list) if (row.c.length || row.b !== r.s) Object.assign(this.touch(row), { b: r.s, c: [], dk: r.dk, ek: r.ek, s: r.s });
@@ -255,12 +267,13 @@ export class Engine {
   // ── 整理：還原點最近七天每份都留，兩個月內每週留一份，之後每月一份。規則固定，哪一台來做結果都一樣；變更檔只刪自己的 ──
   async tidy() {
     const { meta, repo } = this, now = this.now(); if (!meta.base || now - (meta.tidyAt || 0) < DAY) return; meta.tidyAt = now;
-    const slot = (p) => { const age = (now - p.at) / DAY; return age < 7 ? p.id : age < 60 ? 'w' + Math.floor(p.at / (7 * DAY)) : 'm' + iso(p.at).slice(0, 7); }, best = new Map(), points = (await repo.list(repo.at('底稿'))).filter((f) => f.dir).map((f) => ({ id: f.name, at: pointTime(f.name) })).filter((p) => p.at).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
-    for (const p of points) best.set(slot(p), p); const keep = new Set([...best.values()].map((p) => p.id).concat(meta.base.id, Object.values(meta.heads).map((h) => h.base?.id)));
-    for (const p of points.filter((x) => !keep.has(x.id))) await repo.remove(repo.at('底稿', p.id));
-    meta.points = meta.points.filter((p) => keep.has(p.id));
-    const old = meta.mine.filter((x) => x.n <= (meta.base.vector[meta.dev] || 0) && now - x.at > 14 * DAY); for (const x of old.slice(0, 200)) await repo.remove(await repo.changeAt(meta.dev, x.n));
-    meta.mine = meta.mine.filter((x) => !old.slice(0, 200).includes(x));
+    const slot = (p) => { const age = (now - p.at) / DAY; return age < 7 ? p.id : age < 60 ? 'w' + Math.floor(p.at / (7 * DAY)) : 'm' + iso(p.at).slice(0, 7); }, best = new Map(), points = (await repo.points()).map((id) => ({ id, at: pointTime(id) })).filter((p) => p.at).sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
+    for (const p of points) best.set(slot(p), p); const keep = new Set([...best.values()].map((p) => p.id).concat(meta.base.id, Object.values(meta.heads).map((h) => h.base?.id))), drop = points.filter((p) => !keep.has(p.id)).map((p) => p.id);
+    // 放到一半就沒有下文的也清掉。Google 雲端硬碟的空資料夾刪不掉，清過的記起來，不用每天再看
+    const whole = new Set(points.map((p) => p.id)), swept = new Set(meta.swept), half = (await repo.list(repo.at('底稿'))).filter((f) => f.dir && !whole.has(f.name) && !swept.has(f.name) && pointTime(f.name) && now - pointTime(f.name) > HALF_DAYS * DAY).map((f) => f.name);
+    const old = meta.mine.filter((x) => x.n <= (meta.base.vector[meta.dev] || 0) && now - x.at > 14 * DAY).slice(0, 200), changes = []; for (const x of old) changes.push(await repo.changeAt(meta.dev, x.n));
+    await repo.dropBases([...drop, ...half], changes); meta.swept = [...swept, ...drop, ...half].slice(-400);
+    meta.points = meta.points.filter((p) => keep.has(p.id)); meta.mine = meta.mine.filter((x) => !old.includes(x));
   }
 }
 /** 還原點的編號前面就是時間：20260501T080000-xxxxxx */

@@ -11,7 +11,7 @@ import { Btn, IconBtn, Icon, Input, Options, Empty, Skeleton, Spinner, Field, me
 import * as L from './logic.mjs';
 import * as S from './steps.mjs';
 import { currentGo, startGo, endGo, touch, patchGo, closeStretch, paused, startFive, pauseFive, resumeFive, fiveLeft, careOf } from './state.mjs';
-import { candidates } from './plan.mjs';
+import { upNext } from './plan.mjs';
 import { parseLine } from './quick.mjs';
 import { saveTasks } from './add.mjs';
 import { Tick, short } from './list.mjs';
@@ -30,7 +30,7 @@ const Bar = ({ onClose, title, onTitle, more }) => html`<header class="tk-go-h">
 
 // ---------- 挑一件 ----------
 function Pick({ query, leave }) {
-  const pane = usePane(), g = currentGo(), was = g && store.get(g.taskId), [other, setOther] = useState(!!query.new), list = candidates().filter((t) => t.id !== was?.id).slice(0, 5), [text, setText] = useState(query.text || ''), [pick, setPick] = useState(null), [mode, setMode] = useState(MODES.some((m) => m.v === query.mode) ? query.mode : g?.mode || 'steps'), [err, setErr] = useState(''), box = useRef(), cur = text.trim() ? null : pick || list[0]?.id;
+  const pane = usePane(), g = currentGo(), was = g && store.get(g.taskId), [other, setOther] = useState(!!query.new), list = upNext().filter((t) => t.id !== was?.id).slice(0, 5), [text, setText] = useState(query.text || ''), [pick, setPick] = useState(null), [mode, setMode] = useState(MODES.some((m) => m.v === query.mode) ? query.mode : g?.mode || 'steps'), [err, setErr] = useState(''), box = useRef(), cur = text.trim() ? null : pick || list[0]?.id;
   if (was && !other) return html`<div class="tk-go"><${Bar} onClose=${leave} /><${Again} t=${was} at=${g.at} onGo=${() => pane.go('#/tasks/go/' + was.id)}><${Btn} kind="plain" onClick=${() => setOther(true)}>換一件做</${Btn}></${Again}></div>`;
   const start = () => { let id = cur; if (text.trim()) { const p = parseLine(text); [id] = saveTasks([{ title: p.title || text.trim(), data: { ...p.data, start: p.data.start || (p.data.due ? null : today()) } }]); } if (!id) { setErr('先寫一件想完成的事，再小都可以。'); box.current?.focus(); return; } startGo(id, { mode }); pane.go('#/tasks/go/' + id); };
   return html`<div class="tk-go"><${Bar} onClose=${leave} /><div class="tk-go-m"><div class="tk-go-c tk-go-p"><h1>今天想完成什麼？</h1>
@@ -83,7 +83,7 @@ function AllDone({ t, busy, make, finish, leave }) {
     <div class="tk-go-f"><${Btn} kind="primary" size="l" block icon="check" onClick=${finish}>這件事完成了</${Btn}><div class="tk-go-2">${sk.length > 0 ? html`<${Btn} size="l" onClick=${() => { S.retrySkipped(t.id); touch(); }}>做跳過的</${Btn}>` : html`<${Btn} size="l" onClick=${leave}>先到這裡</${Btn}>`}<${Btn} size="l" busy=${!!busy} onClick=${() => make({ more: true })}>再拆幾步</${Btn}></div></div>`;
 }
 function Done({ t, spent, leave, undo }) {
-  const pane = usePane(), next = candidates().find((x) => x.id !== t.id);
+  const pane = usePane(), next = upNext().find((x) => x.id !== t.id);
   return html`<div class="tk-go-m"><div class="tk-go-c tk-go-end"><span class="tk-big-ck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.5l3.6 3.6 7.4-8" /></svg></span><h1>完成了</h1><p class="tk-go-x">${t.title}${spent >= 1 ? html`<br />花了 ${fmtDuration(spent)}` : ''}</p><button type="button" class="tk-undo" onClick=${undo}>其實還沒做完</button></div></div>
     <div class="tk-go-f">${next ? html`<${Btn} kind="primary" size="l" block onClick=${() => { startGo(next.id); pane.go('#/tasks/go/' + next.id, { replace: true }); }}>接著做「${short(next.title, 12)}」</${Btn}><${Btn} kind="plain" onClick=${leave}>先休息</${Btn}>` : html`<${Btn} kind="primary" size="l" block onClick=${leave}>好</${Btn}>`}</div>`;
 }

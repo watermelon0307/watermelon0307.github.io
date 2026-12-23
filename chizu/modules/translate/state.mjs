@@ -19,7 +19,7 @@ export async function run() {
   put({ busy: true, loading: 0, error: null, more: null });
   try {
     const out = await translate({ text: s.text, from: from || 'auto', to, tone: s.tone, way: s.way || undefined, signal: mine.signal, onLoad: (p) => ctl === mine && put({ loading: p }), onText: (text) => ctl === mine && put({ out: { text, from, to, part: true } }) }); if (ctl !== mine) return;
-    put({ out, busy: false, loading: 0 }); later = setTimeout(() => remember(s.text, out), 1800); if (out.by.way !== 'same' && s.text.length <= 160 && settings.peek('translate.detail', true) && await modelFor()) look();
+    put({ out: { ...out, src: s.text }, busy: false, loading: 0 }); later = setTimeout(() => remember(s.text, out), 1800); if (out.by.way !== 'same' && s.text.length <= 160 && settings.peek('translate.detail', true) && await modelFor()) look();
   } catch (e) { if (ctl !== mine || e.name === 'AbortError' || mine.signal.aborted) return; put({ busy: false, loading: 0, error: e, out: null }); }
 }
 /** 讀音、逐字對照、另一種說法 */

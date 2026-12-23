@@ -8,7 +8,7 @@ import { Btn, Icon, Input, Spinner, toast } from '../../core/ui.mjs';
 import * as L from './logic.mjs';
 import * as S from './steps.mjs';
 import { startGo, endGo, touch, startFive, patchGo } from './state.mjs';
-import { candidates, minutesFor } from './plan.mjs';
+import { upNext, minutesFor } from './plan.mjs';
 import { short } from './list.mjs';
 
 const KINDS = [{ id: 'start', icon: 'compass', label: '不知道怎麼開始' }, { id: 'big', icon: 'arrows-out', label: '這一步太大了' }, { id: 'miss', icon: 'puzzle-piece', label: '缺東西，或在等人' }, { id: 'mood', icon: 'cloud', label: '現在不想做' }, { id: 'drift', icon: 'wind', label: '一直分心' }];
@@ -46,7 +46,7 @@ function Miss({ t, close }) {
   return html`<${Frame} title="缺了什麼？" foot=${html`<${Btn} kind="primary" size="l" block onClick=${() => { S.insertStep(t.id, [{ title: `先拿到${x}`, minutes: 5 }]); touch(); close(); }}>我自己去準備</${Btn}><${Btn} size="l" block onClick=${wait}>在等別人給</${Btn}>`}><div class="tk-wz-in"><${Input} auto value=${v} onInput=${setV} placeholder="例如：去年的報表" aria-label="缺了什麼" /><${Input} value=${who || ''} onInput=${setWho} icon="user" placeholder="在等誰（不一定要填）" aria-label="在等誰" /></div></${Frame}>`;
 }
 function Mood({ t, close, leave }) {
-  const pane = usePane(), easy = candidates().filter((x) => x.id !== t.id).map((x) => ({ x, m: minutesFor(x) })).sort((a, b) => a.m - b.m)[0];
+  const pane = usePane(), easy = upNext().filter((x) => x.id !== t.id).map((x) => ({ x, m: minutesFor(x) })).sort((a, b) => a.m - b.m)[0];
   const rows = [{ icon: 'timer', label: '只做五分鐘就好', sub: '五分鐘後想停就停', run: () => { patchGo({ mode: 'five' }); startFive(); close(); } }, easy && { icon: 'arrows-left-right', label: '先換一件輕鬆的', sub: `${short(easy.x.title, 16)}，約 ${easy.m} 分鐘`, run: () => { startGo(easy.x.id); pane.go('#/tasks/go/' + easy.x.id, { replace: true }); } }, { icon: 'moon', label: '明天再做', sub: '做到哪裡會記著', run: () => { L.moveTo([t.id], addDays(today(), 1)); endGo(); toast('排到明天了', { undo: true, icon: 'moon' }); leave(); } }].filter(Boolean);
   return html`<div class="tk-go-m"><div class="tk-go-c"><h1>不想做的時候，可以這樣</h1><div class="tk-why">${rows.map((r) => html`<button type="button" key=${r.label} onClick=${r.run}><${Icon} n=${r.icon} /><span><b>${r.label}</b><small>${r.sub}</small></span><${Icon} n="caret-right" /></button>`)}</div></div></div>`;
 }

@@ -20,12 +20,12 @@ function linesOf(items) {
   return out.replace(/\n{2,}/g, '\n');
 }
 async function pdfText(bytes, max = 40) {
-  const lib = await import(LIB + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.mjs'; let doc;
-  try { doc = await lib.getDocument({ data: bytes, cMapUrl: LIB + 'cmaps/', cMapPacked: true, isEvalSupported: false }).promise; } catch (e) { throw oops(e?.name === 'PasswordException' ? '這份 PDF 有密碼。先另存一份沒有密碼的，再加進來。' : '這份 PDF 打不開，檔案可能壞了。', { paste: true }); }
+  const lib = await import(LIB + 'pdf.min.mjs'); lib.GlobalWorkerOptions.workerSrc = LIB + 'pdf.worker.min.mjs'; let task, doc;
+  try { task = lib.getDocument({ data: bytes, cMapUrl: LIB + 'cmaps/', cMapPacked: true, isEvalSupported: false }); doc = await task.promise; } catch (e) { throw oops(e?.name === 'PasswordException' ? '這份 PDF 有密碼。先另存一份沒有密碼的，再加進來。' : '這份 PDF 打不開，檔案可能壞了。', { paste: true }); }
   try {
     const out = []; for (let i = 1; i <= Math.min(doc.numPages, max); i++) { const p = await doc.getPage(i); out.push(linesOf((await p.getTextContent()).items)); p.cleanup(); }
     const text = out.join('\n').trim(); if (!text) throw oops('這份 PDF 是掃描的圖片，裡面沒有文字可以讀。可以把那一頁截圖，用「圖片」加進來。', { paste: true }); return text;
-  } finally { doc.destroy(); }
+  } finally { task.destroy(); }
 }
 
 // ---------- 格子課表：上面是星期，左邊是時間 ----------

@@ -13,9 +13,9 @@ const PLAIN = new Set(['block_document', 'markdown', 'journal']);
 
 // 搜尋結果的那一段，找到的字標亮
 export function Marked({ hit }) {
-  const { snippet: s, marks = [] } = hit, out = []; let at = 0;
-  for (const [a, b] of marks) { if (a < at) continue; out.push(s.slice(at, a), html`<mark>${s.slice(a, b)}</mark>`); at = b; }
-  return html`${out}${s.slice(at)}`;
+  const { snippet: s, marks = [] } = hit, out = [], clean = (t) => t.replace(/\[\[|\]\]|\*\*|==|~~/g, ''); let at = 0;
+  for (const [a, b] of marks) { if (a < at) continue; out.push(clean(s.slice(at, a)), html`<mark>${s.slice(a, b)}</mark>`); at = b; }
+  return html`${out}${clean(s.slice(at))}`;
 }
 const Meta = ({ n, sort, place, most = 2 }) => {
   const t = openTodos(n), tags = (n.tags || []).slice(0, most);

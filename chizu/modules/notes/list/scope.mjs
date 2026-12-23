@@ -1,5 +1,5 @@
 // 左邊選了什麼 → 有哪些筆記、怎麼排、怎麼分段。純資料，畫面在 side、rows、center。
-import { signal, untracked, useEffect, useMemo, useState } from '../../../core/lib.mjs';
+import { signal, untracked, useEffect, useMemo, useRef, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { today, addDays, dateOf, fmtDate, timeOf, fmtRelDay } from '../../../core/time.mjs';
@@ -98,8 +98,16 @@ export function useSettled(value, ms) {
   return v;
 }
 /** 資料變了才重算，而且隔一小段時間才算一次：在右邊打字時，左邊不用每個字都重排一千則 */
+// 兩個分頁並排時一邊只有六百多：清單加筆記兩邊都會擠，改成一層一層
+export const oneColumn = (pane) => pane.size === 'narrow' || pane.width < 640;
+
+let edits = 0; store.on(() => { edits++; });
 export function usePaced(make, deps, ms = 80) {
-  const [tick, bump] = useState(0);
-  useEffect(() => { let t = 0; const off = store.on(() => { t ||= setTimeout(() => { t = 0; bump((n) => n + 1); }, ms); }); return () => { off(); clearTimeout(t); }; }, []);
-  return useMemo(() => untracked(make), [tick, ...deps]);
+  const [tick, bump] = useState(0), seen = useRef(0), out = useMemo(() => { seen.current = edits; return untracked(make); }, [tick, ...deps]);
+  useEffect(() => {
+    let t = 0; const later = () => { t ||= setTimeout(() => { t = 0; bump((n) => n + 1); }, ms); }, off = store.on(later);
+    if (seen.current !== edits) later();              // 剛畫好、還沒開始聽的那一下就有人改了資料（一打開就打字）
+    return () => { off(); clearTimeout(t); };
+  }, []);
+  return out;
 }

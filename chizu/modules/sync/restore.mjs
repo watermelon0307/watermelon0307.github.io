@@ -10,13 +10,14 @@ import { labelOf } from './values.mjs';
 import { Oops } from './bits.mjs';
 
 let opened = null;                                         // 從檔案打開的那一份，換頁回來還在；重新整理就要再選一次
-function Pass({ file, close }) {
+// 不對就留在原地說哪裡不對，不用重來
+function Pass({ label, ok, open, close }) {
   const [pass, set] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const run = async () => { if (!pass || busy) return; setBusy(true); setError(''); try { close(await openFile(file, { password: pass })); } catch (e) { setError(e.message); setBusy(false); } };
-  return html`<div class="cz-form"><${Field} label="匯出時設的通關密語" error=${error}><${Input} type="password" value=${pass} onInput=${set} onEnter=${run} auto aria-label="匯出時設的通關密語" /></${Field}><${Btn} kind="primary" block busy=${busy} disabled=${!pass} onClick=${run}>打開</${Btn}></div>`;
+  const run = async () => { if (!pass || busy) return; setBusy(true); setError(''); try { close(await open(pass)); } catch (e) { setError(e.message); setBusy(false); } };
+  return html`<div class="cz-form"><${Field} label=${label} error=${error}><${Input} type="password" value=${pass} onInput=${set} onEnter=${run} auto aria-label=${label} /></${Field}><${Btn} kind="primary" block busy=${busy} disabled=${!pass} onClick=${run}>${ok}</${Btn}></div>`;
 }
 /** 打開一個備份檔，需要密語就問 → 份或 null */
-export async function openBackup(file) { try { return await openFile(file); } catch (e) { if (e.code !== 'locked') throw e; return (await sheet(({ close }) => html`<${Pass} file=${file} close=${close} />`, { title: '這個檔案有加密', sub: file.name, size: 's' }).done) || null; } }
+export async function openBackup(file) { try { return await openFile(file); } catch (e) { if (e.code !== 'locked') throw e; return (await sheet(({ close }) => html`<${Pass} label="匯出時設的通關密語" ok="打開" open=${(password) => openFile(file, { password })} close=${close} />`, { title: '這個檔案有加密', sub: file.name, size: 's' }).done) || null; } }
 export async function openFrom(pane, file) { const pack = await openBackup(file); if (pack) { opened = pack; pane.go('#/sync/restore/file/' + Date.now().toString(36)); } }
 
 function Points({ only }) {
@@ -45,13 +46,18 @@ function Detail({ from, id }) {
   const c = useMemo(() => pack && compare(pack), [pack]); useEffect(() => { if (c) setSel(new Set([...c.missing, ...c.trashed].map((o) => o.id))); }, [c]);
   if (error) return html`<${Page} title="回到以前" class="sy" back=${up}><${Oops} e=${error}><${Btn} size="s" onClick=${up}>回清單</${Btn}></${Oops}></${Page}>`;
   if (!c) return html`<${Page} title="回到以前" class="sy" back=${up}><div class="sy-wait"><${Spinner} /><p>${run?.text || '讀回內容'}</p>${run && html`<${Progress} value=${run.at || 0} label="進度" />`}</div></${Page}>`;
-  const kind = (o) => kindInfo(o.kind)?.name || '', go = async () => { setBusy(true); try { const r = await restore(pack, { ids: [...sel], report: setRun }); if (pack.vault) await askVault(pack.vault); toast(`放回 ${r.back} 項${r.changed ? `，改回 ${r.changed} 項` : ''}${r.lost?.length ? `。有 ${r.lost.length} 個附件找不到` : ''}`, { undo: r.undo, tone: r.lost?.length ? 'warn' : 'ok' }); up(); } catch (e) { toast(e.message, { tone: 'bad' }); setBusy(false); } };
+  const kind = (o) => kindInfo(o.kind)?.name || '', go = async () => { setBusy(true); try { const r = await restore(pack, { ids: [...sel], report: setRun }); toast(`放回 ${r.back} 項${r.changed ? `，改回 ${r.changed} 項` : ''}${r.lost?.length ? `。有 ${r.lost.length} 個附件找不到` : ''}`, { undo: r.undo, tone: r.lost?.length ? 'warn' : 'ok' }); up(); } catch (e) { toast(e.message, { tone: 'bad' }); setBusy(false); } };
   const nothing = !c.missing.length && !c.trashed.length && !c.changed.length;
   return html`<${Page} title=${pack.at ? when(pack.at) : pack.label} note=${pack.at ? pack.label : ''} class="sy" back=${up} foot=${nothing ? null : html`<div class="sy-foot"><${Btn} kind="primary" size="l" busy=${busy} disabled=${!sel.size} onClick=${go}>${sel.size ? `放回 ${sel.size} 項` : '選要放回的'}</${Btn}></div>`}>
-    ${nothing ? html`<${Empty} icon="circle-check" title="和現在一樣" text=${`這一份的 ${c.same} 項，現在都還在，也沒有改過。`} action=${pack.vault ? html`<${Btn} onClick=${() => askVault(pack.vault)}>放回密碼箱</${Btn}>` : null} />` : html`<p class="sy-say">${[c.same && `${c.same} 項和現在一樣`, c.extra.length && `${c.extra.length} 項是之後才有的，不會動`].filter(Boolean).join('，')}。放之前會先留一個還原點。</p>`}
+    ${nothing ? html`<${Empty} icon="circle-check" title=${c.same ? '和現在一樣' : '這一份是空的'} text=${c.same ? `這一份的 ${c.same} 項，現在都還在，也沒有改過。` : '裡面沒有可以放回來的內容。'}/>` : html`<p class="sy-say">${[[c.same && `${c.same} 項和現在一樣`, c.extra.length && `${c.extra.length} 項是之後才有的，不會動`].filter(Boolean).join('，'), '放之前會先留一個還原點'].filter(Boolean).join('。')}。</p>`}
+    ${pack.short && html`<${Note} tone="warn" icon="circle-alert">有一部分讀不到，這裡可能不是最新的。</${Note}>`}
     ${c.missing.length > 0 && html`<${Group} title="現在沒有了" list=${c.missing} sel=${sel} setSel=${setSel} sub=${kind} />`}${c.trashed.length > 0 && html`<${Group} title="在垃圾桶裡" list=${c.trashed} sel=${sel} setSel=${setSel} sub=${kind} />`}
     ${c.changed.length > 0 && html`<${Group} title="後來改過" note="勾起來的會改回當時的樣子。" list=${c.changed} get=${(x) => x.then} sel=${sel} setSel=${setSel} sub=${(x) => `${kind(x.then)}・${[...new Set(x.keys.map((k) => labelOf(x.then, k)))].slice(0, 3).join('、')}不一樣`} />`}
+    ${pack.vaults?.length > 0 && html`<${Section} title="密碼箱"><${List}>${pack.vaults.map((v, i) => html`<${Row} key=${i} icon="key-round" title=${v.device ? `「${v.device}」的密碼箱` : '這一份裡面有密碼箱'} sub=${`${v.device ? `${when(v.at)}・` : ''}要用當時的主密碼打開`} end=${html`<${Btn} size="s" onClick=${() => askVault(v.text)}>放回</${Btn}>`} />`)}</${List}></${Section}>`}
   </${Page}>`;
 }
-async function askVault(text) { const pass = await prompt({ title: '這一份裡面有密碼箱', text: '輸入密碼箱的主密碼就會併進來。', type: 'password', placeholder: '主密碼', ok: '放回密碼箱' }); if (!pass) return; const { restoreVault } = await import('../vault/io.mjs'); try { const r = await restoreVault(text, { password: pass }); toast(`密碼箱放回 ${r.added} 筆，更新 ${r.updated} 筆`, { tone: 'ok' }); } catch (e) { toast(e.message, { tone: 'bad' }); } }
+async function askVault(text) {
+  const r = await sheet(({ close }) => html`<${Pass} label="當時的主密碼" ok="放回密碼箱" open=${async (password) => (await import('../vault/io.mjs')).restoreVault(text, { password })} close=${close} />`, { title: '放回密碼箱', sub: '會和現在的合在一起', size: 's' }).done;
+  if (r) toast(`密碼箱放回 ${r.added} 筆${r.updated ? `，更新 ${r.updated} 筆` : ''}${r.same ? `，${r.same} 筆本來就有` : ''}`, { tone: 'ok' });
+}
 export default function Restore({ path, query }) { return path[1] ? html`<${Detail} key=${path.join('/')} from=${path[0]} id=${path[1]} />` : html`<${Points} only=${query.at} />`; }

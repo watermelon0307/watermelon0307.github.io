@@ -50,6 +50,8 @@ function dataOf(d, text, T) {
   if (!x.due && !x.start) x.due = withinDue(text, T);
   return { ...x, category: x.category === 'other' ? null : x.category };
 }
+// 「記得買牛奶」「提醒我打給媽媽」：已經在待辦裡了，前面那幾個字不用留
+const LEAD = /^(?:(?:請|麻煩)?提醒我|要?記得|別忘了?|不要忘(?:記|了))(?:要)?(?=.{2})/;
 export function parseLine(input, { ctx = nlContext(), skip = [] } = {}) {
   const text = String(input || '').replace(/[\r\n]+/g, ' '), no = skip.map(([from, to]) => ({ from, to })), T = dateOf(ctx.now), { rest, marks, data } = takeTokens(text, no);
   let masked = rest; for (const s of no) masked = pad(masked, s.from, s.to, HOLD); for (const re of KEEP) masked = masked.replace(re, (m) => HOLD.repeat(m.length));
@@ -58,8 +60,10 @@ export function parseLine(input, { ctx = nlContext(), skip = [] } = {}) {
   for (const d of items) for (const s of d.spans || []) { const field = FIELD[s.field]; if (!field || (field !== 'estimate' && d !== first) || hits(s, marks)) continue; marks.push({ from: s.from, to: s.to, field, text: text.slice(s.from, s.to) }); }
   marks.sort((a, b) => a.from - b.from);
   // 一句只算一件：nl 切成兩段、或標題裡有墊過的字時，改成照原句把設定拿掉，剩下的就是標題
-  const clean = items.length === 1 && !data.url && !/\uE000/.test(items[0].title) ? items[0].title : '';
-  const title = tidy((clean || cutOut(text, marks)).replace(withinDue(text, T) ? /^(?:以|之)?內(?=.)/ : /^$/, '')) || (data.url ? hostOf(data.url) : text.trim()), pri = data.priority || found.priority || 'normal';
+  const within = withinDue(text, T), known = marks.length || within, left = tidy(cutOut(text, marks)), clean = known && items.length === 1 && !data.url && !/\uE000/.test(items[0].title) ? items[0].title : '';
+  // 解析器會拿掉開頭的「要、先、再」。什麼都沒認出來就照原句；「先看冰箱」「再打一次」少了那個字意思就變了，留著
+  const kept = clean ? (/^[先再]/.test(left) && left.slice(1).trim() === clean ? left : clean) : known ? left : left.replace(LEAD, '');
+  const title = tidy(kept.replace(within ? /^(?:以|之)?內(?=.)/ : /^$/, '')) || (data.url ? hostOf(data.url) : text.trim()), pri = data.priority || found.priority || 'normal';
   const { url, tags, ...tok } = data, own = { ...found, ...tok, priority: pri, tags, ...(url && { note: [found.note, url].filter(Boolean).join('\n') }) };
   const parts = items.length > 1 && !no.length && !url && items.every((d) => d.title && !/\uE000/.test(d.title) && d.title.length > 1) ? items.map((d) => ({ title: tidy(d.title), data: { ...dataOf(d, '', T), ...tok, priority: data.priority || d.priority || 'normal', tags } })) : null;
   return { title, marks, data: own, split: parts, apart: !!parts && new Set(parts.map((p) => p.data.due || p.data.start || '')).size === parts.length };

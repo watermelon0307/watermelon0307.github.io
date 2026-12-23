@@ -6,11 +6,11 @@ import { blobs } from '../../core/blobs.mjs';
 import { usePane } from '../../core/router.mjs';
 import { LANGS } from '../../core/speech.mjs';
 import { fmtRelDay, dateOf, nowISO } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Icon, Field, Input, Area, Select, Options, Check, TagField, Note, sheet, toast, pickFiles, loadCSS, useDebounced, menu, prompt, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Field, Input, Area, Select, Options, Check, TagField, Note, sheet, toast, pickFiles, loadCSS, useDebounced, menu, prompt } from '../../core/ui.mjs';
 import { TYPES, typeOf, specOf, checkSpec, addCloze, clozeNumbers, hasCloze } from './model.mjs';
 import { saveSpec, family, tree, tagsUsed, newDeck, pauseCards, resetCards, decks, colorOf } from './data.mjs';
 import { recallNow, stateOf } from './plan.mjs';
-import { Rich, Say } from './face.mjs';
+import { Rich } from './face.mjs';
 import { MaskEditor } from './mask.mjs';
 loadCSS(new URL('./style.css', import.meta.url).href);
 
@@ -77,4 +77,3 @@ export function openEditor(card, opt = {}) {
   return sheet(({ close }) => html`<${EditForm} card=${card} onClose=${close} />`, { title: `${typeOf(card).label}卡片`, size: 'm', side: true, actions: ({ close }) => html`<${Btn} kind="plain" size="s" onClick=${(e) => menu(e.currentTarget, [{ label: paused ? '恢復' : '暫停', icon: paused ? 'play' : 'circle-pause', run: () => pauseCards(ids, !paused) }, { label: '重新開始記', icon: 'rotate-ccw', hint: '當成沒看過', run: () => { resetCards(ids); toast('重新開始了', { undo: true }); } }, (card.srs?.lapses || 0) > 2 && { label: '改寫這張', icon: 'wand-sparkles', run: () => import('./rewrite.mjs').then((m) => m.openRewrite(card.id)) }, '-', { label: ids.length > 1 ? `刪除這份內容（${ids.length} 張）` : '刪除', icon: 'trash-2', danger: true, run: () => { close(); store.remove(ids, { label: '刪除卡片' }); toast('移到垃圾桶了', { undo: true }); } }].filter(Boolean))}>更多</${Btn}>` });
 }
 export function NewPage({ query = {} }) { const pane = usePane(); return html`<${Page} title="新卡片" back class="kc ke-page"><${NewForm} deckId=${query.deck} noteId=${query.note || null} init=${query.type || query.front ? { ...(query.type && { type: query.type }), ...(query.front && { front: query.front }), ...(query.back && { back: query.back }) } : undefined} onClose=${() => pane.back()} /></${Page}>`; }
-export { Icon, cx, Say };

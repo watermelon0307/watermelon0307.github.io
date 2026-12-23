@@ -1,9 +1,9 @@
 // 貸款、分期、存錢：先填三個數字，馬上看到「每個月多少」，細節收在下面一年一列。
 import { html, useState, useMemo } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Page, Seg, Field, Icon, Btn, Note, toast, download } from '../../core/ui.mjs';
+import { Page, Seg, Field, Btn, Note, toast, download } from '../../core/ui.mjs';
 import { Num } from './parts.mjs';
-import { loanPlan, trueRate, savePlan, money } from './money.mjs';
+import { loanPlan, trueRate, savePlan, money, plainMoney } from './money.mjs';
 
 const Big = ({ label, value, sub }) => html`<div class="cl-big"><small>${label}</small><strong>${value}</strong>${sub && html`<p>${sub}</p>`}</div>`;
 /** 一條橫條：本金和利息各佔多少，一看就知道剛開始幾乎都在還利息。 */
@@ -17,7 +17,7 @@ function Loan() {
   return html`<div class="cl-two"><div class="cz-form"><${Field} label="借多少"><${Num} label="借多少" value=${v.amount} onChange=${(amount) => put({ amount })} end="元" /></${Field}><div class="cz-form-2"><${Field} label="年利率"><${Num} label="年利率" value=${v.rate} onChange=${(rate) => put({ rate })} end="%" /></${Field}><${Field} label="還幾年"><${Num} label="還幾年" value=${v.years} onChange=${(years) => put({ years })} end="年" /></${Field}></div>
       ${more ? html`<${Field} label="怎麼還"><${Seg} block label="怎麼還" value=${v.way} onChange=${(way) => put({ way })} options=${[{ v: 'equal', label: '每月一樣多' }, { v: 'principal', label: '越還越少' }]} /></${Field}><${Field} label="寬限期" hint="這段時間只還利息，之後每月會變多"><${Num} label="寬限期" value=${v.grace} onChange=${(grace) => put({ grace })} end="年" /></${Field}>` : html`<${Btn} size="s" kind="plain" icon="plus" onClick=${() => setMore(true)}>還法、寬限期</${Btn}>`}</div>
     <div>${plan ? html`<${Big} label=${v.way === 'principal' ? '第一個月' : v.grace > 0 ? `寬限期後每個月（之前 ${money(plan.rows[0].pay)}）` : '每個月'} value=${money(plan.first)} sub=${html`${v.way === 'principal' && html`最後一個月 ${money(plan.last)}・`}利息總共 ${money(plan.interest)}，全部還 ${money(plan.total)}`} />
-      <div class="cl-years"><header><span>年</span><span>本金與利息</span><span>還剩</span></header>${years.map((y) => html`<section key=${y.y}><button type="button" aria-expanded=${open === y.y} onClick=${() => setOpen(open === y.y ? null : y.y)}><b>${y.y}</b><span><${Bar} a=${y.principal} b=${y.interest} /><small>本金 ${money(y.principal)}・利息 ${money(y.interest)}</small></span><em>${money(y.left)}</em></button>${open === y.y && html`<table><thead><tr><th>期</th><th>要還</th><th>利息</th><th>本金</th></tr></thead><tbody>${y.rows.map((r) => html`<tr key=${r.n}><td>${r.n}</td><td>${money(r.pay)}</td><td>${money(r.interest)}</td><td>${money(r.principal)}</td></tr>`)}</tbody></table>`}</section>`)}</div><${Btn} size="s" kind="plain" icon="download" onClick=${save}>整份明細存成 CSV</${Btn}>` : html`<p class="cl-hint">填好金額和年數，就會算出每個月要還多少。</p>`}</div></div>`;
+      <div class="cl-years"><header><span>年</span><span>本金與利息</span><span>還剩</span></header>${years.map((y) => html`<section key=${y.y}><button type="button" aria-expanded=${open === y.y} onClick=${() => setOpen(open === y.y ? null : y.y)}><b>${y.y}</b><span><${Bar} a=${y.principal} b=${y.interest} /><small>本金 ${plainMoney(y.principal)}・利息 ${plainMoney(y.interest)}</small></span><em>${money(y.left)}</em></button>${open === y.y && html`<table><thead><tr><th>期</th><th>要還</th><th>利息</th><th>本金</th></tr></thead><tbody>${y.rows.map((r) => html`<tr key=${r.n}><td>${r.n}</td><td>${money(r.pay)}</td><td>${money(r.interest)}</td><td>${money(r.principal)}</td></tr>`)}</tbody></table>`}</section>`)}</div><${Btn} size="s" kind="plain" icon="download" onClick=${save}>整份明細存成 CSV</${Btn}>` : html`<p class="cl-hint">填好金額和年數，就會算出每個月要還多少。</p>`}</div></div>`;
 }
 function Split() {
   const [v, set] = settings.use('calc.split', { price: 30000, monthly: 2600, months: 12, fee: 0 }), put = (p) => set({ ...v, ...p }), rate = trueRate(v), extra = (Number(v.monthly) || 0) * (Number(v.months) || 0) + (Number(v.fee) || 0) - (Number(v.price) || 0);

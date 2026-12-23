@@ -37,11 +37,17 @@ function korean(w, map) {
 function japanese(w, map) { if (map.has(w)) return map.get(w); for (const [stem, e, tail] of map.stems || []) if (w.startsWith(stem) && w.length > stem.length && tail.includes(w[stem.length])) return e; const cutTail = w.replace(/(?:でした|です|だった|だ|に|な|で|を|が|は|も|の|と)$/, ''); return cutTail !== w && cutTail ? map.get(cutTail) || null : null; }
 export function makeLookup(dict, lang) { const map = indexOf(dict || [], lang), find = { en: english, ko: korean, ja: japanese }[lang]; return (w) => (find ? find(w, map) : null); }
 
+// 斷詞常把動詞後面的「いいという」也黏進來，依活用的語尾切短，底線才只畫在那個字上
+const JA_VERB = /^[ぁ-ん]?(?:な(?:い(?:で)?|く(?:て)?|かった|ければ)|ま(?:した|しょう|せん(?:でした)?|す)|(?:て|で)(?:い(?:る|た|て|ます|ました|ない)|しま(?:う|った|い)|み(?:る|た|て)|お(?:く|いた|いて)|く(?:る|れる|れた|れて|ださい)|き(?:た|て)|あ(?:る|った))|(?:ら)?れ(?:る|た|て|ば|ない|ます|ました)|させ(?:る|た|て|ない)|た(?:い|く(?:ない|て)?|かった|ら|り)|だ(?:ら|り)|ば|た|だ|て|で|よう|ず|そう|ながら|やすい|にくい|すぎ(?:る|た))+|^る?/, JA_ADJ = /^(?:くな(?:い|る|った|って)|くて|く|かった(?:ら)?|ければ|さ|そう|い)?/;
+function headLength(w, e) {
+  if (w.startsWith(e.w)) return e.w.length; const stem = e.w.slice(0, -1); if (!stem || !w.startsWith(stem) || !/動|形/.test(e.p)) return w.length;
+  const m = (/動/.test(e.p) ? JA_VERB : JA_ADJ).exec(w.slice(stem.length)); return Math.min(w.length, stem.length + (m?.[0].length || 1));
+}
 /** 一段話切成可以點的字：[{ t 文字, word 是不是字, e 單字表裡的那一筆 }] */
 export function tokensOf(text, lang, lookup = () => null) {
   if (lang === 'en') return (text.match(/[A-Za-z][A-Za-z’'-]*|[^A-Za-z]+/g) || []).map((t) => (/^[A-Za-z]/.test(t) ? { t, word: true, e: lookup(t) } : { t }));
   if (lang === 'ko') return (text.match(/[가-힣]+|[^가-힣]+/g) || []).map((t) => (/^[가-힣]/.test(t) ? { t, word: true, e: lookup(t) } : { t }));
-  const out = []; let at = 0; for (const raw of cut(text)) { const w = typeof raw === 'string' ? raw : raw.text, i = text.indexOf(w, at); if (i < 0) continue; if (i > at) out.push({ t: text.slice(at, i) }); const real = /[\p{L}\p{N}]/u.test(w); out.push(real ? { t: w, word: true, e: lookup(w) } : { t: w }); at = i + w.length; } if (at < text.length) out.push({ t: text.slice(at) }); return out;
+  const out = []; let at = 0; for (const raw of cut(text)) { const w = typeof raw === 'string' ? raw : raw.text, i = text.indexOf(w, at); if (i < 0) continue; if (i > at) out.push({ t: text.slice(at, i) }); const real = /[\p{L}\p{N}]/u.test(w); if (!real) out.push({ t: w }); else { const e = lookup(w), n = e ? headLength(w, e) : w.length; out.push({ t: w.slice(0, n), word: true, e }); if (n < w.length) out.push({ t: w.slice(n), word: true, e: lookup(w.slice(n)) }); } at = i + w.length; } if (at < text.length) out.push({ t: text.slice(at) }); return out;
 }
 
 /** 難度估計：認得的字落在哪幾級，加上句子長度。單字表不大，只能說「大約」 */

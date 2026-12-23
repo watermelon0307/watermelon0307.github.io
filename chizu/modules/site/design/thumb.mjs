@@ -1,0 +1,14 @@
+// 選設計時的小圖：用那組顏色畫出版面的骨架
+import { mix } from '../../../core/color.mjs';
+const box = (x, y, w, h, c, r = 1.5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`, rows = (x, y, list, c, h = 2, gap = 5) => list.map((w, i) => box(x, y + i * gap, w, h, c, h / 2)).join('');
+const DRAW = {
+  wall: (p, a, b) => box(8, 8, 26, 3, p.ink) + box(8, 18, 32, 22, a) + box(8, 43, 32, 32, b) + box(44, 18, 32, 34, b) + box(44, 55, 32, 20, a) + box(80, 18, 32, 16, p.soft) + rows(84, 23, [20, 14], p.sub) + box(80, 37, 32, 38, a),
+  cases: (p, a, b) => box(8, 8, 18, 2.5, p.ink) + box(8, 20, 74, 7, p.ink, 1) + box(8, 31, 52, 7, p.ink, 1) + box(8, 48, 104, 32, a, 0) + box(8, 48, 52, 32, b, 0),
+  magazine: (p, a) => box(8, 7, 104, 0.8, p.ink, 0) + box(24, 12, 72, 13, p.ink, 1) + box(8, 29, 104, 1.6, p.ink, 0) + box(8, 35, 54, 38, a, 0) + box(68, 36, 14, 2.4, p.acc) + box(68, 42, 42, 5, p.ink, 1) + box(68, 50, 30, 5, p.ink, 1) + rows(68, 60, [42, 40, 26], p.sub, 1.6, 5),
+  book: (p) => box(44, 13, 32, 5, p.ink, 1) + box(48, 23, 24, 2, p.sub) + [0, 1, 2, 3, 4].map((i) => box(30, 38 + i * 8, 18 + ((i * 7) % 12), 2.4, p.ink) + `<path d="M${52 + ((i * 7) % 12)} ${39.6 + i * 8}H82" stroke="${p.sub}" stroke-width=".8" stroke-dasharray=".8 2"/>` + box(85, 38 + i * 8, 7, 2, p.sub)).join(''),
+  garden: (p, a) => box(0, 0, 34, 80, p.soft, 0) + box(6, 8, 18, 3, p.ink) + box(6, 15, 22, 6, p.bg, 2) + rows(6, 27, [14, 20, 17], p.sub, 2, 6) + box(3, 44, 28, 7, mix(p.acc, p.bg, 0.82), 2) + box(6, 46.4, 18, 2, p.acc) + rows(6, 57, [16, 21], p.sub, 2, 6) + box(44, 14, 46, 5, p.ink, 1) + rows(44, 27, [64, 60, 62, 40], p.sub, 1.8, 5.4) + box(44, 53, 64, 18, p.soft, 3) + rows(49, 58, [26, 34], p.acc, 2, 6),
+  museum: (p, a, b) => box(0, 66, 120, 14, p.soft, 0) + box(0, 65.4, 120, 1, p.line, 0) + box(9, 28, 30, 6, p.ink, 1) + box(9, 39, 20, 2, p.sub) + box(50, 16, 42, 36, mix(p.acc, '#2a1f14', 0.42), 0) + box(52.5, 18.5, 37, 31, '#fdfbf6', 0) + box(57, 23, 28, 22, a, 0) + box(97, 43, 11, 8, '#fdfbf6', 0) + box(114, 20, 8, 30, mix(p.acc, '#2a1f14', 0.42), 0),
+  resume: (p, a) => box(26, 6, 68, 74, p.soft, 1) + `<circle cx="37" cy="17" r="5" fill="${a}"/>` + box(46, 13, 24, 4, p.ink, 1) + box(46, 20, 16, 2, p.acc) + box(26, 27, 68, 1.2, p.acc, 0) + rows(32, 33, [10, 13, 12, 9], p.sub, 1.8, 5) + rows(32, 59, [13, 11], p.sub, 1.8, 5) + [0, 1, 2].map((i) => box(52, 33 + i * 14, 24, 2.6, p.ink) + rows(52, 38 + i * 14, [36, 30], p.sub, 1.6, 4)).join(''),
+  card: (p, a) => `<circle cx="14" cy="13" r="5" fill="${a}"/>` + box(8, 26, 60, 17, p.ink, 2) + [0, 1, 2].map((i) => box(8, 54 + i * 9, 104, 0.9, p.ink, 0) + box(8, 58 + i * 9, 26 + i * 6, 2, p.ink)).join('')
+};
+export const thumbSVG = (id, p) => `<svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="120" height="80" fill="${p.bg}"/>${(DRAW[id] || DRAW.wall)(p, mix(p.acc, p.bg, 0.52), mix(p.sub, p.bg, 0.45))}</svg>`;

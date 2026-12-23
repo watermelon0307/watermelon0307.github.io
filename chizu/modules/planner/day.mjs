@@ -1,0 +1,81 @@
+// 每日計畫：1-3-5 加上時間塊；今天做不完、今天很累時，把可以動的往後移，並說清楚改了什麼。
+import { store } from '../../core/store.mjs';
+import { titleOf } from '../../core/registry.mjs';
+import { occurrencesOn, taskBlocks, tasksOn, editEvent, isTaskOpen } from '../../core/agenda.mjs';
+import { today, addDays, nowISO, dateOf, timeOf, fmtShort, diffMinutes } from '../../core/time.mjs';
+import { suggest } from '../../cal/index.mjs';
+import { slotsOf, suggest135, applySlots, applyMoves, spread, lightPlan, scoreOf, minutesFor, SIZES } from '../tasks/plan.mjs';
+import { estimateFor, samples } from '../tasks/estimate.mjs';
+import { isWaiting, dayOf } from '../tasks/logic.mjs';
+import { busyList, planOpts, roomOn, setKind, kindOf } from './days.mjs';
+import { draftOf } from './week.mjs';
+import { weekdayName } from './periods.mjs';
+
+export { SIZES, slotsOf };
+const SPAN = 10;                                                                     // 往後挪最多看幾天
+
+// ---------- 排好今天 ----------
+/**
+ * 1-3-5 已經挑的保留，空的位子補上，再替還沒排時間的找空檔。只算不改。
+ * → { picks:[{ t, size, isNew }], blocks:[{ id, startAt, endAt, minutes }], failed:[{ t, why }], times:Map(id → 估時) }
+ */
+export function draftDay(date = today()) {
+  const now = slotsOf(date), mine = SIZES.flatMap((s) => now[s.id].filter(isTaskOpen).map((t) => ({ t, size: s.id }))), picks = [...mine, ...suggest135(date).map((p) => ({ ...p, isNew: true }))], hist = samples();
+  const times = new Map(picks.map(({ t }) => [t.id, t.estimate ? { minutes: t.estimate, from: 'own' } : estimateFor(t, hist)]));
+  const todo = picks.filter(({ t }) => !t.plannedAt || dateOf(t.plannedAt) !== date || (date === today() && t.plannedAt < nowISO())), ids = todo.map((p) => p.t.id);
+  const plan = todo.length ? suggest(todo.map(({ t, size }) => ({ ...draftOf(t, hist, size), deadline: undefined, split: false })), busyList(date, date, ids), planOpts(date, date))[0] : null;
+  return { picks, times, blocks: (plan?.items || []).map((x) => ({ id: x.draft.id, startAt: x.startAt, endAt: x.endAt, minutes: x.minutes })), failed: (plan?.failed || []).map((f) => ({ t: store.peek(f.draft.id), why: f.why })) };
+}
+/** 寫進去：一步復原 */
+export const applyDay = (d, date = today()) => store.tx('排好今天', () => {
+  applySlots(d.picks.filter((p) => p.isNew), date);
+  for (const b of d.blocks) store.update(b.id, { plannedAt: b.startAt, estimate: b.minutes });
+});
+
+// ---------- 往後移 ----------
+const flexible = (o) => o.event.flexibility === 'flexible' && !o.event.locked && !o.allDay && !['done', 'cancelled', 'started'].includes(o.event.status);
+const eventDraft = (o) => ({ id: o.key, title: titleOf(o.event), durationMin: diffMinutes(o.startAt, o.endAt), split: false, occ: o });
+/** 把彈性行程放到後面幾天的空檔 → { rows, stay } */
+function relocate(occs, date, after = 1) {
+  if (!occs.length) return { rows: [], stay: [] };
+  const from = addDays(date, after), to = addDays(date, SPAN), keys = occs.map((o) => o.key), plan = suggest(occs.map(eventDraft), busyList(from, to, keys), planOpts(from, to))[0], by = new Map(occs.map((o) => [o.key, o]));
+  return {
+    rows: plan.items.map((x) => { const o = by.get(x.draft.id); return { id: o.key, kind: 'event', occ: o, title: titleOf(o.event), from: timeOf(o.startAt), startAt: x.startAt, endAt: x.endAt, toDay: dateOf(x.startAt), to: `${say(dateOf(x.startAt))} ${timeOf(x.startAt)}` }; }),
+    stay: plan.failed.map((f) => ({ title: f.draft.title, why: f.why || '後面幾天找不到空檔' }))
+  };
+}
+const say = (d) => (d === addDays(today(), 1) ? '明天' : d === today() ? '今天' : `${weekdayName(d)} ${fmtShort(d)}`);
+const taskRow = (r) => ({ id: r.t.id, kind: 'task', t: r.t, title: titleOf(r.t), from: r.t.due && r.t.due < today() ? `${fmtShort(r.t.due)} 到期` : '今天', toDay: r.to, to: say(r.to), repeat: r.repeat });
+
+/** 今天做不完：還排得下的留著，排不下的往後移。固定的、約好時間的、今天非交不可的不動 */
+export function overflow(date = today()) {
+  const { due, plan, doing, late } = tasksOn(date), hist = samples(), isToday = date === today(), now = nowISO();
+  const list = [...late, ...due, ...doing, ...plan].filter((t) => !isWaiting(t) && !t.someday), must = (t) => (t.due && t.due <= date && (t.dueTime || ['critical', 'high'].includes(t.priority))) || t.status === 'doing';
+  let room = roomOn(date, date, { exclude: list.map((t) => t.id) })[0].room; const keep = [], move = [];
+  for (const t of [...list].sort((a, b) => must(b) - must(a) || scoreOf(b, date) - scoreOf(a, date))) { const m = Math.max(5, minutesFor(t, hist) - (t.spentMinutes || 0)); if (must(t) || m <= room) { keep.push(t); room -= m; } else move.push(t); }
+  const missed = occurrencesOn(date).filter((o) => flexible(o) && (isToday ? o.endAt <= now : true)), { rows, stay } = relocate(missed, date);
+  return { keep, stay, rows: [...spread(move, { from: addDays(date, 1), days: 7 }).map(taskRow), ...rows] };
+}
+/** 今天很累：只留最少的，其餘連同彈性行程都挪走，今天改成「少做一點」 */
+export function easyPlan(date = today()) {
+  const light = lightPlan(date), now = nowISO(), later = occurrencesOn(date).filter((o) => flexible(o) && (date !== today() || o.startAt > now)), { rows, stay } = relocate(later, date);
+  return { keep: light.filter((r) => r.keep).map((r) => ({ t: r.t, why: r.why })), stay, rows: [...light.filter((r) => !r.keep).map(taskRow), ...rows] };
+}
+/** 套用挑好的那幾列。easy：順便把今天記成「少做一點」。回傳一個復原函式 */
+export function applyRows(rows, { label = '把做不完的往後移', easy, date = today() } = {}) {
+  let back = null; const before = store.lastTx;
+  store.tx(label, () => {
+    applyMoves(rows.filter((r) => r.kind === 'task').map((r) => ({ t: r.t, to: r.toDay, repeat: r.repeat })), label);
+    for (const r of rows) if (r.kind === 'event') editEvent(r.occ, { startAt: r.startAt, endAt: r.endAt }, { scope: 'one', label });
+  });
+  const step = store.lastTx !== before ? store.lastTx : null; if (easy && kindOf(date) === 'normal') back = setKind(date, 'light');
+  return store.addUndo(label, () => { if (step) store.undoStep(step); back?.(); });
+}
+
+// ---------- 看今天 ----------
+/** 今天的時間軸：行程和排好的待辦，照時間排 */
+export const axisOf = (date) => [...occurrencesOn(date).filter((o) => !o.allDay && o.event.status !== 'cancelled'), ...taskBlocks(date)].sort((a, b) => a.startAt.localeCompare(b.startAt));
+export const allDayOf = (date) => occurrencesOn(date).filter((o) => o.allDay && o.event.status !== 'cancelled');
+export const estimateText = (e) => (!e ? '' : e.from === 'own' ? '' : e.from === 'history' ? `照以前做過的 ${e.samples.length} 件估` : '還沒有類似的紀錄，先抓一個大概');
+export const placed = (t, date) => (t.plannedAt && dateOf(t.plannedAt) === date ? timeOf(t.plannedAt) : '');
+export { dayOf };

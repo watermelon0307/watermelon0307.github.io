@@ -7,6 +7,7 @@ import { toast, copyText, confirm, pickObject, isTouch } from '../../../core/ui.
 import { isSealed, eachBlock } from '../data.mjs';
 import * as ops from '../ops.mjs';
 import { askMove, askTags, askColor, askMerge, askSplit, askExport, askLock, askDeep, askType, doArchive, doTrash } from '../acts.mjs';
+import { ext } from '../ext.mjs';
 import { canFloat, floatNote } from '../float.mjs';
 import { pickCover, chooseIcon } from './head.mjs';
 import { startReview } from './review.mjs';
@@ -42,7 +43,8 @@ export function pageMenu({ note, api, mode, setMode, pane, at, share, ai, types,
     { label: note.cover ? '換封面' : '加封面', icon: 'image', run: () => pickCover(save) }, '-',
     !sealed && { label: picked.length > 1 ? '把選到的拆成新的一則' : '拆成好幾則', icon: 'split', run: () => askSplit(id, picked.length > 1 ? picked : []) },
     !sealed && { label: '和別則合併', icon: 'git-merge', run: async () => { const o = await pickObject(at, { kinds: ['note'], not: [id], title: '和哪一則合併' }); if (o) askMerge([id, o.id]); } },
-    types.convertNote && !sealed && { label: '換成別種筆記', icon: 'shapes', run: () => askType(at, id) }
+    types.convertNote && !sealed && { label: '換成別種筆記', icon: 'shapes', run: () => askType(at, id) },
+    !sealed && { label: '存成模板', icon: 'stamp', run: () => ext.templates().then((m) => m.saveAsTemplate(id)).catch(() => toast('模板沒有載入成功，檢查一下網路再試一次。', { tone: 'warn' })) }
   ].filter(Boolean);
   const where = [
     { label: '在右邊並排打開', icon: 'columns-2', run: () => openSplit(href) },

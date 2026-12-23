@@ -20,12 +20,14 @@ export function ClashLine({ form: f, set, exclude }) {
   if (!r) return null; const pick = (p) => set({ date: p.series ? f.date : p.date, start: p.start, end: p.end, conflict: 'ask' });
   if (!r.hits.length) return html`<p class=${cx('cm-ok', r.full && 'is-full')}><${Icon} n=${r.full ? 'gauge' : 'circle-check'} />${r.full || (r.checked > 1 ? `接下來 ${r.checked} 次都有空` : '這段時間是空的')}</p>`;
   const m = r.settled?.moved || [], h = r.hits[0];
+  // 單次撞到時，最下面的按鈕就是「還是排這個時間」，這裡不用再放一顆一樣的
+  const ways = [f.conflict !== 'ask' && ['ask', '看其他時間'], f.recurrence && f.conflict !== 'find_free' && ['find_free', '只改撞到的那幾次'], f.recurrence && f.conflict !== 'skip' && ['skip', '跳過那幾次'], f.conflict !== 'keep' && (f.recurrence || f.conflict !== 'ask') && ['keep', '照樣排這裡']].filter(Boolean);
   return html`<section class="cm-clash" aria-live="polite"><p><${Icon} n="triangle-alert" /><span><b>${hitText(r.hits, r.checked)}</b>${r.checked === 1 && html`<small>${h.span}</small>`}</span></p>
     ${f.conflict === 'keep' ? html`<p class="cm-then">照你說的，還是排在這裡。</p>`
     : m.length ? html`<p class="cm-then">${f.recurrence ? `撞到的那幾次會改到：${m.slice(0, 3).map((x) => `${sayDay(x.to.date, { plain: true })} ${x.to.start}`).join('、')}${more(m, 3)}` : `會改到 ${m[0].to.date === f.date ? '' : sayDay(m[0].to.date) + ' '}${m[0].to.start} – ${m[0].to.end}`}</p>`
     : f.conflict === 'skip' ? html`<p class="cm-then">${f.recurrence ? '撞到的那幾次會跳過。' : '這一件會先不建立。'}</p>` : ''}
     ${f.conflict === 'ask' && r.places.length > 0 && html`<${Places} list=${r.places} day=${f.date} onPick=${pick} />`}
-    <footer>${f.conflict !== 'ask' && html`<${Chip} onClick=${() => set({ conflict: 'ask' })}>看其他時間</${Chip}>`}${f.recurrence && f.conflict !== 'find_free' && html`<${Chip} onClick=${() => set({ conflict: 'find_free' })}>只改撞到的那幾次</${Chip}>`}${f.recurrence && f.conflict !== 'skip' && html`<${Chip} onClick=${() => set({ conflict: 'skip' })}>跳過那幾次</${Chip}>`}${f.conflict !== 'keep' && html`<${Chip} onClick=${() => set({ conflict: 'keep' })}>照樣排這裡</${Chip}>`}</footer></section>`;
+    ${ways.length > 0 && html`<footer>${ways.map(([conflict, label]) => html`<${Chip} key=${conflict} onClick=${() => set({ conflict })}>${label}</${Chip}>`)}</footer>`}</section>`;
 }
 
 // 拖到有事的時間：先問要放哪裡。沒撞到就直接回 {}；null＝放回原位

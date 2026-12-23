@@ -88,7 +88,7 @@ export const run = {
     saveSteps(t.id, r.steps, r.by); return { message: `「${short(t.title)}」拆成 ${r.steps.length} 步，第一步：${r.steps[0].title}`, ids: [t.id], open: '#/tasks/go/' + t.id, data: r.steps.map((s) => ({ 步驟: s.title, 分鐘: s.minutes })) };
   },
   async next_step(a) {
-    const { currentGo } = await import('./state.mjs'), g = currentGo(), t = a.id || a.title ? oneTask(a) : (g && store.peek(g.taskId)) || P.candidates()[0] || P.slotsOf().big[0]; if (!t || !L.isOpen(t)) return { message: '現在沒有等著你做的事', open: '#/tasks' };
+    const { currentGo } = await import('./state.mjs'), g = currentGo(), t = a.id || a.title ? oneTask(a) : (g && store.peek(g.taskId)) || P.upNext()[0]; if (!t || !L.isOpen(t)) return { message: '現在沒有等著你做的事', open: '#/tasks' };
     if (!stepOf(t)) { const { steps, by } = await makeSteps(t, { model: false }); saveSteps(t.id, steps, by); } const n = stepOf(store.peek(t.id)), last = lastDone(store.peek(t.id));
     return { message: `「${short(t.title)}」的下一步：${n.title}（大約 ${n.minutes} 分鐘）${last ? `。上次做到「${short(last.title)}」` : ''}`, ids: [t.id], open: '#/tasks/go/' + t.id, data: { id: t.id, 待辦: t.title, 下一步: n.title, 分鐘: n.minutes } };
   },
@@ -118,7 +118,8 @@ const pickAsk = (l) => (l.length > 1 ? [{ field: 'id', text: '是哪一件？', 
 export const match = {
   create_task(text, ctx) {
     const s = cut(text), m = /^(?:(?:請|麻煩|幫我|再|也)*)(提醒我?|要記得|記得|別忘了|不要忘記|待辦|todo|加(?:入|上)?一?[個件項]?待辦|新增一?[個件項]?待辦|建立一?[個件項]?待辦)[：:，,\s]*(?!.{0,4}(?:什麼|哪|幾|嗎|有沒有))(.+)$/i.exec(s), said = m && !/^(?:提醒|記得)/.test(m[1]);
-    if (!m && (s.length > 70 || /[?？嗎呢]$|^(?:如果|為什麼|什麼|怎麼|誰|哪)|(?:有哪些|有什麼|是什麼|多久|幾[點件個])/.test(s))) return null;
+    if (!m && (s.length > 70 || /[?？嗎呢]$|(?:如何|怎樣|怎麼樣|好不好|可不可以)$|^(?:如果|為什麼|什麼|怎麼|誰|哪)|(?:有哪些|有什麼|是什麼|多久|幾[點件個])/.test(s))) return null;
+    if (!m && /^(?:請|麻煩)?幫我(?:寫|想|翻譯|找|查|畫|產生|做一|解釋|分析|總結|摘要|改寫|潤|列|看一?下)/.test(s)) return null;   // 是請芝芝做，不是自己要做的事
     // 提醒我、記得：整句交給解析器（它認得「提醒我晚上八點…」）；「待辦：」是我們的說法，拿掉再解析
     const p = parseLine(said ? m[2] : s, { ctx }), d = p.data; if (!p.title || p.title.length < 2) return null; if (p.split && !m) return null;
     if (d.plannedAt && !m) return null;                                                   // 有明確時刻的活動是日程，交給 create_event
@@ -126,7 +127,7 @@ export const match = {
     return { args: clean(p, ctx), score: strong };
   },
   create_tasks(text, ctx) { const many = text.includes('\n') ? parseMany(text, { ctx }) : null; if (many) return many.length > 1 && many.every((p) => p.title.length < 60) ? { args: { items: many.map((p) => clean(p, ctx)) }, score: 0.7 } : null; if (/[?？嗎呢]\s*$/.test(text) || text.length > 90) return null; const p = parseLine(cut(text), { ctx }); return p.split && p.split.every((x) => !x.data.plannedAt) && nlSure(text, ctx) ? { args: { items: p.split.map((x) => clean(x, ctx)) }, score: 0.79 } : null; },
-  complete_task(text) { const m = /^(?:我)?(?:已經)?(?:把)?(.{2,40}?)(?:已經)?(?:做完|完成|寫完|弄完|搞定|打勾|處理好|處理完)(?:了|啦)?$/.exec(cut(text)) || /^(?:完成|勾掉|打勾|做完了?)[：:\s]*(.{2,40})$/.exec(cut(text)); if (!m) return null; const l = lookup(m[1]); return l.length ? { args: { id: l[0].id }, score: l.length === 1 ? 0.92 : 0.8, ask: pickAsk(l) } : null; },
+  complete_task(text) { const m = /^(?:我)?(?:已經)?(?:把)?(.{2,40}?)(?:已經)?(?:做完|完成|寫完|弄完|看完|讀完|搞定|打勾|處理完|(?:做|弄|寫|買|處理|整理|繳|寄|訂|辦|洗|收)好|(?:寄|交|送)出去?)(?:了|啦)?$/.exec(cut(text)) || /^(?:我)?(.{2,40}?)(?:已經)?(?:繳|寄|交|買|倒|洗|訂|做)了$/.exec(cut(text)) || /^(?:完成|勾掉|打勾|做完了?)[：:\s]*(.{2,40})$/.exec(cut(text)); if (!m) return null; const l = lookup(m[1]); return l.length ? { args: { id: l[0].id }, score: l.length === 1 ? 0.92 : 0.8, ask: pickAsk(l) } : null; },
   update_task(text, ctx) { const e = parseEdit(cut(text), ctx); if (!e || !['move', 'update'].includes(e.op) || !e.target?.query) return null; const l = lookup(e.target.query), c = e.changes || {}; if (!l.length) return null; const a = { id: l[0].id, ...(c.date && { date: c.date }), ...(c.start && c.date && l[0].plannedAt && { plannedAt: `${c.date}T${c.start}` }), ...(c.start && !l[0].plannedAt && { due: c.date || l[0].due || today(), dueTime: c.start }), ...(c.priority && { priority: c.priority }), ...(c.title && { new_title: c.title }) }; if (a.dueTime) delete a.date; return Object.keys(a).length > 1 ? { args: a, score: l.length === 1 ? 0.88 : 0.78, ask: pickAsk(l) } : null; },
   delete_task(text) { const m = /^(?:把)?(?:待辦)?(.{2,40}?)(?:這件|這個)?(?:刪掉|刪除|不用做了|不做了)$/.exec(cut(text)) || /^(?:刪掉|刪除|移除)(?:待辦)?[：:「\s]*(.{2,40}?)」?$/.exec(cut(text)); if (!m) return null; const l = lookup(m[1], { done: true }); return l.length ? { args: { id: l[0].id }, score: 0.86, ask: pickAsk(l) } : null; },
   list_tasks(text, ctx) { const s = cut(text).replace(/[?？]$/, ''); if (!/(?:待辦|要做的?事?|沒做|任務|該做|要做什麼|做完了?什麼|完成了?(?:什麼|哪些))/.test(s) || !/(?:什麼|哪些|幾件|列出|看|清單|有沒有|還有|還剩|多少)/.test(s)) return null; const p = L.projects().find((x) => titleOf(x).length > 1 && s.includes(titleOf(x))), w = /過期|遲/.test(s) ? 'late' : null, list = p ? 'p:' + p.id : /等別人|等人/.test(s) ? 'waiting' : /完成了|做完了|做了/.test(s) ? 'done' : /這週|本週|這禮拜|七天|7\s*天/.test(s) ? 'week' : /全部|所有/.test(s) ? 'all' : /沒整理|沒日期/.test(s) ? 'loose' : 'today'; const d = !p && !w && parseWhen(s, ctx)?.date; return { args: p ? { project: p.id } : d && d !== today() && list === 'today' ? { date: d } : { list: w ? 'today' : list }, score: 0.84 }; },
@@ -140,4 +141,4 @@ export const match = {
 // 解析出來的東西變成工具參數（AI、快速記錄、自動化都看得懂的樣子）
 function clean(p, ctx) { const d = p.data, a = { title: p.title, parsed: true }; if (d.due) a.due = d.due; if (d.dueTime) a.dueTime = d.dueTime; if (d.start) a.start = d.start; else if (!d.due && ctx?.date) a.start = ctx.date; if (d.plannedAt) a.plannedAt = d.plannedAt; if (d.estimate) a.estimate = d.estimate; if (d.priority !== 'normal') a.priority = d.priority; if (d.tags?.length) a.tags = d.tags; if (d.assignee) a.assignee = d.assignee; if (d.projectId) a.project = d.projectId; if (d.repeat) a.repeat = d.repeat; if (d.reminders?.length) a.remind = d.reminders.map((r) => r.offsetMinutes); if (d.note) a.note = d.note; if (d.checklist?.length) a.checklist = d.checklist; return a; }
 // 沒說日期的句子，看解析器有多確定它是「要做的事」；感想、設定、問句的信心都很低
-function nlSure(s, ctx) { const it = parseSchedule(s, ctx).items; if (!it.length || it.some((d) => d.kind !== 'task' && d.kind !== 'reminder')) return 0; const c = Math.min(...it.map((d) => d.confidence)); return c >= 0.6 ? Math.min(0.74, c + 0.02) : 0; }
+function nlSure(s, ctx) { const it = parseSchedule(s, ctx).items; if (!it.length || it.some((d) => d.kind !== 'task' && d.kind !== 'reminder' && !(d.kind === 'event' && !d.date && !d.start))) return 0; const c = Math.min(...it.map((d) => d.confidence)); return c >= 0.6 ? Math.min(0.74, c + 0.02) : 0; }

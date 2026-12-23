@@ -80,10 +80,12 @@ export function readText(text, base = {}) {
 }
 // 說了「不用提醒」要留空，沒提到提醒才用預設
 const saidRemind = (d) => (d.spans || []).some((s) => s.field === 'reminders');
+// 「下午三點開會」沒說哪一天，就留在使用者正在看的那一天；看的是今天時照引擎的判斷（已經過了的會排到明天）。「半小時後」是從現在算，不能換日子
+const saidDay = (d) => (d.spans || []).some((s) => ['date', 'recurrence', 'due'].includes(s.field) || (s.field === 'start' && /[後内內]|再過/.test(s.text)));
 export function fromDraft(d, base = {}, questions = []) {
-  const date = d.date || d.due || base.date || null, said = d.start || d.dueTime || null, start = d.allDay ? null : said || (d.date && d.date !== base.date ? null : base.start) || null, allDay = !!d.allDay || (!said && !!base.allDay);
+  const stay = base.date && base.date !== today() && !saidDay(d), date = (stay ? base.date : d.date || d.due || base.date) || null, endDate = stay && d.endDate && d.date ? addDays(date, diffDays(d.date, d.endDate)) : d.endDate, said = d.start || d.dueTime || null, start = d.allDay ? null : said || (d.date && d.date !== base.date ? null : base.start) || null, allDay = !!d.allDay || (!said && !!base.allDay);
   const f = blankForm({
-    title: d.title, date: date || today(), start: start || '09:00', end: said ? d.end : base.start ? base.end : null, endDate: d.endDate, allDay, length: d.durationMin || undefined, calendarId: base.calendarId, links: base.links, timezone: d.timezone && d.timezone !== calTz() ? d.timezone : null,
+    title: d.title, date: date || today(), start: start || '09:00', end: said ? d.end : base.start ? base.end : null, endDate, allDay, length: d.durationMin || undefined, calendarId: base.calendarId, links: base.links, timezone: d.timezone && d.timezone !== calTz() ? d.timezone : null,
     category: d.category, priority: d.priority, flexibility: d.flexibility, recurrence: d.recurrence, exceptionDates: d.exceptionDates, location: d.location || '', url: d.url || '', participants: d.participants, checklist: d.checklist, description: d.note || '', conflict: d.conflict, constraints: d.constraints
   });
   const reminders = saidRemind(d) || d.reminders?.length ? d.reminders.map((x) => remindAt(x.offsetMinutes)) : defaultReminders(allDay);

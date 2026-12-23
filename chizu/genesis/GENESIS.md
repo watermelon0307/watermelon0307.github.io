@@ -54,6 +54,7 @@ html`<${AppScreen} id=${appId} path=${path} query=${query} />`       // 整頁�
 
 ```js
 { format:'chizu-app/1', name, desc, icon, color, version:'1.0.0', author:'',
+  splash:{ on:true, text:'歡迎回來' },                                  // 選填：打開時先出現圖示和一句話
   theme, nav, tables:[], vars:[], pages:[], dialogs:[], actions:[], automations:[], assistant:null, on:{ open:[步驟] } }
 ```
 代號（資料表、欄位、頁、變數、動作）用英文小寫 `[a-z][a-z0-9_]*`；畫面上看到的字放 `name`、`title`、`label`。代號不能用：`vars item index form record page params args app user now today event error result true false null`。節點的 `id` 可以省略，會自動補。
@@ -129,10 +130,20 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
   { do:'create', table:'movies', values:{ title:'{{form.title}}', status:'{{form.status}}' }, as:'made' },
   { do:'close' }, { do:'notify', text:'已加入「{{made.title}}」' } ]
 ```
-`actions:[{ id:'add_movie', name:'新增作品', args:['title'], steps:[…] }]` 是可以重複用的一段；用 `{ do:'run', action:'add_movie', args:{ title:'…' } }` 叫，裡面用 `{{args.title}}`。助手與自動化也叫得到。連網（`http`）與 AI（`ai`）的步驟可以寫 `mock`：測試與預覽時當作收到的內容，不會真的連出去。
+`actions:[{ id:'add_movie', name:'新增作品', args:['title'], steps:[…] }]` 是可以重複用的一段；用 `{ do:'run', action:'add_movie', args:{ title:'…' } }` 叫，裡面用 `{{args.title}}`。加 `key:'n'` 或 `key:'ctrl+k'` 就有快捷鍵。助手與自動化也叫得到。連網（`http`）與 AI（`ai`）的步驟可以寫 `mock`：測試與預覽時當作收到的內容，不會真的連出去。
 
 ### automations 自動化
 `{ id:'weekly', name:'每週整理', desc, flow:{ Flow 的 JSON：trigger、nodes… } }`。裝起來後變成真的 Flow 流程，**預設關著**，使用者在「流程」按過允許才會動。流程裡要指到這個應用的資料表，值寫 `"table:movies"`，安裝時換成真的代號。只要應用開著時做的小事，用 `tables[].on` 或頁的 `every` 就好。
+
+```js
+{ id:'weekly', name:'每週整理', flow:{
+  trigger:{ type:'repeat', every:'week', days:[7], time:'20:30' },       // 每天：{ type:'repeat', every:'day', time:'09:00' }　資料變動：{ type:'record.changed', collectionId:'table:movies', on:'create'|'update'|'delete'|'any' }
+  nodes:[                                                                // dependsOn 寫前一步的 id；條件的分支寫 'id:true'、'id:false'
+    { id:'look', type:'data.query', name:'看收藏', params:{ collectionId:'table:movies', limit:200 }, dependsOn:[] },
+    { id:'tell', type:'notification.send', name:'告訴我', params:{ title:'這一週', body:'目前 {{look.count}} 部。', channel:'app' }, dependsOn:['look'] }
+  ] } }
+```
+節點型別看 `flow/FLOW.md`；寫進資料庫是 `record.save`（`values` 的鍵是欄位名稱），資料變動觸發時用 `{{trigger.title}}`、`{{trigger.recordId}}`。
 
 ### assistant 助手
 `{ name:'館員', greeting:'想找什麼？', prompt:'你是這個收藏館的館員…', can:{ read:true, create:true, update:true, delete:false, external:false } }`。沒有寫的一律不行；刪除就算允許也每次都問。

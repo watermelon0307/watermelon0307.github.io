@@ -6,6 +6,7 @@ import { runTool, tools } from '../../core/registry.mjs';
 import { speak, stopSpeak, canSpeak, speaking } from '../../core/speech.mjs';
 import { Page, Seg, Icon, IconBtn, Search, popover, toast, cx } from '../../core/ui.mjs';
 import { LANGS, langOf, nameOfLang, isChinese } from './langs.mjs';
+import { deviceQuiet } from './engine.mjs';
 
 const TABS = [{ v: '', label: '文字' }, { v: 'doc', label: '文件' }, { v: 'talk', label: '對話' }, { v: 'saved', label: '收藏' }, { v: 'terms', label: '固定譯名' }];
 export function Shell({ tab, children, ...rest }) { const pane = usePane(); return html`<${Page} title="翻譯" class="tr" tabs=${html`<${Seg} label="翻什麼" value=${tab} options=${TABS} onChange=${(v) => pane.go('#/translate' + (v ? '/' + v : ''))} />`} ...${rest}>${children}</${Page}>`; }
@@ -21,13 +22,13 @@ export function LangPick({ value, onChange, auto, found, label }) {
 }
 /** 沒有任何翻法時：說清楚，不要假裝翻好 */
 export function Closed({ from, to }) {
-  const built = 'Translator' in globalThis;
-  return html`<div class="tr-closed"><b>${from && to ? `還不能把${nameOfLang(from)}翻成${nameOfLang(to)}` : '還不能翻譯'}</b><p>要先有一種翻法，選一個就好：</p><ul><li><${Icon} n="sparkles" /><div><a href="#/agents/models">接上你的模型</a><small>什麼語言都行，還有讀音和別種說法</small></div></li><li><${Icon} n="monitor-check" /><div><b>${built ? '瀏覽器內建的翻譯沒有這一對語言' : '用電腦版 Chrome 或 Edge 打開'}</b><small>${built ? '換個目標語言試試，英文通常都有' : '內建翻譯，不花錢、內容不離開電腦'}</small></div></li></ul><p>繁體和簡體互換現在就能用，不需要設定。</p></div>`;
+  const [title, sub] = !globalThis.Translator ? ['用電腦版 Chrome 或 Edge 打開', '內建翻譯，不花錢、內容不離開電腦'] : deviceQuiet() ? ['這個瀏覽器的內建翻譯沒有回應', '更新瀏覽器再試，或改用上面那一種'] : ['瀏覽器內建的翻譯沒有這一對語言', '換一個語言試試'];
+  return html`<div class="tr-closed"><b>${from && to ? `還不能把${nameOfLang(from)}翻成${nameOfLang(to)}` : '還不能翻譯'}</b><p>要先有一種翻法，選一個就好：</p><ul><li><${Icon} n="sparkles" /><div><a href="#/agents/models">接上你的模型</a><small>什麼語言都行，還有讀音和別種說法</small></div></li><li><${Icon} n="monitor-check" /><div><b>${title}</b><small>${sub}</small></div></li></ul><p>繁體和簡體互換現在就能用，不需要設定。</p></div>`;
 }
 export function SpeakBtn({ text, lang, id, size }) { const on = speaking.value?.id === id; return canSpeak() && html`<${IconBtn} n=${on ? 'square' : 'volume-2'} size=${size} label=${on ? '停' : '念出來'} disabled=${!text} onClick=${() => (on ? stopSpeak() : speak(text, { id, lang: langOf(lang)?.speech }).catch((e) => toast(e.message, { tone: 'warn' })))} />`; }
 const DICT = { 'zh-Hant': 'zh', 'zh-Hans': 'zh' };
 /** 加進詞庫。外文那一邊當單字，中文當意思 */
-export async function addWord({ word, meaning, reading = '', lang }) { if (!tools.has('add_word')) return toast('背單字現在是關著的，到設定打開就能加', { tone: 'warn' }); const r = await runTool('add_word', { words: [{ word, meaning, reading, lang: DICT[lang] || lang }] }, { source: 'user' }); toast(r.message || '加進詞庫了', { tone: r.ok ? undefined : 'bad' }); }
+export async function addWord({ word, meaning, reading = '', lang }) { if (!tools.has('add_word')) return toast('背單字現在是關著的，到設定打開就能加', { tone: 'warn' }); try { const r = await runTool('add_word', { words: [{ word, meaning, reading, lang: DICT[lang] || lang }] }, { source: 'user' }); toast(r.message || '加進詞庫了', { undo: !!r.undoId }); } catch (e) { toast(e.message, { tone: 'bad' }); } }
 /** 這組翻譯哪邊是要背的 */
 export const wordOf = ({ text, result, from, to }) => (isChinese(to) || !from ? { word: text.trim(), meaning: result.trim(), lang: from } : { word: result.trim(), meaning: text.trim(), lang: to });
 export const isWordy = (s) => s.trim().length > 0 && s.trim().length <= 40 && !/\n/.test(s.trim());

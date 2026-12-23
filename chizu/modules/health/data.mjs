@@ -3,6 +3,7 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { blobs, blobIdsIn } from '../../core/blobs.mjs';
+import { db } from '../../core/db.mjs';
 import { toolLog } from '../../core/registry.mjs';
 import { shortId } from '../../core/id.mjs';
 import { addMinutes, atISO, dateOf, diffDays, localTz, nowISO, timeOf, today } from '../../core/time.mjs';
@@ -142,9 +143,21 @@ export function savePaper(type, id, p) { const name = String(p.name || '').trim(
 export async function keepFiles(files) { const out = []; for (const f of files) { if (f.size > 100 * 1048576) throw new Error(`「${f.name}」超過 100 MB，先縮小再放進來`); out.push({ id: await blobs.put(f), name: f.name, mime: f.type, size: f.size }); } return out; }
 
 // ---------- 全部刪除 ----------
-// 連垃圾桶、附件、設定、操作紀錄一起清掉。日程上的回診不是健康紀錄，要不要刪由使用者決定
+// 還原點存著當時的全部內容，健康的部分也要拿掉，不然「回到還原點」又會整批回來；別的內容照留。
+// 格式是 flow/nodes/backup.mjs 的（那邊改了，health-data 的測試會擋下來）；讀不出來的那一份本來就還原不了，直接丟掉
+async function cleanPoints(gone) {
+  const LIST = 'flow.snapshots', through = (data, Stream) => new Response(new Blob([data]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer(), list = (await db.kvGet(LIST)) || [], left = [];
+  for (const m of list) {
+    const key = 'flow.snapshot:' + m.id, raw = await db.kvGet(key); let all;
+    try { all = JSON.parse(m.zip ? new TextDecoder().decode(await through(raw, DecompressionStream)) : raw); } catch { await db.kvDel(key); continue; }
+    const keep = all.filter((o) => o.kind !== 'health' && !gone.has(o.id)); left.push(m); if (keep.length === all.length) continue;
+    const json = JSON.stringify(keep), data = m.zip ? await through(json, CompressionStream) : json; await db.kvSet(key, data); Object.assign(m, { count: keep.filter((o) => !o.deletedAt).length, bytes: data.byteLength ?? data.length });
+  }
+  if (list.length) await db.kvSet(LIST, left);
+}
+// 連垃圾桶、附件、設定、操作紀錄、還原點一起清掉。日程上的回診不是健康紀錄，要不要刪由使用者決定
 export async function wipe({ events = false, tools = [] } = {}) {
   const all = [...store.everything(), ...store.everything({ trash: true })].filter((o) => o.kind === 'health'), files = [...all.reduce((s, o) => blobIdsIn(o, s), new Set())], evs = events ? all.map((o) => o.eventId).filter((id) => id && store.peek(id)) : [];
-  if (files.length) await blobs.remove(files); await store.destroy([...all.map((o) => o.id), ...evs]);
+  await cleanPoints(new Set(evs)); if (files.length) await blobs.remove(files); await store.destroy([...all.map((o) => o.id), ...evs]);
   settings.set('ai.kinds', (v = {}) => { const { health, ...rest } = v; return rest; }); const names = new Set(tools), left = toolLog.peek().filter((e) => !names.has(e.tool)); toolLog.value = left; settings.set('log.tools', left.slice(0, 120)); return all.length;
 }

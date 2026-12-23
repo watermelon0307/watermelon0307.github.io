@@ -1,6 +1,6 @@
 // 表格檔：打開就是一張表，亂碼（Big5）自動認；要什麼格式再轉出去。
 import { html, useState, useMemo } from '../../../core/lib.mjs';
-import { Btn, IconBtn, Icon, Search, Toggle, Select, menu, toast, download, cx } from '../../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Search, Toggle, Select, menu, toast, download } from '../../../core/ui.mjs';
 import { parseDelimited, toDelimited, detectDelimiter } from '../../../calc/csv.mjs';
 import { detectTable, csvToJson, jsonToRows, readJson } from '../../../calc/data.mjs';
 import { Code, DropZone, useKept, readText, copy } from '../parts.mjs';
