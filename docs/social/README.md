@@ -52,6 +52,8 @@
 9. **兩個人的關係一次只改一件**：加好友、封鎖、解除都先拿 `warmth_link__pair_lock`，不會同時被加好友又被封鎖。
 10. **推播不洗版**：同一個人反覆送申請、傳陌生訊息，一天只敲對方一次（`warmth_link__first`）。受保護的帳號看不到對方留的電話號碼（`warmth_link__veil`），傳的人看不出差別。
 11. **網站會比後端先更新**。新的畫面遇到 `MISSING` 要說清楚，舊功能要照樣能用。
+12. **一筆怪內容不能弄壞別人的畫面**。伺服器先擋，畫面也要撐得住：小程式畫不出來時會找出是哪幾筆、先收起來（`os/mini/store.mjs` 的 `heal`），其他照常。
+13. **資料庫的文字規則照正式站**（ICU `en-US`，並開著 `safeupdate`）：每個 UPDATE／DELETE 都要有 WHERE；不寫 `\d \w \m \y` 和 `[[:digit:]]` 這類，它們會把全形數字、貼在英文旁邊的中文也算進去，改寫成 `[0-9]`、`(?<![a-z0-9_])`。`safe-update.test.mjs` 會擋下來。
 
 ## 容量
 
@@ -91,5 +93,7 @@ PG_BIN="$(pg_config --bindir)" node tools/social-test/run.mjs           # 兩三
 ```
 
 資料庫測試除了每個功能一支，還有專門從「不懷好意的人」角度試的：`*-review.sql.test.mjs`、`*-abuse.sql.test.mjs`。改到權限、封鎖、AI 同意、容量時一定要跑。
+
+臨時資料庫的文字規則跟正式站一樣（`tools/relay-test/pg-locale.mjs`）。測試不能看現在幾點、今天幾號：半夜、月底、跨年跑都要過，跟當地時間有關的就指定時區。
 
 測試只用本機的 PostgreSQL 與假的登入服務（`tools/social-test/server.mjs`），不連正式環境。PostgreSQL 不能用 root 開。
