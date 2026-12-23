@@ -2564,7 +2564,29 @@ class Component extends DCLogic {
   needsPair() {
     return this.state.wl.some(w=>w.k==='duo' || w.k==='aff');
   }
+  // Only notify the two overlays when their visibility conditions change.
+  // Home commits include the new state, so no 300 ms polling is needed.
+  overlayMode() {
+    const s = this.state;
+    if (s.phone || s.aon || s.fo != null || s.call) return 'covered';
+    return s.edit || s.page ? 'secondary' : 'primary';
+  }
+  watchHomeOverlays(sync) {
+    if (!this._overlays) {
+      this._overlays = new Set();
+      this._overlayMode = this.overlayMode();
+    }
+    this._overlays.add(sync);
+    sync();
+  }
   componentDidUpdate() {
+    if (this._overlays) {
+      const mode = this.overlayMode();
+      if (mode !== this._overlayMode) {
+        this._overlayMode = mode;
+        this._overlays.forEach(sync => sync());
+      }
+    }
     this.wosSyncPair?.();
     if (this._meterWanted) this.syncAudioMeter();
     const show=this.state.phone && this.state.tab==='contacts';
@@ -2575,6 +2597,7 @@ class Component extends DCLogic {
     this.phoneList?.sync(show);
   }
   componentWillUnmount() {
+    this._overlays?.clear();
     this.phoneList?.destroy();
     if (this._widgetEvents) this._widgetEvents.forEach(ev => document.removeEventListener(ev,this._resumeWidgets));
     this.stopSwipe(); this.csUnmount(); try { window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); this.timers.forEach(clearTimeout); }
@@ -4609,15 +4632,26 @@ class Component extends DCLogic {
     var cls = document.documentElement.classList;
     return away || document.hidden || cls.contains('wos-covered') || cls.contains('wos-parked');
   }
+  // Keep the last decorative frame after the same idle interval. The
+  // attribute also gives a widget loaded later the current state.
+  function rest(on) {
+    var root = document.documentElement;
+    if (root.hasAttribute('data-wos-home-rest') === on) return;
+    if (on) root.setAttribute('data-wos-home-rest', '');
+    else root.removeAttribute('data-wos-home-rest');
+    document.dispatchEvent(new Event('wos:home-rest'));
+  }
   function stop() {
     clearTimeout(T); clearTimeout(T2);
     T = T2 = until = 0;
   }
   var all = function (sel, f) { var l = document.querySelectorAll(sel); for (var i = 0; i < l.length; i++) f(l[i]); };
   var pause = function (e) { e.style.animationPlayState = 'paused'; };
+  function sleep() { stop(); rest(true); }
   function wake() {
     stop();
-    if (hidden()) return;
+    if (hidden()) { rest(true); return; }
+    rest(false);
     until = Date.now() + AMB;
     all('.tw,.bob', function (e) { if (e.style.animationPlayState) e.style.animationPlayState = ''; });
     T = setTimeout(settle, AMB);
@@ -4625,6 +4659,7 @@ class Component extends DCLogic {
   // 三顆星一起「定格」（彼此錯開的節奏保留下來，再動時接著閃），挑第一顆剛好最亮的那一刻
   function settle() {
     T = 0;
+    rest(true);
     // getAnimations() forces style resolution even on a covered desktop.
     if (hidden()) return;
     var t = document.querySelector('.tw'), a = t && t.getAnimations ? t.getAnimations()[0] : null, wait = 0;
@@ -4635,14 +4670,15 @@ class Component extends DCLogic {
     if (ev.animationName === 'bob' && !hidden() && Date.now() >= until && ev.target && ev.target.style) pause(ev.target);
   }, true);
   document.addEventListener('pointerdown', wake, true);
+  document.addEventListener('keydown', wake, true);
   document.addEventListener('wos:shown', wake);
   document.addEventListener('wos:uncovered', wake);
-  document.addEventListener('wos:covered', stop);
-  document.addEventListener('wos:hidden', stop);
+  document.addEventListener('wos:covered', sleep);
+  document.addEventListener('wos:hidden', sleep);
   document.addEventListener('visibilitychange', wake);
-  window.addEventListener('pagehide', function () { away = true; stop(); });
+  window.addEventListener('pagehide', function () { away = true; sleep(); });
   window.addEventListener('pageshow', function (e) { if (e.persisted) { away = false; wake(); } });
-  window.addEventListener('wos:discard', function () { away = true; stop(); });
+  window.addEventListener('wos:discard', function () { away = true; sleep(); });
   wake();
 })();
 </script>
