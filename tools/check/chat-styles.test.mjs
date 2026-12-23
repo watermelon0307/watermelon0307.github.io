@@ -92,7 +92,7 @@ for (const kit of ['riso', 'onyx']) {
   const share = rules(read('os/chat-styles.css')).filter((r) => r.sel && /^html:not\(:is\(/.test(r.sel) && r.sel.includes('.yvp'));
   assert.ok(share.length, '找不到共用的「唸出來」擺法');
   for (const [name, kit, group] of files) {
-    if (!/\.yvp\.yvp\s*\{\s*grid-column/.test(read('os/chat-styles/' + name + '.css'))) continue;
+    if (!/\.yvp\.yvp\s*\{\s*grid-column|\.yvp\s*\{\s*position:absolute/.test(read('os/chat-styles/' + name + '.css'))) continue;
     const tags = ['[data-chat-kit="' + kit + '"]', '[data-chat-style="' + name + '"]'];
     for (const r of share) assert.ok(tags.some((t) => r.sel.includes(t)) || group.every((id) => r.sel.includes('[data-chat-style="' + id + '"]')), name + ' 自己排了「唸出來」，要加進 os/chat-styles.css 的例外名單');
   }
