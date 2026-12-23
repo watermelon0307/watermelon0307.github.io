@@ -283,10 +283,10 @@ create or replace function public.warmth_link__den_open_items(p_list uuid) retur
 language sql stable security definer set search_path = '' as $$
   select i.* from public.warmth_link_den_items i where i.list = p_list and i.gone is null and not i.veil and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false)
 $$;
--- 三個數字怎麼算（和 os/den/kinds.mjs 一致）：看完＝已看完、重刷中；還沒看完＝觀看中、暫時擱置；待看＝想看
+-- 三個數字怎麼算（和 os/den/kinds.mjs 一致）：看完＝已看完、重刷中；還沒看完＝觀看中、暫時擱置；待看＝想看；推人的坑單第一個數字用 into（已入坑）
 create or replace function public.warmth_link__den_sum(p_list uuid, p_all boolean) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('n', count(*), 'done', count(*) filter (where s in ('done', 'again')), 'doing', count(*) filter (where s in ('doing', 'hold')), 'want', count(*) filter (where s = 'want'), 'wait', count(*) filter (where s = 'wait'))
+  select jsonb_build_object('n', count(*), 'done', count(*) filter (where s in ('done', 'again')), 'doing', count(*) filter (where s in ('doing', 'hold')), 'want', count(*) filter (where s = 'want'), 'into', count(*) filter (where s = 'in'), 'wait', count(*) filter (where s = 'wait'))
     from (select coalesce(i.v ->> 'state', 'wait') s from public.warmth_link_den_items i
       where i.list = p_list and i.gone is null and (p_all or (not i.veil and coalesce(i.v ->> 'state', 'wait') <> 'wait' and not coalesce((i.v ->> 'hide')::boolean, false)))) z
 $$;
@@ -372,15 +372,16 @@ begin
 end $$;
 
 -- 我和這個人的作品：都有的、對方有我沒有的。只看對方讓我看得到的坑單；同一部作品的不同改編算同一部，但各自寫出來
+-- 只比作品；周邊、店家、地點、人物這些坑單不算進來
 create or replace function public.warmth_link_den_same(p_user uuid) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); o jsonb;
 begin
   perform public.warmth_link__hit(me, 'den_of', 300, interval '10 minutes', '看得太快了，等一下再試');
   with mine as (select distinct on (split_part(i.key, '@', 1)) split_part(i.key, '@', 1) k, i.v ->> 'state' st, split_part(i.key, '@', 2) cat from public.warmth_link_den_items i join public.warmth_link_den_lists l on l.id = i.list
-      where i.owner = me and i.gone is null and l.gone is null and i.key <> '' and coalesce(i.v ->> 'state', 'wait') <> 'wait' order by split_part(i.key, '@', 1), i.at desc),
+      where i.owner = me and i.gone is null and l.gone is null and l.kind <> all (array['goods','oshi','cafe','place','event','trpg','cosplay','artist','seiyuu','vtuber']) and i.key <> '' and coalesce(i.v ->> 'state', 'wait') <> 'wait' order by split_part(i.key, '@', 1), i.at desc),
   theirs as (select distinct on (split_part(i.key, '@', 1)) split_part(i.key, '@', 1) k, i.v ->> 'title' title, i.v ->> 'state' st, i.v ->> 'topic' topic, split_part(i.key, '@', 2) cat, l.id list, i.at
-      from public.warmth_link_den_lists l, lateral public.warmth_link__den_open_items(l.id) i where l.owner = p_user and l.gone is null and i.key <> '' and public.warmth_link__den_see(me, l) is not null order by split_part(i.key, '@', 1), i.at desc),
+      from public.warmth_link_den_lists l, lateral public.warmth_link__den_open_items(l.id) i where l.owner = p_user and l.gone is null and l.kind <> all (array['goods','oshi','cafe','place','event','trpg','cosplay','artist','seiyuu','vtuber']) and i.key <> '' and public.warmth_link__den_see(me, l) is not null order by split_part(i.key, '@', 1), i.at desc),
   j as (select t.*, m.st mine, m.cat my_cat from theirs t left join mine m using (k))
   select jsonb_build_object('user', p_user, 'mine', (select count(*) from mine), 'theirs', (select count(*) from theirs),
     'same', (select coalesce(jsonb_agg(jsonb_build_object('key', k, 'title', title, 'cat', cat, 'state', st, 'mine', mine, 'other', cat <> my_cat, 'list', list) order by at desc), '[]'::jsonb) from (select * from j where mine is not null order by at desc limit 300) a),
@@ -418,7 +419,7 @@ begin
   if seen = 'own' and l.see = 'me' and (l.code is null or l.code <> public.warmth_link__code_in(p_card ->> 'code')) then raise exception 'LINK_BAD: 這份坑單現在只有你看得到，先決定要給誰看再傳'; end if;
   if seen = 'see' and l.see <> 'public' then raise exception 'LINK_FORBIDDEN: 這份坑單只給對方選的人看，不能轉傳'; end if;
   o := public.warmth_link__den_face(l, 'see', 3);
-  return jsonb_build_object('id', l.id, 'kind', l.kind, 'title', o ->> 'title', 'cover', o -> 'cover', 'main', o -> 'main', 'n', o -> 'n', 'done', o -> 'done', 'doing', o -> 'doing', 'want', o -> 'want',
+  return jsonb_build_object('id', l.id, 'kind', l.kind, 'title', o ->> 'title', 'cover', o -> 'cover', 'main', o -> 'main', 'n', o -> 'n', 'done', o -> 'done', 'doing', o -> 'doing', 'want', o -> 'want', 'into', o -> 'into',
     'peek', (select coalesce(jsonb_agg(e -> 'title'), '[]'::jsonb) from jsonb_array_elements(o -> 'peek') e), 'owner', jsonb_build_object('id', l.owner, 'name', public.warmth_link__name(l.owner)),
     'body', '[坑單] ' || coalesce(nullif(l.v ->> 'title', ''), '沒有名字')) || case when l.code is not null and l.code = public.warmth_link__code_in(p_card ->> 'code') then jsonb_build_object('code', l.code) else '{}' end;
 end $$;

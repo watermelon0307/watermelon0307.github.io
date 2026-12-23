@@ -98,8 +98,9 @@ await withRoomDatabase('20270409_warmth_link_den.sql', async ({ db, person, load
   if (!(await see(b))) await pal(a, b)
   const his = L({ title: '藍瀨的坑' }); await push(b, [his], [I(his.id, { title: '孤獨搖滾！', cat: 'manga', state: 'done' }), I(his.id, { title: 'MILGRAM', state: 'in', topic: '心理懸疑' }), I(his.id, { title: '只有自己知道', state: 'done', hide: true })].map((x) => (x.v.cat === 'manga' ? { ...x, key: 't:孤獨搖滾！@manga' } : x)))
   assert.deepEqual((await a.call('den_same', b.id)).same, []); await b.call('den_share', his.id, 'friends', null, null, null)
+  const shop = { ...L({ title: '藍瀨的周邊' }), kind: 'goods' }; await push(b, [shop], [I(shop.id, { title: '徽章', state: 'done' })]); await b.call('den_share', shop.id, 'friends', null, null, null)   // 周邊不是作品，不進對照
   const same = await a.call('den_same', b.id); assert.deepEqual(same.same.map((x) => [x.title, x.mine, x.state, x.other]), [['孤獨搖滾！', 'doing', 'done', true]]); assert.deepEqual(same.only.map((x) => x.title), ['MILGRAM'])
-  ok('對一對只算對方讓我看的；不同改編算同一部作品，但會說不一樣')
+  ok('對一對只算對方讓我看的、只算作品；不同改編算同一部作品，但會說不一樣')
 
   // ---------- 傳到聊天 ----------
   const send = (who, room, card) => who.call('send', room, 'card', '', JSON.stringify({ card }), id())
@@ -129,7 +130,8 @@ await withRoomDatabase('20270409_warmth_link_den.sql', async ({ db, person, load
   ok('三個不同的人檢舉就先藏起來，本人會知道')
 
   // ---------- 其他功能用的、匯出 ----------
-  const works = (await db.query('select title, state from public.warmth_link__den_works($1)', [b.id])).rows; assert.deepEqual(works.map((x) => x.title).sort(), ['MILGRAM', '孤獨搖滾！'].sort())
+  const works = (await db.query('select title, state from public.warmth_link__den_works($1, $2)', [b.id, [his.id]])).rows; assert.deepEqual(works.map((x) => x.title).sort(), ['MILGRAM', '孤獨搖滾！'].sort())
+  assert.equal(+(await one('select count(*) v from public.warmth_link__den_works($1)', [b.id][0])), 3, '不指定就是全部')
   const out = await one('select public.warmth_link__export_den($1) v', a.id); assert.ok(JSON.stringify(out).includes('不想給人看的')); assert.ok(!JSON.stringify(out).includes('藍瀨的坑')); assert.ok(!JSON.stringify(out).includes('要刪的'))
   for (const f of ['_den_works', '_export_den', '_den_merge', '_den_see', '_card_list', '_den_sweep']) await assert.rejects(b.call(f, a.id), /permission denied|does not exist/)
   await assert.rejects(db.query('begin; set local role authenticated; select * from public.warmth_link_den_items'), /permission denied/); await db.query('rollback')

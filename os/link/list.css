@@ -1,0 +1,10 @@
+/* 聊天裡的坑單卡片（list.mjs）。放在 #lkroot 裡，選擇器要寫到比它重。 */
+#lkroot .ll-card { display: block; width: 236px; max-width: 100%; border-radius: 18px; text-align: left; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); overflow: hidden; }
+#lkroot .ll-card > .shelf { display: flex; align-items: flex-end; gap: 12px; height: 94px; padding: 0 14px; }
+#lkroot .ll-card .dn-thing { flex: none; margin-bottom: -5px; } #lkroot .ll-card .dn-num { font-family: var(--wk-serif, "Noto Serif TC", serif); }
+#lkroot .ll-card .dn-thing.pic { display: block; width: 50px; margin-bottom: 0; padding: 4px 4px 10px; background: #FBF9F4; box-shadow: 0 0 0 .5px rgba(40, 50, 65, .18); }
+#lkroot .ll-card .names { flex: 1; min-width: 0; padding-bottom: 12px; } #lkroot .ll-card .names i { display: block; font: 500 12.5px/1.65 var(--wk-serif, "Noto Serif TC", serif); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lkroot .ll-card .dn-plank { display: block; height: 7px; margin: 0 14px; border-radius: 2px; background: color-mix(in srgb, #A98F6E 46%, var(--solid)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -2px 0 rgba(70, 50, 30, .12); }
+#lkroot .ll-card > .t { display: block; padding: 11px 14px 10px; } #lkroot .ll-card .t b { display: block; font: 700 17px/1.4 var(--wk-serif, "Noto Serif TC", serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lkroot .ll-card .t small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.45; color: var(--ink2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#lkroot .ll-card > .end { display: block; margin: 0 14px; padding: 6px 0 8px; border-top: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--ink2); }

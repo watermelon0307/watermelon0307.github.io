@@ -8,6 +8,12 @@
 const S = {
   // ---- 好友（os/social）----
   contacts: () => import('./contacts.mjs').then((m) => m.openContacts),        // 通訊錄
+  stars: () => import('./contacts.mjs').then((m) => m.openStars),              // 星標朋友
+  buddies: () => import('./contacts.mjs').then((m) => m.openBuddies),          // 遊戲搭子
+  hidden: () => import('./contacts.mjs').then((m) => m.openHidden),            // 隱藏的聊天
+  remark: () => import('./contacts.mjs').then((m) => m.openRemarkOf),          // { id }：直接設備註與標籤
+  newgroup: () => import('./contacts.mjs').then((m) => m.startGroup),          // 發起群聊
+  code: () => import('./add.mjs').then((m) => m.myCode),                       // 我的二維碼
   add: () => import('./add.mjs').then((m) => m.openAdd),                        // 新增好友（參數：邀請碼字串或不給）
   person: () => import('./person.mjs').then((m) => m.openPerson),               // { person | id | by, key }：名片；是好友就會帶到 friend
   friend: () => import('./friend.mjs').then((m) => m.openFriend),               // { id }：好友資料與設定、關係卡、時間軸
@@ -34,6 +40,7 @@ const S = {
   favorites: () => import('./favorites.mjs').then((m) => m.openFavorites),      // 我的收藏
   bookmarks: () => import('./bookmarks.mjs').then((m) => m.openBookmarks),      // { room }：書籤目錄
   group: () => import('./group.mjs').then((m) => m.openGroup),                  // { room }：群組設定、頻道、身分組、審核
+  joingroup: () => import('./group-join.mjs').then((m) => m.openJoin),           // { code }：從群連結、群二維碼進來的入群申請
   // ---- 帳號與安全（os/social）----
   ai: () => import('./aiaccess.mjs').then((m) => m.openAccess),
   notify: () => import('./notify.mjs').then((m) => m.openNotify),
@@ -47,15 +54,22 @@ const S = {
   cards: () => import('../profile/cards.mjs').then((m) => m.openCards),         // 我的名片們
   cardedit: () => import('../profile/cardedit.mjs').then((m) => m.openCardEdit),// { id }
   kept: () => import('../profile/kept.mjs').then((m) => m.openKept),            // 收藏的名片
+  keptone: () => import('../profile/kept.mjs').then((m) => m.openKeptOne),      // { id }：名片夾裡的一張
+  cardswaps: () => import('../profile/kept.mjs').then((m) => m.openSwaps),      // 交換名片：等我回的、已遞出的
+  cardpast: () => import('../profile/history.mjs').then((m) => m.openPast),     // { id }：一張名片的版本紀錄
+  cardnow: () => import('../profile/now.mjs').then((m) => m.openNow),           // 最近在看、在玩、在聽
+  hundred: () => import('../profile/hundred.mjs').then((m) => m.openHundred),   // 100 問
+  asks: () => import('../profile/asks.mjs').then((m) => m.openAsks),            // { id, msg } 一份問卷；不給就是我的問卷；{ create }
   outfit: () => import('../profile/outfit.mjs').then((m) => m.openOutfit),      // { tab }：頭像框、氣泡、背景、進場特效、像素形象、表情包
   workshop: () => import('../profile/workshop.mjs').then((m) => m.openWorkshop),
   // ---- 朋友圈（os/moments）----
   moment: () => import('../moments/post.mjs').then((m) => m.openMoment),        // { id }：看一則真人動態
   compose: () => import('../moments/compose.mjs').then((m) => m.openCompose),   // { type, … }：發動態（遊戲成績、OC、進度會帶內容進來）
+  wall: () => import('../moments/wall.mjs').then((m) => m.openWall),            // { user }：一個人的動態；{ kept:true } 我的收藏
   anon: () => import('../moments/anon.mjs').then((m) => m.openAnon),            // { user }：匿名箱
   review: () => import('../moments/review.mjs').then((m) => m.openReview),      // 年度回顧
   // ---- 次元小窩（os/den）----
-  library: () => import('../den/library.mjs').then((m) => m.openLibrary),       // 我的坑單
+  library: () => import('../den/library.mjs').then((m) => m.openLibrary),       // 我的坑單；{ user }：他讓我看的坑單
   list: () => import('../den/list.mjs').then((m) => m.openList),                // { id | code }：一份坑單（自己的或別人公開的）
   recognise: () => import('../den/recognise.mjs').then((m) => m.openRecognise), // { text | images | file }：辨識成坑單，一定要本人確認
   archive: () => import('../den/archive.mjs').then((m) => m.openArchive),       // 個人興趣檔案
