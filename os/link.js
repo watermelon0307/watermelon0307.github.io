@@ -565,6 +565,7 @@
     shOpen?.correction?.check();
     shOpen?.book?.check();
     shOpen?.roleReview?.check();
+    shOpen?.cardCheck?.();
     shOpen?.plans?.checkGuest?.();
     lookupSession?.refreshPeople();
   }
@@ -1203,9 +1204,13 @@
   async function reviewRpc(C,owner,key,op,params={}) {
     let data;
     try{
-      data=await L.rpc('guest_review',{p_room:C.id,p_owner:owner,p_key:key,p_op:op,...params});
+      const scope={p_room:C.id,p_owner:owner,p_key:key};
+      data=op==='keep'
+        ?await L.rpc('guest_refresh',{...scope,...params})
+        :await L.rpc('guest_review',{...scope,p_op:op,...params});
     }catch(e){
       if(e?.code==='MISSING'){
+        if(op==='keep')throw e;
         if(op==='stop')return L.rpc('guest_card',{p_room:C.id,p_key:key,p_persona:null,p_every:false});
         throw new Error('代答卡核對功能等待伺服器更新，請暫時只用本機回覆。');
       }
@@ -1213,6 +1218,9 @@
     }
     if(!data?.version||data.owner!==owner||data.key!==key||data.room!==C.id||
         typeof data.away!=='boolean'||typeof data.every!=='boolean')throw new Error('未收到代答設定，請重新核對。');
+    if(op==='keep'&&(!data.away||data.shared!==true||data.managed!==true||data.epoch!==params.p_epoch||
+        data.every!==params.p_every||typeof data.version!=='string'||data.version===params.p_expected))
+      throw new Error('未收到保留確認，請先核對代答卡');
     return data;
   }
   const cardFlag=room=>(ls('warmth.link.card.'+uid())||{})[room]==='?';
@@ -1245,9 +1253,9 @@
     return {persona,short:false};
   }
   async function previewAway(button,C,g,cfg,submit) {
-    const access=cardAccess(C,g?.key), {owner}=access, original=shTok;
+    const access=cardAccess(C,g?.key), {owner}=access, original=shTok, login=L.loginGuard();
     const current=()=>{
-      if(!access.valid())return false;
+      if(!access.valid()||!login()||L.hidden())return false;
       if(!g)return true;
       const saved=guestStore()[C.id];
       return C.guestCfg?.charId===cfg.charId&&saved?.key===g.key&&saved.charId===cfg.charId&&!cardFlag(C.id);
@@ -1256,32 +1264,125 @@
     let persona='',short=false,prior;
     try {
       [{persona,short},prior]=await run(button,Promise.all([localAwayText(C,g,cfg,owner),
-        g?reviewRpc(C,owner,g.key,'read'):null]));
+        g?reviewRpc(C,owner,g.key,'read'):null,
+        g&&C.info?.kind==='group'?scope(C):null]));
     }catch(e){if(current()&&original===shTok&&!e?.quiet)fail(e);return;}
     if(!current()||original!==shTok)return;
-    let token,sending=false;
-    const valid=()=>current()&&shOpen?.tok===token;
+    let token,sending=false,stopWatch,reading,keeping=false,closed=false;
+    const G=guests(),epoch=C.scope?.epoch;
+    const eligible=()=>g&&prior?.away&&epoch&&C.info?.kind==='group'&&C.scope?.epoch===epoch&&
+      C.scope?.shared===true&&C.scope?.enabled===true&&C.scope?.consent===true&&G?.roomPeers;
+    const peers=eligible()?G.roomPeers(C.info):null;
+    const valid=()=>!closed&&current()&&shOpen?.tok===token&&(!peers||eligible()&&
+      C.guestMine.name===g.name&&JSON.stringify(peers)===JSON.stringify(G.roomPeers(C.info)));
+    const stale=()=>{
+      if(closed||shOpen?.tok!==token)return;
+      closeSheet();
+      toast('成員、角色或授權已變更。請重新核對代答卡。');
+    };
+    const check=()=>{if(!valid())stale();};
+    const preview=el('p.lk-p.pre',{'data-card-preview':'',dir:'auto',text:persona});
+    const extra=el('div',{'data-keep-view':''});
+    const guidance=el('p.lk-fine',{text:'不附上私聊、記憶或本機群內補充。'+(peers?
+      '若直接替換，人設變更時會清除原有的雲端補充。想沿用時請先查看。':
+      '換人設會清除雲端原有的群內補充，本機仍保留。')});
     const note=el('p.lk-fine',{role:'status','aria-live':'polite'});
     const approve=el('button.wk-btn',{'data-a':'sheet-fn','data-f':'cardAccept',
       text:g?(prior.away?'確認替換代答卡':'確認啟用代答'):'確認帶入並啟用代答'});
+    const inspect=el('button.wk-btn-ghost',{'data-keep-read':'',text:'查看要保留的語氣和稱呼'});
+    if(peers){
+      extra.append(el('div.lk-acts.one',null,inspect));
+      inspect.addEventListener('click',async()=>{
+        if(sending||reading||keeping||inspect.disabled||approve.disabled)return;
+        if(!valid())return stale();
+        inspect.disabled=approve.disabled=true;
+        guidance.textContent='這次不附上私聊、記憶或本機群內補充。';
+        note.textContent='正在核對這張代答卡的群內補充…';
+        const controller=reading=new AbortController();
+        const timer=setTimeout(()=>controller.abort(),25000);
+        try{
+          const [mod,reply]=await Promise.all([
+            import(new URL('link-profile-review.mjs',document.baseURI).href),
+            L.rpc('profile_review',{p_room:C.id,p_owner:owner,p_key:g.key,p_epoch:epoch,p_op:'read'},controller.signal)
+          ]);
+          if(!valid())return stale();
+          if(controller.signal.aborted)throw new Error();
+          mod.displayRetention(extra,{room:C.id,owner,key:g.key,epoch},peers,prior.version,reply);
+          keeping=true;
+          approve.textContent='確認替換並保留';
+          approve.disabled=false;
+          note.textContent='已讀取雲端補充。請核對後再確認。';
+        }catch{
+          if(!valid())return stale();
+          clear(extra);
+          note.textContent='無法核對這一版的群內補充，尚未替換代答卡。請關閉後重試。';
+        }finally{
+          clearTimeout(timer);controller.abort();reading=null;
+        }
+      });
+    }
+    let receipt=null;
+    const query=el('button.wk-btn-ghost',{'data-keep-query':'',text:'查詢這次更新'});
+    const buttons=el('div.lk-acts.one',null,approve);
+    query.addEventListener('click',async()=>{
+      if(!receipt||query.disabled||sending)return;
+      if(!valid())return stale();
+      query.disabled=true;
+      note.textContent='正在查詢這次更新，不會重送人設…';
+      try{
+        const status=await L.rpc('guest_receipt',{
+          p_room:C.id,p_owner:owner,p_key:g.key,p_epoch:epoch,p_expected:prior.version,p_receipt:receipt
+        });
+        if(!valid())return stale();
+        if(status?.room!==C.id||status.owner!==owner||status.key!==g.key||status.epoch!==epoch||
+          !status.version||typeof status.version!=='string'||typeof status.confirmed!=='boolean'||
+          (status.confirmed&&status.version===prior.version))throw new Error();
+        if(status.confirmed){
+          receipt=null;clear(buttons);
+          note.textContent='伺服器已確認這次更新，代答卡已保留語氣和稱呼。';
+          cardPreference(C,g.key,{away:true,reviewed:true});
+          guestSync();
+        }else{
+          note.textContent=status.version===prior.version?'尚未查到這次更新。請稍後再查，不會重送。':
+            '目前是另一版代答卡，無法確認這次更新。請關閉後重新核對。';
+          if(status.version!==prior.version){receipt=null;clear(buttons);}
+        }
+      }catch{
+        if(!valid())return stale();
+        note.textContent='目前無法確認這次更新。連線後可以再查一次，不會重送。';
+      }finally{query.disabled=false;}
+    });
     const accept=async b=>{
-      if(sending||!valid())return;
-      sending=true;note.textContent='正在重新核對人設…';
+      if(sending||reading||approve.disabled)return;
+      if(!valid())return stale();
+      sending=true;inspect.disabled=true;note.textContent='正在重新核對人設…';
       try {
         await run(b,(async()=>{
           const checked=await localAwayText(C,g,cfg,owner);
-          if(!valid())return;
+          if(!valid())return stale();
           if(checked.persona!==persona||checked.short!==short||g&&!!guestStore()[C.id]?.every!==cfg.every){
             note.textContent='人設或接話方式剛剛變更。請關閉後重新核對。';
             approve.disabled=true;
             return;
           }
           note.textContent='正在送出已核對的代答卡…';
-          await submit(b,owner,persona,prior,valid);
+          if(keeping)receipt=crypto.randomUUID();
+          await submit(b,owner,persona,prior,valid,keeping?{p_epoch:epoch,p_receipt:receipt}:null);
         })());
       }catch(e){
         if(valid()&&!e?.quiet){
-          note.textContent=(e.message||'連線中斷')+'。請關閉後重新確認代答狀態。';
+          if(keeping){
+            clear(extra);
+            const rejected=/^LINK_/.test(e?.code);
+            if(!receipt)note.textContent='無法重新核對人設。尚未送出，請關閉後再試。';
+            else if(e?.code==='MISSING')note.textContent='伺服器尚未支援保留補充，未替換代答卡。';
+            else if(rejected)note.textContent=(e.message||'設定已變更')+'。未替換代答卡，請關閉後重新核對。';
+            else{
+              note.textContent='未收到更新確認，可能已成功。請在關閉前查詢，不會重送人設。';
+              buttons.replaceChildren(query);
+              query.focus({preventScroll:true});
+            }
+          }else note.textContent=(e.message||'連線中斷')+'。請關閉後重新確認代答狀態。';
           approve.disabled=true;
         }
       }finally{sending=false;}
@@ -1291,13 +1392,18 @@
       el('p.lk-p',{text:cfg.name+' · '+(C.info?.name||C.info?.peer?.name||'目前的聊天室')}),
       el('p.lk-p',{text:'以下是這次分享的人設，最多 1200 字。確認後會存到餘溫伺服器，供官方模型在你不在時以角色身分回覆。'}),
       ...(short?[el('b',{'data-brief-source':'',text:paceCopy().brief})]:[]),
-      el('p.lk-p.pre',{'data-card-preview':'',dir:'auto',text:persona}),
+      preview,
       el('p.lk-p',{text:'接話方式 · '+(cfg.every?'每句都回':'點名或引用才回')}),
       el('p.lk-fine',{text:'群友可以看到回覆，不能直接讀取人設。費用算叫 TA 的那個人的對話額度。請移除私人資訊。你修改本機人設後，需要重新核對才會替換。'}),
-      el('p.lk-fine',{text:'這次不附上私聊、記憶或群內補充。換人設會清除雲端原有的群內補充，本機仍保留。關閉代答要等伺服器確認才生效。'}),
-      note,el('div.lk-acts.one',null,approve)
-    ],{cls:'tall',onClose:()=>{persona='';if(sheetFns.cardAccept===accept)delete sheetFns.cardAccept;}});
+      guidance,extra,note,buttons
+    ],{cls:'tall',onClose:()=>{
+      closed=true;persona='';receipt=null;clear(preview);clear(extra);reading?.abort();stopWatch?.();
+      if(sheetFns.cardAccept===accept)delete sheetFns.cardAccept;
+    }});
     token=shTok;
+    shOpen.cardCheck=check;
+    stopWatch=W?.onVisibility?.(shown=>{if(!shown&&!closed&&shOpen?.tok===token)closeSheet();});
+    if(closed)stopWatch?.();
   }
   function guestNew() {
     var C = S.chat; if (!C || !C.info) return;
@@ -1652,7 +1758,7 @@
     const sharing=el('p.lk-fine'), clearAction=el('button.lk-link',{'data-a':'sheet-fn','data-f':'clearRole',text:'清除代答用的群內補充'});
     const refreshShared=shared=>{
       clearAction.hidden=!shared;
-      sharing.textContent=(shared?'代答已留有上次同步的補充。':'代答尚未收到群內補充。')+'可先比較兩邊的說話習慣與稱呼，選擇帶回本頁。確認同步後才會交給本群的代答卡使用。更換人設、關閉代答或群內授權重設後會清除。';
+      sharing.textContent=(shared?'代答已留有上次同步的補充。':'代答尚未收到群內補充。')+'可先比較兩邊的說話習慣與稱呼，選擇帶回本頁。確認同步後才會交給本群的代答卡使用。更換人設時可先核對並保留。關閉代答或群內授權重設後會清除。';
     };
     refreshShared(C.scope?.shared);
     const saveLocal=(groupRole,synced=false)=>{
@@ -1875,12 +1981,14 @@
       const local=current();
       if(!local||busy||!here()||cardFlag(C.id))return;
       ++seq;
-      return previewAway(b,C,g,{...local,name:g.name,every:!!local.every},async(_b,who,persona,prior,active)=>{
-        const sent=await reviewRpc(C,who,g.key,'share',{p_expected:prior.version,p_persona:persona,p_every:!!local.every});
+      return previewAway(b,C,g,{...local,name:g.name,every:!!local.every},async(_b,who,persona,prior,active,keep)=>{
+        const sent=await reviewRpc(C,who,g.key,keep?'keep':'share',{
+          p_expected:prior.version,p_persona:persona,p_every:!!local.every,...keep
+        });
         if(!valid()||!sent.away)return;
         const saved=cardPreference(C,g.key,{away:true,reviewed:true});
         if(active())closeSheet();
-        toast(saved?'已啟用核對過的代答卡':'已啟用代答，本機儲存失敗。請重新檢查設定。');
+        toast(saved?(keep?'已更新代答卡並保留語氣和稱呼':'已啟用核對過的代答卡'):'已啟用代答，本機儲存失敗。請重新檢查設定。');
         guestSync();
         await refreshInfo();
       });
@@ -2318,6 +2426,7 @@
     shOpen?.correction?.check();
     shOpen?.book?.check(data.epoch);
     shOpen?.roleReview?.check();
+    shOpen?.cardCheck?.();
     paintHead();
   }
 
