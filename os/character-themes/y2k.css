@@ -1,0 +1,42 @@
+/* Y2K 星泡（ct-y2k）：日＝兩千年代的平面印刷，冰藍、粉、丁香三個平塗色加同一種線；夜＝關了燈的房間裡一張光碟的反光
+   變數接到哪裡看 base.css；底圖 img/y2k-{d,n}{p,w}.webp（日夜 × 直橫）自己畫的。反光一律是切得乾淨的線，不用漸層亮面。 */
+:is(html[data-ct="y2k"], .ct-active.ct-y2k) {
+  --ct-img: url(img/y2k-dp.webp); --ct-img-w: url(img/y2k-dw.webp);
+  --ct-paper: #fdf9ff; --ct-ink: #3d2464; --ct-edge: #8e72d0; --ct-own: #c4e6fb; --ct-own-ink: #1d2f5e; --ct-own-edge: #5f8fd0; --ct-radius: 20px 20px 20px 5px; --ct-own-radius: 20px 20px 5px 20px;
+  --ct-acc: #7440b8; --ct-on-acc: #fff; --ct-bar: #f4eeff; --ct-bar-ink: #3d2464; --ct-bar-love: #b72a78; --ct-field: #fffdff; --ct-wall: #dedcfa; --ct-wall-ink: #3d2464; --ct-chip: rgba(252, 248, 255, .9);
+  --ct-font: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-title: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-track: .04em; --ct-pill: 16px; --ct-chip-r: 14px; --ct-card-r: 18px; --ct-ring-r: 32px; --ct-field-r: 20px; --ct-tool-r: 50%;
+  --ct-lip: #fff; --ct-print: #cdbdf0; --ct-print-2: #97bfe9;
+  --ct-their-sh: 2px 3px 0 var(--ct-print); --ct-mine-sh: 2px 3px 0 var(--ct-print-2); --ct-lift: 0 2px 0 var(--ct-print);
+  --ct-av-sh: 0 0 0 2px #fdf9ff, 0 0 0 3.5px #8e72d0; --ct-dot: #f4eeff; --ct-sheet-r: 30px 30px 0 0; --ct-tool: #e3d9fb; --ct-tool-2: #cdeafc; --ct-tool-sh: inset 0 0 0 1.5px #8e72d0, inset 0 0 0 4px #fdf9ff; --ct-top-sh: 0 3px 0 var(--ct-print); --ct-send-sh: inset 0 0 0 3px #7440b8, inset 0 0 0 4.5px #e6d6ff;
+  --ct-mark: radial-gradient(circle, transparent 0 2.7px, #8e72d0 3.2px 4.6px, transparent 5.1px);
+  --ct-rp: #bf3a83; --ct-rp-ink: #fff; --ct-rp-art: radial-gradient(circle at 100% 0, #d768a5 0 46px, transparent 47px), linear-gradient(rgba(255, 255, 255, .85) 0 0) 16px 5px / 26px 2px no-repeat; --ct-tf: #6a3cb0; --ct-tf-ink: #fff; --ct-tf-art: radial-gradient(circle at 100% 0, #8a5fce 0 46px, transparent 47px), linear-gradient(rgba(255, 255, 255, .85) 0 0) 16px 5px / 26px 2px no-repeat;
+}
+:is(html.wk-night[data-ct="y2k"], html.wk-night .ct-active.ct-y2k) {
+  --ct-img: url(img/y2k-np.webp); --ct-img-w: url(img/y2k-nw.webp);
+  --ct-paper: #33215f; --ct-ink: #f7efff; --ct-edge: #9d7be2; --ct-own: #c9dcff; --ct-own-ink: #1d2150; --ct-own-edge: #f1f5ff;
+  --ct-acc: #f3a3dc; --ct-on-acc: #331049; --ct-bar: #241348; --ct-bar-ink: #f7efff; --ct-bar-love: #ffb3e4; --ct-field: #170a34; --ct-field-ink: #f7efff; --ct-field-ln: #7c5fc4; --ct-focus: #f3a3dc; --ct-wall: #24104c; --ct-wall-ink: #f7efff; --ct-chip: rgba(28, 13, 62, .88);
+  --ct-ok: #a4f0d2; --ct-bad: #ffb3c4; --ct-lip: rgba(214, 190, 255, .42); --ct-print: #150833; --ct-print-2: #6f4fc0;
+  --ct-av-sh: 0 0 0 2px #24104c, 0 0 0 3.5px #c9a8ff; --ct-dot: #241348; --ct-tool: #45307c; --ct-tool-2: #6a357a; --ct-tool-sh: inset 0 0 0 1.5px #9d7be2, inset 0 0 0 4px #33215f; --ct-send-sh: inset 0 0 0 3px #f3a3dc, inset 0 0 0 4.5px #6a357a;
+  --ct-mark: radial-gradient(circle, transparent 0 2.7px, #c9a8ff 3.2px 4.6px, transparent 5.1px);
+  --ct-rp: #a92f77;
+}
+.ct-active.ct-y2k.ct-mini { --ct-img: url(img/y2k-d-pv.webp); --ct-img-w: url(img/y2k-d-pv.webp); }
+html.wk-night .ct-active.ct-y2k.ct-mini { --ct-img: url(img/y2k-n-pv.webp); --ct-img-w: url(img/y2k-n-pv.webp); }
+/* 頂欄與輸入列：一條膠囊，外線一道、內側留白一道；夜裡的外線是光碟邊緣的反光 */
+html body .cr-room.ct-y2k:not(#ct) :is(.cr-top, .cr-inbar) { border: 1.5px solid var(--ct-edge) !important; border-radius: 32px !important; box-shadow: inset 0 0 0 2.5px var(--ct-bar), inset 0 0 0 3.5px color-mix(in srgb, var(--ct-edge) 38%, transparent), 0 3px 0 var(--ct-print) !important; }
+html body .cr-room.ct-y2k:not(#ct) .cr-top { margin: 10px 10px 6px !important; padding: 6px 6px 6px 3px !important; }
+html.wk-night body .cr-room.ct-y2k:not(#ct) :is(.cr-top, .cr-inbar) { border-color: transparent !important; background: linear-gradient(var(--ct-bar) 0 0) padding-box, linear-gradient(100deg, #7c5fc4 0 18%, #a6d4f2 24%, #c9a8ff 31% 58%, #f3a3dc 66%, #7c5fc4 74%) border-box !important; }
+/* 日期：左右各一個空心小泡 */
+html body .cr-room.ct-y2k:not(#ct) .cr-div { padding: 4px 28px !important; font-weight: 600 !important; background: var(--ct-mark) 9px 50% / 12px 12px no-repeat, var(--ct-mark) calc(100% - 9px) 50% / 12px 12px no-repeat, var(--ct-chip) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ct-edge) 60%, transparent); }
+/* 氣泡：平塗、一種線寬、往右下錯開一點的色版；左上一道切斷的反光線。組尾冒兩顆小泡泡 */
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .xp-bub { padding: 11px 17px !important; border-width: 1.5px !important; }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) :is(.xp-bub, .xp-voice) { background: linear-gradient(var(--ct-lip) 0 0) 16px 4px / 22px 2px no-repeat, linear-gradient(var(--ct-lip) 0 0) 42px 4px / 5px 2px no-repeat, var(--ct-paper) !important; }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) :is(.cr-mine .xp-bub, .cr-mine .xp-voice, .xp-voice.xp-me) { --ct-lip: #fff; background: linear-gradient(var(--ct-lip) 0 0) 16px 4px / 22px 2px no-repeat, linear-gradient(var(--ct-lip) 0 0) 42px 4px / 5px 2px no-repeat, var(--ct-own) !important; }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-row.g-last .xp-bub::after { content: ""; position: absolute; bottom: -7px; box-sizing: border-box; width: 10px; height: 10px; border: 1.5px solid; border-radius: 50%; pointer-events: none; }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-their.g-last .xp-bub::after { left: -5px; border-color: var(--ct-edge); background: var(--ct-paper); box-shadow: -8px 4px 0 -3px var(--ct-paper), -8px 4px 0 -1.8px var(--ct-edge); }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-mine.g-last .xp-bub::after { right: -5px; border-color: var(--ct-own-edge, var(--ct-edge)); background: var(--ct-own); box-shadow: 8px 4px 0 -3px var(--ct-own), 8px 4px 0 -1.8px var(--ct-own-edge, var(--ct-edge)); }
+html body .cr-room.ct-y2k:not(#ct) .xc-opt { border-width: 1.5px !important; border-radius: 22px !important; }
+html body .cr-room.ct-y2k:not(#ct) .cr-chip:nth-child(3n+2) { background: color-mix(in srgb, var(--ct-tool-2) 62%, var(--ct-paper)) !important; }
+html body .cr-room.ct-y2k:not(#ct) .xp-pic { --ct-pic-b: 4px solid var(--ct-paper); --ct-pic-r: 18px; }
+@media (prefers-reduced-motion: no-preference) { .cr-room.ct-y2k .cr-top { animation: ct-pop .3s cubic-bezier(.2, .7, .4, 1.2); } }
+@keyframes ct-pop { from { transform: scale(.96); opacity: .5; } }

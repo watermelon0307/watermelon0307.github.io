@@ -1,0 +1,41 @@
+/* 和紙書信（ct-letter）：日＝窗光與竹影落在和紙上，夜＝藍染和紙與月亮；水引綁在信頭，朱印送出
+   變數接到哪裡看 base.css；底圖 img/letter-{d,n}{p,w}.webp（日夜 × 直橫）自己畫的。 */
+:is(html[data-ct="letter"], .ct-active.ct-letter) {
+  --ct-img: url(img/letter-dp.webp); --ct-img-w: url(img/letter-dw.webp);
+  --ct-paper: #fffaec; --ct-ink: #362b23; --ct-edge: #a98763; --ct-own: #dfe6cd; --ct-own-ink: #2c3122; --ct-own-edge: #8f9c72; --ct-radius: 3px;
+  --ct-acc: #a23a2c; --ct-on-acc: #fff8ea; --ct-bar: #fbf2dc; --ct-bar-ink: #3a2c22; --ct-bar-love: #a23a2c; --ct-field: #fffdf5; --ct-wall: #efe4cd; --ct-wall-ink: #4b3826; --ct-chip: rgba(253, 246, 229, .88);
+  --ct-font: ui-serif, Georgia, "Noto Serif TC", "Songti TC", "Songti SC", "Noto Serif CJK TC", serif; --ct-title: "Noto Serif TC", "Songti TC", "Noto Serif CJK TC", serif; --ct-track: .1em; --ct-lh: 1.75; --ct-pill: 3px; --ct-chip-r: 3px; --ct-card-r: 4px; --ct-ring-r: 6px; --ct-field-r: 3px; --ct-tool-r: 4px;
+  --ct-their-sh: 0 1px 0 #fff inset, 0 5px 12px -8px rgba(92, 62, 30, .55); --ct-mine-sh: 0 5px 12px -8px rgba(70, 80, 40, .6); --ct-lift: 0 10px 20px -16px rgba(92, 62, 30, .8);
+  --ct-av-sh: 0 0 0 2px #fffaec, 0 0 0 3px #a98763; --ct-sheet-r: 6px 6px 0 0; --ct-tool: #f3ead2; --ct-tool-2: #e6ebd6; --ct-send-sh: inset 0 0 0 2px #a23a2c, inset 0 0 0 3px #ffe9d5, 0 6px 12px -7px #7d2a1f;
+  --ct-top-sh: 0 1px 0 #fff inset, 0 10px 20px -16px rgba(92, 62, 30, .9); --ct-knot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='28' viewBox='0 0 64 28'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23b8402f' stroke-width='6'%3E%3Cpath d='M32 9C24 -1 8 -1 8 7.5S24 14 32 9C40 -1 56 -1 56 7.5S40 14 32 9'/%3E%3Cpath d='M32 9C28 15 22 21 15 25M32 9C36 15 42 21 49 25'/%3E%3C/g%3E%3Cg stroke='%23fff6e3' stroke-width='3.6'%3E%3Cpath d='M32 9C24 -1 8 -1 8 7.5S24 14 32 9C40 -1 56 -1 56 7.5S40 14 32 9'/%3E%3Cpath d='M32 9C28 15 22 21 15 25M32 9C36 15 42 21 49 25'/%3E%3C/g%3E%3Cg stroke='%23b8402f' stroke-width='1.5'%3E%3Cpath d='M32 9C24 -1 8 -1 8 7.5S24 14 32 9C40 -1 56 -1 56 7.5S40 14 32 9'/%3E%3Cpath d='M32 9C28 15 22 21 15 25M32 9C36 15 42 21 49 25'/%3E%3C/g%3E%3C/g%3E%3Crect x='28.5' y='5' width='7' height='8.5' rx='3' fill='%23caa04a'/%3E%3C/svg%3E"); --ct-cord: #b8402f; --ct-cord-2: #fff6e3;
+  --ct-fiber: repeating-linear-gradient(0deg, rgba(131, 100, 52, .045) 0 1px, transparent 1px 5px);
+  --ct-rp: #a23a2c; --ct-rp-ink: #fff3df; --ct-rp-art: linear-gradient(90deg, transparent calc(100% - 12px), #fff3df calc(100% - 12px) calc(100% - 10.5px), transparent calc(100% - 10.5px) calc(100% - 8px), #e0b45c calc(100% - 8px) calc(100% - 6.5px), transparent calc(100% - 6.5px)), var(--ct-fiber); --ct-tf: #f6ead0; --ct-tf-ink: #3a2c22; --ct-tf-art: linear-gradient(90deg, #a23a2c 0 4px, transparent 4px 7px, rgba(162, 58, 44, .5) 7px 8px, transparent 8px), var(--ct-fiber);
+}
+:is(html.wk-night[data-ct="letter"], html.wk-night .ct-active.ct-letter) {
+  --ct-img: url(img/letter-np.webp); --ct-img-w: url(img/letter-nw.webp);
+  --ct-paper: #22304f; --ct-ink: #f3ead4; --ct-edge: #7c8bb0; --ct-own: #ece2c8; --ct-own-ink: #2b2a30; --ct-own-edge: #c5b283;
+  --ct-acc: #f0a98a; --ct-on-acc: #2c1712; --ct-bar: #1a2542; --ct-bar-ink: #f3ead4; --ct-bar-love: #f4b49a; --ct-field: #111a31; --ct-field-ink: #f3ead4; --ct-wall: #161f38; --ct-wall-ink: #f0e7d2; --ct-chip: rgba(19, 28, 52, .84);
+  --ct-ok: #9fd8b4; --ct-bad: #ffb0a6; --ct-their-sh: 0 1px 0 rgba(255, 255, 255, .1) inset, 0 6px 14px -8px rgba(0, 0, 0, .8); --ct-mine-sh: 0 6px 14px -8px rgba(0, 0, 0, .8); --ct-lift: 0 12px 22px -16px #000;
+  --ct-av-sh: 0 0 0 2px #22304f, 0 0 0 3px #c9b98d; --ct-tool: #2b3b60; --ct-tool-2: #37405a; --ct-send-sh: inset 0 0 0 2px #f0a98a, inset 0 0 0 3px #5c2a1e; --ct-top-sh: 0 1px 0 rgba(255, 255, 255, .1) inset, 0 12px 22px -16px #000;
+  --ct-knot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='28' viewBox='0 0 64 28'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='%23dd9a5e' stroke-width='6'%3E%3Cpath d='M32 9C24 -1 8 -1 8 7.5S24 14 32 9C40 -1 56 -1 56 7.5S40 14 32 9'/%3E%3Cpath d='M32 9C28 15 22 21 15 25M32 9C36 15 42 21 49 25'/%3E%3C/g%3E%3Cg stroke='%23f8efdb' stroke-width='3.6'%3E%3Cpath d='M32 9C24 -1 8 -1 8 7.5S24 14 32 9C40 -1 56 -1 56 7.5S40 14 32 9'/%3E%3Cpath d='M32 9C28 15 22 21 15 25M32 9C36 15 42 21 49 25'/%3E%3C/g%3E%3Cg stroke='%23dd9a5e' stroke-width='1.5'%3E%3Cpath d='M32 9C24 -1 8 -1 8 7.5S24 14 32 9C40 -1 56 -1 56 7.5S40 14 32 9'/%3E%3Cpath d='M32 9C28 15 22 21 15 25M32 9C36 15 42 21 49 25'/%3E%3C/g%3E%3C/g%3E%3Crect x='28.5' y='5' width='7' height='8.5' rx='3' fill='%23f8efdb'/%3E%3C/svg%3E"); --ct-cord: #dd9a5e; --ct-cord-2: #f8efdb; --ct-fiber: repeating-linear-gradient(0deg, rgba(255, 246, 220, .03) 0 1px, transparent 1px 5px);
+  --ct-rp: #9d3a30; --ct-tf: #ece2c8; --ct-tf-ink: #2b2a30;
+}
+.ct-active.ct-letter.ct-mini { --ct-img: url(img/letter-d-pv.webp); --ct-img-w: url(img/letter-d-pv.webp); }
+html.wk-night .ct-active.ct-letter.ct-mini { --ct-img: url(img/letter-n-pv.webp); --ct-img-w: url(img/letter-n-pv.webp); }
+/* 信頭：上下兩道紙邊，下緣一條水引（唯一的招牌細節） */
+html body .cr-room.ct-letter:not(#ct) .cr-top { margin: 10px 10px 18px !important; padding-bottom: 9px !important; background: var(--ct-fiber), var(--ct-bar) !important; border-width: 1px 0 0 !important; border-radius: 2px !important; }
+html body .cr-room.ct-letter:not(#ct) .cr-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -20px; height: 28px; pointer-events: none; background: var(--ct-knot) right 26px top / 64px 28px no-repeat, linear-gradient(var(--ct-cord) 0 1.5px, var(--ct-cord-2) 1.5px 3.5px, var(--ct-cord) 3.5px 5px, transparent 5px) 0 6px / 100% 5px no-repeat; }
+/* 日期：書籤貼在左邊 */
+html body .cr-room.ct-letter:not(#ct) .cr-div { align-self: flex-start !important; margin-left: -14px !important; padding: 4px 16px 4px 18px !important; font-family: var(--ct-title) !important; letter-spacing: .1em !important; background: linear-gradient(90deg, var(--ct-acc) 0 5px, transparent 5px 8px, color-mix(in srgb, var(--ct-acc) 55%, transparent) 8px 9px, transparent 9px), var(--ct-paper) !important; color: var(--ct-ink) !important; border-radius: 0 !important; clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%); }
+/* 對方：信箋，左邊雙線；我：折了一角的草木色便箋 */
+html body .cr-room.ct-letter:not([class*="ob-"]):not(#ct) .cr-their :is(.xp-bub, .xp-voice), html body .cr-room.ct-letter:not([class*="ob-"]):not(#ct) .cr-tybub { border-width: 1px 1px 1px 4px !important; border-style: solid solid solid double !important; background: var(--ct-fiber), var(--ct-paper) !important; }
+html body .cr-room.ct-letter:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub { padding-right: 20px !important; background: var(--ct-fiber), var(--ct-own) !important; border-radius: 3px 3px 15px 3px !important; }
+html body .cr-room.ct-letter:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 15px; height: 15px; pointer-events: none; background: linear-gradient(135deg, color-mix(in srgb, var(--ct-own) 55%, #fff) 48%, var(--ct-own-edge) 49% 55%, transparent 56%); border-radius: 3px 0 0 0; box-shadow: -1px -1px 0 color-mix(in srgb, var(--ct-own-edge) 60%, transparent); }
+/* 卡片與輸入列：信封的內框線 */
+html body .cr-room.ct-letter:not(#ct) :is(.cr-chip, .xc-opt) { background: var(--ct-fiber), var(--ct-paper) !important; }
+html body .cr-room.ct-letter:not(#ct) .cr-inbar { background: var(--ct-fiber), var(--ct-bar) !important; border-width: 1px 0 !important; border-radius: 2px !important; box-shadow: inset 0 3px 0 -2px var(--ct-edge), inset 0 -3px 0 -2px var(--ct-edge), var(--ct-lift) !important; }
+html body .cr-room.ct-letter:not(#ct) .cr-input { background: linear-gradient(transparent calc(100% - 7px), color-mix(in srgb, var(--ct-acc) 45%, transparent) calc(100% - 7px) calc(100% - 6px), transparent calc(100% - 6px)), var(--ct-field) !important; }
+html body .cr-room.ct-letter:not(#ct) .xp-pic { --ct-pic-r: 1px; }
+html body .cr-room.ct-letter:not(#ct) .xc-opt > i { border-radius: 3px; }
+@media (prefers-reduced-motion: no-preference) { .cr-room.ct-letter .cr-top { animation: ct-unfold .28s ease-out; } }
+@keyframes ct-unfold { from { transform: translateY(-6px); opacity: .3; } }

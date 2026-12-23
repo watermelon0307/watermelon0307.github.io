@@ -185,6 +185,7 @@ jobs:
           node tools/look-test/studio-back.e2e.mjs
           node tools/look-test/parts.e2e.mjs
           for test in shared-ui preferences character-theme chat-styles recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
+          node tools/check/character-theme-stack.e2e.mjs
           node --check os/app-switcher.js
           node --check os/notify-center.js
           # 視窗測試也涵蓋手機寬度（390×844 觸控）的多工切換器與工作區；寬螢幕的長按 Home 條照舊

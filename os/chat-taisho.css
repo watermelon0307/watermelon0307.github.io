@@ -53,9 +53,9 @@
 .cr-room.ts-on:not(#tsx) .cr-back:active, .cr-room.ts-on:not(#tsx) .cr-call:active, .cr-room.ts-on:not(#tsx) .cr-video:active, .cr-room.ts-on:not(#tsx) .cr-look:active { background: rgba(255, 255, 255, .08) !important; }
 .cr-room.ts-on:not(#tsx) .cr-aff { border-radius: 2px !important; background: rgba(0, 0, 0, .18) !important; box-shadow: inset 0 0 0 1px rgba(184, 149, 90, .55) !important; color: #E3C68C !important; font-family: var(--ts-serif); }
 /* 名字：上面一行讀音，下面一行身分章＋現在在做什麼 */
-.cr-room.ts-on:not(#tsx) .cr-who-n { font: 700 16px/20px var(--ts-serif) !important; letter-spacing: .14em; white-space: nowrap; }
+.cr-room.ts-on:not(#tsx) .cr-who-n { color: var(--ts-hd-ink) !important; font: 700 16px/20px var(--ts-serif) !important; letter-spacing: .14em; white-space: nowrap; }
 .cr-room.ts-on:not(#tsx) .cr-who-n::before { content: var(--ts-kana); display: block; font: 500 9px/12px var(--ts-serif); letter-spacing: .32em; opacity: .72; }
-.cr-room.ts-on:not(#tsx) .cr-who-s { font-family: var(--ts-serif); letter-spacing: .08em; color: var(--ts-hd-ink) !important; opacity: .8; }
+.cr-room.ts-on:not(#tsx) .cr-who-s { font-family: var(--ts-serif); letter-spacing: .08em; color: var(--ts-hd-ink) !important; opacity: .88; }
 .cr-room.ts-on:not(#tsx) .cr-who-s::before { content: var(--ts-rank) "　◆ "; color: #D9BC82; }
 /* 頭像：黃銅細框、方角 */
 .cr-room.ts-on:not(#tsx) .cr-who-av > span:first-child { display: none !important; }
@@ -109,6 +109,28 @@
 /* 其他種類的訊息也換成方角 */
 .cr-room.ts-on:not(#tsx) .xp-voice, .cr-room.ts-on:not(#tsx) .xp-card, .cr-room.ts-on:not(#tsx) .ysg, .cr-room.ts-on:not(#tsx) .cr-pay, .cr-room.ts-on:not(#tsx) .cr-pcc, .cr-room.ts-on:not(#tsx) .xp-pic, .cr-room.ts-on:not(#tsx) .cr-inv, .cr-room.ts-on:not(#tsx) .xt-hd { border-radius: 2px !important; }
 .cr-room.ts-on:not(#tsx) .cr-their .xp-voice, .cr-room.ts-on:not(#tsx) .cr-their .ysg { box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; background: var(--ts-th) !important; }
+/* 卡片與你送出的語音也有同一種雙線紙框（以前只有對方的語音有） */
+.cr-room.ts-on:not(#tsx) .cr-their :is(.xp-card, .cr-inv) { color: var(--ts-th-ink) !important; background: var(--ts-th) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line), 0 10px 18px -14px var(--ts-sh) !important; }
+.cr-room.ts-on:not(#tsx) .cr-mine :is(.xp-card, .cr-inv, .xp-voice), .cr-room.ts-on:not(#tsx) .xp-voice.xp-me { color: var(--ts-mine-ink) !important; background: var(--ts-mine) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 0 0 3px var(--ts-mine), inset 0 0 0 4px rgba(255, 255, 255, .14), 0 10px 18px -14px var(--ts-sh) !important; }
+.cr-room.ts-on:not(#tsx) .xp-card { padding: 11px 14px 11px 12px !important; font-family: var(--ts-serif); }
+.cr-room.ts-on:not(#tsx) .xp-card :is(small, .xp-cft) { color: inherit !important; opacity: .82; }
+.cr-room.ts-on:not(#tsx) .xp-cart { border-radius: 1px !important; }
+/* 紅包、轉帳：卡面照使用者選的，只在外面加一圈同款細線 */
+.cr-room.ts-on:not(#tsx) .mcard { border-radius: 2px !important; outline: 1px solid var(--ts-line); outline-offset: 3px; }
+.cr-room.ts-on:not(#tsx) :has(> .mcard) { margin: 4px; }
+/* 思路、心裡的話、選項：同一種紙 */
+.cr-room.ts-on:not(#tsx) :is(.xt-body, .xa-body) { color: var(--ts-th-ink) !important; background: var(--ts-th) !important; border-radius: 2px !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; }
+.cr-room.ts-on:not(#tsx) .xz-os.xz-open { border-radius: 2px; border-color: var(--ts-line); background: color-mix(in srgb, var(--ts-th) 72%, transparent) !important; }
+.cr-room.ts-on:not(#tsx) .xz-os-lb { opacity: 1; }
+/* 停止回覆、回到最新（在聊天室外層）：小紙條；停止靠右，不蓋住「正在提筆……」 */
+html[data-ts] body :is(.xp-stopgen, .yw-newmsg):not(#tsx) { color: var(--ts-th-ink) !important; background: var(--ts-th) !important; border: 0; border-radius: 2px; font-family: 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line), 0 8px 18px -10px rgba(0, 0, 0, .5) !important; }
+html[data-ts] body:not(:has(.yw-newmsg:not([hidden]))) .xp-stopgen:not(#tsx) { left: auto; right: 14px; transform: none; animation: none; }
+html[data-ts] body .yw-newmsg.has:not(#tsx) { color: var(--ts-mine-ink) !important; background: var(--ts-mine) !important; box-shadow: inset 0 0 0 1px var(--ts-line), 0 8px 18px -10px rgba(0, 0, 0, .5) !important; }
+html[data-ts] body .xp-stopgen:not(#tsx) i { background: var(--ts-acc); box-shadow: none; border-radius: 1px; }
+/* 雙語的原文與譯文也用信紙的字 */
+.cr-room.ts-on:not(#tsx) .xp-bub :is(.xs-orig, .xs-sub, span) { font-family: inherit !important; }
+.cr-room.ts-on:not(#tsx) .xc-opt { border-radius: 1px !important; font-family: var(--ts-serif) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; }
+.cr-room.ts-on:not(#tsx) .xc-opt:is([aria-pressed="true"], .on) { box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4.5px var(--ts-acc) !important; }
 .cr-room.ts-on:not(#tsx) .xp-pic { box-shadow: 0 0 0 4px var(--ts-th), 0 0 0 5px var(--ts-line), 0 10px 18px -12px var(--ts-sh) !important; }
 .cr-room.ts-on:not(#tsx) .vk-btn { border-radius: 50% !important; background: radial-gradient(circle at 35% 30%, #E3C68C, var(--ts-brass) 55%, var(--ts-brass-2)) !important; color: #2A1C0E !important; box-shadow: inset 0 0 0 1px rgba(60, 40, 14, .45) !important; }
 
@@ -119,7 +141,7 @@
 .cr-room.ts-on:not(#tsx) .yvp { border-radius: 1px !important; font-family: var(--ts-serif); background: transparent !important; box-shadow: inset 0 0 0 1px var(--ts-line) !important; }
 .cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="read"]::after, .cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="sent"]::after {
   content: var(--ts-read) !important; display: inline-block; margin-left: 7px; padding: 2px 3px 1px; border-radius: 1px;
-  font: 700 9.5px/1 var(--ts-serif); letter-spacing: .12em; color: var(--ts-seal-c); box-shadow: inset 0 0 0 1px var(--ts-seal-c);
+  font: 700 9.5px/1 var(--ts-serif); letter-spacing: .12em; color: var(--ts-read-c); box-shadow: inset 0 0 0 1px var(--ts-read-c);
   transform: rotate(-6deg); animation: tsStamp .18s cubic-bezier(.2, .9, .3, 1.3) both;
 }
 .cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="sent"]::after { content: var(--ts-sent) !important; color: var(--ts-muted); box-shadow: inset 0 0 0 1px var(--ts-line); transform: none; animation: none; font-weight: 500; }
@@ -130,11 +152,12 @@
 .cr-room.ts-on:not(#tsx) .cr-hd .cr-name { font-family: var(--ts-serif); letter-spacing: .14em; }
 
 /* ---------- 正在提筆：三枚墨點依序暈開 ---------- */
-.cr-room.ts-on:not(#tsx) .cr-tybub { border-radius: 1px !important; background: var(--ts-th) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; padding: 0 14px !important; gap: 8px !important; }
-.cr-room.ts-on:not(#tsx) .cr-tybub > span { width: 7px !important; height: 7px !important; border-radius: 50% !important; background: var(--ts-th-ink) !important; animation: tsInk 1.6s ease-out infinite !important; }
+.cr-room.ts-on:not(#tsx) .cr-tybub { border-radius: 1px !important; background: var(--ts-th) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; padding: 0 14px !important; gap: 9px !important; width: max-content; max-width: 100%; }
+.cr-room.ts-on:not(#tsx) .cr-tybub > span { flex: none; width: 7px !important; height: 7px !important; border-radius: 50% !important; background: var(--ts-th-ink) !important; animation: tsInk 1.6s ease-out infinite !important; }
 .cr-room.ts-on:not(#tsx) .cr-tybub > .d2 { animation-delay: .27s !important; }
 .cr-room.ts-on:not(#tsx) .cr-tybub > .d3 { animation-delay: .54s !important; }
-.cr-room.ts-on:not(#tsx) .cr-tybub::after { content: var(--ts-typing); margin-left: 4px; font: 500 12px/1 var(--ts-serif); letter-spacing: .14em; color: var(--ts-muted); }
+/* 文字排在三個點後面：chat-live.css 給所有聊天室的流光是「絕對定位、鋪滿整顆」的 ::after，這裡要還原成一般文字，不然會壓在點上 */
+.cr-room.ts-on:not(#tsx) .cr-tybub::after { content: var(--ts-typing); position: static !important; inset: auto; flex: none; background: none !important; animation: none !important; white-space: nowrap; margin-left: 6px; font: 500 12px/1 var(--ts-serif); letter-spacing: .14em; color: var(--ts-muted); }
 @keyframes tsInk { 0% { transform: scale(.3); opacity: 0; } 25% { transform: scale(1); opacity: .9; } 70% { transform: scale(1.3); opacity: .5; } 100% { transform: scale(1.55); opacity: 0; } }
 
 /* ---------- 書寫區：木桌上展開的信紙 ---------- */
@@ -191,7 +214,7 @@ html[data-ts] .cr-sheet:not(#tsx) .cr-tool:active .cr-tool-ic { background: var(
 .cr-room.ts-on:not(#tsx).ts-slow .cr-row.cr-their.in { animation-duration: .8s !important; }
 .cr-room.ts-on:not(#tsx).ts-quick .cr-row.in { animation-duration: .18s !important; }
 @keyframes tsFold { 0% { opacity: 0; transform: perspective(520px) rotateX(-62deg) scaleY(.72); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
-@keyframes tsInkIn { 0% { opacity: 0; filter: blur(3px); } 100% { opacity: 1; filter: none; } }
+@keyframes tsInkIn { 0% { opacity: 0; transform: translate3d(0, 3px, 0); } 100% { opacity: 1; transform: none; } }
 @keyframes tsFade { from { opacity: 0; } to { opacity: 1; } }
 .cr-room.ts-on:not(#tsx).ts-still::before { animation: none !important; }
 .cr-room.ts-on:not(#tsx).ts-still .cr-row.in { animation: tsFade .2s both !important; }
@@ -317,7 +340,7 @@ html[data-ts] .cr-sheet:not(#tsx) .cr-tool:active .cr-tool-ic { background: var(
 .cr-room.ts-pk:not(#tsx) .cr-tybub > span { position: relative; width: 9px !important; height: 9px !important; background: none !important; box-shadow: inset 0 0 0 1.4px var(--ts-acc); animation: tsRipple 1.8s ease-out infinite !important; }
 .cr-room.ts-pk:not(#tsx) .cr-tybub > .d2 { animation-delay: .3s !important; }
 .cr-room.ts-pk:not(#tsx) .cr-tybub > .d3 { animation-delay: .6s !important; }
-@keyframes tsRipple { 0% { transform: scale(.25); opacity: 0; } 20% { opacity: .95; } 100% { transform: scale(1.7); opacity: 0; } }
+@keyframes tsRipple { 0% { transform: scale(.25); opacity: 0; } 20% { opacity: .95; } 100% { transform: scale(1.45); opacity: 0; } }
 
 /* 水紋語音播放器：聲音書簡；播放時按鈕外兩層低透明度漣漪，暫停立刻停 */
 .cr-room.ts-pk:not(#tsx) .cr-their .xp-voice {
