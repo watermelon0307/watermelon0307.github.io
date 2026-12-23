@@ -469,7 +469,7 @@
       if (c.bandL) band = 'linear-gradient(90deg, ' + c.bandL + ' 50%, transparent 50%) 0 0 / 100% 100% no-repeat, ' + band;
       if (pk) band = 'repeating-linear-gradient(45deg, rgba(255,255,255,.06) 0 1px, transparent 1px 3px), repeating-linear-gradient(-45deg, rgba(0,0,0,.1) 0 1px, transparent 1px 3px), ' + band;   // 布料的織紋
       // 「更多」面板、表情面板在聊天室外層：用 html[data-ts] 也給同一組變數
-      out += '.cr-room.ts-on.ts-' + k + ',html[data-ts="' + k + '"] .cr-sheet{' +
+      out += '.cr-room.ts-on.ts-' + k + ',html[data-ts="' + k + '"] :is(.cr-sheet, .xp-stopgen, .yw-newmsg){' +
         '--ts-paper:' + L.base + ';--ts-th:' + L.th + ';--ts-th-ink:' + L.thInk + ';--ts-ink:' + L.ink + ';--ts-muted:' + L.muted + ';--ts-line:' + L.line + ';--ts-acc:' + L.acc + ';--ts-acc2:' + L.acc2 + ';' +
         '--ts-mine:' + L.mine + ';--ts-mine-ink:' + L.mineInk + ';--ts-frame:' + L.frame + ';--ts-bar:' + L.bar + ';--ts-field:' + L.field + ';--ts-sh:' + L.sh + ';--ts-band:' + band + ';' +
         '--ts-seal-c:' + (c.f === 'o' ? mix(c.acc2, '#C02A2A', 0.4) : '#B23A2E') + ';' +

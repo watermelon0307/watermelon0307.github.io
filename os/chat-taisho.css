@@ -122,7 +122,11 @@
 .cr-room.ts-on:not(#tsx) :is(.xt-body, .xa-body) { color: var(--ts-th-ink) !important; background: var(--ts-th) !important; border-radius: 2px !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; }
 .cr-room.ts-on:not(#tsx) .xz-os.xz-open { border-radius: 2px; border-color: var(--ts-line); background: color-mix(in srgb, var(--ts-th) 72%, transparent) !important; }
 .cr-room.ts-on:not(#tsx) .xz-os-lb { opacity: 1; }
-.cr-room.ts-on:not(#tsx) .xp-stopgen { border-radius: 2px; }
+/* 停止回覆、回到最新（在聊天室外層）：小紙條；停止靠右，不蓋住「正在提筆……」 */
+html[data-ts] body :is(.xp-stopgen, .yw-newmsg):not(#tsx) { color: var(--ts-th-ink) !important; background: var(--ts-th) !important; border: 0; border-radius: 2px; font-family: 'Noto Serif TC', 'Songti TC', 'PMingLiU', serif; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line), 0 8px 18px -10px rgba(0, 0, 0, .5) !important; }
+html[data-ts] body:not(:has(.yw-newmsg:not([hidden]))) .xp-stopgen:not(#tsx) { left: auto; right: 14px; transform: none; animation: none; }
+html[data-ts] body .yw-newmsg.has:not(#tsx) { color: var(--ts-mine-ink) !important; background: var(--ts-mine) !important; box-shadow: inset 0 0 0 1px var(--ts-line), 0 8px 18px -10px rgba(0, 0, 0, .5) !important; }
+html[data-ts] body .xp-stopgen:not(#tsx) i { background: var(--ts-acc); box-shadow: none; border-radius: 1px; }
 /* 雙語的原文與譯文也用信紙的字 */
 .cr-room.ts-on:not(#tsx) .xp-bub :is(.xs-orig, .xs-sub, span) { font-family: inherit !important; }
 .cr-room.ts-on:not(#tsx) .xc-opt { border-radius: 1px !important; font-family: var(--ts-serif) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; }
