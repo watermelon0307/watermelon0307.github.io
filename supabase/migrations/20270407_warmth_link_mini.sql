@@ -486,7 +486,7 @@ begin
   perform public.warmth_link__hit(me, 'blob', 200, interval '1 day', '今天放的圖片已經到上限，明天再放');
   perform public.warmth_link__mini_rev(rid);
   update public.warmth_mini_rooms set bytes = bytes + v_size where room_id = rid returning bytes into total;
-  if total > 200 * 1024 * 1024 then raise exception 'LINK_LIMIT: 這個聊天室的共享空間滿了（200 MB），先刪掉一些照片'; end if;
+  perform public.warmth_link__fits('room', total - v_size, v_size, '這個聊天室的照片空間滿了（%s MB），先刪掉一些');
   insert into public.warmth_mini_blobs(id, room_id, author, name, mime, size, data) values (p_id, rid, me, public.warmth_link__line(p_name, 120), v_mime, v_size, p_data);
   return jsonb_build_object('id', p_id);
 end $$;

@@ -43,6 +43,30 @@ begin
   return jsonb_build_object('key', p_key, 'v', p_value, 'at', stamp);
 end $$;
 
+/* ---------- 空間上限：寫在表裡，店主在 Supabase 後台改了數字就生效，不用重新部署 ---------- */
+-- 照片、影片和檔案都存在資料庫裡。免費方案的資料庫上限是 500 MB，超過會整個變成唯讀（聊天、錢包、存檔都不能寫），
+-- 所以先停在 400：到了這裡只是不收新的照片和檔案，文字照常。升級方案之後把 database 改大（例如 7000），其他幾項也可以跟著放寬。
+create table if not exists public.warmth_link_limits (
+  name text primary key check (name ~ '^[a-z_]{2,30}$'),
+  mb integer not null check (mb between 1 and 1000000),
+  about text not null default ''
+);
+insert into public.warmth_link_limits(name, mb, about) values
+  ('database', 400, '整個資料庫到這個大小，就先不收新的照片、影片和檔案'),
+  ('person', 60, '每個人的照片、聲音與影片（名片、朋友圈、坑單）'),
+  ('room', 60, '每個聊天室小程式裡的照片'),
+  ('files', 100, '每個聊天室的檔案庫'),
+  ('files_person', 200, '每個人放進所有檔案庫的總量')
+on conflict (name) do nothing;
+-- 這一類（p_name）已經用了 p_used，再放 p_add 位元組放不放得下；放不下就擋下來。p_full＝這一類滿了要說的話，%s 換成上限的 MB
+create or replace function public.warmth_link__fits(p_name text, p_used bigint, p_add bigint, p_full text default '') returns void
+language plpgsql stable security definer set search_path = '' as $$
+declare lim integer := (select mb from public.warmth_link_limits where name = p_name); whole integer := (select mb from public.warmth_link_limits where name = 'database');
+begin
+  if p_used + p_add > lim::bigint * 1048576 then raise exception 'LINK_LIMIT: %', replace(p_full, '%s', lim::text); end if;
+  if pg_catalog.pg_database_size(pg_catalog.current_database()) + p_add > whole::bigint * 1048576 then raise exception 'LINK_FULL: 伺服器的空間快滿了，暫時不能放新的照片和檔案'; end if;
+end $$;
+
 /* ---------- 個人媒體：名片、主頁、朋友圈用的圖片、聲音、短影片 ---------- */
 -- 一個檔案切成好幾段放（一段最多約 540 KB），手機上傳到一半斷線可以接著傳。
 -- 誰看得到：編號是猜不到的 128 位元，只會出現在「已經通過可見範圍檢查」的內容裡；另外互相封鎖就拿不到。
@@ -92,7 +116,7 @@ begin
   end if;
   if not exists (select from public.warmth_link_media_parts where media = p_id and n = part) then
     select coalesce(sum(size), 0) into used from public.warmth_link_media where owner = me;
-    if used + octet_length(raw) > 300 * 1024 * 1024 then raise exception 'LINK_LIMIT: 你的空間滿了（300 MB），先刪掉一些舊的照片或影片'; end if;
+    perform public.warmth_link__fits('person', used, octet_length(raw), '你的空間滿了（%s MB），先刪掉一些舊的照片或影片');
     insert into public.warmth_link_media_parts(media, n, content) values (p_id, part, raw);
     update public.warmth_link_media set size = size + octet_length(raw), have = have + 1 where id = p_id returning * into f;
   end if;
@@ -113,7 +137,7 @@ end $$;
 -- 我放過的檔案（管理空間、匯出用）
 create or replace function public.warmth_link_media_mine() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('bytes', coalesce(sum(f.size), 0), 'max', 300 * 1024 * 1024, 'files', coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'mime', f.mime, 'name', f.name, 'size', f.size, 'parts', f.parts, 'info', f.info, 'at', f.at,
+  select jsonb_build_object('bytes', coalesce(sum(f.size), 0), 'max', (select mb::bigint * 1048576 from public.warmth_link_limits where name = 'person'), 'files', coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'mime', f.mime, 'name', f.name, 'size', f.size, 'parts', f.parts, 'info', f.info, 'at', f.at,
       'uses', (select coalesce(jsonb_agg(u.ref), '[]'::jsonb) from public.warmth_link_media_uses u where u.media = f.id)) order by f.at desc), '[]'::jsonb))
     from (select * from public.warmth_link_media where owner = public.warmth_link__me() and have = parts order by at desc limit 2000) f
 $$;
@@ -308,14 +332,14 @@ end $$;
 do $$
 declare t text; f record;
 begin
-  foreach t in array array['warmth_link_prefs', 'warmth_link_media', 'warmth_link_media_parts', 'warmth_link_media_uses', 'warmth_link_reports', 'warmth_link_ai_scopes'] loop
+  foreach t in array array['warmth_link_prefs', 'warmth_link_limits', 'warmth_link_media', 'warmth_link_media_parts', 'warmth_link_media_uses', 'warmth_link_reports', 'warmth_link_ai_scopes'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from public, anon, authenticated, service_role', t);
   end loop;
   -- 只處理這個檔案自己的函式
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
     'warmth_link_prefs', 'warmth_link_pref_set', 'warmth_link_media_put', 'warmth_link_media', 'warmth_link_media_mine', 'warmth_link_media_drop',
-    'warmth_link__media_use', 'warmth_link__push', 'warmth_link__push_off', 'warmth_link__report', 'warmth_link_ai_scope', 'warmth_link_ai_scopes',
+    'warmth_link__fits', 'warmth_link__media_use', 'warmth_link__push', 'warmth_link__push_off', 'warmth_link__report', 'warmth_link_ai_scope', 'warmth_link_ai_scopes',
     'warmth_link__ai_lines', 'warmth_link__may', 'warmth_link__speak', 'warmth_link__sent', 'warmth_link__base_sweep']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;

@@ -163,7 +163,9 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-sw::after { content: ""; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--cap); box-shadow: var(--puff); transition: transform .4s var(--wk-spring, ease); }
 .so-sw[aria-checked="true"] { background: var(--acc-fill); } .so-sw[aria-checked="true"]::after { transform: translateX(20px); }
 .so-seg { display: flex; padding: 4px; border-radius: 999px; background: var(--well); box-shadow: var(--inset); }
-.so-seg > button { flex: 1; min-width: 0; min-height: 38px; padding: 0 10px; border-radius: 999px; color: var(--ink2); font: 600 13.5px/1.2 var(--sans); text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.so-seg > button { position: relative; flex: 1; min-width: 0; min-height: 38px; padding: 0 10px; border-radius: 999px; color: var(--ink2); font: 600 13.5px/1.2 var(--sans); text-align: center; }
+.so-seg > button::before { content: ''; position: absolute; inset: -4px 0; }   /* 看起來 38 高，手指可以按到整條 46 */
+.so-seg > button > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .so-seg > button[aria-selected="true"] { color: var(--ink); background: var(--cap); box-shadow: var(--puff); }
 .so-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .so-chips.line { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 calc(var(--pad) * -1); padding: 4px var(--pad); } .so-chips.line::-webkit-scrollbar { display: none; }

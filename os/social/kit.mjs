@@ -98,7 +98,7 @@ async function flip(el, fn) {
 /** 一整列的開關 */
 export const switchRow = (o) => row({ ...o, onclick: undefined, wrap: o.wrap ?? true, end: toggle(o.on, o.onchange, o.label || str(o.title)) });
 /** 分段控制：options = [[值, 字], …] */
-export const segmented = (options, value, onchange, o = {}) => h('div.so-seg', { role: 'tablist', key: o.key, 'data-wk-capsule': o.name || undefined, 'aria-label': o.label }, options.map(([v, label]) => h('button', { key: str(v), role: 'tab', 'aria-selected': v === value, onclick: () => v !== value && onchange(v) }, label)));
+export const segmented = (options, value, onchange, o = {}) => h('div.so-seg', { role: 'tablist', key: o.key, 'data-wk-capsule': o.name || undefined, 'aria-label': o.label }, options.map(([v, label]) => h('button', { key: str(v), role: 'tab', 'aria-selected': v === value, onclick: () => v !== value && onchange(v) }, h('span', label))));
 /** 一排標籤。multi 時 value 是陣列；line＝一行橫著捲 */
 export const chips = (options, value, onchange, o = {}) => {
   const has = (v) => (o.multi ? (value || []).includes(v) : v === value);
@@ -282,7 +282,7 @@ export class Stage {
   menu(anchor, items) {
     const l = this.#layer(h('div.so-menu', { role: 'menu' }), {});
     paint(l.el, items.filter(Boolean).map((x) => (x === '-' ? h('hr') : h('button', { role: 'menuitem', class: x.bad && 'bad', disabled: !!x.disabled, onclick: () => { l.close(); x.run?.(); } }, x.icon && icon(x.icon), h('span', x.label, x.sub && h('small', x.sub)), x.on && icon('check', 17)))));
-    l.catcher = h('div.so-catch', { onpointerdown: (e) => { e.preventDefault(); l.close(); } });
+    l.catcher = h('div.so-catch', { onpointerdown: (e) => { e.preventDefault(); l.armed = true; }, onclick: () => l.armed && l.close(), onwheel: () => l.close() });   // 等 click 才收：手指按下就拿掉的話，這一下會點到底下的東西；長按叫出來的，放開的那一下不算
     this.root.insertBefore(l.catcher, this.toastEl); this.root.insertBefore(l.el, this.toastEl);
     const R = this.root.getBoundingClientRect(), k = R.width / this.root.offsetWidth || 1, a = anchor?.getBoundingClientRect?.() || { left: R.left + R.width / 2, right: R.left + R.width / 2, top: R.top + R.height / 2, bottom: R.top + R.height / 2 };
     const W = this.root.offsetWidth, H = this.root.offsetHeight, w = l.el.offsetWidth, hh = l.el.offsetHeight, right = (a.left + a.right) / 2 - R.left > R.width / 2;

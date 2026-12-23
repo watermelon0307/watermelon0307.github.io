@@ -47,6 +47,12 @@ await withRoomDatabase('20270404_warmth_link_base.sql', async ({ db, person, loa
   await pal(a, d); await d.call('block', a.id); await fails(d.call('media', m), 'LINK_NOT_FOUND'); await fails(c.call('media', id()), 'LINK_NOT_FOUND')
   assert.equal((await c.call('media', m)).name, '海.png')
   ok('圖片與影片可以分段傳、重送不重複；不收網頁與 SVG；沒人用的兩天後清掉；封鎖之後拿不到')
+  const mb = (n, v) => db.query('update public.warmth_link_limits set mb = $2 where name = $1', [n, v]), wav = 'data:audio/wav;base64,' + Buffer.alloc(500000, 1).toString('base64'), id2 = (n) => '00000000-0000-4000-8000-00000000000' + n
+  await mb('person', 1); await a.call('media_put', id2(1), wav, { name: '一' }); await a.call('media_put', id2(2), wav, { name: '二' })
+  await fails(a.call('media_put', id2(3), wav, { name: '三' }), 'LINK_LIMIT'); assert.equal((await a.call('media_mine')).max, 1048576)
+  await mb('person', 60); await mb('database', 1); await fails(a.call('media_put', id2(3), wav, { name: '三' }), 'LINK_FULL')
+  await mb('database', 400); await a.call('media_put', id2(3), wav, { name: '三' }); await a.call('media_drop', [id2(1), id2(2), id2(3)])
+  ok('空間上限寫在表裡：一個人滿了說清楚，整個資料庫快滿了就先不收照片，改大馬上能用')
 
   // ---------- AI 授權 ----------
   const room = (await a.call('group_create', '三個人', [b.id, c.id])).id ?? (await a.call('rooms')).rooms.find((x) => x.kind === 'group').id
