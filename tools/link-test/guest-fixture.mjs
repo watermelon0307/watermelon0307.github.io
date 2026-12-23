@@ -93,7 +93,7 @@ export async function guest({local=false,role='mine',others=null}={}){
       if(name==='guest_alive')return null;
       throw Error('unknown rpc '+name);
     },
-    watchRoom(room,callbacks){ctx.watch=callbacks;return {stop(){ctx.stopped=true;},now(){}};},
+    watchRoom(room,callbacks){ctx.watch=callbacks;return {stop(){ctx.stopped=true;},now(){ctx.wake?.();}};},
     async messages(room,args){
       if(args.limit===40)return {messages:[],last_id:0};
       ctx.lookups++;return ctx.refresh();
