@@ -2,6 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { titleOf, canShareWithAI } from '../../core/registry.mjs';
 import { today, addDays, fmtRelDay, fmtDate, fmtDuration, dateOf, timeOf, atISO } from '../../core/time.mjs';
+import { has as found } from '../../core/find.mjs';
 import { parseWhen, parseEdit, parseSchedule, parseQuery } from '../../nl/index.mjs';
 import { nlContext } from '../../ai/rules.mjs';
 import * as L from './logic.mjs';
@@ -30,7 +31,7 @@ export function oneTask(a, opts) {
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // 模型有時給「明天」、有時給 2026-12-25T15:00，都接
 function readDate(v) { if (v == null || v === '') return v === '' ? { date: null } : null; const s = String(v); if (DATE.test(s)) return { date: s }; if (/^\d{4}-\d{2}-\d{2}T/.test(s)) return { date: dateOf(s), time: timeOf(s) }; const w = parseWhen(s, nlContext()); if (!w?.date) throw new Error(`看不懂「${s}」是哪一天，用 2026-12-25 這樣的寫法`); return { date: w.date, time: w.time || null }; }
-const findProject = (v) => { if (!v) return null; const p = store.peek(v); if (p?.kind === 'project') return p; const s = String(v).toLowerCase(), l = L.projects(); return l.find((x) => titleOf(x).toLowerCase() === s) || l.find((x) => titleOf(x).toLowerCase().includes(s)) || null; };
+const findProject = (v) => { if (!v) return null; const p = store.peek(v); if (p?.kind === 'project') return p; const s = String(v).toLowerCase(), l = L.projects(); return l.find((x) => titleOf(x).toLowerCase() === s) || l.find((x) => found(titleOf(x), s)) || null; };
 const findPerson = (v) => { const s = String(v || '').replace(/^@/, '').trim(); return store.all('person').find((p) => p.id === s || titleOf(p) === s || p.nick === s)?.id || s || null; };
 function readArgs(a, old = null) {
   const d = {}, notes = [], due = readDate(a.due), start = readDate(a.start);

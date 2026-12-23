@@ -1,0 +1,42 @@
+// 指令：按住想說的，放開就做。看得到聽到什麼、要做什麼；改動和刪除會先問。
+import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
+import { settings } from '../../core/settings.mjs';
+import { store } from '../../core/store.mjs';
+import { runTool } from '../../core/registry.mjs';
+import { usePane } from '../../core/router.mjs';
+import { listen, stopSpeak } from '../../core/speech.mjs';
+import { Btn, Chip, Field, Icon, IconBtn, Input, Row, Spinner, Toggle, cx, prompt, sheet, toast } from '../../core/ui.mjs';
+import { micKey } from './dictate.mjs';
+import { takeMic } from './mic.mjs';
+import { history, obey, reply } from './order.mjs';
+import { Shell } from './shell.mjs';
+import { wake, wakeOff, wakeOn } from './wake.mjs';
+import { useWhere } from './where.mjs';
+
+const TRY = ['打開日程', '新增待辦 買牛奶', '明天下午三點開會', '開始專注 25 分鐘'];
+/** 會改成什麼樣子：工具給一段字，或一條一條的前後對照 */
+const Preview = ({ p }) => { if (!p) return null; if (typeof p === 'string') return html`<p class="vc-pre">${p}</p>`; const show = (v) => (v == null || v === '' ? '' : typeof v === 'object' ? '' : String(v)); return html`<ul class="vc-pre">${[].concat(p).slice(0, 6).map((r, i) => html`<li key=${i}>${typeof r === 'string' ? r : [r.title, [show(r.before), show(r.after)].filter(Boolean).join(' → ')].filter(Boolean).join('：')}</li>`)}</ul>`; };
+/** 一句話的經過：聽到什麼、要做什麼、做完了什麼。喚醒詞跳出來的小卡也用它 */
+export function Order({ x, big }) {
+  const pane = usePane(), [own, setOwn] = useState(''), undo = async () => { const got = await store.undoStep(x.undoId); toast(got === false ? '這一步已經沒辦法復原' : '復原了'); };
+  const chat = async () => { const { ask } = await import('../../shell/ai.mjs'); ask(x.text); }, inbox = async () => { try { const r = await runTool('add_inbox', { text: x.text, from: 'voice' }, { source: 'user' }); toast(r.message || '放進收件箱了', { undo: true }); } catch (e) { toast(e.message, { tone: 'bad' }); } };
+  return html`<article class=${cx('vc-order', big && 'is-big', 'is-' + x.state)}><p class="vc-heard">${x.text}</p>
+    ${x.state === 'think' && html`<p class="vc-say"><${Spinner} /></p>`}
+    ${x.state === 'ask' && html`<div class="vc-say"><b>${x.q.text}</b><p class="vc-opts">${(x.q.options || []).slice(0, 5).map((o) => html`<${Chip} key=${o.label ?? o} onClick=${() => reply(x.id, o)}>${o.label ?? o}</${Chip}>`)}</p><${Input} value=${own} onInput=${setOwn} onEnter=${() => own.trim() && reply(x.id, own.trim())} placeholder="或自己寫" aria-label=${x.q.text} /><${Btn} size="s" kind="plain" onClick=${() => reply(x.id, null)}>算了</${Btn}></div>`}
+    ${x.state === 'confirm' && html`<div class="vc-say"><b>${x.unsure ? '是要這樣嗎？' : ''}${x.brief}</b><${Preview} p=${x.preview} /><p class="vc-opts"><${Btn} kind="primary" onClick=${() => reply(x.id, true)}>好，做吧</${Btn}><${Btn} onClick=${() => reply(x.id, false)}>不要</${Btn}></p></div>`}
+    ${x.state === 'done' && html`<p class="vc-say"><${Icon} n="check" /><span>${x.message}</span>${x.open && html`<button type="button" class="vc-link" onClick=${() => pane.go(x.open)}>看看</button>`}${x.undoId && html`<button type="button" class="vc-link" onClick=${undo}>復原</button>`}</p>`}
+    ${x.state === 'fail' && html`<p class="vc-say is-bad"><${Icon} n="circle-alert" /><span>${x.message}</span></p>`}${x.state === 'no' && html`<p class="vc-say"><span>好，沒有做。</span></p>`}
+    ${x.state === 'none' && html`<div class="vc-say"><span>聽不懂這是要做什麼。</span><p class="vc-opts"><${Btn} size="s" icon="sparkles" onClick=${chat}>問芝芝</${Btn}><${Btn} size="s" icon="tray" onClick=${inbox}>放進收件箱</${Btn}></p></div>`}</article>`;
+}
+function WakeCard() {
+  const on = !!wake.value, name = settings.get('voice.wake', '芝芝'), where = useWhere(), can = where.kind !== 'none' && where.kind !== 'shut';
+  const rename = async () => { const v = await prompt({ title: '要怎麼叫它', value: name, placeholder: '芝芝', ok: '好' }); if (v == null) return; const s = v.trim(); if (s && s.replace(/\s/g, '').length < 2) return toast('太短了，平常講話就會叫到它', { tone: 'warn' }); settings.set('voice.wake', s.slice(0, 12) || '芝芝'); };
+  return html`<div class="vc-wakes"><${Field} label=${`叫「${name}」就聽`} hint=${can ? `只在芝芝開著、而且在畫面上的時候聽，換到別的 App 就停。${where.text}` : where.text} row><${Toggle} on=${on} disabled=${!can} label=${`叫「${name}」就聽`} onChange=${(v) => (v ? wakeOn() : wakeOff())} /></${Field}><${Btn} size="s" kind="plain" icon="pencil" onClick=${rename}>換一個名字</${Btn}></div>`;
+}
+export default function Command() {
+  const [live, setLive] = useState(null), [own, setOwn] = useState(''), ear = useRef(null), where = useWhere(), can = where.kind !== 'none' && where.kind !== 'shut', list = history.value, now = list[0]; useEffect(() => () => ear.current?.stop(), []);
+  const talk = async () => { if (live !== null) return ear.current?.stop(); stopSpeak(); const free = takeMic('command'); setLive(''); try { ear.current = await listen({ who: 'command', onText: setLive }); const t = await ear.current.done; if (t.trim()) obey(t); else toast('沒有聽到，再說一次'); } catch (e) { toast(e.message, { tone: 'warn' }); } finally { free(); ear.current = null; setLive(null); } };
+  const send = () => { if (own.trim()) { obey(own); setOwn(''); } };
+  return html`<${Shell} tab="command" more=${[{ label: '叫名字就聽', icon: 'ear', run: () => sheet(() => html`<${WakeCard} />`, { title: '喚醒詞', size: 's' }) }, { label: '清掉紀錄', icon: 'eraser', disabled: !list.length, run: () => { history.value = []; } }]} foot=${html`<div class=${cx('vc-foot', live !== null && 'is-hear')}>${live === null && html`<${Input} value=${own} onInput=${setOwn} onEnter=${send} placeholder="或打字" aria-label="打字下指令" end=${own.trim() && html`<${IconBtn} n="arrow-up" size="s" label="送出" onClick=${send} />`} />`}${can && micKey(live !== null, false, talk)}<small>${live !== null ? where.short || '正在聽' : where.text}</small></div>`}>
+    ${live !== null ? html`<p class="vc-big">${live || html`<span>正在聽</span>`}</p>` : now ? html`<${Order} key=${now.id} x=${now} big />${list.length > 1 && html`<div class="vc-past">${list.slice(1).map((x) => html`<${Order} key=${x.id} x=${x} />`)}</div>`}` : html`<div class="vc-tries"><h2>說說看</h2>${TRY.map((t) => html`<${Row} key=${t} title=${t} icon="quote" onClick=${() => obey(t)} />`)}</div>`}</${Shell}>`;
+}

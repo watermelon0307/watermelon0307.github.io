@@ -45,8 +45,9 @@ function personFrom(lines) {
 /** 整個檔 → { people:[…], skipped }。input 可以是文字或 bytes（舊手機的 Big5 也讀得懂） */
 export function parseVCards(input) {
   let text = typeof input === 'string' ? input : decodeAs(input); text = text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
-  // 先接回 quoted-printable 的軟換行，再接回一般的折行
-  text = text.replace(/^([^\n]*ENCODING=QUOTED-PRINTABLE[^\n]*(?:=\n[^\n]*)*)/gim, (m) => m.replace(/=\n/g, '')).replace(/\n[ \t]/g, '');
+  // 先接回 quoted-printable 的軟換行（行尾一個 =），再接回一般的折行
+  const joined = []; let soft = false; for (const line of text.split('\n')) { if (soft) joined[joined.length - 1] = joined[joined.length - 1].slice(0, -1) + line; else joined.push(line); soft = /=$/.test(line) && /QUOTED-PRINTABLE/i.test(joined[joined.length - 1]); }
+  text = joined.join('\n').replace(/\n[ \t]/g, '');
   const people = []; let lines = null, skipped = 0;
   for (const line of text.split('\n')) { if (/^BEGIN:VCARD/i.test(line)) lines = []; else if (/^END:VCARD/i.test(line)) { if (lines) { const p = personFrom(lines); if (p.title) people.push(p); else skipped++; } lines = null; } else if (lines && line.trim()) { const l = lineOf(line); if (l) lines.push(l); } }
   return { people, skipped };

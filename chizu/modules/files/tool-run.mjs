@@ -3,7 +3,7 @@ import { store } from '../../core/store.mjs';
 import { titleOf, canShareWithAI } from '../../core/registry.mjs';
 import { warmFind } from '../../core/find.mjs';
 import { dateOf, addDays, today } from '../../core/time.mjs';
-import { load, allRows, filterRows, rowOf, boxes, inBox, newBox, putIn, addTags, rename, objOf, leftovers, addFiles, fileOf } from './data.mjs';
+import { load, allRows, filterRows, rowOf, boxes, inBox, newBox, putIn, addTags, rename, objOf, leftovers, addFiles, fileOf, forTidy } from './data.mjs';
 import { loadTexts } from './about.mjs';
 import { typeInfo, sizeText, splitName } from './types.mjs';
 import { plan, newRule } from './rename.mjs';
@@ -31,7 +31,7 @@ export async function rename_files(args, ctx) { const l = names(choose(await lis
 export async function tag_files(args, ctx) { if (!args.add?.length && !args.remove?.length) fail('要說加哪些標籤'); const l = choose(await list(ctx), args), ids = addTags(l.map((r) => r.id), args.add || [], args.remove || []); return { message: `${l.length} 個檔案的標籤改好了`, ids }; }
 async function proposal(args, ctx) {
   const rows = await list(ctx), { suggest } = await import('./tidy-rules.mjs'); if (args.plan?.length) return args.plan.map((p) => ({ r: choose(rows, { files: [p.file] })[0], folder: p.folder.trim(), why: p.why || '' })).filter((x) => x.folder);
-  const l = args.files?.length || args.query || args.type || args.folder ? choose(rows, args) : rows.filter((r) => !r.boxes.length); return suggest(l, { rows, boxes: boxes() }).map((x) => ({ r: rowOf(x.id), folder: x.folder, why: x.why }));
+  const l = args.files?.length || args.query || args.type || args.folder ? choose(rows, args) : rows.filter((r) => !r.boxes.length); return suggest(l.map(forTidy), { rows, boxes: boxes() }).map((x) => ({ r: rowOf(x.id), folder: x.folder, why: x.why }));
 }
 /** 真的放進去：同名的資料夾沿用，沒有的才建 */
 export function applyTidy(items, label) { return store.tx(label || `整理 ${items.length} 個檔案`, () => { const at = new Map(boxes().filter((b) => !b.rule).map((b) => [b.title, b.id])); for (const { id, folder } of items) { if (!at.has(folder)) at.set(folder, newBox(folder).id); putIn([id], at.get(folder)); } return at.size; }); }

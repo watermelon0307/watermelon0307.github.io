@@ -1,0 +1,22 @@
+// 版型總表。每個版型是一個函式，給它風格和字體就排好一頁；排好的元素會存進那一頁，以後改了版型也不會動到寫過的日記。
+import { kit, USES } from './layouts/kit.mjs';
+import { STYLES, styleOf, penFace } from './styles.mjs';
+import cream from './layouts/cream.mjs';
+import taro from './layouts/taro.mjs';
+import matcha from './layouts/matcha.mjs';
+import berry from './layouts/berry.mjs';
+import sea from './layouts/sea.mjs';
+import caramel from './layouts/caramel.mjs';
+
+const SETS = { cream, taro, matcha, berry, sea, caramel };
+export { USES };
+export const LAYOUTS = STYLES.flatMap((s) => SETS[s.id].map((l) => ({ ...l, id: `${s.id}.${l.id}`, style: s.id, paper: l.paper || s.paper })));
+const byId = new Map(LAYOUTS.map((l) => [l.id, l]));
+export const layoutOf = (id) => byId.get(id) || null;
+export const layoutsOf = (style, use) => LAYOUTS.filter((l) => l.style === style && (!use || l.use === use));
+/** 排好一頁（還沒有字）。font：自己固定用的字體，沒給就用風格的 */
+export function makeElements(id, font) { const l = layoutOf(id) || LAYOUTS[0]; return l.make(kit(l.style, font ?? penFace(l.style))).filter(Boolean); }
+export const blankPage = (id, more) => { const l = layoutOf(id) || LAYOUTS[0]; return { style: l.style, layout: l.id, paper: l.paper, elements: makeElements(l.id), ...more }; };
+/** 換風格時，找同一種用途的版型 */
+export const sameUse = (id, style) => { const l = layoutOf(id); return layoutsOf(style, l?.use)[0] || layoutsOf(style)[0]; };
+export { styleOf };

@@ -1,0 +1,12 @@
+// 改一張圖表：種類、標題、資料範圍、要畫哪幾組。
+import { html, useMemo } from '../../../core/lib.mjs';
+import { Btn, Field, Input, Options, Check, Toggle } from '../../../core/ui.mjs';
+import { chartRows, homeOf, setChart, dropChart, TYPES } from '../charts.mjs';
+import { RangeField, placeName } from './parts.mjs';
+
+export default function ChartPanel({ s, args }) {
+  const rev = s.doc.rev.value; s.doc.geo.value; const x = s.cur.value, c = (x.extra.charts || []).find((y) => y.id === args.id), src = c && homeOf(s, c, x), data = useMemo(() => { try { return c && chartRows(src, { ...c, hide: [] }); } catch { return null; } }, [rev, c, src]); if (!c) return html`<p class="ss-p-n">這張圖已經刪掉了。</p>`;
+  const set = (patch) => setChart(s, c.id, patch), hide = c.hide || [], flip = (k) => set({ hide: hide.includes(k) ? hide.filter((h) => h !== k) : data.nums.length - hide.length > 1 ? [...hide, k] : hide }), range = (_, p) => { set({ box: s.book.sheets.includes(p.sheet) ? p.sheet.clip(p.box) : p.box, sheet: p.sheet === x ? null : p.sheet.name, hide: [], x: null, lost: undefined }); s.openPanel('chart', { id: c.id, show: { sheet: p.sheet, box: p.box } }); };
+  return html`<div class="ss-p"><section><${Options} cols=${5} label="圖表種類" value=${c.type} onChange=${(type) => set({ type })} options=${TYPES.map(([v, label, icon]) => ({ v, label, icon }))} /></section><section><${Field} label="標題"><${Input} value=${c.title || ''} onInput=${(title) => set({ title })} aria-label="標題" placeholder="可以不寫" /></${Field}><${RangeField} s=${s} other label="資料" value=${src && !c.lost ? placeName(s, src, c.box) : ''} onChange=${range} /><div class="ss-p-r"><span>第一列是標題</span><${Toggle} on=${c.header ?? data?.head !== undefined} label="第一列是標題" onChange=${(header) => set({ header })} /></div><div class="ss-p-r"><span>欄列對調</span><${Toggle} on=${!!c.turn} label="欄列對調" onChange=${(turn) => set({ turn, hide: [], x: null })} /></div><${Field} label="單位"><${Input} value=${c.unit || ''} onInput=${(unit) => set({ unit })} aria-label="單位" placeholder="元、人、%" /></${Field}></section>
+    ${data?.nums?.length > 1 && html`<section><h3>畫哪幾組</h3><div class="ss-checks">${data.nums.map((k) => html`<button type="button" class="ss-ck" key=${k} role="checkbox" aria-checked=${!hide.includes(k)} onClick=${() => flip(k)}><${Check} on=${!hide.includes(k)} /><span>${k}</span></button>`)}</div></section>`}<section class="ss-p-f"><${Btn} icon="trash-2" onClick=${() => { dropChart(s, c.id); s.closePanel(); }}>刪除</${Btn}></section></div>`;
+}

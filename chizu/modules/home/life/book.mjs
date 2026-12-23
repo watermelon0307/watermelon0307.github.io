@@ -22,10 +22,11 @@ export function defineBook({ system, part, title, icon, color, home = '#/' + sys
     if (!x) flat.set(r, x = { ...r.more, ...r.props, id: r.id, title: r.title, icon: r.icon, color: r.color, tags: r.tags || NONE, links: r.links || NONE, order: r.order || 0, archived: r.archived, createdAt: r.createdAt, updatedAt: r.updatedAt, raw: r });
     return x;
   }
-  /** 沒有就建一個；之後版本多了欄位，也補進使用者已經有的那一個 */
-  function ensure() {
+  /** 沒有就建一個；之後版本多了欄位，也補進使用者已經有的那一個。為了範例建的標成範例，清掉範例時才會一起清；自己放了東西就不算範例了 */
+  function ensure(sample) {
     const c = find();
-    if (!c) return store.create('collection', { title, system, part, icon, color, home, fields, views: views || [{ id: 'all', type: 'table', name: '全部' }] }, { undo: false, label: `建立「${title}」` });
+    if (!c) return store.create('collection', { title, system, part, icon, color, home, fields, views: views || [{ id: 'all', type: 'table', name: '全部' }], ...(sample && { sample: true }) }, { undo: false, label: `建立「${title}」` });
+    if (c.sample && !sample) store.update(c.id, { sample: false }, { undo: false, keepTime: true });
     const have = new Set((c.fields || NONE).map((f) => f.id)), missing = fields.filter((f) => !have.has(f.id));
     return missing.length ? store.update(c.id, { fields: [...(c.fields || NONE), ...missing] }, { undo: false, keepTime: true }) : c;
   }
@@ -47,7 +48,7 @@ export function defineBook({ system, part, title, icon, color, home = '#/' + sys
     get: (id) => read(mine(id ? store.get(id) : null)),
     peek: (id) => read(mine(id ? store.peek(id) : null)),
     add(data, { label, sample } = {}) {
-      const c = ensure();
+      const c = ensure(sample);
       return read(store.create('record', { collectionId: c.id, home, ...split(data), ...(sample && { sample: true }) }, { label: label || `新增「${data.title || title}」` }));
     },
     save(id, patch, { label, merge, undo } = {}) {

@@ -53,5 +53,13 @@ await withBrowser(async ({ open }) => {
     await page.evaluate(() => import('/chizu/shell/state.mjs').then((m) => m.showAI(true))); const p = page.locator('.sh-ai'); await p.getByRole('button', { name: '用說的' }).click(); await p.getByRole('button', { name: '停止聽寫' }).waitFor(); assert.equal(await ear((e) => e.live), true);
     await page.evaluate(() => import('/chizu/shell/state.mjs').then((m) => m.showAI(false))); await page.waitForFunction(() => !window.__ears.list.at(-1).live, null, { timeout: 3000 });
   });
+  await test('新增日程：說完馬上按建立，照完整的那一句排', async () => {
+    await page.evaluate(() => { import('/chizu/modules/calendar/open.mjs').then((m) => m.openCreate({}, null)); }); const box = page.locator('.cm-panel'); await box.getByRole('button', { name: '用說的' }).click(); await box.getByRole('button', { name: '停止聽寫' }).waitFor();
+    await ear((e) => { e.final = '明天下午三點和小安開會'; e.say('明天下午三點'); }); await page.waitForFunction(() => document.querySelector('.cm-panel textarea').value === '明天下午三點'); await box.locator('textarea').press('Control+Enter'); await page.waitForFunction(() => !document.querySelector('.cm-panel')); assert.deepEqual((await all('event')).map((e) => e.title), ['和小安開會']);
+  });
+  await test('建立新筆記：說完馬上按建立，最後一句也在', async () => {
+    await go('#/notes/new'); const form = page.locator('.nt-new'); await form.getByRole('button', { name: '用說的' }).click(); await form.getByRole('button', { name: '停止聽寫' }).waitFor(); await ear((e) => { e.final = '主城的鐘每天只準兩次'; e.say('主城的鐘'); });
+    await page.waitForFunction(() => document.querySelector('.nt-new-c textarea, textarea.nt-new-c').value === '主城的鐘'); await form.getByRole('button', { name: '建立筆記' }).click(); await page.waitForFunction(() => import('/chizu/core/store.mjs').then(({ store }) => store.all('note').some((n) => JSON.stringify(n).includes('每天只準兩次'))));
+  });
   await test('沒有錯誤', () => assert.deepEqual(page.errors.filter((e) => !/404|Failed to load|沒有載入/.test(e)), []));
 });

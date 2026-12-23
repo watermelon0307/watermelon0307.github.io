@@ -4,6 +4,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, addMonths, startOfWeek, startOfMonth, endOfMonth, isDate, isTime, atISO, addMinutes, nowISO, dateOf, timeOf, fmtDuration, fmtRelDay, hm, minsToTime } from '../../core/time.mjs';
 import { run as now, start, finish, nameOf } from '../focus/engine.mjs';
 import { minutesIn } from '../focus/tools.mjs';
+import { aimOf } from '../../ai/aim.mjs';
 import * as L from './logic.mjs';
 
 const CAT = Object.fromEntries(L.CATEGORIES.flatMap((c) => [[c.id, c.id], [c.name, c.id]]));
@@ -48,10 +49,10 @@ function clocks(t) {
 }
 export const match = {
   log_time(t) {
-    if (/(提醒|明天|後天|下週|安排|排|預約|新增日程|多久[？?]?$|報告[？?]?$|統計|[嗎？?]$)/.test(t) && !/(補記|補登)/.test(t)) return null; const r = clocks(t), plain = t.replace(/[一二兩三四五六七八九十]{1,3}(?=\s*點)/g, hanHour), m = minutesIn(r ? plain.replace(r.text, '') : t), said = /(花了|做了|寫了|開了|讀了|看了|忙了|整理了|記下?|補記|補登)/.test(t); if (!said || (!m && !r)) return null; if (/(喝|習慣|打卡)/.test(t)) return null;
-    const title = (r ? plain.replace(r.text, '') : t).replace(/(\d+|[一二兩三四五六七八九十半]+)\s*(個)?(半)?\s*(小時|鐘頭|分鐘|分)(半)?/g, '').replace(/(今天|昨天|前天|昨晚|早上|上午|中午|下午|晚上|傍晚|剛剛|剛才|我|幫我|補記|補登|記下?|花了|的?時間|從|在|做了|忙了)/g, '').replace(/了/g, '').replace(/[，,。\s]/g, '').trim(), d = day(t); return { args: { ...(title && { title }), ...(r ? { start: r.start, end: r.end } : { minutes: m }), ...(d && { date: d }) }, score: /(補記|補登|花了|記下)/.test(t) ? 0.84 : 0.66, ...(!title && { ask: [{ field: 'title', text: '這段時間在做什麼？' }] }) };
+    if (/(提醒|明天|後天|下週|安排|排|預約|新增日程|多久[？?]?$|報告[？?]?$|統計|[嗎？?]$)/.test(t) && !/(補記|補登)/.test(t)) return null; const r = clocks(t), plain = t.replace(/[一二兩三四五六七八九十]{1,3}(?=\s*點)/g, hanHour), m = minutesIn(r ? plain.replace(r.text, '') : t), did = aimOf(t)?.kind === 'did', said = did || /(記下?|補記|補登)/.test(t); if (!said || (!m && !r)) return null; if (/(喝|睡|習慣|打卡)/.test(t) && !/(補記|補登)/.test(t)) return null;
+    const title = (r ? plain.replace(r.text, '') : t).replace(/(\d+|[一二兩三四五六七八九十半]+)\s*(個)?(半)?\s*(小時|鐘頭|分鐘|分)(半)?/g, '').replace(/(今天|昨天|前天|昨晚|早上|上午|中午|下午|晚上|傍晚|剛剛|剛才|我|幫我|補記|補登|記下?|花了|的?時間|從|在|做了|忙了|才)/g, '').replace(/^(.{1,3})(.{0,6}?)\1了/, '$1$2').replace(/(完|好|過)?了/g, '').replace(/[，,。\s]/g, '').trim(), d = day(t); return { args: { ...(title && { title }), ...(r ? { start: r.start, end: r.end } : { minutes: m }), ...(d && { date: d }) }, score: /(補記|補登)/.test(t) ? 0.98 : did || /記下/.test(t) ? 0.84 : 0.66, ...(!title && { ask: [{ field: 'title', text: '這段時間在做什麼？' }] }) };
   },
   start_timer(t) { const m = /^(?:開始|幫我)?計時[：:，,\s]*(.*)$/.exec(t.trim()); return m && !/(專注|番茄|倒數|停|結束|分鐘)/.test(t) ? { args: m[1] ? { title: m[1].trim() } : {}, score: 0.82 } : null; },
   stop_timer: (t) => (now.peek()?.mode === 'track' && /(停止|結束|停掉)(計時)?/.test(t) && /計時|^(停止|結束)$/.test(t.trim()) ? { args: {}, score: 0.92 } : null),
-  time_report(t) { if (!/(時間(都)?(花|去|用)|工時|時間報告|時間分布|時間統計|做了多久|花了多久|花多少時間)/.test(t)) return null; const range = /今天/.test(t) ? 'today' : /昨天/.test(t) ? 'yesterday' : /上個?月/.test(t) ? 'last_month' : /上(週|周|星期|禮拜)/.test(t) ? 'last_week' : /(這|本)個?月/.test(t) ? 'month' : 'week'; return { args: { range }, score: 0.88 }; }
+  time_report(t) { if (!/(時間(都)?(花|去|用)|工時|時間報告|時間分布|時間統計|做了多久|花了多久|花多少時間)/.test(t)) return null; const range = /今天/.test(t) ? 'today' : /昨天/.test(t) ? 'yesterday' : /上個?月/.test(t) ? 'last_month' : /上(週|周|星期|禮拜)/.test(t) ? 'last_week' : /(這|本)個?月/.test(t) ? 'month' : 'week'; return { args: { range }, score: 0.94 }; }
 };

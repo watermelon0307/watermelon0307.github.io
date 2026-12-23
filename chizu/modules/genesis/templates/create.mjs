@@ -103,7 +103,7 @@ const palette = template({ id: 'palette', name: '色票夾', group: 'design', ic
   pages: [
     P('home', '色票夾', 'swatch-book', [
       box('row', { justify: 'between' }, [el('heading', { level: 1, text: '色票夾' }), el('button', { text: '加顏色', icon: 'plus', size: 's' }, click(open('add')))], css({ mt: 16 })), el('search', { placeholder: '找名字或哪一組' }, bind('vars.q')),
-      box('repeat', { dir: 'grid', min: 104, gap: 8, empty: '加第一個顏色吧' }, [box('stack', { gap: 0 }, [el('spacer', { size: 56 }), el('text', { text: '{{item.title}}', bold: true, size: 's' }), el('text', { text: '{{item.hex}}', size: 'x' })], css({ pad: 12, bg: '{{item.hex}}', radius: 'm' }))], from('colors', { search: '{{vars.q}}', sort: [{ field: 'set', dir: 'asc' }] }), click({ do: 'copy', text: '{{item.hex}}' }, tell('{{item.hex}} 複製好了')))
+      box('repeat', { dir: 'grid', min: 104, gap: 8, empty: '加第一個顏色吧' }, [box('stack', { gap: 4 }, [box('stack', { gap: 0 }, [el('spacer', { size: 72 })], css({ bg: '{{item.hex}}', radius: 'm', border: true })), el('text', { text: '{{item.title}}', bold: true, size: 's' }), el('text', { text: '{{item.hex}}', size: 'x' })])], from('colors', { search: '{{vars.q}}', sort: [{ field: 'set', dir: 'asc' }] }), click({ do: 'copy', text: '{{item.hex}}' }, tell('{{item.hex}} 複製好了')))
     ], { header: 'none' }),
     P('edit', '整理', 'table', [el('table', { show: ['title', 'hex', 'set', 'use'], edit: true }, from('colors', { sort: [{ field: 'set', dir: 'asc' }] }))])
   ],

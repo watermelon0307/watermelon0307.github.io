@@ -1,6 +1,7 @@
 import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { STARTERS } from './starters.mjs';
+import { has } from '../../core/find.mjs';
 
 const S = (title, extra) => ({ type: 'string', title, ...extra }), L = () => import('./logic.mjs'), find = async (key) => { const o = (await L()).findPrompt(key); if (!o) throw new Error(`提示詞庫裡找不到「${key}」。可以先用「找提示詞」看看有哪些`); return o; };
 const unquote = (t) => String(t || '').trim().replace(/^[「『"“]|[」』"”]$/g, '').trim();
@@ -15,7 +16,7 @@ export default defineModule({
     { id: 'prompts.import', title: '匯入提示詞', icon: 'upload', keywords: '檔案 JSON CSV Markdown', run: async () => { go('#/prompts'); (await import('./io.mjs')).importFiles((id) => go('#/prompts/' + id)); } }
   ],
   // 在搜尋列打提示詞的名字：直接填空格送出，不用先進到這一頁
-  finders: [{ id: 'prompts', title: '用提示詞', order: 8, run: async (q) => { const t = q.trim(); if (t.length < 2) return []; const { search, catOf } = await L(); return search(t, { limit: 4 }).filter((p) => p.title.toLowerCase().includes(t.toLowerCase())).map((p) => ({ id: 'use-' + p.id, icon: catOf(p.cat).icon, title: p.title, sub: '填空格後送給芝芝', run: async () => (await import('./pick.mjs')).openPick({ id: p.id }) })); } }],
+  finders: [{ id: 'prompts', title: '用提示詞', order: 8, run: async (q) => { const t = q.trim(); if (t.length < 2) return []; const { search, catOf } = await L(); return search(t, { limit: 4 }).filter((p) => has(p.title, t)).map((p) => ({ id: 'use-' + p.id, icon: catOf(p.cat).icon, title: p.title, sub: '填空格後送給芝芝', run: async () => (await import('./pick.mjs')).openPick({ id: p.id }) })); } }],
   tools: [
     { name: 'search_prompts', title: '找提示詞', perm: 'read', icon: 'quotes', keywords: 'prompt 範本 咒語', desc: '在使用者的提示詞庫裡找。不填關鍵字就列出最近用的。找到之後用 use_prompt 填好空格來用。', params: { type: 'object', properties: { query: S('關鍵字'), category: S('分類', { description: '寫作、整理、學習、程式、圖像、影片、模型設定、其他，或使用者自己的分類' }), limit: { type: 'integer', title: '幾份', minimum: 1, maximum: 50, default: 10 } } },
       match: (t) => { const s = t.trim(), a = /^(?:幫我)?(?:找|搜尋|查)(?:一下)?(?:有沒有)?(.{1,20}?)的?提示詞[？?。]?$/.exec(s); if (a) return { args: { query: unquote(a[1]).replace(/^(?:關於|有關)/, '') }, score: 0.86 }; return /^(?:看|打開|列出)?(?:我的)?提示詞(?:庫)?(?:裡?有(?:什麼|哪些))?[？?。]?$/.test(s) ? { args: {}, score: 0.8 } : null; },

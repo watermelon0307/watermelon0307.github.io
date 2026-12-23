@@ -34,7 +34,7 @@ export function suggest(files, { rows = [], boxes = [] } = {}) {
     const head = (f.text || '').slice(0, 4000), byText = head && TOPIC.find(([, , re]) => re?.test(head)); if (byText) { out.push({ id: f.id, folder: byText[0], why: `內容看起來是${byText[0].split('與')[0]}` }); continue; }
     if (useful(s) && groups.get(s) >= 3) { const title = splitName(f.name)[0].replace(/[\s_\-(（]*(?:第?\d+版?|v\d+)?[)）]?\s*$/i, '').trim() || s; out.push({ id: f.id, folder: titleOfGroup(files, s, title), why: `有 ${groups.get(s)} 個名字是同一批` }); continue; }
     if (f.type === 'image' && f.taken && month(f.taken)) { out.push({ id: f.id, folder: `照片 ${month(f.taken)}`, why: `${month(f.taken)}拍的` }); continue; }
-    if (BY_TYPE[f.type]) out.push({ id: f.id, folder: BY_TYPE[f.type], why: `是${BY_TYPE[f.type]}` });
+    if (BY_TYPE[f.type]) out.push({ id: f.id, folder: BY_TYPE[f.type], why: `是${/^\w/.test(BY_TYPE[f.type]) ? ' ' : ''}${BY_TYPE[f.type]}` });
   }
   return out;
 }

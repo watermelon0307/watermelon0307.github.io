@@ -1,7 +1,6 @@
 // 一句話模式：打字、即時看到解析出來的膠囊，每個都能點了改；缺的才問，不擅自決定時刻。
 import { html, useState } from '../../../core/lib.mjs';
 import { Icon, IconBtn, Area, Cat, menu, popover, prompt, pickDate, pickTime, presetRule, presetOf, toast, cx, isPhone } from '../../../core/ui.mjs';
-import { listen, canListen } from '../../../core/speech.mjs';
 import { fmtDuration, today } from '../../../core/time.mjs';
 import { CATS, ON_CLASH, asksOf, lengthOf, remindAt } from './draft.mjs';
 import { sayDay, sayRepeat, sayRemind, md, FLEX } from './words.mjs';
@@ -51,9 +50,9 @@ export function Asks({ form: f, set, answer }) {
   return html`<section class="cm-q"><p>${q.text}</p><div class="cm-times">${opts.map((o) => html`<button type="button" key=${o.value} onClick=${() => pick(o.value)}><b>${o.label}</b>${o.note && html`<small>${o.note}</small>`}</button>`)}<button type="button" onClick=${other}><b>自己選</b>${q.field === 'start' && html`<small>或整天</small>`}</button></div></section>`;
 }
 
-export function Sentence({ text, type, onEnter, auto = true }) {
-  const [mic, setMic] = useState(null), talk = async () => { if (mic) return mic.stop(); const before = text ? text + ' ' : ''; try { const m = await listen({ who: 'calendar', onText: (t) => type(before + t) }); setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); } setMic(null); };
-  return html`<div class=${cx('cm-say', mic && 'is-live')}><${Area} auto=${auto && !isPhone.peek()} rows=${2} max=${180} value=${text} placeholder="例如：每週三下午四點日文複習一小時，提前半小時提醒我" aria-label="用一句話說要安排什麼" enterkeyhint="done" onInput=${type} onEnter=${onEnter} />${canListen() ? html`<${IconBtn} n="mic" label=${mic ? '停止聽寫' : '用說的'} on=${!!mic} onClick=${talk} />` : null}${mic && html`<small role="status">正在聽，說完再按一次麥克風</small>`}</div>`;
+// talk 由外面給：按下建立時，要先等最後一句聽完
+export function Sentence({ text, type, talk, onEnter, auto = true }) {
+  return html`<div class=${cx('cm-say', talk.on && 'is-live')}><${Area} auto=${auto && !isPhone.peek()} rows=${2} max=${180} value=${text} placeholder="例如：每週三下午四點日文複習一小時，提前半小時提醒我" aria-label="用一句話說要安排什麼" enterkeyhint="done" onInput=${type} onEnter=${onEnter} />${talk.can && html`<${IconBtn} n="mic" label=${talk.on ? '停止聽寫' : '用說的'} on=${talk.on} onClick=${talk.toggle} />`}${talk.on && html`<small role="status">正在聽，說完再按一次麥克風</small>`}</div>`;
 }
 
 export function Result({ form: f, set, exclude }) {

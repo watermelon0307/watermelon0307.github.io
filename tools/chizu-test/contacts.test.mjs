@@ -1,0 +1,26 @@
+// 名片夾的檔案：vCard 與 CSV 讀寫。跑法：node --test tools/chizu-test/contacts.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseVCards, toVCard, splitName, birthdayFrom, socialUrl } from '../../chizu/modules/contacts/vcard.mjs';
+import { peopleFromCSV, toCSV } from '../../chizu/modules/contacts/csv.mjs';
+
+test('iCloud 的檔：自訂標籤、沒有年份的生日、折行的備註、照片、社群', () => {
+  const v = ['BEGIN:VCARD', 'VERSION:3.0', 'N:林;小安;;;', 'FN:林小安', 'ORG:起司工作室;動畫組', 'TITLE:美術', 'item1.TEL;type=pref:0912-345-678', 'item1.X-ABLabel:工作室', 'TEL;type=CELL;type=VOICE:0987 654 321', 'item2.EMAIL;type=INTERNET:an@example.com', 'item2.X-ABLabel:_$!<Work>!$_', 'ADR;type=HOME:;;中正路 1 號;板橋區;新北市;220;台灣', 'BDAY;X-APPLE-OMIT-YEAR=1604:1604-05-01', 'X-SOCIALPROFILE;type=instagram;x-user=an.draws:https://www.instagram.com/an.draws', 'NOTE:喜歡貓\\n怕', ' 狗\\, 真的', 'CATEGORIES:朋友,工作', 'PHOTO;ENCODING=b;TYPE=JPEG:/9j/', ' AAAA', 'END:VCARD', ''].join('\r\n'), { people: [p] } = parseVCards(v);
+  assert.equal(p.title, '林小安'); assert.equal(p.company, '起司工作室 動畫組'); assert.deepEqual(p.phones, [{ label: '工作室', value: '0912-345-678' }, { label: '手機', value: '0987 654 321' }]); assert.deepEqual(p.emails, [{ label: '公司', value: 'an@example.com' }]); assert.equal(p.addresses[0].value, '220 新北市板橋區中正路 1 號'); assert.equal(p.birthday, '--05-01'); assert.deepEqual(p.socials, [{ label: 'Instagram', value: 'an.draws' }]); assert.equal(p.note, '喜歡貓\n怕狗, 真的'); assert.deepEqual(p.tags, ['朋友', '工作']); assert.deepEqual(p.photo, { mime: 'image/jpeg', data: '/9j/AAAA' });
+});
+test('舊手機 2.1 的檔：quoted-printable 與 Big5；沒有名字的跳過', () => {
+  const qp = (s) => [...Buffer.from(s)].map((b) => '=' + b.toString(16).toUpperCase().padStart(2, '0')).join(''), { people, skipped } = parseVCards(`BEGIN:VCARD\nVERSION:2.1\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:${qp('陳')};${qp('大明')};;;\nTEL;CELL:0911222333\nNOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:${qp('第一')}=\n${qp('句')}\nEND:VCARD\nBEGIN:VCARD\nVERSION:2.1\nTEL:1\nEND:VCARD`);
+  assert.equal(people[0].title, '陳大明'); assert.equal(people[0].phones[0].label, '手機'); assert.equal(people[0].note, '第一句'); assert.equal(skipped, 1);
+  const big5 = new Uint8Array([...Buffer.from('BEGIN:VCARD\nFN:'), 0xa4, 0xa4, 0xa4, 0xe5, ...Buffer.from('\nEND:VCARD')]); assert.equal(parseVCards(big5).people[0].title, '中文');
+});
+test('寫出去再讀回來一樣；一行不超過 75 位元組，中文不會切壞；農曆生日留著', () => {
+  const p = { id: 'person_1', title: '歐陽小安', nick: '安安', company: '起司工作室', role: '美術', phones: [{ label: '手機', value: '0912345678' }, { label: '工作室', value: '02 1234 5678' }], emails: [{ label: '公司', value: 'an@example.com' }], addresses: [{ label: '住家', value: '新北市板橋區中正路 1 號' }], socials: [{ label: 'LINE', value: 'an-line' }], birthday: '1998-05-01', birthdayLunar: true, note: '很長的備註，'.repeat(20), tags: ['朋友'] }, text = toVCard(p), back = parseVCards(text).people[0];
+  assert.ok(text.split('\r\n').every((l) => Buffer.byteLength(l) <= 75)); for (const k of ['title', 'nick', 'company', 'role', 'birthday', 'birthdayLunar', 'note', 'tags']) assert.deepEqual(back[k], p[k], k); assert.deepEqual(back.phones, p.phones); assert.deepEqual(back.emails, p.emails); assert.equal(back.addresses[0].value, p.addresses[0].value); assert.match(back.socials[0].value, /an-line/); assert.match(text, /N:歐陽;小安/);
+  assert.doesNotMatch(toVCard(p, { brief: true }), /NOTE|BDAY/, '給別人的名片不帶備註和生日'); assert.deepEqual(splitName('Mina Chen'), { family: 'Chen', given: 'Mina' }); assert.equal(birthdayFrom('19981301'), null); assert.equal(socialUrl({ label: 'GitHub', value: '@an' }), 'https://github.com/an');
+});
+test('CSV：Google、Outlook、自己整理的中文表格都讀得懂，掉了開頭 0 的手機會補回來', () => {
+  const g = peopleFromCSV('First Name,Last Name,Labels,E-mail 1 - Label,E-mail 1 - Value,Phone 1 - Label,Phone 1 - Value,Organization Name,Birthday\r\n小安,林,"朋友 ::: * myContacts",Work,an@example.com,Mobile,0912 345 678 ::: 02 1234,起司工作室,--05-01').people[0]; assert.equal(g.title, '林小安'); assert.deepEqual(g.tags, ['朋友']); assert.deepEqual(g.phones.map((x) => x.value), ['0912 345 678', '02 1234']); assert.equal(g.phones[0].label, '手機'); assert.equal(g.emails[0].label, '公司'); assert.equal(g.birthday, '--05-01');
+  const o = peopleFromCSV('First Name,Last Name,E-mail Address,Mobile Phone,Business Phone,Company,Job Title\nMina,Chen,mina@example.com,0911,02-1,Studio,Animator').people[0]; assert.equal(o.title, 'Mina Chen'); assert.deepEqual(o.phones.map((x) => x.label), ['手機', '公司']); assert.equal(o.role, 'Animator');
+  const c = peopleFromCSV('姓名,手機,信箱,生日,群組,怎麼認識的\n阿哲,912345678,zhe@example.com,1999/3/7,"同學、社團",高中同班\n,,,,,'); assert.equal(c.people[0].phones[0].value, '0912345678'); assert.equal(c.people[0].birthday, '1999-03-07'); assert.deepEqual(c.people[0].tags, ['同學', '社團']); assert.equal(c.people[0].met, '高中同班'); assert.equal(c.people.length, 1);
+  assert.equal(peopleFromCSV('日期,金額\n12/1,30').known, false); const again = peopleFromCSV(toCSV([{ title: '林小安', phones: [{ label: '手機', value: '0912345678' }], emails: [], tags: ['朋友'], note: '他說 "嗨", 好', socials: [] }])).people[0]; assert.equal(again.title, '林小安'); assert.equal(again.note, '他說 "嗨", 好'); assert.deepEqual(again.phones, [{ label: '手機', value: '0912345678' }]);
+});

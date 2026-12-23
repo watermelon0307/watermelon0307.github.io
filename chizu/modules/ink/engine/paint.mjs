@@ -86,7 +86,7 @@ export class Live {
 /** 要畫哪些、照什麼順序：螢光筆永遠墊在下面 */
 export function orderOf(strokes, region, skip) {
   const under = [], over = [];
-  for (const s of strokes) { if (skip?.has(s) || (region && !overlaps(boxOf(s), region))) continue; (s.b === 'highlighter' ? under : over).push(s); }
+  for (const s of strokes) { if (skip?.has(s) || (!isText(s) && !pointsOf(s).length) || (region && !overlaps(boxOf(s), region))) continue; (s.b === 'highlighter' ? under : over).push(s); }
   return under.concat(over);
 }
 /** 回放時的濃淡：還沒寫到的變淡或看不見 */

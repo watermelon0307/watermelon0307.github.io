@@ -45,7 +45,8 @@ class Doc {
   put(patch) {
     this.since = 0; this.dirty = false;
     try { if (Date.now() - this.snapAt > SNAP_EVERY) { this.snapAt = Date.now(); snapshot(this.id, '編輯試算表'); } } catch { /* 沒有時光機也要能存 */ }
-    store.update(this.id, patch, { undo: false, label: '編輯試算表' }); this.stored = keyOf(this.obj); this.base = null; this.trouble.value = false; this.saving.value = false;
+    this.putting = true; try { store.update(this.id, patch, { undo: false, label: '編輯試算表' }); } finally { this.putting = false; }       // 存檔會馬上通知所有在看這個物件的人，包括自己；自己存的不要再讀回來
+    this.stored = keyOf(this.obj); this.base = null; this.trouble.value = false; this.saving.value = false;
   }
   // 大表一次寫一段，中間讓畫面動；寫到一半又改了，只要重寫改到的那段
   async save() {
@@ -58,7 +59,7 @@ class Doc {
   flush() { clearTimeout(this.timer); if (!this.dirty || !this.obj) return; const cells = cellCount(this.book); if (cells <= BIG) { this.put(pack(this.book)); return; } for (const _ of this.packer.steps()); this.put(this.packer.patch(cells)); }
   /** 別的分頁、同步、時光機改了這張表：沒存的修改併進去，不要誰蓋掉誰。 */
   outside(o) {
-    const key = keyOf(o); if (key === this.stored) return; const theirs = bookData(o), base = this.base; this.stored = key;
+    const key = keyOf(o); if (this.putting || key === this.stored) return; const theirs = bookData(o), base = this.base; this.stored = key;
     const next = this.dirty && base ? mergeBooks(base, this.book.toJSON(), theirs) : theirs, mine = this.dirty && !!base; clearTimeout(this.timer); this.dirty = mine;
     this.load(next); batch(() => { this.turn.value++; this.rev.value++; this.geo.value++; this.steps.value = [false, false]; }); if (mine) this.later();
   }

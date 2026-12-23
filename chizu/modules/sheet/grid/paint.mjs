@@ -11,7 +11,7 @@ const slot = (r, c) => r * 16384 + c, REACH = 14;                               
 // ── 顏色：使用者選的底色在夜晚換成同色相的深色，字再確認看得清楚 ──
 export class Colors {
   constructor(theme) { this.t = theme; this.memo = new Map(); }
-  bg(hex) { if (!this.t.dark) return hex; return this.keep('b' + hex, () => { const [L, C, H] = toLch(hex); return fromLch([0.24 + (1 - L) * 0.5, Math.min(C, 0.09), H]); }); }
+  bg(hex) { if (!this.t.dark) return hex; return this.keep('b' + hex, () => { const [L, C, H] = toLch(hex); return fromLch([0.26 + (1 - L) * 0.5, Math.min(C * 0.8, 0.07), H]); }); }
   ink(hex, bg) { return this.keep(`i${hex}|${bg}`, () => { const under = bg || this.t.surface; if (!hex) return !bg || contrast(this.t.ink, bg) >= 3 ? this.t.ink : inkOn(bg); return this.t.dark ? readable(hex, under, 4.2) : hex; }); }
   keep(k, make) { let v = this.memo.get(k); if (v === undefined) { try { v = make(); } catch { v = this.t.ink; } this.memo.set(k, v); } return v; }
 }
@@ -36,7 +36,7 @@ function cells(g, p) {
   const { ctx, sheet, rows, cols, z, t, colors } = g, X = (c) => p.ox + g.px(cols.start(c)), Y = (r) => p.oy + g.px(rows.start(r)), merged = new Map(), whole = [], noR = new Set(), noB = new Set(), texts = [];
   ctx.fillStyle = t.surface; ctx.fillRect(p.x, p.y, p.w, p.h);
   for (const m of sheet.merges) if (m.r1 <= p.r1 && m.r2 >= p.r0 && m.c1 <= p.c1 && m.c2 >= p.c0) { whole.push(m); for (let r = Math.max(m.r1, p.r0); r <= Math.min(m.r2, p.r1); r++) for (let c = Math.max(m.c1, p.c0); c <= Math.min(m.c2, p.c1); c++) { merged.set(slot(r, c), m); if (c < m.c2) noR.add(slot(r, c)); if (r < m.r2) noB.add(slot(r, c)); } }
-  const paper = (look, x, y, w, h) => { if (look.bg) { ctx.fillStyle = colors.bg(look.bg); ctx.fillRect(x, y, w, h); } if (look.bar) { const b = look.bar, a = Math.min(b.from, b.to), len = Math.abs(b.to - b.from); if (len > 0) { ctx.globalAlpha = 0.42; ctx.fillStyle = colors.bg(b.color) === b.color ? b.color : colors.bg(b.color); box(ctx, x + 2 + (w - 5) * a, y + 3, Math.max(1.5, (w - 5) * len), h - 7, 3); ctx.fill(); ctx.globalAlpha = 1; } } };
+  const paper = (look, x, y, w, h) => { if (look.bg) { ctx.fillStyle = colors.bg(look.bg); ctx.fillRect(x, y, w, h); } if (look.bar) { const b = look.bar, a = Math.min(b.from, b.to), len = Math.abs(b.to - b.from); if (len > 0) { ctx.globalAlpha = t.dark ? 0.32 : 0.42; ctx.fillStyle = b.color; box(ctx, x + 2 + (w - 5) * a, y + 3, Math.max(1.5, (w - 5) * len), h - 7, 3); ctx.fill(); ctx.globalAlpha = 1; } } };
   for (let r = p.r0; r <= p.r1; r++) {
     const hgt = g.px(rows.start(r + 1)) - g.px(rows.start(r)); if (hgt <= 0) continue; const y = Y(r);
     for (let c = p.c0; c <= p.c1; c++) {
@@ -49,10 +49,11 @@ function cells(g, p) {
   for (const m of whole) { const look = g.look(m.r1, m.c1), x = X(m.c1), y = Y(m.r1), w = g.px(cols.start(m.c2 + 1)) - g.px(cols.start(m.c1)), h = g.px(rows.start(m.r2 + 1)) - g.px(rows.start(m.r1)); if (!look || w <= 0 || h <= 0) continue; paper(look, x, y, w, h); if (shows(look)) texts.push({ r: m.r1, c: m.c1, look, x, y, w, h, x0: x, x1: x + w }); }
   lines(g, p, X, Y, noR, noB); borders(g, p, X, Y, merged); for (const tx of texts) text(g, tx); buttons(g, p, X, Y);
 }
+const isNow = (g, { r, c }) => { const v = g.s.sel.value; return v.row === r && v.col === c; };
 const shows = (l) => l.text !== '' || l.checked !== undefined || l.icon || l.options || l.note || l.error;
 // 靠左的長字伸到右邊空著的格子，靠右的往左，跟平常的試算表一樣；數字不伸，伸出去會被看成別格的
 function stretch(g, tx, cols, merged, noR, p) {
-  const { look, r, c } = tx; if (look.wrap || look.text === '' || look.checked !== undefined || look.options || look.num_) return; const need = widthOf(look.text.length > 400 ? look.text.slice(0, 400) : look.text, fontOf(look, g.font)) * g.z + 12 * g.z + (look.icon ? 18 * g.z : 0); if (need <= tx.w) return;
+  const { look, r, c } = tx; if (look.wrap || look.text === '' || look.checked !== undefined || look.num_) return; const need = widthOf(look.text.length > 400 ? look.text.slice(0, 400) : look.text, fontOf(look, g.font)) * g.z + 12 * g.z + (look.icon ? 18 * g.z : 0); if (need <= tx.w) return;
   const free = (k) => k >= 0 && k < cols.count && !merged.has(slot(r, k)) && !(g.sheet.peek(r, k)?.value != null) && !g.isButton(r, k), size = (k) => g.px(cols.start(k + 1)) - g.px(cols.start(k)); let left = need - tx.w;
   const go = (step, want) => { let k = c, got = 0, n = 0; while (got < want && n++ < REACH && free(k + step)) { k += step; got += size(k); noR.add(slot(r, step > 0 ? k - 1 : k)); if (step > 0) tx.x1 += size(k); else tx.x0 -= size(k); } }; if (look.align === 'right') go(-1, left); else if (look.align === 'center') { go(1, left / 2); go(-1, left / 2); } else go(1, left);
 }
@@ -73,7 +74,7 @@ function text(g, tx) {
   const { ctx, z, t, colors } = g, { look, x, y, w, h } = tx, under = look.bg ? colors.bg(look.bg) : null, pad = 6 * z; let left = x + pad, right = x + w - pad;
   if (look.note) { ctx.fillStyle = t.note; ctx.beginPath(); ctx.moveTo(x + w - 7, y); ctx.lineTo(x + w - 1, y); ctx.lineTo(x + w - 1, y + 6); ctx.fill(); } if (look.error) { ctx.fillStyle = t.bad; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 6); ctx.fill(); }
   if (look.checked !== undefined) { check(g, look, x, y, w, h); return; } if (look.icon) { icon(g, look.icon, left, y + h / 2, 12 * z); left += 17 * z; }
-  if (look.options) { const cx = x + w - 11 * z, cy = y + h / 2; ctx.strokeStyle = t.ink3; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - 3.5 * z, cy - 1.8 * z); ctx.lineTo(cx, cy + 1.8 * z); ctx.lineTo(cx + 3.5 * z, cy - 1.8 * z); ctx.stroke(); right -= 14 * z; } if (g.isButton(tx.r, tx.c)) right -= 20 * z;
+  if (look.options && !g.bare && isNow(g, tx)) { const cx = x + w - 11 * z, cy = y + h / 2; ctx.strokeStyle = t.ink3; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(cx - 3.5 * z, cy - 1.8 * z); ctx.lineTo(cx, cy + 1.8 * z); ctx.lineTo(cx + 3.5 * z, cy - 1.8 * z); ctx.stroke(); right -= 14 * z; } if (g.isButton(tx.r, tx.c)) right -= 20 * z;
   let str = look.text; if (str === '' || right <= left - 4) return; const font = fontOf(look, g.font, z), lh = lineHeight(look) * z; ctx.font = font; ctx.fillStyle = look.error ? t.bad : look.link && !look.color ? t.link : colors.ink(look.color, under);
   const wide = tx.x0 < x || tx.x1 > x + w, x0 = wide ? Math.min(left, tx.x0 + pad) : left, x1 = wide ? Math.max(right, tx.x1 - 2) : right; let rowsOf = look.wrap || str.includes('\n') ? (look._k === w + '|' + z ? look._l : ((look._k = w + '|' + z), (look._l = look.wrap ? wrapLines(str, (right - left) / z + 0.5, fontOf(look, g.font)) : str.split('\n')))) : [str.length > 600 ? str.slice(0, 600) : str];
   if (look.num_ && !wide && rowsOf.length === 1) { const fit = (v) => widthOf(v, fontOf(look, g.font)) * z <= right - left + 3; if (!fit(str)) rowsOf = [shorter(g, tx, fit)]; }
@@ -101,7 +102,7 @@ function marks(g, p) {
   if (e && refSpans(e.text).length) { for (const r of refSpans(e.text)) { const home = r.sheet === null ? e.sheet : s.book.find(r.sheet); if (home !== sheet) continue; const q = rect(r.box); if (!seen(q)) continue; const c = t.tones[r.tone]; ctx.globalAlpha = 0.12; ctx.fillStyle = c; ctx.fillRect(q.x, q.y, q.w - 1, q.h - 1); ctx.globalAlpha = 1; frame(q, c, 2); } if (e.sheet === sheet && e.where === 'bar') { const q = rect({ r1: e.row, c1: e.col, r2: e.row, c2: e.col }); if (seen(q)) frame(q, t.focus, 2); } return; }
   const shown = g.preview ? null : v; if (!g.bare && shown) { const multi = v.boxes.length > 1 || !s.single; v.boxes.forEach((b, i) => { const q = rect(b); if (!seen(q)) return; if (multi) { const a = rect(s.mergeOf(v.row, v.col) || { r1: v.row, c1: v.col, r2: v.row, c2: v.col }); ctx.fillStyle = t.pick; ctx.save(); ctx.beginPath(); ctx.rect(q.x, q.y, q.w - 1, q.h - 1); if (a && v.row >= b.r1 && v.row <= b.r2 && v.col >= b.c1 && v.col <= b.c2) { ctx.rect(a.x + a.w - 1, a.y, -(a.w - 1), a.h - 1); } ctx.fill('evenodd'); ctx.restore(); } frame(q, t.focus, i === v.boxes.length - 1 ? 2 : 1.4); }); if (multi) { const a = rect({ r1: v.row, c1: v.col, r2: v.row, c2: v.col }); if (seen(a) && !s.mergeOf(v.row, v.col)) frame(a, t.focus, 1.2); } }
   if (g.preview) { const q = rect(g.preview.box); if (seen(q)) { if (g.preview.from) { const a = rect(g.preview.from); if (seen(a)) frame(a, t.focus, 2); } frame(q, t.focus, 2, [5, 4]); } } const cp = s.copied.value; if (cp && cp.sheet === sheet) { const q = rect(cp.box); if (seen(q)) frame(q, t.focus, 2, [5, 4]); }
-  const pr = s.panel.value?.show; if (pr && pr.sheet === sheet) { const q = rect(pr.box); if (seen(q)) { ctx.globalAlpha = 0.1; ctx.fillStyle = t.tones.sea; ctx.fillRect(q.x, q.y, q.w - 1, q.h - 1); ctx.globalAlpha = 1; frame(q, t.tones.sea, 2, [6, 4]); } }
+  const pr = s.panel.value?.show; if (pr && pr.sheet === sheet) { const q = rect(pr.box); if (seen(q)) { ctx.globalAlpha = 0.05; ctx.fillStyle = t.tones.sea; ctx.fillRect(q.x, q.y, q.w - 1, q.h - 1); ctx.globalAlpha = 1; frame(q, t.tones.sea, 2, [6, 4]); } }
   if (!g.bare && !g.touch && !s.locked && !e && !g.preview && v.boxes.length === 1 && v.boxes[0].r2 < MAX_ROWS - 1 && v.boxes[0].c2 < MAX_COLS - 1) { const q = rect(v.boxes[0]); if (seen(q)) { ctx.fillStyle = t.surface; ctx.fillRect(q.x + q.w - 6, q.y + q.h - 6, 9, 9); ctx.fillStyle = t.focus; ctx.fillRect(q.x + q.w - 5, q.y + q.h - 5, 7, 7); } }
 }
 

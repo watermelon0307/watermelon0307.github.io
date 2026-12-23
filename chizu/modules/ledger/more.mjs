@@ -8,13 +8,34 @@ import { CODES, nameOf } from './money.mjs';
 
 /** 匯率：用過的先帶出來；可以自己填，也可以從公開網站更新 */
 export function RateField({ from, to, value, onChange }) {
-  const known = rateOf(from, to), [busy, setBusy] = useState(false); if (from === to) return null;
-  return html`<${Field} label=${`1 ${nameOf(from)}換多少${nameOf(to)}`} hint=${value || known ? rateNote() : '沒有匯率也能記，只是不會算進合計'}><div class="lg-rate"><${Input} inputmode="decimal" value=${value ? String(value) : known ? String(+known.toPrecision(5)) : ''} placeholder="例如 0.21" onInput=${(v) => { const n = Number(v); onChange(n > 0 ? n : null); }} /><${Btn} busy=${busy} icon="refresh-cw" onClick=${async () => { setBusy(true); const ok = await updateRates({ confirm, toast }); setBusy(false); if (ok) onChange(rateOf(from, to)); }}>更新</${Btn}></div></${Field}>`;
+  const known = rateOf(from, to),
+    [busy, setBusy] = useState(false);
+  if (from === to) return null;
+  return html`<${Field} label=${`1 ${nameOf(from)}換多少${nameOf(to)}`} hint=${value ? '會記住，下次先帶出來' : known ? rateNote() : '沒有匯率也能記，只是不會算進合計'}><div class="lg-rate"><${Input} inputmode="decimal" value=${value ? String(value) : known ? String(+known.toPrecision(5)) : ''} placeholder="例如 0.21" onInput=${(v) => { const n = Number(v); onChange(n > 0 ? n : null); }} /><${Btn} busy=${busy} icon="refresh-cw" onClick=${async () => { setBusy(true); const ok = await updateRates({ confirm, toast }); setBusy(false); if (ok) onChange(rateOf(from, to)); }}>更新</${Btn}></div></${Field}>`;
 }
 function More({ d, set, close }) {
-  const [x, setX] = useState({ shop: d.shop, currency: d.currency, rate: d.rate, tags: d.tags, projectId: d.projectId, note: d.note }), put = (p) => setX((o) => ({ ...o, ...p })), projects = store.all('project', { archived: false });
-  const used = [...new Set([base(), ...entries().slice(0, 300).map((e) => e.currency || 'TWD')])], codes = [...used, ...CODES.filter((c) => !used.includes(c))];
-  const ok = () => { if (x.currency !== base() && x.rate && base() === 'TWD') try { setRate(x.currency, x.rate); } catch { /* 清單外的幣別只記在這一筆 */ } set(x); close(); };
+  const [x, setX] = useState({ shop: d.shop, currency: d.currency, rate: d.rate, tags: d.tags, projectId: d.projectId, note: d.note }),
+    put = (p) => setX((o) => ({ ...o, ...p })),
+    projects = store.all('project', { archived: false });
+  const used = [
+      ...new Set([
+        base(),
+        ...entries()
+          .slice(0, 300)
+          .map((e) => e.currency || 'TWD')
+      ])
+    ],
+    codes = [...used, ...CODES.filter((c) => !used.includes(c))];
+  const ok = () => {
+    if (x.currency !== base() && x.rate && base() === 'TWD')
+      try {
+        setRate(x.currency, x.rate);
+      } catch {
+        /* 清單外的幣別只記在這一筆 */
+      }
+    set(x);
+    close();
+  };
   return html`<form class="cz-form" onSubmit=${(e) => { e.preventDefault(); ok(); }}>
     <${Field} label="店家"><${Input} value=${x.shop || ''} placeholder="在哪裡買的" onInput=${(shop) => put({ shop })} /></${Field}>
     <${Field} label="幣別"><${Select} label="幣別" value=${x.currency} options=${codes.map((c) => ({ v: c, label: `${nameOf(c)} ${c}` }))} onChange=${(currency) => put({ currency, rate: null })} /></${Field}>

@@ -41,6 +41,7 @@ export function Sidebar() {
     <div class="sh-do"><button type="button" class="sh-find" onClick=${() => openPalette()} title="搜尋或輸入指令" aria-label="搜尋或輸入指令"><${Icon} n="magnifying-glass" />${full && html`<span>搜尋</span><${Kbd}>${showKey('mod+k')}</${Kbd}>`}</button><button type="button" class="sh-plus" onClick=${() => openCapture()} title=${`記下新的東西（${showKey('alt+n')}）`} aria-label="記下新的東西"><${Icon} n="plus" /></button></div>
     <div class="sh-list cz-scroll">
       <div class="sh-pins" ref=${sort} data-list="pins">${list.map((id) => html`<${Item} key=${id} id=${id} full=${full} badge=${badgeOf(id)} />`)}</div>
+      <${Slot} at="pins" full=${full} />
       ${full && groups.map(([g, name, l]) => { const on = open.includes(g) || l.some((m) => m.id === route.value.id); return html`<div class=${cx('sh-group', on && 'is-open')} key=${g}><button type="button" aria-expanded=${on} onClick=${() => settings.set('nav.groups', (v = []) => (v.includes(g) ? v.filter((x) => x !== g) : [...v, g]))}><${Icon} n="caret-right" />${name}<small>${l.length}</small></button>${on && html`<div>${l.map((m) => html`<${Item} key=${m.id} id=${m.id} full=${full} badge=${badgeOf(m.id)} />`)}</div>`}</div>`; })}
       <a href="#/apps" class=${cx('sh-it is-all', route.value.id === 'apps' && 'is-on')} title="全部功能" onClick=${(e) => { e.preventDefault(); go('#/apps'); }}><${Icon} n="squares-four" /><span>全部功能</span></a>
     </div>

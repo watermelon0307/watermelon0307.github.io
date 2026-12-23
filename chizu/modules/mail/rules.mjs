@@ -28,7 +28,7 @@ const DO = rx(/(?:請|麻煩|務必|記得|需要您?|煩請|敬請).{0,40}?(?:�
 const BILL = rx(/帳單|應繳|繳款|繳費(?:通知|期限|單)?|扣款|扣繳|電子發票|消費明細|消費通知|刷卡|交易(?:通知|明細|成功)|付款(?:成功|完成|通知)|收據|訂單|訂購|對帳單|續訂|invoice|receipt|statement|payment|your order|order (?:#|confirm)|billing/i), BILL_HARD = rx(/帳單|應繳|繳款|電子發票|收據|對帳單|訂單(?:成立|確認|編號|明細)|消費(?:明細|通知)|invoice|receipt|payment (?:due|received|successful)|order confirm/i);
 const NOTICE = rx(/驗證碼|一次性密碼|登入|安全性|出貨|送達|到貨|取貨|配送|預約(?:成功|確認|提醒)|報名(?:成功|確認|完成)|審核|系統(?:通知|維護)|已(?:收到|完成|更新|成立|為您)|verification code|security alert|shipped|delivered|sign-?in|confirmed|reminder/i);
 const NEWS = rx(/電子報|週報|快訊|優惠|折扣|限時|特價|滿額|免運|好康|新品|會員(?:日|獨享)|退訂|取消訂閱|newsletter|digest|weekly|\d+% ?off|sale|deals?|unsubscribe|promo/i);
-const MONEY = /(?:nt\$?|ntd|twd|us\$|\$|￥|¥|€)\s*([\d,]+(?:\.\d+)?)|([\d,]{2,}(?:\.\d+)?)\s*(?:元|円|块|塊)/i, DUE = rx(/前|以前|之前|截止|期限|到期|逾期|最晚|為止|止|內|due|by |before|deadline|until/i);
+const MONEY = /(?:nt\$?|ntd|twd|us\$|\$|￥|¥|€)\s*(\d[\d,]*(?:\.\d+)?)(?!\d)|(\d[\d,]*(?:\.\d+)?)\s*(?:元|円|块|塊)/i, DUE = rx(/前|以前|之前|截止|期限|到期|逾期|最晚|為止|止|內|due|by |before|deadline|until/i);
 
 /** 期限：信裡提到「…前／截止／期限」的日期裡，還沒過、最近的那個 → { date, time, text } */
 export function deadlineOf(text, at) {
@@ -39,7 +39,7 @@ export function deadlineOf(text, at) {
   }
   return found.sort((a, b) => (a.date + (a.time || '99') < b.date + (b.time || '99') ? -1 : 1))[0] || null;
 }
-export const amountOf = (text) => { const m = MONEY.exec(fold(text)); return m ? { value: +(m[1] || m[2]).replace(/,/g, ''), text: text.slice(m.index, m.index + m[0].length).trim() } : null; };
+export const amountOf = (text) => { const m = MONEY.exec(fold(text)); return m ? { value: +(m[1] || m[2]).replace(/,/g, ''), text: text.slice(m.index, m.index + m[0].length).replace(/[,，\s]+$/, '').trim() } : null; };
 
 /** 分類：看標頭（是不是大量寄送、系統自動寄的）、寄件地址和內容。mine＝最後一封是自己寄的 */
 export function classify(mail) {

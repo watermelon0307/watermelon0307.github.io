@@ -18,8 +18,7 @@ import { snapshot } from '../../core/versions.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { occurrenceByKey, nextOf, editEvent, dropEvent, setEventStatus, calTz } from '../../core/agenda.mjs';
 import { today, diffMinutes, addMinutes, addDays, diffDays, dateOf } from '../../core/time.mjs';
-import { Icon, IconBtn, Btn, dialog, toast, loadCSS, useDebounced, cx } from '../../core/ui.mjs';
-import { listen, canListen } from '../../core/speech.mjs';
+import { Icon, IconBtn, Btn, dialog, toast, loadCSS, useDebounced, useTalk, cx } from '../../core/ui.mjs';
 import { sayDay, sayWhen, sayStart, saySpan, sayRepeat, localDay } from './create/words.mjs';
 
 loadCSS(new URL('./make.css', import.meta.url).href);
@@ -104,24 +103,24 @@ export const calendarMenu = ({ date = today() } = {}) => [
 
 // ---------- 頁面上的一句話新增 ----------
 export function QuickBar({ date, placeholder = '一句話加日程，例如：明天三點開會', onDone, class: c }) {
-  const [text, set] = useState(''), [items, setItems] = useState([]), [mic, setMic] = useState(null), [busy, setBusy] = useState(false), box = useRef();
+  const [text, set] = useState(''), [items, setItems] = useState([]), [busy, setBusy] = useState(false), box = useRef();
   const think = useDebounced(async (t) => { if (!t.trim()) return setItems([]); const m = await import('./create/draft.mjs'); setItems(m.readText(t, { date }).forms); }, 120);
-  const type = (t) => { set(t); think(t); };
-  const more = async () => { const t = text; const ids = await openCreate({ text: t, date }, null); if (ids?.length) { type(''); onDone?.(ids); } };
+  const type = (t) => { set(t); think(t); }, talk = useTalk({ value: text, set: type, who: 'calendar', sep: ' ' });
+  const more = async () => { const t = await talk.done(), ids = await openCreate({ text: t, date }, null); if (ids?.length) { type(''); onDone?.(ids); } };
   // 時間說清楚、又沒撞到別的事就直接建立；其他情況打開面板讓使用者決定
   const save = async () => {
-    if (!text.trim() || busy) return; setBusy(true);
+    const said = await talk.done(); if (!said.trim() || busy) return; setBusy(true);
     try {
-      const m = await import('./create/draft.mjs'), r = m.readText(text, { date }), ready = r.forms.length > 0 && r.forms.every((f) => !m.problems(f).length), clash = ready && (await import('./plan/check.mjs')).anyClash(r.forms);
+      const m = await import('./create/draft.mjs'), r = m.readText(said, { date }), ready = r.forms.length > 0 && r.forms.every((f) => !m.problems(f).length), clash = ready && (await import('./plan/check.mjs')).anyClash(r.forms);
       if (!ready || clash) return await more();
       const ids = await m.createForms(r.forms); type(''); onDone?.(ids);
     } catch (e) { toast(e.message, { tone: 'bad' }); } finally { setBusy(false); }
   };
-  const talk = async () => { if (mic) return mic.stop(); try { const m = await listen({ who: 'calendar', onText: type }); setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); } setMic(null); };
   const one = items[0], say = useMemo(() => (one ? (one.date ? `${sayDay(one.date)} ${one.allDay ? '整天' : one.start ? one.start + (one.end ? ` – ${one.end}` : '') : '還沒選時間'}` : '還沒選日期') : ''), [items]);
   return html`<form class=${cx('cm-bar', c)} ref=${box} onSubmit=${(e) => { e.preventDefault(); save(); }}>
     <${Icon} n="calendar-plus" /><input value=${text} placeholder=${placeholder} aria-label="一句話加日程" enterkeyhint="done" autocomplete="off" onInput=${(e) => type(e.target.value)} />
-    ${text.trim() ? html`<${IconBtn} n="sliders-horizontal" label="打開完整設定" size="s" onClick=${more} /><${Btn} type="submit" size="s" kind="primary" busy=${busy}>加入</${Btn}>` : canListen() && html`<${IconBtn} n="mic" label=${mic ? '停止聽寫' : '用說的'} size="s" on=${!!mic} onClick=${talk} />`}
+    ${talk.can && (talk.on || !text.trim()) && html`<${IconBtn} n="mic" label=${talk.on ? '停止聽寫' : '用說的'} size="s" on=${talk.on} onClick=${talk.toggle} />`}
+    ${text.trim() && html`<${IconBtn} n="sliders-horizontal" label="打開完整設定" size="s" onClick=${more} /><${Btn} type="submit" size="s" kind="primary" busy=${busy}>加入</${Btn}>`}
     ${one && html`<p class="cm-bar-p" aria-live="polite"><b>${one.title || '還沒有名稱'}</b><span>${say}</span>${one.recurrence && html`<span>${sayRepeat(one.recurrence)}</span>`}${items.length > 1 && html`<span>另外 ${items.length - 1} 件</span>`}</p>`}
   </form>`;
 }

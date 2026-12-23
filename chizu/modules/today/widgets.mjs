@@ -7,6 +7,7 @@ import { usePane } from '../../core/router.mjs';
 import { today, addDays, weekOf, WEEK, toDate, timeOf, fmtAgo, fmtDuration, fmtRelDay, nowISO, hm, dateOf, weekday } from '../../core/time.mjs';
 import { occurrences, occurrencesOn, openTasks, tasksOn, setTaskDone, isLate, gapsOn, minutesOn, childrenOf, inboxNow } from '../../core/agenda.mjs';
 import { catName } from '../../core/kinds.mjs';
+import { dueOn, doneOn, valueOn, targetOf, unitOf, measureOf, stepOf, setValue, tap } from '../habits/logic.mjs';
 import { Btn, IconBtn, Icon, Check, Chip, Cat, Row, List, Progress, MonthCal, menu, objectMenu, usePress, useNow, toast, cx } from '../../core/ui.mjs';
 import { openCapture } from '../../shell/capture.mjs';
 
@@ -81,11 +82,15 @@ export function projects({ size }) {
 }
 
 // ── 習慣、專注、完成的、捷徑 ──
-const wants = (h, d) => (h.schedule?.type === 'weekdays' ? h.schedule.days?.includes(weekday(d)) : true);
 export function habits({ size }) {
-  const T = today(), list = store.all('habit', { archived: false }).filter((h) => !h.paused && wants(h, T)).slice().sort((a, b) => a.order - b.order).slice(0, { s: 4, m: 5, l: 10 }[size]), last = Array.from({ length: 7 }, (_, i) => addDays(T, i - 6));
-  const hit = (h) => { const n = h.logs?.[T] || 0, full = n >= h.target; store.update(h.id, { logs: { ...h.logs, [T]: full && h.target === 1 ? 0 : n + 1 } }, { label: `記一次「${h.title}」`, merge: 'habit' + h.id }); };
-  return html`<${Box} title="習慣" to="#/habits">${list.length ? html`<div>${list.map((h) => { const n = h.logs?.[T] || 0; return html`<div class="hb" key=${h.id} style=${{ '--tc': h.color || undefined }}><${Icon} n=${iconOf(h)} /><span><b>${titleOf(h)}</b>${h.target > 1 && html`<small>${n}/${h.target} ${h.unit}</small>`}</span><span class="hb-d" aria-hidden="true">${last.map((d) => { const v = h.logs?.[d] || 0; return html`<i key=${d} class=${v >= h.target ? 'is-on' : v ? 'is-part' : ''} />`; })}</span>${h.target > 1 ? html`<${IconBtn} n="plus" size="s" label=${`「${h.title}」加一${h.unit}`} onClick=${() => hit(h)} />` : html`<${Check} on=${n >= h.target} label=${`今天做了「${h.title}」`} onChange=${() => hit(h)} />`}</div>`; })}</div>` : html`<p class="td-quiet">還沒有想養成的習慣。</p>`}</${Box}>`;
+  const T = today(), list = dueOn(T).slice(0, { s: 4, m: 5, l: 10 }[size]), last = Array.from({ length: 7 }, (_, i) => addDays(T, i - 6));
+  const row = (h) => {
+    const n = valueOn(h, T), goal = targetOf(h), unit = unitOf(h), kind = measureOf(h), day = (d) => (doneOn(h, d) ? 'is-on' : valueOn(h, d) ? 'is-part' : '');
+    // 時間型的在這裡點一下就算做完，要一分鐘一分鐘記的去習慣島
+    const hit = () => (kind === 'time' ? setValue(h.id, T, n >= goal ? 0 : goal) : tap(h, T));
+    return html`<div class="hb" key=${h.id} style=${{ '--tc': h.color || undefined }}><${Icon} n=${iconOf(h)} /><span><b>${titleOf(h)}</b>${kind !== 'check' && html`<small>${n}/${goal} ${unit}</small>`}</span><span class="hb-d" aria-hidden="true">${last.map((d) => html`<i key=${d} class=${day(d)} />`)}</span>${kind === 'count' ? html`<${IconBtn} n="plus" size="s" label=${`「${titleOf(h)}」加 ${stepOf(h)} ${unit}`} onClick=${hit} />` : html`<${Check} on=${n >= goal} label=${`今天做了「${titleOf(h)}」`} onChange=${hit} />`}</div>`;
+  };
+  return html`<${Box} title="習慣" to="#/habits">${list.length ? html`<div>${list.map(row)}</div>` : html`<p class="td-quiet">${store.all('habit', { archived: false }).length ? '今天沒有排習慣。' : '還沒有想養成的習慣。'}</p>`}</${Box}>`;
 }
 export function focus({ size }) {
   const n = minutesOn(), pane = usePane(), start = (m) => pane.go('#/focus?start=' + m);

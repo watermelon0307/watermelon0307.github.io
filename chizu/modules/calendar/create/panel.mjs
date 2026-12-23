@@ -1,7 +1,7 @@
 // 新增日程的面板。「一句話」和「完整」是同一張，切換時填過的都帶著；沒建立就關掉的先留著，可以回來繼續填。
 import { html, signal, useState, useRef, useMemo, useLayoutEffect } from '../../../core/lib.mjs';
 import { settings } from '../../../core/settings.mjs';
-import { Icon, IconBtn, Btn, Seg, sheet, toast, menu, prompt, useDebounced, useFileDrop } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Seg, sheet, toast, menu, prompt, useDebounced, useFileDrop, useTalk } from '../../../core/ui.mjs';
 import { aiReady } from '../../../ai/providers.mjs';
 import { blankForm, readText, put, problems, createForms, saveEdit, fromEvent, changesOf } from './draft.mjs';
 import { Sentence, Result, Chips } from './quick.mjs';
@@ -36,7 +36,7 @@ function Panel({ init, mode, held, close }) {
   held.state = { ...s, dirty: !!(s.text.trim() || s.forms.some((f) => f.title?.trim())) };
   useLayoutEffect(() => { box.current?.closest('.cz-sheet')?.classList.toggle('is-wide', full); }, [full]);
   const parse = (t) => { read.current = t; if (!t.trim()) over.current = []; return t.trim() ? readText(t, base).forms.map((f, i) => redo(f, over.current[i])) : given ? [blank()] : []; };
-  const think = useDebounced((t) => up({ forms: parse(t), errors: [] }), 90), type = (t) => { up({ text: t }); think(t); };
+  const think = useDebounced((t) => up({ forms: parse(t), errors: [] }), 90), type = (t) => { up({ text: t }); think(t); }, talk = useTalk({ value: s.text, set: type, who: 'calendar', sep: ' ' });
   const at = s.forms.length > 1 ? s.at : 0, one = at === null ? null : s.forms[at];
   const edit = (i, f) => setS((x) => ({ ...x, forms: x.forms.length ? x.forms.map((o, k) => (k === i ? f : o)) : [f], errors: [] }));
   const set = (patch) => { const i = at || 0, now = s.forms[i] || blank(); over.current[i] = { ...over.current[i], ...patch }; edit(i, put(now, patch)); };
@@ -45,9 +45,9 @@ function Panel({ init, mode, held, close }) {
   const setAny = (p) => (p.recurrence !== undefined && 'title' in p && 'date' in p && 'props' in p ? swap(p) : set(p));
   const list = s.forms.map((f, i) => [f, i]).filter(([, i]) => s.forms.length === 1 || !s.off.includes(i)), clash = useMemo(() => !!one && s.forms.length === 1 && one.conflict === 'ask' && !!one.start && clashOf(one).hits.length > 0, [one]);
   const save = async () => {
-    let forms = list.map(([f]) => f); if (!s.src && read.current !== s.text) forms = parse(s.text); if (!forms.length && full) forms = [blank()];
+    const text = await talk.done(), fresh = !s.src && read.current !== text; let forms = fresh ? parse(text) : list.map(([f]) => f); if (!forms.length && full) forms = [blank()];
     if (!forms.length) { box.current?.querySelector('textarea')?.focus(); return; }
-    const bad = forms.findIndex((f) => problems(f).length); if (bad >= 0) { const errors = problems(forms[bad]); up({ errors, forms: s.forms.length ? s.forms : forms, at: s.forms.length > 1 ? list[bad][1] : s.at }); if (!full) toast(errors[0].text, { tone: 'warn' }); setTimeout(() => box.current?.querySelector('.cz-field.is-bad input, .cz-field.is-bad .cz-sel, .cm-title:placeholder-shown, .cm-q button')?.focus(), 30); return; }
+    const bad = forms.findIndex((f) => problems(f).length); if (bad >= 0) { const errors = problems(forms[bad]); up(fresh || !s.forms.length ? { errors, forms, at: forms.length > 1 ? bad : null } : { errors, at: s.forms.length > 1 ? list[bad][1] : s.at }); if (!full) toast(errors[0].text, { tone: 'warn' }); setTimeout(() => box.current?.querySelector('.cz-field.is-bad input, .cz-field.is-bad .cz-sel, .cm-title:placeholder-shown, .cm-q button')?.focus(), 30); return; }
     setBusy(true); try { const ids = await createForms(forms.map((f) => finish(f)), { source: s.src?.name }); if (ids.length) close(ids); } catch (e) { toast(e.message, { tone: 'bad' }); } finally { setBusy(false); }
   };
   const found = (r) => { over.current = []; up({ src: { name: r.name, text: r.text, forms: r.forms }, forms: r.forms, off: r.forms.map((_, i) => i).filter((i) => twin(r.forms, i)), at: null }); };
@@ -57,7 +57,7 @@ function Panel({ init, mode, held, close }) {
   const n = list.length, waiting = !full && one && !problems(one).every((p) => p.field === 'title') && problems(one)[0], many = s.forms.length > 1;
   const label = many && at === null ? (n ? `建立 ${n} 個日程` : '先勾要加入的') : waiting ? { date: '先選日期', start: '先選時間' }[waiting.field] || '建立日程' : clash ? '還是排這個時間' : '建立日程';
   return html`<div class="cm-panel" ref=${box} onPaste=${paste} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } }}>
-    ${s.src ? html`<header class="cm-src"><${Icon} n="file-search" /><span>${s.src.name}</span><${Btn} kind="plain" size="s" onClick=${() => { up({ src: null, forms: given ? [blank()] : [], at: null, off: [] }); setFiles(null); }}>換一個</${Btn}>${s.src.text && aiReady('extract') && html`<${Btn} kind="plain" size="s" icon="sparkles" busy=${busy} onClick=${again}>用 AI 再找一次</${Btn}>`}</header>` : !full && html`<${Sentence} text=${s.text} type=${type} onEnter=${save} />`}
+    ${s.src ? html`<header class="cm-src"><${Icon} n="file-search" /><span>${s.src.name}</span><${Btn} kind="plain" size="s" onClick=${() => { up({ src: null, forms: given ? [blank()] : [], at: null, off: [] }); setFiles(null); }}>換一個</${Btn}>${s.src.text && aiReady('extract') && html`<${Btn} kind="plain" size="s" icon="sparkles" busy=${busy} onClick=${again}>用 AI 再找一次</${Btn}>`}</header>` : !full && html`<${Sentence} text=${s.text} type=${type} talk=${talk} onEnter=${save} />`}
     ${many && at !== null && html`<button type="button" class="cm-back" onClick=${() => up({ at: null, errors: [] })}><${Icon} n="chevron-left" />回清單（${s.forms.length} 件）</button>`}
     ${many && at === null ? html`<${Many} forms=${s.forms} off=${new Set(s.off)} onToggle=${(i) => up({ off: s.off.includes(i) ? s.off.filter((x) => x !== i) : [...s.off, i] })} onAll=${(on) => up({ off: on ? [] : s.forms.map((_, i) => i) })} onEdit=${(i) => up({ at: i, errors: [] })} />`
     : full ? html`<${FullForm} form=${one || blank()} set=${setAny} errors=${s.errors} />`

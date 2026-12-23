@@ -2,6 +2,7 @@
 import { calTz, occurrences } from '../../../core/agenda.mjs';
 import { today, addDays, addMinutes, diffDays, diffMinutes, dateOf } from '../../../core/time.mjs';
 import { zonedToISO } from '../../../cal/tz.mjs';
+import { has } from '../../../core/find.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { parseSchedule, parseEdit, parseQuery } from '../../../nl/index.mjs';
 import { readText, asksOf, problems } from './draft.mjs';
@@ -26,7 +27,7 @@ function create(text, c) {
 }
 // ---------- 改、刪、狀態 ----------
 // 已經取消的，只有找不到別的時才算
-export const findNear = (q, date, days = 60) => { const t = today(), all = occurrences(date || addDays(t, -7), date || addDays(t, days), { all: true }), live = all.filter((o) => o.event.status !== 'cancelled'), k = String(q || '').trim().toLowerCase(); const has = (l) => (k ? l.filter((o) => titleOf(o.event).toLowerCase().includes(k)) : date ? l : []), some = has(live), hit = some.length ? some : has(all); return hit.sort((a, b) => Math.abs(Date.parse(a.startAt) - Date.now()) - Math.abs(Date.parse(b.startAt) - Date.now())); };
+export const findNear = (q, date, days = 60) => { const t = today(), all = occurrences(date || addDays(t, -7), date || addDays(t, days), { all: true }), live = all.filter((o) => o.event.status !== 'cancelled'), k = String(q || '').trim(); const near = (l) => (k ? l.filter((o) => has(titleOf(o.event), k)) : date ? l : []), some = near(live), hit = some.length ? some : near(all); return hit.sort((a, b) => Math.abs(Date.parse(a.startAt) - Date.now()) - Math.abs(Date.parse(b.startAt) - Date.now())); };
 const uniq = (l) => [...new Map(l.map((o) => [o.event.id, o])).values()];
 // 找到好幾個就讓使用者選；要改成什麼，等知道是哪一次才算得出來
 function target(query, date, build, score) {

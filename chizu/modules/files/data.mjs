@@ -34,7 +34,7 @@ function refsOf(o) {
   const walk = (v, key) => { if (typeof v === 'string') { if (v.includes('blob_')) for (const [id] of v.matchAll(/blob_[0-9A-Z]{26}/g)) add(id, key); } else if (v && typeof v === 'object' && !ArrayBuffer.isView(v)) for (const k in v) walk(v[k], Array.isArray(v) ? key : k); };
   walk(o, ''); cache.set(o, out); return out;
 }
-// 影片封面、聲音波形、模型預覽：是程式自己做的，不列出來，只算空間
+// 影片封面、聲音波形、模型預覽是程式自己做的，剪貼簿的圖過幾天會自己清掉：都不列出來，只算空間
 const isMade = (o, keys) => [...keys].every((k) => k === 'poster' || (o.kind === 'media' && (k === 'cover' || k === 'peaks')));
 // 顯示的名字一定帶副檔名：影音的標題沒有、貼上的圖沒有，都照檔案本身補上
 const fullName = (o, f) => { const ext = extFor(f.name, f.mime), t = (o?.title || '').trim() || f.name; return !ext || (extOf(t) && typeOf(t) === typeOf(f.name, f.mime)) ? t : `${t}.${ext}`; };
@@ -44,7 +44,7 @@ function build() {
   for (const o of store.everything({ trash: true })) for (const [id] of refsOf(o)) { if (o.kind === 'media' && o.blobId === id) binned.add(id); else old.set(id, (old.get(id) || 0) + 1); }
   rows = []; extras = []; byId.clear();
   for (const f of files.values()) {
-    const obj = mine.get(f.id) || null, owners = users.get(f.id) || []; if (!obj && !owners.length && auto.has(f.id)) { extras.push(f); continue; } if (!obj && !owners.length && binned.has(f.id)) { extras.push({ ...f, bin: true }); continue; }
+    const obj = mine.get(f.id) || null, owners = users.get(f.id) || []; if (!obj && (owners.length ? owners.every((o) => o.kind === 'clip') : auto.has(f.id))) { extras.push(f); continue; } if (!obj && !owners.length && binned.has(f.id)) { extras.push({ ...f, bin: true }); continue; }
     const name = fullName(obj, f), type = typeOf(name, f.mime), [base, ext] = splitName(name), a = aboutOf(f.id);
     const r = { ...f, name, title: name, base, ext: ext.toLowerCase(), type, obj, owners, old: old.get(f.id) || 0, tags: obj?.tags || [], star: !!obj?.pinned, boxes: obj?.folders || [], note: obj?.note || '', w: a.w || obj?.w || 0, h: a.h || obj?.h || 0, secs: obj?.duration || a.secs || 0, taken: a.taken || '' }; rows.push(r); byId.set(f.id, r);
   }
@@ -159,6 +159,9 @@ export async function addFiles(list, { boxId, tags = [], from = '', signal, step
 // 影音交給影音庫加：封面、長度、字幕都由它處理。它收不了的（完全打不開）就當一般檔案留著
 async function addMedia(f) { try { const { addFile } = await import('../media/data.mjs'); return (await addFile(f)).id; } catch { return null; } }
 export const fileOf = async (r) => { const b = r.blob || (await blobs.blob(r.id)); if (!b) throw new Error('這個檔案不在這台裝置上。在原本的裝置同步一次，或重新放進來。'); return new File([b], r.name, { type: b.type || r.mime }); };
+
+/** 給整理用的樣子：名字、內容、哪個專案在用（筆記或任務掛在專案下也算） */
+export const forTidy = (r) => ({ id: r.id, name: r.name, type: r.type, taken: r.taken, text: textOf(r.id), projects: [...new Set(r.owners.map((o) => { const x = store.peek(o.id); return x?.kind === 'project' ? x : store.peek(x?.projectId); }).filter((p) => p?.kind === 'project' && !p.deletedAt).map((p) => p.title))] });
 
 // ── 沒人在用的 ──
 /** 沒有任何內容、舊版本、設定在用的檔案。鎖起來的筆記看不到裡面，要先告訴使用者 → { rows, locked } */

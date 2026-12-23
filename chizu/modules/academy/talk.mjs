@@ -3,10 +3,10 @@ import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { store } from '../../core/store.mjs';
 import { fmtShort, nowISO } from '../../core/time.mjs';
-import { canListen, listen, listening, speak, stopSpeak } from '../../core/speech.mjs';
+import { speak, stopSpeak } from '../../core/speech.mjs';
 import { Session, aiReady, complete } from '../../ai/agent.mjs';
 import { wrapData } from '../../ai/context.mjs';
-import { Area, Btn, Chip, Empty, Field, IconBtn, Input, List, Note, Options, Row, Section, Seg, Spinner, confirm, cx, toast } from './kit.mjs';
+import { Area, Btn, Chip, Empty, Field, IconBtn, Input, List, Note, Options, Row, Section, Seg, Spinner, confirm, cx, toast, useTalk } from './kit.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { Say, Sub, useStudyClock } from './bits.mjs';
 import { LANGS, levelName } from './bank/index.mjs';
@@ -34,19 +34,19 @@ function Setup() {
 }
 const toMessage = (l, i) => (l.who === 'me' ? { id: 'u' + i, role: 'user', text: l.text, images: [], refs: [], at: l.at } : { id: 'a' + i, role: 'ai', parts: [{ t: 'text', id: 't' + i, text: l.text }], at: l.at, state: 'done' });
 function Live({ t }) {
-  const pane = usePane(), [text, setText] = useState(''), [aloud, setAloud] = useState(t.lang !== 'zh'), [busy, setBusy] = useState(false), end = useRef(), rec = useRef(null), who = 'ac-talk', on = listening.value?.who === who, ready = aiReady('chat');
+  const pane = usePane(), [text, setText] = useState(''), [aloud, setAloud] = useState(t.lang !== 'zh'), [busy, setBusy] = useState(false), end = useRef(), ready = aiReady('chat');
   const s = useMemo(() => { const x = new Session({ persona: 'teacher', save: false, use: 'chat', over: { prompt: rolePrompt(t), tools: { mode: 'none' } } }); x.messages.value = t.lines.length ? [toMessage({ who: 'me', text: BEGIN }, 'x'), ...t.lines.map(toMessage)] : []; return x; }, [t.id]);
   const list = s.messages.value.filter((m) => m.text !== BEGIN), last = list.at(-1), wait = s.busy.value; useStudyClock({ title: t.title, lang: LANGS[t.lang] ? t.lang : null, ref: t.id });
   const keep = () => store.update(t.id, { lines: s.messages.peek().filter((m) => m.text !== BEGIN).map((m) => ({ who: m.role === 'user' ? 'me' : 'ai', text: textOf(m), at: m.at })).filter((l) => l.text) }, { undo: false });
   const send = async (v) => { stopSpeak(); const m = await s.send(v); keep(); const say = m?.state === 'done' && textOf(m); if (say && aloud) speak(say, { id: 'ac-ai', lang: TTS(t.lang) }).catch(() => {}); };
-  useEffect(() => { if (!t.lines.length && ready) send(BEGIN); return () => { s.stop(); rec.current?.stop(); stopSpeak(); }; }, [t.id]);
+  useEffect(() => { if (!t.lines.length && ready) send(BEGIN); return () => { s.stop(); stopSpeak(); }; }, [t.id]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [list.length, last && textOf(last)]);
-  const mic = async () => { if (on) return rec.current?.stop(); stopSpeak(); try { const base = text ? text + ' ' : ''; rec.current = await listen({ lang: TTS(t.lang), who, continuous: true, onText: (v) => setText(base + v) }); await rec.current.done; } catch (e) { toast(e.message, { tone: 'bad' }); } };
-  const go = () => { const v = text.trim(); if (!v || wait) return; rec.current?.stop(); setText(''); send(v); };
+  const talk = useTalk({ value: text, set: setText, who: 'academy', sep: ' ', continuous: true, lang: TTS(t.lang) });
+  const go = async () => { if (wait) return; const v = (await talk.done()).trim(); if (!v) return; setText(''); send(v); };
   const finish = async () => { const mine = list.filter((m) => m.role === 'user').map(textOf); if (!mine.length) { store.remove(t.id, { label: '不留這段練習' }); return pane.go('#/academy/talk'); } stopSpeak(); setBusy(true); try { const d = await complete({ use: 'write', json: true, prompt: feedbackPrompt({ kind: t.mode, lang: t.lang, level: t.level, topic: t.topic }) + '\n\n' + wrapData('逐字稿', list.map((m) => `${m.role === 'user' ? '我' : '對方'}：${textOf(m)}`).join('\n')) }); store.update(t.id, { feedback: checkFeedback(d, mine.join('\n')), endedAt: nowISO() }, { undo: false }); } catch (e) { toast(e.message, { tone: 'bad' }); } setBusy(false); };
   if (busy) return html`<${Sub} title=${t.title}><div class="ac-wait"><${Spinner} /><p>正在整理回饋…</p></div></${Sub}>`;
   return html`<${Sub} title=${t.title} sub=${t.mode === 'interview' ? `一共 ${t.count} 題` : t.level ? levelName(t.lang, t.level) : ''} actions=${html`<${Btn} size="s" disabled=${wait || !list.length} onClick=${finish}>${pane.size === 'narrow' ? '結束' : '結束，看回饋'}</${Btn}>`} more=${[{ label: '把對方的話唸出來', checked: aloud, run: () => { if (aloud) stopSpeak(); setAloud(!aloud); } }]}
-    foot=${html`<form class="ac-tf" onSubmit=${(e) => { e.preventDefault(); go(); }}>${canListen() && html`<${IconBtn} n=${on ? 'square' : 'mic'} on=${on || undefined} label=${on ? '說完了' : '用說的'} onClick=${mic} />`}<${Area} rows=${1} max=${140} value=${text} onInput=${setText} onEnter=${go} placeholder=${on ? '在聽了，請說' : `用${NAME(t.lang)}回答`} aria-label="你的回答" /><${IconBtn} n=${wait ? 'square' : 'arrow-up'} kind="primary" label=${wait ? '停止' : '送出'} onClick=${() => (wait ? s.stop() : go())} /></form>`}>
+    foot=${html`<form class="ac-tf" onSubmit=${(e) => { e.preventDefault(); go(); }}>${talk.can && html`<${IconBtn} n=${talk.on ? 'square' : 'mic'} on=${talk.on || undefined} label=${talk.on ? '說完了' : '用說的'} onClick=${() => { stopSpeak(); talk.toggle(); }} />`}<${Area} rows=${1} max=${140} value=${text} onInput=${setText} onEnter=${go} placeholder=${talk.on ? '在聽了，請說' : `用${NAME(t.lang)}回答`} aria-label="你的回答" /><${IconBtn} n=${wait ? 'square' : 'arrow-up'} kind="primary" label=${wait ? '停止' : '送出'} onClick=${() => (wait ? s.stop() : go())} /></form>`}>
     ${!ready && html`<${Note} tone="warn">現在連不到模型，接上後就能繼續。</${Note}>`}
     <div class="ac-talk" aria-live="polite">${list.map((m) => { const v = textOf(m); return html`<div key=${m.id} class=${cx(m.role === 'user' ? 'is-me' : 'is-ai')}>${v ? html`<p lang=${t.lang}>${v}</p>` : m.state === 'run' && html`<p class="is-wait"><${Spinner} size=${16} /></p>`}${m.role === 'ai' && v && m.state !== 'run' && html`<${Say} text=${v} lang=${t.lang} id=${m.id} size="s" />`}${m.state === 'error' && html`<${Note} tone="bad" action=${html`<${Btn} size="s" onClick=${async () => { await s.retry(); keep(); }}>再試一次</${Btn}>`}>${m.error?.message || '沒有回應'}</${Note}>`}</div>`; })}<i ref=${end}></i></div></${Sub}>`;
 }

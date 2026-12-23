@@ -91,7 +91,8 @@ function Grid({ ctx, bare }) {
       if (g.mode === 'new') { const b = snap(at.abs); return put(g, b > g.a ? { a: g.a, z: Math.max(b, g.a + step) } : { a: Math.min(b, g.a), z: g.a + step }); }
       if (g.mode !== 'move' && g.a == null) return put2(g.mode === 'end' ? { top: true, edge: true, from: i.from, to: at.date > i.from ? at.date : i.from } : { top: true, edge: true, from: at.date < i.to ? at.date : i.to, to: i.to });
       if (g.mode === 'end') return put2({ a: g.a, z: Math.max(g.a + step, snap(at.abs, i)) }); if (g.mode === 'start') return put2({ a: Math.min(g.z - step, snap(at.abs, i)), z: g.z });
-      if (at.top) return put2(g.a == null ? { top: true, from: addDays(i.from, diffDays(g.on, at.date)), to: addDays(i.to, diffDays(g.on, at.date)) } : { top: true, from: at.date, to: at.date });
+      // 有期限的待辦沒有「那天但不定時間」這種寫法，硬放會動到期限，所以不讓它進整天那一列
+      if (at.top && !(i.type === 'block' && i.task.due)) return put2(g.a == null ? { top: true, from: addDays(i.from, diffDays(g.on, at.date)), to: addDays(i.to, diffDays(g.on, at.date)) } : { top: true, from: at.date, to: at.date });
       const a = snap(at.abs - g.off, i); return put2({ a, z: a + (g.a == null ? i.task?.estimate || 60 : g.z - g.a) });
     },
     drop(g) {
@@ -132,7 +133,7 @@ function Hours({ hh, tz2, date, now }) {
   const tz = calTz(), hide = (h) => now != null && Math.abs(h * 60 - now) < (11 / hh) * 60;
   return html`<div class="cv-gut cv-hrs">${Array.from({ length: 23 }, (_, k) => k + 1).map((h) => html`<span key=${h} style=${{ top: h * hh + 'px' }}>${tz2 && html`<small>${isoToZoned(zonedToISO(date, minsToTime(h * 60), tz), tz2).time}</small>`}<small class=${cx(hide(h) && 'is-hid')}>${minsToTime(h * 60)}</small></span>`)}${now != null && html`<span class="is-now" style=${{ top: (now / 60) * hh + 'px' }}><small>${hhmm(now)}</small></span>`}</div>`;
 }
-function unplan(t, date) { const r = store.update(t.id, { plannedAt: null, [t.due ? 'due' : 'start']: date }, { label: '只留日期' }); toast('只留日期，沒有排時間', { undo: true, icon: 'calendar' }); return r; }
+function unplan(t, date) { const r = store.update(t.id, { plannedAt: null, start: date }, { label: '只留日期' }); toast('只留日期，沒有排時間', { undo: true, icon: 'calendar' }); return r; }
 
 // ---------- 手機的一週：像手帳，一天一列 ----------
 function WeekRow({ ctx, date, all }) {

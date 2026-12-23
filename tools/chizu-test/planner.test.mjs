@@ -56,6 +56,15 @@ await withBrowser(async ({ open }) => {
     assert.ok(r.blocks.length >= 3); assert.ok(r.minutes <= 300, '一天最多五小時'); assert.ok(r.blocks.every(([a, b]) => a >= '2026-12-23T09:00' && (b <= '2026-12-23T10:00:00+08:00' || a >= '2026-12-23T12:00'))); assert.ok(r.n[0] <= 1 && r.n[1] <= 3 && r.n[2] <= 5); assert.equal(r.back, true);
   });
 
+  await test('今天做不完：剛排好的留著，沒排到的才往後移；正在做但不是今天的不算進來', async () => {
+    const r = await run(() => {
+      clear(); const { store, day } = T; for (let i = 0; i < 9; i++) task('今天的事 ' + i, { due: '2026-12-23', estimate: 60 }); task('做到一半的長期工作', { status: 'doing', estimate: 240, due: '2027-01-20' });
+      const d = day.draftDay('2026-12-23'); day.applyDay(d, '2026-12-23'); const o = day.overflow('2026-12-23'), keep = o.keep.map((t) => t.id), picks = d.picks.map((p) => p.t.id), before = store.all('task').map((t) => t.due).join(), undo = day.applyRows(o.rows, { date: '2026-12-23' }), moved = store.all('task').map((t) => t.due).join() !== before; store.undoStep(undo);
+      return { all: picks.filter((id) => !keep.includes(id)).length, moved, n: o.rows.length, to: o.rows.every((x) => x.toDay > '2026-12-23'), doing: [...o.keep.map((t) => t.title), ...o.rows.map((x) => x.title)].includes('做到一半的長期工作'), back: store.all('task').map((t) => t.due).join() === before };
+    });
+    assert.equal(r.all, 0, '剛排好的不該被移走'); assert.ok(r.n >= 3); assert.deepEqual([r.to, r.moved, r.doing, r.back], [true, true, false, true]);
+  });
+
   await test('今天很累：只留最少的，其餘挪走，今天記成少做一點；全部能復原', async () => {
     const r = await run(() => {
       clear(); const { store, day, days } = T; task('交合約', { due: '2026-12-23', dueTime: '18:00', priority: 'critical', estimate: 20 }); for (let i = 0; i < 6; i++) task('平常的事 ' + i, { due: i < 3 ? '2026-12-23' : null, start: '2026-12-23', estimate: 45 });

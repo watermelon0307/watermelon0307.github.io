@@ -9,7 +9,7 @@ const RATE = 16000, tone = (sec, amp) => Float32Array.from({ length: Math.round(
 
 test('音量拉平：小聲的拉上來、大聲的壓下去，不破音，安靜的地方不放大', () => {
   const hiss = Float32Array.from({ length: 3 * RATE }, (_, i) => 0.001 * Math.sin(i)), d = new Float32Array(12 * RATE); d.set(tone(4, 0.03), 0); d.set(hiss, 4 * RATE); d.set(tone(5, 0.7), 7 * RATE);
-  const out = leveler(RATE)(d), quiet = rms(out, 1.5, 3.5), loud = rms(out, 9, 11.5); assert.ok(loud / quiet < 1.6, `大小聲差 ${(loud / quiet).toFixed(2)} 倍`); assert.ok(quiet > rms(d, 1.5, 3.5) * 3); assert.ok(Math.max(...out.map(Math.abs)) < 1); assert.ok(rms(out, 5.5, 6.2) < 0.004, '底噪沒有跟著變大');
+  const out = leveler(RATE)(d), quiet = rms(out, 1.5, 3.5), loud = rms(out, 9, 11.5); assert.ok(loud / quiet < 1.6, `大小聲差 ${(loud / quiet).toFixed(2)} 倍`); assert.ok(quiet > rms(d, 1.5, 3.5) * 3); assert.ok(out.reduce((m, x) => Math.max(m, Math.abs(x)), 0) < 1); assert.ok(rms(out, 5.5, 6.2) < 0.004, '底噪沒有跟著變大');
 });
 test('分成好幾段餵，和一次餵，接縫的音量是連著的', () => { const d = tone(6, 0.04), even = leveler(RATE), a = even(d.slice(0, 3 * RATE)), b = even(d.slice(3 * RATE)); assert.ok(Math.abs(rms(a, 2.5, 2.95) - rms(b, 0.05, 0.5)) < 0.02); });
 test('跳過安靜：頭尾留一點，短的停頓不跳', () => {

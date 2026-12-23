@@ -4,7 +4,7 @@ import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { titleOf } from '../../../core/registry.mjs';
 import { go } from '../../../core/router.mjs';
-import { calTz, setTaskDone, isTaskOpen, byUrgency, scheduleOpts } from '../../../core/agenda.mjs';
+import { calTz, setTaskDone, isTaskOpen, byUrgency, scheduleOpts, workHours } from '../../../core/agenda.mjs';
 import { today, addDays, minsToTime, mins, fmtDuration, fmtRelDay, nowISO, weekday, WEEK, toDate, diffDays } from '../../../core/time.mjs';
 import { Icon, IconBtn, Btn, menu, popover, toast, openObject, useDrag, useNow, pickDate, pickTime, justDragged, cx } from '../../../core/ui.mjs';
 import { zonedToISO, isoToZoned } from '../../../cal/tz.mjs';
@@ -61,11 +61,17 @@ export async function planMenu(t, el) {
   const pick = async () => { const d = await pickDate(el, t.due || today(), { clear: false }); if (!d) return; const at = await pickTime(el, '09:00', { clear: false }); if (at) planTask(t, d, mins(at)); };
   menu(el, [...slots.map((z) => ({ label: `${relDay(z.date) || `${md(z.date)} ${weekName(z.date)}`} ${z.time}`, icon: 'clock', run: () => planTask(t, z.date, mins(z.time)) })), slots.length > 0 && '-', { label: '自己選時間', icon: 'calendar-days', run: pick }], { title: `排進 ${fmtDuration(min)}` });
 }
+/** 拖到某一天、沒有說幾點：沒有期限的記成那天做；有期限的不能動到期限，所以排進那天第一個空檔 */
+async function planDay(t, date) {
+  if (!t.due) { store.update(t.id, { start: date }, { label: `「${titleOf(t)}」排在那天` }); toast(`「${titleOf(t)}」排在 ${relDay(date) || md(date)}`, { undo: true, icon: 'calendar-check' }); return; }
+  const [{ freeSlots }, { busyList }] = await Promise.all([import('../../../cal/index.mjs'), import('../plan/check.mjs')]), slot = freeSlots(busyList(date, date), scheduleOpts({ now: nowISO(), from: date, to: date, durationMin: t.estimate || 30, limit: 1 }))[0], z = slot && isoToZoned(slot.startAt, calTz());
+  planTask(t, date, z?.date === date ? mins(z.time) : date === today() ? Math.min(1380, Math.ceil(nowIn().min / 15) * 15) : mins(workHours().start));
+}
 /** 從別的地方拖進來的：待辦排進時間，其他的變成有關聯的日程 */
 export function dropObjects(ctx, data, date, min) {
   const list = (data.ids || []).map((id) => store.peek(id)).filter(Boolean); let at = min;
   for (const o of list) {
-    if (o.kind === 'task' && at != null) { planTask(o, date, at); at += o.estimate || 30; } else if (o.kind === 'task') { store.update(o.id, { [o.due ? 'due' : 'start']: date }, { label: '改待辦的日期' }); toast(`「${titleOf(o)}」放到 ${md(date)}`, { undo: true, icon: 'calendar-check' }); } else if (o.kind !== 'event') { ctx.add({ date, ...(at == null ? { allDay: true } : { start: hhmm(at) }), title: titleOf(o), links: [o.id] }); return; }
+    if (o.kind === 'task' && at != null) { planTask(o, date, at); at += o.estimate || 30; } else if (o.kind === 'task') planDay(o, date); else if (o.kind !== 'event') { ctx.add({ date, ...(at == null ? { allDay: true } : { start: hhmm(at) }), title: titleOf(o), links: [o.id] }); return; }
   }
 }
 
@@ -125,14 +131,15 @@ export function DayList({ ctx, date, short }) {
 const logHabit = (h, date) => (measureOf(h) === 'time' ? setValue(h.id, date, habitDone(h, date) ? 0 : targetOf(h)) : tap(h, date));   // 時間型的點一下就算做完
 
 // ---------- 還沒排的待辦 ----------
-export function unplanned() { const t = today(), tz = calTz(); return store.all('task', { archived: false }).filter((x) => isTaskOpen(x) && !x.repeat && (!x.plannedAt || isoToZoned(x.plannedAt, tz)?.date < t)).slice().sort(byUrgency); }
+// 已經說好哪一天做的（沒有期限、只有 start）就不算還沒排
+export function unplanned() { const t = today(), tz = calTz(); return store.all('task', { archived: false }).filter((x) => isTaskOpen(x) && !x.repeat && (!x.plannedAt || isoToZoned(x.plannedAt, tz)?.date < t) && !(!x.due && x.start >= t)).slice().sort(byUrgency); }
 function Loose({ t }) {
   const ref = useRef(); useDrag(ref, () => ({ type: 'object', ids: [t.id], title: titleOf(t), icon: 'list-checks' }));
   const sub = [t.due && `${fmtRelDay(t.due)}到期`, t.estimate && fmtDuration(t.estimate), t.plannedAt && '上次沒做完'].filter(Boolean).join('・');
   return html`<div class="cv-loose" ref=${ref}><${Tick} item=${{ task: t, title: titleOf(t) }} /><button type="button" class="cv-loose-t" onClick=${() => !justDragged() && openObject(t)}><b>${titleOf(t)}</b>${sub && html`<small class=${cx(t.due && t.due < today() && 'is-late')}>${sub}</small>`}</button><${IconBtn} n="calendar-plus" size="s" label=${`把「${titleOf(t)}」排進時間`} onClick=${(e) => planMenu(t, e.currentTarget)} /></div>`;
 }
-/** bare：放在小視窗裡，標題寫在視窗上，也沒有日曆可以拖 */
-export function Backlog({ max = 30, bare }) {
-  const all = unplanned(); return html`<section class="cv-bk">${!bare && html`<header><h3>還沒排的待辦</h3>${all.length > 0 && html`<small>${all.length}</small>`}</header>`}${all.length ? html`<p class="cv-hint">${bare ? '點右邊的日曆，選要排在什麼時候。' : '拖到日曆上，就排進那個時間。'}</p>${all.slice(0, max).map((t) => html`<${Loose} key=${t.id} t=${t} />`)}${all.length > max && html`<${Btn} size="s" kind="plain" iconEnd="chevron-right" onClick=${() => go('#/tasks')}>看全部 ${all.length} 件</${Btn}>`}` : html`<p class="cv-none">都排好了。</p>`}</section>`;
+/** bare：放在小視窗裡，標題寫在視窗上，也沒有日曆可以拖。day：旁邊是一格一天的月曆 */
+export function Backlog({ max = 30, bare, day }) {
+  const all = unplanned(); return html`<section class="cv-bk">${!bare && html`<header><h3>還沒排的待辦</h3>${all.length > 0 && html`<small>${all.length}</small>`}</header>`}${all.length ? html`<p class="cv-hint">${bare ? '點右邊的日曆，選要排在什麼時候。' : day ? '拖到某一天，就排在那天。' : '拖到日曆上，就排進那個時間。'}</p>${all.slice(0, max).map((t) => html`<${Loose} key=${t.id} t=${t} />`)}${all.length > max && html`<${Btn} size="s" kind="plain" iconEnd="chevron-right" onClick=${() => go('#/tasks')}>看全部 ${all.length} 件</${Btn}>`}` : html`<p class="cv-none">都排好了。</p>`}</section>`;
 }
 export const isOffDay = (d) => weekday(d) > 5;

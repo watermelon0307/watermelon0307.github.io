@@ -4,11 +4,11 @@ import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, isDate, fmtShort, fmtRelDay, fmtDuration, timeOf, weekday, WEEK } from '../../core/time.mjs';
 import { live, isOpen } from '../tasks/logic.mjs';
 import { has } from '../../core/find.mjs';
-import { periodOf, rangeOf, nameOf, isLevel, spanText } from './periods.mjs';
-import { createGoal, newKR, findGoal, goalsIn, goalOf, goals } from './goals.mjs';
+import { periodOf, rangeOf, nameOf, isLevel } from './periods.mjs';
+import { createGoal, newKR, findGoal, goals } from './goals.mjs';
 import { draftLocal, measureFor } from './smart.mjs';
 import { propose, applyRows as split, canSplit } from './breakdown.mjs';
-import { pickThree, weekPlans, applyPlan, setWeek, focusOf, nextWeek, weekRoom } from './week.mjs';
+import { pickThree, weekPlans, applyPlan, setWeek, focusOf, nextWeek } from './week.mjs';
 import { draftDay, applyDay, easyPlan, applyRows, SIZES } from './day.mjs';
 import { quota, applyQuota, sayQuota, placeQuota } from './back.mjs';
 import { saveReview, weekToReview, factsOf, sayFacts } from './review.mjs';
@@ -75,4 +75,3 @@ async function readBack(text) {
   const { parseWhen } = await import('../../nl/index.mjs'), { nlContext } = await import('../../ai/rules.mjs'), h = /(\d+(?:\.\d+)?)\s*(?:個)?\s*(?:小時|鐘頭|hr?s?)/i.exec(text), rest = h ? text.replace(h[0], ' ') : text, w = parseWhen(rest, nlContext()), cut = w?.span ? rest.slice(0, w.span[0]) + ' ' + rest.slice(w.span[1]) : rest;
   return { title: cut.replace(/(?:要|需要|大概|大約|一共|總共|之?前|截止|交)(?=\s|$)|[，,。]/g, ' ').replace(/\s+/g, ' ').trim(), deadline: w?.date || null, hours: h ? +h[1] : null };
 }
-export const summary = () => { const now = periodOf('week', today()); return { week: spanText(rangeOf('week', now)), room: weekRoom(now).reduce((n, d) => n + d.room, 0), goals: goalsIn('quarter', periodOf('quarter')).map((g) => titleOf(goalOf(g.id))) }; };

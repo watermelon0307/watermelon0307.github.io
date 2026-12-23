@@ -44,7 +44,7 @@ export function CalendarBody({ kind = 'month', date, onDate, onOpen, embed, side
 }
 /** 旁邊：月檢視放那天的清單，時間格線放小月曆；下面都是還沒排的待辦 */
 function Side({ ctx, type }) {
-  return html`<aside class="cv-side" aria-label="旁邊">${type === 'day' ? html`<${DayList} ctx=${{ ...ctx, canAdd: false }} date=${ctx.date} key=${ctx.date} /><${QuickBar} date=${ctx.date} placeholder="加日程，例如：三點開會" />` : html`<${MiniMonth} ctx=${ctx} />`}${settings.get('cal.showTasks', true) && (type !== 'day' || unplanned().length > 0) && html`<${Backlog} max=${20} />`}</aside>`;
+  return html`<aside class="cv-side" aria-label="旁邊">${type === 'day' ? html`<${DayList} ctx=${{ ...ctx, canAdd: false }} date=${ctx.date} key=${ctx.date} /><${QuickBar} date=${ctx.date} placeholder="加日程，例如：三點開會" />` : html`<${MiniMonth} ctx=${ctx} />`}${settings.get('cal.showTasks', true) && (type !== 'day' || unplanned().length > 0) && html`<${Backlog} max=${20} day=${type === 'day'} />`}</aside>`;
 }
 
 // ---------- 切換檢視 ----------

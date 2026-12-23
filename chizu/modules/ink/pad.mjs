@@ -33,7 +33,7 @@ export function InkPad({ value, onChange, paper, tools = 'mini', readOnly = fals
     const hide = () => document.hidden && flush(); addEventListener('pagehide', flush); document.addEventListener('visibilitychange', hide);
     return () => { flush(); removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', hide); s.destroy(); sheet.current = null; };
   }, [readOnly, tone === 'clear', grow, height]);
-  useEffect(() => { sheet.current?.setTool(own.current || toolOf(boxNow(), tool)); });
+  useLayoutEffect(() => { sheet.current?.setTool(own.current || toolOf(boxNow(), tool)); });
   const pick = (id) => { own.current = null; setTool(id); };
   // 外面換了內容（復原、同步、換一則）才重放；自己送出去的不用
   useEffect(() => { const s = sheet.current; if (!s || timer.current) return; const now = s.pages[0], next = pageOf(value, { paper, tone, h: start }); if (value?.strokes === sent.current?.strokes && now.paper === next.paper && now.tone === next.tone && now.bg === next.bg) return; if (value?.strokes === now.strokes || value === sent.current) s.show([{ ...now, ...next }]); else s.setPages([next]); sent.current = value; }, [value, paper, tone]);
@@ -46,6 +46,6 @@ export function InkPad({ value, onChange, paper, tools = 'mini', readOnly = fals
   settings.get('ink.box'); const s = sheet.current, key = (e) => { if (readOnly || !(e.ctrlKey || e.metaKey) || e.target.closest?.('textarea')) return; const k = e.key.toLowerCase(); if (k === 'z' || k === 'y') { e.preventDefault(); e.stopPropagation(); if (k === 'y' || e.shiftKey) s.redo(); else s.undo(); } };
   return html`<div class=${cx('ik-pad', typeof height === 'number' && 'is-fixed', height === 'fill' && 'is-fill', tone === 'clear' && 'is-clear', cls)} onKeyDown=${key}>
     <div class="ik-pad-in" ref=${box} style=${typeof height === 'number' ? { height: height + 'px' } : null}><div ref=${host} tabindex=${readOnly ? undefined : 0} role="img" aria-label=${count ? `${label}，${count} 筆` : `${label}，空白`}></div>${!count && hint && html`<p class="ik-hint" aria-hidden="true">${hint}</p>`}${sel && html`<${SelectBar} sel=${sel.x} at=${sel.at} />`}</div>
-    ${!readOnly && tools && html`<${Palette} dir="row" class="is-pad" tool=${tool} onTool=${pick} items=${items} onClear=${count ? clear : null}><span class="cz-grow"></span>${tools === 'full' && html`<${IconBtn} n="ruler" label="直尺" on=${!!s?.ruler} onClick=${() => s.toggleRuler()} />`}<${IconBtn} n="undo-2" label="復原" disabled=${!s?.past.length} onClick=${() => s.undo()} /><${IconBtn} n="redo-2" label="重做" disabled=${!s?.next.length} onClick=${() => s.redo()} /></${Palette}>`}</div>`;
+    ${!readOnly && tools && html`<${Palette} dir="row" class="is-pad" tool=${tool} onTool=${pick} items=${items} onClear=${count ? clear : null}><span class="ik-grow"></span>${tools === 'full' && html`<${IconBtn} n="ruler" label="直尺" on=${!!s?.ruler} onClick=${() => s.toggleRuler()} />`}<${IconBtn} n="undo-2" label="復原" disabled=${!s?.past.length} onClick=${() => s.undo()} /><${IconBtn} n="redo-2" label="重做" disabled=${!s?.next.length} onClick=${() => s.redo()} /></${Palette}>`}</div>`;
 }
 export default InkPad;

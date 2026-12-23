@@ -26,21 +26,23 @@ let at = { hash: HOME, n: 0 };
 export const canBack = () => (held ? past.length > 0 : step() > 0);
 
 // 關閉浮層會用到瀏覽器的「返回」，要等它真的退完才能換頁，不然會退錯地方
-let popping = 0, queued = null;
+let popping = 0, queued = null, swap = null;
+export const layers = { leave: null };                                             // 浮層（ui/overlay.mjs）放進來：換頁前把開著的面板收起來
 export const popStart = () => { popping++; };
 export const popDone = () => { popping = Math.max(0, popping - 1); if (!popping && queued) { const q = queued; queued = null; go(...q); } };
 
 const guards = new Set();                                                          // 離開前要先收尾的（例如編輯器存檔）
 export const beforeLeave = (fn) => { guards.add(fn); return () => guards.delete(fn); };
-export function go(hash, { replace = false, tab = false, pane } = {}) {
+export function go(hash, { replace = false, tab = false, pane, waited } = {}) {
   if (!hash) return;
-  if (popping) { queued = [hash, { replace, tab, pane }]; return; }
+  if (!waited && !replace && pane !== 'split') layers.leave?.();
+  if (popping) { queued = [hash, { replace, tab, pane, waited: true }]; return; }
   guards.forEach((g) => g(hash));
   if (pane === 'split') { split.value = hash; settings.set('split', hash); return; }
   if (tab) { const id = 't' + shortId(5); batch(() => { tabs.value = [...tabs.value, { id, hash }]; activeTab.value = id; }); keep(); }
   direction.value = 'in';
   if (location.hash !== hash) {
-    if (replace) history.replaceState(history.state, '', hash);
+    if (replace) { history.replaceState(history.state, '', hash); if (history.state?.ov) swap = hash; }
     else if (held) { past.push(at.hash); if (past.length > 80) past.shift(); history.replaceState({ held: 1 }, '', hash); }
     else history.pushState({ n: step() + 1 }, '', hash);
   }
@@ -67,7 +69,10 @@ function apply() {
 }
 if (typeof addEventListener === 'function') {
   at.hash = route.peek().hash; if (held) history.replaceState({ held: 1 }, '', at.hash); else if (history.state?.n == null) history.replaceState({ ...history.state, n: 0 }, '', at.hash); at.n = step();
+  // 面板開著時換掉網址，只換到面板那一格；面板關掉退回來時，底下那一格也要換成新的，不然會跳回舊的那一頁
+  addEventListener('popstate', () => { if (!swap) return; history.replaceState(history.state, '', swap); if (!history.state?.ov) swap = null; });
   addEventListener('hashchange', () => {
+    if (location.hash !== at.hash) layers.leave?.();
     if (held) {
       if (history.state?.held) return goBack();                                      // 瀏覽器自己倒退了一筆（有人直接改過網址才會有）：當成按了返回，照自己記的路退
       past.push(at.hash); history.replaceState({ held: 1 }, '');                     // 有人直接改了網址：補記成往前一步

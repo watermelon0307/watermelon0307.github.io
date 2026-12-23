@@ -5,6 +5,7 @@
 import { store } from '../../core/store.mjs';
 import { db } from '../../core/db.mjs';
 import { nowISO, addDays, today } from '../../core/time.mjs';
+import { has } from '../../core/find.mjs';
 import { occurrences, isTaskOpen } from '../../core/agenda.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { triggerType } from '../registry.mjs';
@@ -118,4 +119,4 @@ export async function recentData(trigger = {}) {
   if (type === 'flow.done') { const [r] = await db.runs({ limit: 1, keep: (x) => wantsRun(trigger, x) }); return r ? { data: doneData(r), name: `「${r.name}」最近一次的結果` } : null; }
   return null;
 }
-const fitsEvent = (t, e) => (!t.category || (e.category || 'other') === t.category) && (!t.query || String(e.title || '').toLowerCase().includes(String(t.query).toLowerCase()));
+const fitsEvent = (t, e) => (!t.category || (e.category || 'other') === t.category) && (!t.query || has(e.title, t.query));

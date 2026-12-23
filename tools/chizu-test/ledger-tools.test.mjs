@@ -1,0 +1,26 @@
+// 芝芝用的記帳工具：一句話、查詢、報告、預算、固定收支、帳戶、分帳、訂閱、收據，都叫得動、講得清楚、改得回來。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { withBrowser } from './browser.mjs';
+
+const CLOCK = `(()=>{const R=Date,off=R.parse('2026-12-23T10:00:00+08:00')-R.now();class D extends R{constructor(...a){a.length?super(...a):super(R.now()+off)}static now(){return R.now()+off}}globalThis.Date=D})()`;
+await withBrowser(async ({ open }) => {
+  const page = await open({ size: 'desktop', path: '/chizu/#/ledger', init: CLOCK }); await page.waitForSelector('.lg-keys');
+  const run = (name, args = {}) => page.evaluate(async ([n, a]) => { const { runTool } = await import('/chizu/core/registry.mjs'); try { const r = await runTool(n, a, { confirm: async () => true }); return { say: r.message, data: r.data, ids: r.ids, open: r.open }; } catch (e) { return { bad: e.message }; } }, [name, args]), peek = (id) => page.evaluate(async (i) => (await import('/chizu/core/store.mjs')).store.peek(i), id);
+
+  await test('記帳、查詢、報告、改、刪', async () => {
+    const a = await run('log_expense', { text: '午餐 120、捷運 25、昨天全聯 860、薪水 42000' }); assert.match(a.say, /4 筆/); assert.equal(a.ids.length, 4); assert.match((await run('list_expenses', { text: '全聯' })).say, /1 筆[\s\S]*860/); const r = await run('expense_report', { month: '2026-12' }); assert.match(r.say, /1,005/); assert.match(r.say, /日用|餐飲/);
+    assert.match((await run('update_expense', { title: '午餐', new_amount: 150 })).say, /150/); assert.equal((await peek(a.ids[0])).amount, 150); assert.match((await run('delete_expense', { title: '捷運' })).say, /捷運/); assert.ok((await peek(a.ids[1])).deletedAt); assert.ok((await run('delete_expense', { title: '沒有這筆' })).bad);
+    const b = await run('log_expense', { items: [{ title: '拉麵', amount: 980, currency: 'JPY' }, { title: '咖啡', amount: 65, account: '國泰卡' }] }); assert.equal(b.ids.length, 2); assert.equal((await peek(b.ids[0])).currency, 'JPY'); assert.ok((await run('log_expense', { text: '天氣真好' })).bad);
+  });
+  await test('預算、固定收支、帳戶', async () => {
+    assert.match((await run('set_budget', { amount: 20000 })).say, /20,000/); assert.match((await run('expense_report', {})).say, /預算/); assert.match((await run('add_bill', { title: '房租', amount: 9500, cycle: 'month', next: '2026-12-28' })).say, /房租/); assert.match((await run('add_bill', { title: '電話費', amount: 499, next: '2026-12-23' })).say, /電話費/);
+    const due = await run('upcoming_bills', {}); assert.match(due.say, /房租/); assert.match(due.say, /電話費/); assert.match((await run('confirm_bill', { title: '電話費' })).say, /電話費/); assert.doesNotMatch((await run('upcoming_bills', { days: 5 })).say, /電話費/); await run('log_expense', { text: '提款 3000' }); assert.match((await run('set_balance', { account: '現金', amount: 5000 })).say, /5,000/); assert.match((await run('list_accounts')).say, /現金/);
+  });
+  await test('分帳與結清、訂閱、收據', async () => {
+    await run('log_expense', { text: '火鍋 1200 跟小安平分' }); assert.match((await run('who_owes')).say, /小安[\s\S]*600/); await run('settle_up', { person: '小安' }); assert.doesNotMatch((await run('who_owes')).say, /600/);
+    assert.match((await run('add_subscription', { title: 'Netflix', amount: 390, next: '2026-12-27' })).say, /Netflix/); assert.match((await run('update_subscription', { title: 'netflix', amount: 450 })).say, /450/); assert.match((await run('list_subscriptions')).say, /450/); assert.match((await run('upcoming_bills', { days: 7 })).say, /Netflix/); assert.match((await run('remove_subscription', { title: 'Netflix' })).say, /Netflix/); assert.ok((await run('remove_subscription', { title: 'Netflix' })).bad);
+    const s = await run('scan_receipt', { text: '巷口早餐店\n2026/12/20\n蛋餅 35\n大冰奶 40\n總計 75', log: true }); assert.match(s.say, /75/); assert.equal((await peek(s.ids[1])).amount, 75); assert.match((await run('list_receipts')).say, /1 張/);
+  });
+  await test('沒有錯誤', () => assert.deepEqual(page.errors.filter((e) => !/模組「(?!ledger|receipts|subs)|404/.test(e)), []));
+});

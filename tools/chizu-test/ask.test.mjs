@@ -6,7 +6,7 @@ import { withBrowser } from './browser.mjs';
 test('告訴芝芝', { timeout: 120000 }, async (t) => {
   await withBrowser(async ({ open }) => {
     const p = await open({ size: 'desktop', path: '/chizu/#/today' }); await p.waitForSelector('html[data-ready]');
-    const box = p.getByLabel('告訴芝芝你想記下什麼').first(), count = () => p.evaluate(() => import('/chizu/core/store.mjs').then(({ store }) => Object.fromEntries(['task', 'event', 'note', 'inbox', 'countdown'].map((k) => [k, store.all(k).length]))));
+    const box = p.getByLabel('告訴芝芝你想記下什麼').first(), count = () => p.evaluate(() => import('/chizu/core/store.mjs').then(({ store }) => Object.fromEntries(['task', 'event', 'note', 'inbox', 'countdown', 'session'].map((k) => [k, store.all(k).length]))));
     const last = (kind) => p.evaluate((k) => import('/chizu/core/store.mjs').then(({ store }) => { const l = store.all(k); return l.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))[0]; }), kind);
     const say = async (s) => { await box.fill(s); await box.press('Enter'); await p.waitForFunction(() => document.querySelector('[aria-label="告訴芝芝你想記下什麼"]')?.value === ''); };
     const panel = p.locator('.ch-a').last(), fresh = async () => { await p.evaluate(() => import('/chizu/shell/ai.mjs').then((m) => m.newChat?.())); };
@@ -37,6 +37,7 @@ test('告訴芝芝', { timeout: 120000 }, async (t) => {
       const a = await count(); await say('約小安吃飯'); const cap = p.locator('.sh-cap'); await cap.getByText('哪一天？').waitFor(); await cap.getByRole('button', { name: '明天', exact: true }).click(); assert.equal(await cap.getByRole('button', { name: '先選時間' }).isDisabled(), true); await cap.getByRole('button', { name: '整天' }).click(); await cap.getByRole('button', { name: '存下' }).click(); await cap.waitFor({ state: 'detached' }); assert.deepEqual(diff(a, await count()), { event: 1 }); const e = await last('event'); assert.match(e.title, /小安/); assert.equal(e.allDay, true);
     });
     await t.test('倒數 100 天', async () => { const a = await count(); await say('倒數 100 天考試'); await p.waitForTimeout(700); assert.deepEqual(diff(a, await count()), { countdown: 1 }); assert.equal((await last('countdown')).title, '考試'); });
+    await t.test('已經做過的事：記進時間帳本，不是多一個日程', async () => { const a = await count(); await say('昨天下午兩點到三點開了週會'); await p.waitForFunction((n) => import('/chizu/core/store.mjs').then(({ store }) => store.all('session').length > n), a.session); assert.deepEqual(diff(a, await count()), { session: 1 }); const s = await last('session'); assert.equal(s.title, '開週會'); assert.equal(s.minutes, 60); });
     assert.deepEqual(p.errors.filter((e) => !/404/.test(e)), []); void fresh;
   });
 });

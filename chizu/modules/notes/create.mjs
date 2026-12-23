@@ -3,9 +3,8 @@ import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { usePane } from '../../core/router.mjs';
-import { listen, canListen } from '../../core/speech.mjs';
 import { blockId } from '../../core/id.mjs';
-import { Page, Field, Options, Input, Area, Select, TagField, ColorDots, Btn, IconBtn, Icon, Tile, Img, prompt, toast, pickFiles, useFileDrop, useHotkey, isTouch, cx } from '../../core/ui.mjs';
+import { Page, Field, Options, Input, Area, Select, TagField, ColorDots, Btn, IconBtn, Icon, Tile, Img, prompt, toast, pickFiles, useFileDrop, useHotkey, useTalk, isTouch, cx } from '../../core/ui.mjs';
 import { TYPES, typeOf, INBOX, folders, folderOr, folderPath, makeFolder, createNote, startDraft, paragraph } from './data.mjs';
 import { ext, useExt } from './ext.mjs';
 
@@ -30,23 +29,16 @@ const START_EMPTY = new Set(['ink', 'canvas', 'mindmap', 'sheet', 'meeting', 'le
 export default function CreateNote({ query = {} }) {
   const pane = usePane(), box = useRef(), area = useRef(), templates = useExt('templates');
   const [f, setF] = useState(() => ({ ...BLANK, ...settings.peek(KEEP, null), ...(query.type && { type: typeOf(query.type).id }), ...(query.folder && { folderId: folderOr(query.folder) }), ...(query.tag && { tags: [query.tag] }), ...(query.text && { text: query.text }), ...(query.title && { title: query.title }) }));
-  const [all, setAll] = useState(false), [busy, setBusy] = useState(false), [mic, setMic] = useState(null);
-  const set = (patch) => setF((o) => ({ ...o, ...patch })), type = typeOf(f.type), open = all || !type.common;
+  const [all, setAll] = useState(false), [busy, setBusy] = useState(false);
+  const set = (patch) => setF((o) => ({ ...o, ...patch })), talk = useTalk({ value: f.text, set: (text) => set({ text }), who: 'notes' }), type = typeOf(f.type), open = all || !type.common;
   useEffect(() => { const t = setTimeout(() => settings.set(KEEP, f.title || f.text || f.files.length ? f : undefined), 300); return () => clearTimeout(t); }, [f]);
   useEffect(() => { if (!isTouch.peek()) area.current?.focus(); }, []);       // 手機先看到整張表單，不讓鍵盤一打開就蓋住一半
-  useEffect(() => () => mic?.stop(), [mic]);
   useFileDrop(box, ({ files, text, url }) => (files.length ? addFiles(files) : set({ text: [f.text, text || url].filter(Boolean).join('\n') })));
 
   const addFiles = async (list) => {
     const got = [];
     for (const x of list) try { got.push({ id: await blobs.put(x, { name: x.name }), name: x.name, mime: x.type, size: x.size }); } catch (e) { toast(e.message, { tone: 'bad' }); }
     setF((o) => ({ ...o, files: [...o.files, ...got] }));
-  };
-  const talk = async () => {
-    if (mic) return mic.stop();
-    const before = f.text ? f.text + '\n' : '';
-    try { const m = await listen({ who: 'notes', onText: (t) => set({ text: before + t }) }); setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); }
-    setMic(null);
   };
   const place = async (v) => {
     if (v !== NEW_FOLDER) return set({ folderId: v || null });
@@ -57,11 +49,11 @@ export default function CreateNote({ query = {} }) {
   const submit = async (e) => {
     e?.preventDefault?.();
     if (busy) return;
-    mic?.stop();
-    if (!f.title.trim() && !f.text.trim() && !f.files.length && !START_EMPTY.has(f.type)) return finish('#/notes/' + startDraft({ type: f.type, folderId: f.folderId, tags: f.tags, color: f.color }));
+    const got = { ...f, text: await talk.done() };
+    if (!got.title.trim() && !got.text.trim() && !got.files.length && !START_EMPTY.has(got.type)) return finish('#/notes/' + startDraft({ type: got.type, folderId: got.folderId, tags: got.tags, color: got.color }));
     setBusy(true);
     try {
-      const wish = f.type === 'smart' && f.text.trim(), ai = wish && (await ext.ai()), note = await createNote(wish && ai.draftWith ? { ...f, text: '', title: f.title || f.text.trim().split('\n')[0].slice(0, 40) } : await fieldsOf(f), { open: true });
+      const wish = got.type === 'smart' && got.text.trim(), ai = wish && (await ext.ai()), note = await createNote(wish && ai.draftWith ? { ...got, text: '', title: got.title || got.text.trim().split('\n')[0].slice(0, 40) } : await fieldsOf(got), { open: true });
       if (wish) ai.draftWith?.({ id: note.id, prompt: wish });
       finish('#/notes/' + note.id);
     } catch (err) { toast(err?.message || '沒有存成功，再按一次試試。', { tone: 'bad' }); setBusy(false); }
@@ -77,8 +69,8 @@ export default function CreateNote({ query = {} }) {
         <${Options} value=${f.type} onChange=${(v) => set({ type: v })} options=${TYPES.filter((t) => open || t.common).map((t) => ({ v: t.id, label: t.name, icon: t.icon }))} />
       </${Field}>
       <${Field} label="筆記標題"><${Input} value=${f.title} onInput=${(v) => set({ title: v })} placeholder="不寫也可以，會用第一行" onEnter=${() => area.current?.focus()} /></${Field}>
-      <${Field} label=${f.type === 'smart' ? '想寫什麼' : '筆記內容'} end=${html`<span class="nt-new-add">${canListen() && html`<${IconBtn} n="mic" size="s" label=${mic ? '停止聽寫' : '用說的'} on=${!!mic} onClick=${talk} />`}<${IconBtn} n="paperclip" size="s" label="加圖片或檔案" onClick=${async () => addFiles(await pickFiles({ multiple: true }))} /></span>`}>
-        <${Area} areaRef=${area} class="nt-new-c" rows=${6} max=${360} value=${f.text} onInput=${(v) => set({ text: v })} placeholder=${mic ? '我在聽…' : type.hint} onPaste=${(e) => { const l = [...(e.clipboardData?.files || [])]; if (l.length) { e.preventDefault(); addFiles(l); } }} />
+      <${Field} label=${f.type === 'smart' ? '想寫什麼' : '筆記內容'} end=${html`<span class="nt-new-add">${talk.can && html`<${IconBtn} n="mic" size="s" label=${talk.on ? '停止聽寫' : '用說的'} on=${talk.on} onClick=${talk.toggle} />`}<${IconBtn} n="paperclip" size="s" label="加圖片或檔案" onClick=${async () => addFiles(await pickFiles({ multiple: true }))} /></span>`}>
+        <${Area} areaRef=${area} class="nt-new-c" rows=${6} max=${360} value=${f.text} onInput=${(v) => set({ text: v })} placeholder=${talk.on ? '我在聽…' : type.hint} onPaste=${(e) => { const l = [...(e.clipboardData?.files || [])]; if (l.length) { e.preventDefault(); addFiles(l); } }} />
         ${f.files.length > 0 && html`<ul class="nt-files">${f.files.map((x) => html`<li key=${x.id}>${x.mime?.startsWith('image/') ? html`<${Img} id=${x.id} alt="" />` : html`<${Icon} n="file" />`}<span>${x.name}</span><${IconBtn} n="x" size="s" label=${'拿掉 ' + x.name} onClick=${() => { set({ files: f.files.filter((y) => y.id !== x.id) }); blobs.remove(x.id); }} /></li>`)}</ul>`}
       </${Field}>
       <${Field} label="儲存位置"><${Select} label="儲存位置" value=${f.folderId || ''} onChange=${place} options=${[{ v: '', label: INBOX, icon: 'inbox' }, ...folders().map((x) => ({ v: x.id, label: folderPath(x.id), icon: 'folder' })), { v: NEW_FOLDER, label: '新資料夾…', icon: 'folder-plus' }]} /></${Field}>

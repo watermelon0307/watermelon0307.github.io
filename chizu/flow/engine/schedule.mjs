@@ -4,6 +4,7 @@
 import { store } from '../../core/store.mjs';
 import { nowISO, localTz, addDays, dateOf } from '../../core/time.mjs';
 import { occurrences, isTaskOpen, calTz } from '../../core/agenda.mjs';
+import { has } from '../../core/find.mjs';
 import { nextRuns as cronTimes } from '../../calc/cron.mjs';
 import { isoToZoned, zonedToISO } from '../../cal/tz.mjs';
 
@@ -45,7 +46,7 @@ export function timesOf(flow, { from = nowISO(), until = null, count = 5 } = {})
   return out;
 }
 
-const fits = (t, e) => (!t.category || (e.category || 'other') === t.category) && (!t.query || String(e.title || '').toLowerCase().includes(String(t.query).toLowerCase()));
+const fits = (t, e) => (!t.category || (e.category || 'other') === t.category) && (!t.query || has(e.title, t.query));
 /** 待辦到期、日程開始與結束：(from, to] 之間該觸發的 → [{ at, key, id, occurrence }] */
 export function dataTimes(flow, from, to) {
   const t = flow.trigger || {}, a = ms(from), b = ms(to), out = [], tz = calTz();

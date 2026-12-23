@@ -24,7 +24,7 @@
 /* ── 紙：每一種的字、邊、影子、貼法 ── */
 .sw-p { background: var(--p); color: var(--i); font-family: var(--ff); font-weight: var(--fw); font-size: var(--fz); line-height: var(--lh); }
 .sw-p > * { position: absolute; }
-.sw-text { overflow: hidden; }
+.sw-p.is-long > .sw-text { overflow: hidden; }     /* 每多一層裁切，平移時就多一份合成；放得下的不需要 */
 .sw-t, .sw-l { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; line-break: strict; }
 .sw-t { font-weight: 700; } .sw-t + .sw-l { margin-top: .3em; }
 .sw-l.is-check { display: grid; grid-template-columns: 1.5em minmax(0, 1fr); }
@@ -34,7 +34,7 @@
 .is-on > .sw-box::after { content: ""; position: absolute; left: .34em; top: .14em; width: .26em; height: .5em; border: solid var(--p); border-width: 0 .13em .13em 0; transform: rotate(42deg); }
 .sw-l.is-on > span { opacity: .5; text-decoration: line-through; text-decoration-thickness: 1px; }
 .sw-a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--i) 40%, transparent); text-underline-offset: .16em; }
-.sw-foot { left: 16px; right: 14px; bottom: 9px; height: 20px; display: flex; align-items: center; gap: 9px; overflow: hidden; font: 500 12px/1 var(--f-ui); color: color-mix(in srgb, var(--i) 72%, transparent); white-space: nowrap; }
+.sw-foot { left: 16px; right: 14px; bottom: 9px; height: 20px; display: flex; align-items: center; gap: 9px; font: 500 12px/1 var(--f-ui); color: color-mix(in srgb, var(--i) 72%, transparent); white-space: nowrap; }
 .sw-foot[hidden], .sw-text[hidden], .sw-pic[hidden], .sw-more[hidden] { display: none; }
 .sw-foot b { font-weight: 500; font-family: var(--f-num); } .sw-foot > span, .sw-au { display: inline-flex; align-items: center; gap: 4px; } .sw-foot .cv-ic { width: 14px; height: 14px; }
 .sw-foot .is-late { color: #b0432c; } .is-night .sw-foot .is-late { color: #c14a30; } .is-night .is-glass .is-late, .is-night .is-swiss .is-late, .is-night .is-liquid .is-late { color: #ff9f86; }
@@ -117,7 +117,7 @@
 .sw-mini { position: relative; display: block; width: 100%; height: 88px; border-radius: 9px; overflow: hidden; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent); } .sw-mp { position: absolute; left: 50%; top: 50%; }
 
 /* ── 牆的清單、新的牆 ── */
-.sw-walls { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 22px 18px; } .sw-w { position: relative; text-align: left; min-width: 0; } .sw-w > button:first-child, .sw-w.is-new { display: grid; width: 100%; text-align: left; } .sw-w b { padding: 9px 34px 0 2px; font-size: var(--fs-b); font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sw-w small { padding: 0 2px; color: var(--ink-3); font-size: var(--fs-s); } .sw-w > .cz-ib { position: absolute; right: -6px; bottom: 6px; }
+.sw-walls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 16px; } .sw-w { position: relative; text-align: left; min-width: 0; } .sw-w > button:first-child, .sw-w.is-new { display: grid; width: 100%; text-align: left; } .sw-w b { padding: 9px 34px 0 2px; font-size: var(--fs-b); font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sw-w small { padding: 0 2px; color: var(--ink-3); font-size: var(--fs-s); } .sw-w > .cz-ib { position: absolute; right: -6px; bottom: 6px; }
 .sw-map { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1.5; border-radius: var(--r-m); overflow: hidden; } .sw-map::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1px solid var(--line-2); } .sw-map svg:not(.ic) { position: absolute; inset: 0; width: 100%; height: 100%; } .sw-w.is-now .sw-map::after { border: 2px solid var(--accent-line); } .is-new .sw-map { color: var(--ink-3); } .is-new .sw-map::after { border: 1px dashed var(--line); }
 .sw-new { display: grid; gap: 22px; }
 
@@ -130,6 +130,6 @@
 .sw-wg header { margin-bottom: 12px; } .sw-wg header a { font-size: var(--fs-t); font-weight: var(--w-t); color: inherit; } .sw-wg-l { display: flex; flex-wrap: wrap; gap: 16px 14px; padding: 6px 2px 10px; } .sw-wg-0 { display: grid; justify-items: start; gap: 12px; } .sw-wg-0 p { margin: 0; color: var(--ink-2); }
 .sw-rec { display: grid; justify-items: center; gap: 14px; text-align: center; } .sw-rec b { font: 500 40px/1.1 var(--f-num); } .sw-rec p { margin: 0; min-height: 3em; color: var(--ink-2); } .sw-lv { width: 100%; height: 4px; border-radius: 9px; background: linear-gradient(90deg, var(--accent) calc(var(--v) * 100%), var(--fill-2) 0); }
 
-.is-small .sw-top { padding-left: 6px; } .is-small .sw-bar { width: 100%; justify-content: space-between; } .is-small .sw-tool { flex: 1 1 0; min-width: 0; } .is-small .sw-bar .sw-gap { margin: 0 2px; } .is-small .sw-colors button { width: 30px; } .is-small .sw-bar.is-say { justify-content: space-between; } .is-small .sw-days-g { grid-template-columns: 30px repeat(var(--n), minmax(0, 1fr)) 30px; } .is-small .sw-days-g > .cz-ib { width: 30px; }
+.is-small .sw-top { padding-left: 6px; } .is-small .sw-bar { width: 100%; justify-content: space-between; } .is-small .sw-tool { flex: 1 1 0; min-width: 0; } .is-small .sw-bar .sw-gap { margin: 0 2px; } .is-small .sw-bar.is-write { flex-wrap: wrap; justify-content: flex-start; gap: 4px; padding: 8px 10px 4px; } .is-write > .cz-btn { margin-left: auto; } .is-small .is-write > .sw-gap { display: none; } .is-small .is-write > .sw-colors { order: 9; width: 100%; justify-content: space-between; } .is-small .sw-bar.is-say { justify-content: space-between; } .is-small .sw-days-g { grid-template-columns: 30px repeat(var(--n), minmax(0, 1fr)) 30px; } .is-small .sw-days-g > .cz-ib { width: 30px; }
 .is-small .sw-trial { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; } .is-small .sw-trial-t { grid-template-columns: 1fr auto; align-items: baseline; } .is-small .sw-trial-b > * { flex: 1; } .is-small .sw-trial .cz-seg { width: 100%; } .is-small .sw-inks button, .is-small .sw-sizes button { width: 34px; }
 @media (prefers-reduced-motion: reduce) { .sw-host .cv-surface.is-gliding .cv-node { transition: none; } }

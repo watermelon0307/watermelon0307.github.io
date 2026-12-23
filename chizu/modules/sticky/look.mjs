@@ -22,7 +22,9 @@ export const lookFor = (sticky, wall) => lookOf(BY_ID.has(sticky?.look) ? sticky
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${a})`; };
 const dim = (hex) => mix(hex, '#17130f', 0.16);           // 晚上的紙還是紙，只是燈光暗一點
 /** 一張紙的顏色：paper 紙　solid 不透明時的樣子（遠看、匯出）　ink 字　mark 色標　line 細邊 */
-export function toneOf(lookId, color, night = false) {
+const tones = new Map();     // 遠看時一格要問一千次，同樣的紙算一次就好
+export function toneOf(lookId, color, night = false) { const k = `${lookId}|${color}|${night ? 1 : 0}`; let t = tones.get(k); if (!t) { if (tones.size > 600) tones.clear(); tones.set(k, t = toneFor(lookId, color, night)); } return t; }
+function toneFor(lookId, color, night) {
   const c = (isHex(color) ? color : PAPERS[0][0]).toLowerCase();
   switch (lookOf(lookId).id) {
     case 'glass': { const base = night ? mix(c, '#2c2b31', 0.8) : mix(c, '#ffffff', 0.72); return { paper: rgba(base, night ? 0.9 : 0.86), solid: base, ink: night ? '#f1eee8' : '#2b2824', mark: c, line: night ? 'rgba(255, 255, 255, .13)' : 'rgba(255, 255, 255, .9)' }; }

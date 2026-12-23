@@ -2,6 +2,7 @@
 import { html, useState, useMemo } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { titleOf } from '../../../core/registry.mjs';
+import { has } from '../../../core/find.mjs';
 import { occurrences, editEvent, dropEvent } from '../../../core/agenda.mjs';
 import { today, addDays, addMinutes, startOfWeek } from '../../../core/time.mjs';
 import { sheet, Btn, Icon, Check, Search, Select, Stepper, Field, menu, confirm, toast, cx } from '../../../core/ui.mjs';
@@ -15,7 +16,7 @@ export const shiftMany = (list, by, label = `一次挪 ${list.length} 個日程`
 export const batch = (args = {}) => sheet(({ close }) => html`<${Batch} args=${args} close=${close} />`, { title: '一次改很多筆', size: 'm' }).done;
 function Batch({ close }) {
   const [range, setRange] = useState('month'), [q, setQ] = useState(''), [cat, setCat] = useState(''), [on, setOn] = useState([]), [step, setStep] = useState(null), [by, setBy] = useState({ days: 7, minutes: 0 }), [off, setOff] = useState([]);
-  const [a, b] = RANGES[range][1](), all = useMemo(() => occurrences(a, b).filter((o) => !o.event.readonly && !store.peek(o.event.calendarId)?.readonly), [range, step]), list = all.filter((o) => (!cat || o.event.category === cat) && (!q.trim() || titleOf(o.event).toLowerCase().includes(q.trim().toLowerCase()))).slice(0, 200), picked = all.filter((o) => on.includes(o.key));
+  const [a, b] = RANGES[range][1](), all = useMemo(() => occurrences(a, b).filter((o) => !o.event.readonly && !store.peek(o.event.calendarId)?.readonly), [range, step]), list = all.filter((o) => (!cat || o.event.category === cat) && has(titleOf(o.event), q)).slice(0, 200), picked = all.filter((o) => on.includes(o.key));
   const each = (label, fn) => { store.tx(label, () => picked.forEach(fn)); toast(label, { undo: true, icon: 'circle-check' }); close(picked.length); };
   const drop = async () => { if (await confirm({ title: `刪除 ${picked.length} 個日程？`, text: '重複的只刪勾到的那幾次。會放到垃圾桶，可以復原。', ok: '刪除', danger: true })) each(`刪除 ${picked.length} 個日程`, (o) => dropEvent(o, { scope: 'one' })); };
   if (step) { const moves = picked.map((o) => ({ id: o.event.id, key: o.key, title: titleOf(o.event), from: o, to: shifted(o, by), why: o.event.locked ? '這個鎖住了，不會動' : '' })).filter((m) => !store.peek(m.id)?.locked);

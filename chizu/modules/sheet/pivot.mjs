@@ -32,9 +32,15 @@ export function pivot(def, table) {
   const label = (v) => v.name || `${v.field}（${fnName(v.fn)}）`, cells = [...C.map(([c]) => c), ...(sideTotal ? ['*'] : [])];
   const value = (r, c, i) => { const v = V[i], x = bags.get(r + '\u0002' + c + '\u0002' + i)?.get(v.fn) ?? null; if (!v.as || x === null) return x; const base = bags.get((v.as === 'row' ? r : '*') + '\u0002' + (v.as === 'col' ? c : '*') + '\u0002' + i)?.get(v.fn); return base ? x / base : null; };
   const out = [], pad = (n) => Array(n).fill(null);
-  colF.forEach((f, level) => { const line = [f.field, ...pad(side - 1)]; let last = null; C.forEach(([, p]) => { const k = keyOf(p.slice(0, level + 1)); V.forEach((_, i) => line.push(i || k === last ? null : p[level])); last = k; }); if (sideTotal) V.forEach((_, i) => line.push(level || i ? null : '合計')); out.push(line); });
-  const names = rowF.length ? rowF.map((f) => f.field) : [null]; if (!colF.length || many || rowF.length) out.push([...names, ...cells.flatMap(() => V.map((v) => (many || !colF.length ? label(v) : null)))]);
-  if (colF.length && !many) out[0][0] = `${label(V[0])}`;
+  // 只有一種數字時，列的名稱和最後一層欄標題放在同一列：拿這張表去畫圖、再篩選都不用先整理
+  const names = rowF.length ? rowF.map((f) => f.field) : [colF.length ? colF.at(-1).field : null], alone = colF.length > 0 && !many;
+  colF.forEach((f, level) => {
+    const line = alone && level === colF.length - 1 ? [...names] : [f.field, ...pad(side - 1)]; let last = null;
+    C.forEach(([, p]) => { const k = keyOf(p.slice(0, level + 1)); V.forEach((_, i) => line.push(i || k === last ? null : p[level])); last = k; });
+    if (sideTotal) V.forEach((_, i) => line.push(i || level !== (alone ? colF.length - 1 : 0) ? null : '合計'));
+    out.push(line);
+  });
+  if (!alone) out.push([...names, ...cells.flatMap(() => V.map(label))]);
   let last = null; for (const [r, p] of R) { const heads = rowF.length ? p.map((v, i) => { const k = keyOf(p.slice(0, i + 1)); return i < p.length - 1 && last && keyOf(last.slice(0, i + 1)) === k ? null : v; }) : [label(V[0])]; out.push([...heads, ...cells.flatMap((c) => V.map((_, i) => value(r, c, i)))]); last = p; }
   const foot = totals && rowF.length > 0 && R.length > 1; if (foot) out.push(['合計', ...pad(side - 1), ...cells.flatMap((c) => V.map((_, i) => value('*', c, i)))]);
   return { rows: out, heads: out.length - R.length - (foot ? 1 : 0), side, total: foot, nums: [...pad(side), ...cells.flatMap(() => V)] };

@@ -53,8 +53,11 @@ export class WallSession {
     const hide = () => { if (document.visibilityState === 'hidden') this.saveTyping(); }; listen(document, 'visibilitychange', hide); listen(window, 'pagehide', () => this.saveTyping());
     listen(host, 'keydown', (e) => this.key(e), true); listen(host, 'wheel', (e) => this.feelWheel(e), { capture: true, passive: true }); this.watchDays(listen); return s;
   }
-  // 手機第一次打開：整面牆塞進來字就看不到了，先看左上角那幾張
-  firstView() { const s = this.surface, notes = s.getDoc().nodes.filter((n) => n.type === 'note').sort((a, b) => a.y + a.x * 0.4 - b.y - b.x * 0.4), few = s.el.clientWidth < 700 && notes.length > 4; s.fit(few ? notes.slice(0, 4).map((n) => n.id) : undefined, { animate: false, ms: 0, maxZoom: 1 }); }
+  // 手機第一次打開：整面牆塞進來字就看不到了，先看左上角、讀得到字的大小
+  firstView() {
+    const s = this.surface, notes = s.getDoc().nodes.filter((n) => n.type === 'note'), small = s.el.clientWidth < 700 && notes.length > 4, one = small && notes.reduce((a, b) => (b.y + b.x * 0.4 < a.y + a.x * 0.4 ? b : a));
+    s.fit(small ? notes.filter((n) => n.x < one.x + 300 && n.x > one.x - 60 && n.y < one.y + 500 && n.y > one.y - 60).map((n) => n.id) : undefined, { animate: false, ms: 0, maxZoom: 1 });
+  }
   gridOf() { return (this.wall?.look || 'cream') === 'cream' ? { type: 'dots', size: 24 } : null; }
   destroy() { this.surface?.endEdit(true); this.endTrial(); clearTimeout(this.viewTimer); this.stops.splice(0).forEach((f) => f()); this.surface?.destroy(); this.surface = null; }
   // 觸控板兩指滑是移動，滑鼠滾輪是縮放：看滾動的樣子分得出來
@@ -199,9 +202,9 @@ export class WallSession {
     const at = others && some.length < 2 ? { x: others.x + others.w / 2, y: others.y + others.h + 120 } : { x: box.x + box.w / 2, y: box.y + box.h / 2 }, plan = layoutGroups(groups, (id) => { const o = store.peek(id); return { w: o.w, h: o.h }; }, { air, ratio: Math.max(0.5, Math.min(2, r.width / Math.max(1, r.height - 160))), at }); if (others && some.length < 2) { const top = Math.min(...plan.zones.map((z) => z.y)), dy = others.y + others.h + 80 - top; plan.zones.forEach((z) => { z.y += dy; }); for (const [k, p] of plan.spots) plan.spots.set(k, { x: p.x, y: p.y + dy }); }
     const zoneOf = new Map(), old = doc.filter((n) => n.type === 'zone' && n.data.auto && !doc.some((k) => k.parentId === n.id && !pool.includes(k.id))), look = lookOf(this.wall.look), patches = old.map((n) => ({ op: 'del', kind: 'node', id: n.id })), born = plan.zones.map((z) => { const id = newId('z'); z.ids.forEach((k) => zoneOf.set(k, id)); return { op: 'add', kind: 'node', id, value: { id, type: 'zone', x: z.x, y: z.y, w: z.w, h: z.h, rot: 0, z: 0, style: {}, data: { title: z.title, tint: z.color || '', auto: true } } }; });
     this.plan = [...[...plan.spots].map(([id]) => ({ op: 'set', kind: 'node', id, value: { parentId: null, groupId: null } })), ...patches, ...born, ...[...plan.spots].map(([id, p]) => ({ op: 'set', kind: 'node', id, value: { ...p, rot: tiltFor(id, look.id), parentId: zoneOf.get(id) } }))];
-    s.clear(); this.glide(); this.back = s.apply(this.plan); s.setOptions({ readOnly: true }); s.fit(undefined, { maxZoom: 1 }); this.trial.value = { how, groups: groups.length, notes: notes.length }; return true;
+    s.clear(); this.glide(); this.back = s.apply(this.plan); s.setOptions({ readOnly: true, insets: { ...this.insets, bottom: r.width < 700 ? 196 : 104 } }); s.fit(undefined, { maxZoom: 1 }); this.trial.value = { how, groups: groups.length, notes: notes.length }; return true;
   }
-  endTrial(keep = false) { if (!this.trial.peek()) return; const s = this.surface; s.setOptions({ readOnly: false }); if (!keep) this.glide(); s.apply(this.back); if (keep) { s.commit(this.plan, '自動整理'); toast('整理好了', { undo: true, icon: 'check' }); } this.trial.value = null; this.plan = this.back = null; if (!keep) s.fit(undefined, { maxZoom: 1 }); }
+  endTrial(keep = false) { if (!this.trial.peek()) return; const s = this.surface; s.setOptions({ readOnly: false, insets: this.insets }); if (!keep) this.glide(); s.apply(this.back); if (keep) { s.commit(this.plan, '自動整理'); toast('整理好了', { undo: true, icon: 'check' }); } this.trial.value = null; this.plan = this.back = null; if (!keep) s.fit(undefined, { maxZoom: 1 }); }
 
   // ── 搜尋：不相符的變淡 ──
   find(q) { this.asked = q; const s = this.surface; if (!q?.trim()) { this.hits.value = null; s.mark(null); return; } const hit = this.notes.filter((o) => has([o.title, o.content, ...(o.tags || []), o.assignee && store.peek(o.assignee)?.title], q)).map((o) => o.id); this.hits.value = hit; s.mark(new Map(hit.map((id) => [id, {}])), { dimOthers: true }); }

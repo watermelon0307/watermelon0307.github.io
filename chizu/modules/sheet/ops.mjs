@@ -19,7 +19,7 @@ export const border = (s, which, line) => s.do('框線', (x) => each(s, (r) => x
 export const decimals = (s, by) => s.do('小數位數', (x) => each(s, (r) => x.decimals(r, by)), { merge: 'dec' });
 export function merge(s) {
   const has = boxes(s).some((b) => s.sheet.mergedIn(b.r1, b.c1, b.r2, b.c2)); if (has) return s.do('取消合併', (x) => each(s, (r) => x.unmerge(r)));
-  if (s.single) return void toast('先選兩格以上再合併。', { tone: 'warn' }); let lost = 0; const ok = s.do('合併', (x) => each(s, (r) => { lost += x.merge(r) || 0; })); if (ok && lost) said(s, `合併後只留左上角，另外 ${lost} 格的內容拿掉了`); if (ok) s.pick(s.box.r1, s.box.c1); return ok;
+  if (s.single || boxes(s).some((b) => wholeCols(b) || wholeRows(b))) return void toast('先選一塊範圍再合併。', { tone: 'warn' }); let lost = 0; const ok = s.do('合併', (x) => each(s, (r) => { lost += x.merge(r) || 0; })); if (ok && lost) said(s, `合併後只留左上角，另外 ${lost} 格的內容拿掉了`); if (ok) s.pick(s.box.r1, s.box.c1); return ok;
 }
 
 // ── 列與欄 ──
@@ -44,7 +44,7 @@ export function resize(s, axis, from, to, px, opts) {
     if (axis === 'row') { for (let r = from; r <= to; r++) if (px === null) { const h = rowNeeds(x, r); if (h === null) x.heights.delete(r); else x.heights.set(r, Math.floor(h) + 0.5); } else x.heights.set(r, Math.max(18, Math.round(px))); return; }
     for (let c = from; c <= to; c++) { const w = px === null ? colNeeds(x, c) : Math.max(24, Math.round(px)); if (w === null) x.widths.delete(c); else x.widths.set(c, w); }
     if (!opts?.live) for (let r = 0; r < Math.min(x.lines.length, 4000); r++) { const line = x.lines[r]; if (line && line.some((cell, c) => cell && c >= from && c <= to && x.styleAt(r, c).wrap)) fitRow(x, r); }
-  }, { merge: opts?.live ? 'size' : 'size' });
+  }, { merge: 'size' });
 }
 export const widthNow = (s, c) => colW(s.sheet, c);
 
@@ -59,7 +59,7 @@ export function fillDown(s, axis = 'row') {
 export function fillAuto(s) { const b = s.box, x = s.sheet; if (wholeCols(b) || wholeRows(b)) return; const full = (r, c) => c >= 0 && x.peek(r, c)?.value != null; let c = full(b.r2 + 1, b.c1 - 1) ? b.c1 - 1 : full(b.r2 + 1, b.c2 + 1) ? b.c2 + 1 : null, r = b.r2; if (c === null) return; while (full(r + 1, c)) r++; return fillTo(s, b, { ...b, r2: r }); }
 export async function moveTo(s, from, r, c, copy = false) {
   const h = from.r2 - from.r1, w = from.c2 - from.c1, to = { r1: r, c1: c, r2: r + h, c2: c + w }, x = s.sheet; let busy = 0; for (let y = to.r1; y <= Math.min(to.r2, x.lines.length); y++) for (let k = to.c1; k <= to.c2; k++) if (!(y >= from.r1 && y <= from.r2 && k >= from.c1 && k <= from.c2) && x.peek(y, k)?.raw != null) busy++;
-  if (busy && !(await confirm({ title: `會蓋掉那裡的 ${busy} 格`, text: '搬過去之後，原本的內容會被換掉。可以復原。', ok: '蓋過去' }).catch(() => false))) return; if (s.do(copy ? '複製過去' : '搬移', () => { x.fit(to.r2 + 1, to.c2 + 1); if (copy) x.paste(nameOf(one(r, c)), x.copy(nameOf(from))); else x.move(nameOf(from), nameOf(one(r, c))); })) s.pickBox(to);
+  if (busy && !(await confirm({ title: `會蓋掉那裡的 ${busy} 格`, text: '搬過去之後，原本的內容會被換掉。可以復原。', ok: '蓋過去' }))) return; if (s.do(copy ? '複製過去' : '搬移', () => { x.fit(to.r2 + 1, to.c2 + 1); if (copy) x.paste(nameOf(one(r, c)), x.copy(nameOf(from))); else x.move(nameOf(from), nameOf(one(r, c))); })) s.pickBox(to);
 }
 
 // ── 整理資料 ──

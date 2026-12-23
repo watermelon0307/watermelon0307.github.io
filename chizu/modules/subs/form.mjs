@@ -9,8 +9,63 @@ import { NAMES, quitHelp, serviceOf } from './services.mjs';
 import { CYCLES, saveSub } from './data.mjs';
 
 function Form({ s, close }) {
-  const [x, setX] = useState(s ? { ...s, amount: s.amount == null ? '' : String(s.amount), trialOn: s.state === 'trial', account: s.account || '' } : { title: '', amount: '', currency: base(), cycle: 'month', next: today(), trialOn: false, trial: null, account: '', remind: 3, category: '', url: '', steps: '', note: '' }), [bad, setBad] = useState(''), [more, setMore] = useState(false), put = (p) => { setBad(''); setX((o) => ({ ...o, ...p })); };
-  const save = () => { try { const amount = String(x.amount).trim() ? work(String(x.amount)) : null; if (String(x.amount).trim() && amount === null) throw new Error('金額要是數字，免費就填 0'); const help = serviceOf(x.title), on = x.trialOn && x.trial; const o = store.tx(s ? `改「${x.title}」` : `記下訂閱「${x.title}」`, () => saveSub({ title: x.title, amount, currency: x.currency, cycle: x.cycle, next: on && x.next < x.trial ? x.trial : x.next, trial: on ? x.trial : null, state: s?.state === 'off' ? 'off' : on ? 'trial' : 'on', account: x.account ? ensureAccount(x.account) : null, remind: x.remind, category: x.category || help?.category || '訂閱', url: x.url || '', steps: x.steps || '', note: x.note || '' }, s?.id)); toast(s ? '改好了' : '記下了，扣款前會提醒你', { undo: true, icon: 'check' }); close(o.id); } catch (e) { setBad(e.message); } };
+  const [x, setX] = useState(
+      s
+        ? { ...s, amount: s.amount == null ? '' : String(s.amount), trialOn: s.state === 'trial', account: s.account || '' }
+        : {
+            title: '',
+            amount: '',
+            currency: base(),
+            cycle: 'month',
+            next: today(),
+            trialOn: false,
+            trial: null,
+            account: '',
+            remind: 3,
+            category: '',
+            url: '',
+            steps: '',
+            note: ''
+          }
+    ),
+    [bad, setBad] = useState(''),
+    [more, setMore] = useState(false),
+    put = (p) => {
+      setBad('');
+      setX((o) => ({ ...o, ...p }));
+    };
+  const save = () => {
+    try {
+      const amount = String(x.amount).trim() ? work(String(x.amount)) : null;
+      if (String(x.amount).trim() && amount === null) throw new Error('金額要是數字，免費就填 0');
+      const help = serviceOf(x.title),
+        on = x.trialOn && x.trial;
+      const o = store.tx(s ? `改「${x.title}」` : `記下訂閱「${x.title}」`, () =>
+        saveSub(
+          {
+            title: x.title,
+            amount,
+            currency: x.currency,
+            cycle: x.cycle,
+            next: on && x.next < x.trial ? x.trial : x.next,
+            trial: on ? x.trial : null,
+            state: s?.state === 'off' ? 'off' : on ? 'trial' : 'on',
+            account: x.account ? ensureAccount(x.account) : null,
+            remind: x.remind,
+            category: x.category || help?.category || '訂閱',
+            url: x.url || '',
+            steps: x.steps || '',
+            note: x.note || ''
+          },
+          s?.id
+        )
+      );
+      toast(s ? '改好了' : '記下了，扣款前會提醒你', { undo: true, icon: 'check' });
+      close(o.id);
+    } catch (e) {
+      setBad(e.message);
+    }
+  };
   return html`<form class="cz-form" onSubmit=${(e) => { e.preventDefault(); save(); }}>
     <${Field} label="名稱" error=${bad}><${Input} value=${x.title} auto=${!s} placeholder="Netflix、健身房、雲端空間" onInput=${(title) => put({ title })} />${!s && !x.title && html`<div class="sb-chips">${NAMES.slice(0, 6).map((n) => html`<${Btn} key=${n} size="s" onClick=${() => put({ title: n })}>${n}</${Btn}>`)}</div>`}</${Field}>
     <div class="sb-pair"><${Field} label="一次扣多少"><${Input} inputmode="decimal" value=${x.amount} placeholder="0" onInput=${(amount) => put({ amount })} /></${Field}><${Field} label="幣別"><${Select} label="幣別" value=${x.currency} options=${CODES.map((c) => ({ v: c, label: nameOf(c) }))} onChange=${(currency) => put({ currency })} /></${Field}></div>

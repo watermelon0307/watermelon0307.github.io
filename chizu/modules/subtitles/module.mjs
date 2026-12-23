@@ -4,7 +4,16 @@ import { go } from '../../core/router.mjs';
 import { TOOLS } from './tools.mjs';
 
 defineModule({
-  id: 'subtitles', name: '字幕組', en: 'Subtitles', icon: 'subtitles', tint: 'taro', group: 'small', order: 9, base: import.meta.url, desc: '影片與圖片字幕、雙語翻譯', keywords: '字幕 SRT VTT ASS 翻譯 雙語 燒字幕 漫畫 圖片翻譯 打點',
+  id: 'subtitles',
+  name: '字幕組',
+  en: 'Subtitles',
+  icon: 'subtitles',
+  tint: 'taro',
+  group: 'small',
+  order: 9,
+  base: import.meta.url,
+  desc: '影片與圖片字幕、雙語翻譯',
+  keywords: '字幕 SRT VTT ASS 翻譯 雙語 燒字幕 漫畫 圖片翻譯 打點',
   tools: TOOLS,
   commands: [{ id: 'subtitles.open', title: '字幕組', icon: 'subtitles', keywords: 'SRT 雙語 上字幕', run: () => go('#/subtitles') }]
 });

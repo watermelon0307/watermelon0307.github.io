@@ -41,7 +41,8 @@ export function textLines(s, font) {
 export function boxOf(s) {
   const i = info(s); if (i.box) return i.box;
   if (isText(s)) return (i.box = { x: s.x, y: s.y, w: s.w, h: textLines(s).length * s.s * LEAD });
-  const pts = pointsOf(s), b = pointsBox(pts), width = widthOf(s), pad = pts.reduce((m, q) => Math.max(m, radiusOf(s.b, width, q.p, q.k)), 0.5) + 0.6;
+  const pts = pointsOf(s), b = pointsBox(pts); if (!b) return (i.box = { x: 0, y: 0, w: 0, h: 0 });          // 壞掉的一筆：不佔地方，也不讓整頁打不開
+  const width = widthOf(s), pad = pts.reduce((m, q) => Math.max(m, radiusOf(s.b, width, q.p, q.k)), 0.5) + 0.6;
   return (i.box = { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 });
 }
 export const boxOfAll = (list) => (list.length ? unionBoxes(list.map(boxOf)) : null);

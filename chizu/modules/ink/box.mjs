@@ -1,7 +1,7 @@
 // 筆盒：三支常用的筆、螢光筆、橡皮、套索、打字。每一支記住自己的顏色與粗細，所有手寫的地方共用同一盒。
 import { html, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { Icon, IconBtn, Btn, Seg, Slider, Toggle, Field, popover, confirm, cx } from '../../core/ui.mjs';
+import { Icon, Btn, Seg, Slider, Toggle, Field, popover, confirm, cx } from '../../core/ui.mjs';
 import { BRUSHES, INKS, LIGHTS, DEFAULT_BOX, brushOf, widthOf, colorVar, colorName } from './engine/pens.mjs';
 import { outlineOf, centerline } from './engine/strokes.mjs';
 
@@ -45,10 +45,12 @@ function RubberOptions({ onClear, close }) {
 }
 function TextOptions() { const box = boxNow(); return html`<div class="ik-opt"><${Colors} list=${INKS} value=${box.text.c} onChange=${(c) => setPen(box, 'text', { c })} /><${Field} label="字的大小"><${Slider} value=${box.text.s} min=${18} max=${96} label="字的大小" onChange=${(s) => setPen(box, 'text', { s })} /></${Field}></div>`; }
 
+// 直的筆盒把設定開在旁邊，才不會蓋住其他的筆
+const beside = (n) => { const r = n.getBoundingClientRect(), right = r.left < innerWidth / 2; return { x: right ? r.right + 10 : r.left - 302, y: r.top - 6 }; };
 /** 一排（或一欄）工具。點一下換工具，點已經選到的那一個就打開它的設定 */
 export function Palette({ tool, onTool, items, dir = 'row', onClear, class: cls, children }) {
   const box = boxNow(); let anchor = null;
-  const open = (e, id) => { anchor = e.currentTarget; if (tool !== id) return onTool(id); if (id === 'lasso') return; popover(anchor, ({ close }) => html`<${Live} id=${id} onClear=${onClear} close=${close} />`, { width: 292 }); };
+  const open = (e, id) => { anchor = e.currentTarget; if (tool !== id) return onTool(id); if (id === 'lasso') return; popover(dir === 'col' ? beside(anchor) : anchor, ({ close }) => html`<${Live} id=${id} onClear=${onClear} close=${close} />`, { width: 292 }); };
   const NAMES = { light: '螢光筆', rubber: '橡皮', lasso: '套索', text: '打字' }, ICONS = { rubber: 'eraser', lasso: 'lasso', text: 'type' };
   return html`<div class=${cx('ik-pal', `is-${dir}`, cls)} role="toolbar" aria-label="筆盒" aria-orientation=${dir === 'col' ? 'vertical' : 'horizontal'}>${items.map((id) => {
     if (id === '-') return html`<hr />`; const pen = id === 'light' ? box.light : box.pens[penIndex(id)], label = pen ? `${id === 'light' ? '螢光筆' : BRUSHES[pen.b].name}，${colorName(pen.c)}` : NAMES[id];
@@ -64,4 +66,3 @@ export function useTool(items) {
   return [tool, (id) => { set(id); if (/^pen|light/.test(id)) settings.set('ink.last', id); }];
 }
 export const askClear = async (n) => !n || (await confirm({ title: '擦掉這一頁？', text: `上面有 ${n} 筆。擦掉之後可以按復原拿回來。`, ok: '擦掉', danger: true }));
-export { IconBtn };

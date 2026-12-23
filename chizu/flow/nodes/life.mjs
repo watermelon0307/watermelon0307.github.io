@@ -26,20 +26,13 @@ defineNode({
 });
 
 // ---------- 習慣 ----------
-const goalOf = (h) => Number(h.target) || 1;
-const doneOn = (h, d) => (h.logs?.[d] || 0) >= goalOf(h);
-function wanted(h, d) {
-  const s = h.schedule || {}; if (s.type === 'weekdays') return (s.days || []).includes(weekday(d));
-  // 每週幾次：這週還沒做夠，或今天已經做了，才算今天的
-  if (s.type === 'weekly') { const week = daysOf(startOfWeek(d), d).filter((x) => doneOn(h, x)).length; return doneOn(h, d) || week < (Number(s.times) || 1); }
-  return true;
-}
 defineNode({
   type: 'habits.today', name: '今天的習慣', desc: '還沒做的和做完的', icon: 'sprout', group: 'data', keywords: '打卡 習慣 養成',
   outputs: [{ id: 'left', name: '還沒做的', type: 'list', sample: [{ id: 'habit_sample', title: '喝水', done: 3, target: 8, unit: '杯' }] }, { id: 'done', name: '做完的', type: 'list', sample: [{ id: 'habit_sample2', title: '日文單字', done: 1, target: 1, unit: '次' }] }, { id: 'text', name: '排好的文字', type: 'longtext', sample: '還有 1 個習慣沒做\n- 喝水（3／8 杯）\n\n做完了：日文單字' }, { id: 'count', name: '還剩幾個', type: 'number', sample: 1 }],
   perm: 'habits.read', summary: () => '今天要做的習慣',
   run: async () => {
-    const t = today(), row = (h) => ({ id: h.id, title: titleOf(h), done: h.logs?.[t] || 0, target: goalOf(h), unit: h.unit || '次', url: routeOf(h) }), all = store.all('habit', { archived: false }).filter((h) => !h.paused && wanted(h, t)).sort((a, b) => (a.order || 0) - (b.order || 0)), left = all.filter((h) => !doneOn(h, t)).map(row), done = all.filter((h) => doneOn(h, t)).map(row);
+    // 和習慣島同一套規則：暫停、跳過、每隔幾天、每月幾次都照那邊算
+    const L = await import('../../modules/habits/logic.mjs'), t = today(), row = (h) => ({ id: h.id, title: titleOf(h), done: L.valueOn(h, t), target: L.targetOf(h), unit: L.unitOf(h), url: routeOf(h) }), all = L.dueOn(t), left = all.filter((h) => !L.doneOn(h, t)).map(row), done = all.filter((h) => L.doneOn(h, t)).map(row);
     const text = !all.length ? '今天沒有排習慣。' : joinParts([left.length ? `還有 ${left.length} 個習慣沒做\n${bullets(left.map((h) => `${h.title}${h.target > 1 ? `（${h.done}／${h.target} ${h.unit}）` : ''}`))}` : '今天的習慣都做完了。', left.length && done.length && `做完了：${done.map((h) => h.title).join('、')}`]);
     return { left, done, text, count: left.length };
   }

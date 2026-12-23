@@ -26,7 +26,7 @@ export class Sheet {
     host.classList.add('ik-host'); this.floor = el('ik-floor'); this.wall = el('ik-wall'); this.over = el('ik-over'); this.wet = new Wet(); host.append(this.floor, this.wall, this.wet.el, this.over);
     this.hand = new Hand(this); this.ruler = null; this.selection = null;
     const room = opt.scroller || opt.box || host.parentElement; this.ro = new ResizeObserver(() => this.resized()); this.ro.observe(room);
-    this.listen(opt.scroller || window, 'scroll', () => { this.wet.stale = true; this.need(); opt.onView?.(); }, { passive: true });
+    this.listen(opt.scroller || window, 'scroll', () => { this.wet.stale = true; this.need(); this.ruler?.keepIn(); opt.onView?.(); }, { passive: true });
     this.off.push(watchTheme(() => { clearTimeout(this.themeWait); this.themeWait = setTimeout(() => this.recolor(), 40); }));
   }
   listen(target, type, fn, o) { target.addEventListener(type, fn, o); this.off.push(() => target.removeEventListener(type, fn, o)); }

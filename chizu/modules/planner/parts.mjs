@@ -3,11 +3,13 @@ import { html } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { fmtDuration, timeOf } from '../../core/time.mjs';
-import { Icon, Ring, menu, cx } from '../../core/ui.mjs';
+import { Icon, Ring, menu, toast, cx } from '../../core/ui.mjs';
+import { store } from '../../core/store.mjs';
+import { setTaskDone, isTaskOpen } from '../../core/agenda.mjs';
+import { today } from '../../core/time.mjs';
+import { blockersOf } from '../tasks/logic.mjs';
 import { progressOf, paceOf } from './goals.mjs';
 import { KINDS, kindOf, setKind } from './days.mjs';
-import { store } from '../../core/store.mjs';
-import { toast } from '../../core/ui.mjs';
 
 /** 走這一格的連結；按住 Ctrl／⌘ 開新分頁 */
 export const Go = ({ to, class: c, children, ...p }) => { const pane = usePane(); return html`<a href=${to} class=${c} ...${p} onClick=${(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); pane.go(to); }}>${children}</a>`; };
@@ -27,6 +29,12 @@ export function GoalLine({ g, sub }) {
 export const GoalDot = ({ g }) => { const p = progressOf(g); return html`<${Go} to=${goalLink(g)} class=${cx('pl-dot', p.ratio >= 1 && 'is-done')}><i /><span>${titleOf(g)}</span><small class="num">${p.empty ? '' : percent(p.ratio) + '%'}</small></${Go}>`; };
 export const MarkLine = ({ m }) => html`<${Go} to=${m.to} class=${cx('pl-mark', m.done && 'is-done')}><time class="num">${+m.date.slice(5, 7)}/${+m.date.slice(8)}</time><span>${m.title}</span></${Go}>`;
 
+/** 做完一件。後面有在等它的，順便說輪到誰，按一下就能接著做 */
+export function finishTask(t, on = true) {
+  setTaskDone(t.id, on); if (!on) return;
+  const next = store.all('task', { archived: false }).find((x) => isTaskOpen(x) && x.blockedBy?.includes(t.id) && !blockersOf(x).length);
+  toast(next ? `完成了，輪到「${titleOf(next)}」` : `完成「${titleOf(t)}」`, { undo: true, tone: 'ok', ...(next && { action: { label: '接著做', run: () => { store.update(next.id, { status: 'doing', start: today() }, { label: `開始「${titleOf(next)}」` }); toast(`開始「${titleOf(next)}」`, { undo: true }); } } }) });
+}
 /** 這一天是平常、少做一點還是休息；點一下就換 */
 export function KindChip({ date, plain }) {
   const kind = kindOf(date), k = KINDS[kind];

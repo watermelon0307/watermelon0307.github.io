@@ -16,4 +16,4 @@ export function matchPlay(text) {
   const f = findMix(text.replace(/白噪音(?!機)/, (s) => (/(播|放|開)\s*白噪音/.test(text) && text.replace(/[播放開啟打來點\s請幫我一下]/g, '').length <= 3 ? '' : s)), mine()); if (!about && !(ask && f && text.length <= 16)) return null; if (!ask && !/^.{0,4}(白噪音|雨聲|海浪聲)/.test(text)) return null;
   return { args: { ...(f && { sound: f.name }), ...(MIN(text) && { minutes: MIN(text) }) }, score: about ? 0.86 : 0.66 };
 }
-export const matchStop = (text) => (/(停|關|不要|安靜)/.test(text) && /(白噪音|環境音|背景音|雨聲|海浪|聲音)/.test(text) && !/(後|之後)(停|關)/.test(text) && !/提醒|通知|提示/.test(text) && tools.has('stop_noise') ? { args: {}, score: noise.peek().on ? 0.88 : 0.6 } : null);
+export const matchStop = (text) => (/(停|關|不要|安靜)/.test(text) && /(白噪音|環境音|背景音|雨聲|海浪|聲音)/.test(text) && !/(後|之後)(停|關)/.test(text) && !/提醒|通知|提示/.test(text) && tools.has('stop_noise') ? { args: {}, score: noise.peek().on ? 0.9 : 0.75 } : null);

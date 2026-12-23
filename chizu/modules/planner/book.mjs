@@ -1,5 +1,6 @@
 // 翻開的計畫本：左頁是這一層要完成的幾件事，右頁是它們落在哪些時間。左右翻頁換期間，點一件事往下一層拆。
 import { html, useMemo } from '../../core/lib.mjs';
+import { isOn } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { loadOn } from '../../core/agenda.mjs';
 import { today, addDays, monthGrid, weekday, daysOf, fmtDuration, WEEK } from '../../core/time.mjs';
@@ -58,14 +59,14 @@ function YearSide({ period }) {
   })}</div>`;
 }
 // ---------- 季 → 三個月、每一週 ----------
-function QuarterSide({ period }) {
+function QuarterSide({ period, narrow }) {
   const T = today(), r = rangeOf('quarter', period), load = useMemo(() => new Map(loadOn(r.from, r.to).map((d) => [d.date, d.busyMinutes + (d.taskMinutes || 0)])), [r.from, T, Math.floor(Date.now() / 60000)]);
   const weeks = (m) => partsOf('month', m).filter((w) => { const x = rangeOf('week', w); return addDays(x.from, 3).slice(0, 7) === m; }), sum = (w) => daysOf(rangeOf('week', w).from, rangeOf('week', w).to).reduce((n, d) => n + (load.get(d) || 0), 0), top = Math.max(600, ...partsOf('quarter', period).flatMap(weeks).map(sum));
   return html`<div class="pl-3">${partsOf('quarter', period).map((m) => {
-    const x = rangeOf('month', m), list = goalsIn('month', m), marks = marksIn(x.from, x.to).slice(0, 4);
+    const x = rangeOf('month', m), list = goalsIn('month', m), marks = marksIn(x.from, x.to).slice(0, 4), rows = weeks(m), bare = narrow && !rows.some(sum);
     return html`<div key=${m} class=${cx('pl-m', isNow('month', m) && 'is-now', x.to < T && 'is-past')}><${Go} to=${link('month', m)} class="pl-m-h"><b>${+m.slice(5)} 月</b><${Icon} n="chevron-right" /></${Go}>
       <div class="pl-m-g">${list.map((g) => html`<${GoalDot} key=${g.id} g=${g} />`)}${marks.map((k) => html`<${MarkLine} key=${k.id} m=${k} />`)}${!list.length && !marks.length && html`<span class="pl-none">${x.to < T ? '沒有留下紀錄' : '還沒安排'}</span>`}</div>
-      <div class="pl-ws">${weeks(m).map((w) => { const n = sum(w); return html`<${Go} key=${w} to=${link('week', w)} class=${cx('pl-w', isNow('week', w) && 'is-now')} title=${n ? `排了 ${fmtDuration(n)}` : '還沒排'}><small class="num">${spanText(rangeOf('week', w)).split(' ')[0]}</small><span class="pl-bar"><i style=${{ width: (n / top) * 100 + '%' }} /></span></${Go}>`; })}</div></div>`;
+      ${!bare && html`<div class="pl-ws">${rows.map((w) => { const n = sum(w); return html`<${Go} key=${w} to=${link('week', w)} class=${cx('pl-w', isNow('week', w) && 'is-now')} title=${n ? `排了 ${fmtDuration(n)}` : '還沒排'}><small class="num">${spanText(rangeOf('week', w)).split(' ')[0]}</small><span class="pl-bar"><i style=${{ width: (n / top) * 100 + '%' }} /></span></${Go}>`; })}</div>`}</div>`;
   })}</div>${load.size > 0 && html`<p class="pl-key is-q"><i class="is-full" />那一週排了多少</p>`}`;
 }
 // ---------- 月 → 月曆 ----------

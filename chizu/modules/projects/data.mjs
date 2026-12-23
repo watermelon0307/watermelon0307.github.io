@@ -2,6 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { setTaskDone, isTaskOpen } from '../../core/agenda.mjs';
+import { has } from '../../core/find.mjs';
 import { today, addDays, diffDays, nowISO, dateOf, fmtShort } from '../../core/time.mjs';
 
 export const DEFAULT_COLUMNS = [{ id: 'todo', name: '待處理', color: 'cocoa' }, { id: 'doing', name: '進行中', color: 'cheese' }, { id: 'done', name: '已完成', color: 'matcha', done: true }];
@@ -96,6 +97,6 @@ export const milestonesOf = (list) => list.filter((t) => t.milestone).sort((a, b
 export const shortDay = (d) => (d ? fmtShort(d) : '');
 /** 用名字或編號找專案；找不到或太像時丟出看得懂的說明 */
 export function findProject(q, { quiet } = {}) {
-  const s = String(q || '').trim(), byId = s && store.peek(s); if (byId?.kind === 'project' && !byId.deletedAt) return byId; const low = s.toLowerCase().replace(/(?:這個)?專案$/, ''), all = store.all('project', { archived: false }), same = all.filter((p) => titleOf(p).toLowerCase() === low), like = low ? all.filter((p) => titleOf(p).toLowerCase().includes(low) || (titleOf(p).length > 1 && low.includes(titleOf(p).toLowerCase()))) : [];
+  const s = String(q || '').trim(), byId = s && store.peek(s); if (byId?.kind === 'project' && !byId.deletedAt) return byId; const low = s.toLowerCase().replace(/(?:這個)?專案$/, ''), all = store.all('project', { archived: false }), same = all.filter((p) => titleOf(p).toLowerCase() === low), like = low ? all.filter((p) => has(titleOf(p), low) || (titleOf(p).length > 1 && low.includes(titleOf(p).toLowerCase()))) : [];
   const l = same.length ? same : like; if (l.length === 1) return l[0]; if (quiet) return l[0] || null; if (!l.length) throw new Error(s ? `找不到「${s}」這個專案` : '是哪一個專案？'); throw new Error(`有 ${l.length} 個很像：${l.slice(0, 4).map((p) => `「${titleOf(p)}」`).join('、')}，說完整一點`);
 }

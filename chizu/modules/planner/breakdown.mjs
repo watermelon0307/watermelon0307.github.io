@@ -1,7 +1,7 @@
 // 往下拆：把一個目標分到下一層的期間，或直接變成一串有先後的待辦。先給一份提案，勾好、改好才寫進去。
 import { store } from '../../core/store.mjs';
 import { today, addDays, diffDays, fmtShort } from '../../core/time.mjs';
-import { below, partsOf, rangeOf, nameOf, periodOf } from './periods.mjs';
+import { below, partsOf, rangeOf, nameOf } from './periods.mjs';
 import { typeOfGoal, topicOf } from './smart.mjs';
 import { createGoal, spanOf } from './goals.mjs';
 import { nextOrder } from '../tasks/logic.mjs';
@@ -75,4 +75,3 @@ export function applyRows(g, rows, { chain = true, source } = {}) {
   }, { source: source || 'user' });
 }
 export const childLevelName = (g) => ({ year: '四季', quarter: '三個月', month: '每一週' }[g.level] || '');
-export { periodOf };

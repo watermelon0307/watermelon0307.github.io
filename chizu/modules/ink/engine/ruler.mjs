@@ -1,5 +1,6 @@
 // 直尺：放在紙上的一把尺，筆靠近邊緣就沿著它走。手指拖是搬，兩指或拉兩端的圓點是轉。
 import { el } from './sheet.mjs';
+import { capture } from './select.mjs';
 const LONG = 1500, WIDE = 74, NEAR = 22, rad = (d) => (d * Math.PI) / 180;
 
 export class Ruler {
@@ -26,7 +27,7 @@ export class Ruler {
     const h = this.sheet.onHost(e.clientX, e.clientY), side = e.target.dataset?.side;
     // 筆或滑鼠點在邊緣附近是要畫線，不是要搬尺
     if (!side && e.pointerType !== 'touch' && Math.abs(Math.abs(this.local(h).v) - WIDE / 2) < 14) return;
-    e.ikTaken = true; e.preventDefault(); this.el.setPointerCapture(e.pointerId); this.hold.set(e.pointerId, { ...h, side: !!side }); this.start();
+    e.ikTaken = true; e.preventDefault(); capture(this.el, e); this.hold.set(e.pointerId, { ...h, side: !!side }); this.start();
   }
   start() { const l = [...this.hold.values()]; this.from = { x: this.x, y: this.y, deg: this.deg, list: l.map((q) => ({ ...q })) }; }
   move(e) {

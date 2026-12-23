@@ -6,7 +6,7 @@
 //   toast('已移到垃圾桶', { undo:true })
 import { html, signal, useState, useRef, useEffect, useLayoutEffect } from '../lib.mjs';
 import { cx, isPhone, showKey, inField } from './hooks.mjs';
-import { popStart, popDone, goBack, held } from '../router.mjs';
+import { popStart, popDone, goBack, held, layers } from '../router.mjs';
 import { store } from '../store.mjs';
 import { shortId } from '../id.mjs';
 import { useBlobUrl } from '../blobs.mjs';
@@ -26,10 +26,12 @@ function openLayer(o) {
 function closeLayer(id, value, fromPop) {
   const l = stack.peek().find((x) => x.id === id); if (!l || l.closing) return;
   l.closing = true; l.resolve(value); stack.value = [...stack.peek()];
-  if (l.hist && !fromPop) { l.hist = false; ignore++; popStart(); history.back(); }
+  if (l.hist && !fromPop) { l.hist = false; if (history.state?.ov) { ignore++; popStart(); history.back(); } }   // 底下已經換到別頁的，不能再退
   setTimeout(() => { stack.value = stack.peek().filter((x) => x.id !== id); try { const now = document.activeElement; if (!l.keepFocus && l.from?.isConnected && !isPhone.peek() && (!now || now === document.body || now.closest('.is-out'))) l.from.focus({ preventScroll: true }); } catch { /* 原本的按鈕不在了 */ } }, 240);
 }
 export const closeAll = () => stack.peek().slice().reverse().forEach((l) => closeLayer(l.id));
+// 換頁時把開著的面板收起來。打字打到一半、又不是從面板裡點的（例如點了提醒），就留著，內容不會不見
+layers.leave = () => { const inside = globalThis.event?.target?.closest?.('.cz-sheet,.cz-pop'); for (const l of stack.peek().slice().reverse()) if (!l.closing) { if (l.sticky || (l.typed && !inside)) l.hist = false; else closeLayer(l.id); } };
 export const hasLayer = () => stack.value.some((l) => !l.closing);
 // 外殼按返回：先關最上面那一層。關了就回 true（不能關的也算擋下來，例如正在存檔的視窗）
 export const closeTop = () => { const l = stack.peek().filter((x) => !x.closing).at(-1); if (!l) return false; if (!l.sticky) closeLayer(l.id); return true; };
@@ -77,7 +79,7 @@ function Sheet({ l }) {
   const down = (e) => { if (!phone) return; const o = g.current; o.y = e.clientY; o.t = e.timeStamp; o.d = 0; e.currentTarget.setPointerCapture(e.pointerId); box.current.style.transition = 'none'; };
   const move = (e) => { const o = g.current; if (o.y == null) return; o.d = Math.max(0, e.clientY - o.y); box.current.style.transform = `translateY(${o.d}px)`; };
   const up = (e) => { const o = g.current; if (o.y == null) return; const v = o.d / Math.max(1, e.timeStamp - o.t); o.y = null; const el = box.current; el.style.transition = ''; if (o.d > 110 || (v > 0.55 && o.d > 24)) { el.style.transform = ''; l.close(); } else el.style.transform = ''; };
-  return html`<div class=${cx('cz-sheet-w', side ? 'is-side' : center ? 'is-center' : 'is-bottom', l.closing && 'is-out', l.cls === 'is-light' && 'is-light-w', l.clear && 'is-clear')} onPointerDown=${(e) => { if (e.target === e.currentTarget && !l.sticky) l.close(); }}><div class=${cx('cz-sheet', 'sz-' + (l.size || 'm'), l.bare && 'is-bare', l.cls)} ref=${box} role="dialog" aria-modal="true" aria-label=${l.title || '面板'} tabindex="-1">${phone && html`<div class="cz-grab" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} />`}${!l.bare && html`<header class="cz-sheet-h">${l.icon && html`<${Tile} n=${l.icon} main />`}${l.sub ? html`<div><h3>${l.title}</h3><small>${l.sub}</small></div>` : html`<h3>${l.title}</h3>`}<span class="sp" />${l.actions?.({ close: l.close })}<${IconBtn} n="x" label="關閉" onClick=${() => l.close()} /></header>`}<div class="cz-sheet-b"><${Guard}>${l.render({ close: l.close })}</${Guard}></div></div></div>`;
+  return html`<div class=${cx('cz-sheet-w', side ? 'is-side' : center ? 'is-center' : 'is-bottom', l.closing && 'is-out', l.cls === 'is-light' && 'is-light-w', l.clear && 'is-clear')} onPointerDown=${(e) => { if (e.target === e.currentTarget && !l.sticky) l.close(); }}><div class=${cx('cz-sheet', 'sz-' + (l.size || 'm'), l.bare && 'is-bare', l.cls)} ref=${box} role="dialog" aria-modal="true" aria-label=${l.title || '面板'} tabindex="-1" onInput=${() => { l.typed = true; }}>${phone && html`<div class="cz-grab" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} />`}${!l.bare && html`<header class="cz-sheet-h">${l.icon && html`<${Tile} n=${l.icon} main />`}${l.sub ? html`<div><h3>${l.title}</h3><small>${l.sub}</small></div>` : html`<h3>${l.title}</h3>`}<span class="sp" />${l.actions?.({ close: l.close })}<${IconBtn} n="x" label="關閉" onClick=${() => l.close()} /></header>`}<div class="cz-sheet-b"><${Guard}>${l.render({ close: l.close })}</${Guard}></div></div></div>`;
 }
 export function Overlays() {
   const list = stack.value;

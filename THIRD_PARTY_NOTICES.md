@@ -1612,6 +1612,7 @@ TBS 官網的角色介紹與日語配音見 [上杉風太郎](https://www.tbs.co
 | [Preact](https://github.com/preactjs/preact)（含 hooks） | 11.3.0 | MIT | 畫面元件（`chizu/vendor/preact.mjs`、`hooks.mjs`） |
 | [Preact Signals](https://github.com/preactjs/signals) | 2.12.0／core 1.15.0 | MIT | 資料變了自動更新畫面（`signals.mjs`、`signals-core.mjs`） |
 | [htm](https://github.com/developit/htm) | 3.1.1 | Apache-2.0 | 用樣板字串寫元件（`htm.mjs`） |
+| [KaTeX](https://github.com/KaTeX/KaTeX) | 0.19.1 | MIT（字型 OFL-1.1） | 筆記裡的數學公式（`chizu/vendor/katex/`，用到公式才載入） |
 | [Lucide](https://lucide.dev/)（部分圖示源自 Feather，MIT） | 1.95.0 | ISC | 全站線條圖示（`chizu/icons/sprite.svg`，由 `tools/chizu-icons/build.mjs` 產生） |
 | [Simple Icons](https://simpleicons.org/) | 16.41.0 | CC0-1.0 | 「連接應用程式」裡的服務標誌（`chizu/icons/brands.svg`）。標誌是各服務自己的商標，只用來指出連的是哪一個服務 |
 | [Inter](https://github.com/rsms/inter) | 5.3.2（Fontsource） | OFL-1.1 | 英文與數字 |

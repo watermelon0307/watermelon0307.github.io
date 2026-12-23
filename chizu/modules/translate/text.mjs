@@ -3,8 +3,7 @@ import { html, useState, useEffect, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { tools } from '../../core/registry.mjs';
-import { canListen, listen } from '../../core/speech.mjs';
-import { Btn, IconBtn, Icon, Seg, Skeleton, menu, popover, pickFiles, toast, copyText, useAsync, useFileDrop, cx } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Seg, Skeleton, menu, popover, pickFiles, toast, copyText, useAsync, useFileDrop, useTalk, cx } from '../../core/ui.mjs';
 import { isRTL, langOf, nameOfLang, readingOf } from './langs.mjs';
 import { TONES, chooseWay, readImage, waysFor } from './engine.mjs';
 import { now, put, run, look, stop, swap, sourceOf, targetOf } from './state.mjs';
@@ -22,9 +21,8 @@ function More({ s }) {
   return html`<div class="tr-more">${more.words.length > 0 && html`<section><h2>逐字對照</h2><${Gloss} words=${more.words} lang=${lang} s=${s} /></section>`}${more.others.length > 0 && html`<section><h2>也可以這樣說</h2><ul>${more.others.map((o) => html`<li key=${o.t}><button type="button" title="換成這個說法" onClick=${() => put({ out: { ...out, text: o.t }, more: { ...more, others: [{ t: out.text, when: '剛剛的說法' }, ...more.others.filter((x) => x !== o)] } })}><b lang=${out.to}>${o.t}</b>${o.when && html`<small>${o.when}</small>`}</button><${IconBtn} n="copy" size="s" label="複製" onClick=${() => copy(o.t)} /></li>`)}</ul></section>`}</div>`;
 }
 function Mic({ lang, onText }) {
-  const live = useRef(null), [on, setOn] = useState(false); useEffect(() => () => live.current?.stop(), []); if (!canListen()) return null;
-  const tap = async () => { if (on) return live.current?.stop(); const before = now.peek().text; try { setOn(true); live.current = await listen({ lang, who: 'translate', onText: (t) => onText((before ? before + ' ' : '') + t) }); await live.current.done; } catch (e) { toast(e.message, { tone: 'warn' }); } finally { setOn(false); live.current = null; } };
-  return html`<${IconBtn} n=${on ? 'square' : 'mic'} label=${on ? '停止聽寫' : '用說的'} on=${on} onClick=${tap} />`;
+  const talk = useTalk({ value: now.value.text, set: onText, who: 'translate', sep: ' ', lang });
+  return talk.can ? html`<${IconBtn} n=${talk.on ? 'square' : 'mic'} label=${talk.on ? '停止聽寫' : '用說的'} on=${talk.on} onClick=${talk.toggle} />` : null;
 }
 export default function Text() {
   const s = now.value, src = sourceOf(s), to = targetOf(s, src), box = useRef(), area = useRef(), [reading, setReading] = useState(false), out = s.out, done = out && !out.part;

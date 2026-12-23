@@ -16,20 +16,39 @@ const FILLER = /(^|[，。？！、；\s])(?:嗯+|呃+|欸+|痾+|那個那個|�
 export function trimFillers(text) { let t = text.replace(FILLER, '$1'); for (const w of DOUBLE) t = t.replace(new RegExp(`(?:${w}[，、\\s]*){2,}(?=${w})`, 'g'), '').replace(new RegExp(`${w}[，、\\s]+${w}`, 'g'), w).replace(new RegExp(`${w}${w}(?=[\\u3400-\\u9fff])`, 'g'), w); return t; }
 
 // ---------- 斷句 ----------
-const TURN = ['但是', '可是', '不過', '所以', '因為', '然後', '而且', '如果', '另外', '接著', '最後', '雖然', '或者', '還有', '例如', '比如說', '同時', '否則', '至於', '首先', '其次', '第一', '第二', '第三', '結果', '後來'];
-const JOINED = /[，、；：。！？,;:.!?\n「『（(\s]$/;
-/** 一口氣說很長時，在轉折的詞前面補逗號。前後都要夠長，才不會切得碎碎的 */
-export function commas(text, min = 5) {
-  let out = '', since = 0, i = 0;
-  while (i < text.length) {
-    const w = TURN.find((x) => text.startsWith(x, i)), prev = out.slice(-1), tail = w ? text.slice(i + w.length) : '';
-    if (w && since >= min && !JOINED.test(out) && HAN.test(prev) && !/[是的和跟與及或不也就才]/.test(prev) && tail.replace(/[，。？！\s]/g, '').length >= 2 && !(w === '還有' && /^沒有/.test(tail)) && !(w === '第一' && /^[次個天名件家]/.test(tail)) && !(/^第[二三]$/.test(w) && /^[次個天名件家]/.test(tail))) { out += '，'; since = 0; }
-    if (w) { out += w; i += w.length; since += w.length; } else { out += text[i]; since = /[，、；：。！？,;:.!?\n]/.test(text[i]) ? 0 : since + 1; i++; }
-  } return out;
+const TURN = ['但是', '可是', '不過', '所以', '因為', '然後', '而且', '如果', '另外', '接著', '最後', '雖然', '或者', '還有', '例如', '比如說', '像是', '同時', '否則', '至於', '首先', '其次', '第一', '第二', '第三', '結果', '後來', '記得', '不需要', '不然'];
+const JOINED = /[，、；：。！？,;:.!?\n「『（(\s]$/, HAN2 = '[\\u3400-\\u9fff]{2}';
+// 換人做事，通常就是另一小句：「小安負責場地我來處理報名表」
+const PERSON = /^(?:(?:我|你|他|她)們?|大家)(?:來|會|想|要|去|再|覺得|負責|打算|可以)/;
+// 前面是這些字，話還沒說完：「讓我來」「因為我想」「下午兩點我們再開」
+const OPENING = /[是的和跟與及或不也就才為以果且後說問訴讓給叫請幫對等換由把被當要還都會沒在點分天午上月日號時候前]$/;
+const AFTER_ASK = new RegExp(`^(?!啡)${HAN2}`), AFTER_NE = new RegExp(`^(?![喃絨])${HAN2}`), YES = /^(?:好|可以|沒問題|對啊)$/;
+// 事情說完才補期限：「我來處理報名表週五以前弄好」
+const DUE = /^(?:(?:這|下)?(?:週|星期|禮拜)[一二三四五六日天]|明天|後天|月底)(?:以|之)前/;
+/** 這幾個詞後面接這些字時不是轉折：「還有沒有」「第一次」「第二個月」 */
+const notTurn = (w, tail) => (w === '還有' && /^沒有/.test(tail)) || (/^第[一二三]$/.test(w) && /^(?:[次天名件家]|個(?![是就]))/.test(tail));
+/** 說到這裡要不要先斷一下 → 要補的標點，不用就是空的。bit 是上一個標點之後說的，word 是接下來的轉折詞 */
+function breakAt(bit, rest, word, min) {
+  if (!HAN.test(bit.slice(-1))) return '';
+  if (/嗎$/.test(bit) && AFTER_ASK.test(rest)) return '？';
+  if (/[^呢]呢$/.test(bit) && AFTER_NE.test(rest)) return '，';
+  if ((YES.test(bit) && /^[我那]/.test(rest)) || (/[好完到過成對懂]了$/.test(bit) && /^(?:[我你他她]|大家)/.test(rest) && bit.length > 3)) return '，';
+  if (bit.length < min || OPENING.test(bit)) return '';
+  if (PERSON.test(rest) || (bit.length > 6 && DUE.test(rest) && !/^[把將]/.test(bit))) return '，';
+  const tail = word ? rest.slice(word.length) : ''; return word && !notTurn(word, tail) && tail.replace(/[，。？！\s]/g, '').length >= 2 ? '，' : '';
 }
-const ASK = /(嗎|呢|吧|沒有|好不好|對不對|行不行|可不可以|是不是|要不要|能不能|會不會|有沒有)$/, ASK_IN = /(什麼|怎麼|為什麼|為何|哪裡|哪個|哪一|誰|多少|幾點|幾個|多久|是不是|要不要|能不能|會不會|有沒有|好不好|可不可以|何時)/, TELL = /(不知道|想知道|看看|不管|無論|記得|告訴|問問|研究|決定|討論|想想|了解|說明|沒什麼|什麼都|怎麼都|誰都)/, ASK_EN = /^(what|why|how|who|when|where|which|do|does|did|is|are|am|can|could|would|will|should|have|has)\b/i;
+/** 一口氣說很長時，在換了一小句的地方補逗號。前後都要夠長，才不會切得碎碎的 */
+export function commas(text, min = 5) {
+  let out = '', bit = '', i = 0;
+  while (i < text.length) {
+    const rest = text.slice(i), word = TURN.find((x) => rest.startsWith(x)), dot = JOINED.test(out) ? '' : breakAt(bit, rest, word, min), take = word || text[i];
+    if (dot) { out += dot; bit = ''; } out += take; i += take.length; bit = /[，、；：。！？,;:.!?\n]$/.test(take) ? '' : bit + take;
+  }
+  return out;
+}
+const ASK = /(嗎|呢|吧|沒有|好不好|對不對|行不行|可不可以|是不是|要不要|能不能|會不會|有沒有)$/, ASK_IN = /(什麼|怎麼|為什麼|為何|哪裡|哪個|哪一|誰|多少|幾點|幾個|多久|是不是|要不要|能不能|會不會|有沒有|好不好|可不可以|何時)/, TELL = /(不知道|想知道|看看|不管|無論|記得|告訴|問問|研究|決定|討論|想想|了解|說明|沒什麼|什麼都|怎麼都|誰都|(?:問|確認)(?!題)[^，。？]{1,8}(?:有沒有|要不要|能不能|會不會|是不是|可不可以|什麼|幾|誰|哪|多少))/, ASK_EN = /^(what|why|how|who|when|where|which|do|does|did|is|are|am|can|could|would|will|should|have|has)\b/i;
 /** 這句是不是在問 */
-export function isAsk(s) { const t = s.trim().replace(/[，。？！\s]+$/, ''); if (!t) return false; if (!HAN.test(t)) return ASK_EN.test(t.replace(/^(?:so|and|but|ok|okay)\s+/i, '')); if (/吧$/.test(t)) return ASK_IN.test(t); if (/沒有$/.test(t)) return /有.+沒有$|了沒有$/.test(t); return ASK.test(t) || (ASK_IN.test(t) && !TELL.test(t) && t.length < 32); }
+export function isAsk(s) { const t = s.trim().replace(/[，。？！\s]+$/, ''); if (!t) return false; if (!HAN.test(t)) return ASK_EN.test(t.replace(/^(?:so|and|but|ok|okay)\s+/i, '')); if (/吧$/.test(t)) return ASK_IN.test(t); if (/沒有$/.test(t)) return /有.+沒有$|了沒有$/.test(t); return (ASK.test(t) && !/(?:問|確認)(?!題)[^，。？]{1,8}(?:有沒有|要不要|能不能|會不會|是不是)$/.test(t)) || (ASK_IN.test(t) && !TELL.test(t) && t.length < 32); }
 
 const lastLine = (t) => t.slice(t.lastIndexOf('\n') + 1), lastBit = (t) => /(?:[^，。？！!?；;\n.]|\.(?=\S))*$/.exec(t)[0], sinceStop = (t) => /[^。？！!?\n]*$/.exec(t)[0];
 const upper = (s) => s.replace(/^(\s*)([a-z])/, (_, a, b) => a + b.toUpperCase());
@@ -42,9 +61,22 @@ export function clean(seg, { tidy = true } = {}) {
 /** 把一句接到已經有的文字後面。gap 是跟上一句隔了幾秒；turn 是多人模式，停久一點就換一段 */
 export function append(text, seg, gap = Infinity, { tidy = true, turn = false } = {}) {
   const s = clean(seg, { tidy }); if (!s) return text; const base = text.replace(/[ \t]+$/, ''); if (!base || /\n$/.test(base)) return base + (tidy ? upper(s) : s); if (!tidy) return base + (AZ.test(base.slice(-1)) && AZ.test(s[0]) ? ' ' : '') + s;
-  const last = base.slice(-1), latin = AZ.test(last) && !HAN.test(lastBit(base)), para = lastLine(base), long = sinceStop(base).length, fresh = (turn && gap > 1.8) || (gap > 4 && para.length > 50) || (gap > 8 && para.length > 12);
-  let dot = ''; if (!ANY.test(base) && !/^[，。？！、；：\n]/.test(s)) dot = isAsk(lastBit(base)) ? (latin ? '?' : '？') : fresh || gap > 1.6 || long > 60 ? (latin ? '.' : '。') : latin ? '' : '，';
-  if (fresh && dot === '，') dot = '。'; if (fresh) return base + dot + '\n' + upper(s); const glue = latin || (AZ.test(last) && AZ.test(s[0])) ? ' ' : ''; return base + dot + (dot && dot !== '，' && latin ? ' ' + upper(s) : glue + s);
+  const para = lastLine(base), fresh = (turn && gap > 1.8) || (gap > 4 && para.length > 50) || (gap > 8 && para.length > 12), dot = /^[，。？！、；：\n]/.test(s) ? '' : dotAfter(base, gap, fresh);
+  if (fresh) return base + dot + '\n' + upper(s);
+  const last = base.slice(-1), latin = isLatin(base), glue = latin || (AZ.test(last) && AZ.test(s[0])) ? ' ' : ''; return base + dot + (dot && dot !== '，' && latin ? ' ' + upper(s) : glue + s);
+}
+const isLatin = (t) => AZ.test(t.slice(-1)) && !HAN.test(lastBit(t));
+/** 這一句後面該補什麼標點：看是不是在問、停了多久、已經說了多長 */
+function dotAfter(base, gap, fresh) {
+  if (ANY.test(base)) return ''; const latin = isLatin(base); if (isAsk(lastBit(base))) return latin ? '?' : '？';
+  return fresh || gap > 1.6 || sinceStop(base).length > 60 ? (latin ? '.' : '。') : latin ? '' : '，';
+}
+/** 錄音的逐字稿：每一句補上標點，時間不動。lines 是 [{ t, end, text }] */
+export function punctuate(lines) {
+  let said = ''; return lines.map((l, i) => {
+    const text = l.text.trim(), next = lines[i + 1]; if (!text) return l; said = sinceStop(said + text);
+    const dot = next ? dotAfter(said, next.t - (l.end ?? l.t), false) : finish(said).slice(said.length); said += dot; return { ...l, text: text + dot };
+  });
 }
 /** 停下來時補最後的標點；只有幾個字的（買牛奶）不補 */
 export function finish(text, { tidy = true } = {}) { const t = text.replace(/\s+$/, ''); if (!tidy || !t || ANY.test(t)) return t; const bit = lastBit(t), latin = !HAN.test(bit); if (isAsk(bit)) return t + (latin ? '?' : '？'); return t.length > 14 || /[。？！]/.test(t) ? t + (latin ? '.' : '。') : t.replace(/，$/, ''); }

@@ -6,7 +6,7 @@ import { Trace, tiltOf, widthOf, radiusOf, brushOf, lengthOf } from './pens.mjs'
 import { Live } from './paint.mjs';
 import { makeStroke, rub, inLoop, strokeAt, boxOfAll } from './strokes.mjs';
 import { shapeFrom } from './shapes.mjs';
-import { editText } from './select.mjs';
+import { editText, capture } from './select.mjs';
 
 const HOLD = 460, PALM = 110, mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }), gap = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 const scrollerOf = (n) => { for (let p = n.parentElement; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return p; return document.scrollingElement; };
@@ -30,6 +30,9 @@ export class Hand {
   mode() { if (!this.sheet.opt.readOnly) this.sheet.host.style.touchAction = this.fingerDraws() ? 'none' : 'pan-x pan-y'; }
   sawPen() { if (settings.peek('ink.pen')) return; settings.set('ink.pen', true); this.mode(); this.sheet.opt.onPen?.(); }
 
+  // 手指第一次寫不出字的時候才說明，只說一次
+  explain() { if (settings.peek('ink.told') || settings.peek('ink.finger', 'auto') !== 'auto') return; settings.set('ink.told', true); this.sheet.opt.onFinger?.(); }
+
   // ---------- 一筆 ----------
   toolFor(e) {
     const { sheet } = this; if (sheet.opt.readOnly || sheet.tapOnly) return { kind: 'tap' };
@@ -42,11 +45,12 @@ export class Hand {
     if (pen) this.sawPen();
     if (this.active) { if (!pen || this.active.pen) return; this.drop(); }
     const tool = this.toolFor(e); if (!pen && !touch && e.button !== 0) return;
+    if (touch && tool.kind === 'draw' && !this.fingerDraws()) this.explain();
     if (touch && tool.kind !== 'tap' && (!this.fingerDraws() || this.fingers > 1 || Math.max(e.width || 0, e.height || 0) > PALM)) return;
     const typing = document.activeElement; if (typing && typing !== document.body && /^(INPUT|TEXTAREA)$/.test(typing.tagName)) typing.blur();
     sheet.rect = sheet.host.getBoundingClientRect(); const at = sheet.locate(e.clientX, e.clientY); if (!at) { sheet.rect = null; sheet.selection?.close(); return; }
     if (tool.kind !== 'tap') { stop(e); sheet.host.focus?.({ preventScroll: true }); }
-    try { sheet.host.setPointerCapture(e.pointerId); } catch { /* 有些瀏覽器在筆剛離開時會丟錯 */ }
+    capture(sheet.host, e);
     if (tool.kind !== 'lasso') sheet.selection?.close();
     this.settle(); if (sheet.wet.stale || !sheet.wet.box) sheet.wet.place(sheet.visible(), sheet.dpr);
     this.active = this[tool.kind](e, at, tool); Object.assign(this.active, { id: e.pointerId, pen, raws: 0 }); if ('onpointerrawupdate' in window) sheet.host.addEventListener('pointerrawupdate', this.raw);

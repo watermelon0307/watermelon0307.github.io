@@ -54,5 +54,5 @@ export function wallMenu(s, pane) {
 }
 const PAPER_BACK = { cream: '#fbf4e4', glass: '#eef0f4', swiss: '#f1f1ee', polaroid: '#eae6df', vintage: '#cfbb97', liquid: '#dfe3f3' }, NIGHT_BACK = { cream: '#26221b', glass: '#1c1d22', swiss: '#121213', polaroid: '#232120', vintage: '#352b1f', liquid: '#171c2e' };
 export async function saveImage(s) {
-  const t = toast('正在存成圖片…', { ms: 60000 }); try { const look = s.wall.look || 'cream', r = await s.surface.exportPNG({ scale: 2, background: (s.night.peek() ? NIGHT_BACK : PAPER_BACK)[look], padding: 48 }); download(r.blob, titleOf(s.wall) + '.png'); toast(r.warnings[0] || '存好了', { icon: 'download' }); } catch (e) { console.error(e); toast(e.message || '圖片存不出來，縮小範圍再試一次', { tone: 'bad' }); } finally { t?.close?.(); }
+  const t = toast('正在存成圖片…', { ms: 60000 }); try { const look = s.wall.look || 'cream', r = await s.surface.exportPNG({ scale: 2, background: (s.night.peek() ? NIGHT_BACK : PAPER_BACK)[look], padding: 48 }); download(r.blob, titleOf(s.wall) + '.png'); toast(r.warnings[0] || '存好了', { icon: 'download' }); } catch (e) { console.error(e); toast(e.message || '圖片存不出來，縮小範圍再試一次', { tone: 'bad' }); } finally { t(); }
 }

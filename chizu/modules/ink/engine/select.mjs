@@ -4,6 +4,8 @@ import { drawStroke, orderOf } from './paint.mjs';
 import { el } from './sheet.mjs';
 import { clamp } from '../../../canvas/geom.mjs';
 
+/** 之後的移動都送到 node。有些瀏覽器在筆剛離開時會丟錯，那一下沒抓到也沒關係 */
+export const capture = (node, e) => { try { node.setPointerCapture(e.pointerId); } catch { /* 筆已經離開 */ } };
 const CORNERS = [['nw', 0, 0], ['ne', 1, 0], ['sw', 0, 1], ['se', 1, 1]];
 export class Selection {
   constructor(sheet, id, items) {
@@ -23,7 +25,7 @@ export class Selection {
   get rect() { const { x, y, w, h } = this.box, { dx, dy, k, ox, oy } = this.m, s = this.sheet.spot.get(this.id), u = this.sheet.unit; return s ? { x: s.left + (ox + (x - ox) * k + dx) * u, y: s.top + (oy + (y - oy) * k + dy) * u, w: w * k * u, h: h * k * u } : { x: 0, y: 0, w: 0, h: 0 }; }
   place() { const r = this.rect; Object.assign(this.el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); }
   down(e) {
-    if (e.pointerType === 'mouse' && e.button) return; e.ikTaken = true; e.preventDefault(); this.el.setPointerCapture(e.pointerId); const p = this.sheet.toPage(this.id, e.clientX, e.clientY), c = CORNERS.find((x) => x[0] === e.target.dataset?.c), b = this.box;
+    if (e.pointerType === 'mouse' && e.button) return; e.ikTaken = true; e.preventDefault(); capture(this.el, e); const p = this.sheet.toPage(this.id, e.clientX, e.clientY), c = CORNERS.find((x) => x[0] === e.target.dataset?.c), b = this.box;
     this.drag = { pid: e.pointerId, p, corner: c && { ox: b.x + (c[1] ? 0 : b.w), oy: b.y + (c[2] ? 0 : b.h) } }; this.el.classList.add('is-drag');
   }
   move(e) {

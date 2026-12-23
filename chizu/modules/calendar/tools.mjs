@@ -3,6 +3,7 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { snapshot } from '../../core/versions.mjs';
+import { has } from '../../core/find.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { occurrences, editEvent, dropEvent, scheduleOpts, calTz, loadOn } from '../../core/agenda.mjs';
 import { today, addDays, addMinutes, diffDays, diffMinutes, nowISO, fmtDuration } from '../../core/time.mjs';
@@ -112,9 +113,9 @@ async function get_event(args, ctx) {
   const o = await which(args, ctx), e = o.event, facts = [sayWhen(o), e.location && `在 ${e.location}`, e.participants?.length && `和 ${e.participants.map((p) => p.name).join('、')}`, e.checklist?.length && `要準備：${e.checklist.map((c) => c.title).join('、')}`, e.description].filter(Boolean);
   const { links, version, ...data } = e; return { message: `${name(o)}\n${lines(facts)}`, data: { ...data, date: o.originalDate, startAt: o.startAt, endAt: o.endAt }, ids: [e.id], open: `#/calendar/${o.date}/${e.id}` };
 }
-const inText = (e, q) => [e.title, e.location, e.description, ...(e.participants || []).map((p) => p.name), ...(e.checklist || []).map((c) => c.title), ...(e.tags || [])].join(' ').toLowerCase().includes(q);
+const wordsIn = (e) => [e.title, e.location, e.description, ...(e.participants || []).map((p) => p.name), ...(e.checklist || []).map((c) => c.title), ...(e.tags || [])];
 function search_events({ query, from = today(), to, category, status, upcoming, limit = 30 }) {
-  const q = String(query || '').trim().toLowerCase(), until = to && to >= from ? to : addDays(from, q ? 180 : 7); let l = occurrences(from, until, { all: true }).filter((o) => (status ? o.event.status === status : o.event.status !== 'cancelled') && (!category || o.event.category === category) && (!q || inText(o.event, q)));
+  const q = String(query || '').trim(), until = to && to >= from ? to : addDays(from, q ? 180 : 7); let l = occurrences(from, until, { all: true }).filter((o) => (status ? o.event.status === status : o.event.status !== 'cancelled') && (!category || o.event.category === category) && (!q || has(wordsIn(o.event), q)));
   if (upcoming) l = l.filter((o) => (o.allDay ? o.endAt >= today() : Date.parse(o.endAt) > Date.now())); const some = l.slice(0, Math.max(1, limit)), range = from === until ? sayDay(from) : `${sayDay(from, { plain: true })} 到 ${sayDay(until, { plain: true })}`;
   if (!l.length) return { message: q ? `${range}沒有和「${query}」有關的日程。` : `${range}沒有排事情。`, data: [] };
   return { message: some.length === 1 ? `${name(some[0])}${sayWhen(some[0])}${some[0].event.location ? `，在 ${some[0].event.location}` : ''}` : `${range}有 ${l.length} 個日程：\n${lines(some.map((o) => `${sayWhen(o)}　${titleOf(o.event)}${o.event.location ? `（${o.event.location}）` : ''}`))}`, data: some.map(brief), ids: [...new Set(some.map((o) => o.event.id))], open: `#/calendar/${some[0].date}` };
@@ -184,7 +185,7 @@ async function rearrange_schedule(args, ctx) {
   if (byUser(ctx) && !ctx?.quiet) { const a = isoToZoned(args.from, calTz()), b = isoToZoned(args.until, calTz()); await openPlan('rearrange', { date: a?.date, from: a?.time, until: b?.time }); return { message: '' }; } const r = await awayPlan(args); if (!r.moves.length) return { message: r.summary || '這段時間沒有可以挪的。', data: { moved: 0 } };
   const { applyMoves } = await import('./extras/chain.mjs'); applyMoves(r.moves, `重新安排 ${r.moves.length} 件`); return { message: `已挪 ${r.moves.length} 件：\n${lines(r.moves.map((m) => `${m.title}　改到 ${sayStart(m.to.startAt)}`))}${r.kept.some((k) => k.blocked) ? `\n固定的沒有動：${r.kept.filter((k) => k.blocked).map((k) => k.title).join('、')}` : ''}`, ids: r.moves.map((m) => m.id) };
 }
-const shiftList = ({ query, from = today(), to }) => { const q = String(query || '').toLowerCase(); return occurrences(from, to && to >= from ? to : addDays(from, query ? 180 : 6)).filter((o) => !o.event.locked && o.event.status !== 'done' && (!q || titleOf(o.event).toLowerCase().includes(q))); };
+const shiftList = ({ query, from = today(), to }) => occurrences(from, to && to >= from ? to : addDays(from, query ? 180 : 6)).filter((o) => !o.event.locked && o.event.status !== 'done' && has(titleOf(o.event), query));
 async function shift_events(args, ctx) {
   const { days = 0, minutes = 0 } = args, l = shiftList(args); if (!days && !minutes) fail('要說往前還是往後挪多久。'); if (!l.length) fail('這段時間沒有符合的日程。'); if (l.length > 300) fail(`一共有 ${l.length} 個，太多了，先縮小日期範圍。`);
   const { shiftMany } = await import('./plan/batch.mjs'); shiftMany(l, { days, minutes }); return { message: `已把 ${l.length} 個日程${days + minutes / 1440 > 0 ? '往後' : '往前'}挪 ${days ? `${Math.abs(days)} 天` : fmtDuration(Math.abs(minutes))}`, ids: [...new Set(l.map((o) => o.event.id))] };

@@ -48,13 +48,14 @@ function longer(word, ids, notes) {
 const HEAD = 46, EDGE = 24;
 /** 一堆一塊，塊裡排整齊，塊和塊再排成接近畫面比例的一大片。回 { spots:Map(id→{x,y}), zones:[{key,title,color,x,y,w,h,ids}] } */
 export function layoutGroups(groups, sizeOf, { air = 24, ratio = 1.5, at = { x: 0, y: 0 } } = {}) {
-  const spots = new Map(), blocks = groups.filter((g) => g.ids.length).map((g) => {
+  const spots = new Map(); if (!groups.some((g) => g.ids.length)) return { spots, zones: [] }; const blocks = groups.filter((g) => g.ids.length).map((g) => {
     const size = g.ids.map((id) => ({ id, ...sizeOf(id) })), cols = Math.max(1, Math.ceil(Math.sqrt(size.length * 1.15))), cw = Math.max(...size.map((s) => s.w)) + air, high = Array(cols).fill(0), cells = [];
     for (const s of size) { const c = high.indexOf(Math.min(...high)); cells.push({ id: s.id, x: c * cw + (cw - air - s.w) / 2, y: high[c] }); high[c] += s.h + air; }
     return { ...g, cells, w: Math.min(cols, size.length) * cw - air + EDGE * 2, h: Math.max(...high) - air + HEAD + EDGE };
   });
-  const area = blocks.reduce((n, b) => n + (b.w + 40) * (b.h + 40), 0), wide = Math.max(...blocks.map((b) => b.w), Math.sqrt(area * ratio)), rows = []; let row = null;
-  for (const b of blocks) { if (!row || row.w + b.w > wide) rows.push(row = { w: 0, h: 0, list: [] }); b.x = row.w; row.w += b.w + 40; row.h = Math.max(row.h, b.h); row.list.push(b); }
+  // 試幾種寬度，挑排出來最接近畫面比例的：電腦上是橫的一排，手機上是直的
+  const most = Math.max(...blocks.map((b) => b.w)), side = Math.sqrt(blocks.reduce((n, b) => n + (b.w + 40) * (b.h + 40), 0) * ratio), shelve = (wide) => { const out = []; let row = null; for (const b of blocks) { if (!row || row.w + b.w > wide) out.push(row = { w: 0, h: 0, list: [] }); row.list.push([b, row.w]); row.w += b.w + 40; row.h = Math.max(row.h, b.h); } return out; }, off = (rows) => Math.abs(Math.log((Math.max(...rows.map((r) => r.w - 40)) / rows.reduce((n, r) => n + r.h + 40, -40)) / ratio));
+  const rows = [1, 1.2, 1.45, 1.75, 2.2].map((k) => shelve(Math.max(most, side * k))).sort((x, y) => off(x) - off(y))[0]; for (const r of rows) r.list = r.list.map(([b, x]) => { b.x = x; return b; });
   const W = Math.max(0, ...rows.map((r) => r.w - 40)), H = rows.reduce((n, r) => n + r.h + 40, -40); let y = at.y - H / 2;
   for (const r of rows) { for (const b of r.list) { b.x += at.x - W / 2; b.y = y; for (const c of b.cells) spots.set(c.id, { x: Math.round(b.x + EDGE + c.x), y: Math.round(b.y + HEAD + c.y) }); } y += r.h + 40; }
   return { spots, zones: blocks.map(({ cells, x, y: top, w, h, ...g }) => ({ ...g, x: Math.round(x), y: Math.round(top), w: Math.round(w), h: Math.round(h) })) };

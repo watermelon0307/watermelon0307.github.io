@@ -14,10 +14,12 @@ async function small(blob, r) {
   const img = await createImageBitmap(blob), k = Math.min(1, 360 / Math.min(img.width, img.height)), w = Math.max(1, Math.round(img.width * k)), h = Math.max(1, Math.round(img.height * k)), c = Object.assign(document.createElement('canvas'), { width: Math.min(w, 900), height: Math.min(h, 900) }); if (!aboutOf(r.id).w) setAbout(r.id, { w: img.width, h: img.height });
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h); img.close?.(); const alpha = /^(png|webp|avif)$/.test(r.ext); return new Promise((ok) => c.toBlob(ok, alpha ? 'image/png' : 'image/jpeg', 0.82));
 }
+// 有些程式存的 PSD 沒有附小圖，就拿裡面的合成圖自己縮
+async function fromPsd(b) { const m = await import('./bits.mjs'), p = await m.readPsd(b); if (p.thumb) return p.thumb; const x = await m.psdPixels(b, p, 480); if (!x) return null; const c = Object.assign(document.createElement('canvas'), { width: x.w, height: x.h }); c.getContext('2d').putImageData(new ImageData(x.data, x.w, x.h), 0, 0); return new Promise((ok) => c.toBlob(ok, 'image/png')); }
 async function make(r) {
   if (r.obj?.cover) return blobs.url(r.obj.cover); if (r.type === 'image' && (r.size < 160e3 || /^(svg|gif|ico)$/.test(r.ext))) return blobs.url(r.id);
   const old = await thumbOf(r.id); if (old instanceof Blob) return URL.createObjectURL(old); const b = await blobs.blob(r.id); if (!b) return null;
-  const t = r.type === 'image' ? await small(b, r) : r.ext === 'pdf' ? await (await import('./pdf.mjs')).pdfCover(b) : (await (await import('./bits.mjs')).readPsd(b)).thumb; if (!t) return null; keepThumb(r.id, t); return URL.createObjectURL(t);
+  const t = r.type === 'image' ? await small(b, r) : r.ext === 'pdf' ? await (await import('./pdf.mjs')).pdfCover(b) : await fromPsd(b); if (!t) return null; keepThumb(r.id, t); return URL.createObjectURL(t);
 }
 export function Thumb({ r, big }) {
   const ref = useRef(), [u, set] = useState(urls.get(r.id) || null), t = typeInfo(r.type);

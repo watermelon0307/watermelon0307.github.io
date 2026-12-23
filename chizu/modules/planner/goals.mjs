@@ -1,8 +1,8 @@
 // 目標：每一層有哪幾個、做到哪裡（由連著的待辦、習慣、數字自動算）、照現在的速度什麼時候會到。
 // goal 除了共用欄位，另外有：start 開始日、order、log [[日期, 數字]]、
 //   measure { by:'tasks'|'number'|'habit'|'minutes', start, target, current, unit, habitId }；keyResults 的每一項也有同樣的 by、log。
+//   待辦的 krId：這件算在哪一個關鍵結果。
 import { store } from '../../core/store.mjs';
-import { wasDoneOn } from '../../core/agenda.mjs';
 import { today, addDays, diffDays, dateOf, fmtShort, nowISO } from '../../core/time.mjs';
 import { shortId } from '../../core/id.mjs';
 import { rangeOf, periodOf } from './periods.mjs';
@@ -26,6 +26,10 @@ export function tasksOf(goalId) {
   return sorted(list.filter((t) => !ids.has(t.parentId)));
 }
 export const projectsOf = (goalId) => store.all('project', { archived: false }).filter((p) => p.goalId === goalId);
+// 只有一個結果是看「做完的事」時，沒有特別分的待辦都算它的；有好幾個才要一件一件分
+const soleKR = (g) => { const l = (g.keyResults || []).filter((k) => k.by === 'tasks'); return l.length === 1 ? l[0].id : null; };
+export const krOf = (g, t) => ((g.keyResults || []).some((k) => k.id === t.krId) ? t.krId : soleKR(g));
+export const tasksOfKR = (g, krId) => tasksOf(g.id).filter((t) => krOf(g, t) === krId);
 
 // ---------- 做到哪裡 ----------
 export const spanOf = (g) => { const r = rangeOf(g.level, g.period), start = g.start || dateOf(g.createdAt || today()); return { from: start > r.from ? start : r.from, to: g.due || r.to }; };
@@ -37,21 +41,20 @@ function trail(g, m) {
   const from = startOf(g), add = (rows) => { let sum = 0; return rows.filter(([d]) => d).sort((a, b) => a[0].localeCompare(b[0])).map(([d, n]) => [d, (sum += n)]); };
   if (m.by === 'number') return (m.log || []).slice().sort((a, b) => a[0].localeCompare(b[0])).map(([d, v]) => [d, v - (m.start || 0)]);
   if (m.by === 'habit') { const h = store.get(m.habitId); return add(Object.entries(h?.logs || {}).filter(([d, n]) => d >= from && n > 0).map(([d, n]) => [d, +n])); }
-  const tasks = tasksOf(g.id).filter((t) => !m.krOnly || t.krId === m.id);
   if (m.by === 'minutes') {
-    const ids = new Set(tasks.map((t) => t.id)), ps = new Set(projectsOf(g.id).map((p) => p.id));
-    return add(store.all('session').filter((s) => (ids.has(s.taskId) || ps.has(s.projectId)) && dateOf(s.startAt) >= from).map((s) => [dateOf(s.startAt), (s.minutes || 0) / 60]));
+    const ids = new Set(tasksOf(g.id).map((t) => t.id)), ps = new Set(projectsOf(g.id).map((p) => p.id));
+    return add(store.all('session').filter((s) => s.type !== 'break' && s.startAt && (ids.has(s.taskId) || ps.has(s.projectId)) && dateOf(s.startAt) >= from).map((s) => [dateOf(s.startAt), (s.minutes || 0) / 60]));
   }
-  return add(tasks.filter((t) => !isOpen(t)).map((t) => [doneDay(t), 1]));
+  return add((m.krOnly ? tasksOfKR(g, m.id) : tasksOf(g.id)).filter((t) => !isOpen(t)).map((t) => [doneDay(t), 1]));
 }
 /** 一個衡量方式現在做到多少 → { value, total, ratio, unit } */
 function reach(g, m) {
-  if (m.by === 'tasks') { const l = tasksOf(g.id).filter((t) => !m.krOnly || t.krId === m.id), done = l.filter((t) => !isOpen(t)).length; return { value: done, total: l.length, ratio: l.length ? done / l.length : 0, unit: '件' }; }
+  if (m.by === 'tasks') { const l = m.krOnly ? tasksOfKR(g, m.id) : tasksOf(g.id), done = l.filter((t) => !isOpen(t)).length; return { value: done, total: l.length, ratio: l.length ? done / l.length : 0, unit: '件' }; }
   const total = (m.target ?? 0) - (m.start || 0), value = m.by === 'number' ? (m.current ?? m.start ?? 0) - (m.start || 0) : trail(g, m).at(-1)?.[1] || 0;
   return { value, total, ratio: total ? Math.max(0, Math.min(1, value / total)) : 0, unit: m.by === 'minutes' ? '小時' : m.unit || (m.by === 'habit' ? '次' : '') };
 }
 const neat = (n) => (Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString('en-US');
-export const amount = (m, r) => (m.by === 'tasks' ? `${r.value} / ${r.total} 件` : m.by === 'number' ? `${neat(m.current ?? m.start ?? 0)} / ${neat(m.target ?? 0)}${r.unit ? ' ' + r.unit : ''}` : `${neat(r.value)} / ${neat(r.total)} ${r.unit}`);
+export const amount = (m, r) => (m.by === 'tasks' ? (r.total ? `${r.value} / ${r.total} 件` : '還沒有要做的事') : m.by === 'number' ? `${neat(m.current ?? m.start ?? 0)} / ${neat(m.target ?? 0)}${r.unit ? ' ' + r.unit : ''}` : `${neat(r.value)} / ${neat(r.total)} ${r.unit}`);
 
 export const krView = (g, k) => { const m = { ...k, by: k.by || 'number', krOnly: true }, r = reach(g, m); return { ...r, text: amount(m, r) }; };
 /** → { ratio 0～1, text, parts, empty }。有關鍵結果看關鍵結果；有自己的衡量方式就用它；都沒有就看底下的目標和待辦做完幾件 */
@@ -120,6 +123,7 @@ export function moveGoal(id, level, period) { const g = store.peek(id); return g
 export function finishGoal(id, on = true) { return setGoal(id, on ? { status: 'done', doneAt: nowISO() } : { status: 'active', doneAt: null }, on ? '目標完成' : '目標改回進行中'); }
 export const newKR = (f = {}) => ({ id: shortId(6), title: '', by: 'number', start: 0, target: 10, current: 0, unit: '', log: [], ...f });
 export const setKR = (g, krId, patch) => setGoal(g.id, { keyResults: g.keyResults.map((k) => (k.id === krId ? { ...k, ...patch } : k)) }, '修改關鍵結果');
+export const dropKR = (g, krId) => store.tx('拿掉關鍵結果', () => { tasksOf(g.id).filter((t) => t.krId === krId).forEach((t) => store.update(t.id, { krId: null })); setGoal(g.id, { keyResults: g.keyResults.filter((k) => k.id !== krId) }); });
 // 同一天記兩次，留後面那一次
 const note = (log, value, day) => [...(log || []).filter(([d]) => d !== day), [day, value]].sort((a, b) => a[0].localeCompare(b[0])).slice(-400);
 /** 記下現在的數字：krId 有給就記在那個關鍵結果 */
@@ -133,4 +137,3 @@ export function findGoal(q) {
   const s = String(q || '').trim().toLowerCase(), byId = goalOf(q); if (byId) return byId; if (!s) return null;
   const l = goals(); return l.find((g) => g.title.toLowerCase() === s) || l.find((g) => g.title.toLowerCase().includes(s)) || null;
 }
-export const doneOn = wasDoneOn;

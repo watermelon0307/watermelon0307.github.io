@@ -108,7 +108,7 @@ function readAfter(s, i, env) {
 const R_PASSED = R`過後$`;
 
 const SOMEDAY = Y`改天(?:再[約說看喬議聊](?=$|[\s,。!]))?|哪天|哪一天|過幾天|過陣子|[找挑抓排]${N}天|找一?天|找個?(?:時間|空檔|空)|找空閒時間|有空的?時候?|有空再?|近期|這幾天|最近`, IS_FIND = R`找`;
-const readSomeday = (s, i) => { const m = at(SOMEDAY, s, i); return m && token('someday', i, i + m[0].length, { find: IS_FIND.test(m[0]) }); };
+const readSomeday = (s, i) => { const m = at(SOMEDAY, s, i); if (!m || (/^有空/.test(m[0]) && /[沒没]/.test(s[i - 1] || ''))) return null; return token('someday', i, i + m[0].length, { find: IS_FIND.test(m[0]) }); };          // 「問他有沒有空」不是說改天
 
 // ---- 幾月幾號 ----
 const FULL = Y`(\d{4})\s?[-/.年]\s?(${N})\s?[-/.月]\s?(${N})[日號]?(?!\d)`, FULL_HAN = Y`([一二][〇零一二三四五六七八九]{3})年(${N})月(${N})[日號]?`;

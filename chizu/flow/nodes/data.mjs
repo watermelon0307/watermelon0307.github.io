@@ -2,6 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { kindInfo } from '../../core/registry.mjs';
 import { occurrences, gapsOn, openTasks, tasksOn, isTaskOpen, isLate, byUrgency } from '../../core/agenda.mjs';
+import { has } from '../../core/find.mjs';
 import { CATEGORIES, catName } from '../../core/kinds.mjs';
 import { today, addDays, daysOf, dateOf, timeOf, toISO, fmtDuration, startOfWeek } from '../../core/time.mjs';
 import { defineNode } from '../registry.mjs';
@@ -29,8 +30,8 @@ defineNode({
   outputs: [{ id: 'events', name: '行程清單', type: 'list', sample: EVENTS }, { id: 'count', name: '幾個行程', type: 'number', sample: 2 }, { id: 'text', name: '排好的文字', type: 'longtext', sample: '今天有 2 個行程\n- 10:30 – 11:30　專案週會（線上會議）\n- 16:00 – 17:00　日文複習' }],
   perm: 'calendar.read', summary: (p) => [rangeName(p), p.category && catName(p.category), p.query && `「${show(p.query)}」`].filter(Boolean).join('・') + '的行程',
   run: async ({ params: p }) => {
-    const [from, to] = daySpan(p.range, p), q = String(p.query || '').trim().toLowerCase();
-    const rows = occurrences(from, to).filter((o) => (!p.category || o.event.category === p.category) && (!q || `${o.event.title} ${o.event.description || ''}`.toLowerCase().includes(q))).map(eventRow);
+    const [from, to] = daySpan(p.range, p), q = String(p.query || '').trim();
+    const rows = occurrences(from, to).filter((o) => (!p.category || o.event.category === p.category) && (!q || has([o.event.title, o.event.description], q))).map(eventRow);
     return { events: rows, count: rows.length, text: eventsText(rows, p, from, to) };
   }
 });

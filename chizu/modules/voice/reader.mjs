@@ -1,0 +1,51 @@
+// 朗讀：一句一句唸，知道唸到哪，可以跳、可以換聲音和速度，離開頁面也繼續。
+//   read({ text, title, titled 第一行就是標題, noteId, at })；reading：null 或 { title, titled, text, parts:[{at,len}], i, state:'on'|'held', sleep:{ until }|{ end:true }|null }
+import { signal } from '../../core/lib.mjs';
+import { settings } from '../../core/settings.mjs';
+import { speak, stopSpeak, voices } from '../../core/speech.mjs';
+import { toast } from '../../core/ui.mjs';
+
+export const reading = signal(null);
+const set = (p) => { if (reading.peek()) reading.value = { ...reading.peek(), ...p }; }, SENT = /[^。！？!?\n；;]+[。！？!?\n；;]*/g;
+/** 給朗讀用的字：長度和原文一樣，位置才對得上。英文句子在句點後斷開；太長的句子在逗號斷，有些瀏覽器一口氣唸超過十五秒會卡住 */
+export function forSpeech(text) {
+  const t = text.replace(/([.!?]["'”’)\]]?) (?=["'“‘(]?[A-Z0-9\u3400-\u9fff])/g, '$1\n').split(''); let since = 0; for (let i = 0; i < t.length; i++) { since = /[。！？!?\n；;]/.test(t[i]) ? 0 : since + 1; if (since > 70 && /[，,、：:]/.test(t[i])) { t[i] = '；'; since = 0; } } return t.join('');
+}
+export const cut = (spoken) => [...spoken.matchAll(SENT)].filter((m) => /[\p{L}\p{N}]/u.test(m[0])).map((m) => ({ at: m.index, len: m[0].length }));
+export const partAt = (parts, at) => { let a = 0, b = parts.length - 1, hit = 0; while (a <= b) { const m = (a + b) >> 1; if (parts[m].at <= at) { hit = m; a = m + 1; } else b = m - 1; } return hit; };
+/** 還要唸多久（秒）：中文一秒約四個半字，英文約十四個字母 */
+export function leftSecs(r, rate = 1) { const s = r.text.slice(r.parts[r.i]?.at || 0), han = (s.match(/[\u3040-\u9fff\uac00-\ud7af]/g) || []).length; return Math.round((han / 4.5 + (s.length - han) / 14) / rate); }
+
+let run = 0, hush = null, timer = 0;
+// 一段沒有聲音的音檔陪著放：手機鎖定畫面才會出現播放鍵，分頁也比較不會被停掉
+function quietTrack(on) { try { if (!hush) { if (!on) return; const n = 8000 * 10, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (at, s) => [...s].forEach((c, i) => { b[at + i] = c.charCodeAt(0); }); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); hush = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); hush.loop = true; } if (on) hush.play().catch(() => {}); else hush.pause(); } catch { /* 沒有也能唸 */ } }
+function tell() { const m = navigator.mediaSession, r = reading.peek(); if (!m || !r) return; try { m.metadata = new MediaMetadata({ title: r.title || '朗讀', artist: '芝芝' }); m.playbackState = r.state === 'on' ? 'playing' : 'paused'; const on = { play: resume, pause, stop, previoustrack: () => skip(-1), nexttrack: () => skip(1), seekbackward: () => skip(-1), seekforward: () => skip(1) }; for (const k in on) try { m.setActionHandler(k, on[k]); } catch { /* 舊瀏覽器沒有這個鍵 */ } } catch { /* 沒有就算了 */ } }
+const tired = () => { const s = reading.peek()?.sleep; return !!s?.until && Date.now() >= s.until; };
+
+async function from(i) {
+  const r = reading.peek(); if (!r) return; const me = ++run, base = r.parts[i]?.at; if (base === undefined) return stop(); stopSpeak(); set({ i, state: 'on' }); quietTrack(true); tell();
+  try { await speak(r.spoken.slice(base), { id: 'reader-' + me, rate: settings.peek('voice.rate', 1), voice: r.voice || undefined, onPart: ({ at }) => { if (me !== run) return; if (tired()) { set({ sleep: null }); pause(); return; } set({ i: partAt(r.parts, base + at) }); } }); } catch (e) { if (me === run) { set({ state: 'held' }); quietTrack(false); toast(e.message, { tone: 'warn' }); } return; }
+  if (me === run) { set({ state: 'held', i: 0, sleep: null, over: true }); quietTrack(false); tell(); }
+}
+/** 開始唸。空白的不唸 */
+export async function read({ text, title = '', titled = false, noteId = '', at = 0 }) { const t = String(text || '').replace(/\r/g, '').replace(/\u00a0/g, ' '), spoken = forSpeech(t), parts = cut(spoken); if (!parts.length) throw new Error('沒有可以唸的文字。'); dispatchEvent(new Event('chizu-voice')); reading.value = { title: title || t.trim().split('\n')[0].slice(0, 30), titled, text: t, spoken, parts, noteId, i: 0, state: 'on', sleep: null, voice: '' }; from(partAt(parts, at)); return reading.peek(); }
+export function pause() { if (!reading.peek()) return; run++; stopSpeak(); set({ state: 'held' }); quietTrack(false); tell(); }
+export function resume() { if (reading.peek()?.state === 'held') { set({ over: false }); from(reading.peek().i); } }
+export const toggle = () => (reading.peek()?.state === 'on' ? pause() : resume());
+export function skip(n) { const r = reading.peek(); if (r) from(Math.max(0, Math.min(r.parts.length - 1, r.i + n))); }
+export const jump = (i) => { set({ over: false }); from(i); };
+export function stop() { run++; stopSpeak(); quietTrack(false); clearTimeout(timer); reading.value = null; try { if (navigator.mediaSession) navigator.mediaSession.playbackState = 'none'; } catch { /* 沒有就算了 */ } }
+export function setRate(v) { settings.set('voice.rate', v); if (reading.peek()?.state === 'on') from(reading.peek().i); }
+export function setVoice(v) { set({ voice: v.voiceURI }); settings.set('voice.pick', (p = {}) => ({ ...p, [v.lang.slice(0, 2).toLowerCase()]: v.voiceURI })); if (reading.peek()?.state === 'on') from(reading.peek().i); }
+/** 睡前定時：到了時間，把那一句唸完再停。null 取消 */
+export function sleepIn(minutes) { clearTimeout(timer); set({ sleep: minutes ? { until: Date.now() + minutes * 60000 } : null }); }
+export async function voicesFor(text) { const l = /[\u3040-\u30ff]/.test(text) ? 'ja' : /[\uac00-\ud7af]/.test(text) ? 'ko' : /[\u3400-\u9fff]/.test(text) ? 'zh' : 'en', only = settings.peek('ai.localOnly', false); return (await voices()).filter((v) => v.lang.slice(0, 2).toLowerCase() === l && (!only || v.localService)); }
+export const voiceName = (v) => v.name.replace(/^(Microsoft|Google|Apple)\s*/, '').replace(/\s*\(.*\)$|\s+-\s+.*$/g, '').trim() || v.name;
+
+/** 要唸的東西：一段字、一則筆記、一個網址 → { text, title, noteId } */
+export async function sourceOf({ text = '', noteId = '', url = '' }) {
+  if (noteId) { const [{ store }, { blocksToText }] = await Promise.all([import('../../core/store.mjs'), import('../../fmt/blocks.mjs')]), n = store.peek(noteId); if (!n || n.deletedAt) throw new Error('找不到這則筆記。'); return { title: n.title, titled: !!n.title, noteId, text: [n.title, blocksToText(n.blocks || [])].filter(Boolean).join('\n') }; }
+  const link = url || (/^\s*https?:\/\/\S+\s*$/.test(text) ? text.trim() : ''); if (!link) return { text, title: '' }; if (navigator.onLine === false) throw new Error('現在離線，打不開網頁。');
+  const [{ request }, { extractArticle }, { blocksToText }, { relayUrl }] = await Promise.all([import('../../connect/index.mjs'), import('../../fmt/readable.mjs'), import('../../fmt/blocks.mjs'), import('../../connect/relay.mjs')]); let page;
+  try { page = (await request(link, { as: 'text', timeout: 25, relay: !!relayUrl() })).data; } catch { throw new Error('這個網站不讓別的網頁讀它的內容。把文章的文字複製過來貼上，就能唸。'); } const a = extractArticle(page, link), body = blocksToText(a.blocks || []); if (body.trim().length < 20) throw new Error('這一頁找不到文章的內容。把文字複製過來貼上試試。'); return { title: a.title || link, titled: !!a.title, text: [a.title, body].filter(Boolean).join('\n') };
+}

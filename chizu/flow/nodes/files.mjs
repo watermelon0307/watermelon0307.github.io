@@ -2,6 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, dateOf } from '../../core/time.mjs';
+import { has } from '../../core/find.mjs';
 import { defineNode } from '../registry.mjs';
 import { fileRow, kindOfFile, FILE_KIND } from './shape.mjs';
 import { FILE_TYPES } from './triggers.mjs';
@@ -57,7 +58,7 @@ defineNode({
   outputs: [{ id: 'files', name: '檔案清單', type: 'list', sample: [{ title: FILE.name, ...FILE, kind: 'doc' }] }, { id: 'text', name: '排好的文字', type: 'longtext', sample: '有 1 個檔案\n- 企劃書.docx（文件・471 KB）' }, { id: 'count', name: '幾個', type: 'number', sample: 1 }],
   perm: 'files.read', summary: (p) => [p.query && `「${show(p.query)}」`, p.types?.length && p.types.map((t) => FILE_KIND[t]).filter(Boolean).join('、'), p.days && `最近 ${show(p.days)} 天`].filter(Boolean).join('・') || '全部檔案',
   run: async ({ params: p }) => {
-    const q = String(p.query || '').trim().toLowerCase(), types = asList(p.types), since = num(p.days) > 0 ? addDays(today(), 1 - num(p.days)) : null, all = (await (await box()).all()).map(fileRow).filter((f) => (!q || f.name.toLowerCase().includes(q)) && (!types.length || types.includes(f.kind)) && (!since || (f.at && dateOf(f.at) >= since))).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))), files = all.slice(0, clampNum(p.limit, 50, 1, 500)).map((f) => ({ title: f.name, ...f }));
+    const q = String(p.query || '').trim(), types = asList(p.types), since = num(p.days) > 0 ? addDays(today(), 1 - num(p.days)) : null, all = (await (await box()).all()).map(fileRow).filter((f) => (!q || has(f.name, q)) && (!types.length || types.includes(f.kind)) && (!since || (f.at && dateOf(f.at) >= since))).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))), files = all.slice(0, clampNum(p.limit, 50, 1, 500)).map((f) => ({ title: f.name, ...f }));
     return { files, count: all.length, text: all.length ? `有 ${all.length} 個檔案，共 ${sizeText(all.reduce((s, f) => s + f.size, 0))}\n${bullets(files.map((f) => `${f.name}（${FILE_KIND[f.kind]}・${sizeText(f.size)}）`))}` : '沒有符合的檔案。' };
   }
 });

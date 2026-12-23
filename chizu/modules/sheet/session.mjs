@@ -37,7 +37,7 @@ export class Session {
   }
   fail(e) { const own = e?.plain || ['SheetError', 'FormulaError', 'ImportError'].includes(e?.name); if (!own) console.error(e); toast(own ? e.message : '這個動作沒有成功，再試一次。', { tone: own ? 'warn' : 'bad' }); }
   spot() { return { sheet: this.sheet, sel: this.sel.peek() }; }
-  back(e, at) { if (!e) return; const p = at || e.from; batch(() => { if (p && this.book.sheets.includes(p.sheet) && !p.sheet.hidden) { if (p.sheet !== this.sheet) this.show(p.sheet); this.sel.value = this.fitted(p.sel); } this.keepSheet(); }); this.reveal(); toast(e.label, { icon: at ? 'redo-2' : 'undo-2', ms: 1400 }); }
+  back(e, at) { if (!e) return; const p = at || e.from; batch(() => { if (p && this.book.sheets.includes(p.sheet) && !p.sheet.hidden) { if (p.sheet !== this.sheet) this.show(p.sheet); this.sel.value = this.fitted(p.sel); } this.keepSheet(); }); this.reveal(); }
   undo() { if (this.edit.peek()) this.cancel(); const e = this.doc.undo(); this.back(e); return !!e; }
   redo() { const e = this.doc.redo(); if (e) this.back(e, e.to || e.from); return !!e; }
   copiedGone() { const c = this.copied.peek(); if (c?.cut) this.copied.value = null; }

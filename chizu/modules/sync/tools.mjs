@@ -3,6 +3,7 @@
 import { settings } from '../../core/settings.mjs';
 import { nowISO } from '../../core/time.mjs';
 import { go } from '../../core/router.mjs';
+import { has } from '../../core/find.mjs';
 import { titleOf, kindInfo } from '../../core/registry.mjs';
 import { toast, download } from '../../core/ui.mjs';
 import { syncAll, syncPlace, places, startSync, nameOf, restorePoints, openPoint, compare, restore, packAll, packMarkdown, packICS, packCSV, sourceOf, sizeText } from '../../sync/index.mjs';
@@ -23,7 +24,7 @@ export async function syncNotes() { await startSync(); const p = places.peek().f
 const idOf = (p) => `${p.from}:${p.id}`;
 export async function listBackups({ limit = 10 } = {}) { const { points, errors } = await restorePoints(), l = points.filter((p) => p.at).slice(0, limit); return { message: (l.length ? `可以回到這些時間：\n${l.map((p) => `- ${when(p.at)}　${p.name}${p.label ? `（${p.label}）` : ''}`).join('\n')}` : '還沒有任何備份。') + (errors.length ? `\n${errors.map((e) => `「${e.name}」讀不到：${e.message}`).join('\n')}` : ''), data: l.map((p) => ({ id: idOf(p), at: p.at, place: p.name, label: p.label, count: p.count })), open: '#/sync/restore' }; }
 async function chosen({ backup, find, overwrite }) {
-  const { points } = await restorePoints(), p = backup ? points.find((x) => idOf(x) === backup || x.id === backup || x.label === backup) : points.find((x) => x.id !== 'now'); if (!p) throw new Error(points.length ? '找不到這一份備份。' : '還沒有任何備份可以還原。'); const pack = await openPoint(p), c = compare(pack), hit = (o) => !find || titleOf(o).toLowerCase().includes(find.toLowerCase());
+  const { points } = await restorePoints(), p = backup ? points.find((x) => idOf(x) === backup || x.id === backup || x.label === backup) : points.find((x) => x.id !== 'now'); if (!p) throw new Error(points.length ? '找不到這一份備份。' : '還沒有任何備份可以還原。'); const pack = await openPoint(p), c = compare(pack), hit = (o) => !find || has(titleOf(o), find);
   return { p, pack, back: [...c.missing, ...c.trashed].filter(hit), changed: overwrite || find ? c.changed.filter((x) => hit(x.then)) : [] };
 }
 export async function previewRestore(a) { const { p, back, changed } = await chosen(a), list = [...back.slice(0, 30).map((o) => ({ title: titleOf(o), before: '（現在沒有）', after: `放回${kindInfo(o.kind)?.name || ''}` })), ...changed.slice(0, 30).map((x) => ({ title: titleOf(x.then), before: `現在的樣子${x.newer ? '（比較新）' : ''}`, after: `改回 ${when(p.at)} 的樣子` }))]; return list.length ? list : `和 ${when(p.at)} 的備份比，沒有東西需要放回來。`; }

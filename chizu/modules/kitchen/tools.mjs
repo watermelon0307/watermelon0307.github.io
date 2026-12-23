@@ -1,5 +1,5 @@
 // 廚房的工具：給芝芝、指令列、自動化用的動作。回傳一句人話和資料。
-import { runTool } from '../../core/registry.mjs';
+import { go } from '../../core/router.mjs';
 import { addDays, startOfWeek, today } from '../../core/time.mjs';
 import { shortDate, daysTo, leftText } from '../home/life/kit.mjs';
 import { parseFoods, placeName } from './foods.mjs';
@@ -47,7 +47,7 @@ export function reminders({ from, to }, { on, at }) {
   if (!on) return []; const out = [], day = (ms) => new Date(ms).toLocaleDateString('sv');
   for (let d = day(from); d <= day(to); d = addDays(d, 1)) {
     const t = new Date(`${d}T${at}`).getTime(); if (t < from || t > to) continue; const l = shelf().filter((f) => f.expire === d || f.expire === addDays(d, 1)); if (!l.length) continue;
-    out.push({ key: `kitchen.expire.${d}`, at: t, icon: 'refrigerator', title: `${names(l.map((f) => f.title), 3)}要先吃`, body: l.map((f) => `${f.title}${f.expire === d ? '今天' : '明天'}到期`).slice(0, 4).join('，'), open: '#/kitchen', actions: [{ id: 'cook', label: '能煮什麼', run: () => runTool('what_to_cook', {}, { open: true }) }] });
+    out.push({ key: `kitchen.expire.${d}`, at: t, icon: 'refrigerator', title: `${names(l.map((f) => f.title), 3)}要先吃`, body: l.map((f) => `${f.title}${f.expire === d ? '今天' : '明天'}到期`).slice(0, 4).join('，'), open: '#/kitchen', actions: [{ id: 'cook', label: '能煮什麼', run: () => go('#/kitchen/recipe') }] });
   }
   return out;
 }

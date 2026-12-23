@@ -3,6 +3,7 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { PERMS, tools as allTools, toolLog, titleOf, PERM_DEFAULT } from '../../core/registry.mjs';
+import { has } from '../../core/find.mjs';
 import { secrets } from '../../core/secrets.mjs';
 import { addDays, today, dateOf, fmtAgo } from '../../core/time.mjs';
 import { providers, usable, isLocal, localOnly } from '../../ai/providers.mjs';
@@ -15,7 +16,7 @@ import { runTeam, resolveTeam, roleOf, keepRun, TEAM_TEMPLATES, fromTemplate } f
 const S = (title, extra) => ({ type: 'string', title, ...extra }), L = (title, extra) => ({ type: 'array', items: { type: 'string' }, title, ...extra }), obj = (properties, required = []) => ({ type: 'object', properties, required });
 const LEVELS = { allow: '允許', ask: '每次問', deny: '不允許' }, clean = (t) => t.trim().replace(/^(請|麻煩|幫我|可以)+/, '').replace(/[。.！!？?]+$/, '').trim();
 const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-const byName = (list, q, ...keys) => list.find((x) => same(x.id, q) || same(x.title || x.name, q)) || list.find((x) => keys.some((k) => same(x[k], q))) || (String(q || '').trim().length > 1 && list.find((x) => (x.title || x.name || '').toLowerCase().includes(String(q).trim().toLowerCase()))) || null;
+const byName = (list, q, ...keys) => list.find((x) => same(x.id, q) || same(x.title || x.name, q)) || list.find((x) => keys.some((k) => same(x[k], q))) || (String(q || '').trim().length > 1 && list.find((x) => has(x.title || x.name, q))) || null;
 const persona = (q) => byName(personaList({ all: true }), q, 'role') || byName(personaList({ all: true }), '芝芝' + q);
 const mustPersona = (q) => { const p = persona(q); if (!p) throw new Error(`沒有「${q}」這位助手。現在有：${personaList({ all: true }).map((x) => x.title).join('、')}`); return p; };
 const provider = (q) => byName(providers(), q, 'model', 'preset') || (/本機|離線/.test(q) ? providers().find(isLocal) : /官方/.test(q) ? providers().find((p) => p.type === 'warmth') : null);

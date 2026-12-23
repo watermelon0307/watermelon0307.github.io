@@ -6,8 +6,8 @@ import { today, addDays, nowISO, dateOf, timeOf, fmtShort, diffMinutes } from '.
 import { suggest } from '../../cal/index.mjs';
 import { slotsOf, suggest135, applySlots, applyMoves, spread, lightPlan, scoreOf, minutesFor, SIZES } from '../tasks/plan.mjs';
 import { estimateFor, samples } from '../tasks/estimate.mjs';
-import { isWaiting, dayOf } from '../tasks/logic.mjs';
-import { busyList, planOpts, roomOn, setKind, kindOf } from './days.mjs';
+import { isWaiting } from '../tasks/logic.mjs';
+import { busyList, planOpts, roomOn, setKind, kindOf, energyOf } from './days.mjs';
 import { draftOf } from './week.mjs';
 import { weekdayName } from './periods.mjs';
 
@@ -22,12 +22,18 @@ const SPAN = 10;                                                                
 export function draftDay(date = today()) {
   const now = slotsOf(date), mine = SIZES.flatMap((s) => now[s.id].filter(isTaskOpen).map((t) => ({ t, size: s.id }))), fresh = suggest135(date).map((p) => ({ ...p, isNew: true })), hist = samples();
   const times = new Map([...mine, ...fresh].map(({ t }) => [t.id, t.estimate ? { minutes: t.estimate, from: 'own' } : estimateFor(t, hist)])), minutes = (p) => times.get(p.t.id).minutes, waits = ({ t }) => !t.plannedAt || dateOf(t.plannedAt) !== date || (date === today() && t.plannedAt < nowISO());
-  const place = (list) => { const todo = list.filter(waits), ids = todo.map((p) => p.t.id); return todo.length ? suggest(todo.map(({ t, size }) => ({ ...draftOf(t, hist, size), deadline: undefined, split: false })), busyList(date, date, ids), planOpts(date, date))[0] : null; };
+  // 最費力的先占精神好的時段，其他的從早的空檔接著放，不會把整個早上空下來
+  const place = (list) => {
+    const todo = list.filter(waits), ids = todo.map((p) => p.t.id), opts = planOpts(date, date), hard = todo.filter((p) => energyOf(p.t, p.size) === 'high'), easy = todo.filter((p) => !hard.includes(p)), busy = busyList(date, date, ids);
+    const fit = (l, how, held = []) => (l.length ? suggest(l.map(({ t, size }) => ({ ...draftOf(t, hist, size), deadline: undefined, split: false })), [...busy, ...held], { ...opts, maxPerDay: Math.max(0, opts.maxPerDay - held.reduce((n, x) => n + x.minutes, 0)) }).find((p) => p.id === how) : { items: [], failed: [] });
+    const a = fit(hard, 'spread'), b = fit(easy, 'pack', a.items.map((x) => ({ id: x.draft.id, title: x.draft.title, startAt: x.startAt, endAt: x.endAt, minutes: x.minutes })));
+    return { items: [...a.items, ...b.items], failed: [...a.failed, ...b.failed] };
+  };
   // 自己挑好的一定留著；幫忙挑的一件一件試，剩下的時間真的放得下才算，不然看起來永遠做不完
   let picks = [...mine], left = roomOn(date, date, { exclude: mine.map((p) => p.t.id) })[0].room - mine.reduce((n, p) => n + minutes(p), 0);
-  for (const p of fresh) { if (minutes(p) > left || place([...picks, p])?.failed.some((f) => f.draft.id === p.t.id)) continue; picks.push(p); left -= minutes(p); }
+  for (const p of fresh) { if (minutes(p) > left || place([...picks, p]).failed.some((f) => f.draft.id === p.t.id)) continue; picks.push(p); left -= minutes(p); }
   const plan = place(picks);
-  return { picks, times, full: !picks.length && fresh.length > 0, blocks: (plan?.items || []).map((x) => ({ id: x.draft.id, startAt: x.startAt, endAt: x.endAt, minutes: x.minutes })), failed: (plan?.failed || []).map((f) => ({ t: store.peek(f.draft.id), why: f.why })) };
+  return { picks, times, full: !picks.length && fresh.length > 0, blocks: plan.items.map((x) => ({ id: x.draft.id, startAt: x.startAt, endAt: x.endAt, minutes: x.minutes })), failed: plan.failed.map((f) => ({ t: store.peek(f.draft.id), why: f.why })) };
 }
 /** 寫進去：一步復原 */
 export const applyDay = (d, date = today()) => store.tx('排好今天', () => {
@@ -50,12 +56,12 @@ function relocate(occs, date, after = 1) {
 const say = (d) => (d === addDays(today(), 1) ? '明天' : d === today() ? '今天' : `${weekdayName(d)} ${fmtShort(d)}`);
 const taskRow = (r) => ({ id: r.t.id, kind: 'task', t: r.t, title: titleOf(r.t), from: r.t.due && r.t.due < today() ? `${fmtShort(r.t.due)} 到期` : '今天', toDay: r.to, to: say(r.to), repeat: r.repeat });
 
-/** 今天做不完：還排得下的留著，排不下的往後移。固定的、約好時間的、今天非交不可的不動 */
+/** 今天做不完：非交不可的、已經排好的先留，其他看還放不放得下，放不下的往後移。固定的行程不動 */
 export function overflow(date = today()) {
-  const { due, plan, doing, late } = tasksOn(date), hist = samples(), isToday = date === today(), now = nowISO();
-  const list = [...late, ...due, ...doing, ...plan].filter((t) => !isWaiting(t) && !t.someday), must = (t) => (t.due && t.due <= date && (t.dueTime || ['critical', 'high'].includes(t.priority))) || t.status === 'doing';
+  const { due, plan, doing, late } = tasksOn(date), hist = samples(), isToday = date === today(), now = nowISO(), picked = (t) => t.slot?.date === date || (t.plannedAt && dateOf(t.plannedAt) === date);
+  const list = [...new Set([...late, ...due, ...plan, ...doing.filter(picked)])].filter((t) => !isWaiting(t) && !t.someday), must = (t) => !!t.due && t.due <= date && (!!t.dueTime || ['critical', 'high'].includes(t.priority)), rank = (t) => (must(t) ? 2 : picked(t) ? 1 : 0);
   let room = roomOn(date, date, { exclude: list.map((t) => t.id) })[0].room; const keep = [], move = [];
-  for (const t of [...list].sort((a, b) => must(b) - must(a) || scoreOf(b, date) - scoreOf(a, date))) { const m = Math.max(5, minutesFor(t, hist) - (t.spentMinutes || 0)); if (must(t) || m <= room) { keep.push(t); room -= m; } else move.push(t); }
+  for (const t of [...list].sort((a, b) => rank(b) - rank(a) || scoreOf(b, date) - scoreOf(a, date))) { const m = Math.max(5, minutesFor(t, hist) - (t.spentMinutes || 0)); if (must(t) || m <= room) { keep.push(t); room -= m; } else move.push(t); }
   const missed = occurrencesOn(date).filter((o) => flexible(o) && (isToday ? o.endAt <= now : true)), { rows, stay } = relocate(missed, date);
   return { keep, stay, rows: [...spread(move, { from: addDays(date, 1), days: 7 }).map(taskRow), ...rows] };
 }
@@ -81,4 +87,3 @@ export const axisOf = (date) => [...occurrencesOn(date).filter((o) => !o.allDay 
 export const allDayOf = (date) => occurrencesOn(date).filter((o) => o.allDay && o.event.status !== 'cancelled');
 export const estimateText = (e) => (!e ? '' : e.from === 'own' ? '' : e.from === 'history' ? `照以前做過的 ${e.samples.length} 件估` : '還沒有類似的紀錄，先抓一個大概');
 export const placed = (t, date) => (t.plannedAt && dateOf(t.plannedAt) === date ? timeOf(t.plannedAt) : '');
-export { dayOf };

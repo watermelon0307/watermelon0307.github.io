@@ -14,7 +14,7 @@ const Load = ({ q, title, icon = 'file', children }) => { const [data, error] = 
 const NOPE = { heic: ['這個瀏覽器打不開 HEIC', 'iPhone、iPad、Mac 的 Safari 打得開。想到處都能看，在相機設定選「最相容」再拍，或用電腦轉成 JPEG。'], tif: ['這個瀏覽器打不開 TIFF', '用電腦轉成 PNG 或 JPEG 就能看。'] }; NOPE.heif = NOPE.heic; NOPE.tiff = NOPE.tif;
 function ImageView({ blob, r }) {
   const url = useURL(blob), [bad, setBad] = useState(false); if (bad) { const [title, text] = NOPE[r.ext] || ['這張圖打不開', '檔案可能壞了，或副檔名和內容對不上。']; return html`<${Cannot} icon="image-off" title=${title} text=${text} />`; }
-  return html`<button type="button" class="fx-img" aria-label=${`放大看 ${r.name}`} onClick=${() => lightbox([{ url, caption: r.name }])}><img src=${url} alt=${r.note || r.name} onError=${() => setBad(true)} /></button>`;
+  return html`<button type="button" class=${cx('fx-img', /^(png|webp|svg|gif|avif|ico)$/.test(r.ext) && 'is-alpha')} aria-label=${`放大看 ${r.name}`} onClick=${() => lightbox([{ url, caption: r.name }])}><img src=${url} alt=${r.note || r.name} onError=${() => setBad(true)} /></button>`;
 }
 // ── 影音 ──
 function AvView({ blob, r }) {

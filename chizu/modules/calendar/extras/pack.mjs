@@ -2,6 +2,7 @@
 import { html, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { titleOf, iconOf, kindInfo, routeOf } from '../../../core/registry.mjs';
+import { has } from '../../../core/find.mjs';
 import { occurrenceByKey, editEvent } from '../../../core/agenda.mjs';
 import { search } from '../../../core/search.mjs';
 import { sheet, Btn, IconBtn, Row, List, Field, toast, openObject, copyText } from '../../../core/ui.mjs';
@@ -14,7 +15,7 @@ const USEFUL = new Set(['note', 'project', 'collection', 'canvas', 'deck', 'reco
 export async function related(ev, limit = 5) {
   const linked = new Set(store.linksOf(ev.id).map((l) => l.id)), words = String(ev.title || '').split(/[\s、，,・:：()（）/]+/).filter((w) => [...w].length > 1); if (!words.length) return [];
   const hits = (await Promise.all([ev.title, ...words].slice(0, 4).map((q) => search(q, { limit: 12 }).catch(() => [])))).flat().map((h) => h.object || store.peek(h.id)).filter(Boolean);
-  const good = (o) => USEFUL.has(o.kind) && !o.deletedAt && !o.secret && o.id !== ev.id && !linked.has(o.id) && routeOf(o) && words.some((w) => titleOf(o).toLowerCase().includes(w.toLowerCase()) || (o.tags || []).includes(w) || [...titleOf(o)].length > 1 && w.includes(titleOf(o)));
+  const good = (o) => USEFUL.has(o.kind) && !o.deletedAt && !o.secret && o.id !== ev.id && !linked.has(o.id) && routeOf(o) && words.some((w) => has(titleOf(o), w) || (o.tags || []).includes(w) || [...titleOf(o)].length > 1 && w.includes(titleOf(o)));
   return [...new Map(hits.filter(good).map((o) => [o.id, o])).values()].slice(0, limit);
 }
 export function pack({ event }) { return sheet(({ close }) => html`<${Pack} k=${keyOf(event)} close=${close} />`, { title: '準備包', sub: titleOf(event.event), size: 'm' }).done; }

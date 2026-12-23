@@ -2,7 +2,7 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { setTaskDone, wasDoneOn } from '../../core/agenda.mjs';
+import { wasDoneOn } from '../../core/agenda.mjs';
 import { today, fmtDuration } from '../../core/time.mjs';
 import { Check, IconBtn, Input, Btn, popover, toast, cx } from '../../core/ui.mjs';
 import { has } from '../../core/find.mjs';
@@ -10,7 +10,7 @@ import { putSlot, dropSlot, candidates } from '../tasks/plan.mjs';
 import { setWeek, weekNote, focusOf, pool, whenText } from './week.mjs';
 import { SIZES, slotsOf, placed } from './day.mjs';
 import { rangeOf } from './periods.mjs';
-import { Go, KindChip } from './parts.mjs';
+import { Go, KindChip, finishTask } from './parts.mjs';
 
 /** 挑一件待辦：打字會篩選，沒有的按 Enter 就新增 */
 export const pickTask = (anchor, { list, seed = {}, title = '放哪一件' }) => popover(anchor, ({ close }) => html`<${TaskPicker} list=${list} seed=${seed} title=${title} close=${close} />`, { width: 340 }).done;
@@ -19,9 +19,8 @@ function TaskPicker({ list, seed, title, close }) {
   return html`<div class="pl-pick"><${Input} auto value=${q} onInput=${set} onEnter=${make} placeholder="寫一件事" aria-label=${title} enterkeyhint="done" end=${q.trim() && html`<${Btn} size="s" kind="plain" onClick=${make}>新增</${Btn}>`} />
     ${hits.length > 0 && html`<div role="listbox" aria-label="該做的事">${hits.map(({ t, why }) => html`<button type="button" role="option" key=${t.id} onClick=${() => close(t.id)}><b>${titleOf(t)}</b><small>${why || whenText(t)}</small></button>`)}</div>`}${!hits.length && !q && html`<p class="pl-quiet">目前沒有等著做的事，直接寫一件。</p>`}</div>`;
 }
-const finish = (t, v) => { setTaskDone(t.id, v); if (v) toast(`完成「${titleOf(t)}」`, { undo: true, tone: 'ok' }); };
 function Line({ t, done, meta, onDrop, drop }) {
-  return html`<div class=${cx('pl-t', done && 'is-done')}><${Check} on=${!!done} label=${`完成「${titleOf(t)}」`} onChange=${(v) => finish(t, v)} /><${Go} to=${'#/tasks/' + t.id}><b>${titleOf(t)}</b></${Go}>${meta && html`<small class="num">${meta}</small>`}<${IconBtn} n="x" size="s" label=${`${drop}「${titleOf(t)}」`} onClick=${onDrop} /></div>`;
+  return html`<div class=${cx('pl-t', done && 'is-done')}><${Check} on=${!!done} label=${`完成「${titleOf(t)}」`} onChange=${(v) => finishTask(t, v)} /><${Go} to=${'#/tasks/' + t.id}><b>${titleOf(t)}</b></${Go}>${meta && html`<small class="num">${meta}</small>`}<${IconBtn} n="x" size="s" label=${`${drop}「${titleOf(t)}」`} onClick=${onDrop} /></div>`;
 }
 const Hole = ({ label, onClick }) => html`<button type="button" class="pl-hole" onClick=${onClick}><i />${label}</button>`;
 
