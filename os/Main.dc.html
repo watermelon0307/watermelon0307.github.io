@@ -2649,7 +2649,9 @@ class Component extends DCLogic {
   }
   renderVals() {
     const s = this.state, C = this.CH, who = s.who, ch = C[who], np = s.npc[who];
-    const WCS = window.WCS || null, csId = (WCS && WCS.get()) || 'warmth', thK = csId !== 'warmth' || !this.THEMES[s.theme] ? 'mist' : s.theme;
+    const ctForm = window.YWCharacterTheme?.className(this.__live?.charOf?.[who]?.id) || '';   // 這位 TA 的固定主題：底一律用「霧」，顏色全部交給主題
+    window.YWCharacterTheme?.mark?.(s.view === 'chat' ? ctForm : '');
+    const WCS = window.WCS || null, csId = (WCS && WCS.get()) || 'warmth', thK = ctForm || csId !== 'warmth' || !this.THEMES[s.theme] ? 'mist' : s.theme;
     const t = thK === s.theme ? this.lookTheme(this.THEMES[s.theme], who) : this.lookTheme(this.THEMES[thK], who, undefined, { look: s.look, theme: thK });
     const csT = (k, d) => (WCS ? WCS.t(k) : d), csLive = !!(window.WOS && window.WOS.live), csMe = (WCS && WCS.meName) || '我';
     const gap = ((this.props && this.props.gapMinutes) || 5) * 60000;
@@ -2764,7 +2766,7 @@ class Component extends DCLogic {
         label: threadStatus === 'older' ? '無法載入更早的訊息' : threadStatus === 'failed' ? '無法更新聊天紀錄' : '正在載入聊天紀錄…',
         retry: () => threadStatus === 'older' ? this.__retryOlder?.() : this.__loadThread?.(s.who).catch(() => {})
       },
-      cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: window.YWCharacterTheme?.className(this.__live?.charOf?.[s.who]?.id) || '' },
+      cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: ctForm },
       fm: { on: false, label: '', to: '', aria: '', go: () => {} },
       t, npc: { name, mark: ch.mark, bg: ch.av[np.av % 4], ink: ch.ink, ringB: ch.ringB, deco: ch.deco, decoC: ch.decoC, dot: ch.dot, sig: ch.sigs[np.sig], line: s.typing === who ? '輸入中…' : (lbOn ? '和你一起聽〈' + lsong.t + '〉' : ch.status + ' · ' + ch.sigs[np.sig]), lineC: s.typing === who || lbOn ? 'var(--c-ok, #7FE3BD)' : t.muted },
       hello: { on: !!window.WarmthTone && Array.isArray(s.threads[who]) && !list.length && (!this.__threadLoaded || this.__threadLoaded(who)) && s.typing !== who, t: window.WarmthTone ? window.WarmthTone.text('chat', { n: name }) : '', s: window.WarmthTone ? window.WarmthTone.text('chat.sub') : '' },

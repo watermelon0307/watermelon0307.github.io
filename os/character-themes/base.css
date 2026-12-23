@@ -1,0 +1,194 @@
+/* 角色固定主題的共用骨架（七款共用；選了主題才由 os/character-theme.js 載入）
+   每款 <id>.css 只給 --ct-* 變數、底圖與自己的裝飾；這裡把變數接到聊天室、面板、選單、來電與通話。
+   選擇器固定帶一個 :not(#ct)（一個 id）：比任何聊天排版重、比使用者自己選的氣泡（兩個 id）輕，所以兩邊都不會打架。
+   變數：paper 對方氣泡／卡片底、ink 其上的字、own／own-ink 我的氣泡、edge 線、acc／on-acc 重點色、
+         bar／bar-ink 頂欄與輸入列、field 輸入框、wall-ink 直接寫在底圖上的字、chip 小標籤底、font／title 字體 */
+
+/* ---------- 變數對應 ---------- */
+html body .cr-room.ct-active:not(#ct),
+html[data-ct] body :is(.cr-sheet, .xm-sheet, .xm-pinbar, .xm-banner, .xp-stopgen, .xp-coinchip):not(#ct):not(.cs-dark *) {
+  --ct-ink-2: color-mix(in srgb, var(--ct-ink) 84%, var(--ct-paper)); --ct-ink-3: color-mix(in srgb, var(--ct-ink) 74%, var(--ct-paper));
+  --c-ink: var(--ct-ink); --c-ink-2: var(--ct-ink-2); --c-ink-3: var(--ct-ink-3);
+  --c-acc: var(--ct-acc); --c-acc-ink: var(--ct-acc); --c-acc-soft: color-mix(in srgb, var(--ct-acc) 13%, var(--ct-paper)); --c-on-acc: var(--ct-on-acc);
+  --c-btn: var(--ct-acc); --c-btn-ink: var(--ct-on-acc); --c-badge: var(--ct-acc); --c-badge-ink: var(--ct-on-acc);
+  --c-ok: var(--ct-ok, #1f7a55); --c-bad: var(--ct-bad, #b3303c); --c-love: var(--ct-love, var(--ct-acc));
+  --c-line: color-mix(in srgb, var(--ct-edge) 34%, transparent); --c-line-2: color-mix(in srgb, var(--ct-edge) 58%, transparent);
+  --c-fill: color-mix(in srgb, var(--ct-ink) 6%, transparent); --c-fill-2: color-mix(in srgb, var(--ct-ink) 10%, transparent); --c-fill-3: color-mix(in srgb, var(--ct-ink) 17%, transparent);
+  --c-sheet: var(--ct-paper); --c-solid: var(--ct-paper); --c-surface: var(--ct-paper); --c-bg: var(--ct-paper); --c-bg2: var(--ct-paper); --c-nav-solid: var(--ct-paper); --c-search: var(--c-fill);
+  --c-edge: 0 0 transparent; --c-shadow: 0 0 transparent; --c-float: 0 18px 44px -20px rgba(0, 0, 0, .55); --c-ring: var(--ct-edge); --c-scrim: rgba(8, 8, 14, .5);
+  --c-sans: var(--ct-font); --c-title: var(--ct-title); --c-av-r: var(--ct-av-r, 50%); --xch-r: var(--ct-pill, 14px);
+  --cr-bg: transparent; --cr-ink: var(--ct-wall-ink); --cr-ink-3: var(--ct-wall-ink); --cr-line: var(--c-line-2); --cr-dim: transparent; --cr-name: var(--ct-wall-ink); --cr-name-me: var(--ct-wall-ink);
+  --cr-chip: var(--ct-chip); --cr-chip-ink: var(--ct-wall-ink); --cr-quote: color-mix(in srgb, var(--ct-ink) 7%, var(--ct-paper));
+  --cr-their: var(--ct-paper); --cr-their-c: var(--ct-paper); --cr-their-ink: var(--ct-ink); --cr-their-sh: var(--ct-their-sh, 0 0 transparent);
+  --cr-mine: var(--ct-own); --cr-mine-c: var(--ct-own); --cr-mine-ink: var(--ct-own-ink); --cr-mine-sh: var(--ct-mine-sh, 0 0 transparent);
+  --cr-top: var(--ct-bar); --cr-bar: var(--ct-bar); --cr-field: var(--ct-field); --cr-send: var(--ct-acc); --cr-send-ink: var(--ct-on-acc);
+  --cr-im-their: var(--ct-ink-3); --cr-im-mine: var(--ct-own-ink); --cr-read: var(--ct-wall-ink); --cr-tick: var(--ct-wall-ink);
+  --wk-well: var(--ct-field); --wk-inset: 0 0 transparent; --wk-btn: var(--ct-acc); --wk-btn-ink: var(--ct-on-acc); --wk-btn-shadow: 0 0 transparent; --wk-acc: var(--ct-acc);
+}
+
+/* ---------- 房間 ---------- */
+html body .cr-room.ct-active:not(#ct) {
+  color: var(--ct-wall-ink) !important; font-family: var(--ct-font) !important;
+  background: var(--ct-img, none) center top / cover no-repeat, var(--ct-wall) !important;
+}
+@media (min-aspect-ratio: 9/10) { html body .cr-room.ct-active:not(#ct) { background-image: var(--ct-img-w, var(--ct-img, none)) !important; background-position: center !important; } }
+html body .cr-room.ct-active:not(#ct) > [aria-hidden=true] { visibility: hidden; }
+/* 頂欄：一塊真的有材質的東西，不靠模糊 */
+html body .cr-room.ct-active:not(#ct) .cr-top {
+  box-sizing: border-box; min-height: 56px; margin: 10px 10px 4px !important; padding: 5px 5px 5px 3px !important; gap: 2px !important;
+  color: var(--ct-bar-ink) !important; background: var(--ct-bar) !important; border: 1px solid var(--ct-edge) !important; border-radius: var(--ct-radius) !important;
+  box-shadow: var(--ct-top-sh, none) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  --cr-ink: var(--ct-bar-ink); --cr-ink-3: var(--ct-bar-ink); --c-love: var(--ct-bar-love, var(--ct-bar-ink)); --c-ok: var(--ct-bar-ink); --c-fill: color-mix(in srgb, var(--ct-bar-ink) 9%, transparent); --c-fill-2: color-mix(in srgb, var(--ct-bar-ink) 14%, transparent);
+}
+html body .cr-room.ct-active:not(#ct) .cr-top :is(button, .cr-who-n, .cr-who-s) { color: var(--ct-bar-ink) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-who-n { font: 600 16.5px/22px var(--ct-title) !important; letter-spacing: var(--ct-track, .03em) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-who-s { font: 400 12px/16px var(--ct-font) !important; opacity: .86; }
+html body .cr-room.ct-active:not(#ct) .cr-who-av > span:first-child { display: none; }
+html body .cr-room.ct-active:not(#ct) .cr-who-av .sf { inset: 1px !important; border-radius: var(--ct-av-r, 50%) !important; box-shadow: var(--ct-av-sh) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-dot { box-shadow: 0 0 0 2px var(--ct-dot, var(--ct-paper)) !important; animation: none !important; }
+html body .cr-room.ct-active:not(#ct) .cr-aff { height: 40px !important; padding: 0 6px !important; background: none !important; box-shadow: none !important; }
+/* 直接寫在底圖上的字都坐在一小塊底上 */
+html body .cr-room.ct-active:not(#ct) .cr-div {
+  box-sizing: border-box; margin: 20px 0 6px !important; padding: 4px 13px !important; min-height: 26px; font: 500 12px/18px var(--ct-font) !important; letter-spacing: .06em !important;
+  color: var(--ct-date-ink, var(--ct-wall-ink)) !important; background: var(--ct-date, var(--ct-chip)) !important; border-radius: var(--ct-pill, 14px) !important;
+}
+html body .cr-room.ct-active:not(#ct) .cr-sys { color: var(--ct-wall-ink) !important; background: var(--ct-chip) !important; border-radius: var(--ct-pill, 14px) !important; box-shadow: inset 0 0 0 1px var(--c-line) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-meta { width: fit-content; margin-top: 4px; padding: 1px 8px !important; font: 500 11px/17px var(--ct-font) !important; letter-spacing: .02em; color: var(--ct-wall-ink) !important; background: var(--ct-chip); border-radius: 9px; }
+html body .cr-room.ct-active:not(#ct) .cr-mine .cr-meta { align-self: flex-end; }
+html body .cr-room.ct-active:not(#ct) .cr-meta[data-st="fail"] { color: var(--ct-bad, #b3303c) !important; background: var(--ct-paper); }
+html body .cr-room.ct-active:not(#ct) .xc-ft > span { padding: 2px 9px; color: var(--ct-wall-ink) !important; background: var(--ct-chip); border-radius: 9px; }
+html body .cr-room.ct-active:not(#ct) .xp-meta { color: var(--ct-wall-ink); background: var(--ct-chip); }
+html body .cr-room.ct-active:not(#ct) .cr-col { max-width: 100%; overflow-wrap: anywhere; }
+/* 頭像 */
+html body .cr-room.ct-active:not(#ct) .cr-av { width: 34px !important; height: 34px !important; border-radius: var(--ct-av-r, 50%) !important; background-size: cover !important; box-shadow: var(--ct-av-sh) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-av > span:first-child:not([aria-hidden]) { border-radius: var(--ct-av-r, 50%) !important; box-shadow: none !important; }
+/* 氣泡、語音、輸入中 */
+html body .cr-room.ct-active:not(#ct) :is(.xp-bub, .xp-voice, .cr-tybub) {
+  box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; color: var(--ct-ink) !important; background: var(--ct-paper) !important; border: 1px solid var(--ct-edge) !important;
+  border-radius: var(--ct-radius) !important; box-shadow: var(--ct-their-sh, none) !important;
+}
+html body .cr-room.ct-active:not(#ct) .xp-bub { padding: var(--ct-pad, 10px 15px) !important; font-family: var(--ct-font) !important; line-height: var(--ct-lh, 1.62) !important; letter-spacing: var(--ct-ls, .01em); }
+html body .cr-room.ct-active:not(#ct) :is(.cr-mine .xp-bub, .xp-voice.xp-me, .cr-mine .xp-voice) { color: var(--ct-own-ink) !important; background: var(--ct-own) !important; border-color: var(--ct-own-edge, var(--ct-edge)) !important; border-radius: var(--ct-own-radius, var(--ct-radius)) !important; box-shadow: var(--ct-mine-sh, none) !important; }
+html body .cr-room.ct-active:not(#ct) .xp-bub :is(.xs-orig, .xs-sub, span) { color: inherit !important; font-family: inherit !important; }
+html body .cr-room.ct-active:not(#ct) .xp-voice { min-width: 132px; height: 44px; }
+html body .cr-room.ct-active:not(#ct) .cr-tybub { height: 44px !important; padding: 0 18px !important; color: var(--ct-acc) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-tybub::after { background: none !important; animation: none !important; }
+html body .cr-room.ct-active:not(#ct) .xq-out { color: var(--ct-wall-ink); background: var(--ct-chip); box-shadow: inset 0 0 0 1px var(--c-line-2), inset 3px 0 0 var(--ct-acc); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: var(--ct-chip-r, 6px); }
+/* 圖片與卡片 */
+html body .cr-room.ct-active:not(#ct) :is(.xp-pic, .xp-vrow, .xp-card) { box-sizing: border-box; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+html body .cr-room.ct-active:not(#ct) .xp-pic img { max-width: 100%; height: auto; object-fit: contain; }
+html body .cr-room.ct-active:not(#ct) .xp-pic { border: var(--ct-pic-b, 5px solid var(--ct-paper)); border-radius: var(--ct-pic-r, var(--ct-radius)); box-shadow: 0 0 0 1px var(--ct-edge), var(--ct-lift, 0 10px 20px -14px rgba(0, 0, 0, .6)); }
+html body .cr-room.ct-active:not(#ct) :is(.xp-card, .cr-inv, .xw-card, .xmf) { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border: 1px solid var(--ct-edge) !important; border-radius: var(--ct-card-r, var(--ct-radius)) !important; box-shadow: var(--ct-their-sh, none), var(--ct-lift, none) !important; }
+html body .cr-room.ct-active:not(#ct) .xp-card :is(.xp-ctx small, .xp-cft) { opacity: 1; color: var(--ct-ink-2); }
+html body .cr-room.ct-active:not(#ct) .xp-cart { border-radius: var(--ct-chip-r, 10px); }
+html body .cr-room.ct-active:not(#ct) .mcard { border-radius: var(--ct-card-r, 12px) !important; outline: 1px solid var(--ct-card-ln, var(--ct-edge)); outline-offset: var(--ct-card-off, 3px); }
+html body .cr-room.ct-active:not(#ct) :has(> .mcard) { margin: 4px; }
+html body .cr-room.ct-active:not(#ct) .cr-pay { background: var(--ct-paper) !important; color: var(--ct-ink); border-radius: var(--ct-card-r, 16px) !important; }
+/* 思路、操作、選項、來訪、通話記錄、錯誤卡 */
+html body .cr-room.ct-active:not(#ct) :is(.xt-hd, .xa-hd, .xz-os) { border-radius: var(--ct-pill, 14px) !important; }
+html body .cr-room.ct-active:not(#ct) .xz-os.xz-open { background: var(--ct-chip) !important; border-color: var(--c-line-2) !important; border-radius: var(--ct-chip-r, 10px) !important; }
+html body .cr-room.ct-active:not(#ct) .xz-os-lb { opacity: 1; }
+html body .cr-room.ct-active:not(#ct) .xz-os-tx { color: var(--ct-wall-ink) !important; }
+html body .cr-room.ct-active:not(#ct) :is(.xt-body, .xa-body, .xe-card, .kc-card, .xv-row) { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border-radius: var(--ct-card-r, 12px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge), var(--ct-lift, 0 0 transparent) !important; --cr-ink: var(--ct-ink); --cr-ink-3: var(--ct-ink-2); --cr-chip: var(--c-fill); --kc-mu: var(--ct-ink-2) !important; --xe-ln: var(--ct-edge) !important; }
+html body .cr-room.ct-active:not(#ct) :is(.xt-body, .xa-body, .xe-card, .xv-row) :is(p, b, dt, small, .xe-more) { color: inherit !important; }
+html body .cr-room.ct-active:not(#ct) .xc-card { color: var(--ct-wall-ink) !important; }
+html body .cr-room.ct-active:not(#ct) .xc-hd { width: fit-content; max-width: 100%; box-sizing: border-box; padding: 5px 12px 5px 5px; background: var(--ct-chip); border-radius: var(--ct-pill, 14px); }
+html body .cr-room.ct-active:not(#ct) .xc-tag { color: var(--ct-on-acc) !important; background: var(--ct-acc) !important; box-shadow: none !important; border-radius: var(--ct-pill, 14px) !important; }
+html body .cr-room.ct-active:not(#ct) .xc-opt { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border: 1px solid var(--ct-edge) !important; border-radius: var(--ct-radius) !important; box-shadow: var(--ct-their-sh, none) !important; }
+html body .cr-room.ct-active:not(#ct) .xc-opt > i { color: var(--ct-acc); background: var(--c-acc-soft); border-radius: var(--ct-av-r, 50%); box-shadow: inset 0 0 0 1px var(--ct-acc); }
+html body .cr-room.ct-active:not(#ct) .xc-opt:is([aria-pressed="true"], .on) { box-shadow: inset 0 0 0 2px var(--ct-acc) !important; }
+html body .cr-room.ct-active:not(#ct) .xc-opt:is([aria-pressed="true"], .on) > i { color: var(--ct-on-acc); background: var(--ct-acc); }
+html body .cr-room.ct-active:not(#ct) .xc-send { min-height: 40px; color: var(--ct-on-acc) !important; background: var(--ct-acc) !important; border-radius: var(--ct-pill, 14px) !important; box-shadow: none !important; }
+html body .cr-room.ct-active:not(#ct) .xc-send[aria-disabled="true"] { opacity: 1 !important; color: var(--ct-wall-ink) !important; background: var(--ct-chip) !important; box-shadow: inset 0 0 0 1px var(--c-line-2) !important; }
+/* 快捷列與輸入列 */
+html body .cr-room.ct-active:not(#ct) .cr-foot { background: none !important; box-shadow: none !important; }
+html body .cr-room.ct-active:not(#ct) .cr-chip { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border: 0 !important; border-radius: var(--ct-pill, 14px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge), var(--ct-lift, 0 0 transparent) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-chip svg { color: var(--ct-acc) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-reply { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border-radius: var(--ct-chip-r, 8px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge), inset 4px 0 0 var(--ct-acc) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-reply span { color: var(--ct-ink) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-inbar {
+  box-sizing: border-box; min-height: 56px; padding: 6px !important; gap: 2px !important; color: var(--ct-bar-ink) !important; background: var(--ct-bar) !important; border: 1px solid var(--ct-edge) !important;
+  border-radius: var(--ct-bar-r, var(--ct-radius)) !important; box-shadow: var(--ct-bar-sh, none) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+html body .cr-room.ct-active:not(#ct) .cr-input { height: 40px; padding: 8px 12px !important; font-family: var(--ct-font) !important; font-size: 16px !important; color: var(--ct-field-ink, var(--ct-ink)) !important; background: var(--ct-field) !important; border-radius: var(--ct-field-r, 10px) !important; box-shadow: inset 0 0 0 1px var(--ct-field-ln, color-mix(in srgb, var(--ct-edge) 60%, transparent)) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-input::placeholder { color: var(--ct-field-ink, var(--ct-ink)) !important; opacity: .72; }
+html body .cr-room.ct-active:not(#ct) .cr-input:focus-visible { outline: 2px solid var(--ct-focus, var(--ct-acc)) !important; outline-offset: 1px; }
+html body .cr-room.ct-active:not(#ct) :is(.cr-plus, .stkbtn) { width: 40px !important; height: 44px !important; flex: 0 1 40px; margin: 0; color: var(--ct-bar-ink) !important; background: none !important; }
+html body .cr-room.ct-active:not(#ct) .stkbtn { width: 36px !important; flex-basis: 36px; opacity: .9; }
+html body .cr-room.ct-active:not(#ct) .stkbtn[aria-pressed="true"] { opacity: 1; box-shadow: inset 0 -2px 0 currentColor; }
+html body .cr-room.ct-active:not(#ct) :is(.cr-send, .xp-mic) { width: 44px !important; height: 44px !important; margin: 0 0 0 2px !important; color: var(--ct-on-acc) !important; background: var(--ct-acc) !important; border-radius: var(--ct-send-r, 50%) !important; box-shadow: var(--ct-send-sh, none) !important; }
+html body .cr-room.ct-active:not(#ct) :is(.emop, .stkp) { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border-radius: var(--ct-card-r, 12px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge) !important; }
+html body .cr-room.ct-active:not(#ct) .cr-lb { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border-radius: var(--ct-card-r, 12px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge) !important; }
+html body .cr-room.ct-active:not(#ct) .hint { color: var(--ct-ink) !important; background: var(--ct-paper) !important; box-shadow: 0 0 0 1px var(--ct-edge) !important; }
+html body .cr-room.ct-active:not(#ct) .xch-pill { background: var(--ct-chip); color: var(--ct-wall-ink); }
+html body .cr-room.ct-active:not(#ct) .xch-tab.on .xch-pill { color: var(--ct-on-acc); background: var(--ct-acc); }
+/* 使用者有自己的氣泡：只換氣泡，紋理與角上的裝飾讓開 */
+html body .cr-room.ct-active[class*="ob-"]:not(#ct) .xp-bub { background-image: none !important; }
+@media (max-width: 350px) {
+  html body .cr-room.ct-active:not(#ct) .cr-top :is(.cr-look) { display: none !important; }
+  html body .cr-room.ct-active:not(#ct) .stkbtn { flex-basis: 32px; width: 32px !important; }
+}
+
+/* ---------- 房間外面的浮層（更多面板、長按選單、置頂列…） ---------- */
+html[data-ct] body .cr-sheet:not(#ct) { color: var(--ct-ink) !important; background: var(--ct-sheet, var(--ct-paper)) !important; border-top: 1px solid var(--ct-edge); border-radius: var(--ct-sheet-r, 22px 22px 0 0) !important; font-family: var(--ct-font); box-shadow: 0 -18px 50px -20px rgba(0, 0, 0, .5) !important; }
+html[data-ct] body .cr-sheet:not(#ct) > div:nth-child(2) { font-family: var(--ct-title); letter-spacing: var(--ct-track, .03em); }
+html[data-ct] body .cr-sheet:not(#ct) .cr-tool { color: var(--ct-ink) !important; }
+html[data-ct] body .cr-sheet:not(#ct) .cr-tool-ic { color: var(--ct-ink) !important; background: var(--ct-tool, var(--ct-own)) !important; border-radius: var(--ct-tool-r, 16px) !important; box-shadow: var(--ct-tool-sh, inset 0 0 0 1px var(--ct-edge)) !important; }
+html[data-ct] body .cr-sheet:not(#ct) .cr-tool:nth-child(3n+1) .cr-tool-ic { background: var(--ct-tool-2, var(--ct-tool, var(--ct-own))) !important; }
+html[data-ct] body :is(.xm-pinbar, .xm-banner, .xp-stopgen, .xp-coinchip):not(#ct):not(.cs-dark *) { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border-radius: var(--ct-chip-r, 10px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge), 0 10px 22px -14px rgba(0, 0, 0, .5) !important; }
+html[data-ct] body .xm-sheet:not(#ct) .xm-card { color: var(--ct-ink); background: var(--ct-sheet, var(--ct-paper)) !important; border: 1px solid var(--ct-edge); border-radius: var(--ct-sheet-r, 20px 20px 0 0) !important; font-family: var(--ct-font); }
+html[data-ct] body .xm-sheet:not(#ct) :is(.xm-act, .ct-close) { border-radius: var(--ct-chip-r, 10px) !important; background: var(--c-fill) !important; box-shadow: inset 0 0 0 1px var(--c-line); }
+html[data-ct] body .xm-sheet:not(#ct) .xm-act.hl { box-shadow: inset 0 0 0 1.5px var(--ct-acc); }
+html[data-ct] body .xm-sheet:not(#ct) .xm-act.bad { background: #8f1f38 !important; }
+html[data-ct] body .xm-sheet:not(#ct) .xm-act.bad, html[data-ct] body .xm-sheet:not(#ct) .xm-act.bad span { color: #fff !important; }
+
+html[data-ct] body .yw-newmsg:not(#ct) { color: var(--ct-ink); background: var(--ct-paper); border-radius: var(--ct-pill, 18px); box-shadow: inset 0 0 0 1px var(--ct-edge), 0 10px 20px -12px rgba(0, 0, 0, .6); font-family: var(--ct-font); }
+html[data-ct] body .yw-newmsg.has:not(#ct) { color: var(--ct-on-acc); background: var(--ct-acc); }
+
+/* ---------- 來電卡 ---------- */
+html body .ct-ring.ct-active:not(#ct)[role="dialog"] {
+  --c-ink: var(--ct-ink); --c-ink-2: var(--ct-ink); --c-acc: var(--ct-acc); --c-fill: transparent; --c-line: transparent; --c-fill-2: var(--ct-edge); --c-fill-3: transparent;
+  overflow: hidden; color: var(--ct-ink) !important; font-family: var(--ct-font) !important; border: 1px solid var(--ct-edge); border-radius: var(--ct-ring-r, 20px) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ct-paper) 0%, transparent) 0 92px, color-mix(in srgb, var(--ct-paper) 90%, transparent) 190px, var(--ct-paper) 250px), var(--ct-img, none) center top / 100% auto no-repeat, var(--ct-paper) !important;
+  box-shadow: inset 0 0 0 4px var(--ct-paper), inset 0 0 0 5px var(--ct-edge), 0 30px 60px -24px rgba(0, 0, 0, .7) !important;
+}
+/* 卡片後面那兩層：同一種紙，一層比一層淡 */
+html[data-ct] body div[aria-hidden]:has(~ .ct-ring.ct-active):not(#ct) { background: var(--ct-paper) !important; border-radius: var(--ct-ring-r, 20px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge) !important; opacity: .72; }
+html[data-ct] body div[aria-hidden]:has(~ div[aria-hidden] ~ .ct-ring.ct-active):not(#ct) { opacity: .42; }
+html body .ct-ring.ct-active:not(#ct) > div:first-child { padding: 4px 12px; color: var(--ct-wall-ink) !important; background: var(--ct-chip); border-radius: var(--ct-pill, 14px); letter-spacing: .1em !important; }
+html body .ct-ring.ct-active:not(#ct) > div:nth-child(2) > span:first-child { background: var(--ct-paper) !important; box-shadow: 0 0 0 1px var(--ct-edge), 0 12px 26px -14px rgba(0, 0, 0, .6) !important; }
+html body .ct-ring.ct-active:not(#ct) > div:nth-child(2) > span:last-child { box-shadow: 0 0 0 1px var(--ct-edge), 0 0 0 5px var(--ct-paper), 0 0 0 6px var(--ct-edge) !important; }
+html body .ct-ring.ct-active:not(#ct) > div:nth-child(3) { font-family: var(--ct-title); font-weight: 600 !important; letter-spacing: var(--ct-track, .04em) !important; }
+html body .ct-ring.ct-active:not(#ct) button > span:has(> svg) { color: #fff; background: #d8323f !important; box-shadow: 0 0 0 3px var(--ct-paper), 0 0 0 4px #d8323f !important; }
+html body .ct-ring.ct-active:not(#ct) button > span.glowp { background: #1f8a53 !important; box-shadow: 0 0 0 3px var(--ct-paper), 0 0 0 4px #1f8a53 !important; }
+html body .ct-ring.ct-active:not(#ct) .gbtn { color: var(--ct-ink) !important; background: var(--ct-paper) !important; box-shadow: inset 0 0 0 1px var(--ct-edge) !important; border-radius: var(--ct-pill, 22px) !important; }
+@media (prefers-reduced-motion: reduce) { .ct-ring.ct-active :is(.rip, .glowp) { animation: none !important; } }
+
+/* ---------- 通話畫面 ---------- */
+html body .call.ct-active:not(#ct) { color: var(--ct-wall-ink) !important; font-family: var(--ct-font) !important; background: var(--ct-img, none) center top / cover no-repeat, var(--ct-wall) !important; }
+@media (min-aspect-ratio: 9/10) { html body .call.ct-active:not(#ct) { background-image: var(--ct-img-w, var(--ct-img, none)) !important; background-position: center !important; } }
+html body .call.ct-active:not(#ct) .blur-bg { opacity: 0; }
+/* 整個 App 蓋的那層映像管橫紋：通話畫面自己有底圖，先收起來（離開通話就回來） */
+.app:has(.call.ct-active)::after { opacity: 0; }
+/* 頭像掛在上面、名牌在下面：右上的「縮小」與左上的自拍畫面都不會壓到字 */
+html body .call.ct-active:not(#ct) .top { isolation: isolate; box-sizing: border-box; width: fit-content; min-width: 176px; max-width: calc(100% - 40px); margin-inline: auto; padding: 0 28px 18px; color: var(--ct-ink); text-shadow: none; }
+html body .call.ct-active:not(#ct) .top::before { content: ""; position: absolute; z-index: -1; inset: 96px 0 0; background: var(--ct-paper); border: 1px solid var(--ct-edge); border-radius: var(--ct-ring-r, 20px); box-shadow: inset 0 0 0 4px var(--ct-paper), inset 0 0 0 5px var(--ct-edge), 0 24px 50px -26px rgba(0, 0, 0, .7); }
+html body .call.ycl.ct-active:not(#ct) .top::before { inset: -14px 0 0; }
+html body .call.ct-active:not(#ct) .top h2 { color: var(--ct-ink); font-family: var(--ct-title); letter-spacing: var(--ct-track, .04em); }
+html body .call.ct-active:not(#ct) .top .st { color: var(--ct-ink) !important; opacity: .88; }
+html body .call.ct-active:not(#ct) .top > :first-child:not(h2) { box-shadow: 0 0 0 1px var(--ct-edge), 0 0 0 5px var(--ct-paper), 0 0 0 6px var(--ct-edge); }
+html body .call.ct-active:not(#ct) .subs { box-sizing: border-box; color: var(--ct-ink); text-shadow: none; background: var(--ct-paper); border: 1px solid var(--ct-edge); border-radius: var(--ct-card-r, 14px); box-shadow: var(--ct-their-sh, none); }
+html body .call.ct-active:not(#ct) .subs .me { color: var(--ct-ink); opacity: .84; }
+html body .call.ct-active:not(#ct) .ctrls { box-sizing: border-box; margin-bottom: 0; padding: 24px 26px calc(env(safe-area-inset-bottom, 0px) + 34px); color: var(--ct-bar-ink); background: var(--ct-bar); border: 1px solid var(--ct-edge); border-width: 1px 0 0; border-radius: var(--ct-sheet-r, 20px 20px 0 0); text-shadow: none; }
+html body .call.ct-active:not(#ct) .cbtn { color: var(--ct-bar-ink) !important; font-family: var(--ct-font); }
+html body .call.ct-active:not(#ct) .cbtn .c:not(.red, .green) { color: var(--ct-ink); background: var(--ct-paper); box-shadow: inset 0 0 0 1px var(--ct-edge); }
+html body .call.ct-active:not(#ct) .cbtn .c.on:not(.red, .green) { color: var(--ct-on-acc); background: var(--ct-acc); }
+html body .call.ct-active:not(#ct) .cbtn .c:is(.red, .green) { color: #fff; box-shadow: 0 0 0 3px var(--ct-bar-solid, var(--ct-paper)), 0 0 0 4px var(--ct-bar-ink); }
+html body .call.ct-active:not(#ct) .cbtn .c.red { background: #d8323f; }
+html body .call.ct-active:not(#ct) .cbtn .c.green { background: #1f8a53; }
+html body .call.ct-active:not(#ct) .typebox input { min-width: 0; color: var(--ct-ink); background: var(--ct-paper); border-radius: var(--ct-field-r, 10px); box-shadow: inset 0 0 0 1px var(--ct-edge); font-family: var(--ct-font); }
+html body .call.ct-active:not(#ct) .typebox input::placeholder { color: var(--ct-ink); opacity: .78; }
+html body .call.ct-active:not(#ct) .typebox input:focus-visible { outline: 2px solid var(--ct-acc); }
+
+/* ---------- 省電模式：陰影少一點 ---------- */
+html.wk-lite body .cr-room.ct-active:not(#ct) { --ct-lift: 0 0 transparent; }
