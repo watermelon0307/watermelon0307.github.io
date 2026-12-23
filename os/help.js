@@ -93,7 +93,7 @@
     if (a) out += '<div class="hp-ans"><b>' + esc(a.q) + '</b><p>' + esc(a.a) + '</p>' + (a.ch ? '<button type="button" class="hp-lnk" data-h="start" data-ch="' + esc(a.ch) + '">看這段教學</button>' : '') + '</div>';
     hits = hits.filter(function (h) { return !a || h.title !== a.q; }).slice(0, 8);
     if (hits.length) out += '<ul class="hp-hits">' + hits.map(function (h) { return '<li><button type="button" data-h="' + (h.type === 'step' ? 'step' : 'start') + '" data-ch="' + esc(h.ch || '') + '" data-i="' + (h.at || 0) + '"><b>' + esc(h.title) + '</b><small>' + esc(h.text) + '</small></button></li>'; }).join('') + '</ul>';
-    if (!out) out = '<p class="hp-sub">找不到相關的說明。可以到「設定 › 錯誤回報與建議」問我們。</p>';
+    if (!out) out = '<p class="hp-sub">找不到相關的說明。可以到「設定 › 意見回饋」問我們。</p>';
     return out;
   }
 

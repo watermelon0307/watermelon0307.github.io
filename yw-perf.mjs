@@ -119,7 +119,7 @@ export function open(){
     panel=document.createElement('dialog')
     panel.id='yw-perf'
     panel.style.cssText='width:min(88vw,430px);max-height:82dvh;overflow:auto;box-sizing:border-box;border:1px solid #60768d;border-radius:22px;background:#152236;color:#eef5ff;padding:22px;font:15px/1.6 system-ui'
-    panel.innerHTML='<strong>本機效能診斷</strong><p>開始後請操作要測試的功能。30 秒後或切到背景即停止，回到這裡查看。僅本頁暫存統計，不會上傳。</p><output style="white-space:pre-wrap;display:block;overflow-wrap:anywhere"></output><p>資源統計只含外殼可觀測的請求。快取及跨站限制可能讓傳輸量顯示為零。</p><button></button> <button data-clear>清除</button> <button data-close>關閉</button>'
+    panel.innerHTML='<strong>效能診斷</strong><p>開始後請操作要測試的功能。30 秒後或切到背景即停止，回到這裡查看。僅本頁暫存統計，不會上傳。</p><output style="white-space:pre-wrap;display:block;overflow-wrap:anywhere"></output><p>資源統計只含外殼可觀測的請求。快取及跨站限制可能讓傳輸量顯示為零。</p><button></button> <button data-clear>清除</button> <button data-close>關閉</button>'
     for(const b of panel.querySelectorAll('button'))b.style.cssText='padding:11px;border:0;border-radius:12px;background:#d6edff;color:#142133;font:inherit'
     panel.querySelector('[data-close]').onclick=()=>panel.close()
     document.body.append(panel)

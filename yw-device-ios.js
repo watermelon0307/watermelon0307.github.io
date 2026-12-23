@@ -244,7 +244,7 @@
   methods["screen.watch.stop"] = function (args, ctx) { return ctx.core.screenSense.stop("user"); };
   methods["screen.watch.status"] = function (args, ctx) { return ctx.core.screenSense.status(); };
   methods["screen.watch.frame"] = function (args, ctx) {
-    if (!ctx.enabled("screen.watch")) return fail("off", "「一起看」還沒打開，到「這台手機」打開才會做", { feature: "screen.watch" });
+    if (!ctx.enabled("screen.watch")) return fail("off", "「一起看」還沒打開，到「裝置權限」打開才會做", { feature: "screen.watch" });
     return ctx.core.screenSense.frame();
   };
 

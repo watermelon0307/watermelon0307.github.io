@@ -1389,7 +1389,7 @@
     }, function (e) {
       S.busy.restore = false;
       // 刪除期間專屬 ID 照理會保留；真的被占用時，伺服器不允許修改已刪除身分的 ID，只能老實說明
-      if (e && e.code === 'IDN_HANDLE_TAKEN') { confirmSheet({ av: d, title: '暫時無法復原', text: '「' + esc(d.nickname) + '」原本的專屬 ID @' + esc(d.handle) + ' 現在被占用了，而已刪除的身分不能修改 ID，所以暫時無法復原。可以透過「錯誤回報與建議」聯絡我們處理。', ok: '知道了', single: true }, function (done) { done(); }); return; }
+      if (e && e.code === 'IDN_HANDLE_TAKEN') { confirmSheet({ av: d, title: '暫時無法復原', text: '「' + esc(d.nickname) + '」原本的專屬 ID @' + esc(d.handle) + ' 現在被占用了，而已刪除的身分不能修改 ID，所以暫時無法復原。可以透過「意見回饋」聯絡我們處理。', ok: '知道了', single: true }, function (done) { done(); }); return; }
       toast(errMsg(e), 'bad');
     });
   }

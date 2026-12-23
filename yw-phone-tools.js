@@ -401,10 +401,10 @@
           return ST("ready", id === "location.get" ? spotSay(col) : "你按了可以才拿一次大概的位置，向 Open-Meteo 查現在的天氣" + openSay(col), { via: "web" });
         }
         case "app.open": {
-          if (!d) return ST("no", "這一頁沒有接上「這台手機」");
+          if (!d) return ST("no", "這一頁沒有接上「裝置權限」");
           if (inf.os === "desktop" || inf.os === "harmony") return ST("no", "電腦上沒有手機 App 可以開；可以改開網頁版");
           var onA = false; try { onA = d.privacy.enabled("apps.open"); } catch (e) { onA = false; }
-          if (!onA) return ST("needs", "到「這台手機」打開「幫妳打開別的 App」", { need: "apps.open" });
+          if (!onA) return ST("needs", "到「裝置權限」打開「幫妳打開別的 App」", { need: "apps.open" });
           return ST("ready", inf.native && android ? "直接打開裝好的 App" : "每次都要妳按一下；打開之後那個 App 裡發生什麼，餘溫看不到", { via: inf.native ? "native" : "web" });
         }
         case "app.openPage": return typeof env.open === "function" ? ST("ready", "在新分頁打開；只開 https 網址", { via: "web" }) : ST("no", "這裡不能開新分頁");
@@ -415,7 +415,7 @@
           var sp = false, paused = false;
           try { sp = !!(d && d.screenSense && d.screenSense.panel); paused = !!(d && d.privacy.paused); } catch (e) { sp = false; }
           if (!sp) return ST("no", "這一頁沒有螢幕感知（請從餘溫主畫面打開）");
-          if (paused) return ST("needs", "「這台手機」的全部暫停開著");
+          if (paused) return ST("needs", "「裝置權限」的全部暫停開著");
           return ST("ready", inf.native ? "打開「給 TA 看畫面」：妳開始、妳預覽、妳按傳送" : inf.os === "desktop" ? "妳選一個視窗分享，或選一張截圖；妳按傳送 TA 才看得到" : "網頁看不到螢幕：妳選一張截圖，按傳送 TA 才看得到", { via: "screen" });
         }
         case "media.play": case "media.pause": case "media.next": case "media.previous": {
@@ -446,7 +446,7 @@
           var N = env.Notification;
           if (!N) return ST("no", ios && !inf.standalone ? "iPhone 要先把餘溫加入主畫面、從主畫面打開，才能跳通知" : "這個瀏覽器不能跳通知");
           if (N.permission === "granted") return ST("ready", "", { via: "web" });
-          return ST("needs", N.permission === "denied" ? "通知被關掉了，到系統設定打開" : "要先允許通知（到「這台手機」打開）", { need: "notifications" });
+          return ST("needs", N.permission === "denied" ? "通知被關掉了，到系統設定打開" : "要先允許通知（到「裝置權限」打開）", { need: "notifications" });
         }
         case "navigation.open": return typeof env.open === "function" ? ST("ready", ios ? "用 Apple 地圖的連結打開" : "用 Google 地圖的連結打開", { via: "web" }) : ST("no", "這裡不能開新分頁");
         case "camera.open": return hasDoc ? ST(inf.os === "desktop" ? "no" : "ready", inf.os === "desktop" ? "電腦上請改用「選照片」" : "打開系統相機，拍完交回餘溫", { via: "web" }) : ST("no", "這裡不能開相機");

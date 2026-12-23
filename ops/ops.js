@@ -44,7 +44,7 @@
     visits: '有多少人打開餘溫、從哪裡來、都看哪幾頁。一位訪客＝一台裝置，跟有沒有註冊帳號無關。',
     money: '使用者付的錢：等你核對的付款、所有訂單、你的收款碼。金額都是人民幣。',
     people: '註冊了多少帳號、有多少付費會員；也可以從這裡送會員、虹幣或素材給某個帳號。',
-    feedback: '使用者從 App 的「錯誤回報與建議」送來的訊息。回覆之後，對方在「我的回報」看得到。',
+    feedback: '使用者從 App 的「意見回饋」送來的訊息。回覆之後，對方在「我的回報」看得到。',
     codes: '產生兌換碼：玩家在錢包「兌換碼」輸入就能領紅利（贈送虹幣）。可以一次產生一批一人一個的隨機碼，或自訂一個好記的活動碼。紅利不能提現、不能換成現金。',
     gift: '送虹幣、會員或日卡給使用者。對方下次打開餘溫會看到禮物卡，按「收下」才入帳，每份只能領一次。都是 App 裡的權益，不能換成現金。',
     chat: '使用者跟角色的聊天。為了安全與客服才看；只顯示使用者代號，不顯示信箱或手機。查看要不要留存取紀錄，在「安全與權限 → 操作日誌」切換。',
@@ -523,7 +523,7 @@
           (f.reply ? '<div class="op-reply">' + esc(f.reply) + '</div>' : '') +
           '<label class="op-lab" for="rp' + f.id + '">回覆（對方會在「我的回報」看到）</label><textarea class="op-ta" id="rp' + f.id + '">' + esc(f.reply || '') + '</textarea>' +
           '<div class="op-row"><label class="op-inl" for="st' + f.id + '">改成</label><select class="op-sel" id="st' + f.id + '" style="width:auto">' + Object.keys(FS).map(function (k) { return '<option value="' + k + '"' + (k === (f.status === 'new' ? 'seen' : f.status) ? ' selected' : '') + '>' + FS[k] + '</option>'; }).join('') + '</select><button type="button" class="op-btn pri" data-o="reply" data-id="' + f.id + '">儲存</button></div></article>';
-      }).join('') : emptyHtml(S.fst === 'new' ? '沒有新的回報' : S.fst ? '這個分類沒有回報' : '還沒有人送過回報', S.fst === 'new' ? '都看過了。要找以前的，按上面的「已讀」或「全部」。' : S.fst ? '換一個分類看看。' : '使用者從 App 的「錯誤回報與建議」送出後會出現在這裡。');
+      }).join('') : emptyHtml(S.fst === 'new' ? '沒有新的回報' : S.fst ? '這個分類沒有回報' : '還沒有人送過回報', S.fst === 'new' ? '都看過了。要找以前的，按上面的「已讀」或「全部」。' : S.fst ? '換一個分類看看。' : '使用者從 App 的「意見回饋」送出後會出現在這裡。');
     }, function (e) { var el = document.getElementById('oplist'); if (el) el.innerHTML = stateHtml(e, 'data-o="reload"', '回報讀不到'); });
   }
 

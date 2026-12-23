@@ -20,7 +20,7 @@
   - **2025-10 起，用無障礙 API 讓 App 自己發起、規劃、執行動作是禁止的**——「讓 TA 操作手機」這類功能不能靠它做。
   - 違規可能下架、甚至停用開發者帳號。審核風險高，建議 Play 版先**拿掉** `ScreenTextService`，只留 MediaProjection 螢幕分享。
 - **前景服務類型**：用了 `mediaProjection` 類型的前景服務，Play Console 要填前景服務聲明（用途說明＋影片）【推論：依 Android 14 起的前景服務規定】。
-- **「這台手機」的權限**（[device.md](device.md)）：通知監聽（`NotificationListenerService`，Play 要求是 App 的核心功能並在 App 內顯著揭露）、
+- **「裝置權限」的權限**（[device.md](device.md)）：通知監聽（`NotificationListenerService`，Play 要求是 App 的核心功能並在 App 內顯著揭露）、
   使用情況存取權（`PACKAGE_USAGE_STATS`，Play 有「所有檔案／使用情況存取」類的權限聲明）、懸浮泡泡（`SYSTEM_ALERT_WINDOW`）、
   要求忽略電池最佳化（`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`，Play 只允許特定用途）。自己裝的 APK 不受影響；要上 Play 前逐項對照官方政策，
   不符合的那幾項 Play 版先拿掉【推論：這次沒有讀到 Play 政策全文】。

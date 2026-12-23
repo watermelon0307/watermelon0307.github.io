@@ -422,7 +422,7 @@
       var current = gated ? guard(gate) : function () { return true; };
       function revoked() { return fail("off","權限已變更，已捨棄這次結果"); }
       if (!current()) {
-        return Promise.resolve(fail("off", store().paused ? "已經全部暫停了，到「這台手機」打開才會做" : "「" + nameOf(gate) + "」還沒打開，到「這台手機」打開才會做", { feature: gate }));
+        return Promise.resolve(fail("off", store().paused ? "已經全部暫停了，到「裝置權限」打開才會做" : "「" + nameOf(gate) + "」還沒打開，到「裝置權限」打開才會做", { feature: gate }));
       }
       var list = active.filter(function (a) { return a.methods && typeof a.methods[method] === "function"; });
       var i = 0, read, cancel, ctrl;
@@ -637,7 +637,7 @@
     }
     function nativeCall(name, fn, args) {
       var p = nativePlugin(name);
-      if (!p || typeof p[fn] !== "function") return Promise.resolve(fail("unsupported", "這一版 App 還沒有這個功能，請更新 App（「設定 → 這台手機」有怎麼更新）"));
+      if (!p || typeof p[fn] !== "function") return Promise.resolve(fail("unsupported", "這一版 App 還沒有這個功能，請更新 App（「設定 → 裝置權限」有怎麼更新）"));
       return Promise.resolve().then(function () { return p[fn](args || {}); }).then(function (r) {
         r = r && typeof r === "object" ? r : {};
         if (r.ok === undefined) r.ok = true;
@@ -693,7 +693,7 @@
       });
     }
     var stopping = null;
-    var NO_SCREEN = "這一版 App 沒有螢幕感知，請更新 App（「設定 → 這台手機」有怎麼更新）";
+    var NO_SCREEN = "這一版 App 沒有螢幕感知，請更新 App（「設定 → 裝置權限」有怎麼更新）";
     var screenSense = {
       get available() { return !!screenRuntime(); },
       /** 有沒有面板可以開（網頁版也有） */
@@ -718,7 +718,7 @@
           面板打開就回 { ok, panel:true, characterId, conversationId, closed }；closed 是 Promise<{ sent }>（她關掉面板時） */
       review: function (args) {
         args = args || {};
-        if (store().paused) return Promise.resolve(fail("off", "已經全部暫停了，到「這台手機」打開才會做", { feature: "share.in" }));
+        if (store().paused) return Promise.resolve(fail("off", "已經全部暫停了，到「裝置權限」打開才會做", { feature: "share.in" }));
         if (!panelRuntime()) return Promise.resolve(fail("unsupported", NO_SCREEN));
         if (!/^data:image\//.test(String(args.image || ""))) return Promise.resolve(fail("bad-args", "沒有圖片"));
         return screenTarget(args.characterId).then(function (t) {

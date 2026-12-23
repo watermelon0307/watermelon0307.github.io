@@ -319,11 +319,11 @@ async function partUI() {
   const B = await mkChar(p, '夜嵐', '話不多的夜班護理師。', { proactiveDailyCap: 2 });
   const D = await mkChar(p, '<b>粗體</b>小米', '測試名字。', { proactiveCallOff: false });
   await say(p, A, '嗨');
-  // 設定 → 陪伴與聊天 → 誰可以主動找你
+  // 設定 → 陪伴與聊天 → 主動訊息權限
   const sf = await page(p, 'Settings.dc.html');
   await sf.click('.sh-cat[data-cat="companion"]'); await sleep(600);
   const rowTxt = await sf.evaluate(() => { const r = document.querySelector('[data-wos="initpolicy"]'); return r && r.classList.contains('sh-on') ? r.innerText.replace(/\s+/g, ' ') : ''; });
-  ok(/誰可以主動找你/.test(rowTxt) && /都可以/.test(rowTxt) && /3 位角色/.test(rowTxt), '設定 → 陪伴與聊天 有「誰可以主動找你」，寫著現在的選擇和幾位角色', rowTxt);
+  ok(/主動訊息權限/.test(rowTxt) && /已允許 3 位角色/.test(rowTxt), '設定 → 陪伴與聊天 有「主動訊息權限」，寫著現在開放給幾位角色', rowTxt);
   await shot(p, 'settings-row');
   await sf.click('[data-wos="initpolicy"]');
   const fr = await waitFrame(p, 'Proactive.html'); await sleep(1500);
@@ -388,7 +388,7 @@ async function partUI() {
   const cf = await page(p, 'Create.html');
   await cf.waitForSelector('.ce-init .cr-sw', { timeout: 15000 }); await sleep(800);
   let ci = await cf.evaluate(() => { const b = document.querySelector('.ce-init .cr-sw'); return { on: b.getAttribute('aria-checked'), st: b.querySelector('small').textContent, link: (document.querySelector('[data-act="cs-initall"]') || {}).innerText || '' }; });
-  ok(ci.on === 'true' && /還沒跟 TA 聊過/.test(ci.st) && /誰可以主動找你/.test(ci.link), '角色設定裡看得到同一個開關，寫著「你還沒跟 TA 聊過…」，也連到總設定', ci);
+  ok(ci.on === 'true' && /還沒跟 TA 聊過/.test(ci.st) && /主動訊息權限/.test(ci.link), '角色設定裡看得到同一個開關，寫著「你還沒跟 TA 聊過…」，也連到總設定', ci);
   await cf.evaluate(() => { document.querySelector('.ce-init').scrollIntoView({ block: 'center' }); }); await sleep(300);
   await shot(p, 'charset-init');
   await cf.click('.ce-init .cr-sw'); await sleep(1200);

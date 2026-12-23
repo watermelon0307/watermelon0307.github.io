@@ -72,7 +72,7 @@
   const err = (code, message) => Object.assign(new Error(message), { code });
   // 「這台手機」的全部暫停：螢幕感知也聽它（沒有 YWDevice 的環境就當作沒暫停）
   const paused = () => { try { const P = window.YWDevice && window.YWDevice.privacy; return !!(P && P.paused); } catch { return false; } };
-  const PAUSED = "現在「全部暫停」中：到「設定 → 這台手機」把它關掉，才能讓 TA 看畫面。";
+  const PAUSED = "現在「全部暫停」中：到「設定 → 裝置權限」把它關掉，才能讓 TA 看畫面。";
   const reduce = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
   /** 只用來挑說明文字（截圖怎麼按） */
   function device() {
@@ -936,8 +936,8 @@
       const live = S.mode === "live", starting = S.mode === "starting";
       let h = "<h3>給 " + esc(nm) + " 看你的畫面</h3>";
       if (paused()) {
-        h += '<div class="yw-scr-pv yw-scr-empty">' + SCREEN + "<b>全部暫停中</b><small>到「設定 → 這台手機」把「全部暫停」關掉，才能讓 " + esc(nm) + " 看畫面。" + (shot ? "這張圖沒有傳出去。" : "") + "</small></div>";
-        h += '<div class="yw-scr-row">' + (window.WarmthOS && typeof window.WarmthOS.nav === "function" ? '<button type="button" class="yw-scr-b2" data-s="device">打開這台手機</button>' : "") + '<button type="button" class="yw-scr-b1" data-x="close" data-focus>好</button></div>';
+        h += '<div class="yw-scr-pv yw-scr-empty">' + SCREEN + "<b>全部暫停中</b><small>到「設定 → 裝置權限」把「全部暫停」關掉，才能讓 " + esc(nm) + " 看畫面。" + (shot ? "這張圖沒有傳出去。" : "") + "</small></div>";
+        h += '<div class="yw-scr-row">' + (window.WarmthOS && typeof window.WarmthOS.nav === "function" ? '<button type="button" class="yw-scr-b2" data-s="device">打開裝置權限</button>' : "") + '<button type="button" class="yw-scr-b1" data-x="close" data-focus>好</button></div>';
         b.innerHTML = h;
         return;
       }

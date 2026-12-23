@@ -72,7 +72,7 @@ await withMeetings(async page=>{
   const f=page.frameLocator('iframe[src*="LifeFile.html"]').last();
   for(const name of ['open','topic','policy'])await f.locator('[data-a="out-'+name+'"]').first().click();
   const config=page.frameLocator('iframe[src*="Proactive.html"]').last();
-  await config.getByText('角色之間會私下聊天',{exact:true}).first().waitFor();
+  await config.getByText('角色互聊',{exact:true}).first().waitFor();
   assert.equal(await f.locator('.lf-out').count(),0);
   assert.deepEqual(await page.evaluate(async()=>({on:(await api('proactive')).aiChats,n:meet.count(),calls:sim.calls})),{on:false,n:0,calls:0});
   console.log('PASS policy opens the real setting without changing the master switch or calling a model.');

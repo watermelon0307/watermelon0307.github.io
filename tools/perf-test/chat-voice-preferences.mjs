@@ -81,7 +81,7 @@ export async function verifyVoice(page, chat) {
   await settings.waitForFunction(()=>document.querySelector('[data-wos="voicebars"] [role="switch"]:enabled[aria-checked="true"]'));
   await toggle.click();
   await settings.waitForFunction(()=>document.querySelector('[data-wos="voicebars"] [role="switch"]:enabled[aria-checked="false"]'));
-  await settings.waitForFunction(()=>document.querySelector('[data-wos="voicebars"] .rt').textContent.includes('允许角色发语音条'));
+  await settings.waitForFunction(()=>document.querySelector('[data-wos="voicebars"] .rt').textContent.includes('角色语音'));
   if(process.env.VOICE_SHOTS)await page.screenshot({path:process.env.VOICE_SHOTS+'/voice-off.png',animations:'disabled'});
   assert.equal(await policy(),false);
   assert.equal(await policy('room_2'),false);

@@ -1274,7 +1274,7 @@
     else if (a === 'up') up();
     else if (a === 'directory') openDirectory(b.getAttribute('data-t'));
     else if (a === 'chat-reload') syncChatlog();
-    else if (a === 'link-policy') goPage('Proactive.html','從設定進入「誰可以主動找你」');
+    else if (a === 'link-policy') goPage('Proactive.html','從設定進入「主動訊息權限」');
     else if (['link-confirm','link-cancel','link-save'].includes(a)) linkAction(a,b);
     else if (a === 'app') openApp(b.getAttribute('data-id'));
     else if (a === 'sub') { sub = Number(b.getAttribute('data-i')); paint(); var bd = $('#tpbody'); if (bd) bd.scrollTop = 0; }

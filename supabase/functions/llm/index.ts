@@ -2094,7 +2094,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       } else {
         // 新制：額度就是每日虹幣（簽到領、當天有效）＋儲值，不再有另外的免費次數；虹幣不夠就直接告訴他
         const pay0 = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp0.coins || 0), short: true };
-        return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp0.coins || 0).toLocaleString("en-US")}。每天到「任務」簽到領今天的虹幣，或到「餘溫商城 → 充值」補一點，也可以換短一點的聊天長度。`, { warmth: { cat, tier: P.plan.id, pay: pay0 } });
+        return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp0.coins || 0).toLocaleString("en-US")}。每天到「任務」簽到領今天的虹幣，或到「餘溫商城 → 充值」補一點，也可以換短一點的回覆長度。`, { warmth: { cat, tier: P.plan.id, pay: pay0 } });
       }
     }
     if (!r) {
@@ -2127,7 +2127,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
         if (!sp.ok) {
           info.pay = { rc: lm.rc, len: lm.id, name: lm.name, coins: Number(sp && sp.coins || 0), short: !(sp && sp.cap), cap: sp && sp.cap ? C.caps.day_rc : undefined };
           if (sp && sp.cap) return oaiErr(req, 402, "cap", `今天用虹幣的花費到你設定的上限了（${Number(C.caps.day_rc).toLocaleString("en-US")} 虹幣），明天再聊，或到「餘溫商城 → 充值 → 消費上限」調整。`, { warmth: info });
-          return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp && sp.coins || 0).toLocaleString("en-US")}。到「餘溫商城 → 充值」補一點，或換短一點的聊天長度。`, { warmth: info });
+          return oaiErr(req, 402, "coins", `虹幣不夠：${lm.name}這句要 ${lm.rc} 虹幣，你有 ${Number(sp && sp.coins || 0).toLocaleString("en-US")}。到「餘溫商城 → 充值」補一點，或換短一點的回覆長度。`, { warmth: info });
         }
         hold = sp.dup ? 0 : lm.rc; left = receiptAmount(sp.coins); reused = !!sp.dup;   // dup：同一個請求重送，不重扣（次數上限見下面）
       } else {

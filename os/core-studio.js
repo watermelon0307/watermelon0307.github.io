@@ -43,7 +43,7 @@
         '<small id="cs-d-' + s[0] + '">' + esc(x <= 40 ? s[2] : x > 60 ? s[3] : '照' + c.short + '原本的寫法') + '</small></label>';
     }).join('') +
       '<div class="cs-row"><button type="button" class="btn" data-cs="reset">恢復預設</button><button type="button" class="btn" data-cs="export">匯出模型配置</button><button type="button" class="btn" data-cs="import">匯入</button></div>' +
-      '<p class="note">百分比為餘溫的風格偏好設定，不代表模型實際能力評分。角色設定、聊天長度和你當下的要求都比這裡優先。</p></div>';
+      '<p class="note">百分比為餘溫的風格偏好設定，不代表模型實際能力評分。角色設定、回覆長度和你當下的要求都比這裡優先。</p></div>';
     // 顯示與聲音（三個核心共用）
     h += '<h2 class="sec"><i></i>動畫與聲音<em>三個核心共用</em><b></b></h2><div class="gc cs-card">' +
       sw('cs-on', '套用風格偏好', '關掉的話，三個核心都照原本的寫法回覆', P.on) +

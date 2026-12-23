@@ -13,7 +13,7 @@
 **會做什麼**
 | 工作 | 機器 | 結果 |
 |---|---|---|
-| Android（release APK） | `ubuntu-24.04` | 先跑「這台手機」轉接檔的測試（Node）與原生的 JUnit，檢查倉庫裡的 `gradle-wrapper.jar` 是官方原檔，編出 `warmth-<編號>.apk`（release、不可偵錯、R8 縮減），確認 targetSdk 是 37、不是可偵錯版、沒有要「看全部套件」「精確鬧鐘」權限，放在這次執行的 **Artifacts**，保留 30 天 |
+| Android（release APK） | `ubuntu-24.04` | 先跑「裝置權限」轉接檔的測試（Node）與原生的 JUnit，檢查倉庫裡的 `gradle-wrapper.jar` 是官方原檔，編出 `warmth-<編號>.apk`（release、不可偵錯、R8 縮減），確認 targetSdk 是 37、不是可偵錯版、沒有要「看全部套件」「精確鬧鐘」權限，放在這次執行的 **Artifacts**，保留 30 天 |
 | iOS（不簽章） | `xcode-27`（macOS＋Xcode 27） | 先跑 WarmthCore 的 Swift 單元測試；檢查編得過、三個擴充（螢幕廣播、分享、小工具）、捷徑動作與四份隱私清單有包進去；再封存一份不簽章的 `warmth-ios-unsigned.ipa`（擴充各自 ad-hoc 簽上 App Group 權限），給 SideStore／AltStore 用她的 Apple ID 重簽安裝（見 [ios.md](ios.md)） |
 | 發布 Android／iPhone 新版 | `ubuntu-24.04` | **只有 `main`**：上面編成功的 APK、.ipa 各發一個新的「預先發行版」`android-b<編號>`、`ios-b<編號>`（倉庫開了「不可變發行版」，發出去的版本不能換檔，所以不能再覆蓋 `android-latest`／`ios-latest`；只留最近 5 版）。網站的 `/android/`、`/ios/` 安裝頁用 GitHub API 找最新那一版連過去，手機瀏覽器點了就下載，不用登入 GitHub。Android 的版本說明會寫這一版是「固定簽章」還是「臨時簽章」，`/android/` 頁照它說更新要不要先備份、移除舊版。只有這兩個工作有寫入權限（`contents: write`） |
 
@@ -125,12 +125,12 @@ gem install xcodeproj
 ruby native/scripts/ios-add-screen-sense.rb
 ```
 它會把螢幕感知的檔案、廣播擴充 target、App Group、兩份隱私清單（`PrivacyInfo.xcprivacy`）、共用 scheme 接回 Xcode 專案（可以重複跑）。Linux 也能跑。
-接著跑 `ruby native/scripts/ios-add-device.rb`：把「這台手機」的外掛、捷徑動作、分享擴充（`.share`）、小工具（`.widget`）與它們的隱私清單接回去（一樣可以重複跑）。
+接著跑 `ruby native/scripts/ios-add-device.rb`：把「裝置權限」的外掛、捷徑動作、分享擴充（`.share`）、小工具（`.widget`）與它們的隱私清單接回去（一樣可以重複跑）。
 
 ## 測試（不用手機）
 
 ```bash
-node tools/device-test/run.js                     # 「這台手機」的核心與四個轉接檔（假的 Capacitor、假的螢幕感知）
+node tools/device-test/run.js                     # 「裝置權限」的核心與四個轉接檔（假的 Capacitor、假的螢幕感知）
 cd native/android && ./gradlew testDebugUnitTest   # Android 原生的純邏輯（device/core）：通知暫存、使用時間、提醒
 swiftc -o /tmp/core native/ios/App/Shared/WarmthCore.swift native/ios/Tests/CoreTests/main.swift && /tmp/core   # 要 Swift（Mac）
 ```

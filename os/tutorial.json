@@ -26,7 +26,7 @@
         { "step_id": "pick", "title": "選擇或創建角色", "text": "在「角色庫」收藏喜歡的角色，或到「角色創建」自己做一位。先看看就好，教學會先用練習角色陪你。", "action": { "go": "Library.html" }, "page": "Library", "trigger": "tap", "completion_event": ["next", "page:Create"], "skippable": true },
         { "step_id": "chat", "title": "第一次聊天", "text": "在下面輸入一句話，按傳送。練習角色小溫的回覆是預先寫好的，不會花虹幣。", "action": { "sandbox": "chat" }, "page": "Main", "target": [{ "sel": "#draft" }], "trigger": "tap", "completion_event": "message_sent", "skippable": true, "sandbox": true },
         { "step_id": "home", "title": "探索桌面", "text": "回到主畫面：最下面一排是常用的 App，往左右滑可以看到更多。長按圖示可以整理桌面。", "action": { "home": true }, "page": "Home", "trigger": "swipe", "completion_event": "next", "skippable": true },
-        { "step_id": "done", "title": "完成！", "text": "第一章完成了。其他章節都在「設定 › 使用指南與幫助」，想學哪個再點哪個，不用一次看完。", "trigger": "tap", "completion_event": "next", "skippable": false, "reward": { "kind": "badge", "id": "tut-first-steps", "label": "新手徽章：初次見面" }, "reward_once": true }
+        { "step_id": "done", "title": "完成！", "text": "第一章完成了。其他章節都在「設定 › 使用指南」，想學哪個再點哪個，不用一次看完。", "trigger": "tap", "completion_event": "next", "skippable": false, "reward": { "kind": "badge", "id": "tut-first-steps", "label": "新手徽章：初次見面" }, "reward_once": true }
       ]
     },
     {

@@ -508,7 +508,7 @@
     const notes = [];
     if (S && S.dropped > 0) notes.push("通知中心只留最近 " + CAP + " 則，更早的 " + S.dropped + " 則已經拿掉（訊息本身還在聊天裡）。");
     if (saveErr) notes.push("這台裝置的儲存空間不夠，新的通知沒有存起來，重新整理後會看不到。");
-    if (P.preview !== "full") notes.push("「通知預覽」是「只顯示名字」，所以這裡不記訊息內容。");
+    if (P.preview !== "full") notes.push("「通知預覽」是「僅顯示名稱」，所以這裡不記訊息內容。");
     notes.push("只記在這台裝置、只有現在這個身分看得到；在聊天裡讀過的會自己拿掉。");
     h += '<div class="wos-nc-notes">' + notes.map((t) => "<p>" + esc(t) + "</p>").join("") + "</div>";
     ui.pn.innerHTML = h;
@@ -547,10 +547,10 @@
     const msgs = [pause.note, dndNote, pause.err && ps ? pause.err : ""].filter(Boolean);
     if (msgs.length) h += '<div class="wos-nc-status">' + msgs.map((t) => "<p>" + esc(t) + "</p>").join("") + "</div>";
     h += '<h3 class="wos-nc-h">更多設定</h3><div class="wos-nc-links">' +
-      (O && O.screenLock && O.screenLock.on ? '<button type="button" data-a="lock"><span class="wos-nc-li" aria-hidden="true">' + SVG.lock + '</span><span><b>現在鎖上</b><small>馬上蓋住餘溫的畫面，要解鎖才看得到</small></span>' + SVG.chev + "</button>" : "") +
-      '<button type="button" data-a="proactive"><span class="wos-nc-li" aria-hidden="true">' + SVG.heart + '</span><span><b>誰可以主動找你</b><small>每位 TA 的主動聯絡、今天的背景 AI 用量</small></span>' + SVG.chev + "</button>" +
-      '<button type="button" data-a="settings"><span class="wos-nc-li" aria-hidden="true">' + SVG.bell + '</span><span><b>通知與聲音</b><small>訊息通知、通知預覽、勿擾時段（在「設定」裡）</small></span>' + SVG.chev + "</button>" +
-      '<button type="button" data-a="fx"><span class="wos-nc-li" aria-hidden="true">' + SVG.spark + '</span><span><b>動效、靈動島與開場</b><small>靈動島要顯示的內容、介面效果、開場動畫</small></span>' + SVG.chev + "</button></div>" +
+      (O && O.screenLock && O.screenLock.on ? '<button type="button" data-a="lock"><span class="wos-nc-li" aria-hidden="true">' + SVG.lock + '</span><span><b>現在鎖上</b><small>解鎖後才能繼續</small></span>' + SVG.chev + "</button>" : "") +
+      '<button type="button" data-a="proactive"><span class="wos-nc-li" aria-hidden="true">' + SVG.heart + '</span><span><b>主動訊息權限</b><small>主動聯絡與背景用量</small></span>' + SVG.chev + "</button>" +
+      '<button type="button" data-a="settings"><span class="wos-nc-li" aria-hidden="true">' + SVG.bell + '</span><span><b>通知與聲音</b><small>訊息・預覽・勿擾</small></span>' + SVG.chev + "</button>" +
+      '<button type="button" data-a="fx"><span class="wos-nc-li" aria-hidden="true">' + SVG.spark + '</span><span><b>動效與開場</b><small>靈動島・開場動畫</small></span>' + SVG.chev + "</button></div>" +
       '<p class="wos-nc-foot">這裡只放真的有作用的開關，顯示的是現在的設定。</p>';
     ui.pc.innerHTML = h;
   }

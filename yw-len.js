@@ -93,10 +93,10 @@
   // ---------- 聊天長度面板：玻璃量尺 ----------
   function sheet() {
     var pick = get();
-    var el = mount('<h2><span class="ic">' + lineIc + '</span><span>聊天長度<small>REPLY LENGTH</small></span></h2>' +
+    var el = mount('<h2><span class="ic">' + lineIc + '</span><span>回覆長度</span></h2>' +
       '<div class="pv"><div class="who"><i></i>TA 的回覆（示意）</div><div class="bub" id="ywlbub">' + new Array(13).join('<b></b>') + '</div>' +
       '<div class="nm"><b id="ywlnm"></b><span id="ywlrg"></span></div><div class="pill"><span class="rc"><b id="ywlrc"></b>用虹幣聊時每句最多</span><span><b id="ywlpt"></b>額度內每句最多扣</span></div></div>' +
-      '<div class="sl" id="ywlsl"><div class="tr"></div><div class="fl"></div>' + LENS.map(function (l, i) { return '<i class="nt" style="left:' + (i / LAST * 100) + '%"></i>'; }).join('') + '<div class="th"></div><input type="range" min="0" max="' + LAST + '" step="1" aria-label="聊天長度" id="ywlin"></div>' +
+      '<div class="sl" id="ywlsl"><div class="tr"></div><div class="fl"></div>' + LENS.map(function (l, i) { return '<i class="nt" style="left:' + (i / LAST * 100) + '%"></i>'; }).join('') + '<div class="th"></div><input type="range" min="0" max="' + LAST + '" step="1" aria-label="回覆長度" id="ywlin"></div>' +
       '<div class="names" id="ywlnames">' + LENS.map(function (l, i) { return '<span data-i="' + i + '" style="left:' + (i / LAST * 100) + '%">' + l.name.replace(/模式$/, '').replace('長篇小說', '長篇').replace('超長篇', '超長') + '</span>'; }).join('') + '</div>' +
       '<div class="clr" role="radiogroup" aria-label="主題色"><span>主題色</span>' + Object.keys(CLR).map(function (k) { return '<button type="button" role="radio" aria-label="' + CLR[k][0] + '" aria-checked="' + (color() === k) + '" data-l="clr" data-c="' + k + '" style="--c1:' + CLR[k][1] + ';--c2:' + CLR[k][2] + ';--cg:' + CLR[k][3] + '"></button>'; }).join('') + '</div>' +
       '<button type="button" class="tg" role="switch" aria-checked="' + showOn() + '" data-l="tg" data-k="' + SK + '"><span>顯示每次對話的虹幣消耗</span><i></i></button>' +
@@ -125,7 +125,7 @@
       if (a === 'x') close();
       else if (a === 'clr') { lset(CC, b.getAttribute('data-c')); el.setAttribute('data-c', color()); Array.prototype.forEach.call(el.querySelectorAll('.clr button'), function (d) { d.setAttribute('aria-checked', String(d === b)); }); }
       else if (a === 'tg') { var k = b.getAttribute('data-k'); lset(k, b.getAttribute('aria-checked') === 'true' ? '0' : '1'); try { sessionStorage.removeItem('warmth.len.auto'); } catch (er) { /* 略過 */ } b.setAttribute('aria-checked', String(ls(k, '1') !== '0')); }
-      else if (a === 'apply') { lset(LK, pick); emit('yw-len-change', { id: pick }); close(); toast('聊天長度：' + by(pick).name + '（每句最多 ' + by(pick).rc + ' 虹幣）'); }
+      else if (a === 'apply') { lset(LK, pick); emit('yw-len-change', { id: pick }); close(); toast('回覆長度：' + by(pick).name + '（每句最多 ' + by(pick).rc + ' 虹幣）'); }
     });
     el.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
     return el;
@@ -137,11 +137,11 @@
     return new Promise(function (resolve) {
       var l = by(offer.len || get()), coins = Number(offer.coins || 0), enough = coins >= l.rc && !offer.short;
       var el = mount('<h2><span class="ic">' + lineIc + '</span><span>今天的對話額度用完了<small>DAILY + EXTRA USED UP</small></span></h2>' +
-        '<p class="note">每日額度和額外對話額度都用完了。要繼續的話可以用<b>虹幣逐則兌換</b>：每則照聊天長度收費，<b>贈送虹幣也能用</b>（先扣贈送、再扣充值）。不按就不會扣。</p>' +
+        '<p class="note">每日額度和額外對話額度都用完了。要繼續的話可以用<b>虹幣逐則兌換</b>：每則照回覆長度收費，<b>贈送虹幣也能用</b>（先扣贈送、再扣充值）。不按就不會扣。</p>' +
         '<div class="kv"><span>這一則（' + esc(l.name) + '）最多</span><b>' + l.rc + ' 虹幣 ≈ ¥' + (l.rc / RATE).toFixed(2) + '</b></div>' +
         '<div class="kv"><span>目前虹幣餘額</span><b style="color:' + (enough ? '#FFE3A3' : '#FFB3AA') + '">' + num(coins) + '</b></div>' +
         (enough ? '<button type="button" class="bt p" data-l="once">用 ' + l.rc + ' 虹幣兌換這一則</button><button type="button" class="bt w" data-l="auto">這次開啟期間都自動用虹幣</button>'
-          : '<p class="note"><b>虹幣不夠</b>：可以先充值，或換短一點的聊天長度。</p><button type="button" class="bt p" data-l="topup">去充值</button><button type="button" class="bt w" data-l="len">換聊天長度</button>') +
+          : '<p class="note"><b>虹幣不夠</b>：可以先充值，或換短一點的回覆長度。</p><button type="button" class="bt p" data-l="topup">去充值</button><button type="button" class="bt w" data-l="len">換回覆長度</button>') +
         '<button type="button" class="bt w" data-l="qpack">買額外對話包（充值虹幣）</button><button type="button" class="bt w" data-l="shop">開通會員，聊更多</button><button type="button" class="bt w" data-l="no">先不要</button>' +
         '<p class="note">先預扣上限，寫完照<b>實際字數</b>結算、多的退回；生成失敗全退。不會自動充值。</p>', 'dlg');
       var done = false;

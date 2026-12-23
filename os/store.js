@@ -239,13 +239,13 @@
     var c = lenCost(), prev = 0;
     return '<div class="st-h" id="stcost"><b>' + T('quota.rule', '扣次規則') + '</b><small>' + T('quota.rule.sub', '照回覆字數') + '</small></div>' +
       '<div class="st-cost st-cost6">' + c.map(function (r) { var h = '<div><b>' + r[1] + '</b><small>' + nf(prev + 1) + '～' + nf(r[0]) + ' 字<br>扣 ' + r[1] + ' 次</small></div>'; prev = r[0]; return h; }).join('') + '</div>' +
-      '<p class="st-note">發送前，聊天輸入區上方會顯示這個聊天長度<b>最多</b>扣幾次；回覆寫完照<b>實際字數</b>結算，多扣的退回。附一張圖多 1 次。群聊照實際生成回覆的角色數計（每個角色一則），用「多角色回覆」的次數。模型出錯、沒有回話的那一次全部退回。<b>用自己的 API 金鑰聊天不扣任何次數。</b></p>';
+      '<p class="st-note">發送前，聊天輸入區上方會顯示這個回覆長度<b>最多</b>扣幾次；回覆寫完照<b>實際字數</b>結算，多扣的退回。附一張圖多 1 次。群聊照實際生成回覆的角色數計（每個角色一則），用「多角色回覆」的次數。模型出錯、沒有回話的那一次全部退回。<b>用自己的 API 金鑰聊天不扣任何次數。</b></p>';
   }
   // 各等級每天實際能聊幾句（只用這一種長度時）
   function availHtml() {
     var L = DATA.lens || FALLBACK.lens, plans = DATA.plans;
     return '<div class="st-h"><b>' + T('quota.avail', '每天實際可聊') + '</b><small>' + T('quota.avail.sub', '只用一種長度時') + '</small></div>' +
-      '<div class="st-table"><div class="sc"><table><thead><tr><th>聊天長度</th>' + plans.map(function (p) { return '<th style="color:' + TIERC[p.id] + '">' + p.name + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      '<div class="st-table"><div class="sc"><table><thead><tr><th>回覆長度</th>' + plans.map(function (p) { return '<th style="color:' + TIERC[p.id] + '">' + p.name + '</th>'; }).join('') + '</tr></thead><tbody>' +
       L.map(function (l) { var pt = Math.max(1, ptsFor(l.max)); return '<tr><td>' + esc(l.name.replace(/模式$/, '')) + '<small style="display:block;color:var(--dim)">' + pt + ' 次／句</small></td>' + plans.map(function (p) { return '<td>' + nf(Math.floor(p.limits.chat / pt)) + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div></div>';
   }
@@ -261,13 +261,13 @@
   // 聊天長度：每種長度一句多少虹幣（免費額度用完、你同意之後才扣）
   function lensHtml() {
     var L = DATA.lens || FALLBACK.lens, rate = DATA.rate || 500;
-    return '<div class="st-h" id="lens"><b>聊天長度與虹幣</b><small></small></div>' +
+    return '<div class="st-h" id="lens"><b>回覆長度與虹幣</b><small></small></div>' +
       '<div class="st-lens">' + L.map(function (l) {
         return '<div><span><b>' + esc(l.name) + '</b><small>' + l.min.toLocaleString('en-US') + '～' + l.max.toLocaleString('en-US') + ' 字 · ' + esc(l.en) + '</small></span><em><b class="num">' + l.rc + '</b> 虹幣／次<small>≈ ¥' + (l.rc / rate).toFixed(2) + '</small></em></div>';
       }).join('') +
       '<div class="call"><span><b>' + T('quota.call.voice', 'AI 語音通話') + '</b><small>付費虹幣起價 · 會員折扣待公布 · 通話目前還沒開始計費</small></span><em><b class="num">' + callRates().voice + '</b> 虹幣／分鐘起</em></div>' +
       '<div class="call"><span><b>' + T('quota.call.video', 'AI 視訊通話') + '</b><small>付費虹幣起價 · 會員折扣待公布 · 通話目前還沒開始計費</small></span><em><b class="num">' + callRates().video + '</b> 虹幣／分鐘起</em></div></div>' +
-      '<button type="button" class="st-btn" data-s="length">設定聊天長度</button>' +
+      '<button type="button" class="st-btn" data-s="length">設定回覆長度</button>' +
       '<p class="st-note">扣費順序：每日額度 → 額外對話額度 → 虹幣逐則兌換。額度內不扣虹幣；兩種額度都用完後，你確認才會用虹幣兌換（贈送虹幣也能用，先扣贈送、再扣充值；不會自動扣）。超長篇的價格是暫定。每則先預扣這個長度的上限，回覆寫完照實際字數結算、多扣的退回；沒有回覆就全部退回。AI 角色不會主動催你充值或買東西。</p>';
   }
   function table() {
@@ -712,7 +712,7 @@
       '<label class="st-field"><span>付款的微信暱稱或付款時間（選填，方便對帳）</span><input id="stpayer" maxlength="40" autocomplete="off" placeholder="例如：小晴、23:45"></label>' +
       '<button type="button" class="st-btn pri wxg" data-s="claim" data-v="' + c + '">我付好了</button>' +
       '<button type="button" class="st-btn" data-s="cancel" data-v="' + c + '">還沒付，取消這筆</button>' +
-      '<p class="st-note">這是營運方的微信個人收款碼，付完<b>不會自動到帳</b>，要等營運方確認；沒核對到款項不會開通，也請不要重複付款。有問題到「設定 → 錯誤回報與建議」選「付款問題」。</p>', '微信掃碼付款');
+      '<p class="st-note">這是營運方的微信個人收款碼，付完<b>不會自動到帳</b>，要等營運方確認；沒核對到款項不會開通，也請不要重複付款。有問題到「設定 → 意見回饋」選「付款問題」。</p>', '微信掃碼付款');
   }
   function tipSheet(o, which, name) {
     var nm = which === 'wechat' ? '微信' : '支付寶';
@@ -725,7 +725,7 @@
       '<label class="st-field"><span>付款人名字或帳號末四碼（選填，方便對帳）</span><input id="stpayer" maxlength="40" autocomplete="off" placeholder="例如：王*明、1234"></label>' +
       '<button type="button" class="st-btn pri" data-s="claim" data-v="' + esc(o.code) + '">我付好了</button>' +
       '<button type="button" class="st-btn" data-s="cancel" data-v="' + esc(o.code) + '">還沒付，取消這筆</button>' +
-      '<p class="st-note">打賞是付到營運方的個人收款碼，不是線上付款；沒核對到款項不會開通，也請不要重複付款。有問題到「設定 → 錯誤回報與建議」選「付款問題」。</p>', nm + '打賞');
+      '<p class="st-note">打賞是付到營運方的個人收款碼，不是線上付款；沒核對到款項不會開通，也請不要重複付款。有問題到「設定 → 意見回饋」選「付款問題」。</p>', nm + '打賞');
     OF.tip().then(function (t) { var el = document.getElementById('sttipimg'); if (el && t && t[which]) el.innerHTML = '<img src="' + t[which] + '" alt="' + nm + '收款碼">'; else if (el) el.innerHTML = '<span>收款碼讀不到</span>'; }, function () { var el = document.getElementById('sttipimg'); if (el) el.innerHTML = '<span>收款碼讀不到</span>'; });
   }
   function claim(code, btn) {
@@ -1496,7 +1496,7 @@
       b.disabled = true; b.textContent = '儲存中…';
       OF.limits(body).then(function (L) { drawLimits(L); toast(L.pending ? '調低的部分已生效；調高的 24 小時後生效' : '設定好了'); }, function (e) { b.disabled = false; b.textContent = '儲存'; toast(e && e.message ? e.message : '沒有儲存成功'); });
     }
-    else if (a === 'length') { try { TOP.YWLen.sheet(); } catch (er) { toast('聊天長度暫時打不開'); } }
+    else if (a === 'length') { try { TOP.YWLen.sheet(); } catch (er) { toast('回覆長度暫時打不開'); } }
     else if (a === 'local') W.go('Wallet.dc.html#local');
     else if (a === 'wshare') {
       var SH0 = SHR(); if (!SH0) return;

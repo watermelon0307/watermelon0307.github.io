@@ -519,7 +519,7 @@
   var RV = { q: [], busy: false, timer: 0, told: 0 };
   function isImg(it) { return !!(it && it.kind === "image" && it.image); }
   function paused() { var D = dev(); return !!(D && D.privacy && D.privacy.paused); }
-  function heldNote() { if (now() - RV.told > 60000) { RV.told = now(); tell("全部暫停中：分享進來的東西先收著，到「這台手機」恢復後再交給 TA"); } }
+  function heldNote() { if (now() - RV.told > 60000) { RV.told = now(); tell("全部暫停中：分享進來的東西先收著，到「裝置權限」恢復後再交給 TA"); } }
   function review(it, after) { RV.q.push({ it: it, after: after, tries: 0 }); rvKick(600); }
   function rvKick(ms) { if (RV.timer) { try { W.clearTimeout(RV.timer); } catch (e) { /* 略過 */ } } RV.timer = later(rvDrain, ms); }
   function headOf(it) { var t = asMessage(Object.assign({}, it, { text: "" })).text; return String(t || "").split("\n")[0]; }

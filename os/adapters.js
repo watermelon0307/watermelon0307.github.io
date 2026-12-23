@@ -2719,7 +2719,7 @@
           row({ n: '心情日曆', s: '每天的心情與日常', href: 'Mood.dc.html', bg: 'linear-gradient(135deg,#FFD36B,#FF9F68)', d: 'M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5' }) +
         '</div>' +
         '<div class="gc wos-rows">' +
-          row({ n: '一起聽', s: '網易雲播放器', act: 'music', bg: 'linear-gradient(135deg,#FF9AA8,#E5474F)', d: 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z' }) +
+          row({ n: '一起聽', s: '網易雲音樂', act: 'music', bg: 'linear-gradient(135deg,#FF9AA8,#E5474F)', d: 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z' }) +
           row({ n: '新霓市', s: '城市、工作與居民', href: 'NeonCity.dc.html', bg: 'linear-gradient(135deg,#7CF5FF,#FF6FD8)', d: 'M3 20h18M5 20V10h4v10M9 20V5h5v15M14 20v-8h5v8' }) +
           row({ n: '次元小窩', s: '自介卡、谷子、同好、OC', href: 'Anima.html', bg: 'linear-gradient(135deg,#8FD6B0,#F5B8C8)', d: 'M4 11.2 12 4.8l8 6.4V20H4zM12 17.4l-2.5-2.4a1.6 1.6 0 0 1 2.5-2 1.6 1.6 0 0 1 2.5 2z' }) +
           row({ n: dreamVapor() ? '蒸汽夢境' : '深藍夢境', s: dreamVapor() ? '薰衣草蒸汽波開場與動態桌面（可設成主畫面）' : '月光湖面開場與動態桌面（可設成主畫面）', href: 'Abyss.html', bg: 'linear-gradient(135deg,#73B8FF,#0B1A4A)', d: 'M15.5 4.5A8 8 0 1 0 19.5 16a6.5 6.5 0 0 1-4-11.5zM3 19.5c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0' }) +

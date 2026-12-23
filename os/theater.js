@@ -451,7 +451,7 @@
     if (ai.mode === 'own') return note + '<div class="th-info"><h3>' + ic + '用你自己的 AI' + (ai.name ? '（' + esc(ai.name) + '）' : '') + '</h3><p>' + mine + '不扣虹幣，費用由你的服務商計算。' + (what || '') + '</p></div>';
     var pr = price(l);
     return note + '<div class="th-info"><h3>' + ic + '用餘溫官方寫' + (pr ? '：大約 ' + num(pr.rc) + ' 虹幣' : '') + '</h3><p>' + mine +
-      (pr ? '照聊天長度「<b>' + esc(pr.name) + '</b>」的價格計算，寫完照實際字數結算，多的退回；失敗全退。' : '照聊天長度的價格計算。') +
+      (pr ? '照回覆長度「<b>' + esc(pr.name) + '</b>」的價格計算，寫完照實際字數結算，多的退回；失敗全退。' : '照回覆長度的價格計算。') +
       (S.coins != null ? '你現在有 <b>' + num(S.coins) + '</b> 虹幣。' : '') + (what || '') + '</p></div>';
   }
   function rateBox() {
@@ -463,7 +463,7 @@
     var rt = rateFor(cast), names = rt.rom.map(function (c) { return c.name; }).join('、'), t;
     if (rt.level === 'adult') t = '<b>18+ 模式</b>開著：' + esc(names) + '的這篇照你的用詞與描寫設定寫（只限成年人之間）。';
     else if (rt.level === 'romance') t = '<b>戀愛向</b>：' + esc(names) + '可以寫心動和戀人之間的相處，親密場景轉場帶過。' + (cast.length > 1 && tone() && tone().on() ? '多位角色時不套用 18+ 的用詞。' : '');
-    else t = '<b>一般向</b>：寫友情、陪伴與信任。' + (rt.could ? '想寫戀愛向，要先確認你已滿 18（設定 › 18+ 模式）。' : '');
+    else t = '<b>一般向</b>：寫友情、陪伴與信任。' + (rt.could ? '想寫戀愛向，要先確認你已滿 18（設定 › 內容安全）。' : '');
     if (rt.minors.length) t += '有未滿 18 歲的角色：不寫任何戀愛或親密內容。';
     return '<div class="th-info"><h3>' + ic + '內容分級</h3><p>' + t + '</p></div>';
   }

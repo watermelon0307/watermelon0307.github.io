@@ -179,7 +179,7 @@
           return '<button type="button" class="xm-chip" data-ws="opt" data-k="' + d.k + '" data-v="' + x[0] + '" aria-pressed="' + (e.opts[d.k] === x[0]) + '">' + esc(x[1]) + '</button>';
         }).join('') + '</div></div>';
       });
-      h += '<p class="ws-mini">字數的上限還是看「回覆風格」（面對面 80–200、小說 250–450、長篇 700–1000 字）和官方的聊天長度，這裡只決定偏短或偏長。</p>';
+      h += '<p class="ws-mini">字數的上限還是看「回覆風格」（面對面 80–200、小說 250–450、長篇 700–1000 字）和官方的回覆長度，這裡只決定偏短或偏長。</p>';
       h += '<div class="xm-row"><button type="button" class="xm-btn p" data-ws="save">' + (b ? '儲存調整' : '儲存') + '</button></div>' +
         '<div class="xm-row"><button type="button" class="xm-btn" data-ws="apply">套用到 ' + esc(ch.name) + '</button><button type="button" class="xm-btn" data-ws="setdef">設為全域預設</button></div>' +
         '<div class="xm-row"><button type="button" class="xm-btn" data-ws="dup">' + (b ? '複製成我的文風' : '複製') + '</button><button type="button" class="xm-btn" data-ws="export">匯出</button><button type="button" class="xm-btn" data-ws="preview">預覽提示</button></div>';

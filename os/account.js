@@ -60,7 +60,7 @@
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok || j.ok === false) {
           var code = j.error || (r.status === 404 ? 'not_ready' : 'server');
-          var m = code === 'not_ready' ? '這個功能的後端還沒設定好，請到「錯誤回報與建議」告訴我們。' : (j.message || '沒有成功，請稍後再試。');
+          var m = code === 'not_ready' ? '這個功能的後端還沒設定好，請到「意見回饋」告訴我們。' : (j.message || '沒有成功，請稍後再試。');
           throw Object.assign(new Error(m), { code: code, status: r.status, data: j });
         }
         return j;
@@ -302,7 +302,7 @@
   }
 
   function logoutHere() {
-    if (!window.confirm('要退出登入嗎？\n\n這台裝置上的聊天、角色和設定會留在這台；下次用同一個帳號登入就接得上。\n如果這是別人的裝置或共用裝置，建議先到「設定 › 這台裝置與資料 › 清除全部資料」清掉這台的資料。')) return;
+    if (!window.confirm('要退出登入嗎？\n\n這台裝置上的聊天、角色和設定會留在這台；下次用同一個帳號登入就接得上。\n如果這是別人的裝置或共用裝置，建議先到「設定 › 系統與裝置 › 清除全部資料」清掉這台的資料。')) return;
     var done = function () { try { TOP.location.reload(); } catch (e) { /* 略過 */ } };
     if (ID && ID.logout) Promise.resolve(ID.logout()).then(done, done); else done();
   }
@@ -313,12 +313,12 @@
   function openBackups() {
     var L = null; try { L = TOP.__yuwenLocal || null; } catch (e) { L = null; }
     if (L && L.openBackups) { try { L.openBackups(); } catch (er) { toast('打不開備份：' + msgOf(er)); } return; }
-    toast('請從餘溫主畫面打開這一頁（設定 › 這台裝置與資料）');
+    toast('請從餘溫主畫面打開這一頁（設定 › 系統與裝置）');
   }
   function exportData() {
     var L = null; try { L = TOP.__yuwenLocal || null; } catch (e) { L = null; }
     if (L && L.backup) { try { Promise.resolve(L.backup()).catch(function (er) { toast('備份沒有成功：' + msgOf(er)); }); } catch (er) { toast('備份沒有成功：' + msgOf(er)); } return; }
-    toast('請從餘溫主畫面打開這一頁再匯出（設定 › 這台裝置與資料 › 備份到檔案）');
+    toast('請從餘溫主畫面打開這一頁再匯出（設定 › 系統與裝置 › 備份資料）');
   }
 
   // ---------- 刪除帳號 ----------

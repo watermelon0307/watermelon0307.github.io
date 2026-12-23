@@ -823,8 +823,8 @@
       var l = L.by(L.get());
       if (!l || !(l.min > 1000)) return '';
       var cur = (MODES.filter(function (x) { return x[0] === mode; })[0] || MODES[0]);
-      return '<p class="xm-nlnote" data-lenclash>用餘溫官方模型時，「聊天長度」選的是' + esc(l.name) + '（' + l.min.toLocaleString('en-US') + '–' + l.max.toLocaleString('en-US') + ' 字），' +
-        '但回覆風格是「' + cur[1] + '」（' + cur[2].split('，')[0] + '）：TA 要寫完一大段才會冒出來，也比較耗額度。想看長文，回覆風格建議改成「長篇」；想短短聊，到「聊天長度」改回日常。</p>' +
+      return '<p class="xm-nlnote" data-lenclash>用餘溫官方模型時，「回覆長度」選的是' + esc(l.name) + '（' + l.min.toLocaleString('en-US') + '–' + l.max.toLocaleString('en-US') + ' 字），' +
+        '但回覆風格是「' + cur[1] + '」（' + cur[2].split('，')[0] + '）：TA 要寫完一大段才會冒出來，也比較耗額度。想看長文，回覆風格建議改成「長篇」；想短短聊，到「回覆長度」改回日常。</p>' +
         '<div class="xm-chips"><button type="button" class="xm-chip" data-xm="set" data-k="mode" data-v="long">回覆風格改成長篇</button></div>';
     }
     function proLocked() { return !!(proTier && proTier.tier === 'free'); }
@@ -1044,7 +1044,7 @@
     inst.__unfriendChar = function (who) {
       var c = chOf(who); if (!c) { flash('這段聊天還沒有接上'); return; }
       if (relOf(c).unfriend) { relPost(c, { unfriend: false }).then(function (res) { merge(who, c, res); flash('把 ' + c.name + ' 加回好友了'); }, function (e) { flash('沒有成功：' + e.message); }); return; }
-      confirmSheet('刪除好友：' + c.name + '？', 'TA 不會再來找你、不會回你的訊息，消息列表裡也看不到 TA；聊天紀錄和記憶都留著。想再聊天，到「設定 → 黑名單管理」或 TA 的資料卡按「加回好友」。', '刪除好友', true, function () {
+      confirmSheet('刪除好友：' + c.name + '？', 'TA 不會再來找你、不會回你的訊息，消息列表裡也看不到 TA；聊天紀錄和記憶都留著。想再聊天，到「設定 → 黑名單」或 TA 的資料卡按「加回好友」。', '刪除好友', true, function () {
         relPost(c, { unfriend: true }).then(function (res) { merge(who, c, res); flash('已刪除好友'); try { inst.setState({ view: 'inbox', prof: false }); } catch (e) { /* 略過 */ } }, function (e) { flash('沒有成功：' + e.message); });
       });
     };
@@ -1064,7 +1064,7 @@
           '<div class="xm-sec">限制互動<em>關掉的項目 TA 就做不到</em></div>' +
           tg('r_dm', '私聊', '關掉：你傳的訊息 TA 不回', rs.dm !== false) + tg('r_voice', '通話', '關掉：不接聽、也不會打給你', rs.voice !== false) +
           tg('r_group', '群組', '關掉：TA 不在群組裡發言', rs.group !== false) + tg('r_proactive', '主動訊息', '關掉：TA 不會主動來找你', rs.proactive !== false) +
-          '<div class="xm-sec">動態與名單</div>' + tg('unfollow', '取消關注', '看不到 TA 的朋友圈動態', r.unfollow) + tg('hidden', '隱藏角色', '從聊天列表和推薦裡藏起來（到「設定 → 黑名單管理」可以找回）', r.hidden) +
+          '<div class="xm-sec">動態與名單</div>' + tg('unfollow', '取消關注', '看不到 TA 的朋友圈動態', r.unfollow) + tg('hidden', '隱藏角色', '從聊天列表和推薦裡藏起來（到「設定 → 黑名單」可以找回）', r.hidden) +
           '<div class="xm-row xm-danger"><button type="button" class="xm-btn" data-xm="unfriend">刪除好友</button><button type="button" class="xm-btn" data-xm="reset">重置關係</button></div>' +
           '<div class="xm-row xm-danger"><button type="button" class="xm-btn" data-xm="wipe">刪除聊天</button><button type="button" class="xm-btn bad" data-xm="blk">' + (blk ? '解除拉黑' : '拉黑 TA') + '</button></div>' +
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close">完成</button></div>';

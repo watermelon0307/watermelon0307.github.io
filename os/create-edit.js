@@ -357,7 +357,7 @@
     var c = initOf(ch.id), mode = S.ini && S.ini.mode;
     return '<div class="cr-card ce-init"><button type="button" class="cr-sw" role="switch" data-act="cs-init" aria-checked="' + (c ? !!c.allow : !(ch.data && ch.data.proactiveOff)) + '"' + (S.busy === 'init' ? ' disabled' : '') + '>' +
       '<span><b>讓 TA 主動找你</b><small data-init-st>' + esc(initText(c, mode)) + '</small></span><i aria-hidden="true"></i></button>' +
-      '<div class="ce-list" style="margin-top:10px">' + row('cs-initall', '誰可以主動找你（所有角色）', '總開關：' + (INIT_MODE[mode] || INIT_MODE.all) + '・關掉省 AI 額度') + '</div></div>';
+      '<div class="ce-list" style="margin-top:10px">' + row('cs-initall', '主動訊息權限（所有角色）', '總開關：' + (INIT_MODE[mode] || INIT_MODE.all) + '・關掉省 AI 額度') + '</div></div>';
   }
   let initRequest=0;
   function loadInit() {
@@ -548,7 +548,7 @@
       backup: '<button type="button" class="cr-btn ce-b" data-act="draft-download">下載表單草稿</button>',
       pill: '<button type="button" class="cr-pill p ce-pill" data-act="esave"' + (busy ? ' disabled' : '') + '>' + (busy ? '儲存中…' : '儲存') + '</button>',
       after: function (k) {
-        if (k === 'auto') return '<p class="cr-hint ce-left">「關閉主動訊息」跟角色設定頁的「讓 TA 主動找你」、設定 → 陪伴與聊天 →「誰可以主動找你」是同一個開關；那一頁還可以選「只有我主動聊過的角色」才會主動找你。「主動打電話」跟那一頁每位角色的「允許來電」也是同一個。按「儲存修改」之後才生效。</p>';
+        if (k === 'auto') return '<p class="cr-hint ce-left">「關閉主動訊息」跟角色設定頁的「讓 TA 主動找你」、設定 → 陪伴與聊天 →「主動訊息權限」是同一個開關；那一頁還可以選「只有我主動聊過的角色」才會主動找你。「主動打電話」跟那一頁每位角色的「允許來電」也是同一個。按「儲存修改」之後才生效。</p>';
         if (k !== 'ooc' || S.d.xMode !== 'delta' || !(String(S.d.xKeep || '').trim() || String(E.base.xKeep || '').trim())) return '';
         return '<div class="cr-card"><label class="cr-f"><span>原本的補充設定（原文）</span><textarea class="cr-in" data-f="xKeep" rows="6" maxlength="12000">' + esc(S.d.xKeep || '') + '</textarea>' +
           '<p class="cr-hint">這是 TA 建立時就帶著的一段設定，沒辦法拆回上面的欄位，所以整段放在這裡。TA 聊天時會照著演；你在其他欄位新填的內容會接在它後面，兩邊不一樣時以新填的為準。</p></label></div>';
@@ -932,8 +932,8 @@
       '<p class="ce-p">一個都不勾，' + esc(nm) + ' 就不會去串門。</p></div>';
     h += '<p class="ce-cost" role="note"><b>會用到你的 AI 額度</b>串門時每一句都是一次真的 AI 回覆，用的是你自己的額度；一次最多 12 句，通常幾句就會聊完。</p>';
     // 誰可以主動找你：被擋下的角色不會自己去串門、也不會被別人自己選去；你按「現在讓 TA 去串門」照常可以
-    var IW = { off: '你關掉了 TA 的「主動找你」', none: '「誰可以主動找你」選了全部都不要', unchatted: '你還沒跟 TA 聊過（「誰可以主動找你」選了只有我主動聊過的角色）' };
-    if (cv.init && !cv.init.ok && IW[cv.init.why]) h += '<p class="ce-cost ce-vwhy" role="note"><b>' + esc(nm) + ' 現在不會自己去串門</b>' + esc(IW[cv.init.why]) + '。你按下面的「現在讓 TA 去串門」還是可以，一樣會用到額度。<button type="button" class="ce-vlink" data-act="cs-initall">去「誰可以主動找你」</button></p>';
+    var IW = { off: '你關掉了 TA 的「主動找你」', none: '「主動訊息權限」選了全部都不要', unchatted: '你還沒跟 TA 聊過（「主動訊息權限」選了只有我主動聊過的角色）' };
+    if (cv.init && !cv.init.ok && IW[cv.init.why]) h += '<p class="ce-cost ce-vwhy" role="note"><b>' + esc(nm) + ' 現在不會自己去串門</b>' + esc(IW[cv.init.why]) + '。你按下面的「現在讓 TA 去串門」還是可以，一樣會用到額度。<button type="button" class="ce-vlink" data-act="cs-initall">去「主動訊息權限」</button></p>';
     var noAuto = cv.friends.filter(function (f) { return f.on && !f.auto; }).map(function (f) { return f.name; });
     if (noAuto.length) h += '<p class="cr-hint ce-left">' + esc(noAuto.join('、')) + ' 的「主動找你」關著：' + esc(nm) + ' 自己去串門時不會選 TA，你按「現在讓 TA 去串門」時才可能找 TA。</p>';
     h += '<h3 class="cr-sec">可以去找誰</h3>';

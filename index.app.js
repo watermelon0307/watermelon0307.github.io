@@ -23185,7 +23185,7 @@ const ywErrK = {
   login: ["要先登入餘溫", "登入之後才能用餘溫官方的對話服務。", ["login", "settings"]],
   relogin: ["登入過期了", "重新登入之後再試一次，中轉站的金鑰不用改。", ["login", "retry"]],
   quota: ["今天的對話額度用完了", "明天 0 點（台北時間）重置；也可以補額外對話包或開通會員。", ["quota", "settings"]],
-  coins: ["虹幣不夠", "到餘溫商城充值，或換短一點的聊天長度。", ["topup"]],
+  coins: ["虹幣不夠", "到餘溫商城充值，或換短一點的回覆長度。", ["topup"]],
   adult: ["這個內容只開放給成年人", "", []],
   unknown: ["這句沒有送出", "再試一次；一直這樣的話，到 AI 設定檢查服務商。", ["retry", "settings"]]
 };
@@ -34609,7 +34609,7 @@ function ywWakeSettings(e,c,patch) {
   const can=ip(e,id)>0;
   if (patch!==undefined) {
     const previous=ext.prefs(id);
-    if (!can && ((patch?.mode && patch.mode!=="off") || patch?.pulse)) return c.json({error:"請先檢查「誰可以主動找你」和角色權限"},403);
+    if (!can && ((patch?.mode && patch.mode!=="off") || patch?.pulse)) return c.json({error:"請先檢查「主動訊息權限」和角色權限"},403);
     const cfg=ext.save(id,patch);
     if (cfg.mode!=="off" || previous.mode!=="off") ur(e,id);
   }
@@ -56492,7 +56492,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({error:"請選擇不同的開始與結束時間"},400);
     // 一鍵暫停中：總開關停在「全部都不要」，要先按「恢復」（恢復會還原暫停前的選擇）。每位角色自己的設定照常可以改
     if (E.mode!==undefined && E.mode!=="none" && ywPaused(A))
-      return c.json({error:"所有自主活動都暫停了：到「誰可以主動找你」最上面按「恢復」，才會回到原本的設定",paused:true},409);
+      return c.json({error:"所有自主活動都暫停了：到「主動訊息權限」最上面按「恢復」，才會回到原本的設定",paused:true},409);
     const updates=new Map();
     for (const x of E.chars||[]) {
       if (!x || typeof x.id!=="string" || !x.id || updates.has(x.id) ||

@@ -30,7 +30,7 @@
   var T = { readMin: 3500, perChar: 230, speakGuard: 6000, skip: 3500, minute: 60000, fade: 6, bgVol: 22 };   // F2：睡眠定時一分鐘多久、背景音淡出幾秒、背景音音量（測試會調短）   // 只看文字時每段停多久、系統朗讀沒回報結束時的保險、放不了的歌停多久再跳過（測試會調短）
   var VKEY = 'warmth.an.fm.voice', VOICES = [['voice', 'TA 的聲音'], ['system', '系統朗讀'], ['text', '只看文字']];
   var ACT = {   // F1 的 notice 按鈕代號 → 這一頁的動作（都真的能用；要換頁的，沒有外殼可以換頁時不放）
-    angel: ['settings', 'ANGEL.NET 設定'], fm: ['fm-cap', '調整每天上限'], pause: ['lv-pause', '到「誰可以主動找你」恢復', 1],
+    angel: ['settings', 'ANGEL.NET 設定'], fm: ['fm-cap', '調整每天上限'], pause: ['lv-pause', '到「主動訊息權限」恢復', 1],
     ai: ['fix-ai', '去設定 AI', 1], retry: ['fm-retry', '再試一次'], quota: ['fix-quota', '查看額度', 1], ledger: ['fix-ledger', '核對明細', 1],
     topup: ['fix-topup', '去充值', 1], login: ['fix-login', '重新登入']
   };
@@ -1494,7 +1494,7 @@
   };
   var T = { first: 12, skip: 3500, gap: 20e3 };   // 播到第幾秒才第一次問、放不了的歌停多久再跳過（測試會調短）
   var ACT = {   // 後端 notice 的按鈕代號 → 這一頁的動作（要換頁的，沒有外殼可以換頁時不放）
-    angel: ['settings', 'ANGEL.NET 設定'], band: ['band-cap', '調整每天上限'], pause: ['lv-pause', '到「誰可以主動找你」恢復', 1],
+    angel: ['settings', 'ANGEL.NET 設定'], band: ['band-cap', '調整每天上限'], pause: ['lv-pause', '到「主動訊息權限」恢復', 1],
     ai: ['fix-ai', '去設定 AI', 1], retry: ['band-retry', '再試一次'], quota: ['fix-quota', '查看額度', 1], ledger: ['fix-ledger', '核對明細', 1],
     topup: ['fix-topup', '去充值', 1], login: ['fix-login', '重新登入']
   };

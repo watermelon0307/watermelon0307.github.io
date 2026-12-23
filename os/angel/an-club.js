@@ -616,7 +616,7 @@
   // 路由：GET/POST /api/an/books、GET /api/an/books/:id、POST /api/an/bookclub、/api/an/books/:id/plan|progress|room、GET/POST /api/an/rooms/:id/book
   var BOOKI = '<path d="M4.5 5.5c2.6-.9 5-.6 7.5 1v13c-2.5-1.6-4.9-1.9-7.5-1z"/><path d="M19.5 5.5c-2.6-.9-5-.6-7.5 1v13c2.5-1.6 4.9-1.9 7.5-1z"/>';
   var WG = AN.W || window.WOS || {}, EVERY = [1, 2, 3, 5, 7, 14], BK_ACT = {
-    angel: ['settings', 'ANGEL.NET 設定'], pause: ['lv-pause', '到「誰可以主動找你」恢復', 1], ai: ['fix-ai', '去設定 AI', 1], retry: ['bk-retry', '再試一次'],
+    angel: ['settings', 'ANGEL.NET 設定'], pause: ['lv-pause', '到「主動訊息權限」恢復', 1], ai: ['fix-ai', '去設定 AI', 1], retry: ['bk-retry', '再試一次'],
     quota: ['fix-quota', '查看額度', 1], ledger: ['fix-ledger', '核對明細', 1], topup: ['fix-topup', '去充值', 1], login: ['fix-login', '重新登入']
   };
   function clubBook(id) { return AN.api('/api/an/books?community=' + encodeURIComponent(id)).then(function (r) { return (r.books || [])[0] || null; }).catch(function () { return null; }); }

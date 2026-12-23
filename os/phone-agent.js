@@ -346,7 +346,7 @@
           return D.apps.open(ra.id, { by, byName: nm }).then((r) => {
             if (r && r.ok && r.via === "web") return { ok: true, title: "打開「" + ra.name + "」的網頁版了", text: "在新的分頁；回到這一頁，" + nm + " 還在" };
             if (r && r.ok) return { ok: true, title: "打開「" + ra.name + "」了", text: "回來的時候，" + nm + " 還在這裡" };
-            if (r && r.code === "off") return { ok: false, title: "還沒打開這個功能", text: "到「設定 › 這台手機」打開「幫妳打開別的 App」，" + nm + " 才能幫妳開", tap: () => { const O = OS(); if (O) O.nav(new URL("os/Device.html", document.baseURI).href, {}); } };
+            if (r && r.code === "off") return { ok: false, title: "還沒打開這個功能", text: "到「設定 › 裝置權限」打開「幫妳打開別的 App」，" + nm + " 才能幫妳開", tap: () => { const O = OS(); if (O) O.nav(new URL("os/Device.html", document.baseURI).href, {}); } };
             const link = (r && (r.store || r.web)) || "";
             return { ok: false, title: "沒有打開「" + ra.name + "」", text: (r && r.code === "not-opened" ? "這支手機可能沒裝，或剛剛按了取消。" : (r && r.text) || "打不開。") + (link ? "「去看看」會打開" + (r.store ? " App Store" : "網頁版") : ""), tap: link ? () => { try { window.open(link, "_blank", "noopener"); } catch { /* 略過 */ } } : null };
           });
@@ -1441,11 +1441,11 @@
           `<h4>專屬鈴聲</h4><div class="ywp-grp">` +
           `<div class="ywp-row"><span><b>TA 打來時</b><small>來電鈴聲</small></span><select data-r="in" aria-label="${esc(c.name)} 的來電鈴聲">${opts("in")}</select><button type="button" class="ywp-pv" data-pv="in" aria-label="試聽來電鈴聲">${IC.play}</button></div>` +
           `<div class="ywp-row"><span><b>你打給 TA 時</b><small>回鈴音</small></span><select data-r="out" aria-label="打給 ${esc(c.name)} 時的回鈴音">${opts("out")}</select><button type="button" class="ywp-pv" data-pv="out" aria-label="試聽回鈴音">${IC.play}</button></div></div>` +
-          `<h4>TA 與裝置</h4><div class="ywp-grp">` +
+          `<h4>裝置管理</h4><div class="ywp-grp">` +
           `<label class="ywp-row"><span><b>允許 TA 操作這台${tools()?.device.os === "desktop" ? "電腦" : "行動裝置"}</b><small>可在裝置設定逐項關閉。配對另一台裝置需另外授權。</small></span><input type="checkbox" class="ywp-sw" data-p="device"${pm.device ? " checked" : ""}></label>` +
           `<label class="ywp-row"><span><b>允許 TA 操作虛擬手機</b><small>開 App、寫備忘、設鬧鐘、放歌…${S.confirm === "ask" ? "每次都會先問你" : "會直接執行"}</small></span><input type="checkbox" class="ywp-sw" data-p="operate"${pm.operate ? " checked" : ""}></label>` +
           `<label class="ywp-row"><span><b>允許 TA 鎖手機</b><small>${breakGrant(id) ? "僅在餘溫內自動休息。可在擴充工具調整。" : "一次最多 " + S.lockMax + " 分鐘、一天最多 " + S.lockPerDay + " 次，永遠可以緊急解鎖"}</small></span><input type="checkbox" class="ywp-sw" data-p="lock"${pm.lock || breakGrant(id) ? " checked" : ""}></label></div>` +
-          `<p class="ywp-note">虛擬手機有兩項操作涉及真實裝置，都要你自己打開：「打開手機上的 App」（在「設定 › 這台手機」，每次都要你按「打開」），和 Android App 版的「鎖機時也鎖住真的手機螢幕」（在「TA 與裝置設定」${realActive() ? "，現在是開著的" : ""}）。</p>` +
+          `<p class="ywp-note">虛擬手機有兩項操作涉及真實裝置，都要你自己打開：「打開手機上的 App」（在「設定 › 裝置權限」，每次都要你按「打開」），和 Android App 版的「鎖機時也鎖住真的手機螢幕」（在「裝置管理」${realActive() ? "，現在是開著的" : ""}）。</p>` +
           `<div class="ywp-two"><button type="button" class="ywp-b ghost" data-k="ring">全部鈴聲</button><button type="button" class="ywp-b ghost" data-k="more">配對與裝置設定</button></div></div>`;
       };
       paint();

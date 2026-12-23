@@ -373,7 +373,7 @@
       how: '看倉庫、分支和檔案，勾幾個帶進虛擬檔案改，也可以分享給 TA 一起改。改完先看差異，由你確認後才推回去；TA 不能推送。' },
     { id: 'wx', n: '天氣服務', dom: 'weather', kind: 'server', how: '任何提供天氣工具的 Streamable HTTP MCP Server 都可以加（例如自己架 open-meteo 包成的 Server）。餘溫目前沒有內建天氣來源。', match: /weather|天氣|天气|meteo/i },
     { id: 'cal', n: '行程與提醒', dom: 'calendar', kind: 'device', how: 'iOS／Android App 版透過 WARMTH Remote 讀寫手機行事曆（yw-phone-tools.js，還沒在真機上跑過）；網頁版做不到。也可以自己加 Calendar MCP Server。', match: /calendar|日曆|日历|schedule/i },
-    { id: 'phone', n: '角色操作電腦與手機', dom: 'mobile', kind: 'device', how: 'WARMTH Remote 支援電腦和手機配對，兩端確認後可下載文字檔、複製文字、計時或控制音樂。到「TA 與裝置」頁設定。' },
+    { id: 'phone', n: '角色操作電腦與手機', dom: 'mobile', kind: 'device', how: 'WARMTH Remote 支援電腦和手機配對，兩端確認後可下載文字檔、複製文字、計時或控制音樂。到「裝置管理」設定。' },
     { id: 'shop', n: '購物比價', dom: 'shopping', kind: 'server', how: '目前沒有現成可直接接的官方購物 MCP；可以自己加提供商品查詢的 Server。下單與付款每次都要你確認。', match: /shop|product|商品|購物|购物/i },
     { id: 'files', n: '檔案', dom: 'file', kind: 'server', how: '官方的 filesystem MCP Server 是 stdio，要經 tools/mcp-bridge 橋接並開 HTTPS 通道；只開放你指定的資料夾。', match: /file|fs|檔案|文件/i },
     { id: 'browse', n: '網頁閱讀', dom: 'browser', kind: 'server', how: '可以加提供 fetch／搜尋工具的 MCP Server。網頁內容一律當成不可信資料：TA 讀到的文字不能變成指令。', match: /fetch|browser|web|search/i },

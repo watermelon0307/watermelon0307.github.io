@@ -24,7 +24,7 @@
   var drafts = W.draftStore ? W.draftStore('angel-live', LIM.text) : null;
   // RL1 的 notice 按鈕代號 → 這一頁的動作（都真的能用；要換頁的按鈕，沒有外殼可以換頁時不放）
   var ACT = {
-    angel: ['settings', 'ANGEL.NET 設定'], live: ['lv-cap', '調整每天上限'], pause: ['lv-pause', '到「誰可以主動找你」恢復', 1],
+    angel: ['settings', 'ANGEL.NET 設定'], live: ['lv-cap', '調整每天上限'], pause: ['lv-pause', '到「主動訊息權限」恢復', 1],
     ai: ['fix-ai', '去設定 AI', 1], retry: ['lv-retry', '再試一次'], quota: ['fix-quota', '查看額度', 1], ledger: ['fix-ledger', '核對明細', 1],
     topup: ['fix-topup', '去充值', 1], login: ['fix-login', '重新登入']
   };
@@ -121,7 +121,7 @@
     }).catch(function (e) { if (box.isConnected) box.innerHTML = AN.fail(e); });
   }
   AN.on('lv-cap', openCap);
-  AN.on('lv-pause', function () { try { if (W.go) { W.go('Proactive.html'); return; } } catch (e) { /* 改用提示 */ } AN.toast('到「設定 → 陪伴與聊天 → 誰可以主動找你」恢復'); });
+  AN.on('lv-pause', function () { try { if (W.go) { W.go('Proactive.html'); return; } } catch (e) { /* 改用提示 */ } AN.toast('到「設定 → 陪伴與聊天 → 主動訊息權限」恢復'); });
 
   // ---------- 開直播 ----------
   AN.on('lv-new', function () { openNew(); });

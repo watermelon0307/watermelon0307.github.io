@@ -1,6 +1,6 @@
-# 「這台手機」：App 與手機之間的原生功能
+# 「裝置權限」：App 與手機之間的原生功能
 
-餘溫裡「設定 → 這台手機」那一頁，以及它背後的 `window.YWDevice`（`yw-device*.js`）。
+餘溫裡「設定 → 裝置權限」那一頁，以及它背後的 `window.YWDevice`（`yw-device*.js`）。
 螢幕感知（讓 TA 看畫面）是另一套，見 [screen-sense.md](screen-sense.md)；這裡的截圖、一起看都是叫它。
 
 > 2026-12-02 整合：這一頁的功能原本在另一條線（`wt-app`）做成一個「載入線上網站」的 Capacitor 8 App。
@@ -10,8 +10,8 @@
 
 ## 能做到什麼（照實）
 
-每一項讀東西的功能預設都關著，要她在「這台手機」一項一項打開；有「全部暫停」，正在做的（一起看、小泡泡、提醒、排好的通知、螢幕感知）一起停。
-- **截圖、一起看沒有「這台手機」的開關**：它們就是螢幕感知（聊天的「給 TA 看畫面」），每次開始它自己問同意（App 版系統也會再問），不再多一道開關。「這台手機」那兩列只有說明和「給 TA 看畫面」的按鈕。
+每一項讀東西的功能預設都關著，要她在「裝置權限」一項一項打開；有「全部暫停」，正在做的（一起看、小泡泡、提醒、排好的通知、螢幕感知）一起停。
+- **截圖、一起看沒有「裝置權限」的開關**：它們就是螢幕感知（聊天的「給 TA 看畫面」），每次開始它自己問同意（App 版系統也會再問），不再多一道開關。「裝置權限」那兩列只有說明和「給 TA 看畫面」的按鈕。
 - **全部暫停也管螢幕感知**：按下那一刻正在看的會停；暫停中從聊天、泡泡、`…://screen` 連結都不能重新開始，面板只說「到這台手機恢復」（`yw-screen.js` 讀 `YWDevice.privacy.paused`）。
 - **別的 App 進來的圖不直接交給 TA**：分享選單、捷徑「把畫面給 TA 看」、背面輕點送進收件匣的圖，一律打開同一個面板（`YWDevice.screenSense.review` → `YWScreen.openShare({ shot })`）：在裝置上辨識、塗黑卡號和驗證碼、給她看預覽，她按「傳給 TA」才傳；認不出卡號位置的要勾「我看過預覽」。連結、文字照舊直接交給 TA。全部暫停時先收著，恢復後再給她看。
 做過的讀取記在「TA 讀過什麼」（只在這台裝置、7 天）。
@@ -52,9 +52,9 @@ yw-device-web.js          網頁版：推播（sw.js）、安裝、Web Share Tar
 yw-device-iphone.js       收件匣（Supabase inbox）、捷徑、iPhone 網頁開 App、分享進來交給 TA（YWShareIn）
 yw-device-android.js      Android App → WarmthDevice（Java）＋LocalNotifications
 yw-device-ios.js          iPhone App  → WarmthDevice（Swift）＋LocalNotifications
-os/Device.html／device-page.js        「這台手機」
+os/Device.html／device-page.js        「裝置權限」
 os/Shortcuts.html／shortcuts-page.js  「捷徑與收件匣」
-os/screen-chat.js         聊天加號的「給 TA 看畫面」（main）——截圖、一起看唯一的入口；「這台手機」與泡泡叫出的是同一個面板
+os/screen-chat.js         聊天加號的「給 TA 看畫面」（main）——截圖、一起看唯一的入口；「裝置權限」與泡泡叫出的是同一個面板
 ```
 
 - 外掛一律從 `YWNative.plugin(name)` 拿（同一個外掛只登記一次）。

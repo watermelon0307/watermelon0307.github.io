@@ -101,7 +101,7 @@
         if (isIOS() && !app) h += '<p class="yl-fine" style="margin:0 0 10px">iPhone、iPad 的瀏覽器每次重新打開，可能都會再問一次能不能定位。</p>';
         return h;
       }
-      var why = s.paused ? '「這台手機」全部暫停中' : s.err ? WHY[s.err] : '';
+      var why = s.paused ? '「裝置權限」全部暫停中' : s.err ? WHY[s.err] : '';
       var big = s.city ? s.city.name : s.busy ? '正在找你的城市…' : '還不知道你在哪';
       var line = s.busy ? (s.city ? '更新中…' : '系統問的話，選允許就好') : why ? why + '，' + (s.city ? '沿用 ' + s.ago + '的城市' : '天氣先用' + (own ? '「' + own + '」' : '時區猜的城市')) : s.ago === '剛剛' ? '剛剛更新' : s.ago + '更新';
       h += '<div class="yl-now yl-sec"><div class="yl-tx" role="status"><b>' + esc(big) + '</b><span' + (why && !s.busy ? ' class="warn"' : '') + '>' + esc(line) + '</span></div>' +
@@ -113,7 +113,7 @@
       if (S) {
         var know = S.on && !S.paused;
         h += '<div class="yl-row yl-sec"><span class="yl-ic">' + CHAT + '</span><div class="yl-tx"><b>讓 TA 知道我在哪個城市</b><span>' +
-          esc(S.paused ? '「這台手機」全部暫停中，現在沒有人知道' : know ? names(S.who, list) + '知道' : picking ? '選好角色就開始' : '現在沒有人知道') + '</span></div>' +
+          esc(S.paused ? '「裝置權限」全部暫停中，現在沒有人知道' : know ? names(S.who, list) + '知道' : picking ? '選好角色就開始' : '現在沒有人知道') + '</span></div>' +
           '<button type="button" class="wk-switch" role="switch" data-yl="ta" aria-label="讓 TA 知道我在哪個城市" aria-checked="' + S.on + '"' + (S.paused ? ' disabled' : '') + '></button></div>';
         if (resume) h += '<p class="yl-fine" style="margin:0 0 8px">感知現在是暫停的，打開會連同已選的「' + esc(S.others.map(function (id) { return P.SOURCES.filter(function (x) { return x.id === id; })[0].name; }).join('、')) + '」一起恢復。</p>' +
           '<div class="yl-ask"><button type="button" class="wk-btn" data-yl="resume">一起打開</button><button type="button" class="wk-btn-ghost" data-yl="nope">先不要</button></div>';

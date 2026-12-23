@@ -520,7 +520,7 @@
       if (!alive('billing')) return;
       var lc = r.lenCost || [], cp = r.coinPerReply || {}, lens = r.lens || [];
       fill('pgbill', '<h2 class="op-h2">回覆長度 → 扣幾次額度</h2>' + tbl(['回覆字數（含）', '扣幾次'], lc.map(function (x, i) { return [(i ? nf(lc[i - 1][0] + 1) : '1') + '～' + nf(x[0]) + ' 字', nf(x[1]) + ' 次']; }), '回覆長度扣次規則') +
-        '<h2 class="op-h2">額度用完後，用虹幣換一則</h2>' + tbl(['聊天長度', '字數', '每則虹幣'], lens.map(function (l) { return [esc(l.name), nf(l.min) + '～' + nf(l.max), nf(l.rc != null ? l.rc : cp[l.id])]; }), '虹幣兌換對話的價格') +
+        '<h2 class="op-h2">額度用完後，用虹幣換一則</h2>' + tbl(['回覆長度', '字數', '每則虹幣'], lens.map(function (l) { return [esc(l.name), nf(l.min) + '～' + nf(l.max), nf(l.rc != null ? l.rc : cp[l.id])]; }), '虹幣兌換對話的價格') +
         (r.qpacks && r.qpacks.length ? '<h2 class="op-h2">額外對話包</h2>' + tbl(['名稱', '對話次數', '虹幣'], r.qpacks.map(function (q) { return [esc(q.name), nf(q.n), nf(q.rc)]; }), '額外對話包') : '') +
         '<p class="op-fine">這些是後端正在用的規則（quota.ts）。改了要重新部署後端。</p>');
     }, function (e) { fill('pgbill', UI().state(e, 'data-o="reload"', '扣點規則讀不到')); });

@@ -217,7 +217,7 @@
   // ---------- 暫停所有自主活動 ----------
   const MODE_NAME = { all: '都可以', chatted: '只有我主動聊過的角色', none: '全部都不要' };
   const SRC = {
-    mode: { n: '誰可以主動找你', v: (x) => MODE_NAME[x] || x },
+    mode: { n: '主動訊息權限', v: (x) => MODE_NAME[x] || x },
     angel: { n: 'ANGEL.NET 自己發文', v: (x) => ({ off: '暫停', low: '少', normal: '一般', high: '多' })[x] || x },
     world: { n: '世界頻道', v: (x) => (x ? '暫停' : '開著') },
     legacy: { n: '舊版動態廣場的世界回合', v: (x) => (x ? '開著' : '關著') }
@@ -404,7 +404,7 @@
       '<p class="pv-fine">依每日聯絡上限估算，另加每位約 '+EXTRA+' 次動態、留言和生活紀錄。實際用量依模型及背景活動而異。</p>'+
       (tips.length?'<p class="pv-save">'+tips.map(esc).join('。<br>')+'。</p>':'')+'</details></section>'+usagePanel();
     h+='<div class="pv-policy"><section class="pv-sec"><div class="pv-h"><b>聯絡範圍</b></div>'+
-      '<div class="pv-modes" role="radiogroup" aria-label="誰可以主動找你">';
+      '<div class="pv-modes" role="radiogroup" aria-label="主動訊息權限">';
     for(const m of MODES) {
       const chosen=mode===m.k, e=options[m.k];
       h+='<button type="button" role="radio" class="pv-mode" data-b="mode" data-v="'+m.k+'" aria-checked="'+chosen+'" tabindex="'+(chosen?0:-1)+'"'+
@@ -431,7 +431,7 @@
     h += '<section class="pv-sec"><div class="pv-h"><b>不受影響</b></div><div class="pv-card pv-list">' + KEEP.map(function (x) { return '<div class="pv-li"><span class="pv-dot ok" aria-hidden="true"></span><span><b>' + esc(x) + '</b></span></div>'; }).join('') + '</div></section>';
     // 有自己開關的
     h += '<section class="pv-sec"><div class="pv-h"><b>另外有自己開關的</b></div><div class="pv-card">' +
-      '<div class="pv-row ok"><div class="pv-rh"><span class="pv-tx"><b>角色之間會私下聊天</b><small>兩支手機都已開放、允許主動聯繫且彼此有關係，打開手機才可能生成。會把兩位角色的人設、興趣、語氣與關係傳給目前的 AI 服務並可能使用額度。每天每位最多一段，另計手動重試。可在角色手機的「角色來往」個別停用。</small></span>' + sw(v.aiChats, 'data-b="ai"', '角色之間會私下聊天') + '</div></div>' +
+      '<div class="pv-row ok"><div class="pv-rh"><span class="pv-tx"><b>角色互聊</b><small>兩支手機都已開放、允許主動聯繫且彼此有關係，打開手機才可能生成。會把兩位角色的人設、興趣、語氣與關係傳給目前的 AI 服務並可能使用額度。每天每位最多一段，另計手動重試。可在角色手機的「角色來往」個別停用。</small></span>' + sw(v.aiChats, 'data-b="ai"', '角色互聊') + '</div></div>' +
       '<button type="button" class="pv-link" data-b="go" data-v="Percept.html"><span class="pv-tx"><b>感知</b><small>你的生活有動靜時叫醒 TA（每一項預設關）；被禁止的角色不會被叫醒</small></span>' + svg('M9 6l6 6-6 6') + '</button>' +
       '<div class="pv-link nolink"><span class="pv-tx"><b>串門多常自己去</b><small>在每位角色的「角色設定 → 可以去找的朋友」；被禁止的角色那裡設什麼都不會自己去</small></span></div>' +
       '<button type="button" class="pv-link" data-b="go" data-v="World.html"><span class="pv-tx"><b>世界頻道</b><small>只在你打開世界頻道時才往前走；那一頁可以暫停或關掉 AI 寫句子</small></span>' + svg('M9 6l6 6-6 6') + '</button>' +

@@ -249,7 +249,7 @@
     }).join('') + '</div>';
     h += '<details class="ac-road"><summary>還沒開放的語言與功能</summary><ol class="ac-plan">' + PLAN.map(function (p) { return '<li><b>' + p[0] + '</b><span>' + esc(p[1]) + '</span></li>'; }).join('') + '</ol></details>';
     h += OWN ? '<p class="ac-own">' + ic('ok') + '已買斷，全部內容都能用</p>' : '<button class="ac-cta" data-a="buysheet">' + ic('lock') + '買斷全部內容 · ¥' + PRICE.cny + '（內測價）</button>';
-    h += '<p class="ac-fine">教材是餘溫自編的練習教材（AI 輔助編寫），還沒有經過母語教師逐題審校，不是官方檢定題庫；分級是 App 暫定的難度。發現錯誤請到「設定 → 錯誤回報與建議」告訴我們。</p>';
+    h += '<p class="ac-fine">教材是餘溫自編的練習教材（AI 輔助編寫），還沒有經過母語教師逐題審校，不是官方檢定題庫；分級是 App 暫定的難度。發現錯誤請到「設定 → 意見回饋」告訴我們。</p>';
     view.innerHTML = h;
   }
   function worldCard(l) {

@@ -71,7 +71,7 @@ module.exports = async function (t) {
     const D = t.boot(t.env({ ua: 'iphone' }), ADAPTERS);
     let r = await D.apps.open('douyin');
     t.eq([r.ok, r.code], [false, 'off'], '還沒打開「幫妳打開別的 App」就不做');
-    t.ok(/這台手機/.test(r.text), '關著時要告訴她去哪裡打開');
+    t.ok(/裝置權限/.test(r.text), '關著時要告訴她去哪裡打開');
     D.privacy.set('apps.open', true);
     r = await D.apps.open('douyin');
     t.ok(r.ok && /抖音/.test(r.text) && r.unverified, '打開後走核心的 URL scheme（標明沒驗證）');

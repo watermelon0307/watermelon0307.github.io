@@ -61,7 +61,7 @@
   var GUIDE = {
     notifications: { title: "允許餘溫傳通知", steps: ["按「打開」，系統問「要允許餘溫傳送通知嗎？」選「允許」", "之前拒絕過：設定 → 應用程式 → 餘溫 → 通知 → 打開"] },
     restrictedSettings: { title: "允許受限制的設定（Android 13 起，從網頁下載裝的 App 要先做這步）", steps: ["按「打開」會到「應用程式資訊」（設定 → 應用程式 → 餘溫）", "點右上角「⋮」→「允許受限制的設定」，用指紋或密碼確認", "看不到「⋮」：先去下一步開一次通知存取權，系統說被限制後再回來，選單就會出現"] },
-    notificationAccess: { title: "通知存取權", steps: ["按「打開」會到「通知存取權」（設定 → 通知 → 裝置和應用程式通知，各家位置不同）", "找到「餘溫：讓 TA 看妳選的通知」打開，按「允許」", "回到餘溫，在「這台手機」勾選哪些 App 的通知可以給 TA 看（預設一個都沒有）"] },
+    notificationAccess: { title: "通知存取權", steps: ["按「打開」會到「通知存取權」（設定 → 通知 → 裝置和應用程式通知，各家位置不同）", "找到「餘溫：讓 TA 看妳選的通知」打開，按「允許」", "回到餘溫，在「裝置權限」勾選哪些 App 的通知可以給 TA 看（預設一個都沒有）"] },
     usageAccess: { title: "使用情況存取權", steps: ["按「打開」會到「使用情況存取權」（設定 → 應用程式 → 特殊應用程式存取權）", "點「餘溫」，打開「允許存取使用情況」", "TA 只會拿到 App 名字和分鐘數"] },
     overlay: { title: "顯示在其他應用程式上層", steps: ["按「打開」會到「顯示在其他應用程式上層」", "打開「餘溫」", "小泡泡隨時可以拖到旁邊、點一下收起來"] },
     screenCapture: { title: "螢幕錄製（每次都會問）", steps: ["系統會跳「要開始用餘溫錄製或投放嗎？」，選「開始」", "Android 14 起可以選「單一應用程式」或「整個螢幕」；一起看抖音選整個螢幕最順", "狀態列會一直顯示正在分享；從通知、小泡泡或狀態列都能結束"] },
@@ -312,7 +312,7 @@
   methods["screen.watch.stop"] = function (args, ctx) { return ctx.core.screenSense.stop("user"); };
   methods["screen.watch.status"] = function (args, ctx) { return ctx.core.screenSense.status(); };
   methods["screen.watch.frame"] = function (args, ctx) {
-    if (!ctx.enabled("screen.watch")) return fail("off", "「一起看」還沒打開，到「這台手機」打開才會做", { feature: "screen.watch" });
+    if (!ctx.enabled("screen.watch")) return fail("off", "「一起看」還沒打開，到「裝置權限」打開才會做", { feature: "screen.watch" });
     return ctx.core.screenSense.frame();
   };
 

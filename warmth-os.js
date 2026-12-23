@@ -41,7 +41,7 @@
     Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "設定", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
-    Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
+    Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "意見回饋", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", Ledger: "歲序簿", PhoneAgent: "裝置管理", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
   // 使用者自訂的 App 名稱（主畫面長按「重新命名」）：唯一來源是 Home 的 warmth.home.labels.v1，
@@ -50,7 +50,7 @@
   const nameOf = (p, fb) => CUSTOM_NAMES[p] || NAMES[p] || (fb === undefined ? p : fb);
   NAMES.Gifts = "禮物商城";   // 五檔心意禮物＋商城全部商品＋我的物品（os/Gifts.html）
   NAMES.Amethyst = "開場";   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
-  NAMES.Device = "這台手機"; NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
+  NAMES.Device = "裝置權限"; NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗";
   NAMES.WorldBook = "世界書";
@@ -60,7 +60,7 @@
   NAMES.Wander = "平行漫遊";   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
   NAMES.Identity = "身分中心";   // 身分中心（os/Identity.html）：小號的切換、建立、管理；外殼另有快速切換的底板（identitySheet）
   NAMES.Creator = "創作者收益";   // 創作者收益（os/Creator.html）：創作者商城的分潤明細、結算、提現；規則見 os/market-settle.js
-  NAMES.Help = "使用指南與幫助";   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
+  NAMES.Help = "使用指南";   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
   NAMES.Universe = "事件簿與權限";
   NAMES.Files = "虛擬檔案";
   NAMES.GitHub = "GitHub 倉庫";   // os/GitHub.html：看倉庫、勾選帶進虛擬檔案、看差異後由使用者自己推回去
@@ -115,7 +115,7 @@
   NAMES.Scripts = "劇本庫";
   NAMES.Album = "相簿";   // 相簿（os/Album.html）：真的照片、相冊、角色相冊、回憶時間軸、電子相冊書、編輯器、桌面小工具、AI 相簿助手；資料 os/album-store.js（IndexedDB warmth-album）   // 劇本庫（os/Scripts.html）：大家寫的 AI 互動劇本，上傳送審（Supabase warmth_script_library）、AI 說書遊玩；進度存在 localStorage 的 warmth.scripts.play.v1
   NAMES.Blocklist = "黑名單"; NAMES.ChessClub = "西洋棋"; NAMES.XiangqiClub = "象棋";
-  NAMES.Proactive = "誰可以主動找你"; NAMES.Sing = "唱歌服務"; NAMES.Pay = "餘溫錢包"; NAMES.LiarManor = "謊言公館";
+  NAMES.Proactive = "主動訊息權限"; NAMES.Sing = "唱歌服務"; NAMES.Pay = "餘溫錢包"; NAMES.LiarManor = "謊言公館";
   NAMES.Angel = "ANGEL.NET";
   const IOS = /iP(hone|ad|od)/.test(navigator.platform) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
@@ -393,7 +393,7 @@
       `<header><img src="icons/apple-touch-icon.png" alt="" width="52" height="52"><div><h2 id="wos-inst-h">加入主畫面</h2><p>${env.standalone ? "你已經在用主畫面版本" : "從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到"}</p></div>` +
       `<button type="button" class="wos-inst-x" data-i="close" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>` +
       stepsHTML(env) +
-      (env.ios || env.standalone ? `<div class="wos-inst-data"><b>資料怎麼帶過去</b><span>${env.standalone ? "原本在瀏覽器裡玩的進度不會自動過來：在瀏覽器版到「設定 → 備份到檔案」，再到這裡「設定 → 從備份還原」。" : "iPhone、iPad 的主畫面版會從新的空間開始。想帶著現在的角色和聊天：先到「設定 → 備份到檔案」，從主畫面打開後再「設定 → 從備份還原」。"}</span><button type="button" class="wos-inst-link" data-i="settings">打開設定</button></div>` : "") +
+      (env.ios || env.standalone ? `<div class="wos-inst-data"><b>資料怎麼帶過去</b><span>${env.standalone ? "原本在瀏覽器裡玩的進度不會自動過來：在瀏覽器版到「設定 → 備份資料」，再到這裡「設定 → 還原備份」。" : "iPhone、iPad 的主畫面版會從新的空間開始。想帶著現在的角色和聊天：先到「設定 → 備份資料」，從主畫面打開後再「設定 → 還原備份」。"}</span><button type="button" class="wos-inst-link" data-i="settings">打開設定</button></div>` : "") +
       `<button type="button" class="wos-inst-done" data-i="close">知道了</button></section>`;
     el.addEventListener("click", onInstClick);
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") closeInstall(); });
@@ -874,7 +874,7 @@
   function wallTooSlow() {
     try { localStorage.setItem(LIVE_AUTO, "off"); } catch { /* 略過 */ }
     syncDream();   // liveWall() 變成 false：收掉場景，主畫面回到靜態桌布
-    toast("這台裝置跑動態桌布會卡，已改用靜態桌布。想再打開：設定 → 動效、靈動島與開場 → 動態桌布");
+    toast("這台裝置跑動態桌布會卡，已改用靜態桌布。想再打開：設定 → 動效與開場 → 動態桌布");
   }
   window.addEventListener("warmth:fluid", () => { if (booted && !dreamFront) syncDream(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden && booted && !dreamFront) syncDream(); });   // 回到這個分頁：接著量
@@ -982,7 +982,7 @@
     }
     html.classList.remove("wos-dreaming");
     syncDream();
-    if (why === "slow") setTimeout(() => toast("這台裝置播開場動畫會卡，已經直接進主畫面，之後不再自動播放。想再看：設定 → 動效、靈動島與開場"), 900);
+    if (why === "slow") setTimeout(() => toast("這台裝置播開場動畫會卡，已經直接進主畫面，之後不再自動播放。想再看：設定 → 動效與開場"), 900);
   }
   // 開場播到穿越結束：開場層退到後面，手機主畫面從下方浮上來（手機的動態桌布：開場層就留下來當桌布）
   function reveal() {
@@ -3941,7 +3941,7 @@
         panel.innerHTML = playerHtml();
         frame2 = document.createElement("iframe");
         frame2.className = "wosm-frame";
-        frame2.title = "網易雲播放器";
+        frame2.title = "網易雲音樂";
         frame2.allow = "autoplay; picture-in-picture; fullscreen; clipboard-write";
         frame2.referrerPolicy = "origin";
         frame2.src = cfg.base + "/?token=" + encodeURIComponent(cfg.token);

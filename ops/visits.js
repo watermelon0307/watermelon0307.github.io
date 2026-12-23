@@ -16,8 +16,8 @@
     Cycle: '月汐', NeonCity: '新霓市', Notes: '備忘錄', Wallet: '錢包', Clock: '時鐘', Settings: '設定', Favorites: '收藏夾', Read: '一起看書', Diary: '手帳', Keyboard: '鍵盤',
     Components: '組件', Studio: '介面工作室', StudioPro: '工作室 PRO', Letters: '信箱', Arrival: '新霓市', IconStudio: 'Icon 工坊', Anima: '次元小窩', AI: 'AI 服務', Frames: '頭像框工坊',
     Pet: '桌寵小屋', NeonEntry: '新霓市入境', Gashapon: '扭蛋機', OST: 'App 配樂', Camera: '相機', Create: '角色創建', Memory: '記憶館', Group: '群聊', Voice: '語音', Gallery: '心象美術館',
-    Abyss: '開場', Device: '這台手機', Shortcuts: '捷徑與收件匣', SingLab: '試唱實驗', Wander: '平行漫遊', Identity: '身分中心', Creator: '創作者收益', Beta: '內測說明',
-    World: '世界頻道', Couple: '情侶空間', Connect: '萬物互聯', Library: '角色庫', Feedback: '錯誤回報與建議' };
+    Abyss: '開場', Device: '裝置權限', Shortcuts: '捷徑與收件匣', SingLab: '試唱實驗', Wander: '平行漫遊', Identity: '身分中心', Creator: '創作者收益', Beta: '內測說明',
+    World: '世界頻道', Couple: '情侶空間', Connect: '萬物互聯', Library: '角色庫', Feedback: '意見回饋' };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function num(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 1 }); }
   function md(d) { var p = String(d).split('-'); return Number(p[1]) + '/' + Number(p[2]); }

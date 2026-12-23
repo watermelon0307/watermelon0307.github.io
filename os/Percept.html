@@ -411,7 +411,7 @@
     patch.src[id] = { on: !cur };
     P.configure(patch);
     if (cur) toast('已關閉「' + s.name + '」並移除該項紀錄');
-    else if (P.status().paused) toast('已選擇，目前已在「這台手機」暫停');
+    else if (P.status().paused) toast('已選擇，目前已在「裝置權限」暫停');
     else if (!st.on) toast('已選「' + s.name + '」，右上角可開啟感知');
     else {
       askFor([id]);
@@ -447,7 +447,7 @@
     $('mlab').textContent = active ? '已開啟' : '已暫停';
     $('master').setAttribute('aria-disabled',String(!!(st.paused && !st.on)));
     $('picked').textContent = picked.length ? '已選 ' + picked.length + ' 個項目' : '尚未選擇項目';
-    $('explain').textContent = st.paused ? '已在「這台手機」暫停。' : !picked.length ? '由你決定分享哪些近況。' : st.on ? '只分享你選擇的項目。' : '暫停中，選擇已保留。';
+    $('explain').textContent = st.paused ? '已在「裝置權限」暫停。' : !picked.length ? '由你決定分享哪些近況。' : st.on ? '只分享你選擇的項目。' : '暫停中，選擇已保留。';
     $('foot').textContent = isNative() ? '實際可用項目依系統權限而定。' : '「要裝 App」的項目無法在網頁上自動收集。';
     $('recent').innerHTML = picked.filter(function (s) { return s.last; }).map(function (s) {
       return '<div class="row"><div class="lb">' + esc(s.name) + '<small>' + esc(s.last.text) + '・' + esc(s.last.ago) + '</small></div></div>';
@@ -601,7 +601,7 @@
     var t = e.target.closest('button'); if (!t || !P) return;
     if (t.dataset.act === 'back') { if (W.back) W.back(); else history.back(); return; }
     if (t.id === 'master') {
-      if (P.status().paused && !P.settings().on) return toast('請先到「這台手機」解除暫停');
+      if (P.status().paused && !P.settings().on) return toast('請先到「裝置權限」解除暫停');
       var on = !P.settings().on, selected = P.status().sources.filter(function (s) { return s.on; });
       P.configure({ on: on });
       if (on) askFor(selected.map(function (s) { return s.id; }));

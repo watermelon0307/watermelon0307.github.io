@@ -44,7 +44,7 @@ async function settings(page){
 }
 async function openControl(page,id,name){
   const settings=await enter(page,'settings','Settings');
-  const terms={initpolicy:'主動找你',percept:'感知',device:'這台手機'};
+  const terms={initpolicy:'主動訊息',percept:'感知',device:'裝置權限'};
   await settings.locator('.sh-search input').fill(terms[id]);
   await settings.locator('[data-wos="'+id+'"]').click();
   const doc=page.locator('.wos-win.top.ready[data-page="'+name+'"] iframe');

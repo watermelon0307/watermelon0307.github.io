@@ -858,7 +858,7 @@
     }
     if (!rom) {
       var rt = rateFor(c);
-      h += '<p class="dr-note">' + (rt.minor ? esc(c.name) + '未滿 18 歲：夢裡只寫友情、冒險和陪伴。' : rt.could ? '戀愛向的 AU（契約戀人、久別重逢）要先確認你已滿 18（設定 › 18+ 模式）。' : rt.userMinor ? '夢裡只寫友情、冒險和陪伴。' : '') + '</p>';
+      h += '<p class="dr-note">' + (rt.minor ? esc(c.name) + '未滿 18 歲：夢裡只寫友情、冒險和陪伴。' : rt.could ? '戀愛向的 AU（契約戀人、久別重逢）要先確認你已滿 18（設定 › 內容安全）。' : rt.userMinor ? '夢裡只寫友情、冒險和陪伴。' : '') + '</p>';
     }
     return h;
   }
@@ -907,7 +907,7 @@
     if (ai.mode === 'demo') return note + '<div class="dr-info"><h3>' + ic + '示範模式</h3><p>' + (c && c.data && c.data.sandbox === true && !why ? esc(c.name) + '是新手教學的角色，夢裡也只用內建的幾句，不連網、不計費。' : '還沒有接上 AI：TA 會用內建的幾句陪你走一遍流程。到「AI 服務」接上餘溫官方或自己的模型，TA 就會真的照你們的夢接戲。') + '</p>' + (why ? '' : '<button type="button" class="dr-link" data-t="ai">打開 AI 服務</button>') + '</div>';
     if (ai.mode === 'own') return note + '<div class="dr-info"><h3>' + ic + '用你自己的 AI' + (ai.name ? '（' + esc(ai.name) + '）' : '') + '</h3><p>' + mine + '不扣虹幣，費用由你的服務商計算。' + (what || '') + '</p></div>';
     var pr = price(l);
-    return note + '<div class="dr-info"><h3>' + ic + '用餘溫官方' + (pr ? '：每句最多 ' + num(pr.rc) + ' 虹幣' : '') + '</h3><p>' + mine + '夢裡 TA 的每一句，和一般聊天一樣算' + (pr ? '（聊天長度「<b>' + esc(pr.name) + '</b>」）' : '') + '：先用每日的聊天額度，用完了照聊天的規則問你要不要用虹幣，寫完照實際字數結算。' +
+    return note + '<div class="dr-info"><h3>' + ic + '用餘溫官方' + (pr ? '：每句最多 ' + num(pr.rc) + ' 虹幣' : '') + '</h3><p>' + mine + '夢裡 TA 的每一句，和一般聊天一樣算' + (pr ? '（回覆長度「<b>' + esc(pr.name) + '</b>」）' : '') + '：先用每日的聊天額度，用完了照聊天的規則問你要不要用虹幣，寫完照實際字數結算。' +
       (S.coins != null ? '你現在有 <b>' + num(S.coins) + '</b> 虹幣。' : '') + (what || '') + '</p></div>';
   }
   function rateBox(c) {
@@ -916,7 +916,7 @@
     var rt = rateFor(c), t;
     if (rt.level === 'adult') t = '<b>18+ 模式</b>開著：這場夢照你的用詞與描寫設定寫（只限成年人之間）。';
     else if (rt.level === 'romance') t = '<b>戀愛向</b>：可以有心動和戀人之間的相處，親密場景轉場帶過。';
-    else t = '<b>一般向</b>：夢裡寫友情、冒險、陪伴與信任。' + (rt.could ? '想做戀愛向的夢，要先確認你已滿 18（設定 › 18+ 模式）。' : '');
+    else t = '<b>一般向</b>：夢裡寫友情、冒險、陪伴與信任。' + (rt.could ? '想做戀愛向的夢，要先確認你已滿 18（設定 › 內容安全）。' : '');
     if (rt.minor) t += esc(c.name) + '未滿 18 歲：不寫任何戀愛或親密內容。';
     return '<div class="dr-info"><h3>' + ic + '內容分級</h3><p>' + t + '</p></div>';
   }

@@ -890,7 +890,7 @@
         (d.proactive === 'custom' ? '<div style="margin-top:12px">' + slider('cap', '每天最多主動找你幾次', '', '', 1, lockHi ? FREE_PRO_MAX : 12, 1, function (v) { return v + ' 次'; }) + '</div>' : '') +
         (lockHi && proCap(d) > FREE_PRO_MAX ? '<p class="cr-hint">高頻率（每天超過 ' + FREE_PRO_MAX + ' 次）是會員功能：你現在是' + esc(S.tierName || '初見') + '，TA 實際每天最多主動找你 ' + FREE_PRO_MAX + ' 次；開通會員就照這裡的設定。</p>' : '') + '</div>' +
         '<div class="cr-card">' + sec('TA 自己會做的事') + AUTO.filter(function (x) { return x[0] !== 'shopping'; }).map(function (x) { return sw('auto.' + x[0], x[1], x[2]); }).join('') +
-        '<p class="cr-hint">這些只管 TA 自己。「誰可以主動找你」不讓 TA 主動、或暫停所有自主活動的時候，這裡開著的也一樣會停。</p></div>' +
+        '<p class="cr-hint">這些只管 TA 自己。「主動訊息權限」不讓 TA 主動、或暫停所有自主活動的時候，這裡開著的也一樣會停。</p></div>' +
         '<div class="cr-card">' + sw('dnd', '免打擾時段', sleepText()) + '</div>' +
         '<div class="cr-card">' + sec('聊天時的樣子') + sw('auto.shopping', '聊到購物與外出', '只寫進 TA 的人設：聊天時會說自己去逛街、吃東西、旅行。背景不會真的去做。') + '</div>';
       loadSleep();

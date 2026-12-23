@@ -589,7 +589,19 @@
       apply();
       if (m !== 'q') sc.scrollTop = 0;
     }
-    grid.addEventListener('click', function (e) { var b = e.target.closest('.sh-cat'); if (b) setMode('cat', b.getAttribute('data-cat')); });
+    // 手機的返回一次退一層：面板 → 子頁 → 分類 → 第一頁。別的地方直接開到某一類的，返回就是回到原本那裡
+    var linked = '';
+    grid.addEventListener('click', function (e) { var b = e.target.closest('.sh-cat'); if (b) { linked = ''; setMode('cat', b.getAttribute('data-cat')); } });
+    var prevBack = W.handleBack;
+    W.handleBack = function () {
+      if (prevBack && prevBack.call(W)) return true;
+      var I = null; try { I = W.instance(); } catch (e) { /* 還沒準備好 */ }
+      var st = I && I.state || {};
+      if (st.sheet) { I.setState({ sheet: '' }); return true; }
+      if (st.page) { if (linked === st.page) return false; I.setState({ page: null }); return true; }
+      if (mode !== 'cat' || linked) return false;
+      setMode('hub'); return true;
+    };
     hub.addEventListener('click', function (e) { if (e.target.closest('.sh-x')) setMode('hub'); });
     hub.querySelector('input').addEventListener('input', function (e) { q = e.target.value; if (q.trim()) { mode = 'q'; apply(); } else setMode('hub'); });
     backBtn.addEventListener('click', function () { setMode('hub'); });
@@ -649,9 +661,9 @@
       v = String(v || '').replace(/^#/, '').trim().toLowerCase(); if (!v) return false;
       v = ALIAS[v] || v;
       // Settings.dc.html#todo：直接打開「待辦與行事曆」那一頁（工作空間的「全部待辦」用；2026-12-17）
-      if (v === 'todo') { setMode('cat', 'companion'); try { var I = W.instance(); if (I && I.push) I.push('todo'); } catch (e) { /* 留在陪伴與聊天 */ } return true; }
+      if (v === 'todo') { linked = 'todo'; setMode('cat', 'companion'); try { var I = W.instance(); if (I && I.push) I.push('todo'); } catch (e) { /* 留在陪伴與聊天 */ } return true; }
       if (!CATS.some(function (x) { return x.k === v; })) return false;
-      setMode('cat', v); return true;
+      linked = v; setMode('cat', v); return true;
     }
     function takeIntent() { var v = ''; try { v = localStorage.getItem('warmth.settings.open') || ''; if (v) localStorage.removeItem('warmth.settings.open'); } catch (e) { v = ''; } return v; }
     function onIntent() { openLink(takeIntent()); paintTone(); cloudRow(); }

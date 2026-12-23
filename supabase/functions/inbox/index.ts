@@ -355,7 +355,7 @@ export function makeHandler(env: Env, fx: typeof fetch = fetch, opt: { now?: () 
       if (!w.ok) return { message: noTable(w) ? "記下了，但推播還沒設定好（要先執行 push.sql），到時候不會跳通知" : "記下了，但提醒沒有排進去（" + w.status + "）" };
       // 這個帳號沒有任何一台開了通知：照實說，到點也不會跳
       const subs = await db("warmth_push_subs?user_id=eq." + q(uid) + "&select=id&limit=1");
-      if (subs.ok && Array.isArray(subs.data) && !subs.data.length) return { message: "記下了，但妳還沒有一台裝置打開餘溫的通知，到時候不會跳：到餘溫「這台手機」打開通知" };
+      if (subs.ok && Array.isArray(subs.data) && !subs.data.length) return { message: "記下了，但妳還沒有一台裝置打開餘溫的通知，到時候不會跳：到餘溫「裝置權限」打開通知" };
       return { message: rule.afterMin + " 分鐘後 " + who + " 會提醒妳" };
     }
     // app.close：取消還沒送的提醒，記一筆用了多久（給 TA 知道，不貼進聊天）

@@ -967,7 +967,7 @@
       const unsupported = k === "power" && !navigator.getBattery;
       return `<label class="fxp-row${on && !unsupported ? "" : " off"}"><span><b>${t}</b><small>${unsupported ? "這個瀏覽器沒有提供電池資訊，所以不會顯示" : d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${srcOn(k) && !unsupported ? " checked" : ""}${on && !unsupported ? "" : " disabled"} aria-label="${t}"></label>`;
     }).join("");
-    panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效、靈動島與開場</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
+    panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效與開場</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
       `<h3>靈動島</h3><div class="fxp-group"><label class="fxp-row"><span><b>顯示靈動島</b><small>在頂端顯示來電、正在播放、計時器與提醒</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="island"${on ? " checked" : ""} aria-label="顯示靈動島"></label></div>` +
       `<h3>要顯示的內容</h3><div class="fxp-group">${rows}</div>` +
       (window.WarmthMini ? `<button type="button" class="fxp-test" data-x="mini">離開音樂後的顯示方式：${window.WarmthMini.MODES.find((m) => m.id === window.WarmthMini.mode()).name}</button>` : "") +

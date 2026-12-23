@@ -118,9 +118,9 @@
   function sheet() {
     close();
     if (!document.getElementById('ywt-css')) { var st = document.createElement('style'); st.id = 'ywt-css'; st.textContent = css; document.head.appendChild(st); }
-    var el = document.createElement('div'); el.id = 'ywt'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '18+ 模式');
+    var el = document.createElement('div'); el.id = 'ywt'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '內容安全');
     el.innerHTML = '<div class="dim" data-t="x"></div><div class="sh"><div class="grab"></div>' +
-      '<h2><span class="ic">' + ic + '</span><span>18+ 模式<small>ADULT MODE</small></span></h2>' +
+      '<h2><span class="ic">' + ic + '</span><span>內容安全</span></h2>' +
       '<button type="button" class="tg" role="switch" data-t="adult"><span>開啟 18+ 模式<small>我已滿 18 歲；打開就生效。直白度是上限，罵不罵照角色個性</small></span><i></i></button>' +
       '<div class="pv"><div class="nm"><b id="ywtnm"></b><span id="ywten"></span></div><p id="ywtd"></p><div class="bars" id="ywtbars">' + new Array(11).join('<i></i>') + '</div></div>' +
       '<div class="sl" id="ywtsl"><div class="tr"></div><div class="fl"></div><div class="th"></div><input type="range" min="0" max="10" step="1" aria-label="用詞直白度，0 到 10" id="ywtin"></div>' +

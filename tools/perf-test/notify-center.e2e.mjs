@@ -263,7 +263,7 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     assert.equal((await stored(page)).list.find(e=>e.mid==='nc_m5').text,'傳了一則訊息');
     await page.evaluate(()=>WarmthNotify.open('n'));
     await waitOpen(page,'n');
-    await page.getByText('「通知預覽」是「只顯示名字」，所以這裡不記訊息內容。').waitFor();
+    await page.getByText('「通知預覽」是「僅顯示名稱」，所以這裡不記訊息內容。').waitFor();
     await page.evaluate(()=>YWPreferences.save({preview:'full'}));
 
     // 9. 清除：× 一則、往左滑一則、全部清除要按兩次

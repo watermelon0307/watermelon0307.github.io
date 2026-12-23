@@ -172,7 +172,7 @@
     } catch (e) { return ""; }
   }
   async function where(by) {
-    if (paused()) return { ok: false, code: "off", text: "「這台手機」的全部暫停開著" };
+    if (paused()) return { ok: false, code: "off", text: "「裝置權限」的全部暫停開著" };
     var pos;
     try { pos = await getPos(); } catch (e) { return { ok: false, code: e.code || "error", text: e.text || "暫時拿不到位置" }; }
     if (paused()) return { ok: false, code: "off", text: "剛剛按了全部暫停，沒有用這次的位置" };

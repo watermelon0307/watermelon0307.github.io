@@ -288,7 +288,7 @@
     };
     el('[data-reset]').onclick=()=>{ H.configure({x:-1,y:-1}); notice('已移回右上角。'); };
     el('[data-permission]').onclick=async()=>{
-      if (device.privacy.paused) return notice('請先在「這台手機」解除全部暫停。');
+      if (device.privacy.paused) return notice('請先在「裝置權限」解除全部暫停。');
       device.privacy.set('overlay',true);
       await checkPermission();
       if (permission!=='granted') await device.permission.request('overlay');

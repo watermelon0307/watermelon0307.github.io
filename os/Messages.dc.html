@@ -1181,7 +1181,7 @@ class Component extends DCLogic {
     {
       const tg = (k) => ({ on: String(!!cfg[k]), go: () => this.cfgSet(k, !cfg[k]) }), N = this.nset();
       o.S = { themes: this.THEMES.map((t) => ({ n: t[1], d: t[2], sw: t[3], acc: t[6], on: String(cfg.theme === t[0]), go: () => this.cfgSet('theme', t[0]) })), npcs: ['關閉', '低', '中', '高'].map((n, i) => ({ n, on: String(cfg.npc === i), go: () => this.cfgSet('npc', i) })),
-        nfSub: !N.notify ? '訊息通知已關閉' : (N.preview === 'name' ? '只顯示名字' : '顯示內容') + ' · ' + (N.dnd ? '深夜勿擾 ' + N.fromTxt + '–' + N.toTxt : '深夜勿擾關閉'),
+        nfSub: !N.notify ? '訊息通知已關閉' : (N.preview === 'name' ? '僅顯示名稱' : '顯示內容') + ' · ' + (N.dnd ? '深夜勿擾 ' + N.fromTxt + '–' + N.toTxt : '深夜勿擾關閉'),
         goNotify: () => this.goPage('Settings.dc.html#notify', 'warmth.settings.open', 'notify'), goLook: () => this.goPage('Settings.dc.html#look', 'warmth.settings.open', 'look'), goKb: () => this.goPage('Studio.dc.html#keyboard', 'warmth.studio.open', 'quick:kbd'),
         lowSub: s.sys && s.sys.low ? '開啟中 · 短信也用省力畫面、少動畫' : '關閉中 · 打開後短信也會省力、少動畫',
         types: [['friend', '好友'], ['family', '家庭'], ['work', '工作'], ['svc', '服務'], ['gov', '官方'], ['ads', '廣告']].map((t) => ({ n: t[1], on: String(!!cfg.types[t[0]]), go: () => this.cfgSet('types', Object.assign({}, cfg.types, { [t[0]]: cfg.types[t[0]] ? 0 : 1 })) })),

@@ -130,7 +130,7 @@
     if (!st.url) line = '這個版本沒有設定 Supabase，收件匣用不了';
     else if (!st.loggedIn) { line = '先登入餘溫帳號，收件匣才知道是妳的'; warn = 'login'; }
     else if (!st.ready) { line = '收件匣還沒部署好'; warn = 'deploy'; }
-    else if (d && d.privacy.paused) line = '「這台手機」裡按了全部暫停，現在不收';
+    else if (d && d.privacy.paused) line = '「裝置權限」裡按了全部暫停，現在不收';
     else line = on ? '開著。捷徑送來的東西，打開餘溫時交給' + (ch ? ' ' + ch.name : '最近聊過的那位') : '關著。打開後才收得到捷徑送來的東西';
     var h = '<section class="sc-hero' + (S.first ? ' sc-in' : '') + '"><div class="sc-tray">' + trayArt(on && st.ready) + '</div><div class="sc-id"><h2>捷徑送來的，<br>TA 都收著</h2><p class="st' + (warn ? ' warn' : '') + '">' + esc(line) + '</p></div></section>';
     if (warn === 'deploy') h += '<div class="sc-warn" role="note"><b>還差一步：在 Supabase 部署收件匣</b><p>' + esc(st.why || '找不到 inbox 函式') + '</p><ol class="sc-steps"><li>Supabase 後台 → Edge Functions → 新增「inbox」，貼上 <code>supabase/functions/inbox/index.ts</code></li><li>函式設定裡關掉「Enforce JWT Verification」</li><li>SQL Editor 貼上 <code>supabase/sql/inbox.sql</code> 按 Run</li></ol><a class="btn sm" href="' + README + '" target="_blank" rel="noopener noreferrer">' + I.out + '完整步驟</a></div>';
@@ -185,7 +185,7 @@
     h += '<p class="lb">誰來提醒</p><div class="chips" role="radiogroup" aria-label="誰來提醒" data-wk-capsule="sc-who">' + S.chars.slice(0, 8).map(function (c) { return '<button type="button" role="radio" class="chip' + (c.id === who ? ' on' : '') + '" aria-checked="' + (c.id === who) + '" data-who="' + esc(c.id) + '">' + esc(c.name) + '</button>'; }).join('') + '</div>';
     h += '<label class="dv-sw"><span><b>通知帶上提醒的話</b><small>關著只寫「' + esc(nameOf(who) || '沈硯') + '想跟妳說句話」，鎖定畫面看不到內容</small></span><input type="checkbox" class="sw" data-nd-preview' + (n.preview ? ' checked' : '') + '></label>';
     var push = S.push;
-    if (push && push.level !== 'yes') h += '<p class="sc-why">提醒是用通知跳出來的：要先在「這台手機」打開「關著也收得到 TA 的訊息」。<button type="button" class="lnk" data-act="device">去打開</button></p>';
+    if (push && push.level !== 'yes') h += '<p class="sc-why">提醒是用通知跳出來的：要先在「裝置權限」打開「關著也收得到 TA 的訊息」。<button type="button" class="lnk" data-act="device">去打開</button></p>';
     h += '<div class="sc-row"><button type="button" class="btn p" data-act="ndsave">' + (on ? '更新提醒' : '開始提醒') + '</button>' + (on ? '<button type="button" class="btn ghost" data-act="ndoff">停止提醒</button>' : '') + '</div>';
     if (on) h += '<p class="sc-fine">現在：打開抖音、小紅書超過 ' + rule.afterMin + ' 分鐘，' + esc(rule.name) + ' 會提醒妳。</p>';
     return h + '</div>';
@@ -201,7 +201,7 @@
   }
   function appsHTML(list) {
     var h = sec('幫妳打開別的 App', 'sc-apps', 'APPS');
-    h += '<div class="gc sc-apps"><p class="sc-fine top">TA 可以在聊天裡給妳一個「打開」按鈕（要在「這台手機」打開「幫妳打開別的 App」）。iPhone 會先問「要打開嗎？」；沒裝就打不開。這些開啟方式沒有在妳的 iPhone 上試過，按「試試」打得開就會記住。</p>';
+    h += '<div class="gc sc-apps"><p class="sc-fine top">TA 可以在聊天裡給妳一個「打開」按鈕（要在「裝置權限」打開「幫妳打開別的 App」）。iPhone 會先問「要打開嗎？」；沒裝就打不開。這些開啟方式沒有在妳的 iPhone 上試過，按「試試」打得開就會記住。</p>';
     var FIRST = ['douyin', 'xhs', 'bilibili', 'youtube', 'tiktok', 'instagram'];
     var row = function (a) {
       var res = S.tried && S.tried[a.id], bad = res && !res.ok && !a.openedHere;

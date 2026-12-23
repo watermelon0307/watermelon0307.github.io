@@ -318,8 +318,8 @@
       var m = p.music || {};
       if (!m.title) return '<div class="sec">' + secHead('正在聽') + '<button class="paper empty" style="width:100%" data-act="edit-profile"><b>還沒有在聽的歌</b>寫下最近循環的那首</button></div>';
       var host = W && W.host, conf = !!(host && host.music && host.music.configured);
-      return '<div class="sec">' + secHead('正在聽') + '<div class="ticket"><div class="l"><b class="hand">' + esc(m.title) + '</b><span class="muted">' + esc(m.artist || '') + '</span></div><div class="r"><button data-act="music" aria-label="' + (conf ? '打開網易雲播放器' : '連接網易雲播放器') + '">' + (conf ? I.play : I.share) + '</button></div></div>' +
-        (conf ? '' : '<p class="muted" style="font-size:12px;margin:6px 4px 0">連接網易雲播放器後可以直接播放</p>') + '</div>';
+      return '<div class="sec">' + secHead('正在聽') + '<div class="ticket"><div class="l"><b class="hand">' + esc(m.title) + '</b><span class="muted">' + esc(m.artist || '') + '</span></div><div class="r"><button data-act="music" aria-label="' + (conf ? '打開網易雲音樂' : '連接網易雲音樂') + '">' + (conf ? I.play : I.share) + '</button></div></div>' +
+        (conf ? '' : '<p class="muted" style="font-size:12px;margin:6px 4px 0">連接網易雲音樂後可以直接播放</p>') + '</div>';
     }
     if (id === 'items') {
       var list = S.items.filter(function (x) { return x.status !== '願望清單'; });
