@@ -1,2 +1,22 @@
-/* sprout：製作中 */
-.isk[data-skin="sprout"] { --isk-accent: #7FB4FF; }
+/* 靈動島造型「萌芽」：草綠外圈、奶黃內裡的胖膠囊，上緣冒出一小株芽；旁邊的小圓用一小節接頭連著。夜裡換成黑軟糖，只留芽是綠的 */
+.isk[data-skin="sprout"] {
+  --isk-surface: #FEFAD9; --isk-ink: #3E3A38; --isk-ink-2: #4F4A44; --isk-dim: #66625A; --isk-line: #97BF41;
+  --isk-font: ui-rounded, "SF Pro Rounded", "Yuanti TC", "Yuanti SC", "Hiragino Maru Gothic ProN", "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #B8395A; --isk-timer: #44661A; --isk-timer-soft: #B9DB62; --isk-timer-track: #D9E8AE; --isk-green: #3F6E1E; --isk-red: #A5304C; --isk-red-soft: #FBD3DC;
+  --isk-btn: #FCE695; --isk-bar: #E4EBC0; --isk-bar-fg: #7FB038; --isk-bar-r: 5px; --isk-ring-w: 3.6; --isk-focus: #44661A; --isk-hw: #1D1D1F;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 0 0 4px var(--p-ring), inset 0 -2px 0 3px var(--isk-line); --isk-shadow-big: inset 0 0 0 1px var(--isk-line), inset 0 0 0 6px var(--p-ring);
+  --isk-shadow-b: var(--isk-shadow), -21px 0 0 -14px var(--p-knot), -21px 0 0 -13px var(--p-knot2);
+  --p-ring: #B9DB62; --p-knot: #FCE695; --p-knot2: #D9B343; --p-drop: 0 3px 0 var(--isk-line), 0 10px 14px -8px #325A6E99; --p-btn: 0 2px 0 #A8863440;
+}
+.isk[data-skin="sprout"][data-night], .isk[data-skin="sprout"][data-hw][data-state="compact"] {
+  --isk-surface: #1E1E20; --isk-ink: #F4F2EC; --isk-ink-2: #DAD8D2; --isk-dim: #B8B6B0; --isk-line: #000; --isk-accent: #F595AC; --isk-timer: #CBEB92; --isk-timer-soft: #A9D85F; --isk-timer-track: #45483E; --isk-green: #B6E07A; --isk-red: #FFA9BB; --isk-red-soft: #4B2A33;
+  --isk-btn: #3D3D40; --isk-bar: #45454A; --isk-bar-fg: #A9D85F; --isk-focus: #CBEB92; --p-ring: #0D0D0E; --p-knot: #2C2C2F; --p-knot2: #000; --p-drop: 0 3px 0 #000, 0 0 0 1px #4A4A4D, 0 12px 18px -8px #000; --p-btn: inset 0 1.5px 0 #FFFFFF2E;
+}
+.isk[data-skin="sprout"] .bk { box-shadow: var(--p-drop); }
+/* 芽：兩片葉子一大一小 */
+.isk[data-skin="sprout"] .ft::before { content: ""; position: absolute; left: 9px; top: -7px; width: 20px; height: 12px; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'><g stroke='%234F7A22' stroke-width='1.1' stroke-linejoin='round'><path d='M9.8 7.2C7 8.3 2.7 6.8 .9 2.3 5.4 1 9.5 2.8 9.8 7.2z' fill='%23A6D257'/><path d='M9.8 7.2C10.3 3.8 13.6.8 19.2 1.3 18.5 5.8 14.3 8.6 9.8 7.2z' fill='%238CC046'/><path d='M9.8 7Q10.2 9.5 9.6 12' fill='none' stroke-width='1.7'/></g></svg>") center / contain no-repeat; }
+.isk[data-skin="sprout"]:not([data-state="compact"]) .ft::before { left: 28px; }
+.isk[data-skin="sprout"] .isl-pill { box-shadow: var(--p-btn); }
+.isk[data-skin="sprout"] .isl-pill.orange { color: #24330B !important; }
+.isk[data-skin="sprout"] .isl-x .isl-av { box-shadow: 0 0 0 2px var(--p-ring); }
+.isk[data-skin="sprout"] .isl-bar { height: 8px; }
