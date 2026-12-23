@@ -3,7 +3,7 @@
 //   tableView(source)       {{movies.count}} {{movies.by.status.已看完}} {{movies.sum.score}}
 //   queryRows(source, data, 解析) → { items, total }　calcOf(…) 一個數字　groupRows(…) 圖表要的 [{ name, value }]
 //   toField(source, 欄位, 值)  把表單、步驟給的值變成欄位存的樣子；看不懂就丟白話的錯
-import { normalize, isErr, isEmpty, optionOf, fromText, toText as fieldText, typeInfo, isDone } from '../views/fields.mjs';
+import { normalize, isErr, isEmpty, optionOf, fromText, toText as fieldText, typeInfo } from '../views/fields.mjs';
 import { applyView, familyOf, opInfo } from '../views/filter.mjs';
 import { startOfWeek, dateOf } from '../core/time.mjs';
 import { list } from './spec.mjs';
@@ -103,4 +103,3 @@ export function toPlain(v, depth = 0) {
 }
 /** 欄位裡的值變成給人看的字 */
 export const textOf = (source, item, id) => { const f = fieldOf(source, id); return f ? fieldText(f, source.get(item, f.id), source) : ''; };
-export { isDone };

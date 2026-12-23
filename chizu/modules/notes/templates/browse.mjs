@@ -12,6 +12,7 @@ import { fillTemplate, listOf } from './fill.mjs';
 import { nowISO, today } from '../../../core/time.mjs';
 import { templateOf, loadGroup, varsOf, fillIn, groupName, dailyId, setDaily } from './index.mjs';
 import { myTemplates, asTemplate, addTemplate, toFile } from './own.mjs';
+import { has as found } from '../../../core/find.mjs';
 
 const PICKS = ['daily', 'meeting', 'cornell', 'weekreview', 'book', 'projectplan', 'travel', 'oc', 'recipe', 'swot', 'mistake', 'diary'];
 const byId = new Map(TEMPLATES.map((t) => [t.id, t]));
@@ -38,7 +39,7 @@ function Card({ t, onOpen }) {
   useEffect(() => { if (t.own || look) return; let on = true; loadGroup(t.group).then((d) => on && set(lookOf(t, d[t.id])), () => {}); return () => { on = false; }; }, [t.id]);
   return html`<button type="button" class="nttp-card" onClick=${() => onOpen(t.id)}><${Mini} blocks=${look?.blocks} type=${look?.type} /><b>${t.title}</b><small>${t.desc || (t.own ? '我的模板' : '')}</small></button>`;
 }
-const has = (t, q) => q.toLowerCase().split(/\s+/).every((w) => (t.title + t.desc + (t.group ? groupName(t.group) : '')).toLowerCase().includes(w));
+const has = (t, q) => found([t.title, t.desc, t.group && groupName(t.group)], q);
 
 export function Browse({ onUse, openId, onOpen, onEdit, onNew }) {
   const [inner, setInner] = useState(null), id = onOpen ? openId : inner, open = onOpen || setInner;

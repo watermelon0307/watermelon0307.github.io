@@ -20,7 +20,6 @@ export const run = {
   pause_focus({ resume: on }) { const r = active(); if (r.phase === 'ask' || r.phase === 'ready') throw new Error('這一段已經結束了，沒有在倒數。'); if (on) resume(); else pause(); return { message: on ? '繼續計時。' : '暫停了，說「繼續」就會接著算。', undo: () => (on ? pause() : resume()) }; },
   focus_status() { const r = now.peek(), m = minutesOn(); return { message: `${state(r)}。今天${m ? `記下 ${fmtDuration(m)}` : '還沒有紀錄'}。`, data: { active: !!r, phase: r?.phase || null, title: r ? nameOf(r) : '', secondsLeft: r ? Math.round(leftOf(r) ?? 0) : 0, minutesToday: m } }; }
 };
-export const preview = (name) => (now.peek() ? `${state()}。會停下來並記下時間。` : '現在沒有在計時。');
 
 const HAN = { 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }, num = (s) => (/^\d+$/.test(s) ? +s : s.length === 1 ? HAN[s] : /^十.$/.test(s) ? 10 + HAN[s[1]] : /^.十$/.test(s) ? HAN[s[0]] * 10 : /^.十.$/.test(s) ? HAN[s[0]] * 10 + HAN[s[2]] : 0);
 export const minutesIn = (t) => { const h = /(\d+|[一二兩三四五六七八九十]+|半)\s*(?:個)?(半)?\s*(?:小時|鐘頭)(半)?/.exec(t), m = /(\d+|[一二兩三四五六七八九十]+)\s*分/.exec(t.replace(h?.[0] || '', '')); const a = h ? (h[1] === '半' ? 30 : num(h[1]) * 60 + (h[2] || h[3] ? 30 : 0)) : 0, b = m ? num(m[1]) : 0; return a + b || undefined; };

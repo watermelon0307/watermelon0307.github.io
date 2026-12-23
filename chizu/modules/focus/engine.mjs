@@ -20,13 +20,13 @@ import { addMinutesTo } from '../habits/logic.mjs';
 import { bell } from './bell.mjs';
 
 const KEY = 'chizu.focus';
-export const prefs = () => ({ minutes: settings.get('focus.minutes', 25), break: settings.get('focus.break', 5), long: settings.get('focus.long', 15), rounds: settings.get('focus.rounds', 4), auto: settings.get('focus.auto', false), bell: settings.get('focus.bell', true), awake: settings.get('focus.awake', true), hush: settings.get('focus.hush', false) });
+export const prefs = () => ({ minutes: settings.get('focus.minutes', 25), break: settings.get('focus.break', 5), long: settings.get('focus.long', 15), rounds: settings.get('focus.rounds', 4), auto: settings.get('focus.auto', false), bell: settings.get('focus.bell', true), awake: settings.get('focus.awake', true), hush: settings.get('focus.hush', false), ask: settings.get('focus.ask', 0) });
 const read = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return v?.id && v.startAt ? v : null; } catch { return null; } };
 export const run = signal(read());
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 function write(v) { try { if (v) localStorage.setItem(KEY, JSON.stringify(v)); else localStorage.removeItem(KEY); } catch { /* 存不進去也照樣計時，只是重新整理會不見 */ } adopt(v); return v; }
 // 換成這份狀態：畫面、鬧鐘、桌面上的芝芝、分頁標題一起跟上
-function adopt(v) { run.value = v; setDoing('focus', focusing(v)); arm(); title(); if (!v) dismiss('focus'); }
+function adopt(v) { const was = run.peek(); run.value = v; if (!v && was?.noise) import('../noise/player.mjs').then((m) => m.stopNoise()); setDoing('focus', focusing(v)); arm(); title(); if (!v) dismiss('focus'); }
 const change = (fn) => { const cur = read() || run.peek(), next = fn(cur); return same(cur, next) ? cur : write(next); };
 
 export const focusing = (r = run.peek()) => !!r && r.phase === 'focus' && r.mode !== 'track' && !r.pausedAt;
@@ -57,8 +57,9 @@ function record(r, end = Date.now()) {
   return store.tx(`記下 ${minutes} 分鐘`, () => { const s = old && !old.deletedAt ? editEntry(old.id, data) : addEntry(data); if (r.habitId) addMinutesTo(r.habitId, ymd(new Date(r.startAt)), minutes - (r.got || 0)); return s; }, { undo: false });
 }
 // 按「結束」。專注會停在「剛剛做了什麼」；手動計時直接收起來
-export function finish() {
-  const r = read() || run.peek(); if (!r) return { minutes: 0, session: null }; if (r.phase !== 'focus') { write(null); return { minutes: r.got || 0, session: store.peek(r.last) || null }; }
+// at：忘了停的時候，補說其實是幾點停的（毫秒）
+export function finish({ at } = {}) {
+  let r = read() || run.peek(); if (!r) return { minutes: 0, session: null }; if (at > r.startAt && at < (r.pausedAt || Date.now()) && r.phase === 'focus') r = { ...r, pausedAt: at, paused: Math.min(r.paused || 0, Math.max(0, at - r.startAt - 60000)) }; if (r.phase !== 'focus') { write(null); return { minutes: r.got || 0, session: store.peek(r.last) || null }; }
   const s = record(r), minutes = s?.minutes || 0; write(!s || r.mode === 'track' ? null : { ...r, phase: 'ask', ended: r.pausedAt || Date.now(), pausedAt: null, endedBy: 'me', last: s.id, got: minutes }); return { minutes, session: s };
 }
 // 收尾：寫下做了什麼、待辦勾掉。next＝'break' 接著休息，不給就結束
@@ -114,6 +115,11 @@ addEventListener('storage', () => { const v = read(); if (!same(v, run.peek())) 
 document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); }); addEventListener('focus', () => check());
 hush.fn = () => settings.peek('focus.hush', false) && focusing(run.peek());
 // 關著的時候也收得到：把結束時間交給提醒的排程（背景推播）。這裡只報未來的，響由上面負責，才不會響兩次
-addReminders('focus', ({ to }) => { const r = run.peek(), e = endAt(r); return e && e > Date.now() + 2000 && to > Date.now() + 60000 ? [{ key: `focus-${r.id}-${r.phase}-${r.round}-${r.minutes}`, at: e, title: resting(r) ? '休息完了' : `${fmtDuration(r.minutes)}到了`, body: nameOf(r), icon: 'timer', tone: 'strawberry', open: '#/focus' }] : []; });
+addReminders('focus', (range) => { const asks = stillGoing(range); if (asks.length) return asks; const { to } = range, r = run.peek(), e = endAt(r); return e && e > Date.now() + 2000 && to > Date.now() + 60000 ? [{ key: `focus-${r.id}-${r.phase}-${r.round}-${r.minutes}`, at: e, title: resting(r) ? '休息完了' : `${fmtDuration(r.minutes)}到了`, body: nameOf(r), icon: 'timer', tone: 'strawberry', open: '#/focus' }] : []; });
+// 沒有終點的計時（正計時、手動計時）可以選擇隔一陣子問一聲「還在做嗎」。一次計時最多問三次，不會一直追著問
+function stillGoing({ from, to }) {
+  const r = run.peek(), gap = settings.peek('focus.ask', 0) * 60000; if (!gap || !r || r.phase !== 'focus' || r.minutes || r.pausedAt) return [];
+  return [1, 2, 3].map((n) => ({ n, at: r.startAt + (r.paused || 0) + n * gap })).filter((x) => x.at >= from && x.at <= to).map(({ n, at }) => ({ key: `focus-ask-${r.id}-${n}`, at, title: `還在做「${nameOf(r)}」嗎？`, body: `已經 ${fmtDuration((n * gap) / 60000)}了`, icon: 'timer', tone: 'strawberry', open: r.mode === 'track' ? '#/time' : '#/focus', actions: [{ id: 'on', label: '還在做', run: () => {} }, { id: 'end', label: '停下來', run: () => { finish(); } }] }));
+}
 if (run.peek()) { adopt(run.peek()); check(); }
 export const openFocus = () => go('#/focus');

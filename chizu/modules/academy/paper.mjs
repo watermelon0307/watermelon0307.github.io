@@ -27,7 +27,7 @@ function useUsed(p, onUp) {
 }
 function Sheet({ id, at, onPick, onEnd }) {
   const p = store.get(id), left = p.questions.filter((q) => !answered(q, p.answers[q.id])).length;
-  return html`<div class="ac-ans"><div>${p.questions.map((q, i) => { const done = answered(q, p.answers[q.id]), seen = p.checked?.[q.id]; return html`<button type="button" key=${q.id} class=${cx(i === at && 'is-at', done && 'is-done', seen && (isRight(q, p.answers[q.id]) ? 'is-ok' : 'is-no'))} aria-label=${`第 ${q.no || i + 1} 題，${done ? '寫了' : '還沒寫'}${p.flags?.[q.id] ? '，有標記' : ''}`} onClick=${() => onPick(i)}>${i + 1}${p.flags?.[q.id] && html`<${Icon} n="flag" size=${12} />`}</button>`; })}</div><p>${left ? `${left} 題還沒寫` : '全部寫完了'}</p><${Btn} block kind=${left ? 'soft' : 'primary'} onClick=${onEnd}>交卷</${Btn}></div>`;
+  return html`<div class="ac-ans"><div>${p.questions.map((q, i) => { const done = answered(q, p.answers[q.id]), seen = p.checked?.[q.id]; return html`<button type="button" key=${q.id} class=${cx(i === at && 'is-at', done && 'is-done', seen && (isRight(q, p.answers[q.id]) ? 'is-ok' : 'is-no'))} aria-label=${`第 ${q.no || i + 1} 題，${done ? '寫了' : '還沒寫'}${p.flags?.[q.id] ? '，有標記' : ''}`} onClick=${() => onPick(i)}>${i + 1}${p.flags?.[q.id] && html`<${Icon} n="flag" size=${12} />`}</button>`; })}</div><p>${left ? `${left} 題還沒寫` : '全部寫完了'}</p><${Btn} block onClick=${onEnd}>交卷</${Btn}></div>`;
 }
 /** 題目本身（文章、聽力、選項）。shown：可以看答案了 */
 function Question({ q, a, shown, onAnswer, onCheck, no }) {

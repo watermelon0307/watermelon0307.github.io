@@ -42,7 +42,8 @@ export const draftOf = (t, hist = samples(), size) => ({ id: t.id, title: titleO
 /** 把這幾件排進這一週的空檔。要排的先從「已經占住的」裡拿掉，才排得到更好的時間 */
 export function weekPlans(ids, week, { maxBlock = 120 } = {}) {
   const { from, to } = rangeOf('week', week), first = from > today() ? from : today(); if (first > to || !ids.length) return [];
-  const hist = samples(), drafts = ids.map((id) => store.peek(id)).filter(Boolean).map((t) => draftOf(t, hist));
+  // 已經到期的還是要排，只是盡快：當成明天前要做完
+  const hist = samples(), soon = addDays(first, 1), drafts = ids.map((id) => store.peek(id)).filter(Boolean).map((t) => draftOf(t, hist)).map((d) => (d.deadline && d.deadline <= first ? { ...d, deadline: soon } : d));
   return suggest(drafts, busyList(first, to, ids), planOpts(first, to, { maxBlock }));
 }
 /** 選了一種才寫進去 → { ids, undo } */

@@ -5,6 +5,7 @@ import { settings } from '../../core/settings.mjs';
 import { Search, Seg, Btn, Kbd, Icon, Empty, dialog, confirm, toast, showKey, useMore, cx } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
 import { comboOf, tidy, keysOf, flowKeys, judge, setKeys, bindable, toolCommand } from './keymap.mjs';
+import { has } from '../../core/find.mjs';
 
 function Recorder({ c, close }) {
   const [combo, set] = useState(''), box = useRef(), own = settings.get('keys.custom', {})[c.id], now = keysOf(c), r = combo ? judge(combo, c.id) : null;
@@ -24,7 +25,7 @@ const change = (c) => dialog(({ close }) => html`<${Recorder} c=${c} close=${clo
 export default function Keys() {
   const pane = usePane(), [q, setQ] = useState(''), [all, setAll] = useState('mine'), custom = settings.get('keys.custom', {}), k = q.trim().toLowerCase();
   const known = commandList(), ids = new Set(known.map((c) => c.id)), list = [...known, ...bindable().map(toolCommand).filter((c) => !ids.has(c.id))], flows = flowKeys();
-  const hit = (c) => !k || `${c.title} ${c.keywords || ''} ${modules.get(c.module)?.name || ''} ${keysOf(c).map(showKey).join(' ')} ${keysOf(c).join(' ')}`.toLowerCase().includes(k);
+  const hit = (c) => !k || has(`${c.title} ${c.keywords || ''} ${modules.get(c.module)?.name || ''} ${keysOf(c).map(showKey).join(' ')} ${keysOf(c).join(' ')}`, k);
   const shown = list.filter((c) => (k || all === 'all' || keysOf(c).length || custom[c.id] === '') && hit(c)), [max, mark] = useMore(shown.length, 80);
   const groups = new Map(); for (const c of shown.slice(0, max)) { const g = c.tool ? '芝芝會做的事' : modules.get(c.module)?.name || '到處都能用'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
   const names = [...groups.keys()].sort((a, b) => (b === '到處都能用') - (a === '到處都能用') || (a === '芝芝會做的事') - (b === '芝芝會做的事'));

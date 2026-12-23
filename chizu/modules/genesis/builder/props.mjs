@@ -1,6 +1,6 @@
 // 右邊的屬性：內容、外觀、動作三頁。什麼都沒選時改的是這一頁和整個應用。
 import { html, signal, useEffect, useState } from '../../../core/lib.mjs';
-import { Icon, Btn, Seg, Field, Select, Toggle, Input, ColorField, EditText, cx } from '../../../core/ui.mjs';
+import { Icon, Btn, Seg, Field, Select, Toggle, ColorField, EditText, cx } from '../../../core/ui.mjs';
 import { compOf, findNode, screenOf, patchScreen, itemTables, THEMES, FONT_NAMES, TONES, list, SAMPLE_OPTIONS } from '../../../genesis/index.mjs';
 import { PropField, Bind, Cond } from './fields.mjs';
 import { StepList } from './steps.mjs';
@@ -64,4 +64,4 @@ export function ThemeProps({ ed }) {
   const spec = ed.spec, t = spec.theme || {}, set = (p, key) => ed.change((s) => ({ ...s, theme: Object.fromEntries(Object.entries({ ...s.theme, ...p }).filter(([, v]) => v !== undefined && v !== '' && v !== false)) }), '改外觀', { key }), nav = spec.nav?.type || 'bottom';
   return html`<${Field} label="風格"><div class="gb-themes">${THEMES.map(([id, name]) => html`<button type="button" key=${id} class=${(t.id || 'auto') === id ? 'is-on' : ''} aria-pressed=${(t.id || 'auto') === id} onClick=${() => set({ id })}><i data-theme=${id === 'auto' ? undefined : id} data-mode=${id === 'auto' ? undefined : t.mode === 'dark' ? 'dark' : 'light'}><b /></i>${name}</button>`)}</div></${Field}><${Field} label="重點色" hint="不選就用風格原本的"><div class="gb-iconf"><${ColorField} value=${t.accent} label="重點色" onChange=${(accent) => set({ accent }, 'accent')} />${t.accent && html`<${Btn} size="s" kind="plain" onClick=${() => set({ accent: undefined })}>用原本的</${Btn}>`}</div></${Field}><${Field} label="日夜"><${Seg} block size="s" value=${t.mode || 'auto'} label="日夜" options=${O(['auto', '跟著系統'], ['light', '白天'], ['dark', '夜晚'])} onChange=${(mode) => set({ mode: mode === 'auto' ? undefined : mode })} /></${Field}><${Field} label="字體"><${Select} value=${t.font || ''} options=${FONT_NAMES.map(([v, label]) => ({ v, label }))} label="字體" onChange=${(font) => set({ font })} /></${Field}><${Field} label="圓角"><${Seg} block size="s" value=${t.round || ''} label="圓角" options=${O(['sharp', '方'], ['', '一般'], ['soft', '圓'])} onChange=${(round) => set({ round })} /></${Field}><${Field} label="排得緊一點" row><${Toggle} on=${!!t.dense} label="排得緊一點" onChange=${(dense) => set({ dense })} /></${Field}><${Field} label="導覽列" hint="寬的畫面會自動變成側欄"><${Seg} block size="s" value=${nav} label="導覽列" options=${O(['bottom', '下面'], ['side', '側邊'], ['top', '上面'], ['none', '不要'])} onChange=${(type) => ed.change((s) => ({ ...s, nav: { ...s.nav, type } }), '改導覽列')} /></${Field}>`;
 }
-export { trim, Input };
+export { trim };

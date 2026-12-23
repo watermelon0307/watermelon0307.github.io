@@ -11,7 +11,7 @@ export const monthKey = (d) => String(d || '').slice(0, 7);
 export const shiftMonth = (key, by) => addMonths(key + '-01', by).slice(0, 7);
 export const daysIn = (key) => +endOfMonth(key + '-01').slice(8);
 /** 換成主要幣別。這一筆自己記下的匯率優先；沒有匯率回 null，不能當 0 */
-export function inBase(amount, currency, rates, own) { const c = currency || rates.base; if (c === rates.base) return n(amount); const r = n(own) || rates.of(c); return r ? round(n(amount) * r) : null; }
+export function inBase(amount, currency, rates, own) { const c = currency || rates.base; if (c === rates.base) return n(amount); const r = n(own) || rates.of(c), v = n(amount) * r; return r ? (/TWD|JPY|KRW|VND|IDR/.test(rates.base) ? Math.round(v) : round(v)) : null; }
 export const costOf = (e, rates) => inBase(e.amount, e.currency, rates, e.rate);
 
 /** 一段時間：{ out, in, count, cats:[{ name, value, count }], days:Map(日期→支出), foreign:[{ currency, amount }]（沒有匯率、沒算進去的） } */

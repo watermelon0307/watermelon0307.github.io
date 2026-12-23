@@ -3,13 +3,14 @@ import { store } from '../../core/store.mjs';
 import { kinds } from '../../core/registry.mjs';
 import { today, ymd, addDays } from '../../core/time.mjs';
 import { inTrash, purge, putBack, nameOf, kindName } from './purge.mjs';
+import { has } from '../../core/find.mjs';
 
 const names = (l, n = 6) => l.slice(0, n).map((o) => `・${nameOf(o)}（${kindName(o.kind)}）`).join('\n') + (l.length > n ? `\n・還有 ${l.length - n} 筆` : '');
 const kindOf = (s) => (s ? kinds.get(s)?.kind || [...kinds.values()].find((k) => k.name === s)?.kind || null : null);
 function chosen({ kind, olderThanDays } = {}) { const k = kindOf(kind); if (kind && !k) throw new Error(`沒有「${kind}」這種東西`); const edge = olderThanDays ? addDays(today(), -olderThanDays) : ''; return inTrash().filter((o) => (!k || o.kind === k) && (!edge || ymd(new Date(o.deletedAt)) <= edge)); }
 function wanted({ ids, query, kind, all, latest } = {}) {
   if (ids?.length) return inTrash().filter((o) => ids.includes(o.id)); let list = chosen({ kind }); const q = (query || '').trim().toLowerCase();
-  if (q) { list = list.filter((o) => nameOf(o).toLowerCase().includes(q)); const same = list.filter((o) => nameOf(o).toLowerCase() === q); if (same.length) list = same; } else if (latest || (!all && !kind)) list = list.slice(0, 1);
+  if (q) { list = list.filter((o) => has(nameOf(o), q)); const same = list.filter((o) => nameOf(o).toLowerCase() === q); if (same.length) list = same; } else if (latest || (!all && !kind)) list = list.slice(0, 1);
   if (!list.length) throw new Error(q ? `垃圾桶裡找不到「${query}」` : '垃圾桶是空的'); if (list.length > 1 && !all) throw new Error(`有 ${list.length} 個符合，說清楚要哪一個，或說全部放回：\n${names(list)}`); return list;
 }
 export const trashTools = [

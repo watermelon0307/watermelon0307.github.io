@@ -8,7 +8,7 @@ import { defineKind } from './registry.mjs';
 import { fmtRelDay, fmtRange, dateOf, fmtDuration } from './time.mjs';
 
 const plain = (md) => String(md || '').replace(/[#>*_`~\[\]!|-]+/g, ' ').replace(/\s+/g, ' ').trim();
-const blocksText = (bs = []) => bs.map((b) => [typeof b.content === 'string' ? b.content : '', b.children ? blocksText(b.children) : ''].join(' ')).join('\n');
+const blocksText = (bs) => (Array.isArray(bs) ? bs.filter((b) => b && typeof b === 'object') : []).map((b) => [typeof b.content === 'string' ? b.content : '', b.children ? blocksText(b.children) : ''].join(' ')).join('\n');
 
 // ── 待辦 ──
 // status: todo doing waiting done cancelled｜priority: low normal high critical
@@ -52,8 +52,8 @@ export function defineCoreKinds() {
     { kind: 'sticky', name: '便利貼', icon: 'note', color: 'cheese', route: (o) => (o.wallId ? `#/sticky/${o.wallId}?at=${o.id}` : '#/sticky'), when: (o) => o.due || o.start, text: (o) => [o.title, o.content].filter(Boolean).join('\n'), defaults: { content: '', style: 'cream', wallId: null, x: 0, y: 0, w: 200, h: 200, r: 0, z: 0, start: null, due: null, assignee: null, taskId: null } },
     { kind: 'person', name: '人物', icon: 'user', color: 'strawberry', route: (o) => '#/contacts/' + o.id, text: (o) => [o.title, o.nick, o.note, o.company].filter(Boolean).join('\n'), when: () => null, defaults: { nick: '', birthday: null, birthdayLunar: false, phones: [], emails: [], company: '', role: '', note: '' } },
     { kind: 'place', name: '地點', icon: 'map-pin', color: 'matcha', route: (o) => '#/objects/' + o.id, text: (o) => [o.title, o.address, o.note].filter(Boolean).join('\n'), defaults: { address: '', lat: null, lng: null, note: '' } },
-    // 影音：blobId 或 url、mediaType audio|video|image、transcript[{t,end,text,who}]、chapters[{t,title}]、marks[{t,text}]、subtitles[{lang,items}]
-    { kind: 'media', name: '影音', icon: 'film-strip', color: 'sea', route: (o) => '#/media/' + o.id, text: (o) => [o.title, o.note, ...(o.transcript || []).map((l) => l.text)].filter(Boolean).join('\n'), defaults: { blobId: null, url: null, mediaType: 'video', duration: 0, transcript: [], chapters: [], marks: [], subtitles: [], note: '' } },
+    // 檔案與影音：blobId 或 url、mediaType audio|video|image|file（圖片和其他檔案在檔案櫃看；有 boxes 的圖片是圖片字幕）、folders[資料夾id]、transcript[{t,end,text,who}]、chapters[{t,title}]、marks[{t,text}]、subtitles[{lang,items}]
+    { kind: 'media', name: '檔案', icon: 'film-strip', color: 'sea', route: (o) => (o.mediaType === 'subs' ? '#/subtitles/' : o.mediaType === 'image' && o.boxes ? '#/subtitles/image/' : ['image', 'file'].includes(o.mediaType) ? '#/files/' : '#/media/') + o.id, text: (o) => [o.title, o.note, ...(o.transcript || []).map((l) => l.text), ...['chapters', 'marks', 'screen'].flatMap((k) => (o[k] || []).map((x) => x.title || x.text)), o.digest?.summary].filter(Boolean).join('\n'), defaults: { blobId: null, url: null, mediaType: 'video', duration: 0, transcript: [], chapters: [], marks: [], subtitles: [], note: '' } },
     // 記憶卡：deck 卡組、due 下次複習日、fsrs 排程狀態
     { kind: 'deck', name: '卡組', icon: 'cards-three', color: 'taro', route: (o) => '#/cards/' + o.id, defaults: { desc: '', perDay: 20 } },
     { kind: 'card', name: '記憶卡', icon: 'cards', color: 'taro', linkable: false, recent: false, route: (o) => `#/cards/${o.deckId}/${o.id}`, text: (o) => [o.front, o.back].join('\n'), defaults: { deckId: null, front: '', back: '', hint: '', due: null, srs: null, noteId: null } },

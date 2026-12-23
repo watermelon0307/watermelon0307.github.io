@@ -54,7 +54,6 @@ const cmd = (id, title, icon, keywords, run, keys) => ({ id: 'calendar.' + id, t
 const lab = (id, title, desc, icon, sizes) => ({ id: 'calendar.' + id, title, desc, icon, sizes, load: () => import('./extras/widgets.mjs').then((m) => m[id]) });
 export default defineModule({
   id: 'calendar', name: '日程', en: 'Calendar', icon: 'calendar-dots', tint: 'sea', group: 'core', order: 3, base: import.meta.url, desc: '行事曆、提醒、找空檔、農曆節氣', keywords: '行事曆 日曆 起司日曆 schedule',
-  noStyle: true, load: () => import('../../core/ui/soon.mjs'),   // 畫面（view.mjs、style.css）寫好後拿掉這一行
   kinds: [{ kind: 'calsnap', name: '日程快照', icon: 'camera', linkable: false, recent: false, route: () => '#/calendar', text: (o) => o.title, when: (o) => o.createdAt, defaults: { title: '', from: null, to: null, items: [] } },
     { kind: 'calpoll', name: '日程投票', icon: 'list-checks', linkable: false, recent: false, route: () => '#/calendar', text: (o) => [o.title, o.place, o.note].filter(Boolean).join('\n'), when: (o) => o.createdAt, defaults: { title: '', place: '', note: '', options: [], votes: [], eventId: null } }],
   tools,

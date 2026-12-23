@@ -15,7 +15,7 @@ export const earsOf = () => providers().filter((x) => x.type === 'openai' && x.b
 export async function earOf({ own = null, name = '' } = {}) {
   const list = earsOf(), saved = settings.peek('ai.speech', {}), order = own ? [own] : [...list.filter((x) => x.id === saved.provider), ...list.filter((x) => x.id !== saved.provider)]; if (!order.length) throw oops('還沒有可以把聲音轉成文字的連線。', 'none', { steps: HOW });
   if (name) return { provider: order[0], model: name }; if (saved.model && order[0].id === saved.provider) return { provider: order[0], model: saved.model };
-  for (const x of order) { if (!found.has(x.id)) found.set(x.id, await listModels(x).then((l) => l.find((m) => HEARS.test(`${m.id} ${m.name}`))?.id || null, () => null)); if (found.get(x.id)) return { provider: x, model: found.get(x.id) }; }
+  for (const x of order) { if (!found.get(x.id)) found.set(x.id, await listModels(x).then((l) => l.find((m) => HEARS.test(`${m.id} ${m.name}`))?.id || null, () => null)); if (found.get(x.id)) return { provider: x, model: found.get(x.id) }; }
   throw oops(`「${order.map((x) => x.name).slice(0, 3).join('」「')}」裡找不到會聽聲音的模型。`, 'none', { steps: HOW });
 }
 export const rememberEar = (ear) => settings.set('ai.speech', { provider: ear.provider.id, model: ear.model });

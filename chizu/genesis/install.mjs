@@ -10,7 +10,7 @@ import { normalizeApp } from './normalize.mjs';
 import { checkSpec } from './validate.mjs';
 import { compOf } from './catalog.mjs';
 import { needName } from './runtime.mjs';
-import { toValues, textOf } from './scope.mjs';
+import { toValues } from './scope.mjs';
 
 const HOME = (id) => '#/genesis/app/' + id, FLOW_TABLE = 'table:';
 const alive = (id) => { const o = id && store.peek(id); return o && !o.deletedAt ? o : null; };
@@ -96,6 +96,5 @@ export function needsOf(spec) {
   const out = new Map(), add = (id, why) => { if (!out.has(id)) out.set(id, { id, name: needName(id), why }); };
   walkSteps(spec, (steps, w) => eachStep(steps, (s) => { const where = w.node?.name || w.action?.name || w.screen?.title || spec.name; if (s.do === 'http') { let host = '你填的網址'; try { host = new URL(String(s.url).replace(/\{\{[^}]*\}\}/g, 'x')).host; } catch { /* 網址整個是變數 */ } add('net:' + host, `「${where}」會讀取或送出資料`); } if (s.do === 'ai') add('ai', '會用你的 AI 額度'); if (s.do === 'notify' && s.push) add('notify', '會送系統通知'); if (s.do === 'flow') add('flow', '會執行自動化流程'); }));
   walkApp(spec, (n) => { const name = compOf(n.type)?.name; if (n.type === 'camera') add('camera', `「${name}」要用相機`); if (n.type === 'recorder') add('mic', `「${name}」要用麥克風`); if (n.type === 'locate') add('location', `「${name}」要知道你在哪裡`); if (['aichat', 'aitext'].includes(n.type)) add('ai', '會用你的 AI 額度'); if (n.type === 'embed' && n.props?.url) { try { add('net:' + new URL(n.props.url).host, '會顯示這個網站的內容'); } catch { /* 網址是變數 */ } } });
-  return [...out.values()];
+  if (spec.assistant) add('ai', `「${spec.assistant.name || '小幫手'}」回答時會用你的 AI 額度`); return [...out.values()];
 }
-export { textOf };

@@ -8,6 +8,7 @@ import { shortId } from '../../core/id.mjs';
 import { sheet, menu, Icon, Btn, Field, Input, Row, List, Seg, Note, Spinner, Toggle, Search, toast } from '../../core/ui.mjs';
 import { PRESETS, saveProvider, listModels, testProvider, chat, isLocal, AIError } from '../../ai/providers.mjs';
 import { short } from './kit.mjs';
+import { has } from '../../core/find.mjs';
 
 export const presetOf = (p) => PRESETS.find((x) => x.id === p?.preset) || PRESETS[1];
 export const hostName = (url) => { try { return new URL(url).host; } catch { return ''; } };
@@ -33,7 +34,7 @@ export function pickModel(p, onPick) {
   sheet(({ close }) => {
     const [list, set] = useState(null), [err, setErr] = useState(''), [q, setQ] = useState('');
     useEffect(() => { listModels(p).then((l) => set(l), (e) => setErr(e.message)); }, []);
-    const t = q.trim().toLowerCase(), hit = (list || []).filter((m) => !t || (m.id + ' ' + m.name).toLowerCase().includes(t)), take = (m) => { close(); onPick(m); };
+    const t = q.trim().toLowerCase(), hit = (list || []).filter((m) => !t || has([m.id, m.name], t)), take = (m) => { close(); onPick(m); };
     return html`<div class="ag-gap"><${Search} value=${q} onInput=${setQ} placeholder="搜尋，或直接輸入模型名稱" onEnter=${() => q.trim() && take(hit[0]?.id === q.trim() ? hit[0] : { id: q.trim() })} />
       ${err ? html`<${Note} tone="warn">讀不到清單：${err}。也可以直接輸入模型名稱。</${Note}>` : !list ? html`<p class="ag-wait"><${Spinner} />正在讀取「${p.name}」的模型</p>` : null}
       <${List}>${hit.slice(0, 120).map((m) => html`<${Row} key=${m.id} title=${m.name} sub=${[m.name !== m.id && m.id, m.context && `一次能讀約 ${short(m.context)} token`, m.vision && '看得懂圖', m.tools && '會用工具'].filter(Boolean).join('・')} on=${m.id === p.model} end=${m.id === p.model && html`<${Icon} n="check" />`} onClick=${() => take(m)} />`)}

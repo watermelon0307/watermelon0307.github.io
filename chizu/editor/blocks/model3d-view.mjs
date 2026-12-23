@@ -14,7 +14,7 @@ async function open(buffer, ext) {
   if (ext === 'stl') mesh.rotation.x = -Math.PI / 2;                             // STL 的慣例是 Z 朝上
   return { T, root: mesh };
 }
-/** 在 canvas 上放一個模型 → { resize(w,h), turn(dx,dy), zoom(倍率), reset(), shot()→Blob, stop() } */
+/** 在 canvas 上放一個模型 → { resize(w,h), turn(dx,dy), zoom(倍率), reset(), wire(要不要只看線框), shot()→Blob, stop(), size:[寬, 高, 深], faces }；size 是檔案裡的單位 */
 export async function show3d(canvas, buffer, ext) {
   const { T, root } = await open(buffer, ext);
   let renderer; try { renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false }); } catch { throw new Error('這個瀏覽器沒有開啟 3D 繪圖'); }
@@ -23,10 +23,12 @@ export async function show3d(canvas, buffer, ext) {
   root.position.sub(mid); pivot.add(root); pivot.scale.setScalar(2 / big);                                      // 不管原本多大，都縮到一樣大來看
   scene.add(pivot, new T.HemisphereLight(0xffffff, 0xb9ac9b, 2.1)); const sun = new T.DirectionalLight(0xffffff, 2.2); sun.position.set(2.5, 4, 3); scene.add(sun);
   let yaw = 0.6, pitch = 0.25, far = 5.2, raf = 0, dead = false;
+  const meshes = []; root.traverse?.((o) => { if (o.isMesh) meshes.push(o); }); const faces = Math.round(meshes.reduce((n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position?.count ?? 0) / 3, 0));
   const draw = () => { raf = 0; if (dead) return; const c = Math.cos(pitch); cam.position.set(Math.sin(yaw) * c * far, Math.sin(pitch) * far, Math.cos(yaw) * c * far); cam.lookAt(0, 0, 0); renderer.render(scene, cam); }, ask = () => { raf ||= requestAnimationFrame(draw); };
   const api = {
     resize(w, h) { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 48 : 35; cam.updateProjectionMatrix(); ask(); },
     turn(dx, dy) { yaw -= dx * 0.009; pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * 0.009)); ask(); }, zoom(k) { far = Math.max(1.6, Math.min(16, far * k)); ask(); }, reset() { yaw = 0.6; pitch = 0.25; far = 5.2; ask(); },
+    size: [size.x, size.y, size.z], faces, wire(on) { for (const m of meshes) for (const x of [].concat(m.material || [])) x.wireframe = !!on; ask(); },
     shot: () => new Promise((ok) => { draw(); canvas.toBlob(ok, 'image/webp', 0.85); }),
     stop() { dead = true; cancelAnimationFrame(raf); root.traverse?.((o) => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { for (const v of Object.values(m)) v?.isTexture && v.dispose(); m.dispose(); } }); renderer.dispose(); renderer.forceContextLoss?.(); }
   };

@@ -3,8 +3,9 @@ import { html, useRef, useState } from '../../../core/lib.mjs';
 import { Icon, IconBtn, Search, Field, cx, menu, popover, useSort } from '../../../core/ui.mjs';
 import { steps as allSteps, stepOf, makeStep, describeStep, STEP_GROUPS, list, eachStep } from '../../../genesis/index.mjs';
 import { PropField, TextValue, Cond } from './fields.mjs';
+import { has } from '../../../core/find.mjs';
 
-function StepPicker({ onPick }) { const [q, set] = useState(''), hit = (s) => !q || (s.name + s.id + (s.keywords || '')).toLowerCase().includes(q.toLowerCase()); return html`<div class="gb-vars"><${Search} value=${q} placeholder="要做什麼" onInput=${set} /><div>${STEP_GROUPS.map(([id, name]) => { const l = allSteps().filter((s) => s.group === id && hit(s)); return l.length > 0 && html`<section key=${id}><h5>${name}</h5><div class="gb-pick2">${l.map((s) => html`<button type="button" key=${s.id} onClick=${() => onPick(s.id)}><${Icon} n=${s.icon} /><span>${s.name}</span></button>`)}</div></section>`; })}</div></div>`; }
+function StepPicker({ onPick }) { const [q, set] = useState(''), hit = (s) => !q || has([s.name, s.id, s.keywords], q); return html`<div class="gb-vars"><${Search} value=${q} placeholder="要做什麼" onInput=${set} /><div>${STEP_GROUPS.map(([id, name]) => { const l = allSteps().filter((s) => s.group === id && hit(s)); return l.length > 0 && html`<section key=${id}><h5>${name}</h5><div class="gb-pick2">${l.map((s) => html`<button type="button" key=${s.id} onClick=${() => onPick(s.id)}><${Icon} n=${s.icon} /><span>${s.name}</span></button>`)}</div></section>`; })}</div></div>`; }
 export const AddStep = ({ onAdd, text = '加一步' }) => html`<button type="button" class="gb-addstep" onClick=${(e) => popover(e.currentTarget, ({ close }) => html`<${StepPicker} onPick=${(id) => { close(); onAdd(makeStep(id)); }} />`, { width: 320 })}><${Icon} n="plus" />${text}</button>`;
 
 /** at：{ node, screen, event, args } 這段步驟在哪裡用 */

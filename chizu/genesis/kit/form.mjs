@@ -1,6 +1,6 @@
 // 表單：自動照欄位長出輸入，或自己放輸入元件；送出前檢查必填，存成一筆資料。還有各種「跟裝置拿東西」的輸入。
 import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
-import { Icon, Btn, IconBtn, Input, Area, Select, Options, Slider, Stepper, Toggle, Field, DateField, TimeField, DurationField, ColorDots, TagField, cx, toast, isPhone } from '../../core/ui.mjs';
+import { Icon, Btn, IconBtn, Input, Area, Select, Options, Slider, Toggle, Field, DateField, TimeField, DurationField, ColorDots, TagField, cx, toast, isPhone } from '../../core/ui.mjs';
 import { fmtClock } from '../../core/time.mjs';
 import { isReadonly, isEmpty } from '../../views/fields.mjs';
 import { view, Nodes } from '../node.mjs';
@@ -81,4 +81,4 @@ view('camera', (v) => {
 }, { named: true });
 import { Pic } from './parts.mjs';
 const Shot = ({ file }) => html`<${Pic} src=${file} alt="拍的照片" fit="contain" />`;
-export { Sound, Stepper };
+export { Sound };

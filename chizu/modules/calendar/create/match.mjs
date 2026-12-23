@@ -18,10 +18,11 @@ function create(text, c) {
   const x = ctxOf(c); if (LOOK.test(text) && !/安排|加|排一|約/.test(text)) return null; if (MONEY.test(text) && !CLOCK.test(text)) return null; const items = parseSchedule(text, x).items; if (!items.length || items.every((d) => d.kind !== 'event')) return null;
   const { forms } = readText(text, {}), f = forms[0]; if (!f?.title) return null; const said = items[0].confidence ?? 0.6, verb = /(?:日程|行程|行事曆|日曆|安排|約|開會|上課|會議)/.test(text); if (!f.date && !f.start && !verb) return null;   // 「看醫生」沒說哪天，先當待辦
   const score = Math.min(0.97, Math.max(0.6, said) + (verb ? 0.08 : 0) - (TASKY.test(text) && !f.start ? 0.35 : 0));
-  const args = { text }, q = forms.length === 1 ? asksOf(f)[0] : null; if (!q) return { args, score };
-  // 「明天下午」只給建議，讓使用者選
-  if (q.field === 'start') return { args, score, ask: [{ field: 'start', text: q.text, options: [...timeChoices(f).map((o) => ({ label: `${o.label}${o.note ? `（${o.note}）` : ''}`, value: o.value })), { label: '整天', value: 'allDay' }], apply: (a, v) => { if (v === 'allDay') { a.allDay = true; delete a.start; } } }] };
-  return { args, score, ask: [{ field: q.field, text: q.text, options: q.options }] };
+  const args = { text }, qs = forms.length === 1 ? asksOf(f) : []; if (!qs.length) return { args, score };
+  // 「明天下午」只給建議，讓使用者選；連哪一天都沒說的，選了日子再選時刻，也可以是整天
+  const whole = { label: '整天', value: 'allDay' }, apply = (a, v) => { if (v === 'allDay') { a.allDay = true; delete a.start; } }, ask = qs.map((q) => (q.field === 'start' ? { field: 'start', text: q.text, type: 'time', options: [...timeChoices(f).map((o) => ({ label: `${o.label}${o.note ? `（${o.note}）` : ''}`, value: o.value })), whole], apply } : { field: q.field, text: q.text, options: q.options }));
+  if (!f.date && !f.start && !f.allDay) ask.splice(1, 0, { field: 'start', text: '幾點開始？', type: 'time', options: [whole], apply });
+  return { args, score, ask };
 }
 // ---------- 改、刪、狀態 ----------
 // 已經取消的，只有找不到別的時才算

@@ -2,7 +2,7 @@
 import { store } from '../../core/store.mjs';
 import { titleOf, canShareWithAI } from '../../core/registry.mjs';
 import { today, addDays, fmtRelDay, fmtDate, fmtDuration, dateOf, timeOf, atISO } from '../../core/time.mjs';
-import { parseWhen, parseEdit, parseSchedule } from '../../nl/index.mjs';
+import { parseWhen, parseEdit, parseSchedule, parseQuery } from '../../nl/index.mjs';
 import { nlContext } from '../../ai/rules.mjs';
 import * as L from './logic.mjs';
 import { parseLine, parseMany } from './quick.mjs';
@@ -74,11 +74,11 @@ export const run = {
   },
   async complete_task(a) { const on = a.done !== false, l = a.ids?.length ? a.ids.map((id) => oneTask({ id }, { done: true })) : [oneTask(a, { done: !on })]; L.finish(l.map((t) => t.id), on); const r = l.length === 1 && l[0].repeat && on ? store.peek(l[0].id) : null; return { message: l.length > 1 ? `${on ? '完成' : '取消完成'}了 ${l.length} 件` : `${on ? '完成了' : '改回還沒完成'}「${short(l[0].title)}」${r?.due && r.status !== 'done' ? `，下次是${fmtRelDay(r.due)}` : ''}`, ids: l.map((t) => t.id), open: '#/tasks' }; },
   async delete_task(a) { const l = a.ids?.length ? a.ids.map((id) => oneTask({ id }, { done: true })) : [oneTask(a, { done: true })]; L.dropTasks(l.map((t) => t.id)); return { message: `${l.length === 1 ? `「${short(l[0].title)}」` : `${l.length} 件待辦`}移到垃圾桶了`, open: '#/tasks' }; },
-  async list_tasks({ list = 'today', project, tag, query, date, limit = 30 }, ctx) {
+  async list_tasks({ list = 'today', project, tag, query, date, until, limit = 30 }, ctx) {
     const p = project && findProject(project); if (project && !p) throw new Error(`沒有叫「${project}」的專案`); const key = p ? 'p:' + p.id : tag ? 't:' + tag.replace(/^#/, '') : list, info = L.listInfo(key);
-    let rows; if (date) { const d = readDate(date).date; rows = L.live().filter((t) => L.isOpen(t) && (t.due === d || L.dayOf(t) === d)); } else rows = key === 'done' ? L.doneEntries({ from: addDays(today(), -7) }).map((x) => x.t) : L.groupsOf(key).flatMap((g) => g.items);
+    let rows; const from = date ? readDate(date).date : null, to = from && until ? readDate(until).date : from; if (to < from) throw new Error('結束的日子不能比開始早'); if (from) rows = L.live().filter((t) => L.isOpen(t) && [t.due, L.dayOf(t)].some((d) => d && d >= from && d <= to)).sort((a, b) => ((a.due || L.dayOf(a)) < (b.due || L.dayOf(b)) ? -1 : 1)); else rows = key === 'done' ? L.doneEntries({ from: addDays(today(), -7) }).map((x) => x.t) : L.groupsOf(key).flatMap((g) => g.items);
     if (query) rows = rows.filter((t) => L.matchFilter(t, { text: query })); if (ctx?.source === 'ai') rows = rows.filter(canShareWithAI);
-    const label = date ? fmtRelDay(readDate(date).date) : info?.name || '待辦';
+    const label = from ? (to === from ? fmtRelDay(from) : `${fmtRelDay(from)}到${fmtRelDay(to)}`) : info?.name || '待辦';
     return { message: rows.length ? `${label}${key === 'done' ? '這七天' : ''}有 ${rows.length} 件：${rows.slice(0, 5).map((t) => short(t.title, 18)).join('、')}${rows.length > 5 ? '…' : ''}` : `${label}沒有待辦`, ids: rows.slice(0, 6).map((t) => t.id), open: `#/tasks?list=${encodeURIComponent(key)}`, data: rows.slice(0, limit).map(brief) };
   },
   async plan_today(a) { const picks = P.suggest135(); if (!picks.length) return { message: '今天的 1-3-5 已經排好，沒有要再加的', open: '#/tasks?as=five' }; P.applySlots(picks); const n = P.slotsOf(); return { message: `今天的一件大事是「${short(n.big[0]?.title)}」，另外排了 ${n.mid.length} 件中的、${n.small.length} 件小的`, ids: picks.map((x) => x.t.id), open: '#/tasks?as=five', data: picks.map((x) => ({ 標題: x.t.title, 大小: { big: '大', mid: '中', small: '小' }[x.size] })) }; },
@@ -115,6 +115,12 @@ export const preview = {
 // ---------- 認句子（沒有模型時） ----------
 const cut = (s) => s.trim().replace(/[。.!！~～]+$/, '');
 const pickAsk = (l) => (l.length > 1 ? [{ field: 'id', text: '是哪一件？', options: l.slice(0, 5).map((t) => ({ label: short(t.title, 20), value: t.id })) }] : null);
+// 「這個月」「下週」「週末」這種一段日子 → { date, until }；說的是一天或沒說就回 null（這週照舊用「接下來七天」）
+function spanIn(text, ctx) {
+  const m = /(?:上|下|這|本|下下)(?:個)?月|(?:上|下|下下)(?:個)?(?:週|星期|禮拜)(?![一二三四五六日天])|(?:這個?|本|下個?)?週末|今年|明年/.exec(text); if (!m) return null;
+  const r = parseQuery(`${m[0]}的日程`, ctx || nlContext())?.range; return r?.from && r.to && r.to !== r.from ? { date: r.from, until: r.to } : null;
+}
+
 export const match = {
   create_task(text, ctx) {
     const s = cut(text), m = /^(?:(?:請|麻煩|幫我|再|也)*)(提醒我?|要記得|記得|別忘了|不要忘記|待辦|todo|加(?:入|上)?一?[個件項]?待辦|新增一?[個件項]?待辦|建立一?[個件項]?待辦)[：:，,\s]*(?!.{0,4}(?:什麼|哪|幾|嗎|有沒有))(.+)$/i.exec(s), said = m && !/^(?:提醒|記得)/.test(m[1]);
@@ -127,10 +133,10 @@ export const match = {
     return { args: clean(p, ctx), score: strong };
   },
   create_tasks(text, ctx) { const many = text.includes('\n') ? parseMany(text, { ctx }) : null; if (many) return many.length > 1 && many.every((p) => p.title.length < 60) ? { args: { items: many.map((p) => clean(p, ctx)) }, score: 0.7 } : null; if (/[?？嗎呢]\s*$/.test(text) || text.length > 90) return null; const p = parseLine(cut(text), { ctx }); return p.split && p.split.every((x) => !x.data.plannedAt) && nlSure(text, ctx) ? { args: { items: p.split.map((x) => clean(x, ctx)) }, score: 0.79 } : null; },
-  complete_task(text) { const m = /^(?:我)?(?:已經)?(?:把)?(.{2,40}?)(?:已經)?(?:做完|完成|寫完|弄完|看完|讀完|搞定|打勾|處理完|(?:做|弄|寫|買|處理|整理|繳|寄|訂|辦|洗|收)好|(?:寄|交|送)出去?)(?:了|啦)?$/.exec(cut(text)) || /^(?:我)?(.{2,40}?)(?:已經)?(?:繳|寄|交|買|倒|洗|訂|做)了$/.exec(cut(text)) || /^(?:完成|勾掉|打勾|做完了?)[：:\s]*(.{2,40})$/.exec(cut(text)); if (!m) return null; const l = lookup(m[1]); return l.length ? { args: { id: l[0].id }, score: l.length === 1 ? 0.92 : 0.8, ask: pickAsk(l) } : null; },
+  complete_task(text) { const m = /^(?:我)?(?:已經)?(?:把)?(.{2,40}?)(?:已經)?(?:(?:標|設|改|記|勾)(?:記)?(?:成|為|做)?(?:已經?)?完成|做完|完成|寫完|弄完|看完|讀完|搞定|打勾|處理完|(?:做|弄|寫|買|處理|整理|繳|寄|訂|辦|洗|收)好|(?:寄|交|送)出去?)(?:了|啦)?$/.exec(cut(text)) || /^(?:我)?(.{2,40}?)(?:已經)?(?:繳|寄|交|買|倒|洗|訂|做)了$/.exec(cut(text)) || /^(?:完成|勾掉|打勾|做完了?)[：:\s]*(.{2,40})$/.exec(cut(text)); if (!m) return null; const l = lookup(m[1]); return l.length ? { args: { id: l[0].id }, score: l.length === 1 ? 0.92 : 0.8, ask: pickAsk(l) } : null; },
   update_task(text, ctx) { const e = parseEdit(cut(text), ctx); if (!e || !['move', 'update'].includes(e.op) || !e.target?.query) return null; const l = lookup(e.target.query), c = e.changes || {}; if (!l.length) return null; const a = { id: l[0].id, ...(c.date && { date: c.date }), ...(c.start && c.date && l[0].plannedAt && { plannedAt: `${c.date}T${c.start}` }), ...(c.start && !l[0].plannedAt && { due: c.date || l[0].due || today(), dueTime: c.start }), ...(c.priority && { priority: c.priority }), ...(c.title && { new_title: c.title }) }; if (a.dueTime) delete a.date; return Object.keys(a).length > 1 ? { args: a, score: l.length === 1 ? 0.88 : 0.78, ask: pickAsk(l) } : null; },
   delete_task(text) { const m = /^(?:把)?(?:待辦)?(.{2,40}?)(?:這件|這個)?(?:刪掉|刪除|不用做了|不做了)$/.exec(cut(text)) || /^(?:刪掉|刪除|移除)(?:待辦)?[：:「\s]*(.{2,40}?)」?$/.exec(cut(text)); if (!m) return null; const l = lookup(m[1], { done: true }); return l.length ? { args: { id: l[0].id }, score: 0.86, ask: pickAsk(l) } : null; },
-  list_tasks(text, ctx) { const s = cut(text).replace(/[?？]$/, ''); if (!/(?:待辦|要做的?事?|沒做|任務|該做|要做什麼|做完了?什麼|完成了?(?:什麼|哪些))/.test(s) || !/(?:什麼|哪些|幾件|列出|看|清單|有沒有|還有|還剩|多少)/.test(s)) return null; const p = L.projects().find((x) => titleOf(x).length > 1 && s.includes(titleOf(x))), w = /過期|遲/.test(s) ? 'late' : null, list = p ? 'p:' + p.id : /等別人|等人/.test(s) ? 'waiting' : /完成了|做完了|做了/.test(s) ? 'done' : /這週|本週|這禮拜|七天|7\s*天/.test(s) ? 'week' : /全部|所有/.test(s) ? 'all' : /沒整理|沒日期/.test(s) ? 'loose' : 'today'; const d = !p && !w && parseWhen(s, ctx)?.date; return { args: p ? { project: p.id } : d && d !== today() && list === 'today' ? { date: d } : { list: w ? 'today' : list }, score: 0.84 }; },
+  list_tasks(text, ctx) { const s = cut(text).replace(/[?？]$/, ''); if (!/(?:待辦|要做的?事?|沒做|任務|該做|要做什麼|做完了?什麼|完成了?(?:什麼|哪些))/.test(s) || !/(?:什麼|哪些|幾件|列出|看|清單|有沒有|還有|還剩|多少)/.test(s)) return null; const p = L.projects().find((x) => titleOf(x).length > 1 && s.includes(titleOf(x))), w = /過期|遲/.test(s) ? 'late' : null, list = p ? 'p:' + p.id : /等別人|等人/.test(s) ? 'waiting' : /完成了|做完了|做了/.test(s) ? 'done' : /這週|本週|這禮拜|七天|7\s*天/.test(s) ? 'week' : /全部|所有/.test(s) ? 'all' : /沒整理|沒日期/.test(s) ? 'loose' : 'today'; const span = !p && !w && (list === 'today' || list === 'week') && spanIn(s, ctx); if (span) return { args: span, score: 0.86 }; const d = !p && !w && parseWhen(s, ctx)?.date; return { args: p ? { project: p.id } : d && d !== today() && list === 'today' ? { date: d } : { list: w ? 'today' : list }, score: 0.84 }; },
   plan_today(text) { return /(?:排|安排|規劃|計畫).{0,3}今天(?!.*(?:日程|行程))|今天(?:該|要)?(?:先|怎麼)(?:做|排)|1\s*-\s*3\s*-\s*5|一三五計畫/.test(text) ? { args: {}, score: 0.86 } : null; },
   split_task(text) { const s = cut(text), m = /^(?:幫我|請)?(?:把|將)?(.{2,40}?)(?:拆成|拆解成?|切成|分成)(?:幾個)?(?:小|細)?(?:步驟|步|小事|子任務|任務)?$/.exec(s) || /^(?:幫我|請)?(?:拆解?|拆開|分解)(?:一下)?[：:「\s]*(.{2,40}?)」?$/.exec(s); if (!m) return null; const l = lookup(m[1]); return l.length ? { args: { id: l[0].id, ...(/子任務/.test(s) && { as: 'subtasks' }) }, score: 0.92, ask: pickAsk(l) } : null; },
   next_step(text) { return /下一步(?:是什麼|該做什麼|要做什麼)?[？?]?$|(?:開始|踏出)第一步|不知道(?:要|該)?(?:從哪|怎麼)(?:裡)?開始|現在(?:該|要)?(?:先)?做什麼|我做到哪/.test(text.trim()) ? { args: {}, score: 0.88 } : null; },

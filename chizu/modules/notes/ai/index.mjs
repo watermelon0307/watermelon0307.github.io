@@ -9,7 +9,7 @@ loadCSS(new URL('./style.css', import.meta.url).href); startSync();
 export default AiPanel;
 
 /** 在面板裡直接開某一件事（工具、選單、別的頁面都能用） */
-export const openJob = (id, job, api) => sheet(({ close }) => html`<div class="ntai-sheet"><${AiPanel} id=${id} api=${api} start=${job} close=${() => close()} /></div>`, { bare: true, side: true, size: 's', title: '芝芝' });
+export const openJob = (id, job, api) => sheet(({ close }) => html`<div class="ntai-sheet"><${AiPanel} id=${id} api=${api} start=${job} own close=${() => close()} /></div>`, { bare: true, side: true, size: 's', title: '芝芝' });
 export const quick = [
   { id: 'summary', label: '摘要', icon: 'list-collapse', run: ({ id, api }) => openJob(id, 'summary', api) },
   { id: 'tasks', label: '抽出待辦', icon: 'list-checks', run: ({ id, api }) => openJob(id, 'tasks', api) },

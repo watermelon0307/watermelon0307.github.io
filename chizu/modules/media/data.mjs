@@ -7,7 +7,7 @@ import { extOf, mimeOf } from '../../fmt/media.mjs';
 import { oops } from './engine/bytes.mjs';
 import { tidy } from './logic.mjs';
 
-export const library = () => store.all('media', { archived: false }).filter((o) => o.mediaType !== 'image');
+export const library = () => store.all('media', { archived: false }).filter((o) => o.mediaType !== 'image' && o.mediaType !== 'subs');    // 圖片字幕、沒有影片的字幕檔在字幕組看
 export const bare = (name) => String(name || '').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
 export const typeOf = (o) => (o.site ? 'link' : o.mediaType === 'audio' ? 'audio' : 'video');
 export const hasFile = (o) => !!(o?.blobId || (o?.url && !o.site));                       // 拿得到原始檔案（自己的、或網址直接就是檔案）
@@ -49,10 +49,10 @@ export async function wavesOf(id, file, { onProgress, signal } = {}) {
 export async function fileOf(o) {
   if (o.blobId) { const b = await blobs.blob(o.blobId); if (!b) throw oops('檔案不在這台裝置上。把同一個檔案再加進來，就會接回去。', 'gone'); return { blob: b, name: o.fileName || `${o.title}.${extOf(o.fileName) || (b.type.split('/')[1] || 'mp4').split(';')[0]}`, mime: b.type || o.mime || '' }; }
   if (o.site) throw oops(`${o.site} 的影片只能在它的播放器裡看，拿不到檔案。可以自己貼上字幕，或把你有權使用的檔案加進來。`, 'embed');
-  const { request } = await import('../../connect/index.mjs'); try { const blob = await request(o.url, { as: 'blob', timeout: 120000 }); return { blob, name: decodeURIComponent(new URL(o.url).pathname.split('/').pop()) || o.title, mime: blob.type }; } catch { throw oops('那個網站不讓網頁直接下載這個檔案。自己下載後，再把檔案加進來。', 'cors'); }
+  const { request } = await import('../../connect/index.mjs'); try { const blob = await request(o.url, { as: 'blob', timeout: 900 }); return { blob, name: decodeURIComponent(new URL(o.url).pathname.split('/').pop()) || o.title, mime: blob.type }; } catch { throw oops('那個網站不讓網頁直接下載這個檔案。自己下載後，再把檔案加進來。', 'cors'); }
 }
 /** 檔案不見了（換裝置、清過資料）：選同一個檔案接回去，筆記和逐字稿都還在 */
-export async function relink(id, file) { await room(file.size); const { probe } = await import('./engine/probe.mjs'), p = await probe(file); if (!p.plays && !p.box) throw oops(p.why, 'unsupported'); patch(id, { blobId: await blobs.put(file, { name: file.name }), fileName: file.name, size: file.size, mime: file.type, duration: p.seconds, why: p.plays ? '' : p.why }, '接回檔案'); }
+export async function relink(id, file) { await room(file.size); const { probe } = await import('./engine/probe.mjs'), p = await probe(file); if (!p.plays && !p.box) throw oops(p.why, 'unsupported'); patch(id, { blobId: await blobs.put(file, { name: file.name }), fileName: file.name, size: file.size, mime: file.type, duration: p.seconds, why: p.plays ? '' : p.why, ...(store.peek(id)?.mediaType === 'subs' && { mediaType: p.kind, w: p.w, h: p.h }) }, '接回檔案'); }
 
 export function addLink(info) { const same = library().find((o) => o.url === info.url); if (same) return { id: same.id, same: true }; const o = store.create('media', { title: info.title || info.site || '連結', url: info.url, site: info.site || '', mediaType: info.type === 'audio' ? 'audio' : 'video', coverUrl: info.cover || '', author: info.author || '', duration: info.duration || 0, note: info.note || '', ...(info.publishedAt && { publishedAt: info.publishedAt }), ...(info.show && { show: info.show }) }, { label: '加入連結' }); return { id: o.id }; }
 

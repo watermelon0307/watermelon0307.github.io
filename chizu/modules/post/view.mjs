@@ -35,7 +35,7 @@ function Home() {
 }
 
 // 還在路上：只看得到信封
-const Waiting = ({ l }) => html`<div class="po-wait"><${Envelope} l=${l} mark /><p class="po-big">${l.to === 'friend' ? html`<b>${dayText(l.openAt)}</b><span>打得開</span>` : html`<span>還有</span><b>${leftOf(l).toLocaleString('en-US')}</b><span>天</span>`}</p><p class="po-say">${l.to === 'friend' ? '信檔交給對方，到那天用瀏覽器打開就看得到。' : '內容已經加密，到那天之前誰都讀不到，你和芝芝也一樣。忘了也沒關係，那天早上會提醒你。'}</p>${l.to === 'friend' && html`<${Btn} icon="download" onClick=${async () => (await import('./gift.mjs')).handOver(l)}>再存一次信檔</${Btn}>`}</div>`;
+const Waiting = ({ l }) => html`<div class="po-wait"><${Envelope} l=${l} mark /><p class="po-big">${l.to === 'friend' ? html`<b>${dayText(l.openAt)}</b><span>打得開</span>` : html`<span>還有</span><b>${leftOf(l).toLocaleString('en-US')}</b><span>天</span>`}</p><p class="po-say">${l.to === 'friend' ? '信檔交給對方，到那天用瀏覽器打開就看得到。' : '內容已經加密，到那天之前在這裡拆不開，你和芝芝也一樣。忘了也沒關係，那天早上會提醒你。'}</p>${l.to === 'friend' && html`<${Btn} icon="download" onClick=${async () => (await import('./gift.mjs')).handOver(l)}>再存一次信檔</${Btn}>`}</div>`;
 function Arrived({ l }) {
   const [go, setGo] = useState(false);
   const tear = async () => {

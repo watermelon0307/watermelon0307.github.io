@@ -9,6 +9,7 @@ import { Page, List, Check, Icon, Chip, Search, Select, Btn, IconBtn, Empty, con
 import { Chizu } from '../../mascot/index.mjs';
 import { Look } from '../history/look.mjs';
 import { KEEP, keepDays, leftDays, inTrash, purge, putBack, homeInTrash, nameOf, kindName } from './purge.mjs';
+import { has } from '../../core/find.mjs';
 
 const dayOf = (o) => ymd(new Date(o.deletedAt)), left = (n) => (n === null ? '' : n === 0 ? '今天清掉' : `剩 ${n} 天`);
 async function drop(list, all) {
@@ -29,7 +30,7 @@ function Item({ o, picking, on, flip, start, pane }) {
 export default function Trash() {
   const pane = usePane(), all = inTrash(), days = keepDays(), [kind, setKind] = useState(''), [q, setQ] = useState(''), [pick, setPick] = useState(null), k = q.trim().toLowerCase();
   const counts = useMemo(() => { const m = new Map(); for (const o of all) m.set(o.kind, (m.get(o.kind) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); }, [all]);
-  const list = all.filter((o) => (!kind || o.kind === kind) && (!k || nameOf(o).toLowerCase().includes(k))), [max, mark] = useMore(list.length, 80), groups = [];
+  const list = all.filter((o) => (!kind || o.kind === kind) && (!k || has(nameOf(o), k))), [max, mark] = useMore(list.length, 80), groups = [];
   for (const o of list.slice(0, max)) { const d = dayOf(o); if (groups.at(-1)?.d !== d) groups.push({ d, l: [] }); groups.at(-1).l.push(o); }
   const flip = (id) => setPick((s) => { const n = new Set(s || []); if (n.has(id)) n.delete(id); else n.add(id); return n; }), chosen = pick ? all.filter((o) => pick.has(o.id)) : [];
   const backAll = () => { const n = chosen.length; putBack(chosen.map((o) => o.id)); setPick(null); toast(`放回了 ${n} 筆`, { undo: true }); };

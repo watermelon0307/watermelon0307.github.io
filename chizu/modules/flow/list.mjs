@@ -12,6 +12,7 @@ import { Title } from './studio.mjs';
 import { ended } from './live.mjs';
 import { flows, FlowIcon, triggerText, nextText, upcoming, dayAt, useRuns, turn, copyFlow, dropFlows, saveFile, missingPerms, openMenu, askPerms } from './parts.mjs';
 import { chooseFiles, importFiles, importLink, importPaste } from './incoming.mjs';
+import { has } from '../../core/find.mjs';
 
 // ---------- 最近的成績：一次讀完三十天，再分給每一條 ----------
 function useMarks() {
@@ -76,7 +77,7 @@ export default function ListPage({ route }) {
   const pane = usePane(), all = flows(), marks = useMarks(), [q, setQ] = useState(''), [show, setShow] = useState('all'), [tag, setTag] = useState(''), [picked, setPicked] = useState(null), last = useRef(null), box = useRef();
   const sort = settings.get('flow.list.sort', { id: 'next', up: false }), setSort = (v) => settings.set('flow.list.sort', v);
   const tags = useMemo(() => { const c = new Map(); for (const f of all) for (const t of f.tags || []) c.set(t, (c.get(t) || 0) + 1); return [...c].sort((a, b) => b[1] - a[1]); }, [all]);
-  const word = q.trim().toLowerCase(), fits = (f) => !word || [f.title, f.desc, triggerText(f), ...(f.tags || []), ...f.nodes.map((n) => n.name)].join('\n').toLowerCase().includes(word);
+  const word = q.trim().toLowerCase(), fits = (f) => !word || has([f.title, f.desc, triggerText(f), ...(f.tags || []), ...f.nodes.map((n) => n.name)].join('\n'), word);
   const rows = all.filter((f) => (show === 'on' ? f.enabled : show === 'off' ? !f.enabled : true) && (!tag || f.tags?.includes(tag)) && fits(f)).sort(sorter(sort.id, marks)); if (sort.up) rows.reverse();
   const on = new Set(picked || []), chosen = rows.filter((f) => on.has(f.id)), clear = () => setPicked(null);
   // 按住 Shift 選一段

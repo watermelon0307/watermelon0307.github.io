@@ -54,7 +54,7 @@ export const spanText = ({ from, to }) => (from === to ? md(from) : `${md(from)}
 export function nameOf(level, period, now = today()) {
   const { from } = rangeOf(level, period), y = +from.slice(0, 4), year = String(y) === now.slice(0, 4) ? '' : `${y} 年 `;
   if (level === 'year') return `${y} 年`;
-  if (level === 'quarter') return `${year || y + ' 年 '}第 ${quarterOf(from)} 季`;
+  if (level === 'quarter') return `${year}第 ${quarterOf(from)} 季`;
   if (level === 'month') return `${year}${+from.slice(5, 7)} 月`;
   if (level === 'week') { const n = diffDays(startOfWeek(now), from) / 7; return n === 0 ? '這一週' : n === 1 ? '下一週' : n === -1 ? '上一週' : `${year}${spanText(rangeOf(level, period))}`; }
   return `${year}${md(from).replace('/', ' 月 ')} 日`;

@@ -1,14 +1,15 @@
 // 左邊：元件庫，還有頁面與圖層。元件點一下就放進去，也可以拖到畫布上想要的位置。
 import { html, useEffect, useRef, useState } from '../../../core/lib.mjs';
-import { Icon, IconBtn, Btn, Search, cx, menu, confirm, prompt, dragPress, dragScroll } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Search, cx, menu, confirm, prompt, dragPress, dragScroll } from '../../../core/ui.mjs';
 import { kit, KIT_GROUPS, compOf, findNode, freshIds, uniqueId, patchScreen, screenOf, walkSteps } from '../../../genesis/index.mjs';
 import { startDrag, moveDrag, endDrag } from './canvas.mjs';
 import { labelOf, screenName } from './state.mjs';
 import { newPage } from './fields.mjs';
+import { has } from '../../../core/find.mjs';
 
 const COMMON = ['heading', 'text', 'image', 'button', 'input', 'list', 'cards', 'stats', 'row', 'card', 'form', 'search'];
 export function Library({ ed, onDone }) {
-  const [q, set] = useState(''), [group, setGroup] = useState(''), box = useRef(), key = q.trim().toLowerCase(), all = kit(), pick = (c) => (c.name + c.type + (c.desc || '') + (c.keywords || '')).toLowerCase().includes(key);
+  const [q, set] = useState(''), [group, setGroup] = useState(''), box = useRef(), key = q.trim().toLowerCase(), all = kit(), pick = (c) => has([c.name, c.type, c.desc, c.keywords], key);
   useEffect(() => dragPress(box.current, { delay: 260, handle: undefined, skip: 'input', begin: (_, s) => { const type = s.el.closest('[data-type]')?.dataset.type; if (!type) return false; onDone?.(true); startDrag(ed, { type, label: compOf(type).name }, s.x, s.y); return true; }, move: (e) => moveDrag(ed, e.clientX, e.clientY), end: (_, _s, stop) => endDrag(ed, stop) }), [ed]);
   const Tile = (c) => html`<button type="button" key=${c.type} data-type=${c.type} title=${c.desc || c.name} onClick=${() => { ed.add(c.type); onDone?.(); }}><${Icon} n=${c.icon} /><span>${c.name}</span></button>`, block = (name, l) => l.length > 0 && html`<section key=${name}><h4>${name}</h4><div class="gb-tiles">${l.map(Tile)}</div></section>`;
   return html`<div class="gb-lib"><${Search} value=${q} placeholder=${`找元件（共 ${all.length} 種）`} onInput=${set} />${!key && html`<div class="gb-chips" role="group" aria-label="分類">${[['', '常用'], ...KIT_GROUPS].map(([v, name]) => html`<button type="button" key=${v} class=${group === v ? 'is-on' : ''} aria-pressed=${group === v} onClick=${() => setGroup(v)}>${name}</button>`)}</div>`}<div ref=${box} class="gb-lib-in">${key ? block(`找到的`, all.filter(pick)) || html`<p class="gb-dim">沒有「${q}」這種元件</p>` : group ? block(KIT_GROUPS.find(([v]) => v === group)[1], all.filter((c) => c.group === group)) : block('常用', COMMON.map(compOf).filter(Boolean))}</div></div>`;
@@ -34,4 +35,3 @@ function Tree({ ed, nodes, onPick }) {
   const draw = (l, depth) => l.map((n) => { const kids = n.children?.length > 0, closed = shut.has(n.id); return html`<li key=${n.id} data-branch=${n.id}><div data-tid=${n.id} class=${cx('gb-node', sel.includes(n.id) && 'is-on', over?.id === n.id && 'to-' + over.how, n.hidden && 'is-off')} style=${{ '--d': depth }} onPointerEnter=${() => { ed.hover.value = n.id; }} onPointerLeave=${() => { ed.hover.value = null; }}>${kids ? html`<button type="button" class="gb-fold" aria-expanded=${!closed} aria-label=${closed ? '展開' : '收起'} onClick=${() => { const s = new Set(shut); closed ? s.delete(n.id) : s.add(n.id); setShut(s); }}><${Icon} n=${closed ? 'chevron-right' : 'chevron-down'} /></button>` : html`<i />`}<button type="button" onClick=${(e) => { ed.fromCanvas = null; ed.select(e.shiftKey ? [...new Set([...sel, n.id])] : [n.id]); onPick?.(n.id); }}><${Icon} n=${compOf(n.type)?.icon || 'square'} /><span>${labelOf(n)}</span></button></div>${kids && !closed && html`<ul>${draw(n.children, depth + 1)}</ul>`}</li>`; });
   return html`<ul class="gb-tree" ref=${box}>${draw(nodes, 0)}${!nodes.length && html`<li><p class="gb-dim">這一頁還是空的</p></li>`}</ul>`;
 }
-export { Btn };

@@ -44,13 +44,20 @@ export function pieceOn(item, date) {
   if (item.wide || date < item.from || date > item.to) return null;
   return { item, s: date === item.from ? item.s : 0, e: date === item.to ? item.e : DAY, head: date === item.from, tail: date === item.to };
 }
-/** 同一天撞在一起的並排；右邊沒有人就往右長。min 是最短當成幾分鐘，太短的才點得到 */
+/** 同一天撞在一起的並排（col、cols、span）；右邊沒有人就往右長。min 是最短當成幾分鐘，太短的才點得到 */
 export function packDay(pieces, min = 20) {
   const list = pieces.map((p) => ({ ...p, end: Math.max(p.e, p.s + min) })).sort((a, b) => a.s - b.s || b.end - a.end), hit = (a, b) => a.s < b.end && b.s < a.end;
+  // 交疊的排法：晚開始的蓋在上面、往右縮一層（level）。free 是自己露出來幾分鐘；gap 是整組最擠的，太近就蓋住名稱，只能並排
+  const layer = (group) => {
+    let gap = Infinity, deep = 0;
+    group.forEach((p, k) => { p.level = 0; p.free = Infinity; for (const q of group.slice(0, k)) if (hit(p, q)) { p.level = Math.max(p.level, q.level + 1); q.free = Math.min(q.free, p.s - q.s); gap = p.due || q.due ? 0 : Math.min(gap, p.s - q.s); } deep = Math.max(deep, p.level); });
+    for (const p of group) Object.assign(p, { gap, deep });
+  };
   const place = (group) => {
     const cols = [];
     for (const p of group) { p.col = cols.findIndex((l) => l.at(-1).end <= p.s); if (p.col < 0) p.col = cols.push([]) - 1; cols[p.col].push(p); }
     for (const p of group) { p.cols = cols.length; p.span = 1; while (cols[p.col + p.span] && !cols[p.col + p.span].some((q) => hit(p, q))) p.span++; }
+    layer(group);
   };
   let group = [], edge = -1;
   for (const p of list) { if (p.s >= edge && group.length) { place(group); group = []; } group.push(p); edge = Math.max(edge, p.end); }

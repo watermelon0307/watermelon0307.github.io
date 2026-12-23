@@ -1,12 +1,12 @@
 // 中間的畫布：真的在跑的畫面，點哪裡選哪裡，拖到哪裡就放到哪裡。選取框畫在畫面上面一層，不會影響排版。
 import { html, useEffect, useLayoutEffect, useRef, useState } from '../../../core/lib.mjs';
 import { Icon, IconBtn, Seg, cx, menu, useSize, useLatest, dragPress, dragScroll } from '../../../core/ui.mjs';
-import { AppRunner, compOf, findNode, updateNode, screenOf } from '../../../genesis/index.mjs';
+import { AppRunner, compOf, findNode } from '../../../genesis/index.mjs';
 import { labelOf } from './state.mjs';
 
 export const DEVICES = { phone: [390, 720, '手機', 'smartphone'], tablet: [820, 1000, '平板', 'tablet'], desktop: [1200, 760, '桌面', 'monitor'] };
 export const SIZE_OF = { phone: 'narrow', tablet: 'mid', desktop: 'wide' };
-export const DevicePick = ({ ed }) => html`<${Seg} size="s" value=${ed.device.value} label="用什麼尺寸看" options=${Object.entries(DEVICES).map(([v, [, , label, icon]]) => ({ v, label, icon }))} onChange=${(v) => { ed.device.value = v; }} />`;
+export const DevicePick = ({ ed, small }) => html`<${Seg} size="s" value=${ed.device.value} label="用什麼尺寸看" options=${Object.entries(DEVICES).map(([v, [, , label, icon]]) => ({ v, icon, ...(small ? { title: label } : { label }) }))} onChange=${(v) => { ed.device.value = v; }} />`;
 const rel = (r, b) => ({ x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height }), FRACS = [['1/4', 1 / 4], ['1/3', 1 / 3], ['1/2', 1 / 2], ['2/3', 2 / 3], ['3/4', 3 / 4], ['full', 1]];
 
 export function Canvas({ ed, phone, bottom = 0 }) {
@@ -14,7 +14,7 @@ export function Canvas({ ed, phone, bottom = 0 }) {
   useLayoutEffect(() => { const el = frame.current, ro = new ResizeObserver(() => setH(el.offsetHeight)); ro.observe(el); return () => ro.disconnect(); }, []);
   useEffect(() => { ed.dropAt = (x, y, ids = []) => dropAt(ed, view.current, frame.current, x, y, ids); return () => { ed.dropAt = null; }; }, [ed]);
   useEffect(() => dragPress(frame.current, { delay: 320, skip: '.gn-ni,.gn-tabs button',
-    begin: (_, t) => { const g = t.el.closest('[data-gid]'); if (!g) return false; const id = g.dataset.gid, l = ed.sel.peek(), ids = l.includes(id) ? l : l.find((x) => g.closest(`[data-gid="${x}"]`)) ? [l.find((x) => g.closest(`[data-gid="${x}"]`))] : [id]; ed.select(ids); startDrag(ed, { ids, label: ids.length > 1 ? `${ids.length} 個元件` : labelOf(findNode(ed.peek(), ids[0])?.node) }, t.x, t.y); return true; },
+    begin: (_, t) => { const g = t.el.closest('[data-gid]'); if (!g) return false; const id = g.dataset.gid, l = ed.sel.peek(), ids = l.includes(id) ? l : l.find((x) => g.closest(`[data-gid="${x}"]`)) ? [l.find((x) => g.closest(`[data-gid="${x}"]`))] : [id]; ed.fromCanvas = ids[0]; ed.select(ids); startDrag(ed, { ids, label: ids.length > 1 ? `${ids.length} 個元件` : labelOf(findNode(ed.peek(), ids[0])?.node) }, t.x, t.y); return true; },
     move: (e) => moveDrag(ed, e.clientX, e.clientY), end: (_, _s, stop) => endDrag(ed, stop) }), [ed]);
   // 選到看不見的東西（從圖層、錯誤清單點過來）就捲過去
   const sel = ed.sel.value; useEffect(() => { if (!sel[0] || ed.fromCanvas === sel[0]) return; const el = frame.current.querySelector(`[data-gid="${sel[0]}"]`), v = view.current; if (!el) return; const a = el.getBoundingClientRect(), b = v.getBoundingClientRect(); if (a.top < b.top + 40 || a.bottom > b.bottom - 40 - bottom) v.scrollBy({ top: a.top - b.top - Math.max(48, (b.height - bottom - a.height) / 2), behavior: 'smooth' }); }, [sel[0], screen]);
@@ -36,7 +36,7 @@ function Overlay({ ed, frame, fit, phone, spec }) {
   useEffect(() => { let raf = 0; const again = () => { raf ||= requestAnimationFrame(() => { raf = 0; measure.current(); }); }, f = frame.current, mo = new MutationObserver(again), ro = new ResizeObserver(again); mo.observe(f, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'src', 'hidden'] }); ro.observe(f); ro.observe(fit.current); f.addEventListener('load', again, true); f.addEventListener('scroll', again, true); f.addEventListener('transitionend', again, true); return () => { cancelAnimationFrame(raf); mo.disconnect(); ro.disconnect(); f.removeEventListener('load', again, true); f.removeEventListener('scroll', again, true); f.removeEventListener('transitionend', again, true); }; }, []);
   const one = sel.length === 1 && !drag ? boxes.find((b) => b.kind === 'sel' && b.first) : null, hit = one && findNode(spec, one.id), base = drag?.at && fit.current?.getBoundingClientRect(), at = drag?.at;
   return html`<div class="gb-over" aria-hidden=${phone ? 'true' : undefined}>${!drag && boxes.map((b, i) => html`<i key=${i} class=${cx('gb-box', 'k-' + b.kind, !b.first && 'is-same')} style=${pos(b)} />`)}
-    ${one && hit && !phone && html`<${Bar} ed=${ed} hit=${hit} b=${one} /><${Grip} ed=${ed} hit=${hit} b=${one} frame=${frame} fit=${fit} onGuide=${setGuide} />`}
+    ${one && hit && !phone && html`<${Bar} ed=${ed} hit=${hit} b=${one} wide=${fit.current?.offsetWidth || 390} /><${Grip} ed=${ed} hit=${hit} b=${one} frame=${frame} fit=${fit} onGuide=${setGuide} />`}
     ${guide && html`<div class="gb-guides">${guide.lines.map(([k, x]) => html`<i key=${k} class=${k === guide.on ? 'is-on' : ''} style=${{ left: x + 'px', top: guide.y + 'px', height: guide.h + 'px' }} />`)}<b style=${{ left: guide.at + 'px', top: guide.y + 'px' }}>${guide.on === 'full' ? '整排' : guide.on}</b></div>`}
     ${at?.host && html`<i class="gb-host" style=${pos(rel(at.host, base))} />`}${at?.box && html`<i class="gb-into" style=${pos(rel(at.box, base))} />`}${at?.line && html`<i class=${cx('gb-line', at.line.width ? 'is-h' : 'is-v')} style=${pos(rel(at.line, base))} />`}</div>`;
 }
@@ -46,7 +46,7 @@ export function NodeTools({ ed, hit, size = 's' }) {
   const more = (e) => menu(e.currentTarget, [{ label: '包進容器', icon: 'square-dashed', run: () => ed.wrap('stack') }, { label: '包進卡片', icon: 'square', run: () => ed.wrap('card') }, { label: '左右並排', icon: 'columns-2', run: () => ed.wrap('row') }, hit.node.children?.length && { label: '拆開容器', icon: 'ungroup', run: () => ed.unwrap() }, '-', { label: '複製', icon: 'copy', run: () => ed.copy() }, { label: '剪下', icon: 'scissors', run: () => ed.copy(true) }, ed.clip && { label: '貼在後面', icon: 'clipboard', run: () => ed.paste() }].filter(Boolean), { title: labelOf(hit.node) });
   return html`${hit.parent && html`<${IconBtn} n="corner-left-up" size=${size} label=${`選外層：${labelOf(hit.parent)}`} onClick=${() => ed.select([hit.parent.id])} />`}<${IconBtn} n="arrow-up" size=${size} label="往前移" disabled=${hit.index === 0} onClick=${() => ed.nudge(-1)} /><${IconBtn} n="arrow-down" size=${size} label="往後移" disabled=${hit.index === (hit.parent || hit.screen).children.length - 1} onClick=${() => ed.nudge(1)} /><${IconBtn} n="copy-plus" size=${size} label="再放一個" onClick=${() => ed.duplicate()} /><${IconBtn} n="trash-2" size=${size} label="刪除" onClick=${() => ed.remove()} /><${IconBtn} n="ellipsis" size=${size} label="更多" onClick=${more} />`;
 }
-const Bar = ({ ed, hit, b }) => html`<div class="gb-bar" style=${{ transform: `translate(${Math.max(0, b.x)}px, ${b.y > 40 ? b.y - 40 : b.y + b.h + 6}px)` }} data-nodrag><span><${Icon} n=${compOf(hit.node.type)?.icon || 'square'} />${labelOf(hit.node)}</span><${NodeTools} ed=${ed} hit=${hit} /></div>`;
+const Bar = ({ ed, hit, b, wide }) => html`<div class="gb-bar" style=${{ transform: `translate(max(0px, min(${b.x}px, calc(${wide}px - 100%))), ${b.y - 42}px)` }} data-nodrag><span><${Icon} n=${compOf(hit.node.type)?.icon || 'square'} />${labelOf(hit.node)}</span><${NodeTools} ed=${ed} hit=${hit} /></div>`;
 /** 右邊的把手：拉寬窄，會吸到四分之一、三分之一、一半… */
 function Grip({ ed, hit, b, frame, fit, onGuide }) {
   const start = (e) => {
@@ -74,4 +74,3 @@ function dropAt(ed, view, frame, x, y, ids) {
   const r = ref.getBoundingClientRect(), n = findNode(spec, ref.dataset.gid); if (!n) return null; const col = ref.dataset.dir === 'column', after = col ? y > r.top + r.height / 2 : x > r.left + r.width / 2, up = ref.parentElement.closest('[data-gid],[data-gscreen]');
   return { into: n.parent?.id || n.screen.id, index: n.index + (after ? 1 : 0), host: up?.getBoundingClientRect(), line: col ? { left: r.left, top: (after ? r.bottom + 5 : r.top - 7), width: r.width, height: 0 } : { left: after ? r.right + 5 : r.left - 7, top: r.top, width: 0, height: r.height } };
 }
-export { updateNode, screenOf };

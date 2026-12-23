@@ -156,10 +156,12 @@ export const readParts = (b) => ({ done: (b.parts || []).filter((p) => p.read).l
 
 // ---------- 讀書時間 ----------
 export function logStudy({ title, seconds, courseId = null, lang = null, ref = null }) { const minutes = Math.round((seconds || 0) / 60); if (minutes < 1) return null; const end = nowISO(); return store.create('session', { type: 'track', title, startAt: addMinutes(end, -minutes), endAt: end, minutes, category: 'study', courseId, lang, ref }, { undo: false }); }
-const mine = (s) => s.type !== 'break' && (s.category === 'study' || s.courseId || s.lang || live(store.peek(s.taskId), 'task')?.courseId);
+/** 這段時間是哪一科：直接標的、從待辦看出來的，或專注時寫的就是科目名稱 */
+const courseIdOf = (s) => s.courseId || live(store.peek(s.taskId), 'task')?.courseId || (s.title && courses().find((c) => c.title === s.title)?.id) || null;
+const mine = (s) => s.type !== 'break' && (s.category === 'study' || s.lang || courseIdOf(s) || live(store.peek(s.taskId), 'task')?.examId);
 /** 各科時間：專注紀錄若掛在作業上，就算進那一科 */
 export function minutesBy(from, to) {
-  const by = new Map(); let total = 0; for (const s of store.all('session')) { const d = s.startAt && dateOf(new Date(s.startAt)); if (!d || d < from || d > to || !mine(s)) continue; const id = s.courseId || live(store.peek(s.taskId), 'task')?.courseId || (s.lang ? 'lang:' + s.lang : ''); by.set(id, (by.get(id) || 0) + (s.minutes || 0)); total += s.minutes || 0; }
+  const by = new Map(); let total = 0; for (const s of store.all('session')) { const d = s.startAt && dateOf(new Date(s.startAt)); if (!d || d < from || d > to || !mine(s)) continue; const id = courseIdOf(s) || (s.lang ? 'lang:' + s.lang : ''); by.set(id, (by.get(id) || 0) + (s.minutes || 0)); total += s.minutes || 0; }
   return { total, list: [...by].map(([id, minutes]) => ({ id, minutes, course: courseOf(id), name: courseOf(id)?.title || LANGS[id.slice(5)]?.name || '沒有分科' })).sort((a, b) => b.minutes - a.minutes) };
 }
 /** 一週的學習檔案：全部從現有資料算，不另外存 */

@@ -9,7 +9,7 @@
 // 改日程用 editEvent／dropEvent／setEventStatus（會問清楚「只改這次、之後、全部」的 scope），完成待辦用 setTaskDone。
 import { store } from './store.mjs';
 import { settings } from './settings.mjs';
-import { today, localTz, ymd, addDays, addMinutes, nowISO, atISO, toDate } from './time.mjs';
+import { today, localTz, ymd, addDays, addMinutes, nowISO, atISO, toDate, dateOf } from './time.mjs';
 import { expandAll, editSeries, removeFromSeries, nextOccurrence, occurrenceDays, taskAsEvent, taskBlock } from '../cal/recur.mjs';
 import { freeGaps, capacity } from '../cal/schedule.mjs';
 import { zonedToISO } from '../cal/tz.mjs';
@@ -62,7 +62,7 @@ export function taskBlocks(from, to = from) {
   let r = m.get(k); if (!r) { r = tasks.filter((t) => t.plannedAt && t.status !== 'cancelled').map((t) => { const b = taskBlock(t, tz), date = b && ymd(toDate(b.startAt)); return b && date >= from && date <= to ? { ...b, event: t, date, key: `${t.id}@${date}`, allDay: false, originalDate: date, task: true } : null; }).filter(Boolean); if (m.size > 60) m.clear(); m.set(k, r); } return r;
 }
 const open = (t) => t.status !== 'done' && t.status !== 'cancelled';
-const doneOn = (t, d) => (t.status === 'done' && t.doneAt && ymd(toDate(t.doneAt)) === d) || (t.doneLog || []).some((l) => ymd(toDate(l.at)) === d);
+const doneOn = (t, d) => (t.status === 'done' && t.doneAt && dateOf(t.doneAt) === d) || (t.doneLog || []).some((l) => dateOf(l.at) === d);
 const RANK = { critical: 0, high: 1, normal: 2, low: 3 };
 export const byUrgency = (a, b) => (a.due || '9') .localeCompare(b.due || '9') || (a.dueTime || '99').localeCompare(b.dueTime || '99') || (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2) || (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt);
 // late 過期、due 當天到期、plan 排在這天做（start）、doing 進行中、done 這天完成的。late 與 doing 只有「今天」才列
@@ -124,4 +124,5 @@ export const loadOn = (from, to = from) => capacity(occurrences(from, to), sched
 
 // ---------- 專注與工時紀錄（kind 'session'）----------
 export const sessionsOn = (date = today()) => store.all('session').filter((s) => ymd(toDate(s.startAt)) === date);
-export const minutesOn = (date = today()) => Math.round(sessionsOn(date).reduce((n, s) => n + (s.minutes || 0), 0));
+// 專注了幾分鐘。手動計時和補記的不算專注；要看全部的時間用 modules/time/logic.mjs 的 dayLedger
+export const minutesOn = (date = today()) => Math.round(sessionsOn(date).reduce((n, s) => n + ((s.type || 'focus') === 'focus' ? s.minutes || 0 : 0), 0));

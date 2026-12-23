@@ -1,12 +1,12 @@
 // 聊天室、AI 對話、請芝芝寫、自訂元件。應用裡的助手只拿得到這個應用的資料，而且只做規格允許的事。
 import { html, useEffect, useMemo, useRef, useState } from '../../core/lib.mjs';
-import { Icon, Btn, IconBtn, Area, Md, cx, confirm, copyText, toast } from '../../core/ui.mjs';
+import { Icon, IconBtn, Area, Md, cx, confirm, copyText, toast } from '../../core/ui.mjs';
 import { fmtAgo } from '../../core/time.mjs';
 import { ChizuFace } from '../../mascot/index.mjs';
 import { view, Nodes } from '../node.mjs';
 import { list } from '../spec.mjs';
 import { normalizeApp } from '../normalize.mjs';
-import { queryRows, rowView, toPlain, toValues, textOf } from '../scope.mjs';
+import { rowView, toPlain, toValues, textOf } from '../scope.mjs';
 import { userName } from '../ui.mjs';
 import { splitList, words, Nothing } from './parts.mjs';
 import { useBusy } from './basic.mjs';
@@ -50,4 +50,3 @@ view('custom', (v) => {
   const click = (e) => { if (design) return; const id = e.target.closest('[data-gid]')?.dataset.gid, x = wire.get(id); if (!x) return; if (x.set) setState((s) => ({ ...s, ...x.set })); fire('click', { value: x.set ?? x.props?.text ?? null }); };
   return html`<div class="gk-custom" onClick=${click}>${err ? html`<p class="gn-bad" role="alert"><${Icon} n="circle-alert" />${err}</p>` : out ? html`<${Nodes} nodes=${out} ctx=${ctx} />` : html`<span class="gk-dim">…</span>`}</div>`;
 });
-export { Btn };

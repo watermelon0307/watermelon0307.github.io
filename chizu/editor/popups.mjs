@@ -18,6 +18,7 @@ import { pointAt } from './dom.mjs';
 import { land } from './api.mjs';
 import { linkRuns, create } from './open.mjs';
 import { Float, Pop, view, hold } from './float.mjs';
+import { has, foldText } from '../core/find.mjs';
 
 const RECENT = 'editor.recent';
 const recent = () => settings.peek(RECENT, []);
@@ -98,7 +99,7 @@ export function putBlock(s, { id, from, to }, type, fields, name) {
 }
 
 // ── 每種選單列什麼 ──
-const hit = (q, ...texts) => { let best = 0; for (const t of texts) { const i = String(t || '').toLowerCase().indexOf(q); if (i >= 0) best = Math.max(best, i === 0 ? 3 : 1); } return best; };
+const hit = (q, ...texts) => { let best = 0; for (const t of texts) { const i = foldText(t || '').indexOf(foldText(q)); if (i >= 0) best = Math.max(best, i === 0 ? 3 : 1); } return best; };
 const LISTS = { slash: slashItems, wiki: wikiItems, block: refItems, at: atItems, tag: tagItems };
 const urlItems = () => [{ id: 'link', icon: 'link', name: '保持連結', pick: () => {} }, { id: 'embed', icon: 'square-play', name: '變成嵌入卡片', pick: (s, r) => asEmbed(s, r) }];
 function asEmbed(s, { id }) {
@@ -136,7 +137,7 @@ function wikiItems(s, q) {
 const iconFor = (o) => { const i = iconOf(o); return !i || /[^\x00-\x7F]/.test(i) ? 'file-text' : i; };
 const folderOf = (o) => (o.folderId && store.peek(o.folderId)?.title) || '';
 function refItems(s, q) {
-  const out = [], w = q.toLowerCase(), look = (blocks, note) => { walk(blocks, (b) => { if (out.length > 40) return; const t = isTextType(b.type) ? inlineText(b.content || '').trim() : ''; if (t && (!w || t.toLowerCase().includes(w))) out.push({ b, note, t }); }); };
+  const out = [], w = q.toLowerCase(), look = (blocks, note) => { walk(blocks, (b) => { if (out.length > 40) return; const t = isTextType(b.type) ? inlineText(b.content || '').trim() : ''; if (t && (!w || has(t, w))) out.push({ b, note, t }); }); };
   look(s.doc, null);
   if (w) for (const n of store.all('note')) { if (n.id !== s.opts.noteId) look(n.blocks || [], n); if (out.length > 40) break; }
   const here = s.sel.focus.id;
@@ -159,7 +160,7 @@ function tagItems(s, q) {
   const w = q.toLowerCase(), own = new Set(), inHere = s.doc.flatMap((b) => (isTextType(b.type) ? [...plainOf(M.runsOf(b)).matchAll(/#([^\s#，。、；：！？,.;:!?()[\]{}"'<>|]+)/g)].map((m) => m[1]) : []));
   const names = [...allTags().map((x) => x[0]), ...inHere].filter((t) => t !== q && !own.has(t) && own.add(t));
   const put = (t) => (s, r) => swap(s, r, textRun('#' + t, NONE), { label: '加標籤' });
-  const rows = names.filter((t) => !/\s/.test(t) && (!w || t.toLowerCase().includes(w))).sort((a, b) => hit(w, b) - hit(w, a)).slice(0, 7).map((t) => ({ id: t, icon: 'hash', name: t, pick: put(t) }));
+  const rows = names.filter((t) => !/\s/.test(t) && (!w || has(t, w))).sort((a, b) => hit(w, b) - hit(w, a)).slice(0, 7).map((t) => ({ id: t, icon: 'hash', name: t, pick: put(t) }));
   const exact = own.has(q) || allTags().some((x) => x[0] === q);
   // quiet：先不選它，按 Enter 照樣換行；要用方向鍵或點一下才算
   return q && !exact ? [...rows, { id: 'new', quiet: true, icon: 'plus', name: `新的標籤「${q}」`, pick: put(q) }] : q ? [{ id: q, quiet: true, icon: 'hash', name: q, pick: put(q) }, ...rows] : rows;

@@ -35,9 +35,15 @@ function SignedIn() {
     <div class="st-line" data-set="usage"><div class="st-t"><b>今天的對話</b>${max ? html`<div class="st-meter" role="img" aria-label=${`用了 ${used} 次，共 ${max} 次`}><i style=${{ width: Math.min(100, (used / max) * 100) + '%' }} /></div>` : ''}</div><div class="st-c">${q ? html`<b>${num(used)}</b><i>/ ${num(max)} 次</i>` : html`<em>${wait}</em>`}</div></div>
     ${!!d?.bad && net && html`<${Line} title=${d.bad > 1 ? '現在讀不到餘溫的資料' : '有一部分現在讀不到'} sub="可能是服務在忙，本機的東西都不受影響。" bad><${Btn} size="s" busy=${busy} onClick=${again}>再試一次</${Btn}></${Line}>`}`;
 }
+// 登入前寫的東西放在另一份資料裡。還有沒搬的才出現這一行
+function Before() {
+  const u = me.value, [l, , again] = useAsync(() => import('../../core/owner.mjs').then(async (m) => { const v = await m.leftBehind(); return v && { ...v, text: m.wordsOf(v) }; }).catch(() => null), [u.id]); if (!l) return null;
+  const go = async () => { const m = await import('../../core/owner.mjs'); if (await m.askOwner({ force: true })) again(); };
+  return html`<${Line} id="before" title="登入前寫的東西" sub=${`${l.text}，還沒搬到這個帳號`}><${Btn} size="s" onClick=${go}>搬過來</${Btn}></${Line}>`;
+}
 export default function Account() {
   const day = usedIn('day'), signed = me.value.signedIn;
   return html`<${Me} />
-    <${Group} title="餘溫帳號">${signed ? html`<${SignedIn} />` : html`<${Line} id="warmth" title="還沒登入" sub="筆記、待辦、日曆都不用登入。登入後可以用官方 AI，和芝芝關著時的提醒。"><${Btn} onClick=${() => openWarmth()}>去登入</${Btn}></${Line}>`}</${Group}>
+    <${Group} title="餘溫帳號">${signed ? html`<${SignedIn} /><${Before} />` : html`<${Line} id="warmth" title="還沒登入" sub="筆記、待辦、日曆都不用登入。登入後可以用官方 AI，和芝芝關著時的提醒。"><${Btn} onClick=${() => openWarmth()}>去登入</${Btn}></${Line}>`}</${Group}>
     <${Group} title="這台裝置"><${Jump} title="今天用了幾次 AI" sub="包含你自己接的模型" meta=${day.calls ? `${num(day.calls)} 次` : '還沒用過'} href="#/agents/models" /></${Group}>`;
 }

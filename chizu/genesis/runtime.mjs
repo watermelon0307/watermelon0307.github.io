@@ -1,10 +1,10 @@
 // 應用的執行核心：變數、換頁、對話框、表單、步驟、權限、記錄。不碰畫面，Node 裡也能跑。
 //   const rt = new Runtime({ spec, app, memory, rows, ui })　rt.start()　await rt.fire(節點id, 'click', { item })　await rt.run(動作id, 參數)　rt.stop()
 // ui 是跟外面打交道的那一組函式（通知、確認、連網、檔案…），瀏覽器用 ui.mjs 的，測試用這裡的 quietUI()。
-import { signal, batch, untracked } from '../core/lib.mjs';
+import { signal, batch } from '../core/lib.mjs';
 import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
-import { today, nowISO, toISO } from '../core/time.mjs';
+import { today, nowISO } from '../core/time.mjs';
 import { resolve, testConditions, ExprError } from '../flow/expr.mjs';
 import { list, findNode } from './spec.mjs';
 import { compOf } from './catalog.mjs';
@@ -164,4 +164,3 @@ export function quietUI(answers = {}) {
   const said = [], say = (what, v) => { said.push([what, v]); return v; };
   return { said, toast: (text, o = {}) => { say(o.tone === 'bad' ? 'error' : 'toast', text); }, push: async (o) => { say('push', o.body); }, confirm: async (o) => { say('confirm', o.title); return answers.confirm ?? true; }, ask: async (o) => { say('ask', o.title); return answers.ask ?? '測試'; }, allow: async (id) => { say('allow', id); return answers.allow ?? true; }, url: (u) => { say('url', u); }, copy: async (t) => { say('copy', t); }, share: async (o) => { say('share', o.text); }, speak: async (t) => { say('speak', t); }, sound: (n) => { say('sound', n); }, wait: async () => {}, pick: async (o) => { say('pick', o.accept); return answers.files || (o.text ? ['測試文字'] : []); }, save: (n) => { say('save', n); }, exportTable: async (t, f) => { say('export', `${t.name}.${f}`); }, importTable: async (t) => { say('import', t.name); }, http: async (o) => { say('http', o.url); return answers.http?.(o) ?? {}; }, ai: async (o) => { say('ai', o.prompt); return answers.ai?.(o) ?? ''; }, flow: async (id) => { say('flow', id); }, code: async () => { say('code'); return answers.code ?? null; }, top() {} };
 }
-export { toISO, untracked };

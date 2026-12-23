@@ -25,7 +25,7 @@ export function amountIn(text) {
 }
 /** 「每週三次」「每天」→ 一週幾次 */
 export function timesIn(text) {
-  const m = new RegExp(`(?:每|一)(?:週|周|星期|禮拜)\\s*(${NUM})\\s*[次天回]`).exec(text); if (m) return Math.min(7, Math.max(1, Math.round(readNumber(m[1]))));
+  const m = new RegExp(`(?:每|一)(?:週|周|星期|禮拜)[^，。,；\\d]{0,6}?(${NUM})\\s*[次天回]`).exec(text); if (m) return Math.min(7, Math.max(1, Math.round(readNumber(m[1]))));
   return /每天|天天|每日/.test(text) ? 7 : null;
 }
 
@@ -33,8 +33,8 @@ export function timesIn(text) {
 export function dueIn(text, now = today()) {
   const m = new RegExp(`(${NUM}|半)\\s*個?(年|月|週|周|星期|禮拜|天|日)(?:以?內|後|之後|的時間)`).exec(text);
   if (m) { const n = m[1] === '半' ? 0.5 : readNumber(m[1]), u = m[2]; if (n > 0 && n < 100) return u === '年' ? addMonths(now, Math.round(n * 12)) : u === '月' ? (n === 0.5 ? addDays(now, 15) : addMonths(now, Math.round(n))) : addDays(now, Math.round(n * (/[天日]/.test(u) ? 1 : 7))); }
-  if (/年底|今年/.test(text)) return now.slice(0, 4) + '-12-31';
   if (/明年底|明年/.test(text)) return +now.slice(0, 4) + 1 + '-12-31';
+  if (/年底|今年/.test(text)) return now.slice(0, 4) + '-12-31';
   if (/這(?:一)?季/.test(text)) return rangeOf('quarter', periodOf('quarter', now)).to;
   if (/月底|這個月/.test(text)) return endOfMonth(now);
   try { const w = parseWhen(text, nlContext()); if (w?.date && w.date > now) return w.date; } catch { /* 讀不出日期就用期間的最後一天 */ }
@@ -77,9 +77,9 @@ export function dueChoices(due, now = today()) {
 /** 離線的第一版 → { title, pictures:[], ways:[{ label, measure }], due, dues:[], by:'rule' } */
 export function draftLocal(text, { level = 'quarter', period, now = today() } = {}) {
   const title = cleanTitle(text), range = rangeOf(level, period || periodOf(level, now)), found = dueIn(text, now), due = found || (range.to > now ? range.to : addMonths(now, 1)), weeks = weeksTo(due, now);
-  const [, , pictures, ways] = typeOfGoal(text), topic = topicOf(title), a = amountIn(text), often = timesIn(text), list = ways(weeks).map(([label, measure]) => ({ label, measure }));
+  const [, , pictures, ways] = typeOfGoal(text), topic = topicOf(title), a = amountIn(text), often = timesIn(text), list = ways(weeks).map(([label, measure]) => ({ label, measure })).filter((w) => !often || w.measure.by !== 'habit');
   if (often) list.unshift({ label: often === 7 ? '每天做' : `每週 ${often} 次`, measure: weekly(often) });
-  if (a) list.unshift({ label: wayText(a), measure: num(a.n, a.unit) });
+  if (a && !(often && ['次', '天', '回'].includes(a.unit))) list.unshift({ label: wayText(a), measure: num(a.n, a.unit) });
   const seen = new Set();
   return { title, pictures: pictures(topic), ways: list.filter((w) => !seen.has(w.label) && seen.add(w.label)).slice(0, 4), due, dues: dueChoices(due, now), by: 'rule' };
 }

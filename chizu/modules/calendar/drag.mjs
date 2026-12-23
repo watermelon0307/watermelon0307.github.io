@@ -13,15 +13,16 @@ export function useGrab(ref, opts) {
   const o = useLatest(opts);
   useEffect(() => {
     const el = ref.current; if (!el) return;
-    let g = null, raf = 0, at = [0, 0], from = at, touch = false, waited = 0;
+    let g = null, raf = 0, at = [0, 0], from = at, rest = at, since = 0, touch = false, waited = 0;
     const turn = (now) => {
       const r = el.getBoundingClientRect(), side = at[0] > r.right - EDGE ? 1 : at[0] < r.left + EDGE ? -1 : 0;
       if (!side || !o.current.turn) { waited = 0; return; } if (!waited) waited = now; else if (now - waited > TURN) { waited = now; o.current.turn(side); }
     };
-    const tick = (now) => { if (!g) return; dragScroll(...at); turn(now); o.current.move(g, ...at); raf = requestAnimationFrame(tick); };
+    // 在邊緣停一下才自動捲動，只是快速經過的不算
+    const tick = (now) => { if (!g) return; if (Math.hypot(at[0] - rest[0], at[1] - rest[1]) > 16) { rest = at; since = now; } if (now - since > 130) dragScroll(...at); turn(now); o.current.move(g, ...at); raf = requestAnimationFrame(tick); };
     const off = dragPress(el, {
       delay: 260,
-      begin(e, s) { touch = !s.mouse; g = o.current.pick(s.el, { x: s.x, y: s.y, touch }) || null; if (!g) return false; from = [s.x, s.y]; at = [e.clientX, e.clientY]; waited = 0; raf = requestAnimationFrame(tick); return true; },
+      begin(e, s) { touch = !s.mouse; g = o.current.pick(s.el, { x: s.x, y: s.y, touch }) || null; if (!g) return false; from = [s.x, s.y]; at = [e.clientX, e.clientY]; rest = at; since = performance.now(); waited = 0; raf = requestAnimationFrame(tick); return true; },
       move(e) { at = [e.clientX, e.clientY]; },
       end(e, s, cancel) {
         cancelAnimationFrame(raf); const q = g; g = null; if (!q) return;

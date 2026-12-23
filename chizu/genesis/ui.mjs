@@ -1,5 +1,5 @@
 // 應用跟外面打交道的方式（瀏覽器版）：通知、確認、連網、檔案、AI。runtime.mjs 只認這一組函式。
-import { html } from '../core/lib.mjs';
+import '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
 import { toast, confirm, prompt, copyText, download, pickFiles } from '../core/ui.mjs';
 import { needName } from './runtime.mjs';
@@ -25,4 +25,3 @@ export function browserUI({ root } = {}) {
   };
 }
 export const userName = () => settings.get('me.name', '') || '你';
-export { html };

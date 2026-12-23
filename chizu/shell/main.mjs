@@ -30,7 +30,7 @@ for (const t of allThemes()) defineCommand({ id: 'theme-' + t.id, title: '主題
 const root = document.getElementById('app');
 render(html`<${App} />`, root); document.documentElement.classList.add('is-up');
 await ready; loaded.value = true;
-await loadModules(); booting.value = false;
+await loadModules(); try { const n = store.mend(); if (n) console.info(`有 ${n} 筆資料的欄位不對，先用說得通的值顯示`); } catch (e) { console.error(e); } booting.value = false;
 for (const m of modules.values()) { try { m.onBoot?.(); } catch (e) { console.error('模組開機出錯', m.id, e); } }
 startReminders();
 // 登入前寫的東西在另一份資料裡，問一聲要不要搬過來

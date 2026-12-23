@@ -2,6 +2,7 @@ import { html } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Page, Btn, Icon, Img, Empty, objectMenu, usePress, menu, cx } from '../../core/ui.mjs';
+import { Chizu } from '../../mascot/index.mjs';
 import { dateOf, timeOf } from '../../core/time.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { coverURL } from '../forms/fill/look.mjs';
@@ -20,7 +21,7 @@ const Memory = ({ g }) => { const w = whenOf(g), l = going(g); return html`<a cl
 function Home({ pane }) {
   const all = store.all('gathering', { archived: false }), by = (g) => { const s = stageOf(g); return s === 'after' ? 'past' : s === 'cancelled' && whenOf(g) && countdown(g) ? 'off' : 'next'; }, at = (g) => whenOf(g)?.startAt || '9', next = all.filter((g) => by(g) === 'next').sort((a, b) => (at(a) < at(b) ? -1 : 1)), past = all.filter((g) => by(g) === 'past').sort((a, b) => (at(a) < at(b) ? 1 : -1)), off = all.filter((g) => by(g) === 'off');
   usePlace({ title: '活動簿', ids: all.map((g) => g.id)});
-  return html`<${Page} title="活動簿" actions=${all.length > 0 && html`<${Btn} kind="primary" icon="plus" onClick=${() => openNew()}>約一場</${Btn}>`}>${!all.length ? html`<${Empty} art="ticket" icon="ticket" title="揪團、聚餐、同學會" text="約時間、記名單、分帳、留照片，都放在同一場活動裡。" action=${html`<${Btn} kind="primary" icon="plus" onClick=${() => openNew()}>約一場</${Btn}>`} />` : html`
+  return html`<${Page} title="活動簿" actions=${all.length > 0 && html`<${Btn} kind="primary" icon="plus" onClick=${() => openNew()}>約一場</${Btn}>`}>${!all.length ? html`<${Empty} art=${html`<${Chizu} state="wave" size=${112} label="" />`} icon="ticket" title="揪團、聚餐、同學會" text="約時間、記名單、分帳、留照片，都放在同一場活動裡。" action=${html`<${Btn} kind="primary" icon="plus" onClick=${() => openNew()}>約一場</${Btn}>`} />` : html`
     ${next.length ? html`<div class="ev-tks">${next.map((g) => html`<${Ticket} key=${g.id} g=${g} pane=${pane} />`)}</div>` : html`<p class="ev-none">接下來沒有活動。</p>`}
     ${past.length > 0 && html`<h2 class="ev-h">去過的</h2><div class="ev-wall">${past.map((g) => html`<${Memory} key=${g.id} g=${g} />`)}</div>`}${off.length > 0 && html`<h2 class="ev-h">取消的</h2><div class="ev-tks">${off.map((g) => html`<${Ticket} key=${g.id} g=${g} pane=${pane} />`)}</div>`}`}</${Page}>`;
 }

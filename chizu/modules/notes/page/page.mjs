@@ -35,10 +35,10 @@ function Opened({ note, ...p }) {
   useEffect(() => { if (!note.draft && !note.blocks?.length && !note.sealed && !note.packed && note.markdown) import('../../../fmt/md.mjs').then((m) => store.update(id, { blocks: m.mdToBlocks(note.markdown).blocks, markdown: null }, { undo: false, keepTime: true })); }, []);
   if (note.sealed && !body) return html`<${Locked} note=${note} />`;
   if (note.packed) return html`<${Page} title=${nameOf(note)} class="nt-page" />`;
-  if (broken) return html`<${Broken} note=${note} />`;
+  if (broken) return html`<${Broken} note=${note} columns=${p.columns} />`;
   return html`<${Sheet} note=${body ? { ...note, ...body } : note} ...${p} />`;
 }
-function Broken({ note }) {
+function Broken({ note, columns }) {
   const pane = usePane();
   return html`<${Page} title=${nameOf(note)} back=${!columns && pane.back}><${Empty} icon="triangle-alert" title="這則筆記的內容有些地方壞掉了" text="可能是同步到一半，或被別的程式改過。修復會留下讀得懂的部分，現在的樣子也會存成一個版本。" action=${html`<${Btn} kind="primary" onClick=${async () => { await ops.repair(note.id); toast('修好了'); }}>修復這則筆記</${Btn}>`} /></${Page}>`;
 }

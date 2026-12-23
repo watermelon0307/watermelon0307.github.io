@@ -5,12 +5,13 @@ import { Btn, IconBtn, Icon, Slider, DateField, TimeField, sheet, Search, useNow
 import { localTz, minsToTime, mins, fmtDate } from '../../core/time.mjs';
 import { isoToZoned } from '../../cal/tz.mjs';
 import { CITIES, cityOf, offsetText, shiftZone } from './cities.mjs';
+import { has as found } from '../../core/find.mjs';
 
 const DAY_WORD = { '-1': '前一天', 0: '', 1: '隔天' };
 const partOf = (time) => { const h = Number(time.slice(0, 2)); return h >= 9 && h < 18 ? 'work' : h >= 7 && h < 22 ? 'awake' : 'sleep'; };
 
 function CityPicker({ has, close }) {
-  const [q, setQ] = useState(''), w = q.trim().toLowerCase(), list = CITIES.filter((c) => !has.includes(c.tz) && (!w || [c.name, c.also, c.tz].some((x) => x.toLowerCase().includes(w))));
+  const [q, setQ] = useState(''), w = q.trim().toLowerCase(), list = CITIES.filter((c) => !has.includes(c.tz) && (!w || found([c.name, c.also, c.tz], w)));
   return html`<div class="cl-pick"><${Search} value=${q} onInput=${setQ} placeholder="城市或國家" auto /><ul>${list.map((c) => html`<li key=${c.tz}><button type="button" onClick=${() => close(c.tz)}><span>${c.name}</span><small>${c.also}</small></button></li>`)}</ul>${!list.length && html`<p>找不到「${q}」，換個附近的大城市試試。</p>`}</div>`;
 }
 

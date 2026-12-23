@@ -4,9 +4,10 @@ import { db } from './db.mjs';
 import { newId } from './id.mjs';
 import { nowISO } from './time.mjs';
 
-const urls = new Map(), pending = new Map();
+const urls = new Map(), pending = new Map(), hearing = new Set(), tell = (ids) => hearing.forEach((f) => f(ids));
 export const blobs = {
-  async put(blob, { name = blob.name || '未命名', id = newId('blob') } = {}) { await db.write('blobs', [{ id, blob, name, mime: blob.type || 'application/octet-stream', size: blob.size, at: nowISO() }]); return id; },
+  on: (fn) => { hearing.add(fn); return () => hearing.delete(fn); },                      // 檔案多了或少了（檔案櫃要跟著更新）
+  async put(blob, { name = blob.name || '未命名', id = newId('blob') } = {}) { await db.write('blobs', [{ id, blob, name, mime: blob.type || 'application/octet-stream', size: blob.size, at: nowISO() }]); tell([id]); return id; },
   get: (id) => db.get('blobs', id),
   async blob(id) { return (await db.get('blobs', id))?.blob || null; },
   async url(id) {
@@ -14,7 +15,7 @@ export const blobs = {
     if (!pending.has(id)) pending.set(id, db.get('blobs', id).then((r) => { pending.delete(id); if (!r) return null; const u = URL.createObjectURL(r.blob); urls.set(id, u); return u; }));
     return pending.get(id);
   },
-  async remove(ids) { ids = [].concat(ids); await db.write('blobs', [], ids); ids.forEach((i) => { if (urls.has(i)) { URL.revokeObjectURL(urls.get(i)); urls.delete(i); } }); },
+  async remove(ids) { ids = [].concat(ids); await db.write('blobs', [], ids); ids.forEach((i) => { if (urls.has(i)) { URL.revokeObjectURL(urls.get(i)); urls.delete(i); } }); tell(ids); },
   all: () => db.all('blobs'), keys: () => db.keys('blobs')
 };
 // 元件裡用：const src = useBlobUrl(id)（id 也可以直接是網址）

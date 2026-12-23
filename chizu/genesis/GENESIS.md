@@ -102,7 +102,7 @@ nav:   { type:'bottom'|'side'|'top'|'none', items:[{ page:'home', label:'收藏'
   aria:'給螢幕閱讀器的名稱', children:[節點] }
 ```
 `style`（全部選填）：`w` 寬 `full|auto|1/2|1/3|2/3|1/4|3/4|像素`、`h` 像素、`grow` 填滿剩下的、`align` 在容器裡靠 `start|center|end|stretch`、`text` 文字靠 `left|center|right`、`pad` `mt` `mb`（4 8 12 16 24 32）、`bg` `color`（色名或 #RRGGBB）、`radius` `none|s|m|l|full`、`border`、`shadow`、`sticky`。
-色名：`ink muted hint card soft accent cheese caramel taro matcha strawberry sea cocoa red gray`。
+色名：`ink muted hint card soft accent cheese caramel taro matcha strawberry sea cocoa red gray`。`bg`、`color` 也可以寫 `{{item.hex}}`，顏色就跟著資料走。清單類的元件寫 `empty:false`，沒有資料時什麼都不畫。
 
 ### data 資料從哪來
 - `filter`：`{ 欄位: 值 }`（全部要符合；值可以是 `{ gte:4 }`、`['想看','觀看中']`），或 views/ 的 `{ op:'and'|'or', rules:[{ field, op, value }] }`。**值算出來是空的，那一條就不算數**，所以「全部」就把變數設成空字串。

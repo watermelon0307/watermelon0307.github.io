@@ -5,6 +5,7 @@ import '../../flow/kinds.mjs';
 import { flowTools } from './tools.mjs';
 import { addFlowSamples, flowTemplates } from './samples.mjs';
 import { boot, waiting } from './live.mjs';
+import { has } from '../../core/find.mjs';
 
 // 挑一條來跑：從指令面板執行時用
 const runOne = async () => (await import('./quick.mjs')).openQuick();
@@ -24,7 +25,7 @@ export default defineModule({
     { id: 'flow.status', title: '自動化狀態', desc: '今天跑了什麼、接下來是什麼', icon: 'workflow', sizes: ['s', 'm', 'l'], load: () => import('./widgets.mjs').then((m) => m.status) },
     { id: 'flow.buttons', title: '快速執行', desc: '常用的自動化，按一下就跑', icon: 'layout-grid', sizes: ['s', 'm', 'l'], load: () => import('./widgets.mjs').then((m) => m.buttons) }
   ],
-  finders: [{ id: 'flow', title: '執行自動化', order: 6, run: async (q) => { const t = q.trim().toLowerCase(); if (t.length < 2) return []; return store.all('flow', { archived: false }).filter((f) => (f.title || '').toLowerCase().includes(t)).slice(0, 4).map((f) => ({ id: 'run-' + f.id, icon: 'play', title: `執行「${f.title}」`, sub: '立刻跑一次', run: async () => (await import('./quick.mjs')).runFromAnywhere(f.id) })); } }],
+  finders: [{ id: 'flow', title: '執行自動化', order: 6, run: async (q) => { const t = q.trim().toLowerCase(); if (t.length < 2) return []; return store.all('flow', { archived: false }).filter((f) => has(f.title, t)).slice(0, 4).map((f) => ({ id: 'run-' + f.id, icon: 'play', title: `執行「${f.title}」`, sub: '立刻跑一次', run: async () => (await import('./quick.mjs')).runFromAnywhere(f.id) })); } }],
   settings: [{ id: 'flow', title: '自動化', icon: 'workflow', order: 30, load: () => import('./settings.mjs') }],
   slots: { overlay: { load: () => import('./float.mjs'), order: 6 } },
   samples: addFlowSamples,

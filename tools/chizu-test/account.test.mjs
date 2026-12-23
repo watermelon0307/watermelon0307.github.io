@@ -36,7 +36,9 @@ test('餘溫帳號', { timeout: 120000 }, async (t) => {
     await t.test('登入後問要不要把登入前寫的搬過來，說好才搬', async () => {
       const box = page.locator('.cz-ask'); await box.waitFor({ timeout: 8000 }); const text = await box.innerText(); assert.match(text, /筆記 1/); assert.match(text, /待辦 1/); assert.match(text, /小起司/);
       assert.equal(await run(() => import('/chizu/core/store.mjs').then((m) => m.store.count('note'))), 0, '還沒說好就不能搬');
-      await box.getByRole('button', { name: '搬過來' }).click(); await page.getByText('搬好了').waitFor();
+      // 先說不要：東西還在，之後從設定裡搬得到；搬完那一行就不見
+      await box.getByRole('button', { name: '先不要' }).click(); await box.waitFor({ state: 'detached' }); await run(() => import('/chizu/core/router.mjs').then((m) => m.go('#/settings/account')));
+      const line = page.locator('[data-set="before"]'); await line.waitFor(); assert.match(await line.innerText(), /筆記 1.*還沒搬/s); await line.getByRole('button', { name: '搬過來' }).click(); await page.locator('.cz-ask').getByRole('button', { name: '搬過來' }).click(); await page.getByText('搬好了').waitFor(); await line.waitFor({ state: 'detached' });
       const got = await run(async () => { const { store } = await import('/chizu/core/store.mjs'), { blobs } = await import('/chizu/core/blobs.mjs'), { versionsOf } = await import('/chizu/core/versions.mjs'), { settings } = await import('/chizu/core/settings.mjs'), n = store.all('note')[0], b = await blobs.get(n.blocks[0].blobId); return { note: n.title, tasks: store.all('task').map((x) => x.title), pic: b ? await (b.blob || b).text() : null, versions: (await versionsOf(n.id)).length, look: settings.peek('theme.id'), keys: settings.peek('ai.providers') }; });
       assert.deepEqual(got, { note: '登入前的筆記', tasks: ['登入前的待辦'], pic: '圖片內容', versions: 1, look: 'matcha', keys: undefined });
     });

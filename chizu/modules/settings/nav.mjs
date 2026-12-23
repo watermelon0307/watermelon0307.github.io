@@ -6,9 +6,10 @@ import { pins, barItems, togglePin } from '../../shell/nav.mjs';
 import { Btn, Icon, IconBtn, Row, List, Search, Empty, sheet, useSort, moveIn, toast, cx } from '../../core/ui.mjs';
 import { wide } from '../../shell/state.mjs';
 import { Group, Switch } from './parts.mjs';
+import { has } from '../../core/find.mjs';
 
 function Picker({ close, not }) {
-  const [q, set] = useState(''), k = q.trim().toLowerCase(), all = moduleList().filter((m) => isOn(m.id) && !m.noNav && !not.includes(m.id) && (!k || `${m.name} ${m.en} ${m.desc} ${m.keywords}`.toLowerCase().includes(k)));
+  const [q, set] = useState(''), k = q.trim().toLowerCase(), all = moduleList().filter((m) => isOn(m.id) && !m.noNav && !not.includes(m.id) && (!k || has([m.name, m.en, m.desc, m.keywords], k)));
   const groups = GROUPS.map(([g, name]) => [name, all.filter((m) => m.group === g)]).filter(([, l]) => l.length);
   return html`<div class="st-zones"><${Search} value=${q} onInput=${set} placeholder="找一個功能" /><div class="st-nav">${groups.map(([name, l]) => html`<h2 key=${'h' + name}>${name}</h2>${l.map((m) => html`<${Row} key=${m.id} icon=${m.icon} title=${m.name} sub=${m.desc} onClick=${() => close(m.id)} />`)}`)}</div>${!all.length && html`<${Empty} small icon="magnifying-glass" title="沒有找到" text="它可能已經放上去了，或在應用中心是關著的。" />`}</div>`;
 }

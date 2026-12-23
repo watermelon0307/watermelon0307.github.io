@@ -1,5 +1,5 @@
 // 資料：應用的每一張表。裡面就是芝芝的資料庫，所以公式、關聯、匯入匯出、檢視都一樣，改了應用馬上看得到。
-import { html, useEffect, useMemo, useState } from '../../../core/lib.mjs';
+import { html, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { Icon, IconBtn, Btn, Seg, Empty, Search, cx, menu, prompt, confirm, toast, pickIcon } from '../../../core/ui.mjs';
 import { collectionSource, kindSource, defaultView, DataView, editField, exportView, importInto, typeInfo } from '../../../views/index.mjs';
@@ -25,4 +25,3 @@ function Fields({ ed, src, t }) {
 }
 /** 哪張表連到哪張表 */
 function Links({ ed, onOpen }) { const app = ed.app, tables = ed.spec.tables, rel = tables.flatMap((t) => list(t.fields).filter((f) => f.type === 'relation' && f.relation?.table).map((f) => ({ t, f, to: tables.find((x) => x.id === f.relation.table) }))); return rel.length ? html`<div class="gb-links">${rel.map(({ t, f, to }) => html`<div key=${t.id + f.id}><button type="button" onClick=${() => onOpen(t.id)}><${Icon} n=${t.icon || 'database'} />${t.name}</button><span><small>${f.name}</small><${Icon} n="arrow-right" /></span><button type="button" onClick=${() => to && onOpen(to.id)}><${Icon} n=${to?.icon || 'database'} />${to?.name || '不見了'}</button></div>`)}</div>` : html`<${Empty} small icon="waypoints" title="還沒有連在一起的資料" text="在一張表加「關聯」欄位，就能選另一張表裡的東西，例如作品連到角色。" action=${html`<${Btn} icon="plus" onClick=${() => { const t = tables.find((x) => !x.kind); if (t) editField(sourceOf(app, t), null); }}>加一個關聯欄位</${Btn}>`} />`; }
-export { useEffect, useMemo };

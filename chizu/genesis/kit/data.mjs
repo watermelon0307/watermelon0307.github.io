@@ -1,13 +1,14 @@
 // 資料：清單、卡片牆、重複、時間軸、統計、進度、排行榜、打勾清單、打卡
 import { html, useRef, useState } from '../../core/lib.mjs';
-import { Icon, Btn, IconBtn, Check, Input, Ring, cx, toast, useMore } from '../../core/ui.mjs';
+import { Icon, Btn, IconBtn, Check, Ring, cx, toast, useMore } from '../../core/ui.mjs';
 import { today, addDays, startOfWeek, fmtDate, fmtRelDay, dateOf, hasTime, timeOf } from '../../core/time.mjs';
 import { isDone } from '../../views/fields.mjs';
 import { view, Nodes, valueOf } from '../node.mjs';
 import { list } from '../spec.mjs';
-import { Pic, Stars, Tag, Nothing, badgeTone, itemOf, num, srcOf, tap, toneFor, words } from './parts.mjs';
+import { Pic, Stars, Tag, Nothing, badgeTone, itemOf, num, tap, toneFor, words } from './parts.mjs';
 
-const why = (v, text) => html`<${Nothing} text=${words(v.p.empty) || text} design=${v.design} error=${v.rows.missing ? '資料表不見了，可能被刪到垃圾桶' : v.rows.error} hint=${v.rows.none ? '在右邊選一張資料表' : null} />`;
+// empty: false 表示沒有資料時什麼都不畫（週課表的空格、房間的擺設）
+const why = (v, text) => (v.p.empty === false && !v.design && !v.rows.missing && !v.rows.error ? null : html`<${Nothing} text=${(v.p.empty && words(v.p.empty)) || text} design=${v.design} error=${v.rows.missing ? '資料表不見了，可能被刪到垃圾桶' : v.rows.error} hint=${v.rows.none ? '在右邊選一張資料表' : null} />`);
 const motion = (n) => (n.motion?.stagger ? 'has-stagger' : ''), delay = (n, i) => (n.motion?.stagger ? { '--i': Math.min(i, 12) } : undefined);
 const Badge = ({ x, e }) => { const t = words(x.badge); return t ? html`<${Tag} tone=${badgeTone(x.source, e.item, t) || toneFor(t)}>${t}</${Tag}>` : null; };
 
@@ -55,4 +56,4 @@ view('habit', (v) => {
   const weeks = Math.max(1, Math.min(26, +p.weeks || 5)), start = addDays(startOfWeek(t), -7 * (weeks - 1)), cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i)), hit = () => { if (design || !f) return; if (did) { source.remove(rows.entries.filter((e) => day(e) === t).map((e) => e.item.id)); return; } const made = source.create({ title: fmtDate(t), [f.id]: t }); fire('done', { item: made, value: streak + 1 }); };
   if (!f) return why(v, '選一張有日期欄位的表'); return html`<div class=${cx('gk-habit', 't-' + (p.tone || 'matcha'))}><div class="gk-habit-g" role="img" aria-label=${`最近 ${weeks} 週做到 ${cells.filter((d) => days.has(d)).length} 天`}>${cells.map((d) => html`<i key=${d} class=${cx(days.has(d) && 'is-on', d === t && 'is-now', d > t && 'is-next')} title=${fmtRelDay(d)} />`)}</div><footer><span><b class="num">${streak}</b> 天連續</span><${Btn} kind=${did ? 'soft' : 'primary'} icon=${did ? 'check' : undefined} aria-pressed=${did} onClick=${hit}>${did ? '今天做到了' : words(p.text) || '今天做到了'}</${Btn}></footer></div>`;
 });
-export { why, srcOf, Input };
+export { why };

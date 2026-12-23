@@ -1,4 +1,5 @@
 // 把散在各處的紀錄整理成算圖用的小表。健康資料要使用者打開才讀。
+import { signal } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { shortId } from '../../core/id.mjs';
@@ -15,9 +16,11 @@ export function gather(r, health = null) {
   const done = tasks.flatMap((t) => [...(t.status === 'done' && t.doneAt ? [{ date: day(t.doneAt), category: t.category, projectId: t.projectId }] : []), ...(t.doneLog || []).filter((x) => x?.at || x?.due).map((x) => ({ date: day(x.at || x.due), category: t.category, projectId: t.projectId }))]);
   return { tasks, done, open: tasks.filter((t) => t.status !== 'done' && t.status !== 'cancelled' && !t.parentId), projects: live('project').filter((p) => p.status !== 'done'), habits: live('habit').filter((h) => !h.paused), notes: live('note').map((n) => ({ date: day(n.createdAt) })), events, health: health || { sleep: [], water: [], steps: [], weight: [] },
     focus: live('session').filter((s) => s.type !== 'break' && s.minutes > 0 && s.startAt).map((s) => { const at = toDate(s.startAt); return { date: ymd(at), hour: at.getHours(), minutes: s.minutes, category: s.category || (s.taskId && store.get(s.taskId)?.category), projectId: s.projectId || (s.taskId && store.get(s.taskId)?.projectId) || null }; }),
-    money: live('expense').filter((e) => e.date && e.amount && (e.currency || 'TWD') === 'TWD').map((e) => ({ date: day(e.date), type: e.type === 'in' || e.type === 'income' ? 'in' : e.type === 'transfer' ? 'move' : 'out', amount: Math.abs(+e.amount) || 0, category: e.category })),
-    names: { cat: catOf, project: (id) => title(id, '刪掉的專案'), money: (id) => (!id ? '沒分類' : MONEY[id] || id) } };
+    foreign: live('expense').filter((e) => e.amount && (e.currency || 'TWD') !== 'TWD' && day(e.date) >= r.from && day(e.date) <= r.until).length, money: live('expense').filter((e) => e.date && e.amount && (e.currency || 'TWD') === 'TWD').map((e) => ({ date: day(e.date), type: e.type === 'in' || e.type === 'income' ? 'in' : e.type === 'transfer' ? 'move' : 'out', amount: Math.abs(+e.amount) || 0, category: e.category })),
+    names: { cat: catOf, project: (id) => title(id, '刪掉的專案'), money: (id) => (!id ? '沒分類' : ledger.value?.(id) || MONEY[id] || id) } };
 }
+// 分類的說法以記帳模組為準；它還沒載到時先用這張小表
+const ledger = signal(null); import('../ledger/cats.mjs').then((m) => { ledger.value = typeof m.catName === 'function' ? m.catName : null; }, () => {});
 const MONEY = { food: '吃喝', drink: '飲料', traffic: '交通', transport: '交通', shopping: '購物', home: '居家', rent: '房租', bills: '帳單', fun: '娛樂', health: '醫療', study: '學習', travel: '旅行', social: '人情', salary: '薪水', other: '其他' };
 /** h 是健康模組的 data.mjs，使用者打開權限後才會載入；只拿日期和數字 */
 export const readHealth = (h) => { const l = (t) => h.listOf(t).filter((o) => o.value > 0).map((o) => ({ date: o.date, value: o.value })); return { sleep: l('sleep').map((x) => ({ date: x.date, minutes: x.value })), water: l('water'), steps: l('steps'), weight: l('weight') }; };

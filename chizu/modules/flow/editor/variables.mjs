@@ -3,6 +3,7 @@ import { html, useState } from '../../../core/lib.mjs';
 import { Btn, IconBtn, Icon, Input, Select, Toggle, DateField, TagField, Search, Empty, copyText, toast, confirm, cx } from '../../../core/ui.mjs';
 import { TRIGGER, variablesFor, nodeType, groupOf, refsOf } from '../../../flow/index.mjs';
 import { peekText, typeName } from './vars.mjs';
+import { has } from '../../../core/find.mjs';
 
 const TYPES = [{ v: 'text', label: '文字' }, { v: 'number', label: '數字' }, { v: 'toggle', label: '是或否' }, { v: 'date', label: '日期' }, { v: 'list', label: '清單' }, { v: 'json', label: '資料' }], BLANK = { text: '', number: 0, toggle: false, date: null, list: [], json: {} };
 const usesOf = (flow, path) => flow.nodes.filter((n) => refsOf([n.params, n.onError?.fallback?.params]).some((r) => r === path || r.startsWith(path + '.') || r.startsWith(path + '['))).length;
@@ -28,7 +29,7 @@ function Mine({ s, flow }) {
 export function Variables({ s }) {
   const flow = s.flow.value, [q, setQ] = useState(''), [open, setOpen] = useState(null); s.states.value; s.tests.value;
   const groups = [{ id: TRIGGER, name: '觸發器', tone: 'cheese', icon: 'zap', list: variablesFor(flow, TRIGGER).filter((v) => v.node === TRIGGER) }, ...flow.nodes.map((n) => { const d = nodeType(n.type), outs = typeof d?.outputs === 'function' ? d.outputs(n.params) : d?.outputs || []; return { id: n.id, name: n.name, tone: groupOf(n.type).tone, icon: d?.icon || 'puzzle', list: outs.map((o) => ({ ...o, path: `${n.id}.${o.id}`, value: s.resultOf(n.id)?.output?.[o.id] })) }; }), { id: 'global', name: '共用', tone: 'gray', icon: 'globe', list: variablesFor(flow, TRIGGER).filter((v) => v.node === 'global') }];
-  const w = q.trim().toLowerCase(), hits = groups.map((g) => ({ ...g, list: w ? g.list.filter((v) => `${v.name} ${v.path} ${g.name}`.toLowerCase().includes(w)) : g.list })).filter((g) => g.list.length);
+  const w = q.trim().toLowerCase(), hits = groups.map((g) => ({ ...g, list: w ? g.list.filter((v) => has([v.name, v.path, g.name], w)) : g.list })).filter((g) => g.list.length);
   return html`<div class="fe-pn-b is-vars"><${Mine} s=${s} flow=${flow} /><section class="fe-vs"><h4><${Icon} n="list-tree" />每一步給的資料</h4><${Search} placeholder="找變數" value=${q} onInput=${setQ} />
     ${hits.map((g) => { const on = !!w || open === g.id; return html`<div key=${g.id} class=${cx('fe-vg t-' + g.tone, on && 'is-open')}><button type="button" class="fe-vg-h" aria-expanded=${on} onClick=${() => setOpen(on ? null : g.id)}><span class="fe-ic is-s"><${Icon} n=${g.icon} /></span><b>${g.name}</b><small>${g.list.length}</small><${Icon} n=${on ? 'chevron-down' : 'chevron-right'} /></button>${on && g.list.map((v) => { const used = usesOf(flow, v.path), val = v.value !== undefined ? v.value : v.sample; return html`<button type="button" key=${v.path} class="fe-vr-b" title="複製變數" onClick=${() => copyText(`{{${v.path}}}`).then(() => toast('已複製，貼進任何欄位就能用'))}><span><b>${v.name}</b>${typeName(v.type) && html`<em>${typeName(v.type)}</em>`}${used > 0 && html`<i>${used} 步用到</i>`}</span><small class=${v.value === undefined ? 'is-demo' : ''}>${peekText(val) || v.path}</small></button>`; })}</div>`; })}
     ${!hits.length && html`<${Empty} small icon="search" title=${`找不到「${q}」`} />`}</section></div>`;

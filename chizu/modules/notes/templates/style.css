@@ -37,6 +37,8 @@
   .nttp-body { grid-template-columns: minmax(0, 1fr); gap: 16px; } .nttp-rail { position: static; display: flex; gap: 6px; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; } .nttp-rail::-webkit-scrollbar { display: none; } .nttp-rail > button { flex: none; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: 999px; } .nttp-rail > button.is-on { border-color: var(--accent-line); } .nttp-rail em { margin-left: 2px; }
   .nttp-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 12px; } .nttp-mini { height: 136px; padding: 10px 10px 0; }
   .nttp-one { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-bottom: 88px; } .nttp-form { position: static; } .nttp-paper { padding: 20px 16px 28px; }
-  .nttp-form > footer { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; margin: 0; padding: 12px 16px calc(12px + var(--safe-b)); background: var(--bg); border-top: 1px solid var(--line-2); }
+  .nttp-form > footer { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; margin: 0; padding: 12px 16px calc(12px + var(--dock-h, 0px) + var(--safe-b)); background: var(--bg); border-top: 1px solid var(--line-2); }
   .nttp-two { grid-template-columns: minmax(0, 1fr); } .nttp-write { padding: 14px 12px 8px; }
 }
+
+.nttp-sheet { --dock-h: 0px; }

@@ -45,12 +45,12 @@ export const plain = (s) => String(s || '')
   .replace(/\\([\\`*_{}[\]()#+\-.!~=$|<>])/g, '$1')
   .trim();
 
-// 壞掉的資料（少一塊、不是清單）跳過就好，清單才不會因為一則壞掉就整頁打不開
+// 壞掉的資料（少一塊、不是清單）跳過就好，清單才不會因為一則壞掉就整頁打不開。要走過 blocks 的都先經過這裡
+const whole = (list) => (Array.isArray(list) ? list.filter((b) => b && typeof b === 'object') : []);
 export function eachBlock(blocks, fn) {
-  for (const b of Array.isArray(blocks) ? blocks : []) {
-    if (!b || typeof b !== 'object') continue;
+  for (const b of whole(blocks)) {
     fn(b);
-    for (const c of b.cols || []) eachBlock(c?.blocks, fn);
+    for (const c of whole(b.cols)) eachBlock(c.blocks, fn);
     if (b.children) eachBlock(b.children, fn);
   }
 }
@@ -65,8 +65,8 @@ const NOT_PROSE = new Set(['code', 'terminal', 'json', 'math', 'mindmap', 'diagr
 const MEDIA = { image: '圖片', gallery: '圖片', audio: '錄音', video: '影片', ink: '手寫', chart: '圖表', model3d: '3D 模型', file: '檔案', table: '表格' };
 // 摘要用的一行一行：文字照抄；圖片、錄音這類說是什麼
 function* linesOf(blocks) {
-  for (const b of blocks || []) {
-    if (b.cols) { for (const c of b.cols) yield* linesOf(c.blocks); continue; }
+  for (const b of whole(blocks)) {
+    if (b.cols) { for (const c of whole(b.cols)) yield* linesOf(c.blocks); continue; }
     if (NOT_PROSE.has(b.type)) continue;
     const text = plain(MEDIA[b.type] ? b.caption || b.title || b.name || '' : b.content);
     if (text) yield* text.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -81,7 +81,7 @@ export function excerptOf(blocks, max = 160) {
 }
 export const firstLine = (blocks) => { for (const line of linesOf(blocks)) return cut(line, 60); return ''; };
 export const isBlankNote = (n) => !n?.title?.trim() && !n?.excerpt && !n?.sealed && !n?.packed && !n?.cover && !hasContent(n?.blocks);
-const hasContent = (blocks) => (blocks || []).some((b) => (b.cols ? b.cols.some((c) => hasContent(c.blocks)) : b.type !== 'paragraph' || isText(b.content)));
+const hasContent = (blocks) => whole(blocks).some((b) => (b.cols ? whole(b.cols).some((c) => hasContent(c.blocks)) : b.type !== 'paragraph' || isText(b.content)));
 export const hasBody = (n) => hasContent(n?.blocks) || !!n?.sealed || !!n?.packed || isText(n?.markdown);
 // 有名字、還沒有內容：從 [[ ]] 先開好的那種
 export const isUnwritten = (n) => !!n?.title?.trim() && !hasBody(n) && !n.cover;
@@ -110,10 +110,10 @@ export function wordsOf(n) {
 }
 export const dayOf = (n) => n.day || n.daily || (n.createdAt ? dateOf(n.createdAt) : null);
 export function firstImage(blocks) {
-  for (const b of blocks || []) {
+  for (const b of whole(blocks)) {
     if (b.type === 'image' && (b.blobId || b.url)) return b.blobId || b.url;
     if (b.type === 'gallery' && b.items?.[0]) return b.items[0].blobId || b.items[0].url;
-    for (const c of b.cols || []) { const hit = firstImage(c.blocks); if (hit) return hit; }
+    for (const c of whole(b.cols)) { const hit = firstImage(c.blocks); if (hit) return hit; }
   }
   return null;
 }

@@ -20,7 +20,7 @@ export default defineModule({
       params: { type: 'object', properties: { sound: { type: 'string', title: '聲音或組合的名字' }, mix: { type: 'array', title: '自己混的聲音', items: { type: 'object', properties: { sound: { type: 'string', title: '聲音', description: '聲音的名字' }, volume: { type: 'number', title: '音量', minimum: 0, maximum: 1 } }, required: ['sound'] } }, minutes: { type: 'integer', title: '幾分鐘後停', minimum: 1, maximum: 720 }, volume: { type: 'number', title: '總音量', description: '0 到 1', minimum: 0, maximum: 1 } } },
       brief: (a) => `播放「${a.sound || (a.mix || []).map((m) => m.sound).join('、') || '上次的聲音'}」${a.minutes ? `，${a.minutes} 分鐘後停` : ''}`, match: async (t) => (await tools()).matchPlay(t), run: async (a) => (await tools()).play(a)
     },
-    { name: 'stop_noise', title: '停掉白噪音', perm: 'update', icon: 'volume-x', keywords: '關掉 停止 安靜', desc: '把正在播的背景環境音慢慢關掉。', params: { type: 'object', properties: {} }, brief: () => '停掉白噪音', preview: async () => (await tools()).nowText(), match: async (t) => (await tools()).matchStop(t), run: async () => (await tools()).stop() }
+    { name: 'stop_noise', title: '停掉白噪音', perm: 'create', icon: 'volume-x', keywords: '關掉 停止 安靜', desc: '把正在播的背景環境音慢慢關掉。', params: { type: 'object', properties: {} }, brief: () => '停掉白噪音', match: async (t) => (await tools()).matchStop(t), run: async () => (await tools()).stop() }
   ],
   widgets: [{ id: 'noise.quick', title: '白噪音', desc: '點一下就放', icon: 'waves', sizes: ['s', 'm'], load: () => import('./quick.mjs').then((m) => m.Quick) }],
   slots: { status: { load: () => heard.then(() => import('./quick.mjs')).then((m) => m.Status), order: 6 } }

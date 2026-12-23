@@ -3,7 +3,7 @@ import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
 import { Icon, Btn, IconBtn, cx, reduced } from '../../core/ui.mjs';
 import { view, Nodes, Node } from '../node.mjs';
 import { list } from '../spec.mjs';
-import { Pic, itemOf, tap, words, srcOf } from './parts.mjs';
+import { Pic, tap, words, srcOf } from './parts.mjs';
 
 const FLEX = { start: 'flex-start', end: 'flex-end', center: 'center', stretch: 'stretch', between: 'space-between' }, gap = (v, d = 12) => { const n = v === undefined || v === '' ? d : +v; return n + 'px'; };
 view('stack', ({ p, kids }) => html`<div class="gk-stack" style=${{ '--g-gap': gap(p.gap), alignItems: FLEX[p.align] || 'stretch' }}>${kids()}</div>`);

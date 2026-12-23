@@ -27,5 +27,5 @@ export { rowView, rowInfo, toPlain, queryRows, toFilter, fieldOf } from './scope
 export { fakeRows } from './tables.mjs';
 export { THEMES, FONT_NAMES, themeAttrs } from './theme.mjs';
 export { guide } from './guide.mjs';
-export { testsOf, runTest, runTests, checkAccess } from './check.mjs';
+export { testsOf, runTest, runTests, checkAccess, canMeasureTouch } from './check.mjs';
 export { default as animeApp } from './samples/anime.mjs';

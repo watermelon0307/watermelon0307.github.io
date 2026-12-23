@@ -16,7 +16,7 @@ const r3 = (n) => Math.round(n * 1000) / 1000;
 const unEsc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&(?:lrm|rlm);/g, '').replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n)).replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 const clean = (s) => unEsc(s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/?[a-z0-9][^<>\n]*>/gi, '').replace(/\{\\[^}]*\}/g, '')).split('\n').map((l) => l.trim()).filter(Boolean).join('\n');
 
-const STAMP = '(?:\\d{1,3}:)?\\d{1,2}:\\d{2}(?:[.,]\\d{1,3})?', ARROW = new RegExp(`^\\s*(${STAMP})\\s*-{1,2}>\\s*(${STAMP})(.*)$`);
+const STAMP = '(?:\\d{1,3}:)?\\d{1,2}:\\d{2}(?:[.,]\\d{1,6})?', ARROW = new RegExp(`^\\s*(${STAMP})\\s*-{1,2}>\\s*(${STAMP})(.*)$`);
 function readArrows(lines, vtt) {
   const out = []; let cur = null, skip = false; const push = () => { if (!cur) return; const who = /^<v(?:\.[^ >]*)?\s+([^>]+)>/i.exec(cur.lines.join('\n'))?.[1]; const text = clean(cur.lines.join('\n')); if (text) out.push({ t: cur.t, end: cur.end, text, ...(who && { who: who.trim() }) }); cur = null; };
   for (const [i, l] of lines.entries()) {

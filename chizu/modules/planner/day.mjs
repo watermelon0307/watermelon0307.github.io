@@ -20,11 +20,14 @@ const SPAN = 10;                                                                
  * → { picks:[{ t, size, isNew }], blocks:[{ id, startAt, endAt, minutes }], failed:[{ t, why }], times:Map(id → 估時) }
  */
 export function draftDay(date = today()) {
-  const now = slotsOf(date), mine = SIZES.flatMap((s) => now[s.id].filter(isTaskOpen).map((t) => ({ t, size: s.id }))), picks = [...mine, ...suggest135(date).map((p) => ({ ...p, isNew: true }))], hist = samples();
-  const times = new Map(picks.map(({ t }) => [t.id, t.estimate ? { minutes: t.estimate, from: 'own' } : estimateFor(t, hist)]));
-  const todo = picks.filter(({ t }) => !t.plannedAt || dateOf(t.plannedAt) !== date || (date === today() && t.plannedAt < nowISO())), ids = todo.map((p) => p.t.id);
-  const plan = todo.length ? suggest(todo.map(({ t, size }) => ({ ...draftOf(t, hist, size), deadline: undefined, split: false })), busyList(date, date, ids), planOpts(date, date))[0] : null;
-  return { picks, times, blocks: (plan?.items || []).map((x) => ({ id: x.draft.id, startAt: x.startAt, endAt: x.endAt, minutes: x.minutes })), failed: (plan?.failed || []).map((f) => ({ t: store.peek(f.draft.id), why: f.why })) };
+  const now = slotsOf(date), mine = SIZES.flatMap((s) => now[s.id].filter(isTaskOpen).map((t) => ({ t, size: s.id }))), fresh = suggest135(date).map((p) => ({ ...p, isNew: true })), hist = samples();
+  const times = new Map([...mine, ...fresh].map(({ t }) => [t.id, t.estimate ? { minutes: t.estimate, from: 'own' } : estimateFor(t, hist)])), minutes = (p) => times.get(p.t.id).minutes, waits = ({ t }) => !t.plannedAt || dateOf(t.plannedAt) !== date || (date === today() && t.plannedAt < nowISO());
+  const place = (list) => { const todo = list.filter(waits), ids = todo.map((p) => p.t.id); return todo.length ? suggest(todo.map(({ t, size }) => ({ ...draftOf(t, hist, size), deadline: undefined, split: false })), busyList(date, date, ids), planOpts(date, date))[0] : null; };
+  // 自己挑好的一定留著；幫忙挑的一件一件試，剩下的時間真的放得下才算，不然看起來永遠做不完
+  let picks = [...mine], left = roomOn(date, date, { exclude: mine.map((p) => p.t.id) })[0].room - mine.reduce((n, p) => n + minutes(p), 0);
+  for (const p of fresh) { if (minutes(p) > left || place([...picks, p])?.failed.some((f) => f.draft.id === p.t.id)) continue; picks.push(p); left -= minutes(p); }
+  const plan = place(picks);
+  return { picks, times, full: !picks.length && fresh.length > 0, blocks: (plan?.items || []).map((x) => ({ id: x.draft.id, startAt: x.startAt, endAt: x.endAt, minutes: x.minutes })), failed: (plan?.failed || []).map((f) => ({ t: store.peek(f.draft.id), why: f.why })) };
 }
 /** 寫進去：一步復原 */
 export const applyDay = (d, date = today()) => store.tx('排好今天', () => {

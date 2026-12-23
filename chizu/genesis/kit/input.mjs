@@ -4,7 +4,7 @@ import { Icon, Btn, IconBtn, Input, Area, Search, Select, Options, Radio, Seg, S
 import { view } from '../node.mjs';
 import { list } from '../spec.mjs';
 import { queryRows, rowInfo } from '../scope.mjs';
-import { Pic, Stars, Tag, splitList, srcOf, tap, words, toneFor } from './parts.mjs';
+import { Pic, Stars, splitList, srcOf, words } from './parts.mjs';
 
 /** 選項：自己寫的，或綁到的欄位的 */
 export const optionsOf = (p, field) => { const own = Array.isArray(p.options) ? p.options : typeof p.options === 'string' && p.options ? splitList(p.options) : null, l = own?.length ? own : field?.options || []; return l.map((o) => (typeof o === 'object' ? { v: own?.length && o.id !== undefined ? (field?.options ? o.name : o.id) : o.name, label: o.name ?? String(o.id), icon: o.icon, color: o.color } : { v: o, label: String(o) })); };
@@ -59,4 +59,4 @@ input('filter', (v) => {
   return html`<div class="gk-chips" role="radiogroup" aria-label=${v.n.aria || '篩選'}>${all.map((o) => { const n = count(o.v); return html`<button type="button" key=${o.v} role="radio" aria-checked=${now === o.v} class=${now === o.v ? 'is-on' : ''} onClick=${() => v.set(o.v)}>${o.label}${n !== null && html`<small class="num">${n}</small>`}</button>`; })}</div>`;
 });
 input('sort', (v) => { const o = optionsOf(v.p, v.field), now = o.find((x) => x.v === v.value) || o[0]; return html`<button type="button" class="gk-sort" onClick=${(e) => menu(e.currentTarget, o.map((x) => ({ label: x.label, checked: x === now, run: () => v.set(x.v) })), { title: '排序' })}><${Icon} n="arrow-up-down" />${now?.label || '排序'}</button>`; });
-export { wrap, bare, name, Tag, tap, toneFor };
+export { wrap, bare, name };

@@ -54,6 +54,8 @@ export function entriesOn(date) {
   if (!m) { m = new Map(); for (const s of all) { if (!s.startAt || s.type === 'break') continue; const d = ymd(toDate(s.startAt)); (m.get(d) || m.set(d, []).get(d)).push(s); } for (const l of m.values()) l.sort((a, b) => startOf(a) - startOf(b)); days.set(all, m); }
   return m.get(date) || [];
 }
+// 圖表用的分類顏色，跟日程同一套
+export const CAT_LINE = { work: 'var(--sea)', study: 'var(--taro)', life: 'var(--matcha)', create: 'var(--caramel)', fun: 'var(--strawberry)', other: 'var(--cocoa)' };
 export const withEvents = () => settings.get('time.events', true);                  // 過去的日程要不要也算進「時間去了哪裡」
 // 從一段時間裡扣掉已經有紀錄的部分
 const cut = (a, b, busy) => busy.reduce((out, [x, y]) => out.flatMap(([s, e]) => (y <= s || x >= e ? [[s, e]] : [[s, x], [y, e]].filter(([p, q]) => q > p))), [[a, b]]);

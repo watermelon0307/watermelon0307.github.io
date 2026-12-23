@@ -12,7 +12,7 @@ import { sheet, toast } from '../core/ui/overlay.mjs';
 import { cx, isMac, isPhone, showKey, useDebounced } from '../core/ui/hooks.mjs';
 import { ask } from './ai.mjs';
 
-export const keysOf = (c) => { const own = settings.get('keys.custom', {})[c.id]; return own === '' ? [] : own ? [own] : [].concat(c.keys || []); };
+export const keysOf = (c) => { const own = settings.get('space.keys', {})[c.id] ?? settings.get('keys.custom', {})[c.id]; return own === '' ? [] : own ? [own] : [].concat(c.keys || []); };
 // 比對：開頭 > 中間 > 依序出現的字；q 要先用 foldText 折過
 export function match(q, ...texts) {
   let best = 0; for (const t0 of texts) { const t = foldText(t0); if (!t) continue; if (t === q) return 1; const i = t.indexOf(q); let s = i === 0 ? 0.92 : i > 0 ? 0.74 : 0; if (!s && q.length > 1) { let k = 0; for (const c of t) if (c === q[k]) k++; if (k === q.length) s = 0.34 * (q.length / t.length) + 0.2; } best = Math.max(best, s); } return best;
@@ -51,7 +51,7 @@ function Palette({ close, start, kind0 }) {
     if (!term) {
       if (onlyCmd) { act('指令', cmds.map(cmdItem)); return out; }
       if (!kind) { const rec = recentCmds().map((k) => (k[0] === 'c' ? cmds.find((c) => c.id === k.slice(1)) : mods.find((m) => m.id === k.slice(1)))).filter(Boolean).slice(0, 5); act('最近用過', rec.map((x) => (x.run ? cmdItem(x) : modItem(x)))); }
-      act('最近改過', store.everything().filter((o) => !o.deletedAt && !o.secret && (kind ? o.kind === kind : kinds.has(o.kind) && !QUIET.has(o.kind) && kindInfo(o.kind).recent !== false && kindInfo(o.kind).route(o))).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, kind ? 30 : 8).map((o) => objItem(o)));
+      act('最近改過', store.everything().filter((o) => !o.deletedAt && !o.secret && !store.veiled(o) && (kind ? o.kind === kind : kinds.has(o.kind) && !QUIET.has(o.kind) && kindInfo(o.kind).recent !== false && kindInfo(o.kind).route(o))).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, kind ? 30 : 8).map((o) => objItem(o)));
       if (!kind) act('可以試試', cmds.filter((c) => c.tip).slice(0, 6).map(cmdItem)); return out;
     }
     if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));

@@ -4,6 +4,7 @@ import { today, addDays, diffDays, fmtShort } from '../../core/time.mjs';
 import { below, partsOf, rangeOf, nameOf, periodOf } from './periods.mjs';
 import { typeOfGoal, topicOf } from './smart.mjs';
 import { createGoal, spanOf } from './goals.mjs';
+import { nextOrder } from '../tasks/logic.mjs';
 
 // 每一種目標常見的四個階段（拆成期間用）和頭幾件事（拆成待辦用，後面是分鐘）
 const STAGES = {
@@ -69,7 +70,7 @@ export function applyRows(g, rows, { chain = true, source } = {}) {
     let prev = null;
     return on.map((r) => {
       if (r.level) return createGoal({ title: r.title.trim(), level: r.level, period: r.period, due: rangeOf(r.level, r.period).to, parentId: g.id, ...(r.measure && { measure: r.measure, method: 'smart' }) }).id;
-      const t = store.create('task', { title: r.title.trim(), due: r.due || null, estimate: r.minutes || null, goalId: g.id, ...(chain && prev && { blockedBy: [prev] }), order: Date.now() / 1000 + on.indexOf(r) }); prev = t.id; return t.id;
+      const t = store.create('task', { title: r.title.trim(), due: r.due || null, estimate: r.minutes || null, goalId: g.id, ...(chain && prev && { blockedBy: [prev] }), order: nextOrder() }); prev = t.id; return t.id;
     });
   }, { source: source || 'user' });
 }

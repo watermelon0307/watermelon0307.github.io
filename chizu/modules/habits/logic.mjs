@@ -68,7 +68,7 @@ export function byWeekday(h, T = today()) {
   for (const d of daysOf(from, T)) { if (pausedOn(h, d) || skippedOn(h, d) || (s.type === 'weekdays' && !(s.days || []).includes(weekday(d))) || (d === T && !reached(h, d))) continue; const w = out[weekday(d) - 1]; w.of++; if (h.avoid ? valueOn(h, d) === 0 : reached(h, d)) w.done++; }
   return out.map((w) => ({ ...w, rate: w.of ? w.done / w.of : null }));
 }
-export function weekdayText(list) { const l = (list || []).filter((w) => w.of >= 2 && w.rate >= 0.5).sort((a, b) => b.rate - a.rate), top = l.filter((w) => w.rate >= l[0].rate - 0.12).sort((a, b) => a.day - b.day); if (!top.length) return ''; return top.length >= 6 ? '每一天都差不多' : `多半在週${top.map((w) => w.name).join('、')}`; }
+export function weekdayText(list) { const l = (list || []).filter((w) => w.of >= 2 && w.rate >= 0.5).sort((a, b) => b.rate - a.rate), top = l.filter((w) => w.rate >= l[0].rate - 0.12).sort((a, b) => a.day - b.day); if (!top.length) return ''; return top.length >= 5 ? '每一天都差不多' : `多半在週${top.map((w) => w.name).join('、')}`; }
 
 // ---------- 提醒 ----------
 // 只在該做、還沒做、沒跳過、沒暫停的那天提醒一次；做了就不會響

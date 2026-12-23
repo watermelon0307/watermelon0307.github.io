@@ -6,7 +6,7 @@ import { CODES, round } from './money.mjs';
 
 export const FIELDS = [
   { id: 'date', name: '日期', need: true, re: /^(?:日期|交易日期?|消費日期?|記帳日期?|入帳日期?|時間|date|transaction date|day)$/i }, { id: 'time', name: '時間', re: /^(?:時間|交易時間|time)$/i },
-  { id: 'amount', name: '金額', re: /^(?:金額|交易金額|消費金額|台幣金額|新臺幣金額|新台幣金額|amount|價格|price)(?:\(.*\))?$/i }, { id: 'out', name: '支出金額', re: /^(?:支出金額|支出|提出|提款金額?|轉出金額|支出額|withdrawal|debit)$/i }, { id: 'in', name: '收入金額', re: /^(?:收入金額|收入|存入|存款金額?|轉入金額|收入額|deposit|credit)$/i },
+  { id: 'amount', name: '金額', re: /^(?:金額|交易金額|消費金額|台幣金額|新臺幣金額|新台幣金額|amount|價格|price)(?:\(.*\))?$/i }, { id: 'out', name: '支出金額', re: /^(?:支出金額|支出|提出金額?|提款金額?|轉出金額|支出額|扣款金額?|withdrawals?|debit(?: amount)?)$/i }, { id: 'in', name: '收入金額', re: /^(?:收入金額|收入|存入金額?|存款金額?|轉入金額|收入額|入帳金額|deposits?|credit(?: amount)?)$/i },
   { id: 'type', name: '收支類型', re: /^(?:記錄類型|紀錄類型|類型|收支|收支類型|交易類型|收\/支|type)$/i }, { id: 'category', name: '分類', re: /^(?:分類|類別|主類別|主分類|一級分類|大類|category)$/i }, { id: 'sub', name: '子分類', re: /^(?:子分類|子類別|二級分類|小類|sub-?category)$/i },
   { id: 'title', name: '名稱', re: /^(?:名稱|項目|品名|摘要|交易摘要|交易說明|消費明細|說明|內容|title|name|description|item)$/i }, { id: 'shop', name: '店家', re: /^(?:商家|店家|商店|商戶|消費地點|特店名稱|對象|merchant|payee|store)$/i }, { id: 'note', name: '備註', re: /^(?:備註|備注|描述|註記|附註|附言|note|memo|remark)$/i },
   { id: 'account', name: '帳戶', re: /^(?:帳戶|付款\(轉出\)|付款方式|轉出帳戶|賬戶|帳號|account|payment)$/i }, { id: 'toAccount', name: '轉入帳戶', re: /^(?:收款\(轉入\)|轉入帳戶|轉入|對方帳戶|to account)$/i }, { id: 'currency', name: '幣別', re: /^(?:幣別|幣種|幣值|貨幣|currency)$/i },
@@ -37,7 +37,8 @@ export function readAmount(v) { const s = cell(v); if (!/\d/.test(s)) return nul
 
 // 別的 App 的分類名稱 → 這裡的。對不到的照原本的名字留著，不硬塞
 const TWIN = [[/^(?:飲食|食|三餐|食品酒水|食品|吃喝|餐費)$/, '餐飲'], [/^(?:行|行車交通|交通運輸|汽車|機車|車)$/, '交通'], [/^(?:日常用品|生活用品|生活|日常|家庭)$/, '日用'], [/^(?:衣|衣服飾品|衣物|服裝)$/, '服飾'], [/^(?:住|居家生活|居家物業|家居|住房|房屋)$/, '居家'], [/^(?:育|學習進修|教育|書籍)$/, '學習'], [/^(?:樂|休閒娛樂|休閒|遊樂)$/, '娛樂'], [/^(?:醫療保健|醫藥|健康|保健)$/, '醫療'], [/^(?:通訊|通訊費|交流通訊|帳單|水電|水電費)$/, '水電網路'], [/^(?:人情往來|人情|社交|送禮)$/, '禮物'], [/^(?:金融保險|稅金|保險|稅務|金融)$/, '保險稅費'], [/^(?:其他雜項|雜項|其他支出|一般|未分類|none)$/i, '其他'], [/^(?:職業收入|薪資|工資)$/, '薪水'], [/^(?:利息|股票|理財)$/, '投資'], [/^(?:旅遊)$/, '旅行'], [/^(?:美容美髮|美髮)$/, '美容']];
-const catOf = (main, sub, title, type) => { const m = cell(main); return TWIN.find(([re]) => re.test(m))?.[1] || (m && (guessCategory(m, type) && m.length <= 4 ? guessCategory(m, type) : m)) || guessCategory([sub, title].join(' '), type) || (type === 'in' ? '其他收入' : '其他'); };
+// 主分類只寫「收入」「其他」等於沒說，看子分類
+const catOf = (main, sub, title, type) => { const vague = /^(?:收入|支出|其他|其它|一般|income|expense)$/i.test(cell(main)), m = vague && cell(sub) ? cell(sub) : cell(main); return TWIN.find(([re]) => re.test(m))?.[1] || (m && (guessCategory(m, type) && m.length <= 4 ? guessCategory(m, type) : m)) || guessCategory([sub, title].join(' '), type) || (type === 'in' ? '其他收入' : '其他'); };
 const typeOf = (w) => (/^轉出|^轉帳支出|transfer out/i.test(w) ? 'to' : /^轉入|^轉帳收入|transfer in/i.test(w) ? 'from' : /轉帳|transfer/i.test(w) ? 'transfer' : /收入|存入|income|退款|獎勵|利息|credit/i.test(w) ? 'in' : /支出|消費|提出|expense|手續費|debit|付款/i.test(w) ? 'out' : null);
 
 /** 一列一列讀。opt.plus：金額欄的正數代表什麼（'out' 支出、'in' 收入；不給就看有沒有負數自己判斷） → { items, skipped:[{ line, why }] } */

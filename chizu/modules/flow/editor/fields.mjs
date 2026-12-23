@@ -13,6 +13,7 @@ import { describeCron, checkCron } from '../../../calc/cron.mjs';
 import { VarInput, VarButton } from './vars.mjs';
 import { Conditions } from './conditions.mjs';
 import { cleanHint, cleanSample } from './words.mjs';
+import { has } from '../../../core/find.mjs';
 
 const hasVar = (v) => typeof v === 'string' && v.includes('{{');
 
@@ -66,7 +67,7 @@ function Model({ value, onChange, label }) { const v = value && typeof value ===
 const Persona = ({ value, onChange, label }) => html`<${Select} value=${value || ''} label=${label} options=${[{ v: '', label: '一般', icon: 'sparkles' }, ...personaList().map((p) => ({ v: p.id, label: p.title, sub: p.desc, icon: p.icon || 'bot' }))]} onChange=${onChange} />`;
 
 function ToolSheet({ value, onChange, close }) {
-  const [q, setQ] = useState(''), [on, setOn] = useState(value), all = toolList().filter((t) => !t.quiet), w = q.trim().toLowerCase(), list = w ? all.filter((t) => `${t.title || ''} ${t.name} ${t.desc || t.description || ''}`.toLowerCase().includes(w)) : all, by = new Map(); for (const t of list) (by.get(t.module || '') || by.set(t.module || '', []).get(t.module || '')).push(t);
+  const [q, setQ] = useState(''), [on, setOn] = useState(value), all = toolList().filter((t) => !t.quiet), w = q.trim().toLowerCase(), list = w ? all.filter((t) => has([t.title, t.name, t.desc || t.description], w)) : all, by = new Map(); for (const t of list) (by.get(t.module || '') || by.set(t.module || '', []).get(t.module || '')).push(t);
   const flip = (n) => { const next = on.includes(n) ? on.filter((x) => x !== n) : [...on, n]; setOn(next); onChange(next); };
   return html`<div class="fe-toolpick"><${Search} placeholder="找工具" value=${q} onInput=${setQ} /><div>${[...by].map(([m, l]) => html`<section key=${m}><h4>${modules.get(m)?.name || '共用'}</h4>${l.map((t) => html`<label key=${t.name}><${Check} on=${on.includes(t.name)} label=${t.title || t.name} onChange=${() => flip(t.name)} /><span><b>${t.title || t.name}</b><small>${t.desc || t.description || ''}</small></span><em class=${`t-${t.perm === 'read' ? 'sea' : t.perm === 'create' ? 'matcha' : 'caramel'}`}>${PERMS[t.perm] || ''}</em></label>`)}</section>`)}${!list.length && html`<p class="fe-none">找不到「${q}」</p>`}</div><footer><span>${on.length ? `已選 ${on.length} 個` : '還沒選，助手只能看資料'}</span><${Btn} kind="primary" onClick=${() => close()}>完成</${Btn}></footer></div>`;
 }

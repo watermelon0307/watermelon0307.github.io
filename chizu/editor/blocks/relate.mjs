@@ -14,6 +14,7 @@ import { defineBlock, blockName, blockText } from '../registry.mjs';
 import { BlockEditor } from '../index.mjs';
 import { BlockView } from '../view.mjs';
 import { Box, Tool, More, Trouble } from './kit.mjs';
+import { has } from '../../core/find.mjs';
 
 // ── 引用 ──
 const Depth = createContext(0);                                                // 兩篇互相引用全文時，只展開一層，不然沒完沒了
@@ -47,7 +48,7 @@ function sliceOf(blocks, id) { const i = (blocks || []).findIndex((b) => b.id ==
 const sameList = (a, b) => a === b || (!!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]));
 
 function PickPart({ o, blocks, close }) {
-  const [q, setQ] = useState(''), rows = blocks.filter((b) => !['synced', 'columns', 'divider'].includes(b.type)).map((b) => ({ b, t: blockText(b).replace(/\s+/g, ' ').trim() })).filter((x) => (x.t || x.b.type !== 'paragraph') && (!q || x.t.toLowerCase().includes(q.toLowerCase())));
+  const [q, setQ] = useState(''), rows = blocks.filter((b) => !['synced', 'columns', 'divider'].includes(b.type)).map((b) => ({ b, t: blockText(b).replace(/\s+/g, ' ').trim() })).filter((x) => (x.t || x.b.type !== 'paragraph') && (!q || has(x.t, q)));
   return html`<div class="eb-part">${blocks.length > 8 && html`<${Search} value=${q} onInput=${setQ} placeholder="找一段" />`}${rows.length ? html`<ul>${rows.slice(0, 300).map(({ b, t }) => html`<li key=${b.id}><button type="button" onClick=${() => close(b.id)}><small>${blockName(b)}</small><span>${t.slice(0, 160) || '（沒有文字）'}</span></button></li>`)}</ul>` : html`<p class="eb-tip">${q ? '沒有找到' : `「${titleOf(o)}」還沒有內容`}</p>`}</div>`;
 }
 async function pickSource(anchor, api) {

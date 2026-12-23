@@ -10,6 +10,7 @@ import { tasksOn, byUrgency, isLate, isTaskOpen, setTaskDone } from '../../core/
 import { today, addDays, diffDays, diffMinutes, addMinutes, fmtRelDay, fmtShort, fmtDate, ymd, hm, toDate, dateOf, timeOf, nowISO, atISO, WEEK } from '../../core/time.mjs';
 import { describe } from '../../cal/recur.mjs';
 import { titleOf } from '../../core/registry.mjs';
+import { has } from '../../core/find.mjs';
 
 export const LISTS = [
   { key: 'today', name: '今天', icon: 'sun' }, { key: 'week', name: '接下來 7 天', short: '7 天', icon: 'calendar-dots' }, { key: 'all', name: '全部', icon: 'list-checks' },
@@ -46,7 +47,7 @@ export function matchFilter(t, q = {}, T = today()) {
   if (q.category?.length && !q.category.includes(t.category || 'other')) return false;
   if (q.energy?.length && !q.energy.includes(t.energy || '')) return false;
   if (q.max && !(t.estimate && t.estimate <= q.max)) return false;
-  if (q.text && !`${t.title}\n${t.note || ''}\n${(t.tags || []).join(' ')}`.toLowerCase().includes(q.text.toLowerCase())) return false;
+  if (q.text && !has([t.title, t.note, ...(t.tags || [])], q.text)) return false;
   const d = dayOf(t), end = t.due || d;
   if (q.date === 'late' && !isLate(t, T)) return false;
   if (q.date === 'today' && !(end && end <= T)) return false;

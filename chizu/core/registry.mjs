@@ -40,10 +40,12 @@ export const kindInfo = (kind) => kinds.get(kind) || { kind, name: kind, icon: '
 export const routeOf = (o) => (o ? kindInfo(o.kind).route(o) : null);
 export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
 // 這個物件的內容能不能給 AI 看（設了密碼的、私密種類、使用者關掉的種類都不行）
-export function canShareWithAI(o) { if (!o || o.secret) return false; const own = settings.peek('ai.kinds', {})[o.kind]; return own === undefined ? !kindInfo(o.kind).private : !!own; }
+export function canShareWithAI(o) { if (!o || o.secret || store.veiled(o)) return false; const own = settings.peek('ai.kinds', {})[o.kind]; return own === undefined ? !kindInfo(o.kind).private : !!own; }
 // 沒有標題的，用內容的第一行當名字；設了密碼的不透露內容
 const firstLine = (s) => { const t = String(s || '').split('\n').map((l) => l.replace(/^[#>\-*+\s]+/, '').trim()).find(Boolean) || ''; return [...t].length > 40 ? [...t].slice(0, 40).join('') + '…' : t; };
-export const titleOf = (o) => (o?.title || '').trim() || (o && !o.secret && firstLine(kindInfo(o.kind).text?.(o))) || `未命名的${kindInfo(o?.kind).name}`;
+// 名稱到處都在用：一筆壞掉的資料（標題不是文字、少了欄位）不能讓整頁打不開
+const wordsOfKind = (o) => { try { return kindInfo(o.kind).text?.(o) || ''; } catch { return ''; } };
+export const titleOf = (o) => (store.veiled(o) && '鎖著的內容') || String(o?.title ?? '').trim() || (o && !o.secret && firstLine(wordsOfKind(o))) || `未命名的${kindInfo(o?.kind).name}`;
 
 // ---------- 工具 ----------
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };

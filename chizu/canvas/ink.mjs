@@ -1,6 +1,7 @@
 // 手繪筆畫（純函式）：把一串點變成有粗細變化的外框，以及橡皮擦、套索。
 // 存檔的點是平的陣列 [x, y, 筆壓, x, y, 筆壓, …]，抖動和筆壓在下筆當時就處理好，之後不管在哪台裝置畫出來都一樣。
 import { clamp, lerp, nearestOnSegment, inPolygon, pointsBox, round2, segmentCross } from './geom.mjs';
+import { unpackPoints } from './inkpack.mjs';
 
 export const BRUSHES = {
   pen: { label: '鋼筆', size: 4, thinning: 0.6, opacity: 1 },
@@ -10,7 +11,8 @@ export const BRUSHES = {
 };
 export const brushOf = (name) => BRUSHES[name] || BRUSHES.pen;
 
-export const toPoints = (flat) => { const out = []; for (let i = 0; i + 1 < flat.length; i += 3) out.push({ x: flat[i], y: flat[i + 1], p: flat[i + 2] ?? 0.5 }); return out; };
+// 手寫工作室存的是壓縮過的字串，兩種都讀得懂
+export const toPoints = (flat) => { if (typeof flat === 'string') return unpackPoints(flat); const out = []; for (let i = 0; i + 1 < flat.length; i += 3) out.push({ x: flat[i], y: flat[i + 1], p: flat[i + 2] ?? 0.5 }); return out; };
 export const toFlat = (pts) => pts.flatMap((p) => [round2(p.x), round2(p.y), Math.round((p.p ?? 0.5) * 100) / 100]);
 
 /** 下筆當時的整理：streamline 去抖動；沒有筆壓的裝置（滑鼠、手指）用速度模擬，畫快就細。

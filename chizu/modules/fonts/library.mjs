@@ -16,7 +16,7 @@ const weightOf = (f) => { const w = f.axes?.find((a) => a.tag === 'wght'); retur
 
 /** 把同一家族的檔案放在一起；內建的字體也排進來 */
 export function families() {
-  const map = new Map(); for (const f of store.all('font')) { const k = f.family || f.title; if (!map.has(k)) map.set(k, []); map.get(k).push(f); }
+  const map = new Map(); for (const f of store.all('font')) { const k = String(f.family || f.title || '沒有名字的字體'); if (!map.has(k)) map.set(k, []); map.get(k).push(f); }
   const own = [...map].map(([family, files]) => { files.sort((a, b) => a.weight - b.weight || a.italic - b.italic); const vf = files.find((f) => f.axes?.length); return { id: idOf(family), family, name: files[0].title, files, own: true, fav: files.some((f) => f.pinned), axes: vf?.axes || [], weights: [...new Set(files.map((f) => f.weight))], stack: `'${faceName(family)}', ${BACK}` }; });
   return [...own.sort((a, b) => b.fav - a.fav || a.name.localeCompare(b.name, 'zh-Hant')), ...FONTS.map((f) => ({ id: f.id, family: f.id, name: f.name, desc: f.desc, own: false, files: [], axes: [], weights: f.one ? [400] : [400, 500, 600], stack: f.stack || `'Inter', ${BACK}` }))];
 }

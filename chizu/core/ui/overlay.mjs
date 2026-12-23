@@ -53,8 +53,8 @@ export function popover(anchor, render, { width = 300, cls } = {}) { const l = o
 // 提示：undo:true 會在右邊放「復原」，復原剛剛那一步
 export function toast(text, { tone, icon, action, undo, ms = undo || action ? 6000 : 2600 } = {}) {
   const id = shortId(), step = undo ? (typeof undo === 'string' ? undo : store.lastTx) : null;
-  const act = step ? { label: '復原', run: () => { const l = store.undoStep(step); if (l) toast('已復原：' + l); } } : action;
-  toasts.value = [...toasts.peek().slice(-2), { id, text, tone, icon, act }]; const drop = () => { toasts.value = toasts.peek().map((t) => (t.id === id ? { ...t, out: true } : t)); setTimeout(() => { toasts.value = toasts.peek().filter((t) => t.id !== id); }, 220); };
+  const back = step && { label: '復原', run: () => { const l = store.undoStep(step); if (l) toast('已復原：' + l); } }, act = back || action, act2 = back && action;   // 兩個都給時並排：「復原」「再買一個」
+  toasts.value = [...toasts.peek().slice(-2), { id, text, tone, icon, act, act2 }]; const drop = () => { toasts.value = toasts.peek().map((t) => (t.id === id ? { ...t, out: true } : t)); setTimeout(() => { toasts.value = toasts.peek().filter((t) => t.id !== id); }, 220); };
   setTimeout(drop, ms); return drop;
 }
 
@@ -96,7 +96,7 @@ export function Overlays() {
   }, []);
   // out：同一個 l 只改了 closing，畫面不會自己重畫；多傳一個值，收起的動畫與「焦點還給原本的按鈕」才會發生
   return html`<div class="cz-over">${list.map((l) => (l.type === 'menu-pop' ? html`<div key=${l.id} class="cz-pop-w" onPointerDown=${(e) => { if (e.target === e.currentTarget) l.close(); }} onContextMenu=${(e) => { if (e.target === e.currentTarget) { e.preventDefault(); l.close(); } }}><${Pop} l=${l} out=${!!l.closing} /></div>` : html`<${Sheet} key=${l.id} l=${l} out=${!!l.closing} />`))}</div>
-  <div class="cz-toasts" role="status" aria-live="polite">${toasts.value.map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out')}>${(t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${t.act && html`<button type="button" onClick=${() => { t.act.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${t.act.label}</button>`}</div>`)}</div>`;
+  <div class="cz-toasts" role="status" aria-live="polite">${toasts.value.map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out')}>${(t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${[t.act, t.act2].map((a) => a && html`<button type="button" key=${a.label} onClick=${() => { a.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${a.label}</button>`)}</div>`)}</div>`;
 }
 // 全螢幕看圖：可左右換張、雙指縮放
 export function lightbox(items, start = 0) { return sheet(({ close }) => html`<${Light} items=${items} start=${start} close=${close} />`, { bare: true, size: 'full', cls: 'is-light', title: '看圖' }); }

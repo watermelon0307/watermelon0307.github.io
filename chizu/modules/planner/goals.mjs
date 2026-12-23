@@ -86,15 +86,15 @@ const leaves = (id, depth = 0) => (depth > 4 ? [] : childGoals(id).flatMap((k) =
 export function paceOf(g, T = today()) {
   const { from, to } = spanOf(g), p = progressOf(g);
   if (p.ratio >= 1) return { state: 'done', text: '完成了', tone: 'ok' };
-  if (p.empty) return { state: 'empty', text: '拆成幾步，就看得到什麼時候會到' };
+  if (p.empty) return { state: 'empty', text: '拆成幾步，就看得到什麼時候會到', short: '還沒拆成幾步' };
   if (T < from) return { state: 'wait', text: `${fmtShort(from)} 開始` };
   const { rows, total, unit } = wholeTrail(g), now = valueAt(rows, T), since = from > addDays(T, 1 - WINDOW) ? from : addDays(T, 1 - WINDOW), days = diffDays(since, T) + 1, gained = now - valueAt(rows, addDays(since, -1));
-  if (days < 3 || (gained <= 0 && days < 14)) return { state: 'early', text: '再記幾天，就看得出速度' };
-  if (gained <= 0) return { state: 'still', text: '最近兩週沒有動', late: null };
+  if (days < 3 || (gained <= 0 && days < 14)) return { state: 'early', text: '再記幾天，就看得出速度', short: '' };
+  if (gained <= 0) return { state: 'still', text: '最近兩週沒有動', short: '兩週沒有動', late: null };
   const perDay = gained / days, left = Math.max(0, total - now), eta = addDays(T, Math.ceil(left / perDay)), late = diffDays(to, eta), perWeek = perDay * 7;
   const speed = `一週約 ${neat(perWeek)}${unit === '%' ? '%' : ' ' + unit}`;
-  if (late > 0) return { state: 'late', eta, late, perWeek, perDay, speed, reachable: now + perDay * Math.max(0, diffDays(T, to)), text: `照現在的速度 ${fmtShort(eta)} 會到，比預定晚 ${late} 天`, tone: 'warn' };
-  return { state: 'on', eta, late, perWeek, perDay, speed, text: `照現在的速度 ${fmtShort(eta)} 會到`, tone: 'ok' };
+  if (late > 0) return { state: 'late', eta, late, perWeek, perDay, speed, reachable: now + perDay * Math.max(0, diffDays(T, to)), text: `照現在的速度 ${fmtShort(eta)} 會到，比預定晚 ${late} 天`, short: `會晚 ${late} 天`, tone: 'warn' };
+  return { state: 'on', eta, late, perWeek, perDay, speed, text: `照現在的速度 ${fmtShort(eta)} 會到`, short: `${fmtShort(eta)} 會到`, tone: 'ok' };
 }
 /** 會晚的時候可以怎麼選。只給選擇，不替人決定 */
 export function choicesFor(g, pace = paceOf(g)) {

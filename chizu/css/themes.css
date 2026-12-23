@@ -86,6 +86,7 @@ html[data-theme=glass][data-mode=dark][data-glass=off] { --side: #12131b; --surf
 /* 瑞士極簡：黑白、方正、沒有影子，選到的用墨色 */
 [data-theme=plain] { --accent-ink: #fff; --accent-2: #6e6b67; --accent-soft: #ececea; --accent-line: #1d1c1b; --focus: #1d1c1b; --cheese-ink: #1d1c1b; --r-s: 3px; --r-b: 4px; --r-m: 5px; --r-l: 6px; --r-xl: 8px; --r-full: 4px; --sh-1: none; --sh-2: none; --line: rgba(29, 28, 27, .28); --line-2: rgba(29, 28, 27, .14); --w-t: 700; }
 [data-theme=plain][data-mode=dark] { --accent: #f3f2ef; --accent-ink: #161615; --accent-2: #a5a29d; --accent-soft: #2d2c2b; --accent-line: #d9d7d3; --focus: #f3f2ef; --cheese: #f3f2ef; --cheese-ink: #f3f2ef; --cheese-soft: #2d2c2b; --line: rgba(255, 255, 255, .28); --line-2: rgba(255, 255, 255, .15); }
+[data-theme=plain][data-mode=dark] .cz-tg.is-on i::after { background: var(--accent-ink); }
 
 /* 賽博芝芝：夜裡是霓虹黃配青色細線，標題用等寬字 */
 [data-theme=cyber] { --f-title: 'JetBrains Mono', 'Noto Sans TC', -apple-system, 'PingFang TC', 'Noto Sans CJK TC', 'Microsoft JhengHei', monospace; --r-s: 4px; --r-b: 6px; --r-m: 8px; --r-l: 10px; --r-xl: 12px; --accent-line: #0b7388; --accent-soft: #fff6c4; --ai: #a98bf0; }

@@ -30,6 +30,12 @@ test('告訴芝芝', { timeout: 120000 }, async (t) => {
     await t.test('「今天的筆記」照日子列出來；沒有的就說沒有', async () => { const a = await count(); await say('今天的筆記'); await panel.getByText(/今天的筆記有 \d+ 筆/).waitFor(); await say('上個月的筆記'); await panel.getByText('上個月的筆記：一筆都沒有').waitFor(); assert.deepEqual(diff(a, await count()), {}); });
     await t.test('要寫內容但沒有模型：照實說，可以先開一則空白筆記', async () => { const a = await count(); await say('寫一篇關於遊戲開發的筆記'); await panel.getByText('要我寫內容，得先接上一個模型').waitFor(); await panel.getByRole('button', { name: '開一則空白筆記' }).click(); await p.waitForTimeout(500); assert.deepEqual(diff(a, await count()), { note: 1 }); assert.equal((await last('note')).title, '遊戲開發'); });
     await t.test('打簡體也一樣', async () => { const a = await count(); await say('把明天的读书会改到后天'); await panel.getByText('沒有找到「明天的读书会」').waitFor(); await panel.getByRole('button', { name: '不用', exact: true }).click(); assert.deepEqual(diff(a, await count()), {}); });
+    await t.test('少了日期：在小視窗裡選一天就好', async () => {
+      const a = await count(); await say('倒數生日'); const cap = p.locator('.sh-cap'); await cap.getByText('是哪一天？').waitFor(); assert.equal(await cap.getByRole('button', { name: '先選日期' }).isDisabled(), true); await cap.getByRole('button', { name: '是哪一天？' }).click(); await p.locator('.cz-pick').getByRole('button', { name: '這週末' }).click(); await cap.getByRole('button', { name: '存下' }).click(); await cap.waitFor({ state: 'detached' }); assert.deepEqual(diff(a, await count()), { countdown: 1 }); assert.equal((await last('countdown')).title, '生日');
+    });
+    await t.test('約人沒說時間：選了日期就加得進去，不會自己編一個時刻', async () => {
+      const a = await count(); await say('約小安吃飯'); const cap = p.locator('.sh-cap'); await cap.getByText('哪一天？').waitFor(); await cap.getByRole('button', { name: '明天', exact: true }).click(); assert.equal(await cap.getByRole('button', { name: '先選時間' }).isDisabled(), true); await cap.getByRole('button', { name: '整天' }).click(); await cap.getByRole('button', { name: '存下' }).click(); await cap.waitFor({ state: 'detached' }); assert.deepEqual(diff(a, await count()), { event: 1 }); const e = await last('event'); assert.match(e.title, /小安/); assert.equal(e.allDay, true);
+    });
     await t.test('倒數 100 天', async () => { const a = await count(); await say('倒數 100 天考試'); await p.waitForTimeout(700); assert.deepEqual(diff(a, await count()), { countdown: 1 }); assert.equal((await last('countdown')).title, '考試'); });
     assert.deepEqual(p.errors.filter((e) => !/404/.test(e)), []); void fresh;
   });

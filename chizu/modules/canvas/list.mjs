@@ -10,6 +10,7 @@ import { STARTS, GROUPS } from './starts.mjs';
 import { Thumb } from './thumb.mjs';
 import { docText } from './doc.mjs';
 import { copyCanvas, removeCanvas } from './bars.mjs';
+import { has } from '../../core/find.mjs';
 
 const made = new Map(), docOf = (s) => { if (!made.has(s.id)) made.set(s.id, s.make()); return made.get(s.id); };
 const StartCard = ({ st, onPick }) => html`<button type="button" class="cn-start" onClick=${() => onPick(st)}><${Thumb} doc=${docOf(st)} px=${200} /><b>${st.name}</b></button>`;
@@ -30,7 +31,7 @@ export function Item({ o }) {
 }
 export default function CanvasList() {
   const [q, set] = useState(''), all = store.all('canvas'), pane = usePane();
-  const list = useMemo(() => { const t = q.trim().toLowerCase(); return all.filter((o) => o.mode !== 'embed' && (!t || titleOf(o).toLowerCase().includes(t) || docText(o.doc).toLowerCase().includes(t))).sort((a, b) => !!b.pinned - !!a.pinned || b.updatedAt.localeCompare(a.updatedAt)); }, [all, q]), [n, end] = useMore(list.length, 36);
+  const list = useMemo(() => { const t = q.trim().toLowerCase(); return all.filter((o) => o.mode !== 'embed' && (!t || has([titleOf(o), docText(o.doc)], t))).sort((a, b) => !!b.pinned - !!a.pinned || b.updatedAt.localeCompare(a.updatedAt)); }, [all, q]), [n, end] = useMore(list.length, 36);
   const start = (st) => openNew(st), more = () => [{ label: '匯入檔案', icon: 'folder-input', run: importFile }, { label: '加入另一台的畫布', icon: 'users', run: () => import('./together.mjs').then((m) => m.joinLive()) }, { label: '流程室', icon: 'tree-structure', run: () => pane.go('#/flowroom') }];
   if (!all.length) return html`<${Page} title="畫布" wide more=${more}><div class="cn-first"><${Chizu} state="idle" size=${92} /><div><h2>想從哪裡開始？</h2><p>挑一種版面直接改字，或從空白畫起。</p></div></div><${Starts} onPick=${start} /></${Page}>`;
   return html`<${Page} title="畫布" wide actions=${html`<${Btn} kind="primary" icon="plus" onClick=${newCanvas}>新增畫布</${Btn}>`} more=${more}>${all.length > 6 && html`<div class="cn-search"><${Search} value=${q} onInput=${set} placeholder="找畫布，也會找畫布裡的字" /></div>`}${list.length ? html`<div class="cn-list">${list.slice(0, n).map((o) => html`<${Item} key=${o.id} o=${o} />`)}</div><i ref=${end} />` : html`<${Empty} icon="search" title="沒有找到" text="換一個字試試" />`}</${Page}>`;

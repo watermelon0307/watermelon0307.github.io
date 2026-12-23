@@ -32,7 +32,7 @@ export const dayText = (o) => leftText(dateOf(o.startAt));
 /** 自習室就是專注計時，由專注模組負責。它的工具收哪些欄位就給哪些；還沒有工具就打開專注頁 */
 export async function startFocus({ minutes = 25, taskId, title, courseId }) {
   const t = tools.get('start_focus'), to = '#/focus?' + new URLSearchParams(Object.entries({ start: minutes, task: taskId, title }).filter(([, v]) => v)); if (!t || !isOn('focus')) return go(to);
-  const all = { minutes, taskId, title, courseId, category: 'study' }, known = Object.keys(t.params?.properties || {}); try { await runTool('start_focus', Object.fromEntries(Object.entries(all).filter(([k, v]) => v != null && known.includes(k))), { source: 'user' }); go('#/focus'); } catch (e) { toast(e.message, { tone: 'bad' }); }
+  const all = { minutes, task: taskId, taskId, title, courseId }, known = Object.keys(t.params?.properties || {}); try { await runTool('start_focus', Object.fromEntries(Object.entries(all).filter(([k, v]) => v != null && known.includes(k))), { source: 'user' }); go('#/focus'); } catch (e) { toast(e.message, { tone: 'bad' }); }
 }
 /** 待在這一頁讀書的時間：切到別的分頁、五分鐘沒有動作就不算。離開時記成一筆，不到一分鐘不記 */
 export function useStudyClock(info) {

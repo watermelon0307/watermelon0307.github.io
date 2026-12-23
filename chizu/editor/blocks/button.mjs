@@ -10,6 +10,7 @@ import { DateField } from '../../core/ui/pickers.mjs';
 import { sheet, confirm, toast } from '../../core/ui/overlay.mjs';
 import { defineBlock } from '../registry.mjs';
 import { Box, Tool } from './kit.mjs';
+import { has, foldText } from '../../core/find.mjs';
 
 // ── 執行 ──
 const PLACES = { 今天: () => today(), 現在: () => hm(), 這篇: (id) => { const o = store.peek(id); return o ? titleOf(o) : ''; } };
@@ -36,10 +37,11 @@ function ButtonBlock({ block, update, api, readOnly, selected }) {
 }
 
 // ── 設定 ──
-const labelOf = (p, k) => String(p?.title || p?.description || k).split(/[。，；：（(\n]/)[0].slice(0, 24) || k;
+// 說明是寫給模型看的，尾巴常帶格式（HH:mm、YYYY-MM-DD），給人看的時候拿掉
+const labelOf = (p, k) => String(p?.title || p?.description || k).split(/[。，；：（(\n]/)[0].replace(/\s*(?:HH:mm|YYYY-MM-DD(?:THH:mm)?|ISO|例如).*$/, '').slice(0, 24) || k;
 // 工具的說明是寫給模型看的：只留第一句，提到參數或別的工具名稱的就不顯示
 const plain = (t) => { const s = String(t.desc || '').split(/[。；\n]/)[0].split(/[（(]/)[0].trim(); return /[a-z]+[_A-Z]|\b[a-z]{2,}\b.*[：:]|使用者|用戶/.test(s) || s.length > 46 ? '' : s; };
-const rank = (t, w) => { const name = t.title.toLowerCase(); return name.startsWith(w) ? 3 : name.includes(w) ? 2 : `${t.desc || ''} ${t.keywords || ''}`.toLowerCase().includes(w) ? 1 : 0; };
+const rank = (t, w) => { const name = foldText(t.title), k = foldText(w); return name.startsWith(k) ? 3 : name.includes(k) ? 2 : has([t.desc, t.keywords], w) ? 1 : 0; };
 function Setup({ block, close }) {
   const [label, setLabel] = useState(block.label || ''), [name, setName] = useState(block.action?.tool || ''), [args, setArgs] = useState(block.action?.args || {}), [q, setQ] = useState(''), tool = tools.get(name);
   const list = useMemo(() => toolList().filter((t) => !t.hidden), []), hits = useMemo(() => { const w = q.trim().toLowerCase(); return w ? list.map((t) => ({ t, n: rank(t, w) })).filter((x) => x.n).sort((a, b) => b.n - a.n).map((x) => x.t) : list; }, [q]);

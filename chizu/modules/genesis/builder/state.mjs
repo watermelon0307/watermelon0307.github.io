@@ -3,7 +3,7 @@ import { signal, batch, untracked } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { snapshot } from '../../../core/versions.mjs';
 import { toast } from '../../../core/ui.mjs';
-import { specOf, saveSpec, screens, screenOf, findNode, walkApp, updateNode, removeNodes, insertNodes, moveNodes, duplicateNode, nudgeNode, freshIds, makeNode, compOf, list, nodeId, defaultsOf } from '../../../genesis/index.mjs';
+import { specOf, saveSpec, screens, screenOf, findNode, updateNode, removeNodes, insertNodes, moveNodes, duplicateNode, nudgeNode, freshIds, makeNode, compOf, list, nodeId, defaultsOf } from '../../../genesis/index.mjs';
 
 const KEEP = 120, HEAD = ['title', 'icon', 'color', 'desc'];
 const editors = new Map();
@@ -28,7 +28,7 @@ export class Editor {
     const spec = this.peek(), next = typeof fn === 'function' ? fn(spec) : fn; if ((!next || next === spec) && !head) return false; if (!this.kept) { this.kept = true; snapshot(this.id, '開始編輯前').catch(() => {}); }
     const last = this.past.peek().at(-1), same = key && last?.key === key && Date.now() - last.at < 1200; if (same) last.at = Date.now(); else this.past.value = [...this.past.peek().slice(-KEEP + 1), this.#now(label, key)]; this.next.value = []; this.#write({ spec: next || spec, ...head }, label); return true;
   }
-  #step(from, to, say) { const l = from.peek(), s = l.at(-1); if (!s) return; batch(() => { to.value = [...to.peek(), this.#now(s.label)]; from.value = l.slice(0, -1); this.#write({ ...s, spec: this.#keep(s.spec) }, `${say}${s.label}`); this.#settle(); }); toast(`${say}「${s.label}」`, { ms: 1400 }); }
+  #step(from, to, say) { const l = from.peek(), s = l.at(-1); if (!s) return; batch(() => { to.value = [...to.peek(), this.#now(s.label)]; from.value = l.slice(0, -1); this.#write({ ...s, spec: this.#keep(s.spec) }, `${say}${s.label}`); this.#settle(); }); this.hush?.(); this.hush = toast(`${say}「${s.label}」`, { ms: 1400 }); }
   undo() { this.#step(this.past, this.next, '復原'); } redo() { this.#step(this.next, this.past, '重做'); }
   /** 會動到資料表或流程的改動：連真的資料庫一起改，並先留一份版本 */
   async save(fn, label, o = {}) { const spec = this.peek(), next = typeof fn === 'function' ? fn(spec) : fn; if (!next || next === spec) return null; const before = this.#now(label); const app = await saveSpec(this.id, next, { label, ...o }); this.past.value = [...this.past.peek().slice(-KEEP + 1), before]; this.next.value = []; this.#settle(); return app; }
@@ -75,4 +75,3 @@ export const screenName = (spec, o) => (String(o?.title || '').includes('{{') ? 
 export const screenList = (spec) => screens(spec).map((s) => ({ ...s.o, kind: s.kind, label: screenName(spec, s.o) }));
 /** 元件在清單裡叫什麼：自己取的名字、上面的字，都沒有就叫種類 */
 export function labelOf(n) { if (!n) return ''; if (n.name) return n.name; const said = [n.props?.text, n.props?.title, n.props?.label].map((v) => String(v || '').replace(/\{\{.*?\}\}/g, '…').trim()).find((v) => /[^…\s・:：/|()（）-]/.test(v)); return said ? said.slice(0, 24) : compOf(n.type)?.name || n.type || ''; }
-export { walkApp };

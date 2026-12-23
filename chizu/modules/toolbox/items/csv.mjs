@@ -4,6 +4,7 @@ import { Btn, IconBtn, Icon, Search, Toggle, Select, menu, toast, download } fro
 import { parseDelimited, toDelimited, detectDelimiter } from '../../../calc/csv.mjs';
 import { detectTable, csvToJson, jsonToRows, readJson } from '../../../calc/data.mjs';
 import { Code, DropZone, useKept, readText, copy } from '../parts.mjs';
+import { has } from '../../../core/find.mjs';
 
 const DELIMS = [{ v: ',', label: '逗號' }, { v: '\t', label: 'Tab' }, { v: ';', label: '分號' }, { v: '|', label: '直線 |' }];
 /** JSON、CSV、TSV、從網頁或 Excel 複製來的表格，都變成一列一列 */
@@ -19,7 +20,7 @@ export function Csv() {
   const open = async (files) => { const f = files[0]; try { if (/\.xlsx$/i.test(f.name)) { const { fromXLSX, Book } = await import('../../../calc/sheet.mjs'), s = new Book(await fromXLSX(new Uint8Array(await f.arrayBuffer()))).sheets[0], b = s.bounds(), rows = Array.from({ length: b.r2 + 1 }, (_, r) => Array.from({ length: b.c2 + 1 }, (_, c) => s.textAt(r, c))); setTable({ rows, header: true, delimiter: ',', name: f.name }); } else { const t = await readText(f); take(t.text, f.name, t.encoding); } } catch (e) { toast(e.message || '這個檔案打不開', { tone: 'bad' }); } };
   const width = useMemo(() => (table ? table.rows.reduce((m, r) => Math.max(m, r.length), 0) : 0), [table]), head = table ? (table.header ? table.rows[0] : Array.from({ length: width }, (_, i) => `第 ${i + 1} 欄`)) : [];
   const body = useMemo(() => {
-    if (!table) return []; const w = q.trim().toLowerCase(); let list = (table.header ? table.rows.slice(1) : table.rows).filter((r) => !w || r.some((c) => String(c ?? '').toLowerCase().includes(w)));
+    if (!table) return []; const w = q.trim().toLowerCase(); let list = (table.header ? table.rows.slice(1) : table.rows).filter((r) => !w || r.some((c) => has(c == null ? '' : String(c), w)));
     if (sort) { const num = (v) => { const x = Number(String(v ?? '').replace(/[,$%\s]/g, '')); return String(v ?? '').trim() && Number.isFinite(x) ? x : null; }, order = new Intl.Collator('zh-Hant-TW', { numeric: true }); list = [...list].sort((a, b) => { const x = num(a[sort.i]), y = num(b[sort.i]); return (x !== null && y !== null ? x - y : order.compare(String(a[sort.i] ?? ''), String(b[sort.i] ?? ''))) * sort.dir; }); }
     return list;
   }, [table, q, sort]);

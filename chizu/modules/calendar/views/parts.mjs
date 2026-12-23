@@ -11,6 +11,7 @@ import { zonedToISO, isoToZoned } from '../../../cal/tz.mjs';
 import { openEvent, moveEvent, eventMenu } from '../open.mjs';
 import { justSwiped } from '../drag.mjs';
 import { dayNote, dayWords, habitsOn, habitDone } from '../layers.mjs';
+import { measureOf, valueOn, targetOf, unitOf, setValue, tap } from '../../habits/logic.mjs';
 import { pieceOn } from './lay.mjs';
 
 // ---------- 時間的寫法 ----------
@@ -30,7 +31,7 @@ export function openItem(item, el) {
   if (item.type === 'event' || item.type === 'block') openEvent(item.occ, el);
   else if (item.type === 'due') menu(el, dueMenu(item.task), { title: item.title });
   else if (item.type === 'stack') popover(el, ({ close }) => html`<div class="cv-stack"><h4>${item.title}</h4>${item.items.map((i) => html`<${Line} key=${i.key} item=${i} date=${i.from} onOpen=${(e) => { close(); setTimeout(() => openItem(i, e), 60); }} />`)}</div>`, { width: 320 });
-  else if (item.type === 'birthday') openObject(item.person);
+  else if (item.type === 'birthday' || item.type === 'mark') openObject(item.person || item.mark);
   else go('#/habits');
 }
 const finish = (t) => { const on = isTaskOpen(t); setTaskDone(t.id, on); toast(on ? `完成「${titleOf(t)}」` : '改回還沒完成', { undo: true, icon: on ? 'circle-check' : 'undo-2' }); };
@@ -86,12 +87,13 @@ if (typeof addEventListener === 'function') addEventListener('pointerdown', (e) 
 export const byTouch = () => touching;
 
 /** 月曆格子裡的一行：整天是長條，有時刻的是淡底加左邊色線，待辦前面有勾選圈 */
-export function Chip({ item, left, right, time, style, class: c }) {
+export function Chip({ item, left, right, time, note, style, class: c }) {
   const p = press(item);
-  return html`<div ...${p} class=${cx('cv-chip', toneClass(item), item.wide && 'is-wide', left && 'has-left', right && 'has-right', canMove(item) && 'can-move', c)} style=${{ ...p.style, ...style }}>${isTask(item) ? html`<${Tick} item=${item} />` : item.icon && html`<${Icon} n=${item.icon} />`}${time && item.s != null && !isTask(item) && html`<time>${hhmm(item.s)}</time>`}<span>${item.title}</span>${item.note && html`<small>${item.note}</small>`}${canMove(item) && item.wide && html`${!left && html`<i data-edge="start" />`}${!right && html`<i data-edge="end" />`}`}</div>`;
+  return html`<div ...${p} class=${cx('cv-chip', toneClass(item), item.wide && 'is-wide', left && 'has-left', right && 'has-right', canMove(item) && 'can-move', c)} style=${{ ...p.style, ...style }}>${isTask(item) ? html`<${Tick} item=${item} />` : item.icon && html`<${Icon} n=${item.icon} />`}${time && item.s != null && !isTask(item) && html`<time>${hhmm(item.s)}</time>`}<span>${item.title}</span>${note && item.note && html`<small>${item.note}</small>`}${canMove(item) && item.wide && html`${!left && html`<i data-edge="start" />`}${!right && html`<i data-edge="end" />`}`}</div>`;
 }
 /** 日期旁的農曆、節日 */
-export function DayNote({ date }) { const n = dayNote(date); return n && html`<small class=${cx('cv-note', 'k-' + n.kind)}>${n.text}</small>`; }
+const BRIEF = { 和平紀念日: '二二八', 白色情人節: '白情人' };                      // 手機的一格只放得下四個字
+export function DayNote({ date, brief }) { const n = dayNote(date); return n && html`<small class=${cx('cv-note', 'k-' + n.kind)}>${(brief && BRIEF[n.text]) || n.text}</small>`; }
 
 // ---------- 那一天的清單 ----------
 function whenOf(item, date) {
@@ -116,11 +118,11 @@ export function DayList({ ctx, date, short }) {
     ${bars.length > 0 && html`<div class="cv-bars">${bars.map((i) => html`<${Line} key=${i.key} item=${i} date=${date} />`)}</div>`}
     ${timed.map((i, k) => html`${mark && k === at && html`<${NowMark} key="now" />`}<${Line} key=${i.key} item=${i} date=${date} />`)}${mark && at < 0 && html`<${NowMark} key="now" />`}
     ${dues.length > 0 && html`<h3>待辦</h3>${dues.map((i) => html`<${Line} key=${i.key} item=${i} date=${date} />`)}`}
-    ${habits.length > 0 && html`<h3>習慣</h3><div class="cv-hb">${habits.map((h) => html`<button type="button" key=${h.id} class=${cx(habitDone(h, date) && 'is-on')} aria-pressed=${habitDone(h, date)} onClick=${() => logHabit(h, date)}><${Icon} n=${h.icon || 'sprout'} /><span>${titleOf(h)}</span>${h.target > 1 && html`<small>${h.logs?.[date] || 0}/${h.target}</small>`}</button>`)}</div>`}
+    ${habits.length > 0 && html`<h3>習慣</h3><div class="cv-hb">${habits.map((h) => html`<button type="button" key=${h.id} class=${cx(habitDone(h, date) && 'is-on')} aria-pressed=${habitDone(h, date)} onClick=${() => logHabit(h, date)}><${Icon} n=${h.icon || 'sprout'} /><span>${titleOf(h)}</span>${measureOf(h) !== 'check' && html`<small>${valueOn(h, date)}/${targetOf(h)} ${unitOf(h)}</small>`}</button>`)}</div>`}
     ${!list.length && html`<p class="cv-none">${date < today() ? '這天沒有紀錄。' : '這天還沒有安排。'}</p>`}
     ${ctx.canAdd && html`<button type="button" class="cv-add" onClick=${(e) => ctx.add({ date }, e.currentTarget)}><${Icon} n="plus" />加日程</button>`}</div>`;
 }
-function logHabit(h, date) { const n = h.logs?.[date] || 0, full = n >= h.target; store.update(h.id, { logs: { ...h.logs, [date]: full && h.target === 1 ? 0 : n + 1 } }, { label: `記一次「${titleOf(h)}」`, merge: 'habit' + h.id }); }
+const logHabit = (h, date) => (measureOf(h) === 'time' ? setValue(h.id, date, habitDone(h, date) ? 0 : targetOf(h)) : tap(h, date));   // 時間型的點一下就算做完
 
 // ---------- 還沒排的待辦 ----------
 export function unplanned() { const t = today(), tz = calTz(); return store.all('task', { archived: false }).filter((x) => isTaskOpen(x) && !x.repeat && (!x.plannedAt || isoToZoned(x.plannedAt, tz)?.date < t)).slice().sort(byUrgency); }
@@ -129,7 +131,8 @@ function Loose({ t }) {
   const sub = [t.due && `${fmtRelDay(t.due)}到期`, t.estimate && fmtDuration(t.estimate), t.plannedAt && '上次沒做完'].filter(Boolean).join('・');
   return html`<div class="cv-loose" ref=${ref}><${Tick} item=${{ task: t, title: titleOf(t) }} /><button type="button" class="cv-loose-t" onClick=${() => !justDragged() && openObject(t)}><b>${titleOf(t)}</b>${sub && html`<small class=${cx(t.due && t.due < today() && 'is-late')}>${sub}</small>`}</button><${IconBtn} n="calendar-plus" size="s" label=${`把「${titleOf(t)}」排進時間`} onClick=${(e) => planMenu(t, e.currentTarget)} /></div>`;
 }
-export function Backlog({ max = 30 }) {
-  const all = unplanned(); return html`<section class="cv-bk"><header><h3>還沒排的待辦</h3>${all.length > 0 && html`<small>${all.length}</small>`}</header>${all.length ? html`<p class="cv-hint">拖到日曆上，就排進那個時間。</p>${all.slice(0, max).map((t) => html`<${Loose} key=${t.id} t=${t} />`)}${all.length > max && html`<${Btn} size="s" kind="plain" iconEnd="chevron-right" onClick=${() => go('#/tasks')}>看全部 ${all.length} 件</${Btn}>`}` : html`<p class="cv-none">都排好了。</p>`}</section>`;
+/** bare：放在小視窗裡，標題寫在視窗上，也沒有日曆可以拖 */
+export function Backlog({ max = 30, bare }) {
+  const all = unplanned(); return html`<section class="cv-bk">${!bare && html`<header><h3>還沒排的待辦</h3>${all.length > 0 && html`<small>${all.length}</small>`}</header>`}${all.length ? html`<p class="cv-hint">${bare ? '點右邊的日曆，選要排在什麼時候。' : '拖到日曆上，就排進那個時間。'}</p>${all.slice(0, max).map((t) => html`<${Loose} key=${t.id} t=${t} />`)}${all.length > max && html`<${Btn} size="s" kind="plain" iconEnd="chevron-right" onClick=${() => go('#/tasks')}>看全部 ${all.length} 件</${Btn}>`}` : html`<p class="cv-none">都排好了。</p>`}</section>`;
 }
 export const isOffDay = (d) => weekday(d) > 5;

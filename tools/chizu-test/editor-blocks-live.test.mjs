@@ -73,10 +73,16 @@ test('特殊區塊實際操作', { timeout: 58000 }, async (t) => {
     });
 
     await t.test('按鈕執行工具、投票計票、沒有模型的 AI 摘要用原文', async () => {
-      const ed = await start([P('五月三日之前要把機票訂好，預算兩萬五千元。飯店還沒決定，先看淺草附近。'), P('網卡記得買七天的版本。行李限重二十三公斤，不要帶太多書。'), P('最後一天下午四點的飛機，中午前要離開市區。'), { type: 'poll', question: '去哪', options: [{ text: '山', votes: 0 }, { text: '海', votes: 0 }] }, { type: 'ai', mode: 'summary' }]);
+      const ed = await start([P('五月三日之前要把機票訂好，預算兩萬五千元。飯店還沒決定，先看淺草附近。'), P('網卡記得買七天的版本。行李限重二十三公斤，不要帶太多書。'), P('最後一天下午四點的飛機，中午前要離開市區。'), { type: 'poll', question: '去哪', options: [{ text: '山', votes: 0 }, { text: '海', votes: 0 }] }, { type: 'ai', mode: 'summary' }, { type: 'button', label: '加網卡', action: { tool: 'create_task', args: { title: '買網卡 {今天}' } } }]);
+      await at('.eb-btn .cz-btn').click(); const made = () => page.evaluate(async () => (await import('/chizu/core/store.mjs')).store.all('task').map((t) => t.title)); for (let i = 0; i < 20 && !(await made()).length; i++) await wait(100); assert.match((await made())[0] || '', /^買網卡 \d{4}-\d\d-\d\d$/);
       await at('.eb-poll-b').nth(1).click(); await at('.eb-poll-b').nth(1).click(); assert.equal((await ed.blocks())[3].options[1].votes, 2);
       await at('.eb-ai .is-ai').click(); await page.waitForFunction(() => window.lab.blocks[4].result, null, { timeout: 8000 }); const ai = (await ed.blocks())[4]; assert.equal(ai.by, 'text'); assert.match(ai.result, /^- /);
       await at('.eb-ai-f .eb-t:has-text("變成一般內容")').click(); await wait(80); assert.ok((await ed.blocks()).slice(4).every((b) => b.type !== 'ai'));
+    });
+    await t.test('表單：在文章裡直接填，回覆收得到', async () => {
+      const id = await page.evaluate(async () => { const m = await import('/chizu/modules/forms/model.mjs'); return m.createForm({ title: '聚餐報名', questions: [{ ...m.newQuestion('short'), id: 'q1', title: '你的名字', required: true }] }).id; });
+      await start([{ type: 'form', formId: id }]); await at('.eb-fm .cz-btn').click(); await page.locator('.cz-sheet .ff-q input').fill('小芝'); await page.locator('.cz-sheet .ff-btn').click(); await page.waitForSelector('.cz-sheet .ff-done', { timeout: 8000 });
+      const got = await page.evaluate(async (id) => { const { store } = await import('/chizu/core/store.mjs'), { rowsOf } = await import('/chizu/modules/forms/model.mjs'); return JSON.stringify(rowsOf(store.get(id))); }, id); assert.equal(JSON.parse(got).length, 1); assert.match(got, /小芝/); await key('Escape'); await wait(300);
     });
     await t.test('圖表：一邊填一邊畫，填到一半小表格不會收起來，也不會少掉空的列', async () => {
       const ed = await start([{ type: 'chart' }]); await at('.eb-dg input[data-p="0:0"]').click(); await page.keyboard.insertText('一月'); await key('Tab'); await page.keyboard.insertText('12'); await key('Enter'); await page.keyboard.insertText('20'); await page.waitForSelector('#lab .eb-pic svg', { timeout: 8000 });

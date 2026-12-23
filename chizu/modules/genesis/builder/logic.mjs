@@ -3,7 +3,7 @@ import { html, useState } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
 import { usePane } from '../../../core/router.mjs';
 import { fmtShort, timeOf } from '../../../core/time.mjs';
-import { Icon, IconBtn, Btn, Seg, Field, Input, Select, Toggle, Note, Search, EditText, menu, confirm, toast } from '../../../core/ui.mjs';
+import { Icon, IconBtn, Btn, Seg, Field, Input, Select, Toggle, Note, Search, menu, confirm, toast } from '../../../core/ui.mjs';
 import { setEnabled, describeTrigger, nextRuns, normalize as normalizeFlow, runFlow } from '../../../flow/index.mjs';
 import { compOf, walk, list, uniqueId, patchScreen, patchIn, eachStep, walkSteps } from '../../../genesis/index.mjs';
 import { EventSteps, setEvent, Fold } from './props.mjs';
@@ -52,4 +52,3 @@ export function Flows({ ed }) {
   return html`<div class="gb-page"><div class="gb-page-in"><p class="gb-dim">時間到了、資料改了就自動做。芝芝開著的時候才會跑；關著時錯過的，下次打開會問要不要補跑。</p>${rows.length > 0 && html`<div class="gb-flows">${rows.map((r) => html`<article key=${r.a.id}><span class="gb-flow-i"><${Icon} n="workflow" /></span>${r.f && !r.f.deletedAt ? html`<a href=${'#/flow/edit/' + r.f.id}><b>${r.f.title || r.a.name}</b><small>${names(r.f)}${when(r.f) ? `・${when(r.f)}` : ''}</small></a><${Toggle} on=${!!r.f.enabled} label=${`打開${r.a.name}`} onChange=${(on) => flip(r.f, on)} />` : html`<span class="gb-flow-t"><b>${r.a.name}</b><small>原本的流程不見了</small></span><${Btn} size="s" onClick=${() => ed.save((s) => ({ ...s, automations: s.automations.map((x) => (x.id === r.a.id ? { ...x } : x)) }), '重建流程').catch((e) => toast(e.message, { tone: 'bad' }))}>重建</${Btn}>`}<${IconBtn} n="ellipsis" label=${`${r.a.name}的更多`} onClick=${(e) => more(e, r)} /></article>`)}</div>`}
     <section class="gb-group"><h3>${rows.length ? '再加一條' : '從這些開始'}</h3><div class="gb-recipes">${recipes(spec).map((r) => html`<button type="button" key=${r.name} onClick=${() => add(r)}><${Icon} n=${r.icon} /><span><b>${r.name}</b><small>${r.sub}</small></span><${Icon} n="plus" /></button>`)}</div>${!spec.tables.some((t) => !t.kind) && html`<${Note} icon="database">先到「資料」建一張資料表，就能在資料變動時自動做事。</${Note}>`}</section></div></div>`;
 }
-export { EditText };

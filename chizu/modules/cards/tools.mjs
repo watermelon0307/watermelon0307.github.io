@@ -8,9 +8,10 @@ import { openReview } from './session.mjs';
 import { readTable, guessRoles, toSpecs } from './table.mjs';
 import { nowISO, addDays } from '../../core/time.mjs';
 import { go, link } from '../../core/router.mjs';
+import { has } from '../../core/find.mjs';
 
 const clean = (t) => String(t || '').trim().replace(/^(?:請|麻煩|幫我|可以)+/, '').replace(/[。.!！?？]+$/, '').trim();
-const deckNamed = (name) => { const s = String(name || '').trim().replace(/(?:的)?(?:牌組|卡組|卡片)$/, '').toLowerCase(), t = tree(); return s ? decks().find((d) => d.title.toLowerCase() === s || t.path(d.id).toLowerCase() === s) || decks().find((d) => d.title.toLowerCase().includes(s)) || null : null; };
+const deckNamed = (name) => { const s = String(name || '').trim().replace(/(?:的)?(?:牌組|卡組|卡片)$/, '').toLowerCase(), t = tree(); return s ? decks().find((d) => d.title.toLowerCase() === s || t.path(d.id).toLowerCase() === s) || decks().find((d) => has(d.title, s)) || null : null; };
 const INTO = /(?:，|,|\s)*(?:放進|加到|存到|放到|到)\s*[「『]?([^「」『』，,\n]{1,30}?)[」』]?\s*(?:牌組|卡組)?$/;
 
 const MATCH = {

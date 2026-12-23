@@ -7,7 +7,6 @@ export async function play({ sound, mix, minutes, volume }) {
   let what = sound; if (mix?.length) { what = {}; for (const m of mix) { const f = findMix(m.sound); if (!f) throw new Error(`沒有「${m.sound}」這種聲音。有的是：${SOUNDS.map((s) => s.name).join('、')}。`); for (const k of Object.keys(f.mix)) what[k] = m.volume ?? 0.5; } }
   const n = await playNoise(what, { minutes, volume }); return { message: n.blocked ? `「${n.name}」準備好了，瀏覽器要你先點一下畫面才會出聲。` : `正在播「${n.name}」${minutes ? `，${minutes} 分鐘後慢慢停掉` : ''}。`, data: { name: n.name, mix: n.mix, minutes: minutes || null }, open: '#/noise', undo: () => stopNoise() };
 }
-export const nowText = () => (noise.peek().on ? `正在播「${noise.peek().name}」，會慢慢變小聲停掉。` : '現在沒有在播。');
 export function stop() { const was = noise.peek(); if (!was.on) return { message: '現在沒有在播白噪音。' }; stopNoise(); return { message: `「${was.name}」關掉了。`, undo: () => playNoise(was.mix) }; }
 
 const MIN = (t) => { const m = /(\d+|半)\s*(?:個)?\s*(分鐘|分|小時|鐘頭)/.exec(t); if (!m) return undefined; const n = m[1] === '半' ? 0.5 : +m[1]; return Math.round(/分/.test(m[2]) ? n : n * 60) || undefined; };

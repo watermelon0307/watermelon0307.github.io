@@ -1,0 +1,9 @@
+.dg { display: grid; gap: 10px; min-width: 0; } .dg > header { display: flex; align-items: center; gap: 10px; min-height: 32px; } .dg h2 { font-size: var(--fs-t); } .dg h3 { font-size: var(--fs-b); margin-top: 10px; }
+.dg header small { font-size: var(--fs-x); color: var(--ink-3); } .dg header small.is-ai { color: var(--ai-ink); background: var(--ai-soft); border-radius: var(--r-full); padding: 3px 9px; }
+.dg-sum { font-size: var(--fs-b); line-height: 1.8; white-space: pre-wrap; } .dg-none { font-size: var(--fs-s); color: var(--ink-3); line-height: 1.7; }
+.dg-l, .dg-p { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.dg-l li { position: relative; display: flex; align-items: baseline; gap: 8px; padding: 5px 0 5px 16px; line-height: 1.7; } .dg-l li::before { content: ""; position: absolute; left: 2px; top: 1.15em; width: 5px; height: 5px; border-radius: 50%; background: var(--accent-line); } .dg-l.is-done li::before { width: 9px; height: 5px; left: 0; top: .98em; border-radius: 0; background: none; border: solid var(--matcha-ink); border-width: 0 0 1.8px 1.8px; transform: rotate(-45deg); }
+.dg-l .cz-edit, .dg-l .cz-area { flex: 1; min-width: 0; }
+.dg-t { flex: none; font-size: var(--fs-x); color: var(--ink-2); border-radius: var(--r-s); padding: 3px 6px; margin: -3px 0 -3px -6px; text-decoration: underline; text-decoration-color: var(--accent-line); text-underline-offset: 3px; } @media (hover: hover) { .dg-t:hover { background: var(--fill); } }
+.dg-p li { display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; } .dg-p li > span { flex: 1; min-width: 0; display: grid; } .dg-p small { font-size: var(--fs-s); color: var(--ink-3); line-height: 1.5; } .dg-p li.is-off > span { opacity: .5; } .dg > .cz-btn { justify-self: start; margin-top: 4px; }
+@media (pointer: coarse) { .dg-p li { padding: 0; } .dg-p li > span { padding: 9px 0; } .dg-t { padding: 8px; margin: -8px 0 -8px -8px; } }

@@ -47,15 +47,15 @@ await withBrowser(async ({ open }) => {
     await put('s'); await go('#/today'); for (const x of ['.cd-w', '.mm-wd', '.mo-wd', '.bt-wd', '.po-wd']) await page.locator(x).waitFor(); assert.deepEqual(await overflow(page), []); await put(); await page.waitForTimeout(400); assert.deepEqual(await overflow(page), []);
     const n = await page.evaluate(() => S.all('health').length); await page.locator('.mo-wd').getByRole('button', { name: '很好' }).click(); await page.waitForFunction((n) => S.all('health').some((o) => o.value === 5) && S.all('health').length >= n, n);
   });
-  await test('思考室有模型時：追問用它問的話；模型壞掉換成內建的問題；私密的一個字都不送', async () => {
+  await test('思考室有模型時：追問用它問的話；模型壞掉換成內建的問題；設成不給芝芝看就一個字都不送', async () => {
     const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, say = '如果三年後會後悔，最可能是因為什麼？', seen = []; let status = 200;
     await page.route('https://mock.test/**', (r) => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: H }); seen.push(r.request().postData()); return status === 200 ? r.fulfill({ status, headers: { ...H, 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify({ choices: [{ delta: { content: say } }] })}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n` }) : r.fulfill({ status, headers: H, body: '壞了' }); });
     await page.evaluate(async () => { const P = await import('/chizu/ai/providers.mjs'), { secrets } = await import('/chizu/core/secrets.mjs'), { settings } = await import('/chizu/core/settings.mjs'); await secrets.set('假金鑰', 'sk-test-1234567890abcdef', { hosts: ['mock.test'] }); P.saveProvider({ id: 'oa', type: 'openai', name: '假的服務', base: 'https://mock.test/v1', model: 'm1', secret: '假金鑰', tools: true }); settings.set('ai.default', 'oa'); });
     const dig = page.getByRole('button', { name: '追問我' }), more = page.locator('.th-more'); await go('#/thinking'); await page.getByPlaceholder('在想什麼事？').fill('要不要換工作'); await page.getByRole('button', { name: /^五個為什麼/ }).click();
     await page.locator('#app textarea').fill('團隊很好，但是薪水停了兩年'); await dig.click(); await page.getByRole('heading', { name: say }).waitFor(); assert.equal(seen.length, 1); assert.match(seen[0], /薪水停了兩年/);
     status = 500; await more.last().locator('textarea').fill('怕離開以後找不到這樣的團隊'); await dig.click(); await more.nth(1).waitFor({ timeout: 20000 }); assert.notEqual(await more.nth(1).locator('h2').innerText(), say);
-    const n = seen.length; status = 200; await page.evaluate(() => S.update(S.all('thought').find((t) => t.title === '要不要換工作').id, { private: true })); await more.last().locator('textarea').fill('先問問看別的組'); await dig.click(); await more.nth(2).waitFor(); assert.equal(seen.length, n);
-    await page.evaluate(async () => { const { settings } = await import('/chizu/core/settings.mjs'); settings.set('ai.default', undefined); settings.set('ai.providers', undefined); }); page.errors.length = 0;   // 上面故意讓模型回 500
+    const n = seen.length; status = 200; await page.evaluate(async () => (await import('/chizu/core/settings.mjs')).settings.set('ai.kinds', { thought: false })); await more.last().locator('textarea').fill('先問問看別的組'); await dig.click(); await more.nth(2).waitFor(); assert.equal(seen.length, n);
+    await page.evaluate(async () => { const { settings } = await import('/chizu/core/settings.mjs'); for (const k of ['ai.default', 'ai.providers', 'ai.kinds']) settings.set(k, undefined); }); page.errors.length = 0;   // 上面故意讓模型回 500
   });
 
   await test('過程中沒有程式錯誤', () => assert.deepEqual(page.errors, []));

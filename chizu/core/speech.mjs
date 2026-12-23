@@ -12,15 +12,24 @@ export const LANGS = [['zh-TW', '中文（台灣）'], ['zh-CN', '中文（簡�
 const canAskLocal = () => { const u = navigator.userAgentData; return !!u && !u.mobile && u.brands.some((b) => b.brand === 'Google Chrome'); };
 export async function localReady(lang) { const S = SR(); if (!S?.available || !canAskLocal()) return false; try { return (await S.available({ langs: [lang], processLocally: true })) === 'available'; } catch { return false; } }
 
-// onText(整段文字, 是否已確定)。回傳 { stop(), done }；done 會在結束時給最後的文字
+// 常聽錯的字：使用者自己填的「聽成什麼 → 應該是什麼」，每個能說話打字的地方都會換好。長的先換，英文要整個字才算
+export function swapWords(text, list = settings.peek('voice.words', [])) {
+  const words = list.filter((w) => w.from && w.from !== w.to).sort((a, b) => b.from.length - a.from.length), AZ = /[a-z0-9]/i; if (!words.length) return text;
+  const to = new Map(words.map((w) => [w.from.toLowerCase(), w.to || ''])), any = new RegExp(words.map((w) => w.from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+  return text.replace(any, (m, at, all) => ((AZ.test(m[0]) && AZ.test(all[at - 1] || '')) || (AZ.test(m.at(-1)) && AZ.test(all[at + m.length] || '')) ? m : to.get(m.toLowerCase()) ?? m));
+}
+
+// onText(整段文字, 是否已確定, { finals:[確定的每一段], tail:還在變的 })。回傳 { stop(), done }；done 會在結束時給最後的文字
 export async function listen({ lang = settings.peek('voice.lang', 'zh-TW'), onText, onLevel, continuous = false, who = 'voice' } = {}) {
   const S = SR(); if (!S) throw new Error('這個瀏覽器沒有語音辨識。可以改用鍵盤上的麥克風聽寫，或先錄音再處理。');
   const local = await localReady(lang); if (settings.peek('ai.localOnly', false) && !local) throw new Error('目前是純本機模式，而這個瀏覽器的語音辨識要連網。可以用鍵盤的聽寫，或到設定關閉純本機模式。');
   const r = new S(); r.lang = lang; r.interimResults = true; r.continuous = continuous; if (local && 'processLocally' in r) r.processLocally = true;
   let fixed = '', tail = '', stopped = false, ended = false, ok, no; const done = new Promise((a, b) => { ok = a; no = b; }); done.catch(() => {});
-  r.onresult = (e) => { tail = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fixed += t; else tail += t; } onText?.(fixed + tail, !tail); };
+  // 安卓的瀏覽器會把說過的話整串再送一次（「明天」→「明天開會」），接在後面就會重複，所以用新的蓋掉舊的
+  const parts = [], again = /Android/.test(navigator.userAgent), keep = (t) => { const last = parts.at(-1); if (again && last && last.trim().length > 1 && t.trim().startsWith(last.trim())) parts[parts.length - 1] = t; else parts.push(t); };
+  r.onresult = (e) => { tail = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = swapWords(e.results[i][0].transcript); if (e.results[i].isFinal) keep(t); else tail += t; } fixed = parts.join(''); onText?.(fixed + tail, !tail, { finals: [...parts], tail }); };
   r.onerror = (e) => { if (e.error === 'aborted' || (e.error === 'no-speech' && (fixed || continuous))) return; stopped = true; const x = new Error(WHY[e.error] || '語音辨識停住了，再試一次。'); x.code = e.error; no(x); };
-  r.onend = () => { if (continuous && !stopped) { try { r.start(); return; } catch { /* 瀏覽器不讓自動重開，就結束 */ } } if (ended) return; ended = true; listening.value = null; ok((fixed + tail).trim()); };
+  r.onend = () => { if (continuous && !stopped) { if (tail.trim()) { keep(tail); tail = ''; fixed = parts.join(''); } try { r.start(); return; } catch { /* 瀏覽器不讓自動重開，就結束 */ } } if (ended) return; ended = true; listening.value = null; ok((fixed + tail).trim()); };
   r.start(); listening.value = { who, at: Date.now() };
   // 有些瀏覽器叫它停也不回報結束，等一下還沒停就直接收掉，麥克風才不會一直開著
   return { stop() { stopped = true; try { r.stop(); } catch { /* 已經停了 */ } setTimeout(() => { if (ended) return; try { r.abort(); } catch { /* 已經停了 */ } r.onend(); }, 1500); }, done };

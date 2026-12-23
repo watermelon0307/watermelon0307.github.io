@@ -6,6 +6,7 @@ import { today, fmtRelDay, fmtDuration, timeOf, dateOf, nowISO, atISO } from '..
 import { Icon, IconBtn, menu, toast, pickDate, pickTime, pickObject, popover, TagField, allTags, cx } from '../../core/ui.mjs';
 import * as L from './logic.mjs';
 import { parseLine, parseMany, linesOf, tokenAt } from './quick.mjs';
+import { has as found } from '../../core/find.mjs';
 
 // 在哪個清單新增，就先帶上那個清單的條件
 export function defaultsFor(list, date) {
@@ -60,7 +61,7 @@ const joined = (marks) => { const out = []; for (const m of marks) { const last 
 const hl = (text, marks) => { const out = []; let i = 0; for (const m of joined(marks)) { out.push(text.slice(i, m.from), html`<mark key=${m.from}>${text.slice(m.from, m.to)}</mark>`); i = m.to; } out.push(text.slice(i) + '\u200b'); return out; };
 
 function Hints({ tok, onPick }) {
-  const q = tok.q.toLowerCase(), f = (l) => l.filter((x) => x.toLowerCase().includes(q)).slice(0, 8), list = tok.sign === '#' ? f(allTags().map((x) => x[0])) : tok.sign === '@' ? f(store.all('person').map((x) => titleOf(x))) : tok.sign === '+' ? f(L.projects().map((x) => titleOf(x).replace(/\s+/g, ''))) : f(['重要', '高', '低']);
+  const q = tok.q.toLowerCase(), f = (l) => l.filter((x) => found(x, q)).slice(0, 8), list = tok.sign === '#' ? f(allTags().map((x) => x[0])) : tok.sign === '@' ? f(store.all('person').map((x) => titleOf(x))) : tok.sign === '+' ? f(L.projects().map((x) => titleOf(x).replace(/\s+/g, ''))) : f(['重要', '高', '低']);
   return list.length ? list.map((x) => html`<button type="button" key=${x} class="cz-chip" onClick=${() => onPick(tok.sign + x)}><span>${tok.sign}${x}</span></button>`) : html`<small class="tk-new-n">${{ '#': '打完空一格，就是新標籤', '@': '打完空一格，就是負責人', '+': '沒有這個專案', '!': '可以打 !重要、!高、!低' }[tok.sign]}</small>`;
 }
 

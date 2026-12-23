@@ -5,7 +5,7 @@ import { store } from '../core/store.mjs';
 import { titleOf } from '../core/registry.mjs';
 import { shortId } from '../core/id.mjs';
 import { nowISO, today, addDays } from '../core/time.mjs';
-import { normalize, isEmpty, isReadonly, isDone, toText, newField } from '../views/fields.mjs';
+import { normalize, isEmpty, isReadonly, isDone, toText } from '../views/fields.mjs';
 import { computeField } from '../views/compute.mjs';
 import { list } from './spec.mjs';
 import { toField } from './scope.mjs';
@@ -64,4 +64,3 @@ export function fakeRow(table, i, db) {
   return row;
 }
 export function fakeRows(spec, n = 8) { const out = {}; for (const t of spec.tables) if (!t.kind) out[t.id] = Array.from({ length: n }, (_, i) => fakeRow(t, i)); for (const t of spec.tables) if (!t.kind) out[t.id] = out[t.id].map((r, i) => ({ ...r, ...Object.fromEntries((t.fields || []).filter((f) => f.type === 'relation' && f.relation?.table && out[f.relation.table]?.length).map((f) => [f.id, [out[f.relation.table][i % out[f.relation.table].length].title]])) })); return out; }
-export { newField };

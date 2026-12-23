@@ -1,17 +1,19 @@
 // 日曆上疊哪些東西：行事曆、節日、農曆、待辦、習慣、生日。月、週、清單、列印都從 itemsIn() 拿同一份，看到的才會一樣。
 //
 // itemsIn(from, to) → [{ key, type, title, from, to, s, e, wide, cls, own, done, tentative, locked, occ, … }]
-//   type：event 日程｜block 排進日曆的待辦｜due 待辦的期限｜birthday 生日｜habit 習慣｜stack 疊在一起的一組（items）
+//   type：event 日程｜block 排進日曆的待辦｜due 待辦的期限｜birthday 生日｜mark 紀念日（倒數裡的日子）｜habit 習慣｜stack 疊在一起的一組（items）
 //   cls 放在元素的 class（分類顏色 c-*，或 cv-own＋own 自己的顏色）
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { occurrences, taskBlocks, calTz } from '../../core/agenda.mjs';
-import { today, addDays, mins, daysOf, weekday, diffMinutes } from '../../core/time.mjs';
+import { today, addDays, mins, daysOf, diffMinutes } from '../../core/time.mjs';
 import { Icon, IconBtn, Btn, Toggle, Check, Field, Seg, sheet, popover, menu, prompt, confirm, pickColor, toast, isPhone, cx } from '../../core/ui.mjs';
 import { isoToZoned } from '../../cal/tz.mjs';
 import { toLunar, fromLunar, festivals, solarTerm } from '../../cal/lunar.mjs';
+import { dueOn, doneOn } from '../habits/logic.mjs';
+import { nextDate } from '../countdown/days.mjs';
 import { orderItems } from './views/lay.mjs';
 
 // ---------- 開關 ----------
@@ -75,8 +77,16 @@ function birthdayItems(people, from, to) {
   }
   return out;
 }
-export const habitsOn = (date) => store.all('habit', { archived: false }).filter((h) => !h.paused && (h.schedule?.type !== 'weekdays' || h.schedule.days?.includes(weekday(date))));
-export const habitDone = (h, date) => (h.logs?.[date] || 0) >= (h.target || 1);
+// 倒數裡的考試、週年。節日本來就會標；從日程、待辦、人物帶過去的，原本那一筆已經在日曆上，都不重複放
+function markItems(list, from, to) {
+  const out = [], copied = (c) => (c.links || []).some((l) => ['event', 'task', 'person'].includes(store.peek(l.to)?.kind));
+  for (const c of list) {
+    if (c.mode === 'since' || c.festival || !c.date || copied(c)) continue;
+    for (let d = nextDate(c, from), last = ''; d >= from && d <= to && d > last; d = c.mode === 'yearly' ? nextDate(c, addDays(d, 1)) : '') { last = d; const n = c.mode === 'yearly' && !c.lunar ? +d.slice(0, 4) - +c.date.slice(0, 4) : 0; out.push({ key: `c${c.id}@${d}`, type: 'mark', mark: c, title: titleOf(c), note: n > 0 ? `${n} 週年` : '', icon: 'hourglass', cls: c.color ? 'cv-own' : 'c-fun', own: c.color || null, rank: 1, from: d, to: d, s: null, e: null, wide: true, allDay: true, locked: true }); }
+  }
+  return out;
+}
+export const habitsOn = dueOn, habitDone = doneOn;
 function habitItems(from, to) {
   const end = to < today() ? to : today(); if (from > end) return [];
   return daysOf(from, end).map((d) => { const l = habitsOn(d), n = l.filter((h) => habitDone(h, d)).length; return l.length ? { key: 'h' + d, type: 'habit', title: `習慣 ${n}/${l.length}`, icon: 'sprout', cls: 'c-life', own: null, rank: 3, from: d, to: d, s: null, e: null, wide: false, done: n === l.length, locked: true } : null; }).filter(Boolean);
@@ -95,9 +105,9 @@ function stackUp(list) {
 const cache = new Map();
 export function itemsIn(from, to = from) {
   const tz = calTz(), on = flags(), tasks = on.tasks ? store.all('task', { archived: false }) : null, key = [from, to, tz, today(), JSON.stringify(on)].join('|');
-  const deps = [occurrences(from, to), store.all('calendar'), tasks, on.tasks && taskBlocks(from, to), on.birthdays && store.all('person', { archived: false }), on.habits && store.all('habit', { archived: false })], hit = cache.get(key);
+  const deps = [occurrences(from, to), store.all('calendar'), tasks, on.tasks && taskBlocks(from, to), on.birthdays && store.all('person', { archived: false }), on.habits && store.all('habit', { archived: false }), on.birthdays && store.all('countdown', { archived: false })], hit = cache.get(key);
   if (hit && deps.every((d, i) => d === hit.deps[i])) return hit.list;
-  const list = stackUp([...deps[0].map((o) => eventItem(o, tz, on.byCal)), ...(tasks ? [...deps[3].map((o) => blockItem(o, tz)), ...dueItems(tasks, from, to, tz)] : []), ...(on.birthdays ? birthdayItems(deps[4], from, to) : []), ...(on.habits ? habitItems(from, to) : [])]).filter((i) => i.to >= from && i.from <= to).sort(orderItems);
+  const list = stackUp([...deps[0].map((o) => eventItem(o, tz, on.byCal)), ...(tasks ? [...deps[3].map((o) => blockItem(o, tz)), ...dueItems(tasks, from, to, tz)] : []), ...(on.birthdays ? [...birthdayItems(deps[4], from, to), ...markItems(deps[6], from, to)] : []), ...(on.habits ? habitItems(from, to) : [])]).filter((i) => i.to >= from && i.from <= to).sort(orderItems);
   if (cache.size > 80) cache.clear(); cache.set(key, { deps, list }); return list;
 }
 
@@ -130,7 +140,7 @@ function Layers() {
   const all = calendars(), mine = all.filter((c) => !c.feed && !c.readonly), feeds = all.filter((c) => c.feed || c.readonly);
   return html`<div class="cv-lay"><section><h4>行事曆</h4>${mine.map((c) => html`<${CalRow} key=${c.id} c=${c} />`)}<button type="button" class="cv-lay-add" onClick=${addCalendar}><${Icon} n="plus" />新增行事曆</button></section>
     <section><h4>訂閱</h4>${feeds.map((c) => html`<${CalRow} key=${c.id} c=${c} />`)}<button type="button" class="cv-lay-add" onClick=${() => import('./open.mjs').then((m) => m.openExtra('sync'))}><${Icon} n="rss" />${feeds.length ? '管理訂閱與同步' : '訂閱別的日曆'}</button></section>
-    <section><h4>一起顯示</h4><${Extra} k="cal.showTasks" first=${true} icon="list-checks" label="待辦" /><${Extra} k="cal.showBirthdays" first=${true} icon="cake" label="生日" /><${Extra} k="cal.showHabits" first=${false} icon="sprout" label="習慣" /><${Extra} k="cal.festivals" first=${settings.get('cal.lunar', true)} icon="party-popper" label="節日與節氣" /><${Extra} k="cal.lunar" first=${true} icon="moon" label="農曆" /><${Extra} k="cal.showProtect" first=${true} icon="coffee" label="留給自己的時間" /></section>
+    <section><h4>一起顯示</h4><${Extra} k="cal.showTasks" first=${true} icon="list-checks" label="待辦" /><${Extra} k="cal.showBirthdays" first=${true} icon="cake" label="生日與紀念日" /><${Extra} k="cal.showHabits" first=${false} icon="sprout" label="習慣" /><${Extra} k="cal.festivals" first=${settings.get('cal.lunar', true)} icon="party-popper" label="節日與節氣" /><${Extra} k="cal.lunar" first=${true} icon="moon" label="農曆" /><${Extra} k="cal.showProtect" first=${true} icon="coffee" label="留給自己的時間" /></section>
     <${Field} label="顏色跟著"><${Seg} block label="顏色跟著" value=${settings.get('cal.paint', 'category')} onChange=${(v) => settings.set('cal.paint', v)} options=${[{ v: 'category', label: '分類' }, { v: 'calendar', label: '行事曆' }]} /></${Field}></div>`;
 }
 export function openLayers(anchor) { return isPhone.peek() || !anchor ? sheet(() => html`<${Layers} />`, { title: '圖層', size: 's' }) : popover(anchor, () => html`<${Layers} />`, { width: 320, cls: 'cv-lay-pop' }); }

@@ -129,14 +129,15 @@ function Home({ id, note, api, open }) {
 }
 function Talk({ id, note, log, api, job, stop }) { return html`<div class="ntai-talk">${log.map((x) => html`<${Answer} key=${x.id} single q=${x.q} r=${x.r} open=${(s) => jump(id, s.blockId, api)} />`)}${job.state === 'busy' && html`<${Busy} s=${job} stop=${stop} text="在找答案…" />`}<${Bad} s=${job} />${log.at(-1)?.r.why && html`<${Need} why=${log.at(-1).r.why}>想直接得到答案，</${Need}>`}</div>`; }
 
-export function AiPanel({ id, api, close, start }) {
+// own：自己開的面板。放在筆記頁右邊那一格時，那裡已經有「芝芝」分頁和關閉鈕，這裡就不再放一次
+export function AiPanel({ id, api, close, start, own }) {
   const note = store.get(id), [view, open] = useState(start && VIEWS[start] ? start : null), [log, setLog] = useState([]), [q, setQ] = useState(''), [job, run, stop] = useJob(), body = useRef(), talk = useTalk({ value: q, set: setQ, who: 'notes-ask' });
   useEffect(() => { open(start && VIEWS[start] ? start : null); setLog([]); if (start && POP[start]) POP[start](id, api); }, [id, start]); useEffect(() => { if (body.current) body.current.scrollTop = view === 'talk' ? 1e6 : 0; }, [view, log.length, job.state]);
   if (!note) return null;
   const ask = async () => { const s = (await talk.done?.() ?? q).trim(); if (!s) return; setQ(''); open('talk'); const r = await run((o) => askNote(note, note.blocks || [], s, { ...o, history: log.map((x) => ({ q: x.q, a: x.r.text })) })); if (r) setLog((l) => [...l, { q: s, r, id: Date.now() }]); };
   const V = VIEWS[view], shut = note.sealed;
-  return html`<aside class="ntai" aria-label="芝芝">
-    <header>${view ? html`<${IconBtn} n="arrow-left" label="回上一層" onClick=${() => { stop(); open(null); }} /><h2>${view === 'talk' ? '問這則筆記' : NAME[view]}</h2>` : html`<${ChizuFace} size=${28} mood=${job.state === 'busy' ? 'think' : 'idle'} /><h2>芝芝</h2>`}${close && html`<${IconBtn} n="x" label="關起來" onClick=${close} />`}</header>
+  return html`<aside class=${'ntai' + (view || own ? '' : ' is-flat')} aria-label="芝芝">
+    ${(view || own) && html`<header>${view ? html`<${IconBtn} n="arrow-left" label="回上一層" onClick=${() => { stop(); open(null); }} /><h2>${view === 'talk' ? '問這則筆記' : NAME[view]}</h2>` : html`<${ChizuFace} size=${28} mood=${job.state === 'busy' ? 'think' : 'idle'} /><h2>芝芝</h2>`}${own && html`<${IconBtn} n="x" label="關起來" onClick=${close} />`}</header>`}
     <div class="ntai-b" ref=${body}>${shut ? html`<${Empty} small icon="lock" title="這則筆記上了鎖" text="先打開，芝芝才看得到內容。" />` : view === 'talk' ? html`<${Talk} ...${{ id, note, log, api, job, stop }} />` : V ? html`<${V} key=${view + id} id=${id} note=${note} api=${api} kind=${view} back=${() => open(null)} open=${open} />` : html`<${Home} ...${{ id, note, api, open }} />`}</div>
     ${!shut && (!view || view === 'talk') && html`<form class="ntai-f" onSubmit=${(e) => { e.preventDefault(); ask(); }}><${Input} value=${q} onInput=${setQ} placeholder="問這則筆記" aria-label="問這則筆記" />${talk.can && !q && html`<${IconBtn} n="mic" label=${talk.on ? '停止聽寫' : '用說的'} on=${talk.on || undefined} class=${talk.on ? 'is-live' : ''} onClick=${talk.toggle} />`}<${IconBtn} n="arrow-up" kind="soft" type="submit" label="問" disabled=${!q.trim() || job.state === 'busy'} /></form>`}</aside>`;
 }

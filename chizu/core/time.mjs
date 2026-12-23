@@ -25,8 +25,9 @@ export function toDate(v) {
 }
 export const at = (date, time = '00:00') => { const d = toDate(date), [h, m] = time.split(':').map(Number); return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m || 0); };
 export const atISO = (date, time) => toISO(at(date, time));
-export const dateOf = (v) => (typeof v === 'string' && v.length === 10 ? v : ymd(toDate(v)));
-export const timeOf = (v) => (typeof v === 'string' && v.length === 10 ? null : hm(toDate(v)));
+// 看不懂的時間：dateOf 給空字、timeOf 給 null，畫面少一行字就好，不要整頁打不開
+export const dateOf = (v) => { if (typeof v === 'string' && v.length === 10) return v; const d = toDate(v); return d ? ymd(d) : ''; };
+export const timeOf = (v) => { if (typeof v === 'string' && v.length === 10) return null; const d = toDate(v); return d ? hm(d) : null; };
 export const hasTime = (v) => typeof v === 'string' && v.length > 10;
 // 真的有這一天、這個時間（2027-02-30、25:99 這種只有格式對的不算）。模型或別人給的日期一律先過這關
 export const isDate = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); if (!m) return false; const d = new Date(+m[1], m[2] - 1, +m[3]); return d.getFullYear() === +m[1] && d.getMonth() === m[2] - 1 && d.getDate() === +m[3]; };
@@ -38,7 +39,7 @@ export function addMonths(date, n) {
   return ymd(new Date(d.getFullYear(), d.getMonth() + n, Math.min(d.getDate(), last)));
 }
 export const addMinutes = (v, n) => toISO(new Date(toDate(v).getTime() + n * MIN));
-export const diffDays = (a, b) => Math.round((at(dateOf(b)) - at(dateOf(a))) / DAY);
+export const diffDays = (a, b) => { const x = toDate(dateOf(a)), y = toDate(dateOf(b)); return x && y ? Math.round((y - x) / DAY) : NaN; };
 export const diffMinutes = (a, b) => Math.round((toDate(b) - toDate(a)) / MIN);
 export const weekday = (date) => toDate(date).getDay() || 7;                         // 1＝週一 … 7＝週日
 export const startOfWeek = (date, first = 1) => addDays(date, -((weekday(date) - first + 7) % 7));
@@ -54,22 +55,22 @@ export function weekNumber(date) { const d = toDate(date), t = new Date(d.getFul
 export const fmtDate = (v, { year = false, week = true } = {}) => { const d = toDate(v); if (!d) return ''; const y = year || d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '年' : ''; return `${y}${d.getMonth() + 1}月${d.getDate()}日${week ? `・星期${WEEK[d.getDay()]}` : ''}`; };
 export const fmtShort = (v) => { const d = toDate(v); return d ? `${d.getMonth() + 1}/${d.getDate()}` : ''; };
 export function fmtRelDay(v) {
-  if (!v) return '';
-  const n = diffDays(today(), v), d = toDate(v);
+  const d = toDate(v); if (!d) return '';
+  const n = diffDays(today(), v);
   if (n === 0) return '今天'; if (n === 1) return '明天'; if (n === 2) return '後天'; if (n === -1) return '昨天'; if (n === -2) return '前天';
   if (n > 0 && n < 7) return (weekday(v) > weekday(today()) ? '週' : '下週') + WEEK[d.getDay()];
   if (d.getFullYear() === new Date().getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日`;
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
 export function fmtAgo(v) {
-  const s = (Date.now() - toDate(v)) / 1000;
+  if (!toDate(v)) return ''; const s = (Date.now() - toDate(v)) / 1000;
   if (s < 45) return '剛剛'; if (s < 3600) return Math.round(s / 60) + ' 分鐘前'; if (s < 86400 && dateOf(v) === today()) return Math.round(s / 3600) + ' 小時前';
   return fmtRelDay(v) + (hasTime(v) && Math.abs(diffDays(today(), v)) < 2 ? ' ' + timeOf(v) : '');
 }
 export function fmtDuration(min) { min = Math.round(min); if (min < 60) return `${min} 分鐘`; const h = Math.floor(min / 60), m = min % 60; return m ? (m === 30 ? `${h} 個半小時` : `${h} 小時 ${m} 分`) : `${h} 小時`; }
 export const fmtClock = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60; return (h ? h + ':' + p2(m) : m) + ':' + p2(s); };
 export function fmtRange(a, b, allDay) {
-  if (allDay) return !b || dateOf(a) === dateOf(b) ? '整天' : `${fmtShort(a)} – ${fmtShort(b)}`;
+  if (!toDate(a)) return ''; if (b && !toDate(b)) b = null; if (allDay) return !b || dateOf(a) === dateOf(b) ? '整天' : `${fmtShort(a)} – ${fmtShort(b)}`;
   if (!b) return timeOf(a);
   return dateOf(a) === dateOf(b) ? `${timeOf(a)} – ${timeOf(b)}` : `${timeOf(a)} – ${fmtShort(b)} ${timeOf(b)}`;
 }

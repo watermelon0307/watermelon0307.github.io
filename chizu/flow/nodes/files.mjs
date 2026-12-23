@@ -23,7 +23,7 @@ export async function fileOf(v, label = '檔案') {
 /** 存成新檔案，回傳流程裡用的樣子 */
 export async function saveFile(blob, name) { const blobs = await box(), id = await blobs.put(blob, { name }); return { id, name, mime: blob.type || 'application/octet-stream', kind: kindOfFile(blob.type, name), size: blob.size }; }
 // 撤銷：只刪這一步存出來、而且還沒被別的地方用到的
-export async function dropFiles(files) { const { blobs, blobIdsIn } = await import('../../core/blobs.mjs'), used = new Set(); for (const o of store.everything()) for (const id of blobIdsIn(o)) used.add(id); const ids = asList(files).map((f) => f?.id).filter((id) => id && !used.has(id)); if (ids.length) await blobs.remove(ids); return ids.length; }
+export async function dropFiles(files) { const { blobs } = await import('../../core/blobs.mjs'), { used } = await (await import('../../modules/trash/used.mjs')).filesInUse(); const ids = asList(files).map((f) => f?.id).filter((id) => id && !used.has(id)); if (ids.length) await blobs.remove(ids); return ids.length; }
 export const baseName = (name) => String(name || '').replace(/\.[^.]{1,8}$/, '') || '未命名';
 
 // ---------- 讀出文字 ----------

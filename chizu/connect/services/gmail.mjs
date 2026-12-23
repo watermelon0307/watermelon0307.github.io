@@ -3,7 +3,7 @@ import { defineService } from '../registry.mjs';
 import { google, googleAuth, googleErrors, googleRevoke, GOOGLE_WHY, GOOGLE_HOSTS } from '../google.mjs';
 import { b64, b64url, unb64, utf8, toU8 } from '../http.mjs';
 import { plain } from '../feed.mjs';
-import { fileIn } from '../filein.mjs';
+import { fileIn, fileOut } from '../filein.mjs';
 import { fail } from '../errors.mjs';
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me', has = (c, l) => c.allow?.includes(l);
@@ -28,7 +28,9 @@ export async function mimeOf({ to, cc, subject, body, files = [], replyTo }) {
   for (const f of files) parts.push([`Content-Type: ${f.blob.type || 'application/octet-stream'}`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, '', wrap(b64(await toU8(f.blob)))].join('\r\n'));
   return [...heads, `Content-Type: multipart/mixed; boundary="${edge}"`, '', ...parts.map((p) => `--${edge}\r\n${p}`), `--${edge}--`].join('\r\n');
 }
-const rawOf = async (p) => ({ raw: b64url(utf8(await mimeOf({ ...p, files: p.file ? [await fileIn(p.file, '附件')] : [] }))) });
+const rawOf = async (p) => ({ raw: b64url(utf8(await mimeOf({ ...p, files: await Promise.all((p.files || (p.file ? [p.file] : [])).map((f) => fileIn(f, '附件'))) }))) });
+// 給了 threadId 就接在同一串後面
+const sending = async (p) => ({ ...await rawOf(p), ...(p.threadId ? { threadId: p.threadId } : {}) });
 
 // 優先用純文字版本，沒有才從 HTML 取文字
 function textOf(part) {
@@ -38,11 +40,22 @@ function textOf(part) {
 }
 const head = (m, name) => m.payload?.headers?.find((h) => h.name.toLowerCase() === name)?.value || '';
 const mailOf = (m) => ({ id: m.id, threadId: m.threadId, subject: head(m, 'subject') || '（沒有主旨）', from: head(m, 'from'), to: head(m, 'to'), at: m.internalDate ? new Date(+m.internalDate).toISOString() : null, snippet: plain(m.snippet), text: textOf(m.payload), unread: (m.labelIds || []).includes('UNREAD'), url: `https://mail.google.com/mail/u/0/#all/${m.threadId}` });
+// 信件中心要的完整內容：HTML 版、副本、附件清單、退訂連結、是不是大量寄送
+const decode = (part) => { const bytes = unb64(part.body.data), set = /charset="?([\w-]+)/i.exec(part.headers?.find((h) => h.name.toLowerCase() === 'content-type')?.value || '')?.[1]; try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { try { return new TextDecoder(set || 'big5').decode(bytes); } catch { return new TextDecoder().decode(bytes); } } };
+export function fullOf(m) {
+  const parts = [], go = (x) => { if (!x) return; parts.push(x); (x.parts || []).forEach(go); }; go(m.payload);
+  const of = (x, name) => x.headers?.find((h) => h.name.toLowerCase() === name)?.value || '', html = parts.find((x) => x.mimeType === 'text/html' && !x.filename && x.body?.data);
+  const files = parts.filter((x) => x.body?.attachmentId && (x.filename || /^(image|application|audio|video|text\/calendar)/.test(x.mimeType))).map((x) => ({ id: x.body.attachmentId, name: x.filename || (x.mimeType === 'text/calendar' ? '邀請.ics' : '附件'), mime: x.mimeType, size: x.body.size || 0, cid: of(x, 'content-id').replace(/[<>]/g, '') || undefined }));
+  const invite = parts.find((x) => x.mimeType === 'text/calendar' && x.body?.data);
+  return { ...mailOf(m), cc: head(m, 'cc'), replyTo: head(m, 'reply-to'), mid: head(m, 'message-id'), refs: head(m, 'references'), html: html ? decode(html) : '', files, ics: invite ? decode(invite) : '', labels: m.labelIds || [], unsub: head(m, 'list-unsubscribe'), bulk: !!(head(m, 'list-id') || head(m, 'list-unsubscribe') || /bulk|list|junk/i.test(head(m, 'precedence'))), auto: /^auto-/i.test(head(m, 'auto-submitted')) };
+}
+async function readThread(conn, p, o) { const { data } = await google(conn, `${API}/threads/${encodeURIComponent(p.id)}`, { signal: o.signal, query: { format: 'full' } }), mails = (data.messages || []).map(fullOf); return { mails, count: mails.length, text: mails.map((m) => `${m.from.replace(/\s*<.*>/, '')}：\n${m.text}`).join('\n\n') }; }
+async function getFile(conn, p, o) { const { data } = await google(conn, `${API}/messages/${encodeURIComponent(p.messageId)}/attachments/${encodeURIComponent(p.id)}`, { signal: o.signal, timeout: 60 }), blob = new Blob([unb64(data.data)], { type: p.mime || 'application/octet-stream' }); return p.keep === false ? { blob } : { file: await fileOut(blob, p.name || '附件') }; }
 async function search(conn, p, o) {
-  const { data } = await google(conn, `${API}/messages`, { signal: o.signal, query: { q: p.query, maxResults: Math.min(p.limit || 10, 50) } }), mails = [];
+  const { data } = await google(conn, `${API}/messages`, { signal: o.signal, query: { q: p.query, maxResults: Math.min(p.limit || 10, 50), pageToken: p.page || undefined } }), mails = [], read = p.full ? fullOf : mailOf;
   const ids = (data.messages || []).map((m) => m.id);
-  for (let i = 0; i < ids.length; i += 5) mails.push(...await Promise.all(ids.slice(i, i + 5).map((id) => google(conn, `${API}/messages/${id}`, { signal: o.signal, query: { format: 'full' } }).then((r) => mailOf(r.data)))));
-  return { mails, count: mails.length, text: mails.map((m) => `- ${m.subject}（${m.from.replace(/\s*<.*>/, '')}）：${m.snippet.slice(0, 100)}`).join('\n') };
+  for (let i = 0; i < ids.length; i += 5) mails.push(...await Promise.all(ids.slice(i, i + 5).map((id) => google(conn, `${API}/messages/${id}`, { signal: o.signal, query: { format: 'full' } }).then((r) => read(r.data)))));
+  return { mails, next: data.nextPageToken || null, count: mails.length, text: mails.map((m) => `- ${m.subject}（${m.from.replace(/\s*<.*>/, '')}）：${m.snippet.slice(0, 100)}`).join('\n') };
 }
 const NEW_MAIL = [{ id: 'to', label: '收件人', type: 'text', required: true, vars: true, placeholder: 'a@example.com' }, { id: 'subject', label: '主旨', type: 'text', required: true, vars: true }, { id: 'body', label: '內容', type: 'longtext', required: true, vars: true }, { id: 'cc', label: '副本', type: 'text', vars: true, advanced: true }, { id: 'file', label: '附件', type: 'file', vars: true, advanced: true }];
 // 回覆要接在同一串對話裡：帶上原信的編號，主旨前面加 Re:
@@ -78,11 +91,13 @@ export default defineService({
   test: async (conn) => { if (!['read', 'create', 'update'].some((l) => has(conn, l))) return { who: conn.config.account || '', note: '只能寄信' }; const { data } = await google(conn, `${API}/profile`, { timeout: 20 }); conn.set({ account: data.emailAddress }); return { who: data.emailAddress, note: '' }; },
   actions: [
     { id: 'search_mail', name: '找信', desc: '用 Gmail 的搜尋語法找信，連內文一起讀', icon: 'mail-search', level: 'read', fields: [{ id: 'query', label: '條件', type: 'text', vars: true, default: 'is:unread newer_than:1d', hint: '和 Gmail 搜尋框一樣，例如 from:學校 newer_than:7d' }, { id: 'limit', label: '最多幾封', type: 'number', default: 10 }], outputs: [{ id: 'mails', name: '信件', type: 'list', sample: [{ id: 'm1', subject: '選課通知', from: '教務處', at: '2026-05-01T08:00:00.000Z', text: '請在期限前完成…' }] }, { id: 'text', name: '整理成文字', type: 'text', sample: '- 選課通知（教務處）：請在期限前完成…' }, { id: 'count', name: '數量', type: 'number', sample: 1 }], run: search },
+    { id: 'read_thread', name: '讀整串信', desc: '把一來一往的整串信讀進來', icon: 'messages-square', level: 'read', fields: [{ id: 'id', label: '哪一串', type: 'text', required: true, vars: true, placeholder: '「找信」拿到的 threadId' }], outputs: [{ id: 'mails', name: '信件', type: 'list', sample: [{ id: 'm1', subject: '選課通知', from: '教務處', at: '2026-05-01T08:00:00.000Z', text: '請在期限前完成…' }] }, { id: 'text', name: '整理成文字', type: 'text', sample: '教務處：\n請在期限前完成…' }, { id: 'count', name: '數量', type: 'number', sample: 1 }], run: readThread },
+    { id: 'get_file', name: '下載附件', desc: '把一封信的附件收進芝芝', icon: 'paperclip', level: 'read', fields: [{ id: 'messageId', label: '哪一封信', type: 'text', required: true, vars: true, placeholder: '信件編號' }, { id: 'id', label: '哪個附件', type: 'text', required: true, vars: true, placeholder: '「讀整串信」裡 files 的 id' }, { id: 'name', label: '檔名', type: 'text', vars: true }], outputs: [{ id: 'file', name: '檔案', type: 'file', sample: { name: '課表.pdf', size: 20480 } }], run: getFile },
     { id: 'create_draft', name: '存成草稿', desc: '放進 Gmail 草稿匣，你看過再自己寄', icon: 'mail-plus', level: 'create', once: true, fields: NEW_MAIL, outputs: [{ id: 'draftId', name: '草稿編號', type: 'text', sample: 'r123' }], preview: (p) => `會存一封草稿，不會寄出\n${show(p)}`,
-      run: async (conn, p, o) => ({ draftId: (await google(conn, `${API}/drafts`, { method: 'POST', signal: o.signal, timeout: 60, json: { message: await rawOf(p) } })).data.id }) },
+      run: async (conn, p, o) => ({ draftId: (await google(conn, `${API}/drafts`, { method: 'POST', signal: o.signal, timeout: 60, json: { message: await sending(p) } })).data.id }) },
     { id: 'reply_draft', name: '寫回覆草稿', desc: '接在原本那封信後面存成草稿，你看過再寄', icon: 'reply', level: 'create', once: true, fields: [{ id: 'id', label: '回覆哪一封', type: 'text', required: true, vars: true, placeholder: '「找信」拿到的信件編號' }, ...NEW_MAIL.filter((f) => ['body', 'file'].includes(f.id))], outputs: [{ id: 'draftId', name: '草稿編號', type: 'text', sample: 'r123' }], preview: (p) => `會存一封回覆草稿，不會寄出\n\n${String(p.body || '').slice(0, 400)}`, run: replyDraft },
     { id: 'tidy_mail', name: '整理信件', desc: '標成已讀、封存、加星號或加標籤', icon: 'tags', level: 'update', fields: [{ id: 'ids', label: '哪些信', type: 'text', required: true, vars: true, placeholder: '「找信」拿到的信件，或信件編號' }, { id: 'todo', label: '做什麼', type: 'select', default: 'read', options: TIDY_NAMES }, { id: 'label', label: '標籤名稱', type: 'text', vars: true, when: (p) => p.todo === 'label', placeholder: '學校', hint: '沒有這個標籤時會建立' }], outputs: [{ id: 'count', name: '整理了幾封', type: 'number', sample: 3 }], preview: (p) => `會把 ${idsIn(p.ids).length} 封信${TIDY_NAMES.find((t) => t.v === (p.todo || 'read')).label}${p.todo === 'label' ? `「${p.label || ''}」` : ''}`, run: tidyMail },
     { id: 'send_mail', name: '寄信', desc: '用你的 Gmail 寄出', icon: 'send', level: 'external', fields: NEW_MAIL, outputs: [{ id: 'sent', name: '已寄出', type: 'toggle', sample: true }, { id: 'id', name: '信件編號', type: 'text', sample: 'm1' }], preview: (p) => `會寄出這封信\n${show(p)}`,
-      run: async (conn, p, o) => ({ sent: true, id: (await google(conn, `${API}/messages/send`, { method: 'POST', signal: o.signal, timeout: 60, json: await rawOf(p) })).data.id }) }
+      run: async (conn, p, o) => ({ sent: true, id: (await google(conn, `${API}/messages/send`, { method: 'POST', signal: o.signal, timeout: 60, json: await sending(p) })).data.id }) }
   ]
 });

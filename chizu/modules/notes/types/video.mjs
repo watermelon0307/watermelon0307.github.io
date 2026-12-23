@@ -10,6 +10,7 @@ import { usePlayer, useRemote } from '../../../editor/blocks/media.mjs';
 import { useFile, webUrl } from '../../../editor/blocks/kit.mjs';
 import { useGroups, useWide, Text, orEmpty, addTime } from './kit.mjs';
 import { readSubs, writeSrt, lineAt } from './subs.mjs';
+import { has } from '../../../core/find.mjs';
 
 export default function Video({ note, save, apiRef, readOnly }) {
   const box = useRef(), dim = useSize(box), [of, put] = useGroups(note, save, ['vid', 'text'], (b) => (b.type === 'video' ? 'vid' : 'text')), v = of('vid')[0], play = useRef({}), [tab, setTab] = useState('note'), [busy, setBusy] = useState('');
@@ -43,7 +44,7 @@ function Player({ block, handle }) {
   return html`<video ref=${(el) => { p.ref.current = el; if (!web) handle.current.el = el; }} src=${src ? src + '#t=0.1' : undefined} controls playsinline preload="metadata" aria-label=${block.title || '影片'} ...${p.on} />`;
 }
 function Subs({ lines, play, busy, onAsk }) {
-  const [q, set] = useState(''), [now, setNow] = useState(-1), list = useRef(), hit = q.trim().toLowerCase(), shown = lines.map((l, i) => [l, i]).filter(([l]) => !hit || (l.text + (l.tr || '')).toLowerCase().includes(hit));
+  const [q, set] = useState(''), [now, setNow] = useState(-1), list = useRef(), hit = q.trim().toLowerCase(), shown = lines.map((l, i) => [l, i]).filter(([l]) => !hit || has([l.text, l.tr], hit));
   useEffect(() => { const t = setInterval(() => { const at = play.current.now?.(); if (at != null) setNow(lineAt(lines, at)); }, 500); return () => clearInterval(t); }, [lines]);
   useEffect(() => { if (!hit) list.current?.querySelector('.is-now')?.scrollIntoView({ block: 'nearest' }); }, [now]);
   return html`<div class="ntty-subs"><div class="ntty-acts"><${Search} value=${q} onInput=${set} placeholder="找字幕" />${onAsk && html`<${Btn} size="s" class="t-ai" icon="sparkles" busy=${busy === 'sum'} onClick=${() => onAsk('sum')}>整理重點</${Btn}><${Btn} size="s" class="t-ai" icon="languages" busy=${busy === 'tr'} onClick=${() => onAsk('tr')}>翻譯</${Btn}>`}</div>

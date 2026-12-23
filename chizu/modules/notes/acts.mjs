@@ -9,6 +9,7 @@ import * as ops from './ops.mjs';
 import { splitChoices } from './ops.mjs';
 import { ext } from './ext.mjs';
 import { canFloat, floatNote } from './float.mjs';
+import { has } from '../../core/find.mjs';
 
 const get = (ids) => [].concat(ids).map((id) => store.peek(id)).filter(Boolean);
 const fail = (e) => toast(e?.message || '沒有完成，再試一次。', { tone: 'bad' });
@@ -19,7 +20,7 @@ export const pickFolder = (anchor, { value, title = '移到哪裡', not } = {}) 
 function FolderPick({ value, title, not = new Set(), close }) {
   const [q, set] = useState(''), s = q.trim().toLowerCase();
   const rows = useMemo(() => { const out = [], walk = (at, depth) => childFolders(at).forEach((f) => { if (not.has(f.id)) return; out.push([f, depth]); walk(f.id, depth + 1); }); walk(null, 0); return out; }, []);
-  const shown = s ? rows.filter(([f]) => f.title.toLowerCase().includes(s)).map(([f]) => [f, 0]) : rows, make = () => close(makeFolder(q.trim() || '新資料夾').id);
+  const shown = s ? rows.filter(([f]) => has(f.title, s)).map(([f]) => [f, 0]) : rows, make = () => close(makeFolder(q.trim() || '新資料夾').id);
   return html`<div class="cz-pick nt-fp"><${Search} auto value=${q} onInput=${set} placeholder=${title} onEnter=${() => (shown[0] ? close(shown[0][0].id) : q.trim() && make())} />
     <div class="nt-fp-l">${!s && html`<${Row} icon="inbox" title=${INBOX} on=${value === null} onClick=${() => close(null)} />`}
       ${shown.map(([f, d]) => html`<div key=${f.id} style=${{ paddingLeft: d * 16 + 'px' }}><${Row} icon="folder" title=${f.title || '未命名'} on=${value === f.id} onClick=${() => close(f.id)} /></div>`)}

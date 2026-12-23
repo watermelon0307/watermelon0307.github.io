@@ -4,14 +4,14 @@ import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { calTz, restOn, workHours } from '../../../core/agenda.mjs';
 import { today, addDays, daysOf, diffDays, startOfWeek, mins, minsToTime, weekday } from '../../../core/time.mjs';
-import { useDrop, useNow, Icon, IconBtn, toast, cx } from '../../../core/ui.mjs';
+import { useDrop, useNow, useSize, Icon, IconBtn, toast, cx } from '../../../core/ui.mjs';
 import { isoToZoned, zonedToISO } from '../../../cal/tz.mjs';
 import { zoneName } from '../create/zones.mjs';
 import { packDay, pieceOn, weekLayout, snapTo, absOf, fromAbs, spanOf, clamp } from './lay.mjs';
 import { useGrab, useSwipe, Track } from '../drag.mjs';
 import { PhoneMonth } from '../mini.mjs';
 import { dayWords } from '../layers.mjs';
-import { Chip, Line, DayNote, Tick, press, toneClass, canMove, isTask, byTouch, itemMenu, dropObjects, planTask, moveAllDay, moveDays, isoAt, hhmm, nowIn, weekName, dayTitle, relDay } from './parts.mjs';
+import { byDay, Chip, Line, DayNote, Tick, press, toneClass, canMove, isTask, byTouch, itemMenu, dropObjects, planTask, moveAllDay, moveDays, isoAt, hhmm, nowIn, weekName, dayTitle, relDay } from './parts.mjs';
 import { moveEvent } from '../open.mjs';
 
 const BASE = '2020-01-01', COUNT = { day: 1, three: 3, week: 7 }, LANES = 3;
@@ -23,21 +23,23 @@ const endsOf = (i) => ({ a: absOf(BASE, i.from, i.s), z: absOf(BASE, i.to, i.e) 
 const moveTo = (item, a, z) => { const s = fromAbs(BASE, a), e = fromAbs(BASE, z); return moveEvent(item.occ, { startAt: isoAt(s.date, s.min), endAt: isoAt(e.date, e.min), allDay: false }); };
 
 // ---------- 一天 ----------
-function Piece({ p, hh, hole }) {
-  const { item } = p, h = Math.max(19, ((p.end - p.s) / 60) * hh - 2), q = press(item), drag = canMove(item);
-  return html`<div ...${q} class=${cx('cv-pc', toneClass(item), h < 27 ? 'is-tiny' : h < 46 && 'is-short', hole && 'is-hole', drag && 'can-move', !p.head && 'no-head', !p.tail && 'no-tail')} style=${{ ...q.style, top: (p.s / 60) * hh + 'px', height: h + 'px', left: `${(p.col / p.cols) * 100}%`, width: `calc(${(p.span / p.cols) * 100}% - 3px)` }}>
-    ${isTask(item) && html`<${Tick} item=${item} />`}<span><b>${item.type === 'stack' && html`<${Icon} n="layers" />`}${item.title}</b><small>${hhmm(item.s)} – ${hhmm(item.e)}</small>${item.place && html`<small>${item.place}</small>`}${item.note && html`<small>${item.note}</small>`}</span>${drag && p.head && html`<i data-edge="start" />`}${drag && p.tail && html`<i data-edge="end" />`}</div>`;
+// 一欄太窄、又有好幾件撞在一起時改成交疊，前面那件的名稱露得出來才這樣排；不然照樣並排
+function Piece({ p, hh, hole, slim, colW }) {
+  const { item } = p, h = Math.max(19, ((p.end - p.s) / 60) * hh - 2), q = press(item), drag = canMove(item), fan = p.deep > 0 && colW > 0 && colW / p.cols < 84 && (p.gap / 60) * hh >= 21;
+  const left = fan ? p.level * Math.min(20, 56 / p.deep) : (p.col / p.cols) * 100, wide = fan ? 100 - left : (p.span / p.cols) * 100, thin = colW > 0 && (colW * wide) / 100 < 48;
+  return html`<div ...${q} class=${cx('cv-pc', toneClass(item), h < 27 ? 'is-tiny' : h < 46 && 'is-short', thin && 'is-slim', hole && 'is-hole', drag && 'can-move', !p.head && 'no-head', !p.tail && 'no-tail')} style=${{ ...q.style, top: (p.s / 60) * hh + 'px', height: h + 'px', left: `${left}%`, width: `calc(${wide}% - 3px)` }}>
+    ${isTask(item) && html`<${Tick} item=${item} />`}<span style=${fan && p.free < Infinity ? { maxHeight: Math.max(18, (p.free / 60) * hh - 5) + 'px' } : undefined}><b>${item.type === 'stack' && html`<${Icon} n="layers" />`}${item.title}</b><small>${hhmm(item.s)}${!slim && `–${hhmm(item.e)}`}</small>${item.place && html`<small>${item.place}</small>`}${item.note && html`<small>${item.note}</small>`}</span>${drag && p.head && html`<i data-edge="start" />`}${drag && p.tail && html`<i data-edge="end" />`}</div>`;
 }
 const Band = ({ hh, from, to, c, text }) => to > from && html`<i class=${c} style=${{ top: (from / 60) * hh + 'px', height: ((to - from) / 60) * hh + 'px' }}>${text && html`<small>${text}</small>`}</i>`;
-function Column({ ctx, date, list, hh, draft, tap, now, onTap }) {
-  const work = workHours(), pieces = packDay(list.filter(inGrid).map((i) => pieceOn(i, date)).filter(Boolean), (20 / hh) * 60), dues = list.filter((i) => i.type === 'due' && i.s != null && i.from === date), rest = settings.get('cal.showProtect', true) ? restOn(date) : [];
+function Column({ ctx, date, list, hh, colW, draft, tap, now, onTap }) {
+  const work = workHours(), low = (22 / hh) * 60, dues = list.filter((i) => i.type === 'due' && i.s != null && i.from === date).map((i) => { const s = Math.min(i.s, 1440 - low); return { item: i, s, e: s + low, due: true }; });
+  const pieces = packDay([...list.filter(inGrid).map((i) => pieceOn(i, date)).filter(Boolean), ...dues], low), rest = settings.get('cal.showProtect', true) ? restOn(date) : [];
   const d = draft && !draft.top && spanOf(BASE, draft.a, draft.z), seg = d && pieceOn({ ...d, wide: false }, date), t = tap?.date === date ? tap : null;
   return html`<div class=${cx('cv-col', date === today() && 'is-today', weekday(date) > 5 && 'is-we')} data-date=${date} onClick=${(e) => onTap(e, date)}>
-    <${Band} hh=${hh} from=${0} to=${mins(work.start)} c="cv-off" /><${Band} hh=${hh} from=${mins(work.end)} to=${1440} c="cv-off" />${rest.map((r) => html`<${Band} key=${r.id} hh=${hh} from=${mins(r.start)} to=${mins(r.end)} c="cv-rest" text=${r.label} />`)}
-    ${pieces.map((p) => html`<${Piece} key=${p.item.key} p=${p} hh=${hh} hole=${draft?.item?.key === p.item.key} />`)}
-    ${dues.map((i) => html`<${Chip} key=${i.key} item=${i} time=${false} class="cv-at" style=${{ top: `${clamp((i.s / 60) * hh - 11, 0, 24 * hh - 22)}px` }} />`)}
+    <${Band} hh=${hh} from=${0} to=${mins(work.start)} c="cv-off" /><${Band} hh=${hh} from=${mins(work.end)} to=${1440} c="cv-off" />${rest.map((r) => html`<${Band} key=${r.id} hh=${hh} from=${mins(r.start)} to=${mins(r.end)} c="cv-rest" text=${pieces.some((p) => p.s < mins(r.start) + (18 / hh) * 60 && p.end > mins(r.start)) ? '' : r.label} />`)}
+    ${pieces.map((p) => (p.due ? html`<${Chip} key=${p.item.key} item=${p.item} class=${cx('cv-at', draft?.item?.key === p.item.key && 'is-hole')} style=${{ top: (p.s / 60) * hh + 'px', left: `${(p.col / p.cols) * 100}%`, width: `calc(${(p.span / p.cols) * 100}% - 4px)` }} />` : html`<${Piece} key=${p.item.key} p=${p} hh=${hh} hole=${draft?.item?.key === p.item.key} slim=${ctx.kind === 'week' && (p.cols > 1 || colW < (isTask(p.item) ? 120 : 100))} colW=${colW} />`))}
     ${now != null && html`<i class="cv-now" style=${{ top: (now / 60) * hh + 'px' }} />`}
-    ${seg && html`<div class=${cx('cv-pc cv-draft', draft.item ? toneClass(draft.item) : 'c-new', !seg.head && 'no-head', !seg.tail && 'no-tail')} style=${{ '--own': draft.item?.own || undefined, top: (seg.s / 60) * hh + 'px', height: Math.max(19, ((seg.e - seg.s) / 60) * hh - 2) + 'px' }}><span><b>${draft.item?.title || draft.title || '新日程'}</b><small>${hhmm(d.s)} – ${hhmm(d.e)}</small></span></div>`}
+    ${seg && html`<div class=${cx('cv-pc cv-draft', draft.item ? toneClass(draft.item) : 'c-new', !seg.head && 'no-head', !seg.tail && 'no-tail')} style=${{ '--own': draft.item?.own || undefined, top: (seg.s / 60) * hh + 'px', height: Math.max(19, ((seg.e - seg.s) / 60) * hh - 2) + 'px' }}><span><b>${draft.item?.title || draft.title || '新日程'}</b><small>${hhmm(d.s)}–${hhmm(d.e)}</small></span></div>`}
     ${t && html`<button type="button" class="cv-pc cv-draft cv-tap" style=${{ top: (t.min / 60) * hh + 'px', height: hh - 2 + 'px' }} onClick=${(e) => { e.stopPropagation(); t.add(e.currentTarget); }}><span><b><${Icon} n="plus" />${hhmm(t.min)}</b></span></button>`}</div>`;
 }
 function Head({ ctx, date, one }) {
@@ -57,7 +59,7 @@ export function TimeView({ ctx }) {
 }
 function Grid({ ctx, bare }) {
   const n = COUNT[ctx.kind], start = n === 7 ? startOfWeek(ctx.date, ctx.first) : ctx.date, days = daysOf(start, addDays(start, n - 1)), items = ctx.items(days[0], days.at(-1));
-  const root = useRef(), scroll = useRef(), hh = hourHeight(), step = settings.get('cal.step', 15), tz2 = secondZone(), [draft, setDraft] = useState(null), [tap, setTap] = useState(null), [all, setAll] = useState(false), run = useRef(0);
+  const root = useRef(), scroll = useRef(), hh = hourHeight(), step = settings.get('cal.step', 15), tz2 = secondZone(), [draft, setDraft] = useState(null), [tap, setTap] = useState(null), [all, setAll] = useState(false), run = useRef(0), { w } = useSize(scroll), colW = w ? (w - (tz2 ? 96 : 56)) / n : 0;
   useNow(60000); const now = nowIn(), hereNow = days.includes(now.date), flip = (k) => ctx.go(addDays(ctx.date, k * n));
   const lanes = weekLayout(days, items.filter(onTop)).rows, fit = all ? Infinity : LANES, rows = Math.max(draft?.top ? 1 : 0, Math.min(lanes + (draft?.top && !draft.edge ? 1 : 0), all ? 99 : LANES));
 
@@ -124,7 +126,7 @@ function Grid({ ctx, bare }) {
     <div class=${cx('cv-t-h', bare && 'is-bare', !rows && 'no-all')}><div class="cv-gut">${tz2 && html`<span class="cv-tz"><small>${zoneName(tz2)}</small><small>${zoneName(calTz())}</small></span>`}${rows > 0 && html`<span class="cv-gut-a">${lanes > LANES ? html`<${IconBtn} n=${all ? 'chevron-up' : 'chevron-down'} size="s" label=${all ? '收起整天的日程' : `展開整天的日程，共 ${lanes} 列`} onClick=${() => setAll(!all)} />` : '整天'}</span>`}</div>
       <div class="cv-clip"><${Track} keys=${[addDays(start, -n), start, addDays(start, n)]} render=${(s, on) => { const ds = daysOf(s, addDays(s, n - 1)); return html`${!bare && html`<div class="cv-hds">${ds.map((d) => html`<${Head} key=${d} ctx=${ctx} date=${d} one=${n === 1} />`)}</div>`}<${Top} days=${ds} list=${on ? items : ctx.items(ds[0], ds.at(-1))} fit=${fit} draft=${on ? draft : null} />`; }} /></div></div>
     <div class="cv-t-s" ref=${scroll} onScroll=${() => tap && setTap(null)}><div class="cv-t-b"><${Hours} hh=${hh} tz2=${tz2} date=${days[0]} now=${hereNow ? now.min : null} />
-      <div class="cv-clip"><${Track} keys=${[addDays(start, -n), start, addDays(start, n)]} render=${(s, on) => { const ds = daysOf(s, addDays(s, n - 1)), list = on ? items : ctx.items(ds[0], ds.at(-1)); return html`<div class="cv-cols">${ds.map((d) => html`<${Column} key=${d} ctx=${ctx} date=${d} list=${list} hh=${hh} draft=${on ? draft : null} tap=${on ? tap : null} now=${d === now.date ? now.min : null} onTap=${onTap} />`)}</div>`; }} /></div></div></div><p class="cz-sr" aria-live="polite">${say}</p></div>`;
+      <div class="cv-clip"><${Track} keys=${[addDays(start, -n), start, addDays(start, n)]} render=${(s, on) => { const ds = daysOf(s, addDays(s, n - 1)), list = on ? items : ctx.items(ds[0], ds.at(-1)); return html`<div class="cv-cols">${ds.map((d) => html`<${Column} key=${d} ctx=${ctx} date=${d} list=${list} hh=${hh} colW=${colW} draft=${on ? draft : null} tap=${on ? tap : null} now=${d === now.date ? now.min : null} onTap=${onTap} />`)}</div>`; }} /></div></div></div><p class="sr" aria-live="polite">${say}</p></div>`;
 }
 function Hours({ hh, tz2, date, now }) {
   const tz = calTz(), hide = (h) => now != null && Math.abs(h * 60 - now) < (11 / hh) * 60;
@@ -133,13 +135,13 @@ function Hours({ hh, tz2, date, now }) {
 function unplan(t, date) { const r = store.update(t.id, { plannedAt: null, [t.due ? 'due' : 'start']: date }, { label: '只留日期' }); toast('只留日期，沒有排時間', { undo: true, icon: 'calendar' }); return r; }
 
 // ---------- 手機的一週：像手帳，一天一列 ----------
-function WeekRow({ ctx, date }) {
-  const list = ctx.items(date).slice().sort((a, b) => (a.wide === b.wide ? 0 : a.wide ? -1 : 1)), ref = useRef();
-  useLayoutEffect(() => { if (date === ctx.date) { const el = ref.current, box = el.closest('.cv-scroll'); if (box && el.closest('.is-cur')) box.scrollTop = Math.max(0, el.offsetTop - 60); } }, []);
+function WeekRow({ ctx, date, all }) {
+  const list = all.slice().sort((a, b) => (a.wide === b.wide ? 0 : a.wide ? -1 : 1)), ref = useRef();
+  useLayoutEffect(() => { if (date === ctx.date) { const el = ref.current, box = el.closest('.cv-scroll'); if (box && el.closest('.is-cur')) box.scrollTop = Math.max(0, el.offsetTop - 6); } }, []);
   return html`<section ref=${ref} class=${cx('cv-wr', date === today() && 'is-today', weekday(date) > 5 && 'is-we')}><button type="button" class="cv-wr-d" aria-label=${`${dayTitle(date)}，看這一天`} onClick=${() => ctx.open('day', date)}><small>${weekName(date)}</small><b>${+date.slice(8)}</b><${DayNote} date=${date} /></button><div>${list.map((i) => html`<${Line} key=${i.key} item=${i} date=${date} />`)}${!list.length && html`<p>沒有安排</p>`}</div>${ctx.canAdd && html`<${IconBtn} n="plus" size="s" label=${`在 ${dayTitle(date)} 加日程`} onClick=${(e) => ctx.add({ date }, e.currentTarget)} />`}</section>`;
 }
 export function WeekList({ ctx }) {
   const root = useRef(), start = startOfWeek(ctx.date, ctx.first);
   useSwipe(root, start, { prev: addDays(start, -7), next: addDays(start, 7), go: (n) => ctx.go(addDays(ctx.date, 7 * n)) });
-  return html`<div class="cv-wl" ref=${root}><${Track} keys=${[addDays(start, -7), start, addDays(start, 7)]} render=${(s) => html`<div class="cv-scroll">${daysOf(s, addDays(s, 6)).map((d) => html`<${WeekRow} key=${d} ctx=${ctx} date=${d} />`)}</div>`} /></div>`;
+  return html`<div class="cv-wl" ref=${root}><${Track} keys=${[addDays(start, -7), start, addDays(start, 7)]} render=${(s) => { const days = daysOf(s, addDays(s, 6)), map = byDay(ctx.items(s, days[6]), days); return html`<div class="cv-scroll">${days.map((d) => html`<${WeekRow} key=${d} ctx=${ctx} date=${d} all=${map.get(d)} />`)}</div>`; }} /></div>`;
 }

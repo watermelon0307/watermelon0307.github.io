@@ -40,6 +40,6 @@ export function Edit({ form, pane }) {
         <section class="fz-end"><small>送出之後</small><${Grow} class="fz-h2" value=${form.thanks?.title} onInput=${(title) => save({ thanks: { ...now().thanks, title } }, '改感謝的話', 'thanks:' + id)} onEnter=${(e) => e.currentTarget.blur()} placeholder="收到了，謝謝你" aria-label="送出之後的標題" /><${Grow} class="fz-p" value=${form.thanks?.text} onInput=${(text) => save({ thanks: { ...now().thanks, text } }, '改感謝的話', 'thanks2:' + id)} placeholder="接下來會怎麼樣，例如 週五會公布結果" aria-label="送出之後的說明" /></section></div></${Sheet}></div>
       <${Rules} form=${form} open=${ruleOpen} setOpen=${setRule} save=${(rules, label) => save({ rules }, label, 'rules:' + id)} /></div>
     ${wide && html`<aside class="fz-side"><div class="fz-side-t"><${Seg} block value=${tab} onChange=${setSide} label="設定" options=${[{ v: 'q', label: '這一題' }, { v: 'look', label: '外觀' }]} /></div><div class="fz-side-b">${tab === 'look' ? html`<${LookPanel} id=${id} />` : html`<${QuestionPanel} id=${id} qid=${on} act=${{ put, rule }} />`}</div></aside>`}
-    ${!wide && html`<button type="button" class="fz-lookbtn" onClick=${openLook}><${Icon} n="palette" />外觀</button>`}</div>`;
+    ${!wide && !sel && html`<button type="button" class="fz-lookbtn" onClick=${openLook}><${Icon} n="palette" />外觀</button>`}</div>`;
 }
 const tidy = (q) => Object.fromEntries(Object.entries(q).filter(([k, v]) => v !== undefined && !(k === 'required' && !v)));

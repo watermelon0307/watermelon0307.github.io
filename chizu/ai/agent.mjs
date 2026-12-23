@@ -12,7 +12,7 @@ import { chat, pickProvider, aiReady, AIError } from './providers.mjs';
 import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
-import { plan, lookup, aim } from './rules.mjs';
+import { plan, lookup, aim, readAnswer } from './rules.mjs';
 
 const MAX_STEPS = 12, META = ['find_tools', 'use_tool', 'ask_user', 'search_all', 'get_object', 'open_page'];
 const grams = (s) => { const t = String(s).toLowerCase(), out = new Set(t.match(/[a-z0-9]{2,}/g) || []); const h = t.replace(/[^\u3400-\u9fff\u3040-\u30ff]/g, ' '); for (const w of h.split(/\s+/)) for (let i = 0; i < w.length - 1; i++) out.add(w.slice(i, i + 2)); return out; };
@@ -119,7 +119,7 @@ export class Session {
     this.#patch(ai, (m) => ({ ...m, via: { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text); const persona = { ...personaOf(this.persona.peek()), ...this.over };
     for (const p of plans) {
       const args = structuredClone(p.args); let quit = false;
-      for (const q of p.ask || []) { const v = await this.askUser(ai, q.text, q.options); if (v == null) { quit = true; break; } const val = v.value ?? v; const path = String(q.field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = val; if (q.apply) q.apply(args, val); }
+      for (const q of p.ask || []) { let v = await this.askUser(ai, q.text, q.options), val = v == null ? null : await readAnswer(q, v); if (v != null && val == null) { v = await this.askUser(ai, `看不懂「${v.label ?? v}」，換個說法？${q.text}`, q.options); val = v == null ? null : await readAnswer(q, v); } if (val == null) { quit = true; break; } const path = String(q.field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = val; if (q.apply) q.apply(args, val); }
       if (quit) { this.#say(ai, '好，先不處理。'); continue; }
       const r = await this.#call(ai, { id: 'c' + shortId(8), name: p.tool.name, args }, persona); let j = {}; try { j = JSON.parse(r.content.replace(/^<資料[^>]*>\n|\n<\/資料>$/g, '')); } catch { /* 內容太長被截斷 */ }
       if (r.error && j.error) this.#say(ai, j.error); else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);

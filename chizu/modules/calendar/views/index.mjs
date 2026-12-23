@@ -14,7 +14,7 @@ export const VIEWS = [
   { id: 'timeline', name: '時間軸', icon: 'align-start-vertical', step: days(1), unit: '天', load: () => import('./timeline.mjs').then((m) => m.TimelineView) },
   { id: 'gantt', name: '甘特圖', icon: 'chart-gantt', step: month, unit: '個月', load: () => import('./gantt.mjs').then((m) => m.GanttView) },
   { id: 'heat', name: '熱力圖', icon: 'flame', step: year, unit: '年', title: Y, load: () => import('./heat.mjs').then((m) => m.HeatView) },
-  { id: 'classes', name: '課程表', icon: 'table-2', step: days(7), unit: '週', title: (d) => { const a = startOfWeek(d, 1); return `${short(a)} – ${short(addDays(a, 6))}`; }, load: () => import('./classes.mjs').then((m) => m.ClassesView) },
+  { id: 'classes', name: '課程表', icon: 'table-2', step: days(7), unit: '週', title: (d) => { const a = startOfWeek(d, 1), z = addDays(a, 6); return `${short(a)}–${a.slice(5, 7) === z.slice(5, 7) ? +z.slice(8) : short(z)}`; }, load: () => import('./classes.mjs').then((m) => m.ClassesView) },
   { id: 'shifts', name: '輪班表', icon: 'users', step: month, unit: '個月', load: () => import('./shifts.mjs').then((m) => m.ShiftsView) },
   { id: 'wall', name: '日曆牆', icon: 'gallery-vertical', step: month, unit: '個月', load: () => import('./wall.mjs').then((m) => m.WallView) }
 ];

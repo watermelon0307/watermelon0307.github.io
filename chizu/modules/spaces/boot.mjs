@@ -1,0 +1,31 @@
+// 一打開就要在的：鎖著的先遮起來、在空間裡新增的東西記得放哪裡、情境的每分鐘檢查。
+import { effect } from '../../core/lib.mjs';
+import { store } from '../../core/store.mjs';
+import { settings } from '../../core/settings.mjs';
+import { kindInfo } from '../../core/registry.mjs';
+import { route } from '../../core/router.mjs';
+import { spaceOf, seen } from './space.mjs';
+import { reveil, shutAll, lockAfter } from './guard.mjs';
+import { tick, hasRules, now } from './context.mjs';
+
+const OUTSIDE = new Set(['sync', 'import', 'remote', 'flow', 'sample', 'restore', 'chizu']), NEVER = new Set(['space', 'calendar', 'session', 'chat', 'flow', 'run']);
+/** 自己或芝芝在空間裡新增的，記上是哪個空間；有設定預設位置的順便放過去 */
+function settle({ type, source, changes }) {
+  if (type !== 'change') return void (store.all('space').some((s) => s.lock) && reveil());
+  if (changes.some((c) => ['folder', 'project', 'space'].includes((c.after || c.before).kind)) && store.all('space').some((s) => s.lock)) reveil();
+  const s = spaceOf(settings.peek('space', null)); if (!s || OUTSIDE.has(source)) return;
+  for (const { before, after: o } of changes) {
+    if (before || !o || o.spaceId || o.sample || o.deletedAt || NEVER.has(o.kind) || kindInfo(o.kind).linkable === false) continue; const p = { spaceId: s.id }, h = s.home || {};
+    if (h.folderId && o.kind === 'note' && !o.folderId && live(h.folderId)) p.folderId = h.folderId; if (h.projectId && o.kind === 'task' && !o.projectId && !o.parentId && live(h.projectId)) p.projectId = h.projectId;
+    store.update(o.id, p, { undo: false, keepTime: true, source: 'chizu' });
+  }
+}
+const live = (id) => { const o = store.peek(id); return o && !o.deletedAt; };
+
+export function boot() {
+  const id = settings.peek('space', null); if (id && !spaceOf(id)) settings.set('space', null);
+  if (store.all('space').some((s) => s.lock)) reveil();
+  store.on(settle); effect(() => seen(route.value.hash));
+  let away = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { away = Date.now(); return; } const after = lockAfter(); if (after >= 0 && away && Date.now() - away >= after * 60000) shutAll(); look(); });
+  const look = () => { if (now() || hasRules()) tick().catch((e) => console.warn('情境檢查沒有完成', e)); }; setInterval(look, 30000); setTimeout(look, 1500);
+}

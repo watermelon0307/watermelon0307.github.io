@@ -6,11 +6,13 @@ import { signal, untracked, batch } from './lib.mjs';
 import { db, isTemporary } from './db.mjs';
 import { newId, shortId } from './id.mjs';
 import { nowISO } from './time.mjs';
+import { mend } from './mend.mjs';
 
 const map = new Map(), objSig = new Map(), kindSig = new Map(), kindCache = new Map(), listeners = new Set();
 const idx = { out: new Map(), in: new Map() };                                     // 具名關聯的反向索引
 const osig = (id) => { let s = objSig.get(id); if (!s) objSig.set(id, s = signal(0)); return s; };
 const ksig = (k) => { let s = kindSig.get(k); if (!s) kindSig.set(k, s = signal(0)); return s; };
+const defOf = (kind) => { const d = defaults.get(kind); if (typeof d !== 'function') return d; try { return d({}); } catch { return null; } };
 const defaults = new Map();                                                        // kind → 建立時的預設欄位（defineKind 登記）
 
 export const saveState = signal('saved');                                          // saved | saving | error
@@ -40,9 +42,9 @@ export async function flush() {
 
 // ---------- 讀 ----------
 function touchLinks(before, after) {
-  const drop = (o) => { for (const l of o?.links || []) idx.in.get(l.to)?.delete(o.id); };
-  const add = (o) => { for (const l of o?.links || []) { let s = idx.in.get(l.to); if (!s) idx.in.set(l.to, s = new Set()); s.add(o.id); } };
-  if (before?.links !== after?.links || !after) { drop(before); if (after) add(after); for (const l of [...(before?.links || []), ...(after?.links || [])]) osig(l.to).value++; }
+  const of = (o) => (Array.isArray(o?.links) ? o.links.filter((l) => l?.to) : []), drop = (o) => { for (const l of of(o)) idx.in.get(l.to)?.delete(o.id); };
+  const add = (o) => { for (const l of of(o)) { let s = idx.in.get(l.to); if (!s) idx.in.set(l.to, s = new Set()); s.add(o.id); } };
+  if (before?.links !== after?.links || !after) { drop(before); if (after) add(after); for (const l of [...of(before), ...of(after)]) osig(l.to).value++; }
 }
 function put(id, next) {
   const prev = map.get(id);
@@ -103,6 +105,10 @@ function revert(entry, dir) {
   schedule(); emit({ type: 'change', label: (dir === 'undo' ? '復原：' : '重做：') + entry.label, source: 'undo', at: nowISO(), changes: inverse });
 }
 
+// 上鎖的空間（modules/spaces）先遮起來的東西。只影響 archived:false 的「現在的」清單：
+// 要完整資料的（同步、備份、匯出）本來就拿全部，不會把鎖著的當成刪掉了
+let hidden = null; const veilSig = signal(0);
+
 export const store = {
   tx,
   get lastTx() { return tx.last; },
@@ -113,12 +119,14 @@ export const store = {
   all(kind, { trash = false, archived = true } = {}) {
     ksig(kind).value;
     let c = kindCache.get(kind);
-    if (!c) { c = [...map.values()].filter((o) => o.kind === kind); kindCache.set(kind, c); c.live = c.filter(alive); c.active = c.live.filter((o) => !o.archived); c.dead = c.filter((o) => o.deletedAt); }
+    if (!c) { c = [...map.values()].filter((o) => o.kind === kind); kindCache.set(kind, c); c.live = c.filter(alive); c.active = c.live.filter((o) => !o.archived && !hidden?.(o)); c.dead = c.filter((o) => o.deletedAt); }
     return trash ? c.dead : archived ? c.live : c.active;
   },
   where(kind, fn, opts) { return store.all(kind, opts).filter(fn); },
   everything({ trash = false } = {}) { ksig('*').value; return [...map.values()].filter((o) => (trash ? o.deletedAt : alive(o))); },
   count(kind) { return store.all(kind).length; },
+  veil(fn) { if (!fn && !hidden) return; hidden = fn || null; kindCache.clear(); batch(() => { veilSig.value++; for (const s of kindSig.values()) s.value++; }); },
+  veiled(o) { veilSig.value; return !!(o && hidden?.(o)); },
 
   create(kind, data = {}, opts = {}) {
     return tx(opts.label || '新增', () => {
@@ -181,13 +189,15 @@ export const store = {
   setDefaults(kind, d) { defaults.set(kind, d); },
   flush, isTemporary,
   // 匯入備份用：原樣放進來（保留 id、時間、版本）
-  importRaw(objects, { overwrite = false } = {}) { let n = 0; batch(() => { for (const o of objects) { if (!o?.id || !o.kind) continue; const old = map.get(o.id); if (old && !overwrite && editsOf(old) >= editsOf(o)) continue; put(o.id, o); n++; } }); schedule(); emit({ type: 'import', count: n }); return n; }
+  importRaw(objects, { overwrite = false } = {}) { let n = 0; batch(() => { for (const o of objects) { if (!o?.id || !o.kind) continue; const old = map.get(o.id); if (old && !overwrite && editsOf(old) >= editsOf(o)) continue; put(o.id, mend(o, defOf(o.kind))); n++; } }); schedule(); emit({ type: 'import', count: n }); return n; },
+  // 模組都登記好、知道每種東西該有哪些欄位之後跑一次（shell/main.mjs）。只換記憶體裡的，不寫回去
+  mend() { let n = 0; batch(() => { for (const [id, o] of map) { const ok = mend(o, defOf(o.kind)); if (ok === o) continue; map.set(id, ok); touchLinks(o, ok); kindCache.delete(o.kind); osig(id).value++; ksig(o.kind).value++; ksig('*').value++; n++; } }); return n; }
 };
 
 // ---------- 開機 ----------
 export const ready = (async () => {
   const list = await db.all('objects');
-  untracked(() => batch(() => { for (const o of list) { map.set(o.id, o); for (const l of o.links || []) { let s = idx.in.get(l.to); if (!s) idx.in.set(l.to, s = new Set()); s.add(o.id); } } for (const k of new Set(list.map((o) => o.kind))) ksig(k).value++; ksig('*').value++; }));
+  untracked(() => batch(() => { for (const o of list) { if (!o?.id || !o.kind) continue; map.set(o.id, o); for (const l of Array.isArray(o.links) ? o.links.filter((x) => x?.to) : []) { let s = idx.in.get(l.to); if (!s) idx.in.set(l.to, s = new Set()); s.add(o.id); } } for (const k of new Set(list.map((o) => o?.kind))) ksig(k).value++; ksig('*').value++; }));
   loaded.value = true;
   try {
     let key = await db.kvGet('channel'); if (!key) { key = shortId(12); await db.kvSet('channel', key); }

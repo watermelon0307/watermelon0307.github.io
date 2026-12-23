@@ -3,7 +3,7 @@
 import { toolList } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
 import { settings } from '../core/settings.mjs';
-import { nowISO, localTz } from '../core/time.mjs';
+import { nowISO, localTz, isDate, isTime } from '../core/time.mjs';
 import { understood } from './hant.mjs';
 import { aimOf } from './aim.mjs';
 
@@ -19,10 +19,25 @@ export async function plan(text, extra = {}) {
   const table = /\t|^\s*\|.*\|/m.test(text) && lines.length > 1;                    // 貼上的表格要整段一起看，拆開就讀不懂了
   for (const line of lines.length <= 8 && !table ? lines : [text]) {
     let best = null; const u = await understood(line), aim = aimOf(u.text);          // 打簡體就換成繁體去比對，內容再換回來
-    for (const t of list) { if (aim && LOOSE.has(t.name)) continue; let m = null; try { m = await t.match(u.text, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: u.back(m.args || {}, t.params), score: m.score, ask: m.ask || null, text: line }; }
+    for (const t of list) { if (aim && LOOSE.has(t.name)) continue; let m = null; try { m = await t.match(u.text, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: u.back(m.args || {}, t.params), score: m.score, ask: m.ask?.map((q) => ({ ...q, type: askType(q, t) })) || null, text: line }; }
     if (best && best.score >= 0.45) out.push(best);
   }
   return out;
+}
+// 問的是哪一種東西：date 日期、time 時刻、number 數字、text 文字、pick 只能從選項裡挑。畫面照這個給日期、時刻或填字的欄位
+export function askType(q, tool) {
+  if (q.type) return q.type; const p = tool?.params?.properties?.[String(q.field).split('.')[0]] || {}, hint = `${p.title || ''} ${p.description || ''}`, vals = (q.options || []).map((o) => o?.value ?? o), any = (re) => vals.some((v) => re.test(v));
+  if (any(/^\d{4}-\d\d-\d\d$/) || (!vals.length && (q.field === 'date' || /YYYY-MM-DD/.test(hint)))) return 'date';
+  if (any(/^\d\d:\d\d$/) || (!vals.length && /HH:mm/i.test(hint))) return 'time';
+  if (vals.length) return vals.every((v) => typeof v === 'number') ? 'number' : 'pick'; return p.type === 'number' || p.type === 'integer' ? 'number' : 'text';
+}
+/** 使用者自己打的回答 → 工具要的值；看不懂回 null。「下週五」→ 2027-01-01、「晚上八點」→ 20:00 */
+export async function readAnswer(q, v) {
+  const raw = v?.value ?? v, s = String(raw ?? '').trim(), hit = (q.options || []).find((o) => (o?.value ?? o) === raw || String(o?.label ?? o) === s); if (hit !== undefined) return hit?.value ?? hit; if (!s) return null;
+  if (q.type === 'date' || q.type === 'time') { if (q.type === 'date' ? isDate(s) : isTime(s)) return s; const [{ parseWhen }, u] = await Promise.all([import('../nl/index.mjs'), understood(s)]), w = parseWhen(q.type === 'time' ? `今天${u.text}` : u.text, nlContext()); return (q.type === 'date' ? w?.date : w?.start) || null; }
+  if (q.type === 'number') { const n = parseFloat(s.replace(/,/g, '')); return Number.isFinite(n) ? n : null; }
+  if (q.type === 'pick') { const near = (q.options || []).filter((o) => String(o?.label ?? o).includes(s)); return near.length === 1 ? near[0]?.value ?? near[0] : null; }
+  return s;
 }
 // 沒有對應的動作時，把它當成找資料
 export async function lookup(text, limit = 5) { const u = await understood(text), q = u.back(u.text.replace(/^(請|幫我|麻煩)?(找一下|找找|找|搜尋|查一下|查|看看|有沒有)/, '').replace(/(在哪裡|在哪|是什麼|的筆記|嗎)?[？?。]*$/, '').trim() || u.text); return search(q, { limit, filter: (o) => o.kind !== 'chat' }); }   // 不然每次都會找到這段對話自己

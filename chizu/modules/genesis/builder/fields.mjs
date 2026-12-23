@@ -1,6 +1,6 @@
 // 右邊屬性用的欄位：每一種屬性型別一個輸入。文字類都可以插變數；選頁面、資料表、變數時可以當場新增。
 import { html, useEffect, useRef, useState } from '../../../core/lib.mjs';
-import { Icon, Btn, IconBtn, Input, Area, Select, Seg, Toggle, Field, DateField, ColorField, IconField, Check, cx, menu, prompt, toast } from '../../../core/ui.mjs';
+import { Icon, Btn, IconBtn, Input, Area, Select, Seg, Toggle, Field, DateField, ColorField, IconField, Check, cx, menu, prompt } from '../../../core/ui.mjs';
 import { OPS } from '../../../flow/expr.mjs';
 import { list, uniqueId, TONES, screenOf } from '../../../genesis/index.mjs';
 import { Upload } from '../../../genesis/kit/input.mjs';
@@ -78,4 +78,3 @@ export function Bind({ ed, value, onChange, at }) {
   const spec = ed.spec, screen = screenOf(spec, at.screen)?.o, item = tableIn(spec, at.itemTable), of = tableIn(spec, screen?.of), opts = [{ v: '', label: '不用記' }, ...spec.vars.map((v) => ({ v: `vars.${v.id}`, label: `變數：${v.name || v.id}` })), ...(item ? allFields(item).map((f) => ({ v: `item.${f.id}`, label: `這一筆的${f.name}` })) : []), ...(of ? allFields(of).map((f) => ({ v: `record.${f.id}`, label: `這一頁的${f.name}` })) : []), ...(value && !/^(vars|item|record)\./.test(value) ? [{ v: value, label: `表單的 ${value.slice(5)}` }] : []), { v: '+form', label: '表單的一欄…' }, { v: '+', label: '新變數…' }];
   return html`<${Select} value=${value || ''} options=${opts} label="值放在哪" onChange=${async (v) => { if (v === '+') { const id = await newVar(ed); if (id) onChange(`vars.${id}`); } else if (v === '+form') { const k = await prompt({ title: '表單的哪一欄', text: '用資料表的欄位代號，送出時就會存進那一欄。', placeholder: 'title', ok: '好' }); if (k?.trim()) onChange('form.' + k.trim()); } else onChange(v || undefined); }} />`;
 }
-export { toast };

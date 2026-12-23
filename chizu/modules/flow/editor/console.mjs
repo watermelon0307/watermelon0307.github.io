@@ -10,6 +10,7 @@ import { asksOf, Approve } from '../asks.mjs';
 import { useTick, doing } from '../timeline.mjs';
 import { ended } from '../live.mjs';
 import { Json } from './json.mjs';
+import { has } from '../../../core/find.mjs';
 
 const START = { manual: '手動', schedule: '排程', test: '測試', retry: '重跑', event: '事件' };
 const Tag = ({ s }) => { const i = stateInfo(s); return html`<span class=${`fe-tag t-${i.tone}`}><${Icon} n=${i.icon} />${i.name}</span>`; };
@@ -31,7 +32,7 @@ function Bars({ s, run, rows, at, pick }) {
 const LEVELS = [{ v: '', label: '全部' }, { v: 'warn', label: '提醒' }, { v: 'error', label: '錯誤' }];
 function Lines({ s, run, pick }) {
   const [level, setLevel] = useState(''), [q, setQ] = useState(''), box = useRef(), stick = useRef(true), w = q.trim().toLowerCase(), name = (key) => (key ? run.flow?.nodes.find((n) => n.id === nodeId(key))?.name || nodeId(key) : '流程');
-  const list = (run.log || []).filter((l) => (!level || (level === 'warn' ? l.level === 'warn' || l.level === 'error' : l.level === 'error')) && (!w || `${l.text} ${name(l.node)}`.toLowerCase().includes(w)));
+  const list = (run.log || []).filter((l) => (!level || (level === 'warn' ? l.level === 'warn' || l.level === 'error' : l.level === 'error')) && (!w || has([l.text, name(l.node)], w)));
   // 停在最底時跟著新的一行往下；使用者往上翻就不要搶
   useEffect(() => { const el = box.current; if (el && stick.current) el.scrollTop = el.scrollHeight; }, [list.length]);
   return html`<div class="fe-log"><header><${Seg} size="s" value=${level} options=${LEVELS} onChange=${setLevel} label="篩選" /><${Search} placeholder="找紀錄" value=${q} onInput=${setQ} /></header><div class="fe-log-l" ref=${box} role="log" aria-live="off" onScroll=${(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24; }}>${list.map((l, i) => html`<button type="button" key=${i} class=${cx('fe-ln', l.level && 'is-' + l.level)} onClick=${() => l.node && pick({ key: l.node, id: nodeId(l.node) })}><time>${clock(l.at)}</time><b>${name(l.node)}</b><span>${l.text}</span></button>`)}${!list.length && html`<p class="fe-none">${(run.log || []).length ? '沒有符合的紀錄。' : '還沒有紀錄。'}</p>`}</div></div>`;

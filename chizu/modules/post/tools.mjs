@@ -18,6 +18,6 @@ export function list() {
 export function match(text, ctx) {
   if (!/(寫|寄|封).{0,4}信|時間膠囊|未來信/.test(text) || /郵件|email|gmail/i.test(text)) return null;
   const [head, ...rest] = text.split(/[：:]/), body = rest.join('：').trim(), when = parseWhen(head, ctx), years = /([一二兩三五十\d]+)年後/.exec(head), self = /自己|未來|時間膠囊/.test(head), who = /信給(?!未來|自己|.*(?:後|的自己))([^，,的\s]{1,8})/.exec(head)?.[1];
-  const date = when?.date && when.date > today() ? when.date : years ? addMonths(today(), 12) : null; if (!self && !who && !date) return null;
+  const date = when?.date && when.date > today() ? when.date : years ? addMonths(today(), 12) : null; if (!self && !date) return null;
   return { args: { body, ...(date && { date }), ...(who && { to: who }) }, score: 0.88, ...(!date && { ask: [{ field: 'date', text: '哪一天送到？', options: [{ label: '一個月後', value: addMonths(today(), 1) }, { label: '半年後', value: addMonths(today(), 6) }, { label: '一年後', value: addMonths(today(), 12) }] }] }) };
 }

@@ -25,7 +25,7 @@ export function buildSite({ title, desc = '', notes, home = null, color = 'chees
 </head>
 <body data-root="${up ? '../' : './'}">
 <header class="bar"><a class="home" href="${up ? '../' : ''}index.html">${esc(title)}</a><label class="find"><input type="search" placeholder="搜尋" aria-label="搜尋這個網站"><ul class="hits" hidden></ul></label><button type="button" class="mode" aria-label="切換深淺色"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.75a7.25 7.25 0 0 1 0 14.5z" fill="currentColor"/></svg></button></header>
-<div class="site"><details class="side" ${at ? '' : 'open'}><summary>目錄</summary><nav aria-label="目錄">${navOf(tree, at, up)}</nav></details><div class="col">${body}</div></div>
+<div class="site"><details class="side" open><summary>目錄</summary><nav aria-label="目錄">${navOf(tree, at, up)}</nav></details><div class="col">${body}</div></div>
 <script src="${up ? '../' : ''}search.js" defer></script><script src="${up ? '../' : ''}site.js" defer></script>
 </body>
 </html>

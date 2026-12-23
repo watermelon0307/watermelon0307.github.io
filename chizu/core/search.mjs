@@ -26,13 +26,13 @@ function sync() { for (const id of dirty) { const o = store.peek(id); index.remo
 // → [{ id, object, score, hits:[{ field, from, to, snippet }] }]。forAI：只回可以給 AI 看的
 export async function search(q, { kinds: only, limit = 30, forAI = false, filter } = {}) {
   q = String(q || '').trim(); if (!q) return []; await openSearch(); if (dirty.size) sync();
-  const out = []; for (const r of index.search(q, { kinds: only, limit: limit * 3 })) { const o = store.peek(r.id); if (!o || skip(o) || (forAI && !canShareWithAI(o)) || (filter && !filter(o))) continue; out.push({ ...r, object: o }); if (out.length >= limit) break; }
+  const out = []; for (const r of index.search(q, { kinds: only, limit: limit * 3 })) { const o = store.peek(r.id); if (!o || skip(o) || store.veiled(o) || (forAI && !canShareWithAI(o)) || (filter && !filter(o))) continue; out.push({ ...r, object: o }); if (out.length >= limit) break; }
   return out;
 }
-export async function similar(id, k = 6) { await openSearch(); if (dirty.size) sync(); return index.similar(id, k + 4).map((r) => ({ ...r, object: store.peek(r.id) })).filter((r) => r.object && !skip(r.object)).slice(0, k); }
+export async function similar(id, k = 6) { await openSearch(); if (dirty.size) sync(); return index.similar(id, k + 4).map((r) => ({ ...r, object: store.peek(r.id) })).filter((r) => r.object && !skip(r.object) && !store.veiled(r.object)).slice(0, k); }
 // 只比對名稱，給 [[ 與 @ 選單用（不用等索引）
 export function quickFind(q, { kinds: only, limit = 12, except } = {}) {
   const s = q.trim().toLowerCase(), out = [];
-  for (const o of store.everything()) { if (skip(o) || o.id === except || (only ? !only.includes(o.kind) : kindInfo(o.kind).private)) continue; const t = titleOf(o).toLowerCase(), i = s ? t.indexOf(s) : 0; if (i < 0) continue; out.push([i === 0 ? (t.length === s.length ? 3 : 2) : 1, o]); }
+  for (const o of store.everything()) { if (skip(o) || store.veiled(o) || o.id === except || (only ? !only.includes(o.kind) : kindInfo(o.kind).private)) continue; const t = titleOf(o).toLowerCase(), i = s ? t.indexOf(s) : 0; if (i < 0) continue; out.push([i === 0 ? (t.length === s.length ? 3 : 2) : 1, o]); }
   return out.sort((a, b) => b[0] - a[0] || (a[1].updatedAt < b[1].updatedAt ? 1 : -1)).slice(0, limit).map((x) => x[1]);
 }

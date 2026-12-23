@@ -65,10 +65,10 @@ export function accountIn(text, accounts = []) {
 }
 const IN_WORDS = /薪水|薪資|月薪|發薪|入帳|進帳|收入|獎金|年終|退款|退費|退稅|股利|股息|配息|(?:^|[^繳付])利息|稿費|賺了?|收到|領到|賣掉|賣出|賣了|中獎|獎學金|零用錢|壓歲錢|外快/, OUT_WORDS = /包紅包|給紅包|發紅包|送|繳|付了/;
 const NUM = { 兩: 2, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 }, WHO = '([^\\s、，,。；;0-9元塊]{1,8}?)';
-const EACH = /(\d{1,2}|[兩两二三四五六七八九十])\s*個?人\s*(?:平分|均分|分攤|分|一起)|(?:分給?|除以)\s*(\d{1,2}|[兩两二三四五六七八九十])\s*個?人/, WITH = new RegExp(`(?:跟|和|與)\\s*${WHO}\\s*(?:平分|均分|分攤|各半|各付一半|一人一半|分)`), HALF = /一人一半|各付一半|對半分/, PAID = new RegExp(`${WHO}(?:先付|先墊|代墊|幫我付|付的)`);
+const EACH = /(\d{1,2}|[兩两二三四五六七八九十])\s*個?人\s*(?:平分|均分|分攤|分|一起)|(?:分給?|除以)\s*(\d{1,2}|[兩两二三四五六七八九十])\s*個?人/, ONE = '[^\\s、，,。；;0-9元塊]{1,8}?', WITH = new RegExp(`(?:跟|和|與)\\s*(${ONE}(?:\\s*[、,，]\\s*${ONE})*)\\s*(?:一起)?(?:平分|均分|分攤|各半|各付一半|一人一半|分)`), HALF = /一人一半|各付一半|對半分/, PAID = new RegExp(`${WHO}(?:先付|先墊|代墊|幫我付|付的)`);
 /** 分帳的說法 → { n, names, by } */
 function splitIn(s) {
-  const each = EACH.exec(s), withWho = WITH.exec(s), paid = PAID.exec(s), by = paid && !/^(?:我|自己|先)$/.test(paid[1]) ? paid[1].replace(/^(?:是|由|，|,)/, '') : null, names = withWho ? withWho[1].split(/和|跟|、|與/).filter(Boolean) : [];
+  const each = EACH.exec(s), withWho = WITH.exec(s), paid = PAID.exec(s), by = paid && !/^(?:我|自己|先)$/.test(paid[1]) ? paid[1].replace(/^(?:是|由|，|,)/, '') : null, names = withWho ? withWho[1].split(/和|跟|與|[、,，]/).map((x) => x.trim()).filter(Boolean) : [];
   const n = each ? +(NUM[each[1] || each[2]] || each[1] || each[2]) : names.length ? names.length + 1 : HALF.test(s) || by ? 2 : 0; if (n < 2 || n > 30) return null;
   const words = [each?.[0], withWho?.[0], by && paid[0], HALF.exec(s)?.[0]].filter(Boolean); return { n, names: by && !names.length ? [by] : names, by, words };
 }
@@ -78,7 +78,9 @@ function clean(s, words) { let t = s.replaceAll(HOLE, ' '); for (const w of word
 // 斷句：頓號、句號、換行、不在數字裡的逗號；沒有標點時，每遇到一個價錢就是一筆
 function pieces(src) {
   const s = fold(src), out = []; let from = 0; const cut = (to) => { if (s.slice(from, to).trim()) out.push([from, to]); };
-  for (let i = 0; i < s.length; i++) { const c = s[i], comma = (c === ',' || c === '，') && /\d/.test(s[i - 1] || '') && /^\d{3}(?!\d)/.test(s.slice(i + 1)) && c === ','; if (/[、；;。\n，,]/.test(c) && !comma) { cut(i); from = i + 1; } } cut(s.length);
+  const people = [...s.matchAll(new RegExp(WITH.source, 'g'))].map((m) => [m.index, m.index + m[0].length]);           // 「跟小安、阿哲平分」裡的頓號是人名，不斷句
+  for (let i = 0; i < s.length; i++) { const c = s[i]; if (people.some(([x, y]) => i > x && i < y)) continue; const comma = (c === ',' || c === '，') && /\d/.test(s[i - 1] || '') && /^\d{3}(?!\d)/.test(s.slice(i + 1)) && c === ','; if (/[、；;。\n，,]/.test(c) && !comma) { cut(i); from = i + 1; } } cut(s.length);
+  for (let i = 0; i < out.length - 1; i++) if (/^\s*[跟和與][^\d]*$/.test(s.slice(...out[i]))) out.splice(i, 2, [out[i][0], out[i + 1][1]]);        // 「跟小安、阿哲吃火鍋 900」是一件事
   return out.flatMap(([a, b]) => {
     const part = s.slice(a, b), list = prices(part); if (list.length < 2) return [[a, b, list[0] || null]];
     const first = !part.slice(0, list[0].from).replace(/[\s:：]/g, '') && !!part.slice(list.at(-1).to).trim();                 // 「120 午餐 25 捷運」價錢寫在前面

@@ -4,6 +4,7 @@ import { modules, isOn, setOn, regSig } from '../core/registry.mjs';
 import { PaneCtx, parseHash, direction, go, goBack, closeSplit, HOME } from '../core/router.mjs';
 import { Guard, Empty, Btn, Skeleton } from '../core/ui.mjs';
 import { loadCSS, cx } from '../core/ui/hooks.mjs';
+import { store } from '../core/store.mjs';
 import { booting } from './state.mjs';
 
 const views = new Map(), scrolls = new Map();
@@ -31,9 +32,10 @@ export function Pane({ hash, id = 'main', onHash }) {
   // 返回時回到剛剛看的位置
   const key = id + r.hash;
   useLayoutEffect(() => { const y = direction.peek() === 'back' ? scrolls.get(key) : 0; if (!y || !View) return; let n = 0; const set = () => { const el = box.current?.querySelector('.cz-pb'); if (el) { el.scrollTop = y; if (Math.abs(el.scrollTop - y) > 2 && n++ < 12) requestAnimationFrame(set); } }; set(); }, [key, !!View]);
-  const off = m && !isOn(r.id);
+  const off = m && !isOn(r.id), shut = r.id !== 'spaces' && r.path.some((x) => store.veiled(store.peek(x)));
   let body;
   if (off) body = html`<div class="cz-page"><${Empty} icon=${m.icon} title=${`「${m.name}」目前收起來了`} text="資料都還在，打開就能接著用。" action=${html`<${Btn} kind="primary" onClick=${() => setOn(m.id, true)}>打開「${m.name}」</${Btn}>`} /></div>`;
+  else if (shut) body = html`<div class="cz-page"><${Empty} icon="lock-keyhole" title="這裡鎖著" text="這是上鎖的空間裡的內容。" action=${html`<${Btn} onClick=${() => pane.go('#/spaces?open=' + encodeURIComponent(r.hash))}>打開</${Btn}>`} /></div>`;
   else if (err) body = html`<div class="cz-page"><${Empty} icon="cloud-slash" title="這一頁沒有載入成功" text=${navigator.onLine ? '可能是網路中斷了一下，再試一次看看。' : '現在離線，而這一頁還沒有下載過。連上網路後打開一次，之後離線也能用。'} action=${html`<${Btn} icon="arrow-clockwise" onClick=${() => again((n) => n + 1)}>再試一次</${Btn}>`} /></div>`;
   else if (!m && !booting.value) body = html`<div class="cz-page"><${Empty} icon="compass" title="沒有這一頁" text="網址可能打錯，或這個功能已經移走了。" action=${html`<${Btn} onClick=${() => pane.go(HOME)}>回今日</${Btn}>`} /></div>`;
   else if (View) body = html`<${Guard} key=${r.id} name=${m.name}><${View} path=${r.path} query=${r.query} hash=${r.hash} pane=${pane} /></${Guard}>`;

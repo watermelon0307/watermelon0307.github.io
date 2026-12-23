@@ -7,6 +7,7 @@ import { titleOf, iconOf } from '../core/registry.mjs';
 import { today, dateOf, timeOf, hasTime, atISO, addDays, startOfWeek, fmtRelDay, fmtDuration } from '../core/time.mjs';
 import { TONES, toText, isErr, isEmpty, isReadonly, optionOf, typeInfo, dateText, placeText, computedText, fromText, RE_IMAGE, iconFor, readDuration } from './fields.mjs';
 import { addOption, saveText, whyBad } from './edit.mjs';
+import { has } from '../core/find.mjs';
 
 const many = (v) => (v === null || v === undefined || v === '' ? [] : [].concat(v));
 export const toneProps = (color) => (!color ? { class: '' } : color[0] === '#' ? { class: 'is-hex', style: { '--tc': color } } : { class: 't-' + (TONES.includes(color) ? color : 'gray') });
@@ -53,7 +54,7 @@ export const Meta = ({ source, item, fields }) => fields.map((f) => { const v = 
 function pickWith(anchor, Pop, { live, ...props }, width) { let cur, touched = false; const box = { get value() { return cur; }, set value(v) { cur = v; touched = true; live?.(v); } }, p = popover(anchor, ({ close }) => html`<${Pop} ...${props} box=${box} close=${close} />`, { width, cls: 'vw-pop' }); return p.done.then((v) => (v !== undefined ? v : touched ? cur : undefined)); }
 
 function OptionPop({ field, value, source, box, close, text = '' }) {
-  const multi = field.type === 'multi', [q, setQ] = useState(text), [opts, setOpts] = useState(field.options || []), [sel, setSel] = useState(many(value)), [at, setAt] = useState(0), k = q.trim().toLowerCase(), list = opts.filter((o) => !k || o.name.toLowerCase().includes(k)), fresh = k && !opts.some((o) => o.name.toLowerCase() === k) && source.editable?.(field);
+  const multi = field.type === 'multi', [q, setQ] = useState(text), [opts, setOpts] = useState(field.options || []), [sel, setSel] = useState(many(value)), [at, setAt] = useState(0), k = q.trim().toLowerCase(), list = opts.filter((o) => !k || has(o.name, k)), fresh = k && !opts.some((o) => o.name.toLowerCase() === k) && source.editable?.(field);
   const pick = (id) => { if (!multi) return close(sel.includes(id) ? null : id); const next = sel.includes(id) ? sel.filter((x) => x !== id) : [...sel, id]; setSel(next); setQ(''); box.value = next; }, make = () => { const o = addOption(source, field, q); if (!o) return; setOpts([...opts, o]); pick(o.id); };
   const key = (e) => { if (e.isComposing) return; const n = list.length + (fresh ? 1 : 0); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + n) % Math.max(1, n)); } else if (e.key === 'Enter') { e.preventDefault(); if (list[at]) pick(list[at].id); else if (fresh) make(); } else if (e.key === 'Tab') { e.preventDefault(); close(multi ? sel : undefined); } };
   return html`<div class="vw-pick" onKeyDown=${key}>${(opts.length > 6 || source.editable?.(field)) && html`<${Search} value=${q} onInput=${(x) => { setQ(x); setAt(0); }} placeholder=${source.editable?.(field) ? '找或新增選項' : '找選項'} auto=${!isPhone.value} />`}
@@ -61,7 +62,7 @@ function OptionPop({ field, value, source, box, close, text = '' }) {
     ${!multi && sel.length > 0 && html`<footer><${Btn} kind="plain" size="s" onClick=${() => close(null)}>清除</${Btn}></footer>`}</div>`;
 }
 function TagPop({ value, box, close, text = '', all }) {
-  const [q, setQ] = useState(text), [sel, setSel] = useState(many(value)), k = q.trim().replace(/^#/, ''), hits = all.filter((t) => !sel.includes(t) && t.toLowerCase().includes(k.toLowerCase())).slice(0, 40), put = (next) => { setSel(next); box.value = next; }, add = (t) => { if (t && !sel.includes(t)) put([...sel, t]); setQ(''); };
+  const [q, setQ] = useState(text), [sel, setSel] = useState(many(value)), k = q.trim().replace(/^#/, ''), hits = all.filter((t) => !sel.includes(t) && has(t, k)).slice(0, 40), put = (next) => { setSel(next); box.value = next; }, add = (t) => { if (t && !sel.includes(t)) put([...sel, t]); setQ(''); };
   return html`<div class="vw-pick"><${Search} value=${q} onInput=${setQ} placeholder="找或新增標籤" auto=${!isPhone.value} onEnter=${() => (k ? add(k) : close(sel))} />
     <div class="vw-pick-l">${sel.map((t) => html`<button type="button" key=${'s' + t} class="is-on" onClick=${() => put(sel.filter((x) => x !== t))}><span class="vw-tag">#${t}</span><span class="sp" /><${Icon} n="check" /></button>`)}${k && !all.includes(k) && !sel.includes(k) && html`<button type="button" onClick=${() => add(k)}><${Icon} n="plus" />新增「${k}」</button>`}${hits.map((t) => html`<button type="button" key=${t} onClick=${() => add(t)}><span class="vw-tag">#${t}</span></button>`)}</div></div>`;
 }

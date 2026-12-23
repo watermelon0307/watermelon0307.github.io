@@ -5,7 +5,7 @@ import { kinds, kindInfo, titleOf, routeOf, iconOf } from '../../core/registry.m
 import { usePane } from '../../core/router.mjs';
 import { play } from '../../core/sound.mjs';
 import { show, permission } from '../../core/notify.mjs';
-import { fmtClock } from '../../core/time.mjs';
+import { fmtClock, nowISO } from '../../core/time.mjs';
 import { Icon, Btn } from '../../core/ui/base.mjs';
 import { menu, prompt, toast } from '../../core/ui/overlay.mjs';
 import { pickObject } from '../../core/ui/pickers.mjs';
@@ -30,12 +30,14 @@ function PollBlock({ block, update, api, readOnly, selected }) {
 defineBlock({ type: 'poll', name: '投票', group: 'interact', icon: 'vote', keywords: 'poll vote 表決 計票 選一個 決定', View: PollBlock, make: () => ({ question: '', options: [{ text: '', votes: 0 }, { text: '', votes: 0 }] }), toText: (b) => [b.question, ...(b.options || []).map((o) => (o.text ? `${o.text}${o.votes ? `：${o.votes} 票` : ''}` : ''))].filter(Boolean).join('\n') });
 
 // ── 表單 ──
+const shut = (o) => o.status === 'closed' || (!!o.until && nowISO() > o.until);
+async function fillIn(o) { try { (await import('./form-fill.mjs')).openFill(o); } catch { toast('填寫的畫面還沒下載到，連上網路後再試一次', { tone: 'warn' }); } }
 function FormBlock({ block, update, readOnly, selected }) {
   const pane = usePane(), o = block.formId && store.get(block.formId), ready = kinds.has('form'), n = (o?.questions || []).filter((q) => q.type !== 'text' && q.type !== 'page').length;
   const pick = async (e) => { const got = await pickObject(e.currentTarget, { kinds: ['form'], title: '放哪一份表單' }); if (got) update({ formId: got.id }, { label: '放表單' }); };
   if (!o || o.deletedAt) return readOnly && !block.formId ? null : html`<${Box} kind="form" ...${{ selected, readOnly }}>${block.formId ? html`<${Trouble} icon="clipboard-list" text="這份表單刪掉了，或還沒同步到這台裝置">${!readOnly && ready && html`<${Btn} size="s" onClick=${pick}>換一份</${Btn}>`}</${Trouble}>`
     : html`<div class="eb-fill"><div class="eb-fill-h"><${Icon} n="clipboard-list" /><span><b>放一份表單</b>${!ready && html`<small>先到應用中心打開「表單」</small>`}</span>${ready && html`<div class="eb-fill-a"><${Btn} size="s" data-enter="" onClick=${pick}>選表單</${Btn}></div>`}</div></div>`}</${Box}>`;
-  return html`<${Box} kind="form" ...${{ selected, readOnly }} tools=${html`<${Tool} n="replace" label="換一份表單" onClick=${pick} />`}><button type="button" class="eb-rc" onClick=${() => routeOf(o) && pane.go(routeOf(o))}><${Icon} n=${iconOf(o)} /><span><b>${titleOf(o)}</b><small>${kindInfo('form').name}${n ? `・${n} 題` : ''}</small></span></button></${Box}>`;
+  return html`<${Box} kind="form" ...${{ selected, readOnly }} tools=${html`<${Tool} n="replace" label="換一份表單" onClick=${pick} />`}><div class="eb-fm"><button type="button" class="eb-rc" onClick=${() => routeOf(o) && pane.go(routeOf(o))}><${Icon} n=${iconOf(o)} /><span><b>${titleOf(o)}</b><small>${kindInfo('form').name}・${n ? n + ' 題' : '還沒有題目'}${shut(o) ? '・停止收回覆' : ''}</small></span></button>${n > 0 && !shut(o) && html`<${Btn} size="s" onClick=${() => fillIn(o)}>填寫</${Btn}>`}</div></${Box}>`;
 }
 defineBlock({ type: 'form', name: '表單', group: 'interact', icon: 'clipboard-list', keywords: 'form survey 問卷 報名', when: () => kinds.has('form'), View: FormBlock, toText: (b) => { const o = store.peek(b.formId); return o ? titleOf(o) : ''; } });
 

@@ -1,6 +1,7 @@
 // 世界時區：城市清單、用名字找城市、兩地時間互換。純函式，畫面與工具共用。
 import { diffDays } from '../../core/time.mjs';
 import { zonedToISO, isoToZoned } from '../../cal/tz.mjs';
+import { has } from '../../core/find.mjs';
 
 export const CITIES = [
   ['Asia/Taipei', '台北', '台灣'], ['Asia/Tokyo', '東京', '日本'], ['Asia/Seoul', '首爾', '韓國'], ['Asia/Shanghai', '上海', '北京 深圳 中國'], ['Asia/Hong_Kong', '香港', '澳門'], ['Asia/Singapore', '新加坡', ''], ['Asia/Kuala_Lumpur', '吉隆坡', '馬來西亞'], ['Asia/Bangkok', '曼谷', '泰國'], ['Asia/Ho_Chi_Minh', '胡志明市', '河內 越南'], ['Asia/Manila', '馬尼拉', '菲律賓'], ['Asia/Jakarta', '雅加達', '印尼'], ['Asia/Kolkata', '孟買', '新德里 印度'], ['Asia/Dubai', '杜拜', '阿聯'], ['Asia/Jerusalem', '耶路撒冷', '以色列'], ['Europe/Istanbul', '伊斯坦堡', '土耳其'], ['Europe/Moscow', '莫斯科', '俄羅斯'],
@@ -10,7 +11,7 @@ export const CITIES = [
 ].map(([tz, name, also]) => ({ tz, name, also }));
 export const cityOf = (tz) => CITIES.find((c) => c.tz === tz) || { tz, name: tz.split('/').pop().replace(/_/g, ' '), also: '' };
 /** 用名字找城市或時區：「紐約」「日本」「Asia/Tokyo」 */
-export const findCity = (word) => { const w = String(word || '').trim().toLowerCase(); return w ? CITIES.find((c) => c.name === word.trim()) || CITIES.find((c) => [c.name, c.also, c.tz].some((x) => x.toLowerCase().includes(w))) || null : null; };
+export const findCity = (word) => { const w = String(word || '').trim().toLowerCase(); return w ? CITIES.find((c) => c.name === word.trim()) || CITIES.find((c) => has([c.name, c.also, c.tz], w)) || null : null; };
 export const offsetText = (min) => { const h = Math.trunc(Math.abs(min) / 60), m = Math.abs(min) % 60; return `${min < 0 ? '慢' : '快'} ${h ? h + ' 小時' : ''}${m ? (h ? ' ' : '') + m + ' 分' : ''}`; };
 const minutesOf = (iso) => { const m = /([+-])(\d\d):(\d\d)$/.exec(iso); return m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0; };
 /** 某個時區的某一刻，換到另一個時區：{ date, time, days, diff（分鐘） } */

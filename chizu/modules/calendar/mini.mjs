@@ -25,7 +25,7 @@ function walk(e, date, onPick) { const n = { ArrowLeft: -1, ArrowRight: 1, Arrow
 /** 一格一格的日期。big：手機上面那個，有農曆和點 */
 export function Days({ ctx, days, month, date, big, onPick }) {
   const list = ctx.items(days[0], days.at(-1)), map = useMemo(() => byDay(list, days), [list, days[0]]), t = today();
-  return html`<div class=${cx('cv-days', big && 'is-big')} data-cal role="grid">${days.map((d) => { const has = map.get(d), n = has.filter((i) => i.type !== 'habit').length, note = big && dayNote(d); return html`<button type="button" key=${d} data-date=${d} class=${cx(month && monthOf(d) !== month && 'is-off', d === t && 'is-today', d === date && 'is-on', weekday(d) > 5 && 'is-we', note?.kind === 'red' && 'is-red')} aria-label=${`${fmtDate(d)}${n ? `，${n} 件` : ''}`} aria-pressed=${d === date} tabindex=${d === date ? 0 : -1} onKeyDown=${(e) => walk(e, d, onPick)} onClick=${() => onPick(d)}><b>${+d.slice(8)}</b>${big && html`<${DayNote} date=${d} />`}<${Dots} list=${has} /></button>`; })}</div>`;
+  return html`<div class=${cx('cv-days', big && 'is-big')} data-cal role="grid">${days.map((d) => { const has = map.get(d), n = has.filter((i) => i.type !== 'habit').length, note = big && dayNote(d); return html`<button type="button" key=${d} data-date=${d} class=${cx(month && monthOf(d) !== month && 'is-off', d === t && 'is-today', d === date && 'is-on', weekday(d) > 5 && 'is-we', note?.kind === 'red' && 'is-red')} aria-label=${`${fmtDate(d)}${n ? `，${n} 件` : ''}`} aria-pressed=${d === date} tabindex=${d === date ? 0 : -1} onKeyDown=${(e) => walk(e, d, onPick)} onClick=${() => onPick(d)}><b>${+d.slice(8)}</b>${big && html`<${DayNote} date=${d} brief />`}<${Dots} list=${has} /></button>`; })}</div>`;
 }
 /** 旁邊面板的小月曆：自己翻月，點了才換日期 */
 export function MiniMonth({ ctx }) {
@@ -56,7 +56,7 @@ export function PhoneMonth({ ctx, only }) {
   // 從一週往下拉時，要先把整個月放進來才拉得開
   const start = () => { clearTimeout(g.t); g.from = fold ? 1 : 0; if (fold) setPeek(true); }, step = () => (rows - 1) * parseFloat(getComputedStyle(box.current).getPropertyValue('--rh-px') || 52);
   const vertical = only ? null : { start, move: (dy) => put(Math.max(0, Math.min(1, g.from - dy / step()))), end: (dy, v) => settle(Math.abs(v) > 0.3 ? v > 0 : g.from - dy / step() < 0.5) };
-  useLayoutEffect(() => { if (box.current && !g.busy) box.current.style.setProperty('--fold', fold ? 1 : 0); }, [fold]);
+  useLayoutEffect(() => { if (box.current) box.current.style.setProperty('--fold', fold ? 1 : 0); }, [fold]);
   useSwipe(root, asWeek ? week : month, { prev: asWeek ? addDays(week, -7) : shiftMonth(month, -1), next: asWeek ? addDays(week, 7) : shiftMonth(month, 1), go: (n) => ctx.go(asWeek ? addDays(date, 7 * n) : landing(shiftMonth(month, n))), vertical });
   const toggle = () => { start(); requestAnimationFrame(() => requestAnimationFrame(() => settle(fold))); };
   return html`<section class=${cx('cv-pm', only && 'is-only')} ref=${root}><${WeekHead} first=${first} /><div class="cv-pm-b" ref=${box} style=${{ '--rows': asWeek ? 1 : rows, '--row': asWeek ? 0 : Math.max(0, row) }}>

@@ -66,7 +66,7 @@ function Seal({ l, set, ids, onBack, pane }) {
       <${Field} label="郵票"><div class="po-stamps" role="group" aria-label="郵票">${STAMPS.map((s) => html`<button type="button" key=${s.id} aria-label=${s.name} aria-pressed=${l.stamp === s.id} class=${cx(l.stamp === s.id && 'is-on')} onClick=${() => set({ stamp: s.id })}><${Stamp} id=${s.id} /></button>`)}</div></${Field}>
       ${friend && html`<${Field} label="通關密語（可以不寫）" hint="時間鎖看的是對方裝置上的日期，擋不住刻意破解。加一句密語、另外告訴對方，就真的要有那句話才解得開。"><${Input} value=${pass} onInput=${setPass} placeholder="只有你們知道的一句話" autocomplete="off" /></${Field}>`}
       ${l.capsule?.from && html`<${Field} row label="原本的筆記移到垃圾桶" hint="到那天才再看到它"><${Toggle} label="原本的筆記移到垃圾桶" on=${hideNote} onChange=${setHide} /></${Field}>`}
-      ${!friend && html`<p class="po-say">寄出後內容會加密，那天之前誰都讀不到。忘了也不會不見，到那天早上會提醒你來拆。</p>`}
+      ${!friend && html`<p class="po-say">寄出後內容會加密，那天之前在這裡拆不開，搜尋和芝芝也讀不到。忘了也不會不見，到那天早上會提醒你來拆。</p>`}
       <${Btn} kind="primary" size="l" block type="submit" icon="stamp" busy=${busy}>${friend ? '蓋郵戳，做成信檔' : '蓋郵戳，寄出'}</${Btn}>
     </form></div></${Page}>`;
 }

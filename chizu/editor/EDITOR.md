@@ -38,6 +38,19 @@ reviewEdit({ title, before, after })→Promise<blocks|null>     reviewText({ tit
 - `selected`：整塊被選取時是 true（外框由編輯器畫，自己不用畫）。
 - 要在編輯器外面畫行內文字，用 `<Inline content />`（從 `../inline-view.mjs`），粗體、顏色、連結的樣子和編輯器裡一樣。
 
+### 區塊共用的零件（editor/blocks/kit.mjs）
+- `Box`：每一塊的外框，工具列放在 `tools`，滑過或選到才出現；焦點在按鈕、畫布上時也接得到復原和 Esc。
+- `Tool`、`More`：工具列上的一顆、更多選單。`Fill`：空的時候那一條，選檔、拍照、貼網址、拖進來都在裡面。`Caption` 說明、`Grow` 自己長高的輸入框、`HeightGrip` 拖著調高。
+- `useHeavy(名稱, load, near)` 配 `useNear(ref)`：重的程式捲到附近才載入。載入中用 `Wait`，錯誤用 `Trouble`，沒網路用 `Offline`。
+- 樣式都在 `editor/blocks.css`，前綴 `eb-`。特殊區塊自己接的鍵盤、貼上不會傳到外層編輯器，要離開就叫 `leaveKeys` 或 `api.leave`。
+
+## 在編輯器外面顯示（editor/view.mjs）
+`<${BlockView} blocks noteId onLink />` 是完整的樣子，特殊區塊用同一個 `View`（`readOnly`），捲到附近才載入。
+`<${BlockView} blocks compact max={160} />` 給卡片和清單用：圖表、公式、3D 換成很輕的縮影（`view-mini.mjs`），不載入重的程式。`max` 是最高幾像素，超過就淡掉；40 以下當成最多幾塊。
+
+## 改內容之前先給人看（editor/review.mjs）
+`await reviewEdit({ title, before, after, ok })` 給區塊陣列，`await reviewText({ title, before, after })` 給純文字。每段可以選「用這個」或「保留原本」，回傳合好的結果；按「不改了」回 `null`，內容一樣也回 `null`。它不會自己存，拿到結果再寫回去。`title` 寫成「改寫：這一段」會拆成標題與小字。
+
 ## 鍵盤
 ⌘ 在 Windows 是 Ctrl。`⌘B I U` 粗斜底、`⌘E` 程式碼、`⌘⇧X` 刪除線、`⌘⇧H` 螢光、`⌘K` 連結（有選字時；沒選字是全站搜尋）、`⌘⌥0–6` 內文與標題、`⌘⇧7 8 9` 編號、項目、核取、`⌘Enter` 勾選或收合、`⌘/` 區塊選單、`⌘D` 複製一份、`⌘⇧↑↓` 搬移、`⌘F` 尋找、`⌘A` 先選一塊再選全部、`⌘⇧V` 只貼文字、`Esc` 選取整塊（再按一次離開編輯器）。
 

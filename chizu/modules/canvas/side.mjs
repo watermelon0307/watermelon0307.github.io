@@ -8,6 +8,7 @@ import { titleOf, iconOf } from '../../core/registry.mjs';
 import { shortId } from '../../core/id.mjs';
 import { layersOf, wordsOf } from './doc.mjs';
 import { Thumb } from './thumb.mjs';
+import { has } from '../../core/find.mjs';
 
 const TYPE = { text: ['type', '文字'], sticky: ['sticky-note', '便利貼'], shape: ['square', '形狀'], image: ['image', '圖片'], ink: ['pen', '筆畫'], path: ['spline', '曲線'], frame: ['frame', '外框'], group: ['group', '群組'], ref: ['link', '資料卡'], video: ['film', '影片'], audio: ['music', '聲音'], web: ['globe', '網頁'], table: ['table', '表格'], code: ['code', '程式碼'], shot: ['clapperboard', '分鏡'], device: ['smartphone', '裝置框'], icon: ['box', '圖示'] };
 export const nameOf = (n) => { const o = n.type === 'ref' && store.peek(n.ref); return n.data?.name || (o ? titleOf(o) : wordsOf(n).split('\n')[0].slice(0, 40)) || (TYPE[n.type] || ['', '物件'])[1]; };
@@ -23,7 +24,7 @@ function Layers({ s }) {
 }
 function Find({ s }) {
   const [q, set] = useState(''), [at, go] = useState(0); s.rev.value;
-  const hits = useMemo(() => { const t = q.trim().toLowerCase(); if (!t) return []; const doc = s.surface.getDoc(); return [...doc.nodes.filter((n) => (nameOf(n) + '\n' + wordsOf(n)).toLowerCase().includes(t)).map((n) => ({ id: n.id, n, text: wordsOf(n) || nameOf(n) })), ...doc.edges.filter((e) => (e.label || '').toLowerCase().includes(t)).map((e) => ({ id: e.id, edge: e, text: e.label }))]; }, [q, s.rev.value]);
+  const hits = useMemo(() => { const t = q.trim().toLowerCase(); if (!t) return []; const doc = s.surface.getDoc(); return [...doc.nodes.filter((n) => has([nameOf(n), wordsOf(n)], t)).map((n) => ({ id: n.id, n, text: wordsOf(n) || nameOf(n) })), ...doc.edges.filter((e) => has(e.label, t)).map((e) => ({ id: e.id, edge: e, text: e.label }))]; }, [q, s.rev.value]);
   useEffect(() => { s.surface?.mark(Object.fromEntries(hits.filter((h) => h.n).map((h) => [h.id, { color: 'accent-line' }])), { dimOthers: hits.length > 0 }); }, [hits]);
   useEffect(() => () => s.surface?.mark({}), []);
   const jump = (i) => { const h = hits[(i + hits.length) % hits.length]; if (!h) return; go((i + hits.length) % hits.length); if (h.n) look(s, [h.id]); else { const ends = [h.edge.from.node, h.edge.to.node].filter(Boolean); if (ends.length) s.surface.fit(ends, { maxZoom: 1.2 }); s.surface.select([], { edges: [h.id] }); } };

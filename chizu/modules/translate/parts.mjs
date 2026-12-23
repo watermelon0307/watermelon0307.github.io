@@ -7,12 +7,13 @@ import { speak, stopSpeak, canSpeak, speaking } from '../../core/speech.mjs';
 import { Page, Seg, Icon, IconBtn, Search, popover, toast, cx } from '../../core/ui.mjs';
 import { LANGS, langOf, nameOfLang, isChinese } from './langs.mjs';
 import { deviceQuiet } from './engine.mjs';
+import { has } from '../../core/find.mjs';
 
 const TABS = [{ v: '', label: '文字' }, { v: 'doc', label: '文件' }, { v: 'talk', label: '對話' }, { v: 'saved', label: '收藏' }, { v: 'terms', label: '固定譯名' }];
 export function Shell({ tab, children, ...rest }) { const pane = usePane(); return html`<${Page} title="翻譯" class="tr" tabs=${html`<${Seg} label="翻什麼" value=${tab} options=${TABS} onChange=${(v) => pane.go('#/translate' + (v ? '/' + v : ''))} />`} ...${rest}>${children}</${Page}>`; }
 
 function LangList({ value, auto, close }) {
-  const [q, setQ] = useState(''), s = q.trim().toLowerCase(), hit = (l) => !s || [l.name, l.own, l.kw, l.id].some((x) => x.toLowerCase().includes(s)), recent = settings.peek('translate.langs', []), list = LANGS.filter(hit).sort((a, b) => (s ? 0 : (recent.includes(b.id) ? 1 : 0) - (recent.includes(a.id) ? 1 : 0)));
+  const [q, setQ] = useState(''), s = q.trim().toLowerCase(), hit = (l) => !s || has([l.name, l.own, l.kw, l.id], s), recent = settings.peek('translate.langs', []), list = LANGS.filter(hit).sort((a, b) => (s ? 0 : (recent.includes(b.id) ? 1 : 0) - (recent.includes(a.id) ? 1 : 0)));
   return html`<div class="tr-langs"><${Search} value=${q} onInput=${setQ} onEnter=${() => list[0] && close(list[0].id)} placeholder="找語言" /><ul>${auto && !s && html`<li><button type="button" class=${value === 'auto' ? 'is-on' : ''} onClick=${() => close('auto')}><b>自動偵測</b></button></li>`}${list.map((l) => html`<li key=${l.id}><button type="button" class=${value === l.id ? 'is-on' : ''} onClick=${() => close(l.id)}><b>${l.name}</b><small>${l.own === l.name ? '' : l.own}</small></button></li>`)}</ul>${!list.length && html`<p>沒有這個語言。</p>`}</div>`;
 }
 /** 語言按鈕：點了跳出清單。auto＝可以選「自動偵測」；found＝偵測到的 */

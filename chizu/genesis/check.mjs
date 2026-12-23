@@ -6,7 +6,7 @@ import { Runtime, quietUI } from './runtime.mjs';
 import { itemTables } from './validate.mjs';
 import { fakeRows } from './tables.mjs';
 import { rowView } from './scope.mjs';
-import { list, walkApp, screens } from './spec.mjs';
+import { list, walkApp, walkSteps, eachStep, screens } from './spec.mjs';
 
 // 名字是算式的就說是哪一種元件，不要把 {{…}} 給人看
 const sayNode = (n, d) => n.name || [n.props?.text, n.props?.label, n.props?.title].find((v) => typeof v === 'string' && v && !v.includes('{{')) || d?.name || n.type;
@@ -18,7 +18,9 @@ export function testsOf(spec) {
   for (const s of places(spec)) for (const ev of ['open', 'close']) if (s.on?.[ev]?.length) out.push({ id: `${s.id}.${ev}`, title: `「${String(s.title || '').includes('{{') ? s.id : s.title || s.id}」${ev === 'open' ? '打開' : '離開'}`, steps: s.on[ev], screen: s.id });
   walkApp(spec, (n, { screen }) => { const d = compOf(n.type); for (const [ev, steps] of Object.entries(n.on || {})) if (steps?.length && !(n.type === 'form' && n.props?.table && ev === 'done')) out.push({ id: `${n.id}.${ev}`, title: `${sayNode(n, d)}：${d?.events.find((e) => e.id === ev)?.name || ev}`, node: n.id, event: ev, screen: screen.id }); if (n.type === 'form' && n.props?.table) out.push({ id: `${n.id}.form`, title: `${n.name || '表單'}：填好送出`, node: n.id, form: n.props.table, screen: screen.id }); });
   for (const t of spec.tables) for (const ev of ['created', 'updated', 'deleted']) if (t.on?.[ev]?.length) out.push({ id: `${t.id}.${ev}`, title: `「${t.name}」${{ created: '新增了一筆', updated: '改了一筆', deleted: '刪了一筆' }[ev]}`, table: t.id, steps: t.on[ev] });
-  for (const a of spec.actions || []) out.push({ id: `action.${a.id}`, title: `動作「${a.name || a.id}」`, action: a.id, args: a.args });
+  // 要帶參數的動作，別的地方叫到它時會一起測到；單獨跑只能亂猜參數，會報假的錯
+  const called = new Set(); walkSteps(spec, (steps) => eachStep(steps, (s) => s.do === 'run' && called.add(s.action)));
+  for (const a of spec.actions || []) if (!list(a.args).length || !called.has(a.id)) out.push({ id: `action.${a.id}`, title: `動作「${a.name || a.id}」`, action: a.id, args: a.args });
   return out;
 }
 const guess = (n) => ({ number: 3, stepper: 2, slider: 30, rating: 4, date: today(), time: '09:30', check: true, toggle: true, daterange: { start: today(), end: today() }, tagfield: ['測試'], color: '#ffd66b' }[n.type] ?? (Array.isArray(n.props?.options) ? n.props.options[0]?.name ?? n.props.options[0] : '測試'));
@@ -48,14 +50,17 @@ const parse = (c) => { let m = /^rgba?\(([^)]+)\)/.exec(c); if (m) { const v = m
 const hex = ([r, g, b]) => '#' + [r, g, b].map((x) => Math.round(Math.max(0, Math.min(255, x))).toString(16).padStart(2, '0')).join('');
 /** 文字後面實際的底色。底下有圖片或漸層就回 null（量不準，不亂說） */
 function backOf(el, root) { let over = null; for (let e = el; e; e = e.parentElement) { const s = getComputedStyle(e); if (s.backgroundImage !== 'none') return null; const c = parse(s.backgroundColor); if (c && c[3] > 0) { const now = hex(c); if (c[3] >= 0.99) return over ? mix(now, over.c, over.a) : now; over = { c: now, a: c[3] }; } if (e === root.parentElement) break; } return null; }
+// 按鈕在觸控裝置上會自己放大；用滑鼠的電腦量到的是縮小版，標準放寬，不然全是誤報
+export const canMeasureTouch = () => matchMedia('(pointer: coarse)').matches;
 const nameOf = (el) => (el.getAttribute('aria-label') || el.getAttribute('title') || el.labels?.[0]?.textContent || (el.getAttribute('aria-labelledby') && document.getElementById(el.getAttribute('aria-labelledby'))?.textContent) || el.closest('label')?.textContent || el.textContent || el.querySelector('img[alt]')?.alt || el.getAttribute('placeholder') || '').trim();
 const gid = (el) => el.closest('[data-gid]')?.dataset.gid || null, short = (t) => (t.length > 14 ? t.slice(0, 14) + '…' : t);
 /** 在 .gn 上檢查：名稱、圖片說明、點擊大小、字和底色的對比、左右超出 */
 export function checkAccess(root) {
+  const least = canMeasureTouch() ? 32 : 24;
   const out = [], seen = new Set(), add = (level, node, text, fix) => { const k = node + text; if (!seen.has(k)) { seen.add(k); out.push({ level, node, text, fix }); } }, shown = (e) => e.offsetParent && getComputedStyle(e).visibility !== 'hidden';
   for (const el of root.querySelectorAll('button,a[href],input:not([type=hidden]),textarea,select,[role=button],[role=switch],[role=checkbox]')) {
     if (!shown(el)) continue; const r = el.getBoundingClientRect(), t = nameOf(el), at = gid(el); if (!t) add('error', at, '有一個按鈕或輸入框沒有名稱，看不到畫面的人不知道它是什麼。', '在「內容」填無障礙名稱');
-    const pad = getComputedStyle(el, '::after'), extra = pad.content !== 'none' && pad.position === 'absolute' ? Math.max(0, -parseFloat(pad.top) || 0) * 2 : 0, scale = r.width / (el.offsetWidth || 1) || 1; if (Math.min(r.width, r.height) / scale + extra < 32 && !el.closest('.cz-range,[role=grid],p,label,.gk-checks') && el.type !== 'range') add('warn', at, `「${short(t) || '按鈕'}」只有 ${Math.round(r.width / scale)}×${Math.round(r.height / scale)}，手指不好按。`, '加大尺寸，或改用一般大小的按鈕');
+    const pad = getComputedStyle(el, '::after'), extra = pad.content !== 'none' && pad.position === 'absolute' ? Math.max(0, -parseFloat(pad.top) || 0) * 2 : 0, scale = r.width / (el.offsetWidth || 1) || 1; if (Math.min(r.width, r.height) / scale + extra < least && !el.closest('.cz-range,[role=grid],p,label,.gk-checks') && el.type !== 'range') add('warn', at, `「${short(t) || '按鈕'}」只有 ${Math.round(r.width / scale)}×${Math.round(r.height / scale)}，手指不好按。`, '加大尺寸，或改用一般大小的按鈕');
   }
   for (const img of root.querySelectorAll('.gn-n.is-image img')) if (!img.alt) add('warn', gid(img), '這張圖片沒有說明。', '在「內容」填圖片說明');
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = walk.nextNode())) {

@@ -4,6 +4,7 @@ import { Icon, IconBtn, Search, popover, menu, prompt, cx, isPhone, useAsync } f
 import { secrets, secretsSig } from '../../../core/secrets.mjs';
 import { TRIGGER, variablesFor, split, toText } from '../../../flow/index.mjs';
 import { varInfo, varText, cutPipes, fieldName } from './words.mjs';
+import { has } from '../../../core/find.mjs';
 
 // ---------- 有哪些變數、現在是什麼值 ----------
 const TYPE = { text: '文字', longtext: '文字', number: '數字', toggle: '是或否', list: '清單', json: '資料', date: '日期', datetime: '時間', time: '時間', file: '檔案', tags: '標籤' };
@@ -32,7 +33,7 @@ const VarRow = ({ v, sub, open, onOpen, onPick }) => html`<div class=${cx('fe-vr
 // 送網路要求時可以帶上機密：這裡只列名稱，值要到送出那一刻才由機密保管處放進去
 const WITH_KEYS = ['http.request'];
 function Keys({ q, onPick }) {
-  const [list] = useAsync(() => secrets.list(), [secretsSig.value]), hit = (list || []).filter((k) => !q || k.name.toLowerCase().includes(q)); if (!hit.length) return null;
+  const [list] = useAsync(() => secrets.list(), [secretsSig.value]), hit = (list || []).filter((k) => !q || has(k.name, q)); if (!hit.length) return null;
   return html`<section class="t-cocoa"><h4><${Icon} n="key-round" />機密</h4>${hit.map((k) => html`<div key=${k.name}><div class="fe-vr"><button type="button" class="fe-vr-b" onClick=${() => onPick('secret:' + k.name)}><span><b>${k.name}</b></span><small>送出時才帶上，流程裡只留名稱</small></button></div></div>`)}</section>`;
 }
 /** 變數清單。onPick(路徑) */
@@ -40,7 +41,7 @@ export function VarList({ s, id, onPick, auto, want }) {
   const [q, setQ] = useState(''), [open, setOpen] = useState(null), box = useRef(), all = varsFor(s, id), keys = WITH_KEYS.includes(s.node(id)?.type);
   // 浮窗擺好位置之前是隱藏的，輸入框自己先設成看得見才拿得到焦點
   useLayoutEffect(() => { const el = auto && !isPhone.peek() && box.current?.querySelector('input'); if (el) { el.style.visibility = 'visible'; el.focus({ preventScroll: true }); } }, []);
-  const list = useMemo(() => { const w = q.trim().toLowerCase(), l = w ? all.filter((v) => `${v.name} ${v.label} ${v.path}`.toLowerCase().includes(w)) : all, by = new Map(); for (const v of l) (by.get(v.node) || by.set(v.node, []).get(v.node)).push(v); return [...by.values()]; }, [q, s.flow.value, s.states.value, s.tests.value, id]);
+  const list = useMemo(() => { const w = q.trim().toLowerCase(), l = w ? all.filter((v) => has([v.name, v.label, v.path], w)) : all, by = new Map(); for (const v of l) (by.get(v.node) || by.set(v.node, []).get(v.node)).push(v); return [...by.values()]; }, [q, s.flow.value, s.states.value, s.tests.value, id]);
   // 最近的一步排最上面，最常用；共用的放最後
   const order = [...list].sort((a, b) => rank(a[0].node) - rank(b[0].node)); function rank(n) { return n === 'global' ? 900 : n === 'vars' ? 800 : n === TRIGGER ? 700 : -all.findIndex((v) => v.node === n); }
   const sec = (g) => html`<section key=${g[0].node} class=${`t-${g[0].tone}`}><h4><${Icon} n=${g[0].icon || 'circle'} />${g[0].label}</h4>${g.map((v) => { const kids = inside(v), on = open === v.path; return html`<div key=${v.path}><${VarRow} v=${v} open=${on} onOpen=${kids.length ? () => setOpen(on ? null : v.path) : null} onPick=${onPick} />${on && kids.map((k) => html`<${VarRow} key=${k.path} v=${{ ...k, demo: v.demo }} sub onPick=${onPick} />`)}</div>`; })}</section>`;

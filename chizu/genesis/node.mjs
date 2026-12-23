@@ -1,7 +1,7 @@
 // 畫一個節點：算屬性、看顯示條件、接上資料與事件，再交給 kit/ 裡那一種元件去畫。
 //   每個元件的畫面收到：n 節點、d 目錄裡的定義、p 算好的屬性、ctx、rt、design（編輯中）、fire(事件, 內容, ctx?)、on(事件) 有沒有接東西、
 //   kids(ctx?, 方向?) 畫裡面的元件、value／set 綁定的值、field 綁到的欄位、rows 清單資料、one(第幾筆) 這一筆的屬性與 ctx、label 無障礙名稱
-import { html, useErrorBoundary, useMemo, useState, Component } from '../core/lib.mjs';
+import { html, useErrorBoundary, useMemo, useState } from '../core/lib.mjs';
 import { Icon, cx, toast } from '../core/ui.mjs';
 import { compOf, defaultsOf } from './catalog.mjs';
 import { list } from './spec.mjs';
@@ -22,10 +22,12 @@ const PER_ITEM = /\{\{[^}]*\b(?:item|index)\b/, perItem = (v) => typeof v === 's
 
 export const Nodes = ({ nodes, ctx, dir = 'column' }) => list(nodes).map((n, i) => html`<${Node} key=${n.id} n=${n} ctx=${ctx} dir=${dir} i=${i} />`);
 
+// 顏色可以跟著資料走（色票、分類）：bg、color 寫成 {{…}} 時照這一筆算
+const painted = (s, rt, ctx) => (/\{\{/.test(`${s?.bg}${s?.color}`) ? { ...s, bg: rt.soft(s.bg, ctx, ''), color: rt.soft(s.color, ctx, '') } : s);
 export function Node({ n: raw, ctx, dir = 'column', i = 0 }) {
   const { rt, design } = ctx, size = rt.size.value, n = useMemo(() => sized(raw, size), [raw, size]), d = compOf(n.type), V = viewOf(n.type), [broken, retry] = useErrorBoundary((e) => rt.problem(e, { node: raw.id })), here = useMemo(() => ({ ...ctx, node: raw.id }), [ctx, raw.id]);
   let ok = !n.hidden; if (ok && n.show !== undefined) { try { ok = rt.test(n.show, here); } catch (e) { rt.problem(e, here); ok = false; } } if (!ok && !design) return null;
-  const look = lookStyle(n.style), m = n.motion || {}, cls = cx('gn-n', 'is-' + n.type, V?.box, !V?.own && (n.style?.bg || n.style?.border) && 'has-look', !ok && 'is-off', !design && m.in && 'in-' + m.in, m.hover && 'hv-' + m.hover, !design && m.loop && 'lp-' + m.loop);
+  const look = lookStyle(painted(n.style, rt, here)), m = n.motion || {}, cls = cx('gn-n', 'is-' + n.type, V?.box, !V?.own && (n.style?.bg || n.style?.border) && 'has-look', !ok && 'is-off', !design && m.in && 'in-' + m.in, m.hover && 'hv-' + m.hover, !design && m.loop && 'lp-' + m.loop);
   const style = { ...(n.type === 'float' ? null : boxStyle(n.style, dir)), ...(V?.own ? null : look), ...(m.in ? { '--gn-delay': (m.delay || 0) + 'ms' } : null) }, wrap = (kids, more = '') => html`<div class=${cx(cls, more)} data-gid=${raw.id} data-dir=${dir} style=${style} role=${n.aria && !V?.named ? 'group' : undefined} aria-label=${n.aria && !V?.named ? n.aria : undefined}>${kids}</div>`;
   if (!d || !V) return design ? wrap(html`<p class="gn-bad"><${Icon} n="circle-alert" />不認得的元件「${n.type}」</p>`) : null;
   if (broken) return wrap(html`<p class="gn-bad" role="alert"><${Icon} n="circle-alert" />這一塊沒有畫出來：${broken.message}<button type="button" onClick=${retry}>再試一次</button></p>`);
@@ -69,4 +71,3 @@ export function chartRows(rt, n, ctx) {
     if (q.list !== undefined) { const v = f(q.list), l = Array.isArray(v) ? v : v && typeof v === 'object' ? Object.entries(v).map(([name, value]) => ({ name, value })) : [], x = n.props?.x, y = n.props?.y; return l.map((r, i) => (r && typeof r === 'object' ? { name: String(r[x] ?? r.name ?? r.title ?? i + 1), value: Number(r[y] ?? r.value ?? r.count ?? 0), ...(r.date ? { date: r.date } : null) } : { name: String(i + 1), value: Number(r) || 0 })); }
   } catch (e) { rt.problem(e, ctx); } return [];
 }
-export { Component };

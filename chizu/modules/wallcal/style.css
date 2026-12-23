@@ -1,0 +1,3 @@
+/* 日曆牆的畫面都在 modules/calendar/style.css；這裡只有投影時的調整：左邊的選單收起來，整個螢幕都是月曆。 */
+.wc-full .sh-nav { display: none; }
+.wc-page.is-show > .cz-ph { padding-bottom: 4px; } .wc-page.is-show .cv { --cv-bottom: 16px; }
