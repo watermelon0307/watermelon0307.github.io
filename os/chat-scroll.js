@@ -120,7 +120,11 @@
     var alignSend = false;
     var name = o.name || '聊天捲動';
 
-    function gapOf(el) { return el.scrollHeight - el.clientHeight - el.scrollTop; }
+    // Remaining downward travel is non-negative. CSSOM rounds the two
+    // heights independently, while scrollTop can remain fractional or
+    // overshoot at the bottom during elastic scrolling. Preserve every
+    // positive pixel so a short upward gesture still leaves follow mode.
+    function gapOf(el) { return Math.max(0,el.scrollHeight - el.clientHeight - el.scrollTop); }
     function active() { try { return !!o.active(); } catch (e) { return false; } }
     function dbg(msg) { try { if (localStorage.getItem('yw.debug.scroll') === '1') console.log('[' + name + ']', msg); } catch (e) { /* 略過 */ } }
     function toEnd(el) { progUntil = Date.now() + 120; el.scrollTop = el.scrollHeight; lastTop = el.scrollTop; }
