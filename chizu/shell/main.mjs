@@ -7,7 +7,7 @@ import { startTheme, setLook, defineTheme, pickTheme } from '../core/theme.mjs';
 import { startReminders } from '../core/remind.mjs';
 import { go, goBack, canBack, openSplit, route, closeSplit, split } from '../core/router.mjs';
 import { toast, closeTop } from '../core/ui/overlay.mjs';
-import { leaving } from '../core/account.mjs';
+import { leaving, me } from '../core/account.mjs';
 import { loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
 import { booting, update } from './state.mjs';
@@ -24,6 +24,7 @@ defineCommand({ id: 'split', title: '左右並排', icon: 'square-split-horizont
 defineCommand({ id: 'new-tab', title: '開新分頁', icon: 'tabs', keys: 'alt+w', run: () => go('#/today', { tab: true }) });
 defineCommand({ id: 'dark', title: '切換日夜', icon: 'moon-stars', keywords: '深色 暗色 夜間 主題', tip: true, run: () => setLook({ mode: document.documentElement.dataset.mode === 'dark' ? 'light' : 'dark' }) });
 defineCommand({ id: 'look', title: '切換外觀', icon: 'palette', keys: 'alt+u', tip: true, keywords: 'UI 介面 主題 佈景 顏色 毛玻璃 圓角 字體', anywhere: true, run: openLook });
+defineCommand({ id: 'bring-over', title: '把登入前寫的搬過來', icon: 'package-open', keywords: '帳號 登入 不見了 找不到 訪客 資料', when: () => me.peek().signedIn, run: () => import('../core/owner.mjs').then((m) => m.askOwner({ force: true })) });
 for (const t of allThemes()) defineCommand({ id: 'theme-' + t.id, title: '主題：' + t.name, icon: 'swatch-book', keywords: `外觀 介面 ${t.desc}`, run: () => pickTheme(t.id) });
 
 const root = document.getElementById('app');
@@ -32,6 +33,8 @@ await ready; loaded.value = true;
 await loadModules(); booting.value = false;
 for (const m of modules.values()) { try { m.onBoot?.(); } catch (e) { console.error('模組開機出錯', m.id, e); } }
 startReminders();
+// 登入前寫的東西在另一份資料裡，問一聲要不要搬過來
+if (me.peek().signedIn) setTimeout(() => import('../core/owner.mjs').then((m) => m.askOwner()).catch((e) => console.warn(e)), 1200);
 
 // 手機鍵盤的高度：底部的玻璃與面板跟著往上讓
 const vv = window.visualViewport; if (vv) { const kb = () => { const k = Math.round(innerHeight - vv.height - vv.offsetTop), on = k > 90, d = document.documentElement; d.toggleAttribute('data-kb', on); d.style.setProperty('--kb', on ? k + 'px' : '0px'); }; vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }

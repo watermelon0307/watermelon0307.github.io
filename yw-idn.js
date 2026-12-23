@@ -256,7 +256,13 @@
           .filter(function (d) { return d.name!==null; });
       });
     };
-    W.__ywIdbRaw = { open: oOpen, del: oDel, dbs: oDbs };
+    // 還沒登入時寫的那一份在哪裡：芝芝登入後會先問，使用者說好才搬過來（chizu/core/owner.mjs）。
+    // 只指向訪客那一份，別的帳號、別的身分的位置一律不給。沒登入、或正在用小號時是 null。
+    var guest = account && !SCOPE ? partitionOf('') : null;
+    W.__ywIdbRaw = { open: oOpen, del: oDel, dbs: oDbs, guest: guest === null ? null : {
+      db: guest ? '~acct-' + guest : '',
+      get: function (k) { k = String(k); return reserved(k) || shared(k) ? null : oGet.call(LS, prefixOf(guest) + k); }
+    } };
   }
 
   // Account or identity switches replace the entire shell. Keep old asynchronous

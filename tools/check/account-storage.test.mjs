@@ -250,4 +250,23 @@ full.entries.set('warmth.notes','未確認歸屬');
 full.auth(userB);
 assert.equal(full.open(true).localStorage.getItem('warmth.notes'),null);
 assert.equal(full.entries.get('warmth.notes'),'未確認歸屬');
+// 芝芝登入後會問要不要把「還沒登入時寫的」搬過來，只能看到訪客那一份，看不到別的帳號的
+assert.equal(anon.__ywIdbRaw.guest,null,'沒登入時不需要');
+visitor.auth(userA);
+const after=visitor.open();
+assert.equal(after.__ywIdbRaw.guest.db,'','先用再登入：訪客那一份就是原本的名字');
+assert.equal(after.__ywIdbRaw.guest.get('warmth.notes'),'匿名便箋');
+assert.equal(after.__ywIdbRaw.guest.get('yowen_supabase_auth_v1'),null,'登入資料不從這裡給');
+const twin=makeStorage();
+twin.auth(userA);twin.open().localStorage.setItem('warmth.notes','甲寫的');
+twin.auth('');twin.open().localStorage.setItem('warmth.notes','訪客寫的');
+for(const user of [userA,userB]){
+  twin.auth(user);const w=twin.open();
+  assert.equal(w.__ywIdbRaw.guest.db,'~acct-guest','先登入過的裝置：訪客另外放，不會指到甲的資料');
+  assert.equal(w.__ywIdbRaw.guest.get('warmth.notes'),'訪客寫的');
+}
+const small=makeStorage();
+small.auth(userA);small.open();
+small.entries.set('yw.idn',JSON.stringify({...identity(userA),active:side}));
+assert.equal(small.open().__ywIdbRaw.guest,null,'用小號時不問');
 console.log('account storage ok');
