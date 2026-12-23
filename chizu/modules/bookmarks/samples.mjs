@@ -1,0 +1,6 @@
+export function samples({ create, day }) {
+  const add = (title, url, folder, more) => create('bookmark', { title, url, folder, desc: '', tags: [], pinned: false, later: false, ...more });
+  add('中央氣象署', 'https://www.cwa.gov.tw/', '', { pinned: true, savedAt: day(-40) + 'T09:00:00+08:00' }); add('維基百科', 'https://zh.wikipedia.org/', '', { pinned: true, savedAt: day(-39) + 'T09:00:00+08:00' }); add('臺鐵訂票', 'https://www.railway.gov.tw/', '旅行', { pinned: true, savedAt: day(-38) + 'T09:00:00+08:00' }); add('教育部國語辭典', 'https://dict.revised.moe.edu.tw/', '查資料', { pinned: true, savedAt: day(-37) + 'T09:00:00+08:00' });
+  add('臺灣國家公園', 'https://np.cpami.gov.tw/', '旅行/台灣', { tags: ['步道'], savedAt: day(-12) + 'T21:00:00+08:00' }); add('京都市觀光協會', 'https://ja.kyoto.travel/', '旅行/日本', { tags: ['京都'], desc: '紅葉的時間表在首頁', savedAt: day(-9) + 'T21:00:00+08:00' }); add('國家圖書館 臺灣博碩士論文', 'https://ndltd.ncl.edu.tw/', '查資料', { tags: ['論文'], savedAt: day(-6) + 'T21:00:00+08:00' }); add('MDN Web Docs', 'https://developer.mozilla.org/zh-TW/', '寫程式', { savedAt: day(-3) + 'T21:00:00+08:00' });
+  add('泉 - 維基百科', 'https://zh.wikipedia.org/wiki/%E6%B3%89', '查資料', { later: true, savedAt: day(-1) + 'T21:00:00+08:00' });
+}

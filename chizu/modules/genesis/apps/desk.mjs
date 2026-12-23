@@ -14,7 +14,7 @@ import { versionOf } from './data.mjs';
 const showMenu = async (at, a) => menu(at, await appMenu(a), { title: a.title });
 function Tile({ a, pane }) {
   const to = '#/genesis/app/' + a.id, press = usePress((at) => showMenu(at, a), (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); pane.go(to); });
-  return html`<li><a href=${to} class="ge-app" ...${press} draggable="false"><${AppIcon} icon=${a.icon} color=${a.color} size=${64} /><span>${a.title}</span></a></li>`;
+  return html`<li><a href=${to} class="ge-app" ...${press} draggable=${false}><${AppIcon} icon=${a.icon} color=${a.color} size=${64} /><span>${a.title}</span></a></li>`;
 }
 function Line({ a, pane }) {
   const n = appTables(a).reduce((s, t) => s + t.count, 0);

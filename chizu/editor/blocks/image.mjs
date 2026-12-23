@@ -29,7 +29,7 @@ export function Picture({ item, alt, onReady }) {
   const { src, gone } = useFile(item), [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [src]);
   if (gone || bad) return html`<span class="eb-img-x"><${Icon} n="image-off" /><span>${gone ? '這張圖不在這台裝置上' : '這張圖載不到'}</span></span>`;
-  return html`<img src=${src || undefined} alt=${alt ?? item.alt ?? ''} width=${item.nw} height=${item.nh} loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false" onError=${() => src && setBad(true)} onLoad=${(e) => onReady?.(e.target)} />`;
+  return html`<img src=${src || undefined} alt=${alt ?? item.alt ?? ''} width=${item.nw} height=${item.nh} loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable=${false} onError=${() => src && setBad(true)} onLoad=${(e) => onReady?.(e.target)} />`;
 }
 const lightItem = (x) => ({ blobId: x.blobId, url: x.url, caption: inlineText(x.caption || '') || x.alt || '' });
 // 第一下是選取，所以要記得按下去的那一刻選了沒

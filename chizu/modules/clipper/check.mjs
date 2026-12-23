@@ -21,7 +21,7 @@ export async function checkOne(raw, { signal } = {}) {
   const url = cleanUrl(raw), at = new Date().toISOString(); if (!url) return { at, state: 'bad', sure: true };
   const { request, relayUrl } = await import('../../connect/index.mjs');
   if (relayUrl()) {
-    try { const r = await request(url, { method: 'GET', as: 'none', timeout: 15, relay: true, accept: [400, 401, 403, 404, 405, 406, 410, 429, 451, 500, 502, 503, 504, 999], signal }); return { at, state: stateOf(r.status, url, r.url), code: r.status, sure: true }; }
+    try { const r = await request(url, { method: 'GET', as: 'none', timeout: 15, relay: true, accept: [400, 401, 403, 404, 405, 406, 410, 429, 451, 500, 502, 503, 504, 999], signal }); return { at, state: stateOf(r.status), code: r.status, sure: true }; }
     catch (e) { if (e.name === 'AbortError') throw e; if (e.code === 'offline') throw e; }                       // 轉接不放行這個網站：退回只看網站在不在
   }
   if (signal?.aborted) throw Object.assign(new Error('停下來了'), { name: 'AbortError' });

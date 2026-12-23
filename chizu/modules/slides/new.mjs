@@ -1,6 +1,6 @@
 // 新增簡報：先選內容從哪裡來，文字和筆記會先排成大綱給人改，再變成投影片。
 import { html, useState, useMemo, useRef, useEffect } from '../../core/lib.mjs';
-import { Page, Btn, Options, Field, Area, Input, Icon, Note, Seg, toast, pickObject, pickFiles, cx } from '../../core/ui.mjs';
+import { Page, Btn, Options, Field, Area, Input, Icon, Seg, toast, pickObject, pickFiles, cx } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
@@ -62,4 +62,3 @@ export function Outline({ draft, set, ratio, theme, look = { theme }, back, onDo
     <div class="sl-ol-g">${pane.size === 'narrow' ? (tab === 'edit' ? edit : view) : html`${edit}${view}`}</div>
   </${Page}>`;
 }
-export { Note };

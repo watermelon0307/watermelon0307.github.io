@@ -34,7 +34,7 @@ const READ = {
   docx: async (b) => mdOf((await import('../../fmt/docx.mjs')).docxToBlocks(await bytesOf(b)).blocks),
   html: async (b) => mdOf((await import('../../fmt/html.mjs')).htmlToBlocks(await plain(b)).blocks || []),
   epub: async (b) => { const e = (await import('../../fmt/epub.mjs')).readEpub(await bytesOf(b)); return e.chapters.map((c) => `## ${c.title}\n\n${c.text}`).join('\n\n'); },
-  xlsx: async (b) => { const [{ fromXLSX }, { Book }, { toCSV }] = await Promise.all([import('../../calc/xlsx.mjs'), import('../../calc/book.mjs'), import('../../calc/csv.mjs')]), k = new Book(fromXLSX(await bytesOf(b))); return k.sheets.map((s) => (k.sheets.length > 1 ? `# ${s.name}\n` : '') + toCSV(s, { bom: false, newline: '\n' })).join('\n').trim(); }
+  xlsx: async (b) => { const [{ fromXLSX }, { Book }, { toCSV }] = await Promise.all([import('../../calc/xlsx.mjs'), import('../../calc/book.mjs'), import('../../calc/csv.mjs')]), k = new Book(fromXLSX(await bytesOf(b)), { now: new Date() }); return k.sheets.map((s) => (k.sheets.length > 1 ? `# ${s.name}\n` : '') + toCSV(s, { bom: false, newline: '\n' })).join('\n').trim(); }
 };
 const plain = async (b) => (await import('../../fmt/zip.mjs')).toText(await bytesOf(b)).replace(/^\uFEFF/, '');
 const TEXT = /^(txt|md|markdown|csv|tsv|json|jsonl|ya?ml|xml|log|ini|toml|srt|vtt|ics|vcf|js|mjs|ts|tsx|jsx|css|py|rb|go|rs|java|kt|swift|c|h|cpp|cs|php|sh|sql|tex|rtf|svg)$/;

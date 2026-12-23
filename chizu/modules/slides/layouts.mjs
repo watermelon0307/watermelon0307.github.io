@@ -1,7 +1,6 @@
 // 各種版型怎麼把內容排進主題給的範圍（body）。每個函式回傳一串東西，位置都是絕對的。
 import { text, fitted, rect, disc, rule, over, mix, each } from './kit.mjs';
 import { fit, plain, textWidth, wrap, lineCount } from './measure.mjs';
-import { groups } from './model.mjs';
 
 // ── 重點清單 ──
 const LEVEL = [{ k: 1, gap: 0.62 }, { k: 0.86, gap: 0.24 }, { k: 0.78, gap: 0.16 }];
@@ -178,6 +177,6 @@ export function tableEl(c, path, table, b, o = {}) {
 export function tableLay(c, f) { return c.s.table?.rows?.length ? [tableEl(c, 'table', c.s.table, f.body)] : [text('table', '', { ...f.body, h: c.size * 1.6 }, { size: c.size, ghost: true, ph: '點一下填表格', color: c.C.sub })]; }
 export function chartLay(c, f) {
   const b = f.body, s = fitted(c, 'sub', c.s.sub, { x: b.x, y: 0, w: b.w, h: c.size * 3, size: c.size * 0.82, color: c.C.sub, lh: 1.5, ph: '一句話說明這張圖', min: 0.75 }), sh = s.empty ? 0 : s.h + c.z(18), h = b.h - sh;
-  return [{ id: 'chart', k: 'chart', path: 'chart', x: b.x, y: b.y, w: b.w, h, rows: c.s.table?.rows || [], chart: c.s.chart || { type: 'bar' }, textSize: c.size * 0.66 }, { ...s.el, y: s.empty ? b.y + b.h - c.size : b.y + h + c.z(18), ...(s.empty ? { h: c.size * 1.2, size: c.size * 0.62 } : { h: s.h }), role: 'note' }];
+  // 還沒寫說明就不留提示：會壓到圖下面的刻度。右邊的「內容」裡有這一欄
+  return [{ id: 'chart', k: 'chart', path: 'chart', x: b.x, y: b.y, w: b.w, h, rows: c.s.table?.rows || [], chart: c.s.chart || { type: 'bar' }, textSize: c.size * 0.72 }, ...(s.empty ? [] : [{ ...s.el, y: b.y + h + c.z(18), h: s.h, role: 'note' }])];
 }
-export { groups };

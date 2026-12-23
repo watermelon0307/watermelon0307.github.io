@@ -7,7 +7,7 @@ import { PALETTE } from '../../fmt/palette.mjs';
 import { shapeCommands, toPath, shapeName } from '../../canvas/shapes.mjs';
 import { fontOf } from '../../core/fonts.mjs';
 import { mix } from './kit.mjs';
-import { plain } from './measure.mjs';
+import { plain, cutText } from './measure.mjs';
 
 const TC = "'Noto Sans TC','PingFang TC','Noto Sans CJK TC','Microsoft JhengHei UI','Microsoft JhengHei',system-ui,sans-serif";
 const STACKS = { noto: "'Inter'," + TC, mono: "'JetBrains Mono','Inter'," + TC };
@@ -59,11 +59,11 @@ function marker(p, e, C, at) {
 }
 function textBox(e, scene, o) {
   const C = scene.C, face = scene.F[e.font] || e.font, bad = e.ghost, tag = e.path === 'title' ? ' role="heading" aria-level="2"' : '';
-  const css = `${box(e)}display:flex;flex-direction:column;justify-content:${{ middle: 'center', bottom: 'flex-end' }[e.valign] || 'flex-start'};text-align:${e.align || 'left'};font-family:${stackOf(face)};font-size:${px(e.size)};font-weight:${e.weight || 400};line-height:${n(e.lh)};color:${e.color};letter-spacing:${e.track ? n(e.track) + 'em' : 'normal'};white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict;${e.font === 'title' && scene.T.id !== 'memo' ? 'text-wrap:balance;' : ''}${e.fill ? `background:${e.fill};` : ''}${e.pad ? `padding:${px(e.pad)};` : ''}${e.r ? `border-radius:${px(e.r)};` : ''}`;
+  const css = `${box(e)}display:flex;flex-direction:column;justify-content:${{ middle: 'center', bottom: 'flex-end' }[e.valign] || 'flex-start'};text-align:${e.align || 'left'};font-family:${stackOf(face)};font-size:${px(e.size)};font-weight:${e.weight || 400};line-height:${n(e.lh)};color:${e.color};letter-spacing:${e.track ? n(e.track) + 'em' : 'normal'};white-space:pre-wrap;overflow-wrap:anywhere;line-break:strict;${e.font === 'title' && (scene.T.id !== 'memo' || e.path !== 'title') ? 'text-wrap:balance;' : ''}${e.fill ? `background:${e.fill};` : ''}${e.pad ? `padding:${px(e.pad)};` : ''}${e.r ? `border-radius:${px(e.r)};` : ''}`;
   if (bad) return `<div${attrs(e, o)} data-ghost="1" style="${css}opacity:.42"><div>${escapeText(e.ph || '')}</div></div>`;
   const body = e.paras.map((p, i) => {
     const s = (p.k || 1), step = p.step ? ` data-b="${p.step}"` : '', hang = (p.in || 0) / s, at = hang - (p.mark === 'num' && hang > 1.3 ? 1.3 : Math.min(hang, 1.15 / s)) + (p.mark === 'dot' || p.mark === 'square' || p.mark === 'mini' ? 0.16 : 0.04);
-    return `<div${step}${e.list ? ` data-k="${escapeHtml(keyOf(p.t))}"` : ''}${tag} style="position:relative;${s !== 1 ? `font-size:${n(s)}em;` : ''}${i && p.gap ? `margin-top:${n(p.gap / s)}em;` : ''}${hang ? `padding-left:${n(hang)}em;` : ''}">${p.mark ? marker(p, { ...e, numFace: scene.F.num }, C, at) : ''}${inline(p.t, C, o) || '&#8203;'}</div>`;
+    return `<div${step}${e.list ? ` data-k="${escapeHtml(keyOf(p.t))}"` : ''}${tag} style="position:relative;${s !== 1 ? `font-size:${n(s)}em;` : ''}${i && p.gap ? `margin-top:${n(p.gap / s)}em;` : ''}${hang ? `padding-left:${n(hang)}em;` : ''}">${p.mark ? marker(p, { ...e, numFace: scene.F.num }, C, at) : ''}${p.cut ? cutText(p).split('\n').map((t) => inline(t, C, o)).join('<br>') : inline(p.t, C, o) || '&#8203;'}</div>`;
   }).join('');
   return `<div${attrs(e, o)} style="${css}">${body}</div>`;
 }
@@ -86,8 +86,9 @@ function image(e, scene, o) {
 function shape(e, scene, o) {
   const edge = e.line ? `${px(e.lw || 1.5)} ${e.dash ? 'dashed' : 'solid'} ${e.line}` : '', fill = e.grad ? `background:linear-gradient(to bottom,${e.grad.map(([at, a]) => `${alpha(e.fill, a)} ${n(at * 100)}%`).join(',')});` : e.fill ? `background:${e.fill};` : '', words = e.t ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:${px(Math.min(e.w, e.h) * 0.08)};font-family:${stackOf(scene.F.body)};font-size:${px(e.size || 24)};line-height:1.4;font-weight:${e.weight || 500};color:${e.color || inkFor(e.fill, scene)};white-space:pre-wrap;overflow-wrap:anywhere"><div>${inline(e.t, scene.C, o)}</div></div>` : '';
   if (['rect', 'round', 'ellipse'].includes(e.s)) return `<div${attrs(e, o)} style="${box(e)}${fill}${edge ? `border:${edge};` : ''}border-radius:${e.s === 'ellipse' ? '50%' : px(e.r || (e.s === 'round' ? 16 : 0))}">${words}</div>`;
-  const path = toPath(shapeCommands(shapeName(e.s), e.w, e.h));
-  return `<div${attrs(e, o)} style="${box(e)}">${SVG(e.w, e.h, `<path d="${path}" fill="${e.fill || 'none'}"${e.line ? ` stroke="${e.line}" stroke-width="${n(e.lw || 1.5)}" stroke-linejoin="round"${e.dash ? ` stroke-dasharray="${n((e.lw || 1.5) * 3)}"` : ''}` : ''}/>`, 'left:0;top:0')}${words}</div>`;
+  // 外框之外還有細節線的（圓柱的上緣、文件的折角）：沒有外框色就用深一點的底色描
+  const { outline, detail } = shapeCommands(shapeName(e.s), e.w, e.h), lw = e.lw || 1.5, at = { inset: e.line ? lw / 2 : 0, w: e.w, h: e.h }, pen = (c) => ` stroke="${c}" stroke-width="${n(lw)}" stroke-linejoin="round" stroke-linecap="round"${e.dash ? ` stroke-dasharray="${n(lw * 3)}"` : ''}`;
+  return `<div${attrs(e, o)} style="${box(e)}">${SVG(e.w, e.h, `<path d="${toPath(outline, at)}" fill="${e.fill || 'none'}"${e.line ? pen(e.line) : ''}/>${detail?.length ? `<path d="${toPath(detail, at)}" fill="none"${pen(e.line || (e.fill ? mix(e.fill, scene.C.ink, 0.3) : scene.C.ink))}/>` : ''}`, 'left:0;top:0')}${words}</div>`;
 }
 const inkFor = (fill, scene) => { if (!fill) return scene.C.ink; const v = parseInt(fill.slice(1), 16); return 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255) > 150 ? (scene.C.dark ? '#201d19' : scene.C.ink) : '#ffffff'; };
 /** 箭頭的三個角 */

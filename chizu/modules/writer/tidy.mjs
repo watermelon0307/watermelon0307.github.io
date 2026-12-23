@@ -31,7 +31,7 @@ function aside(text, fn) {
 }
 const FIX = {
   width: (s) => s.replace(/[０-９Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)),
-  dots: (s) => s.replace(re(`([${HAN}${END}「『]|^)\\s*(?:\\.{3,}|。{3,}|・{3,}|⋯+|…)(?!…)`), (m, a) => (/…$/.test(a) ? m : a + '……')).replace(/⋯+/g, '……').replace(/…{3,}/g, '……').replace(re(`([${HAN}${END}])\\s*(?:-{2,}|—(?!—)|－{1,2}|─{1,2})\\s*(?=[${HAN}「『])`), (m, a) => (a === '—' ? m : a + '——')).replace(/——{2,}/g, '——'),
+  dots: (s) => s.replace(re(`([${HAN}${END}「『"”'’]|^)\\s*(?:\\.{3,}|。{3,}|・{3,}|⋯+|…)(?!…)`), (m, a) => (/…$/.test(a) ? m : a + '……')).replace(/⋯+/g, '……').replace(/…{3,}/g, '……').replace(re(`([${HAN}${END}])\\s*(?:-{2,}|—(?!—)|－{1,2}|─{1,2})\\s*(?=[${HAN}「『])`), (m, a) => (a === '—' ? m : a + '——')).replace(/——{2,}/g, '——'),
   half: (s) => s.replace(re(`([${HAN}」』）》…”][*_~]*)\\s*([,.?!:;]+)(?=\\s|$|[${HAN}「『（《“"'—…*_~])`), (m, a, marks) => (/^\.{2,}$/.test(marks) ? m : a + [...marks].map((c) => FULL[c]).join('')))
     .replace(re(`([，。、；：？！])[ \\t]+(?=[${HAN}「『（])`), '$1').replace(re(`\\(([^()\\n]*[${HAN}][^()\\n]*)\\)`), '（$1）'),
   quote: (s) => quotes(s),

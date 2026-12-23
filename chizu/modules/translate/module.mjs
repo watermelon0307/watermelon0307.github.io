@@ -2,6 +2,9 @@
 import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 
+// 選過一次字才需要旁邊那顆「翻譯」
+const picked = typeof document === 'undefined' ? Promise.resolve() : new Promise((ok) => { const see = () => { if (getSelection()?.isCollapsed !== false) return; document.removeEventListener('selectionchange', see); ok(); }; document.addEventListener('selectionchange', see); });
+
 defineModule({
   id: 'translate', name: '翻譯', en: 'Translate', icon: 'translate', tint: 'taro', group: 'tool', order: 8, base: import.meta.url, desc: '文字、圖片、文件與術語表', keywords: '翻譯 語言',
   kinds: [
@@ -17,6 +20,6 @@ defineModule({
     { id: 'translate.terms', title: '固定譯名', icon: 'book-marked', keywords: '術語表 名詞 glossary', run: () => go('#/translate/terms') }
   ],
   finders: [{ id: 'translate', title: '翻譯', order: 3, run: async (...a) => (await import('./finder.mjs')).findTranslation(...a) }],
-  slots: { overlay: { load: () => import('./pill.mjs') } },
+  slots: { overlay: { load: () => picked.then(() => import('./pill.mjs')) } },
   settings: [{ id: 'translate', title: '翻譯', icon: 'translate', order: 32, load: () => import('./settings.mjs') }]
 });

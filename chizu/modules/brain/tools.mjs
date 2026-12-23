@@ -1,0 +1,74 @@
+// 第二大腦給芝芝用的動作。只讀的可以直接做；會改內容的先讓人看會變成什麼。
+import { store } from '../../core/store.mjs';
+import { canShareWithAI, kindInfo, routeOf, titleOf } from '../../core/registry.mjs';
+import { search, similar } from '../../core/search.mjs';
+import { fold } from '../../text/hans.mjs';
+import { L, N, P, S, T } from '../home/life/tool.mjs';
+import { excerptOf } from '../notes/data.mjs';
+import { linkIdeas, loadTopics, mapOf, para, pool, setPara, topicName } from './data.mjs';
+import { PARA, paraName } from './think.mjs';
+
+const own = (ctx) => ctx?.source === 'user', may = (o, ctx) => !!o && !o.deletedAt && (own(ctx) || canShareWithAI(o)), f = (s) => fold(String(s || '')).toLowerCase().trim(), q = (o) => `「${titleOf(o)}」`, src = (l) => l.slice(0, 6).map((o) => ({ id: o.id, title: titleOf(o) }));
+/** 編號、標題或大概的說法 → 一則筆記 */
+async function noteOf(v, ctx) {
+  const o = store.peek(v); if (may(o, ctx)) return o; const w = f(v), all = store.all('note').filter((n) => may(n, ctx)); if (!w) throw new Error('要指定是哪一則筆記');
+  const hit = all.find((n) => f(titleOf(n)) === w) || all.filter((n) => f(titleOf(n)).includes(w)).sort((a, b) => titleOf(a).length - titleOf(b).length)[0] || (await search(String(v), { kinds: ['note'], limit: 1, forAI: !own(ctx) }))[0]?.object;
+  if (!hit) throw new Error(`找不到「${v}」這則筆記`); return hit;
+}
+async function topicBy(name, ctx) {
+  const t = await loadTopics(), w = f(name), hit = t.topics.find((x) => f(topicName(x)) === w) || t.topics.find((x) => f(topicName(x)).includes(w) || w.includes(f(topicName(x)))); if (hit) return { ...hit, ids: hit.ids.filter((id) => may(store.peek(id), ctx)) };
+  const tagged = pool().filter((o) => may(o, ctx) && (o.tags || []).some((x) => f(x) === w)), list = tagged.length > 1 ? tagged : (await search(name, { kinds: ['note', 'clip'], limit: 20, forAI: !own(ctx) })).filter((x) => x.score > 0.4).map((x) => x.object);
+  if (list.length < 2) throw new Error(`關於「${name}」的筆記還不到兩則，整理不成一頁`); return { id: 't_' + list[0].id, hub: list[0].id, name, words: [], ids: list.map((o) => o.id) };
+}
+const scopeBy = (name) => { const w = f(name); if (!w) return null; const s = store.all('folder').find((x) => f(x.title) === w), sp = store.all('space').find((x) => f(x.title) === w), p = PARA.find((x) => x.name === name); return s ? { type: 'folder', id: s.id, name } : sp ? { type: 'space', id: sp.id, name } : p ? { type: 'para', id: p.id, name } : { type: 'tag', id: name.replace(/^#/, ''), name }; };
+const note = S('筆記的編號或標題'), rows = (l) => l.map((x) => `・${x}`).join('\n');
+
+export const list = [
+  T('ask_knowledge', '問我的筆記', 'read', 'message-circle-question', '從使用者自己的筆記、收藏、附件內文找出能回答問題的段落，每一段都有編號與來源。回答時只能用這些段落，每一句都要標出是哪一段；沒有就說筆記裡沒寫。', P({ question: S('問題'), scope: S('只看哪個資料夾、標籤或空間'), limit: N('最多幾段', { minimum: 1, maximum: 16 }) }, ['question']), {
+    keywords: '筆記 知識庫 之前寫過 記過 有沒有寫 出處', brief: (a) => `查筆記：${a.question}`,
+    match: (t) => { const m = /^(?:問(?:一?下)?(?:我的)?(?:筆記|知識庫)|(?:查|翻)(?:一?下)?(?:我的)?(?:筆記|知識庫))[：:，,\s]*(.{2,})$/.exec(t.trim()) || /^我(?:的筆記(?:裡|中)?|之前|以前)(?:有沒有|有)?(?:寫過|記過|提過|寫到|提到)(.{2,}?)(?:嗎|呢)?[?？。]?$/.exec(t.trim()); return m ? { args: { question: m[1] }, score: 0.93 } : null; },
+    async run({ question, scope, limit = 8 }, ctx) {
+      const rag = await import('./rag.mjs'), at = scopeBy(scope); await loadTopics().catch(() => {});
+      if (own(ctx)) { const r = await rag.answer(question, { scope: at, limit }); return { message: r.by === 'model' ? r.parts.map((p) => p.text + p.refs.map((n) => `[${n}]`).join('')).join('') : r.list.length ? `筆記裡最接近的是：\n${rows(r.list.slice(0, 4).map((x) => `《${x.title}》${x.text.slice(0, 80)}`))}` : '筆記裡沒有寫到。', ids: [...new Set(r.list.map((x) => x.id))].slice(0, 8), sources: src([...new Set(r.list.map((x) => x.id))].map((id) => store.peek(id))), open: `#/brain/ask?q=${encodeURIComponent(question)}` }; }
+      const got = await rag.passages(question, { scope: at, limit, forAI: true }), ids = [...new Set(got.map((x) => x.id))]; return { message: got.length ? `找到 ${got.length} 段。回答時每一句都要標出處，段落裡沒有的不要說。` : '筆記裡沒有寫到這件事。', ids, sources: src(ids.map((id) => store.peek(id))), data: got.map((x) => ({ 段: x.n, 標題: x.title, id: x.id, 位置: x.place || undefined, 內容: x.text.slice(0, 700) })) };
+    } }),
+  T('find_related', '找相關的筆記', 'read', 'network', '找出和某一則筆記、或某段文字內容相近的東西，並說明為什麼像。', P({ note, text: S('或直接給一段文字'), limit: N('幾則', { minimum: 1, maximum: 12 }) }), {
+    keywords: '相關 類似 有關 延伸', match: (t) => { const m = /^(?:找|有哪些|哪些)?.{0,3}(?:和|跟|與)[「『]?(.{2,30}?)[」』]?(?:有關|相關|類似|相近|很像)的(?:筆記|內容|東西)[?？。]?$/.exec(t.trim()); return m ? { args: { note: m[1] }, score: 0.9 } : null; },
+    async run({ note: n, text, limit = 6 }, ctx) {
+      let one = null; if (n) one = await noteOf(n, ctx).catch((e) => { if (text) return null; text = n; return null; }); if (!one && !text) throw new Error('要給一則筆記或一段文字');
+      const l = (one ? await similar(one.id, limit * 3) : await search(text, { limit: limit * 3, forAI: !own(ctx) })).filter((x) => may(x.object, ctx) && x.id !== one?.id).slice(0, limit);
+      return { message: l.length ? `${one ? `和${q(one)}` : '和這段話'}相近的有 ${l.length} 則：\n${rows(l.map((x) => `${titleOf(x.object)}${x.words?.length ? `（都提到${x.words.slice(0, 3).join('、')}）` : ''}`))}` : '沒有找到相近的。', ids: l.map((x) => x.id), sources: src(l.map((x) => x.object)), data: l.map((x) => ({ id: x.id, 標題: titleOf(x.object), 種類: kindInfo(x.object.kind).name, 共同: x.words, 開頭: (x.object.excerpt || '').slice(0, 120) })) };
+    } }),
+  T('suggest_links', '建議可以連起來的筆記', 'read', 'link', '列出內容有關、但還沒有連起來的筆記，一組一組說明理由。使用者同意後再用 link_notes 連。', P({ note, limit: N('幾組', { minimum: 1, maximum: 20 }) }), {
+    keywords: '連結 雙向連結 關聯 建議', match: (t) => (/(?:哪些|有沒有|幫我找|建議|推薦).{0,8}(?:可以|應該|要)?(?:連起來|連結|關聯)的?.{0,4}(?:筆記)?[?？。]?$/.test(t.trim()) && /筆記|連結/.test(t) ? { args: {}, score: 0.88 } : null),
+    async run({ note: n, limit = 6 }, ctx) { const t = await loadTopics(), one = n && (await noteOf(n, ctx)), l = linkIdeas(t, { of: one?.id }).filter((x) => may(store.peek(x.a), ctx) && may(store.peek(x.b), ctx)).slice(0, limit); return { message: l.length ? `可以連起來的有 ${l.length} 組：\n${rows(l.map((x) => `${titleOf(store.peek(x.a))} ↔ ${titleOf(store.peek(x.b))}：${x.why}`))}` : '沒有看到要連的。', ids: [...new Set(l.flatMap((x) => [x.a, x.b]))], data: l.map((x) => ({ from: x.a, to: x.b, 理由: x.why })), open: '#/brain/tidy/links' }; } }),
+  T('build_moc', '整理成主題頁', 'create', 'list-tree', '把同一個主題的筆記整理成一頁：分小節，每一則一行並連回去，也列出提到但還沒寫的。已經有那一頁就只加新的。', P({ topic: S('主題、標籤或關鍵字') }, ['topic']), {
+    keywords: '主題地圖 MOC 索引 目錄 整理', match: (t) => { const m = /^(?:幫我)?(?:把|將)?(.{1,20}?)(?:的?(?:筆記|內容))?整理成(?:一頁|主題頁|主題地圖|目錄|索引|MOC)[。]?$/i.exec(t.trim()); return m ? { args: { topic: m[1] }, score: 0.9 } : null; },
+    preview: async ({ topic }, ctx) => { const { draftFor } = await import('./cards.mjs'), x = await topicBy(topic, ctx), d = draftFor(x); return `「${d.title}」\n${d.sections.map((s) => `${s.name ? s.name + '\n' : ''}${rows(s.items.map((i) => i.title))}`).join('\n')}${d.wants.length ? `\n還沒寫的：${d.wants.join('、')}` : ''}`; },
+    async run({ topic }, ctx) { const { draftFor, saveMoc } = await import('./cards.mjs'), x = await topicBy(topic, ctx), n = await saveMoc(x, draftFor(x), { open: false }); return { message: `整理好了：${q(n)}，收了 ${x.ids.length} 則`, ids: [n.id], open: routeOf(n) }; } }),
+  T('find_duplicates_notes', '找重複的筆記', 'read', 'copy', '找出內容很像的筆記，一組一組列出來。不會自己合併。', P({}), {
+    keywords: '重複 一樣 很像 合併', match: (t) => (/(?:找|有沒有|哪些|檢查).{0,6}(?:重複|很像|一樣)的?.{0,3}筆記|筆記.{0,4}(?:有沒有)?重複/.test(t) ? { args: {}, score: 0.92 } : null),
+    async run(_, ctx) { const l = (await import('../notes/ops.mjs')).findDupes().filter((g) => g.ids.every((id) => may(store.peek(id), ctx))).slice(0, 12); return { message: l.length ? `有 ${l.length} 組很像：\n${rows(l.map((g) => g.ids.map((id) => titleOf(store.peek(id))).join(' ＝ ')))}` : '沒有重複的筆記。', ids: l.flatMap((g) => g.ids), data: l, open: l.length ? '#/brain/tidy/same' : undefined }; } }),
+  T('knowledge_overview', '我知道些什麼', 'read', 'brain', '知識庫的概況：分成哪些主題、各有幾則、最近反覆寫到什麼。', P({}), {
+    keywords: '主題 最近在想 總覽 概況', match: (t) => (/^我(?:最近)?(?:都)?(?:在想|在關心|在意)(?:些)?什麼[?？。]?$|^我(?:到底)?知道(?:些)?什麼[?？。]?$|(?:知識庫|第二大腦)(?:的)?(?:概況|總覽|狀況)/.test(t.trim()) ? { args: {}, score: 0.94 } : null),
+    async run(_, ctx) { const t = await loadTopics(), top = t.topics.map((x) => ({ name: topicName(x), ids: x.ids.filter((id) => may(store.peek(id), ctx)), words: x.words })).filter((x) => x.ids.length); return { message: top.length ? `你寫的東西大概分成 ${top.length} 個主題：${top.slice(0, 8).map((x) => `${x.name}（${x.ids.length}）`).join('、')}。${t.themes.length ? `最近常寫到${t.themes.map((x) => `「${x.word}」`).join('')}。` : ''}` : '寫的還不多，看不出主題。', data: { 主題: top.map((x) => ({ 名稱: x.name, 則數: x.ids.length, 常見的詞: x.words })), 最近在想: t.themes.map((x) => ({ 詞: x.word, 次數: x.now.length })) }, open: '#/brain' }; } }),
+  T('knowledge_gaps', '找知識的缺口', 'read', 'unplug', '找出內容相近卻沒有連起來的主題，以及很多則提到、但還沒寫的筆記。', P({}), {
+    keywords: '缺口 還沒寫 漏掉', match: (t) => (/(?:知識|筆記|主題).{0,5}(?:缺口|缺了什麼|還缺什麼|漏了什麼)/.test(t) ? { args: {}, score: 0.92 } : null),
+    async run(_, ctx) { const t = await loadTopics(), g = mapOf(), gaps = await (await import('./gaps.mjs')).gapsIn(t, g), want = new Map(); for (const e of g.edges) if (String(e.to).startsWith('want:') && may(store.peek(e.from), ctx)) want.set(e.to.slice(5), (want.get(e.to.slice(5)) || 0) + 1); const w = [...want].sort((a, b) => b[1] - a[1]).slice(0, 8); return { message: [gaps.length && `沒有連起來的主題：\n${rows(gaps.map((x) => `${x.names.join(' 和 ')}：${x.why}`))}`, w.length && `提到了但還沒寫：${w.map(([n]) => n).join('、')}`].filter(Boolean).join('\n') || '沒有看到缺口。', data: { gaps: gaps.map((x) => ({ 主題: x.names, 理由: x.why })), 還沒寫: w.map(([n, k]) => ({ 名稱: n, 被提到: k })) }, open: '#/brain/tidy/gaps' }; } }),
+  T('set_para', '放到專案、領域、資源或封存', 'update', 'archive', '把筆記放到 PARA 的其中一格。', P({ notes: L('哪幾則（編號或標題）', { type: 'string' }), to: S('放哪一格', { enum: PARA.map((p) => p.id), description: 'project 專案、area 領域、resource 資源、archive 封存' }) }, ['notes', 'to']), {
+    keywords: 'PARA 專案 領域 資源 封存', match: (t) => { const m = /^把[「『]?(.{1,30}?)[」』]?(?:放到|放進|改成|歸到)(專案|領域|資源|封存)(?:區|裡)?[。]?$/.exec(t.trim()); return m ? { args: { notes: [m[1]], to: PARA.find((p) => p.name === m[2]).id }, score: 0.86 } : null; },
+    preview: async ({ notes, to }, ctx) => rows((await Promise.all([].concat(notes).map((n) => noteOf(n, ctx)))).map((o) => `${titleOf(o)}：${paraName(para(o))} → ${paraName(to)}`)),
+    async run({ notes, to }, ctx) { const l = await Promise.all([].concat(notes).map((n) => noteOf(n, ctx))); setPara(l.map((o) => o.id), to); return { message: `${l.length === 1 ? q(l[0]) : `${l.length} 則`}放到「${paraName(to)}」了`, ids: l.map((o) => o.id) }; } }),
+  T('write_zettel', '卡片盒加一張', 'create', 'file-stack', '在卡片盒寫一張卡：一張只放一個想法。after 是接在哪一張後面（編號如 1a，或標題）。', P({ text: S('內容，用使用者自己的話'), title: S('標題（可不填）'), after: S('接在哪一張後面') }, ['text']), {
+    keywords: '卡片盒 Zettelkasten 想法', match: (t) => { const m = /^(?:在|放進|放到|加到|記到|寫進)?卡片盒(?:裡)?(?:寫|記|加)?(?:一張)?[：:，,\s]+(.{2,})$/.exec(t.trim()); return m ? { args: { text: m[1] }, score: 0.93 } : null; },
+    async run({ text, title, after }, ctx) { const { addCard, boxCards } = await import('./box.mjs'), up = after && (boxCards().find((c) => c.zk === String(after).trim()) || (await noteOf(after, ctx))), o = addCard({ text, title, after: up?.id }); return { message: `寫好了，編號 ${o.zk}：${titleOf(o)}`, ids: [o.id], open: '#/brain/box/' + o.id }; } }),
+  T('split_to_cards', '拆成小卡片', 'create', 'scissors', '把一則長筆記拆成一張只講一件事的小卡片，放進卡片盒，每一張都連回原本那則。原本的不會動。', P({ note }, ['note']), {
+    keywords: '拆 知識卡片 長文', preview: async ({ note: n }, ctx) => { const o = await noteOf(n, ctx), l = (await import('./cards.mjs')).piecesFor(o); return l.length > 1 ? rows(l.map((c) => c.title)) : '這則只講了一件事，不用拆。'; },
+    async run({ note: n }, ctx) { const o = await noteOf(n, ctx), { makeCards, piecesFor } = await import('./cards.mjs'), l = piecesFor(o); if (l.length < 2) throw new Error('這則只講了一件事，不用拆'); const ids = makeCards(o, l); return { message: `${q(o)}拆成 ${ids.length} 張卡片`, ids, open: '#/brain/box/' + ids[0] }; } }),
+  T('recall_notes', '今天要重溫的筆記', 'read', 'sprout', '列出好久沒看、但很重要的筆記，今天可以再看一眼。', P({}), {
+    keywords: '重溫 忘記 複習 舊筆記', match: (t) => (/(?:有什麼|哪些|有沒有).{0,8}(?:重溫|再看一次|再看一眼|好久沒看)|好久沒看的筆記/.test(t) ? { args: {}, score: 0.9 } : null),
+    async run(_, ctx) { const l = (await import('./recall.mjs')).todayRecall().filter((x) => may(x.o, ctx)); return { message: l.length ? `今天可以再看：\n${rows(l.map((x) => `${titleOf(x.o)}（${x.days} 天沒動）`))}` : '今天沒有要重溫的。', ids: l.map((x) => x.o.id), data: l.map((x) => ({ id: x.o.id, 標題: titleOf(x.o), 內容: excerptOf(x.o.blocks || []) })), open: '#/brain/recall' }; } }),
+  T('knowledge_snapshot', '留一份知識庫快照', 'create', 'camera', '把現在的內容和主題留一份，之後可以比較或回到那時候。', P({ label: S('叫什麼名字') }), {
+    keywords: '快照 備份 還原點', match: (t) => (/(?:留|存|拍|做).{0,5}(?:知識庫|筆記).{0,4}快照/.test(t) ? { args: {}, score: 0.92 } : null),
+    async run({ label }) { const s = await (await import('./snaps.mjs')).take(label || ''); return { message: `留好了：${s.shape.notes} 則、${s.shape.links} 條連結`, open: '#/brain/time' }; } })
+];

@@ -1,0 +1,19 @@
+/* 搜尋列加寬後的左清單、右預覽。基本樣子在 css/shell.css */
+.cz-sheet-w:not(.is-bottom) > .cz-sheet.is-find { max-width: min(940px, calc(100vw - 48px)); height: min(76dvh, 640px); }
+.sh-find-p { container: find / inline-size; }
+.sf-both { flex: 1; display: flex; min-height: 0; } .sf-both > .sh-find-l { flex: 1; min-width: 0; min-height: 0; } .sf-both > aside { display: none; }
+@container find (min-width: 700px) { .sf-both > aside { display: block; flex: 0 0 42%; min-width: 0; border-left: 1px solid var(--line-2); } }
+
+.sh-find-k { align-items: center; } .sh-find-k > [role=tablist] { display: flex; gap: 6px; } .sh-find-k [role=tab] { flex: none; min-height: 32px; padding: 5px 12px; border: 1px solid transparent; border-radius: var(--r-s); font-size: var(--fs-s); line-height: 1.5; color: var(--ink-2); white-space: nowrap; background: var(--surface-2); } .sh-find-k [role=tab].is-on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink); }
+.sh-find-k > .sf-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 8px 5px 10px; border: 1px solid var(--accent-line); background: var(--accent-soft); color: var(--ink); } .sf-chip > .ic { color: var(--ink-2); } .sf-chip small { font-size: var(--fs-x); color: var(--ink-2); } .sh-find-k > .sf-chip.is-off { border: 1px dashed var(--line); background: none; color: var(--ink-3); }
+.sf-tint { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); } .sf-sep { flex: none; width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
+@media (pointer: coarse) { .sh-find-k > button.sf-chip, .sh-find-k [role=tab] { min-height: 40px; } }
+
+.sf-pic { display: grid; place-items: center; width: 36px; height: 36px; margin: 0 -2px 0 -4px; flex: none; border-radius: var(--r-s); object-fit: cover; background: var(--fill); color: var(--ink-3); --ic: 18px; }
+.sf-meta { flex: none; max-width: 38%; font-size: var(--fs-x); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sf-at { margin-right: 8px; font-style: normal; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.sh-find-l mark, .sf-view mark { padding: 0 1px; border-radius: 3px; background: var(--accent-soft); color: inherit; } .sf-fixed { padding: 10px 12px 2px; font-size: var(--fs-s); color: var(--ink-2); } .sh-find-l h4 { display: flex; align-items: center; justify-content: space-between; } .sf-clear { min-height: 28px; padding: 0 8px; border-radius: var(--r-s); font-size: var(--fs-x); color: var(--ink-3); } .sf-clear:hover { background: var(--fill); color: var(--ink); }
+
+.sf-view { display: grid; gap: 10px; padding: 20px; align-content: start; } .sf-view h3 { margin: 0; font-size: var(--fs-t); font-weight: var(--w-t); line-height: 1.45; overflow-wrap: anywhere; } .sf-view p { margin: 0; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; } .sf-view-ic { color: var(--ti, var(--ink-2)); }
+.sf-view-pic { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: var(--r-b); background: var(--surface-2); } span.sf-view-pic { display: grid; place-items: center; height: 120px; color: var(--ink-3); } .sf-view-by { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; } .sf-view-by em { font-style: normal; color: var(--ink-3); } .sf-view-by em::before { content: '・'; } .sf-view-tags { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--ink-3); }
+.sf-view-at { display: grid; margin: 4px -10px 0; border-top: 1px solid var(--line-2); padding-top: 6px; } .sf-view-at > button { display: block; width: 100%; padding: 8px 10px; border-radius: var(--r-s); text-align: left; font-size: var(--fs-s); line-height: 1.65; color: var(--ink-2); overflow-wrap: anywhere; } .sf-view-at > button:hover { background: var(--fill); color: var(--ink); }
+@container find (max-width: 460px) { .sf-meta { max-width: 34%; } }

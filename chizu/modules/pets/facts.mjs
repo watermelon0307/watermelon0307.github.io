@@ -15,6 +15,14 @@ export const RECORDS = {
   groom: { label: '美容', icon: 'scissors', names: { '*': ['洗澡', '剪指甲', '剪毛', '清耳朵'] }, next: [['指甲', 21], ['洗澡', 30]] },
   note: { label: '隨手記', icon: 'pencil', names: {}, next: [] }
 };
+/** 用品的種類：by 是怎麼算（見 home/life/stock.mjs），後面兩個數字只是起點，開過一包就會自己修準 */
+export const SUPPLIES = [
+  { v: 'food', label: '飼料', icon: 'soup', by: 'pack', lasts: 30, unit: '包', word: /飼料|乾糧|乾乾|狗糧|貓糧/ }, { v: 'can', label: '罐頭', icon: 'package', by: 'count', perDay: 2, unit: '罐', word: /罐頭|罐罐|主食罐|餐包|鮮食/ },
+  { v: 'litter', label: '貓砂', icon: 'shovel', by: 'pack', lasts: 14, unit: '包', word: /貓砂|豆腐砂|礦砂|木屑砂|墊料/ }, { v: 'pad', label: '尿墊', icon: 'layers', by: 'count', perDay: 2, unit: '片', word: /尿墊|尿布|便袋|撿便/ },
+  { v: 'treat', label: '零食', icon: 'cookie', by: 'pack', lasts: 20, unit: '包', word: /零食|肉泥|肉乾|潔牙|點心/ }, { v: 'health', label: '保健', icon: 'pill', by: 'count', perDay: 1, unit: '顆', word: /保健|魚油|益生菌|化毛|關節|維他命/ },
+  { v: 'clean', label: '清潔', icon: 'spray-can', by: 'pack', lasts: 60, unit: '瓶', word: /洗毛|除臭|濕紙巾|清潔/ }, { v: 'other', label: '其他', icon: 'package', by: 'pack', lasts: 30, unit: '包', word: /(?!)/ }
+];
+export const supplyKind = (v) => SUPPLIES.find((k) => k.v === v) || SUPPLIES.at(-1);
 export const namesFor = (kind, pet) => RECORDS[kind]?.names[pet] || RECORDS[kind]?.names['*'] || [];
 export const nextDays = (kind, title = '') => RECORDS[kind]?.next.find(([k]) => title.includes(k))?.[1] ?? null;
 

@@ -26,6 +26,7 @@ import { runAsk, askItems } from './ask.mjs';
 import { settleSoon, view } from './float.mjs';
 import { followTitles } from './tasks.mjs';
 import { outlineOf, statsOf } from './model.mjs';
+import { moreBlocks } from '../core/registry.mjs';
 
 export const ready = loadCSS(new URL('./editor.css', import.meta.url).href);
 export { defineBlock, blockType, blockGroups, blockName, blockText, createBlock, outlineOf, statsOf };
@@ -36,7 +37,7 @@ export const reviewText = (o) => import('./review.mjs').then((m) => m.reviewText
 const HINT = '想到什麼就寫什麼，按 / 插入', HINT_TOUCH = '想到什麼就寫什麼';
 
 // 特殊區塊在另外的檔案裡，載入好之後畫面會自己補上
-import('./blocks/index.mjs').catch((e) => console.warn('特殊區塊沒有載入', e?.message));
+import('./blocks/index.mjs').catch((e) => console.warn('特殊區塊沒有載入', e?.message)); moreBlocks();
 
 // 把各個部分接到編輯面上
 function wire(s) {

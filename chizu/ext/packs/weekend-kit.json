@@ -1,0 +1,114 @@
+{
+ "id": "weekend-kit",
+ "name": "週末小幫手",
+ "version": "1.0.0",
+ "author": "芝芝",
+ "icon": "sun",
+ "chizu": ">=1.0.0",
+ "desc": "週五提醒你看一眼要買什麼，附一張週末計畫。",
+ "flows": [
+  {
+   "id": "friday",
+   "name": "週五看一眼週末",
+   "desc": "每週五晚上七點，把這週剩下的事和週末行程整理成一則筆記",
+   "icon": "sun",
+   "data": {
+    "name": "週五看一眼週末",
+    "description": "把這週剩下的事和週末行程整理成一則筆記",
+    "version": "1.0.0",
+    "executionMode": "auto",
+    "trigger": {
+     "type": "repeat",
+     "every": "week",
+     "days": [
+      5
+     ],
+     "time": "19:00"
+    },
+    "nodes": [
+     {
+      "id": "tasks",
+      "type": "tasks.get_pending",
+      "name": "找出這週還沒做完的",
+      "params": {
+       "scope": "week"
+      }
+     },
+     {
+      "id": "calendar",
+      "type": "calendar.get_events",
+      "name": "讀取這週的行程",
+      "params": {
+       "range": "week"
+      }
+     },
+     {
+      "id": "note",
+      "type": "note.create",
+      "name": "寫成筆記",
+      "dependsOn": [
+       "tasks",
+       "calendar"
+      ],
+      "params": {
+       "title": "週末 {{current_date}}",
+       "content": "## 還沒做完的\n{{tasks.text}}\n\n## 行程\n{{calendar.text}}\n\n## 要買的\n- [ ] \n\n## 想去的地方\n- ",
+       "tags": [
+        "週末"
+       ]
+      }
+     },
+     {
+      "id": "notify",
+      "type": "notification.send",
+      "name": "提醒我看",
+      "dependsOn": [
+       "note"
+      ],
+      "params": {
+       "title": "週末要到了",
+       "body": "還有 {{tasks.count}} 件沒做完，看一眼要不要排進週末",
+       "channel": "app",
+       "open": "#/notes/{{note.noteId}}"
+      }
+     }
+    ],
+    "icon": "sun",
+    "tags": [
+     "生活管理"
+    ]
+   }
+  }
+ ],
+ "templates": [
+  {
+   "id": "weekend",
+   "name": "週末計畫",
+   "type": "page",
+   "icon": "sun",
+   "desc": "兩天各做一件想做的事，其他隨意",
+   "tags": [
+    "週末"
+   ],
+   "vars": [
+    {
+     "id": "想做的事",
+     "type": "text",
+     "default": "去看海"
+    },
+    {
+     "id": "跟誰",
+     "type": "text",
+     "default": "自己"
+    }
+   ],
+   "body": {
+    "title": "週末計畫 {{今天}}",
+    "tags": [
+     "週末"
+    ],
+    "markdown": "> 最想做的一件事：{{想做的事}}（{{跟誰}}）\n\n## 星期六\n- [ ] {{想做的事}}\n- [ ] 吃一頓好的\n\n## 星期日\n- [ ] 洗衣服、換床單\n- [ ] 看一眼下週行程\n\n## 要買的\n- [ ] \n\n## 花了多少\n| 項目 | 金額 |\n| --- | --- |\n|  |  |\n"
+   }
+  }
+ ]
+}

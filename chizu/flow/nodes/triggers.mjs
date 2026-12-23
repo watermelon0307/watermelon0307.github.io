@@ -31,7 +31,7 @@ const minutesBefore = (n) => (n >= 1440 && n % 1440 === 0 ? `${n / 1440 === 1 ? 
 const AT = { id: 'at', name: '觸發的時間', type: 'datetime', sample: '2026-12-24T07:00:00+08:00' };
 const NOTE = { id: 'note_sample', title: '新的遊戲開發企劃', text: '原創開放世界遊戲企劃。先做出能走的主城，再補燈光。', tags: ['遊戲開發', '創作'], folder: '創作', createdAt: '2026-12-24T09:30:00+08:00', updatedAt: '2026-12-24T09:30:00+08:00', url: '#/notes/note_sample' };
 const TASK = { id: 'task_sample', title: '整理專案需求', due: '2026-12-24', dueTime: '18:00', priority: 'high', status: 'todo', project: '起司開發工作區', note: '', url: '#/tasks/task_sample' };
-const EVENT = { id: 'event_sample', title: '專案週會', startAt: '2026-12-24T10:30:00+08:00', endAt: '2026-12-24T11:30:00+08:00', allDay: false, location: '線上會議', category: 'work', url: '#/calendar/2026-12-24/event_sample' };
+const EVENT = { id: 'event_sample', title: '專案週會', startAt: '2026-12-24T10:30:00+08:00', endAt: '2026-12-24T11:30:00+08:00', allDay: false, location: '線上會議', category: 'work', bring: ['筆電', '上週的紀錄'], url: '#/calendar/2026-12-24/event_sample' };
 
 // ---------- 時間 ----------
 trig({
@@ -112,7 +112,7 @@ trig({
   outputs: TASK_OUT,
   describe: (t) => { const n = Number(t.beforeMinutes ?? 1440) || 0; return inProject(t, `待辦到期${n ? minutesBefore(n) : '時'}`); }
 });
-const EVENT_OUT = [{ id: 'event', name: '日程', type: 'json', sample: EVENT }, { id: 'eventId', name: '日程編號', type: 'text', sample: EVENT.id }, { id: 'title', name: '標題', type: 'text', sample: EVENT.title }, { id: 'startAt', name: '開始', type: 'datetime', sample: EVENT.startAt }, { id: 'endAt', name: '結束', type: 'datetime', sample: EVENT.endAt }, { id: 'location', name: '地點', type: 'text', sample: EVENT.location }, AT];
+const EVENT_OUT = [{ id: 'event', name: '日程', type: 'json', sample: EVENT }, { id: 'eventId', name: '日程編號', type: 'text', sample: EVENT.id }, { id: 'title', name: '標題', type: 'text', sample: EVENT.title }, { id: 'startAt', name: '開始', type: 'datetime', sample: EVENT.startAt }, { id: 'endAt', name: '結束', type: 'datetime', sample: EVENT.endAt }, { id: 'location', name: '地點', type: 'text', sample: EVENT.location }, { id: 'bring', name: '要帶的東西', type: 'list', sample: EVENT.bring }, AT];
 const EVENT_IN = [{ id: 'category', label: '分類', type: 'select', default: '', options: [{ v: '', label: '全部' }, ...CATEGORIES.map((c) => ({ v: c.id, label: c.name }))] }, { id: 'query', label: '標題有這些字', type: 'text', placeholder: '週會', hint: '不填就是全部。' }];
 const whichEvent = (t) => `${t.query ? `標題有「${show(t.query)}」的` : ''}${t.category ? catName(t.category) + '類' : ''}日程`;
 trig({ type: 'event.start', name: '日程開始', desc: '日程開始時，或開始前', icon: 'calendar-days', keywords: '日曆 行程 會議 開始 提醒', fields: [{ id: 'beforeMinutes', label: '提早多久', type: 'duration', default: 10, hint: '填 0 就是開始的那一刻。' }, ...EVENT_IN], outputs: EVENT_OUT, describe: (t) => { const n = Number(t.beforeMinutes ?? 10) || 0; return `${whichEvent(t)}開始${n ? minutesBefore(n) : '時'}`; } });

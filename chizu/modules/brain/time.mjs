@@ -1,0 +1,19 @@
+// 怎麼長出來的：這一年哪個月寫最多、哪個主題什麼時候開始、什麼時候連在一起，還有留下來的快照。
+import { html, useMemo, useState } from '../../core/lib.mjs';
+import { dateOf, fmtAgo, today } from '../../core/time.mjs';
+import { usePane } from '../../core/router.mjs';
+import { Btn, Icon, IconBtn, cx, menu, prompt, toast, useAsync } from '../../core/ui.mjs';
+import { mapOf, pool, stampOf, topicName, useTopics } from './data.mjs';
+import { months } from './moc.mjs';
+
+const real = (e) => !String(e.to).startsWith('want:'), label = (m) => `${+m.slice(5)} 月`;
+export default function Time() {
+  const pane = usePane(), t = useTopics(), list = pool(), key = stampOf(list), [at, setAt] = useState(null), [snaps, , again] = useAsync(async () => (await import('./snaps.mjs')).snaps(), []);
+  const rows = useMemo(() => months(list.map((o) => ({ id: o.id, time: dateOf(o.createdAt) })), { of: t.of, links: mapOf(list).edges.filter(real), now: today() }), [t, key]), most = Math.max(1, ...rows.map((r) => r.added)), name = (id) => topicName(t.topics.find((x) => x.id === id) || { name: '' }), year = rows.reduce((n, r) => n + r.added, 0), marks = rows.filter((r) => r.born.length || r.met.length).reverse(), pick = rows.find((r) => r.month === at) || rows.at(-1);
+  const keep = async () => { const v = await prompt({ title: '留一份現在的樣子', label: '叫什麼', value: `知識庫 ${today()}`, ok: '留下來' }); if (v === null) return; try { const s = await (await import('./snaps.mjs')).take(v); toast(`留好了：${s.shape.notes} 則、${s.shape.links} 條連結`); again(); } catch (e) { toast(`沒有留成：${e.message}`, { tone: 'bad' }); } };
+  return html`<div class="br-time"><section><header><h2>這一年寫了 ${year} 則</h2><${Btn} icon="play" onClick=${() => pane.go('#/brain?play=1')} disabled=${list.length < 2}>回放</${Btn}></header>
+      <ol class="br-months" aria-label="每個月新增幾則">${rows.map((r) => html`<li key=${r.month}><button type="button" class=${cx(pick === r && 'is-on')} aria-label=${`${r.month.slice(0, 4)} 年 ${label(r.month)}，新增 ${r.added} 則，共 ${r.total} 則`} onClick=${() => setAt(r.month)}><i style=${{ height: `${r.added ? Math.max(4, (r.added / most) * 100) : 0}%` }} /></button><span>${+r.month.slice(5)}</span></li>`)}</ol>
+      <p class="br-dim">${pick.month.slice(0, 4)} 年 ${label(pick.month)}：新增 ${pick.added} 則，累積 ${pick.total} 則</p></section>
+    <section><h2>什麼時候開始想這些</h2>${marks.length ? html`<ol class="br-marks">${marks.map((r) => html`<li key=${r.month}><time>${r.month.slice(0, 4) === today().slice(0, 4) ? '' : r.month.slice(0, 4) + ' '}${label(r.month)}</time><div>${r.born.map((id) => html`<p key=${id}><${Icon} n="sprout" size=${16} /><span>開始寫<a href=${'#/brain/topic/' + id}>${name(id)}</a></span></p>`)}${r.met.map(([a, b]) => html`<p key=${a + b}><${Icon} n="link" size=${16} /><span><a href=${'#/brain/topic/' + a}>${name(a)}</a>和<a href=${'#/brain/topic/' + b}>${name(b)}</a>第一次連起來</span></p>`)}</div></li>`)}</ol>` : html`<p class="br-dim">${t.ready ? '多寫幾則，這裡會記下每個主題是什麼時候開始的。' : '正在看你寫過的東西…'}</p>`}</section>
+    <section><header><h2>快照</h2><${Btn} icon="camera" onClick=${keep}>留一份</${Btn}></header>${snaps?.length ? html`<ul class="br-rows">${snaps.map((s) => html`<li key=${s.id}><button type="button" onClick=${async () => { try { await (await import('./snaps.mjs')).compareSheet(s, again); } catch (e) { toast(e.message, { tone: 'bad' }); } }}><span><b>${s.label}</b><small>${fmtAgo(s.at)}・${s.shape ? `${s.shape.notes} 則、${s.shape.links} 條連結${s.shape.topics.length ? '・' + s.shape.topics.slice(0, 4).map((x) => x.name).join('、') : ''}` : `${s.count} 筆內容`}</small></span></button><${IconBtn} n="dots-three" label=${`「${s.label}」更多`} onClick=${(e) => menu(e.currentTarget, [{ label: '丟掉這份', icon: 'trash', danger: true, run: async () => { await (await import('./snaps.mjs')).forget(s.id); again(); toast('丟掉了'); } }])} /></li>`)}</ul>` : html`<p class="br-dim">大改之前先留一份，之後可以比較，也能回到那時候。</p>`}</section></div>`;
+}

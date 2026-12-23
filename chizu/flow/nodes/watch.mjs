@@ -21,7 +21,7 @@ const say = (e) => toText(e?.message) || '沒有成功';
 
 // ---------- 每隔一段時間去看 ----------
 /** look(state) → { state, items:[要送出的資料，舊到新], note, wait 分鐘 }；自己處理失敗後放慢、離線先等、回來再接著 */
-function poll(o, { minutes, sig, look }) {
+export function poll(o, { minutes, sig, look }) {
   let timer = 0, dead = false, bad = 0; const later = (ms) => { clearTimeout(timer); if (!dead) timer = setTimeout(go, Math.min(Math.max(ms, 1000), 2 ** 31 - 1)); };
   async function go() {
     if (dead) return; if (navigator.onLine === false) { o.report({ ok: false, text: '現在沒有網路，連上之後會自己接著看' }); return; }                  // online 事件會叫醒

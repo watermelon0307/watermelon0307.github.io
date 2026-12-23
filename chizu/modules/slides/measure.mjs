@@ -47,6 +47,19 @@ export function wrap(text, width, size, o = {}) {
   }
   return out;
 }
+const SEG = typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh-Hant', { granularity: 'word' }) : null, TAIL = /^[的了嗎呢吧著過們地得]/;
+// 斷詞會把「早餐店」切成「早餐／店」：後面只有一個字、又不是常放在開頭的字，就當它跟前面是一起的
+const HEAD = /^[我你他她它這那在把和與跟是要也不沒就讓給從到用被為再都還有一兩三]/, one = (next) => { if (!SEG || HEAD.test(next)) return false; const [w] = SEG.segment(next); return w.segment.length === 1 && WIDE.test(w.segment); };
+/** 標題折成兩三行時斷在哪：先找標點後面，再找詞和詞中間，不把一個詞切成兩半。回傳字的位置；不用管的回 null */
+export function cuts(text, width, size, o = {}) {
+  const t = String(text ?? ''); if (plain(t) !== t || t.includes('\n')) return null; const rows = wrap(t, width, size, o).length; if (rows < 2 || rows > 3) return null;
+  const spots = [], len = (a, b) => textWidth(t.slice(a, b).trim(), 1, o) + (o.track || 0) * (b - a), max = width / size; let at = 0;
+  for (const w of SEG ? [...SEG.segment(t)].map((x) => x.segment) : t.match(/[^，。；：！？—～]*[，。；：！？—～]?/g).filter(Boolean)) { at += w.length; const next = t.slice(at); if (at >= t.length || NO_START.test(next[0]) || NO_END.test(t[at - 1])) continue; if (/[，。；：！？—～]\s*$/.test(t.slice(0, at))) spots.push([at, 0]); else if (!TAIL.test(next) && next[0] !== ' ') spots.push([at, one(next) ? 5 : 3]); }
+  let best = null; const tryAt = (list) => { const marks = [0, ...list.map((x) => x[0]), t.length], ws = marks.slice(1).map((b, i) => len(marks[i], b)), top = Math.max(...ws), cost = top + list.reduce((n, x) => n + x[1], 0) + (top - Math.min(...ws)) * 0.15; if (top <= max && (!best || cost < best.cost)) best = { cost, at: list.map((x) => x[0]) }; };
+  spots.forEach((a, i) => { if (rows === 2) tryAt([a]); else spots.slice(i + 1).forEach((b) => tryAt([a, b])); }); return best?.at || null;
+}
+/** 照上面說的地方斷開 */
+export const cutText = (p, glue = '\n') => (p.cut ? [0, ...p.cut].map((a, i) => p.t.slice(a, p.cut[i] ?? undefined).trim()).join(glue) : p.t);
 export const lineCount = (text, width, size, o) => wrap(text, width, size, o).length;
 
 /** 好幾段字疊起來多高。paras：[{ t, k（字級倍率）, in（縮排 em）, gap（段前距離 em）, weight }] */

@@ -1,5 +1,5 @@
 // 全部功能：所有模組的入口，也在這裡決定要留哪些、收起哪些。
-import { defineModule, modules, isOn, setOn, moduleList } from '../../core/registry.mjs';
+import { defineModule, modules, isOn, moduleList } from '../../core/registry.mjs';
 import { effect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { route, go } from '../../core/router.mjs';
@@ -15,9 +15,6 @@ defineModule({
     { id: 'apps', title: '全部功能', icon: 'squares-four', keywords: '應用中心 模組 清單', run: () => go('#/apps') },
     { id: 'simple', title: '精簡模式：只留每天會用的', icon: 'minus-circle', keywords: '收起 關閉 模組 簡單', run: () => { simple(!isSimple()); go('#/apps'); } }
   ],
-  tools: [
-    { name: 'list_features', title: '看有哪些功能', desc: '列出芝芝有哪些功能模組、目前開著還是收起來。使用者問「你能做什麼」「有沒有某功能」時用。', perm: 'read', quiet: true, params: { type: 'object', properties: { query: { type: 'string', description: '關鍵字，可省略' } } }, run: ({ query = '' }) => { const q = query.trim(), l = moduleList().filter((m) => !q || (m.name + m.desc + (m.keywords || '')).includes(q)); return { message: l.length ? `${l.length} 個功能` : `沒有找到「${q}」相關的功能`, data: l.map((m) => ({ id: m.id, name: m.name, desc: m.desc, on: isOn(m.id), open: '#/' + m.id })) }; } },
-    { name: 'toggle_feature', title: '打開或收起功能', desc: '打開或收起一個功能模組。收起來只是不顯示，資料不會刪除。', perm: 'update', params: { type: 'object', required: ['id', 'on'], properties: { id: { type: 'string', description: 'list_features 給的 id' }, on: { type: 'boolean' } } }, brief: (a) => `${a.on ? '打開' : '收起'}「${modules.get(a.id)?.name || a.id}」`, preview: (a) => `${a.on ? '打開' : '收起'}「${modules.get(a.id)?.name || a.id}」。資料不受影響。`, run: ({ id, on }) => { const m = modules.get(id); if (!m) throw new Error('沒有這個功能'); if (m.required && !on) throw new Error(`「${m.name}」是芝芝運作需要的，不能收起來`); setOn(id, on); return { message: `已${on ? '打開' : '收起'}「${m.name}」` }; } }
-  ],
+  tools: () => import('./late.mjs').then((m) => m.tools),
   onBoot() { effect(() => { const id = route.value.id; if (id === 'apps' || !modules.has(id)) return; const l = settings.peek('apps.recent', []); if (l[0] !== id) settings.set('apps.recent', [id, ...l.filter((x) => x !== id)].slice(0, 8)); }); }
 });

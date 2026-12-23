@@ -3,7 +3,7 @@ import { html, useRef, useEffect, useState, useMemo } from '../../core/lib.mjs';
 import { Btn, Icon, EditText, menu, prompt, useSort, usePress, cx, toast } from '../../core/ui.mjs';
 import { justDragged } from '../../core/ui/sort.mjs';
 import { deckOf, saveSlides, moveSlide, setSection, removeSlides, duplicate, editSlide } from './deck.mjs';
-import { sectionsOf, nameOf, copySlide } from './model.mjs';
+import { sectionsOf, nameOf } from './model.mjs';
 import { crowded } from './scene.mjs';
 import { Thumb } from './page.mjs';
 import { addMenu } from './editor.mjs';
@@ -26,7 +26,7 @@ function Cell({ deck, s, i, on, onPick, onMenu, w }) {
 /** 依分節排好的縮圖；左欄和手機總覽共用 */
 function Cells({ deck, at, axis, onPick, extra, w }) {
   const ref = useRef(), secs = useMemo(() => sectionsOf(deck.slides), [deck.slides]), [shut, setShut] = useState({}), named = secs.some((x) => x.name);
-  useSort(ref, { onSort: ({ id, to, index }) => { const sec = secs[+to] || secs[0], before = deck.slides.slice(0, sec.from).filter((s) => s.id !== id).length; saveSlides(deck.id, moveSlide(deck.slides, id, before + index), { label: '搬動投影片' }); } });
+  useSort(ref, { onSort: ({ id, to, index }) => { const sec = secs[+to] || secs[0], before = deck.slides.slice(0, sec.from).filter((s) => s.id !== id).length; saveSlides(deck.id, moveSlide(deck.slides, id, before + index, sec.id), { label: '搬動投影片' }); } });
   const more = (s, i) => (e) => menu(e, slideMenu(deck.id, s, i, extra));
   return html`<div class="sl-cells" ref=${ref}>${secs.map((x, k) => html`<section key=${x.id}>${named && html`<h3 class="sl-sec"><button type="button" aria-expanded=${!shut[x.id]} aria-label=${shut[x.id] ? '展開' : '收起來'} onClick=${() => setShut({ ...shut, [x.id]: !shut[x.id] })}><${Icon} n=${shut[x.id] ? 'caret-right' : 'caret-down'} size=${14} /></button>${x.own ? html`<${EditText} value=${x.name} onSave=${(t) => setSection(deck.id, x.id, t)} />` : html`<span>${x.name || '開頭'}</span>`}<small>${x.to - x.from + 1}</small></h3>`}${!shut[x.id] && html`<div class="sl-cells-l" data-list=${k} data-axis=${axis}>${deck.slides.slice(x.from, x.to + 1).map((s, j) => html`<${Cell} key=${s.id} deck=${deck} s=${s} i=${x.from + j} on=${s.id === at} w=${w} onPick=${onPick} onMenu=${more(s, x.from + j)} />`)}</div>`}</section>`)}</div>`;
 }
@@ -34,4 +34,3 @@ export function Rail({ ed }) {
   return html`<aside class="sl-rail" aria-label="投影片"><div class="sl-rail-s"><${Cells} deck=${ed.deck} at=${ed.slide.id} onPick=${ed.pick} extra=${{ pick: ed.pick, add: (i) => { ed.go(i); ed.add(); } }} /></div><${Btn} icon="plus" block onClick=${(e) => addMenu(ed, e.currentTarget)}>加一張</${Btn}></aside>`;
 }
 export function Overview({ id, at, onPick }) { const deck = deckOf(id); return deck && html`<div class="sl-all"><${Cells} deck=${deck} at=${at} axis="grid" onPick=${onPick} extra=${{}} /></div>`; }
-export { copySlide };

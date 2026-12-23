@@ -4,6 +4,7 @@ import { settings } from '../../core/settings.mjs';
 import { addDays, nowISO, today } from '../../core/time.mjs';
 import { defineBook, field, option } from '../home/life/book.mjs';
 import { sum } from '../home/life/kit.mjs';
+import { boughtSupply, supplies, supplyNamed } from '../pets/data.mjs';
 import { AISLES, PLACES, fillIn, foodInfo, keepsFor, parseFoods } from './foods.mjs';
 import { STAPLES, needFor, sameFood, whatToCook } from './recipe-text.mjs';
 
@@ -61,9 +62,9 @@ export function addAmount(a, b) { if (!a || !b) return a || b || ''; if (a === b
 export function wantMore(list, { label } = {}) {
   const rows = list.map((x) => (typeof x === 'string' ? { name: x } : x)).filter((x) => x.name?.trim());
   return store.tx(label || (rows.length === 1 ? `要買「${rows[0].name}」` : `${rows.length} 樣加到購物清單`), () => rows.map((x) => {
-    const name = x.name.trim(), same = wants.all().find((w) => !w.done && (w.title === name || sameFood(name, w.title) && sameFood(w.title, name)));
-    if (same) return wants.save(same.id, { amount: addAmount(same.amount, x.amount), why: [...new Set([same.why, x.why].filter(Boolean))].join('、') });
-    return wants.add({ title: name, amount: x.amount || '', aisle: x.aisle || foodInfo(name).aisle, done: false, why: x.why || '' });
+    const name = x.name.trim(), forId = x.forId || supplyNamed(name)?.id, same = wants.all().find((w) => !w.done && ((forId && w.forId === forId) || w.title === name || sameFood(name, w.title) && sameFood(w.title, name)));      // forId：寵物用品那邊的哪一樣，買好了會自己補回去
+    if (same) return wants.save(same.id, { amount: addAmount(same.amount, x.amount), why: [...new Set([same.why, x.why].filter(Boolean))].join('、'), ...(forId && { forId }) });
+    return wants.add({ title: name, amount: x.amount || '', aisle: x.aisle || foodInfo(name).aisle, done: false, why: x.why || '', ...(x.note && { note: x.note }), ...(forId && { forId }) });
   }));
 }
 export function wantText(text) {
@@ -89,6 +90,7 @@ export function oftenBought(n = 8) {
 export function checkout({ items, put = [], shop = '', total = null }) {
   return store.tx('買好了', () => {
     const b = buys.add({ title: shop || '採買', date: today(), total, count: items.length, things: items.map((i) => i.title + (i.amount ? ` ${i.amount}` : '')).join('、'), items: items.map((i) => ({ name: i.title, amount: i.amount || '', aisle: i.aisle })) });
+    for (const i of items) { const s = i.forId && supplies.peek(i.forId); if (s) { const n = amountNumber(i.amount); boughtSupply(s.id, n && /^(?:$|[包袋罐盒瓶片顆個條])/.test(n[1]) ? n[0] : 1); } }      // 「3 公斤」是一包的大小，不是三包
     if (put.length) putIn(put); wants.drop(items.map((i) => i.id), '買好了'); return b;
   });
 }

@@ -19,7 +19,7 @@ function imagesOf(pack, blobId) {
   };
 }
 /** PDF 的文字重新排過，給閱讀燈、實驗室用 */
-async function pdfPack(b) { const { textPack } = await import('../pdf/convert.mjs'); return textPack(await blobs.blob(b.blobId), b); }
+async function pdfPack(b) { const [{ textPack }, { fileOf, passOf }] = await Promise.all([import('../pdf/convert.mjs'), import('../pdf/save.mjs')]); try { return await textPack(await fileOf(b), b, { password: passOf(b.id) }); } catch (e) { throw e.code === 'password' || e.code === 'wrong' ? new Error('這份 PDF 有密碼，先在 PDF 裡打開一次。') : e; } }
 
 async function refPack(o) {
   if (o.kind === 'note') { const { blocksOf } = await import('../notes/data.mjs'); return packBlocks({ title: titleOf(o), blocks: await blocksOf(o) || [], asset: (id) => 'chizu:blob/' + id }); }

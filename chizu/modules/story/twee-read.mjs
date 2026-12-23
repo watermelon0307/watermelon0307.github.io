@@ -1,0 +1,38 @@
+// 讀 Twine 的 Twee 檔（純函式）。段落變成對話或選項；看得懂的變數與條件一起帶進來，看不懂的巨集留在便條裡，不偷偷丟掉。
+//   fromTwee(文字, cast) → { title, vars, doc, notes:[白話說明] }
+import { link, makeNode, readLines, tidy, uid } from './model.mjs';
+
+const LINK = /\[\[([\s\S]*?)\](?:\[([\s\S]*?)\])?\]/g;
+function readLink(inner) { let m; if ((m = /^([\s\S]*?)\|([\s\S]*)$/.exec(inner))) return [m[1], m[2]]; if ((m = /^([\s\S]*?)->([\s\S]*)$/.exec(inner))) return [m[1], m[2]]; if ((m = /^([\s\S]*?)<-([\s\S]*)$/.exec(inner))) return [m[2], m[1]]; return [inner, inner]; }
+const value = (t) => { const s = String(t).trim(); if (/^(true|false)$/i.test(s)) return { type: 'flag', x: /^true$/i.test(s) }; if (/^-?\d+(\.\d+)?$/.test(s)) return { type: 'number', x: +s }; const m = /^["']([\s\S]*)["']$/.exec(s); return m ? { type: 'text', x: m[1] } : null; };
+const OPS = { gte: '>=', lte: '<=', gt: '>', lt: '<', is: '=', eq: '=', '==': '=', '===': '=', isnot: '!=', neq: '!=', '!=': '!=', '>=': '>=', '<=': '<=', '>': '>', '<': '<' };
+
+export function fromTwee(text, cast = []) {
+  const src = String(text || '').replace(/^\ufeff/, '').replace(/\r\n?/g, '\n'), parts = src.split(/^::[ \t]*/m).slice(1), vars = new Map(), notes = new Set(), pages = [], meta = { title: '', start: '' }; if (!parts.length) throw new Error('這不是 Twee 檔。Twee 檔的每一段都用「:: 段落名稱」開頭。');
+  const varOf = (name, type = 'number', init) => { if (!vars.has(name)) vars.set(name, { id: uid(), name, type, init: init ?? (type === 'flag' ? false : type === 'text' ? '' : 0) }); return vars.get(name); };
+  const sets = (code) => String(code || '').split(/;|,(?=\s*\$)/).map((s) => { const m = /\$(\w+)\s*(\+=|-=|=|to)\s*([\s\S]+)/.exec(s), v = m && value(m[3]); if (!v) return null; return { v: varOf(m[1], v.type).id, op: m[2] === '+=' ? '+' : m[2] === '-=' ? '-' : '=', x: v.x }; }).filter(Boolean);
+  const rules = (code) => { const list = String(code || '').split(/\s+(?:and|&&)\s+/).map((s) => { const c = s.trim(); let m = /^\$(\w+)\s*(gte|lte|gt|lt|isnot|is|eq|neq|===?|!=|>=|<=|>|<)\s*([\s\S]+)$/.exec(c); const v = m && value(m[3]); if (v) return { v: varOf(m[1], v.type).id, op: OPS[m[2]], x: v.x }; if ((m = /^(not\s+|!)?\$(\w+)$/.exec(c))) return { v: varOf(m[2], 'flag').id, op: '=', x: !m[1] }; return null; }); return list.every(Boolean) ? list : null; };
+  for (const p of parts) {
+    const cut = p.indexOf('\n'), head = cut < 0 ? p : p.slice(0, cut), body = (cut < 0 ? '' : p.slice(cut + 1)).trim(), m = /^((?:\\.|[^[{])*?)\s*(\[[^\]]*\])?\s*(\{.*\})?\s*$/.exec(head) || [], name = (m[1] || head).replace(/\\(.)/g, '$1').trim(), tags = (m[2] || '').slice(1, -1).split(/\s+/).filter(Boolean); let at = null; try { const pos = JSON.parse(m[3] || '{}').position; if (pos) at = pos.split(',').map(Number); } catch { /* 位置寫壞了就重新排 */ }
+    if (name === 'StoryTitle') { meta.title = body; continue; } if (name === 'StoryData') { try { meta.start = JSON.parse(body).start || ''; } catch { notes.add('StoryData 讀不懂，用第一段當開頭。'); } continue; }
+    if (name === 'StoryInit') { for (const x of body.matchAll(/<<set\s+\$(\w+)\s*(?:to|=)\s*([\s\S]*?)>>/g)) { const v = value(x[2]); if (v) Object.assign(varOf(x[1], v.type), { type: v.type, init: v.x }); } for (const x of body.matchAll(/\/\*\s*(.*?)\s*\*\/\s*<<set\s+\$(\w+)/g)) if (vars.has(x[2]) && /^v\d+$/.test(x[2])) vars.get(x[2]).label = x[1]; continue; }
+    if (/^Story[A-Z]/.test(name) || tags.some((t) => ['script', 'stylesheet', 'widget'].includes(t))) { notes.add(`「${name}」是程式或樣式，沒有帶進來。`); continue; } pages.push({ name, tags, body, at });
+  }
+  const nodes = [], edges = [], entry = new Map(), pending = []; let placed = true; const put = (type, data, page, dx = 0) => { const n = makeNode(type, data, { x: (page.at?.[0] || 0) + dx, y: page.at?.[1] || 0 }); nodes.push(n); return n; }, wire = (from, port, name) => pending.push({ from, port, name: name.trim() });
+  for (const page of pages) {
+    if (!page.at) placed = false; let left = page.body, first = null, last = null; const chain = (n, port = 'out') => { if (!first) { first = n; entry.set(page.name, n.id); } else edges.push(link(last.id, last.port, n.id)); last = { id: n.id, port }; return n; };
+    const both = /^((?:<<set [\s\S]*?>>\s*)*)<<if ([\s\S]*?)>>\s*<<goto (?:\[\[(.*?)\]\]|"(.*?)")>>\s*<<else>>\s*<<goto (?:\[\[(.*?)\]\]|"(.*?)")>>\s*<<\/if>>$/.exec(left), test = both && rules(both[2]);
+    if (test) { const pre = sets([...both[1].matchAll(/<<set ([\s\S]*?)>>/g)].map((x) => x[1]).join(';')); if (pre.length) chain(put('do', { sets: pre }, page)); const n = chain(put('if', { rules: test, any: false }, page), null); wire(n.id, 'yes', both[3] || both[4]); wire(n.id, 'no', both[5] || both[6]); continue; }
+    let jump = ''; left = left.replace(/<<goto (?:\[\[(.*?)\]\]|"(.*?)")>>/g, (m, a, b) => { jump = a || b; return ''; });
+    const options = []; left = left.replace(/<<if ([\s\S]*?)>>\s*(\[\[[\s\S]*?\]\])\s*<<\/if>>/g, (m, code, a) => { const r = rules(code); if (!r) { notes.add(`「${page.name}」裡的條件 ${code.trim()} 看不懂，選項先當成一直出現。`); return a; } const x = LINK.exec(a); LINK.lastIndex = 0; if (!x) return m; const [t, to] = readLink(x[1]); options.push({ id: uid(), text: t.trim(), to, if: r, set: sets(x[2]) }); return ''; });
+    left = left.replace(LINK, (m, inner, code) => { const [t, to] = readLink(inner); options.push({ id: uid(), text: t.trim(), to, set: sets(code) }); return ''; });
+    const changed = []; left = left.replace(/<<set ([\s\S]*?)>>/g, (m, code) => { const s = sets(code); if (!s.length) notes.add(`「${page.name}」裡的 ${m} 看不懂，沒有帶進來。`); changed.push(...s); return ''; }); const odd = [...left.matchAll(/<<[\s\S]*?>>/g)].map((x) => x[0]); if (odd.length) { notes.add(`「${page.name}」有 ${odd.length} 個巨集看不懂，放在便條裡。`); put('note', { text: odd.join('\n') }, page, -210); }
+    left = left.replace(/<<[\s\S]*?>>/g, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/''|\/\//g, '').trim(); const ending = page.tags.includes('ending') || (!options.length && !jump);
+    if (changed.length) chain(put('do', { sets: changed }, page)); if (ending) { const rows = left.split('\n').map((x) => x.replace(/^!+\s*/, '').trim()).filter(Boolean), t = /^(好結局|壞結局|普通結局|真結局|隱藏結局)[　\s]+(.*)$/.exec(rows[0] || ''), tone = t ? { 好結局: 'good', 壞結局: 'bad', 普通結局: 'normal', 真結局: 'true', 隱藏結局: 'secret' }[t[1]] : 'normal'; chain(put('end', { title: t ? t[2] : rows.length > 1 || (rows[0] || '').length < 20 ? rows[0] || page.name : page.name, tone, text: rows.slice(t || rows.length > 1 ? 1 : (rows[0] || '').length < 20 ? 1 : 0).join('\n') }, page), null); continue; }
+    const talk = readLines(left, cast), solo = options.length === 1 && !options[0].if && !options[0].set?.length; if (talk.length) chain(put('talk', { lines: talk, name: page.name }, page)); if (options.length && !solo) { const n = chain(put('pick', { ask: '', options: options.map(({ to, ...o }) => o) }, page, talk.length ? 300 : 0), null); for (const o of options) wire(n.id, o.id, o.to); continue; }
+    if (!first) chain(put('talk', { lines: [{ id: uid(), who: null, text: page.name }], name: page.name }, page)); wire(last.id, last.port, solo ? options[0].to : jump);
+  }
+  for (const p of pending) { const to = entry.get(p.name); if (to) edges.push(link(p.from, p.port, to)); else if (p.name) notes.add(`找不到段落「${p.name}」，那條線先空著。`); }
+  const begin = makeNode('start', {}, { x: -220, y: 0 }), first = entry.get(meta.start) || entry.get('Start') || nodes.find((n) => n.type !== 'note')?.id; nodes.unshift(begin); if (first) edges.unshift(link(begin.id, 'out', first));
+  const doc = { nodes, edges }; return { title: meta.title, vars: [...vars.values()].map(({ label, ...v }) => ({ ...v, name: label || v.name })), doc: placed ? doc : tidy(doc), notes: [...notes] };
+}

@@ -3,7 +3,7 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../chizu/core/kinds.mjs';
 import { store, ready } from '../../chizu/core/store.mjs';
-import { defineModule, runTool, tools } from '../../chizu/core/registry.mjs';
+import { defineModule, moreReady, runTool, tools } from '../../chizu/core/registry.mjs';
 import { installApp, exportApp, importApp, specOf, appTables } from '../../chizu/genesis/install.mjs';
 import { checkSpec } from '../../chizu/genesis/validate.mjs';
 import { normalizeApp } from '../../chizu/genesis/normalize.mjs';
@@ -16,7 +16,7 @@ import { personaFor, saveHelper } from '../../chizu/modules/genesis/apps/assist.
 import { answer } from '../../chizu/modules/genesis/apps/offline.mjs';
 import { personalIn, toPublic } from '../../chizu/modules/genesis/publish/pack.mjs';
 
-before(async () => { await ready; await import('../../chizu/modules/genesis/module.mjs'); defineModule({ id: 'notes', name: '筆記', group: 'core', kinds: [{ kind: 'note', name: '筆記' }], tools: [{ name: 'create_note', title: '新增筆記', perm: 'create', run: () => ({}) }] }); });
+before(async () => { await ready; await import('../../chizu/modules/genesis/module.mjs'); defineModule({ id: 'notes', name: '筆記', group: 'core', kinds: [{ kind: 'note', name: '筆記' }], tools: [{ name: 'create_note', title: '新增筆記', perm: 'create', run: () => ({}) }] }); await moreReady(); });
 after(() => setTimeout(() => process.exit(process.exitCode || 0), 50));
 const make = (said, rows) => installApp(buildDraft({ ...composeDraft(said), samples: !!rows }).spec, { rows: true }), main = (app) => appTables(app).find((t) => !t.kind), me = { source: 'user' };
 const cover = (app, title, more) => main(app).source.create({ title, ...more });

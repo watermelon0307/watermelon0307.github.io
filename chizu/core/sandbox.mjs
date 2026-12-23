@@ -71,7 +71,7 @@ function stopwatch(limit, onEnd) {
 // 函式、訊號這些複製不過去的，換成一般資料
 function copyable(v) { try { return structuredClone(v); } catch { try { return JSON.parse(JSON.stringify(v ?? null)); } catch { return null; } } }
 
-function openFrame() {
+export function openFrame() {
   return new Promise((ok, no) => {
     const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('aria-hidden', 'true'); f.hidden = true; f.srcdoc = PAGE;
     const done = () => { clearTimeout(timer); removeEventListener('message', hear); }, timer = setTimeout(() => { done(); f.remove(); no(new Error('sandbox did not open')); }, OPEN_MS);

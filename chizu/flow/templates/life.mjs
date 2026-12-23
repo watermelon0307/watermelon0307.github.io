@@ -67,21 +67,20 @@ export const LIFE = [
     ] })
   }),
   template({
-    id: 'packing', no: 8, title: '出門準備', sub: '根據日程生成攜帶清單', desc: '有寫地點的行程開始前，依行程和天氣列出要帶的東西。', group: 'life', icon: 'briefcase',
+    id: 'packing', no: 8, title: '出門準備', sub: '根據日程生成攜帶清單', desc: '有寫地點的行程開始前，列出你記好要帶的、還沒裝進行李的，再看行程和天氣補幾樣。', about: '要帶的東西寫在行程的「準備事項」，或那趟旅行的行李清單裡。', group: 'life', icon: 'briefcase',
     vars: [{ id: 'before', label: '提早多久', type: 'duration', default: 60, required: true }, V.place()],
     steps: (v) => ({ trigger: { type: 'event.start', beforeMinutes: Number(v.before) }, nodes: [
-      n('check', 'logic.if', '如果要出門', iff('{{trigger.location}}', 'filled')), n('weather', 'weather.forecast', '查今天的天氣', { place: v.place, days: 1 }, 'check:true', soft),
-      n('list', 'ai.generate', '列出要帶的東西', write('依這個行程和天氣列出要帶的東西，寫成打勾清單，最多八項。每項後面用括號簡短說明原因。只列這個行程用得到的，不要列手機、錢包這種一定會帶的。', parts(part('行程', '{{trigger.title}}\n時間 {{trigger.startAt | date:"HH:mm"}}\n地點 {{trigger.location}}'), part('天氣', '{{weather.text}}'))), 'weather'),
+      n('check', 'logic.if', '如果要出門', { conditions: { op: 'or', rules: [{ left: '{{trigger.location}}', op: 'filled' }, { left: '{{trigger.bring}}', op: 'filled' }] } }), n('weather', 'weather.forecast', '查今天的天氣', { place: v.place, days: 1 }, 'check:true', soft),
+      n('list', 'ai.generate', '列出要帶的東西', write('寫成一份打勾清單。先把已經記好要帶的一樣不少地列出來，再依行程和天氣補上可能漏掉的，最多補五項，後面用括號簡短說明原因。只補這個行程用得到的，不要補手機、錢包這種一定會帶的。', parts(part('已經記好要帶的', '{{trigger.bring | list}}'), part('行程', '{{trigger.title}}\n時間 {{trigger.startAt | date:"HH:mm"}}\n地點 {{trigger.location}}'), part('天氣', '{{weather.text}}'))), 'weather'),
       n('notify', 'notification.send', '通知我', tell('準備出門：{{trigger.title}}', '{{list.text}}', '#/calendar'), 'list')
     ] })
   }),
   template({
-    id: 'shopping', no: 9, title: '購物整理', sub: '合併重複購物事項', desc: '把購物專案裡重複的東西合在一起，排成一張好拿的清單。', about: '把要買的東西記成待辦，放在同一個專案（例如「購物」）裡。', group: 'life', icon: 'shopping-cart',
-    vars: [V.project('購物清單在哪個專案', '例如「購物」。', true), V.day(6), V.time('10:00')],
+    id: 'shopping', no: 9, title: '購物整理', sub: '合併重複購物事項', desc: '去買東西之前，把購物清單上重複的併成一筆、數量加起來，再照賣場走道排好告訴你。', about: '用的是「廚房」裡的購物清單。說「把牛奶加到購物清單」就會記進去。', group: 'life', icon: 'shopping-cart',
+    vars: [V.day(6), V.time('10:00'), { id: 'menu', label: '這週菜單缺的也加進去', type: 'toggle', default: false }],
     steps: (v) => ({ trigger: weekly(v.day, v.time), nodes: [
-      n('tasks', 'tasks.get_pending', '讀取要買的東西', { scope: 'all', projectId: v.project, limit: 200 }), n('check', 'logic.if', '如果有要買的', iff('{{tasks.count}}', 'gt', 0), 'tasks'), n('unique', 'data.dedupe', '合併重複的', { list: '{{tasks.pending}}', by: 'title', like: true }, 'check:true'),
-      n('list', 'ai.generate', '排成購物清單', write('整理成購物清單：依賣場分區（生鮮、乾貨、日用品、其他），每項寫成打勾清單，同樣的東西寫在一起並加上數量。', '{{unique.items | list}}'), 'unique'),
-      n('note', 'note.create', '存成筆記', save(`購物清單 ${DAY}`, '{{list.text}}', {}, { tags: ['購物'] }), 'list'), n('notify', 'notification.send', '通知我', tell('購物清單好了', '{{unique.count}} 樣東西，合併了 {{unique.removed | count}} 個重複的', openNote()), 'note')
+      n('list', 'tool.shopping_list', '讀取要買的東西', { from_menu: !!v.menu }), n('check', 'logic.if', '如果有要買的', iff('{{list.data}}', 'filled'), 'list'), n('merge', 'tool.merge_shopping', '合併重複的', {}, 'check:true'), n('sorted', 'tool.shopping_list', '照賣場走道排好', {}, 'merge'),
+      n('notify', 'notification.send', '通知我', tell('購物清單好了，{{sorted.data | count}} 樣', '{{sorted.message}}', '#/kitchen/shop'), 'sorted')
     ] })
   }),
   template({

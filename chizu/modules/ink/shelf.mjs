@@ -26,7 +26,7 @@ function Book({ note, open }) {
 export default function Shelf() {
   const pane = usePane(), all = inkNotes(), [q, setQ] = useState(''), [busy, setBusy] = useState(''), last = settings.get('ink.new', {}), shape = last.shape || 'a4', tone = last.tone || 'auto', box = useRef();
   const list = q.trim() ? all.filter((n) => has([inkTitle(n), wordsOf(pagesOf(n)), ...(n.tags || [])], q)) : all, [shown, more] = useMore(list.length, 40);
-  usePlace({ title: '手寫', ids: [], text: () => `手寫的筆記有 ${all.length} 本：${all.slice(0, 20).map(inkTitle).join('、')}` });
+  usePlace({ title: '手寫', ids: [], kinds: ['note'], text: () => `手寫的筆記有 ${all.length} 本：${all.slice(0, 20).map(inkTitle).join('、')}` });
   const open = (id) => pane.go('#/ink/' + id), start = async (paper) => { if (busy) return; setBusy(paper || 'blank'); try { open((await createInk({ paper })).id); } finally { setBusy(''); } }, bring = (files) => importFiles(files, (h) => pane.go(h));
   const fromTpl = async (t) => open((await createInk({ title: t.title, pages: t.pages, endless: t.endless })).id), save = (p) => settings.set('ink.new', { ...lastPaper(), ...p });
   const dropTpl = (t) => async (e) => { e.preventDefault(); if (await confirm({ title: `刪除「${t.title}」模板？`, text: '用它開過的手寫不會動。', ok: '刪除', danger: true })) store.remove(t.id); };

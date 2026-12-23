@@ -44,9 +44,9 @@ function fromEvent(ev, s) {
 /** 牆從垃圾桶放回來時，跟著它一起進去的便利貼也放回來 */
 function broughtBack(c) { if (c.after?.kind !== 'wall' || !c.before?.deletedAt || c.after.deletedAt) return; const ids = store.all('sticky', { trash: true }).filter((s) => s.goneWith === c.after.id).map((s) => s.id); if (ids.length) store.updateMany(ids, { deletedAt: null, goneWith: null }, Q); }
 
-export function keepInStep() {
+export function inStep() {
   let busy = false;
-  return store.on((e) => {
+  return (e) => {
     if (busy || e.type !== 'change' || !e.changes) return; const jobs = [];
     for (const c of e.changes) {
       const o = live(c.id || c.after?.id); if (c.after?.kind === 'wall') jobs.push(() => broughtBack(c)); if (!o || !c.before) continue;
@@ -54,5 +54,5 @@ export function keepInStep() {
       else if (o.source?.kind === 'sticky' && (o.kind === 'task' || o.kind === 'event')) { const s = live(o.source.id); if (s && (s.taskId === o.id || s.eventId === o.id)) jobs.push(() => (o.kind === 'task' ? fromTask(o, store.peek(s.id)) : fromEvent(o, store.peek(s.id)))); }
     }
     if (!jobs.length) return; busy = true; try { jobs.forEach((f) => f()); } finally { busy = false; }
-  });
+  };
 }

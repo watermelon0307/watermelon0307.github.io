@@ -27,6 +27,8 @@ async function slot() {
   }
 }
 
+// CHIZU_BUSY='clipper|reader'：別人正在寫的模組先不算錯。只在邊寫邊測時用，上線前的檢查不設。
+const BUSY = process.env.CHIZU_BUSY ? new RegExp(process.env.CHIZU_BUSY) : null;
 // fn({ browser, url, open })；open({size, dark, path, reduced, dsf, init}) → page（page.errors 收集錯誤）
 export async function withBrowser(fn, { args = [] } = {}) {
   const free = await slot(), site = await serve();
@@ -41,9 +43,10 @@ export async function withBrowser(fn, { args = [] } = {}) {
       const page = await ctx.newPage();
       page.setDefaultTimeout(15000);
       page.errors = [];
-      page.on('pageerror', (e) => page.errors.push('例外 ' + (e.stack || e.message).slice(0, 600)));
-      page.on('console', (m) => { if (m.type() === 'error') page.errors.push('console ' + m.text().slice(0, 400)); });
-      page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(site.url)) page.errors.push(r.status() + ' ' + r.url().slice(site.url.length)); });
+      const note = (text, from = '') => { if (!BUSY?.test(text + from)) page.errors.push(text); };
+      page.on('pageerror', (e) => note('例外 ' + (e.stack || e.message).slice(0, 600)));
+      page.on('console', (m) => { if (m.type() === 'error') note('console ' + m.text().slice(0, 400), m.location()?.url); });
+      page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(site.url)) note(r.status() + ' ' + r.url().slice(site.url.length)); });
       if (init) await page.addInitScript(init);
       await page.goto(site.url + path, { waitUntil: 'load' });
       return page;

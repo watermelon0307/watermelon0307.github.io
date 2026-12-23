@@ -7,7 +7,7 @@
 //   nodes [{ id, title, kind?, icon?（圖示名稱或表情）, color?, tags?, group?, time?, weight?, ghost?, pinned?, aliases? }]
 //   edges [{ from, to, rel?（關係名稱）, directed?, weight?, color? }]　指到不存在的節點會略過，重複的會合併
 //   onOpen(node)　打開（連按兩下、手機再點一次、Enter）　　onSelect(node | null)　　onContext({ type:'node'|'edge'|'canvas', node, edge, x, y })　右鍵或長按，x、y 是視窗座標
-//   onEdge(edge)　點到連線　　onLayout(positions)　停下來時的位置，存起來下次放進 options.positions　　onOptions(patch)　使用者在面板改了什麼
+//   onEdge(edge)　點到連線　　onLayout(positions)　停下來時的位置，存起來下次放進 options.positions　　onOptions(patch)　使用者在面板改了什麼　　onZoom(倍率)　縮放時
 //   renderCard(node)　自己決定點選後那張卡片的內容；回傳 null 就不顯示　　empty　沒有資料時顯示的內容　　label　給螢幕報讀的名稱　　children 疊在圖上面
 //
 //   options（全部可省略，會跟使用者在面板上的調整合併）：
@@ -38,6 +38,7 @@ export function GraphView(props) {
     const call = (name) => (...a) => latest.current[name]?.(...a), s = stage.current = new Stage(root.current, canvas.current, {
       select: (node) => { patch({ selected: node?.id ?? null }); latest.current.onSelect?.(node); }, open: call('onOpen'), context: call('onContext'), ready: () => patch({ ready: true }),
       resized: () => reserve(root.current, stage.current), get layout() { return latest.current.onLayout && call('onLayout'); }, get edge() { return latest.current.onEdge && call('onEdge'); },          // 舞台會看有沒有給，每次都問最新的
+      get frame() { const f = latest.current.onZoom, c = stage.current?.camera; return f && c && (() => { if (c.z !== c.told) f(c.told = c.z); }); },
       time: (c) => setClock({ t: c.t, playing: c.playing, count: c.count() })
     });
     const drop = giveHandle(handle, makeApi(s, patch));

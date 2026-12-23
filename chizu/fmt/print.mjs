@@ -7,7 +7,7 @@
 //
 //   html   一段內容或整份網頁。筆記請用 blocksToHtml(note, { standalone:true, theme:'light', print:true, asset })
 //   title  「另存為 PDF」的預設檔名，也是頁首頁尾 {title} 的內容
-//   opts.paper      'A4'（預設）| 'Letter' | 'A5'
+//   opts.paper      'A4'（預設）| 'Letter' | 'A5' | [寬, 高] 毫米（投影片這種不是標準紙張的）
 //   opts.landscape  true：橫式
 //   opts.margin     'normal'（預設）| 'narrow' | 'wide' | 毫米數 | [上, 右, 下, 左] 毫米
 //   opts.header     false（預設）| '文字'（置中）| { left, center, right }；第一頁有大標題，預設不印頁首，要印給 firstHeader:true
@@ -36,7 +36,7 @@ export function printDocument(html, title = '', opts = {}) {
 }
 
 function printStyle(title, { paper, landscape, margin, header = false, footer = '{page} / {pages}', firstHeader = false, urls = false } = {}) {
-  const [w, h] = PAPERS[Object.keys(PAPERS).find((k) => k.toLowerCase() === String(paper || '').toLowerCase()) || 'A4'], head = slots(header), foot = slots(footer), m = marginOf(margin);
+  const [w, h] = Array.isArray(paper) ? paper : PAPERS[Object.keys(PAPERS).find((k) => k.toLowerCase() === String(paper || '').toLowerCase()) || 'A4'], head = slots(header), foot = slots(footer), m = marginOf(margin);
   // 有頁首頁尾時，留白至少要放得下一行小字
   if (head) m[0] = Math.max(m[0], 14);
   if (foot) m[2] = Math.max(m[2], 14);

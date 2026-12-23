@@ -14,7 +14,7 @@ import { fmtDuration } from '../../core/time.mjs';
 
 export default function Focus({ query, pane }) {
   const r = run.value, on = !!r && r.mode !== 'track'; useBare(on);
-  usePlace({ title: '專注', text: () => (on ? `${resting(r) ? '休息中' : `正在做「${nameOf(r)}」`}${leftOf(r) != null ? `，還有 ${fmtDuration(Math.ceil(leftOf(r) / 60))}` : ''}` : '還沒開始') });
+  usePlace({ title: '專注', kinds: ['session', 'task'], text: () => (on ? `${resting(r) ? '休息中' : `正在做「${nameOf(r)}」`}${leftOf(r) != null ? `，還有 ${fmtDuration(Math.ceil(leftOf(r) / 60))}` : ''}` : '還沒開始') });
   useLayoutEffect(() => {
     dismiss('focus'); check(); if (!query.start) return; go('#/focus', { replace: true, pane: pane?.id }); const cur = run.peek(); if (cur && cur.mode !== 'track' && cur.phase === 'focus') return void toast(`「${nameOf(cur)}」還在計時，先做完這一段。`);
     const t = query.task && store.peek(query.task), h = query.habit && store.peek(query.habit), up = query.start === 'up', n = Math.round(+query.start) || 0; begin({ mode: up ? 'up' : n && n <= 5 ? 'five' : 'pomo', minutes: n || undefined, rounds: h ? 1 : undefined, taskId: t?.id, habitId: h?.id, title: query.title || (h ? titleOf(h) : '') });

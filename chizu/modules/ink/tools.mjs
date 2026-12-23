@@ -6,7 +6,7 @@ import { newBlock } from '../../fmt/blocks.mjs';
 import { createNote, findNote } from '../notes/data.mjs';
 import { createInk, newPage, pagesOf, savePages, inkTitle, inkNotes } from './data.mjs';
 import { paperName } from './engine/paper.mjs';
-import { readText, inReadingOrder } from './read.mjs';
+import { readText as read, inReadingOrder } from './read.mjs';
 import { toGraph, toTree, toOutline } from './group.mjs';
 
 const kind = (p) => (p === 'blank' ? '' : p), say = (t) => { throw new Error(t); };
@@ -14,6 +14,7 @@ function pick(id, ctx) {
   const now = route.peek(), at = id || (['ink', 'notes'].includes(now.id) && now.path?.[0]) || inkNotes()[0]?.id, n = at ? findNote(at) : null; if (!n) say('還沒有手寫的筆記。');
   if (!pagesOf(n).length) say(`「${inkTitle(n)}」裡面沒有手寫。`); if (ctx?.source === 'ai' && !canShareWithAI(n)) say('這一本設成不給芝芝看。'); return n;
 }
+const readText = (strokes, o) => read(strokes, { ...o, send: true });                       // 開口要芝芝讀這一頁，就是答應給它看
 const pageAt = (n, page) => { const l = pagesOf(n), p = l[(page || 1) - 1]; return p || say(`這一本只有 ${l.length} 頁。`); };
 
 export async function create_ink_note({ title = '', paper, shape, text } = {}) {

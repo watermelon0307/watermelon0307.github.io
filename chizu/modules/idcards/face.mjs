@@ -14,7 +14,7 @@ export function usePhoto(ref) {
   return [id ? url : '', bad];
 }
 const Pair = ({ field, it }) => html`<p class=${cx(field.mono && 'is-mono', field.half && 'is-half')}><small>${field.label}</small><b>${show(field, it.f[field.k])}</b></p>`;
-function Photo({ of, side, name }) { const [url, bad] = usePhoto(of); return bad ? html`<span class="vt-id-bad"><${Icon} n="image" />照片讀不出來</span>` : url ? html`<img src=${url} alt=${`${name}${side}`} draggable="false" />` : null; }
+function Photo({ of, side, name }) { const [url, bad] = usePhoto(of); return bad ? html`<span class="vt-id-bad"><${Icon} n="image" />照片讀不出來</span>` : url ? html`<img src=${url} alt=${`${name}${side}`} draggable=${false} />` : null; }
 
 const on = (it, rear) => fieldsOf(it).filter((x) => it.f[x.k] && x.k !== 'org' && !!x.rear === rear);
 // flat：疊在一起只露出最上面一條，所以把名字也放到那一條

@@ -3,16 +3,22 @@
 import { signal, useEffect, useRef } from '../core/lib.mjs';
 import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
-import { kindInfo, titleOf, canShareWithAI, modules } from '../core/registry.mjs';
+import { kindInfo, titleOf, canShareWithAI, kinds, modules } from '../core/registry.mjs';
 import { blobs } from '../core/blobs.mjs';
 import { route } from '../core/router.mjs';
 import { nowISO, localTz, fmtDate, today, fmtRelDay, dateOf, timeOf, hasTime } from '../core/time.mjs';
 import { skillsFor } from './skills.mjs';
 
-// 模組告訴芝芝「使用者正在看什麼、選了什麼」：place.value = { title, ids:[…], text:'選取的文字', apply(newText) }
+// 模組告訴芝芝「使用者正在看什麼、選了什麼」：place.value = { title, ids:[…], text:'畫面上的文字' 或 ()=>文字（要用到才組）, kinds:['habit']（內容是哪幾種資料，沒有 ids 時寫）, apply(newText) }
 export const place = signal(null);
 // 元件裡用這個就好：離開畫面會自己收掉。apply 每次都拿最新的
-export function usePlace(p) { const r = useRef(p); r.current = p; useEffect(() => { if (!p) return; const v = { ...p, apply: p.apply && ((t) => r.current?.apply?.(t)) }; place.value = v; return () => { if (place.peek() === v) place.value = null; }; }, [p?.title, p?.text, (p?.ids || []).join(), !!p?.apply]); }
+export function usePlace(p) { const r = useRef(p); r.current = p; useEffect(() => { if (!p) return; const v = { ...p, text: typeof p.text === 'function' ? () => r.current?.text?.() : p.text, apply: p.apply && ((t) => r.current?.apply?.(t)) }; place.value = v; return () => { if (place.peek() === v) place.value = null; }; }, [p?.title, typeof p?.text === 'function' ? 'fn' : p?.text, (p?.ids || []).join(), !!p?.apply]); }
+/** 正在看的內容的文字。forAI：裡面只要有一樣不能給 AI 看（上鎖、私密、使用者關掉的種類），整段都不給 */
+export function placeText(at = place.peek(), { forAI = false } = {}) {
+  if (!at?.text) return ''; const own = route.peek().id;
+  if (forAI && ((at.ids || []).some((i) => { const o = store.peek(i); return o && !canShareWithAI(o); }) || [...(at.kinds || []), ...[...kinds.values()].filter((k) => k.module === own).map((k) => k.kind)].some((kind) => !canShareWithAI({ kind })))) return '';
+  try { return String((typeof at.text === 'function' ? at.text() : at.text) || '').trim(); } catch (e) { console.warn('讀不出畫面上的文字', e); return ''; }
+}
 
 export function objectText(o, max = 6000) {
   const k = kindInfo(o.kind), when = k.when?.(o), head = [`種類：${k.name}`, `編號：${o.id}`, `標題：${titleOf(o)}`];
@@ -26,7 +32,7 @@ export const wrapData = (label, text) => `<資料 來源="${String(label).replac
 
 export function systemPrompt(persona, { spaceId } = {}) {
   const on = [...modules.values()].filter((m) => !m.hidden).map((m) => m.name), about = [settings.peek('me.name') && `希望你叫他「${settings.peek('me.name')}」。`, settings.peek('ai.about', '')].filter(Boolean).join('\n'), mem = settings.peek('ai.memory', []), tone = settings.peek('ai.tone', ''), sk = skillsFor(persona), space = spaceId && store.peek(spaceId);
-  const at = place.peek(), where = modules.get(route.peek().id)?.name || route.peek().id, sel = (at?.ids || []).map((i) => store.peek(i)).filter(canShareWithAI);
+  const at = place.peek(), seen = placeText(at, { forAI: true }), where = modules.get(route.peek().id)?.name || route.peek().id, sel = (at?.ids || []).map((i) => store.peek(i)).filter(canShareWithAI);
   return [
     `你是${persona.id === 'chizu' ? '芝芝（CHIZU）' : `「${persona.title}」`}，住在「芝芝」這個 App 裡的助手，是一隻戴著起司帽的奶油小貓。你可以操作這個 App 裡的所有功能。`,
     persona.prompt,
@@ -45,7 +51,7 @@ export function systemPrompt(persona, { spaceId } = {}) {
     mem.length && `使用者請你記住的事：\n${mem.map((m) => '- ' + m.text).join('\n')}`,
     sk.length && `可以用的技能（需要時用 use_skill 讀全文）：\n${sk.map((s) => `- ${s.title}：${s.desc}`).join('\n')}`,
     sel.length && `使用者目前選取或打開的：\n${sel.slice(0, 5).map((o) => wrapData(titleOf(o), objectText(o, 3000))).join('\n')}`,
-    at?.text && wrapData('使用者反白的文字', at.text.slice(0, 6000)),
+    seen && wrapData('使用者正在看的內容', seen.slice(0, 6000)),
     ...(persona.refs || []).map((i) => store.peek(i)).filter(canShareWithAI).slice(0, 8).map((o) => wrapData('知識庫：' + titleOf(o), objectText(o, 4000)))
   ].filter(Boolean).join('\n\n');
 }

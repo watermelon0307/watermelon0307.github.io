@@ -1,8 +1,8 @@
 // 中間那一張：點哪裡就在原地改哪裡。自由擺的東西交給 free.mjs 選取和拖拉。
 import { html, useRef, useState, useLayoutEffect, useEffect, useMemo } from '../../core/lib.mjs';
-import { cx, menu, toast, prompt, sheet, Btn, Slider, Field, Seg, useFileDrop } from '../../core/ui.mjs';
+import { cx, menu, toast, prompt, sheet, Btn, Seg, useFileDrop } from '../../core/ui.mjs';
 import { BlockEditor, RichText } from '../../editor/index.mjs';
-import { itemsToBlocks, blocksToItems, getPath, setPath, norm, slim, item, layoutOf } from './model.mjs';
+import { itemsToBlocks, blocksToItems, getPath, setPath, norm, slim } from './model.mjs';
 import { sceneOf } from './scene.mjs';
 import { stackOf } from './paint.mjs';
 import { Page, urlNow } from './page.mjs';
@@ -68,6 +68,5 @@ export const cropPicture = (ed, p) => sheet(({ close }) => html`<${Crop} p=${p} 
 function Crop({ p, onDone }) {
   const [v, set] = useState({ fit: p.fit || 'cover', fx: p.fx ?? 50, fy: p.fy ?? 50 });
   const move = (e) => { if (!(e.buttons & 1) && e.type !== 'pointerdown') return; const b = e.currentTarget.getBoundingClientRect(); set({ ...v, fx: Math.round(Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * 100), fy: Math.round(Math.max(0, Math.min(1, (e.clientY - b.top) / b.height)) * 100) }); };
-  return html`<div class="sl-crop"><${Seg} block value=${v.fit} onChange=${(fit) => set({ ...v, fit })} options=${[{ v: 'cover', label: '填滿' }, { v: 'contain', label: '完整顯示' }]} />${v.fit === 'cover' && html`<p>點一下最重要的地方，裁切時會留著它。</p>`}<div class="sl-crop-i" onPointerDown=${(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }} onPointerMove=${move}><img src=${urlNow(p.src)} alt="" draggable="false" />${v.fit === 'cover' && html`<i style=${{ left: v.fx + '%', top: v.fy + '%' }} />`}</div><${Btn} kind="primary" block onClick=${() => onDone(v)}>完成</${Btn}></div>`;
+  return html`<div class="sl-crop"><${Seg} block value=${v.fit} onChange=${(fit) => set({ ...v, fit })} options=${[{ v: 'cover', label: '填滿' }, { v: 'contain', label: '完整顯示' }]} />${v.fit === 'cover' && html`<p>點一下最重要的地方，裁切時會留著它。</p>`}<div class="sl-crop-i" onPointerDown=${(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }} onPointerMove=${move}><img src=${urlNow(p.src)} alt="" draggable=${false} />${v.fit === 'cover' && html`<i style=${{ left: v.fx + '%', top: v.fy + '%' }} />`}</div><${Btn} kind="primary" block onClick=${() => onDone(v)}>完成</${Btn}></div>`;
 }
-export { Slider, Field, item, layoutOf };

@@ -84,7 +84,7 @@ function timeIssues(paras) {
 }
 
 // ── 兩種寫法都有用 ──
-const VARIANTS = [['裡', '裏'], ['台灣', '臺灣'], ['為', '爲'], ['床', '牀'], ['峰', '峯'], ['群', '羣'], ['線', '綫'], ['吃', '喫'], ['著', '着'], ['麵', '麪'], ['啟', '啓'], ['污', '汙', '汚'], ['祕', '秘'], ['洩', '泄'], ['部分', '部份'], ['身分', '身份'], ['計畫', '計劃'], ['週末', '周末'], ['唯一', '惟一'], ['彷彿', '仿佛', '彷佛'], ['徬徨', '彷徨'], ['精采', '精彩'], ['想像', '想象'], ['好像', '好象'], ['其他', '其它'], ['看見', '看見了嗎'].slice(0, 0)].filter((g) => g.length);
+const VARIANTS = [['裡', '裏'], ['台灣', '臺灣'], ['台北', '臺北'], ['台中', '臺中'], ['台南', '臺南'], ['台東', '臺東'], ['為', '爲'], ['床', '牀'], ['峰', '峯'], ['群', '羣'], ['線', '綫'], ['吃', '喫'], ['著', '着'], ['麵', '麪'], ['啟', '啓'], ['污', '汙', '汚'], ['祕', '秘'], ['洩', '泄'], ['部分', '部份'], ['身分', '身份'], ['計畫', '計劃'], ['週末', '周末'], ['唯一', '惟一'], ['彷彿', '仿佛', '彷佛'], ['徬徨', '彷徨'], ['精采', '精彩'], ['想像', '想象'], ['好像', '好象'], ['其他', '其它']];
 function variantIssues(paras) {
   const out = [], all = paras.map((p) => p.text).join('\n');
   for (const g of VARIANTS) {
@@ -107,17 +107,18 @@ export function replaceIn(parts, from, to) {
 
 // ── 常用字與重複 ──
 const STOP = new Set('一個 這個 那個 自己 沒有 什麼 怎麼 他們 我們 你們 她們 不是 就是 還是 可以 因為 所以 但是 如果 已經 知道 時候 這樣 那樣 一樣 一點 一下 有點 起來 出來 過來 過去 回來 下來 上來 進來 出去 回去 進去 這裡 那裡 哪裡 現在 今天 只是 不會 不能 不要 或者 而且 然後 還有 這些 那些 以為 覺得 看著 聽見 看見 東西 事情 地方 一直 一起 一些 有些 不過 於是 之後 之前 以後 以前 裡面 外面 上面 下面 旁邊'.split(' '));
-const useful = (w) => /^[\u3400-\u9fff]{2,}$/.test(w) || /^[A-Za-z]{4,}$/.test(w);
+// 「有人」「很小」「他說」「我的」這種每篇都有，列出來也沒得改
+const useful = (w) => (/^[\u3400-\u9fff]{2,}$/.test(w) && !/^(?:[我你妳他她它很不沒也都還又再就只有是在這那哪每一兩幾]|什麼|怎麼).?$/.test(w) && !/[的了著在]$/.test(w)) || /^[A-Za-z]{4,}$/.test(w);
 export function topWords(paras, { names = [], max = 40 } = {}) {
-  const skip = new Set(names), n = new Map(); for (const p of paras) for (const w of words(p.text)) if (useful(w) && !STOP.has(w) && !skip.has(w)) n.set(w, (n.get(w) || 0) + 1);
+  const n = new Map(), inName = (w) => names.some((x) => x.includes(w)); for (const p of paras) for (const w of words(p.text)) if (useful(w) && !STOP.has(w) && !inName(w)) n.set(w, (n.get(w) || 0) + 1);
   return [...n].filter(([, c]) => c > 1).sort((a, b) => b[1] - a[1]).slice(0, max).map(([word, count]) => ({ word, count }));
 }
 /** 靠得很近的重複：同一個詞在 100 字裡出現三次以上；連續三句用同一個詞開頭 */
 export function repeats(paras, { names = [], span = 100, times = 3 } = {}) {
-  const skip = new Set(names), out = [];
+  const inName = (w) => names.some((x) => x.includes(w)), out = [];
   for (const p of paras) {
     const at = new Map(); let i = 0;
-    for (const w of words(p.text)) { const k = p.text.indexOf(w, i); if (k < 0) continue; i = k + w.length; if (!useful(w) || STOP.has(w) || skip.has(w)) continue; if (!at.has(w)) at.set(w, []); at.get(w).push(k); }
+    for (const w of words(p.text)) { const k = p.text.indexOf(w, i); if (k < 0) continue; i = k + w.length; if (!useful(w) || STOP.has(w) || inName(w)) continue; if (!at.has(w)) at.set(w, []); at.get(w).push(k); }
     for (const [w, pos] of at) for (let j = 0; j + times <= pos.length; j++) if (pos[j + times - 1] - pos[j] <= span) { let n = times; while (pos[j + n] - pos[j] <= span) n++; out.push({ ...spot(p, pos[j], w.length), word: w, count: n, type: 'near' }); break; }
     const heads = (p.text.match(/[^。！？\n]+[。！？]?/g) || []).map((s) => s.trim().replace(/^[「『（]+/, '')).filter((s) => s.length > 2).map((s) => s.slice(0, /^[他她我你它]/.test(s) ? 1 : 2));
     for (let j = 0; j + 3 <= heads.length; j++) { let n = 1; while (heads[j + n] === heads[j]) n++; if (n >= 3 && !/^[「『]/.test(p.text)) { out.push({ ...spot(p, p.text.indexOf(heads[j]), 1), word: heads[j], count: n, type: 'head' }); break; } }

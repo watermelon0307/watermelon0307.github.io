@@ -14,7 +14,7 @@ export function createAloud({ pack, lang, show, clear }) {
       const all = list(); if (i >= all.length) { if (c >= pack.chapters.length - 1) { stop(); toast('念完了', { icon: 'check' }); return; } c++; i = 0; continue; }
       if (until && Date.now() > until) { until = 0; pause(); toast('時間到，先停在這裡'); return; }
       const s = all[i]; show(c, s.from, s.to); put({ text: s.text }); const t = Date.now();
-      try { await speak(s.text, { id: 'reader', lang, rate: settings.peek('reader.rate', 1) }); } catch (e) { if (mine === turn) { stop(); toast(e.message, { tone: 'bad' }); } return; }
+      try { await speak(s.text.replace(/[「」『』《》“”]/g, ' '), { id: 'reader:' + mine, lang, rate: settings.peek('reader.rate', 1) }); } catch (e) { if (mine === turn) { stop(); toast(e.message, { tone: 'bad' }); } return; }
       if (mine !== turn) return; quick = s.text.length > 4 && Date.now() - t < 60 ? quick + 1 : 0; if (quick > 2) { stop(); toast('這台裝置沒有能用的朗讀聲音。', { tone: 'bad' }); return; }
       i++;
     }

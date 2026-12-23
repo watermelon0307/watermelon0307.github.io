@@ -23,7 +23,7 @@ async function rowsOf(file) {
   if (file.size > 30e6) throw new Error('檔案太大了（超過 30 MB），先分成幾個月再匯入');
   if (/\.xlsx$/i.test(file.name) || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
     const { fromXLSX, Book } = await import('../../calc/sheet.mjs'),
-      book = new Book(await fromXLSX(bytes)),
+      book = new Book(await fromXLSX(bytes), { now: new Date() }),
       s = book.sheets[0],
       b = s.bounds();
     return Array.from({ length: b.r2 + 1 }, (_, r) => Array.from({ length: b.c2 + 1 }, (_, c) => String(s.display(r, c) ?? '')));

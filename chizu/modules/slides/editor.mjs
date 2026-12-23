@@ -3,12 +3,11 @@ import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
 import { Page as Shell, Btn, IconBtn, Icon, EditText, Area, menu, popover, sheet, toast, cx, inField, useLatest, confirm } from '../../core/ui.mjs';
 import { removeObject } from '../../core/ui/object.mjs';
 import { store } from '../../core/store.mjs';
-import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { aiReady } from '../../ai/agent.mjs';
-import { newSlide, setPath, wordsOf, layoutOf } from './model.mjs';
+import { newSlide, setPath, wordsOf } from './model.mjs';
 import { crowded, splitSlide } from './scene.mjs';
 import { deckOf, editSlide, insertSlides, removeSlides, duplicate, saveSlides } from './deck.mjs';
 import { playDeck, copyDeck } from './list.mjs';
@@ -35,14 +34,17 @@ export function Editor({ id, query = {} }) {
     split: () => { const parts = splitSlide(deck, i, () => newSlide().id); if (parts.length < 2) return; saveSlides(id, [...deck.slides.slice(0, i), ...parts, ...deck.slides.slice(i + 1)], { label: '拆成幾張' }); toast(`已拆成 ${parts.length} 張`, { undo: true }); },
     play: (at) => { flushEdit(); playDeck(id, at); }
   };
+  // 已經開著時又點了別的連結（?at=6）：直接換到那一張
+  const landed = useRef(query.at); useEffect(() => { if (query.at === landed.current) return; landed.current = query.at; if (query.at) ed.go(+query.at - 1 || 0); }, [query.at]);
   const flushEdit = () => { if (document.activeElement?.closest?.('.sl-app')) document.activeElement.blur(); setEdit(null); };
   usePlace({ title: `簡報「${titleOf(deck)}」第 ${i + 1} 張`, ids: [id], text: wordsOf(slide, { notes: true }) });
   // 沒有在打字的時候才聽：上下換張、Enter 加一張、Delete 刪除
   const keys = useLatest((e) => {
-    const box = root.current; if (!box?.isConnected || e.defaultPrevented || inField(e.target) || document.querySelector('.cz-sheet-w, .cz-pop-w')) return; if (document.activeElement !== document.body && !box.contains(document.activeElement)) return;
+    const box = root.current; if (!box?.isConnected || e.defaultPrevented || inField(e.target) || document.querySelector('.cz-sheet-w, .cz-pop-w')) return; const own = document.activeElement === document.body || box.contains(document.activeElement); if (!own && !box.closest('.sl-app')?.contains(document.activeElement)) return;
     const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), done = () => { e.preventDefault(); e.stopPropagation(); };
     if (e.key === 'F5' || (cmd && e.key === 'Enter')) { done(); return ed.play(e.shiftKey || cmd ? i + 1 : 1); }
-    if (objectKeys(ed, e)) return done();
+    // 從上面的按鈕加完東西，焦點還在按鈕上：選到的東西照樣能搬、能刪，但不要順手刪掉整張
+    if (objectKeys(ed, e)) return done(); if (!own && !cmd) return;
     if (cmd && k === 'd') { done(); return ed.copy(); } if (cmd && k === 'm') { done(); return void ed.add(); } if (cmd || e.altKey) return;
     if (e.target.closest?.('button, a, [role=button]') && (e.key === 'Enter' || e.key === ' ')) return;
     const step = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
@@ -72,7 +74,7 @@ function Notes({ ed }) {
 /** 手機最下面一列：總覽、前後張、加一張 */
 function PhoneNav({ ed }) {
   const n = ed.deck.slides.length;
-  return html`<nav class="sl-nav" aria-label="投影片"><${IconBtn} n="squares-four" label="總覽" onClick=${() => overview(ed)} /><span><${IconBtn} n="caret-left" label="上一張" disabled=${!ed.i} onClick=${() => ed.go(ed.i - 1)} /><b aria-live="polite">${ed.i + 1}／${n}</b><${IconBtn} n="caret-right" label="下一張" disabled=${ed.i >= n - 1} onClick=${() => ed.go(ed.i + 1)} /></span><${IconBtn} n="plus" label="加一張" onClick=${(e) => addMenu(ed, e.currentTarget)} /></nav>`;
+  return html`<nav class="sl-nav" aria-label="投影片"><${IconBtn} n="squares-four" label="總覽" onClick=${() => overview(ed)} /><span><${IconBtn} n="caret-left" label="上一張" disabled=${!ed.i} onClick=${() => ed.go(ed.i - 1)} /><b aria-live="polite">${ed.i + 1} / ${n}</b><${IconBtn} n="caret-right" label="下一張" disabled=${ed.i >= n - 1} onClick=${() => ed.go(ed.i + 1)} /></span><${IconBtn} n="plus" label="加一張" onClick=${(e) => addMenu(ed, e.currentTarget)} /></nav>`;
 }
 const overview = (ed) => sheet(({ close }) => html`<${Overview} id=${ed.id} at=${ed.slide.id} onPick=${(sid) => { ed.pick(sid); close(); }} />`, { title: '所有投影片', size: 'l' });
 function LiveGrid({ id, close, onAdd }) { const deck = deckOf(id); return deck && html`<div class="sl-pop"><${LayoutGrid} deck=${deck} fresh onPick=${(lay) => { close(); onAdd(lay); }} /></div>`; }
@@ -81,4 +83,3 @@ export const addMenu = (ed, anchor) => popover(anchor, ({ close }) => html`<${Li
 function SheetBody({ id, sid, tab }) { const deck = deckOf(id), i = deck ? deck.slides.findIndex((s) => s.id === sid) : -1; if (i < 0) return null; const slide = deck.slides[i]; return html`<${Panel} bare ed=${{ id, deck, i, slide, phone: true, tab, setTab: () => {}, change: (fn, o) => editSlide(id, sid, fn, o), set: (p, v) => editSlide(id, sid, (s) => setPath(s, p, v), { label: '改文字', merge: `slides:${sid}:${p}` }) }} />`; }
 const TITLES = { layout: '版型', theme: '主題', motion: '動畫', content: '內容' };
 export const panelSheet = (ed, tab) => sheet(() => html`<${SheetBody} id=${ed.id} sid=${ed.slide.id} tab=${tab} />`, { title: TITLES[tab], size: 'm' });
-export { layoutOf, settings };

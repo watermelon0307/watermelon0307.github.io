@@ -7,8 +7,8 @@ const { TEMPLATES, SHELVES, findTemplate } = await import('../../chizu/flow/temp
 const { normalize, validate, toJSON, fromJSON } = await import('../../chizu/flow/model.mjs');
 await import('../../chizu/flow/nodes/index.mjs');
 const { describeTrigger } = await import('../../chizu/flow/triggers.mjs'), { estimate } = await import('../../chizu/flow/cost.mjs'), { explainFlow } = await import('../../chizu/flow/gen/explain.mjs');
-// 假期模式用到工作室的兩個工具；測試裡只要它們存在
-const tool = (name) => ({ name, title: name, desc: name, perm: 'update', params: { type: 'object', properties: { workflow: { type: 'string' } }, required: ['workflow'] }, run: async () => ({}) }), fake = ['pause_workflow', 'enable_workflow'].map(tool);
+// 假期模式用到工作室的兩個工具，購物整理用到廚房的兩個；測試裡只要它們存在
+const tool = (name, props, perm = 'update') => ({ name, title: name, desc: name, perm, params: { type: 'object', properties: props, required: props.workflow ? ['workflow'] : [] }, run: async () => ({}) }), which = { workflow: { type: 'string' } }, fake = [tool('pause_workflow', which), tool('enable_workflow', which), tool('merge_shopping', {}), tool('shopping_list', { from_menu: { type: 'boolean' } }, 'read')];
 linkTools({ list: () => fake, get: (n) => fake.find((t) => t.name === n) });
 
 // 檢查會看連線在不在、有沒有允許這一步要做的事，所以放一個什麼都允許的

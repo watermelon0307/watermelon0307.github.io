@@ -4,10 +4,12 @@ import { ratioOf, norm, sectionsOf, layoutOf, elId, slim, groups } from './model
 import { lookOf } from './looks.mjs';
 import { paletteOf, colorOf, tokenOf, text, fitted } from './kit.mjs';
 import { bullets, two, compare, gallery, photo, big, timeline, steps, tableLay, chartLay, image, tableEl, parasOf } from './layouts.mjs';
-import { plain, paraHeight } from './measure.mjs';
+import { plain, paraHeight, cuts } from './measure.mjs';
 
 const BODY = { bullets, two, compare, gallery, big, timeline, steps, table: tableLay, chart: chartLay };
 const SCALE = { s: 0.9, m: 1, l: 1.13 };
+/** 主題自己的裝飾（不是跟著內容走的）。匯出 .pptx 時放進版面配置 */
+const asBase = (e) => (e.deco && e.k !== 'text' ? { ...e, base: true } : e);
 const secCache = new WeakMap();
 const sectionsCached = (slides) => { if (!secCache.has(slides)) secCache.set(slides, sectionsOf(slides).filter((x) => x.name)); return secCache.get(slides); };
 
@@ -28,14 +30,15 @@ export function contextOf(deck, i) {
 function build(deck, i) {
   const c = contextOf(deck, i), { s, T, z } = c; let f;
   if (s.lay === 'free') { const g = T.frame({ ...c, s: { ...s, title: '' } }); f = { ...g, els: g.els.filter((e) => e.role && !e.ghost) }; }
-  else if (s.lay === 'cover' || s.lay === 'thanks') { f = T.cover(c); if (s.lay === 'thanks') f.els = f.els.map((e) => (e.ghost && e.path === 'title' ? { ...e, ph: '謝謝大家' } : e.ghost && e.path === 'sub' ? { ...e, ph: '最後想說的一句話' } : e)); }
-  else if (s.lay === 'section') f = T.section(c);
+  else if (s.lay === 'cover' || s.lay === 'thanks') { f = T.cover(c); f.els = f.els.map(asBase); if (s.lay === 'thanks') f.els = f.els.map((e) => (e.ghost && e.path === 'title' ? { ...e, ph: '謝謝大家' } : e.ghost && e.path === 'sub' ? { ...e, ph: '最後想說的一句話' } : e)); }
+  else if (s.lay === 'section') { f = T.section(c); f.els = f.els.map(asBase); }
   else if (s.lay === 'quote') { f = T.quote(c); if (plain(s.title).trim()) f.els.push(fitted(c, 'title', s.title, { x: z(c.P ? 56 : 80), y: z(T.id === 'paper' ? 60 : 44), w: c.W * 0.7, h: z(40), size: z(22), color: f.bg ? f.els.find((e) => e.path)?.color : c.C.sub }).el); }
   else if (s.lay === 'photo') f = photo(c);
   else if (s.lay === 'image') f = image(c);
-  else { const g = T.frame(c); f = { ...g, els: [...g.els, ...BODY[s.lay](c, g)] }; }
+  else { const g = T.frame(c); f = { ...g, els: [...g.els.map(asBase), ...BODY[s.lay](c, g)] }; }
   const els = f.els.filter(Boolean); els.forEach((e, k) => { if (!e.id) e.id = 'd' + k; });
   if (s.els.length) els.push(...s.els.map((e) => freeEl(c, e)));
+  for (const e of els) if (e.k === 'text' && e.font === 'title' && !e.list && !e.ghost && e.paras.length === 1) { const cut = cuts(e.paras[0].t, e.w - (e.pad || 0) * 2, e.size, { font: c.F.title, weight: e.weight, track: e.track }); if (cut) e.paras = [{ ...e.paras[0], cut }]; }
   const scene = { W: c.W, H: c.H, bg: f.bg || c.C.bg, C: c.C, F: c.F, T, els, grid: f.grid || null, lay: s.lay, slide: s, n: i + 1 };
   scene.steps = s.build === 'each' ? stepsIn(els) : 0;
   scene.issues = els.filter((e) => e.over && !e.ghost).map((e) => ({ path: e.path, kind: 'over' }));
@@ -70,7 +73,7 @@ export function freeEl(c, e) {
   if (e.k === 'shape') return { ...base, fill: col(e.fill, c.C.accent), line: col(e.line, null), color: col(e.color, null) };
   if (e.k === 'line') return { ...base, color: col(e.color, c.C.ink), lw: e.lw || 3 };
   if (e.k === 'table') return { ...tableEl(c, base.path, e.table, e, { size: e.size }), ...base, look: undefined, ...pickLook(tableEl(c, base.path, e.table, e, { size: e.size })) };
-  if (e.k === 'chart') return { ...base, rows: e.table?.rows || [], chart: e.chart || { type: 'bar' }, textSize: e.size || c.size * 0.66 };
+  if (e.k === 'chart') return { ...base, rows: e.table?.rows || [], chart: e.chart || { type: 'bar' }, textSize: e.size || c.size * 0.72 };
   return { ...base, alt: e.alt || '', fit: e.fit || 'cover', fx: e.fx ?? 50, fy: e.fy ?? 50, ...(e.src ? {} : { ghost: true, ph: '放一張圖', soft: true }) };
 }
 const pickLook = ({ rows, head, widths, heights, align, size, px, py, look, headFill, headColor, color, lineColor, soft, bold, font, h }) => ({ rows, head, widths, heights, align, size, px, py, look, headFill, headColor, color, lineColor, soft, bold, font, h });

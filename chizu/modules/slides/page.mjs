@@ -7,6 +7,7 @@ import { isSafeSrc } from '../../fmt/chars.mjs';
 import { sceneOf } from './scene.mjs';
 import { paint, fontsIn } from './paint.mjs';
 import { chartNow, chartsReady } from './chart.mjs';
+import { ratioOf } from './model.mjs';
 
 const urls = new Map(), urlsReady = signal(0);
 /** 圖片代號 → 現在能用的網址；還沒好先給空的，好了會自己重畫 */
@@ -50,5 +51,4 @@ export function Thumb({ deck, i, w, cls, fill = !w }) {
   const width = w || size, ratio = deckRatio(deck);
   return html`<div class=${cx('sl-thumb', cls)} ref=${ref} style=${{ ...(w ? { width: w + 'px' } : {}), aspectRatio: ratio }} aria-hidden="true">${scene && width > 0 && html`<${Page} deck=${deck} i=${i} k=${width / R.W} />`}</div>`;
 }
-import { ratioOf } from './model.mjs';
 export const deckRatio = (deck) => { const r = ratioOf(deck.ratio); return `${r.w} / ${r.h}`; };

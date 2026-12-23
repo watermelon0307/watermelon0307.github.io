@@ -15,14 +15,20 @@ const bump = () => { regSig.value = regSig.peek() + 1; };
 // ---------- 模組 ----------
 export const GROUPS = [['core', '每天'], ['make', '創作'], ['learn', '學習'], ['life', '生活'], ['ai', '智能'], ['tool', '工具'], ['small', '小應用'], ['system', '系統']];
 // { id, name, en, icon, tint, group, order, desc, base:import.meta.url, required?, hidden?, noStyle?, alias:[],
-//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], templates:[] 或 ()=>import(…)→清單（內容多的，用到才載）,
+//   kinds:[], tools:[], commands:[], widgets:[], finders:[], captures:[], settings:[], blocks:()=>import('./block.mjs')（放進筆記的區塊，編輯器打開才載）, templates:[] 或 ()=>import(…)→清單（內容多的，用到才載）,
 //   tools、finders、commands 也可以寫成 ()=>import(…)→清單：第一個畫面出來之後才一起載入（見 moreReady），程式多的模組都這樣寫，開機才不會拖慢， slots:{ 位置:()=>import('./x.mjs') 或 { load, view, order } }, samples(ctx) 或 { load:()=>import(…)→那個函式 }→建立範例, onBoot(), load()→元件（預設讀 base 旁邊的 view.mjs 與 style.css） }
 const later = []; let more = null, gate = null;
 /** 開機時先擋著：模組還沒讀完就有人要找工具，要等到讀完（p），不能說沒有 */
 export const holdMore = (p) => { gate = p; };
 function put(m, key, define) { const add = (l) => (l || []).forEach((x) => define({ module: m.id, ...x })), v = m[key]; if (typeof v === 'function') later.push(async () => { try { add(await v()); } catch (e) { console.error(`「${m.name}」有一部分沒有載入`, key, e); } }); else add(v); }
 /** 等後面才載入的工具、搜尋、指令都登記好。畫面出來之後自己會跑一次；要找工具的地方先等它，重複呼叫沒關係 */
-export async function moreReady() { await gate; if (later.length) { const now = later.splice(0).map((f) => f()); more = Promise.all([more, ...now]).then(bump); } return more; }
+export async function moreReady() { await gate; if (later.length) { const now = later.splice(0).map((f) => f()); more = Promise.all([more, ...now]).then(bump); } await more; arrived(); return more; }
+let arrived; /** 第一個畫面出來、後面才載入的也登記好了。模組開機時不急的事接在這後面；直接叫 moreReady 會讓大家提早載入，拖慢第一個畫面 */
+export const settled = new Promise((ok) => { arrived = ok; });
+/** 開機就要聽資料變動、但程式不急著載入的：先把變動接住，程式到了照順序補給它。load()→import(…)→監聽的函式 */
+export function listenLater(load) { const kept = [], off = store.on((e) => kept.push(e)); return settled.then(load).then((fn) => { off(); store.on(fn); kept.splice(0).forEach((e) => fn(e)); }).catch((e) => { off(); console.error('晚一點載入的監聽沒有接上', e); }); }
+/** 模組替筆記做的區塊（blocks:()=>import(…)）。編輯器打開時才一起載入 */
+let blocks = null; export const moreBlocks = () => (blocks ||= Promise.all([...modules.values()].filter((m) => m.blocks).map((m) => m.blocks().catch((e) => { blocks = null; console.error(`「${m.name}」的區塊沒有載入`, e); }))));
 export function defineModule(m) {
   modules.set(m.id, m);
   for (const [at, load] of Object.entries(m.slots || {})) defineSlot({ at, id: m.id + ':' + at, module: m.id, ...(typeof load === 'function' ? { load } : load) });

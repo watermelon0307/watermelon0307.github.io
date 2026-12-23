@@ -44,7 +44,7 @@ export async function readTable(input, name = '') {
   if (typeof input !== 'string') {
     const file = input, base = file.name.replace(/\.[^.]+$/, ''), bytes = new Uint8Array(await file.arrayBuffer()); if (!bytes.length) throw new Error('這個檔案是空的。');
     if (/\.xlsx$/i.test(file.name) || (bytes[0] === 0x50 && bytes[1] === 0x4b)) {
-      const [{ fromXLSX, Book }, { colName }] = await Promise.all([import('../calc/sheet.mjs'), import('../calc/refs.mjs')]), data = fromXLSX(bytes), book = new Book(data), sheets = book.sheets.map((s) => ({ name: s.name, rows: s.used.rows && s.used.cols ? trimTable(s.texts(`A1:${colName(s.used.cols - 1)}${s.used.rows}`)) : [] })).filter((s) => s.rows.length); if (!sheets.length) throw new Error('這個 Excel 檔裡沒有資料。'); return make(sheets[0].name && !/^(sheet|工作表)\s*\d*$/i.test(sheets[0].name) ? sheets[0].name : base, sheets[0].rows, looksHead(sheets[0].rows), sheets);
+      const [{ fromXLSX, Book }, { colName }] = await Promise.all([import('../calc/sheet.mjs'), import('../calc/refs.mjs')]), data = fromXLSX(bytes), book = new Book(data, { now: new Date() }), sheets = book.sheets.map((s) => ({ name: s.name, rows: s.used.rows && s.used.cols ? trimTable(s.texts(`A1:${colName(s.used.cols - 1)}${s.used.rows}`)) : [] })).filter((s) => s.rows.length); if (!sheets.length) throw new Error('這個 Excel 檔裡沒有資料。'); return make(sheets[0].name && !/^(sheet|工作表)\s*\d*$/i.test(sheets[0].name) ? sheets[0].name : base, sheets[0].rows, looksHead(sheets[0].rows), sheets);
     }
     if (/\.(xls|numbers|ods)$/i.test(file.name)) throw new Error('這種格式讀不了，先另存成 .xlsx 或 .csv 再試。'); return readTable(decodeText(bytes).text, base);
   }

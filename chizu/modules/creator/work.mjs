@@ -21,9 +21,9 @@ export function WorkRoute({ path = [], query }) {
   return TABS[tab] ? html`<${Lazy} key=${tab} load=${TABS[tab]} w=${w} path=${rest} query=${query} />` : html`<${Overview} w=${w} />`;
 }
 /** 作品的每一頁共用同一個外框：返回、名稱、分頁 */
-export function WorkPage({ w, tab, children, actions, more = [], ...p }) {
+export function WorkPage({ w, tab, children, actions, more = [], class: c, ...p }) {
   const pane = usePane();
-  return html`<${Page} title=${w.title} back=${() => pane.go(tab ? workUrl(w.id) : '#/creator', { replace: true })} tabs=${html`<${WorkTabs} w=${w} value=${tab} />`} actions=${actions} more=${() => [...(typeof more === 'function' ? more() : more), more.length ? '-' : null, ...workMenu(w, pane)].filter(Boolean)} class=${cx('cr', p.class)} ...${{ ...p, class: undefined }}>${children}</${Page}>`;
+  return html`<${Page} title=${w.title} back=${() => pane.go(tab ? workUrl(w.id) : '#/creator', { replace: true })} tabs=${html`<${WorkTabs} w=${w} value=${tab} />`} actions=${actions} more=${() => [...(typeof more === 'function' ? more() : more), more.length ? '-' : null, ...workMenu(w, pane)].filter(Boolean)} class=${cx('cr', c)} ...${p}>${children}</${Page}>`;
 }
 const workMenu = (w, pane) => [
   { label: '編輯作品', icon: 'pencil-line', run: () => editWork(w) }, { label: w.cover ? '換封面' : '放封面', icon: 'image', run: () => pickCover(w) }, { label: '章節', icon: 'list-ordered', run: () => editChapters(w) },

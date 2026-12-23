@@ -1,5 +1,5 @@
 // 閱讀的外觀：紙色、字級、字體、版面、亮度。
-import { html, useEffect, useState } from '../../core/lib.mjs';
+import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { FONTS, userFonts, fontOf, ensureFont } from '../../core/fonts.mjs';
@@ -12,12 +12,12 @@ export const awake = () => settings.get('reader.look', {}).awake !== false;
 
 export const openLook = (id, anchor, o) => popover(anchor, () => html`<${Look} id=${id} ...${o} />`, { width: 348 });
 function Look({ id, noMode }) {
-  const b = bookOf(id), l = lookOf(b), fonts = [...FONTS, ...userFonts.value], [more, setMore] = useState(false), own = (writing) => store.update(id, { look: { ...(b.look || {}), writing } }, { undo: false, keepTime: true, label: '換方向' });
-  useEffect(() => { fonts.forEach((f) => ensureFont(f.id)); }, []);
+  const b = bookOf(id), l = lookOf(b), fonts = [...FONTS, ...userFonts.value], [more, setMore] = useState(false), row = useRef(), own = (writing) => store.update(id, { look: { ...(b.look || {}), writing } }, { undo: false, keepTime: true, label: '換方向' });
+  useEffect(() => { fonts.forEach((f) => ensureFont(f.id)); const on = row.current?.querySelector('.is-on'); if (on) row.current.scrollLeft = on.offsetLeft - 24; }, []);
   return html`<div class="rd-look">
     <div class="rd-papers" role="radiogroup" aria-label="紙色">${PAPERS.map(([v, n]) => html`<button type="button" key=${v} role="radio" aria-checked=${l.paper === v} class=${cx('p-' + v, l.paper === v && 'is-on')} onClick=${() => setLook({ paper: v })}><i>文</i><span>${n}</span></button>`)}</div>
     <div class="rd-look-r"><span>字級</span><${Stepper} value=${l.size} min=${13} max=${40} step=${1} label="字級" onChange=${(size) => setLook({ size })} /></div>
-    <div class="rd-fonts" role="radiogroup" aria-label="字體">${fonts.map((f) => html`<button type="button" key=${f.id} role="radio" aria-checked=${l.font === f.id} class=${l.font === f.id ? 'is-on' : ''} style=${{ fontFamily: f.stack }} onClick=${() => setLook({ font: f.id })}>${f.name}</button>`)}</div>
+    <div class="rd-fonts" ref=${row} role="radiogroup" aria-label="字體">${fonts.map((f) => html`<button type="button" key=${f.id} role="radio" aria-checked=${l.font === f.id} class=${l.font === f.id ? 'is-on' : ''} style=${{ fontFamily: f.stack }} onClick=${() => setLook({ font: f.id })}>${f.name}</button>`)}</div>
     <div class="rd-look-r"><span>行距</span><${Seg} size="s" label="行距" value=${l.line} onChange=${(line) => setLook({ line })} options=${[{ v: 1.6, label: '緊' }, { v: 1.85, label: '剛好' }, { v: 2.15, label: '鬆' }]} /></div>
     <div class="rd-look-r"><span>邊界</span><${Seg} size="s" label="邊界" value=${l.margin} onChange=${(margin) => setLook({ margin })} options=${[{ v: 's', label: '窄' }, { v: 'm', label: '剛好' }, { v: 'l', label: '寬' }]} /></div>
     ${!noMode && html`<div class="rd-look-r"><span>翻法</span><${Seg} size="s" label="翻法" value=${l.mode} onChange=${(mode) => setLook({ mode })} options=${[{ v: 'page', label: '翻頁' }, { v: 'scroll', label: '捲動' }]} /></div>

@@ -1,7 +1,7 @@
 // 任何物件都能用的列、標籤、情境選單與關聯。模組列出別種物件時用這些，長相和操作才會一致。
 import { html } from '../lib.mjs';
 import { store } from '../store.mjs';
-import { kindInfo, titleOf, iconOf, routeOf } from '../registry.mjs';
+import { kindInfo, titleOf, iconOf, routeOf, slotList } from '../registry.mjs';
 import { usePane, go, openSplit } from '../router.mjs';
 import { fmtAgo, fmtRelDay, dateOf, timeOf, hasTime } from '../time.mjs';
 import { Icon, IconBtn, Chip } from './base.mjs';
@@ -22,7 +22,8 @@ export function objectMenu(o, { extra = [], hide = [] } = {}) {
     x('tags', { label: '標籤', icon: 'tag', run: () => sheet(({ close }) => html`<${TagEdit} id=${o.id} />`, { title: '標籤', center: true, size: 's' }) }),
     x('link', { label: '連到其他內容', icon: 'link', run: () => addLink(o.id) }),
     x('copy', { label: '複製連結文字', icon: 'copy', run: async () => { if (await copyText(`[[${titleOf(o)}]]`)) toast('已複製，可以貼進筆記裡'); } }),
-    x('dup', { label: '再製一份', icon: 'copy-simple', run: () => { const { id, createdAt, updatedAt, version, ...rest } = structuredClone(o); const n = store.create(o.kind, { ...rest, title: titleOf(o) + '（副本）', pinned: false }, { label: '再製' }); toast('已再製一份', { undo: true }); return n; } }), '-',
+    x('dup', { label: '再製一份', icon: 'copy-simple', run: () => { const { id, createdAt, updatedAt, version, ...rest } = structuredClone(o); const n = store.create(o.kind, { ...rest, title: titleOf(o) + '（副本）', pinned: false }, { label: '再製' }); toast('已再製一份', { undo: true }); return n; } }),
+    ...slotList('object.menu').map((s) => s.item?.(o)),                             // 外掛加的（例如匯出成別的格式） '-',
     x('archive', { label: o.archived ? '取消封存' : '封存', icon: 'archive', run: () => { store.update(o.id, { archived: !o.archived }, { label: o.archived ? '取消封存' : '封存' }); toast(o.archived ? '已取消封存' : '已封存', { undo: true }); } }),
     x('remove', { label: '移到垃圾桶', icon: 'trash', danger: true, run: () => removeObject(o) })
   ].filter(Boolean).filter((v, i, a) => v !== '-' || (i && a[i - 1] !== '-' && i < a.length - 1));

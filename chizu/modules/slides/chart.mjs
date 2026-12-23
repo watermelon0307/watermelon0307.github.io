@@ -25,8 +25,9 @@ export function chartSvg(e, sc) {
   return doing.get(key);
 }
 const wait = () => new Promise((ok) => { const t = setTimeout(ok, 120); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); ok(); })); });
-async function draw(e, sc) {
-  const C = sc.C, face = stackOf(sc.F.body), host = document.createElement('div'), line = mix(sc.bg, C.ink, 0.14), t = e.chart?.type || 'bar', many = (e.rows[0]?.length || 0) > 2;
+async function draw(e0, sc) {
+  // 圓環圖自己有最大的尺寸，在投影片上太小：畫小一點的框再整張放大
+  const Z = e0.chart?.type === 'donut' ? 1.6 : 1, e = Z === 1 ? e0 : { ...e0, w: e0.w / Z, h: e0.h / Z, textSize: e0.textSize / Z }, C = sc.C, face = stackOf(sc.F.body), host = document.createElement('div'), line = mix(sc.bg, C.ink, 0.14), t = e.chart?.type || 'bar', many = (e.rows[0]?.length || 0) > 2;
   host.setAttribute('aria-hidden', 'true');
   host.style.cssText = `position:fixed;left:-20000px;top:0;width:${e.w}px;height:${e.h}px;font-family:${face};color:${C.ink};background:${sc.bg};--surface:${sc.bg};--chart-surface:${sc.bg};--surface-2:${sc.bg};--ink:${C.ink};--ink-2:${C.ink};--ink-3:${C.sub};--line:${line};--line-2:${line};--f-ui:${face};--f-num:${face};${C.series.map((x, i) => `--chart-${i + 1}:${x}`).join(';')};`;
   document.body.append(host);

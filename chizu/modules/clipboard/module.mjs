@@ -1,6 +1,5 @@
 // 剪貼簿：在芝芝裡複製過的東西找得回來，常用的句子存成片語。
 import { defineModule } from '../../core/registry.mjs';
-import { clipTools } from './tools.mjs';
 
 const go = (h) => import('../../core/router.mjs').then((m) => m.go(h));
 export default defineModule({
@@ -9,7 +8,7 @@ export default defineModule({
     { kind: 'clip', name: '剪貼', icon: 'clipboard', color: 'cocoa', private: true, noSearch: true, linkable: false, recent: false, route: () => '#/clipboard', text: (o) => o.text || '', defaults: { text: '', type: 'text', blobId: null, from: '', pinned: false, usedAt: '' } },
     { kind: 'phrase', name: '片語', icon: 'message-square-text', color: 'cocoa', linkable: false, recent: false, route: () => '#/clipboard/phrases', text: (o) => o.text || '', defaults: { text: '' } }
   ],
-  tools: clipTools,
+  tools: () => import('./tools.mjs').then((m) => m.clipTools),
   commands: [
     { id: 'clipboard.panel', title: '貼上之前複製的', icon: 'clipboard-list', keywords: '剪貼簿 歷史 片語', keys: 'mod+shift+v', anywhere: true, run: () => import('./catch.mjs').then((m) => m.open()) },
     { id: 'clipboard.read', title: '把剪貼簿的內容留下來', icon: 'clipboard-paste', keywords: '讀取 貼上 保存', run: () => import('./data.mjs').then((m) => m.takeNow('讀取剪貼簿')).then((id) => { if (id) go('#/clipboard'); }) },

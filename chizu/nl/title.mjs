@@ -19,7 +19,7 @@ const REMEMBER = R`^(?:要|得|請)?(?:記得|別忘(?:了|記)?|不要忘(?:了
 const SUFFIXES = [
   /[\s,。、;:!?~…·•*+(/|-]+$/, R`(?:謝謝你?們?|感謝你?|感恩|拜託了?|麻煩了?|辛苦了|多謝|thanks?|thank you|thx|please)$`, R`[喔哦唷囉啦吧嘍耶]$|(?:好)?[嗎呢]$`, R`[^為除忘到算罷極]了$`, R`(?:好不好|可以嗎|行嗎)$`
 ];
-const LEFTOVER_END = R`(?:(?:的)?(?:時間|日期)?(?:就)?(?:是|在|於|為|定在|訂在|排在|改在|約在|設在|選在|安排在|開始於)|從|最晚|最遲|會|要|就|每)$`, KEEP_END = R`(?:現在|存在|不在|還在|機會|開會|聚會|約會|茶會|晚會|[週月例年晨早]會|書會|樂會|唱會|宴會|[^\s]會|需要|重要|成就|認為|行為)$`;
+const LEFTOVER_END = R`(?:(?:已|將|預計|暫)*(?:訂|定|排|辦|改|安排|舉行|舉辦)於|(?:的)?(?:時間|日期)?(?:就)?(?:是|在|於|為|定在|訂在|排在|改在|約在|設在|選在|安排在|開始於)|從|最晚|最遲|會|要|就|每)$`, KEEP_END = R`(?:現在|存在|不在|還在|機會|開會|聚會|約會|茶會|晚會|[週月例年晨早]會|書會|樂會|唱會|宴會|[^\s]會|需要|重要|成就|認為|行為)$`;
 const PUT_ON = R`^(?:把|將)(.+?)(?:安排|排|放|加|記|訂|約|設|寫|塞|卡|改)(?:在|到|進|入|去|上)?(?:行事曆|日曆|日程)?(?:裡|中|上)?$`;
 const PAIRS = [['「', '」'], ['『', '』'], ['"', '"'], ['“', '”'], ["'", "'"], ['【', '】'], ['(', ')'], ['（', '）']];
 
@@ -28,8 +28,8 @@ const POLITE = R`^[\s,。!~]*(?:(?:嗨|嘿|哈囉|哈嘍|你好|hi|hello|hey|芝
 export const politeLength = (key) => { const m = POLITE.exec(key); return m && /[^\s,。!?~]/.test(key.slice(m[0].length)) ? m[0].length : 0; };
 
 /** 一段文字：raw 是原文，key 是折好的同長度文字，pos 是每個字在原句的位置（補上的空白是 -1）；三個一起裁。 */
-export const piece = (text, key, from, to) => ({ raw: text.slice(from, to), key: key.slice(from, to), pos: Array.from({ length: to - from }, (_, k) => from + k) });
-const slice = (t, a, b = t.raw.length) => ({ raw: t.raw.slice(a, b), key: t.key.slice(a, b), pos: t.pos.slice(a, b) });
+export const piece = (text, key, from, to) => ({ raw: text.slice(from, to), key: key.slice(from, to), pos: Array.from({ length: to - from }, (_, k) => from + k), next: key[to] });
+const slice = (t, a, b = t.raw.length) => ({ raw: t.raw.slice(a, b), key: t.key.slice(a, b), pos: t.pos.slice(a, b), next: b >= t.raw.length ? t.next : undefined });
 const trim = (t) => { const a = t.raw.length - t.raw.trimStart().length, b = t.raw.trimEnd().length; return slice(t, a, Math.max(a, b)); };
 function stripHead(t, asked) {
   let hit = false;
@@ -52,9 +52,13 @@ function stripTail(t) {
 }
 const unquote = (t) => { for (const [a, b] of PAIRS) if (t.raw.length > 2 && t.raw.startsWith(a) && t.raw.endsWith(b) && !t.raw.slice(1, -1).includes(a)) return slice(t, 1, t.raw.length - 1); return t; };
 
+const SET_FOR = R`(?:已|將|預計|預定|暫)*(?:訂|定|排|辦|改|安排|將|預計)$`, WHOLE = R`[決規確設約檢鑑固穩協法制校修擬]$`, HELD_ONLY = R`^\s*(?:舉行|舉辦|召開|進行)\s*$`, SET_HELD = R`(?:已經?|將|預計|預定|暫)*(?:決|確|議|敲|暫)定$`;
 /** 接在時間前後的虛字：「會議時間是（明天）」「（明天）的會議」 */
-function trimJoint(t) {
-  const m = KEEP_END.test(t.key) ? null : LEFTOVER_END.exec(t.key);
+function trimJoint(t, i, all) {
+  // 「會議決定（於週五三點）舉行」：後面只剩舉行，決定的就是時間
+  const held = t.next === '于' && (!all[i + 1] || HELD_ONLY.test(all[i + 1].key)) && SET_HELD.exec(t.key); if (held?.index) return slice(t, 0, held.index);
+  // 「講座訂（於 1/8）」「說明會將（於下週三）舉行」：後面拿掉的時間是「於」開頭才算，「日文檢定 1/12」不動
+  const set = t.next === '于' && SET_FOR.exec(t.key), m = (set && !WHOLE.test(t.key.slice(0, set.index)) && set) || (KEEP_END.test(t.key) ? null : LEFTOVER_END.exec(t.key));
   return m && m[0].length ? slice(t, 0, m.index) : t;
 }
 // 「報告（最晚下週一）交」→ 交報告
@@ -94,7 +98,7 @@ function dropArrange(t) {
 export function cleanTitle(parts, { timed = false, repeated = false, asked: told = false } = {}) {
   const asked = { on: told || parts.some((p) => HAS_REQUEST.test(p.key)) || (timed && parts.length > 1 && R_COMMAND_ONLY.test(parts[0].key)) || (timed && R_COMMAND_ONLY.test(parts[0]?.key ?? '')) };
   const said = parts.length > 1 ? parts.filter((p) => !GREETING.test(p.key.trim())) : parts;
-  let t = joinParts(swapVerb((said.length ? said : parts).map(trimJoint).filter((p) => p.key.trim())));
+  let t = joinParts(swapVerb((said.length ? said : parts).map(trimJoint).filter((p, _, all) => p.key.trim() && !(all.length > 1 && HELD_ONLY.test(p.key)))));
   t = unquote(stripTail(stripHead(t, asked)));
   const put = PUT_ON.exec(t.key);
   if (put) t = stripTail(stripHead(slice(t, 1, 1 + put[1].length), asked));

@@ -27,6 +27,8 @@ export class Sheet {
     this.hand = new Hand(this); this.ruler = null; this.selection = null;
     const room = opt.scroller || opt.box || host.parentElement; this.ro = new ResizeObserver(() => this.resized()); this.ro.observe(room);
     this.listen(opt.scroller || window, 'scroll', () => { this.wet.stale = true; this.need(); this.ruler?.keepIn(); opt.onView?.(); }, { passive: true });
+    // 從畫面外滑進來的（手機底部面板、收合的區塊）：沒有捲動也沒有改大小，要自己看有沒有露出來
+    if (typeof IntersectionObserver === 'function') { const io = new IntersectionObserver(() => { this.wet.stale = true; this.need(); }, { threshold: [0, 0.25, 0.5, 0.75, 1] }); io.observe(host); this.off.push(() => io.disconnect()); }
     this.off.push(watchTheme(() => { clearTimeout(this.themeWait); this.themeWait = setTimeout(() => this.recolor(), 40); }));
   }
   listen(target, type, fn, o) { target.addEventListener(type, fn, o); this.off.push(() => target.removeEventListener(type, fn, o)); }

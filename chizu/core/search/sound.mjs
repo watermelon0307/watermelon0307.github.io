@@ -34,14 +34,20 @@ export const soundOf = (word) => [...word].map((c) => blur(syllable(c)) || c).jo
 const ZH = { zh: 'ㄓ', ch: 'ㄔ', sh: 'ㄕ', b: 'ㄅ', p: 'ㄆ', m: 'ㄇ', f: 'ㄈ', d: 'ㄉ', t: 'ㄊ', n: 'ㄋ', l: 'ㄌ', g: 'ㄍ', k: 'ㄎ', h: 'ㄏ', j: 'ㄐ', q: 'ㄑ', x: 'ㄒ', r: 'ㄖ', z: 'ㄗ', c: 'ㄘ', s: 'ㄙ', yu: 'ㄩ', y: 'ㄧ', w: 'ㄨ', ang: 'ㄤ', an: 'ㄢ', ai: 'ㄞ', ao: 'ㄠ', a: 'ㄚ', eng: 'ㄥ', en: 'ㄣ', ei: 'ㄟ', er: 'ㄦ', e: 'ㄜ', ou: 'ㄡ', o: 'ㄛ' };
 const HEADS = Object.keys(ZH).sort((a, b) => b.length - a.length);
 const zhuyin = (s) => ZH[HEADS.find((h) => s.startsWith(h) && (h.length > 1 || !'aeo'.includes(h) || s === h))] || '';
-/** 一串字怎麼念：full 全部拼音、py 每個字的第一個字母、zy 每個字的第一個注音。英文單字算一個字 */
-export function spell(text) {
+// 一字多音而排序只認得一個：補上另一個常用的念法，兩種都算對
+const ALSO = { 茄: 'qie', 長: 'chang', 樂: 'yue', 調: 'tiao', 彈: 'tan', 都: 'du', 行: 'hang', 覺: 'jiao', 重: 'chong', 還: 'huan', 率: 'shuai', 傳: 'zhuan', 乾: 'gan', 降: 'xiang', 校: 'jiao', 色: 'shai', 薄: 'bao', 會: 'kuai', 便: 'pian', 石: 'dan', 尾: 'yi' };
+function say(parts, also) {
   let full = '', py = '', zy = '';
-  for (const part of String(text).toLowerCase().match(/[a-z0-9]+|[\u3400-\u9fff]/g) || []) {
-    const s = syllable(part) || (HAN.test(part) ? '' : part);
-    full += s; py += s[0] || ''; zy += HAN.test(part) ? zhuyin(s) : part[0];
-  }
+  for (const part of parts) { const han = HAN.test(part), s = han ? (also && ALSO[part]) || syllable(part) : part; full += s; py += s[0] || ''; zy += han ? zhuyin(s) : part[0]; }
   return { full, py, zy };
+}
+/** 一串字怎麼念 → [{ full 全部拼音, py 每個字的第一個字母, zy 每個字的第一個注音 }]，有一字多音就有兩筆。英文單字算一個字 */
+export function spell(text) { const parts = String(text).toLowerCase().match(/[a-z0-9]+|[\u3400-\u9fff]/g) || [], one = say(parts); return parts.some((c) => ALSO[c]) ? [one, say(parts, true)] : [one]; }
+/** 打的讀音對不對得上這個名字：1 從頭就對、0.7 中間對、0 不對 */
+export function heardIn(ways, { by, s }) {
+  let best = 0;
+  for (const w of ways) { const i = (by === 'zy' ? w.zy : w.py).indexOf(s), j = by === 'py' && s.length > 3 ? w.full.indexOf(s) : -1; best = Math.max(best, i === 0 || j === 0 ? 1 : i > 0 || j > 0 ? 0.7 : 0); }
+  return best;
 }
 /** 打的字看起來是不是在打讀音：'zy' 注音、'py' 拼音、null 不是 */
 export function typedSound(q) {

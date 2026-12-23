@@ -1,4 +1,4 @@
-// 寵物：每隻一頁，最上面是牠的護照。往下是今天的小事、接下來的疫苗與驅蟲、體重，最後是給臨時照顧的人看的飲食和電話。
+// 寵物：每隻一頁，最上面是牠的護照。往下是今天的小事、接下來的疫苗與驅蟲、用品還剩多少、體重，最後是給臨時照顧的人看的飲食和電話。
 import { html, useEffect, useState } from '../../core/lib.mjs';
 import { LineChart } from '../../charts/index.mjs';
 import { usePane } from '../../core/router.mjs';
@@ -11,6 +11,7 @@ import { openFile, photoOf, savePhoto } from '../home/life/photo.mjs';
 import { RECORDS, SEX, ageText, birthdayIn, humanAge, kindOf, mrz, weightNote, weightsOf } from './facts.mjs';
 import { again, dueFor, family, lastSeen, latestWeight, pets, records, recordsOf, schedule, tick, todayFor } from './data.mjs';
 import { openDaily, openPet, openRecord, openReminders } from './forms.mjs';
+import { Supplies } from './supply.mjs';
 
 const POSTER = () => import('./poster.mjs').then((m) => m.PosterPage);
 export default function Pets({ path = [] }) {
@@ -28,7 +29,7 @@ function One({ p, all }) {
   const more = () => [{ label: '修改護照', icon: 'pencil', run: () => openPet({ id: p.id }) }, { label: '再加一隻', icon: 'plus', run: () => openPet() }, { label: '走失海報', icon: 'megaphone', run: () => pane.go(`#/pets/${p.id}/poster`) }, '-', { label: '提醒', icon: 'bell', run: openReminders }, { label: '用表格看', icon: 'table', run: () => pane.go(records.table()) }, '-', { label: '封存', icon: 'archive', run: () => { attempt(() => pets.save(p.id, { archived: true }, { label: `封存「${p.title}」` }), '收起來了，紀錄都還在'); pane.go('#/pets', { replace: true }); } }, { label: '刪除', icon: 'trash-2', danger: true, run: drop }];
   return html`<${Page} title="寵物" more=${more} actions=${html`<${Btn} kind="primary" size="s" icon="plus" onClick=${() => openRecord(p.id)}>記一筆</${Btn}>`}>
     ${all.length > 1 && html`<nav class="pt-who" aria-label="哪一隻">${all.map((x) => html`<a key=${x.id} href=${'#/pets/' + x.id} aria-current=${x.id === p.id ? 'page' : undefined}><${Face} p=${x} size=${48} /><span>${x.title}</span></a>`)}</nav>`}
-    <div class="pt-page"><div><${Passport} p=${p} /><${Today} p=${p} /><${Soon} p=${p} due=${due} /></div><div><${Weight} p=${p} list=${list} /><${History} p=${p} list=${list} /><${Life} p=${p} /></div></div></${Page}>`;
+    <div class="pt-page"><div><${Passport} p=${p} /><${Today} p=${p} /><${Soon} p=${p} due=${due} /><${Supplies} p=${p} /></div><div><${Weight} p=${p} list=${list} /><${History} p=${p} list=${list} /><${Life} p=${p} /></div></div></${Page}>`;
 }
 /** 放不進半欄的（中文算兩格）佔一整列 */
 const wide = (v) => [...String(v)].reduce((n, c) => n + (c > '\u00ff' ? 2 : 1), 0) > 12;

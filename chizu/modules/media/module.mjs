@@ -1,7 +1,6 @@
 // 影音工作室：影音庫、播放頁（逐字稿、章節、筆記、重點）、做成檔案、關鍵畫面。開機只載入這一支。
 import { defineModule } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
-import { TOOLS } from './tools.mjs';
 
 // 底下那條小播放器會帶進整個播放頁，真的播了聲音才載入
 const heard = typeof addEventListener === 'function' ? new Promise((ok) => addEventListener('chizu-media', ok, { once: true })) : Promise.resolve();
@@ -17,7 +16,7 @@ defineModule({
   base: import.meta.url,
   desc: '影片與音檔：逐字稿、章節、字幕、重點',
   keywords: '影片 字幕 解析 MP4 MP3 錄音 錄影 逐字稿 音樂 專輯 歌詞 播客 Podcast YouTube 截圖 剪輯 GIF 降噪',
-  tools: TOOLS,
+  tools: () => import('./tools.mjs').then((m) => m.TOOLS),
   commands: [
     { id: 'media.open', title: '影音庫', icon: 'video', keywords: '影片 播客 課程 錄音', run: () => go('#/media') },
     {

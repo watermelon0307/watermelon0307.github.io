@@ -6,7 +6,7 @@ import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { deckOf } from './deck.mjs';
 import { sceneOf } from './scene.mjs';
-import { nameOf, norm } from './model.mjs';
+import { nameOf } from './model.mjs';
 import { patch, Thumb, urlNow, drawStamp } from './page.mjs';
 import { swapLayers, showStep, settle } from './motion.mjs';
 import { Ink, PENS } from './ink.mjs';
@@ -84,9 +84,8 @@ export function Play({ id, query = {} }) {
     ${black && html`<div class=${'sl-black is-' + black} />`}${at.end && html`<div class="sl-black is-b"><p>播完了，再按一下就離開</p></div>`}${typed && html`<div class="sl-typed">第 ${typed} 張，按 Enter</div>`}
     ${practice && html`<div class="sl-hud"><b>${clock(gone)}</b><span>這張 ${clock((times.current.per[slide.id] || 0) + now - times.current.from)}</span></div>`}
     ${over !== null && html`<${Grid} deck=${deck} at=${over} onPick=${jump} />`}
-    <nav class="sl-pb" aria-label="播放工具"><${IconBtn} n="caret-left" label="上一張" onClick=${prev} /><button type="button" class="sl-pn" aria-label="跳到別張" onClick=${() => setOver(over === null ? i : null)}>${i + 1}／${n}</button><${IconBtn} n="caret-right" label="下一張" onClick=${next} /><i />${auto && html`<${IconBtn} n=${run ? 'pause' : 'play'} label=${run ? '暫停自動播放' : '繼續自動播放'} onClick=${() => setRun(!run)} />`}<${IconBtn} n="cursor-click" label="雷射點" on=${tool === 'laser'} onClick=${() => pick('laser')} /><${IconBtn} n="pen" label="畫筆" on=${tool === 'pen'} onClick=${() => pick('pen')} />${tool === 'pen' && html`${PENS.map(([c, name]) => html`<button type="button" key=${c} class=${cx('sl-sw', pen === c && 'is-on')} style=${{ '--sw': c }} aria-label=${name + '色'} onClick=${() => setPen(c)} />`)}<${IconBtn} n="eraser" label="清掉這一張的線" disabled=${!list.length} onClick=${clear} />`}<${IconBtn} n="ellipsis" label="更多" onClick=${more} /><${Btn} onClick=${leave}>結束</${Btn}></nav></div>`;
+    <nav class="sl-pb" aria-label="播放工具"><${IconBtn} n="caret-left" label="上一張" onClick=${prev} /><button type="button" class="sl-pn" aria-label="跳到別張" onClick=${() => setOver(over === null ? i : null)}>${i + 1} / ${n}</button><${IconBtn} n="caret-right" label="下一張" onClick=${next} /><i />${auto && html`<${IconBtn} n=${run ? 'pause' : 'play'} label=${run ? '暫停自動播放' : '繼續自動播放'} onClick=${() => setRun(!run)} />`}<${IconBtn} n="cursor-click" label="雷射點" on=${tool === 'laser'} onClick=${() => pick('laser')} /><${IconBtn} n="pen" label="畫筆" on=${tool === 'pen'} onClick=${() => pick('pen')} />${tool === 'pen' && html`${PENS.map(([c, name]) => html`<button type="button" key=${c} class=${cx('sl-sw', pen === c && 'is-on')} style=${{ '--sw': c }} aria-label=${name + '色'} onClick=${() => setPen(c)} />`)}<${IconBtn} n="eraser" label="清掉這一張的線" disabled=${!list.length} onClick=${clear} />`}<${IconBtn} n="ellipsis" label="更多" onClick=${more} /><${Btn} onClick=${leave}>結束</${Btn}></nav></div>`;
 }
 function Grid({ deck, at, onPick }) { const ref = useRef(); useEffect(() => { ref.current.querySelector('.is-on')?.scrollIntoView({ block: 'nearest' }); }, [at]); return html`<div class="sl-over" ref=${ref}>${deck.slides.map((s, k) => html`<button type="button" key=${s.id} class=${cx(k === at && 'is-on', s.skip && 'is-skip')} onClick=${(e) => { e.stopPropagation(); onPick(k); }} aria-label=${`第 ${k + 1} 張：${nameOf(s, k)}`}><${Thumb} deck=${deck} i=${k} /><span>${k + 1}</span></button>`)}</div>`; }
 const KEYS = [['→　空白鍵　Page Down', '下一步'], ['←　Page Up', '上一步'], ['數字＋Enter', '跳到那一張'], ['G', '總覽'], ['B　W', '黑幕、白幕'], ['L', '雷射點'], ['D', '畫筆，E 清掉'], ['S', '演講者視窗'], ['F', '全螢幕'], ['Esc', '結束']];
 const Keys = () => html`<dl class="sl-keys">${KEYS.map(([k, t]) => html`<div key=${k}><dt>${k}</dt><dd>${t}</dd></div>`)}</dl>`;
-export { norm };

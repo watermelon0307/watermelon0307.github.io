@@ -6,7 +6,7 @@ const MAX = 40000, bytes = async (b) => new Uint8Array(await b.arrayBuffer()), s
 const strip = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
 export async function plainText(blob, max = 400000) { const { toText } = await import('../../fmt/zip.mjs'); return toText(await readAt(blob, 0, max)); }
 export async function sheetsOf(blob, ext) {
-  const { Book, fromCSV, fromXLSX } = await import('../../calc/sheet.mjs'), got = ext === 'xlsx' ? await fromXLSX(await bytes(blob)) : fromCSV(await readAt(blob, 0, 4e6)); return new Book(got);
+  const { Book, fromCSV, fromXLSX } = await import('../../calc/sheet.mjs'), got = ext === 'xlsx' ? await fromXLSX(await bytes(blob)) : fromCSV(await readAt(blob, 0, 4e6)); return new Book(got, { now: new Date() });
 }
 export async function slidesOf(blob) {
   const { openZip, takeOut } = await import('./zipread.mjs'), list = (await openZip(blob)).filter((e) => /^ppt\/slides\/slide\d+\.xml$/.test(e.name)).sort((a, b) => parseInt(a.name.match(/\d+/)[0], 10) - parseInt(b.name.match(/\d+/)[0], 10)), out = [];

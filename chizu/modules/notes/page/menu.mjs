@@ -2,7 +2,7 @@
 import { store } from '../../../core/store.mjs';
 import { settings } from '../../../core/settings.mjs';
 import { openSplit, go } from '../../../core/router.mjs';
-import { modules, canShareWithAI } from '../../../core/registry.mjs';
+import { canShareWithAI } from '../../../core/registry.mjs';
 import { toast, copyText, confirm, pickObject, isTouch } from '../../../core/ui.mjs';
 import { isSealed, eachBlock } from '../data.mjs';
 import * as ops from '../ops.mjs';
@@ -16,7 +16,7 @@ import { readAloud } from './read.mjs';
 const flip = (key) => () => settings.set(key, !settings.peek(key, false));
 const has = (note, types) => { let hit = false; eachBlock(note.blocks, (b) => { hit ||= types.includes(b.type); }); return hit; };
 
-/** 手寫與圖片裡的字：有芝芝可以看圖才放 */
+/** 手寫與圖片裡的字：先在裝置上讀 */
 async function inkToText(note, api) {
   const { readImages } = await import('./ink-text.mjs');
   await readImages(note, api);
@@ -57,7 +57,7 @@ export function pageMenu({ note, api, mode, setMode, pane, at, share, ai, types,
     { label: '閱讀模式', icon: 'book-open', keys: isTouch.peek() ? undefined : 'mod+shift+e', run: () => setMode('read') },
     { label: '全畫面寫作', icon: 'maximize', run: () => setMode('zen') },
     !sealed && { label: note.review ? '結束審閱' : '審閱模式', icon: 'message-square-diff', hint: note.review ? '' : '改動先當成建議，再決定要不要', run: () => (note.review ? openAside() : startReview(note)) },
-    !sealed && has(note, ['ink', 'image']) && modules.has('chat') && { label: '把手寫與圖片轉成文字', icon: 'scan-text', run: () => inkToText(note, api) },
+    !sealed && has(note, ['ink', 'image']) && { label: '把手寫與圖片轉成文字', icon: 'scan-text', run: () => inkToText(note, api) },
     { label: '怎麼看', icon: 'eye', sub: look }, { label: '整理', icon: 'folder-cog', sub: tidy }, { label: '打開在哪', icon: 'external-link', sub: where }, '-',
     share && { label: '分享', icon: 'share-2', run: () => share([id]) },
     !sealed && { label: '匯出', icon: 'download', run: () => askExport(at, [id]) },

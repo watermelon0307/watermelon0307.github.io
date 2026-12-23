@@ -1,0 +1,49 @@
+// 工具的登記：第一個畫面出來之後才載入（DEV.md「開機要輕」）。
+
+const T = () => import('./tools.mjs'),
+  S = (description, more) => ({ type: 'string', description, ...more });
+
+export const tools = [
+  {
+    name: 'scan_document',
+    title: '掃描文件',
+    icon: 'scan',
+    perm: 'create',
+    keywords: '掃描 拉正 去陰影 PDF',
+    desc: '把拍到的紙自動找出四個角、拉正、去掉陰影，收成一份掃描；可以直接存成能搜尋文字的 PDF。沒給圖就打開相機讓使用者自己拍。',
+    params: {
+      type: 'object',
+      properties: {
+        files: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '要掃的圖，一張一頁：檔案、收件、筆記的 id 或圖的名稱',
+        },
+        look: S('看起來的樣子，沒給就自己猜', { enum: ['doc', 'receipt', 'board', 'photo', 'raw'] }),
+        title: S('文件名稱'),
+        as: S('要什麼結果：scan 收成掃描、pdf 存成 PDF、text 讀出文字', {
+          enum: ['scan', 'pdf', 'text'],
+          default: 'scan',
+        }),
+      },
+    },
+    brief: (a) =>
+      `${a.files?.length ? `掃描 ${a.files.length} 頁` : '打開相機掃描'}${a.as === 'pdf' ? '，存成 PDF' : ''}`,
+    match: (t) =>
+      /^(?:幫我)?掃描(?:文件|一下|這張|名片|收據)?$|(?:照片|文件|紙本).{0,6}(?:掃描|變成|轉成|做成)\s*pdf/i.test(
+        t.trim(),
+      )
+        ? { args: /pdf/i.test(t) ? { as: 'pdf' } : {}, score: 0.86 }
+        : null,
+    run: async (a, ctx) => (await T()).scanDocument(a, ctx),
+    inbox: {
+      label: '掃描成文件',
+      icon: 'scan',
+      verb: '掃描',
+      match: async (item) =>
+        (item.files || []).some((f) => /^image\/(jpeg|heic|heif|webp)/.test(f.mime || ''))
+          ? (await T()).suggest(item)
+          : null,
+    },
+  },
+];

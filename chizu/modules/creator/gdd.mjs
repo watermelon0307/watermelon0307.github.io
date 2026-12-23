@@ -13,7 +13,8 @@ import { Body, useNames } from './linked.mjs';
 import { safeName } from './paper.mjs';
 import { WorkPage } from './work.mjs';
 
-export function DesignRoute({ path = [] }) { const pane = usePane(), c = design.get(path[0]), w = c && workOf(c.work?.[0]); if (!c || !w) return html`<${Gone} what="這一章" home="#/creator" />`; queueMicrotask(() => pane.go(workUrl(w.id, 'design') + '/' + c.id, { replace: true })); return null; }
+export function DesignRoute({ path = [] }) { const pane = usePane(), c = design.get(path[0]), w = c && workOf(c.work?.[0]); if (!c || !w) return html`<${Gone} what="這一章" home="#/creator" />`; return html`<${Go} to=${workUrl(w.id, 'design') + '/' + c.id} />`; }
+function Go({ to }) { const pane = usePane(); useEffect(() => { pane.go(to, { replace: true }); }, [to]); return null; }
 /** 整份企劃書變成 Markdown：給隊友、放進版本庫都行 */
 export async function designMd(w) {
   const { blocksToMd } = await import('../../fmt/md.mjs'), out = [`# ${w.title}　企劃書`, w.desc || '']; designOf(w.id).forEach((c, i) => { out.push(`## ${i + 1}. ${c.title}`, sayPart(c), blocksToMd({ title: '', blocks: c.raw.blocks || [] }).trim()); }); return out.filter(Boolean).join('\n\n') + '\n';
@@ -28,7 +29,7 @@ export function DesignTab({ w, path }) {
   const add = (e) => menu(e.currentTarget, CHAPTERS.map((c) => ({ label: c.name, icon: c.icon, run: () => { const made = addChapter(w.id, c.type, (list.at(-1)?.order || 0) + 1); open(made.id); } })), { title: '加一章' });
   const more = list.length ? [{ label: '套用範本', icon: 'layout-template', run: () => pickTemplate(w) }, { label: '存成 PDF', icon: 'file-text', run: () => attempt(() => toPDF(w)) }, { label: '存成 Markdown', icon: 'file-code', run: () => attempt(async () => download(await designMd(w), safeName(w.title) + '_企劃書.md', 'text/markdown')) }] : [];
   if (!list.length) return html`<${WorkPage} w=${w} tab="design"><div class="cr-start"><h2>從哪一份開始？</h2><p>範本是寫好的小型企劃，改成你的比對著空白想容易。</p><${Start} w=${w} /></div></${WorkPage}>`;
-  return html`<${WorkPage} w=${w} tab="design" flush more=${more} class="cr-gdd" actions=${html`<${Btn} icon="plus" onClick=${add}>加一章</${Btn}>`}><${Duo} id="gdd" width=${250} min=${200} open=${!!cur} list=${html`<${Outline} list=${list} cur=${cur} open=${open} />`} detail=${cur && html`<${Chapter} key=${cur.id} c=${cur} w=${w} n=${list.indexOf(cur) + 1} next=${list[list.indexOf(cur) + 1]} open=${open} />`} /></${WorkPage}>`;
+  return html`<${WorkPage} w=${w} tab="design" flush wide more=${more} class="cr-gdd" actions=${html`<${Btn} icon="plus" onClick=${add}>加一章</${Btn}>`}><${Duo} id="gdd" width=${250} min=${200} open=${!!cur} list=${html`<${Outline} list=${list} cur=${cur} open=${open} />`} detail=${cur && html`<${Chapter} key=${cur.id} c=${cur} w=${w} n=${list.indexOf(cur) + 1} next=${list[list.indexOf(cur) + 1]} open=${open} />`} /></${WorkPage}>`;
 }
 function Outline({ list, cur, open }) {
   const ref = useRef(); useSort(ref, { onSort({ id, index }) { const rest = list.filter((c) => c.id !== id), me = list.find((c) => c.id === id); rest.splice(index, 0, me); store.tx('換章節順序', () => rest.forEach((c, i) => c.order !== i + 1 && design.save(c.id, { order: i + 1 }))); } });

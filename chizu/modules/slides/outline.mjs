@@ -2,7 +2,7 @@
 //   大綱就是一篇簡單的文件：大標＝章節、小標＝一張投影片、條列＝重點。改大綱用的是筆記的編輯器。
 import { mdToBlocks } from '../../fmt/md.mjs';
 import { newBlock, toBlocks } from '../../fmt/blocks.mjs';
-import { newSlide, item, norm, slim, adapt, groups, splitWhen, splitNumber, splitPair, hasNumbers, layoutOf, setPath } from './model.mjs';
+import { newSlide, item, norm, slim, adapt, groups, splitWhen, splitNumber, splitPair, hasNumbers, setPath } from './model.mjs';
 import { plain } from './measure.mjs';
 import { crowded, splitSlide } from './scene.mjs';
 
@@ -95,7 +95,7 @@ export const noteToDraft = (note) => blocksToDraft(toBlocks(note.blocks || note.
 
 // ── 大綱 ⇄ 編輯器的區塊 ──
 export function draftToBlocks({ draft }) {
-  return draft.flatMap((d) => (d.section ? [newBlock('heading', { level: 1, content: d.section }), ...(d.sub ? [newBlock('paragraph', { content: d.sub })] : [])] : [newBlock('heading', { level: 2, content: d.title || '' }), ...itemsOut(d.items), ...(d.table ? [newBlock('table', { rows: d.table.rows, header: d.table.head !== false })] : []), ...(d.pics || []).map((p) => newBlock('image', { url: p.src, caption: p.cap || '' }))]));
+  return draft.flatMap((d) => (d.section ? [newBlock('heading', { level: 1, content: d.section }), ...(d.sub ? [newBlock('paragraph', { content: d.sub })] : [])] : [newBlock('heading', { level: 2, content: d.title || '' }), ...itemsOut(d.items).map((b, i) => (d.quote && d.items[i].t === d.quote ? { ...newBlock('quote', { content: d.quote }), id: b.id } : b)), ...(d.table ? [newBlock('table', { rows: d.table.rows, header: d.table.head !== false })] : []), ...(d.pics || []).map((p) => newBlock('image', { url: p.src, caption: p.cap || '' }))]));
 }
 const itemsOut = (items) => items.map((x) => ({ ...newBlock(x.n ? 'numbered' : 'bullet', { content: x.t }), id: x.id, indent: x.lv || 0 }));
 /** 整份 → 大綱。每一張的標題區塊沿用投影片的 id，改完才對得回去 */
@@ -122,7 +122,7 @@ export function blocksToDeck(blocks, slides) {
 export function deckToMd(deck) {
   const out = [];
   deck.slides.forEach((s0, i) => {
-    const s = norm(s0), f = norm(s.lay === 'bullets' ? s0 : adapt(s0, 'bullets')), top = s.lay === 'cover' || s.lay === 'section'; if (i) out.push('---', '');
+    const s = norm(s0), f = norm(['bullets', 'table', 'chart'].includes(s.lay) ? s0 : adapt(s0, 'bullets')), top = s.lay === 'cover' || s.lay === 'section'; if (i) out.push('---', '');
     if (f.title || deck.title) out.push(`${top ? '#' : '##'} ${f.title || (i ? '' : deck.title)}`.trimEnd(), ''); if (s.sub) out.push(s.sub, ''); if (s.by) out.push(s.by, '');
     if (!top) f.items.forEach((x) => out.push(`${'  '.repeat(x.lv || 0)}${x.n ? '1.' : '-'} ${String(x.t).replace(/\n/g, ' ')}`)); if (f.items.length && !top) out.push('');
     if (s.table) { const w = Math.max(...s.table.rows.map((r) => r.length)), row = (r) => `| ${Array.from({ length: w }, (_, j) => String(r[j] ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ')).join(' | ')} |`; out.push(row(s.table.rows[0]), `|${' --- |'.repeat(w)}`, ...s.table.rows.slice(1).map(row), ''); }
@@ -130,4 +130,3 @@ export function deckToMd(deck) {
   });
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
-export { layoutOf };

@@ -8,10 +8,10 @@
 //   polls    [{ id, q, options: [{ id, text }], votes: [{ o: [選項], k }], open }]　k 是隨機碼，只用來讓同一支手機改票
 //   asks     [{ id, text, done }]　不記名字，也不記時間
 import { toISO, fmtRelDay, fmtDate, fmtShort, timeOf } from '../../core/time.mjs';
+import { list, str, agendaOf, entriesOf, pollsOf, asksOf, peopleOf, prepOf, recsOf, wordsOf } from './parts.mjs';
+export { agendaOf, entriesOf, pollsOf, asksOf, peopleOf, prepOf, recsOf, wordsOf };
 
 export const MIN = 60000;
-const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []), str = (v) => String(v ?? '').trim();
-export const agendaOf = (m) => list(m?.agenda), entriesOf = (m) => list(m?.entries), pollsOf = (m) => list(m?.polls), asksOf = (m) => list(m?.asks), peopleOf = (m) => list(m?.people), prepOf = (m) => list(m?.prep), recsOf = (m) => list(m?.recordings);
 export const ofType = (m, type) => entriesOf(m).filter((e) => e.type === type), stateOf = (m) => (['live', 'done'].includes(m?.state) ? m.state : 'plan');
 
 // ---------- 時間 ----------
@@ -99,8 +99,6 @@ export function recap(m, { when = m, actions = ofType(m, 'action'), md = false, 
   if (notes) part('過程', entriesOf(m).filter((e) => e.type === 'note').map((e) => dot + e.text));
   return out.join('\n\n').trim();
 }
-/** 給搜尋用的全部文字 */
-export const wordsOf = (m) => [m.title, m.goal, m.place, ...peopleOf(m).map((p) => p.name), ...agendaOf(m).map((a) => a.title), ...entriesOf(m).flatMap((e) => [e.text, e.why, e.who]), ...pollsOf(m).map((p) => p.q), ...asksOf(m).map((a) => a.text), m.minutes?.text].map(str).filter(Boolean).join('\n');
 /** 拿去整理重點的原文：打字記的，加上錄音的逐字稿 */
 export const sourceText = (m, heard = [], all = true) => [...entriesOf(m).filter((e) => e.text && (all || e.type === 'note')).map((e) => ({ note: '', decision: '決定', action: '要做的事：' }[e.type] ?? '') + (e.type === 'action' ? sayAction(e) : e.text)), ...heard.map((x) => x.text)].map((t) => str(t).replace(/[。.]?$/, '。')).join('\n');
 const flat = (t) => str(t).replace(/[\s，。、；：:,.!?！？「」『』（）()]/g, '');

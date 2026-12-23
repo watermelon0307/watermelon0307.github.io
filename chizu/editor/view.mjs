@@ -8,6 +8,7 @@ import { listNumbers, hiddenIds } from '../fmt/blocks.mjs';
 import { fmtRelDay } from '../core/time.mjs';
 import './blocks-text.mjs';
 import { toneOf } from './blocks-text.mjs';
+import { moreBlocks } from '../core/registry.mjs';
 import { blockType, blocksSig } from './registry.mjs';
 import { Inline } from './inline-view.mjs';
 import { Mini } from './view-mini.mjs';
@@ -34,7 +35,7 @@ const classOf = (b, shut) => cx('ed-b', 'is-' + b.type, b.type === 'heading' && 
 
 // 完整顯示時，特殊區塊用登記的 View；先留好位置，捲到附近才掛上去
 let extra = null;
-const loadExtra = () => (extra ||= import('./blocks/index.mjs').catch((e) => { extra = null; throw e; }));
+const loadExtra = () => (extra ||= Promise.all([import('./blocks/index.mjs'), moreBlocks()]).catch((e) => { extra = null; throw e; }));
 const HEAVY = new Set(['chart', 'mindmap', 'diagram', 'dataview', 'model3d', 'embed', 'table', 'synced', 'ai', 'columns']);
 function Special({ b, api }) {
   const box = useRef(), [near, setNear] = useState(!HEAVY.has(b.type)), [, again] = useState(0);

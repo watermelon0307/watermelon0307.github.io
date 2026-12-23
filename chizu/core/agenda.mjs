@@ -11,7 +11,7 @@ import { store } from './store.mjs';
 import { settings } from './settings.mjs';
 import { today, localTz, ymd, addDays, addMinutes, nowISO, atISO, toDate, dateOf } from './time.mjs';
 import { expandAll, editSeries, removeFromSeries, nextOccurrence, occurrenceDays, taskAsEvent, taskBlock } from '../cal/recur.mjs';
-import { freeGaps, capacity } from '../cal/schedule.mjs';
+import { freeGaps, capacity } from '../cal/gaps.mjs';
 import { zonedToISO } from '../cal/tz.mjs';
 
 export const calTz = () => settings.get('cal.tz') || localTz();

@@ -64,7 +64,7 @@ export async function dataOf(trigger, id, more = {}) {
   const at = nowISO(), o = store.peek(id) || more.after || more.before;
   if (trigger.type.startsWith('note.')) { const text = await noteMarkdown(o), note = noteRow(o, text); return { note, noteId: id, title: note.title, text, at }; }
   if (trigger.type.startsWith('task.')) return { task: taskRow(o), taskId: id, title: titleOf(o), at };
-  if (trigger.type.startsWith('event.')) { const event = eventRow(more.occurrence || o); return { event, eventId: id, title: event.title, startAt: event.startAt, endAt: event.endAt, location: event.location, at }; }
+  if (trigger.type.startsWith('event.')) { const event = eventRow(more.occurrence || o); return { event, eventId: id, title: event.title, startAt: event.startAt, endAt: event.endAt, location: event.location, bring: event.bring, at }; }
   if (trigger.type === 'record.changed') { const say = (x) => (more.keys || []).map((k) => toText(cell(x, k))).join('、'); return { record: recordRow(o), recordId: id, title: titleOf(o), change: more.what || 'update', before: more.before ? say(more.before) : '', after: more.after ? say(more.after) : '', at }; }
   return { at };
 }

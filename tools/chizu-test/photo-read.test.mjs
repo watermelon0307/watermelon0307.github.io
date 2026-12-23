@@ -35,5 +35,16 @@ test('圖片裡的日程與課表', { timeout: 200000 }, () => withBrowser(async
     });
     assert.deepEqual(r.slots, [['國文', 1, r.one, 'A101'], ['微積分', 2, r.two, '']]);
   });
+  await test('筆記裡的圖：讀出來的字接在圖的下面，圖還在', async () => {
+    const id = await page.evaluate(async () => {
+      const [{ store }, { blobs }] = await Promise.all([import('/chizu/core/store.mjs'), import('/chizu/core/blobs.mjs')]), f = await asFile(paper(900, 260, [['買牛奶和雞蛋', 60, 40, 44], ['記得帶環保袋', 60, 140, 44]]), '便條.png'), blobId = await blobs.put(f);
+      return store.create('note', { title: '拍下來的便條', blocks: [{ id: 'b_pic', type: 'image', blobId }, { id: 'b_end', type: 'paragraph', content: '後面的字' }] }).id;
+    });
+    await page.evaluate((h) => { location.hash = h; }, '#/notes/' + id); await page.waitForSelector('[data-id="b_pic"]');
+    await page.locator('.cz-page, .nt-page, .sh-pane').first().getByRole('button', { name: /更多/ }).last().click(); await page.getByRole('menuitem', { name: '把手寫與圖片轉成文字' }).click();
+    await page.getByText('讀好了，放在圖的下面').waitFor({ timeout: 60000 }); await page.waitForTimeout(400);
+    const list = await page.evaluate(async (i) => (await import('/chizu/core/store.mjs')).store.peek(i).blocks.map((b) => [b.type, b.content || '']), id);
+    assert.equal(list[0][0], 'image'); assert.match(list.slice(1, -1).map((b) => b[1]).join(''), /牛奶[\s\S]*環保袋/); assert.equal(list.at(-1)[1], '後面的字'); assert.equal(await page.getByRole('button', { name: /請芝芝看圖/ }).count(), 0);
+  });
   await test('全程沒有連到外面，也沒有錯誤', () => { assert.deepEqual([...new Set(sent)].filter((h) => !/supabase|google|gstatic/.test(h)), []); assert.deepEqual(page.errors.filter((e) => !/ERR_TUNNEL|Failed to load resource/.test(e)), []); });
 }));

@@ -55,8 +55,9 @@ export const tidyKeep = () => guard(async (ix) => (await trim(ix)) > 0);
 export const clearKeep = () => guard(async (ix) => { const keys = Object.values(ix.days).flatMap((d) => Object.values(d).map(([k]) => k)); if (keys.length) await db.delVersions(keys); ix.days = {}; done.clear(); });
 
 let started = false;
+/** 開始每天留一份；回傳要接在資料變動上的那個函式 */
 export function startKeep() {
-  if (started) return; started = true; store.on(note);
+  if (started) return note; started = true;
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushKeep().catch(() => {}); }); addEventListener('pagehide', () => { flushKeep().catch(() => {}); });
-  setTimeout(() => tidyKeep().catch((e) => console.warn('舊版本沒有整理成', e)), 12000);
+  setTimeout(() => tidyKeep().catch((e) => console.warn('舊版本沒有整理成', e)), 12000); return note;
 }

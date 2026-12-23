@@ -28,15 +28,15 @@ const TWO = /\.(com|net|org|edu|gov|idv|co|ac|or|ne|go)\.[a-z]{2}$/;
 export function siteOf(raw) { const h = hostOf(raw), p = h.split('.'); if (p.length < 3 || /^[\d.]+$/.test(h)) return h; return p.slice(TWO.test(h) ? -3 : -2).join('.'); }
 
 const TONES = ['cheese', 'caramel', 'taro', 'matcha', 'strawberry', 'sea', 'cocoa'];
-/** 沒有向任何人要網站圖示：用網站名稱的第一個字，顏色照名稱固定 */
-export function letterOf(raw) { const s = siteOf(raw) || String(raw || '?'), c = [...s.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '?'; let n = 0; for (const ch of s) n = (n * 31 + ch.codePointAt(0)) >>> 0; return { letter: c.toUpperCase(), tone: TONES[n % TONES.length] }; }
+/** 沒有向任何人要網站圖示：用網站名稱的第一個字，顏色照網站固定。name：知道網站叫什麼就用那個字 */
+export function letterOf(raw, name = '') { const s = siteOf(raw) || String(raw || name || '?'), own = name && name !== hostOf(raw) ? name : s, c = [...own.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '?'; let n = 0; for (const ch of s) n = (n * 31 + ch.codePointAt(0)) >>> 0; return { letter: c.toUpperCase(), tone: TONES[n % TONES.length] }; }
 
 /** 一段文字裡的網址（貼上一整串分頁）→ [{ url, title }]，同一頁只留一次。認得「標題 網址」、「- [標題](網址)」、一行標題下一行網址 */
 export function urlsIn(text) {
   const out = [], seen = new Set(), add = (raw, title = '') => { const url = cleanUrl(raw.replace(/[，。、；！？）】」』》〉]+$/u, '').replace(/[.,;:!?'"]+$/, '')); if (!url) return; const k = urlKey(url); if (seen.has(k)) { const old = out.find((x) => urlKey(x.url) === k); if (old && !old.title) old.title = title; return; } seen.add(k); out.push({ url, title: title.replace(/^[\s\-*•・|｜：:\d.)]+|[\s\-|｜：:]+$/g, '').trim().slice(0, 200) }); };
   let last = '';
   for (const line of String(text || '').split(/\r?\n/)) {
-    const md = [...line.matchAll(/\[([^\]]*)\]\((https?:\/\/[^\s)]+(?:\([^\s)]*\)[^\s)]*)?)\)/g)]; if (md.length) { md.forEach((m) => add(m[2], m[1])); last = ''; continue; }
+    const md = [...line.matchAll(/\[([^\]]*)\]\((https?:\/\/[^\s()]+(?:\([^\s()]*\)[^\s()]*)*)\)/g)]; if (md.length) { md.forEach((m) => add(m[2], m[1])); last = ''; continue; }
     const hit = [...line.matchAll(/https?:\/\/[^\s<>"「」『』（）]+/g)];
     if (hit.length) { hit.forEach((m, i) => add(m[0], i ? '' : line.slice(0, m.index).trim() || last)); last = ''; continue; }
     if (isUrl(line.trim())) { add(line.trim(), last); last = ''; } else last = line.trim();

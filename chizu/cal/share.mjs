@@ -4,7 +4,7 @@ import { dayNum, dayStr, fromMin, isDate, asList } from './day.mjs';
 import { zone, toMs, isoToZoned, tzLabel, homeTz } from './tz.mjs';
 import { describe } from './rule.mjs';
 import { tzOf, MIN } from './busy.mjs';
-import { freeGaps } from './schedule.mjs';
+import { freeGaps } from './gaps.mjs';
 import { shortDay, longDay, minutesText, textOf } from './words.mjs';
 
 // 10:24 這種零碎的開頭往後靠到整刻，結尾往前靠

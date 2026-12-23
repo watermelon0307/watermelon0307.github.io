@@ -2,6 +2,7 @@
 import { today } from '../../core/time.mjs';
 import { isKnown, numberOf, parseFoods } from './foods.mjs';
 import { recipes, shelf, wants } from './data.mjs';
+import { supplyNamed } from '../pets/data.mjs';
 import { readRecipe, sameFood } from './recipe-text.mjs';
 
 const known = (t) => { const l = parseFoods(t, today()); return l.length ? l.filter((x) => isKnown(x.name)).length / l.length : 0; };
@@ -14,6 +15,7 @@ export function addFood(t) {
   return /到期|過期|保存期限/.test(t) && known(t) >= 0.6 && !/[嗎？?]|什麼|哪些/.test(t) ? { args: { text: tidy(t) }, score: 0.8 } : null;
 }
 export function useFood(t) {
+  if (/(?:快|差不多|要)(?:用|喝|吃|沒)/.test(t)) return null;                                     // 「牛奶快沒了」還沒用完，是要補貨
   const m = /^(?:我)?(?:把)?(?:剛剛?)?(?:用掉|用完|喝掉|吃掉|喝完|吃完|煮掉)(?:了)?\s*(?:(\d+|[一二兩三四五六七八九十])\s*[^\s\d]?\s*)?(.+?)(?:了)?$/.exec(t.trim()) || (() => { const x = /^(.+?)(?:用完|喝完|吃完|沒有?)了$/.exec(t.trim()); if (x) return [x[0], null, x[1]]; const y = /^(.+?)(?:用掉|喝掉|吃掉|煮掉|少了?)(?:了)?\s*(\d+|[一二兩三四五六七八九十])\s*[^\s\d]?(?:了)?$/.exec(t.trim()); return y && [y[0], y[2], y[1]]; })(); if (!m) return null;
   const x = parseFoods(m[2], today())[0], name = x?.name, own = name && shelf().find((f) => f.title.includes(name) || sameFood(name, f.title)); if (!own) return null;
   return { args: { name: own.title, qty: /用完|喝完|吃完|沒有?了/.test(t) ? own.qty || 1 : m[1] ? numberOf(m[1]) || 1 : x.qty || 1 }, score: 0.88 };
@@ -28,6 +30,9 @@ export function list(t) { return /照?菜單.{0,6}(?:購物清單|要買)/.test(
 const using = () => wants.all().some((w) => !w.done && !w.sample);
 export function addWant(t) {
   const s = t.trim(), m = /^(?:把)?(.+?)(?:加|放|寫|記)(?:到|進|在|入)?(?:了)?(?:購物清單|要買的?|採買清單)(?:裡|上)?$/.exec(s) || /^(?:購物清單|採買清單)(?:加|新增|寫|放)?(?:上|入)?[:：\s]*(.+)$/.exec(s); if (m && tidy(m[1])) return { args: { text: tidy(m[1]) }, score: 0.94 };
+  // 「衛生紙快沒了」「咪咪的飼料吃完了」：要補貨。冰箱裡有的由 useFood 先扣掉
+  const low = /^(?:家裡(?:的)?|我(?:們)?家(?:的)?)?(?:(?:都|已經|好像)*(?:快)?沒(?:有)?(.{1,8}?)|(.{1,12}?)(?:都|已經|好像)*(?:(?:快|要|差不多)+(?:用|吃|喝|沒)?(?:完|沒有?|光|不夠)|(?:用|吃|喝)(?:完|光)|見底|不夠|沒))了?[。！!]?$/.exec(s), said = low && (low[1] || low[2]);
+  if (said && /了|見底|不夠/.test(s)) { const pet = supplyNamed(said), what = pet ? pet.title : tidy(said.replace(/^.{1,6}的/, '')); if (pet || (what.length < 9 && known(what) >= 0.5)) return { args: { text: what }, score: 0.87 }; }
   // 只說「買牛奶」：清單正在用的人才放進清單，其他人照平常記成待辦，免得在待辦裡找不到
   const b = using() && /^(?:記得|要|需要|幫我|該|等等|順便)?(?:去)?買(?!了)(.+)$/.exec(s); return b && s.length < 40 && known(tidy(b[1])) >= 0.5 && !/[點:：]\d|明天|後天|下午|早上|晚上|禮物|股票|機票/.test(s) ? { args: { text: tidy(b[1]) }, score: 0.86 } : null;
 }

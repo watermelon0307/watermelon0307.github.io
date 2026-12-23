@@ -1,6 +1,6 @@
 // 簡報清單。每張卡片就是封面，點了直接打開編輯；要上台時從選單播放。
 import { html, useState, useMemo } from '../../core/lib.mjs';
-import { Page, Btn, IconBtn, Icon, Search, Empty, Img, menu, prompt, usePress, useMore, toast, pickFiles, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Search, Empty, menu, prompt, usePress, useMore, toast, pickFiles, cx } from '../../core/ui.mjs';
 import { removeObject } from '../../core/ui/object.mjs';
 import { Chizu } from '../../mascot/index.mjs';
 import { store } from '../../core/store.mjs';
@@ -39,4 +39,3 @@ export default function SlidesList() {
   if (!all.length) return html`<${Page} title="簡報" wide more=${more}><div class="sl-first"><${Chizu} state="idle" size=${92} /><div><h2>想講什麼？</h2><p>貼上大綱或一則筆記，排好再改字就行。</p></div><${Btn} kind="primary" icon="plus" onClick=${() => pane.go('#/slides/new')}>新增簡報</${Btn}></div><h2 class="sl-h">從範本開始</h2><${TemplateGrid} onPick=${(t) => pane.go('#/slides/new?template=' + t.id.slice(7))} /></${Page}>`;
   return html`<${Page} title="簡報" wide more=${more} actions=${html`<${Btn} kind="primary" icon="plus" onClick=${() => pane.go('#/slides/new')}>新增簡報</${Btn}>`}>${all.length > 6 && html`<div class="sl-search"><${Search} value=${q} onInput=${set} placeholder="找標題，也會找投影片裡的字" /></div>`}${found.length ? html`<div class="sl-list">${found.slice(0, n).map((o) => html`<${Item} key=${o.id} o=${o} />`)}</div>${end}` : html`<${Empty} icon="search" title="沒有找到" text="換一個字試試" />`}</${Page}>`;
 }
-export { Img };

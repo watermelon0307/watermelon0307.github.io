@@ -49,13 +49,14 @@ const TIMES = [
   [`${NUM}個?[天日]多?前`, (m, c) => { const n = Math.round(count(m[1])), slack = n > 9 ? 3 : n > 3 ? 1 : 0; return { from: addDays(c.today, -n - slack), to: addDays(c.today, -n + slack) }; }],
   [`${NUM}個?多?(?:週|星期|禮拜)多?前`, (m, c) => { const n = count(m[1]); return { from: addDays(c.today, Math.round(-7 * n) - 4), to: addDays(c.today, Math.round(-7 * n) + 4) }; }],
   [`${NUM}個多?月多?前`, (m, c) => { const n = count(m[1]); if (n < 1) return { from: addDays(c.today, -22), to: addDays(c.today, -10) }; const d = addMonths(c.today, -n), slack = n > 5 ? 31 : 16; return { from: addDays(d, -slack), to: addDays(d, slack) }; }],
+  [`${NUM}年多?前的?${SEASON}`, (m, c) => seasonOf(c.y - Math.max(1, Math.round(count(m[1]))), m[2])],
   [`${NUM}年多?前`, (m, c) => { const n = count(m[1]); if (n < 1) return { from: addMonths(c.today, -8), to: addMonths(c.today, -4) }; return yearOf(c.y - n); }],
   ['(上上|上|這|本)個?(?:週末|禮拜末)|(?:週末|假日)', (m, c) => { const w = m[1] ? weeksBack(m[1]) : weekday(c.today) > 5 ? 0 : 1, sat = addDays(c.monday, 5 - 7 * w); return { from: sat, to: addDays(sat, 1) }; }],
   [`(上上|上|這|本)個?(?:週|星期|禮拜)([${DAYS}])`, (m, c) => { const d = addDays(c.monday, [...han(DAYS)].indexOf(m[2]) % 7 - 7 * weeksBack(m[1]) - (m[2] === '天' ? 1 : 0)); return { from: d, to: d }; }],
   ['(上上|上|這|本)個?(?:週|星期|禮拜)', (m, c) => { const a = addDays(c.monday, -7 * weeksBack(m[1])); return { from: a, to: addDays(a, 6) }; }],
   ['(上上|上|這|本)個?月(初|中|底)?', (m, c) => { const d = addMonths(c.today.slice(0, 8) + '01', -weeksBack(m[1])); return monthOf(+d.slice(0, 4), +d.slice(5, 7), m[2]); }],
   [`${NUM}月\\s*(\\d{1,2})\\s*[日號]`, (m, c) => { const n = count(m[1]); return latest(c, (y) => { const d = makeDate(y, n, +m[2]) || '9999-12-31'; return { from: d, to: d }; }); }],
-  [`(?<![個\\d])${NUM}月(初|中|底)?(?:份)?`.replace('(?<![個\\d])', ''), (m, c, at, s) => { const n = count(m[1]); if (n < 1 || n > 12 || n % 1 || /[個\d]/.test(s[at - 1] || '')) return null; return latest(c, (y) => monthOf(y, n, m[2])); }],
+  [`${NUM}月(初|中|底)?(?:份)?`, (m, c, at, s) => { const n = count(m[1]); if (n < 1 || n > 12 || n % 1 || /[個\d]/.test(s[at - 1] || '')) return null; return latest(c, (y) => monthOf(y, n, m[2])); }],
   ['剛剛|剛才|方才|今天|今日', (m, c) => ({ from: c.today, to: c.today })],
   ['大前天', (m, c) => ({ from: addDays(c.today, -3), to: addDays(c.today, -3) })],
   ['前天', (m, c) => ({ from: addDays(c.today, -2), to: addDays(c.today, -2) })],
@@ -136,7 +137,6 @@ export function sense(text, { now = new Date().toISOString(), people = [], off =
   readPeople();
   if (!quoted) readKind();
   for (const re of FILL) for (const m of [...s.matchAll(re)]) blank(m.index, m.index + m[0].length);
-  if (chips.length || order) s = s.replace(/(^|\s)我們?的?(?=\s|$)/g, (m) => { return m; });
 
   const words = tidy();
   return { words, chips, order };

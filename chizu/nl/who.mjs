@@ -91,10 +91,14 @@ const TRIP = G`(?:出差|旅行|旅遊|自由行)\s?((?:${CITY})(?:市|縣)?)`;
 const IN_PAREN = G`\(\s*(?:在|於)?\s*([^()\n]{2,30}?)\s*\)`, ONLINE_ONLY = R`^(?:線上|視訊|遠端|online)$`;
 const CUT = Y`跟|和|與|到|去|等|找|幫|一起`, MEET = Y`(?:見面?|碰面|會合|集合|碰頭)(?=$|[\s,。;!\ue001])`, NOT_PLACE_END = R`(?:上|中|時|下|期間|之前|之後|以前|以後|前|後|內|的)$`;
 
+// 「國北教大」「演講廳」裡的字像動作，其實是名字的一部分
+const IN_NAME = Y`教大|教育大學|教學|演講廳|演藝|表演廳|展演|展覽|會議廳`;
+// 「在（國北教大演講廳）舉行」：後面說了在這裡辦、在這裡集合，中間整段就是地點
+const FAR = Y`([^\s,。;、!?:()\ue000\ue001]{2,24}?)\s*(?=舉行|舉辦|召開|集合|會合|報到|碰面|碰頭|見面)`, NOT_SPOT = R`跟|和|與|一起|然後|[完好了過後前時]$`;
 // 「在」後面到動作或停頓為止
 function region(s, i, end) {
   let j = i;
-  while (j < end && j - i < 16 && !BREAK.test(s[j])) { if (j > i && (at(CUT, s, j) || startsAction(s, j))) break; j++; }
+  while (j < end && j - i < 16 && !BREAK.test(s[j])) { if (j > i && !at(IN_NAME, s, j) && (at(CUT, s, j) || startsAction(s, j))) break; j++; }
   return j;
 }
 // 「跟銀行對保、和飯店確認訂位」：對方是誰，不是去哪裡
@@ -103,14 +107,19 @@ const known = (s, i, end) => { if (isWith(s, i)) return 0; const area = s.slice(
 
 // 「會議室 B」「教室 A3」：編號和地名之間常常有空格
 const ROOM_NO = Y`\s[a-z]\d{0,3}(?![a-z\d])`, HAS_ROOMS = R`[室廳館棟區]$`;
-const withRoom = (s, i, to, end) => { const m = HAS_ROOMS.test(s.slice(i, to)) && at(ROOM_NO, s, to); return m && to + m[0].length <= end ? to + m[0].length : to; };
+// 「公司 3F 會議室 A」：地方後面空一格再接哪一間
+const NEXT_ROOM = Y`\s(?:第[一二三四五六七八九十\d]+)?(?:會議室|會議廳|教室|演講廳|包廂|診間|辦公室|大廳|禮堂)(?:\s?[a-z]\d{0,3}(?![a-z\d])|\s?\d{1,4}(?!\s?[:點分月/]))?`;
+const withRoom = (s, i, to, end) => { const n = at(NEXT_ROOM, s, to); if (n && to + n[0].length <= end) return to + n[0].length; const m = HAS_ROOMS.test(s.slice(i, to)) && at(ROOM_NO, s, to); return m && to + m[0].length <= end ? to + m[0].length : to; };
+// 「在小樹屋和小安見面」
+const WITH_ACT = Y`(?:跟|和|與)[^\s,。;、]{1,8}?(?:見面|碰面|吃|喝|聊|談|討論|開會|看|聚餐|約|玩|打|練)`;
 function placeAfterIn(s, i, end, edge) {
+  const far = at(FAR, s.slice(0, end), i); if (far && !NOT_SPOT.test(far[1]) && !NOT_PLACE_END.test(far[1])) return i + far[1].length;
   const stop = region(s, i, end), len = known(s, i, stop);
   if (len) return withRoom(s, i, i + len, end);
   const text = s.slice(i, stop);
   if (text.length < 2 || NOT_PLACE_END.test(text)) return 0;
   // 不認識的地名：後面接著動作（在小樹屋開會），或前面有停頓、自己成一段（晚上七點 在錢櫃）
-  return (stop < end && startsAction(s, stop)) || (edge && (stop >= end || BREAK.test(s[stop]))) ? stop : 0;
+  return (stop < end && (startsAction(s, stop) || (edge && at(WITH_ACT, s, stop)))) || (edge && (stop >= end || BREAK.test(s[stop]))) ? stop : 0;
 }
 const trimmed = (s, from, to) => { while (from < to && /\s/.test(s[from])) from++; while (to > from && /\s/.test(s[to - 1])) to--; return { from, to }; };
 

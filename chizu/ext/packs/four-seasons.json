@@ -1,0 +1,71 @@
+{
+ "id": "four-seasons",
+ "name": "四季",
+ "version": "1.0.0",
+ "author": "芝芝",
+ "icon": "sprout",
+ "chizu": ">=1.0.0",
+ "desc": "初春、盛夏、深秋、初雪，跟著日子換顏色。",
+ "themes": [
+  {
+   "id": "spring",
+   "name": "初春",
+   "desc": "新芽和一點點粉",
+   "data": {
+    "k": {
+     "paper": "#fff9fb",
+     "cream": "#ffe8ee",
+     "main": "#e9b7c4",
+     "rind": "#805561",
+     "ink": "#453237",
+     "night": "#150b0e"
+    }
+   }
+  },
+  {
+   "id": "summer",
+   "name": "盛夏",
+   "desc": "海邊的下午",
+   "data": {
+    "k": {
+     "paper": "#f5fdff",
+     "cream": "#d9f5fd",
+     "main": "#7cc4d8",
+     "rind": "#226e80",
+     "ink": "#273c42",
+     "night": "#061013"
+    }
+   }
+  },
+  {
+   "id": "autumn",
+   "name": "深秋",
+   "desc": "栗子和落葉",
+   "data": {
+    "k": {
+     "paper": "#fffaf6",
+     "cream": "#ffebda",
+     "main": "#d99b5f",
+     "rind": "#8d540f",
+     "ink": "#443527",
+     "night": "#140d06"
+    }
+   }
+  },
+  {
+   "id": "snow",
+   "name": "初雪",
+   "desc": "安靜的灰藍",
+   "data": {
+    "k": {
+     "paper": "#f9fbff",
+     "cream": "#e5f0ff",
+     "main": "#b9c6d8",
+     "rind": "#4d6585",
+     "ink": "#2f3946",
+     "night": "#0a0f15"
+    }
+   }
+  }
+ ]
+}

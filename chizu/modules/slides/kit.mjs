@@ -18,7 +18,7 @@ export function fitted(c, path, t, { x, y, w, h, size, ph = '點一下寫字', m
   if (!plain(t).trim()) { const hh = size * opts.line; return { el: text(path, '', { x, y, w, h: Math.min(h, hh) }, { size, ...o, ghost: true, ph }), h: hh, w: size * [...ph].length, empty: true }; }
   const got = fit([{ t }], { w, h, size, min, ...opts }), used = Math.min(h, got.h), lines = wrap(t, w, got.size, opts);
   const top = o.valign === 'middle' ? y + (h - used) / 2 : o.valign === 'bottom' ? y + h - used : y;
-  return { el: text(path, t, { x, y, w, h }, { ...o, size: got.size, over: got.over, fill: got.fill, shrink: got.r }), h: used, y: top, w: Math.max(...lines), last: lines.at(-1), size: got.size, over: got.over };
+  return { el: text(path, t, { x, y, w, h }, { ...o, size: got.size, over: got.over, shrink: got.r }), h: used, y: top, w: Math.max(...lines), last: lines.at(-1), size: got.size, over: got.over };
 }
 
 const SERIES = ['#f2b632', '#7f9fd1', '#e08d79', '#8fb573', '#a68fcf', '#69b3b0'];
@@ -26,7 +26,7 @@ const SERIES = ['#f2b632', '#7f9fd1', '#e08d79', '#8fb573', '#a68fcf', '#69b3b0'
 export function paletteOf(T, look = {}) {
   const base = T.colors, accent = isHex(look.accent) ? look.accent.toLowerCase() : base.accent, bg = isHex(look.bg) ? look.bg.toLowerCase() : base.bg, dark = contrast('#ffffff', bg) > 7, flip = dark !== (contrast('#ffffff', base.bg) > 7);
   const ink = flip ? (dark ? '#f6f2ea' : '#2f2a25') : readable(base.ink, bg, 7), sub = flip ? mix(ink, bg, 0.34) : readable(base.sub, bg, 4.5), [L, C, H] = toLch(accent);
-  const series = [accent, ...(base.series || SERIES).filter((x) => contrast(x, accent) > 1.12 || Math.abs(toLch(x)[2] - H) > 25)].slice(0, 6);
+  const series = [accent, ...(base.series || SERIES).filter((x) => contrast(x, accent) > 1.8 || Math.abs(toLch(x)[2] - H) > 25)].slice(0, 6);
   return {
     bg, ink, sub, dark, accent, on: inkOn(accent, base.onDark || '#2b2621', '#ffffff'), text: base.text && !look.accent && !look.bg ? base.text : readable(accent, bg, 4.5), faint: contrast(accent, bg) < 2.2, mark: readable(accent, bg, dark ? 3 : 1.7),
     soft: mix(bg, accent, dark ? 0.2 : 0.17), panel: flip || look.bg ? mix(bg, ink, 0.05) : base.panel, line: flip || look.bg ? mix(bg, ink, 0.16) : base.line,
@@ -40,4 +40,4 @@ export const tokenOf = (C, hex) => { if (!hex) return hex; const k = ['ink', 'ac
 export const each = (out, src, fn) => src.forEach((x, i) => { const at = out.length; fn(x, i); for (let k = at; k < out.length; k++) out[k].g = i; });
 /** 疊在顏色上的字用深的還是白的 */
 export const over = (fill, C) => inkOn(fill, C.dark ? '#201d19' : C.ink, '#ffffff');
-export { mix, readable, inkOn };
+export { mix, readable };

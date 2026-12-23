@@ -11,12 +11,18 @@ const LIST = [
   ['field', -YEAR, '10:24', 'hualien', ['an'], '縱谷的花開了', ['旅行'], true], ['train', -YEAR - 1, '09:02', 'hualien', [], '往花蓮的第一班車', ['旅行'], false], ['hill', -YEAR + 1, '06:10', 'hualien', [], '五點起床換來的', ['旅行'], false],
   ['gate', -YEAR * 2, '09:40', 'kyoto', ['zhe'], '第一次出國，在這裡走了兩小時', ['旅行', '京都'], true], ['wood', -YEAR * 2 + 1, '11:15', 'kyoto', [], '安靜到只聽得到自己走路', ['旅行', '京都'], false], ['snow', -YEAR * 2 + 40, '16:30', 'sapporo', ['an'], '晚餐前的小屋', ['旅行'], false]
 ];
-export async function albumSamples({ create, at, day, ids }) {
-  if (typeof document === 'undefined') return; ids.photo = {};
+const drawn = new WeakMap();
+/** 別的模組的範例也要用同一批照片。誰先跑到都一樣，只畫一次 → { sea: 照片物件, cat: … } */
+export function samplePhotos(ctx) { if (typeof document === 'undefined') return Promise.resolve({}); if (!drawn.has(ctx.ids)) drawn.set(ctx.ids, make(ctx)); return drawn.get(ctx.ids); }
+async function make({ create, at, ids }) {
+  const out = ids.photo = {};
   for (const [k, d, t, s, who, note, tags, fav] of LIST) {
     const pic = await sceneBlob(k), blobId = await blobs.put(pic.blob, { name: sceneNames[k] + '.jpg' }), pal = (await colorsOf(pic.canvas, 4).catch(() => [])).map((c) => c.hex);
-    ids.photo[k] = create('media', { title: sceneNames[k], mediaType: 'image', blobId, mime: 'image/jpeg', size: pic.blob.size, fileName: sceneNames[k] + '.jpg', icon: 'image', w: pic.w, h: pic.h, takenAt: at(d, t), pal, spot: { ...SPOT[s] }, people: who.filter((w) => ids[w]).map((w, i) => ({ id: ids[w], name: w === 'an' ? '小安' : '阿哲', ...(k === 'two' && { x: i ? 0.54 : 0.44, y: i ? 0.53 : 0.56 }) })), note, tags, pinned: fav });
+    out[k] = create('media', { title: sceneNames[k], mediaType: 'image', blobId, mime: 'image/jpeg', size: pic.blob.size, fileName: sceneNames[k] + '.jpg', icon: 'image', w: pic.w, h: pic.h, takenAt: at(d, t), pal, spot: { ...SPOT[s] }, people: who.filter((w) => ids[w]).map((w, i) => ({ id: ids[w], name: w === 'an' ? '小安' : '阿哲', ...(k === 'two' && { x: i ? 0.54 : 0.44, y: i ? 0.53 : 0.56 }) })), note, tags, pinned: fav });
   }
-  const pick = (...l) => l.map((k) => ids.photo[k].id);
-  create('photoalbum', { title: '出去走走', note: '每一次離開台北', items: pick('sea', 'two', 'noodle', 'city', 'field', 'hill', 'train', 'gate', 'wood', 'snow'), cover: ids.photo.sea.id, order: 1 }); create('photoalbum', { title: '家裡的事', items: pick('cat', 'desk', 'cake', 'rain'), cover: ids.photo.cat.id, order: 2 });
+  return out;
+}
+export async function albumSamples(ctx) {
+  const pic = await samplePhotos(ctx); if (!pic.sea) return; const pick = (...l) => l.map((k) => pic[k].id), { create } = ctx;
+  create('photoalbum', { title: '出去走走', note: '每一次離開台北', items: pick('sea', 'two', 'noodle', 'city', 'field', 'hill', 'train', 'gate', 'wood', 'snow'), cover: pic.sea.id, order: 1 }); create('photoalbum', { title: '家裡的事', items: pick('cat', 'desk', 'cake', 'rain'), cover: pic.cat.id, order: 2 });
 }

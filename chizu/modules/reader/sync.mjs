@@ -46,8 +46,10 @@ export async function exportMarks(bookId, { ids, folder, tags } = {}) {
   store.tx('匯出畫線', () => { if (b.noteId !== n.id) store.update(bookId, { noteId: n.id }); for (const m of all) if (m.noteOff) store.update(m.id, { noteOff: false }); if (again) { let blocks = n.blocks; for (const m of all) blocks = putMark(blocks, m); save(n, blocks); } }, { undo: false });
   return { noteId: n.id, added, total: all.length };
 }
+// 等眉批寫完、工具列收起來再說，不擋住正在按的地方
+const settled = async () => { for (let i = 0; i < 80 && document.querySelector('.mk-pop, .mk-bar'); i++) await new Promise((r) => setTimeout(r, 400)); };
 // 第一次在書裡畫線時自動開一則（設定裡可以關）
-async function begin(bookId) { if (making.has(bookId)) return; making.add(bookId); try { const r = await exportMarks(bookId); const { toast } = await import('../../core/ui.mjs'); toast('畫線會自己收進筆記', { icon: 'notebook-pen', action: { label: '不要存', run: () => { store.tx('不存進筆記', () => { store.update(bookId, { noteId: null, autoNote: false }); store.remove(r.noteId); }); } }, ms: 7000 }); } catch { /* 沒有可以匯出的就算了 */ } finally { making.delete(bookId); } }
+async function begin(bookId) { if (making.has(bookId)) return; making.add(bookId); try { const r = await exportMarks(bookId); const { toast } = await import('../../core/ui.mjs'); await settled(); toast('畫線會自己收進筆記', { icon: 'notebook-pen', action: { label: '不要存', run: () => { store.tx('不存進筆記', () => { store.update(bookId, { noteId: null, autoNote: false }); store.remove(r.noteId); }); } }, ms: 7000 }); } catch { /* 沒有可以匯出的就算了 */ } finally { making.delete(bookId); } }
 
 /** 資料變了就看一眼：畫線改了更新筆記，筆記改了更新畫線。比對內容，一樣就不動，所以不會兩邊互相一直改 */
 export function follow(e) {

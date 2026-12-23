@@ -18,6 +18,8 @@ const optional = (name) => import(`./${name}.mjs`).catch((e) => { console.warn('
 const [, , , , , , tools, backup] = await Promise.all(['ai', 'ai-crew', 'ai-media', 'notify', 'mail', 'media', 'tools', 'backup'].map(optional));
 // 應用連接的每個服務也是節點（service.*）
 await import('../../connect/index.mjs').catch((e) => console.warn('應用連接沒有載入', e));
+// 網頁有變動（web.changed）由剪藏模組提供
+await import('../../modules/clipper/watch.mjs').catch((e) => console.warn('網頁變動的觸發器沒有載入', e));
 
 export { watching, describe as describeOf, keysText, GITHUB_EVENTS } from './triggers.mjs';
 export { permInfo, hostOf } from './perms.mjs';

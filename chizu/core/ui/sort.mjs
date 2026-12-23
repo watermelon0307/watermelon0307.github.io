@@ -41,7 +41,9 @@ export function useSort(ref, opts) {
     const items = (l) => [...l.querySelectorAll('[data-id]')].filter((x) => x.closest('[data-list]') === l && x !== g?.item);
     const clear = () => { for (const l of lists()) { l.classList.remove('is-over'); items(l).forEach((i) => { i.style.transform = ''; }); } };
     const place = (x, y) => {
-      if (!g) return; const L = lists(), hit = L.find((l) => { const r = l.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 40 && y <= Math.max(r.bottom, r.top + 60) + 60; }) || g.list;
+      if (!g) return; const L = lists(), far = (l) => { const r = l.getBoundingClientRect(); return x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 40 && y <= Math.max(r.bottom, r.top + 60) + 60 ? Math.max(0, r.top - y, y - r.bottom) : Infinity; };
+      // 上下相疊的清單（分節）感應範圍會重疊：選最近的，指在哪一節裡面就是哪一節
+      const near = L.reduce((a, l) => (far(l) < far(a) ? l : a), L[0]), hit = near && far(near) < Infinity ? near : g.list;
       const horiz = hit.dataset.axis === 'x', wrap = hit.dataset.axis === 'grid', its = items(hit); let at = its.length;
       for (let i = 0; i < its.length; i++) { const r = g.rect.get(its[i]) || its[i].getBoundingClientRect(); const cx0 = r.left + r.width / 2, cy0 = r.top + r.height / 2; if (wrap ? (y < r.top || (y < r.bottom && x < cx0)) : horiz ? x < cx0 : y < cy0) { at = i; break; } }
       g.list = hit; g.index = at;

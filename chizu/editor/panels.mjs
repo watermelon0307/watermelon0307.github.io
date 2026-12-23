@@ -136,7 +136,8 @@ function LinkForm({ href = '', text, close }) {
 // 編輯時點到連結：打開、修改、拿掉
 export function linkMenu(s, el, e) {
   const href = el.dataset.href || el.getAttribute('href');
-  if (s.readOnly || e?.metaKey || e?.ctrlKey) return openHref(s, href, e);
+  // 從書和 PDF 摘下來的（帶著 mark=）：點了就回到原處，不用再選一次
+  if (s.readOnly || e?.metaKey || e?.ctrlKey || /^#\/.*[?&]mark=/.test(href)) return openHref(s, href, e);
   s.refresh();
   return aside(s, menu(el, [
     { label: '打開', icon: 'external-link', hint: href.replace(/^https?:\/\//, '').slice(0, 42), run: () => openHref(s, href, e) },

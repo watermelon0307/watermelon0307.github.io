@@ -73,6 +73,7 @@ const clamp = (n, lo, hi, dflt) => (Number.isFinite(+n) ? Math.min(hi, Math.max(
 export function newBlock(type, fields = {}) {
   if (!isBlockType(type)) {
     const { id, indent, content, ...rest } = fields || {};
+    if (/^ext\.[a-z0-9.-]+$/.test(type)) return { ...rest, id: id || newBlockId(), type, content: str(content), indent: clamp(indent, 0, MAX_INDENT, 0) };   // 外掛的區塊原樣留著，裝回來就能再用
     return newBlock('raw', { id, indent, format: String(type || ''), content: typeof content === 'string' && !Object.keys(rest).length ? content : JSON.stringify({ type, content, ...rest }) });
   }
   const b = { id: '', type, content: '', indent: 0, ...DEFAULTS[type]() };

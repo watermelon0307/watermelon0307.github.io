@@ -1,6 +1,6 @@
-// 從圖片、文件、信件和文字裡找日程。能在這台裝置讀的就在這裡讀完，不送出去；只有看圖、或按了「用 AI 再找一次」才會用到模型。
+// 從圖片、文件、信件和文字裡找日程。圖片、掃描的 PDF 也先在這台裝置上讀，不送出去；使用者按了「請芝芝看圖」或「用 AI 再找一次」才會用到模型。
 //
-// readFile(File, base) → { name, forms, text }　讀不了會丟出白話的錯誤；e.paste 表示可以改用貼上文字，e.setup 表示要先接上模型
+// readFile(File, base) → { name, forms, text }　讀不了會丟出白話的錯誤；e.paste 可以改用貼上文字，e.setup 要先接上模型，e.ask 可以改請芝芝看圖
 // readPassage(整段文字, base, { name, now }) → { name, forms, text }　　fromObject(筆記或待辦, base)　　askAI({ name, text, file }, base)
 import { calTz } from '../../../core/agenda.mjs';
 import { titleOf, kindInfo } from '../../../core/registry.mjs';

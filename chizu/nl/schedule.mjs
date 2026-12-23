@@ -41,6 +41,9 @@ function cutOut(parts, cuts) {
 }
 // 「訂餐廳」「借會議室」：地方是要處理的東西，不是要去的地點
 const USE_ONLY = R`^(?:借用|租借|使用|預[約訂定]|登記|保留|打掃|清潔|消毒|整理|維修|施工|裝潢)$`, FOR_PLACE = R`^[\s\ue001]*(?:要|去)?(?:訂|預[訂定約]|借|租|找|約|佈置|布置|裝潢)[\s\ue001]*(?:的|$)`;
+// 「能不能去決定於週五的天氣」：在說一件事要看另一件事，不是約在那天，整句留著當標題
+const RESTS_ON = R`(?:取決|決定)$`, HELD = R`^\s*(?:舉行|舉辦|召開|進行)?\s*$`;
+function restsOn({ parts }, text, key) { const i = parts.findIndex((p) => key[p.to] === '于' && RESTS_ON.test(key.slice(p.from, p.to))), last = parts.at(-1); return i >= 0 && parts[i + 1] && !HELD.test(key.slice(parts[i + 1].from, last.to)) ? piece(text, key, parts[0].from, last.to) : null; }
 function readContent(item, input) {
   const { text, key, plain, tight } = input, out = { location: null, participants: [], spans: [] };
   let parts = item.parts, meet = false;
@@ -55,7 +58,7 @@ function readContent(item, input) {
   for (const p of people) { const name = tight.raw(p.from, p.to).trim(); if (name && !out.participants.some((x) => x.name === name)) { out.participants.push({ name }); pushSpan(out.spans, text, 'participants', p.from, p.to); } }
   const titleOf = (list) => cleanTitle(list.map((p) => afterTime(piece(text, key, p.from, p.to), plain)), { timed: !!item.w, repeated: !!item.w?.repeat, asked: input.asked }), short = titleOf(parts);
   // 「會議室 B 借用」：只剩「借用」看不出是借什麼，地點留在標題裡
-  const cleaned = place && USE_ONLY.test(short.key) ? titleOf(item.parts) : short;
+  const cleaned = restsOn(item, text, key) || (place && USE_ONLY.test(short.key) ? titleOf(item.parts) : short);
   // 「幫我記一下，明天三點，謝謝」：沒說要做什麼，標題留空才會問
   const empty = isFiller(cleaned.key.replace(/\s/g, '')), day = item.w?.named;
   // 「12/31 跨年 22:00」：日期說過了，跨年就是這件事的名字

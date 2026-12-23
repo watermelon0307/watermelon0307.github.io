@@ -161,6 +161,7 @@ export function MonthPage({ k = monthKey(today()), query = {}, active, wide }) {
   usePlace({
     title: `記帳・${query.cat || query.day || monthName(k)}`,
     ids: [],
+    kinds: ['expense'],
     text: sum.out ? `${monthName(k)}花了 ${num(sum.out)}：${sum.cats.slice(0, 8).map((c) => `${c.name} ${num(c.value)}`).join('、')}` : ''
   });
   if (query.cat || query.day) return html`<${Part} k=${k} cat=${query.cat} day=${query.day} list=${list} />`;

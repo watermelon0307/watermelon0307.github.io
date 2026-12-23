@@ -41,13 +41,14 @@ function Reader({ id, src, query }) {
     setPos(m); if (!m.user) return; time.current?.touch(); const p = step.current, t = Date.now(); if (p.c === m.c && p.left > m.left) learnSpeed(book, p.left - m.left, (t - p.t) / 1000); step.current = { c: m.c, left: m.left, t };
     saver.current.m = m; clearTimeout(saver.current.t); saver.current.t = setTimeout(flush, 900);
   };
-  const turn = (d) => { setBar(false); if (!pager.current.turn(d) && d > 0 && book?.status !== 'done') finish(); }, flip = pos?.vertical ? -1 : 1;
+  const quietFind = () => { if (!side && find.hits.length) setFind({ q: find.q, hits: [] }); };
+  const turn = (d) => { setBar(false); quietFind(); if (!pager.current.turn(d) && d > 0 && book?.status !== 'done') finish(); }, flip = pos?.vertical ? -1 : 1;
   const jump = (c, o = 0, anchor, markId) => { const from = pager.current.here(); if (anchor) { const map = pack.chapters[c] && document.createElement('div'); map.innerHTML = pack.chapters[c].html; const to = map.querySelector(`[id="${CSS.escape(anchor)}"]`); if (to) { const r = document.createRange(); r.setStart(map, 0); r.setEndBefore(to); const box = document.createElement('div'); box.append(r.cloneContents()); box.querySelectorAll('rt, rp').forEach((x) => x.remove()); o = box.textContent.length; } } pager.current.go(c, o); setBack((b) => b || from); if (!docked) setSide(null); setBar(false); if (markId) flash(marks.find((m) => m.id === markId)?.at); };
   const flash = (a) => { if (!a) return; pager.current?.paint('flash', [a]); setTimeout(() => pager.current?.paint('flash', []), reduced.peek() ? 1200 : 1800); };
   live.current.tapped = (t) => {
     if (t.link) { const [ch, anchor] = t.link.split('#'), c = pack.chapters.findIndex((x) => x.id === decodeURIComponent(ch)); if (c >= 0) jump(c, 0, anchor && decodeURIComponent(anchor)); return; }
     if (t.mark) return openMark(t.mark.id, { anchor: { x: t.cx, y: t.cy } }); const edge = t.touch ? .3 : .1; if (pos?.paged && t.x < edge) return turn(-flip); if (pos?.paged && t.x > 1 - edge) return turn(flip);
-    if (t.touch) return setBar((b) => !b); clearTimeout(live.current.wait); live.current.wait = setTimeout(() => { if (getSelection()?.isCollapsed !== false) setBar((b) => !b); }, 230);
+    if (t.touch) { quietFind(); return setBar((b) => !b); } clearTimeout(live.current.wait); live.current.wait = setTimeout(() => { if (getSelection()?.isCollapsed !== false) setBar((b) => !b); }, 230);
   };
   useLayoutEffect(() => {
     const at = startAt(id, pack, query), p = pager.current = createPager(stage.current, { pack, image: src.image, at, onMove: (m) => live.current.moved(m), onTap: (t) => live.current.tapped(t), onDrag: (d) => { const v = Math.min(.75, Math.max(0, (lookOf(store.peek(id)).dim || 0) - d / 260)); setLook({ dim: Math.round(v * 100) / 100 }); } });
@@ -113,7 +114,7 @@ function Reader({ id, src, query }) {
       ${sel && html`<${SelectBar} at=${sel} onMark=${(t, c) => highlight(t, c)} onNote=${annotate} more=${more} />`}
       ${look.dim > 0 && html`<div class="rd-dim" style=${{ opacity: look.dim }} />`}
       ${side && !docked && html`<div class="rd-veil" onClick=${() => setSide(null)} /><div class="rd-drawer" role="dialog" aria-label="側欄">${panel({ onClose: () => setSide(null) })}</div>`}
-    </main>${side && docked && html`<aside class="rd-side">${panel({ onClose: () => setSide(null) })}</aside>`}</div>`;
+    </main>${side && docked && html`<aside class="rd-side">${panel({ onClose: () => { setSide(null); setFind({ q: find.q, hits: [] }); } })}</aside>`}</div>`;
 }
 const lookColor = () => settings.peek('reader.color', 'cheese');
 

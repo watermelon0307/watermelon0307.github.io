@@ -9,10 +9,15 @@ import { isLate } from '../../core/agenda.mjs';
 const nameOf = (list, id) => list.find((x) => x.id === id)?.name || '';
 const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
+// 要帶的東西：這個行程的準備事項裡還沒打勾的；是旅行出發那天的話，加上還沒裝進行李的
+function bringOf(e, date) {
+  const trip = e.tripId && store.peek(e.tripId), pack = trip?.props?.start === date ? trip.more?.pack || [] : [];
+  return [...new Set([...(e.checklist || []).filter((c) => !c.completed).map((c) => c.title), ...pack.filter((x) => !x.done).map((x) => (x.qty > 1 ? `${x.title} ${x.qty} 份` : x.title))].filter(Boolean))];
+}
 // 日程的某一次（agenda 的 occurrence）或日程物件
 export function eventRow(o) {
   const e = o.event || o, startAt = o.startAt || e.startAt, endAt = o.endAt || e.endAt, allDay = !!(o.allDay ?? e.allDay);
-  return clean({ id: e.id, key: o.key, title: titleOf(e), date: o.date || dateOf(startAt), startAt, endAt, start: allDay ? '' : timeOf(startAt) || '', end: allDay || !endAt ? '' : timeOf(endAt) || '', allDay, location: typeof e.location === 'string' ? e.location : e.location?.name || e.location?.title || '', category: e.category || 'other', categoryName: catName(e.category), people: (e.participants || []).map((p) => p.name || store.peek(p.personId || p)?.title || (typeof p === 'string' ? p : '')).filter(Boolean), note: e.description || '', link: e.url || '', status: e.status, url: routeOf(e) });
+  return clean({ id: e.id, key: o.key, title: titleOf(e), date: o.date || dateOf(startAt), startAt, endAt, start: allDay ? '' : timeOf(startAt) || '', end: allDay || !endAt ? '' : timeOf(endAt) || '', allDay, location: typeof e.location === 'string' ? e.location : e.location?.name || e.location?.title || '', category: e.category || 'other', categoryName: catName(e.category), people: (e.participants || []).map((p) => p.name || store.peek(p.personId || p)?.title || (typeof p === 'string' ? p : '')).filter(Boolean), note: e.description || '', link: e.url || '', bring: bringOf(e, o.date || dateOf(startAt)), status: e.status, url: routeOf(e) });
 }
 export const eventLine = (r) => `${r.allDay ? '整天' : fmtRange(r.startAt, r.endAt)}　${r.title}${r.location ? `（${r.location}）` : ''}`;
 

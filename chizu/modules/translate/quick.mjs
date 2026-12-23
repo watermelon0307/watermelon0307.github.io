@@ -23,7 +23,8 @@ export function openTranslate({ text, apply, anchor } = {}) { const t = String(t
 /** 現在畫面上選了什麼：輸入框、編輯器、一般文字都認得 */
 export async function currentSelection() {
   const el = document.activeElement; if (el && /^(TEXTAREA|INPUT)$/.test(el.tagName) && el.type !== 'password' && el.selectionEnd > el.selectionStart) { const a = el.selectionStart, b = el.selectionEnd, old = el.value; return { text: old.slice(a, b), apply: el.readOnly ? undefined : (t) => { if (!el.isConnected || el.value !== old) throw new Error('原本的內容已經變了，這次沒有取代。'); el.focus(); el.setRangeText(t, a, b, 'end'); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, anchor: el }; }
-  const { place } = await import('../../ai/context.mjs'), at = place.peek(); if (at?.text && at.apply) return { text: at.text, apply: at.apply }; const sel = getSelection(), text = String(sel || '').trim(); return text ? { text, anchor: sel.rangeCount ? spot(sel.getRangeAt(0)) : undefined } : at?.text ? { text: at.text } : null;
+  const sel = getSelection(), text = String(sel || '').trim(); if (text) return { text, anchor: sel.rangeCount ? spot(sel.getRangeAt(0)) : undefined };   // 編輯器裡的字要取代，用它自己的選單
+  const { placeText } = await import('../../ai/context.mjs'), all = placeText(); return all ? { text: all } : null;
 }
 export const spot = (range) => { const list = range.getClientRects(), r = list[list.length - 1] || range.getBoundingClientRect(); return { x: r.right, y: r.bottom + 6 }; };
 export async function translateSelection() { const s = await currentSelection(); s ? openTranslate(s) : openText(); }

@@ -47,5 +47,5 @@ function Daily({ petId, close }) {
 export const openReminders = () => sheet(() => html`<${Prefs} />`, { title: '寵物的提醒', size: 's' });
 function Prefs() {
   const [, tick] = useState(0), put = (k, v) => { settings.set(k, v); tick((n) => n + 1); }, row = (k, label, hint, def) => html`<div class="lf-full"><${Field} label=${label} hint=${hint} row><${Toggle} on=${settings.get(k, def)} label=${label} onChange=${(v) => put(k, v)} /></${Field}></div>`;
-  return html`<div class="lf-form">${row('pets.remind', '疫苗、驅蟲快到的時候', '前一週和當天各說一次', true)}${row('pets.remindMed', '該吃藥的時候', '用藥紀錄上寫的時間', true)}${row('pets.remindDaily', '每天的事', '吃飯、散步，有寫時間的才提醒', false)}<div class="lf-full"><${Field} label="疫苗、驅蟲幾點說"><${TimeField} value=${settings.get('pets.remindAt', '10:25')} label="提醒時間" onChange=${(v) => v && put('pets.remindAt', v)} /></${Field}></div></div>`;
+  return html`<div class="lf-form">${row('pets.remind', '疫苗、驅蟲快到的時候', '前一週和當天各說一次', true)}${row('pets.remindMed', '該吃藥的時候', '用藥紀錄上寫的時間', true)}${row('pets.remindStock', '飼料、貓砂快用完的時候', '只說一次，剩幾天說可以在用品裡改', true)}${row('pets.remindDaily', '每天的事', '吃飯、散步，有寫時間的才提醒', false)}<div class="lf-full"><${Field} label="疫苗、驅蟲、用品幾點說"><${TimeField} value=${settings.get('pets.remindAt', '10:25')} label="提醒時間" onChange=${(v) => v && put('pets.remindAt', v)} /></${Field}></div></div>`;
 }

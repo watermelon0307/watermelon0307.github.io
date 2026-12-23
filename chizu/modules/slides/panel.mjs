@@ -1,6 +1,6 @@
 // 右邊的設定（手機是從下面升起來的一頁）：版型、主題、動畫、內容。每個選項都用現在這一張直接畫給你看。
 import { html, useMemo } from '../../core/lib.mjs';
-import { IconBtn, Seg, Field, Input, Options, Slider, ColorDots, ColorField, Select, toast, cx, Icon } from '../../core/ui.mjs';
+import { IconBtn, Seg, Field, Input, Options, Slider, ColorDots, ColorField, Select, toast, cx } from '../../core/ui.mjs';
 import { store } from '../../core/store.mjs';
 import { userFonts } from '../../core/fonts.mjs';
 import { LAYOUTS, newSlide, unseen, norm, slim, ratioOf } from './model.mjs';
@@ -50,4 +50,3 @@ export function Panel({ ed, bare }) {
   if (bare) return body;
   return html`<aside class="sl-panel" aria-label="設定"><header><${Seg} block value=${ed.tab} onChange=${ed.setTab} options=${TABS} /><${IconBtn} n="x" size="s" label="關掉" onClick=${() => ed.setTab('')} /></header><div class="sl-panel-s">${body}</div></aside>`;
 }
-export { Icon };

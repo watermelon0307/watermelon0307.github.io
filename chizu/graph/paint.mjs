@@ -179,6 +179,11 @@ export class Painter {
     const { scene, paints, theme } = f, x = this.px[i], y = this.py[i], r = this.pr[i], t = paints.list[paints.index[i]], lone = scene.lone[i], edge = clamp(r * 0.09, 1.3, 2.6), icon = scene.nodes[i].icon;
     const disc = (cx, cy, q, color) => { pen.fillStyle = color; pen.beginPath(); pen.arc(cx, cy, q, 0, TAU); pen.fill(); };
     disc(x, y, r, lone ? t.paleRim[k] : t.rim[k]); disc(x, y, r - edge, lone ? t.pale[k] : icon && r >= 10.5 ? t.face[k] : t.fill[k]);
+    const pic = scene.nodes[i].picture;
+    if (pic && r >= 8 && pen.clip && pen.drawImage) {          // 有照片就放照片（角色、人物）；圖偏高時取上面一點，臉才在中間
+      const w = pic.naturalWidth || pic.width, h = pic.naturalHeight || pic.height, q = Math.min(w, h), d = r - edge; if (!q) return;
+      pen.save(); pen.beginPath(); pen.arc(x, y, d, 0, TAU); pen.clip(); pen.drawImage(pic, (w - q) / 2, (h - q) * 0.12, q, q, x - d, y - d, d * 2, d * 2); pen.restore(); return;
+    }
     if (icon && r >= 10.5) drawIcon(pen, icon, x, y, r * 1.12, t.glyph[k], theme);
   }
   // 選到、指到、搜尋到、固定住、剛長出來

@@ -104,6 +104,7 @@ function nameAll(list) {
       legacy ||= guessLegacy(...list.map((x) => x.raw));      // 同一個壓縮檔裡編碼都一樣，全部的檔名一起猜比較準
       e.name = new TextDecoder(legacy).decode(e.raw);
     }
+    if (/(^|[\\/])\.\.([\\/]|$)|^[\\/~]|^[A-Za-z]:|\\/.test(e.name)) e.odd = e.name;   // 原本想跑到外面的檔名：照樣改成安全的，要不要收由用的人決定
     e.name = safePath(e.name);
     e.dir = e.name.endsWith('/');
     delete e.raw; delete e.unicode;

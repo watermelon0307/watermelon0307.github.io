@@ -1,0 +1,24 @@
+{
+ "id": "deepwiki",
+ "name": "DeepWiki",
+ "version": "1.0.0",
+ "author": "芝芝",
+ "icon": "book-marked",
+ "chizu": ">=1.0.0",
+ "desc": "問公開的 GitHub 專案在做什麼、怎麼用。",
+ "home": "https://deepwiki.com",
+ "permissions": [
+  {
+   "id": "net:mcp.deepwiki.com",
+   "why": "把你問的問題和專案名稱送過去查"
+  }
+ ],
+ "mcp": [
+  {
+   "id": "deepwiki",
+   "name": "DeepWiki",
+   "desc": "讀公開 GitHub 專案的說明文件，不用帳號",
+   "url": "https://mcp.deepwiki.com/mcp"
+  }
+ ]
+}

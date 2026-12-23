@@ -22,6 +22,6 @@ defineModule({
     tool('read_slides', '看一份簡報', '讀出每一張的版型、標題、重點和備註', 'read', { deck: deckId, at: { type: 'number', description: '只看第幾張' } }, []),
     tool('export_slides', '匯出簡報', '存成 PowerPoint（.pptx）、單一網頁檔、圖片或 Markdown。PDF 會打開列印視窗', 'read', { deck: deckId, format: { type: 'string', enum: ['pptx', 'pdf', 'html', 'png', 'md'] } }, ['format'], { brief: (a) => `把簡報匯出成 ${String(a.format).toUpperCase()}` })
   ],
-  templates: () => import('./templates.mjs').then((m) => m.list), onBoot: () => import('./block.mjs'),
+  templates: () => import('./templates.mjs').then((m) => m.list), blocks: () => import('./block.mjs'),
   samples: async ({ create }) => { const [{ sampleDeck }, { metaOf }] = await Promise.all([import('./sample.mjs'), import('./model.mjs')]), d = sampleDeck(); create('slides', { ...d, ...metaOf(d.slides) }); }
 });

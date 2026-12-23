@@ -3,7 +3,7 @@ import { html, useState, useRef, useLayoutEffect, useMemo, signal } from '../../
 import { Icon, IconBtn, menu, popover, Slider, Stepper, Seg, Field, ColorField, cx, toast } from '../../core/ui.mjs';
 import { buildSnap, snapMove, snapResize } from '../../canvas/snap.mjs';
 import { contextOf, textHeight, freeEl } from './scene.mjs';
-import { norm, slim, elId, ratioOf, item, layoutOf } from './model.mjs';
+import { norm, slim, elId, ratioOf, item } from './model.mjs';
 import { colorOf, tokenOf } from './kit.mjs';
 import { pickPictures, storePicture } from './pics.mjs';
 import { pickFiles } from '../../core/ui.mjs';
@@ -123,4 +123,3 @@ const LineField = ({ ed, ids }) => { const [e, set] = useFirst(ed, ids), put1 = 
 const StepField = ({ ed, ids }) => { const [e, set] = useFirst(ed, ids); return html`<div class="sl-pop"><${Field} label="第幾步出現" hint="0 是一開始就在。播放時按一下多出現一步。"><${Stepper} value=${e.b || 0} min=${0} max=${20} onChange=${(b) => { set({ ...e, b }); ed.change((s) => slim({ ...s, build: 'each', els: s.els.map((x) => (ids.includes(x.id) ? { ...x, b: b || undefined } : x)) }), { label: '出現順序', merge: 'slides:step:' + ids.join() }); }} /></${Field}></div>`; };
 /** 被鎖住的東西列出來解鎖，不然點不到 */
 export const unlockAll = (ed) => edit(ed, els(ed).filter((e) => e.lock).map((e) => e.id), ({ lock, ...e }) => e, '解除鎖定');
-export { layoutOf };
