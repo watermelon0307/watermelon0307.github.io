@@ -15,8 +15,9 @@ import {validGarden,validPlants} from './garden-model.mjs';
 const date=s=>typeof s==='string'&&Number.isFinite(Date.parse(s));
 const changed=(a,b)=>JSON.stringify(a)!==JSON.stringify(b);
 const check=(ok,code='BAD_VIEW')=>{if(!ok)throw fault(code);};
+const capacity=n=>n===undefined?8:n===8||n===16?n:0;
 const room=r=>r&&id(r.room)&&validPlants(r.myPlants)&&typeof r.name==='string'&&r.name.length<=100&&typeof r.host==='boolean'&&
-  (r.outing===undefined||r.outing&&id(r.outing.id)&&date(r.outing.until)&&typeof r.outing.asName==='string'&&
+  (r.outing===undefined||r.outing&&capacity(r.outing.capacity)>0&&id(r.outing.id)&&date(r.outing.until)&&typeof r.outing.asName==='string'&&
     r.outing.asName.length<=128&&typeof r.outing.badge==='string'&&/^[a-f0-9]{64}$/.test(r.outing.badge)&&typeof r.outing.inside==='boolean'&&valid(r.outing.generation,1000000));
 const relay=(q,at)=>q&&id(q.id)&&valid(q.job,17)&&jobs[q.job].source===near(at)&&date(q.until)&&
   Array.isArray(q.pattern)&&q.pattern.length===4&&q.pattern.every(x=>valid(x,3))&&new Set(q.pattern).size===4;
@@ -33,7 +34,7 @@ const adapter={topic:'coast',code:'LINK_COAST',private:true};
 export class Outing extends LinkRoom{
   constructor(link,current,notify){
     super(link,current,notify,null,adapter);
-    this.rooms=[];this.poll=true;this.target={};
+    this.rooms=[];this.maxCapacity=8;this.poll=true;this.target={};
   }
   reset(){
     clearTimeout(this.cutoff);
@@ -50,7 +51,7 @@ export class Outing extends LinkRoom{
   wake(delay){
     // Coalesce bursts of movement from a full group, preserving the first
     // scheduled refresh. Never throttle a foreground command.
-    const cooldown=this.seat&&this.lastRead?this.lastRead+200-performance.now():0;
+    const cooldown=this.seat&&this.lastRead?this.lastRead+(this.seat.capacity===16?350:200)-performance.now():0;
     super.wake(Math.max(delay||0,cooldown));
   }
   schedule(){
@@ -74,7 +75,10 @@ export class Outing extends LinkRoom{
     const start=performance.now(),r=await this.rpc('list');
     check(r.plan===cityPlan,'PLAN');
     check(r.me===this.me&&date(r.now)&&Array.isArray(r.rooms)&&r.rooms.every(room));
-    const update=changed(r.rooms,this.rooms)||this.error||!this.anchor;
+    const max=capacity(r.maxCapacity);
+    check(max>0&&r.rooms.every(row=>!row.outing||capacity(row.outing.capacity)<=max));
+    const update=changed(r.rooms,this.rooms)||this.maxCapacity!==max||this.error||!this.anchor;
+    this.maxCapacity=max;
     this.rooms=r.rooms;this.anchor=serverAnchor(Date.parse(r.now),start);this.error=null;
     if(update)this.notify('list');
   }
@@ -85,12 +89,16 @@ export class Outing extends LinkRoom{
       date(r.now)&&date(r.lease)&&date(r.start)&&date(r.until)&&Date.parse(r.lease)<=Date.parse(r.until)&&
       valid(r.seq,1000000)&&r.seq>=(prev?.seq||0)&&(r.seq===0?r.nonce===null:id(r.nonce))&&
       typeof r.cursor==='string'&&/^[0-9a-f]{64}$/.test(r.cursor));
+    // The ceiling belongs to this consent and this immutable outing.
+    // A roster or an unchanged-state reply cannot enlarge it.
+    check(capacity(q.capacity)>0&&(r.capacity===undefined||r.capacity===capacity(q.capacity)));
+    r={...r,capacity:capacity(q.capacity)};
     if(r.same){
       check(prev&&r.cursor===prev.cursor&&!act);
       r={...r,players:prev.players,done:prev.done,gallery:prev.gallery,harbor:prev.harbor,meet:prev.meet,garden:prev.garden};
     }else{
       check(bayValid(r.harbor),'PLAN');
-      check(Array.isArray(r.players)&&r.players.length>=1&&r.players.length<=8&&
+      check(Array.isArray(r.players)&&r.players.length>=1&&r.players.length<=r.capacity&&
         r.players.every(p=>player(p,r))&&new Set(r.players.map(p=>p.id)).size===r.players.length&&
         r.players.some(p=>p.id===this.me)&&valid(r.done,262143)&&galleryValid(r.gallery)&&validMeet(r)&&validGarden(r));
     }
@@ -233,15 +241,17 @@ export class Outing extends LinkRoom{
       check(row()&&!row().myPlants?.some(p=>p[2]===mark),'UNCERTAIN');
     });
   }
-  manage(r,closing=false){
+  manage(r,closing=false,limit=8){
     return this.write(async()=>{
       check(!this.seat&&r.host&&this.rooms.some(x=>!changed(x,r)),'LINK_COAST_STALE');
       if(closing){
         const out=await this.rpc('close',{p_actor:this.me,p_id:r.outing.id,p_confirm:true});
         check(out.closed===true);
       }else{
-        const out=await this.rpc('create',{p_actor:this.me,p_room:r.room,p_nonce:uuid(),p_plan:cityPlan,p_confirm:true});
-        check(id(out.id)&&out.room===r.room);
+        check(!r.outing&&(limit===8||limit===16&&this.maxCapacity===16),'LINK_COAST_STALE');
+        const out=await this.rpc('create',{p_actor:this.me,p_room:r.room,p_nonce:uuid(),p_plan:cityPlan,p_confirm:true,
+          ...(limit===16?{p_capacity:limit}:{})});
+        check(id(out.id)&&out.room===r.room&&capacity(out.capacity)===limit);
       }
       await this.readRooms();
     });
@@ -250,10 +260,12 @@ export class Outing extends LinkRoom{
     return this.write(async()=>{
       check(!this.seat&&appearance(face)&&r.outing&&!r.outing.inside&&
         this.rooms.some(x=>!changed(x,r)),'LINK_COAST_STALE');
+      const limit=capacity(r.outing.capacity);
+      check(limit>0&&limit<=this.maxCapacity,'LINK_COAST_PLAN');
       const start=performance.now();
-      const q=this.seat={id:r.outing.id,sid:uuid(),generation:r.outing.generation+1,room:r.room,name:r.name};
+      const q=this.seat={capacity:limit,id:r.outing.id,sid:uuid(),generation:r.outing.generation+1,room:r.room,name:r.name};
       const state=await this.rpc('enter',{...ownArgs(q),p_actor:this.me,p_generation:q.generation-1,
-        p_face:face.slice(),p_confirm:true,p_plan:cityPlan,p_badge:r.outing.badge});
+        p_face:face.slice(),p_confirm:true,p_plan:cityPlan,p_badge:r.outing.badge,...(limit===16?{p_capacity:limit}:{})});
       this.accept(state,start);
     });
   }
