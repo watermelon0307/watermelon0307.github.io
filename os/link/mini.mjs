@@ -65,6 +65,18 @@ export default function (X) {
     const text = m.kind === 'text' && !m.meta?.to_guest ? String(m.body || '').replace(/\s+/g, ' ').trim() : ''; if (!text || !m.id || m.pending || m.recalled || C.info?.kind === 'direct' && C.info.peer && !C.info.peer.friend) return;
     push('轉成待辦', async () => { try { await (await import('../mini/todo-from.mjs')).toTodo(X, C, m, text); } catch (e) { X.fail(e); } }, { id: 'todo', icon: 'circle-check' });
   });
+  // 長按一則訊息：收進共同記憶（先開好寫的那一頁，大家簽名才算收進去）
+  X.menu(({ C, m, push }) => {
+    const text = m.kind === 'text' && !m.meta?.to_guest ? String(m.body || '').trim() : '', pic = m.kind === 'image' || m.kind === 'asset' && /^image\//.test(m.meta?.mime || '');
+    if (m.room !== C.id || !m.id || m.pending || m.recalled || !(text || pic) || C.info?.kind === 'direct' && C.info.peer && !C.info.peer.friend) return;
+    push('收進共同記憶', async () => {
+      try {
+        let photo = null; if (pic) { const [{ bytesOf }, { shrink }] = await Promise.all([import('../mini/keep.mjs'), import('../social/media.mjs')]); photo = (await shrink(await bytesOf(X, m), { side: 1440 })).data; }
+        const d = new Date(m.at || Date.now()), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        X.mini('memory', null, (a) => a.keep({ p: m.sender, day, text, pic: photo }));
+      } catch (e) { X.fail(e); }
+    }, { id: 'memory', icon: 'heart-handshake' });
+  });
   // 長按一則訊息：存到這個聊天室的筆記、收藏夾或檔案庫
   X.menu(({ C, m, push }) => {
     if (m.room !== C.id || m.pending || m.recalled || !m.id || !(m.kind === 'text' && m.body && !m.meta?.to_guest || m.kind === 'image' || m.kind === 'asset') || C.info?.kind === 'direct' && C.info.peer && !C.info.peer.friend) return;

@@ -54,7 +54,7 @@ function book(app, item) {
     const pass = async () => { const x = s.get(cur); const t = await app.stage.ask({ title: '先不收', placeholder: '原因（可不填）', max: 80, ok: '送出' }); if (t == null || !x) return; await s.mark(x.id, 'pass', t ? { t } : true).catch(failed); };
     const unsign = async (x) => { if (await app.stage.confirm({ title: '收回簽名？', text: kept(x) ? '這一頁會退回提議，等你重新簽名。' : '其他人的簽名會留著。', ok: '收回' })) await s.mark(x.id, 'agree', null).catch(failed); };
     const undo = async (x) => { try { await s.drop(x.id); app.toast('已撤回', { action: { label: '復原', run: () => s.restore(x.id).then(() => goto(x.id), failed) } }); } catch (e) { failed(e); } };
-    const compose = async (o) => { const id = await write(app, o); if (id) { v.redraw.now(); goto(id, false); } };
+    const compose = async (o) => { const id = await write(app, o); if (id) { v.redraw.now(); goto(id, false); } return id; };
     app.keep = (quote) => compose({ quote });
     const past = async (x) => { try { const list = await s.past(x.id); if (!list.length) { app.toast('沒有更早的版本'); return; } app.stage.sheet({ title: '以前的版本', body: h('div.mem-past', list.map((o) => h('article', h('h3', { 'data-no-hans': '' }, o.title), o.body && h('p', o.body), h('small', who(app, o.editor), h('span.mk-num', dots(o.at)))))) }); } catch (e) { failed(e); } };
     const menu = (e, x) => { const mine = x.author === app.me, off = locked(app); app.stage.menu(e.currentTarget, [
@@ -110,7 +110,7 @@ function book(app, item) {
     const cover = (pages, loose) => { const todo = loose.filter((x) => mineToSign(app, x)), r = app.room, from = pages.length ? Math.min(...pages.map(keptAt)) : 0; return h('article.mem-leaf.cover', { key: 'cover', 'aria-label': '封面' },
       h('i.mem-thread', { 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')),
       h('div.mem-label', h('h2', tall('共同記憶'))),
-      h('div.mem-of', r.direct ? r.info.members.map((m) => h('b', { key: m.id }, name(r.nameOf(m.id)))) : [h('b', name(r.title)), h('span', r.info.members.length + ' 人')]),
+      h('div.mem-of', r.direct ? [...r.map.values()].map((m) => h('b', { key: m.id }, name(r.nameOf(m.id)))) : [h('b', name(r.title)), h('span', r.info.members.length + ' 人')]),
       h('p.mem-sum', pages.length ? [h('b.mk-num', String(pages.length)), ' 頁', h('span', '始於 ', h('i.mk-num', dots(from)))] : (r.direct ? '兩人' : '全員') + '都簽名才收錄'),
       todo.length > 0 && h('button.mem-slip', { onclick: () => goto(todo[0].id) }, todo.length + ' 頁等你簽名', icon('chevron-right'))); };
     const toc = (pages) => {

@@ -11,13 +11,13 @@ export const kindOf = (x) => (KIND[x.data?.t] ? x.data.t : 'past');
 const HINT = { promise: ['我們說好', '補充說明'], past: ['那天發生的事', '還記得什麼'], like: ['喜歡什麼', '補充說明'], day: ['這天是什麼日子', '補充說明'] };
 const line = (t) => t.replace(/\s+/g, ' ').trim();
 
-/** 開一頁來寫。x＝改這一頁；quote＝從聊天收進來的 { p, day, text }。回傳寫好的那一頁的編號 */
+/** 開一頁來寫。x＝改這一頁；quote＝從聊天收進來的 { p, day, text, pic, pics, from }（pic＝照片的 data URL；pics＝已經在共享空間的照片；from＝從哪個願望來的）。回傳寫好的那一頁的編號 */
 export async function write(app, { x = null, quote = null } = {}) {
   const s = app.store, r = app.room, box = cache('memory.draft.' + r.id), old = !x && !quote ? box.get() : null, long = quote && [...quote.text].length > 60;
   const f = x ? { t: kindOf(x), title: x.title, body: x.body, day: x.data.day || '', whose: x.data.whose || '', who: x.data.who || [], quote: x.data.quote || null }
-    : quote ? { t: 'past', title: long ? '' : line(quote.text), body: long ? quote.text.slice(0, 2000) : '', day: quote.day, whose: '', who: [], quote: { p: quote.p, day: quote.day, text: quote.text.slice(0, 300) } }
+    : quote ? { t: 'past', title: long ? '' : line(quote.text), body: long ? quote.text.slice(0, 2000) : '', day: quote.day, whose: '', who: [], quote: quote.text && quote.p ? { p: quote.p, day: quote.day, text: quote.text.slice(0, 300) } : null }
       : { t: 'promise', title: '', body: '', day: '', whose: '', who: [], quote: null, ...old };
-  const shots = new Shots(x?.data.pics, 6); let sent = false, wrong = '';
+  const shots = new Shots(x?.data.pics || quote?.pics, 6); if (quote?.pic) shots.list.push({ data: quote.pic, name: '照片.jpg' }); let sent = false, wrong = '';
   const v = app.push((v) => {
     v.title(x ? '修改' : '寫一頁'); v.el.classList.add('mem-form');
     const keep = () => { if (!x && !quote && !sent) box.set(f.title || f.body ? { ...f, quote: null } : null); };
@@ -27,7 +27,7 @@ export async function write(app, { x = null, quote = null } = {}) {
       const title = line(f.title), body = f.body.trim(); wrong = !title ? '先寫一句話' : f.t === 'day' && !isDay(f.day) ? '選一下日期' : ''; if (wrong) { v.redraw(); return; }
       let mine = true; if (!x) { mine = myInk() || (prefs.peek('memory.typed') ? true : await signPad(app.stage)); if (!mine) return; if (mine === true) prefs.set('memory.typed', true); }
       const pics = await shots.up(r.id), dated = f.t === 'past' || f.t === 'day';
-      const data = { t: f.t, day: dated && f.day ? f.day : null, whose: f.t === 'like' && f.whose ? f.whose : null, pics: pics.length ? pics : null, who: !r.direct && f.who.length ? f.who : null, quote: f.quote };
+      const data = { t: f.t, day: dated && f.day ? f.day : null, whose: f.t === 'like' && f.whose ? f.whose : null, pics: pics.length ? pics : null, who: !r.direct && f.who.length ? f.who : null, quote: f.quote, ...(quote?.from && { from: quote.from }) };
       try {
         if (x) { await s.save(x.id, { title, body, data }); if (myInk() && marks(s.get(x.id), 'agree').some((m) => m.p === app.me && m.v === true)) s.mark(x.id, 'agree', myInk()).catch(() => {}); }   // 改內容＝我重新簽過，換成手寫的那個
         else { const p = s.add('memory', { title, body, data }); const id = p.id; await p; if (mine !== true) s.mark(id, 'agree', mine).catch(() => {}); sent = true; box.set(null); v.close(id); return; }
@@ -40,7 +40,7 @@ export async function write(app, { x = null, quote = null } = {}) {
       h('div.mem-paper', { key: 'paper' },
         area({ key: 'title', value: f.title, max: 120, rows: 1, tall: 300, placeholder: HINT[f.t][0], label: '這一頁的話', oninput: change('title') }),
         area({ key: 'body', value: f.body, max: 2000, rows: 4, tall: 420, placeholder: HINT[f.t][1], label: '補充', oninput: change('body') }),
-        f.quote && h('blockquote.mem-quote', { key: 'quote' }, h('p', { 'data-no-hans': '' }, f.quote.text), h('footer', name(r.nameOf(f.quote.p)), h('span.mk-num', dots(f.quote.day)))),
+        f.quote && f.quote.text !== f.title && f.quote.text !== f.body && h('blockquote.mem-quote', { key: 'quote' }, h('p', { 'data-no-hans': '' }, f.quote.text), h('footer', name(r.nameOf(f.quote.p)), h('span.mk-num', dots(f.quote.day)))),
         shotRow(app, shots, () => v.redraw())),
       wrong && h('p.mem-wrong', { key: 'wrong', role: 'alert' }, wrong),
       (f.t === 'past' || f.t === 'day') && h('label.mem-opt', { key: 'day' }, h('span', '日期'), input({ type: 'date', value: f.day, onchange: change('day'), label: '日期' })),

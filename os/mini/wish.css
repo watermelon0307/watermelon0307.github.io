@@ -1,0 +1,33 @@
+/* 願望牆：一排一排的短籤，直書，掛在一條線上。類別 wi-。 */
+.wi-wall { padding: 20px 0 24px; }
+.wi-row { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 14px; min-height: 292px; padding: 0 16px 18px; } .wi-row::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--ink3); opacity: .55; }
+.wi-tag { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; width: var(--w); height: 236px; margin-top: var(--s); padding: 16px 0 10px; text-align: left; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--shadow); }
+.wi-tag::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 1px; height: var(--s); background: var(--ink3); opacity: .55; }
+.wi-tag.all { background: color-mix(in srgb, var(--acc) 24%, var(--solid)); }
+.wi-tag > b { writing-mode: vertical-rl; height: calc(var(--n) * 20.4px + 1px); max-height: 186px; font: 600 18px/31px var(--serif); letter-spacing: 2.4px; overflow-wrap: anywhere; overflow: hidden; }
+.wi-tag > small { display: flex; align-items: center; gap: 2px; max-width: calc(100% - 8px); margin-top: auto; font-size: 12px; line-height: 1.4; color: var(--ink2); white-space: nowrap; } .wi-tag > small > bdi { overflow: hidden; text-overflow: ellipsis; } .wi-tag > small > i { flex: none; font-style: normal; }
+.wi-first { padding-top: 6vh; text-align: center; } .wi-first .wi-row { gap: 22px; } .wi-first h2 { margin-top: 12px; font: 600 23px/1.5 var(--serif); letter-spacing: .06em; }
+.wi-none { padding: 18vh 24px; text-align: center; font: 500 17px/1.6 var(--serif); color: var(--ink2); } .wi-more { margin: 4px 20px 24px; }
+
+/* 印章 */
+.wi-stamp { --seal: #A8483C; position: absolute; display: grid; place-content: center; justify-items: center; width: 82px; height: 82px; border-radius: 50%; color: var(--seal); border: 1.5px solid currentColor; transform: rotate(-9deg); background: color-mix(in srgb, var(--solid) 86%, transparent); } html.wk-night .wi-stamp { --seal: #DE8E80; }
+.wi-stamp::after { content: ""; position: absolute; inset: 3px; border: 1px solid currentColor; border-radius: 50%; opacity: .5; }
+.wi-stamp > small { font: 600 11px/1.3 var(--serif); letter-spacing: .12em; } .wi-stamp > small.mk-num { font: 400 12.5px/1.1 var(--latin); letter-spacing: .06em; } .wi-stamp > b { font-size: 22px; font-weight: 500; line-height: 1.05; }
+.wi-stamp.fresh { animation: wi-stamp .34s var(--ease) both; } @keyframes wi-stamp { from { opacity: 0; transform: rotate(-9deg) scale(1.7); } }
+
+/* 做到了的 */
+.wi-kept { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; padding: 20px 20px 24px; }
+.wi-done { position: relative; display: flex; flex-direction: column; aspect-ratio: 3 / 4; padding: 8px 8px 0; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--shadow); }
+.wi-done > .so-pic { flex: 1; width: 100%; border-radius: 0; } .wi-done > .so-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .wi-done > b { flex: none; padding: 9px 4px 11px; font: 600 15px/1.5 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wi-done.pic > .wi-stamp { right: 14px; bottom: 54px; } .wi-done.txt > .v { writing-mode: vertical-rl; align-self: flex-end; max-height: calc(100% - 22px); max-width: 100%; padding: 12px 8px; font: 600 18px/1.8 var(--serif); letter-spacing: .12em; overflow: hidden; } .wi-done.txt > .wi-stamp { left: 14px; bottom: 16px; }
+
+/* 一條 */
+.wi-one { position: relative; display: flex; justify-content: center; } .wi-one::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--ink3); opacity: .55; }
+.wi-tag.big { height: 380px; padding: 28px 0 24px; } .wi-tag.big > b { height: calc(var(--n) * 32px + 1px); max-height: 326px; font-size: 27px; line-height: 44px; letter-spacing: 5px; } .wi-tag.big i { font-style: normal; color: var(--ink3); }
+.wi-one > .wi-stamp { left: calc(50% + 8px); bottom: 20px; width: 104px; height: 104px; } .wi-one > .wi-stamp > b { font-size: 29px; } .wi-one > .wi-stamp > small { font-size: 13px; } .wi-one > .wi-stamp > small.mk-num { font-size: 15px; }
+.wi-one.ok { padding-bottom: 4px; } .wi-one.ok .wi-tag.big { height: 320px; } .wi-one.ok .wi-tag.big > b { height: calc(var(--n) * 26px + 1px); max-height: 266px; font-size: 23px; letter-spacing: 3px; }
+.wi-info { padding: 26px 32px 28px; text-align: center; } .wi-info > p { font-size: 15.5px; line-height: 1.8; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; } .wi-info > .note { font: 500 18px/1.8 var(--serif); color: var(--ink); } .wi-info > .who { margin-top: 8px; font-size: 13.5px; }
+.wi-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 4px 20px 26px; } .wi-pics.one { grid-template-columns: 1fr; } .wi-pics > .so-pic { aspect-ratio: 1; border-radius: 2px; } .wi-pics.one > .so-pic { aspect-ratio: 4 / 3; } .wi-pics > .so-pic:first-child:nth-last-child(odd):not(:last-child) { grid-column: 1 / -1; aspect-ratio: 3 / 2; }
+.wi-one.write .wi-tag.big { height: 268px; padding: 22px 0; } .wi-one.write .wi-tag.big > b { height: calc(var(--n) * 24.4px + 1px); max-height: 224px; font-size: 21px; letter-spacing: 3.4px; line-height: 40px; } .wi-one.write { margin-bottom: 26px; }
+.wi-fld { margin: 0 20px 20px; } .wi-fld > span { display: block; margin: 0 4px 8px; font-size: 14px; color: var(--ink2); } .wi-t { padding: 10px 24px 22px; font: 600 24px/1.5 var(--serif); letter-spacing: .04em; overflow-wrap: anywhere; }
+html.wos-wide .wi-kept { grid-template-columns: repeat(3, 1fr); } @media (prefers-reduced-motion: reduce) { .wi-stamp.fresh { animation: none; } } html.wk-lite .wi-stamp.fresh { animation: none; }

@@ -1,0 +1,96 @@
+/* 日記：一張攤開的紙，細橫線，中間一條摺線。類別 di-。行距 --ln 同時是橫線的間隔，字才會坐在線上。 */
+.di-fill > .so-body > .so-in { display: flex; flex-direction: column; height: 100%; }
+/* 還沒有的時候：一本空白的本子 */
+.di-first { display: grid; justify-items: center; gap: 26px; padding: 15vh 32px 40px; text-align: center; }
+.di-first > h2 { font: 600 23px/1.5 var(--serif); letter-spacing: .06em; } .di-first > .so-btn { min-width: 176px; }
+.di-open { display: flex; width: 168px; height: 112px; border-radius: 3px; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--shadow); }
+.di-open > i { flex: 1; margin: 18px 14px; background: repeating-linear-gradient(transparent 0 14px, var(--line2) 14px 15px); }
+.di-open > i + i { position: relative; } .di-open > i + i::before { content: ""; position: absolute; left: -14px; top: -18px; bottom: -18px; width: 1px; background: var(--line2); }
+.di-open.one { width: 88px; border-left: 6px solid var(--acc); border-radius: 2px 4px 4px 2px; }
+
+/* 書架 */
+.di-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(142px, 1fr)); gap: 24px 20px; padding: 12px 24px 24px; }
+.di-cover { position: relative; display: flex; flex-direction: column; aspect-ratio: 3 / 4; padding: 20px 18px 16px 26px; border-radius: 2px 8px 8px 2px; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--shadow); }
+.di-cover::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 11px; border-radius: 2px 0 0 2px; background: var(--acc); opacity: .55; }
+.di-cover.swap { background: color-mix(in srgb, var(--acc) 18%, var(--solid)); }
+.di-cover > small { font-size: 12.5px; color: var(--ink2); } .di-cover > b { margin-top: 8px; font: 600 20px/1.5 var(--serif); letter-spacing: .04em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } .di-cover > i { margin-top: auto; font-style: normal; font-size: 16px; color: var(--ink2); }
+.di-old { margin: 12px 24px 4px; font-size: 13px; font-weight: 500; color: var(--ink2); } .di-shelf.old > .di-cover { box-shadow: 0 0 0 1px var(--line); }
+
+/* 這一週 */
+.di-week { flex: none; display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 14px; }
+.di-week > button { display: grid; justify-items: center; gap: 1px; min-height: 64px; padding: 5px 0 6px; border-radius: 12px; }
+.di-week small { font-size: 12px; color: var(--ink2); } .di-week b { font-size: 20px; line-height: 1.25; } .di-week > button:disabled { opacity: .38; }
+.di-week > button[aria-pressed="true"] { background: var(--acc-soft); } .di-week > button[aria-pressed="true"] > :is(b, small) { color: var(--sel); }
+.di-dots { display: flex; gap: 2px; height: 4px; margin-top: 3px; } .di-dots > i { width: 8px; height: 3px; border-radius: 1px; background: var(--line2); } .di-dots.no { visibility: hidden; } .di-dots > i.on { background: var(--ink3); } .di-dots > i.on.me { background: var(--acc); }
+.di-date { flex: none; display: flex; align-items: flex-end; gap: 12px; padding: 14px 24px 12px; }
+.di-date > b { font-size: 60px; font-weight: 300; line-height: .82; letter-spacing: -.02em; } .di-date > span { font: 600 16px/1.4 var(--serif); } .di-date small { display: block; font: 400 12.5px/1.4 var(--sans); color: var(--ink2); }
+.di-date > em { margin-left: auto; font-style: normal; font-size: 13.5px; line-height: 1.4; color: var(--ink2); } .di-date > em > i { font-style: normal; font-size: 19px; color: var(--sel); }
+
+/* 攤開的兩頁 */
+.di-spread { --ln: 29px; position: relative; display: grid; grid-template-columns: 1fr 1fr; margin: 0 16px 12px; border-radius: 3px; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--shadow); touch-action: pan-y; }
+.di-spread.two { flex: 1; min-height: 300px; max-height: 620px; }
+.di-spread.two::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 36px; margin-left: -18px; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 5%, transparent) 48%, var(--line2) 49% 51%, color-mix(in srgb, var(--ink) 5%, transparent) 52%, transparent); }
+.di-half { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 14px 10px 16px; overflow: hidden; }
+.di-half:nth-child(even) { padding: 0 16px 10px 16px; }
+.di-half > header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; font-size: 13px; color: var(--ink2); }
+.di-half > header > .n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px/1.5 var(--serif); color: var(--ink); }
+.di-air { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--ink2); --i: 15px; }
+.di-lines { background: repeating-linear-gradient(transparent 0 calc(var(--ln) - 1px), var(--line) calc(var(--ln) - 1px) var(--ln)); }
+.di-half.none, .di-half.shut { background: repeating-linear-gradient(transparent 0 calc(var(--ln) - 1px), var(--line) calc(var(--ln) - 1px) var(--ln)) 0 48px content-box, linear-gradient(var(--solid), var(--solid)) border-box; }
+.di-half.none > header, .di-half.shut > header { margin: 0; background: var(--solid); }
+.di-lines { flex: 1; min-height: 0; overflow: hidden; -webkit-mask-image: linear-gradient(#000 calc(100% - 34px), transparent); mask-image: linear-gradient(#000 calc(100% - 34px), transparent); }
+.di-lines > p { font: 400 15px/var(--ln) var(--serif); overflow-wrap: anywhere; white-space: pre-wrap; }
+.di-lines > .di-pic { width: 100%; height: calc(var(--ln) * 4); border-radius: 2px; background: var(--solid); } .di-pic img { width: 100%; height: 100%; object-fit: cover; }
+.di-half > footer { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 28px; font-size: 13px; color: var(--ink2); } .di-half > footer > span { display: inline-flex; align-items: center; gap: 4px; } .di-half > footer > i { font-style: normal; font-size: 15px; }
+.di-wait, .di-hint { position: relative; line-height: var(--ln); font-size: 13.5px; color: var(--ink2); }
+/* 寫好了、還沒打開：一條封籤 */
+.di-seal { align-self: center; margin-top: calc(var(--ln) * 2); padding: 4px; background: var(--solid); box-shadow: 0 0 0 1px var(--line2); } .di-seal > b { display: block; writing-mode: vertical-rl; padding: 18px 9px 12px; border: 1px solid var(--acc); font: 600 19px/1.3 var(--serif); letter-spacing: .3em; color: var(--sel); }
+.di-half.shut > .di-hint { margin-top: 14px; text-align: center; background: var(--solid); }
+.di-spread.next { animation: di-next .26s var(--ease) both; } .di-spread.prev { animation: di-prev .26s var(--ease) both; }
+@keyframes di-next { from { opacity: 0; transform: translate3d(22px, 0, 0); } } @keyframes di-prev { from { opacity: 0; transform: translate3d(-22px, 0, 0); } }
+.di-reveal .di-half:not(:last-child) > :is(.di-lines, footer) { animation: di-open .8s .12s var(--ease) both; } @keyframes di-open { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+/* 很多人：一格一格的小頁 */
+.di-spread.many { gap: 1px; background: linear-gradient(var(--line2), var(--line2)), var(--solid); overflow: hidden; } .di-spread.many > .di-half { height: calc(48px + var(--ln) * 6 + 38px); background-color: var(--solid); } .di-spread.many > .di-half:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.di-left { padding: 4px 24px 16px; font-size: 13.5px; color: var(--ink2); }
+
+/* 共同日記 */
+.di-roll { padding: 0 24px; } .di-month { display: flex; align-items: baseline; gap: 4px; padding: 18px 0 10px; font: 500 15px/1.4 var(--serif); } .di-month > b { font-size: 30px; font-weight: 400; line-height: 1; } .di-month > small { margin-left: 8px; font-size: 16px; color: var(--ink2); }
+.di-day { display: grid; grid-template-columns: 50px minmax(0, 1fr); border-top: 1px solid var(--line2); } .di-day > header { padding-top: 15px; } .di-day > header > b { display: block; font-size: 32px; font-weight: 400; line-height: 1; } .di-day > header > small { font-size: 12.5px; color: var(--ink2); }
+.di-item { display: block; width: 100%; padding: 14px 0 12px; } .di-item + .di-item { border-top: 1px solid var(--line); }
+.di-item > .t { font: 400 16px/1.85 var(--serif); overflow-wrap: anywhere; white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.di-item > .di-pic { display: block; width: 100%; aspect-ratio: 3 / 2; margin-top: 10px; border-radius: 3px; } .di-item > footer { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--ink2); } .di-item > footer > bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .di-item > footer > span:last-child { display: inline-flex; align-items: center; gap: 4px; }
+.di-more { margin: 12px 24px; }
+
+/* 讀一頁 */
+.di-tabs { display: flex; gap: 24px; padding: 4px 28px 0; } .di-tabs > button { min-width: 44px; min-height: 44px; text-align: center; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 17px/1.4 var(--serif); color: var(--ink2); border-bottom: 1.5px solid transparent; } .di-tabs > button[aria-selected="true"] { color: var(--ink); font-weight: 600; border-color: var(--acc); }
+.di-page { --ln: 34px; margin: 8px 16px 0; padding: 0 22px 14px; border-radius: 3px; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--shadow); }
+.di-page > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; font: 600 17px/1.4 var(--serif); } .di-page > header > bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .di-page .di-air { font: 400 14px/1.4 var(--sans); --i: 18px; }
+.di-page > p { min-height: calc(var(--ln) * 6); font: 400 17px/var(--ln) var(--serif); overflow-wrap: anywhere; white-space: pre-wrap; background: repeating-linear-gradient(transparent 0 calc(var(--ln) - 1px), var(--line) calc(var(--ln) - 1px) var(--ln)); }
+.di-big { display: block; width: 100%; aspect-ratio: 4 / 3; margin-bottom: 14px; border-radius: 2px; } .di-page > footer { display: flex; justify-content: flex-end; gap: 10px; align-items: baseline; padding-top: 12px; font-size: 13px; color: var(--ink2); } .di-page > footer > i { font-style: normal; font-size: 17px; }
+.di-notes { display: grid; gap: 4px; padding: 18px 24px 24px 38px; } .di-notes > button { display: block; width: 100%; min-height: 44px; padding: 6px 0 6px 14px; border-left: 1px solid var(--acc); font: 400 15.5px/1.7 var(--serif); overflow-wrap: anywhere; } .di-notes small { display: flex; gap: 8px; align-items: baseline; font: 400 12.5px/1.6 var(--sans); color: var(--ink2); } .di-notes small > i { font-style: normal; font-size: 14.5px; }
+.so-foot > .di-say { padding-right: 4px; }
+
+/* 寫 */
+.di-top { display: flex; align-items: flex-end; gap: 12px; padding: 6px 24px 10px; } .di-top > b { font-size: 52px; font-weight: 300; line-height: .82; } .di-top > span { flex: none; font: 600 15px/1.35 var(--serif); } .di-top small { display: block; font: 400 12.5px/1.4 var(--sans); color: var(--ink2); }
+.di-sky { flex: 1; display: flex; justify-content: flex-end; margin: 0 -10px -10px 0; } .di-sky > button { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: var(--ink2); --i: 21px; } .di-sky > button[aria-checked="true"] { color: var(--sel); }
+.di-mood { display: flex; justify-content: space-between; padding: 4px 24px 8px; } .di-mood > button { min-width: 44px; min-height: 44px; display: grid; place-items: center; font-size: 15px; color: var(--ink2); } .di-mood > button > span { padding: 2px 3px 3px; border-bottom: 1.5px solid transparent; } .di-mood > button[aria-checked="true"] > span { color: var(--sel); font-weight: 600; border-color: var(--acc); }
+.di-sheet { --ln: 34px; margin: 0 16px; padding: 10px 22px 22px; border-radius: 3px; background: var(--solid); box-shadow: 0 0 0 1px var(--line2), var(--shadow); }
+.di-sheet > textarea { display: block; width: 100%; min-height: calc(var(--ln) * 9); padding: 0; border: 0; border-radius: 0; resize: none; overflow: hidden; outline: none; font: 400 17px/var(--ln) var(--serif); color: var(--ink); background: repeating-linear-gradient(transparent 0 calc(var(--ln) - 1px), var(--line) calc(var(--ln) - 1px) var(--ln)); }
+.so .di-sheet > textarea:focus-visible { outline: none !important; } .di-sheet > textarea::placeholder { color: var(--ink3); }
+.di-add { padding: 16px 24px 8px; }
+.di-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 20px 0; } .di-modes > button { display: flex; flex-direction: column; align-items: center; padding: 28px 10px 20px; border-radius: 20px; background: var(--surface); box-shadow: var(--edge); } .di-modes > button[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--acc); background: var(--acc-soft); }
+.di-modes .di-open { width: 116px; height: 80px; margin-bottom: 20px; } .di-modes .di-open.one { width: 64px; } .di-modes .di-open > i { margin: 12px 10px; background: repeating-linear-gradient(transparent 0 10px, var(--line2) 10px 11px); } .di-modes .di-open > i + i::before { left: -10px; top: -12px; bottom: -12px; } .di-modes b { font: 600 18px/1.5 var(--serif); } .di-modes small { font-size: 13px; color: var(--ink2); }
+.di-name { display: block; margin: 24px 20px 0; } .di-name > span { display: block; margin: 0 4px 8px; font-size: 14px; color: var(--ink2); }
+/* 日曆 */
+.di-cal > header { display: flex; align-items: center; justify-content: space-between; } .di-cal h3 { font: 500 15px/1.4 var(--serif); } .di-cal h3 > span { font-size: 21px; }
+.di-grid { display: grid; grid-template-columns: repeat(7, 1fr); } .di-grid > small { padding: 8px 0; text-align: center; font-size: 12.5px; color: var(--ink2); } .di-grid > button { display: grid; justify-items: center; align-content: center; min-height: 50px; border-radius: 12px; } .di-grid > button > b { font-size: 20px; line-height: 1.3; } .di-grid > button:disabled { color: var(--ink3); opacity: .5; } .di-grid > button[aria-pressed="true"] { color: var(--sel); background: var(--acc-soft); }
+
+/* 存成圖片的那一張 */
+.di-print { position: absolute; left: -4000px; top: 0; width: 720px; padding: 48px 44px 52px; color: var(--ink); background: var(--solid); } .di-print > header { display: flex; align-items: flex-end; gap: 14px; margin-bottom: 26px; } .di-print > header > b { font-size: 72px; font-weight: 300; line-height: .84; } .di-print > header > span { font: 600 17px/1.5 var(--serif); } .di-print > header small { display: block; font: 400 13px/1.4 var(--sans); color: var(--ink2); } .di-print > header > em { margin-left: auto; font: 500 15px/1.5 var(--serif); color: var(--ink2); }
+.di-print .two { display: grid; grid-template-columns: 1fr 1fr; } .di-print article { min-width: 0; padding: 20px 0 0; border-top: 1px solid var(--line2); } .di-print .two > article:first-child { padding-right: 28px; border-right: 1px solid var(--line2); } .di-print .two > article + article { padding-left: 28px; }
+.di-print h4 { display: flex; justify-content: space-between; font: 600 17px/1.5 var(--serif); } .di-print h4 > span { display: inline-flex; align-items: center; gap: 6px; font: 400 14px/1.5 var(--sans); color: var(--ink2); --i: 16px; } .di-print img { width: 100%; margin-top: 14px; border-radius: 2px; } .di-print p { margin-top: 12px; font: 400 16.5px/1.95 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+html.wos-wide .di-spread { --ln: 34px; margin: 0 24px 16px; } html.wos-wide .di-spread.two { max-height: 760px; } html.wos-wide .di-half { padding: 0 28px 16px !important; } html.wos-wide .di-lines > p { font-size: 17px; } html.wos-wide .di-shelf { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 32px; }
+html.wos-wide .di-sheet, html.wos-wide .di-page { margin-left: 24px; margin-right: 24px; padding-left: 40px; padding-right: 40px; }
+@media (prefers-reduced-motion: reduce) { .di-spread, .di-reveal .di-half > * { animation: none !important; } }
+html.wk-lite :is(.di-spread, .di-reveal .di-half > *) { animation: none !important; }

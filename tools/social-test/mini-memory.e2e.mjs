@@ -1,0 +1,75 @@
+// 兩個帳號走一遍：聊天長按收進共同記憶 → 對方簽名；交換日記單邊看不到、都寫好一起打開；時間膠囊封好連自己都看不到；
+// 願望做到了蓋章 → 出現在足跡；離線先看上次的；解除好友之後只能看。
+//   LOCAL_WEB_URL=… LOCAL_SUPABASE_URL=… node tools/social-test/mini-memory.e2e.mjs
+import { strict as assert } from 'node:assert';
+import { randomUUID } from 'node:crypto';
+import { account, befriend, open, sleep, done } from './kit.mjs';
+const ok = (t) => console.log('✓ ' + t);
+const until = async (fn, what, ms = 12000) => { const end = Date.now() + ms; for (;;) { const v = await fn().catch(() => null); if (v) return v; if (Date.now() > end) assert.fail('等不到：' + what); await sleep(200); } };
+const day = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+try {
+  const a = await account('Haru'), b = await account('藍瀨'), room = await befriend(a, b);
+  const items = async (w, app) => (await w.rpc('mini', { p_room: room, p_app: app, p_since: 0 })).items;
+  const go = async (w, app, item = '') => { await w.nav('Mini.html#room=' + room + '&app=' + app + (item && '&item=' + item) + '&n=' + Math.random()); await sleep(500); return until(async () => w.frame('Mini.html'), 'Mini.html'); };
+  const top = (f) => f.locator('.so-view:not(.out)').last(), text = (f) => top(f).innerText();
+  await b.rpc('send', { p_room: room, p_kind: 'text', p_body: '下次一起去看海', p_meta: {}, p_client_id: randomUUID() });
+  await open(a); await open(b);
+
+  // ---------- 共同記憶 ----------
+  await a.nav('Link.html#room=' + room); const L = a.frame('Link.html');
+  await L.waitForSelector('#lkroot .lk-msg .lk-bub, #lkroot .lk-msg');
+  const hold = () => L.evaluate(() => { const m = [...document.querySelectorAll('#lkroot .lk-msg')].find((x) => x.textContent.includes('下次一起去看海')); if (!m) return; const t = m.querySelector('[data-menu]') || m, r = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 10 })); });
+  await until(async () => { if (!await L.locator('.lkc-menu[open]').count()) { await hold(); await sleep(400); } return await L.locator('.lkc-menu[open]').count(); }, '長按選單');   // 聊天室的附加功能是後載入的，機器忙的時候要再按一次
+  const pick = L.getByRole('menuitem', { name: '收進共同記憶', exact: true }); if (!await pick.count()) await L.locator('.lkc-more').click(); await a.shot('final-chat-menu'); await pick.click();
+  const title = L.locator('.mem-paper textarea').first(); await title.waitFor(); await until(async () => (await title.inputValue()) === '下次一起去看海', '訊息帶進來了');
+  await L.getByText('簽名送出').click(); await L.getByText('用名字').click();
+  const page = await until(async () => (await items(b, 'memory')).find((x) => x.title === '下次一起去看海'), 'B 收到提議');
+  assert.equal(page.state, undefined, '只有一個人簽名，不能算收進去'); assert.equal(page.data.quote.p, b.me.id);
+  let g = await go(b, 'memory', page.id); await top(g).locator('.so-foot .so-btn.main', { hasText: '簽名' }).click(); await g.getByText('用名字').click();
+  await until(async () => (await items(a, 'memory'))[0].state === 'kept', '兩個人都簽了');
+  await until(async () => !/等藍瀨簽名/.test(await L.locator('.mem-view').innerText()), 'A 即時看到');
+  ok('長按訊息收進共同記憶：對方簽名才算');
+
+  // ---------- 交換日記 ----------
+  let f = await go(a, 'diary'); await f.getByText('開一本日記').last().click(); await f.getByText('開始寫').click(); await f.getByText('寫今天').last().waitFor();
+  const book = (await items(a, 'diary')).find((x) => x.kind === 'book'); assert.equal(book.data.mode, 'swap');
+  await top(f).locator('.so-foot .so-btn.main').click(); await f.locator('.di-write textarea').fill('A 的祕密：今天很想睡'); await f.getByText('寫好了', { exact: true }).last().click();
+  const sealed = await until(async () => (await items(b, 'diary')).find((x) => x.kind === 'entry'), 'B 知道寫好了');
+  assert.equal(sealed.sealed, 'both'); assert.equal(sealed.body, ''); assert.deepEqual(sealed.data, {});
+  g = await go(b, 'diary'); await g.waitForSelector('.di-seal'); assert.ok(!(await g.locator('body').innerHTML()).includes('祕密'), '沒寫之前畫面裡也沒有內容');
+  await top(g).locator('.so-foot .so-btn.main').click(); await g.locator('.di-write textarea').fill('B 今天吃了<img src=x onerror=alert(1)>橘子'); await g.getByText('寫好了', { exact: true }).last().click();
+  await until(async () => (await text(g)).includes('A 的祕密'), 'B 寫好就看到 A 的'); await until(async () => (await text(f)).includes('橘子'), 'A 也打開了');
+  assert.equal(await f.locator('.di-half img[src="x"]').count(), 0, '別人寫的字不會變成網頁');
+  await f.locator('.di-half:visible').first().click(); await f.locator('.di-say input').fill('留一瓣給我'); await f.locator('.di-say button').click();
+  await until(async () => (await items(b, 'diary')).some((x) => x.kind === 'note' && x.body === '留一瓣給我'), '旁邊的回覆');
+  assert.equal((await items(a, 'diary')).filter((x) => x.kind === 'entry' && x.slot === day()).length, 2);
+  ok('交換日記：單邊看不到，兩邊寫好一起打開，可以在旁邊寫一句');
+
+  // ---------- 時間膠囊 ----------
+  f = await go(a, 'capsule'); await f.getByText('寫第一封').click(); await f.locator('.ca-write textarea').fill('到那天再說'); await f.getByText('裝進信封').click(); await f.getByLabel('信封上的字').last().fill('給明年'); await f.getByText('封起來').click();
+  const cap = await until(async () => (await items(a, 'capsule'))[0], '封好了'); assert.equal(cap.sealed, 'until'); assert.equal(cap.body, '', '連寫的人也拿不到'); assert.equal(cap.title, '給明年');
+  await until(async () => /還有\s*36[56]\s*天/.test(await text(f)), '倒數'); assert.ok(!(await f.locator('body').innerHTML()).includes('到那天再說'));
+  g = await go(b, 'capsule'); await until(async () => /給明年/.test(await text(g)), 'B 看得到信封');
+  await assert.rejects(b.rpc('mini_mark', { p_id: cap.id, p_kind: 'seen', p_value: true }), /還不能打開/);
+  ok('時間膠囊：封好之後誰都看不到內容，只看得到信封與天數');
+
+  // ---------- 願望 → 足跡 ----------
+  f = await go(a, 'wish'); await f.getByText('許第一個願望').click(); await f.getByLabel('想做的事').last().fill('看流星'); await f.getByText('掛上去').click();
+  const wish = await until(async () => (await items(b, 'wish'))[0], 'B 看到願望'); g = await go(b, 'wish', wish.id); await g.getByText('我也想').click();
+  await until(async () => (await f.locator('.wi-tag.all:visible').count()) === 1, 'A 看到兩個人都想');
+  await top(g).locator('.so-foot .so-btn.main').click(); await g.getByLabel('一句話').last().fill('看到兩顆'); await g.getByText('蓋章').click(); await g.locator('.wi-stamp:visible').first().waitFor();
+  f = await go(a, 'trail'); await until(async () => /看流星[\s\S]*看到兩顆/.test(await text(f)), '足跡自動出現');
+  await f.getByText('留一個腳印').click(); await f.getByLabel('一起做了什麼').fill('走路回家'); await f.getByText('留下', { exact: true }).click(); await until(async () => /走路回家/.test(await text(f)), '自己留的');
+  g = await go(b, 'trail'); await until(async () => /走路回家/.test(await text(g)), 'B 也看得到');
+  ok('願望：我也想、蓋章；足跡自動帶出，也能自己留');
+
+  // ---------- 分享到聊天、離線、解除好友 ----------
+  const step = (await items(a, 'trail'))[0]; await a.rpc('mini_share', { p_room: room, p_app: 'trail', p_item: step.id, p_title: '', p_client: randomUUID() });
+  await b.nav('Link.html#room=' + room); const M = b.frame('Link.html'); await M.locator('.lk-minicard', { hasText: '走路回家' }).click(); await until(async () => /走路回家/.test(await M.locator('.lk-over .so-view').last().innerText()), '卡片點回來');
+  await sleep(1700); await a.ctx.setOffline(true); f = await go(a, 'wish').catch(() => a.frame('Mini.html')); await until(async () => /願望牆[\s\S]*離線/.test(await text(f)), '離線先看上次的', 20000); await a.ctx.setOffline(false);
+  await b.rpc('unfriend', { p_friend: a.me.id });
+  f = await go(a, 'diary'); await until(async () => /你們現在不是好友/.test(await text(f)), '解除好友之後是唯讀'); assert.equal(await top(f).locator('.so-foot .so-btn.main').count(), 0);
+  await assert.rejects(a.rpc('mini_put', { p_room: room, p_app: 'wish', p_kind: 'wish', p_id: randomUUID(), p_item: { title: 'x' }, p_ver: null }));
+  ok('卡片點得回來；離線看得到上次的；解除好友後只能看');
+  assert.deepEqual(a.errors, []); assert.deepEqual(b.errors, []); console.log('回憶類小程式走完');
+} finally { await done(); }
