@@ -21,7 +21,7 @@ const MAP = {
 };
 for (const pane in MAP) for (const l of MAP[pane]) assert.equal(at(l.replace(/^#/, '')), pane, l + ' 要到「' + pane + '」');
 assert.equal(at('quick', 'font'), 'font', '只寫 quick：停在現在這一頁'); assert.equal(at('creator', 'font'), 'font');
-for (const l of ['', 'nope', 'constructor']) assert.equal(at(l), null, '認不得的不動：' + l);
+for (const l of ['', 'nope', 'constructor', 'island']) assert.equal(at(l), null, '認不得的不動：' + l);
 ok('舊連結：' + Object.values(MAP).flat().length + ' 種寫法都到對的那一頁');
 
 const c = new C(), panes = ['theme', 'parts', 'more', ...Object.values(c.SUBS).flat().map((x) => x[0]), ...c.MORE.map((x) => x.k).filter((k) => k !== 'pro' && k !== 'widgets')];

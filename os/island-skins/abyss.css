@@ -1,0 +1,18 @@
+/* 靈動島造型「深藍夢境」：月光下的湖面。深海玻璃、上緣一線月光，展開時底下是漣漪，右上角一隻細線畫的小蝶 */
+.isk[data-skin="abyss"] {
+  --isk-surface: radial-gradient(120% 90% at 30% 0%, rgba(214, 230, 250, .13), transparent 55%), linear-gradient(160deg, #0B1738, #04091A 60%, #010208); --isk-ink: #F0F6FF; --isk-ink-2: rgba(214, 230, 250, .9); --isk-dim: #A8BFE6; --isk-line: rgba(198, 229, 255, .22);
+  --isk-font: "WarmthSans", -apple-system, BlinkMacSystemFont, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #73B8FF; --isk-timer: #C6E5FF; --isk-timer-soft: rgba(115, 184, 255, .2); --isk-timer-track: rgba(115, 184, 255, .24); --isk-green: #7FE3B0; --isk-red: #FF9F98; --isk-red-soft: rgba(255, 105, 97, .18);
+  --isk-btn: rgba(198, 229, 255, .15); --isk-bar: rgba(198, 229, 255, .2); --isk-bar-fg: #A9D6FF; --isk-ring-w: 2; --isk-hw: #0A1738; --isk-focus: #A9D6FF;
+  --isk-shadow: inset 0 1px 0 rgba(240, 246, 255, .18), inset 0 0 0 1px var(--isk-line), 0 0 22px -8px rgba(115, 184, 255, .6), 0 12px 32px -14px rgba(1, 2, 8, .8);
+  --isk-shadow-big: inset 0 1px 0 rgba(240, 246, 255, .22), inset 0 0 0 1px var(--isk-line), 0 0 36px -10px rgba(115, 184, 255, .6), 0 22px 48px -18px rgba(1, 2, 8, .9); --isk-shadow-b: var(--isk-shadow);
+}
+.isk[data-skin="abyss"] :is(.isl-c, .isl-x, .isl-e) { letter-spacing: .02em; }
+.isk[data-skin="abyss"] .isl-txt b { font-weight: 500; letter-spacing: .04em; } .isk[data-skin="abyss"] .isl-txt small { letter-spacing: .08em; }
+.isk[data-skin="abyss"] .isl-av { background: linear-gradient(135deg, #2879DF, #081B52); }
+/* 漣漪：從下緣中間往外一圈一圈，只在高的狀態 */
+.isk[data-skin="abyss"] .isl.big::before { content: ""; position: absolute; inset: 30% 0 0; background: repeating-radial-gradient(60% 74% at 50% 108%, transparent 0 9%, rgba(142, 190, 255, .2) 10%, transparent 12% 19%); -webkit-mask: linear-gradient(transparent, #000); mask: linear-gradient(transparent, #000); }
+/* 上緣的月光 */
+.isk[data-skin="abyss"] .ft::before { content: ""; position: absolute; left: 14%; right: 14%; top: -.5px; height: 1.5px; border-radius: 1px; background: linear-gradient(90deg, transparent, #DDEEFF 42%, transparent); }
+/* 小蝶 */
+.isk[data-skin="abyss"] .ft::after { content: ""; position: absolute; right: 22px; top: -7px; width: 14px; height: 11px; rotate: 12deg; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 24' fill='%231B4F9E' stroke='%23A9D4FF' stroke-width='2' stroke-linejoin='round'><path d='M15 12C12 3 4 0 1 2c-1 5 3 11 13 11zM15 12C18 3 26 0 29 2c1 5-3 11-13 11zM14 13c-5 0-8 4-6 8 4 1 6-3 7-7zM16 13c5 0 8 4 6 8-4 1-6-3-7-7z'/></svg>") center / contain no-repeat; }
