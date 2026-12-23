@@ -747,6 +747,7 @@ html[data-fluid-clear] .wos-nc-sheet { background: rgba(16, 20, 28, .95); }
 .wos-nc-clock { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0 16px; touch-action: none; }
 .wos-nc-clock b { font: 500 60px/1 var(--wk-serif); letter-spacing: .04em; font-variant-numeric: tabular-nums; text-shadow: 0 8px 30px rgba(0, 0, 0, .25); }
 .wos-nc-clock span { font-size: 14px; letter-spacing: .1em; color: rgba(255, 255, 255, .8); }
+.wos-nc-clock em { margin-top: 6px; font-size: 13px; font-style: normal; letter-spacing: .04em; color: rgba(255, 255, 255, .72); }
 .wos-nc-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px 4px; }
 .wos-nc-bar > span { font: 600 13px/1.3 var(--wk-sans); letter-spacing: .06em; color: rgba(255, 255, 255, .74); }
 .wos-nc-clear {

@@ -23,6 +23,7 @@
       const code = read(id);
       return code ? 'ct-active ct-' + code : '';
     },
+    name: id => themes.get(read(id)),
     styleMenu(sheet, trigger) {
       const room=trigger?.closest('.cr-room.ct-active');
       if (!room) return;
@@ -47,7 +48,7 @@
       const owner = window.WOS.draftOwner();
       const dialog = window.WOS.ui.dialog('角色聊天主題');
       dialog.id='ct-picker';
-      dialog.innerHTML='<b>角色聊天主題</b><p>只變更目前角色在這台裝置的聊天外觀。</p><div role="status"></div>';
+      dialog.innerHTML='<b>角色聊天主題</b><p>只換和這位的聊天。這位自己的氣泡會先收起來，選「沿用原有主題」就回來；你替這位選的背景照樣用。</p><div role="status"></div>';
       for (const [code,label] of themes) {
         const option=window.WOS.ui.button(dialog,label,()=>{
           if (window.WOS.draftOwner()!==owner || inst.__live?.charOf?.[inst.state.who]?.id!==id) return dialog.close();
@@ -55,6 +56,7 @@
             dialog.querySelector('[role=status]').textContent='無法儲存主題，請檢查本機空間。';
             return;
           }
+          window.YWChatLook?.park(inst,who,!!code);
           inst.setState(inst.state.draft==='/' ? {draft:''} : {});
           dialog.close();
         });

@@ -9,6 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="bridge.css">
 <link rel="stylesheet" href="chat-styles.css">
+<link rel="stylesheet" href="chat-look.css"><!-- 某一位專屬的氣泡（os/chat-look.js） -->
 <link rel="stylesheet" href="chat-styles-art.css"><!-- 餘溫自己的美術排版：清透、紙間、蕾絲 -->
 <script src="chat-styles.js"></script><!-- 聊天介面排版：登記表與目前的選擇（html[data-chat-style]） -->
 <script src="lib/react.production.min.js"></script>
@@ -18,11 +19,13 @@
 <script src="voice-stream.js"></script>
 <link rel="stylesheet" href="chat-locale.css">
 <script src="i18n.js"></script>
+<script src="tone-text.js"></script><!-- 跟著明暗換的句子：還沒說過話時的那句 -->
 <script src="chat-search.js"></script>
 <script src="language-prefs.js"></script>
 <script src="ime/ime.js"></script>
 <script src="ja-reading.js"></script>
 <script src="adapters.js"></script>
+<script src="chat-look.js"></script><!-- 某一位專屬的氣泡與背景 -->
 <script src="wall-lib.js"></script><!-- 自己上傳過的聊天背景（「我的」分類，IndexedDB） -->
 <script src="lib/dc-runtime.js"></script>
 </head>
@@ -216,8 +219,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .skwho i{width:24px;height:24px;flex:none;border-radius:12px;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center}
 .skft{display:flex;gap:10px;margin-top:18px}.skft button{height:48px;border-radius:24px;font-size:14.5px;font-weight:800}.skft .gbtn{flex:1}.skft .pbtn{flex:2}
 .wlcs{display:flex;gap:6px;overflow-x:auto;margin:0 -18px;padding:2px 18px 10px}
-.wlcs button{flex:none;height:30px;padding:0 12px;border-radius:15px;font-size:12px;font-weight:800;background:var(--c-fill, rgba(255,255,255,.07));color:var(--c-ink-2, #AEBCDC);box-shadow:inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12));transition:background .2s,color .2s}
-.wlcs button[aria-selected="true"]{background:linear-gradient(135deg,rgba(255,159,186,.4),rgba(157,140,255,.4));color:#fff}
+.wlcs button{flex:none;height:40px;padding:0 14px;border-radius:20px;font-size:12px;font-weight:800;background:var(--c-fill, rgba(255,255,255,.07));color:var(--c-ink-2, #AEBCDC);box-shadow:inset 0 0 0 1px var(--c-line, rgba(190,215,255,.12));transition:background .2s,color .2s}
+.wlcs button[aria-selected="true"]{background:linear-gradient(135deg,rgba(255,159,186,.4),rgba(157,140,255,.4));color:var(--c-ink, #fff)}
 .wlg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .wlt{aspect-ratio:108/234;border-radius:12px;background:#1a2040 url("assets/091567c1466a5ee1e974.jpg") 0 0/1000% 900% no-repeat;transition:box-shadow .25s,transform .2s}
 :where(html:not(.wos-press)) .wlt:active{transform:scale(.96)}
@@ -371,6 +374,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </div>
     </sc-if>
     <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" sc-camel-on-wheel="{{swh}}" sc-camel-on-pointer-down="{{spd}}" sc-camel-on-pointer-move="{{spm}}" sc-camel-on-pointer-up="{{spu}}" sc-camel-on-pointer-cancel="{{spu}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y; transform: {{chv.shift}}; transition: {{chv.shTr}}">
+      <sc-if value="{{hello.on}}" hint-placeholder-val="{{false}}"><div class="cr-sys cr-hello" style="align-self: center; flex: none; display: block; max-width: 78%; margin: 84px 0 auto; padding: 12px 18px; border-radius: 18px; background: {{t.chip}}; text-align: center; color: {{t.muted}}"><b style="display: block; font-size: 14.5px; line-height: 21px; font-weight: 600">{{hello.t}}</b><span style="display: block; margin-top: 2px; font-size: 12.5px; line-height: 18px">{{hello.s}}</span></div></sc-if>
       <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3" memo>
         <sc-if value="{{m.divider}}" hint-placeholder-val="{{true}}">
           <div class="in cr-div" style="align-self: center; margin: 16px 0 4px; padding: 3px 12px; border-radius: 11px; background: {{t.chip}}; font-size: 11.5px; letter-spacing: .06em; color: {{t.muted}}"><span>{{m.dividerText}}</span></div>
@@ -987,7 +991,10 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     </div>
     <div class="ns" style="flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 28px">
       <sc-if value="{{lk.isBub}}" hint-placeholder-val="{{true}}"><div class="in">
-        <div class="lkh" style="margin-top: 0">形狀</div>
+        <div role="radiogroup" aria-label="氣泡套用範圍" style="display: flex; gap: 8px"><sc-for list="{{lk.bscopes}}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{o.on}}" sc-camel-on-click="{{o.go}}" style="flex: 1; min-width: 0; height: 40px; padding: 0 8px; border-radius: 20px; font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: {{o.bg}}; color: {{o.ink}}; box-shadow: inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.12)); transition: background .3s, color .3s">{{o.n}}</button></sc-for></div>
+        <sc-if value="{{lk.own.bub}}" hint-placeholder-val="{{false}}"><div class="lk-own"><span>{{lk.own.bubT}}</span><button sc-camel-on-click="{{lk.own.bubGo}}">改回跟大家一樣</button></div></sc-if>
+        <button class="lk-go" sc-camel-on-click="{{lk.lab.go}}"><i aria-hidden="true"></i><span><b>{{lk.lab.t}}</b><small>{{lk.lab.d}}</small></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button>
+        <div class="lkh">形狀</div>
         <div class="ns" style="display: flex; gap: 10px; overflow-x: auto; margin: 0 -18px; padding: 4px 18px 6px">
           <sc-for list="{{lk.shapes}}" as="o" hint-placeholder-count="4"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" aria-label="氣泡形狀：{{o.n}}" style="flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: {{o.lc}}">
             <span style="width: 76px; height: 62px; border-radius: 16px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: {{o.ring}}; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 10px; box-sizing: border-box; transition: box-shadow .25s">
@@ -999,7 +1006,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px"><sc-for list="{{lk.mines}}" as="o" hint-placeholder-count="5"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" aria-label="我的氣泡顏色：{{o.n}}" style="display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: {{o.lc}}"><span style="width: 38px; height: 38px; border-radius: 19px; background: {{o.bg}}; box-shadow: {{o.ring}}; transition: box-shadow .25s"></span>{{o.n}}</button></sc-for></div>
         <div class="lkh">對方氣泡</div>
         <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px"><sc-for list="{{lk.theirs}}" as="o" hint-placeholder-count="5"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" aria-label="對方氣泡顏色：{{o.n}}" style="display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: {{o.lc}}"><span style="width: 38px; height: 38px; border-radius: 19px; background: {{o.bg}}; box-shadow: {{o.ring}}, inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.14)); transition: box-shadow .25s"></span>{{o.n}}</button></sc-for></div>
-        <div class="lkh">字級</div>
+        <div class="lkh">字級（所有聊天）</div>
         <div style="display: flex; gap: 8px"><sc-for list="{{lk.sizes}}" as="o" hint-placeholder-count="3"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" style="flex: 1; height: 40px; border-radius: 14px; font-size: {{o.fs}}px; font-weight: 800; background: {{o.bg}}; color: {{o.ink}}; box-shadow: inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.12))">{{o.n}}</button></sc-for></div>
         <sc-if value="{{lk.vsk.has}}" hint-placeholder-val="{{false}}"><div class="in">
           <div class="lkh">語音條</div>
@@ -1011,7 +1018,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </div></sc-if>
       </div></sc-if>
       <sc-if value="{{lk.isWall}}" hint-placeholder-val="{{false}}"><div class="in">
-        <div role="radiogroup" aria-label="套用範圍" style="display: flex; gap: 8px"><sc-for list="{{lk.scopes}}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{o.on}}" sc-camel-on-click="{{o.go}}" style="flex: 1; height: 36px; border-radius: 18px; font-size: 12.5px; font-weight: 800; background: {{o.bg}}; color: {{o.ink}}; box-shadow: inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.12)); transition: background .3s, color .3s">{{o.n}}</button></sc-for></div>
+        <div role="radiogroup" aria-label="套用範圍" style="display: flex; gap: 8px"><sc-for list="{{lk.scopes}}" as="o" hint-placeholder-count="2"><button role="radio" aria-checked="{{o.on}}" sc-camel-on-click="{{o.go}}" style="flex: 1; height: 40px; border-radius: 20px; font-size: 12.5px; font-weight: 800; background: {{o.bg}}; color: {{o.ink}}; box-shadow: inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.12)); transition: background .3s, color .3s">{{o.n}}</button></sc-for></div>
+        <sc-if value="{{lk.own.wall}}" hint-placeholder-val="{{false}}"><div class="lk-own"><span>{{lk.own.wallT}}</span><button sc-camel-on-click="{{lk.own.wallGo}}">改回跟大家一樣</button></div></sc-if>
         <div class="wlcs ns" role="tablist" aria-label="背景色系" style="margin-top: 12px"><sc-for list="{{lk.fams}}" as="wf" hint-placeholder-count="5"><button role="tab" aria-selected="{{wf.on}}" sc-camel-on-click="{{wf.go}}">{{wf.n}}</button></sc-for></div>
         <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; margin-top: 4px">
           <label class="tap" style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--c-ink, #DCE4FF); cursor: pointer"><input type="file" accept="image/*" sc-camel-on-change="{{lk.upWall}}" aria-label="上傳自己的桌布" style="position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0"><span style="width: 100%; height: 110px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: {{lk.upBg}}; box-shadow: {{lk.upRing}}; color: {{lk.upInk}}; text-shadow: {{lk.upSh}}; transition: box-shadow .25s"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16l4.5-4.5 3.5 3.5 2.5-2.5L20 18M4 5h16v14H4zM16 8.5h.01"></path></svg><span style="font-size: 11px">{{lk.upT}}</span></span>上傳自己的圖</label>
@@ -1048,6 +1056,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </div>
       </div></sc-if>
       <sc-if value="{{lk.isTh}}" hint-placeholder-val="{{false}}"><div class="in">
+        <sc-if value="{{lk.ct.on}}" hint-placeholder-val="{{false}}"><button class="lk-go" style="margin: 0 0 18px" sc-camel-on-click="{{lk.ct.go}}"><i aria-hidden="true"></i><span><b>{{lk.ct.t}}</b><small>{{lk.ct.d}}</small></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button></sc-if>
         <div class="lkh" style="margin-top: 0">聊天主題 · 點縮圖或「預覽」先看看</div>
         <div class="ctl"><sc-for list="{{lk.cths}}" as="o" hint-placeholder-count="4"><div class="ctr" aria-current="{{o.cur}}">
           <button class="ctpv" sc-camel-on-click="{{o.pv}}" aria-label="預覽「{{o.n}}」" style="background: {{o.bg}}"><i style="background: {{o.tb}}; border: {{o.tbd}}; border-radius: {{o.r}}"></i><i class="m" style="background: {{o.mb}}; border: {{o.mbd}}; border-radius: {{o.r}}"></i></button>
@@ -1538,10 +1547,10 @@ class Component extends DCLogic {
   ];
   CTMSG = [['n', '今天過得怎麼樣？'], ['m', '剛下班，有點累但很充實'], ['n', '辛苦了，晚餐要好好吃'], ['m', '換了新的聊天主題，好看嗎？']];
   avR(k) { const v = k || this.state.look.avs || 'circle'; return v === 'square' ? '8px' : v === 'round' ? '30%' : '50%'; }
-  ctLook(L, t) { return Object.assign({}, L, { theme: t[3], shape: t[4], mine: 'pk', pkM: t[5].slice(), theirs: 'pk', pkT: t[6].slice(), wall: { all: { k: t[7], blur: 0, dim: 0 } }, avs: t[8], pk: t[0] }); }
+  ctLook(L, t) { const o = Object.assign({}, L, { theme: t[3], shape: t[4], mine: 'pk', pkM: t[5].slice(), theirs: 'pk', pkT: t[6].slice(), wall: { all: { k: t[7], blur: 0, dim: 0 } }, avs: t[8], pk: t[0] }); delete o.bub; return this.keepOnes(L, o); }
   ctIsOn(t) {
     const L = this.state.look, w = (L.wall && L.wall.all) || {};
-    return L.pk === t[0] && L.theme === t[3] && L.shape === t[4] && L.mine === 'pk' && L.theirs === 'pk' && JSON.stringify(L.pkM) === JSON.stringify(t[5]) && JSON.stringify(L.pkT) === JSON.stringify(t[6]) && w.k === t[7] && !Object.keys(L.wall).some((k) => k !== 'all');
+    return L.pk === t[0] && L.theme === t[3] && L.shape === t[4] && L.mine === 'pk' && L.theirs === 'pk' && JSON.stringify(L.pkM) === JSON.stringify(t[5]) && JSON.stringify(L.pkT) === JSON.stringify(t[6]) && w.k === t[7] && !Object.keys(L.wall).some((k) => k !== 'all' && !(L.wall[k] && L.wall[k].own)) && !(L.bub && L.bub.all);
   }
   ctUse(id) {
     const t = this.CTH.find((x) => x[0] === id); if (!t) return;
@@ -1928,16 +1937,68 @@ class Component extends DCLogic {
     o.wall = Object.assign({}, def.wall, o.wall && typeof o.wall === 'object' ? o.wall : {});
     o.deco = Object.assign({}, def.deco, o.deco && typeof o.deco === 'object' ? o.deco : {});
     if (!o.tv && o.theme === 'night' && !o.pk && o.mine === 'theme' && o.theirs === 'theme' && Object.keys(o.wall).length <= 1 && (!o.wall.all || o.wall.all.k === 'theme')) o.theme = 'mist';
-    const okPair = (p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string' && x.length < 200);
+    const okPair = (p) => Array.isArray(p) && p.length === 2 && p.every((x) => typeof x === 'string' && x.length < 200 && !/url|image|src\s*\(|["'\\<>;{}]/i.test(x));
     if (!okPair(o.pkM)) { delete o.pkM; if (o.mine === 'pk') o.mine = 'theme'; } if (!okPair(o.pkT)) { delete o.pkT; if (o.theirs === 'pk') o.theirs = 'theme'; }
     if (['circle', 'round', 'square'].indexOf(o.avs) < 0) o.avs = 'circle'; if (o.pk && !this.CTH.some((x) => x[0] === o.pk)) delete o.pk;
     Array.from(new Set(['all'].concat(Object.keys(o.wall)))).forEach((k) => { try { const v = window.localStorage.getItem('warmth.chat.wallimg.' + k); if (v) this.imgs['w_' + k] = v; } catch (x) {} });
     try { const v = window.localStorage.getItem('warmth.chat.meav'); if (v) this.imgs.meav = v; } catch (x) {}
     return o;
   }
-  lookSave(o) { o.tv = 2; try { window.localStorage.setItem('warmth.chat.look', JSON.stringify(o)); } catch (x) {} }
-  lookSet(fn) { this.setState((st) => { const o = fn(JSON.parse(JSON.stringify(st.look))); this.lookSave(o); return { look: o }; }); }
-  lookReset() { const th = this.state.theme; this.lookSet(() => { const d = this.lookDefault(); d.theme = th; return d; }); this.flash('已還原預設樣式'); }
+  lookSave(o) { o.tv = 2; try { window.localStorage.setItem('warmth.chat.look', JSON.stringify(o)); } catch (x) { setTimeout(() => this.flash('沒存成功，手機的儲存空間可能滿了'), 0); } }
+  lookSet(fn, opt) { void opt; this.setState((st) => { const o = fn(JSON.parse(JSON.stringify(st.look))); this.lookSave(o); return { look: o }; }); }
+  lookReset() {   // 其他人專屬的氣泡與背景不動，只還原大家共用的和這一位的
+    const th = this.state.theme, who = this.state.who; this.oneClear(who, 'bub'); this.oneClear(who, 'wall');
+    this.lookSet((o) => { const d = this.lookDefault(); d.theme = th; this.keepOnes(o, d, who); return d; }); this.flash('已還原預設樣式');
+  }
+  // ---- 只給某一位的外觀：bub[who] 是氣泡（os/chat-look.js 畫），wall[who].own 是在這裡替 TA 選的背景 ----
+  keepOnes(from, to, except) {
+    const B = from.bub || {}, W = from.wall || {};
+    Object.keys(B).forEach((k) => { if (k !== 'all' && k !== except) (to.bub = to.bub || {})[k] = B[k]; });
+    Object.keys(W).forEach((k) => { if (k !== 'all' && k !== except && W[k] && W[k].own) to.wall[k] = W[k]; });
+    return to;
+  }
+  oneClear(who, part) { const X = window.YWChatLook; if (X) X.clearStudio(who, part === 'bub' ? 'bubble' : 'chat'); }
+  oneReset(part) {   // 改回跟大家一樣
+    const who = this.state.who;
+    this.oneClear(who, part);
+    if (part === 'wall') { try { window.localStorage.removeItem('warmth.chat.wallimg.' + who); } catch (x) {} delete this.imgs['w_' + who]; }
+    this.lookSet((o) => { if (part === 'bub') { if (o.bub) { delete o.bub[who]; if (!Object.keys(o.bub).length) delete o.bub; } } else delete o.wall[who]; return o; }, { one: true });
+    this.setState({ bkScope: 'all' });
+    this.flash(part === 'bub' ? '氣泡跟大家一樣了' : '背景跟大家一樣了');
+  }
+  lkCt(who, name) {   // 只給這一位的整套主題（os/character-theme.js）
+    const T = window.YWCharacterTheme, id = this.__live && this.__live.charOf && this.__live.charOf[who] && this.__live.charOf[who].id;
+    return { on: !!(T && id), t: '只給 ' + name + ' 的主題', d: T && id && T.name ? T.name(id) : '', go: () => T && T.choose() };
+  }
+  bubScope() { const X = window.YWChatLook, s = this.state; return s.bkScope || (X && X.own(s.look, s.who).bub ? 'one' : 'all'); }
+  bubSet(f, v) {   // 快速美化的形狀與顏色：照上面選的範圍存
+    const who = this.state.who;
+    if (this.bubScope() === 'one') {
+      this.lookSet((o) => { const r = (o.bub || {})[who], q = r && r.q ? r.q : { shape: o.shape, mine: o.mine, theirs: o.theirs, pkM: o.pkM, pkT: o.pkT }; o.bub = o.bub || {}; o.bub[who] = { q: Object.assign({}, q, { [f]: v }) }; return o; }, { one: true });
+    } else this.lookSet((q) => { q[f] = v; if (q.bub) { delete q.bub.all; if (!Object.keys(q.bub).length) delete q.bub; } return q; });
+  }
+  labOpen() {   // 氣泡實驗室：用到才載（os/bubble-lab.js）
+    const go = () => window.YWBubbleLab.open({ who: this.state.who, name: this.CH[this.state.who].name, all: this.bubScope() !== 'one', cur: (this.state.look.bub || {})[this.bubScope() === 'one' ? this.state.who : 'all'], apply: (rec, one) => this.labApply(rec, one) });
+    if (window.YWBubbleLab) return go();
+    this.setState({ labWait: true });
+    window.WOS.loadScript('look-kit.js').then(() => window.WOS.loadScript('bubble-lab.js')).then(() => {
+      this.setState({ labWait: false });
+      if (window.YWBubbleLab && window.YWLook) return go();
+      document.querySelectorAll('script[data-wos-src="look-kit.js"],script[data-wos-src="bubble-lab.js"]').forEach((x) => x.remove());   // 下次點再載一次
+      this.flash('沒載入成功，檢查網路再試一次');
+    });
+  }
+  labApply(rec, one) {
+    const who = one ? this.state.who : 'all';
+    this.lookSet((o) => { o.bub = o.bub || {}; o.bub[who] = rec; return o; }, { one: true });
+    this.setState({ bkScope: one ? 'one' : 'all' });
+    let ok = false; try { ok = JSON.stringify(JSON.parse(window.localStorage.getItem('warmth.chat.look')).bub[who]) === JSON.stringify(rec); } catch (x) {}
+    if (!ok) { this.setState({ look: this.lookLoad() }); return false; }   // 沒存成：畫面也回到原本的
+    if (one) this.oneClear(who, 'bub');
+    return ok;
+  }
+  /** 換「所有聊天」的背景：在這裡替別人選的專屬背景留著，這一位跟著換 */
+  wallAll(o, w) { const k = {}; Object.keys(o.wall).forEach((x) => { if (x !== 'all' && x !== this.state.who && o.wall[x] && o.wall[x].own) k[x] = o.wall[x]; }); return Object.assign({ all: w }, k); }
   hexA2(h, a) { if (/^var\(/.test(String(h))) return 'color-mix(in srgb, ' + h + ' ' + Math.round(a * 100) + '%, transparent)'; const n = parseInt(String(h).slice(1, 7), 16) || 0; return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   isLightHex(h) { const n = parseInt(String(h).slice(1, 7), 16) || 0; return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.62; }
   colorTok(v) { if (/^var\(--cr-(mine|their)\)$/.test(v || '')) return v.replace(')', '-c)'); const m = /#[0-9A-Fa-f]{6}|rgba?\([^)]*\)/.exec(v || ''); return m ? m[0] : 'transparent'; }
@@ -1986,15 +2047,16 @@ class Component extends DCLogic {
     const n = this.decoVM(dn.d, dn.f), m = this.decoVM(dm.d, dm.f); if ((L.avs || 'circle') !== 'circle') { n.frOn = 'none'; m.frOn = 'none'; }
     return { n, m, meBg: this.meAvBg(), meInk: '#4A2A5A', meMark: this.imgs.meav ? '' : '我', avR: this.avR() };
   }
-  lkOpen() { this.setState({ sheet: '', lkOn: true, lkScope: 'one' }); }
+  lkOpen() { this.setState({ sheet: '', lkOn: true, lkScope: 'one', bkScope: '' }); }
   lkClose() { this.setState({ lkOn: false, ctPv: null }); }
   wallPick(k) {
     const who = this.state.who, all = this.state.lkScope === 'all';
-    this.lookSet((o) => { const cur = (all ? o.wall.all : (o.wall[who] || o.wall.all)) || {}; const w = { k, blur: +cur.blur || 0, dim: +cur.dim || 0 }; if (all) o.wall = { all: w }; else o.wall[who] = w; return o; });
+    this.lookSet((o) => { const cur = (all ? o.wall.all : (o.wall[who] || o.wall.all)) || {}; const w = { k, blur: +cur.blur || 0, dim: +cur.dim || 0 }; if (all) o.wall = this.wallAll(o, w); else o.wall[who] = Object.assign(w, { own: 1 }); return o; }, { one: !all });
+    if (all) this.oneClear(who, 'wall');
   }
   wallAdj(key, v) {
     const who = this.state.who;
-    this.lookSet((o) => { const tgt = o.wall[who] ? who : 'all'; const w = Object.assign({ k: 'theme', blur: 0, dim: 0 }, o.wall[tgt] || {}); w[key] = v; o.wall[tgt] = w; return o; });
+    this.lookSet((o) => { const tgt = o.wall[who] ? who : 'all'; const w = Object.assign({ k: 'theme', blur: 0, dim: 0 }, o.wall[tgt] || {}); w[key] = v; if (tgt !== 'all') w.own = 1; o.wall[tgt] = w; return o; }, { one: !!this.state.look.wall[who] });
   }
   wallUp(e) {
     const f = e && e.target && e.target.files && e.target.files[0];
@@ -2004,7 +2066,8 @@ class Component extends DCLogic {
       try { window.localStorage.setItem('warmth.chat.wallimg.' + scope, src); } catch (x) { this.flash('這張圖太大了，換一張小一點的'); return; }
       this.wlMineAdd(src);
       this.imgs['w_' + scope] = src;
-      this.lookSet((o) => { const cur = (o.wall[scope] || o.wall.all) || {}; const w = { k: 'custom', blur: +cur.blur || 0, dim: cur.k === 'custom' ? +cur.dim || 0 : 20 }; if (scope === 'all') o.wall = { all: w }; else o.wall[scope] = w; return o; });
+      this.lookSet((o) => { const cur = (o.wall[scope] || o.wall.all) || {}; const w = { k: 'custom', blur: +cur.blur || 0, dim: cur.k === 'custom' ? +cur.dim || 0 : 20 }; if (scope === 'all') o.wall = this.wallAll(o, w); else o.wall[scope] = Object.assign(w, { own: 1 }); return o; }, { one: scope !== 'all' });
+    if (scope === 'all') this.oneClear(this.state.who, 'wall');
       this.flash('桌布換好了');
     });
     try { e.target.value = ''; } catch (x) {}
@@ -2017,14 +2080,15 @@ class Component extends DCLogic {
     const scope = this.state.lkScope === 'all' ? 'all' : this.state.who;
     try { window.localStorage.setItem('warmth.chat.wallimg.' + scope, it.url); } catch (x) { this.flash('這張圖太大了，換一張小一點的'); return; }
     this.imgs['w_' + scope] = it.url;
-    this.lookSet((o) => { const cur = (o.wall[scope] || o.wall.all) || {}; const w = { k: 'custom', blur: +cur.blur || 0, dim: cur.k === 'custom' ? +cur.dim || 0 : 20 }; if (scope === 'all') o.wall = { all: w }; else o.wall[scope] = w; return o; });
+    this.lookSet((o) => { const cur = (o.wall[scope] || o.wall.all) || {}; const w = { k: 'custom', blur: +cur.blur || 0, dim: cur.k === 'custom' ? +cur.dim || 0 : 20 }; if (scope === 'all') o.wall = this.wallAll(o, w); else o.wall[scope] = Object.assign(w, { own: 1 }); return o; }, { one: scope !== 'all' });
+    if (scope === 'all') this.oneClear(this.state.who, 'wall');
   }
   wlMineDel(it) { const L = window.WarmthWallLib; if (!L) return; L.del(it.id).then(() => { this.wlMineLoad(); this.flash('已從「我的」移除'); }, () => {}); }
   wallRm() {
     const who = this.state.who, sc = this.state.look.wall[who] ? who : 'all';
     try { window.localStorage.removeItem('warmth.chat.wallimg.' + sc); } catch (x) {}
     delete this.imgs['w_' + sc];
-    this.lookSet((o) => { if (sc === 'all') o.wall.all = { k: 'theme', blur: 0, dim: 0 }; else delete o.wall[sc]; return o; });
+    this.lookSet((o) => { if (sc === 'all') o.wall.all = { k: 'theme', blur: 0, dim: 0 }; else delete o.wall[sc]; return o; }, { one: sc !== 'all' });
   }
   meUp(e) {
     const f = e && e.target && e.target.files && e.target.files[0];
@@ -2048,25 +2112,31 @@ class Component extends DCLogic {
     const TABS = [['bub', '氣泡'], ['wall', '桌布'], ['av', '頭像'], ['th', '主題']];
     const ti = Math.max(0, TABS.findIndex((x) => x[0] === s.lkTab));
     const ring = (o) => (o ? '0 0 0 2px #121C40, 0 0 0 4px #FFC9D6' : 'inset 0 0 0 1px rgba(255,255,255,.16)');
-    const seg = (o) => (o ? ['linear-gradient(135deg, rgba(255,159,186,.4), rgba(157,140,255,.4))', '#FFFFFF'] : ['rgba(255,255,255,.06)', '#AEBCDC']);
+    const seg = (o) => (o ? ['linear-gradient(135deg, rgba(255,159,186,.4), rgba(157,140,255,.4))', 'var(--c-ink, #FFFFFF)'] : ['rgba(255,255,255,.06)', 'var(--c-ink-2, #AEBCDC)']);
+    const X = window.YWChatLook, own = X ? X.own(L, who) : { bub: false, wall: !!L.wall[who] }, bs = this.bubScope(), rec = (L.bub || {})[bs === 'one' ? who : 'all'];
+    const BL = bs === 'one' && rec && rec.q ? Object.assign({}, L, rec.q) : L, made = bs === 'one' ? own.bub && !(rec && rec.q) : !!rec;   // made：實驗室或工作室做的，不是下面這些現成的形狀
     const W = this.wallOf(who), wv = this.wallVals(who), meK = s.lkWho === 'me', dd = Object.assign({ d: 'none', f: 'none' }, L.deco[meK ? 'me' : who] || {});
     const dn = this.DECO.find((x) => x.k === dd.d), fn = this.FRAMES.find((x) => x.k === dd.f);
     const custom = W.w.k === 'custom' && !!this.imgs['w_' + W.scope];
     return {
       ...shell, reset: () => this.lookReset(),
-      tabs: TABS.map((x, i) => ({ n: x[1], on: String(i === ti), c: i === ti ? '#FFFFFF' : '#AEBCDC', go: () => this.setState({ lkTab: x[0] }) })), indX: ti * 100,
+      tabs: TABS.map((x, i) => ({ n: x[1], on: String(i === ti), c: i === ti ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.setState({ lkTab: x[0] }) })), indX: ti * 100,
       isBub: ti === 0, isWall: ti === 1, isAv: ti === 2, isTh: ti === 3, cths: on && ti === 3 ? this.ctList() : [],
       // 語音條樣式（voice-skin.js 載入後才有）：快速美化裡也放一個入口，按下去收起美化、打開語音條樣式
       vsk: { has: typeof this.__voiceSkin === 'function', name: typeof this.__voiceSkinName === 'function' ? this.__voiceSkinName(who) : '', go: () => { this.lkClose(); setTimeout(() => { try { if (typeof this.__voiceSkin === 'function') this.__voiceSkin(this.state.who); } catch (e) { console.warn('[lk] 語音條樣式', e); } }, 380); } },
-      shapes: this.BSHAPE.map((x) => { const o = x[0] === L.shape, sp = this.lookTheme(T0, who, x[0]), b = Math.min(8, Math.round(x[2] * 0.42)) + 'px', sm = Math.min(8, Math.round(x[3] * 0.42)) + 'px'; return { n: x[1], on: String(o), ring: ring(o), lc: o ? '#FFFFFF' : '#AEBCDC', go: () => this.lookSet((q) => { q.shape = x[0]; return q; }), r1: x[4] === 'leaf' ? [sm, b, b, b].join(' ') : b, r2: x[4] === 'leaf' ? [b, sm, b, b].join(' ') : b, tb: sp.theirs, tbd: sp.theirsBd, tsh: sp.theirsSh, mb: sp.mine, mbd: sp.mineBd, msh: sp.mineSh, tt: sp.theirsTail, mt: sp.mineTail, tail: x[4] === 'tail' ? 'block' : 'none' }; }),
-      mines: this.BMINE.map((x) => { const o = x[0] === L.mine; return { n: x[1], bg: x[0] === 'theme' ? T0.mine : x[2], on: String(o), ring: ring(o), lc: o ? '#FFFFFF' : '#AEBCDC', go: () => this.lookSet((q) => { q.mine = x[0]; return q; }) }; }),
-      theirs: this.BTHEIRS.map((x) => { const o = x[0] === L.theirs; return { n: x[1], bg: x[0] === 'theme' ? T0.theirs : x[2], on: String(o), ring: ring(o), lc: o ? '#FFFFFF' : '#AEBCDC', go: () => this.lookSet((q) => { q.theirs = x[0]; return q; }) }; }),
+      shapes: this.BSHAPE.map((x) => { const o = !made && x[0] === BL.shape, sp = this.lookTheme(T0, who, x[0], { look: BL, theme: s.theme }), b = Math.min(8, Math.round(x[2] * 0.42)) + 'px', sm = Math.min(8, Math.round(x[3] * 0.42)) + 'px'; return { n: x[1], on: String(o), ring: ring(o), lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.bubSet('shape', x[0]), r1: x[4] === 'leaf' ? [sm, b, b, b].join(' ') : b, r2: x[4] === 'leaf' ? [b, sm, b, b].join(' ') : b, tb: sp.theirs, tbd: sp.theirsBd, tsh: sp.theirsSh, mb: sp.mine, mbd: sp.mineBd, msh: sp.mineSh, tt: sp.theirsTail, mt: sp.mineTail, tail: x[4] === 'tail' ? 'block' : 'none' }; }),
+      mines: this.BMINE.map((x) => { const o = !made && x[0] === BL.mine; return { n: x[1], bg: x[0] === 'theme' ? T0.mine : x[2], on: String(o), ring: ring(o), lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.bubSet('mine', x[0]) }; }),
+      theirs: this.BTHEIRS.map((x) => { const o = !made && x[0] === BL.theirs; return { n: x[1], bg: x[0] === 'theme' ? T0.theirs : x[2], on: String(o), ring: ring(o), lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.bubSet('theirs', x[0]) }; }),
       sizes: [['s', '小'], ['m', '中'], ['l', '大']].map((x) => { const o = (L.fs || 'm') === x[0], g = seg(o); return { n: x[1], fs: this.BFS[x[0]][0], on: String(o), bg: g[0], ink: g[1], go: () => this.lookSet((q) => { q.fs = x[0]; return q; }) }; }),
       scopes: [['one', '只在和 ' + C.name], ['all', '所有聊天']].map((x) => { const o = (s.lkScope === 'all' ? 'all' : 'one') === x[0], g = seg(o); return { n: x[1], on: String(o), bg: g[0], ink: g[1], go: () => this.setState({ lkScope: x[0] }) }; }),
+      bscopes: [['one', '只在和 ' + C.name], ['all', '所有聊天']].map((x) => { const o = bs === x[0], g = seg(o); return { n: x[1], on: String(o), bg: g[0], ink: g[1], go: () => this.setState({ bkScope: x[0] }) }; }),
+      own: { bub: bs === 'one' && own.bub, wall: s.lkScope !== 'all' && own.wall, bubT: own.from === 'studio' ? C.name + ' 的氣泡是介面工作室設的' : C.name + ' 有自己的氣泡', wallT: C.name + ' 有自己的背景', bubGo: () => this.oneReset('bub'), wallGo: () => this.oneReset('wall') },
+      lab: { t: s.labWait ? '打開中…' : '氣泡實驗室', d: made && rec && rec.n ? '現在用的是「' + rec.n + '」' : '說一句想要的樣子，像「粉色液態玻璃」', go: () => this.labOpen() },
+      ct: this.lkCt(who, C.name),
       lib: this.wlibVals(W, on && ti === 1),
       fams: this.WLFAM.filter((c) => c[0] !== 'mine' || (s.wlMine || []).length).map((c) => { const o = (s.wlFam || 'all') === c[0]; return { n: c[1], on: String(o), go: () => this.setState({ wlFam: c[0] }) }; }),
       mine: (() => { if (on && ti === 1 && !this._wlAsk) setTimeout(() => this.wlMineLoad(), 0); if (!on) this._wlAsk = false; const fm = s.wlFam || 'all', cur = W.w.k === 'custom' ? this.imgs['w_' + W.scope] : ''; return fm === 'all' || fm === 'mine' ? (s.wlMine || []).map((it) => ({ bg: 'url("' + it.url + '") center/cover', on: String(cur === it.url), ring: ring(cur === it.url), go: () => this.wlMineUse(it), del: () => this.wlMineDel(it) })) : []; })(),
-      walls: this.WALLS.filter((x) => { const fm = s.wlFam || 'all'; return fm === 'all' || x[4] === fm; }).map((x) => { const o = W.w.k === x[0]; return { n: x[1], bg: x[0] === 'theme' ? T0.bg : x[2], on: String(o), ring: ring(o), lc: o ? '#FFFFFF' : '#AEBCDC', go: () => this.wallPick(x[0]) }; }),
+      walls: this.WALLS.filter((x) => { const fm = s.wlFam || 'all'; return fm === 'all' || x[4] === fm; }).map((x) => { const o = W.w.k === x[0]; return { n: x[1], bg: x[0] === 'theme' ? T0.bg : x[2], on: String(o), ring: ring(o), lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.wallPick(x[0]) }; }),
       upBg: custom ? 'linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,.45)), url("' + this.imgs['w_' + W.scope] + '") center/cover' : 'var(--c-fill, rgba(255,255,255,.06))', upRing: ring(custom), upInk: custom ? '#FFFFFF' : 'var(--c-ink, #DCE4FF)', upSh: custom ? '0 1px 6px rgba(0,0,0,.5)' : 'none', upT: custom ? '使用中' : '從相簿選', upWall: (e) => this.wallUp(e),
       wallOn: wv.on, blur: String(+W.w.blur || 0), dim: String(+W.w.dim || 0), blurT: (+W.w.blur || 0) + 'px', dimT: (+W.w.dim || 0) + '%',
       onBlur: (e) => this.wallAdj('blur', +(e && e.target ? e.target.value : 0) || 0), onDim: (e) => this.wallAdj('dim', +(e && e.target ? e.target.value : 0) || 0), hasUp: custom, rmWall: () => this.wallRm(),
@@ -2074,8 +2144,8 @@ class Component extends DCLogic {
       pv: { bg: meK ? this.meAvBg() : nv.bg, ink: meK ? '#4A2A5A' : nv.ink, mark: meK ? (this.imgs.meav ? '' : '我') : nv.mark, name: meK ? '我的頭像' : C.name + ' 的頭像', desc: (dn ? dn.n : '沒有裝飾') + ' · ' + (fn && fn.k !== 'none' ? fn.n + '外框' : '沒有外框'), d: this.decoVM(dd.d, dd.f), popA: s.lkPop ? 'lkpa .5s cubic-bezier(.3,1.6,.5,1)' : 'lkpb .5s cubic-bezier(.3,1.6,.5,1)' },
       isMe: meK, meShow: String(!!L.meShow), swBg: L.meShow ? 'linear-gradient(135deg, #FF9FBA, #9D8CFF)' : 'rgba(255,255,255,.18)', swX: L.meShow ? 18 : 0, togMe: () => this.lookSet((q) => { q.meShow = !q.meShow; return q; }),
       upMe: (e) => this.meUp(e), rmMe: () => this.meRm(), hasMeImg: !!this.imgs.meav,
-      decos: [{ k: 'none', n: '無' }].concat(this.DECO).map((d) => { const o = dd.d === d.k; return Object.assign(this.decoVM(d.k, 'none'), { n: d.n, on: String(o), ring: o ? 'inset 0 0 0 1.5px #FFC9D6' : 'inset 0 0 0 1px rgba(255,255,255,.06)', tbg: o ? 'rgba(255,159,186,.16)' : 'rgba(255,255,255,.04)', lc: o ? '#FFFFFF' : '#AEBCDC', go: () => this.decoPick(d.k, 'd') }); }),
-      frames: this.FRAMES.map((f) => { const o = dd.f === f.k; return Object.assign(this.decoVM('none', f.k), { n: f.n, on: String(o), ring: ring(o), lc: o ? '#FFFFFF' : '#AEBCDC', go: () => this.decoPick(f.k, 'f') }); })
+      decos: [{ k: 'none', n: '無' }].concat(this.DECO).map((d) => { const o = dd.d === d.k; return Object.assign(this.decoVM(d.k, 'none'), { n: d.n, on: String(o), ring: o ? 'inset 0 0 0 1.5px #FFC9D6' : 'inset 0 0 0 1px rgba(255,255,255,.06)', tbg: o ? 'rgba(255,159,186,.16)' : 'rgba(255,255,255,.04)', lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.decoPick(d.k, 'd') }); }),
+      frames: this.FRAMES.map((f) => { const o = dd.f === f.k; return Object.assign(this.decoVM('none', f.k), { n: f.n, on: String(o), ring: ring(o), lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.decoPick(f.k, 'f') }); })
     };
   }
   componentDidMount() {
@@ -2545,7 +2615,8 @@ class Component extends DCLogic {
     const who = this.state.who, all = this.state.lkScope === 'all';
     // 預設暗度：夜色主題配亮色照片調暗一點，文字才看得清楚（之後可用滑桿調）
     const lr = this.WLIB.find((x) => x[0] === id), lightImg = !!lr && !lr[3], night = this.state.theme === 'night', dim = night ? (lightImg ? 28 : 12) : (lightImg ? 10 : 22);
-    this.lookSet((o) => { const cur = (all ? o.wall.all : (o.wall[who] || o.wall.all)) || {}; const w = { k: 'lib', id, blur: +cur.blur || 0, dim }; if (all) o.wall = { all: w }; else o.wall[who] = w; return o; });
+    this.lookSet((o) => { const cur = (all ? o.wall.all : (o.wall[who] || o.wall.all)) || {}; const w = { k: 'lib', id, blur: +cur.blur || 0, dim }; if (all) o.wall = this.wallAll(o, w); else o.wall[who] = Object.assign(w, { own: 1 }); return o; }, { one: !all });
+    if (all) this.oneClear(who, 'wall');
   }
   renderVals() {
     const s = this.state, C = this.CH, who = s.who, ch = C[who], np = s.npc[who];
@@ -2667,6 +2738,7 @@ class Component extends DCLogic {
       cs: { id: csId, shape: LK.shape === 'soft' ? 'def' : 'custom', dark: thK === 'mist' ? '' : 'cs-dark', form: window.YWCharacterTheme?.className(this.__live?.charOf?.[s.who]?.id) || '' },
       fm: { on: false, label: '', to: '', aria: '', go: () => {} },
       t, npc: { name, mark: ch.mark, bg: ch.av[np.av % 4], ink: ch.ink, ringB: ch.ringB, deco: ch.deco, decoC: ch.decoC, dot: ch.dot, sig: ch.sigs[np.sig], line: s.typing === who ? '輸入中…' : (lbOn ? '和你一起聽〈' + lsong.t + '〉' : ch.status + ' · ' + ch.sigs[np.sig]), lineC: s.typing === who || lbOn ? 'var(--c-ok, #7FE3BD)' : t.muted },
+      hello: { on: !!window.WarmthTone && Array.isArray(s.threads[who]) && !list.length && (!this.__threadLoaded || this.__threadLoaded(who)) && s.typing !== who, t: window.WarmthTone ? window.WarmthTone.text('chat', { n: name }) : '', s: window.WarmthTone ? window.WarmthTone.text('chat.sub') : '' },
       msgs, typing: s.typing === who, draft: s.draft, ph: '傳訊息給 ' + name + '…',
       clearReply: () => this.setState({ replyTo: null }),
       hasReply: !!s.replyTo, replyWho: s.replyTo ? s.replyTo.who : '', replyText: s.replyTo ? s.replyTo.text : '',

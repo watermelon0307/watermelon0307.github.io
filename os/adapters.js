@@ -2296,6 +2296,7 @@
           try { top.indexedDB.deleteDatabase('anima'); } catch (er) {}
           try { top.indexedDB.deleteDatabase('warmth-chat-video'); } catch (er) {}   // 聊天裡傳過的影片本體（chat-pics.js）
           try { top.indexedDB.deleteDatabase('warmth-travel'); } catch (er) {}   // 行跡的照片（os/travel/steps.mjs）
+          try { top.indexedDB.deleteDatabase('warmth-look-slots'); } catch (er) {}   // 外觀方案裡的照片（look-slots.js）
           setTimeout(function () { top.location.reload(); }, 300);
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };
@@ -2458,42 +2459,13 @@
   });
 
   // ============================================================
-  // 介面工作室：套用時把主題真的送到主畫面桌布、聊天室與全部畫面的字體；
+  // 介面工作室：套用時把主題送到主畫面桌布、聊天室與全部畫面的字體（os/look-kit.js 的 apply）；
   // 組件工具從這裡進去（分頁列尾巴的捷徑）。圖示、鍵盤已經是工作室自己的分頁（Studio.dc.html#icons／#keyboard），不再另外加入口
   // ============================================================
   var SKIN_KEY = 'warmth.os.skin';
-  function fontHref(f) { return f && f.g ? 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(f.g).replace(/%20/g, '+') + '&display=swap' : ''; }
   W.adapt('Studio', function (inst) {
     var root = W.root();
     if (!root) return;
-    function saveSkin() {
-      var t = inst.state.tok, T = inst.T(), g = { chat: t.chat, bubble: t.bubble, own: false };
-      var base = inst.chatBase(g, T), bc = inst.bubbleCss(g.bubble, base);
-      var fUI = inst.fontById ? inst.fontById(t.font) : null, fCh = inst.fontById ? inst.fontById(t.chatFont || t.font) : null;
-      var cr = t.bubble.tail === 'corner' ? 5 : t.bubble.tail === 'sharp' ? Math.min(bc.bR, 6) : Math.max(4, Math.round(bc.bR * 0.38));
-      var wall = String(T.wall || '');
-      if (wall.length > 150000) wall = T.bg;   // 太大的照片桌布不重複存
-      var skin = {
-        v: 1, at: Date.now(), tpl: t.tpl, name: (inst.tplOf(t.tpl) || {}).n || '',
-        ui: { font: fUI && fUI.id !== 'sys' ? inst.fontOf(t.font).ff : '', href: fontHref(fUI), fscale: t.fscale || 1 },
-        chat: {
-          active: true, wall: String(base.wall || '').length > 150000 ? base.b0 : base.wall, dark: !!base.dark,
-          surf: base.surf, bf: base.bf, tx: base.tx, muted: base.muted, ac: base.ac,
-          send: 'linear-gradient(135deg, ' + base.ac + ', ' + inst.mix(base.ac, '#FFFFFF', 0.2) + ')', sendInk: inst.inkOn(base.ac),
-          font: fCh && fCh.id !== 'sys' ? base.font : '', href: fontHref(fCh), fscale: t.fscale || 1,
-          r: bc.bR, cr: cr, thBg: bc.thBg, thInk: bc.thInk, thSh: bc.thSh, thOl: bc.thOl, miBg: bc.miBg, miInk: bc.miInk, miSh: bc.miSh, miOl: bc.miOl, bBf: bc.bBf
-        }
-      };
-      try { localStorage.setItem(SKIN_KEY, JSON.stringify(skin)); } catch (e) {}
-      // 主畫面桌布
-      if (wall) { try { localStorage.setItem('warmth.wallpaper', JSON.stringify({ v: 2, id: 'studio:' + t.tpl, bg: wall, light: !T.wallDark && (t.wDim || 0) < 30, blur: t.wBlur || 0, dim: t.wDim || 0, orb: false })); } catch (e) {} }
-    }
-    var origApply = inst.apply;
-    inst.apply = function () {
-      var r = origApply.apply(inst, arguments);
-      try { saveSkin(); } catch (e) { console.warn('[WOS] 套用到聊天室失敗', e); }
-      return r;
-    };
     W.refresh();
 
     // 快速美化的分頁列後面加上「組件」（完整的編輯器，打開後按返回回到這裡）
@@ -2543,6 +2515,9 @@
     var t0 = Date.now(), style = null;
     var oTheme = inst.lookTheme, oShape = inst.shapeOf, oWall = inst.wallVals, oSet = inst.lookSet;
     function cur() { var k = readSkin(); return k && k.chat && k.chat.active ? k.chat : null; }
+    // 只給某一位的背景（介面工作室的「專屬設定」）；使用者在聊天室替這位選過的（own）優先。氣泡在 chat-look.js
+    function ownWall(who) { var w = ((inst.state && inst.state.look || {}).wall || {})[who]; return !!(w && w.own); }
+    function wallSkin(who) { var k = readSkin(), w = k && k.who && k.who[who]; return w && w.hasWall && w.wall && !ownWall(who) ? w : null; }
     // 消息列表本身是設計稿寫死的星夜配色：主題啟用時，用 CSS 變數把背景、玻璃卡片和文字顏色換掉
     var RULES = [
       'html.wos-skin .wos-fit{background:var(--sk-wall)!important;color:var(--sk-tx)!important}',
@@ -2566,15 +2541,17 @@
       style.textContent = RULES + (c.font ? '\n.wos-fit{font-family:' + c.font + ' !important}' : '');
     }
     inst.lookTheme = function (base, who, shapeK, cx) {
-      var t = oTheme.apply(inst, arguments), c = cx ? null : cur();
+      var t = oTheme.apply(inst, arguments), c = cx ? null : cur(), w = cx ? null : wallSkin(who);
+      if (!c && !w) return t;
+      if (w) { t.text = w.tx; t.muted = w.muted; t.bar = w.surf; t.starOp = 0; t.line = rgbaOf(w.tx, 0.16); t.chip = rgbaOf(w.tx, 0.08); }
       if (!c) return t;
-      t.text = c.tx; t.muted = c.muted;
+      var free = !w && !ownWall(who);   // 這位有自己的背景：字和頂欄跟著那張背景，其他照介面工作室
+      if (free) { t.text = c.tx; t.muted = c.muted; t.bar = c.surf; t.line = rgbaOf(c.tx, 0.16); t.chip = rgbaOf(c.tx, 0.08); }
       t.theirs = c.thBg; t.theirsText = c.thInk; t.theirsSh = c.thSh || 'none'; t.theirsBd = c.thOl && c.thOl !== 'none' ? c.thOl : '0';
       t.mine = c.miBg; t.mineText = c.miInk; t.mineSh = c.miSh || 'none'; t.mineBd = c.miOl && c.miOl !== 'none' ? c.miOl : '0';
       t.mineTail = inst.colorTok(c.miBg); t.theirsTail = inst.colorTok(c.thBg);
       t.sendBg = c.send; t.sendInk = c.sendInk; t.sendSh = '0 8px 18px -10px ' + rgbaOf(c.ac, 0.8);
-      t.bar = c.surf; t.bf = c.bBf || 'none'; t.starOp = 0;
-      t.line = rgbaOf(c.tx, 0.16); t.chip = rgbaOf(c.tx, 0.08);
+      t.bf = c.bBf || 'none'; t.starOp = 0;
       var fs = Math.round(15 * (c.fscale || 1)); t.fs = fs; t.lh = Math.round(fs * 1.5);
       return t;
     };
@@ -2583,13 +2560,13 @@
       return c ? [sh[0], sh[1], c.r, c.cr, ''] : sh;
     };
     inst.wallVals = function (who, cx) {
-      var v = oWall.apply(inst, arguments), c = cx ? null : cur();
+      var v = oWall.apply(inst, arguments), c = cx || ownWall(who) ? null : wallSkin(who) || cur();
       if (!c || !c.wall) return v;
       return { on: true, bg: c.wall, blur: 0, sc: 1, op: 1, dim: 0, dimC: c.dark ? '#050916' : '#FFFFFF', tone: c.dark ? 'dark' : 'light' };
     };
-    inst.lookSet = function () {
-      // 使用者在聊天室裡自己改外觀：之後以聊天室的設定為準
-      if (Date.now() - t0 > 1500) {
+    inst.lookSet = function (fn, opt) {
+      // 使用者在聊天室裡自己改外觀：之後以聊天室的設定為準；只改一位（opt.one）不動大家的
+      if (!(opt && opt.one) && Date.now() - t0 > 1500) {
         var k = readSkin();
         if (k && k.chat && k.chat.active) { k.chat.active = false; try { localStorage.setItem(SKIN_KEY, JSON.stringify(k)); } catch (e) {} paintFont(); }
       }
@@ -2606,7 +2583,7 @@
     window.addEventListener('storage', function (e) {
       if (e.key !== 'warmth.chat.look' && !(e.key && e.key.indexOf('warmth.chat.wallimg.') === 0)) return;
       if (e.key.indexOf('warmth.chat.wallimg.') === 0 && !e.newValue && inst.imgs) delete inst.imgs['w_' + e.key.slice(20)];
-      try { inst.setState({ look: inst.lookLoad() }); } catch (x) { /* 略過 */ }
+      try { var L = inst.lookLoad(), p = { look: L }; if (e.key === 'warmth.chat.look' && inst.THEMES && inst.THEMES[L.theme]) p.theme = L.theme; inst.setState(p); } catch (x) { /* 略過 */ }   // 換方案時底色主題也要跟著換
     });
   });
 
@@ -3202,6 +3179,7 @@
       if (active && active.conv === convOf[key] && active.status) return active.status;
       return convOf[key] && olderFailed[key] === convOf[key] ? 'older' : '';
     };
+    inst.__threadLoaded = function (key) { var a = threadRound[key]; return !!(a && a.conv === convOf[key] && a.done); };   // 紀錄真的讀完了：空的才是「還沒說過話」
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
@@ -3263,7 +3241,9 @@
       }).then(function () {
         clearTimeout(indicator);
         read.finish();
+        token.done = true;
         status('');
+        if (threadRound[key] === token && inst.state.who === key && inst.state.view === 'chat' && !(inst.state.threads[key] || []).length) inst.setState({});
       },function (error) {
         clearTimeout(indicator);
         read.finish();

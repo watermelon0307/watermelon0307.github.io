@@ -144,19 +144,21 @@
         if (raw && /^wxt_/.test(raw.pk || '') && inst.state.look && !inst.state.look.pk) inst.setState(function (st) { return { look: Object.assign({}, st.look, { pk: raw.pk }) }; });
       } catch (e) { /* 略過 */ }
     }
+    // 自動跟著主題換時，氣泡實驗室套給所有聊天的那一套留著（使用者自己點主題才讓）
+    function keepLab(from, to) { if (from.bub && from.bub.all) (to.bub = to.bub || {}).all = from.bub.all; return to; }
     function chatApply(id, loud) {
       var t = (inst.CTH || []).find(function (r) { return r[0] === 'wxt_' + id; });
       if (!t || (typeof inst.ctIsOn === 'function' && inst.ctIsOn(t))) return;
       if (loud && typeof inst.ctUse === 'function') { inst.ctUse(t[0]); return; }
       inst.setState({ theme: t[3], ctPv: null });
-      if (typeof inst.lookSet === 'function') inst.lookSet(function (o) { return inst.ctLook(o, t); });
+      if (typeof inst.lookSet === 'function') inst.lookSet(function (o) { return keepLab(o, inst.ctLook(o, t)); });
     }
     function chatClear() {
       var L = (inst.state || {}).look || {};
       if (!/^wxt_/.test(L.pk || '') || typeof inst.lookSet !== 'function' || typeof inst.lookDefault !== 'function') return;
       var d0 = inst.lookDefault();
       inst.setState({ theme: d0.theme, ctPv: null });
-      inst.lookSet(function (o) { var d = inst.lookDefault(); d.fs = o.fs || d.fs; d.deco = o.deco || d.deco; d.meShow = o.meShow !== false; return d; });
+      inst.lookSet(function (o) { var d = inst.lookDefault(); d.fs = o.fs || d.fs; d.deco = o.deco || d.deco; d.meShow = o.meShow !== false; if (inst.keepOnes) inst.keepOnes(o, d); return keepLab(o, d); });
     }
     // 聊天室跟著主題：明確選了（force）就套；跟著開場主題時，只在外觀還是預設、或主題換了才套（自己微調過的保留）
     function syncChatTheme(force) {

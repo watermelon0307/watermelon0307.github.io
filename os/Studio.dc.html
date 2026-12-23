@@ -9,6 +9,7 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Studio"></script>
 <script src="i18n.js"></script>
+<script src="look-kit.js"></script>
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 預覽對話＝最近聊過天的角色 -->
 <script src="lib/dc-runtime.js"></script>
 </head>
@@ -272,7 +273,12 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <sc-for list="{{swatches}}" as="w" hint-placeholder-count="12"><button sc-camel-on-click="{{w.pick}}" aria-label="強調色 {{w.c}}" aria-pressed="{{w.on}}" style="height: 44px; border-radius: 15px; background: {{w.c}}; box-shadow: {{w.ring}}; transform: scale({{w.s}})"></button></sc-for>
   </div>
   <div class="gc" style="margin-top: 14px; padding: 12px 14px 6px; border-radius: 14px">
-    <div style="display: flex; align-items: center; gap: 10px"><span class="tr6" style="width: 34px; height: 34px; flex: none; border-radius: 12px; background: {{pv.ac}}; box-shadow: 0 6px 16px -6px {{pv.ac}}"></span><span style="flex: 1; min-width: 0"><b style="font-size: 13.5px">自訂顏色</b><span style="display: block; font-size: 11.5px; color: var(--wk-ink-3); font-family: ui-monospace, Menlo, monospace">{{acHex}}</span></span><button sc-camel-on-click="{{pickWall}}" class="gbtn" style="height: 32px; padding: 0 12px; border-radius: 12px; font-size: 12px; font-weight: 600">從桌布取色</button></div>
+    <div style="display: flex; align-items: center; gap: 12px">
+      <label style="position: relative; width: 48px; height: 48px; flex: none; border-radius: 16px; background: {{pv.ac}}; box-shadow: inset 0 0 0 1px var(--wk-line-2); cursor: pointer"><input type="color" value="{{pk.v}}" sc-camel-on-change="{{pk.on}}" aria-label="{{pk.t}}" style="position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0"></label>
+      <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 13.5px">{{pk.t}}</b><span style="display: block; margin-top: 1px; font-size: 11.5px; color: var(--wk-ink-2)">{{pk.d}}</span></span>
+      <input value="{{pk.hex}}" sc-camel-on-change="{{pk.onHex}}" sc-camel-on-blur="{{pk.blur}}" aria-label="{{pk.hexL}}" aria-invalid="{{pk.bad}}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" style="width: 104px; height: 44px; flex: none; box-sizing: border-box; padding: 0 10px; border: 0; border-radius: 13px; text-align: center; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px {{pk.line}}; color: var(--wk-ink); font: 600 16px/1 ui-monospace, Menlo, monospace">
+    </div>
+    <div style="display: flex; gap: 8px; margin-top: 12px"><sc-if value="{{pk.eye}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{pk.drop}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 13px; font-size: 13px; font-weight: 600">{{pk.eyeT}}</button></sc-if><button sc-camel-on-click="{{pickWall}}" class="gbtn" style="flex: 1; height: 40px; border-radius: 13px; font-size: 13px; font-weight: 600">{{pk.wallT}}</button></div>
     <sc-for list="{{colSl}}" as="s" hint-placeholder-count="3"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700"><span style="color: var(--wk-ink-2)">{{s.n}}</span><span style="color: var(--wk-ink); font-variant-numeric: tabular-nums">{{s.txt}}</span></div><input type="range" class="rng" min="{{s.min}}" max="{{s.max}}" step="{{s.step}}" value="{{s.v}}" sc-camel-on-change="{{s.set}}" aria-label="{{s.n}}" style="--trk: {{s.trk}}"></div></sc-for>
   </div>
   <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">第二色</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">漸層、次要按鈕和波形會用到</div>
@@ -286,6 +292,15 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
     <div style="display: flex; justify-content: space-between"><span>按鈕文字／強調色</span><b style="color: {{ctd.c2}}">{{ctd.t2}}</b></div>
     <div style="display: flex; justify-content: space-between"><span>次要文字／背景</span><b style="color: {{ctd.c3}}">{{ctd.t3}}</b></div>
   </div>
+  <!-- 整個 App 的面板與強調色（warmth.ui.surface，os/surface.js）：動了就生效，不用按套用 -->
+  <section aria-labelledby="sdsf-h">
+    <div style="display: flex; align-items: center; gap: 8px; margin: 26px 2px 10px"><b id="sdsf-h" style="flex: 1; font-size: 13px; font-weight: 500; color: var(--wk-ink-2)">{{sf.title}}</b><sc-if value="{{sf.any}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{sf.reset}}" style="min-height: 40px; margin: -10px 0; padding: 0 4px; font-size: 12.5px; color: var(--wk-ink-2)">{{sf.resetT}}</button></sc-if></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-2); margin: -4px 2px 12px">{{sf.sub}}</div>
+    <div class="gc" style="padding: 4px 14px 14px; border-radius: 16px">
+      <sc-for list="{{sf.sl}}" as="s" hint-placeholder-count="2"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700"><span style="color: var(--wk-ink-2)">{{s.n}}</span><span style="color: var(--wk-ink); font-variant-numeric: tabular-nums">{{s.txt}}</span></div><input type="range" class="rng" min="{{s.min}}" max="{{s.max}}" step="{{s.step}}" value="{{s.v}}" sc-camel-on-change="{{s.set}}" aria-label="{{s.n}}" style="--trk: {{s.trk}}"></div></sc-for>
+      <sc-if value="{{sf.solid}}" hint-placeholder-val="{{false}}"><div style="margin-top: 8px; font-size: 12px; line-height: 18px; color: var(--wk-ink-2)">{{sf.solidT}}</div></sc-if>
+      <sc-for list="{{sf.sw}}" as="w" hint-placeholder-count="1"><div style="display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; box-shadow: 0 -1px 0 var(--wk-line)"><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 13.5px">{{w.n}}</b><span style="display: block; margin-top: 1px; font-size: 12px; line-height: 17px; color: var(--wk-ink-2)">{{w.d}}</span></span><button role="switch" aria-checked="{{w.on}}" aria-label="{{w.n}}" sc-camel-on-click="{{w.tog}}" class="yw-hit" style="width: 50px; height: 30px; flex: none; border-radius: 15px; padding: 3px; box-sizing: border-box; background: {{w.bg}}; transition: background .3s"><span style="display: block; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 4px rgba(0,0,0,.3); transform: translateX({{w.x}}px); transition: transform .3s cubic-bezier(.2,.8,.2,1)"></span></button></div></sc-for>
+    </div>
+  </section>
 </div></sc-if>
 
 <sc-if value="{{pn.wall}}" hint-placeholder-val="{{false}}"><div class="in">
@@ -388,6 +403,11 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 
 <sc-if value="{{pn.bubble}}" hint-placeholder-val="{{false}}"><div class="in">
   <div style="font-size: 12px; font-weight: 700; color: var(--wk-ink-3); margin: 4px 2px 8px">套用到</div><div class="ns" style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 0"><sc-for list="{{bindChips}}" as="b" hint-placeholder-count="4"><button sc-camel-on-click="{{b.go}}" aria-pressed="{{b.on}}" style="flex: none; height: 38px; padding: 0 12px 0 5px; border-radius: 19px; display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; background: {{b.bg}}; color: {{b.c}}; box-shadow: inset 0 0 0 1px {{b.ring}}"><span style="width: 28px; height: 28px; border-radius: 14px; background: {{b.av}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 12px; font-family: 'Noto Serif TC', serif">{{b.i}}</span>{{b.n}}<sc-if value="{{b.own}}" hint-placeholder-val="{{false}}"><span style="width: 6px; height: 6px; border-radius: 3px; background: #FFC98A; box-shadow: 0 0 6px #FFC98A"></span></sc-if></button></sc-for></div>
+  <button class="gc" sc-camel-on-click="{{lab.go}}" style="width: 100%; min-height: 64px; margin-top: 14px; padding: 12px 14px; border-radius: 16px; display: flex; align-items: center; gap: 12px; text-align: left">
+    <span aria-hidden="true" style="width: 40px; height: 40px; flex: none; border-radius: 13px; display: flex; align-items: center; justify-content: center; background: var(--wk-acc-soft); color: var(--wk-acc)"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h11a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-5l-4 3.5V15H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3zM20.5 15.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"></path></svg></span>
+    <span style="flex: 1; min-width: 0"><b style="display: block; font-size: 14px">{{lab.t}}</b><span style="display: block; margin-top: 2px; font-size: 12px; line-height: 17px; color: var(--wk-ink-2)">說一句想要的樣子，像「粉色液態玻璃」</span></span>
+    <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; color: var(--wk-ink-3)"><path d="M9 5l7 7-7 7"></path></svg>
+  </button>
   <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">氣泡設計</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">上面的預覽會即時更新</div>
   <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{sideChips}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
   <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin-top: 12px">
@@ -528,8 +548,9 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 </div></sc-if>
 
 <sc-if value="{{pn.scheme}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">我的方案</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">把現在的樣子存起來，隨時換回來</div>
-  <sc-if value="{{noSchemes}}" hint-placeholder-val="{{false}}"><div class="gc" style="padding: 18px; border-radius: 14px; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2); text-align: center">還沒有存過方案。<br>調到喜歡的樣子，就存一份。</div></sc-if>
+  <div id="sd-slots" style="min-height: 120px"></div><!-- 整套方案與美化碼：os/look-slots.js 畫在這裡 -->
+  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">只換介面主題</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">以前存的方案、從市場裝的主題都在這裡；換上後按「套用」才會換到手機</div>
+  <sc-if value="{{noSchemes}}" hint-placeholder-val="{{false}}"><div class="gc" style="padding: 18px; border-radius: 14px; font-size: 12.5px; line-height: 19px; color: var(--wk-ink-2); text-align: center">還沒有存過介面主題。<br>調到喜歡的樣子，就存一份。</div></sc-if>
   <div style="display: flex; flex-direction: column; gap: 10px">
     <sc-for list="{{schemes}}" as="s" hint-placeholder-count="2">
       <div class="gc in" style="display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 14px">
@@ -768,109 +789,12 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:844}}">
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
-  // ===== shared font library (Studio / Music) =====
-  FONTLIB = [
-    ['sys', '系統預設黑體', '', 'sys', '黑體', '系統字體'],
-    ['noto-sans', '思源黑體 TC', 'Noto Sans TC', 'tc', '黑體', 'SIL OFL 1.1'],
-    ['noto-serif', '思源宋體 TC', 'Noto Serif TC', 'tc', '明體', 'SIL OFL 1.1'],
-    ['wenkai', '霞鶩文楷 TC', 'LXGW WenKai TC', 'tc', '楷書', 'SIL OFL 1.1'],
-    ['wenkai-mono', '霞鶩文楷等寬 TC', 'LXGW WenKai Mono TC', 'tc', '等寬', 'SIL OFL 1.1'],
-    ['iansui', '芫荽手寫', 'Iansui', 'tc', '手寫', 'SIL OFL 1.1'],
-    ['huninn', '粉圓體', 'Huninn', 'tc', '圓體', 'SIL OFL 1.1'],
-    ['goround', '昭源甜圓體', 'Chiron GoRound TC', 'tc', '圓體', 'SIL OFL 1.1'],
-    ['chiron-hei', '昭源黑體', 'Chiron Hei HK', 'tc', '黑體', 'SIL OFL 1.1'],
-    ['chiron-sung', '昭源宋體', 'Chiron Sung HK', 'tc', '明體', 'SIL OFL 1.1'],
-    ['cactus', '仙人掌明體', 'Cactus Classical Serif', 'tc', '明體', 'SIL OFL 1.1'],
-    ['noto-sans-hk', '思源黑體 HK', 'Noto Sans HK', 'tc', '黑體', 'SIL OFL 1.1'],
-    ['bpmf-huninn', '注音粉圓', 'Bpmf Huninn', 'tc', '可愛', 'SIL OFL 1.1'],
-    ['bpmf-iansui', '注音芫荽', 'Bpmf Iansui', 'tc', '手寫', 'SIL OFL 1.1'],
-    ['zcool-kuaile', '站酷快乐体', 'ZCOOL KuaiLe', 'sc', '可愛', 'SIL OFL 1.1'],
-    ['zcool-xiaowei', '站酷小薇体', 'ZCOOL XiaoWei', 'sc', '明體', 'SIL OFL 1.1'],
-    ['zcool-huangyou', '站酷庆科黄油体', 'ZCOOL QingKe HuangYou', 'sc', '美術', 'SIL OFL 1.1'],
-    ['mashanzheng', '马善政毛笔楷书', 'Ma Shan Zheng', 'sc', '毛筆', 'SIL OFL 1.1'],
-    ['zhimangxing', '智莽行书', 'Zhi Mang Xing', 'sc', '毛筆', 'SIL OFL 1.1'],
-    ['longcang', '龙藏手书', 'Long Cang', 'sc', '手寫', 'SIL OFL 1.1'],
-    ['liujianmaocao', '刘建毛草', 'Liu Jian Mao Cao', 'sc', '毛筆', 'SIL OFL 1.1'],
-    ['zen-maru', 'Zen丸ゴシック', 'Zen Maru Gothic', 'ja', '圓體', 'SIL OFL 1.1'],
-    ['kosugi-maru', '小杉丸ゴシック', 'Kosugi Maru', 'ja', '圓體', 'Apache 2.0'],
-    ['mplus-round', 'M PLUS 丸ゴシック', 'M PLUS Rounded 1c', 'ja', '圓體', 'SIL OFL 1.1'],
-    ['kiwi-maru', 'キウイ丸', 'Kiwi Maru', 'ja', '圓體', 'SIL OFL 1.1'],
-    ['klee', 'クレー えんぴつ', 'Klee One', 'ja', '手寫', 'SIL OFL 1.1'],
-    ['yomogi', 'よもぎ 手書き', 'Yomogi', 'ja', '手寫', 'SIL OFL 1.1'],
-    ['hachimaru', 'はちまるポップ', 'Hachi Maru Pop', 'ja', '可愛', 'SIL OFL 1.1'],
-    ['mochiy', 'もちもちポップ', 'Mochiy Pop One', 'ja', '可愛', 'SIL OFL 1.1'],
-    ['darumadrop', 'だるまドロップ', 'Darumadrop One', 'ja', '可愛', 'SIL OFL 1.1'],
-    ['yusei', 'ゆうせいマジック', 'Yusei Magic', 'ja', '手寫', 'SIL OFL 1.1'],
-    ['kurenaido', 'Zen くれない堂', 'Zen Kurenaido', 'ja', '手寫', 'SIL OFL 1.1'],
-    ['kaisei-decol', '解星デコール', 'Kaisei Decol', 'ja', '明體', 'SIL OFL 1.1'],
-    ['shippori', 'しっぽり明朝', 'Shippori Mincho', 'ja', '明體', 'SIL OFL 1.1'],
-    ['zen-antique', 'Zen アンチック', 'Zen Antique', 'ja', '明體', 'SIL OFL 1.1'],
-    ['yuji-syuku', '佑字 肅', 'Yuji Syuku', 'ja', '毛筆', 'SIL OFL 1.1'],
-    ['yuji-mai', '佑字 舞', 'Yuji Mai', 'ja', '毛筆', 'SIL OFL 1.1'],
-    ['potta', 'ポッタ ワン', 'Potta One', 'ja', '毛筆', 'SIL OFL 1.1'],
-    ['dotgothic', 'ドットゴシック16', 'DotGothic16', 'ja', '像素', 'SIL OFL 1.1'],
-    ['rampart', 'ランパート 立体', 'Rampart One', 'ja', '美術', 'SIL OFL 1.1'],
-    ['reggae', 'レゲエ ワン', 'Reggae One', 'ja', '美術', 'SIL OFL 1.1'],
-    ['rocknroll', 'ロックンロール', 'RocknRoll One', 'ja', '美術', 'SIL OFL 1.1'],
-    ['dela', 'デラゴシック', 'Dela Gothic One', 'ja', '美術', 'SIL OFL 1.1'],
-    ['train', 'トレイン ワン', 'Train One', 'ja', '美術', 'SIL OFL 1.1'],
-    ['stick', 'スティック', 'Stick', 'ja', '美術', 'SIL OFL 1.1'],
-    ['gaegu', '개구 낙서체', 'Gaegu', 'ko', '手寫', 'SIL OFL 1.1'],
-    ['himelody', '하이 멜로디', 'Hi Melody', 'ko', '手寫', 'SIL OFL 1.1'],
-    ['gamja', '감자꽃', 'Gamja Flower', 'ko', '可愛', 'SIL OFL 1.1'],
-    ['poorstory', '푸어 스토리', 'Poor Story', 'ko', '手寫', 'SIL OFL 1.1'],
-    ['singleday', '싱글 데이', 'Single Day', 'ko', '可愛', 'SIL OFL 1.1'],
-    ['cutefont', '귀여운 폰트', 'Cute Font', 'ko', '可愛', 'SIL OFL 1.1'],
-    ['jua', '주아', 'Jua', 'ko', '圓體', 'SIL OFL 1.1'],
-    ['dongle', '동글', 'Dongle', 'ko', '圓體', 'SIL OFL 1.1'],
-    ['nanum-pen', '나눔 펜 손글씨', 'Nanum Pen Script', 'ko', '手寫', 'SIL OFL 1.1'],
-    ['nanum-brush', '나눔 붓 손글씨', 'Nanum Brush Script', 'ko', '毛筆', 'SIL OFL 1.1'],
-    ['caveat', 'Caveat', 'Caveat', 'en', '手寫', 'SIL OFL 1.1'],
-    ['dancing', 'Dancing Script', 'Dancing Script', 'en', '手寫', 'SIL OFL 1.1'],
-    ['greatvibes', 'Great Vibes', 'Great Vibes', 'en', '手寫', 'SIL OFL 1.1'],
-    ['sacramento', 'Sacramento', 'Sacramento', 'en', '手寫', 'SIL OFL 1.1'],
-    ['homemade', 'Homemade Apple', 'Homemade Apple', 'en', '手寫', 'Apache 2.0'],
-    ['patrick', 'Patrick Hand', 'Patrick Hand', 'en', '手寫', 'SIL OFL 1.1'],
-    ['indie', 'Indie Flower', 'Indie Flower', 'en', '可愛', 'SIL OFL 1.1'],
-    ['pacifico', 'Pacifico', 'Pacifico', 'en', '美術', 'SIL OFL 1.1'],
-    ['fredoka', 'Fredoka', 'Fredoka', 'en', '圓體', 'SIL OFL 1.1'],
-    ['comfortaa', 'Comfortaa', 'Comfortaa', 'en', '圓體', 'SIL OFL 1.1'],
-    ['quicksand', 'Quicksand', 'Quicksand', 'en', '圓體', 'SIL OFL 1.1'],
-    ['playfair', 'Playfair Display', 'Playfair Display', 'en', '明體', 'SIL OFL 1.1'],
-    ['cormorant', 'Cormorant Garamond', 'Cormorant Garamond', 'en', '明體', 'SIL OFL 1.1'],
-    ['spacegrotesk', 'Space Grotesk', 'Space Grotesk', 'en', '黑體', 'SIL OFL 1.1'],
-    ['orbitron', 'Orbitron', 'Orbitron', 'en', '美術', 'SIL OFL 1.1'],
-    ['audiowide', 'Audiowide', 'Audiowide', 'en', '美術', 'SIL OFL 1.1'],
-    ['monoton', 'Monoton', 'Monoton', 'en', '美術', 'SIL OFL 1.1'],
-    ['press', 'Press Start 2P', 'Press Start 2P', 'en', '像素', 'SIL OFL 1.1'],
-    ['vt323', 'VT323', 'VT323', 'en', '像素', 'SIL OFL 1.1'],
-    ['silkscreen', 'Silkscreen', 'Silkscreen', 'en', '像素', 'SIL OFL 1.1'],
-    ['mono', '系統等寬', '', 'sys', '等寬', '系統字體']
-  ];
-  FONT_LEGACY = { sans: 'sys', serif: 'noto-serif', hand: 'iansui' };
+  // 主題資料表（TPL、WALLS、CHATSTYLES、BUBBLES…）、顏色與氣泡的計算都在 look-kit.js：市場、方案、聊天室用同一份
+  LK = window.YWLook.into(this);
   FONT_LANGS = [['all', '全部'], ['fav', '收藏'], ['tc', '繁中'], ['sc', '簡中'], ['ja', '日文'], ['ko', '韓文'], ['en', '英文'], ['imp', '已匯入']];
   FONT_LANG_N = { tc: '繁中', sc: '簡中字形', ja: '日文字形', ko: '韓文', en: '英文', sys: '系統', imp: '匯入' };
   FONT_CATS = ['全部風格', '圓體', '手寫', '可愛', '毛筆', '楷書', '明體', '黑體', '像素', '美術', '等寬'];
   FONT_SAMPLE = { tc: '今天也想和你一起聽歌', sc: '今天也想和你一起听歌', ja: '今日も一緒に聴こうね', ko: '오늘도 같이 듣자', en: 'Listen with me tonight', sys: '今天也想和你一起聽歌', imp: '今天也想和你一起聽歌 Aa' };
-  FONT_BASE = "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
-  fontById(id) {
-    id = this.FONT_LEGACY[id] || id;
-    if (typeof id === 'string' && id.indexOf('imp:') === 0) {
-      const x = ((this.state && this.state.fontImp) || []).find((y) => 'imp:' + y.id === id);
-      return x ? { id, n: x.n, g: '', lang: 'imp', cat: '匯入', lic: '你匯入的字體', imp: true, size: x.size } : null;
-    }
-    const f = this.FONTLIB.find((y) => y[0] === id);
-    return f ? { id: f[0], n: f[1], g: f[2], lang: f[3], cat: f[4], lic: f[5], imp: false } : null;
-  }
-  fontIds() { return this.FONTLIB.map((f) => f[0]).concat(Object.keys(this.FONT_LEGACY), ((this.state && this.state.fontImp) || []).map((x) => 'imp:' + x.id)); }
-  fontFam(id) {
-    const f = this.fontById(id);
-    if (!f || f.id === 'sys') return this.FONT_BASE;
-    if (f.id === 'mono') return "ui-monospace, 'SF Mono', Menlo, 'Noto Sans TC', monospace";
-    if (f.imp) return "'warmimp-" + f.id.slice(4) + "', " + this.FONT_BASE;
-    const tail = f.cat === '明體' || f.cat === '楷書' ? "'Noto Serif TC', serif" : this.FONT_BASE;
-    return "'" + f.g + "', " + tail;
-  }
   fontLoad(id) {
     const f = this.fontById(id);
     if (!f || !f.g) return;
@@ -1044,42 +968,6 @@ class Component extends DCLogic {
     else if (k === 'grid') L = [R(14, 12, 56, 12, '#FFFFFF'), C(34, 40, 9, '#9A9A9A'), C(50, 40, 9, '#5A5A5A'), C(42, 88, 9, '#D8D8D8'), C(42, 88, 26, '#141414'), C(30, 130, 6, '#FFFFFF'), C(42, 130, 8, '#141414'), C(54, 130, 6, '#FFFFFF'), 'linear-gradient(rgba(0,0,0,.07) 1px, rgba(0,0,0,0) 1px) 0 0 / 12px 12px', 'linear-gradient(90deg, rgba(0,0,0,.07) 1px, rgba(0,0,0,0) 1px) 0 0 / 12px 12px'];
     return L.concat([T.bg]).join(', ');
   }
-  TPL = [
-    { id: 'star-glass', n: '星夜玻璃', d: '夜藍玻璃、冰藍柔光', bg: '#0B1026', surface: '#18204A', accent: '#6FB4FF', text: '#EAF1FF', mat: 'glass', wp: 'starglass', font: 'sans' },
-    { id: 'warmth-original', n: '餘溫原色', d: '奶茶紙感、柔和暖光', bg: '#F4F0EA', surface: '#FFFCF8', accent: '#AE8275', text: '#453C39', mat: 'paper', wp: 'paper', font: 'serif' },
-    { id: 'mint-diary', n: '薄荷手帳', d: '薄荷格線、手寫字', bg: '#E4F0E8', surface: '#FAFFFC', accent: '#609C86', text: '#304D42', mat: 'paper', wp: 'mint', font: 'hand' },
-    { id: 'strawberry-letter', n: '草莓信箋', d: '莓果粉、信紙質感', bg: '#F9E6EF', surface: '#FFF9FC', accent: '#C97F9F', text: '#674254', mat: 'paper', wp: 'berry', font: 'hand' },
-    { id: 'midnight-dream', n: '午夜夢境', d: '深藍紫、半透明玻璃', bg: '#1D2030', surface: '#2C3144', accent: '#9C90DA', text: '#EFECFA', mat: 'glass', wp: 'night', font: 'sans' },
-    { id: 'black-ribbon', n: '黑緞緞帶', d: '黑緞光澤、玫瑰粉', bg: '#231F29', surface: '#37303C', accent: '#D58DAF', text: '#F4E7F0', mat: 'satin', wp: 'ribbon', font: 'serif' },
-    { id: 'liquid-aurora', n: '液態極光', d: '液態玻璃、柔和光澤', bg: '#DCE3F4', surface: '#F1EDF8', accent: '#938CCA', text: '#42425F', mat: 'liquid', wp: 'aurora', font: 'sans' },
-    { id: 'neon-system', n: '霓虹系統', d: '網格、霓虹邊框、等寬字', bg: '#111525', surface: '#212B40', accent: '#8178F5', text: '#EBEFFF', mat: 'tech', wp: 'grid', font: 'mono' },
-    { id: 'aether-grimoire', n: '以太魔典', d: '羊皮紙、燙金細節', bg: '#E8DFC9', surface: '#FCF5E4', accent: '#A1834C', text: '#58462D', mat: 'parchment', wp: 'parchment', font: 'serif' },
-    { id: 'clear-sky', n: '晴光', d: '白到淺藍、透亮玻璃', bg: '#EAF2FD', surface: '#FFFFFF', accent: '#4D8EF0', text: '#22324D', mat: 'glass', wp: 'sky', font: 'sans' },
-    { id: 'pink-fog', n: '粉霧', d: '奶油粉與淡紫的霧', bg: '#FBEFF5', surface: '#FFFFFF', accent: '#D86FA5', text: '#5A3550', mat: 'glass', wp: 'pinkfog', font: 'sans' },
-    { id: 'celadon', n: '青瓷', d: '釉色青綠、安靜透光', bg: '#E3F1EC', surface: '#F7FCFA', accent: '#3F9A84', text: '#22463D', mat: 'paper', wp: 'celadon', font: 'serif' },
-    { id: 'wisteria', n: '紫藤', d: '淡紫花簾、夜裡慢慢聊', bg: '#F1ECFB', surface: '#FDFBFF', accent: '#8A6FD8', text: '#3D3360', mat: 'liquid', wp: 'wisteria', font: 'sans' },
-    { id: 'apricot', n: '杏桃', d: '杏色暖光、午後的窗', bg: '#FFF3EA', surface: '#FFFDFB', accent: '#E07D5A', text: '#5A3A2C', mat: 'paper', wp: 'apricot', font: 'sans' },
-    { id: 'ember', n: '炭火', d: '快熄的炭、暖橘一明一暗', bg: '#1A1210', surface: '#2A1E1A', accent: '#F08A4B', text: '#F6E6DC', mat: 'satin', wp: 'ember', font: 'serif' },
-    { id: 'moonlight', n: '月白', d: '冷月與淡藍的霧', bg: '#1E2330', surface: '#2B3244', accent: '#C9D3FF', text: '#EEF1FA', mat: 'glass', wp: 'moon', font: 'sans' }
-  ];
-  WALLS = [
-    { id: 'starglass', n: '星夜', dark: true, bg: 'radial-gradient(60% 40% at 15% 10%, rgba(111,160,255,.45), rgba(111,160,255,0) 70%), radial-gradient(55% 45% at 90% 30%, rgba(255,140,210,.3), rgba(255,140,210,0) 70%), radial-gradient(60% 50% at 40% 90%, rgba(110,230,200,.2), rgba(110,230,200,0) 70%), #070A1A' },
-    { id: 'paper', n: '奶茶紙', dark: false, bg: 'radial-gradient(80% 60% at 30% 20%, #FFFDF8, rgba(255,253,248,0) 70%), linear-gradient(180deg, #F4F0EA, #E8DFD2)' },
-    { id: 'mint', n: '薄荷', dark: false, bg: 'radial-gradient(70% 50% at 80% 10%, rgba(180,230,205,.95), rgba(180,230,205,0) 70%), linear-gradient(180deg, #E9F5EE, #D5EADD)' },
-    { id: 'berry', n: '莓果', dark: false, bg: 'radial-gradient(60% 50% at 20% 15%, rgba(255,190,215,.95), rgba(255,190,215,0) 70%), linear-gradient(180deg, #FCEDF3, #F2D6E3)' },
-    { id: 'night', n: '夜紫', dark: true, bg: 'radial-gradient(70% 50% at 70% 10%, rgba(140,120,230,.45), rgba(140,120,230,0) 70%), linear-gradient(180deg, #22263A, #141726)' },
-    { id: 'ribbon', n: '黑緞', dark: true, bg: 'radial-gradient(60% 50% at 80% 20%, rgba(213,141,175,.35), rgba(213,141,175,0) 70%), linear-gradient(160deg, #2E2734, #18141C)' },
-    { id: 'aurora', n: '極光霧', dark: false, bg: 'radial-gradient(60% 45% at 20% 20%, rgba(170,210,255,.95), rgba(170,210,255,0) 70%), radial-gradient(60% 50% at 85% 40%, rgba(220,190,255,.9), rgba(220,190,255,0) 70%), radial-gradient(70% 50% at 40% 95%, rgba(190,240,230,.85), rgba(190,240,230,0) 70%), #E4E8F6' },
-    { id: 'grid', n: '霓虹格', dark: true, bg: 'linear-gradient(rgba(129,120,245,.16) 1px, rgba(0,0,0,0) 1px) 0 0 / 28px 28px, linear-gradient(90deg, rgba(129,120,245,.16) 1px, rgba(0,0,0,0) 1px) 0 0 / 28px 28px, radial-gradient(80% 50% at 50% 0%, rgba(129,120,245,.35), rgba(0,0,0,0) 70%), #0F1322' },
-    { id: 'parchment', n: '羊皮紙', dark: false, bg: 'radial-gradient(80% 60% at 30% 30%, #FFF8E8, rgba(255,248,232,0) 70%), linear-gradient(180deg, #EADFC6, #D9C9A8)' },
-    { id: 'sky', n: '晴空', dark: false, bg: 'radial-gradient(70% 50% at 80% 10%, rgba(150,200,255,.85), rgba(150,200,255,0) 70%), linear-gradient(180deg, #F0F6FF, #D8E6FA)' },
-    { id: 'pinkfog', n: '粉霧', dark: false, bg: 'radial-gradient(60% 50% at 75% 20%, rgba(255,180,215,.85), rgba(255,180,215,0) 70%), radial-gradient(60% 50% at 20% 80%, rgba(210,190,255,.75), rgba(210,190,255,0) 70%), #FBEFF5' },
-    { id: 'celadon', n: '青瓷', dark: false, bg: 'radial-gradient(70% 50% at 30% 10%, rgba(255,255,255,.7), rgba(255,255,255,0) 70%), linear-gradient(180deg, #E3F1EC, #C6E1D7)' },
-    { id: 'wisteria', n: '紫藤', dark: false, bg: 'radial-gradient(70% 50% at 30% 15%, rgba(200,180,250,.9), rgba(200,180,250,0) 70%), linear-gradient(180deg, #F2EDFB, #DFD6F5)' },
-    { id: 'apricot', n: '杏桃', dark: false, bg: 'radial-gradient(60% 50% at 80% 15%, rgba(255,200,160,.9), rgba(255,200,160,0) 70%), linear-gradient(180deg, #FFF4EC, #FADFCC)' },
-    { id: 'ember', n: '炭火', dark: true, bg: 'radial-gradient(60% 45% at 50% 100%, rgba(255,120,60,.45), rgba(255,120,60,0) 70%), linear-gradient(180deg, #231815, #110B09)' },
-    { id: 'moon', n: '月色', dark: true, bg: 'radial-gradient(50% 35% at 75% 12%, rgba(230,236,255,.55), rgba(230,236,255,0) 70%), linear-gradient(180deg, #2C3243, #191D29)' }
-  ];
   FONT_STATIC = ['noto-sans', 'noto-serif', 'iansui'];
   FONTS = {
     sans: { n: '黑體', ff: "-apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', sans-serif", lic: 'Noto Sans TC · SIL OFL 1.1' },
@@ -1087,69 +975,6 @@ class Component extends DCLogic {
     hand: { n: '手寫', ff: "'Iansui', 'Noto Sans TC', cursive", lic: '芫荽 Iansui · SIL OFL 1.1' },
     mono: { n: '等寬', ff: "ui-monospace, 'SF Mono', Menlo, 'Noto Sans TC', monospace", lic: '系統內建字體' }
   };
-  CHATSTYLES = [
-    { id: 'follow', n: '跟著介面' },
-    { id: 'ink', n: '墨染', b0: '#EEEDEA', wall: 'radial-gradient(80% 50% at 20% 0%, rgba(0,0,0,.07), rgba(0,0,0,0) 70%), linear-gradient(180deg, #F5F4F1, #E5E3DE)', surf: 'rgba(255,255,255,.86)', tx: '#1E1D1B', th: '#FFFFFF', thInk: '#1E1D1B', mi: '#1E1D1B', mi2: '#3B3A37', miInk: '#F6F5F1', ac: '#1E1D1B', font: 'serif' },
-    { id: 'book', n: '舊書頁', b0: '#EADFC9', wall: 'radial-gradient(90% 60% at 30% 20%, #FAF3E3, rgba(250,243,227,0) 70%), linear-gradient(180deg, #EFE5D1, #DFCFB1)', surf: 'rgba(250,244,232,.94)', tx: '#4A3C2A', th: '#FBF6EA', thInk: '#4A3C2A', mi: '#CDB894', mi2: '#BBA27A', miInk: '#33281A', ac: '#94723F', font: 'serif' },
-    { id: 'frost', n: '霧面', b0: '#E6E2F6', wall: 'radial-gradient(60% 45% at 20% 15%, #FFD9EC, rgba(255,217,236,0) 70%), radial-gradient(60% 50% at 85% 50%, #CFE0FF, rgba(207,224,255,0) 70%), #ECE8F8', surf: 'rgba(255,255,255,.5)', tx: '#3D3A5C', th: '#FFFFFF', thInk: '#3D3A5C', mi: '#B6ADF3', mi2: '#9C92EE', miInk: '#26224F', ac: '#8C82E8', glass: true, fill: 'glass' },
-    { id: 'dream', n: '夢遊', b0: '#EDE7EF', wall: 'radial-gradient(55% 40% at 80% 10%, rgba(255,200,230,.9), rgba(255,200,230,0) 70%), radial-gradient(60% 45% at 10% 60%, rgba(200,225,255,.85), rgba(200,225,255,0) 70%), radial-gradient(60% 40% at 70% 95%, rgba(220,255,235,.8), rgba(220,255,235,0) 70%), #EFEAF2', surf: 'rgba(255,255,255,.6)', tx: '#4A4560', th: '#FFFFFF', thInk: '#4A4560', mi: '#C9C2EE', mi2: '#F2C6DE', miInk: '#3A3456', ac: '#A99CE6', glass: true },
-    { id: 'neon', n: '夜霓', b0: '#14131F', dark: true, wall: 'radial-gradient(60% 40% at 85% 10%, rgba(255,80,200,.28), rgba(255,80,200,0) 70%), radial-gradient(60% 45% at 10% 80%, rgba(80,200,255,.24), rgba(80,200,255,0) 70%), #12111C', surf: 'rgba(30,28,48,.78)', tx: '#EDEBFF', th: '#24223A', thInk: '#EDEBFF', mi: '#7B5CFF', mi2: '#FF5CC8', miInk: '#FFFFFF', ac: '#B07CFF', glass: true },
-    { id: 'morandi', n: '灰粉', b0: '#ECE5DE', wall: 'linear-gradient(180deg, #EEE7E0, #E0D6CC)', surf: 'rgba(248,244,240,.92)', tx: '#4F4741', th: '#F8F4F0', thInk: '#4F4741', mi: '#C9A9A0', mi2: '#B99A92', miInk: '#2F2622', ac: '#A88C83' },
-    { id: 'term', n: '螢幕綠', b0: '#070B08', dark: true, wall: 'repeating-linear-gradient(0deg, rgba(56,224,123,.05) 0 1px, rgba(0,0,0,0) 1px 4px), #070B08', surf: 'rgba(10,20,13,.92)', tx: '#B8F5CC', th: '#38E07B', thInk: '#B8F5CC', mi: '#38E07B', mi2: '#38E07B', miInk: '#38E07B', ac: '#38E07B', font: 'mono', fill: 'line' },
-    { id: 'shoal', n: '淺灘', b0: '#E3F2F4', wall: 'radial-gradient(70% 50% at 50% 0%, rgba(255,255,255,.9), rgba(255,255,255,0) 70%), linear-gradient(180deg, #E6F5F6, #C8E5E8)', surf: 'rgba(255,255,255,.7)', tx: '#2D4C52', th: '#FFFFFF', thInk: '#2D4C52', mi: '#9ED6DC', mi2: '#7FC4CC', miInk: '#173A40', ac: '#4AA8B4', glass: true },
-    { id: 'rainwin', n: '雨夜窗', b0: '#3A4252', dark: true, wall: 'repeating-linear-gradient(100deg, rgba(255,255,255,.07) 0 1px, rgba(255,255,255,0) 1px 16px), radial-gradient(50% 35% at 70% 20%, rgba(255,200,140,.18), rgba(0,0,0,0) 70%), linear-gradient(180deg, #465063, #2B3140)', surf: 'rgba(40,46,60,.7)', tx: '#E9EDF5', th: '#525C70', thInk: '#E9EDF5', mi: '#9FB4D8', mi2: '#B8C6E2', miInk: '#1C2433', ac: '#A9BEE2', glass: true },
-    { id: 'gridbook', n: '方格手帳', b0: '#FBF7EE', wall: 'linear-gradient(rgba(170,140,100,.16) 1px, rgba(0,0,0,0) 1px) 0 0 / 20px 20px, linear-gradient(90deg, rgba(170,140,100,.16) 1px, rgba(0,0,0,0) 1px) 0 0 / 20px 20px, #FBF7EE', surf: 'rgba(255,253,248,.95)', tx: '#4D4234', th: '#FFFFFF', thInk: '#4D4234', mi: '#F3D27E', mi2: '#EFC25E', miInk: '#3E3220', ac: '#C9963A', font: 'hand' },
-    { id: 'stardust', n: '星塵', b0: '#0F1430', dark: true, wall: 'radial-gradient(circle at 18% 22%, #FFFFFF 0 1px, rgba(255,255,255,0) 1.6px), radial-gradient(circle at 72% 16%, #FFFFFF 0 1px, rgba(255,255,255,0) 1.6px), radial-gradient(circle at 42% 64%, #FFFFFF 0 1.2px, rgba(255,255,255,0) 2px), radial-gradient(circle at 86% 58%, #FFFFFF 0 1px, rgba(255,255,255,0) 1.6px), radial-gradient(circle at 12% 84%, #FFFFFF 0 1px, rgba(255,255,255,0) 1.6px), radial-gradient(circle at 60% 90%, #FFFFFF 0 .8px, rgba(255,255,255,0) 1.4px), radial-gradient(60% 40% at 50% 0%, rgba(120,140,255,.35), rgba(0,0,0,0) 70%), #0F1430', surf: 'rgba(28,34,72,.72)', tx: '#E8ECFF', th: '#262E5E', thInk: '#E8ECFF', mi: '#7F9BFF', mi2: '#B39CFF', miInk: '#0E1230', ac: '#9FB4FF', glass: true }
-  ];
-  BUBBLES = [
-    { id: 'follow', n: '跟著風格' },
-    { id: 'cream', n: '奶霜', th: '#FFF8EC', thInk: '#5A4632', mi: '#F6D79A', mi2: '#F1C77A', miInk: '#4A3720', r: 18, tail: 'none', fill: 'solid', bd: true, shadow: 18 },
-    { id: 'lime', n: '青檸', th: '#F1FBF5', thInk: '#2E5240', mi: '#8FD8B0', mi2: '#6CC79A', miInk: '#123826', r: 18, tail: 'corner', fill: 'solid', bd: true, shadow: 14 },
-    { id: 'navy', n: '夜藍', th: '#262B45', thInk: '#E9ECFF', mi: '#6E6BEA', mi2: '#8C7CF2', miInk: '#FFFFFF', r: 18, tail: 'none', fill: 'grad', shadow: 30 },
-    { id: 'clear', n: '透明', th: '#FFFFFF', thInk: '', mi: '#FFFFFF', mi2: '#FFFFFF', miInk: '', r: 20, tail: 'none', fill: 'glass', bd: true, shadow: 10 },
-    { id: 'sticky', n: '便利貼', th: '#FFF3B0', thInk: '#4A4220', mi: '#FFD1DC', mi2: '#FFC2D1', miInk: '#5A2A36', r: 3, tail: 'none', fill: 'solid', shadow: 55 },
-    { id: 'outline', n: '描邊', th: '#FFFFFF', thInk: '', mi: '#6F8CFF', mi2: '#6F8CFF', miInk: '', r: 20, tail: 'none', fill: 'line', shadow: 0 },
-    { id: 'peach', n: '桃子汽水', th: '#FFF1EC', thInk: '#7A4034', mi: '#FFAA96', mi2: '#FF8CA6', miInk: '#FFFFFF', r: 20, tail: 'dot', fill: 'grad', shadow: 22 },
-    { id: 'inkb', n: '墨黑', th: '#F4F3F0', thInk: '#1D1C1A', mi: '#171717', mi2: '#2A2A2A', miInk: '#FFFFFF', r: 10, tail: 'sharp', fill: 'solid', shadow: 16 },
-    { id: 'cotton', n: '棉花', th: '#FFFFFF', thInk: '#4B4A66', mi: '#CDC5F6', mi2: '#BAB2F2', miInk: '#2F2B55', r: 24, tail: 'dot', fill: 'solid', shadow: 34 },
-    { id: 'knit', n: '針織', th: '#F6EBDD', thInk: '#5B4030', mi: '#B9775A', mi2: '#A9684D', miInk: '#FFF4EA', r: 16, tail: 'none', fill: 'solid', dash: true, shadow: 20 },
-    { id: 'dawn', n: '晨光', th: '#FFF6EE', thInk: '#6A4230', mi: '#FFC08A', mi2: '#FF9A76', miInk: '#5A2A12', r: 22, tail: 'corner', fill: 'grad', shadow: 24 }
-  ];
-  STAR = 'polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)';
-  FRAMES = [
-    { id: 'none', n: '不戴', ring: 'rgba(0,0,0,0)', pad: 0, glow: 'none', parts: [] },
-    { id: 'silver', n: '細銀', ring: 'linear-gradient(135deg, #FFFFFF, #A9B0C2 45%, #EEF0F6 70%, #8E96AA)', pad: 2, glow: '0 0 0 1px rgba(255,255,255,.35)', parts: [] },
-    { id: 'warm', n: '暖光', ring: 'conic-gradient(from 210deg, #FFB38A, #FF8FA8, #FFD79A, #FFB38A)', pad: 2.5, glow: '0 0 12px rgba(255,160,140,.6)', parts: [] },
-    { id: 'orbit', n: '星軌', ring: 'rgba(0,0,0,0)', pad: 3, glow: 'none', parts: [{ l: -3, t: -3, w: 42, h: 42, r: '50%', bd: '1.5px dashed #F2C46B' }, { l: 27, t: -6, w: 12, h: 12, bg: '#FFD66B', clip: this.STAR }] },
-    { id: 'moon', n: '新月', ring: 'linear-gradient(160deg, #C3CEFF, #7F8FE0)', pad: 2, glow: '0 0 10px rgba(140,160,255,.45)', parts: [{ l: -5, t: -6, w: 15, h: 15, r: '50%', sh: '4px 3px 0 0 #9FB0FF' }] },
-    { id: 'petal', n: '櫻瓣', ring: 'linear-gradient(135deg, #FFD6E4, #F39BBA)', pad: 2, glow: 'none', parts: [{ l: 26, t: 25, w: 10, h: 6, r: '60% 40% 60% 40%', bg: '#F7A8C4', tf: 'rotate(28deg)' }, { l: 30, t: 19, w: 8, h: 5, r: '60% 40% 60% 40%', bg: '#FFC6DA', tf: 'rotate(-38deg)' }, { l: 22, t: 31, w: 8, h: 5, r: '60% 40% 60% 40%', bg: '#F08FB0', tf: 'rotate(72deg)' }] },
-    { id: 'bow', n: '蝴蝶結', ring: 'linear-gradient(135deg, #F9BDD0, #DA7B9E)', pad: 2, glow: 'none', parts: [{ l: 21, t: -4, w: 10, h: 11, bg: '#F07AA0', clip: 'polygon(0 0, 100% 50%, 0 100%)' }, { l: 31, t: -4, w: 10, h: 11, bg: '#F07AA0', clip: 'polygon(100% 0, 0 50%, 100% 100%)' }, { l: 28.5, t: -0.5, w: 5, h: 5, r: '50%', bg: '#FFD3E1' }] },
-    { id: 'cat', n: '喵耳', ring: '#2B2733', pad: 2, glow: 'none', parts: [{ l: 0, t: -8, w: 14, h: 14, z: -1, bg: '#2B2733', clip: 'polygon(0 100%, 18% 0, 100% 72%)' }, { l: 22, t: -8, w: 14, h: 14, z: -1, bg: '#2B2733', clip: 'polygon(0 72%, 82% 0, 100% 100%)' }, { l: 3, t: -4, w: 7, h: 7, z: -1, bg: '#E99AB2', clip: 'polygon(0 100%, 18% 0, 100% 72%)' }, { l: 26, t: -4, w: 7, h: 7, z: -1, bg: '#E99AB2', clip: 'polygon(0 72%, 82% 0, 100% 100%)' }] },
-    { id: 'bunny', n: '兔耳', ring: '#FFFFFF', pad: 2, glow: '0 0 0 1px rgba(0,0,0,.06)', parts: [{ l: 7, t: -15, w: 8, h: 19, z: -1, r: '50%', bg: '#FFFFFF', tf: 'rotate(-12deg)', sh: '0 0 0 1px rgba(0,0,0,.06)' }, { l: 9.5, t: -11.5, w: 3, h: 12, z: -1, r: '50%', bg: '#F6B9CB', tf: 'rotate(-12deg)' }, { l: 21, t: -15, w: 8, h: 19, z: -1, r: '50%', bg: '#FFFFFF', tf: 'rotate(12deg)', sh: '0 0 0 1px rgba(0,0,0,.06)' }, { l: 23.5, t: -11.5, w: 3, h: 12, z: -1, r: '50%', bg: '#F6B9CB', tf: 'rotate(12deg)' }] },
-    { id: 'bear', n: '小熊', ring: 'linear-gradient(135deg, #C99A6E, #9C6B45)', pad: 2.5, glow: 'none', parts: [{ l: -1, t: -2, w: 13, h: 13, z: -1, r: '50%', bg: '#A97650' }, { l: 2, t: 1, w: 7, h: 7, z: -1, r: '50%', bg: '#E5BFA0' }, { l: 24, t: -2, w: 13, h: 13, z: -1, r: '50%', bg: '#A97650' }, { l: 27, t: 1, w: 7, h: 7, z: -1, r: '50%', bg: '#E5BFA0' }] },
-    { id: 'halo', n: '光環', ring: 'linear-gradient(135deg, #FFF7DA, #F1D387)', pad: 2, glow: '0 0 10px rgba(255,225,140,.55)', parts: [{ l: 8, t: -9, w: 20, h: 7, r: '50%', bd: '2px solid #F5D77A', sh: '0 0 6px rgba(255,220,120,.9)' }, { l: -9, t: 12, w: 12, h: 15, z: -1, r: '70% 10% 60% 40%', bg: 'rgba(255,255,255,.95)', sh: '0 0 0 1px rgba(210,215,235,.9)' }, { l: 33, t: 12, w: 12, h: 15, z: -1, r: '10% 70% 40% 60%', bg: 'rgba(255,255,255,.95)', sh: '0 0 0 1px rgba(210,215,235,.9)' }] },
-    { id: 'online', n: '在線', ring: 'linear-gradient(135deg, #94E8AE, #45BE73)', pad: 2.5, glow: 'none', parts: [{ l: 5, t: 29, w: 26, h: 11, z: 2, r: '6px', bg: '#3DBE6E', sh: '0 0 0 1.5px #FFFFFF', c: '#FFFFFF', fs: 7, txt: '在線' }] }
-  ];
-  CHATBG = [
-    { id: 'follow', n: '跟著主題' },
-    { id: 'aurora', n: '北極光', bg: 'radial-gradient(60% 50% at 20% 20%, rgba(120,240,200,.55), rgba(120,240,200,0) 70%), radial-gradient(50% 50% at 80% 30%, rgba(150,120,255,.5), rgba(150,120,255,0) 70%), radial-gradient(70% 60% at 50% 90%, rgba(80,160,255,.45), rgba(80,160,255,0) 70%), #0E1430' },
-    { id: 'sakura', n: '落櫻', bg: 'radial-gradient(50% 40% at 80% 20%, rgba(255,170,200,.6), rgba(255,170,200,0) 70%), radial-gradient(60% 50% at 20% 80%, rgba(255,210,225,.75), rgba(255,210,225,0) 70%), #FFF3F7' },
-    { id: 'sea', n: '海平面', bg: 'linear-gradient(180deg, #C4E8F6 0%, #8CCBE8 45%, #5FA8D3 100%)' },
-    { id: 'sunset', n: '夕燒', bg: 'linear-gradient(180deg, #FFD3A5 0%, #FD9DA0 45%, #B98BD8 100%)' },
-    { id: 'dusk', n: '暮色', bg: 'linear-gradient(180deg, #E6C3A6 0%, #B79094 60%, #8C7A99 100%)' },
-    { id: 'soda', n: '汽水', bg: 'radial-gradient(40% 30% at 70% 30%, rgba(255,255,255,.7), rgba(255,255,255,0) 70%), linear-gradient(160deg, #FFE3D6, #FFD0C2 40%, #FCE9E2)' },
-    { id: 'mist', n: '晨霧', bg: 'linear-gradient(180deg, #F0F2EE, #DCE2DB)' },
-    { id: 'night', n: '深夜', bg: 'linear-gradient(180deg, #2A2D55, #191B36)' },
-    { id: 'gridp', n: '方格紙', bg: 'linear-gradient(rgba(150,120,90,.14) 1px, rgba(0,0,0,0) 1px) 0 0 / 22px 22px, linear-gradient(90deg, rgba(150,120,90,.14) 1px, rgba(0,0,0,0) 1px) 0 0 / 22px 22px, #FBF7EE' },
-    { id: 'dots', n: '圓點', bg: 'radial-gradient(rgba(160,130,110,.35) 1.2px, rgba(0,0,0,0) 1.7px) 0 0 / 18px 18px, #F8F3EC' },
-    { id: 'drizzle', n: '雨絲', isNew: true, bg: 'repeating-linear-gradient(105deg, rgba(255,255,255,.2) 0 1px, rgba(255,255,255,0) 1px 14px), linear-gradient(180deg, #C5CCD6, #98A3B3)' }
-  ];
-  SKINS = [
-    { id: 'rose', n: '玫瑰玻璃', en: 'ROSE GLASS', bg: '#121116', box: '#25232D', p: '#FF6B89', s: '#D9B4F2', a: '#9DDAC7', mode: 'cover', disc: 'clear', glow: 'soft', btn: 'pill' },
-    { id: 'midnight', n: '午夜黑膠', en: 'MIDNIGHT VINYL', bg: '#0B0B0E', box: '#1A1A20', p: '#E8C27A', s: '#9AA0B5', a: '#FF6B89', mode: 'vinyl', disc: 'black', glow: 'soft', btn: 'circle' },
-    { id: 'y2k', n: 'Y2K 磁帶', en: 'Y2K CASSETTE', bg: '#1A1630', box: '#2A2448', p: '#7CF5DD', s: '#FF9AD6', a: '#FFE27A', mode: 'cassette', disc: 'clear', glow: 'neon', btn: 'square' },
-    { id: 'mint', n: '薄荷水晶', en: 'MINT CRYSTAL', bg: '#0F1A1A', box: '#1B2B2A', p: '#9DDAC7', s: '#C8F0E8', a: '#D9B4F2', mode: 'cd', disc: 'holo', glow: 'soft', btn: 'circle' }
-  ];
   CHARS = {
     yan: { n: '沈硯', i: '硯', av: 'linear-gradient(140deg, #837E9E, #56526F)', st: '在線', m: ['……你又忘了帶傘。', '門把上那把，是多的。', '謝謝你～', '傘不用還。', '那今晚一起聽歌？'] },
     bai: { n: '江逾白', i: '白', av: 'linear-gradient(140deg, #93BBDD, #5E86B4)', st: '剛剛在線', m: ['在幹嘛', '我剛下課', '辛苦了～', '那我現在過去', '好，路上小心'] },
@@ -1269,7 +1094,12 @@ class Component extends DCLogic {
     const want = this.linkOf(this.takeIntent() || String(window.location.hash || '').slice(1));
     if (want) { patch.mode = want.mode; if (want.mode === 'creator') patch.ctab = want.tab; else patch.qtab = want.tab; if (want.tab === 'icon') patch.toolIc = true; if (want.tab === 'kbd') patch.toolKb = true; }
     // 工作室已經開著（停在背景）時又被別的畫面叫出來：不會重新載入，所以在回到前景、網址變了、或別的畫面寫了 warmth.studio.open 的時候再看一次
-    this._onLink = () => { const w = this.linkOf(this.takeIntent()); if (w) this.openLink(w); };
+    this._onLink = () => {
+      // 沒有改到一半的東西時，外觀在別處換過（市場、方案、美化碼）就讀回來，不要停在舊的
+      const now = this.state.applied || this._base;
+      if (!this.state.dnOn && JSON.stringify(this.state.tok) === now && this.ls() && this.ls().getItem('warmth.tokens')) this.reTok();
+      const w = this.linkOf(this.takeIntent()); if (w) this.openLink(w);
+    };
     this._onHash = () => { const w = this.linkOf(String(window.location.hash || '').slice(1)); if (w) this.openLink(w); };
     this._onTool = (e) => {
       const d = e && e.data; if (!d || !d.wosTool || e.origin !== window.location.origin) return;
@@ -1314,6 +1144,63 @@ class Component extends DCLogic {
     if (tj !== this._draftJ || this.state.applied !== this._draftA) { this._draftJ = tj; this._draftA = this.state.applied; clearTimeout(this._dt); this._dt = setTimeout(() => this.writeDraft(), 600); }
     // dc-runtime 只傳 prevProps。依當下的材質參數去重，勿等待不存在的 prevState。
     this.scheduleMap();
+    this.slotsIn(); this.surfIn();
+    const o = this.state.sf;   // 開著「用到全部畫面」時，換了強調色就跟著換
+    if (o && o.acc && o.acc.toUpperCase() !== this.state.tok.accent.toUpperCase()) this.surfSet({ acc: this.state.tok.accent.toUpperCase() });
+  }
+  // 整套方案與美化碼（os/look-slots.js）：切到「方案」才載入
+  slotsIn() {
+    const s = this.state, W = window.WOS;
+    if (s.mode !== 'creator' || s.ctab !== 'scheme') return;
+    const el = document.getElementById('sd-slots');
+    if (!el || el.childElementCount || this._slotWait) return;
+    const go = () => window.YWLookSlots.mount(el, { toast: (t) => this.toastMsg(t), changed: () => this.reTok(), draft: () => JSON.stringify(this.state.tok) !== (this.state.applied || this._base) });
+    if (window.YWLookSlots) return go();
+    if (!W || !W.loadScript) return;
+    this._slotWait = true;
+    ['icons.js', 'preferences.js', 'market-kit.js', 'surface.js', 'look-slots.js'].reduce((p, f) => p.then(() => W.loadScript(f)), Promise.resolve()).then(() => {
+      if (window.YWLookSlots && window.YWMarket) { this._slotWait = false; this.slotsIn(); return; }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'gbtn'; b.style.cssText = 'width:100%;min-height:48px;border-radius:14px;font-size:13px'; b.textContent = '整套方案沒載入成功，點這裡再試一次';
+      b.onclick = () => { document.querySelectorAll('script[data-wos-src="look-slots.js"],script[data-wos-src="market-kit.js"],script[data-wos-src="icons.js"],script[data-wos-src="surface.js"],script[data-wos-src="preferences.js"]').forEach((x) => x.remove()); b.remove(); this._slotWait = false; this.slotsIn(); };
+      el.append(b);
+    });
+  }
+  // 面板透明度、模糊、全站強調色（os/surface.js）：切到「配色」才載入，動了就寫，其他畫面收到 storage 事件自己換
+  surfIn() {
+    const s = this.state, W = window.WOS;
+    if (s.mode !== 'quick' || s.qtab !== 'color' || s.sf) return;
+    if (window.YWSurface) { this.setState({ sf: window.YWSurface.get() }); return; }
+    if (this._sfWait || !W || !W.loadScript) return;
+    this._sfWait = true; W.loadScript('surface.js').then(() => { this._sfWait = false; if (window.YWSurface) this.surfIn(); });
+  }
+  surfSet(patch) {
+    const X = window.YWSurface; if (!X) { this.toastMsg(this.tr('sf.wait', '還在載入，等一下再試')); return; }
+    this._sfP = Object.assign({}, this._sfP, patch); this.setState({ sf: Object.assign({}, this.state.sf, patch) });
+    clearTimeout(this._sfT); this._sfT = setTimeout(() => { const p = this._sfP; this._sfP = null; if (!X.set(p)) this.toastMsg(this.tr('tone.unsaved', '配色未保存，請檢查儲存空間')); this.setState({ sf: X.get() }); }, 90);
+  }
+  surfVals() {
+    const o = this.state.sf || {}, X = window.YWSurface, L = (k, z) => this.tr(k, z), a = this.state.tok.accent, auto = L('sf.auto', '照系統配色');
+    return { title: L('sf.title', '全站面板'), sub: L('sf.sub', '所有畫面一起換，拉了就生效，不用按套用'), any: o.op != null || o.blur != null || !!o.acc, resetT: L('sf.reset', '回到原本'), reset: () => this.surfSet({ op: null, blur: null, acc: null }),
+      sl: this.sliders([{ k: 'op', n: L('sf.op', '面板不透明度'), min: 50, max: 100, v: o.op != null ? o.op : 72, txt: o.op != null ? o.op + '%' : auto }, { k: 'blur', n: L('sf.blur', '背景模糊'), min: 0, max: 36, v: o.blur != null ? o.blur : 22, txt: o.blur != null ? o.blur + ' px' : auto }], (k, v) => this.surfSet({ [k]: v })),
+      solid: !!(X && X.solid()), solidT: L('sf.solid', '「流暢優先」、「簡化特效」或系統的「減少透明度」開著，面板會維持實色，這兩個設定先不生效。'),
+      sw: this.switches([{ n: L('sf.acc', '強調色用到全部畫面'), d: o.acc ? (X && X.note(a)) || L('sf.acc.on', '按鈕、開關、選中的地方都用你選的顏色') : L('sf.acc.d', '按鈕、開關、選中的地方換成上面選的顏色，太淺或太深會自動調到看得清楚'), on: !!o.acc, tog: () => this.surfSet({ acc: this.state.sf && this.state.sf.acc ? null : this.state.tok.accent }) }]) };
+  }
+  pickVals() {
+    const s = this.state, a = s.tok.accent.toUpperCase(), put = (c) => this.edit((x) => { x.accent = c; }, 'pick'), full = (v) => { let h = String(v).trim().replace(/^#/, ''); if (/^[0-9a-f]{3}$/i.test(h)) h = h.replace(/./g, '$&$&'); return /^[0-9a-f]{6}$/i.test(h) ? '#' + h.toUpperCase() : ''; };
+    const d = s.hexIn, bad = d != null && !full(d);
+    return { v: a.toLowerCase(), t: this.tr('pick.t', '自訂顏色'), d: this.tr('pick.d', '點色塊挑，或輸入色碼'), on: (e) => { this.setState({ hexIn: null }); put(e.target.value.toUpperCase()); }, hex: d != null ? d : a, hexL: this.tr('pick.hex', '色碼，例如 #6FB4FF'), bad: String(bad), line: bad ? 'var(--wk-bad)' : 'var(--wk-line)',
+      onHex: (e) => { const v = e.target.value; this.setState({ hexIn: v }); if (String(v).replace(/^#/, '').trim().length === 6 && full(v)) put(full(v)); },
+      blur: () => { const v = this.state.hexIn; if (v == null) return; const f = full(v); if (f) put(f); else this.toastMsg(this.tr('pick.bad', '色碼是 # 加六位英數，例如 #6FB4FF')); this.setState({ hexIn: null }); },
+      eye: typeof window.EyeDropper === 'function', eyeT: this.tr('pick.eye', '用吸管取色'), wallT: this.tr('pick.wall', '從桌布取色'), drop: () => { try { new window.EyeDropper().open().then((x) => put(String(x.sRGBHex).toUpperCase()), () => {}); } catch (e) { this.toastMsg(this.tr('pick.noeye', '這個瀏覽器不能用吸管')); } } };
+  }
+  // 外觀在別處換過了（方案、美化碼、市場）：讀回套用中的主題
+  reTok() {
+    let tok = null; try { tok = this.sanitize(JSON.parse(this.ls().getItem('warmth.tokens') || 'null') || {}).tok; } catch (e) { tok = null; }
+    if (!tok) return;
+    const j = JSON.stringify(tok); if (j === JSON.stringify(this.state.tok) && j === this.state.applied) return;
+    clearTimeout(this._dt); this._dt = 0; this._forked = false; this._base = j;
+    try { this.ls().removeItem('warmth.studio.draft'); } catch (e) { /* 略過 */ }
+    this.setState({ tok, applied: j, hist: [], dnOn: false, sf: null }); this.showTone(this.curTone()); this.fontLoad(tok.font); if (tok.chatFont) this.fontLoad(tok.chatFont);
   }
   mapKey(m) { return [m.shape,m.bevel,m.thick].join('|'); }
   needsMap() {
@@ -1507,7 +1394,6 @@ class Component extends DCLogic {
   }
   later(fn, ms) { const id = setTimeout(() => { this.timers = this.timers.filter((x) => x !== id); fn(); }, ms); this.timers.push(id); return id; }
   ls() { try { return window.localStorage; } catch (e) { return null; } }
-  fontOf(id) { const f = this.fontById(id) || this.fontById('sys'); return { n: f.n, ff: this.fontFam(f.id), lic: f.lic }; }
   fontMsg(t) { this.toastMsg(t); }
   pickRoom(k) {
     if (!this.RSTY[k]) return;
@@ -1529,58 +1415,10 @@ class Component extends DCLogic {
   }
 
   // ---------- colour ----------
-  hx(c) {
-    if (typeof c !== 'string') return null;
-    const m = c.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-    if (!m) return null;
-    let h = m[1];
-    if (h.length === 3) h = h.split('').map((x) => x + x).join('');
-    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-  }
-  toHex(r, g, b) { return '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('').toUpperCase(); }
-  rgba(c, a) { const v = this.hx(c); return v ? 'rgba(' + v[0] + ',' + v[1] + ',' + v[2] + ',' + a + ')' : c; }
-  mix(a, b, t) { const x = this.hx(a), y = this.hx(b); if (!x || !y) return a; return this.toHex(x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t); }
-  lum(c) { const v = this.hx(c); if (!v) return 0.5; const f = (u) => { u /= 255; return u <= 0.03928 ? u / 12.92 : Math.pow((u + 0.055) / 1.055, 2.4); }; return 0.2126 * f(v[0]) + 0.7152 * f(v[1]) + 0.0722 * f(v[2]); }
-  contrast(a, b) { const x = this.lum(a), y = this.lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
-  inkOn(c) { return this.contrast(c, '#FFFFFF') >= this.contrast(c, '#16161E') ? '#FFFFFF' : '#16161E'; }
-  toHsl(c) {
-    const v = this.hx(c) || [111, 180, 255];
-    const r = v[0] / 255, g = v[1] / 255, b = v[2] / 255;
-    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-    let h = 0, s = 0; const l = (mx + mn) / 2;
-    if (mx !== mn) { const d = mx - mn; s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
-    return { h: Math.round(h) % 360, s: Math.round(s * 100), l: Math.round(l * 100) };
-  }
-  hsl(h, s, l) {
-    s /= 100; l /= 100;
-    const k = (n) => (n + h / 30) % 12;
-    const a = s * Math.min(l, 1 - l);
-    const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-    return this.toHex(f(0) * 255, f(8) * 255, f(4) * 255);
-  }
-  autoAc2(ac) { const H = this.toHsl(ac); return this.hsl((H.h + 36) % 360, Math.min(92, H.s + 4), Math.max(30, Math.min(78, H.l + 4))); }
   lvl(r) { return r >= 7 ? 'AAA' : r >= 4.5 ? 'AA' : r >= 3 ? '大字可' : '偏低'; }
-  lvlC(r) { return r >= 4.5 ? '#5FE0B0' : r >= 3 ? '#FFC98A' : '#FF7D93'; }
+  lvlC(r) { const n = document.documentElement.classList.contains('wk-night'); return r >= 4.5 ? (n ? '#5FE0B0' : '#2F6F57') : r >= 3 ? (n ? '#FFC98A' : '#8A5A14') : (n ? '#FF7D93' : '#B14742'); }
 
   // ---------- model ----------
-  tplOf(id) { return this.TPL.find((x) => x.id === id) || this.TPL[0]; }
-  wallOf(id) { return this.WALLS.find((x) => x.id === id) || this.WALLS[0]; }
-  fromTpl(id) {
-    const t = this.tplOf(id);
-    const icStyle = { glass: 'glass', liquid: 'glass', tech: 'line' }[t.mat] || 'tint';
-    return {
-      tpl: t.id, bg: t.bg, surface: t.surface, accent: t.accent, accent2: '', text: t.text, mat: t.mat, wp: t.wp, font: t.font, chatFont: '',
-      fscale: 1, radius: 1, mode: 'auto', wBlur: 0, wDim: 0,
-      icon: { style: icStyle, shape: 'squircle', size: 1 },
-      desk: { cols: 4, labels: true, clock: 'big', dock: 'glass', w: { weather: true, cal: true, music: false, game: false } },
-      btn: 'pill',
-      chat: { style: 'follow', bg: 'follow', frame: 'warm' },
-      bubble: { preset: 'follow', r: 18, pad: 10, shadow: 18, tail: 'none', fill: 'grad', bd: false, dash: false, th: '', thInk: '', mi: '', mi2: '', miInk: '' },
-      binds: {},
-      player: { skin: 'rose', mode: 'vinyl', disc: 'black', bg: 'album', glow: 'soft', anim: 'spin', btn: 'circle' },
-      lens: null
-    };
-  }
   diffCount(tok) {
     const b = this.fromTpl(tok.tpl);
     const keys = ['bg', 'surface', 'accent', 'accent2', 'text', 'mat', 'wp', 'font', 'chatFont', 'fscale', 'radius', 'mode', 'wBlur', 'wDim', 'icon', 'desk', 'btn', 'chat', 'bubble', 'binds', 'player', 'lens'];
@@ -1631,65 +1469,15 @@ class Component extends DCLogic {
   }
   apply() {
     const t = this.state.tok;
-    const ls = this.ls();
-    const S = this.SKINS.find((x) => x.id === t.player.skin) || this.SKINS[0];
-    try {
-      ls.setItem('warmth.theme', t.tpl);
-      ls.setItem('warmth.tokens', JSON.stringify(t));
-      ls.setItem('warmth.player', JSON.stringify(Object.assign({}, t.player, { colors: { bg: S.bg, box: S.box, p: S.p, s: S.s, a: S.a } })));
-      ls.setItem('warmth.bubbles', JSON.stringify({ chat: t.chat, bubble: t.bubble, binds: t.binds }));
-    } catch (e) {}
+    // 套用＝寫進主畫面桌布、聊天室、全部畫面的字體與播放器（look-kit.js 的 apply，市場與方案也走同一條）
+    const r = this.LK.apply(t, { clean: false, env: this.state });
+    if (!r.ok) { this.toastMsg(r.msg); return; }
     this.setState({ applied: JSON.stringify(t) });
     this.toastMsg('已套用 · 主畫面、聊天室和音樂都換好了');
   }
 
   // ---------- derived theme ----------
-  T() {
-    const s = this.state, t = s.tok;
-    const tp = this.tplOf(t.tpl);
-    let bg = t.bg, sf = t.surface, tx = t.text;
-    const ac = t.accent;
-    const H = this.toHsl(ac);
-    const baseDark = this.lum(bg) < 0.2;
-    if (t.mode === 'dark' && !baseDark) { bg = this.hsl(H.h, 28, 10); sf = this.hsl(H.h, 24, 17); tx = '#EEF0FA'; }
-    if (t.mode === 'light' && baseDark) { bg = this.hsl(H.h, 40, 95); sf = '#FFFFFF'; tx = this.hsl(H.h, 28, 20); }
-    const dark = this.lum(bg) < 0.2;
-    const ac2 = t.accent2 || this.autoAc2(ac);
-    const muted = this.mix(tx, bg, 0.42);
-    const onAc = this.inkOn(ac);
-    let surfA = sf, surfSh, bf = 'none';
-    const m = t.mat;
-    if (m === 'glass') {
-      surfA = this.rgba(sf, dark ? 0.58 : 0.62);
-      surfSh = 'inset 0 0 0 1px ' + (dark ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.7)') + ', inset 0 1px 0 rgba(255,255,255,' + (dark ? 0.18 : 0.9) + '), 0 14px 30px -16px rgba(0,0,0,' + (dark ? 0.7 : 0.25) + ')';
-      bf = 'blur(18px) saturate(1.6)';
-    } else if (m === 'liquid') {
-      surfA = 'linear-gradient(140deg, rgba(255,255,255,' + (dark ? 0.2 : 0.6) + '), rgba(255,255,255,' + (dark ? 0.04 : 0.16) + ')), ' + this.rgba(sf, dark ? 0.3 : 0.35);
-      surfSh = 'inset 0 1px 0 rgba(255,255,255,' + (dark ? 0.35 : 0.85) + '), inset 0 -1px 0 rgba(255,255,255,.25), inset 0 0 0 1px rgba(255,255,255,' + (dark ? 0.16 : 0.45) + '), 0 16px 30px -16px rgba(40,40,110,.35)';
-      bf = 'blur(14px) saturate(1.9)';
-    } else if (m === 'satin') {
-      surfA = 'linear-gradient(160deg, ' + this.mix(sf, '#FFFFFF', 0.1) + ', ' + sf + ' 45%, ' + this.mix(sf, '#000000', 0.12) + ')';
-      surfSh = 'inset 0 1px 0 rgba(255,255,255,.14), 0 12px 26px -12px rgba(0,0,0,.6)';
-    } else if (m === 'tech') {
-      surfA = this.rgba(sf, 0.82);
-      surfSh = 'inset 0 0 0 1px ' + this.rgba(ac, 0.55) + ', 0 0 18px -4px ' + this.rgba(ac, 0.45);
-      bf = 'blur(6px)';
-    } else if (m === 'parchment') {
-      surfSh = 'inset 0 0 0 1px ' + this.rgba(ac, 0.35) + ', 0 8px 20px -10px rgba(60,40,20,.3)';
-    } else {
-      surfSh = dark ? '0 10px 24px -12px rgba(0,0,0,.6)' : '0 1px 2px rgba(60,40,20,.06), 0 10px 22px -12px rgba(60,40,20,.22)';
-    }
-    const W = this.wallOf(t.wp);
-    let wall = W.bg, wallDark = W.dark;
-    if (t.wp === 'photo' && s.photo) { wall = s.photo; wallDark = true; }
-    if (t.wp === 'upload' && s.upWall) { wall = 'center / cover no-repeat url("' + s.upWall + '")'; wallDark = true; }
-    if (t.mode !== 'auto' && t.wp === tp.wp && W.dark !== dark) {
-      wall = 'radial-gradient(70% 50% at 70% 8%, ' + this.rgba(ac, dark ? 0.35 : 0.4) + ', rgba(0,0,0,0) 70%), radial-gradient(60% 50% at 10% 90%, ' + this.rgba(ac2, dark ? 0.22 : 0.3) + ', rgba(0,0,0,0) 70%), linear-gradient(180deg, ' + this.mix(bg, dark ? '#FFFFFF' : '#000000', 0.04) + ', ' + bg + ')';
-      wallDark = dark;
-    }
-    const F = this.fontOf(t.font);
-    return { bg, sf, tx, ac, ac2, muted, onAc, dark, surfA, surfSh, bf, wall, wallDark, font: F.ff, r2: Math.round(22 * t.radius), H };
-  }
+  T() { return this.LK.T(this.state.tok, this.state); }
   iconOf(a, T, style, htx, wallDark) {
     if (style === 'glass') return { n: a.n, d: a.d, bg: wallDark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.58)', ink: wallDark ? this.mix(a.c[0], '#FFFFFF', 0.25) : a.c[1], sh: 'inset 0 0 0 1px rgba(255,255,255,.32), inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px -10px rgba(0,0,0,.45)' };
     if (style === 'mono') return { n: a.n, d: a.d, bg: this.rgba(T.ac, wallDark ? 0.22 : 0.18), ink: wallDark ? this.mix(T.ac, '#FFFFFF', 0.25) : T.ac, sh: 'inset 0 0 0 1px ' + this.rgba(T.ac, 0.32) };
@@ -1701,54 +1489,14 @@ class Component extends DCLogic {
     const o = (t.binds || {})[who] || {};
     return { chat: Object.assign({}, t.chat, o.chat || {}), bubble: Object.assign({}, t.bubble, o.bubble || {}), own: !!(o.chat || o.bubble) };
   }
+  chatBase(cfg, T) { return this.LK.chatBase(cfg, T, this.state.tok.chatFont); }
   ecfg() { const w = this.state.bindWho; return w === 'all' ? { chat: this.state.tok.chat, bubble: this.state.tok.bubble, own: false } : this.cfg(w); }
-  chatBase(cfg, T) {
-    const st = this.CHATSTYLES.find((x) => x.id === cfg.chat.style) || this.CHATSTYLES[0];
-    let b;
-    if (st.id === 'follow') {
-      b = { wall: T.wall, surf: T.surfA, surfSh: T.surfSh, bf: T.bf, tx: T.tx, muted: T.muted, ac: T.ac, th: T.dark ? this.mix(T.sf, '#FFFFFF', 0.06) : T.sf, thInk: T.tx, mi: T.ac, mi2: T.ac2, miInk: T.onAc, font: T.font, fill: '', dark: T.dark, b0: T.bg };
-    } else {
-      b = { wall: st.wall, surf: st.surf, surfSh: st.dark ? 'inset 0 0 0 1px rgba(255,255,255,.08), 0 12px 26px -14px rgba(0,0,0,.6)' : '0 1px 2px rgba(0,0,0,.05), 0 10px 22px -12px rgba(0,0,0,.18)', bf: st.glass ? 'blur(16px) saturate(1.5)' : 'none', tx: st.tx, muted: this.mix(st.tx, st.b0, 0.42), ac: st.ac, th: st.th, thInk: st.thInk, mi: st.mi, mi2: st.mi2, miInk: st.miInk, font: st.font ? this.fontOf(st.font).ff : T.font, fill: st.fill || '', dark: !!st.dark, b0: st.b0 };
-    }
-    if (cfg.chat.bg && cfg.chat.bg !== 'follow') { const g = this.CHATBG.find((x) => x.id === cfg.chat.bg); if (g) b.wall = g.bg; }
-    if (this.state.tok.chatFont) b.font = this.fontOf(this.state.tok.chatFont).ff;
-    return b;
-  }
-  resolveB(B, base) {
-    if (B.preset === 'follow') return { th: base.th, thInk: base.thInk, mi: base.mi, mi2: base.mi2, miInk: base.miInk, fill: base.fill || B.fill };
-    return { th: B.th || base.th, thInk: B.thInk || base.tx, mi: B.mi || base.mi, mi2: B.mi2 || B.mi || base.mi2, miInk: B.miInk || base.tx, fill: B.fill };
-  }
-  bubbleCss(B, base) {
-    const R = this.resolveB(B, base);
-    const th = R.th, thInk = R.thInk, mi = R.mi, mi2 = R.mi2, miInk = R.miInk, fill = R.fill;
-    const r = B.r, sh = B.shadow / 100;
-    const shadow = sh > 0 ? '0 ' + (1 + 5 * sh).toFixed(1) + 'px ' + (4 + 16 * sh).toFixed(1) + 'px -' + (1 + 3 * sh).toFixed(1) + 'px rgba(0,0,0,' + (0.06 + 0.3 * sh).toFixed(2) + ')' : '';
-    const ringT = B.bd ? 'inset 0 0 0 1px ' + this.rgba(thInk, 0.16) : '';
-    const ringM = B.bd ? 'inset 0 0 0 1px rgba(255,255,255,.28)' : '';
-    let thBg, miBg, thTail, miTail, lineT = '', lineM = '', bBf = 'none', miInkF = miInk;
-    if (fill === 'grad') { thBg = th; miBg = 'linear-gradient(135deg, ' + mi + ', ' + mi2 + ')'; thTail = th; miTail = mi2; }
-    else if (fill === 'glass') { thBg = this.rgba(th, base.dark ? 0.16 : 0.5); miBg = this.rgba(mi, base.dark ? 0.32 : 0.55); thTail = thBg; miTail = miBg; bBf = 'blur(10px) saturate(1.5)'; }
-    else if (fill === 'line') { thBg = 'rgba(0,0,0,0)'; miBg = 'rgba(0,0,0,0)'; lineT = 'inset 0 0 0 1.5px ' + this.rgba(thInk, 0.5); lineM = 'inset 0 0 0 1.5px ' + mi; thTail = this.rgba(thInk, 0.5); miTail = mi; miInkF = this.contrast(mi, base.b0) >= 2.4 ? mi : base.tx; }
-    else { thBg = th; miBg = mi; thTail = th; miTail = mi; }
-    const join = (...a) => a.filter(Boolean).join(', ') || 'none';
-    const tail = B.tail;
-    const tl = tail === 'dot' ? { tShow: 'block', tW: 9, tH: 9, tRad: '50%', tClipT: 'none', tClipM: 'none', tOff: -12, tB: 1 }
-      : tail === 'sharp' ? { tShow: 'block', tW: 12, tH: 14, tRad: '0', tClipT: 'polygon(100% 0, 100% 100%, 0 100%)', tClipM: 'polygon(0 0, 100% 100%, 0 100%)', tOff: -7, tB: 0 }
-      : { tShow: 'none', tW: 0, tH: 0, tRad: '0', tClipT: 'none', tClipM: 'none', tOff: 0, tB: 0 };
-    const cr = tail === 'corner' ? 5 : tail === 'sharp' ? Math.min(r, 6) : r;
-    return Object.assign({
-      bR: r, bPad: B.pad, bPadX: Math.round(B.pad * 1.45),
-      thR: r + 'px ' + r + 'px ' + r + 'px ' + cr + 'px', miR: r + 'px ' + r + 'px ' + cr + 'px ' + r + 'px',
-      thBg, thInk, thSh: join(ringT, lineT, shadow), thTail, thOl: B.dash ? '1.5px dashed ' + this.rgba(thInk, 0.35) : 'none',
-      miBg, miInk: miInkF, miSh: join(ringM, lineM, shadow), miTail, miOl: B.dash ? '1.5px dashed ' + this.rgba(miInkF, 0.45) : 'none',
-      bBf
-    }, tl);
-  }
-  presetToB(p) { return { preset: p.id, r: p.r, pad: 10, shadow: p.shadow || 0, tail: p.tail || 'none', fill: p.fill || 'solid', bd: !!p.bd, dash: !!p.dash, th: p.th, thInk: p.thInk, mi: p.mi, mi2: p.mi2, miInk: p.miInk }; }
   frameOf(id) {
     const f = this.FRAMES.find((x) => x.id === id) || this.FRAMES[0];
     return { ring: f.ring, pad: f.pad, glow: f.glow, parts: f.parts.map((p) => Object.assign({ z: 1, r: '0', bg: 'rgba(0,0,0,0)', bd: '0 solid rgba(0,0,0,0)', sh: 'none', tf: 'none', clip: 'none', c: '#FFFFFF', fs: 8, txt: '' }, p)) };
   }
+  // 可以指定的聊天室：有專屬設定的排最前面，其他照最近聊天（os/demo-chars.js 排好了）
+  bindOrder(t) { const ks = Object.keys(this.CHARS), own = (k) => !!(t.binds || {})[k]; return ks.filter(own).concat(ks.filter((k) => !own(k))); }
   editChat(k, v) {
     const w = this.state.bindWho;
     this.edit((t) => {
@@ -1767,6 +1515,24 @@ class Component extends DCLogic {
       else { t.binds[w] = t.binds[w] || {}; t.binds[w].bubble = next; }
     }, co);
     if (this.state.slide !== 0) this.goSlide(0);
+  }
+  // 氣泡實驗室：用到才載（os/bubble-lab.js）。做好的先放進設計，按「套用」才會換到聊天室
+  labOpen() {
+    const W = window.WOS, w = this.state.bindWho, name = w === 'all' ? '' : this.CHARS[w].n;
+    const go = () => {
+      const T = this.T(), cfg = this.ecfg(), R = this.resolveB(cfg.bubble, this.chatBase(cfg, T));
+      window.YWBubbleLab.open({ scope: false, name, base: Object.assign({}, cfg.bubble, R), dark: !!this.chatBase(cfg, T).dark, okText: '放進設計', okMsg: (name ? '已放進和' + name + '的聊天室' : '已放進設計') + '，按右上角「套用」就會換上',
+        apply: (rec) => { this.editBubble(rec.b); return true; } });
+    };
+    if (window.YWBubbleLab) return go();
+    if (!W || !W.loadScript) return;
+    this.setState({ labWait: true });
+    W.loadScript('bubble-lab.js').then(() => {
+      this.setState({ labWait: false });
+      if (window.YWBubbleLab) return go();
+      document.querySelectorAll('script[data-wos-src="bubble-lab.js"]').forEach((x) => x.remove());
+      this.toastMsg('沒載入成功，檢查網路再試一次');
+    });
   }
   editBubbleColor(side, c) {
     const T = this.T(); const E = this.ecfg();
@@ -1888,89 +1654,10 @@ class Component extends DCLogic {
     const t = this.state.tok;
     return { schema: 'warmth.theme', schemaVersion: 1, name: this.tplOf(t.tpl).n + (this.diffCount(t) ? '（我的草稿）' : ''), base: t.tpl, exportedAt: new Date(Date.now()).toISOString(), tokens: t };
   }
-  findBad(o, depth) {
-    if (!o || typeof o !== 'object' || depth > 8) return null;
-    for (const k of Object.keys(o)) {
-      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return k;
-      const r = this.findBad(o[k], depth + 1);
-      if (r) return r;
-    }
-    return null;
-  }
   jsonErr(e, src) {
     const m = String((e && e.message) || '').match(/position (\d+)/);
     if (m) { const ln = src.slice(0, +m[1]).split('\n').length; return '第 ' + ln + ' 行附近有錯'; }
     return '格式有錯';
-  }
-  sanitize(src) {
-    const notes = [];
-    let fixed = 0;
-    const warn = (t) => { fixed++; notes.push({ lv: 'warn', t }); };
-    const tplId = this.TPL.some((x) => x.id === src.tpl) ? src.tpl : null;
-    if (!tplId) warn('不認得的主題「' + String(src.tpl).slice(0, 20) + '」，改用星夜玻璃');
-    const out = this.fromTpl(tplId || 'star-glass');
-    const known = Object.keys(out).concat(['saved']);
-    const unknown = Object.keys(src).filter((k) => known.indexOf(k) < 0);
-    if (unknown.length) notes.push({ lv: 'warn', t: '略過不認得的欄位：' + unknown.slice(0, 4).join('、') + (unknown.length > 4 ? '…' : '') });
-    const ids = (arr) => arr.map((x) => x.id);
-    const SCH = {
-      bg: 'color', surface: 'color', accent: 'color', text: 'color', accent2: 'color?',
-      mat: { e: ['paper', 'glass', 'liquid', 'satin', 'tech', 'parchment'] }, font: { e: this.fontIds() }, chatFont: { e: [''].concat(this.fontIds()) }, mode: { e: ['auto', 'dark', 'light'] }, btn: { e: ['pill', 'round', 'square'] },
-      wp: { e: ids(this.WALLS).concat(['photo']) },
-      fscale: { r: [0.9, 1.25] }, radius: { r: [0.5, 1.5] }, wBlur: { r: [0, 20] }, wDim: { r: [0, 60] },
-      icon: { o: { style: { e: ['tint', 'glass', 'mono', 'line'] }, shape: { e: ['squircle', 'circle', 'square', 'drop'] }, size: { r: [0.8, 1.2] } } },
-      desk: { o: { cols: { e: [4, 5] }, labels: 'bool', clock: { e: ['big', 'center', 'mini', 'card'] }, dock: { e: ['glass', 'solid', 'float', 'clear'] }, w: { o: { weather: 'bool', cal: 'bool', music: 'bool', game: 'bool' } } } },
-      chat: { o: { style: { e: ids(this.CHATSTYLES) }, bg: { e: ids(this.CHATBG) }, frame: { e: ids(this.FRAMES) } } },
-      bubble: { o: this.bubbleSch() },
-      player: { o: { skin: { e: ids(this.SKINS) }, mode: { e: ['vinyl', 'cd', 'cassette', 'cover'] }, disc: { e: ['black', 'clear', 'holo', 'color'] }, bg: { e: ['album', 'solid', 'glass'] }, glow: { e: ['none', 'soft', 'neon'] }, anim: { e: ['spin', 'pulse', 'ripple', 'still'] }, btn: { e: ['circle', 'pill', 'square'] } } }
-    };
-    const run = (dst, s0, sch, path) => {
-      Object.keys(sch).forEach((k) => {
-        if (s0[k] === undefined) return;
-        const spec = sch[k], v = s0[k], name = path + k;
-        if (spec === 'color' || spec === 'color?') {
-          if (spec === 'color?' && v === '') { dst[k] = ''; return; }
-          const h = this.hx(v);
-          if (h) dst[k] = this.toHex(h[0], h[1], h[2]); else warn(name + ' 不是色碼，用預設值');
-        } else if (spec === 'bool') {
-          if (typeof v === 'boolean') dst[k] = v; else warn(name + ' 應該是開或關');
-        } else if (spec.e) {
-          if (spec.e.indexOf(v) >= 0) dst[k] = v; else warn(name + '「' + String(v).slice(0, 16) + '」不認得，用預設值');
-        } else if (spec.r) {
-          const n = +v;
-          if (!isFinite(n)) { warn(name + ' 不是數字'); return; }
-          const c = Math.min(spec.r[1], Math.max(spec.r[0], n));
-          if (c !== n) warn(name + ' 超出範圍，調成 ' + c);
-          dst[k] = c;
-        } else if (spec.o) {
-          if (!v || typeof v !== 'object' || Array.isArray(v)) { warn(name + ' 格式不對'); return; }
-          dst[k] = Object.assign({}, dst[k] || {});
-          run(dst[k], v, spec.o, name + '.');
-        }
-      });
-    };
-    run(out, src, SCH, '');
-    if (src.wp === 'upload') warn('匯入的桌布只存在原本的裝置，改用主題桌布');
-    if (src.binds && typeof src.binds === 'object') {
-      ['yan', 'bai', 'zhou'].forEach((w) => {
-        const b = src.binds[w];
-        if (!b || typeof b !== 'object') return;
-        const o = {};
-        if (b.chat && typeof b.chat === 'object') { o.chat = {}; run(o.chat, b.chat, SCH.chat.o, 'binds.' + w + '.chat.'); }
-        if (b.bubble && typeof b.bubble === 'object') { o.bubble = Object.assign({}, out.bubble); run(o.bubble, b.bubble, this.bubbleSch(), 'binds.' + w + '.bubble.'); }
-        if (o.chat || o.bubble) out.binds[w] = o;
-      });
-    }
-    if (src.saved && typeof src.saved === 'object') { out.saved = Object.assign({}, out.bubble); run(out.saved, src.saved, this.bubbleSch(), 'saved.'); }
-    if (src.lens && typeof src.lens === 'object') {
-      const L = {};
-      run(L, src.lens, { blur: { r: [0, 4] }, distort: { r: [0, 90] }, disp: { r: [0, 100] }, bevel: { r: [6, 44] }, tint: { r: [0, 40] }, hi: { r: [0, 100] }, ang: { r: [0, 360] }, thick: { r: [0.2, 1] }, backend: { e: ['auto', 'svg', 'frost', 'solid'] } }, 'lens.');
-      out.lens = L;
-    }
-    return { tok: out, notes, fixed };
-  }
-  bubbleSch() {
-    return { preset: { e: this.BUBBLES.map((x) => x.id).concat(['custom', 'saved']) }, r: { r: [2, 28] }, pad: { r: [6, 16] }, shadow: { r: [0, 100] }, tail: { e: ['none', 'dot', 'sharp', 'corner'] }, fill: { e: ['solid', 'grad', 'glass', 'line'] }, bd: 'bool', dash: 'bool', th: 'color?', thInk: 'color?', mi: 'color?', mi2: 'color?', miInk: 'color?' };
   }
   validate(text) {
     const diag = [];
@@ -1989,6 +1676,9 @@ class Component extends DCLogic {
     if (!o.tokens || typeof o.tokens !== 'object' || Array.isArray(o.tokens)) { add('err', '找不到 tokens'); return done(); }
     const r = this.sanitize(o.tokens);
     r.notes.forEach((n) => add(n.lv, n.t));
+    // 別的裝置匯出的「專屬設定」可能是這裡沒有的角色：只留這裡有的，其他的說清楚拿掉了
+    const gone = Object.keys(o.tokens.binds && typeof o.tokens.binds === 'object' ? o.tokens.binds : {}).filter((k) => !this.CHARS[k]);
+    if (gone.length) { gone.forEach((k) => { delete r.tok.binds[k]; }); add('warn', '有 ' + gone.length + ' 份專屬設定是給這裡沒有的角色，已略過；其他的照樣套用'); }
     if (!diag.some((d) => d.lv === 'err')) add('ok', '可以套用：' + this.tplOf(r.tok.tpl).n + (r.fixed ? '，已修正 ' + r.fixed + ' 個欄位' : ''));
     return done(r.tok);
   }
@@ -2197,7 +1887,7 @@ class Component extends DCLogic {
     const icShape = this.chips([['squircle', '圓角方'], ['circle', '圓形'], ['square', '方形'], ['drop', '水滴']], t.icon.shape, (v) => this.edit((x) => { x.icon.shape = v; }));
 
     // ----- quick: chat -----
-    const bindChips = [['all', '所有聊天室', '全', 'linear-gradient(140deg, #8FB8FF, #C7A8FF)']].concat(Object.keys(this.CHARS).slice(0, 3).map((k) => [k, this.CHARS[k].n, this.CHARS[k].i, this.CHARS[k].av])).map((b) => {
+    const bindChips = [['all', '所有聊天室', '全', 'linear-gradient(140deg, #8FB8FF, #C7A8FF)']].concat(this.bindOrder(t).map((k) => [k, this.CHARS[k].n, this.CHARS[k].i, this.CHARS[k].av])).map((b) => {
       const on = s.bindWho === b[0];
       return { go: () => { this.setState({ bindWho: b[0] }); this.goSlide(0); }, on: String(on), n: b[1], i: b[2], av: b[3], bg: on ? this.CHIPON : 'var(--wk-surface-2)', c: on ? 'var(--wk-acc)' : 'var(--wk-ink-2)', ring: 'rgba(0,0,0,0)', own: b[0] !== 'all' && !!t.binds[b[0]] };
     });
@@ -2340,22 +2030,22 @@ class Component extends DCLogic {
     // ----- creator: schemes -----
     const schemes = s.schemes.map((x) => ({
       n: x.n, at: this.tplOf(x.tok.tpl).n + ' · ' + x.at, dots: [x.tok.bg, x.tok.surface, x.tok.accent, x.tok.text].map((c) => ({ c })),
-      apply: () => { this.edit((tt) => { Object.keys(tt).forEach((k) => delete tt[k]); Object.assign(tt, this.clone(x.tok)); }, null, { noFork: true }); this.toastMsg('換上「' + x.n + '」'); },
+      apply: () => { this.edit((tt) => { const own = tt.binds; Object.keys(tt).forEach((k) => delete tt[k]); Object.assign(tt, this.sanitize(x.tok).tok); tt.binds = own || {}; }, null, { noFork: true }); this.toastMsg('換上「' + x.n + '」'); },
       del: () => { const list = this.state.schemes.filter((y) => y.id !== x.id); this.setState({ schemes: list }); this.saveSchemes(list); this.toastMsg('已刪除「' + x.n + '」'); }
     }));
     const modeName = { auto: '跟著主題的明暗', dark: '深色', light: '淺色' }[t.mode];
     const matName = { paper: '紙感', glass: '玻璃', liquid: '液態玻璃', satin: '緞面', tech: '科技邊框', parchment: '羊皮紙' }[t.mat];
-    const owners = ['yan', 'bai', 'zhou'].filter((k) => t.binds[k]);
+    const owners = Object.keys(this.CHARS).filter((k) => t.binds[k]);
     const trace = [
       { k: '全域主題', n: tp.n + (dirty ? '（我的草稿）' : ''), v: matName + ' · ' + this.fontOf(t.font).n + (t.chatFont ? '（聊天：' + this.fontOf(t.chatFont).n + '）' : '') + ' · 桌布「' + (t.wp === 'photo' ? '相簿照片' : t.wp === 'upload' ? '我匯入的' : this.wallOf(t.wp).n) + '」', dot: '#8FB8FF' },
       { k: '外觀預設', n: modeName, v: '圓角 ' + Math.round(t.radius * 100) + '% · 字級 ' + Math.round(t.fscale * 100) + '% · 按鈕' + { pill: '膠囊', round: '圓角', square: '方角' }[t.btn], dot: '#C7A8FF' },
       { k: '局部覆寫', n: owners.length ? owners.length + ' 個聊天室有專屬設定' : '沒有專屬設定', v: owners.length ? owners.map((k) => this.CHARS[k].n).join('、') + ' 的聊天室會蓋過上面的設定' : '所有聊天室都跟著上面的設定', dot: owners.length ? '#FFC98A' : '#5C6890' }
     ].map((r, i, arr) => ({ k: r.k, n: r.n, v: r.v, dot: r.dot, kc: r.dot, halo: this.rgba(r.dot, 0.2), line: i === arr.length - 1 ? 'rgba(0,0,0,0)' : 'rgba(200,215,255,.18)' }));
     const bName = (B) => B.preset === 'follow' ? '氣泡跟著風格' : B.preset === 'custom' ? '自訂氣泡' : B.preset === 'saved' ? '我的氣泡' : (this.BUBBLES.find((x) => x.id === B.preset) || { n: '自訂' }).n + '氣泡';
-    const chatBinds = ['yan', 'bai', 'zhou'].map((k) => {
+    const chatBinds = this.bindOrder(t).map((k) => {
       const c = this.cfg(k), own = !!t.binds[k];
       const stn = (this.CHATSTYLES.find((x) => x.id === c.chat.style) || this.CHATSTYLES[0]).n;
-      return { n: this.CHARS[k].n, i: this.CHARS[k].i, av: this.CHARS[k].av, tag: own ? '專屬' : '跟著全域', tagBg: own ? 'rgba(255,201,138,.18)' : 'rgba(255,255,255,.07)', tagC: own ? '#FFD9A8' : '#AEBCDC', v: stn + ' · ' + bName(c.bubble) + ' · ' + this.FRAMES.find((f) => f.id === c.chat.frame).n, edit: () => { this.setState({ mode: 'quick', qtab: 'chat', bindWho: k }); this.goSlide(0); this.panelTop(); } };
+      return { n: this.CHARS[k].n, i: this.CHARS[k].i, av: this.CHARS[k].av, tag: own ? '專屬' : '跟著全域', tagBg: own ? 'var(--wk-acc-soft)' : 'var(--wk-surface-2)', tagC: own ? 'var(--wk-acc)' : 'var(--wk-ink-2)', v: stn + ' · ' + bName(c.bubble) + ' · ' + this.FRAMES.find((f) => f.id === c.chat.frame).n, edit: () => { this.setState({ mode: 'quick', qtab: 'chat', bindWho: k }); this.goSlide(0); this.panelTop(); } };
     });
 
     // ----- sheets -----
@@ -2374,7 +2064,7 @@ class Component extends DCLogic {
       check: () => { const r = this.validate(this.state.imp.text); this.setState({ imp: Object.assign({ text: this.state.imp.text }, r) }); },
       sample: () => this.setState({ imp: { text: JSON.stringify(this.exportObj(), null, 2), diag: [], ok: false, clean: null } }),
       diag: s.imp.diag.map((d) => ({ t: d.t, c: DG[d.lv][0], bg: DG[d.lv][1], icon: DG[d.lv][2] })),
-      apply: () => { const c = this.state.imp.clean; if (!this.state.imp.ok || !c) return; this.edit((tt) => { Object.keys(tt).forEach((k) => delete tt[k]); Object.assign(tt, this.clone(c)); }, null, { noFork: true }); this.setState({ sheet: null }); this.toastMsg('已套用匯入的主題'); },
+      apply: () => { const c = this.state.imp.clean; if (!this.state.imp.ok || !c) return; this.edit((tt) => { const own = tt.binds; Object.keys(tt).forEach((k) => delete tt[k]); Object.assign(tt, this.clone(c)); tt.binds = Object.assign({}, own, tt.binds); }, null, { noFork: true }); this.setState({ sheet: null }); this.toastMsg('已套用匯入的主題'); },
       applyOp: s.imp.ok ? 1 : 0.45, pe: s.imp.ok ? 'auto' : 'none'
     };
     const A = this.AS_TYPES[s.asType];
@@ -2433,7 +2123,7 @@ class Component extends DCLogic {
       toast: { t: tst ? 'translateY(0)' : 'translateY(-24px)', op: tst ? 1 : 0, text: tst ? tst.text : s.toastLast },
       pv, cv, pl, cp, dk,
       pn: { theme: quick && tab === 'theme', color: quick && tab === 'color', wall: quick && tab === 'wall', font: quick && tab === 'font', chat: quick && tab === 'chat', bubble: !quick && tab === 'bubble', material: !quick && tab === 'material', comp: !quick && tab === 'comp', desk: !quick && tab === 'desk', player: !quick && tab === 'player', asset: !quick && tab === 'asset', scheme: !quick && tab === 'scheme' },
-      tn, dn: { on: !!s.dnOn, drop: () => this.dropDraft(), x: () => this.setState({ dnOn: false }) }, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
+      tn, dn: { on: !!s.dnOn, drop: () => this.dropDraft(), x: () => this.setState({ dnOn: false }) }, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pk: this.pickVals(), sf: this.surfVals(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
       walls, wallSl, fontTargets, clockFonts, fontCard, fl, fontSl, icStyle, icShape,
       bindChips, subs, subX: subIdx * 100, sub: { style: s.chatSub === 'style', bubble: s.chatSub === 'bubble', frame: s.chatSub === 'frame', bg: s.chatSub === 'bg' }, chatNote,
       cstyles, cbubbles, frames, cbgs, goBubble: () => { this.setState({ mode: 'creator', ctab: 'bubble' }); this.goSlide(0); this.panelTop(); },
@@ -2453,7 +2143,7 @@ class Component extends DCLogic {
         this.toastMsg('音樂 App 換成「' + S2.n + '」了');
       },
       assets, store, openAsset: () => this.openSheet('asset', { up: null, asLic: false }),
-      schemes, noSchemes: !s.schemes.length, openSave: () => this.openSheet('save', { svName: '我的方案 ' + (s.schemes.length + 1) }), trace, chatBinds,
+      schemes, noSchemes: !s.schemes.length, openSave: () => this.openSheet('save', { svName: '我的方案 ' + (s.schemes.length + 1) }), trace, chatBinds, lab: { t: s.labWait ? '打開中…' : '氣泡實驗室', go: () => this.labOpen() },
       openExport: () => this.openSheet('export', { copied: false }), openImport: () => this.openSheet('import'),
       toMarket: () => { try { this.ls().setItem('warmth.market.handoff', JSON.stringify({ at: Date.now(), kind: 'theme', title: this.tplOf(this.state.tok.tpl).n, content: this.exportObj() })); } catch (e) {} try { window.WOS.go('Market.html#upload'); } catch (e) { location.href = 'Market.html#upload'; } },   // 應用市場：交給上傳面板（os/market.js 讀 warmth.market.handoff）
       ex, imp, as, asTypes, asLic, sv

@@ -8,6 +8,7 @@
  * 2. 這台裝置裡的朋友圈（localStorage「warmth.moments」）：TA 的動態、留言、按讚、通知、分組，一起拿掉，
  *    桌面小工具讀的也是這一份，所以不用等打開朋友圈。
  * 3. 依角色完整編號存放的本機設定，不比對帳號或其他角色的部分名稱。
+ * 4. 只給這位的聊天外觀：專屬氣泡、背景、頭像裝飾，介面工作室的專屬設定。
  *
  * window.YWCharGone(id, name, { dup, ownsSlot })：後端呼叫；window.YWCharGone.flush()：手動補刪論壇。
  */
@@ -151,11 +152,22 @@
     keys.forEach(function (key) { try { localStorage.removeItem(key); } catch (e) { /* 略過 */ } });
   }
 
+  // 只給這一位的外觀：聊天室的專屬氣泡、背景、頭像裝飾（warmth.chat.look），介面工作室的「專屬設定」
+  function pruneLook(slot) {
+    var has = function (o) { return !!o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, slot); };
+    var L = lsGet('warmth.chat.look', null), k = lsGet('warmth.os.skin', null), ch = false;
+    if (L && slot !== 'all' && slot !== 'me') ['bub', 'wall', 'deco'].forEach(function (f) { if (has(L[f])) { delete L[f][slot]; ch = true; } });
+    if (ch) lsSet('warmth.chat.look', L);
+    if (k && has(k.who)) { delete k.who[slot]; lsSet('warmth.os.skin', k); }
+    ['warmth.tokens', 'warmth.bubbles'].forEach(function (key) { var t = lsGet(key, null); if (t && has(t.binds)) { delete t.binds[slot]; lsSet(key, t); } });
+  }
+
   function gone(id, name, opt) {
     name = String(name || '').trim();
     opt = opt || {};
     try { if (opt.ownsSlot !== false) pruneMoments(slotKey(id, name)); } catch (e) { console.warn('[char-gone] moments', e); }
     try { pruneKeys(id); } catch (e) { /* 略過 */ }
+    try { if (opt.ownsSlot !== false) pruneLook(slotKey(id, name)); } catch (e) { /* 略過 */ }
     if (name && !opt.dup) {
       name = name.slice(0, 24);
       var q = queue().filter(function (x) { return x.name !== name; });

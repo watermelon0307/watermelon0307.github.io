@@ -17,6 +17,7 @@
 <script src="todo-core.js"></script><!-- 待辦的共用邏輯（和工作空間同一份） -->
 <script src="bridge.js" data-page="Settings"></script>
 <script src="i18n.js"></script>
+<script src="tone-text.js"></script><!-- 跟著明暗換的句子：介面工作室那張卡的說明 -->
 <script src="language-prefs.js"></script>
 <script src="adapters.js"></script>
 <script src="home-sticky.js"></script>
@@ -1074,7 +1075,7 @@ class Component extends DCLogic {
     const t = (k, zh) => this.tr(k, zh);
     return {
       home: t('set.home', '回主畫面'), title: t('nav.settings', '設定'), saved: t('set.saved', '已自動儲存'),
-      st: t('set.st.title', '介面工作室'), stDesc: t('set.st.desc', '外觀都在這裡調整：配色、桌布、字體、圖示、鍵盤、聊天室'),
+      st: t('set.st.title', '介面工作室'), stDesc: (window.WarmthTone && window.WarmthTone.text('look')) || t('set.st.desc', '外觀都在這裡調整：配色、桌布、字體、圖示、鍵盤、聊天室'),
       inUse: t('tone.link.sub', '使用中：{n}').replace('{n}', this.TPL[s.themeId] || '星夜玻璃'),
       stColor: t('set.st.color', '配色'), stWall: t('set.st.wall', '桌布'), stFont: t('set.st.font', '字體'), stIcons: t('set.st.icons', '圖示'), stKbd: t('set.st.kbd', '鍵盤'), stChat: t('set.st.chat', '聊天室'),
       dress: t('set.dress', '裝扮空間'), dressSub: t('set.dress.sub', '頭像框、聊天氣泡、主頁背景'),

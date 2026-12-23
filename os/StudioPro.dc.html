@@ -8,6 +8,7 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="StudioPro"></script>
+<script src="look-kit.js"></script>
 <script src="adapters.js"></script>
 <script src="pro-gate.js"></script>
 <script src="ai-maker.js"></script><!-- AI 設計師：用使用者目前的 AI（/api/ai/design） -->
@@ -1747,9 +1748,15 @@ class Component extends DCLogic {
     if (v.some((d) => d.lv === 'err')) { this.toastMsg('還有需要修正的項目，先處理再套用'); return; }
     const matMap = { glass: 'glass', liquid: 'liquid', paper: 'paper', plush: 'paper', metal: 'satin', pixel: 'tech', grad: 'liquid', solid: 'paper' };
     const tok = { tpl: T.dark ? 'star-glass' : 'clear-sky', bg: T.bg, surface: T.surface, accent: T.accent, accent2: T.accent2, text: T.text, mat: matMap[doc.tok.mat] || 'glass', font: doc.tok.font, radius: Math.max(0.5, Math.min(1.5, doc.tok.n.radius / 22)) };
-    try { const ls = this.ls(); ls.setItem('warmth.tokens', JSON.stringify(tok)); ls.setItem('warmth.pro.applied', JSON.stringify({ name: doc.name, at: Date.now() })); } catch (e) {}
+    // 氣泡也跟著這套主題（字和底太接近會自動調字色）；跟介面工作室的「套用」走同一條路（look-kit.js），聊天室和字體馬上就換
+    const K = window.YWLook, fx = K.fixBubble(K.cleanBubble({ th: T.theirs, thInk: T.text, mi: T.mine, miInk: T.btnTx, r: Math.min(24, doc.tok.n.radius), fill: matMap[doc.tok.mat] === 'glass' ? 'glass' : 'solid', bd: true }).b, [T.bg]);
+    tok.bubble = fx.b;
+    const wall = 'radial-gradient(80% 50% at 80% 0%, ' + K.rgba(T.accent, 0.28) + ', rgba(0,0,0,0) 70%), ' + T.bg;
+    const r = K.apply(tok, { wallpaper: false, env: { wall } });
+    if (!r.ok) { this.toastMsg(r.msg); return; }
+    try { this.ls().setItem('warmth.pro.applied', JSON.stringify({ name: doc.name, at: Date.now() })); } catch (e) {}
     this.edit((d) => { d.versions = [{ id: this.uid('v'), n: '發布 · ' + new Date(Date.now()).toLocaleDateString('zh-TW'), at: Date.now(), auto: false, snap: this.snap(d) }].concat(d.versions || []).slice(0, 12); });
-    this.toastMsg('已套用：介面工作室和整支手機都會換上「' + doc.name + '」的顏色');
+    this.toastMsg('已套用「' + doc.name + '」：字體、聊天室背景和氣泡都換好了' + (fx.notes.length ? '（' + fx.notes.join('、') + '跟底色太接近，已自動調整）' : ''));
   }
   // 上傳到應用市場：做成跟「套用到餘溫」一樣的全域顏色，交給市場的上傳面板（os/market.js 讀 warmth.market.handoff）
   toMarket() {
