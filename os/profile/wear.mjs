@@ -68,19 +68,28 @@ function letter(el) { if (el.__face) return el.__face; const css = getComputedSt
 const moving = () => !matchMedia('(prefers-reduced-motion: reduce)').matches && !document.documentElement.classList.contains('wk-lite') && localStorage.getItem('warmth.lowpower') !== '1';
 const strip = (el) => { el.__m?.destroy?.(); el.__m = null; el.__k = ''; el.replaceChildren(); el.parentNode?.classList.remove('wr-on'); };
 const done = new Map();
+const HOLE = /url\("?(data:image\/[^")]+|blob:[^")]+|https:[^")]+)"?\)/;
+/** 這個頭像現在該畫什麼：{ f 框, pic 照片, key }；不戴框就是 null */
+function plan(el, frame) {
+  const host = el.parentNode, who = el.__who || {}; if (!host) return null;
+  const f = frame !== undefined ? frame : (who.id !== pid() && myWay().own ? null : lookOf(who.id)?.frame); if (!f) return null;
+  const pic = host.querySelector(':scope > img')?.src || HOLE.exec(host.style.background || host.style.backgroundImage)?.[1] || '', d = el.__d || 44;
+  return { f, pic, d, key: JSON.stringify(f) + pic.length + pic.slice(-40) + d };
+}
+const show = (el, u, s) => { el.style.setProperty('--s', s); const im = new Image(); im.alt = ''; im.src = u; el.replaceChildren(im); el.parentNode.classList.add('wr-on'); };
+/** 畫過的那一張直接放上去（列表整個重畫時不閃；聊天室在加進畫面之前就戴好，捲動時不用再算一次） */
+function known(el, frame, p = plan(el, frame)) { const had = p && done.get(el.__who.id + p.key); if (!had) return false; el.__k = p.key; show(el, had.u, had.s); return true; }
 /** el＝頭像裡的 <i class="wr">；frame＝要畫的框（不給就看這個人穿的） */
 async function put(el, frame) {
-  const host = el.parentNode, who = el.__who || {}; if (!host) return;
-  const f = frame !== undefined ? frame : (who.id !== pid() && myWay().own ? null : lookOf(who.id)?.frame);
-  if (!f) { if (el.__k) strip(el); return; }
-  const pic = host.querySelector(':scope > img')?.src || '', d = el.__d || 44, key = JSON.stringify(f) + pic.length + pic.slice(-40) + d; if (el.__k === key) return; el.__k = key;
-  const had = done.get(who.id + key); if (had) { el.style.setProperty('--s', had.s); const im = new Image(); im.alt = ''; im.src = had.u; el.replaceChildren(im); host.classList.add('wr-on'); return; }   // 列表整個重畫時不閃
+  const host = el.parentNode, who = el.__who || {}; if (!host) return; const p = plan(el, frame);
+  if (!p) { if (el.__k) strip(el); return; } const { f, pic, d, key } = p; if (el.__k === key) return; el.__k = key; if (known(el, frame, p)) return;
   let c = null, FK = null; try { FK = await frames(); c = await frameCfg(f); } catch { /* 載不到就不戴框 */ }
   if (el.__k !== key || !el.isConnected) { if (el.__k === key) el.__k = ''; return; } if (!c) return strip(el);
-  const face = pic || letter(host), s = spread(c), big = d >= 84 && moving(); el.style.setProperty('--s', s); el.__m?.destroy?.(); el.__m = null;
-  if (big) { el.replaceChildren(); el.__m = FK.mount(el, c, { avatar: face, interactive: false, dprCap: 2 }); host.classList.add('wr-on'); return; }
-  const px = Math.min(256, Math.round(d * s * Math.min(3, devicePixelRatio || 1))), u = await FK.thumb(c, px, { avatar: face });
-  if (el.__k !== key || !u) return; if (d < 60) { done.set(who.id + key, { u, s }); if (done.size > 160) done.delete(done.keys().next().value); } const im = new Image(); im.alt = ''; im.src = u; try { await im.decode(); } catch { return; } if (el.__k !== key) return; el.replaceChildren(im); host.classList.add('wr-on');
+  const face = pic || letter(host), s = spread(c), big = d >= 84 && moving(); el.__m?.destroy?.(); el.__m = null;
+  if (big) { el.style.setProperty('--s', s); el.replaceChildren(); el.__m = FK.mount(el, c, { avatar: face, interactive: false, dprCap: 2 }); host.classList.add('wr-on'); return; }
+  let u = await FK.thumb(c, Math.min(256, Math.round(d * s * Math.min(3, devicePixelRatio || 1))), { avatar: face }); if (!u) { if (el.__k === key) el.__k = ''; return; }
+  const twin = done.get(who.id + key); if (twin) u = twin.u; else if (d < 84) { if (u.startsWith('data:')) u = await (await fetch(u)).blob().then((b) => URL.createObjectURL(b), () => u); done.set(who.id + key, { u, s }); if (done.size > 160) { const [k, x] = done.entries().next().value; done.delete(k); if (x.u.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(x.u), 60000); } }   // 同一個人出現幾十次：共用同一張，不用每一格各解一次碼
+  if (el.__k !== key) return; const im = new Image(); im.src = u; try { await im.decode(); } catch { return; } if (el.__k === key && el.parentNode) show(el, u, s);
 }
 let io = null;
 const eye = () => (io ||= new IntersectionObserver((list) => { for (const x of list) if (x.isIntersecting) { io.unobserve(x.target); put(x.target, x.target.__f); } }, { rootMargin: '160px' }));
@@ -93,11 +102,11 @@ avatar.wear = (who, size) => {
   return h('i.wr', { key: 'wr' + who.id, keep: true, 'aria-hidden': 'true', data: { p: who.id }, ref: (el) => { el.__who = { id: who.id }; el.__d = size; if (el.isConnected) put(el); else eye().observe(el); }, gone: (el) => { el.__m?.destroy?.(); el.__m = null; } });
 };
 /** 自己畫頭像的地方：把框掛到這個節點上（節點要是 position:relative、圖是直接的 <img>） */
-export function dress(el, who, d) { if (!el || !who?.id || d < 26) return el; listen(); el.querySelector(':scope > i.wr')?.remove(); el.classList.add('wr-host'); el.append(slot(who, d)); return el; }
-/** 用字串畫列表的頁面（聊天首頁）：帶 data-pid 的真人頭像自動戴上框；列表重畫也跟著 */
-export function wearFaces(root = document.body, css = '.wf-av[data-pid]') {
-  const go = () => { for (const el of root.querySelectorAll(css)) if (el.dataset.pid && !el.querySelector(':scope > i.wr')) { const d = el.offsetWidth; if (d >= 26) { dress(el, { id: el.dataset.pid }, d); const i = el.lastChild; if (lookOf(el.dataset.pid)) put(i); } } };
-  let t = 0; new MutationObserver(() => { t ||= requestAnimationFrame(() => { t = 0; go(); }); }).observe(root, { childList: true, subtree: true }); go();
+export function dress(el, who, d) { if (!el || !who?.id || d < 26) return el; listen(); el.querySelector(':scope > i.wr')?.remove(); el.classList.add('wr-host'); const i = slot(who, d); el.append(i); if (known(i)) io.unobserve(i); return el; }
+/** 用字串或樣板畫列表的頁面（聊天首頁、朋友圈）：真人頭像自動戴上框；列表重畫、同一格換了人也跟著。idOf(節點) → 這是誰（預設看 data-pid） */
+export function wearFaces(root = document.body, css = '.wf-av[data-pid]', idOf = (el) => el.dataset.pid) {
+  const go = () => { for (const el of root.querySelectorAll(css)) { const id = idOf(el), had = el.querySelector(':scope > i.wr'); const bg = el.style.background.length; if (!had && !id) continue; if (had && had.dataset.p === id) { if (had.__bg !== bg) { had.__bg = bg; el.__face = null; if (had.__k) put(had); } continue; } if (had) { strip(had); had.remove(); el.__face = null; } const d = el.offsetWidth; if (id && d >= 26) { dress(el, { id }, d); el.lastChild.__bg = bg; if (lookOf(id)) put(el.lastChild); } } };
+  let t = 0; new MutationObserver(() => { t ||= requestAnimationFrame(() => { t = 0; go(); }); }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] }); go();   // style：照片晚一點才到的（朋友圈把照片畫在底圖上）
 }
 /** 預覽用：指定要畫哪個框（null＝不戴） */
 export function framed(person, size, frame) { const el = avatar(person, size, { plain: true }); if (frame) { el.append(slot({ id: person.id }, size, frame)); el.__p.keep = true; } return el; }
@@ -106,6 +115,6 @@ export const named = (p) => nameOf(p);
 const style = document.createElement('style'); style.id = 'wr-css';
 style.textContent = `.so-av.so-av, .wr-host.wr-host { position: relative; } i.wr { position: absolute; z-index: 1; left: 50%; top: 50%; width: calc(100% * var(--s, 1.3)); height: calc(100% * var(--s, 1.3)); translate: -50% -50%; pointer-events: none; line-height: 0; }
 i.wr > :is(img, canvas) { width: 100% !important; height: 100% !important; max-width: none; object-fit: contain; border-radius: 0; display: block; }
-.wr-on.wr-on { background: none !important; box-shadow: none !important; color: transparent !important; overflow: visible !important; } .wr-on::before, .wr-on::after { display: none !important; } .wr-on > img { visibility: hidden; }`;
+.wr-on.wr-on { background: none !important; -webkit-mask: none !important; mask: none !important; box-shadow: none !important; color: transparent !important; overflow: visible !important; } .wr-on::before, .wr-on::after { display: none !important; } .wr-on > img { visibility: hidden; }`;
 if (!document.getElementById('wr-css')) document.head.append(style);
 export { maybe };

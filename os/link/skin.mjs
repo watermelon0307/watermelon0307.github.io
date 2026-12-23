@@ -15,14 +15,19 @@ export default function (X) {
   const { S, L, ext } = X, rooms = cache('roomlook', 400000), played = new Map(); let off = false, drawn = false;
   const night = () => document.documentElement.classList.contains('wk-night');
   const remember = (id, v) => { const all = rooms.get() || {}; delete all[id]; all[id] = v; const k = Object.keys(all); for (const x of k.slice(0, Math.max(0, k.length - 40))) delete all[x]; rooms.set(all); };
+  /** 私聊最上面那顆頭像也戴著對方的框（有幾款聊天主題在訊息旁邊不放頭像，只有這裡看得到） */
+  const paintTop = (C) => { const el = C?.info?.kind === 'direct' && C.info.peer?.id && X.main.querySelector('.cr-top .gk-gav .lk-av, .lk-top > .lk-tt .lk-av'); if (el && !el.querySelector(':scope > i.wr')) dress(el, { id: C.info.peer.id }, el.offsetWidth || 40); };
   const people = (C) => [...new Set([pid(), C.info?.peer?.id, ...C.msgs.slice(-80).map((m) => m.sender), ...(C.info?.members || []).map((m) => m.id)])].filter(Boolean).slice(0, 200);
 
   // ---------- 背景 ----------
-  const chatTone = (C) => { const bg = C.look?.room?.bg; return !bg ? (night() ? 'dark' : 'light') : bg.k === 'img' ? 'photo' : toneOf(bg); };
+  const isDark = (C) => { const bg = C.look?.room?.bg; return bg ? toneOf(bg) === 'dark' : night(); };
+  /** 氣泡底下是什麼：純色看深淺；有圖案的背景、照片底的聊天主題一律當照片，描邊和玻璃的氣泡會補一層底，字才讀得到 */
+  const chatTone = (C) => { const bg = C.look?.room?.bg; return (bg ? bg.k !== 'color' : document.documentElement.dataset.chatKit === 'scene') ? 'photo' : isDark(C) ? 'dark' : 'light'; };
   function paintBg(C) {
-    if (!C?.dom || !C.look) return; const bg = C.look.room?.bg, wrap = C.dom.bg.parentNode; if (!bg && old(C)) return;   // 舊背景還沒搬過去之前先留著
-    X.clear(C.dom.bg); if (bg) C.dom.bg.append(backdrop(bg)); X.main.classList.toggle('hasbg', !!bg);
-    wrap.classList.toggle('sw-d', !!bg && toneOf(bg) === 'dark'); wrap.classList.toggle('sw-l', !!bg && toneOf(bg) === 'light');
+    if (!C?.dom || !C.look) return; const bg = C.look.room?.bg; if (!bg && old(C)) return;   // 舊背景還沒搬過去之前先留著
+    X.clear(C.dom.bg); X.main.classList.toggle('hasbg', !!bg);
+    // 鋪滿整個聊天室（標題列、輸入列後面也是）。inline 的 filter／opacity 是私聊背景那一層的記號，各款聊天主題看到它就會給小字加底（os/chat-styles/*）
+    let full = X.main.querySelector(':scope > .sw-bg'); if (!bg) full?.remove(); else { if (!full) { full = document.createElement('div'); full.className = 'sw-bg'; full.style.cssText = 'filter: none; opacity: 1'; full.setAttribute('aria-hidden', 'true'); X.main.prepend(full); } full.replaceChildren(backdrop(bg)); }
   }
   const bgKey = () => 'warmth.link.bg.' + X.uid(), old = (C) => L.okImg((X.ls(bgKey()) || {})[C.id]);
   /** 以前存在這台裝置的背景：搬到帳號裡，換手機也在 */
@@ -30,6 +35,8 @@ export default function (X) {
     const u = old(C); if (!u || C.look?.room?.own || C.moving) return; C.moving = true;
     try { const p = await (await fetch(u)).blob(), { photoTone } = await import('../profile/backdrops.mjs'), bg = { k: 'img', id: await putMedia(p, { name: '聊天背景' }), dim: 20, tone: await photoTone(u) }; await rpc('wear_room', { p_room: C.id, p_what: 'bg', p_bg: bg }); const st = X.ls(bgKey()) || {}; delete st[C.id]; X.ls(bgKey(), Object.keys(st).length ? st : null); if (S.chat === C) refresh(C); } catch { C.moving = false; }
   }
+
+  X.head((C) => { if (!off) paintTop(C); return null; });   // 標題列常常整個重畫（正在輸入、上線），每次都要再戴一次
 
   // ---------- 氣泡 ----------
   // 以前只存在這台裝置、只有自己看得到的氣泡顏色：還沒換上新的之前照用；換上新的就以新的為準
@@ -41,9 +48,9 @@ export default function (X) {
   };
   X.salt((m, C) => { const b = bubbleOf(m, C); return (b ? JSON.stringify(b) + chatTone(C) + (drawn ? 1 : 0) : '') + (C.look?.people?.[m.sender]?.frame ? 'f' : ''); });
   X.look((node, m, C) => {
-    const b = bubbleOf(m, C), bub = node.querySelector('.lk-col > .lk-bub'), av = node.querySelector(':scope > .lk-av, :scope > .lk-avb > .lk-av');
-    if (b && drawn && bub && !bub.matches('.lk-invite')) dressBubble({ row: node, col: bub.parentNode, bub }, b[0], { me: m.pending || X.isMine(m), tone: chatTone(C), side: b[1] });
-    if (av && m.kind !== 'bot') dress(av, { id: m.sender }, 36);
+    const b = bubbleOf(m, C), bub = node.querySelector('.lk-col > .lk-bub'), av = node.querySelector(':scope > .lk-av, :scope > .lk-avb > .lk-av, :scope > .cr-av > .lk-av');   // .cr-av：跟著聊天主題時多包的一層
+    if (b && drawn && bub && !bub.matches('.lk-invite')) { bub.classList.remove('xp-bub'); dressBubble({ row: node, col: bub.parentNode, bub }, b[0], { me: m.pending || X.isMine(m), tone: chatTone(C), side: b[1] }); }   // 穿了自己的氣泡就不套聊天主題的泡泡
+    if (av && m.kind !== 'bot') dress(av, { id: m.pending ? pid() : m.sender }, 36);
   });
   X.on('added', (list) => { const C = S.chat; if (!C?.look || !drawn) return; setTimeout(() => { if (S.chat !== C) return; for (const m of list.slice(-6)) { const b = bubbleOf(m, C), el = b?.[0].pop && b[1] === 'mi' && C.dom?.list.querySelector('.lk-msg[data-id="' + m.id + '"] .lk-bub'); if (el) popIn(el, b[0].pop); } }, 0); });
 
@@ -59,7 +66,7 @@ export default function (X) {
   }
   function enter(C) {   // 私聊：對方的；對方沒設就播自己的。群組不播，同一間五分鐘內不重播
     if (myWay().quiet || C.info?.kind !== 'direct' || X.over.stage || Date.now() - (played.get(C.id) || 0) < 300000) return;
-    const P = C.look?.people || {}, k = P[C.info.peer?.id]?.enter || P[pid()]?.enter; if (!k || !C.dom) return; played.set(C.id, Date.now()); play(C.dom.bg.parentNode, k, { dark: chatTone(C) === 'dark' });
+    const P = C.look?.people || {}, k = P[C.info.peer?.id]?.enter || P[pid()]?.enter; if (!k || !C.dom) return; played.set(C.id, Date.now()); play(X.main, k, { dark: isDark(C) || document.documentElement.dataset.chatStyle === 'street' });
   }
   X.on('open', (C) => { if (!C || off) return; const kept = (rooms.get() || {})[C.id]; if (kept && !C.look) take(C, kept); refresh(C, true); });
   X.on('composer', (C) => { if (C?.look) paintBg(C); });

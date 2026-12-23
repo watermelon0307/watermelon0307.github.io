@@ -15,7 +15,7 @@ await B.locator('.lk-msg.bsh:not(.me)').first().waitFor({ timeout: 15000 }); awa
 await back(A); await A.locator('[data-a="back"]').first().click(); console.log('✓ A 換了頭像框和氣泡，B 開著的聊天室馬上跟著變');
 
 await info(A, 'bg-set'); await A.locator('.of-g .of-c', { hasText: '落櫻' }).or(A.locator('.of-g .of-c').nth(7)).first().click(); await A.locator('.so-foot .so-btn', { hasText: '用這張' }).click(); await A.locator('.so-foot .so-btn', { hasText: '邀請' }).click();
-await A.locator('.lk-bg .bd').waitFor({ timeout: 8000 }); assert.equal(await B.locator('.lk-bg .bd').count(), 0); await B.locator('[data-a="bg-yes"]').click({ timeout: 15000 }); await B.locator('.lk-bg .bd').waitFor({ timeout: 8000 }); await A.locator('.sw-card.bg small', { hasText: '換上了' }).waitFor({ timeout: 12000 });
+await A.locator('.sw-bg .bd').waitFor({ timeout: 8000 }); assert.equal(await B.locator('.sw-bg .bd').count(), 0); await B.locator('[data-a="bg-yes"]').click({ timeout: 15000 }); await B.locator('.sw-bg .bd').waitFor({ timeout: 8000 }); await A.locator('.sw-card.bg small', { hasText: '換上了' }).waitFor({ timeout: 12000 });
 console.log('✓ 背景先只有自己看得到，對方按了換上才一起變，A 看得到回覆');
 
 await info(B, 'wear-open'); await B.locator('.of-tabs button', { hasText: '氣泡' }).click(); await B.locator('.of-end [role="switch"]').click(); await back(B); await B.locator('[data-a="back"]').first().click(); await B.locator('.lk-bub').first().waitFor();

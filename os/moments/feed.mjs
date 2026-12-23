@@ -177,5 +177,7 @@ export async function install(inst, W, openOld) {
     try { const j = JSON.parse(sessionStorage.getItem('warmth.moments.card') || 'null'); if (j && Date.now() - j.t < 120000) { sessionStorage.removeItem('warmth.moments.card'); open('compose', j.card); } } catch { /* 內容不對就不開 */ }
   }
   inst.__moments = { open, over, D };   // 測試與其他檔案用
+  // 好友（和我自己）戴著的頭像框：動態卡片上的頭像
+  import('../profile/wear.mjs').then((m) => m.wearFaces(root(), 'article[data-moment] .ch > .av', (el) => D.S.rows.get(el.closest('article').dataset.moment - BASE)?.by)).catch(() => {});
 }
 export { gist };

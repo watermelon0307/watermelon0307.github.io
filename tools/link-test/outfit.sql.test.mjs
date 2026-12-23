@@ -50,6 +50,7 @@ await withRoomDatabase('20270414_warmth_link_outfit.sql', async ({ db, person, l
   ok('一套可以只在某個聊天室穿；白天晚上照時區自動換；最多 12 套')
 
   // ---------- 聊天室背景與邀請 ----------
+  await fails(card(a, ab, { t: 'backdrop' }), 'LINK_BAD'); await a.call('wear_room', ab, 'bg', J({ k: 'wall', id: 'mist' }), null).catch(() => {}); await a.call('wear_room', ab, 'bg', null, null); await fails(card(a, ab, { t: 'backdrop', bg: { k: 'wall', id: 'fake' } }), 'LINK_BAD')   // 沒選背景、選了又拿掉，都不能邀請
   const P = await photo(a); await a.call('wear_room', ab, 'bg', J({ k: 'img', id: P, dim: 30 }), null); assert.equal((await worn(b, [], ab)).room.bg, null, '只有我換，對方不會跟著變'); assert.equal((await worn(a, [], ab)).room.own, true)
   await fails(b.call('wear_room', ab, 'bg', J({ k: 'img', id: P }), null), 'LINK_NOT_FOUND')
   const m = await card(a, ab, { t: 'backdrop', bg: { k: 'wall', id: 'fake' } }), B = m.meta.card.id; assert.equal(m.meta.card.bg.id, P, '卡片上的背景由伺服器填')
