@@ -143,6 +143,7 @@
   function quickOut(L) {
     L = L || {}; var o = {}, w = (L.wall && L.wall.all) || {}, id = function (v) { return typeof v === 'string' && ID.test(v); }, pair = function (p) { return Array.isArray(p) && p.length === 2 && PAINT.test(p[0]) && PAINT.test(p[1]); };
     ['shape', 'mine', 'theirs', 'theme', 'pk', 'avs'].forEach(function (k) { if (id(L[k])) o[k] = L[k]; });
+    if (/^s_/.test(o.shape || '') && K().SHAPES.indexOf(o.shape.slice(2)) < 0) delete o.shape;   // 造型庫的代號（s_＋名字）：不認得的當作沒設
     if (pair(L.pkM)) o.pkM = L.pkM.slice(); else if (o.mine === 'pk') delete o.mine;
     if (pair(L.pkT)) o.pkT = L.pkT.slice(); else if (o.theirs === 'pk') delete o.theirs;
     if (w.k !== 'custom') { var n = function (v, m) { v = Math.round(+v); return v > 0 ? Math.min(m, v) : 0; }; o.wall = { k: id(w.k) ? w.k : 'theme', blur: n(w.blur, 20), dim: n(w.dim, 80) }; if (o.wall.k === 'lib' && typeof w.id === 'string' && /^[\w-]{1,40}$/.test(w.id)) o.wall.id = w.id; }

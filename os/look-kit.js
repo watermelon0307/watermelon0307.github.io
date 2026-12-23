@@ -12,9 +12,12 @@
   'use strict';
   if (window.YWLook) return;
   const SKIN = 'warmth.os.skin', LOOK = 'warmth.chat.look';
-  const BUB_FIELDS = ['r', 'pad', 'shadow', 'tail', 'fill', 'bd', 'dash', 'th', 'thInk', 'mi', 'mi2', 'miInk'];
+  const BUB_FIELDS = ['r', 'pad', 'shadow', 'tail', 'fill', 'bd', 'dash', 'th', 'thInk', 'mi', 'mi2', 'miInk', 'shape'];
+  // 氣泡造型的代號：跟 os/bubble-shapes.js 的清單同一份（tools/look-test 會對）；沒有 shape 欄位＝照舊的圓角氣泡
+  const SHAPES = ['round', 'pill', 'leaf', 'pillow', 'bevel', 'frame', 'stamp', 'torn', 'sticky', 'stitch', 'coupon', 'lace', 'tag', 'sketch', 'misprint', 'double', 'comic', 'pixel', 'ticket', 'film', 'window', 'cloud', 'drop', 'jelly', 'ribbon', 'star', 'ears'];
 
   class Kit {
+    SHAPES = SHAPES;
     FONTLIB = [
       ['sys', '系統預設黑體', '', 'sys', '黑體', '系統字體'],
       ['noto-sans', '思源黑體 TC', 'Noto Sans TC', 'tc', '黑體', 'SIL OFL 1.1'],
@@ -157,7 +160,27 @@
       { id: 'inkb', n: '墨黑', th: '#F4F3F0', thInk: '#1D1C1A', mi: '#171717', mi2: '#2A2A2A', miInk: '#FFFFFF', r: 10, tail: 'sharp', fill: 'solid', shadow: 16 },
       { id: 'cotton', n: '棉花', th: '#FFFFFF', thInk: '#4B4A66', mi: '#CDC5F6', mi2: '#BAB2F2', miInk: '#2F2B55', r: 24, tail: 'dot', fill: 'solid', shadow: 34 },
       { id: 'knit', n: '針織', th: '#F6EBDD', thInk: '#5B4030', mi: '#B9775A', mi2: '#A9684D', miInk: '#FFF4EA', r: 16, tail: 'none', fill: 'solid', dash: true, shadow: 20 },
-      { id: 'dawn', n: '晨光', th: '#FFF6EE', thInk: '#6A4230', mi: '#FFC08A', mi2: '#FF9A76', miInk: '#5A2A12', r: 22, tail: 'corner', fill: 'grad', shadow: 24 }
+      { id: 'dawn', n: '晨光', th: '#FFF6EE', thInk: '#6A4230', mi: '#FFC08A', mi2: '#FF9A76', miInk: '#5A2A12', r: 22, tail: 'corner', fill: 'grad', shadow: 24 },
+      // 顏色＋造型一整套（shape 見 os/bubble-shapes.js）
+      { id: 'post', n: '郵差', th: '#FBF4E6', thInk: '#5A3A2A', mi: '#D9705A', mi2: '#D9705A', miInk: '#2B0F09', r: 4, fill: 'solid', shape: 'stamp' },
+      { id: 'kraft', n: '牛皮紙', th: '#EADBC2', thInk: '#4A3722', mi: '#C79F6E', mi2: '#C79F6E', miInk: '#2E1D0B', r: 4, fill: 'solid', shape: 'torn' },
+      { id: 'memo', n: '黃便條', th: '#FFF1A6', thInk: '#4A4015', mi: '#BFE3D0', mi2: '#BFE3D0', miInk: '#1E4033', r: 3, fill: 'solid', shape: 'sticky' },
+      { id: 'riso', n: '藍印', th: '#E9EEFF', thInk: '#1B2F8F', mi: '#FF9D87', mi2: '#FF9D87', miInk: '#1B2560', r: 9, fill: 'solid', shape: 'misprint' },
+      { id: 'invite', n: '請帖', th: '#FFFDF7', thInk: '#7A2536', mi: '#7F2438', mi2: '#7F2438', miInk: '#FBE9C8', r: 3, fill: 'solid', shape: 'double' },
+      { id: 'manga', n: '黑白漫畫', th: '#FFFFFF', thInk: '#141416', mi: '#FFE14D', mi2: '#FFE14D', miInk: '#141416', r: 2, fill: 'solid', shape: 'comic' },
+      { id: 'bit', n: '像素綠', th: '#F1F7DC', thInk: '#26401F', mi: '#9CCB6B', mi2: '#9CCB6B', miInk: '#182C12', r: 3, fill: 'solid', shape: 'pixel' },
+      { id: 'cinema', n: '電影票', th: '#FFF3DF', thInk: '#5B3320', mi: '#F2B84B', mi2: '#F2B84B', miInk: '#43280A', r: 6, fill: 'solid', shape: 'ticket' },
+      { id: 'negative', n: '底片', th: '#35313A', thInk: '#F1ECF4', mi: '#E4A15F', mi2: '#E4A15F', miInk: '#2F1A08', r: 3, fill: 'solid', shape: 'film' },
+      { id: 'pane', n: '老電腦', th: '#F4F1FA', thInk: '#3A3358', mi: '#C9B8F5', mi2: '#C9B8F5', miInk: '#2A1F52', r: 5, fill: 'solid', shape: 'window' },
+      { id: 'cumulus', n: '晴天雲', th: '#FFFFFF', thInk: '#31506E', mi: '#A9D3F7', mi2: '#A9D3F7', miInk: '#163B5C', r: 16, fill: 'solid', shape: 'cloud' },
+      { id: 'dew', n: '水滴', th: '#EAF6F4', thInk: '#22504B', mi: '#7CCFC4', mi2: '#5DB9C6', miInk: '#0C332F', r: 21, fill: 'grad', shadow: 16, shape: 'drop' },
+      { id: 'grape', n: '葡萄凍', th: '#F3EBFB', thInk: '#4A2E6B', mi: '#B58BE8', mi2: '#9A78E0', miInk: '#1F0C3D', r: 22, fill: 'grad', shadow: 24, tail: 'dot', shape: 'jelly' },
+      { id: 'satin', n: '緞帶盒', th: '#FFF4F6', thInk: '#8A3350', mi: '#F6B7C6', mi2: '#F6B7C6', miInk: '#5E1B33', r: 10, fill: 'solid', shadow: 14, shape: 'ribbon' },
+      { id: 'sticker', n: '星星貼', th: '#FFFBEA', thInk: '#5A4A1C', mi: '#8FA9F2', mi2: '#8FA9F2', miInk: '#142250', r: 16, fill: 'solid', shadow: 14, shape: 'star' },
+      { id: 'critter', n: '小動物', th: '#F7EFE8', thInk: '#5C4436', mi: '#F3C9A6', mi2: '#F3C9A6', miInk: '#4C2B14', r: 18, fill: 'solid', shadow: 12, shape: 'ears' },
+      { id: 'doily', n: '蕾絲桌巾', th: '#FFFFFF', thInk: '#5B4A5E', mi: '#E3D3E8', mi2: '#E3D3E8', miInk: '#43304A', r: 4, fill: 'solid', shape: 'lace' },
+      { id: 'quilt', n: '縫布', th: '#EFE9DC', thInk: '#46503F', mi: '#A9BD96', mi2: '#A9BD96', miInk: '#22301A', r: 14, fill: 'solid', shadow: 16, shape: 'stitch' },
+      { id: 'pencil', n: '鉛筆稿', th: '#FFFFFF', thInk: '#3B3B40', mi: '#ECE9E2', mi2: '#ECE9E2', miInk: '#2A2A2E', r: 12, fill: 'solid', shape: 'sketch' }
     ];
     STAR = 'polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)';
     FRAMES = [
@@ -352,7 +375,7 @@
         bBf
       }, tl);
     }
-    presetToB(p) { return { preset: p.id, r: p.r, pad: 10, shadow: p.shadow || 0, tail: p.tail || 'none', fill: p.fill || 'solid', bd: !!p.bd, dash: !!p.dash, th: p.th, thInk: p.thInk, mi: p.mi, mi2: p.mi2, miInk: p.miInk }; }
+    presetToB(p) { return { preset: p.id, r: p.r, pad: 10, shadow: p.shadow || 0, tail: p.tail || 'none', fill: p.fill || 'solid', bd: !!p.bd, dash: !!p.dash, th: p.th, thInk: p.thInk, mi: p.mi, mi2: p.mi2, miInk: p.miInk, shape: p.shape || '' }; }
     findBad(o, depth) {
       if (!o || typeof o !== 'object' || depth > 8) return null;
       for (const k of Object.keys(o)) {
@@ -417,11 +440,11 @@
           if (!b || typeof b !== 'object') return;
           const o = {};
           if (b.chat && typeof b.chat === 'object') { o.chat = {}; run(o.chat, b.chat, SCH.chat.o, 'binds.' + w + '.chat.'); }
-          if (b.bubble && typeof b.bubble === 'object') { o.bubble = Object.assign({}, out.bubble); run(o.bubble, b.bubble, this.bubbleSch(), 'binds.' + w + '.bubble.'); }
+          if (b.bubble && typeof b.bubble === 'object') { o.bubble = Object.assign({}, out.bubble); delete o.bubble.shape; run(o.bubble, b.bubble, this.bubbleSch(), 'binds.' + w + '.bubble.'); }   // 造型不從大家的補：舊資料沒有這個欄位就是原本的圓角
           if (o.chat || o.bubble) out.binds[w] = o;
         });
       }
-      if (src.saved && typeof src.saved === 'object') { out.saved = Object.assign({}, out.bubble); run(out.saved, src.saved, this.bubbleSch(), 'saved.'); }
+      if (src.saved && typeof src.saved === 'object') { out.saved = Object.assign({}, out.bubble); delete out.saved.shape; run(out.saved, src.saved, this.bubbleSch(), 'saved.'); }
       if (src.lens && typeof src.lens === 'object') {
         const L = {};
         run(L, src.lens, { blur: { r: [0, 4] }, distort: { r: [0, 90] }, disp: { r: [0, 100] }, bevel: { r: [6, 44] }, tint: { r: [0, 40] }, hi: { r: [0, 100] }, ang: { r: [0, 360] }, thick: { r: [0.2, 1] }, backend: { e: ['auto', 'svg', 'frost', 'solid'] } }, 'lens.');
@@ -430,7 +453,7 @@
       return { tok: out, notes, fixed };
     }
     bubbleSch() {
-      return { preset: { e: this.BUBBLES.map((x) => x.id).concat(['custom', 'saved']) }, r: { r: [2, 28] }, pad: { r: [6, 16] }, shadow: { r: [0, 100] }, tail: { e: ['none', 'dot', 'sharp', 'corner'] }, fill: { e: ['solid', 'grad', 'glass', 'line'] }, bd: 'bool', dash: 'bool', th: 'color?', thInk: 'color?', mi: 'color?', mi2: 'color?', miInk: 'color?' };
+      return { preset: { e: this.BUBBLES.map((x) => x.id).concat(['custom', 'saved']) }, r: { r: [2, 28] }, pad: { r: [6, 16] }, shadow: { r: [0, 100] }, tail: { e: ['none', 'dot', 'sharp', 'corner'] }, fill: { e: ['solid', 'grad', 'glass', 'line'] }, bd: 'bool', dash: 'bool', th: 'color?', thInk: 'color?', mi: 'color?', mi2: 'color?', miInk: 'color?', shape: { e: [''].concat(SHAPES) } };
     }
 
     // ---------- 角色代號：內建三位是 yan／bai／zhou，其他人是 c＋編號（跟 adapters.js 的 slotKey 同一種） ----------
@@ -453,7 +476,7 @@
         else if (spec.e) { if (spec.e.indexOf(v) >= 0) { o[k] = v; used++; } }
         else if (spec.r) { const n = typeof v === 'number' || (typeof v === 'string' && v.trim()) ? +v : NaN; if (isFinite(n)) { o[k] = Math.round(Math.min(spec.r[1], Math.max(spec.r[0], n))); used++; } }
       });
-      o.preset = 'custom';
+      o.preset = 'custom'; if (!o.shape) delete o.shape;
       if (!src.mi2 && src.mi && this.hx(o.mi)) { const H = this.toHsl(o.mi); o.mi2 = this.hsl((H.h + 18) % 360, H.s, Math.min(88, H.l + 6)); }
       return { b: o, used };
     }
@@ -515,11 +538,11 @@
     // 一份氣泡設定 → 聊天室畫得出來的樣子（跟 warmth.os.skin 的 chat 同一組欄位）
     bubbleSkin(B, base) {
       const bc = this.bubbleCss(B, base), tail = B.tail;
-      return {
+      return Object.assign({
         r: bc.bR, cr: tail === 'corner' ? 5 : tail === 'sharp' ? Math.min(bc.bR, 6) : Math.max(4, Math.round(bc.bR * 0.38)),
         thBg: bc.thBg, thInk: bc.thInk, thSh: bc.thSh, thOl: bc.thOl, miBg: bc.miBg, miInk: bc.miInk, miSh: bc.miSh, miOl: bc.miOl, bBf: bc.bBf,
         pad: B.pad, tail: tail || 'none', thTail: bc.thTail, miTail: bc.miTail
-      };
+      }, B.shape && SHAPES.indexOf(B.shape) >= 0 ? { shape: B.shape } : {});   // 造型的輪廓與裝飾由 os/bubble-shapes.css 畫，顏色都從上面來
     }
 
     // 聊天室用的成品：同一份設定，淺色背景（l）、深色背景（d）、照片背景（p）、減少透明或省電（o）各算一次，
@@ -555,7 +578,7 @@
     // 某一位的設定＝大家的，加上只給這一位改的
     cfgOf(tok, who) {
       const o = (tok.binds || {})[who] || {};
-      return { chat: Object.assign({}, tok.chat, o.chat || {}), bubble: Object.assign({}, tok.bubble, o.bubble || {}), own: !!(o.chat || o.bubble) };
+      return { chat: Object.assign({}, tok.chat, o.chat || {}), bubble: Object.assign({}, tok.bubble, o.bubble ? { shape: '' } : {}, o.bubble || {}), own: !!(o.chat || o.bubble) };
     }
     chatSkin(cfg, tok, T) {
       const base = this.chatBase(cfg, T, tok.chatFont), B = cfg.bubble, f = this.fontById(tok.chatFont || tok.font);
@@ -564,7 +587,7 @@
         active: true, wall, dark: !!base.dark, surf: base.surf, bf: base.bf, tx: base.tx, muted: base.muted, ac: base.ac,
         send: 'linear-gradient(135deg, ' + base.ac + ', ' + this.mix(base.ac, '#FFFFFF', 0.2) + ')', sendInk: this.inkOn(base.ac),
         font: f && f.id !== 'sys' ? base.font : '', href: this.fontHref(f), fscale: tok.fscale || 1
-      }, this.bubbleSkin(B, base), B.preset && B.preset !== 'follow' ? { own: true } : {});
+      }, this.bubbleSkin(B, base), (B.preset && B.preset !== 'follow') || B.shape ? { own: true } : {});
     }
     skinOf(tok, env) {
       const T = this.T(tok, env), fUI = this.fontById(tok.font), who = {};
@@ -661,7 +684,7 @@
     }
     // 給 Studio 的實例：資料表共用同一份，純計算的函式照原本的名字放上去
     into(inst) {
-      ['FONTLIB', 'FONT_LEGACY', 'FONT_BASE', 'TPL', 'WALLS', 'CHATSTYLES', 'BUBBLES', 'FRAMES', 'CHATBG', 'SKINS'].forEach((k) => { inst[k] = this[k]; });
+      ['FONTLIB', 'FONT_LEGACY', 'FONT_BASE', 'TPL', 'WALLS', 'CHATSTYLES', 'BUBBLES', 'FRAMES', 'CHATBG', 'SKINS', 'SHAPES'].forEach((k) => { inst[k] = this[k]; });
       ['hx', 'toHex', 'rgba', 'mix', 'lum', 'contrast', 'inkOn', 'toHsl', 'hsl', 'autoAc2', 'fontById', 'fontIds', 'fontFam', 'fontOf', 'tplOf', 'wallOf', 'fromTpl', 'resolveB', 'bubbleCss', 'presetToB', 'findBad', 'sanitize', 'bubbleSch'].forEach((k) => { inst[k] = this[k].bind(this); });
       this.imported = () => (inst.state && inst.state.fontImp) || [];
       return this;

@@ -996,13 +996,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         <sc-if value="{{lk.own.bub}}" hint-placeholder-val="{{false}}"><div class="lk-own"><span>{{lk.own.bubT}}</span><button sc-camel-on-click="{{lk.own.bubGo}}">改回跟大家一樣</button></div></sc-if>
         <button class="lk-go" sc-camel-on-click="{{lk.lab.go}}"><i aria-hidden="true"></i><span><b>{{lk.lab.t}}</b><small>{{lk.lab.d}}</small></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button>
         <div class="lkh">形狀</div>
-        <div class="ns" style="display: flex; gap: 10px; overflow-x: auto; margin: 0 -18px; padding: 4px 18px 6px">
-          <sc-for list="{{lk.shapes}}" as="o" hint-placeholder-count="4"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" aria-label="氣泡形狀：{{o.n}}" style="flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: {{o.lc}}">
-            <span style="width: 76px; height: 62px; border-radius: 16px; background: var(--c-fill, rgba(255,255,255,.05)); box-shadow: {{o.ring}}; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 0 10px; box-sizing: border-box; transition: box-shadow .25s">
-              <span style="position: relative; width: 42px; height: 16px; box-sizing: border-box; border-radius: {{o.r1}}; background: {{o.tb}}; border: {{o.tbd}}; box-shadow: {{o.tsh}}"><span style="position: absolute; left: -4px; top: 4px; width: 7px; height: 7px; transform: rotate(45deg); background: {{o.tt}}; clip-path: polygon(0 0, 0 100%, 100% 100%); display: {{o.tail}}"></span></span>
-              <span style="position: relative; align-self: flex-end; width: 32px; height: 16px; box-sizing: border-box; border-radius: {{o.r2}}; background: {{o.mb}}; border: {{o.mbd}}; box-shadow: {{o.msh}}"><span style="position: absolute; right: -4px; top: 4px; width: 7px; height: 7px; transform: rotate(45deg); background: {{o.mt}}; clip-path: polygon(0 0, 100% 0, 100% 100%); display: {{o.tail}}"></span></span>
-            </span>{{o.n}}</button></sc-for>
-        </div>
+        <div id="lk-shapes" style="min-height: 156px"></div><!-- 造型選擇器（os/bubble-shapes.js）用到才載、自己畫在這裡 -->
         <div class="lkh">我的氣泡</div>
         <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 4px"><sc-for list="{{lk.mines}}" as="o" hint-placeholder-count="5"><button sc-camel-on-click="{{o.go}}" aria-pressed="{{o.on}}" aria-label="我的氣泡顏色：{{o.n}}" style="display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: {{o.lc}}"><span style="width: 38px; height: 38px; border-radius: 19px; background: {{o.bg}}; box-shadow: {{o.ring}}; transition: box-shadow .25s"></span>{{o.n}}</button></sc-for></div>
         <div class="lkh">對方氣泡</div>
@@ -1978,6 +1972,40 @@ class Component extends DCLogic {
       this.lookSet((o) => { const r = (o.bub || {})[who], q = r && r.q ? r.q : { shape: o.shape, mine: o.mine, theirs: o.theirs, pkM: o.pkM, pkT: o.pkT }; o.bub = o.bub || {}; o.bub[who] = { q: Object.assign({}, q, { [f]: v }) }; return o; }, { one: true });
     } else this.lookSet((q) => { q[f] = v; if (q.bub) { delete q.bub.all; if (!Object.keys(q.bub).length) delete q.bub; } return q; });
   }
+  // ---- 造型選擇器（os/bubble-shapes.js）：原本的十一種留在「基本」，後面是造型庫（存成 s_<代號>） ----
+  shapeSet(id) {
+    if (id.indexOf('old:') === 0) return this.bubSet('shape', id.slice(4));
+    const one = this.bubScope() === 'one', key = one ? this.state.who : 'all', rec = (this.state.look.bub || {})[key];
+    if (!rec || !rec.s || !rec.b) return this.bubSet('shape', 's_' + id);
+    // 實驗室做的那一套：只換造型，配色留著
+    this.lookSet((o) => { const x = o.bub[key]; x.b.shape = id; Object.keys(x.s).forEach((g) => { if (x.s[g]) x.s[g].shape = id; }); return o; }, { one: true });
+  }
+  shapeVM() {
+    const s = this.state, L = s.look, who = s.who, T0 = this.THEMES[s.theme], one = this.bubScope() === 'one', rec = (L.bub || {})[one ? who : 'all'];
+    const BL = one && rec && rec.q ? Object.assign({}, L, rec.q) : L, made = !!(rec && rec.s), X = window.YWBubbleShapes, cx = { look: BL, theme: s.theme }, K = (t) => ({ tb: t.theirs, ti: t.theirsText, ts: t.theirsSh, tl: t.theirsBd, tt: t.theirsTail, mb: t.mine, mi: t.mineText, ms: t.mineSh, ml: t.mineBd, mt: t.mineTail });
+    const cur = BL.shape || 'soft', night = document.documentElement.classList.contains('wk-night');
+    return {
+      value: made ? rec.s.l.shape || 'round' : /^s_/.test(cur) ? cur.slice(2) : 'old:' + cur, colors: made ? rec.s[night ? 'd' : 'l'] || rec.s.l : K(this.lookTheme(T0, who, 'soft', cx)), hide: made ? [] : ['round', 'pill', 'leaf'],
+      extra: made ? [] : this.BSHAPE.map((x) => { const r = x[2] + 'px', c = x[3] + 'px', leaf = x[4] === 'leaf'; return { id: 'old:' + x[0], n: x[1], html: X.sample('', Object.assign(K(this.lookTheme(T0, who, x[0], cx)), { r: leaf ? [c, r, r, r].join(' ') : r }, leaf ? { rm: [r, c, r, r].join(' ') } : {}), { beak: x[4] === 'tail', text: ['嗨', '你好'] }) }; })
+    };
+  }
+  shapeMount() {
+    const host = document.getElementById('lk-shapes'), P = this._sp, X = window.YWBubbleShapes;
+    if (P && P.host !== host) { P.ui.destroy(); this._sp = null; }
+    if (!host || !this.state.lkOn) return;
+    if (!X) {
+      if (this._spW) return;
+      this._spW = true; window.WOS.loadScript('bubble-shapes.js').then(() => {
+        this._spW = false; if (window.YWBubbleShapes) return this.shapeMount();
+        document.querySelectorAll('script[data-wos-src="bubble-shapes.js"]').forEach((x) => x.remove());
+        if (host.isConnected) { host.textContent = ''; const b = document.createElement('button'); b.type = 'button'; b.textContent = '造型沒載入，點這裡再試'; b.style.cssText = 'width: 100%; min-height: 64px; font-size: 13px; color: var(--c-ink-2, #AEBCDC)'; b.onclick = () => { b.textContent = '載入中…'; this.shapeMount(); }; host.append(b); }
+      });
+      return;
+    }
+    const vm = this.shapeVM(), key = JSON.stringify(vm);
+    if (!this._sp) { host.textContent = ''; this._sp = { host, key, ui: X.picker(host, Object.assign(vm, { onPick: (id) => this.shapeSet(id) })) }; }
+    else if (this._sp.key !== key) { this._sp.key = key; this._sp.ui.update(vm); }
+  }
   labOpen() {   // 氣泡實驗室：用到才載（os/bubble-lab.js）
     const go = () => window.YWBubbleLab.open({ who: this.state.who, name: this.CH[this.state.who].name, all: this.bubScope() !== 'one', cur: (this.state.look.bub || {})[this.bubScope() === 'one' ? this.state.who : 'all'], apply: (rec, one) => this.labApply(rec, one) });
     if (window.YWBubbleLab) return go();
@@ -2125,7 +2153,6 @@ class Component extends DCLogic {
       isBub: ti === 0, isWall: ti === 1, isAv: ti === 2, isTh: ti === 3, cths: on && ti === 3 ? this.ctList() : [],
       // 語音條樣式（voice-skin.js 載入後才有）：快速美化裡也放一個入口，按下去收起美化、打開語音條樣式
       vsk: { has: typeof this.__voiceSkin === 'function', name: typeof this.__voiceSkinName === 'function' ? this.__voiceSkinName(who) : '', go: () => { this.lkClose(); setTimeout(() => { try { if (typeof this.__voiceSkin === 'function') this.__voiceSkin(this.state.who); } catch (e) { console.warn('[lk] 語音條樣式', e); } }, 380); } },
-      shapes: this.BSHAPE.map((x) => { const o = !made && x[0] === BL.shape, sp = this.lookTheme(T0, who, x[0], { look: BL, theme: s.theme }), b = Math.min(8, Math.round(x[2] * 0.42)) + 'px', sm = Math.min(8, Math.round(x[3] * 0.42)) + 'px'; return { n: x[1], on: String(o), ring: ring(o), lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.bubSet('shape', x[0]), r1: x[4] === 'leaf' ? [sm, b, b, b].join(' ') : b, r2: x[4] === 'leaf' ? [b, sm, b, b].join(' ') : b, tb: sp.theirs, tbd: sp.theirsBd, tsh: sp.theirsSh, mb: sp.mine, mbd: sp.mineBd, msh: sp.mineSh, tt: sp.theirsTail, mt: sp.mineTail, tail: x[4] === 'tail' ? 'block' : 'none' }; }),
       mines: this.BMINE.map((x) => { const o = !made && x[0] === BL.mine; return { n: x[1], bg: x[0] === 'theme' ? T0.mine : x[2], on: String(o), ring: ring(o), lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.bubSet('mine', x[0]) }; }),
       theirs: this.BTHEIRS.map((x) => { const o = !made && x[0] === BL.theirs; return { n: x[1], bg: x[0] === 'theme' ? T0.theirs : x[2], on: String(o), ring: ring(o), lc: o ? 'var(--c-ink, #FFFFFF)' : 'var(--c-ink-2, #AEBCDC)', go: () => this.bubSet('theirs', x[0]) }; }),
       sizes: [['s', '小'], ['m', '中'], ['l', '大']].map((x) => { const o = (L.fs || 'm') === x[0], g = seg(o); return { n: x[1], fs: this.BFS[x[0]][0], on: String(o), bg: g[0], ink: g[1], go: () => this.lookSet((q) => { q.fs = x[0]; return q; }) }; }),
@@ -2161,6 +2188,7 @@ class Component extends DCLogic {
   }
   componentDidUpdate() {
     // dc-runtime 只傳上一次的 props、不傳上一次的 state（以前在這裡等 prevState，捲到底從來沒執行過）：自己記上一次看到的
+    this.shapeMount();
     const s = this.state, n = ((s.threads || {})[s.who] || []).length, p = this._cdu;
     this._cdu = { n, typing: s.typing, replyTo: s.replyTo, who: s.who, view: s.view };
     if (!p) return;
