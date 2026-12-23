@@ -52415,7 +52415,12 @@ function ywCoreSoulDay(e,h,b,signal) {
     globalThis.YWIdn?.isCurrent?.()!==false;
   if(!live())return fail(409);
   const receipt=Object.hasOwn(b,'event'),checking=Object.hasOwn(b,'stamp');
+  const pair=!receipt && Object.hasOwn(b,'compare');
   const keys=receipt?['event','revision']:['actor','born','day'];
+  if(pair){
+    if(typeof b.compare!=='string'||!/^\d{4}-\d\d-\d\d$/.test(b.compare)||b.compare===b.day)return fail(400);
+    keys.push('compare');
+  }
   if(checking)keys.push('stamp');
   if(Object.keys(b).length!==keys.length||keys.some(k=>!Object.hasOwn(b,k))||
       checking&&(typeof b.stamp!=='string'||!/^[0-9a-f]{64}$/.test(b.stamp)))return fail(400);
@@ -52430,10 +52435,14 @@ function ywCoreSoulDay(e,h,b,signal) {
      !ywCoreAllowed(e,'life.day',actor,day,null,now))return fail(404);
   const raw=_m(Hm(e,actor)),calendar=ywSoulAvailableDays(e,ch,raw,now);
   if(!calendar?.days.has(day))return fail(404);
-  const report=globalThis.YWLivingSoul?.dayReview?.({
-    life:raw.life,day,today:calendar.today,now,born:ch.createdAt,showMood:ch.data.emotion?.showMood!==false
-  });
+  if(pair && !calendar.days.has(b.compare))return fail(404);
+  const params={life:raw.life,day,today:calendar.today,now,born:ch.createdAt,showMood:ch.data.emotion?.showMood!==false};
+  const soul=globalThis.YWLivingSoul;
+  const report=pair?soul?.dayPair?.({...params,compare:b.compare}):soul?.dayReview?.(params);
   if(!report)return fail(404);
+  // Only the two selected days get totals. Include the allowed date options
+  // in the stamp so hiding a third day also invalidates an open date picker.
+  if(pair)report.dates=[...calendar.days];
   const label=String(ch.name||'').slice(0,48);
   const stamp=Lo.createHash('sha256').update(JSON.stringify([
     h.dayKey??=Lo.randomBytes(20).toString('hex'),actor,ch.createdAt,raw.bornAt,day,label,
