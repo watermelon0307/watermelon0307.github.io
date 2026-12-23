@@ -22,7 +22,7 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
 .pa-wrap :is(button,a,input):focus-visible{outline:2px solid #B08F55;outline-offset:2px}\
 .pa-sheet{width:100%;max-width:480px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;border-radius:28px 28px 0 0;background:var(--pb);padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 20px);animation:paU .32s cubic-bezier(.2,.8,.2,1) both;scrollbar-width:none}\
 .pa-sheet::-webkit-scrollbar{display:none}\
-@media (min-width:700px){.pa-wrap{align-items:center}.pa-sheet{border-radius:28px;padding-bottom:22px;max-height:88%}}\
+@media (min-width:700px){.pa-wrap{align-items:center}.pa-sheet{border-radius:28px;padding-top:22px;padding-bottom:22px;max-height:88%;box-shadow:0 30px 70px -24px rgba(8,10,18,.6),0 0 0 1px var(--pl)}.pa-sheet .pa-grab{display:none}}\
 .pa-grab{width:38px;height:5px;border-radius:3px;background:var(--pl);margin:0 auto 12px}\
 .pa-sheet h3{font-size:18px;line-height:1.4;font-weight:700;text-align:center}.pa-sub{text-align:center;color:var(--ps);font-size:13px;margin-top:3px}\
 .pa-card{position:relative;display:flex;flex-direction:column;width:100%;min-height:172px;border-radius:20px;padding:16px 18px;text-align:left;overflow:hidden;box-shadow:0 22px 40px -26px rgba(20,22,34,.75),inset 0 0 0 1px rgba(255,255,255,.12)}\
@@ -178,7 +178,7 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
         '<div class="pa-chips" role="group" aria-label="額度" style="margin-top:8px">' + V.limits.map(function (n) { return '<button type="button" data-k="limit" data-v="' + n + '" aria-pressed="' + (K.limit === n) + '">' + esc(money(o.sym, n)) + '</button>'; }).join('') + '</div>' +
         '<form class="pa-amt" novalidate><input type="number" inputmode="numeric" min="1" max="' + V.limitMax + '" step="1" aria-label="自己填額度" placeholder="自己填" value="' + (own ? K.limit : '') + '"><button type="submit">套用</button></form>' +
         '<p class="pa-h">卡面</p><div class="pa-faces" role="group" aria-label="卡面">' + Object.keys(FACE).map(function (f) { return '<button type="button" data-k="face" data-v="' + f + '" aria-pressed="' + (K.face === f) + '"><i style="background:' + FACE[f].bg + '"></i>' + FACE[f].n + '</button>'; }).join('') + '</div>' +
-        '<p class="pa-h">紀錄</p>' + (L.length ? '<ul class="pa-log">' + L.map(function (a) { return '<li><span><b>' + esc(a.title) + '</b><small>' + esc(when(a.doneAt || a.at)) + (a.reason ? '・' + esc(a.reason) : '') + '</small></span><em>' + esc(money(a.real ? '約 ¥' : o.sym, a.amount)) + '<small>' + (a.status === 'self' ? '自己到' + esc(a.realName) + '付' : ST[a.status] || '') + '</small></em></li>'; }).join('') + '</ul>' : '<p class="pa-none">TA 還沒請你付過</p>') +
+        '<p class="pa-h">紀錄</p>' + (L.length ? '<ul class="pa-log">' + L.map(function (a) { return '<li><span><b>' + esc(a.title) + '</b><small>' + esc(when(a.doneAt || a.at)) + (a.reason ? '・' + esc(a.reason) : '') + '</small></span><em>' + esc(money(a.real ? '約 ¥' : o.sym, a.amount)) + '<small>' + (a.status === 'self' ? '自己到' + esc(nmOf(a)) + '付的' : ST[a.status] || '') + '</small></em></li>'; }).join('') + '</ul>' : '<p class="pa-none">TA 還沒請你付過</p>') +
         '<div class="pa-acts"><button type="button" data-k="x">關閉</button></div><p class="pa-fine">WARMTH PAY 是模擬餘額，不是真錢。要花真錢的，餘溫只會帶你到官方頁面，由你自己付。</p>';
       box.scrollTop = top;
     }
