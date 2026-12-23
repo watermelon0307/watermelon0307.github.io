@@ -218,6 +218,29 @@ export async function offlineImport(page) {
     await ics(repeat,'show').waitFor()
     await ics(repeat,'close').click()
   }
+  if(process.env.OFFLINE_COMPARE==='1'){
+    const preview=await start(w)
+    const file=calendar(event('compare-skip','撞期場次',':20330430T131042Z'),
+      event('compare-keep','晚點再讀',':20330430T134700Z'))
+    await choose(page,preview,input(file))
+    const fields=preview.locator('input[type=checkbox]')
+    for(const i of [0,1])await fields.nth(i).check()
+    await ics(preview,'review').click()
+    await ics(preview,'compare').click()
+    await preview.locator('[data-slot="0"] [data-ics-overlap="1"]').waitFor()
+    assert.equal(await preview.locator('[data-slot="1"] [data-ics-overlap="0"]').count(),1)
+    assert.doesNotMatch(await preview.innerText(),/森林觀察手冊/)
+    await preview.locator('select[name=minutes]').selectOption('60')
+    await busyDone(preview)
+    // The existing reminder precedes the actual start by 42 seconds.
+    assert.equal(await preview.locator('[data-ics-overlap="0"]').count(),2)
+    await preview.locator('[data-slot="0"] [data-ics=omit]').click()
+    await preview.locator('[data-slot="0"]').waitFor({state:'hidden'})
+    assert.match(await ics(preview,'add').innerText(),/1/)
+    await ics(preview,'add').click()
+    await ics(preview,'show').waitFor()
+    await ics(preview,'close').click()
+  }
   await page.evaluate(()=>WarmthOS.home())
   assert.equal(await page.evaluate(()=>sim.calls),0)
 }
@@ -231,7 +254,7 @@ export async function restoredImport(page) {
         if(req.url.includes('/api/core/calendar-import')||req.url.includes('PRIVATE-EVENT-'))leaks.push(name)
       }
     }
-    return {month:list.filter(t=>['月末整理','相遇紀念日','已取消的讀書會'].includes(t.title)),
+    return {comparison:list.filter(t=>['撞期場次','晚點再讀'].includes(t.title)),month:list.filter(t=>['月末整理','相遇紀念日','已取消的讀書會'].includes(t.title)),
       series:list.filter(t=>t.title==='每週星圖'),saved:list.filter(t=>t.title==='森林觀察手冊'),other:list.some(t=>t.title==='沒有勾選的行程'),leaks,online:navigator.onLine}
   })
   if(process.env.OFFLINE_SERIES==='1'){
@@ -247,6 +270,12 @@ export async function restoredImport(page) {
     assert(result.month.every(t=>/^td_note_ics_/.test(t.id)&&t.note===''))
     assert.doesNotMatch(JSON.stringify(result.month),/RRULE|PRIVATE-|EXDATE/)
     console.log('✓ Offline update retained March 31 and the leap day without the cancelled sessions or raw calendar')
+  }
+  if(process.env.OFFLINE_COMPARE==='1'){
+    assert.deepEqual(result.comparison.map(t=>[t.title,t.dueAt,t.note]),[['晚點再讀',Date.UTC(2033,3,30,13,47),'']])
+    assert.match(result.comparison[0].id,/^td_note_ics_/)
+    assert.doesNotMatch(JSON.stringify(result.comparison),/PRIVATE-|overlap|peers/)
+    console.log('✓ Checked the existing calendar offline and retained only the remaining occurrence on reload')
   }
   assert.equal(result.saved.length,1)
   assert.match(result.saved[0].id,/^td_note_ics_/)
