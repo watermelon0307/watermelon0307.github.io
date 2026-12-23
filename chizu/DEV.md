@@ -58,10 +58,12 @@
 ```
 
 ### 待辦 `task`
-`status(todo|doing|done|cancelled) priority(low|normal|high|critical) important urgent start due dueTime estimateMinutes spentMinutes parentId projectId columnId order checklist reminders repeat(同重複規則) assignee doneAt energy(low|mid|high)`
+`status(todo|doing|waiting|done|cancelled) priority(low|normal|high|critical) matrix:{urgent,important}（沒設就從期限與重要度推） start（打算哪天做） plannedAt（排進日曆的時間點） due dueTime estimate（分鐘） spentMinutes parentId projectId columnId order checklist:[{title,completed}] reminders repeat(同重複規則) doneLog:[{due,at}] doneAt assignee blockedBy:[id] energy(low|mid|high) firstStep`
 
 ### 筆記 `note`
-`type(normal|markdown|ink|sticky|list|voice|image|video|code|mindmap|sheet|reading|journal|lesson|meeting|creative|canvas|smart) blocks folderId status customProperties`
+`type(block_document＝普通|markdown|ink|sticky|list|voice|image|video|code|mindmap|sheet|reading|journal|lesson|meeting|creative|canvas|smart) blocks folderId status customProperties excerpt`
+
+> 欄位名稱以 `core/kinds.mjs` 為準（那裡有每一種資料的完整欄位與預設值）；引擎讀到舊名稱也認得。
 
 ## 3. 區塊（筆記內容）
 
@@ -293,7 +295,7 @@ export default defineModule({
   match: (text, ctx) => null | { args, score: 0–1, ask: [{ field, text, options }] },   // 沒有模型時的離線規則：這句話是不是在叫這個工具；缺資訊就 ask，不要猜
   run: async (args, ctx) => ({ message: '給使用者看的一句結果', data: 給模型看的資料, ids: ['動到的物件'], open: '#/…' }) }
 ```
-- `run` 裡改資料要包在 `store.tx('說明', fn)`，這樣結果卡上就有「復原」；重要修改先 `snapshot(id, '芝芝修改前')`。
+- `run` 裡改資料要包在 `store.tx('說明', fn)`，這樣結果卡上就有「復原」；重要修改先 `snapshot(id, '芝芝修改前')`。改的不是物件（設定、檔案…）時，回傳多帶一個 `undo: () => …`，一樣會有「復原」。
 - 刪除一律是移到垃圾桶。
 - 錯誤用 `throw new Error('白話說明＋下一步')`。
 - 外部連線（`external`）的網址、對象要在 `preview` 寫清楚。
@@ -312,7 +314,8 @@ export default defineModule({
 - 讀：元件裡直接 `store.get(id)`、`store.all('task')`、`store.linked(id, 'note')`，資料變了會自己更新。不要自己快取一份。
 - 寫：`store.create(kind, data, { label })`、`store.update(id, patch 或 (草稿) => {…}, { label, merge })`、`store.remove(ids, { label })`；連續輸入用 `merge: '同一個字串'` 併成一步復原。物件不可變，拿到的不要直接改。
 - 檔案：`blobs.put(file, { name })` → blob id，畫面用 `<Img id>` 或 `useBlobUrl(id)`。
-- 日程、待辦、空檔、工時的計算一律走 `core/agenda.mjs`（`occurrences`、`tasksOn`、`setTaskDone`、`editEvent`、`gapsOn`、`sessionsOn`…），數字才會和今日、日曆一致。
+- 日程、待辦、空檔、工時的計算一律走 `core/agenda.mjs`（`occurrences`、`taskBlocks`、`tasksOn`、`setTaskDone`、`editEvent`、`gapsOn`、`sessionsOn`…），數字才會和今日、日曆一致。
+- 顏色的計算（取色、混色、配色、對比、從圖片抓色、顏色叫什麼名字）在 `core/color.mjs`。
 - 設定：`settings.get('模組.鍵', 預設)`（元件裡會自動更新）、`settings.peek`、`settings.set`。金鑰、密碼、Token 只用 `secrets`。
 - 提醒：`addReminders(id, async ({ from, to }) => [{ key, at, title, body, icon, open, actions }])`，`key` 要固定；同一件事不要一直催。
 
@@ -328,6 +331,9 @@ export default defineModule({
 - 物件 `ObjRow ObjChip objectMenu openObject removeObject Relations addLink whenText`：列出別種物件時一律用這些。
 - 拖曳 `useSort useDrag useDrop useFileDrop moveIn`；手勢 `usePress`（長按或右鍵開選單）；長清單 `useVirtual`；快捷鍵 `useHotkey`。
 - 顯示 Markdown `<Md text>`。
+- `Options`（一格一格選）每一項可以給 `icon`，也可以給 `node` 放自己畫的預覽。
+- 換外觀 `await setLook({...})`、`pickTheme(id)`，現在這一套是 `themeNow.value`（`core/theme.mjs`）；提示音 `play('done')`（`core/sound.mjs`，使用者沒開就不會響）。
+- 有自己一整套頁面的大功能（像 Flow）用 `useStudio(def)`（`shell/studio.mjs`）把側欄與底部列換成自己的，並保留「回到芝芝」。
 
 ### 芝芝與離線退路
 ```js
@@ -344,7 +350,7 @@ usePlace({ title: '正在看什麼', ids: [id], text: 選取的文字, apply: (n
 ### 引擎
 第 4 節。重的引擎在用到時才 `import()`。
 - 圖表：`charts/`；畫布：`canvas/`；圖譜與心智圖：`graph/`；吉祥物：`mascot/`（各自的 `index.mjs` 或第一個檔開頭有用法）。
-- 視圖：`views/`（表格、看板、日曆、甘特…），區塊編輯器：`editor/`。
+- 視圖：`views/`（表格、看板、日曆、甘特…，約定見 `views/VIEWS.md`），區塊編輯器：`editor/`（約定見 `editor/EDITOR.md`），自動化：`flow/`（約定見 `flow/FLOW.md`）。
 
 ## 9. 文字與無障礙
 

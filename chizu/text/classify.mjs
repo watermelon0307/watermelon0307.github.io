@@ -31,7 +31,7 @@ const textOf = (s) => (typeof s === 'string' ? s : [s?.title, s?.text, (s?.tags 
 const titleOf = (s) => (typeof s === 'string' ? s.trim().split('\n')[0] : s?.title || String(s?.text || '').trim().split('\n')[0]).replace(/^[#\s*-]+/, '').slice(0, 16);
 
 export function classify(text, candidates = []) {
-  const src = String(text ?? ''), list = (candidates || []).filter((c) => c && c.id !== undefined);
+  const src = String(text ?? '').slice(0, ENOUGH), list = (candidates || []).filter((c) => c && c.id !== undefined);
   if (!src.trim() || !list.length) return list.map((c) => ({ id: c.id, score: 0, why: '' }));
   const seen = evidenceOf(src), groups = list.map((c) => (c.samples || []).slice(0, MAX_SAMPLES).map((s) => ({ title: titleOf(s), vec: sampleVector(textOf(s)) })).filter((s) => s.vec.size));
   const own = features(seen), idf = rarity([own, ...groups.flat().map((s) => s.vec)]), near = groups.map((g) => closeness(own, g, idf)), best = Math.max(0, ...near.map((n) => n.score));

@@ -50,7 +50,8 @@ function nameAt(s, i, text, end, strict) {
   }
   if (strict) return 0;
   // 不認識的名字：兩三個字、後面馬上是動作（跟佳蓉吃飯），或接著另一個認得出來的人（跟雅婷和阿傑）
-  const fits = (n) => startsAction(s, i + n) || beforeName(s, i + n, text, end);
+  // 「跟銀行對保」的銀行是單位，不是人
+  const fits = (n) => (startsAction(s, i + n) || beforeName(s, i + n, text, end)) && !known(s, i, i + n);
   return [2, 3].find((n) => i + n < end && [...s.slice(i, i + n)].every((c) => HAN.test(c) && !NICK_STOP.includes(c)) && !startsAction(s, i) && fits(n)) ?? 0;
 }
 function beforeName(s, i, text, end) { const m = at(AND, s, i), next = m && i + m[0].length; return !!next && next < end && nameAt(s, next, text, end, true) > 0; }
@@ -96,7 +97,9 @@ function region(s, i, end) {
   while (j < end && j - i < 16 && !BREAK.test(s[j])) { if (j > i && (at(CUT, s, j) || startsAction(s, j))) break; j++; }
   return j;
 }
-const known = (s, i, end) => { const area = s.slice(0, end); let best = 0; for (const re of KNOWN) { const m = at(re, area, i); if (m) best = Math.max(best, m[0].length); } return best; };
+// 「跟銀行對保、和飯店確認訂位」：對方是誰，不是去哪裡
+const isWith = (s, i) => /[跟和与同向]/.test(hideConj(s)[i]);
+const known = (s, i, end) => { if (isWith(s, i)) return 0; const area = s.slice(0, end); let best = 0; for (const re of KNOWN) { const m = at(re, area, i); if (m) best = Math.max(best, m[0].length); } return best; };
 
 // 「會議室 B」「教室 A3」：編號和地名之間常常有空格
 const ROOM_NO = Y`\s[a-z]\d{0,3}(?![a-z\d])`, HAS_ROOMS = R`[室廳館棟區]$`;
@@ -167,7 +170,7 @@ function bareAt(s, from, end0) {
   const { from: head, to } = trimmed(s, from, end0);
   let i = head;
   if (/[的有是]/.test(s[i])) i++;
-  if (startsAction(s, i) && !at(ACT_PLACE, s, i)) return null;
+  if (isWith(s, i) || (startsAction(s, i) && !at(ACT_PLACE, s, i))) return null;
   const stop = region(s, i, to), m = at(SPECIFIC, s.slice(0, stop), i), end = m && withRoom(s, i, i + m[0].length, to);
   if (!m || GENERIC.test(m[0])) return null;
   const alone = end >= to || /\s/.test(s[end]) || at(MEET, s, end);

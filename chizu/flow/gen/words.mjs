@@ -33,6 +33,7 @@ export const spanText = (min) => (min % 10080 === 0 ? `${min / 10080} 週` : min
 
 /** 引號裡的名稱：「工作日誌」『…』《…》"…" */
 export const NAME = '[「『《"]([^」』》"]{1,40})[」』》"]';
-export const URL = '(https?:\\/\\/[^\\s，。、；！？「」『』（）<>]+)';
+const NOT_URL = '\\s,，。、；！？「」『』（）()<>"';
+export const URL = `(https?:\\/\\/[^${NOT_URL}]+)(?![^${NOT_URL}])`;                    // 後面要剛好斷開，不然會只認到半個網址
 export const MAIL = '([a-z0-9][\\w.+-]*@[a-z0-9-]+(?:\\.[a-z0-9-]+)+)';
 export const tidy = (s) => String(s ?? '').replace(/\s+/g, ' ').replace(/^[\s，。、；：,.;:！!？?]+|[\s，。、；：,;:！!？?]+$/g, '').trim();

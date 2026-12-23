@@ -28,12 +28,12 @@ export class Styles {
     const out = []; for (let x = this.map.get(id); x && !out.includes(x) && out.length < 20; x = this.map.get(x.based)) out.push(x);
     return out;
   }
-  // 段落樣式 → { role, level, num, left, code }
+  // 段落樣式 → { role, level, num, left, code, marks }　marks：自訂樣式整段的粗斜體（標題、引用本來就有自己的樣子，不算）
   para(id) {
     const key = id ?? this.normal;
     let s = this.done.get(key);
     if (s) return s;
-    s = { id: key, name: this.map.get(key)?.name || key || '', role: '', level: 0, num: null, left: null };
+    s = { id: key, name: this.map.get(key)?.name || key || '', role: '', level: 0, num: null, left: null, marks: {} };
     for (const [i, x] of this.chain(key).entries()) {
       const m = HEADING.exec(x.name) || HEADING.exec(x.id || ''), line = val(x.pPr, 'w:outlineLvl'), n = child(x.pPr, 'w:numPr'), ind = child(x.pPr, 'w:ind');
       if (!s.role) {
@@ -44,8 +44,10 @@ export class Styles {
       if (s.left === null && ind) s.left = indentOf(ind);
       s.mono ??= MONO_FONT.test(child(x.rPr, 'w:rFonts')?.attrs['w:ascii'] || '') || undefined;
       s.jc ??= val(x.pPr, 'w:jc');
+      if (x.rPr && x.id !== this.normal) { const own = runFlags(x.rPr); for (const k of ['bold', 'italic', 'strike']) s.marks[k] ??= own[k]; }
       s.list ??= /^(?:list|清單)\s*(bullet|number|項目符號|編號|数字|编号)\s*(\d)?/i.exec(x.name) || undefined;
     }
+    if (s.role) s.marks = {};
     this.done.set(key, s);
     return s;
   }

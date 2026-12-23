@@ -41,7 +41,7 @@ const utf8 = (b) => { try { return new TextDecoder('utf-8', { fatal: true }).dec
 
 // opts.now：檔案時間（不給就寫 1980-01-01，也就是「沒有日期」）。值可以是 { data, level } 指定壓縮程度
 export function zip(files, { now, level = 6 } = {}) {
-  const out = {}, mtime = now === undefined ? new Date(1980, 0, 1) : new Date(now);
+  const out = {}, given = new Date(now ?? NaN), year = given.getFullYear(), mtime = year >= 1980 && year < 2100 ? given : new Date(1980, 0, 1);      // ZIP 只記得住 1980–2099 年；手機時間亂掉也要包得起來
   for (const [name, v] of Object.entries(files || {})) {
     const own = v && typeof v === 'object' && 'data' in v && !ArrayBuffer.isView(v), data = toBytes(own ? v.data : v), path = name.replace(/\\/g, '/').replace(/^\/+/, '');
     if (!path) continue;

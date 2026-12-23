@@ -97,7 +97,8 @@ function listInTitle({ title, people }, input) {
   const ranges = listRanges(input.plain, from, to), verb = ANY_VERB.exec(title.key)?.[0].length ?? 0;
   if (ranges.length < (shopping ? 2 : 3)) return [];
   const head = shopping ? verb : actionLength(title.key) || 1;
-  return ranges.map((r, k) => toItem(input, k ? r : [r[0] + head, r[1]]));
+  const out = ranges.map((r, k) => toItem(input, k ? r : [r[0] + head, r[1]])).filter((x) => x.title);
+  return out.length > 1 ? out : [];
 }
 
 // ---- 提醒 ----
@@ -184,7 +185,8 @@ function build(item, input, env, prev, shared) {
   if (pick('zone').length) draft.timezone = pick('zone')[0].value;
   const url = pick('url')[0]?.value;
   if (url) { draft.url = url.url; draft.location ??= url.place; }
-  draft.category = guessCategory(content.title.key);
+  const own = guessCategory(content.title.key), { topic } = item.context;
+  draft.category = own === 'other' && topic ? guessCategory(fold(topic)) : own;
   draft.priority = PRIORITY_ORDER.find((p) => pick('priority').some((m) => m.value === p)) ?? (URGENT_TITLE.test(content.title.key) ? 'critical' : IMPORTANT_TITLE.test(content.title.key) ? 'high' : 'normal');
   draft.flexibility = pick('flexibility').some((m) => m.value === 'tentative') ? 'tentative' : pick('flexibility').length || w.approx ? 'flexible' : 'fixed';
   draft.conflict = pick('conflict')[0]?.value ?? (w.someday?.find ? 'find_free' : 'ask');
@@ -194,7 +196,8 @@ function build(item, input, env, prev, shared) {
   for (const g of guests) draft.participants.push({ name: tight.raw(g.from, g.to) });
   draft.reminders = item.mods.some((m) => m.kind === 'noRemind') ? [] : readReminders(item, draft, draft.dueTime ? toMin(draft.dueTime) : r.startMin, env, shared);
   if (trailing && !draft.reminders.length) draft.reminders = [{ offsetMinutes: 0, channel: CHANNEL }];
-  draft.note = [...item.notes, ...pick('note').map((m) => [m.from, m.to])].map(([a, b]) => tight.raw(a, b)).map((x) => x.replace(/^[\s,，。、;；:：]+|[\s,，。、;；:：]+$/g, '')).filter(Boolean).join('\n');
+  const notes = [...item.notes, ...pick('note').map((m) => [m.from, m.to])].map(([a, b]) => tight.raw(a, b)).map((x) => x.replace(/^[\s,，。、;；:：]+|[\s,，。、;；:：]+$/g, '')).filter(Boolean);
+  draft.note = [...(topic ? [tight.restore(topic)] : []), ...notes].join('\n');
   const asks = questionsFor(draft, r.asks, item, env, trailing);
   draft.confidence = confidenceOf(draft, content, item, asks);
   draft.spans = spansOf(item, w, content, list, input);

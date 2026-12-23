@@ -128,24 +128,23 @@ function limits(mode, max, all) {
 
 // 每次挑「分數高、又和已經挑的不重複」的一句（MMR）；detail、points 會讓每個段落都有機會被選到。
 function pick(all, mode, { count, chars }) {
-  const out = [], left = new Set(all), covered = new Set();
+  const out = [], left = new Set(all), covered = new Set(), repeat = new Map();
   let used = 0;
   while (out.length < count && left.size) {
+    const room = chars - used;
     let best = null, top = -Infinity;
     for (const s of left) {
-      const repeat = out.length ? Math.max(...out.map((o) => likeness(s, o))) : 0, fresh = mode !== 'short' && !covered.has(s.section) ? 0.3 : 0, value = s.score - 0.9 * repeat + fresh;
+      if (out.length && mode !== 'short' && s.size > room) { left.delete(s); continue; } // 放不下的不用再比
+      const value = s.score - 0.9 * (repeat.get(s) || 0) + (mode !== 'short' && !covered.has(s.section) ? 0.3 : 0);
       if (value > top) { top = value; best = s; }
     }
+    if (!best || (out.length && (top < 0.1 || best.size > room))) break;
     left.delete(best);
-    if (out.length && top < 0.1) break;
-    const room = chars - used;
-    if (best.size > room) {
-      if (out.length) { if (mode === 'short') break; continue; }
-      best = shorten(best, room); // 第一句就超過長度：留最重要的幾個分句
-    }
+    if (best.size > room) best = shorten(best, room); // 第一句就超過長度：留最重要的幾個分句
     out.push(best);
     covered.add(best.section);
     used += best.size;
+    for (const s of left) repeat.set(s, Math.max(repeat.get(s) || 0, likeness(s, best)));
   }
   return out;
 }

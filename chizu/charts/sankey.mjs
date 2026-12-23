@@ -65,10 +65,11 @@ function draw(ctx, g, p, fmt) {
       if (d.out) {
         const rows = [...(d.in.length ? list(d.in, 'from') : []), ...(d.out.length ? list(d.out, 'to') : [])], more = d.in.length + d.out.length - rows.length, lost = d.in.length && d.out.length ? d.in.reduce((s, l) => s + l.value, 0) - d.out.reduce((s, l) => s + l.value, 0) : 0, note = [more > 0 ? `還有 ${more} 條在表格裡` : '', Math.abs(lost) > d.value * 0.001 ? `進出差 ${fmt.value(Math.abs(lost))}` : ''].filter(Boolean).join('；');
         return { x: d.x + NODE / 2, y: Math.max(d.y, 0), below: d.h + 10, title: `${d.name}　${fmt.value(d.value)}`, rows, note, text: `${d.name} ${fmt.value(d.value)}：${rows.map((r) => `${r.name} ${r.value}`).join('、')}`, datum: { kind: 'node', id: d.id, name: d.name, value: d.value, in: d.in.map((l) => ({ from: l.from.id, value: l.value })), out: d.out.map((l) => ({ to: l.to.id, value: l.value })) },
-          over: html`${[...d.in, ...d.out].map((l) => html`<path key=${linkId(l)} d=${ribbon(l)} fill=${hue(l)} fill-opacity=".42" />`)}<rect x=${f2(d.x)} y=${f2(d.y)} width=${NODE} height=${f2(d.h)} rx=${Math.min(3, d.h / 2)} fill=${tint(d)} /><rect class="cht-pick" x=${f2(d.x - 1)} y=${f2(d.y - 1)} width=${NODE + 2} height=${f2(d.h + 2)} rx="4" />` };
+          under: html`${[...d.in, ...d.out].map((l) => html`<path key=${linkId(l)} d=${ribbon(l)} fill=${hue(l)} fill-opacity=".5" />`)}`,
+          over: html`<rect x=${f2(d.x)} y=${f2(d.y)} width=${NODE} height=${f2(d.h)} rx=${Math.min(3, d.h / 2)} fill=${tint(d)} /><rect class="cht-pick" x=${f2(d.x - 1)} y=${f2(d.y - 1)} width=${NODE + 2} height=${f2(d.h + 2)} rx="4" />` };
       }
       const x = (d.from.x + NODE + d.to.x) / 2, part = percent(d.value / d.from.value, 0);
-      return { x, y: ribbonTop(d, x), below: d.h + 10, title: `${d.from.name} → ${d.to.name}`, rows: [{ color: hue(d), name: `佔「${d.from.name}」的 ${part}`, value: fmt.value(d.value) }], text: `${d.from.name} 到 ${d.to.name}：${fmt.value(d.value)}，佔 ${part}`, datum: { kind: 'link', from: d.from.id, to: d.to.id, value: d.value, rows: d.raws }, over: html`<path d=${ribbon(d)} fill=${hue(d)} fill-opacity=".5" />` };
+      return { x, y: ribbonTop(d, x), below: d.h + 10, title: `${d.from.name} → ${d.to.name}`, rows: [{ color: hue(d), name: `占「${d.from.name}」的 ${part}`, value: fmt.value(d.value) }], text: `${d.from.name} 到 ${d.to.name}：${fmt.value(d.value)}，占 ${part}`, datum: { kind: 'link', from: d.from.id, to: d.to.id, value: d.value, rows: d.raws }, under: html`<path d=${ribbon(d)} fill=${hue(d)} fill-opacity=".6" />` };
     }
   };
 }
@@ -83,6 +84,6 @@ export const Sankey = memo((p) => {
   }, [links, p.nodes]);
   const most = Math.max(1, ...g.cols.map((c) => c.length)), fs = fontSize(p.textSize), loop = g.loops.length ? `「${g.loops[0].from.name} → ${g.loops[0].to.name}」${g.loops.length > 1 ? `等 ${g.loops.length} 條` : ''}又繞回前面，沒有畫，列在表格裡` : '', bad = g.bad ? `有 ${g.bad} 筆少了起點、終點或數字，沒有畫進來` : '', all = [...g.links, ...g.loops];
   return html`<${Frame} p=${p} kind="sankey" name="流向圖" empty=${!g.links.length} height=${(W) => clamp(most * fs * 3.3, W < 480 ? 240 : 220, 640)} note=${[loop, bad].filter(Boolean).join('；')}
-    draw=${(ctx) => draw(ctx, g, p, fmt)} table=${() => ({ head: ['從', '到', '數字', '佔來源'], rows: all.map((l) => [l.from.name, l.to.name, fmt.value(l.value), l.from.value ? percent(l.value / l.from.value, 0) : '—']), raw: all.map((l) => [l.from.name, l.to.name, l.value, l.from.value ? l.value / l.from.value : '']) })}
+    draw=${(ctx) => draw(ctx, g, p, fmt)} table=${() => ({ head: ['從', '到', '數字', '占來源'], rows: all.map((l) => [l.from.name, l.to.name, fmt.value(l.value), l.from.value ? percent(l.value / l.from.value, 0) : '—']), raw: all.map((l) => [l.from.name, l.to.name, l.value, l.from.value ? l.value / l.from.value : '']) })}
     summary=${g.links.length ? `${g.nodes.length} 個項目、${g.links.length} 條流向，從${g.cols[0].slice(0, 3).map((n) => n.name).join('、')}到${g.cols[g.cols.length - 1].slice(0, 3).map((n) => n.name).join('、')}` : '沒有資料'} />`;
 });

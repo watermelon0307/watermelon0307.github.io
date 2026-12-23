@@ -91,10 +91,10 @@ export async function accessToken(conn, url) {
   return conn.secret('access', url);
 }
 async function renew(conn) {
-  const o = conn.service.auth.oauth, p = PROVIDERS[o.provider], clientId = conn.config.clientId, again = { steps: [`到第三方連接的「${conn.name}」按「重新授權」`] };
-  if (p.flow === 'token') { const t = await quietly(p, { clientId, scopes: o.scopes(conn.config), loginHint: conn.config.account }).catch(() => null); if (!t) throw fail('expired', `${conn.name} 的授權一小時到期了，要你再按一次`, again); return keepTokens(conn, t); }
+  const o = conn.service.auth.oauth, p = PROVIDERS[o.provider], clientId = conn.config.clientId, scopes = o.scopes({ ...conn.config, allow: conn.allow }), again = { steps: [`到第三方連接的「${conn.name}」按「重新授權」`] };
+  if (p.flow === 'token') { const t = await quietly(p, { clientId, scopes, loginHint: conn.config.account }).catch(() => null); if (!t) throw fail('expired', `${conn.name} 的授權一小時到期了，要你再按一次`, again); return keepTokens(conn, t); }
   if (!conn.has('refresh')) throw fail('expired', `${conn.name} 的授權到期了`, again);
-  try { return await keepTokens(conn, await exchange(p, { grant_type: 'refresh_token', refresh_token: await conn.secret('refresh', p.token), client_id: clientId, ...(o.provider === 'microsoft' ? { scope: o.scopes(conn.config).join(' ') } : {}) })); }
+  try { return await keepTokens(conn, await exchange(p, { grant_type: 'refresh_token', refresh_token: await conn.secret('refresh', p.token), client_id: clientId, ...(o.provider === 'microsoft' ? { scope: scopes.join(' ') } : {}) })); }
   catch (e) { throw e.code === 'expired' ? new ConnectError(e.message, { ...e, code: 'expired', steps: again.steps }) : e; }
 }
 export async function keepTokens(conn, t) {

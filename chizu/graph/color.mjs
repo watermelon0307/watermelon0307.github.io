@@ -65,16 +65,16 @@ const SEEN = {
 };
 export const seenBy = (kind, c) => { const v = [toLin(c[0]), toLin(c[1]), toLin(c[2])]; return SEEN[kind].map((m) => toGam(unit(m[0] * v[0] + m[1] * v[1] + m[2] * v[2]))); };
 const apart = (a, b) => distance(a, b) >= 15 && distance(seenBy('protan', a), seenBy('protan', b)) >= 8 && distance(seenBy('deutan', a), seenBy('deutan', b)) >= 8;
-const allApart = (list) => list.every((a, i) => list.every((b, k) => k <= i || apart(a, b)));
+const clash = (list) => { for (let i = 0; i < list.length; i++) for (let k = i + 1; k < list.length; k++) if (!apart(list[i], list[k])) return [i, k]; return null; };
 
 // base：{ cheese, taro, … } 六個原色（已解析）。回傳八格的本色，順序固定
 export function palette(base, dark) {
-  const recipe = RECIPE[dark ? 'dark' : 'light'], make = (pick) => (name) => { const [from, chroma, light, turn] = recipe[name]; return shift(pick(from), chroma, light, turn); };
-  const plain = (name) => parse((dark ? BRAND_NIGHT : BRAND)[name]), own = make((name) => base[name] || plain(name)), brand = make(plain), seven = TONES.slice(0, -1), last = TONES[TONES.length - 1];
-  // 能照主題就照主題。主題的主色和別格太像（草莓主題的粉、抹茶主題的綠）：最後一格用原味的起司黃；
-  // 自訂主題把七色改成同一個色系：七格用原味的。分得出誰是誰比配色重要
-  const tries = [[own, own], [own, brand], [brand, own], [brand, brand]].map(([body, tail]) => [...seven.map(body), tail(last)]);
-  return tries.find(allApart) || tries[3];
+  const recipe = RECIPE[dark ? 'dark' : 'light'], plain = (name) => parse((dark ? BRAND_NIGHT : BRAND)[name]), make = (pick) => TONES.map((name) => { const [from, chroma, light, turn] = recipe[name]; return shift(pick(from), chroma, light, turn); });
+  const list = make((name) => base[name] || plain(name)), brand = make(plain);
+  // 能照主題就照主題。兩格太像（草莓主題的主色和草莓粉、自訂主題全部調成同一個色系），就把改過的那一格換回原味，兩格都改過就換後面的。
+  // 分得出誰是誰比配色重要；最多全部換回原味，原味一定分得出來
+  for (let n = 0, hit; n < list.length && (hit = clash(list)); n++) { const [i, k] = hit, j = toHex(list[k]) === toHex(brand[k]) ? i : k; list[j] = brand[j]; }
+  return list;
 }
 
 // 讓顏色在底色上看得清楚：不夠就往字色靠

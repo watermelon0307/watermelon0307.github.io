@@ -15,7 +15,8 @@ import { findDates, readClock, toNumber, makeDate } from './when.mjs';
 export { findDates as dates } from './when.mjs';
 
 // ---------- 金額 ----------
-const NUM = '\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?', CN_NUM = '[一二两三四五六七八九十百千万零〇半]+';
+// 位數有上限：貼上一長串數字時才不會越長越慢
+const NUM = '\\d{1,3}(?:,\\d{3}){1,5}(?:\\.\\d{1,2})?|\\d{1,15}(?:\\.\\d{1,2})?', CN_NUM = '[一二两三四五六七八九十百千万零〇半]{1,16}';
 const CURRENCY = { nt$: 'TWD', ntd: 'TWD', twd: 'TWD', 新台币: 'TWD', 台币: 'TWD', us$: 'USD', usd: 'USD', 美元: 'USD', 美金: 'USD', hk$: 'HKD', hkd: 'HKD', 港币: 'HKD', 港元: 'HKD', jpy: 'JPY', 日元: 'JPY', 日圆: 'JPY', 日币: 'JPY', 円: 'JPY', eur: 'EUR', '€': 'EUR', 欧元: 'EUR', '£': 'GBP', gbp: 'GBP', 英镑: 'GBP', '₩': 'KRW', krw: 'KRW', 韩元: 'KRW', 韩币: 'KRW', rmb: 'CNY', cny: 'CNY', 人民币: 'CNY', 圆: 'TWD', 元: 'TWD', 块: 'TWD', 块钱: 'TWD' };
 const BEFORE = 'nt\\$|us\\$|hk\\$|ntd|twd|usd|hkd|jpy|eur|gbp|krw|rmb|cny|新台币|台币|美金|日币|人民币|[$¥￥€£₩]', AFTER = '块钱|美元|美金|日圆|日元|日币|港币|港元|欧元|英镑|韩元|韩币|人民币|台币|元|块(?!钱)|円|圆|ntd|twd|usd|jpy|eur|krw|rmb';
 const MONEY = new RegExp(`(?:(${BEFORE})\\s*(-?(?:${NUM}))\\s*([万千亿](?!分|万))?|(${NUM})\\s*([万千亿])?\\s*(\\d[千百]?(?![\\d年月日点:/.%]))?\\s*(${AFTER})(?![\\p{Script=Han}]?(?:旦|宵|素|件|老|首))|(${CN_NUM})\\s*(${AFTER})(?!旦|宵|素|件|老|首|头|肉|蛋|石|布))`, 'gu');
@@ -35,6 +36,7 @@ export function amounts(text) {
   const code = (sign) => (yen && /^[元圆円]$/.test(sign) ? 'JPY' : sign === '$' ? 'TWD' : /[¥￥]/.test(sign) ? (simplified ? 'CNY' : yen || !/元|人民/.test(f) ? 'JPY' : 'CNY') : CURRENCY[sign] || null);
   for (const m of f.matchAll(MONEY)) {
     let value, currency;
+    if (m[4] && /\d/.test(f[m.index - 1] || '')) continue; // 一長串編號的尾巴
     if (m[2]) { value = clean(m[2]) * (SCALE[m[3]] || 1); currency = code(m[1]); }
     else if (m[4]) { value = clean(m[4]) * (SCALE[m[5]] || 1) + (m[5] && m[6] ? parseInt(m[6], 10) * (m[6].endsWith('百') ? 100 : SCALE[m[5]] / 10) : 0); currency = simplified && /元|块/.test(m[7]) ? 'CNY' : code(m[7]); if (m[6] && !m[5]) continue; }
     else { value = chineseAmount(m[8]); currency = code(m[9]); if (!value) continue; }
@@ -177,7 +179,7 @@ const ADDRESS = /(?:县|市).{0,8}(?:区|乡|镇|市)|(?:路|街|大道).{0,12}\
 const LABEL = /^(?:姓名|name|公司|company|职称|title|电话|手机|行动|tel|phone|mobile|cell|m|t|p|o|e|a|w|f|传真|fax|信箱|邮箱|e-?mail|mail|地址|住址|add|address|网址|网站|web|website|url|line(?: id)?|统编|统一编号)\s*[.:：|]\s*/;
 
 export function parseCard(text) {
-  const src = toHalf(String(text ?? '')), out = { name: null, englishName: null, company: null, title: null, phone: null, phones: [], fax: null, email: null, address: null, url: null };
+  const src = toHalf(String(text ?? '').slice(0, 3000)), out = { name: null, englishName: null, company: null, title: null, phone: null, phones: [], fax: null, email: null, address: null, url: null };
   if (!src.trim()) return out;
   const numbers = phones(src), show = (p) => p.number + (p.ext ? ` 分機 ${p.ext}` : '');
   out.phones = numbers.filter((p) => p.kind !== 'fax').map(show);

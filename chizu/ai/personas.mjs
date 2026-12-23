@@ -77,10 +77,10 @@ export function personaRaw(id) {
 export function personaOf(id) { const p = personaRaw(id) || personaRaw('chizu'); return { ...p, greeting: fillVars(p.greeting, p), prompt: promptOf(p) }; }
 
 // ---------- 修改 ----------
-export function savePersona(id, patch) {
-  const b = builtinOf(id); if (!b) return store.update(id, patch);
+export function savePersona(id, patch, opts = {}) {
+  const b = builtinOf(id), label = `修改「${(b || store.peek(id))?.title || '助手'}」`; if (!b) return store.update(id, patch, { label, ...opts });
   const o = overrides().get(id);
-  return o ? store.update(o.id, patch) : store.create('persona', { title: b.title, tags: [], ...patch, base: id }, { label: `修改「${b.title}」` });
+  return o ? store.update(o.id, patch, { label, ...opts }) : store.create('persona', { title: b.title, ...patch, base: id }, { label, ...opts });
 }
 export function resetPersona(id) { const p = personaRaw(id); if (p?.changed) store.remove(p.changed, { label: `還原「${builtinOf(id).title}」` }); }
 export const copyData = (p) => { const d = { ...p }; ['id', 'kind', 'base', 'custom', 'changed', 'createdAt', 'updatedAt', 'version', 'syncStatus', 'links', 'deletedAt'].forEach((k) => delete d[k]); return structuredClone(d); };

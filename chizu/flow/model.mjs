@@ -142,26 +142,63 @@ export function renameNode(flow, from, to) {
 // ---------- 自動排列：由左到右分層，分支上下排開，迴圈包住裡面的步驟 ----------
 export const LOOP_PAD = { x: 20, top: 52, bottom: 20 };
 export const isContainer = (n) => !!nodeType(n.type)?.container;
-export function layout(flow, { x = 0, y = 0 } = {}) {
-  const pos = new Map(), sizes = new Map();
+// 輸出口超過兩個的節點（多路分支）要高一點，標籤才不會疊在一起
+export const nodeH = (n) => (n === TRIGGER ? NODE_H : Math.max(NODE_H, 20 + portsOf(n).length * 24));
+/**
+ * 算出每個節點的位置：{ at: Map(id → { x, y, w, h, axis, loop }), w, h }。axis 是接線的那條水平線離節點上緣多遠。
+ * 同一條路盡量排成直線；跨好幾層的線也留一個位置，才不會從別的節點上面穿過去。
+ * vertical：改成由上到下（axis 變成離左緣多遠）。小流程圖用自己的尺寸：w、h、gapX（前後）、gapY（並排）、pad（迴圈的內距）
+ */
+export function arrange(flow, { w = NODE_W, h = nodeH, gapX = GAP_X, gapY = GAP_Y, pad = LOOP_PAD, vertical = false } = {}) {
+  const at = new Map(), tall = typeof h === 'function' ? h : () => h, box = (long, wide, axis = wide / 2) => ({ long, wide, axis });
   const place = (parent) => {
-    const list = bodyOf(flow, parent), seq = order(flow, parent), layer = new Map();
-    for (const id of seq) { const n = nodeOf(flow, id), ds = n.dependsOn.map((d) => layer.get(parseDep(d).id)).filter((v) => v !== undefined); layer.set(id, ds.length ? Math.max(...ds) + 1 : 0); }
-    for (const n of list) if (isContainer(n)) sizes.set(n.id, place(n.id));
-    const size = (id) => sizes.get(id) || { w: NODE_W, h: NODE_H }, cols = []; for (const id of seq) (cols[layer.get(id)] ||= []).push(id);
-    const rank = new Map();                                                         // 同一層依前一步的上下順序與輸出口排，線才不會交叉
-    cols.forEach((col, i) => { const key = (id) => { const ds = nodeOf(flow, id).dependsOn.map(parseDep).filter((d) => rank.has(d.id)); return ds.length ? ds.reduce((s, d) => s + rank.get(d.id) + Math.max(0, portsOf(nodeOf(flow, d.id)).findIndex((p) => p.id === d.port)) * 0.01, 0) / ds.length : 0; }; if (i) col.sort((a, b) => key(a) - key(b)); col.forEach((id, k) => rank.set(id, k - (col.length - 1) / 2)); });
-    const hs = cols.map((c) => c.reduce((s, id) => s + size(id).h + GAP_Y, -GAP_Y)), H = Math.max(NODE_H, ...hs), rel = new Map(); let cx = 0;
-    cols.forEach((col, i) => { let cy = (H - hs[i]) / 2; const w = Math.max(...col.map((id) => size(id).w)); for (const id of col) { rel.set(id, { x: cx, y: cy }); cy += size(id).h + GAP_Y; } cx += w + GAP_X; });
-    pos.set(parent, rel); return { w: Math.max(NODE_W, cx - GAP_X) + LOOP_PAD.x * 2, h: H + LOOP_PAD.top + LOOP_PAD.bottom, ih: H };
+    const list = bodyOf(flow, parent), seq = order(flow, parent), layer = new Map(), size = new Map(), prev = new Map(), inner = new Map(), cols = [];
+    const put = (id, k, s, from) => { layer.set(id, k); size.set(id, s); prev.set(id, from); (cols[k] ||= []).push(id); };
+    if (!parent) put(TRIGGER, 0, vertical ? box(tall(TRIGGER), w) : box(w, tall(TRIGGER)), []);
+    for (const id of seq) {
+      const n = nodeOf(flow, id), from = n.dependsOn.map(parseDep).filter((d) => layer.has(d.id)), k = from.length ? Math.max(...from.map((d) => layer.get(d.id))) + 1 : parent ? 0 : 1;
+      if (isContainer(n)) { const b = place(id); inner.set(id, b); size.set(id, b); }
+      const links = (from.length || parent ? from : [{ id: TRIGGER, port: 'out' }]).map((d) => ({ id: d.id, i: d.id === TRIGGER ? 0 : d.port === 'error' ? 99 : Math.max(0, portsOf(nodeOf(flow, d.id)).findIndex((p) => p.id === d.port)) }));
+      const via = links.map((l, x) => { let last = l; for (let m = layer.get(l.id) + 1; m < k; m++) { const ghost = `~${l.id}~${id}~${x}~${m}`; put(ghost, m, box(0, 16), [last]); last = { id: ghost, i: 0 }; } return last; });
+      put(id, k, size.get(id) || (vertical ? box(tall(n), w) : box(w, tall(n))), via);
+    }
+    // 上下順序：跟著前一層走，再回頭看後一層調一次，線才不會交叉
+    const next = new Map(); for (const [id, from] of prev) for (const l of from) (next.get(l.id) || next.set(l.id, []).get(l.id)).push(id);
+    const rank = new Map(), rerank = (col) => col.forEach((id, i) => rank.set(id, i - (col.length - 1) / 2)); cols.forEach(rerank);
+    const mean = (l, f) => l.reduce((a, x) => a + f(x), 0) / l.length, sortBy = (col, key) => { const v = new Map(col.map((id, i) => [id, key(id) ?? rank.get(id) + i * 1e-6])); col.sort((a, b) => v.get(a) - v.get(b)); rerank(col); };
+    const byPrev = (id) => (prev.get(id).length ? mean(prev.get(id), (l) => rank.get(l.id) + l.i * 0.01) : null), byNext = (id) => (next.get(id)?.length ? mean(next.get(id), (x) => rank.get(x)) : null);
+    for (let t = 0; t < 3; t++) { cols.slice(1).forEach((c) => sortBy(c, byPrev)); if (t < 2) [...cols].reverse().slice(1).forEach((c) => sortBy(c, byNext)); }
+    // 在不重疊、不換順序的前提下，讓每個節點離「前一步的水平線」最近
+    const y = new Map();
+    for (const col of cols) {
+      let sum = 0; const need = col.map((id, i) => { if (i) { const a = size.get(col[i - 1]), b = size.get(id); sum += a.wide - a.axis + gapY + b.axis; } return sum; }), runs = [];
+      col.forEach((id, i) => { const from = prev.get(id), light = id[0] === '~' ? 0.2 : 1; let r = { v: ((from.length ? mean(from, (l) => y.get(l.id)) : 0) - need[i]) * light, k: light, n: 1 }; while (runs.length && runs.at(-1).v / runs.at(-1).k > r.v / r.k) { const p = runs.pop(); r = { v: p.v + r.v, k: p.k + r.k, n: p.n + r.n }; } runs.push(r); });
+      let i = 0; for (const r of runs) for (let j = 0; j < r.n; j++, i++) y.set(col[i], r.v / r.k + need[i]);
+    }
+    const real = [...y.keys()].filter((id) => id[0] !== '~'), top = Math.min(...real.map((id) => y.get(id) - size.get(id).axis)), low = Math.max(...real.map((id) => y.get(id) - size.get(id).axis + size.get(id).wide)), rel = []; let x = 0;
+    for (const col of cols) { for (const id of col) if (id[0] !== '~') rel.push({ id, s: size.get(id), kids: inner.get(id)?.rel, long: x, wide: y.get(id) - size.get(id).axis - top }); x += Math.max(...col.map((id) => size.get(id).long)) + gapX; }
+    const one = vertical ? box(tall(TRIGGER), w) : box(w, tall(TRIGGER)), L = list.length ? x - gapX : one.long, W = list.length ? low - top : one.wide, first = cols[0]?.length ? mean(cols[0], (id) => y.get(id)) - top : one.axis;
+    if (!parent) return { rel, long: x - gapX, wide: low - top };
+    return vertical ? { rel, long: L + pad.top + pad.bottom, wide: W + pad.x * 2, axis: pad.x + first } : { rel, long: L + pad.x * 2, wide: W + pad.top + pad.bottom, axis: pad.top + first };
   };
-  const all = place(null), abs = new Map();
-  const spread = (parent, ox, oy) => { for (const [id, p] of pos.get(parent) || []) { abs.set(id, { x: Math.round(ox + p.x), y: Math.round(oy + p.y) }); if (pos.has(id)) spread(id, ox + p.x + LOOP_PAD.x, oy + p.y + LOOP_PAD.top); } };
-  spread(null, x + NODE_W + GAP_X, y);
-  return { ...flow, trigger: { ...flow.trigger, x, y: Math.round(y + (all.ih - NODE_H) / 2) }, nodes: flow.nodes.map((n) => ({ ...n, ...abs.get(n.id) })) };
+  const all = place(null), spread = (rel, x, y) => { for (const r of rel) { const px = x + (vertical ? r.wide : r.long), py = y + (vertical ? r.long : r.wide); at.set(r.id, { x: px, y: py, w: vertical ? r.s.wide : r.s.long, h: vertical ? r.s.long : r.s.wide, axis: r.s.axis, loop: !!r.kids }); if (r.kids) spread(r.kids, px + pad.x, py + pad.top); } };
+  spread(all.rel, 0, 0); return { at, w: vertical ? all.wide : all.long, h: vertical ? all.long : all.wide };
+}
+export function layout(flow, { x = 0, y = 0 } = {}) {
+  const { at } = arrange(flow), pos = (id) => { const b = at.get(id); return b ? { x: Math.round(x + b.x), y: Math.round(y + b.y) } : null; };
+  return { ...flow, trigger: { ...flow.trigger, ...pos(TRIGGER) }, nodes: flow.nodes.map((n) => ({ ...n, ...pos(n.id) })) };
 }
 // 節點在畫布上的大小（迴圈依裡面的步驟撐開）
-export function boxOf(flow, n) { if (n === TRIGGER || !isContainer(n)) return { x: (n === TRIGGER ? flow.trigger.x : n.x) || 0, y: (n === TRIGGER ? flow.trigger.y : n.y) || 0, w: NODE_W, h: NODE_H }; const kids = bodyOf(flow, n.id).map((k) => boxOf(flow, k)); const r = Math.max(NODE_W + LOOP_PAD.x * 2, ...kids.map((k) => k.x + k.w - n.x + LOOP_PAD.x)), b = Math.max(LOOP_PAD.top + NODE_H + LOOP_PAD.bottom, ...kids.map((k) => k.y + k.h - n.y + LOOP_PAD.bottom)); return { x: n.x || 0, y: n.y || 0, w: r, h: b }; }
+export function boxOf(flow, n) {
+  if (n === TRIGGER) return { x: flow.trigger.x || 0, y: flow.trigger.y || 0, w: NODE_W, h: NODE_H }; if (!isContainer(n)) return { x: n.x || 0, y: n.y || 0, w: NODE_W, h: nodeH(n) };
+  const kids = bodyOf(flow, n.id).map((k) => boxOf(flow, k)), r = Math.max(NODE_W + LOOP_PAD.x * 2, ...kids.map((k) => k.x + k.w - n.x + LOOP_PAD.x)), b = Math.max(LOOP_PAD.top + NODE_H + LOOP_PAD.bottom, ...kids.map((k) => k.y + k.h - n.y + LOOP_PAD.bottom)); return { x: n.x || 0, y: n.y || 0, w: r, h: b };
+}
+// 接線的那條水平線離節點上緣多遠：迴圈對齊裡面的第一步，線看起來才會直直穿進去
+export function axisOf(flow, n) {
+  const b = boxOf(flow, n); if (n === TRIGGER || !isContainer(n)) return b.h / 2;
+  const first = bodyOf(flow, n.id).filter((k) => !k.dependsOn.length), mid = LOOP_PAD.top + (b.h - LOOP_PAD.top - LOOP_PAD.bottom) / 2; if (!first.length) return mid;
+  const y = first.reduce((s, k) => s + (k.y || 0) + axisOf(flow, k), 0) / first.length - (n.y || 0); return Math.max(LOOP_PAD.top, Math.min(b.h - LOOP_PAD.bottom, y));
+}
 export const needsLayout = (flow) => flow.trigger.x == null || flow.nodes.some((n) => n.x == null || n.y == null);
 
 // ---------- 權限與檢查 ----------

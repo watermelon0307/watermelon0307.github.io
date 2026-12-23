@@ -98,7 +98,7 @@ function timeChanges(src, from, to, env, target) {
   if (r.fuzzy.length) out.fuzzy = [...(out.fuzzy ?? []), ...r.fuzzy];
   return Object.keys(out).length && out.date !== null ? out : null;
 }
-const PRIORITIES = [['critical', R`^(?:最|非常|超)?(?:緊急|急件|很急|最高|最重要|urgent)`], ['high', R`^(?:很|比較|非常)?(?:重要|高|優先|high|important)`], ['low', R`^(?:不急|不重要|低|low)`], ['normal', R`^(?:普通|一般|正常|中|normal)`]];
+const PRIORITIES = [['critical', R`^(?:最|非常|超)?(?:緊急|急件|很急|最急|最高|最重要|最優先|第一優先|優先處理|urgent)`], ['high', R`^(?:很|比較|非常)?(?:重要|高|優先|high|important)`], ['low', R`^(?:不急|不重要|低|low)`], ['normal', R`^(?:普通|一般|正常|中|normal)`]];
 const CATEGORY_NAMES = [['study', R`^(?:學習|讀書|學校)`], ['work', R`^(?:工作|公事)`], ['life', R`^(?:生活|日常|家庭)`], ['create', R`^創作`], ['fun', R`^(?:娛樂|休閒|玩樂)`], ['other', R`^其他`]];
 const FLEX = [['tentative', R`^(?:暫定|未定|待定|tentative)`], ['flexible', R`^(?:彈性|可以調整|flexible)`], ['fixed', R`^(?:固定|確定)`]], ALL_DAY = R`^(?:全天|整天|一整天|all day)`, ONLINE = R`^(?:線上|視訊|遠端|online)`;
 const nameOf = (table, s) => table.find(([, re]) => re.test(s))?.[0] ?? null;
@@ -204,8 +204,8 @@ function guestEdit(c) {
 }
 
 // ---- 取消、重複 ----
-const NOT_EVENT = R`訂閱|續訂|續費|續約|自動續|會籍|會員|訂單|帳號|扣款|信用卡|合約|方案|服務|追蹤|授權|照片|檔案|信件|郵件|^文化$|文字|底色|粗體|斜體|底線|字體|格式|樣式|選取|置頂|收藏|靜音|勾選|縮排|\bapps?\b|軟體|文件|影片|垃圾|訂房|訂位|機票|保險|按讚|subscription|membership|order|account|photos?|files?|emails?`;
-const DROP = '(?:取消掉?|刪掉|刪除|刪了|刪(?![減節改去繁修])|移除|拿掉|砍掉|作廢)', CANCEL_HEAD = R`^(?:先|就|都|直接|幫我|請|\s)*${DROP}(?:掉|了)?\s*(?:這個|那個)?`, CANCEL_TAIL = R`^(.*?)(?:先|都|就|全部|直接|幫我|\s)*(?:${DROP}|不(?:去|開|上|用|要|參加|辦|約|做|來|見|吃|看)了|停課|停一次|請假一次|請一次假|暫停一次|作罷|免了|不去|不開)(?:掉|了|吧|好了|\s|[,。!~])*$`, CANCEL_EN = /^(?:please )?(?:cancel|delete|remove|drop|scrap)\s+/;
+const NOT_EVENT = R`計時|番茄鐘|音樂|播放|錄音|訂閱|續訂|續費|續約|自動續|會籍|會員|訂單|帳號|扣款|信用卡|合約|方案|服務|追蹤|授權|照片|檔案|信件|郵件|^文化$|文字|底色|粗體|斜體|底線|字體|格式|樣式|選取|置頂|收藏|靜音|勾選|縮排|\bapps?\b|軟體|文件|影片|垃圾|訂房|訂位|機票|保險|按讚|subscription|membership|order|account|photos?|files?|emails?`;
+const DROP = '(?:取消掉?|刪掉|刪除|刪了|刪(?![減節改去繁修])|移除|拿掉|砍掉|作廢)', CANCEL_HEAD = R`^(?:先|就|都|直接|幫我|請|\s)*${DROP}(?:掉|了)?\s*(?:這個|那個)?`, CANCEL_TAIL = R`^(.*?)(?:先|都|就|全部|直接|幫我|\s)*(?:${DROP}|不(?:去|開|上|用|要|參加|辦|約|做|來|見|吃|看)了|停課|停一次|請假一次|請一次假|暫停(?:一次)?|作罷|免了|不去|不開)(?:掉|了|吧|好了|\s|[,。!~])*$`, CANCEL_EN = /^(?:please )?(?:cancel|delete|remove|drop|scrap)\s+/;
 const NO_REPEAT = R`(?:不要|不用|不|取消|停止|別)(?:再)?重複|(?:只要|就)(?:這)?一次就好`, UNTIL = R`^(.*?)(?:重複|只)?(?:到|直到)(.+?)(?:為止|就好|結束|就停)${END}`, REPEAT_TO = R`^(.*?)(?:重複|循環|持續|每次)(?:到|直到|至)(.+?)${END}`;
 function cancelEdit(c) {
   if (NO_REPEAT.test(c.s)) return { target: { last: true }, changes: { recurrence: null } };

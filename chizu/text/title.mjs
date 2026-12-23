@@ -13,7 +13,7 @@ const MAX = 20, MIN = 4;
 const width = (s) => [...s].reduce((n, c) => n + (c.charCodeAt(0) < 0x2e80 ? 0.5 : 1), 0);
 
 export function suggestTitle(text) {
-  const src = String(text ?? ''), lines = parseLines(src).filter((l) => !['blank', 'meta', 'rule', 'tablerule'].includes(l.kind));
+  const src = String(text ?? '').slice(0, 20000), lines = parseLines(src).filter((l) => !['blank', 'meta', 'rule', 'tablerule'].includes(l.kind));
   if (!lines.length) return '';
   if (lines.every((l) => l.kind === 'code')) return '程式碼片段';
   const only = lines.length === 1 ? tidy(lines[0].content) : '';

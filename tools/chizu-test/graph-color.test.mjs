@@ -46,6 +46,7 @@ test('自訂主題不管怎麼改，節點還是分得出來', () => {
   for (const k of keys) { assert.equal(BRAND[k], read(day, k), k + ' 和設計變數不同步'); assert.equal(BRAND_NIGHT[k], read(night, k) || read(day, k), k + ' 晚上的顏色和設計變數不同步'); }
   const kept = palette(Object.fromEntries(keys.map((k) => [k, parse(BRAND[k])])), false).map(toHex); assert.deepEqual(palette({}, false).map(toHex), kept, '一個顏色都沒給就用原味');
   const own = palette({ ...Object.fromEntries(keys.map((k) => [k, parse(BRAND[k])])), taro: parse('#a996e6') }, false).map(toHex); assert.notEqual(own[0], kept[0], '改得還分得出來的，照主題的'); assert.deepEqual(own.slice(1), kept.slice(1));
+  const two = palette({ ...Object.fromEntries(keys.map((k) => [k, parse(BRAND[k])])), taro: parse('#a996e6'), sea: parse('#a08fe0') }, false).map(toHex); assert.equal(two[0], own[0], '只把太像的那一格換回原味'); assert.equal(two[3], kept[3]);
 });
 
 const PAGE = `<!DOCTYPE html><html lang="zh-Hant-TW" data-theme="origin" data-mode="light"><head><meta charset="utf-8"><link rel="icon" href="/chizu/icons/app.svg"><link rel="stylesheet" href="/chizu/css/tokens.css"><link rel="stylesheet" href="/chizu/css/themes.css"><link rel="stylesheet" href="/chizu/css/base.css"></head><body><div id="card" style="background:var(--surface)"></div></body></html>`;

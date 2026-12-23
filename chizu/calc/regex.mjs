@@ -2,7 +2,9 @@
 //
 // 為什麼要逾時保護：像 (a+)+$ 這種樣式，遇到對不上的文字會嘗試天文數字種組合，JS 沒辦法從外面打斷。
 // 瀏覽器端請用 runRegex()：它把比對放進 Worker（regex-worker.mjs），超過時間就整個 Worker 關掉，畫面不會卡住。
-// 公式裡的 REGEXMATCH 等函式在主執行緒跑，所以改成先用 riskOf() 擋掉有風險的樣式。
+// 公式裡的 REGEXMATCH 等函式在主執行緒跑，所以改成先用 riskOf()（regex-risk.mjs）擋掉有風險的樣式。
+
+import { riskOf } from './regex-risk.mjs';
 
 const FLAG_HELP = { g: '找全部', i: '不分大小寫', m: '^ 和 $ 對每一行', s: '. 也包含換行', u: '完整支援各國文字', y: '從指定位置開始', d: '回報每組的位置' };
 const MAX_MATCHES = 5000;
@@ -14,7 +16,7 @@ export function compileRegex(pattern, flags = '') {
   const unknown = [...all].find((f) => !FLAG_HELP[f]);
   if (unknown) return { regex: null, error: `沒有「${unknown}」這個選項。可以用的有 ${Object.entries(FLAG_HELP).slice(0, 5).map(([k, v]) => `${k}（${v}）`).join('、')}。` };
   if (/\(\?<[=!]/.test(body)) return { regex: null, pos: body.search(/\(\?<[=!]/), error: '不能用 (?<=…) 或 (?<!…)，舊版 iPhone 看不懂。改成把前面的字一起放進樣式，再用括號取要的部分，例如 NT\\$(\\d+)。' };
-  const risk = riskOf(body);
+  const risk = riskOf(body, all);
   if (risk) return { regex: null, pos: risk.pos, error: risk.why, risky: true };
   return build(body, all);
 }
@@ -60,103 +62,6 @@ function explain(src, error) {
   if (/duplicate/i.test(error.message)) return { pos: 0, error: '有兩組括號取了一樣的名字，改掉其中一個。' };
   if (/named|\\k/i.test(error.message)) return { pos: 0, error: '\\k<名字> 指到的名字不存在，檢查一下名稱。' };
   return { pos: 0, error: '這個樣式的寫法有誤，檢查一下括號和特殊符號。' };
-}
-
-// ── 停不下來的樣式 ─────────────────────────────────────────
-/**
- * 找出「重複裡面又有重複、而且兩層可以吃到同樣的字」的寫法：(a+)+、(\w*)*、(a|a)*、(.*,)*…
- * 有明確分隔的 (\d+,)* 不算。回 null 代表沒問題。
- */
-export function riskOf(src) {
-  let tree;
-  try { tree = parsePattern(src); } catch { return null; } // 寫法有錯的留給 explain 說明
-  return findRisk(tree);
-}
-const LOOP = '這個樣式在某些文字上會跑到停不下來';
-function findRisk(node) {
-  if (node.t === 'loop' && node.max > 10) {
-    const body = node.a;
-    if (body.t === 'group' || body.t === 'alt' || body.t === 'seq') {
-      if (nullable(body) && hasLoop(body)) return { pos: node.pos, why: `${LOOP}：重複的括號裡面可以是空的。把裡面的 * 改成 +，或拿掉外層的重複。` };
-      const inner = splittable(body);
-      if (inner) return { pos: node.pos, why: `${LOOP}：重複裡面又有重複，而且都能對到一樣的字。拿掉其中一層，例如 (a+)+ 改成 a+。` };
-      if (overlappingChoices(body)) return { pos: node.pos, why: `${LOOP}：「|」兩邊能對到一樣的字。把重複的那一邊刪掉。` };
-    }
-  }
-  for (const child of node.list || (node.a ? [node.a] : [])) { const r = findRisk(child); if (r) return r; }
-  return null;
-}
-const unwrapGroup = (n) => { while (n.t === 'group') n = n.a; return n; };
-const partsOf = (n) => { const x = unwrapGroup(n); return x.t === 'seq' ? x.list : [x]; };
-const nullable = (n) => (n.t === 'seq' ? n.list.every(nullable) : n.t === 'alt' ? n.list.some(nullable) : n.t === 'loop' ? n.min === 0 || nullable(n.a) : n.t === 'group' ? nullable(n.a) : n.t === 'edge');
-const hasLoop = (n) => (n.t === 'loop' ? n.max > 10 : (n.list || (n.a ? [n.a] : [])).some(hasLoop));
-/** 整個括號只靠一段可長可短的重複撐著，頭尾又沒有固定的字隔開，就能用很多種方式切。 */
-function splittable(body) {
-  for (const option of unwrapGroup(body).t === 'alt' ? unwrapGroup(body).list : [body]) {
-    const parts = partsOf(option).filter((p) => p.t !== 'edge');
-    const loops = parts.filter((p) => p.t === 'loop' && p.max > 10);
-    if (!loops.length) continue;
-    const first = parts[0], last = parts[parts.length - 1];
-    for (const l of loops) {
-      const chars = l.a, others = parts.filter((p) => p !== l && !nullable(p));
-      if (!others.some((p) => !overlap(headOf(p), headOf(chars)))) { if (overlap(headOf(first), headOf(last)) || parts.length === 1) return true; }
-    }
-  }
-  return false;
-}
-function overlappingChoices(body) {
-  const x = unwrapGroup(body);
-  if (x.t !== 'alt') return false;
-  const single = x.list.filter((o) => partsOf(o).length === 1).map((o) => partsOf(o)[0]);
-  return single.some((a, i) => single.some((b, j) => j > i && overlap(headOf(a), headOf(b))));
-}
-/** 能對到的第一個字：回傳測試用的函式與樣本；不確定就當成什麼都可以。 */
-function headOf(n) {
-  if (n.t === 'char') return n;
-  if (n.t === 'loop' || n.t === 'group') return headOf(n.a);
-  if (n.t === 'seq') return headOf(n.list.find((x) => x.t !== 'edge') || { t: 'char', src: '[\\s\\S]' });
-  if (n.t === 'alt') return { t: 'char', src: null, any: n.list.map(headOf) };
-  return { t: 'char', src: '[\\s\\S]' };
-}
-const SAMPLES = [...'aAzZ09_ \t\n.,;:-+*/\\|()[]{}<>@#$%^&=!?\'"~`', '中', '、', '。', 'é', '１'];
-function overlap(a, b) {
-  const test = (n) => (n.any ? (c) => n.any.some((x) => test(x)(c)) : (c) => { try { return (n.re ??= new RegExp(`^(?:${n.src})$`, 's')).test(c); } catch { return true; } });
-  const ta = test(a), tb = test(b), extra = [a, b].flatMap((n) => (n.src && n.src.length <= 2 ? [n.src.slice(-1)] : []));
-  return [...SAMPLES, ...extra].some((c) => ta(c) && tb(c));
-}
-
-/** 只為了檢查風險的小型剖析器，認得字元、群組、選擇、重複。 */
-function parsePattern(src) {
-  let i = 0;
-  const alt = () => { const list = [seq()]; while (src[i] === '|') { i++; list.push(seq()); } return list.length > 1 ? { t: 'alt', list } : list[0]; };
-  const seq = () => { const list = []; while (i < src.length && src[i] !== '|' && src[i] !== ')') list.push(quantified()); return { t: 'seq', list }; };
-  const quantified = () => {
-    const pos = i, a = atom();
-    const m = /^(?:([*+?])|\{(\d+)(,)?(\d*)\})\??/.exec(src.slice(i));
-    if (!m) return a;
-    i += m[0].length;
-    const min = m[1] ? (m[1] === '+' ? 1 : 0) : +m[2], max = m[1] ? (m[1] === '?' ? 1 : Infinity) : m[3] ? (m[4] ? +m[4] : Infinity) : +m[2];
-    return { t: 'loop', a, min, max, pos };
-  };
-  const atom = () => {
-    const c = src[i];
-    if (c === '(') {
-      const head = /^\((?:\?(?::|=|!|<[^>=!]+>))?/.exec(src.slice(i))[0];
-      i += head.length;
-      const a = alt();
-      if (src[i] !== ')') throw new Error('unclosed');
-      i++;
-      return /^\(\?[=!]/.test(head) ? { t: 'edge' } : { t: 'group', a };
-    }
-    if (c === '[') { const m = /^\[(?:\\[\s\S]|[^\]\\])*\]/.exec(src.slice(i)); if (!m) throw new Error('unclosed'); i += m[0].length; return { t: 'char', src: m[0] }; }
-    if (c === '\\') { const m = /^\\(?:[pP]\{[^}]*\}|u\{[^}]*\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|k<[^>]*>|[\s\S])/.exec(src.slice(i)); if (!m) throw new Error('tail'); i += m[0].length; return /^\\[bB]$/.test(m[0]) ? { t: 'edge' } : { t: 'char', src: m[0] }; }
-    i++;
-    if (c === '^' || c === '$') return { t: 'edge' };
-    return { t: 'char', src: c === '.' ? '.' : c.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&') };
-  };
-  const tree = alt();
-  if (i < src.length) throw new Error('extra');
-  return tree;
 }
 
 // ── 測試工具 ────────────────────────────────────────────────
@@ -237,4 +142,4 @@ export function runRegex(pattern, flags, text, { timeout = 1000, createWorker } 
     worker.postMessage({ pattern, flags, text });
   });
 }
-export { FLAG_HELP };
+export { FLAG_HELP, riskOf };

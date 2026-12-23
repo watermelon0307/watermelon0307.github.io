@@ -79,7 +79,7 @@ class DocxReader {
   // ── 段落 ──
   para(p) {
     const pr = child(p, 'w:pPr'), st = this.styles.para(val(pr, 'w:pStyle')), at = this.out.length;
-    this.buf = []; this.parts = []; this.after = []; this.box = null;
+    this.buf = []; this.parts = []; this.after = []; this.box = null; this.whole = st.marks;
     this.inline(p.children, {});
     const code = /^(?:code|chizucode|chizuterminal)$/.test(st.role) && !this.parts.length && [...this.buf];
     if (st.role === 'toc' || this.fields.some((f) => f.toc) || this.wasToc) { this.wasToc = false; return; }
@@ -193,7 +193,7 @@ class DocxReader {
   }
   run(r, m) {
     const pr = child(r, 'w:rPr'), cs = val(pr, 'w:rStyle'), st = cs ? this.styles.char(cs) : {}, own = runFlags(pr), f = this.fields[this.fields.length - 1], link = m.link || f?.link, marks = { ...m, link };
-    for (const k of ['bold', 'italic', 'strike', 'underline', 'sup', 'sub', 'mark', 'bg', 'color', 'code', 'kbd']) { const v = own[k] ?? st[k]; if (v) marks[k] = v; }
+    for (const k of ['bold', 'italic', 'strike', 'underline', 'sup', 'sub', 'mark', 'bg', 'color', 'code', 'kbd']) { const v = own[k] ?? st[k] ?? this.whole?.[k]; if (v) marks[k] = v; }
     if (link || st.link) { delete marks.underline; delete marks.color; }
     if (own.hidden ?? st.hidden) return;
     if (marks.kbd) delete marks.code;
@@ -309,22 +309,24 @@ class DocxReader {
     if (own || (rows.length === 1 && cellsOf(rows[0]).length === 1)) { this.boxed(cellsOf(rows[0])[0], own?.[1].toLowerCase()); return; }
     if (/^ChizuColumns$/i.test(style) && rows.length === 1) { this.columns(cellsOf(rows[0]), t); return; }
     this.list = null; this.cut = true;
-    const grid = [], span = [];
+    const grid = [], sides = [], span = [];
+    const sideOf = (c) => { const p = child(children(c, 'w:p')[0], 'w:pPr'); return alignOf(val(p, 'w:jc') ?? this.styles.para(val(p, 'w:pStyle')).jc) || 'left'; };
     for (const r of rows) {
-      const line = []; let col = +val(child(r, 'w:trPr'), 'w:gridBefore') || 0;
+      const line = [], side = []; let col = +val(child(r, 'w:trPr'), 'w:gridBefore') || 0;
       for (let k = 0; k < col; k++) line[k] = '';
       for (const c of cellsOf(r)) {
         const cp = child(c, 'w:tcPr'), wide = Math.max(1, +val(cp, 'w:gridSpan') || 1), merge = child(cp, 'w:vMerge'), follow = merge && !/^restart$/.test(merge.attrs['w:val'] || '');
         line[col] = follow ? span[col] ?? '' : this.cellText(c).trim();            // 直向合併的格子：每一列都填同樣的字，表格才看得懂
         span[col] = line[col];
+        if (line[col]) side[col] = sideOf(c);
         for (let k = 1; k < wide; k++) line[col + k] = '';
         col += wide;
       }
-      grid.push(line);
+      grid.push(line); sides.push(side);
     }
     if (!grid.length || grid.every((l) => l.every((c) => !c))) return;
     const width = Math.max(...grid.map((l) => l.length)), full = grid.map((l) => Array.from({ length: width }, (_, i) => l[i] ?? '')), head = headerRow(rows, pr, style, full);
-    const aligns = Array.from({ length: width }, (_, i) => { const list = rows.slice(head ? 1 : 0).map((r) => alignOf(val(child(children(cellsOf(r)[i], 'w:p')[0], 'w:pPr'), 'w:jc'))); for (const a of ['center', 'right']) if (list.length && list.filter((x) => x === a).length * 2 > list.length) return a; return null; });
+    const aligns = Array.from({ length: width }, (_, i) => { const list = sides.slice(head ? 1 : 0).map((s) => s[i]).filter(Boolean); return ['center', 'right'].find((a) => list.filter((x) => x === a).length * 2 > list.length) || null; });      // 那一欄有字的格子過半數都這樣才算
     if (head) full[0] = full[0].map((c) => c.replace(/^\*\*((?:(?!\*\*)[\s\S])+)\*\*$/, '$1'));
     this.push('table', { rows: full, header: head, align: aligns.some(Boolean) ? aligns : [] });
   }

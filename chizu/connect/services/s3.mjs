@@ -22,10 +22,11 @@ function bucketUrl(c) { const u = new URL(c.url); return c.kind === 'aws' && !c.
 const keyOf = (c, path) => [c.prefix, path].filter(Boolean).join('/');
 const urlOf = (conn, path) => bucketUrl(conn.config) + encodeKey(keyOf(conn.config, path));
 
+const keysOf = async (conn, url) => ({ key: await conn.secret('key', url), secret: await conn.secret('secret', url) });
 async function call(conn, method, url, { body, headers = {}, query, as = 'text', ...o } = {}) {
   const u = new URL(url); for (const [k, v] of Object.entries(query || {})) if (v !== undefined) u.searchParams.set(k, v);
   const hash = typeof body === 'string' || !body ? await sha256(body || '') : UNSIGNED;
-  const signed = await sign({ method, url: u.href, headers, hash, key: conn.config.key, secret: await conn.secret('secret', u.href), region: regionOf(conn.config) });
+  const signed = await sign({ method, url: u.href, headers, hash, ...(await keysOf(conn, u.href)), region: regionOf(conn.config) });
   return conn.fetch(u.href, { method, body, headers: signed, as, timeout: 45, ...o });
 }
 const etag = (r) => r.headers.get('etag')?.replace(/"/g, '') || null;
@@ -92,7 +93,7 @@ export default defineService({
       { id: 'url', label: '端點', type: 'url', required: true, when: (c) => c.kind !== 'aws', placeholder: 'https://帳戶編號.r2.cloudflarestorage.com', hint: (c) => (c.kind === 'minio' ? 'API 的網址，不是管理頁' : '後台的「S3 API」那一行') },
       { id: 'region', label: '區域', type: 'text', required: true, when: (c) => c.kind === 'aws', placeholder: 'ap-northeast-1' },
       { id: 'bucket', label: '儲存桶名稱', type: 'text', required: true, placeholder: 'chizu-backup' },
-      { id: 'key', label: 'Access Key ID', type: 'text', required: true },
+      { id: 'key', label: 'Access Key ID', type: 'secret', secret: true, required: true },
       { id: 'secret', label: 'Secret Access Key', type: 'secret', secret: true, required: true, hint: '只用來在這台裝置上算簽章，不會送出去' },
       { id: 'prefix', label: '放在哪個資料夾', type: 'text', default: 'chizu', hint: '儲存桶裡的路徑，可以留白' }
     ],
@@ -109,5 +110,5 @@ export default defineService({
   tidy, test, files,
   actions: [...fileActions(files), { id: 'share_link', name: '產生下載連結', desc: '有期限的連結，拿到的人都能下載', icon: 'link', level: 'share', once: false, fields: [{ id: 'path', label: '檔案', type: 'text', required: true, vars: true }, { id: 'hours', label: '幾小時後失效', type: 'number', default: 24 }], outputs: [{ id: 'url', name: '連結', type: 'text', sample: 'https://…' }],
     preview: (p) => `會替「${p.path}」產生一個 ${p.hours || 24} 小時內有效的下載連結`,
-    run: async (conn, p) => { const url = urlOf(conn, cleanPath(p.path)); return { url: await presign({ url, key: conn.config.key, secret: await conn.secret('secret', url), region: regionOf(conn.config), expires: Math.round((+p.hours || 24) * 3600) }) }; } }]
+    run: async (conn, p) => { const url = urlOf(conn, cleanPath(p.path)); return { url: await presign({ url, ...(await keysOf(conn, url)), region: regionOf(conn.config), expires: Math.round((+p.hours || 24) * 3600) }) }; } }]
 });

@@ -1,6 +1,6 @@
 // Skills：一份寫給助手看的做事方法（SKILL.md：開頭是 name、description，下面是內容）。
 // 平常只讓助手知道名稱和用途，真的要用時才讀全文，不佔對話長度。
-// 存成 kind:'skill' 物件：{ title, desc, body, on, from 從哪來, icon, who:null 每位助手都能用｜[助手 id], files:[{ name, text }] 附檔, base? }
+// 存成 kind:'skill' 物件：{ title, desc, body, on, from 從哪來, icon, who:null 每位助手都能用｜[助手 id], not:[除了這幾位], files:[{ name, text }] 附檔, base? }
 // 內建的（skills-builtin.mjs）也能改：改過的欄位另存一筆 base:'<內建 id>' 蓋上去，刪掉那一筆就是還原。
 import { store } from '../core/store.mjs';
 import { BUILTIN_SKILLS } from './skills-builtin.mjs';
@@ -14,14 +14,14 @@ export function parseSkill(text, name = '') {
 export const skillToText = (s) => `---\nname: ${s.title}\ndescription: ${(s.desc || '').replace(/\n/g, ' ')}\n---\n\n${s.body}\n`;
 
 // ---------- 讀取 ----------
-const FIELDS = ['title', 'desc', 'body', 'on', 'icon', 'who', 'files'];
+const FIELDS = ['title', 'desc', 'body', 'on', 'icon', 'who', 'not', 'files'];
 const overlay = (b, o) => (o ? { ...b, ...Object.fromEntries(FIELDS.filter((k) => o[k] !== undefined && (o[k] !== null || k === 'who')).map((k) => [k, o[k]])), changed: o.id, updatedAt: o.updatedAt } : b);
 const overrides = () => new Map(store.all('skill').filter((o) => o.base).map((o) => [o.base, o]));
 // 全部技能（連關掉的）：內建在前、自己加的在後
 export const allSkills = () => { const over = overrides(); return [...BUILTIN_SKILLS.map((b) => overlay(b, over.get(b.id))), ...store.all('skill', { archived: false }).filter((o) => !o.base)]; };
 export const skillList = () => allSkills().filter((s) => s.on !== false);
 export const skillOf = (id) => allSkills().find((s) => s.id === id) || null;
-export const skillFits = (s, personaId) => !s.who || s.who.includes(personaId);
+export const skillFits = (s, personaId) => (!s.who || s.who.includes(personaId)) && !s.not?.includes(personaId);
 export const skillsFor = (persona) => skillList().filter((s) => (persona.skills?.length ? persona.skills.includes(s.id) : skillFits(s, persona.id)));
 export const findSkill = (name) => { const n = String(name || '').trim().toLowerCase(), list = skillList(); return list.find((s) => s.id === name || s.title === name) || list.find((s) => s.title.toLowerCase() === n) || null; };
 // 助手讀技能時拿到的內容：全文，再加上附檔清單（附檔用 file 指定才給）
@@ -36,5 +36,11 @@ export function saveSkill(id, patch) {
   const b = BUILTIN_SKILLS.find((x) => x.id === id); if (!b) return store.update(id, patch);
   const o = overrides().get(id);
   return o ? store.update(o.id, patch) : store.create('skill', { title: b.title, ...patch, base: id }, { label: `修改技能「${b.title}」` });
+}
+// 讓某位助手用或不用某個技能
+export function giveSkill(id, personaId, on) {
+  const s = skillOf(id); if (!s) return;
+  const not = (s.not || []).filter((x) => x !== personaId), who = s.who?.filter((x) => x !== personaId) || null;
+  saveSkill(id, on ? { not, who: who && [...who, personaId] } : who ? { who } : { not: [...not, personaId] });
 }
 export function resetSkill(id) { const s = skillOf(id); if (s?.changed) store.remove(s.changed, { label: `還原技能「${s.title}」` }); }

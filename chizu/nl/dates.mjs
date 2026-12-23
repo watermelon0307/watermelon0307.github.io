@@ -3,6 +3,7 @@
 import { fromLunar, festivalDate } from '../cal/lunar.mjs';
 import { Y, R, at, dict, behind } from './fold.mjs';
 import { N, QTY, num, inNumber } from './number.mjs';
+import { longHoliday } from './holiday.mjs';
 import { addDays, addMonths, weekday, ymd, shiftMonth, monthLast, mondayOf, nthWeekday, diffDays } from './env.mjs';
 
 const token = (t, i, to, more) => ({ t, from: i, to, ...more });
@@ -56,7 +57,7 @@ export function readWeekdays(s, i, { bare = false } = {}) {
   const start = i + h[0].length, r = at(LIST_RANGE, s, start);
   if (r && WD[r[1]] !== WD[r[2]] && !digitBelongsNext(s, start + r[0].length - 1)) {
     const a = WD[r[1]], b = WD[r[2]];
-    return token('weekdays', i, start + r[0].length, { days: Array.from({ length: ((b - a + 7) % 7) + 1 }, (_, k) => ((a - 1 + k) % 7) + 1), ranged: true, prefix: h[1] });
+    return token('weekdays', i, start + r[0].length, { days: span7(a, b), ranged: true, prefix: h[1] });
   }
   const days = compactDays(s, start);
   if (!days.length) return null;
@@ -144,7 +145,9 @@ function readMonthDay(s, i, env) {
   // 「三月一起去」：沒有「號」的單一個中文字不當日期
   if (m && (m[4] || /\d|../.test(m[3])) && !MONTH_BAD_BEFORE.test(before) && num(m[2]) <= 12 && num(m[2]) >= 1) return dated(i, m, thisOrNextYear(num(m[2]), num(m[3]), env, m[1]));
   m = at(SLASH, s, i);
-  if (m && !/[\d/.:$a-z]/.test(before) && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return dated(i, m, thisOrNextYear(+m[2], +m[3], env, m[1]));
+  // 「訂位：12/26」的冒號是標籤，「10:12/26」的不是
+  const free = before === ':' ? !/\d/.test(s[i - 2] ?? '') : !/[\d/.$a-z]/.test(before);
+  if (m && free && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return dated(i, m, thisOrNextYear(+m[2], +m[3], env, m[1]));
   m = at(DASHED, s, i);
   // 12-24 也可能是範圍或編號：只在一句話的開頭才當日期
   return m && !before.trim() ? dated(i, m, thisOrNextYear(+m[1], +m[2], env)) : null;
@@ -257,9 +260,17 @@ function nextFestival(name, env, from = env.today) {
   for (let y = +from.slice(0, 4), k = 0; k < 4; k++) { const d = festivalDate(name, y + k); if (d && d >= from) return d; }
   return null;
 }
+// 「元旦連假」是一段日子；人已經在連假裡，說的就是這一次
+const LONG = Y`(?:的)?(?:連續?假期?|連休)`;
+function readLongHoliday(i, to, name, env) {
+  const range = [addDays(env.today, -10), env.today].map((from) => nextFestival(name, env, from)).filter(Boolean).map(longHoliday).find((r) => r.to >= env.today);
+  return range ? token('date', i, to, { say: 'fest', name, date: range.from, endDate: range.to, long: true }) : null;
+}
 function readFestival(s, i, env) {
   const m = at(FEST, s, i), end = m && i + m[0].length;
   if (!m || at(FEST_NOUN, s, end) || FEST_VERB.test(behind(s, i))) return null;
+  const long = !m[1] && at(LONG, s, end);
+  if (long) return readLongHoliday(i, end + long[0].length, m[2], env);
   const date = m[1] ? festivalDate(m[2], env.y + NTH_NO[m[1]]) : nextFestival(m[2], env);
   return date ? token('date', i, end, { say: 'fest', name: m[2], date }) : null;
 }
@@ -276,6 +287,16 @@ const EN_WEEKDAY = new RegExp(`(?:on\\s+)?(?:(this|next|coming|last)\\s+)?${WDAY
 const EN_MD = new RegExp(`(?:on\\s+)?(?:the\\s+)?(?:${MONTH_EN}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_EN})\\b(?:,?\\s*(\\d{4}))?`, 'y'), EN_DAY = /(?:on\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)\b/y;
 const EN_SPAN = /(this|next)\s+(week|weekend|month)\b/y, EN_AFTER = new RegExp(`in\\s+${EN_NUM}\\s+(day|week|month)s?\\b|${EN_NUM}\\s+(day|week|month)s?\\s+(?:later|from now)\\b`, 'y'), EN_END = /(?:at\s+)?(?:the\s+)?end of (?:the\s+)?(month|year)\b/y;
 
+// mon wed fri、Mon/Wed/Fri、Tuesdays and Thursdays、Mon-Fri：固定的星期幾；「Monday and Wednesday」是兩天
+const EN_DAYS = new RegExp(`(?:on\\s+)?${WDAY_EN}(?:(?:\\s*[,/&]\\s*|\\s+and\\s+|\\s+)${WDAY_EN})+\\b`, 'y'), EN_DAY_RANGE = new RegExp(`(?:on\\s+|from\\s+)?${WDAY_EN}\\s*(?:-|~|to|through|thru)\\s*${WDAY_EN}\\b`, 'y'), EN_DAY_NAME = new RegExp(`\\b${WDAY_EN}\\b`, 'g');
+const span7 = (a, b) => Array.from({ length: ((b - a + 7) % 7) + 1 }, (_, k) => ((a - 1 + k) % 7) + 1);
+function readEnglishDays(s, i) {
+  const r = at(EN_DAY_RANGE, s, i);
+  if (r) return token('weekdays', i, i + r[0].length, { days: span7(EN_WD[r[1]], EN_WD[r[3]]), ranged: true });
+  const m = at(EN_DAYS, s, i), names = m ? m[0].match(EN_DAY_NAME) : [];
+  if (names.length < 2 || !(names.length > 2 || /\//.test(m[0]) || names.every((x) => x.endsWith('s')))) return null;
+  return token('weekdays', i, i + m[0].length, { days: [...new Set(names.map((x) => EN_WD[x.slice(0, 3)]))].sort(), ranged: false });
+}
 function readEnglishWeekday(s, i, env) {
   const m = at(EN_WEEKDAY, s, i), end = m && i + m[0].length;
   // 縮寫（sat、sun）也是普通單字，後面要像時間才算
@@ -298,7 +319,7 @@ function readEnglish(s, i, env) {
   if (m) return token('date', i, i + m[0].length, { say: 'rel', date: addDays(env.today, EN_REL_DAYS[m[1]] ?? 2), tonight: !m[1] });
   m = at(EN_MD, s, i);
   if (m) { const mo = EN_MO[m[1] ?? m[4]], d = +(m[2] ?? m[3]); return m[5] ? fixed(i, m, +m[5], mo, d) : dated(i, m, thisOrNextYear(mo, d, env)); }
-  const day = readEnglishWeekday(s, i, env) ?? readEnglishSpan(s, i, env);
+  const day = readEnglishDays(s, i) ?? readEnglishWeekday(s, i, env) ?? readEnglishSpan(s, i, env);
   if (day) return day;
   m = at(EN_DAY, s, i);
   if (m) { const r = readDayNo(m[1] + '号', 0, env); return r && { ...r, from: i, to: i + m[0].length }; }
@@ -321,8 +342,8 @@ function shiftDate(tok, s) {
 const READERS = [readWeekdays, readWeek, readRelative, readMonthDay, readMonthForms, readAfter, readSomeday, readLunar, readFestival, readDayNo, readMonthOnly];
 /** 從 s[i] 讀一個日期詞塊。 */
 export function readDate(s, i, env) {
-  // 「看一下下週的課表」是「一下」加「下週」
-  if (s[i] === '下' && s[i + 1] === '下' && s[i - 1] === '一') return null;
+  // 「看一下下週的課表」「記一下星期五…」是「一下」加後面的日子
+  if (s[i] === '下' && s[i - 1] === '一') return null;
   if (/[a-z]/.test(s[i])) return readFestival(s, i, env) ?? readEnglish(s, i, env);
   for (const read of READERS) { const tok = read(s, i, env); if (tok) return tok.t === 'date' ? shiftDate(tok, s) : tok; }
   return null;

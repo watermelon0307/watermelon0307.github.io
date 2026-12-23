@@ -86,7 +86,7 @@ function dropOnce(t) {
   return end ? slice(t, 0, end[1].length) : m ? joinParts([slice(t, 0, m[1].length), slice(t, m[0].length)]) : t;
 }
 // 「跟陳醫師約（1/5 下午三點）回診」：約好的時間拿走後，「約」就多出來了
-const ARRANGE = R`^(?:跟|和|與|同)[^約]{1,14}?約\s*(?!談|會|診|定|訪|束|好|了|見|時間|妥|滿|略|出|砲)`;
+const ARRANGE = R`^(?:跟|和|與|同)[^約]{0,13}?[^約預邀合條紐大節隱租簽契解赴失違相]約\s*(?!談|會|診|定|訪|束|好|了|見|時間|妥|滿|略|出|砲)`;
 function dropArrange(t) {
   const m = ARRANGE.exec(t.key);
   return m && startsAction(t.key, m[0].length) ? joinParts([slice(t, 0, m[0].lastIndexOf('约')), slice(t, m[0].length)]) : t;

@@ -19,7 +19,7 @@ export const TASK_STATUS = [{ id: 'todo', name: '還沒開始', color: 'cocoa' }
 export const PRIORITIES = [{ id: 'critical', name: '重要', icon: 'flag' }, { id: 'high', name: '高', icon: 'flag' }, { id: 'normal', name: '普通', icon: 'flag' }, { id: 'low', name: '低', icon: 'flag' }];
 // ── 日程（照規格的 JSON）──
 // startAt endAt timezone allDay category priority status: scheduled started done cancelled｜flexibility: fixed flexible tentative｜busy: busy free tentative
-// recurrence exceptionDates overrides extraDates location url participants[{name,personId?,answer?}] reminders followUp checklist linkedNotes linkedTasks linkedProjects attachments calendarId
+// recurrence exceptionDates overrides extraDates location url participants[{name,email?,role?,personId?,reply?}] reminders followUp checklist linkedNotes linkedTasks linkedProjects attachments calendarId
 export const CATEGORIES = [{ id: 'study', name: '學習' }, { id: 'work', name: '工作' }, { id: 'life', name: '生活' }, { id: 'create', name: '創作' }, { id: 'fun', name: '娛樂' }, { id: 'other', name: '其他' }];
 export const catName = (id) => CATEGORIES.find((c) => c.id === id)?.name || '其他';
 

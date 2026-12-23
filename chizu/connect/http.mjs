@@ -121,7 +121,7 @@ function blockedByCors(who, u, { cors = {}, relay }) {
   const kind = cors.kind || 'web';
   return fail('cors', cors.message || `連得到 ${u.host}，但它沒有開放網頁連線`, {
     steps: cors.steps || ['在那台伺服器加上右邊這幾行，讓芝芝的網頁可以連', '已經加過的話，再檢查一次帳號密碼：有些伺服器在帳密錯的時候不會帶這些標頭', '改不了伺服器設定時，可以用「自己的轉接」'],
-    copy: cors.copy === undefined ? corsRecipes(kind) : cors.copy
+    copy: cors.copy === undefined ? corsRecipes(kind) : typeof cors.copy === 'function' ? cors.copy() : cors.copy
   });
 }
 function unreachable(who, u, e) {

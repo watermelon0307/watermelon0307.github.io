@@ -26,9 +26,10 @@ function pickTools(persona, text, max) {
 const clip = (v, max = 7000) => { let s = typeof v === 'string' ? v : JSON.stringify(v); if (s === undefined) s = 'null'; return s.length > max ? s.slice(0, max) + `…（共 ${s.length} 字，後面省略；需要更多就縮小範圍再查一次）` : s; };
 
 export class Session {
-  constructor({ id = null, persona = 'chizu', spaceId = null, use = 'chat', save = true, sub = false } = {}) {
+  constructor({ id = null, persona = 'chizu', spaceId = null, use = 'chat', save = true, sub = false, over = null } = {}) {
     const o = id && store.peek(id);
-    this.id = id; this.save = save; this.use = use; this.sub = sub; this.spaceId = o?.spaceId ?? spaceId;
+    this.id = id; this.save = save; this.use = use; this.sub = sub; this.over = over;   // over：這一段對話臨時蓋掉助手的提示詞、工具範圍或模型（小隊裡的角色用）
+    this.spaceId = o?.spaceId ?? spaceId;
     this.persona = signal(o?.persona || persona); this.messages = signal((o?.messages || []).map((m) => (m.state === 'run' ? { ...m, state: 'stopped' } : m))); this.busy = signal(false);
     this.wait = new Map(); this.ctl = null;
   }
@@ -69,12 +70,12 @@ export class Session {
 
   // ---- 模型 ----
   async #model(ai, u) {
-    const persona = { ...personaOf(this.persona.peek()), sub: this.sub }, { provider, why } = routeFor({ use: this.use, want: persona.provider, text: u.text, images: u.images, refs: u.refs }), sig = this.ctl.signal;
+    const persona = { ...personaOf(this.persona.peek()), ...this.over, sub: this.sub }, { provider, why } = routeFor({ use: this.use, want: persona.provider, text: u.text, images: u.images, refs: u.refs }), sig = this.ctl.signal;
     this.#patch(ai, (m) => ({ ...m, via: { id: provider.id, name: provider.name, model: provider.model, why } }));
     const system = systemPrompt(persona, { spaceId: this.spaceId }), list = provider.tools === false ? [] : pickTools(persona, u.text, provider.type === 'warmth' ? 22 : 40), msgs = await this.#history(u, provider);
     for (let i = 0; i < MAX_STEPS; i++) {
       const out = this.#stream(ai), r = await chat({ provider, use: this.use, system, messages: msgs, tools: list, signal: sig, onText: (_, full) => out.put(full) }); out.end(r.text);
-      if (r.usage) this.#patch(ai, (m) => ({ ...m, usage: { in: (m.usage?.in || 0) + r.usage.in, out: (m.usage?.out || 0) + r.usage.out, calls: (m.usage?.calls || 0) + 1 } }));
+      this.#patch(ai, (m) => ({ ...m, usage: { in: (m.usage?.in || 0) + (r.usage?.in || 0), out: (m.usage?.out || 0) + (r.usage?.out || 0), coins: (m.usage?.coins || 0) + (r.coins || 0), calls: (m.usage?.calls || 0) + 1 } }));
       msgs.push({ role: 'assistant', content: r.text, calls: r.calls, raw: r.raw });
       if (!r.calls.length) { if (/length|max_tokens/.test(r.stop || '')) this.#push(ai, { t: 'note', id: shortId(6), text: '回覆太長，先停在這裡。跟我說「繼續」就會接著寫。' }); else if (!r.text.trim() && !i) throw new AIError('收到的回覆是空的，請再試一次', 'empty'); return; }
       const safeAll = r.calls.every((c) => c.name !== 'use_tool' && registry.get(c.name)?.perm === 'read'), run = (c) => this.#call(ai, c, persona);
@@ -115,7 +116,7 @@ export class Session {
 
   // ---- 離線規則 ----
   async #rules(ai, u, plans) {
-    this.#patch(ai, (m) => ({ ...m, via: { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text); const persona = personaOf(this.persona.peek());
+    this.#patch(ai, (m) => ({ ...m, via: { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text); const persona = { ...personaOf(this.persona.peek()), ...this.over };
     for (const p of plans) {
       const args = structuredClone(p.args); let quit = false;
       for (const q of p.ask || []) { const v = await this.askUser(ai, q.text, q.options); if (v == null) { quit = true; break; } const val = v.value ?? v; const path = String(q.field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = val; if (q.apply) q.apply(args, val); }

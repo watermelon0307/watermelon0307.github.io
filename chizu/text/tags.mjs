@@ -15,9 +15,10 @@ import { LABELS } from './facts.mjs';
 
 const COMMON_CUE = new Set('今天 今日 早上 晚上 回家 出門 天氣 活動 覺得 想到 產品 功能'.split(' ').map(fold)); // 什麼文章都會寫到，單靠這些不能說是日記
 const MIN_OLD = 0.42, MIN_NEW = 0.45;
+export const ENOUGH = 20000; // 字；整本書貼進來時，看前面兩萬字就知道在講什麼，手機才不會卡住
 
 export function suggestTags(text, { existing = [], top = 5 } = {}) {
-  const src = String(text ?? '');
+  const src = String(text ?? '').slice(0, ENOUGH);
   if (!src.trim()) return [];
   const seen = evidenceOf(src), old = [];
   for (const tag of withParents(existing || [])) { const best = scoreName(tag, seen); old.push({ tag, score: best.score, isNew: false, why: best.why }); }

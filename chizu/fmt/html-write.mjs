@@ -173,7 +173,7 @@ class HtmlWriter {
   card(href, title, sub, at) { return href && isSafeHref(href) ? `<p${at}><a class="card" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${escapeText(title || href)}${this.page ? `<small>${escapeText(sub)}</small>` : ''}</a></p>` : ''; }
 
   table(b, pad) {
-    const align = (i) => (/^(?:center|right)$/.test(b.align?.[i] || '') ? ` style="text-align:${b.align[i]}"` : ''), total = (b.widths || []).reduce((a, w) => a + (+w || 0), 0);
+    const align = (i) => (/^(?:left|center|right)$/.test(b.align?.[i] || '') ? ` style="text-align:${b.align[i]}"` : ''), total = (b.widths || []).reduce((a, w) => a + (+w || 0), 0);
     const row = (r, tag) => `<tr>${r.map((c, i) => `<${tag}${align(i)}>${this.inline(c)}</${tag}>`).join('')}</tr>`, rows = b.rows || [], head = b.header !== false && rows.length > 0;
     const cols = total > 0 && b.widths.every((w) => +w > 0) ? `<colgroup>${b.widths.map((w) => `<col style="width:${(w / total * 100).toFixed(1)}%">`).join('')}</colgroup>` : '';
     const html = `<table${this.attrs(b.align?.length ? { ...b, align: null } : b, '', pad)}${this.page ? '' : ' border="1" cellpadding="6"'}>${cols}${head ? `<thead>${row(rows[0], 'th')}</thead>` : ''}<tbody>${rows.slice(head ? 1 : 0).map((r) => row(r, 'td')).join('\n')}</tbody></table>`;

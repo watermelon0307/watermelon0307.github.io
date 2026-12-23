@@ -90,6 +90,8 @@ function askable({ plain, key, groups }) {
 // 「還沒完成的待辦」「已經做完的事」
 const BY_STATUS = R`^(?:幫我)?(?:看|列出?|查|找|顯示|有哪些|還有|有)*[\s\ue001的]*(?:我們?)?(?:所有|全部|還有)?(?:(還沒(?:有)?(?:做完?|完成|弄完?|處理)的|沒(?:有)?(?:做完?|完成|處理)的|未完成的?)|(?:已經?)?(?:做完|完成)(?:了)?的)(?:待辦(?:事項)?|代辦|任務|事項|事情?|工作|作業)(?:有哪些|有什麼|是什麼|呢)?${ASK_END}`;
 // 「明天我要跟誰開會」
+// 「找出所有跟日文有關的行程」
+const ABOUT = R`^(?:幫我|請|\s)*(?:找出?|搜尋|查詢?|查一下|列出?|看看?|顯示|有沒有|有哪些|我要找|\s)*(?:所有|全部)?(?:的)?(?:(?:跟|和|與)(.{1,12}?)(?:有關|相關)|(?:關於|有關)(.{1,12}?)|(.{1,12}?)(?:相關))(?:的)?(?:行程|日程|會議|活動|事情?|待辦(?:事項)?|安排)(?:有哪些|有什麼|嗎)?${ASK_END}`;
 const WITH_WHO = R`(?:跟|和|與|約了?|見)誰(.{0,8}?)${ASK_END}`;
 // 「我週末可以出門嗎」問的是有沒有空；「明天可以幫我買牛奶嗎」是拜託
 const CAN_I = R`^[\s\ue001的]*(?:我們?)[\s\ue001]*(?:可以|可不可以|能不能|能|有辦法|方便)(?!幫|替|請|麻煩|提醒|安排|加|取消|改)[^,。]{1,10}?(?:嗎|\?)[\s?]*$`;
@@ -105,6 +107,8 @@ function readType(input) {
   if ((!input.groups.length && GENERAL.test(s)) || WHICH_DAY.test(s)) return null;
   let m = BY_STATUS.exec(s);
   if (m) return { type: 'list', wide: true, filters: { kind: 'task', status: m[1] ? 'todo' : 'done' } };
+  m = ABOUT.exec(s);
+  if (m) { const k = [1, 2, 3].find((n) => m[n]); return { type: 'list', wide: true, filters: { query: text.slice(...at(m, k)).trim(), ...(/待办/.test(s) ? { kind: 'task' } : null) } }; }
   m = WITH_WHO.exec(s);
   if (m) { const what = text.slice(...at(m, 1)).trim(); return { type: 'list', filters: what ? { query: what } : {} }; }
   if (input.groups.length && CAN_I.test(s)) return { type: 'free', filters: {} };

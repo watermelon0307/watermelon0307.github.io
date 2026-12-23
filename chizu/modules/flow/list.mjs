@@ -4,7 +4,7 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { go, usePane } from '../../core/router.mjs';
 import { today } from '../../core/time.mjs';
-import { Page, Btn, IconBtn, Icon, Seg, Search, Chip, Check, Toggle, Empty, TagField, dialog, download, menu, toast, useFileDrop, useHotkey, usePress, cx } from '../../core/ui.mjs';
+import { Page, Btn, IconBtn, Icon, Seg, Search, Chip, Check, Toggle, Empty, TagField, dialog, download, menu, toast, useFileDrop, useHotkey, usePress, isTouch, cx } from '../../core/ui.mjs';
 import { setEnabled, stateInfo, toJSON } from '../../flow/index.mjs';
 import { phone } from '../../shell/state.mjs';
 import { usePlace } from '../../ai/context.mjs';
@@ -38,11 +38,13 @@ const Head = ({ id, sort, set, children, class: c }) => html`<button type="butto
 
 // ---------- 一列 ----------
 function Item({ f, m, on, picking, pick, pane }) {
-  const press = usePress((e) => (phone.peek() ? pick(f.id) : openMenu(e, f, pane))), href = '#/flow/edit/' + f.id, tags = f.tags || [];
+  const href = '#/flow/edit/' + f.id, tags = f.tags || [];
   const open = (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); if (picking) pick(f.id, e.shiftKey); else pane.go(href); };
-  return html`<div role="row" class=${cx('fs-li', on && 'is-on', !f.enabled && 'is-off')} ...${press}>
+  // 手機長按開始選取，滑鼠右鍵開選單
+  const press = usePress((e) => (isTouch.peek() ? pick(f.id) : openMenu(e, f, pane)), open);
+  return html`<div role="row" class=${cx('fs-li', on && 'is-on', !f.enabled && 'is-off')}>
     <${Check} on=${on} label=${`選取「${f.title}」`} size="s" onChange=${() => pick(f.id)} class="fs-li-ck" />
-    <a role="cell" class="fs-li-n" href=${href} onClick=${open}><${FlowIcon} flow=${f} size=${36} /><span><b>${f.title || '未命名的自動化'}</b><small>${tags.length ? tags.map((t) => html`<em key=${t}>${t}</em>`) : html`<em class="is-none">沒有標籤</em>`}<i>${triggerText(f)}</i></small></span></a>
+    <a role="cell" class="fs-li-n" href=${href} ...${press}><${FlowIcon} flow=${f} size=${36} /><span><b>${f.title || '未命名的自動化'}</b><small>${tags.length ? tags.map((t) => html`<em key=${t}>${t}</em>`) : html`<em class="is-none">沒有標籤</em>`}<i>${triggerText(f)}</i></small></span></a>
     <span role="cell" class="fs-li-t">${triggerText(f)}</span><span role="cell" class="fs-next">${f.enabled ? html`<i class="fs-lit" />` : html`<${Icon} n="pause" />`}${nextText(f)}</span>
     <span role="cell" class="fs-li-m"><${Marks} m=${m} /></span>
     <span role="cell" class="fs-li-e"><${Toggle} on=${f.enabled} label=${`啟用「${f.title}」`} onChange=${(v) => turn(f, v, pane)} /><${IconBtn} n="ellipsis" label=${`「${f.title}」的更多`} onClick=${(e) => openMenu(e.currentTarget, f, pane)} /></span></div>`;

@@ -111,7 +111,7 @@ class Splitter {
 
   // 這段時間後面、停頓以前，還有沒有新的內容
   contentAfter(parts, k) {
-    for (let j = k + 1; j < parts.length && parts[j].t !== 'S' && parts[j].t !== 'W'; j++) if (parts[j].t === 'T' && this.core(parts[j].from, parts[j].to)) return true;
+    for (let j = k + 1; j < parts.length && parts[j].t !== 'S' && parts[j].t !== 'W'; j++) if (parts[j].t === 'T' && this.core(parts[j].from, parts[j].to) && !isPlaceOnly(this.plain, parts[j].from, parts[j].to)) return true;
     return false;
   }
   onWhen(w, parts, k) {
@@ -152,8 +152,11 @@ class Splitter {
     const kind = LABEL_KIND.find(([, re]) => re.test(raw)), head = !kind && HEADER.exec(alone ? `${raw.trim()}:` : raw.trimStart());
     if (kind) { from += kind[1].exec(raw)[0].length; if (!cur || this.gap) this.open(); this.cur.context.kind = kind[0]; if (from >= to) { this.context.kind = kind[0]; return; } p = { ...p, from, to }; }
     else if (head && (!cur || !this.hasCore(cur))) { from += raw.length - raw.trimStart().length + head[0].length; this.startSection(head[0]); if (from >= to) return; p = { ...p, from: Math.min(from, to), to }; }
-    const listed = !kind && !head && (!cur || !this.hasCore(cur) || this.gap?.line) && LISTED.exec(raw);
+    const listed = !kind && !head && (!cur || !this.hasCore(cur) || this.gap?.line) && LISTED.exec(alone ? `${raw.trimEnd()}:` : raw);
     if (listed) { this.startList(p, listed); return; }
+    const below = !kind && !head && !this.gap?.bullet && !this.form(cur) && this.bulletsBelow(parts, k + 1);
+    if (below && this.isTopic(below, parts, from, to)) { this.context.topic = raw.trim(); this.context.kind = undefined; return; }
+    if (below && !below.timed) { this.startChecklist(p); return; }
     if (this.inList === 'all' && this.gap) { if (this.core(from, to)) this.cur.bring.push({ from, to, list: true }); return; }
     if (this.asked) { const target = this.asked; this.asked = null; this.afterAsk(target, p); return; }
     if (this.inList && this.gap?.bullet) { this.cur.bring.push({ from, to, list: true }); return; }
@@ -169,6 +172,31 @@ class Splitter {
   endsLine(parts, j) {
     while (parts[j]?.t === 'W' && !parts[j].w.clock && !parts[j].w.repeat) j++;
     return parts[j]?.t === 'S' && !!parts[j].line && parts.slice(j + 1).some((x) => x.t === 'T');
+  }
+  form(item) { return !!item?.form; }
+  // 這一行後面接著幾個條列，它們有沒有自己的時間
+  bulletsBelow(parts, j) {
+    while (parts[j]?.t === 'W') j++;
+    if (!(parts[j]?.t === 'S' && parts[j].line)) return null;
+    const list = [];
+    let inside = false, timed = false;
+    for (; j < parts.length; j++) {
+      const x = parts[j];
+      if (x.t === 'S') { if (x.line) inside = !!x.bullet; continue; }
+      if (!inside) break;
+      if (x.t === 'T') list.push(x); else if (x.t === 'W' && !x.w.except) timed = true;
+    }
+    return list.length > 1 || (list.length && this.cur?.w) ? { list, timed } : null;
+  }
+  // 「功課／家裡」底下各做各的：第一行只是標題，記在每一件的備註；「準備婚禮／訂場地／選婚紗」則是同一件事的清單
+  isTopic({ list, timed }, parts, from, to) {
+    const cur = this.cur, own = cur && !this.gap?.line ? cur.w : null, core = this.core(from, to);
+    if (own || !core || /[\ue001]/.test(this.plain.slice(from, to))) return false;
+    return timed ? !startsAction(core) : !startsAction(core) && !EVENT_WORD.test(core) && list.every((x) => startsAction(this.core(x.from, x.to)));
+  }
+  startChecklist(p) {
+    if (!this.cur || (this.gap?.line && this.hasCore(this.cur)) || (this.gap && this.hasCore(this.cur))) this.open();
+    this.addText(this.cur, p); this.cur.last = 'bring'; this.inList = 'all';
   }
   // 「明天待辦：」「購物清單：」是下面幾行的標題，不是一件事
   startSection(head) {

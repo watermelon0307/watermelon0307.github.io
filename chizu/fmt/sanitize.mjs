@@ -100,7 +100,9 @@ class Cleaner {
     if (tag === 'img') { this.image(node); return; }
     if (tag === 'video' || tag === 'audio') { this.media(node, tag); return; }
     if (tag === 'input') { if (/^checkbox$/i.test(node.attrs.type || '')) this.out += `<input type="checkbox" disabled${'checked' in node.attrs ? ' checked' : ''}>`; return; }
-    this.out += '<' + tag + this.attrs(node, tag) + (tag === 'a' ? this.link(node) : '') + '>';
+    const at = this.attrs(node, tag) + (tag === 'a' ? this.link(node) : '');
+    if (tag === 'a' && !at) { this.children(node, depth + 1); return; }      // 沒有網址也沒有錨點的 <a> 只是文字
+    this.out += '<' + tag + at + '>';
     if (VOID.has(tag)) return;
     if (tag === 'pre' && node.children[0]?.text?.[0] === '\n') this.out += '\n';      // 瀏覽器會吃掉 <pre> 後面第一個換行
     this.children(node, depth + 1);

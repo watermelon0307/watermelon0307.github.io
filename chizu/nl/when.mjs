@@ -35,6 +35,7 @@ function readAt(s, i, env, near) {
 const ABOUT = R`(?:準備|整理|討論|檢討|確認|檢查|回顧|複習|預習|寫|看|讀|聽|買|改|規劃|計畫|計劃|研究|分析|更新|填|處理|完成|做|談|聊|想|查|印|畫|拍|剪|關於|有關|對於|參加|預算|公布|宣布|報告|介紹|回覆)$`, OF_NOUN = Y`的(?=[\u4e00-\u9fff])`, NOUN_NEXT = Y`(?:的)?(?=[\u4e00-\u9fff])(?!去|要|會|再|開始|底|初|中|前|後|跟|和|在|與|前往|搬|換|辦|結婚|出國|旅|畢業)`, FREE_LEFT = R`(?:^|[\s,。;、!?:(\ue001]|我|們|想|要|會|打算|預計|在|到|從|於|是|等|約|排)$`;
 // 「端午節包粽子」「聖誕節交換禮物」：節日後面直接接內容，名字留在標題裡；「除夕晚上六點圍爐」的除夕只是日期
 const NAMED_DAY = Y`(?=[\u4e00-\u9fff])(?!的|當天|那天|前|後|到|開始|起|要|去(?!年)|我|跟|和|在)`;
+const TIME_NEXT = Y`\s*(?:[早晚]上|[上中下]午|傍晚|凌晨|半夜|清晨|[\d一二兩三四五六七八九十]+[點:]|每)`;
 // 「把上週的紀錄整理好」
 const HANDLE = R`(?:^|[\s,。;、幫我])(?:把|將)$`;
 // 「準備下週行程」「準備明天會議資料」：沒有「的」也是內容
@@ -345,6 +346,8 @@ function closeParens(w, s) {
   const inside = s.slice(w.from, w.to), open = [...inside].filter((c) => c === '(').length - [...inside].filter((c) => c === ')').length;
   if (open > 0 && s[w.to] === ')') w.to++; else if (!open && s[w.from - 1] === '(' && s[w.to] === ')') { w.from--; w.to++; }
 }
+// 「下週一開始上班」：只有一天，「開始」是在說這件事
+const isFirstDay = (w, s) => w.toks.length === 1 && w.toks[0][0].t === 'date' && w.toks[0][0].tail === 'start' && w.toks[0][0].lead !== 'from' && /[\u4e00-\u9fff]/.test(s[w.to] ?? '');
 // 換行多半是另一件事；只有整行都是時間（「12/24」自己一行）才往下一行接
 const aloneInLine = (s, w) => !s.slice(s.lastIndexOf('\n', w.from) + 1, w.from).trim();
 
@@ -355,6 +358,8 @@ export function groupTokens(tokens, s) {
   for (const raw of tokens) {
     // 「每年母親節訂花」：節日已經寫進規則，名字留在標題裡
     if (w?.repeat?.fest && raw.say === 'fest' && raw.from === w.to) continue;
+    // 「12/31 跨年倒數活動」：日期說過了，接著內容的節日是名稱
+    if (raw.say === 'fest' && w?.date?.date === raw.date && w.date.say !== 'fest' && at(NAMED_DAY, s, raw.to) && !at(TIME_NEXT, s, raw.to)) continue;
     let tok = annotate(raw, s, w ? w.to : 0);
     if (!tok.tail && NAMES_DAY.has(tok.t) && groups.some((g) => g.repeat)) { const m = at(REST, s, tok.to); if (m) tok = { ...tok, tail: 'except', stop: tok.to + m[0].length }; }
     if (tok.lead === 'except' || tok.tail === 'except' || (w?.except && w.open && ALSO.test(s.slice(w.to, tok.start)) && NAMES_DAY.has(tok.t))) { w = exceptGroup(groups, w, tok, s); continue; }
@@ -369,6 +374,7 @@ export function groupTokens(tokens, s) {
     groups.push(w);
   }
   for (const g of groups) closeParens(g, s);
+  if (!groups.some((g) => g.repeat || g.streak || g.weekdays || g.count)) for (const g of groups) if (isFirstDay(g, s)) g.to = g.toks[0][0].to;
   for (const g of groups) if (isNamedDay(g, s) || isTrailingName(g, s) || inContent(g, s)) g.soft = true;
   return groups;
 }

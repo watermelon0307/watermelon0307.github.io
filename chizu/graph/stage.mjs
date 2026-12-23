@@ -170,6 +170,7 @@ export class Stage {
     if (grow > 1.7 || grow < 0.6 || miss > 0.22) return false;
     if (!this.photo) { const p = this.album ||= document.createElement('canvas'); p.width = this.canvas.width; p.height = this.canvas.height; p.getContext('2d').drawImage(this.canvas, 0, 0); this.photo = p; }
     const { pen, k } = this; pen.setTransform(k, 0, 0, k, 0, 0); pen.globalAlpha = 1; pen.clearRect(0, 0, c.w, c.h); pen.drawImage(this.photo, left, top, c.w * grow, c.h * grow);
+    this.painter.project({ scene: this.scene, x: this.x, y: this.y, born: this.clock.born, cam: c, seen: this.painter.seen });          // 點得到、抓得準靠的是節點現在的位置，搬圖的時候也要更新
     clearTimeout(this.sharpen); this.sharpen = setTimeout(() => { this.changed = true; this.wake(); }, 120);
     return true;
   }
