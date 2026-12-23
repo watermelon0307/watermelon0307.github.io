@@ -135,7 +135,7 @@
   function fromText(e, D, conv, ch, text) { var o = parse(text); return o ? ask(e, D, conv, ch, o) : null; }
 
   /** 給 TA 看的說明（每輪一小段）。不能用的時候只留一句，或什麼都不說 */
-  function note(e, D, ch) {
+  function note(e, D, ch, o) {
     var c = cfg(e, ch.id);
     if (D.minor(e) || !c.on || c.frozen) return '';
     var max = perDay(), n = Math.max(0, max - today(e, ch.id)), left = Math.max(0, c.limit - used(e, ch.id, c) - waiting(e, ch.id));
@@ -144,6 +144,7 @@
     var say = function (r) { return '「' + line(r.title, 24) + '」' + Math.round(+r.amount) + ' 元'; };
     var t = '';
     if (n > 0 && left > 0) t = '【請對方付】一起吃飯、訂位，或你真的想要某樣東西時，可以請對方付（wallet_request_pay 工具；沒有工具就在回覆最後加 [[付款 名目=雙人晚餐 金額=128 原因=想補過上次的約]]）。對方會看到付款單，按了、再確認一次才會付，你不能說已經付好了。今天還能提 ' + n + ' 次，' + (c.period === 'day' ? '今天' : '這個月') + '額度剩 ' + left + ' 元。大多數時候都不需要；剛認識、對方心情不好或手頭緊就別提。不撒嬌施壓、不拿感情交換，對方說不就大方接受。';
+    if (o && o.isolated) return t;   // 完全隔離的聊天室：別處的付款單不帶進來
     if (open.length) t += '【等對方決定】' + open.map(say).join('、') + '。別催。';
     if (done.length) t += '【付款單結果】' + done.map(function (r) { return say(r) + (r.status === 'paid' ? '付了' : r.status === 'self' ? '對方說自己在官方頁面付了' : '沒有付'); }).join('、') + '。';
     return t;
@@ -264,7 +265,7 @@
     else if (how === 'POST' && path[1] === 'no') r = decline(e, D, path[0]);
     else if (how === 'POST' && path[1] === 'self') r = selfPaid(e, D, path[0]);
     else return c.json({ error: 'not found' }, 404);
-    if (!r.error && !(await D.flush(e))) return c.json({ code: 'SAVE', error: path[1] === 'pay' ? '已經扣款，但還沒存進這台裝置。先別關掉頁面，清出空間後再按一次（不會重複扣）' : '已經改好，但還沒存進這台裝置。先別關掉頁面，清出空間後再按一次' }, 507);
+    if (!r.error && !(await D.flush(e))) return c.json({ code: 'SAVE', error: path[1] === 'pay' ? '已經扣款，但還沒存進這台裝置。先別關掉餘溫，清出空間後再存一次（不會重複扣）' : '已經改好，但還沒存進這台裝置。先別關掉餘溫，清出空間後再存一次' }, 507);
     try { e.bus.publish({ type: 'refresh', scope: 'wallet' }); } catch (x) { /* 沒有別的視窗 */ }
     return send(r);
   }

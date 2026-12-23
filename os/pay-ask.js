@@ -20,8 +20,8 @@ position:fixed;inset:0;z-index:9000;display:flex;align-items:flex-end;justify-co
 html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,255,.13);--pb:#1B1F29;--pw:rgba(255,255,255,.07);--pa:#E9DCC1;--pai:#22242C;--pr:#F09A92;--pg:#7FD1AE}\
 .pa-wrap *,.pa-gift *{box-sizing:border-box}:where(.pa-wrap) :where(h3,p,ul,dl,dd){margin:0;padding:0}:where(.pa-wrap button){font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}\
 .pa-wrap :is(button,a,input):focus-visible{outline:2px solid #B08F55;outline-offset:2px}\
-.pa-sheet{width:100%;max-width:480px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;border-radius:28px 28px 0 0;background:var(--pb);padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 20px);animation:paU .32s cubic-bezier(.2,.8,.2,1) both;scrollbar-width:none}\
-.pa-sheet::-webkit-scrollbar{display:none}\
+.pa-sheet{width:100%;max-width:480px;max-height:92%;overflow-y:auto;overscroll-behavior:contain;border-radius:28px 28px 0 0;background:var(--pb);padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 34px);animation:paU .32s cubic-bezier(.2,.8,.2,1) both;scrollbar-width:none}\
+.pa-sheet::-webkit-scrollbar{display:none}.pa-sheet:focus{outline:none}\
 @media (min-width:700px){.pa-wrap{align-items:center}.pa-sheet{border-radius:28px;padding-top:22px;padding-bottom:22px;max-height:88%;box-shadow:0 30px 70px -24px rgba(8,10,18,.6),0 0 0 1px var(--pl)}.pa-sheet .pa-grab{display:none}}\
 .pa-grab{width:38px;height:5px;border-radius:3px;background:var(--pl);margin:0 auto 12px}\
 .pa-sheet h3{font-size:18px;line-height:1.4;font-weight:700;text-align:center}.pa-sub{text-align:center;color:var(--ps);font-size:13px;margin-top:3px}\
@@ -89,7 +89,7 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
   /** o = { say(文字), done() } */
   function open(id, o) {
     o = o || {};
-    var P = sheet('TA 請你付款', o.done), box = P.box, D = null, err = '', went = false, path = '/api/pay/ask/' + encodeURIComponent(id);
+    var P = sheet('TA 請你付款', o.done), box = P.box, D = null, err = '', went = false, redo = null, path = '/api/pay/ask/' + encodeURIComponent(id);
     box.innerHTML = '<div class="pa-grab"></div><p class="pa-none" role="status">讀取中…</p>';
     function load() { return api(path).then(function (d) { D = d; if (P === cur) draw(); }).catch(function (e) { if (P !== cur) return; box.innerHTML = '<div class="pa-grab"></div><h3>打不開這張付款單</h3><p class="pa-err" role="alert">' + esc(why(e)) + '</p><div class="pa-acts"><button type="button" data-k="x">關閉</button><button type="button" class="go" data-k="again">再試一次</button></div>'; }); }
     function block() {
@@ -107,6 +107,10 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
       h += '<h3>' + (live ? (a.real ? '這筆要花真的錢' : '確認付款') : ST[a.status] || '付款單') + '</h3><p class="pa-sub">' + esc(a.charName) + ' 請你付</p><div style="margin-top:14px">' +
         card({ face: D.face, label: a.title, amount: money(a.real ? '約 ¥' : D.sym, a.amount), no: D.card4, who: a.charName, brand: a.real ? '到官方頁面付' : '' }) + '</div>';
       if (a.reason) h += '<p class="pa-say"><small>' + esc(a.charName) + ' 說</small>' + esc(a.reason) + '</p>';
+      if (redo) {   // 已經改好、只差存進這台裝置：留一顆再存一次，不會重複扣
+        box.innerHTML = h + '<p class="pa-err" role="alert">' + esc(err) + '</p><div class="pa-acts"><button type="button" data-k="x">關閉</button><button type="button" class="go" data-k="redo">再存一次</button></div>';
+        return;
+      }
       if (a.real) {
         h += '<dl class="pa-rows"><div><dt>在哪裡付</dt><dd>' + esc(a.realName) + ' 官方頁面</dd></div><div><dt>誰來付</dt><dd>你自己</dd></div><div><dt>金額</dt><dd>TA 估的，以官方頁面為準</dd></div></dl>';
         if (err || stop) h += '<p class="pa-err" role="alert">' + esc(err || stop) + '</p>';
@@ -124,16 +128,17 @@ html.wk-night .pa-wrap{--pi:#ECEFF5;--ps:#B4BCCB;--pd:#98A1B3;--pl:rgba(255,255,
       box.innerHTML = h;
     }
     function send(act, body, ok) {
-      if (P.busy) return; P.busy = true; err = '';
+      if (P.busy) return; P.busy = true; err = ''; redo = null;
       Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = true; });
       var g = box.querySelector('.go'); if (g && act === 'pay') g.textContent = '付款中…';
       api(path + '/' + act, { method: 'POST', body: body || {} }).then(function (r) { P.busy = false; if (o.say) o.say(r && r.again && act === 'pay' ? '已經付過了，沒有重複扣款' : ok); if (P === cur) shut(); else if (o.done) o.done(); })
-        .catch(function (e) { P.busy = false; err = why(e); if (P !== cur) { if (o.say) o.say(err); return; } api(path).then(function (d) { D = d; }).catch(function () { /* 讀不到就用剛剛那份 */ }).then(function () { if (P === cur) draw(); }); });
+        .catch(function (e) { P.busy = false; err = why(e); if (e && e.data && e.data.code === 'SAVE') redo = [act, body, ok]; if (P !== cur) { if (o.say) o.say(err); return; } api(path).then(function (d) { D = d; }).catch(function () { /* 讀不到就用剛剛那份 */ }).then(function () { if (P === cur) draw(); }); });
     }
     box.addEventListener('click', function (e) {
       var b = e.target.closest('[data-k]'); if (!b || b.disabled) return; var k = b.getAttribute('data-k');
       if (k === 'x') shut();
       else if (k === 'again') load();
+      else if (k === 'redo' && redo) send.apply(null, redo);
       else if (k === 'no') send('no', {}, '沒有付');
       else if (k === 'pay') send('pay', { confirm: true, amount: D.ask.amount }, '付好了');
       else if (k === 'self') send('self', {}, '記下了，餘溫沒有經手這筆錢');

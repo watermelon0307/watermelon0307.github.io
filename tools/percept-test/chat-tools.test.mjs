@@ -13,7 +13,7 @@ assert.match(src,/\[\.\.\.wakeTools,\.\.\.ywPerceptTool\(A, t\),/,'看近況沒�
 assert.doesNotMatch(src.slice(d,e),/台北/,'查天氣不能預設台北');
 const mem={}, P=PK.create({storage:{getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v;}},now:()=>Date.UTC(2026,11,11,2,0)});
 const asked=[], ctx=vm.createContext({YWPercept:P,iRA:async s=>{asked.push(s);return s+' 晴 20°C';}});
-vm.runInContext(src.slice(a,b)+`;globalThis.wx=(A,n)=>(${src.slice(d+5,e+1)})(n);globalThis.tool=ywPerceptTool;`,ctx);
+vm.runInContext(src.slice(a,b)+`;globalThis.wx=(A,n,t)=>(${src.slice(d+5,e+1)})(n);globalThis.tool=ywPerceptTool;`,ctx);
 const A={id:'c1',name:'小雨',data:{}}, conv={type:'direct',settings:{}};
 const run=async(t,items)=>t[0].run({items});
 
@@ -39,4 +39,5 @@ assert.match(w.content,/不知道是哪個城市/);assert.match(w.content,/下�
 P.configure({src:{city:{on:true}}});P.report({source:'city',value:{city:'杭州'}});
 await ctx.wx(A,{});assert.deepEqual(asked,['杭州']);
 await ctx.wx(A,{city:'東京'});assert.equal(asked[1],'東京');
+assert.match((await ctx.wx(A,{},{type:'direct',settings:{noRecall:true}})).content,/先問一句/,'完全隔離的聊天室不拿感知到的城市和天氣');assert.equal(asked.length,2);
 console.log('✓ 看近況：只列開放而且有資料的、記進紀錄、關掉就看不到；查天氣：感知的城市 → 感知的天氣 → 先問，不預設台北');

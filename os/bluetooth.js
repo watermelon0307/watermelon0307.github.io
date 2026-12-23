@@ -49,10 +49,12 @@
     tell(true, x);
     return has;
   }
+  /** 和感知存的寫法一樣（引號、括號拿掉），刪除或斷開時才對得上 */
+  function nameOf(device) { return Array.from(String(device.name || "").replace(/[\u0000-\u001f\u007f\u2028\u2029「」『』【】\[\]<>{}〔〕]/g, " ").replace(/\s+/g, " ").trim()).slice(0, 40).join("") || "藍牙裝置"; }
   function track(device) {
     var x = live.get(device.id);
     if (x) { x.want = true; return x; }
-    x = { device: device, name: String(device.name || "藍牙裝置").slice(0, 40), want: true, battery: null, triedAt: 0 };
+    x = { device: device, name: nameOf(device), want: true, battery: null, triedAt: 0 };
     live.set(device.id, x);
     device.addEventListener("gattserverdisconnected", function () { x.battery = null; tell(false, x); });
     return x;
@@ -105,7 +107,7 @@
     if (!b || !b.getDevices || !ready()) return;
     try {
       var names = P().devices().filter(function (d) { return d.via === "ble"; }).map(function (d) { return d.raw; });
-      (await b.getDevices()).forEach(function (d) { if (d.name && names.indexOf(d.name) >= 0 && !live.has(d.id)) track(d); });
+      (await b.getDevices()).forEach(function (d) { if (d.name && names.indexOf(nameOf(d)) >= 0 && !live.has(d.id)) track(d); });
       again();
     } catch (e) { /* 沒有就沒有 */ }
   }

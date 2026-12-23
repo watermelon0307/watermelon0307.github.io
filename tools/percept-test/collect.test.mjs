@@ -166,6 +166,11 @@ for (const kind of ['master','source','device','wipe']) {
   await plug('AirPods Pro (Bluetooth)');
   assert.deepEqual(gear().filter(d=>d.on).map(d=>d.name),['AirPods Pro']);
   assert.match(P.note('c1'),/連著AirPods Pro/);
+  // 先連著耳機才打開餘溫（重新打開這一項也一樣）：也要出現在清單裡
+  P.configure({src:{headphones:{on:false}}}); list=['JBL Flip'].map(out); await setImmediate();
+  P.configure({src:{headphones:{on:true}}}); await setImmediate(); await setImmediate();
+  assert.deepEqual(gear().filter(d=>d.on).map(d=>d.name),['JBL Flip']);
+  assert.equal(P.status().sources.find(s=>s.id==='headphones').last,null,'本來就連著，不算剛連上');
   console.log('✓ 我的裝置：認得出耳機、車機、音響，內建喇叭和螢幕不算，斷開只算那一台');
 }
 {

@@ -54,7 +54,7 @@ try{
   await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(400);
   assert.match(await card.innerText(),/FOR TA[\s\S]*沈硯 請你付[\s\S]*雙人晚餐訂位[\s\S]*¥ 128[\s\S]*不付[\s\S]*付款[\s\S]*再跟你確認一次/);
   for(const h of await card.locator('.cr-pcno,.cr-pcyes').evaluateAll(l=>l.map(b=>b.offsetHeight)))assert.ok(h>=40);
-  await shot('ask-card');
+  await shot('ask-card'); if(shots){await page.setViewportSize({width:320,height:640});await page.waitForTimeout(500);await page.screenshot({path:shots+'/ask-card-320.png'});await page.setViewportSize({width:390,height:844});}
 
   // ── 按付款只是打開確認；關掉不扣；再確認才扣；連按只扣一次 ──
   await card.locator('.cr-pcyes').click(); const sh=m.locator('.pa-sheet'); await sh.locator('.pa-rows').waitFor();
@@ -62,7 +62,7 @@ try{
   await shot('ask-confirm');
   await page.keyboard.press('Escape'); await sh.waitFor({state:'detached'}); assert.equal((await st()).bal,1280);
   await card.locator('.cr-pcyes').click(); await sh.locator('[data-k="pay"]').waitFor();
-  for(const w of [320,430]){await page.setViewportSize({width:w,height:700});await page.waitForTimeout(200);assert.ok(await sh.evaluate(e=>e.scrollWidth<=e.clientWidth+1),w+' 寬不能左右捲');assert.deepEqual(await sh.locator('button,a').evaluateAll(l=>l.filter(b=>b.offsetHeight<40).map(b=>b.outerHTML)),[]);}
+  for(const w of [320,430]){await page.setViewportSize({width:w,height:700});await page.waitForTimeout(300);if(shots)await page.screenshot({path:`${shots}/ask-confirm-${w}.png`});assert.ok(await sh.evaluate(e=>e.scrollWidth<=e.clientWidth+1),w+' 寬不能左右捲');assert.deepEqual(await sh.locator('button,a').evaluateAll(l=>l.filter(b=>b.offsetHeight<40).map(b=>b.outerHTML)),[]);}
   await page.setViewportSize({width:390,height:844});
   await sh.locator('[data-k="pay"]').evaluate(b=>{b.click();b.click();}); await sh.waitFor({state:'detached'});
   s=await st(); assert.equal(s.bal,1152); assert.equal(s.spent.length,1); assert.equal(s.asks[0].status,'paid');
@@ -70,6 +70,14 @@ try{
   await until(async()=>/已付款/.test(await card.innerText()),'卡片變成已付款'); assert.equal(await card.locator('.cr-pcyes').count(),0);
   await until(()=>page.evaluate(()=>T.calls.some(c=>/導演提示/.test(c.text)&&/付了你提的/.test(c.text))),'TA 知道付了');
   step('提出、確認、扣款、重按只扣一次');
+
+  // ── 扣好了但存不進這台裝置：照實說，留「再存一次」，不會重複扣 ──
+  await page.evaluate(()=>{T.db.run("UPDATE pay_drafts SET at=at-86400000 WHERE kind='request'");localStorage.removeItem('yw_daigou_v1');T.tool={title:'熱可可',amount:2};}); await send('有點冷'); await until(async()=>(await st()).acts.length===2,'熱可可');
+  const c1=m.locator('.cr-pay').last(); await until(async()=>/熱可可/.test(await c1.innerText()),'熱可可的卡'); await page.evaluate(()=>{const raw=T.db.raw;T.flush=raw.flush;raw.flush=async()=>{throw new Error('quota');};});
+  await c1.locator('.cr-pcyes').click(); await sh.locator('[data-k="pay"]').click(); await sh.locator('[data-k="redo"]').waitFor(); assert.match(await sh.innerText(),/已經扣款，但還沒存進/); assert.equal((await st()).bal,1150); await shot('ask-save');
+  await page.evaluate(()=>{delete T.db.raw.flush;if(T.db.raw.flush!==T.flush)T.db.raw.flush=T.flush;}); await sh.locator('[data-k="redo"]').click(); await sh.waitFor({state:'detached'}); s=await st(); assert.equal(s.bal,1150); assert.equal(s.spent.length,2);
+  await page.evaluate(()=>{T.db.run("DELETE FROM messages WHERE id=(SELECT msg_id FROM pay_drafts WHERE title='熱可可')");T.db.run("DELETE FROM pay_drafts WHERE title='熱可可'");T.db.run("UPDATE pay_drafts SET at=at+86400000 WHERE kind='request'");localStorage.removeItem('yw_daigou_v1');T.db.setSetting('wallet_user',1152);});
+  step('存不進裝置時照實說');
 
   // ── 不支援工具時用標記；標記不顯示；餘額不夠照實說；不付 ──
   await page.evaluate(()=>{T.say='那這個也想要。\n[[付款 名目=電影票兩張 金額=90 原因=想跟你看]]';}); await send('還想做什麼'); await until(async()=>(await st()).acts.length===2,'標記的付款單');
@@ -92,7 +100,7 @@ try{
   await page.evaluate(()=>{T.db.run("UPDATE pay_drafts SET at=at-172800000 WHERE kind='request'");localStorage.removeItem('yw_daigou_v1');T.tool={title:'生日蛋糕',amount:168,reason:'想提早幫你過'};T.got=null;}); await send('快生日了'); await until(async()=>(await st()).acts.length===4,'第四張');
   await page.evaluate(()=>WarmthOS.nav('Pay.html')); f=await frame('Pay.html'); await f.locator('.py-alert',{hasText:'生日蛋糕'}).waitFor(); await f.locator('.py-tabs [data-t="cards"]').click(); await f.locator('#paFor .pa-gift').first().waitFor(); assert.equal(await f.locator('#paFor .pa-gift').count(),2);
   await f.locator('#paFor').evaluate(e=>e.scrollIntoView({block:'start'})); await shot('pay-cards'); await f.locator('.py-tabs [data-t="wallet"]').click(); await shot('pay-wallet'); for(const t of ['assets','me']){await f.locator(`.py-tabs [data-t="${t}"]`).click();await shot('pay-'+t);} await f.locator('.py-tabs [data-t="wallet"]').click(); await f.locator('[data-a="ledger"]').first().click(); await shot('pay-ledger'); await f.locator('.py-ic[data-a="bill"]').click(); await f.locator('.py-sheet').waitFor(); await shot('pay-bill'); await f.locator('.py-sheet [data-s="x"]').click(); await f.locator('.py-tabs [data-t="cards"]').click();
-  await f.locator('#paFor .pa-gift',{hasText:'沈硯'}).click(); const se=f.locator('.pa-sheet'); await se.locator('.pa-log').waitFor(); await shot('pay-settings');
+  await f.locator('#paFor .pa-gift',{hasText:'沈硯'}).click(); const se=f.locator('.pa-sheet'); await se.locator('.pa-log').waitFor(); await shot('pay-settings'); if(shots){await page.setViewportSize({width:320,height:640});await page.waitForTimeout(500);await page.screenshot({path:shots+'/pay-settings-320.png'});await page.setViewportSize({width:390,height:844});}
   assert.deepEqual(await se.locator('button').evaluateAll(l=>l.filter(b=>b.offsetHeight<40).map(b=>b.outerHTML)),[]);
   const cfg=()=>page.evaluate(()=>T.db.getSetting('pay:forTa:shen',{}));
   await se.locator('[data-k="frozen"]').click(); await until(async()=>(await cfg()).frozen,'凍結'); const id4=(await st()).asks[3].id;

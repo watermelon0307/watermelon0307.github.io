@@ -163,7 +163,7 @@
     switch (tool.id) {
       case "device.getInfo": return "看這台裝置的型號與系統";
       case "device.getBattery": return "看這台裝置的電量";
-      case "location.get": return "看你大概在哪裡（只到城市，座標不存、也不給 TA）";
+      case "location.get": return "看你大概在哪裡（不留座標）";
       case "weather.here": return "用你大概的位置查當地天氣（約 10 公里精度，座標不存）";
       case "clipboard.writeText": return "取代剪貼簿內容";
       case "file.saveText": return "下載 warmth-note.txt";
@@ -398,7 +398,7 @@
           var col = env.YWPerceptCollect;
           if (!col || !col.locateFor) return ST("no", "這一頁拿不到位置（請從餘溫主畫面打開）");
           if (!col.canLocate()) return ST("no", "這台裝置不提供位置");
-          return ST("ready", id === "location.get" ? "你按了可以才拿一次，只告訴 TA 靠近哪個城市" : "你按了可以才拿一次大概的位置，向 Open-Meteo 查現在的天氣", { via: "web" });
+          return ST("ready", id === "location.get" ? spotSay(col) : "你按了可以才拿一次大概的位置，向 Open-Meteo 查現在的天氣", { via: "web" });
         }
         case "app.open": {
           if (!d) return ST("no", "這一頁沒有接上「這台手機」");
@@ -691,6 +691,12 @@
       return list.filter(function (x) { return x.id === k || String(x.name).toLowerCase() === k || String(x.name).toLowerCase().replace(/\s+/g, "") === k.replace(/\s+/g, ""); })[0] || null;
     }
     function appAllowed(id) { var s = store().apps; if (id in s) return !!s[id]; var a = appFind(id); return !!a && a.kind !== "shop"; }
+
+    /* 同意之前要說清楚 TA 會知道什麼：開放了「常去的地方」，才會多說是不是在那裡、離家多遠 */
+    function spotSay(col) {
+      var more = false; try { more = !!(col.sharesPlace && col.sharesPlace()); } catch (e) { more = false; }
+      return "你按了可以才拿一次。TA 只會知道靠近哪個城市" + (more ? "、是不是在你記下的地方，或離家大約多遠" : "");
+    }
 
     /* --- 權限閘門：這一步能不能做、要不要先問她 --- */
     function setting(id) { var t = BY_ID[id], v = store().tools[id] || "ask"; if (t && v === "auto" && (t.risk === "sensitive" || t.gesture)) v = "ask"; return v; }

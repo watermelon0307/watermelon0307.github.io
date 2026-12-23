@@ -120,7 +120,7 @@ t("翻一翻有數字、記進讀取紀錄；沒開的照實說", () => {
   k.report({ source: "battery", value: { level: 33, charging: true } });
   const r = k.look(["battery", "sleep"], "小雨");
   assert.match(r.text, /33%，充電中/);
-  assert.match(r.text, /睡眠：她沒有開放/);
+  assert.match(r.text, /睡眠：對方沒有開放/);
   assert.equal(k.status().reads[0].who, "小雨");
 });
 
@@ -188,6 +188,19 @@ t("我的裝置：關掉「告訴 TA」、只記錄、關掉來源、刪除", ()
   assert.equal(k.setDevice({ id: "nope", name: "x" }), "");
   k.wipe();
   assert.equal(k.devices().length, 0);
+});
+
+t("我的裝置：打開餘溫前就連著的、連很久的、名字對不上的斷線", () => {
+  const { k, adv } = kit();
+  k.configure({ on: true, src: { headphones: { on: true } } });
+  k.setDevice({ name: "車上音響", note: "在通勤" });
+  assert.ok(!k.report({ source: "headphones", value: { on: true, name: "AirPods", seen: true } }).event, "沒寫備註：記下就好，不成事件");
+  assert.match(k.report({ source: "headphones", value: { on: true, name: "車上音響", seen: true } }).event.text, /^正連著車上音響（/, "不說成剛連上");
+  k.report({ source: "headphones", value: { on: false, name: "已經刪掉的", via: "ble" } });
+  assert.equal(k.devices().filter((d) => d.on).length, 2, "別台不受影響");
+  adv(120); k.keepDevices(["車上音響"]); adv(120);
+  assert.deepEqual(k.devices().filter((d) => d.on).map((d) => d.name), ["車上音響"], "有持續看到的才算還連著");
+  assert.match(k.note(), /^對方現在：連著車上音響/);
 });
 
 t("聊天時的一行近況", () => {

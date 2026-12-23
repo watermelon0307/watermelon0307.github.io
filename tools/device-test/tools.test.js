@@ -241,7 +241,7 @@ module.exports = async function (t) {
   t.section('定位、當地天氣：每次都先問，紀錄裡沒有城市也沒有座標');
   {
     const asked = [], calls = [], sent = [];
-    const here = { canLocate: () => true, locateFor: async (by) => { calls.push(['loc', by]); return { ok: true, code: 'ok', text: '妳現在在「家」，台北附近（只到城市，沒有給座標）', log: '拿了一次大概的位置（只到城市），座標沒有留下', verified: true }; }, weatherFor: async (by) => { calls.push(['wx', by]); return { ok: false, code: 'denied', text: '沒有允許定位，所以沒有拿到位置' }; } };
+    const here = { canLocate: () => true, locateFor: async (by) => { calls.push(['loc', by]); return { ok: true, code: 'ok', text: '妳現在在「家」，台北附近（只是大概，沒有給座標）', log: '拿了一次大概的位置，座標沒有留下', verified: true }; }, weatherFor: async (by) => { calls.push(['wx', by]); return { ok: false, code: 'denied', text: '沒有允許定位，所以沒有拿到位置' }; } };
     const { T } = mk({ ua: 'androidXiaomi' }, { YWPerceptCollect: here, __feedback: async (conv, body) => { sent.push(body); return true; } });
     t.eq(mk({ ua: 'iphone' }).T.status('location.get').state, 'no', '沒有接上感知就不能說可以定位');
     T.setTool('location.get', 'auto'); T.setTool('weather.here', 'auto');
@@ -251,7 +251,10 @@ module.exports = async function (t) {
     const go = (mark) => T.propose(Object.assign({ by: 'c1', byName: '小雨', conv: 'v1', authorized: true, ui: { confirm: (o) => { asked.push(o.line); return Promise.resolve(yes); } } }, T.fromMark(mark, '', {})));
     const r1 = await go('定位');
     t.eq([r1.code, calls.length, asked.length], ['declined', 0, 1], '她說不用：完全沒有拿位置');
-    t.ok(/座標不存/.test(asked[0]), '確認卡寫清楚座標不存、不給 TA');
+    t.ok(/不留座標/.test(asked[0]), '確認卡寫清楚不留座標');
+    t.ok(!/記下的地方/.test(T.status('location.get').reason), '沒開放常去的地方：只說會知道城市');
+    here.sharesPlace = () => true;
+    t.ok(/記下的地方.*離家/.test(T.status('location.get').reason), '有開放：同意前就說清楚還會知道什麼');
     yes = true;
     const r2 = await go('定位');
     t.eq([r2.ok, calls[0]], [true, ['loc', 'c1']], '同意了才拿一次');

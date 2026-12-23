@@ -187,7 +187,7 @@
     if (!w.ok) return w;
     var t = spotText(w);
     if (!t) return { ok: false, code: "error", text: "拿到位置了，但附近沒有認得的城市，說不出是哪裡" };
-    return { ok: true, code: "ok", text: "你現在" + t + "（只到城市，沒有給座標）", log: "拿了一次大概的位置（只到城市），座標沒有留下", data: { city: w.city, label: w.label }, verified: true };
+    return { ok: true, code: "ok", text: "你現在" + t + "（只是大概，沒有給座標）", log: "拿了一次大概的位置，座標沒有留下", data: { city: w.city, label: w.label }, verified: true };
   }
   async function weatherFor(by) {
     var w = await where(by);
@@ -203,6 +203,7 @@
   W.YWPerceptCollect = {
     locateFor: locateFor, weatherFor: weatherFor, cityNear: cityNear,
     canLocate: function () { return !!navigator.geolocation; },
+    sharesPlace: function () { return on("place") && !!P().places && P().places().length > 0; },
     markPlace: function (label) {
       return new Promise(function (res) {
         if (paused() || !on("place")) return res({ ok: false, text: "請先允許地點感知" });
@@ -268,10 +269,14 @@
       if (request!==audioQuery || paused() || !on("headphones")) return;
       var now = gear(list), before = outs;
       outs = now;
-      if (before === null) {   // 剛開始看：本來就連著的不算「剛連上」，但上次留下的「還連著」要收掉
-        if (!now.length && P().devices && P().devices().some(function (d) { return d.on && d.via !== "ble"; })) rep("headphones", { on: false });
+      if (before === null) {   // 剛開始看：上次留下、現在不在的「還連著」要收掉；本來就連著的記成「正連著」（不說「剛連上」）
+        var known = P().devices ? P().devices().filter(function (d) { return d.on && d.via !== "ble"; }) : [];
+        if (!now.length) { if (known.length) rep("headphones", { on: false }); return; }
+        known.forEach(function (d) { if (now.indexOf(d.raw) < 0 && now.indexOf(d.name) < 0) rep("headphones", { on: false, name: d.raw || d.name }); });
+        now.forEach(function (n) { rep("headphones", { on: true, name: n, seen: true }); });
         return;
       }
+      if (P().keepDevices) P().keepDevices(now.filter(function (n) { return before.indexOf(n) >= 0; }));
       before.filter(function (n) { return now.indexOf(n) < 0; }).forEach(function (n) { rep("headphones", { on: false, name: n }); });
       now.filter(function (n) { return before.indexOf(n) < 0; }).forEach(function (n) { rep("headphones", { on: true, name: n }); });
     }).catch(function () { /* 略過 */ });

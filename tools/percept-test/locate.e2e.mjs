@@ -42,6 +42,8 @@ try{
   // TA 想看位置：先跳小卡，按「不用了」就完全沒有去拿
   await page.evaluate(()=>{T.say='你在哪呀？[[手機 定位]]';}); await send('猜猜我在哪');
   await until(()=>card.isVisible(),'定位的小卡'); assert.match(await card.innerText(),/大概在哪裡/); assert.equal(await page.evaluate(()=>geoAsked),0,'還沒按之前不能拿位置');
+  assert.match(await card.innerText(),/TA 只會知道靠近哪個城市/);
+  await until(()=>page.evaluate(()=>{const i=document.querySelector('#wos-island:not([hidden]) .isl.big'),c=document.querySelector('.ywp-card');return !i||c.getBoundingClientRect().top>=i.getBoundingClientRect().bottom;}),'小卡讓到訊息橫幅下面');
   await shot('locate-ask');
   await card.getByText('不用了').click(); await until(()=>seen(/說不用/),'TA 知道對方說不用'); assert.equal(await page.evaluate(()=>geoAsked),0);
 

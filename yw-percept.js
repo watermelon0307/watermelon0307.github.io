@@ -115,7 +115,7 @@
     transit: function (v) { var m = str(v.mode, 12); if (!(m in MODES)) return null; return { mode: m, minutes: num(v.minutes, 0) }; },
     weather: function (v) { var c = str(v.cond, 12); if (!(c in WEATHER)) return null; return { cond: c, temp: num(v.temp, undefined), place: str(v.place, 30) }; },
     music: function (v) { var t = str(v.title, 80); if (!t) return null; return { title: t, artist: str(v.artist, 60), playing: v.playing !== false }; },
-    headphones: function (v) { var b = num(v.battery, NaN), o = { on: !!v.on, name: plain(v.name, 40) }; if (b >= 0 && b <= 100) o.battery = Math.round(b); if (v.via === "ble") o.via = "ble"; return o; },
+    headphones: function (v) { var b = num(v.battery, NaN), o = { on: !!v.on, name: plain(v.name, 40) }; if (b >= 0 && b <= 100) o.battery = Math.round(b); if (v.via === "ble") o.via = "ble"; if (v.seen === true) o.seen = true; return o; },
     photos: function (v) { var a = num(v.added, NaN); if (!(a >= 0)) return null; return { added: Math.round(a), selfies: Math.round(num(v.selfies, 0)), screenshots: Math.round(num(v.screenshots, 0)) }; },
     app: function (v) { var n = str(v.app, 30); if (!n) return null; return { app: n, minutes: Math.round(num(v.minutes, 0)) }; },
     screenshare: function (v) { return { on: !!v.on }; },
@@ -196,7 +196,7 @@
       return null;
     },
     headphones: function (p, c, h, at) {
-      if (c.on && (!p || !p.on || !same(p.name, c.name))) return { text: "剛連上" + (c.name || "耳機"), strength: 1, key: "hp:" + hash(c.name) + ":" + Math.floor(at / (5 * MIN)) };
+      if (c.on && (!p || !p.on || !same(p.name, c.name))) return { text: (c.seen ? "正連著" : "剛連上") + (c.name || "耳機"), strength: 1, key: "hp:" + hash(c.name) + ":" + Math.floor(at / (5 * MIN)) };
       return null;
     },
     photos: function (p, c, h, at) {
@@ -330,6 +330,7 @@
     function devTouch(d, v, at) {   // 連線狀態記到那一台；回傳這台，和它之前是不是就連著
       if (!v.on) {
         var gone = v.name ? devFind(d, v.name) : null;
+        if (v.name && !gone) return { dev: null, was: false };   // 說得出名字但清單裡沒有（例如剛刪掉）：別的裝置不受影響
         d.devices.forEach(function (x) { if (gone ? x === gone : v.via === "ble" ? x.via === "ble" : x.via !== "ble") { if (x.on) x.at = at; x.on = false; } });
         return { dev: gone, was: false };
       }
@@ -346,6 +347,14 @@
       x.raw = name; x.on = true; x.at = at; x.via = v.via || "sys";
       if (v.battery != null) x.battery = v.battery; else if (!was) delete x.battery;
       return { dev: x, was: was };
+    }
+    /* 採集端定時說「這幾台還連著」：只更新時間，不成事件；不然連著超過三小時會被當成斷了 */
+    function keepDevices(names) {
+      var d = load(), now = nowFn(), hit = false;
+      if (!srcOn(d, "headphones")) return;
+      (names || []).forEach(function (n) { var x = devFind(d, n); if (x && (!x.on || now - x.at > 10 * MIN)) { x.on = true; x.at = now; hit = true; } });
+      if (hit && d.cur.headphones && d.cur.headphones.v.on) d.cur.headphones.at = now;
+      if (hit) save();
     }
     function devLine(d, now) {
       var on = d.devices.filter(function (x) { return devOn(x, now) && x.tell !== false; });
@@ -422,8 +431,8 @@
       var ev = null, touched = id === "headphones" ? devTouch(d, v, at) : null;
       try { ev = RULES[id](touched ? touched.was ? v : null : curr ? curr.v : null, v, hist, at); } catch (e) { ev = null; }
       if (touched && touched.dev && ev) {
-        if (touched.dev.tell === false) ev = null;              // 她說這台不用告訴 TA：紙條上也不寫
-        else ev.text = "剛連上" + devSay(touched.dev);
+        if (touched.dev.tell === false || v.seen && !touched.dev.note) ev = null;   // 她說這台不用告訴 TA：紙條上也不寫；打開餘溫前就連著的，有寫備註才提
+        else ev.text = (v.seen ? "正連著" : "剛連上") + devSay(touched.dev);
       }
       hist.push({ at: at, v: v });                         // 先落庫，再派送
       d.cur[id] = { at: at, v: v, origin: str(r.origin, 12) || "app" };
@@ -557,13 +566,13 @@
     /* 翻一翻：TA 自己去查細節。who＝哪個角色在看（記進「TA 讀過什麼」） */
     function look(ids, who, characterId) {
       var d = load(), now = nowFn();
-      if (!d.set.on || paused() || !mayRead(d,characterId)) return { ok: false, code: "off", text: "她把感知整個關掉了" };
+      if (!d.set.on || paused() || !mayRead(d,characterId)) return { ok: false, code: "off", text: "對方把感知整個關掉了" };
       if (!ids || ids === "all") ids = SOURCES.map(function (s) { return s.id; });
       if (typeof ids === "string") ids = [ids];
       var lines = [], seen = [];
       ids.forEach(function (id) {
         if (!BY_ID[id]) return;
-        if (!srcOn(d, id)) { lines.push(BY_ID[id].name + "：她沒有開放"); return; }
+        if (!srcOn(d, id)) { lines.push(BY_ID[id].name + "：對方沒有開放"); return; }
         var c = d.cur[id];
         if (!c || now - c.at > BY_ID[id].keep) { lines.push(BY_ID[id].name + "：最近沒有資料"); return; }
         var t;
@@ -614,7 +623,7 @@
       pick("cycle", 5 * DAY, function (v) { return v.phase === "period" ? "生理期中" : ""; });
       pick("calendar", 90 * MIN, function (v) { var m = Math.round((v.startsAt - now) / MIN); return m >= 0 && m <= 90 ? m + " 分鐘後要" + v.title : ""; });
       if (srcOn(d, "headphones")) { var hp = devLine(d, now); if (hp) out.push("連著" + hp); }
-      return out.length ? "她現在：" + out.join("、") + "（感知到的，自然放在心上就好，不必提起）" : "";
+      return out.length ? "對方現在：" + out.join("、") + "（感知到的，自然放在心上就好，不必提起）" : "";
     }
 
     /* ---------- 常去的地方：座標只在這台手機上，存的是半徑內的「標籤」判斷 ---------- */
@@ -726,7 +735,7 @@
     return {
       VERSION: 2, SOURCES: SOURCES.map(function (s) { return { id: s.id, name: s.name, eg: s.eg, group: s.group, wake: s.wake }; }),
       report: report, position: position, setPlace: setPlace, removePlace: removePlace, places: places,
-      devices: devices, setDevice: setDevice, removeDevice: removeDevice,
+      devices: devices, setDevice: setDevice, removeDevice: removeDevice, keepDevices: keepDevices,
       take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, cityFor: cityFor, readable: readable, near: near, note: now1,
       settings: settings, configure: configure, deviceChanged: deviceChanged, enabled: enabled, status: status, wipe: wipe, on: on,
     };

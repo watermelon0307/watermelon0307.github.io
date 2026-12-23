@@ -617,7 +617,7 @@
     if (t.dataset.gedit) return gearEdit(t.dataset.gedit);
     if (t.dataset.gcancel) return gearDone();
     if (t.id === 'gtell') { t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true')); return; }
-    if (t.dataset.gdel) { if (window.confirm('刪除這台裝置和它的備註？')) { P.removeDevice(t.dataset.gdel); gearDone(); toast('刪掉了'); } return; }
+    if (t.dataset.gdel) { if (window.confirm('刪除這台裝置和它的備註？')) { var gone = P.devices().filter(function (x) { return x.id === t.dataset.gdel; })[0]; if (gone && btMod && gone.via === 'ble') btMod.drop(gone.raw || gone.name); P.removeDevice(t.dataset.gdel); gearDone(); toast('刪掉了'); } return; }
     if (t.dataset.gdrop) { btMod.drop(); renderGear(); glass(); toast('已斷開。手機系統的藍牙配對沒有動'); return; }
     if (t.dataset.gbt) {
       if (!P.enabled('headphones')) return toast('先打開感知和「耳機與裝置」');
