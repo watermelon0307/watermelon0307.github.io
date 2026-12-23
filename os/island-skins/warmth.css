@@ -1,0 +1,21 @@
+/* 靈動島造型「餘溫」：一片薄霧，底下留著一點沒散的暖。白天是霧白、夜裡是深灰藍；整體最安靜，暖光只從下緣透出來 */
+.isk[data-skin="warmth"] {
+  --isk-surface: linear-gradient(180deg, #FDFEFF, #E9EFF5); --isk-ink: #27313D; --isk-ink-2: #3A4654; --isk-dim: #546272; --isk-line: rgba(85, 125, 166, .32);
+  --isk-accent: #456B92; --isk-timer: #96481A; --isk-timer-soft: #F7E2D4; --isk-timer-track: rgba(150, 72, 26, .2); --isk-green: #1B733B; --isk-red: #AE2F27; --isk-red-soft: #F9DFDC;
+  --isk-btn: rgba(84, 110, 140, .14); --isk-bar: rgba(84, 110, 140, .22); --isk-bar-fg: #456B92; --isk-ring-w: 2.4; --isk-focus: #456B92; --isk-hw: #1B2330;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 1.5px 0 #fff; --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 10px 22px -12px rgba(46, 70, 98, .55);
+  --w-ember: rgba(238, 158, 100, .42); --w-mist: rgba(255, 255, 255, .5); --w-drop: rgba(46, 70, 98, .5);
+}
+/* 夜裡，和疊在真的動態島上的精簡版，用同一組深色 */
+.isk[data-skin="warmth"][data-night], .isk[data-skin="warmth"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #333D4D, #222A37); --isk-ink: #E8EDF4; --isk-ink-2: #D3DBE6; --isk-dim: #AFBBCA; --isk-line: rgba(190, 212, 238, .2);
+  --isk-accent: #A9C6E4; --isk-timer: #F3B487; --isk-timer-soft: rgba(243, 180, 135, .18); --isk-timer-track: rgba(243, 180, 135, .22); --isk-green: #7FD79B; --isk-red: #FFA79F; --isk-red-soft: rgba(255, 130, 120, .18);
+  --isk-btn: rgba(190, 212, 238, .15); --isk-bar: rgba(190, 212, 238, .22); --isk-bar-fg: #A9C6E4; --isk-focus: #A9C6E4;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 1px 0 rgba(255, 255, 255, .12);
+  --w-ember: rgba(236, 140, 84, .34); --w-mist: rgba(150, 178, 212, .13); --w-drop: rgba(4, 8, 14, .8);
+}
+/* 餘溫：下緣的暖光 */
+.isk[data-skin="warmth"] .isl::before { content: ""; position: absolute; inset: 0; background: radial-gradient(56% 78% at 50% 122%, var(--w-ember), transparent 72%); }
+/* 霧：外面一圈半透明 */
+.isk[data-skin="warmth"] .bk { box-shadow: 0 0 0 3.5px var(--w-mist), 0 14px 30px -12px var(--w-drop); }
+.isk[data-skin="warmth"] .isl-txt b, .isk[data-skin="warmth"] .isl-big { letter-spacing: .03em; }

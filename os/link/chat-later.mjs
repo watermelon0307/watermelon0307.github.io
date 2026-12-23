@@ -21,7 +21,9 @@ export default function (X) {
     b.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
     b.setAttribute('aria-haspopup', 'menu');
     // 輸入框空著的時候，右邊有一顆常用回覆
-    if (!C.dom.quick) { C.dom.quick = h('button.lkc-quick', { 'aria-label': '常用回覆', onclick: () => quick(C) }, icon('zap', 19)); const box = h('div.lkc-inbox'); C.dom.inp.replaceWith(box); box.append(C.dom.inp, C.dom.quick); }
+    if (!C.dom.quick) { C.dom.quick = h('button.lkc-quick', { 'aria-label': '常用回覆', onclick: () => quick(C) }, icon('zap', 19));
+      if (C.dom.inp.classList.contains('cr-input')) { C.dom.quick.classList.add('stkbtn', 'tpbtn'); C.dom.inp.after(C.dom.quick); }   // 跟著聊天主題：跟私聊輸入列的小按鈕同一種
+      else { const box = h('div.lkc-inbox'); C.dom.inp.replaceWith(box); box.append(C.dom.inp, C.dom.quick); } }
     strip(C); fromCloud(C);
   });
   function menu(C, b) {
@@ -96,7 +98,7 @@ export default function (X) {
         const r = await s.done; if (typeof r !== 'string' || !r) return; const a = [...all()]; if (x) save(a.map((y) => (y.id === x.id ? { ...y, t: r } : y))); else { if (a.length >= 60) return stage.toast('最多 60 則'); save([...a, { id: uuid().slice(0, 8), t: r }]); }
       };
       const move = (i, by) => { const a = [...all()], [x] = a.splice(i, 1); a.splice(i + by, 0, x); save(a); };
-      const more = (e, x, i, n) => stage.menu(e.currentTarget, [{ icon: 'pencil', label: '編輯', run: () => edit(x) }, i > 0 && { icon: 'arrow-up', label: '往上移', run: () => move(i, -1) }, i < n - 1 && { icon: 'arrow-down', label: '往下移', run: () => move(i, 1) }, 
+      const more = (e, x, i, n) => stage.menu(e.currentTarget, [{ icon: 'pencil', label: '編輯', run: () => edit(x) }, i > 0 && { icon: 'arrow-up', label: '往上移', run: () => move(i, -1) }, i < n - 1 && { icon: 'arrow-down', label: '往下移', run: () => move(i, 1) },
         { icon: 'trash', label: '刪除', bad: true, run: () => { const was = all(); save(was.filter((y) => y.id !== x.id)); stage.toast('已刪除', { action: { label: '復原', run: () => save(was) } }); } }]);
       v.right(iconBtn('plus', '新增回覆', () => edit()));
       v.draw(() => { const a = all(); return a.length ? list(a.map((x, i) => row({ key: x.id, title: h('span', x.t.split(/(\{名字\}|\{日期\}|\{時間\})/).filter(Boolean).map((p) => { const k = TOKENS.find((y) => y[0] === p); return k ? h('i.lkc-tok', k[1]) : p; })), wrap: true, tag2: true, chevron: false, onclick: () => edit(x), end: iconBtn('more', '更多', (e) => { e.stopPropagation(); more(e, x, i, a.length); }) }))) : empty({ icon: 'zap', title: '還沒有常用回覆', action: { label: '新增回覆', onclick: () => edit() } }); });

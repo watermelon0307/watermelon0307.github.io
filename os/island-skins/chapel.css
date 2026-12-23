@@ -1,0 +1,23 @@
+/* 靈動島造型「聖堂」：黑白銅版畫的祭壇牌。四角內凹、雙道銀線、底下一排尖拱，角上嵌十字花 */
+.isk[data-skin="chapel"] {
+  --isk-surface: linear-gradient(180deg, #fff, #F1F1F3); --isk-ink: #0E0E0F; --isk-ink-2: #29292B; --isk-dim: #48484C; --isk-line: #1B1B1D;
+  --isk-font: Georgia, "Songti TC", "Songti SC", "Noto Serif TC", serif;
+  --isk-accent: var(--isk-ink); --isk-timer: var(--isk-ink); --isk-timer-soft: var(--isk-ink); --isk-timer-track: #0E0E0F2B; --isk-green: #2A6146; --isk-red: #962A2C; --isk-red-soft: var(--h-gap);
+  --isk-btn: var(--h-gap); --isk-btn-r: 5px; --isk-pill-r: 2px; --isk-bar: var(--isk-timer-track); --isk-bar-fg: var(--isk-timer); --isk-bar-r: 0; --isk-r: 0; --isk-b-r: 0; --isk-av-r: 50% 50% 4px 4px; --isk-ring-w: 2; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: var(--isk-ink); --isk-hw: #17171A;
+  --h-on: #F3F3F4; --h-gap: #fff; --h-drop: #0009;
+  --h-frame: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42' fill='none' stroke='%231B1B1D'><path id='a' d='M7.7.6H34.3a7 7 0 0 0 7 7V34.3a7 7 0 0 0-7 7H7.7a7 7 0 0 0-7-7V7.7a7 7 0 0 0 7-7z' stroke-width='1.2'/><use href='%23a' transform='translate(3 3)scale(.86)' stroke-width='.7'/></svg>");
+}
+.isk[data-skin="chapel"][data-night], .isk[data-skin="chapel"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #232326, #101012); --isk-ink: #F2F2F4; --isk-ink-2: #DADADE; --isk-dim: #B8B8BE; --isk-line: #D2D2D7; --isk-timer-track: #E0E0E433; --isk-green: #A3D9BC; --isk-red: #F7B0AB;
+  --h-on: #0E0E0F; --h-gap: #17171A; --h-drop: #000;
+  --h-frame: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='42' height='42' fill='none' stroke='%23D2D2D7'><path id='a' d='M7.7.6H34.3a7 7 0 0 0 7 7V34.3a7 7 0 0 0-7 7H7.7a7 7 0 0 0-7-7V7.7a7 7 0 0 0 7-7z' stroke-width='1.2'/><use href='%23a' transform='translate(3 3)scale(.86)' stroke-width='.7'/></svg>");
+}
+.isk[data-skin="chapel"] :is(.isl, .isl-b) { --c: #0000 6.7px, #000 7.2px; -webkit-mask: radial-gradient(circle at 0 0, var(--c)) 0 0 / 51% 51%, radial-gradient(circle at 100% 0, var(--c)) 100% 0 / 51% 51%, radial-gradient(circle at 0 100%, var(--c)) 0 100% / 51% 51%, radial-gradient(circle at 100% 100%, var(--c)) 100% 100% / 51% 51%; -webkit-mask-repeat: no-repeat; }
+.isk[data-skin="chapel"] .isl::before, .isk[data-skin="chapel"] .isl-b::before { content: ""; position: absolute; inset: 0; border: 14px solid #0000; border-image: var(--h-frame) 14 / 14px stretch; }
+.isk[data-skin="chapel"] .isl::before { background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='17' height='15' fill='none' stroke='%2388888E' stroke-opacity='.5' stroke-width='.8'><path d='M0 15V10C0 6 4 2.5 8.5.6 13 2.5 17 6 17 10V15M3 15V11C3 8.5 5.5 6 8.5 4.5 11.5 6 14 8.5 14 11V15M8.5 4.5V15'/></svg>") 0 100% / 17px 15px round no-repeat border-box; }
+.isk[data-skin="chapel"] .bk::before { content: ""; position: absolute; inset: 7px; box-shadow: 0 9px 15px -1px var(--h-drop); }
+.isk[data-skin="chapel"] .ft::before, .isk[data-skin="chapel"] .ft::after { content: ""; position: absolute; left: -4px; top: -4px; width: 15px; height: 15px; background: var(--isk-line); -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 26'><path d='M13 0Q19 6 13 13 7 6 13 0zM26 13Q20 19 13 13 20 7 26 13zM13 26Q7 20 13 13 19 20 13 26zM0 13Q6 7 13 13 6 19 0 13z'/></svg>") 0 0 / 100% 100%; }
+.isk[data-skin="chapel"] .ft::after { inset: auto -4px -4px auto; }
+.isk[data-skin="chapel"] .isl.big :is(.isl-av, .isl-cv) { -webkit-mask: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 46 46'><path d='M1 46V21C1 11 11 4 23 0 35 4 45 11 45 21V46z'/></svg>") 0 0 / 100% 100%; border-radius: 0; }
+.isk[data-skin="chapel"] .isl-pill { box-shadow: inset 0 0 0 1px var(--isk-line), inset 0 0 0 3px var(--h-gap), inset 0 0 0 3.6px var(--isk-line); }
+.isk[data-skin="chapel"] :is(.isl-av, .isl-pill.orange) { background: var(--isk-ink); color: var(--h-on) !important; }

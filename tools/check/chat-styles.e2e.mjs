@@ -24,27 +24,36 @@ try {
   const ink = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c-ink').trim());
   const order = () => page.evaluate(() => [...document.querySelectorAll('link')].map((l) => l.dataset.wcs || l.getAttribute('href')));
   await page.goto(url);
-  const ids = await page.evaluate(() => WCS.list.filter((s) => s.css).map((s) => s.id)), sheet = await page.evaluate(() => Object.fromEntries(WCS.list.map((s) => [s.id, s.css === true ? s.id : s.css]))), base = await ink();
+  const ids = await page.evaluate(() => WCS.list.filter((s) => s.css).map((s) => s.id)), sheet = await page.evaluate(() => Object.fromEntries(WCS.list.map((s) => [s.id, s.css === true ? [s.id] : s.own ? [s.css, s.id] : [s.css]])))   /* own：共用版面在前，自己的在後 */, base = await ink();
   assert.deepEqual(hits, [], '預設排版不該下載任何一份獨立的樣式檔');
   // 現選：樣式到了才換，而且插在美術排版後面、其他樣式前面
   await page.evaluate((id) => new Promise((ok) => { WCS.on(ok); WCS.set(id); }), ids[0]);
   assert.equal(await page.evaluate(() => document.documentElement.dataset.chatStyle), ids[0]);
   const picked = await ink(); assert.notEqual(picked, base, '換了排版顏色要跟著換');
-  assert.deepEqual(hits, [sheet[ids[0]]], '只下載選到的那一份');
-  assert.deepEqual(await order(), ['chat-styles.css', 'chat-styles-art.css', sheet[ids[0]], 'chat-err.css'], '疊層順序');
+  assert.deepEqual(hits, sheet[ids[0]], '只下載選到的那一份');
+  assert.deepEqual(await order(), ['chat-styles.css', 'chat-styles-art.css', ...sheet[ids[0]], 'chat-err.css'], '疊層順序');
   // 重新打開：第一個腳本執行時就已經是這個排版的顏色（不會閃一下）
   hits.length = 0; await page.reload();
   assert.equal(await page.evaluate(() => window.first), picked, '畫面出來前就要載好');
-  assert.deepEqual(await order(), ['chat-styles.css', 'chat-styles-art.css', sheet[ids[0]], 'chat-err.css'], '重開之後疊層順序一樣');
-  assert.deepEqual(hits, [sheet[ids[0]]]);
+  assert.deepEqual(await order(), ['chat-styles.css', 'chat-styles-art.css', ...sheet[ids[0]], 'chat-err.css'], '重開之後疊層順序一樣');
+  assert.deepEqual(hits, sheet[ids[0]]);
   // 每一種都載得到，而且彼此的字色、底色不全相同
   for (const id of ids) await page.evaluate((id) => WCS.need(id), id);
-  assert.deepEqual([...hits].sort(), [...new Set(ids.map((x) => sheet[x]))].sort(), '每一份只下載一次');
+  assert.deepEqual([...hits].sort(), [...new Set(ids.flatMap((x) => sheet[x]))].sort(), '每一份只下載一次');
   const looks = await page.evaluate((ids) => ids.map((id) => { document.documentElement.dataset.chatStyle = id; document.documentElement.dataset.chatKit = WCS.list.find((s) => s.id === id).css === true ? id : WCS.list.find((s) => s.id === id).css; const c = getComputedStyle(document.documentElement); return c.getPropertyValue('--cr-bg') + c.getPropertyValue('--cr-mine') + c.getPropertyValue('--c-ink'); }), ids);
   assert.equal(new Set(looks).size, ids.length, '每一種的配色都不同');
+  // 共用版面＋自己一個檔的那幾種：只多載自己那兩份，現選、重開、再換到同組的另一種，都是共用的在前
+  const pair = ids.filter((x) => sheet[x].length === 2); assert.ok(pair.length >= 2);
+  await page.evaluate(() => localStorage.clear()); await page.goto(url); hits.length = 0;
+  await page.evaluate((id) => new Promise((ok) => { WCS.on(ok); WCS.set(id); }), pair[0]); const two = await ink();
+  assert.deepEqual([...hits].sort(), [...sheet[pair[0]]].sort(), '只下載共用版面和自己那一份');
+  assert.deepEqual(await order(), ['chat-styles.css', 'chat-styles-art.css', ...sheet[pair[0]], 'chat-err.css'], '共用版面要排在自己的前面');
+  hits.length = 0; await page.reload(); assert.equal(await page.evaluate(() => window.first), two); assert.deepEqual(hits, sheet[pair[0]]);
+  hits.length = 0; await page.evaluate((id) => new Promise((ok) => { WCS.on(ok); WCS.set(id); }), pair[1]);
+  assert.deepEqual(hits, [pair[1]], '換到同組的另一種只多載它自己'); const o = await order(); assert.ok(o.indexOf(sheet[pair[1]][0]) < o.indexOf(pair[1]) && o.at(-1) === 'chat-err.css', '疊層順序');
   // 抓不到：不會卡住，回到可用的預設配色；網路恢復再選一次就載得到
   await page.evaluate(() => localStorage.clear()); await page.goto(url); broken = true; hits.length = 0;
-  const selected = ids.at(-1), file = sheet[selected];
+  const selected = ids.filter((x) => sheet[x].length === 1).at(-1), [file] = sheet[selected];
   const failedLinks = await page.evaluate((id) => new Promise((ok, fail) => {
     const unsubscribe = WCS.on(() => {
       unsubscribe();
@@ -58,7 +67,7 @@ try {
   assert(!failedLinks.includes(file), '切換失敗後，通知訂閱者不能重複載入同一檔案');
   assert.equal(hits.filter((f) => f === file).length, 1);
   assert.equal(await ink(), base, '抓不到樣式時退回預設配色，字還是看得見');
-  broken = false; assert.equal(await page.evaluate((id) => WCS.need(id), ids.at(-1)), true, '之後會再試一次'); assert.notEqual(await ink(), base);
+  broken = false; assert.equal(await page.evaluate((id) => WCS.need(id), selected), true, '之後會再試一次'); assert.notEqual(await ink(), base);
   assert.equal(hits.filter((f) => f === file).length, 2);
   // The parser-inserted startup link must follow the same rules as late selection.
   broken = true; hits.length = 0;
@@ -95,6 +104,13 @@ try {
   }), [1, true]);
   assert.deepEqual(hits, [file, file]);
   assert.notEqual(await ink(), base);
+  // 共用版面已經載好、只有自己那一份失敗：網路恢復也要補上
+  await page.evaluate(() => localStorage.clear()); await page.goto(url);
+  await page.evaluate((id) => WCS.need(id), pair[1]);
+  broken = true; await page.evaluate((id) => new Promise((ok) => { WCS.on(ok); WCS.set(id); }), pair[0]);
+  broken = false; hits.length = 0;
+  await page.evaluate(() => { window.dispatchEvent(new Event('online')); return WCS.need(WCS.get()); });
+  assert.deepEqual(hits, [pair[0]], '只補失敗的那一份');
   // A stale completion must neither undo nor notify twice about the last choice.
   hits.length = 0;
   const raced = await page.evaluate(async (id) => {
@@ -107,7 +123,7 @@ try {
     return [WCS.get(), document.documentElement.dataset.chatStyle, changes];
   }, ids[0]);
   assert.deepEqual(raced, [ids[0], ids[0], ['warmth', ids[0]]]);
-  assert.deepEqual(hits, [sheet[ids[0]]]);
+  assert.deepEqual(hits, sheet[ids[0]]);
   // Do not bring back a failed style after someone has switched away.
   broken = true; hits.length = 0;
   await page.reload();
@@ -118,6 +134,6 @@ try {
     return document.querySelectorAll('link[data-wcs]').length;
   }), 0);
   assert.equal(await ink(), base);
-  assert.deepEqual(hits, [sheet[ids[0]]]);
+  assert.deepEqual(hits, sheet[ids[0]]);
   console.log('聊天排版載入與恢復共 ' + ids.length + ' 種，通過');
 } finally { await browser.close(); srv.close(); }

@@ -11,11 +11,20 @@
   (document.head || document.documentElement).appendChild(st);
   function cfgFor(who) { var e = FK.equipped(); return who === 'me' ? e.me || null : (e.chars && e.chars[who]) || null; }
   FW.has = function () { var e = FK.equipped(); return !!(e.me || (e.chars && Object.keys(e.chars).length)); };
+  function dark(q) {
+    var x = document.createElement('canvas').getContext('2d'); x.fillStyle = q || '#fff'; x.fillRect(0, 0, 1, 1);
+    var d = x.getImageData(0, 0, 1, 1).data; return d[0] * .3 + d[1] * .59 + d[2] * .11 < 128;
+  }
   function letterAvatar(el) {
     el = el.querySelector(':scope > .in') || el;
     var cs = getComputedStyle(el), c = document.createElement('canvas'); c.width = c.height = 192; var x = c.getContext('2d');
     var bg = cs.backgroundImage && cs.backgroundImage !== 'none' ? null : cs.backgroundColor;
-    if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') x.fillStyle = bg; else { var g = x.createLinearGradient(0, 0, 192, 192); g.addColorStop(0, '#6B5A8A'); g.addColorStop(1, '#30264A'); x.fillStyle = g; }
+    if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') x.fillStyle = bg; else {
+      // 漸層底：用它自己不透明的頭尾兩色；都是半透明的就看字色墊淺底或深底，字才讀得到
+      var own = (String(cs.backgroundImage).match(/(?:rgba?|color)\([^()]*\)/g) || []).filter(function (q) { var al = /^rgba|\//.test(q) ? parseFloat(q.split(/[,\/]/).pop()) : 1; return al > .9; });
+      if (!own.length) own = dark(cs.color) ? ['#F8F9FB', '#DFE3EA'] : ['#6B5A8A', '#30264A'];
+      var g = x.createLinearGradient(0, 0, 192, 192); g.addColorStop(0, own[0]); g.addColorStop(1, own[own.length - 1]); x.fillStyle = g;
+    }
     x.fillRect(0, 0, 192, 192);
     var t = (el.textContent || '').trim(); t = Array.from(t)[0] || '';
     if (t) { x.fillStyle = cs.color || '#fff'; x.font = '700 92px ' + (cs.fontFamily || 'sans-serif'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 96, 102); }
