@@ -35,7 +35,7 @@ html.wk-night[data-chat-style="sprout"],html.wk-night [data-cs-pv="sprout"]{
   --s-y:#121213;--s-y2:#000;--s-g:#0D0D0E;--s-g2:#000;--s-w:#1B1B1C;--s-w2:#000;--s-band:#161617;--s-dot:#38383A;
   --s-l1:#121213;--s-l2:#121213;--s-l3:#121213;--s-l4:#121213;--s-lk:#F2E3B0;
   --s-sky:url("img/sprout-emboss.webp") 0 0/360px;--s-st:#272728;--s-st2:#1F1F20;--s-strip:url("img/sprout-top-night.svg") 0 0 no-repeat;--s-leaf:url("img/sprout-leaf-night.svg");
-  --s-cap:0 0 0 1px #000,0 2px 5px 1px rgba(0,0,0,.45),inset 0 3px 1px -1px rgba(255,255,255,.34),inset 0 -5px 5px -3px rgba(255,255,255,.13);--s-grn:var(--s-cap);--s-wht:var(--s-cap);--s-pill:0 0 0 1px #000,inset 0 2px 1px -1px rgba(255,255,255,.32);--s-dsc:inset 0 2px 1px -1px rgba(255,255,255,.5),0 0 0 1.5px #000;
+  --s-cap:0 0 0 1px #000,0 2px 5px 1px rgba(0,0,0,.45),inset 0 3px 1px -1px rgba(255,255,255,.34),inset 0 7px 5px -4px rgba(255,255,255,.2),inset 0 -5px 5px -3px rgba(255,255,255,.13);--s-grn:var(--s-cap);--s-wht:var(--s-cap);--s-pill:0 0 0 1px #000,inset 0 2px 1px -1px rgba(255,255,255,.32);--s-dsc:inset 0 2px 1px -1px rgba(255,255,255,.5),0 0 0 1.5px #000;
   --s-panel:#242426;--s-psh:0 0 0 1px #1A1A1B,inset 0 2px 1px -1px rgba(255,255,255,.12);--s-rp:#6E3745;--s-tf:#5A4A1E;
 }
 
@@ -136,7 +136,7 @@ html[data-chat-style="sprout"] .cs-story em{display:none}
 html[data-chat-style="sprout"] .cs-story .av.cs-av-l{width:54px;height:54px;border-radius:17px;box-shadow:0 0 0 3px var(--s-w),0 0 0 4px var(--s-w2);background:var(--s-l4);color:var(--c-ink)}
 html[data-chat-style="sprout"] .cs-story:nth-child(3n+1) .av.cs-av-l{background:var(--s-l2)}
 html[data-chat-style="sprout"] .cs-story:nth-child(3n+2) .av.cs-av-l{background:var(--s-l1)}
-html[data-chat-style="sprout"] .cs-story.un .av.cs-av-l{color:var(--c-ink);box-shadow:0 0 0 3px var(--s-w),0 0 0 5px var(--c-badge)}
+html[data-chat-style="sprout"] .cs-story.un .av.cs-av-l{color:var(--c-ink);box-shadow:0 0 0 3px var(--s-w),0 0 0 5px var(--s-pink)}
 html[data-chat-style="sprout"] .cs-story>span:last-child{position:relative;z-index:1;max-width:66px;margin-top:-5px;padding:1px 7px;border-radius:9px;background:var(--s-w);font:400 12.5px/16px var(--c-title)}
 html[data-chat-style="sprout"] .cs-on .wx-pane.wx-pane .wf-tabs{margin-top:12px;gap:7px}
 html[data-chat-style="sprout"] .wx-pane.wx-pane .wf-tabs button{border-radius:18px;background:var(--s-panel);color:var(--c-ink-2);box-shadow:none;font:400 15px/1 var(--c-title)}
@@ -297,6 +297,7 @@ html[data-chat-style="sprout"] .cr-room .cr-row>.cr-av{width:42px!important;heig
 html[data-chat-style="sprout"] .cr-room .cr-row.g-first>.cr-av::before{bottom:calc(100% - 4px)}
 html[data-chat-style="sprout"] .cr-room .cr-row>.cr-av:has(>[style*="display: block"])::before{content:none}
 html[data-chat-style="sprout"] .cr-room .cr-mine>.cr-av::before{transform:scaleX(-1)}
+html[data-chat-style="sprout"] .cr-room .cr-meav::after{background:var(--c-ink);color:var(--c-bg);box-shadow:0 0 0 2px var(--s-w)}
 html[data-chat-style="sprout"] .cr-room .cr-row:not(.g-first)>.cr-av{opacity:0!important;height:1px!important;box-shadow:none}
 html[data-chat-style="sprout"] .cr-room .cr-col{gap:8px!important}
 /* 泡泡：一節一節的膠囊，同一段話用小接頭連著 */
