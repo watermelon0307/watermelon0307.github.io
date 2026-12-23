@@ -88,18 +88,19 @@ function findRisk(node) {
 }
 const unwrapGroup = (n) => { while (n.t === 'group') n = n.a; return n; };
 const partsOf = (n) => { const x = unwrapGroup(n); return x.t === 'seq' ? x.list : [x]; };
+const flat = (n) => partsOf(n).flatMap((p) => { const x = unwrapGroup(p); return x.t === 'seq' ? flat(x) : [x]; });   // 沒有重複的括號只是分組，攤平來看
 const nullable = (n) => (n.t === 'seq' ? n.list.every(nullable) : n.t === 'alt' ? n.list.some(nullable) : n.t === 'loop' ? n.min === 0 || nullable(n.a) : n.t === 'group' ? nullable(n.a) : n.t === 'edge');
 const hasLoop = (n) => (n.t === 'loop' ? n.max > 10 : (n.list || (n.a ? [n.a] : [])).some(hasLoop));
 /** 整個括號只靠一段可長可短的重複撐著，頭尾又沒有固定的字隔開，就能用很多種方式切。 */
 function splittable(body) {
   for (const option of unwrapGroup(body).t === 'alt' ? unwrapGroup(body).list : [body]) {
-    const parts = partsOf(option).filter((p) => p.t !== 'edge');
+    const parts = flat(option).filter((p) => p.t !== 'edge');
     const loops = parts.filter((p) => p.t === 'loop' && p.max > 10);
     if (!loops.length) continue;
     const first = parts[0], last = parts[parts.length - 1];
     for (const l of loops) {
       const chars = l.a, others = parts.filter((p) => p !== l && !nullable(p));
-      if (!others.some((p) => !overlap(headOf(p), headOf(chars)))) { if (overlap(headOf(first), headOf(last)) || parts.length === 1) return true; }
+      if (!others.some((p) => !overlap(headOf(p), headOf(chars)))) { if (!others.length || overlap(headOf(first), headOf(last))) return true; }   // 沒有別的固定字：可有可無的部分消失後，前後兩段就黏在一起
     }
   }
   return false;

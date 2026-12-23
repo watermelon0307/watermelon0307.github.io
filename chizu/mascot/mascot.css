@@ -1,0 +1,30 @@
+/* 芝芝。毛色、線、起司的顏色固定（不跟主題變），夜晚也看得清楚；穿戴用主題的色調。 */
+.mz { --mz-line: #54463a; --mz-fur: #fff4dc; --mz-belly: #fffcf5; --mz-pink: #f7c3c0; --mz-nose: #e58f8c; --mz-white: #fffdf8; --mz-cheese: #ffd05c; --mz-rind: #efab3c; --mz-mark: #e6ad6a; display: block; flex: none; overflow: visible; }
+.mz-face.is-small .mz-eye circle { display: none; }
+.mz-shade { fill: rgba(var(--shadow-ink), .1); }
+.mz.is-flip { transform: scaleX(-1); }
+.mz g { transform-box: view-box; }
+.mz-eye { transform-box: fill-box !important; transform-origin: center; animation: mz-blink 5.2s infinite; }
+@keyframes mz-blink { 0%, 95.4%, 100% { transform: none; } 97.6% { transform: scaleY(.08); } }
+.m-work .mz-eye { animation: none; } .mz-look { animation: mz-look 2.6s var(--ease) infinite alternate; } @keyframes mz-look { 0%, 18% { transform: translateX(-1.1px); } 82%, 100% { transform: translateX(1.1px); } }
+.mz-ear { transform-origin: 14px 20px; } .mz-ear.r { transform-origin: 34px 20px; }
+.m-listen .mz-ear.l { animation: mz-ear 1.4s var(--ease) infinite; } .m-listen .mz-ear.r { animation: mz-ear2 1.4s var(--ease) infinite .12s; }
+@keyframes mz-ear { 0%, 60%, 100% { transform: none; } 30% { transform: rotate(-7deg); } } @keyframes mz-ear2 { 0%, 60%, 100% { transform: none; } 30% { transform: rotate(7deg); } }
+.mz-heart { transform-box: fill-box; transform-origin: center; animation: mz-pop 1.5s var(--ease) infinite; } @keyframes mz-pop { 0%, 100% { transform: scale(.9); } 40% { transform: scale(1.12); } }
+.mz-tail { transform-origin: 84px 104px; animation: mz-tail 3.4s ease-in-out infinite alternate; } @keyframes mz-tail { from { transform: rotate(-3deg); } to { transform: rotate(9deg); } }
+.mz-wave { transform-origin: 80px 84px; animation: mz-wave .5s ease-in-out infinite alternate; } @keyframes mz-wave { from { transform: rotate(-5deg); } to { transform: rotate(13deg); } }
+.mz-up.l { transform-origin: 40px 84px; animation: mz-up .46s ease-in-out infinite alternate; } .mz-up.r { transform-origin: 80px 84px; animation: mz-up2 .46s ease-in-out infinite alternate; } @keyframes mz-up { from { transform: rotate(4deg); } to { transform: rotate(-9deg); } } @keyframes mz-up2 { from { transform: rotate(-4deg); } to { transform: rotate(9deg); } }
+.p-cheer .mz-all { animation: mz-hop .92s var(--ease) infinite; } @keyframes mz-hop { 0%, 100% { transform: none; } 40% { transform: translateY(-5px); } }
+.mz-step { animation: mz-step .52s ease-in-out infinite alternate; } .mz-step.b { animation-direction: alternate-reverse; } @keyframes mz-step { from { transform: none; } to { transform: translateY(-5px); } }
+.p-walk .mz-all { transform-origin: 60px 112px; animation: mz-waddle .52s ease-in-out infinite alternate; } @keyframes mz-waddle { from { transform: rotate(-2.4deg); } to { transform: rotate(2.4deg); } }
+.mz-breath { transform-origin: 62px 111px; animation: mz-breath 3.4s ease-in-out infinite alternate; } @keyframes mz-breath { to { transform: scaleY(1.035); } }
+.mz-z path { animation: mz-z 3.4s ease-in-out infinite; } .mz-z path + path { animation-delay: .7s; } @keyframes mz-z { 0%, 100% { opacity: 0; transform: translateY(5px); } 40%, 70% { opacity: .8; transform: none; } }
+.mz-pen { transform-origin: 82px 86px; animation: mz-pen .7s ease-in-out infinite alternate; } @keyframes mz-pen { from { transform: translate(-6px, .6px); } to { transform: translate(5px, -.4px); } }
+.mz-peek { animation: mz-peek .5s var(--ease) both; } @keyframes mz-peek { from { transform: translateY(40px); } }
+.mz.is-still, .mz.is-still * { animation: none !important; }
+
+.mz-stamp { display: inline-grid; justify-items: center; gap: 4px; font-size: var(--fs-s); color: var(--ink-2); animation: mz-stamp .24s cubic-bezier(.2, 1.4, .4, 1) both; }
+.mz-stamp svg { fill: var(--accent-soft); stroke: var(--accent-line); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .mz-stamp svg path + path { fill: none; stroke: var(--ink); stroke-dasharray: 20; animation: mz-check .3s .16s var(--ease) both; }
+@keyframes mz-stamp { from { opacity: 0; transform: scale(1.5) rotate(-6deg); } } @keyframes mz-check { from { stroke-dashoffset: 20; } to { stroke-dashoffset: 0; } }
+:root[data-motion=off] :is(.mz, .mz *, .mz-stamp, .mz-stamp *) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .mz, .mz *, .mz-stamp, .mz-stamp * { animation: none !important; } }

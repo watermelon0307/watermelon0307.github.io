@@ -14,10 +14,12 @@ export async function loadView(id) {
   const mod = m.load ? await m.load() : await import(new URL('./view.mjs', m.base).href); await css;
   const v = mod.default || mod; views.set(id, v); return v;
 }
+// 舊網址與別名（例 #/ai → #/agents）照樣打得開
+const known = (r) => { if (modules.has(r.id)) return r; for (const m of modules.values()) if (m.alias?.includes(r.id)) return { ...r, id: m.id, hash: '#/' + m.id + r.hash.slice(2 + r.id.length) }; return r; };
 const sizeOf = (w) => (w < 600 ? 'narrow' : w < 960 ? 'mid' : 'wide');
 
 export function Pane({ hash, id = 'main', onHash }) {
-  regSig.value; const r = parseHash(hash || HOME), m = modules.get(r.id), box = useRef(), back = useRef([]), [w, setW] = useState(typeof innerWidth === 'undefined' ? 1200 : innerWidth), [View, setView] = useState(() => views.get(r.id) || null), [err, setErr] = useState(null), shown = useRef(r.id);
+  regSig.value; const r = known(parseHash(hash || HOME)), m = modules.get(r.id), box = useRef(), back = useRef([]), [w, setW] = useState(typeof innerWidth === 'undefined' ? 1200 : innerWidth), [View, setView] = useState(() => views.get(r.id) || null), [err, setErr] = useState(null), shown = useRef(r.id);
   useLayoutEffect(() => { const el = box.current; if (!el) return; setW(el.clientWidth); const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   const [tries, again] = useState(0);
   useEffect(() => { let live = true; setErr(null); const hit = views.get(r.id); if (hit) { shown.current = r.id; setView(() => hit); return; } if (!m) return; const t = setTimeout(() => live && setView(null), 160); loadView(r.id).then((v) => { clearTimeout(t); if (live) { shown.current = r.id; setView(() => v); } }, (e) => { clearTimeout(t); console.error(e); if (live) setErr(e); }); return () => { live = false; clearTimeout(t); }; }, [r.id, !!m, tries]);
