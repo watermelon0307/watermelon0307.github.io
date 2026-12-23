@@ -53,14 +53,14 @@
   window.WarmthFriends = function (W, pane, paint, icon, groups, x) {
     const {esc,svg,I} = x;
     let owner, rooms = [], raw = [], asks = {n:0,talk:0}, offline = false, watch, heartbeat, virtual, generation = 0;
-    let book = null, loading = null, later = 0, off = null, order = null, away = {}, prefs = null, ties = null, tag = '', first = true;
+    let book = null, loading = null, later = 0, off = null, order = null, away = {}, prefs = null, ties = null, tag = '', first = true, blank = false;   // blank：登入了但還沒用過好友，是空的，不是載入中
     const S = {q:'',open:false,on:new Set()};   // 通訊錄的搜尋與篩選
     const sc = pane.firstChild, auth = window.top.YowenID;
     function reset() {
       generation++;
       watch?.stop(); off?.(); off = null; clearTimeout(later);
       clearInterval(heartbeat);
-      owner = null; rooms = []; raw = []; asks = {n:0,talk:0}; offline = false; book = null; loading = null; ties = null; away = {}; prefs = null; tag = ''; first = true;
+      owner = null; rooms = []; raw = []; asks = {n:0,talk:0}; offline = false; book = null; loading = null; ties = null; away = {}; prefs = null; tag = ''; first = true; blank = false;
       S.q = ''; S.open = false; S.on.clear();
       paint(true);
     }
@@ -69,6 +69,7 @@
     const friendsOf = () => book?.friends || [];
     const palOf = id => friendsOf().find(f=>f.id===id);
     /** 重新拿一次通訊錄（好友、標籤、狀態）；伺服器還沒更新就用舊的好友名單，其餘功能先收起來 */
+    const NONE = ['LINK_NO_PROFILE','MISSING'];
     function load() {
       const run = generation;
       return loading ||= import('./social/share.mjs').then(m=>m.contacts()).then(c=>c,async e=>{
@@ -78,7 +79,7 @@
         if (run !== generation) return;
         book = c; if (tag && !c.tags.some(g=>g.id===tag)) tag = '';
         sift(); carry(); paint(false);
-      }).catch(()=>{}).finally(()=>{ if (run === generation) loading = null; });
+      }).catch(e=>{ if (run === generation && !book && NONE.includes(e?.code)) { blank = true; paint(false); } }).finally(()=>{ if (run === generation) loading = null; });
     }
     function soon(ms) { clearTimeout(later); later = setTimeout(load,ms); }
     const keep = () => { if (book && !book.old) store.set('contacts',book); };
@@ -138,12 +139,12 @@
         if (!shellNews()) import('./social/rings.mjs').then(m => m.heard(data.rooms)).catch(() => {});   // 專屬鈴聲（好友組）：免打擾、特別關注、隱藏由 heard() 判斷。外殼的 news.mjs 在跑就由它響
         const strangers = data.requests.strangers?.length || 0;
         asks = {n:data.requests.incoming.length,talk:strangers};
-        offline = false;
+        offline = blank = false;
         paint(false);
         if (first) { first = false; (window.requestIdleCallback || (f=>setTimeout(f,800)))(()=>{ if (generation === run) load(); }); }
       }, e => {
         if (generation !== run) return;
-        offline = !['LINK_NO_PROFILE','MISSING'].includes(e.code);
+        offline = !NONE.includes(e.code); blank = !offline;
         if (!offline || e.code === 'AUTH') { raw = []; rooms = []; asks = {n:0,talk:0}; }
         paint(false);
       });
@@ -336,7 +337,7 @@
         (old ? '' : K.one({at:at('bk-go',{p:'#tags'}),ic:I.tag,t:t('tags'),v:book?.tags.length || ''}) + K.one({at:at('bk-go',{p:'#stars'}),ic:I.star5,t:t('stars'),v:stars.length || ''})) +
         K.one({at:at('hub',{f:'me'}),ic:I.bot,t:t('mine'),v:x.people() || ''}) +
         (old ? '' : K.one({at:at('bk-go',{p:'#buddies'}),ic:I.game,t:t('buddies')})));
-      if (!book && owner) return h+'<p class="wf-wait" role="status">'+t(offline ? 'offline' : 'wait')+'</p>';   // 還不知道有沒有好友，不說「還沒有」
+      if (!book && owner && !blank) return h+'<p class="wf-wait" role="status">'+t(offline ? 'offline' : 'wait')+'</p>';   // 還不知道有沒有好友，不說「還沒有」
       if (!all.length) return h+'<div class="wf-empty"><b>'+t('noPal')+'</b><button type="button" class="wf-go" data-wx="bk-go" data-p="#add">'+t('add')+'</button></div>';
       h += '<h2 class="wf-head">'+t('people')+'<small>'+all.length+'</small></h2>';
       if (stars.length) h += K.sect('★','<span aria-hidden="true">★ </span>'+t('stars'),pals(K,sort(stars)));

@@ -95,4 +95,8 @@ await A.rpc('block', { p_user: F.遙.me.id }); await until(async () => (await li
 // 10 朋友的字沒有進 AI 那邊
 assert.equal(await f.evaluate(() => Object.entries({ ...localStorage }).filter(([k, v]) => !/^(warmth\.(link|acct)|yowen_supabase)/.test(k) && /今晚打副本/.test(v)).map(([k]) => k).join()), '', '好友的訊息只能待在好友功能自己的快取裡');
 assert.deepEqual([A.errors, B.errors], [[], []]);
+// 11 剛註冊、從沒打開過好友的人：通訊錄是空的、可以直接加好友，不是一直載入中；加好友那頁打開就有自己的虹信號
+const N = await account('小滿', null, { fresh: true }); await open(N, { seed }); await N.nav('Main.dc.html'); const nf = N.frame('Main.dc.html'); await nf.waitForSelector('[data-wx-tab="contacts"]:visible', { timeout: 30000 });
+await tab(nf, 'contacts'); await until(async () => /還沒有好友/.test(await pane(nf).innerText()), '空的通訊錄'); assert.ok(!/載入中/.test(await pane(nf).innerText()));
+await pane(nf).locator('.wf-go').click(); await until(() => N.frame('Social.html'), '加好友'); await N.frame('Social.html').waitForSelector('text=我的虹信號'); assert.ok((await N.rpc('hello', {})).handle, '名片自動建好了'); assert.deepEqual(N.errors, []);
 await done(); console.log('contacts: 四個分頁、通訊錄、長按與兩台同步 PASS');

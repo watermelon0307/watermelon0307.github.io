@@ -17,7 +17,8 @@ import { take, give } from './slots.mjs';
 let browser = null;
 export async function launch() { if (!browser) await take(); browser ||= await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }); return browser; }
 export async function done() { await browser?.close(); browser = null; give(); }
-export async function account(nick, avatar) {
+/** fresh：只註冊，還沒用過好友功能（伺服器上沒有好友的個人資料） */
+export async function account(nick, avatar, { fresh = false } = {}) {
   const cred = { email: randomUUID() + '@example.com', password: randomUUID() };
   const session = await (await fetch(API + '/auth/v1/signup', { method: 'POST', headers, body: JSON.stringify({ ...cred, data: { nick } }) })).json();
   if (!session.access_token) throw new Error(JSON.stringify(session));
@@ -26,7 +27,7 @@ export async function account(nick, avatar) {
     const j = await r.json().catch(() => null); if (!r.ok) throw Object.assign(new Error(fn + ': ' + j?.message), { body: j }); return j;
   };
   const rpc = (n, a) => call('warmth_link_' + n, a);
-  return { nick, session, call, rpc, me: await rpc('hello', { p_nick: nick, p_avatar: avatar || null }) };
+  return { nick, session, call, rpc, me: fresh ? null : await rpc('hello', { p_nick: nick, p_avatar: avatar || null }) };
 }
 export async function befriend(a, b) { await a.rpc('request', { p_code: b.me.code, p_note: '嗨' }); const r = await b.rpc('requests'); const q = r.incoming.find((x) => x.from.id === a.me.id); return (await b.rpc('respond', { p_id: q.id, p_accept: true })).room; }
 /** Opens the real shell, signed in as this account. */

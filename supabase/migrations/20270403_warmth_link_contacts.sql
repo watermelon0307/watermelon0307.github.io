@@ -15,6 +15,16 @@ alter table public.warmth_link_profiles
   add column if not exists mood jsonb,
   add column if not exists ask jsonb;
 
+-- 我的編號。跟 0104 一樣，只換掉說明的用詞（還沒用過好友的帳號，網頁一打開就會自動建立）
+create or replace function public.warmth_link__me() returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+declare v uuid;
+begin
+  select id into v from public.warmth_link_profiles where user_id = public.warmth_link__uid();
+  if v is null then raise exception 'LINK_NO_PROFILE: 先打開通訊錄，就能開始加好友'; end if;
+  return v;
+end $$;
+
 -- 換掉或註銷的虹信號保留 30 天，避免馬上被別人拿去冒充
 create table if not exists public.warmth_link_old_handles (
   handle text primary key check (handle = lower(handle)),
@@ -713,7 +723,10 @@ begin
      where r.to_id = me and r.status = 'pending' and not public.warmth_link__is_blocked(me, r.from_id)
      order by r.id desc limit 100) x;
   select coalesce(jsonb_agg(x.j order by x.id desc), '[]'::jsonb) into b from (
-    select r.id, jsonb_build_object('id', r.id, 'to', jsonb_build_object('id', p.id, 'nickname', p.nickname, 'avatar', p.avatar, 'handle', p.handle, 'state', public.warmth_link__state(me, p.id)), 'note', r.note, 'kind', r.kind,
+    select r.id, jsonb_build_object('id', r.id, 'to', case when r.source ->> 'by' = 'match' and r.status <> 'accepted' and not public.warmth_link__is_friend(me, p.id)
+          -- 從同好匹配送出的：對方接受之前，申請的人只看得到匹配時的稱呼，拿不到帳號
+          then jsonb_build_object('id', md5('match' || r.id)::uuid, 'nickname', coalesce(nullif(r.source ->> 'ref', ''), '同好'), 'avatar', null, 'handle', '', 'state', 'pending_out')
+          else jsonb_build_object('id', p.id, 'nickname', p.nickname, 'avatar', p.avatar, 'handle', p.handle, 'state', public.warmth_link__state(me, p.id)) end, 'note', r.note, 'kind', r.kind,
         'source', case when r.source ->> 'by' = 'invite' then r.source - 'ref' else r.source end, 'expires', r.expires_at,
         'notes', (select coalesce(jsonb_agg(jsonb_build_object('mine', n.sender = me, 'body', n.body, 'at', n.at) order by n.id), '[]'::jsonb) from public.warmth_link_request_notes n where n.req = r.id),
         'status', case when r.status = 'declined' then case when r.expires_at > now() then 'pending' else 'expired' end else r.status end, 'at', r.created_at) j   -- 被婉拒不告訴申請的人
