@@ -434,6 +434,7 @@
     partsOf(o) {
       if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
       const r = {}; ['btn', 'sw', 'seg', 'range', 'inp', 'card', 'row', 'tab', 'chip', 'pop', 'av', 'badge'].forEach((k) => { if (typeof o[k] === 'string' && /^[a-z]{2,10}$/.test(o[k])) r[k] = o[k]; });
+      if (typeof o.rad === 'number' && o.rad >= 50 && o.rad <= 150 && o.rad !== 100) r.rad = Math.round(o.rad);   // 卡片圓角（%）
       return Object.keys(r).length ? r : null;
     }
     bubbleSch() {

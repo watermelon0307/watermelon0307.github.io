@@ -45,8 +45,10 @@
   function clean(o) {
     var r = {}; o = o && typeof o === 'object' ? o : {};
     PARTS.forEach(function (p) { var v = o[p.k]; if (typeof v === 'string' && has(p.k, v)) r[p.k] = v; });
+    if (typeof o.rad === 'number' && o.rad >= 50 && o.rad <= 150 && o.rad !== 100) r.rad = Math.round(o.rad);   // 卡片圓角（%，100＝原本）
     return r;
   }
+  function kinds(o) { o = clean(o); delete o.rad; return o; }
   function get() { var o = null; try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; } return clean(o); }
   function empty(o) { return !Object.keys(o).length; }
   function set(o) {
@@ -55,10 +57,10 @@
     try { window.dispatchEvent(new StorageEvent('storage', { key: KEY, newValue: v, storageArea: localStorage })); } catch (e) { sync(); }
     return true;
   }
-  function same(a, b) { return JSON.stringify(clean(a)) === JSON.stringify(clean(b)); }
+  function same(a, b) { return JSON.stringify(kinds(a)) === JSON.stringify(kinds(b)); }   // 只比款式，圓角另外算
   function setOf(o) { for (var i = 0; i < SETS.length; i++) if (same(SETS[i].p, o)) return SETS[i]; return null; }
   /** 一句話：現在是哪一套，或改了幾種 */
-  function describe(o) { var s = setOf(o), n = Object.keys(clean(o)).length; return s ? s.n : '自己搭的 ' + n + ' 種'; }
+  function describe(o) { var s = setOf(o), n = Object.keys(kinds(o)).length, r = clean(o).rad; return !n && r ? '圓角 ' + r + '%' : s ? s.n : '自己搭的 ' + n + ' 種'; }
 
   /* ── 貼標：共用 class＋語意，加上常用頁自己的 class ── */
   var BASE = {
@@ -184,12 +186,23 @@
   /** 把一組款式寫在任何容器上（<html> 或工作室的預覽） */
   function dress(el, o) {
     o = clean(o); PARTS.forEach(function (p) { flag(el, 'data-ywp-' + p.k, o[p.k] || null); });
-    if (el === H) flag(el, 'data-ywp-any', empty(o) ? null : ''); return o;
+    if (el === H) flag(el, 'data-ywp-any', empty(kinds(o)) ? null : ''); return o;
   }
-  var off = false;
+  /** 卡片圓角：把這個色調自己的 --wk-r／--wk-r-sm 乘上倍數；換色調時重算。沒選過就什麼都不寫 */
+  var RV = ['--wk-r', '--wk-r-sm'], radKey = '';
+  function radius() {
+    var r = cur.rad, key = r ? r + '|' + H.className + '|' + (H.getAttribute('data-wos-tone') || '') : ''; if (key === radKey) return; radKey = key;
+    RV.forEach(function (v) { H.style.removeProperty(v); }); if (!r) return;
+    var cs = getComputedStyle(H), a = RV.map(function (v) { return parseFloat(cs.getPropertyValue(v)); });
+    RV.forEach(function (v, i) { if (a[i] >= 0) H.style.setProperty(v, (a[i] * r / 100).toFixed(1) + 'px'); });
+    if (!(a[0] >= 0)) radKey = '';   // 樣式檔還沒到：載好再算一次（下面的 load）
+  }
+  var off = false, ro = null;
   function sync() {
     if (off) return;
-    cur = get(); live = !empty(cur); dress(H, cur);
+    cur = get(); live = !empty(kinds(cur)); dress(H, cur); radius();
+    if (cur.rad && !ro && window.MutationObserver) { ro = new MutationObserver(radius); ro.observe(H, { attributes: true, attributeFilter: ['class', 'data-wos-tone'] }); }
+    else if (!cur.rad && ro) { ro.disconnect(); ro = null; }
     if (live) {
       css(); flag(H, 'data-ywp-page', PAGE_NAME || null);
       if (!mo && window.MutationObserver) { mo = new MutationObserver(soon); mo.observe(D.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-chat-style'] }); }
@@ -201,6 +214,7 @@
   }
   D.addEventListener('input', onInput, true);
   window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === null) sync(); });
+  window.addEventListener('load', function () { if (!off) radius(); });
   window.addEventListener('resize', soon);
   D.addEventListener('wos:shown', soon);
   window.YWParts = { KEY: KEY, PARTS: PARTS, SETS: SETS, get: get, set: set, clean: clean, same: same, setOf: setOf, describe: describe, dress: dress, css: css, scan: scan, ratio: ratio,
