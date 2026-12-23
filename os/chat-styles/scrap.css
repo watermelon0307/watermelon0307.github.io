@@ -204,7 +204,7 @@ html[data-chat-kit="scrap"] .xch-tab.on .xch-pill{background:var(--k-l);color:va
 html[data-chat-kit="scrap"] :is(.xm-banner,.xm-pinbar){top:112px;border-radius:var(--k-r);-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--k-b);box-shadow:var(--k-e)}
 html[data-chat-kit="scrap"] .xm-pinbar.below{top:166px}
 
-html[data-chat-kit="scrap"] .cr-room .cr-list{padding:22px 12px 16px!important}
+html[data-chat-kit="scrap"] .cr-room .cr-list{padding:60px 12px 16px!important}
 html[data-chat-kit="scrap"] .cr-room .xch-bar ~ .cr-list{padding-top:14px!important}
 html[data-chat-kit="scrap"] .cr-room .cr-tail{display:none!important}
 html[data-chat-kit="scrap"] .cr-room .cr-row{align-items:flex-start!important;gap:12px!important;margin-top:9px!important;max-width:86%!important}
