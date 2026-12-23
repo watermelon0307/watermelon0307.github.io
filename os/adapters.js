@@ -45,7 +45,7 @@
 
   // TA 回覆最後的手機動作標記 [[手機 …]]：外殼的 phone-agent.js 負責執行，聊天畫面只顯示其餘的文字
   // 記帳標記 [[記帳 …]]（ledger-agent.js 跳確認卡）、[[查崗 …]]（snoop.js 跳卡片問你）、[[代購 …]]（shop-agent.js 跳確認卡）：聊天畫面都不顯示
-  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|音樂\s+|音乐\s+|查崗|代購|美團|美团|工作區|工作区)[^\]]*\]\]/g; PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）
+  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|付款\s+|音樂\s+|音乐\s+|查崗|代購|美團|美团|工作區|工作区)[^\]]*\]\]/g; PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）
   function noMark(t) { return String(t || '').replace(PHONE_MARK, '').replace(/[ \t]+\n/g, '\n').trim(); }
   // 語音的聲音效果〔輕笑〕、唱的段落〔唱〕…〔/唱〕（外殼的 yw-vfx.js）：泡泡和轉文字裡不顯示括號，唱的段落前後加 ♪
   function vfxShow(t) { var F = null; try { F = window.top.YWVfx || null; } catch (e) { F = null; } return F && F.has(t) ? F.display(t) : t; }
@@ -240,8 +240,8 @@
           if (from === 'npc' && act.packetId) out.pkt = String(act.packetId);   // WARMTH PAY：要到後端領取（24 小時沒領退回）
           var sk0 = from === 'me' ? localMap('skin')[m.id] : null;
           if (sk0 && sk0.skin) { out.skin = sk0.skin; if (sk0.mimg) out.mimg = sk0.mimg; }
-        } else if (ty === 'card' || ty === 'bill') {
-          out = base({ from: 'sys', text: text, icon: 'none', pay: act });   // WARMTH PAY：角色給的卡、記帳建議（chat-menu.js 畫成卡片）
+        } else if (ty === 'card' || ty === 'bill' || ty === 'payreq') {
+          out = base({ from: 'sys', text: text, icon: 'none', pay: act });   // WARMTH PAY：角色給的卡、記帳建議、請你付款（chat-menu.js 畫成卡片）
         } else if (ty === 'photo') {
           out = base({ pic: String(act.url || act.image || ''), picCap: String(act.caption || ''), picGrad: Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null, text: '' });
         } else if (ty === 'poke') {

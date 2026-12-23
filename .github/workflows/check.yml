@@ -68,6 +68,9 @@ jobs:
         run: |
           node tools/percept-test/percept.test.mjs
           node tools/percept-test/percept-wake.test.mjs
+          node tools/percept-test/collect.test.mjs
+          node tools/percept-test/chat-tools.test.mjs
+          node tools/pay-test/pay-ask.test.mjs
           node tools/check/diary-vault.test.mjs
           node tools/work-test/docs.test.mjs
           node tools/check/notes-diary.test.mjs
@@ -248,6 +251,11 @@ jobs:
         run: node tools/work-test/work.e2e.mjs
       - name: 語音效果、唱歌、音樂與一起聽（不放冒名台詞、每句標 AI 生成、沒設定 AI 照實說）
         run: node tools/voice-music-test/voice-music.e2e.mjs
+      - name: 我的裝置與藍牙、定位與當地天氣（先問、座標不留）、AI 付（確認才扣、只扣一次、真錢只到官方頁面）
+        run: |
+          node tools/percept-test/devices.e2e.mjs
+          node tools/percept-test/locate.e2e.mjs
+          node tools/pay-test/pay-ask.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
         run: |
           node tools/proactive-test/interrupt.e2e.mjs
