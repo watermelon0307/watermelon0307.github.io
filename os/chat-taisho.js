@@ -50,6 +50,10 @@
   function hex(a) { return '#' + a.map(function (v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
   function mix(a, b, t) { var x = rgb(a), y = rgb(b); return hex([0, 1, 2].map(function (i) { return x[i] + (y[i] - x[i]) * t; })); }
   function rgba(h, a) { var x = rgb(h); return 'rgba(' + x[0] + ',' + x[1] + ',' + x[2] + ',' + a + ')'; }
+  function lum(h) { var c = rgb(h).map(function (v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+  function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  // 次要文字（時間、狀態）往正文色靠，直到在信紙與底色上都看得清楚
+  function legible(c, ink, grounds) { for (var t = 0; t < 1; t += 0.08) { var m = mix(c, ink, t); if (grounds.every(function (g) { return ratio(m, g) >= 5.4; })) return m; } return ink; }
   function svgUrl(s) { return 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")'; }
   function rnd(n, k) { var x = Math.sin(n * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
   var NS = "xmlns='http://www.w3.org/2000/svg'";
@@ -416,6 +420,7 @@
     }
     o.acc2 = c.acc2;
     if (PACK[k]) Object.assign(o, PACK[k][dk ? 'night' : 'day']);
+    o.muted = legible(o.muted, o.ink, [o.base, o.th]);
     return o;
   }
   function sceneOf(k) { if (PACK[k]) return packScene(k); return C.scene && C.scene !== 'auto' && SCN[C.scene] ? C.scene : CH[k].scene; }
@@ -468,7 +473,7 @@
         '--ts-paper:' + L.base + ';--ts-th:' + L.th + ';--ts-th-ink:' + L.thInk + ';--ts-ink:' + L.ink + ';--ts-muted:' + L.muted + ';--ts-line:' + L.line + ';--ts-acc:' + L.acc + ';--ts-acc2:' + L.acc2 + ';' +
         '--ts-mine:' + L.mine + ';--ts-mine-ink:' + L.mineInk + ';--ts-frame:' + L.frame + ';--ts-bar:' + L.bar + ';--ts-field:' + L.field + ';--ts-sh:' + L.sh + ';--ts-band:' + band + ';' +
         '--ts-seal-c:' + (c.f === 'o' ? mix(c.acc2, '#C02A2A', 0.4) : '#B23A2E') + ';' +
-        '--ts-th-a:' + rgba(L.th, ps ? ps.op : 1) + ';--ts-read-c:' + (pk ? L.acc : 'var(--ts-seal-c)') + ';' +
+        '--ts-th-a:' + rgba(L.th, ps ? ps.op : 1) + ';--ts-read-c:' + (pk ? L.acc : legible(c.f === 'o' ? mix(c.acc2, '#C02A2A', 0.4) : '#B23A2E', L.dark ? '#FFFFFF' : '#2A0C08', [L.base])) + ';' +
         '--ts-pic:' + q(hans(nm ? '附錄・寫真壹枚' : '照片')) + ';--ts-quote:' + q(hans(nm ? '引用・先前的書信' : '引用')) + ';' +
         '--ts-hd-ink:' + (L.dark ? L.ink : mix(c.paper, '#FFFFFF', 0.3)) + ';' +
         '--ts-desk:repeating-linear-gradient(178deg, ' + rgba('#000000', 0.05) + ' 0 2px, transparent 2px 9px), linear-gradient(180deg, ' + mix(L.frame, '#FFFFFF', L.dark ? 0.02 : 0.1) + ', ' + mix(L.frame, '#000', L.dark ? 0.4 : 0.15) + ');' +

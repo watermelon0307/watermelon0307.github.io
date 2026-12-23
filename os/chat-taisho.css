@@ -53,9 +53,9 @@
 .cr-room.ts-on:not(#tsx) .cr-back:active, .cr-room.ts-on:not(#tsx) .cr-call:active, .cr-room.ts-on:not(#tsx) .cr-video:active, .cr-room.ts-on:not(#tsx) .cr-look:active { background: rgba(255, 255, 255, .08) !important; }
 .cr-room.ts-on:not(#tsx) .cr-aff { border-radius: 2px !important; background: rgba(0, 0, 0, .18) !important; box-shadow: inset 0 0 0 1px rgba(184, 149, 90, .55) !important; color: #E3C68C !important; font-family: var(--ts-serif); }
 /* 名字：上面一行讀音，下面一行身分章＋現在在做什麼 */
-.cr-room.ts-on:not(#tsx) .cr-who-n { font: 700 16px/20px var(--ts-serif) !important; letter-spacing: .14em; white-space: nowrap; }
+.cr-room.ts-on:not(#tsx) .cr-who-n { color: var(--ts-hd-ink) !important; font: 700 16px/20px var(--ts-serif) !important; letter-spacing: .14em; white-space: nowrap; }
 .cr-room.ts-on:not(#tsx) .cr-who-n::before { content: var(--ts-kana); display: block; font: 500 9px/12px var(--ts-serif); letter-spacing: .32em; opacity: .72; }
-.cr-room.ts-on:not(#tsx) .cr-who-s { font-family: var(--ts-serif); letter-spacing: .08em; color: var(--ts-hd-ink) !important; opacity: .8; }
+.cr-room.ts-on:not(#tsx) .cr-who-s { font-family: var(--ts-serif); letter-spacing: .08em; color: var(--ts-hd-ink) !important; opacity: .88; }
 .cr-room.ts-on:not(#tsx) .cr-who-s::before { content: var(--ts-rank) "　◆ "; color: #D9BC82; }
 /* 頭像：黃銅細框、方角 */
 .cr-room.ts-on:not(#tsx) .cr-who-av > span:first-child { display: none !important; }
@@ -119,7 +119,12 @@
 .cr-room.ts-on:not(#tsx) .mcard { border-radius: 2px !important; outline: 1px solid var(--ts-line); outline-offset: 3px; }
 .cr-room.ts-on:not(#tsx) :has(> .mcard) { margin: 4px; }
 /* 思路、心裡的話、選項：同一種紙 */
-.cr-room.ts-on:not(#tsx) :is(.xt-body, .xa-body) { border-radius: 2px !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; }
+.cr-room.ts-on:not(#tsx) :is(.xt-body, .xa-body) { color: var(--ts-th-ink) !important; background: var(--ts-th) !important; border-radius: 2px !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; }
+.cr-room.ts-on:not(#tsx) .xz-os.xz-open { border-radius: 2px; border-color: var(--ts-line); background: color-mix(in srgb, var(--ts-th) 72%, transparent) !important; }
+.cr-room.ts-on:not(#tsx) .xz-os-lb { opacity: 1; }
+.cr-room.ts-on:not(#tsx) .xp-stopgen { border-radius: 2px; }
+/* 雙語的原文與譯文也用信紙的字 */
+.cr-room.ts-on:not(#tsx) .xp-bub :is(.xs-orig, .xs-sub, span) { font-family: inherit !important; }
 .cr-room.ts-on:not(#tsx) .xc-opt { border-radius: 1px !important; font-family: var(--ts-serif) !important; box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4px var(--ts-line) !important; }
 .cr-room.ts-on:not(#tsx) .xc-opt:is([aria-pressed="true"], .on) { box-shadow: inset 0 0 0 1px var(--ts-line), inset 0 0 0 3px var(--ts-th), inset 0 0 0 4.5px var(--ts-acc) !important; }
 .cr-room.ts-on:not(#tsx) .xp-pic { box-shadow: 0 0 0 4px var(--ts-th), 0 0 0 5px var(--ts-line), 0 10px 18px -12px var(--ts-sh) !important; }
@@ -132,7 +137,7 @@
 .cr-room.ts-on:not(#tsx) .yvp { border-radius: 1px !important; font-family: var(--ts-serif); background: transparent !important; box-shadow: inset 0 0 0 1px var(--ts-line) !important; }
 .cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="read"]::after, .cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="sent"]::after {
   content: var(--ts-read) !important; display: inline-block; margin-left: 7px; padding: 2px 3px 1px; border-radius: 1px;
-  font: 700 9.5px/1 var(--ts-serif); letter-spacing: .12em; color: var(--ts-seal-c); box-shadow: inset 0 0 0 1px var(--ts-seal-c);
+  font: 700 9.5px/1 var(--ts-serif); letter-spacing: .12em; color: var(--ts-read-c); box-shadow: inset 0 0 0 1px var(--ts-read-c);
   transform: rotate(-6deg); animation: tsStamp .18s cubic-bezier(.2, .9, .3, 1.3) both;
 }
 .cr-room.ts-on:not(#tsx) .cr-mine .cr-meta[data-st="sent"]::after { content: var(--ts-sent) !important; color: var(--ts-muted); box-shadow: inset 0 0 0 1px var(--ts-line); transform: none; animation: none; font-weight: 500; }
@@ -205,7 +210,7 @@ html[data-ts] .cr-sheet:not(#tsx) .cr-tool:active .cr-tool-ic { background: var(
 .cr-room.ts-on:not(#tsx).ts-slow .cr-row.cr-their.in { animation-duration: .8s !important; }
 .cr-room.ts-on:not(#tsx).ts-quick .cr-row.in { animation-duration: .18s !important; }
 @keyframes tsFold { 0% { opacity: 0; transform: perspective(520px) rotateX(-62deg) scaleY(.72); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
-@keyframes tsInkIn { 0% { opacity: 0; filter: blur(3px); } 100% { opacity: 1; filter: none; } }
+@keyframes tsInkIn { 0% { opacity: 0; transform: translate3d(0, 3px, 0); } 100% { opacity: 1; transform: none; } }
 @keyframes tsFade { from { opacity: 0; } to { opacity: 1; } }
 .cr-room.ts-on:not(#tsx).ts-still::before { animation: none !important; }
 .cr-room.ts-on:not(#tsx).ts-still .cr-row.in { animation: tsFade .2s both !important; }
