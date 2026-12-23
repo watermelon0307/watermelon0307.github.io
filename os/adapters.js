@@ -2465,40 +2465,13 @@
 
   // ============================================================
   // 介面工作室：套用時把主題送到主畫面桌布、聊天室與全部畫面的字體（os/look-kit.js 的 apply）；
-  // 組件工具從這裡進去（分頁列尾巴的捷徑）。圖示、鍵盤已經是工作室自己的分頁（Studio.dc.html#icons／#keyboard），不再另外加入口
+  // 組件編輯器、圖示、鍵盤都在工作室自己的畫面裡（「更多」與「主畫面」），這裡不另外加入口
   // ============================================================
   var SKIN_KEY = 'warmth.os.skin';
   W.adapt('Studio', function (inst) {
     var root = W.root();
     if (!root) return;
     W.refresh();
-
-    // 快速美化的分頁列後面加上「組件」（完整的編輯器，打開後按返回回到這裡）
-    var GO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
-    var EXTRA = [['Components', '組件', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v6M13.5 16.5h6']];
-    function tabRow() {
-      var b = Array.prototype.filter.call(root.querySelectorAll('button'), function (x) { return (x.textContent || '').trim() === '配色'; })[0];
-      return b ? b.parentElement : null;
-    }
-    var add = debounce(function () {
-      var row = tabRow();
-      var quick = !!row && Array.prototype.some.call(row.children, function (x) { return (x.textContent || '').trim() === '聊天室'; });
-      if (row && quick && !row.querySelector('.wos-xtab')) {
-        var ref = row.querySelector('button:not(.wos-xtab)');
-        EXTRA.forEach(function (x) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = (ref ? ref.className + ' ' : '') + 'wos-xtab';
-          btn.setAttribute('aria-label', '打開' + x[1] + '編輯器');
-          btn.style.cssText = (ref ? ref.getAttribute('style') || '' : '') + ';display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex:none;color:#DCE6FF;background:linear-gradient(110deg,rgba(255,159,207,.16),rgba(157,140,255,.16));box-shadow:inset 0 0 0 1px rgba(220,210,255,.22)';
-          btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + x[2] + '"/></svg><span>' + x[1] + '</span>' + GO;
-          btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); W.go(x[0], btn); });
-          row.appendChild(btn);
-        });
-      }
-    }, 60);
-    new MutationObserver(add).observe(root, { childList: true, subtree: true });
-    add();
   });
 
   // ============================================================

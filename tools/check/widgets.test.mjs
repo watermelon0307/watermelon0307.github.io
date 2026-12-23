@@ -106,6 +106,86 @@ test('unrecognized, overfull, duplicate or malformed saved versions are not rewr
   assert.equal(f.db.get('SELECT value FROM settings WHERE key=?',key).value,'{"partial":');
 });
 
+
+test('independent changes merge and only an explicitly accepted draft can be saved',t=>{
+  const f=fixture(t)
+  const clock=item('clock','s'),month=item('month','s'),tasks=item('tasks'),agenda=item('agenda')
+  const file=item('files'),stage=item('stage')
+  const base=f.read('d1').board
+  assert.deepEqual(base.items,[clock,month,agenda,tasks])
+  f.write(grant('tasks'))
+  const mine=[month,clock,agenda,item('tasks','l'),file]
+  const saved=[clock,item('month','m'),tasks,agenda,stage]
+  const frozen=structuredClone([base.items,mine,saved])
+  const latest=f.write(layout(saved)).board
+  const alerts=f.state.alerts
+  const plan=core.combine(base.items,mine,saved)
+  assert.deepEqual(plan,{items:[item('month','m'),clock,item('tasks','l'),agenda,stage,file],conflicts:[],order:false})
+  assert.deepEqual([base.items,mine,saved],frozen)
+  assert.equal(f.state.alerts,alerts)
+  assert.deepEqual(f.read('d1').board,latest)
+  const accept={...layout(plan.items,latest.revision),before:latest.items}
+  assert.throws(()=>f.write({...accept,before:mine}),/board_changed/)
+  assert.throws(()=>f.write({...accept,before:undefined}),/invalid_widget/)
+  assert.throws(()=>f.write({...accept,enable:true}),/invalid_widget/)
+  assert.deepEqual(f.read().board,latest)
+  const first=f.write(accept)
+  assert.deepEqual(first.data,{})
+  assert.equal(first.allowed.tasks,true)
+  assert.equal(first.allowed.files,false)
+  assert.equal(first.allowed.stage,false)
+  assert.deepEqual(f.reopen().read().board,{id:'d1',revision:2,items:plan.items})
+  assert.throws(()=>f.write(accept),/board_changed/)
+  assert.equal(f.state.alerts,alerts+1)
+  assert.equal(f.read('d2').board.revision,0)
+  assert.equal(f.store.size,1)
+})
+
+test('size, removal, position and new-card conflicts stay undecided until resolved individually',()=>{
+  const a=item('clock'),b=item('agenda'),c=item('tasks'),d=item('files')
+  const left=[b,item('clock','s'),item('files','s')],right=[item('clock','l'),item('tasks','s'),d]
+  const base=[a,b,c]
+  const result=core.combine(base,left,right)
+  assert.deepEqual(result.conflicts.map(x=>x.kind),['clock','tasks','agenda','files'])
+  assert.deepEqual(result.conflicts.find(x=>x.kind==='agenda'),{kind:'agenda',draft:'m',saved:null})
+  assert.equal(result.items,null)
+  const picks={clock:'draft',tasks:'saved',agenda:'saved'}
+  assert.equal(core.combine(base,left,right,picks).items,null)
+  assert.deepEqual(core.combine(base,left,right,{...picks,files:'draft'}).items,
+    [item('clock','s'),item('tasks','s'),item('files','s')])
+  for(const name of ['draft','saved']){
+    const choices=Object.fromEntries(result.conflicts.map(x=>[x.kind,name]))
+    assert.deepEqual(core.combine(base,left,right,choices).items,name==='draft'?left:right)
+  }
+  assert.deepEqual(core.combine([a,b],[b],[a]).items,[])
+  assert.deepEqual(core.combine([a,b],[a,b,c],[a,b,d]).items,[a,b,d,c])
+  assert.deepEqual(core.combine([a,b,c],[a,c],[a,c]).items,[a,c])
+  assert.deepEqual(core.combine([],[],[]).items,[])
+  for(const bad of [[],null,{size:'draft'},{clock:'resize'},{order:'unknown'},JSON.parse('{"__proto__":"draft"}')])
+    assert.throws(()=>core.combine([],[],[],bad),/invalid_widget/)
+  assert.throws(()=>core.combine([a,a],[],[]),/invalid_widget/)
+  assert.throws(()=>core.combine([],[{...a,body:'private'}],[]),/invalid_widget/)
+})
+test('crossed moves, incompatible insertions and stable orders',()=>{
+  const a=item('clock'),b=item('month'),c=item('tasks'),d=item('files')
+  const orig=[a,b,c],mine=[b,a,c,d],latest=[a,c,b]
+  const conflict=core.combine(orig,mine,latest)
+  assert.equal(conflict.items,null)
+  assert.equal(conflict.order,true)
+  assert.deepEqual(core.combine(orig,mine,latest,{order:'draft'}).items,mine)
+  assert.deepEqual(core.combine(orig,mine,latest,{order:'saved'}).items,[...latest,d])
+  assert.equal(core.combine([], [a,b],[b,a]).order,true)
+  function all(items){
+    return [[],...items.flatMap(x=>all(items.filter(y=>x!==y)).map(tail=>[x,...tail]))]
+  }
+  const variants=all([a,b,c,d])
+  for(const original of variants)for(const changed of variants){
+    assert.deepEqual(core.combine(original,changed,original).items,changed)
+    assert.deepEqual(core.combine(original,original,changed).items,changed)
+    assert.deepEqual(core.combine(original,changed,changed).items,changed)
+  }
+})
+
 test('explicit grants are account, desk and device specific, with compare-on-write and fail-closed storage',t=>{
   const f=fixture(t);
   f.db.run('INSERT INTO todos VALUES(?,?,?,?,?,?)','A','Private',22,'body',20,null);

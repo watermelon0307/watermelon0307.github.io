@@ -149,6 +149,12 @@ html.wos-wide #lkroot .lk-sheet { left: max(0px, (100% - 560px) / 2); right: max
 #lkroot .lk-topics button[data-book=remove] { color:var(--bad); min-height:44px; padding:6px 12px; }
 #lkroot .lk-practice .lk-acts > button { min-height: 46px; padding: 8px 6px; height: auto; line-height: 1.4; white-space: normal; }
 #lkroot .lk-practice .lk-acts > button:disabled { opacity: .55; }
+#lkroot .lk-questions { outline: none; min-width: 0; overflow-wrap: anywhere; }
+#lkroot .lk-q-field { display: grid; grid-template-columns: minmax(0,1fr); gap: 6px; margin: 14px 0; }
+#lkroot .lk-q-field b { font-size: 14px; line-height: 1.5; }
+#lkroot .lk-q-field .wk-input { width: 100%; min-height: 76px; resize: vertical; padding: 12px 14px; line-height: 1.45; overflow-wrap: anywhere; }
+#lkroot .lk-q-field small { text-align: end; margin: 0; }
+#lkroot .lk-questions .lk-acts button { min-width: 0; white-space: normal; min-height: 44px; }
 #lkroot .lk-practice .wk-input { font-size: 16px; text-overflow: ellipsis; }
 #lkroot .lk-practice .lk-book { display: flex; gap: 10px; min-height: 48px; align-items: center; font-size: 14px; }
 #lkroot .lk-practice .lk-book input { appearance: auto; width: 20px; height: 20px; margin-left: 3px; accent-color: var(--acc); }

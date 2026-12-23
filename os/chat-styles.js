@@ -154,30 +154,49 @@
     { id: 'mono', n: ['黑白', '黑白', 'モノクロ', '흑백', 'Monochrome'], s: ['黑白液態玻璃 · 顆粒、細斜紋與黑色膠囊', '黑白液态玻璃 · 颗粒、细斜纹与黑色胶囊', 'モノクロのガラス · 粒子と細い斜線', '흑백 유리 · 입자와 가는 사선', 'Mono glass · grain, fine hatching, black pills'], art: true,
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
+    // 2026-12-23 第二批（照使用者給的七張參考圖的感覺重新創作）：css: 'syrup' 的兩種共用 os/chat-styles/syrup.css，只換配色
+    { id: 'riso', n: ['藍印', '蓝印', 'ブルー印刷', '블루 프린트', 'Blue Riso'], s: ['孔版印刷 · 網點、撕紙與歪貼的紙條', '孔版印刷 · 网点、撕纸与歪贴的纸条', 'リソグラフ · 網点、ちぎり紙、斜めのラベル', '리소 인쇄 · 망점, 찢은 종이, 비뚤한 라벨', 'Riso print · halftone, torn paper, skewed labels'], art: true, css: true, fresh: true,
+      nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
+    { id: 'ribbon', n: ['緞帶', '缎带', 'リボン', '리본', 'Ribbon'], s: ['淡藍布紋 · 蝴蝶結、立體小圓鈕與虛線名牌', '淡蓝布纹 · 蝴蝶结、立体小圆钮与虚线名牌', '水色の布 · リボンと小さな丸ボタン', '하늘색 천 · 리본과 동그란 버튼', 'Pale blue cloth · bows, puffy buttons, dashed tags'], art: true, css: true, fresh: true,
+      nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
+    { id: 'tide', n: ['水影', '水影', '水かげ', '물그림자', 'Water Light'], s: ['水光封面 · 兩個人的名片與帶尾巴的泡泡', '水光封面 · 两个人的名片与带尾巴的泡泡', '水面のカバー · ふたりの名刺としっぽの吹き出し', '물빛 커버 · 둘의 명함과 꼬리 말풍선', 'Water-light cover · a card for two, tailed bubbles'], art: true, css: true, fresh: true,
+      nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true, stories: true },
+    { id: 'syrup', n: ['滴糖・莓', '滴糖・莓', 'とろりベリー', '딸기 시럽', 'Berry Drip'], s: ['莓果糖漿往下滴 · 圓點紙與粗線小方框', '莓果糖浆往下滴 · 圆点纸与粗线小方框', 'いちごシロップ · 水玉と太い線の四角', '흘러내리는 딸기 시럽 · 물방울과 굵은 선 상자', 'Dripping berry syrup · dots and bold little boxes'], art: true, css: true, fresh: true,
+      nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
+    { id: 'syrupmint', n: ['滴糖・薄荷', '滴糖・薄荷', 'とろりミント', '민트 시럽', 'Mint Drip'], s: ['薄荷糖漿配可可 · 圓點紙與粗線小方框', '薄荷糖浆配可可 · 圆点纸与粗线小方框', 'ミントとココア · 水玉と太い線の四角', '민트 시럽과 코코아 · 물방울과 굵은 선 상자', 'Mint syrup and cocoa · dots and bold little boxes'], art: true, css: 'syrup', fresh: true,
+      nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
+    { id: 'onyx', n: ['黑糖', '黑糖', '黒飴', '흑사탕', 'Black Candy'], s: ['留白 · 黑色糖果泡泡、浮起的頭像與一點粉', '留白 · 黑色糖果泡泡、浮起的头像与一点粉', '余白 · 黒い飴の吹き出しとひとさじのピンク', '여백 · 검은 사탕 말풍선과 분홍 한 점', 'White space · black candy bubbles, a touch of pink'], art: true, css: true, fresh: true,
+      nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
+      title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
     // 美化主題（2026-12-22，照使用者給的風格方向做的原創版）：樣式檔選到才載入，不拖慢其他人的開頁。
     // css: true 的檔名就是代號；css: 'scene' 的四種共用 os/chat-styles/scene.css，只換照片與配色
-    { id: 'curtain', n: ['窗紗', '窗纱', 'レースの窓', '창가 커튼', 'Sheer Curtain'], s: ['黑白房間 · 霧面玻璃與淡粉泡泡', '黑白房间 · 雾面玻璃与淡粉泡泡', 'モノクロの部屋 · すりガラスと淡いピンク', '흑백 방 · 간유리와 연분홍 말풍선', 'Mono room · frosted glass, blush bubbles'], art: true, css: 'scene', fresh: true,
+    { id: 'curtain', n: ['窗紗', '窗纱', 'レースの窓', '창가 커튼', 'Sheer Curtain'], s: ['黑白房間 · 霧面玻璃與淡粉泡泡', '黑白房间 · 雾面玻璃与淡粉泡泡', 'モノクロの部屋 · すりガラスと淡いピンク', '흑백 방 · 간유리와 연분홍 말풍선', 'Mono room · frosted glass, blush bubbles'], art: true, css: 'scene',
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'snow', n: ['雪站', '雪站', '雪の駅', '눈 내린 역', 'Snow Station'], s: ['雪後的月台 · 霧面玻璃與晴空藍', '雪后的月台 · 雾面玻璃与晴空蓝', '雪のホーム · すりガラスと空色', '눈 쌓인 승강장 · 간유리와 하늘색', 'Snowy platform · frosted glass, sky blue'], art: true, css: 'scene', fresh: true,
+    { id: 'snow', n: ['雪站', '雪站', '雪の駅', '눈 내린 역', 'Snow Station'], s: ['雪後的月台 · 霧面玻璃與晴空藍', '雪后的月台 · 雾面玻璃与晴空蓝', '雪のホーム · すりガラスと空色', '눈 쌓인 승강장 · 간유리와 하늘색', 'Snowy platform · frosted glass, sky blue'], art: true, css: 'scene',
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'street', n: ['夜街', '夜街', '夜の通り', '밤거리', 'Night Street'], s: ['打烊前的街角 · 灰玻璃與可可色', '打烊前的街角 · 灰玻璃与可可色', '閉店前の街角 · グレーのガラスとココア', '문 닫기 전 길모퉁이 · 회색 유리와 코코아', 'Street corner · smoked glass, cocoa'], art: true, css: 'scene', fresh: true,
+    { id: 'street', n: ['夜街', '夜街', '夜の通り', '밤거리', 'Night Street'], s: ['打烊前的街角 · 灰玻璃與可可色', '打烊前的街角 · 灰玻璃与可可色', '閉店前の街角 · グレーのガラスとココア', '문 닫기 전 길모퉁이 · 회색 유리와 코코아', 'Street corner · smoked glass, cocoa'], art: true, css: 'scene',
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'grove', n: ['綠影', '绿影', 'みどりの影', '초록 그림자', 'Green Shade'], s: ['水面與葉影 · 灰玻璃與鼠尾草綠', '水面与叶影 · 灰玻璃与鼠尾草绿', '水面と葉影 · グレーのガラスとセージ', '수면과 잎 그림자 · 회색 유리와 세이지', 'Water and leaves · smoked glass, sage'], art: true, css: 'scene', fresh: true,
+    { id: 'grove', n: ['綠影', '绿影', 'みどりの影', '초록 그림자', 'Green Shade'], s: ['水面與葉影 · 灰玻璃與鼠尾草綠', '水面与叶影 · 灰玻璃与鼠尾草绿', '水面と葉影 · グレーのガラスとセージ', '수면과 잎 그림자 · 회색 유리와 세이지', 'Water and leaves · smoked glass, sage'], art: true, css: 'scene',
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'chapel', n: ['聖堂', '圣堂', '聖堂', '예배당', 'Chapel'], s: ['黑白哥德 · 尖拱、羽翼與銀色十字', '黑白哥特 · 尖拱、羽翼与银色十字', 'モノクロゴシック · 尖塔アーチと翼', '흑백 고딕 · 첨탑 아치와 날개', 'Mono gothic · arches, wings, silver crosses'], art: true, css: true, fresh: true,
+    { id: 'chapel', n: ['聖堂', '圣堂', '聖堂', '예배당', 'Chapel'], s: ['黑白哥德 · 尖拱、羽翼與銀色十字', '黑白哥特 · 尖拱、羽翼与银色十字', 'モノクロゴシック · 尖塔アーチと翼', '흑백 고딕 · 첨탑 아치와 날개', 'Mono gothic · arches, wings, silver crosses'], art: true, css: true,
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true, stories: true },
-    { id: 'custard', n: ['奶油', '奶油', 'カスタード', '커스터드', 'Custard'], s: ['奶油底手寫字 · 淡藍、淡粉與切角泡泡', '奶油底手写字 · 淡蓝、淡粉与切角泡泡', 'クリーム地に手書き · 水色とピンク', '크림 바탕 손글씨 · 하늘색과 분홍', 'Cream and handwriting · baby blue, pink'], art: true, css: true, fresh: true,
+    { id: 'custard', n: ['奶油', '奶油', 'カスタード', '커스터드', 'Custard'], s: ['奶油底手寫字 · 淡藍、淡粉與切角泡泡', '奶油底手写字 · 淡蓝、淡粉与切角泡泡', 'クリーム地に手書き · 水色とピンク', '크림 바탕 손글씨 · 하늘색과 분홍', 'Cream and handwriting · baby blue, pink'], art: true, css: true,
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'pocket', n: ['掌機', '掌机', 'ポケット通信', '포켓 채팅', 'Pocket Chat'], s: ['像素掌機聊天室 · 名字標籤與橫線紙', '像素掌机聊天室 · 名字标签与横线纸', 'ドットの携帯機 · 名札と罫線', '도트 게임기 채팅방 · 이름표와 줄노트', 'Handheld pixel chat · name tags, ruled paper'], art: true, css: true, fresh: true,
+    { id: 'pocket', n: ['掌機', '掌机', 'ポケット通信', '포켓 채팅', 'Pocket Chat'], s: ['像素掌機聊天室 · 名字標籤與橫線紙', '像素掌机聊天室 · 名字标签与横线纸', 'ドットの携帯機 · 名札と罫線', '도트 게임기 채팅방 · 이름표와 줄노트', 'Handheld pixel chat · name tags, ruled paper'], art: true, css: true,
       nav: { kind: 'bar', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
-    { id: 'soda', n: ['汽水', '汽水', 'ソーダ', '소다', 'Soda Pop'], s: ['薄荷果凍 · 亮面按鈕、星星與小夥伴', '薄荷果冻 · 亮面按钮、星星与小伙伴', 'ミントゼリー · つやつやボタンと小さな仲間', '민트 젤리 · 반짝 버튼과 꼬마 친구들', 'Mint jelly · glossy buttons, tiny friends'], art: true, css: true, fresh: true,
+    { id: 'soda', n: ['汽水', '汽水', 'ソーダ', '소다', 'Soda Pop'], s: ['薄荷果凍 · 亮面按鈕、星星與冰品剪紙', '薄荷果冻 · 亮面按钮、星星与冰品剪纸', 'ミントゼリー · つやつやボタンと氷菓の切り絵', '민트 젤리 · 반짝 버튼과 종이로 오린 빙과', 'Mint jelly · glossy buttons, cut-paper treats'], art: true, css: true,
       nav: { kind: 'float', labels: true, tabs: [['inbox', 'chats', 'chat'], ['hub', 'hub', 'hub'], ['contacts', 'contacts', 'people'], ['discover', 'discover', 'compass'], ['me', 'me', 'me']] },
       title: { inbox: 'chats', contacts: 'contacts', discover: 'discover', me: 'me' }, head: 'title', chips: true },
     { id: 'green', n: ['綠泡泡', '绿泡泡', 'グリーンバブル', '그린 버블', 'Green Bubble'], s: ['微信式排版', '微信式排版', 'WeChat 風', 'WeChat 스타일', 'WeChat style'],
@@ -219,20 +238,36 @@
   var BASE = (document.currentScript && document.currentScript.src || 'chat-styles.js').replace(/chat-styles\.js.*$/, 'chat-styles/'), sheets = {};
   function sheetOf(id) { var c = BY[id] && BY[id].css; return c === true ? id : c || ''; }   // 這種排版的樣式檔叫什麼（沒有自己的檔就是空字串）
   function ready(id) { var f = sheetOf(id); return !f || sheets[f] === 1; }
+  // 初次開頁的 link 由解析器建立。先在文件捕捉它的結果，仍讓樣式擋住
+  // 後面第一個腳本。選單後加的 link 則直接聽自己的結果。
+  function watch(f, link) {
+    var host = link || document;
+    return (sheets[f] = new Promise(function (done) {
+      function finish(e) {
+        var el = e.target;
+        if (!link && (el.tagName !== 'LINK' || el.getAttribute('data-wcs') !== f)) return;
+        host.removeEventListener('load', finish, true);
+        host.removeEventListener('error', finish, true);
+        if (e.type === 'load') { sheets[f] = 1; done(true); }
+        else { el.remove(); delete sheets[f]; done(false); }
+      }
+      host.addEventListener('load', finish, true);
+      host.addEventListener('error', finish, true);
+    }));
+  }
   function need(id) {
     var f = sheetOf(id);
     if (ready(id)) return Promise.resolve(true);
     if (sheets[f]) return sheets[f];
-    return (sheets[f] = new Promise(function (done) {
-      var l = document.createElement('link'), after = null;
-      l.rel = 'stylesheet'; l.href = BASE + f + '.css'; l.setAttribute('data-wcs', f);
-      l.onload = function () { sheets[f] = 1; done(true); };
-      l.onerror = function () { l.remove(); delete sheets[f]; done(false); };   // 離線又沒快取過：下次再試
-      document.querySelectorAll('link[data-wcs], link[href^="chat-styles-art.css"]').forEach(function (x) { after = x; });
-      if (after) after.parentNode.insertBefore(l, after.nextSibling); else document.head.appendChild(l);
-    }));
+    var l = document.createElement('link'), after = null;
+    l.rel = 'stylesheet'; l.href = BASE + f + '.css'; l.setAttribute('data-wcs', f);
+    var pending = watch(f, l);
+    document.querySelectorAll('link[data-wcs], link[href^="chat-styles-art.css"]').forEach(function (x) { after = x; });
+    if (after) after.parentNode.insertBefore(l, after.nextSibling); else document.head.appendChild(l);
+    return pending;
   }
-  function needAll() { S.forEach(function (s) { need(s.id); }); }
+  // 選單開著時，變更通知也會重畫預覽。不要把這次重畫當成使用者重試。
+  function needAll() { if (!notifying) S.forEach(function (s) { need(s.id); }); }
 
   // ---------- 目前的選擇 ----------
   function get() {
@@ -246,24 +281,42 @@
     if (R.getAttribute('data-chat-lang') !== lang()) R.setAttribute('data-chat-lang', lang());
     return id;
   }
-  var subs = [];
-  function emit() { var id = apply(); need(id); subs.slice().forEach(function (fn) { try { fn(id); } catch (e) { /* 略過 */ } }); try { window.dispatchEvent(new CustomEvent('wcs:change', { detail: { id: id } })); } catch (e) { /* 略過 */ } }
+  var subs = [], notifying = false, selection = 0;
+  function emit() {
+    var id = apply(), previous = notifying;
+    notifying = true;
+    try {
+      subs.slice().forEach(function (fn) { try { fn(id); } catch (e) { /* 略過 */ } });
+      window.dispatchEvent(new CustomEvent('wcs:change', { detail: { id: id } }));
+    } catch (e) { /* 略過 */ }
+    finally { notifying = previous; }
+  }
+  function refresh() { need(get()); emit(); }
+  function retry() {
+    var id = get(), f = sheetOf(id);
+    if (!f || sheets[f]) return;
+    var turn = ++selection;
+    need(id).then(function (ok) { if (ok && turn === selection && get() === id) emit(); });
+  }
   function set(id) {
     if (!BY[id]) return false;
-    if (id === get()) return true;
+    if (id === get()) { retry(); return true; }
     if (!prefs.setLayout(id)) return false;
-    if (ready(id)) emit(); else need(id).then(function () { if (get() === id) emit(); });   // 樣式到了才換，不會先看到沒穿衣服的版面
+    var turn = ++selection;
+    if (ready(id)) emit();
+    else need(id).then(function () { if (turn === selection && get() === id) emit(); });
     return true;
   }
   (function () {
     var id = apply();
     if (ready(id)) return;
     if (document.readyState !== 'loading' || !document.currentScript) { need(id); return; }
-    var f = sheetOf(id); sheets[f] = 1;
+    var f = sheetOf(id); watch(f);
     document.write('<link rel="stylesheet" data-wcs="' + f + '" href="' + BASE + f + '.css">');
   })();
-  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === 'warmth.lang' || e.key === null) emit(); });
-  document.addEventListener('warmth:lang', emit);
+  window.addEventListener('storage', function (e) { if (e.key === KEY || e.key === 'warmth.lang' || e.key === null) refresh(); });
+  document.addEventListener('warmth:lang', refresh);
+  window.addEventListener('online', retry);
 
   // ---------- 圖示（餘溫自己的線條圖示，24 格、1.6 線寬） ----------
   var IC = {
@@ -438,7 +491,12 @@
     }
     function act(a, b) {
       if (a === 'th-cs-seg') { seg = b.getAttribute('data-p') === 'theme' ? 'theme' : 'layout'; return 'seg'; }
-      if (a === 'th-cs-style') { var id = b.getAttribute('data-p'); if (BY[id] && id !== get()) { set(id); return 'style'; } return 'none'; }
+      if (a === 'th-cs-style') {
+        var id = b.getAttribute('data-p');
+        if (!BY[id]) return 'none';
+        if (id === get()) { retry(); return 'none'; }
+        return set(id) ? 'style' : 'none';
+      }
       return '';
     }
     return { id: get, style: st, head: head, inbox: inbox, pane: pane, nav: nav, navBuild: navBuild, gallery: gallery, act: act, resetSeg: function () { seg = ''; }, t: t };

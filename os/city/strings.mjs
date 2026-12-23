@@ -1,5 +1,47 @@
 import {t as base,lang} from '../voyage/strings.mjs';
 const rows=`
+月臺花園|月台花园|ホームの花園|승강장 정원|Platform garden
+我種的花|我种的花|自分の花|내가 심은 꽃|My flowers
+曙光鈴|曙光铃|朝の鈴|새벽종|Dawn bell
+金星菊|金星菊|星の菊|금별국화|Star daisy
+薄暮鳶尾|薄暮鸢尾|宵のアヤメ|저녁붓꽃|Dusk iris
+確認種下|确认种下|この花を植える|꽃 심기 확인|Confirm planting
+確認收回|确认收回|取り下げる|회수 확인|Confirm removal
+收回這盆花|收回这盆花|この花を取り下げる|이 꽃 회수|Remove this plant
+離場後，在群組同行大廳打開「我種的花」就能收回。退群時會一併移除。|离场后，在群组同行大厅打开“我种的花”就能收回。退群时会一并移除。|退出後は同行ロビーの「自分の花」から取り下げられます。グループを抜けると自動的に消えます。|나간 뒤 동행 로비의 ‘내가 심은 꽃’에서 회수할 수 있어요. 그룹을 탈퇴하면 사라져요.|After your outing, open My flowers in the lobby to remove a plant. Leaving the group removes your plants.
+花圃已更新，請重新選擇。|花圃已更新，请重新选择。|花壇が変わりました。選び直してください。|화단이 바뀌었어요. 다시 골라 주세요.|The garden changed. Please choose again.
+這盆花會留到下次同行。只有本場開場時的群友才能在同行中看到花種與數量。|这盆花会留到下次同行。只有本场开场时的群友才能在同行中看到花种与数量。|花は次の同行にも残ります。この回の開始時にいたグループメンバーだけが、同行中に花の種類と数を見ることができます。|다음 동행에도 꽃이 남아요. 이번 동행을 시작할 때 그룹에 있던 사람만 동행 중 꽃의 종류와 수를 볼 수 있어요.|The plant stays for future outings. Only people in the group when this outing opened can see its variety and count during outings.
+不列種植者姓名。人少時，群友仍可能猜到是誰種的。|不列种植者姓名。人少时，群友仍可能猜到是谁种的。|植えた人の名前は出ませんが、少人数では誰が植えたか分かることがあります。|이름은 표시되지 않지만 인원이 적으면 누가 심었는지 짐작할 수 있어요.|Names are hidden. In a small group, others might still guess who planted it.
+走到月臺就可以種花。每人每站一盆。|走到月台就可以种花。每人每站一盆。|ホームに着いたら、駅ごとに一人一鉢まで植えられます。|승강장에 도착하면 역마다 한 사람당 한 화분씩 심을 수 있어요.|Walk to a platform to plant a flower. One plant per person at each station.
+選一種花，下一步確認分享範圍。每人每站一盆。|选一种花，下一步确认分享范围。每人每站一盆。|好きな花を選び、次の画面で公開範囲を確認します。各駅に一人一鉢まで。|꽃을 고르고 다음 화면에서 공개 범위를 확인하세요. 역마다 한 사람당 한 화분이에요.|Choose a flower, then review who can see it. One plant per person at each station.
+只顯示你能看到的花。其他人看到的花圃可能不同。|只显示你能看到的花。其他人看到的花圃可能不同。|あなたが見られる花だけを表示しています。他の人には違う花壇が見える場合があります。|내게 공개된 꽃만 보여요. 다른 사람에게는 다르게 보일 수 있어요.|Only flowers shared with you appear here. Others may see a different garden.
+收回後，群友重新整理就看不到這盆花。下次到本站可以重新種植。|收回后，群友重新加载就看不到这盆花。下次到本站可以重新种植。|取り下げるとメンバーの画面を更新した時に消えます。次にこの駅を訪れたときにまた植えられます。|회수하면 그룹 멤버가 새로 고칠 때 이 꽃이 사라져요. 다음에 이 역에서 다시 심을 수 있어요.|The plant disappears when others refresh. You can plant again next time you visit this station.
+只有你能查看這份清單。不必等群主開場就能收回。|只有你能查看这份清单。不必等群主开场就能收回。|この一覧は自分だけに表示されます。同行が始まる前でも取り下げられます。|이 목록은 나만 볼 수 있어요. 동행이 없어도 회수할 수 있어요.|Only you see this list. You can remove a plant even when no outing is open.
+花已種在月臺。|花已种在月台。|ホームに花を植えました。|승강장에 꽃을 심었어요.|Flower planted on the platform.
+已收回這盆花。|已收回这盆花。|花を取り下げました。|꽃을 회수했어요.|Plant removed.
+你已在本站種過花。|你已在本站种过花。|この駅にはすでに植えています。|이미 이 역에 꽃을 심었어요.|You already have a plant at this station.
+下次可邀請|下次可邀请|次の招待まで|다음 초대까지|Next invite in
+六站會合|六站会合|六駅めぐり|여섯 역 만남|Six-station meetup
+查看邀請|查看邀请|招待を見る|초대 보기|View invite
+收回邀請|收回邀请|招待を取り消す|초대 취소|Withdraw
+確認會合|确认会合|合流する|만남 확인|Meet here
+發出邀請|发出邀请|ここで招待|초대하기|Invite here
+我的站章|我的站章|駅スタンプ|내 역 도장|My stamps
+已集到|已收集|取得済み|수집 완료|Collected
+尚未集到|尚未收集|未取得|미수집|Missing
+請先到月臺|请先到站台|まずホームへ|승강장으로 이동하세요|Go to a platform
+打開同行旅人，選六站會合。兩位旅人可以在同一座車站集章。|打开同行旅人，选六站会合。两位旅人可以在同一座车站集章。|同行者から六駅めぐりを選びます。二人で同じ駅のスタンプを集められます。|동행 명단에서 여섯 역 만남을 선택하세요. 두 사람이 같은 역에서 도장을 모을 수 있어요.|Open the travel party and choose Six-station meetup. Two visitors can collect a stamp at the same station.
+邀請已失效，請重新查看車站。|邀请已失效，请重新查看车站。|招待は終了しました。駅を確認してください。|초대가 만료됐어요. 역을 다시 확인하세요.|This invitation has ended. Check the stations again.
+確認後，雙方各得一枚本站的站章。每站只算一次。|确认后，双方各得一枚本站的站章。每站只算一次。|確認すると二人ともこの駅のスタンプをもらえます。各駅一つまでです。|확인하면 두 사람 모두 이 역의 도장을 받아요. 역마다 한 번만 인정돼요.|Confirm to give both of you this station’s stamp. Each station counts once.
+只有你能查看自己的站章。站章只在本場有效。|只有你能查看自己的站章。站章只在本场有效。|今回の同行でのみ有効なスタンプです。自分にだけ見えます。|내 도장은 나만 볼 수 있고 이번 동행에서만 유효해요.|Only you see your stamps. They expire at the end of this outing.
+只另存下方站章文字，不含群組或旅人資料。副本在本場結束後仍會保留。|只另存下方站章文字，不含群组或旅人资料。副本在本场结束后仍会保留。|下のスタンプのテキストだけを保存します。グループや旅人の情報は含まれません。同行が終わってもファイルは残ります。|아래 도장 글만 저장해요. 그룹이나 여행자 정보는 포함하지 않아요. 이번 동행이 끝나도 사본은 남아요.|Save only the stamp text below. Group and visitor details stay out of the file. The copy remains after the outing.
+站章已更新，請返回並重新預覽。|站章已更新，请返回并重新预览。|スタンプが更新されました。戻ってもう一度確認してください。|도장이 바뀌었어요. 돌아가서 다시 미리 보세요.|Your stamps changed. Go back and preview them again.
+正在等人會合。要接受另一張邀請，請先收回自己的邀請。|正在等人会合。要接受另一张邀请，请先收回自己的邀请。|合流を待っています。別の招待を受けるには先に自分の招待を取り消してください。|동행을 기다리고 있어요. 다른 초대를 받으려면 먼저 내 초대를 취소하세요.|Waiting for someone to join. Withdraw your invitation before accepting another.
+到同一個月臺，一人發出邀請，另一人確認。搭車和步行都不會自動接受。|到同一个站台，一人发出邀请，另一人确认。搭车和步行都不会自动接受。|同じホームで一人が招待し、もう一人が確認します。移動だけでは招待を受けません。|같은 승강장에서 한 사람이 초대하고 다른 사람이 확인해요. 이동만으로 초대가 수락되지는 않아요.|Meet on the same platform. One person invites and the other confirms. Arriving by train or on foot won’t accept an invitation.
+六站都到了！還能陪其他旅人集章。|六站都到了！还能陪其他旅人集章。|六駅制覇！ほかの旅人のスタンプ集めも手伝えます。|여섯 역을 모두 방문했어요! 다른 여행자의 도장 모으기도 도울 수 있어요.|All six stations complete! You can still help other visitors collect stamps.
+同一張地圖的旅人都能看到邀請。最長九十秒，移動或離場即收回。|同一张地图的旅人都能看到邀请。最长九十秒，移动或离场即收回。|同じ地図の同行者に招待が見えます。最長90秒で、移動や退出で取り消されます。|같은 지도의 동행자에게 초대가 보여요. 최대 90초 동안 유지되며 이동하거나 나가면 취소돼요.|Your party on this map can see your invitation for up to 90 seconds. Moving or leaving withdraws it.
+會合成功，已集到本站的站章。|会合成功，已收集本站的站章。|合流しました。この駅のスタンプを取得しました。|만났어요. 이 역의 도장을 받았어요.|You met up and collected this station’s stamp.
+移動會收回目前的會合邀請。繼續嗎？|移动会收回目前的会合邀请。继续吗？|移動すると合流の招待は取り消されます。続けますか？|이동하면 만남 초대가 취소돼요. 계속할까요?|Moving will withdraw your meetup invitation. Continue?
 接駁船會送你回到出發的車站。|接驳船会送你回到出发的车站。|連絡船で出発した駅に戻ります。|배를 타고 출발했던 역으로 돌아가요.|The ferry takes you back to the station you left from.
 雙岸修復|双岸修复|ふたりの修復|두 사람의 복원|Restore together
 起點調查|起点调查|出発地点の調査|출발지 조사|Field survey
@@ -279,6 +321,15 @@ const rows=`
 請先抵達指定地點。|请先抵达指定地点。|先に指定の場所へ移動してください。|지정된 장소로 먼저 이동하세요.|Reach the marked place first.
 場次已更新，請重新選擇。|场次已更新，请重新选择。|状況が変わりました。もう一度選んでください。|현황이 변경되었어요. 다시 선택하세요.|The outing has changed. Choose again.
 你已入場，請從原分頁離開，或等候四十秒。|你已入场，请从原标签页离开，或等候四十秒。|すでに参加中です。元のタブで退出するか40秒お待ちください。|이미 참여 중이에요. 기존 탭에서 나가거나 40초 기다리세요.|You're already in. Leave from your original tab or wait 40 seconds.
+同區可見|同区可见|同じエリア|같은 구역|In view
+全場上限|全场上限|全体の上限|전체 정원|Total limit
+同時入場人數|同时入场人数|同時参加人数|동시 입장 정원|Places
+最多 8 人|最多 8 人|最大8人|최대 8명|Up to 8
+最多 16 人|最多 16 人|最大16人|최대 16명|Up to 16
+十六個名額已滿，請等有人離場再試。|十六个名额已满，请等有人离场再试。|16人で満員です。空きが出たらお試しください。|16명이 모두 입장했어요. 빈자리가 생기면 다시 시도하세요.|All 16 places are taken. Try again when someone leaves.
+只有開場時已在群組的成員可以加入。|只有开场时已在群组的成员可以加入。|開始時点のグループメンバーだけが参加できます。|시작할 때 이미 그룹에 있던 사람만 참여할 수 있어요.|Only members already in the group at the start can join.
+海岸和列島共用名額。開場後無法更改上限。|海岸和列岛共用名额。开场后无法更改上限。|海岸と諸島の合計人数です。開始後に上限は変更できません。|해안과 섬의 정원을 합산해요. 시작한 후에는 바꿀 수 없어요.|The coast and islands share these places. You can’t change the limit after opening.
+十六人場需要新版餘溫。|十六人场需要新版餘溫。|16人での参加には最新版が必要です。|16인 모임에는 최신 버전이 필요해요.|Everyone needs an updated app to join a 16-person outing.
 本場已有八人。|本场已有八人。|8人が参加中で満員です。|8명이 모두 참여 중이에요.|All eight places are taken.
 需要至少一位可邀請的群友。|需要至少一位可邀请的群友。|招待できるメンバーが1人以上必要です。|초대할 수 있는 멤버가 한 명 이상 필요해요.|You need at least one eligible group member.
 已離場或同行已結束。|已离场或同行已结束。|退出したか、お出かけが終了しました。|퇴장했거나 동행이 끝났어요.|You left or the outing ended.

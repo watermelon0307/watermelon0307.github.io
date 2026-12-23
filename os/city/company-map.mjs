@@ -13,11 +13,17 @@ import {nearest,places} from './tide-panels.mjs';
 import {harborPlan,openSignals,survey} from './harbor-model.mjs';
 import * as harbor from './harbor.mjs';
 import * as team from './relay.mjs';
+import {action as consent,activeSign,meetingAction,platform} from './meet-model.mjs';
+import {uuid} from '../shared/uuid.mjs';
+import {stationPanel,route,stampFile} from './meet.mjs';
+import {gardenPanel,stationBed} from './garden.mjs';
+import {preparePlant,bed} from './garden-model.mjs';
 
 const $=id=>document.getElementById('city-'+id);
 const shared=new Set(['back','exit','skip','close','mode','pad','step','minus','plus','left','right','north',
   'vista','zone','area','nearest','active','walk','ride','index','rail','jobs','job','crew','harbor','return','wave','spot','line','help','time']);
 const code={
+  LINK_GARDEN_GROWN:'你已在本站種過花。',
   LINK_GLASS_ACCESS:'目前沒有街區權限。',
   LINK_GLASS_HOST:'請由群主開啟街區。',
   LINK_GLASS_STALE:'街區已更新，請重新選窗。',
@@ -37,6 +43,7 @@ const code={
   LINK_COAST_OPEN:'場次已更新，請重新選擇。',
   LINK_COAST_SEAT:'你已入場，請從原分頁離開，或等候四十秒。',
   LINK_COAST_FULL:'本場已有八人。',
+  LINK_COAST_PARTY_FULL:'十六個名額已滿，請等有人離場再試。',
   LINK_COAST_EMPTY:'需要至少一位可邀請的群友。',
   LINK_COAST_GONE:'已離場或同行已結束。',
   LINK_COAST_ACCESS:'已離場或同行已結束。',
@@ -54,6 +61,7 @@ export class CompanyMap extends Coast{
   constructor(root,bridge){
     const {net}=bridge;
     super(root,team.projection(net.data,net.time()),bridge,net.data.harbor?.inside?atlas:null);
+    this.stamps=this.world.meet?.stamps;
     this.tick=setInterval(()=>this.timers(),500);
   }
   get net(){return this.bridge.net;}
@@ -64,7 +72,8 @@ export class CompanyMap extends Coast{
     const box=$('status');
     box.querySelector('.ct-route')?.remove();
     const el=document.createElement('div');
-    set(el,this.atlas?harbor.where(this.world,this.now):team.where(this.world,this.now,this.city));
+    const meeting=!this.atlas&&!team.signals(this.world,this.now).length&&route(this.world,this.now);
+    set(el,this.atlas?harbor.where(this.world,this.now):meeting||team.where(this.world,this.now,this.city));
     box.prepend(el.firstElementChild);
     this.root.dataset.peers=String(this.world.players.length);
     this.root.dataset.done=String(this.city.done.length);
@@ -92,6 +101,9 @@ export class CompanyMap extends Coast{
     if($('shouts').childElementCount)this.greetings();
     if(this.atlas&&this.form?.action==='game'&&this.sheet.querySelector('#city-puzzle')&&
       !harbor.validGame(this.world,this.now,this.form))return this.show(true);
+    if(this.form&&['stations','check-sign'].includes(this.form.action)&&
+      Array.from(this.sheet.querySelectorAll('[data-sign-until]')).some(el=>Date.parse(el.dataset.signUntil)<=this.now))
+      return this.show(true);
     if(!this.root.querySelector('[data-until]'))return;
     for(const clock of this.root.querySelectorAll('[data-until]')){
       const n=Math.max(0,Math.ceil((Date.parse(clock.dataset.until)-this.now)/1000));
@@ -124,13 +136,16 @@ export class CompanyMap extends Coast{
       this.view.invalidate();
     }
     if(this.form?.action==='index')this.redrawMap?.();
-    else if(this.form&&!ack&&['jobs','job','crew','sort','spot','time','help'].includes(this.form.action)){
+    else if(this.form&&!ack&&['jobs','job','crew','sort','spot','time','help','stations','check-sign','garden','check-plant'].includes(this.form.action)){
       // Update only a live panel. Keep the player's answer, keyboard focus
       // and scroll position. An expired turn cannot select a replacement.
       const el=document.activeElement,was=el?.dataset?.city,k=el?.dataset?.key;
       this.show(true);
       if(was)Array.from(this.sheet.querySelectorAll('[data-city]')).find(b=>b.dataset.city===was&&b.dataset.key===k)?.focus({preventScroll:true});
     }
+    const mask=this.world.meet?.stamps;
+    if(!ack&&Number.isInteger(this.stamps)&&(mask&~this.stamps)&&!this.form)this.message(t('會合成功，已集到本站的站章。'));
+    this.stamps=mask;
     if(!ack&&prev.done.length!==this.city.done.length&&!this.form)this.message(t(this.atlas?'這份修復已完成。':'這份接力已完成。'));
   }
   guard(){
@@ -151,12 +166,14 @@ export class CompanyMap extends Coast{
       case 'jobs':return team.offers(d,f,this.now);
       case 'job':return team.offer(d,this.now,jobs[f.id],this.paths.distance);
       case 'sort':return team.arrange(d,this.now,f);
+      case 'stations':case 'check-sign':case 'file-stamps':return stationPanel(d,this.now,f);
+      case 'garden':case 'check-plant':return gardenPanel(d,f,this.net.seat.name);
       case 'crew':return team.crew(d,this.now);
       case 'wave':return team.greetings();
       case 'help':case 'time':return team.info(d,this.net.seat.name);
       case 'spot':{
         const m=super.model();
-        return {...m,body:[m.body,frameAt(d.gallery,f.id)]};
+        return {...m,body:[m.body,frameAt(d.gallery,f.id),stationBed(d,f.id)]};
       }
       case 'index':case 'rail':case 'line':return super.model();
       default:throw Error('unsupported');
@@ -172,11 +189,12 @@ export class CompanyMap extends Coast{
     if(this.atlas)op={walk:'hike',ride:'sail'}[op]||op;
     const sea=['hike','sail','land','light','repair','unlight'].includes(op);
     if(op!=='wave'){
-      if(this.atlas?!sea:!['walk','ride','signal','stop','deliver','embark'].includes(op))return false;
+      if(this.atlas?!sea:!meetingAction(op)&&!['walk','ride','signal','stop','deliver','embark','plant'].includes(op))return false;
       if(sea||op==='embark')payload={...payload,map:harborPlan};
     }
     if(['walk','ride','embark','land','hike','sail'].includes(op)){
       const me=team.self(this.world),turn=me.aid||me.relay;
+      if(activeSign(me,this.now)&&!confirm(t('移動會收回目前的會合邀請。繼續嗎？')))return false;
       if(turn&&Date.parse(turn.until)>this.now&&!confirm(t('移動會收回目前的接力訊號。繼續嗎？')))return false;
       this.net.guard();
     }
@@ -186,11 +204,47 @@ export class CompanyMap extends Coast{
       if(this.gone)return false;
       this.dismiss();
       if(['signal','deliver','light','repair'].includes(op))this.open('job',payload.job);
+      if(meetingAction(op))this.open('stations');
+      if(op==='plant'){
+        this.open('garden');
+        this.message(t(bed(this.world,payload.area)[4]===payload.species?'花已種在月臺。':'花圃已更新，請重新選擇。'));
+      }
+      if(op==='meet')this.message(t('會合成功，已集到本站的站章。'));
       if(op==='wave')this.message(t('已送出招呼。'));
       return true;
     }catch(e){
-      if(!this.gone)this.message(this.atlas&&e.code==='LINK_COAST_DONE'?t('這份修復已完成。'):reason(e),true);
+      if(!this.gone&&meetingAction(op)&&e.code==='LINK_COAST_TURN')
+        this.message(t('邀請已失效，請重新查看車站。'),true);
+      else if(!this.gone)this.message(this.atlas&&e.code==='LINK_COAST_DONE'?t('這份修復已完成。'):reason(e),true);
       return false;
+    }finally{
+      this.saving=false;
+      if(!this.gone)this.controls(false);
+    }
+  }
+  translate(){
+    const f=this.form;
+    if(f?.action==='file-stamps')f.doc=stampFile(f.mask,f.doc.id);
+    super.translate();
+  }
+  async saveStamps(f){
+    const session=this.net,seat=session.seat,doc=f.doc;
+    const current=()=>!this.gone&&!this.atlas&&this.form===f&&this.sheet.open&&
+      session.seat===seat&&session.active()&&session.data?.meet?.stamps===f.mask&&f.doc===doc;
+    if(!current())return this.message(t('站章已更新，請返回並重新預覽。'),true);
+    this.saving=true;this.controls(true);
+    try{
+      // No background saves. Recheck admission and the exact preview
+      // after a read. A new stamp requires a new confirmation.
+      await session.refresh();
+      if(!current())return this.message(t('站章已更新，請返回並重新預覽。'),true);
+      const file=await window.WOS.api('/api/core/files',{body:doc});
+      if(this.gone||!session.active()||this.form!==f)return;
+      if(file?.id!==doc.id)throw Error('no_receipt');
+      this.forget(this.stack.pop());this.show();
+      this.message(t('已另存到檔案')+' · '+doc.title);
+    }catch{
+      if(!this.gone&&this.form===f)this.message(t('讀寫沒有完成。請檢查可用空間或更新餘溫，再試一次。'),true);
     }finally{
       this.saving=false;
       if(!this.gone)this.controls(false);
@@ -204,6 +258,43 @@ export class CompanyMap extends Coast{
     if(this.view.motion)this.view.finish();
     const f=this.form;
     switch(action){
+      case 'garden':
+        if(!this.atlas&&this.world.garden)return this.open('garden');
+        return;
+      case 'pick-flower':{
+        if(this.atlas||f?.action!=='garden'||!/^[012]$/.test(value))return;
+        const at=platform(team.self(this.world));
+        if(!preparePlant(this.world,at,+value))return this.show(true);
+        return this.open('check-plant',at,{seed:+value});
+      }
+      case 'plant':{
+        if(this.atlas||f?.action!=='check-plant'||String(f.seed)!==value)return;
+        const data=preparePlant(this.world,f.id,f.seed);
+        if(!data)return this.show(true);
+        return this.commit('plant',data);
+      }
+      case 'stations':
+        if(!this.atlas&&this.world.meet)return this.open('stations');
+        return;
+      case 'file-stamps':{
+        const mask=this.world.meet?.stamps;
+        if(!this.atlas&&f?.action==='stations'&&mask)
+          return this.open('file-stamps',null,{mask,doc:stampFile(mask,uuid())});
+        return;
+      }
+      case 'save-stamps':
+        if(f?.action==='file-stamps')return this.saveStamps(f);
+        return;
+      case 'check-sign':
+        if(f?.action!=='stations')return;
+        if(!consent(this.world,this.now,'meet',value))return this.show(true);
+        return this.open('check-sign',null,{turn:value});
+      case 'offer':case 'withdraw':case 'meet':{
+        if(this.atlas||(action==='meet'?f?.action!=='check-sign'||f.turn!==value:f?.action!=='stations'))return;
+        const payload=consent(this.world,this.now,action,value);
+        if(!payload)return this.show(true);
+        return this.commit(action,payload);
+      }
       case 'embark':case 'land':
         if(f?.action===(action==='embark'?'harbor':'return'))return this.commit(action,{confirm:true});
         return;

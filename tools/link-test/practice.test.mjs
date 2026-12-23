@@ -106,6 +106,54 @@ function setup() {
   return { h, draft, gate, review, submit }
 }
 
+test('A directed question reads one approved relationship and keeps the roster private', async () => {
+  const { h, draft, review, submit } = setup()
+  draft.message = '我們是什麼關係？'
+  draft.tie = '新同學，叫「阿文」'
+  h.phrase = ({ cast, uniqueInviter, directText, line }) => {
+    assert.equal(uniqueInviter, false)
+    assert.equal(directText, draft.message)
+    assert.equal(cast.length, 2)
+    assert.equal(cast[1].tie, draft.tie)
+    return { input: { system: '新同學，阿文', prompt: line }, nickname: '阿文', mode: 'bond',
+      relation: '新同學', clean: (s) => s }
+  }
+  const r = await review()
+  assert.equal(r.focus, 'bond')
+  assert.equal(r.relation, '新同學')
+  assert.equal(r.mine, '')
+  assert.equal(r.tie, '新同學')
+  assert.equal(r.nickname, '阿文')
+  assert.doesNotMatch(JSON.stringify(r), /文姐|PRIVATE|PEER_ID|OWNER_ID|GUEST_TWO/)
+  assert.equal(h.sends.length, 0)
+  await assert.rejects(submit(r, { ...draft, tie: '搭檔' }), /approval_ended/)
+  assert.equal(h.sends.length, 0)
+  const next = await review()
+  await submit(next)
+  assert.equal(h.sends.length, 1)
+  assert.doesNotMatch(JSON.stringify(h.sends), /文姐|PRIVATE|PEER_ID|OWNER_ID|GUEST_TWO/)
+  await assert.rejects(submit(next), /approval_ended/)
+})
+
+test('A third seat with a confusable public name blocks unique-inviter claims', async () => {
+  const { h, draft, review } = setup()
+  const renamed = { ...own, name: 'Ava', label: 'Ava' }
+  draft.ownerLabel = renamed.label
+  draft.message = '誰帶你來的？'
+  h.info.members = [renamed, peer, { ...other, name: 'ＡＶＡ' }]
+  let seen
+  h.phrase = ({ uniqueInviter }) => {
+    seen = uniqueInviter
+    return { input: { system: '身分', prompt: '誰帶你來的？' }, mode: 'inviter' }
+  }
+  await assert.rejects(review(), /room_changed/)
+  assert.equal(seen, false)
+  h.info.members.pop()
+  assert.equal((await review()).focus, 'inviter')
+  assert.equal(seen, true)
+  assert.equal(h.sends.length, 0)
+})
+
 test('Review and generation agree on selected topics. A changed consent cancels a pending rehearsal.', async () => {
   for (const mode of ['off', 'on', 'stale']) {
     const { h, review, submit, draft } = setup()
