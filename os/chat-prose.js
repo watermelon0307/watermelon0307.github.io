@@ -8,7 +8,7 @@
    換到別的排版：欄位不再加上去、樣式拿掉，畫面和沒有這支程式時一樣。各排版的長相寫在 os/chat-styles/<代號>.css。
 
    類名：.cp 整段（.cp-long 長文、.cp-tiny 很短的一句、.cp-in 只有行內標記）
-         .cp-p 段落（.cp-key 自成一段的短句、.cp-say 整段都是說的話）.cp-h 小標 .cp-hr 段落之間的花飾
+         .cp-p 段落（.cp-key 自成一段的短句、.cp-say 整段都是說的話、.cp-li 清單的一行）.cp-h 小標 .cp-hr 段落之間的花飾
          .cp-q 引號裡的話 .cp-b 強調 .cp-a 動作 .cp-n 括號裡的旁白 .cp-k 看不見的記號
          信頭：.cp-head > .cp-hd（.cp-dd 日 .cp-dm 月與年 .cp-dw 星期 .cp-dt 時間）、.cp-l（.is-now .is-sky .is-sign） */
 (function () {
@@ -18,6 +18,7 @@
 
   // ---------- 一、把一段字拆開 ----------
   var HR = /^[ \t　]*(?:(?:\*[ \t　]*){3,}|(?:[-_=~][ \t]*){3,}|(?:[＊※◇◆·•・—─][ \t　]*){3,})$/;
+  var LI = /^(?:\d{1,3}[.)、．](?!\d)|[-+•·・*][ \t]|[（(]\d{1,3}[)）]|[①-⑳]|[`>|])/;   // 清單、程式碼、引用：不是詩裡的短句，不要放大
   var PAIR = { '「': '」', '『': '』', '“': '”', '〝': '〞' };
   var CJK = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
 
@@ -78,7 +79,7 @@
       } else {
         m = /^([ \t　]*)([\s\S]*?)([ \t　]*)$/.exec(s);
         if (!m[2]) { if (blocks.length) blocks[blocks.length - 1].post += s; else pre += s; continue; }
-        b = { t: 'p', pre: pre + m[1], kids: inline(m[2], last, 0), post: m[3], n: m[2].length };
+        b = { t: 'p', pre: pre + m[1], kids: inline(m[2], last, 0), post: m[3], n: m[2].length, li: LI.test(m[2]) };
         if (b.kids.length > 1 || b.kids[0][0]) marks = true;
         if (b.kids.length === 1 && b.kids[0][0] === 'q') b.say = true;
         paras++;
@@ -89,7 +90,7 @@
     var len = text.length, cjk = CJK.test(text);
     var long = len >= (cjk ? 72 : 180) || paras > 1 && len >= (cjk ? 36 : 90) || blocks.length > paras && paras > 0;
     var tiny = !long && blocks.length === 1 && blocks[0].t === 'p' && len <= (cjk ? 9 : 18) && cjk;
-    if (long) blocks.forEach(function (b, k) { if (b.t === 'p' && blocks.length > 2 && b.n <= (cjk ? 14 : 32) && !b.say && k) b.key = true; });
+    if (long) blocks.forEach(function (b, k) { if (b.t === 'p' && blocks.length > 2 && b.n <= (cjk ? 14 : 32) && !b.say && !b.li && k) b.key = true; });
     return { long: long, tiny: tiny, plain: !long && !tiny && !marks && blocks.length < 2, blocks: blocks };
   }
 
@@ -111,7 +112,7 @@
     var d = parse(text, !!live); if (d.plain || !d.blocks.length) return null;
     var h = H(), cls = 'sc-interp cp' + (d.long ? ' cp-long' : d.tiny ? ' cp-tiny' : ' cp-in') + (CJK.test(text) ? '' : ' cp-lat');
     return h('span', { key: key, className: cls }, d.blocks.map(function (b, i) {
-      return h('span', { key: i, className: b.t === 'p' ? 'cp-p' + (b.say ? ' cp-say' : '') + (b.key ? ' cp-key' : '') : 'cp-' + b.t },
+      return h('span', { key: i, className: b.t === 'p' ? 'cp-p' + (b.li ? ' cp-li' : '') + (b.say ? ' cp-say' : '') + (b.key ? ' cp-key' : '') : 'cp-' + b.t },
         b.pre ? h('span', { key: 'a', className: 'cp-k' }, b.pre) : null, kidsOf(b.kids, h), b.post ? h('span', { key: 'z', className: 'cp-k' }, b.post) : null);
     }));
   }
@@ -155,7 +156,7 @@
   // ---------- 四、樣式（各排版共用的骨架；換走就拿掉） ----------
   var CSS = '.cp-k{display:none}' +
     '.cr-room .cp-long,.cr-room .cp-long>.cp-p,.cr-room .cp-long>.cp-h,.cr-room .cp-long>.cp-hr,.cr-room .cp-in>.cp-p,.cr-room .cp-in>.cp-h,.cr-room .cp-in>.cp-hr{display:block}' +
-    '.cr-room .cp-long>.cp-p{text-indent:2em;text-align:start}.cr-room .cp-lat.cp-long>.cp-p{text-indent:1.4em}.cr-room .cp-long>.cp-p+.cp-p{margin-top:.62em}' +
+    '.cr-room .cp-long>.cp-p{text-indent:2em;text-align:start}.cr-room .cp-lat.cp-long>.cp-p{text-indent:1.4em}.cr-room .cp-long>.cp-p+.cp-p{margin-top:.62em}.cr-room .cp-long>.cp-li.cp-li{padding-left:1.4em;text-indent:-1.4em}' +
     '.cr-room .cp-h{text-indent:0}.cr-room .cp-b{font-weight:700;text-decoration:underline;text-underline-offset:.26em;text-decoration-thickness:1px}.cr-room .cp-a{font-style:italic}' +
     '.cr-room .cp-hr{height:1.8em;pointer-events:none}' +
     '.cr-room .cr-row:has(.cp-long){max-width:100%}' +

@@ -48,6 +48,10 @@ try {
   assert.ok(!/[*#]/.test(seen.all), '記號不可以露出來：' + seen.all); assert.ok(parseFloat(seen.indent) > 20, '段落首行要縮排 ' + seen.indent);
   assert.ok(await page.evaluate((t) => [...document.querySelectorAll('.xp-bub')].some((b) => b.innerText.includes(t)), MATH), '算式裡的星號要看得見');
 
+  // 清單、小數、程式碼不是「自成一段的短句」：不可以放大；真的短句才放大
+  assert.deepEqual(await page.evaluate(() => YWProse.parse('今天要做的事，我替你排好了：\n1. 先吃飯\n- 再睡覺\n`code`\n1.5 度而已\n茶還是熱的\n其他的明天再說，今天就先到這裡，別再撐著了，燈我來關，門我會鎖。', false).blocks.map((b) => [!!b.li, !!b.key])),
+    [[false, false], [true, false], [true, false], [true, false], [false, true], [false, true], [false, false]], '清單不可以當成短句放大');
+
   // 四、信頭：前天一張、今天一張；沒有天氣就沒有那一行，有了才出現，而且是存著的那一筆
   const heads = () => page.evaluate(() => [...document.querySelectorAll('.cp-head')].map((e) => ({ today: e.classList.contains('is-today'), d: e.querySelector('.cp-dd').textContent, t: e.querySelector('.cp-dt').textContent, sky: (e.querySelector('.is-sky') || {}).textContent || null, sign: (e.querySelector('.is-sign') || {}).textContent || null })));
   let h = await heads(); const day = await page.evaluate(() => [String(new Date(src[0].ts).getDate()), String(new Date(src[2].ts).getDate())]);
