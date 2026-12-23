@@ -30,6 +30,7 @@ function button(action, title, run, cls = 'wk-btn-ghost') {
   return b
 }
 const problems = {
+  comparison_ended: '比較已逾時，或設定和成員已變更。請重新試一句。',
   bad_input: '請檢查試句、稱呼和說話習慣，有些字元無法使用。',
   model_off: '目前沒有可用的群聊模型。請到模型設定檢查服務，再確認角色指定的模型。',
   model_changed: '模型設定已改變。請重新核對。',
@@ -56,6 +57,8 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
   let active = true,
     task = null,
     review = null,
+    reference = null,
+    pair = null,
     timer,
     expiry,
     snapshot
@@ -70,6 +73,8 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
     task?.abort()
     task = null
     revoke(review?.ticket)
+    if (reference?.id) send({ op: 'forget', id: reference.id }).catch(() => {})
+    reference = pair = null
     review = null
     snapshot = null
   }
@@ -128,7 +133,10 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
   const count = el('p', 'lk-fine lk-length')
   const prev = () => button('back', '回到人設', back)
   const target = () => peers[Number(whom.value)]
-  const draft = () => payload(target(), line.value, include.checked)
+  const draft = () => ({
+    ...payload(target(), line.value, include.checked),
+    ...(pair ? { against: pair.id } : {}),
+  })
   const unchanged = () => snapshot && JSON.stringify(snapshot) === JSON.stringify(draft())
   const again = button('review', '核對內容', () => start(false), 'wk-btn')
   // Examples fill an empty input only. They do not read any profile or
@@ -201,11 +209,12 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
     ]
     const cost = r.mode === 'own' ? '依自訂服務的費率計費。' : '使用你的聊天額度，依帳號設定可能扣虹幣。'
     show(
-      '核對試句',
+      pair ? '核對第二次試句' : '核對試句',
       'review',
       el('p', 'lk-p', '以下內容會交給模型。只用這句話和列出的設定，不帶入私聊、其他群或群內歷史訊息。'),
+      ...(pair ? [note('第二次只使用這位的設定與核對資料，不帶入第一次回覆。確認會另外使用一次模型。')] : []),
       ...rows,
-      note(cost + '請在兩分鐘內確認。一次只試一句，送出後即使停止也可能計費。'),
+      note(cost + (pair ? '請在比較期限內確認。' : '請在兩分鐘內確認。') + '一次只試一句，送出後即使停止也可能計費。'),
       actions(
         button('edit', '返回修改', () => form()),
         button('ask', '確認試一句', () => start(true), 'wk-btn'),
@@ -215,37 +224,83 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
       () => {
         if (review === r) form(problems.approval_ended)
       },
-      Math.max(0, Math.min(120000, r.until - Date.now())),
+      Math.max(0, Math.min(120000, r.until - Date.now(), (reference?.until ?? Infinity) - Date.now())),
     )
   }
+  const timing = (res) => {
+    const ms = res.modelMs
+    const size = Array.from(res.line.trim()).length
+    if (!size || !Number.isSafeInteger(ms) || ms < 1) return '模型用時不足以換算速度'
+    const time = ms < 1000 ? ms + ' 毫秒' : (ms / 1000).toFixed(2) + ' 秒'
+    return '模型用時 ' + time + ' · ' + (size * 12000 / ms).toFixed(1) + ' WPM'
+  }
+  const relation = (r) => r.relation ? '關係「' + r.relation + '」' :
+    r.nickname ? '稱呼「' + r.nickname + '」' : ''
+  const finish = () => actions(prev(), button('another', '換人或改句', () => {
+    include.checked = false
+    form()
+  }, 'wk-btn'))
+  // This is never a second model call by itself. The next review gets an
+  // opaque handle and the other seat's own draft, not the previous result.
+  function compareWith(r, res) {
+    const selected = target()
+    const choices = peers.filter((p) => !p.bot && !!p.me !== !!selected.me)
+    if (selected.bot || !choices.length || !res.comparison) return []
+    reference = res.comparison
+    const choose = el('select', 'wk-input')
+    choose.setAttribute('aria-label', '換誰說同一句話')
+    for (const [i, p] of choices.entries()) {
+      const opt = el('option', '', speakingAs(p))
+      opt.value = String(i)
+      choose.append(opt)
+    }
+    const launch = button('compare', '同一句換人問', () => {
+      if (!check() || task || pair) return
+      if (!reference || Date.now() >= reference.until) return form(problems.comparison_ended)
+      const next = choices[Number(choose.value)]
+      if (!next || selected !== target() || next === selected) return form(problems.comparison_ended)
+      pair = { id: reference.id, speaker: speakingAs(selected), label: relation(r),
+        line: res.line, question: r.line, timing: timing(res) }
+      whom.value = String(peers.indexOf(next))
+      start(false)
+    })
+    return [
+      note('三分鐘內可換邀請人或另一名成員比較。每次都要確認，兩次分開計費。'),
+      ...(choices.length > 1 ? [choose] : [value('換誰說同一句話', speakingAs(choices[0]))]),
+      actions(launch),
+    ]
+  }
   function result(r, res) {
-    const time = res.modelMs < 1000 ? res.modelMs + ' 毫秒' : (res.modelMs / 1000).toFixed(2) + ' 秒'
     const who = speakingAs(target())
-    const ref = r.relation ? '本次核對的關係是「' + r.relation + '」。' :
-      r.nickname ? '你設定的稱呼為「' + r.nickname + '」。' : ''
-    show(
-      '試句結果',
-      'result',
-      note('AI 試句 · 僅自己可見 · 模型用時 ' + time),
+    const explain = note('每 5 個字元算一詞，含模型等待時間。試句沒有發到群裡，未計群聊排隊與送達。')
+    if (pair) {
+      if (res.compared !== true || pair.question !== r.line || !reference || pair.id !== reference.id)
+        return form(problems.comparison_ended)
+      const row = (speaker, label, line, time) => {
+        const card = value(speaker + (label ? ' · ' + label : ''), line, 'spoken')
+        card.append(note(time))
+        return card
+      }
+      show('同一句，兩種回覆', 'compared',
+        note('僅自己可見 · ' + r.self + ' 的兩次獨立試答'),
+        value('相同的問題', r.line),
+        row(pair.speaker, pair.label, pair.line, pair.timing),
+        row(who, relation(r), res.line, timing(res)),
+        explain, finish())
+      pair = reference = null
+      return
+    }
+    const ref = relation(r)
+    show('試句結果', 'result',
+      note('AI 試句 · 僅自己可見 · ' + timing(res)),
       value(who, r.line),
       value(r.self, res.line, 'spoken'),
-      note(ref + '這次沒有發到群裡。正式回覆還會考慮對話情境，若要套用剛才填的人設，請返回儲存。'),
-      actions(
-        prev(),
-        button(
-          'another',
-          '換人或改句',
-          () => {
-            include.checked = false
-            form()
-          },
-          'wk-btn',
-        ),
-      ),
-    )
+      note((ref ? '這次核對的' + ref + '。' : '') + '若要套用剛才填的人設，請返回儲存。'),
+      ...compareWith(r, res), explain, finish())
   }
   async function start(ask) {
     if (!check() || task) return
+    if (pair && (!reference || Date.now() >= reference.until)) return form(problems.comparison_ended)
     if (ask && (!review || !unchanged() || Date.now() >= review.until)) return form(problems.approval_ended)
     clearTimeout(expiry)
     const r = review
@@ -283,6 +338,7 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
     }
     if (task !== ctrl || !check()) {
       if (!ask) revoke(output.ticket)
+      else if (output.comparison?.id) send({ op: 'forget', id: output.comparison.id }).catch(() => {})
       return
     }
     clearTimeout(timer)
@@ -293,7 +349,8 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
       review = null
       snapshot = null
       result(r, output)
-    } else confirm(output)
+    } else if (pair && output.line !== pair.question) form(problems.comparison_ended)
+    else confirm(output)
   }
   function listen(where, event, run) {
     where.addEventListener(event, run)

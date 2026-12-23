@@ -32,8 +32,10 @@ const codes = [
   'guestName',
 ]
 function validate(d) {
+  const optional = ['brief', 'against'].filter((k) => d && Object.hasOwn(d, k))
   if (
-    !exact(d, [...codes, 'message', 'style', 'mine', 'tie', 'includeBook', ...(d && Object.hasOwn(d, 'brief') ? ['brief'] : [])]) ||
+    !exact(d, [...codes, 'message', 'style', 'mine', 'tie', 'includeBook', ...optional]) ||
+    (Object.hasOwn(d, 'against') && (!text(d.against, 80) || !/^[a-f0-9-]{32,80}$/i.test(d.against))) ||
     (Object.hasOwn(d, 'brief') && !text(d.brief, 240)) ||
     !codes.every((k) => text(d[k], k.endsWith('Key') ? 260 : 96)) ||
     d.guestKey.length > 80 ||
@@ -48,6 +50,45 @@ function validate(d) {
     fail('bad_input', 400)
 }
 export function open(host) {
+  // A second speaker is a new, separately authorized rehearsal. Retain
+  // only an opaque, short-lived handle and a device-local fingerprint.
+  // No prior question, answer, credential or member list is in the handle.
+  let recent = null
+  function clear(id) {
+    if (recent?.id === id) recent = null
+  }
+  function verifyPair(d) {
+    if (!d.against) return
+    const now = host.clock()
+    if (recent && (now < recent.start || now >= recent.until)) recent = null
+    check(recent?.id === d.against && recent.mine !== (d.ownerKey === d.targetKey), 'comparison_ended')
+  }
+  function comparison(d, source, roster, owner, target, book) {
+    const enabled = !target.bot && roster.some((p) => !p.bot && !p.me && p.id && p.key)
+    if (!enabled && !d.against) return null
+    verifyPair(d)
+    check(enabled, 'comparison_ended')
+    const route = host.route(source)
+    const same = host.hash(JSON.stringify([
+      d.roomId, d.ownerId, d.guestKey, d.characterId, d.epoch, d.ownerKey, source.local,
+      d.message, d.style, d.mine, d.brief || '', d.includeBook, book, route?.key, host.policy?.(),
+      roster.map((p) => [p.key, p.label, !!p.bot, !!p.me, !!p.host, p.by]),
+    ]))
+    if (d.against) check(recent.same === same, 'comparison_ended')
+    return { same, mine: owner === target, against: d.against }
+  }
+  function remember(pair) {
+    if (pair?.against) {
+      check(recent?.id === pair.against && recent.same === pair.same, 'comparison_ended')
+      clear(pair.against)
+      return { compared: true }
+    }
+    recent = null
+    if (!pair) return {}
+    const start = host.clock(), until = start + 180000, id = host.uuid()
+    recent = { id, start, until, same: pair.same, mine: pair.mine }
+    return { comparison: { id, until } }
+  }
   function local(d, signal) {
     check(!signal?.aborted && host.current(), 'profile_changed')
     const seat = host.seat(d),
@@ -61,6 +102,7 @@ export function open(host) {
       'approval_ended',
     )
     check(local(d, signal) === source.local, 'role_changed')
+    verifyPair(d)
     const { info, scope } = await host.read(d.roomId, signal)
     check(local(d, signal) === source.local, 'role_changed')
     check(scope?.consent === true && scope.enabled === true && scope.epoch === d.epoch, 'consent_changed')
@@ -122,6 +164,7 @@ export function open(host) {
       (focus !== 'bond' || !!relation) && (focus !== 'inviter' || uniqueInviter))
     const person = cast.at(-1)
     return {
+      pair: comparison(d, source, roster, owner, target, book),
       input: voice.input,
       clean: voice.clean,
       view: {
@@ -148,13 +191,17 @@ export function open(host) {
     scope: 'link-practice-v1',
     pick,
     preview: ({ view }) => view,
-    answer: ({ clean }, raw, modelMs) => {
+    answer: ({ clean, pair }, raw, modelMs) => {
       const line = clean(raw)
       check(line, 'filtered')
-      return { line, modelMs }
+      return { line, modelMs, ...remember(pair) }
     },
   })
   function request(b, signal) {
+    if (b?.op === 'forget' && exact(b, ['op', 'id']) && typeof b.id === 'string') {
+      clear(b.id)
+      return { ok: true }
+    }
     if (b?.op === 'discard' && exact(b, ['op', 'ticket'])) return job.discard(b.ticket)
     if (b?.op === 'review' && exact(b, ['op', 'draft'])) {
       validate(b.draft)

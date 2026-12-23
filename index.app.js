@@ -53001,7 +53001,7 @@ function ywCoreApp(e) {
   // Recheck the caller after every asynchronous boundary, including imports.
   const reviewedTask=feature=>async c=>{
     const importing=feature==='calendar-import';
-    if(importing||feature==='link-agenda')c.header('Cache-Control','private, no-store');
+    if(importing||feature==='link-agenda'||feature==='link-practice')c.header('Cache-Control','private, no-store');
     const h=ywCoreHandle(A),signal=c.req.raw?.signal;
     if(!h)return c.json({error:'unavailable'},503);
     try {
