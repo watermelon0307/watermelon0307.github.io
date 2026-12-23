@@ -1500,12 +1500,52 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     lines: [{ who: "阿原", bot: false, self: false, owner: false, text: "阿澈，我最近不想活了", id: 41 },
             { who: "小雪", bot: true, self: false, owner: false, text: "抱抱你", id: 42 }], ...over });
   const away = { room: ROOM, owner: OWNER, trigger: 41 };
+  // A claim is the only source of relationships. Do not trust a forged
+  // request, a duplicate display name, or an unconfirmed speaker.
+  for (const scenario of ["known","wrong","reverse","roster","third","quote","mixed","story","no-seat","not-directed","no-tie"]) {
+    const strict=["known","wrong","reverse","roster","third"].includes(scenario);
+    const held=strict&&scenario!=="known";
+    const reply=scenario==="roster"?"同學，叫小禾。":scenario==="third"?"小周是我同學。":
+      scenario==="wrong"?"我們是隊友。":scenario==="reverse"?"你是我的主人，也是我的同學。":
+      strict?"我們是同學呀。":"那張圖上畫了校門。";
+    const lines=[
+      {who:"小文",seat:1,owner:false,bot:false,id:40,text:"前面說的是月臺地圖。",tie:"社友，叫小周"},
+      {who:"小文",seat:scenario==="no-seat"?null:2,owner:false,bot:false,id:41,
+       text:scenario==="mixed"?"阿澈，我們是什麼關係？那張圖呢？":"阿澈，我們是什麼關係？",
+       tie:scenario==="no-tie"?"":scenario==="story"?"一起去畫過校門的同學":"同學，叫小禾",
+       to_me:scenario==="not-directed"?undefined:true,reply:scenario==="quote"?40:undefined}
+    ];
+    let prompt="";
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:41,owner_tie:"校刊搭檔，叫小米"}),
+      warmth_consume2:()=>({ok:true,src:"day",used:1,month:1,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:42,kind:"bot",body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join("\n");
+      return Response.json({choices:[{message:{role:"assistant",content:reply}}]});
+    }});
+    const res=await call("POST","/link/away",{...away,tie:"偽造關係",peer:{owner:true,tie:"朋友"}});
+    assert.equal(res.status,200,scenario);
+    const data:any=await res.json();
+    assert.equal(prompt.includes("親口說你們的關係"),strict,scenario);
+    assert.equal(prompt.includes("月臺地圖"),!strict,scenario);
+    assert(!prompt.includes("偽造關係"));
+    if(strict){
+      assert(prompt.includes("小禾")&&prompt.includes("同學")&&prompt.includes("別猜行蹤"));
+      assert(!/小周|小米|校刊搭檔/.test(prompt));
+    }
+    assert.equal(calls.filter(c=>c.fn==="warmth_consume2").length,1);
+    assert.equal(calls.filter(c=>c.fn==="warmth_link__away_post").length,held?0:1,scenario);
+    assert.equal(calls.filter(c=>c.fn==="warmth_refund").length,held?1:0,scenario);
+    if(held)assert.deepEqual(data,{skip:true});
+    else assert.equal(data.msg.body,reply);
+  }
   {
     const { call } = setup({});
     const status = await call("GET", "/");
     assert.equal(status.status, 200);
     const health: any = await status.json();
-    assert.ok(health.ok && health.v >= 22, "公開版本可識別已更新的群聊代答");
+    assert.ok(health.ok && health.v >= 27, "公開版本可識別已更新的群聊代答");
   }
   {
     const { call, calls } = setup();
