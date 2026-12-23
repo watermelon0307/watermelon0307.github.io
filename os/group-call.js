@@ -301,6 +301,9 @@
   }
 
   // ---------- 話輪 ----------
+  const halt = () => { W.api('/api/generation/stop', { method: 'POST', body: { conversationId: G.id } }).catch(() => {}); };
+  /** 這一通已經掛斷或暫停，而且沒有另一通接著開始 */
+  const away = call => call.phase !== 'live' && (!C || C === call);
   function director() {
     const D = C.dir;
     return { id: C.id, max: pref.max, hold: D.hold, next: D.next || '', order: D.manual ? D.order : null, scene: D.scene, video: C.video };
@@ -315,10 +318,10 @@
     if (C !== mine) return;
     const call = director(); C.dir.next = '';
     try {
-      const m = await post('/messages', { text: item.text, operationId: item.op, call });
+      const m = await (mine.job = post('/messages', { text: item.text, operationId: item.op, call }));
+      if (away(mine)) halt();   // 送出的同時離開或掛斷了：這一輪也停
       if (C !== mine) return;
       addLine(m); C.used.model += costText().model;
-      if (C.phase !== 'live') W.api('/api/generation/stop', { method: 'POST', body: { conversationId: G.id } }).catch(() => {});   // 送出的同時離開了：這一輪也停
       if (m.meta?.crisis) care();
     } catch (e) {
       if (C !== mine) return;
@@ -334,7 +337,8 @@
     const mine = C, call = { ...director(), auto: true, ...(next ? { next } : {}) }; C.dir.next = '';
     paintState();
     if (C.cutting) await C.cutting;
-    try { await post('/group-call/round', { call }); if (C === mine) C.used.model += next ? 1 : costText().model; }
+    if (C !== mine || C.phase !== 'live') return;
+    try { await post('/group-call/round', { call }); if (away(mine)) halt(); if (C === mine) C.used.model += next ? 1 : costText().model; }
     catch (e) { if (C === mine) { C.rested = true; toast('沒有接上：' + (e?.message || '連線失敗')); } }
     if (C !== mine) return;
     C.sending = false; paintState(); settle();
@@ -410,13 +414,21 @@
       sound: pref.sound, wantMic: true, wantCam: video && pref.camera, typing: false, engine: '', autoLeft: 0, round: 0, rested: true, none: false, used: { model: 0, voice: 0 }, lastEnd: 0, lastText: '',
       dir: { next: '', hold: [], manual: false, order: speakers(), scene: '' } };
   }
+  // 通話時螢幕不要自己暗掉：一鎖屏通話就會暫停。裝置不支援或不給就照舊
+  let awake = null;
+  function stayOn(on) {
+    if (!on) { awake?.then(l => l?.release?.()).catch(() => {}); awake = null; return; }
+    if (awake) return;
+    const job = awake = Promise.resolve().then(() => TOP.navigator.wakeLock?.request('screen')).catch(() => null);
+    job.then(l => l?.addEventListener?.('release', () => { if (awake === job) awake = null; }));
+  }
   const otherCall = () => { try { return !!TOP.YWCall?.state?.id; } catch { return false; } };
   function begin(call) {
     if (otherCall()) return toast('你正在另一通電話裡，先掛斷再打。');
     C = call; C.phase = 'live'; C.since = Date.now();
     try { TOP.YWVoiceOut?.unlock?.(); } catch { /* 下一次點擊再試 */ }
     TOP.WarmthOST?.duck?.('groupcall', true, 0);
-    C.release = TOP.WarmthTasks?.foreground?.();
+    C.release = TOP.WarmthTasks?.foreground?.(); stayOn(true);
     C.tick = setInterval(() => {
       if (!C || C.phase !== 'live') return;
       if (otherCall()) return pause('有另一通電話進來，群通話先暫停。');
@@ -441,7 +453,7 @@
     for (const t of ['idleT', 'mergeT', 'holdT', 'settleT']) clearTimeout(C[t]);
     micOff(); camOff(); dropWarm(); clearInterval(C.tick);
     try { speechSynthesis?.cancel(); } catch { /* 沒有系統朗讀 */ }
-    TOP.YWSTT?.playback?.(false); TOP.WarmthOST?.duck?.('groupcall', false); C.release?.(); C.release = null;
+    TOP.YWSTT?.playback?.(false); TOP.WarmthOST?.duck?.('groupcall', false); C.release?.(); C.release = null; stayOn(false);
   }
   function pause(why) {
     if (!C || C.phase !== 'live') return;
@@ -449,7 +461,7 @@
     const mine = C.gen || C.sending;
     if (C.acc) { C.draft = [C.draft, C.acc].filter(Boolean).join(' '); C.acc = ''; }
     quiet(); C.gen = false; C.thinking.clear(); keep();
-    if (mine) W.api('/api/generation/stop', { method: 'POST', body: { conversationId: G.id } }).catch(() => {});
+    if (mine) halt();
     closeSheet(); paint();
   }
   function back() { if (C?.phase === 'held') begin(C); }
@@ -461,6 +473,7 @@
     write(OPEN, { conv: G.id, id: call.id, seconds, video: call.video, held: true, at: Date.now(), tab: TAB, title: G.title || '群組' });
     closeSheet(); STATE = 'over'; over(call, seconds, 'busy');
     try {
+      if (call.sending) await Promise.race([call.job, new Promise(r => setTimeout(r, 4000))]).catch(() => {});   // 最後一句先存好，通話卡才會排在它後面
       await post('/group-call/end', { id: call.id, seconds, video: call.video });
       write(OPEN, null); if (STATE === 'over') over(call, seconds, 'done');
     } catch (e) { if (STATE === 'over') over(call, seconds, 'fail', e?.message); }
@@ -598,15 +611,15 @@
     return list.map((id, i) => {
       const mute = has('muted', id), held = D.hold.includes(id), nm = esc(nameOf(id));
       return `<li data-id="${esc(id)}">${face(id, 's')}<span class="gc-dn"><b>${nm}</b><small></small></span>${mute ? '' : `
-        ${D.manual ? `<button type="button" class="gc-mini" data-c="mv" data-id="${esc(id)}" data-v="-1" aria-label="${nm} 往前"${i ? '' : ' disabled'}>${ico('up')}</button><button type="button" class="gc-mini" data-c="mv" data-id="${esc(id)}" data-v="1" aria-label="${nm} 往後"${i < list.length - 1 ? '' : ' disabled'}>${ico('dn')}</button>` : `
-        <button type="button" class="gc-mini t" data-c="hold" data-id="${esc(id)}" aria-pressed="${held}">先別說</button><button type="button" class="gc-mini t go" data-c="ask" data-id="${esc(id)}"${held ? ' disabled' : ''} aria-label="請 ${nm} 說">請 TA 說</button>`}`}</li>`;
+        <button type="button" class="gc-mini t" data-c="hold" data-id="${esc(id)}" aria-pressed="${held}">先別說</button>${D.manual ? `<button type="button" class="gc-mini" data-c="mv" data-id="${esc(id)}" data-v="-1" aria-label="${nm} 往前"${i ? '' : ' disabled'}>${ico('up')}</button><button type="button" class="gc-mini" data-c="mv" data-id="${esc(id)}" data-v="1" aria-label="${nm} 往後"${i < list.length - 1 ? '' : ' disabled'}>${ico('dn')}</button>` : `
+        <button type="button" class="gc-mini t go" data-c="ask" data-id="${esc(id)}"${held ? ' disabled' : ''} aria-label="請 ${nm} 說">請 TA 說</button>`}`}</li>`;
     }).join('');
   }
   function dirSheet() {
     const D = C.dir;
     openSheet('dir', '導演', `<p class="gc-note">只影響這通電話，不會改群組設定。</p>
       ${seg('manual', [[false, '點名與安靜'], [true, '排順序']], D.manual, '導演方式')}
-      <p class="gc-note" id="gc-dir-h">${D.manual ? '照這個順序往下輪，一輪最多 ' + Math.min(pref.max, speakers().length) + ' 位。切回去就照群組原本的方式。' : '「請 TA 說」會等現在這句說完。'}</p>
+      <p class="gc-note" id="gc-dir-h">${D.manual ? '照這個順序往下輪，一輪最多 ' + Math.min(pref.max, speakers().length) + ' 位，先別說的跳過。切回去就照群組原本的方式。' : '「請 TA 說」會等現在這句說完。'}</p>
       <ol class="gc-dir">${dirRows()}</ol>
       <label class="gc-scene"><span>場面指示</span><textarea id="gc-scene" rows="2" maxlength="160" placeholder="例如：忽然停電了，大家只剩手機的光">${esc(D.scene)}</textarea></label>
       <p class="gc-note">從下一輪開始生效，到你清掉為止。這段會交給模型當情境，不會當成你說的話，也不會出現在群聊。</p>

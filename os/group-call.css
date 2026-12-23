@@ -73,7 +73,8 @@ html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
 .gc-stage { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 6px 14px; display: grid; gap: 10px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(132px, 1fr); width: 100%; max-width: 1080px; margin: 0 auto; scrollbar-width: none; }
 .gc-stage::-webkit-scrollbar { display: none; }
 .gc-stage[data-n="2"] { grid-template-columns: minmax(0, 1fr); }
-.gc-stage[data-n="3"] > :first-child, .gc-stage[data-n="5"] > :first-child { grid-column: 1 / -1; }
+/* 單數時最後一格（你）占整排：鏡頭是橫的，TA 們的頭像多半是直的 */
+.gc-stage:is([data-n="3"], [data-n="5"], [data-n="7"], [data-n="9"]) > :last-child { grid-column: 1 / -1; }
 .gc-tile { position: relative; min-width: 0; border-radius: var(--wk-r); overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px 10px; text-align: center; background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow); transition: box-shadow var(--wk-t-base) var(--wk-ease), opacity var(--wk-t-base) var(--wk-ease); }
 .gc-face.l { width: 66px; height: 66px; font-size: 26px; transition: box-shadow var(--wk-t-base) var(--wk-ease); }
 .gc-name { min-width: 0; max-width: 100%; display: grid; justify-items: center; }
@@ -150,7 +151,7 @@ html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
 .gc-sheet h2 { font-size: 18px; }
 .gc-sheet-b { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 22px calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; }
 .gc-sheet-b > * { flex: none; }
-.gc-dir li { display: flex; align-items: center; gap: 10px; min-height: 60px; }
+.gc-dir li { display: flex; align-items: center; gap: 8px; min-height: 60px; }
 .gc-dir li + li { border-top: 1px solid var(--wk-line); }
 .gc-dn { flex: 1; min-width: 0; }
 .gc-dn b { display: block; font-size: 15px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -179,14 +180,14 @@ html #gc .gc-over .wk-btn-ghost { color: var(--wk-bad); }
 @media (min-width: 700px) {
   .gc-stage { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 10px 28px; grid-auto-rows: minmax(200px, 1fr); }
   .gc-stage[data-n="2"], .gc-stage[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gc-stage[data-n="3"] > :first-child, .gc-stage[data-n="5"] > :first-child { grid-column: auto; }
+  .gc-stage[data-n] > :last-child { grid-column: auto; }
   .gc-stage[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .gc-stage[data-n="5"] > :nth-child(n) { grid-column: span 2; } .gc-stage[data-n="5"] > :nth-child(n+4) { grid-column: span 3; }
+  .gc-stage[data-n="5"] > :nth-child(n) { grid-column: span 2; } .gc-stage[data-n="5"]:nth-child(n) > :nth-child(n+4) { grid-column: span 3; }
   .gc-face.l { width: 104px; height: 104px; font-size: 40px; }
   .gc-name b { font-size: 16px; } .gc-tile.v .gc-pic ~ .gc-name b { font-size: 15px; }
   .gc-line1 span { font-size: 19px; }
   .gc-cap { min-height: 132px; }
   .gc-sheet { bottom: 24px; border-radius: 28px; transform: translateY(110%); }
 }
-@media (max-height: 520px) { .gc-stage { grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); grid-template-columns: none !important; grid-auto-rows: 1fr; overflow: auto hidden; } .gc-stage > :first-child { grid-column: auto !important; } .gc-cap { min-height: 64px; } .gc-ctl small { display: none; } .gc-face.l { width: 48px; height: 48px; font-size: 20px; } }
+@media (max-height: 520px) { .gc-stage { grid-auto-flow: column; grid-auto-columns: minmax(150px, 1fr); grid-template-columns: none !important; grid-auto-rows: 1fr; overflow: auto hidden; } .gc-stage > :nth-child(n) { grid-column: auto !important; } .gc-cap { min-height: 64px; } .gc-ctl small { display: none; } .gc-face.l { width: 48px; height: 48px; font-size: 20px; } }
 @media (prefers-reduced-motion: reduce) { .gc-bars i { animation: none; transform: scaleY(.7); } .gc-sheet, .gc-scrim, .gc-toast, .gc-tile { transition: none; } }

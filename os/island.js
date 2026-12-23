@@ -842,7 +842,7 @@
 
   // ---------- 麥克風／相機 ----------
   const media = new Set();
-  const NAMES = { Main: "聊天", Messages: "短信", Home: "主畫面", Music: "音樂", Moments: "朋友圈", NeonCity: "新霓市", Settings: "設定", Photos: "相簿", Notes: "備忘錄", Clock: "時鐘" };
+  const NAMES = { Main: "聊天", Messages: "短信", Home: "主畫面", Music: "音樂", Moments: "朋友圈", NeonCity: "新霓市", Settings: "設定", Photos: "相簿", Notes: "備忘錄", Clock: "時鐘", GroupCall: "群通話" };
   function wrapMedia(win, page) {
     try {
       const md = win && win.navigator && win.navigator.mediaDevices;

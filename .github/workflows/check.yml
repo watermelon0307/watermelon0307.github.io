@@ -92,6 +92,8 @@ jobs:
           node tools/memfile-test/memfile.test.mjs
           node tools/check/group-turns.test.mjs
           node tools/check/group-voice.test.mjs
+          # 群通話：話輪、導演設定、插話、掛斷卡（os/group-call.mjs）
+          node tools/check/group-call.test.mjs
           node tools/link-test/inbox-session.test.mjs
           for test in tools/link-test/guest-*.test.mjs; do node "$test"; done
           node tools/chat-more-test/recall.test.mjs
@@ -141,6 +143,7 @@ jobs:
           node tools/check/memory-correction.e2e.mjs
           node tools/memfile-test/memfile.e2e.mjs
           node tools/memfile-test/memfile-edge.e2e.mjs
+          node tools/group-call-test/group-call.e2e.mjs
           node tools/check/feedback-sql.test.mjs
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs
           node tools/check/flow-wallet.test.mjs
