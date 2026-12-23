@@ -139,7 +139,7 @@ textarea.yq-in { resize: none; display: block; }
 
 /* ---- 主題長條：不遮住聊天，邊看邊挑 ---- */
 .yq-strip .yq-card { max-width: 640px; max-height: 62%; }
-.yq-strip .yq-body { padding: 0 0 calc(14px + env(safe-area-inset-bottom, 0px)); }
+.yq-strip .yq-body { padding: 0 0 calc(26px + env(safe-area-inset-bottom, 0px)); }
 .yq-strip .yq-x { top: 8px; }
 .yq-strip .bar { display: flex; align-items: center; min-height: 40px; padding: 0 54px 6px 20px; font-size: 14px; font-weight: 600; gap: 8px; }
 .yq-strip .bar small { font-weight: 400; font-size: 12px; color: var(--q-ink3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
