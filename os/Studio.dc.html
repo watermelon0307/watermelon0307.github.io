@@ -66,6 +66,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <div class="st-bar" data-s="{{dr.s}}">
     <span class="st-st" role="status"><i aria-hidden="true"></i><span>{{dr.txt}}</span></span>
     <sc-if value="{{dr.low}}" hint-placeholder-val="{{false}}"><button type="button" class="st-b" sc-camel-on-click="{{dr.goLow}}">字看不清楚</button></sc-if>
+    <sc-if value="{{dr.back}}" hint-placeholder-val="{{false}}"><button type="button" class="st-b st-back" sc-camel-on-click="{{dr.goBack}}">換回上一個</button></sc-if>
     <sc-if value="{{dr.pend}}" hint-placeholder-val="{{false}}"><button type="button" class="st-b" sc-camel-on-click="{{dr.drop}}">捨棄</button></sc-if>
     <sc-if value="{{dr.pend}}" hint-placeholder-val="{{false}}"><button type="button" class="st-b st-hold" sc-camel-on-pointer-down="{{dr.hold}}" sc-camel-on-pointer-up="{{dr.free}}" sc-camel-on-pointer-cancel="{{dr.free}}" sc-camel-on-key-down="{{dr.holdKey}}" sc-camel-on-key-up="{{dr.free}}" sc-camel-on-blur="{{dr.free}}">按住看原本</button></sc-if>
   </div>
@@ -198,7 +199,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <sc-if value="{{tl.kbLoad}}" hint-placeholder-val="{{false}}"><iframe id="sdtool-keyboard" title="鍵盤" src="Keyboard.dc.html?embed=1" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: transparent; display: {{tl.kbDisp}}"></iframe></sc-if>
     </div>
     <div id="sdpanel" class="ns" sc-camel-on-scroll="{{tl.onPanel}}" style="flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 24px; display: {{tl.panelDisp}}">
-      <sc-if value="{{hint.on}}" hint-placeholder-val="{{false}}"><div class="draftnote hintnote"><span>點上面預覽裡的氣泡、圖示、時鐘或按鈕，會直接跳到能改它的地方</span><button type="button" class="dn-x" sc-camel-on-click="{{hint.x}}" aria-label="知道了，關掉提示"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
+      <sc-if value="{{hint.on}}" hint-placeholder-val="{{false}}"><div class="draftnote hintnote"><span>想改哪裡，就點上面預覽裡的那裡</span><button type="button" class="dn-x" sc-camel-on-click="{{hint.x}}" aria-label="知道了，關掉提示"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
       <sc-if value="{{dn.on}}" hint-placeholder-val="{{false}}"><div class="draftnote" role="status"><span>已接回上次沒套用的修改</span><button type="button" class="dn-drop" sc-camel-on-click="{{dn.drop}}">捨棄</button><button type="button" class="dn-x" sc-camel-on-click="{{dn.x}}" aria-label="關閉提示"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
 <sc-if value="{{pn.theme}}" hint-placeholder-val="{{true}}"><div class="in">
   <div class="sh-h"><b>整套主題</b><small>桌布、聊天室、字體和顏色一次換好</small></div>
@@ -230,6 +231,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
       <button role="listitem" class="more-r" data-more="{{m.k}}" sc-camel-on-click="{{m.go}}"><span class="more-i" aria-hidden="true"><svg width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{m.icon}}"></path></svg></span><span class="more-t"><b>{{m.n}}<sc-if value="{{m.pro}}" hint-placeholder-val="{{false}}"><em>PRO</em></sc-if></b><small>{{m.d}}</small></span><span class="more-v">{{m.v}}</span><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button>
     </sc-for>
   </div>
+  <div class="card line reset"><span><b>全部回到一開始</b><small>主題、桌布、聊天主題、氣泡、元件和配色都換回原本。圖示、鍵盤和各位 TA 的專屬設定不會動。</small></span><sc-if value="{{rs.idle}}" hint-placeholder-val="{{true}}"><button type="button" class="gbtn mini" sc-camel-on-click="{{rs.open}}">換回原本</button></sc-if><sc-if value="{{rs.ask}}" hint-placeholder-val="{{false}}"><span class="rs-a"><button type="button" class="gbtn mini" sc-camel-on-click="{{rs.no}}">先不要</button><button type="button" class="pbtn mini" sc-camel-on-click="{{rs.yes}}">確定換回</button></span></sc-if></div>
 </div></sc-if>
 
 <sc-if value="{{pn.color}}" hint-placeholder-val="{{false}}"><div class="in">
@@ -312,6 +314,11 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
 
 <sc-if value="{{pn.desk}}" hint-placeholder-val="{{false}}"><div class="in">
   <div class="card line" style="margin-top: 14px"><span><b>真的主畫面在這裡排</b><small>長按空白處：拖圖示、放資料夾、加小工具、換頁</small></span><a href="Home.dc.html" class="pbtn mini tap">去主畫面</a></div>
+  <div class="gc" style="margin-top: 10px; padding: 12px 14px; border-radius: 14px"><b style="font-size: 13.5px">大時鐘的字</b> <span style="font-size: 12.5px; color: var(--wk-ink-2)">點了就換</span>
+    <div style="display: flex; gap: 8px; margin-top: 10px"><sc-for list="{{clockFonts}}" as="k" hint-placeholder-count="3"><button sc-camel-on-click="{{k.go}}" aria-pressed="{{k.on}}" style="flex: 1; height: 58px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: {{k.bg}}; color: {{k.c}}; box-shadow: inset 0 0 0 1px var(--wk-line)"><span style="font-family: {{k.ff}}; font-weight: {{k.fw}}; font-size: 22px; line-height: 26px; font-variant-numeric: tabular-nums">9:41</span><span style="font-size: 11px; font-weight: 600">{{k.n}}</span></button></sc-for></div>
+  </div>
+  <button sc-camel-on-click="{{goIcons}}" class="gbtn dk-ic">換主畫面的圖示</button>
+  <div class="sh-h dk-t"><b>主題檔的示意圖</b><small>下面這些只改上面的預覽，和主題一起存、一起分享；不會動到你已經排好的主畫面</small></div>
   <div class="sh-h"><b>時鐘</b></div>
   <div class="oc" role="radiogroup" style="--n: 4"><sc-for list="{{clockChips}}" as="c" hint-placeholder-count="4"><button class="oc-b" role="radio" sc-camel-on-click="{{c.go}}" aria-checked="{{c.on}}"><span class="oc-p" data-oc="{{c.oc}}" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>{{c.n}}</b></button></sc-for></div>
   <div class="sh-h"><b>一排幾個</b></div>
@@ -329,12 +336,11 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   <div class="lbl" style="margin: 16px 2px 8px">圖示外形</div>
   <div class="oc" role="radiogroup" style="--n: 4"><sc-for list="{{icShape}}" as="c" hint-placeholder-count="4"><button class="oc-b" role="radio" sc-camel-on-click="{{c.go}}" aria-checked="{{c.on}}"><span class="oc-p" data-oc="{{c.oc}}" aria-hidden="true"><i></i><i></i><i></i><i></i></span><b>{{c.n}}</b></button></sc-for></div>
   </div></sc-if></div>
-  <p class="note">這一頁調的是上面的預覽，會跟著主題一起存、一起匯出；不會動到你已經排好的主畫面。要換真的圖示請到「圖示」。</p>
-  <button sc-camel-on-click="{{goIcons}}" class="gbtn" style="width: 100%; height: 44px; margin-top: 18px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"></path></svg>換主畫面的圖示</button>
 </div></sc-if>
 
 <sc-if value="{{pn.cstyle}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div class="sh-h"><b>聊天主題</b><i class="sh-live">點了就換</i><small>整個聊天 App 一起換：訊息列表、聊天室、底部那一排</small></div>
+  <div class="sh-h"><b>聊天主題</b><i class="sh-live">點了就換</i><button type="button" class="sh-go" sc-camel-on-click="{{one.go}}" aria-expanded="{{one.on}}">只改某一位</button><small>整個聊天 App 一起換：訊息列表、聊天室、底部那一排</small></div>
+  <sc-if value="{{one.op}}" hint-placeholder-val="{{false}}"><div class="ppl in"><p>想改誰的？幫 TA 單獨挑氣泡、頭像框和背景</p><div class="ns chips one"><sc-for list="{{one.list}}" as="b" hint-placeholder-count="3"><button class="chip" sc-camel-on-click="{{b.go}}"><span class="ppl-a" style="background: {{b.av}}" aria-hidden="true">{{b.i}}</span>{{b.n}}</button></sc-for></div></div></sc-if>
   <div class="ns chips one"><sc-for list="{{csCats}}" as="c" hint-placeholder-count="6"><button class="chip" sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}">{{c.n}}</button></sc-for></div>
   <sc-if value="{{csBack.on}}" hint-placeholder-val="{{false}}"><button class="gbtn csb" sc-camel-on-click="{{csBack.go}}">換回剛剛的「{{csBack.n}}」</button></sc-if>
   <sc-if value="{{csWait}}" hint-placeholder-val="{{true}}"><div class="wait">{{csWaitT}}<sc-if value="{{csFail}}" hint-placeholder-val="{{false}}"><button class="gbtn mini" sc-camel-on-click="{{csRetry}}">再試一次</button></sc-if></div></sc-if>
@@ -933,7 +939,7 @@ class Component extends DCLogic {
   state = {
     pane: 'theme', last: { chat: 'cstyle', home: 'wall' }, fine: {}, hint: false, holdTok: null, csCat: 'all', csOk: false, csFail: false, csPrev: '', bubAll: false, shpOk: false, frT: 0, slide: 1, zoom: -1, zoomLast: 1,
     toolIc: false, toolKb: false, tools: { icons: { dirty: false, undo: 0 }, keyboard: { dirty: false, undo: 0 } },
-    tok: this.fromTpl('star-glass'), applied: '', hist: [], bindWho: 'all', bubSide: 'mine',
+    tok: this.fromTpl('warmth'), applied: '', prevOn: false, resetAsk: false, hist: [], bindWho: 'all', bubSide: 'mine',
     plPlay: true,
     sheet: null, sheetLast: 'export', imp: { text: '', diag: [], ok: false, clean: null }, svName: '', schemes: [], assets: [],
     asType: 'wall', up: null, asLic: false, upWall: '', photo: '', toast: null, toastLast: '', copied: false, lowpower: false,
@@ -944,12 +950,7 @@ class Component extends DCLogic {
   componentDidMount() {
     const ls = this.ls();
     const patch = {};
-    try {
-      const raw = ls && ls.getItem('warmth.tokens');
-      if (raw) { const o = JSON.parse(raw); if (o && typeof o === 'object' && o.tpl) { patch.tok = this.withParts(this.sanitize(o).tok); patch.applied = JSON.stringify(patch.tok); } }
-    } catch (e) {}
-    if (!patch.tok) { const id = ls && ls.getItem('warmth.theme'); if (id && this.TPL.some((x) => x.id === id)) { patch.tok = this.withParts(this.fromTpl(id)); patch.applied = JSON.stringify(patch.tok); } }
-    if (!patch.tok) patch.tok = this.withParts(this.fromTpl('star-glass'));
+    patch.tok = this.readTok(); patch.applied = JSON.stringify(patch.tok); patch.prevOn = this.prevHas();
     // 上次沒按套用就離開：接回草稿（warmth.studio.draft），提示一聲；真正套用中的主題（warmth.tokens）不動
     this._base = patch.applied || JSON.stringify(patch.tok || this.state.tok);
     try {
@@ -1020,6 +1021,34 @@ class Component extends DCLogic {
     const o = this.state.sf;   // 開著「用到全部畫面」時，換了強調色就跟著換
     if (o && o.acc && o.acc.toUpperCase() !== this.state.tok.accent.toUpperCase()) this.surfSet({ acc: this.state.tok.accent.toUpperCase() });
   }
+  // 手機現在真的是什麼樣子：套用過的主題；沒套用過就是「原本的樣子」（自己在主畫面換過照片的，桌布照那張）
+  readTok() {
+    const ls = this.ls(); let o = null, th = '';
+    try { o = JSON.parse(ls.getItem('warmth.tokens') || 'null'); th = ls.getItem('warmth.theme') || ''; } catch (e) { o = null; }
+    const own = (t) => { try { const w = JSON.parse(ls.getItem('warmth.wallpaper') || 'null'); if (w && w.bg && !/^studio:/.test(String(w.id || ''))) t.wp = 'photo'; } catch (e) { /* 略過 */ } return t; };
+    if (o && typeof o === 'object' && o.tpl && (th || o.tpl !== 'star-glass')) { const t = this.sanitize(o).tok; return this.withParts(t.tpl === 'warmth' && t.wp === 'mist' ? own(t) : t); }
+    if (!o && this.TPL.some((x) => x.id === th)) return this.withParts(this.fromTpl(th));
+    const t = own(this.fromTpl('warmth')); if (o && o.binds) t.binds = this.sanitize({ tpl: 'warmth', binds: o.binds }).tok.binds;   // 只剩各位 TA 的專屬設定（換過方案留下的）
+    return this.withParts(t);
+  }
+  prevHas() { try { return this.ls().getItem('warmth.local.studioprev') != null; } catch (e) { return false; } }
+  // 套用之後不喜歡：一下回到上一個樣子（再按一次又換回來）
+  goPrev() {
+    const r = this.LK.putBack(); this.setState({ prevOn: this.prevHas() });
+    if (!r.ok) { this.toastMsg(r.msg); return; }
+    this.reTok(); this.csQuiet(); this.setState({ csT: Date.now() });
+    this.toastMsg(r.noWall ? '換回上一個樣子了，照片桌布太大沒記住，要再選一次' : '換回上一個樣子了');
+  }
+  // 全部回到一開始：主題、桌布、聊天主題、氣泡、元件、系統配色、面板、時鐘的字
+  resetAll() {
+    const before = this.LK.snap(), t = this.fromTpl('warmth'), cur = this.state.tok; t.binds = cur.binds || {}; if (cur.saved) t.saved = cur.saved;
+    this.setState({ resetAsk: false });
+    const r = this.LK.apply(t, { clean: false }); if (!r.ok) { this.toastMsg(r.msg); return; }
+    ['warmth.ui.parts', 'warmth.ui.surface', 'warmth.home.clockfont', 'warmth.chat.look.style'].forEach((k) => { this.LK.set(k, null); this.LK.poke(k); });
+    if (this.curTone() !== 'mist') this.pickTone('mist');
+    this.LK.keepPrev(before, ''); this.reTok(); this.setState({ prevOn: this.prevHas(), csT: Date.now(), hist: [] });
+    this.toastMsg('都回到一開始的樣子了；後悔的話按上面的「換回上一個」');
+  }
   // 整套方案與美化碼（os/look-slots.js）：切到「方案」才載入
   slotsIn() {
     const s = this.state, W = window.WOS;
@@ -1067,9 +1096,8 @@ class Component extends DCLogic {
   }
   // 外觀在別處換過了（方案、美化碼、市場）：讀回套用中的主題
   reTok() {
-    let tok = null; try { const raw = JSON.parse(this.ls().getItem('warmth.tokens') || 'null'); tok = raw && raw.tpl ? this.withParts(this.sanitize(raw).tok) : this.withParts(this.clone(this.state.tok)); } catch (e) { tok = null; }
-    if (!tok) return;
-    const j = JSON.stringify(tok); if (j === JSON.stringify(this.state.tok) && j === this.state.applied) return;
+    const tok = this.readTok();
+    const j = JSON.stringify(tok), pv = this.prevHas(); if (pv !== this.state.prevOn) this.setState({ prevOn: pv }); if (j === JSON.stringify(this.state.tok) && j === this.state.applied) return;
     clearTimeout(this._dt); this._dt = 0; this._forked = false; this._base = j;
     try { this.ls().removeItem('warmth.studio.draft'); } catch (e) { /* 略過 */ }
     this.setState({ tok, applied: j, hist: [], dnOn: false, sf: null }); this.showTone(this.curTone()); this.fontLoad(tok.font); if (tok.chatFont) this.fontLoad(tok.chatFont);
@@ -1334,6 +1362,10 @@ class Component extends DCLogic {
     this.setState({ tok: JSON.parse(h[h.length - 1]), hist: h.slice(0, -1) });
   }
   pickTpl(id, parts) {   // parts：連元件一起換的搭配；沒給就不動元件
+    if (id === 'warmth') {   // 原本的樣子：氣泡、聊天室、播放器也一起回到一開始（各位 TA 的專屬設定、存起來的氣泡、元件留著）
+      this.edit((t) => { const keep = { binds: t.binds, saved: t.saved, parts: t.parts }; Object.keys(t).forEach((k) => delete t[k]); Object.assign(t, this.fromTpl(id), { binds: keep.binds || {} }); if (keep.saved) t.saved = keep.saved; if (keep.parts) t.parts = keep.parts; }, null, { noFork: true });
+      this._forked = false; return;
+    }
     const s = this.state, dirty = this.diffKeys(s.tok, this.fromTpl(s.tok.tpl)).filter((k) => k !== 'parts').length > 0;
     if (s.tok.tpl === id && !dirty && !parts) return;
     const wasDirty = dirty;
@@ -1358,23 +1390,26 @@ class Component extends DCLogic {
     const ch = this.diffKeys(full, base), any = (ks) => ch.some((k) => ks.indexOf(k) >= 0);
     if (!ch.length && this.state.applied) { this.toastMsg('手機現在就是這個樣子'); return; }
     const t = this.clone(full); delete t.parts;
-    const LOOKS = ['tpl', 'bg', 'surface', 'accent', 'accent2', 'text', 'mat', 'mode', 'wp', 'wBlur', 'wDim'], onlyParts = ch.length === 1 && ch[0] === 'parts';
+    const LOOKS = ['tpl', 'bg', 'surface', 'accent', 'accent2', 'text', 'mat', 'mode'], WALL = ['tpl', 'wp', 'wBlur', 'wDim', 'mode'], onlyParts = ch.length === 1 && ch[0] === 'parts';
+    const wall = any(WALL) || (t.mode !== 'auto' && any(LOOKS)), before = this.LK.snap();
     // 套用＝寫進主畫面桌布、聊天室、全部畫面的字體與播放器（look-kit.js 的 apply，市場與方案也走同一條）。
-    // 只換了元件就只寫元件；沒動到顏色和桌布就不重寫桌布（在主畫面自己換過的照片留著）
+    // 只換了元件就只寫元件；沒動到桌布就不重寫桌布（在主畫面自己換過的照片留著）
     if (!onlyParts) {
-      const r = this.LK.apply(t, { clean: false, env: this.state, wallpaper: !ch.length || any(LOOKS) });
+      const r = this.LK.apply(t, { clean: false, env: this.state, wallpaper: wall });
       if (!r.ok) { this.toastMsg(r.msg); return; }
     }
-    if ((!ch.length || any(['parts'])) && !this.partsWrite(full.parts)) { this.toastMsg('裝置空間不夠，元件沒有換'); return; }
-    this.setState({ applied: JSON.stringify(full), dnOn: false });
-    const to = []; if (!ch.length || any(LOOKS)) to.push('主畫面桌布', '聊天室'); else if (any(['chat', 'bubble', 'binds', 'saved'])) to.push('聊天室');
-    if (!ch.length || any(['tpl', 'font', 'chatFont', 'fscale'])) to.push('所有畫面的字體');
+    if (any(['parts']) && !this.partsWrite(full.parts)) { this.toastMsg('裝置空間不夠，元件沒有換'); return; }
+    this.LK.keepPrev(before, '');
+    this.setState({ applied: JSON.stringify(full), dnOn: false, prevOn: this.prevHas() });
+    const to = [], light = t.tpl === 'warmth' && this.LK.baseChat(t); if (wall) to.push('主畫面桌布');
+    if (any(['chat', 'bubble', 'binds', 'saved', 'tpl']) || (any(LOOKS.concat(['wp'])) && !light)) to.push('聊天室');
+    if (any(['tpl', 'font', 'chatFont', 'fscale'])) to.push('所有畫面的字體');
     if (any(['player'])) to.push('音樂'); if (any(['parts'])) to.push('所有 App 的按鈕、卡片');
     this.toastMsg(to.length ? '套用好了：' + to.join('、') : '存進主題了');
   }
 
   // ---------- derived theme ----------
-  T() { return this.LK.T(this.state.tok, this.state); }
+  T() { return this.LK.T(this.state.tok, Object.assign({}, this.state, { night: this.LK.night() })); }
   iconOf(a, T, style, htx, wallDark) {
     if (style === 'glass') return { n: a.n, d: a.d, bg: wallDark ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.58)', ink: wallDark ? this.mix(a.c[0], '#FFFFFF', 0.25) : a.c[1], sh: 'inset 0 0 0 1px rgba(255,255,255,.32), inset 0 1px 0 rgba(255,255,255,.55), 0 8px 18px -10px rgba(0,0,0,.45)' };
     if (style === 'mono') return { n: a.n, d: a.d, bg: this.rgba(T.ac, wallDark ? 0.22 : 0.18), ink: wallDark ? this.mix(T.ac, '#FFFFFF', 0.25) : T.ac, sh: 'inset 0 0 0 1px ' + this.rgba(T.ac, 0.32) };
@@ -1775,7 +1810,7 @@ class Component extends DCLogic {
     const ctd = { t1: ctFmt(r1), c1: this.lvlC(r1), t2: ctFmt(r2), c2: this.lvlC(r2), t3: ctFmt(r3), c3: this.lvlC(r3) };
 
     // ----- quick: theme -----
-    const themes = this.TPL.map((x) => {
+    const themes = [this.BASE].concat(this.TPL).map((x) => {
       const on = t.tpl === x.id;
       const glassy = x.mat === 'glass' || x.mat === 'liquid';
       const wl0 = this.wallOf(x.wp), round = x.mat === 'tech' ? 3 : x.mat === 'parchment' || x.mat === 'satin' ? 5 : x.mat === 'paper' ? 8 : 10;
@@ -1800,7 +1835,7 @@ class Component extends DCLogic {
     const modeCards = this.cards('mode', [['auto', '跟著主題'], ['dark', '深色'], ['light', '淺色']], t.mode, (v) => this.edit((x) => { x.mode = v; }));
 
     // ----- quick: wall -----
-    const wl = this.WALLS.map((w) => ({ id: w.id, n: w.n, bg: w.bg, dark: w.dark, tagT: '' }));
+    const wl = this.WALLS.filter((w) => w.id === 'mist').concat(this.WALLS.filter((w) => w.id !== 'mist')).map((w) => ({ id: w.id, n: w.n, bg: w.bg, dark: w.dark, tagT: '' }));
     if (s.photo) wl.unshift({ id: 'photo', n: '相簿照片', bg: s.photo, dark: true, tagT: '相簿' });
     if (s.upWall) wl.unshift({ id: 'upload', n: '我匯入的', bg: 'center / cover no-repeat url("' + s.upWall + '")', dark: true, tagT: '匯入' });
     const walls = wl.map((w) => { const on = t.wp === w.id; return Object.assign(this.sel(on), { pick: () => this.edit((x) => { x.wp = w.id; }), n: w.n, bg: w.bg, tx: w.dark ? '#FFFFFF' : 'rgba(40,40,60,.72)', ring: on ? this.SEL : 'inset 0 0 0 1px rgba(255,255,255,.12)', tag: !!w.tagT, tagT: w.tagT }); });
@@ -1929,7 +1964,7 @@ class Component extends DCLogic {
     }));
     const modeName = { auto: '跟著主題的明暗', dark: '深色', light: '淺色' }[t.mode];
     const matName = { paper: '紙感', glass: '玻璃', liquid: '液態玻璃', satin: '緞面', tech: '科技邊框', parchment: '羊皮紙' }[t.mat];
-    const ptName = !t.parts || !Object.keys(t.parts).length ? '餘溫原本' : window.YWParts ? (window.YWParts.clean(t.parts), Object.keys(t.parts).every((k) => k === 'rad') ? '圓角 ' + t.parts.rad + '%' : window.YWParts.describe(t.parts)) : '自己搭的';
+    const ptName = !t.parts || !Object.keys(t.parts).length ? '原本的樣子' : window.YWParts ? (window.YWParts.clean(t.parts), Object.keys(t.parts).every((k) => k === 'rad') ? '圓角 ' + t.parts.rad + '%' : window.YWParts.describe(t.parts)) : '自己搭的';
     const owners = Object.keys(this.CHARS).filter((k) => t.binds[k]);
     const trace = [
       { k: '全域主題', n: tp.n + (dirty ? '（我的草稿）' : ''), v: matName + ' · ' + this.fontOf(t.font).n + (t.chatFont ? '（聊天：' + this.fontOf(t.chatFont).n + '）' : '') + ' · 桌布「' + (t.wp === 'photo' ? '相簿照片' : t.wp === 'upload' ? '我匯入的' : this.wallOf(t.wp).n) + '」', dot: '#8FB8FF' },
@@ -2005,7 +2040,8 @@ class Component extends DCLogic {
     const dr = s.holdTok ? { s: 'hold', txt: '這是套用中的樣子' }
       : toolK ? { s: toolSt.dirty ? 'pend' : 'ok', txt: toolSt.dirty ? tl0 + '改了，還沒套用' : tl0 + '都套用好了' }
       : pend ? { s: 'pend', txt: pendTxt + '還沒套用' }
-      : s.applied ? { s: 'ok', txt: '已套用 ·「' + tp.n + '」' + (nOwn ? '改過的版本' : '') } : { s: 'ok', txt: t.parts ? '元件已套用，主題還沒換過' : '還沒換過，挑一個喜歡的試試' };
+      : { s: 'ok', txt: tp === this.BASE ? (nOwn || t.parts || Object.keys(t.binds || {}).length ? '原本的樣子，改過一些' : '現在是原本的樣子') : '已套用「' + tp.n + '」' + (nOwn ? '改過的版本' : '') };
+    dr.back = dr.s === 'ok' && !toolK && !!s.prevOn; dr.goBack = () => this.goPrev();
     Object.assign(dr, { pend: (pend || !!s.holdTok) && !toolK, can: String(toolK ? !!toolSt.dirty : pend), low: pend && r1 < 4.5 && !toolK, goLow: () => { this.go('color'); this.setState({ fine: Object.assign({}, this.state.fine, { color: true }) }); }, drop: () => this.dropDraft(),
       hold: (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) { /* 略過 */ } this.hold(); }, free: () => this.free(), holdKey: (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); this.hold(); } } });
     const csList = s.csOk && window.WCS ? window.WCS.list.filter((x) => s.csCat === 'all' || (this.CSMAP[x.id] || (x.art ? '' : 'app')).split(' ').indexOf(s.csCat) >= 0).map((x) => { const on = csId === x.id; return Object.assign(this.sel(on), { id: x.id, kit: x.css === true ? x.id : x.css || '', n: window.WCS.nameOf(x), s: String(window.WCS.subOf(x)).split(' · ').pop(), fresh: !!x.fresh, pick: () => this.pickCs(x.id) }); }) : [];
@@ -2024,7 +2060,8 @@ class Component extends DCLogic {
       tl: { sub: !!this.SUBS[main], subN: subs.length, subL: main === 'chat' ? '聊天要改哪裡' : '主畫面要改哪裡', back: main === 'more' && pane !== 'more', backN: (this.MORE.find((x) => x.k === pane) || { n: '' }).n, tool: String(!!toolK), top: toolK || s.sheetUp ? 92 : 456, pvVis: toolK ? 'hidden' : 'visible', covered: s.sheetUp && !toolK ? 'true' : 'false', onPanel: (e) => this.onPanel(e), toggle: () => this.toggleSheet(),
         grabDisp: toolK ? 'none' : 'flex', bg: s.sheetUp && !toolK ? 'var(--wk-surface-solid, var(--wk-glass))' : 'var(--wk-glass)', grabLbl: s.sheetUp ? '收起設定、看預覽' : '展開設定', disp: toolK ? 'block' : 'none', panelDisp: toolK ? 'none' : 'block',
         icLoad: !!(s.toolIc || toolK === 'icons'), icDisp: toolK === 'icons' ? 'block' : 'none', kbLoad: !!(s.toolKb || toolK === 'keyboard'), kbDisp: toolK === 'keyboard' ? 'block' : 'none' },
-      goIcons: () => this.go('icon'), goMore: () => this.go('more'), moreRows, fn, dr, combos, hint: { on: s.hint && !toolK && !s.dnOn, x: () => this.hintOff() }, rv: { on: nOwn > 0, n: tp.n, c: nOwn },
+      goIcons: () => this.go('icon'), goMore: () => this.go('more'), moreRows, fn, dr, combos, rs: { ask: s.resetAsk, idle: !s.resetAsk, open: () => this.setState({ resetAsk: true }), no: () => this.setState({ resetAsk: false }), yes: () => this.resetAll() }, one: { on: s.oneOn ? 'true' : 'false', op: !!s.oneOn, go: () => this.setState((x) => ({ oneOn: !x.oneOn })), list: bindChips.slice(1).map((b, i) => Object.assign({}, b, { go: () => { this.setState({ bindWho: this.bindOrder(t)[i], oneOn: false }); this.go('bubble'); } })) },
+      hint: { on: s.hint && pane === 'theme' && !s.dnOn, x: () => this.hintOff() }, rv: { on: nOwn > 0, n: tp.n, c: nOwn },
       csCats: this.CSCAT.map((c) => ({ n: c[1], on: String(s.csCat === c[0]), go: () => this.setState({ csCat: c[0] }) })), csList, cl, csWait: !s.csOk, csFail: s.csFail, csWaitT: s.csFail ? '聊天主題沒載入成功' : '正在打開聊天主題…', csRetry: () => this.setState({ csFail: false }), csBack: { on: !!csBk, n: csBk ? window.WCS.nameOf(csBk) : '', go: () => this.pickCs(s.csPrev) },
       roomV: csOther ? '現在用別的聊天主題，這裡先不生效' : (this.CHATSTYLES.find((x) => x.id === E.chat.style) || { n: '' }).n, bindT: pane === 'frame' ? '誰戴' : '給誰用', bubMore, shp: { disp: s.shpOk ? 'block' : 'none' }, bc: bcol,
       revert: () => this.revert(),
@@ -2056,7 +2093,7 @@ class Component extends DCLogic {
       assets, store, openAsset: () => this.openSheet('asset', { up: null, asLic: false }),
       schemes, noSchemes: !s.schemes.length, openSave: () => this.openSheet('save', { svName: '我的方案 ' + (s.schemes.length + 1) }), trace, chatBinds, lab: { t: s.labWait ? '打開中…' : '氣泡實驗室', go: () => this.labOpen() },
       openExport: () => this.openSheet('export', { copied: false }), openImport: () => this.openSheet('import'),
-      toMarket: () => { try { this.ls().setItem('warmth.market.handoff', JSON.stringify({ at: Date.now(), kind: 'theme', title: this.tplOf(this.state.tok.tpl).n, content: this.exportObj() })); } catch (e) {} try { window.WOS.go('Market.html#upload'); } catch (e) { location.href = 'Market.html#upload'; } },   // 應用市場：交給上傳面板（os/market.js 讀 warmth.market.handoff）
+      toMarket: () => { try { this.ls().setItem('warmth.market.handoff', JSON.stringify({ at: Date.now(), kind: 'theme', title: this.tplOf(this.state.tok.tpl).n, content: ((o) => Object.assign(o, { base: this.LK.shareTok({ tpl: o.base }).tpl, tokens: this.LK.shareTok(o.tokens) }))(this.exportObj()) })); } catch (e) {} try { window.WOS.go('Market.html#upload'); } catch (e) { location.href = 'Market.html#upload'; } },   // 應用市場：交給上傳面板（os/market.js 讀 warmth.market.handoff）
       ex, imp, as, asTypes, asLic, sv
     };
   }

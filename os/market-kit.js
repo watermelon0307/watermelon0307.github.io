@@ -268,6 +268,7 @@
   // ---------- 把「現在的樣子」做成可以上傳的內容 ----------
   function currentTheme() {
     var tok = parse(lsGet('warmth.tokens'), null), th = lsGet('warmth.theme') || '';
+    if (tok && typeof tok === 'object') tok = window.YWLook.shareTok(tok);
     if (!tok || typeof tok !== 'object') tok = { tpl: TPL.indexOf(th) >= 0 ? th : 'star-glass' };
     var o = { schema: 'warmth.theme', schemaVersion: 1, name: '我的主題', base: TPL.indexOf(tok.tpl) >= 0 ? tok.tpl : 'star-glass', tokens: tok };
     var tone = lsGet('warmth.ui.tone') || 'mist'; if (TONES.indexOf(tone) >= 0) o.tone = tone;

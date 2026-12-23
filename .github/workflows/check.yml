@@ -162,6 +162,7 @@ jobs:
           # 介面工作室：舊連結、點預覽跳轉、聊天主題同一個設定；元件樣式真的換到各 App、沒選過零影響
           node tools/look-test/studio-links.test.mjs
           node tools/look-test/studio.e2e.mjs
+          node tools/look-test/studio-back.e2e.mjs
           node tools/look-test/parts.e2e.mjs
           for test in shared-ui preferences character-theme chat-styles recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node --check os/app-switcher.js

@@ -11,7 +11,7 @@
 (function () {
   'use strict';
   if (window.YWLook) return;
-  const SKIN = 'warmth.os.skin', LOOK = 'warmth.chat.look';
+  const SKIN = 'warmth.os.skin', LOOK = 'warmth.chat.look', PREV = 'warmth.local.studioprev';
   const BUB_FIELDS = ['r', 'pad', 'shadow', 'tail', 'fill', 'bd', 'dash', 'th', 'thInk', 'mi', 'mi2', 'miInk'];
 
   class Kit {
@@ -113,6 +113,9 @@
       { id: 'ember', n: '炭火', d: '快熄的炭、暖橘一明一暗', bg: '#1A1210', surface: '#2A1E1A', accent: '#F08A4B', text: '#F6E6DC', mat: 'satin', wp: 'ember', font: 'serif' },
       { id: 'moonlight', n: '月白', d: '冷月與淡藍的霧', bg: '#1E2330', surface: '#2B3244', accent: '#C9D3FF', text: '#EEF1FA', mat: 'glass', wp: 'moon', font: 'sans' }
     ];
+    /* 原本的樣子：手機一開始的樣子，不算在 16 套裡。單獨套用它＝把主題的設定拿掉（見 plain／reset），所以桌布、聊天室會回到系統自己畫的、跟著系統配色與日夜的樣子；
+       在它上面改了別的（氣泡、桌布、字體…）才會存成一份主題，沒改到的地方照系統的 */
+    BASE = { id: 'warmth', n: '原本的樣子', d: '餘溫一開始的霧白', bg: '#EDF2F7', surface: '#FFFFFF', accent: '#557DA6', text: '#27313D', mat: 'glass', wp: 'mist', font: 'sys', night: ['#252C38', '#3A4556', '#DDE3EB'], mine: ['#AFC6DD', '#1F2B38'], mineN: ['#5E7FA3', '#F4F7FA'] };
     WALLS = [
       { id: 'starglass', n: '星夜', dark: true, bg: 'radial-gradient(60% 40% at 15% 10%, rgba(111,160,255,.45), rgba(111,160,255,0) 70%), radial-gradient(55% 45% at 90% 30%, rgba(255,140,210,.3), rgba(255,140,210,0) 70%), radial-gradient(60% 50% at 40% 90%, rgba(110,230,200,.2), rgba(110,230,200,0) 70%), #070A1A' },
       { id: 'paper', n: '奶茶紙', dark: false, bg: 'radial-gradient(80% 60% at 30% 20%, #FFFDF8, rgba(255,253,248,0) 70%), linear-gradient(180deg, #F4F0EA, #E8DFD2)' },
@@ -129,7 +132,8 @@
       { id: 'wisteria', n: '紫藤', dark: false, bg: 'radial-gradient(70% 50% at 30% 15%, rgba(200,180,250,.9), rgba(200,180,250,0) 70%), linear-gradient(180deg, #F2EDFB, #DFD6F5)' },
       { id: 'apricot', n: '杏桃', dark: false, bg: 'radial-gradient(60% 50% at 80% 15%, rgba(255,200,160,.9), rgba(255,200,160,0) 70%), linear-gradient(180deg, #FFF4EC, #FADFCC)' },
       { id: 'ember', n: '炭火', dark: true, bg: 'radial-gradient(60% 45% at 50% 100%, rgba(255,120,60,.45), rgba(255,120,60,0) 70%), linear-gradient(180deg, #231815, #110B09)' },
-      { id: 'moon', n: '月色', dark: true, bg: 'radial-gradient(50% 35% at 75% 12%, rgba(230,236,255,.55), rgba(230,236,255,0) 70%), linear-gradient(180deg, #2C3243, #191D29)' }
+      { id: 'moon', n: '月色', dark: true, bg: 'radial-gradient(50% 35% at 75% 12%, rgba(230,236,255,.55), rgba(230,236,255,0) 70%), linear-gradient(180deg, #2C3243, #191D29)' },
+      { id: 'mist', n: '霧白', dark: false, bg: 'radial-gradient(90% 46% at 82% 0%, rgba(176,200,228,.5), rgba(176,200,228,0) 72%), linear-gradient(180deg, #F4F7FA, #E1E8F0)' }
     ];
     CHATSTYLES = [
       { id: 'follow', n: '跟著介面' },
@@ -244,7 +248,8 @@
       return "'" + f.g + "', " + tail;
     }
     fontOf(id) { const f = this.fontById(id) || this.fontById('sys'); return { n: f.n, ff: this.fontFam(f.id), lic: f.lic }; }
-    tplOf(id) { return this.TPL.find((x) => x.id === id) || this.TPL[0]; }
+    tplOf(id) { return id === this.BASE.id ? this.BASE : this.TPL.find((x) => x.id === id) || this.TPL[0]; }
+    hasTpl(id) { return id === this.BASE.id || this.TPL.some((x) => x.id === id); }
     wallOf(id) { return this.WALLS.find((x) => x.id === id) || this.WALLS[0]; }
     fromTpl(id) {
       const t = this.tplOf(id);
@@ -268,6 +273,8 @@
       const tp = this.tplOf(t.tpl);
       let bg = t.bg, sf = t.surface, tx = t.text;
       const ac = t.accent;
+      const raw = tp === this.BASE && t.mode === 'auto' && bg === tp.bg && sf === tp.surface && tx === tp.text, nite = raw && !!s.night;   // 原本的樣子：晚上跟著變暗
+      if (nite) { bg = tp.night[0]; sf = tp.night[1]; tx = tp.night[2]; }
       const H = this.toHsl(ac);
       const baseDark = this.lum(bg) < 0.2;
       if (t.mode === 'dark' && !baseDark) { bg = this.hsl(H.h, 28, 10); sf = this.hsl(H.h, 24, 17); tx = '#EEF0FA'; }
@@ -307,14 +314,16 @@
         wall = 'radial-gradient(70% 50% at 70% 8%, ' + this.rgba(ac, dark ? 0.35 : 0.4) + ', rgba(0,0,0,0) 70%), radial-gradient(60% 50% at 10% 90%, ' + this.rgba(ac2, dark ? 0.22 : 0.3) + ', rgba(0,0,0,0) 70%), linear-gradient(180deg, ' + this.mix(bg, dark ? '#FFFFFF' : '#000000', 0.04) + ', ' + bg + ')';
         wallDark = dark;
       }
+      if (nite && t.wp === tp.wp) { wall = 'radial-gradient(90% 46% at 82% 0%, rgba(96,124,160,.3), rgba(96,124,160,0) 72%), linear-gradient(180deg, #2B3444, #1E242E)'; wallDark = true; }
       const F = this.fontOf(t.font);
-      return { bg, sf, tx, ac, ac2, muted, onAc, dark, surfA, surfSh, bf, wall, wallDark, font: F.ff, r2: Math.round(22 * t.radius), H };
+      return { mine: raw && ac === tp.accent && !t.accent2 ? (nite ? tp.mineN : tp.mine) : null, bg, sf, tx, ac, ac2, muted, onAc, dark, surfA, surfSh, bf, wall, wallDark, font: F.ff, r2: Math.round(22 * t.radius), H };
     }
     chatBase(cfg, T, chatFont) {
       const st = this.CHATSTYLES.find((x) => x.id === cfg.chat.style) || this.CHATSTYLES[0];
       let b;
       if (st.id === 'follow') {
         b = { wall: T.wall, surf: T.surfA, surfSh: T.surfSh, bf: T.bf, tx: T.tx, muted: T.muted, ac: T.ac, th: T.dark ? this.mix(T.sf, '#FFFFFF', 0.06) : T.sf, thInk: T.tx, mi: T.ac, mi2: T.ac2, miInk: T.onAc, font: T.font, fill: '', dark: T.dark, b0: T.bg };
+        if (T.mine) { b.mi = b.mi2 = T.mine[0]; b.miInk = T.mine[1]; }
       } else {
         b = { wall: st.wall, surf: st.surf, surfSh: st.dark ? 'inset 0 0 0 1px rgba(255,255,255,.08), 0 12px 26px -14px rgba(0,0,0,.6)' : '0 1px 2px rgba(0,0,0,.05), 0 10px 22px -12px rgba(0,0,0,.18)', bf: st.glass ? 'blur(16px) saturate(1.5)' : 'none', tx: st.tx, muted: this.mix(st.tx, st.b0, 0.42), ac: st.ac, th: st.th, thInk: st.thInk, mi: st.mi, mi2: st.mi2, miInk: st.miInk, font: st.font ? this.fontOf(st.font).ff : T.font, fill: st.fill || '', dark: !!st.dark, b0: st.b0 };
       }
@@ -366,7 +375,7 @@
       const notes = [];
       let fixed = 0;
       const warn = (t) => { fixed++; notes.push({ lv: 'warn', t }); };
-      const tplId = this.TPL.some((x) => x.id === src.tpl) ? src.tpl : null;
+      const tplId = this.hasTpl(src.tpl) ? src.tpl : null;
       if (!tplId) warn('不認得的主題「' + String(src.tpl).slice(0, 20) + '」，改用星夜玻璃');
       const out = this.fromTpl(tplId || 'star-glass');
       const known = Object.keys(out).concat(['saved']);
@@ -565,6 +574,8 @@
       const o = (tok.binds || {})[who] || {};
       return { chat: Object.assign({}, tok.chat, o.chat || {}), bubble: Object.assign({}, tok.bubble, o.bubble || {}), own: !!(o.chat || o.bubble) };
     }
+    /** 要拿給別人（市場、美化碼）的主題：「原本的樣子」換成大家都認得的代號，顏色照寫 */
+    shareTok(tok) { return tok && tok.tpl === this.BASE.id ? Object.assign({}, tok, { tpl: 'clear-sky' }) : tok; }
     chatSkin(cfg, tok, T) {
       const base = this.chatBase(cfg, T, tok.chatFont), B = cfg.bubble, f = this.fontById(tok.chatFont || tok.font);
       const wall = String(base.wall || '').length > 150000 ? base.b0 : base.wall;   // 太大的照片桌布不重複存
@@ -618,32 +629,77 @@
         if (prev && typeof prev === 'object') ['binds', 'saved', 'player', 'desk'].forEach((k) => { if (prev[k] && !(tok || {})[k]) base[k] = prev[k]; });
         t = this.sanitize(Object.assign(base, tok || {})).tok;
       }
-      const env = Object.assign({ photo: this.savedPhoto() }, opt.env || {});
+      const env = Object.assign({ photo: this.savedPhoto(), night: this.night() }, opt.env || {});
+      if (this.plain(t) && opt.chat !== false) return this.reset(t, prev, opt.wallpaper === false);
       const { skin, T } = this.skinOf(t, env);
+      // 在「原本的樣子」上只換了氣泡：聊天室的底照系統的（日夜、系統配色都還會跟），氣泡放進「給所有聊天」那一格
+      const light = t.tpl === this.BASE.id && this.baseChat(t);
+      if (light) skin.chat.active = false;
       const S = this.SKINS.find((x) => x.id === (t.player || {}).skin) || this.SKINS[0];
       const old = this.json(SKIN, null);
       if (opt.chat === false && old && old.v === 1) { skin.chat = old.chat; if (old.who) skin.who = old.who; else delete skin.who; }
-      const w = opt.wallpaper === false ? null : this.wallpaperOf(t, T);
+      const w = opt.wallpaper === false ? null : this.wallpaperOf(t, T), sysWall = t.tpl === this.BASE.id && t.wp === this.BASE.wp && !t.wBlur && !t.wDim;   // 桌布也是原本的：讓主畫面自己畫（會跟日夜與系統配色）
       const jobs = [
         ['warmth.theme', t.tpl], ['warmth.tokens', JSON.stringify(t)],
         ['warmth.player', JSON.stringify(Object.assign({}, t.player, { colors: { bg: S.bg, box: S.box, p: S.p, s: S.s, a: S.a } }))],
         ['warmth.bubbles', JSON.stringify({ chat: t.chat, bubble: t.bubble, binds: t.binds })],
         [SKIN, JSON.stringify(skin)]
-      ].concat(w ? [['warmth.wallpaper', JSON.stringify(w)]] : []);
+      ].concat(w ? [['warmth.wallpaper', sysWall ? null : JSON.stringify(w)]] : []);
       const before = jobs.map((j) => [j[0], this.get(j[0])]);
       // 空間不夠就整份退回，不要留一半新一半舊
       if (!jobs.every((j) => this.set(j[0], j[1]))) { before.forEach((b) => this.set(b[0], b[1])); return { ok: false, msg: '裝置空間不夠，沒有套用' }; }
-      if (opt.chat !== false) this.yieldChat(t, prev);
+      if (opt.chat !== false) { this.yieldChat(t, prev, light && JSON.stringify((prev || {}).bubble) === JSON.stringify(t.bubble)); if (light && t.bubble.preset !== 'follow') this.allBub(t.bubble); }
       jobs.forEach((j) => this.poke(j[0]));
       return { ok: true, tok: t, skin };
     }
     // 最後動手的為準：在工作室套用後，聊天室裡「給所有人」的氣泡讓給新主題；某一位的只在工作室真的改了那一位時才讓
-    yieldChat(tok, prev) {
+    night() { try { return document.documentElement.classList.contains('wk-night'); } catch (e) { return false; } }
+    // 原本的樣子，而且一樣都沒改（各位 TA 的專屬設定、存起來的氣泡、元件不算）
+    plain(tok) {
+      if (!tok || tok.tpl !== this.BASE.id) return false;
+      const b = this.fromTpl(this.BASE.id), j = (v) => JSON.stringify(v === undefined ? null : v);
+      return Object.keys(b).every((k) => k === 'binds' || k === 'lens' || j(tok[k]) === j(b[k]));
+    }
+    baseChat(tok) { const b = this.BASE; return ['bg', 'surface', 'accent', 'text', 'mat'].every((k) => tok[k] === b[k]) && !tok.accent2 && tok.mode === 'auto' && tok.chat.style === 'follow' && tok.chat.bg === 'follow' && !tok.chatFont && tok.fscale === 1; }
+    allBub(B) { const L = this.json(LOOK, null) || {}, c = this.chatBub(B); L.bub = Object.assign({}, L.bub, { all: { s: c.s, b: c.b, n: '介面工作室' } }); this.set(LOOK, JSON.stringify(L)); this.poke(LOOK); }
+    // 回到一開始：主題自己寫過的那幾個鍵拿掉；各位 TA 的專屬設定留著
+    reset(tok, prev, keepWall) {
+      const ks = ['warmth.theme', 'warmth.tokens', 'warmth.player', 'warmth.bubbles', SKIN].concat(keepWall ? [] : ['warmth.wallpaper']), before = ks.map((k) => [k, this.get(k)]);
+      const own = Object.keys(tok.binds || {}).length || tok.saved, who = this.skinOf(tok, { night: this.night() }).skin.who;
+      const next = { 'warmth.tokens': own ? JSON.stringify(tok) : null, 'warmth.bubbles': own ? JSON.stringify({ binds: tok.binds || {} }) : null, [SKIN]: who ? JSON.stringify({ v: 1, who }) : null };
+      if (!ks.every((k) => this.set(k, next[k] || null))) { before.forEach((b) => this.set(b[0], b[1])); return { ok: false, msg: '裝置空間不夠，沒有套用' }; }
+      this.yieldChat(tok, prev);
+      ks.forEach((k) => this.poke(k));
+      return { ok: true, tok, base: true };
+    }
+    // 套用前後各記一次：換完不喜歡，按一下就回到上一個樣子。照片桌布只有真的被換掉時才記（省空間）；存不下就照實說
+    SNAP = ['warmth.theme', 'warmth.tokens', 'warmth.player', 'warmth.bubbles', SKIN, 'warmth.wallpaper', LOOK, 'warmth.ui.parts', 'warmth.ui.tone', 'warmth.ui.surface', 'warmth.home.clockfont', 'warmth.chat.look.style'];
+    snap() { const o = {}; this.SNAP.forEach((k) => { o[k] = this.get(k); }); return o; }
+    keepPrev(before, name) {
+      const k = {}, now = {}; this.SNAP.forEach((x) => { const v = this.get(x); if (v !== before[x]) { k[x] = before[x]; now[x] = this.sig(v); } });
+      if (!Object.keys(k).length) return true;
+      const put = (o) => this.set(PREV, JSON.stringify(o)), o = { v: 1, at: Date.now(), n: String(name || '').slice(0, 24), k, now };
+      if (put(o)) return true;
+      delete o.k['warmth.wallpaper']; o.noWall = true; this.set(PREV, null); return put(o);
+    }
+    sig(v) { v = String(v == null ? '' : v); let h = 5381; for (let i = 0; i < v.length; i++) h = (h * 33 ^ v.charCodeAt(i)) >>> 0; return v.length + ':' + h.toString(36); }
+    prev() { const o = this.json(PREV, null); return o && o.v === 1 && o.k && typeof o.k === 'object' ? o : null; }
+    putBack() {
+      const o = this.prev(); if (!o) return { ok: false, msg: '沒有上一個樣子了' };
+      const before = this.snap(), ks = this.SNAP.filter((k) => Object.prototype.hasOwnProperty.call(o.k, k) && !(k === LOOK && this.sig(before[k]) !== (o.now || {})[k]));   // 之後在聊天室自己改過外觀：聊天室的留著
+      const raw = this.get(PREV); this.set(PREV, null);
+      const val = (k) => (this.sig(before[k]) === (o.now || {})[k] ? o.k[k] : this.keepOwn(k, o.k[k], before[k]));
+      if (!ks.every((k) => this.set(k, val(k)))) { ks.forEach((k) => this.set(k, before[k])); this.set(PREV, raw); return { ok: false, msg: '裝置空間不夠，沒有換回去' }; }
+      this.keepPrev(before, '');
+      ks.forEach((k) => { if (this.get(k) !== before[k]) this.poke(k); });
+      return { ok: true, noWall: !!o.noWall };
+    }
+    yieldChat(tok, prev, keepAll) {
       const L = this.json(LOOK, null);
       if (!L || typeof L !== 'object') return;
       const j = (v) => JSON.stringify(v === undefined ? null : v), pb = (prev && prev.binds) || {}, nb = tok.binds || {}, was = j(L);
       if (L.bub && typeof L.bub === 'object') {
-        delete L.bub.all;
+        if (!keepAll) delete L.bub.all;
         Object.keys(L.bub).forEach((w) => { if (j((pb[w] || {}).bubble) !== j((nb[w] || {}).bubble)) delete L.bub[w]; });
         if (!Object.keys(L.bub).length) delete L.bub;
       }
@@ -655,7 +711,7 @@
     keepOwn(k, next, now) {
       const parse = (t) => { try { const v = JSON.parse(t); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } };
       var a = parse(next), b = parse(now) || {};
-      if (k === 'warmth.tokens' || k === 'warmth.bubbles') { var bd = b.binds || {}; if (!a) return !Object.keys(bd).length ? next : JSON.stringify(k === 'warmth.tokens' ? { tpl: 'star-glass', binds: bd } : { binds: bd }); a.binds = bd; return JSON.stringify(a); }
+      if (k === 'warmth.tokens' || k === 'warmth.bubbles') { var bd = b.binds || {}; if (!a) return !Object.keys(bd).length ? next : JSON.stringify(k === 'warmth.tokens' ? { tpl: this.BASE.id, binds: bd } : { binds: bd }); a.binds = bd; return JSON.stringify(a); }
       if (k === 'warmth.os.skin') { if (!a) return b.who ? JSON.stringify({ v: 1, who: b.who }) : next; if (b.who) a.who = b.who; else delete a.who; return JSON.stringify(a); }
       if (k === 'warmth.chat.look') {
         var others = function (p, all) { var r = {}; Object.keys((b[p] && typeof b[p] === 'object' && b[p]) || {}).forEach(function (w) { if (w !== all) r[w] = b[p][w]; }); return r; };
@@ -669,8 +725,8 @@
     }
     // 給 Studio 的實例：資料表共用同一份，純計算的函式照原本的名字放上去
     into(inst) {
-      ['FONTLIB', 'FONT_LEGACY', 'FONT_BASE', 'TPL', 'WALLS', 'CHATSTYLES', 'BUBBLES', 'FRAMES', 'CHATBG', 'SKINS'].forEach((k) => { inst[k] = this[k]; });
-      ['hx', 'toHex', 'rgba', 'mix', 'lum', 'contrast', 'inkOn', 'toHsl', 'hsl', 'autoAc2', 'fontById', 'fontIds', 'fontFam', 'fontOf', 'tplOf', 'wallOf', 'fromTpl', 'resolveB', 'bubbleCss', 'presetToB', 'findBad', 'sanitize', 'bubbleSch'].forEach((k) => { inst[k] = this[k].bind(this); });
+      ['FONTLIB', 'FONT_LEGACY', 'FONT_BASE', 'BASE', 'TPL', 'WALLS', 'CHATSTYLES', 'BUBBLES', 'FRAMES', 'CHATBG', 'SKINS'].forEach((k) => { inst[k] = this[k]; });
+      ['hx', 'toHex', 'rgba', 'mix', 'lum', 'contrast', 'inkOn', 'toHsl', 'hsl', 'autoAc2', 'fontById', 'fontIds', 'fontFam', 'fontOf', 'tplOf', 'hasTpl', 'wallOf', 'fromTpl', 'resolveB', 'bubbleCss', 'presetToB', 'findBad', 'sanitize', 'bubbleSch'].forEach((k) => { inst[k] = this[k].bind(this); });
       this.imported = () => (inst.state && inst.state.fontImp) || [];
       return this;
     }
