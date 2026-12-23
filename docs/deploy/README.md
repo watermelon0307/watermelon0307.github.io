@@ -79,9 +79,9 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 
 | 步驟 | 做什麼 | 怎麼知道成功 |
 | --- | --- | --- |
-| 1 | 後端部署：`functions` 填 `none`，`migrations` 選 **dry-run** | 清單是 `20270403` 到 `20270506`，沒有別的 |
+| 1 | 後端部署：`functions` 填 `none`，`migrations` 選 **dry-run** | 清單是 `20270403` 到 `20270506` 這 32 支，沒有別的（2026-12-23 核對過：正式站停在 `20270308`） |
 | 2 | 同上，`migrations` 改 **apply** | 最後一支是 `20270506_warmth_account_closing` |
-| 3 | 還沒裝過推播：Actions 的「餘溫推送通知」執行 `install`。接著後端部署：`functions` 填 `account,llm,push,inbox,studio,moss-live,voice-route`，`migrations` 選 skip | 每一支都有回應 |
+| 3 | 推播已經裝好（2026-12-23 核對過），不用再裝。後端部署：`functions` 填 `account,llm,push,inbox,studio,moss-live,voice-route`，`migrations` 選 skip | 每一支都有回應 |
 | 4 | SQL Editor 執行 [`supabase/sql/account-closing.sql`](../../supabase/sql/account-closing.sql) | 列出 `warmth-account-sweep` 這一列 |
 | 5 | 合併到 `main` | 兩個帳號互加、傳一則訊息 |
 
@@ -95,6 +95,8 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 付費 AI（整理聊天 200、AI 主持人每局 500、記憶整理 800、回憶錄 1500、空間主題 2500 虹幣）是**建議定價，尚未根據實際 API、儲存及平台抽成成本核算**，也還沒用真的模型跑過。先不開放：Edge Functions → Secrets 加 `WARMTH_ACTIONS` = `off`；要改價用 `WARMTH_ACTION_RC`（見 [`supabase/functions/llm/README.md`](../../supabase/functions/llm/README.md)）。
 
 容量：圖片與檔案存在資料庫，上限在 Table Editor 的 `warmth_link_limits`，改數字就生效。免費方案的資料庫只有 500 MB，所以預設 400 MB 就不再收新的檔案；升級方案之後記得調高。
+
+升級前後都不用停機：整批在模擬的正式環境（PostgreSQL 17、非最高權限帳號）約 2 秒套完，舊的好友、聊天、設定逐欄比對過不會變（`tools/link-test/upgrade-social.sql.test.mjs`）。舊的「好友分組」文字會變成標籤。
 
 組成、規則與測試寫在 [`docs/social/README.md`](../social/README.md)。
 
