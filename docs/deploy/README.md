@@ -81,7 +81,7 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 | --- | --- | --- |
 | 1 | 後端部署：`functions` 填 `none`，`migrations` 選 **dry-run** | 清單是 `20270403` 到 `20270506` 這 32 支，沒有別的（2026-12-23 核對過：正式站停在 `20270308`） |
 | 2 | 同上，`migrations` 改 **apply** | 最後一支是 `20270506_warmth_account_closing` |
-| 3 | 推播已經裝好（2026-12-23 核對過），不用再裝。後端部署：`functions` 填 `account,llm,push,inbox,studio,moss-live,voice-route`，`migrations` 選 skip | 每一支都有回應 |
+| 3 | SQL Editor 再執行一次 [`supabase/sql/push.sql`](../../supabase/sql/push.sql)（可以重複執行；這次多一個欄位，登出別台裝置時那一台才會跟著停止通知）。然後後端部署：`functions` 填 `account,llm,push,inbox,studio,moss-live,voice-route`，`migrations` 選 skip | 每一支都有回應 |
 | 4 | SQL Editor 執行 [`supabase/sql/account-closing.sql`](../../supabase/sql/account-closing.sql) | 列出 `warmth-account-sweep` 這一列 |
 | 5 | 合併到 `main` | 兩個帳號互加、傳一則訊息 |
 
@@ -97,6 +97,8 @@ Supabase 後台 → **Edge Functions → Secrets**，加這三個（說明見 `s
 容量：圖片與檔案存在資料庫，上限在 Table Editor 的 `warmth_link_limits`，改數字就生效。免費方案的資料庫只有 500 MB，所以預設 400 MB 就不再收新的檔案；升級方案之後記得調高。
 
 升級前後都不用停機：整批在模擬的正式環境（PostgreSQL 17、非最高權限帳號）約 2 秒套完，舊的好友、聊天、設定逐欄比對過不會變（`tools/link-test/upgrade-social.sql.test.mjs`）。舊的「好友分組」文字會變成標籤。
+
+之後如果要單獨重跑舊的 migration，後面改過同一支函式的也要跟著重跑，不然會退回舊規則：重跑 `20261214` 之後要重跑 `20270506`（創作者收益要第二步驗證）；重跑 `20270404`～`20270503` 任何一支之後要依序重跑後面的，至少到 `20270506`。
 
 組成、規則與測試寫在 [`docs/social/README.md`](../social/README.md)。
 
