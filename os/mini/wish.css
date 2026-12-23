@@ -1,0 +1,106 @@
+/* 願望牆（os/mini/wish.mjs）。短冊掛在繩子上：字直著寫，紙的顏色照分類，章是朱紅的。
+   裡面寫死的顏色都是印泥、麻繩、紙、木頭這些東西本來的顏色，跟色調混過才用。 */
+.wish-view, .so-sheet { --seal: color-mix(in srgb, #C4392A 84%, var(--ink)); --cord: color-mix(in srgb, #A98560 62%, var(--ink3)); --leaf: color-mix(in srgb, #DDBF88 16%, var(--solid)); /* lint-ok 印泥、麻繩、集章帖的紙 */ }
+html.wk-night :is(.wish-view, .so-sheet) { --leaf: color-mix(in oklab, #C79A5B 23%, var(--solid)); /* lint-ok 夜裡的紙，偏暖一點才不像灰卡片 */ }
+html.wos-wide .so-view.wish-view:not(.wish-one) > .so-body { padding-left: 0; padding-right: 0; }
+.wish-view .so-body { overflow-x: clip; }
+.wish-mark { display: block; width: 18px; height: 18px; fill: currentColor; }
+
+/* 上面：兩頁、下一個約好的日子、篩選 */
+.wish-tabs { display: flex; gap: 24px; padding: 0 var(--pad) 6px; }
+html.wos-wide .wish-tabs { padding: 0 34px 8px; }
+.wish-view .so-in > .so-chips.line { margin-left: 0; margin-right: 0; } html.wos-wide .wish-view .so-in > .so-chips.line { padding-left: 34px; padding-right: 34px; } :is(.wish-view, .wish-lots) .so-chip { min-width: 46px; justify-content: center; }
+.wish-tabs > button { position: relative; display: flex; align-items: baseline; gap: 6px; min-width: 44px; min-height: 44px; padding-top: 9px; font: 600 17px/1.4 var(--serif); letter-spacing: .06em; color: var(--ink2); }
+.wish-tabs > button > i { font: 400 18px/1 var(--latin); font-variant-numeric: lining-nums; letter-spacing: 0; }
+.wish-tabs > button[aria-selected="true"] { color: var(--ink); }
+.wish-tabs > button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 5px; height: 1.5px; background: currentColor; }
+.wish-next { display: flex; align-items: center; gap: 12px; width: calc(100% - 2 * var(--pad)); min-height: 56px; margin: 0 var(--pad) 12px; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; --i: 16px; }
+html.wos-wide .wish-next { width: calc(100% - 68px); margin-left: 34px; margin-right: 34px; }
+.wish-next > .d { flex: none; font-size: 13px; line-height: 1.5; color: var(--ink2); } .wish-next > b { flex: 1; min-width: 0; font: 600 16px/1.45 var(--serif); letter-spacing: .03em; } .wish-next > .so-i { color: var(--ink3); }
+.wish-quick { min-width: 0; padding-left: 4px; } .wish-kind { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; color: color-mix(in srgb, var(--tone) 72%, var(--ink)); background: color-mix(in srgb, var(--tone) 18%, var(--solid)); } .wish-kind > .wish-mark { width: 22px; height: 22px; }
+
+/* 繩子和短冊 */
+.wish-lines { position: relative; margin-top: 14px; }
+.wish-lines > .ln { position: absolute; left: 0; pointer-events: none; }
+.wish-rope { display: block; overflow: visible; } .wish-rope path { fill: none; stroke: var(--cord); stroke-linecap: round; } .wish-rope .r { stroke-width: 2.2; } .wish-rope .s { stroke-width: 1; }
+.wish-strip, .wish-paper { display: flex; flex-direction: column; align-items: center; color: var(--ink); background: color-mix(in srgb, var(--tone) 29%, var(--solid)); box-shadow: 0 .5px 0 .5px color-mix(in srgb, var(--tone) 42%, transparent), 0 14px 18px -14px rgba(28, 36, 52, .42); /* lint-ok 紙的影子 */ }
+.wish-strip { position: absolute; padding: 25px 0 9px; border-radius: 1px; transform: rotate(var(--turn, 0deg)); transform-origin: 50% 9px; }
+.wish-strip::before, .wish-paper::before { content: ""; position: absolute; inset: 0; background: var(--ink); opacity: .11; pointer-events: none; -webkit-mask: var(--washi); mask: var(--washi); --washi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='190' fill='none' stroke='%23000' stroke-width='.8' stroke-linecap='round'%3E%3Cpath d='M12 20q9 6 18 2M70 8q-4 10 4 18M118 30q10-3 15 5M36 58q-12 5-10 14M92 64q12 2 20-5M16 104q8-8 18-4M62 96q4 12 15 13M128 92q-9 8-6 18M44 142q10 2 14 11M100 138q-13 1-17 10M136 150q-6-10-16-9M10 166q10 6 20 1M76 176q8-6 18-2M54 34h3M106 112l2 3M24 40l3-1M84 128l-2-2M140 62l-2 3'/%3E%3C/svg%3E"); }
+.wish-strip > .hole, .wish-paper > .hole { position: absolute; left: 50%; top: 6px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: color-mix(in srgb, var(--cord) 60%, var(--ink)); }
+.wish-strip > .wish-mark { flex: none; color: color-mix(in srgb, var(--tone) 74%, var(--ink)); }
+.wish-tall { writing-mode: vertical-rl; margin-top: 9px; font-family: var(--serif); font-weight: 600; line-height: 1.42; letter-spacing: .07em; color: var(--ink); text-align: left; } .wish-tall > span { display: block; white-space: nowrap; }
+.wish-strip > .sg { display: flex; align-items: center; gap: 2px; margin-top: auto; } .wish-strip > .sg > small { font-size: 11px; line-height: 1.5; color: var(--ink2); }
+.wish-strip > em { font: 400 17px/1.1 var(--latin); font-variant-numeric: lining-nums; margin-top: 4px; color: var(--ink); }
+.wish-strip.fresh { animation: wish-hang .38s var(--ease) both; }
+.wish-strip.idea { background: none; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 50%, var(--line2)); } .wish-strip.idea::before { display: none; } .wish-strip.idea > .wish-tall { color: var(--ink2); font-weight: 500; }
+@keyframes wish-hang { from { opacity: 0; transform: translate3d(0, -14px, 0) rotate(calc(var(--turn, 0deg) - 5deg)); } 60% { opacity: 1; transform: rotate(calc(var(--turn, 0deg) + 2deg)); } to { transform: rotate(var(--turn, 0deg)); } }
+
+/* 章 */
+.wish-chop, .wish-agreed, .wish-seal { display: block; overflow: visible; transform: rotate(var(--turn, 0deg)); }
+.wish-chop circle { fill: none; stroke: var(--seal); stroke-width: 1.7; stroke-dasharray: 41 .8 22 .5; } .wish-chop text { font: 700 14px/1 var(--serif); fill: var(--seal); }
+.wish-chop.off circle { stroke: color-mix(in srgb, var(--ink) 34%, transparent); stroke-width: 1.1; stroke-dasharray: 2.4 2.6; }
+.wish-agreed { --turn: -3deg; } .wish-agreed .b { fill: var(--seal); } .wish-agreed text { font: 700 16px/1 var(--serif); fill: color-mix(in srgb, var(--tone, var(--solid)) 14%, var(--solid)); }
+.wish-seal path { fill: none; stroke: var(--seal); } .wish-seal .o { stroke-width: 3; } .wish-seal .i { stroke-width: 1; } .wish-seal text { font: 700 27px/1 var(--serif); fill: var(--seal); text-anchor: middle; dominant-baseline: central; }
+:is(.wish-chop, .wish-agreed, .wish-seal).fresh { animation: wish-stamp .28s cubic-bezier(.3, 0, .2, 1) both; }
+@keyframes wish-stamp { from { opacity: 0; transform: rotate(var(--turn, 0deg)) scale(1.8); } 68% { opacity: 1; transform: rotate(var(--turn, 0deg)) scale(.95); } to { transform: rotate(var(--turn, 0deg)); } }
+
+/* 還沒有願望 */
+.wish-none { text-align: center; } .wish-none h2, .wish-blank h2 { margin-top: 30px; font: 700 20px/1.4 var(--serif); letter-spacing: .03em; } .wish-none p, .wish-blank p { max-width: 268px; margin: 8px auto 0; font-size: 14px; line-height: 1.7; color: var(--ink2); }
+
+/* ── 一個願望 ── */
+.wish-sheet { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 30px; padding: 0 var(--pad) 0 26px; }
+.wish-hang { position: relative; padding-top: 22px; transform: rotate(var(--turn, 0deg)); transform-origin: 50% 0; }
+.wish-hang > .st { position: absolute; left: 50%; top: -140px; height: 172px; width: 1.6px; margin-left: -.8px; background: var(--cord); }
+.wish-paper { position: relative; min-width: 104px; padding: 34px 16px 20px; border-radius: 1px; } .wish-paper > .hole { top: 9px; width: 8px; height: 8px; margin-left: -4px; }
+.wish-paper > .wish-mark { width: 26px; height: 26px; color: color-mix(in srgb, var(--tone) 74%, var(--ink)); } .wish-paper > .wish-tall { margin-top: 16px; }
+.wish-paper > .sg { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; margin-top: auto; padding-top: 22px; } .wish-paper > .sg > small { font-size: 12px; color: var(--ink2); }
+.wish-facts { padding-top: 34px; min-width: 0; } .wish-facts > .f { margin-bottom: 20px; }
+.wish-facts dt { margin-bottom: 3px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); } .wish-facts dd { font: 400 16px/1.65 var(--serif); overflow-wrap: anywhere; } .wish-facts .bd { white-space: pre-wrap; }
+.wish-facts .who { display: flex; align-items: center; gap: 9px; min-height: 34px; } .wish-facts .who > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wish-facts .who > small { flex: none; font: 400 12.5px/1.5 var(--sans); color: var(--ink2); } .wish-facts .wish-chop { flex: none; }
+.wish-facts .tx { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0; text-align: left; font: inherit; color: var(--ink); overflow-wrap: anywhere; --i: 14px; } .wish-facts .tx > .so-i { flex: none; color: var(--ink3); }
+.wish-facts .so-tb { margin-left: -12px; } .wish-facts > .by { font-size: 12.5px; line-height: 1.6; color: var(--ink2); }
+html.wos-wide .wish-sheet { gap: 54px; padding: 0 12px 0 34px; } html.wos-wide .wish-paper { min-width: 136px; padding-left: 24px; padding-right: 24px; } html.wos-wide .wish-facts dd { font-size: 18px; }
+.wish-when { display: grid; grid-template-columns: 1.35fr 1fr; gap: 12px; } .wish-when > .so-fld { min-width: 0; margin: 0; } .wish-when .so-in1 { min-width: 0; }
+.wish-cats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.wish-cats > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 64px; border-radius: 3px; font-size: 13px; line-height: 1.3; color: var(--ink2); background: color-mix(in srgb, var(--tone) 14%, var(--solid)); }
+.wish-cats .wish-mark { width: 22px; height: 22px; color: color-mix(in srgb, var(--tone) 74%, var(--ink)); } .wish-cats > .on { color: var(--ink); font-weight: 600; background: color-mix(in srgb, var(--tone) 34%, var(--solid)); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--tone) 70%, var(--ink)); }
+
+/* ── 集章帖 ── */
+.wish-year { padding: 0 var(--pad); } .wish-year + .wish-year { margin-top: 40px; } html.wos-wide .wish-year { padding: 0 34px; }
+.wish-year > header { display: flex; align-items: baseline; justify-content: space-between; padding: 6px 0 12px; font-size: 13px; color: var(--ink2); } .wish-year > header > b { font: 300 40px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ink); }
+.wish-book { display: grid; gap: 22px; } .wish-book.two { grid-template-columns: 1fr 1fr; gap: 28px; }
+.wish-spread { position: relative; display: grid; grid-template-columns: 1fr 1fr; border-radius: 2px; background: var(--leaf); box-shadow: 0 0 0 .5px var(--line), 0 16px 26px -20px rgba(28, 36, 52, .5); /* lint-ok 影子 */ direction: rtl; }
+.wish-spread::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 22px; margin-left: -11px; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ink) 9%, transparent) 48%, transparent 52%); }
+.wish-spread > .pg { position: relative; display: flex; flex-direction: column; align-items: center; aspect-ratio: 11 / 16; min-width: 0; padding: 20px 0 16px; text-align: center; direction: ltr; }
+.wish-spread > .ph { justify-content: center; gap: 14px; padding: 14px; } .wish-spread .cap { align-self: stretch; padding: 0 2px; font: 400 13px/1.65 var(--serif); text-align: left; color: var(--ink2); overflow-wrap: anywhere; } .wish-spread .im { position: relative; display: block; width: 100%; max-height: 100%; box-shadow: 0 0 0 3px color-mix(in srgb, #fff 72%, var(--solid)), 0 2px 8px rgba(28, 36, 52, .22); /* lint-ok 照片的影子 */ }
+.wish-spread .wish-tall, .wish-page .wish-tall { position: relative; margin: 0; font-weight: 700; line-height: 1.36; }
+.wish-spread .when, .wish-spread .pl, .wish-page .when, .wish-page .pl { position: absolute; writing-mode: vertical-rl; font: 400 11px/1.5 var(--serif); letter-spacing: .1em; white-space: nowrap; color: var(--ink2); }
+.wish-spread .when { right: 9px; top: 14px; } .wish-spread .pl { left: 9px; bottom: 14px; max-height: 60%; overflow: hidden; text-overflow: ellipsis; } .pl > .wish-mark { width: 16px; height: 16px; color: var(--ink3); }
+.wish-spread .seal, .wish-page .seal { order: 2; margin-top: auto; opacity: .86; }
+.wish-blank { padding: 8px var(--pad) 0; text-align: center; } .wish-blank .wish-spread { max-width: 300px; margin: 0 auto; } .wish-blank .seal { margin: auto; opacity: .24; }
+
+/* 做到了的那一件 */
+.wish-did { padding: 0 var(--pad); } html.wos-wide .wish-did { padding: 0; }
+.wish-photo { position: relative; display: block; width: 100%; margin-bottom: 14px; border-radius: 2px; box-shadow: 0 0 0 5px var(--solid), var(--shadow); }
+.wish-page { position: relative; display: flex; flex-direction: column; align-items: center; gap: 26px; min-height: 420px; padding: 34px 0 28px; border-radius: 2px; background: var(--leaf); box-shadow: 0 0 0 .5px var(--line), 0 16px 26px -20px rgba(28, 36, 52, .5); /* lint-ok 影子 */ }
+.wish-page .when { right: 20px; top: 24px; font-size: 14px; } .wish-page .pl { left: 20px; bottom: 24px; max-height: 70%; overflow: hidden; text-overflow: ellipsis; font-size: 14px; } .wish-page .pl > .wish-mark { width: 22px; height: 22px; }
+.wish-words { padding: 26px 4px 0; } .wish-words .w { display: block; width: 100%; min-height: 44px; margin-bottom: 20px; text-align: left; }
+.wish-words .w > p { font: 400 18px/1.75 var(--serif); overflow-wrap: anywhere; white-space: pre-wrap; } .wish-words .w > small { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 13px; color: var(--ink2); }
+.wish-words .none { font-size: 14px; color: var(--ink2); } .wish-words .lk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink2); --i: 14px; } .wish-words .lk > .so-i { color: var(--seal); } .wish-words .go { display: flex; gap: 6px; margin: 8px -12px 0; }
+.wish-heart.on { color: var(--seal); } .wish-heart.on svg { fill: currentColor; }
+.wish-what { margin: 0 4px 18px; font: 700 20px/1.5 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; }
+.wish-shot { margin-bottom: 20px; } .wish-shot > .p { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 168px; border-radius: 3px; font-size: 14px; color: var(--ink2); background: var(--surface2); overflow: hidden; --i: 24px; } .wish-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* 抽一個 */
+.wish-draw { position: relative; display: grid; place-items: center; margin-bottom: 14px; }
+.wish-cats.low { margin-bottom: 12px; } .wish-cats.low > button { min-height: 52px; gap: 2px; } .wish-lots > .so-note { margin: 14px 4px 0; }
+.wish-lot { width: 156px; height: 229px; overflow: visible; transform-origin: 50% 82%; }
+.wish-lot .b { fill: color-mix(in srgb, #C79C6B 70%, var(--solid)); } .wish-lot .a { fill: color-mix(in srgb, #A87C4F 72%, var(--solid)); } .wish-lot .c { fill: color-mix(in srgb, #8E673F 72%, var(--solid)); } .wish-lot .t { fill: color-mix(in srgb, #DDB98B 72%, var(--solid)); } .wish-lot .h { fill: #3A2A1C; } /* lint-ok 木頭 */
+.wish-lot .p { fill: color-mix(in srgb, #F3EAD6 88%, var(--solid)); } .wish-lot text { font: 700 24px/1 var(--serif); fill: #3B2E24; text-anchor: middle; dominant-baseline: central; } .wish-lot .k { fill: #EBD3AB; } .wish-lot .m { fill: #C4392A; } /* lint-ok 紙、籤 */
+.wish-lot .st { transform: translate3d(0, 44px, 0); }
+.wish-draw.go > .wish-lot { animation: wish-shake .36s ease-in-out both; } .wish-draw.go .st { animation: wish-slide .26s .34s var(--ease) both; }
+@keyframes wish-shake { 0%, 100% { transform: none; } 20% { transform: rotate(-9deg); } 45% { transform: rotate(8deg); } 70% { transform: rotate(-5deg); } }
+@keyframes wish-slide { from { transform: translate3d(0, 44px, 0); } to { transform: translate3d(0, 4px, 0); } }
+.wish-got { display: flex; align-items: flex-end; gap: 20px; max-width: 100%; } .wish-got > .wish-strip { position: relative; flex: none; } .wish-got > .x { min-width: 0; max-width: 170px; padding-bottom: 6px; } .wish-got .x > p { font-size: 13.5px; line-height: 1.75; color: var(--ink2); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .wish-strip.fresh, :is(.wish-chop, .wish-agreed, .wish-seal).fresh, .wish-draw.go > .wish-lot, .wish-draw.go .st { animation: none; } }
+html.wk-lite :is(.wish-strip.fresh, .wish-chop.fresh, .wish-agreed.fresh, .wish-seal.fresh) { animation: none; }

@@ -11,7 +11,7 @@ import { go } from '../social/go.mjs';
 /** 種類 → [小字, 圖示, 色, (卡片) => [go.mjs 的畫面, 參數]] */
 export const CARDS = {
   person: ['名片', 'id-card', 't0', (c) => ['person', { id: c.id }]],
-  intro: ['自我介紹卡', 'contact', 't3', (c) => ['card', { id: c.id }]],
+  intro: ['自我介紹卡', 'contact', 't3', (c) => ['card', { id: c.id, key: c.k }]],
   home: ['個人主頁', 'house', 't1', (c) => ['home', { user: c.id }]],
   room: ['群聊邀請', 'users', 't4', (c) => ['join', { code: c.code || c.id }]],
   moment: ['動態', 'aperture', 't5', (c) => ['moment', { id: c.id }]],
@@ -19,8 +19,9 @@ export const CARDS = {
   work: ['作品', 'film', 't7', (c) => ['work', { id: c.id, list: c.list }]],
   oshi: ['推角', 'heart', 't3', (c) => ['oshi', { id: c.id, user: c.user }]],
   goods: ['周邊', 'shopping-bag', 't1', (c) => ['goods', { id: c.id, user: c.user }]],
-  score: ['遊戲成績', 'gamepad', 't2', (c) => ['arcade', { game: c.game || c.id }]],
-  theme: ['主題', 'palette', 't6', (c) => ['workshop', { id: c.id }]]
+  score: ['遊戲成績', 'gamepad', 't2', (c) => ['arcade', { game: c.game, id: c.id }]],
+  theme: ['主題', 'palette', 't6', (c) => ['workshop', { id: c.id }]],
+  anon: ['匿名箱', 'mail', 't5', (c) => ['anon', { code: c.id }]]
 };
 const meta = (t) => CARDS[t] || ['卡片', 'package', 't7', null];
 /** 卡片的內容（不含可以點的外框）：封面或圖示＋三行字 */

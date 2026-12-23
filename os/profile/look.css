@@ -1,0 +1,11 @@
+/* 裝扮與主題工坊（os/profile/outfit.mjs、workshop.mjs、looks.mjs）。氣泡、背景、進場的樣子在 os/link/skin.css。 */
+
+/* ── 頭像框 ── 疊在 .so-av 上面，超出去的部分不佔位置 */
+.lo-w { position: absolute; left: 50%; top: 50%; width: calc(100% * var(--k, 1)); height: calc(100% * var(--k, 1)); transform: translate(-50%, -50%); pointer-events: none; font-style: normal; }
+.lo-w > span, .lo-w > .cut { position: absolute; inset: 0; }
+.lo-w > span > img { width: 100%; height: 100%; max-width: none; object-fit: contain; }
+/* 開口不是圓的（愛心、方形）：照輪廓重畫一次頭像，原本那個圓的收起來 */
+.lo-w > .cut { overflow: hidden; background: color-mix(in srgb, var(--tone, #7F9CC4) 26%, var(--solid, var(--wk-surface-solid, #fff))); display: grid; place-items: center; }
+.lo-w > .cut > img { position: absolute; max-width: none; object-fit: cover; } .lo-w > .cut > b { font: inherit; color: var(--ink); }
+:has(> .lo-w > .cut) { background: none !important; color: transparent !important; } :has(> .lo-w > .cut) > img { visibility: hidden; }
+.lo-w.ring { inset: -1px; left: -1px; top: -1px; width: auto; height: auto; transform: none; border-radius: inherit; box-shadow: 0 0 0 1.5px var(--c1), 0 0 0 2.5px var(--c2); }

@@ -1,0 +1,71 @@
+// 朋友圈頁面（os/Moments.dc.html）裡的真人好友。角色的動態一個字都不動：
+//   頂列中間多一個「角色｜好友」，選「好友」就在上面蓋一層自己的畫布，裡面是 openFeed。選過哪一邊，下次就從那一邊打開。
+//   Moments.dc.html#m=<編號>（通知、分享連結）直接開那一則，返回是好友動態。
+// 沒有登入、或沒切過去的人什麼都不會多載：聯機的程式和畫面都是要用的時候才拿。
+const SIDE = 'warmth.local.moments.side', W = window.WOS, tell = (e) => console.warn('[moments] 好友', e), at = (path) => new URL(path, import.meta.url).href;
+const signedIn = () => { try { return !!window.top.YowenID?.session?.()?.id; } catch { return false; } };
+let side = 'roles', layer = null, stage = null, loading = null, dot = false, want = '';
+try { if (localStorage.getItem(SIDE) === 'friends') side = 'friends'; } catch { /* 存不了就每次從角色開始 */ }
+
+// ---------- 切換鈕：兩邊各放一個，位置一樣 ----------
+const bars = new Set();
+function bar(here) {
+  const el = document.createElement('div'); el.className = 'mo-sw'; el.setAttribute('role', 'tablist'); el.setAttribute('aria-label', '看誰的動態');
+  for (const [id, label] of [['roles', '角色'], ['friends', '好友']]) { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === here)); b.onclick = () => { if (id !== here) turn(id, true); }; el.append(b); }
+  bars.add(el); mark(el); return el;
+}
+/** 好友那邊有新的：點一個小圓點，讀屏也說得出來 */
+function mark(el) { const b = el.lastElementChild, i = b.querySelector('i'); if (dot && !i) b.append(document.createElement('i')); else if (!dot) i?.remove(); if (dot) b.setAttribute('aria-label', '好友，有新的'); else b.removeAttribute('aria-label'); }
+const lit = (on) => { if (on !== dot) { dot = on; bars.forEach(mark); } };
+
+// ---------- 載入 ----------
+const once = (tag, props) => new Promise((ok, no) => { const el = Object.assign(document.createElement(tag), props); el.onload = ok; el.onerror = () => { el.remove(); no(Object.assign(new Error('offline'), { code: 'NET' })); }; document.head.append(el); });
+/** 聯機的資料層、共用樣式和畫面；失敗的下次再試 */
+const load = () => (loading ||= (async () => {
+  await Promise.all([window.WarmthLink || once('script', { src: at('../link-api.js') }), once('link', { rel: 'stylesheet', href: at('../social/kit.css') })]);
+  const [kit, net, feed, go, store] = await Promise.all([import('../social/kit.mjs'), import('../social/net.mjs'), import('./feed.mjs'), import('../social/go.mjs'), import('./store.mjs')]);
+  store.on((what) => { if (what === 'count') { const c = store.counts(); lit(c.fresh || c.notes > 0); } }); return { ...kit, ...net, ...feed, ...go, store };
+})().catch((e) => { loading = null; throw e; }));
+
+// ---------- 好友那一層 ----------
+let ready = null;
+async function friends() {
+  if (!layer) { layer = document.createElement('div'); layer.className = 'mo-layer wos-fit'; layer.append(document.createElement('main')); document.body.append(layer); layer.offsetWidth; }
+  layer.classList.add('on'); layer.inert = false; cover(true); const x = await load();
+  if (!stage) {
+    stage = new x.Stage(layer.firstChild, { embedded: true, exit: () => W.back() });
+    stage.changed = (v) => { if (stage.views.length === 1 && !v.head.querySelector('.mo-sw')) { v.t.classList.add('so-sr'); v.head.append(bar('friends')); } };   // 還沒連上的那一頁也切得回角色
+  }
+  ready ||= x.enter(stage, '好友動態', async () => { await x.openFeed(stage, { bar: bar('friends') }); ready = true; follow(); });
+  if (ready === true) follow();
+}
+/** 通知點進來的那一則：好友動態準備好了才疊上去 */
+async function follow() { if (!want || !stage) return; const id = want; want = ''; const { go } = await load(); stage.reset(); go(stage, 'moment', { id }); }
+/** 蓋住的時候，角色那一頁停住、讀屏也讀不到 */
+const cover = (on) => { const el = document.getElementById('dc-root'); if (el) el.inert = on; };
+function turn(next, keep) {
+  side = next; if (keep) try { localStorage.setItem(SIDE, next); } catch { /* 這次有切過去就好 */ }
+  if (next === 'friends') return friends().catch((e) => { tell(e); turn('roles'); W.toast?.('好友動態沒有載入，檢查網路再試一次。'); });
+  layer?.classList.remove('on'); if (layer) layer.inert = true; cover(false); return null;
+}
+
+// ---------- 開始 ----------
+/** 頁面自己重畫、從沉浸模式回來時，標題列是新的：補回去 */
+function place() { const s = document.querySelector('#mroot .hdr > .stat'); if (s && !s.querySelector('.mo-sw')) s.append(bar('roles')); for (const el of bars) if (!el.isConnected && el.parentNode == null) bars.delete(el); }
+const link = () => { const m = /^#m=([0-9a-f-]{36})$/i.exec(location.hash); if (!m) return false; want = m[1]; history.replaceState(history.state, '', location.pathname + location.search); return true; };   // 用過就拿掉：同一則通知再點一次還是會開
+function start() {
+  const root = document.getElementById('mroot'); place(); new MutationObserver(place).observe(root, { childList: true });
+  const back = W.handleBack; W.handleBack = () => (side === 'friends' && stage?.back(true)) || (back ? back.call(W) : false);
+  addEventListener('hashchange', () => { if (link()) turn('friends'); });
+  let ear = null, t = 0;
+  W.onVisibility((on) => {
+    clearTimeout(t); if (!on) return;
+    if (side === 'friends' && !layer) turn('friends');   // 先載好放在背後的（聊天裡的朋友圈）：真的看得見才連線
+    else if (!ear && signedIn()) t = setTimeout(async () => { try { const x = await load(); ear ||= x.watch(['moment'], () => (side === 'friends' ? null : x.store.recount()), { live: 300000, poll: 60000, first: true }); } catch (e) { tell(e); } }, 1800);   // 小圓點：不跟畫面搶第一秒
+  });
+}
+if (W) {
+  if (link()) side = 'friends';
+  const css = once('link', { rel: 'stylesheet', href: at('./switch.css') }).catch(tell), mounted = new Promise((ok) => { if (document.getElementById('mroot')) ok(); else document.addEventListener('wos:mounted', ok, { once: true }); });
+  Promise.all([css, mounted]).then(start).catch(tell);
+}

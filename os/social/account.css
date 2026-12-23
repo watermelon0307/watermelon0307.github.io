@@ -1,0 +1,102 @@
+/* 帳號這一組：AI 權限中心、通知、帳號安全、匯出、註銷（aiaccess、notify、safety、export、closing.mjs）。類別都用 ac- 開頭 */
+.ac-fine { margin: 16px calc(var(--pad) + 4px) 0; font-size: 12.5px; line-height: 1.65; color: var(--ink2); }
+
+/* ── AI 權限中心：一個大數字，下面一間一張 ── */
+.ac-say { display: flex; align-items: center; gap: 16px; padding: 12px calc(var(--pad) + 4px) 28px; }
+.ac-say > b { font: 400 88px/.8 var(--latin); letter-spacing: -.02em; font-variant-numeric: lining-nums; }
+.ac-say > p { font: 700 20px/1.5 var(--serif); letter-spacing: .03em; }
+.ac-rooms { display: grid; gap: 14px; margin: 0 var(--pad); align-items: start; }
+.ac-room { padding: 16px 20px 6px; }
+.ac-room > header { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.ac-room > header > h2 { font: 700 17px/1.4 var(--serif); letter-spacing: .02em; }
+.ac-may { position: relative; display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 6px 0 16px; }
+.ac-may > .x { flex: 1; min-width: 0; }
+.ac-may b { display: block; font-size: 15.5px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.ac-may small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.ac-may.off b { color: var(--ink2); font-weight: 400; }
+/* 一條時間線：左邊是這個聊天室的開頭，右邊是現在，圓點之後 AI 讀得到 */
+.ac-reach { position: absolute; left: 0; right: 0; bottom: 10px; height: 1.5px; background: var(--line2); clip-path: inset(-6px 0); }
+.ac-reach > i { position: absolute; inset: 0; background: var(--acc-fill); transition: transform .36s var(--ease); }
+.ac-reach > i::before { content: ""; position: absolute; left: 0; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: var(--acc-fill); }
+html.wos-wide .ac-rooms { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (prefers-reduced-motion: reduce) { .ac-reach > i { transition: none; } }
+
+/* ── 通知：最上面就是鎖定畫面，照這一頁的底色 ── */
+.ac-lock { display: flex; flex-direction: column; align-items: center; padding: 4px var(--pad) 28px; }
+.ac-lock > p { font-size: 15px; font-weight: 500; color: var(--ink2); }
+.ac-lock > b { font: 400 84px/1 var(--latin); letter-spacing: -.01em; font-variant-numeric: lining-nums tabular-nums; }
+.ac-ban { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 18px; padding: 13px 16px 13px 13px; border-radius: 22px; background: var(--solid); box-shadow: var(--edge), var(--float); transition: opacity .3s var(--ease); }
+.ac-ban > img { flex: none; width: 38px; height: 38px; border-radius: 9px; }
+.ac-ban > .x { flex: 1; min-width: 0; font-size: 15px; line-height: 1.45; }
+.ac-ban > .x > * { display: block; }
+.ac-ban > time { align-self: flex-start; font-size: 12.5px; color: var(--ink2); }
+.ac-ban.off > :is(img, .x, time) { opacity: .5; }
+.ac-lock > .say { min-height: 22px; margin-top: 14px; font-size: 14px; line-height: 1.6; font-weight: 400; color: var(--ink2); text-align: center; white-space: pre-line; }
+.ac-lock > .do { display: flex; gap: 4px; margin-top: 12px; }
+/* 勿擾時段：兩個大時間，底下一條從中午到隔天中午的線 */
+.ac-quiet { container-type: inline-size; margin: 0 var(--pad); padding: 14px 20px; }
+.ac-quiet > header { display: flex; align-items: center; min-height: 44px; }
+.ac-quiet > header > h2 { flex: 1; font: 700 17px/1.4 var(--serif); letter-spacing: .02em; }
+.ac-quiet .ac-fine { margin: 14px 0 0; }
+.ac-quiet > header + .ac-fine { margin: 0 0 6px; }
+.ac-quiet .ac-fine button { position: relative; color: var(--sel); font-weight: 500; } .ac-quiet .ac-fine button::before { content: ""; position: absolute; inset: -13px -4px; }
+.ac-quiet > .so-list { margin: 10px -20px -14px; border-radius: 0; background: none; box-shadow: none; }
+.ac-quiet > .so-list > .so-row { padding-left: 20px; padding-right: 20px; }
+.ac-two { display: flex; justify-content: space-between; margin-top: 6px; }
+.ac-hm { position: relative; border-radius: 12px; cursor: pointer; } .ac-hm.to { text-align: right; }
+.ac-hm:focus-within { outline: 2px solid var(--acc); outline-offset: 4px; }
+.ac-hm > small { display: block; font-size: 12.5px; color: var(--ink2); }
+.ac-hm > b { display: block; font: 400 min(46px, 17cqi)/1.05 var(--latin); font-variant-numeric: lining-nums tabular-nums; }
+.ac-hm > input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+.ac-day { margin-top: 14px; }
+.ac-band { position: relative; height: 48px; border-radius: 16px; background: radial-gradient(circle, var(--line2) 1.2px, transparent 1.7px) 0 50% / calc(100% / 24) 100%, var(--well); box-shadow: var(--inset); }
+.ac-seg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; background: var(--btn); color: var(--btn-ink); font-size: 13px; font-weight: 600; white-space: nowrap; touch-action: pan-y; cursor: grab; container-type: inline-size; }
+@container (max-width: 100px) { .ac-seg > span { display: none; } }
+.ac-seg.from { border-radius: 16px 0 0 16px; } .ac-seg.to { border-radius: 0 16px 16px 0; }
+.ac-end { position: absolute; top: 0; bottom: 0; width: 44px; touch-action: none; cursor: ew-resize; } .ac-end.from { margin-left: -30px; } .ac-end.to { margin-left: -14px; }
+.ac-end::after { content: ""; position: absolute; top: 15px; bottom: 15px; width: 3px; border-radius: 2px; background: var(--btn-ink); opacity: .45; } .ac-end.from::after { left: 36px; } .ac-end.to::after { right: 36px; }
+.ac-now { position: absolute; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); pointer-events: none; }
+.ac-hours { display: flex; justify-content: space-between; margin-top: 10px; font-size: 12px; line-height: 1; color: var(--ink2); font-variant-numeric: tabular-nums; } .ac-hours > span { width: 20px; text-align: center; } .ac-hours > :first-child { text-align: left; } .ac-hours > :last-child { text-align: right; }
+.ac-nt > .b > .so-sec:first-child { margin-top: 32px; }
+html.wos-wide .ac-nt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+html.wos-wide .ac-nt > .b > .so-sec { margin-left: 0; } html.wos-wide .ac-nt > .b > .so-sec:first-child { margin-top: 8px; }
+
+/* ── 帳號安全：登入著的裝置站成一排，現在這台的螢幕亮著 ── */
+.ac-h { font: 700 22px/1.4 var(--serif); letter-spacing: .03em; }
+.ac-where > .ac-h { margin: 6px calc(var(--pad) + 4px) 0; }
+.ac-shelf { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin-top: 22px; padding: 0 12px; background: linear-gradient(var(--line2) 0 0) 0 118px / 100% 1px no-repeat; } .ac-shelf::-webkit-scrollbar { display: none; }   /* 底下那條線不跟著捲，永遠從左到右 */
+.ac-dev { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; padding: 0 0 6px; text-align: center; border-radius: 16px; }
+.ac-dev > .art { display: flex; align-items: flex-end; justify-content: center; width: 100%; height: 118px; margin-bottom: 14px; padding: 0 12px; }
+.ac-dev > b { padding: 0 10px; font-size: 14.5px; line-height: 1.45; } .ac-dev small { font-size: 12.5px; line-height: 1.5; color: var(--ink2); } .ac-dev.on > .t { color: var(--sel); font-weight: 600; }
+.ac-where.one > .ac-dev { flex-direction: row; align-items: flex-end; width: 100%; margin-top: 8px; padding: 0 calc(var(--pad) + 4px); text-align: left; border-radius: 0; box-shadow: 0 1px 0 var(--line2); }
+.ac-where.one .art { width: auto; margin: 0; padding: 0 20px 0 0; } .ac-where.one .x { padding-bottom: 14px; } .ac-where.one .x > * { display: block; } .ac-where.one .x > b { margin-bottom: 6px; font: 700 22px/1.4 var(--serif); letter-spacing: .03em; }
+.ac-pic { display: block; fill: none; stroke: color-mix(in srgb, var(--ink) 46%, var(--solid)); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.ac-pic > .f { fill: var(--solid); } .ac-pic > .l { fill: var(--solid); } .ac-pic > .s { fill: var(--surface2); stroke: none; } .ac-pic > .b { fill: var(--line2); stroke: none; }
+.ac-dev.on .ac-pic { stroke: var(--ink); } .ac-dev.on .ac-pic > .s { fill: var(--btn); } .ac-dev.on .ac-pic > .b { fill: var(--solid); }
+.ac-where > .so-btn { width: auto; margin: 18px var(--pad) 0; }
+.ac-pair { display: grid; gap: 32px; margin-top: 32px; align-items: start; }
+html.wos-wide .ac-pair:has(> .ac-2fa) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; } html.wos-wide .ac-2fa + .so-list { margin-left: 0; }
+.ac-2fa > header { display: flex; align-items: baseline; justify-content: space-between; } .ac-2fa h2 { font: 700 17px/1.4 var(--serif); letter-spacing: .02em; } .ac-2fa > header > span { font-size: 14px; color: var(--ink2); }
+.ac-2fa > p { margin-top: 8px; font-size: 14px; line-height: 1.7; color: var(--ink2); } .ac-2fa > .so-btn { margin-top: 16px; }
+.ac-2fa > .so-list { margin: 6px -20px 0; border-radius: 0; background: none; box-shadow: none; } .ac-2fa .so-row { padding-left: 20px; padding-right: 10px; }
+/* 6 個數字：跟登入時問的那一頁同一個樣子 */
+.ac-six { margin-top: 8px; } .ac-six > div { position: relative; display: flex; justify-content: space-between; max-width: 300px; }
+.ac-six i { width: 40px; height: 56px; border-bottom: 2px solid var(--line2); font: 400 32px/54px var(--latin); font-variant-numeric: lining-nums tabular-nums; text-align: center; } .ac-six i:nth-child(4) { margin-left: 12px; }
+.ac-six > div:focus-within > i.at { border-color: var(--acc-fill); } .ac-six.busy i { opacity: .5; }
+.ac-six input { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; opacity: 0; font-size: 20px; }
+.ac-six > .ac-say6 { min-height: 24px; margin-top: 10px; font-size: 13.5px; line-height: 1.7; color: var(--bad); }
+/* 加一個驗證器：兩步 */
+.ac-steps { padding: 8px var(--pad) 0; } .ac-steps > section { display: flex; gap: 18px; } .ac-steps > section + section { margin-top: 32px; }
+.ac-steps .n { flex: none; width: 28px; font: 400 52px/.9 var(--latin); font-variant-numeric: lining-nums; color: var(--ink); } .ac-steps section > div { flex: 1; min-width: 0; }
+.ac-steps h2 { min-height: 44px; font: 700 19px/1.5 var(--serif); letter-spacing: .02em; } .ac-steps p { margin-top: 12px; font-size: 13.5px; line-height: 1.7; color: var(--ink2); }
+.ac-key { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; margin-top: 8px; padding: 10px 14px; border-radius: 16px; background: var(--well); box-shadow: var(--inset); color: var(--ink); } .ac-key > code { flex: 1; min-width: 0; font: 500 14px/1.6 ui-monospace, Menlo, monospace; letter-spacing: .04em; overflow-wrap: break-word; } .ac-key > .so-i { color: var(--ink2); }
+.ac-qr { max-width: 220px; } .ac-steps .so-btn.text { margin: 10px 0 0 -12px; }
+
+/* ── 註銷：一筆一筆寫清楚，不包卡片 ── */
+.ac-bye > ul { margin: 0 calc(var(--pad) + 4px); }
+.ac-bye li { display: flex; gap: 16px; padding: 18px 0 20px; } .ac-or { margin-top: 12px; } .ac-bye li + li { border-top: 1px solid var(--line2); }
+.ac-bye li > .n { flex: none; min-width: 60px; font: 400 52px/.86 var(--latin); letter-spacing: -.01em; font-variant-numeric: lining-nums; } .ac-bye li > .n.word { font: 700 22px/1.5 var(--serif); letter-spacing: .03em; }
+.ac-bye li > div { flex: 1; min-width: 0; } .ac-bye h2 { font-size: 16px; font-weight: 600; line-height: 1.5; } .ac-bye li p { font-size: 13.5px; line-height: 1.65; color: var(--ink2); }
+.ac-ghost { display: flex; align-items: flex-start; gap: 10px; margin-top: 14px; } .ac-ghost > span { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--ink3); box-shadow: inset 0 0 0 1px var(--line2); }
+.ac-ghost small { display: block; margin: 0 0 4px 2px; font-size: 12px; line-height: 1.4; color: var(--ink2); } .ac-bye .ac-ghost p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; width: fit-content; max-width: 100%; padding: 8px 14px; border-radius: 6px 18px 18px 18px; font-size: 15px; line-height: 1.55; color: var(--ink); background: var(--surface); box-shadow: var(--edge); overflow-wrap: anywhere; }
+html.wos-wide .ac-bye { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } html.wos-wide .ac-bye > .b > .so-sec { margin-left: 0; } html.wos-wide .ac-bye > .b > .so-sec:first-child { margin-top: 12px; }

@@ -1,0 +1,169 @@
+/* 投票：一張選票。有顏色的紙、粗框線、號次、圈選欄、紅色的圈選章；投完換成計票紙，用正字記票。
+   類別以 poll- 開頭，顏色只走變數；紙色是 t0–t7，每個投票固定一種。 */
+.poll-view, .poll-who { --red: var(--bad); --rule: color-mix(in srgb, var(--ink) 66%, var(--solid)); --thin: color-mix(in srgb, var(--ink) 34%, var(--solid)); }
+.poll-view .pre { white-space: pre-line; }
+/* 版面看這一欄有多寬，不看螢幕 */
+.poll-view > .so-body > .so-in { container: poll / inline-size; }
+html.wos-wide .so-view.poll-view > :is(.so-body, .so-foot) { padding-left: max(20px, calc((100% - 900px) / 2)); padding-right: max(20px, calc((100% - 900px) / 2)); }
+
+/* ── 紙 ── */
+.poll-paper, .poll-slip { --paper: color-mix(in srgb, var(--tone, #7F9CC4) 20%, var(--solid)); }
+.poll-page { margin: 2px 16px 0; }
+.poll-main { position: relative; }
+.poll-paper { position: relative; padding: 12px; border-radius: 2px; background: var(--paper); box-shadow: inset 0 0 0 10px var(--paper), inset 0 0 0 12px var(--rule), 0 0 0 .5px var(--line2), var(--float); }
+.poll-paper.count { --paper: var(--solid); }
+.poll-paper.ghost { position: absolute; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none; transform-origin: 50% 0; }
+.poll-head { position: relative; min-height: 92px; padding: 18px 86px 16px 18px; }
+.poll-head h2 { font: 700 24px/1.42 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; text-wrap-style: pretty; }
+.poll-head p { margin-top: 6px; font-size: 14px; line-height: 1.7; color: var(--ink2); overflow-wrap: anywhere; } .poll-head .r { font-size: 12.5px; }
+/* 關防：聊天室的名字刻成一顆方印 */
+.poll-kwan { position: absolute; right: 14px; top: 16px; display: grid; grid-auto-flow: column; grid-template-rows: 1fr 1fr; direction: rtl; padding: 4px 5px; border: 2.4px solid currentColor; border-radius: 3px; color: var(--red); font: 700 20px/23px var(--serif); opacity: .84; }
+.poll-kwan > i { width: 22px; font-style: normal; text-align: center; } .poll-kwan.six { font-size: 17px; line-height: 21px; } .poll-kwan.six > i { width: 18px; }
+/* 號次：圓圈裡的數字 */
+.poll-no { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 1.3px solid var(--rule); border-radius: 50%; font: 600 17px/1 var(--latin); font-variant-numeric: lining-nums; font-style: normal; color: var(--ink); }
+
+/* ── 選票：一列一個選項 ── */
+.poll-th { display: grid; grid-template-columns: 72px 46px minmax(0, 1fr); height: 28px; align-items: center; border-top: 2px solid var(--rule); font: 500 12px/1 var(--sans); letter-spacing: .28em; text-indent: .28em; text-align: center; color: var(--ink2); }
+.poll-th > span + span { border-left: 1px solid var(--thin); height: 28px; line-height: 28px; }
+.poll-op { position: relative; display: flex; align-items: center; min-width: 0; border-top: 1px solid var(--rule); background: var(--paper); }
+.poll-op > .go { flex: 1; align-self: stretch; min-width: 0; display: grid; grid-template-columns: 72px 46px minmax(0, 1fr); align-items: center; min-height: 66px; }
+.poll-op .s, .poll-op .n { align-self: stretch; display: grid; place-items: center; border-right: 1px solid var(--thin); }
+.poll-op .t { display: block; padding: 11px 14px; } .poll-op .t > b { display: block; font: 600 18px/1.45 var(--serif); overflow-wrap: anywhere; } .poll-op .t > small { display: block; font-size: 12px; line-height: 1.5; color: var(--ink2); }
+.poll-pic { flex: none; width: 50px; margin: 8px 10px 8px 0; border-radius: 2px; }
+.poll-seal { width: 46px; height: 46px; overflow: visible; fill: none; stroke: var(--red); stroke-width: 3.6; stroke-linecap: round; transform: rotate(var(--turn, 0deg)); }
+.poll-seal.in { animation: poll-stamp .18s var(--ease) both; }
+@keyframes poll-stamp { from { opacity: 0; transform: rotate(var(--turn, 0deg)) scale(1.55); } }
+.poll-rank { font: 600 40px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--red); animation: poll-stamp .18s var(--ease) both; }
+.poll-grip { flex: none; width: 48px; align-self: stretch; display: grid; place-items: center; color: var(--ink3); touch-action: none; cursor: grab; }
+.poll-op.up- { z-index: 2; box-shadow: var(--float), 0 0 0 1px var(--rule); }
+.poll-day { display: flex; align-items: baseline; gap: 6px; padding: 8px 14px; white-space: nowrap; --day: var(--ink); } .poll-day.red { --day: var(--red); } .poll-day.sat { --day: var(--ok); }
+.poll-day > small { font: 600 15px/1.2 var(--serif); } .poll-day > b { font: 500 36px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--day); } .poll-day > span { margin-left: 6px; font-size: 14px; color: var(--ink2); }
+.poll-add { display: flex; align-items: center; min-height: 58px; padding-left: 27px; border-top: 1px solid var(--rule); color: var(--ink2); }
+.poll-add > input { flex: 1; min-width: 0; height: 48px; margin-left: 87px; padding: 0 10px 0 0; border: 0; background: none; outline: none; font: 600 17px/1.4 var(--serif); color: var(--ink); } .poll-add > input::placeholder { font-weight: 400; font-family: var(--sans); font-size: 16px; color: var(--ink3); }
+.poll-add:focus-within { box-shadow: inset 0 0 0 2px var(--acc); } .so .poll-add > input:focus-visible { outline: none; }
+.poll-thumb { flex: none; display: block; width: 44px; height: 44px; padding: 4px; } .poll-thumb > .so-pic { width: 100%; border-radius: 2px; }
+.poll-gone { padding: 12px 18px; border-top: 1px solid var(--rule); font-size: 13.5px; color: var(--red); }
+
+/* ── 選票：一欄一個選項，跟真的選票一樣直的 ── */
+.cols > .poll-ops { display: grid; grid-template-columns: 25px repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto 42px 86px minmax(128px, auto); border-top: 2px solid var(--rule); }
+.poll-lab { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; font: 500 12px/1 var(--sans); color: var(--ink2); }
+.poll-lab > span { display: grid; align-content: center; justify-items: center; gap: 4px; } .poll-lab > span + span { border-top: 1px solid var(--thin); } .poll-lab i { font-style: normal; } .poll-lab > span:nth-child(3) { gap: 12px; } .poll-lab > span:nth-child(4) { gap: 16px; }
+.cols .poll-op { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; border-top: 0; border-left: 1px solid var(--rule); }
+.cols .poll-op > .go { grid-row: 2 / -1; display: grid; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.cols .poll-op :is(.s, .n) { border-right: 0; } .cols .poll-op .n { grid-row: 1; border-top: 1px solid var(--thin); } .cols .poll-op .s { grid-row: 2; border-top: 1px solid var(--thin); border-bottom: 1px solid var(--thin); }
+.cols .poll-op .t, .cols .poll-op .poll-day { grid-row: 3; align-self: center; justify-self: center; padding: 16px 8px; text-align: center; }
+.cols .poll-op .t > b { font-size: 21px; line-height: 1.4; }
+.cols .poll-op.up .t > b { display: grid; font-size: 27px; line-height: 1.26; } .cols .poll-op.up .t i { font-style: normal; }
+.cols .poll-pic { grid-row: 1; width: auto; margin: 7px; }
+.cols .poll-seal { width: 58px; height: 58px; }
+.cols .poll-day { flex-direction: column; align-items: center; gap: 4px; } .cols .poll-day > small { font-size: 16px; } .cols .poll-day > b { font-size: 50px; line-height: .86; } .cols .poll-day > span { margin: 0; font-size: 13px; line-height: 1.5; white-space: normal; }
+
+/* ── 計票紙 ── */
+.poll-tally { border-top: 2px solid var(--rule); }
+.poll-tally > li + li { border-top: 1px solid var(--line2); }
+.poll-tally > li > * { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 78px; padding: 11px 16px 11px 12px; text-align: left; }
+.poll-tally .x { flex: 1; min-width: 0; } .poll-tally .t > b { font: 600 17px/1.45 var(--serif); overflow-wrap: anywhere; } .poll-tally .t > small { margin-left: 8px; font-size: 12px; color: var(--ink2); }
+.poll-tally .poll-day { padding: 0; } .poll-tally .poll-day > b { font-size: 28px; }
+.poll-tally .m { display: flex; align-items: center; gap: 6px 10px; min-height: 28px; margin-top: 4px; } .poll-tally .m > .so-avs { flex: none; margin-left: auto; }
+.poll-zheng { min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 5px; } .poll-zheng > svg { width: 25px; height: 25px; fill: none; stroke: var(--rule); stroke-width: 2.1; stroke-linecap: round; }
+.poll-zheng path { animation: poll-ink .16s calc(var(--i) * 16ms) both; } @keyframes poll-ink { from { opacity: 0; transform: translate3d(-3px, -2px, 0); } }
+.lead .poll-zheng > svg { stroke: var(--red); }
+.poll-bar { flex: 1 1 60px; min-width: 0; height: 10px; border-bottom: 1px solid var(--thin); overflow: hidden; } .poll-bar > i { display: block; height: 100%; width: 100%; background: var(--thin); transform: scaleX(var(--v)); transform-origin: 0 50%; animation: poll-grow .36s var(--ease) both; } @keyframes poll-grow { from { transform: scaleX(0); } }
+.lead .poll-bar > i { background: var(--red); }
+.poll-tally .f { display: block; margin-top: 3px; font-size: 12.5px; color: var(--ink2); }
+.poll-tally .me { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink2); } .poll-tally .me > .poll-seal { width: 20px; height: 20px; stroke-width: 4.4; }
+.poll-tally .c { flex: none; min-width: 46px; text-align: right; white-space: nowrap; } .poll-tally .c > b { display: inline-block; font: 600 38px/1 var(--latin); font-variant-numeric: lining-nums; animation: poll-tick .24s var(--ease) both; } .poll-tally .c > small { margin-left: 3px; font-size: 12px; color: var(--ink2); }
+@keyframes poll-tick { from { opacity: 0; transform: translate3d(0, 7px, 0); } }
+.poll-tally .lead .c > b { color: var(--red); }
+.poll-how { padding: 12px 18px 14px; border-top: 1px solid var(--line2); font-size: 12.5px; line-height: 1.6; color: var(--ink2); }
+/* 開票：贏的那個印大字，蓋「當選」 */
+.poll-end { position: relative; padding: 24px 18px 22px; border-top: 2px solid var(--rule); } .poll-end:is(.win, .drawn) { padding-right: 92px; }
+.poll-end h3 { font: 700 34px/1.28 var(--serif); letter-spacing: .03em; overflow-wrap: anywhere; text-wrap-style: balance; } .poll-end:not(.win, .drawn) h3 { font-size: 24px; }
+.poll-end p { margin-top: 8px; font-size: 14px; line-height: 1.6; color: var(--ink2); }
+.poll-end .poll-day { padding: 0; } .poll-end .poll-day > small { font-size: 22px; } .poll-end .poll-day > b { font-size: 64px; line-height: .8; } .poll-end .poll-day > span { font-size: 16px; }
+.poll-stamp { position: absolute; right: 18px; top: 18px; display: grid; gap: 1px; padding: 5px 6px; border: 3px solid var(--red); border-radius: 4px; color: var(--red); transform: rotate(-9deg); animation: poll-stamp2 .24s .12s var(--ease) both; } .poll-stamp > i { font: 700 25px/1.15 var(--serif); font-style: normal; }
+@keyframes poll-stamp2 { from { opacity: 0; transform: rotate(-9deg) scale(1.5); } }
+
+/* ── 票匭 ── */
+.poll-chest { position: relative; width: 240px; margin: 0 auto; } .poll-chest > svg { display: block; width: 100%; height: auto; overflow: visible; fill: var(--solid); stroke: var(--rule); stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.poll-chest :is(.lid, .box) { fill: color-mix(in srgb, var(--tone, #7F9CC4) 20%, var(--solid)); } .poll-chest .slot { stroke-width: 4; } .poll-chest :is(.l, .r) { fill: none; stroke-width: 1.5; } .poll-chest .l { stroke: var(--thin); } .poll-chest .r { stroke: var(--red); stroke-width: 2; }
+.poll-chest > div { position: absolute; left: 0; right: 0; top: 47%; bottom: 5%; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding-top: 16px; } .poll-chest b { font: 600 56px/1 var(--latin); font-variant-numeric: lining-nums; } .poll-chest small { font-size: 14px; color: var(--ink2); }
+.poll-boxed { padding: 26px 18px 24px; border-top: 2px solid var(--rule); text-align: center; } .poll-boxed > p { margin-top: 18px; font-size: 14.5px; color: var(--ink2); }
+
+/* ── 紙旁邊：幾個人投了、誰還沒投 ── */
+.poll-side { display: flex; flex-direction: column; margin: 18px 4px 0; }
+.poll-state { display: flex; align-items: baseline; gap: 6px; padding: 0 0 12px; } .poll-state > b { font: 600 40px/1 var(--latin); font-variant-numeric: lining-nums; } .poll-state > span { font-size: 15px; } .poll-state > small { margin-left: auto; font-size: 13.5px; color: var(--ink2); }
+.poll-miss { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 0; border-top: 1px solid var(--line2); } .poll-miss > div { flex: 1; min-width: 0; } .poll-miss p { font-size: 15px; font-weight: 600; line-height: 1.5; } .poll-miss small { display: block; font-size: 13px; line-height: 1.55; color: var(--ink2); overflow-wrap: anywhere; } .poll-miss .done { flex: none; font-size: 13px; color: var(--ink2); }
+.poll-line { padding: 12px 0; border-top: 1px solid var(--line2); font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+.poll-to { display: flex; align-items: center; gap: 10px; min-height: 54px; border-top: 1px solid var(--line2); font-size: 15px; } .poll-to > span { flex: 1; } .poll-to > .so-i { color: var(--ink2); }
+.poll-side > .so-btn { margin: 4px 0 16px; }
+.poll-by { display: flex; align-items: center; gap: 10px; padding: 12px 0 0; border-top: 1px solid var(--line2); font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+
+/* ── 首頁：一疊小選票 ── */
+.poll-sec { margin: 28px 16px 0; } .poll-sec:first-child { margin-top: 2px; } .poll-sec > h2 { margin: 0 2px 12px; font: 700 18px/1.4 var(--serif); letter-spacing: .04em; }
+.poll-slips { display: grid; gap: 16px; align-items: start; }
+.poll-slip { display: block; width: 100%; min-width: 0; padding: 9px; border-radius: 2px; background: var(--paper); box-shadow: inset 0 0 0 7px var(--paper), inset 0 0 0 8.5px var(--rule), 0 0 0 .5px var(--line2), var(--shadow); text-align: left; }
+.poll-slip > header { display: flex; align-items: baseline; gap: 12px; padding: 13px 13px 11px; } .poll-slip h3 { flex: 1; min-width: 0; font: 700 18px/1.42 var(--serif); letter-spacing: .02em; } .poll-slip header > small { flex: none; font-size: 12.5px; color: var(--ink2); }
+.poll-slip .cells { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border-top: 1.5px solid var(--rule); border-bottom: 1px solid var(--thin); }
+.poll-slip .cells > span { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; min-width: 0; min-height: 86px; padding: 11px 5px 10px; text-align: center; } .poll-slip .cells > span + span { border-left: 1px solid var(--thin); }
+.poll-slip .cells b { max-width: 100%; font: 600 16px/1.35 var(--serif); } .poll-slip .poll-no { width: 24px; height: 24px; font-size: 16px; border-width: 1.1px; }
+.poll-slip .cells .d { --day: var(--ink); font: 500 30px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--day); } .poll-slip .d.red { --day: var(--red); } .poll-slip .d.sat { --day: var(--ok); } .poll-slip .d > small { margin-right: 3px; font: 600 12.5px/1 var(--serif); color: var(--ink); }
+.poll-slip .cells em { margin-top: auto; font: 600 24px/1 var(--latin); font-style: normal; font-variant-numeric: lining-nums; color: var(--ink2); } .poll-slip .cells em.lead { color: var(--red); }
+.poll-slip .rest { justify-content: center; } .poll-slip .cells .rest b { font: 400 12.5px/1.4 var(--sans); color: var(--ink2); }
+.poll-slip .poll-seal { flex: none; width: 34px; height: 34px; margin: -5px 0; stroke-width: 4; }
+.poll-slip > footer { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 10px 6px 13px; } .poll-slip footer > small { flex: 1; min-width: 0; font-size: 13px; color: var(--ink2); } .poll-slip footer .so-av { box-shadow: 0 0 0 2px var(--paper); } .poll-slip .go { display: inline-flex; align-items: center; gap: 2px; font: 600 14px/1 var(--sans); font-style: normal; color: var(--sel); }
+.poll-past { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 10px 2px; border-top: 1px solid var(--line2); text-align: left; } .poll-past:first-child { border-top: 2px solid var(--rule); } .poll-pasts { border-bottom: 1px solid var(--line2); }
+.poll-past .x { flex: 1; min-width: 0; display: block; } .poll-past .x > small { display: block; font-size: 13px; line-height: 1.5; color: var(--ink2); } .poll-past .x > b { display: block; font: 700 18px/1.4 var(--serif); }
+.poll-past .v { flex: none; white-space: nowrap; } .poll-past .v > b { font: 600 28px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--red); } .poll-past .v small { margin-left: 3px; font-size: 12px; color: var(--ink2); } .poll-past > .so-i { color: var(--ink3); }
+.poll-first { padding: 34px 24px 0; text-align: center; } .poll-first .poll-chest { width: 176px; } .poll-first h2 { margin-top: 22px; font: 700 22px/1.4 var(--serif); letter-spacing: .03em; } .poll-first p { margin-top: 6px; font-size: 14.5px; color: var(--ink2); }
+
+/* ── 範本：縮小的選票 ── */
+.poll-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0 0 18px; } .poll-kinds.big { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 30px 0 0; }
+.poll-kinds > button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 92px; padding: 6px 0; font-size: 13.5px; color: var(--ink2); text-align: center; }
+.poll-kinds > [aria-checked="true"] { color: var(--ink); font-weight: 600; }
+.poll-mini { display: flex; width: 46px; height: 56px; padding: 5px; border-radius: 1.5px; font-style: normal; background: color-mix(in srgb, var(--tone, #7F9CC4) 16%, var(--solid)); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--tone, #7F9CC4) 16%, var(--solid)), inset 0 0 0 4px var(--thin), 0 0 0 .5px var(--line2), var(--shadow); }
+.big .poll-mini { width: 68px; height: 84px; padding: 7px; }
+.poll-mini.food { --tone: #C9A96B; } .poll-mini.days { --tone: #82AE95; } .poll-mini.two { --tone: #C78FA0; }   /* lint-ok 就是 t1–t3 */
+[aria-checked="true"] > .poll-mini { box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--tone, #7F9CC4) 16%, var(--solid)), inset 0 0 0 4.5px var(--red), 0 0 0 .5px var(--line2), var(--shadow); }
+.poll-mini:is(.blank, .food) { flex-direction: column; justify-content: space-evenly; padding-left: 9px; padding-right: 9px; } .poll-mini > u { display: block; height: 1.5px; background: var(--thin); }
+.poll-mini.food > u { position: relative; height: 5px; background: none; border-bottom: 1.5px solid var(--thin); margin-left: 9px; } .poll-mini.food > u::before { content: ""; position: absolute; left: -9px; top: 0; width: 5px; height: 5px; border-radius: 50%; border: 1.2px solid var(--red); }
+.poll-mini > b { flex: 1; display: grid; place-items: center; font: 600 13px/1 var(--latin); font-variant-numeric: lining-nums; color: var(--ink2); } .poll-mini > b + b { border-left: 1px solid var(--thin); } .poll-mini.two > b { font-size: 19px; } .big .poll-mini.days > b { font-size: 17px; } .big .poll-mini.two > b { font-size: 28px; }
+
+/* ── 還沒印的選票：題目和選項直接寫在上面 ── */
+.poll-form { padding: 0 16px; }
+.poll-paper.edit .poll-head { padding: 16px 18px 12px; min-height: 0; }
+.poll-paper.edit .poll-head .so-area { min-height: 40px; padding: 0; border-radius: 0; background: none; box-shadow: none; font: 700 23px/1.45 var(--serif); letter-spacing: .02em; } .poll-paper.edit .poll-head .so-area::placeholder { font-weight: 400; color: var(--ink3); }
+.poll-paper.edit .poll-head > input { display: block; width: 100%; height: 44px; padding: 0; border: 0; background: none; outline: none; font-size: 16px; } .poll-paper.edit input::placeholder { color: var(--ink3); }
+.so .poll-paper.edit :is(.so-area, input):focus-visible { outline: none; }
+.poll-paper.edit .poll-ops { border-top: 2px solid var(--rule); } .poll-paper.edit .poll-op:first-child { border-top: 0; }
+.poll-paper.edit .poll-op { min-height: 54px; } .poll-paper.edit .poll-op > .n { width: 46px; flex: none; } .poll-paper.edit .poll-op:focus-within { box-shadow: inset 0 0 0 2px var(--acc); }
+.poll-paper.edit .poll-op > input:not(.so-in1) { flex: 1; min-width: 0; height: 52px; padding: 0 12px; border: 0; background: none; outline: none; font: 600 17px/1.4 var(--serif); } .poll-paper.edit .poll-op > input::placeholder { font: 400 16px/1.4 var(--sans); }
+.poll-paper.edit .poll-op > .poll-day { flex: 1; min-width: 0; } .poll-paper.edit .poll-op > .so-in1 { flex: none; width: 112px; min-height: 44px; padding: 0 10px; border-radius: 4px; background: none; box-shadow: inset 0 -1px 0 var(--thin); }
+.poll-more { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 54px; padding-left: 14px; border-top: 1px solid var(--thin); font-size: 15px; color: var(--sel); }
+.poll-err { padding: 0 18px 12px; font-size: 14px; color: var(--red); }
+.poll-lock { margin-bottom: 10px; font-size: 13.5px; line-height: 1.6; color: var(--ink2); }
+.poll-set { margin: 24px 4px 0; } .poll-set > .so-fld { margin: 0 0 8px; } .poll-set > .so-fld > .lb { margin-left: 0; }
+.poll-view .so-seg > button { min-height: 44px; color: color-mix(in srgb, var(--ink2) 70%, var(--ink)); }
+.poll-row { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 0; border-top: 1px solid var(--line); } .so-fld + .poll-row { border-top: 0; } .so-fld > .poll-row { border-top: 0; min-height: 56px; }
+.poll-row > span:first-child { flex: 1; min-width: 0; font-size: 16px; } .poll-row > span > small { display: block; font-size: 12.5px; line-height: 1.5; color: var(--ink2); }
+.poll-row > .so-sel { width: auto; max-width: 62%; min-height: 44px; padding-top: 0; padding-bottom: 0; } .poll-row > .so-in1 { width: auto; flex: 0 1 218px; min-height: 44px; }
+.poll-cal { padding: 6px 10px 12px; border-top: 1px solid var(--rule); } .poll-cal > .bar { display: flex; align-items: center; justify-content: space-between; } .poll-cal > .bar > b { font: 700 16px/1.4 var(--serif); }
+.poll-cal > .g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); } .poll-cal .g > span { height: 26px; text-align: center; font-size: 12px; color: var(--ink2); } .poll-cal .g > .red { color: var(--red); } .poll-cal .g > .sat { color: var(--ok); }
+.poll-cal .g > button { height: 44px; text-align: center; font: 500 20px/44px var(--latin); font-variant-numeric: lining-nums; } .poll-cal .g > button:disabled { opacity: .34; }
+.poll-cal .g > [aria-pressed="true"] { position: relative; color: var(--red); font-weight: 600; } .poll-cal .g > [aria-pressed="true"]::before { content: ""; position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px; border: 2.4px solid var(--red); border-radius: 50%; animation: poll-stamp .18s var(--ease) both; }
+@media (hover: hover) { .poll-op > .go:hover .s:empty { background: color-mix(in srgb, var(--red) 6%, transparent); } }
+
+/* ── 比較寬的欄位 ── */
+@container poll (min-width: 540px) {
+  .poll-slips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .poll-pasts { columns: 1; }
+  .poll-page, .poll-sec { margin-left: 24px; margin-right: 24px; } .poll-form { padding: 0 24px; }
+  .poll-head h2 { font-size: 28px; } .poll-head { padding: 24px 96px 20px 24px; } .poll-kwan { right: 22px; top: 22px; }
+  .cols > .poll-ops { grid-template-columns: 32px repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto 46px 104px minmax(168px, auto); } .cols .poll-seal { width: 70px; height: 70px; } .cols .poll-op.up .t > b { font-size: 32px; }
+}
+@container poll (min-width: 700px) {
+  .poll-page, .poll-form { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 36px; align-items: start; } .poll-side { margin: 6px 0 0; }
+  .poll-form { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); } .poll-set { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .poll-seal.in, .poll-rank, .poll-zheng path, .poll-bar > i, .poll-tally .c > b, .poll-stamp, .poll-cal .g > [aria-pressed="true"]::before { animation: none; } }
+html.wk-lite :is(.poll-seal.in, .poll-rank, .poll-zheng path, .poll-bar > i, .poll-tally .c > b, .poll-stamp) { animation: none; }

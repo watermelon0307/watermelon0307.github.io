@@ -163,6 +163,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+## cozmo/jsQR（vendor/jsqr/jsQR.js）
+
+- 版本：1.4.0（npm `jsqr`），原封不動放在 `vendor/jsqr/jsQR.js`；同一個資料夾的 `jsqr.mjs`、`worker.mjs` 是我們自己寫的包裝。
+- 用途：好友「掃一掃」在沒有內建掃碼功能的瀏覽器（例如 iPhone 的 Safari）裡認二維碼。畫面只在手機上處理，不會傳出去。
+- 授權：Apache License 2.0，全文在 `vendor/jsqr/LICENSE`。作者：Cosmo Wolfe 等（https://github.com/cozmo/jsQR）。
+
 ## OpenCC（yw-hans.js 的繁→簡字表）
 
 `yw-hans.js` 內的繁體→簡體單字對照表，由 OpenCC 的字典（經 opencc-js 1.4.2 產生）整理而來。

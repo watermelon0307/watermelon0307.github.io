@@ -1,0 +1,36 @@
+/* 共同坑單（os/mini/library.mjs）：坑的剖面圖、撕條傳單、索引。顏色只用 kit.css 的變數；地層與紙是內容美術，用混色跟著主題走 */
+
+/* ── 剖面圖 ── */
+.library-l { stroke: none; }
+.library-l0 { fill: color-mix(in srgb, #8E7A5E 30%, var(--solid)); }   /* lint-ok 內容美術 */
+.library-l1 { fill: color-mix(in srgb, #C9A574 24%, var(--solid)); }   /* lint-ok 內容美術 */
+.library-l2 { fill: color-mix(in srgb, #9FA79A 25%, var(--solid)); }   /* lint-ok 內容美術 */
+.library-l3 { fill: color-mix(in srgb, #7E90A6 27%, var(--solid)); }   /* lint-ok 內容美術 */
+.library-h { fill: none; stroke: var(--ink); stroke-width: .9; stroke-linecap: round; stroke-linejoin: round; opacity: .26; }
+.library-c { fill: none; stroke: var(--ink); stroke-width: .9; opacity: .34; }
+.library-top { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.library-g { fill: none; stroke: var(--ink); stroke-width: 1; stroke-linecap: round; opacity: .62; }
+.library-hole { fill: var(--solid); }
+.library-wall { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; }
+.library-rest { fill: color-mix(in srgb, var(--solid) 46%, transparent); stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 3.2 3.4; }
+.library-ladder { fill: none; stroke: var(--ink); stroke-width: 1; stroke-linecap: round; opacity: .42; }
+.library-soil { fill: color-mix(in srgb, #8E7A5E 44%, var(--solid)); stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }   /* lint-ok 內容美術 */
+.library-plant { fill: none; stroke: var(--ink); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.library-cut { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; }
+.library-cut::-webkit-scrollbar { display: none; }
+.library-cut-in { position: relative; }
+.library-ground { position: absolute; left: 0; top: 0; }
+.library-pit { position: absolute; top: 0; bottom: 0; display: block; }
+.library-pit > .t { position: absolute; left: 4px; right: 4px; bottom: calc(100% - var(--top) + 62px); font: 700 13px/1.3 var(--serif); text-align: center; }
+.library-pit > .sign { position: absolute; left: 50%; top: calc(var(--top) - 60px); width: 36px; height: 50px; margin-left: -34px; }
+.library-pit > .sign::before, .library-pit > .sign::after { content: ""; position: absolute; top: 100%; width: 2px; height: 10px; background: var(--ink); }
+.library-pit > .sign::before { left: 7px; } .library-pit > .sign::after { right: 7px; }
+.library-heap { position: absolute; left: calc(50% + 6px); bottom: calc(100% - var(--top)); }
+.library-shaft { position: absolute; left: 50%; top: var(--top); margin-left: -21px; }
+.library-who { position: absolute; left: 50%; display: flex; transform: translate(-50%, -100%); }
+.library-who > .so-av { box-shadow: 0 0 0 1.5px var(--solid); }
+.library-who > .so-av + .so-av { margin-left: -12px; }
+.library-rope { position: absolute; left: 50%; top: var(--top); width: 1px; background: var(--ink2); }
+.library-n { position: absolute; left: calc(50% + 24px); padding: 0 3px; border-radius: 3px; font: 600 12px/16px var(--sans); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--solid); transform: translateY(-50%); }
+.library-end { position: absolute; left: 0; right: 0; text-align: center; font-size: 11px; line-height: 1.3; color: var(--ink2); }
+.library-end > i { padding: 1px 5px; border-radius: 4px; font-style: normal; background: var(--solid); }

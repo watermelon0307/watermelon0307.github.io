@@ -1,0 +1,141 @@
+/* 像素農場的樣子。畫面是一張像素圖，底下的東西都是紙做的：種子袋、插在土裡的牌子、食譜卡、日誌。
+   紙和木頭是內容美術，不跟著色調變；其他顏色走變數。 */
+.farm-px { image-rendering: pixelated; max-width: none; flex: none; }
+
+/* ── 田 ── */
+.farm-home > .so-body { padding-top: 0; padding-bottom: 16px; }
+html.wos-wide .farm-home > .so-body { padding-left: 0; padding-right: 0; }
+.farm-scene { position: relative; overflow: hidden; margin-top: -2px; }
+.farm-cv { position: absolute; top: 0; max-width: none !important; image-rendering: pixelated; }
+.farm-cell { position: absolute; border-radius: 6px; }
+.farm-cell:focus-visible { outline-offset: -2px; }
+.farm-first { padding: 18px 32px 12px; text-align: center; }
+.farm-first h2 { font: 700 22px/1.4 var(--serif); letter-spacing: .04em; }
+.farm-first p { margin: 6px auto 0; font-size: 14.5px; line-height: 1.7; color: var(--ink2); }
+
+/* 今天誰做了什麼：一行一句，不加框 */
+.farm-talk { display: grid; gap: 8px; max-width: 520px; margin: 12px auto 0; padding: 0 24px; font-size: 13.5px; line-height: 1.55; color: var(--ink2); }
+.farm-talk > p { display: flex; align-items: flex-start; gap: 10px; }
+.farm-talk > p > span:last-child { padding-top: 3px; }
+.farm-talk > p b { margin-right: 6px; font-weight: 600; color: var(--ink); }
+.farm-talk > .next { padding-left: 38px; color: var(--ink2); }
+.farm-talk > button { display: flex; align-items: center; gap: 10px; min-height: 44px; text-align: left; }
+.farm-talk > button > span { flex: 1; min-width: 0; }
+.farm-talk > button b { margin-right: 6px; font-weight: 600; color: var(--ink); }
+.farm-talk > button > .so-i { color: var(--ink3); }
+
+/* 腳邊的工具帶 */
+.farm-home > .so-foot { padding-top: 8px; padding-left: 14px; padding-right: 14px; }
+html.wos-wide .farm-home > .so-foot { padding-left: max(28px, calc((100% - 460px) / 2)); padding-right: max(28px, calc((100% - 460px) / 2)); }
+.farm-dock { display: flex; align-items: center; gap: 2px; min-height: 64px; padding: 6px 8px; border-radius: 22px; background: var(--solid); box-shadow: var(--edge), var(--float); }
+.farm-dock > .tool { position: relative; flex: 1 1 48px; min-width: 44px; max-width: 72px; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 14px; }
+.farm-dock > .tool > span { font-size: 11px; line-height: 1.3; color: var(--ink2); }
+.farm-dock > .tool > i { position: absolute; right: 9px; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--acc-fill); box-shadow: 0 0 0 2px var(--solid); }
+.farm-dock > .go { flex: 1.5 1 128px; min-width: 112px; margin-left: auto; padding: 0 10px; border-radius: 16px; font-variant-numeric: tabular-nums; }
+.farm-dock > .end { flex: none; min-width: 60px; padding: 0 14px; }
+.farm-dock > .pick { flex: 1 1 120px; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 6px; text-align: left; }
+.farm-dock > .pick b { display: block; font: 700 16px/1.3 var(--serif); letter-spacing: .03em; white-space: nowrap; }
+.farm-dock > .pick small { display: block; font-size: 11.5px; line-height: 1.4; color: var(--ink2); white-space: nowrap; }
+
+/* ── 種子袋 ── */
+.farm-seeds { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 14px 12px; padding-top: 4px; }
+.farm-seed { position: relative; display: flex; flex-direction: column; height: 148px; border-radius: 3px 3px 5px 5px; overflow: hidden; text-align: left; color: #3C332B; background: #F4EBD7; box-shadow: inset 0 0 0 1px rgba(92, 70, 48, .2), 0 6px 12px -8px rgba(40, 30, 24, .5); } /* lint-ok 內容美術 */
+.farm-seed > .flap { flex: none; height: 24px; display: grid; place-items: center; font: 600 11px/1 var(--serif); letter-spacing: .2em; color: #FFFBF0; background: var(--hue); border-bottom: 1px dashed rgba(255, 251, 240, .55); } /* lint-ok 內容美術 */
+.farm-seed > .face { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; padding-left: 5px; }
+.farm-seed > .face > b { position: absolute; right: 8px; top: 8px; width: 1em; word-break: break-all; font: 700 16px/1.14 var(--serif); }   /* 一個字一行：不靠字型的直排資料 */
+.farm-seed > .face > .farm-px { margin-top: 10px; margin-left: 2px; }
+.farm-seed > .time { flex: none; display: flex; justify-content: space-between; padding: 5px 8px 7px; font: 500 11.5px/1.2 var(--sans); color: #5F5143; } /* lint-ok 內容美術 */
+.farm-seed > .time > i { font-style: normal; font-size: 11px; color: #75624F; } /* lint-ok 內容美術 */
+.farm-later { margin: 28px 0 4px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.farm-wait { display: flex; gap: 14px; padding: 12px 0; }
+.farm-wait + .farm-wait { border-top: 1px solid var(--line); }
+.farm-wait > b { flex: none; width: 40px; font: 700 16px/1.7 var(--serif); }
+.farm-wait > span { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.farm-wait > span > span { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; color: var(--ink2); }
+
+/* ── 插在土裡的牌子 ── */
+.farm-tag > .steps { width: max-content; max-width: 100%; margin: 0 auto; overflow: hidden; }
+.farm-tag > .steps > .farm-px { display: block; }
+.farm-tag > .steps > div { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 8px; font: 400 13px/1.4 var(--sans); text-align: center; color: var(--ink2); }
+.farm-tag > .steps .on { font-weight: 700; color: var(--ink); }
+.farm-tag > .big { margin-top: 20px; font: 700 21px/1.4 var(--serif); letter-spacing: .02em; }
+.farm-tag > ul { margin-top: 8px; font-size: 14.5px; line-height: 1.8; color: var(--ink2); }
+.farm-tag > .note, .farm-recipe > .note { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font: 400 14.5px/1.7 var(--serif); color: var(--ink2); }
+
+/* ── 倉庫：三層以上的木架 ── */
+.farm-shelves { margin: 6px var(--pad) 0; }
+.farm-shelves > .plank { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; min-height: 112px; padding: 14px 8px 30px; }
+.farm-shelves > .plank::before { content: ""; position: absolute; left: -8px; right: -8px; bottom: 0; height: 30px; border-radius: 2px; background: linear-gradient(#D9B58A 0 3px, #C1966A 3px 17px, #8F6748 17px 20px, transparent 20px), linear-gradient(rgba(60, 40, 30, .16), transparent) 0 20px / 100% 10px no-repeat; } /* lint-ok 內容美術 */
+.farm-shelves > .plank > button { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 68px; justify-content: flex-end; }
+.farm-shelves > .plank > button > span { position: absolute; bottom: -22px; max-width: 100%; padding: 2px 7px; border-radius: 2px; font: 500 11px/1.45 var(--sans); white-space: nowrap; color: #46382C; background: #F6EFDF; box-shadow: 0 1px 2px rgba(60, 40, 30, .3); } /* lint-ok 內容美術 */
+.farm-shelves > .plank > button b { margin-left: 4px; font: 700 12.5px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.farm-line { margin: 18px var(--pad) 0; font-size: 13.5px; line-height: 1.7; color: var(--ink2); text-align: center; }
+.farm-basket { display: flex; align-items: center; gap: 12px; margin: 24px var(--pad) 0; padding: 12px 12px 12px 18px; border-radius: var(--r-sm); background: var(--surface); box-shadow: var(--edge); }
+.farm-basket > p { flex: 1; min-width: 0; font-size: 14px; line-height: 1.55; color: var(--ink2); }
+.farm-basket b { display: block; color: var(--ink); }
+.farm-uses { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px 8px; margin-top: 12px; }
+.farm-uses > button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 96px; font-size: 13.5px; }
+
+/* ── 食譜卡：畫線的索引卡 ── */
+.farm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 6px var(--pad) 0; }
+.farm-card { position: relative; display: flex; align-items: center; gap: 12px; min-height: 104px; padding: 26px 14px 8px 12px; border-radius: 4px; text-align: left; color: #37322C; background: linear-gradient(#D98A84 0 1.5px, transparent 1.5px) 0 20px / 100% 100% no-repeat, repeating-linear-gradient(transparent 0 19.5px, rgba(96, 128, 164, .17) 19.5px 20.5px) 0 21px, #FBF7EC; box-shadow: inset 0 0 0 1px rgba(80, 70, 56, .1), 0 6px 14px -10px rgba(30, 30, 40, .5); } /* lint-ok 內容美術 */
+.farm-card > .pic { flex: none; width: 92px; display: grid; place-items: center; margin-top: -14px; }
+.farm-card > .txt { flex: 1; min-width: 0; margin-top: -4px; }
+.farm-card b { display: block; font: 700 17px/1.35 var(--serif); letter-spacing: .04em; }
+.farm-card small { display: block; min-height: 20px; font-size: 12px; line-height: 20px; color: #4F6B52; } /* lint-ok 內容美術 */
+.farm-card .need { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; font-size: 12.5px; line-height: 1.5; }
+.farm-card .need > span { display: inline-flex; align-items: center; gap: 3px; }
+.farm-card .need > .no { color: #6B6254; } .farm-card .need > .no > .farm-px { opacity: .45; } /* lint-ok 內容美術 */
+.farm-card .need i { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.farm-recipe > .pic { display: grid; place-items: center; padding: 4px 0 10px; }
+.farm-recipe > ul > li { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 15.5px; }
+.farm-recipe > ul > li > i { flex: 1; height: 1px; background: repeating-linear-gradient(90deg, var(--line2) 0 3px, transparent 3px 7px); }
+.farm-recipe > ul > li > b { font-variant-numeric: tabular-nums; } .farm-recipe > ul > li > .no { color: var(--bad); }
+.farm-recipe > .lack { margin-top: 8px; font-size: 13.5px; color: var(--ink2); }
+
+/* ── 一道菜：鋪了格子布的桌上 ── */
+.farm-dish { text-align: center; }
+.farm-dish > .cloth { position: relative; display: grid; place-items: center; padding: 34px 0 42px; background: linear-gradient(90deg, rgba(178, 84, 78, .3) 50%, transparent 50%) 50% 0 / 28px 28px, linear-gradient(rgba(178, 84, 78, .3) 50%, transparent 50%) 50% 0 / 28px 28px, #FBF5EA; box-shadow: inset 0 -10px 18px -14px rgba(80, 40, 36, .5); } /* lint-ok 內容美術 */
+.farm-dish > .cloth > .note { position: absolute; right: 24px; bottom: -16px; max-width: 190px; min-height: 44px; padding: 9px 14px; border-radius: 2px; transform: rotate(-2.5deg); font: 500 14px/1.5 var(--serif); text-align: left; overflow-wrap: anywhere; color: #40372E; background: #FFFDF5; box-shadow: 0 5px 12px -5px rgba(50, 36, 30, .5); opacity: 1; } /* lint-ok 內容美術 */
+.farm-dish > .cloth > .blank { color: #75685A; } /* lint-ok 內容美術 */
+.farm-dish > h2 { margin-top: 34px; font: 700 28px/1.3 var(--serif); letter-spacing: .06em; }
+.farm-dish > .by { margin-top: 4px; font-size: 14px; color: var(--ink2); }
+.farm-dish > ul { display: inline-block; margin-top: 18px; text-align: left; }
+.farm-dish > ul > li { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 14.5px; }
+.farm-dish > ul i { font-style: normal; font-size: 13px; color: var(--ink2); }
+.farm-dish > .ate { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; font-size: 13.5px; color: var(--ink2); }
+html.wos-wide .farm-table > .so-body { padding-left: 0; padding-right: 0; }
+
+/* ── 日誌 ── */
+.farm-tabs { margin: 2px var(--pad) 22px; }
+.farm-tabs > .so-seg > button { min-height: 44px; font-weight: 400; color: var(--ink); } .farm-tabs > .so-seg > button[aria-selected="true"] { font-weight: 600; }
+.farm-log { margin: 0 var(--pad); }
+.farm-log > article { position: relative; padding: 0 0 22px 64px; }
+.farm-log > article > header { display: flex; align-items: baseline; gap: 8px; min-height: 30px; font-size: 13px; color: var(--ink2); }
+.farm-log > article > header > b { position: absolute; left: 0; top: -3px; width: 48px; font: 700 32px/1.1 var(--serif); font-variant-numeric: tabular-nums; color: var(--ink); }
+.farm-log > article > header > span { flex: 1; }
+.farm-log > article > header > small { font-size: 12.5px; }
+.farm-log > article > header > i { align-self: center; width: 16px; height: 16px; --i: 16px; }
+.farm-log > article > p { display: flex; gap: 10px; margin-top: 6px; font-size: 15px; line-height: 1.6; }
+.farm-log > article > p strong { margin-right: 6px; font-weight: 600; }
+.farm-log > article > button { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 6px; text-align: left; font: 600 15px/1.4 var(--serif); }
+.farm-log > article > button > span { min-width: 0; } .farm-log > article > button small { display: block; font: 400 12.5px/1.4 var(--sans); color: var(--ink2); }
+.farm-log > article > .news { margin-top: 8px; font: 500 14px/1.6 var(--serif); color: var(--sel); }
+.farm-more { text-align: center; }
+.farm-soon { margin: 0 var(--pad); }
+.farm-soon > li { position: relative; display: flex; align-items: center; gap: 16px; min-height: 62px; padding: 6px 0; color: var(--ink2); }
+.farm-soon > li + li { border-top: 1px solid var(--line); }
+.farm-soon > li > b { flex: none; width: 48px; font: 700 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
+.farm-soon > li > span { flex: 1; min-width: 0; }
+.farm-soon strong { display: block; font-size: 15.5px; line-height: 1.5; } .farm-soon small { display: block; font-size: 12.5px; line-height: 1.5; }
+.farm-soon > .got > b, .farm-soon > .got strong { color: var(--ink); } .farm-soon > .got > .so-i { color: var(--acc); }
+
+/* ── 清單、我的樣子 ── */
+.farm-lead { flex: none; width: 36px; height: 36px; display: grid; place-items: center; color: var(--ink3); }
+.farm-dress > .show { display: flex; justify-content: center; gap: 6px; margin: -4px 0 8px; padding: 6px 0 4px; border-radius: var(--r-sm); background: linear-gradient(transparent 82%, rgba(126, 164, 110, .5) 82%), var(--surface2); } /* lint-ok 內容美術 */
+.farm-dress > h3 { margin: 16px 0 8px; font: 500 13px/1.4 var(--sans); color: var(--ink2); }
+.farm-dots { display: flex; flex-wrap: wrap; gap: 0; margin: 6px -5px 0; }
+.farm-dots > button { width: 44px; height: 44px; display: grid; place-items: center; }
+.farm-dots > button::before { content: ""; width: 28px; height: 28px; border-radius: 6px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); } /* lint-ok 內容美術 */
+.farm-dots > button[aria-checked="true"]::before { box-shadow: 0 0 0 2px var(--solid), 0 0 0 4px var(--acc); }
+.farm-when { display: grid; gap: 16px; margin-top: 16px; }

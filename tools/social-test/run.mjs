@@ -3,7 +3,7 @@
 //   node tools/social-test/run.mjs contacts chat      只跑檔名符合的
 //   PART=2/4 node tools/social-test/run.mjs           分成四份、只跑第二份（上線前檢查同時開四台）
 //   TEST_ARGS=--messages-only node tools/social-test/run.mjs tools/link-test/friends.e2e.mjs   寫路徑：別的資料夾裡要「本機 Supabase」的測試也能在這裡跑
-//   UNTIL=20270304 node tools/social-test/run.mjs …   資料庫只裝到這一版：新的畫面遇到還沒更新的伺服器。檔案開頭寫「// until 20270304」的測試自己會這樣跑
+//   UNTIL=20270310 node tools/social-test/run.mjs …   資料庫只裝到這一版：新的畫面遇到還沒更新的伺服器。檔案開頭寫「// until 20270310」的測試自己會這樣跑
 // 需要 PG_BIN（pg_config --bindir）或已經有 PGHOST／PGPORT／PGUSER 可以建資料庫；PostgreSQL 不能用 root 開。
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
