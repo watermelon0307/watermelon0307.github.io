@@ -49,6 +49,55 @@ function validate(d) {
   )
     fail('bad_input', 400)
 }
+// This check uses the edited ties and the same parser as group chat.
+// Only the room ID is sent to the membership and consent readers. Keep
+// names out of model inputs, usage, saved drafts and rehearsal tickets.
+const nameScope = ['roomId', 'ownerId', 'epoch', 'guestKey', 'characterId', 'guestName']
+const roleOf = p => p.me ? 'me' : p.bot ? 'bot' : p.host ? 'host' : 'member'
+export function nameDraft(scope, peers, ties) {
+  return { ...scope, seats: peers.map(p => ({
+    key: p.key, label: p.label, role: roleOf(p), by: p.by || '', tie: ties[p.key] || '',
+  })) }
+}
+function validateNames(d) {
+  if (!exact(d, [...nameScope, 'seats']) || !nameScope.every(k => text(d[k], 96)) ||
+      d.guestKey.length > 80 || !/^[a-zA-Z0-9_-]{1,96}$/.test(d.characterId) ||
+      !Array.isArray(d.seats) || !d.seats.length || d.seats.length > 99 ||
+      !d.seats.every(p => exact(p, ['key', 'label', 'role', 'by', 'tie']) &&
+        text(p.key,260) && text(p.label,96) && text(p.by,96,true) &&
+        ['me','bot','host','member'].includes(p.role) && text(p.tie,80,true)) ||
+      new Set(d.seats.map(p => p.key)).size !== d.seats.length)
+    fail('bad_input', 400)
+}
+function names(d, roster, scope, parse) {
+  const seats = new Map(roster.map(p => [p.key, p]))
+  check(roster.length === d.seats.length && seats.size === roster.length)
+  const peers = d.seats.map(s => {
+    const p = seats.get(s.key)
+    check(p && p.label === s.label && s.role === roleOf(p) && (p.by || '') === s.by)
+    check(!p.bot || scope.guests.some(g => g.owner === p.owner && g.key === p.id && g.name === p.name))
+    return p
+  })
+  const key = s => s.normalize('NFKC').replace(/[\s\u200b-\u200f\u2060\ufeff]/gu,'').toLowerCase()
+  const nicknames = d.seats.map(s => parse(s.tie.trim()))
+  const normalized = nicknames.map(key), labels = peers.map(p => key(p.name))
+  // Return positions in the submitted order. Never return a relationship,
+  // member ID, private profile or the name of an unselected person.
+  return { rows: d.seats.map((s,i) => {
+    const name = normalized[i], same = [], longer = [], display = []
+    if (name) for (const [j, other] of normalized.entries()) {
+      if (i === j) continue
+      if (name === other) same.push(j)
+      else if (other && (other.includes(name) || name.includes(other))) longer.push(j)
+      if (name === labels[j]) display.push(j)
+    }
+    return {
+      nickname: nicknames[i], status: name ? 'read' : s.tie.trim() ? 'unclear' : 'blank',
+      same, longer, display, self: !!name && name === key(d.guestName),
+    }
+  }) }
+}
+
 export function open(host) {
   // A second speaker is a new, separately authorized rehearsal. Retain
   // only an opaque, short-lived handle and a device-local fingerprint.
@@ -96,15 +145,9 @@ export function open(host) {
     check(seat && seat.name === d.guestName && role && role.name === d.guestName, 'role_changed')
     return host.hash(JSON.stringify([seat, role]))
   }
-  async function pick(source, signal, d) {
-    check(
-      source.draft === host.hash(JSON.stringify(d)) && source.characterId === d.characterId,
-      'approval_ended',
-    )
-    check(local(d, signal) === source.local, 'role_changed')
-    verifyPair(d)
+  async function room(d, signal, stamp) {
     const { info, scope } = await host.read(d.roomId, signal)
-    check(local(d, signal) === source.local, 'role_changed')
+    check(local(d, signal) === stamp, 'role_changed')
     check(scope?.consent === true && scope.enabled === true && scope.epoch === d.epoch, 'consent_changed')
     check(
       info?.kind === 'group' &&
@@ -119,6 +162,24 @@ export function open(host) {
     )
     const roster = host.peers(info)
     const owner = roster.find((p) => p.me && !p.bot && p.id === d.ownerId)
+    check(owner)
+    return { roster, owner, scope }
+  }
+  async function inspect(d,signal) {
+    const stamp = local(d,signal)
+    const { roster, scope } = await room(d,signal,stamp)
+    check(local(d,signal) === stamp, 'role_changed')
+    return names(d, roster, scope, host.nickname)
+  }
+  async function pick(source, signal, d) {
+    check(
+      source.draft === host.hash(JSON.stringify(d)) && source.characterId === d.characterId,
+      'approval_ended',
+    )
+    check(local(d, signal) === source.local, 'role_changed')
+    verifyPair(d)
+    const { roster, owner, scope } = await room(d, signal, source.local)
+    check(local(d, signal) === source.local, 'role_changed')
     const target = roster.find((p) => p.key === d.targetKey)
     check(
       owner &&
@@ -198,6 +259,10 @@ export function open(host) {
     },
   })
   function request(b, signal) {
+    if (b?.op === 'names' && exact(b, ['op','draft'])) {
+      validateNames(b.draft)
+      return inspect(structuredClone(b.draft), signal)
+    }
     if (b?.op === 'forget' && exact(b, ['op', 'id']) && typeof b.id === 'string') {
       clear(b.id)
       return { ok: true }

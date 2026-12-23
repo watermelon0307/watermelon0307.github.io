@@ -1,5 +1,6 @@
 // Group rehearsal lives in the current editor only. Nothing is sent to a room.
 // All text, including model output, stays inert even in themes that support markup.
+import { nameDraft } from './link-practice.mjs'
 const el = (tag, cls = '', text) => {
   const node = document.createElement(tag)
   if (cls) node.className = cls
@@ -46,7 +47,7 @@ const problems = {
 const lost = /^(consent_changed|profile_changed|role_changed|room_changed)$/
 const afterSend = '已送出的請求可能計費，不會自動重試。'
 
-export function open({ W, sheet, field, valid, owner, peers, characterId, payload, close, stale, preferred }) {
+export function open({ W, sheet, field, valid, owner, peers, characterId, payload, close, stale, preferred, names }) {
   const editor = sheet.querySelector('.lk-sh-b'),
     heading = sheet.querySelector('#lksh-t')
   const oldTitle = heading.textContent,
@@ -182,6 +183,83 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
       actions(prev(), again),
     )
   }
+  // Keep the roster inside this sheet. Moving to the rehearsal form
+  // carries one seat and an editable question, never the rest of the list.
+  function displayNames(rows, issuesOnly = false) {
+    const hint = r => r.status === 'unclear' || r.self || r.same.length || r.longer.length || r.display.length
+    const flagged = rows.filter(hint).length
+    const pending = rows.filter(r => r.status === 'blank').length
+    const matched = rows.filter(r => r.status === 'read').length
+    function list(indices) {
+      return indices.slice(0,2).map(i => peers[i].label).join('、') +
+        (indices.length > 2 ? ' 等 ' + indices.length + ' 位' : '')
+    }
+    const cards = []
+    for (const [index, r] of rows.entries()) {
+      if (issuesOnly && !hint(r)) continue
+      const person = peers[index]
+      const label = r.status === 'read' ? '稱呼「' + r.nickname + '」' :
+        r.status === 'unclear' ? '沒有辨認出單一稱呼' : '未填關係與稱呼'
+      const card = value(speakingAs(person), label)
+      card.dataset.nameRow = String(index)
+      const reasons = [
+        r.self && '和角色本名相同',
+        r.same.length && '稱呼相同 · ' + list(r.same),
+        r.longer.length && '一個稱呼包含另一個 · ' + list(r.longer),
+        r.display.length && '和其他人的顯示名稱相同 · ' + list(r.display),
+        r.status === 'unclear' && '要指定稱呼，可以加上「，叫『阿文』」。只記關係也可以。',
+      ].filter(Boolean)
+      for (const reason of reasons) card.append(note(reason))
+      const edit = button('editName', '修改這一位', () => {
+        if (check() && back()) names.edit(person)
+      })
+      const ask = button('askName', '帶入試句', () => {
+        if (!check() || person.bot || !r.nickname) return
+        whom.value = String(index)
+        line.value = '你平常怎麼叫我？'
+        form()
+      })
+      card.append(actions(edit, ...(!person.bot && r.nickname ? [ask] : [])))
+      cards.push(card)
+    }
+    const select = button('filterNames', issuesOnly ? '顯示全部' : '只看提醒', () => {
+      if (check()) displayNames(rows, !issuesOnly)
+    })
+    select.setAttribute('aria-pressed', String(issuesOnly))
+    show('核對稱呼', 'names',
+      el('p', 'lk-p', '共 ' + rows.length + ' 位 · 已辨認 ' + matched + ' 位 · 留白 ' + pending + ' 位 · 提醒 ' + flagged + ' 位'),
+      note('按本頁草稿核對，沒有儲存或發言。名字相近也可以保留。「帶入試句」會先開啟可修改的問題。'),
+      actions(prev(), ...(flagged ? [select] : [])),
+      ...cards,
+      ...(cards.length > 3 ? [actions(prev())] : []))
+  }
+  async function inspectNames() {
+    if (!check() || task) return
+    const ctrl = task = new AbortController()
+    const progress = note('正在核對目前的成員與授權⋯')
+    progress.setAttribute('role', 'status')
+    show('核對稱呼', 'namesLoading', progress, actions(button('stopNames', '停止並返回', back)))
+    const deadline = setTimeout(() => ctrl.abort(), 16000)
+    try {
+      const draft = nameDraft(names.scope, peers, names.ties)
+      const result = await send({ op:'names', draft },ctrl.signal)
+      if (task !== ctrl || !check()) return
+      if (ctrl.signal.aborted || !Array.isArray(result?.rows) || result.rows.length !== peers.length)
+        throw Error('unavailable')
+      displayNames(result.rows)
+    } catch (error) {
+      if (task !== ctrl || !check()) return
+      if (lost.test(error?.message)) return stale()
+      const warning = el('p', 'lk-problem', error?.message === 'bad_input' ?
+        '有欄位無法核對，請檢查稱呼的長度與字元。' : '無法核對。請檢查連線後重試，草稿仍在。')
+      warning.setAttribute('role','alert')
+      show('核對稱呼', 'namesError', warning, actions(prev(),button('retryNames','再試一次',inspectNames)))
+    } finally {
+      clearTimeout(deadline)
+      if (task === ctrl) task = null
+    }
+  }
+
   function confirm(r) {
     const where = r.mode === 'own' ? '自訂服務' : '餘溫模型'
     const rows = [
@@ -359,7 +437,8 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
   const hide = () => {
     if (active) back()
   }
-  form()
+  if (names) void inspectNames()
+  else form()
   listen(window, 'pagehide', hide)
   listen(window, 'storage', check)
   listen(window.top.document, 'yw:guest-changed', (event) => {

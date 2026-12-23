@@ -52706,7 +52706,7 @@ function ywLinkPractice(e,h,engine){
       clean:out=>ywLinkText(rf(out),self,scene.people,recipient.me,crisis?null:[{text:line,ours:false}],{...address,otherNames:scene.otherNames})};
   }
   const actor=engine.open({
-    ...base,current,role,phrase,read,
+    ...base,current,role,phrase,read,nickname:ywLinkNickname,
     peers:info=>globalThis.WarmthGuests?.roomPeers?.(info)||[],
     seat:d=>globalThis.WarmthGuests?.practiceSeat?.(d.roomId,d.ownerId,d.characterId,d.guestKey,d.epoch),
     generate:({system,prompt},r,signal)=>r.client.stream({purpose:'chat',ywK:'link',

@@ -1717,18 +1717,34 @@
     const label=text=>el('b',{text});
     const tryLine=el('button.wk-btn-ghost',{type:'button','data-a':'sheet-fn','data-f':'practice',text:'先試一句'});
     const fresh=()=>group&&configured()&&access()&&!document.hidden&&(!needsReset()||useOriginal.checked);
-    sheetFns.practice=async()=>{
+    const checkNames=el('button.wk-btn-ghost',{type:'button','data-a':'sheet-fn','data-f':'names',text:'核對稱呼'});
+    sheetFns.names=()=>openTrial(true);
+    sheetFns.practice=()=>openTrial(false);
+    async function openTrial(names){
       if(comparison||loading||trial||!usableBrief())return;
       if(!fresh())return toast('請確認全員同意，並重新開啟角色卡。');
+      const snapshot=names?collect():null;
+      const exact=()=>fresh()&&(!names||JSON.stringify(collect())===JSON.stringify(snapshot));
       remember();
-      loading=true;
-      tryLine.disabled=true;
-      tryLine.textContent='正在載入⋯';
+      const field=names?checkNames:tryLine, title=field.textContent;
+      loading=field.disabled=true;
+      field.textContent='正在載入⋯';
       try{
         const panel=await import(new URL('link-practice-panel.mjs',document.baseURI).href);
-        if(!fresh()){if(valid())toast('成員或授權已改變，請重新開啟角色卡。');return;}
+        if(!exact()){if(valid())toast('成員、草稿或授權已改變，請重新核對。');return;}
         trial=panel.open({
-          W,sheet,valid:fresh,field:tryLine,owner,preferred,characterId:cfg.charId,peers:[owner,...others],
+          W,sheet,valid:exact,field,owner,preferred,characterId:cfg.charId,peers:[owner,...others],
+          names:names?{
+            scope:{roomId:C.id,ownerId:user,epoch,guestKey:g.key,guestName:g.name,characterId:cfg.charId},
+            ties:snapshot.ties,
+            edit:p=>{
+              if(!exact())return;
+              if(p===owner){mine.focus();return;}
+              const index=others.indexOf(p);
+              if(index<0)return;
+              remember();select.value=String(index);load();other.focus();
+            },
+          }:null,
           payload:(target,message,includeBook)=>({
             roomId:C.id,ownerId:user,epoch,guestKey:g.key,guestName:g.name,characterId:cfg.charId,
             ownerKey:owner.key,targetKey:target.key,ownerLabel:owner.label,targetLabel:target.label,
@@ -1740,7 +1756,7 @@
         });
         if(shOpen?.tok===token)shOpen.practice=trial;
       }catch{if(valid())toast('載入試句工具失敗，請重新開啟。');}
-      finally{loading=false;tryLine.disabled=false;tryLine.textContent='先試一句';}
+      finally{loading=field.disabled=false;field.textContent=title;}
     };
     const paceBox=el('div',{'data-pace-box':''});
     const duration=ms=>ms<1000?ms+speed.ms:(ms/1000).toFixed(2)+speed.sec;
@@ -1756,7 +1772,7 @@
       const detail=paceBox.querySelector('details');
       if(expanded&&detail)detail.open=true;
     };
-    const handlers=['fillRole','practice','saveRole','shareRole','clearRole'].map(k=>[k,sheetFns[k]]);
+    const handlers=['fillRole','practice','names','saveRole','shareRole','clearRole'].map(k=>[k,sheetFns[k]]);
     openSheet('群內人設與關係',[
       el('p.lk-p',{text:g.name+' 會記得是你帶 TA 進來的。只填可以在群裡提到的內容。留白時，對其他人會保持初識的分寸。'}),
       label(speed.speed),rate,el('p.lk-fine',{text:speed.hint}),
@@ -1766,7 +1782,7 @@
       label('群內說話習慣'),style,label('與你（'+owner.label+'，邀請人）的關係和稱呼'),mine,
       el('button.lk-link',{'data-a':'sheet-fn','data-f':'fillRole',text:'從角色設定帶入空白欄位，先預覽'}),
       ...(others.length?[label('與其他成員或角色的關係和稱呼'),select,other]:[]),
-      ...(group?[el('div.lk-acts.one',null,tryLine),el('p.lk-fine',{text:'使用目前填寫的關係與說話習慣。須全員同意，試句不會發到群裡。'})]:[]),
+      ...(group?[el('div.lk-acts',null,[checkNames,tryLine]),el('p.lk-fine',{text:'須全員同意。核對稱呼只查成員和授權，不使用模型。試句不會發到群裡。'})]:[]),
       el('p.lk-fine',{text:'「儲存」只更新這台裝置。全員同意後，你的模型會根據設定在群裡回話。'}),
       ...(cfg.away===true&&typeof C.scope?.shared==='boolean'?[
         sharing,
