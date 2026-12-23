@@ -25,7 +25,7 @@
   W.adapt('Main', function (inst) {
     if (!inst || typeof inst.renderVals !== 'function' || inst.__tideCover) return;
     inst.__tideCover = true;
-    var el = null, list = null, last = null, key = '', open = null, raf = 0, ro = null, pad = 0;
+    var el = null, list = null, last = null, key = '', open = null, raf = 0, ro = null, pad = 0, wasEnd = null;
 
     function room() { return document.querySelector('.cr-room'); }
     function wanted(r) { return !!r && R.getAttribute('data-chat-style') === 'tide' && !r.matches('.cs-dark, .ts-on'); }
@@ -60,10 +60,11 @@
       q('.tc-q').textContent = sig; q('.tc-q').hidden = !sig;
       var t = q('.tc-tags'); t.textContent = ''; t.hidden = !tags.length;
       tags.forEach(function (x) { var s = document.createElement('span'); s.textContent = x; t.appendChild(s); });
+      if (!R.hasAttribute('data-tc')) { wasEnd = atEnd(); R.setAttribute('data-tc', 'open'); }   // 上緣的空位要先算進去，才捲得到真正的底
       var H = r.clientHeight, body = q('.tc-card').offsetHeight - LAP, cover = Math.min(H * .35 - body, r.clientWidth > 640 ? 190 : 156);
-      var fits = cover >= 58, end = atEnd(), total = fits ? Math.floor(cover) + body : BAR; pad = total - BAR;
+      var fits = cover >= 58, end = wasEnd === null ? atEnd() : wasEnd, total = fits ? Math.floor(cover) + body : BAR; pad = total - BAR;
       R.style.setProperty('--tc-c', Math.max(58, Math.floor(cover)) + 'px'); R.style.setProperty('--tc-h', total + 'px'); R.style.setProperty('--tc-pad', pad + 'px');
-      if (end && list) list.scrollTop = list.scrollHeight;
+      wasEnd = null; if (end && list) list.scrollTop = list.scrollHeight;
     }
     function atEnd() { return !!list && list.scrollHeight - list.scrollTop - list.clientHeight < 40; }
     function decide() {
