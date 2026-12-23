@@ -207,7 +207,7 @@ const ANGEL_BUNDLE = [
   "os/air/carry.mjs", "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs","os/air/offline-story.mjs","os/air/original.mjs",
   "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
   "os/angel/an-club.js?v=20261222myday", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs","os/angel/partners.mjs", "os/angel/relay.mjs", "os/angel/relay-engine.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/angel/an-fm.js?v=20261221dial",
-  "os/angel/an-space.js?v=20261223works", "os/angel/an-works.js", "os/angel/an-works.css", "os/myapps.js", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit"
+  "os/angel/an-space.js?v=20261223works", "os/angel/an-works.js", "os/angel/an-works.css", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit"
 ];
 // 聊天朗讀和 ANGEL FM 共用外殼的播放程式。用過其中一個入口時，
 // 換版前就要備好程式，不能等到下次連網。音檔及角色資料不在此清單。
@@ -313,7 +313,7 @@ const APP_REOPEN = [
   VIEWER_BUNDLE,
   // Upgrading a previously opened ANGEL also keeps its receipt entry in
   // Workspace usable immediately offline, without preloading either app on first install.
-  [...ANGEL_BUNDLE,VOICE_OUTPUT,"os/air/music.mjs","os/shared/uuid.mjs",...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js"],
+  [...ANGEL_BUNDLE,"os/myapps.js",VOICE_OUTPUT,"os/air/music.mjs","os/shared/uuid.mjs",...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js"],
   NOCTURNE_BUNDLE, READ_BUNDLE, SCHEDULE_BUNDLE, GIFTS_BUNDLE, LIFE_BUNDLE, MEMFILE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js",...VOYAGE_NOTES]
 ];
 // 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
