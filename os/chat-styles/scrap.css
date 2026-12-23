@@ -69,8 +69,8 @@ html.wk-night[data-chat-style="scrapbow"]{--k-room:url("img/scrapbow-night-p.svg
 
 /* ===== 二、列表四頁 ===== */
 html[data-chat-kit="scrap"] .cs-on{--cs-pad:16px;--cs-navh:92px}
-html[data-chat-kit="scrap"] body :is(.cs-on>.wos-pane.wx-pane.wx-pane,.cs-on>.wx-floor){background:var(--k-room) center top/cover no-repeat,var(--k-b)!important}
-/* 頂列：圓點布封面、一排活頁環，底下是黑底圓點；標題寫在橫線紙條上，旁邊貼兩張小方圖 */
+html[data-chat-kit="scrap"] body :is(.cs-on>.wos-pane.wx-pane.wx-pane,.cs-on>.wx-floor){background:var(--k-room) var(--k-x,50%) 0/cover no-repeat,var(--k-b)!important}
+/* 頂列：圓點布、活頁環、寫在橫線紙條上的標題 */
 html[data-chat-kit="scrap"] .cs-on :is(.wx-ihead,.wx-scroll > .cs-top){position:sticky;top:0;z-index:3}
 html[data-chat-kit="scrap"] .cs-top{position:relative;min-height:0;gap:8px;padding:48px 12px 19px;background:var(--k-hd)}
 html[data-chat-kit="scrap"] .cs-top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:9px;background:var(--k-rail);pointer-events:none}
@@ -98,7 +98,7 @@ html[data-chat-kit="scrap"] .wx-pane .wf-tabs .wf-add.wf-add{flex:0 0 40px;paddi
 html[data-chat-kit="scrap"] .wx-pane .wf-tabs button::before{content:"";position:absolute;inset:-4px 0}
 html[data-chat-kit="scrap"] .wx-pane .wf-type{padding:1px 6px;border-radius:2px;background:none;box-shadow:inset 0 0 0 1px var(--c-line-2);color:var(--c-ink-2);font:600 10.5px/1.45 var(--c-sans)}
 html[data-chat-kit="scrap"] .wx-pane .wf-type.human{background:var(--k-l);box-shadow:none;color:var(--k-b)}
-/* 對話：雙線方框，未讀的那幾張角上多兩個小方塊／雙箭頭 */
+/* 對話：雙線方框，未讀的角上有記號 */
 html[data-chat-kit="scrap"] .cs-on .cs-list{display:flex;flex-direction:column;gap:11px;margin-top:12px;padding:2px 2px 8px;border-radius:0;background:none;box-shadow:none;overflow:visible}
 html[data-chat-kit="scrap"] .cs-list .cs-row{position:relative;min-height:76px;padding:12px 15px 12px 13px;gap:14px;border-radius:var(--k-r);background:var(--k-in);box-shadow:var(--k-f)}
 html[data-chat-kit="scrap"] .cs-list .cs-row::before{content:none}
@@ -145,7 +145,7 @@ html[data-chat-kit="scrap"] .cs-empty{position:relative;padding:74px 24px 32px;b
 html[data-chat-kit="scrap"] .cs-empty::before{content:"";position:absolute;left:50%;top:22px;width:44px;height:44px;margin-left:-22px;background:var(--k-tile) 100% 0/200% 100%;box-shadow:var(--k-e);transform:rotate(-5deg)}
 html[data-chat-style="scrapbow"] .cs-empty::before,html[data-chat-style="scrapbow"] .cr-room .cr-sys.cr-hello::before{top:9px;width:60px;height:60px;margin-left:-30px;background:var(--k-l);box-shadow:none;transform:none;-webkit-mask:var(--k-mk) 100% 0/1100% 100%;mask:var(--k-mk) 100% 0/1100% 100%}
 html[data-chat-kit="scrap"] .cs-empty-go{border-radius:var(--k-r2);background:var(--k-l);color:var(--k-b)}
-/* 分頁列：黑底白點，選中的一格是整塊白；圖示換成同一枝粗筆 */
+/* 分頁列：圖示換成同一枝粗筆 */
 html[data-chat-kit="scrap"] .cs-nav[data-kind="bar"]{height:88px;padding:15px 8px 20px;gap:4px;background:var(--k-pin) 0 9px/26px 26px,var(--k-b);box-shadow:none}
 html[data-chat-kit="scrap"] .cs-nav[data-kind="bar"]::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:var(--k-rail);pointer-events:none}
 html[data-chat-style="scrapbow"] .cs-nav[data-kind="bar"]::before{height:12px}
@@ -163,11 +163,11 @@ html[data-chat-kit="scrap"] [data-wx-tab="me"]{--k-i:50%}
 html[data-chat-kit="scrap"] .cs-nav .bd{border-radius:var(--k-r5);background:var(--k-l);color:var(--k-b);font-weight:700;box-shadow:0 0 0 1.5px var(--k-b)}
 
 /* ===== 三、聊天室 ===== */
-/* 底：整張拼貼（向量＋自己算的黑白照片）；使用者換了桌布會蓋在上面 */
+/* 底：整張拼貼；使用者的桌布蓋在上面 */
 html[data-chat-kit="scrap"]{--k-v:rgba(255,255,255,.34)}
 html.wk-night[data-chat-kit="scrap"]{--k-v:rgba(0,0,0,.36)}
 /* 對話中段壓一層薄紙，拼貼退後一步，字先被看見 */
-html[data-chat-kit="scrap"] .cr-room{background:linear-gradient(transparent 26%,var(--k-v) 42% 76%,transparent 90%),var(--k-room) center top/cover no-repeat,var(--k-b)!important}
+html[data-chat-kit="scrap"] .cr-room{background:linear-gradient(transparent 26%,var(--k-v) 42% 76%,transparent 90%),var(--k-room) var(--k-x,50%) 0/cover no-repeat,var(--k-b)!important}
 html[data-chat-kit="scrap"]{--cr-toast-top:114px}
 html[data-chat-kit="scrap"] .cr-room .cr-top{min-height:104px;box-sizing:border-box;margin:0!important;padding:43px 9px 14px!important;gap:6px!important;border-radius:0!important;background:var(--k-hd)!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html[data-chat-style="scrapbow"] .cr-room .cr-top{min-height:107px;padding-bottom:17px!important}
@@ -215,7 +215,7 @@ html[data-chat-kit="scrap"] .cr-room .cr-row > .cr-av{display:flex!important;wid
 html[data-chat-kit="scrap"] .cr-room .cr-mine > .cr-av{margin:4px 4px 0 3px}
 html[data-chat-kit="scrap"] .cr-room .cr-row > .cr-av > span:first-child{border-radius:9px!important}
 html.wos-meav-none[data-chat-kit="scrap"] .cr-room .cr-row > .cr-meav::after{right:-6px;bottom:-6px;width:15px;height:15px;border-radius:0;background:var(--k-b);color:var(--k-l);font:700 12px/13px var(--c-sans);box-shadow:inset 0 0 0 1.5px var(--k-l)}
-/* 還沒放照片、只有一個字的頭像：跟著印成黑白；放了照片的照原樣 */
+/* 只有一個字的頭像印成黑白；照片照原樣 */
 html[data-chat-kit="scrap"] .cr-room :is(.cr-av.sf,.cr-who-av > .sf):not([style*="url"]){background:var(--k-b2)!important;color:var(--k-l)!important}
 html[data-chat-kit="scrap"] .cr-room .cr-meav > span:first-child:not([style*="url"]){background:var(--k-l)!important;color:var(--k-b)!important}
 html[data-chat-kit="scrap"] .cr-room .cr-dot{background:var(--k-l)!important}
@@ -368,12 +368,17 @@ html[data-chat-kit="scrap"] .cr-tool:nth-child(4n+1) .cr-tool-ic.cr-tool-ic.cr-t
 html[data-chat-kit="scrap"] .cr-tool-ic svg{stroke-width:2;stroke-linecap:butt;stroke-linejoin:miter}
 
 /* ===== 五、寬螢幕與很窄的手機 ===== */
-@media (orientation:landscape){
-html[data-chat-style="scrapdot"]{--k-room:url("img/scrapdot-day-w.svg")}
+@media (min-aspect-ratio:5/4){
+html[data-chat-style="scrapdot"]{--k-room:url("img/scrapdot-day-w.svg");--k-x:100%}
 html.wk-night[data-chat-style="scrapdot"]{--k-room:url("img/scrapdot-night-w.svg")}
-html[data-chat-style="scrapbow"]{--k-room:url("img/scrapbow-day-w.svg")}
+html[data-chat-style="scrapbow"]{--k-room:url("img/scrapbow-day-w.svg");--k-x:0%}
 html.wk-night[data-chat-style="scrapbow"]{--k-room:url("img/scrapbow-night-w.svg")}
 }
+/* 平板橫放：封面布照樣鋪到兩邊 */
+html.wos-wide[data-chat-kit="scrap"] .cs-on .wx-scroll{overflow-x:hidden}
+html.wos-wide[data-chat-kit="scrap"] .cs-top{background:0 0}
+html.wos-wide[data-chat-kit="scrap"] .cs-top::before{content:"";position:absolute;z-index:-1;inset:0 -130px;background:var(--k-hd);pointer-events:none}
+html.wos-wide[data-chat-kit="scrap"] .cs-top::after{left:-130px;right:-130px}
 html.wos-wide[data-chat-kit="scrap"]{--k-wx:max(28px,calc(50% - 350px))}
 html.wos-wide[data-chat-kit="scrap"] .cr-room .cr-list{padding-left:var(--k-wx)!important;padding-right:var(--k-wx)!important}
 html.wos-wide[data-chat-kit="scrap"] .cr-room .cr-row{max-width:70%!important}
