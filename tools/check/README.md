@@ -384,6 +384,7 @@ node tools/device-test/run.js privacy-late
 node tools/cloud-save-test/cloud-save.test.mjs
 node tools/cloud-save-test/portable.e2e.mjs
 node tools/moments-test/background.e2e.mjs
+node tools/moments-test/author-keys.e2e.mjs
 ```
 
 - 在模型回覆前關掉分頁，重開後應保留待回覆數、沒有計時器。連按三次「說完了」應只有一次請求，操作編號和之前相同，工具不重播。

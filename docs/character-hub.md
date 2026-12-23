@@ -3,7 +3,8 @@
 2026-12 取代舊的「角色庫」（`os/library.js`、聊天列表旁的 `char-lib-ui.js` 圓形入口都刪了）。
 入口有兩個：
 
-- **聊天的「角色」分頁**：在聊天底部「消息」右邊，在聊天裡打開 `Library.html?in=chat`。
+- **聊天裡的 AI 角色中心**：從「通訊錄 › 我的 AI 角色」或「發現 › AI 角色中心」進去，在聊天裡打開 `Library.html?in=chat`，返回時回到原來那一頁。
+  2026-12-23 起聊天底部是「訊息、通訊錄、發現、我的」，不再有單獨的「角色」分頁。
 - **主畫面的「角色搜尋」圖示**：單獨打開 `Library.html`。
 
 這份文件寫的是**目前做出來的樣子**，改畫面時一起更新。
@@ -18,7 +19,7 @@
 | `os/hub.css` | 深藍配色與三種寬度 |
 | `os/hub-glass.css` | 液態玻璃：夜色極光底、玻璃材質、會流動的選中塊（疊在 `hub.css` 上） |
 | `os/library.css`、`os/library-community.css`、`os/library-community.js` | 沿用：加入前的表單、社群上傳、我的上傳 |
-| `os/adapters.js` 的 `W.hubTab`、`os/bridge.js` 的 `WOS.embedFrame` | 放進聊天的「角色」分頁 |
+| `os/adapters.js` 的 `W.hubTab`、`os/bridge.js` 的 `WOS.embedFrame` | 嵌進聊天（通訊錄與發現的入口都開這一個） |
 | `tools/hub-test/engine.test.mjs`、`tools/hub-test/hub.e2e.mjs` | 測試 |
 
 ## 一、配色與元件（照設計稿）
@@ -99,12 +100,12 @@
 3. 返回（外殼的返回或手勢）依序做這些事：
    1. 收起抽屜或彈窗。
    2. 收起角色頁。
-   3. 回到「消息」分頁。
+   3. 回到進來的那一頁（通訊錄或發現）。
 4. 在角色頁按「認識 TA」，然後：
    1. 出現加入前的表單，可以改開場白、TA 怎麼叫你。
    2. 按「開始聊天」，建立角色。
    3. 寫入 `warmth.openConv`。
-   4. 收起角色分頁，聊天直接打開和 TA 的對話。
+   4. 收起角色中心，聊天直接打開和 TA 的對話。
 5. 已經認識的人按「去聊天」：直接打開那段對話。
 6. 自己的角色按「角色設定」：打開 `Create.html` 的角色設定。
 

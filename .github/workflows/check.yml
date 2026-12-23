@@ -306,7 +306,10 @@ jobs:
           node tools/perf-test/world.e2e.mjs
           node tools/chat-time-test/time.e2e.mjs
       - name: 朋友圈可見性與發布草稿
-        run: node tools/moments-test/moments.e2e.mjs
+        run: |
+          node tools/moments-test/moments.e2e.mjs
+          # 作者還沒載到也不能整頁只剩紅字
+          node tools/moments-test/author-keys.e2e.mjs
       - name: 兔兔跳跳：手機與平板開頁、經典一局到結算、挑戰碼對決、本機雙人、派對輪流、被蓋住就暫停，在餘溫裡分享到 ANGEL.NET 與朋友圈（只填好、不自己發）
         run: node tools/hop-test/hop.e2e.mjs
       - name: 工作區與文件：分享給一位角色、寫入先看差異再確認、Word／Excel／PDF 產生與讀回、網頁在沙盒裡跑（記錄、截圖與退路、選了角色才傳）
