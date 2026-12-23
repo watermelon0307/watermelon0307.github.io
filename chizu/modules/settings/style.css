@@ -1,0 +1,51 @@
+/* 設定 st-、上鎖 lk- 。一行一件事，行與行之間一條細線，不用卡片。 */
+.st-page { --pw: 640px; } .st-page .st-body { padding-bottom: 24px; }
+.st-side .cz-pb { padding-inline: 12px; } .st-side .cz-ph { padding-inline: 20px 12px; }
+.st-nav { margin-top: 8px; } .st-nav > h2 { margin: 18px 12px 4px; font: var(--w-m) var(--fs-s)/1.5 var(--f-ui); color: var(--ink-3); } .st-nav > .cz-row::after { display: none; }
+@container pane (max-width: 599px) { .st-side .cz-pb { padding-inline: var(--px); } .st-side .cz-ph { padding-inline: var(--px); } .st-nav { margin-inline: -12px; } .st-nav .cz-row-main { min-height: 52px; } }
+
+.st-grp > header { margin-bottom: 4px; }
+.st-line { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; width: 100%; min-height: 56px; padding: 9px 0; text-align: left; } .st-line.has-lead { grid-template-columns: auto minmax(0, 1fr) auto; }
+.st-line + .st-line, .st-line + .st-more, .st-more + .st-line { border-top: 1px solid var(--line-2); }
+.st-lead { display: grid; place-items: center; min-width: 24px; --ic: 20px; color: var(--ink-2); }
+.st-t { display: block; min-width: 0; } .st-t b { display: block; font-weight: var(--w-m); line-height: 1.5; } .st-t small { display: block; font-size: var(--fs-s); line-height: 1.5; color: var(--ink-3); text-wrap: pretty; overflow-wrap: anywhere; }
+.st-line.is-bad .st-t small { color: var(--bad); } .st-line.is-danger .st-t b, .st-line.is-danger .st-lead { color: var(--bad); }
+.st-c { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; color: var(--ink-3); } .st-c em { font-style: normal; font-size: var(--fs-s); line-height: 1.5; font-variant-numeric: tabular-nums; text-align: right; } .st-c > * { color: var(--ink); } .st-c > em, .st-c > .ic { color: var(--ink-3); }
+.st-c > b { font: var(--w-m) var(--fs-b)/1.5 var(--f-num); font-variant-numeric: tabular-nums; } .st-c > i { font-style: normal; color: var(--ink-3); font-size: var(--fs-s); }
+@media (hover: hover) { .st-line.is-tap:hover { background: linear-gradient(var(--fill), var(--fill)) no-repeat center / calc(100% + 0px) 100%; } }
+@container pane (max-width: 599px) { .st-line.is-wide { grid-template-columns: minmax(0, 1fr); } .st-line.is-wide > .st-c { justify-content: flex-start; } .st-line.is-wide > .st-c > .cz-seg { display: flex; flex: 1; } .st-line.is-wide > .st-c > .cz-seg > button { flex: 1; } .st-line.is-wide > .st-c > .cz-sl { flex: 1; } }
+.st-state { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-s); line-height: 1.5; color: var(--ink-3) !important; white-space: nowrap; } .st-state.is-ok { color: var(--ok) !important; } .st-state.is-warn { color: var(--warn) !important; } .st-state.is-bad { color: var(--bad) !important; }
+.st-say { font-size: var(--fs-s); line-height: 1.7; color: var(--ink-2); text-wrap: pretty; } .st-lines + .st-say, .st-say + .st-lines { margin-top: 8px; }
+.st-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.st-hit { animation: st-hit 1.8s var(--ease, ease) both; } @keyframes st-hit { 0%, 55% { background-color: var(--accent-soft); box-shadow: 0 0 0 8px var(--accent-soft); border-radius: 4px; } 100% { background-color: transparent; box-shadow: 0 0 0 8px transparent; border-radius: 4px; } }
+
+/* 我 */
+.st-me { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 4px 0 18px; } .st-me > button { position: relative; border-radius: 50%; } .st-me > button > i { position: absolute; right: -2px; bottom: -2px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 1px var(--line); --ic: 15px; }
+.st-meter { height: 6px; margin-top: 8px; border-radius: 3px; background: var(--fill-2); overflow: hidden; } .st-meter > i { display: block; height: 100%; border-radius: 3px; background: var(--ink-2); }
+
+/* 時區清單、休息的時間 */
+.st-zones { display: grid; gap: 4px; } .st-zones .cz-list { margin-top: 4px; }
+.st-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .st-days button { height: 44px; border-radius: var(--r-b); border: 1px solid var(--line-2); text-align: center; font-size: var(--fs-b); } .st-days button.is-on { background: var(--accent-soft); border-color: var(--accent-line); font-weight: var(--w-m); }
+.st-span { display: inline-flex; align-items: center; gap: 8px; } .st-span > i { font-style: normal; color: var(--ink-3); font-size: var(--fs-s); }
+
+/* 提醒：現在能不能收到 */
+.st-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px 14px; padding: 4px 0 20px; } .st-top > .ic { --ic: 26px; color: var(--ink-2); } .st-top b { display: block; font-size: var(--fs-t); line-height: 1.5; } .st-top small { display: block; font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); text-wrap: pretty; } .st-top.is-bad > .ic { color: var(--warn); }
+@container pane (max-width: 599px) { .st-top > .cz-btn { grid-column: 1 / -1; } }
+
+/* 快捷鍵 */
+.st-keys > header { position: sticky; top: -8px; z-index: 3; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; margin-top: -8px; background: var(--bg); } .st-keys > header .cz-in { flex: 1 1 180px; }
+.st-keys h2 { margin: 20px 0 2px; font: var(--w-m) var(--fs-s)/1.6 var(--f-ui); color: var(--ink-3); } .st-key { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; } .st-key.is-none { color: var(--ink-3); font-size: var(--fs-s); }
+.st-rec { display: grid; justify-items: center; gap: 14px; padding: 8px 0 4px; text-align: center; } .st-rec > output { display: grid; place-items: center; width: 100%; min-height: 84px; border: 1.5px dashed var(--line); border-radius: var(--r-m); font: 500 1.375rem/1.4 var(--f-num); outline: 0; } .st-rec > output.is-on { border-style: solid; border-color: var(--accent-line); background: var(--accent-soft); } .st-rec > output > span { font: 400 var(--fs-s)/1.6 var(--f-ui); color: var(--ink-3); } .st-rec p { font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); min-height: 1.6em; text-wrap: pretty; } .st-rec p.is-bad { color: var(--bad); }
+
+/* 側欄與底部列 */
+.st-sort { display: grid; } .st-it { display: grid; grid-template-columns: 44px 24px minmax(0, 1fr) auto; align-items: center; gap: 0 10px; min-height: 50px; background: var(--bg); } .st-it + .st-it { border-top: 1px solid var(--line-2); } .st-it .st-grip { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -8px; color: var(--ink-3); cursor: grab; touch-action: none; --ic: 18px; } .st-it > .ic { --ic: 20px; color: var(--ink-2); } .st-it > b { font-weight: var(--w-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-bar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; max-width: 420px; padding: 6px; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); } .st-bar [data-id] { display: grid; justify-items: center; gap: 3px; min-height: 56px; align-content: center; border-radius: var(--r-b); font-size: var(--fs-x); line-height: 1.4; --ic: 21px; touch-action: none; } .st-bar [data-id] > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } @media (hover: hover) { .st-bar [data-id]:hover { background: var(--fill); } } .st-bar > i { display: grid; place-items: center; justify-self: center; width: 46px; height: 46px; border-radius: 50%; background: var(--fill-2); color: var(--ink-3); --ic: 21px; }
+
+/* 空間 */
+.st-room b { font: var(--w-t) 1.75rem/1.3 var(--f-num); font-variant-numeric: tabular-nums; } .st-room p { font-size: var(--fs-s); line-height: 1.6; color: var(--ink-3); }
+.st-stack { display: flex; gap: 2px; height: 14px; margin: 14px 0 12px; border-radius: 7px; overflow: hidden; background: var(--fill); } .st-stack > i { min-width: 3px; background: var(--c); }
+.st-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--fs-s); line-height: 1.6; } .st-legend > span { display: inline-flex; align-items: center; gap: 7px; } .st-legend i { width: 10px; height: 10px; border-radius: 3px; background: var(--c); } .st-legend em { font-style: normal; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* 關於 */
+.st-app { display: grid; justify-items: center; gap: 4px; padding: 12px 0 24px; text-align: center; } .st-app h2 { margin-top: 8px; font-size: 1.375rem; } .st-app p { font-size: var(--fs-s); line-height: 1.6; color: var(--ink-3); } .st-app .cz-btn { margin-top: 12px; }
+.st-pre { max-height: 60vh; overflow: auto; padding: 14px; border-radius: var(--r-m); background: var(--surface-2); font: 400 var(--fs-x)/1.7 var(--f-mono, monospace); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }

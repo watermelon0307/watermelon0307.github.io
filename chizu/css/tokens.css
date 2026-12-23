@@ -96,6 +96,8 @@
   --w-t: 600;                            /* 標題粗細 */
   --w-m: 500;                            /* 按鈕、清單標題粗細 */
 }
+/* 簡體：思源黑體的繁體版沒有「乐、门、这」這些字，混著用會一行兩種字，所以改用裝置自己的簡體字體 */
+html[lang=zh-Hans] { --f-ui: 'Inter', 'PingFang SC', 'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif; --f-num: 'JetBrains Mono', 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', ui-monospace, monospace; }
 
 :where([data-mode=dark]) {
   color-scheme: dark;

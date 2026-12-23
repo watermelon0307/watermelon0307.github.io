@@ -4,10 +4,10 @@ import { cx, Icon, IconBtn, Btn, Input, Area, Field, Select, Toggle, Stepper, Se
 import { store } from '../core/store.mjs';
 import { titleOf, kindInfo } from '../core/registry.mjs';
 import { FUNCTIONS } from '../calc/formula.mjs';
-import { STATS, statsFor, TYPES, TYPE_GROUPS, typeInfo, TONES, TONE_NAMES, newField, newOption, CURRENCIES, isComputed, iconFor, toText, isErr, isEmpty } from './fields.mjs';
+import { TONES, STATS, statsFor, TYPES, TYPE_GROUPS, typeInfo, TONE_NAMES, newField, newOption, CURRENCIES, isComputed, iconFor, toText, isErr, isEmpty } from './fields.mjs';
 import { ROLLUPS, rollupsFor, computeField, formulaLoop, compileFormula } from './compute.mjs';
 import { familyOf } from './filter.mjs';
-import { Cell, Opt, toneProps, Value } from './cell.mjs';
+import { Cell, toneProps, Value } from './cell.mjs';
 import { shownFields } from './source.mjs';
 
 const REL_KINDS = ['task', 'note', 'project', 'event', 'person', 'goal', 'place', 'media', 'habit'];
@@ -103,4 +103,3 @@ function FormulaSet({ f, put, source }) {
     ${first && v !== null && !isErr(v) && html`<p class="vw-hint">「${titleOf(first)}」會是 <b>${toText(f, v, source) || '空白'}</b></p>`}
     <${Field} label="結果當成"><${Select} label="結果當成" value=${f.as || 'auto'} options=${[{ v: 'auto', label: '照算出來的樣子' }, { v: 'currency', label: '金額' }, { v: 'percent', label: '百分比' }, { v: 'duration', label: '時長' }]} onChange=${(as) => put({ as: as === 'auto' ? undefined : as, currency: as === 'currency' ? f.currency || 'TWD' : undefined })} /></${Field}>`;
 }
-export { Opt };

@@ -7,7 +7,7 @@ import { Face } from '../../core/ui/face.mjs';
 import { aiHere, wide } from '../../shell/state.mjs';
 import { live, getRun, cancelRun, runsSig } from '../../flow/index.mjs';
 import { ended } from './live.mjs';
-import { State, quickFlows, launch, FlowIcon } from './parts.mjs';
+import { State, quickFlows, launch, FlowIcon, useOnScreen } from './parts.mjs';
 import { MOOD, headline, doneCount } from './progress.mjs';
 import { asksOf, Approve } from './asks.mjs';
 import { pinned, shut } from './float.mjs';
@@ -73,6 +73,7 @@ export default function FloatBody() {
   const w = useWatch(), small = settings.get('flow.float.small', false), box = useRef(), m = useMove(box), setSmall = (v) => settings.set('flow.float.small', v), [, paint] = useState(0);
   useEffect(() => { paint((n) => n + 1); }, [small]);                               // 大小變了，重新算一次會不會超出畫面
   const here = route.value.id === 'flow' && ['', 'run', 'runs', 'quick'].includes(route.value.path[0] || '');
+  useOnScreen(pinned.value || here || small ? [] : w.going.map((r) => r.id));
   if (pinned.value || here) return null;                                            // 已經在獨立小窗，或這一頁本來就看得到正在跑的
   const asks = w.going.filter((r) => r.status === 'approval').length, words = wordsOf(w), [a, b] = w.going.length ? w.going.map(doneCount).reduce((s, x) => [s[0] + x[0], s[1] + x[1]], [0, 0]) : [0, 1];
   const options = (e) => menu(e.currentTarget, [{ label: '打開自動化', icon: 'workflow', run: () => go('#/flow') }, { label: '快捷執行', icon: 'layout-grid', run: () => go('#/flow/quick') }, canPin && { label: '變成置頂的小窗', icon: 'app-window', hint: '切到別的程式也看得到', run: pin }, { label: '回到角落', icon: 'pin', run: () => settings.set('flow.float.at', null) }, '-', { label: '以後不要出現', icon: 'eye-closed', run: () => { settings.set('flow.float', 'off'); toast('浮窗不會再出現', { action: { label: '去設定', run: () => go('#/flow/settings') } }); } }]);

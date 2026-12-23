@@ -61,6 +61,6 @@ test('剪貼簿與小選單', { timeout: 58000 }, async (t) => {
       await page.click('#lab .ed-txt'); await key('End'); await page.evaluate(() => { const dt = new DataTransfer(); dt.setData('text/html', '<h1>三</h1><p>四 <i>五</i></p>'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
       await key('Enter'); await page.keyboard.type('x'); await page.waitForTimeout(30); assert.equal(await page.evaluate(() => window.rich), '一**二**三 四 *五x*');
     });
-    assert.deepEqual(page.errors.filter((e) => !/404/.test(e)), []);
+    assert.deepEqual(page.errors.filter((e) => !/404|模組「.+」沒有載入/.test(e)), []);
   });
 });

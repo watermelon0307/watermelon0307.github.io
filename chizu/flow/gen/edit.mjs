@@ -1,6 +1,7 @@
 // 用一句話改流程，不用模型就能做的部分：改時間、加資料、拿掉、先給我看、重試、換地方放、加條件、寫短一點。
 // 每認出一件事就改一次、寫一句「改了什麼」；剩下看不懂的字交回去（left），由 generate.mjs 決定要不要請模型改。
-import { removeNodes, parseDep, TRIGGER, upstream } from '../model.mjs';
+import { removeNodes, parseDep, TRIGGER, upstream, isContainer } from '../model.mjs';
+import { portsOf } from '../registry.mjs';
 import { whenText } from './explain.mjs';
 import { parseWhen } from '../../nl/index.mjs';
 import { G, R, NAME, LENGTH, minutes, sheet, strike, take, find, tidy, spanText } from './words.mjs';
@@ -33,6 +34,12 @@ function open(flow, ctx) {
   return { b, nodes: b.root.nodes, outs, lead, text, writer: nodes.find((n) => WRITER.test(n.type) && !n.parent) };
 }
 const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+/** 最後面：還沒有下一步的那幾步。有好幾個出口的（條件、確認）接第一個出口；停止的後面不能再接 */
+function ends(nodes) {
+  const top = nodes.filter((n) => !n.parent && n.type !== 'logic.stop'), used = new Set(top.flatMap((n) => n.dependsOn.map((d) => parseDep(d).id)));
+  return top.filter((n) => !used.has(n.id)).map((n) => { const p = isContainer(n) ? null : portsOf(n)[0]?.id; return p && p !== 'out' ? `${n.id}:${p}` : n.id; });
+}
+const LAST = G`(?:在|到)?(?:流程|整條)?(?:的)?最後(?:面|一步)?(?:的?後面)?(?:再|要|還要|請)?(?:加上?|接上?|補上?|多)?(?:一個?步驟?|一步)?|(?:全部|都|整條)?(?:做完|完成|跑完|結束)(?:之?後|以後)(?:再)?(?:加上?|接上?)?(?:一個?步驟?|一步)?`;
 
 // ---------- 各種改法：改得到就回傳一句話 ----------
 function retime(e, sh, ctx) {
@@ -128,7 +135,7 @@ function addOut(e, o, ctx) {
   if (has && o.kind === 'note') { const folder = (ctx.folders || []).find((x) => x.title === o.folder); if (o.folder && !folder) { e.notes.push(`找不到「${o.folder}」這個資料夾。`); return ''; } if (!folder) return '本來就會存成筆記'; e.flow = patch(f, has.id, { folderId: folder.id }); return `存到「${folder.title}」資料夾`; }
   if (has && o.kind === 'mail' && o.to) { e.flow = patch(f, has.id, { to: o.to }); return `改寄到 ${o.to}`; }
   if (has && o.kind === 'notify') { if (o.voice || o.system) { e.flow = patch(f, has.id, { channel: o.voice ? 'voice' : 'system' }, { name: o.voice ? '唸給我聽' : has.name }); return o.voice ? '改成唸給你聽' : '改用系統通知'; } if (!o.say) return '本來就會通知你'; }
-  const { b, text } = open(f, ctx); if (!text && o.kind !== 'notify' && !b.root.subject) b.sections = []; b.title = f.title.replace(/^每[日週月]/, ''); if (o.kind !== 'notify') b.made = null; else if (b.made) b.tail = [b.made];
+  const { b, text } = open(f, ctx); if (!text && o.kind !== 'notify' && !b.root.subject) b.sections = []; b.title = f.title.replace(/^每[日週月]/, ''); if (o.kind !== 'notify') b.made = null; else if (b.made) b.tail = [b.made]; if (e.last) b.tail = ends(b.root.nodes);
   const made = deliver(b, [o]); if (!made.length) return ''; e.notes.push(...b.root.notes); e.flow = { ...f, nodes: b.root.nodes, executionMode: ['mail', 'service'].includes(o.kind) && f.executionMode === 'auto' ? 'approval' : f.executionMode };
   return `加上「${b.node(made[0]).name}」`;
 }
@@ -172,6 +179,7 @@ export function editByRules(flow, text, ctx) {
   const name = take(sh, G`(?:(?:把)?(?:名字|名稱|標題)(?:改成?|改為|叫做?|換成?)|改名(?:成|為|叫)?|叫做)\s*(?:${NAME}|([^，,。；\s]{1,24}))`); if (name) { const t = name.raw(1) || name.raw(2); e.flow = { ...e.flow, title: t }; add(`名稱改成「${t}」`); }
   const spot = placeIn(sh, R`天氣|地點`.test(sh.s)), sky = spot && flow.nodes.find((n) => n.type === 'weather.forecast');
   if (sky) { e.flow = patch(e.flow, sky.id, { place: spot }); take(sh, G`的?(?:天氣|地點)`); add(`天氣改看${spot}`); } else if (spot) ctx = { ...ctx, place: spot };
+  e.last = !!take(sh, LAST);
   add(control(e, sh)); add(restyle(e, sh)); add(days(e, sh)); const ifs = readIfs(sh);              // 條件要先讀：「沒有行程就不要跑」不是要拿掉行程
   // 先看「不要…」「拿掉…」，剩下的才是要加的
   for (const re of [G`(?:把)?([^，,。；\n]{1,14}?)(?:拿掉|去掉|移除|刪掉|刪除|取消)`, G`(?:不要|不用|別|拿掉|去掉|移除|刪掉|取消|不必|不看)(?:再)?(?:看|放|有|列)?\s*([^，,。；\n]{1,16})`]) for (let h; (h = find(sh, re));) { const [a, z] = h.m.indices[1], part = sheet(sh.raw.slice(a, z)), plan = readPlan(part), mute = R`通知|提醒`.test(part.s); strike(sh, h.at, h.end); const did = drop(e, mute ? { sources: [], works: [], outs: [{ kind: 'stop', mute: true }] } : plan, ctx); add(did); }

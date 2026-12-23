@@ -5,13 +5,13 @@ import { go } from '../../core/router.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { TYPES, TYPE_GROUPS } from '../../views/fields.mjs';
 import { viewInfo } from '../../views/registry.mjs';
-import { relationTargets } from '../../views/fieldedit.mjs';
 import { ImportTable, PickTable, applyImport } from '../../views/io.mjs';
 import { store } from '../../core/store.mjs';
 import { collectionSource, defaultView } from '../../views/source.mjs';
 import { TEMPLATES, designOf, templateById } from './templates.mjs';
-import { designFrom, designPrompt, cleanDesign, viewsFor } from './design.mjs';
+import { designPrompt, designFrom, cleanDesign, viewsFor } from './design.mjs';
 import { buildDatabase, databases, restoreDatabase } from './build.mjs';
+import { relationTargets } from '../../views/fieldedit.mjs';
 
 const dbList = () => databases().map((c) => ({ id: c.id, name: titleOf(c) }));
 /** 一句話 → 設計。先試模型，不能用就用規則；signal 可以中途取消。 */

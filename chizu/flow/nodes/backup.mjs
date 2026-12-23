@@ -40,7 +40,7 @@ const stores = () => connections.value.filter((c) => serviceOf(c.service)?.files
 const targets = () => [{ v: 'device', label: LOCAL.device }, { v: 'folder', label: LOCAL.folder }, ...stores().map((c) => ({ v: c.id, label: c.name || serviceOf(c.service)?.name }))];
 function placeOf(p, log) {
   const id = typeof p.target === 'object' && p.target ? p.target.id : p.target; if (!id) throw fail('還沒選要備份到哪裡。'); if (id === 'device') return { type: 'device', name: '這台裝置的下載項目' };
-  if (id === 'folder') { const l = stores().filter((c) => c.service === 'folder'); if (l.length === 1) return { type: 'files', id: l[0].id, name: l[0].name || '電腦上的資料夾' }; log?.(l.length ? '連了好幾個資料夾，請直接選其中一個。這次先改成下載' : '還沒有選過電腦上的資料夾，這次先改成下載。到「第三方連接」加入一個資料夾，之後就會直接寫進去', 'warn'); return { type: 'device', name: '這台裝置的下載項目' }; }
+  if (id === 'folder') { const l = stores().filter((c) => c.service === 'folder'); if (l.length === 1) return { type: 'files', id: l[0].id, name: l[0].name || '電腦上的資料夾' }; log?.(l.length ? '連了好幾個資料夾，請直接選其中一個。這次先改成下載' : '還沒有選過電腦上的資料夾，這次先改成下載。到「應用連接」加入一個資料夾，之後就會直接寫進去', 'warn'); return { type: 'device', name: '這台裝置的下載項目' }; }
   const c = connection(id); if (!c) throw fail('備份用的連線已經中斷，請重新選一個地方。', 'missing'); if (!serviceOf(c.service)?.files) throw fail(`「${c.name}」不能用來存檔案，請換一個地方。`, 'unsupported'); return { type: 'files', id: c.id, name: c.name || serviceOf(c.service).name };
 }
 const memory = (ctx, where) => `flow.backup:${ctx.flow?.id || 'try'}:${ctx.node?.id || ''}:${where.id || where.type}`, ios = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -58,7 +58,7 @@ const clean = (path) => toText(path).trim().replace(/^\/+|\/+$/g, '');
 defineNode({
   type: 'backup.run', name: '備份', desc: '把筆記、待辦和附件打包，下載或存到你的空間', icon: 'archive', group: 'action', keywords: '備份 匯出 增量 webdav github s3 雲端 硬碟 nas backup',
   fields: [
-    { id: 'target', label: '備份到', type: 'select', required: true, default: 'device', options: targets, hint: '想存到 NAS、GitHub 或雲端硬碟，先到「第三方連接」加入。' }, { id: 'what', label: '備份哪些', type: 'multi', default: PARTS.map((p) => p.v), options: PARTS.map(({ v, label }) => ({ v, label })) },
+    { id: 'target', label: '備份到', type: 'select', required: true, default: 'device', options: targets, hint: '想存到 NAS、GitHub 或雲端硬碟，先到「應用連接」加入。' }, { id: 'what', label: '備份哪些', type: 'multi', default: PARTS.map((p) => p.v), options: PARTS.map(({ v, label }) => ({ v, label })) },
     { id: 'incremental', label: '只備份改過的', type: 'toggle', default: true, hint: '第一次會備份全部，之後只處理上次之後改過的，比較快。' }, { id: 'path', label: '放在哪個資料夾', type: 'text', default: '芝芝備份', vars: true, when: (p) => p.target !== 'device', hint: '連線裡的位置。' },
     { id: 'prune', label: '同步刪除', type: 'toggle', default: false, advanced: true, when: (p) => p.target !== 'device', hint: '芝芝裡已經沒有的檔案，備份那邊也刪掉。關著比較安全。' }, { id: 'includePrivate', label: '包含上鎖與私密的內容', type: 'toggle', default: false, advanced: true, hint: '備份檔沒有加密，拿到檔案的人都看得到。' }
   ],

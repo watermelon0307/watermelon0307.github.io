@@ -4,11 +4,11 @@ import { db } from '../../core/db.mjs';
 import { newId } from '../../core/id.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, nowISO } from '../../core/time.mjs';
-import { newField, newOption, uniqueName, TONES } from '../../views/fields.mjs';
+import { newField, uniqueName, TONES } from '../../views/fields.mjs';
 import { collectionSource, defaultView } from '../../views/source.mjs';
 import { viewInfo } from '../../views/registry.mjs';
 import { resolveText } from '../../views/edit.mjs';
-import { fromText } from '../../views/fields.mjs';
+import { newOption, fromText } from '../../views/fields.mjs';
 import { templateById } from './templates.mjs';
 
 export const databases = () => store.all('collection').filter((c) => !c.system);

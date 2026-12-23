@@ -5,7 +5,7 @@ import { settings } from '../../core/settings.mjs';
 import { go } from '../../core/router.mjs';
 import { today, dateOf, timeOf, fmtRelDay, toDate, WEEK } from '../../core/time.mjs';
 import { Btn, Icon, Tile, dialog, confirm, prompt, toast, menu, cx, download, copyText } from '../../core/ui.mjs';
-import { stateInfo, MODES, validate, neededPermissions, permOf, triggerType, describeTrigger, nextRuns, runFlow, setEnabled, listRuns, runsSig, toJSON, bumpVersion, normalize } from '../../flow/index.mjs';
+import { stateInfo, MODES, validate, neededPermissions, permOf, triggerType, describeTrigger, nextRuns, runFlow, setEnabled, listRuns, runsSig, toJSON, bumpVersion, normalize, onScreen } from '../../flow/index.mjs';
 import { permInfo } from '../../flow/nodes/perms.mjs';
 import { start } from './live.mjs';
 
@@ -172,5 +172,7 @@ export function useSoon(ms = 800) {
   return v;
 }
 export const useLater = (fn, deps) => { const [v, set] = useState(null); useEffect(() => { let live = true; Promise.resolve().then(fn).then((x) => live && set(x), (e) => { console.warn(e); }); return () => { live = false; }; }, deps); return v; };
+/** 這幾次執行的進度正擺在畫面上：引擎就不用再跳提示蓋住它 */
+export const useOnScreen = (ids) => useEffect(() => { const offs = ids.filter(Boolean).map(onScreen); return () => offs.forEach((off) => off()); }, [ids.join()]);
 export const nextVersion = (flow) => bumpVersion(flow.version, 'patch');
 export { copyText };

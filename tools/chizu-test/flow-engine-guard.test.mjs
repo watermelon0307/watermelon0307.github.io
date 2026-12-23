@@ -15,6 +15,15 @@ test('權限：沒允許過就停下來問，不會自己加；答應只算這�
   assert.deepEqual(r.granted, ['mail.send']); assert.deepEqual(r.after, ['completed', 2]); assert.deepEqual(r.need, ['mail.send', 'notes.write']); assert.deepEqual(r.enable, ['permission', ['notes.write']]);
 }));
 
+test('權限：後面步驟也缺的一起問，只問一次；說不要就不會再問第二次', () => withEngine(async ({ page }) => {
+  const r = await page.evaluate(async () => {
+    const out = {}, nodes = [{ id: 'a', type: 't.send', params: { value: 1 } }, { id: 'b', type: 't.send', params: { value: 2 }, onError: { mode: 'continue', retries: 0 } }, { id: 'c', type: 't.note', params: { title: '丙' }, dependsOn: ['a', 'b'] }], id = save(nodes, { granted: [] }), asks = (h) => Object.values(h.run.peek().nodes).filter((n) => n.status === 'approval');
+    let h = F.runFlow(id); await until(() => asks(h).length); await wait(120); const one = asks(h); out.one = [one.length, one[0].ask.perms]; F.approve(h.id, one[0].key || Object.keys(h.run.peek().nodes).find((k) => h.run.peek().nodes[k].status === 'approval'), { ok: true }); out.yes = [(await h.done).status, sent()];
+    h = F.runFlow(id); await until(() => asks(h).length); await wait(80); F.approve(h.id, Object.keys(h.run.peek().nodes).find((k) => h.run.peek().nodes[k].status === 'approval'), { ok: false }); const x = await h.done; out.no = [x.status !== 'completed', sent()]; return out;
+  });
+  assert.deepEqual(r.one, [1, ['mail.send', 'notes.write']]); assert.deepEqual(r.yes, ['completed', 2]); assert.deepEqual(r.no, [true, 2]);
+}));
+
 test('先問我：第一個會改東西的步驟前整批列出來；不要就全部不做；只預覽什麼都不動', () => withEngine(async ({ page }) => {
   const r = await page.evaluate(async () => {
     const out = {}, nodes = [{ id: 'read', type: 't.echo', params: { value: '標題' } }, { id: 'one', type: 't.note', params: { title: '{{read.value}}' }, dependsOn: ['read'] }, { id: 'two', type: 't.send', params: { value: '{{one.noteId}}' }, dependsOn: ['one'] }], notes = () => store.all('note').length;

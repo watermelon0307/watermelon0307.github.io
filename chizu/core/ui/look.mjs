@@ -7,6 +7,7 @@ import { sheet } from './overlay.mjs';
 import { settings } from '../settings.mjs';
 import { allThemes, themeOf, themeNow, pickTheme, look, setLook, resetLook, isDark, kVars, LOOK } from '../theme.mjs';
 import { FONTS, userFonts } from '../fonts.mjs';
+import { setLang } from '../lang.mjs';
 import { go } from '../router.mjs';
 
 // 縮圖用那一套主題自己的變數畫，所以跟換過去的樣子一定一致
@@ -23,6 +24,7 @@ export function LookForm() {
     <${Field} label="圓角" row><${Seg} size="s" label="圓角" value=${look('round')} onChange=${(round) => setLook({ round })} options=${[{ v: 'sharp', label: '方' }, { v: 'normal', label: '標準' }, { v: 'soft', label: '圓' }]} /></${Field}>
     <${Field} label="疏密" row><${Seg} size="s" label="疏密" value=${look('dense') ? 'on' : 'off'} onChange=${(v) => setLook({ dense: v === 'on' })} options=${[{ v: 'off', label: '寬鬆' }, { v: 'on', label: '緊湊' }]} /></${Field}>
     <${Field} label="字體" row><${Select} size="s" label="字體" value=${look('font')} onChange=${(font) => setLook({ font })} options=${fonts.map((f) => ({ v: f.id, label: f.name, sub: f.desc }))} /></${Field}>
+    <${Field} label="文字" row><${Seg} size="s" label="文字" value=${settings.get('lang', 'auto')} onChange=${setLang} options=${[{ v: 'auto', label: '自動' }, { v: 'hant', label: '繁體' }, { v: 'hans', label: html`<span data-no-hans>简体</span>` }]} /></${Field}>
     <${Field} label="字的大小" row><${Slider} label="字的大小" min=${0.85} max=${1.35} step=${0.05} value=${look('scale')} onChange=${(v) => settings.set('theme.scale', v === 1 ? undefined : v)} format=${(v) => Math.round(v * 100) + '%'} /></${Field}>
     <${Field} label="動畫" row><${Toggle} label="動畫" on=${look('motion') !== 'off'} onChange=${(on) => setLook({ motion: on ? 'on' : 'off' })} /></${Field}>
   </div>`;

@@ -7,8 +7,8 @@ import { viewInfo, viewList, NEEDS } from './registry.mjs';
 import { countRules, describeRule, ruleReady, pruneRules } from './filter.mjs';
 import { FilterPanel, SortPanel, ShowPanel } from './panels.mjs';
 import { DataView } from './dataview.mjs';
-import { viewState } from './parts.mjs';
 import { exportView, EXPORTS, importInto } from './io.mjs';
+import { viewState } from './parts.mjs';
 
 const useLive = (v) => { const s = useRef(null); s.current ||= signal(v); useLayoutEffect(() => { s.current.value = v; }); return s.current; };
 /** 換成另一種視圖：名稱如果還是預設的就跟著換，新視圖需要的欄位自動挑好 */

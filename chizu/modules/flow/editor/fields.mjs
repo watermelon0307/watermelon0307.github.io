@@ -1,7 +1,7 @@
 // 屬性欄位：registry 裡每一種 Field 型別要用什麼控制項。認得變數的欄位都能改用變數，畫面上永遠是看得懂的標籤。
 import { html, useState, useEffect, useRef } from '../../../core/lib.mjs';
 import { store } from '../../../core/store.mjs';
-import { go } from '../../../core/router.mjs';
+import { go, route, usePane } from '../../../core/router.mjs';
 import { titleOf, iconOf, kindInfo, moduleList, toolList, modules, PERMS } from '../../../core/registry.mjs';
 import { dateOf, timeOf, atISO, today } from '../../../core/time.mjs';
 import { secrets, secretsSig } from '../../../core/secrets.mjs';
@@ -41,10 +41,15 @@ function Thing({ kinds, value, onChange, label, not }) {
   const o = value && typeof value === 'string' ? store.get(value) : null, word = kinds?.length === 1 ? CALL[kinds[0]] || kindInfo(kinds[0]).name : '項目';
   return html`<div class="fe-thing"><button type="button" class=${cx('cz-sel', !o && 'is-empty')} aria-label=${label} onClick=${async (e) => { const r = await pickObject(e.currentTarget, { kinds, not, title: `選${word}` }); if (r?.id) onChange(r.id); }}><${Icon} n=${o ? iconOf(o) : 'search'} /><span>${o ? titleOf(o) : value ? '找不到了，請重新選' : `選${word}`}</span><${Icon} n="caret-down" class="cz-sel-c" /></button>${value && html`<${IconBtn} n="x" size="s" label="清除" onClick=${() => onChange(null)} />`}</div>`;
 }
-function Connection({ f, value, onChange }) {
-  const [m] = useAsync(() => import('../../../connect/index.mjs'), []); if (!m) return html`<div class="cz-sel is-empty"><span>載入中…</span></div>`;
+// 去「應用連接」連一個新的：記住是替哪一格去的，連好回來就直接選上
+let errand = null;
+function Connection({ s, id, f, value, onChange }) {
+  const [m] = useAsync(() => import('../../../connect/index.mjs'), []), pane = usePane(), me = `${s.id}|${id}|${f.id}`, all = m ? m.connections.value : null;
+  useEffect(() => { if (!all || errand?.me !== me) return; const made = all.find((c) => !errand.had.has(c.id)); if (made || Date.now() - errand.at > 36e5) errand = null; if (made && !value && (made.service === f.service || m.connectionsFor({ can: f.service }).some((c) => c.id === made.id))) onChange(made.id); }, [all]);
+  if (!m) return html`<div class="cz-sel is-empty"><span>載入中…</span></div>`;
   const of = m.connectionsFor({ service: f.service }), list = of.length ? of : m.connectionsFor({ can: f.service }), service = m.serviceOf?.(f.service), said = service?.name || { mail: '信箱', relay: '代讀服務', http: '連線' }[f.service] || '應用', name = /^[A-Za-z]/.test(said) ? ' ' + said : said;
-  return html`<div class="fe-pair is-conn">${list.length > 0 ? html`<${Select} value=${value || ''} placeholder="選一個連線" label=${f.label} options=${[...(f.required ? [] : [{ v: '', label: '不指定' }]), ...list.map((c) => ({ v: c.id, label: c.name, icon: 'plug' }))]} onChange=${onChange} />` : html`<p class="fe-hint">還沒有連接${name}。</p>`}<${Btn} size="s" icon="plus" onClick=${() => go('#/flow/connect' + (service ? '/' + f.service : ''))}>${list.length ? '連接新的' : `連接${name}`}</${Btn}></div>`;
+  const leave = () => { errand = { me, had: new Set(all.map((c) => c.id)), at: Date.now() }; const back = s.id === 'sketch' ? route.peek().hash : `#/flow/edit/${s.id}?node=${id}&field=${f.id}`; pane.go(`#/flow/connect${service ? '/' + f.service : ''}?back=${encodeURIComponent(back)}`); };
+  return html`<div class="fe-pair is-conn">${list.length > 0 ? html`<${Select} value=${value || ''} placeholder="選一個連線" label=${f.label} options=${[...(f.required ? [] : [{ v: '', label: '不指定' }]), ...list.map((c) => ({ v: c.id, label: c.name, icon: 'plug' }))]} onChange=${onChange} />` : html`<p class="fe-hint">還沒有連接${name}。</p>`}<${Btn} size="s" icon="plus" onClick=${leave}>${list.length ? '連接新的' : `連接${name}`}</${Btn}></div>`;
 }
 function Secret({ value, onChange, label }) { const n = secretsSig.value, [list] = useAsync(() => secrets.list(), [n]); return html`<div class="fe-pair is-conn"><${Select} value=${value || null} placeholder=${list?.length ? '選一個機密' : '還沒有存任何機密'} label=${label} options=${(list || []).map((x) => ({ v: x.name, label: x.name, sub: x.note || (x.tail ? `結尾 ${x.tail}` : ''), icon: 'key-round' }))} onChange=${onChange} /><${Btn} size="s" icon="plus" onClick=${() => go('#/flow/keys')}>新增</${Btn}></div>`; }
 function Model({ value, onChange, label }) { const v = value && typeof value === 'object' ? `${value.provider}${value.model ? '/' + value.model : ''}` : value || 'auto', list = [{ v: 'auto', label: '智能路由', sub: '照 AI 中心的設定挑', icon: 'route' }, ...providers().filter((p) => p.model || p.type === 'warmth').map((p) => ({ v: p.id, label: p.name, sub: p.type === 'warmth' ? '' : p.model, icon: 'cpu' }))]; if (!list.some((o) => o.v === v)) list.push({ v, label: v, icon: 'cpu' }); return html`<${Select} value=${v} options=${list} label=${label} onChange=${onChange} />`; }
@@ -132,7 +137,7 @@ function Control({ s, id, f, value, set }) {
     case 'object': return html`<${Thing} kinds=${f.kinds} ...${p} />`;
     case 'collection': case 'folder': case 'project': case 'file': return html`<${Thing} kinds=${KIND[f.type]} ...${p} />`;
     case 'flow': return html`<${Thing} kinds=${KIND.flow} not=${[s.id]} ...${p} />${value && store.get(value) && html`<div class="fe-links"><button type="button" onClick=${() => go('#/flow/edit/' + value)}><${Icon} n="external-link" />打開這條流程</button></div>`}`;
-    case 'connection': return html`<${Connection} f=${f} ...${p} />`;
+    case 'connection': return html`<${Connection} s=${s} id=${id} f=${f} ...${p} />`;
     case 'secret': return html`<${Secret} ...${p} />`;
     case 'model': return html`<${Model} ...${p} />`;
     case 'persona': return html`<${Persona} ...${p} />`;

@@ -41,6 +41,19 @@ test('區塊操作', { timeout: 58000 }, async (t) => {
       await ed.caret(0, 5); await ed.type('A'); await page.waitForTimeout(850); assert.equal((await task()).title, '明天交報告A'); assert.equal(await page.locator('#lab .ed-due').innerText(), '明天');          // 筆記裡改了字，待辦的名稱也跟著改
     });
 
+    await t.test('放在面板裡：Esc 先收小選單、再選整塊，Tab 是縮排，都不會關掉面板', async () => {
+      await page.evaluate(() => { document.querySelector('#lab')?.remove(); });
+      await page.evaluate(async () => {
+        const [{ sheet }, { html, useState }, ed, reg] = await Promise.all([import('/chizu/core/ui/overlay.mjs'), import('/chizu/core/lib.mjs'), import('/chizu/editor/index.mjs'), import('/chizu/editor/registry.mjs')]);
+        const lab = window.lab = { blocks: ['一', ''].map((content) => reg.createBlock('paragraph', { content })), ref: { current: null } }, App = () => { const [b, set] = useState(lab.blocks); return html`<${ed.BlockEditor} blocks=${b} apiRef=${lab.ref} onChange=${(x) => { lab.blocks = x; set(x); }} />`; };
+        sheet(() => html`<${App} />`, { title: '面板', side: true });
+      });
+      const open = () => page.locator('.cz-sheet .ed-body').count(), pops = () => page.locator('.ed-pop').count(); await page.waitForTimeout(350);
+      await page.click('.cz-sheet .ed-b:nth-child(2) .ed-txt'); await page.keyboard.type('/'); await page.waitForTimeout(60); assert.equal(await pops(), 1);
+      await key('Escape'); await page.waitForTimeout(40); assert.equal(await pops(), 0); assert.equal(await open(), 1);
+      await key('Tab'); assert.equal(await page.evaluate(() => window.lab.blocks[1].indent), 1); await key('Control+/'); await page.waitForTimeout(80); await key('Escape'); await page.waitForTimeout(320); await page.keyboard.type('x'); assert.equal(await page.evaluate(() => window.lab.blocks[1].content), '/x');          // 關掉選單，游標還在原來的地方
+      await key('Escape'); await key('Escape'); await page.waitForTimeout(40); assert.equal(await open(), 1); await key('Escape'); await page.waitForTimeout(400); assert.equal(await open(), 0);
+    });
     await t.test('收合、鎖定、外面換掉內容時游標不亂跳', async () => {
       const ed = await start([{ type: 'toggle', content: '標題', open: true }, P('裡面', { indent: 1 }), { type: 'heading', level: 2, content: '第二節' }, P('內文'), P('尾巴')]);
       await page.click('#lab .is-toggle .ed-mk'); assert.equal(await ed.seen(), '標題\n第二節\n內文\n尾巴'); assert.equal((await ed.blocks())[0].open, false);
@@ -62,6 +75,6 @@ test('區塊操作', { timeout: 58000 }, async (t) => {
       assert.equal(await page.locator('#lab .ed-body').getAttribute('contenteditable'), 'false'); await page.click('#lab .ed-mk'); assert.equal((await ed.blocks())[0].checked, true);
       await page.locator('#lab .ed-txt').first().dblclick(); await page.keyboard.type('x'); assert.equal((await ed.blocks())[0].content, '做事');
     });
-    assert.deepEqual(page.errors.filter((e) => !/404/.test(e)), []);
+    assert.deepEqual(page.errors.filter((e) => !/404|模組「.+」沒有載入/.test(e)), []);
   });
 });

@@ -27,6 +27,10 @@ test('失敗重試、放到哪個資料夾、改名字', async () => {
 });
 test('加條件：有行程才通知我', async () => { const { flow } = await edit('有行程才通知我'), check = has(flow, 'logic.if'); assert.ok(has(flow, 'notification.send').dependsOn.includes(`${check.id}:true`)); assert.ok(!wait(has(flow, 'note.create'), check.id)); });
 test('多了送到外面的步驟，執行方式會變成先確認', async () => { const { flow } = await edit('也寄給 me@example.com', { ...base, executionMode: 'auto' }); assert.equal(has(flow, 'mail.send').params.to, 'me@example.com'); assert.equal(flow.executionMode, 'approval'); });
+test('「最後面加一步」接在最後一步後面；沒說最後就和其他結果並排', async () => {
+  const { flow } = await edit('最後面加一步放進收件箱'); assert.deepEqual(has(flow, 'inbox.add').dependsOn, [has(flow, 'notification.send').id]);
+  const beside = (await edit('也放進收件箱')).flow; assert.deepEqual(has(beside, 'inbox.add').dependsOn, has(beside, 'note.create').dependsOn);
+});
 test('一句話改兩件事', async () => { const { flow, changes } = await edit('改成八點，加上花費'); assert.equal(flow.trigger.time, '08:00'); assert.ok(has(flow, 'ledger.summary')); assert.equal(changes.length, 2); });
 test('看不懂就不動，並給例子', async () => { const r = await edit('幫我煮咖啡'); assert.equal(r.flow, base); assert.deepEqual(r.changes, []); assert.match(r.notes.join(''), /看不懂.*改成八點/); });
 test('改了之後原本的流程不受影響', async () => { const before = JSON.stringify(base); await edit('加上天氣，不要通知我，改成八點'); assert.equal(JSON.stringify(base), before); });

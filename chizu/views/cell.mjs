@@ -5,11 +5,11 @@ import { store } from '../core/store.mjs';
 import { blobs } from '../core/blobs.mjs';
 import { titleOf, iconOf } from '../core/registry.mjs';
 import { today, dateOf, timeOf, hasTime, atISO, addDays, startOfWeek, fmtRelDay, fmtDuration } from '../core/time.mjs';
-import { toText, isErr, isEmpty, isReadonly, optionOf, typeInfo, dateText, placeText, computedText, fromText, RE_IMAGE, iconFor, readDuration } from './fields.mjs';
+import { TONES, toText, isErr, isEmpty, isReadonly, optionOf, typeInfo, dateText, placeText, computedText, fromText, RE_IMAGE, iconFor, readDuration } from './fields.mjs';
 import { addOption, saveText, whyBad } from './edit.mjs';
 
 const many = (v) => (v === null || v === undefined || v === '' ? [] : [].concat(v));
-export const toneProps = (color) => (!color ? { class: '' } : color[0] === '#' ? { class: 'is-hex', style: { '--tc': color } } : { class: 't-' + color });
+export const toneProps = (color) => (!color ? { class: '' } : color[0] === '#' ? { class: 'is-hex', style: { '--tc': color } } : { class: 't-' + (TONES.includes(color) ? color : 'gray') });
 /** 選項的小標籤 */
 export const Opt = ({ o, class: c }) => { const t = toneProps(o.color || 'gray'); return html`<span class=${cx('vw-opt', t.class, c)} style=${t.style}>${o.name}</span>`; };
 const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : /^[\w-]+(\.[\w-]+)+(\/|$)/.test(u || '') ? 'https://' + u : null);
@@ -102,8 +102,9 @@ function PlacePop({ value, box, close }) {
   return html`<div class="vw-pick"><${Input} value=${v.name || ''} onInput=${(name) => put({ ...v, name })} onEnter=${() => close(box.value)} placeholder="地點或地址" auto=${!isPhone.value} clear aria-label="地點" /><div class="vw-pick-l">${saved.map((p) => html`<button type="button" key=${p.id} onClick=${() => close({ name: titleOf(p), lat: p.lat ?? undefined, lng: p.lng ?? undefined, placeId: p.id })}><${Icon} n="map-pin" /><span>${titleOf(p)}</span></button>`)}<button type="button" disabled=${busy} onClick=${here}><${Icon} n="locate-fixed" /><span>${busy ? '正在找位置…' : '用現在的位置'}</span></button></div>${v.lat != null && html`<footer><small>${(+v.lat).toFixed(5)}, ${(+v.lng).toFixed(5)}</small><span class="sp" /><${Btn} kind="plain" size="s" onClick=${() => put({ name: v.name })}>不要座標</${Btn}></footer>`}</div>`;
 }
 function TextPop({ field, value, close, box, text }) {
-  const json = field.type === 'json', [t, set] = useState(text ?? (json && value !== null && typeof value !== 'string' ? JSON.stringify(value, null, 2) : value || '')), [err, setErr] = useState(''), go = (x) => { set(x); if (!json) { box.value = x; return; } const r = fromText(field, x); setErr(r.bad ? whyBad(field) : ''); if (r.bad) delete box.value; else box.value = r.value; };
-  return html`<div class="vw-pick vw-text"><${Area} class=${json ? 'is-code' : ''} value=${t} onInput=${go} rows=${6} max=${420} auto spellcheck=${!json} aria-label=${field.name} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!err) close(box.value); } }} />${err && html`<small class="cz-err">${err}</small>`}</div>`;
+  const json = field.type === 'json', [t, set] = useState(text ?? (json && value !== null && typeof value !== 'string' ? JSON.stringify(value, null, 2) : value || '')), [err, setErr] = useState(''), go = (x) => { set(x); if (!json) { box.value = x; return; } const r = fromText(field, x); setErr(r.bad ? whyBad(field) : ''); if (r.bad) delete box.value; else box.value = r.value; }, bad = useRef(''); bad.current = err;
+  useEffect(() => () => { if (bad.current) toast('格式不對，這次沒有存下來', { tone: 'warn' }); }, []);
+  return html`<div class="vw-pick vw-text"><${Area} class=${json ? 'is-code' : ''} value=${t} onInput=${go} rows=${6} max=${420} auto spellcheck=${!json} placeholder=${json ? '{ "名稱": "值" }' : ''} aria-label=${field.name} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (!err) close(box.value); } }} />${err && html`<small class="cz-err">${err}</small>`}</div>`;
 }
 function NumberPop({ field, value, close, box }) {
   if (field.type === 'duration') { const [t, set] = useState(value ? String(value) : ''), n = readDuration(t); return html`<div class="vw-pick"><${Input} value=${t} onInput=${(x) => { set(x); const m = readDuration(x); if (!x.trim()) box.value = null; else if (m !== null) box.value = m; else delete box.value; }} onEnter=${() => close(box.value)} placeholder="例如 90、1 小時 30 分" auto aria-label=${field.name} />${t && html`<small class="vw-hint">${n === null ? whyBad(field) : fmtDuration(n)}</small>`}<div class="vw-quick">${[15, 30, 45, 60, 90, 120].map((m) => html`<button type="button" key=${m} class=${m === n ? 'is-on' : ''} onClick=${() => close(m)}>${fmtDuration(m)}</button>`)}</div></div>`; }
@@ -128,15 +129,23 @@ export const Vote = ({ field, value, onChange }) => html`<span class="vw-vote"><
 const KEYBOARD = { number: 'decimal', currency: 'decimal', percent: 'decimal', url: 'url', email: 'email', phone: 'tel' };
 /** 表單與卡片用的可編輯格子；onChange(新值)。沒給 onChange 就只顯示。 */
 export function Cell({ field, value, onChange, item, source, placeholder = '空白' }) {
-  const ro = !onChange || isReadonly(field) || source?.readonly, [ed, setEd] = useState(false), [t, setT] = useState(''), [err, setErr] = useState(''), r = useRef(), view = html`<${Value} field=${field} value=${value} source=${source} item=${item} link wrap />`;
+  const ro = !onChange || isReadonly(field) || source?.readonly, [ed, setEd] = useState(false), [t, setT] = useState(''), [err, setErr] = useState(''), r = useRef(), unsaved = useRef(null), view = html`<${Value} field=${field} value=${value} source=${source} item=${item} link wrap />`;
+  useEffect(() => () => unsaved.current?.(), []);                                     // 改到一半就換頁：打好的字也要存
   useEffect(() => { if (ed) { r.current?.focus(); r.current?.select?.(); } }, [ed]);
   if (ro) return html`<div class="vw-cell is-ro">${isEmpty(value) && !isErr(value) ? html`<span class="vw-none">—</span>` : isErr(value) ? html`<span class="vw-err"><${Icon} n="warning-circle" />${value.message}</span>` : view}</div>`;
   if (field.type === 'check') return html`<div class="vw-cell is-ctl"><${Check} on=${!!value} onChange=${onChange} label=${field.name} /></div>`; if (field.type === 'rating') return html`<div class="vw-cell is-ctl"><${Stars} field=${field} value=${value} onChange=${onChange} /></div>`; if (field.type === 'vote') return html`<div class="vw-cell is-ctl"><${Vote} field=${field} value=${value} onChange=${onChange} /></div>`;
   if (field.type === 'longtext') return html`<${LongCell} field=${field} value=${value} onChange=${onChange} placeholder=${placeholder} />`;
-  const save = () => { const s = t.trim(); if (s === toText(field, value, source).trim() || (field.type === 'percent' && s === String(value ?? ''))) { setEd(false); return; } const x = fromText(field, s, source); if (x.bad) { setErr(whyBad(field)); return; } setErr(''); setEd(false); onChange(x.value); };
+  const save = () => { unsaved.current = null; const s = t.trim(); if (s === toText(field, value, source).trim() || (field.type === 'percent' && s === String(value ?? ''))) { setEd(false); return; } const x = fromText(field, s, source); if (x.bad) { setErr(whyBad(field)); return; } setErr(''); setEd(false); onChange(x.value); };
+  unsaved.current = ed && !err ? save : null;
   if (ed) return html`<div class="vw-cell is-ed"><input ref=${r} value=${t} inputmode=${KEYBOARD[field.type]} aria-label=${field.name} onInput=${(e) => { setT(e.target.value); setErr(''); }} onBlur=${() => { if (!err) save(); else { setErr(''); setEd(false); } }} onKeyDown=${(e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); save(); } if (e.key === 'Escape') { e.stopPropagation(); setErr(''); setEd(false); } }} />${err && html`<small class="cz-err">${err}</small>`}</div>`;
   const open = async (e) => { if (!usesPicker(field)) { setT(['number', 'currency', 'percent'].includes(field.type) ? String(value ?? '') : toText(field, value, source)); setEd(true); return; } const v = await editValue(e.currentTarget, { field, value, source, item }); if (v !== undefined) onChange(v); };
   return html`<div class=${cx('vw-cell', isEmpty(value) && 'is-empty')} role="button" tabindex="0" aria-label=${`${field.name}：${toText(field, value, source) || '空白'}`} onClick=${open} onKeyDown=${(e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); open(e); } }}>${isEmpty(value) ? html`<span class="vw-none">${placeholder}</span>` : view}</div>`;
 }
-function LongCell({ field, value, onChange, placeholder }) { const [t, set] = useState(value || ''), dirty = useRef(false); useEffect(() => { if (!dirty.current) set(value || ''); }, [value]); return html`<div class="vw-cell is-long"><${Area} value=${t} rows=${1} max=${600} placeholder=${placeholder} aria-label=${field.name} onInput=${(x) => { dirty.current = true; set(x); }} onBlur=${() => { if (dirty.current) { dirty.current = false; if (t !== (value || '')) onChange(t); } }} /></div>`; }
+function LongCell({ field, value, onChange, placeholder }) {
+  const [t, set] = useState(value || ''), dirty = useRef(false), save = useRef(); save.current = () => { if (!dirty.current) return; dirty.current = false; if (t !== (value || '')) onChange(t); };
+  useEffect(() => { if (!dirty.current) set(value || ''); }, [value]);
+  // 換頁、切到別的 App 時不一定會先失焦，這兩種情況也要存
+  useEffect(() => { const hide = () => { if (document.hidden) save.current(); }; document.addEventListener('visibilitychange', hide); return () => { document.removeEventListener('visibilitychange', hide); save.current(); }; }, []);
+  return html`<div class="vw-cell is-long"><${Area} value=${t} rows=${1} max=${600} placeholder=${placeholder} aria-label=${field.name} onInput=${(x) => { dirty.current = true; set(x); }} onBlur=${() => save.current()} /></div>`;
+}
 export { iconFor, saveText };

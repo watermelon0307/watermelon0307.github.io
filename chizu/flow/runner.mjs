@@ -17,6 +17,7 @@ import { brief } from './engine/brief.mjs';
 import { touched } from './runs.mjs';
 import { live, runs, launch, handleOf, order, seatFor, stopEverywhere, onChange, onEnd } from './engine/launch.mjs';
 import { afterRun, noticeAsk } from './engine/notice.mjs';
+export { onScreen } from './engine/notice.mjs';
 
 export { live };
 onChange.add(touched); onChange.add(noticeAsk); onEnd.add(afterRun);

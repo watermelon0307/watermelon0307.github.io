@@ -186,6 +186,12 @@ export function removePicked(s, label = '刪除') {
   const picked = s.picked.peek(), ids = picked && s.withHidden(picked).map((b) => b.id);
   if (!ids || s.refuseLocked(ids)) return;
   const r = M.removeBlocks(s.doc, ids);
+  if (s.opts.touch && !s.hasFocus()) {          // 用手指操作、鍵盤沒開著：刪掉之後也不要把鍵盤叫出來
+    s.showPicks(null);
+    s.apply(r.blocks, { label });
+    s.sel = r.sel;
+    return;
+  }
   s.apply(r.blocks, isTextType(r.blocks.find((b) => b.id === r.sel.focus.id)?.type) ? { sel: r.sel, label } : { pick: r.sel.focus.id, label });
 }
 

@@ -33,6 +33,6 @@ export async function similar(id, k = 6) { await openSearch(); if (dirty.size) s
 // 只比對名稱，給 [[ 與 @ 選單用（不用等索引）
 export function quickFind(q, { kinds: only, limit = 12, except } = {}) {
   const s = q.trim().toLowerCase(), out = [];
-  for (const o of store.everything()) { if (skip(o) || o.id === except || (only && !only.includes(o.kind))) continue; const t = titleOf(o).toLowerCase(), i = s ? t.indexOf(s) : 0; if (i < 0) continue; out.push([i === 0 ? (t.length === s.length ? 3 : 2) : 1, o]); }
+  for (const o of store.everything()) { if (skip(o) || o.id === except || (only ? !only.includes(o.kind) : kindInfo(o.kind).private)) continue; const t = titleOf(o).toLowerCase(), i = s ? t.indexOf(s) : 0; if (i < 0) continue; out.push([i === 0 ? (t.length === s.length ? 3 : 2) : 1, o]); }
   return out.sort((a, b) => b[0] - a[0] || (a[1].updatedAt < b[1].updatedAt ? 1 : -1)).slice(0, limit).map((x) => x[1]);
 }

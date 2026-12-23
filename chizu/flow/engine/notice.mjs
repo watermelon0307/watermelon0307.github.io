@@ -5,12 +5,17 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { go } from '../../core/router.mjs';
 import { inQuiet } from '../../core/remind.mjs';
-import { show, permission } from '../../core/notify.mjs';
+import { show, clear, permission } from '../../core/notify.mjs';
 import { parseKey } from './graph.mjs';
 
 const DEFAULTS = { ok: 'none', bad: 'system', ask: 'system' }, BAD = new Set(['failed', 'timed_out', 'rolled_back']);
 const wayFor = (what) => ({ ...DEFAULTS, ...settings.peek('flow.notify', {}) })[what];
-const seen = () => typeof document !== 'undefined' && !document.hidden, watching = (id) => seen() && location.hash.includes(id);
+const seen = () => typeof document !== 'undefined' && !document.hidden;
+// 哪些執行的進度現在就擺在畫面上（控制台、浮窗、快捷面板自己登記）：看得到就不用再跳提示
+const shown = new Map(), LISTS = new Set(['#/flow', '#/flow/quick']);
+/** 畫面正在顯示這次執行；回傳收起來時要呼叫的函式 */
+export function onScreen(runId) { shown.set(runId, (shown.get(runId) || 0) + 1); let on = true; return () => { if (!on) return; on = false; const n = shown.get(runId) - 1; if (n > 0) shown.set(runId, n); else shown.delete(runId); }; }
+const watching = (id) => seen() && (location.hash.includes(id) || shown.has(id));
 const urlOf = (r) => (BAD.has(r.status) ? '#/flow/doctor/' : '#/flow/run/') + r.id;
 
 /** 一次執行結束。流程自己開錯誤處理流程時要防止又觸發下去 */
@@ -27,24 +32,30 @@ async function callErrorFlow(r, run) {
 }
 const lastText = (r) => { const out = Object.values(r.nodes).filter((s) => s.status === 'done').at(-1)?.output, t = out?.text || out?.title || out?.message || ''; return typeof t === 'string' ? t.replace(/[#*_>`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) : ''; };
 
-const asked = new Set();
-/** 有一步在等你：同一步只說一次 */
+const asked = new Map();                                                           // 哪一步 → 收掉提示的函式
+/** 有一步在等你：同一步只說一次；你一回答（在哪裡回答都算），提示就收掉 */
 export function noticeAsk(record) {
-  if (record?.status !== 'approval') return;
-  for (const [key, s] of Object.entries(record.nodes)) { const id = `${record.id}/${key}`; if (!['approval', 'unknown'].includes(s.status) || asked.has(id)) continue; asked.add(id); const name = record.flow.nodes.find((n) => n.id === parseKey(key).id)?.name || ''; tellYou('ask', { key: id, title: `「${record.name}」等你確認`, body: s.ask?.title || (s.status === 'unknown' ? `不確定「${name}」有沒有送出去，請看一下` : name), url: `#/flow/run/${record.id}`, label: '去看看', tone: 'warn' }, record.id); }
+  if (!record || (record.status !== 'approval' && !asked.size)) return;
+  for (const [key, s] of Object.entries(record.nodes)) {
+    const id = `${record.id}/${key}`, waits = record.status === 'approval' && ['approval', 'unknown'].includes(s.status);
+    if (!waits) { const off = asked.get(id); if (off) { asked.set(id, null); off.then((close) => close?.()); } continue; }
+    if (asked.has(id)) continue; if (LISTS.has(location.hash.split('?')[0]) && seen()) { asked.set(id, null); continue; } const name = record.flow.nodes.find((n) => n.id === parseKey(key).id)?.name || ''; asked.set(id, tellYou('ask', { key: id, title: `「${record.name}」等你確認`, body: s.ask?.title || (s.status === 'unknown' ? `不確定「${name}」有沒有送出去，請看一下` : name), url: `#/flow/run/${record.id}`, label: '去看看', tone: 'warn' }, record.id));
+  }
 }
 
 /** 引擎自己把一條流程停掉 */
 export const noticeStop = (flow, body) => tellYou('bad', { key: `stop-${flow.id}`, title: `暫停了「${flow.title}」`, body, url: `#/flow/edit/${flow.id}`, label: '去看看', tone: 'bad' }, flow.id);
 
+/** 說出去；回傳一個可以把它收回來的函式 */
 async function tellYou(what, n, runId) {
   const way = wayFor(what); if (way === 'none' || watching(runId)) return; const quiet = settings.peek('flow.quiet', {});
   if (quiet?.on && inQuiet() && what !== 'ask' && !seen()) { const held = (await db.kvGet('flow.hush')) || []; await db.kvSet('flow.hush', [...held, n].slice(-50)); return; }
-  await speak(way, n);
+  return speak(way, n);
 }
 async function speak(way, n) {
-  if (way === 'system' && (!seen() || permission.peek() === 'granted') && (await show({ title: n.title, body: n.body, tag: `flow-${n.key}`.replace(/[^\w-]/g, '_').slice(0, 60), url: n.url }))) return;
-  if (!seen()) return; const { toast } = await import('../../core/ui.mjs'); toast(n.title, { tone: n.tone, action: { label: n.label, run: () => go(n.url) } });
+  const tag = `flow-${n.key}`.replace(/[^\w-]/g, '_').slice(0, 60);
+  if (way === 'system' && (!seen() || permission.peek() === 'granted') && (await show({ title: n.title, body: n.body, tag, url: n.url }))) return () => clear(tag).catch(() => {});
+  if (!seen()) return; const { toast } = await import('../../core/ui.mjs'); return toast(n.title, { tone: n.tone, action: { label: n.label, run: () => go(n.url) } });
 }
 /** 安靜時段結束：收著的一次說完 */
 export async function flushHeld() {

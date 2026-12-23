@@ -10,7 +10,7 @@ const at = (...names) => (r) => r.id === 'flow' && names.includes(r.path[0] || '
 export const STUDIO = {
   id: 'flow', name: '芝芝 Flow', sub: '自動化工作室', icon: 'workflow', home: '#/flow',
   items: [
-    { id: 'home', label: '首頁', icon: 'house', href: '#/flow', on: at('', 'quick') },
+    { id: 'home', label: '首頁', icon: 'house', href: '#/flow', on: at('', 'quick', 'new') },
     { id: 'list', label: '我的工作流', short: '工作流', icon: 'workflow', href: '#/flow/list', on: at('list', 'edit', 'versions', 'share') },
     { id: 'market', label: '模板市場', short: '模板', icon: 'layout-template', href: '#/flow/market', on: at('market') },
     { id: 'runs', label: '執行紀錄', short: '紀錄', icon: 'history', href: '#/flow/runs', on: at('runs', 'run', 'doctor'), badge: () => waiting.value },

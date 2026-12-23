@@ -22,7 +22,7 @@ test('迴圈逐筆處理、程式碼、逐筆篩選、設定變數', () => lab(a
 }));
 
 // 樣板裡的 {{item.…}} 要逐筆換，所以欄位標了 raw:true，引擎的 resolveParams 要認得它
-test('轉換格式：每一筆各自套用樣板', { todo: '等 flow/expr.mjs 的 resolveParams 認得 raw:true' }, () => lab(async (page) => {
+test('轉換格式：每一筆各自套用樣板', () => lab(async (page) => {
   const r = await page.evaluate(async () => { const f = flowOf([['js', 'code.js', { code: 'return [{ title: "第1", price: 10 }, { title: "第2", price: 20 }]' }], ['shape', 'data.transform', { list: '{{js.result}}', as: 'text', template: '{{item.title}}＝{{item.price * 2}}' }, 'js'], ['save', 'inbox.add', { text: '{{shape.text}}' }, 'shape']]); return { run: await go(f), box: T.store.all('inbox').map((x) => x.content || x.title) }; });
   assert.equal(r.run.status, 'completed', brief(r.run)); assert.match(r.box.join(), /第1＝20\n第2＝40/);
 }));

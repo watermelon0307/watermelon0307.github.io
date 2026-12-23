@@ -58,28 +58,32 @@ defineNode({
 // ---------- 小隊 ----------
 const ROLE = [['planner', '規劃'], ['researcher', '研究'], ['developer', '開發'], ['writer', '撰寫'], ['executor', '執行'], ['reviewer', '審查'], ['memory', '記錄'], ['guardian', '把關'], ['coordinator', '協調']], roleName = (id) => ROLE.find(([k]) => k === id)?.[1] || id;
 const crew = (p) => (Array.isArray(p.roles) ? p.roles : list(p.roles)).map((r) => (typeof r === 'string' ? r : r?.role || r?.id)).filter((id) => ROLE.some(([k]) => k === id));
+// 選了存好的小隊：成員、各自的助手與模型、權限、上限都照那一隊，之後在小隊頁改了這裡也跟著變
+const teamOf = (p) => { const o = p?.teamId ? store.peek(p.teamId) : null; return o?.kind === 'team' && !o.deletedAt ? o : null; };
+const teamPerms = (t) => (Array.isArray(t.perms) ? t.perms : ['read', 'create']), own = (p) => !p.teamId;
 const LEVELS = [['read', '看資料'], ['create', '新增內容'], ['update', '修改內容'], ['external', '連到外面']];
 defineNode({
   type: 'ai.team', name: '交給小隊', desc: '規劃、研究、撰寫、審查分工，一起完成比較大的事', icon: 'users', group: 'ai', keywords: 'team 多代理 協作 分工 agent 小隊',
   fields: [
     { id: 'goal', label: '要完成什麼', type: 'longtext', required: true, vars: true, placeholder: '根據這些資料寫一份提案，並檢查有沒有漏掉的' }, { ...INPUT, label: '給他們的資料' },
-    { id: 'roles', label: '有誰', type: 'multi', required: true, default: ['planner', 'writer', 'reviewer'], options: ROLE.map(([v, label]) => ({ v, label })), hint: '照這個順序接力。有「把關」時會先檢查權限和有沒有夾帶金鑰。' },
-    { id: 'mode', label: '怎麼合作', type: 'select', default: 'order', options: [{ v: 'order', label: '照順序一位一位來' }, { v: 'lead', label: '由協調的人決定下一位' }] },
-    { id: 'perms', label: '最多可以做到', type: 'multi', default: ['read'], options: LEVELS.map(([v, label]) => ({ v, label })), hint: '修改和連到外面的事，還是會照你的工具權限先問。' },
+    { id: 'teamId', label: '用哪一隊', type: 'object', kinds: ['team'], hint: '在「AI 中心」排好的小隊。不選就用下面的角色臨時組一隊。' },
+    { id: 'roles', label: '有誰', type: 'multi', required: true, when: own, default: ['planner', 'writer', 'reviewer'], options: ROLE.map(([v, label]) => ({ v, label })), hint: '照這個順序接力。有「把關」時會先檢查權限和有沒有夾帶金鑰。' },
+    { id: 'mode', label: '怎麼合作', type: 'select', default: 'order', when: own, options: [{ v: 'order', label: '照順序一位一位來' }, { v: 'lead', label: '由協調的人決定下一位' }] },
+    { id: 'perms', label: '最多可以做到', type: 'multi', default: ['read'], when: own, options: LEVELS.map(([v, label]) => ({ v, label })), hint: '修改和連到外面的事，還是會照你的工具權限先問。' },
     { id: 'maxCost', label: '最多花幾虹幣', type: 'number', default: 500, min: 0, hint: '到了就停，已經做好的會留著。只有官方芝芝 AI 會用到虹幣。' }
   ],
   outputs: [{ id: 'text', name: '成果', type: 'longtext', sample: '# 提案\n\n……' }, { id: 'steps', name: '每一位做了什麼', type: 'list', sample: [{ name: '規劃', text: '分成三個步驟……' }] }, BY],
   // 每一種會動到東西的權限分開問
-  perm: (p) => uniq(['ai.agent', ...[].concat(p?.perms || []).filter((x) => x !== 'read' && RANK.includes(x)).map((x) => 'ai.agent:' + x)]), level: 'update',
-  cost: coins((p) => Math.min(p.maxCost > 0 ? p.maxCost : Infinity, 200 * Math.max(1, crew(p).length)), 'chat'), summary: (p) => { const l = crew(p); return l.length ? l.map(roleName).join('、') : '還沒選有誰'; },
-  preview: async ({ params: p }) => `會由 ${crew(p).map(roleName).join('、')} 一起完成「${clip(toText(p.goal), 60)}」，最多做到：${[].concat(p.perms || ['read']).map((x) => PERMS[x] || x).join('、')}。`,
+  perm: (p) => uniq(['ai.agent', ...(teamOf(p) ? teamPerms(teamOf(p)) : [].concat(p?.perms || [])).filter((x) => x !== 'read' && RANK.includes(x)).map((x) => 'ai.agent:' + x)]), level: 'update',
+  cost: coins((p) => Math.min(p.maxCost > 0 ? p.maxCost : Infinity, 200 * Math.max(1, (teamOf(p)?.roles || crew(p)).filter((r) => !r?.off).length)), 'chat'), summary: (p) => { if (p.teamId) return teamOf(p)?.title || '找不到這一隊了'; const l = crew(p); return l.length ? l.map(roleName).join('、') : '還沒選有誰'; },
+  preview: async ({ params: p }) => `會由 ${teamOf(p) ? `「${teamOf(p).title}」` : crew(p).map(roleName).join('、')} 一起完成「${clip(toText(p.goal), 60)}」，最多做到：${(teamOf(p) ? teamPerms(teamOf(p)) : [].concat(p.perms || ['read'])).map((x) => PERMS[x] || x).join('、')}。`,
   run: async (ctx) => {
-    const p = ctx.params, goal = toText(p.goal).trim(), roles = crew(p); if (!goal) throw fail('還沒寫要小隊完成什麼。'); if (!roles.some((r) => r !== 'guardian')) throw fail('小隊裡至少要有一位會做事的人。');
+    const p = ctx.params, goal = toText(p.goal).trim(), roles = crew(p); if (!goal) throw fail('還沒寫要小隊完成什麼。'); const team = teamOf(p); if (p.teamId && !team) throw fail('找不到這一隊，可能已經刪掉了。到這一步重新選一隊，或改用角色臨時組。'); if (!team && !roles.some((r) => r !== 'guardian')) throw fail('小隊裡至少要有一位會做事的人。');
     const [{ runTeam }, { aiReady }] = await Promise.all([import('../../ai/team.mjs'), import('../../ai/providers.mjs')]); if (!aiReady('chat')) throw needModel('請小隊做事'); let told = 0;
-    const r = await runTeam({ title: ctx.node?.name || '小隊', mode: p.mode === 'lead' ? 'lead' : 'order', perms: uniq(['read', ...[].concat(p.perms || [])]).filter((x) => RANK.includes(x)), limits: { coins: p.maxCost > 0 ? p.maxCost : 0 }, roles }, {
+    const r = await runTeam(team ? team.id : { title: ctx.node?.name || '小隊', mode: p.mode === 'lead' ? 'lead' : 'order', perms: uniq(['read', ...[].concat(p.perms || [])]).filter((x) => RANK.includes(x)), limits: { coins: p.maxCost > 0 ? p.maxCost : 0 }, roles }, {
       goal, input: materialOf(ctx), signal: ctx.signal, maxCost: p.maxCost, confirm: (x) => allow(ctx, { title: `${x.step?.name || '小隊'}想「${x.title}」，可以嗎`, preview: x.preview, args: x.args }),
       ask: (q, options) => ctx.approve({ title: q, fields: [{ id: 'answer', label: q, type: options?.length ? 'select' : 'text', options: (options || []).map((o) => ({ v: o.label ?? String(o), label: o.label ?? String(o) })) }], value: { answer: '' }, kind: 'ask' }).then((a) => (a?.ok ? a.value?.answer ?? null : null)),
-      onStep: (run) => { const done = run.steps.filter((s) => s.status !== 'run'); for (; told < done.length; told++) ctx.log?.(`${done[told].name}：${oneLine(done[told].text || done[told].error || '沒有內容', 80)}`, done[told].status === 'bad' ? 'warn' : 'info'); ctx.progress?.(Math.min(0.95, done.length / roles.length)); }
+      onStep: (run) => { const done = run.steps.filter((s) => s.status !== 'run'); for (; told < done.length; told++) ctx.log?.(`${done[told].name}：${oneLine(done[told].text || done[told].error || '沒有內容', 80)}`, done[told].status === 'bad' ? 'warn' : 'info'); ctx.progress?.(Math.min(0.95, done.length / Math.max(1, team ? team.roles.length : roles.length))); }
     });
     stopped(ctx.signal); const ids = r.steps.flatMap((s) => (s.did || []).map((d) => d.undoId).filter(Boolean)), extra = { undoIds: ids, undoId: ids.at(-1) || null, ...(ids.length ? { $undo: ids.at(-1) } : {}), $cost: r.used?.coins || 0 };
     if (!r.ok && !r.text) throw fail(r.error?.message || r.stopped || '小隊沒有做完。', r.error?.code || (r.stopped ? 'limit' : 'server')); if (r.stopped) ctx.log?.(`${r.stopped}，先交出目前的成果`, 'warn');

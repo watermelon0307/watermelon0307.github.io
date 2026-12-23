@@ -13,7 +13,7 @@ import { openObject, objectMenu } from '../core/ui/object.mjs';
 import { shortId, newId } from '../core/id.mjs';
 import { today } from '../core/time.mjs';
 import { normalize, isEmpty, isComputed, isReadonly, isDone, typeInfo, toText } from './fields.mjs';
-import { computeField, rollupLook, isStable } from './compute.mjs';
+import { rollupLook, computeField, isStable } from './compute.mjs';
 import { viewInfo, NEEDS } from './registry.mjs';
 import { schemaApi } from './schema.mjs';
 import { KINDS, genericFields } from './kinds.mjs';

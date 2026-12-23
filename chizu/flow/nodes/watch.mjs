@@ -72,7 +72,7 @@ export function github(o) {
   } });
 }
 export function mail(o) {
-  const t = o.trigger; if (!t.connection) return idle(o, '還沒選信箱。到「第三方連接」加入信箱，再回來選'); const query = toText(t.query).trim();
+  const t = o.trigger; if (!t.connection) return idle(o, '還沒選信箱。到「應用連接」加入信箱，再回來選'); const query = toText(t.query).trim();
   return poll(o, { minutes: clampNum(t.everyMinutes, 10, 5, 10080), sig: [t.connection, query], look: async (s) => {
     const { runAction } = await import('../../connect/connections.mjs'), r = await runAction(t.connection, 'search_mail', { query: `${query}${/newer_than:|after:/.test(query) ? '' : ' newer_than:2d'}`.trim(), limit: 20 }, { signal: o.signal }), list = r.mails || [], { news, seen } = fresh(s, list, (m) => m.id);
     return { state: { seen }, items: news.reverse().map((m) => ({ mail: m, subject: m.subject || '', from: m.from || '', text: m.text || '', at: m.at || nowISO() })), note: s.seen ? '' : `${clock()} 連上信箱，之後收到新的信才會執行` };

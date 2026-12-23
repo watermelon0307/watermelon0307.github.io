@@ -42,7 +42,7 @@ export function Fields({ s, values, set, stored = {}, miss = [], base, more, set
 const safeHosts = (s, config) => { try { return hostsFor(s, s.tidy ? s.tidy({ ...config }) : config); } catch { return []; } };
 export const configOf = (s, values) => { const { config, secret } = splitValues(s, values); if (values.relay !== undefined) config.relay = !!values.relay; return { config, secret }; };
 
-export function Setup({ s, base, back, done }) {
+export function Setup({ s, base, back, from, done }) {
   const pane = usePane(), oauth = s.auth.oauth, who = oauth && PROVIDERS[oauth.provider].name, choice = choiceOf(s), blocked = s.usable?.(), panel = useRef();
   const [values, setValues] = useState(() => startValues(s)), [allow, setAllow] = useState(() => defaultAllow(s)), [name, setName] = useState(''), [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(null), [miss, setMiss] = useState([]), stop = useRef(null);
@@ -77,7 +77,7 @@ export function Setup({ s, base, back, done }) {
   }
   const goodToKnow = needFolder ? '芝芝只讀寫你選的這個資料夾。' : oauth ? `登入在 ${who} 的網頁進行，芝芝看不到你的密碼。` : hosts.length && Object.keys(secret).length ? `金鑰加密後只放在這台裝置，而且只會送到 ${hosts.join('、')}。` : '';
   const helps = s.auth.help.map((h) => (typeof h === 'string' ? { text: h } : h)).filter((h) => !h.when || h.when(config)), form = fieldsOf(s, values).some((f) => f !== choice);
-  return html`<${Page} class="cn" back=${() => pane.go(base + '/connect')} title=${html`<div class="cn-title"><${Mark} s=${s} /><h1>${s.name}</h1></div>`} sub=${s.desc}>
+  return html`<${Page} class="cn" back=${() => pane.go(from || base + '/connect')} title=${html`<div class="cn-title"><${Mark} s=${s} /><h1>${s.name}</h1></div>`} sub=${s.desc}>
     <p class="cn-why"><${Reach} s=${s} />${s.why}</p>
     ${blocked ? html`<${Trouble} error=${blocked} s=${s} base=${base} />` : html`<ol class="cn-steps">
       ${choice && html`<li><h3>${choice.label}</h3><${Choice} f=${choice} value=${values[choice.id]} onChange=${(v) => { set(choice.id, v); setError(null); }} /></li>`}

@@ -15,6 +15,10 @@
   try { if (window.top !== window) d.dataset.framed = ''; } catch (e) { d.dataset.framed = ''; }
   // 在《餘溫》的視窗裡：底部要讓出外殼的 Home 條（見 tokens.css 的 --safe-b）
   try { for (var w = window; w !== w.parent; w = w.parent) if (w.parent.WarmthOS) { d.dataset.shell = ''; break; } } catch (e) { /* 被別的網站嵌進去 */ }
+  // 簡體：先把轉換程式叫進來，畫面一出來就是簡體，不會先閃一下繁體。規則和 core/lang.mjs 一樣
+  var lang = s.lang || 'auto', hans = lang === 'hans';
+  if (lang === 'auto') { var l = []; try { l.push(localStorage.getItem('warmth.lang') || ''); } catch (e) { /* 讀不到就看裝置 */ } l = l.concat(navigator.languages || [navigator.language]); for (var i = 0; i < l.length; i++) { if (/^zh(?:[-_]?(?:hans|cn|sg)|$)/i.test(l[i])) { hans = true; break; } if (/^(?:zh[-_]?(?:hant|tw|hk|mo)|ja|ko|en)/i.test(l[i])) break; } }
+  if (hans) { d.lang = 'zh-Hans'; window.WarmthI18n = { lang: function () { return document.documentElement.lang === 'zh-Hans' ? 'zh-Hans' : 'zh-Hant'; } }; var h = document.createElement('script'); h.src = new URL('../../yw-hans.js', document.currentScript.src).href; document.head.appendChild(h); }
   // 太舊的瀏覽器：照實說，不要留一片空白
   if (!('noModule' in document.createElement('script')) || !window.indexedDB || !CSS.supports('color', 'color-mix(in srgb, red, blue)') || !CSS.supports('container-type', 'inline-size')) d.dataset.old = '';
 })();

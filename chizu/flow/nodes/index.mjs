@@ -16,8 +16,8 @@ import './custom.mjs';
 
 const optional = (name) => import(`./${name}.mjs`).catch((e) => { console.warn('有一組節點沒有載入：' + name, e); return {}; });
 const [, , , , , , tools, backup] = await Promise.all(['ai', 'ai-crew', 'ai-media', 'notify', 'mail', 'media', 'tools', 'backup'].map(optional));
-// 第三方連接的每個服務也是節點（service.*）
-await import('../../connect/index.mjs').catch((e) => console.warn('第三方連接沒有載入', e));
+// 應用連接的每個服務也是節點（service.*）
+await import('../../connect/index.mjs').catch((e) => console.warn('應用連接沒有載入', e));
 
 export { watching, describe as describeOf, keysText, GITHUB_EVENTS } from './triggers.mjs';
 export { permInfo, hostOf } from './perms.mjs';

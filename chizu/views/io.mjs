@@ -5,7 +5,7 @@ import { store } from '../core/store.mjs';
 import { decodeText, toDelimited } from '../calc/csv.mjs';
 import { detectTable, jsonToRows, readJson } from '../calc/data.mjs';
 import { today } from '../core/time.mjs';
-import { TYPES, TYPE_GROUPS, typeInfo, newField, inferType, convertColumn, isComputed, isReadonly, isEmpty, toExport, iconFor, uniqueName } from './fields.mjs';
+import { inferType, TYPES, TYPE_GROUPS, typeInfo, newField, convertColumn, isComputed, isReadonly, isEmpty, toExport, iconFor, uniqueName } from './fields.mjs';
 import { applyView } from './filter.mjs';
 import { shownFields } from './source.mjs';
 

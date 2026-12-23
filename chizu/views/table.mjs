@@ -6,12 +6,13 @@ import { store } from '../core/store.mjs';
 import { titleOf } from '../core/registry.mjs';
 import { typeInfo, toText, isReadonly, statsFor, statOf, STATS, iconFor, fromText } from './fields.mjs';
 import { familyOf } from './filter.mjs';
-import { shownFields } from './source.mjs';
 import { layoutRows, useRows, pure } from './virtual.mjs';
 import { Value, Stars, Vote, editValue, usesPicker, keepFiles } from './cell.mjs';
 import { saveText, clearCells, copyCells, pasteCells, fillCells, canEdit } from './edit.mjs';
 import { GroupHead, foldGroup } from './parts.mjs';
 import { editField, headMenu } from './fieldedit.mjs';
+import { shownFields } from './source.mjs';
+const NONE = [];                                                                    // 每次都給同一個空陣列，不然捲一格就會把整份版面重算一次
 
 const ROW = { s: 36, m: 42, l: 76 }, HEAD = 40, FOOT = 38, GUT = 40, ADD = 48;
 const clampN = (n, a, b) => Math.max(a, Math.min(b, n));
@@ -19,7 +20,7 @@ const widthOf = (view, f, narrow) => view.opts?.widths?.[f.id] || (f.main ? (nar
 const isNum = (f, source) => ['number', 'currency', 'percent', 'autonumber', 'duration'].includes(f.type) || (typeInfo(f.type).computed && familyOf(f, source) === 'number');
 
 export default function TableView({ source, view, items, groups, patch, selection, select, open, create, readonly, narrow, empty, width }) {
-  const box = useRef(), head = useRef(), key = useRef(), size = view.opts?.size || 'm', rowH = ROW[size] + (isTouch.value && size !== 'l' ? 4 : 0), folded = view.opts?.folded || [], ro = readonly || source.readonly, canAdd = !ro && !!source.create;
+  const box = useRef(), head = useRef(), key = useRef(), size = view.opts?.size || 'm', rowH = ROW[size] + (isTouch.value && size !== 'l' ? 4 : 0), folded = view.opts?.folded || NONE, ro = readonly || source.readonly, canAdd = !ro && !!source.create;
   const cols = useMemo(() => [source.fields[0], ...shownFields(source, view)], [source, view.show]), widths = cols.map((f, i) => widthOf(view, f, narrow) + (i || narrow ? 0 : GUT)), xs = widths.reduce((a, w) => [...a, a.at(-1) + w], [0]), W = xs.at(-1) + (!ro && !narrow ? ADD : 0);
   const lay = useMemo(() => layoutRows({ items, groups, folded, h: rowH, gh: 46, ah: rowH, add: canAdd }), [items, groups, folded, rowH, canAdd]), rows = useRows(box, lay, HEAD), flat = lay.flat;
   const foot = !narrow || Object.keys(view.opts?.stats || {}).length > 0;
@@ -48,7 +49,9 @@ const Row = pure(({ r, i, item, y, h, W, cols, source, narrow, on, picking, c1, 
     ${f.main ? html`<${TitleCell} item=${item} source=${source} v=${v} narrow=${narrow} open=${open} ed=${ed === f.id} />` : html`<${Body} f=${f} v=${v} item=${item} source=${source} act=${act} ro=${ro} cur=${cur === f.id} wrap=${size === 'l'} />`}</div>`; })}</div>`;
 });
 const Gutter = ({ i, on, picking, item, select }) => html`<button type="button" class=${cx('vw-gut', (on || picking) && 'is-pick')} role="checkbox" aria-checked=${on} aria-label=${`選取第 ${i + 1} 筆`} data-gut onClick=${(e) => { e.stopPropagation(); select([item.id], e.shiftKey ? 'range' : 'toggle'); }}><small>${i + 1}</small><span class=${cx('cz-ck sz-s', on && 'is-on')}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 12.6l3.6 3.5 7.4-8" /></svg></span></button>`;
-const TitleCell = ({ item, v, narrow, open }) => html`<span class="vw-tt">${item.icon && html`<${Icon} n=${item.icon} />`}<b class=${cx(!v && 'is-none')}>${v || '未命名'}</b></span>${!narrow && html`<button type="button" class="vw-open" data-ctl aria-label=${`打開「${v || '未命名'}」`} title="打開" onClick=${(e) => { e.stopPropagation(); open(item); }}><${Icon} n="panel-right-open" /></button>`}`;
+// 每一列都有的圖示直接畫，不去引用圖示檔：捲動時一直新增引用，瀏覽器會反覆解析整份圖示檔
+const OpenIcon = () => html`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M15 3v18" /><path d="m10 15-3-3 3-3" /></svg>`;
+const TitleCell = ({ item, v, narrow, open }) => html`<span class="vw-tt">${item.icon && html`<${Icon} n=${item.icon} />`}<b class=${cx(!v && 'is-none')}>${v || '未命名'}</b></span>${!narrow && html`<button type="button" class="vw-open" data-ctl aria-label=${`打開「${v || '未命名'}」`} title="打開" onClick=${(e) => { e.stopPropagation(); open(item); }}><${OpenIcon} /></button>`}`;
 function Body({ f, v, item, source, act, cur, wrap, ro }) {
   const save = (x) => act.set(item.id, f.id, x), can = !ro && !isReadonly(f);
   if (f.type === 'check') return html`<span data-ctl><${Check} size="s" on=${!!v} disabled=${!can} label=${f.name} onChange=${save} /></span>`; if (f.type === 'rating' && cur && can) return html`<span data-ctl><${Stars} field=${f} value=${v} onChange=${save} /></span>`; if (f.type === 'vote' && can) return html`<span data-ctl><${Vote} field=${f} value=${v} onChange=${save} /></span>`;

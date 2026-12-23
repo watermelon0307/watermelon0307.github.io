@@ -31,14 +31,25 @@ export const masterOn = () => settings.peek('flow.on', true) !== false;
 // ---------- 權限 ----------
 const permsOf = (node) => [...permOf(node), ...(node.onError?.fallback?.type ? permOf(node.onError.fallback) : [])];
 export const lacking = (run, node) => [...new Set(permsOf(node))].filter((p) => !(run.flow.granted || []).includes(p) && !run.allow.has(p));
-/** 沒有允許過的權限：停下來問。答應只算這一次，流程自己不能把權限加進去 */
+/** 這一步還缺、而且這次真的用得到的權限 */
+async function wanted(run, node) {
+  const lack = lacking(run, node); if (!lack.length) return []; const { permInfo } = await import('../nodes/perms.mjs'), list = lack.map(permInfo), def = nodeType(node.type);
+  if (run.mode !== 'live' && !run.real && list.every((p) => p.level === 'read' || changesThings(def, node.params))) return [];   // 試跑：讀自己的資料、只看預覽的，不會有影響
+  return list;
+}
+const refused = (node, list) => new FlowError(`「${node.name}」要用到的權限（${list.map((p) => p.name).join('、')}），你沒有允許。`, 'permission', { perms: list.map((p) => p.id) });
+/** 沒有允許過的權限：停下來問。後面步驟也缺的一起列出來，只問一次。答應只算這一次，流程自己不能把權限加進去 */
 export async function passPermission(run, box) {
-  const { node } = box, lack = lacking(run, node); if (!lack.length) return;
-  const { permInfo } = await import('../nodes/perms.mjs'), list = lack.map(permInfo);
-  if (run.mode !== 'live' && !run.real && list.every((p) => p.level === 'read' || changesThings(box.def, node.params))) return;   // 試跑：讀自己的資料、只看預覽的，不會有影響
-  const r = await run.ask(box, { title: `「${node.name}」需要你的允許`, show: `${list.map((p) => `- **${p.name}**${p.desc ? `：${p.desc}` : ''}`).join('\n')}\n\n只算這一次。要以後都可以，請到這條流程的「權限」打開。`, kind: 'permission', perms: lack, allowEdit: false, value: null }, 'perm');
-  if (!r.ok) throw new FlowError(`「${node.name}」要用到的權限（${list.map((p) => p.name).join('、')}），你沒有允許。`, 'permission', { perms: lack });
-  for (const p of lack) run.allow.add(p); run.log(`你允許了：${list.map((p) => p.name).join('、')}（只算這一次）`, 'info', box.key); await run.keepOpen();
+  const { node } = box; let mine = await wanted(run, node); if (!mine.length) return;
+  if (run.askingPerm) { await run.park(box, { status: 'waiting', why: 'batch' }, () => run.askingPerm); if (box.signal.aborted) throw stopError(); mine = await wanted(run, node); if (!mine.length) return; }
+  if (mine.some((p) => run.refused?.has(p.id))) throw refused(node, mine);
+  let free; run.askingPerm = new Promise((ok) => { free = ok; });
+  try {
+    const later = run.flow.nodes.filter((n) => n.id !== node.id && !n.off && !isSettled(run, n.id)), more = (await Promise.all(later.map((n) => wanted(run, n)))).flat(), list = [...new Map([...mine, ...more].map((p) => [p.id, p])).values()], alone = list.length === mine.length;
+    const r = await run.ask(box, { title: alone ? `「${node.name}」需要你的允許` : `這次${run.mode === 'live' ? '執行' : '試跑'}需要你的允許`, show: `${list.map((p) => `- **${p.name}**${p.desc ? `：${p.desc}` : ''}`).join('\n')}\n\n只算這一次。要以後都可以，請到這條流程的「權限」打開。`, kind: 'permission', perms: list.map((p) => p.id), allowEdit: false, value: null }, 'perm');
+    if (!r.ok) { run.refused = new Set([...(run.refused || []), ...list.map((p) => p.id)]); throw refused(node, mine); }
+    for (const p of list) run.allow.add(p.id); run.log(`你允許了：${list.map((p) => p.name).join('、')}（只算這一次）`, 'info', box.key); await run.keepOpen();
+  } finally { run.askingPerm = null; free(); }
 }
 
 // ---------- 費用 ----------

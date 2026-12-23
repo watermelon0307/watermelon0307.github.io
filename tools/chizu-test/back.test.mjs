@@ -26,6 +26,12 @@ test('返回', { timeout: 60000 }, async (t) => {
       await p.goBack(); await p.waitForFunction(() => !document.querySelector('.cz-sheet')); assert.equal(await at(p), '#/today');
     });
 
+    await t.test('兩個模組用同一個畫面元件時，換過去不會變成空白', async () => {
+      await p.evaluate(async () => { const { defineModule } = await import('/chizu/core/registry.mjs'), { html } = await import('/chizu/core/lib.mjs'); const Same = ({ hash }) => html`<div class="cz-page"><h1>${'共用 ' + hash}</h1></div>`; for (const id of ['zza', 'zzb']) defineModule({ id, name: id, icon: 'sun', load: async () => ({ default: Same }) }); });
+      for (const h of ['#/zza', '#/zzb', '#/zza']) { await p.evaluate((x) => import('/chizu/core/router.mjs').then((m) => m.go(x)), h); await p.waitForFunction((x) => document.querySelector('.sh-main h1')?.textContent === '共用 ' + x, h, { timeout: 4000 }); }
+      await back(); await back(); await back(); await hashIs(p, '#/today');
+    });
+
     await t.test('直接從連結打開某一則：返回到上一層，再到今日，不會離開芝芝', async () => {
       const q = await p.context().newPage(); await q.goto(p.url().split('#')[0] + '#/inbox/' + id); await q.waitForSelector('html[data-ready]');
       const b = () => q.evaluate(() => import('/chizu/core/router.mjs').then((m) => m.goBack()));

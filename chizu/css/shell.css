@@ -7,14 +7,14 @@
 .sh-panes { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); } .sh-panes.is-split { grid-template-columns: calc(var(--sr) * (100% - 9px)) 9px minmax(0, 1fr); }
 .sh-pane { container: pane / inline-size; position: relative; height: 100%; min-width: 0; overflow: hidden; }
 .sh-view { height: 100%; animation: sh-in var(--t-slow) var(--ease); } .sh-pane[data-dir=back] > .sh-view { animation-name: sh-back; } @keyframes sh-in { from { opacity: 0; transform: translateX(10px); } } @keyframes sh-back { from { opacity: 0; transform: translateX(-10px); } } html[data-turn=fade] .sh-pane > .sh-view { animation-name: sh-fade; } html[data-turn=rise] .sh-pane > .sh-view { animation-name: sh-rise; } html[data-turn=none] .sh-pane > .sh-view { animation: none; } @keyframes sh-fade { from { opacity: 0; } } @keyframes sh-rise { from { opacity: 0; transform: translateY(14px) scale(.992); } }
-.sh-wait { padding: 60px 24px; justify-content: flex-start; }
+.sh-wait { padding: 60px 24px; justify-content: flex-start; animation: sh-wait .2s .16s both; } @keyframes sh-wait { from { opacity: 0; } }
 /* 桌面的浮動輸入列後面，內容先淡掉 */
 .sh.has-ask:not(.is-phone) .sh-panes::after { content: ""; position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: calc(var(--dock-h) + var(--safe-b) - 6px); pointer-events: none; background: linear-gradient(transparent, var(--bg) 78%); } .sh.is-bare .sh-panes::after, .sh.is-bleed .sh-panes::after, html[data-wall] .sh-panes::after, html[data-theme=glass] .sh-panes::after { display: none !important; }
 
 /* 調整寬度的把手 */
 .sh-sz { position: relative; z-index: 12; cursor: col-resize; touch-action: none; outline: 0; } .sh-sz::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 1px; background: var(--line-2); transition: background-color var(--t-fast), box-shadow var(--t-fast); } .sh-sz:is(:hover, :focus-visible, :active)::before { background: var(--accent-line); box-shadow: 0 0 0 1px var(--accent-line); }
 .sh-sz.is-ai { width: 9px; flex: none; margin: 0 -5px 0 -4px; }
-.sh-second { position: relative; min-width: 0; min-height: 0; } .sh-second-a { position: absolute; z-index: 8; right: 10px; top: 19px; display: flex; gap: 1px; } .sh-second .cz-ph-a { margin-right: 58px; }
+.sh-second { position: relative; min-width: 0; min-height: 0; } .sh-second-a { position: absolute; z-index: 8; right: 10px; top: 19px; display: flex; gap: 1px; } .sh-second { --pane-end: 58px; } .sh-second .cz-ph-a { margin-right: var(--pane-end); } .sh-second .cz-duo:not(.is-one) > .cz-duo-l .cz-ph-a { margin-right: 0; }
 
 /* ── 側欄 ── */
 .sh-nav { position: relative; z-index: 14; flex: none; width: 232px; display: flex; flex-direction: column; min-height: 0; padding: calc(14px + var(--safe-t)) 0 calc(10px + var(--safe-b)) var(--safe-l); background: var(--side); border-right: 1px solid var(--line-2); }

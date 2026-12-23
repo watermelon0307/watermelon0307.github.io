@@ -70,16 +70,16 @@ function Grants() {
   const open2 = (id) => () => setOpen(open === id ? '' : id), mcpOn = w && M.servers.length ? w.PERMS.filter((p) => mine[p.k]) : [];
   const setConn = (c, allow) => C.updateConnection(c.id, { allow }).then(() => toast(`「${c.name}」的權限收回了`), fail);
   const setMcp = (k) => { w.setPerm(k, false); syncTools(); tick((n) => n + 1); };
-  if (!flows.length && !conns.length && !mcpOn.length) return html`<${Section} title="已經允許出去的"><p class="ag-quiet">還沒有。自動化、第三方連接和 MCP 服務拿到的權限會列在這裡，隨時可以收回。</p></${Section}>`;
+  if (!flows.length && !conns.length && !mcpOn.length) return html`<${Section} title="已經允許出去的"><p class="ag-quiet">還沒有。自動化、應用連接和 MCP 服務拿到的權限會列在這裡，隨時可以收回。</p></${Section}>`;
   return html`<${Section} title="已經允許出去的" note="點開看細節，一項一項收回"><ul class="ag-grs">
     ${flows.map((f) => html`<${Grant} key=${f.id} icon=${f.icon || 'workflow'} title=${titleOf(f)} sub=${`自動化${f.enabled ? '，啟用中' : '，暫停中'}`} items=${f.granted.map(permInfo)} open=${open === f.id} onToggle=${open2(f.id)} to=${'#/flow/edit/' + f.id} onDrop=${(p) => { revokeFlow(f, [p.id]); toast(`「${titleOf(f)}」少了「${p.name}」，已先暫停`, { undo: true }); }} onAll=${() => { revokeFlow(f); toast(`「${titleOf(f)}」的權限全部收回，已暫停`, { undo: true }); }} />`)}
-    ${conns.map(({ c, items }) => html`<${Grant} key=${c.id} icon="plug" title=${c.name} sub=${`第三方連接・${C.serviceOf(c.service)?.name || c.service}`} items=${items} open=${open === c.id} onToggle=${open2(c.id)} to=${'#/agents/connect/' + c.id} onDrop=${(p) => setConn(c, c.allow.filter((x) => x !== p.id))} onAll=${() => setConn(c, [])} />`)}
+    ${conns.map(({ c, items }) => html`<${Grant} key=${c.id} icon="plug" title=${c.name} sub=${`應用連接・${C.serviceOf(c.service)?.name || c.service}`} items=${items} open=${open === c.id} onToggle=${open2(c.id)} to=${'#/agents/connect/' + c.id} onDrop=${(p) => setConn(c, c.allow.filter((x) => x !== p.id))} onAll=${() => setConn(c, [])} />`)}
     ${mcpOn.length > 0 && html`<${Grant} icon="blocks" title="MCP 服務" sub=${`${M.servers.length} 台共用這組權限`} items=${mcpOn.map((p) => ({ id: p.k, name: p.n, desc: p.d, icon: p.risk ? 'shield-alert' : 'check' }))} open=${open === 'mcp'} onToggle=${open2('mcp')} to="#/agents/mcp" onDrop=${(p) => setMcp(p.id)} onAll=${() => mcpOn.forEach((p) => setMcp(p.k))} />`}</ul></${Section}>`;
 }
 // 一鍵收回：先列出會發生什麼，再一次做完
 async function revokeAll() {
   const flows = flowGrants(), C = await loadConnect().catch(() => null), list = C?.connections.peek() || [], w = window.WMCP;
-  if (!(await confirm({ title: '收回所有權限？', text: [`六類動作改回一開始的樣子，修改、刪除、分享、外部連線都先問你`, '拿掉所有例外', flows.length && `${flows.length} 條自動化暫停，要重新允許才能跑`, list.length && `${list.length} 個第三方連接什麼都不能做，直到你重新打開`, w && '所有 MCP 工具停下來'].filter(Boolean).join('；') + '。內容和連線設定都會留著。', ok: '全部收回', danger: true }))) return;
+  if (!(await confirm({ title: '收回所有權限？', text: [`六類動作改回一開始的樣子，修改、刪除、分享、外部連線都先問你`, '拿掉所有例外', flows.length && `${flows.length} 條自動化暫停，要重新允許才能跑`, list.length && `${list.length} 個應用連接什麼都不能做，直到你重新打開`, w && '所有 MCP 工具停下來'].filter(Boolean).join('；') + '。內容和連線設定都會留著。', ok: '全部收回', danger: true }))) return;
   store.tx('收回所有自動化的權限', () => flows.forEach((f) => revokeFlow(f))); settings.set('perm.class', {}); settings.set('perm.tool', {}); settings.set('perm.space', {});
   for (const c of list) await C.updateConnection(c.id, { allow: [] }).catch(fail);
   if (w) { w.PERMS.forEach((p) => w.setPerm(p.k, false)); w.stop(true); syncTools(); }

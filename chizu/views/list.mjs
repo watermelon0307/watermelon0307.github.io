@@ -7,6 +7,7 @@ import { shownFields } from './source.mjs';
 import { Value, Meta } from './cell.mjs';
 import { layoutRows, useRows } from './virtual.mjs';
 import { GroupHead, foldGroup } from './parts.mjs';
+const NONE = [];                                                                    // 每次都給同一個空陣列，不然捲一格就會把整份版面重算一次
 
 const COL = { select: 104, status: 104, multi: 170, tags: 170, date: 112, daterange: 170, person: 120, relation: 150, progress: 120, rating: 100, number: 84, currency: 100, percent: 72, check: 40, url: 150, email: 170, longtext: 200, image: 72, file: 120 };
 /** 這種資料能不能直接打勾：待辦和有「完成」狀態或核取方塊的資料庫 */
@@ -15,7 +16,7 @@ export function tickOf(source) {
   const f = source.fields.find((x) => x.type === 'check' && !x.hidden); return f ? { field: f.id, on: (it) => source.get(it, f.id) === true, set: (it, v) => source.set([it.id], f.id, v) } : null;
 }
 export default function ListView({ source, view, items, groups, patch, selection, select, open, create, readonly, narrow, auto, empty }) {
-  const box = useRef(), tick = useMemo(() => tickOf(source), [source]), fields = shownFields(source, view).filter((f) => !(tick && (f.id === tick.field || (f.id === source.stateField?.id && narrow)))), folded = view.opts?.folded || [], small = items.length <= 200, canAdd = !readonly && !!source.create, picking = selection.size > 0, h = narrow && fields.length ? 58 : view.opts?.size === 's' ? 38 : 46;
+  const box = useRef(), tick = useMemo(() => tickOf(source), [source]), fields = shownFields(source, view).filter((f) => !(tick && (f.id === tick.field || (f.id === source.stateField?.id && narrow)))), folded = view.opts?.folded || NONE, small = items.length <= 200, canAdd = !readonly && !!source.create, picking = selection.size > 0, h = narrow && fields.length ? 58 : view.opts?.size === 's' ? 38 : 46;
   const lay = useMemo(() => layoutRows({ items, groups, folded, h, gh: 48, ah: 46, add: canAdd, gap: 8 }), [items, groups, folded, h, canAdd]), rows = useRows(box, lay), sorted = view.sort?.length > 0;
   const values = (g) => (g && !g.none && g.value !== null && g.value !== undefined ? { [view.group]: g.value } : {}), add = (g) => { const o = create(values(g), { after: g?.items.at(-1)?.id }); if (o) open(o); };
   useSort(box, { disabled: readonly || !small || picking, onSort: ({ id, from, to, index }) => { const real = id.split('|').at(-1), dest = groups.find((g) => 'l' + g.id === to), src = groups.find((g) => 'l' + g.id === from), list = (dest?.items || items).filter((o) => o.id !== real), item = source.item(real), change = dest && src && dest !== src && !dest.fixed ? { [view.group]: regroupValue(source, item, view.group, src, dest) } : null; if (dest?.fixed) return; const o = sorted ? {} : list[index] ? { before: list[index].id } : list.length ? { after: list.at(-1).id } : {}; if (change || !sorted) source.move([real], { ...o, values: change }); } });

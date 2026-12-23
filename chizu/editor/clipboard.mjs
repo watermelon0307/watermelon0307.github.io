@@ -51,7 +51,7 @@ function cutWhole(s) {
 }
 // 手機上選了整塊之後的「複製內容」：讓瀏覽器送一次 copy 事件，走跟 ⌘C 一樣的路
 export function copyPicked(s, ids) {
-  s.pick(ids, { quiet: true });
+  s.pick(ids, { focus: true, quiet: true });
   const ok = document.execCommand('copy');
   if (s.opts.touch) s.pick(ids, { focus: false, quiet: true });
   toast(ok ? '已複製' : '複製不了，請改用長按選字', { icon: 'copy' });
@@ -126,7 +126,9 @@ export function plainBlocks(text) {
 const MD = [/^#{1,6} \S/m, /^\s*[-*+] (?:\[[ xX]\] )?\S/m, /^\s*\d{1,3}[.)] \S.*\n\s*\d{1,3}[.)] \S/m, /^(?:```|~~~)/m, /^> ?\S/m, /^\|.+\|\s*\n\|?\s*:?-{2,}/m, /\*\*[^\s*][^*\n]*\*\*/, /(?:^|[^`])`[^`\n]+`/, /\[[^\]\n]+\]\([^)\s]+\)/, /\[\[[^\]\n]+\]\]/, /^\$\$/m, /~~[^~\n]+~~/, /==[^=\n]+==/];
 export const looksMarkdown = (text) => MD.some((re) => re.test(text));
 // 有些程式的「網頁格式」只是把純文字包一層，照純文字處理比較準
-const looksPlain = (html) => !/<(?:h[1-6]|ul|ol|li|table|a|img|b|strong|i|em|u|s|del|code|pre|blockquote|hr|input|mark|sub|sup)\b/i.test(html) && !/font-weight:\s*(?:bold|[6-9]00)|font-style:\s*italic|text-decoration[^;"]*(?:underline|line-through)|background-color:\s*(?!transparent|rgba?\(\s*(?:0,\s*0,\s*0,\s*0|255,\s*255,\s*255))/i.test(html);
+const TAGGED = /<(?:h[1-6]|ul|ol|li|table|a|img|b|strong|i|em|u|s|del|code|pre|blockquote|hr|input|mark|sub|sup)\b/i;
+const STYLED = /font-weight:\s*(?:bold|[6-9]00)|font-style:\s*italic|text-decoration[^;"]*(?:underline|line-through)|background-color:\s*(?!transparent|rgba?\(\s*(?:0,\s*0,\s*0,\s*0|255,\s*255,\s*255))/i;
+const looksPlain = (html) => !TAGGED.test(html) && !STYLED.test(html);
 const onlyPicture = (html) => { const body = html.replace(/<!--[\s\S]*?-->|<(?:style|script|head|title)[\s\S]*?<\/(?:style|script|head|title)>/gi, ''); return (body.match(/<img\b/gi) || []).length === 1 && !body.replace(/<[^>]+>/g, '').replace(/&nbsp;|\s/g, ''); };
 
 // 從程式編輯器複製的多行程式碼

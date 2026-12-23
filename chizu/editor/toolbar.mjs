@@ -147,7 +147,7 @@ function formatKeys(s, some, back) {
     ${!single && some && html`<i /><${B} n="sparkles" label="請芝芝" run=${(e) => more(s, e, askItems(s))} />`}`;
 }
 // 選了整塊
-const blockKeys = (s) => html`<${B} n="ellipsis" label="這一塊的選單" run=${() => openBlockMenu(s)} />
+const blockKeys = (s) => html`<span class="ed-key-t">選了 ${s.targets().length} 塊</span><${B} n="ellipsis" label="這一塊的選單" run=${() => openBlockMenu(s)} />
   <${B} n="copy-plus" label="複製一份" run=${() => duplicate(s)} />
   <${B} n="arrow-up" label="往上搬" run=${() => move(s, -1)} />
   <${B} n="arrow-down" label="往下搬" run=${() => move(s, 1)} />

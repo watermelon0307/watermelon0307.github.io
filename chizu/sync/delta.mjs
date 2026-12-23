@@ -1,7 +1,7 @@
 // 一筆改動長什麼樣子、怎麼疊上去。純函式：同樣的底稿加上同樣的一串改動，每台裝置算出來都一樣，所以不必互相覆蓋。
 //   change = { id, kind, u（改的時間）, v（第幾次改）, set:{ 欄位:新的 }, was:{ 欄位:原本的 }, gone:[拿掉的欄位], new?, kill?（永久刪除） }
 //            d（哪台裝置）n（第幾個變更檔）at（先後）i（檔案裡第幾筆）k（寫的時候看過別台到第幾個） 由 engine 補上
-//   row    = { id, b（底稿的樣子）, c:[底稿之後的改動], s（現在的樣子，null＝已永久刪除）, dk（底稿裡是誰刪的） }
+//   row    = { id, b（底稿的樣子）, c:[底稿之後的改動], s（現在的樣子，null＝已永久刪除）, dk（底稿裡是誰刪的）, ek（底稿裡最後一次是誰改的） }
 import { canonical } from '../text/diff.mjs';
 import { merge3 } from '../text/merge.mjs';
 
@@ -70,7 +70,10 @@ export function mergeObject(was, a, b, clash = []) {
   const out = byKey(was || {}, strip(a), strip(b), '', clash);
   if (a.createdAt && b.createdAt) { out.createdAt = a.createdAt < b.createdAt ? a.createdAt : b.createdAt; drop(clash, 'createdAt'); }
   drop(clash, 'source');
-  if (!a.deletedAt !== !b.deletedAt && !was?.deletedAt) { out.deletedAt = null; drop(clash, 'deletedAt'); }          // 一邊刪、一邊還在：留著
+  if (!a.deletedAt !== !b.deletedAt && !was?.deletedAt) {                              // 一邊刪、一邊還在改：留著，記下來讓人再決定一次
+    const live = a.deletedAt ? b : a, d = was && diff(was, live);
+    if (!was || (d && (d.gone || Object.keys(d.set).some((k) => k !== 'deletedAt')))) { out.deletedAt = null; if (was) clash.push({ path: 'deletedAt', was: null, a: a.deletedAt || null, b: b.deletedAt || null }); }
+  }
   return { ...pickNoise(a, b), ...out };
 }
 const drop = (list, path) => { const i = list.findIndex((c) => c.path === path); if (i >= 0) list.splice(i, 1); };
@@ -84,7 +87,7 @@ const knew = (c, m) => (c.d === m.d ? c.n > m.n || (c.n === m.n && c.i > m.i) : 
 const matters = (c) => c.new || Object.keys(c.set || {}).some((k) => k !== 'deletedAt') || c.gone?.length > 0;
 /** row → { s, clashes:[{ path, was, a, b, from, to }], lost }。lost＝有人改了已經永久刪除的東西，但原本的內容已經不在底稿裡 */
 export function fold(row) {
-  const clashes = [], by = {}, edits = [];
+  const clashes = [], by = {}, edits = row.ek ? [row.ek] : [];
   let s = row.b ? { ...row.b } : null, dead = row.dk || null, last = null, lost = false;
   for (const c of row.c) {
     const found = [];
@@ -98,7 +101,7 @@ export function fold(row) {
       if (!last) { lost = true; continue; }
       s = { ...last }; clashes.push({ path: 'deletedAt', was: null, a: dead?.u || null, b: null, from: dead, to: c }); dead = null;
     }
-    if (!s) { if (row.kind === 'conflict' && dead) continue; s = { ...c.set }; dead = null; lost = false; for (const k of Object.keys(s)) by[k] = c; }
+    if (!s) { if (row.kind === 'conflict' && dead) continue; s = { ...c.set }; dead = c.set.deletedAt ? c : null; lost = false; for (const k of Object.keys(s)) by[k] = c; }
     else {
       for (const [k, v] of Object.entries(c.set || {})) { if (k === 'deletedAt') continue; const before = s[k]; if (c.new && (k === 'createdAt' || k === 'source')) continue; s[k] = mergeValue(c.was?.[k], before, v, k, found); if (!same(s[k], before)) { if (!found.length || found.at(-1).path.split('.')[0] !== k) by[k] = c; } }
       for (const k of c.gone || []) if (same(s[k], c.was?.[k])) delete s[k];
@@ -109,7 +112,8 @@ export function fold(row) {
     s.updatedAt = later(s.updatedAt, c.u); if (typeof s.version !== 'string') s.version = Math.max(s.version || 1, c.v || 1);
     if (matters(c)) edits.push(c);
   }
-  return { s, clashes, lost, dk: s?.deletedAt || !s ? dead && { d: dead.d, n: dead.n, i: dead.i } : null };
+  const mark = (c) => c && { d: c.d, n: c.n, i: c.i, at: c.at };
+  return { s, clashes, lost, dk: s && !s.deletedAt ? null : mark(dead), ek: mark(edits.at(-1)) };
 }
 // 丟進垃圾桶碰到另一台的修改：留著修改，並記下來讓人再決定一次
 function trash(s, c, { edits, dead, clashes }) {

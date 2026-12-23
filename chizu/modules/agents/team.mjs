@@ -63,8 +63,8 @@ export default function TeamPage({ route, base = '#/agents' }) {
   const copy = () => { const { title, desc, icon, mode, perms, limits, roles, sample } = structuredClone(t); return { title, desc, icon, mode, perms, limits, roles, sample }; };
   const flow = async () => {
     try {
-      const [{ blankFlow, addNode }] = await Promise.all([import('../../flow/index.mjs'), import('../../flow/nodes/index.mjs')]), roles = t.roles.filter((r) => !r.off).map((r) => r.role);
-      const r = addNode(blankFlow({ title: t.title, icon: t.icon || 'users-three' }), 'ai.team', { name: `交給「${t.title}」`, params: { goal: t.sample || '', roles, mode: t.mode === 'lead' ? 'lead' : 'order', perms: t.perms.filter((p) => ['read', 'create', 'update', 'external'].includes(p)), maxCost: t.limits?.coins ?? 500 } });
+      const [{ blankFlow, addNode }] = await Promise.all([import('../../flow/index.mjs'), import('../../flow/nodes/index.mjs')]);
+      const r = addNode(blankFlow({ title: t.title, icon: t.icon || 'users-three' }), 'ai.team', { name: `交給「${t.title}」`, params: { goal: t.sample || '', teamId: id, maxCost: t.limits?.coins ?? 500 } });
       const o = store.create('flow', r.flow, { label: `用「${t.title}」做自動化` }); pane.go('#/flow/edit/' + o.id); toast('做成自動化了，設定什麼時候開始就能用', { undo: true });
     } catch (e) { fail(e); }
   };

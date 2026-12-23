@@ -90,6 +90,7 @@ button.ed-mk { cursor: pointer; }
 .ed-top { position: sticky; z-index: 6; top: 0; display: flex; align-items: center; gap: 1px; margin: 0 0 14px; padding: 6px 0; overflow-x: auto; scrollbar-width: none; background: var(--ed-top, var(--bg)); border-bottom: 1px solid var(--line-2); } .ed-top::-webkit-scrollbar { display: none; } .ed-top > .ed-bt:first-child { margin-left: -6px; } .ed-top .ed-bt[aria-label="插入"] { flex-direction: row; --ic: 17px; padding: 0 10px 0 7px; }
 .ed-key { position: fixed; z-index: 84; left: 0; right: 0; display: flex; align-items: center; padding-bottom: var(--safe-b); background: var(--raised); border-top: 1px solid var(--line-2); transition: opacity var(--t-fast); } .ed-key.is-wait { opacity: 0; }
 .ed-key-s { flex: 1; min-width: 0; display: flex; align-items: center; height: 48px; padding: 0 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .ed-key-s::-webkit-scrollbar { display: none; } .ed-key .ed-bt { width: 44px; height: 44px; --ic: 21px; } .ed-key .ed-bt.is-end { width: 52px; height: 48px; border-radius: 0; border-left: 1px solid var(--line-2); }
+ .ed-key-t { flex: none; padding: 0 8px 0 12px; font-size: var(--fs-s); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* 面板 */
 .ed-panel { display: grid; gap: 12px; padding: 14px; } .ed-panel footer { display: flex; align-items: center; gap: 8px; } .ed-panel footer > i { flex: 1; } .ed-panel > .ed-list { margin: -4px -6px; padding: 0; } .ed-hint { font-size: var(--fs-s); color: var(--ink-3); }

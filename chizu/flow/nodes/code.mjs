@@ -1,7 +1,7 @@
 // 自訂程式：在隔離的環境裡跑一段 JavaScript，沒有網路，碰不到芝芝的資料。
 import { defineNode } from '../registry.mjs';
 import { parseDep } from '../model.mjs';
-import { clampNum, clip, fail, toText } from './util.mjs';
+import { clampNum, clip, fail, stopped, toText } from './util.mjs';
 
 const START = `// input 裡是前面每一步的結果，用步驟代號拿，例如 input.today.events
 // 最後 return 的東西會交給後面的步驟
@@ -17,13 +17,14 @@ export function upstreamInput(ctx) {
 /** 沙盒的錯誤換成看得懂的話，帶上第幾行 */
 export function codeError(e = {}, logs = []) {
   const where = e.line ? `第 ${e.line} 行` : '', m = String(e.message || '沒有說明').replace(/^(?:Uncaught )?(?:\w*Error: )/, '');
-  const why = e.kind === 'timeout' ? m : /is not defined/.test(m) ? `${where}用到了不存在的名稱：${m.replace(/ is not defined.*/, '')}` : /Cannot read propert/.test(m) ? `${where}要讀的東西是空的（${m}）。可以用 ?. 或先檢查有沒有資料。` : /fetch|XMLHttpRequest|connect-src/i.test(m) ? '這裡面不能連網路，請改用「呼叫網址」。' : `${where ? where + '：' : ''}${m}`;
+  // 沙盒給的 text 已經是白話、也帶了第幾行；只有連網路這一種，這裡才知道該改用哪個步驟
+  const why = /fetch|XMLHttpRequest|connect-src/i.test(m) ? '這裡面不能連網路，請改用「呼叫網址」。' : e.text ? String(e.text).replace(/。$/, '') : e.kind === 'timeout' ? m : /is not defined/.test(m) ? `${where}用到了不存在的名稱：${m.replace(/ is not defined.*/, '')}` : /Cannot read propert/.test(m) ? `${where}要讀的東西是空的（${m}）。可以用 ?. 或先檢查有沒有資料。` : `${where ? where + '：' : ''}${m}`;
   return fail(`程式沒有跑完：${why}`, 'code', { line: e.line || null, column: e.column || null, kind: e.kind || '', logs });
 }
 /** 在沙盒裡跑一段程式，把 console 的內容寫進執行紀錄。回傳 { value, logs } */
 export async function runCode(ctx, code, { input, seconds = 10, api = {} }) {
   if (!String(code || '').trim()) throw fail('還沒有寫程式。'); const { runSandboxed } = await import('../../core/sandbox.mjs');
-  const r = await runSandboxed(code, { input, timeout: clampNum(seconds, 10, 1, 120) * 1000, api }); for (const l of r.logs || []) ctx.log?.(clip(l.text, 2000), l.level === 'error' ? 'error' : l.level === 'warn' ? 'warn' : 'info');
+  const r = await runSandboxed(code, { input, timeout: clampNum(seconds, 10, 1, 120) * 1000, api, signal: ctx.signal }); stopped(ctx.signal); for (const l of r.logs || []) ctx.log?.(clip(l.text, 2000), l.level === 'error' ? 'error' : l.level === 'warn' ? 'warn' : 'info');
   if (!r.ok) throw codeError(r.error, r.logs); return { value: r.value === undefined ? null : r.value, logs: (r.logs || []).map((l) => l.text) };
 }
 defineNode({

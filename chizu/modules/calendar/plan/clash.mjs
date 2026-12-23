@@ -1,0 +1,37 @@
+// 撞到時的畫面：撞到誰、三個替代時間與理由。表單裡是 <ClashLine>，拖曳時是 askConflict()。
+import { html, useMemo } from '../../../core/lib.mjs';
+import { Icon, Btn, Chip, dialog, cx } from '../../../core/ui.mjs';
+import { titleOf } from '../../../core/registry.mjs';
+import { clashOf, placesFor, placesForSeries, settle, fullness } from './check.mjs';
+import { sayDay, saySpan, localDay } from '../create/words.mjs';
+import { lengthOf } from '../create/draft.mjs';
+
+const more = (list, max) => (list.length > max ? ` 等 ${list.length} 個` : '');
+export function hitText(hits, checked) {
+  const names = [...new Set(hits.map((h) => `「${h.title}」`))]; if (checked > 1) return `接下來 ${checked} 次裡有 ${new Set(hits.map((h) => h.date)).size} 次撞到${names.slice(0, 2).join('、')}${more(names, 2)}`;
+  const h = hits[0]; return hits.length > 1 ? `撞到${names.slice(0, 3).join('、')}${more(names, 3)}` : h.kind === 'tight' ? `和「${h.title}」中間太趕` : `和「${h.title}」重疊 ${h.minutes} 分鐘`;
+}
+// 一格一個時間：上面時刻，下面理由
+export const Places = ({ list, onPick, value, day }) => html`<div class="cm-times" role="group" aria-label="可以改到的時間">${list.map((p) => html`<button type="button" key=${p.startAt} class=${cx(value === p.startAt && 'is-on')} onClick=${() => onPick(p)}><b>${p.series || p.date === day ? '' : html`<i>${sayDay(p.date)}</i>`}${p.start} – ${p.end}</b><small>${p.why}</small></button>`)}</div>`;
+
+export function ClashLine({ form: f, set, exclude }) {
+  const sign = [f.date, f.start, f.end, f.endDate, f.allDay, f.busy, f.conflict, JSON.stringify(f.recurrence), JSON.stringify(f.constraints)].join('|');
+  const r = useMemo(() => { if (!f.date || !f.start || f.allDay) return null; const c = clashOf(f, { exclude }); if (!c.hits.length) return { ...c, full: fullness(f.date, lengthOf(f) || 0) }; return { ...c, places: f.recurrence ? placesForSeries(f, { exclude }) : placesFor(f, { exclude }), settled: f.conflict === 'find_free' || f.conflict === 'skip' ? settle(f) : null }; }, [sign]);
+  if (!r) return null; const pick = (p) => set({ date: p.series ? f.date : p.date, start: p.start, end: p.end, conflict: 'ask' });
+  if (!r.hits.length) return html`<p class=${cx('cm-ok', r.full && 'is-full')}><${Icon} n=${r.full ? 'gauge' : 'circle-check'} />${r.full || (r.checked > 1 ? `接下來 ${r.checked} 次都有空` : '這段時間是空的')}</p>`;
+  const m = r.settled?.moved || [], h = r.hits[0];
+  return html`<section class="cm-clash" aria-live="polite"><p><${Icon} n="triangle-alert" /><span><b>${hitText(r.hits, r.checked)}</b>${r.checked === 1 && html`<small>${h.span}</small>`}</span></p>
+    ${f.conflict === 'keep' ? html`<p class="cm-then">照你說的，還是排在這裡。</p>`
+    : m.length ? html`<p class="cm-then">${f.recurrence ? `撞到的那幾次會改到：${m.slice(0, 3).map((x) => `${sayDay(x.to.date, { plain: true })} ${x.to.start}`).join('、')}${more(m, 3)}` : `會改到 ${m[0].to.date === f.date ? '' : sayDay(m[0].to.date) + ' '}${m[0].to.start} – ${m[0].to.end}`}</p>`
+    : f.conflict === 'skip' ? html`<p class="cm-then">${f.recurrence ? '撞到的那幾次會跳過。' : '這一件會先不建立。'}</p>` : ''}
+    ${f.conflict === 'ask' && r.places.length > 0 && html`<${Places} list=${r.places} day=${f.date} onPick=${pick} />`}
+    <footer>${f.conflict !== 'ask' && html`<${Chip} onClick=${() => set({ conflict: 'ask' })}>看其他時間</${Chip}>`}${f.recurrence && f.conflict !== 'find_free' && html`<${Chip} onClick=${() => set({ conflict: 'find_free' })}>只改撞到的那幾次</${Chip}>`}${f.recurrence && f.conflict !== 'skip' && html`<${Chip} onClick=${() => set({ conflict: 'skip' })}>跳過那幾次</${Chip}>`}${f.conflict !== 'keep' && html`<${Chip} onClick=${() => set({ conflict: 'keep' })}>照樣排這裡</${Chip}>`}</footer></section>`;
+}
+
+// 拖到有事的時間：先問要放哪裡。沒撞到就直接回 {}；null＝放回原位
+export async function askConflict(ev, { exclude } = {}) {
+  const c = clashOf(ev, { exclude }); if (!c.hits.length) return {}; const day = localDay(ev.startAt), list = ev.recurrence ? placesForSeries(ev, { exclude }) : placesFor(ev, { exclude });
+  return (await dialog(({ close }) => html`<div class="cm-ask"><h3>${hitText(c.hits, c.checked)}</h3><p>「${titleOf(ev)}」要放在哪裡？</p>
+    ${list.length > 0 && html`<div class="cm-pick">${list.map((p) => html`<button type="button" key=${p.startAt} onClick=${() => close(p)}><b>${p.date === day ? '' : sayDay(p.date) + ' '}${p.start} – ${p.end}</b><small>${p.why}</small></button>`)}</div>`}
+    <footer><${Btn} kind="plain" onClick=${() => close(null)}>放回原位</${Btn}><${Btn} onClick=${() => close({})} data-auto>還是放 ${saySpan(ev.startAt, ev.endAt)}</${Btn}></footer></div>`, { bare: true, title: '撞到其他日程' }).done) || null;
+}

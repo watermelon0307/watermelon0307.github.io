@@ -1,9 +1,8 @@
 // 搬移區塊：算出放在哪裡、縮幾層，畫出那條線，靠近邊緣時自動捲動。
 import * as M from './model.mjs';
-import { blockName, isTextType } from './registry.mjs';
+import { blockName, blockType, isTextType } from './registry.mjs';
 import { readableOf } from './inline.mjs';
 import { make, iconEl } from './dom.mjs';
-import { blockType } from './registry.mjs';
 
 const STEP = 24, NEST = new Set(['bullet', 'numbered', 'checkbox', 'toggle', 'quote', 'callout']);
 
@@ -21,8 +20,12 @@ function spotAt(s, y, want, moving) {
   const box = row.getBoundingClientRect(), k = list.indexOf(row._b) + (y > (box.top + box.bottom) / 2 ? 1 : 0), prev = list[k - 1], next = list[k];
   const most = prev ? (prev.indent || 0) + (NEST.has(prev.type) && !s.isFolded(prev) ? 1 : 0) : 0, least = Math.min(most, next?.indent || 0);
   const i = prev ? M.indexOf(s.doc, prev.id) : -1, to = prev ? (s.isFolded(prev) ? M.foldEnd(s.doc, i) : i + 1) : 0;
-  const edge = (r, side) => s.rows.get(r.id).getBoundingClientRect()[side];
-  return { to, indent: Math.max(least, Math.min(most, want)), line: prev && next ? (edge(prev, 'bottom') + edge(next, 'top')) / 2 : prev ? edge(prev, 'bottom') : edge(next, 'top') };
+  return { to, indent: Math.max(least, Math.min(most, want)), line: between(prev && s.rows.get(prev.id).getBoundingClientRect().bottom, next && s.rows.get(next.id).getBoundingClientRect().top, y) };
+}
+// 線畫在兩塊中間；中間隔著正在搬的那幾塊時，畫在靠手指的那一邊
+function between(above, under, y) {
+  if (above === undefined || under === undefined) return above ?? under;
+  return under - above < 40 ? (above + under) / 2 : y - above < under - y ? above : under;
 }
 function drawLine(s, spot) {
   const wrap = s.root.parentElement;

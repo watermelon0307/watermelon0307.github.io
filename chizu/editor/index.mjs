@@ -92,7 +92,8 @@ function Editor({ blocks, single = false, readOnly = false, checkable = true, to
     ${s && !single && toolbar === 'top' && !readOnly && !isTouch.value && html`<${TopBar} s=${s} />`}
     ${s && !single && html`<${FindBar} s=${s} />`}
     ${s && html`<${Shades} s=${s} />`}
-    <div class="ed-body" ref=${root} contenteditable=${readOnly ? 'false' : 'true'} role=${readOnly ? undefined : 'textbox'} aria-multiline=${readOnly ? undefined : String(!opts.singleLine)} aria-label=${label || (readOnly ? undefined : '內文')} data-own-undo="" autocapitalize="sentences" enterkeyhint=${opts.singleLine ? 'done' : undefined} />
+    <div class="ed-body" ref=${root} contenteditable=${readOnly ? 'false' : 'true'} data-own-undo="" autocapitalize="sentences" enterkeyhint=${opts.singleLine ? 'done' : undefined}
+      role=${readOnly ? undefined : 'textbox'} aria-multiline=${readOnly ? undefined : String(!opts.singleLine)} aria-label=${label || (readOnly ? undefined : '內文')} />
     ${!single && !readOnly && tail !== 0 && html`<div class="ed-tail" style=${{ height: typewriter ? '50vh' : (tail ?? (toolbar === 'none' ? 0 : 72)) + 'px' }} onMouseDown=${(e) => { e.preventDefault(); if (s) below(s); }} />`}
     ${s && !readOnly && html`<${Chrome} s=${s} />`}
     <span class="sr" ref=${live} role="status" aria-live="polite" /></div>`;

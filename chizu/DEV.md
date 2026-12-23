@@ -330,7 +330,7 @@ export default defineModule({
 
 全部從 `core/ui.mjs`（元件）與 `core/lib.mjs`（`html`、hooks、signals）拿，**先看有沒有現成的再自己寫**：
 
-- 版面 `<Page title note sub actions more tabs back foot wide flush>`、`<Duo list detail open>`（左清單右內容）、`<Tools items>`（放不下自動收進更多）、`useMore`（捲到底載入）。右上角「問芝芝」由 `Page` 自動放。
+- 版面 `<Page title note sub actions more tabs back foot wide flush>`、`<Duo list detail open>`（左清單右內容；窄的時候清單最少 268px，標題四個字以內）、`<Tools items>`（放不下自動收進更多）、`useMore`（捲到底載入）。右上角「問芝芝」由 `Page` 自動放。左右並排時，右邊那格的右上角有「放大、關閉」兩顆按鈕：`Page` 會自己讓開，自己畫的頂列要加 `padding-right: var(--pane-end, 0px)`。
 - 基本 `Icon Btn IconBtn Chip Dot Kbd Avatar Img Card Row List Section Empty Progress Ring Skeleton Spinner Note Tile Cat Brand Clamp Guard`。
 - 表單 `Toggle Check Options Radio Seg Slider Stepper Input Search Area Select Field EditText`。
 - 浮層 `sheet(({ close }) => html`…`, { title, sub, icon, size, side, actions })`（手機自動變成從底部升起）、`dialog confirm prompt alertBox menu(anchor, items) popover toast(text, { undo: true, icon }) lightbox`。
@@ -361,6 +361,7 @@ usePlace({ title: '正在看什麼', ids: [id], text: 選取的文字, apply: (n
 
 ## 9. 文字與無障礙
 
+- **繁體／簡體**：程式裡只寫繁體。使用者在「外觀 → 文字」選簡體時，畫面上的字由 `core/lang.mjs` 即時轉換，存起來的內容、輸入框、`contenteditable` 都不動。所以不要從畫面讀字回來存（`el.textContent` 可能已經是簡體），要讀就讀資料；真的不能換的字（原文對照、語言名稱、驗證碼）加 `data-no-hans`。
 - 用繁體中文、台灣用語，對使用者說「你」。先講結果，再講下一步。按鈕寫動作（「建立自動化」「放回收件箱」），不要「確定／提交」。
 - 不要驚嘆號堆氣氛、不要賣萌過頭；芝芝的語氣溫和、簡短，不催促、不評分使用者的生活。
 - 空狀態：一句話說這裡會有什麼＋一顆按鈕。錯誤：說發生什麼、可以怎麼辦。做不到的事照實說原因。
@@ -374,4 +375,5 @@ usePlace({ title: '正在看什麼', ids: [id], text: 選取的文字, apply: (n
 3. 用 `tools/chizu-test/shot.mjs` 截圖並**親眼看過**：手機 390×844 → 平板 820×1180 → 桌面 1440×900，白天與夜晚都要，另外看過一個其他主題（例如 `plain` 或 `glass`）。範例資料用 `--steps` 檔裡 `await page.evaluate(() => import('/chizu/core/samples.mjs').then((m) => m.addSamples()))` 放。
 4. 真的操作一遍：新增、修改、刪除、復原、空狀態、很長的標題、100 筆以上、鍵盤、觸控。
 5. 沒有 console 錯誤、沒有左右超出、沒有「即將推出」或按了沒反應的按鈕。做不到的功能照實寫，不要留假的。
-6. 回報：改了哪些檔、有哪些工具與路由、測試結果、**沒做到的與原因**、別人要接的介面。
+6. 發布前依序跑：`node tools/chizu-icons/build.mjs <node_modules>`（用了新圖示才要）→ `node tools/chizu-build/preload.mjs`（開機要用的檔案一次先下載，手機網路快一半）→ `solo.mjs` → `files.mjs`（離線清單）。每一支都能加 `--check` 只檢查有沒有過期。
+7. 回報：改了哪些檔、有哪些工具與路由、測試結果、**沒做到的與原因**、別人要接的介面。

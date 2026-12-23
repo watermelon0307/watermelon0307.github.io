@@ -361,7 +361,7 @@ export class Surface {
   }
 
   // 整塊選取。原生選取也一起蓋上去，⌘C 才會觸發複製；用手指點的（focus:false）不蓋，免得跳出鍵盤與系統的選字選單
-  pick(ids, { focus = true, quiet = false } = {}) {
+  pick(ids, { focus = !this.opts.touch || this.hasFocus(), quiet = false } = {}) {
     const list = ids.filter((id) => this.rows.has(id));
     if (!list.length) return;
     this.head = this.head && list.includes(this.head) ? this.head : list[list.length - 1];

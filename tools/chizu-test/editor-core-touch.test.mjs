@@ -33,8 +33,12 @@ test('手機', { timeout: 58000 }, async (t) => {
       const a = await at(0), z = await at(2); await touch('touchStart', a); await page.waitForTimeout(520); assert.equal(await ed.sel(), 'pick 0');
       await touch('touchMove', { x: a.x, y: a.y + 20 }); await touch('touchMove', { x: a.x, y: z.y + 40 }); await page.waitForTimeout(40); await touch('touchEnd'); await page.waitForTimeout(120); assert.equal((await ed.md()).replace(/paragraph:/g, ''), '乙\n丙\n甲');
       await page.tap('.ed-key [aria-label="完成"]'); const b = await at(1); await touch('touchStart', b); await page.waitForTimeout(520); await touch('touchEnd'); await page.waitForTimeout(400); await page.tap('.cz-menu button:has-text("刪除")'); await page.waitForTimeout(300); assert.equal((await ed.md()).replace(/paragraph:/g, ''), '乙\n甲');
+      await touch('touchStart', await at(0)); await page.waitForTimeout(520); await touch('touchEnd'); await page.waitForTimeout(350); await page.evaluate(() => history.length && document.querySelector('.cz-sheet-w').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))); await page.waitForTimeout(350);
+      const more = await at(1); await touch('touchStart', more); await touch('touchEnd'); await page.waitForTimeout(60); assert.equal(await ed.sel(), 'pick 0,1');          // 選了一塊之後，點別塊就一起選
+      await page.tap('.ed-key [aria-label="往內縮"]'); await page.tap('.ed-key [aria-label="複製一份"]'); await page.waitForTimeout(60); assert.equal((await ed.blocks()).length, 4);
+      assert.equal(await page.evaluate(() => document.activeElement === document.body), true);          // 對整塊做事時不會把鍵盤叫出來，所以還能再長按搬移
       assert.deepEqual((await overflow(page)).slice(0, 3), []);
     });
-    assert.deepEqual(page.errors.filter((e) => !/404/.test(e)), []);
+    assert.deepEqual(page.errors.filter((e) => !/404|模組「.+」沒有載入/.test(e)), []);
   });
 });

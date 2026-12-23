@@ -15,7 +15,7 @@ const mentions = (v, name) => (typeof v === 'string' ? v === name || v.includes(
 /** 誰在用這把鑰匙 → [{ icon, title, sub, to }] */
 export function usersOf(name, base = '#/agents') {
   return [...providers().filter((p) => p.secret === name).map((p) => ({ icon: 'brain', title: p.name, sub: '模型', to: base + '/models' })),
-    ...connections.value.filter((c) => Object.values(c.secrets || {}).includes(name)).map((c) => ({ icon: 'plug', title: c.name, sub: '第三方連接', to: base + '/connect/' + c.id })),
+    ...connections.value.filter((c) => Object.values(c.secrets || {}).includes(name)).map((c) => ({ icon: 'plug', title: c.name, sub: '應用連接', to: base + '/connect/' + c.id })),
     ...store.all('flow').filter((f) => mentions(f.trigger, name) || (f.nodes || []).some((n) => mentions(n.params, name)) || mentions(f.variables, name)).map((f) => ({ icon: 'workflow', title: titleOf(f), sub: '自動化', to: '#/flow/edit/' + f.id }))];
 }
 const hostList = (t) => [...new Set(String(t || '').split(/[\s,，、]+/).map((h) => h.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '')).filter(Boolean))];

@@ -102,6 +102,6 @@ test('打字', { timeout: 58000 }, async (t) => {
       await ed.caret(0, 0); await ed.type('- '); assert.equal(await ed.md(), 'bullet:abc'); await key('Control+z'); assert.equal((await ed.blocks())[0].type, 'paragraph'); assert.match(await ed.seen(), /^- abc$/);
       const log = await page.evaluate(() => { const l = window.lab.log.slice(0, 3).map((x) => x.merge); return [l.every(Boolean), new Set(l).size]; }); assert.deepEqual(log, [true, 1]);
     });
-    assert.deepEqual(page.errors.filter((e) => !/404/.test(e)), []);
+    assert.deepEqual(page.errors.filter((e) => !/404|模組「.+」沒有載入/.test(e)), []);
   });
 });

@@ -1,0 +1,4 @@
+// 常用時區：名稱照城市說。旅行模式、時區欄位、跨時區換算共用。
+export const ZONES = [['Asia/Taipei', '台北'], ['Asia/Tokyo', '東京'], ['Asia/Seoul', '首爾'], ['Asia/Shanghai', '上海、北京'], ['Asia/Hong_Kong', '香港'], ['Asia/Singapore', '新加坡'], ['Asia/Bangkok', '曼谷'], ['Asia/Ho_Chi_Minh', '胡志明市'], ['Asia/Manila', '馬尼拉'], ['Asia/Kolkata', '新德里'], ['Asia/Dubai', '杜拜'], ['Europe/Istanbul', '伊斯坦堡'], ['Europe/Paris', '巴黎、柏林'], ['Europe/London', '倫敦'], ['America/New_York', '紐約'], ['America/Chicago', '芝加哥'], ['America/Denver', '丹佛'], ['America/Los_Angeles', '洛杉磯'], ['America/Vancouver', '溫哥華'], ['America/Sao_Paulo', '聖保羅'], ['Pacific/Honolulu', '夏威夷'], ['Australia/Sydney', '雪梨'], ['Pacific/Auckland', '奧克蘭'], ['UTC', '世界標準時間']];
+export const zoneName = (tz) => ZONES.find(([z]) => z === tz)?.[1] || String(tz || '').split('/').pop().replace(/_/g, ' ');
+export const allZones = () => { try { return Intl.supportedValuesOf('timeZone'); } catch { return ZONES.map(([z]) => z); } };

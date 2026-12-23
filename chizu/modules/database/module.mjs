@@ -1,5 +1,5 @@
 // 資料庫：自己設計欄位、關聯與視圖。視圖本身在 views/，這裡是首頁、建立、匯入、備份與工具。
-import { defineModule, kindInfo, titleOf } from '../../core/registry.mjs';
+import { kindInfo, defineModule, titleOf } from '../../core/registry.mjs';
 import { store } from '../../core/store.mjs';
 import { go } from '../../core/router.mjs';
 import { dateOf } from '../../core/time.mjs';

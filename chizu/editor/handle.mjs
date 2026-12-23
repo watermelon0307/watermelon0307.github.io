@@ -4,7 +4,6 @@ import { make, iconEl } from './dom.mjs';
 import * as M from './model.mjs';
 import { liftBlocks, rowAtY } from './drag.mjs';
 import { openPopup } from './popups.mjs';
-import { isTextType } from './registry.mjs';
 
 export function bindHandle(s, wrap) {
   const box = make('div', 'ed-hd'), plus = button('plus', '在下面加一塊'), grip = button('grip-vertical', '按一下開選單，拖曳可以搬移');
@@ -94,7 +93,7 @@ function bindPress(s) {
     if (e.touches.length > 1 || !row || s.readOnly || s.opts.single || t.closest('.ed-body') !== s.root) return;
     if ((row._txt?.contains(t) && s.hasFocus()) || t.closest('input,textarea,video,audio,canvas,[data-live]')) return;
     const p = e.touches[0];
-    from = { x: p.clientX, y: p.clientY };
+    from = { x: p.clientX, y: p.clientY, id: row._b.id };
     timer = setTimeout(() => {
       timer = 0; moved = false; lifted = row._b.id;
       navigator.vibrate?.(10);
@@ -116,7 +115,7 @@ function bindPress(s) {
       drag?.done(e.type === 'touchcancel');
       if (!moved && e.type === 'touchend') s.opts.blockMenu?.(s.rows.get(lifted));
       setTimeout(() => { s.lifted = false; }, 50);
-    }
+    } else if (from && s.picked.peek() && e.type === 'touchend') { e.preventDefault(); togglePick(s, from.id); }
     drag = lifted = null;
     clear();
   };
@@ -127,4 +126,8 @@ function bindPress(s) {
   ];
   return () => { clear(); stops.forEach((f) => f()); };
 }
-export { isTextType };
+// 已經選了整塊時，點別塊就一起選，再點一下拿掉；要回去打字就按「完成」
+function togglePick(s, id) {
+  const now = s.picked.peek(), next = now.includes(id) ? now.filter((x) => x !== id) : s.doc.filter((b) => b.id === id || now.includes(b.id)).map((b) => b.id);
+  if (next.length) s.pick(next, { focus: false }); else { s.showPicks(null); s.tick.value++; }
+}

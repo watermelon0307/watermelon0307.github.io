@@ -59,7 +59,7 @@ export function defineCoreKinds() {
     { kind: 'card', name: '記憶卡', icon: 'cards', color: 'taro', linkable: false, route: (o) => `#/cards/${o.deckId}/${o.id}`, text: (o) => [o.front, o.back].join('\n'), defaults: { deckId: null, front: '', back: '', hint: '', due: null, srs: null, noteId: null } },
     { kind: 'journal', name: '手帳', icon: 'notebook', color: 'strawberry', route: (o) => '#/journal/' + (o.date || o.id), when: (o) => o.date, text: (o) => [o.title, ...(o.elements || []).map((e) => e.text || '')].filter(Boolean).join('\n'), defaults: { date: null, layout: 'plain', paper: 'plain', elements: [], mood: null } },
     // 健康紀錄：預設私密，芝芝、搜尋摘要、匯出都不碰
-    { kind: 'health', name: '健康紀錄', icon: 'heartbeat', private: true, linkable: false, route: () => '#/health', when: (o) => o.date, defaults: { type: 'water', date: null, value: null, note: '' } },
+    { kind: 'health', name: '健康紀錄', icon: 'heartbeat', private: true, linkable: false, recent: false, text: () => '', route: (o) => (o.type === 'visit' ? '#/health/visits/' + o.id : '#/health'), when: (o) => o.date, defaults: { type: 'water', date: null, value: null, note: '' } },
     { kind: 'expense', name: '收支', icon: 'receipt', color: 'matcha', route: (o) => '#/ledger/' + o.id, when: (o) => o.date, text: (o) => [o.title, o.shop, o.note, o.category].filter(Boolean).join('\n'), defaults: { type: 'out', amount: 0, currency: 'TWD', category: null, account: null, date: null, shop: '', note: '', receipt: null, projectId: null } }
   ].forEach((k) => defineKind({ shared: true, ...k }));
 }

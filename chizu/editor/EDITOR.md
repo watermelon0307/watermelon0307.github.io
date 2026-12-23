@@ -45,4 +45,7 @@ reviewEdit({ title, before, after })→Promise<blocks|null>     reviewText({ tit
 `surface.mjs` 編輯面（內容、選取、重畫）；`model.mjs` 區塊陣列的編輯動作與 `inline.mjs` 行內文字（都不碰畫面，可以在 Node 測）；`dom.mjs` 內容↔DOM；`history.mjs` 復原；`input` 打字與輸入法、`keys` 鍵盤、`pointer` 滑鼠、`clipboard` 剪貼簿、`handle`＋`drag` 把手與搬移、`popups` 打字叫出的小選單、`panels` 區塊選單與面板、`toolbar` 工具列、`find` 尋找、`ask` 請芝芝、`tasks` 轉成待辦與名稱同步、`open`＋`links` 連結。
 測試：`node --test tools/chizu-test/editor-core*.test.mjs`；`tools/chizu-test/editor-lab.mjs` 可以在任何測試裡放一個編輯器。
 
+手機：長按一塊會提起來（移動就搬、放開出選單），接著點別塊就一起選，按「完成」離開；鍵盤上方那一條在選了字、選了整塊時會換成對應的按鈕。
+放在面板（`sheet`）裡時，Esc 與 Tab 先給編輯器用（根節點的 `data-own-keys`，由 `core/ui/overlay.mjs` 認得），離開編輯器後再按 Esc 才關面板。
+
 輸入法組字時不要動 DOM：所有改動都走 `surface.apply` 或 `setRuns`，它們知道什麼時候可以畫。

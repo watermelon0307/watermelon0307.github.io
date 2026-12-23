@@ -55,7 +55,8 @@ export function openBlockMenu(s, anchor) {
   if (!ids.length) return undefined;
   const one = ids.length === 1 ? s.block(ids[0]) : null, locked = s.lockedIn(ids), keys = (k) => (s.opts.touch ? undefined : k), text = ids.every((id) => isTextType(s.block(id).type)), own = (one && !locked && blockType(one.type)?.menu?.(one, s.api)) || [];
   const canTurn = !locked && (text || (one && blockType(one.type)?.turnInto?.length)), at = anchor || s.rows.get(ids[0]), open = text && ids.some((id) => !s.block(id).taskId && !M.isBlank(s.block(id)));
-  if (!s.picked.peek()) s.pick(ids, { quiet: true, focus: !s.opts.touch });
+  const back = s.picked.peek() ? null : s.sel;                                 // 正在打字時打開的：沒選就關掉的話，游標回到原來的字
+  if (back) s.pick(ids, { quiet: true, focus: !s.opts.touch });
   return aside(s, menu(at, [
     ...own, own.length && '-',
     canTurn && { label: '轉換成', icon: 'repeat-2', sub: turnItems(s, ids) },
@@ -71,7 +72,7 @@ export function openBlockMenu(s, anchor) {
     { label: locked ? '解除鎖定' : '鎖定', icon: locked ? 'lock-open' : 'lock', run: () => setAll(s, ids, { locked: locked ? undefined : true }, locked ? '解除鎖定' : '鎖定') },
     '-',
     !locked && { label: '刪除', icon: 'trash-2', danger: true, run: () => removePicked(s) }
-  ], { title: one ? blockName(one) : `選了 ${ids.length} 塊`, width: 232 }));
+  ], { title: one ? blockName(one) : `選了 ${ids.length} 塊`, width: 232 })).then((chosen) => { if (!chosen && back && s.valid(back)) s.select(back, { reveal: false }); });
 }
 function setAll(s, ids, patch, label) {
   const set = new Set(ids);
@@ -86,11 +87,17 @@ async function copyLink(s, b) {
 export function colorPanel(s, anchor, { block } = {}) {
   const whole = block || !!s.picked.peek(), ids = s.targets(), one = s.block(ids[0]), rect = anchor?.getBoundingClientRect?.() || anchorOf(s);
   const now = whole ? { color: one?.color, bg: one?.bg } : { color: markNow(s, 'color'), bg: markNow(s, 'bg') };
-  const Dots = ({ name, k, close }) => html`<section class="ed-cl"><b>${name}</b><div role="group" aria-label=${name}>${[['', '不上色'], ...COLORS].map(([id, label]) => html`<button type="button" key=${id} title=${label} aria-label=${label} aria-pressed=${(now[k] || '') === id} class=${cx(id ? 't-' + id : 'is-none', k === 'bg' && 'is-bg', (now[k] || '') === id && 'is-on')} onClick=${() => close({ k, id })}>${k === 'color' ? 'A' : ''}</button>`)}</div></section>`;
-  return aside(s, popover(anchored(rect), ({ close }) => html`<div class="ed-panel"><${Dots} name="文字" k="color" close=${close} /><${Dots} name="底色" k="bg" close=${close} /></div>`, { width: 292 })).then((v) => {
+  const form = ({ close }) => html`<div class="ed-panel"><${Dots} name="文字" k="color" now=${now.color} close=${close} /><${Dots} name="底色" k="bg" now=${now.bg} close=${close} /></div>`;
+  return aside(s, popover(anchored(rect), form, { width: 292 })).then((v) => {
     if (!v) return;
     if (whole) setAll(s, ids, { [v.k]: v.id || undefined }, '換顏色'); else setMark(s, v.k, v.id || false);
   });
+}
+
+function Dots({ name, k, now = '', close }) {
+  const dot = ([id, label]) => html`<button type="button" key=${id} title=${label} aria-label=${label} aria-pressed=${now === id}
+    class=${cx(id ? 't-' + id : 'is-none', k === 'bg' && 'is-bg', now === id && 'is-on')} onClick=${() => close({ k, id })}>${k === 'color' ? 'A' : ''}</button>`;
+  return html`<section class="ed-cl"><b>${name}</b><div role="group" aria-label=${name}>${[['', '不上色'], ...COLORS].map(dot)}</div></section>`;
 }
 
 // ── 連結：貼網址，或找一篇筆記 ──
@@ -101,17 +108,27 @@ export function linkPanel(s, anchor) {
   const r = M.ordered(s.doc, s.sel);
   if (!r || r.i !== r.j || !isTextType(s.doc[r.i].type)) return toast('一次只能在同一段裡加連結');
   const here = linkHere(s), id = r.from.id, range = here || { id, from: r.from.off, to: r.to.off }, text = here ? '' : s.text();
-  return aside(s, popover(anchored(anchor?.getBoundingClientRect?.() || anchorOf(s)), ({ close }) => html`<${LinkForm} href=${here?.href} text=${text} close=${close} />`, { width: 340 })).then((v) => {
+  const at = anchored(anchor?.getBoundingClientRect?.() || anchorOf(s));
+  return aside(s, popover(at, ({ close }) => html`<${LinkForm} href=${here?.href} text=${text} close=${close} />`, { width: 340 })).then((v) => {
     if (!v) return;
-    if (v.object) { const runs = linkRuns(v.object, text), next = spliceRuns(s.runs(id), range.from, range.to, runs); s.setRuns(id, next, { sel: M.at(id, range.from + lenOf(runs)), label: '連到筆記', merge: null }); } else setLink(s, v.href, { ...range, text: range.to > range.from ? undefined : v.href.replace(/^(?:https?:\/\/|mailto:)/, '') });
+    if (!v.object) return void setLink(s, v.href, { ...range, text: range.to > range.from ? undefined : v.href.replace(/^(?:https?:\/\/|mailto:)/, '') });
+    const runs = linkRuns(v.object, text), next = spliceRuns(s.runs(id), range.from, range.to, runs);
+    s.setRuns(id, next, { sel: M.at(id, range.from + lenOf(runs)), label: '連到筆記', merge: null });
   });
 }
 function LinkForm({ href = '', text, close }) {
   const [v, set] = useState(href), [i, setI] = useState(0), el = useRef(), to = normalHref(v), notes = useMemo(() => (to || !v.trim() ? [] : quickFind(v, { kinds: ['note'], limit: 5 })), [v]);
   useEffect(() => { const t = setTimeout(() => { el.current?.focus(); el.current?.select(); }, 60); return () => clearTimeout(t); }, []);
   const go = () => { if (to) close({ href: to }); else if (notes[i]) close({ object: notes[i] }); else if (!v.trim() && href) close({ href: '' }); };
-  const key = (e) => { if (e.isComposing) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setI((n) => Math.max(0, Math.min(notes.length - 1, n + (e.key === 'ArrowDown' ? 1 : -1)))); } if (e.key === 'Enter') { e.preventDefault(); go(); } };
-  return html`<div class="ed-panel ed-lk"><label class="cz-in"><span class="sr">網址或筆記名稱</span><input ref=${el} value=${v} placeholder=${text ? '網址，或筆記名稱' : '貼上網址，或找一篇筆記'} inputmode="url" autocapitalize="off" autocomplete="off" spellcheck=${false} onInput=${(e) => { set(e.currentTarget.value); setI(0); }} onKeyDown=${key} /></label>
+  const key = (e) => {
+    if (e.isComposing) return;
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) { e.preventDefault(); setI((n) => Math.max(0, Math.min(notes.length - 1, n + step))); }
+    if (e.key === 'Enter') { e.preventDefault(); go(); }
+  };
+  return html`<div class="ed-panel ed-lk"><label class="cz-in"><span class="sr">網址或筆記名稱</span>
+      <input ref=${el} value=${v} placeholder=${text ? '網址，或筆記名稱' : '貼上網址，或找一篇筆記'} inputmode="url" autocapitalize="off" autocomplete="off" spellcheck=${false}
+        onInput=${(e) => { set(e.currentTarget.value); setI(0); }} onKeyDown=${key} /></label>
     ${notes.length > 0 && html`<div class="ed-list" role="listbox" aria-label="筆記">${notes.map((o, k) => html`<button type="button" key=${o.id} role="option" aria-selected=${k === i} class=${cx('ed-it', k === i && 'is-on')} onClick=${() => close({ object: o })}><${Icon} n="file-text" /><span>${titleOf(o)}</span></button>`)}</div>`}
     ${v.trim() && !to && !notes.length && html`<p class="ed-hint">找不到這篇筆記，也不像網址</p>`}
     <footer>${href && html`<${Btn} size="s" kind="plain" icon="unlink" onClick=${() => close({ href: '' })}>拿掉連結</${Btn}>`}<i></i><${Btn} size="s" kind="primary" disabled=${!to && !notes.length} onClick=${go}>${href ? '改好了' : '加上'}</${Btn}></footer></div>`;

@@ -34,7 +34,8 @@ test('選範圍複製、刪除、往下填滿', async () => {
 });
 test('一萬筆：捲動時只畫看得到的，最後一筆也到得了', async () => {
   const id = await make(Array.from({ length: 10000 }, (_, i) => ['第 ' + (i + 1) + ' 筆', i])); const n = await page.locator('.vw-tb-b .vw-tr[data-k]').count(); assert.ok(n < 80, '只畫 ' + n + ' 列');
-  // 別的測試同時在跑時會變慢，所以跑幾輪取最順的一輪；真的變慢的話每一輪都會慢
-  let ms = Infinity; for (let k = 0; k < 4 && ms >= 40; k++) ms = Math.min(ms, await page.evaluate(async (k) => { const s = document.querySelector('.vw-tb-s'), t = performance.now(); for (let i = 0; i < 40; i++) { s.scrollTop = 4000 + k * 9000 + i * 160; await new Promise((r) => requestAnimationFrame(r)); } return (performance.now() - t) / 40; }, k)); assert.ok(ms < 40, '每格 ' + ms.toFixed(1) + 'ms');
+  // 全機很忙的時候連空畫面都會掉格，所以和「不捲動」時的每格時間比；取幾輪裡最順的一輪
+  const frames = (from) => page.evaluate(async (from) => { const s = document.querySelector('.vw-tb-s'), t = performance.now(); for (let i = 0; i < 40; i++) { if (from) s.scrollTop = from + i * 160; await new Promise((r) => requestAnimationFrame(r)); } return (performance.now() - t) / 40; }, from);
+  let ms = Infinity, idle = 0; for (let k = 0; k < 4 && ms >= 40; k++) { idle = Math.max(idle, await frames(0)); ms = Math.min(ms, await frames(4000 + k * 9000)); } assert.ok(ms < Math.max(40, idle * 2.5), `每格 ${ms.toFixed(1)}ms，不捲動時 ${idle.toFixed(1)}ms`); console.log(`# 捲動每格 ${ms.toFixed(1)}ms，不捲動時 ${idle.toFixed(1)}ms`);
   await cell(0, 0).click(); await key('Control+End'); await wait(300); assert.ok(await page.getByText('第 10000 筆').count()); assert.ok(id); assert.deepEqual(page.errors, []);
 });

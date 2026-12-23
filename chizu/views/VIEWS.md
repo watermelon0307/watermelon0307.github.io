@@ -1,29 +1,54 @@
 # 視圖引擎：共用約定
 
-「同一份資料、多種呈現視圖」。資料庫、專案、筆記、收藏、衣櫃、創作資料……都用這一套；一個來源可以存很多個視圖，切換時選取與篩選照舊。
-檔案：`chizu/views/`。樣式 `views.css`（由 `index.mjs` 自己載入一次）。前綴 `vw-`。
+「同一份資料、多種呈現視圖」。資料庫、專案、筆記、收藏、衣櫃、創作資料……都用這一套；一個來源可以存很多個視圖，切換時搜尋與選取照舊。
+檔案：`chizu/views/`。樣式 `views.css` 由 `index.mjs` 自己載入一次，前綴 `vw-`。日曆、時間軸等視圖的樣式放各自的檔案。
 
 ```js
-import { DataView, ViewHost, collectionSource, kindSource, defaultView } from '../../views/index.mjs';
-
-// ── 來源 ──
-Source = { id, name, items:[…], fields:[Field], get(item, fieldId), set?(ids, fieldId, value), create?(values)→item, remove?(ids), move?(id, { before, after }), open(item, how), menu?(item)→選單項目, render?:{ card, row }, readonly? }
-collectionSource(collectionId)              // kind:'collection'＋它的 record
-kindSource('task'|'event'|'note'|…, { filter, create, fields })   // 把共用物件當成資料表：內建欄位（標題、狀態、期限、標籤…）已經對應好
-Field = { id, name, type, icon?, options?:[{ id, name, color }], readonly?, width?, desc?, required?, unique?, formula?, relation?:{ collectionId|kind, many }, rollup?:{ relation, field, fn }, currency?, max?, format? }
-type：text longtext number currency percent rating progress check select multi status date daterange time duration tags person relation rollup formula file image url email phone color location vote autonumber json created updated
-
-// ── 視圖 ──
-View = { id, type, name, icon, group?, sort:[{ field, dir }], filter:{ op:'and'|'or', rules:[{ field, op, value } 或巢狀的 filter] }, show:[fieldId], cover?, date?, end?, x?, y?, size?, wrap?, color?, limit?, opts:{} }
-type：table list board gallery masonry calendar timeline gantt matrix canvas mindmap graph dashboard tree tags map
-<DataView source view onView={(patch)=>…} toolbar={true|false|'compact'} selection onSelection height />       // 一個視圖
-<ViewHost source views activeId onViews={(views)=>…} onActive={(id)=>…} types={[可以新增的種類]} title actions />   // 視圖分頁列＋工具列（搜尋、篩選、排序、分組、欄位、更多）＋內容
-defineView({ type, name, icon, desc, needs:['date'…], load:()=>import('./table.mjs') })      // registry.mjs；其他檔案加新視圖只要登錄
-applyView(source, view, { query })→{ items, groups:[{ id, name, color, items }] }            // 篩選、排序、分組的純函式（filter.mjs，可在 Node 測）
-<Cell field value onChange item source />（顯示與就地編輯） <FieldForm source item />（一筆資料的完整表單） <FieldEditor field onChange />（改欄位設定）
+import { DataView, ViewHost, FieldForm, collectionSource, kindSource, defaultView } from '../../views/index.mjs';
+const source = collectionSource(id);                                  // 在元件裡直接呼叫，資料變了會自己更新；資料庫不見了回 null
+html`<${ViewHost} source=${source} views=${source.views} activeId=${v} onActive=${pick} onViews=${(list, o) => source.setViews(list, o)} />`;
 ```
-- 篩選條件：eq ne has lacks gt gte lt lte before after between empty filled in today thisWeek past next(n 天) …；日期、數字、選項各自給合適的選項。
-- 多選後的批次編輯、複製、刪除、匯出（CSV／JSON／Markdown）在 `ViewHost`；所有寫入走 `source.set`（一步可復原）。
-- 拖曳：看板換欄、甘特改日期、矩陣改重要緊急、日曆改日期、清單排序；每一種都要有鍵盤或選單的替代作法。
-- 大量資料（1 萬筆）用虛擬捲動；篩選在 50ms 內。
-- 窄的時候：表格第一欄固定、其餘左右捲；看板一次看一欄可左右滑；工具列收進「更多」。
+
+## 來源
+```js
+collectionSource(資料庫id)                                              // kind:'collection'＋它的 record。值在 record.props[欄位id]，標題在 record.title
+kindSource('task'|'event'|'note'|'project'|'habit'|'person'|'media'|…, { filter, create, fields, key })   // 把共用物件當成資料表，內建欄位已經對應好（kinds.mjs）
+source.items　source.fields　source.field(id)　source.item(id)            // fields 第一欄 main:true 就是標題，id 是 'title'
+source.get(item, 欄位id)　source.text(item, 欄位id)                       // 值；給人看的字
+source.set(ids, 欄位id, 值)　source.setMany([{ id, field, value }])       // 一步可復原。出錯丟 Error('白話')，例如不能重複
+source.create({ title, [欄位id]: 值 }, { before, after })　source.createMany([…])　source.remove(ids)　source.duplicate(ids)
+source.move(ids, { before, after, values })　source.open(item, 'page'|'split'|'tab')　source.menu(item)
+source.stateField　source.done(item)　source.nameOf(id)　source.idOf(名字, 欄位)　source.again()     // again：拿最新的一份（選單、面板裡用）
+source.editable(欄位)　addField　updateField　previewType　changeType　dropField　copyField　moveField   // 只有資料庫有（schema.mjs）
+Field = { id, name, type, icon?, options?:[{ id, name, color, done? }], readonly?, width?, desc?, required?, unique?, def?, formula?, as?, relation?:{ collectionId|kind, many, back? }, rollup?:{ relation, field, fn }, currency?, unit?, decimals?, max?, format?, due? }
+type：text longtext number currency percent rating progress check select multi status date daterange time duration tags person relation rollup formula file image url email phone color location vote autonumber json created updated
+```
+值的樣子：percent／progress 是 0–100（公式算出來的百分比是 0–1）；select／status 存選項 id，multi 是 [id]；tags 是 [字]；person／relation 是 [物件 id]；daterange `{ start, end }`；duration 是分鐘；file／image 是 `[{ blobId 或 url, name, size, mime }]`；location `{ name, lat?, lng? }`；日期 'YYYY-MM-DD' 或帶時差的 ISO。
+
+## 視圖
+```js
+View = { id, type, name, icon?, group?, sort:[{ field, dir }], filter:{ op:'and'|'or', rules:[{ field, op, value } 或巢狀的 filter] }, show:[欄位id], cover?, date?, end?, place?, locked?, opts:{} }
+type：table list board gallery masonry calendar timeline gantt matrix canvas mindmap graph dashboard tree tags map
+<DataView source view onView={(patch, opts)=>…} query selection onSelection onOpen readonly empty bar height={數字|'auto'} />   // 一個視圖。不給 onView 就只能看；height 'auto' 跟著內容長高，不給就填滿外層；bar={false} 不要批次列
+<ViewHost source views activeId onActive onViews={(views, opts)=>…} types={[可以新增的種類]} title actions more={[多加的選單項目]} readonly height />   // 分頁＋工具列＋內容＋批次列
+defaultView(source, type, { …要蓋掉的 })                                   // 分組、日期、封面、要顯示的欄位都先挑好
+applyView(source, view, { query, today })→{ items, groups, total }          // 篩選、排序、分組的純函式（filter.mjs，可在 Node 測）
+<Cell field value source item onChange />（就地編輯） <Value field value source item />（只顯示） <FieldForm source item full />（一筆的完整頁） openRecord(source, item)（從旁邊打開）
+editField(source, 欄位id 或 null＝新增一欄, { after, view, patch })
+exportView(source, view, 'csv'|'json'|'md'|'xlsx', { query })　importInto(source)      // io.mjs
+```
+- 條件 op：has lacks eq ne starts ends gt gte lt lte between empty filled in nin all，日期另有 today tomorrow yesterday thisWeek nextWeek lastWeek thisMonth nextMonth lastMonth thisYear next(n 天) last(n 天) past future before after。沒填完的條件不算數（`ruleReady`）。
+- 依日期分組：`view.opts.by` 是 near（過了、今天、這週…）、day、week、month、year。
+- 改視圖設定時第二個參數給 `viewState`（欄寬、摺疊、篩選都是），就不會佔掉使用者的「復原」。改資料才佔一步。
+- 看板拖曳、清單排序、欄位順序都有選單或鍵盤的替代作法；新視圖也要有。
+- 1 萬筆：篩選、排序、分組合計在 50ms 內（views-core.test.mjs 會量），清單與表格用虛擬捲動（virtual.mjs）。
+
+## 加一種視圖
+在 `registry.mjs` 登錄一行：`defineView({ type, name, icon, desc, needs:['date'…], load:()=>import('./calendar.mjs') })`，檔案 `export default` 一個元件。找不到檔案時畫面會說明並可以改用表格看。元件收到：
+```js
+{ source, view, items, groups, patch, selection:Set, select, open, create, query, readonly, narrow, size:'narrow'|'mid'|'wide', width, height, auto, empty, today }
+```
+- `items` 已經篩選、排序、搜尋過；`groups` 是 `[{ id, name, color, value, items, none?, fixed? }]`，沒分組是 `[]`。fixed 的組不能拖進去。
+- `patch({ date:欄位id })` 改視圖設定；`select(ids, 'set'|'toggle'|'add'|'range')`；`open(item)`；`create({ [欄位id]: 值 })` 會補上篩選條件的值並回傳新的一筆；`empty` 是沒有資料時的節點，直接放。
+- 外層是直排的 flex、撐滿高度，捲動自己做，底部留 `calc(var(--dock-h, 0px) + var(--safe-b))`，左右留白用 `var(--vx)`；`auto` 為真時跟著內容長高（放在頁面中間時）。
+- 共用小元件：`Value`、`Meta`（卡片上的小資訊）、`Opt`（選項標籤）、`GroupHead`、`coverOf`（代表圖）。

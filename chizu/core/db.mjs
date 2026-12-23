@@ -47,6 +47,8 @@ export const db = {
   write: (store, puts = [], dels = []) => wrap([store], 'readwrite', (t) => { const s = t.objectStore(store); puts.forEach((o) => s.put(o)); dels.forEach((k) => s.delete(k)); }, (m) => { puts.forEach((o) => m[store].set(o.id, o)); dels.forEach((k) => m[store].delete(k)); }),
   kvGet: (key) => wrap(['kv'], 'readonly', (t) => t.objectStore('kv').get(key), (m) => m.kv.get(key)),
   kvSet: (key, val) => wrap(['kv'], 'readwrite', (t) => { t.objectStore('kv').put(val, key); }, (m) => { m.kv.set(key, val); }),
+  // 一次寫好幾個鍵，也是同一個交易：puts 是 [鍵, 值] 的陣列（密碼箱要「全部寫好或全部沒寫」）
+  kvWrite: (puts = [], dels = []) => wrap(['kv'], 'readwrite', (t) => { const s = t.objectStore('kv'); puts.forEach(([k, v]) => s.put(v, k)); dels.forEach((k) => s.delete(k)); }, (m) => { puts.forEach(([k, v]) => m.kv.set(k, v)); dels.forEach((k) => m.kv.delete(k)); }),
   kvDel: (key) => wrap(['kv'], 'readwrite', (t) => { t.objectStore('kv').delete(key); }, (m) => { m.kv.delete(key); }),
   versionsOf: (obj) => wrap(['versions'], 'readonly', (t) => t.objectStore('versions').index('obj').getAll(obj), (m) => [...m.versions.values()].filter((v) => v.obj === obj)),
   addVersion: (v) => wrap(['versions'], 'readwrite', (t) => t.objectStore('versions').add(v), (m) => { const key = ++m.n; m.versions.set(key, { ...v, key }); return key; }),

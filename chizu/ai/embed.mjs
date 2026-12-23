@@ -26,9 +26,9 @@ export async function clearVectors() { cache = new Map(); await db.kvDel(KEY); e
 export async function rerank(query, hits) {
   const p = embedder(); if (!p || hits.length < 3) return hits;
   try {
-    const c = await load(), key = (h) => `${p.embedModel}|${h.id}`, stale = (h) => c.get(key(h))?.v !== h.object.version;
+    const c = await load(), key = (h) => `${p.embedModel}|${h.id}`, rev = (h) => h.object.rev || h.object.version, stale = (h) => c.get(key(h))?.v !== rev(h);
     const need = hits.filter(stale), out = await embed(p, [query, ...need.map((h) => textOf(h.object))]), q = pack(out[0]);
-    need.forEach((h, i) => { c.delete(key(h)); c.set(key(h), { v: h.object.version, d: pack(out[i + 1]) }); });
+    need.forEach((h, i) => { c.delete(key(h)); c.set(key(h), { v: rev(h), d: pack(out[i + 1]) }); });
     while (c.size > MAX) c.delete(c.keys().next().value);
     if (need.length) save(); embedSig.value = { count: c.size, error: '' };
     // 關鍵字的名次也算一點，完全符合的詞才不會被擠掉

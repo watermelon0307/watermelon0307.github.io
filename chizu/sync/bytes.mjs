@@ -28,3 +28,5 @@ export function steadyId(kind, key) {
   return `${kind}_${base32(b, 26)}`;
 }
 export const sizeText = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + ' MB' : n >= 1e3 ? Math.round(n / 1e3) + ' KB' : `${Math.max(0, Math.round(n || 0))} B`);
+/** 內容裡用到哪些附件。夾在一段文字中間的也算，寧可多帶 */
+export const blobsIn = (value) => new Set((JSON.stringify(value) || '').match(/blob_[0-9A-Z]{26}/g) || []);

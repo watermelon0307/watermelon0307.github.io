@@ -2,9 +2,9 @@
 import { store } from '../../core/store.mjs';
 import { titleOf, canShareWithAI } from '../../core/registry.mjs';
 import { collectionSource } from '../../views/source.mjs';
-import { TYPES, guessType, statOf, uniqueName, newField } from '../../views/fields.mjs';
+import { newField, TYPES, guessType, statOf, uniqueName } from '../../views/fields.mjs';
 import { applyView } from '../../views/filter.mjs';
-import { readTable, planImport, applyImport } from '../../views/io.mjs';
+import { planImport, readTable, applyImport } from '../../views/io.mjs';
 import { databases, buildDatabase, addTexts, fieldBy, valueOf, optionsOf } from './build.mjs';
 import { designFrom, cleanDesign } from './design.mjs';
 

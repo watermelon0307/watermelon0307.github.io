@@ -21,7 +21,7 @@ let open = null;
 export function openPalette(text = '', { kind = '' } = {}) { if (open) { open.close(); return; } open = sheet(({ close }) => html`<${Palette} close=${close} start=${text} kind0=${kind} />`, { bare: true, cls: 'is-find', title: '搜尋', size: 'l', keepFocus: true }); open.done.then(() => { open = null; }); }
 
 // 「最近改過」只放自己寫的東西；AI 人格、技能、資料夾這些設定類的不佔位置（找得到，只是不列）
-const QUIET = new Set(['chat', 'persona', 'skill', 'team', 'flownode', 'flowtpl', 'folder', 'calendar', 'habitlog']);
+const QUIET = new Set(['chat', 'persona', 'skill', 'team', 'prompt', 'flownode', 'flowtpl', 'folder', 'calendar', 'habitlog']);
 const bare = (t) => String(t).replace(/[\s…，。、,.]/g, '').slice(0, 24), same = (a, b) => { const x = bare(a), y = bare(b); return !!y && (x.startsWith(y) || y.startsWith(x)); };
 const recentCmds = () => settings.peek('find.recent', []);
 const remember = (id) => settings.set('find.recent', (v = []) => [id, ...v.filter((x) => x !== id)].slice(0, 8));
@@ -56,8 +56,9 @@ function Palette({ close, start, kind0 }) {
     if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));
     const pick = (l, f, n) => l.map((x) => [f(x), x]).filter((x) => x[0] > 0.3).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
     const m1 = kind ? [] : pick(onlyCmd ? [] : mods, (m) => match(term, m.name, m.en, m.id, ...(m.alias || [])), 5), c1 = kind ? [] : pick(cmds, (c) => Math.max(match(term, c.title), match(term, c.keywords) * 0.8), onlyCmd ? 40 : 5);
-    act('功能', m1.map(modItem)); extra.forEach(({ f, r }) => act(f.title, r.map((x, i) => ({ key: f.id + i, ...x })))); act('指令', c1.map(cmdItem));
-    act('內容', hits.map((h) => objItem(h.object, h.hits?.find((x) => x.field !== 'title')?.snippet)));
+    act('功能', m1.map(modItem)); act('指令', c1.map(cmdItem));
+    // 自己寫的內容排在各功能另外找到的（助手、提示詞…）前面
+    act('內容', hits.map((h) => objItem(h.object, h.hits?.find((x) => x.field !== 'title')?.snippet))); extra.forEach(({ f, r }) => act(f.title, r.map((x, i) => ({ key: f.id + i, ...x }))));
     if (!onlyCmd && !kind) act('', [{ key: 'ask', icon: 'cat', tone: 'cheese', title: '問芝芝', sub: `「${q.trim()}」`, keys: 'mod+enter', run: () => ask(q.trim()) }]);
     return out;
   }, [q, kind, hits, extra, plans, regSig.value]);
