@@ -64,7 +64,7 @@
       return el === fe;
     } catch (e) { return true; }
   }
-  function editing() { try { var i = W.instance(); return !!(i && i.state && (i.state.edit || i.state.libOn)); } catch (e) { return false; } }   // 主畫面正在編輯排版、開著 App 資料庫
+  function editing() { try { var i = W.instance(); return !!(i && i.state && (i.state.edit || i.state.libOn)) || !!(window.YWLocatePanel && window.YWLocatePanel.open); } catch (e) { return false; } }   // 主畫面正在編輯排版、開著 App 資料庫或自動定位的面板
 
   function place() {
     if (!bub || !app) return;

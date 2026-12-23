@@ -131,11 +131,28 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
   const draft = () => payload(target(), line.value, include.checked)
   const unchanged = () => snapshot && JSON.stringify(snapshot) === JSON.stringify(draft())
   const again = button('review', '核對內容', () => start(false), 'wk-btn')
+  // Examples fill an empty input only. They do not read any profile or
+  // send a request. Keep a typed draft intact across speaker changes.
+  const sample = (action, title, question) =>
+    button(action, title, () => {
+      if (line.value || target()?.bot) return
+      line.value = question
+      validate()
+      line.focus({ preventScroll: true })
+    })
+  const examples = actions(
+    sample('relation', '問關係', '我們是什麼關係？'),
+    sample('nickname', '問稱呼', '你平常怎麼叫我？'),
+  )
   const validate = () => {
+    examples.hidden = !!line.value || !!target()?.bot
+    examples.style.display = examples.hidden ? 'none' : ''
+    for (const b of examples.children) b.disabled = examples.hidden
     count.textContent = line.value.length + ' / 240'
     again.disabled = !line.value.trim() || line.value.length > 240
   }
   line.addEventListener('input', validate)
+  whom.addEventListener('change', validate)
   function form(message = '') {
     reset()
     validate()
@@ -151,8 +168,9 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
       el('b', 'lk-lab', '試句'),
       line,
       count,
+      examples,
       book,
-      note('請自寫一句，避免填入私人資料。不讀群聊紀錄。核對時會確認成員與授權，確認送出後才會使用模型。'),
+      note('可用上面的問題或自寫一句，請避免填入私人資料。不讀群聊紀錄。核對時會確認成員與授權，確認送出後才會使用模型。'),
       actions(prev(), again),
     )
   }
@@ -167,8 +185,12 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
       value('角色 · ' + r.self, r.persona),
       ...(r.tone ? [value('說話傾向', r.tone)] : []),
       ...(r.style ? [value('群內說話習慣', r.style)] : []),
-      value('邀請人 · ' + r.owner + (r.ownerHost ? '（群主）' : ''), r.mine),
-      ...(r.who !== 'me' ? [value('這位發言者 · ' + r.target, r.tie || '初識')] : []),
+      ...(r.focus ? [value('這次核對', r.focus === 'bond' ? '你們是' + r.relation + '。' :
+        r.focus === 'name' ? '對方的稱呼' : '誰邀請角色進群', 'focus')] : []),
+      ...(r.focus && r.who !== 'me'
+        ? [note('邀請人為「' + r.owner + '」。這句不帶入邀請人另填的關係和稱呼。')]
+        : [value('邀請人 · ' + r.owner + (r.ownerHost ? '（群主）' : ''), r.mine)]),
+      ...(r.who !== 'me' && r.focus !== 'bond' ? [value('這位發言者 · ' + r.target, r.tie || '初識')] : []),
       ...(r.nickname ? [value('辨識到的稱呼', r.nickname)] : []),
       ...(r.bookTotal !== undefined
         ? [note('命中 ' + r.matchedTopics + ' 組話題，這句帶入 ' + Array.from(r.book).length + ' / ' + r.bookTotal + ' 字。')]
@@ -199,7 +221,8 @@ export function open({ W, sheet, field, valid, owner, peers, characterId, payloa
   function result(r, res) {
     const time = res.modelMs < 1000 ? res.modelMs + ' 毫秒' : (res.modelMs / 1000).toFixed(2) + ' 秒'
     const who = speakingAs(target())
-    const ref = r.nickname ? '你設定的稱呼為「' + r.nickname + '」。' : ''
+    const ref = r.relation ? '本次核對的關係是「' + r.relation + '」。' :
+      r.nickname ? '你設定的稱呼為「' + r.nickname + '」。' : ''
     show(
       '試句結果',
       'result',
