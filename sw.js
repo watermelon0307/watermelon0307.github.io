@@ -419,7 +419,7 @@ const SHELL_LIST = [
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
   ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
-  "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/nocturne-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
+  "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
@@ -617,7 +617,7 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 // 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
 // 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
 const REOPEN = [
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/nocturne-widget.js", "os/weather-bottle/home-widget.js", "os/ost.js",
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/nocturne-widget.js", "os/agenda-widget.js", "os/weather-bottle/home-widget.js", "os/ost.js",
   "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
   "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
