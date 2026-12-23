@@ -1,5 +1,5 @@
 /* 設定 › 連線與服務 › 唱歌服務（WARMTH OS · 2026-12-12）
-   在「網易雲播放器」那一列下面加一列，點了打開 Sing.html（填網址、服務密碼、測試連線）。
+   在「網易雲音樂」那一列下面加一列，點了打開 Sing.html（填網址、服務密碼、測試連線）。
    這一列只讀這台裝置的 warmth.sing.server 看「有沒有填好」，不連網路、不碰密碼內容。
    分類（連線與服務）在 settings-hub.js 的 BY_ID：sing → service。 */
 (function () {
@@ -9,13 +9,13 @@
   var ICON = 'M12 4a2.8 2.8 0 0 1 2.8 2.8v4.4a2.8 2.8 0 0 1-5.6 0V6.8A2.8 2.8 0 0 1 12 4zM6.5 11a5.5 5.5 0 0 0 11 0M12 16.5V20M9 20h6';
   var CHEV = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>';
 
+  function T(k, zh) { try { return window.WarmthI18n ? window.WarmthI18n.t(k, zh) : zh; } catch (e) { return zh; } }
   function sub() {
     var c = null; try { c = JSON.parse(localStorage.getItem('warmth.sing.server') || 'null'); } catch (e) { c = null; }
     if (c && c.url && c.token) {
-      var h = ''; try { h = new URL(String(c.url)).hostname; } catch (e) { h = ''; }
-      return '已設定' + (h ? ' · ' + h : '') + ' · 讓 TA 唱你選的歌';
+      return T('set.ai.set', '已設定');
     }
-    return '自己的電腦（有顯示卡）架好後，讓 TA 用自己的聲音唱你選的歌';
+    return T('set.sing.sub', '本機 GPU 部署');
   }
   function make() {
     var b = document.createElement('button');
@@ -23,7 +23,7 @@
     b.setAttribute('data-sh-keys', '唱歌 唱歌服務 翻唱 RVC sing cover');
     b.innerHTML = '<span class="tile"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON + '"></path></svg></span>' +
       '<span style="flex:1;min-width:0"><span class="rt"></span><span class="rs"></span></span>' + CHEV;
-    b.querySelector('.rt').textContent = '唱歌服務';
+    b.querySelector('.rt').textContent = T('set.sing', '唱歌服務');
     b.querySelector('.rs').textContent = sub();
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); W.go('Sing.html', b); });
     return b;
@@ -36,7 +36,7 @@
     var tries = 0;
     (function put() {
       if (sc.querySelector('button.row[data-wos="sing"]')) return;
-      // 接在「網易雲播放器」後面（adapters.js 加的那張卡片）；沒有的話接在「系統」卡片（AI 服務、萬物互聯那張）最後
+      // 接在「網易雲音樂」後面（adapters.js 加的那張卡片）；沒有的話接在「系統」卡片（AI 服務、萬物互聯那張）最後
       var at = sc.querySelector('button.row[data-wos="music"]'), card = at ? at.parentNode : null;
       if (!card) { var m = sc.querySelector('button.row[data-wos="mcp"]'); card = m ? m.parentNode : null; at = null; }
       if (!card) { if (++tries < 20) setTimeout(put, 150); return; }

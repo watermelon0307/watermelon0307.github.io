@@ -49,9 +49,11 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 .gt{color:var(--wk-ink);font-family:var(--wk-serif);font-weight:700;letter-spacing:.02em}
 .tile{width:28px;height:28px;flex:none;border-radius:0;display:flex;align-items:center;justify-content:center;color:var(--wk-ink-2);background:none;box-shadow:none}
 .tile svg{stroke-width:1.5}
-.row{width:100%;min-height:60px;display:flex;align-items:center;gap:14px;padding:12px 18px;box-sizing:border-box;text-align:left;color:var(--wk-ink)}
+.row{width:100%;min-height:62px;display:flex;align-items:center;gap:14px;padding:8px 18px;box-sizing:border-box;text-align:left;color:var(--wk-ink)}
 .rt{display:block;font-size:16px;line-height:22px;font-weight:400;color:var(--wk-ink)}
-.rs{display:block;font-size:13px;line-height:18px;color:var(--wk-ink-2);margin-top:2px}
+.rs{display:block;font-size:13px;line-height:18px;color:var(--wk-ink-2);margin-top:1px}
+.rs:empty{display:none}
+.row:not(:has(.rs)),.row:has(.rs:empty){min-height:52px}
 .dv{height:1px;margin-left:60px;background:var(--wk-line)}
 .sec{display:block;margin:32px 20px 10px;font-size:13px;line-height:18px;font-weight:500;letter-spacing:.02em;color:var(--wk-ink-2)}
 .rng{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
@@ -118,11 +120,10 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
       <h1 class="gt" style="margin: 20px 4px 0; font-size: 30px; line-height: 38px">{{L.title}}</h1>
 
       <!-- 介面工作室：所有外觀設定的家。上半部整個是一顆連結；下面六個是直接開到那個分頁的捷徑（Studio.dc.html#color／#wall／#font／#icons／#keyboard／#chat），只在「外觀與主題」裡顯示（os/settings-hub.js） -->
-      <div id="sthero" style="position: relative; margin-top: 24px; border-radius: 24px; overflow: hidden; color: var(--wk-ink); background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow)">
-        <a href="Studio.dc.html" sc-camel-on-click="{{goStudio}}" class="tap" style="display: block; padding: 22px 22px 20px; color: var(--wk-ink)">
-          <span style="display: flex; align-items: center; gap: 10px"><span style="flex: 1; min-width: 0; font: 700 23px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-acc)">{{L.st}}</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span>
-          <span style="display: block; margin-top: 4px; font-size: 13px; line-height: 1.5; color: var(--wk-ink-2)">{{L.inUse}}</span>
-          <span style="display: block; margin-top: 12px; font-size: 14px; line-height: 1.6; color: var(--wk-ink-2)">{{L.stDesc}}</span>
+      <div id="sthero" style="position: relative; margin-top: 16px; border-radius: 24px; overflow: hidden; color: var(--wk-ink); background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow)">
+        <a href="Studio.dc.html" sc-camel-on-click="{{goStudio}}" class="tap" style="display: block; padding: 16px 20px; color: var(--wk-ink)">
+          <span style="display: flex; align-items: center; gap: 10px"><span style="flex: 1; min-width: 0; font: 700 21px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-acc)">{{L.st}}</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></span>
+          <span style="display: block; margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--wk-ink-2)">{{L.inUse}}</span>
         </a>
         <div id="stherolinks" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 16px 16px">
           <sc-for list="{{studioLinks}}" as="k" hint-placeholder-count="6"><a href="{{k.href}}" sc-camel-on-click="{{k.go}}" class="tap" style="height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14px; font-weight: 500; color: var(--wk-ink); background: var(--wk-surface-2)"><svg aria-hidden="true" width="17" height="17" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-2)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{k.d}}"></path></svg>{{k.n}}</a></sc-for>
@@ -147,8 +148,8 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
           <button role="switch" aria-checked="{{nt.on}}" aria-label="{{L.notify}}" sc-camel-on-click="{{nt.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{nt.bg}}; box-shadow: inset 0 0 0 1px var(--wk-line-2)"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{nt.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
         </div>
         <div class="dv"></div>
-        <div class="row" style="opacity: {{nt.dep}}; transition: opacity .3s"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 12.5zM7.5 8.3h4M7.5 11.2h8.5M9 19.5h6"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">{{L.preview}}</span><span class="rs">{{nt.pvSub}}</span></span></div>
-        <div data-wk-capsule="st-preview" class="wk-cap-soft" role="group" aria-label="{{L.preview}}" style="position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: -2px 18px 16px 60px; opacity: {{nt.dep}}; pointer-events: {{nt.pe}}; transition: opacity .3s">
+        <div class="row" style="opacity: {{nt.dep}}; transition: opacity .3s"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 12.5zM7.5 8.3h4M7.5 11.2h8.5M9 19.5h6"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">{{L.preview}}</span></span></div>
+        <div data-wk-capsule="st-preview" class="wk-cap-soft" role="group" aria-label="{{L.preview}}" style="position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: -4px 18px 14px 60px; opacity: {{nt.dep}}; pointer-events: {{nt.pe}}; transition: opacity .3s">
           <sc-for list="{{previews}}" as="r" hint-placeholder-count="2"><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 38px; border-radius: 19px; font-size: 13.5px; font-weight: 500; background: {{r.bg}}; color: {{r.ink}}; box-shadow: inset 0 0 0 1px {{r.ring}}">{{r.n}}</button></sc-for>
         </div>
         <div class="dv"></div>
@@ -157,14 +158,11 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
         </div>
         <div style="display: grid; grid-template-rows: {{dnd.rows}}; transition: grid-template-rows .4s cubic-bezier(.2,.9,.2,1); opacity: {{nt.dep}}; pointer-events: {{nt.pe}}">
           <div style="overflow: hidden; min-height: 0">
-            <button sc-camel-on-click="{{openDnd}}" aria-label="{{L.dndEdit}}" style="width: calc(100% - 78px); min-height: 46px; margin: -2px 18px 16px 60px; padding: 0 10px 0 14px; box-sizing: border-box; border-radius: 14px; display: flex; align-items: center; gap: 8px; text-align: left; background: var(--wk-surface-2); color: var(--wk-ink)"><span style="flex: 1; font-size: 14px; color: var(--wk-ink-2)">{{L.dndRange}}</span><span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{dnd.range}}</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+            <button sc-camel-on-click="{{openDnd}}" aria-label="{{L.dndEdit}}" style="width: calc(100% - 78px); min-height: 44px; margin: 0 18px 14px 60px; padding: 0 10px 0 14px; box-sizing: border-box; border-radius: 14px; display: flex; align-items: center; gap: 8px; text-align: left; background: var(--wk-surface-2); color: var(--wk-ink)"><span style="flex: 1; font-size: 14px; color: var(--wk-ink-2)">{{L.dndRange}}</span><span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{dnd.range}}</span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
           </div>
         </div>
         <div class="dv"></div>
-        <div class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4.5 6.5a2 2 0 0 1 2-2zM14.5 4.5a5 5 0 0 1 5 5M14.5 8a1.5 1.5 0 0 1 1.5 1.5"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">{{L.ring}}</span><span class="rs">{{L.ringSub}}</span></span></div>
-        <div data-wk-capsule="st-ring" class="wk-cap-soft" style="position: relative; isolation: isolate; display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 18px 16px 60px">
-          <sc-for list="{{rings}}" as="r" hint-placeholder-count="3"><button sc-camel-on-click="{{r.pick}}" aria-pressed="{{r.on}}" style="height: 38px; padding: 0 16px; border-radius: 19px; font-size: 13.5px; font-weight: 500; background: {{r.bg}}; color: {{r.ink}}; box-shadow: inset 0 0 0 1px {{r.ring}}">{{r.n}}</button></sc-for>
-        </div>
+        <button sc-camel-on-click="{{goRing}}" class="row" data-wos="ring"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.5h3l1.5 4-2 1.5a11 11 0 0 0 5 5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4.5 6.5a2 2 0 0 1 2-2zM14.5 4.5a5 5 0 0 1 5 5M14.5 8a1.5 1.5 0 0 1 1.5 1.5"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">{{L.ring}}</span><span class="rs">{{ring}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
       </div>
       <div id="stsound" class="gc" data-sh="notify" style="margin-top: 12px; border-radius: 24px; overflow: hidden">
         <button sc-camel-on-click="{{goVoice}}" class="row"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4M8 6.5v11M12 3.5v17M16 7.5v9M20 10.5v3"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">{{L.sound}}</span><span class="rs">{{L.soundSub}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
@@ -182,8 +180,8 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
           <button role="switch" aria-checked="{{pv.on}}" aria-label="{{L.priv}}" sc-camel-on-click="{{pv.tog}}" style="width: 52px; height: 32px; flex: none; border-radius: 16px; padding: 3px; box-sizing: border-box; background: {{pv.bg}}; box-shadow: inset 0 0 0 1px var(--wk-line-2)"><span style="display: block; width: 26px; height: 26px; border-radius: 13px; background: #FFFFFF; box-shadow: 0 2px 6px rgba(0,0,0,.35); transform: translateX({{pv.kx}}px); transition: transform .38s cubic-bezier(.3,1.5,.5,1)"></span></button>
         </div>
         <div class="dv"></div>
-        <button id="sttone" sc-camel-on-click="{{openTone}}" class="row" data-wos="speech" aria-haspopup="menu" aria-expanded="{{tn.exp}}"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h8M8 4v1.5c0 3.5-1.8 6.5-4.5 8M5.5 9.5c1.3 2 3.4 3.6 5.5 4.3M13 20l3.8-9 3.7 9M14.4 17h4.8"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">{{L.speech}}</span><span class="rs">{{L.speechSub}}</span></span>
-          <span style="flex: none; height: 32px; padding: 0 8px 0 12px; border-radius: 8px; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 400; color: var(--wk-ink-2); background: var(--wk-surface-2)">{{tn.cur}}<svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"></path></svg></span>
+        <button id="sttone" sc-camel-on-click="{{openTone}}" class="row" data-wos="speech" aria-haspopup="menu" aria-expanded="{{tn.exp}}"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h8M8 4v1.5c0 3.5-1.8 6.5-4.5 8M5.5 9.5c1.3 2 3.4 3.6 5.5 4.3M13 20l3.8-9 3.7 9M14.4 17h4.8"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">{{L.speech}}</span><span class="rs">{{tn.cur}}</span></span>
+          <svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"></path></svg>
         </button>
       </div>
 
@@ -204,14 +202,14 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 
       <div class="sec">隱私與安全</div>
       <div class="gc" style="border-radius: 24px; overflow: hidden">
-        <a href="Blocklist.html" class="row" data-wos="blocklist" style="color: inherit; text-decoration: none"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">黑名單管理</span><span class="rs">你拉黑的角色、把你拉黑的角色、解除拉黑</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
+        <a href="Blocklist.html" class="row" data-wos="blocklist" style="color: inherit; text-decoration: none"><span class="tile"><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5a8.5 8.5 0 1 1 0 17 8.5 8.5 0 0 1 0-17zM6 6l12 12"></path></svg></span><span style="flex: 1; min-width: 0"><span class="rt">{{L.block}}</span><span class="rs">{{L.blockSub}}</span></span><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="var(--wk-ink-3)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></a>
       </div>
 
       <div class="sec">危險區</div>
-      <div style="padding: 16px; border-radius: 14px; background: var(--wk-surface)">
+      <div style="padding: 16px 18px 18px; border-radius: 24px; background: var(--wk-surface); box-shadow: var(--wk-edge), var(--wk-shadow)">
         <div style="display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; color: var(--wk-bad)"><svg aria-hidden="true" width="19" height="19" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3zM12 10v4.5M12 17.5h.01"></path></svg>{{L.wipe}}</div>
         <div style="margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--wk-ink-2)">{{L.wipeA}}<b style="color: var(--wk-ink); font-weight: 600">{{L.wipeB}}</b>{{L.wipeC}}</div>
-        <button sc-camel-on-pointer-down="{{holdDown}}" sc-camel-on-pointer-up="{{holdUp}}" sc-camel-on-pointer-leave="{{holdUp}}" sc-camel-on-pointer-cancel="{{holdUp}}" aria-label="{{L.wipeHold}}" style="position: relative; overflow: hidden; width: 100%; height: 48px; margin-top: 16px; border-radius: 12px; background: var(--wk-bad-soft); box-shadow: none; color: var(--wk-bad); font-size: 15px; font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none">
+        <button sc-camel-on-pointer-down="{{holdDown}}" sc-camel-on-pointer-up="{{holdUp}}" sc-camel-on-pointer-leave="{{holdUp}}" sc-camel-on-pointer-cancel="{{holdUp}}" aria-label="{{L.wipeHold}}" style="position: relative; overflow: hidden; width: 100%; height: 46px; margin-top: 14px; border-radius: 16px; background: var(--wk-bad-soft); box-shadow: none; color: var(--wk-bad); font-size: 15px; font-weight: 600; touch-action: none; user-select: none; -webkit-user-select: none">
           <span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{hd.w}}; background: color-mix(in srgb, var(--wk-bad) 30%, transparent); transition: {{hd.tr}}"></span>
           <span style="position: relative">{{hd.txt}}</span>
         </button>
@@ -729,24 +727,19 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
 class Component extends DCLogic {
   __wos = (window.WOS && window.WOS.attach) ? window.WOS.attach(this) : null;
   TONES = [
-    { k: 'mine', n: '跟著我的說法', d: '預設 · 你怎麼說，他們就怎麼說', ex: '「你說的那間店，下次一起去。」' },
+    { k: 'mine', n: '跟隨使用者', d: '預設', ex: '「你說的那間店，下次一起去。」' },
     { k: 'casual', n: '親切風格', d: '像聊天一樣自然', ex: '「欸你今天過得怎樣～有沒有好好吃飯？」' },
-    { k: 'witty', n: '幽默風趣', d: '善用雙關語、反諷、誇飾或流行梗，讓內容生動有趣、令人會心一笑', ex: '「晚餐吃空氣？那我只好當你的專屬外送員了。」' },
-    { k: 'neutral', n: '中性用語', d: '不帶地方口吻，清楚好懂', ex: '「今天辛苦了，記得早點休息。」' }
+    { k: 'witty', n: '幽默風趣', d: '雙關、反諷與流行梗', ex: '「晚餐吃空氣？那我只好當你的專屬外送員了。」' },
+    { k: 'neutral', n: '中性用語', d: '清楚，不帶地方口吻', ex: '「今天辛苦了，記得早點休息。」' }
   ];
   TPL = { 'star-glass': '星夜玻璃', 'warmth-original': '餘溫原色', 'mint-diary': '薄荷手帳', 'strawberry-letter': '草莓信箋', 'midnight-dream': '午夜夢境', 'black-ribbon': '黑緞緞帶', 'liquid-aurora': '液態極光', 'neon-system': '霓虹系統', 'aether-grimoire': '以太魔典', 'clear-sky': '晴光', 'pink-fog': '粉霧', 'celadon': '青瓷', 'wisteria': '紫藤', 'apricot': '杏桃', 'ember': '炭火', 'moonlight': '月白' };
   MODELS = [{ k: 'deepseek-flash', d: '日常聊天 · 回得快' }, { k: 'deepseek-v4-pro', d: '想得更久 · 適合長信與劇情' }, { k: '自訂端點', d: 'OpenAI 相容的 API 位址' }];
   VOICES = [{ k: 'soft', n: '溫柔' }, { k: 'clear', n: '清亮' }, { k: 'deep', n: '低沉' }];
   RINGS = [{ k: 'rain', n: '雨聲' }, { k: 'piano', n: '鋼琴' }, { k: 'heart', n: '心跳' }];
   // 來電鈴聲：WARMTH OS 裡顯示真的鈴聲（yw-ring.js），點名字試聽；「更換」到語音設定的鈴聲一節
-  ringChips(s) {
-    let R = null;
-    try { R = window.top.YWRing || null; } catch (e) { R = null; }
-    if (!R) return this.RINGS.map((r) => Object.assign({ n: r.n, pick: () => this.save({ ring: r.k }) }, this.chip(s.ring === r.k)));
-    const cur = R.settings().inTone;
-    const list = [Object.assign({ n: R.toneName(cur), pick: () => R.preview(cur) }, this.chip(true))];
-    list.push(Object.assign({ n: this.tr('set.ring.change', '更換'), pick: () => { if (window.WOS && window.WOS.go) window.WOS.go('Voice.html#ring'); } }, this.chip(false)));
-    return list;
+  ringName(s) {
+    try { const R = window.top.YWRing; if (R) return R.toneName(R.settings().inTone); } catch (e) { /* 沒有外殼：用這一頁自己記的 */ }
+    return (this.RINGS.find((r) => r.k === s.ring) || this.RINGS[0]).n;
   }
   MCP = [
     { k: 'map', n: '地圖與路線', d: '查路線、估算到你家的時間', c: ['#7FD0FF', '#3A8DFF'], icon: 'M9 4L3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14' },
@@ -763,7 +756,7 @@ class Component extends DCLogic {
     { t: '登入後聊天會另外存一份', d: '聊天、回憶和設定放在這個瀏覽器裡；登入之後，聊天訊息也會另外存一份在餘溫的伺服器（保留 180 天），不會公開給其他玩家。' },
     { t: '每台裝置各自設定 AI 服務', d: '新備份不含 AI 服務金鑰。換裝置後要重新設定。舊備份可能仍有金鑰，請妥善保管。' },
     { t: '外部服務隨時可以關', d: '每個 MCP 服務都要你同意才會連線，關掉後立即停止。' },
-    { t: '記得定期備份', d: '清除瀏覽器資料會讓內容消失，換手機前先「備份到檔案」。' }
+    { t: '記得定期備份', d: '清除瀏覽器資料會讓內容消失，換手機前先「備份資料」。' }
   ];
   LIC = [{ n: 'Noto Sans TC / Noto Serif TC', l: 'SIL OFL 1.1' }, { n: 'Iansui 芫荽', l: 'SIL OFL 1.1' }, { n: 'Press Start 2P', l: 'SIL OFL 1.1' },
     /* 內建輸入法的資料（來源、版本與授權全文見 docs/ime.md 與 os/ime/data/） */
@@ -1075,28 +1068,28 @@ class Component extends DCLogic {
     const t = (k, zh) => this.tr(k, zh);
     return {
       home: t('set.home', '回主畫面'), title: t('nav.settings', '設定'), saved: t('set.saved', '已自動儲存'),
-      st: t('set.st.title', '介面工作室'), stDesc: (window.WarmthTone && window.WarmthTone.text('look')) || t('set.st.desc', '外觀都在這裡調整：配色、桌布、字體、圖示、鍵盤、聊天室'),
+      st: t('set.st.title', '介面工作室'),
       inUse: t('tone.link.sub', '使用中：{n}').replace('{n}', this.TPL[s.themeId] || '星夜玻璃'),
       stColor: t('set.st.color', '配色'), stWall: t('set.st.wall', '桌布'), stFont: t('set.st.font', '字體'), stIcons: t('set.st.icons', '圖示'), stKbd: t('set.st.kbd', '鍵盤'), stChat: t('set.st.chat', '聊天室'),
-      dress: t('set.dress', '裝扮空間'), dressSub: t('set.dress.sub', '頭像框、聊天氣泡、主頁背景'),
-      low: t('set.low', '流暢優先'), lowSub: t('set.low.sub', '靜態背景、3D 省力畫質，動畫少一點'), lowOn: t('set.low.t.on', '流暢優先開啟 · 背景改靜態、3D 降一階'), lowOff: t('set.low.t.off', '流暢優先關閉'),
-      notify: t('set.notify', '訊息通知'), ntSubOn: t('set.notify.on', 'TA 主動傳訊息或打來時通知你'), ntSubOff: t('set.notify.off', '已關閉，TA 主動傳訊息或打來都不通知'), ntIos: t('set.notify.ios', 'iPhone 要先「加入主畫面」才收得到'),
+      dress: t('set.dress', '裝扮空間'), dressSub: t('set.dress.sub', '頭像框・氣泡・背景'),
+      low: t('set.low', '流暢優先'), lowSub: t('set.low.sub', '降低畫質與動效'), lowOn: t('set.low.t.on', '流暢優先已開啟'), lowOff: t('set.low.t.off', '流暢優先已關閉'),
+      notify: t('set.notify', '訊息通知'), ntSubOn: t('set.notify.on', '已開啟'), ntSubOff: t('set.notify.off', '已關閉'), ntIos: t('set.notify.ios', 'iPhone 需加入主畫面'),
       ntOn: t('set.notify.t.on', '訊息通知已開啟'), ntOff: t('set.notify.t.off', '訊息通知已關閉'),
-      preview: t('set.preview', '通知預覽'), pvFull: t('set.preview.full', '通知會顯示訊息內容'), pvName: t('set.preview.name', '通知只顯示是誰傳來的'), pvCFull: t('set.preview.c.full', '顯示內容'), pvCName: t('set.preview.c.name', '只顯示名字'),
-      dnd: t('set.dnd', '深夜勿擾'), dndSubOn: t('set.dnd.on', '夜裡不主動找你，叫醒電話照響'), dndSubOff: t('set.dnd.off', '已關閉，半夜也會通知'), dndRange: t('set.dnd.range', '勿擾時段'), dndEdit: t('set.dnd.edit', '修改勿擾時段'),
+      preview: t('set.preview', '通知預覽'), pvCFull: t('set.preview.c.full', '顯示內容'), pvCName: t('set.preview.c.name', '僅顯示名稱'),
+      dnd: t('set.dnd', '深夜勿擾'), dndSubOn: t('set.dnd.on', '保留叫醒電話'), dndSubOff: t('set.dnd.off', '已關閉'), dndRange: t('set.dnd.range', '勿擾時段'), dndEdit: t('set.dnd.edit', '修改勿擾時段'),
       dndOn: t('set.dnd.t.on', '深夜勿擾：{r}'), dndOff: t('set.dnd.t.off', '深夜勿擾已關閉'),
-      ring: t('set.ring', '來電鈴聲'), ringSub: t('set.ring.sub', 'TA 打來時響的聲音'), sound: t('set.sound', '聲音與通話'), soundSub: t('set.sound.sub', '每位角色的聲音、通話、鈴聲、唱歌'),
-      ost: t('set.ost', 'App 配樂'), ostSub: t('set.ost.sub', '每個 App 打開時的 OST：試聽、換歌、音量'),
-      widgets: t('set.widgets', '桌面小組件'), wgSub: t('set.widgets.sub', '把 TA 的近況放到主畫面'), wgN: t('set.widgets.n', '已放 {n} 個：把 TA 的近況放到主畫面'),
-      todo: t('set.todo', '待辦與行事曆'), tdSub: t('set.todo.sub', '{a} 件待辦，本週 {b} 個安排'),
-      priv: t('set.priv', '角色之間會私下聊天'), privSub: t('set.priv.sub', '會出現在 TA 手機的聊天記錄裡；關掉可以省 AI 用量'), privOn: t('set.priv.t.on', '他們又會私下聊天了'), privOff: t('set.priv.t.off', '已關閉 · 可以省一點 AI 用量'),
-      speech: t('set.speech', '用語風格'), speechSub: t('set.speech.sub', 'TA 們用哪種說法'),
-      ai: t('set.ai', 'AI 服務'), aiCur: t('set.ai.cur', '目前：{n}'), aiDemo: t('set.ai.demo', '目前：離線示範'),
-      mcp: t('set.mcp', '萬物互聯（MCP）'), mcpSub: t('set.mcp.sub', '在萬物互聯管理；已接上 {n} 個服務'), mcpSub0: t('set.mcp.sub0', '在萬物互聯接上 MCP 服務，TA 就能用它的工具'), diag: t('set.diag', '連線診斷'), diagSub: t('set.diag.sub', '測試連線、錯誤代碼、排程'),
-      backup: t('set.backup', '備份到檔案'), bkSub: t('set.backup.sub', '資料只存在這個瀏覽器，記得定期備份'), bkDone: t('set.backup.done', '剛剛備份過；資料只存在這個瀏覽器，記得定期備份'),
-      restore: t('set.restore', '從備份還原'), restoreSub: t('set.restore.sub', '換手機、換瀏覽器時用'), about: t('set.about', '關於與安全'), aboutSub: t('set.about.sub', '版本、隱私、開源授權'),
-      wipe: t('set.wipe', '清除全部資料'), wipeA: t('set.wipe.a', '所有角色、聊天記錄、回憶、日記、設定都會刪掉，回到剛安裝的樣子，'), wipeB: t('set.wipe.b', '無法復原'), wipeC: t('set.wipe.c', '。建議先用上面的「備份到檔案」留一份。'),
-      wipeHold: t('set.wipe.hold', '按住 2 秒，清除這個瀏覽器裡的全部資料'), wipeHolding: t('set.wipe.holding', '繼續按住⋯'), version: t('set.version', '版本')
+      ring: t('set.ring', '來電鈴聲'), sound: t('set.sound', '聲音與通話'), soundSub: t('set.sound.sub', '音色・通話・唱歌'),
+      ost: t('set.ost', 'App 配樂'), ostSub: t('set.ost.sub', '試聽・換歌・音量'),
+      widgets: t('set.widgets', '桌面小組件'), wgSub: t('set.widgets.sub', '尚未添加'), wgN: t('set.widgets.n', '已添加 {n} 個'),
+      todo: t('set.todo', '待辦與行事曆'), tdSub: t('set.todo.sub', '{a} 件待辦・{b} 個日程'),
+      priv: t('set.priv', '角色互聊'), privSub: t('set.priv.sub', '需雙方授權，可能消耗額度'), privOn: t('set.priv.t.on', '角色互聊已開啟'), privOff: t('set.priv.t.off', '角色互聊已關閉'),
+      speech: t('set.speech', '用語風格'), block: t('set.block', '黑名單'), blockSub: t('set.block.sub', '封鎖與解除封鎖'),
+      ai: t('set.ai', 'AI 服務'), aiCur: t('set.ai.cur', '{n}'), aiDemo: t('set.ai.demo', '離線示範'),
+      mcp: t('set.mcp', '萬物互聯'), mcpSub: t('set.mcp.sub', '已連接 {n} 個服務'), mcpSub0: t('set.mcp.sub0', '尚未連接服務'), diag: t('set.diag', '連線診斷'), diagSub: t('set.diag.sub', '連線・錯誤・排程'),
+      backup: t('set.backup', '備份資料'), bkSub: t('set.backup.sub', '匯出本機資料'), bkDone: t('set.backup.done', '剛剛已備份'),
+      restore: t('set.restore', '還原備份'), restoreSub: t('set.restore.sub', '匯入備份檔案'), about: t('set.about', '關於與安全'), aboutSub: t('set.about.sub', '隱私・授權・版本'),
+      wipe: t('set.wipe', '清除全部資料'), wipeA: t('set.wipe.a', '將刪除本機所有角色、聊天記錄、回憶、日記與設定，'), wipeB: t('set.wipe.b', '無法復原'), wipeC: t('set.wipe.c', '，請先備份。'),
+      wipeHold: t('set.wipe.hold', '長按 2 秒清除資料'), wipeHolding: t('set.wipe.holding', '繼續按住⋯'), version: t('set.version', '版本')
     };
   }
   renderVals() {
@@ -1183,10 +1176,10 @@ class Component extends DCLogic {
       // 通知與聲音：訊息通知（notify）關掉時，通知預覽與深夜勿擾沒有作用，淡掉不給按
       nt: Object.assign(this.sw(s.notify, () => { const v = !s.notify; if (!this.save({ notify: v })) return; this.flash(v ? L.ntOn : L.ntOff); }), {
         sub: !s.notify ? L.ntSubOff : this.needInstall() ? L.ntIos : L.ntSubOn,
-        pvSub: s.preview === 'name' ? L.pvName : L.pvFull, dep: s.notify ? 1 : 0.45, pe: s.notify ? 'auto' : 'none' }),
+        dep: s.notify ? 1 : 0.45, pe: s.notify ? 'auto' : 'none' }),
       dnd: Object.assign(this.sw(s.dnd, () => { const v = !s.dnd; if (!this.save({ dnd: v })) return; this.flash(v ? L.dndOn.replace('{r}', s.dndFrom + '–' + s.dndTo) : L.dndOff); }), {
         sub: s.dnd ? L.dndSubOn : L.dndSubOff, rows: s.dnd ? '1fr' : '0fr', range: s.dndFrom + ' – ' + s.dndTo }),
-      rings: this.ringChips(s),
+      ring: this.ringName(s), goRing: () => { if (window.WOS && window.WOS.go) window.WOS.go('Voice.html#ring'); },
       previews: [['full', L.pvCFull], ['name', L.pvCName]].map((r) => Object.assign({ n: r[1], pick: () => this.save({ preview: r[0] }) }, this.chip(s.preview === r[0]))),
       wg: (() => { const w = s.widgets, n = Object.keys(w).filter((k) => w[k]).length, b = (on) => (on ? 'color-mix(in srgb, var(--wk-ok) 12%, transparent)' : 'var(--wk-btn)'), i = (on) => (on ? 'var(--wk-ok)' : 'var(--wk-btn-ink)'), l = (on) => (on ? '✓ 已在主畫面' : '加入主畫面'), t = (k) => () => { const nw = Object.assign({}, w, { [k]: !w[k] }); this.ls('warmth.widgets', JSON.stringify(nw)); this.save({ widgets: nw }); };
         return { sub: n ? L.wgN.replace('{n}', n) : L.wgSub, b1: b(w.status), i1: i(w.status), l1: l(w.status), t1: t('status'), b2: b(w.mood), i2: i(w.mood), l2: l(w.mood), t2: t('mood'), b3: b(w.listen), i3: i(w.listen), l3: l(w.listen), t3: t('listen') }; })(),
@@ -1195,8 +1188,8 @@ class Component extends DCLogic {
       goVoice: () => { if (window.WOS && window.WOS.go) window.WOS.go('Voice.html'); },
       goTodo: () => this.push('todo'), goAI: () => this.push('ai'), goMCP: () => { try { window.WOS.go('Connect.html#mcp'); } catch (x) {} }, goDiag: () => this.push('diag'), goAbout: () => this.push('about'),
       pv: this.sw(s.priv, () => this.changePriv(L)),
-      tn: { cur: toneCur.n, exp: s.menu ? 'true' : 'false', op: s.menu ? 1 : 0, vis: s.menu ? 'visible' : 'hidden', y: s.menuY, t: s.menu ? 'none' : 'scale(.86)', origin: s.menuUp ? '90% 100%' : '90% 0' },
-      tones: this.TONES.map((t) => ({ n: t.n, d: t.d, ex: t.ex, on: s.tone === t.k ? 'true' : 'false', ck: s.tone === t.k ? 1 : 0, bg: s.tone === t.k ? 'var(--wk-acc-soft)' : 'transparent', pick: () => { this.ls('warmth.tone', t.k); if (!this.save({ tone: t.k, menu: false })) return; this.flash('用語風格：' + t.n); } })),
+      tn: { cur: this.tr('set.speech.' + toneCur.k, toneCur.n), exp: s.menu ? 'true' : 'false', op: s.menu ? 1 : 0, vis: s.menu ? 'visible' : 'hidden', y: s.menuY, t: s.menu ? 'none' : 'scale(.86)', origin: s.menuUp ? '90% 100%' : '90% 0' },
+      tones: this.TONES.map((t) => ({ n: this.tr('set.speech.' + t.k, t.n), d: t.d, ex: t.ex, on: s.tone === t.k ? 'true' : 'false', ck: s.tone === t.k ? 1 : 0, bg: s.tone === t.k ? 'var(--wk-acc-soft)' : 'transparent', pick: () => { this.ls('warmth.tone', t.k); if (!this.save({ tone: t.k, menu: false })) return; this.flash(L.speech + '：' + this.tr('set.speech.' + t.k, t.n)); } })),
       openTone: () => {
         const row = document.getElementById('sttone'), root = document.getElementById('stroot');
         let y = 300, up = false;
@@ -1224,9 +1217,9 @@ class Component extends DCLogic {
       rsBack: () => this.setState({ rs: { step: 0, name: '', pct: 0 } }), rsGo: () => this.startRestore(),
       hd: { w: s.hold ? '100%' : '0%', tr: s.hold ? 'width 2s linear' : 'width .35s cubic-bezier(.2,.9,.2,1)', txt: s.hold ? L.wipeHolding : L.wipeHold },
       holdDown: this.holdDown, holdUp: this.holdUp,
-      sh: { scrim: sheetOn ? 1 : 0, vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', widgets: s.sheet === 'widgets', backup: s.sheet === 'backup', restore: s.sheet === 'restore', cleared: s.sheet === 'cleared', mcpadd: s.sheet === 'mcpadd', dnd: s.sheet === 'dnd', title: { widgets: '桌面小組件', backup: '備份到檔案', restore: '從備份還原', cleared: '清除全部資料', mcpadd: '新增服務', dnd: '深夜勿擾時段' }[s.sheet] || '' },
+      sh: { scrim: sheetOn ? 1 : 0, vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', widgets: s.sheet === 'widgets', backup: s.sheet === 'backup', restore: s.sheet === 'restore', cleared: s.sheet === 'cleared', mcpadd: s.sheet === 'mcpadd', dnd: s.sheet === 'dnd', title: { widgets: L.widgets, backup: L.backup, restore: L.restore, cleared: L.wipe, mcpadd: '新增服務', dnd: L.dndRange }[s.sheet] || '' },
       closeSheet: () => { if (s.sheet === 'backup' && !s.bk.done) return; if (s.sheet === 'restore' && s.rs.step === 2) return; this.setState({ sheet: '' }); },
-      pg: { x: px.toFixed(1), vis: s.page || s.pdrag ? 'visible' : 'hidden', tr: s.pdrag ? 'none' : 'transform .48s cubic-bezier(.2,.9,.2,1), visibility .48s', title: { todo: '待辦與行事曆', ai: 'AI 與語音', mcp: '外部服務（MCP）', diag: '連線診斷', about: '關於與安全' }[s.page] || '', todo: s.page === 'todo', ai: s.page === 'ai', mcp: s.page === 'mcp', diag: s.page === 'diag', about: s.page === 'about' },
+      pg: { x: px.toFixed(1), vis: s.page || s.pdrag ? 'visible' : 'hidden', tr: s.pdrag ? 'none' : 'transform .48s cubic-bezier(.2,.9,.2,1), visibility .48s', title: { todo: L.todo, ai: 'AI 與語音', mcp: L.mcp, diag: L.diag, about: L.about }[s.page] || '', todo: s.page === 'todo', ai: s.page === 'ai', mcp: s.page === 'mcp', diag: s.page === 'diag', about: s.page === 'about' },
       back: () => this.setState({ page: null }),
       pgd: this.pgd, pgm: this.pgm, pgu: this.pgu,
       wk: this.weekVals(s, lifeLive, wkv, sel, byDay, evs),

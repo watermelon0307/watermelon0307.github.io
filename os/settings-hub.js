@@ -1,8 +1,9 @@
 /* WARMTH OS 設定：分類總覽（os/settings-hub.js，在 adapters.js 之後載入）
    原本設定是一長串三十多列。現在第一頁只有：搜尋、介面工作室、七個分類；點分類才看到那一類的項目，搜尋可以直接找到任何一列。
-     外觀與主題｜通知與聲音｜陪伴與聊天｜帳號與錢包｜連線與服務｜這台裝置與資料｜幫助與關於
+     外觀與個人化｜通知與聲音｜陪伴與聊天｜帳號與錢包｜系統與裝置｜連線與服務｜幫助與關於
+   文字：一列＝功能名稱（2～8 字）＋目前狀態或一句 12 字內的說明；單行列高 52、雙行 62（os/skin/DESIGN.md「文案與列高」）。詳細說明放到點進去的那一頁。
    做法：不搬動 React 的列，只依分類把不屬於這一類的藏起來，分隔線重新排。adapters.js 加的列（不是 React 的）可以搬：頭像框、轉場、動效接到外觀的卡片後面。
-   外觀與主題＝介面工作室（#sthero，配色、桌布、字體、圖示、鍵盤、聊天室都在裡面）＋系統配色（一列，連到工作室的配色分頁：Studio.dc.html#tone）＋裝扮＋動效，外觀的東西不放在別的地方。
+   外觀與個人化＝介面工作室（#sthero，配色、桌布、字體、圖示、鍵盤、聊天室都在裡面）＋系統配色（一列，連到工作室的配色分頁：Studio.dc.html#tone）＋裝扮＋動效，外觀的東西不放在別的地方。
    多語：分類、搜尋、這裡加的列都走 os/i18n.js（T）；列的分類看 data-wos／卡片的 data-sh，不看中文字（日文、英文介面也分得對）。
    直接開到某一類：Settings.dc.html#notify（look｜notify｜companion｜account｜service｜device｜help）；設定已經開著時，寫 localStorage['warmth.settings.open']='notify' 再切過來。
    帳號與錢包的「雲端存檔」：top.YWCloud 有的時候才出現（status()／open()，狀態變了會收到 yw-cloud-change）。
@@ -14,13 +15,13 @@
   if (!W || typeof W.adapt !== 'function') return;
 
   var CATS = [
-    { k: 'look', n: '外觀與主題', s: '介面工作室、系統配色、裝扮、動效', c: ['#C9A7FF', '#7B6BFF'], d: 'M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01' },
-    { k: 'notify', n: '通知與聲音', s: '訊息通知、通知預覽、深夜勿擾、鈴聲', c: ['#FFC15E', '#FF7A59'], d: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4' },
-    { k: 'companion', n: '陪伴與聊天', s: '誰可以主動找你、回覆長度、用語、黑名單', c: ['#FF9EC0', '#E0609A'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
-    { k: 'account', n: '帳號與錢包', s: '帳號與身分、雲端存檔、會員、語言', c: ['#F6EBD0', '#B8955A'], d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0' },
-    { k: 'service', n: '連線與服務', s: 'AI 服務、外部服務、網易雲、診斷', c: ['#8FD3FF', '#4F7BFF'], d: 'M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5' },
-    { k: 'device', n: '這台裝置與資料', s: '加入主畫面、這台手機、備份與還原', c: ['#A8E6D8', '#3F9C8C'], d: 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM11 17.5h2' },
-    { k: 'help', n: '幫助與關於', s: '問題回報、公告與更新、關於與安全', c: ['#C9F2E6', '#4FA88C'], d: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6M12 17h.01' }
+    { k: 'look', n: '外觀與個人化', s: '配色・裝扮・動效', c: ['#C9A7FF', '#7B6BFF'], d: 'M12 3.5a8.5 8.5 0 0 0 0 17c1.4 0 2-1 1.5-2-.6-1.2.2-2.5 1.6-2.5H17a3.5 3.5 0 0 0 3.5-3.5c0-5-3.8-9-8.5-9zM7.5 11h.01M10 7.5h.01M14.5 7.5h.01' },
+    { k: 'notify', n: '通知與聲音', s: '通知・勿擾・鈴聲', c: ['#FFC15E', '#FF7A59'], d: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5h4' },
+    { k: 'companion', n: '陪伴與聊天', s: '主動訊息・回覆・黑名單', c: ['#FF9EC0', '#E0609A'], d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z' },
+    { k: 'account', n: '帳號與錢包', s: '帳號・會員・語言', c: ['#F6EBD0', '#B8955A'], d: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0' },
+    { k: 'device', n: '系統與裝置', s: '權限・鎖屏・備份', c: ['#A8E6D8', '#3F9C8C'], d: 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM11 17.5h2' },
+    { k: 'service', n: '連線與服務', s: 'AI・音樂・診斷', c: ['#8FD3FF', '#4F7BFF'], d: 'M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0zM12 16v5' },
+    { k: 'help', n: '幫助與關於', s: '回饋・公告・版本', c: ['#C9F2E6', '#4FA88C'], d: 'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17zM9.6 9.4a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.1-2.4 3.6M12 17h.01' }
   ];
   function catN(c) { return T('set.cat.' + c.k, c.n); }
   function catS(c) { return T('set.cat.' + c.k + '.s', c.s); }
@@ -28,14 +29,10 @@
     length: 'companion', tone: 'companion', agechk: 'companion', phone: 'companion', fav: 'companion', read: 'companion', pet: 'companion',
     widgets: 'companion', todo: 'companion', priv: 'companion', speech: 'companion', blocklist: 'companion', initpolicy: 'companion', sendkey: 'companion', voicebars: 'companion', chathud: 'companion', chattools: 'companion',
     identity: 'account', security: 'account', cloud: 'account', store: 'account', lang: 'account', logout: 'account', music: 'service', sing: 'service', ai: 'service', mcp: 'service', diag: 'service',
-    corehub: 'device', install: 'device', device: 'device', screenlock: 'device', localdraft: 'device', recovery: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
+    corehub: 'device', guide: 'device', ring: 'notify', install: 'device', device: 'device', screenlock: 'device', localdraft: 'device', recovery: 'device', backup: 'device', restore: 'device', perf: 'help', feedback: 'help', notice: 'help', about: 'help', beta: 'help' };
   var BY_TEXT = [
     [/裝扮空間|装扮空间|流暢優先|流畅优先/, 'look'],
-    [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|主動訊息|主动消息|主动讯息|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify'],
-    [/私下聊天|用語風格|用语风格|待辦|待办|桌面小組件|桌面小组件/, 'companion'],
-    [/AI 服務|AI 服务|外部服務|外部服务|連線診斷|连线诊断|連接診斷/, 'service'],
-    [/備份到檔案|备份到档案|备份到文件|從備份還原|从备份还原/, 'device'],
-    [/關於與安全|关于与安全/, 'help']
+    [/訊息通知|通知預覽|深夜勿擾|來電鈴聲|聲音與通話|声音与通话|App 配樂|App 配乐/, 'notify']
   ];
   // 系統配色：選色調的卡片在介面工作室的配色分頁（Studio.dc.html#tone）；這裡只放一列連過去，顯示目前用的是哪一個。值存在 warmth.ui.tone（霧＝不存）
   var TONE_ZH = { mist: '霧', night: '夜', deep: '深夜', graphite: '灰', auto: '跟隨系統', sakura: '粉', mint: '薄荷', violet: '紫藤', amber: '琥珀', ocean: '海藍', aero: '晴空水境', lagoon: '暮光潟湖',
@@ -45,6 +42,7 @@
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function icon(d) { return '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>'; }
   var CHEV = '<svg class="sh-chev" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  var PICK = CHEV.replace('M9 6l6 6-6 6', 'M8 10l4-4 4 4M8 14l4 4 4-4');   // 點了就在原地換下一個值的列
   function diagApi() { try { var D = window.top.YWDiag; return D && typeof D.snapshot === 'function' ? D : null; } catch (e) { return null; } }
   function curTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return Object.prototype.hasOwnProperty.call(TONE_ZH,k) ? k : 'mist'; }
   function toneName(k) { return T('tone.' + k, TONE_ZH[k]); }
@@ -66,7 +64,7 @@
     function paintTone() {
       var k = curTone(), rt = toneRow.querySelector('.rt'), rs = toneRow.querySelector('.rs');
       rt.textContent = T('tone.title', '系統配色');
-      rs.textContent = T('tone.link.sub', '使用中：{n}').replace('{n}', toneName(k));
+      rs.textContent = toneName(k);
       // 搜尋用的字：配色、主題…，加上每個色調在目前語言的名字
       toneRow.setAttribute('data-sh-keys', TONE_KEYS + ' ' + Object.keys(TONE_ZH).map(function (x) { return toneName(x) + ' ' + TONE_ZH[x]; }).join(' '));
     }
@@ -76,14 +74,14 @@
     artRow.dataset.shKeys = '主題 主題工作室 畫板 动态壁纸 桌布 動態桌布 動畫 桌面 桌布工坊 motion wallpaper theme studio 壁紙 배경화면';
     artRow.querySelector('.tile').innerHTML = icon('M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 16L9 10L14 15L17 12L21 16M15 9H15.1');
     artRow.querySelector('.rt').textContent = T('artwork.title','動態桌布工坊');
-    artRow.querySelector('.rs').textContent = T('artwork.sub','畫板、圖層、動態影格與配色');
+    artRow.querySelector('.rs').textContent = T('artwork.sub','圖層・動畫・配色');
     artRow.addEventListener('click',function(){W.openApp('#/studio?art=1');});
     var widgetsRow=artRow.cloneNode(true);
     widgetsRow.dataset.wos='widgets';
     widgetsRow.dataset.shKeys='widgets 桌面 小組件 小组件 ウィジェット 위젯';
     widgetsRow.querySelector('.tile').innerHTML=icon('M3 3H12V12H3ZM16 3H21V8H16ZM16 12H21V21H16ZM3 16H12V21H3Z');
     widgetsRow.querySelector('.rt').textContent=T('widget.title','小組件');
-    widgetsRow.querySelector('.rs').textContent=T('widget.sub','依桌面排列，管理本機顯示權限');
+    widgetsRow.querySelector('.rs').textContent=T('widget.sub','排列與顯示權限');
     widgetsRow.addEventListener('click',function(){W.go('Widgets.html',widgetsRow);});
     toneRow.addEventListener('click', function () {
       try { localStorage.setItem('warmth.studio.open', 'quick:tone'); } catch (er) { /* 存不了就只靠網址 */ }
@@ -95,7 +93,7 @@
     var hub = document.createElement('div');
     hub.className = 'sh-hub';
     hub.innerHTML = '<label class="sh-search"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>' +
-      '<input type="search" placeholder="' + esc(T('set.search.ph', '搜尋設定，例如：勿擾、鍵盤、備份')) + '" aria-label="' + esc(T('set.search.ph', '搜尋設定，例如：勿擾、鍵盤、備份')) + '" enterkeyhint="search" autocomplete="off"><button type="button" class="sh-x" aria-label="' + esc(T('set.search.clear', '清除搜尋')) + '"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>';
+      '<input type="search" placeholder="' + esc(T('set.search.ph', '搜尋設定')) + '" aria-label="' + esc(T('set.search.ph', '搜尋設定')) + '" enterkeyhint="search" autocomplete="off"><button type="button" class="sh-x" aria-label="' + esc(T('set.search.clear', '清除搜尋')) + '"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>';
     var grid = document.createElement('div');
     grid.className = 'sh-grid';
     grid.innerHTML = CATS.map(function (c) {
@@ -104,10 +102,14 @@
     }).join('');
     var bar = document.createElement('div');
     bar.className = 'sh-bar';
-    bar.innerHTML = '<button type="button" class="sh-back"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>' + esc(T('set.all', '全部設定')) + '</button><b></b>';
+    bar.innerHTML = '<b role="heading" aria-level="1"></b>';
+    var backBtn = document.createElement('button');
+    backBtn.type = 'button'; backBtn.className = 'sh-back'; backBtn.setAttribute('aria-label', T('set.back', '返回設定'));
+    backBtn.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+    var topRow = sc.firstElementChild; if (topRow) topRow.insertBefore(backBtn, topRow.firstChild);
     var none = document.createElement('p');
     none.className = 'sh-none';
-    none.textContent = T('set.none', '找不到符合的設定，換個說法試試看');
+    none.textContent = T('set.none', '找不到相關設定');
 
     // 順序：標題 → 搜尋 → （分類頁的返回列）→ 介面工作室 → 分類列表｜各張卡片。介面工作室是 React 的元素，不搬它，其他的插在它前後
     var anchor = hero ? hero.nextSibling : sc.children[3] || null;
@@ -127,7 +129,7 @@
     if (beta) {
       betaBar = document.createElement('div');
       betaBar.className = 'sh-beta';
-      betaBar.innerHTML = '<button type="button" class="sh-beta-g" data-sb="guide"><span class="sh-beta-chip">' + esc(T('beta.badge', '內測版')) + '</span>' +
+      betaBar.innerHTML = '<button type="button" class="sh-beta-g" data-sb="guide">' +
         '<span class="sh-beta-tx"><b>' + esc(T('beta.guide', '內測說明')) + '</b><small></small></span></button>' +
         '<button type="button" class="sh-beta-r" data-sb="report">' + icon('M8 9a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM12 9v9M4 12h4M16 12h4M5 7l3 2M19 7l-3 2M5 18l3-2M19 18l-3-2') + esc(T('beta.report', '回報問題')) + '</button>';
       sc.insertBefore(betaBar, hub);
@@ -141,8 +143,9 @@
       try { var D2 = diagApi(); from = D2 && D2.lastPage ? D2.lastPage(['Settings', 'Beta', 'Feedback']) : ''; } catch (e) { from = ''; }
       W.go('Feedback.html#bug' + (from ? '&from=' + encodeURIComponent(from) : ''));
     }
-    function betaSub() { return T('beta.badge', '內測版') + (verTxt.web ? ' · ' + verTxt.web : '') + (verTxt.app ? ' · ' + verTxt.app : ''); }
-    // 幫助與關於：「新手引導」（所有版本都有），接在「錯誤回報與建議」前面
+    function shortVer(v) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(v || ''); return m ? m[1] + '.' + m[2] + '.' + m[3] : v || ''; }   // 2026-12-23m-route → 2026.12.23；完整的版本在「關於與安全」
+    function betaSub() { return verTxt.short ? verTxt.short + (beta ? ' Beta' : '') : ''; }
+    // 使用指南（所有版本都有），接在「意見回饋」前面
     var guideRow = null, guideDv = null;
     function guideRowPut() {
       var fb = sc.querySelector('button.row[data-wos="feedback"]');
@@ -152,8 +155,8 @@
         guideRow.type = 'button'; guideRow.className = 'row'; guideRow.setAttribute('data-wos', 'guide');
         guideRow.setAttribute('data-sh-keys', '新手 引導 教學 教程 說明 怎麼用 入門 幫助 使用指南 小幫手 搜尋功能 獎勵 guide tutorial help 虹幣 儲值 會員');
         guideRow.innerHTML = '<span class="tile">' + icon('M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10z') + '</span>' +
-          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('help.title', '使用指南與幫助')) + '</span><span class="rs">' + esc(T('help.sub', '新手教學、功能搜尋、小幫手、獎勵紀錄')) + '</span></span>' + CHEV;
-        guideRow.addEventListener('click', function () { W.go('Help.html', guideRow); });   // 使用指南與幫助（os/Help.html）；圖文版新手引導（Guide.html）在裡面
+          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('set.guide', '使用指南')) + '</span><span class="rs">' + esc(T('set.guide.sub', '教學・搜尋・獎勵')) + '</span></span>' + CHEV;
+        guideRow.addEventListener('click', function () { W.go('Help.html', guideRow); });   // 使用指南（os/Help.html）；圖文版新手引導（Guide.html）在裡面
       }
       if (!guideDv) { guideDv = document.createElement('div'); guideDv.className = 'dv'; }
       var anchor = beta && betaRow && betaRow.parentNode === fb.parentNode ? betaRow : fb;   // 內測版：排在「內測說明」前面，兩個列才不會互相擠來擠去
@@ -162,7 +165,7 @@
         fb.parentNode.insertBefore(guideDv, anchor);
       }
     }
-    function betaRowPut() {   // 幫助與關於：接在「錯誤回報與建議」前面
+    function betaRowPut() {   // 幫助與關於：接在「意見回饋」前面
       guideRowPut();
       if (!beta) return;
       var fb = sc.querySelector('button.row[data-wos="feedback"]');
@@ -176,7 +179,7 @@
         betaRow.addEventListener('click', function () { W.go('Beta.html', betaRow); });
       }
       if (!betaDv) { betaDv = document.createElement('div'); betaDv.className = 'dv'; }
-      if (betaRow.nextElementSibling !== betaDv || betaDv.nextElementSibling !== fb) {   // 還沒放、或被別的東西擠開：放回「錯誤回報與建議」正前面
+      if (betaRow.nextElementSibling !== betaDv || betaDv.nextElementSibling !== fb) {   // 還沒放、或被別的東西擠開：放回「意見回饋」正前面
         fb.parentNode.insertBefore(betaRow, fb);
         fb.parentNode.insertBefore(betaDv, fb);
       }
@@ -224,16 +227,16 @@
       ft.style.display = 'none';
       if (!footVer) { footVer = document.createElement('div'); footVer.className = 'sh-foot'; }
       if (footVer.previousElementSibling !== ft) sc.insertBefore(footVer, ft.nextSibling);
-      footVer.textContent = '餘溫 WARMTH' + (verTxt.web ? ' · ' + verTxt.web : '') + (verTxt.app ? ' · ' + verTxt.app : '') + (beta ? ' · ' + T('beta.badge', '內測版') : '');
+      footVer.textContent = 'WARMTH · ' + verTxt.short + (beta ? ' Beta' : '');
     }
     function aboutSoon() { var n = 0; (function tick() { if (aboutVer() || ++n > 20) return; setTimeout(tick, 100); })(); }
     sc.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('button.row[data-wos="about"]')) aboutSoon(); });
     if (D && typeof D.build === 'function') {
       D.build().then(function (b) {
         var a = b && b.app, pn = a ? ({ android: 'Android', ios: 'iPhone' }[a.platform] || a.platform || '') : '';
-        verTxt = { web: b && b.web ? T('beta.ver.web', '網頁版本 {v}').replace('{v}', b.web) : '', app: a ? (a.build ? T('beta.ver.app', 'App 第 {n} 版（{p}）').replace('{n}', a.build).replace('{p}', pn) : pn + ' App') : '' };
+        verTxt = { short: shortVer(b && b.web), web: b && b.web ? T('beta.ver.web', '網頁版本 {v}').replace('{v}', b.web) : '', app: a ? (a.build ? T('beta.ver.app', 'App 第 {n} 版（{p}）').replace('{n}', a.build).replace('{p}', pn) : pn + ' App') : '' };
         var sm = betaBar && betaBar.querySelector('.sh-beta-tx small');
-        if (sm) sm.textContent = [verTxt.web, verTxt.app].filter(Boolean).join(' · ');
+        if (sm) sm.textContent = betaSub();
         betaRowPut(); aboutVer(); footPut();
       }, function () { /* 讀不到版本就照舊 */ });
     }
@@ -245,13 +248,16 @@
       for (var i = 0; i < BY_TEXT.length; i++) if (BY_TEXT[i][0].test(t)) return BY_TEXT[i][1];
       return 'device';
     }
-    function rowText(el) {   // 這一列加上它下面的展開區（例如「來電鈴聲」「勿擾時段」）
-      var t = (el.textContent || '') + ' ' + (el.getAttribute('data-sh-keys') || ''), n = el.nextElementSibling;
+    // 換過名字的列：用以前的名字也搜得到
+    var OLD_NAME = { fx: '動效、靈動島與開場 动效 灵动岛 開場', voicebars: '允許角色發語音條', sendkey: '聊天送出快捷鍵', initpolicy: '誰可以主動找你 谁可以主动找你', priv: '角色之間會私下聊天 角色之间会私下聊天', phone: 'TA 與裝置 TA 与设备', length: '聊天長度 聊天长度', tone: '18+ 模式 成人 用詞 粗話', blocklist: '黑名單管理 拉黑',
+      recovery: '最近復原與草稿衝突', localdraft: '跨分頁保留聊天草稿與復原進度', device: '這台手機 这台手机', guide: '使用指南與幫助', backup: '備份到檔案 备份到文件', restore: '從備份還原 从备份还原', music: '網易雲播放器 网易云播放器', mcp: 'MCP 外部服務 外部服务', perf: '本機效能診斷', feedback: '錯誤回報與建議 错误反馈与建议 回報問題' };
+    function rowText(el) {   // 這一列加上它下面的展開區（例如「勿擾時段」）
+      var t = (el.textContent || '') + ' ' + (el.getAttribute('data-sh-keys') || '') + ' ' + (OLD_NAME[el.getAttribute('data-wos')] || ''), n = el.nextElementSibling;
       while (n && !n.classList.contains('row')) { if (!n.classList.contains('dv')) t += ' ' + (n.textContent || ''); n = n.nextElementSibling; }
       return t;
     }
     // adapters.js 加的列（不是 React 的）：頭像框工坊接在「裝扮空間」後面、轉場與動效接在「流暢優先」後面；系統配色那一列放在「外觀」卡片最上面
-    // 陪伴與聊天：「誰可以主動找你」（os/Proactive.html），放在「角色之間會私下聊天」前面；副標寫現在選的是哪一種、幾位角色可以主動找你
+    // 陪伴與聊天：「主動訊息權限」（os/Proactive.html），放在「角色互聊」前面；說明寫現在允許幾位角色
     var sendRow, sendDv, draftRow, draftDv, recoverRow, recoverDv;
     var voiceRow, voiceDv, loadVoice, hudRow, hudDv, toolsRow, toolsDv;
     function makeVoiceRow(template) {
@@ -263,7 +269,7 @@
       const title = voiceRow.querySelector('.rt'), hint = voiceRow.querySelector('.rs');
       const toggle = voiceRow.querySelector('[role="switch"]');
       title.id = 'sh-voice-title';
-      title.textContent = '允許角色發語音條';
+      title.textContent = T('set.voicebars', '角色語音');
       hint.id = 'sh-voice-hint';
       hint.setAttribute('aria-live','polite');
       toggle.type = 'button';
@@ -276,7 +282,7 @@
         toggle.style.background = enabled ? 'var(--wk-acc-fill)' : 'var(--wk-well)';
         toggle.firstElementChild.style.transform = 'translateX(' + (enabled ? 20 : 0) + 'px)';
         toggle.firstElementChild.style.transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'transform 160ms ease-out';
-        hint.textContent = enabled ? '已開啟 · 可在個別聊天設定中禁止' : '已關閉 · 私聊和群聊改用文字回覆，舊語音和通話不受影響';
+        hint.textContent = enabled ? T('set.on', '已開啟') : T('set.off', '已關閉');
       };
       loadVoice = async (save=false) => {
         if (busy || W.isCurrentProfile?.() === false) return;
@@ -297,7 +303,7 @@
         } catch (error) {
           if (!current()) return;
           enabled = null;
-          hint.textContent = (error.status === 409 ? '設定已變更' : '無法確認設定') + '，請點一下重新讀取';
+          hint.textContent = error.status === 409 ? '設定已變更，點一下重讀' : '讀取失敗，點一下重試';
         } finally {
           busy = false;
           toggle.removeAttribute('aria-busy');
@@ -310,10 +316,9 @@
     }
     var coreRow, coreDv, agentRow, agentDv;
     var initRow = null, initDv = null, initSub = '';
-    var INIT_MODE = { all: '都可以', chatted: '只有你主動聊過的角色', none: '全部都不要' };
     function initPaint() {
       if (!initRow) return;
-      var rs = initRow.querySelector('.rs'); if (rs) rs.textContent = initSub || '可以禁止角色主動傳訊息、打電話、發動態，省 AI 額度';
+      var rs = initRow.querySelector('.rs'); if (rs) rs.textContent = initSub;
     }
     function initLoad() {
       if (!W.api) return;
@@ -321,7 +326,7 @@
         if (result.stale) return;
         var r = result.data;
         var n = (r && r.chars || []).filter(function (c) { return c.ok; }).length;
-        initSub = (INIT_MODE[r && r.mode] || INIT_MODE.all) + '・現在 ' + n + ' 位角色可以主動找你';
+        initSub = r && r.mode === 'none' ? T('set.init.none', '已全部關閉') : T('set.init.n', '已允許 {n} 位角色').replace('{n}', n);
         // 私下聊天那一列（存在這一頁的 localStorage）跟真正的開關對齊
         var I = W.instance && W.instance();
         if (I && I.state && typeof r.aiChats === 'boolean' && I.state.priv !== r.aiChats) I.setState({ priv: r.aiChats });
@@ -336,7 +341,7 @@
         initRow.type = 'button'; initRow.className = 'row'; initRow.setAttribute('data-wos', 'initpolicy');
         initRow.setAttribute('data-sh-keys', '主動 主動訊息 主动 主动消息 誰可以主動找你 省額度 省额度 額度 用量 API 禁止 角色主動 打電話 動態 串門 proactive');
         initRow.innerHTML = '<span class="tile">' + icon('M12 4.5a5.5 5.5 0 0 0-5.5 5.5v3.2L5 16h14l-1.5-2.8V10A5.5 5.5 0 0 0 12 4.5zM10 19a2 2 0 0 0 4 0M4 4l16 16') + '</span>' +
-          '<span style="flex:1;min-width:0"><span class="rt">誰可以主動找你</span><span class="rs"></span></span>' + CHEV;
+          '<span style="flex:1;min-width:0"><span class="rt">' + esc(T('set.init', '主動訊息權限')) + '</span><span class="rs"></span></span>' + CHEV;
         initRow.addEventListener('click', function () { W.go('Proactive.html', initRow); });
         initPaint(); initLoad();
       }
@@ -352,11 +357,11 @@
         sendRow.className = 'row';
         sendRow.dataset.wos = 'sendkey';
         sendRow.dataset.shKeys = '快捷鍵 鍵盤 Enter Ctrl Command 換行 傳送';
-        sendRow.innerHTML = '<span class="tile">↵</span><span style="flex:1;min-width:0"><span class="rt">聊天送出快捷鍵</span><span class="rs"></span></span>';
+        sendRow.innerHTML = '<span class="tile">' + icon('M19 5.5v5a3 3 0 0 1-3 3H5.5M9.5 9.5l-4 4 4 4') + '</span><span style="flex:1;min-width:0"><span class="rt">' + esc(T('set.sendkey', '送出快捷鍵')) + '</span><span class="rs"></span></span>' + PICK;
         const hint = sendRow.querySelector('.rs');
         const paint = mod => {
           sendRow.setAttribute('aria-pressed', String(mod));
-          hint.textContent = mod ? 'Ctrl 或 ⌘ + Enter 送出，Enter 換行' : 'Enter 送出，Shift + Enter 換行';
+          hint.textContent = mod ? T('set.sendkey.mod', 'Ctrl／⌘＋Enter 送出') : T('set.sendkey.enter', 'Enter 送出');
         };
         const chat=window.YWPreferences.chat;
         const refresh=()=>paint(chat.modifier());
@@ -364,7 +369,7 @@
         window.addEventListener('storage',e=>{if(!e.key || e.key.endsWith(chat.keys.send))refresh();});
         sendRow.onclick = () => {
           if (chat.setModifier(!chat.modifier())) refresh();
-          else hint.textContent = '無法儲存，請檢查瀏覽器儲存權限';
+          else hint.textContent = T('set.save.err', '無法儲存，請檢查瀏覽器權限');
         };
       }
       if (!draftRow) {
@@ -372,8 +377,9 @@
         draftDv = sendDv.cloneNode(false);
         draftRow.dataset.wos = 'localdraft';
         draftRow.dataset.shKeys = '聊天 草稿 恢復 本機 保存';
-        draftRow.querySelector('.tile').textContent = '✎';
-        draftRow.querySelector('.rt').textContent = '跨分頁保留聊天草稿與復原進度';
+        draftRow.querySelector('.tile').innerHTML = icon('M8.5 8.5H20V20H8.5zM15.5 8.5V4H4v11.5h4.5');
+        draftRow.querySelector('.rt').textContent = T('set.tabs', '跨分頁同步');
+        draftRow.lastElementChild.outerHTML = '<span class="sw" aria-hidden="true"><i></i></span>';
         const paintDraft = toggle => {
           const hint = draftRow.querySelector('.rs');
           try {
@@ -391,15 +397,15 @@
               dormant = enabled === false && W.dormantDrafts?.();
             }
             draftRow.setAttribute('aria-pressed', String(!!enabled));
-            hint.textContent = enabled === null ? '登入後可啟用' : enabled ? '已開啟 · 僅本機，不同步至雲端' :
-              dormant ? '已關閉 · 有 ' + dormant.count + ' 筆舊紀錄，點此核對' : '已關閉 · 只保留在目前分頁';
+            hint.textContent = enabled === null ? T('set.tabs.signin', '登入後可啟用') : enabled ? T('set.on', '已開啟') :
+              dormant ? T('set.tabs.old', '已關閉・有 {n} 筆舊紀錄').replace('{n}', dormant.count) : T('set.off', '已關閉');
             return !!dormant;
           } catch {
             // Removing the flag may succeed before clearing all records.
             // Reflect the actual permission and make the remaining keys discoverable.
             if (toggle && paintDraft(false)) return;
             if (!toggle) draftRow.removeAttribute('aria-pressed');
-            hint.textContent = '無法更新，請檢查瀏覽器儲存權限';
+            hint.textContent = T('set.save.err', '無法儲存，請檢查瀏覽器權限');
           }
         };
         draftRow.onclick = () => paintDraft(true);
@@ -424,9 +430,10 @@
         recoverRow.setAttribute('aria-haspopup', 'dialog');
         recoverRow.dataset.wos = 'recovery';
         recoverRow.dataset.shKeys = '草稿 恢復 復原 版本 衝突 書籤 匯入 私聊 群聊';
-        recoverRow.querySelector('.tile').textContent = '↺';
-        recoverRow.querySelector('.rt').textContent = '最近復原與草稿衝突';
-        recoverRow.querySelector('.rs').textContent = '比對草稿，查看書籤與匯入進度';
+        recoverRow.querySelector('.tile').innerHTML = icon('M4.5 5v5h5M5.2 9.7A7.5 7.5 0 1 1 4.6 14');
+        recoverRow.querySelector('.rt').textContent = T('set.recovery', '草稿與復原');
+        recoverRow.querySelector('.rs').textContent = T('set.recovery.sub', '衝突與復原進度');
+        recoverRow.lastElementChild.outerHTML = CHEV;
         recoverRow.onclick = W.openRecovery;
       }
       if (!voiceRow) makeVoiceRow(pv);
@@ -438,8 +445,9 @@
         hudRow.dataset.wos = 'chathud';
         hudRow.dataset.shKeys = '對話浮窗 对话浮窗 懸浮窗 悬浮窗 AI HUD 工具進度';
         hudRow.querySelector('.tile').innerHTML = icon('M3 5h18v14H3zM10 10h8v6h-8z');
-        hudRow.querySelector('.rt').textContent = '對話浮窗';
-        hudRow.querySelector('.rs').textContent = '查看 AI 回覆進度與工具步驟';
+        hudRow.querySelector('.rt').textContent = T('set.hud', '對話浮窗');
+        hudRow.querySelector('.rs').textContent = T('set.hud.sub', '回覆與工具進度');
+        hudRow.lastElementChild.outerHTML = CHEV;
         hudRow.onclick = () => { if (W.isCurrentProfile?.() !== false) window.top.WarmthChatHUD.settings(); };
       }
       if (!toolsRow && window.top.WarmthToolbox) {
@@ -450,8 +458,9 @@
         toolsRow.dataset.wos = 'chattools';
         toolsRow.dataset.shKeys = '擴充工具 扩充工具 系統鎖定 系统锁定 自動鎖定 休息 解鎖申請 表情包 貼圖 主動喚醒 想念 世界窗 鷹眼 禁詞 搜尋 視覺 bilibili';
         toolsRow.querySelector('.tile').innerHTML = icon('M3 4h7v7H3zM14 4h7v7h-7zM3 15h7v6H3zM17 14v7m-3.5-3.5h7');
-        toolsRow.querySelector('.rt').textContent = '擴充工具';
-        toolsRow.querySelector('.rs').textContent = '角色問候、表情包、世界窗與搜尋';
+        toolsRow.querySelector('.rt').textContent = T('set.tools', '擴充工具');
+        toolsRow.querySelector('.rs').textContent = T('set.tools.sub', '問候・表情包・搜尋');
+        toolsRow.lastElementChild.outerHTML = CHEV;
         toolsRow.onclick = () => { if (W.isCurrentProfile?.() !== false) window.top.WarmthToolbox.open(); };
       }
       if (sendRow.nextElementSibling !== sendDv || sendDv.nextElementSibling !== initRow) {
@@ -465,7 +474,7 @@
         coreRow.dataset.shKeys='事件 事件簿 權限 权限 重試 重试 隱私 隐私 WARMTH CORE';
         coreRow.querySelector('.tile').innerHTML=icon('M5 4h14v16H5zM8 8h8M8 12h8M8 16h4');
         coreRow.querySelector('.rt').textContent=T('core.title','事件簿與權限');
-        coreRow.querySelector('.rs').textContent=T('core.sub','設定事件紀錄，查看重試與取消');
+        coreRow.querySelector('.rs').textContent=T('core.sub','記錄・重試・取消');
         coreRow.onclick=()=>W.go('Universe.html',coreRow);
       }
       if (!agentRow) {
@@ -474,7 +483,7 @@
         agentRow.dataset.shKeys='代理 任務 任務中心 任务中心 核准 核对 審計 工作流 Flow Studio WARMTH Agent Task Center タスク 작업';
         agentRow.querySelector('.tile').innerHTML=icon('M6 3h12v15l-6 3-6-3zM9 11l2 2 4-5');
         agentRow.querySelector('.rt').textContent='WARMTH Agent';
-        agentRow.querySelector('.rs').textContent=T('agent.sub','任務中心、逐步核准與用量紀錄');
+        agentRow.querySelector('.rs').textContent=T('agent.sub','任務・授權・用量');
         agentRow.onclick=()=>W.go('Flow.html#tasks',agentRow);
       }
       const afterAgent=recoverRow || draftRow;
@@ -516,9 +525,9 @@
         row.dataset.wos = 'fluid';
         row.dataset.shKeys = '效能 性能 流暢度 動畫 省電 玻璃 預載 fps hz performance monitor';
         row.setAttribute('aria-haspopup','dialog');
-        row.innerHTML = '<span class="tile" style="background:linear-gradient(135deg,#786bdb,#4d96d8);color:white">'+
+        row.innerHTML = '<span class="tile">'+
           icon('M3 18a10 10 0 1 1 18 0M12 14l5-6M5 18h14')+'</span><span style="flex:1;min-width:0"><span class="rt">'+
-          esc(T('fluid.title','性能與流暢度'))+'</span><span class="rs">'+esc(T('fluid.hint','性能模式、目標幀率、即時診斷'))+'</span></span>';
+          esc(T('fluid.title','性能與流暢度'))+'</span><span class="rs">'+esc(T('fluid.hint','畫質・幀率・診斷'))+'</span></span>'+CHEV;
         row.onclick = async () => {
           if (row.getAttribute('aria-busy') === 'true') return;
           row.setAttribute('aria-busy','true');
@@ -570,7 +579,8 @@
         if (filt && hOn) shown++;
       }
       var c0 = CATS.filter(function (x) { return x.k === cat; })[0];
-      bar.querySelector('b').textContent = mode === 'cat' && c0 ? catN(c0) : mode === 'q' ? T('set.search.q', '搜尋「{q}」').replace('{q}', q.trim()) : '';
+      bar.querySelector('b').textContent = mode === 'cat' && c0 ? catN(c0) : '';
+      sc.classList.toggle('sh-mode-cat', mode === 'cat');
       none.classList.toggle('on', filt && shown === 0);
     }
     function setMode(m, c) {
@@ -582,7 +592,7 @@
     grid.addEventListener('click', function (e) { var b = e.target.closest('.sh-cat'); if (b) setMode('cat', b.getAttribute('data-cat')); });
     hub.addEventListener('click', function (e) { if (e.target.closest('.sh-x')) setMode('hub'); });
     hub.querySelector('input').addEventListener('input', function (e) { q = e.target.value; if (q.trim()) { mode = 'q'; apply(); } else setMode('hub'); });
-    bar.querySelector('.sh-back').addEventListener('click', function () { setMode('hub'); });
+    backBtn.addEventListener('click', function () { setMode('hub'); });
     // 有些列晚一點才加進來（例如「年齡需要重新確認」）：重新分類
     var busy = false;
     new MutationObserver(function () { if (busy) return; busy = true; setTimeout(function () { busy = false; apply(); }, 60); }).observe(sc, { childList: true });
@@ -606,7 +616,7 @@
       if (st.state && st.state !== 'idle' && st.state !== 'off' && typeof st.label === 'string' && st.label) return st.label;
       if (!st.on || st.state === 'off') return T('set.cloud.off', '未開啟');
       var at = cloudAt(st.at);
-      return at ? T('set.cloud.synced', '已同步 · {t}').replace('{t}', at) : T('set.cloud.on', '已開啟 · 還沒同步過');
+      return at ? T('set.cloud.synced', '已同步 {t}').replace('{t}', at) : T('set.cloud.on', '尚未同步');
     }
     var cloudEl = null;
     function cloudRow() {
@@ -673,38 +683,44 @@
       '#stmain.sh-mode-hub > .sec, #stmain.sh-mode-hub > .gc, #stmain.sh-mode-hub > [data-sh="device"]:not(.gc) { display: none !important; }',
       '#stmain.sh-mode-f > .sec, #stmain.sh-mode-f > .sh-grid { display: none !important; }',
       '#stmain.sh-mode-f > .sh-hero:not(.sh-on) { display: none !important; }',
-      '#stmain.sh-mode-f > .sh-hero { margin-top: 12px !important; }',
-      '#stmain.sh-mode-hub > .sh-hero { margin-top: 16px !important; }',
+      '#stmain > .sh-hero { margin-top: 14px !important; }',
       '#stmain.sh-mode-hub #stherolinks { display: none !important; }',          // 第一頁保持安靜：捷徑只在「外觀與主題」裡出現
-      '#stmain.sh-mode-hub #sthero > a { padding-bottom: 22px !important; }',
       '#stmain.sh-mode-f > .gc { margin-top: 12px; }',
       '#stmain.sh-mode-f > .gc.sh-empty { display: none !important; }',
       '#stmain.sh-mode-f > .gc > :not(.sh-on) { display: none !important; }',
       '#stmain.sh-mode-f > [data-sh="device"]:not(.gc):not(.sh-on) { display: none !important; }',
       '#stmain.sh-mode-f > [data-sh="device"]:not(.gc) { margin-top: 16px; }',
-      '#stmain .sh-bar { display: none; }',
-      '#stmain.sh-mode-f .sh-bar { display: flex; align-items: center; gap: 8px; margin: 16px 0 4px; }',
-      '.sh-bar b { min-width: 0; font: 700 19px/1.3 var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; }',   // 英文、日文的分類名比較長：折成兩行，不截掉
-      '.sh-back { flex: none; display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 12px 0 8px; border: 0; border-radius: 17px; font: 500 14px/1 inherit; color: var(--wk-acc); background: var(--wk-acc-soft); cursor: pointer; }',
-      '.sh-hub { margin-top: 20px; }',
-      '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px 0 16px; border-radius: 23px; color: var(--wk-ink-3); background: var(--wk-well); box-shadow: var(--wk-inset); }',
-      '.sh-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--wk-ink); font: 400 16px/1 inherit; -webkit-appearance: none; appearance: none; }',
+      '#stmain .sh-bar, #stmain .sh-back { display: none; }',
+      '#stmain.sh-mode-cat > h1, #stmain.sh-mode-cat > .sh-hub, #stmain.sh-mode-cat > :first-child > a { display: none !important; }',   // 分類頁：分類名就是標題，搜尋留在第一頁
+      '#stmain.sh-mode-cat > .sh-bar { display: block; margin: 20px 4px 0; }',
+      '.sh-bar b { display: block; font: 700 28px/36px var(--wk-serif); letter-spacing: .02em; color: var(--wk-ink); text-wrap: balance; }',
+      '#stmain.sh-mode-cat .sh-back { position: relative; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 19px; color: var(--wk-ink-2); background: var(--wk-surface); box-shadow: var(--wk-edge), 0 4px 14px -8px var(--shc, rgba(60, 84, 110, .35)); cursor: pointer; }',
+      '.sh-back::after { content: ""; position: absolute; inset: -4px; }',       // 看起來 38，按得到 46
+      '#stmain .sw { flex: none; width: 52px; height: 32px; padding: 3px; box-sizing: border-box; border-radius: 16px; background: var(--wk-well); box-shadow: var(--wk-inset-deep); transition: background-color .25s var(--wk-ease); }',
+      '#stmain .sw i { display: block; width: 26px; height: 26px; border-radius: 13px; background: var(--wk-cap); box-shadow: var(--wk-puff); transition: transform .44s var(--wk-spring); }',
+      '#stmain :is([aria-checked="true"], [aria-pressed="true"]) > .sw { background: var(--wk-acc-fill); }',
+      '#stmain :is([aria-checked="true"], [aria-pressed="true"]) > .sw i { transform: translateX(20px); }',
+      '@media (prefers-reduced-motion: reduce) { #stmain .sw, #stmain .sw i { transition: none; } }',
+      '.sh-hub { margin-top: 14px; }',
+      '.sh-search { position: relative; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px 0 16px; border-radius: 16px; color: var(--wk-ink-3); background: var(--wk-well); box-shadow: var(--wk-inset); }',
+      '.sh-search:focus-within { box-shadow: var(--wk-inset), 0 0 0 1.5px var(--wk-acc); }',
+      '.sh-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0 !important; background: none; color: var(--wk-ink); font: 400 16px/1 inherit; -webkit-appearance: none; appearance: none; }',
       '.sh-search input::placeholder { color: var(--wk-ink-3); opacity: 1; }',
       '.sh-search input::-webkit-search-cancel-button { display: none; }',
       '.sh-x { display: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 14px; background: var(--wk-surface-2); color: var(--wk-ink-2); cursor: pointer; }',
       '#stmain.sh-mode-q .sh-x { display: flex; }',                              // 有打字才出現；分類頁已經有「全部設定」可以回去
-      '.sh-grid { display: block; margin-top: 16px; border-radius: 24px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); overflow: hidden; }',
-      '.sh-cat { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 12px 16px 12px 18px; border: 0; border-radius: 0; text-align: left; color: var(--wk-ink); cursor: pointer; background: none; box-shadow: none; transition: background .18s; box-sizing: border-box; }',
+      '.sh-grid { display: block; margin-top: 14px; border-radius: 24px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); overflow: hidden; }',
+      '.sh-cat { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 8px 16px 8px 18px; border: 0; border-radius: 0; text-align: left; color: var(--wk-ink); cursor: pointer; background: none; box-shadow: none; transition: background .18s; box-sizing: border-box; }',
       '.sh-cat + .sh-cat::before { content: ""; position: absolute; left: 60px; right: 0; top: 0; height: 1px; background: var(--wk-line); }',
       '.sh-cat:active { background: var(--wk-surface-2); }',
-      '.sh-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }',
+      '.sh-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }',
       '.sh-cat b { font-size: 16px; line-height: 22px; font-weight: 500; }',
       '.sh-cat small { font-size: 13px; line-height: 18px; color: var(--wk-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
       '.sh-chev { flex: none; color: var(--wk-ink-3); }',
       '.sh-none { display: none; margin: 40px 20px 10px; text-align: left; font-size: 15px; color: var(--wk-ink-2); }',
       '.sh-none.on { display: block; }',
       // 內測：第一頁最上面一列（分類、搜尋裡不出現；那裡有「幫助與關於 › 內測說明」）
-      '.sh-beta { display: flex; align-items: center; gap: 8px; margin-top: 16px; padding: 6px 6px 6px 8px; border-radius: 22px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); }',
+      '.sh-beta { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding: 6px 6px 6px 12px; border-radius: 22px; background: var(--wk-surface); -webkit-backdrop-filter: var(--wk-blur); backdrop-filter: var(--wk-blur); box-shadow: var(--wk-edge), var(--wk-shadow); }',
       '#stmain.sh-mode-f > .sh-beta { display: none !important; }',
       '.sh-beta-g { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 6px; border: 0; border-radius: 16px; background: none; color: var(--wk-ink); text-align: left; cursor: pointer; }',
       '.sh-beta-chip { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .04em; color: var(--wk-sel-ink); background: var(--wk-acc-soft); }',
