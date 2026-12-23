@@ -346,6 +346,7 @@
       if (themeId()) return themedHtml();
       var list = inboxConvs(), unread = list.filter(function (c) { return c.unread; });
       var h = friends ? friends.controls(filter) : '';
+      if (!list.length && friends?.unsure()) return h + (friends.off() ? '' : '<p class="wf-wait" role="status">' + friends.t('wait') + '</p>');
       if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。去認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去找角色</button></div></div>';
       var shown = friends ? friends.select(list,filter) : filter === 'unread' ? unread : list;
       h += '<div class="wx-cur wx-glass">';
@@ -391,6 +392,7 @@
       var art = c0.hdr ? "url('" + c0.hdr.replace(/'/g, '%27') + "')" : X.art(t.id);
       var h = '<button type="button" class="wxt-hero" data-wx="themes" aria-label="聊天主題：' + esc(t.n) + '，點一下換主題" style="background-image:' + esc(art) + '"><span class="ttl">' + esc(t.title) + '</span><span class="nm">' + esc(t.n) + '</span></button>';
       h += weekHtml(list) + (friends ? friends.controls(filter) : '');
+      if (!list.length && friends?.unsure()) return h + (friends.off() ? '' : '<p class="wf-wait" role="status">' + friends.t('wait') + '</p>');
       if (!list.length) return h + '<div class="wx-cur wx-glass"><div class="wx-empty">還沒有對話。去認識一位，或自己建立一位，TA 的聊天就會出現在這裡。<br><button type="button" class="wx-empty-go" data-wx="lib">去找角色</button></div></div>' + musicHtml() + quickHtml();
       var top = list[0], p0 = preview(top);
       h += '<button type="button" class="wxt-pin wx-glass" data-wx="open" data-k="' + esc(top.key) + '" aria-label="最近：' + esc(top.name) + '">' + convFace(top) +

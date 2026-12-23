@@ -23,7 +23,14 @@
 
   function cfg() { var c = (TOP && TOP.YOWEN_AUTH_CONFIG) || window.YOWEN_AUTH_CONFIG || {}; return { url: String(c.supabaseUrl || '').replace(/\/+$/, ''), key: String(c.supabasePublishableKey || c.supabaseAnonKey || '') }; }
   function yid() { return (TOP && TOP.YowenID) || null; }
-  function token() { var Y = yid(); if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve(''); return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }); }
+  /** 登入憑證。連不上登入服務（不是登入失效）丟 NET：畫面說「連不上」，不會叫人重新登入 */
+  function token() {
+    var Y = yid(); if (!Y || typeof Y.accessToken !== 'function') return Promise.resolve('');
+    return Promise.resolve().then(function () { return Y.accessToken(); }).then(function (x) { return x || ''; }, function () { return ''; }).then(function (x) {
+      if (!x && session() && (navigator.onLine === false || (Y.status && Y.status().lost))) throw err('NET', '連不上伺服器，請檢查網路後再試');
+      return x;
+    });
+  }
   function session() { var Y = yid(); try { var s = Y && Y.session ? Y.session() : null; return s && s.id ? s : null; } catch (e) { return null; } }
   function err(code, msg) { var e = new Error(msg); e.code = code; return e; }
   /** 舊的伺服器訊息、以前存下來的系統訊息還寫著「聯機好友」：畫面上一律說好友 */
@@ -31,7 +38,7 @@
 
   // ---------- 呼叫函式 ----------
   const account = () => session()?.id || '';
-  let bound = account(), generation = 0, welcome = 0;
+  let bound = account(), generation = 0, welcome = 0, KEPT;
   const subscriptions = new Set();
   function track(unsubscribe) {
     const stop = () => {
@@ -45,7 +52,7 @@
   function bind(owner) {
     generation++;
     bound = owner;
-    ME = null; readyP = null; readyAt = 0;
+    ME = null; KEPT = undefined; readyP = null; readyAt = 0;
     received.clear();
     // Include pending provider calls, room cursors and list timers.
     for (const stop of [...subscriptions]) {
@@ -146,7 +153,10 @@
   }
 
   // ---------- 我的名片 ----------
-  var ME = null, readyP = null, readyAt = 0;
+  var ME = null, readyP = null, readyAt = 0, ME_KEY = 'warmth.acct.social.me';
+  /** 我的名片在這台裝置留一份：還沒連上時也知道「我」是誰，留著的聊天才分得出哪邊是自己說的（os/social/last.mjs） */
+  function keepMe(me) { ME = me; KEPT = undefined; try { localStorage.setItem(ME_KEY, JSON.stringify({ u: account(), t: Date.now(), v: me })); } catch (e) { /* 空間不夠：不留 */ } return me; }
+  function keptMe() { if (KEPT === undefined) { try { var j = JSON.parse(localStorage.getItem(ME_KEY) || 'null'); KEPT = j && j.u === account() ? j.v : null; } catch (e) { KEPT = null; } } return KEPT; }
   function protectedMode() {
     try { return !!JSON.parse(localStorage.getItem('warmth.acct.minor') || 'null')?.at; } catch { return false; }
   }
@@ -188,7 +198,7 @@
         return rpc('hello', { p_nick: lp.nick || null, p_avatar: lp.avatar || null });
       }).then(function (me) {
         if (!current()) return signedOut();
-        ME = me; return { state: 'ok', me: me, msg: '' };
+        keepMe(me); return { state: 'ok', me: me, msg: '' };
       }, function (e) {
         if (!current()) return signedOut();
         ME = null;
@@ -201,7 +211,7 @@
         if (e.code === 'NET') return { state: 'offline', msg: '現在連不上伺服器。檢查一下網路，再試一次。' };
         return { state: 'offline', msg: e.message || '現在用不了，等一下再試。' };
       });
-    });
+    }, function (e) { if (!current()) return signedOut(); ME = null; return { state: 'offline', msg: e.message }; });   // 連登入服務都連不上
     return readyP;
   }
 
@@ -486,13 +496,13 @@
       return ()=>!!user&&revision===generation&&user===bound&&user===account();
     },
     ready: ready,
-    me: function () { return bound === account() ? ME : null; },
+    me: function () { return bound === account() ? ME || keptMe() : null; },
     session: session, protectedMode, protect, voiceRoute,
     rpc: rpc, tidy: tidy,
     okImg: okImg, compress: compress, avatarFrom: avatarFrom, stickerFrom: stickerFrom, imageOf: blobURL, clientId: cid,
     hidden, listen, watchRoom: watchRoom, watchList: watchList, badge: badge,
     // 名片
-    setProfile: function (nick, avatar) { return rpc('profile_set', { p_nick: nick == null ? null : nick, p_avatar: avatar == null ? null : avatar }).then(function (m) { ME = m; return m; }); },
+    setProfile: function (nick, avatar) { return rpc('profile_set', { p_nick: nick == null ? null : nick, p_avatar: avatar == null ? null : avatar }).then(keepMe); },
     resetCode: function () { return rpc('code_reset', {}).then(function (r) { if (ME) ME.code = r.code; return r; }); },
     // 好友
     find: function (code) { return rpc('find', { p_code: code }).then(function (r) { if (!r || !r.found) throw err('LINK_NOT_FOUND', '找不到這個好友碼，確認一下有沒有打錯'); return r; }); },

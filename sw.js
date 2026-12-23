@@ -290,7 +290,7 @@ const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js"
 // 真人好友、聊天室小程式、自我介紹卡、坑單與朋友圈。頁面一打開就要的放 SOCIAL_PAGES；點到才載入的畫面在 SOCIAL_VIEWS，
 // 每組第一個檔案是入口，用過哪個，換版時就留哪個。
 const SOCIAL_PAGES = [
-  ["os/Link.html","os/link.css","os/group-look.css","os/group-look.js","os/social/kit.css","vendor/qrcode-generator/qrcode.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link.js","os/link/ext.mjs","os/link-questions.mjs","os/link-profile-review.mjs","os/link-plans-panel.mjs","os/link-correction-panel.mjs","os/link-practice-panel.mjs","os/finder/link-panel.mjs","os/link-book-panel.mjs","os/link/over.mjs","os/link/tools.mjs","os/link/mini.mjs","os/link/play.mjs","os/link/stage.mjs","os/link/flow.mjs","os/link/dates.mjs","os/link/person.mjs","os/link/bond.mjs","os/link/profile.mjs","os/link/list.mjs","os/link/arcade.mjs","os/link/moment.mjs","os/link/chat.mjs","os/link/rich.mjs","os/link/group.mjs","os/link/skin.mjs","os/link/gifts.mjs","os/link/ai.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-practice.mjs","os/finder/link.mjs","os/link-book.mjs","os/social/kit.mjs","os/link/shoot.mjs","os/mini/apps.mjs","os/mini/mini.css","os/social/net.mjs","os/link/play.css","os/link/stage.css","os/link/flow.css","os/shared/when.mjs","os/social/dom.mjs","os/mini/calendar-core.mjs","os/mini/calendar.css","os/social/share.mjs","os/link/person.css","os/social/go.mjs","os/social/bond.mjs","os/social/rings.mjs","os/profile/fields.mjs","os/link/profile.css","os/den/covers.mjs","os/den/kinds.mjs","os/link/list.css","os/den/arcade-kit.mjs","os/den/arcade-core.mjs","os/link/arcade.css","os/social/media.mjs","os/link/moment.css","os/link/chat-menu.mjs","os/link/chat-mine.mjs","os/link/chat-forward.mjs","os/link/chat-later.mjs","os/link/chat-thread.mjs","os/link/chat-outbox.mjs","os/link/chat-read.mjs","os/link/chat.css","os/social/markdown.mjs","os/link/format.mjs","os/link/rich-body.mjs","os/link/rich-bar.mjs","os/link/rich-tr.mjs","os/link/rich-say.mjs","os/link/rich-shot.mjs","os/link/rich.css","os/link/cards.css","os/social/group-kit.mjs","os/social/group-chan.mjs","os/social/group.mjs","os/profile/wear.mjs","os/profile/backdrops.mjs","os/profile/bubble.mjs","os/profile/enter.mjs","os/profile/sticker-box.mjs","os/link/skin.css","os/link/gift-art.mjs","os/link/gifts.css","os/social/actions.mjs","os/link/ai-digest.mjs","os/link/ai-talk.mjs","os/link/ai.css","os/shared/private-model.mjs","os/social/icons.mjs","os/social/time.mjs","os/shared/uuid.mjs","os/social/friend.css","os/den/store.mjs","os/den/arcade.css","os/den/works.mjs","os/den/data/ask-hundred.json","os/den/data/ask-swap.json","os/den/data/bingo.json","os/den/data/dna-labels.json","os/den/data/oshi-quiz.json","os/den/data/quiz-riddles.json","os/den/data/quiz-roles.json","os/den/data/quiz-scenes.json","os/den/data/quiz-shadows.json","os/den/data/quiz-world.json","os/den/data/quiz-years.json","os/den/data/roles.json","os/den/data/works.json","os/social/tex.mjs","os/social/markdown.css","os/social/translate.mjs","os/link/say.mjs","os/social/shot.mjs","os/social/group.css","os/profile/bubble.css","os/social/actions.css","os/den/merge.mjs","os/den/data/han.mjs","os/social/snap.mjs","os/social/shot.css"],
+  ["os/Link.html","os/link.css","os/group-look.css","os/group-look.js","os/social/kit.css","vendor/qrcode-generator/qrcode.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link.js","os/social/last.mjs","os/link/ext.mjs","os/link-questions.mjs","os/link-profile-review.mjs","os/link-plans-panel.mjs","os/link-correction-panel.mjs","os/link-practice-panel.mjs","os/finder/link-panel.mjs","os/link-book-panel.mjs","os/social/net.mjs","os/social/media.mjs","os/link/over.mjs","os/link/tools.mjs","os/link/mini.mjs","os/link/play.mjs","os/link/stage.mjs","os/link/flow.mjs","os/link/dates.mjs","os/link/person.mjs","os/link/bond.mjs","os/link/profile.mjs","os/link/list.mjs","os/link/arcade.mjs","os/link/moment.mjs","os/link/chat.mjs","os/link/rich.mjs","os/link/group.mjs","os/link/skin.mjs","os/link/gifts.mjs","os/link/ai.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-practice.mjs","os/finder/link.mjs","os/link-book.mjs","os/social/kit.mjs","os/shared/uuid.mjs","os/link/shoot.mjs","os/mini/apps.mjs","os/mini/mini.css","os/link/play.css","os/link/stage.css","os/link/flow.css","os/shared/when.mjs","os/social/dom.mjs","os/mini/calendar-core.mjs","os/mini/calendar.css","os/social/share.mjs","os/link/person.css","os/social/go.mjs","os/social/bond.mjs","os/social/rings.mjs","os/profile/fields.mjs","os/link/profile.css","os/den/covers.mjs","os/den/kinds.mjs","os/link/list.css","os/den/arcade-kit.mjs","os/den/arcade-core.mjs","os/link/arcade.css","os/link/moment.css","os/link/chat-menu.mjs","os/link/chat-mine.mjs","os/link/chat-forward.mjs","os/link/chat-later.mjs","os/link/chat-thread.mjs","os/link/chat-outbox.mjs","os/link/chat-read.mjs","os/link/chat.css","os/social/markdown.mjs","os/link/format.mjs","os/link/rich-body.mjs","os/link/rich-bar.mjs","os/link/rich-tr.mjs","os/link/rich-say.mjs","os/link/rich-shot.mjs","os/link/rich.css","os/link/cards.css","os/social/group-kit.mjs","os/social/group-chan.mjs","os/social/group.mjs","os/profile/wear.mjs","os/profile/backdrops.mjs","os/profile/bubble.mjs","os/profile/enter.mjs","os/profile/sticker-box.mjs","os/link/skin.css","os/link/gift-art.mjs","os/link/gifts.css","os/social/actions.mjs","os/link/ai-digest.mjs","os/link/ai-talk.mjs","os/link/ai.css","os/shared/private-model.mjs","os/social/icons.mjs","os/social/time.mjs","os/social/friend.css","os/den/store.mjs","os/den/arcade.css","os/den/works.mjs","os/den/data/ask-hundred.json","os/den/data/ask-swap.json","os/den/data/bingo.json","os/den/data/dna-labels.json","os/den/data/oshi-quiz.json","os/den/data/quiz-riddles.json","os/den/data/quiz-roles.json","os/den/data/quiz-scenes.json","os/den/data/quiz-shadows.json","os/den/data/quiz-world.json","os/den/data/quiz-years.json","os/den/data/roles.json","os/den/data/works.json","os/social/tex.mjs","os/social/markdown.css","os/social/translate.mjs","os/link/say.mjs","os/social/shot.mjs","os/social/group.css","os/profile/bubble.css","os/social/actions.css","os/den/merge.mjs","os/den/data/han.mjs","os/social/snap.mjs","os/social/shot.css"],
   ["os/Social.html","os/social/kit.css","os/social/social.css","os/social/app.mjs","os/social/kit.mjs","os/social/net.mjs","os/social/go.mjs","os/social/icons.mjs","os/social/dom.mjs","os/social/time.mjs","os/shared/uuid.mjs"],
   ["os/Profile.html","os/social/kit.css","os/profile/profile.css","os/profile/app.mjs","os/social/kit.mjs","os/social/net.mjs","os/social/go.mjs","os/social/icons.mjs","os/social/dom.mjs","os/social/time.mjs","os/shared/uuid.mjs"],
   ["os/Mini.html","os/social/kit.css","os/mini/mini.css","os/mini/page.mjs","os/social/kit.mjs","os/social/net.mjs","os/mini/host.mjs","os/social/icons.mjs","os/social/dom.mjs","os/social/time.mjs","os/shared/uuid.mjs","os/social/media.mjs","os/mini/apps.mjs","os/mini/store.mjs"]
@@ -502,6 +502,8 @@ const SOCIAL_VIEWS = [
   ["os/social/group.mjs","os/social/go.mjs","os/social/share.mjs","os/social/media.mjs","os/social/group-kit.mjs","os/social/group.css"],
   ["os/social/groups.mjs","os/social/share.mjs","os/social/person.mjs","os/social/friend.css","os/social/media.mjs","os/social/go.mjs","os/social/person.css"],
   ["os/social/invite.mjs","os/social/add.mjs","os/social/add.css","os/social/person.mjs","vendor/qrcode-generator/qrcode.js","os/social/media.mjs","os/social/go.mjs","os/social/person.css"],
+  ["os/social/last.mjs","os/social/media.mjs"],
+  ["os/social/left.mjs"],
   ["os/social/media.mjs"],
   ["os/social/meet.mjs","os/social/person.mjs","os/social/meet.css","os/social/media.mjs","os/social/go.mjs","os/social/person.css"],
   ["os/social/members.mjs","os/social/person.mjs","os/social/go.mjs","os/social/media.mjs","os/social/person.css"],
@@ -526,13 +528,13 @@ const SOCIAL_VIEWS = [
   ["os/social/tags.mjs","os/social/share.mjs","os/social/go.mjs","os/social/friend.css","os/social/media.mjs"]
 ];
 const SOCIAL_FILES = [
-  "os/social/kit.css", "os/link/ext.mjs", "os/link/over.mjs", "os/link/tools.mjs", "os/link/mini.mjs", "os/link/play.mjs", "os/link/stage.mjs", "os/link/flow.mjs",
-  "os/link/dates.mjs", "os/link/person.mjs", "os/link/bond.mjs", "os/link/profile.mjs", "os/link/list.mjs", "os/link/arcade.mjs", "os/link/moment.mjs",
-  "os/link/chat.mjs", "os/link/rich.mjs", "os/link/group.mjs", "os/link/skin.mjs", "os/link/gifts.mjs", "os/link/ai.mjs", "os/social/kit.mjs", "os/link/shoot.mjs",
-  "os/mini/apps.mjs", "os/mini/mini.css", "os/social/net.mjs", "os/link/play.css", "os/link/stage.css", "os/link/flow.css", "os/shared/when.mjs", "os/social/dom.mjs",
-  "os/mini/calendar-core.mjs", "os/mini/calendar.css", "os/social/share.mjs", "os/link/person.css", "os/social/go.mjs", "os/social/bond.mjs", "os/social/rings.mjs",
-  "os/profile/fields.mjs", "os/link/profile.css", "os/den/covers.mjs", "os/den/kinds.mjs", "os/link/list.css", "os/den/arcade-kit.mjs", "os/den/arcade-core.mjs",
-  "os/link/arcade.css", "os/social/media.mjs", "os/link/moment.css", "os/link/chat-menu.mjs", "os/link/chat-mine.mjs", "os/link/chat-forward.mjs",
+  "os/social/kit.css", "os/social/last.mjs", "os/link/ext.mjs", "os/social/net.mjs", "os/social/media.mjs", "os/link/over.mjs", "os/link/tools.mjs", "os/link/mini.mjs",
+  "os/link/play.mjs", "os/link/stage.mjs", "os/link/flow.mjs", "os/link/dates.mjs", "os/link/person.mjs", "os/link/bond.mjs", "os/link/profile.mjs", "os/link/list.mjs",
+  "os/link/arcade.mjs", "os/link/moment.mjs", "os/link/chat.mjs", "os/link/rich.mjs", "os/link/group.mjs", "os/link/skin.mjs", "os/link/gifts.mjs", "os/link/ai.mjs",
+  "os/social/kit.mjs", "os/link/shoot.mjs", "os/mini/apps.mjs", "os/mini/mini.css", "os/link/play.css", "os/link/stage.css", "os/link/flow.css", "os/shared/when.mjs",
+  "os/social/dom.mjs", "os/mini/calendar-core.mjs", "os/mini/calendar.css", "os/social/share.mjs", "os/link/person.css", "os/social/go.mjs", "os/social/bond.mjs",
+  "os/social/rings.mjs", "os/profile/fields.mjs", "os/link/profile.css", "os/den/covers.mjs", "os/den/kinds.mjs", "os/link/list.css", "os/den/arcade-kit.mjs",
+  "os/den/arcade-core.mjs", "os/link/arcade.css", "os/link/moment.css", "os/link/chat-menu.mjs", "os/link/chat-mine.mjs", "os/link/chat-forward.mjs",
   "os/link/chat-later.mjs", "os/link/chat-thread.mjs", "os/link/chat-outbox.mjs", "os/link/chat-read.mjs", "os/link/chat.css", "os/social/markdown.mjs",
   "os/link/format.mjs", "os/link/rich-body.mjs", "os/link/rich-bar.mjs", "os/link/rich-tr.mjs", "os/link/rich-say.mjs", "os/link/rich-shot.mjs", "os/link/rich.css",
   "os/link/cards.css", "os/social/group-kit.mjs", "os/social/group-chan.mjs", "os/social/group.mjs", "os/profile/wear.mjs", "os/profile/backdrops.mjs",
@@ -610,9 +612,9 @@ const SOCIAL_FILES = [
   "os/social/contacts.mjs", "os/social/order.mjs", "os/social/days.mjs", "os/social/export.mjs", "os/social/takeout.mjs", "os/social/group-backup.mjs",
   "os/social/favorites.mjs", "os/social/friend.mjs", "os/social/mood.mjs", "os/social/friendexport.mjs", "os/social/group-bot.mjs", "os/social/group-forum.mjs",
   "os/social/group-join.mjs", "os/social/group-news.mjs", "os/social/group-roles.mjs", "os/social/group-trio.mjs", "os/social/group-voice.mjs", "os/social/groups.mjs",
-  "os/social/invite.mjs", "os/social/meet.mjs", "os/social/meet.css", "os/social/members.mjs", "os/social/news.mjs", "os/social/notify.mjs", "os/social/quiet.mjs",
-  "os/social/phones.mjs", "os/social/privacy.mjs", "os/social/report.mjs", "os/social/requests.mjs", "os/social/requests.css", "os/social/ringpage.mjs",
-  "os/social/scan.mjs", "os/social/scan.css", "vendor/jsqr/jsQR.js", "os/social/search.mjs", "os/social/tags.mjs"
+  "os/social/invite.mjs", "os/social/left.mjs", "os/social/meet.mjs", "os/social/meet.css", "os/social/members.mjs", "os/social/news.mjs", "os/social/notify.mjs",
+  "os/social/quiet.mjs", "os/social/phones.mjs", "os/social/privacy.mjs", "os/social/report.mjs", "os/social/requests.mjs", "os/social/requests.css",
+  "os/social/ringpage.mjs", "os/social/scan.mjs", "os/social/scan.css", "vendor/jsqr/jsQR.js", "os/social/search.mjs", "os/social/tags.mjs"
 ];
 // social-files:end
 const APP_REOPEN = [
@@ -1010,7 +1012,7 @@ const STARTUP_COPIES = [
   ["os/douyin-together.js",67150,"4e935cd832e5933ef0b725577cf7a8f693385d15d272c1d68f1c7510c2823bb6"],
   ["os/emoji-art.js",22499,"fb649d44e447f38262eb1a83f5bbe320363d8831bd597fb612156db5d76ffae3"],
   ["os/emoji.js",32106,"daa44511c7e5def44a62c55523c1aabbf6b49f821d0c2f30ea90bba9847b8257"],
-  ["os/friends.js",30620,"bb23dfbc5a81d7c4efc47c625d2ca346653ff973cab483d6bd0c79ca9c697909"],
+  ["os/friends.js",31391,"39cf1a4d0f2d00a55105a288da7197d100e875f143d79baf83edce11c0259a6b"],
   ["os/ja-reading.js",3986,"c91e0d0f036eee1abdb99f2b971a568c04b47298a1cb43a446a4d268b9ea7bc6"],
   ["os/ledger-agent.js",33003,"1b4792d0dd2c3d5d255310bfde59e76a606de24ca43e5deff85a6fa6caeb7e1c"],
   ["os/lumina/lumina-icon-256.webp",5460,"f23783f5fa8c5e4da560f205279333c6a21c95a085f1c9ceda223cdb3cf9a005"],
@@ -1031,7 +1033,7 @@ const STARTUP_COPIES = [
   ["os/wx-manage.js",26231,"582187f13f5917cc5d040d9e73ceb0c0247a4a8a9bd6e28e82254500cabcb8c9"],
   ["os/wx-themes.js",64544,"8bd5d2caa466680dbd72c462911bce293aabfdd3956224da10828498edcd7f39"],
   ["os/wx.css",46787,"dee5afb1ae007ee0ac5373485c64e242d7f6ed6618fde8c2b8dd321100be305b"],
-  ["os/wx.js",92458,"7796d417712b05bca98b81b80c3559831a525ae772ebe02af7900f1ea3af0029"],
+  ["os/wx.js",92748,"3959dca860f3d32cb8387ef2c91319fe0576150a148275148db92daecda6e870"],
   ["neon-galgame.css",7762,"da2c81878d676dfcdfafbdb99fd6339a4d2968a9b478d1ae606d4b7f123f2523"],
   ["neon-galgame.js",12527,"9e6d9c03843018e2346300cca5079cc85fadd04cd63e0cfad63e03c85521aa7f"],
   ["neon-iso25d.css",2888,"b547a98c89b1c8668c7947e5c83a1c84289fc8b6c95e295ff2ef8891fda82e91"],

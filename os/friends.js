@@ -53,14 +53,14 @@
   window.WarmthFriends = function (W, pane, paint, icon, groups, x) {
     const {esc,svg,I} = x;
     let owner, rooms = [], raw = [], asks = {n:0,talk:0}, offline = false, watch, heartbeat, virtual, generation = 0;
-    let book = null, loading = null, later = 0, off = null, order = null, away = {}, prefs = null, ties = null, tag = '', first = true, blank = false;   // blank：登入了但還沒用過好友，是空的，不是載入中
+    let book = null, loading = null, later = 0, off = null, order = null, away = {}, prefs = null, ties = null, tag = '', first = true, blank = false, asked = false;   // blank：登入了但還沒用過好友，是空的，不是載入中；asked：確認過有沒有登入了
     const S = {q:'',open:false,on:new Set()};   // 通訊錄的搜尋與篩選
     const sc = pane.firstChild, auth = window.top.YowenID;
     function reset() {
       generation++;
       watch?.stop(); off?.(); off = null; clearTimeout(later);
       clearInterval(heartbeat);
-      owner = null; rooms = []; raw = []; asks = {n:0,talk:0}; offline = false; book = null; loading = null; ties = null; away = {}; prefs = null; tag = ''; first = true; blank = false;
+      owner = null; rooms = []; raw = []; asks = {n:0,talk:0}; offline = false; book = null; loading = null; ties = null; away = {}; prefs = null; tag = ''; first = true; blank = false; asked = true;
       S.q = ''; S.open = false; S.on.clear();
       paint(true);
     }
@@ -118,9 +118,13 @@
       L.rpc('mood',{p_mood:{key:'custom',text:s,emoji:''}}).then(m=>{ if (book?.me) { book.me.mood = m; keep(); paint(false); } done(); }).catch(()=>{});
     }
 
+    const last = fn=>import('./social/last.mjs').then(m=>fn(m.last)).catch(()=>null);
+    /** 還不知道有沒有聊天（正在連、或連不上又沒留過）：先不說「還很安靜」 */
+    const unsure = ()=>!asked || (auth?.mode === 'supabase' && !!L.session() && first && !blank);
     async function start() {
       await auth?.ready?.();
-      if (!auth || !L.session() || auth.mode !== 'supabase') return;
+      const none = !asked; asked = true;
+      if (!auth || !L.session() || auth.mode !== 'supabase') { if (none) paint(false); return; }
       if (owner && owner !== L.session().id) reset();
       L.bindInbox();
       owner = L.session().id;
@@ -130,8 +134,11 @@
       book = store.get('contacts'); away = store.get('prefs')?.['rooms.hidden']?.v || {};
       listen();
       if (!book) load();
+      // 上次的聊天列表先畫出來，沒有網路也看得到；伺服器回來就換掉（os/social/last.mjs）
+      last(x=>x.rooms()).then(old=>{ if (generation === run && first && !raw.length && old?.length) { raw = old.map(project); sift(); paint(false); } });
       watch = L.watchList(async data => {
         if (generation !== run) return;
+        last(x=>x.keepRooms(data.rooms));
         // 第一次在這台裝置打開：先知道哪些聊天隱藏了才畫，不會閃出來
         if (!book) await Promise.race([load(),new Promise(ok=>setTimeout(ok,4000))]);
         if (generation !== run) return;
@@ -391,7 +398,7 @@
       else return false;
       return true;
     }
-    return {merge,label,marks,hush,face,controls,select,rows,draw,find,hits,roomOf:id=>raw.find(c=>c.pid===id) || null,actions,room,hide,contacts,filters,index,act,t,S,
+    return {merge,label,marks,hush,face,unsure,off:()=>offline,controls,select,rows,draw,find,hits,roomOf:id=>raw.find(c=>c.pid===id) || null,actions,room,hide,contacts,filters,index,act,t,S,
       count:()=>rooms.concat(groups()).reduce((n,r)=>n+r.unread,0),
       asks:()=>asks.n+asks.talk,
       sig:()=>raw.length+'|'+rooms.map(draftOf).join('\n')+'|'+groups().map(g=>g.key+':'+g.ts+':'+g.unread+':'+(g.pinned?1:0)).join(','),

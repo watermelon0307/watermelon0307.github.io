@@ -62,6 +62,8 @@ await withRoomDatabase('20270413_warmth_link_groups.sql', async ({ db, person, l
   await say(b, open_, '今天喝什麼'); const line = (await c.call('rooms')).rooms.filter((r) => r.kind === 'group'); assert.equal(line.length, 1); assert.equal(line[0].last.chan, '日常'); assert.ok(line[0].unread >= 1)
   assert.equal((await c.call('room', open_)).main.id, g); await c.call('read', open_)
   assert.equal((await c.call('room', g)).chans[0].unread, undefined)
+  // 列表說我清空到哪一則：別台裝置留著的那一份才知道要刪（os/social/last.mjs）。只有清空的人自己變
+  const wiped = (await c.call('clear', g)).cleared, cutOf = async (p) => (await p.call('rooms')).rooms.find((r) => r.id === g).cut; assert.ok(wiped > 0); assert.equal(await cutOf(c), wiped); assert.equal(await cutOf(a), 0)
   // 唯讀頻道
   await a.call('chan_save', g, open_, J({ over: [{ role: 'member', deny: ['talk'] }] })); await fails(say(c, open_, '我也要'), 'LINK_FORBIDDEN'); await say(a, open_, '這裡先唯讀'); await a.call('chan_save', g, open_, J({ over: [] })); await say(c, open_, '可以了')
   await fails(c.call('chan_drop', g, open_), 'LINK_FORBIDDEN'); await fails(a.call('chan_save', g, null, J({ chan: 'text', name: '日常' })), 'LINK_ALREADY')

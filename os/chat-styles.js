@@ -449,6 +449,7 @@
       if (s.stories && list.length) h += stories(list.filter(c=>!c.remote && !c.isGroup));
       if (x.friends) h += x.friends.controls(f);
       else if (s.chips && list.length) h += '<div class="cs-chips" data-wk-capsule="chatflt" data-wk-capsule-on="[aria-pressed=&quot;true&quot;]" role="group" aria-label="' + esc(t('all')) + ' / ' + esc(t('unread')) + '">' + chip('all', t('all'), f === 'all') + chip('unread', t('unread'), f === 'unread', nU) + '</div>';
+      if (!list.length && x.friends?.unsure()) return h + (x.friends.off() ? '' : '<p class="wf-wait" role="status">' + esc(x.friends.t('wait')) + '</p>');   // 好友的聊天還沒回來；離線的提示已經在 controls 裡
       if (!list.length) return h + empty(t('noneT'), t('none')).replace(/<\/div>$/, '<button type="button" class="cs-empty-go" data-wx="lib">' + esc(t('noneGo')) + '</button></div>');
       var shown = x.friends ? x.friends.select(list,f) : f === 'unread' ? unread : list;
       h += '<div class="cs-list">' + (x.friends ? x.friends.rows(shown,row) : shown.length ? shown.map(row).join('') : empty('', t('allread'))) + '</div>';

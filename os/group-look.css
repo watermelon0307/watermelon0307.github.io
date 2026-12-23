@@ -369,7 +369,7 @@ html[data-chat-style="skywin"] #lkroot .gkr.cr-room.cr-room .cr-top .cr-video::a
 #lkroot .gkr .lk-quote { border-radius: 8px; }
 #lkroot .gkr .lk-guest { background: var(--c-sheet); box-shadow: inset 0 0 0 1px var(--c-line-2); }
 #lkroot .gkr .lk-who > span { font-size: 10.5px; color: inherit; opacity: .86; }
-#lkroot .gkr .lk-st.cr-meta { display: block !important; }
+#lkroot .gkr .lk-st.cr-meta { display: flex !important; flex-direction: row; align-items: center; gap: 4px; }
 #lkroot .gkr .lk-st.bad.cr-meta { display: flex !important; color: var(--c-bad); background: var(--c-sheet); border-radius: 12px; padding: 0 4px 0 10px; }
 #lkroot .gkr .lk-retry { color: var(--gk-acc); }
 #lkroot .gkr .lk-comp.cr-foot { padding-bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 10px)); }

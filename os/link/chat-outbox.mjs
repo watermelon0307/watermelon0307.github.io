@@ -39,9 +39,10 @@ export default function (X) {
   const back = () => { gap = 4000; clearTimeout(t); t = setTimeout(flush, 300); };
   window.addEventListener('online', () => { for (const p of S.chat?.pend || []) if (p.state === 'failed' && !p.final && !p.paid) p.lost = true; back(); });
   L.listen?.((topic, net) => { if (topic === 'sync' && !net && (S.chat?.pend.some((p) => p.state === 'waiting') || read().length)) back(); });
-  X.on('open', (C) => {
+  const restore = (C) => {
     const have = new Set([...C.msgs, ...C.pend].map((m) => m.cid).filter(Boolean)), mine = read().filter((x) => x.room === C.id); let n = 0;
     for (const x of mine) { if (have.has(x.cid)) { X.ext.outbox.drop(x.cid); continue; } C.pend.push({ ...x, sender: S.me.id, pending: true, state: x.err ? 'failed' : 'waiting', err: x.err || '', final: !!x.err, paid: 0 }); n++; }
     if (n) X.paintList(true); if (read().length) back();
-  });
+  };
+  X.on('open', restore); X.on('kept', restore);   // kept：沒有網路，先看這台裝置留著的那一份
 }

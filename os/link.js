@@ -130,6 +130,7 @@
   // ---------- 擴充 ----------
   // 新功能不寫進這個檔案，放在 os/link/*.mjs，用檔案最後面的 X 登記；怎麼寫看 os/link/ext.mjs 開頭。這裡只留掛勾。
   var ext = { cards: {}, menus: [], infos: [], heads: [], views: {}, sends: [], salts: [], looks: [], formats: [], homes: [], subs: {}, panel: null, member: null, asset: null, thumb: null, over: null, present: null, backs: [], ready: false };
+  let extHere; const extDone = new Promise(ok=>{ extHere=ok; });
   function emit(name, a, b) { (ext.subs[name] || []).forEach(function (f) { try { f(a, b); } catch (e) { console.warn('[link] ' + name, e); } }); }
   /** 逐一問每個擴充；其中一個壞掉不影響其他的，也不影響聊天本身 */
   function each(list, a, b, c) { var out = []; list.forEach(function (f) { try { var r = f(a, b, c); if (Array.isArray(r)) r.forEach(function (x) { if (x) out.push(x); }); else if (r) out.push(r); } catch (e) { console.warn('[link]', e); } }); return out; }
@@ -248,17 +249,25 @@
   // ---------- 啟動 ----------
   const directRoute = /^#(room=|requests)/.test(location.hash);
   function boot(force) {
-    return L.ready(force).then(function (g) {
+    // 從列表、通知點進來，這台又留著那個聊天：先打開再確認登入。沒有網路時就看留著的這一份
+    const to=route(), early=to && !S.gate && L.me() ? lastly(x=>x.room(to.room)).then(old=>{
+      if (!old || S.gate) return;
+      S.gate={state:'ok',kept:true}; S.me=L.me(); render(); openRoom(to.room); S.chat.want=to.want;
+    }) : null;
+    return L.ready(force).then(async function (g) {
+      if (g.state==='offline') { await early; if (S.gate?.kept) { S.gate.lost=true; return; } }
+      const open=S.gate?.kept && !!S.chat;   // 已經先打開了：確認過登入，畫面不重來
       S.gate = g; S.me = g.me || null;
       if (g.state !== 'ok') { stopAll(); S.nav = [{ v: 'home' }]; render(); return; }
       L.protect().catch(fail);
       if (!S.listW) S.listW = L.watchList(onList, function () { /* 下一輪再試 */ });
       loadFriends();
       payLoad().then(refundCheck, function () { /* 錢包讀不到就先不管 */ });
+      if (open) { if (S.chat.old && !S.chat.busy) loadRoom(S.chat); return; }
       if (location.hash === '#friends') S.tab='friends';
       if (location.hash === '#requests' && top().v === 'home') S.nav.push({v:'reqs'});
       render();
-      const to=route(); if (to && top().v === 'home') { openRoom(to.room); S.chat.want=to.want; }
+      const now=route(); if (now && top().v === 'home') { openRoom(now.room); S.chat.want=now.want; }
     });
   }
   /** 網址裡的聊天室：#room=…&msg=…&thread=…（&call=1：打開那一通來電） */
@@ -552,6 +561,7 @@
     stopLookup();
     var C = S.chat; if (!C) return;
     if (C.watcher) C.watcher.stop();
+    keepNow(C); clearTimeout(C.retry);
     clearTimeout(C.planTimer); clearTimeout(C.resetTyping); clearInterval(C.statusTimer); stopSpeak();
     emit('close', C); if (ext.over) ext.over.close(true);
     S.chat = null;
@@ -566,30 +576,70 @@
       else sessionStorage.removeItem(draftKey(C)+'.seat');
     } catch { /* A tab may have storage disabled. */ }
     S.nav.push({ v: 'chat', id: id }); render(true);
-    Promise.all([L.room(id), L.messages(id, { limit: 40 })]).then(function (r) {
-      if (S.chat !== C) return;
-      C.loading = false; setInfo(r[0]); C.msgs = r[1].messages || []; C.more = !!r[1].more; C.seen = r[1].seen || 0; C.delivered=r[1].delivered||0;
+    // 上次看到的先畫出來（等擴充載入完，卡片才不會閃成一行字）；連不上就留在這一份，連上再換成伺服器的
+    C.kept = lastly(x=>x.room(id)).then(async old=>{
+      if (old) await extDone;
+      if (S.chat !== C || !C.loading || !old?.info) return;
+      C.loading = false; C.old = true; C.behind = old.behind; C.down = navigator.onLine === false;
+      setInfo(old.info); C.msgs = old.msgs || []; C.seen = old.seen || 0; C.delivered = old.delivered || 0;
+      shown(C); emit('kept', C);
+    });
+    loadRoom(C);
+  }
+  function shown(C) {
+    if (top().v !== 'chat' || !C.dom?.list.isConnected) return;
+    // The message and room requests can finish after the user starts
+    // typing or opens "+". Keep the live input, focus and panel intact.
+    paintHead(); paintReply(C); paintList(C.atBottom); grow();
+    if (C.panel === 'plus') setPanel('plus', true);
+  }
+  /** 連不上（連續兩次，或系統說沒有網路）：頂列寫出來；連回來就拿掉 */
+  function reach(C, bad) {
+    C.down = bad; C.fails = bad ? (C.fails || 0) + 1 : 0;
+    const off = bad && (C.fails > 1 || C.old || navigator.onLine === false);
+    if (off !== !!C.off) { C.off = off; if (S.chat === C && top().v === 'chat') { paintHead(); if (C.behind) paintList(); } }
+  }
+  function loadRoom(C) {
+    const id = C.id; clearTimeout(C.retry); C.busy = true;
+    return Promise.all([L.room(id), L.messages(id, { limit: 40 })]).then(function (r) {
+      if (S.chat !== C || C.opened) return;
+      C.loading = C.old = C.behind = C.busy = false; C.cut = r[1].cleared || 0; reach(C, false); setInfo(r[0]); C.msgs = r[1].messages || []; C.more = !!r[1].more; C.seen = r[1].seen || 0; C.delivered=r[1].delivered||0;
       if (r[0].kind === 'direct') C.msgs.forEach(function (m) { if (m.kind === 'system' && m.meta && m.meta.packet) pkDone(m.meta.packet, true); });
       var last = C.msgs.length ? C.msgs[C.msgs.length - 1].id : 0;
       scope(C).catch(()=>{});
       status(C); planCounts(C); C.statusTimer=setInterval(()=>{status(C); planCounts(C);},30000);
-      if (top().v === 'chat' && C.dom?.list.isConnected) {
-        // The message and room requests can finish after the user starts
-        // typing or opens "+". Keep the live input, focus and panel intact.
-        paintHead(); paintReply(C); paintList(true); grow();
-        if (C.panel === 'plus') setPanel('plus', true);
-      }
+      shown(C);
       markRead();
-      C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev: r[0].rev, first: 1500, onError: e=>{ C.down=e.code==='NET'; }, onOk: ()=>{ C.down=false; }, onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onPlans:()=>planCounts(C,true), onRev:()=>syncChanges(C).catch(fail), cleared:r[1].cleared, onClear:upto=>{
-        if (S.chat!==C) return;
+      C.watcher = L.watchRoom(id, { after: Math.max(last, 0), rev: r[0].rev, first: 1500, onError: e=>reach(C, e.code==='NET'), onOk: ()=>reach(C, false), onMessages: function (list) { onIncoming(list, true); }, onTyping:()=>status(C), onPlans:()=>planCounts(C,true), onRev:()=>syncChanges(C).catch(fail), cleared:C.cut, onClear:upto=>{
+        if (S.chat!==C) return; C.cut=upto;
         lookupSession?.invalidate();
         TOPW?.WarmthGuests?.retract?.(C.id,upto,true);
         C.msgs=C.msgs.filter(m=>m.id>upto); C.nodes={}; C.more=false;
         closeViewer();closeSheet();paintReply(C);paintList();scope(C).catch(()=>{});
-      }, onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; paintList(); }, onGone: function (e) { if (S.chat !== C) return; toast((e && e.message) || '你已經不在這個聊天裡'); leaveToHome(); } });
-      C.opened = true; emit('open', C);
-    }, function (e) { if (S.chat !== C) return; fail(e); leaveToHome(); });
+      }, onSeen: function (s,d) { if (S.chat !== C) return; C.seen = s || 0; C.delivered=d||0; paintList(); }, onGone: function (e) { lastly(x=>x.drop(id)); if (S.chat !== C) return; toast((e && e.message) || '你已經不在這個聊天裡'); leaveToHome(); } });
+      C.opened = true; emit('open', C); keepSoon(C);
+      if (S.gate?.lost) boot(true);
+    }, async function (e) {
+      const lost = ['NET', 'HTTP'].includes(e?.code); C.busy = false;
+      if (!lost && /^LINK_(FORBIDDEN|GONE|NOT_FOUND)$/.test(e?.code || '')) lastly(x=>x.drop(id));
+      if (lost) await C.kept;
+      if (S.chat !== C || (S.gate?.kept && ['AUTH', 'LINK_AUTH', 'LINK_HELD', 'LINK_SECOND'].includes(e?.code))) return;   // 還沒確認登入：boot 會問驗證碼或請人登入
+      if (!lost || !C.old) { fail(e); leaveToHome(); return; }
+      reach(C, true); C.wait = Math.min(30000, (C.wait || 1500) * 2); C.retry = setTimeout(()=>loadRoom(C), C.wait);
+    });
   }
+  // 這台裝置留著的最近幾則（os/social/last.mjs）。沒有、壞掉都當作沒留
+  function lastly(fn) { return import('./social/last.mjs').then(m=>fn(m.last)).catch(()=>null); }
+  /** 這個聊天室有變動：停一下再存（只存最新的那一段，不存正在翻的舊訊息） */
+  function keepSoon(C) {
+    if (!C.opened || C.gap || !C.info) return;
+    clearTimeout(C.keeping); C.keeping = setTimeout(()=>keepNow(C), 1500);
+  }
+  function keepNow(C) {
+    if (!C.keeping) return; clearTimeout(C.keeping); C.keeping = 0;
+    lastly(x=>x.keepRoom(C.id, C));
+  }
+  window.addEventListener('online', ()=>{ const C = S.chat; if (C?.old) { C.wait = 0; loadRoom(C); } });
   function setInfo(info) {
     var C = S.chat; if (!C) return;
     C.info = info; C.nameVer++; C.mem = {}; (info.members || []).forEach(function (m) { C.mem[m.id] = m; });
@@ -662,7 +712,7 @@
     paintDirect(C);
     var i = C.info, h = clear(C.dom.head);
     const kind = i?.guests?.length ? '真人與 AI · 混合群聊' : i?.kind === 'group' ? '真人群聊 · '+i.members.length+' 人' : i?.peer?.friend===false?'真人 · 非好友':'真人好友';
-    add(h, (LK ? chatTop : topbar)(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind, C.presence, guestTyping(C)].filter(Boolean).join(' · ')));
+    add(h, (LK ? chatTop : topbar)(chatTitle(), iconBtn('more', 'info', '聊天資訊'), [kind, C.off ? (navigator.onLine === false ? '沒有網路' : '連不上伺服器') : C.presence, guestTyping(C)].filter(Boolean).join(' · ')));
     if (C.scope?.pin) add(h,el('button.lk-notice',{'data-a':'jump','data-id':C.scope.pin,text:'置頂訊息 · 點此查看'}));
     if (i && i.guests && i.guests.length) {
       add(h, el('button.lk-notice',{'data-a':'scope',text:C.scope?.enabled?'AI 已授權 · 最近 20 則新文字 · 管理':'AI 暫停 · 查看存取範圍與授權'}));
@@ -702,6 +752,7 @@
   }
   function paintList(toBottom) {
     var C = S.chat, box = C && C.dom && C.dom.list; if (!box || !box.isConnected) return;
+    keepSoon(C);
     var stick = toBottom || C.atBottom, prevH = box.scrollHeight, prevTop = box.scrollTop, frag = document.createDocumentFragment(), lastAt = 0, lastDay = '', readId = 0, n = 0;
     if (C.loading) frag.appendChild(el('p.lk-loading', { role: 'status', text: '讀取訊息…' }));
     if (C.older) frag.appendChild(el('div.lk-older', { role: 'status', text: '載入更早的訊息…' }));
@@ -721,6 +772,7 @@
     });
     // 同一個人連著說的算一組：名字只在第一則、頭像只在最後一則（跟私聊一樣）
     shown.forEach(function (x, i) { if (x) LK.dress(x.node, { mine: x.mine, first: shown[i - 1]?.key !== x.key, last: shown[i + 1]?.key !== x.key }); });
+    if (C.behind && C.off) frag.appendChild(el('p.lk-loading', { role: 'status', text: '還有新訊息，連上後顯示' }));   // 列表上看得到、這台還沒收到的
     if (!C.loading && !n) frag.appendChild(el('div.lk-empty.small', null, [el('h2', { text: '還沒有訊息' }), el('p', { text: '說聲嗨吧。' })]));
     clear(box); box.appendChild(frag);
     if (stick) { box.scrollTop = box.scrollHeight; C.atBottom = true; } else box.scrollTop = C.keepFromTop ? box.scrollHeight - prevH + prevTop : prevTop;
@@ -2852,7 +2904,7 @@
     'tg-pin': function (b) { var on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', on ? 'true' : 'false'); run(b, patchRoom({ pinned: on })).catch(function (e) { b.setAttribute('aria-checked', on ? 'false' : 'true'); if (!e || !e.quiet) fail(e); }); },
     'bg-set': function () { var C = S.chat; pickImage(function (f) { return L.compress(f).then(function (r) { var st = bgStore(), ks = Object.keys(st); if (ks.length >= 6 && !st[C.id]) delete st[ks[0]]; st[C.id] = r.img; bgStore(st); if (!L.okImg(bgStore()[C.id])) { toast('這台裝置的空間不夠，背景存不進去'); return; } toast('背景換好了'); render(); }); }); },
     'bg-clear': function () { var st = bgStore(); delete st[S.chat.id]; bgStore(st); toast('恢復成預設背景'); render(); },
-    clear: function () { confirmSheet('清空聊天記錄', '清空之後，你這邊看不到之前的訊息（對方那邊不變），不能復原。', '清空', true, function () { var C = S.chat; return L.clear(C.id).then(function (r) { TOPW?.WarmthGuests?.retract?.(C.id,r?.cleared,true); C.msgs = []; C.pend = []; C.more = false; C.nodes = {}; toast('清空了'); if (S.listW) S.listW.now(); }); }); },
+    clear: function () { confirmSheet('清空聊天記錄', '清空之後，你這邊看不到之前的訊息（對方那邊不變），不能復原。', '清空', true, function () { var C = S.chat; return L.clear(C.id).then(function (r) { TOPW?.WarmthGuests?.retract?.(C.id,r?.cleared,true); C.cut = r?.cleared || C.cut; C.msgs = []; C.pend = []; C.more = false; C.nodes = {}; toast('清空了'); if (S.listW) S.listW.now(); }); }); },
     'block-peer': function () { var p = S.chat.info.peer; blockUser(p.id, p.remark || p.nickname); },
     'del-peer': function () { var p = S.chat.info.peer; removeFriend(p.id, p.remark || p.nickname); },
     invite: function () {
@@ -2939,7 +2991,7 @@
     /** 訊息外觀變了：全部重做一次 */
     repaint(){const C=S.chat;if(!C)return;C.nodes={};if(top().v==='chat'){paintHead();paintList();if(C.panel)setPanel(C.panel,true);}else if(top().v==='info')render();},
   };
-  import('./link/ext.mjs').then(m=>m.install(X)).then(()=>{ext.ready=true;if(S.chat?.opened){emit('open',S.chat);emit('composer',S.chat);}X.repaint();emit('ready');},e=>console.warn('[link] 擴充沒有載入',e));
+  import('./link/ext.mjs').then(m=>m.install(X)).then(()=>{ext.ready=true;if(S.chat?.opened){emit('open',S.chat);emit('composer',S.chat);}X.repaint();emit('ready');},e=>console.warn('[link] 擴充沒有載入',e)).finally(extHere);
 
   // Dispose even an already-open sheet on logout or a switch to a different account.
   const owner=L.session()?.id, hostDoc=window.top.document;

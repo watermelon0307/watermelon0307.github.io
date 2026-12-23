@@ -737,6 +737,7 @@
 
   // ---------- 狀態列：登入過期、離線（不擋住 App，這台的資料照常可用） ----------
   const status = { expired: false, offline: "", closing: 0 };
+  let tokenLost = false;   // 上一次拿登入憑證是不是因為連不上才失敗
   const BANNER = {
     expired: ["登入已過期，雲端功能先暫停了；這台裝置上的資料都還在。", "登录已过期，云端功能先暂停了；这台设备上的数据都还在。", "ログインの有効期限が切れました。クラウド機能は一時停止中です（この端末のデータはそのままです）。", "로그인이 만료되어 클라우드 기능이 잠시 멈췄어요. 이 기기의 데이터는 그대로예요.", "Your sign-in expired, so cloud features are paused. Everything on this device is still here."],
     relogin: ["重新登入", "重新登录", "ログインし直す", "다시 로그인", "Sign in again"],
@@ -946,15 +947,15 @@
     forgetAccount,
     /** Supabase 登入介面（yowen-supabase.js 的 create() 結果）；不是 Supabase 模式時是 null */
     provider: () => (supabase ? cloudProvider() : Promise.resolve(null)),
-    /** { expired, offline: ''|'network'|'library'|'server', signedIn, mode } */
-    status: () => ({ ...status, signedIn: Boolean(session()), mode: authMode }),
+    /** { expired, offline: ''|'network'|'library'|'server', signedIn, mode, lost } lost＝拿不到憑證是因為連不上，不是登入失效 */
+    status: () => ({ ...status, signedIn: Boolean(session()), mode: authMode, lost: tokenLost || Boolean(status.offline) }),
     retry: () => retryRestore(true),
     dropped,
     session: () => ({ ...session() }),
     /** 呼叫自己的後端（Supabase Edge Function）時帶的登入憑證；沒登入回空字串 */
     accessToken: async () => {
       if (!supabase) return "";
-      try { const p = await cloudProvider(); return p.accessToken ? await p.accessToken() : ""; } catch { return ""; }
+      try { const p = await cloudProvider(), t = p.accessToken ? await p.accessToken() : ""; tokenLost = false; return t; } catch (error) { tokenLost = error?.kind !== "session"; return ""; }
     },
     normalizeTarget,
     ready: () => readyPromise ?? Promise.resolve(),

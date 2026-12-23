@@ -4785,6 +4785,12 @@
     document.addEventListener("warmth:friends", () => { want = me(); if (want && !window.WarmthNews) idle(run, 300); });
     document.addEventListener("yowen:authenticated", () => { halt(); idle(run, 1500); });
     document.addEventListener("yowen:logout", halt); document.addEventListener("yw:owner-leaving", halt);
+    // 登出、被別台登出、換成別的帳號：好友寫的內容不留在這台（os/social/left.mjs）。這一頁馬上會重新載入，沒刪完的由登入頁或下次打開時刪完
+    const LEFT = "warmth.acct.left", tidy = f => import("./os/social/left.mjs").then(f).catch(() => {});
+    const gone = id => { if (!id || window.YowenID?.mode !== "supabase") return; try { localStorage.setItem(LEFT, id); } catch { /* 沒空間 */ } tidy(m => m.start()); };
+    document.addEventListener("yowen:logout", e => gone(e.detail?.id));
+    document.addEventListener("yw:owner-leaving", () => { const was = window.YWIdn?.account; if (was !== me()) gone(was); });
+    idle(() => { if (Object.keys(localStorage).some(k => k.endsWith(LEFT))) tidy(m => m.finish(me())); }, 6000);
     window.addEventListener("storage", e => { if (String(e.key || "").includes(KEY) && !window.WarmthNews) idle(run, 300); }); // 第一次打開聊天首頁、加了第一位好友
     if (document.readyState === "complete") idle(run, 2500); else window.addEventListener("load", () => idle(run, 2500), { once: true });
   })();

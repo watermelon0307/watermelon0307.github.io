@@ -667,7 +667,7 @@ begin
         'n', (select count(*) from public.warmth_link_members mm where mm.room_id = r.id),
         'owner', coalesce(r.kind = 'group' and r.owner_id = me, false),
         'ai', exists(select from public.warmth_link_guests where room_id=r.id),
-        'muted', m.muted, 'pinned', m.pinned,
+        'muted', m.muted, 'pinned', m.pinned, 'cut', m.cleared_before_id,
         'unread', public.warmth_link__unread(r.id, me, greatest(m.last_read_id, m.cleared_before_id))
           + case when r.kind = 'group' then coalesce((select sum(public.warmth_link__unread(c.id, me, greatest(cm.last_read_id, cm.cleared_before_id)))::integer from public.warmth_link_rooms c
               join public.warmth_link_members cm on cm.room_id = c.id and cm.user_id = me where c.parent = r.id and c.chan is not null and not cm.muted and c.last_id > greatest(cm.last_read_id, cm.cleared_before_id)), 0) else 0 end,
