@@ -68,7 +68,7 @@ html:not([data-chat-style="pocket"]) .gkr.gkr.cr-room textarea.cr-input.cr-input
 
 /* ---------- 二、多人才有的：名字、身分、頭像 ---------- */
 .gkr .cr-hd { white-space: nowrap; }
-.gkr .cr-their.g-first > .cr-col > .cr-hd:not(.gk-dm) { display: block; max-width: 100%; padding: 0 4px; font-size: 12px; line-height: 17px; color: var(--cr-name); }
+.gkr .cr-their.g-first > .cr-col > .cr-hd:where(:not(.gk-dm)) { display: block; max-width: 100%; padding: 0 4px; font-size: 12px; line-height: 17px; color: var(--cr-name); }
 .gkr .cr-their .cr-hd .cr-name { font-weight: 600; }
 html:not([data-chat-style="night"], [data-chat-style="ribbon"]) .gkr .cr-their .cr-hd .cr-ht, .gkr .cr-their .cr-hd .cr-hdd { display: none; }   /* 這兩款的時間寫在名字旁邊 */
 .gkr .cr-mine .cr-meav { font-size: 12.5px; }
