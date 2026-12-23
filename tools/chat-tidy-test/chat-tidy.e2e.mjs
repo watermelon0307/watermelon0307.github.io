@@ -211,8 +211,8 @@ async function run() {
   await typingSignal(true);
   await mf.waitForSelector('.cr-typing .cr-tybub',{timeout:10000});
   const shim = await mf.evaluate(() => { const b = document.querySelector('.cr-typing .cr-tybub'); if (!b) return null; const c = getComputedStyle(b, '::after'); return { anim: c.animationName, over: getComputedStyle(b).overflow, dots: [...b.children].some((x) => getComputedStyle(x).animationName !== 'none') }; });
-  // 自己畫泡泡尾巴或外框的排版（照片主題、聖堂、掌機）不能把超出的部分裁掉，也可以只用跳動的點
-  ok(shim && (shim.anim === 'xl-shim' && shim.over === 'hidden' || ['curtain', 'snow', 'street', 'grove', 'chapel', 'pocket'].includes(process.env.CHAT_STYLE) && (shim.anim === 'xl-shim' || shim.dots)), 'TA 輸入中的泡泡有一道流光掃過', shim);
+  // 自己畫泡泡尾巴或外框的排版（照片主題、聖堂、掌機、第三批）不能把超出的部分裁掉，也可以只用跳動的點
+  ok(shim && (shim.anim === 'xl-shim' && shim.over === 'hidden' || ['curtain', 'snow', 'street', 'grove', 'chapel', 'pocket', 'sprout', 'doodle', 'tears', 'dialup', 'skywin', 'candywin', 'capsule', 'scrapdot', 'scrapbow', 'crystal', 'bluefly', 'jadedesk', 'liquid'].includes(process.env.CHAT_STYLE) && (shim.anim === 'xl-shim' || shim.dots)), 'TA 輸入中的泡泡有一道流光掃過', shim);
   await shot(p, 'typing-shimmer');
   await typingSignal(false);
   await mf.waitForSelector('.cr-typing .cr-tybub',{state:'hidden',timeout:10000});
