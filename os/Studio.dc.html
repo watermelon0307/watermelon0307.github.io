@@ -425,28 +425,6 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
   </div>
 </div></sc-if>
 
-<sc-if value="{{pn.material}}" hint-placeholder-val="{{false}}"><div class="in">
-  <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">玻璃實驗室</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">拖曳玻璃，看它怎麼折射後面的畫面</div>
-  <div style="position: relative; height: 210px; border-radius: 22px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--wk-line)">
-    <div style="position: absolute; inset: 0; background: linear-gradient(120deg, #1B2350, #3B2A6B 45%, #6B2F5E)"><div style="position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 2px, rgba(255,255,255,0) 2px 22px), repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 2px, rgba(255,255,255,0) 2px 22px)"></div><div style="position: absolute; left: 24px; top: 22px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFE3A3, #FF8F6B 60%, #D9507A)"></div><div style="position: absolute; right: 26px; top: 34px; width: 124px; height: 46px; border-radius: 23px; background: linear-gradient(90deg, #6FE3D2, #6FB4FF)"></div><div style="position: absolute; right: 24px; top: 96px; font-size: 12px; font-weight: 600; letter-spacing: .3em; color: rgba(255,255,255,.75)">REFRACTION</div><div style="position: absolute; left: 20px; bottom: 18px; font-size: 44px; line-height: 50px; font-weight: 600; letter-spacing: .04em; color: #FFFFFF; white-space: nowrap">餘溫 WARMTH</div></div>
-    <div role="img" aria-label="可拖曳的玻璃" sc-camel-on-pointer-down="{{lensDown}}" sc-camel-on-pointer-move="{{lensMove}}" sc-camel-on-pointer-up="{{lensUp}}" sc-camel-on-pointer-cancel="{{lensUp}}" style="position: absolute; left: {{mt.x}}px; top: {{mt.y}}px; width: {{mt.w}}px; height: {{mt.h}}px; border-radius: {{mt.r}}px; overflow: hidden; touch-action: none; cursor: {{mt.cur}}; background: {{mt.solidBg}}; box-shadow: {{mt.sh}}; transform: scale({{mt.sc}}); transition: transform .3s cubic-bezier(.2,.8,.2,1), width .45s cubic-bezier(.2,.8,.2,1), height .45s cubic-bezier(.2,.8,.2,1), border-radius .45s">
-      <div style="position: absolute; inset: 0; overflow: hidden; filter: {{mt.filter}}; opacity: {{mt.copyOp}}"><div style="position: absolute; left: {{mt.nx}}px; top: {{mt.ny}}px; width: 362px; height: 210px"><div style="position: absolute; inset: 0; background: linear-gradient(120deg, #1B2350, #3B2A6B 45%, #6B2F5E)"><div style="position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.08) 0 2px, rgba(255,255,255,0) 2px 22px), repeating-linear-gradient(0deg, rgba(255,255,255,.08) 0 2px, rgba(255,255,255,0) 2px 22px)"></div><div style="position: absolute; left: 24px; top: 22px; width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFE3A3, #FF8F6B 60%, #D9507A)"></div><div style="position: absolute; right: 26px; top: 34px; width: 124px; height: 46px; border-radius: 23px; background: linear-gradient(90deg, #6FE3D2, #6FB4FF)"></div><div style="position: absolute; right: 24px; top: 96px; font-size: 12px; font-weight: 600; letter-spacing: .3em; color: rgba(255,255,255,.75)">REFRACTION</div><div style="position: absolute; left: 20px; bottom: 18px; font-size: 44px; line-height: 50px; font-weight: 600; letter-spacing: .04em; color: #FFFFFF; white-space: nowrap">餘溫 WARMTH</div></div></div></div>
-      <div style="position: absolute; inset: 0; background: {{mt.tint}}"></div>
-      <div style="position: absolute; inset: 0; background: {{mt.spec}}; mix-blend-mode: screen"></div>
-      <div style="position: absolute; inset: 0; border-radius: {{mt.r}}px; box-shadow: {{mt.edge}}"></div>
-    </div>
-    <svg aria-hidden="true" width="0" height="0" style="position: absolute"><defs><filter id="sdLensF" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage sc-camel-href="{{mt.map}}" x="0" y="0" sc-camel-width="{{mt.w}}" sc-camel-height="{{mt.h}}" sc-camel-preserve-aspect-ratio="none" result="map"></feImage><feDisplacementMap in="SourceGraphic" in2="map" sc-camel-scale="{{mt.sR}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dR"></feDisplacementMap><feColorMatrix in="dR" type="matrix" values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0" result="cR"></feColorMatrix><feDisplacementMap in="SourceGraphic" in2="map" sc-camel-scale="{{mt.sG}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dG"></feDisplacementMap><feColorMatrix in="dG" type="matrix" values="0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0" result="cG"></feColorMatrix><feDisplacementMap in="SourceGraphic" in2="map" sc-camel-scale="{{mt.sB}}" sc-camel-x-channel-selector="R" sc-camel-y-channel-selector="G" result="dB"></feDisplacementMap><feColorMatrix in="dB" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0" result="cB"></feColorMatrix><feBlend in="cR" in2="cG" mode="screen" result="rg"></feBlend><feBlend in="rg" in2="cB" mode="screen" result="rgb"></feBlend><feGaussianBlur in="rgb" sc-camel-std-deviation="{{mt.blur}}"></feGaussianBlur></filter></defs></svg>
-  </div>
-  <div class="tr6" style="display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: {{mt.labelBg}}; color: {{mt.labelC}}; font-size: 12px; line-height: 18px; font-weight: 700"><svg aria-hidden="true" width="15" height="15" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 1.5px"><path sc-camel-d="{{mt.labelIcon}}"></path></svg><span>{{mt.label}}</span></div>
-  <div class="lbl" style="margin: 16px 2px 8px">繪製方式</div>
-  <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{matBk}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
-  <div class="lbl" style="margin: 16px 2px 8px">形狀</div>
-  <div style="display: flex; flex-wrap: wrap; gap: 7px"><sc-for list="{{matShape}}" as="c" hint-placeholder-count="3"><button sc-camel-on-click="{{c.go}}" aria-pressed="{{c.on}}" style="height: 34px; padding: 0 13px; border-radius: 17px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; background: {{c.bg}}; color: {{c.c}}; box-shadow: inset 0 0 0 1px {{c.ring}}"><sc-if value="{{c.dot}}" hint-placeholder-val="{{false}}"><i style="width: 12px; height: 12px; border-radius: 6px; background: {{c.dotC}}; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3)"></i></sc-if>{{c.n}}</button></sc-for></div>
-  <div class="gc" style="margin-top: 14px; padding: 4px 14px 8px; border-radius: 14px"><sc-for list="{{matSl}}" as="s" hint-placeholder-count="3"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 700"><span style="color: var(--wk-ink-2)">{{s.n}}</span><span style="color: var(--wk-ink); font-variant-numeric: tabular-nums">{{s.txt}}</span></div><input type="range" class="rng" min="{{s.min}}" max="{{s.max}}" step="{{s.step}}" value="{{s.v}}" sc-camel-on-change="{{s.set}}" aria-label="{{s.n}}" style="--trk: {{s.trk}}"></div></sc-for></div>
-  <button sc-camel-on-click="{{applyMat}}" class="pbtn" style="width: 100%; height: 46px; margin-top: 16px; border-radius: 12px; font-size: 14px; font-weight: 600">用在介面玻璃</button>
-  <div style="font-size: 11.5px; line-height: 17px; color: var(--wk-ink-3); margin: 8px 4px 0">介面裡大面積的玻璃會用同一組顏色與高光；縮圖預覽用霧面模擬，不是真的折射。</div>
-</div></sc-if>
-
 <sc-if value="{{pn.comp}}" hint-placeholder-val="{{false}}"><div class="in">
   <div style="display: flex; align-items: center; gap: 8px; margin: 18px 2px 10px"><b style="font-size: 13px; font-weight: 500; color: var(--wk-ink-2); white-space: nowrap">元件變體</b></div><div style="font-size: 12px; line-height: 18px; color: var(--wk-ink-3); margin: -4px 2px 12px">預覽切到「元件」那一頁</div>
   <div class="lbl" style="margin: 16px 2px 8px">樣式</div>
@@ -1011,7 +989,6 @@ class Component extends DCLogic {
   ];
   CTABS = [
     { k: 'bubble', n: '氣泡設計', icon: 'M4 12a8 7 0 1 1 3.5 5.8L4 19l1-3.6A6.8 6.8 0 0 1 4 12zM9 12h.01M12 12h.01M15 12h.01' },
-    { k: 'material', n: '材質', icon: 'M12 3.5l7.5 4.3v8.4L12 20.5l-7.5-4.3V7.8zM12 12l7.5-4.2M12 12v8.5M12 12L4.5 7.8' },
     { k: 'comp', n: '元件', icon: 'M8 8h8a4 4 0 0 1 0 8H8a4 4 0 0 1 0-8zM16 12h.01' },
     { k: 'desk', n: '桌面', icon: 'M5 4.5h14v15H5zM8.5 8.5h2M13.5 8.5h2M8.5 12.5h2M13.5 12.5h2' },
     { k: 'player', n: '播放器', icon: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z' },
@@ -1019,7 +996,7 @@ class Component extends DCLogic {
     { k: 'scheme', n: '方案', icon: 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4' }
   ];
   SLIDES = [{ n: '聊天' }, { n: '主畫面' }, { n: '播放器' }, { n: '元件' }];
-  SLIDEMAP = { theme: 1, color: 3, wall: 1, font: 0, icon: 1, chat: 0, bubble: 0, material: null, comp: 3, desk: 1, player: 2, asset: 1, scheme: 0 };
+  SLIDEMAP = { theme: 1, color: 3, wall: 1, font: 0, icon: 1, chat: 0, bubble: 0, comp: 3, desk: 1, player: 2, asset: 1, scheme: 0 };
   ASSET_IC = {
     wall: { c: '#6FB4FF', d: 'M4.5 5.5h15v13h-15zM8.5 10a1.5 1.5 0 1 0 0-.01M19.5 15l-4.5-4.5-7.5 8' },
     font: { c: '#C7A8FF', d: 'M5 19L11 5h2l6 14M7.6 13.5h8.8' },
@@ -1054,14 +1031,12 @@ class Component extends DCLogic {
   OFF = 'inset 0 0 0 1px rgba(200,215,255,.12)';
   CHIPON = 'var(--wk-acc-soft)';
   TRK = 'var(--wk-line-2)';
-  BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   timers = [];
   state = {
     mode: 'quick', qtab: 'theme', ctab: 'bubble', chatSub: 'style', slide: 1, zoom: -1, zoomLast: 1,
     toolIc: false, toolKb: false, tools: { icons: { dirty: false, undo: 0 }, keyboard: { dirty: false, undo: 0 } },
     tok: this.fromTpl('star-glass'), applied: '', hist: [], bindWho: 'all', bubSide: 'mine',
     comp: { v: 'primary', s: 'm', st: 'default' }, plPlay: true,
-    mt: { x: 76, y: 45, shape: 'round', backend: 'auto', blur: 0.6, distort: 38, disp: 28, bevel: 22, tint: 10, hi: 60, ang: 135, thick: 0.6, map: '', drag: false },
     sheet: null, sheetLast: 'export', imp: { text: '', diag: [], ok: false, clean: null }, svName: '', schemes: [], assets: [],
     asType: 'wall', up: null, asLic: false, upWall: '', photo: '', toast: null, toastLast: '', copied: false, lowpower: false,
     fontFor: 'ui', fontQ: '', fontLang: 'all', fontCat: '全部風格', fontShow: 24, fontFav: [], fontImp: [], fontFail: {}, fontBusy: false, roomStyle: 'glass', roomNight: false
@@ -1134,16 +1109,11 @@ class Component extends DCLogic {
     this.fontLoad(tk.font); if (tk.chatFont) this.fontLoad(tk.chatFont);
     this.later(() => { const el = document.getElementById('sdpv'); if (el) el.scrollLeft = s0 * 180; }, 30);
     this.later(() => this.tabIntoView(), 160);
-    this._checkMap = () => this.scheduleMap();
-    ['wos:shown','wos:uncovered','visibilitychange'].forEach(ev => document.addEventListener(ev,this._checkMap));
-    this.scheduleMap();
   }
   componentDidUpdate() {
     // 草稿：主題一有變動（停手 0.6 秒）就記下來；跟套用中的一樣（剛套用、復原到底、捨棄）就清掉
     const tj = JSON.stringify(this.state.tok);
     if (tj !== this._draftJ || this.state.applied !== this._draftA) { this._draftJ = tj; this._draftA = this.state.applied; clearTimeout(this._dt); this._dt = setTimeout(() => this.writeDraft(), 600); }
-    // dc-runtime 只傳 prevProps。依當下的材質參數去重，勿等待不存在的 prevState。
-    this.scheduleMap();
     this.slotsIn(); this.surfIn();
     const o = this.state.sf;   // 開著「用到全部畫面」時，換了強調色就跟著換
     if (o && o.acc && o.acc.toUpperCase() !== this.state.tok.accent.toUpperCase()) this.surfSet({ acc: this.state.tok.accent.toUpperCase() });
@@ -1202,24 +1172,8 @@ class Component extends DCLogic {
     try { this.ls().removeItem('warmth.studio.draft'); } catch (e) { /* 略過 */ }
     this.setState({ tok, applied: j, hist: [], dnOn: false, sf: null }); this.showTone(this.curTone()); this.fontLoad(tok.font); if (tok.chatFont) this.fontLoad(tok.chatFont);
   }
-  mapKey(m) { return [m.shape,m.bevel,m.thick].join('|'); }
-  needsMap() {
-    const {mode,ctab,mt,lowpower}=this.state;
-    return mode==='creator' && ctab==='material' && !document.hidden &&
-      !document.documentElement.matches('.wos-covered,.wos-parked') &&
-      (mt.backend==='svg' || (mt.backend==='auto' && !lowpower)) && this.mapKey(mt)!==this._mapKey;
-  }
-  scheduleMap() {
-    if (this._mapPending || !this.needsMap()) return;
-    this._mapPending=true;
-    this.later(()=>{
-      this._mapPending=false;
-      if (this.needsMap()) this.genMap();
-    },50);
-  }
   componentWillUnmount() {
     this.cancelToneFrame();
-    ['wos:shown','wos:uncovered','visibilitychange'].forEach(ev => document.removeEventListener(ev,this._checkMap));
     if (this._dt) this.writeDraft();
     window.removeEventListener('pagehide', this._flushDraft);
     this.timers.forEach((t) => clearTimeout(t)); this.timers = [];
@@ -1229,13 +1183,13 @@ class Component extends DCLogic {
     document.removeEventListener('scroll', this._onScr, true);
   }
   // ---------- 直接開到某個分頁 ----------
-  // Studio.dc.html#icons（圖示）、#keyboard（鍵盤）、#theme #color（#tone＝配色最上面的系統配色）#wall #font #chat（快速美化）、#bubble #material #comp #desk #player #asset #scheme（創作者）
+  // Studio.dc.html#icons（圖示）、#keyboard（鍵盤）、#theme #color（#tone＝配色最上面的系統配色）#wall #font #chat（快速美化）、#bubble #comp #desk #player #asset #scheme（創作者）
   takeIntent() { const ls = this.ls(); let v = ''; try { v = (ls && ls.getItem('warmth.studio.open')) || ''; if (v) ls.removeItem('warmth.studio.open'); } catch (e) { v = ''; } return v; }
   linkOf(raw) {
     const v = String(raw || '').trim().toLowerCase(); if (!v) return null;
     const parts = v.split(':'), k0 = parts.length > 1 ? parts[1] : parts[0];
-    const k = { icons: 'icon', keyboard: 'kbd', kb: 'kbd', wallpaper: 'wall', fonts: 'font', colors: 'color', tone: 'color', tones: 'color' }[k0] || k0;
-    if (parts[0] === 'creator') return { mode: 'creator', tab: this.CTABS.some((x) => x.k === k) ? k : this.state.ctab };
+    const k = { icons: 'icon', keyboard: 'kbd', kb: 'kbd', wallpaper: 'wall', fonts: 'font', colors: 'color', tone: 'color', tones: 'color', material: 'color' }[k0] || k0;
+    if (parts[0] === 'creator' && k !== 'color') return { mode: 'creator', tab: this.CTABS.some((x) => x.k === k) ? k : this.state.ctab };
     if (this.QTABS.some((x) => x.k === k)) return { mode: 'quick', tab: k };
     if (this.CTABS.some((x) => x.k === k)) return { mode: 'creator', tab: k };
     return parts[0] === 'quick' ? { mode: 'quick', tab: this.state.qtab } : null;
@@ -1596,59 +1550,6 @@ class Component extends DCLogic {
   openSheet(k, extra) { this.setState(Object.assign({ sheet: k, sheetLast: k }, extra || {})); }
   closeSheet() { this.setState({ sheet: null }); }
 
-  // ---------- material lab ----------
-  shapeOf(k) { return { pill: { w: 230, h: 92, r: 46 }, round: { w: 210, h: 120, r: 32 }, circle: { w: 140, h: 140, r: 70 } }[k] || { w: 210, h: 120, r: 32 }; }
-  genMap() {
-    const m = this.state.mt;
-    const S = this.shapeOf(m.shape);
-    this._mapKey = this.mapKey(m);
-    let url = '';
-    try {
-      const W = S.w, H = S.h, R = S.r, bev = m.bevel;
-      const ex = Math.max(1.1, 3 - m.thick * 2.2);
-      const c = document.createElement('canvas');
-      c.width = W; c.height = H;
-      const ctx = c.getContext && c.getContext('2d');
-      const img = ctx && typeof ctx.createImageData === 'function' ? ctx.createImageData(W, H) : null;
-      if (img && img.data) {
-        const d = img.data, hw = W / 2, hh = H / 2;
-        for (let y = 0; y < H; y++) {
-          for (let x = 0; x < W; x++) {
-            const px = x + 0.5 - hw, py = y + 0.5 - hh;
-            const qx = Math.abs(px) - (hw - R), qy = Math.abs(py) - (hh - R);
-            let sdf, nx = 0, ny = 0;
-            if (qx > 0 && qy > 0) { const L = Math.hypot(qx, qy); sdf = L - R; nx = (qx / L) * Math.sign(px); ny = (qy / L) * Math.sign(py); }
-            else if (qx > qy) { sdf = qx - R; nx = Math.sign(px) || 1; }
-            else { sdf = qy - R; ny = Math.sign(py) || 1; }
-            const dist = -sdf;
-            let r = 128, g = 128;
-            if (dist > 0 && dist < bev) { const k = Math.pow(1 - dist / bev, ex); r = 128 - nx * k * 127; g = 128 - ny * k * 127; }
-            const i = (y * W + x) * 4;
-            d[i] = r; d[i + 1] = g; d[i + 2] = 128; d[i + 3] = 255;
-          }
-        }
-        ctx.putImageData(img, 0, 0);
-        url = typeof c.toDataURL === 'function' ? c.toDataURL('image/png') : '';
-      }
-    } catch (e) { url = ''; }
-    this.setState({ mt: Object.assign({}, this.state.mt, { map: url || '' }) });
-  }
-  setMt(patch, co) { this.setState({ mt: Object.assign({}, this.state.mt, patch) }); }
-  lensDown(e) {
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
-    this._ld = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: this.state.mt.x, y: this.state.mt.y };
-    this.setMt({ drag: true });
-  }
-  lensMove(e) {
-    const d = this._ld;
-    if (!d || d.id !== e.pointerId) return;
-    const S = this.shapeOf(this.state.mt.shape);
-    const x = Math.max(-S.w * 0.3, Math.min(362 - S.w * 0.7, d.x + e.clientX - d.sx));
-    const y = Math.max(-S.h * 0.3, Math.min(210 - S.h * 0.7, d.y + e.clientY - d.sy));
-    this.setMt({ x: Math.round(x), y: Math.round(y) });
-  }
-  lensUp() { if (!this._ld) return; this._ld = null; this.setMt({ drag: false }); }
-
   // ---------- import / export ----------
   exportObj() {
     const t = this.state.tok;
@@ -1945,44 +1846,6 @@ class Component extends DCLogic {
       { n: '針織虛線', d: '像毛衣縫線的內圈', on: Bc.dash, tog: () => this.editBubble({ dash: !Bc.dash }, true) }
     ]);
 
-    // ----- creator: material -----
-    const mt0 = this.mapKey(s.mt)===this._mapKey ? s.mt : { ...s.mt, map:'' };
-    const SH = this.shapeOf(mt0.shape);
-    let bk = mt0.backend;
-    const autoMode = bk === 'auto';
-    let why = '';
-    if (bk === 'auto') { bk = s.lowpower ? 'frost' : mt0.map ? 'svg' : 'frost'; why = s.lowpower ? '流暢優先開著，' : !mt0.map ? '這台裝置畫不出位移貼圖，' : ''; }
-    else if (bk === 'svg' && !mt0.map) { bk = 'frost'; why = '位移貼圖還沒準備好，暫時'; }
-    const sp = mt0.disp / 100 * 0.35;
-    const labels = {
-      svg: ['實際使用：SVG 位移折射 · 只取樣這張測試背景，不是整個畫面', '#9FF0D0', 'rgba(95,224,176,.1)', this.IC.ok],
-      frost: [why + '霧面降級：CSS 背景模糊，不是光學折射', '#FFD9A8', 'rgba(255,201,138,.1)', this.IC.warn],
-      solid: ['實色降級：不透明底色，最省電', '#CFE0FF', 'rgba(255,255,255,.06)', this.IC.info]
-    }[bk];
-    const mt = {
-      x: mt0.x, y: mt0.y, nx: -mt0.x, ny: -mt0.y, w: SH.w, h: SH.h, r: SH.r, map: mt0.map || this.BLANK,
-      sR: (mt0.distort * (1 + sp)).toFixed(1), sG: String(mt0.distort), sB: (mt0.distort * (1 - sp)).toFixed(1), blur: mt0.blur.toFixed(1),
-      filter: bk === 'svg' ? 'url(#sdLensF)' : bk === 'frost' ? 'blur(' + (8 + mt0.blur * 3).toFixed(1) + 'px) saturate(1.5)' : 'none',
-      copyOp: bk === 'solid' ? 0 : 1, solidBg: bk === 'solid' ? '#262C5C' : 'rgba(0,0,0,0)',
-      tint: this.rgba(T.ac, (mt0.tint / 100).toFixed(2)),
-      spec: 'linear-gradient(' + mt0.ang + 'deg, rgba(255,255,255,' + (mt0.hi / 100 * 0.55).toFixed(2) + ') 0%, rgba(255,255,255,0) 38%, rgba(255,255,255,0) 62%, rgba(255,255,255,' + (mt0.hi / 100 * 0.28).toFixed(2) + ') 100%)',
-      edge: 'inset 0 0 0 1px rgba(255,255,255,' + (0.18 + mt0.hi / 100 * 0.32).toFixed(2) + '), inset 0 1.5px 1px rgba(255,255,255,' + (mt0.hi / 100 * 0.6).toFixed(2) + '), inset 0 -10px 18px -12px rgba(0,0,0,.35)',
-      sh: '0 18px 34px -14px rgba(0,0,0,.6)', sc: mt0.drag ? 1.04 : 1, cur: mt0.drag ? 'grabbing' : 'grab',
-      label: (autoMode ? '自動 → ' : '') + labels[0], labelC: labels[1], labelBg: labels[2], labelIcon: labels[3]
-    };
-    const matBk = this.chips([['auto', '自動'], ['svg', 'SVG 折射'], ['frost', '霧面'], ['solid', '實色']], mt0.backend, (v) => this.setMt({ backend: v }));
-    const matShape = this.chips([['pill', '膠囊'], ['round', '圓角'], ['circle', '圓形']], mt0.shape, (v) => { const S2 = this.shapeOf(v); this.setMt({ shape: v, x: Math.round((362 - S2.w) / 2), y: Math.round((210 - S2.h) / 2) }); });
-    const matSl = this.sliders([
-      { k: 'blur', n: '模糊', min: 0, max: 4, step: 0.1, v: mt0.blur, txt: mt0.blur.toFixed(1) },
-      { k: 'distort', n: '扭曲強度', min: 0, max: 90, v: mt0.distort, txt: String(mt0.distort) },
-      { k: 'disp', n: '色散', min: 0, max: 100, v: mt0.disp, txt: mt0.disp + '%' },
-      { k: 'bevel', n: '斜角寬度', min: 6, max: 44, v: mt0.bevel, txt: mt0.bevel + 'px' },
-      { k: 'thick', n: '玻璃厚度', min: 0.2, max: 1, step: 0.05, v: mt0.thick, txt: Math.round(mt0.thick * 100) + '%' },
-      { k: 'tint', n: '色調', min: 0, max: 40, v: mt0.tint, txt: mt0.tint + '%' },
-      { k: 'hi', n: '邊緣高光', min: 0, max: 100, v: mt0.hi, txt: String(mt0.hi) },
-      { k: 'ang', n: '光線角度', min: 0, max: 360, step: 5, v: mt0.ang, txt: mt0.ang + '°' }
-    ], (k, v) => this.setMt({ [k]: v }));
-
     // ----- creator: components -----
     const cvChips = this.chips([['primary', '主要'], ['soft', '柔和'], ['line', '描邊']], cmp.v, (v) => this.setState({ comp: Object.assign({}, s.comp, { v }) }));
     const csChips = this.chips([['s', '小'], ['m', '中'], ['l', '大']], cmp.s, (v) => this.setState({ comp: Object.assign({}, s.comp, { s: v }) }));
@@ -2122,7 +1985,7 @@ class Component extends DCLogic {
       closeSheet: () => this.closeSheet(), sh,
       toast: { t: tst ? 'translateY(0)' : 'translateY(-24px)', op: tst ? 1 : 0, text: tst ? tst.text : s.toastLast },
       pv, cv, pl, cp, dk,
-      pn: { theme: quick && tab === 'theme', color: quick && tab === 'color', wall: quick && tab === 'wall', font: quick && tab === 'font', chat: quick && tab === 'chat', bubble: !quick && tab === 'bubble', material: !quick && tab === 'material', comp: !quick && tab === 'comp', desk: !quick && tab === 'desk', player: !quick && tab === 'player', asset: !quick && tab === 'asset', scheme: !quick && tab === 'scheme' },
+      pn: { theme: quick && tab === 'theme', color: quick && tab === 'color', wall: quick && tab === 'wall', font: quick && tab === 'font', chat: quick && tab === 'chat', bubble: !quick && tab === 'bubble', comp: !quick && tab === 'comp', desk: !quick && tab === 'desk', player: !quick && tab === 'player', asset: !quick && tab === 'asset', scheme: !quick && tab === 'scheme' },
       tn, dn: { on: !!s.dnOn, drop: () => this.dropDraft(), x: () => this.setState({ dnOn: false }) }, themes, swatches, colSl, acHex: t.accent.toUpperCase(), pk: this.pickVals(), sf: this.surfVals(), pickWall: () => this.pickFromWall(), ac2Sw, modeChips, ctd,
       walls, wallSl, fontTargets, clockFonts, fontCard, fl, fontSl, icStyle, icShape,
       bindChips, subs, subX: subIdx * 100, sub: { style: s.chatSub === 'style', bubble: s.chatSub === 'bubble', frame: s.chatSub === 'frame', bg: s.chatSub === 'bg' }, chatNote,
@@ -2131,8 +1994,6 @@ class Component extends DCLogic {
       sideChips, bubSw, fillChips, bubSl, tailChips, bubSwt,
       saveBubble: () => { const E2 = this.ecfg(); const R2 = this.resolveB(E2.bubble, this.chatBase(E2, this.T())); this.edit((x) => { x.saved = Object.assign({}, E2.bubble, { preset: 'saved', th: R2.th, thInk: R2.thInk, mi: R2.mi, mi2: R2.mi2, miInk: R2.miInk, fill: R2.fill }); }, null, { noFork: true }); this.toastMsg('已存成「我的氣泡」· 聊天室 › 氣泡可以找到'); },
       followBubble: () => { this.editBubble({ preset: 'follow' }); this.toastMsg('氣泡配色改回跟著風格'); },
-      mt, matBk, matShape, matSl, lensDown: (e) => this.lensDown(e), lensMove: (e) => this.lensMove(e), lensUp: (e) => this.lensUp(e),
-      applyMat: () => { const m = this.state.mt; this.edit((x) => { x.mat = 'liquid'; x.lens = { blur: m.blur, distort: m.distort, disp: m.disp, bevel: m.bevel, tint: m.tint, hi: m.hi, ang: m.ang, thick: m.thick, backend: m.backend }; }); this.toastMsg('介面玻璃改用這組參數 · 縮圖用霧面模擬'); },
       cvChips, csChips, cshChips, stMatrix, compSl,
       colChips, dkSl, lblSw, clockChips, dockChips, wSw,
       skins, plMode, plDisc, plBg, plGlow, plAnim, plBtn, rooms, roomGo: () => { try { this.ls().setItem('warmth.music.open', 'rstyle'); } catch (e) {} },

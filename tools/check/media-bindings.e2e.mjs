@@ -47,46 +47,26 @@ try {
   }));
   console.log('✓ Forum attachment, preview, feed thumbnail, full photo');
 
+  // 「材質」分頁拿掉了：以前按過「用在介面玻璃」的設定原封不動，也不再載入那些位移貼圖；舊連結 #material 開到「配色」。
   await open('Studio');
-  await page.evaluate(()=>WOS.instance().setMode('creator'));
-  await page.waitForFunction(()=>WOS.instance().state.mode==='creator');
-  await page.evaluate(()=>WOS.instance().goTab('material'));
-  await page.waitForFunction(()=>{
-    const url=WOS.instance().state.mt.map;
-    return url?.startsWith('data:image/png') && document.querySelector('#sdLensF feImage')?.getAttribute('href')===url;
+  const old=await page.evaluate(()=>{
+    const i=WOS.instance(), tok=JSON.parse(JSON.stringify(i.state.tok));
+    tok.mat='liquid';
+    tok.lens={blur:1.2,distort:40,disp:20,bevel:24,tint:12,hi:55,ang:120,thick:.7,backend:'svg'};
+    localStorage.setItem('warmth.tokens',JSON.stringify(tok));
+    return tok.lens;
   });
-  const lens=await page.evaluate(async()=>{
-    const f=document.querySelector('#sdLensF feImage');
-    const bitmap=new Image();
-    bitmap.src=f.getAttribute('href');
-    await bitmap.decode();
-    return {w:bitmap.naturalWidth,h:bitmap.naturalHeight,namespace:f.namespaceURI};
+  await page.goto(base+'/os/Studio.dc.html?old=1#material',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.WOS?.instance?.()?.state.applied && document.getElementById('sdtone'));
+  const kept=await page.evaluate(()=>{
+    const i=WOS.instance();
+    i.apply();
+    const saved=JSON.parse(localStorage.getItem('warmth.tokens'));
+    return {mat:i.state.tok.mat,lens:saved.lens,savedMat:saved.mat,surface:i.T().bf,maps:document.querySelectorAll('feImage,#sdLensF').length,label:/玻璃實驗室|折射/.test(document.body.innerText)};
   });
-  assert.equal(lens.namespace,'http://www.w3.org/2000/svg');
-  assert.ok(lens.w>1 && lens.h>1);
-  assert.deepEqual([lens.w,lens.h],[210,120]);
-  await page.evaluate(()=>{
-    const i=WOS.instance(), gen=i.genMap.bind(i);
-    window.mapCount=0;
-    i.genMap=()=>{++window.mapCount;return gen();};
-    window.dispatchEvent(new Event('wos:cover'));
-    i.setMt({shape:'circle'});
-  });
-  await page.waitForTimeout(200);
-  assert.equal(await page.evaluate(()=>window.mapCount),0);
-  await page.evaluate(()=>window.dispatchEvent(new Event('wos:uncover')));
-  await page.waitForFunction(()=>window.mapCount===1 && document.querySelector('#sdLensF feImage')?.getAttribute('href')===WOS.instance().state.mt.map);
-  const circle=await page.evaluate(async()=>{
-    const pic=new Image();
-    pic.src=WOS.instance().state.mt.map;
-    await pic.decode();
-    return [pic.naturalWidth,pic.naturalHeight];
-  });
-  assert.deepEqual(circle,[140,140]);
-  await page.evaluate(()=>WOS.instance().setMt({x:24,y:32,blur:1.2}));
-  await page.waitForTimeout(200);
-  assert.equal(await page.evaluate(()=>window.mapCount),1);
-  console.log('✓ Studio SVG displacement map, background pause and single regeneration',lens.w,lens.h);
+  assert.equal(kept.mat,'liquid'); assert.equal(kept.savedMat,'liquid'); assert.deepEqual(kept.lens,old);
+  assert.match(kept.surface,/blur/); assert.equal(kept.maps,0); assert.equal(kept.label,false);
+  console.log('✓ Studio keeps saved glass settings without the material lab');
 
   await open('Main');
   const id=await page.evaluate(()=>{
