@@ -1,43 +1,40 @@
-/* Y2K 星泡（ct-y2k）：日＝彩虹薄膜泡泡浮在粉藍天空，夜＝深紫星空裡的泡泡；果凍面＋鉻邊
-   變數接到哪裡看 base.css；底圖 img/y2k-{d,n}{p,w}.webp（日夜 × 直橫）自己畫的。 */
+/* Y2K 星泡（ct-y2k）：日＝兩千年代的平面印刷，冰藍、粉、丁香三個平塗色加同一種線；夜＝關了燈的房間裡一張光碟的反光
+   變數接到哪裡看 base.css；底圖 img/y2k-{d,n}{p,w}.webp（日夜 × 直橫）自己畫的。反光一律是切得乾淨的線，不用漸層亮面。 */
 :is(html[data-ct="y2k"], .ct-active.ct-y2k) {
   --ct-img: url(img/y2k-dp.webp); --ct-img-w: url(img/y2k-dw.webp);
-  --ct-paper: #fff7ff; --ct-ink: #45225f; --ct-edge: #b48ad6; --ct-own: #cdeeff; --ct-own-ink: #1c3560; --ct-own-edge: #7cb9e6; --ct-radius: 22px 22px 22px 7px; --ct-own-radius: 22px 22px 7px 22px;
-  --ct-acc: #8a3fc0; --ct-on-acc: #fff; --ct-bar: linear-gradient(180deg, #ffffff, #f5e6ff 46%, #e6d2fb 54%, #f3e6ff); --ct-bar-solid: #f0e0fd; --ct-bar-ink: #45225f; --ct-bar-love: #b72a78; --ct-field: #fffaff; --ct-wall: #dcd8ff; --ct-wall-ink: #45225f; --ct-chip: rgba(255, 250, 255, .86);
-  --ct-font: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-title: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-track: .04em; --ct-pill: 16px; --ct-chip-r: 14px; --ct-card-r: 20px; --ct-ring-r: 34px; --ct-field-r: 20px; --ct-tool-r: 50%;
-  --ct-gloss: linear-gradient(180deg, rgba(255, 255, 255, .95) 0, rgba(255, 255, 255, .28) 46%, rgba(255, 255, 255, 0) 52%); --ct-their-sh: inset 0 -5px 9px -4px rgba(178, 120, 220, .45), inset 0 1px 0 #fff, 0 8px 16px -9px rgba(120, 66, 170, .75); --ct-mine-sh: inset 0 -5px 9px -4px rgba(70, 150, 220, .55), inset 0 1px 0 #fff, 0 8px 16px -9px rgba(44, 104, 170, .75); --ct-lift: 0 10px 18px -12px rgba(120, 66, 170, .8);
-  --ct-chrome: linear-gradient(135deg, #ffffff, #a9c9ff 22%, #f7d3ff 40%, #8f6fd0 56%, #d5fff6 74%, #ff9fdc 88%, #ffffff); --ct-av-sh: 0 0 0 2px #fff, 0 0 0 3.5px #c39be6, 0 5px 10px -3px rgba(120, 66, 170, .7); --ct-dot: #fff; --ct-sheet-r: 34px 34px 0 0; --ct-tool: radial-gradient(circle at 34% 24%, #ffffff 0 12%, #ecdcff 46%, #cdb0f3); --ct-tool-2: radial-gradient(circle at 34% 24%, #ffffff 0 12%, #d3f1ff 46%, #9fd4f6); --ct-tool-sh: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 7px 12px -7px rgba(120, 66, 170, .8);
-  --ct-top-sh: inset 0 1px 0 #fff, 0 10px 20px -12px rgba(120, 66, 170, .85); --ct-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' %3E%3Cpath d='M8 0c.700 4.800 3.200 7.300 8 8-4.800.700-7.300 3.200-8 8-.700-4.800-3.200-7.300-8-8 4.800-.700 7.300-3.200 8-8z' fill='%23a557d8'/%3E%3C/svg%3E");
+  --ct-paper: #fdf9ff; --ct-ink: #3d2464; --ct-edge: #8e72d0; --ct-own: #c4e6fb; --ct-own-ink: #1d2f5e; --ct-own-edge: #5f8fd0; --ct-radius: 20px 20px 20px 5px; --ct-own-radius: 20px 20px 5px 20px;
+  --ct-acc: #7440b8; --ct-on-acc: #fff; --ct-bar: #f4eeff; --ct-bar-ink: #3d2464; --ct-bar-love: #b72a78; --ct-field: #fffdff; --ct-wall: #dedcfa; --ct-wall-ink: #3d2464; --ct-chip: rgba(252, 248, 255, .9);
+  --ct-font: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-title: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-track: .04em; --ct-pill: 16px; --ct-chip-r: 14px; --ct-card-r: 18px; --ct-ring-r: 32px; --ct-field-r: 20px; --ct-tool-r: 50%;
+  --ct-lip: #fff; --ct-print: #cdbdf0; --ct-print-2: #97bfe9;
+  --ct-their-sh: 2px 3px 0 var(--ct-print); --ct-mine-sh: 2px 3px 0 var(--ct-print-2); --ct-lift: 0 2px 0 var(--ct-print);
+  --ct-av-sh: 0 0 0 2px #fdf9ff, 0 0 0 3.5px #8e72d0; --ct-dot: #f4eeff; --ct-sheet-r: 30px 30px 0 0; --ct-tool: #e3d9fb; --ct-tool-2: #cdeafc; --ct-tool-sh: inset 0 0 0 1.5px #8e72d0, inset 0 0 0 4px #fdf9ff; --ct-top-sh: 0 3px 0 var(--ct-print); --ct-send-sh: inset 0 0 0 3px #7440b8, inset 0 0 0 4.5px #e6d6ff;
+  --ct-mark: radial-gradient(circle, transparent 0 2.7px, #8e72d0 3.2px 4.6px, transparent 5.1px);
 }
 :is(html.wk-night[data-ct="y2k"], html.wk-night .ct-active.ct-y2k) {
   --ct-img: url(img/y2k-np.webp); --ct-img-w: url(img/y2k-nw.webp);
-  --ct-paper: #38205f; --ct-ink: #fdf0ff; --ct-edge: #9f7be0; --ct-own: #b9e6ff; --ct-own-ink: #1c2456; --ct-own-edge: #effaff;
-  --ct-acc: #ff9fe0; --ct-on-acc: #331049; --ct-bar: linear-gradient(180deg, #5b3a92, #3a2069 48%, #2b1553 52%, #3a2069); --ct-bar-solid: #331b5e; --ct-bar-ink: #fdf0ff; --ct-bar-love: #ffb3e4; --ct-field: #22104a; --ct-field-ink: #fdf0ff; --ct-field-ln: #8d69d0; --ct-focus: #ff9fe0; --ct-wall: #2c1259; --ct-wall-ink: #fdf0ff; --ct-chip: rgba(38, 18, 78, .84);
-  --ct-ok: #a4f0d2; --ct-bad: #ffb3c4; --ct-gloss: linear-gradient(180deg, rgba(255, 255, 255, .26) 0, rgba(255, 255, 255, .05) 46%, rgba(255, 255, 255, 0) 52%); --ct-their-sh: inset 0 -5px 10px -4px rgba(255, 120, 220, .38), inset 0 1px 0 rgba(255, 255, 255, .4), 0 9px 18px -9px rgba(8, 0, 30, .9); --ct-mine-sh: inset 0 -5px 10px -4px rgba(120, 110, 255, .6), inset 0 1px 0 #fff, 0 9px 18px -9px rgba(8, 0, 30, .9); --ct-lift: 0 10px 20px -12px rgba(8, 0, 30, .95);
-  --ct-av-sh: 0 0 0 2px #2c1259, 0 0 0 3.5px #ff9fe0, 0 0 12px rgba(255, 159, 224, .5); --ct-dot: #2c1259; --ct-tool: radial-gradient(circle at 34% 24%, #b89bff 0 8%, #5e3aa6 46%, #3c2076); --ct-tool-2: radial-gradient(circle at 34% 24%, #ffc4ee 0 8%, #a44a9d 46%, #5f2470); --ct-tool-sh: inset 0 0 0 1px rgba(255, 255, 255, .3), 0 7px 12px -7px #000;
-  --ct-top-sh: inset 0 1px 0 rgba(255, 255, 255, .4), 0 12px 22px -12px rgba(8, 0, 30, .95); --ct-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' %3E%3Cpath d='M8 0c.700 4.800 3.200 7.300 8 8-4.800.700-7.300 3.200-8 8-.700-4.800-3.200-7.300-8-8 4.800-.700 7.300-3.200 8-8z' fill='%23ffd1f2'/%3E%3C/svg%3E");
+  --ct-paper: #33215f; --ct-ink: #f7efff; --ct-edge: #9d7be2; --ct-own: #c9dcff; --ct-own-ink: #1d2150; --ct-own-edge: #f1f5ff;
+  --ct-acc: #f3a3dc; --ct-on-acc: #331049; --ct-bar: #241348; --ct-bar-ink: #f7efff; --ct-bar-love: #ffb3e4; --ct-field: #170a34; --ct-field-ink: #f7efff; --ct-field-ln: #7c5fc4; --ct-focus: #f3a3dc; --ct-wall: #24104c; --ct-wall-ink: #f7efff; --ct-chip: rgba(28, 13, 62, .88);
+  --ct-ok: #a4f0d2; --ct-bad: #ffb3c4; --ct-lip: rgba(214, 190, 255, .42); --ct-print: #150833; --ct-print-2: #6f4fc0;
+  --ct-av-sh: 0 0 0 2px #24104c, 0 0 0 3.5px #c9a8ff; --ct-dot: #241348; --ct-tool: #45307c; --ct-tool-2: #6a357a; --ct-tool-sh: inset 0 0 0 1.5px #9d7be2, inset 0 0 0 4px #33215f; --ct-send-sh: inset 0 0 0 3px #f3a3dc, inset 0 0 0 4.5px #6a357a;
+  --ct-mark: radial-gradient(circle, transparent 0 2.7px, #c9a8ff 3.2px 4.6px, transparent 5.1px);
 }
 .ct-active.ct-y2k.ct-mini { --ct-img: url(img/y2k-d-pv.webp); --ct-img-w: url(img/y2k-d-pv.webp); }
 html.wk-night .ct-active.ct-y2k.ct-mini { --ct-img: url(img/y2k-n-pv.webp); --ct-img-w: url(img/y2k-n-pv.webp); }
-/* 頂欄與輸入列：果凍膠囊＋一圈鉻邊 */
-html body .cr-room.ct-y2k:not(#ct) .cr-top, html body .cr-room.ct-y2k:not(#ct) .cr-inbar { border: 2px solid transparent !important; background: var(--ct-bar) padding-box, var(--ct-chrome) border-box !important; }
-html body .cr-room.ct-y2k:not(#ct) .cr-top { margin: 12px 12px 6px !important; border-radius: 32px !important; }
-html body .cr-room.ct-y2k:not(#ct) .cr-inbar { border-radius: 32px !important; box-shadow: var(--ct-top-sh) !important; }
-/* 日期：兩顆星夾著 */
-html body .cr-room.ct-y2k:not(#ct) .cr-div { padding: 4px 32px !important; font-weight: 700 !important; background: var(--ct-star) 11px 50% / 12px 12px no-repeat, var(--ct-star) calc(100% - 11px) 50% / 12px 12px no-repeat, var(--ct-chip) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ct-edge) 60%, transparent), var(--ct-lift); }
-/* 氣泡：上半亮面、底緣透色，組尾冒兩顆小泡泡 */
-html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .xp-bub { padding: 11px 17px !important; }
-html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-their :is(.xp-bub, .xp-voice), html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-tybub { background: var(--ct-gloss), var(--ct-paper) !important; }
-html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub, html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .xp-voice.xp-me { background: linear-gradient(180deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .2) 46%, transparent 52%), var(--ct-own) !important; }
-html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-row.g-last .xp-bub::after { content: ""; position: absolute; bottom: -5px; box-sizing: border-box; width: 11px; height: 11px; border: 1px solid; border-radius: 50%; pointer-events: none; }
-html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-their.g-last .xp-bub::after { left: -2px; border-color: var(--ct-edge); background: radial-gradient(circle at 32% 28%, #fff 0 14%, transparent 30%) var(--ct-paper); box-shadow: -9px 4px 0 -2.5px var(--ct-paper), -9px 4px 0 -1.5px var(--ct-edge); }
-html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-mine.g-last .xp-bub::after { right: -2px; border-color: var(--ct-own-edge, var(--ct-edge)); background: radial-gradient(circle at 32% 28%, #fff 0 14%, transparent 30%) var(--ct-own); box-shadow: 9px 4px 0 -2.5px var(--ct-own), 9px 4px 0 -1.5px var(--ct-own-edge, var(--ct-edge)); }
-html body .cr-room.ct-y2k:not(#ct) .cr-chip { background: var(--ct-gloss), var(--ct-paper) !important; }
-html body .cr-room.ct-y2k:not(#ct) .xc-opt { background: var(--ct-gloss), var(--ct-paper) !important; border-radius: 22px !important; }
-html body .cr-room.ct-y2k:not(#ct) :is(.cr-send, .xp-mic) { background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .08) 48%, transparent 52%), var(--ct-acc) !important; box-shadow: inset 0 -4px 8px -3px rgba(40, 0, 80, .45), 0 0 0 2px #fff, 0 6px 12px -5px rgba(120, 66, 170, .9) !important; }
-html body .cr-room.ct-y2k:not(#ct) .xp-pic { --ct-pic-b: 4px solid var(--ct-paper); --ct-pic-r: 20px; }
-@media (prefers-reduced-motion: no-preference) { .cr-room.ct-y2k .cr-top { animation: ct-pop .36s cubic-bezier(.2, .7, .4, 1.35); } }
-@keyframes ct-pop { from { transform: scale(.94); opacity: .5; } }
-/* 通話控制區很高：不沿用頂欄那道短短的反光 */
-html body .call.ct-y2k:not(#ct) .ctrls { background: linear-gradient(180deg, #fbf3ff, #eadaff); }
-html.wk-night body .call.ct-y2k:not(#ct) .ctrls { background: linear-gradient(180deg, #4b2d80, #2b1553); }
+/* 頂欄與輸入列：一條膠囊，外線一道、內側留白一道；夜裡的外線是光碟邊緣的反光 */
+html body .cr-room.ct-y2k:not(#ct) :is(.cr-top, .cr-inbar) { border: 1.5px solid var(--ct-edge) !important; border-radius: 32px !important; box-shadow: inset 0 0 0 2.5px var(--ct-bar), inset 0 0 0 3.5px color-mix(in srgb, var(--ct-edge) 38%, transparent), 0 3px 0 var(--ct-print) !important; }
+html body .cr-room.ct-y2k:not(#ct) .cr-top { margin: 10px 10px 6px !important; padding: 6px 6px 6px 3px !important; }
+html.wk-night body .cr-room.ct-y2k:not(#ct) :is(.cr-top, .cr-inbar) { border-color: transparent !important; background: linear-gradient(var(--ct-bar) 0 0) padding-box, linear-gradient(100deg, #7c5fc4 0 18%, #a6d4f2 24%, #c9a8ff 31% 58%, #f3a3dc 66%, #7c5fc4 74%) border-box !important; }
+/* 日期：左右各一個空心小泡 */
+html body .cr-room.ct-y2k:not(#ct) .cr-div { padding: 4px 28px !important; font-weight: 600 !important; background: var(--ct-mark) 9px 50% / 12px 12px no-repeat, var(--ct-mark) calc(100% - 9px) 50% / 12px 12px no-repeat, var(--ct-chip) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ct-edge) 60%, transparent); }
+/* 氣泡：平塗、一種線寬、往右下錯開一點的色版；左上一道切斷的反光線。組尾冒兩顆小泡泡 */
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .xp-bub { padding: 11px 17px !important; border-width: 1.5px !important; }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) :is(.xp-bub, .xp-voice) { background: linear-gradient(var(--ct-lip) 0 0) 16px 4px / 22px 2px no-repeat, linear-gradient(var(--ct-lip) 0 0) 42px 4px / 5px 2px no-repeat, var(--ct-paper) !important; }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) :is(.cr-mine .xp-bub, .cr-mine .xp-voice, .xp-voice.xp-me) { --ct-lip: #fff; background: linear-gradient(var(--ct-lip) 0 0) 16px 4px / 22px 2px no-repeat, linear-gradient(var(--ct-lip) 0 0) 42px 4px / 5px 2px no-repeat, var(--ct-own) !important; }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-row.g-last .xp-bub::after { content: ""; position: absolute; bottom: -7px; box-sizing: border-box; width: 10px; height: 10px; border: 1.5px solid; border-radius: 50%; pointer-events: none; }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-their.g-last .xp-bub::after { left: -5px; border-color: var(--ct-edge); background: var(--ct-paper); box-shadow: -8px 4px 0 -3px var(--ct-paper), -8px 4px 0 -1.8px var(--ct-edge); }
+html body .cr-room.ct-y2k:not([class*="ob-"]):not(#ct) .cr-mine.g-last .xp-bub::after { right: -5px; border-color: var(--ct-own-edge, var(--ct-edge)); background: var(--ct-own); box-shadow: 8px 4px 0 -3px var(--ct-own), 8px 4px 0 -1.8px var(--ct-own-edge, var(--ct-edge)); }
+html body .cr-room.ct-y2k:not(#ct) .xc-opt { border-width: 1.5px !important; border-radius: 22px !important; }
+html body .cr-room.ct-y2k:not(#ct) .cr-chip:nth-child(3n+2) { background: color-mix(in srgb, var(--ct-tool-2) 62%, var(--ct-paper)) !important; }
+html body .cr-room.ct-y2k:not(#ct) .xp-pic { --ct-pic-b: 4px solid var(--ct-paper); --ct-pic-r: 18px; }
+@media (prefers-reduced-motion: no-preference) { .cr-room.ct-y2k .cr-top { animation: ct-pop .3s cubic-bezier(.2, .7, .4, 1.2); } }
+@keyframes ct-pop { from { transform: scale(.96); opacity: .5; } }

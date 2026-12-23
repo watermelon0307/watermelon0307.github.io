@@ -148,6 +148,7 @@
         });
         option.dataset.theme=code;
         option.setAttribute('aria-pressed',String(read(id)===code));
+        option.autofocus=read(id)===code;   // 打開時停在目前這一款，不會像同時選了兩個
         if (code) option.insertAdjacentHTML('afterbegin', room(code));
       }
       dialog.insertBefore(dialog.querySelector('[data-theme=""]'), grid);

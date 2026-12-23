@@ -23,14 +23,11 @@ html body .cr-room.ct-trial:not(#ct) .cr-top { margin: 0 0 8px !important; paddi
 html body .cr-room.ct-trial:not(#ct) .cr-top::after { content: ""; position: absolute; left: 0; right: 34px; bottom: 0; height: 4px; pointer-events: none; background: linear-gradient(90deg, var(--ct-line, #ffd945) 0 62%, #d8456f 62% 74%, #fffbee 74%); }
 /* 日期靠右：圓點＋長線，像版面標尺 */
 html body .cr-room.ct-trial:not(#ct) .cr-div { align-self: flex-end !important; margin-right: -14px !important; padding: 4px 16px 4px 34px !important; font-weight: 700 !important; letter-spacing: .08em !important; border-radius: 13px 0 0 13px !important; background: radial-gradient(circle at 17px 50%, #ffd945 0 5px, transparent 5.5px), var(--ct-chip) !important; }
-/* 氣泡：四分之一圓角的色塊，組首有一個半圓 */
+/* 氣泡：一個直角、三個圓角的色塊，貼著頭像那一側有一條實色邊；同組往下的圓角收小 */
 html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .xp-bub { padding: 12px 17px !important; font-weight: 500; }
 html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-their .xp-bub, html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-tybub { border-width: 0 0 0 4px !important; }
 html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub { border-width: 0 4px 0 0 !important; }
-html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-row.g-first .xp-bub::before { content: ""; position: absolute; top: -7px; width: 14px; height: 7px; pointer-events: none; border-radius: 7px 7px 0 0; }
-html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-their.g-first .xp-bub::before { right: 14px; background: #d8456f; }
-html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-mine.g-first .xp-bub::before { left: 14px; background: #fffbee; }
-html.wk-night body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-their.g-first .xp-bub::before { background: #ffd945; }
+html body .cr-room.ct-trial:not([class*="ob-"]):not(#ct) .cr-row:not(.g-first) .xp-bub { --ct-radius: 2px 14px 20px 14px; --ct-own-radius: 14px 2px 14px 20px; }
 html body .cr-room.ct-trial:not(#ct) .xp-voice { border-width: 0 !important; }
 /* 選項：編號是一個實心圓，外框換成左邊的色條 */
 html body .cr-room.ct-trial:not(#ct) .xc-opt { border-width: 0 0 0 4px !important; }

@@ -62,6 +62,7 @@ html body .cr-room.ct-active:not(#ct) .cr-col { max-width: 100%; overflow-wrap: 
 /* 頭像 */
 html body .cr-room.ct-active:not(#ct) .cr-av { width: 34px !important; height: 34px !important; border-radius: var(--ct-av-r, 50%) !important; background-size: cover !important; box-shadow: var(--ct-av-sh) !important; }
 html body .cr-room.ct-active:not(#ct) .cr-av > span:first-child:not([aria-hidden]) { border-radius: var(--ct-av-r, 50%) !important; box-shadow: none !important; }
+html.wos-meav-none body .cr-room.ct-active:not(#ct) .cr-meav::after { color: var(--ct-on-acc) !important; background: var(--ct-acc) !important; box-shadow: 0 0 0 1.5px var(--ct-paper) !important; border: 0 !important; }
 /* 氣泡、語音、輸入中 */
 html body .cr-room.ct-active:not(#ct) :is(.xp-bub, .xp-voice, .cr-tybub) {
   box-sizing: border-box; max-width: 100%; overflow-wrap: anywhere; color: var(--ct-ink) !important; background: var(--ct-paper) !important; border: 1px solid var(--ct-edge) !important;
@@ -137,6 +138,7 @@ html[data-ct] body .cr-sheet:not(#ct) .cr-tool { color: var(--ct-ink) !important
 html[data-ct] body .cr-sheet:not(#ct) .cr-tool-ic { color: var(--ct-ink) !important; background: var(--ct-tool, var(--ct-own)) !important; border-radius: var(--ct-tool-r, 16px) !important; box-shadow: var(--ct-tool-sh, inset 0 0 0 1px var(--ct-edge)) !important; }
 html[data-ct] body .cr-sheet:not(#ct) .cr-tool:nth-child(3n+1) .cr-tool-ic { background: var(--ct-tool-2, var(--ct-tool, var(--ct-own))) !important; }
 html[data-ct] body :is(.xm-pinbar, .xm-banner, .xp-stopgen, .xp-coinchip):not(#ct):not(.cs-dark *) { color: var(--ct-ink) !important; background: var(--ct-paper) !important; border-radius: var(--ct-chip-r, 10px) !important; box-shadow: inset 0 0 0 1px var(--ct-edge), 0 10px 22px -14px rgba(0, 0, 0, .5) !important; }
+html[data-ct] body .xp-stopgen:not(#ct) i { background: var(--ct-acc); border-radius: 2px; box-shadow: none; }
 html[data-ct] body .xm-sheet:not(#ct) .xm-card { color: var(--ct-ink); background: var(--ct-sheet, var(--ct-paper)) !important; border: 1px solid var(--ct-edge); border-radius: var(--ct-sheet-r, 20px 20px 0 0) !important; font-family: var(--ct-font); }
 html[data-ct] body .xm-sheet:not(#ct) :is(.xm-act, .ct-close) { border-radius: var(--ct-chip-r, 10px) !important; background: var(--c-fill) !important; box-shadow: inset 0 0 0 1px var(--c-line); }
 html[data-ct] body .xm-sheet:not(#ct) .xm-act.hl { box-shadow: inset 0 0 0 1.5px var(--ct-acc); }
@@ -171,6 +173,8 @@ html body .call.ct-active:not(#ct) { color: var(--ct-wall-ink) !important; font-
 html body .call.ct-active:not(#ct) .blur-bg { opacity: 0; }
 /* 整個 App 蓋的那層映像管橫紋：通話畫面自己有底圖，先收起來（離開通話就回來） */
 .app:has(.call.ct-active)::after { opacity: 0; }
+/* 右上角的「縮小」不拿外殼的主題色，七款底圖上都清楚 */
+html:has(.call.ct-active) .wos-pill[data-m="1"] { color: #fff !important; background: rgba(22, 18, 28, .72) !important; border-color: rgba(255, 255, 255, .28) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .22) !important; text-shadow: none; }
 /* 頭像掛在上面、名牌在下面：右上的「縮小」與左上的自拍畫面都不會壓到字 */
 html body .call.ct-active:not(#ct) .top { isolation: isolate; box-sizing: border-box; width: fit-content; min-width: 176px; max-width: calc(100% - 40px); margin-inline: auto; padding: 0 28px 18px; color: var(--ct-ink); text-shadow: none; }
 html body .call.ct-active:not(#ct) .top::before { content: ""; position: absolute; z-index: -1; inset: 104px 0 0; background: var(--ct-paper); border: 1px solid var(--ct-edge); border-radius: var(--ct-ring-r, 20px); box-shadow: inset 0 0 0 4px var(--ct-paper), inset 0 0 0 5px var(--ct-edge), 0 24px 50px -26px rgba(0, 0, 0, .7); }
