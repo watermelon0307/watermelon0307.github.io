@@ -94,6 +94,8 @@ html.wk-night[data-chat-style="lace"] .cr-room .cr-list[data-shape="def"] :is(.x
 /* 頭像：外面一圈小墊子似的花邊 */
 html[data-chat-style="lace"] .cs-on .av:not(.cs-stack .av, .cs-nav .av), html[data-chat-style="lace"] .cr-room :is(.cr-av, .cr-who-av .sf) { border: 1px solid transparent; border-image: url("img/lace-ring-day.webp") 50% / 50% / 6px stretch; }
 html.wk-night[data-chat-style="lace"] .cs-on .av:not(.cs-stack .av, .cs-nav .av), html.wk-night[data-chat-style="lace"] .cr-room :is(.cr-av, .cr-who-av .sf) { border-image-source: url("img/lace-ring-night.webp"); }
+/* 使用者戴了頭像框：讓位，花邊圈不墊在框底下 */
+html[data-chat-style="lace"] .cs-on .av.fw-on { border-image: none !important; }
 
 /* ===== 列表四頁 ===== */
 html[data-chat-style="lace"] .cs-on { --cs-pad: 24px; }
