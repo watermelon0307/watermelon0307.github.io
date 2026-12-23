@@ -1,5 +1,5 @@
 /* 社交功能共用的介面（os/social/kit.css，搭配 kit.mjs）— 霧 Mist 的樣子。
-   給聯機好友、名片、小程式、次元小窩、通訊錄共用；規格見 os/skin/DESIGN.md。
+   給好友、名片、小程式、次元小窩、通訊錄共用；規格見 os/skin/DESIGN.md。
    顏色只走 --wk-* 變數（霧、夜、深夜、灰、粉、薄荷都跟著換），kit.css 沒載到時用後面的深色備用值。
    每個類別都以 so- 開頭；圖示的 svg 帶 data-so，讓外層頁面（例如 #lkroot svg）的規則繞過它。 */
 .so {

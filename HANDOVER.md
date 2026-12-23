@@ -1444,6 +1444,8 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 - **資料庫**：`20270403` 起的一整批，都可以重複執行；瀏覽器碰不到表，只能叫函式。上線順序是資料庫 → 函式 → 網站。
 - **網站先更新、後端還沒更新時**：好友、申請、備註、權限、封鎖、檢舉、聊天照舊能用；新的功能顯示「這個功能還沒開通」。
 - **圖片與檔案存在資料庫**，上限在 `warmth_link_limits`（後台直接改數字）。2026-12-23 看正式環境是 60 MB，像是免費方案（上限 500 MB），所以預設抓得小。
+- **返回一次只退一頁**：外殼按返回先問 `WOS.handleBack()`，左緣右滑先問 `WOS.nestDrag()`。`os/social/kit.mjs` 的 `Stage` 兩個都接好了，新畫面只要用 `stage.push` 就會對；自己畫面裡另外疊的層用 `X.onBack((look) => …)`，`look` 是 true 時只回答「有沒有東西可以收」，不要真的收。
+- **真人訊息提醒**（人不在聊天室時的橫幅與鈴聲）由 `warmth-os.js` 最後一段等畫面閒下來才載入 `os/social/news.mjs`；全站只有外殼響一份。
 - **AI 讀真人聊天要每個人各自同意**，分聊天室、分用途；沒有例外，也不要為了方便加例外。
 - **次元小窩搬進朋友圈**、「允許查看動態」預設關、付費 AI 的定價（500 虹幣＝1 元人民幣，尚未核算成本），都是使用者決定的。
 - 使用者說過不要骰子；芝芝風格不要起司洞與切邊。
@@ -1455,6 +1457,19 @@ F3。接在 7bg（電台 F1，`kind:'radio'` 房間）和「一起聽」（`/api
 `warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.workspace.v1`（工作空間的釘選、隨手記、收起來的區塊；`.bak` 是讀不懂時整份另存的舊資料；見 7ar）、`warmth.vdesk.v1.<帳號>`（平板、電腦的虛擬桌面 2–4 個：名稱和各自的布局；照常雲端同步；`.bak` 是讀不懂時另存的；見 7av）、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.away.seen`（聊天的「你不在的時候」每位角色看過的那一段；os/chat-real.js）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）、`warmth.an.fm.voice`／`warmth.an.fm.night`（ANGEL FM 電台：朗讀方式、深夜故事的背景音；每個身分各自一份；見 7bg、7bk）
 
 `warmth.dream.v1`／`warmth.dream.archive.v1`（夢境：搬進資料庫 dl_lines、dl_msgs 之前的夢和封存；搬了之後是「搬家前的那一份」，使用者在夢境按了才移除；見 7u、7ax）、`warmth.dream.broken.v1`（讀不懂的夢境存檔原樣備份）、`warmth.dream.stay.v1`（回滾搬回 localStorage 了，按「搬到 App 的資料庫」才再搬）、`warmth.dream.rollback.v1`（回滾時 localStorage 原本那份不一樣，另存在這裡；累加）、`warmth.wander.v1`、`warmth.wander.shots`、`warmth.wander.fx`、`warmth.wander.fxcap`（平行漫遊，見 `os/README.md` 最後一節）、`warmth.fx.trans`、`warmth.clock.look.v1`、`warmth.clock.photos.v1`、`warmth.workspace.v1`（工作空間的釘選、隨手記、收起來的區塊；`.bak` 是讀不懂時整份另存的舊資料；見 7ar）、`warmth.mood.v1`（心情日曆你自己的心情；`.bak` 是讀不懂時整份另存的舊資料；os/mood-store.js）、`warmth.favorites.v1`、`warmth.lang`、`warmth.create.session`／`auto`／`done`、`warmth.ai.rev`、`sessionStorage warmth.intro.session`、`warmth.tutorial`（新手教學進度、獎勵紀錄、沙盒角色；yw-tutorial.js）、`warmth.welcome.shares`／`warmth.welcome.shares.need`（新人禮的轉發紀錄與伺服器要的次數；yw-share.js）、`warmth.chat.shot`（聊天截圖的選項）、`warmth.rc.log`（虹幣扣款紀錄，訊息詳情用；yw-len.js）、`warmth.hub.fav`（角色搜尋的收藏與資料夾；第一次會把舊的 `warmth.library.fav` 搬過來）、`warmth.hub.saved`（我的理想角色）、`warmth.hub.hist`／`warmth.hub.log`（搜尋紀錄、熱搜用的這台紀錄）、`warmth.hub.views`／`warmth.hub.seen`（看過幾次、看過的通知）、`warmth.hub.trial`（試聊每天的句數）、`warmth.hub.cmp`（比較）、`warmth.hub.blind`（盲盒）、`warmth.hub.prefs`（個人化、防劇透、顯示方式）、`warmth.hub.fgrp`（篩選展開的組）、`warmth.life.last`（生命檔案上次看的角色）、`sessionStorage warmth.life.char`／`warmth.life.tab`（從資料卡、角色搜尋、記憶館打開生命檔案時要看哪一位、先開哪一頁；用過就拿掉）、`warmth.local.notify.v1`（通知中心：TA 的訊息、來電、TA 加的待辦、計時器；最多 100 則；`.bak` 是讀不懂時另存的舊資料；見 7aj）、`warmth.clock.alarms.v1`（你設的鬧鐘；`.bak` 是讀不懂時另存的舊資料）、`warmth.away.seen`（聊天的「你不在的時候」每位角色看過的那一段；os/chat-real.js）、`warmth.read.with`／`warmth.read.last`／`warmth.read.talk.v1`（一起看書：選的角色、上次看的書、帶過哪一段給哪位；見 7r）
+
+**真人好友與社交系統（7bn）新增的**
+
+| 名稱 | 放什麼 | 會不會上雲端存檔 |
+|---|---|---|
+| `warmth.acct.social.*` | 別人的內容在這台的副本：好友名單、聊天室摘要、小程式、名片、裝扮、沒送出的訊息（`os/social/net.mjs` 的 `cache`） | 不會；換帳號、登出就清 |
+| `warmth.link.badge` | 未讀、申請、聊天室數量，外殼用它決定要不要載入真人訊息提醒 | 會（只有數字） |
+| `warmth.link.bg.<帳號>`、`warmth.link.guest.<帳號>` | 每個好友的聊天背景、帶進聊天室的角色 | 會 |
+| `warmth.acct.closing` | 註銷倒數（橫幅用） | 不會 |
+| `warmth.acct.link.plans`、`warmth.acct.link.widget` | 揪團與主畫面小組件的副本 | 不會 |
+| `warmth.arcade.*`、`warmth.goods.cur`、`warmth.goods.view`、`warmth.group.open`、`warmth.cardfx`、`warmth.moments.card` | 小遊戲最佳成績、周邊的幣別與版面、收合的頻道、名片動態開關、朋友圈頂端名片收合 | 會 |
+| `yowen_invite`（local）、`warmth.link.then`（session） | 從連結進來要打開的畫面，登入後用掉 | 不會 |
+| IndexedDB `warmth-den`、`warmth-social`、`warmth-files`、`warmth-dav`、`warmth-travel` | 坑單、頭像與圖片、檔案庫快取（最多 200 MB）、WebDAV 帳密（只在這台）、旅行手帳的照片 | 不會；「清除全部資料」與登出的清單在 `os/account.js`、`os/adapters.js`，加了新的庫要兩邊一起加 |
 
 ## 9. 提交紀錄（本輪，新→舊）
 
