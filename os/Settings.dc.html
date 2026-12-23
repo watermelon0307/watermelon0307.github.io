@@ -341,6 +341,7 @@ html{--sel-ink:color-mix(in srgb,var(--wk-acc) 70%,var(--wk-ink))}
             </sc-for>
           </div>
           <div class="note" style="margin: 8px 12px 0">點標題可修改待辦、備註和時間。聊天時也能請角色代記，清單會標出是誰加的。</div>
+          <div data-room-todos></div><!-- 聊天室裡分給我的共同待辦（os/mini/todo-mine.mjs）：每次跟伺服器讀，不另外存 -->
 
           <div class="gc" data-life="share" style="margin-top: 20px; padding: 0; border-radius: 22px">
             <div class="row"><span style="flex: 1; min-width: 0"><span class="rt">讓 TA 知道你的行程</span><span class="rs" data-life="share-sub">{{lsh.sub}}</span></span>
@@ -846,6 +847,8 @@ class Component extends DCLogic {
   // 日程總表與相遇紀念卡（os/daybook.js）：第一次打開「待辦與行事曆」才下載；離開這一頁就收掉
   componentDidUpdate() {
     const on = this.state.page === 'todo', at = (k) => document.querySelector('#stpage [data-daybook="' + k + '"]');
+    if (!on && this.roomTodos) { this.roomTodos(); this.roomTodos = null; }
+    if (on && !this.roomTodos) { let off = false; this.roomTodos = () => { off = true; }; import(new URL('mini/todo-mine.mjs', document.baseURI).href).then((m) => { const el = document.querySelector('#stpage [data-room-todos]'); if (el && !off && !this.dead) this.roomTodos = m.mount(el); }).catch(() => {}); }
     if (!on) { if (this.daybook) { this.daybook.stop(); this.daybook = null; } return; }
     const list = at('list');
     if (!list || (this.daybook && this.daybook.el === list)) return;
@@ -858,7 +861,7 @@ class Component extends DCLogic {
     sc.onerror = () => { this.dbLoading = false; sc.remove(); const el = at('list'); if (el) el.innerHTML = '<p class="note" style="padding:12px 16px;margin:0">日程總表沒有載入成功。回上一頁再進來會重試。</p>'; };
     document.head.appendChild(sc);
   }
-  componentWillUnmount() { this.dead = true; if (this.daybook) this.daybook.stop(); if (this.agenda) this.agenda.stop(); clearTimeout(this.lifeT); window.removeEventListener('storage', this._onStore); ['wos:shown', 'wos:uncovered'].forEach((ev) => { document.removeEventListener(ev, this._onStore); document.removeEventListener(ev, this._onLife); }); this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
+  componentWillUnmount() { this.dead = true; if (this.daybook) this.daybook.stop(); if (this.roomTodos) this.roomTodos(); if (this.agenda) this.agenda.stop(); clearTimeout(this.lifeT); window.removeEventListener('storage', this._onStore); ['wos:shown', 'wos:uncovered'].forEach((ev) => { document.removeEventListener(ev, this._onStore); document.removeEventListener(ev, this._onLife); }); this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
   save(patch) {
     const changes = {};
     Object.keys(patch).forEach((k) => { if (Object.hasOwn(this.DEF,k) && k !== 'low' && k !== 'priv') changes[k] = patch[k]; });

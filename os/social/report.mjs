@@ -8,7 +8,7 @@ import { css } from './dom.mjs';
 import { rpc, cache } from './net.mjs';
 await css(import.meta.url, './friend.css');
 
-const WHY = ['騷擾', '詐騙', '不當內容', '兒少安全', '侵權', '其他'], WHAT = { account: '帳號', message: '訊息', moment: '動態', profile: '名片', card: '名片', list: '坑單', group: '群聊', comment: '留言' };
+const WHY = ['騷擾', '詐騙', '不當內容', '兒少安全', '侵權', '其他'], WHAT = { account: '帳號', message: '訊息', moment: '動態', profile: '名片', card: '名片', list: '坑單', group: '群聊', comment: '留言', forge: '小程式' };
 const KIND = { image: '圖片', voice: '語音', video: '影片', file: '檔案', card: '卡片', activity: '活動', sticker: '貼圖' };
 const MOST = 10;
 

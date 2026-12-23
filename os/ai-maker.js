@@ -49,10 +49,10 @@
   function num(n) { return Number(n || 0).toLocaleString('en-US'); }
   function costText(chars, image, inf) {
     if (!inf || !inf.ready) return '';
-    if (!inf.official) return '用你自己接的「' + (inf.name || 'AI') + '」：費用照你跟服務商的方案算，餘溫不收虹幣。';
+    if (!inf.official) return '用你接的「' + (inf.name || 'AI') + '」，費用由服務商計算。';
     var c = cost(chars, image);
-    if (!c) return '用餘溫官方 AI：會用到對話額度（額度用完會改用虹幣，先問過你）。';
-    return '用餘溫官方 AI：這次大約寫 ' + num(c.chars) + ' 字，約用 ' + c.pts + ' 次額度' + (image ? '（含附圖 1 次）' : '') + '；額度用完時改用虹幣，最多約 ' + num(c.rc) + ' 虹幣（照「' + c.len + '」的價格）。實際以帳單為準。';
+    if (!c) return '會用到對話額度；用完改扣虹幣前會先問你。';
+    return '約用 ' + c.pts + ' 次額度' + (image ? '（含附圖 1 次）' : '') + '；用完改扣虹幣，最多約 ' + num(c.rc) + '。實際以帳單為準。';
   }
 
   // 叫模型：opt＝{ system, prompt, image, maxTokens, long, timeoutMs }

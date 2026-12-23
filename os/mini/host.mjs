@@ -14,7 +14,8 @@
 //   app.config / app.setConfig(patch)  這個聊天室對這個小程式的設定（管理者才能改）
 //   app.on(off) 關掉小程式時要停的東西
 import { h, icon, btn, iconBtn, row, list, section, empty, waiting, broken, avatars, time } from '../social/kit.mjs';
-import { rpc, pid, uuid, cache } from '../social/net.mjs';
+import { rpc, uid, pid, uuid, cache } from '../social/net.mjs';
+import { vault } from '../social/media.mjs';
 import { APPS, GROUPS, kindName } from './apps.mjs';
 import { MiniStore } from './store.mjs';
 
@@ -22,11 +23,13 @@ export class MiniRoom {
   constructor(id, info) { this.id = id; if (info) this.set(info); }
   set(info) {
     this.info = info; this.direct = info.kind === 'direct'; this.people = (info.members || []).filter((m) => !m.blocked); this.map = new Map((info.members || []).map((m) => [m.id, m]));
+    if (this.direct && info.peer?.id && !this.map.has(info.peer.id)) this.map.set(info.peer.id, info.peer);   // 解除好友之後對方不在成員裡，名字還是要認得
     this.me = this.people.find((m) => m.me); this.others = this.people.filter((m) => !m.me);
     this.title = this.direct ? this.nameOf(info.peer?.id || this.others[0]?.id) : info.name || '群聊';
     this.lead = this.direct || !!info.me?.owner; return this;
   }
-  async load() { return this.set(await rpc('room', { p_room: this.id })); }
+  /** 離線時用這台裝置上次記得的成員名單，內容才打得開（跟 store 一樣放在 IndexedDB，鍵裡有帳號） */
+  async load() { const k = 'room:' + uid() + ':' + this.id; try { const r = await rpc('room', { p_room: this.id }); vault.set('kv', k, r); return this.set(r); } catch (e) { const old = e?.code === 'NET' && await vault.get('kv', k); if (!old) throw e; return this.set(old); } }
   /** 一定拿得到東西：人已經離開就給「已離開的成員」 */
   person(pid) { const m = this.map?.get(pid); return m ? { ...m, name: this.nameOf(pid) } : { id: pid || 'gone', nickname: '已離開的成員', gone: true }; }
   /** 我叫他什麼。自己＝「我」要自己寫，這裡回自己的名字 */
@@ -54,6 +57,8 @@ class MiniApp {
   }
   async setConfig(patch) { const r = await rpc('mini_apps', { p_room: this.room.id, p_action: 'config', p_app: this.key, p_data: patch }); this.config = r.apps.find((a) => a.app === this.key)?.config || {}; return this.config; }
   open(key, item) { return this.host.open(key, item); }
+  /** 跳回聊天裡的某一則（chan：那一則在哪個頻道）。獨立頁就打開聊天室 */
+  jump(msg, chan) { const room = chan || this.host.at; if (this.host.chat?.jump) this.host.chat.jump(+msg, room); else window.WOS?.go?.('Link.html#room=' + room + '&msg=' + msg); }
   /** 離開這個小程式：回到抽屜，或回到聊天 */
   leave() { const s = this.stage; while (this.views > 1) s.pop(); s.pop(); }
   close() { this.offs.splice(0).forEach((f) => { try { f(); } catch (e) { console.warn('[mini]', e); } }); this.store.close(); if (this.host.live === this) this.host.live = null; }

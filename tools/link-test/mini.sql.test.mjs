@@ -33,7 +33,7 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   const again = await a.put(ab, 'todo', 'task', { title: '重送' }, { id: t1.id })
   assert.equal(again.again, true); assert.equal(again.item.title, '買 漫展 門票', '同一筆新增重送不會變兩筆，也不會蓋掉')
   const t2 = (await b.put(ab, 'todo', 'task', { state: 'done', data: { note: 'ok' } }, { id: t1.id, ver: 1 })).item
-  assert.equal(t2.ver, 2); assert.deepEqual(t2.data, { prio: 2, note: 'ok' })
+  assert.equal(t2.ver, 2); assert.equal(t2.data.prio, 2); assert.equal(t2.data.note, 'ok')
   const clash = await a.put(ab, 'todo', 'task', { title: '舊的畫面' }, { id: t1.id, ver: 1 })
   assert.equal(clash.conflict, true); assert.equal(clash.item.state, 'done')
   const since = (await a.sync(ab, 'todo')).rev

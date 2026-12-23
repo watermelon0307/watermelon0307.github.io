@@ -1,0 +1,3 @@
+/* 自動提醒的那一行（flow.mjs）。 */
+#lkroot .lf-auto { position: relative; display: inline-flex; align-items: flex-start; gap: 7px; max-width: 100%; padding: 8px 14px; border-radius: 16px; font-size: 13px; line-height: 1.55; text-align: left; color: var(--ink2); background: var(--solid); box-shadow: var(--edge); overflow-wrap: anywhere; }
+#lkroot .lf-auto::after { content: ""; position: absolute; inset: -5px 0; } #lkroot .lf-auto > svg { flex: none; margin-top: 3px; }
