@@ -67212,6 +67212,14 @@ function ywMergeAccess() {
     if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
     return readOnly(await earlier(),remote=>compareMessages(host,remote,rev,eligible));
   }
+  async function fromLibrary(head,earlier,rev) {
+    const {libraryScope,compareLibrary}=await import('./yw-cloud-library.mjs');
+    if(!ywPM()?.secrets)throw Object.assign(new Error('update required'),{code:'SAVE_OLD'});
+    const host=copyHost();
+    const scope=readOnly(await head(),remote=>libraryScope(host,remote));
+    if(!current())throw Object.assign(new Error('stale'),{code:'SAVE_STALE'});
+    return readOnly(await earlier(),remote=>compareLibrary(host,remote,rev,scope));
+  }
   async function fromMemories(head,earlier,rev) {
     const {memoryScope,compareMemories}=await import('./yw-cloud-memory.mjs');
     if(!ywPM()?.secrets)throw Object.assign(new Error('update required'),{code:'SAVE_OLD'});
@@ -67225,15 +67233,16 @@ function ywMergeAccess() {
   }
   // Subscribe only while an older version is on screen. No document data
   // leaves the owner and a file put in Trash disappears before the next tap.
-  function watchHistory(changed,excerpts=false,memories=false) {
+  function watchHistory(changed,excerpts=false,memories=false,library=false) {
     return e.bus.subscribe(event=>{
       if(excerpts){
+        if(library&&event.type==='flow_source'&&event.source==='world')return changed();
         if(memories&&event.type==='memory_change')return changed();
         if(['refresh','message_update','messages_removed','conversation_update','character_update'].includes(event.type))changed();
       }else if(event.type==='refresh' && ['todos','core:privacy','files:change'].includes(event.scope))changed();
     });
   }
-  return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,watchHistory};
+  return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,fromLibrary,watchHistory};
 }
 function uKA() {
   window.__yuwenLocal = { mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
