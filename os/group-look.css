@@ -54,7 +54,7 @@
 :where(.gkr) :where(.cr-plus, .cr-send) { width: 44px; height: 44px; flex: none; border-radius: 22px; display: flex; align-items: center; justify-content: center; }
 :where(.gkr) :where(.stkbtn) { width: 40px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 20px; }
 :where(.gkr) :where(.cr-input) { flex: 1; min-width: 0; resize: none; min-height: 40px; max-height: 120px; border: 0; outline: 0; background: transparent; font-size: 16px; line-height: 24px; padding: 8px 6px; }
-html .gkr.gkr.cr-room textarea.cr-input.cr-input.cr-input { padding-block: 8px !important; line-height: 24px; overflow-y: auto; scrollbar-width: none; }   /* 高度由 group.js／link.js 依內容寫在行內 */
+html:not([data-chat-style="pocket"]) .gkr.gkr.cr-room textarea.cr-input.cr-input { padding-block: 8px !important; line-height: 24px; overflow-y: auto; scrollbar-width: none; }   /* 高度由 group.js／link.js 依內容寫在行內 */
 .gkr :is(.cr-top > button:not(.cr-who), .cr-inbar > button) { min-width: 40px; min-height: 40px; }
 .gkr .cr-send:active, .gkr .cr-plus:active { opacity: .78; }
 .gkr .cr-plus svg { transition: transform .3s cubic-bezier(.3, 1.4, .5, 1); }
@@ -101,6 +101,11 @@ html[data-chat-style="pocket"] .gkr.cr-room textarea.cr-input.cr-input { order: 
 html[data-chat-style="pocket"] .gkr.cr-room .cr-their.g-first > .cr-col > .cr-hd { max-width: none; padding: 0 5px 0 20px; }
 html[data-chat-style="pocket"] .gkr.cr-room .cr-their.g-first > .cr-col > .cr-hd:has(.g-role, .g-title-b) { width: calc(var(--k-w) + 42px); }
 html[data-chat-style="pocket"] .gkr.cr-room .cr-their.g-first > .cr-col:has(:is(.g-role, .g-title-b)) > .xp-bub::before { width: calc(var(--k-w) + 62px); }
+
+html[data-chat-style="pocket"] .gkr.cr-room .cr-typing.g-first > .cr-av { left: 3px; top: 1px; }
+html[data-chat-style="pocket"] .gkr.cr-room .cr-typing.g-first > .cr-col > .cr-hd { position: static; width: max-content; max-width: calc(100% - 8px); padding: 0 9px 0 34px; }
+html[data-chat-style="pocket"] .gkr.cr-room .cr-typing .cr-col > .cr-tybub { flex: none; align-self: stretch; padding: 0 8px !important; }
+html[data-chat-style="pocket"] .gkr .g-stop { bottom: 164px; }
 
 /* 泡泡裡的東西 */
 .gkr .g-at { font-weight: 700; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
@@ -182,9 +187,10 @@ html :is(#groot, #lkroot).gk {
   --wk-glass: var(--c-sheet); --wk-glass-blur: none; --wk-btn: var(--c-btn); --wk-btn-ink: var(--c-btn-ink); --wk-btn-shadow: none; --wk-scrim: var(--c-scrim); --wk-bad: var(--c-bad); --wk-bad-soft: color-mix(in srgb, var(--c-bad) 14%, transparent);
   --wk-sans: var(--c-sans); --wk-cap: var(--c-sheet); --wk-puff: 0 1px 4px rgba(0, 0, 0, .3); --wk-sel-ink: var(--c-ink);
   --gk-acc: color-mix(in srgb, var(--c-acc-ink) 60%, var(--c-ink));   /* 小字用的重點色：主題的重點色壓深（夜裡提亮），小字才夠清楚 */
-  --gk-bar: linear-gradient(var(--c-surface), var(--c-surface)), color-mix(in srgb, var(--c-solid) 72%, transparent);   /* 公告、釘選、接龍：底圖再花，字也讀得清楚 */
+  --gk-bar: var(--c-surface);
   background: var(--c-bg2); color: var(--c-ink); font-family: var(--c-sans);
 }
+html:is([data-chat-kit="scene"], [data-chat-style="chapel"]) #groot.gk { --gk-bar: color-mix(in srgb, var(--c-sheet) 86%, transparent); }   /* 照片、線稿的底：公告、釘選、接龍後面的訊息不能透過來 */
 #groot.gk > .g-sky { display: none; }
 #groot.gk .gk-page h1, #groot.gk .g-iid h2, #groot.gk .g-shead b { font-family: var(--c-title); }
 #groot.gk .g-av { color: var(--c-ink-2); background: var(--c-fill-3); box-shadow: inset 0 0 0 1px var(--c-line-2); border-radius: var(--c-av-r); }
@@ -272,4 +278,4 @@ html.wos-wide #lkroot .lk-main.cr-room :is(.lk-notice, .lk-direct, .lk-panel > *
 #lkroot .gkr .lk-msg:is(.pending, .failed) .xp-bub { opacity: .6; }
 #lkroot .gkr.hasbg { background: var(--c-solid); }
 
-@media (max-width: 360px) { html:not([data-chat-kit="scene"]) .gkr .cr-top .cr-who-av { display: none; } .gkr .gk-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); } #groot.gk .gk-strip > * { grid-column: 1 / -1 !important; } }
+@media (max-width: 360px) { html:not([data-chat-kit="scene"], [data-chat-style="onyx"]) .gkr .cr-top .cr-who-av { display: none; } html[data-chat-style="onyx"] .gkr.cr-room .cr-top.cr-top { padding-right: 4px !important; } .gkr .gk-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
