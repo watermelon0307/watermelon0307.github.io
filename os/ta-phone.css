@@ -335,6 +335,10 @@
 .tp-hour-nav { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap }
 .tp-hour-nav button { min-height:44px;padding:0 8px;font-weight:700;color:#274992 }
 .tp-hour-nav button:disabled { color:#717986 }
+.tp-hold-pick { width:100%;min-height:44px;padding:4px 8px;margin-top:5px;border-radius:10px;color:#224987;background:#eaf1ff;font:inherit;font-weight:700 }
+.tp-hold h3 { font-size:15px;margin:0 0 8px }
+.tp-hold .tp-pbtn { margin-top:8px }
+.tp-hold-pick:focus-visible,.tp-hold button:focus-visible { outline:2px solid #234f9e;outline-offset:1px }
 .tp-cag .tp-twin,.tp-csch .tp-twin { display:block; margin:4px 0 0; font-size:12px; line-height:1.55; font-weight:600; color:#3156a6; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
 .tp-chead { display: flex; align-items: center; gap: 8px; margin: 10px 12px 0; }
 .tp-chead .tp-tabs { flex: 1; margin: 0; }

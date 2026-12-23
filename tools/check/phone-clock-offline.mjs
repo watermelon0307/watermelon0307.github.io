@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 const find=process.env.OFFLINE_PHONE_FIND==='1'
 const hours=process.env.OFFLINE_PHONE_HOURS==='1'
+const hold=process.env.OFFLINE_PHONE_HOLD==='1'
+if(hold)assert(hours)
 
 async function home(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'))
@@ -86,9 +88,49 @@ export async function verify(page,updated){
       assert.match(text,/未查你的個人行程/)
       assert.match(text,/UTC\+05:45/)
       assert.doesNotMatch(text,/PRIVATE_|offline_|圖書館借書|課堂討論/)
-      await phone.locator('[data-a=chours]').click()
+      assert.equal(await phone.locator('[data-a=chhold]').count(),0)
+      if(hold){
+        // Stay on the same side of a half-hour while exercising this flow
+        // even if the suite launched seconds before the next boundary.
+        await page.evaluate(()=>{
+          const t=Date.now()
+          if(18e5-t%18e5<90000)YWVecMemApp.now=()=>new Date(t-90000)
+        })
+        await phone.locator('[data-a=chpersonal]').click()
+        await phone.locator('[data-a=chcheck]').click()
+        await phone.locator('[data-a=chhold]').first().click()
+        const review=phone.locator('.tp-hold')
+        await review.waitFor()
+        const confirmed=await review.innerText()
+        assert.match(confirmed,/你 .*UTC[+]00:00/)
+        assert.match(confirmed,/TA .*UTC[+]05:45/)
+        assert.doesNotMatch(confirmed,/PRIVATE_|offline_|日和|圖書館借書|課堂討論/)
+        const tasks=()=>page.evaluate(()=>YWVecMemApp.db.all("SELECT id,title,note,due_at,created_by FROM todos WHERE id LIKE 'td_note_meet_%'"))
+        assert.deepEqual(await tasks(),[])
+        await phone.locator('[data-a=chsave]').click()
+        await page.waitForFunction(()=>YWVecMemApp.db.get("SELECT count(*) n FROM todos WHERE id LIKE 'td_note_meet_%'").n===1)
+        await review.waitFor({state:'detached'})
+        const rows=await tasks(), task=rows[0]
+        assert.equal(rows.length,1)
+        assert.deepEqual([task.title,task.note,task.created_by],['預留時間','','user'])
+        assert.match(task.id,/^td_note_meet_60_[a-f0-9]{48}$/)
+        const d=new Date(task.due_at)
+        assert.ok(confirmed.includes('你 '+(d.getUTCMonth()+1)+'/'+d.getUTCDate()+' '+d.toISOString().slice(11,16)),confirmed)
+        await phone.locator('[data-a=chours]').click()
+        assert.equal(await phone.locator('[data-a=chpersonal]').getAttribute('aria-checked'),'false')
+        await phone.locator('[data-a=chours]').click()
+        assert.doesNotMatch(await body.innerText(),/預留時間|td_note_meet_/)
+        const locked=await body.evaluate(()=>WOS.api('/api/characters/offline_char/phone/calendar?hours=1'))
+        assert.equal(locked.locked,true)
+        assert.equal('hoursKey' in locked,false)
+        assert.equal(await page.evaluate(()=>navigator.onLine),false)
+        await page.evaluate(()=>__yuwenLocal.flush())
+        console.log('PASS saved one private interval from the offline phone without changing either role')
+      }else{
+        await phone.locator('[data-a=chours]').click()
+        console.log('PASS role hours without a network, personal check or change to a locked phone')
+      }
       assert.equal(await free.count(),0)
-      console.log('PASS role hours without a network, personal check or change to a locked phone')
     }
     if(find){
       await phone.getByRole('button',{name:'回到桌面',exact:true}).last().click()

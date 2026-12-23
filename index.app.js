@@ -39360,59 +39360,98 @@ function ywTpHoursKey(e,ch) {
   return Lo.createHash("sha256").update(JSON.stringify([ywFileEpoch,Go(e),ywSessionOwner(),
     ch.id,ch.createdAt,ch.name,ch.data.timezone||null])).digest("hex");
 }
-async function ywTpHours(e,id,c) {
-  const revision=ywFileEpoch, owner=ywSessionOwner(), signal=c.req.raw.signal;
+// The phone, social calendar and private reminder all re-evaluate the
+// same sources at the point of use. Only the time projection leaves here.
+function ywTpReadHours(e,id,p,{phoneStarts,nextPhoneHalfHour},current) {
+  const ch=zA(e.db,id);
+  if (p.key!==ywTpHoursKey(e,ch)) throw Error("blocked");
+  if (typeof globalThis.YWTaskList?.meetingMinutes!=="function" ||
+      typeof globalThis.YWAngel?.roleCommitments!=="function") throw Error("calendar_unavailable");
+  const now=e.now().getTime(), first=nextPhoneHalfHour(now);
+  const local=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!Number.isSafeInteger(now) || !local) throw Error("calendar_unavailable");
+  const hours=ywClubHours(e,id,first,48,new Map(),undefined,
+    (list,day)=>["ai","once","weekly"].includes(ywTpSchedSrc(e,ch,list,day)));
+  if (!hours || hours.born!==ch.createdAt) throw Error("blocked");
+  const bridge=ywEventBridge(e);
+  bridge.canCompare=who=>who===id && bridge.current() && current() && !ac(e,id,"phone").enabled;
+  const social=globalThis.YWAngel.roleCommitments(bridge,id,first,first+864e5,ch.createdAt,{overlap:true});
+  if (social?.overflow) throw Error("calendar_unavailable");
+  // This reader belongs to a single foreground request. Neither the
+  // character nor a social bridge can request the user's calendar.
+  const starts=phoneStarts({
+    first, minutes:p.minutes, cells:hours.cells, events:social?.items||[],
+    // User-owned tasks and plans are checked only with personal opt-in.
+    role:q=>ywLifeCalendar(e,{...q,char:id,src:"date,reminder",busyOnly:true}),
+    personal:p.personal?q=>ywLifeCalendar(e,{...q,busyOnly:true}):null
+  });
+  const formats=new Map();
+  const time=(at,zone)=>{
+    const d=Fs(new Date(at),zone,formats,true);
+    return {date:d.toISOString().slice(0,10),time:d.toISOString().slice(11,16),
+      offset:(d.getTime()-at)/60000};
+  };
+  const slots=starts.map(s=>({
+    role:[time(s.start,ch.data.timezone),time(s.end,ch.data.timezone)],
+    device:[time(s.start,local),time(s.end,local)],basis:s.basis,allDay:s.allDay
+  }));
+  if (!current() || local!==Intl.DateTimeFormat().resolvedOptions().timeZone ||
+      p.key!==ywTpHoursKey(e,zA(e.db,id)))throw Error("blocked");
+  // Return only times, basis and boolean flags. No reason for a conflict.
+  return {now,first,zone:local,starts,view:{minutes:p.minutes,personal:p.personal,slots,
+    club:!!social?.sources.includes("club"),world:!!social?.sources.includes("world"),
+    validFor:Math.min(120000,first-now)}};
+}
+const ywTpHoldBooks=new WeakMap();
+function ywTpHoldBook(e,engine) {
+  let book=ywTpHoldBooks.get(e.db);
+  if (!book) {
+    book=engine.phoneHolds({clock:Date.now,uuid:()=>globalThis.crypto.randomUUID(),
+      hash:s=>Lo.createHash("sha256").update(s).digest("hex")});
+    ywTpHoldBooks.set(e.db,book);
+  }
+  return book;
+}
+async function ywTpHours(e,id,c,reserve=false) {
+  c.header("Cache-Control","private, no-store");
+  const db=e.db, epoch=Go(e), revision=ywFileEpoch, owner=ywSessionOwner(), signal=c.req.raw.signal;
   const current=()=>!signal.aborted && !document.hidden && revision===ywFileEpoch &&
-    owner===ywSessionOwner() && ywMemoryReady(e,id);
+    db===e.db && epoch===Go(e) && owner===ywSessionOwner() && ywMemoryReady(e,id);
   const blocked=()=>c.json({error:"查看權限或角色已變更，請重開行事曆。"},409);
-  const invalid=()=>c.json({error:"無法完整核對作息和行事曆，請稍後再試。"},409);
+  if (!current()) return blocked();
   const p=await c.req.json().catch(()=>null);
-  if (!p || typeof p.personal!=="boolean" || ![30,60,90,120].includes(p.minutes) ||
-      typeof p.key!=="string" || !/^[a-f0-9]{64}$/.test(p.key) || Object.keys(p).length!==3)
+  const prepare=!reserve && p?.personal===true && p?.hold===true;
+  if (!reserve && (!p || typeof p.personal!=="boolean" || ![30,60,90,120].includes(p.minutes) ||
+      typeof p.key!=="string" || !/^[a-f0-9]{64}$/.test(p.key) || Object.keys(p).length!==(prepare?4:3)))
     return c.json({error:"請重新選擇時長與比對範圍。"},400);
   if (!current()) return blocked();
   try {
-    const {phoneStarts,nextPhoneHalfHour}=await import("./os/agenda-availability.mjs");
+    const [availability,notes]=await Promise.all([
+      import("./os/agenda-availability.mjs"),
+      reserve||prepare ? import("./os/agenda-holds.mjs") : null
+    ]);
     if (!current()) return blocked();
-    const ch=zA(e.db,id);
-    if (p.key!==ywTpHoursKey(e,ch)) return blocked();
-    if (typeof globalThis.YWTaskList?.meetingMinutes!=="function" ||
-        typeof globalThis.YWAngel?.roleCommitments!=="function") return invalid();
-    const now=e.now().getTime(), first=nextPhoneHalfHour(now);
-    const local=Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (!Number.isSafeInteger(now) || !local) return invalid();
-    const hours=ywClubHours(e,id,first,48,new Map(),undefined,
-      (list,day)=>["ai","once","weekly"].includes(ywTpSchedSrc(e,ch,list,day)));
-    if (!hours || hours.born!==ch.createdAt) return blocked();
-    const bridge=ywEventBridge(e);
-    bridge.canCompare=who=>who===id && bridge.current() && current() && !ac(e,id,"phone").enabled;
-    const social=globalThis.YWAngel.roleCommitments(bridge,id,first,first+864e5,ch.createdAt,{overlap:true});
-    if (social?.overflow) return invalid();
-    // This reader belongs to a single foreground request. Neither the
-    // character nor a social bridge can request the user's calendar.
-    const starts=phoneStarts({
-      first, minutes:p.minutes, cells:hours.cells, events:social?.items||[],
-      // User-owned tasks and plans are checked only with personal opt-in.
-      role:q=>ywLifeCalendar(e,{...q,char:id,src:"date,reminder",busyOnly:true}),
-      personal:p.personal?q=>ywLifeCalendar(e,{...q,busyOnly:true}):null
-    });
-    const formats=new Map();
-    const time=(at,zone)=>{
-      const d=Fs(new Date(at),zone,formats,true);
-      return {date:d.toISOString().slice(0,10),time:d.toISOString().slice(11,16),
-        offset:(d.getTime()-at)/60000};
-    };
-    const slots=starts.map(s=>({
-      role:[time(s.start,ch.data.timezone),time(s.end,ch.data.timezone)],
-      device:[time(s.start,local),time(s.end,local)],basis:s.basis,allDay:s.allDay
-    }));
-    if (!current() || local!==Intl.DateTimeFormat().resolvedOptions().timeZone ||
-        p.key!==ywTpHoursKey(e,zA(e.db,id)))return blocked();
-    // Return only times, basis and boolean flags. No reason for a conflict.
-    return c.json({minutes:p.minutes,personal:p.personal,slots,
-      club:!!social?.sources.includes("club"),world:!!social?.sources.includes("world"),
-      validFor:Math.min(120000,first-now)});
-  } catch { return invalid(); }
+    if (reserve) {
+      const book=ywTpHoldBook(e,notes);
+      return c.json(book.request({
+        id, tasks:ywTodoStore(e),
+        writable:()=>globalThis.ywLock?.writable?.()!==false,
+        allowed:key=>current() && key===ywTpHoursKey(e,zA(e.db,id)),
+        compare:(key,minutes)=>ywTpReadHours(e,id,{key,minutes,personal:true},availability,current)
+      },p));
+    }
+    const result=ywTpReadHours(e,id,p,availability,current);
+    if (prepare && result.view.slots.length) {
+      const offer=ywTpHoldBook(e,notes).offer(id,p.key,result);
+      return c.json({...result.view,offer});
+    }
+    return c.json(result.view);
+  } catch (err) {
+    if (err?.message==="invalid")return c.json({error:"請從空檔清單選擇一個時段。"},400);
+    if (err?.message==="existing")return c.json({error:"這段時間曾存為待辦，請到待辦確認。"},409);
+    if (err?.message==="blocked" || !current())return blocked();
+    return c.json({error:reserve?"無法確認這個空檔，請檢查私人待辦後再查一次。":"無法完整核對作息和行事曆，請稍後再試。"},409);
+  }
 }
 
 // TA 的手機「行事曆」（GET /api/characters/:id/phone/calendar?month=YYYY-MM(&together=YYYY-MM-DD)）→ [回應, 狀態碼]（2026-12-17，T2）。
@@ -58422,6 +58461,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const [body,status]=ywTpDirectory(A,c.req.param("id"),"activity");
     return c.json(body,status);
   }), i.post("/api/characters/:id/phone/hours", c=>ywTpHours(A,c.req.param("id"),c)),
+  i.post("/api/characters/:id/phone/hold", c=>ywTpHours(A,c.req.param("id"),c,true)),
   i.get("/api/characters/:id/phone/calendar", (c) => {
     const [body, status] = ywTpCalendar(A, c.req.param("id"), (k) => c.req.query(k));
     return c.json(body, status);

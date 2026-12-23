@@ -707,6 +707,7 @@
     CAL.hours=null;
     clearTimeout(x.recheck);clearTimeout(x.deadline);clearTimeout(x.timeout);
     x.ctrl?.abort();
+    if (x.review && !x.saving) cancelReview(x.review.ticket,x.who);
   }
   function hoursLabel(times) {
     const [a,b]=times;
@@ -714,7 +715,7 @@
     return mdOf(a.date)+' '+a.time+(a.offset!==b.offset?' '+z(a.offset):'')+
       ' – '+(a.date!==b.date?mdOf(b.date)+' ':'')+b.time+' '+z(b.offset);
   }
-  const timesPerPage=3;
+  const timesPerPage=x=>x.offer?2:3;
   function scrollHours(target) {
     // Only scroll the phone's own pane. Keep the start of the time list
     // below its sticky calendar header, including with larger system text.
@@ -729,6 +730,7 @@
     const toggle='<button type="button" class="tp-chours" data-a="chours" aria-expanded="'+!!x+
       '"><b>一起找時間</b><span>'+(x?'收起':'未來 24 小時')+'</span></button>';
     if (!x) return toggle;
+    if (x.hold) return toggle+'<section class="tp-hours" aria-label="預留時間">'+holdBody(x)+'</section>';
     const options=[30,60,90,120].map(n=>'<button type="button" data-a="chlength" data-n="'+n+
       '" class="'+(n===x.minutes?'on':'')+'" aria-pressed="'+(n===x.minutes)+'">'+n+' 分</button>').join('');
     const prefix=toggle+'<section class="tp-hours" aria-label="一起找時間">'+
@@ -747,24 +749,117 @@
       middle='<div class="tp-hours-result" tabindex="-1"><p role="status">'+
         (slots.length?'找到 '+slots.length+' 個可選的開始時間':'這段期間沒有完整的可選時段')+'</p>'+
         '<p>已比對'+scope.join('、')+'。'+(!x.personal?'未查你的個人行程。':'')+'</p>';
-      const offset=x.page*timesPerPage;
+      const step=timesPerPage(x),offset=x.page*step;
       if (slots.length) {
-        middle+='<ol start="'+(offset+1)+'">'+slots.slice(offset,offset+timesPerPage).map(s=>{
+        middle+='<ol start="'+(offset+1)+'">'+slots.slice(offset,offset+step).map((s,i)=>{
           const role=hoursLabel(s.role),device=hoursLabel(s.device);
           return '<li><strong>'+(role===device?'兩地 ':'TA ')+esc(role)+'</strong>'+
             (role===device?'':'<span>你 '+esc(device)+'</span>')+
-            '<small>'+(s.basis==='saved'?'依當天行程':'依平常作息推估')+(s.allDay?' · 當天另有整日事項':'')+'</small></li>';
+            '<small>'+(s.basis==='saved'?'依當天行程':'依平常作息推估')+(s.allDay?' · 當天另有整日事項':'')+'</small>'+
+            (x.offer?'<button type="button" class="tp-hold-pick" data-a="chhold" data-i="'+(offset+i)+
+              '" aria-label="預留 '+esc(device)+'，查看私人待辦">預留這段時間</button>':'')+'</li>';
         }).join('')+'</ol>';
-        if (slots.length>timesPerPage) middle+='<div class="tp-hour-nav">'+
+        if (slots.length>step) middle+='<div class="tp-hour-nav">'+
           '<button type="button" data-a="chprev"'+(!offset?' disabled':'')+'>上一頁</button>'+
-          '<span>'+(x.page+1)+' / '+Math.ceil(slots.length/timesPerPage)+'</span>'+
-          '<button type="button" data-a="chnext"'+(offset+timesPerPage>=slots.length?' disabled':'')+'>下一頁</button></div>';
+          '<span>'+(x.page+1)+' / '+Math.ceil(slots.length/step)+'</span>'+
+          '<button type="button" data-a="chnext"'+(offset+step>=slots.length?' disabled':'')+'>下一頁</button></div>';
       }
       middle+='</div>';
     }
     return prefix+middle+'<button type="button" data-a="chcheck" class="tp-pbtn pri wide"'+
       (x.busy?' disabled':'')+'>'+(x.busy?'核對中…':x.error||answer?'再查一次':x.personal?'找雙方的空檔':'查看 TA 的空檔')+
       '</button></section>';
+  }
+  function holdBody(x) {
+    const h=x.review;
+    if (!h) return '<p role="status">正在重新核對兩份行程…</p>'+
+      '<button type="button" data-a="chcancel" class="tp-pbtn wide">取消</button>';
+    const slot=h.slot,role=hoursLabel(slot.role),device=hoursLabel(slot.device);
+    const lines='<p><strong>你 '+esc(device)+'</strong></p>'+
+      (role===device?'':'<p>TA '+esc(role)+'</p>');
+    return '<div class="tp-hold" tabindex="-1"><h3>加入私人待辦？</h3>'+lines+
+      '<p>標題「預留時間」，共 '+x.minutes+' 分鐘。只記在你的餘溫待辦，不會通知角色或修改對方行程。</p>'+
+      (slot.allDay?'<p>當天另有整日事項。</p>':'')+
+      (slot.basis==='routine'?'<p>角色時段依平常作息推估。</p>':'')+
+      (h.state==='removed'?'<p>這筆待辦曾經刪除。確認後會重新加入。</p>':'')+
+      '<button type="button" data-a="chsave" class="tp-pbtn pri wide"'+(x.saving?' disabled':'')+'>'+
+      (x.saving?'正在儲存…':h.state==='removed'?'確認重新加入':'確認加入私人待辦')+'</button>'+
+      '<button type="button" data-a="chcancel" class="tp-pbtn wide"'+(x.saving?' disabled':'')+'>取消</button></div>';
+  }
+  function cancelReview(ticket,who) {
+    if (ticket && ownerCurrent() && who===cid) {
+      api(cpath('/phone/hold'),{body:{action:'cancel',ticket}}).catch(()=>{ /* short-lived local ticket */ });
+    }
+  }
+  function endHold(x,error) {
+    if (!x || CAL?.hours!==x) return;
+    dropHours();
+    CAL.hours={minutes:x.minutes,page:0,personal:true,error};
+    showHours('chcheck');
+    scrollHours('.tp-chours');
+  }
+  async function reviewHold(c,old,index) {
+    if (!old.personal || !old.offer || !old.answer?.slots[index] || old.hold) return;
+    const again='時間或可見範圍已變更，請重新查詢。';
+    if (old.until<=Date.now()) return endHold(old,again);
+    const who=cid, expected=JSON.stringify(old.answer.slots[index]);
+    dropHours();
+    const x=c.hours={hold:true,personal:true,minutes:old.minutes,page:0,ctrl:new AbortController()};
+    const active=()=>c===CAL && c.hours===x && who===cid && watching && !document.hidden &&
+      ownerCurrent() && !expired() && app==='calendar' && !x.ctrl.signal.aborted;
+    const sent=Date.now();
+    x.timeout=setTimeout(()=>endHold(x,'核對逾時，請重新查詢。'),12000);
+    showHours('chcancel');
+    scrollHours('.tp-chours');
+    try {
+      const h=await api(cpath('/phone/hold'),{body:{action:'review',offer:old.offer,index},signal:x.ctrl.signal});
+      clearTimeout(x.timeout);
+      if (!active()) {cancelReview(h?.ticket,who);return;}
+      if (h?.title!=='預留時間' || h.minutes!==x.minutes || typeof h.ticket!=='string' ||
+          !['ready','removed'].includes(h.state) || !Number.isSafeInteger(h.validFor) || h.validFor<1 ||
+          h.validFor>60000 || JSON.stringify(h.slot)!==expected) {
+        cancelReview(h?.ticket,who);
+        return endHold(x,again);
+      }
+      x.review=h;x.who=who;x.until=Math.min(old.until,sent+h.validFor);
+      if (x.until<=Date.now()) return endHold(x,again);
+      x.deadline=setTimeout(()=>endHold(x,'確認已到期，請重新查詢。'),x.until-Date.now());
+      showHours();
+      $('#tpbody .tp-hold')?.focus({preventScroll:true});
+      scrollHours('.tp-chours');
+    } catch(e) {
+      if (active()) endHold(x,e?.status===409?e.message:'暫時無法核對待辦，請重試。');
+    }
+  }
+  async function saveHold(x) {
+    if (!x?.review || x.saving || x.who!==cid || !ownerCurrent() || expired()) return;
+    if (x.until<=Date.now()) return endHold(x,'確認已到期，請重新查詢。');
+    const who=cid, rev=revision;
+    const active=()=>who===cid && rev===revision && ownerCurrent() && watching && !document.hidden &&
+      app==='calendar' && !expired();
+    x.saving=true;
+    clearTimeout(x.deadline);
+    showHours();
+    const uncertain='請先檢查餘溫待辦，確認是否已經加入。';
+    // A successful local transaction may have already refreshed the
+    // calendar before its reply arrives. Give the user a way to check
+    // without suggesting a second write or reopening a dismissed panel.
+    const report=message=>{
+      if (!active()) return;
+      if (CAL?.hours===x) endHold(x,message);
+      else toast(uncertain);
+    };
+    x.timeout=setTimeout(()=>report(uncertain),12000);
+    try {
+      const r=await api(cpath('/phone/hold'),{body:{action:'save',ticket:x.review.ticket,confirm:true},
+        signal:x.ctrl.signal});
+      if (!active()) return;
+      if (r?.saved!==true) return report(uncertain);
+      if (CAL?.hours===x) refreshCalendar();
+      toast('已加入私人待辦「預留時間」');
+    } catch(e) {
+      report(e?.status===409?e.message:uncertain);
+    }
   }
   function showHours(target) {
     paint();
@@ -775,6 +870,7 @@
     const key=CAL.m[CAL.sel.slice(0,7)]?.hoursKey;
     if (!key) return;
     const x=CAL.hours;
+    if (x?.saving) return;
     if (action==='chours') {
       if (x) dropHours();
       else CAL.hours={minutes:60,personal:false,page:0};
@@ -783,6 +879,10 @@
       return;
     }
     if (!x) return;
+    if (action==='chcancel' && x.hold) return endHold(x);
+    if (action==='chsave' && x.hold) return saveHold(x);
+    if (x.hold) return;
+    if (action==='chhold') return reviewHold(CAL,x,Number(b.dataset.i));
     if (action==='chlength'||action==='chpersonal') {
       const length=action==='chlength'?Number(b.dataset.n):x.minutes;
       if (![30,60,90,120].includes(length)) return;
@@ -796,9 +896,11 @@
     if ((action==='chprev'||action==='chnext') && x.answer) {
       if (Date.now()>=x.until) {dropHours();return showHours('chours');}
       const n=x.page+(action==='chnext'?1:-1);
-      if (n>=0 && n*timesPerPage<x.answer.slots.length) {
+      if (n>=0 && n*timesPerPage(x)<x.answer.slots.length) {
         x.page=n;
         showHours(action);
+        if (!$('#tpbody [data-a="'+action+'"]:not(:disabled)'))
+          $('#tpbody .tp-hours-result')?.focus({preventScroll:true});
         scrollHours('.tp-hours-result');
       }
       return;
@@ -821,7 +923,7 @@
     };
     const changed='可見範圍或作息已變更，請重新核對。';
     const wait='比對中斷，請檢查行事曆或稍後再試。';
-    const body={key,minutes:x.minutes,personal:x.personal};
+    const body={key,minutes:x.minutes,personal:x.personal,...(x.personal?{hold:true}:{})};
     const lookup=async()=>{
       x.timeout=setTimeout(()=>stop(wait),12000);
       const sent=Date.now();
@@ -831,7 +933,8 @@
       if (data?.minutes!==x.minutes || data.personal!==x.personal || !Array.isArray(data.slots) ||
           data.slots.length>48 || !Number.isSafeInteger(data.validFor) || data.validFor<1 || data.validFor>120000)
         throw Error('incomplete');
-      const {validFor,...answer}=data;
+      const {validFor,offer,...answer}=data;
+      x.offer=x.personal && typeof offer==='string' && offer.length<=64 ? offer : null;
       x.until=Math.min(x.until||Infinity,sent+validFor);
       if (Date.now()>=x.until) throw Error('expired');
       return answer;
@@ -1530,7 +1633,7 @@
     else if (a === 'take') { if (AL) { AL.tk = null; sub = 'take'; paint(); var tb = $('#tpbody'); if (tb) tb.scrollTop = 0; } }
     else if (a === 'scene') { if (AL && AL.tk && !AL.tk.busy) { AL.tk.pick = b.getAttribute('data-v') || ''; AL.tk.want = ''; paint(); } }
     else if (a === 'tochat') toChat(b.getAttribute('data-c') || '');
-    else if (['chours','chpersonal','chlength','chcheck','chprev','chnext'].includes(a)) changeHours(a,b);
+    else if (['chours','chpersonal','chlength','chcheck','chprev','chnext','chhold','chsave','chcancel'].includes(a)) changeHours(a,b);
     else if (a === 'czone') {
       if (CAL && !CAL.gate) { CAL.compare = !CAL.compare; refreshCalendar(); }
     }
