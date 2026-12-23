@@ -37,7 +37,7 @@
 .ob-s-window .g-first { --s-pt: 13px; --s-lb: linear-gradient(currentColor 0 0) 0 12px/100% 1.5px no-repeat, linear-gradient(currentColor 0 0) calc(100% - 5px) 4px/5px 5px no-repeat, linear-gradient(currentColor 0 0) calc(100% - 13px) 4px/5px 5px no-repeat, linear-gradient(currentColor 0 0) 6px 6px/14px 1.5px no-repeat; }
 
 /* 有趣 */
-.ob-s-cloud { --s-r: 16px; --s-fi: -6px; --s-fm: radial-gradient(closest-side, #000 95%, #0000) 0 0/16px 16px round, linear-gradient(#000 0 0) center/calc(100% - 9px) calc(100% - 9px) no-repeat; --s-lx: ""; --s-li: -6px; --s-lm: radial-gradient(closest-side, #0000 82%, #000 86% 95%, #0000) 0 0/16px 16px round, linear-gradient(#000 0 0) 0 0/100% 100%, linear-gradient(#000 0 0) center/calc(100% - 9px) calc(100% - 9px) no-repeat; --s-la: 0.3; --s-mt: 6px; --s-mb: 7px; } /* 雲朵 */
+.ob-s-cloud { --s-r: 16px; --s-fi: -6px; --s-fm: radial-gradient(closest-side, #000 95%, #0000) 0 0/16px 16px round, linear-gradient(#000 0 0) center/calc(100% - 9px) calc(100% - 9px) no-repeat; --s-lx: ""; --s-li: -6px; --s-lm: radial-gradient(closest-side, #0000 82%, #000 86% 95%, #0000) 0 0/16px 16px round, linear-gradient(#000 0 0) 0 0/100% 100%, linear-gradient(#000 0 0) center/calc(100% - 9px) calc(100% - 9px) no-repeat; --s-la: 0.3; --s-mt: 6px; --s-mb: 7px; } /* 捲捲雲 */
 .ob-s-cloud .g-last { --s-dx: ""; --s-dz: -3; --s-dl: -2px; --s-dt: auto; --s-db: -15px; --s-dw: 18px; --s-dh: 17px; --s-dg: radial-gradient(circle at 13px 6px, var(--s-tc) 4.6px, #0000 5px), radial-gradient(circle at 5px 13.4px, var(--s-tc) 2.6px, #0000 3px); --s-mb: 10px; }
 .ob-s-drop { --s-r: 21px; } /* 水滴尾巴 */
 .ob-s-drop .g-last { --s-dx: ""; --s-dl: -8px; --s-dt: auto; --s-db: -9px; --s-dw: 31px; --s-dh: 28px; --s-dm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='108' height='96' viewBox='0 0 36 32' preserveAspectRatio='none'%3E%3Cpath d='M13.4 3C14.4 13 11.6 19.4 6.4 23.2C15.6 25.6 27 23.4 35 14Z'/%3E%3Cpath d='M4.2 23.6C6 25.8 6.9 27.4 6.9 28.8A2.7 2.7 0 0 1 1.5 28.8C1.5 27.4 2.4 25.8 4.2 23.6Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat; --s-dg: var(--s-tc); --s-mb: 7px; }
@@ -50,7 +50,9 @@
 .ob-s-ears .g-first { --s-mt: 11px; --s-dx: ""; --s-dl: 5px; --s-dt: -11.5px; --s-dw: 34px; --s-dh: 23px; --s-dm: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='102' height='69' viewBox='0 0 34 23' preserveAspectRatio='none'%3E%3Cpath d='M1 23C.2 14 1 5.4 3.6 2.2C4.8 .8 6.6 .8 8 2.2C11 5.2 13.4 9.4 14.4 14L15 23ZM33 23C33.8 14 33 5.4 30.4 2.2C29.2 .8 27.4 .8 26 2.2C23 5.2 20.6 9.4 19.6 14L19 23Z'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat; --s-dg: var(--s-c); }
 
 .ob-sl { --s-la: .95 !important; }
-.ob-sl.ob-sk { --s-dx: none !important; }
+/* 描邊（沒有底色）：輪廓用很淡的字色墊出來，不然看不出是什麼造型 */
+.ob-sl.ob-sk { --s-fa: .1; }
+.ob-sl.ob-sk :is(.cr-row, .bsh-r) { --s-c: currentColor !important; }
 
 /* ===== 畫法 ===== */
 .ob-s :is(.cr-their, .bsh-r.them) { --s-c: var(--ob-tb); --s-tc: var(--ob-tt); --s-x: 1; --s-L: var(--s-dl, auto); --s-R: var(--s-dr, auto); --s-pl: var(--s-po, 0px); --s-pr: var(--s-pi, 0px); --s-rr: var(--s-r); --s-dc: currentColor; }
@@ -72,7 +74,7 @@ html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.o
 
 /* 底：有自己輪廓的造型，把氣泡原本的底收起來，改由下面這一層畫 */
 html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub, html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) :is(.xp-card, .ysg, .xp-vtx, .cr-tybub, .xp-voice:not(.vk-on)), .bsh.ob-sk .bsh-r .bsh-b { background: none !important; border: 0 !important; box-shadow: none !important; }
-html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub > .cr-tail, html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) :is(.xp-card, .ysg, .xp-vtx, .cr-tybub, .xp-voice:not(.vk-on))::before, .bsh.ob-sk .bsh-r .bsh-b > .bsh-t { content: ""; display: block !important; position: absolute !important; z-index: -2; inset: var(--s-fi, 0) !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0; border: 0 !important; border-radius: var(--s-fr, 0) !important; background: var(--s-c) !important; opacity: 1; box-shadow: none; transform: scaleX(var(--s-x)) !important; clip-path: var(--s-fc, none) !important; -webkit-mask: var(--s-fm, none); mask: var(--s-fm, none); -webkit-mask-box-image: var(--s-f, none); pointer-events: none; }
+html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) .xp-bub > .cr-tail, html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s.ob-sk:not(.ts-on):not(.ob-g.ts-on):not(#ob1):not(#ob2) .cr-list .cr-row:not(.ts-narr) :is(.xp-card, .ysg, .xp-vtx, .cr-tybub, .xp-voice:not(.vk-on))::before, .bsh.ob-sk .bsh-r .bsh-b > .bsh-t { content: ""; display: block !important; position: absolute !important; z-index: -2; inset: var(--s-fi, 0) !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0; border: 0 !important; border-radius: var(--s-fr, 0) !important; background: var(--s-c) !important; opacity: var(--s-fa, 1); box-shadow: none; transform: scaleX(var(--s-x)) !important; clip-path: var(--s-fc, none) !important; -webkit-mask: var(--s-fm, none); mask: var(--s-fm, none); -webkit-mask-box-image: var(--s-f, none); pointer-events: none; }
 .bsh .bsh-t { display: none; }
 
 /* 線 */
@@ -115,9 +117,9 @@ html:not([data-chat-style="pocket"]) body .cr-room.ob-on.ob-s:not(.ts-on):not(.o
 .bshp-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 12px 10px; }
 .bshp-g[hidden] { display: none; }
 .bshp .bshp-c { position: relative; min-width: 0; text-align: center; }
-.bshp-s { display: flex; align-items: center; height: 92px; padding: 0 11px; border-radius: 16px; overflow: hidden; background: var(--bsh-stage, linear-gradient(180deg, #F3F6F9, #E4EAF1)); box-shadow: inset 0 0 0 1px var(--c-line, var(--wk-line, rgba(90, 110, 140, .18))); }
+.bshp-s { display: flex; align-items: center; height: 100px; padding: 0 11px; border-radius: 16px; overflow: hidden; background: var(--bsh-stage, linear-gradient(180deg, #F3F6F9, #E4EAF1)); box-shadow: inset 0 0 0 1px var(--c-line, var(--wk-line, rgba(90, 110, 140, .18))); }
 html.wk-night .bshp-s { background: var(--bsh-stage, linear-gradient(180deg, #2A3344, #1E2532)); }
-.bshp-s > .bsh { zoom: .66; gap: 13px; pointer-events: none; }
+.bshp-s > .bsh { zoom: .74; gap: 12px; pointer-events: none; }
 .bshp-c b { display: block; margin-top: 6px; font-size: 12.5px; line-height: 17px; font-weight: 500; color: var(--c-ink-2, var(--wk-ink-2, #5A6780)); }
 .bshp-c[aria-checked=true] .bshp-s { box-shadow: 0 0 0 2.5px var(--c-acc, var(--wk-acc, #5B86B8)); }
 .bshp-c[aria-checked=true] b { color: inherit; font-weight: 700; }

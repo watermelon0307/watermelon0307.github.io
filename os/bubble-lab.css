@@ -38,7 +38,7 @@
 .bl-pv.bsh { display: block; font-size: 14.5px; }
 .bl-pv.bsh .bl-b { outline: 0; max-width: 78%; font-size: 14.5px; line-height: 1.5; }
 .bl-pv.bsh .bl-row + .bl-row { margin-top: 10px; }
-.bl-it .bsh { zoom: .46; gap: 14px; font-size: 16px; }
+.bl-it .bsh { font-style: normal; zoom: .46; gap: 14px; font-size: 16px; }
 .bl-under { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .bl-now { flex: 1; min-width: 0; font-size: 13px; line-height: 18px; }
 .bl-now b { font-weight: 600; }

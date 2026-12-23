@@ -15,7 +15,7 @@
     { id: 'base', n: '基本', items: [['round', '圓角', ['none', 'dot', 'sharp', 'corner']], ['pill', '膠囊', ALL], ['leaf', '葉片', ALL], ['pillow', '枕頭', DOT], ['bevel', '切角', DOT], ['frame', '方框', DOT]] },
     { id: 'hand', n: '手作', items: [['stamp', '郵票', NO], ['torn', '撕紙', NO], ['sticky', '便利貼', NO], ['stitch', '縫線', ALL], ['coupon', '虛線剪裁', NO], ['lace', '蕾絲', NO], ['tag', '吊牌', NO], ['sketch', '手繪線', DOT]] },
     { id: 'print', n: '印刷與復古', items: [['misprint', '錯位套印', NO], ['double', '雙框', DOT], ['comic', '漫畫格', NO], ['pixel', '像素階梯', NO], ['ticket', '票根', NO], ['film', '底片', NO], ['window', '小視窗', NO]] },
-    { id: 'fun', n: '有趣', items: [['cloud', '雲朵', NO], ['drop', '水滴尾巴', NO], ['jelly', '果凍高光', ALL], ['ribbon', '絲帶角', NO], ['star', '星星角貼', NO], ['ears', '小耳朵', NO]] }
+    { id: 'fun', n: '有趣', items: [['cloud', '捲捲雲', NO], ['drop', '水滴尾巴', NO], ['jelly', '果凍高光', ALL], ['ribbon', '絲帶角', NO], ['star', '星星角貼', NO], ['ears', '小耳朵', NO]] }
   ].map(function (g) { return { id: g.id, n: g.n, items: g.items.map(function (x) { return { id: x[0], n: x[1], tails: x[2] }; }) }; });
   // 有自己輪廓的造型：氣泡原本的底收起來，由 CSS 另外畫一層（ob-sk）
   var CUT = ' pillow bevel torn sticky stamp lace tag misprint comic pixel ticket film cloud ', by = {};
