@@ -296,3 +296,10 @@ html.wos-wide[data-chat-style="green"] .cr-room .cr-inbar{padding-left:max(14px,
 [data-cs-pv="green"] .pr .bt,[data-cs-pv="green"] .pr .bm{border-radius:3px}
 [data-cs-pv="green"] .pr .bm{background:linear-gradient(178deg,#DCF0B6,#ACD675);box-shadow:inset 0 0 0 .5px rgba(78,124,40,.5)}
 html.wk-night [data-cs-pv="green"] .pr .bm{background:linear-gradient(178deg,#4A7D47,#2C5230)}
+/* 橫放的平板：清單兩邊留白，頂欄就鋪滿整個寬度，清單與分組是四角都圓的紙 */
+@media (orientation:landscape){
+html.wos-wide[data-chat-style="green"] .cs-on :is(.wx-ihead,.wx-scroll > .cs-top){background:none;border:0;border-image:var(--g-top) 0 fill/0/0 100vw}
+html.wos-wide[data-chat-style="green"] .cs-on :is(.cs-group,.cs-prof,.wx-music,.wx-cur,.wx-sgrp){border-radius:14px}
+html.wos-wide[data-chat-style="green"] .cs-on .cs-list{border-radius:14px}
+html.wos-wide[data-chat-style="green"] .cs-on .wf-tabs ~ .cs-list,html.wos-wide[data-chat-style="green"] .cs-on .wf-tabs + * .cs-list{border-radius:0 0 14px 14px}
+}
