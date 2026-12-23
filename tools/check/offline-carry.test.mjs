@@ -44,8 +44,8 @@ try{
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 
   const layouts=rows(source,'CHAT_STYLE_COPIES','chat style copies');
-  assert.equal(layouts.filter(([name])=>name.endsWith('.css')).length,5);
-  assert.equal(layouts.filter(([name])=>name.endsWith('.webp')).length,36);
+  assert.equal(layouts.filter(([name])=>name.endsWith('.css')).length,9);
+  assert.equal(layouts.filter(([name])=>name.endsWith('.webp')).length,39);
   assert(layouts.every(([name])=>/^os\/chat-styles\/(?:[a-z]+\.css|img\/[\da-z-]+\.webp)$/.test(name)));
   assert.equal(new Set(layouts.map(([name])=>name)).size,layouts.length);
   const [picture,,originalDigest]=layouts.find(([name])=>name.endsWith('.webp'));

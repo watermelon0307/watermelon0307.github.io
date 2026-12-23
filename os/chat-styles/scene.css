@@ -1,9 +1,8 @@
-/* 窗紗 curtain · 雪站 snow · 夜街 street · 綠影 grove —— 四種主題共用這一份版面（html[data-chat-kit="scene"]），各自只換變數、底圖與光線。
-   聊天室是滿版的照片感底圖，上下緣起霧；沒有頂欄，只有浮著的玻璃：返回膠囊、疊著名字的大頭像、圓鈕；泡泡單色無框，一組的最後一則才甩出水滴似的小尾巴。
-   招牌細節：中文字幕像影片字幕，描邊的粗體小字壓在泡泡下緣，半在裡面、半在外面。
-   窗紗：白天是黑白高調的房間與霧粉，夜裡同一間房只剩月光與煙燻玫瑰。雪站：白天雪白冷灰與晴空藍，夜裡藍調雪夜、一盞站燈。
-   夜街：白天是黃昏藍調的街角，夜裡更深，灰玻璃配可可色。綠影：白天是林間透光的水面，夜裡是月光水面，灰玻璃配鼠尾草綠。
-   底圖都是自己做的（img/）。大圖只有聊天室用，而且只寫在當下那一種主題、日夜、方向的變數裡，瀏覽器不會多抓；列表用幾百位元組的霧化小圖，選擇器用縮圖。 */
+/* 窗紗 curtain · 雪站 snow · 夜街 street · 綠影 grove —— 四種主題共用這一份版面（html[data-chat-kit="scene"]）。
+   這裡只放「大家一樣的事」：版面、量測、變數怎麼推；配色、底圖、氣泡輪廓、頭像框與招牌細節在各自的 <代號>.css，疊在這一份後面，選到哪一款才多載那一款。
+   聊天室是滿版的照片感底圖，上下緣起霧；沒有整條的頂欄，只有浮著的玻璃：返回膠囊、疊著名字的大頭像、圓鈕。
+   中文字幕收在泡泡裡面的下半截（一條淡底色），像影片字幕條，不再壓在泡泡邊上。
+   大圖只有聊天室用，而且只寫在當下那一種主題、日夜、方向的變數裡，瀏覽器不會多抓；列表用幾 KB 的霧化小圖，選擇器用縮圖。 */
 
 /* ===== 共用的變數：--c-*／--cr-* 都從下面各主題的 --s-* 推出來 ===== */
 html[data-chat-kit="scene"], html [data-cs-kit="scene"], html.wk-night [data-cs-kit="scene"] {
@@ -26,132 +25,19 @@ html[data-chat-kit="scene"], html [data-cs-kit="scene"], html.wk-night [data-cs-
   --cr-chip: rgb(var(--s-v) / .74); --cr-chip-ink: var(--s-ink); --cr-quote: rgba(0,0,0,.07); --cr-field: transparent;
   --cr-send: var(--s-send); --cr-send-ink: var(--s-send-ink); --cr-tick: var(--s-ink2); --cr-read: var(--s-ink); --cr-dim: var(--s-solid);
   --cr-name: var(--s-ink2); --cr-name-me: var(--s-ink); --cr-im-their: var(--s-ink2); --cr-im-mine: var(--s-ink2);
-  --s-heart: #B4405F; --s-go: var(--s-btn); --s-go-ink: var(--s-btn-ink);
-  --s-dim: rgb(var(--s-v) / .74); --s-face: linear-gradient(180deg, color-mix(in srgb, var(--s-mine) 48%, var(--s-their)), color-mix(in srgb, var(--s-mine) 20%, var(--s-their)));
+  --s-subbg: rgb(var(--s-shade, 0 0 0) / .05); --s-heart: #B4405F; --s-go: var(--s-btn); --s-go-ink: var(--s-btn-ink);
+  --s-dim: rgb(var(--s-v) / .83); --s-face: linear-gradient(180deg, color-mix(in srgb, var(--s-mine) 48%, var(--s-their)), color-mix(in srgb, var(--s-mine) 20%, var(--s-their)));
   /* 一層霧：上下緣濃、中間淡，全部用同一個霧色 */
   --s-haze: linear-gradient(180deg, rgb(var(--s-v) / .92) 0, rgb(var(--s-v) / .66) 72px, rgb(var(--s-v) / 0) 190px), linear-gradient(0deg, rgb(var(--s-v) / .94) 0, rgb(var(--s-v) / .62) 62px, rgb(var(--s-v) / 0) 170px), linear-gradient(rgb(var(--s-v) / var(--s-mid)), rgb(var(--s-v) / var(--s-mid)));
+  --s-veil: linear-gradient(180deg, rgb(var(--s-v) / .5), rgb(var(--s-v) / .16) 30%, rgb(var(--s-v) / .42)); --s-r: 21px; --s-line: rgb(var(--s-t) / .09); --s-ava: 0 0 0 2px rgba(255,255,255,.55), 0 6px 14px -8px rgb(var(--s-sh) / .7); --s-on: none;
   --s-tail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 20'%3E%3Cpath d='M0 0H21C20.6 6.2 21.8 12.2 26.4 17 27.6 18.3 26.7 19.9 24.9 19.5 17.4 17.9 10.4 14.6 5.6 10H0Z'/%3E%3C/svg%3E");
-}
-
-/* ===== 窗紗 · 白天：黑白高調的房間 ===== */
-html[data-chat-style="curtain"], html [data-cs-pv="curtain"] {
-  --s-v: 246 245 247; --s-t: 40 36 42; --s-sh: 52 46 56; --s-mid: .06;
-  --s-base: linear-gradient(105deg, #FBFBFC 0%, #ECEBED 46%, #A9A7AC 78%, #8D8B91 100%); --s-solid: #EFEEF0; --s-sheet: #F8F7F9;
-  --s-ink: #242126; --s-ink2: #4A454C; --s-ink3: #5C565E;
-  --s-card: linear-gradient(180deg, rgba(255,255,255,.76), rgba(255,255,255,.6)); --s-edge: inset 0 0 0 1px rgba(255,255,255,.75), inset 0 1px 0 #fff;
-  --s-cap: rgba(252,251,253,.8); --s-cap-solid: #F7F6F8; --s-cap-ink: #1D1A1F; --s-cap-ink2: #57515A;
-  --s-their: #FCFBFD; --s-their-ink: #1D1A1F; --s-mine: #EFC8D7; --s-mine-ink: #46212F;
-  --s-sub: #3C343C; --s-deep: #9A4763; --s-sub-o: #fff; --s-fog: .5; --s-lab: var(--s-ink2);
-  --s-acc: #9A4763; --s-on-acc: #fff; --s-badge: #1D1A1F; --s-badge-ink: #fff; --s-btn: #1D1A1F; --s-btn-ink: #fff; --s-send: #1D1A1F; --s-send-ink: #fff;
-  --c-scrim: rgba(30,26,32,.36); --c-ok: #3C8463; --c-love: #A8446A; --c-bad: #B03A3E;
-  --s-img: url("img/curtain-day-p.webp"); --s-soft: url("img/curtain-day-b.webp"); --s-pv: url("img/curtain-pv.webp");
-}
-/* 窗紗 · 夜裡：同一個房間，月光與一點點煙燻玫瑰 */
-html.wk-night[data-chat-style="curtain"], html.wk-night [data-cs-pv="curtain"] {
-  --s-v: 24 22 30; --s-t: 236 230 242; --s-sh: 0 0 0; --s-mid: .16;
-  --s-base: linear-gradient(105deg, #4B4A5A 0%, #34323F 46%, #201E28 78%, #17151D 100%); --s-solid: #1E1C25; --s-sheet: #2A2732;
-  --s-ink: #F1EDF3; --s-ink2: #CEC7D2; --s-ink3: #B3ABB8;
-  --s-card: linear-gradient(180deg, rgb(var(--s-t) / .13), rgb(var(--s-t) / .07)), rgb(var(--s-v) / .56); --s-edge: inset 0 0 0 1px rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.12);
-  --s-cap: rgba(66,61,76,.82); --s-cap-solid: #3A3643; --s-cap-ink: #F5F1F6; --s-cap-ink2: #CFC8D3;
-  --s-their: #DFDAE2; --s-their-ink: #1F1B22; --s-mine: #945A6E; --s-mine-ink: #fff;
-  --s-sub: #3A2630; --s-deep: #8A4C62; --s-sub-o: #fff; --s-fog: .3; --s-lab: var(--s-ink);
-  --s-acc: #E3AFC1; --s-on-acc: #2B1720; --s-badge: #E3AFC1; --s-badge-ink: #2B1720; --s-btn: #E9DCE3; --s-btn-ink: #251A20; --s-send: #E3AFC1; --s-send-ink: #2B1720;
-  --s-heart: #EFAFC4; --c-scrim: rgba(8,6,12,.6); --c-ok: #8CC7A8; --c-love: #EFAFC4; --c-bad: #F59A9A;
-  --s-img: url("img/curtain-night-p.webp"); --s-soft: url("img/curtain-night-b.webp"); --s-pv: url("img/curtain-pv-night.webp");
-}
-
-/* ===== 雪站 · 白天：雪白冷灰，晴空藍的泡泡 ===== */
-html[data-chat-style="snow"], html [data-cs-pv="snow"] {
-  --s-v: 243 246 250; --s-t: 26 42 66; --s-sh: 44 60 88; --s-mid: .06;
-  --s-base: linear-gradient(180deg, #F6F8FB 0%, #DCE2EA 34%, #A5AEBB 52%, #E3E8EF 74%, #F4F6FA 100%); --s-solid: #EEF1F6; --s-sheet: #F8FAFC;
-  --s-ink: #17202D; --s-ink2: #3D4A5D; --s-ink3: #4F5D71;
-  --s-card: linear-gradient(180deg, rgba(255,255,255,.76), rgba(255,255,255,.6)); --s-edge: inset 0 0 0 1px rgba(255,255,255,.8), inset 0 1px 0 #fff;
-  --s-cap: rgba(250,252,254,.8); --s-cap-solid: #F6F8FB; --s-cap-ink: #131B27; --s-cap-ink2: #4A5669;
-  --s-their: #FBFDFF; --s-their-ink: #131B27; --s-mine: #76BDF6; --s-mine-ink: #06223F;
-  --s-sub: #17276B; --s-deep: #1C67AE; --s-sub-o: #fff; --s-fog: .5; --s-lab: var(--s-ink2);
-  --s-acc: #1C67AE; --s-on-acc: #fff; --s-badge: #131B27; --s-badge-ink: #fff; --s-btn: #131B27; --s-btn-ink: #fff; --s-send: #131B27; --s-send-ink: #fff;
-  --c-scrim: rgba(20,30,48,.36); --c-ok: #2F8362; --c-love: #B24668; --c-bad: #B03A3E;
-  --s-img: url("img/snow-day-p.webp"); --s-soft: url("img/snow-day-b.webp"); --s-pv: url("img/snow-pv.webp");
-}
-/* 雪站 · 夜裡：藍調雪夜，月台上一盞暖燈 */
-html.wk-night[data-chat-style="snow"], html.wk-night [data-cs-pv="snow"] {
-  --s-v: 17 25 41; --s-t: 222 234 252; --s-sh: 2 6 16; --s-mid: .14;
-  --s-base: radial-gradient(60% 24% at 62% 42%, rgba(240,190,120,.28), transparent 70%), linear-gradient(180deg, #16203A 0%, #243450 48%, #3A4C6C 74%, #1B2740 100%); --s-solid: #18223A; --s-sheet: #222E47;
-  --s-ink: #EFF4FB; --s-ink2: #C3CFE1; --s-ink3: #A6B5CB;
-  --s-card: linear-gradient(180deg, rgb(var(--s-t) / .14), rgb(var(--s-t) / .08)), rgb(var(--s-v) / .56); --s-edge: inset 0 0 0 1px rgba(214,230,255,.12), inset 0 1px 0 rgba(214,230,255,.16);
-  --s-cap: rgba(56,73,106,.84); --s-cap-solid: #33435F; --s-cap-ink: #F4F8FD; --s-cap-ink2: #CBD7E8;
-  --s-their: #DEE6F0; --s-their-ink: #121B2A; --s-mine: #3E70AE; --s-mine-ink: #fff;
-  --s-sub: #14235C; --s-deep: #2F5F9C; --s-sub-o: #fff; --s-fog: .3; --s-lab: var(--s-ink);
-  --s-acc: #F2C68E; --s-on-acc: #2C1C08; --s-badge: #F2C68E; --s-badge-ink: #2C1C08; --s-btn: #E4ECF7; --s-btn-ink: #152036; --s-send: #F2C68E; --s-send-ink: #2C1C08;
-  --s-heart: #F2ABC0; --c-scrim: rgba(4,8,18,.6); --c-ok: #8CCBB0; --c-love: #F2ABC0; --c-bad: #F79C9C;
-  --s-img: url("img/snow-night-p.webp"); --s-soft: url("img/snow-night-b.webp"); --s-pv: url("img/snow-pv-night.webp");
-}
-
-/* ===== 夜街 · 白天：黃昏藍調的街角（暗底、灰玻璃、可可色） ===== */
-html[data-chat-style="street"], html [data-cs-pv="street"] {
-  --s-v: 21 24 34; --s-t: 232 232 238; --s-sh: 0 0 0; --s-mid: .14;
-  --s-base: radial-gradient(46% 16% at 52% 46%, rgba(236,190,132,.3), transparent 72%), linear-gradient(180deg, #2A3145 0%, #1D212D 42%, #23252C 70%, #15171D 100%); --s-solid: #1B1E27; --s-sheet: #282A32;
-  --s-ink: #F2F1F1; --s-ink2: #CFCDD0; --s-ink3: #B4B2B7;
-  --s-card: linear-gradient(180deg, rgb(var(--s-t) / .15), rgb(var(--s-t) / .09)), rgb(var(--s-v) / .56); --s-edge: inset 0 0 0 1px rgba(255,255,255,.13), inset 0 1px 0 rgba(255,255,255,.16);
-  --s-cap: rgba(200,200,206,.86); --s-cap-solid: #BDBDC3; --s-cap-ink: #131316; --s-cap-ink2: #37363B;
-  --s-their: #ECEAE9; --s-their-ink: #151314; --s-mine: #7A6359; --s-mine-ink: #fff;
-  --s-sub: #1E1512; --s-deep: #6F5246; --s-sub-o: #fff; --s-fog: .52; --s-lab: var(--s-ink);
-  --s-acc: #E2C3AE; --s-on-acc: #2A1B13; --s-badge: #131316; --s-badge-ink: #fff; --s-btn: #131316; --s-btn-ink: #fff; --s-send: #131316; --s-send-ink: #fff;
-  --s-go: var(--s-acc); --s-go-ink: var(--s-on-acc); --c-scrim: rgba(6,7,11,.6); --c-ok: #93C9AA; --c-love: #F0B2BC; --c-bad: #F7A09A;
-  --s-img: url("img/street-day-p.webp"); --s-soft: url("img/street-day-b.webp"); --s-pv: url("img/street-pv.webp");
-}
-/* 夜街 · 夜裡：店快打烊，只剩櫥窗一塊光 */
-html.wk-night[data-chat-style="street"], html.wk-night [data-cs-pv="street"] {
-  --s-v: 11 11 14; --s-mid: .12;
-  --s-base: radial-gradient(42% 14% at 52% 46%, rgba(232,176,112,.26), transparent 72%), linear-gradient(180deg, #14151B 0%, #0E0F13 44%, #1A1A1D 72%, #0B0B0E 100%); --s-solid: #101114; --s-sheet: #1E1D21;
-  --s-ink: #EFECEA; --s-ink2: #C8C4C3; --s-ink3: #ABA6A6;
-  --s-card: linear-gradient(180deg, rgb(var(--s-t) / .13), rgb(var(--s-t) / .08)), rgb(var(--s-v) / .56); --s-edge: inset 0 0 0 1px rgba(255,255,255,.1), inset 0 1px 0 rgba(255,255,255,.13);
-  --s-cap: rgba(174,172,175,.86); --s-cap-solid: #A3A1A5; --s-cap-ink: #0E0D0F; --s-cap-ink2: #29272B;
-  --s-their: #DCD9D7; --s-mine: #6A544B; --s-sub: #1A110E; --s-acc: #D9B49C;
-  --s-img: url("img/street-night-p.webp"); --s-soft: url("img/street-night-b.webp"); --s-pv: url("img/street-pv-night.webp");
-}
-
-/* ===== 綠影 · 白天：水面與葉影，林間透下來的光（暗底、灰玻璃、鼠尾草綠） ===== */
-html[data-chat-style="grove"], html [data-cs-pv="grove"] {
-  --s-v: 16 27 20; --s-t: 226 238 228; --s-sh: 0 4 2; --s-mid: .12;
-  --s-base: radial-gradient(70% 34% at 34% 22%, rgba(170,200,160,.34), transparent 72%), linear-gradient(200deg, #3B5742 0%, #24382B 46%, #131F18 100%); --s-solid: #18261D; --s-sheet: #22302A;
-  --s-ink: #F0F4EF; --s-ink2: #C9D3CA; --s-ink3: #AEBBB0;
-  --s-card: linear-gradient(180deg, rgb(var(--s-t) / .15), rgb(var(--s-t) / .09)), rgb(var(--s-v) / .56); --s-edge: inset 0 0 0 1px rgba(236,250,238,.13), inset 0 1px 0 rgba(236,250,238,.17);
-  --s-cap: rgba(202,210,203,.86); --s-cap-solid: #BEC7BF; --s-cap-ink: #101612; --s-cap-ink2: #333D36;
-  --s-their: #EBEEEA; --s-their-ink: #121713; --s-mine: #557A66; --s-mine-ink: #fff;
-  --s-sub: #16321F; --s-deep: #3F6350; --s-sub-o: #fff; --s-fog: .3; --s-lab: var(--s-ink);
-  --s-acc: #B4D3BD; --s-on-acc: #12251A; --s-badge: #101612; --s-badge-ink: #fff; --s-btn: #101612; --s-btn-ink: #fff; --s-send: #101612; --s-send-ink: #fff;
-  --s-go: var(--s-acc); --s-go-ink: var(--s-on-acc); --c-scrim: rgba(4,10,6,.6); --c-ok: #A2D5B0; --c-love: #F0B4BE; --c-bad: #F7A49A;
-  --s-img: url("img/grove-day-p.webp"); --s-soft: url("img/grove-day-b.webp"); --s-pv: url("img/grove-pv.webp");
-}
-/* 綠影 · 夜裡：月光落在水面上 */
-html.wk-night[data-chat-style="grove"], html.wk-night [data-cs-pv="grove"] {
-  --s-v: 8 16 15; --s-mid: 0; --s-glow: radial-gradient(70% 34% at 56% 42%, rgba(176,214,206,.1), rgba(150,196,186,.05) 60%, transparent);
-  --s-base: radial-gradient(44% 18% at 60% 30%, rgba(196,220,214,.28), transparent 72%), linear-gradient(190deg, #1C302C 0%, #101C1A 50%, #0A1211 100%); --s-solid: #0E1817; --s-sheet: #1A2625;
-  --s-ink: #EBF1EE; --s-ink2: #C0CCC8; --s-ink3: #A2B1AC;
-  --s-card: linear-gradient(180deg, rgb(var(--s-t) / .13), rgb(var(--s-t) / .08)), rgb(var(--s-v) / .56); --s-edge: inset 0 0 0 1px rgba(226,246,240,.11), inset 0 1px 0 rgba(226,246,240,.15);
-  --s-cap: rgba(170,182,178,.86); --s-cap-solid: #9FABA7; --s-cap-ink: #0B1110; --s-cap-ink2: #252F2D;
-  --s-their: #D8DFDB; --s-mine: #4A7060; --s-sub: #102A22; --s-acc: #A3CBBC;
-  --s-img: url("img/grove-night-p.webp"); --s-soft: url("img/grove-night-b.webp"); --s-pv: url("img/grove-pv-night.webp");
-}
-
-/* 橫著拿的平板與桌面：換成寬的那一張（同一個變數改掉，直的那張就不會下載） */
-@media (min-aspect-ratio: 1/1) {
-  html[data-chat-style="curtain"] { --s-img: url("img/curtain-day-w.webp"); }
-  html.wk-night[data-chat-style="curtain"] { --s-img: url("img/curtain-night-w.webp"); }
-  html[data-chat-style="snow"] { --s-img: url("img/snow-day-w.webp"); }
-  html.wk-night[data-chat-style="snow"] { --s-img: url("img/snow-night-w.webp"); }
-  html[data-chat-style="street"] { --s-img: url("img/street-day-w.webp"); }
-  html.wk-night[data-chat-style="street"] { --s-img: url("img/street-night-w.webp"); }
-  html[data-chat-style="grove"] { --s-img: url("img/grove-day-w.webp"); }
-  html.wk-night[data-chat-style="grove"] { --s-img: url("img/grove-night-w.webp"); }
 }
 
 /* =====================================================================
    一、列表四頁：同一張底圖化成一片霧，內容放在大圓角的玻璃卡上
    ===================================================================== */
 html[data-chat-kit="scene"] body .cs-on > .wos-pane.wx-pane.wx-pane, html[data-chat-kit="scene"] .cs-on > .wx-floor {
-  background: linear-gradient(180deg, rgb(var(--s-v) / .62), rgb(var(--s-v) / .26) 34%, rgb(var(--s-v) / .5)), var(--s-soft) center 80% / cover no-repeat, var(--s-base) !important; }
+  background: var(--s-veil), var(--s-soft) center 30% / cover no-repeat, var(--s-base) !important; }
 html[data-chat-kit="scene"] .cs-on > .wos-pane { --wx-scrub-ink: var(--s-cap-ink2) !important; }
 html[data-chat-kit="scene"] .cs-on { --cs-pad: 16px; --cs-navh: 98px; }
 html[data-chat-kit="scene"] .cs-top { flex-wrap: wrap; gap: 0; min-height: 0; padding: 10px 14px 0; }
@@ -171,18 +57,18 @@ html[data-chat-kit="scene"] .cs-on .wx-search:focus-within { box-shadow: var(--s
 html[data-chat-kit="scene"] .cs-chips { padding: 4px; border-radius: 22px; background: var(--s-cap); box-shadow: var(--s-edge), var(--c-shadow); }
 html[data-chat-kit="scene"] .cs-chip { border-radius: 18px; color: var(--s-cap-ink2); }
 html[data-chat-kit="scene"] .cs-chip em { color: inherit; }
-html[data-chat-kit="scene"] .cs-chip[aria-pressed="true"], html[data-chat-kit="scene"] .cs-chips > .wk-cap { background: var(--s-btn); color: var(--s-btn-ink); box-shadow: none; border-radius: 18px; }
+html[data-chat-kit="scene"] .cs-chip[aria-pressed="true"], html[data-chat-kit="scene"] .cs-chips > .wk-cap { background: var(--s-btn); color: var(--s-btn-ink); box-shadow: var(--s-on); border-radius: 18px; }
 html[data-chat-kit="scene"][data-chat-style] .wx-pane .wf-tabs { margin: 12px var(--cs-pad) 0; padding: 4px; border-radius: 22px; background: var(--s-cap); box-shadow: var(--s-edge), var(--c-shadow); color: var(--s-cap-ink2); scrollbar-width: none; }
 html[data-chat-kit="scene"][data-chat-style] .wx-pane .wf-tabs button { height: 36px; border-radius: 18px; font: 500 13px/1 var(--c-sans); letter-spacing: .03em; }
-html[data-chat-kit="scene"][data-chat-style] .wx-pane .wf-tabs button[aria-pressed="true"] { background: var(--s-btn); color: var(--s-btn-ink); }
+html[data-chat-kit="scene"][data-chat-style] .wx-pane .wf-tabs button[aria-pressed="true"] { background: var(--s-btn); color: var(--s-btn-ink); box-shadow: var(--s-on); }
 html[data-chat-kit="scene"][data-chat-style] .wx-pane .wf-type { padding: 2px 7px; border-radius: 9px; background: rgb(var(--s-t) / .09); color: var(--s-ink); font: 500 10.5px/1.35 var(--c-sans); }
 /* 玻璃卡：半透明、細亮邊、柔影（不用模糊） */
 html[data-chat-kit="scene"] .cs-on :is(.cs-list, .cs-group, .cs-prof, .wx-sres .wx-cur), html[data-chat-kit="scene"] .cs-music .wx-music { border-radius: 28px; background: var(--s-card); box-shadow: var(--s-edge), 0 22px 44px -32px rgb(var(--s-sh) / .5); }
 html[data-chat-kit="scene"] .cs-row { min-height: 78px; padding: 13px 18px 13px 15px; }
 html[data-chat-kit="scene"] .cs-row:active { background: rgb(var(--s-t) / .07); }
-html[data-chat-kit="scene"] .cs-row + .cs-row::before { left: 80px; right: 18px; background: rgb(var(--s-t) / .09); }
+html[data-chat-kit="scene"] .cs-row + .cs-row::before { left: 80px; right: 18px; background: var(--s-line); }
 html[data-chat-kit="scene"] .av.cs-av { width: 50px; height: 50px; }
-html[data-chat-kit="scene"] .cs-on .av { background: var(--s-face); color: var(--s-their-ink); font-weight: 500; box-shadow: 0 0 0 2px rgba(255,255,255,.55), 0 6px 14px -8px rgb(var(--s-sh) / .7); }
+html[data-chat-kit="scene"] .cs-on .av { background: var(--s-face); color: var(--s-their-ink); font-weight: 500; box-shadow: var(--s-ava); }
 html[data-chat-kit="scene"] .cs-on .cs-nav .av { box-shadow: none; }
 html[data-chat-kit="scene"] .cs-name { font-weight: 500; letter-spacing: .03em; }
 html[data-chat-kit="scene"] .cs-row.un .cs-name { font-weight: 600; }
@@ -214,7 +100,7 @@ html[data-chat-kit="scene"] .cs-stin button { border-radius: 18px; }
 html[data-chat-kit="scene"] .cs-nav[data-kind="float"] { left: 18px; right: 18px; height: 64px; padding: 0 7px; border-radius: 32px; background: var(--s-cap); box-shadow: var(--s-edge), var(--c-float); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
 html[data-chat-kit="scene"] .cs-nav [data-wx-tab] { height: 50px; border-radius: 25px; letter-spacing: .03em; }
 html[data-chat-kit="scene"] .cs-nav [data-wx-tab].on { color: var(--s-btn-ink); }
-html[data-chat-kit="scene"] .cs-nav [data-wx-tab].on:not(.wk-cap-cur), html[data-chat-kit="scene"] .cs-nav > .wk-cap { background: var(--s-btn) !important; box-shadow: none !important; border-radius: 25px; opacity: 1 !important; }
+html[data-chat-kit="scene"] .cs-nav [data-wx-tab].on:not(.wk-cap-cur), html[data-chat-kit="scene"] .cs-nav > .wk-cap { background: var(--s-btn) !important; box-shadow: var(--s-on) !important; border-radius: 25px; opacity: 1 !important; }
 html[data-chat-kit="scene"] .cs-nav .bd { background: var(--s-mine); color: var(--s-mine-ink); }
 
 /* =====================================================================
@@ -259,7 +145,7 @@ html[data-chat-kit="scene"] .cr-room :is(.xt-wrap, .xw-card, .xc-card) { margin-
 
 /* 泡泡：單色、無框、大圓角 */
 html[data-chat-kit="scene"] .cr-room .cr-tail { display: none !important; }
-html[data-chat-kit="scene"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { border: 0 !important; border-radius: 21px !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+html[data-chat-kit="scene"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { border: 0 !important; border-radius: var(--s-r) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
 html[data-chat-kit="scene"] .cr-room .cr-list[data-shape="def"] .xp-bub { padding: 9px 16px !important; letter-spacing: .02em; text-wrap: pretty; }
 html[data-chat-kit="scene"] .cr-room .cr-list[data-shape="def"] .xp-voice { position: relative; height: 42px; }
 /* 小尾巴：只有一組的最後一則，從下緣甩出去的一滴 */
@@ -272,27 +158,26 @@ html[data-chat-kit="scene"] .cr-room .cr-typing .cr-tybub::after { opacity: .45;
 /* 放在對方霧白底上的卡片（邀請、搜尋、提醒、錯誤）：暗底的主題字是亮的，卡片裡面換回深色 */
 html[data-chat-kit="scene"] .cr-room :is(.cr-inv, .xe-card, .xw-card, .cr-their .xp-card, .cr-their .ysg) { --c-ink: var(--s-their-ink); --c-ink-2: color-mix(in srgb, var(--s-their-ink) 78%, var(--s-their)); --c-ink-3: var(--c-ink-2); --cr-ink: var(--s-their-ink); --cr-ink-3: var(--c-ink-2); --c-acc: var(--s-deep); --c-acc-soft: rgba(0,0,0,.07); --c-fill-2: rgba(0,0,0,.07); --cr-chip: rgba(0,0,0,.06); --cr-chip-ink: var(--s-their-ink); --cr-line: rgba(0,0,0,.14); --cr-send: var(--s-deep); --cr-send-ink: #fff; }
 
-/* 中文字幕：像影片字幕貼在訊息上。最後一行的中線剛好落在泡泡的下緣 */
-html[data-chat-kit="scene"] .cr-room .xs-sub { position: relative; z-index: 1; margin: 0 0 -19px 7px; font: 700 13.5px/20px -apple-system, 'PingFang TC', 'PingFang SC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; letter-spacing: .04em; opacity: 1; color: var(--s-sub);
-  text-shadow: 1.4px 0 0 var(--s-sub-o), -1.4px 0 0 var(--s-sub-o), 0 1.4px 0 var(--s-sub-o), 0 -1.4px 0 var(--s-sub-o), 1px 1px 0 var(--s-sub-o), -1px 1px 0 var(--s-sub-o), 1px -1px 0 var(--s-sub-o), -1px -1px 0 var(--s-sub-o), 0 0 3px var(--s-sub-o), 0 2px 5px rgb(var(--s-sh) / .35); }
+/* 中文字幕：泡泡下半截換一條淡底色，像影片下緣的字幕條；字比原文小一級、用主題深色，不壓在邊線上 */
+html[data-chat-kit="scene"] .cr-room .xs-sub { margin: 8px -16px -9px; padding: 6px 16px 8px; border-radius: 0 0 var(--s-r) var(--s-r); background: var(--s-subbg); font: 500 13.5px/20px var(--c-sans); letter-spacing: .03em; opacity: 1; color: var(--s-sub); }
 html[data-chat-kit="scene"] .cr-room .xs-sub::before { content: none; }
-html[data-chat-kit="scene"] .cr-room :is(.xp-bub, .xp-vtx):has(> .xs-sub) { margin-bottom: 12px !important; }
+html[data-chat-kit="scene"] .cr-room .xp-vtx > .xs-sub { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; }
 
-/* 名字、時間、日期：直接浮在照片上，字後面只墊一口氣的霧；使用者換了桌布（不知道多花）才加濃 */
-html[data-chat-kit="scene"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-fog: .88; --s-lab: var(--s-ink); --s-dim: rgb(var(--s-v) / .9); --s-puff: 0 0 0 4px; }
+/* 名字、時間、日期：直接浮在照片上，字後面墊一小塊邊緣乾淨的霧面標籤（不用暈開的光，才不會變成一團髒影）；使用者換了桌布（不知道多花）才加濃 */
+html[data-chat-kit="scene"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-chip: .88; --s-fog: .88; --s-lab: var(--s-ink); --s-dim: rgb(var(--s-v) / .9); }
 html[data-chat-kit="scene"] .cr-room .cr-their.g-first .cr-hd { display: block; max-width: 240px; margin: 0 -600px 1px 8px; font: 400 12.5px/17px var(--c-sans); letter-spacing: .04em; }
 html[data-chat-kit="scene"] .cr-room .cr-hd .cr-name { font-weight: 400; }
 html[data-chat-kit="scene"] .cr-room .cr-hd .cr-ht { display: none; }
-html[data-chat-kit="scene"] .cr-room :is(.cr-their.g-first .cr-hd, .cr-meta, .cr-div span, .xc-hd b, .xc-ft > span, .xv-hd) { border-radius: 9px; background: rgb(var(--s-v) / var(--s-fog)); box-shadow: var(--s-puff, 0 0 12px 6px) rgb(var(--s-v) / var(--s-fog)); text-shadow: 0 0 6px rgb(var(--s-v) / .7); color: var(--s-lab) !important; }
-html[data-chat-kit="scene"] .cr-room .cr-meta { margin: 7px 8px 0; padding: 0 !important; font: 400 11px/14px var(--c-sans) !important; letter-spacing: .04em !important; }
+html[data-chat-kit="scene"] .cr-room :is(.cr-their.g-first .cr-hd, .cr-meta, .cr-div span, .xc-hd b, .xc-ft > span, .xv-hd) { border-radius: 9px; background: rgb(var(--s-v) / var(--s-fog)); box-shadow: 0 0 0 4px rgb(var(--s-v) / var(--s-fog)); text-shadow: none; color: var(--s-lab) !important; }
+html[data-chat-kit="scene"] .cr-room .cr-meta { margin: 9px 8px 0; padding: 0 !important; font: 400 11px/14px var(--c-sans) !important; letter-spacing: .04em !important; }
 html[data-chat-kit="scene"] .cr-room .cr-their .cr-meta { margin-left: 30px; }
 html[data-chat-kit="scene"] .cr-room .cr-mine .cr-meta { margin-right: 28px; }
 html[data-chat-kit="scene"] .cr-room .cr-div { margin: 22px auto 6px !important; padding: 0 !important; background: none !important; text-align: center; }
 html[data-chat-kit="scene"] .cr-room .cr-div span { display: block; max-width: 8.4em; font: 400 12px/18px var(--c-sans); letter-spacing: .06em; word-break: keep-all; }
 /* 逐則播放的小膠囊：移到泡泡右邊，泡泡才能一則貼著一則（負的右邊距＝同一欄其他小字不把欄位撐寬，膠囊才會貼著泡泡） */
-html[data-chat-kit="scene"] .cr-room .cr-col > .yvp { position: relative; left: calc(100% + 6px); top: 8px; height: 26px; margin: 0 -600px -30px 0; border-radius: 13px; background: rgb(var(--s-v) / .5); box-shadow: none; color: var(--s-lab) !important; font: 500 11px/1 var(--c-sans); }
+html[data-chat-kit="scene"] .cr-room .cr-col > .yvp { position: relative; left: calc(100% + 6px); top: 8px; height: 26px; margin: 0 -600px -30px 0; border-radius: 13px; background: rgb(var(--s-v) / var(--s-chip, .5)); box-shadow: none; color: var(--s-lab) !important; font: 500 11px/1 var(--c-sans); }
 html[data-chat-kit="scene"] .cr-room .cr-col > .yvp ~ :not(.xp-bub) { margin-right: -600px; }
-html[data-chat-kit="scene"] .cr-room .xp-vtt { background: rgb(var(--s-v) / .5); box-shadow: none; color: var(--s-lab) !important; font-weight: 500; }
+html[data-chat-kit="scene"] .cr-room .xp-vtt { background: rgb(var(--s-v) / var(--s-chip, .5)); box-shadow: none; color: var(--s-lab) !important; font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room .cr-sys { border-radius: 16px !important; background: var(--s-cap) !important; box-shadow: var(--s-edge) !important; color: var(--s-cap-ink) !important; }
 html[data-chat-kit="scene"] .cr-room .xp-meta { background: var(--s-cap); color: var(--s-cap-ink2); }
 /* 引用、心裡的話 */
@@ -312,6 +197,7 @@ html[data-chat-kit="scene"] .cr-room .xt-mem { border-radius: 12px; background: 
 html[data-chat-kit="scene"] .cr-room .xc-hd b { color: var(--s-ink) !important; font-weight: 600; letter-spacing: .03em; }
 html[data-chat-kit="scene"] .cr-room .xc-tag { background: var(--s-cap) !important; box-shadow: var(--s-edge) !important; color: var(--s-cap-ink); font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room :is(.xc-opt, .xw-card) { border: 0 !important; border-radius: 22px; background: var(--s-their) !important; color: var(--s-their-ink) !important; box-shadow: var(--cr-their-sh) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+html[data-chat-kit="scene"] .cr-room .hint { color: var(--c-ink-2) !important; }
 html[data-chat-kit="scene"] .cr-room .xc-opt span { font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room .xc-opt i { background: rgba(0,0,0,.08); font-weight: 500; }
 html[data-chat-kit="scene"] .cr-room .xc-opt.on { background: var(--s-mine) !important; color: var(--s-mine-ink) !important; box-shadow: 0 12px 24px -14px rgb(var(--s-sh) / .8) !important; }

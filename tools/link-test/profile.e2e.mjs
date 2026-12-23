@@ -16,6 +16,7 @@ const mine = '帶你入社的同學，叫我阿文',
   older = '手作社學姊，叫對方文姐',
   other = '另一組的搭檔'
 const newStyle = '色鉛筆要先分類。'
+const brief = '阿澄喜歡摺紙，常帶著自己的色紙。'
 async function main() {
   const owner = await account('小文', { allowSecondSession: true })
   const friendUser = await account('小文')
@@ -63,11 +64,16 @@ async function main() {
   const first = await cloud((await read()).version, remoteStyle)
   const p = await openPeer(owner, width, { exactViewport: true })
   const net = [],
+    replacements = [],
+    receipts = [],
     out = []
   p.on('request', (r) => {
     if (r.method() !== 'POST') return
     const name = /\/rpc\/warmth_link_(\w+)$/.exec(r.url())?.[1]
     if (name === 'profile_review') net.push(r.postDataJSON())
+    if (name === 'guest_receipt') receipts.push(r.postDataJSON())
+    if (name === 'guest_refresh' || (name === 'guest_review' && r.postDataJSON().p_op !== 'read'))
+      replacements.push([name, r.postDataJSON()])
     if (
       ['guest_profile', 'send', 'direct_guest', 'begin_turn'].includes(name) ||
       r.url().includes('/functions/v1/llm/') ||
@@ -78,7 +84,7 @@ async function main() {
   const slot = 'warmth.local.link.role.' + id + '.' + room
   const stored = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), slot)
   const roster = await p.evaluate(
-    async ({ id, room, cfg, mine, friend, localStyle, other }) => {
+    async ({ id, room, cfg, mine, friend, localStyle, other, brief }) => {
       const { db } = YWVecMemApp,
         now = Date.now()
       db.setSetting('yw:initMode', 'none')
@@ -100,6 +106,7 @@ async function main() {
       if (
         !WarmthGuests.localProfile(id, room, cfg, {
           wpm: 80,
+          ...(brief ? { brief } : {}),
           style: localStyle,
           ties: Object.fromEntries(all.map((p) => [p.key, p.me ? mine : p.bot ? other : friend])),
         })
@@ -109,7 +116,7 @@ async function main() {
       await WarmthGuests.sync()
       return all
     },
-    { id, room, cfg, mine, friend, localStyle, other },
+    { id, room, cfg, mine, friend, localStyle, other, brief: mode.startsWith('keep') ? brief : '' },
   )
   await p.waitForFunction(
     ([r, c, e]) => WarmthGuests.roomContext(r, c.charId, e, [])?.key === c.key,
@@ -188,6 +195,134 @@ async function main() {
   await p.evaluate(() => WarmthOS.nav('Link.html', {}))
   await q('#lk-home .lk-row.room[data-id="' + room + '"]').tap()
   await q('button[data-a=scope]').filter({ hasText: 'AI 已授權' }).waitFor()
+  if (mode.startsWith('keep')) {
+    const card = sheet.locator('[data-f=cardUpdate]')
+    const approve = sheet.locator('[data-f=cardAccept]')
+    const inspect = sheet.locator('[data-keep-read]')
+    const extra = sheet.locator('[data-keep-view]')
+    const editor = sheet.locator('.lk-sh-b')
+    const pick = async () => {
+      await q('.lk-guest[data-owner="' + id + '"]').tap()
+      await sheet.locator('[data-card-state]').filter({ hasText: '伺服器已啟用代答' }).waitFor()
+      await card.scrollIntoViewIfNeeded()
+    }
+    await pick()
+    if (mode === 'keep') await shot('entry', card)
+    await card.tap()
+    await approve.waitFor()
+    assert.equal(await sheet.locator('[data-card-preview]').textContent(), brief)
+    assert.equal(net.length, 0)
+    assert.equal(replacements.length, 0)
+    assert.equal(await approve.textContent(), '確認替換代答卡')
+    assert(!(await sheet.textContent()).includes(remoteStyle))
+    await inspect.scrollIntoViewIfNeeded()
+    if (mode === 'keep') await shot('inspect', editor)
+    if (mode === 'keepReset') {
+      await approve.tap()
+      await gone()
+      assert.equal(net.length, 0)
+      assert.equal(replacements.length, 1)
+      assert.equal(replacements[0][0], 'guest_review')
+      assert.equal((await read()).shared, false)
+    } else if (mode === 'keepReadRace') {
+      const next = await cloud(first.version, newStyle)
+      await inspect.tap()
+      await sheet.getByText(/無法核對這一版/).waitFor()
+      assert(await approve.isDisabled())
+      assert(!(await sheet.textContent()).includes(newStyle))
+      assert.deepEqual(await read(), next)
+      assert.deepEqual(replacements, [])
+    } else {
+      await inspect.tap()
+      await extra.getByText('這次一併保留').waitFor()
+      assert.equal(net.length, 1)
+      assert.equal(await approve.textContent(), '確認替換並保留')
+      assert.deepEqual(await extra.locator('.lk-sample p').allTextContents(), [remoteStyle, mine, older, other])
+      assert.match(await extra.textContent(), /小文（成員2）/)
+      assert.doesNotMatch(await extra.textContent(), /PRIVATE_|聊摺紙|叫對方小文/)
+      assert.deepEqual(replacements, [])
+      if (mode === 'keep') await shot('preview', editor)
+      await approve.scrollIntoViewIfNeeded()
+      if (mode === 'keep' || mode === 'keepRace') await shot('confirm', editor)
+      if (mode === 'keepRevoke' || mode === 'keepLeave' || mode === 'keepCancel') {
+        if (mode === 'keepRevoke') await friendUser.rpc('ai', { p_room: room, p_consent: false, p_expected: epoch })
+        if (mode === 'keepLeave') await p.evaluate(() => WarmthOS.nav('Notes.dc.html', {}))
+        if (mode === 'keepCancel') await sheet.locator('[data-a=sheet-close]').tap()
+        await gone()
+        assert.equal(await q('#lksheet [data-keep-view] .lk-sample').count(), 0)
+        assert.deepEqual(replacements, [])
+        if (mode === 'keepRevoke') assert(!(await state()).shared)
+        else assert.deepEqual(await read(), first)
+      } else {
+        const changed = mode === 'keepRace' ? await cloud(first.version, newStyle) : null
+        const lost = ['keepLost', 'keepNewer', 'keepOffline'].includes(mode)
+        if (lost)
+          await p.route('**/rpc/warmth_link_guest_refresh', async r => {
+            if (r.request().method() !== 'POST') return r.continue()
+            if (mode !== 'keepOffline') {
+              const reply = await r.fetch({ maxRedirects: 0 })
+              assert(reply.ok())
+            }
+            await r.abort('failed')
+          })
+        await approve.tap()
+        if (mode === 'keep') {
+          await gone()
+          const next = await read()
+          assert.notEqual(next.version, first.version)
+          assert.deepEqual(next.profile, first.profile)
+          await pick()
+          await card.tap()
+          await inspect.tap()
+          await extra.getByText('這次一併保留').waitFor()
+          assert.equal(await extra.locator('.lk-sample p').count(), 4)
+        } else {
+          await sheet.locator('[role=status]').filter({ hasText: /未替換代答卡|未收到更新確認/ }).waitFor()
+          assert.equal(await extra.textContent(), '')
+          if (!lost) assert(await approve.isDisabled())
+          const after = await read()
+          if (mode === 'keepRace') {
+            assert.deepEqual(after, changed)
+            await shot('stale', editor)
+          } else if (mode === 'keepOld') {
+            assert.match(await sheet.innerText(), /伺服器尚未支援保留補充/)
+            assert.deepEqual(after, first)
+          } else if (lost) {
+            assert.deepEqual(after.profile, first.profile)
+            assert.equal(after.version === first.version, mode === 'keepOffline')
+            assert.equal(await approve.count(), 0)
+            assert.deepEqual(receipts, [])
+            const query = sheet.locator('[data-keep-query]')
+            if (mode === 'keepLost') await shot('lost', editor)
+            const newer = mode === 'keepNewer' ? await cloud(after.version, newStyle) : null
+            await query.tap()
+            if (mode === 'keepNewer') await sheet.getByText(/目前是另一版代答卡/).waitFor()
+            else if (mode === 'keepOffline') {
+              await sheet.getByText(/尚未查到這次更新/).waitFor()
+              assert(await query.isEnabled())
+            } else {
+              await sheet.getByText(/伺服器已確認這次更新/).waitFor()
+              await shot('found', editor)
+            }
+            assert.deepEqual(await read(), newer || after)
+            assert.deepEqual(receipts, [{ ...cc, p_epoch: epoch, p_expected: first.version,
+              p_receipt: replacements[0][1].p_receipt }])
+          } else throw Error('unknown card retention case')
+        }
+        const ticket = replacements[0][1].p_receipt
+        assert.match(ticket, /^[a-f0-9-]{36}$/)
+        assert.deepEqual(replacements, [['guest_refresh', {
+          ...cc, p_expected: first.version, p_persona: brief, p_every: false, p_epoch: epoch, p_receipt: ticket,
+        }]])
+        assert(!(await p.evaluate(id => JSON.stringify([localStorage, sessionStorage]).includes(id), ticket)))
+      }
+    }
+    assert.deepEqual(await stored(), old)
+    assert(net.every(x => x.p_op === 'read'))
+    await check()
+    console.log('✓', mode, 'server-only supplement review, same names, local draft untouched, no unrelated writes')
+    return
+  }
   await editRole()
   assert.equal(await edit('群內說話習慣').inputValue(), localStyle)
   assert.equal(net.length, 0)

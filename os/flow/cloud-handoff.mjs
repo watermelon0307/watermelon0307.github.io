@@ -87,7 +87,7 @@ const timingLabels = {
   overall: '本次派送至完成', handoff: '裝置接手至完成', retryWait: '登記重試至再次派送',
   dueToResult: '到期至結果寫回', recovery: '首次派送至重試成功',
 }
-function elapsed(ms) {
+export function elapsed(ms) {
   if (ms < 1000) return ms + ' 毫秒'
   const hours = Math.floor(ms / 3600000)
   const minutes = Math.floor(ms / 60000) % 60

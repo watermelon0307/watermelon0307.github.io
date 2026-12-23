@@ -199,7 +199,7 @@
     const wall=new Date(epoch).toISOString();
     return {day:wall.slice(0,10),clock:wall.slice(11,16)};
   }
-  function dayReview({life,day,today,now,born,showMood=false}={}) {
+  function dayTotals({life,day,today,now,born,showMood=false}={}) {
     const on=dayStamp(day), current=dayStamp(today);
     if (!time(now)||!time(born)||born>now || !time(life?.steppedAt) || life.steppedAt>now ||
         !Number.isFinite(on)||!Number.isFinite(current)||current<on||current-on>=7*DAY)return null;
@@ -212,6 +212,34 @@
       result.average=Math.round(d.v/d.n);
       result.samples=d.n;
     }
+    return {result,ledger:d};
+  }
+  // Compare recorded minutes only. A missing day never becomes a row
+  // of zeroes. The comparison does not need a trace or the role's prose.
+  function dayPair(options={}) {
+    const {day,compare}=options;
+    if(day===compare)return null;
+    const a=dayTotals(options),b=dayTotals({...options,day:compare});
+    if(!a||!b)return null;
+    const changes=[];
+    for(const action of actions){
+      const base=a.ledger.minutes[action]||0,other=b.ledger.minutes[action]||0;
+      if(base||other)changes.push({action,base,other,delta:other-base});
+    }
+    changes.sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta)||y.base+y.other-x.base-x.other);
+    const summary=({day,minutes,average,samples})=>({
+      day,minutes,...(Number.isInteger(average)?{average,samples}:{})
+    });
+    return {
+      through:[a.result.through,b.result.through],
+      base:summary(a.result),other:summary(b.result),changes
+    };
+  }
+  function dayReview(options={}) {
+    const data=dayTotals(options);
+    if(!data)return null;
+    const {result,ledger:d}=data;
+    const {life,day,now,born,showMood=false}=options;
     // Never infer activities from the schedule or extrapolate missing
     // time. Coalesce adjacent steps with matching origin and offset only.
     let end=0;
@@ -452,7 +480,7 @@
     return result;
   }
   const week=Object.freeze({kinds:weekKinds,day:weekDay,addDays,rule:weekRule,slots:weekSlots,rows:weekRows,effects:weekEffects});
-  const api = Object.freeze({ visibleSnapshot, week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays, dayReview });
+  const api = Object.freeze({ visibleSnapshot, week, rhythm, decide, trail, snapshot, samplesOf, days, recordDays, dayReview, dayPair });
   if (typeof module === 'object' && module.exports) module.exports=api;
   else host.YWLivingSoul=api;
 })(globalThis);

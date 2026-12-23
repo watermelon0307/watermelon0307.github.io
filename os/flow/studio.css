@@ -1100,6 +1100,12 @@ button.favorite[aria-pressed='true'] {
 
 [data-flow-cloud] { overflow-wrap:anywhere }
 [data-flow-cloud] .cloudTask { margin:12px 0 }
+[data-flow-cloud] .batchChoice { display:flex; align-items:center; gap:12px; margin:10px 0; cursor:pointer }
+.batchChoice input[type=checkbox] { width:20px; height:20px; flex:none; margin:0 }
+.batchChoice span, [data-flow-summary], [data-measurement] { min-width:0; overflow-wrap:anywhere }
+[data-flow-summary] summary { cursor:pointer; padding:10px 0; color:var(--blue) }
+[data-flow-chooser] button { min-height:42px }
+[data-flow-chooser] [data-count] { margin-bottom:8px }
 .cloudTask .heading { flex-wrap:wrap }
 .cloudTask .heading b { min-width:0; flex:1 1 12em }
 .cloudTask .actions button { min-height:42px }
