@@ -2,7 +2,7 @@
    招牌細節：泡泡底下一抹霓虹倒影；大頭像是一圈燈管；泡泡切成俐落的小圓角、尾巴是直角轉折；玻璃是店面的厚煙燻玻璃，上緣亮、下緣吃到櫥窗的暖光。
    白天是日落後的黃昏，天邊還有橙粉色的光；夜裡店快打烊，只剩櫥窗與霓虹。 */
 html[data-chat-style="street"], html [data-cs-pv="street"] {
-  --s-v: 44 32 46; --s-t: 255 236 226; --s-sh: 22 10 22; --s-mid: 0;
+  --s-v: 44 32 46; --s-veil: linear-gradient(180deg, rgb(var(--s-v) / .72), rgb(var(--s-v) / .16) 32%, rgb(var(--s-v) / .42)); --s-t: 255 236 226; --s-sh: 22 10 22; --s-mid: 0;
   --s-base: linear-gradient(180deg, #6C6488 0%, #A87A86 34%, #D79A78 50%, #4A3440 72%, #2A1E2B 100%); --s-solid: #3A2B3A; --s-sheet: #43333F;
   --s-ink: #FFF6F0; --s-ink2: #F4E6E0; --s-ink3: #D2BDB9;
   --s-card: linear-gradient(180deg, rgba(120,88,108,.5), rgba(64,44,62,.66) 34%, rgba(46,32,46,.74)); --s-edge: inset 0 0 0 1px rgba(255,226,206,.17), inset 0 1px 0 rgba(255,238,224,.5), inset 0 -14px 22px -18px rgba(255,170,106,.75);

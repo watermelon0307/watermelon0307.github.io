@@ -2,7 +2,7 @@
    招牌細節：泡泡是葉子的輪廓，一組最後一則的葉尖點到水，漾開兩圈漣漪；自己的泡泡裡有很淡的波光；大頭像外面也是兩圈水紋。
    白天是正午前的陽光穿過葉縫，水面亮、玻璃是奶油白，字是深綠；夜裡月光落在水面上，玻璃沉到水底的墨綠。 */
 html[data-chat-style="grove"], html [data-cs-pv="grove"] {
-  --s-v: 236 241 226; --s-t: 30 54 38; --s-sh: 24 52 32; --s-mid: 0;
+  --s-v: 236 241 226; --s-veil: linear-gradient(180deg, rgb(var(--s-v) / .62), rgb(var(--s-v) / .16) 32%, rgb(var(--s-v) / .42)); --s-t: 30 54 38; --s-sh: 24 52 32; --s-mid: 0;
   --s-base: radial-gradient(70% 34% at 34% 22%, rgba(255,250,206,.6), transparent 72%), linear-gradient(200deg, #DCE8CC 0%, #A9C6A2 46%, #6F9A78 100%); --s-solid: #DFE8D3; --s-sheet: #F4F7EC;
   --s-ink: #16291C; --s-ink2: #33493A; --s-ink3: #455C4C;
   --s-card: linear-gradient(180deg, rgba(255,255,246,.88), rgba(244,249,234,.72)); --s-edge: inset 0 0 0 1px rgba(255,255,250,.78), inset 0 1px 0 #fff, inset 0 -14px 22px -18px rgba(98,140,88,.6), 0 0 0 .5px rgba(48,86,58,.18);
