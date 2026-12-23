@@ -2124,7 +2124,7 @@ class Component extends DCLogic {
     const draft = (this.state.data.drafts || []).find(x => x.id === id);
     if (!draft) return;
     this._draftId = id;
-    this.setState({ cd: Object.assign({}, this.CD0, JSON.parse(JSON.stringify(draft.cd))), csub: '' });
+    this.setState({ comp: true, page: '', sheet: '', cd: Object.assign({}, this.CD0, JSON.parse(JSON.stringify(draft.cd))), csub: '' });
     this.flash('已開啟草稿');
   }
   delDraft(id) {

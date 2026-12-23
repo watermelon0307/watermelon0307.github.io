@@ -144,6 +144,15 @@ async function checkDraft(fr) {
   await fr.waitForFunction(() => window.WOS?.instance()?.state?.data);
   data = await stored();
   ok(data.drafts[0]?.cd.text === '草稿第二版', '打開草稿後直接重整仍保留已保存版本');
+  // 剛打開、還不知道有沒有真人那一半時按「＋」會晚一點才開；這時候已經點開草稿的話，晚到的那一次不能把草稿清掉
+  const late = await fr.evaluate(async id => {
+    const { S } = await import(new URL('moments/data.mjs', document.baseURI).href), inst = WOS.instance(), wait = ms => new Promise(r => setTimeout(r, ms));
+    for (let i = 0; i < 100 && S.state === 'idle' && !S.error; i++) await wait(50);
+    const was = [S.state, S.error]; S.state = 'idle'; S.error = null;
+    inst.openComp(); inst.useDraft(id); inst.cdSet({ text: '等的時候打開的草稿' }); await wait(200); [S.state, S.error] = was; await wait(400);
+    const text = inst.state.cd?.text; inst.closeComp(true); await wait(50); return { text, was: was[0] };
+  }, first.id);
+  ok(late.text === '等的時候打開的草稿', '晚一步才開的發布器不會蓋掉已經點開的草稿', late);
   await fr.evaluate(() => WOS.instance().openComp());
   await fr.evaluate(id => WOS.instance().useDraft(id), first.id);
   await fr.evaluate(() => {

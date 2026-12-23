@@ -20,7 +20,8 @@
     // 別的頁面（相簿、遊戲、相機）一打開就叫發布：等真人那一半裝好再開，才不會先跳出舊的發布器
     var raw = inst.openComp.bind(inst), settle, wait = new Promise(function (r) { settle = r; });
     var signed = false; try { signed = !!localStorage.getItem('yowen_supabase_auth_v1'); } catch (e) { /* 讀不到就當沒登入 */ }
-    if (signed) inst.openComp = function (p) { wait.then(function () { inst.openComp(p); }); };   // 沒登入：沒有真人那一半，照舊立刻打開
+    // 沒登入：沒有真人那一半，照舊立刻打開。連點兩下只算最後一次；等的時候已經點開草稿就不再開
+    var last; if (signed) inst.openComp = function (p) { var me = last = {}, had = inst.state.comp; wait.then(function () { if (me === last && (had || !inst.state.comp)) inst.openComp(p); }); };
     var done = function () { if (settle) { if (!inst.__moments) inst.openComp = raw; settle(); settle = null; } };
     setTimeout(done, 4000);
     link().then(function () { return import(new URL('moments/feed.mjs', document.baseURI).href); }).then(function (m) { return m.install(inst, W, raw); }).catch(function (e) { console.warn('[moments] 真人動態沒有載入', e); }).then(done);

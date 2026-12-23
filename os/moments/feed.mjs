@@ -116,10 +116,16 @@ export async function install(inst, W, openOld) {
   const menu = (p) => brief((s) => import('./menu.mjs').then((x) => x.momentMenu(s, p.x, { open: (k, q) => { box.classList.remove('bare'); return go(s, k, q); }, local: p.lid ? () => orig.delPost(p.lid) : null })));
   const share = (p) => brief((s) => import('./menu.mjs').then((x) => x.sendMoment(s, p.x)));
   // ---------- 發布 ----------
+  let turn = 0;
   inst.openComp = (preset) => {
-    if (D.S.state === 'idle' && !D.S.error && !preset?.waited) { const t = Date.now(), look = () => (D.S.state !== 'idle' || D.S.error || Date.now() - t > 2500 ? inst.openComp({ ...preset, waited: true }) : setTimeout(look, 80)); look(); return; }
+    const old = inst.__plain || preset?.ref != null || OLD.has(preset?.t) || preset?.vis;   // 這幾種一定用原本的發布器，不用等
+    if (!old && D.S.state === 'idle' && !D.S.error && !preset?.waited) {
+      // 還不知道開哪一個，等一下。連點兩下只算最後一次；等的時候已經打開了（例如點了草稿）就不再開，不然會把寫到一半的清掉
+      const t = Date.now(), me = ++turn, had = inst.state.comp, look = () => { if (me !== turn || (!had && inst.state.comp)) return; if (D.S.state !== 'idle' || D.S.error || Date.now() - t > 2500) inst.openComp({ ...preset, waited: true }); else setTimeout(look, 80); };
+      look(); return;
+    }
     if (preset?.waited) { const { waited, ...rest } = preset; preset = Object.keys(rest).length ? rest : undefined; }
-    if (inst.__plain || D.S.state === 'missing' || D.S.state === 'out' || preset?.ref != null || OLD.has(preset?.t) || preset?.vis) return orig.openComp(preset);
+    if (old || D.S.state === 'missing' || D.S.state === 'out') return orig.openComp(preset);
     open('compose', { type: preset?.game ? 'game' : preset?.t === 'story' ? 'story' : 'post', data: preset?.game ? { ...preset.game, from: 'app' } : undefined, text: preset?.game ? '' : preset?.text || '', photos: (preset?.game ? [] : preset?.imgs || []).map((x) => x.d).filter(Boolean), old: (t) => { shut(); setTimeout(() => orig.openComp(t ? { t } : undefined), 200); } });
   };
   inst.refresh = () => { D.soon(); return orig.refresh(); };
