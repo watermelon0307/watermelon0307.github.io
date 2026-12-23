@@ -156,25 +156,25 @@
       { id: 'art-moon', n: '月湖', dark: true, art: 'moon', c: '#5B768A', bg: '' }
     ];
     /* 每一套主題搭好的東西：在介面工作室點主題時一起放進草稿，一項一項列出來，不想換的可以關掉；按「套用」才寫進手機（見 kitWrite）。
-       cs 聊天排版、b 氣泡（造型＋顏色）、parts 元件（ui-parts.js 的 SETS）、ic 圖示 [畫法, 底座, 裝飾, 顏色]、clock 主畫面大時鐘的字、deco 聊天室裡你的頭像框、tone 系統配色。
+       cs 聊天排版、b 氣泡（造型＋顏色）、n 日夜換成另一邊時的氣泡顏色 [對方底, 對方字, 你的底, 你的底尾端, 你的字]、parts 元件（ui-parts.js 的 SETS）、ic 圖示 [畫法, 底座, 裝飾, 顏色]、clock 主畫面大時鐘的字、deco 聊天室裡你的頭像框、tone 系統配色。
        已經套用過主題的人什麼都不會變：只有重新點主題、再按套用才會換。 */
     KITS = {
-      'star-glass': { cs: 'glass', b: { th: '#1D2750', thInk: '#E8EFFF', mi: '#8CC4FF', mi2: '#A9B6FF', miInk: '#0E1E40', r: 18, fill: 'grad', shadow: 22, shape: 'frame' }, parts: 'jelly', ic: ['glass', 'squircle', 'none', ''], clock: 'sans', deco: 'white', tone: 'night' },
-      'warmth-original': { cs: 'letter', b: { th: '#FFFBF3', thInk: '#4A3C36', mi: '#D9B8A6', mi2: '#D9B8A6', miInk: '#3A2720', r: 4, fill: 'solid', shape: 'torn' }, parts: 'paper', ic: ['paper', 'squircle', 'none', ''], clock: 'didone', deco: 'double', tone: 'amber' },
-      'mint-diary': { cs: 'mint', b: { th: '#FFF6C9', thInk: '#4A4218', mi: '#A9DCC2', mi2: '#A9DCC2', miInk: '#173A2C', r: 3, fill: 'solid', shape: 'sticky' }, parts: 'lineart', ic: ['crayon', 'squircle', 'none', ''], clock: 'sans', deco: 'dash', tone: 'mint' },
-      'strawberry-letter': { cs: 'lace', b: { th: '#FFF8F4', thInk: '#6B2E42', mi: '#E98BA2', mi2: '#E98BA2', miInk: '#43101F', r: 4, fill: 'solid', shape: 'stamp' }, parts: 'candy', ic: ['jelly', 'squircle', 'bow', '#E8728F'], clock: 'sans', deco: 'lace', tone: 'sakura' },
-      'midnight-dream': { cs: 'curtain', b: { th: '#353A5E', thInk: '#EFEBFF', mi: '#C4B6FA', mi2: '#C4B6FA', miInk: '#231B4A', r: 16, fill: 'solid', shape: 'cloud' }, parts: 'jelly', ic: ['pearl', 'circle', 'star', '#8F84D8'], clock: 'didone', deco: 'grad', tone: 'deep' },
-      'black-ribbon': { cs: 'onyx', b: { th: '#3A3240', thInk: '#F6E9F1', mi: '#E9A9C2', mi2: '#E9A9C2', miInk: '#3D1024', r: 10, fill: 'solid', shadow: 20, shape: 'lace' }, parts: 'lineart', ic: ['jirai', 'squircle', 'none', ''], clock: 'didone', deco: 'lace', tone: 'graphite' },
-      'liquid-aurora': { cs: 'soda', b: { th: '#F4F1FE', thInk: '#37345C', mi: '#BDB1F6', mi2: '#A4DBE6', miInk: '#1F1B47', r: 22, fill: 'grad', shadow: 24, shape: 'jelly' }, parts: 'jelly', ic: ['holo', 'squircle', 'none', ''], clock: 'sans', deco: 'rainbow', tone: 'animeglass' },
-      'neon-system': { cs: 'street', b: { th: '#1C2140', thInk: '#DDE6FF', mi: '#A99BFF', mi2: '#7FE0F2', miInk: '#12103A', r: 8, fill: 'grad', shape: 'bevel' }, parts: 'pixel', ic: ['neon', 'square', 'none', ''], clock: 'sans', deco: 'neon', tone: 'night' },
-      'aether-grimoire': { cs: 'chapel', b: { th: '#FBF3DF', thInk: '#4C3A1E', mi: '#C9A55C', mi2: '#C9A55C', miInk: '#2C1E08', r: 3, fill: 'solid', shape: 'double' }, parts: 'paper', ic: ['stitch', 'circle', 'none', '#A1834C'], clock: 'didone', deco: 'gold', tone: 'deardiary' },
-      'clear-sky': { cs: 'sky', b: { th: '#FFFFFF', thInk: '#24405E', mi: '#8CC6FA', mi2: '#76B4F6', miInk: '#0D2B4A', r: 21, fill: 'grad', shadow: 16, shape: 'drop' }, parts: 'warmth', ic: ['jelly', 'circle', 'none', '#4D8EF0'], clock: 'sans', deco: 'white', tone: 'ocean' },
-      'pink-fog': { cs: 'dusk', b: { th: '#FFFAFC', thInk: '#5F3A54', mi: '#F3BCD5', mi2: '#DCC4F2', miInk: '#4A1F3B', r: 18, fill: 'grad', shadow: 12, shape: 'pillow' }, parts: 'jelly', ic: ['clay', 'cloud', 'none', '#D86FA5'], clock: 'sans', deco: 'sakura', tone: 'sakura' },
-      'celadon': { cs: 'rain', b: { th: '#F6FBF8', thInk: '#22463D', mi: '#9FCFBE', mi2: '#9FCFBE', miInk: '#0F332A', r: 18, fill: 'solid', shadow: 10, shape: 'leaf' }, parts: 'riso', ic: ['duo', 'circle', 'none', '#3F9A84'], clock: 'didone', deco: 'double', tone: 'mint' },
-      'wisteria': { cs: 'ribbon', b: { th: '#FFFDFF', thInk: '#443768', mi: '#D3C2F6', mi2: '#D3C2F6', miInk: '#33225F', r: 8, fill: 'solid', shape: 'tag' }, parts: 'candy', ic: ['plush', 'squircle', 'pearl', '#8A6FD8'], clock: 'sans', deco: 'dot', tone: 'violet' },
-      'apricot': { cs: 'custard', b: { th: '#FFFBF4', thInk: '#5E3B2A', mi: '#F7B58D', mi2: '#F7B58D', miInk: '#46200E', r: 14, fill: 'solid', shadow: 14, shape: 'stitch' }, parts: 'candy', ic: ['sticker', 'squircle', 'none', ''], clock: 'sans', deco: 'dot', tone: 'amber' },
-      'ember': { cs: 'night', b: { th: '#332420', thInk: '#F8E9DF', mi: '#F2A062', mi2: '#F2A062', miInk: '#34150A', r: 6, fill: 'solid', shape: 'ticket' }, parts: 'riso', ic: ['neon', 'squircle', 'none', '#F08A4B'], clock: 'didone', deco: 'gold', tone: 'darkroom' },
-      'moonlight': { cs: 'tide', b: { th: '#2F3A50', thInk: '#EDF2FC', mi: '#D5DFF6', mi2: '#D5DFF6', miInk: '#1B2740', r: 22, fill: 'solid', shadow: 14, shape: 'pill' }, parts: 'plain', ic: ['mono', 'circle', 'none', ''], clock: 'sans', deco: 'white', tone: 'night' }
+      'star-glass': { cs: 'glass', b: { th: '#1D2750', thInk: '#E8EFFF', mi: '#8CC4FF', mi2: '#A9B6FF', miInk: '#0E1E40', r: 18, fill: 'grad', shadow: 22, shape: 'frame' }, n: ['#F6F9FF', '#1D2C55', '#8CC4FF', '#A9B6FF', '#0E1E40'], parts: 'jelly', ic: ['glass', 'squircle', 'none', '#6FB4FF'], clock: 'sans', deco: 'white', tone: 'night' },
+      'warmth-original': { cs: 'letter', b: { th: '#FFFBF3', thInk: '#4A3C36', mi: '#D9B8A6', mi2: '#D9B8A6', miInk: '#3A2720', r: 4, fill: 'solid', shape: 'torn' }, n: ['#3B2F28', '#F3E8DC', '#C79F8A', '#C79F8A', '#2C1A14'], parts: 'paper', ic: ['paper', 'squircle', 'none', '#9A6A50'], clock: 'didone', deco: 'double', tone: 'amber' },
+      'mint-diary': { cs: 'mint', b: { th: '#FFF6C9', thInk: '#4A4218', mi: '#A9DCC2', mi2: '#A9DCC2', miInk: '#173A2C', r: 3, fill: 'solid', shape: 'sticky' }, n: ['#48442A', '#F7EFC4', '#74B99A', '#74B99A', '#0E2A20'], parts: 'lineart', ic: ['crayon', 'squircle', 'none', '#2F7D60'], clock: 'sans', deco: 'dash', tone: 'mint' },
+      'strawberry-letter': { cs: 'lace', b: { th: '#FFF8F4', thInk: '#6B2E42', mi: '#E98BA2', mi2: '#E98BA2', miInk: '#43101F', r: 4, fill: 'solid', shape: 'stamp' }, n: ['#4A2029', '#FBE3E4', '#DA8094', '#DA8094', '#2E0813'], parts: 'candy', ic: ['sticker', 'squircle', 'none', '#D9506F'], clock: 'sans', deco: 'lace', tone: 'sakura' },
+      'midnight-dream': { cs: 'ribbon', b: { th: '#353A5E', thInk: '#EFEBFF', mi: '#C4B6FA', mi2: '#C4B6FA', miInk: '#231B4A', r: 16, fill: 'solid', shape: 'cloud' }, n: ['#FBFAFF', '#332B5E', '#C4B6FA', '#C4B6FA', '#231B4A'], parts: 'jelly', ic: ['pearl', 'circle', 'none', '#8F84D8'], clock: 'didone', deco: 'grad', tone: 'deep' },
+      'black-ribbon': { cs: 'onyx', b: { th: '#3A3240', thInk: '#F6E9F1', mi: '#E9A9C2', mi2: '#E9A9C2', miInk: '#3D1024', r: 10, fill: 'solid', shadow: 20, shape: 'lace' }, n: ['#FFF8FB', '#43283A', '#E9A9C2', '#E9A9C2', '#3D1024'], parts: 'lineart', ic: ['jirai', 'squircle', 'none', ''], clock: 'didone', deco: 'lace', tone: 'graphite' },
+      'liquid-aurora': { cs: 'glass', b: { th: '#F4F1FE', thInk: '#37345C', mi: '#BDB1F6', mi2: '#A4DBE6', miInk: '#1F1B47', r: 22, fill: 'grad', shadow: 24, shape: 'jelly' }, n: ['#2B2950', '#ECEAFB', '#A196E8', '#82C5D4', '#15112F'], parts: 'jelly', ic: ['holo', 'squircle', 'none', ''], clock: 'sans', deco: 'rainbow', tone: 'animeglass' },
+      'neon-system': { cs: 'street', b: { th: '#1C2140', thInk: '#DDE6FF', mi: '#A99BFF', mi2: '#7FE0F2', miInk: '#12103A', r: 8, fill: 'grad', shape: 'bevel' }, n: ['#F4F5FF', '#221F55', '#A99BFF', '#7FE0F2', '#12103A'], parts: 'pixel', ic: ['neon', 'square', 'none', ''], clock: 'sans', deco: 'neon', tone: 'night' },
+      'aether-grimoire': { cs: 'chapel', b: { th: '#FBF3DF', thInk: '#4C3A1E', mi: '#C9A55C', mi2: '#C9A55C', miInk: '#2C1E08', r: 3, fill: 'solid', shape: 'double' }, n: ['#2F2A1E', '#F1E6CC', '#BC9850', '#BC9850', '#1F1404'], parts: 'paper', ic: ['stitch', 'circle', 'none', '#A1834C'], clock: 'didone', deco: 'gold', tone: 'deardiary' },
+      'clear-sky': { cs: 'sky', b: { th: '#FFFFFF', thInk: '#24405E', mi: '#8CC6FA', mi2: '#76B4F6', miInk: '#0D2B4A', r: 21, fill: 'grad', shadow: 16, shape: 'drop' }, n: ['#22364F', '#E6EFFB', '#74B2F0', '#62A2EA', '#071B33'], parts: 'warmth', ic: ['duo', 'squircle', 'none', '#2F78E0'], clock: 'sans', deco: 'white', tone: 'ocean' },
+      'pink-fog': { cs: 'dusk', b: { th: '#FFFAFC', thInk: '#5F3A54', mi: '#F3BCD5', mi2: '#DCC4F2', miInk: '#4A1F3B', r: 18, fill: 'grad', shadow: 12, shape: 'pillow' }, n: ['#3B2C48', '#F6EAF4', '#D99ABC', '#BBA1DE', '#2A0F22'], parts: 'jelly', ic: ['duo', 'cloud', 'none', '#C65C93'], clock: 'sans', deco: 'sakura', tone: 'sakura' },
+      'celadon': { cs: 'rain', b: { th: '#F6FBF8', thInk: '#22463D', mi: '#9FCFBE', mi2: '#9FCFBE', miInk: '#0F332A', r: 18, fill: 'solid', shadow: 10, shape: 'leaf' }, n: ['#1D3F37', '#E0F1EA', '#82B8A5', '#82B8A5', '#08251D'], parts: 'riso', ic: ['duo', 'circle', 'none', '#3F9A84'], clock: 'didone', deco: 'double', tone: 'mint' },
+      'wisteria': { cs: 'curtain', b: { th: '#FFFDFF', thInk: '#443768', mi: '#D3C2F6', mi2: '#D3C2F6', miInk: '#33225F', r: 8, fill: 'solid', shape: 'tag' }, n: ['#352B57', '#EFEAFB', '#B4A0E8', '#B4A0E8', '#20124A'], parts: 'candy', ic: ['duo', 'drop', 'none', '#7A5FC8'], clock: 'sans', deco: 'dot', tone: 'violet' },
+      'apricot': { cs: 'custard', b: { th: '#FFFBF4', thInk: '#5E3B2A', mi: '#F7B58D', mi2: '#F7B58D', miInk: '#46200E', r: 14, fill: 'solid', shadow: 14, shape: 'stitch' }, n: ['#47281B', '#FBEADC', '#E8A078', '#E8A078', '#33130A'], parts: 'candy', ic: ['duo', 'circle', 'none', '#D9612F'], clock: 'sans', deco: 'dot', tone: 'amber' },
+      'ember': { cs: 'night', b: { th: '#332420', thInk: '#F8E9DF', mi: '#F2A062', mi2: '#F2A062', miInk: '#34150A', r: 6, fill: 'solid', shape: 'ticket' }, n: ['#FFF6EE', '#4A2A1C', '#F2A062', '#F2A062', '#34150A'], parts: 'riso', ic: ['neon', 'squircle', 'none', '#F08A4B'], clock: 'didone', deco: 'gold', tone: 'darkroom' },
+      'moonlight': { cs: 'tide', b: { th: '#2F3A50', thInk: '#EDF2FC', mi: '#D5DFF6', mi2: '#D5DFF6', miInk: '#1B2740', r: 22, fill: 'solid', shadow: 14, shape: 'pill' }, n: ['#FFFFFF', '#26324A', '#B9CAEE', '#B9CAEE', '#1B2740'], parts: 'plain', ic: ['mono', 'circle', 'none', ''], clock: 'sans', deco: 'white', tone: 'night' }
     };
     CHATSTYLES = [
       { id: 'follow', n: '跟著介面' },
@@ -320,6 +320,12 @@
     wpDef(tp, wp) { return wp === tp.wp || (!!tp.wp0 && wp === tp.wp0); }
     // ---------- 主題搭好的東西 ----------
     kitBub(id) { const k = this.KITS[id]; if (!k) return null; const C = this._kb || (this._kb = {}); return JSON.parse(JSON.stringify(C[id] || (C[id] = this.sanitize({ tpl: id, bubble: Object.assign({ preset: 'custom', pad: 10, shadow: 0, tail: 'none', bd: false, dash: false }, k.b) }).tok.bubble))); }
+    /** 這份氣泡就是某一套主題搭的那一份：另一邊（主題是亮的＝夜裡，主題是暗的＝白天）的顏色。使用者動過一點點就不算，照他的 */
+    kitFlip(b) {
+      if (!b || !b.th) return null;
+      const id = Object.keys(this.KITS).find((x) => { const k = this.kitBub(x); return Object.keys(k).every((f) => k[f] === b[f]); }), k = id && this.KITS[id]; if (!k || !k.n) return null;
+      return { dark: /^(night|deep|graphite|darkroom)$/.test(k.tone), b: Object.assign({}, b, { th: k.n[0], thInk: k.n[1], mi: k.n[2], mi2: k.n[3], miInk: k.n[4] }) };
+    }
     /** 寫在別的設定裡的那幾項（聊天排版、大時鐘、頭像框、圖示、系統配色），草稿裡放在 tok.kit */
     kitOf(id) { const k = this.KITS[id]; return k ? { cs: k.cs, clock: k.clock, deco: k.deco, icons: { style: k.ic[0], shape: k.ic[1], deco: k.ic[2], color: k.ic[3] }, tone: k.tone } : null; }
     KIT0 = { cs: 'warmth', clock: '', deco: 'none', icons: { style: 'design', shape: 'squircle', deco: 'none', color: '' }, tone: 'mist' };
@@ -659,7 +665,8 @@
         s.bBf = 'none';   // 氣泡會跟著捲動，不用 backdrop-filter（iPhone 會卡）；玻璃感靠半透明的底和亮邊
         return s;
       };
-      const l = pick(b, false);
+      const l = pick(b, false), kx = b.fill === 'glass' || b.fill === 'line' ? null : this.kitFlip(b);
+      if (kx) { const y = pick(kx.b, !kx.dark); return { b, s: kx.dark ? { l: y, d: l } : { l, d: y }, notes }; }   // 主題搭好的氣泡：日夜各一組顏色，不會夜裡一塊白、白天一塊黑
       if (b.fill !== 'glass' && b.fill !== 'line') return { b, s: { l }, notes };   // 不透明的在哪種背景都一樣
       const d = pick(b, true), o = Object.assign({}, b, { fill: 'solid' });
       const flat = this.fixBubble(o, null).b, so = this.bubbleSkin(flat, { dark: false, b0: '#F1F3F7', tx: '#1E1D2A' });

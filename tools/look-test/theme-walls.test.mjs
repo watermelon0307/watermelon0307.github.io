@@ -67,3 +67,12 @@ for (const t of sets) {
 ok('以前存的方案：桌布照舊、不會自己多出搭配');
 
 const p = spawnSync(process.execPath, [ROOT + 'tools/skin/dream-skin.mjs'], { encoding: 'utf8' }); assert.equal(p.status, 0, p.stderr); process.stdout.write(p.stdout);
+
+/* ---- 主題搭的氣泡：日夜各一組，字都清楚；使用者動過就照他的 ---- */
+for (const t of sets) {
+  const B = LK.kitBub(t.id), c = J(LK.chatBub(B).s); assert.ok(c.l && c.d, t.id + ' 的氣泡有日夜兩組'); assert.notEqual(c.l.thBg, c.d.thBg, t.id);
+  assert.ok(lum(c.l.thBg) > .7 && lum(c.d.thBg) < .12, `${t.id} 白天的底是亮的、夜裡是暗的 ${c.l.thBg} ${c.d.thBg}`); assert.equal(c.l.shape, c.d.shape);
+  for (const g of ['l', 'd']) for (const [bg, ink] of [[c[g].thBg, c[g].thInk], ...(c[g].miBg.match(/#[0-9A-F]{6}/gi) || []).map((x) => [x, c[g].miInk])]) assert.ok(cr(bg, ink) >= 4.5, `${t.id} ${g} ${bg} ${ink} ${cr(bg, ink).toFixed(2)}`);
+  const mine = LK.chatBub(Object.assign({}, B, { th: '#FFF0F0', thInk: '#402020' })).s; assert.ok(mine.l && !mine.d, t.id + ' 自己改過顏色就只有自己的那一組');
+}
+ok('主題搭的氣泡日夜各一組，字都清楚；自己改過顏色的照自己的');

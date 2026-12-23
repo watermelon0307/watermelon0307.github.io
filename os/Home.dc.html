@@ -2448,7 +2448,7 @@ class Component extends DCLogic {
     const s = this.state, w = s.wall, pre = this.wallPresets().find((x) => x.id === w.id), base = pre || this.WPS[0], img = !pre;
     return {
       base: img ? '#05070F' : base.bg, img: img ? w.bg : 'none', imgOp: img ? 1 : 0, blur: w.blur || 0, dim: ((w.dim || 0) / 100).toFixed(2), orbOp: img ? (w.orb ? 0.8 : 0) : (w.orb ? 1 : 0),
-      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light || w.src === 'theme' ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '') + (pre && (pre.id === 'mist' || pre.id === 'wp0') ? ' wdef' : '') + (img ? ' wimg' : '') + (s.edit ? ' hwed' : '')
+      o1: (pre || this.WPS[0]).o1, o2: (pre || this.WPS[0]).o2, o3: (pre || this.WPS[0]).o3, starOp: w.light || w.src === 'theme' ? 0 : img ? 0.5 : 1, cls: 'hroot' + (w.light && (w.dim || 0) < 25 ? ' lt' : '') + (pre && pre.tex ? ' ' + pre.tex : '') + (pre && (pre.id === 'mist' || pre.id === 'wp0') ? ' wdef' : '') + (img ? ' wimg' : '') + (w.src === 'theme' ? ' wth t-' + String(w.id).slice(3).replace(/[^a-z]/g, '') : '') + (s.edit ? ' hwed' : '')
     };
   }
   wpLibCats() { const s = this.state, cat = s.wplCat || 'all'; return s.wpOn ? [['all', '全部']].concat(this.WPLCAT).map((c) => ({ n: c[1], on: String(cat === c[0]), go: () => this.setState({ wplCat: c[0] }) })) : []; }
