@@ -13,6 +13,7 @@ a { color: var(--glow); text-underline-offset: 3px; }
 .crumb { font-size: 13px; color: var(--sub); margin: 0 0 8px; }
 h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: .02em; }
 h2 { font-size: 18px; margin: 32px 0 8px; padding-top: 16px; border-top: 1px solid var(--line); }
+h3 { font-size: 15px; margin: 20px 0 4px; color: var(--glow); font-weight: 600; }
 .meta { color: var(--sub); font-size: 13px; margin: 0 0 20px; }
 ul { padding-left: 1.3em; }
 li { margin: 4px 0; }
