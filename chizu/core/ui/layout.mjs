@@ -1,19 +1,20 @@
 // 版面元件。模組的畫面都包在 <Page> 裡；要左清單右內容就用 <Duo>。
 // 版面依「這一格」的寬度變化（不是整個螢幕）：CSS 用 @container pane (max-width: 640px)，JS 用 usePane().size
 import { html, signal, useRef, useState, useEffect, useLayoutEffect } from '../lib.mjs';
-import { cx } from './hooks.mjs';
+import { cx, usePress } from './hooks.mjs';
 import { Icon, IconBtn } from './base.mjs';
-import { menu } from './overlay.mjs';
+import { menu, sheet } from './overlay.mjs';
+import { useDrop } from './sort.mjs';
 import { usePane } from '../router.mjs';
 import { settings } from '../settings.mjs';
 
 // 每一頁標題列最右邊都有的東西（外殼放「問芝芝」）
 export const headEnd = signal(null);
-// title 大標；note 標題旁的小字；sub 一行說明；actions 右上按鈕；tabs 標題下的分頁列；back 顯示返回（函式或 true）；more 三點選單項目
-export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, wide, flush, class: c, children, headless, scrollRef, onScroll }) {
+// title 大標；note 標題旁的小字；sub 一行說明；actions 右上按鈕；tabs 標題下的分頁列；back 顯示返回（函式或 true）；more 三點選單項目；end=false 不放「問芝芝」（右邊還有一格細節時，放在細節那邊）
+export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, wide, flush, class: c, children, headless, end = true, scrollRef, onScroll }) {
   const pane = usePane(), r = useRef(), sr = scrollRef || r, [stuck, set] = useState(false);
   return html`<div class=${cx('cz-page', wide && 'is-wide', flush && 'is-flush', foot && 'has-foot', c)}>
-    ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${headEnd.value && html`<${headEnd.value} />`}</div></header>`}
+    ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${end && headEnd.value && html`<${headEnd.value} />`}</div></header>`}
     ${tabs && html`<div class="cz-ph-tabs">${tabs}</div>`}
     <div class="cz-pb" ref=${sr} onScroll=${(e) => { const s = e.currentTarget.scrollTop > 6; if (s !== stuck) set(s); onScroll?.(e); }}>${children}</div>
     ${foot && html`<footer class="cz-pf">${foot}</footer>`}
@@ -25,6 +26,25 @@ export function Duo({ list, detail, open, id = 'duo', min = 240, width = 320, ma
   if (narrow) return html`<div class=${cx('cz-duo is-one', c)}>${open ? html`<div class="cz-duo-d" key="d">${detail}</div>` : html`<div class="cz-duo-l" key="l">${list}</div>`}</div>`;
   const move = (e) => { if (g.current == null) return; setW(Math.max(min, Math.min(max, g.current.w + e.clientX - g.current.x))); };
   return html`<div class=${cx('cz-duo', c)} style=${{ '--dw': w + 'px' }}><div class="cz-duo-l">${list}</div><div class="cz-duo-s" role="separator" aria-orientation="vertical" aria-label="調整寬度" tabindex="0" onKeyDown=${(e) => { const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key]; if (d) { const v = Math.max(min, Math.min(max, w + d)); setW(v); settings.set('duo.' + id, v); } }} onPointerDown=${(e) => { g.current = { x: e.clientX, w }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove=${move} onPointerUp=${() => { if (g.current) settings.set('duo.' + id, w); g.current = null; }} onDblClick=${() => { setW(width); settings.set('duo.' + id, width); }} /><div class="cz-duo-d">${detail}</div></div>`;
+}
+// 左邊一欄清單（rail）＋主內容＋右邊細節（detail）。寬的時候並排；不夠寬時清單收成標題下面的一排；窄的時候一次只看一格，主內容留著不重畫。
+// children 是函式：(side)=>畫面，side 是現在左邊那一欄有沒有出現（沒有的話自己把 <Rail row> 放進 Page 的 tabs）
+export function Cols({ rail, children, detail, id = 'cols', width = 420, min = 320, max = 680, class: c }) {
+  const pane = usePane(), one = pane.size === 'narrow', side = !!rail && pane.size === 'wide' && (!detail || pane.width >= 1100), [w, setW] = useState(settings.peek('cols.' + id, width)), g = useRef(null), fit = (v) => Math.max(min, Math.min(max, pane.width * 0.6, v)), save = (v) => { setW(v); settings.set('cols.' + id, v); };
+  return html`<div class=${cx('cz-cols', side && 'has-r', detail && !one && 'has-d', c)} style=${{ '--dw': fit(w) + 'px' }}>${side && html`<div class="cz-cols-r cz-scroll" key="r">${rail}</div>`}<div class="cz-cols-m" key="m" hidden=${one && !!detail}>${children(side)}</div>${detail && !one && html`<div class="cz-duo-s" key="s" role="separator" aria-orientation="vertical" aria-label="調整寬度" tabindex="0" onKeyDown=${(e) => { const d = { ArrowLeft: 16, ArrowRight: -16 }[e.key]; if (d) save(fit(w + d)); }} onPointerDown=${(e) => { g.current = { x: e.clientX, w: fit(w) }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove=${(e) => { if (g.current) setW(fit(g.current.w - e.clientX + g.current.x)); }} onPointerUp=${() => { if (g.current) save(w); g.current = null; }} onDblClick=${() => save(width)} />`}${detail && html`<div class="cz-cols-d" key="d">${detail}</div>`}</div>`;
+}
+// 清單欄。items：{ id, label, icon, count, dot:'cheese'|'#色碼', depth, open, onOpen, menu()→選單項目, drop:{ accept, onDrop }, sub:true＝窄的時候收進「更多」 }、{ head:'專案', action }、'-'
+// row：橫的一排（窄的時候用）
+export function Rail({ items, value, onPick, label, row, foot }) {
+  const list = items.filter(Boolean), r = useRef();
+  useLayoutEffect(() => { const el = row && r.current?.querySelector('.is-on'), w = r.current; if (el && w.scrollWidth > w.clientWidth) w.scrollLeft = el.offsetLeft - w.clientWidth / 2 + el.offsetWidth / 2; }, [value, row]);
+  if (!row) return html`<nav class="cz-rail" aria-label=${label}>${list.map((it, i) => (it === '-' ? html`<hr key=${i} />` : it.head ? html`<h4 key=${'h' + it.head}><span>${it.head}</span>${it.action}</h4>` : html`<${RailItem} key=${it.id} it=${it} on=${it.id === value} pick=${onPick} />`))}${foot}</nav>`;
+  const main = list.filter((x) => x.id && (!x.sub || x.id === value)), rest = list.some((x) => x.sub || x.head);
+  return html`<nav class="cz-rail is-row" aria-label=${label} ref=${r}>${main.map((it) => html`<button type="button" key=${it.id} class=${it.id === value ? 'is-on' : ''} aria-current=${it.id === value ? 'page' : undefined} onClick=${() => onPick(it.id)}>${it.label}${it.count ? html`<small>${it.count}</small>` : null}</button>`)}${rest && html`<button type="button" class="is-more" onClick=${() => sheet(({ close }) => html`<${Rail} items=${items} value=${value} onPick=${(v) => { close(); onPick(v); }} foot=${foot} />`, { title: label, bare: true })}><${Icon} n="list" />更多</button>`}</nav>`;
+}
+function RailItem({ it, on, pick }) {
+  const r = useRef(), press = usePress(it.menu && ((at) => menu(at, it.menu(), { title: it.label })), () => pick(it.id)); useDrop(r, { accept: (d) => !!it.drop?.accept(d), onDrop: (d) => it.drop.onDrop(d) });
+  return html`<div class=${cx('cz-rail-i', on && 'is-on')} data-rail=${it.id} style=${it.depth ? { '--d': it.depth } : undefined} ref=${r}>${it.open !== undefined && html`<button type="button" class="cz-rail-o" aria-expanded=${it.open} aria-label=${(it.open ? '收起' : '展開') + it.label} onClick=${() => it.onOpen(!it.open)}><${Icon} n="caret-right" /></button>`}<button type="button" class="cz-rail-b" aria-current=${on ? 'page' : undefined} ...${press}>${it.dot ? html`<i class=${cx('cz-dot', it.dot[0] !== '#' && 't-' + it.dot)} style=${it.dot[0] === '#' ? { background: it.dot } : undefined} />` : html`<${Icon} n=${it.icon} />`}<span>${it.label}</span>${it.count ? html`<small>${it.count}</small>` : null}</button>${it.menu && html`<${IconBtn} n="dots-three" size="s" class="cz-rail-m" label=${`「${it.label}」的更多`} onClick=${(e) => menu(e.currentTarget, it.menu(), { title: it.label })} />`}</div>`;
 }
 // 工具列：放不下時多的自動收進「更多」選單。items：{ icon, label, run, on, key } 或 '|'
 export function Tools({ items, class: c, label = '工具列' }) {

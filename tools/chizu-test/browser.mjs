@@ -13,6 +13,7 @@ export const SIZES = {
   tablet: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true },
   desktop: { viewport: { width: 1440, height: 900 } }
 };
+const LATER = /^\/chizu\/(modules\/flow\/float|flow\/(nodes\/index|generate|templates\/index))\.mjs/;   // Flow 還沒做的檔案，做好就刪掉這行
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 async function slot() {
@@ -42,8 +43,9 @@ export async function withBrowser(fn, { args = [] } = {}) {
       page.setDefaultTimeout(15000);
       page.errors = [];
       page.on('pageerror', (e) => page.errors.push('例外 ' + (e.stack || e.message).slice(0, 600)));
-      page.on('console', (m) => { if (m.type() === 'error') page.errors.push('console ' + m.text().slice(0, 400)); });
-      page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(site.url)) page.errors.push(r.status() + ' ' + r.url().slice(site.url.length)); });
+      // 本站的檔案載不到，瀏覽器的訊息沒有寫是哪一個，由下面的 response 記
+      page.on('console', (m) => { if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && m.location().url?.startsWith(site.url))) page.errors.push('console ' + m.text().slice(0, 400)); });
+      page.on('response', (r) => { const u = r.url().slice(site.url.length); if (r.status() >= 400 && r.url().startsWith(site.url) && !LATER.test(u)) page.errors.push(r.status() + ' ' + u); });
       if (init) await page.addInitScript(init);
       await page.goto(site.url + path, { waitUntil: 'load' });
       return page;

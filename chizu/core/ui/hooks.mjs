@@ -33,14 +33,24 @@ export const inField = (t) => !!t?.closest?.('input,textarea,select,[contentedit
 export function useHotkey(combo, fn, { allowInput = false, target } = {}) { const f = useLatest(fn); useEffect(() => { const t = target?.current || document, h = (e) => { if (e.isComposing || e.defaultPrevented || !matchKey(e, combo)) return; if (!allowInput && !combo.includes('mod') && inField(e.target)) return; e.preventDefault(); f.current(e); }; t.addEventListener('keydown', h); return () => t.removeEventListener('keydown', h); }, [combo]); }
 export const showKey = (combo) => combo.split('+').map((k) => (isMac ? { mod: '⌘', shift: '⇧', alt: '⌥', ctrl: '⌃', enter: '↵', space: '空白' } : { mod: 'Ctrl', shift: 'Shift', alt: 'Alt', enter: 'Enter', space: '空白' })[k] || (k.length === 1 ? k.toUpperCase() : k)).join(isMac ? '' : '+');
 
+// 觸控時，按住不放只會有一種結果：開選單、開始拖、開始滑。先成立的那個把其他的取消
+const holds = new Set();
+export const holdOn = (cancel) => { holds.add(cancel); return () => holds.delete(cancel); };
+export const claimHold = (me) => { for (const h of [...holds]) if (h !== me) h(); holds.clear(); };
+
 // 長按（觸控）或右鍵（滑鼠）：開啟情境選單。回傳要展開到元素上的 props
+// 長按打開的選單常常就長在手指底下：放開的那一下不能算是點了它
+function eatTap() {
+  const stop = (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); }, off = () => { removeEventListener('touchend', stop, true); removeEventListener('click', stop, true); }, end = () => setTimeout(off, 60);
+  addEventListener('touchend', stop, { capture: true, passive: false }); addEventListener('click', stop, true); addEventListener('pointerup', end, { capture: true, once: true }); addEventListener('pointercancel', end, { capture: true, once: true }); setTimeout(off, 8000);
+}
 export function usePress(onMenu, onTap) {
   const s = useRef({}), m = useLatest(onMenu), t = useLatest(onTap);
   return useRef({
     onContextMenu: (e) => { if (!m.current) return; e.preventDefault(); if (!s.current.fired) m.current({ x: e.clientX, y: e.clientY, target: e.currentTarget }); },
-    onPointerDown: (e) => { if (e.pointerType === 'mouse') return; const o = s.current; o.x = e.clientX; o.y = e.clientY; o.fired = false; const el = e.currentTarget; clearTimeout(o.t); o.t = setTimeout(() => { if (!m.current) return; o.fired = true; navigator.vibrate?.(8); m.current({ x: o.x, y: o.y, target: el }); }, 480); },
-    onPointerMove: (e) => { const o = s.current; if (o.t && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 9) { clearTimeout(o.t); o.t = 0; } },
-    onPointerUp: () => { clearTimeout(s.current.t); s.current.t = 0; }, onPointerCancel: () => { clearTimeout(s.current.t); s.current.t = 0; },
+    onPointerDown: (e) => { const o = s.current; o.fired = false; if (e.pointerType === 'mouse') return; o.x = e.clientX; o.y = e.clientY; const el = e.currentTarget; o.stop ||= () => { clearTimeout(o.t); o.t = 0; o.off?.(); }; o.stop(); o.off = holdOn(o.stop); o.t = setTimeout(() => { if (!m.current) return; o.fired = true; claimHold(o.stop); eatTap(); navigator.vibrate?.(8); m.current({ x: o.x, y: o.y, target: el }); }, 480); },
+    onPointerMove: (e) => { const o = s.current; if (o.t && Math.hypot(e.clientX - o.x, e.clientY - o.y) > 9) o.stop(); },
+    onPointerUp: () => s.current.stop?.(), onPointerCancel: () => s.current.stop?.(),
     onClick: (e) => { if (s.current.fired) { s.current.fired = false; e.preventDefault(); e.stopPropagation(); return; } t.current?.(e); }
   }).current;
 }

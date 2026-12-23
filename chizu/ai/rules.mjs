@@ -1,18 +1,18 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
-// 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }] }；ask＝還缺的資訊，先問再做。
-import { toolList } from '../core/registry.mjs';
+// 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }], also?:[{ tool, args, score, ask }] }；ask＝還缺的資訊，先問再做；also＝同一句話裡的其他事。
+import { toolList, tools } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
 import { settings } from '../core/settings.mjs';
 import { nowISO, localTz } from '../core/time.mjs';
 
 export const nlContext = () => ({ now: nowISO(), tz: localTz(), prefs: { defaultDuration: 60, morning: '09:00', noon: '12:00', afternoon: '14:00', evening: '19:00', ...settings.peek('nl.prefs', {}) } });
-// → [{ tool, args, score, ask, text }]，一行一件事
+// → [{ tool, args, score, ask, text, line }]，一行可以有好幾件事；line 是第幾行
 export async function plan(text, extra = {}) {
   const ctx = { ...nlContext(), ...extra }, lines = String(text).split(/\n+/).map((s) => s.trim()).filter(Boolean), out = [], list = toolList().filter((t) => t.match);
-  for (const line of lines.length <= 8 ? lines : [text]) {
+  for (const [n, line] of (lines.length <= 8 ? lines : [text]).entries()) {
     let best = null;
-    for (const t of list) { let m = null; try { m = await t.match(line, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line }; }
-    if (best && best.score >= 0.45) out.push(best);
+    for (const t of list) { let m = null; try { m = await t.match(line, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line, line: n, also: m.also }; }
+    if (best && best.score >= 0.45) { const { also, ...one } = best; out.push(one, ...(also || []).filter((x) => tools.has(x.tool)).map((x) => ({ tool: tools.get(x.tool), args: x.args, score: x.score, ask: x.ask || null, text: line, line: n }))); }
   }
   return out;
 }

@@ -15,7 +15,7 @@ const PAIR = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
 
 // 輸入框：Tab 縮排、Enter 保持縮排、括號成對、上下鍵走得出去、Esc 選起整塊
 export function CodeArea({ b, ed, up, lang, label, wrap, placeholder, onDone, pair = true }) {
-  const t = useRef();
+  const t = useRef(), born = useRef(performance.now());
   useEffect(() => { if (justAdded(b.id)) t.current?.focus(); }, []);
   // 用瀏覽器的插入文字：游標、輸入法狀態都不會亂；復原由外層編輯器記
   const put = (s, from, to, back = 0) => { const e = t.current; e.setRangeText(s, from, to, 'end'); if (back) e.selectionStart = e.selectionEnd = e.selectionEnd - back; up({ content: e.value }, { merge: 'code' }); };
@@ -24,6 +24,7 @@ export function CodeArea({ b, ed, up, lang, label, wrap, placeholder, onDone, pa
     if (mod && k.toLowerCase() === 'z') { stop(); if (e.shiftKey) ed.redo(); else ed.undo(); return; }
     if (k === 'Escape') { stop(); ed.pick([b.id]); return; }
     if (mod && k === 'Enter') { stop(); if (onDone) onDone(); ed.leave(b.id, 1); return; }
+    if (!v && (k === ' ' || (k === 'Enter' && !mod)) && performance.now() - born.current < 900) { stop(); return; }   // 打 ``` 馬上就變成程式碼，習慣再按的那個空白或 Enter 不要留下來
     if (k === 'Backspace' && !v) { stop(); ed.turn('paragraph', undefined, [b.id]); ed.focus(b.id); return; }
     if ((k === 'ArrowUp' && a === z && !v.slice(0, a).includes('\n')) || (k === 'ArrowLeft' && !a && !z)) { stop(); ed.leave(b.id, -1); return; }
     if ((k === 'ArrowDown' && a === z && !v.slice(z).includes('\n')) || (k === 'ArrowRight' && a === z && z === v.length)) { stop(); ed.leave(b.id, 1); return; }

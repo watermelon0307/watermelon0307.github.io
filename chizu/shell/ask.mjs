@@ -14,7 +14,7 @@ import { openCapture } from './capture.mjs';
 
 export async function hear(text) {
   const t = text.trim(); if (!t) return;
-  const { plan } = await import('../ai/rules.mjs'), ps = await plan(t), lines = t.split(/\n+/).filter((s) => s.trim()).length, all = ps.length === lines, adds = all && ps.every((p) => p.tool.perm === 'create');
+  const { plan } = await import('../ai/rules.mjs'), ps = await plan(t), lines = t.split(/\n+/).filter((s) => s.trim()).length, all = new Set(ps.map((p) => p.line)).size === lines, adds = all && ps.every((p) => p.tool.perm === 'create');
   if (adds && ps.every((p) => p.score >= 0.7 && !p.ask?.length)) { let r; for (const p of ps) r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(ps.length > 1 ? `已建立 ${ps.length} 項` : r.message, ps.length > 1 || !r.open ? { undo: r.undoId, icon: 'check-circle' } : { undo: r.undoId, icon: 'check-circle' }); return; }
   if (adds && ps.some((p) => p.ask?.length)) return void openCapture({ text: t });
   if (ps.length || pickProvider('chat') || !tools.has('add_inbox')) return void ask(t);

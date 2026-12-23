@@ -7,7 +7,7 @@ import { fmtAgo, fmtRelDay, dateOf, timeOf, hasTime } from '../time.mjs';
 import { Icon, IconBtn, Chip } from './base.mjs';
 import { menu, toast, prompt, sheet } from './overlay.mjs';
 import { pickObject, TagField } from './pickers.mjs';
-import { cx, copyText, usePress } from './hooks.mjs';
+import { cx, copyText, usePress, isPhone } from './hooks.mjs';
 
 export const whenText = (o) => { const w = kindInfo(o.kind).when?.(o); return w ? fmtRelDay(dateOf(w)) + (hasTime(w) ? ' ' + timeOf(w) : '') : ''; };
 export const openObject = (o, how) => { const h = routeOf(o); if (!h) return; if (how === 'split') openSplit(h); else go(h, { tab: how === 'tab' }); };
@@ -16,7 +16,7 @@ export function removeObject(o) { store.remove(o.id, { label: `刪除「${titleO
 export function objectMenu(o, { extra = [], hide = [] } = {}) {
   const x = (id, it) => (hide.includes(id) ? null : it), h = routeOf(o);
   return [...extra, extra.length ? '-' : null,
-    h && x('open', { label: '打開', icon: 'arrow-square-out', run: () => openObject(o) }), h && x('split', { label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openObject(o, 'split') }), h && x('tab', { label: '在新分頁打開', icon: 'tabs', run: () => openObject(o, 'tab') }), '-',
+    h && x('open', { label: '打開', icon: 'arrow-square-out', run: () => openObject(o) }), h && !isPhone.peek() && x('split', { label: '在右邊並排打開', icon: 'square-split-horizontal', run: () => openObject(o, 'split') }), h && x('tab', { label: '在新分頁打開', icon: 'tabs', run: () => openObject(o, 'tab') }), '-',
     x('rename', { label: '改名', icon: 'pencil-simple', run: async () => { const t = await prompt({ title: '改名', value: o.title }); if (t != null) store.update(o.id, { title: t.trim() }, { label: '改名' }); } }),
     x('pin', { label: o.pinned ? '取消釘選' : '釘選', icon: 'push-pin', run: () => store.update(o.id, { pinned: !o.pinned }, { label: '釘選' }) }),
     x('tags', { label: '標籤', icon: 'tag', run: () => sheet(({ close }) => html`<${TagEdit} id=${o.id} />`, { title: '標籤', center: true, size: 's' }) }),

@@ -17,7 +17,7 @@ let ignore = 0;
 // 手機的返回手勢要先關浮層：打開時多一格歷史，關閉時退掉
 if (typeof addEventListener === 'function') addEventListener('popstate', () => { if (ignore) { ignore--; popDone(); return; } const top = stack.peek().at(-1); if (top?.hist) { top.hist = false; closeLayer(top.id, undefined, true); } });
 function openLayer(o) {
-  const id = shortId(), layer = { id, from: document.activeElement, ...o }; let ok; layer.done = new Promise((r) => { ok = r; }); layer.resolve = ok;
+  const id = shortId(), layer = { id, at: performance.now(), from: document.activeElement, ...o }; let ok; layer.done = new Promise((r) => { ok = r; }); layer.resolve = ok;
   if (isPhone.peek() && o.type !== 'menu-pop') { layer.hist = true; history.pushState({ ov: id }, ''); }
   stack.value = [...stack.peek(), layer]; layer.close = (v) => closeLayer(id, v); return layer;
 }
@@ -50,7 +50,7 @@ export function popover(anchor, render, { width = 300, cls } = {}) { const l = o
 export function toast(text, { tone, icon, action, undo, ms = undo || action ? 6000 : 2600 } = {}) {
   const id = shortId(), step = undo ? (typeof undo === 'string' ? undo : store.lastTx) : null;
   const act = step ? { label: '復原', run: () => { const l = store.undoStep(step); if (l) toast('已復原：' + l); } } : action;
-  toasts.value = [...toasts.peek().slice(-2), { id, text, tone, icon, act }]; const drop = () => { toasts.value = toasts.peek().map((t) => (t.id === id ? { ...t, out: true } : t)); setTimeout(() => { toasts.value = toasts.peek().filter((t) => t.id !== id); }, 220); };
+  toasts.value = [...toasts.peek().slice(-2), { id, at: performance.now(), text, tone, icon, act }]; const drop = () => { toasts.value = toasts.peek().map((t) => (t.id === id ? { ...t, out: true } : t)); setTimeout(() => { toasts.value = toasts.peek().filter((t) => t.id !== id); }, 220); };
   setTimeout(drop, ms); return drop;
 }
 
@@ -88,8 +88,10 @@ export function Overlays() {
     };
     document.addEventListener('keydown', h, true); return () => document.removeEventListener('keydown', h, true);
   }, []);
+  // 手機開著底部面板：之前的提示先收起來（那是上一件事），新的提示換到上面，都不擋住面板的按鈕
+  const low = isPhone.value ? stack.value.findLast((l) => l.type === 'sheet' && !l.closing) : null;
   return html`<div class="cz-over">${list.map((l) => (l.type === 'menu-pop' ? html`<div key=${l.id} class="cz-pop-w" onPointerDown=${(e) => { if (e.target === e.currentTarget) l.close(); }} onContextMenu=${(e) => { if (e.target === e.currentTarget) { e.preventDefault(); l.close(); } }}><${Pop} l=${l} /></div>` : html`<${Sheet} key=${l.id} l=${l} />`))}</div>
-  <div class="cz-toasts" role="status" aria-live="polite">${toasts.value.map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out')}>${(t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${t.act && html`<button type="button" onClick=${() => { t.act.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${t.act.label}</button>`}</div>`)}</div>`;
+  <div class=${cx('cz-toasts', low && 'is-top')} role="status" aria-live="polite">${toasts.value.filter((t) => !low || t.at > low.at).map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out')}>${(t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${t.act && html`<button type="button" onClick=${() => { t.act.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${t.act.label}</button>`}</div>`)}</div>`;
 }
 // 全螢幕看圖：可左右換張、雙指縮放
 export function lightbox(items, start = 0) { return sheet(({ close }) => html`<${Light} items=${items} start=${start} close=${close} />`, { bare: true, size: 'full', cls: 'is-light', title: '看圖' }); }
