@@ -7,6 +7,8 @@
 // 要加新的畫面：寫好檔案，在這裡加一行。還沒做好或舊版快取載不到，會跳一句話，不會白畫面。
 const S = {
   // ---- 好友（os/social）----
+  me: () => import('./me.mjs').then((m) => m.openMe),                           // 我：資料、主頁、名片、裝扮、設定的總頁
+  profile: () => import('./me.mjs').then((m) => m.openProfile),                 // 改頭像、暱稱、簽名、虹信號
   contacts: () => import('./contacts.mjs').then((m) => m.openContacts),        // 通訊錄
   add: () => import('./add.mjs').then((m) => m.openAdd),                        // 新增好友（參數：邀請碼字串或不給）
   person: () => import('./person.mjs').then((m) => m.openPerson),               // { person | id | by, key }：名片；是好友就會帶到 friend
@@ -59,6 +61,7 @@ const S = {
   anon: () => import('../moments/anon.mjs').then((m) => m.openAnon),            // { user }：匿名箱
   review: () => import('../moments/review.mjs').then((m) => m.openReview),      // 年度回顧
   // ---- 次元小窩（os/den）----
+  den: () => import('../den/den.mjs').then((m) => m.openDen),                   // 次元小窩的首頁：在看的、推角、周邊、收藏
   library: () => import('../den/library.mjs').then((m) => m.openLibrary),       // 我的坑單
   list: () => import('../den/list.mjs').then((m) => m.openList),                // { id | code }：一份坑單（自己的或別人公開的）
   work: () => import('../den/work.mjs').then((m) => m.openWork),                // { id }：一部作品和我的進度

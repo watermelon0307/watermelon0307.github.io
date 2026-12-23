@@ -105,7 +105,10 @@ export const chips = (options, value, onchange, o = {}) => {
   return h('div.so-chips', { class: [o.line && 'line'], role: o.multi ? 'group' : 'radiogroup', key: o.key, 'aria-label': o.label }, options.map(([v, label, glyph]) => h('button.so-chip', { key: str(v), role: o.multi ? undefined : 'radio', 'aria-pressed': o.multi ? has(v) : undefined, 'aria-checked': o.multi ? undefined : has(v), onclick: () => { if (o.multi) onchange(has(v) ? value.filter((x) => x !== v) : [...(value || []), v].slice(0, o.max || 99)); else if (!has(v) || o.off) onchange(has(v) ? null : v); } }, glyph && icon(glyph), h('span.so-clip', label))), o.tail);
 };
 export const stepper = (value, onchange, o = {}) => { const lo = o.min ?? 0, hi = o.max ?? 99, st = o.step || 1; return h('div.so-step', { key: o.key, role: 'group', 'aria-label': o.label }, h('button', { 'aria-label': '減少', disabled: value <= lo, onclick: () => onchange(Math.max(lo, value - st)) }, icon('minus')), h('output', String(value)), h('button', { 'aria-label': '增加', disabled: value >= hi, onclick: () => onchange(Math.min(hi, value + st)) }, icon('plus'))); };
-export const range = (value, onchange, o = {}) => h('input.so-range', { type: 'range', key: o.key, min: o.min ?? 0, max: o.max ?? 100, step: o.step || 1, value: str(value), 'aria-label': o.label, 'data-no-press': '', oninput: (e) => onchange(+e.currentTarget.value, false), onchange: (e) => onchange(+e.currentTarget.value, true) });
+const fillTo = (el) => { const lo = +el.min, hi = +el.max; el.style.setProperty('--v', (hi > lo ? (el.value - lo) / (hi - lo) : 0) * 100 + '%'); };
+export const range = (value, onchange, o = {}) => { const lo = o.min ?? 0, hi = o.max ?? 100; return h('input.so-range', { type: 'range', key: o.key, min: lo, max: hi, step: o.step || 1, value: str(value), style: { '--v': (hi > lo ? (value - lo) / (hi - lo) : 0) * 100 + '%' }, 'aria-label': o.label, 'data-no-press': '', oninput: (e) => { fillTo(e.currentTarget); onchange(+e.currentTarget.value, false); }, onchange: (e) => onchange(+e.currentTarget.value, true) }); };
+/** 用程式改拉桿的位置（畫面不重畫的時候） */
+export const setRange = (el, v) => { el.value = String(v); fillTo(el); };
 
 // ---------- 空的、讀取中、出錯 ----------
 /** 空的時候：一句標題、一句話、最多一個動作 */

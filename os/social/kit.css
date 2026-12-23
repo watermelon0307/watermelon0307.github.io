@@ -171,7 +171,11 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-chip::after { content: ""; position: absolute; inset: -4px 0; }
 .so-chip[aria-pressed="true"], .so-chip[aria-checked="true"], .so-chip.on { color: var(--sel); font-weight: 600; background: var(--acc-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--acc) 34%, transparent); }
 .so-step { flex: none; display: inline-flex; align-items: center; border-radius: 14px; background: var(--well); box-shadow: var(--inset); } .so-step > button { width: 44px; height: 40px; display: grid; place-items: center; color: var(--ink2); --i: 17px; } .so-step > output { min-width: 32px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
-.so-range { width: 100%; height: 44px; margin: 0; background: transparent; accent-color: var(--acc-fill); touch-action: pan-y; }
+.so-range { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; touch-action: pan-y; cursor: pointer; }
+.so-range::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--acc-fill) var(--v, 0%), var(--well) var(--v, 0%)); box-shadow: var(--inset); }
+.so-range::-moz-range-track { height: 6px; border-radius: 3px; background: var(--well); box-shadow: var(--inset); } .so-range::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--acc-fill); }
+.so-range::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; background: var(--cap); box-shadow: var(--puff), 0 0 0 1px var(--line); }
+.so-range::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--cap); box-shadow: var(--puff), 0 0 0 1px var(--line); }
 .so-prog { display: block; height: 8px; border-radius: 4px; background: var(--well); box-shadow: var(--inset); overflow: hidden; } .so-prog > i { display: block; height: 100%; border-radius: inherit; background: var(--tone, var(--acc-fill)); transition: width .5s var(--ease); }
 .so-check { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: transparent; box-shadow: inset 0 0 0 1.6px var(--line2); --i: 14px; transition: background-color .16s, color .16s; } .so-check.sq { border-radius: 8px; }
 [aria-checked="true"] > .so-check, .so-check.on { color: var(--btn-ink); background: var(--btn); box-shadow: none; } .so-check > .so-i { stroke-width: 2.4; }
