@@ -1,6 +1,6 @@
 // Read-through adapter for the current profile. The remote read only
 // carries the room id. Calendar data, conflicts and receipts stay local.
-import { board, isProposal, optionsFor } from './link-plans.mjs'
+import { board, phase, isProposal, optionsFor } from './link-plans.mjs'
 import { availability } from './agenda-availability.mjs'
 export { conflicts } from './agenda-availability.mjs'
 
@@ -85,6 +85,69 @@ export function open(host) {
     active(signal)
     return board(value, room)
   }
+  // Check the inviter's own seat under current room consent. Use the
+  // same proof before proposing starts and before marking a local vote.
+  async function checkInvitation(room, guest, born, zone, signal) {
+    // The server sees only the room. A roster change, revoked sharing
+    // or a replaced invitation invalidates the whole comparison.
+    let proof
+    try {
+      proof = await host.participants(room, signal)
+    } catch {
+      active(signal)
+      fail('plan_unavailable')
+    }
+    active(signal)
+    const { info, scope } = proof || {}
+    const invited = (g) => g?.owner === guest.owner && g.key === guest.key && g.name === guest.name
+    check(info?.id === room && info.kind === 'group' && info.me?.id === guest.owner &&
+      Array.isArray(info.guests) && info.guests.some(g => g?.mine === true && invited(g)) &&
+      scope?.epoch === guest.epoch && scope.enabled === true && scope.consent === true &&
+      Array.isArray(scope.guests) && scope.guests.some(invited) &&
+      host.seat(room, guest) === born && zone === Intl.DateTimeFormat().resolvedOptions().timeZone,
+      'guest_unavailable')
+  }
+  function guestSlots(room, guest, born, query, minutes, signal) {
+    try {
+      const { wall, grid } = host.schedule(room, guest, born)
+      return guestWindows(query, minutes, wall, grid)
+    } catch {
+      active(signal)
+      fail('guest_unavailable')
+    }
+  }
+  async function checkGuest(b, signal) {
+    if (Object.keys(b).length !== 6 || !uuid(b.room) || !uuid(b.id) || !guestRef(b.guest) ||
+        !Number.isSafeInteger(b.vote) || b.vote < 0 || typeof b.audienceVersion !== 'string' ||
+        !/^[a-f0-9]{32}$/.test(b.audienceVersion)) fail('invalid', 400)
+    const { room, id, audienceVersion, vote } = b
+    const guest = { ...b.guest }
+    const born = host.seat?.(room, guest)
+    check(Number.isSafeInteger(born) && born > 0, 'guest_unavailable')
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    await checkInvitation(room, guest, born, zone, signal)
+    // Read the poll last so we never use client-provided times, a poll
+    // already decided during the roster read, or a newer ballot.
+    const value = await roomBoard(room, signal)
+    active(signal)
+    const p = value.items.find(item => item.id === id)
+    check(p, 'plan_missing')
+    check(zone && zone === Intl.DateTimeFormat().resolvedOptions().timeZone &&
+      value.audienceVersion === audienceVersion && p.vote === vote &&
+      phase(p, value.now) === 'open', 'plan_changed')
+    check(host.seat(room, guest) === born, 'guest_unavailable')
+    const { title, starts, minutes, chosen } = p
+    const role = guestSlots(room, guest, born, starts, minutes, signal)
+    const counts = summary(host, p, null).map(({ overlap, day }, i) => ({ overlap, day, guest: role[i] }))
+    active(signal)
+    check(host.seat(room, guest) === born, 'guest_unavailable')
+    // Bind two reads to the same local role without returning its key
+    // or creation time. Other people's votes need not reset this form.
+    salt ||= host.uuid()
+    const revision = host.hash(JSON.stringify([salt, 'vote', room, id, vote, audienceVersion,
+      guest.owner, guest.character, guest.key, guest.epoch, born, starts, minutes]))
+    return { id, title, starts, minutes, chosen, zone, counts, revision }
+  }
   async function suggest(b, signal) {
     const together = b.action === 'suggestGuest'
     if (
@@ -108,38 +171,13 @@ export function open(host) {
     check(remote.audience >= 2 && remote.audienceVersion === audienceVersion, 'plan_changed')
     check(zone && zone === Intl.DateTimeFormat().resolvedOptions().timeZone, 'plan_changed')
     if (guest) {
-      // The server sees only the room. A roster change, revoked sharing
-      // or a replaced invitation invalidates the whole comparison.
-      let proof
-      try {
-        proof = await host.participants(room, signal)
-      } catch {
-        active(signal)
-        fail('plan_unavailable')
-      }
+      await checkInvitation(room, guest, born, zone, signal)
       active(signal)
-      const { info, scope } = proof || {}
-      const invited = (g) => g?.owner === guest.owner && g.key === guest.key && g.name === guest.name
-      check(info?.id === room && info.kind === 'group' && info.me?.id === guest.owner &&
-        Array.isArray(info.guests) && info.guests.some(g => g?.mine === true && invited(g)) &&
-        scope?.epoch === guest.epoch && scope.enabled === true && scope.consent === true &&
-        Array.isArray(scope.guests) && scope.guests.some(invited) &&
-        host.seat(room, guest) === born && zone === Intl.DateTimeFormat().resolvedOptions().timeZone,
-        'guest_unavailable')
     }
     const options = optionsFor(starts, minutes, remote.now)
     check(options, 'time_changed')
     const query = [...new Set([...starts, ...options.flat()])].sort((a, b) => a - b)
-    let role
-    if (guest) {
-      try {
-        const { wall, grid } = host.schedule(room, guest, born)
-        role = guestWindows(query, minutes, wall, grid)
-      } catch {
-        active(signal)
-        fail('guest_unavailable')
-      }
-    }
+    const role = guest && guestSlots(room, guest, born, query, minutes, signal)
     const counts = availability(q => host.calendar(q), query, minutes)
     active(signal)
     if (guest) check(host.seat(room, guest) === born, 'guest_unavailable')
@@ -199,6 +237,7 @@ export function open(host) {
     prune()
     if (!b || typeof b !== 'object' || Array.isArray(b)) fail('invalid', 400)
     const action = b.action
+    if (action === 'checkGuest') return checkGuest(b, signal)
     if (action === 'suggest' || action === 'suggestGuest') return suggest(b, signal)
     if (action === 'drop' || action === 'add') {
       if (
