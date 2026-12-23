@@ -427,7 +427,14 @@
         run(L, src.lens, { blur: { r: [0, 4] }, distort: { r: [0, 90] }, disp: { r: [0, 100] }, bevel: { r: [6, 44] }, tint: { r: [0, 40] }, hi: { r: [0, 100] }, ang: { r: [0, 360] }, thick: { r: [0.2, 1] }, backend: { e: ['auto', 'svg', 'frost', 'solid'] } }, 'lens.');
         out.lens = L;
       }
+      const pt = this.partsOf(src.parts); if (pt) out.parts = pt;
       return { tok: out, notes, fixed };
+    }
+    /** 元件樣式（os/ui-parts.js）的選擇：只收零件代號＋款式代號；款式認不認得由 YWParts.clean 決定 */
+    partsOf(o) {
+      if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+      const r = {}; ['btn', 'sw', 'seg', 'range', 'inp', 'card', 'row', 'tab', 'chip', 'pop', 'av', 'badge'].forEach((k) => { if (typeof o[k] === 'string' && /^[a-z]{2,10}$/.test(o[k])) r[k] = o[k]; });
+      return Object.keys(r).length ? r : null;
     }
     bubbleSch() {
       return { preset: { e: this.BUBBLES.map((x) => x.id).concat(['custom', 'saved']) }, r: { r: [2, 28] }, pad: { r: [6, 16] }, shadow: { r: [0, 100] }, tail: { e: ['none', 'dot', 'sharp', 'corner'] }, fill: { e: ['solid', 'grad', 'glass', 'line'] }, bd: 'bool', dash: 'bool', th: 'color?', thInk: 'color?', mi: 'color?', mi2: 'color?', miInk: 'color?' };

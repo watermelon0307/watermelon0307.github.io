@@ -186,7 +186,7 @@
   // ---------- 套用 ----------
   const chatPrefs = window.YWPreferences.chat;
   var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', chatPrefs.keys.layout, SBCUR,
-    'warmth.os.skin', 'warmth.chat.look', 'warmth.player', 'warmth.bubbles', 'warmth.ui.surface'];   // 後五個：算好的成品、聊天室自己的外觀、播放器、氣泡原稿（os/look-kit.js 套用時會一起換）、面板透明度與強調色（os/surface.js）
+    'warmth.os.skin', 'warmth.chat.look', 'warmth.player', 'warmth.bubbles', 'warmth.ui.surface', 'warmth.ui.parts'];   // 後六個：算好的成品、聊天室自己的外觀、播放器、氣泡原稿（os/look-kit.js 套用時會一起換）、面板透明度與強調色（os/surface.js）
   function snapshot(label) {
     var o = { at: Date.now(), label: label, keys: {} }, n = 0;
     SNAP_KEYS.forEach(function (k) { var v = lsGet(k); o.keys[k] = v; n += v ? v.length : 0; });
