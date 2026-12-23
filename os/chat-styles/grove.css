@@ -7,14 +7,14 @@ html[data-chat-style="grove"], html [data-cs-pv="grove"] {
   --s-ink: #16291C; --s-ink2: #33493A; --s-ink3: #455C4C;
   --s-card: linear-gradient(180deg, rgba(255,255,246,.88), rgba(244,249,234,.72)); --s-edge: inset 0 0 0 1px rgba(255,255,250,.78), inset 0 1px 0 #fff, inset 0 -14px 22px -18px rgba(98,140,88,.6), 0 0 0 .5px rgba(48,86,58,.18);
   --s-cap: linear-gradient(180deg, rgba(255,255,248,.95), rgba(238,245,226,.84)); --s-cap-solid: #F3F7E9; --s-cap-ink: #12241A; --s-cap-ink2: #3C5344;
-  --s-their: #FCFDF6; --s-their-ink: #15241B; --s-mine: #4B765C; --s-mine-ink: #fff;
+  --s-their: #FCFDF6; --s-their-ink: #15241B; --s-mine: #456F56; --s-mine-ink: #fff;
   --s-sub: #2F6242; --s-subbg: rgba(98,150,104,.13); --s-deep: #3B6A4D; --s-fog: .74; --s-lab: #1E3427; --s-line: rgba(48,86,58,.14);
   --s-acc: #356647; --s-on-acc: #fff; --s-badge: #356647; --s-badge-ink: #fff; --s-btn: linear-gradient(180deg, #3E6E51, #27503A); --s-btn-ink: #fff; --s-send: #2C573F; --s-send-ink: #fff;
   --s-heart: #B4405F; --c-scrim: rgba(16,32,22,.4); --c-ok: #2F7A4C; --c-love: #AE4462; --c-bad: #A83A34;
   --s-r: 22px; --s-on: inset 0 1px 0 rgba(255,255,255,.35), 0 5px 12px -7px rgba(20,50,32,.8);
   --s-ava: inset 0 0 0 1px rgba(255,255,255,.75), 0 0 0 1.4px rgba(60,104,74,.5), 0 0 0 4px rgba(255,255,248,.42), 0 0 0 4.8px rgba(60,104,74,.26);
   --s-rip: 46 92 62;
-  --s-caust: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='70' fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath stroke-width='1.6' stroke-opacity='.09' d='M-4 16C10 8 16 22 30 16S48 2 62 12s20 12 34 4 18-8 28 0M30 16c2 12-8 16-6 28s-14 14-28 8M62 12c-2 14 10 16 8 28S56 54 58 74M96 16c0 12 10 14 6 26s-18 10-32-2M102 42c8 8 14 4 22 10M24 44c12 4 20-6 34 4M24 44c0 12 8 16 6 30'/%3E%3Cpath stroke-width='3.6' stroke-opacity='.06' d='M-4 16C10 8 16 22 30 16S48 2 62 12s20 12 34 4 18-8 28 0M30 16c2 12-8 16-6 28s-14 14-28 8M62 12c-2 14 10 16 8 28S56 54 58 74M96 16c0 12 10 14 6 26s-18 10-32-2'/%3E%3C/svg%3E");
+  --s-caust: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='70' fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath stroke-width='1.6' stroke-opacity='.075' d='M-4 16C10 8 16 22 30 16S48 2 62 12s20 12 34 4 18-8 28 0M30 16c2 12-8 16-6 28s-14 14-28 8M62 12c-2 14 10 16 8 28S56 54 58 74M96 16c0 12 10 14 6 26s-18 10-32-2M102 42c8 8 14 4 22 10M24 44c12 4 20-6 34 4M24 44c0 12 8 16 6 30'/%3E%3Cpath stroke-width='3.6' stroke-opacity='.045' d='M-4 16C10 8 16 22 30 16S48 2 62 12s20 12 34 4 18-8 28 0M30 16c2 12-8 16-6 28s-14 14-28 8M62 12c-2 14 10 16 8 28S56 54 58 74M96 16c0 12 10 14 6 26s-18 10-32-2'/%3E%3C/svg%3E");
   --s-img: url("img/grove-day-p.webp"); --s-soft: url("img/grove-day-b.webp"); --s-pv: url("img/grove-pv.webp");
 }
 html.wk-night[data-chat-style="grove"], html.wk-night [data-cs-pv="grove"] {
@@ -51,7 +51,7 @@ html.wk-night[data-chat-style="grove"] .cr-room .cr-who-av .sf { box-shadow: 0 0
 /* 泡泡：水光在葉面上 */
 html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: linear-gradient(180deg, #fff, var(--s-their) 50%, #EEF4E4) !important; box-shadow: inset 0 0 0 .8px rgba(255,255,255,.9), 0 0 0 .6px rgba(48,86,58,.18), 0 12px 24px -16px rgb(var(--s-sh) / .95) !important; }
 html.wk-night[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: linear-gradient(180deg, #EAF1ED, var(--s-their) 50%, #C6D4CD) !important; box-shadow: inset 0 0 0 .8px rgba(255,255,255,.5), 0 12px 24px -14px #000 !important; }
-html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice), html.wk-night[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-caust) right calc(100% + 47px) / 120px 70px repeat-x, linear-gradient(180deg, rgba(222,250,226,.2), rgba(222,250,226,0) 52%, rgba(0,20,8,.12)), var(--s-mine) !important; box-shadow: inset 0 0 0 .8px rgba(226,250,232,.24), inset 0 1px 0 rgba(236,255,240,.5), 0 12px 24px -14px rgb(var(--s-sh) / .95) !important; }
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice), html.wk-night[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-caust) right calc(100% + 47px) / 120px 70px repeat-x, linear-gradient(180deg, rgba(222,250,226,.1), rgba(222,250,226,0) 52%, rgba(0,20,8,.14)), var(--s-mine) !important; box-shadow: inset 0 0 0 .8px rgba(226,250,232,.24), inset 0 1px 0 rgba(236,255,240,.5), 0 12px 24px -14px rgb(var(--s-sh) / .95) !important; }
 /* 葉形：收尾那一則的外側下角收成葉尖，尖端底下兩圈漣漪 */
 html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice) { border-radius: 22px 22px 3px 22px !important; }
 html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last :is(.xp-bub, .xp-voice, .cr-tybub) { border-radius: 22px 22px 22px 3px !important; }
@@ -64,7 +64,7 @@ html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-their.g-la
 html[data-chat-style="grove"] .cr-room :is(.xc-opt, .xw-card) { border-radius: 24px 10px 24px 10px; }
 html[data-chat-style="grove"] .cr-room .xc-opt.on { background: var(--s-caust) right calc(100% + 47px) / 120px 70px repeat-x, var(--s-mine) !important; }
 html[data-chat-style="grove"] .cr-room :is(.xt-body, .xz-os, .xq-out) { border-radius: 17px 17px 17px 5px; }
-html[data-chat-style="grove"] .cr-room .cr-div span { max-width: none; padding: 1px 12px; font-weight: 500; }
+html[data-chat-style="grove"] .cr-room .cr-div span { max-width: none; padding: 0 9px; border-radius: 9px 9px 9px 3px; font-weight: 500; }
 
 /* ---------- 小預覽 ---------- */
 [data-cs-pv="grove"] .pr .bm { border-radius: 6px 6px 1px 6px; }

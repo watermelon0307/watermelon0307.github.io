@@ -39,7 +39,7 @@ html.wk-night[data-chat-style="snow"], html.wk-night [data-cs-pv="snow"] {
 html[data-chat-style="snow"] .cs-title { font-weight: 500; letter-spacing: .1em; }
 html[data-chat-style="snow"] .cs-on.cs-on.cs-on :is(.cs-list, .cs-group) { position: relative; overflow: visible; border-radius: 24px; }
 html[data-chat-style="snow"] .cs-on .cs-list { margin-top: 20px; }
-html[data-chat-style="snow"] .cs-on .cs-list::before { content: ""; position: absolute; z-index: 1; left: 16px; right: 16px; top: -10px; height: 16px; background: var(--s-drift) 0 0 / 62px 15px no-repeat, var(--s-drift) 100% 2px / 84px 14px no-repeat; pointer-events: none; }
+html[data-chat-style="snow"] .cs-on .cs-list::before { content: ""; position: absolute; z-index: 1; left: 26px; right: 26px; top: -8px; height: 14px; background: var(--s-drift) 0 3px / 44px 11px no-repeat, var(--s-drift) 100% 0 / 74px 14px no-repeat; pointer-events: none; }
 html[data-chat-style="snow"] .cs-on .cs-list::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 14px; background: var(--s-flake) 0 0 / 156px 14px; pointer-events: none; }
 html[data-chat-style="snow"] .cs-row:first-child { border-radius: 24px 24px 0 0; } html[data-chat-style="snow"] .cs-row:last-child { border-radius: 0 0 24px 24px; }
 html[data-chat-style="snow"] .cs-list .cs-badge, html[data-chat-style="snow"] .cs-nav .bd { background: var(--s-badge); color: var(--s-badge-ink); }
@@ -49,13 +49,12 @@ html[data-chat-style="snow"] .cs-prof .cs-av-xl { position: relative; overflow: 
 html[data-chat-style="snow"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 2.5px #fff, 0 0 0 3.4px rgba(108,160,214,.55), 0 14px 24px -12px rgb(var(--s-sh) / .8) !important; }
 html.wk-night[data-chat-style="snow"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 2.5px rgba(214,230,252,.5), 0 14px 24px -12px #01040B, 0 0 22px -2px rgba(248,198,128,.4) !important; }
 html[data-chat-style="snow"] .cr-room .cr-who-av::after { content: ""; position: absolute; z-index: 2; left: 50%; top: -7px; width: 48px; height: 13px; margin-left: -25px; background: var(--s-drift) center / 100% 100% no-repeat; transform: rotate(-4deg); pointer-events: none; }
-/* 泡泡：結霜的玻璃，第一顆上面積雪 */
+/* 泡泡：結霜的玻璃；自己的第一顆上面積一小撮雪（對方是白泡泡，白上加白只會糊） */
 html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #fff, var(--s-their) 58%, #E6F0FA) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.95), 0 0 0 .6px rgba(70,110,160,.2), 0 12px 24px -16px rgb(var(--s-sh) / .85) !important; }
 html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #98D0FB, var(--s-mine) 52%, #69B2F0) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.42), inset 0 1px 0 rgba(255,255,255,.7), 0 12px 24px -16px rgba(20,84,150,.9) !important; }
 html.wk-night[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #EEF4FB, var(--s-their) 58%, #CFDBEA) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.5), 0 12px 24px -14px #01040B !important; }
-html.wk-night[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #4B7FC0, var(--s-mine) 52%, #2F5C96) !important; box-shadow: inset 0 0 0 1px rgba(200,224,255,.24), inset 0 1px 0 rgba(224,238,255,.5), 0 12px 24px -14px #01040B !important; }
-html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-row.g-first :is(.xp-bub, .xp-voice)::after { content: ""; position: absolute; z-index: 1; top: -8px; left: auto; right: 12px; bottom: auto; width: min(46px, 62%); height: 11px; border: 0; background: var(--s-drift) center / 100% 100% no-repeat; opacity: 1; pointer-events: none; }
-html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-their.g-first :is(.xp-bub, .xp-voice)::after { left: 12px; right: auto; }
+html.wk-night[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #4274B4, var(--s-mine) 52%, #2F5C96) !important; box-shadow: inset 0 0 0 1px rgba(200,224,255,.24), inset 0 1px 0 rgba(224,238,255,.5), 0 12px 24px -14px #01040B !important; }
+html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-first :is(.xp-bub, .xp-voice)::after { content: ""; position: absolute; z-index: 1; top: -7px; left: auto; right: 16px; bottom: auto; width: min(38px, 52%); height: 10px; border: 0; background: var(--s-drift) center / 100% 100% no-repeat; opacity: 1; pointer-events: none; }
 /* 尾巴：滾下來的兩顆雪球 */
 html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { bottom: -5px; width: 12px; height: 12px; border-radius: 50%; -webkit-mask: none; mask: none; }
 html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::before { right: 2px; background: #6FB6F2; box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 10px 8px 0 -3px #6FB6F2; }
@@ -67,7 +66,7 @@ html[data-chat-style="snow"] .cr-room :is(.xc-opt, .xw-card) { border-radius: 18
 html.wk-night[data-chat-style="snow"] .cr-room :is(.xc-opt, .xw-card) { background: linear-gradient(180deg, #EEF4FB, var(--s-their) 58%, #CFDBEA) !important; }
 html[data-chat-style="snow"] .cr-room .xc-opt.on, html.wk-night[data-chat-style="snow"] .cr-room .xc-opt.on { background: var(--s-mine) !important; }
 /* 日期：站牌一樣的小圓角牌，兩側細線 */
-html[data-chat-style="snow"] .cr-room .cr-div span { max-width: none; padding: 3px 14px; border-radius: 13px; background: var(--s-cap); box-shadow: var(--s-edge); color: var(--s-cap-ink) !important; text-shadow: none; font-weight: 500; font-size: 11.5px; }
+html[data-chat-style="snow"] .cr-room.cr-room.cr-room .cr-div span { max-width: none; padding: 3px 14px; border-radius: 13px; background: var(--s-cap); box-shadow: var(--s-edge); color: var(--s-cap-ink) !important; font-weight: 500; font-size: 11.5px; }
 
 /* ---------- 小預覽 ---------- */
 [data-cs-pv="snow"] .pr :is(.bt, .bm) { border-radius: 5px; box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }

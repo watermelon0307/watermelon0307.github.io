@@ -55,7 +55,7 @@ html[data-chat-style="street"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 1px r
 /* 泡泡：上緣一道亮邊、下緣吃到招牌的光 */
 html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: linear-gradient(180deg, #fff, var(--s-their) 46%, #F1DFD3) !important; box-shadow: inset 0 0 0 .8px rgba(255,255,255,.8), inset 0 -1.5px 0 rgb(var(--s-neon2) / .85), 0 10px 20px -12px rgb(var(--s-sh) / .9) !important; }
 html.wk-night[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: linear-gradient(180deg, #F6F0EE, var(--s-their) 46%, #D5C8C5) !important; }
-html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice), html.wk-night[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: linear-gradient(180deg, rgba(255,226,206,.24), rgba(255,226,206,0) 48%, rgb(var(--s-neon) / .16)), var(--s-mine) !important; box-shadow: inset 0 0 0 .8px rgba(255,226,206,.3), inset 0 1px 0 rgba(255,240,228,.55), inset 0 -1.5px 0 rgb(var(--s-neon) / .9), 0 10px 20px -12px rgb(var(--s-sh) / .9) !important; }
+html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice), html.wk-night[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: linear-gradient(180deg, rgba(255,226,206,.13), rgba(255,226,206,0) 48%, rgb(var(--s-neon) / .16)), var(--s-mine) !important; box-shadow: inset 0 0 0 .8px rgba(255,226,206,.3), inset 0 1px 0 rgba(255,240,228,.55), inset 0 -1.5px 0 rgb(var(--s-neon) / .9), 0 10px 20px -12px rgb(var(--s-sh) / .9) !important; }
 html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { bottom: -10px; width: 19px; height: 12px; background: #F1DFD3; }
 html.wk-night[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { background: #D5C8C5; }
 html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::before { right: 9px; background: color-mix(in srgb, var(--s-mine) 82%, rgb(var(--s-neon))); }
@@ -68,10 +68,10 @@ html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-la
 html[data-chat-style="street"] .cr-room .cr-row.g-last .cr-meta { position: relative; margin-top: 11px; }
 html[data-chat-style="street"] .cr-room .cr-mine .cr-meta { margin-right: 34px; }
 /* 日期：兩段燈管夾著 */
-html[data-chat-style="street"] .cr-room .cr-div span { position: relative; max-width: none; padding: 1px 10px; font-weight: 500; }
+html[data-chat-style="street"] .cr-room .cr-div span { position: relative; max-width: none; padding: 0 8px; border-radius: 6px; font-weight: 500; }
 html[data-chat-style="street"] .cr-room .cr-div span::before, html[data-chat-style="street"] .cr-room .cr-div span::after { content: ""; position: absolute; top: 50%; width: 26px; height: 2px; margin-top: -1px; border-radius: 2px; background: rgb(var(--s-neon2)); box-shadow: 0 0 7px 1px rgb(var(--s-neon) / .7); }
-html[data-chat-style="street"] .cr-room .cr-div span::before { right: calc(100% + 6px); }
-html[data-chat-style="street"] .cr-room .cr-div span::after { left: calc(100% + 6px); }
+html[data-chat-style="street"] .cr-room .cr-div span::before { right: calc(100% + 12px); }
+html[data-chat-style="street"] .cr-room .cr-div span::after { left: calc(100% + 12px); }
 html[data-chat-style="street"] .cr-room :is(.xc-opt, .xw-card, .xt-body, .xz-os, .xq-out) { border-radius: 14px; }
 html[data-chat-style="street"] .cr-room :is(.cr-chip, .cr-fbtn, .xt-hd) { border-radius: 11px !important; }
 html[data-chat-style="street"] .cr-room .cr-inbar::before { border-radius: 18px; }

@@ -163,13 +163,13 @@ html[data-chat-kit="scene"] .cr-room .xs-sub { margin: 8px -16px -9px; padding: 
 html[data-chat-kit="scene"] .cr-room .xs-sub::before { content: none; }
 html[data-chat-kit="scene"] .cr-room .xp-vtx > .xs-sub { margin: 6px 0 0; padding: 6px 10px; border-radius: 10px; }
 
-/* 名字、時間、日期：直接浮在照片上，字後面只墊一口氣的霧；使用者換了桌布（不知道多花）才加濃 */
-html[data-chat-kit="scene"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-fog: .88; --s-lab: var(--s-ink); --s-dim: rgb(var(--s-v) / .9); --s-puff: 0 0 0 4px; }
+/* 名字、時間、日期：直接浮在照片上，字後面墊一小塊邊緣乾淨的霧面標籤（不用暈開的光，才不會變成一團髒影）；使用者換了桌布（不知道多花）才加濃 */
+html[data-chat-kit="scene"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-fog: .88; --s-lab: var(--s-ink); --s-dim: rgb(var(--s-v) / .9); }
 html[data-chat-kit="scene"] .cr-room .cr-their.g-first .cr-hd { display: block; max-width: 240px; margin: 0 -600px 1px 8px; font: 400 12.5px/17px var(--c-sans); letter-spacing: .04em; }
 html[data-chat-kit="scene"] .cr-room .cr-hd .cr-name { font-weight: 400; }
 html[data-chat-kit="scene"] .cr-room .cr-hd .cr-ht { display: none; }
-html[data-chat-kit="scene"] .cr-room :is(.cr-their.g-first .cr-hd, .cr-meta, .cr-div span, .xc-hd b, .xc-ft > span, .xv-hd) { border-radius: 9px; background: rgb(var(--s-v) / var(--s-fog)); box-shadow: var(--s-puff, 0 0 12px 6px) rgb(var(--s-v) / var(--s-fog)); text-shadow: 0 0 6px rgb(var(--s-v) / .7); color: var(--s-lab) !important; }
-html[data-chat-kit="scene"] .cr-room .cr-meta { margin: 7px 8px 0; padding: 0 !important; font: 400 11px/14px var(--c-sans) !important; letter-spacing: .04em !important; }
+html[data-chat-kit="scene"] .cr-room :is(.cr-their.g-first .cr-hd, .cr-meta, .cr-div span, .xc-hd b, .xc-ft > span, .xv-hd) { border-radius: 9px; background: rgb(var(--s-v) / var(--s-fog)); box-shadow: 0 0 0 4px rgb(var(--s-v) / var(--s-fog)); text-shadow: none; color: var(--s-lab) !important; }
+html[data-chat-kit="scene"] .cr-room .cr-meta { margin: 9px 8px 0; padding: 0 !important; font: 400 11px/14px var(--c-sans) !important; letter-spacing: .04em !important; }
 html[data-chat-kit="scene"] .cr-room .cr-their .cr-meta { margin-left: 30px; }
 html[data-chat-kit="scene"] .cr-room .cr-mine .cr-meta { margin-right: 28px; }
 html[data-chat-kit="scene"] .cr-room .cr-div { margin: 22px auto 6px !important; padding: 0 !important; background: none !important; text-align: center; }
