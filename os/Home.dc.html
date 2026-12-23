@@ -1987,7 +1987,7 @@ class Component extends DCLogic {
     if (typeof o.bg !== 'string' || !o.bg || o.bg.length > 1200000) return d;
     // 整套主題的桌布：照日夜和螢幕方向換成對的那張，深淺也跟著算
     const TW = window.YWThemeWall, th = TW ? TW.id(o.bg) : '';
-    if (th) { const bg = TW.turn(o.bg, nt), dim = this.cl(+o.dim || 0, 0, 70); return Object.assign(d, { id: 'th:' + th, bg, src: 'theme', light: TW.light(bg), blur: this.cl(+o.blur || 0, 0, 20), dim, orb: o.orb === true }); }
+    if (th) { TW.warm(TW.turn(o.bg, nt)); const bg = TW.turn(o.bg, nt), dim = this.cl(+o.dim || 0, 0, 70); return Object.assign(d, { id: 'th:' + th, bg, src: 'theme', light: TW.light(bg), blur: this.cl(+o.blur || 0, 0, 20), dim, orb: o.orb === true }); }
     const own = o.id === 'upload';
     return Object.assign(d, { id: own ? 'upload' : 'photo', bg: o.bg, src: own ? 'upload' : 'photos', light: o.light === true, blur: this.cl(+o.blur || 0, 0, 20), dim: this.cl(+o.dim || 0, 0, 70), orb: o.orb === true });
   }

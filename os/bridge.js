@@ -844,6 +844,8 @@
     id: function (bg) { var m = typeof bg === 'string' && bg.length < 600 ? /art\/themes\/([a-z]+)-(?:day|night)-/.exec(bg) : null; return m ? m[1] : ''; },
     // night 沒給＝日夜照原本存的
     turn: function (bg, night) { var w = innerWidth > innerHeight ? 'w' : 'p'; return String(bg).replace(TW, function (_, id, t, on) { return 'art/themes/' + id + '-' + (on || night === undefined ? t : night ? 'night' : 'day') + '-' + w + '.webp' + (on || ''); }); },
+    // 日夜的另一張先放著：換到夜裡時沒網路也有圖。只跟主畫面走一次，省流量模式不做
+    warm: function (bg) { var id = this.id(bg), c = navigator.connection || {}; if (!id || /#on/.test(bg) || c.saveData || this._w === id) return; this._w = id; var u = (/art\/themes\/[\w-]+\.webp/.exec(this.turn(bg, !/-night-/.test(bg))) || [])[0]; if (u) setTimeout(function () { new Image().src = u; }, 6000); },
     light: function (bg) { var m = /art\/themes\/([a-z]+)-(day|night)-/.exec(String(bg)); return !!m && m[2] === 'day' && !TW_DARK.test(m[1]); }
   };
 
