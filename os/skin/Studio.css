@@ -277,3 +277,5 @@ html.wos-wide #sdsheet[data-expanded="true"] .yv-sets, html.wos-wide #sdsheet[da
 @media (prefers-reduced-motion: reduce) { #sdroot :is(.zm, .zm-bg, .fine-h svg, .yv-dn) { transition: none; } }
 html.wk-lite #sdroot :is(.zm, .zm-bg) { transition: none; }
 #sdroot button[aria-label^="氣泡顏色"]::after, #sdroot button[aria-label^="強調色 "]::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--wk-line-2); pointer-events: none; } #sdroot button[aria-label^="氣泡顏色"], #sdroot button[aria-label^="強調色 "] { position: relative; }
+#sdsheet button[role="switch"] { position: relative; } #sdsheet button[role="switch"]::after { content: ""; position: absolute; inset: -6px; }
+#sdsheet { isolation: isolate; }
