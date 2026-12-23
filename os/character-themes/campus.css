@@ -1,0 +1,45 @@
+/* 校園手帳（ct-campus）：日＝窗邊攤開的活頁本，紙膠帶與便利貼；夜＝剛擦過的黑板與粉筆
+   變數接到哪裡看 base.css；底圖 img/campus-{d,n}{p,w}.webp（日夜 × 直橫）自己畫的。 */
+:is(html[data-ct="campus"], .ct-active.ct-campus) {
+  --ct-img: url(img/campus-dp.webp); --ct-img-w: url(img/campus-dw.webp);
+  --ct-paper: #fffef8; --ct-ink: #1f3f3a; --ct-edge: #7fa79c; --ct-own: #d5f0dc; --ct-own-ink: #16392f; --ct-own-edge: #8cc5a2; --ct-radius: 3px 3px 14px 3px; --ct-own-radius: 3px 3px 3px 14px;
+  --ct-acc: #256b5a; --ct-on-acc: #fffef8; --ct-bar: #fffef8; --ct-bar-ink: #1f3f3a; --ct-bar-love: #b63f50; --ct-field: #f1f7f1; --ct-wall: #f6f2e2; --ct-wall-ink: #294842; --ct-chip: rgba(255, 253, 243, .9); --ct-date: #ffeb9c; --ct-date-ink: #4a3b0c;
+  --ct-font: system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-title: "Iansui", "Noto Sans TC", "PingFang TC", sans-serif; --ct-track: .06em; --ct-lh: 1.7; --ct-pill: 5px; --ct-chip-r: 4px; --ct-card-r: 4px 4px 16px 4px; --ct-ring-r: 8px; --ct-field-r: 6px; --ct-tool-r: 6px 6px 18px 6px;
+  --ct-their-sh: 1px 2px 0 rgba(48, 86, 74, .1), 0 9px 16px -11px rgba(34, 66, 56, .65); --ct-mine-sh: 1px 2px 0 rgba(48, 86, 74, .1), 0 9px 16px -11px rgba(34, 66, 56, .65); --ct-lift: 0 10px 18px -14px rgba(34, 66, 56, .8);
+  --ct-av-sh: 0 0 0 2.5px #fffef8, 0 0 0 3.5px #9dbfb4, 0 5px 9px -4px rgba(34, 66, 56, .7); --ct-sheet-r: 10px 10px 0 0; --ct-tool: #e6f4e8; --ct-tool-2: #fff2bd; --ct-tool-sh: 0 2px 0 rgba(48, 86, 74, .14); --ct-top-sh: 0 2px 0 #e7e2cc, 0 4px 0 #fffef8, 0 5px 0 #cfd8c8, 0 16px 24px -18px rgba(34, 66, 56, .9);
+  --ct-rule: rgba(127, 178, 164, .34); --ct-tape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='16' viewBox='0 0 46 16' %3E%3Cpath d='M2 0h42l-1.5 2.700L45 5.300 43 8l2 2.700-2 2.600L44 16H2l1.5-2.700L1 10.700 3 8 1 5.300 3 2.700z' fill='%23f3b6a4' fill-opacity='.82'/%3E%3Cpath d='M8 16 18 0M20 16 30 0M32 16 42 0' stroke='%23fff' stroke-opacity='.4' stroke-width='4'/%3E%3C/svg%3E"); --ct-tape-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='16' viewBox='0 0 46 16' %3E%3Cpath d='M2 0h42l-1.5 2.700L45 5.300 43 8l2 2.700-2 2.600L44 16H2l1.5-2.700L1 10.700 3 8 1 5.300 3 2.700z' fill='%238fcfb2' fill-opacity='.82'/%3E%3Cpath d='M8 16 18 0M20 16 30 0M32 16 42 0' stroke='%23fff' stroke-opacity='.4' stroke-width='4'/%3E%3C/svg%3E");
+}
+:is(html.wk-night[data-ct="campus"], html.wk-night .ct-active.ct-campus) {
+  --ct-img: url(img/campus-np.webp); --ct-img-w: url(img/campus-nw.webp);
+  --ct-paper: #26483f; --ct-ink: #f6f8ee; --ct-edge: #b9cfc3; --ct-own: #f7e7a4; --ct-own-ink: #33300f; --ct-own-edge: #fff6cf;
+  --ct-acc: #ffe08a; --ct-on-acc: #26331f; --ct-bar: #5b3f28; --ct-bar-ink: #fff6e2; --ct-bar-love: #ffc2b2; --ct-field: #1c352f; --ct-field-ink: #f6f8ee; --ct-field-ln: #b9cfc3; --ct-focus: #ffe08a; --ct-wall: #23443d; --ct-wall-ink: #f4f7ea; --ct-chip: rgba(24, 48, 42, .86); --ct-date: transparent; --ct-date-ink: #ffe9a8;
+  --ct-ok: #aee6bd; --ct-bad: #ffbcae; --ct-their-sh: 0 10px 18px -12px rgba(4, 16, 12, .9); --ct-mine-sh: 0 10px 18px -12px rgba(4, 16, 12, .9); --ct-lift: 0 12px 20px -14px rgba(4, 16, 12, .9);
+  --ct-av-sh: 0 0 0 2px #23443d, 0 0 0 3.5px #dfe9df; --ct-dot: #5b3f28; --ct-tool: #315a4f; --ct-tool-2: #5a5a35; --ct-tool-sh: inset 0 0 0 1px rgba(220, 234, 224, .4); --ct-top-sh: inset 0 1px 0 #8f6844, inset 0 -3px 0 #452d1b, 0 14px 22px -16px #000;
+  --ct-rule: transparent; --ct-tape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='16' viewBox='0 0 46 16' %3E%3Cpath d='M2 0h42l-1.5 2.700L45 5.300 43 8l2 2.700-2 2.600L44 16H2l1.5-2.700L1 10.700 3 8 1 5.300 3 2.700z' fill='%23f3b6a4' fill-opacity='.6'/%3E%3Cpath d='M8 16 18 0M20 16 30 0M32 16 42 0' stroke='%23fff' stroke-opacity='.4' stroke-width='4'/%3E%3C/svg%3E"); --ct-tape-2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='46' height='16' viewBox='0 0 46 16' %3E%3Cpath d='M2 0h42l-1.5 2.700L45 5.300 43 8l2 2.700-2 2.600L44 16H2l1.5-2.700L1 10.700 3 8 1 5.300 3 2.700z' fill='%238fcfb2' fill-opacity='.6'/%3E%3Cpath d='M8 16 18 0M20 16 30 0M32 16 42 0' stroke='%23fff' stroke-opacity='.4' stroke-width='4'/%3E%3C/svg%3E");
+}
+.ct-active.ct-campus.ct-mini { --ct-img: url(img/campus-d-pv.webp); --ct-img-w: url(img/campus-d-pv.webp); }
+html.wk-night .ct-active.ct-campus.ct-mini { --ct-img: url(img/campus-n-pv.webp); --ct-img-w: url(img/campus-n-pv.webp); }
+/* 頂欄：索引卡／黑板的木框 */
+html body .cr-room.ct-campus:not(#ct) .cr-top { margin: 12px 10px 10px 22px !important; border-radius: 4px !important; border-color: color-mix(in srgb, var(--ct-edge) 70%, transparent) !important; background: linear-gradient(transparent calc(100% - 9px), rgba(222, 130, 130, .55) calc(100% - 9px) calc(100% - 8px), transparent calc(100% - 8px)), var(--ct-bar) !important; }
+html.wk-night body .cr-room.ct-campus:not(#ct) .cr-top { margin-left: 10px !important; border: 0 !important; background: repeating-linear-gradient(0deg, rgba(40, 22, 8, .14) 0 1px, transparent 1px 5px), linear-gradient(180deg, #6b4a30, #523722) !important; }
+html body .cr-room.ct-campus:not(#ct) .cr-top::before { content: ""; position: absolute; left: 50%; top: -9px; width: 46px; height: 16px; margin-left: -23px; pointer-events: none; background: var(--ct-tape-2) center / contain no-repeat; transform: rotate(-2deg); }
+html.wk-night body .cr-room.ct-campus:not(#ct) .cr-top::before { content: none; }
+html body .cr-room.ct-campus:not(#ct) .cr-who-n { font-size: 18px !important; font-weight: 500 !important; }
+/* 日期：黃色便利貼／粉筆底線 */
+html body .cr-room.ct-campus:not(#ct) .cr-div { align-self: flex-start !important; margin-left: 12px !important; padding: 6px 14px !important; font: 500 14px/18px var(--ct-title) !important; border-radius: 2px 2px 9px 2px !important; transform: rotate(-2deg); box-shadow: 0 8px 12px -9px rgba(74, 59, 12, .8); }
+html.wk-night body .cr-room.ct-campus:not(#ct) .cr-div { padding: 3px 4px 6px !important; box-shadow: none; border-radius: 0 !important; background: linear-gradient(90deg, transparent, #ffe9a8 6% 90%, transparent) 0 100% / 100% 2px no-repeat, var(--ct-chip) !important; }
+/* 對方：橫線紙條，組首貼一段紙膠帶；我：薄荷便利貼／黃色便利貼 */
+html body .cr-room.ct-campus:not([class*="ob-"]):not(#ct) .cr-their .xp-bub { background: repeating-linear-gradient(transparent 0 26px, var(--ct-rule) 26px 27px) 0 9px, var(--ct-paper) !important; }
+html body .cr-room.ct-campus:not([class*="ob-"]):not(#ct) .cr-their.g-first .xp-bub::before { content: ""; position: absolute; right: 10px; top: -9px; width: 46px; height: 16px; pointer-events: none; background: var(--ct-tape) center / contain no-repeat; transform: rotate(4deg); }
+html.wk-night body .cr-room.ct-campus:not([class*="ob-"]):not(#ct) .cr-their .xp-bub { border: 1.5px solid #dbe7dc !important; border-radius: 14px 12px 15px 11px / 12px 15px 11px 14px !important; }
+html.wk-night body .cr-room.ct-campus:not([class*="ob-"]):not(#ct) .cr-their.g-first .xp-bub::before { content: none; }
+html body .cr-room.ct-campus:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub { border-color: transparent !important; background: linear-gradient(rgba(22, 57, 47, .09), transparent 9px), var(--ct-own) !important; }
+html body .cr-room.ct-campus:not([class*="ob-"]):not(#ct) .cr-mine .xp-bub::after { content: ""; position: absolute; left: -1px; bottom: -1px; width: 14px; height: 14px; pointer-events: none; background: linear-gradient(225deg, color-mix(in srgb, var(--ct-own) 60%, #fff) 48%, color-mix(in srgb, var(--ct-own-ink) 32%, transparent) 50% 54%, transparent 56%); border-radius: 0 3px 0 0; }
+/* 輸入列：活頁上緣一排孔 */
+html body .cr-room.ct-campus:not(#ct) .cr-inbar { position: relative; padding-top: 12px !important; border-radius: 5px !important; border-color: color-mix(in srgb, var(--ct-edge) 80%, transparent) !important; background: radial-gradient(circle at 9px 5px, color-mix(in srgb, var(--ct-bar-ink) 34%, transparent) 2.4px, transparent 2.9px) 0 0 / 18px 100% repeat-x, var(--ct-bar) !important; box-shadow: var(--ct-lift) !important; }
+html.wk-night body .cr-room.ct-campus:not(#ct) .cr-inbar { padding-top: 6px !important; border: 0 !important; background: repeating-linear-gradient(0deg, rgba(40, 22, 8, .14) 0 1px, transparent 1px 5px), linear-gradient(180deg, #6b4a30, #4d331f) !important; box-shadow: inset 0 1px 0 #8f6844, var(--ct-lift) !important; }
+html body .cr-room.ct-campus:not(#ct) .cr-chip:nth-child(3n+2) { background: #fff3c4 !important; color: #453608 !important; }
+html.wk-night body .cr-room.ct-campus:not(#ct) .cr-chip:nth-child(3n+2) { background: #37503a !important; color: #ffeeb4 !important; }
+html body .cr-room.ct-campus:not(#ct) .xp-pic { --ct-pic-b: 6px solid #fffef8; --ct-pic-r: 2px; }
+@media (prefers-reduced-motion: no-preference) { .cr-room.ct-campus .cr-top { animation: ct-tab .25s ease-out; } }
+@keyframes ct-tab { from { transform: translateX(8px) rotate(1deg); opacity: .4; } }
