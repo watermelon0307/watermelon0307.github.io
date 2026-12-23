@@ -49,18 +49,20 @@ const OST_BUNDLE = ["os/OST.html", "os/ost-page.js", "os/ost-page.css", "os/skin
 // 裝置頁只探測捷徑是否存在。只在實際開過時保留捷徑頁的相依檔，不快取收件匣的 API。
 const SHORTCUTS_BUNDLE = ["os/Shortcuts.html", "os/shortcuts-page.js", "os/shortcuts.css", "os/skin/Shortcuts.css"];
 const SHORTCUTS_FILES = [...SHORTCUTS_BUNDLE, "yw-idn.js", "os/bridge.js", "os/bridge.css", "os/ai.css", "os/phone-theme.css"];
-// 主畫面文字天氣只需要 core。用過天氣瓶時另保留其資料層與 2D 模組，3D 資源仍按需載入。
+// 主畫面文字天氣只需要 core。用過天氣瓶時另保留其資料層與瓶身輪廓，3D 資源仍按需載入。
 const WEATHER_CORE = "os/weather-bottle/wb-core.js";
-const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottle/wb-shapes.js", "os/weather-bottle/wb-2d.js"];
+const WEATHER_CODE = ["os/weather-bottle/wb.js", WEATHER_CORE, "os/weather-bottle/wb-shapes.js"];
 // 這兩頁使用帶版本參數的實際網址。只在舊版已快取該入口時保留完整相依檔。
 const CONNECT_BUNDLE = [
   "os/Connect.html", "os/connect.css?v=20261223-safe1", "os/mcp.js?v=20261222-mobile2",
   "os/mcp-cards.js?v=20261215-flow3", "os/didi.js?v=20261216-mobile1",
-  "os/connect-mobile.js?v=20261222-mobile2", "os/connect.js?v=20261223-mobile3"
+  "os/connect-mobile.js?v=20261222-mobile2", "os/connect-rest.js", "os/rest-tools.mjs", "os/connect.js?v=20261223-mobile3"
 ];
 const IDENTITY_BUNDLE = ["os/Identity.html", "os/identity.css?v=20261207b", "os/identity.js?v=20261208a"];
 // 工作空間的專用檔只保留給用過的人。待辦由設定共用，心情、相簿統計各有自己的相依檔。
 const WIDGET_BUNDLE = ["os/Widgets.html", "os/widgets/view.mjs", "os/widgets/cards.mjs", "os/widgets/panel.css", "os/widgets/strings.mjs"];
+// 鎖屏預設關閉：只替打開過設定頁的人保留。開著鎖屏的人沒網路時也要能照常解鎖。
+const LOCK_BUNDLE = ["os/LockScreen.html", "os/lock-screen.js", "os/lock-screen.css", "os/lock-setup.js", "os/lock-setup.css"];
 const WORKSPACE_BUNDLE = ["os/Workspace.html", "os/workspace.js", "os/workspace.css", "os/skin/Workspace.css"];
 // 跑團、電台與遊戲共用的模組只在 SHELL_LIST 列一次，仍按個別入口保留。
 const SHARED_LIVE = "os/shared/live.mjs";
@@ -76,23 +78,23 @@ const CASE_BUNDLE=["os/Casebook.html","os/casebook/app.mjs","os/casebook/art.mjs
 const SDK_BUNDLE=["os/Developer.html","yw-release.js","os/market-api.js","os/developer/editions.mjs","os/developer/keys.mjs","os/developer/handoff.mjs",
   "os/developer/app.mjs","os/developer/player.mjs","os/developer/example.mjs",
   "os/developer/strings.mjs","os/developer/styles.css","os/myapps.js","os/MyApp.html","os/myapp.js","os/applab.css","os/skin/MyApp.css",
-  "os/AppLab.html","os/applab.js","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
+  "os/AppLab.html","os/applab.js","os/lab-run.js","os/lab-run.css","os/applab-tpl.js","os/ai-maker.js","os/skin/AppLab.css"];
 const SDK_PLAYER_COPIES = [
   ["os/MyApp.html",2463,"0b3201168a749c0aaa87012c0d03f0194954a360a7e53b87b6ee7acaa6b0453b"],
   ["os/myapp.js",3937,"396ede74cf2e082c4bd26d0a43723dfd655beb3278084d881f4cbfe6ae98f420"],
-  ["os/myapps.js",21245,"692e6c0d28cfab31e1feeb7f245eec133d28a61fefbde6af9bcb4060f4c7ced4"],
+  ["os/myapps.js",21870,"af93a52dbbf572ef1129519ad99906f781544d010b0ec9a7c5c423b06d7e73b7"],
   ["os/applab.css",9006,"ef9143fb02744e0d078fdc228262f61f204c05163d64277e70dd59a684d2aac1"],
   ["os/skin/MyApp.css",293,"0127a76e56713f4a6a6d6e560bd09615666946572b5a0e6502cc8a3e24eb1a2f"],
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"dabd836efd167578e78d6773157751512ac5139981a9708b20bde0bae4715197"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",124781,"6c2f0dd59805c2a912bbe934650c4047645ab4fca3a7f3cff455c57ad6da81da"],
+  ["os/bridge.js",130148,"c398d02e73b36baa2588e45cd6589f3da2245f172d0545945a6c4374aec00ec4"],
   ["os/bridge.css",27364,"3ab940ef0928301523327e9c9f50e0f6331b2492aa2a91cad3ce2361d2cef01d"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",233592,"45645ec99517af6d037b419714df5a13f0af1a69394c66e339dfb29bfed7fc81"],
-  ["yw-idn.js",33825,"0f33fc3dd29806947be404ad9031bdad61bd8bfe72dbf4ff91f5c2efe136a9a6"],
+  ["os/i18n.js",256531,"deb390583dc8920b23295ba30820ae216110af25896d17cb16bcb1b68b0611cd"],
+  ["yw-idn.js",34021,"551dfd7acd428e9c4b9b9f5d1d2ac183c21c0fbe4856ebf4cd8c93c58bc6ea64"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
   ["os/developer/app.mjs",23664,"84dd59ad8b4138c81c5d430c93d6386fbca0071b06d6e8c99d0c92637a01fa0b"],
@@ -143,6 +145,10 @@ const COAST_3D=["os/city/street.mjs","os/city/miniature.mjs","os/city/districts.
 const VOYAGE_BUNDLE=["os/Voyage.html","os/voyage/app.mjs","os/voyage/views.mjs","os/voyage/art.mjs",
   "os/voyage/home.mjs","os/voyage/voyage.css",...VOYAGE_NOTES,...COAST_MAP];
 // Preserve the W3D dependencies only for a previous 3D preview.
+// 旅行（os/Travel.html）：打開過才留；地圖資料用到才載，不進啟動清單
+const TRAVEL_BUNDLE=["os/Travel.html","os/travel-steps.js","os/travel/app.mjs","os/travel/cx.mjs","os/travel/store.mjs","os/travel/engine.mjs","os/travel/ai.mjs",
+  "os/travel/trips.mjs","os/travel/steps.mjs","os/travel/from-wander.mjs","os/travel/card.mjs","os/travel/geo.mjs","os/travel/styles.mjs","os/travel/globe.mjs","os/travel/map.mjs",
+  "os/travel/land-110.mjs","os/travel/land-50.mjs","os/travel/places.mjs","os/travel/travel.css"];
 const VOYAGE_3D=["os/voyage/room3d.mjs","os/w3d.js","os/w3d-light.js"];
 const PLAY_BUNDLE = ["os/Play.html", "os/play/app.mjs", "os/play/session.mjs", "os/play/views.mjs",
   "os/play/art.mjs", "os/play/game.mjs", "os/play/kitchen.mjs", "os/play/kitchen-view.mjs", "os/play/strings.mjs", "os/play/styles.css", "os/play/valley.svg"];
@@ -157,7 +163,9 @@ const SHARED_UI = ["os/shared/markup.mjs", "os/shared/uuid.mjs"];
 const KNOWLEDGE_BUNDLE = ["os/Knowledge.html","os/knowledge/app.mjs","os/knowledge/art.mjs","os/knowledge/core.mjs",
   "os/knowledge/document.mjs","os/knowledge/graph.mjs","os/knowledge/search.mjs","os/knowledge/sources.mjs",
   "os/knowledge/strings.mjs","os/knowledge/styles.css","os/knowledge/views.mjs"];
-const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", ...SHARED_UI];
+const FILES_BUNDLE = ["os/Files.html", "os/files.mjs", "os/files.css", "os/work-files.js", "os/work-files.css", ...SHARED_UI];
+// 用過 GitHub 頁的人離線也打得開（看得到帶進來的倉庫與改動數）；GitHub 的回應從不進快取。
+const GITHUB_BUNDLE = ["os/GitHub.html", "os/github.mjs", "os/github-api.js", "os/github-files.mjs", "os/github.css"];
 // Retain the editor and file paths for a previously visited dressing room
 // or theater. Only a prior renderer download opts into its heavy runtime.
 const STAGE_BUNDLE=["os/Stage.html","os/stage/app.mjs","os/stage/cast.mjs","os/stage/media.mjs",
@@ -181,8 +189,15 @@ const TABLE_BUNDLE = [
 ];
 const TRPG_BUNDLE = ["os/TrpgClub.html", "os/trpg.css", "os/trpg.js", "os/trpg-modules.js",
   "os/trpg-rules.js", "os/trpg-gm.js", "os/trpg-scenes.js"];
+// 禮物商城：打開那一頁、或在聊天與通話裡按「送禮物」才載，不進安裝清單
+const GIFTS_BUNDLE = ["os/Gifts.html", "os/gifts.css", "os/gifts.js", "yw-gifts-live.js"];
 // Only migrate the weekly editor for people who opened TA's schedule.
+// 琴譜（TA 寫的鋼琴小品）：打開過才留著，不放進第一次安裝的清單
+const NOCTURNE_BUNDLE = ["os/Nocturne.html", "os/nocturne.css", "os/nocturne.js", "os/nocturne-staff.js", "os/nocturne-page.js"];
+// 一起看書：同樣打開過才留著
+const READ_BUNDLE = ["os/Read.html", "os/read-side.js", "os/read-side.css", "os/skin/Read.css"];
 const SCHEDULE_BUNDLE = ["os/Schedule.html", "os/schedule.css?v=20261221impact", "os/schedule.js?v=20261221impact", "os/schedule-week.mjs", "os/skin/Schedule.css"];
+const MEMFILE_BUNDLE = ["os/MemFile.html", "os/memfile.css", "os/memfile.js"];   // 記憶檔案（聊天室的確認卡、記憶館、聊天設定進來）
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261221topic", "os/lifefile.js?v=20261221find", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
 const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261221grant", "os/dream.js?v=20261221grant", "os/dream-sharing.mjs", "os/skin/Dream.css"];
@@ -194,7 +209,7 @@ const ANGEL_BUNDLE = [
   "os/air/carry.mjs", "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs","os/air/offline-story.mjs","os/air/original.mjs",
   "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
   "os/angel/an-club.js?v=20261222myday", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs","os/angel/partners.mjs", "os/angel/relay.mjs", "os/angel/relay-engine.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/angel/an-fm.js?v=20261221dial",
-  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit"
+  "os/angel/an-space.js?v=20261223works", "os/angel/an-works.js", "os/angel/an-works.css", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit"
 ];
 // 聊天朗讀和 ANGEL FM 共用外殼的播放程式。用過其中一個入口時，
 // 換版前就要備好程式，不能等到下次連網。音檔及角色資料不在此清單。
@@ -263,7 +278,9 @@ const ACADEMY_LESSONS = new Set(ACADEMY_COPIES.map(row=>row[0]));
 // The notebook is usable offline with text and navigation alone. Do not
 // require the optional 3D runtime for reviewing or deleting a correction.
 const MEMORY_BUNDLE = ["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"];
-const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/finder/group.mjs","os/skin/Group.css"];
+const GROUP_BUNDLE = ["os/Group.html","os/group.css","os/group.js","os/group-info.js","os/group-call-card.js","os/finder/group.mjs","os/skin/Group.css"];
+// 群通話：第一次從群聊右上角打開才下載，不放進啟動清單
+const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call.js","os/group-call.mjs"];
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
@@ -332,14 +349,15 @@ const APP_REOPEN = [
   ...MOBILE_BUNDLES,
   [...LINK_BUNDLE, SHARED_REVIEW],
   [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js"],
-  [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js","os/chat-files.js","os/chat-files.css"],
+  [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js","os/chat-files.js","os/chat-files.css","os/chat-docs.js"],
   [...ACADEMY_BUNDLE,...SHARED_UI], ...ACADEMY_COPIES.map(([path])=>[path]),
   [...FLOW_BUNDLE, "os/mcp.js?v=20261222-mobile2"], FLOW_RUNNER,
   THEME_READER,WALLPAPER_FILES,[...new Set([...THEME_FILES,...THEME_READER,...WALLPAPER_FILES])],
   OST_BUNDLE, SHORTCUTS_BUNDLE, [...NOTES_BUNDLE, ...NOTE_REVIEW, SHARED_REVIEW, "os/notes/book.mjs"], [...WORLD_BUNDLE, "os/favorites.js"], [...ALBUM_BUNDLE, "os/favorites.js", "os/image-memory.js"], CONNECT_BUNDLE, IDENTITY_BUNDLE,
   [...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js", ...FILES_BUNDLE],
   [...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
-  [...WIDGET_BUNDLE, "os/shared/markup.mjs"],
+  [...GITHUB_BUNDLE, ...FILES_BUNDLE, "os/mcp-vault.js"],
+  [...WIDGET_BUNDLE, "os/shared/markup.mjs"], LOCK_BUNDLE,
   [...PLAY_BUNDLE, ...SHARED_UI, SHARED_LIVE],
   [...KNOWLEDGE_BUNDLE, ...SHARED_UI, SHARED_REVIEW],
   [...CASE_BUNDLE, ...SHARED_UI, SHARED_LIVE, SHARED_ROOM, SHARED_REVIEW],
@@ -351,6 +369,7 @@ const APP_REOPEN = [
   [...FESTIVAL_BUNDLE, ...SHARED_UI, SHARED_LIVE, "os/air/music.mjs","os/air/program.mjs","os/air/session.mjs",
     "os/stage/cast.mjs","os/stage/media.mjs",...STAGE_CUES],
   [...VOYAGE_BUNDLE, ...SHARED_UI, ...DREAM_BUNDLE, "os/album-store.js", "os/rating.js"],
+  [...TRAVEL_BUNDLE, "os/shared/markup.mjs", "os/album-store.js"],
   [...COAST_TEAM, SHARED_LIVE, SHARED_ROOM],
   [...COAST_3D, "vendor/three/three.min.js"],
   [...VOYAGE_3D, "os/w3d-gpu.js", "vendor/three/three.min.js"],
@@ -361,8 +380,8 @@ const APP_REOPEN = [
   VIEWER_BUNDLE,
   // Upgrading a previously opened ANGEL also keeps its receipt entry in
   // Workspace usable immediately offline, without preloading either app on first install.
-  [...ANGEL_BUNDLE,VOICE_OUTPUT,"os/air/music.mjs","os/shared/uuid.mjs",...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js"],
-  SCHEDULE_BUNDLE, LIFE_BUNDLE, TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js",...VOYAGE_NOTES]
+  [...ANGEL_BUNDLE,"os/myapps.js",VOICE_OUTPUT,"os/air/music.mjs","os/shared/uuid.mjs",...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js"],
+  NOCTURNE_BUNDLE, READ_BUNDLE, SCHEDULE_BUNDLE, GIFTS_BUNDLE, LIFE_BUNDLE, MEMFILE_BUNDLE, [...GROUPCALL_BUNDLE,"os/chat-err.js","os/chat-err.css","os/group-turns.mjs"], TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js",...VOYAGE_NOTES]
 ];
 // 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
 // 回覆版本等功能。第一個檔案是各組的入口，舊版已存過才保留這組。
@@ -370,11 +389,13 @@ const APP_REOPEN = [
 const CHAT_REOPEN = [
   ["os/chat-tidy.js", "os/chat-tidy.css"],
   ["os/chat-channels.js", "os/chat-channels.css"],
+  ["os/chat-travel.js", "os/travel-steps.js"],
   ["os/chat-more.js", "os/chat-more.css"],
-  ["os/chat-files.js", "os/chat-files.css"],
+  ["os/chat-files.js", "os/chat-files.css", "os/chat-docs.js"],
   ["os/chat-forms.js", "os/chat-forms.css"],
   ["os/chat-real.js", "os/mood-store.js", "os/state-engine.js"],
   ["os/chat-call.js", "os/chat-call.css"],
+  ["os/chat-gift.js", "os/chat-gift.css"],
   ["os/chat-voice.js", "os/chat-voice.css", "os/voice-skin.js", "os/voice-skin.css", VOICE_OUTPUT],
   ["os/chat-whisper.js"],
   ["os/chat-topics.js"],
@@ -433,19 +454,19 @@ const SHELL_LIST = [
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
   ...NOTES_BUNDLE, ...NOTE_REVIEW, ...ALBUM_BUNDLE, ...GROUP_BUNDLE, ...MEMORY_BUNDLE,
   "os/chat-err.js", "os/home-chat.js", "yw-chat-sync.js", "yw-gift.js", "yw-call-avatar.js", "os/char-alts.js", "os/char-gone.js",
-  "os/dream-store.js", "os/ledger-agent.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js",
-  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-more.css", "os/chat-more.js", "os/chat-files.css", "os/chat-files.js",
-  "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-visit.css", "os/chat-visit.js",
+  "os/dream-store.js", "os/ledger-agent.js", "os/music-shelf.js", "os/music-ta.js", "os/meituan-agent.js", "os/shop-agent.js", "os/snoop.js", "os/ws-tools.js",
+  "os/chat-err.css", "os/chat-call.css", "os/chat-call.js", "os/chat-gift.css", "os/chat-gift.js", "os/chat-more.css", "os/chat-more.js", "os/chat-files.css", "os/chat-files.js", "os/chat-docs.js",
+  "os/chat-channels.css", "os/chat-channels.js", "os/chat-sing.css", "os/chat-sing.js", "os/chat-tidy.css", "os/chat-tidy.js", "os/chat-travel.js", "os/chat-visit.css", "os/chat-visit.js",
   "os/chat-whisper.js", "os/lumina/lumina-icon-256.webp", "os/me-avatar.js", "os/sing-client.js",
   "os/voice-skin.css", "os/voice-skin.js", "os/wx-manage.js",
-  "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
+  "yw-idn.js", "yw-composer.js", "os/moments-stories.js", "os/moments-feed.js", "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "os/i18n.js", "os/chat-locale.css", "os/chat-search.js", "os/language-prefs.js", "yw-nl.js", "yw-tone.js", "yw-mind.js", "yw-memfile.js", "yw-pay-ask.js", "yw-persona.js", "yw-shadow.js", "yw-timelab.js", "yw-lock.js", "yw-voice-api.js", "yw-singlab-api.js", "yw-cover-api.js", "yw-relay.js", "yw-websearch.js",
   "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "os/group-turns.mjs", "os/chat-search-index.mjs", "os/chat-search-worker.js",
   "neon-upgrade.css", "neon-rpg.css", "neon-iso25d.css", "neon-galgame.css", "yw-closet.css", "yw-discover.css", "yowen-id.css", "yw-audio.css", "yw-sing.css",
   "yw-music-companion.css", "yw-call-monitor.css", "yw-call-l2d.css", "yw-theme-tokens.css", "yw-visual.css", "yw-cohab.css", "yw-native.css",
-  "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs",
+  "neon-upgrade.js", "neon-rpg.js", "neon-iso25d.js", "neon-galgame.js", "yw-closet.js", "yowen-auth-config.js", "yowen-supabase.js", "yowen-id.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs",
   "yw-diag.js", "yw-official.js", "yw-cores.js", "yw-ads-config.js", "yw-ads.js", "yw-notice.js", "yw-visit.js", "yw-profile-sync.js", "yw-phone-tools.js", "yw-len.js", "yw-hans.js", "yw-music-account.js", "yw-ncm.js", "yw-audio.js", "yw-sing.js",
-  "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "yw-call-monitor.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-voice-form.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
-  "yw-city3d-guard.js", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-percept-collect.js", "yw-device-web.js", "yw-device-iphone.js",
+  "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "yw-call-monitor.js", "yw-call-extras.css", "yw-call-extras.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-voice-form.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
+  "yw-city3d-guard.js", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-percept-collect.js", "os/bluetooth.js", "yw-device-web.js", "yw-device-iphone.js",
   "yw-device-android.js", "yw-device-ios.js", "warmth-os.css", "warmth-os.js", "yw-tutorial.js", "yw-tutorial.css", "yw-share.js", "os/tutorial.json", "vendor/supabase-js.2.119.2.js",
   "design-system/theme-index.json", "design-system/desktop.css",
   "theme-studio/bootstrap.mjs", "theme-studio/studio.mjs", "theme-studio/token-preview.mjs", "theme-studio/core.mjs", "theme-studio/glass-runtime.mjs", "theme-studio/persistence.mjs",
@@ -453,7 +474,7 @@ const SHELL_LIST = [
   "theme-studio/materials/webgl-renderer.mjs", "theme-studio/materials/scheduler.mjs", "theme-studio/materials/quality.mjs", "theme-studio/materials/svg-adapter.mjs",
   "theme-studio/materials/shaders.mjs", ...WALLPAPER_FILES, "theme-studio/studio.css",
   "theme-studio/art-editor.mjs", "theme-studio/art-panels.mjs", "theme-studio/art-strings.mjs", "theme-studio/art.css",
-  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
+  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
   // 開場（App 裡的那一份）
   "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261216a", "os/crystal-boot.js?v=20261216a",
   // 主畫面
@@ -467,20 +488,20 @@ const SHELL_LIST = [
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
   ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
-  "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
+  "os/icons.js", "os/adapters.js", "os/letter-box.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
-  "os/Main.dc.html", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["scene","chapel","custard","pocket","soda"].map(id => "os/chat-styles/" + id + ".css"), "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
-  "os/chat-menu.css", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
-  "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
+  "os/Main.dc.html", "os/look-kit.js", "os/chat-look.js", "os/chat-cover.js", "os/chat-look.css", "os/bubble-shapes.js", "os/bubble-shapes.css", "os/character-theme.js", "os/character-theme.css", "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["scene","chapel","custard","pocket","soda","riso","ribbon","tide","syrup","onyx"].map(id => "os/chat-styles/" + id + ".css"), "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
+  "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js", "os/ocr.js",
+  "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/chat-memfile.js", "os/chat-memfile.css", "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
   ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS,
   ...CASE_BUNDLE, SHARED_ROOM, SHARED_REVIEW,
-  ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...VOYAGE_3D, ...COAST_3D, ...COAST_TEAM,
-  ...MOBILE_PATHS, ...WIDGET_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
-  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...SCHEDULE_BUNDLE, ...LIFE_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
+  ...KNOWLEDGE_BUNDLE, ...ISLES_BUNDLE, ...ISLES_3D, ...ISLES_MUSIC, ...SDK_BUNDLE, ...QUILL_BUNDLE, ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...VOYAGE_BUNDLE, ...TRAVEL_BUNDLE, ...VOYAGE_3D, ...COAST_3D, ...COAST_TEAM,
+  ...MOBILE_PATHS, ...WIDGET_BUNDLE, ...LOCK_BUNDLE, ...PLAY_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...GITHUB_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
+  ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js", "os/mood-store.js",
@@ -488,7 +509,7 @@ const SHELL_LIST = [
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
   "os/diary-vault.js", "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js", "os/ime/hw-worker.js",
   ...FLOW_BUNDLE, "os/mcp-vault.js",
-  ...IDENTITY_BUNDLE, ...CONNECT_BUNDLE, "os/didi.js", "os/connect-mobile.js", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
+  ...IDENTITY_BUNDLE, ...CONNECT_BUNDLE, "os/didi.js", "os/connect-mobile.js", "os/connect.css", "os/connect.js", "os/mcp.js", "os/mcp-cards.js", "os/mcp-agent.js", "os/cline.example.json", "os/music-src.js", "os/music-feel.js", "os/music-local.js", "os/music-net.js", "os/music-spotify.js", "os/douyin-together.js", "os/MCP.html",   // 萬物互聯（MCP 工作台；MCP.html 只剩轉址）
   "os/Creator.html", "os/creator.css", "os/creator.js", "os/market-settle.js",   // 創作者收益（創作者商城分潤）
   // 個人頁的徽章（新人見面禮送的紀念徽章）
   "os/badge.js",
@@ -505,12 +526,12 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (FLOW_BUNDLE.includes(path)) return false;
   if (NOTE_REVIEW.includes(path) || CASE_BUNDLE.includes(path) || path===SHARED_ROOM || path===SHARED_REVIEW || KNOWLEDGE_BUNDLE.includes(path)) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
-  if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
-  if (LINK_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
-  if (WIDGET_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path)) return false;
+  if (ISLES_MUSIC.includes(path) || ISLES_BUNDLE.includes(path) || ISLES_3D.includes(path) || SDK_BUNDLE.includes(path) || QUILL_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || VOYAGE_BUNDLE.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || VOYAGE_3D.includes(path) || COAST_3D.includes(path) || COAST_TEAM.includes(path)) return false;
+  if (LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
+  if (WIDGET_BUNDLE.includes(path) || LOCK_BUNDLE.includes(path) || PLAY_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path) || GITHUB_BUNDLE.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
   if (ALBUM_BUNDLE.includes(path) || IDENTITY_BUNDLE.includes(path) || CONNECT_BUNDLE.includes(path) ||
-      SCHEDULE_BUNDLE.includes(path) || TA_PHONE_BUNDLE.includes(path) || CLOCK_BUNDLE.includes(path) || DREAM_BUNDLE.includes(path)) return false;
+      NOCTURNE_BUNDLE.includes(path) || READ_BUNDLE.includes(path) || SCHEDULE_BUNDLE.includes(path) || GIFTS_BUNDLE.includes(path) || TA_PHONE_BUNDLE.includes(path) || CLOCK_BUNDLE.includes(path) || DREAM_BUNDLE.includes(path)) return false;
   if (path.startsWith("theme-studio/")) return path === "theme-studio/bootstrap.mjs";
   return !path.startsWith("os/manor/") && !path.startsWith("vendor/three/") &&
     path !== "os/w3d-gpu.js" && path !== "os/Manor.html" && path !== "os/Atlas.html";
@@ -545,8 +566,8 @@ const PUBLIC_COPIES = [
   ["os/dream-wall/valentine-live.webp",8650,"3e5a348a96ccdc3d43fe791af981c4497890d03540058ea59e5d194a5097ff91"],
   ["vendor/three/three.min.js",760677,"ae1b0ea208fcc43cfd26264765b8f723c33064fcda3ad8bd51c2720af3d8450e","weather"],
   ["os/weather-bottle/wb-3d-glsl.js",25513,"928b55f6114792424b94b8791411191771c340934efa950370f8bd0c2cdf8398","weather"],
-  ["os/weather-bottle/wb-3d-parts.js",30119,"c61bb86408c4f7c18fa7cbdca530da741f3fa178940ef8fc6a510d9f0dd45fb7","weather"],
-  ["os/weather-bottle/wb-3d.js",35163,"571bcd207fb2d86719afba620ad08812c05aaea9395d04aac9e46d1997d9c6f3","weather"]
+  ["os/weather-bottle/wb-3d-parts.js",30165,"5ce90868cb74300465a7af1c3005956be98b035a36b00dad8741100afa1e464d","weather"],
+  ["os/weather-bottle/wb-3d.js",35667,"dee77b730499b9d9fbeefb4f93ffea56c023d84c8179d6c27a227976b0973db7","weather"]
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
@@ -559,19 +580,19 @@ const STARTUP_COPIES = [
   ["os/fx.css",4018,"d6114bb96e80d82d7f4d9b045dfcac610251f50165820ebc34088cf9443a43dd"],
   ["os/fx.js",23175,"a5819ad65650423dd9f813121e047ca8d4d0076c3528718cd96a5ecb866b8a1a"],
   ["os/vn.css",65414,"643c58712a458e549fae87cef0fa7dffbe28232e937ed83426bca9ae62032dce"],
-  ["os/tutorial.json",24335,"d95dbb6db1fdfa4247abdc068bf66e7bfe66ac514a3582bdcfec3a42785c5657"],
+  ["os/tutorial.json",25082,"17e64a55d510ee84c3b31e356407ec4485dd452c0f1e59df402e061162eae6cb"],
   ["yw-hans.js",38638,"db9d251f44eb5e42784d6040fddd961a2c0d91c49de5874174d88e42fe50be83"],
   ["os/chat-sing.css",11638,"60ec1638311ee3b8701c01d310c765a4b991c9df91f38746ae40ec9cfddadf4e"],
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
   ["os/sing-client.js",11604,"e84a8e5dbc6ad60dfe37138853013a2cbb337835a8a89a2671ac4c5a0c74f938"],
   ["yw-audio.css",14354,"f705bd46eeba6b24d2fd4b7c2010fe867012c46cf1552fde94caea59c0312ced"],
-  ["yw-audio.js",45621,"cd274ca422ee735316ddeb75afd79ce95d29ab26d0122b613c04c2972a68462b"],
+  ["yw-audio.js",46042,"da0b9ad483cf4fcbf7d324ce745ecc6a040d98296ea40f4d814e8cb070423f3e"],
   ["yw-call-avatar.js",17166,"8f0f7d30a6789d851fe36c15e50039736ecb635c001d84fed5481dc2b10f5307"],
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
-  ["yw-call-monitor.css",15137,"1b37f0f1b35dfda3079e8d1a0e175121c510045b4ed10c32169dda4d3cbbbd7b"],
-  ["yw-call-monitor.js",99734,"5efc7482dc25d8f911c2f171b53d801a0bb363f0fbd94f7581696003588fd4bf"],
-  ["yw-call-turn.js",24799,"9c331ff8a08091115f43e575983a5b840f0faf2ec013d75869ad0692b61f17b1"],
+  ["yw-call-monitor.css",15392,"73072d15fcd4335978b86cf59e5bd99e2af70d7e58c6023d53797b5771f0c8bd"],
+  ["yw-call-monitor.js",102814,"8e84b5499850d96dcd4492f5613d8ac02f2a4f3a57c31eeee29c9f0a46eb0192"],
+  ["yw-call-turn.js",25538,"db4a59e7e69b346330e48bd29cdcd47971e9e5ff023fca37c0cb1c66a2b484f7"],
   ["yw-say.js",33508,"7683aa90b7c12dd20f24e7f730eb1b320daf6223028721c70cca7749cce0827d"],
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",92725,"56afdf89e4b7dc22d2096f90fb1eda55a7fe294d59ef06b98764b7ba1f580ff2"],
@@ -586,10 +607,10 @@ const STARTUP_COPIES = [
   ["os/fonts/jost-400.woff2",9404,"f94cffda16515fbb1667a2662d6b46f5610a942fd02fe88d67ff98f776288962"],
   ["os/fonts/jost-500.woff2",10476,"98dce4f076fe71a123a7cd44470e6f05e969cb6d7c9b2717766ad103e3597297"],
   ["os/badge.js",7236,"a4de7078e15a8a14d75f86e1288b7e417f407ea0768b4faa816275bbfa53b05c"],
-  ["os/bond.js",39551,"4ca740c7772d038d60052155763bfe7e0466a94bf9cb039576c047c771b1e6e7"],
+  ["os/bond.js",39573,"40c56bdf869570c368d21a8f927c4a3cc990d463db92a021c2f26702c359b023"],
   ["os/char-alts.js",33241,"2fa9a57c4c9e7e72a2f6923abd0fd48c08422da54c5a546120f20a11731821d9"],
-  ["os/char-gone.js",10589,"e241e3c17f28eeac560f9e26fcdeedd528fc2905b85f3dc971db88021f3ce7ce"],
-  ["os/chat-vfx.js",11957,"73703900b391ccf3e9dc27e3bae5f7098c391fbd730cb8e66c5e8fd71487ed15"],
+  ["os/char-gone.js",11982,"46afc088f71fd6bdc9a55c63f6fd7cb5bacdea7cc23b22f2935273c0d087bc2d"],
+  ["os/chat-vfx.js",12743,"49084048263ddd6b9934935eb7bc7c4d5f3d9473258d097022037aa30a31da77"],
   ["os/chat-visit.css",10857,"ad9fa8ab7f3d0b19b7a03a4419adcadb8f51e5c9887ec80ab1d732e6e18669c0"],
   ["os/chat-visit.js",10588,"45ee16580d182ab94cfdbfb08df94cf1fbf04a0fb54b9ffc04aa659ff9818bd9"],
   ["os/douyin-together.js",67150,"4e935cd832e5933ef0b725577cf7a8f693385d15d272c1d68f1c7510c2823bb6"],
@@ -604,11 +625,11 @@ const STARTUP_COPIES = [
   ["os/pet.js",46823,"8f1c7906d86080394848b23fa505f0bfd6abd9c00b71ef41f9f386897aed5c4e"],
   ["os/pinch-view.js",11840,"addbd8dda3e2bef5fc0921c0d3b91975fcf2a5db9bc506d048e7491f205ed491"],
   ["os/screen-chat.js",3040,"9a559bd62e95dba4025cf36ba284b621261be5db9218ee1322d5f7edadce303f"],
-  ["os/shop-agent.js",38081,"52c29c04a806f40fb2d6c793bedf9aeae54093f004496363133b7e11f3d6bd8e"],
+  ["os/shop-agent.js",38485,"98c5182841357a12532e5e4efe4913a32eb0566e0c221c83ec2296eff936114f"],
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
   ["os/stk-plus.js",86812,"a0a93d908a6fc70f076f70dee93a77a81b30a16e751d02bd0d9af5ee434d395a"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
-  ["os/vn.js",232541,"f4a765ad7fb1d2717661689510c439105dd1d0efe1cd26f9eb8384440621434f"],
+  ["os/vn.js",232798,"22b4c12687cfe7500464925a8a23718785faca3a1f15855d9ad0b09e93135598"],
   ["os/write-style.css",6704,"de31b313f4910afcfb2801291c6edc3f6a70204b997449248ebfa0c9a6ebf918"],
   ["os/write-style.js",33503,"26dc3130125ffdbf10a0da9f32604292d82f4dd9a1b8860d4c6808bcf70f38f9"],
   ["os/wx-liquid.css",16063,"410fef60cc4c1e17e2cd3e4c2905583cb4d119839ffcc62e4adc77fb14343e04"],
@@ -616,7 +637,7 @@ const STARTUP_COPIES = [
   ["os/wx-manage.js",25090,"f927380bb1ceaebf8d279cca4268dd41a795f506e76469da4f2c9c1646be2def"],
   ["os/wx-themes.js",64544,"8bd5d2caa466680dbd72c462911bce293aabfdd3956224da10828498edcd7f39"],
   ["os/wx.css",41861,"bf9f1f7f4c42a47bd689ed85fbdb8cbcc1053045d97f57d581c460a16fa2a567"],
-  ["os/wx.js",83280,"78b5b8739209298ce5d2a4f695f04e4a651595e7451fb45a86cf140ad05a7615"],
+  ["os/wx.js",83586,"bfd77ea0af51d91b170c141f5f6b2284c59a8ae070454a3e3dcf712dc376b823"],
   ["neon-galgame.css",7762,"da2c81878d676dfcdfafbdb99fd6339a4d2968a9b478d1ae606d4b7f123f2523"],
   ["neon-galgame.js",12527,"9e6d9c03843018e2346300cca5079cc85fadd04cd63e0cfad63e03c85521aa7f"],
   ["neon-iso25d.css",2888,"b547a98c89b1c8668c7947e5c83a1c84289fc8b6c95e295ff2ef8891fda82e91"],
@@ -635,12 +656,12 @@ const STARTUP_COPIES = [
   ["yw-cohab.css",43213,"39f7188af56e758aae8c7a8ec66d8faf3fb75b2497483b76c07e0c1baf710955"],
   ["yw-cohab.js",52979,"f65190e2d2b3ed49585efab66e57696ee890d1679cbe4b63b2578d9341a54317"],
   ["yw-cover-api.js",3344,"fb875dff272a1dc80a9d645974f1173aea6ecdccd16da2ed804a9ef23355e800"],
-  ["yw-diag.js",10245,"2b6587ab784f707f8d4d521a7e22029576d3aac2c8cde43fc0c161ff6ddc2c34"],
+  ["yw-diag.js",10252,"f2f3b013cb16843921d14023b5e2183f3aca0ac79c1e43194a90e0b18fc8a612"],
   ["yw-discover.css",1202,"9513b1a83dd0f56e84b9fc2c09373752830f7ae0a22df372a678c323d38bdcbf"],
   ["yw-discover.js",3520,"8186ad90b5962b25ab5d0cb806e4ece6080e7612b5ec0e54ec63918928313a99"],
   ["yw-gift.js",10213,"ecc706ca5ad1ba61d14e829a5e44c26faeae5425be0539fb7edf31e589946be5"],
-  ["yw-listen-log.js",7530,"153a27aa1ae3c9831bd15d357cef8e22b36690bf9d97d6768503885d3757207f"],
-  ["yw-moss-live.js",29816,"e1379c09b4583dedd52ba61891bbcc4691e3121e8505b9ef1209c1c4be7255ee"],
+  ["yw-listen-log.js",7978,"5f85277a4b0b7c8596e17be7053444d362a2843da19e7e3e711a7e17fa10bd4f"],
+  ["yw-moss-live.js",30065,"4cf0ba785d96b8b36a4bfdb38ed862008c1770743dab0b692863cbce1f5b8b7c"],
   ["yw-music-account.js",6355,"afedc9e39dcc49c32b878faefe5af3a459eba9e2ec3b920b5a64275612c2ef8b"],
   ["yw-music-companion.css",3882,"e2c9e388fd957db039efdc4115a839eebff28256c3ef62c4e18b462ba78000ea"],
   ["yw-music-companion.js",17462,"f1b9c8ed9c27f40fdbfc261c22f99173e2fafcef7647f016cf6c1920f3c3f19a"],
@@ -655,7 +676,7 @@ const STARTUP_COPIES = [
   ["yw-timelab.js",69220,"4f5e8cd26e6884e5486464544c42ec6802fbd1bf0f43f0ee67a7e4acf40883b4"],
   ["yw-tutorial.css",15968,"6e0550d0d416f0b816cbfde3eb4ee27886c82720866f6a88e5da78d524905fa4"],
   ["yw-tutorial.js",39810,"89018714062aba2836dc48f954741df60d2117b3a60de6814aee20051f67ae2d"],
-  ["yw-vfx.js",11474,"26d95a9210f6ba04a7f8a8e9fdcd5b817c0a1567f3f856697f5f12cfceee2c4a"],
+  ["yw-vfx.js",21126,"884d4fc432de1005597cf343df8a08c50219b45f0cfdb670f75cfeb55103a303"],
   ["yw-visit.js",5246,"6d5a1f443403adf0e1134d3985600707b960ea7d277afd0e3cece24bd39c1d4e"],
   ["yw-visual.css",9338,"c1b7dcecb34cc90586de8677b69c683731f33a9565d6a29be07e27a58007843f"],
   ["yw-websearch.js",6177,"c5f14418adecf232aa90f572a9385e0a9723ed71c843ff6388a15abb1c3360dc"]
@@ -666,29 +687,29 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 // 已經能離線讀取對話的使用者，換版前先確認啟動、身分與聊天的必要資源。
 // 其餘頁面仍交給 yw-warm。首次安裝只取小型離線頁，不和開機競爭。
 const REOPEN = [
-  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/weather-bottle/home-widget.js", "os/ost.js",
+  ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/nocturne-widget.js", "os/agenda-widget.js", "os/weather-bottle/home-widget.js", "os/ost.js",
   "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
-  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js",
+  "os/island.css", "os/island.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js",
   "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html",
   // 已儲存的鬧鐘由主程式檢查，即使這台裝置從沒開過時鐘也要能執行。
   "yw-ring.js", "yw-phone-tools.js", "os/remote-link.js", "os/phone-agent.js", "os/phone-agent-page.js", "os/dream-store.js",
   "os/mcp-agent.js", ...FLOW_COMMON,
   "os/mcp-vault.js", "os/mcp.js", "os/ocr.js", "os/link-api.js", "os/link-guests.js",
-  "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
+  "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-angel.js", "yw-angel-room.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-voyage.js", "yw-sdk.js", "yw-extensions.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
   "os/group-turns.mjs", "os/sticker-names.mjs", "os/world-engine.js", "os/chat-search-index.mjs",
   "os/chat-plus.js", "os/chat-plus.css", "os/chat-pics.js", "os/chat-pics.css", "os/voice-stream.js", "os/statusbar.js", "os/ime/ime.js",
-  "yw-mind.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
+  "yw-mind.js", "yw-memfile.js", "yw-pay-ask.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
   "yowen-id.js", "yowen-auth-config.js", "yowen-supabase.js", "vendor/supabase-js.2.119.2.js",
   "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/bridge.js", "os/bridge.css",
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
-  "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
+  "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/tone-text.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
   "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
-  "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
-  "os/chat-live.css", "os/chat-live.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
+  "os/chat-look.js", "os/chat-cover.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
+  "os/chat-live.css", "os/chat-live.js", "os/chat-memfile.css", "os/chat-memfile.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
 ].map(p => new URL(p, SCOPE).href);
 // A failed upgrade may already have downloaded the large public bundle.
@@ -937,7 +958,7 @@ async function copyIfPresent(read,signal) {
   const group=PUBLIC_COPIES.filter(row=>row[3]==="weather");
   const pick=row=>pinnedFile(row,read,signal).catch(()=>null);
   // Check the weather entry before loading the shared 3D library. Publish
-  // the entry last so a missing dependency still uses the existing 2D path.
+  // the entry last so a missing dependency is fetched again on demand.
   const entry=await pick(group.pop());
   if (entry && !signal.aborted) {
     const deps=await Promise.all(group.map(pick));
@@ -948,7 +969,7 @@ async function copyIfPresent(read,signal) {
           if (signal.aborted) return;
           await cache.put(...pair);
         }
-      } catch { /* 2D 仍然可用 */ }
+      } catch { /* 下次打開天氣瓶時再載入 */ }
     }
   }
   let i=0;
@@ -1349,8 +1370,8 @@ async function pairedAsset(key) {
 }
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
-const retryDocuments=new Set([...MOBILE_BUNDLES, ANGEL_BUNDLE,WORKSPACE_BUNDLE,SCHEDULE_BUNDLE,LIFE_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
-  ACADEMY_BUNDLE,CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,VOYAGE_3D,COAST_3D,COAST_TEAM,FLOW_BUNDLE,WIDGET_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
+const retryDocuments=new Set([...MOBILE_BUNDLES, ANGEL_BUNDLE,WORKSPACE_BUNDLE,NOCTURNE_BUNDLE,READ_BUNDLE,SCHEDULE_BUNDLE,GIFTS_BUNDLE,LIFE_BUNDLE,MEMFILE_BUNDLE,GROUPCALL_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
+  ACADEMY_BUNDLE,CASE_BUNDLE,KNOWLEDGE_BUNDLE,ISLES_BUNDLE,ISLES_3D,SDK_BUNDLE,QUILL_BUNDLE,FESTIVAL_BUNDLE,VOYAGE_BUNDLE,TRAVEL_BUNDLE,VOYAGE_3D,COAST_3D,COAST_TEAM,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,PLAY_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,THEATER_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();
 async function retryAsset(req,url,first) {

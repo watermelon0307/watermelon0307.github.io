@@ -1,5 +1,5 @@
 /* 天氣瓶 App（os/Weather.html 的邏輯）
-   瓶子本身（3D／2D、天氣資料、互動）都在 os/weather-bottle/；這裡只負責把它擺進頁面、接上按鈕與各個抽屜。
+   瓶子本身（3D、天氣資料、互動）都在 os/weather-bottle/；這裡只負責把它擺進頁面、接上按鈕與各個抽屜。
    資料誠實的三條線在畫面上各有一句話：即時（幾點更新）／離線（最後更新幾點）／示意預覽（非即時氣象資料）；新霓市永遠寫明是虛構的城市。 */
 (function () {
   'use strict';
@@ -73,11 +73,12 @@
   function thumb(cv, skin, lookId) {
     var d = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth || 96, h = cv.clientHeight || 112;
     cv.width = Math.round(w * d); cv.height = Math.round(h * d);
-    var r = window.WB2D.create({ skin: skin, biome: cfg.biome, residents: cfg.residents, dark: document.documentElement.classList.contains('wk-night') });
-    r.size(cv.width, cv.height);
-    r.frame(cv.getContext('2d'), C.lookFor(lookId || 'clear', { live: false, moonPhase: 0.6 }), { t: 3, dt: 0, cover: 0, reduced: true });
+    WB.thumb(cv, { skin: skin, biome: cfg.biome, residents: cfg.residents, dark: document.documentElement.classList.contains('wk-night'), look: lookId }).then(function (ok) { if (!ok) shopMiss = true; }, function () { shopMiss = true; });   // 3D 沒載到：小圖先留白，名稱與價格照常，瓶子出來時再補
   }
+  var shopMiss = false;
+  function fillShop() { if (shopMiss && C && !document.hidden) renderShop(); }
   function renderShop() {
+    shopMiss = false;
     var h = '';
     C.SKINS.forEach(function (s) {
       var own = store.owned(s[0]), use = cfg.skin === s[0];
@@ -205,7 +206,7 @@
     const i = info1;
     if (!i.preview && i.status === 'empty') { toast('還沒有天氣可以收藏'); return; }
     let img;
-    try { img = b1.snapshot(300); } catch { toast('暫時無法擷取畫面，請再試一次。'); return; }
+    try { img = b1.snapshot(300); } catch { toast('瓶子還沒準備好，等它出現再收藏。'); return; }
     const item = {img, state:i.showId, name:i.showName, city:i.cityName, temp:i.preview ? null : i.temp,
       skin:i.skin, preview:!!i.preview, fictional:!!i.fictional};
     if (shotList.length < shots.max) return saveShot(item);
@@ -423,10 +424,10 @@
   /* ───────── 設定 ───────── */
   function seg(id, label, cur, opts) { return '<div class="wx-row wx-col"><span class="wx-lab">' + label + '</span><div class="wk-seg" data-seg="' + id + '" data-wk-capsule role="radiogroup" aria-label="' + label + '">' + opts.map(function (o) { var on = String(cur) === String(o[0]); return '<button type="button" role="radio" data-v="' + o[0] + '" aria-checked="' + (on ? 'true' : 'false') + '"' + (on ? ' class="on"' : '') + '>' + o[1] + '</button>'; }).join('') + '</div></div>'; }
   function sw(id, title, sub, on) { return '<div class="wx-row"><div class="wx-txt"><b>' + title + '</b><span>' + sub + '</span></div><button type="button" class="wk-switch' + (on ? ' on' : '') + '" role="switch" data-sw="' + id + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + title + '"></button></div>'; }
-  function modeLine() { var s = b1 ? b1.stats() : null; if (!s) return ''; return '現在用的是 ' + (s.mode === '3d' ? (s.tier === 'high' ? '3D 高' : '3D 省電') : '2D') + (s.frames > 30 ? '，每格大約 ' + s.avg.toFixed(1) + ' 毫秒' : '') + (lsGet('warmth.lowpower') === '1' && cfg.quality === 'auto' ? '（系統的省電模式開著，自動選了 2D）' : ''); }
+  function modeLine() { var s = b1 ? b1.stats() : null; if (!s) return ''; if (s.mode !== '3d') return '瓶子還沒載好'; return '現在用的是 ' + (s.tier === 'high' ? '高畫質' : '省電') + (s.frames > 30 ? '，每格大約 ' + s.avg.toFixed(1) + ' 毫秒' : '') + (lsGet('warmth.lowpower') === '1' && cfg.quality === 'auto' ? '（系統的省電模式開著，自動選了省電）' : ''); }
   function openSettings() {
     openSheet('settings', '設定', '<div class="wx-setp">' +
-      seg('quality', '畫質', cfg.quality, [['auto', '自動'], ['high', '3D 高'], ['eco', '3D 省電'], ['2d', '2D']]) + '<p class="wx-fine" id="wx-mode">' + esc(modeLine()) + '</p>' +
+      seg('quality', '畫質', cfg.quality, [['auto', '自動'], ['high', '高'], ['eco', '省電']]) + '<p class="wx-fine" id="wx-mode">' + esc(modeLine()) + '</p>' +
       seg('reduce', '減少動態', String(cfg.reduce), [['auto', '跟隨系統'], ['true', '開'], ['false', '關']]) + '<p class="wx-fine">打開後瓶子幾乎靜止：不閃電、不搖晃，天氣只會慢慢換。</p>' +
       sw('sound', '環境音', '雨聲、風聲、鳥叫；現場合成，離開畫面就停', cfg.sound) + sw('clink', '敲擊聲', '點一下瓶子，玻璃清脆的一聲', cfg.clink) + sw('haptic', '觸感', '點和長按時輕輕震一下（裝置支援才有）', cfg.haptic) +
       sw('motion', '搖晃與傾斜', '用手機的動作感應：搖一搖、傾斜時水和雪會跟著動', cfg.motion) +
@@ -528,8 +529,9 @@
     try { idb = window.indexedDB; } catch { /* Unavailable storage only disables snapshots. */ }
     shots = C.makeShots(idb, activeProfile);
     window.addEventListener('wos:discard', () => { ++loadSeq; shots.close(); });
+    document.addEventListener('visibilitychange', fillShop); window.addEventListener('wos:unpark', () => setTimeout(fillShop, 60));
     wire(); renderChips(); renderShop(); renderWorld(); renderSrc(); loadShots();
-    return WB.mount($('wx-b1'), { interactive: true, sound: true, onView: function (i) { info1 = i; renderRead(); }, onLongPress: function () { openForecast(); } });
+    return WB.mount($('wx-b1'), { interactive: true, sound: true, onView: function (i) { info1 = i; renderRead(); }, onMode: function (i) { if (i.mode === '3d') fillShop(); }, onLongPress: function () { openForecast(); } });
   }).then(function (h) {
     b1 = h; info1 = h.info(); renderDual(); renderRead();
     if (cfg.motion && window.DeviceMotionEvent && typeof window.DeviceMotionEvent.requestPermission !== 'function') h.motion(true);

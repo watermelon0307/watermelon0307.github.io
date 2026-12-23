@@ -1,0 +1,190 @@
+/* WARMTH OS · 零件樣式（os/ui-parts.css；只有在介面工作室選過「元件」的人才會載入，由 os/ui-parts.js 掛上）
+ *
+ * 怎麼運作：ui-parts.js 把畫面上的零件貼上 data-ywp="btn"／"sw"／"card"…，再把選好的款式寫在 <html data-ywp-btn="candy">。
+ *   每一款只改變數（上半段），真正畫上去的規則一種零件只有一條（下半段），所以工作室的小卡與預覽頁用的是同一份。
+ *   小範圍預覽：把 data-ywp-scope 和 data-ywp-<零件>="款式" 放在任何容器上即可。
+ * 規矩：顏色只用 --wk-*（日夜與每種系統配色自己會對）；字只用三組量過的配對——按鈕色＋按鈕字、面板＋內文、內文當底＋面板色字；
+ *   只改底色、邊、角、影，不改寬高與位置；會重複的零件不用 filter／backdrop-filter，也沒有循環動畫。
+ * :not(#_#_#_) 只是把優先順序拉到頁面自己寫死的樣式之上，沒有對應的元素。 */
+
+/* ── 共用色 ── */
+html[data-ywp-any], [data-ywp-scope] {
+  --p-ink: var(--wk-ink); --p-ink2: var(--wk-ink-2); --p-ink3: var(--wk-ink-3); --p-surf: var(--wk-surface-solid); --p-well: var(--wk-well); --p-line: var(--wk-line-2);
+  --p-acc: var(--wk-acc); --p-fill: var(--wk-acc-fill); --p-soft: var(--wk-acc-soft); --p-sel: var(--wk-sel-ink);
+  --p-btn: var(--wk-btn); --p-bink: var(--wk-btn-ink); --p-card: var(--wk-surface);
+  --p-dot: rgba(60, 74, 96, .13); --p-hi: rgba(255, 255, 255, .5); --p-lo: rgba(20, 30, 48, .16); --p-drop: rgba(40, 56, 80, .3);
+}
+html.wk-night[data-ywp-any], html.wk-night [data-ywp-scope] { --p-dot: rgba(255, 255, 255, .075); --p-hi: rgba(255, 255, 255, .13); --p-lo: rgba(0, 0, 0, .3); --p-drop: rgba(0, 0, 0, .6); }
+/* 相簿一直是深色底，不跟著日夜 */
+html.wk[data-ywp-page="Album"] { --p-ink: #F2F5FB; --p-ink2: #C3CCDC; --p-ink3: #8E9AB0; --p-surf: #232C40; --p-card: rgba(38, 48, 70, .82); --p-well: rgba(255, 255, 255, .09); --p-line: rgba(255, 255, 255, .22); --p-acc: #A9C6F2; --p-fill: #7FA6DE; --p-soft: rgba(150, 186, 240, .2); --p-sel: #DCE8FB; --p-btn: #BFD4F2; --p-bink: #16233A; --p-dot: rgba(255, 255, 255, .075); --p-hi: rgba(255, 255, 255, .13); --p-lo: rgba(0, 0, 0, .3); --p-drop: rgba(0, 0, 0, .6); }
+/* 餘溫錢包一直是淺色的紙，也不跟著日夜 */
+html.wk[data-ywp-page="Pay"] { --p-ink: #23293A; --p-ink2: #5E6678; --p-ink3: #8A92A3; --p-surf: #FFFFFF; --p-card: rgba(255, 255, 255, .82); --p-well: #F1F0EE; --p-line: rgba(35, 41, 58, .13); --p-acc: #8A7147; --p-fill: #B79B66; --p-soft: rgba(156, 131, 85, .16); --p-sel: #6B5630; --p-btn: #EADFC6; --p-bink: #2C2616; --p-dot: rgba(60, 74, 96, .13); --p-hi: rgba(255, 255, 255, .5); --p-lo: rgba(70, 54, 20, .18); --p-drop: rgba(60, 50, 30, .3); }
+
+/* ═══════ 按鈕 ═══════ */
+[data-ywp-btn="pill"] { --pb-bg: var(--p-btn); --pb-ink: var(--p-bink); --pb-r: 999px; --pb-sh: 0 8px 16px -10px var(--p-drop); --pg-bg: var(--p-surf); --pg-ink: var(--p-ink); --pg-sh: inset 0 0 0 1px var(--p-line); }
+[data-ywp-btn="round"] { --pb-bg: var(--p-btn); --pb-ink: var(--p-bink); --pb-r: 10px; --pb-sh: none; --pg-bg: var(--p-surf); --pg-ink: var(--p-ink); --pg-sh: inset 0 0 0 100px var(--p-well); }
+[data-ywp-btn="square"] { --pb-bg: var(--p-ink); --pb-ink: var(--p-surf); --pb-r: 0px; --pb-sh: none; --pg-bg: var(--p-surf); --pg-ink: var(--p-ink); --pg-sh: inset 0 -2px 0 var(--p-ink); }
+[data-ywp-btn="candy"] { --pb-bg: linear-gradient(180deg, var(--p-hi) 0, rgba(255, 255, 255, .06) 46%, transparent 47%), var(--p-btn); --pb-ink: var(--p-bink); --pb-r: 18px; --pb-sh: inset 0 -5px 0 var(--p-lo), inset 0 0 0 1.5px var(--p-hi), 0 6px 10px -6px var(--p-drop); --pg-bg: linear-gradient(180deg, var(--p-hi) 0, transparent 46%), var(--p-surf); --pg-ink: var(--p-ink); --pg-sh: inset 0 -4px 0 var(--p-line), inset 0 0 0 1.5px var(--p-line); }
+[data-ywp-btn="line"] { --pb-bg: var(--p-surf); --pb-ink: var(--p-sel); --pb-r: 12px; --pb-sh: inset 0 0 0 2px var(--p-acc); --pg-bg: transparent; --pg-ink: var(--p-ink); --pg-sh: inset 0 0 0 1px var(--p-ink2); }
+[data-ywp-btn="riso"] { --pb-bg: radial-gradient(circle at 50% 50%, var(--p-dot) 1.1px, transparent 1.4px) 0 0 / 5px 5px, var(--p-btn); --pb-ink: var(--p-bink); --pb-r: 3px; --pb-sh: inset 0 0 0 1.5px var(--p-ink), 4px 4px 0 -1px var(--p-fill); --pg-bg: var(--p-surf); --pg-ink: var(--p-ink); --pg-sh: inset 0 0 0 1.5px var(--p-ink), 3px 3px 0 -1px var(--p-line); }
+[data-ywp-btn="pixel"] { --pb-bg: var(--p-btn); --pb-ink: var(--p-bink); --pb-r: 0px; --pb-sh: 0 -2px 0 var(--p-ink), 0 2px 0 var(--p-ink), -2px 0 0 var(--p-ink), 2px 0 0 var(--p-ink), inset -3px -3px 0 var(--p-lo), inset 3px 3px 0 var(--p-hi); --pg-bg: var(--p-surf); --pg-ink: var(--p-ink); --pg-sh: 0 -2px 0 var(--p-ink2), 0 2px 0 var(--p-ink2), -2px 0 0 var(--p-ink2), 2px 0 0 var(--p-ink2), inset -3px -3px 0 var(--p-well); }
+[data-ywp-btn="satin"] { --pb-bg: linear-gradient(112deg, transparent 12%, rgba(255, 255, 255, .3) 32%, transparent 50%, rgba(20, 30, 48, .07) 72%, rgba(255, 255, 255, .2) 100%), var(--p-btn); --pb-ink: var(--p-bink); --pb-r: 6px; --pb-sh: inset 0 0 0 1px rgba(255, 255, 255, .36), 0 10px 18px -12px var(--p-drop); --pg-bg: linear-gradient(112deg, transparent 20%, var(--p-soft) 46%, transparent 74%), var(--p-surf); --pg-ink: var(--p-ink); --pg-sh: inset 0 0 0 1px var(--p-line); }
+[data-ywp-btn="jelly"] { --pb-bg: radial-gradient(70% 34% at 50% 4%, rgba(255, 255, 255, .5), transparent 100%), radial-gradient(90% 44% at 50% 106%, rgba(255, 255, 255, .42), transparent 100%), var(--p-btn); --pb-ink: var(--p-bink); --pb-r: 999px; --pb-sh: inset 0 0 0 1px var(--p-hi), inset 0 0 12px -2px var(--p-fill), 0 10px 18px -10px var(--p-fill); --pg-bg: radial-gradient(70% 40% at 50% 0, var(--p-hi), transparent 100%), var(--p-surf); --pg-ink: var(--p-ink); --pg-sh: inset 0 0 0 1px var(--p-line), inset 0 -8px 12px -8px var(--p-soft); }
+
+/* ═══════ 開關（圓鈕畫在軌道的底圖上，不管原本裡面是什麼） ═══════ */
+[data-ywp-sw="candy"] { --ps-r: 999px; --ps-pad: 2px; --ps-kd: 6px; --ps-k0: radial-gradient(circle closest-side, #FFFFFF 0 38%, #EDF1F6 72%, #BFCAD9 95%, transparent); --ps-off: var(--p-well); --ps-on: linear-gradient(180deg, rgba(255, 255, 255, .42), transparent 48%), var(--p-fill); --ps-sh0: inset 0 2px 5px var(--p-lo), inset 0 0 0 1.5px var(--p-line); --ps-sh1: inset 0 -4px 0 var(--p-lo), inset 0 0 0 1.5px var(--p-hi); }
+[data-ywp-sw="line"] { --ps-r: 999px; --ps-pad: 6px; --ps-kd: 13px; --ps-k0: radial-gradient(circle closest-side, var(--p-ink2) 94%, transparent); --ps-k1: radial-gradient(circle closest-side, var(--p-acc) 94%, transparent); --ps-off: var(--p-surf); --ps-on: var(--p-surf); --ps-sh0: inset 0 0 0 2px var(--p-ink2); --ps-sh1: inset 0 0 0 2px var(--p-acc); }
+[data-ywp-sw="slim"] { --ps-r: 999px; --ps-pad: 0px; --ps-kd: 6px; --ps-k0: radial-gradient(circle closest-side, var(--p-surf) 82%, var(--p-ink2) 84% 95%, transparent); --ps-k1: radial-gradient(circle closest-side, var(--p-fill) 95%, transparent); --ps-off: linear-gradient(var(--p-line), var(--p-line)) 50% 50% / calc(100% - 10px) 8px no-repeat; --ps-on: linear-gradient(var(--p-soft), var(--p-soft)) 50% 50% / calc(100% - 10px) 8px no-repeat, linear-gradient(var(--p-line), var(--p-line)) 50% 50% / calc(100% - 10px) 8px no-repeat; --ps-sh0: none; --ps-sh1: none; }
+[data-ywp-sw="pixel"] { --ps-r: 0px; --ps-pad: 3px; --ps-kd: 8px; --ps-k0: linear-gradient(var(--p-ink2), var(--p-ink2)); --ps-k1: linear-gradient(var(--p-surf), var(--p-surf)); --ps-off: var(--p-surf); --ps-on: var(--p-fill); --ps-sh0: inset 0 0 0 2px var(--p-ink2); --ps-sh1: inset 0 0 0 2px var(--p-ink); }
+[data-ywp-sw="riso"] { --ps-r: 6px; --ps-pad: 4px; --ps-kd: 10px; --ps-k0: radial-gradient(circle closest-side, var(--p-ink) 95%, transparent); --ps-off: var(--p-surf); --ps-on: radial-gradient(circle, var(--p-lo) 1.2px, transparent 1.5px) 0 0 / 5px 5px, var(--p-btn); --ps-k1: radial-gradient(circle closest-side, var(--p-bink) 95%, transparent); --ps-sh0: inset 0 0 0 1.5px var(--p-ink), 3px 3px 0 -1px var(--p-line); --ps-sh1: inset 0 0 0 1.5px var(--p-ink), 3px 3px 0 -1px var(--p-fill); }
+[data-ywp-sw="jelly"] { --ps-r: 999px; --ps-pad: 3px; --ps-kd: 7px; --ps-k0: radial-gradient(circle closest-side, rgba(255, 255, 255, .7) 0 45%, #FFFFFF 78% 94%, transparent); --ps-off: radial-gradient(80% 60% at 50% 100%, var(--p-hi), transparent), var(--p-line); --ps-on: radial-gradient(80% 60% at 50% 100%, rgba(255, 255, 255, .5), transparent), var(--p-fill); --ps-sh0: inset 0 0 0 1px var(--p-line); --ps-sh1: inset 0 0 0 1px var(--p-hi), 0 4px 10px -4px var(--p-fill); }
+[data-ywp-sw="tick"] { --ps-r: 9px; --ps-pad: 3px; --ps-kd: 6px; --ps-k0: linear-gradient(var(--p-surf), var(--p-surf)); --ps-off: var(--p-ink2); --ps-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 10.5l3.5 3.5L15 7'/%3E%3C/svg%3E") 4px 50% / 15px 15px no-repeat, var(--p-fill); --ps-sh0: none; --ps-sh1: none; }
+
+/* ═══════ 分段控制 ═══════ */
+[data-ywp-seg="solid"] { --pe-bg: var(--p-surf); --pe-sh: inset 0 0 0 1px var(--p-line); --pe-r: 999px; --pec-bg: var(--p-btn); --pec-ink: var(--p-bink); --pec-sh: none; --pec-r: 999px; }
+[data-ywp-seg="under"] { --pe-bg: transparent; --pe-sh: inset 0 -1px 0 var(--p-line); --pe-r: 0px; --pec-bg: linear-gradient(var(--p-acc), var(--p-acc)) 50% 100% / 56% 3px no-repeat; --pec-ink: var(--p-ink); --pec-sh: none; --pec-r: 0px; }
+[data-ywp-seg="line"] { --pe-bg: transparent; --pe-sh: inset 0 0 0 1.5px var(--p-ink2); --pe-r: 10px; --pec-bg: var(--p-ink); --pec-ink: var(--p-surf); --pec-sh: none; --pec-r: 7px; }
+[data-ywp-seg="candy"] { --pe-bg: var(--p-well); --pe-sh: inset 0 2px 5px var(--p-lo), inset 0 0 0 1.5px var(--p-line); --pe-r: 16px; --pec-bg: linear-gradient(180deg, var(--p-hi), transparent 48%), var(--p-btn); --pec-ink: var(--p-bink); --pec-sh: inset 0 -4px 0 var(--p-lo), inset 0 0 0 1.5px var(--p-hi); --pec-r: 13px; }
+[data-ywp-seg="pixel"] { --pe-bg: var(--p-surf); --pe-sh: inset 0 0 0 2px var(--p-ink2); --pe-r: 0px; --pec-bg: var(--p-btn); --pec-ink: var(--p-bink); --pec-sh: inset -2px -2px 0 var(--p-lo), inset 2px 2px 0 var(--p-hi); --pec-r: 0px; }
+[data-ywp-seg="paper"] { --pe-bg: transparent; --pe-sh: inset 0 -1.5px 0 var(--p-ink2); --pe-r: 0px; --pec-bg: var(--p-surf); --pec-ink: var(--p-ink); --pec-sh: inset 1.5px 0 0 var(--p-ink2), inset -1.5px 0 0 var(--p-ink2), inset 0 1.5px 0 var(--p-ink2); --pec-r: 9px 9px 0 0; }
+[data-ywp-seg="riso"] { --pe-bg: var(--p-surf); --pe-sh: inset 0 0 0 1.5px var(--p-ink), 3px 3px 0 -1px var(--p-line); --pe-r: 3px; --pec-bg: radial-gradient(circle, var(--p-dot) 1.1px, transparent 1.4px) 0 0 / 5px 5px, var(--p-btn); --pec-ink: var(--p-bink); --pec-sh: inset 0 0 0 1.5px var(--p-ink); --pec-r: 2px; }
+
+/* ═══════ 滑桿與進度 ═══════ */
+[data-ywp-range="fine"] { --pr-h: 2px; --pr-r: 1px; --pr-bg: var(--p-ink2); --pr-fill: linear-gradient(var(--p-acc), var(--p-acc)); --pr-sh: none; --pr-tw: 14px; --pr-th: 14px; --pr-tr: 7px; --pr-tb: var(--p-acc); --pr-ts: 0 0 0 4px var(--p-surf); --pr-pr: 1px; }
+[data-ywp-range="bar"] { --pr-h: 18px; --pr-r: 9px; --pr-bg: var(--p-line); --pr-fill: linear-gradient(var(--p-fill), var(--p-fill)); --pr-sh: none; --pr-tw: 6px; --pr-th: 26px; --pr-tr: 3px; --pr-tb: var(--p-ink); --pr-ts: 0 0 0 2px var(--p-surf); --pr-pr: 999px; }
+[data-ywp-range="candy"] { --pr-h: 12px; --pr-r: 6px; --pr-bg: var(--p-line); --pr-fill: linear-gradient(180deg, rgba(255, 255, 255, .5), transparent 55%), linear-gradient(var(--p-fill), var(--p-fill)); --pr-sh: inset 0 2px 3px var(--p-lo); --pr-tw: 24px; --pr-th: 24px; --pr-tr: 12px; --pr-tb: linear-gradient(180deg, #FFFFFF, #DCE3EC); --pr-ts: inset 0 -3px 0 rgba(40, 56, 80, .18), 0 3px 6px -2px var(--p-drop); --pr-pr: 999px; }
+[data-ywp-range="pixel"] { --pr-h: 12px; --pr-r: 0px; --pr-bg: var(--p-surf); --pr-fill: repeating-linear-gradient(90deg, var(--p-fill) 0 8px, transparent 8px 10px); --pr-sh: inset 0 0 0 2px var(--p-ink2); --pr-tw: 12px; --pr-th: 24px; --pr-tr: 0px; --pr-tb: var(--p-btn); --pr-ts: inset 0 0 0 2px var(--p-ink), inset -3px -3px 0 var(--p-lo); --pr-pr: 0px; }
+[data-ywp-range="riso"] { --pr-h: 10px; --pr-r: 0px; --pr-bg: var(--p-surf); --pr-fill: repeating-linear-gradient(120deg, var(--p-fill) 0 3px, transparent 3px 6px); --pr-sh: inset 0 0 0 1.5px var(--p-ink); --pr-tw: 18px; --pr-th: 18px; --pr-tr: 9px; --pr-tb: var(--p-btn); --pr-ts: inset 0 0 0 1.5px var(--p-ink), 3px 3px 0 -1px var(--p-fill); --pr-pr: 0px; }
+[data-ywp-range="jelly"] { --pr-h: 14px; --pr-r: 7px; --pr-bg: var(--p-line); --pr-fill: linear-gradient(180deg, rgba(255, 255, 255, .55) 0 14%, rgba(255, 255, 255, .08) 46%, rgba(255, 255, 255, .3)), linear-gradient(var(--p-fill), var(--p-fill)); --pr-sh: inset 0 0 0 1px var(--p-hi); --pr-tw: 26px; --pr-th: 26px; --pr-tr: 13px; --pr-tb: radial-gradient(circle at 50% 22%, #FFFFFF 0 22%, rgba(255, 255, 255, .72) 60%); --pr-ts: inset 0 0 0 1px rgba(255, 255, 255, .9), inset 0 -6px 8px -4px var(--p-fill), 0 4px 10px -3px var(--p-drop); --pr-pr: 999px; }
+
+/* ═══════ 輸入框與搜尋 ═══════ */
+[data-ywp-inp="line"] { --pi-bg: var(--p-surf); --pi-sh: inset 0 0 0 1.5px var(--p-ink2); --pi-r: 10px; }
+[data-ywp-inp="under"] { --pi-bg: transparent; --pi-sh: inset 0 -2px 0 var(--p-ink2); --pi-r: 0px; }
+[data-ywp-inp="pill"] { --pi-bg: var(--p-surf); --pi-sh: inset 0 0 0 1px var(--p-line), 0 8px 18px -12px var(--p-drop); --pi-r: 999px; }
+[data-ywp-inp="paper"] { --pi-bg: linear-gradient(var(--p-acc), var(--p-acc)) 50% calc(100% - 5px) / calc(100% - 20px) 1px no-repeat, linear-gradient(var(--p-line), var(--p-line)) 50% calc(100% - 8px) / calc(100% - 20px) 1px no-repeat, var(--p-surf); --pi-sh: 0 1px 2px var(--p-drop); --pi-r: 2px; }
+[data-ywp-inp="pixel"] { --pi-bg: var(--p-surf); --pi-sh: inset 0 0 0 2px var(--p-ink2), inset 5px 5px 0 -2px var(--p-well); --pi-r: 0px; }
+[data-ywp-inp="jelly"] { --pi-bg: linear-gradient(180deg, var(--p-soft), transparent 55%), var(--p-surf); --pi-sh: inset 0 0 0 1.5px var(--p-hi), inset 0 0 0 1px var(--p-line), inset 0 -8px 12px -8px var(--p-soft); --pi-r: 20px; }
+[data-ywp-inp="riso"] { --pi-bg: var(--p-surf); --pi-sh: inset 0 0 0 1.5px var(--p-ink), 3px 3px 0 -1px var(--p-fill); --pi-r: 3px; }
+
+/* ═══════ 卡片與面板 ═══════ */
+[data-ywp-card="flat"] { --pk-bg: var(--p-surf); --pk-sh: none; --pk-r: 12px; }
+[data-ywp-card="line"] { --pk-bg: var(--p-card); --pk-sh: inset 0 0 0 1.5px var(--p-ink2); --pk-r: 14px; }
+[data-ywp-card="paper"] { --pk-bg: linear-gradient(225deg, var(--p-soft) 0 9px, var(--p-line) 9px 10px, transparent 10.5px), var(--p-surf); --pk-sh: 0 1px 1px var(--p-drop), 3px 4px 0 -1px var(--p-surf), 3px 4px 0 0 var(--p-line), 6px 8px 0 -2px var(--p-surf), 6px 8px 0 -1px var(--p-line); --pk-r: 3px; }
+[data-ywp-card="stitch"] { --pk-bg: var(--p-surf); --pk-sh: 0 8px 18px -14px var(--p-drop); --pk-r: 18px; --pk-ol: 1.5px dashed var(--p-acc); --pk-oo: -6px; }
+[data-ywp-card="candy"] { --pk-bg: linear-gradient(180deg, var(--p-hi), transparent 60px), var(--p-surf); --pk-sh: inset 0 -5px 0 var(--p-line), inset 0 0 0 2px var(--p-line); --pk-r: 26px; }
+[data-ywp-card="pixel"] { --pk-bg: var(--p-surf); --pk-sh: 0 -3px 0 var(--p-ink2), 0 3px 0 var(--p-ink2), -3px 0 0 var(--p-ink2), 3px 0 0 var(--p-ink2), inset -4px -4px 0 var(--p-well); --pk-r: 0px; }
+[data-ywp-card="jelly"] { --pk-bg: radial-gradient(90% 70px at 50% 0, var(--p-hi), transparent), linear-gradient(180deg, transparent 60%, var(--p-soft)), var(--p-surf); --pk-sh: inset 0 0 0 1.5px var(--p-hi), 0 0 0 1px var(--p-line), 0 16px 26px -20px var(--p-fill); --pk-r: 30px; }
+[data-ywp-card="riso"] { --pk-bg: radial-gradient(circle, var(--p-dot) 1px, transparent 1.3px) 0 0 / 7px 7px, var(--p-surf); --pk-sh: inset 0 0 0 1.5px var(--p-ink), 5px 5px 0 -1px var(--p-fill); --pk-r: 4px; }
+
+/* ═══════ 清單列 ═══════ */
+[data-ywp-row="line"] { --pw-line: linear-gradient(var(--p-line), var(--p-line)) 50% 100% / calc(100% - 32px) 1px no-repeat; }
+[data-ywp-row="dash"] { --pw-line: repeating-linear-gradient(90deg, var(--p-ink3) 0 5px, transparent 5px 10px) 50% 100% / calc(100% - 32px) 1.5px no-repeat; }
+[data-ywp-row="block"] { --pw-line: linear-gradient(var(--p-well), var(--p-well)); --pw-clip: inset(3px 7px round 14px); }
+[data-ywp-row="zebra"] { --pw-line: linear-gradient(transparent, transparent); --pw-even: linear-gradient(var(--p-soft), var(--p-soft)); }
+[data-ywp-row="mark"] { --pw-line: linear-gradient(var(--p-fill), var(--p-fill)) 0 50% / 4px calc(100% - 26px) no-repeat; }
+[data-ywp-row="pixel"] { --pw-line: repeating-linear-gradient(90deg, var(--p-ink3) 0 4px, transparent 4px 8px) 50% 100% / calc(100% - 24px) 2px no-repeat; }
+
+/* ═══════ 底部分頁列 ═══════ */
+[data-ywp-tab="flat"] { --pt-bg: var(--p-surf); --pt-ink: var(--p-ink2); --pt-sh: inset 0 1px 0 var(--p-line), 0 0 0 1px var(--p-line); --pt-r: 14px; --ptc-bg: linear-gradient(var(--p-acc), var(--p-acc)) 50% 0 / 28px 3px no-repeat; --ptc-ink: var(--p-sel); --ptc-sh: none; --ptc-r: 0px; }
+[data-ywp-tab="dot"] { --pt-bg: var(--p-surf); --pt-ink: var(--p-ink2); --pt-sh: 0 12px 26px -14px var(--p-drop); --pt-r: 999px; --ptc-bg: radial-gradient(circle 3px, var(--p-acc) 90%, transparent) 50% calc(100% + 1px) / 8px 8px no-repeat; --ptc-ink: var(--p-ink); --ptc-sh: none; --ptc-r: 0px; }
+[data-ywp-tab="ink"] { --pt-bg: var(--p-ink); --pt-ink: var(--p-surf); --pt-sh: 0 14px 26px -14px var(--p-drop); --pt-r: 999px; --ptc-bg: var(--p-surf); --ptc-ink: var(--p-ink); --ptc-sh: none; --ptc-r: 999px; }
+[data-ywp-tab="candy"] { --pt-bg: linear-gradient(180deg, var(--p-hi), transparent 50%), var(--p-surf); --pt-ink: var(--p-ink2); --pt-sh: inset 0 -5px 0 var(--p-line), inset 0 0 0 2px var(--p-line), 0 12px 22px -16px var(--p-drop); --pt-r: 24px; --ptc-bg: linear-gradient(180deg, var(--p-hi), transparent 48%), var(--p-btn); --ptc-ink: var(--p-bink); --ptc-sh: inset 0 -4px 0 var(--p-lo), inset 0 0 0 1.5px var(--p-hi); --ptc-r: 16px; }
+[data-ywp-tab="paper"] { --pt-bg: var(--p-surf); --pt-ink: var(--p-ink2); --pt-sh: 0 -1px 0 var(--p-line), 2px 3px 0 var(--p-line); --pt-r: 3px; --ptc-bg: repeating-linear-gradient(135deg, var(--p-soft) 0 5px, transparent 5px 9px), var(--p-surf); --ptc-ink: var(--p-ink); --ptc-sh: inset 0 0 0 1px var(--p-line); --ptc-r: 2px; }
+[data-ywp-tab="pixel"] { --pt-bg: var(--p-surf); --pt-ink: var(--p-ink2); --pt-sh: 0 -3px 0 var(--p-ink2), 0 3px 0 var(--p-ink2), -3px 0 0 var(--p-ink2), 3px 0 0 var(--p-ink2); --pt-r: 0px; --ptc-bg: var(--p-btn); --ptc-ink: var(--p-bink); --ptc-sh: inset -3px -3px 0 var(--p-lo), inset 3px 3px 0 var(--p-hi); --ptc-r: 0px; }
+[data-ywp-tab="riso"] { --pt-bg: var(--p-surf); --pt-ink: var(--p-ink2); --pt-sh: inset 0 0 0 1.5px var(--p-ink), 4px 4px 0 -1px var(--p-fill); --pt-r: 5px; --ptc-bg: radial-gradient(circle, var(--p-dot) 1.1px, transparent 1.4px) 0 0 / 5px 5px, var(--p-btn); --ptc-ink: var(--p-bink); --ptc-sh: inset 0 0 0 1.5px var(--p-ink); --ptc-r: 3px; }
+
+/* ═══════ 標籤膠囊 ═══════ */
+[data-ywp-chip="solid"] { --pc-bg: var(--p-surf); --pc-ink: var(--p-ink2); --pc-sh: none; --pc-r: 999px; --pcc-bg: var(--p-ink); --pcc-ink: var(--p-surf); --pcc-sh: none; }
+[data-ywp-chip="line"] { --pc-bg: transparent; --pc-ink: var(--p-ink2); --pc-sh: inset 0 0 0 1.2px var(--p-ink2); --pc-r: 999px; --pcc-bg: var(--p-soft); --pcc-ink: var(--p-sel); --pcc-sh: inset 0 0 0 2px var(--p-acc); }
+[data-ywp-chip="square"] { --pc-bg: var(--p-well); --pc-ink: var(--p-ink); --pc-sh: none; --pc-r: 5px; --pcc-bg: var(--p-btn); --pcc-ink: var(--p-bink); --pcc-sh: none; }
+[data-ywp-chip="tag"] { --pc-bg: radial-gradient(circle 2px at 6px 50%, var(--p-ink2) 88%, transparent), var(--p-surf); --pc-ink: var(--p-ink); --pc-sh: inset 0 0 0 1px var(--p-line); --pc-r: 14px 3px 3px 14px; --pcc-bg: radial-gradient(circle 2px at 6px 50%, var(--p-surf) 88%, transparent), var(--p-btn); --pcc-ink: var(--p-bink); --pcc-sh: none; }
+[data-ywp-chip="candy"] { --pc-bg: linear-gradient(180deg, var(--p-hi), transparent 50%), var(--p-surf); --pc-ink: var(--p-ink); --pc-sh: inset 0 -3px 0 var(--p-line), inset 0 0 0 1.5px var(--p-line); --pc-r: 13px; --pcc-bg: linear-gradient(180deg, var(--p-hi), transparent 50%), var(--p-btn); --pcc-ink: var(--p-bink); --pcc-sh: inset 0 -3px 0 var(--p-lo), inset 0 0 0 1.5px var(--p-hi); }
+[data-ywp-chip="pixel"] { --pc-bg: var(--p-surf); --pc-ink: var(--p-ink); --pc-sh: inset 0 0 0 2px var(--p-ink2); --pc-r: 0px; --pcc-bg: var(--p-btn); --pcc-ink: var(--p-bink); --pcc-sh: inset 0 0 0 2px var(--p-ink), inset -4px -4px 0 -1px var(--p-lo); }
+[data-ywp-chip="riso"] { --pc-bg: var(--p-surf); --pc-ink: var(--p-ink); --pc-sh: inset 0 0 0 1.3px var(--p-ink), 2px 2px 0 -.5px var(--p-line); --pc-r: 3px; --pcc-bg: radial-gradient(circle, var(--p-dot) 1.1px, transparent 1.4px) 0 0 / 5px 5px, var(--p-btn); --pcc-ink: var(--p-bink); --pcc-sh: inset 0 0 0 1.3px var(--p-ink), 2px 2px 0 -.5px var(--p-fill); }
+
+/* ═══════ 提示與對話框 ═══════ */
+[data-ywp-pop="ink"] { --pp-bg: var(--p-ink); --pp-ink: var(--p-surf); --pp-sh: 0 14px 30px -14px var(--p-drop); --pp-r: 999px; --pd-bg: var(--p-surf); --pd-sh: inset 0 6px 0 var(--p-ink), 0 24px 50px -22px var(--p-drop); --pd-r: 14px; }
+[data-ywp-pop="line"] { --pp-bg: var(--p-surf); --pp-ink: var(--p-ink); --pp-sh: inset 0 0 0 1.5px var(--p-ink2); --pp-r: 12px; --pd-bg: var(--p-surf); --pd-sh: inset 0 0 0 1.5px var(--p-ink2); --pd-r: 16px; }
+[data-ywp-pop="paper"] { --pp-bg: var(--p-surf); --pp-ink: var(--p-ink); --pp-sh: 0 1px 2px var(--p-drop), 3px 3px 0 -1px var(--p-surf), 3px 3px 0 0 var(--p-line); --pp-r: 2px; --pd-bg: linear-gradient(225deg, var(--p-soft) 0 15px, var(--p-line) 15px 16px, transparent 16.5px), var(--p-surf); --pd-sh: 0 2px 4px var(--p-drop), 4px 5px 0 -1px var(--p-surf), 4px 5px 0 0 var(--p-line); --pd-r: 3px; }
+[data-ywp-pop="candy"] { --pp-bg: linear-gradient(180deg, var(--p-hi), transparent 50%), var(--p-btn); --pp-ink: var(--p-bink); --pp-sh: inset 0 -4px 0 var(--p-lo), inset 0 0 0 1.5px var(--p-hi), 0 10px 20px -12px var(--p-drop); --pp-r: 18px; --pd-bg: linear-gradient(180deg, var(--p-soft), transparent 90px), var(--p-surf); --pd-sh: inset 0 -6px 0 var(--p-line), inset 0 0 0 2.5px var(--p-line), 0 24px 46px -24px var(--p-drop); --pd-r: 30px; }
+[data-ywp-pop="pixel"] { --pp-bg: var(--p-surf); --pp-ink: var(--p-ink); --pp-sh: 0 -3px 0 var(--p-ink), 0 3px 0 var(--p-ink), -3px 0 0 var(--p-ink), 3px 0 0 var(--p-ink), inset -3px -3px 0 var(--p-well); --pp-r: 0px; --pd-bg: linear-gradient(var(--p-btn), var(--p-btn)) 0 0 / 100% 10px no-repeat, var(--p-surf); --pd-sh: 0 -3px 0 var(--p-ink), 0 3px 0 var(--p-ink), -3px 0 0 var(--p-ink), 3px 0 0 var(--p-ink); --pd-r: 0px; }
+[data-ywp-pop="jelly"] { --pp-bg: radial-gradient(70% 46% at 50% 0, var(--p-hi), transparent), linear-gradient(180deg, transparent 40%, var(--p-soft)), var(--p-surf); --pp-ink: var(--p-ink); --pp-sh: inset 0 0 0 1.5px var(--p-hi), 0 0 0 1px var(--p-line), 0 14px 24px -14px var(--p-fill); --pp-r: 999px; --pd-bg: radial-gradient(90% 90px at 50% 0, var(--p-hi), transparent), linear-gradient(180deg, transparent 55%, var(--p-soft)), var(--p-surf); --pd-sh: inset 0 0 0 1.5px var(--p-hi), 0 0 0 1px var(--p-line), 0 26px 46px -26px var(--p-fill); --pd-r: 34px; }
+[data-ywp-pop="riso"] { --pp-bg: var(--p-surf); --pp-ink: var(--p-ink); --pp-sh: inset 0 0 0 1.5px var(--p-ink), 4px 4px 0 -1px var(--p-fill); --pp-r: 3px; --pd-bg: radial-gradient(circle, var(--p-dot) 1px, transparent 1.3px) 0 0 / 7px 7px, var(--p-surf); --pd-sh: inset 0 0 0 1.5px var(--p-ink), 6px 6px 0 -1px var(--p-fill); --pd-r: 4px; }
+
+/* ═══════ 頭像外形 ═══════ */
+[data-ywp-av="squircle"] { --pa-r: 32%; }
+[data-ywp-av="square"] { --pa-r: 3px; }
+[data-ywp-av="arch"] { --pa-r: 50% 50% 14% 14%; }
+[data-ywp-av="drop"] { --pa-r: 50% 50% 50% 12%; }
+[data-ywp-av="leaf"] { --pa-r: 12% 56% 12% 56%; }
+[data-ywp-av="hex"] { --pa-r: 0px; --pa-clip: polygon(25% 4%, 75% 4%, 100% 50%, 75% 96%, 25% 96%, 0 50%); }
+
+/* ═══════ 未讀徽章 ═══════ */
+[data-ywp-badge="ink"] { --pn-bg: var(--p-ink); --pn-ink: var(--p-surf); --pn-sh: 0 0 0 2px var(--p-surf); --pn-r: 999px; }
+[data-ywp-badge="dot"] { --pn-bg: radial-gradient(circle 5px, var(--p-fill) 92%, transparent); --pn-ink: transparent; --pn-sh: none; --pn-r: 999px; }
+[data-ywp-badge="line"] { --pn-bg: var(--p-surf); --pn-ink: var(--p-ink); --pn-sh: inset 0 0 0 1.6px var(--p-acc); --pn-r: 999px; }
+[data-ywp-badge="bubble"] { --pn-bg: var(--p-btn); --pn-ink: var(--p-bink); --pn-sh: 0 2px 5px -2px var(--p-drop); --pn-r: 50% 50% 50% 3px; }
+[data-ywp-badge="candy"] { --pn-bg: linear-gradient(180deg, var(--p-hi), transparent 55%), var(--p-btn); --pn-ink: var(--p-bink); --pn-sh: inset 0 -2px 0 var(--p-lo), 0 0 0 2px var(--p-surf); --pn-r: 8px; }
+[data-ywp-badge="pixel"] { --pn-bg: var(--p-btn); --pn-ink: var(--p-bink); --pn-sh: 0 -1.5px 0 var(--p-ink), 0 1.5px 0 var(--p-ink), -1.5px 0 0 var(--p-ink), 1.5px 0 0 var(--p-ink); --pn-r: 0px; }
+
+/* ═══════ 畫上去 ═══════ */
+[data-ywp-btn] [data-ywp~="btn"]:not(#_#_#_) { background: var(--pb-bg) !important; color: var(--pb-ink) !important; border-color: transparent !important; border-radius: var(--pb-r) !important; box-shadow: var(--pb-sh) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; text-shadow: none !important; }
+[data-ywp-btn] [data-ywp~="ghost"]:not(#_#_#_) { background: var(--pg-bg) !important; color: var(--pg-ink) !important; border-color: transparent !important; border-radius: var(--pb-r) !important; box-shadow: var(--pg-sh) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-ywp-btn] :is([data-ywp~="btn"], [data-ywp~="ghost"]):not(#_#_#_) :is(b, span, small, em, i, svg) { color: inherit !important; }
+[data-ywp-btn] [data-ywp~="ghost"][data-ywp-warn]:not(#_#_#_) { color: var(--wk-bad) !important; }
+
+[data-ywp-sw] [data-ywp~="sw"]:not(#_#_#_) { background: var(--ps-k0) var(--ps-pad) 50% / calc(var(--ywp-h, 32px) - var(--ps-kd)) calc(var(--ywp-h, 32px) - var(--ps-kd)) no-repeat, var(--ps-off) !important; border-color: transparent !important; border-radius: var(--ps-r) !important; box-shadow: var(--ps-sh0) !important; transition: background-position .22s cubic-bezier(.2, .8, .2, 1) !important; }
+[data-ywp-sw] :is([aria-checked="true"][data-ywp~="sw"], [aria-checked="true"] [data-ywp~="sw"], .on[data-ywp~="sw"]):not(#_#_#_) { background: var(--ps-k1, var(--ps-k0)) calc(100% - var(--ps-pad)) 50% / calc(var(--ywp-h, 32px) - var(--ps-kd)) calc(var(--ywp-h, 32px) - var(--ps-kd)) no-repeat, var(--ps-on) !important; box-shadow: var(--ps-sh1) !important; }
+[data-ywp-sw] [data-ywp~="sw"]:not(#_#_#_) > * { opacity: 0 !important; }
+[data-ywp-sw] [data-ywp~="sw"]:not(#_#_#_)::before, [data-ywp-sw] [data-ywp~="sw"]:not(#_#_#_)::after { background: transparent !important; box-shadow: none !important; }
+
+[data-ywp-seg] [data-ywp~="seg"]:not(#_#_#_) { background: var(--pe-bg) !important; border-color: transparent !important; border-radius: var(--pe-r) !important; box-shadow: var(--pe-sh) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-ywp-seg] [data-ywp~="seg"]:not(#_#_#_) > .wk-cap, [data-ywp-seg] [data-ywp~="seg"]:not(.wk-capbox):not(#_#_#_) > :is(.on, .active, [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]) { background: var(--pec-bg) !important; border-radius: var(--pec-r) !important; box-shadow: var(--pec-sh) !important; }
+[data-ywp-seg] [data-ywp~="seg"]:not(#_#_#_) > :is(button, a, label, [role="tab"], [role="radio"]) { color: var(--p-ink2) !important; }
+[data-ywp-seg] [data-ywp~="seg"]:not(#_#_#_) > :is(.on, .active, .wk-cap-cur, [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]) { color: var(--pec-ink) !important; border-radius: var(--pec-r) !important; }
+
+[data-ywp-range] [data-ywp~="range"]:not(#_#_#_) { -webkit-appearance: none !important; appearance: none !important; background: transparent !important; box-shadow: none !important; }
+[data-ywp-range] [data-ywp~="range"]:not(#_#_#_)::-webkit-slider-runnable-track { height: var(--pr-h) !important; border: 0 !important; border-radius: var(--pr-r) !important; background: var(--pr-fill) 0 50% / var(--ywp-v, 50%) 100% no-repeat, var(--pr-bg) !important; box-shadow: var(--pr-sh) !important; }
+[data-ywp-range] [data-ywp~="range"]:not(#_#_#_)::-webkit-slider-thumb { -webkit-appearance: none !important; width: var(--pr-tw) !important; height: var(--pr-th) !important; margin-top: calc((var(--pr-h) - var(--pr-th)) / 2) !important; border: 0 !important; border-radius: var(--pr-tr) !important; background: var(--pr-tb) !important; box-shadow: var(--pr-ts) !important; }
+[data-ywp-range] [data-ywp~="range"]:not(#_#_#_)::-moz-range-track { height: var(--pr-h) !important; border-radius: var(--pr-r) !important; background: var(--pr-fill) 0 50% / var(--ywp-v, 50%) 100% no-repeat, var(--pr-bg) !important; box-shadow: var(--pr-sh) !important; }
+[data-ywp-range] [data-ywp~="range"]:not(#_#_#_)::-moz-range-thumb { width: var(--pr-tw) !important; height: var(--pr-th) !important; border: 0 !important; border-radius: var(--pr-tr) !important; background: var(--pr-tb) !important; box-shadow: var(--pr-ts) !important; }
+[data-ywp-range] [data-ywp~="prog"]:not(#_#_#_) { background: var(--pr-bg) !important; border-radius: var(--pr-pr) !important; box-shadow: var(--pr-sh) !important; }
+[data-ywp-range] [data-ywp~="prog"]:not(#_#_#_) > :is(i, span, div, b) { background: var(--pr-fill) !important; border-radius: var(--pr-pr) !important; box-shadow: none !important; }
+
+[data-ywp-inp] [data-ywp~="inp"]:not(#_#_#_) { background: var(--pi-bg) !important; color: var(--p-ink) !important; border-color: transparent !important; border-radius: var(--pi-r) !important; box-shadow: var(--pi-sh) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-ywp-inp] textarea[data-ywp~="inp"]:not(#_#_#_) { border-radius: min(var(--pi-r), 20px) !important; }
+[data-ywp-inp] [data-ywp~="inp"]:not(#_#_#_) input { color: var(--p-ink) !important; }
+[data-ywp-inp] [data-ywp~="inp"]:focus-within:not(#_#_#_) { outline: 2px solid var(--p-acc) !important; outline-offset: 1px !important; }
+
+[data-ywp-card] [data-ywp~="card"]:not(#_#_#_) { background: var(--pk-bg) !important; border-color: transparent !important; border-radius: var(--pk-r) !important; box-shadow: var(--pk-sh) !important; outline: var(--pk-ol, 0) !important; outline-offset: var(--pk-oo, 0) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+
+[data-ywp-row] [data-ywp~="row"]:not(#_#_#_) { background: var(--pw-line) !important; box-shadow: none !important; -webkit-clip-path: var(--pw-clip, none); clip-path: var(--pw-clip, none); transition-property: opacity !important; }
+[data-ywp-row] [data-ywp~="row"]:active:not(#_#_#_) { opacity: .66; }
+[data-ywp-row="zebra"] [data-ywp~="row"][data-ywp-n="1"]:not(#_#_#_) { background: var(--pw-even) !important; }
+[data-ywp-row]:not([data-ywp-row="block"]):not([data-ywp-row="zebra"]):not([data-ywp-row="mark"]) [data-ywp~="row"][data-ywp-end]:not(#_#_#_) { background: transparent !important; }
+[data-ywp-row] [data-ywp~="sep"]:not(#_#_#_) { opacity: 0 !important; }
+[data-ywp-row] [data-ywp~="row"][data-ywp-line]:not(#_#_#_)::before { opacity: 0 !important; }
+[data-ywp-row] [data-ywp~="row"][data-ywp-line="after"]:not(#_#_#_)::after { opacity: 0 !important; }
+
+[data-ywp-tab] [data-ywp~="tab"]:not(#_#_#_) { background: var(--pt-bg) !important; border-color: transparent !important; border-radius: var(--pt-r) !important; box-shadow: var(--pt-sh) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-ywp-tab] [data-ywp~="tab"]:not(#_#_#_) :is(button, a):not([data-ywp-own]) { color: var(--pt-ink) !important; }
+[data-ywp-tab] [data-ywp~="tab"]:not(#_#_#_) :is(button, a):not([data-ywp-own]) > :is(span, small, svg, b) { color: inherit !important; }
+[data-ywp-tab] [data-ywp~="tab"]:not(#_#_#_) > :is(.wk-cap, .ind), [data-ywp-tab] [data-ywp~="tab"]:not(.wk-capbox):not([data-ywp-ind]):not(#_#_#_) > :is(.on, .active, [aria-selected="true"], [aria-current="page"]) { background: var(--ptc-bg) !important; border-radius: var(--ptc-r) !important; box-shadow: var(--ptc-sh) !important; }
+[data-ywp-tab] [data-ywp~="tab"]:not(#_#_#_) :is(button, a):is(.on, .active, .wk-cap-cur, [aria-selected="true"], [aria-current="page"]):not([data-ywp-own]) { color: var(--ptc-ink) !important; }
+
+[data-ywp-chip] [data-ywp~="chip"]:not(#_#_#_) { background: var(--pc-bg) !important; color: var(--pc-ink) !important; border-color: transparent !important; border-radius: var(--pc-r) !important; box-shadow: var(--pc-sh) !important; }
+[data-ywp-chip] [data-ywp~="chip"]:is(.on, .active, .sel, .wk-cap-cur, [aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]):not(#_#_#_) { background: var(--pcc-bg) !important; color: var(--pcc-ink) !important; box-shadow: var(--pcc-sh) !important; }
+[data-ywp-chip] [data-ywp~="chips"]:not(#_#_#_) > .wk-cap { opacity: 0 !important; }
+
+[data-ywp-pop] [data-ywp~="toast"]:not(#_#_#_) { background: var(--pp-bg) !important; color: var(--pp-ink) !important; border-color: transparent !important; border-radius: var(--pp-r) !important; box-shadow: var(--pp-sh) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-ywp-pop="ink"] [data-ywp~="toast"]:not(#_#_#_) { border-radius: 22px !important; }
+[data-ywp-pop] [data-ywp~="dlg"]:not(#_#_#_) { background: var(--pd-bg) !important; border-color: transparent !important; border-radius: var(--pd-r) !important; box-shadow: var(--pd-sh) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-ywp-pop] [data-ywp~="dlg"][data-ywp-foot]:not(#_#_#_) { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; }
+
+[data-ywp-av] [data-ywp~="av"]:not(#_#_#_) { border-radius: var(--pa-r) !important; -webkit-clip-path: var(--pa-clip, none); clip-path: var(--pa-clip, none); }
+[data-ywp-av] [data-ywp~="av"]:not(#_#_#_) > img { border-radius: var(--pa-r) !important; }
+
+[data-ywp-badge] [data-ywp~="badge"]:not(#_#_#_) { background: var(--pn-bg) !important; color: var(--pn-ink) !important; border-color: transparent !important; border-radius: var(--pn-r) !important; box-shadow: var(--pn-sh) !important; text-shadow: none !important; }
+
+@media (prefers-reduced-motion: reduce) { [data-ywp-sw] [data-ywp~="sw"]:not(#_#_#_) { transition: none !important; } }
+html.wk-lite [data-ywp~="sw"]:not(#_#_#_) { transition: none !important; }

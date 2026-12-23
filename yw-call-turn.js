@@ -85,7 +85,8 @@
   /** 給人看的字（字幕、通話紀錄）：控制標記與語氣標記都拿掉 */
   function display(text, o) {
     if (o && o.zh) return keepZh(text, display);
-    return String(text || '').replace(CTRL, '').replace(EL_TAG, '').replace(MM_TAG, '').replace(MM_PAUSE, '').replace(/[ \t]{2,}/g, ' ').replace(PRE_PUNCT, '$1');
+    var F = window.YWVfx;                                         // 〔溫柔〕這類情緒語氣（yw-vfx.js）
+    return (F && F.noMood ? F.noMood(text) : String(text || '')).replace(CTRL, '').replace(EL_TAG, '').replace(MM_TAG, '').replace(MM_PAUSE, '').replace(/[ \t]{2,}/g, ' ').replace(PRE_PUNCT, '$1');
   }
   /** 字幕與通話紀錄用的字：再把括號裡的動作、表情符號拿掉——畫面上的字跟聽到的一樣 */
   function caption(text, o) {
@@ -111,7 +112,7 @@
   function hasSpeech(text) { return !!display(text).replace(STAGE, '').replace(/[\s\p{P}\p{S}]/gu, ''); }
 
   // 控制標記過濾（Earshot server/tags.js）。回覆是一小段一小段來的，標記可能被切成兩半（"[[hang" + "up]]"）：可疑的尾巴先扣住。
-  //   [[hangup]]  說完這句就掛電話      [[stay]]  不要因為安靜而掛      [[sing]]  說完這句就唱一首歌（餘溫加的）
+  //   [[hangup]]  說完這句就掛電話      [[stay]]  不要因為安靜而掛      [[sing]]  說完這句就唱一首歌（餘溫加的）      [[snap]]  視訊時幫對方拍一張（對方答應過才會有）
   function filter(o) {
     var held = '', flags = {}, zh = !!(o && o.zh);
     var del = function (s) { return zh ? keepZh(s, function (t) { return t.replace(CTRL, ''); }) : s.replace(CTRL, ''); };
@@ -120,6 +121,7 @@
       if (/\[\[\s*hangup\s*\]\]/i.test(s)) flags.hangup = true;
       if (/\[\[\s*stay\s*\]\]/i.test(s)) flags.stay = true;
       if (/\[\[\s*sing\b[^\]]*\]\]/i.test(s)) flags.sing = true;
+      if (/\[\[\s*snap\s*\]\]/i.test(s)) flags.snap = true;
       return del(s);
     };
     return {
@@ -130,12 +132,12 @@
         return take(s);
       },
       flush: function () { var s = take(held); held = ''; return s.replace(/\[\[[^\]]*$/, '').replace(/\[$/, ''); },
-      flags: function () { return { hangup: !!flags.hangup, stay: !!flags.stay, sing: !!flags.sing }; }
+      flags: function () { return { hangup: !!flags.hangup, stay: !!flags.stay, sing: !!flags.sing, snap: !!flags.snap }; }
     };
   }
   function strip(text, o) {
     var f = filter(o), out = f.push(text) + f.flush(), fl = f.flags();
-    return { text: out.trim(), hangup: fl.hangup, stay: fl.stay, sing: fl.sing };
+    return { text: out.trim(), hangup: fl.hangup, stay: fl.stay, sing: fl.sing, snap: fl.snap };
   }
 
   // ───────── 安靜的時候（Earshot web/lib/idle.mjs）─────────
@@ -226,7 +228,10 @@
     o = o || {};
     var st = tagStyle(o.voice);
     var tags = st === 'eleven' ? VOICE_TAGS : st === 'minimax' ? MINIMAX_TAGS : NO_TAGS;
-    if (o.zh) tags = (st ? tags : NO_TAGS.replace('不要寫任何方括號或圓括號的標記', '不要寫任何語氣或動作的方括號、圓括號標記')) + '\n' + ZH_SUBS;
+    // 18 種情緒語氣（yw-vfx.js）：ElevenLabs v3 用英文標籤，其他聲音用〔〕，合成前換成各家聽得懂的方式
+    var F = window.YWVfx, mood = F && F.callMood && o.voice && o.voice.provider ? F.callMood(st) : '';
+    if (mood) tags = st ? tags + '\n' + mood : NO_TAGS.replace('你的聲音不會演語氣標記：不要寫任何', '除了下面的情緒語氣，不要寫任何') + '\n' + mood;
+    if (o.zh) tags = (st ? tags : tags.replace('不要寫任何方括號或圓括號的標記', '不要寫任何語氣或動作的方括號、圓括號標記')) + '\n' + ZH_SUBS;
     return [tags, HANGUP, o.sing === false ? '' : SING, o.night ? NIGHT : ''].filter(Boolean).join('\n\n');
   }
   var MAYBE_UNFINISHED = '\n[對方只停了一下，這可能只是想說的話的一部分。] 如果這句話明顯還沒說完（講到一半被切斷、正在列舉、正在鋪陳），就只回覆 [[wait]] 這幾個字，其他什麼都不要寫，你會接著聽到後半段。' +

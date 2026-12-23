@@ -28,6 +28,8 @@
   const writeObj = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); } catch { /* 存不了就只影響這次 */ } };
   const enabled = () => readObj(FX_KEY).island !== false;
   const srcOn = (k) => readObj(SRC_KEY)[k] !== false;
+  // 離開音樂後的顯示方式選了「小唱機」或「歌名膠囊」（os/music-mini.js）：靈動島就不再重複顯示正在播放
+  const musicHere = () => srcOn("music") && (!window.WarmthMini || window.WarmthMini.mode() === "island");
   const reduced = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches || localStorage.getItem("warmth.lowpower") === "1"; } catch { return false; } };
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const fmt = (sec) => { const t = Math.max(0, Math.floor(sec)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ":" + String(m).padStart(2, "0") : String(m)) + ":" + String(s).padStart(2, "0"); };
@@ -163,13 +165,15 @@
     const O = OS();
     return built && enabled() && !!O && O.visible && !html.classList.contains("wos-boot") && !html.classList.contains("wos-legacy");
   }
+  const screenLocked = () => html.classList.contains("wos-locked");
   function visibleActs() {
     const O = OS(), cur2 = O ? O.current : "";
     const list = [];
     for (const a of acts.values()) {
-      if (a.kind === "music" && (!srcOn("music") || (O && O.music && O.music.state.open))) continue;
+      if (a.kind === "music" && (!musicHere() || (O && O.music && O.music.state.open))) continue;
       if (a.kind === "timer" && (!srcOn("timer") || cur2 === "Clock")) continue;
       if (a.kind === "call" && !srcOn("call")) continue;
+      if (a.kind === "music" && screenLocked()) continue;   // 鎖屏上只露來電、計時與麥克風燈
       if (a.kind === "media") continue;   // 小燈另外畫
       list.push(a);
     }
@@ -219,10 +223,10 @@
     const c = who(a.characterId), w = WIDE();
     let muted = false;
     try { const R = window.YWRing; muted = !!(R && R.inDnd() && R.settings().dndSilent && R.settings().inOn && !(a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")); } catch { muted = false; }
-    const sub = muted ? "勿擾中，已靜音" : (a.reason || "WARMTH 語音通話");
-    return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar + (muted ? "m" : ""), label: `${c.name || "TA"} 來電${muted ? "（勿擾中，已靜音）" : ""}`, html:
+    const sub = muted ? (a.video ? "靜音視訊" : "勿擾中，已靜音") : (a.video ? "視訊來電" : a.reason || "WARMTH 語音通話");
+    return { w, h: 78, r: 39, sig: "big" + c.name + c.avatar + (muted ? "m" : "") + (a.video ? "v" : ""), label: `${c.name || "TA"} ${a.video ? "視訊來電" : "來電"}${muted ? "（勿擾中，已靜音）" : ""}`, html:
       `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(sub)}</small><b>${esc(c.name || "來電")}</b></span>` +
-      `<span class="isl-acts"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="接聽">${I.phone}</button></span></div>` };
+      `<span class="isl-acts${a.video ? " three" : ""}"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="${a.video ? "只用語音接聽" : "接聽"}">${I.phone}</button>${a.video ? `<button type="button" class="isl-btn green" data-a="answerVideo" aria-label="開鏡頭接聽">${camIcon()}</button>` : ""}</span></div>` };
   }
   function alertSpec(n) {
     const w = WIDE();
@@ -532,6 +536,7 @@
   function act(name) {
     const v = view(), a = v && v.act;
     if (name === "answer" && a) answer(a);
+    if (name === "answerVideo" && a) answer(a, true);
     else if (name === "decline" && a) decline(a);
     else if (name === "hangup" && a) hangup(a);
     else if (name === "callopen" && a) { collapse(); openCall(a); }
@@ -548,6 +553,7 @@
   // ---------- 提示 ----------
   function pushAlert(n) {
     if (!enabled() || n.kind === "msg" && window.YWPhoneAgent?.locked) return;
+    if (screenLocked() && !/^(timerdone|power)$/.test(n.kind)) return;   // 鎖屏上不露訊息內容（未讀還在聊天列表）
     n.id = n.id || n.kind + ":" + Date.now() + ":" + Math.random().toString(36).slice(2, 6);
     n.born = Date.now();
     if (n.key) {
@@ -594,11 +600,11 @@
     if (!ev || !ev.callId || !current()) return;
     const id = "call:" + ev.callId;
     let a = acts.get(id);
-    if (!a) { a = { id, kind: "call", pri: 100, since: Date.now(), callId: String(ev.callId), characterId: ev.characterId, reason: ev.reason || "", status: "ringing", startedAt: 0, folded: false }; acts.set(id, a); }
+    if (!a) { a = { id, kind: "call", pri: 100, since: Date.now(), callId: String(ev.callId), characterId: ev.characterId, reason: ev.reason || "", video: ev.video === true, status: "ringing", startedAt: 0, folded: false }; acts.set(id, a); }
     a.tap = () => openCall(a);
     ensureChar(a.characterId).then(render);
     render();
-    announce(`${who(a.characterId).name || "TA"} 來電`);
+    announce(`${who(a.characterId).name || "TA"} ${a.video ? "視訊來電" : "來電"}`);
     if (ev.kind) a.callKind = ev.kind;
     startRing(a);
     poll();
@@ -615,6 +621,7 @@
         const c = await r.json();
         if (!current() || acts.get(a.id)!==a) return;
         const st = String(c.status || "");
+        a.video = c.video === true;
         if (c.kind && !a.callKind) { a.callKind = String(c.kind); if (a.ring && (a.callKind === "wake" || a.callKind === "reminder" || a.callKind === "plan")) { stopRing(a); startRing(a); } }
         if (st === "ringing") { a.status = "ringing"; startRing(a); }
         else if (st === "active") { stopRing(a); a.status = "active"; a.pri = 90; a.startedAt = Number(c.startedAt) || a.startedAt || Date.now(); a.folded = true; }
@@ -653,7 +660,7 @@
     expandedId = null;
     O.openApp("#/call/" + encodeURIComponent(a.callId));
   }
-  function answer(a) {
+  function answer(a, video) {
     const O = OS();
     if (!O) return;
     haptic(12);
@@ -662,7 +669,7 @@
     try { window.YWRing && window.YWRing.hush(5000); } catch { /* 略過 */ }
     // 用舊 App 自己的通話畫面接聽：它會處理麥克風、語音與鈴聲
     O.openApp("#/call/" + encodeURIComponent(a.callId));
-    whenButton(a, /接聽/, (b) => b.click(), () => { O.toast && O.toast("請在通話畫面按接聽"); });
+    whenButton(a, video ? /視訊接聽/ : /接聽/, (b) => b.click(), () => { O.toast && O.toast("請在通話畫面按接聽"); });
   }
   function decline(a) {
     haptic(12);
@@ -717,7 +724,7 @@
     if (window.YWPhoneAgent?.locked || !m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
-    if (meta.visit) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段
+    if (meta.visit || meta.gcall) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段；群通話裡的話你正在聽
     if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
     else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
       // 僅核對這位發訊者的字幕偏好。字幕先到時，讓更新事件取代原文。
@@ -731,7 +738,7 @@
       return;
     }
     if (document.hidden || viewingConv() === m.conversationId) return;
-    let text = String(meta.sub || m.content || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 只說原文的角色：通知顯示中文字幕
+    let text = String(meta.sub || (window.YWVfx ? window.YWVfx.display(m.content) : m.content) || "").replace(/\[\[[^\]]*\]\]/g, "").trim();   // 〔開心〕這類語氣記號不給人看；只說原文的角色：通知顯示中文字幕
     if (m.kind === "voice") { const vt = meta.sub || meta.transcript; text = "語音訊息" + (vt ? "：" + String(vt) : ""); }
     else if (m.kind === "image") text = "傳了一張圖片" + (meta.caption ? "：" + String(meta.caption) : "");
     else if (m.kind === "sticker") text = "傳了貼圖" + (meta.name ? "「" + String(meta.name) + "」" : "");
@@ -838,7 +845,7 @@
 
   // ---------- 麥克風／相機 ----------
   const media = new Set();
-  const NAMES = { Main: "聊天", Messages: "短信", Home: "主畫面", Music: "音樂", Moments: "朋友圈", NeonCity: "新霓市", Settings: "設定", Photos: "相簿", Notes: "備忘錄", Clock: "時鐘" };
+  const NAMES = { Main: "聊天", Messages: "短信", Home: "主畫面", Music: "音樂", Moments: "朋友圈", NeonCity: "新霓市", Settings: "設定", Photos: "相簿", Notes: "備忘錄", Clock: "時鐘", GroupCall: "群通話" };
   function wrapMedia(win, page) {
     try {
       const md = win && win.navigator && win.navigator.mediaDevices;
@@ -915,6 +922,7 @@
         if (!b) return;
         const x = b.getAttribute("data-x");
         if (x === "close") closeSettings();
+        else if (x === "mini") { closeSettings(); window.WarmthMini.settings(); }
         else if (x === "test") { closeSettings(); setTimeout(() => pushAlert({ kind: "note", text: "靈動島運作正常", ttl: 2600 }), 380); }
       });
       panel.addEventListener("change", (e) => {
@@ -962,6 +970,7 @@
     panel.innerHTML = `<div class="fxp-card"><div class="fxp-head"><h2 id="wos-fxp-t">動效、靈動島與開場</h2><button type="button" data-x="close">完成</button></div><div class="fxp-body">` +
       `<h3>靈動島</h3><div class="fxp-group"><label class="fxp-row"><span><b>顯示靈動島</b><small>在頂端顯示來電、正在播放、計時器與提醒</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="island"${on ? " checked" : ""} aria-label="顯示靈動島"></label></div>` +
       `<h3>要顯示的內容</h3><div class="fxp-group">${rows}</div>` +
+      (window.WarmthMini ? `<button type="button" class="fxp-test" data-x="mini">離開音樂後的顯示方式：${window.WarmthMini.MODES.find((m) => m.id === window.WarmthMini.mode()).name}</button>` : "") +
       `<h3>介面效果</h3><div class="fxp-group">` + FX_TOGGLES.map(([k, t, d]) => `<label class="fxp-row"><span><b>${t}</b><small>${d}</small></span><input class="fxp-sw" type="checkbox" role="switch" data-k="${k}"${fxOn(k) ? " checked" : ""} aria-label="${t}"></label>`).join("") + `</div>` +
       homeRows() +
       `<p class="fxp-note"><b>點一下</b>打開對應的 App；有好幾個活動時，<b>點旁邊的小圓</b>切換；<b>長按</b>展開細節與控制；<b>往上滑</b>收合；<b>往下滑</b>打開通知中心。最多同時顯示 3 個活動。</p>` +
@@ -1036,6 +1045,11 @@
       for (const timer of subWait.values()) clearTimeout(timer);
       subWait.clear();
     });
+    window.addEventListener("wos:lock", (e) => {   // 鎖上的當下，正在跳或排隊中的訊息預覽一起收掉
+      if (retired) return;
+      if (e.detail?.on) { if (live) live.textContent = ""; expandedId = null; hush(); for (const timer of subWait.values()) clearTimeout(timer); subWait.clear(); }
+      render();
+    });
     document.addEventListener("yw:owner-leaving",()=>{
       retired=true;
       if (typeof unsubscribe==="function") unsubscribe();
@@ -1084,7 +1098,7 @@
     /** 來電由靈動島負責（開著、來電來源也開著） */
     handlesCalls: () => enabled() && srcOn("call") && started,
     /** 正在播放由靈動島顯示（左下角的播放膠囊就不重複出現） */
-    showsMusic: () => enabled() && srcOn("music") && started,
+    showsMusic: () => enabled() && musicHere() && started,
     wrapMedia,
     timer: {
       sync: timerSync,

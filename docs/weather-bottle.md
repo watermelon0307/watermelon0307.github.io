@@ -8,9 +8,8 @@
 |---|---|
 | `os/weather-bottle/wb.js` | **入口**。`window.WeatherBottle.mount(el, opts)`；其餘檔案它會自己載 |
 | `wb-core.js` | 純邏輯（Node 也能跑）：Open-Meteo 的讀取與快取、14 種狀態的判斷、月相、每種狀態的畫面數值、設定、兌換外觀、收藏 |
-| `wb-shapes.js` | 六款瓶身的輪廓（3D、2D 共用） |
+| `wb-shapes.js` | 六款瓶身的輪廓 |
 | `wb-3d.js`、`wb-3d-glsl.js`、`wb-3d-parts.js` | 3D：Three.js（`vendor/three`，ES module）＋自己寫的著色器。需要時才 `import()` |
-| `wb-2d.js` | 2D Canvas 模式（沒有 WebGL、省電模式、或使用者選 2D） |
 | `wb-audio.js` | WebAudio 現場合成的敲擊聲與環境音（沒有音檔） |
 | `home-widget.js` | 主畫面小組件與「放在天氣右邊」的邏輯 |
 | `os/Weather.html`、`os/weather.js`、`os/weather.css`、`os/skin/Weather.css` | App |
@@ -37,7 +36,7 @@
 | `source` | `'real'`（Open-Meteo）或 `'neon'`（新霓市，讀 `warmth.neon.save`，永遠標示為虛構）。不給＝跟設定 |
 | `skin` `biome` `residents` | 外觀與小世界。不給＝跟設定，設定改了會自己更新 |
 | `interactive` | `true` 才能點、拖、搖、擦霧、長按。預設是純擺飾（`pointer-events: none`，不擋你的點擊） |
-| `quality` | `'auto'`／`'high'`／`'eco'`／`'2d'`。不給＝跟設定 |
+| `quality` | `'auto'`／`'high'`／`'eco'`。不給＝跟設定（瓶子只有 3D；以前存的 `'2d'` 當成 `'eco'`） |
 | `maxTier: 'eco'` | 小尺寸用：最多開到省電 3D |
 | `sound` | 這顆瓶子可不可以出聲（還需要設定裡的「環境音」打開、使用者點過） |
 | `dark` | 強制深色／淺色的玻璃；不給＝看 `<html>` 有沒有 `wk-night` |
@@ -54,13 +53,14 @@
 | `pause()` `resume()` `destroy()` | 你自己的頁面有分頁、抽屜蓋住它時用。離開頁面時記得 `destroy()` |
 | `snapshot(maxW)` | 現在的樣子 → dataURL 小圖（只留瓶子那一塊） |
 | `stats()` | `{ mode, tier, running, avg }`：模式、有沒有在畫、每格毫秒 |
+| `WeatherBottle.thumb(canvas, { skin, biome, residents, dark, look })` | （在入口上，不在把手上）畫一張靜態 3D 小圖，外觀商店用；排隊畫、畫過的會留著 |
 | `shake(power)` `motion(on)` | 搖一下；開關手機動作感應（iOS 要先在使用者手勢裡 `DeviceMotionEvent.requestPermission()`） |
 
 ### 它自己會處理的事
 
 - **只有一個 WebGL context**：不管頁面上有幾顆瓶子，都輪流畫在同一張隱藏畫布上，再貼到各自的 2D 畫布。
 - **看不到就停**：分頁到背景（`visibilitychange`）、捲出畫面（IntersectionObserver）、被外殼蓋住或收起（`wos:cover`／`wos:park`）時不畫、不出聲；回來時接著動並檢查資料。
-- **降級**：沒有 WebGL、軟體繪圖、`warmth.lowpower = 1`、`warmth.3d.quality = low` → 2D；顯示卡被系統收走（context lost）→ 自動換 2D。
+- **只有 3D**（2026-12-23 起拿掉 2D 畫法）：軟體繪圖、`warmth.lowpower = 1`、`warmth.3d.quality = low` → 省電 3D，畫一格很久時自動放慢；3D 程式載好之前是空的（超過 0.9 秒寫「瓶子載入中…」）；沒載到會寫出來，能摸的瓶子可以點一下重試，恢復連線或回到畫面時也會自己再試；顯示卡被系統收走（context lost）→ 留著最後一格，幾秒後重建 3D；裝置完全沒有 WebGL → 寫「這台裝置開不了 3D 瓶子」，天氣文字照常。
 - **減少動態**：跟隨系統或設定；開啟後不閃電、不搖晃、粒子很慢、每秒只畫十格左右。
 - **更新頻率**：每 15／30／60 分鐘一次（設定），回到畫面時檢查；手動重新整理至少隔一分鐘；失敗後依 2、5、15 分鐘退避。
 

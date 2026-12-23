@@ -24,7 +24,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -48,11 +48,13 @@
   // Home 載入與改名時用 WarmthOS.setAppNames({頁面: 名稱}) 告訴外殼；視窗標題、最近使用、麵包屑都從 nameOf 拿。
   const CUSTOM_NAMES = Object.create(null);
   const nameOf = (p, fb) => CUSTOM_NAMES[p] || NAMES[p] || (fb === undefined ? p : fb);
+  NAMES.Gifts = "禮物商城";   // 五檔心意禮物＋商城全部商品＋我的物品（os/Gifts.html）
   NAMES.Amethyst = "開場";   // 紫晶之心（os/Amethyst.html）：第六個開場主題，自己一頁（水晶心、十張卡片、碎玻璃光環），和 Abyss.html 用同一套 abyss-bridge.js
   NAMES.Device = "這台手機"; NAMES.Percept = "感知"; NAMES.Shortcuts = "捷徑與收件匣";   // App 線：設定裡的「這台手機」（os/Device.html）與「捷徑與收件匣」（os/Shortcuts.html）
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗";
   NAMES.WorldBook = "世界書";
+  NAMES.LockScreen = "鎖屏";   // 設定 › 這台裝置與資料 › 鎖屏（os/LockScreen.html）
   NAMES.Atlas = "主題地圖";
   NAMES.Manor = "餘溫宅邸";
   NAMES.Wander = "平行漫遊";   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
@@ -61,6 +63,7 @@
   NAMES.Help = "使用指南與幫助";   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
   NAMES.Universe = "事件簿與權限";
   NAMES.Files = "虛擬檔案";
+  NAMES.GitHub = "GitHub 倉庫";   // os/GitHub.html：看倉庫、勾選帶進虛擬檔案、看差異後由使用者自己推回去
   NAMES.Widgets = "桌面小組件";
   NAMES.Workspace = "工作空間";   // 個人工作空間（os/Workspace.html）：今天、待辦、TA 的提醒、日記、心情、釘選、檔案索引、布局，都讀既有資料
   NAMES.Guide = "新手引導";   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
@@ -71,6 +74,9 @@
   NAMES.Schedule = "TA 的一天";   // TA 的一天（os/Schedule.html）：角色今天的行程時間軸、忙碌時段、重新安排、固定作息；後端 /api/characters/:id/schedule
   NAMES.Theater = "小劇場";   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
   NAMES.TaPhone = "TA 的手機";   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
+  NAMES.Nocturne = "琴譜";   // 琴譜（os/Nocturne.html）：TA 寫的鋼琴小品；譜與琴聲 os/nocturne.js、五線譜 os/nocturne-staff.js，收藏在 localStorage 的 warmth.nocturnes.v1
+  NAMES.GroupCall = "群通話";   // 群通話（os/GroupCall.html）：從群聊右上角進來；話輪 os/group-call.mjs，台詞留在同一份群聊紀錄
+  NAMES.MemFile = "記憶檔案";   // 記憶檔案（os/MemFile.html）：使用者寫給角色看的檔案，也在這裡把過去的聊天整理成記憶；後端 /api/memfile（yw-memfile.js）
   NAMES.LifeFile = "生命檔案";   // 角色生命檔案（os/LifeFile.html）：人生故事、成長、經歷、興趣與目標、夢；從聊天室資料卡、角色搜尋、記憶館進來；後端 GET /api/characters/:id/life（只讀）
   NAMES.Alts = "TA 的小號";   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
   NAMES.AppLab = "APP 工坊"; NAMES.MyApp = "我的 App";   // APP 工坊（os/AppLab.html）：請 AI 做單檔小 App；做好的 App 用 os/MyApp.html#<id> 在沙盒裡跑
@@ -90,6 +96,7 @@
   NAMES.Casebook = "霧港調查社";
   NAMES.Isles = "渡星群島";
   NAMES.Voyage = "旅途手帳";
+  NAMES.Travel = "旅行";   // 旅行（os/Travel.html）：地球儀、TA 自己去或一起去的旅行與遊記、只存這台裝置的行跡；模組在 os/travel/
   NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，在應用市場取得，也從桌遊俱樂部的遊戲目錄進去）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
   NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
   NAMES.Hop = "兔兔跳跳";   // 兔兔跳跳（os/Hop.html，從應用市場取得）：按住蓄力、放開就跳的 3D 休閒小遊戲；規則 os/hop-engine.js、畫面 os/hop-scene.js、介面 os/hop.js，存檔 localStorage warmth.hop.v1
@@ -166,6 +173,63 @@
     el.classList.add("out");
     setTimeout(() => el.remove(), 520);
   }
+
+  // ---------- 鎖屏（os/lock-screen.js；在設定 › 這台裝置與資料 › 鎖屏打開） ----------
+  // 預設關閉：沒開的人這裡只讀一次 localStorage，不載任何檔案。開著時先蓋住畫面（html.wos-locked，樣式在 warmth-os.css）再載鎖屏；
+  // 只有「剛剛還開著的這一頁重新整理」（換身分、更新版本也是）而且沒超過離開時間才不鎖
+  const screenLock = (() => {
+    const json = (k) => { try { const o = JSON.parse(localStorage.getItem("warmth.local.screenlock." + k) || "null"); return o && typeof o === "object" ? o : null; } catch { return null; } };
+    const good = (x) => !!(x && x.s && x.h);
+    const armed = () => { const r = json("v1"); return r && r.on === true && (good(r.pat) || good(r.pin)) ? r : null; };
+    let loading = null, fails = 0, introLater = false;
+    function stay(r) {
+      const seen = +(json("st") || {}).seen || 0, gone = Date.now() - seen, away = +r.away;
+      if (!seen || gone < 0) return false;
+      let open = false, again = false;
+      try { open = sessionStorage.getItem("warmth.lock.open") === "1"; } catch { /* 略過 */ }
+      try { again = performance.getEntriesByType("navigation")[0].type === "reload"; } catch { /* 略過 */ }
+      return (open && (away < 0 || gone < away * 60000)) || (again && gone < 15000);
+    }
+    const put = (tag, at) => new Promise((ok, no) => { const n = Object.assign(document.createElement(tag), at); n.onload = ok; n.onerror = () => { n.remove(); no(new Error(at.src || at.href)); }; document.head.appendChild(n); });
+    function load() {
+      if (window.WarmthLock?.shell) return Promise.resolve(window.WarmthLock);
+      return loading || (loading = Promise.all([put("link", { rel: "stylesheet", href: OS_BASE + "lock-screen.css" }), window.WarmthLock || put("script", { src: OS_BASE + "lock-screen.js" })])
+        .then(() => { window.WarmthLock.start(); document.getElementById("wos-lockfail")?.remove(); return window.WarmthLock; }, (e) => { loading = null; throw e; }));
+    }
+    /** 鎖屏的檔案載不到：說清楚、可以重試；一直載不到就讓人進去（這一層只是遮住畫面，不能反過來把人關在外面） */
+    function failed() {
+      fails++;
+      const draw = () => {
+        document.getElementById("wos-lockfail")?.remove();
+        const box = document.createElement("div"); box.id = "wos-lockfail"; box.setAttribute("role", "alert");
+        const line = (c, s) => { const p = document.createElement("p"); p.className = c; p.textContent = s; box.appendChild(p); };
+        line("t", "鎖屏沒有載入"); line("s", fails > 1 ? "還是載不到。可以先進去，資料都在；下次打開會再鎖上。" : "可能是網路不好。再試一次通常就好，你的資料都還在。");
+        const row = document.createElement("div"); row.className = "r";
+        const btn = (s, go, f) => { const b = document.createElement("button"); b.type = "button"; b.textContent = s; if (go) b.className = "go"; b.addEventListener("click", f); row.appendChild(b); };
+        if (fails > 1) btn("先進去", false, () => { box.remove(); html.classList.remove("wos-locked"); intro(); });
+        btn("再試一次", true, () => { box.remove(); load().catch(failed); });
+        box.appendChild(row); document.body.appendChild(box);
+      };
+      if (document.body) draw(); else document.addEventListener("DOMContentLoaded", draw, { once: true });
+    }
+    /** 開場等解鎖之後才播（不然會在鎖屏底下播完，誰也沒看到） */
+    function intro() {
+      if (!introLater) return; introLater = false;
+      const h = wins[0];
+      if (!h || wins.length !== 1 || dreamFront || !visible || !introDue()) return;
+      dropDream(); h.el.classList.add("wos-held"); makeDream(true);
+    }
+    window.addEventListener("wos:lock", (e) => { if (e.detail && !e.detail.locked) intro(); });
+    const r = armed();
+    if (r) { if (!stay(r)) html.classList.add("wos-locked"); load().catch(failed); }
+    return {
+      get on() { return !!armed(); },
+      get locked() { return html.classList.contains("wos-locked"); },
+      load,
+      now: () => load().then((L) => L.shell.engage()),
+      holdIntro() { if (!html.classList.contains("wos-locked")) return false; introLater = true; return true; },
+    };
+  })();
 
   // ---------- 載入太久：「載入中」超過 STUCK_MS 還沒好，說清楚卡在哪一步，給兩個出口 ----------
   // 以前只有外殼本身沒載到時才有「重新整理」（index.html 開頭），外殼載到了、但主程式或主畫面卡住時會一直停在遮罩
@@ -413,7 +477,7 @@
       if (!betaDue() || ++tries > 480) return;   // 最多看 20 分鐘；下次打開再說
       let busyNow = !visible || !booted || html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") || dreamFront || html.classList.contains("wos-dreaming") ||
         wins.length !== 1 || !(wins[0] && wins[0].ready) || busy > 0 || instSheet || instCard || CALL_RE.test(location.hash) || document.hidden ||
-        !!document.querySelector("#ywn, #wos-stuck, #ywlock, .yid-gate, .wos-opening.front") || !!(window.YWTutorial && window.YWTutorial.running);   // 新手教學正在跑：歡迎卡會蓋住提示卡，等教學停了再說
+        !!document.querySelector("#ywn, #wos-stuck, #wos-lockfail, #ywlock, .yid-gate, .wos-opening.front") || !!(window.YWTutorial && window.YWTutorial.running);   // 新手教學正在跑：歡迎卡會蓋住提示卡，等教學停了再說
       if (!busyNow) { try { const id = window.YowenID, se = id && id.session ? id.session() : null; if (id && !(se && se.id)) busyNow = true; } catch { busyNow = true; } }   // 還沒登入
       if (busyNow) { betaClear = 0; betaT = setTimeout(tryBeta, 2500); return; }
       if (!betaClear) betaClear = Date.now();
@@ -1001,6 +1065,29 @@
     if (k === "auto") return darkMQ && darkMQ.matches ? "night" : "mist";
     return k === "night" || k === "deep" || k === "graphite" || Object.hasOwn(TONES, k) || Object.hasOwn(PROFILE_MODES, k) ? k : "mist";   // deep＝深夜：原本比較黑的那一版夜；graphite＝灰：黑白灰階的深色
   }
+  // 面板透明度、背景模糊、全站強調色（介面工作室 › 配色；localStorage warmth.ui.surface，值由 os/surface.js 算好）。os/bridge.js 有同一段。
+  // 只改 <html> 上的變數；簡化特效與系統的「減少透明」時，透明度與模糊不套用（kit.css 的實色才會生效）。不動 --wk-blur。
+  let surfOn = [], mqT = null;
+  try { mqT = window.matchMedia('(prefers-reduced-transparency: reduce)'); } catch (e) { mqT = null; }
+  function surface() {
+    var o = null, de = html, out = {}, lite = false, low = false;
+    try { o = JSON.parse(localStorage.getItem('warmth.ui.surface') || 'null'); lite = localStorage.getItem('yw_fx') === 'lite'; low = localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { o = null; }
+    if (o && o.v === 1) {
+      var night = de.classList.contains('wk-night'), c = o.c && (night ? o.c.d : o.c.l), op = Number(o.op), bl = Number(o.blur), mixOk = window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in srgb, red 50%, blue)');
+      if (o.acc && c) Object.keys(c).forEach(function (k) { if (/^--wk-(acc(-2|-soft|-fill|-grad|-ink)?|btn(-ink|-shadow)?)$/.test(k) && /^[#a-z0-9(),.%\s-]{4,220}$/i.test(c[k]) && !/url|var|expression/i.test(c[k])) out[k] = c[k]; });
+      if (low && (o.op != null || o.blur != null)) { out['--wk-surface'] = out['--wk-glass'] = 'var(--wk-surface-solid)'; out['--wk-glass-blur'] = 'none'; }   // 流暢優先：調過面板的人維持實色
+      else if (!lite && !(mqT && mqT.matches)) {
+        var pane = function (n) { return mixOk ? 'color-mix(in srgb, var(--wk-surface-solid) ' + n + '%, transparent)' : (night ? 'rgba(44,52,66,' : 'rgba(255,255,255,') + n / 100 + ')'; };
+        // 浮在內容上面的那一層（選單、提示）疊著字，背景不夠模糊時不能太透
+        if (o.op != null && op >= 50 && op <= 100) { out['--wk-surface'] = pane(op); out['--wk-glass'] = pane(Math.max(op, o.blur != null && bl < 12 ? 86 : 68)); }
+        if (o.blur != null && bl >= 0 && bl <= 36) out['--wk-glass-blur'] = bl ? 'blur(' + bl + 'px) saturate(1.3)' : 'none';
+      }
+    }
+    surfOn.forEach(function (k) { if (!(k in out)) de.style.removeProperty(k); });
+    surfOn = Object.keys(out);
+    if (de.toggleAttribute) de.toggleAttribute('data-wos-acc', '--wk-acc' in out);   // 主畫面自己的主色（os/skin/Home.css）也跟著換
+    surfOn.forEach(function (k) { if (de.style.getPropertyValue(k) !== out[k]) de.style.setProperty(k, out[k]); });
+  }
   function applyTone() {
     const k = toneKey(), profile = PROFILE_MODES[k];
     if (profile) loadProfiles();
@@ -1009,7 +1096,10 @@
     else html.removeAttribute("data-wos-profile");
     html.style.removeProperty("--wos-tone");
     html.setAttribute("data-wos-tone", k);
-    html.classList.toggle("wk-night", k === "night" || k === "deep" || k === "graphite" || profile === "dark");
+    const was = html.classList.contains("wk-night"), night = k === "night" || k === "deep" || k === "graphite" || profile === "dark";
+    html.classList.toggle("wk-night", night);
+    surface();
+    if (was !== night) document.dispatchEvent(new CustomEvent("wos:night", { detail: { night } }));
     return true;
   }
   applyTone();
@@ -1021,7 +1111,8 @@
     if (booted) syncDream();
   };
   window.addEventListener("online", () => { if (PROFILE_MODES[toneKey()]) loadProfiles(); });
-  window.addEventListener("storage", (e) => { if (e.key === "warmth.ui.tone" || e.key === null) toneChanged(); });
+  window.addEventListener("storage", (e) => { if (e.key === "warmth.ui.tone" || e.key === null) toneChanged(); if (e.key === "warmth.ui.surface" || e.key === "yw_fx" || e.key === "warmth.lowpower" || e.key === null) surface(); });
+  try { if (mqT) mqT.addEventListener("change", surface); } catch { /* 舊瀏覽器 */ }
   try { darkMQ && darkMQ.addEventListener("change", () => { let k = ""; try { k = localStorage.getItem("warmth.ui.tone") || ""; } catch { k = ""; } if (k === "auto") toneChanged(); }); } catch { /* 舊瀏覽器 */ }
   window.addEventListener("storage", (e) => {
     // 主畫面換了桌布、動態桌布或省電模式開關：手機的動態桌布跟著開或關
@@ -1114,6 +1205,7 @@
     Knowledge: { a: "#A9D8DF", b: "#3454A1", d: "M9 5.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM21 12a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM11 18.5a3 3 0 1 1 -6 0 3 3 0 1 1 6 0ZM8.6 7l6.8 3.5M10.5 17l5-3.5M6.5 8.5l1 7" },
     Casebook: { a: "#4FA0A3", b: "#15324D", d: "M17.5 10a7 7 0 1 0-14 0 7 7 0 0 0 14 0Zm-2 5 6 6M7 11l3-3h4" },
     Isles: { a: "#93D1C4", b: "#1B6171", d: "M12 3v12H3l9-12Zm3 4v8h6l-6-8ZM3 18h18l-3 3H6l-3-3Z" },
+    Travel: { a: "#F3D9BE", b: "#3E6C86", d: "M12 4a8 8 0 1 0 5.6 13.7M12 4c-2.3 2.3-3.4 4.9-3.4 8s1.1 5.7 3.4 8M4.3 9.3h8.4M4.3 14.7h9.2M12 4c1 1 1.8 2.1 2.4 3.2M20.5 6.2l-6.2 6.1 2 .8.8 2.1z" },
     Voyage: { a: "#A8E1DC", b: "#3B789B", d: "M7 4.5H5.5C4.1 4.5 3 5.6 3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7a2.5 2.5 0 0 0-2.5-2.5H17M8 20V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v16M11 11l1-2 1 2-1 2-1-2Z" },
     Play: { a: "#DDF1D4", b: "#225E51", d: "M8 5h8c2.4 0 3.8 2 4.6 5l1.3 6a3 3 0 0 1-5.1 2.7L14.3 16H9.7l-2.5 2.7A3 3 0 0 1 2.1 16l1.3-6C4 7 5.6 5 8 5ZM6.5 10.5h4m-2-2v4M15 11.5h.12M17.3 9h.12" },
     DrawParty: { a: "#FBE6E3", b: "#B8634D", d: "M4.5 4h9a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H9.2L6 15.2v-2.7H4.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6.6 8.3h.01M9 8.3h.01M11.4 8.3h.01M19.4 9.6l1.9 1.9-7.6 7.6-2.7.8.8-2.7zM17.9 11.1l1.9 1.9" },
@@ -1167,8 +1259,11 @@
     fr.addEventListener("load", () => {
       if (w.unloaded) return;
       try { fr.contentWindow.addEventListener("pointerdown", poke, { capture: true, passive: true }); } catch { /* 略過 */ }   // 平板背景場景等使用者停手才載（armDream）
-      w.covSent = false;   // 剛載好的頁面是「看得見」的狀態
-      if (w.cov) tellCover(w);
+      // A late subresource can finish after Home was revealed but before
+      // its queued uncover. Keep that delivery pending for the same document.
+      // When still hidden, replay cover for listeners installed during load.
+      if (w.cov) w.covSent = false;
+      tellCover(w);
       let p = "";
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
       if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = nameOf(p); sizeWin(w); relabel(); }
@@ -2883,11 +2978,13 @@
 
   // ---------- 導覽 ----------
   function pushHistory() { try { history.pushState(Object.assign({}, history.state, { wos: wins.length - 1 }), "", location.href); } catch { /* 略過 */ } }
-  function syncHistory() {
+  function syncHistory(want = wins.length - 1) {
     let d = 0;
     try { d = history.state && typeof history.state.wos === "number" ? history.state.wos : 0; } catch { d = 0; }
-    const want = wins.length - 1;
-    if (d > want) { ignorePop++; history.go(want - d); }
+    if (d > want) {
+      ignorePop++;
+      try { history.go(want - d); } catch { ignorePop--; }
+    }
   }
   async function push(page, url, rect) {
     const start = performance.now();
@@ -2925,6 +3022,9 @@
     wake(target);
     const veil = !(opt.instant || reduced() || transOff()) && slashOn() && !cur.el.style.transform;
     if (!veil) setCover(target, false);
+    // Commit Back with the decision to close. The old document may still
+    // finish its animation while a new top-level navigation is loading.
+    if (!opt.noHistory) syncHistory(i);
     try {
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
       else if (!cur.el.style.transform && (lightMotion() || (target.ready && autoTransition()))) await fadeWindow(cur, target);
@@ -2938,7 +3038,6 @@
       parkAfterTransition(cur);   // 動畫結束後的第一幀先畫主畫面，關掉的 App 晚一點再收起來
       resetWin(target); showWin(target);
       markTop(); relabel();
-      if (!opt.noHistory) syncHistory();
       end();
       if (i === 0 && booted) maybeCreate();
     }
@@ -2988,8 +3087,9 @@
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
+    if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
       u.pathname = u.pathname.replace(/[^/]*$/, pageFile(to));
@@ -3242,6 +3342,8 @@
     const t0 = w.el.style.transform, b0 = below.el.style.transform, s0 = below.shade.style.opacity || "0";
     try {
       if (go) {
+        // A cancelled or nested swipe never reaches this point.
+        syncHistory(wins.length - 2);
         setCover(below, false);
         await Promise.all([
           frames(w.el, [{ transform: t0 }, { transform: `translate3d(${width}px,0,0)` }], T, E, { transform: `translate3d(${width}px,0,0)` }),
@@ -3250,7 +3352,7 @@
         ]);
         const i = wins.indexOf(below);
         wins.splice(i + 1).forEach(park);
-        resetWin(below); showWin(below); markTop(); relabel(); syncHistory();
+        resetWin(below); showWin(below); markTop(); relabel();
       } else {
         await Promise.all([
           frames(w.el, [{ transform: t0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
@@ -3310,7 +3412,7 @@
       const hp = homeName(), h = makeWin(hp, urlOf(hp), true);
       applySkin();
       // 這個分頁第一次打開：開場在最上面播（手機主畫面先藏著），平板之後留著當背景
-      const due = introDue();
+      const due = introDue() && !screenLock.holdIntro();
       if (due) h.el.classList.add("wos-held");
       else if (introAutoOff() || introLite()) { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } }   // 之後才載的桌布場景不要自己播起開場
       wins.push(h);
@@ -3594,7 +3696,7 @@
       if (carry && !carry.remote) carryStop();
       carry = { remote: info.remote, together: String(info.together || "").slice(0, 40), page: info.page || "Music.dc.html", duration: Number(info.duration) || 0 };
       state = { song: songOf(info.song || {}), at: Number(info.at) || 0, duration: carry.duration, playing: info.playing !== false };
-      caps = ["toggle"];
+      caps = ["toggle", "next", "prev"].filter((c) => typeof info.remote[c] === "function");
       build(); emit();
       return true;
     }
@@ -3606,9 +3708,9 @@
       emit();
     }
     function carryStart(info) {
-      if (carry?.radio && info && (typeof info.remote?.toggle === "function" || /^https?:\/\//.test(info.src))) stopRadio();
+      if (carry?.radio && info && (typeof info.remote?.toggle === "function" || /^(https?:\/\/|blob:)/.test(info.src))) stopRadio();
       if (info && info.remote && typeof info.remote.toggle === "function") return carryRemote(info);
-      if (!info || typeof info.src !== "string" || !/^https?:\/\//.test(info.src)) return false;
+      if (!info || typeof info.src !== "string" || !/^(https?:\/\/|blob:)/.test(info.src)) return false;   // blob：「本機」的歌（os/music-local.js 在這一層建立的位址，頁面關掉也還在）
       if (frame2) return false;   // 自己的雲端播放器正在用：不搶
       const a = carryEl();
       const so = info.song || {};
@@ -3623,7 +3725,7 @@
         const p = a.play();
         const me = carry;
         // 沒點擊過、iPhone 不讓外殼開始播：把歌還給原本的頁面（它留在背景還能自己播），不要整個靜音
-        if (p && p.then) p.then(() => { carryOk = true; }, () => { if (carry !== me) return; if (typeof info.fail === "function") { carryStop(); try { info.fail(); } catch { /* 略過 */ } } else { state = { ...state, playing: false }; emit(); } });
+        if (p && p.then) p.then(() => { carryOk = true; }, (error) => { if (carry !== me) return; if (typeof info.fail === "function") { carryStop(); try { info.fail(error); } catch { /* 略過 */ } } else { state = { ...state, playing: false }; emit(); } });
       } catch { carry = null; return false; }
       build();
       emit();
@@ -3735,7 +3837,7 @@
 #wos-mpill[hidden]{display:none}
 #wos-mstop{position:fixed;z-index:10011;left:220px;bottom:calc(env(safe-area-inset-bottom,0px) + 136px);width:44px;height:44px;padding:0;border:0;border-radius:22px;display:flex;align-items:center;justify-content:center;color:var(--wk-ink);background:var(--wk-glass);backdrop-filter:var(--wk-glass-blur);-webkit-backdrop-filter:var(--wk-glass-blur);box-shadow:var(--wk-edge),var(--wk-float-shadow);cursor:pointer}
 #wos-mstop[hidden]{display:none}
-#wos-mpill img,#wos-mpill .cv{width:40px;height:40px;border-radius:20px;object-fit:cover;flex:none;background:var(--wk-surface-2)}
+#wos-mpill .cv{display:grid;place-items:center;color:var(--wk-ink-2)}#wos-mpill img,#wos-mpill .cv{width:40px;height:40px;border-radius:20px;object-fit:cover;flex:none;background:var(--wk-surface-2)}
 #wos-mpill.pl img{animation:wosspin 9s linear infinite}
 @keyframes wosspin{to{transform:rotate(360deg)}}
 #wos-mpill span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
@@ -3761,6 +3863,7 @@
       mpill.hidden = true;
       mpill.addEventListener("click", () => show());
       document.body.appendChild(mpill);
+      pillPut = window.WarmthMini?.dragPill(mpill, positionStop) || null;
       const stop = document.createElement("button");
       stop.id = "wos-mstop"; stop.type = "button"; stop.hidden = true;
       stop.setAttribute("aria-label", "停止播放");
@@ -3769,23 +3872,25 @@
       document.body.appendChild(stop);
     }
     // timeupdate 只改變進度，不應重建封面、重啟旋轉動畫或觸發版面測量。
-    let lastPill = "", positionFrame = 0;
+    let lastPill = "", positionFrame = 0, pillPut = null;
     function positionStop() {
       if (positionFrame || !mpill || mpill.hidden || !carry) return;
       positionFrame = requestAnimationFrame(() => {
         positionFrame = 0;
         const stop = document.getElementById("wos-mstop");
         if (!stop || stop.hidden) return;
-        const left = Math.round(mpill.getBoundingClientRect().right + 6) + "px";
+        // 膠囊可以拖（os/music-mini.js）：停止鍵跟著走，靠右邊時換到膠囊左側
+        const r = mpill.getBoundingClientRect(), left = Math.round(r.right + 50 > window.innerWidth ? r.left - 50 : r.right + 6) + "px", top = Math.round(r.top + r.height / 2 - 22) + "px";
         if (stop.style.left !== left) stop.style.left = left;
+        if (stop.style.top !== top) { stop.style.top = top; stop.style.bottom = "auto"; }
       });
     }
     window.addEventListener("resize", positionStop);
     function renderPill() {
       if (!mpill) return;
       const s = state.song;
-      const hidden = open || !s || !(frame2 || carry) || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
-      if (mpill.hidden !== hidden) mpill.hidden = hidden;
+      const hidden = open || !s || !(frame2 || carry) || window.WarmthMini?.mode() === "deck" || !!(window.WarmthIsland && window.WarmthIsland.showsMusic());
+      if (mpill.hidden !== hidden) { mpill.hidden = hidden; if (!hidden && pillPut) requestAnimationFrame(pillPut); }
       const stop = document.getElementById("wos-mstop"), hideStop = hidden || !carry;
       if (stop && stop.hidden !== hideStop) { stop.hidden = hideStop; positionStop(); }
       if (!s) {
@@ -3797,7 +3902,7 @@
       if (key === lastPill) return;
       lastPill = key;
       mpill.setAttribute("aria-label", `打開播放器：${s.name || ""}`);
-      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
+      mpill.innerHTML = (s.cover ? `<img alt="" src="${esc(s.cover)}">` : '<span class="cv"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V6l10-2v11M9 18a2.6 2.6 0 1 1-5.2 0A2.6 2.6 0 0 1 9 18zM19 15a2.6 2.6 0 1 1-5.2 0 2.6 2.6 0 0 1 5.2 0z"/></svg></span>') + `<span>${esc(s.name || "")}<small>${esc(s.artist || "")}${shareTo ? " · 和 " + esc(shareTo.name) + " 一起聽" : (carry && carry.together ? " · 和 " + esc(carry.together) + " 一起聽" : "")}</small></span>`;
       positionStop();
     }
     function setupHtml(cfg, msg) {
@@ -3856,8 +3961,8 @@
     function quit() { stopRadio(); if (frame2) { frame2.remove(); frame2 = null; } caps = []; state = { song: null, at: 0, duration: 0, playing: false }; minimize(); emit(); }
     function control(cmd) {
       if (carry && !frame2) {
-        if (cmd !== "toggle") return false;
-        if (carry.remote) { try { carry.remote.toggle(); } catch { /* 略過 */ } return true; }
+        if (cmd !== "toggle" && caps.indexOf(cmd) < 0) return false;
+        if (carry.remote) { try { carry.remote[cmd](); } catch { /* 略過 */ } return true; }
         const a = carryEl();
         if (a.paused || a.ended) { if (a.ended) { try { a.currentTime = 0; } catch { /* 略過 */ } carry.ended = false; } const p = a.play(); if (p && p.catch) p.catch(() => {}); } else a.pause();
         return true;
@@ -3987,6 +4092,7 @@
       carry: carryStart, carryUpdate, takeBack: carryTake, stopCarry: carryStop, unlock: carryUnlock,
       get carrying() { return !!carry; },
       get caps() { return caps.slice(); },
+      repaint: renderPill,   // 換了顯示方式（os/music-mini.js）：膠囊重新判斷要不要出現
       open: show, setup: () => show("setup"), minimize, quit, share: shareFlow, control,
       // 內建的雲端音樂（ncm_web 公開播放器，網易雲 App 掃碼登入）：還沒連自己的播放器時用這個
       cloud: openCloud,
@@ -4473,6 +4579,8 @@
       w.ready = false;
       w.el.classList.remove("ready");
     },
+    /** 鎖屏：on（有沒有開）、locked、load()（設定頁剛打開時載進來）、now()（現在鎖上） */
+    screenLock,
     toast(msg) { try { topWin()?.WOS?.toast(msg); } catch { /* 略過 */ } },
     /** 「加入主畫面」說明（設定裡的按鈕呼叫）；installed＝現在是不是從主畫面打開的 */
     installGuide() { installGuide(); },

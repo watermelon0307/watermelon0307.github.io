@@ -102,18 +102,23 @@
   }
   const legacyEndpoint = (s) => String(s.url || '').split(/[?#]/)[0]
   const endpoint = (s) => inspectUrl(s.url)?.endpoint || ''
-  const binding = (s,legacy) => JSON.stringify([initial, s.id, legacy ? legacyEndpoint(s) : endpoint(s), s.via, s.transport, s.authType])
+  const binding = (s,legacy) => JSON.stringify([initial, s.id, legacy ? legacyEndpoint(s) : endpoint(s), s.via, s.transport, s.authType].concat(s.authName ? [s.authName] : []))
   function needsSeal(s) {
     return !!(s.auth || s.session || (s.url && endpoint(s) !== s.url))
   }
   let database,
+    key,
     revision = 0
   function open() {
     if (!database)
       database = new Promise((ok, no) => {
         const r = indexedDB.open('warmth.mcp.vault.' + initial, 1)
         r.onupgradeneeded = () => r.result.createObjectStore('vault')
-        r.onsuccess = () => ok(r.result)
+        r.onsuccess = () => {
+          // 別的頁面要刪掉整個庫（清除資料）時讓開，下次用到再重開
+          r.result.onversionchange = () => { r.result.close(); database = key = undefined }
+          ok(r.result)
+        }
         r.onerror = () => no(r.error)
       })
     return database
@@ -137,7 +142,6 @@
       tx.onabort = () => no(tx.error)
     })
   }
-  let key
   async function deviceKey() {
     if (!key) {
       const candidate = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, [
@@ -195,6 +199,34 @@
     cache.delete(ref)
     revision++
     await transaction(ref, () => null)
+  }
+  // 不屬於任何萬物互聯服務的單獨金鑰（目前只有 os/GitHub.html 的 Token）。同一把裝置金鑰、同一個庫：
+  // 只在這台的 IndexedDB，不進 localStorage，所以存檔、匯出、雲端同步都帶不走。用途名稱一起驗證，不能換給別的用途。
+  const sealed = (name) => {
+    if (!/^[a-z][a-z0-9-]{1,30}$/.test(name || '')) throw Error('金鑰名稱不對')
+    return { id: 'secret:' + name, additionalData: encoder.encode(JSON.stringify([initial, 'secret', name])) }
+  }
+  async function putSecret(name, value) {
+    const { id, additionalData } = sealed(name)
+    if (!crypto.subtle) throw Error('憑證加密需要 HTTPS 或 localhost')
+    const iv = crypto.getRandomValues(new Uint8Array(12))
+    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, await deviceKey(), encoder.encode(JSON.stringify(value)))
+    await transaction(id, () => ({ iv, cipher, version: 2 }))
+  }
+  async function getSecret(name) {
+    const { id, additionalData } = sealed(name)
+    const record = await transaction(id)
+    if (!record) return null
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv, additionalData }, await deviceKey(), record.cipher)
+    if (!here()) throw Error('帳號已切換')
+    return JSON.parse(decoder.decode(plain))
+  }
+  const dropSecret = async (name) => { await transaction(sealed(name).id, () => null) }
+  // 「清除全部資料」與刪除帳號用：整個庫連同裝置金鑰一起刪掉。只刪這一頁打開時的那個帳號。
+  function wipe() {
+    cache.clear()
+    revision++
+    if (initial) indexedDB.deleteDatabase('warmth.mcp.vault.' + initial)
   }
   function here() {
     return !!initial && owner() === initial && window.YWIdn?.isCurrent?.() !== false
@@ -287,6 +319,10 @@
     restore,
     strip,
     remove,
+    putSecret,
+    getSecret,
+    dropSecret,
+    wipe,
     ready,
     hydrate,
     get revision() {

@@ -63,8 +63,25 @@
       if (payBusy[path]) return; payBusy[path] = 1;
       W.api(path, { method: 'POST', body: {} }).then(function () { flash(okMsg); }).catch(function (e) { flash(e && e.message ? e.message : '沒有成功'); }).then(function () { delete payBusy[path]; if (inst.__live && inst.__live.reload) try { inst.__live.reload(); } catch (er) { /* 略過 */ } });
     }
+    // 按「付款」才載入確認畫面（os/pay-ask.js）；載不到就照實說，不會直接扣款
+    var paP = null;
+    function payAsk(id) {
+      paP = paP || new Promise(function (ok, no) { if (window.YWPayAskUI) return ok(); var s = document.createElement('script'); s.src = 'pay-ask.js'; s.onload = function () { window.YWPayAskUI ? ok() : no(); }; s.onerror = no; document.head.appendChild(s); });
+      paP.then(function () { window.YWPayAskUI.open(id, { say: flash, done: function () { if (inst.__live && inst.__live.reload) try { inst.__live.reload(); } catch (er) { /* 略過 */ } } }); })
+        .catch(function () { paP = null; flash('付款畫面沒有載入，還沒有扣款。再試一次'); });
+    }
+    var FT = { ink: ['radial-gradient(90% 120% at 100% 0%,rgba(214,176,120,.3),transparent 55%),linear-gradient(135deg,#1B1E2A,#2A2436 55%,#11131B)', '#F2E2C6'], rose: ['radial-gradient(90% 120% at 100% 0%,rgba(255,190,200,.28),transparent 55%),linear-gradient(135deg,#4A1C30,#7B3350 55%,#321321)', '#FFE6EC'],
+      mist: ['radial-gradient(90% 120% at 100% 0%,rgba(220,238,255,.32),transparent 55%),linear-gradient(135deg,#2C3E52,#54728C 55%,#22303F)', '#F0F7FC'], ivory: ['radial-gradient(90% 120% at 100% 0%,rgba(255,255,255,.7),transparent 55%),linear-gradient(135deg,#F7F1E4,#E2D3B6 60%,#F2E9D7)', '#4A3B22'] };
     function payCard(a, ch) {
       var nm = (ch && ch.name) || 'TA';
+      if (a.type === 'payreq') {   // TA 請你付款（yw-pay-ask.js）：這裡的「付款」只是打開確認畫面
+        var ps = a.status === 'ask' && +a.expiresAt <= Date.now() ? 'expired' : a.status || 'ask', fc = FT[a.face] || FT.ink, wait = ps === 'ask', id = String(a.askId || '');
+        var hr = Math.max(1, Math.ceil((+a.expiresAt - Date.now()) / 36e5));
+        return { pcOn: true, pcAR: 'auto', pcBg: fc[0], pcInk: fc[1], pcBank: a.real ? '到官方頁面付 · FOR TA' : 'WARMTH PAY · FOR TA', pcName: nm + ' 請你付', pcLabel: String(a.title || ''), pcAmt: (a.real ? '約 ' : '') + (a.real ? '¥' : a.sym || '¥') + ' ' + Math.round(+a.amount || 0).toLocaleString('en-US'),
+          pcNo: a.real ? '' : '•••• ' + String(a.card4 || ''), pcWho: a.real ? String(a.realName || '') + '・真錢' : '模擬餘額', pcAria: '看這張付款單：' + String(a.title || ''), pcGo: function () { payAsk(id); },
+          pcBtn: wait, pcNT: '不付', pcYT: a.real ? '看怎麼付' : '付款', pcN: function () { payDo('/api/pay/ask/' + encodeURIComponent(id) + '/no', '沒有付'); }, pcY: function () { payAsk(id); },
+          pcFoot: (a.reason ? '「' + a.reason + '」' : '') + (wait ? (a.reason ? '・' : '') + (a.real ? '餘溫不代付，' : '還會再跟你確認一次，') + hr + ' 小時後過期' : (a.reason ? '・' : '') + (ps === 'paid' ? '已付款' : ps === 'self' ? '你自己付好了，餘溫沒有經手' : ps === 'expired' ? '過期了，沒有扣款' : '沒有付')) };
+      }
       if (a.type === 'bill') {
         var pend = a.status === 'pending' || !a.status;
         return { pcOn: true, pcAR: 'auto', pcBg: 'linear-gradient(135deg,#FBF7EE,#F1E8D6)', pcInk: '#4A3F2C', pcBank: '記帳建議', pcName: String(a.title || ''), pcLabel: String(a.cat || '其他') + (a.dir === 'in' ? '・收入' : '・支出'),
@@ -889,7 +906,8 @@
             '<div class="xm-sec">思路<em>回覆上方折起來的「TA 心裡怎麼想、想起了什麼」</em></div>' + chips('think', [['on', '顯示'], ['off', '不要']], draft.think) +
             (draft.think !== 'off' ? '<div class="xm-sec">想起的記憶<em>' + (draft.memShow === 'off' ? 'TA 照樣記得、照樣會想，只是回覆上方不寫「想起了一段記憶」' : '回覆上方會寫「想起了幾段記憶」，點開看是哪幾段') + '</em></div>' + chips('memShow', [['on', '顯示'], ['off', '不顯示']], draft.memShow) : '') +
             '<div class="xm-sec">內心獨白<em>TA 沒說出口的那一句，折在泡泡下方，點一下才看得到</em></div>' + chips('os', [['on', '顯示'], ['off', '不要']], draft.os) +
-            '<div class="xm-sec">這條對話的記憶<em>' + (draft.quiet === 'iso' ? 'TA 想不起別處的事，這裡聊的也不會帶出去' : draft.quiet === 'on' ? 'TA 記得以前的事，接下來聊的不會留下來' : 'TA 記得你們的事，這裡聊的也會記住') + '</em></div>' + chips('quiet', [['off', '會記住'], ['on', '只看不記'], ['iso', '完全隔離']], draft.quiet) +
+            '<div class="xm-sec">這條對話的記憶<em>' + (draft.quiet === 'iso' ? 'TA 想不起別處的事，這裡聊的也不會帶出去。你說「記住這件事」會先出一張卡問你' : draft.quiet === 'on' ? 'TA 記得以前的事，接下來聊的不會留下來。你說「記住這件事」會先出一張卡問你' : 'TA 記得你們的事，這裡聊的也會記住') + '</em></div>' + chips('quiet', [['off', '會記住'], ['on', '只看不記'], ['iso', '完全隔離']], draft.quiet) +
+            '<div class="xm-row"><button type="button" class="xm-btn" data-xm="memfile">記憶檔案</button><button type="button" class="xm-btn" data-xm="memsum">整理過去的聊天</button></div>' +
             '<div class="xm-sec">角色發語音條<em>禁止後，TA 的語音回覆會改用文字。總開關在「設定 → 陪伴與聊天」。</em></div>' +
             chips('voiceMessages', [['inherit','跟隨總開關'], ['off','禁止']], draft.voiceMessages) +
             (inst.__voiceKeep ? '<div class="xm-sec">你傳的語音<em>' + (draft.vkeep === 'on' ? '錄音留在這台裝置，點一下就能重聽。給 TA 的還是文字' : '送出後只留文字，不存錄音') + '。所有聊天共用這個設定</em></div>' + chips('vkeep', [['on', '保留原聲'], ['off', '只留文字']], draft.vkeep) : '') +
@@ -922,6 +940,7 @@
         onAction = function (k, b) {
           if (k === 'set' && b.getAttribute('data-k') === 'pro' && b.getAttribute('data-v') === 'more' && proLocked() && draft.pro !== 'more') { flash('「常常」（每天超過 4 次）是會員功能，開通會員（晨曦以上）就能用'); return; }
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); mountName(sheet); return; }
+          if (k === 'memfile' || k === 'memsum') { closeSheet(); W.go('MemFile.html#' + (k === 'memsum' ? 'sum&' : '') + 'c=' + encodeURIComponent(ch.id)); return; }
           if (k === 'vskin') { closeSheet(); inst.__voiceSkin(who); return; }
           if (k === 'style') { closeSheet(); window.YWWriteStyle.open(who); return; }
           if (k === 'rel') { closeSheet(); inst.__relSheet(who); return; }

@@ -185,6 +185,19 @@
   .btns{ display:flex; gap:8px; flex-wrap:wrap; }
   select.sel{ -webkit-appearance:none; appearance:none; border:0; border-radius:999px; padding:8px 14px; font:600 13.5px var(--sans); color:var(--ink); cursor:pointer; }
 
+  /* 我的裝置 */
+  .gd{ width:40px; height:40px; flex:none; display:grid; place-items:center; border-radius:13px; background:var(--wk-well,rgba(127,110,95,.12)); color:var(--mut); position:relative; }
+  .gd svg{ width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+  .gd.on{ color:var(--ac-ink); } .gd.on::after{ content:""; position:absolute; right:-2px; top:-2px; width:9px; height:9px; border-radius:50%; background:var(--ac); border:2px solid var(--paper); box-sizing:content-box; }
+  .gnote{ display:block; margin-top:5px; padding-left:9px; border-left:2px solid var(--ac); font-size:13px; line-height:1.5; color:var(--ink); }
+  .gform{ padding:4px 16px 16px; display:grid; gap:12px; }
+  .gform label.f{ display:grid; gap:6px; font:600 12.5px var(--sans); color:var(--mut); }
+  .gform input,.gform textarea{ width:100%; border:1px solid var(--sep); border-radius:14px; background:var(--wk-well,rgba(255,255,255,.4)); color:var(--ink); font:400 16px/1.5 var(--sans); padding:10px 13px; min-height:44px; resize:none; }
+  .gform textarea{ height:74px; } .gform .cnt{ font-weight:400; text-align:right; margin-top:-2px; font-size:11.5px; }
+  .gform :is(input,textarea):focus-visible{ outline:2px solid var(--ac); outline-offset:1px; }
+  .gform .row{ padding:0; } .gform .btns{ justify-content:flex-end; } .gform .btns .danger{ margin-right:auto; }
+  #pc .btn[disabled]{ opacity:.5; cursor:default; }
+
   .toast{ position:fixed; z-index:30; left:50%; bottom:calc(26px + env(safe-area-inset-bottom,0px)); transform:translate(-50%,24px) scale(.92); opacity:0; pointer-events:none;
     padding:12px 20px; font:600 14px var(--sans); color:var(--ink); transition:all .5s var(--lg-spring); max-width:88vw; text-align:center; white-space:nowrap; }
   .toast.show{ opacity:1; transform:translate(-50%,0) scale(1); }
@@ -255,7 +268,7 @@
       <div class="pc-info">
         <p>感知啟用時，所選項目的近況摘要和角色查閱的細節會提供給你在餘溫選用的 AI 模型。下方可以查看紙條和查閱紀錄。</p>
         <p>開啟天氣時，餘溫會將四捨五入至小數一位的約略經緯度傳給 Open-Meteo 查詢天氣。常去地點的判斷在本機進行。</p>
-        <p>新版雲端存檔會略過感知設定、感知紀錄和常去地點。舊備份和對話中提過的資訊仍可能保留。</p>
+        <p>新版雲端存檔會略過感知設定、感知紀錄、常去地點和裝置備註。舊備份和對話中提過的資訊仍可能保留。</p>
         <p>暫停後會保留你的選擇和紀錄，恢復時不會補送舊紙條。要移除本機感知紀錄，請使用頁底的清除按鈕。</p>
       </div>
     </details>
@@ -264,6 +277,7 @@
     <section class="sec"><h4>主動聯絡設定</h4><div class="panel lg" data-lg="panel" id="opts"></div></section>
     <section class="sec"><h4>最近的紙條 <small id="last"></small></h4><div class="panel lg" data-lg="panel" id="notes"></div></section>
     <section class="sec"><h4>角色查閱紀錄</h4><div class="panel lg" data-lg="panel" id="reads"></div></section>
+    <section class="sec" id="gearSec"><h4>我的裝置 <small>耳機、車機、音響</small></h4><div class="panel lg" data-lg="panel" id="gear"></div></section>
     <section class="sec"><h4>常去的地方 <small>在裝置上判斷是否抵達</small></h4><div class="panel lg" data-lg="panel" id="places"></div></section>
 
     <details class="pc-help pc-when">
@@ -331,6 +345,7 @@
       return;
     }
     render();
+    warmBT();
     var off = P.on(function (t) { if (t !== 'read') render(); else renderReads(); });
     window.addEventListener('pagehide', off);   // 這一頁關掉就不再聽（核心在外層視窗）
   }
@@ -483,9 +498,49 @@
       '<div class="row"><div class="chips"><button type="button" class="chip lg lg-press" data-lg="pill" data-place="家">這裡是家</button><button type="button" class="chip lg lg-press" data-lg="pill" data-place="公司">這裡是公司</button><button type="button" class="chip lg lg-press" data-lg="pill" data-place="學校">這裡是學校</button><button type="button" class="chip lg lg-press" data-lg="pill" data-place="?">其他…</button></div></div>';
   }
 
+  /* ---------- 我的裝置 ---------- */
+  var GD = { car: '<path d="M4 15.5V12l2-4.5h12l2 4.5v3.5z"/><path d="M4 12h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+    box: '<rect x="6.5" y="3.5" width="11" height="17" rx="2.5"/><circle cx="12" cy="14.3" r="3.2"/><circle cx="12" cy="7.3" r="1.1"/>' };
+  function gearIcon(d) { var s = d.name + ' ' + d.raw; return /車|车|car\b|carplay|tesla|toyota|honda|bmw/i.test(s) ? GD.car : /音響|音响|音箱|喇叭|speaker|homepod|sonos|soundlink|soundbar/i.test(s) ? GD.box : IC.headphones; }
+  var editing = null, btMod = null;   // editing：正在改的那台（id 或 'new'）；改到一半時背景的更新不重畫，免得打的字不見
+  function warmBT() { if (btMod || !C || !C.bluetooth) return; C.bluetooth().then(function (m) { btMod = m; renderGear(); glass(); }).catch(function () { btMod = null; }); }
+  function gearForm(d) {
+    var n = d ? d.note : '';
+    return '<form class="gform" id="gform"' + (d ? ' data-gid="' + esc(d.id) + '"' : '') + '>' +
+      '<label class="f">名字<input id="gname" maxlength="40" autocomplete="off" value="' + esc(d ? d.name : '') + '" placeholder="例如：AirPods、車上音響"></label>' +
+      '<label class="f">給 TA 的備註<textarea id="gmemo" maxlength="80" placeholder="例如：連上就是我在開車，先別發語音">' + esc(n) + '</textarea><span class="cnt" id="gcnt">' + Array.from(n).length + '／80</span></label>' +
+      '<div class="row"><div class="lb">連上時告訴 TA<small>寫了備註的裝置連上時，TA 會收到紙條，可能來找你。關掉就完全不提這台。</small></div><button type="button" class="lg-sw" id="gtell" role="switch" aria-label="連上時告訴 TA" aria-checked="' + (!d || d.tell) + '"><i></i></button></div>' +
+      '<div class="btns">' + (d ? '<button type="button" class="btn danger lg lg-press" data-lg="pill" data-gdel="' + esc(d.id) + '">刪除</button>' : '') +
+      '<button type="button" class="btn lg lg-press" data-lg="pill" data-gcancel="1">取消</button><button type="submit" class="btn lg lg-press lg-on" data-lg="pill">儲存</button></div></form>';
+  }
+  function renderGear(force) {
+    var box = $('gear'), list = P.devices ? P.devices() : [], on = P.enabled('headphones'), src = P.settings().src.headphones;
+    if (editing && !force && $('gform')) return;
+    if (!P.devices) { $('gearSec').hidden = true; return; }
+    var h = '';
+    if (!on) h += '<div class="row"><div class="lb">' + (src && src.on ? '感知暫停中，現在不會知道有沒有連上' : '「耳機與裝置」還沒打開') + '<small>名字和備註可以先寫好，打開之後才會用到。</small></div>' + (src && src.on ? '' : '<button type="button" class="btn lg lg-press" data-lg="pill" data-gsrc="1">打開</button>') + '</div>';
+    if (!list.length && editing !== 'new') h += '<div class="empty">還沒有裝置。<br>連上耳機、車機或音響時會自己出現在這裡，也可以先手動加一台。</div>';
+    list.forEach(function (d) {
+      if (editing === d.id) { h += '<div class="note" style="padding:12px 0 0">' + gearForm(d) + '</div>'; return; }
+      var st = d.on ? '連著' + (d.battery != null ? '・電量 ' + d.battery + '%' : '') : d.ago ? '上次連上 ' + d.ago : '還沒連過';
+      h += '<div class="row"><span class="gd' + (d.on ? ' on' : '') + '" aria-hidden="true"><svg viewBox="0 0 24 24">' + gearIcon(d) + '</svg></span><div class="lb">' + esc(d.name) + '<small>' + esc(st) + (d.tell ? '' : '・不告訴 TA') + '</small>' + (d.note ? '<span class="gnote">' + esc(d.note) + '</span>' : '') + '</div>' +
+        '<button type="button" class="btn lg lg-press" data-lg="pill" data-gedit="' + esc(d.id) + '" aria-label="修改 ' + esc(d.name) + ' 的備註">' + (d.note ? '修改' : '寫備註') + '</button></div>';
+    });
+    if (editing === 'new') h += '<div class="note" style="padding:12px 0 0">' + gearForm(null) + '</div>';
+    var sup = btMod ? btMod.support() : null, linked = btMod ? btMod.names() : [];
+    if (editing !== 'new') h += '<div class="row"><div class="chips"><button type="button" class="chip lg lg-press" data-lg="pill" data-gnew="1">手動加一台</button>' +
+      (sup && sup.ok ? '<button type="button" class="chip lg lg-press" data-lg="pill" data-gbt="1">連藍牙裝置</button>' : '') +
+      (linked.length ? '<button type="button" class="chip lg lg-press" data-lg="pill" data-gdrop="1">斷開藍牙</button>' : '') + '</div></div>';
+    h += '<div class="row"><div class="lb"><small style="margin:0">' + (isNative() ? '耳機和車機連上手機就會出現。' : '網頁要給過麥克風權限，才看得到裝置的名字；也只有餘溫開著時知道。') +
+      (sup ? sup.ok ? '「連藍牙裝置」會打開系統的清單，由你自己挑，只讀名字和電量。AirPods 這類耳機通常不會出現在裡面。' : esc(sup.text) : '') + '名字和備註只存在這台裝置，TA 聊天時會看到。</small></div></div>';
+    box.innerHTML = h;
+  }
+  function gearEdit(id) { editing = id; renderGear(true); glass(); var el = $(id === 'new' ? 'gname' : 'gmemo'); if (el) el.focus({ preventScroll: true }); if (el) el.scrollIntoView({ block: 'center', behavior: 'auto' }); }
+  function gearDone() { editing = null; renderGear(true); glass(); }
+
   function renderReads() {
     var r = P.status().reads;
-    $('reads').innerHTML = r.length ? r.map(function (x) { return '<div class="row"><div class="lb">' + esc(x.who || 'TA') + ' 翻了：' + esc(x.names.join('、')) + '<small>' + esc(x.ago) + '</small></div></div>'; }).join('') : '<div class="empty">TA 還沒翻過。紙條上只有「發生了什麼」，數字要 TA 自己翻才看得到，翻了就記在這裡。</div>';
+    $('reads').innerHTML = r.length ? r.map(function (x) { return '<div class="row"><div class="lb">' + esc(x.who || 'TA') + ' 翻了：' + esc(x.names.join('、')) + '<small>' + esc(x.ago) + '</small></div></div>'; }).join('') : '<div class="empty">TA 還沒翻過。紙條上只有「發生了什麼」；被叫醒或聊天聊到時，TA 可以翻你開放的項目看細節，翻了就記在這裡。</div>';
     glass();
   }
 
@@ -525,11 +580,11 @@
 
   function render() {
     if (!P) return;
-    var prev=document.activeElement, key=prev && ['id','wake','try'].find(function (k) { return prev.dataset[k]; });
+    var prev=document.activeElement, key=prev && ['id','wake','try','gedit','gnew'].find(function (k) { return prev.dataset[k]; });
     var st=P.status();
     renderGrid(st);
     renderShare(P.settings());
-    renderNotes(); renderOpts(); renderPlaces(); renderReads(); renderTries(); renderGlass(); glass();
+    renderNotes(); renderOpts(); renderGear(); renderPlaces(); renderReads(); renderTries(); renderGlass(); glass();
     if (prev && !prev.isConnected) {
       var next=key ? Array.from(document.querySelectorAll('[data-'+key+']')).find(function (t) {return t.dataset[key]===prev.dataset[key];}) : $(prev.id);
       if (!next && key==='id') next=$('filters').querySelector('[aria-pressed="true"]');
@@ -557,6 +612,19 @@
     if (t.dataset.id) return toggle(t.dataset.id);
     if (t.id === 'quiet') { P.configure({ quiet: !P.settings().quiet }); return; }
     if (t.dataset.wake) { var s = P.status().sources.filter(function (x) { return x.id === t.dataset.wake; })[0], p = { src: {} }; p.src[s.id] = { wake: !s.wake }; P.configure(p); return; }
+    if (t.dataset.gsrc) { if (!P.settings().src.headphones || !P.settings().src.headphones.on) toggle('headphones'); return; }
+    if (t.dataset.gnew) return gearEdit('new');
+    if (t.dataset.gedit) return gearEdit(t.dataset.gedit);
+    if (t.dataset.gcancel) return gearDone();
+    if (t.id === 'gtell') { t.setAttribute('aria-checked', String(t.getAttribute('aria-checked') !== 'true')); return; }
+    if (t.dataset.gdel) { if (window.confirm('刪除這台裝置和它的備註？')) { var gone = P.devices().filter(function (x) { return x.id === t.dataset.gdel; })[0]; if (gone && btMod && gone.via === 'ble') btMod.drop(gone.raw || gone.name); P.removeDevice(t.dataset.gdel); gearDone(); toast('刪掉了'); } return; }
+    if (t.dataset.gdrop) { btMod.drop(); renderGear(); glass(); toast('已斷開。手機系統的藍牙配對沒有動'); return; }
+    if (t.dataset.gbt) {
+      if (!P.enabled('headphones')) return toast('先打開感知和「耳機與裝置」');
+      t.disabled = true;
+      btMod.pick().then(function (r) { toast(r.text); renderGear(); glass(); }, function () { toast('沒有連上'); }).then(function () { if (t.isConnected) t.disabled = false; });
+      return;
+    }
     if (t.dataset.place) {
       var lb = t.dataset.place;
       if (lb === '?') { lb = (window.prompt('這個地方叫什麼？（例如：健身房、男友家）') || '').trim(); if (!lb) return; }
@@ -570,7 +638,18 @@
       if (!P.settings().on || P.status().paused) return toast('目前已暫停感知');
       return tryOne(t.dataset.try);
     }
-    if (t.id === 'wipe') { if (window.confirm('清除所有感知資料？\n包括紙條、TA 翻過的紀錄、常去的地方，所有項目都會關掉。')) { P.wipe(); if (C && C.sync) C.sync(); toast('清乾淨了'); } }
+    if (t.id === 'wipe') { if (window.confirm('清除所有感知資料？\n包括紙條、TA 翻過的紀錄、常去的地方、裝置和備註，所有項目都會關掉。')) { editing = null; P.wipe(); if (C && C.sync) C.sync(); toast('清乾淨了'); } }
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.target.id !== 'gform') return;
+    e.preventDefault();
+    var name = $('gname').value.trim();
+    if (!name) { toast('先寫名字'); $('gname').focus(); return; }
+    var p = { name: name, note: $('gmemo').value, tell: $('gtell').getAttribute('aria-checked') === 'true' };
+    if (e.target.dataset.gid) p.id = e.target.dataset.gid;
+    if (!P.setDevice(p)) return toast(P.devices().length >= 24 ? '最多記 24 台，先刪掉幾台' : '已經有一台叫這個名字了');
+    gearDone();
+    toast('記好了');
   });
   document.addEventListener('change', function (e) {
     if (!P) return;
@@ -580,7 +659,7 @@
       if (chosen==='auto' || chosen.startsWith('id:')) P.configure({who:chosen==='auto' ? 'auto' : [chosen.slice(3)]});
     }
   });
-  document.addEventListener('input', function (e) { if (e.target.id === 'glass' && G) G.level(+e.target.value / 100); });
+  document.addEventListener('input', function (e) { if (e.target.id === 'gmemo') $('gcnt').textContent = Array.from(e.target.value).length + '／80'; if (e.target.id === 'glass' && G) G.level(+e.target.value / 100); });
   window.addEventListener('warmthglass:change', renderGlass);
   $('main').addEventListener('scroll', function () { $('top').classList.toggle('scrolled', this.scrollTop > 60); }, { passive: true });
   glass();

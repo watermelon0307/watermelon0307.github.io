@@ -63,6 +63,8 @@
   function setPerm(id, on) { if (!id) return; D = load(); if (on) delete D.off[String(id)]; else D.off[String(id)] = 1; save(); }
   function setSurprise(id, on) { if (!id) return; D = load(); if (on) delete D.soff[String(id)]; else D.soff[String(id)] = 1; save(); }
   const askedToday = (id) => { D = load(); return +(D.asked.n[String(id)] || 0); };
+  // TA 請你付款（yw-pay-ask.js）和「驚喜」共用每天能提的次數
+  function countAsk(id) { if (!id) return; D = load(); D.asked.n[String(id)] = (+D.asked.n[String(id)] || 0) + 1; save(); }
   function addLog(x) { D = load(); D.log.push(Object.assign({ t: Date.now() }, x)); D.log = D.log.slice(-20); save(); }
 
   /* ---------- 商城（/api/life/mall：{ categories, items:[{id,name,category,price,desc}], balance }） ---------- */
@@ -365,9 +367,10 @@
       if (block) { body(); return; }
       busy = true; body();
       let got = 0, err = "", bal = MALL.balance;
+      const op = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);   // 操作編號：同一件重送不會扣兩次（後端 ywOnce）
       for (let i = 0; i < qty; i++) {
         try {
-          const res = await window.fetch("/api/life/mall/buy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId: item.id, to: toTa ? o.by : "me", note: r.note || "" }) });
+          const res = await window.fetch("/api/life/mall/buy", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ itemId: item.id, to: toTa ? o.by : "me", note: r.note || "", opId: op + "-" + (got + 1) }) });
           const j = await res.json().catch(() => null);
           if (!res.ok) { err = (j && j.error) === "cannotAfford" ? "虹幣不夠" : (j && j.error) || "商城沒有回應（" + res.status + "）"; break; }
           got++; if (j && isFinite(+j.balance)) bal = +j.balance;
@@ -510,7 +513,7 @@
 `;
 
   window.YWShopAgent = {
-    note, perm, setPerm, surprisePerm, setSurprise, askedToday, SURPRISE_MAX,
+    note, perm, setPerm, surprisePerm, setSurprise, askedToday, countAsk, SURPRISE_MAX,
     onChange: (f) => { listeners.add(f); return () => listeners.delete(f); },
     parse: parseMarks, strip, match: (q) => match(q, MALL), handleMessage, simulate, refresh: () => Promise.all([loadMall(true), loadLimits(true)]),
   };

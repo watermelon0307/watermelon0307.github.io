@@ -6,9 +6,14 @@
    整個視窗只有「一個」WebGL context：所有瓶子（App 裡的大瓶、雙城的兩顆、主畫面的小組件）輪流畫在同一張隱藏的畫布上，
    再貼到各自的 2D 畫布，所以再多顆也不會把瀏覽器的 WebGL context 用完。
    玻璃的做法：瓶內的小世界先畫到一張圖，玻璃再照法線偏移取樣（見 wb-3d-glsl.js 的 GLASS_F）。 */
-import * as T from '../../vendor/three/three.min.js';
-import * as G from './wb-3d-glsl.js';
-import * as PT from './wb-3d-parts.js';
+// 由 wb.js 並行載入四個模組，各自可重試，共用同一份 Three。
+let T, G, PT;
+export function initialize(three, shaders, parts) {
+  parts.initialize(three);
+  T = three; G = shaders; PT = parts;
+  window.WB3D = WB3D;
+  return WB3D;
+}
 
 const C = window.WBCore, SH = window.WBShapes;
 const clamp = C.clamp, lerp = C.lerp, sstep = C.sstep;
@@ -21,14 +26,15 @@ export const TIERS = {
 };
 
 /* ───────── 共用的 renderer（整個視窗一個） ───────── */
-let R = null, glc = null, dead = false, drops = null, cloudGeos = null, blank = null, blank0 = null;
+let R = null, glc = null, dead = false, had = false, drops = null, cloudGeos = null, blank = null, blank0 = null;
 const live = new Set(), lostCbs = new Set();
 function engine() {
   if (R || dead) return R;
   try {
     glc = document.createElement('canvas'); glc.width = 2; glc.height = 2;
     R = new T.WebGLRenderer({ canvas: glc, antialias: true, alpha: true, premultipliedAlpha: true, stencil: false, powerPreference: 'default' });
-  } catch (e) { R = null; dead = true; return null; }
+  } catch (e) { R = null; dead = true; if (had) setTimeout(() => { dead = false; }, 8000); return null; }
+  had = true;
   R.autoClear = false; R.setPixelRatio(1); R.setClearColor(0x000000, 0); R.sortObjects = true;
   glc.addEventListener('webglcontextlost', (e) => {
     e.preventDefault(); dead = true;
@@ -236,7 +242,7 @@ class Bottle {
   }
   /* ── 一格 ── */
   frame(ctx, look, S) {
-    if (!R || !this.rt) return false;
+    if (!R || !this.rt || R.getContext().isContextLost()) return false;
     const sh = this.shape, u = this.u, dt = Math.min(0.05, S.dt || 0), t = S.t, calm = !!S.reduced;
     u.uTime.value = t;
     const set3 = (v, c, k = 1) => v.set(c[0] * k, c[1] * k, c[2] * k);
@@ -307,6 +313,8 @@ class Bottle {
     this.snow.uu.uPx.value = this.leaves.uu.uPx.value = this.dustP.uu.uPx.value = this.rtH / (2 * TAN); if (this.sand) this.sand.uu.uPx.value = this.rtH / (2 * TAN);
     R.setRenderTarget(this.rt); R.setScissorTest(false); R.setClearColor(0x000000, 0); R.clear(true, true, false); R.render(this.inner, cam);
     R.setRenderTarget(null); R.setViewport(0, 0, this.w, this.h); R.setScissor(0, 0, this.w, this.h); R.setScissorTest(true); R.clear(true, true, false); R.render(this.outer, cam);
+    // webglcontextlost 會晚一個事件才送出，別把剛失效的空白畫面貼回去。
+    if (R.getContext().isContextLost()) return false;
     if (ctx) { ctx.clearRect(0, 0, this.w, this.h); ctx.drawImage(glc, 0, glc.height - this.h, this.w, this.h, 0, 0, this.w, this.h); }
     return true;
   }
@@ -386,12 +394,13 @@ const WB3D = {
   TIERS,
   /** 這台裝置能不能開 3D（建立得了 WebGL2） */
   get ok() { return !!engine(); },
+  /** 從來沒成功過＝這台裝置沒有 3D（被系統暫時收走的不算） */
+  get none() { return dead && !had; },
   get soft() { try { const gl = R && R.getContext(), e = gl && gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|software|softpipe|basic render/i.test(String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : '')); } catch (er) { return false; } },
   create(o) { if (!engine()) return null; try { return new Bottle(o || {}); } catch (e) { console.warn('[weather-bottle] 3D 建立失敗', e); return null; } },
-  /** 顯示卡被系統收走時通知（wb.js 會把瓶子換成 2D） */
+  /** 顯示卡被系統收走時通知（wb.js 會等它還回來再重建瓶子） */
   onLost(fn) { lostCbs.add(fn); return () => lostCbs.delete(fn); },
   count() { return live.size; },
   info() { return R ? { calls: R.info.render.calls, tris: R.info.render.triangles, geos: R.info.memory.geometries, tex: R.info.memory.textures, canvas: [glc.width, glc.height] } : null; }
 };
-window.WB3D = WB3D;
 export default WB3D;

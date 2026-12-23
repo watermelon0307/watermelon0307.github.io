@@ -13,7 +13,7 @@ const between=(start,end)=>{
 };
 const pending=[],cards=[],memories=[],stores=[];
 const context={
-  AbortController,st:JSON.parse,cv:String,Wi(){},ywCrOn:()=>false,ywCallMark(){},ywTouchCtx(){},
+  AbortController,st:JSON.parse,cv:String,Wi(){},ywCrOn:()=>false,ywCallMark(){},ywTouchCtx(){},ywMP:()=>({longTerm:true}),
   Rt:()=>({id:'chat'}),ot:()=>({nickname:'測試'}),zA:()=>null,
   Et(e,m){cards.push(m.meta.callId);},$s(e,id,m){memories.push(m.content);},
   OJ(e,c,text,ctrl){
@@ -23,7 +23,9 @@ const context={
 };
 const calls=runInNewContext([
   between('function ou(e, A) {','async function Kf('),
-  between('async function pAA(e, A) {','function ywCallRules('),
+  between('/** 接起來的第一句（不是串流）','function ywCallRules('),
+  between('function ywNoMemWhy(e, convId) {','// ───────── 悄悄話（12/12）：隨訊息'),
+  between('/** 你拍的還沒送出去的照片','/** 通話留影：'),
   between('function ywCallSay(c, e, A, E) {','async function SAA('),
   '({get:ou,save:ru,accept:wAA,say:yAA,stream:ywCallSay,end:DAA,decline:bAA})'
 ].join('\n'),context);
@@ -31,7 +33,8 @@ const create=()=>{
   const sql=new DatabaseSync(':memory:');
   stores.push(sql);
   sql.exec(`CREATE TABLE collection(kind TEXT,id TEXT,data TEXT,created_at INTEGER,PRIMARY KEY(kind,id));
-    CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);`);
+    CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);
+    CREATE TABLE conversations(id TEXT PRIMARY KEY,settings TEXT,type TEXT,members TEXT);`);
   return {now:()=>new Date(1000),db:{
     run:(query,...args)=>sql.prepare(query).run(...args),
     get:(query,...args)=>sql.prepare(query).get(...args),
@@ -66,6 +69,12 @@ try {
   const value=await late;
   report.closed={status:calls.get(e,'close').status,stopped:!!last('close').signal?.aborted,
     lines:record(e,'close'),value,cards:cards.filter(x=>x==='close').length,memories:memories.length};
+
+  // 聊天設成「只看不記」：掛斷照樣留通話卡片，但不寫進 TA 的記憶
+  const quiet=create();quiet.db.run("INSERT INTO conversations(id,settings) VALUES('chat','{\"quiet\":true}')");
+  add(quiet,'hush');const hush=calls.say(quiet,'hush','這句別記');last('hush').resolve('好');await hush;
+  await calls.end(quiet,'hush');
+  report.quiet={cards:cards.filter(x=>x==='hush').length,memories:memories.length};
 
   add(e,'next');add(other,'next');
   const old=calls.say(e,'next','第一句'),unrelated=calls.say(other,'next','另一個帳號');
@@ -111,6 +120,7 @@ try {
     rejected:{requests:1,status:'declined',stopped:true,lines:[]},
     pick:{requests:1,status:'active',lines:['你好']},
     closed:{status:'ended',stopped:true,lines:['收到'],value:'',cards:1,memories:1},
+    quiet:{cards:1,memories:1},
     ordered:{lines:['第一句','第二句','較新的答案'],other:['另一個帳號','獨立答案'],stopped:[true,false]},
     mixed:{lines:['先打字','再說話','最新回覆'],stopped:true,done:1},
     streamEnd:{status:'ended',stopped:true,lines:['還在說話']},

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>記憶檔案</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="MemFile" data-fit="flex"></script>
+<link rel="stylesheet" href="memfile.css">
+</head>
+<body>
+<!-- 記憶檔案（os/MemFile.html）：一份關於你的檔案，一條一條由你決定；TA 想寫要先在聊天裡問你（os/chat-memfile.js）。
+     同一頁還有「整理過去的聊天」：選一段時間，分批整理成草稿，看過、改過再存。資料與規則都在 yw-memfile.js，畫面在 os/memfile.js。
+     網址：#e=條目編號（直接打開那一條）、#c=角色編號（只看給這位角色的）、#sum（整理過去的聊天；#sum&c=角色編號 先選好角色）。 -->
+<div id="mf" data-wos-root>
+  <header class="mf-top">
+    <button type="button" class="wk-round" id="mf-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <h1 id="mf-title">記憶檔案</h1>
+    <button type="button" class="wk-round" id="mf-set" aria-label="檔案設定" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9M15.2 5.2v4.6M8.8 14.2v4.6"/></svg></button>
+  </header>
+  <main class="mf-scroll" id="mf-scroll"><div id="mf-file"></div><div id="mf-sum" hidden></div></main>
+  <div class="mf-bar" id="mf-bar" hidden><button type="button" class="wk-btn" data-m="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>加一條</button></div>
+  <div class="mf-scrim" id="mf-scrim" hidden></div>
+  <section class="mf-sheet" id="mf-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="mf-sheet-t">
+    <div class="mf-sheet-h"><h2 id="mf-sheet-t"></h2><button type="button" class="wk-round" data-m="x" id="mf-sheet-x" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+    <div class="mf-sheet-b" id="mf-sheet-b"></div>
+    <div class="mf-sheet-f" id="mf-sheet-f"></div>
+  </section>
+</div>
+<script src="i18n.js"></script>
+<script src="../yw-memfile.js"></script>
+<script src="memfile.js"></script>
+</body>
+</html>

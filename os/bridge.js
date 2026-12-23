@@ -29,6 +29,13 @@
 })();
 (function () {
   'use strict';
+  // 開著鎖屏、卻直接打開單一頁面（沒有外殼蓋著）：回到外殼，從鎖屏進來。只看「有沒有開」，讀不懂的設定當作沒開（同 os/lock-screen.js）
+  try {
+    if (window.top === window) {
+      var LK = JSON.parse(localStorage.getItem('warmth.local.screenlock.v1') || 'null');
+      if (LK && LK.on === true && ((LK.pat && LK.pat.s && LK.pat.h) || (LK.pin && LK.pin.s && LK.pin.h))) { document.documentElement.style.visibility = 'hidden'; location.replace('../index.html'); return; }
+    }
+  } catch (e) { /* 照常開 */ }
   // 外殼（index.html 的 warmth-os.js）還是舊版、這個畫面卻是剛從網路拿的新版：整個 App 重新整理一次。
   // iPhone 留著的舊分頁不會自己更新，只要主畫面或任何 App 重新載入，就會在這裡換成新版。每個分頁最多一次，不會一直重整。
   try {
@@ -190,8 +197,31 @@
       if (k === 'auto') return mq && mq.matches ? 'night' : 'mist';
       return k === 'night' || k === 'deep' || k === 'graphite' || Object.prototype.hasOwnProperty.call(PROFILE_MODES, k) || /^(violet|sakura|amber|mint|ocean|aero|lagoon)$/.test(k) ? k : 'mist';   // deep＝深夜（原本比較黑的夜）、graphite＝灰（黑白灰階）：一樣加 wk-night，kit.css 再把變數換成各自那組
     }
+    // 面板透明度、背景模糊、全站強調色（介面工作室 › 配色；localStorage warmth.ui.surface，值由 os/surface.js 算好）。warmth-os.js 有同一段。
+    // 只改 <html> 上的變數；簡化特效與系統的「減少透明」時，透明度與模糊不套用（kit.css 的實色才會生效）。不動 --wk-blur。
+    var surfOn = [], mqT = null;
+    try { mqT = window.matchMedia('(prefers-reduced-transparency: reduce)'); } catch (e) { mqT = null; }
+    function surface() {
+      var o = null, de = document.documentElement, out = {}, lite = false, low = false;
+      try { o = JSON.parse(localStorage.getItem('warmth.ui.surface') || 'null'); lite = localStorage.getItem('yw_fx') === 'lite'; low = localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { o = null; }
+      if (o && o.v === 1) {
+        var night = de.classList.contains('wk-night'), c = o.c && (night ? o.c.d : o.c.l), op = Number(o.op), bl = Number(o.blur), mixOk = window.CSS && CSS.supports && CSS.supports('color', 'color-mix(in srgb, red 50%, blue)');
+        if (o.acc && c) Object.keys(c).forEach(function (k) { if (/^--wk-(acc(-2|-soft|-fill|-grad|-ink)?|btn(-ink|-shadow)?)$/.test(k) && /^[#a-z0-9(),.%\s-]{4,220}$/i.test(c[k]) && !/url|var|expression/i.test(c[k])) out[k] = c[k]; });
+        if (low && (o.op != null || o.blur != null)) { out['--wk-surface'] = out['--wk-glass'] = 'var(--wk-surface-solid)'; out['--wk-glass-blur'] = 'none'; }   // 流暢優先：調過面板的人維持實色
+        else if (!lite && !(mqT && mqT.matches)) {
+          var pane = function (n) { return mixOk ? 'color-mix(in srgb, var(--wk-surface-solid) ' + n + '%, transparent)' : (night ? 'rgba(44,52,66,' : 'rgba(255,255,255,') + n / 100 + ')'; };
+          // 浮在內容上面的那一層（選單、提示）疊著字，背景不夠模糊時不能太透
+          if (o.op != null && op >= 50 && op <= 100) { out['--wk-surface'] = pane(op); out['--wk-glass'] = pane(Math.max(op, o.blur != null && bl < 12 ? 86 : 68)); }
+          if (o.blur != null && bl >= 0 && bl <= 36) out['--wk-glass-blur'] = bl ? 'blur(' + bl + 'px) saturate(1.3)' : 'none';
+        }
+      }
+      surfOn.forEach(function (k) { if (!(k in out)) de.style.removeProperty(k); });
+      surfOn = Object.keys(out);
+      if (de.toggleAttribute) de.toggleAttribute('data-wos-acc', '--wk-acc' in out);   // 主畫面自己的主色（os/skin/Home.css）也跟著換
+      surfOn.forEach(function (k) { if (de.style.getPropertyValue(k) !== out[k]) de.style.setProperty(k, out[k]); });
+    }
     function apply() {
-      var k = key(), de = document.documentElement;
+      var k = key(), de = document.documentElement, was = de.classList.contains('wk-night');
       var profile = PROFILE_MODES[k];
       if (profile) loadProfiles();
       if (de.getAttribute('data-wos-tone') === k) return;
@@ -199,10 +229,15 @@
       else de.removeAttribute('data-wos-profile');
       de.setAttribute('data-wos-tone', k);
       if (de.classList) de.classList.toggle('wk-night', k === 'night' || k === 'deep' || k === 'graphite' || profile === 'dark');
+      surface();
+      // 明暗真的換了：照明暗換句子的地方（i18n.js 的 toneText）跟著更新
+      if (toned && was !== de.classList.contains('wk-night')) try { document.dispatchEvent(new CustomEvent('wos:night', { detail: { night: !was } })); } catch (e) { /* 略過 */ }
     }
-    apply();
+    var toned = false;
+    apply(); surface(); toned = true;
     window.addEventListener('online', function () { if (PAGE === 'Studio' || PROFILE_MODES[key()]) loadProfiles(); });
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone' || e.key === null) apply(); });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.tone' || e.key === null) apply(); if (e.key === 'warmth.ui.surface' || e.key === 'yw_fx' || e.key === 'warmth.lowpower' || e.key === null) surface(); });
+    try { if (mqT) mqT.addEventListener('change', surface); } catch (e) { /* 舊瀏覽器 */ }
     try { if (mq) mq.addEventListener('change', apply); } catch (e) { /* 舊瀏覽器 */ }
   })();
   // 錯誤回報的診斷資訊：這一頁的程式錯誤也記到外殼（yw-diag.js），使用者回報時才會附上
@@ -836,6 +871,24 @@
     try { var mo = document.createElement('script'); mo.src = base + 'motion.js'; mo.async = true; mo.id = 'wk-motion'; document.head.appendChild(mo); } catch (e) { /* 略過 */ }
   })();
 
+  // ---------- 元件樣式（介面工作室 › 元件；localStorage warmth.ui.parts）：選過才載 os/ui-parts.js（它再載 ui-parts.css），沒選過什麼都不做 ----------
+  // 遊戲、3D 場景和有自己整套美術的頁面不套
+  var PARTS_OFF = /^(|Home|Abyss|Amethyst|Arrival|Atlas|Avatar|BoardClub|BoardWorkshop|CardClub|Casebook|CatPanic|ChessClub|Closet|Debate|DrawParty|Dream|EternalNight|Farm|Festival|Gallery|GameCreator|HeartPanic|Hop|Isles|Letters|LiarManor|Library|Manor|Mood|Mystery|NeonCity|Nocturne|OST|Pet|PetMaker|Play|Quill|RoundTable|Shadow|Space|Stage|Table|Theater|TrpgClub|Tycoon|Undercover|Universe|Voyage|Wander|Weather|Werewolf|XiangqiClub|Studio|StudioPro|IconStudio|Keyboard|Components|.*[Dd]emo|bg-.*|Bg.*|BG.*)$/;
+  (function () {
+    if (PARTS_OFF.test(PAGE || '')) return;
+    var asked = false;
+    function look() {
+      if (asked || window.YWParts) return;
+      var v = null; try { v = localStorage.getItem('warmth.ui.parts'); } catch (e) { v = null; }
+      if (!v || !document.head) return;
+      asked = true;
+      try { var el = document.createElement('script'); el.src = new URL('ui-parts.js', script && script.src ? script.src : location.href).href; el.async = false; el.id = 'ywp-js'; el.onerror = function () { asked = false; el.remove(); }; document.head.appendChild(el); } catch (e) { asked = false; }
+    }
+    look();
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.ui.parts' || e.key === null) look(); });
+    window.addEventListener('online', look);
+  })();
+
   // ---------- 呼叫真後端 ----------
   function api(path, opts) {
     if (!host) return Promise.reject(new Error('offline'));
@@ -907,7 +960,7 @@
   // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
   var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay', 'Link'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
   // 獨立開頁或舊版外殼沒有 pageFile 時，使用同一批檔名產生的相容清單。
-  var PLAIN_PG = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","Memory","Modules","MyApp","Mystery","NeonEntry","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  var PLAIN_PG = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   function pageFile(target) {
     if (host && typeof host.pageFile === 'function') return host.pageFile(target);
     var text = String(target || ''), match = /^([a-zA-Z0-9_-]+)([?#].*)?$/.exec(text);

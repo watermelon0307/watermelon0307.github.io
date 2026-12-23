@@ -195,6 +195,7 @@
     };
     function cardVM(cd, m, who) {
       var k = cd.kind, nm = nameOf(who);
+      if (k === 'gift' && inst.__giftVM) return inst.__giftVM(cd, m, who);   // 禮物（chat-gift.js）
       if (k === 'music') {
         var sg = cd.song || {}, art = sg.artwork ? mediaURL(sg.artwork) : '', on = song.id === m.id;
         return { xCardCls: 'xp-music' + (on ? ' xp-on' : ''), xCardIc: on ? IC.pause : (sg.previewUrl ? IC.play : IC.music), xCardArt: art ? cssURL(art) + ' center/cover' : 'linear-gradient(135deg, #FF8FB1, #9D8CFF)',
@@ -210,7 +211,7 @@
         return { xCardCls: 'xp-bond xp-couple xp-b-' + cs, xCardIc: IC.heart, xCardArt: '', xCardT: '情侶空間邀請', xCardS: cs === 'pending' ? '存回憶、換情頭 ›' : cs === 'accepted' ? '空間開好了 ›' : cs === 'declined' ? '你說想再想想' : '這封邀請過期了',
           xCardF: cs === 'pending' ? '去看看' : cs === 'accepted' ? '已答應' : cs === 'declined' ? '再想想' : '已過期', xCardAria: nm + ' 邀請你一起建立情侶空間，' + (cs === 'pending' ? '點一下打開情侶空間回應' : cs === 'accepted' ? '你已經答應了，點一下打開情侶空間' : cs === 'declined' ? '你說再想想' : '邀請已過期') };
       }
-      if (k === 'location') return { xCardCls: 'xp-loc', xCardIc: IC.pin, xCardArt: '', xCardT: cd.place || '位置', xCardS: cd.note || nm + ' 傳來的位置', xCardF: '位置', xCardAria: '位置：' + (cd.place || '') };
+      if (k === 'location') return { xCardCls: 'xp-loc', xCardIc: IC.pin, xCardArt: '', xCardT: cd.place || '位置', xCardS: cd.note || (cd.by === 'user' ? '你傳的位置' : nm + ' 傳來的位置'), xCardF: '位置', xCardAria: '位置：' + (cd.place || '') };
       if (k === 'order') {   // 以前的外賣訊息：沒送到的也不會再送了（過了預計時間就當作送到）
         var done = cd.status === 'delivered' || (+cd.deliverAt > 0 && +cd.deliverAt <= Date.now());
         return { xCardCls: 'xp-order', xCardIc: IC.bag, xCardArt: '', xCardT: done ? '外賣已送達' : cd.by === 'user' ? '你幫 TA 點了外賣' : nm + ' 幫你點了外賣', xCardS: (cd.items || []).join('、') || cd.content || '', xCardF: done ? '趁熱吃' : cd.deliverAt ? '預計 ' + hm(cd.deliverAt) + ' 送達' : '配送中', xCardAria: '外賣：' + (cd.items || []).join('、') };
@@ -233,7 +234,7 @@
       }
       if (k === 'remind') {
         var at = +cd.at || 0;
-        return { xCardCls: 'xp-remind', xCardIc: IC.alarm, xCardArt: '', xCardT: (cd.kind === 'call' ? '會打電話叫你' : '會提醒你') + (at ? ' · ' + hm(at) : ''), xCardS: cd.note || cd.content || '', xCardF: at && new Date(at).toDateString() !== new Date().toDateString() ? (new Date(at).getMonth() + 1) + '/' + new Date(at).getDate() : '提醒', xCardAria: '提醒：' + (cd.note || '') };
+        return { xCardCls: 'xp-remind', xCardIc: IC.alarm, xCardArt: '', xCardT: (cd.kind === 'call' ? cd.video ? '會打視訊給你' : '會打電話叫你' : '會提醒你') + (at ? ' · ' + hm(at) : ''), xCardS: cd.note || cd.content || '', xCardF: at && new Date(at).toDateString() !== new Date().toDateString() ? (new Date(at).getMonth() + 1) + '/' + new Date(at).getDate() : '提醒', xCardAria: '提醒：' + (cd.note || '') };
       }
       return { xCardCls: '', xCardIc: IC.music, xCardArt: '', xCardT: cd.content || '', xCardS: '', xCardF: '', xCardAria: cd.content || '' };
     }
@@ -340,7 +341,7 @@
       inst.send = function (override, cmd) {
         var s0 = inst.state || {}, who0 = s0.who, text = typeof override === 'string' ? override : String(s0.draft || '').trim();
         var r = prevSend.apply(this, arguments);
-        if (W.live && !cmd && text && chOf(who0) && singAsk(text)) {
+        if (W.live && !cmd && !r?.localCommand && text && chOf(who0) && singAsk(text)) {
           setTimeout(function () {
             var Y = null; try { Y = window.top.YWSing; } catch (e) { Y = null; }
             if (Y && inst.state.who === who0) { stopVoice(); stopSong(); Y.open({ characterId: chOf(who0).id, ask: text, autoTheme: 5 }); }
@@ -440,8 +441,8 @@
         if (DYT && DYT.open) DYT.open({ items: cd.items || [], cid: (dch && dch.id) || who, convId: (dcn && (dcn.id || dcn)) || '', name: nameOf(who), avatar: (dch && dch.avatar) || '' });
         else flash('一起刷抖音要在餘溫裡打開');
       }
-      else if (cd.kind === 'location') flash(nameOf(who) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
-      else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打電話給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
+      else if (cd.kind === 'location') flash((cd.by === 'user' ? '你' : nameOf(who)) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));
+      else if (cd.kind === 'remind') flash((cd.kind === 'call' ? '到時候會打' + (cd.video ? '視訊' : '電話') + '給你' : '到時候會提醒你') + (cd.note ? '：' + cd.note : ''));
     }
 
     // ---------- 美團外賣清單（TA 配的；你自己到美團挑店、填地址、付款）----------
@@ -487,6 +488,7 @@
     }
 
     // ---------- 大圖 ----------
+    inst.__xpViewer = viewer;   // 通話留影（chat-call.js）也用這一個
     function viewer(o) {
       var bg = o.src ? '' : (o.grad && o.grad.length ? 'linear-gradient(160deg, ' + o.grad.join(', ') + ')' : 'linear-gradient(160deg, #3B4466, #1B2140)');
       var el = overlay('xp-view' + (o.stk ? ' xp-stk' : ''), '<div class="xp-view-bd" aria-hidden="true"></div><div class="xp-view-in"' + (o.src ? ' aria-label="兩指或雙擊放大，往下滑關閉"' : '') + '>' +
@@ -660,10 +662,10 @@
       var started = function () { if (vstate.tok !== tok || vstate.st === 'play') return; vstate.st = 'play'; refresh(); };
       var done = function () { if (vstate.tok !== tok) return; releaseVoice(); refresh(); if (!vfail[m.id]) playNext(m, who); };
       // 聲音效果〔輕笑〕：雲端聲音交給後端換成聽得懂的標籤；瀏覽器朗讀把標記拿掉，不唸出來
-      var VF = VFX(), spoken = VF ? VF.plain(text) : text;
-      if (vo && vo.provider === 'browser') { browserSpeak(ch, spoken, started, done); return; }
+      var VF = VFX(), spoken = VF ? VF.plain(text) : text, bch = VF ? VF.moodCh(ch, text) : ch;   // bch：裝置朗讀用語速與音高帶情緒
+      if (vo && vo.provider === 'browser') { browserSpeak(bch, spoken, started, done); return; }
       // 有唱的段落：一段一段做（唱的用 TA 的聲音清唱），照順序播
-      if (VF && VF.play(m, ch, { audio: a, host: host, tts: function (t) { return ttsServer(ch, voiceText(t)); }, speak: function (t, s0, e0) { browserSpeak(ch, t, s0, e0); }, alive: function () { return vstate.tok === tok; }, started: started, done: done, refresh: refresh })) return;
+      if (VF && VF.play(m, ch, { audio: a, host: host, tts: function (t) { return ttsServer(ch, voiceText(t)); }, speak: function (t, s0, e0) { browserSpeak(bch, t, s0, e0); }, alive: function () { return vstate.tok === tok; }, started: started, done: done, refresh: refresh })) return;
       var ctl = vstate.ctl = window.AbortController ? new AbortController() : null;
       var measured;
       function peaks(blob) {
@@ -673,7 +675,7 @@
       }
       function fallback(blob) {
         if (vstate.tok !== tok) return;
-        if (!blob || !blob.size) { browserSpeak(ch, spoken, started, done); return; }
+        if (!blob || !blob.size) { browserSpeak(bch, spoken, started, done); return; }
         peaks(blob);
         vstate.mode = 'audio';
         a.onplaying = started;
@@ -682,7 +684,7 @@
         try { a.defaultPlaybackRate = a.playbackRate = vrate; } catch (e) { /* 略過 */ }
         var p = a.play();
         if (p && p.catch) p.catch(function () {
-          if (vstate.tok === tok) browserSpeak(ch, spoken, started, done);
+          if (vstate.tok === tok) browserSpeak(bch, spoken, started, done);
         });
       }
       ttsServer(ch, text, ctl).then(function (result) {

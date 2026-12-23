@@ -116,6 +116,13 @@ button.vrow:active { background-color: rgba(255, 255, 255, .05); }
 .vchips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .vchip { min-height: 44px; padding: 0 15px; border-radius: 22px; font-size: 14px; font-weight: 700; color: var(--sub); background: rgba(255, 255, 255, .05); box-shadow: inset 0 0 0 1px var(--line); transition: transform .15s, color .2s, box-shadow .2s; }
 .vchip[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent); }
+/* 情緒語氣：一排排試聽；虛線＝這個聲音沒有完全一樣的，用接近的代替；正在播的亮起來 */
+.vmoods { gap: 8px; margin-top: 0; }
+.vmoods .vchip { min-height: 40px; padding: 0 13px; }
+.vmoods .vchip.near { box-shadow: none; outline: 1px dashed color-mix(in srgb, var(--sub) 55%, transparent); outline-offset: -1px; }
+.vmoods .vchip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vmoods .vchip[data-st="load"] { opacity: .6; }
+.vmoods .vchip[data-st="play"] { color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent); outline: 0; background: color-mix(in srgb, var(--accent) 16%, transparent); }
 
 /* ---------- 頭像 ---------- */
 .vav { position: relative; width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 17px; font-weight: 800; color: var(--ink); background: var(--tint); box-shadow: inset 0 0 0 1px var(--line); }

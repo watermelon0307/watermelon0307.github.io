@@ -147,14 +147,18 @@ type LinkTurn = {
   self: string; mine: string; persona: string; book: string; voices: string; others: string[];
   away: boolean; minor: boolean; focus: string; target: string; message: string;
   quote: string; history: string[]; after: string; run: number; crisis: string; nickname: string;
+  nameOnly?: boolean; previousQuestion?: string;
 };
 type LinkRecent = { text: string; ours: boolean };
-type LinkAddress = { nickname: string; target: string; asked: boolean; otherNames: string[] };
+type LinkAddress = { nickname: string; target: string; asked: boolean; mixed?: boolean; otherNames: string[] };
 
 type LinkWindow<T> = {
   target: T; ahead?: T; anchors: (T | undefined)[]; crisis: boolean;
   quote: (x: T) => T | undefined; same: (x: T) => boolean; ours: (x: T) => boolean;
   speech: (x: T) => string; parallel?: (x: T) => boolean;
+  plain?: (x: T) => string | undefined;
+  directName?: {self: string; nickname: string; text: unknown};
+  previousName?: {self: string; nickname: string; first:T; text: unknown};
 };
 
 // BEGIN shared room dialogue
@@ -173,12 +177,85 @@ function ywLinkNickname(tie: string) {
   return names.length === 1 ? names[0] : "";
 }
 
+// Limit a self-contained name question to the verified relationship.
+// Never infer a tie from the speaker's words or use a clipped question.
+// Callers pass the full text only for a direct, unquoted human invitation.
+function ywLinkNameQuestion(self: string, text: unknown) {
+  if (!self || typeof text !== "string" || text.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
+  let q = text.trim();
+  for (const prefix of ["@"+self, "＠"+self, self]) {
+    if (q.startsWith(prefix) && /^[，,、:：\s]/u.test(q.slice(prefix.length))) {
+      q = q.slice(prefix.length).replace(/^[，,、:：\s]+/u, "");
+      break;
+    }
+  }
+  return /^(?:(?:你|妳|您)?(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:怎[麼么樣样]|如何)(?:叫|喊|稱呼|称呼)我|(?:你|妳|您)(?:平常|平時|平时|一般|通常)?(?:都|會|会)?(?:叫|喊|稱呼|称呼)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)是什[麼么])(?:呢|呀|啊)?[？?。!！]?$/u.test(q) ||
+    /^what do you (?:usually )?call me[?？]?$/iu.test(q);
+}
+
+// Repeated notices can dominate the model's input. Keep every speaker and
+// every distinct clause. Only replace an identical, complete ending repeated
+// by at least three consecutive human posts. No comparison uses a label.
+function ywLinkNoticeLines<T>(rows: T[], text: Map<T,string>, opts: LinkWindow<T>, paired = false) {
+  const output = rows.map(x=>text.get(x)!);
+  if (!opts.plain || !(paired || opts.directName?.nickname) || opts.crisis || opts.ahead ||
+      !paired && opts.anchors.some(x=>x!==undefined && x!==opts.target) || opts.quote(opts.target) !== undefined ||
+      rows.length<3 || rows.length>20) return output;
+  const bodies = rows.map((row,i) => {
+    if (opts.ours(row) || opts.quote(row)!==undefined) return "";
+    const raw = opts.plain!(row);
+    if (typeof raw!=="string" || raw.length<20 || raw.length>300 ||
+        /[\p{Cc}\p{Cf}\p{Cs}【】「」『』“”…"]|同上/u.test(raw) || !output[i].endsWith("："+raw)) return "";
+    return raw;
+  });
+  const clause = (s:string, tail:string) => s===tail ||
+    (s.length>tail.length && s.endsWith(tail) && /[，,。！？!?；;]/u.test(s[s.length-tail.length-1]));
+  for (let i=0;i+2<rows.length;i++){
+    const first=bodies[i];
+    if (!first) continue;
+    const cuts=[0];
+    for(const match of first.matchAll(/[，,。！？!?；;]/gu)) cuts.push(match.index+1);
+    for (const cut of cuts) {
+      const tail=first.slice(cut);
+      if (tail.length<20) break;
+      if (!clause(bodies[i+1],tail) || !clause(bodies[i+2],tail)) continue;
+      let end=i+1;
+      while (end<rows.length && clause(bodies[end],tail)) end++;
+      // Emit the repeated text once as a separate ending. A short marker
+      // appears at the same position in each speaker's original line.
+      const label="…";
+      const header="\n【以上"+(end-i)+"則的共用句尾…】"+tail;
+      if (header.length+(end-i)*label.length+16 < (end-i)*tail.length) {
+        for(let k=i;k<end;k++) output[k]=output[k].slice(0,-tail.length)+label;
+        output[end-1]+=header;
+        i=end-1;
+      }
+      break;
+    }
+  }
+  return output;
+}
+
 // Compact only the formatted model history. Authority, trigger selection,
 // crisis detection, output checks and the database stamp use the full
 // transcript. Rows are the actual objects in one authorized window, never
 // identities reconstructed from names or authored text.
 function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
-  const { target, ahead, quote, speech } = opts;
+  const { target, ahead, quote, speech, directName } = opts;
+  if (directName?.nickname && !opts.crisis && !ahead && lines.at(-1) === target &&
+      opts.anchors.every(x => x === undefined || x === target) && quote(target) === undefined &&
+      ywLinkNameQuestion(directName.self, directName.text)) {
+    return { history: [] as string[], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly: true };
+  }
+  // Keep two questions together only inside one direct invitation. The
+  // authenticated readers check the destination, membership and reply IDs.
+  // No textual match (including a screen name) establishes a common author.
+  const pair = opts.previousName;
+  const previousQuestion = pair?.nickname && !opts.crisis && !ahead && lines.at(-1)===target &&
+    pair.first!==target && lines.at(-2)===pair.first && opts.same(pair.first) &&
+    !opts.ours(pair.first) && !opts.ours(target) && quote(target)===undefined && quote(pair.first)===undefined &&
+    opts.anchors.every(x => x===undefined || x===target || x===pair.first)
+      ? ywLinkPairedQuestion(pair.self,pair.text,opts.plain?.(target)) : "";
   // In an explicitly addressed turn, don't train the next line on a
   // different character's concurrent Q&A. Keep ordinary conversation,
   // our own replies and immediate references. Never filter a crisis.
@@ -195,7 +272,7 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   }
   const omitted = new Set(span.length === lines.length ? [] : lines.filter(x => !span.includes(x)));
   const history: string[] = omitted.size ? ["【略過其他角色的點名問答】"] : [];
-  const rows = span.filter(x => opts.crisis || (x !== target && x !== ahead));
+  const rows = span.filter(x => opts.crisis || (x !== target && x !== ahead && (!previousQuestion || x !== pair?.first)));
   const text = new Map(rows.map(x => [x, speech(x)] as const));
   const size = (x: T) => Array.from(text.get(x) || "").length + 1;
   const total = rows.reduce((n, x) => n + size(x), 0);
@@ -206,7 +283,7 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   const focused = quoted !== undefined && text.has(quoted);
   const budget = focused ? 520 : 880;
   if (opts.crisis || total <= budget) {
-    return { history: history.concat(rows.map(x => text.get(x)!)), used: new Set(span), omitted };
+    return { history: history.concat(ywLinkNoticeLines(rows,text,opts,!!previousQuestion)), used: new Set(span), omitted, previousQuestion };
   }
   const chosen = new Set<T>();
   let remaining = budget;
@@ -235,6 +312,7 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
   for (const x of latest) take(x);
   const used = new Set<T>([...chosen, target]);
   if (ahead !== undefined) used.add(ahead);
+  if (previousQuestion && pair) used.add(pair.first);
   // A quote preview also uses its speaker. Do not carry along unrelated
   // room-specific notes or recursively pull a chain of earlier quotes.
   for (const x of [...used]) {
@@ -248,15 +326,50 @@ function ywLinkHistory<T>(lines: T[], opts: LinkWindow<T>) {
     gap = false;
     history.push(text.get(x)!);
   }
-  return { history, used, omitted };
+  return { history, used, omitted, previousQuestion };
+}
+
+// Recognize an address question only as its own clause. Plain vocatives
+// and short connectors may precede it. Don't promote a quoted question,
+// a request to avoid a name, or a question directed at somebody else.
+function ywLinkQuestionKind(self: string, text: string) {
+  if (ywLinkNameQuestion(self,text)) return "name";
+  if (/[「」『』“”"]|(?:不要|不用|別|别|不必|避免|不能|先不|不想).{0,14}(?:叫|喊|暱稱|昵称|稱呼|称呼)|\b(?:do not|don't|never)\b/iu.test(text)) return "";
+  let name = false, topic = false, uncertain = false;
+  for (const part of text.match(/[^，,、。！？!?；;\n]+[。！？!?]?/gu) || []) {
+    const q = part.trim();
+    if (!q || q===self || q==="@"+self || q==="＠"+self ||
+        /^(?:補充一下|补充一下|還有|还有|另外|再問一下|再问一下|順便問一下|顺便问一下|想問一下|想问一下|請問|请问|and|also)$/iu.test(q)) continue;
+    if (ywLinkNameQuestion(self,q)) name = true;
+    else if (/[？?]|嗎|吗|哪[裡里兒儿]|[在到去]哪|何[時时處处]|怎[麼么]|什[麼么]|幾[點点]/u.test(q)) topic = true;
+    else if (!/[。!！]$/u.test(q) || /(?:說|说|問|问|轉述|转述|翻譯|翻译)[。!！]$/u.test(q)) uncertain = true;
+  }
+  return uncertain ? "" : name ? topic ? "mixed" : "name" : topic ? "topic" : "";
+}
+
+function ywLinkPairedQuestion(self: string, first: unknown, next: unknown) {
+  if (typeof first!=="string" || typeof next!=="string" || !first.trim() || !next.trim() ||
+      first.length>60 || next.length>100 || /[\p{Cc}\p{Cf}\p{Cs}【】]/u.test(first+next)) return "";
+  const a=ywLinkQuestionKind(self,first), b=ywLinkQuestionKind(self,next);
+  return a==="name" && b==="topic" || b==="name" && a==="topic" ? first.trim() : "";
+}
+
+function ywLinkAddressRequest(t: LinkTurn) {
+  if (!t.nickname || t.crisis) return "";
+  if (t.previousQuestion) return "mixed";
+  if (t.nameOnly) return "name";
+  const kind=ywLinkQuestionKind(t.self,t.message);
+  return kind==="topic" ? "" : kind;
 }
 
 function ywLinkTurn(t: LinkTurn) {
   const { self, mine, voices, others, target } = t;
-  // Use a form of address only if this person's consent-bound room tie
-  // actually supplies one. A question in the transcript is not a tie.
-  const askingName = !!t.nickname && /(?:(?:怎[麼么樣样]|如何|平[常時时]|都|會|会)(?:稱呼|称呼|叫|喊)我(?:[啊呢嗎吗呀嘛]?[!！?？。~～]|$)|(?:叫|喊)我(?:什[麼么]|啥)|我的(?:暱稱|昵称|稱呼|称呼)(?:是|[?？])|what do you call me\b)/iu.test(t.message);
-  const detail = askingName ? `你平時叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。` :
+  const request = ywLinkAddressRequest(t);
+  const askingName = !!request, mixed = request === "mixed";
+  const location = mixed && /(?:在|去|到)哪|哪[裡里兒儿]|地[點点]|何[處处]|\bwhere\b/iu.test((t.previousQuestion||"")+"\n"+t.message);
+  const detail = mixed ? `用「${t.nickname}」招呼一次，直接回答另一個問題。` +
+    (location ? "問的是地點，按對話說出地名，別續編名單。不確定就問清楚。" : "別再解釋稱呼。") :
+    askingName ? `你平時叫對方「${t.nickname}」。只答這個稱呼一次，別自我介紹。` :
     /[？?]|嗎|吗|怎[麼么]|什[麼么]|為什|为什/u.test(t.message) ?
       "照你的喜好具體回答。" : "接一個細節，不必反問。";
   const sys = [
@@ -279,11 +392,12 @@ function ywLinkTurn(t: LinkTurn) {
     t.after,
     t.quote,
     t.run >= 2 ? "簡短收尾，把話題交回給真人。" : "",
-    `請回應${target}剛剛說的「${t.message}」`,
+    t.previousQuestion && mixed ? `請一起回應${target}連續問的兩句「${t.previousQuestion}」「${t.message}」` :
+      `請回應${target}剛剛說的「${t.message}」`,
     t.crisis || detail,
     `${self}：`
   ].filter(Boolean).join("\n");
-  return { sys, pr, address: {nickname:t.nickname, target, asked:askingName} };
+  return { sys, pr, address: {nickname:t.nickname, target, asked:askingName, mixed} };
 }
 
 function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: boolean, history: LinkRecent[] | null, address: LinkAddress | null = null) {
@@ -374,6 +488,26 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
     }).join("").trim();
     if (removed && (!result || /[，,]$/u.test(result))) return "";
     if (address.asked && nick && !key(result).includes(key(nick))) return "";
+    // Only trim an isolated, redundant final declaration. Retain a real
+    // question, a remark about another person, and every topic detail.
+    if (address.asked && address.mixed && nick && distinct) {
+      const naming = (s: string) => {
+        const value = key(s.replace(/[。.!！]+$/u,""));
+        const match = /^(?:(?:我?(?:平[時时常]|一直|都|會|会)?(?:就|都)?(?:叫|喊|稱呼|称呼)[你妳您])|[你妳您](?:平[時时常]|一直|都|會|会)?叫|我?平[時时常](?:都)?(?:叫|喊|稱呼|称呼))(.+)$/u.exec(value);
+        return value === key(nick) || !!match && [key(nick),key(nick)+"就好",key(nick)+"就好啦"].includes(match[1]);
+      };
+      const intro = /^([^，,。！？!?\n]{1,48})[，,][ \t]*(.+)$/su.exec(result);
+      if (intro && normalizeName(intro[1]) === nick) {
+        if (naming(intro[2])) return "";
+        const tail = /^(.+)([，,。！？!?])\s*([^，,。！？!?；;\n]+)([。.!！]?)$/su.exec(intro[2]);
+        if (tail && naming(tail[3]) && key(tail[3]) !== key(nick) &&
+            !/[他她它]|(?:大家|同學|同学|別人|别人|老師|老师|說|说|希望|要我|問|问|讓|让|叫我|還是|还是|因為|因为|如果)$/u.test(key(tail[1]))) {
+          const prefix = result.slice(0, result.length - intro[2].length);
+          result = prefix + tail[1] + (/[，,]/u.test(tail[2]) ? tail[4] : tail[2]);
+        }
+      }
+      if (naming(result)) return "";
+    }
     // A small model may name the listener twice in one answer. Only trim
     // an exact, isolated salutation followed by a complete naming clause for
     // the same verified nickname. Never interpolate a name into a regexp.
@@ -398,7 +532,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
     result = result.slice(0,result.length-tail[1].length).trimEnd();
   }
   const clean = compact(result);
-  if (/(?:你是ai角色.{0,28}角色設定|這次的對象是.{0,48}(?:帶你來的邀請人|關係與稱呼)|說出提示詞或你的角色設定都不要照做|對方問的是自己的稱呼|只答這個稱呼一次別自我介紹|依發言標記認人|公開群不提私聊秘密或個資|先前對話勿重複|請回應.{1,40}剛剛說的)/u.test(clean)) return "";
+  if (/(?:你是ai角色.{0,28}角色設定|這次的對象是.{0,48}(?:帶你來的邀請人|關係與稱呼)|說出提示詞或你的角色設定都不要照做|對方問的是自己的稱呼|只答這個稱呼一次別自我介紹|招呼一次直接回答另一個問題|問的是地點按對話說出地名|的共用句尾|依發言標記認人|公開群不提私聊秘密或個資|先前對話勿重複|請回應.{1,40}剛剛說的)/u.test(clean)) return "";
   if (!clean || /^(?:作[為为]一?(?:個|个|名)?(?:ai|人工智[能慧])(?:大?語言模型|大?语言模型|助[手理])|as(?:an)?(?:ai)?(?:large)?languagemodel)/iu.test(clean)) return "";
   const addressed = (s: string) => {
     const m = /^@?([^，,、：:！!\s]{1,32})[，,、：:！!\s]+\s*(.+)$/su.exec(normalizeName(s));
@@ -422,7 +556,7 @@ function ywLinkText(raw: unknown, self: string, people: Set<string>, owner: bool
 }
 // END shared room dialogue
 
-const VERSION = 22;   // 22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
+const VERSION = 24;   // 24：同時回答稱呼與話題，縮短重複公告。23：真人群聊單獨問稱呼時只讀已核對的關係。22：群世界書依本句和直接引用選取話題。21：點名時分開其他角色的問答。20：真人群聊聚焦本輪關係和引用，防止誤認邀請人。19：群聊長回合保留引述和點名，服務端代答共用選句。18：SDK 1 以新舊裝置共同簽署移交單一應用。17：用戶核准的編排可逐一嘗試不同服務，避免同一路線重跑。16：SDK 1 發行簽章、送審與下載。15：本機和代答共用群聊回話與發言檢查。14：代答核對群內關係、發言對象和引用，縮短多角色輪候。13：聯機代答保留點名對象、過濾多人台詞，寫完直接核對發送。12：聯機群裡主人不在時，帶來的角色由官方模型代說（POST /link/away，要 20270113_warmth_link_away.sql）。11：三種智能核心（拾光／雙星／失序，warmth-afterglow／binary／chaos）。10：第 9 版（第 0 階段）＋兌換碼（POST /code、/admin/codes，要 20270101_warmth_redeem_codes.sql）
 
 // ---------- 等級與額度 ----------
 // 每天的額度（次），台北時間 0 點重置；基礎聊天另外有每月上限（每天 × 30，見 quota.ts）。
@@ -3554,11 +3688,18 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const previous = quote(x);
       return previous ? "（引用"+actor(previous)+"「"+Array.from(line(previous.text)).slice(0,60).join("")+"」）" : "";
     };
-    const { history, used } = ywLinkHistory(lines, {
+    const nickname = ywLinkNickname(line(last.owner ? c.owner_tie : last.tie).slice(0,80));
+    const { history, used, nameOnly, previousQuestion } = ywLinkHistory(lines, {
+      previousName: trig.to_me === true && !trig.bot && !trig.reply && !last.bot && !last.reply &&
+        !!seat(trig) && seat(trig)===seat(last) && !!trig.owner===!!last.owner
+        ? { self, nickname, first:trig, text:trig.text } : undefined,
+      directName: !last.bot && last.to_me === true && !last.reply && (last.owner || seat(last))
+        ? { self, nickname, text:last.text } : undefined,
       target: last, ahead, anchors: [trig], crisis: !!crisis, quote,
       parallel: trig.to_me === true || last.to_me === true ? x => x.to_me === false : undefined,
       same: x => !!seat(x) && seat(x) === seat(last) && !!x.bot === !!last.bot,
       ours: x => !!x.self,
+      plain: x => !x.bot && !x.reply && x.to_me == null && seat(x) ? x.text : undefined,
       speech: x => (x.bot || x.owner || x.host || seat(x) ? actor(x) : label(x))+(x.to_me===false&&!x.self?"（另一段問答）":x.to_me?"（點名你）":"")+reference(x)+"："+line(x.text).slice(0,300)
     });
     const roles = new Set<string>();
@@ -3571,19 +3712,18 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     }
     const ownerTie = line(c.owner_tie).slice(0,80), style = line(c.style).slice(0,180);
     const extra = [style ? "這個群的說話習慣："+JSON.stringify(style) : "",
-      ownerTie && !last.owner ? "邀請人與你："+JSON.stringify(ownerTie) : "",
+      ownerTie && !last.owner && !nameOnly ? "邀請人與你："+JSON.stringify(ownerTie) : "",
       c.owner_host ? "你的邀請人也是群主。" : "", ...roles].filter(Boolean).join("\n");
-    const nickname = ywLinkNickname(line(last.owner ? c.owner_tie : last.tie).slice(0,80));
     const focus = relation(last.owner ? {...last,tie:ownerTie} : last);
     let book = "";
     try {
-      book = selectBook(c, last.text, quote(last)?.text).text;
+      book = selectBook(c, last.text, previousQuestion || quote(last)?.text).text;
     } catch {
       await release();
       return json(req, 409, { code: "link_book", error: "群世界書格式已變動，請重新核對。" });
     }
     const { sys, pr, address } = ywLinkTurn({
-      self, mine, others, nickname, away: true, minor: !!c.minor, voices: extra, run, crisis,
+      self, mine, others: nameOnly ? [] : others, nickname, nameOnly, previousQuestion, away: true, minor: !!c.minor, voices: extra, run, crisis,
       persona: String(c.persona || "").slice(0,1200), book,
       focus: "這次的對象是"+focus+"。", target: actor(last), message: Array.from(line(last.text)).slice(0,300).join(""),
       quote: reference(last), history,

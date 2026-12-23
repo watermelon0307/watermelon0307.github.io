@@ -10,7 +10,7 @@ const files=[
   "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs", "os/air/music.mjs",
   "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
   "os/angel/an-club.js?v=20261222myday", "os/angel/an-room.js?v=20261217af", "os/angel/an-library.js?v=20261220lineup", "os/angel/studio.mjs", "os/angel/special.mjs", "os/angel/ensemble.mjs", "os/angel/playlist.mjs", "os/angel/lineup.mjs", "os/angel/shelf.mjs", "os/angel/recording.mjs", "os/air/voiceover.mjs", "os/air/compressed.mjs", "os/air/wav.mjs", "os/air/program-file.mjs", "os/shared/uuid.mjs", "os/angel/an-fm.js?v=20261221dial",
-  "os/angel/an-space.js?v=20261217vis", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit",
+  "os/angel/an-space.js?v=20261223works", "os/angel/an-works.js", "os/angel/an-works.css", "os/angel/an-settings.js?v=20261221slots", "os/angel/an-main.js?v=20261221visit",
   'yw-angel.js','yw-angel-room.js','os/proactive.js?v=20261217b','os/preferences.js',
   'yw-events.js','os/Universe.html','os/universe.js','os/universe.css',
   'os/bridge.js','os/Workspace.html','os/workspace.js','os/workspace.css','os/skin/Workspace.css',

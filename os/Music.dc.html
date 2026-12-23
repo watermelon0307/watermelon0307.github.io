@@ -9,6 +9,7 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Music"></script>
 <script src="ncm-client.js"></script><!-- 共用的網易雲用戶端（window.YWNcmClient）：adapters.js 的網易雲卡片和播放都經過它 -->
+<script src="music-shelf.js"></script><script src="music-feel.js"></script><script src="music-local.js"></script><script src="music-net.js"></script><!-- 本機的歌、餘溫自己的紅心與歌單、離線量節奏 -->
 <script src="adapters.js"></script>
 <script src="i18n.js"></script>
 <script src="music-lyrics.js"></script><!-- 歌詞模型、歌詞清單、沉浸歌詞（music-3d.js 的歌詞面板也用它） -->
@@ -1126,7 +1127,7 @@ html.wk-lite .rsig .rsig-run{animation:none!important}
       <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
         <sc-for list="{{fxBtns}}" as="f" hint-placeholder-count="4"><button sc-camel-on-click="{{f.tog}}" aria-pressed="{{f.on}}" style="height: 60px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 800; background: {{f.bg}}; color: {{f.c}}; box-shadow: inset 0 0 0 1px {{f.ring}}"><svg aria-hidden="true" width="18" height="18" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{f.icon}}"></path></svg>{{f.n}}</button></sc-for>
       </div>
-      <a href="Studio.dc.html" sc-camel-on-click="{{goStudio}}" class="gbtn tap" style="height: 44px; margin-top: 16px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 800">到介面工作室細調材質、按鈕和光效</a>
+      <a href="Studio.dc.html" sc-camel-on-click="{{goStudio}}" class="gbtn tap" style="height: 44px; margin-top: 16px; border-radius: 22px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 800">到介面工作室細調唱片、按鈕和光效</a>
     </div></sc-if>
 
     <sc-if value="{{sh.eq}}" hint-placeholder-val="{{false}}"><div>
@@ -2814,7 +2815,7 @@ class Component extends DCLogic {
       openPlayer: () => this.setState({ open: true }), closePlayer: () => this.setState({ open: false }),
       toggle: () => { if (!so) { this.play(this.state.queue[0] || 1, this.state.queue); return; } this.setState({ playing: !this.state.playing }); },
       nextBtn: () => this.next(false), prev: () => this.prev(),
-      like: () => { if (!so) return; this.setState({ liked: Object.assign({}, s.liked, { [so.id]: !liked }) }); this.flash(liked ? '已從喜歡的音樂移除' : '已加入喜歡的音樂'); },
+      like: () => { if (!so) return; const why = this.onLike ? this.onLike(so, !liked) : ''; if (why) { this.flash(why); return; } this.setState({ liked: Object.assign({}, s.liked, { [so.id]: !liked }) }); this.flash(liked ? '已從喜歡的音樂移除' : '已加入喜歡的音樂'); },
       cycRepeat: () => { const r = (s.repeat + 1) % 2; this.setState({ repeat: r }); this.flash(r ? '單曲循環' : '列表循環'); },
       cycShuffle: () => { this.setState({ shuffle: !s.shuffle }); this.flash(s.shuffle ? '依序播放' : '隨機播放'); },
       onSeek: (e) => { if (!so) return; this.setState({ pos: (Number(e.target.value) / 1000) * so.d }); }, seekOn: () => this.setState({ seeking: true }), seekOff: () => this.setState({ seeking: false }),

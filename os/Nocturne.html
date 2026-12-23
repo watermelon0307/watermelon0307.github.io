@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>琴譜</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Nocturne" data-fit="flex"></script>
+<link rel="stylesheet" href="nocturne.css">
+</head>
+<body>
+<!-- 琴譜（os/Nocturne.html）：TA 自己寫的鋼琴小品。AI 只負責寫「譜」（文字），琴聲在這台裝置上現場算出來，重聽不花額度也不用連網。
+     譜與琴聲 os/nocturne.js、五線譜 os/nocturne-staff.js、這一頁 os/nocturne-page.js。從「音樂 → 本機」、主畫面圖示或「琴譜」小組件進來。 -->
+<div id="nc" data-wos-root>
+  <header class="nc-top">
+    <button type="button" class="wk-round" id="nc-back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="nc-head"><span class="wk-kicker" data-no-hans>NOCTURNE</span><h1>琴譜</h1></div>
+    <button type="button" class="wk-round" id="nc-new" aria-label="請 TA 寫一首"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
+  </header>
+  <div class="nc-cols">
+    <aside class="nc-side" id="nc-side"></aside>
+    <main class="nc-main" id="nc-main"></main>
+  </div>
+  <footer class="nc-bar" id="nc-bar" hidden></footer><div class="nc-fade" aria-hidden="true"></div>
+  <div class="nc-scrim" id="nc-scrim" hidden></div>
+  <section class="nc-sheet" id="nc-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="nc-sheet-t"></section>
+</div>
+<script src="nocturne.js"></script>
+<script src="nocturne-staff.js"></script>
+<script src="nocturne-page.js"></script>
+</body>
+</html>

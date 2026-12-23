@@ -79,3 +79,8 @@ html.wk-night .xf-in:not(.xf-chat) .xf-warn, html.wk-night .xf-in:not(.xf-chat) 
 .xf-gcard:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { .xf-in *, .xf-in *::after { transition: none !important; } }
 .g-scard:has(.xf-in) .g-x { min-width: 40px; min-height: 40px; }
+
+/* ---- TA 做的檔案（chat-docs.js） ---- */
+.xd-in .xd-paper { box-sizing: border-box; padding: 14px; border-radius: 14px; background: var(--xf-fill); box-shadow: inset 0 0 0 1px var(--xf-line); }
+.xm-card .xd-in .xf-body { display: block; }
+.xd-paper img { display: block; max-width: 100%; margin: 0 auto; border-radius: 8px; }

@@ -635,25 +635,29 @@ button.an-lv-m:active { background: var(--s2); }
 .an-field .an-ev-at { min-height: 46px; }
 .an-ev-slots { display: grid; gap: 7px; margin-bottom: 14px; min-width: 0; }
 .an-ev-slots > .an-btn { justify-self: start; min-height: 44px; }
-.an-slot-personal { display:flex; align-items:center; min-height:44px; font-weight:600; line-height:1.45; cursor:pointer; }
-/* 保留原生勾選語意和整行標籤。框線維持小尺寸，四角都能點。 */
+.an-slot-personal { display:flex; align-items:center; min-height:44px; gap:10px; font-weight:600; line-height:1.45; cursor:pointer; }
 .an-slot-personal input[type=checkbox] {
-  -webkit-appearance:none; appearance:none; display:grid; place-items:center;
-  width:44px; height:44px; flex:none; padding:0; margin:0; background:none; border:0; cursor:pointer;
+  --an-hit:max(44px,calc(44px / var(--wos-s,1)));
+  width:var(--an-hit); height:var(--an-hit); flex:0 0 auto; margin:0; padding:0;
+  appearance:none; -webkit-appearance:none; display:grid; place-items:center;
+  border:0; background:transparent; cursor:pointer; color:var(--acc); accent-color:var(--acc);
 }
-.an-slot-personal input::before {
-  content:""; grid-area:1/1; box-sizing:border-box; width:20px; height:20px;
-  border:2px solid var(--ink2); border-radius:5px;
+.an-slot-personal input[type=checkbox]::before {
+  content:""; grid-area:1/1; width:19px; height:19px; box-sizing:border-box;
+  border:1.5px solid var(--ink2); border-radius:5px;
 }
-.an-slot-personal input:checked::before { border-color:var(--acc); background:var(--acc-soft); }
-.an-slot-personal input:checked::after {
-  content:""; grid-area:1/1; width:10px; height:5px; border:solid var(--ink);
-  border-width:0 0 2px 2px; transform:translateY(-1px) rotate(-45deg);
+.an-slot-personal input[type=checkbox]:checked::before { background:var(--acc); border-color:var(--acc); }
+.an-slot-personal input[type=checkbox]:checked::after {
+  content:""; grid-area:1/1; width:5px; height:10px;
+  border:solid var(--acc-ink); border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(45deg);
 }
+.an-slot-personal input:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
 @media (forced-colors:active) {
-  .an-slot-personal input:checked::after { border-color:CanvasText; }
+  .an-slot-personal input[type=checkbox] { appearance:auto; }
+  .an-slot-personal input[type=checkbox]::before,
+  .an-slot-personal input[type=checkbox]:checked::after { content:none; }
 }
-.an-slot-personal input:focus-visible { outline:2px solid var(--acc); outline-offset:3px; }
 .an-slot-summary { margin: 10px auto; font-size: 14px; line-height: 1.6; font-weight: 600; color: var(--ink); }
 .an-slot-summary:empty,.an-ev-slots [data-slot-info]:empty,.an-ev-slots [data-slot-list]:empty { display: none; }
 .an-ev-slots [data-slot-list] { display: grid; gap: 7px; }

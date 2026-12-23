@@ -627,6 +627,26 @@ def _map_comment(c):
     }
 
 
+def _rec_comments(sid, limit, offset):
+    """推薦排序（網易雲 App 的「推薦」頁籤，sortType 99）。拿不到就報錯，不拿熱門冒充。"""
+    page = offset // limit + 1
+    r = ncm_eapi("/api/v2/resource/comments", {
+        "threadId": "R_SO_4_" + sid, "pageNo": page, "pageSize": limit,
+        "cursor": (page - 1) * limit, "sortType": 99, "showInner": "true",
+    })
+    if r.get("code") != 200:
+        raise UpstreamError("拿不到推薦評論（code=%s）" % r.get("code"))
+    d = r.get("data") or {}
+    return {
+        "total": d.get("totalCount") or 0,
+        "sort": "rec",
+        "offset": offset,
+        "more": bool(d.get("hasMore")),
+        "comments": [_map_comment(c) for c in d.get("comments") or []],
+        "hotCount": 0,
+    }
+
+
 def api_comments(q):
     """一首歌的評論。
     sort=hot 回熱門評論（網易雲自己挑的那十幾條，讚數最多的），sort=new 回最新的，可以翻頁。
@@ -636,7 +656,10 @@ def api_comments(q):
         return {"error": "沒給歌曲 id"}
     limit = max(1, min(int(q.get("limit", 20) or 20), 50))
     offset = max(0, int(q.get("offset", 0) or 0))
-    sort = "hot" if str(q.get("sort", "hot")) == "hot" else "new"
+    want = str(q.get("sort", "hot"))
+    if want == "rec":
+        return _rec_comments(sid, limit, offset)
+    sort = "hot" if want == "hot" else "new"
     r = ncm_post(
         "/weapi/v1/resource/comments/R_SO_4_" + sid,
         {"rid": int(sid), "limit": limit, "offset": offset, "beforeTime": 0},
@@ -1080,6 +1103,30 @@ def api_daily(_q):
     return {"loggedIn": True, "songs": songs}
 
 
+def api_fm(_q):
+    """私人 FM：網易雲照你的口味一次給幾首。要登入。只拿歌，不按紅心也不按「不喜歡」，不會改到帳號。"""
+    if not JAR.logged_in():
+        return {"loggedIn": False, "songs": []}
+    r = ncm_post("/weapi/v1/radio/get", {})
+    if r.get("code") != 200:
+        raise UpstreamError("拿不到私人 FM（code=%s）" % r.get("code"))
+    return {"loggedIn": True, "songs": [_map_song(s) for s in r.get("data") or [] if s.get("id")]}
+
+
+def api_me(_q):
+    """帳號名片用的公開數字：等級、聽過幾首。暱稱、頭像、會員在 /api/status。"""
+    if not JAR.logged_in():
+        return {"loggedIn": False}
+    st = api_status({})
+    uid = str(st.get("userId") or "")
+    if not uid.isdigit():
+        return {"loggedIn": bool(st.get("loggedIn"))}
+    r = ncm_post("/weapi/v1/user/detail/" + uid, {})
+    if r.get("code") != 200:
+        raise UpstreamError("拿不到帳號資料（code=%s）" % r.get("code"))
+    return {"loggedIn": True, "level": r.get("level"), "listenSongs": r.get("listenSongs") or 0}
+
+
 def api_heart(q):
     """心動模式：從現在這首出發，照「我喜歡的音樂」推一串相似的歌。要登入。"""
     if not JAR.logged_in():
@@ -1127,6 +1174,8 @@ GET_ROUTES = {
     "/api/album": api_album,
     "/api/daily": api_daily,
     "/api/heart": api_heart,
+    "/api/fm": api_fm,
+    "/api/me": api_me,
     "/api/pal": api_pal,
     "/api/nowplaying": api_nowplaying_get,
     "/api/remote": api_remote_get,

@@ -45,7 +45,7 @@
 
   // TA 回覆最後的手機動作標記 [[手機 …]]：外殼的 phone-agent.js 負責執行，聊天畫面只顯示其餘的文字
   // 記帳標記 [[記帳 …]]（ledger-agent.js 跳確認卡）、[[查崗 …]]（snoop.js 跳卡片問你）、[[代購 …]]（shop-agent.js 跳確認卡）：聊天畫面都不顯示
-  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|查崗|代購|美團|美团)[^\]]*\]\]/g; PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）
+  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|付款\s+|音樂\s+|音乐\s+|查崗|代購|美團|美团|工作區|工作区)[^\]]*\]\]/g; PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）
   function noMark(t) { return String(t || '').replace(PHONE_MARK, '').replace(/[ \t]+\n/g, '\n').trim(); }
   // 語音的聲音效果〔輕笑〕、唱的段落〔唱〕…〔/唱〕（外殼的 yw-vfx.js）：泡泡和轉文字裡不顯示括號，唱的段落前後加 ♪
   function vfxShow(t) { var F = null; try { F = window.top.YWVfx || null; } catch (e) { F = null; } return F && F.has(t) ? F.display(t) : t; }
@@ -125,7 +125,7 @@
       if (closed) return;
       if (!canDial()) return onPark();
       try {
-        const r=await W.api('/api/calls',{body:{characterId:o.ch.id},signal:dialScope?.signal});
+        const r=await W.api('/api/calls',{body:{characterId:o.ch.id,...(o.video?{video:true}:{})},signal:dialScope?.signal});
         call=r?.call || r;
         if (!call?.id) throw new Error('對方沒有接通');
         if (closed) return endQuiet(call.id,o.ch.id);
@@ -240,8 +240,8 @@
           if (from === 'npc' && act.packetId) out.pkt = String(act.packetId);   // WARMTH PAY：要到後端領取（24 小時沒領退回）
           var sk0 = from === 'me' ? localMap('skin')[m.id] : null;
           if (sk0 && sk0.skin) { out.skin = sk0.skin; if (sk0.mimg) out.mimg = sk0.mimg; }
-        } else if (ty === 'card' || ty === 'bill') {
-          out = base({ from: 'sys', text: text, icon: 'none', pay: act });   // WARMTH PAY：角色給的卡、記帳建議（chat-menu.js 畫成卡片）
+        } else if (ty === 'card' || ty === 'bill' || ty === 'payreq') {
+          out = base({ from: 'sys', text: text, icon: 'none', pay: act });   // WARMTH PAY：角色給的卡、記帳建議、請你付款（chat-menu.js 畫成卡片）
         } else if (ty === 'photo') {
           out = base({ pic: String(act.url || act.image || ''), picCap: String(act.caption || ''), picGrad: Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null, text: '' });
         } else if (ty === 'poke') {
@@ -254,9 +254,11 @@
           out = base({ card: { kind: 'couple_invite', st: String(act.st || 'pending'), inviteId: String(act.inviteId || ''), line: String(act.line || ''), content: text } });
         } else if (ty === 'choice') {   // 選項卡（chat-live.js 畫）：TA 出的題，選完發出
           out = base({ from: 'sys', xk: 'choice', text: '［選項卡］' + String(act.q || ''), choice: { q: String(act.q || ''), opts: Array.isArray(act.opts) ? act.opts.map(String).slice(0, 6) : [], multi: !!act.multi, st: String(act.st || 'open'), picked: Array.isArray(act.picked) ? act.picked : [], other: String(act.other || '') } });
+        } else if (ty === 'memfile') {   // 記憶檔案的確認卡（chat-memfile.js 畫）：沒按「記下來」就沒有寫
+          out = base({ from: 'sys', xk: 'memfile', text: text, mf: act });
         } else if (ty === 'checkin') {
           out = base({ from: 'sys', text: '今天打卡了' + ((act.n | 0) > 1 ? ' · 連續 ' + (act.n | 0) + ' 天' : ''), icon: 'care' });
-        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow') {
+        } else if (ty === 'music' || ty === 'location' || ty === 'order' || ty === 'remind' || ty === 'mtplan' || ty === 'dyfeed' || ty === 'flow' || ty === 'gift' || ty === 'docfile') {   // gift：禮物卡片（chat-gift.js 畫）
           out = base({ card: Object.assign({}, act, { kind: ty, content: text, song: meta.song || null }) });
         } else if (ty === 'read_start' || ty === 'read_tick' || ty === 'read_mark' || ty === 'read_end') {
           // 一起看書（os/Read.html）帶來的段落：置中一行字、不配預設的電話圖示；拿掉外層括號，「邀你一起看《書》 · 第 3／10 段：「…」」（存的內容不變，TA 看到的也不變）
@@ -266,7 +268,7 @@
       }
       case 'call': case 'system':
         // 通話（chat-call.js 畫成卡片，點開看這通電話說了什麼、再打一次）：後端存的是「通話 mm:ss」「未接來電」「對方已拒接」
-        if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, out: from === 'me' } }); break; }
+        if (m.kind === 'call') { out = base({ from: 'sys', xk: 'call', text: text, call: { id: String(meta.callId || ''), dur: Math.max(0, Math.round(+meta.durationSec || 0)), lines: Array.isArray(meta.transcript) ? meta.transcript : null, missed: !!meta.missed, declined: !!meta.declined, video: !!meta.video, out: from === 'me' } }); break; }
         // 搬到別的頻道（chat-channels.js 畫成一行，點了可以過去看或移回來）
         if (m.kind === 'system' && meta.moved) { out = base({ from: 'sys', xk: 'moved', text: text, moved: { to: String(meta.moved.to || ''), n: +meta.moved.n || 0 } }); break; }
         // 封檔線（chat-tidy.js 畫成一條線）：這條線以上的對話不再送給 TA
@@ -274,6 +276,7 @@
         if (m.kind === 'system' && Array.isArray(meta.ops) && meta.ops.length) { out = base({ from: 'sys', xk: 'op', text: text, op: { ok: meta.ops.every(function (x) { return x && x.st === 'done'; }), items: meta.ops.slice(0, 6) } }); break; }
         out = base({ from: 'sys', text: text });
         if (meta.blockedNote || meta.verifyOk) { out.icon = 'none'; if (meta.verify) out.verify = true; }   // TA 把你拉黑：「…開啟了朋友驗證…」＋「傳送朋友驗證」
+        if (meta.fileNote) out.icon = 'file';   // 工作區的小字（圖示由 chat-docs.js 換）
         if (meta.payNote) out.icon = meta.icon === 'rp' ? 'rp' : 'tf';
         if (meta.versionNote) out.icon = 'ver';   // 換性格版本、換形態（糖糖開播變超天醬）：「…換成了…」那一句配一顆星星，不是電話
         if (meta.listenSwap) out.icon = 'music';   // 一起聽的時候你換了歌：「你換了《歌名》」（TA 下一次回覆就知道）   // WARMTH PAY 的系統訊息（領紅包、收卡、過期退回）
@@ -496,7 +499,7 @@
         if (!ch) return origDial.call(inst, k, num, video);
         if (inst.state.call) return;
         dialRing = ringOut({
-          ch: ch,
+          ch: ch, video: video === true,
           show: function () { inst.setState({ contact: null, outN: (inst.state.outN || 0) + 1, secs: 0, mute: false, spk: !!video, vid: !!video, qm: false, pipD: null, call: { k: k, num: num, dir: 'out', phase: 'ring' } }); },
           hide: function () { dialRing = null; inst.setState({ call: null, vid: false, qm: false }); },
           fail: function (m) { W.toast(m); },
@@ -926,7 +929,10 @@
     hookAuth();
     ready.then(function () { if (SRC()) render(); });
     function client() { var C = NC(); return C ? Promise.resolve(C) : ready.then(function () { if (!NC()) throw new Error('音樂來源暫時連不上（音樂的程式沒有載入），重新打開「音樂」再試'); return NC(); }); }
-    function call(path, q) { return client().then(function (C) { return C.call(path, q); }); }
+    // 本機的歌（os/music-local.js）：編號落在它那一段就在這台裝置上回答，不送去音樂伺服器
+    function LOC() { return window.WarmthLocalMusic || null; }
+    function isLoc(id) { var L = LOC(); return !!(L && id && L.isLocal(id)); }
+    function call(path, q) { if (q && isLoc(q.id)) return LOC().answer(path, q); return client().then(function (C) { return C.call(path, q); }); }
     function status() {
       if (!getAuth()) { me = null; render(); return; }
       ready.then(function () { return call('/api/status'); }).then(function (st) { me = st && st.loggedIn ? st : null; render(); if (inst && panel && view === 'disc') setView('disc'); loadHome(); }).catch(function () { render(); });
@@ -996,11 +1002,30 @@
     window.addEventListener('storage', function (e) {
       if (refreshSpotify && (!e.key || /^warmth\.connect\.(servers|perms)$/.test(e.key))) refreshSpotify(e.key === 'warmth.connect.perms');
     });
+    // 本機分頁要用到的播放與提示（畫面在 os/music-local.js）
+    var locCtx = { card: card, esc: esc, toast: W.toast, go: function (p) { W.go(p); }, refresh: function () { render(); }, now: function () { return nowId(); },
+      nameOf: function (id) { var A = null; try { A = window.top.WarmthTaMusic; } catch (e) { A = null; } return A && A.nameOf ? A.nameOf(id) : 'TA'; },
+      current: function () { return shelfOf(inst && inst.song(nowId())); },
+      play: function (list, s) { if (!inst) return; unlock(); var ids = list.map(addSong); inst.play(-Number(s.id), ids); render(); } };
+    // 帳號名片、私人 FM、轉發評論（畫面在 os/music-net.js）
+    var NET = window.WarmthMusicNet || null;
+    var netCtx = { esc: esc, big: function (n) { return big(n); }, me: function () { return me; }, lists: function () { return lists; }, call: function (p, q) { return call(p, q); }, refresh: function () { render(); }, unlock: function () { unlock(); }, add: function (r) { return addSong(r); },
+      now: function () { return nowId(); }, queue: function () { return inst.state.queue; }, play: function (id, ids) { inst.play(id, ids); }, append: function (ids) { inst.setState({ queue: inst.state.queue.concat(ids) }); }, api: function (p, o) { return W.api(p, o); }, toast: W.toast,
+      chat: function (conv) { if (W.conversationIntent) W.conversationIntent.send(conv); W.go('Main.dc.html'); } };
+    function shelfOf(so) { return so && so.ncm ? { id: so.ncm, t: so.t, a: (so.a || []).join(' / '), al: so.al, pic: so.pic, d: so.dm || so.d, local: isLoc(so.ncm) && LOC().trackOf(so.ncm) ? LOC().trackOf(so.ncm).id : '' } : null; }
+    if (window.WarmthShelf) window.WarmthShelf.onChange(function () { likedFromShelf(); render(); });
+    // 紅心：畫面上的「喜歡」跟餘溫自己的收藏同一份（以前只存在記憶體，重開就不見）
+    function likedFromShelf() { if (!inst || !window.WarmthShelf) return; var m = {}; window.WarmthShelf.read().liked.forEach(function (x) { m[-x.id] = true; }); inst.setState({ liked: m }); }
+    if (inst) inst.onLike = function (so, on) {
+      var x = shelfOf(so); if (!x || !window.WarmthShelf) return '';
+      var r = window.WarmthShelf.like(x, on, 'me'); return r.ok ? '' : r.why;
+    };
     function render(img) {
       if (img !== undefined) lastImg = img;
       var R0 = SRC(), P0 = R0 && R0.get(R0.current());
       if (P0 && P0.id === 'spotify') { showSpotify(); return; }
       refreshSpotify = null;
+      if (P0 && P0.id === 'local') { if (LOC()) LOC().render(card, locCtx, srcTabs()); else card.innerHTML = srcTabs() + '<p class="nwhy">本機的歌沒有載入，重新打開「音樂」再試。</p>'; return; }
       if (P0 && !P0.ready) {
         // 播放器狀態一變就會重畫：正在打字的時候不要把輸入框換掉（字和游標都會不見）
         var ta1 = card.querySelector('.nqq textarea');
@@ -1052,8 +1077,8 @@
     }
     function sec(t, sub, inner) { return '<section class="nsec"><h4>' + esc(t) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h4>' + inner + '</section>'; }
     function discHtml() {
-      var so = inst.song(inst.state.cur), from = so && so.ncm ? '從《' + so.t + '》出發' : '從「我喜歡的音樂」出發';
-      var h = '<button type="button" class="nheart" data-n="heart"><span class="hh" aria-hidden="true">♥</span><span><b>心動模式</b><small>' + esc(me ? from + '，推一串你會心動的歌' : '登入網易雲後，照你的紅心推歌') + '</small></span><span class="go" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.6v8.8L10.4 6z" fill="currentColor"/></svg></span></button>';
+      var so = inst.song(inst.state.cur), from = so && so.ncm && !isLoc(so.ncm) ? '從《' + so.t + '》出發' : '從「我喜歡的音樂」出發';
+      var h = (NET ? NET.cardHtml(netCtx) : '') + '<button type="button" class="nheart" data-n="heart"><span class="hh" aria-hidden="true">♥</span><span><b>心動模式</b><small>' + esc(me ? from + '，推一串你會心動的歌' : '登入網易雲後，照你的紅心推歌') + '</small></span><span class="go" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 1.6v8.8L10.4 6z" fill="currentColor"/></svg></span></button>';
       if (nmsg) h += '<p class="qst" role="status">' + esc(nmsg) + '</p>';
       if (!disc) return h;
       dlists = {};
@@ -1090,6 +1115,7 @@
       if (!me) { view = 'disc'; nmsg = '心動模式要先掃碼登入網易雲（照你的紅心推歌）'; render(); return; }
       unlock();
       var so = inst.song(inst.state.cur), my = ++viewSeq;
+      if (so && isLoc(so.ncm)) so = null;   // 本機的歌網易雲不認得：改從「我喜歡的音樂」出發
       view = 'heart'; nres = []; nmsg = '心動中…找你會喜歡的歌'; render();
       call('/api/heart', so && so.ncm ? { id: so.ncm } : {}).then(function (d) {
         if (my !== viewSeq) return;
@@ -1102,32 +1128,36 @@
     }
     // ---------- 評論：正在播的這首，網友的頭像、暱稱、讚數 ----------
     function cmtHtml() {
+      if (NET) NET.css();
       var so = inst.song(inst.state.cur);
       if (!so || !so.ncm) return '<p class="qst">先播一首網易雲的歌，這裡就會出現大家的評論</p>';
+      if (isLoc(so.ncm)) return '<p class="qst">《' + esc(so.t) + '》是本機的歌，沒有網友評論</p>';
       if (cmtFor !== so.ncm + cmtSort) setTimeout(function () { if (view === 'cmt') loadCmts(false); }, 0);   // 換歌了：換成這首的評論
       var h = '<div class="nph"><b>《' + esc(so.t) + '》的評論</b>' + (cmts && cmts.total ? '<small>' + big(cmts.total) + ' 則</small>' : '') + '</div>' +
-        '<div class="nsort">' + [['hot', '熱門'], ['new', '最新']].map(function (t) { return '<button type="button" class="' + (cmtSort === t[0] ? 'on' : '') + '" data-cs="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+        '<div class="nsort">' + [['rec', '推薦'], ['hot', '熱門'], ['new', '最新']].map(function (t) { return '<button type="button" class="' + (cmtSort === t[0] ? 'on' : '') + '" data-cs="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
       if (!cmts || !cmts.comments) return h;
-      return h + '<div class="ncm">' + cmts.comments.map(function (c) {
+      return h + '<div class="ncm">' + cmts.comments.map(function (c, i) {
         return '<div class="nc1">' + (c.avatar ? '<img alt="" loading="lazy" referrerpolicy="no-referrer" src="' + img(c.avatar, 80) + '">' : '<i></i>') +
           '<div><p class="nn"><b>' + esc(c.nickname || '網友') + '</b><span>' + esc([c.timeStr, c.location].filter(Boolean).join(' · ')) + '</span><em>' + (c.liked ? big(c.liked) : '') + '<svg width="12" height="12" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.7 1.2-1.6 2.8-2.7 4.8-2.7 3.6 0 5.7 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="currentColor"/></svg></em></p>' +
-          '<p class="nt">' + esc(c.content) + '</p>' + (c.repliedTo ? '<p class="nr">' + esc((c.repliedName ? '@' + c.repliedName + '：' : '') + c.repliedTo) + '</p>' : '') + '</div></div>';
+          '<p class="nt">' + esc(c.content) + '</p>' + (c.repliedTo ? '<p class="nr">' + esc((c.repliedName ? '@' + c.repliedName + '：' : '') + c.repliedTo) + '</p>' : '') + (NET ? '<button type="button" class="mfw" data-fw="' + i + '">轉發給 TA</button>' : '') + '</div></div>';
       }).join('') + (cmts.more ? '<button type="button" class="nmore" data-n="cmore">載入更多</button>' : '') + '</div>';
     }
     function loadCmts(more) {
       var so = inst.song(inst.state.cur);
-      if (!so || !so.ncm) { render(); return; }
+      if (!so || !so.ncm || isLoc(so.ncm)) { nmsg = ''; render(); return; }
       if (!more && cmtFor === so.ncm + cmtSort && cmts) { render(); return; }
       var off = more && cmts ? cmts.comments.length : 0, key = so.ncm + cmtSort, my = viewSeq;
       if (!more) { cmts = null; nmsg = '載入評論…'; }
       cmtFor = key; render();
       call('/api/comments', { id: so.ncm, sort: cmtSort, offset: off }).then(function (d) {
         if (cmtFor !== key || my !== viewSeq) return;
+        if (cmtSort === 'rec' && d.sort !== 'rec') { cmts = null; nmsg = '推薦評論：現在的音樂伺服器還沒有這個功能，要等它更新。可以先看熱門或最新'; render(); return; }   // 舊伺服器會回熱門：不拿來冒充推薦
         var list = (more && cmts ? cmts.comments : []).concat(d.comments || []);
         cmts = { total: d.total || 0, more: !!d.more, comments: list }; nmsg = list.length ? '' : '這首還沒有評論'; render();
       }).catch(function (er) { if (cmtFor === key) { cmtFor = 0; nmsg = er.message; render(); } });
     }
     card.addEventListener('click', function (e) {
+      if (LOC() && LOC().click(e, locCtx)) return;
       var tv = e.target.closest('[data-v]');
       if (tv) { setView(tv.getAttribute('data-v')); return; }
       var pp = e.target.closest('.npl[data-p]');
@@ -1136,6 +1166,9 @@
       if (dl) { var L = dlists[dl.getAttribute('data-dl')]; if (L) openList({ id: L.id, name: L.name, count: L.count }, 'disc'); return; }
       var cs = e.target.closest('[data-cs]');
       if (cs) { cmtSort = cs.getAttribute('data-cs'); loadCmts(false); return; }
+      var fw = e.target.closest('[data-fw]');
+      if (fw && NET && cmts) { NET.openForward(netCtx, shelfOf(inst.song(nowId())), cmts.comments[+fw.getAttribute('data-fw')]); return; }
+      if (e.target.closest('[data-net="fm"]')) { NET.startFm(netCtx); return; }
       var it = e.target.closest('.ni[data-i]');
       if (it) { playNcm(+it.getAttribute('data-i')); return; }
       var sb = e.target.closest('.nsrc [data-src]');
@@ -1161,9 +1194,10 @@
       ready.then(client).then(function (C) { return C.search(nq, { limit: 20, signal: ctl && ctl.signal }); }).then(function (d) { if (sCtl === ctl) sCtl = null; nres = (d && d.songs) || []; nmsg = nres.length ? '' : '找不到這首'; render(); })
         .catch(function (er) { if (er && er.kind === 'abort') return; if (sCtl === ctl) sCtl = null; nmsg = er.message; render(); });
     }
-    card.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('.nqq')) qqText = e.target.value; });
+    card.addEventListener('input', function (e) { if (LOC() && LOC().input(e, locCtx)) return; if (e.target && e.target.closest && e.target.closest('.nqq')) qqText = e.target.value; });
     card.addEventListener('submit', function (e) {
       e.preventDefault();
+      if (LOC() && LOC().submit(e, locCtx)) return;
       if (e.target.closest('.nqq')) {   // QQ 音樂的分享 → 到網易雲找同一首（讀不到歌名就說清楚）
         var ta = card.querySelector('.nqq textarea'), R = SRC(), P = R && R.get(R.current());
         qqText = ta ? ta.value : '';
@@ -1223,6 +1257,7 @@
       inst.SONGS = inst.SONGS.filter(function (x) { return x.id < 0; });
       inst.HOT = ['周杰倫', '陳奕迅', '告白氣球', 'YOASOBI', '鄧紫棋', '晴天'];
       inst.setState({ queue: [], recent: [], liked: {}, deck: 0 });
+      likedFromShelf();
       loadChart();
     }
     // 熱歌榜＝沒登入時唯一的歌。伺服器連不上就明說（卡片上寫原因、留「重試」），不要一直顯示「載入中」、按播放沒反應
@@ -1266,7 +1301,7 @@
       if (so) return id;
       var h = hue(r.id);
       inst.SONGS.push({ id: id, t: r.name || '（未命名）', a: (r.artists && r.artists.length) ? r.artists : ['網易雲'], al: r.album || '網易雲音樂',
-        d: Math.max(1, Math.round((r.duration || 0) / 1000)) || 240, c: [hsl(h, .28), hsl((h + 40) % 360, .68)], py: '', alias: [],
+        d: Math.round((r.duration || 0) / 1000) || 240, c: [hsl(h, .28), hsl((h + 40) % 360, .68)], py: '', alias: [],
         ncm: Number(r.id), pic: r.cover || '', nc: !!r.noCopyright, lr: [[0, '♪']], dm: Math.round((r.duration || 0) / 1000) });
       return id;
     }
@@ -1312,7 +1347,7 @@
       missFor = Number(so.ncm);
       missEl.setAttribute('data-ncm', String(missFor));
       missEl.innerHTML = '<div class="mt"><b>《' + esc(so.t || '這首歌') + '》' + (arts.length && arts[0] !== '網易雲' ? '<span> · ' + esc(arts.join(' / ')) + '</span>' : '') + '</b><small>' + esc(why || '這首暫時無法播放') + '</small></div>' +
-        '<a class="mo" href="' + esc(songLink(so.ncm)) + '" target="_blank" rel="noopener noreferrer">在網易雲打開</a>' +
+        (isLoc(so.ncm) ? '' : '<a class="mo" href="' + esc(songLink(so.ncm)) + '" target="_blank" rel="noopener noreferrer">在網易雲打開</a>') +
         '<button type="button" class="mx" data-miss="x" aria-label="關閉這則提示">✕</button>';
       missEl.hidden = false;
       clearTimeout(missT); missT = setTimeout(function () { hideMiss(); }, 20000);
@@ -1583,6 +1618,7 @@
         var info = songInfo(); info.page = 'Music.dc.html';
         info.remote = {
           toggle: function () { var on = !inst.state.playing; inst.setState({ playing: on }); if (on && auFor) tryPlay(); else { try { AU.pause(); } catch (e) { /* 略過 */ } } setTimeout(pushRemote, 50); },
+          next: function () { inst.next(); setTimeout(pushRemote, 400); }, prev: function () { inst.prev(); setTimeout(pushRemote, 400); },
           stop: function () { remote = false; inst.setState({ playing: false }); try { AU.pause(); } catch (e) { /* 略過 */ } }
         };
         remote = !!M.carry(info);
@@ -1625,7 +1661,7 @@
         if (remote) { var M0 = hostMusic(); remote = false; try { if (M0 && M0.carrying) M0.takeBack(); } catch (e) { /* 略過 */ } }   // 這一頁要被關掉了：改成把歌交給外殼
         try {
           var st = inst.state, so = inst.song(st.cur), M = hostMusic();
-          if (!(M && so && so.ncm && auFor === so.ncm && st.playing && AU.src && /^https?:/.test(AU.src) && !AU.ended)) return;
+          if (!(M && so && so.ncm && auFor === so.ncm && st.playing && AU.src && /^(https?|blob):/.test(AU.src) && !AU.ended)) return;
           var who = st.together && inst.WHO && inst.WHO[st.together];
           carried = !!M.carry({ src: AU.src, at: AU.currentTime || st.pos || 0, duration: so.d || 0, ncm: so.ncm, trial: !!so.trial, page: 'Music.dc.html',
             together: who ? who.name : '',
@@ -1660,6 +1696,23 @@
       window.addEventListener('wos:park', handOff);
       window.addEventListener('wos:unpark', function () { if (carried || remote) takeBack(); });
       window.addEventListener('pagehide', function () { handOff(); try { AU.pause(); } catch (e) { /* 略過 */ } });
+      // TA 點歌、切歌（os/music-ta.js，要使用者先打開開關）：這一頁開著或在背景放，就用這裡的播放器
+      try {
+        var TM = window.top.WarmthTaMusic, gone = false;
+        if (TM && TM.attach) {
+          var off = TM.attach({
+            alive: function () { return !gone; },
+            active: function () { return remote || (!carried && !document.documentElement.matches('.wos-parked')); },
+            now: function () { var st = inst.state, so = inst.song(st.cur); return so && so.ncm ? { id: so.ncm, t: so.t, a: (so.a || []).join(' / '), al: so.al || '', pic: so.pic || '', d: so.d || 0, playing: !!st.playing } : null; },
+            play: function (r) { if (failFor === Number(r.id)) failFor = 0; var id = addSong(r), q = inst.state.queue.slice(), at = q.indexOf(inst.state.cur); if (q.indexOf(id) < 0) q.splice(at + 1, 0, id); if (!inst.state.cur) q = [id]; inst.play(id, q); setTimeout(pushRemote, 400); },
+            // 點的那首真的出聲了嗎："ok"、放不出來的原因，或空字串（還在載）
+            how: function (id) { id = Number(id); if (auFor === id && !AU.paused && AU.currentTime > 0.1) return 'ok'; var x = inst.song(-id); return x && x.nc ? '這首現在不能播' : failFor === id ? '音樂來源暫時放不出來' : ''; },
+            next: function () { inst.next(); setTimeout(pushRemote, 400); }, prev: function () { inst.prev(); setTimeout(pushRemote, 400); },
+            toggle: function (on) { inst.setState({ playing: !!on }); if (on && auFor) tryPlay(); else { try { AU.pause(); } catch (e) { /* 略過 */ } } setTimeout(pushRemote, 50); }
+          });
+          window.addEventListener('pagehide', function () { gone = true; off(); });
+        }
+      } catch (e) { /* 略過 */ }
       setTimeout(takeBack, 0);
     }
     css.textContent += '.wos-ncm .nsrc{display:flex;gap:4px;padding:3px;border-radius:14px;background:rgba(0,0,0,.22)}' +
@@ -1846,7 +1899,14 @@
       if (id != null) return { title: so.t, artist: (so.a || []).join(' / ') };
       var lyric = '';
       try { var L = so.lr || [], p = st.pos || 0; for (var i = 0; i < L.length; i++) { if (L[i][0] <= p) lyric = L[i][1]; else break; } } catch (e) { lyric = ''; }
-      return { title: so.t, artist: (so.a || []).join(' / '), lyric: lyric === '♪' ? '' : lyric, pos: Math.round(st.pos || 0), dur: so.d || 0 };
+      return { title: so.t, artist: (so.a || []).join(' / '), lyric: /^♪/.test(lyric) ? '' : lyric, pos: Math.round(st.pos || 0), dur: so.d || 0, feel: feelOf(so, st.pos) };
+    }
+    // 本機的歌才量得到節奏與明暗（os/music-feel.js）；網易雲的歌讀不到音檔，就不給、也不編
+    function feelOf(so, pos) {
+      var L = window.WarmthLocalMusic, F = window.WarmthFeel, t = L && F && so && L.isLocal(so.ncm) ? L.trackOf(so.ncm) : null;
+      if (!t || !F.on()) return '';
+      if (!F.peek(t.id)) F.measure(t);
+      return pos == null ? ((F.peek(t.id) || {}).text || '') : F.line(t.id, pos);
     }
     function hist() { return (inst.state.room.chat || []).slice(-10).map(function (m) { return { k: m.k, t: m.t }; }); }
     function fail(e) {
@@ -1886,7 +1946,7 @@
       if (L && !k && L.solo && st.playing) { var so0 = st.cur ? inst.song(st.cur) : null; if (so0 && so0.t && (st.pos || 0) > 5) L.solo(so0.t, (so0.a || []).join(' / ')); }
       if (!L || !k || !CID[k]) return;
       var so = st.cur ? inst.song(st.cur) : null;
-      if (so && so.t && (st.pos || 0) > 5) L.song(so.t, (so.a || []).join(' / '));
+      if (so && so.t && (st.pos || 0) > 5) L.song(so.t, (so.a || []).join(' / '), feelOf(so));
       L.chat((st.room && st.room.chat || []).filter(function (m) { return m.k === 'me' || m.k === 'them'; }).slice(-8));
     }, 3000);
     // 從聊天室來挑歌（聊天室按一起聽時沒在放歌）：底部一條提示，挑好一首網易雲的歌按下播放，再按這裡回聊天室送出邀請
@@ -1897,7 +1957,7 @@
       bar.id = 'wos-lsbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', '挑歌邀請');
       bar.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);z-index:9998;display:flex;align-items:center;gap:8px;padding:10px 10px 10px 14px;border-radius:20px;background:rgba(21,26,60,.94);color:#EEF2FF;font-size:13px;line-height:19px;box-shadow:0 14px 34px -14px rgba(0,0,0,.8),inset 0 0 0 1px rgba(200,215,255,.16)';
       var nm = String(ask.name || 'TA').replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
-      bar.innerHTML = '<span style="flex:1;min-width:0">搜一首網易雲的歌、或從歌單挑一首，按下播放後再邀請 ' + nm + '</span>' +
+      bar.innerHTML = '<span style="flex:1;min-width:0">挑一首歌（網易雲或本機都可以），按下播放後再邀請 ' + nm + '</span>' +
         '<button type="button" data-a="x" aria-label="不邀請了" style="width:34px;height:34px;flex:none;border-radius:17px;background:rgba(255,255,255,.08);color:#EEF2FF">✕</button>' +
         '<button type="button" data-a="go" style="height:36px;padding:0 12px;flex:none;border-radius:18px;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);color:#0B0A24;font-weight:800">回聊天室邀請</button>';
       bar.addEventListener('click', function (e) {
@@ -1905,8 +1965,8 @@
         if (!a) return;
         if (a.getAttribute('data-a') === 'x') { try { sessionStorage.removeItem('warmth.listen.ask'); } catch (er) { /* 略過 */ } bar.remove(); return; }
         var cur = inst.state.cur, so = cur && inst.song ? inst.song(cur) : null;
-        // 只有網易雲的歌（負數 id）離開這頁後外殼能接著播；設計稿的示意歌沒有聲音，不能拿來邀請
-        if (!so || !(cur < 0) || so.nc) { inst.flash('先挑一首網易雲能播的歌，按下播放'); return; }
+        // 只有真的有聲音的歌（網易雲或本機，負數 id）離開這頁後外殼能接著播；設計稿的示意歌沒有聲音，不能拿來邀請
+        if (!so || !(cur < 0) || so.nc) { inst.flash('先挑一首能播的歌，按下播放'); return; }
         if (!inst.state.playing) inst.setState({ playing: true });
         try {
           sessionStorage.removeItem('warmth.listen.ask');
@@ -1950,10 +2010,12 @@
       var m = transMode();
       return m === 'veil' ? T('set.trans.veil', '光幕 · 換 App 時一道柔光掠過（點一下切換）') : m === 'classic' ? T('set.trans.classic', '經典 · 從圖示放大、左右滑動（點一下切換）') : T('set.trans.none', '關閉 · 直接換畫面，沒有動畫（點一下切換）');
     }
+    function lockSub() { var on = false; try { on = !!window.top.WarmthOS.screenLock.on; } catch (er) { on = false; } return on ? T('set.lock.on', '開著 · 打開餘溫要先解鎖') : T('set.lock.off', '關著 · 可以用圖案或數字鎖住餘溫的畫面'); }
     box.innerHTML =
       (natApp || inst0 ? '' : row('install', T('set.install', '加入主畫面'), T('set.install.off', '從主畫面打開是全螢幕、沒有網址列，TA 的通知也收得到'), ['#C9B8FF', '#6F8BFF'], 'M5 3.5h14v17H5zM12 8.5v7M8.5 12h7') + '<div class="dv"></div>') +
       row('percept', T('set.percept', '感知'), T('set.percept.sub', '到家、下雨、拍了照片……妳的生活有動靜，TA 才敲門'), ['#FFD9B8', '#E07A3F'], 'M12 4.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM7 12h2.5l1.2-2.5 2 5 1.3-2.5H17') +
       row('device', T('set.device', '這台手機'), T('set.device.sub', '這台能做什麼、關著也收得到 TA 的訊息、讓 TA 讀什麼都在這裡'), ['#B9D4FF', '#5E7FD6'], 'M8 3.5h8a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H8A1.5 1.5 0 0 1 6.5 19V5A1.5 1.5 0 0 1 8 3.5zM10.5 6h3M9.5 11.5h.01M12 11.5h.01M14.5 11.5h.01M9.5 14.5h.01M12 14.5h.01') + '<div class="dv"></div>' +
+      row('screenlock', T('set.lock', '鎖屏'), lockSub(), ['#C9D8FA', '#5B78D6'], 'M6.5 10.5h11v9.5h-11zM8.7 10.5V8a3.3 3.3 0 0 1 6.6 0v2.5M12 14.2v2') + '<div class="dv"></div>' +
       row('frames', T('set.frames', '頭像框工坊'), T('set.frames.sub', '530 多款頭像框、貼紙、材質與動態特效，做好可以戴在聊天和朋友圈'), ['#F6E2B8', '#C99A5B'], 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM12 1.5v2M4.6 4.6l1.4 1.4M19.4 4.6L18 6') + '<div class="dv"></div>' +
       row('pet', T('set.pet', '桌寵小屋'), T('set.pet.sub', '孵出棉花兔、夜影貓、水晶龍，用陪伴值養大、分支進化，牠們會跟著你在做的事換動作'), ['#FFD1E5', '#B49CFF'], 'M12 3.5c-3.6 0-6.5 5-6.5 9.2A6.5 6.5 0 0 0 12 19.5a6.5 6.5 0 0 0 6.5-6.8c0-4.2-2.9-9.2-6.5-9.2zM9.5 12.5h.01M14.5 12.5h.01M10.5 15.2c.8.6 2.2.6 3 0') + '<div class="dv"></div>' +
       row('music', T('set.music', '網易雲播放器'), host && host.music && host.music.configured ? T('set.music.on', '已連接 · 一起聽') : T('set.music.off', '雲端一鍵部署、和 TA 一起聽'), ['#FF9AA8', '#E5474F'], 'M9 18.5V6l10-2v12.5M9 18.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z') + '<div class="dv"></div>' +
@@ -2068,7 +2130,7 @@
     window.addEventListener('storage', function (e) { if (e.key === 'yw.idn') paintIdn(); });
     function refreshSettingsRows() {
       paintIdn();
-      for (const [name, sub] of [['vautoplay', vautoSub], ['trans', transSub], ['sticky', stickySub]]) {
+      for (const [name, sub] of [['vautoplay', vautoSub], ['trans', transSub], ['sticky', stickySub], ['screenlock', lockSub]]) {
         const el = box.querySelector('[data-wos="'+name+'"] .rs');
         if (el) el.textContent = sub();
       }
@@ -2101,6 +2163,7 @@
       if (id === 'frames') { W.go('Frames.html', b); return; }
       if (id === 'install') { if (host && host.installGuide) host.installGuide(); else W.go('Device.html#install', b); return; }
       if (id === 'device') { W.go('Device.html', b); return; }
+      if (id === 'screenlock') { W.go('LockScreen.html', b); return; }
       if (id === 'percept') { W.go('Percept.html', b); return; }
       if (id === 'pet') { W.go('Pet.html', b); return; }
       if (id === 'sticky') { if (window.WarmthSticky) window.WarmthSticky.choose(function () { var sEl = b.querySelector('.rs'); if (sEl) sEl.textContent = stickySub(); }); return; }
@@ -2236,6 +2299,9 @@
           } catch (er) {}
           try { top.indexedDB.deleteDatabase('anima'); } catch (er) {}
           try { top.indexedDB.deleteDatabase('warmth-chat-video'); } catch (er) {}   // 聊天裡傳過的影片本體（chat-pics.js）
+          try { top.indexedDB.deleteDatabase('warmth-travel'); } catch (er) {}   // 行跡的照片（os/travel/steps.mjs）
+          try { top.WMCPVault.wipe(); } catch (er) {}   // 萬物互聯的金鑰與 GitHub Token（mcp-vault.js）
+          try { top.indexedDB.deleteDatabase('warmth-look-slots'); } catch (er) {}   // 外觀方案裡的照片（look-slots.js）
           setTimeout(function () { top.location.reload(); }, 300);
         }).catch(function (er) { W.toast('沒有清除成功：' + (er && er.message || '請再試一次')); });
       };
@@ -2398,70 +2464,14 @@
   });
 
   // ============================================================
-  // 介面工作室：套用時把主題真的送到主畫面桌布、聊天室與全部畫面的字體；
-  // 組件工具從這裡進去（分頁列尾巴的捷徑）。圖示、鍵盤已經是工作室自己的分頁（Studio.dc.html#icons／#keyboard），不再另外加入口
+  // 介面工作室：套用時把主題送到主畫面桌布、聊天室與全部畫面的字體（os/look-kit.js 的 apply）；
+  // 組件編輯器、圖示、鍵盤都在工作室自己的畫面裡（「更多」與「主畫面」），這裡不另外加入口
   // ============================================================
   var SKIN_KEY = 'warmth.os.skin';
-  function fontHref(f) { return f && f.g ? 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(f.g).replace(/%20/g, '+') + '&display=swap' : ''; }
   W.adapt('Studio', function (inst) {
     var root = W.root();
     if (!root) return;
-    function saveSkin() {
-      var t = inst.state.tok, T = inst.T(), g = { chat: t.chat, bubble: t.bubble, own: false };
-      var base = inst.chatBase(g, T), bc = inst.bubbleCss(g.bubble, base);
-      var fUI = inst.fontById ? inst.fontById(t.font) : null, fCh = inst.fontById ? inst.fontById(t.chatFont || t.font) : null;
-      var cr = t.bubble.tail === 'corner' ? 5 : t.bubble.tail === 'sharp' ? Math.min(bc.bR, 6) : Math.max(4, Math.round(bc.bR * 0.38));
-      var wall = String(T.wall || '');
-      if (wall.length > 150000) wall = T.bg;   // 太大的照片桌布不重複存
-      var skin = {
-        v: 1, at: Date.now(), tpl: t.tpl, name: (inst.tplOf(t.tpl) || {}).n || '',
-        ui: { font: fUI && fUI.id !== 'sys' ? inst.fontOf(t.font).ff : '', href: fontHref(fUI), fscale: t.fscale || 1 },
-        chat: {
-          active: true, wall: String(base.wall || '').length > 150000 ? base.b0 : base.wall, dark: !!base.dark,
-          surf: base.surf, bf: base.bf, tx: base.tx, muted: base.muted, ac: base.ac,
-          send: 'linear-gradient(135deg, ' + base.ac + ', ' + inst.mix(base.ac, '#FFFFFF', 0.2) + ')', sendInk: inst.inkOn(base.ac),
-          font: fCh && fCh.id !== 'sys' ? base.font : '', href: fontHref(fCh), fscale: t.fscale || 1,
-          r: bc.bR, cr: cr, thBg: bc.thBg, thInk: bc.thInk, thSh: bc.thSh, thOl: bc.thOl, miBg: bc.miBg, miInk: bc.miInk, miSh: bc.miSh, miOl: bc.miOl, bBf: bc.bBf
-        }
-      };
-      try { localStorage.setItem(SKIN_KEY, JSON.stringify(skin)); } catch (e) {}
-      // 主畫面桌布
-      if (wall) { try { localStorage.setItem('warmth.wallpaper', JSON.stringify({ v: 2, id: 'studio:' + t.tpl, bg: wall, light: !T.wallDark && (t.wDim || 0) < 30, blur: t.wBlur || 0, dim: t.wDim || 0, orb: false })); } catch (e) {} }
-    }
-    var origApply = inst.apply;
-    inst.apply = function () {
-      var r = origApply.apply(inst, arguments);
-      try { saveSkin(); } catch (e) { console.warn('[WOS] 套用到聊天室失敗', e); }
-      return r;
-    };
     W.refresh();
-
-    // 快速美化的分頁列後面加上「組件」（完整的編輯器，打開後按返回回到這裡）
-    var GO = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16L16 8M9 8h7v7"/></svg>';
-    var EXTRA = [['Components', '組件', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13.5v6M13.5 16.5h6']];
-    function tabRow() {
-      var b = Array.prototype.filter.call(root.querySelectorAll('button'), function (x) { return (x.textContent || '').trim() === '配色'; })[0];
-      return b ? b.parentElement : null;
-    }
-    var add = debounce(function () {
-      var row = tabRow();
-      var quick = !!row && Array.prototype.some.call(row.children, function (x) { return (x.textContent || '').trim() === '聊天室'; });
-      if (row && quick && !row.querySelector('.wos-xtab')) {
-        var ref = row.querySelector('button:not(.wos-xtab)');
-        EXTRA.forEach(function (x) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = (ref ? ref.className + ' ' : '') + 'wos-xtab';
-          btn.setAttribute('aria-label', '打開' + x[1] + '編輯器');
-          btn.style.cssText = (ref ? ref.getAttribute('style') || '' : '') + ';display:inline-flex;align-items:center;gap:5px;white-space:nowrap;flex:none;color:#DCE6FF;background:linear-gradient(110deg,rgba(255,159,207,.16),rgba(157,140,255,.16));box-shadow:inset 0 0 0 1px rgba(220,210,255,.22)';
-          btn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + x[2] + '"/></svg><span>' + x[1] + '</span>' + GO;
-          btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); W.go(x[0], btn); });
-          row.appendChild(btn);
-        });
-      }
-    }, 60);
-    new MutationObserver(add).observe(root, { childList: true, subtree: true });
-    add();
   });
 
   // ============================================================
@@ -2483,6 +2493,9 @@
     var t0 = Date.now(), style = null;
     var oTheme = inst.lookTheme, oShape = inst.shapeOf, oWall = inst.wallVals, oSet = inst.lookSet;
     function cur() { var k = readSkin(); return k && k.chat && k.chat.active ? k.chat : null; }
+    // 只給某一位的背景（介面工作室的「專屬設定」）；使用者在聊天室替這位選過的（own）優先。氣泡在 chat-look.js
+    function ownWall(who) { var w = ((inst.state && inst.state.look || {}).wall || {})[who]; return !!(w && w.own); }
+    function wallSkin(who) { var k = readSkin(), w = k && k.who && k.who[who]; return w && w.hasWall && w.wall && !ownWall(who) ? w : null; }
     // 消息列表本身是設計稿寫死的星夜配色：主題啟用時，用 CSS 變數把背景、玻璃卡片和文字顏色換掉
     var RULES = [
       'html.wos-skin .wos-fit{background:var(--sk-wall)!important;color:var(--sk-tx)!important}',
@@ -2506,15 +2519,17 @@
       style.textContent = RULES + (c.font ? '\n.wos-fit{font-family:' + c.font + ' !important}' : '');
     }
     inst.lookTheme = function (base, who, shapeK, cx) {
-      var t = oTheme.apply(inst, arguments), c = cx ? null : cur();
+      var t = oTheme.apply(inst, arguments), c = cx ? null : cur(), w = cx ? null : wallSkin(who);
+      if (!c && !w) return t;
+      if (w) { t.text = w.tx; t.muted = w.muted; t.bar = w.surf; t.starOp = 0; t.line = rgbaOf(w.tx, 0.16); t.chip = rgbaOf(w.tx, 0.08); }
       if (!c) return t;
-      t.text = c.tx; t.muted = c.muted;
+      var free = !w && !ownWall(who);   // 這位有自己的背景：字和頂欄跟著那張背景，其他照介面工作室
+      if (free) { t.text = c.tx; t.muted = c.muted; t.bar = c.surf; t.line = rgbaOf(c.tx, 0.16); t.chip = rgbaOf(c.tx, 0.08); }
       t.theirs = c.thBg; t.theirsText = c.thInk; t.theirsSh = c.thSh || 'none'; t.theirsBd = c.thOl && c.thOl !== 'none' ? c.thOl : '0';
       t.mine = c.miBg; t.mineText = c.miInk; t.mineSh = c.miSh || 'none'; t.mineBd = c.miOl && c.miOl !== 'none' ? c.miOl : '0';
       t.mineTail = inst.colorTok(c.miBg); t.theirsTail = inst.colorTok(c.thBg);
       t.sendBg = c.send; t.sendInk = c.sendInk; t.sendSh = '0 8px 18px -10px ' + rgbaOf(c.ac, 0.8);
-      t.bar = c.surf; t.bf = c.bBf || 'none'; t.starOp = 0;
-      t.line = rgbaOf(c.tx, 0.16); t.chip = rgbaOf(c.tx, 0.08);
+      t.bf = c.bBf || 'none'; t.starOp = 0;
       var fs = Math.round(15 * (c.fscale || 1)); t.fs = fs; t.lh = Math.round(fs * 1.5);
       return t;
     };
@@ -2523,13 +2538,13 @@
       return c ? [sh[0], sh[1], c.r, c.cr, ''] : sh;
     };
     inst.wallVals = function (who, cx) {
-      var v = oWall.apply(inst, arguments), c = cx ? null : cur();
+      var v = oWall.apply(inst, arguments), c = cx || ownWall(who) ? null : wallSkin(who) || cur();
       if (!c || !c.wall) return v;
       return { on: true, bg: c.wall, blur: 0, sc: 1, op: 1, dim: 0, dimC: c.dark ? '#050916' : '#FFFFFF', tone: c.dark ? 'dark' : 'light' };
     };
-    inst.lookSet = function () {
-      // 使用者在聊天室裡自己改外觀：之後以聊天室的設定為準
-      if (Date.now() - t0 > 1500) {
+    inst.lookSet = function (fn, opt) {
+      // 使用者在聊天室裡自己改外觀：之後以聊天室的設定為準；只改一位（opt.one）不動大家的
+      if (!(opt && opt.one) && Date.now() - t0 > 1500) {
         var k = readSkin();
         if (k && k.chat && k.chat.active) { k.chat.active = false; try { localStorage.setItem(SKIN_KEY, JSON.stringify(k)); } catch (e) {} paintFont(); }
       }
@@ -2546,7 +2561,7 @@
     window.addEventListener('storage', function (e) {
       if (e.key !== 'warmth.chat.look' && !(e.key && e.key.indexOf('warmth.chat.wallimg.') === 0)) return;
       if (e.key.indexOf('warmth.chat.wallimg.') === 0 && !e.newValue && inst.imgs) delete inst.imgs['w_' + e.key.slice(20)];
-      try { inst.setState({ look: inst.lookLoad() }); } catch (x) { /* 略過 */ }
+      try { var L = inst.lookLoad(), p = { look: L }; if (e.key === 'warmth.chat.look' && inst.THEMES && inst.THEMES[L.theme]) p.theme = L.theme; inst.setState(p); } catch (x) { /* 略過 */ }   // 換方案時底色主題也要跟著換
     });
   });
 
@@ -3142,6 +3157,7 @@
       if (active && active.conv === convOf[key] && active.status) return active.status;
       return convOf[key] && olderFailed[key] === convOf[key] ? 'older' : '';
     };
+    inst.__threadLoaded = function (key) { var a = threadRound[key]; return !!(a && a.conv === convOf[key] && a.done); };   // 紀錄真的讀完了：空的才是「還沒說過話」
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
@@ -3203,7 +3219,9 @@
       }).then(function () {
         clearTimeout(indicator);
         read.finish();
+        token.done = true;
         status('');
+        if (threadRound[key] === token && inst.state.who === key && inst.state.view === 'chat' && !(inst.state.threads[key] || []).length) inst.setState({});
       },function (error) {
         clearTimeout(indicator);
         read.finish();
@@ -3437,6 +3455,14 @@
     var origSend = inst.send;
     inst.send = function (override, cmd) {
       var s0 = inst.state, who = s0.who, conv = convOf[who];
+      // 只有本機備忘錄不依賴聊天選單。選單接手後會在呼叫這層之前處理。
+      if (!cmd && typeof override !== 'string' && /^\s*\//.test(s0.draft || '')) {
+        var saved = window.ywLocalDraftNote?.(String(s0.draft), function (message) { W.toast(message); });
+        if (saved) {
+          if (saved === true) inst.setState({draft:''});
+          return {localCommand:true};
+        }
+      }
       // 指令面板尚未載入時，保留草稿，避免把查詢傳給角色。
       if (!cmd && typeof override !== 'string' && (/^\/(?:search|model|memory|note|worldbook|translate|scene|game)(?:\s|$)/i.test(String(s0.draft || '').trim()) || window.ywIsAlias?.(s0.draft || ''))) {
         W.toast('指令尚未就緒，請稍後再試');
@@ -3532,7 +3558,7 @@
       if (!ch) { W.toast('這位角色還不能通話'); return; }
       if (inst.state.call) return;
       mainRing = ringOut({
-        ch: ch,
+        ch: ch, video: video === true,
         show: function () { inst.setState({ call: { who: who, dir: 'out', phase: 'ring' }, secs: 0, mute: false, spk: !!video, vid: !!video, pipD: null, mini: false, prof: false, sheet: '' }); },
         hide: function () { mainRing = null; inst.setState({ call: null }); },
         fail: function (m) { W.toast(/就能/.test(m) ? m + '（不想等的話：點 TA 的頭像，關掉「養成模式」）' : m); inst.setState({ vid: false }); },
@@ -3641,7 +3667,7 @@
         // 內容或類型改了（例如文字變成語音、照片生好了、紅包被領取或退回）：整則換成新的樣子；自己點開過的紅包維持已領取
         if (mm2) patchMsg(key2, function (x) { return x.sid === ev.message.id; }, function (old) {
           var p = Object.assign({}, mm2); delete p.ts;
-          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'op', 'refs', 'choice', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb', 'files', 'fdHead', 'moved'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
+          ['voice', 'pic', 'picCap', 'picGrad', 'type', 'stkUrl', 'card', 'q', 'quote', 'gen', 'noMem', 'memId', 'orig', 'xk', 'think', 'search', 'op', 'refs', 'choice', 'mf', 'visit', 'vSender', 'wh', 'os', 'manual', 'seal', 'grp', 'vid', 'alb', 'files', 'fdHead', 'moved'].forEach(function (k) { if (!(k in p)) p[k] = undefined; });
           if (old.grp && p.grp) p.grp = old.grp;   // 剛傳的那一批還用這台裝置的編號，別拆開
           if (old.from === 'npc' && old.st === 'got' && p.st === 'new') p.st = 'got';
           return p;
@@ -4012,7 +4038,10 @@
     // 通話卡片與通話記錄（chat-call.js）：聊天裡的「通話 mm:ss」畫成卡片，點開看說了什麼、再打一次
     var l12 = document.createElement('link'); l12.rel = 'stylesheet'; l12.href = 'chat-call.css'; document.head.appendChild(l12);
     loadScript('chat-call.js');
-    loadScript('chat-live.js');
+    var l15 = document.createElement('link'); l15.rel = 'stylesheet'; l15.href = 'chat-gift.css'; document.head.appendChild(l15);   // 送禮物與禮物卡片（chat-gift.js；動畫點了才載）
+    loadScript('chat-gift.js');
+    loadScript('chat-live.js').then(function () { return loadScript('chat-memfile.js'); });
+    var lmf = document.createElement('link'); lmf.rel = 'stylesheet'; lmf.href = 'chat-memfile.css'; document.head.appendChild(lmf);   // 記憶檔案的確認卡（chat-memfile.js）
     // 串門的區塊與「叫停」（chat-visit.js）、悄悄話（chat-whisper.js）
     var l7 = document.createElement('link'); l7.rel = 'stylesheet'; l7.href = 'chat-visit.css'; document.head.appendChild(l7);
     var l8 = document.createElement('link'); l8.rel = 'stylesheet'; l8.href = 'chat-more.css'; document.head.appendChild(l8); var lcf = document.createElement('link'); lcf.rel = 'stylesheet'; lcf.href = 'chat-files.css'; document.head.appendChild(lcf);   // 回覆版本、轉發的聊天記錄、用量（chat-more.js）
@@ -4029,7 +4058,7 @@
         'bond.js','emoji-art.js','emoji.js','ocr.js','pinch-view.js',
         'chat-plus.js','chat-pics.js','stk-plus.js','char-plus.js','favorites.js','chat-ops.js','chat-menu.js'
       ].map(function (src) { return loadScript(src, true); }));
-    }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-files.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('chat-channels.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
+    }).then(function () { return loadScript('chat-more.js'); }).then(function () { return loadScript('chat-files.js'); }).then(function () { return loadScript('chat-docs.js'); }).then(function () { return loadScript('chat-tidy.js'); }).then(function () { return loadScript('chat-channels.js'); }).then(function () { return loadScript('voice-skin.js'); }).then(function () { return loadScript('write-style.js'); }).then(function () { return loadScript('chat-voice.js'); }).then(function () { return loadScript('vn.js'); }).then(function () { return loadScript('state-engine.js'); }).then(function () { if (window.WarmthState) window.WarmthState.watch(W); })
       // 請 TA 唱你選的歌（自己架的唱歌服務）：要在 chat-plus.js、chat-voice.js 之後接上（「歌」的卡片蓋過它們畫的泡泡）
       .then(function () { return loadScript('sing-client.js'); }).then(function () { return loadScript('chat-sing.js'); });
     var l9 = document.createElement('link'); l9.rel = 'stylesheet'; l9.href = 'chat-sing.css'; document.head.appendChild(l9);
@@ -4037,6 +4066,7 @@
 
   // 螢幕感知（screen-chat.js）：加號面板「給 TA 看畫面」；畫面與傳送在外殼的 yw-screen.js（docs/app/screen-sense.md）
   W.adapt('Main', function () { if (LIVE) loadScript('screen-chat.js'); });
+  W.adapt('Main', function () { if (LIVE) loadScript('chat-travel.js'); });   // 加號面板「位置」（行跡；os/chat-travel.js）
 
   // 朋友圈：聊天主題也有朋友圈的版本，跟著消息列表的主題一起換
   W.adapt('Moments', function () {

@@ -294,7 +294,7 @@
 }, wdemo: function() {
   return "";
 } });
-</script><script src="./yw-tone.js"></script><script src="./yw-mind.js"></script><script src="./yw-percept.js"></script><script src="./yw-persona.js"></script><script defer src="./yw-living-soul.js"></script><script defer src="./yw-events.js"></script><script defer src="./yw-todo.js"></script><script defer src="./yw-files.js"></script><script defer src="./yw-stage.js"></script><script defer src="./yw-widgets.js"></script><script defer src="./yw-voyage.js"></script><script defer src="./yw-sdk.js"></script><script defer src="./yw-extensions.js"></script><script src="./yw-angel.js"></script><script src="./yw-angel-room.js"></script><script src="./yw-taphone.js"></script><script src="./yw-shadow.js"></script><script src="./yw-lock.js"></script><script>window.ywLock || (window.ywLock = { held: function() {
+</script><script src="./yw-tone.js"></script><script src="./yw-mind.js"></script><script src="./yw-percept.js"></script><script src="./yw-persona.js"></script><script defer src="./yw-memfile.js"></script><script defer src="./yw-pay-ask.js"></script><script defer src="./yw-living-soul.js"></script><script defer src="./yw-events.js"></script><script defer src="./yw-todo.js"></script><script defer src="./yw-files.js"></script><script defer src="./yw-stage.js"></script><script defer src="./yw-widgets.js"></script><script defer src="./yw-voyage.js"></script><script defer src="./yw-sdk.js"></script><script defer src="./yw-extensions.js"></script><script src="./yw-angel.js"></script><script src="./yw-angel-room.js"></script><script src="./yw-taphone.js"></script><script src="./yw-shadow.js"></script><script src="./yw-lock.js"></script><script>window.ywLock || (window.ywLock = { held: function() {
 }, busy: function() {
 } });
 </script><script>window.ywTone || (window.ywTone = { add: function(l) {
@@ -322,6 +322,7 @@
       <link rel="stylesheet" href="./yw-music-companion.css" />
       <link rel="stylesheet" href="./yw-call-monitor.css" />
 <link rel="stylesheet" href="./yw-call-l2d.css" />
+<link rel="stylesheet" href="./yw-call-extras.css" />
       <link rel="stylesheet" href="./yw-theme-tokens.css" />
       <link rel="stylesheet" href="./yw-visual.css" />
       <link rel="stylesheet" href="./yw-cohab.css" />
@@ -368,6 +369,7 @@
       <script src="./yw-call-monitor.js" defer></script>
       <script src="./yw-moss-live.js" defer></script>
 <script src="./yw-call-l2d.js" defer></script>
+<script src="./yw-call-extras.js" defer></script><!-- 視訊：彈幕、讓 TA 看見我、留影 -->
 <script src="./yw-call-avatar.js" defer></script><!-- 視訊通話用我自己導入的 Live2D／VRM（os/Avatar.html 綁定） -->
       <script src="./yw-voice-form.js" defer></script>
       <script src="./yw-stt.js" defer></script>
@@ -405,14 +407,19 @@
     <script src="./yw-tutorial.js?v=20261215t" defer></script><!-- 新手教學引擎（內容在 os/tutorial.json） -->
     <link rel="stylesheet" href="./os/island.css" />
     <script src="./os/island.js" defer></script>
+    <script src="./os/music-mini.js" defer></script><!-- 離開音樂後的小唱機（可拖動、可選顯示方式） -->
+    <script src="./os/tone-text.js" defer></script><!-- 跟著明暗換的句子（通知中心時鐘下面那句） -->
     <script src="./os/notify-center.js" defer></script><!-- 通知中心與控制中心：主畫面頂端往下拉、點最上面的小膠囊、靈動島往下滑 -->
     <script src="./os/call-pill.js" defer></script><!-- 通話浮窗：通話中縮小離開通話畫面，上面浮著一條小窗（點一下回通話、可以直接掛斷） -->
     <script src="./os/remote-link.js" defer></script>
     <script src="./os/phone-agent.js" defer></script>
+    <script src="./os/music-shelf.js" defer></script>
+    <script src="./os/music-ta.js" defer></script><!-- TA 點歌、切歌、看歌單、紅心、改歌單（[[音樂 …]]，五個開關預設關，留紀錄） -->
     <script src="./os/ledger-agent.js" defer></script><!-- TA 在聊天裡幫你記帳（[[記帳 …]]＋確認卡，寫進歲序簿） -->
     <script src="./os/snoop.js" defer></script><!-- 查崗：TA 要看你的手機、你把手機給 TA 看（只限餘溫裡的資料） -->
     <script src="./os/shop-agent.js" defer></script><!-- 角色代購：TA 幫你從商城買東西（[[代購 …]]＋確認卡，你按「買」才扣虹幣） -->
     <script src="./os/mcp.js" defer></script><script src="./os/douyin-together.js" defer></script><script src="./os/mcp-agent.js" defer></script><!-- 萬物互聯：TA 在聊天裡用 MCP 工具（[[工具 …]]＋確認卡）、內建「餘溫記憶」、外部記憶來源 -->
+    <script src="./os/ws-tools.js" defer></script><!-- 工作區：TA 看、寫你分享的資料夾，做 Word／Excel／PDF（[[工作區 …]]＋確認卡） -->
     <script src="./os/meituan-agent.js" defer></script><!-- 美團外賣：TA 在聊天裡幫你配清單（[[美團 …]]→清單卡，你自己到美團挑店付款；設定 › 美團外賣） -->
     <script src="./os/char-alts.js" defer></script><!-- 角色的小號：主號聊天時 TA 知道自己有哪些小號、被認出來會反應（note） -->
     <script src="./os/char-gone.js" defer></script><!-- 刪角色之後：論壇裡用 TA 名字發的貼文留言、朋友圈本機資料一起清掉 -->

@@ -299,6 +299,12 @@
     }
     if (srv.authType === 'warmth' && !readerId(srv)) return '雲端工具網址不符，請從萬物互聯重新啟用';
     if (srv.marketId === 'horoscope') return '星座運勢已暫停接入';
+    if (srv.transport === 'rest') {
+      if (srv.via !== 'direct' || !REST_AUTH.includes(srv.authType)) return 'HTTP 工具的設定不對，請重新編輯';
+      if (srv.authType !== 'none' && !/^[\x20-\x7e]{1,4096}$/.test(String(srv.auth || '').trim())) return '請填入這個服務的金鑰';
+      if (/^(header|query)$/.test(srv.authType) && !/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(srv.authName || '')) return '請填金鑰要放在哪個名稱';
+      return '';
+    }
     var url = srv.url || '';
     if (!window.WMCPVault && typeof url === 'string' && /\/mcp[-/][a-z0-9_-]{16,}/i.test(url)) return '憑證庫未載入';
     if (/^https:\/\/mcp\.didichuxing\.com\/mcp-servers\b/i.test(url) &&
@@ -436,7 +442,69 @@
       throw Error('JSON-RPC 回應識別碼不符，MCP 回應編號不符或版本錯誤');
   }
   var seq = 0;
+  /* ---------- HTTP 工具（transport: 'rest'） ----------
+     一台「服務」= 一個固定的 https 主機；工具是使用者自己填的網址樣板，存在 s.rest（不含金鑰，會跟著雲端存檔走）。
+     驗證、組網址、看回應都在 os/rest-tools.mjs，用到才載入。這裡只決定它需要哪一項權限，並沿用同一道閘。 */
+  var REST_AUTH = ['none','bearer','apikey','header','query'];
+  function rest(s) { return !!s && s.transport === 'rest'; }
+  // 有沒有加過 HTTP 工具：只看存檔字串，不解析整份清單（每一句聊天都會問到這裡）
+  var restRaw = null, restHas = false;
+  function restAny() { var raw = get(SK,'') || ''; if (raw !== restRaw) { restRaw = raw; restHas = raw.indexOf('"transport":"rest"') >= 0; } return restHas; }
+  function restNeed(def, s) {
+    var word = [def.name, def.title, def.desc, def.template].join(' '), name = String(def.name || '');
+    var risky = RULES[0][1].test(word) ? 'pay' : (RULES[2][1].test(word) || POSTN.test(name) || MODN.test(name)) ? 'post' : '';
+    // 只有 GET 可能算讀取。使用者寫的說明只會讓分類變嚴，不會變鬆。
+    if (def.method !== 'GET') return risky || 'order';
+    if (risky || RULES[1][1].test(word) || DEL.test(word)) return risky || 'order';
+    return s.authType === 'none' ? 'search' : 'read';
+  }
+  // 工具清單每次都由 s.rest 重新推出來，不相信存檔裡的 need。
+  function restTools(s) {
+    var seen = {};
+    return (Array.isArray(s.rest) ? s.rest : []).slice(0,20).filter(function (d) {
+      if (!d || typeof d !== 'object' || !/^[a-z][a-z0-9_]{1,47}$/i.test(d.name || '') || seen[d.name] || !Array.isArray(d.params)) return false;
+      return seen[d.name] = true;
+    }).map(function (d) {
+      var props = {}, req = [];
+      d.params.forEach(function (p) {
+        if (!p || !/^[a-z_][a-z0-9_.[\]-]{0,63}$/i.test(p.name || '') || p.name === '__proto__') return;
+        props[p.name] = Object.assign({type:/^(integer|number|boolean)$/.test(p.type) ? p.type : 'string'},
+          p.desc ? {description:String(p.desc).slice(0,160)} : {}, Array.isArray(p.options) && p.options.length ? {enum:p.options} : {});
+        if (p.required) req.push(p.name);
+      });
+      var http = {origin:String(s.url || '').replace(/\/+$/,''), method:d.method, template:d.template, params:d.params, headers:d.headers || [], pick:d.pick || []};
+      return {name:d.name, title:String(d.title || ''), desc:String(d.desc || ''), schema:{type:'object',properties:props,required:req,additionalProperties:false},
+        outputSchema:null, ann:{}, need:restNeed(d,s), http:http};
+    });
+  }
+  async function restCall(srv, name, args, opt) {
+    opt = opt || {};
+    var error = credentialError(srv);
+    if (error) throw Error(error);
+    var t = (srv.tools || []).find(function (x) { return x.name === name; });
+    if (!t || !t.http) throw Error('這個服務沒有「' + name + '」這個工具');
+    // 沒有本人剛剛按下的確認，任何會改東西的方法都不送。
+    if (t.http.method !== 'GET' && opt.confirmed !== true) throw Error('這個操作要你先確認');
+    var R = await import('./rest-tools.mjs');
+    var def = Object.assign({name:t.name, title:t.title, desc:t.desc}, t.http);
+    var q = R.request(srv, def, args);
+    if (srv.id) checkAccess(srv, t, opt);
+    if (stopped() || opt.signal?.aborted) throw cancelled();
+    var sent = false;
+    try {
+      var reply = await exchange(q.url, q.init, {signal:opt.signal, ms:opt.ms || (srv.ms || 30)*1000}, async function (r, signal) {
+        sent = true;
+        return {status:r.status, type:r.headers.get('content-type') || '', body:await rpcBody(r, undefined, signal)};
+      });
+    } catch (e) {
+      if (e?.name === 'TypeError') throw Error(sent ? '對方的回應讀到一半斷了，請先核對結果' : R.unreachable(q.host, q.method));
+      if (e?.name === 'TimeoutError') throw Object.assign(Error(q.host + ' 太久沒有回應' + (q.method === 'GET' ? '' : '。先到對方那邊看一下有沒有收到，不要馬上重送')), {name:'TimeoutError',code:'TIMEOUT'});
+      throw e;
+    }
+    return cleanResult(srv, R.result(def, reply));
+  }
   function rpc(srv, method, params, opt) {
+    if (rest(srv)) return Promise.reject(Error('HTTP 工具不是 MCP Server，沒有這個功能'));
     const profile = queryProfile(srv);
     return profile ? queryRpc(profile, srv, method, params, opt || {}) : sendRpc(srv, method, params, opt);
   }
@@ -548,6 +616,14 @@
   /* ---------- 連上一台、問它有哪些工具 ---------- */
   async function connect(srv,opt={}) {
     srv.session = '';
+    if (rest(srv)) {
+      // 只檢查設定，不替使用者先打一次：有些服務每次呼叫都會計費。
+      var R = await import('./rest-tools.mjs');
+      var home = R.split(srv.url);
+      if (home.origin !== srv.url.replace(/\/$/,'')) throw Error('服務網址只能是主機，例如 https://api.example.com');
+      srv.rest = R.cleanAll(srv.rest);
+      return srv.info = {name:new URL(srv.url).host, version:'', proto:'HTTP', caps:['tools'], capabilities:{tools:{}}};
+    }
     if(srv.transport==='sse')return handshake(srv,opt);
     if (srv.protocol === 'auto' || srv.protocol === MODERN) {
       srv.info = null;
@@ -592,6 +668,7 @@
     return rows;
   }
   function list(srv,opt) {
+    if (rest(srv)) return Promise.resolve(srv.tools = restTools(srv));
     if (srv.info && srv.info.caps.length && srv.info.caps.indexOf('tools')<0) return Promise.resolve(srv.tools=[]);
     return pages(srv,'tools/list','tools',opt).then(function (raw) {
       if(srv.info?.proto===MODERN){
@@ -617,6 +694,7 @@
     });
   }
   async function call(srv, name, args, opt) {
+    if (rest(srv)) return restCall(srv, name, args, opt);
     return rpc(srv, 'tools/call', { name: name, arguments: args || {} }, opt).then(function (r) {
       if (!r || (!Array.isArray(r.content) && !r.structuredContent)) throw new Error('MCP 工具沒有傳回結果');
       var items = (r && r.content) || [];
@@ -681,11 +759,26 @@
   var LOCALN = /^(download|ocr)[_\-]|(^|[_\-])transcribe([_\-]|$)/i;
   // 名字結尾就是「狀態」：xhs_status 這種（服務名開頭，所以 READV 認不出來）。照讀取算
   var STATN = /[_\-]status$/i;
+  function writes(t) { return !!(t && t.http && t.http.method !== 'GET'); }
+  // HTTP 工具的參數是不是地點、地址或聯絡方式：看名稱和使用者寫的說明。是的話每次都要確認，不能設成自動。
+  var PLACE = /(?:^|_)(?:lat|lng|lon|long|latitude|longitude|latlng|latlon|lnglat|lonlat|coords?|coordinates?|location|geo|gps|position|address|addr|street|phone|mobile|tel|telephone|contact|consignee|receiver|recipient)(?:_|$)/;
+  var PLACEZ = /座標|坐标|經度|经度|緯度|纬度|經緯|经纬|地址|位置|門牌|门牌|電話|电话|手機|手机|收件|收貨|收货|聯絡方式|联系方式/;
+  function personal(t) {
+    return !!(t && t.http) && (t.http.params || []).some(function (p) {
+      return p && (PLACEZ.test(p.desc || '') || PLACE.test(String(p.name || '').replace(/([a-z0-9])([A-Z])/g,'$1_$2').replace(/[^a-z0-9]+/gi,'_').toLowerCase()));
+    });
+  }
   function userOnly(t) { return USERN.test(String((t && t.name) || '')) || /^(delete_cookies|browser_install|qqbot_discard_event)$/.test(t && t.name); }
   function moderate(t) { return MODN.test(String((t && t.name) || '')); }
   // 好友私訊與 QQ 帳號只給這次操作使用，不把回傳內容抄進操作紀錄。
   function privateQQ(t) { return /^(get_qqbot_status|read_qqbot_messages|send_qqbot_message|qqbot_list_pending|qqbot_list_history|qqbot_reply_event)$/.test(t.name); }
+  // 高德的官方工具（2026-03 官方 npm 套件 @amap/amap-maps-mcp-server 0.0.8 的清單）。有三個和滴滴同名，所以提示要看是哪一台給的。
+  var AMAP = /^maps_(regeocode|geo|ip_location|weather|search_detail|bicycling|direction_(walking|driving|transit_integrated)|distance|text_search|around_search)$/;
+  // 這幾個會把地址、座標或目前位置送出去：聊天、任務、工作流都一樣，每次確認
+  var AMAP_PLACE = /^maps_(geo|regeocode|ip_location|bicycling|distance|around_search|direction_\w+|schema_\w+)$/;
   function actionWarning(t) {
+    if (AMAP.test(t.name) && (t[foreign] || !Object.hasOwn(didiQueries,t.name))) return '本次查詢會送往高德地圖。請確認願意提供上方的地點或座標，並使用你自己 Key 的額度。';
+    if (t.http) return '會直接連到 ' + t.http.origin.replace(/^https:\/\//,'') + '（' + t.http.method + '）' + (writes(t) ? '，可能會新增、修改或刪除那邊的資料。請核對內容。' : personal(t) ? '，填進去的地點、地址或電話會送給對方。請核對內容。' : '，參數會送給對方。');
     if (Object.hasOwn(baiduQueries,t.name)) return '本次查詢會送往百度地圖。請核對地址或座標，並確認願意使用個人 AK 的額度。';
     if (Object.hasOwn(didiQueries,t.name)) return '本次查詢會經餘溫轉送至滴滴。請確認願意提供上方地點或座標，不會叫車。';
     if (t.name === 'add_food_to_cart') return '即將在美團視窗加購一份餐點。請核對店家、餐點和價格。若無法確認結果，請先檢查購物車。';
@@ -718,6 +811,10 @@
     if (nm === 'send_qqbot_message') return 'post';
     if (/^(campaign-calender|campaign-calendar|now-time-info|wyc_estimate|get_horoscope|fetch_urls?|SpotifySearch|qqbot_capabilities|search_feeds|get_feed_detail|user_profile)$/.test(nm)) return 'search';
     if (/^map_(geocode|reverse_geocode|search_places|place_details|directions_matrix|directions|weather|road_traffic|poi_extract)$/.test(nm)) return 'search';
+    if (nm === 'maps_ip_location') return 'read';
+    if (AMAP.test(nm)) return 'search';
+    // 官方雲端版另外有打開高德 App 的連結（叫車、導航、行程地圖）。沒有實際核對過，一律當成要你點頭的
+    if (/^maps_schema_/.test(nm)) return 'order';
     if (/^(available-coupons|my-coupons|map_ip_location|SpotifyGetInfo|qqbot_(status|list_pending|list_history|wait_event)|list_feeds|get_my_profile|get_unread_count|list_notifications|get_creator_stats|get_note_stats|get_login_qrcode|douyin_browser_login)$/.test(nm)) return 'read';
     if (/^(auto-bind-coupons|like_feed|favorite_feed|like_notification|delete_cookies|qqbot_discard_event)$/.test(nm)) return 'account';
     if (/^(publish_content|publish_with_video|post_comment_to_feed|reply_comment_in_feed|reply_notification|send_moments|qqbot_reply_event)$/.test(nm)) return 'post';
@@ -825,6 +922,7 @@
   function props(t) { var sc = t && (t.schema || t.inputSchema); return (sc && sc.properties && typeof sc.properties === 'object') ? sc.properties : {}; }
   // 這個工具會被固定的參數：[{ k, v, why }]
   function fixedArgs(t, args) {
+    if (t && t.http) return [];
     var nm = String((t && t.name) || ''), pr = props(t), out = [];
     FIX.forEach(function (f) {
       if (!f.tool.test(nm) || !(f.prop in pr)) return;
@@ -855,7 +953,7 @@
   }
 
   /* ---------- Server 清單 ---------- */
-  var sourceRevision = Symbol('sourceRevision');
+  var sourceRevision = Symbol('sourceRevision'), foreign = Symbol('foreign');
   function servers() {
     if(owner()!==initialOwner)return [];
     var all = load(SK, []);
@@ -875,7 +973,9 @@
         s.memWrite = false;
         s.tools = s.tools.filter(t => queryAllowed(profile,t)).map(t => Object.assign(t,{need:'search',title:profile.queries[t.name]}));
       }
-      (s.tools || []).forEach(function (t) { if (knownNeed(t.name)) t.need = needOf(t); t[sourceRevision]=s.connectionId||''; });
+      if (rest(s)) s.tools = restTools(s);
+      else (s.tools || []).forEach(function (t) { delete t.http; if (knownNeed(t.name)) t.need = needOf(t); });
+      (s.tools || []).forEach(function (t) { t[sourceRevision]=s.connectionId||''; if (!profile) t[foreign]=true; });
       if (credentialError(s)) { s.err = credentialError(s); s.tools = []; s.session = ''; }
     });
     return all;
@@ -913,8 +1013,9 @@
       const address=window.WMCPVault.inspectUrl(s.url);
       if(!address)throw Error('服務網址無法驗證');
       const url=new URL(address.publicUrl);
-      return {name:maskError(s,s.name||url.hostname),url:url.origin+url.pathname,via:s.via,transport:s.transport,
-        ms:s.ms,protocol:s.protocol||'legacy',authType:s.authType};
+      return Object.assign({name:maskError(s,s.name||url.hostname),url:url.origin+url.pathname,via:s.via,transport:s.transport,
+        ms:s.ms,protocol:s.protocol||'legacy',authType:s.authType},
+        rest(s) ? {authName:s.authName||'',rest:JSON.parse(maskError(s,JSON.stringify(s.rest||[])))} : {});
     });
   }
   function putServer(s) {
@@ -950,7 +1051,7 @@
     if(before&&before.vaultRef!==old)throw Error('憑證已變更，請重新載入');
     var previous=server(s.id);
     if(previous&&previous.locked)throw Error('請回到原帳號解鎖，或建立新連線');
-    var same=previous&&JSON.stringify(previous.tools||[])===JSON.stringify(s.tools||[])&&['url','auth','authType','transport','via','protocol'].every(function(key){return (previous[key]||'')===(s[key]||'');});
+    var same=previous&&JSON.stringify(previous.tools||[])===JSON.stringify(s.tools||[])&&['url','auth','authType','authName','transport','via','protocol'].every(function(key){return (previous[key]||'')===(s[key]||'');});
     s.connectionId=same&&previous.connectionId||uid();
     if (vault) await vault.seal(s);
     else if (needsVault(s)) throw Error('憑證庫未載入');
@@ -1143,7 +1244,7 @@
     const tool = active?.tools?.find(entry => entry.name === t?.name);
     if (!active?.on || !tool || !t) throw new Error('工具已停用或移除，請重新選擇');
     if (!builtin && (active.url !== srv.url || active.auth !== srv.auth || active.via !== srv.via ||
-        active.authType!==srv.authType || active.locked || active.connectionId!==srv.connectionId ||
+        active.authType!==srv.authType || (active.authName||'')!==(srv.authName||'') || active.locked || active.connectionId!==srv.connectionId ||
         active.protocol!==srv.protocol || active.transport !== srv.transport || active.err || JSON.stringify(tool) !== JSON.stringify(t)))
       throw new Error('連線或工具內容已變更，請重新檢查並確認');
     if (opt.mirror && (!active.memSrc || !active.memWrite || !memOn())) throw new Error('記憶同步已停用');
@@ -1171,7 +1272,7 @@
       return call(srv, name, args || {}, opt);
     };
     return Promise.resolve().then(once).catch(function (e) {
-      if (!/session (?:not found|expired|invalid)|invalid session|not initiali[sz]ed|未初始化/i.test(String(e && e.message)) && !(srv.session && e.status === 404)) throw e;
+      if (rest(srv) || !/session (?:not found|expired|invalid)|invalid session|not initiali[sz]ed|未初始化/i.test(String(e && e.message)) && !(srv.session && e.status === 404)) throw e;
       check();
       // Retry a known read only. A timeout or ambiguous result from a write
       // must be checked by the user before another external operation.
@@ -1201,7 +1302,7 @@
   ];
   // 付款、下單、對外發訊息、刪除：再怎麼開都最多 L3（每次都要你確認）
   var DEL = /delete|remove|drop|destroy|erase|purge|unlink|刪除|删除|清空/i;
-  function sensitive(t) { if (!t) return false; return Object.hasOwn(baiduQueries,t.name) || Object.hasOwn(didiQueries,t.name) || /^(add_food_to_cart|click_target)$/.test(t.name) || !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
+  function sensitive(t) { if (!t) return false; if (writes(t)) return true; if (t.http) return !!ALWAYS[t.need] || DEL.test(t.name || '') || personal(t); return AMAP_PLACE.test(t.name) || Object.hasOwn(baiduQueries,t.name) || Object.hasOwn(didiQueries,t.name) || /^(add_food_to_cart|click_target)$/.test(t.name) || !!ALWAYS[t.need] || DEL.test(t.name || '') || !!(t.ann && t.ann.destructiveHint); }
   function maxLv(t) { return userOnly(t) ? 0 : sensitive(t) ? 3 : 4; }
   function roles() { return readGrant(RK) ?? {}; }
   function level(cid, sid, t, snapshot) {
@@ -1471,6 +1572,7 @@
     log: log, logs: logs, clearLogs: clearLogs,
     role: { LEVELS: LV, DEL: DEL, level: level, setLevel: setLevel, gate: roleGate, sensitive: sensitive, maxLv: maxLv, roles: roles },
     chatOn: chatOn, setChatOn: setChatOn, stopped:stopped, stop:stop, routingState:routingState, owner:owner,keyFor:keyFor,
+    rest: { is: rest, any: restAny, tools: restTools, AUTH: REST_AUTH, personal: personal },
     MEM: MEM
   };
 })();

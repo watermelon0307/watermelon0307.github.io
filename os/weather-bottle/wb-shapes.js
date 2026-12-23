@@ -1,5 +1,5 @@
 /* WEATHER BOTTLE｜天氣瓶 — 六款瓶身的造型（os/weather-bottle/wb-shapes.js，window.WBShapes）
-   3D（wb-3d.js）和 2D（wb-2d.js）共用同一份輪廓：一條由下往上的 [半徑, 高度] 曲線，3D 拿去旋轉成玻璃，2D 拿去畫剪影。
+   一條由下往上的 [半徑, 高度] 曲線，wb-3d.js 拿去旋轉成玻璃。
    單位：瓶身最寬處的半徑大約是 1。裡面的小世界站在 ground.y，四周是水面 waterY，天空一路到 skyTop。 */
 (function (root, factory) {
   var S = factory();

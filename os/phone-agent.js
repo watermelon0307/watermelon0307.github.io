@@ -549,6 +549,17 @@
       else paintCard(o);
     });
   }
+  /** 要你決定的小卡：新訊息的橫幅展開時讓到它下面，「誰想做什麼」才看得到。只往下讓、不縮回去，免得按鈕在手指下面跑掉 */
+  function belowIsland(el) {
+    const t = setInterval(() => {
+      if (!el.isConnected || el.inert) return clearInterval(t);
+      const isl = document.querySelector("#wos-island:not([hidden]) .isl.big:not(.gone)");
+      if (!isl || !el.offsetWidth) return;
+      const k = el.getBoundingClientRect().width / el.offsetWidth || 1, had = parseFloat(el.style.marginTop) || 0;
+      const need = Math.ceil((isl.getBoundingClientRect().bottom + 8 - el.offsetParent.getBoundingClientRect().top) / k - (el.offsetTop - had));
+      if (need > had && need < 220) el.style.marginTop = need + "px";
+    }, 160);
+  }
   function paintCard(o) {
     const c = o.actor || who(o.by);
     const el = layer("ywp-card" + (o.kind === "deny" ? " deny" : ""));
@@ -595,6 +606,7 @@
     o.rerender = body;
     body();
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+    if (o.ask) belowIsland(el);
     if (o.ask) setTimeout(() => { const f = el.querySelector(o.remote ? '[data-k="no"]' : '[data-k="yes"]'); if (f) try { f.focus({ preventScroll: true, focusVisible: false }); } catch { /* 略過 */ } }, 60);
   }
 
@@ -1277,10 +1289,10 @@
   function missTxt(list) {
     return list.length === 1 ? list[0] + " 的鬧鐘沒響：那時餘溫不在畫面上" : "有 " + list.length + " 個鬧鐘沒響：那時餘溫不在畫面上";
   }
-  /** 時鐘 App 是不是就在畫面最上面（鎖機、舊 App 畫面蓋著、桌面收起來的時候都不算） */
+  /** 時鐘 App 是不是就在畫面最上面（鎖機、鎖屏、舊 App 畫面蓋著、桌面收起來的時候都不算） */
   function clockFront() {
     const O = OS();
-    if (!O || S.lock || html.classList.contains("wos-legacy")) return false;
+    if (!O || S.lock || html.classList.contains("wos-legacy") || html.classList.contains("wos-locked")) return false;
     try { return O.visible !== false && O.current === "Clock"; } catch { return false; }
   }
   // 時鐘的「誰叫你起床」代號 → App 裡的角色（跟 os/demo-chars.js 的 keyOf 一樣：沈硯 yan、江逾白 bai、顧聞舟 zhou，其他 c＋角色編號末 12 碼）
@@ -1564,7 +1576,7 @@
 /* 小卡：靜靜地從靈動島下方落下，不蓋住 Dock */
 .ywp-card{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 62px);padding:14px;border-radius:22px;background:var(--panel);
   box-shadow:0 18px 40px -16px rgba(0,0,0,.8),inset 0 0 0 1px var(--line);
-  opacity:0;transform:translateY(-14px);transition:opacity .2s ease-out,transform .22s ease-out}
+  opacity:0;transform:translateY(-14px);transition:opacity .2s ease-out,transform .22s ease-out,margin-top .2s ease-out}
 .ywp-card.on{opacity:1;transform:none}
 .ywp-card.deny{box-shadow:0 18px 40px -16px rgba(0,0,0,.8),inset 0 0 0 1px rgba(255,142,162,.5)}
 .ywp-cin{display:flex;align-items:center;gap:12px}

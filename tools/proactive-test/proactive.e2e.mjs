@@ -770,6 +770,8 @@ async function partToggles() {
   await p.evaluate(() => { const app = YWVecMemApp; app.rand = app.__rand0; });
 
   // ---- TA 的一天（Schedule 頁）：開關與文案 ----
+  // 固定在當天下午兩點：晚上跑的時候 TA 正在睡，頁面會（正確地）寫「休息時段」，就看不到忙碌的文案
+  await p.evaluate(() => { const app = YWVecMemApp, d = app.__now0.call(app); d.setHours(14, 0, 0, 0); const at = d.getTime(); app.now = () => new Date(at); });
   await p.evaluate((id) => sessionStorage.setItem('warmth.schedule.char', id), B0.id);
   const sf = await page(p, 'Schedule.html');
   await sf.waitForSelector('#sd-busy-on', { timeout: 15000 }); await sleep(400);

@@ -76,7 +76,7 @@ const MUST_HAVE = [
   // 角色休息與解鎖申請由擴充工具授權，手機版和網頁版共用同一套介面。
   'os/chat-tools.js', 'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/settings-hub.js',
   // Mobile MCP discovery, account-specific credentials, forms and tool validation.
-  'os/Connect.html', 'os/connect.js', 'os/connect-mobile.js', 'os/connect.css', 'os/didi.js',
+  'os/Connect.html', 'os/connect.js', 'os/connect-mobile.js', 'os/connect-rest.js', 'os/rest-tools.mjs', 'os/connect.css', 'os/didi.js',
   'os/mcp.js', 'os/mcp-vault.js', 'os/mcp-cards.js', 'os/mcp-agent.js', 'os/flow/schema.mjs', 'os/flow/graph.mjs',
   // 「這台手機」（YWDevice）：核心＋各平台轉接檔；App 版的分享進來、收件匣在 yw-device-iphone.js
   'yw-device.js', 'yw-device-android.js', 'yw-device-ios.js', 'yw-device-iphone.js', 'yw-device-web.js',

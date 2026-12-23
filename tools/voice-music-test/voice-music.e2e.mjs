@@ -62,6 +62,19 @@ function unit() {
   ok(n1.i === 2 && n2.i > 0 && /第一句／第二句〔\/唱〕$/.test(n2.s.slice(0, n2.i)), '串流分則：唱到一半不切，唱完了段落裡的換行換成「／」', [n1, n2]);
   ok(!F.has('一般的話 [[zh 字幕]] (笑)') && F.display('x〔不存在〕y') === 'x〔不存在〕y', '清單以外的字不當成標記');
   ok(F.display('<b>粗</b>〔笑〕') === '<b>粗</b>', '玩家輸入的 <b> 照字留著（畫面上一律當純文字）');
+  // 18 種情緒語氣
+  const names = F.MOODS.map((m) => m[0]), mt = '〔委屈〕你都不理我。〔嘆氣〕算了。';
+  ok(names.length === 18 && new Set(names).size === 18 && F.MOODS.every((m) => m.length === 9 && /^\[.+\]$/.test(m[2])), '情緒語氣有 18 種，每一種都有對應的唸法', names);
+  ok(F.mood(mt) === '委屈' && F.mood('你好〔委屈〕') === '' && F.mood('〔輕笑〕〔害羞〕好啦') === '害羞', '情緒認句首的標記（前面可以有聲音效果）', [F.mood(mt), F.mood('你好〔委屈〕'), F.mood('〔輕笑〕〔害羞〕好啦')]);
+  ok(F.display(mt) === '你都不理我。算了。' && F.parse(mt).mood === '委屈' && F.parse(mt).fx.length === 1, '畫面上的字沒有情緒標記，情緒另外拿得到', [F.display(mt), F.parse(mt)]);
+  ok(/^\[[^\]]+\] 你都不理我/.test(F.toTts(mt, 'eleven')) && !/[〔〕]/.test(F.toTts(mt, 'eleven')) && !/[〔〕\[\]]/.test(F.toTts(mt, '')), 'v3 換成英文語氣標籤；其他聲音拿掉，不會唸出來', [F.toTts(mt, 'eleven'), F.toTts(mt, '')]);
+  ok(F.moodVoice('生氣', { provider: 'openai', instruct: '慢一點' }, 'openai').voice.instruct.endsWith('慢一點'), 'OpenAI：情緒寫進說話方式，自己寫的那段留著');
+  ok(names.every((n) => { const r = F.moodVoice(n, { provider: 'fish' }, 'fish'); return /^\(.+\) $/.test(r.pre) || r.voice.rate !== 1; }), 'Fish：每一種都有標籤；沒有標籤的用語速帶');
+  const sad = F.moodVoice('難過', { provider: 'browser', rate: 1, pitch: 1 }, 'shape').voice, glad = F.moodVoice('興奮', { provider: 'browser', rate: 1, pitch: 1 }, 'shape').voice;
+  ok(sad.rate < 1 && glad.rate > 1 && glad.pitch > sad.pitch, '裝置朗讀：難過慢一點低一點、興奮快一點高一點', [sad, glad]);
+  const nb = F.moodNote({ provider: 'browser' }, ''), nf = F.moodNote({ provider: 'fish' }, ''), ne = F.moodNote({ provider: 'elevenlabs', model: 'eleven_v3' }, 'eleven');
+  ok(nb.kind === 'shape' && nf.kind === 'fish' && nf.near.length > 0 && ne.kind === 'eleven' && !ne.near.length && [nb, nf, ne].every((x) => x.text.length > 6), '說明照實：哪些直接會、哪些用接近的代替', [nb.text, nf.text, ne.text]);
+  ok(/〔/.test(F.callMood('')) && !/〔委屈〕/.test(F.callMood('eleven')) && /委屈/.test(F.rule({ fx: '', mood: true })), '通話與聊天的規則都教 TA 用情緒語氣');
 }
 
 /* ---------- 假的外部服務：只在測試瀏覽器裡 ---------- */
@@ -308,7 +321,7 @@ async function music(ctx0, r0) {
   const fr = await page(p, 'Music.dc.html');
   await fr.waitForSelector('.wos-ncm .nsrc', { timeout: 15000 }).catch(async (e) => { console.log('  卡片：', await fr.evaluate(() => { const c = document.querySelector('.wos-ncm'); return c ? c.outerHTML.slice(0, 600) : '沒有 .wos-ncm；' + !!(window.WOS && WOS.host && WOS.host.music) + ' ' + !!window.WarmthMusicSrc; })); throw e; });
   const tabs = await fr.$$eval('.wos-ncm .nsrc [data-src]', (a) => a.map((b) => ({ v: b.getAttribute('data-src'), t: b.textContent, on: b.getAttribute('aria-selected') })));
-  ok(tabs.map((t) => t.v).join() === 'netease,spotify,qq' && tabs[0].on === 'true' && /還不能直接播/.test(tabs[2].t), '上方切換「網易雲音樂｜Spotify｜QQ 音樂」（QQ 那顆寫著還不能直接播）', tabs);
+  ok(tabs.map((t) => t.v).join() === 'netease,local,spotify,qq' && tabs[0].on === 'true' && /還不能直接播/.test(tabs[3].t), '上方切換「網易雲音樂｜本機｜Spotify｜QQ 音樂」（QQ 那顆寫著還不能直接播）', tabs);
   await fr.click('.wos-ncm [data-src="qq"]'); await sleep(300);
   const qq = await fr.evaluate(() => { const c = document.querySelector('.wos-ncm'); return { why: (c.querySelector('.nwhy') || {}).textContent || '', ta: !!c.querySelector('.nqq textarea'), ntab: !!c.querySelector('.ntab'), saved: localStorage.getItem('warmth.music.src') }; });
   ok(/沒有開放/.test(qq.why) && qq.ta && !qq.ntab && qq.saved === 'qq', 'QQ 音樂：照實說沒有對外的播放介面，不假裝能登入；改成貼分享文字', qq);

@@ -10,7 +10,7 @@
      source      'real'（預設，Open-Meteo）｜'neon'（餘溫裡的虛構城市新霓市，永遠標示為虛構）
      skin / biome / residents   外觀與小世界；不給＝跟著 App 的設定走（設定改了會自己更新）
      interactive 能不能摸（點、拖、搖、擦霧、長按）；預設 false＝純擺飾
-     quality     'auto'｜'high'｜'eco'｜'2d'；不給＝跟著設定
+     quality     'auto'｜'high'｜'eco'；不給＝跟著設定。瓶子只有 3D（以前存的 '2d' 當成 'eco'）
      maxTier     'eco'：最多開到省電 3D（小組件用）
      sound       這顆瓶子可不可以出聲（還要設定裡的「環境音」打開，而且使用者點過）
      onView(info)、onTap()、onLongPress()   資料／狀態變了、被點、被長按
@@ -21,7 +21,7 @@
   'use strict';
   if (window.WeatherBottle) return;
   var here = document.currentScript && document.currentScript.src ? document.currentScript.src : '', BASE = here.replace(/[^/]*$/, '');
-  var C = null, SH = null, store = null, wx = null, W3 = null, w3p = null, w3bad = false, deps = null;
+  var C = null, SH = null, store = null, wx = null, W3 = null, w3p = null, deps = null;
   var all = [], raf = 0, parked = false, covered = false, away = false;
 
   function loadScript(name, test) {
@@ -32,7 +32,6 @@
     if (deps) return deps;
     deps = loadScript('wb-core.js', function () { return !!window.WBCore; })
       .then(function () { return loadScript('wb-shapes.js', function () { return !!window.WBShapes; }); })
-      .then(function () { return loadScript('wb-2d.js', function () { return !!window.WB2D; }); })
       .then(function () {
         C = window.WBCore; SH = window.WBShapes;
         const current = () => (window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) !== false;
@@ -53,14 +52,52 @@
       });
     return deps;
   }
+  // 有些瀏覽器連載入失敗的模組也會記住。只替失敗的那份換模組識別，
+  // # 後面的字串不會送上網，仍沿用原有的離線檔與版本檢查。
+  var missing = new Map(), loadError = null;
+  function part(name) {
+    var attempt = missing.get(name) || 0;
+    return import(BASE + name + (attempt ? '#wb-' + attempt : '')).catch(function (err) {
+      missing.set(name, attempt + 1);
+      throw err;
+    });
+  }
   function load3d() {
     if (w3p) return w3p;
-    w3p = import(BASE + 'wb-3d.js').then(function (m) {
-      W3 = m.default || window.WB3D;
+    loadError = null;
+    w3p = Promise.all([part('wb-3d.js'), part('../../vendor/three/three.min.js'),
+      part('wb-3d-glsl.js'), part('wb-3d-parts.js')]).then(function (mods) {
+      W3 = mods[0].initialize(mods[1], mods[2], mods[3]);
       W3.onLost(function () { all.forEach(function (b) { b.lost(); }); });
       return W3;
-    }).catch(function () { w3bad = true; return null; });
+    });
+    w3p.catch(function (err) { loadError = err; w3p = null; });
     return w3p;
+  }
+  function thumbnailEngine() {
+    // 斷線時避免每款小圖各重送一次。主瓶重試後再一起補圖。
+    if (loadError) throw loadError;
+    return load3d();
+  }
+  /* 外觀商店的小圖：同一個 3D 引擎，一款畫一格就收掉。排隊畫、一格一款，不會卡住畫面；畫過的留著 */
+  var thumbs = new Map(), thumbQ = Promise.resolve();
+  function thumb(cv, o) {
+    var key = [o.skin, o.biome, (o.residents || []).join('+'), o.dark ? 1 : 0, o.look || 'clear', cv.width, cv.height].join('|');
+    var put = function (src) { var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(src, 0, 0); return true; };
+    if (thumbs.has(key)) return Promise.resolve(put(thumbs.get(key)));
+    var run = thumbQ.then(ready).then(thumbnailEngine).then(function () { return new Promise(function (r) { setTimeout(r, 16); }); }).then(function () {
+      if (thumbs.has(key)) return put(thumbs.get(key));
+      if (!cv.isConnected || document.hidden || parked || away) return false;
+      var r = W3.create({ skin: o.skin, biome: o.biome, residents: o.residents, tier: 'eco', dark: !!o.dark }); if (!r) return false;
+      try {
+        var c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; r.size(c.width, c.height);
+        if (!r.frame(c.getContext('2d'), C.lookFor(o.look || 'clear', { live: false, moonPhase: 0.6 }), { t: 3, dt: 0, yaw: 0, pitch: 0.12, cover: 0, flash: 0, bolt: null, boltA: 0, met: null, mask: null, maskV: 0, grav: [0, 0], kick: null, kickX: 0, reduced: true })) return false;
+        if (thumbs.size >= 32) thumbs.delete(thumbs.keys().next().value);
+        thumbs.set(key, c); return put(c);
+      } finally { r.dispose(); }
+    });
+    thumbQ = run.catch(function () {});
+    return run;
   }
   function ls(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function prefersReduce() { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
@@ -108,7 +145,7 @@
   window.addEventListener('wos:unpark', function () { parked = false; syncAll(); });
   window.addEventListener('wos:cover', function () { covered = true; syncAll(); });
   window.addEventListener('wos:uncover', function () { covered = false; syncAll(); });
-  window.addEventListener('online', function () { all.forEach(function (b) { if (b.running) b.refresh(false); }); });
+  window.addEventListener('online', function () { all.forEach(function (b) { if (b.running) { b.refresh(false); if (!b.r) b.pick(); } }); });
 
   /* ───────── 一顆瓶子 ───────── */
   function Bottle(el, o) {
@@ -126,7 +163,7 @@
     if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.resize(); }); this.ro.observe(el); }
     if (window.IntersectionObserver) { this.io = new IntersectionObserver(function (es) { self.inView = es[es.length - 1].isIntersecting; self.sync(); }, { threshold: 0.01 }); this.io.observe(el); }
     if (this.o.interactive) this.bind();
-    this.minute = 0;
+    this.minute = 0; this.tries = 0; this.noteK = '';
     this.applyCfg(); this.resize(); this.sync(); this.refresh(false);
   }
   Bottle.prototype = {
@@ -140,39 +177,56 @@
       this.city = o.city ? C.cleanCity(o.city) : o.slot === 2 ? cfg.city2 : cfg.city;
       this.skin = o.skin || cfg.skin; this.biome = o.biome || cfg.biome; this.residents = o.residents || cfg.residents;
       var red = cfg.reduce === 'auto' ? prefersReduce() : !!cfg.reduce; this.reduced = window.WarmthFluid?.policy.motion===false || (o.reduced == null ? red : !!o.reduced);
-      // 系統的「低效能／減少動態」不再把瓶子換成 2D：改用省電 3D（30 幀、解析度低一點）。只有自己在瓶子設定選 2D 才是 2D
+      // 瓶子只有 3D。系統的「低效能」＝省電 3D（30 幀、解析度低一點）
       var q = o.quality || cfg.quality, low = ls('warmth.lowpower') === '1' || ls('warmth.3d.quality') === 'low';
-      this.want = q === '2d' ? '2d' : q === 'high' || q === 'eco' ? q : low ? 'eco' : 'auto';
+      this.want = q === 'high' ? 'high' : q === 'eco' || q === '2d' || low ? 'eco' : 'auto';
       if (this.want === 'high' && o.maxTier === 'eco') this.want = 'eco';
       this.pick(); this.compute();
     },
-    /* 決定用 3D 還是 2D。3D 的程式要另外載，載好之前先用 2D 畫（馬上就有畫面） */
+    /* 開 3D：程式另外載。載好之前是空的，慢了才寫「載入中」，不拿別的畫法墊 */
     pick: function () {
-      var self = this, dark = this.o.dark == null ? isDark() : !!this.o.dark;
-      var use2d = function () { if (self.mode !== '2d') { self.drop(); self.r = window.WB2D.create({ skin: self.skin, biome: self.biome, residents: self.residents, dark: dark }); self.mode = '2d'; self.tier = '2d'; self.resize(true); self.emit('mode', self.info()); } else { self.r.setSkin(self.skin); self.r.setWorld(self.biome, self.residents); self.r.setDark(dark); } };
-      if (this.want === '2d' || w3bad) { use2d(); return; }
-      if (!W3) { if (!this.r) use2d(); load3d().then(function () { if (!self.dead) self.pick(); }); return; }
-      if (!W3.ok) { use2d(); return; }
-      var tier = this.want;
-      if (tier === 'auto') {
-        // 自動：軟體繪圖（沒有真的顯示卡）→ 2D；記憶體或核心少、或整體畫質設成中 → 省電 3D；其餘 → 高
-        if (W3.soft || window.WarmthFluid?.policy.software) { use2d(); return; }
-        tier = window.WarmthFluid?.policy.lowQuality || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || ls('warmth.3d.quality') === 'mid' || this.o.maxTier === 'eco' ? 'eco' : 'high';
-      }
-      if (this.mode === '3d' && this.tier === tier) { this.r.setSkin(this.skin); this.r.setWorld(this.biome, this.residents); this.r.setDark(dark); return; }
+      var self = this, dark = this.o.dark == null ? isDark() : !!this.o.dark, F = window.WarmthFluid && window.WarmthFluid.policy, tier = this.want;
+      if (!W3) { if (!this.r) this.note('loading'); load3d().then(function () { if (!self.dead) self.pick(); }, function () { if (!self.dead) self.note('fail'); }); return; }
+      if (!this.r && !W3.ok) { if (W3.none) this.note('none'); else this.again(); return; }
+      // 自動：軟體繪圖、記憶體或核心少、整體畫質設成中 → 省電 3D；其餘 → 高
+      if (tier === 'auto') tier = W3.soft || F?.software || F?.lowQuality || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) || ls('warmth.3d.quality') === 'mid' || this.o.maxTier === 'eco' ? 'eco' : 'high';
+      if (this.r && this.tier === tier) { this.r.setSkin(this.skin); this.r.setWorld(this.biome, this.residents); this.r.setDark(dark); return; }
       var r = W3.create({ skin: this.skin, biome: this.biome, residents: this.residents, tier: tier, dark: dark });
-      if (!r) { use2d(); return; }
-      this.drop(); this.r = r; this.mode = '3d'; this.tier = tier; this.resize(true); this.emit('mode', this.info());
+      if (!r) { if (!this.r) this.again(); return; }
+      this.drop(); this.r = r; this.mode = '3d'; this.tier = tier; this.tries = 0; this.note(''); this.resize(true); this.emit('mode', this.info());
     },
     drop: function () { if (this.r) { try { this.r.dispose(); } catch (e) { /* 略過 */ } this.r = null; } },
-    lost: function () { if (this.dead || this.mode !== '3d') return; this.r = null; this.mode = ''; this.want = '2d'; this.pick(); },
+    /* 顯示卡被系統收走：畫布上留著最後一格，等它還回來再重建 */
+    lost: function () { if (this.dead || !this.r) return; this.drop(); this.mode = ''; this.tier = ''; this.again(); },
+    again: function () {
+      var self = this; clearTimeout(this.retryT);
+      if (this.tries >= 4) { this.note('fail'); return; }
+      this.retryT = setTimeout(function () { self.retryT = 0; if (!self.dead && !self.r && self.running) self.pick(); }, 4300 + 3000 * this.tries++);
+    },
+    /* 瓶子還出不來時說一句：載入中（慢了才說）、沒載到（可以點再試）、這台裝置開不了 3D。畫得出來就收掉 */
+    note: function (k) {
+      var self = this; if (this.noteK === k) return; this.noteK = k; clearTimeout(this.noteT);
+      if (this.noteEl) { this.noteEl.remove(); this.noteEl = null; }
+      if (k) this.noteT = setTimeout(function () {
+        if (self.dead || self.r) return;
+        var can = k === 'fail' && self.o.interactive, n = document.createElement(can ? 'button' : 'span');
+        if (can) { n.type = 'button'; n.addEventListener('click', function () { self.tries = 0; self.note(''); self.pick(); }); } else n.setAttribute('role', 'status');
+        n.className = 'wb-note'; n.textContent = k === 'loading' ? '瓶子載入中…' : k === 'none' ? '這台裝置開不了 3D 瓶子' : can ? '瓶子沒載到，點這裡再試' : '瓶子還沒載到';
+        n.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:92%;box-sizing:border-box;border:0;background:none;color:inherit;opacity:.72;text-align:center;font:500 12.5px/1.45 var(--wk-sans,-apple-system,"PingFang TC","Noto Sans TC",sans-serif);' + (can ? 'min-height:44px;padding:8px 14px;cursor:pointer;' : 'pointer-events:none;');
+        if (getComputedStyle(self.el).position === 'static') self.el.style.position = 'relative';
+        self.el.appendChild(n); self.noteEl = n;
+      }, k === 'loading' ? 900 : 0);
+      this.emit('mode', this.info());
+    },
     resize: function (force) {
       if (this.dead || !this.r) return;
       var w = this.el.clientWidth, h = this.el.clientHeight; if (w < 4 || h < 4) return;
-      var cap = this.mode === '3d' ? W3.TIERS[this.tier].dpr : 2, d = Math.min(window.devicePixelRatio || 1, cap), pw = Math.round(w * d), ph = Math.round(h * d);
+      var cap = W3.TIERS[this.tier].dpr, d = Math.min(window.devicePixelRatio || 1, cap), pw = Math.round(w * d), ph = Math.round(h * d);
       if (!force && pw === this.cv.width && ph === this.cv.height) return;
-      this.cv.width = pw; this.cv.height = ph; this.r.size(pw, ph);
-      this.gap = this.reduced ? 100 : !this.o.interactive && window.WarmthFluid?.policy.lowQuality ? 83 : this.mode === '3d' && this.tier === 'high' && !this.o.maxTier ? 16 : 33;
+      if (this.cv.width !== pw) this.cv.width = pw;
+      if (this.cv.height !== ph) this.cv.height = ph;
+      this.r.size(pw, ph);
+      this.gap = this.reduced ? 100 : !this.o.interactive && window.WarmthFluid?.policy.lowQuality ? 83 : W3.soft ? 200 : this.tier === 'high' && !this.o.maxTier ? 16 : 33;
       this.draw(0);
     },
     /* 現在該顯示什麼天氣 */
@@ -233,7 +287,7 @@
       clearInterval(this.minute);
       this.minute = 0;
       if (run) {
-        this.last = 0; this.compute(); this.refresh(false); kickLoop();
+        this.last = 0; if (!this.r) { this.tries = 0; this.pick(); } this.compute(); this.refresh(false); kickLoop();
         this.minute = setInterval(() => {
           if (this.running) { this.compute(); this.refresh(false); }
         },60000);
@@ -297,8 +351,10 @@
         grav: this.grav, kick: this.kick, kickX: this.kickX, reduced: calm };
       var ok = this.r.frame(this.ctx, look, S);
       this.kick = null;
-      if (ok === false && this.mode === '3d') { this.lost(); return; }
-      if (dt > 0) { var ms = performance.now() - t0; this.msSum += ms; this.frames++; this.ms = this.ms ? this.ms * 0.9 + ms * 0.1 : ms; }
+      if (ok === false) { this.lost(); return; }
+      if (dt > 0) { var ms = performance.now() - t0; this.msSum += ms; this.frames++; this.ms = this.ms ? this.ms * 0.9 + ms * 0.1 : ms;
+        // 沒有真的顯示卡、或畫一格就很久：放慢幾格，不拖住整個畫面
+        if (this.frames % 12 === 0 && this.ms > 28) this.gap = Math.max(this.gap, Math.min(this.o.interactive ? 140 : 400, Math.round(this.ms * 3))); }
     },
     /* 聲音：只有被允許出聲的那顆（App 裡的大瓶子），而且設定打開、使用者點過、畫面看得到 */
     canSound: function () { return !!this.o.sound && !!this.cfg.sound && this.running && !!window.WBAudio && window.WBAudio.ready; },
@@ -387,6 +443,7 @@
       if (this.dead) return;
       this.dead = true; this.running = false; clearInterval(this.minute); this.motion(false);
       this.cancelPointer?.();
+      clearTimeout(this.retryT); clearTimeout(this.noteT); if (this.noteEl) this.noteEl.remove();
       if (this.ro) this.ro.disconnect(); if (this.io) this.io.disconnect();
       this.drop(); if (this.o.sound && window.WBAudio) window.WBAudio.stop();
       if (this.cv.parentNode) this.cv.parentNode.removeChild(this.cv);
@@ -412,7 +469,9 @@
       motion: function (on) { b.motion(on); },
       /** 把現在的樣子存成一張小圖（dataURL），給收藏用 */
       snapshot: function (maxW) {
+        if (!b.r) throw new Error('not ready');   // 瓶子還沒畫出來：不存一張空白的
         b.draw(0);
+        if (!b.r) throw new Error('not ready');  // 這一格剛好失去顯示卡
         // 瓶子在畫布正中間；畫布比較寬的時候（App 裡的大瓶子）只留中間直立的那一塊，小圖裡的瓶子才不會縮得小小的
         var w = b.cv.width, h = b.cv.height, cw = Math.min(w, Math.round(h * 0.88)), k = Math.min(1, (maxW || 300) / cw), c = document.createElement('canvas'); c.width = Math.round(cw * k); c.height = Math.round(h * k);
         c.getContext('2d').drawImage(b.cv, Math.round((w - cw) / 2), 0, cw, h, 0, 0, c.width, c.height);
@@ -433,6 +492,8 @@
     mount: function (el, opts) {
       return ready().then(function () { var b = new Bottle(el, opts || {}); all.push(b); b.sync(); if (b.running) kickLoop(); return handle(b); });
     },
+    /** 在 cv 畫一張靜態的瓶子小圖（3D）。{ skin, biome, residents, dark, look }；resolve true＝畫好了 */
+    thumb: thumb,
     /** 共用的天氣資料層與設定（App 用） */
     weather: function () { return wx; },
     store: function () { return store; },

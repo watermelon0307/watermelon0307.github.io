@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>群通話</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="GroupCall" data-fit="flex"></script>
+<link rel="stylesheet" href="chat-err.css">
+<link rel="stylesheet" href="group-call.css">
+</head>
+<body>
+<!-- 群通話（os/GroupCall.html）：從群聊右上角的電話進來。台詞走群聊原本的多人回覆，存在同一份群聊紀錄；
+     話輪規則與後端紀錄在 os/group-call.mjs，畫面、收音、播放在 os/group-call.js，群聊裡的通話卡在 os/group-call-card.js。
+     要打開哪個群：sessionStorage 的 warmth.gcall.conv；還沒掛斷的那一通記在 localStorage 的 warmth.gcall.open。 -->
+<div id="gc" data-wos-root>
+  <div id="gc-view" class="gc-view"></div>
+  <div id="gc-scrim" class="gc-scrim" hidden></div>
+  <section id="gc-sheet" class="gc-sheet" role="dialog" aria-modal="true" aria-labelledby="gc-sheet-t" hidden>
+    <header><h2 id="gc-sheet-t"></h2><button type="button" class="wk-round" data-c="sheet-x" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></header>
+    <div id="gc-sheet-b" class="gc-sheet-b"></div>
+  </section>
+  <div id="gc-toast" class="gc-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="chat-err.js"></script>
+<script src="i18n.js"></script>
+<script src="group-call.js"></script>
+</body>
+</html>

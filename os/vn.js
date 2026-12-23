@@ -380,7 +380,7 @@
 
   // ---------- 後端訊息 → 舞台的格式（群聊、回想載入更早的對話用） ----------
   var PIC_RE = /^(\/uploads\/[\w.-]+|https?:\/\/\S+|data:image\/[\w.+-]+;base64,\S+)$/i;
-  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|查崗|代購|美團|美团)[^\]]*\]\]/g;   // 手機動作、記帳（os/ledger-agent.js）、查崗（os/snoop.js）、代購（os/shop-agent.js）標記不顯示
+  var PHONE_MARK = /\[\[\s*(?:手機\s+|記帳\s+|付款\s+|音樂\s+|音乐\s+|查崗|代購|美團|美团|工作區|工作区)[^\]]*\]\]/g;   // 手機動作、記帳（os/ledger-agent.js）、查崗（os/snoop.js）、代購（os/shop-agent.js）標記不顯示
   PHONE_MARK = new RegExp(PHONE_MARK.source + '|\\[\\[\\s*工具\\s[\\s\\S]*?\\]\\]', 'g');   // 萬物互聯的工具標記（os/mcp-agent.js，參數是 JSON，可能有 ]）也不顯示
   function fromRaw(m) {
     if (!m || m.kind === 'tool' || m.kind === 'thinking') return null;
@@ -394,7 +394,7 @@
     else if (m.kind === 'action') {
       if (act.type === 'photo') { o.pic = String(act.url || act.image || ''); o.picCap = String(act.caption || ''); o.picGrad = Array.isArray(act.gradient) ? act.gradient.slice(0, 3) : null; o.text = ''; }
       else if (act.type === 'redpacket' || act.type === 'transfer') o.money = { type: act.type === 'redpacket' ? 'rp' : 'tf', amt: +act.amount || 0, note: String(act.note || ''), st: String(act.status || '') };
-      else if (act.type === 'music' || act.type === 'location' || act.type === 'order' || act.type === 'remind' || act.type === 'mtplan' || act.type === 'dyfeed') o.card = Object.assign({}, act, { kind: act.type, content: text, song: meta.song || null });
+      else if (act.type === 'music' || act.type === 'location' || act.type === 'order' || act.type === 'remind' || act.type === 'mtplan' || act.type === 'dyfeed' || act.type === 'docfile') o.card = Object.assign({}, act, { kind: act.type, content: text, song: meta.song || null });
       else o.from = 'sys';
     }
     if (m.kind === 'text' && Array.isArray(meta.files) && meta.files.length) { o.files = meta.files; o.text = String(meta.caption || ''); }
@@ -410,6 +410,7 @@
     if (c.kind === 'order') return '幫你點了外賣：' + ((c.items || []).join('、') || c.content || '');
     if (c.kind === 'remind') return '提醒：' + (c.note || c.content || '');
     if (c.kind === 'mtplan') return '幫你配了一份美團外賣清單：' + ((c.items || []).map(function (x) { return x && x.name ? x.name + (x.qty > 1 ? '×' + x.qty : '') : ''; }).filter(Boolean).join('、') || c.keyword || '') + (+c.budget ? '（' + (+c.budget) + ' 元內）' : '');
+    if (c.kind === 'docfile') return (c.act === 'edit' ? '改好了檔案' : '傳來一份檔案') + '《' + (c.name || '') + '》（回一般聊天畫面點卡片可以打開）';
     if (c.kind === 'dyfeed') return '傳來 ' + ((c.items || []).length || '幾') + ' 支抖音影片' + ((c.items || [])[0] && c.items[0].d ? '：《' + String(c.items[0].d).slice(0, 24) + '》…' : '') + '（回一般聊天畫面點卡片可以一起看）';
     return String(c.content || '');
   }

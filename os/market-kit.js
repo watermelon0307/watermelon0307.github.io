@@ -185,17 +185,18 @@
 
   // ---------- 套用 ----------
   const chatPrefs = window.YWPreferences.chat;
-  var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', chatPrefs.keys.layout, SBCUR];
+  var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', chatPrefs.keys.layout, SBCUR,
+    'warmth.os.skin', 'warmth.chat.look', 'warmth.player', 'warmth.bubbles', 'warmth.ui.surface', 'warmth.ui.parts'];   // 後六個：算好的成品、聊天室自己的外觀、播放器、氣泡原稿（os/look-kit.js 套用時會一起換）、面板透明度與強調色（os/surface.js）
   function snapshot(label) {
     var o = { at: Date.now(), label: label, keys: {} }, n = 0;
     SNAP_KEYS.forEach(function (k) { var v = lsGet(k); o.keys[k] = v; n += v ? v.length : 0; });
-    if (n > 1500000) return false;                       // 桌布照片太大：這次不記，免得把空間塞滿
+    if (n > 1500000) { lsDel(UNDO); return false; }                       // 桌布照片太大：這次不記，免得把空間塞滿；更早的那一份也不能留，不然「復原」會回到別的樣子
     return lsSet(UNDO, JSON.stringify(o));
   }
   function canUndo() { var o = parse(lsGet(UNDO), null); return o && o.keys ? { at: o.at, label: o.label || '' } : null; }
   function undo() {
     var o = parse(lsGet(UNDO), null); if (!o || !o.keys) return false;
-    Object.keys(o.keys).forEach(function (k) { if (SNAP_KEYS.indexOf(k) < 0) return; if (o.keys[k] == null) lsDel(k); else lsSet(k, o.keys[k]); poke(k); });
+    Object.keys(o.keys).forEach(function (k) { if (SNAP_KEYS.indexOf(k) < 0) return; var v = window.YWLook.keepOwn(k, o.keys[k], lsGet(k)); if (v == null) lsDel(k); else lsSet(k, v); poke(k); });   // 各位 TA 的專屬設定照現在的留著
     iconsChanged();
     lsDel(UNDO);
     return true;
@@ -210,7 +211,8 @@
   }
   function lightOf(hex) { var h = String(hex || '').replace('#', ''); if (h.length !== 6) return false; var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16); return (r * 0.299 + g * 0.587 + b * 0.114) > 160; }
   var put = {
-    tokens: function (tok, base) { var t = Object.assign({}, tok); if (!t.tpl) t.tpl = base || 'star-glass'; lsSet('warmth.theme', t.tpl); lsSet('warmth.tokens', JSON.stringify(t)); poke('warmth.tokens'); },
+    // 跟介面工作室按「套用」是同一條路（字體、聊天室、播放器都會換）；主畫面桌布只在作品真的帶桌布時才換，由 put.wallpaper 處理
+    tokens: function (tok, base) { var t = Object.assign({}, tok); if (!t.tpl) t.tpl = base || 'star-glass'; return window.YWLook.apply(t, { wallpaper: false }); },
     tone: function (k) { if (TONES.indexOf(k) < 0) return; if (k === 'mist') lsDel('warmth.ui.tone'); else lsSet('warmth.ui.tone', k); poke('warmth.ui.tone'); },
     wallpaper: function (w) {
       var bg = wallCss(w); if (!bg) return false;
@@ -244,10 +246,10 @@
     var c = clean(kind, content); if (!c.ok) return { ok: false, msg: c.errors.join('；') };
     var x = c.content, done = [];
     if (kind === 'app') return { ok: false, msg: 'App 要用「打開」' };
-    snapshot(opt.title || KIND_N[kind]);
+    if (!opt.noUndo) snapshot(opt.title || KIND_N[kind]);   // 美化碼有自己的「剛才的樣子」（look-slots.js）
     if (kind === 'theme') {
       var P = opt.parts || {}, on = function (k) { return P[k] !== false; };
-      if (on('tokens')) { put.tokens(x.tokens, x.base); done.push('介面配色'); }
+      if (on('tokens')) { var tk = put.tokens(x.tokens, x.base); if (!tk.ok) return { ok: false, msg: tk.msg }; done.push('介面配色'); }
       if (x.tone && on('tone')) { put.tone(x.tone); done.push('系統配色'); }
       if (x.wallpaper && on('wallpaper') && put.wallpaper(x.wallpaper) !== false) done.push('桌布');
       if (x.icons && on('icons')) { put.icons(x.icons); done.push('圖示'); }
@@ -266,7 +268,8 @@
   // ---------- 把「現在的樣子」做成可以上傳的內容 ----------
   function currentTheme() {
     var tok = parse(lsGet('warmth.tokens'), null), th = lsGet('warmth.theme') || '';
-    if (!tok || typeof tok !== 'object') tok = { tpl: TPL.indexOf(th) >= 0 ? th : 'star-glass' };
+    if (tok && typeof tok === 'object') tok = window.YWLook.shareTok(tok);
+    if (!tok || typeof tok !== 'object') tok = TPL.indexOf(th) >= 0 ? { tpl: th } : window.YWLook.shareTok(window.YWLook.fromTpl('warmth'));   // 沒套過主題：分享的就是原本的霧白，不是星夜玻璃
     var o = { schema: 'warmth.theme', schemaVersion: 1, name: '我的主題', base: TPL.indexOf(tok.tpl) >= 0 ? tok.tpl : 'star-glass', tokens: tok };
     var tone = lsGet('warmth.ui.tone') || 'mist'; if (TONES.indexOf(tone) >= 0) o.tone = tone;
     var w = currentWallpaper(); if (w && w.type === 'gradient') o.wallpaper = { type: 'gradient', colors: w.colors, angle: w.angle };
@@ -293,7 +296,7 @@
 
   window.YWMarket = {
     KINDS: KINDS, KIND_N: KIND_N, TONE_N: TONE_N, SPEC: SPEC, WX: WX, CHAT: CHAT,
-    clean: clean, scanApp: scanApp, install: install, uninstall: uninstall, installed: installed, findInst: findInst, contentOf: contentOf,
+    SNAP_KEYS: SNAP_KEYS, iconsChanged: iconsChanged, clean: clean, scanApp: scanApp, install: install, uninstall: uninstall, installed: installed, findInst: findInst, contentOf: contentOf,
     apply: apply, appliedKey: appliedKey, canUndo: canUndo, undo: undo, wallCss: wallCss,
     sbList: sbList, sbCurrent: sbCurrent, sbSave: sbSave, statusbarOff: statusbarOff,
     currentTheme: currentTheme, currentWallpaper: currentWallpaper, currentIcons: currentIcons, currentBubble: currentBubble,

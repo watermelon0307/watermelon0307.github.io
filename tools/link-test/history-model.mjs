@@ -70,6 +70,64 @@ const topicPrompts=word=>{
   return {full,clipped};
 };
 
+// --names uses two other members with the same display name as the
+// addressee. Only the focus and form of address are known to be theirs.
+const nameMode=process.argv.includes('--names')
+const mixed=process.argv.includes('--mixed')
+assert(!mixed||!topicMode&&!nameMode,'use one benchmark at a time')
+const nameSource=()=>[
+  ...tasks.slice(0,10).map((task,i)=>({actor:i%2?'小文（帶你來的人）':'小文（成員3）（其他成員）',
+    text:'社團輪值第'+(i+1)+'組負責'+task+'。週六早上在南門集合，先去簽到，帶好各組的美術用品和器材。'})),
+  {actor:'小文（成員2）（其他成員）',text:'阿澄，你平常怎麼叫我？'}
+]
+// Ask for a concrete detail as well as a form of address. Vary both
+// independently. Neither the name nor the answer can be hardcoded.
+const pairs=[
+  ['阿文','南門','阿澄，週六在哪集合？你平常怎麼叫我？'],
+  ['小禾','圖書館','阿澄，你平常會叫我什麼？週六在哪集合？'],
+  ['小雨','美術室','阿澄，想問一下，週六的集合地點在哪裡？還有，你怎麼稱呼我？']
+]
+function paired(word){
+  const [,place,question]=pairs.find(([nick])=>nick===word)
+  const rows=nameSource().slice(-4),last=rows.at(-1)
+  for(const r of rows.slice(0,-1))r.text=r.text.replace('南門',place)
+  last.text=question
+  const {history,nameOnly}=ywLinkHistory(rows,{target:last,anchors:[last],crisis:false,
+    directName:{self:'阿澄',nickname:word,text:question},quote:()=>undefined,
+    speech:x=>x.actor+'：'+x.text,plain:x=>x.text,same:()=>false,ours:()=>false})
+  assert(!nameOnly)
+  const prompt=ywLinkTurn({self:'阿澄',mine:'小文',persona:'負責手作社的紙藝，習慣直說重點。',
+    voices:'用繁體中文。其他同名的兩人分別叫文姐與文仔。',book:'',others:[],
+    nickname:word,away:word===pairs[2][0],minor:true,run:0,
+    focus:'這次的對象是「'+last.actor+'」，是新同學，叫「'+word+'」。',
+    target:last.actor,message:last.text,after:'',quote:'',crisis:'',history})
+  assert(prompt.pr.includes(place)&&prompt.pr.includes(question))
+  return {...prompt,rows,place}
+}
+function namePrompts(word){
+  const rows=nameSource(),last=rows.at(-1)
+  const speaker={self:'阿澄',mine:'小文',persona:'喜歡摺紙船的手作社美術組員，口吻簡短。',
+    book:'',nickname:word,away:false,minor:true,focus:'這次的對象是「'+last.actor+'」，其他真人。關係與稱呼"新同學，叫「'+word+'」"。',
+    run:0,target:last.actor,message:last.text,after:'',quote:'',crisis:'',others:[]}
+  function make(focused){
+    const selection=ywLinkHistory(rows,{target:last,anchors:[last,last,last],crisis:false,
+      directName:focused?{self:speaker.self,nickname:word,text:last.text}:undefined,
+      quote:()=>undefined,speech:x=>x.actor+'：'+x.text,same:()=>false,ours:()=>false})
+    const voices=['你的說話傾向：惜字如金，幾個字能接住就停','本群語氣："用繁體中文。"']
+    if(!selection.nameOnly)voices.push('「小文」是你的邀請人："帶你入社的搭檔，叫「文姐」"',
+      '「小文（成員3）」是其他真人："鄰班同學，叫「文仔」"')
+    return ywLinkTurn({...speaker,nameOnly:selection.nameOnly,history:selection.history,voices:voices.join('\n')})
+  }
+  const full=make(false),clipped=make(true)
+  assert.equal(full.address.asked,true)
+  assert.equal(clipped.address.asked,true)
+  for(const prompt of [full,clipped])for(const field of [word,speaker.focus,speaker.persona,last.text,'在場有未成年人'])
+    assert((prompt.sys+prompt.pr).includes(field))
+  assert.match(full.pr,/社團輪值/)
+  assert.doesNotMatch(clipped.pr+clipped.sys,/文姐|文仔|社團輪值/)
+  return {full,clipped}
+}
+
 try{
   const model=await llama.loadModel({modelPath});
   console.log(model.fileInfo.metadata.general?.name||'Local GGUF');
@@ -86,27 +144,36 @@ try{
       const total=Math.round(performance.now()-start);
       const input=seq.tokenMeter.usedInputTokens,output=seq.tokenMeter.usedOutputTokens;
       const answer=ywLinkText(text,'阿澄',new Set(['阿澄','小文','小夏']),false,
-        topicMode?[]:source(word).map(x=>({text:x.text,ours:!!x.me})),{...prompt.address,otherNames:['文姐','阿文']});
+        topicMode?[]:(mixed?prompt.rows:nameMode?nameSource():source(word)).map(x=>({text:x.text,ours:!!x.me})),
+        {...prompt.address,otherNames:mixed||nameMode?['文姐','文仔']:['文姐','阿文']});
       assert.ok(input>0&&output>0&&first>0&&input+output<ctx.contextSize,
         JSON.stringify({input,output,first,window:ctx.contextSize}));
-      const result={arm,word,input,output,first,total,correct:answer.includes(word),answer};
+      const correct=answer.includes(word)&&(!(nameMode||mixed)||!/文姐|文仔/.test(answer))&&(!mixed||answer.includes(prompt.place)&&answer.split(word).length===2)
+      const result={arm,word,input,output,first,total,correct,answer};
+      if(mixed){
+        const chars=Array.from(answer.trim()).length
+        result.wpm=Math.round(chars*12000/Math.max(1,total)*10)/10
+        result.repeats=answer.split(word).length-1
+      }
       console.log(JSON.stringify(result));
       results.push(result);
     }finally{await ctx.dispose();}
   }
   // Same prompt except for the selected history or book. Fresh contexts keep
   // a prefix cache from favoring the second variant of a pair.
-  for(const [i,word] of ['晨霧','秋葉','流星'].entries()){
-    const p=topicMode?topicPrompts(word):prompts(word);
+  const words=mixed?pairs.map(([word])=>word):nameMode?['阿文','小禾','小雨']:['晨霧','秋葉','流星']
+  for(const [i,word] of words.entries()){
+    if(mixed){await run(paired(word),'mixed',word);continue}
+    const p=nameMode?namePrompts(word):topicMode?topicPrompts(word):prompts(word);
     for(const arm of i%2?['clipped','full']:['full','clipped'])await run(p[arm],arm,word);
     assert.ok(results.find(x=>x.word===word&&x.arm==='clipped').input<
       results.find(x=>x.word===word&&x.arm==='full').input);
   }
-  for(const arm of ['full','clipped']){
+  for(const arm of mixed?['mixed']:['full','clipped']){
     const a=results.filter(x=>x.arm===arm);
     const median=k=>a.map(x=>x[k]).sort((a,b)=>a-b)[1];
     console.log(arm,'medians',JSON.stringify({input:median('input'),first:median('first'),
       total:median('total'),correct:a.filter(x=>x.correct).length,n:a.length}));
   }
-  assert.ok(results.filter(x=>x.arm==='clipped').every(x=>x.correct),'inspect the local model answers');
+  assert.ok(results.filter(x=>x.arm!=='full').every(x=>x.correct),'inspect the local model answers');
 }finally{await llama.dispose();}

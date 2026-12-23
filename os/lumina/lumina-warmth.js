@@ -229,6 +229,15 @@
     selectBrush(k);
   }
   window.addEventListener("hashchange", hashBrush);
+  /* #work=<作品代號>：從「我的空間」的作品集過來，直接打開那一張；同一個網址不會再開第二次 */
+  let workSeen = "";
+  async function hashWork(){
+    const m = /[#&]work=([\w.:-]{1,80})/.exec(location.hash || ""); if (!m) { workSeen = ""; return; }
+    await booted;
+    if (workSeen === m[1]) return; workSeen = m[1];
+    await openWork(m[1]);
+  }
+  window.addEventListener("hashchange", hashWork);
 
   /* ================= 6. 舊畫室的作品：複製一份到作品庫 ================= */
   const OLD_STAGE_W = 366;   /* 舊畫室畫布在 390 寬的畫面上是 366 寬：筆的粗細以它為準 */
@@ -281,5 +290,5 @@
   /* ================= 開機 ================= */
   try { booted = Promise.resolve(luminaBoot()).catch(e => { console.error(e); }); }
   catch (e) { console.error(e); booted = Promise.resolve(); }
-  booted.then(() => { tbBackBtn(); return migrateOld(); }).catch(e => console.warn(e)).then(hashBrush).catch(e => console.warn(e));
+  booted.then(() => { tbBackBtn(); return migrateOld(); }).catch(e => console.warn(e)).then(hashBrush).then(hashWork).catch(e => console.warn(e));
 })();

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="從歷史存檔找出自己改過的私聊文字，核對身分和日期，另存到虛擬檔案，保留目前的聊天。">
+<title>餘溫｜另存舊版私聊文字</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#385992}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#edf1f9;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#open">存檔</a><a href="#list">版本</a><a href="#find">搜尋</a><a href="#diff">比對</a><a href="#confirm">確認</a><a href="#done">副本</a>
+</div></nav>
+<main>
+<section id="open">
+<header><span>餘溫　WARMTH CLOUD</span><span>01 / 06</span></header>
+<h1>找回改過的那句話</h1>
+<p>從設定開啟「雲端存檔」，選「找回以前的存檔」。先確認目前登入的是原本寫這句話的帳號與身分。</p>
+<figure><img src="warmth-saved-text/open.png" width="390" height="844" alt="雲端存檔顯示自動同步未開啟，下方有找回以前的存檔按鈕。"></figure>
+<p class="note">這項操作需要連線，並且雲端還存有最新版和你想查的舊版。挑選時可以維持自動同步關閉。</p>
+<footer><span>另存舊版私聊文字 · 手機操作圖</span><a href="#list">選擇版本</a></footer>
+</section>
+<section id="list">
+<header><span>餘溫　WARMTH CLOUD</span><span>02 / 06</span></header>
+<h2>先選存檔時間</h2>
+<p>核對日期、裝置和版本編號。在想找的版本下方點「挑選我寫的訊息」。</p>
+<figure><img src="warmth-saved-text/list.png" width="390" height="844" alt="舊版 r2、r1 各有五個選項。第二排左側是挑選我寫的訊息，下方是整份還原。"></figure>
+<p class="note">整份還原會替換目前資料。只想取回一段文字時，請點「挑選我寫的訊息」。</p>
+<footer><span>另存舊版私聊文字 · 手機操作圖</span><a href="#find">找一句話</a></footer>
+</section>
+<section id="find">
+<header><span>餘溫　WARMTH CLOUD</span><span>03 / 06</span></header>
+<h2>用角色名或日期查找</h2>
+<p>這裡列出你在這台裝置改過的主線私聊文字。輸入角色名或日期，點「找角色或日期」。</p>
+<figure><img src="warmth-saved-text/find.png" width="390" height="844" alt="搜尋小嵐後，顯示一筆有差異的文字，尚未勾選。"></figure>
+<p class="note">已刪除、撤回、封存、隱藏、帶悄悄話的內容都會略過。三份資料都要能核對同一則訊息。</p>
+<footer><span>另存舊版私聊文字 · 手機操作圖</span><a href="#diff">對照文字</a></footer>
+</section>
+<section id="diff">
+<header><span>餘溫　WARMTH CLOUD</span><span>04 / 06</span></header>
+<h2>上下對照兩份文字</h2>
+<p>展開「查看內容」。上方是舊版的河岸路線，下方是這台裝置改過的看展計畫。想保留舊文就勾選。</p>
+<figure><img src="warmth-saved-text/diff.png" width="390" height="844" alt="同一個角色、同一時間，舊文是沿著河岸往南走，這台裝置則是從車站步行去看展覽。"></figure>
+<p class="note">初始全都沒勾。選好後點「核對選取項目」。若預覽失效，請重開版本並核對最新內容。</p>
+<footer><span>另存舊版私聊文字 · 手機操作圖</span><a href="#confirm">查看去向</a></footer>
+</section>
+<section id="confirm">
+<header><span>餘溫　WARMTH CLOUD</span><span>05 / 06</span></header>
+<h2>副本會存到哪裡？</h2>
+<p>核對新檔名與內容，再點「確認另存為文字檔」。每一則都會存成獨立檔案。</p>
+<figure><img src="warmth-saved-text/confirm.png" width="390" height="844" alt="確認頁顯示一則訊息和以 Message 開頭的新檔名，並說明可搜尋與同步。"></figure>
+<p class="note">副本進入「虛擬檔案」後可被搜尋，也可隨整份存檔同步。它不會寄給對方或寫入角色記憶。</p>
+<footer><span>另存舊版私聊文字 · 手機操作圖</span><a href="#done">儲存結果</a></footer>
+</section>
+<section id="done">
+<header><span>餘溫　WARMTH CLOUD</span><span>06 / 06</span></header>
+<h2>回到虛擬檔案</h2>
+<p>看到「已儲存到這台裝置」後，到「虛擬檔案」根目錄找 Message 開頭的文字檔。原本的聊天內容會保留。</p>
+<figure><img src="warmth-saved-text/done.png" width="390" height="844" alt="完成畫面顯示新增一個文字檔，並提示自動同步未開啟。"></figure>
+<p class="note">這次只把副本存到本機。若有其他裝置，請先確認同步方向。若顯示無法確認寫入，請到檔案中核對後再決定。</p>
+<footer><span>另存舊版私聊文字 · 手機操作圖</span><a href="../index.html">開啟餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>
