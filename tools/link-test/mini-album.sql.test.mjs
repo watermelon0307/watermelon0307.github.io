@@ -121,6 +121,10 @@ await withRoomDatabase('20270421_warmth_link_mini_album.sql', async ({ db, perso
   const keys = async (p) => (await p.rpc('weekly_finds', span)).items.map((x) => x.k + ':' + (x.t || ''))
   let found = await keys(b); assert.ok(found.includes('todo:訂位') && found.includes('photo:')); assert.ok(!found.some((x) => /沒做完|給以後|第一次見面/.test(x)))
   await b.mark(mem.id, 'agree'); assert.ok((await keys(b)).includes('memory:第一次見面'), '共同記憶要兩個人都同意')
+  const day0 = new Date().toISOString().slice(0, 10), dy = (await a.put(ab, 'diary', 'book', { title: '日記', data: { mode: 'swap' } })).item
+  await a.put(ab, 'diary', 'entry', { parent: dy.id, slot: day0, body: '還沒打開的日記' }); const diary = async (p) => (await p.rpc('weekly_finds', span)).items.filter((x) => x.k === 'diary').map((x) => x.s)
+  assert.deepEqual(await diary(a), [], '對方還沒打開之前，自己的也不能拿去做書'); assert.deepEqual(await diary(b), [])
+  await b.put(ab, 'diary', 'entry', { parent: dy.id, slot: day0, body: '我的這一頁' }); assert.equal((await diary(a)).length, 2)
   await fails(z.rpc('weekly_finds', span), 'LINK_FORBIDDEN'); await fails(a.rpc('weekly_finds', { ...span, p_from: new Date(0) }), 'LINK_BAD')
   ok('做過的事：只列看得到、真的完成的')
 

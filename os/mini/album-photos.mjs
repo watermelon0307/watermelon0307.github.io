@@ -90,7 +90,7 @@ const SHOT = /screen ?shot|screenshot|截圖|截屏|螢幕|屏幕|スクリー�
 const draw = (src, w, hh, max) => { const k = Math.min(1, max / Math.max(w, hh)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(hh * k)); const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height); return c; };
 function encode(c, bytes, q0) { for (let k = 0; k < 6; k++) { for (let q = q0; q >= .5; q -= .1) { const d = c.toDataURL('image/jpeg', q); if (d.length <= bytes) return { d, c }; } c = draw(c, c.width, c.height, Math.max(c.width, c.height) * .8); } throw new Error('這張照片縮不下來，換一張試試。'); }
 /** File 或 data URL → { data, thumb, w, h, at, shot, key, name } */
-export async function prepare(file, { side = 1600, bytes = 420000 } = {}) {
+export async function prepare(file, { side = 1600, bytes = 320000 } = {}) {
   const raw = typeof file === 'string', url = raw ? file : URL.createObjectURL(file);
   try {
     const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.naturalWidth ? ok(i) : no(new Error('這張照片讀不出來。'))); i.onerror = () => no(new Error('這張照片讀不出來。')); i.src = url; });

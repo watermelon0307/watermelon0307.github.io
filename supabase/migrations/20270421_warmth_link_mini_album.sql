@@ -8,7 +8,7 @@ set local lock_timeout = '5s';
 
 /* ---------- 規則 ---------- */
 insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, agree, history, most, body, data) values
-  ('collage',  'collage', 'any', 'any',    'lead',   'no',   '{"like":{}}', false, false, 200, 1000, 120000),
+  ('collage',  'collage', 'any', 'any',    'lead',   'no',   '{"like":{},"here":{"size":200}}', false, false, 200, 1000, 120000),
   ('weekly',   'week',    'any', 'any',    'lead',   'no',   '{"like":{}}', false, false, 600, 2000, 8000),
   ('weekly',   'part',    'any', 'author', 'author', 'both', '{}', false, false, 6000, 2000, 24000),
   ('yearbook', 'book',    'any', 'any',    'lead',   'no',   '{"agree":{},"like":{}}', true, true, 60, 8000, 200000)
@@ -38,7 +38,7 @@ begin
     perform public.warmth_link__hit(me, 'photo', 500, interval '1 day', '今天已經放了 500 張，明天再放');
     perform public.warmth_link__mini_rev(rid);
     update public.warmth_mini_rooms set bytes = bytes + v_size where room_id = rid returning bytes into total;
-    if total > 200 * 1024 * 1024 then raise exception 'LINK_LIMIT: 這個聊天室的共享空間滿了（200 MB），到相冊的「最近刪除」清掉一些'; end if;
+    perform public.warmth_link__fits('room', total - v_size, v_size, '這個聊天室的照片空間滿了（%s MB），到「最近刪除」清掉一些');
     insert into public.warmth_mini_blobs(id, room_id, author, name, mime, size, data) values (p_id, rid, me, public.warmth_link__line(p_name, 120), v_mime, v_size, p_data);
     if p_thumb is not null then insert into public.warmth_mini_thumbs(blob, data) values (p_id, p_thumb); end if;
   end if;
@@ -114,7 +114,7 @@ create or replace function public.warmth_link_album_bin(p_room uuid) returns jso
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); rid uuid := public.warmth_link__mini_room(p_room, me);
 begin
-  return jsonb_build_object('now', now(), 'bytes', coalesce((select bytes from public.warmth_mini_rooms where room_id = rid), 0), 'most', 200 * 1024 * 1024,
+  return jsonb_build_object('now', now(), 'bytes', coalesce((select bytes from public.warmth_mini_rooms where room_id = rid), 0), 'most', (select mb::bigint * 1048576 from public.warmth_link_limits where name = 'room'),
     'items', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'author', x.author, 'changed', x.changed, 'editor', x.editor, 'data', x.data, 'body', x.body) order by x.changed desc), '[]'::jsonb)
       from (select i.* from public.warmth_mini_items i where i.room_id = rid and i.app = 'album' and i.kind = 'photo' and i.gone and i.changed > now() - interval '30 days'
         and public.warmth_link__mini_may(i, 'lead', rid, me) and not public.warmth_link__is_blocked(me, i.author) order by i.changed desc limit 300) x));
@@ -156,6 +156,16 @@ language sql stable security definer set search_path = '' as $$
   select not exists (select from unnest(public.warmth_link__book_who(i)) w where not exists (select from public.warmth_mini_marks m where m.item = i.id and m.kind = 'agree' and m.pid = w))
     and (select count(*) from public.warmth_mini_marks m where m.item = i.id and m.kind = 'agree') >= 2
 $$;
+-- 這本書要等誰同意（畫面上列名字用）
+create or replace function public.warmth_link_book_who(p_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare i public.warmth_mini_items;
+begin
+  select * into i from public.warmth_mini_items where id = p_id and app = 'yearbook' and not gone;
+  if i.id is null then raise exception 'LINK_GONE: 這本回憶冊已經不在了'; end if;
+  perform public.warmth_link__mini_room(i.room_id, public.warmth_link__me());
+  return jsonb_build_object('who', to_jsonb(public.warmth_link__book_who(i)));
+end $$;
 -- state：空＝編輯中、ask＝請大家看、done＝完成
 create or replace function public.warmth_link__book_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -239,7 +249,7 @@ begin
   if p_from is null or p_to is null or p_to <= p_from or p_to - p_from > interval '800 days' then raise exception 'LINK_BAD: 期間不對，換一段時間'; end if;
   return jsonb_build_object('now', now(), 'items', (select coalesce(jsonb_agg(z.j order by z.at), '[]'::jsonb) from (
     select y.*, row_number() over (partition by y.k order by y.at desc) n from (
-      select f.k, f.at, jsonb_strip_nulls(jsonb_build_object('k', f.k, 'id', i.id, 'app', i.app, 'kind', i.kind, 't', nullif(i.title, ''), 's', nullif(left(i.body, 300), ''), 'at', f.at, 'by', i.author, 'ed', i.editor,
+      select f.k, f.at, jsonb_strip_nulls(jsonb_build_object('k', f.k, 'id', i.id, 'app', i.app, 'kind', i.kind, 't', nullif(i.title, ''), 's', nullif(left(i.body, case when i.app in ('diary', 'memory') then 4000 else 300 end), ''), 'at', f.at, 'by', i.author, 'ed', i.editor,
           'd', nullif(jsonb_strip_nulls(jsonb_build_object('blob', i.data -> 'blob', 'w', i.data -> 'w', 'h', i.data -> 'h', 'pics', i.data -> 'pics', 'cover', i.data -> 'cover', 'place', i.data -> 'place', 'type', i.data -> 'type')), '{}'::jsonb))) j
         from public.warmth_mini_items i cross join lateral (select
           case when i.kind = 'photo' and i.app in ('album', 'travel') then 'photo'
@@ -250,8 +260,8 @@ begin
             when (i.app, i.kind) = ('calendar', 'event') and i.state not like 'cancel%' and i.due <= now() and i.data ->> 'repeat' is null then 'day'
             when i.state in ('done', 'closed') and (i.app, i.kind) in (('tacit', 'round'), ('arcade', 'round'), ('host', 'game'), ('swap', 'round')) then 'play'
             when (i.app, i.kind) in (('draw', 'canvas'), ('cowrite', 'work')) then 'play'
-            when (i.app, i.kind) = ('trail', 'step') then 'step' when (i.app, i.kind) = ('memory', 'memory') then 'memory' when (i.app, i.kind) = ('travel', 'trip') then 'trip' end k,
-          case when (i.app, i.kind) in (('album', 'photo'), ('travel', 'photo'), ('draw', 'canvas'), ('cowrite', 'work')) then i.made
+            when (i.app, i.kind) = ('trail', 'step') then 'step' when (i.app, i.kind) = ('memory', 'memory') then 'memory' when (i.app, i.kind) = ('diary', 'entry') then 'diary' when (i.app, i.kind) = ('travel', 'trip') then 'trip' end k,
+          case when (i.app, i.kind) in (('album', 'photo'), ('travel', 'photo'), ('draw', 'canvas'), ('cowrite', 'work'), ('diary', 'entry')) then i.made
             when (i.app, i.kind) in (('calendar', 'event'), ('travel', 'trip')) then i.due when (i.app, i.kind) = ('trail', 'step') then coalesce(i.due, i.made)
             when (i.app, i.kind) in (('watch', 'film'), ('books', 'book')) then coalesce((select max(m.at) from public.warmth_mini_marks m where m.item = i.id and m.kind in ('seen', 'score') and m.at >= p_from and m.at < p_to), case when i.state = 'done' then i.changed end)
             -- 共同記憶：每個人都同意了才算；同意到齊的那一刻
@@ -259,6 +269,8 @@ begin
             else i.changed end at) f
        where i.room_id = rid and not i.gone and f.k is not null and f.at >= p_from and f.at < p_to and public.warmth_link__mini_seal(i, me) is null
          and not exists (select from public.warmth_link_blocks b where b.user_id = me and b.blocked_id = i.author)
+         -- 日記：每個人都已經看得到的才算（自己寫好、對方還沒打開的不在裡面，才不會從這裡先漏出去）
+         and (i.app <> 'diary' or not exists (select from public.warmth_link_members w where w.room_id = rid and public.warmth_link__mini_seal(i, w.user_id) is not null))
       union all
       -- 聊天裡一起開的活動（遊戲、一起聽、通話…），同一種併成一件
       select 'play', max(m.created_at), jsonb_build_object('k', 'play', 'id', 'chat:' || (m.meta ->> 'type') || ':' || coalesce(m.meta ->> 'mode', ''), 'app', m.meta ->> 'type', 't', max(m.body), 'n', count(*), 'at', max(m.created_at))
@@ -297,8 +309,8 @@ begin
   for f in select oid::regprocedure as sig, proname from pg_proc where pronamespace = 'public'::regnamespace and proname = any (array[
     'warmth_link_album_put', 'warmth_link_album_thumbs', 'warmth_link_album_move', 'warmth_link_album_drop', 'warmth_link_album_close',
     'warmth_link_album_bin', 'warmth_link_album_purge', 'warmth_link__book_refs', 'warmth_link__book_who', 'warmth_link__book_ok',
-    'warmth_link__book_guard', 'warmth_link__book_tell', 'warmth_link__book_agree', 'warmth_link__week_in', 'warmth_link_weekly_finds',
-    'warmth_link_weekly_mine', 'warmth_link__export_album']) loop
+    'warmth_link_book_who', 'warmth_link__book_guard', 'warmth_link__book_tell', 'warmth_link__book_agree', 'warmth_link__week_in',
+    'warmth_link_weekly_finds', 'warmth_link_weekly_mine', 'warmth_link__export_album']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);
     if not starts_with(f.proname, 'warmth_link__') then execute format('grant execute on function %s to authenticated', f.sig); end if;
   end loop;
