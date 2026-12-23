@@ -247,7 +247,7 @@ const FLOW_BUNDLE = [
   "os/Flow.html", ...FLOW_RUNNER, "vendor/fflate/fflate.umd.js", "os/flow/bootstrap.mjs",
   "os/flow/studio.css", "os/flow/studio.mjs", "os/flow/calendar-panel.mjs", "os/flow/tasks.mjs", "os/flow/team-panel.mjs",
   "os/flow/team.mjs", "os/flow/brief-panel.mjs", "os/flow/agent.mjs", "os/flow/agent-panel.mjs",
-  "os/flow/canvas.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/cloud-handoff.mjs", "os/flow/cloud-metrics.mjs", "os/flow/cost-panel.mjs",
+  "os/flow/canvas.mjs", "os/flow/cloud.mjs", "os/flow/cloud-panel.mjs", "os/flow/cloud-handoff.mjs", "os/flow/cloud-metrics.mjs", "os/flow/cloud-compare.mjs", "os/flow/cost-panel.mjs",
   "os/flow/diagnostics.mjs", "os/flow/fields.mjs", "os/flow/library.mjs", "os/flow/link.mjs",
   "os/flow/remote.mjs", "os/flow/validate-worker.mjs"
 ];

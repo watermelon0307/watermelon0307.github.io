@@ -1387,7 +1387,7 @@ try {
     await page.goto(base+'/check.html');
     pass('模組書庫更新中斷時保留上一版，離線重開仍可讀取舊稿');
   }
-  if(agent)for(drop of ['os/flow/tasks.mjs','os/flow/cloud-metrics.mjs',
+  if(agent)for(drop of ['os/flow/tasks.mjs','os/flow/cloud-metrics.mjs','os/flow/cloud-compare.mjs',
     ...flowCalendar?['os/flow/calendar-access.mjs','os/flow/calendar-panel.mjs']:[]]){
     const state=await update();
     report.agentInterrupted={state,previous:await shell(old)};
