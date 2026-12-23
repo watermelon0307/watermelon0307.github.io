@@ -42,6 +42,40 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm test
 
+  # 真人好友：資料庫規則一台、瀏覽器四台同時跑（每台兩三個帳號，接真的 PostgreSQL）
+  social:
+    name: 真人好友（${{ matrix.part }}）
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [sql, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 pg@8.16.3 ws@8.23.4 @electric-sql/pglite@0.3.14
+      - name: 程式寫法、資料庫權限與規則（陌生人、被封鎖、非成員、受保護帳號、上限、重送）
+        if: matrix.part == 'sql'
+        run: |
+          node tools/social-test/lint.mjs
+          PG_BIN="$(pg_config --bindir)" node tools/link-test/run-sql.mjs
+      - name: 兩三個帳號在真的瀏覽器裡實際操作
+        if: matrix.part != 'sql'
+        run: |
+          npx playwright install --with-deps chromium
+          PART=${{ matrix.part }}/4 PG_BIN="$(pg_config --bindir)" SHOTS="$RUNNER_TEMP/shots" node tools/social-test/run.mjs
+      - name: 沒過時留下畫面
+        if: failure() && matrix.part != 'sql'
+        uses: actions/upload-artifact@v4
+        with:
+          name: social-shots-${{ matrix.part }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 14
+
   check:
     name: 每一頁打開一次
     runs-on: ubuntu-latest

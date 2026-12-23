@@ -1,6 +1,7 @@
 // 開一個用完就丟的 PostgreSQL、套用全部 migrations、開本機伺服器，然後一支一支跑 *.e2e.mjs。
 //   node tools/social-test/run.mjs                    全部
 //   node tools/social-test/run.mjs contacts chat      只跑檔名符合的
+//   PART=2/4 node tools/social-test/run.mjs           分成四份、只跑第二份（上線前檢查同時開四台）
 // 需要 PG_BIN（pg_config --bindir）或已經有 PGHOST／PGPORT／PGUSER 可以建資料庫；PostgreSQL 不能用 root 開。
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -8,7 +9,8 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 const HERE = new URL('./', import.meta.url).pathname, REPO = join(HERE, '../..'), bin = process.env.PG_BIN || '', want = process.argv.slice(2);
 const free = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
-const files = readdirSync(HERE).filter((f) => f.endsWith('.e2e.mjs') && (!want.length || want.some((w) => f.startsWith(w)))).sort();
+const [part, parts] = (process.env.PART || '1/1').split('/').map(Number);
+const files = readdirSync(HERE).filter((f) => f.endsWith('.e2e.mjs') && (!want.length || want.some((w) => f.startsWith(w)))).sort().filter((_, i) => i % parts === part - 1);
 if (!files.length) { console.error('沒有符合的測試'); process.exit(1); }
 let dir = '', db = null, web = null; const env = { ...process.env };
 const stop = () => { web?.kill(); if (db) { db.kill('SIGINT'); } if (dir) setTimeout(() => rmSync(dir, { recursive: true, force: true }), 500).unref(); };
