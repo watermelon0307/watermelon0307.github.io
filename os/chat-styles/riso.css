@@ -147,7 +147,7 @@ html[data-chat-style="riso"] .cs-nav [data-wx-tab] :is(.ic,.lb){position:relativ
 html[data-chat-style="riso"] .cs-nav [data-wx-tab].on{font-weight:800}
 html[data-chat-style="riso"] .cs-nav [data-wx-tab].on::before{content:"";position:absolute;inset:0 3px;border-radius:2px;background:#FBFCFE;box-shadow:3px 3px 0 #4664F2;transform:rotate(-2deg)}
 html[data-chat-style="riso"] .cs-nav .ic svg{width:22px;height:22px;stroke-width:1.9}
-html[data-chat-style="riso"] .cs-nav .bd{border-radius:3px;background:#4664F2;background:#2346D2;color:#FFF;font:800 10.5px/17px var(--r-mo);box-shadow:0 0 0 1.5px #FBFCFE}
+html[data-chat-style="riso"] .cs-nav .bd{border-radius:3px;background:#2346D2;color:#FFF;font:800 10.5px/17px var(--r-mo);box-shadow:0 0 0 1.5px #FBFCFE}
 
 /* ===== 三、聊天室 ===== */
 /* 底：斜切的撕紙、由疏到密的網點、一角棋盤（自己算的 SVG，圖檔在 img/；使用者換了桌布會蓋在上面） */
@@ -258,8 +258,9 @@ html[data-chat-style="riso"] .cr-room .xc-opts{flex-direction:column;gap:9px;mar
 html[data-chat-style="riso"] .cr-room .xc-opt{flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;width:auto;min-height:44px;padding:8px 12px;border:0!important;border-radius:2px;background:var(--r-b)!important;color:var(--r-bi)!important;box-shadow:inset 0 0 0 1.5px var(--r-bi),3px 3px 0 var(--r-bs)!important;transform:rotate(-.7deg)}
 html[data-chat-style="riso"] .cr-room .xc-opt:nth-child(3n+1){background:var(--r-a)!important;color:var(--r-ai)!important;box-shadow:3px 3px 0 var(--r-as)!important;transform:rotate(.6deg)}
 html[data-chat-style="riso"] .cr-room .xc-opt:nth-child(3n){background:var(--r-c)!important;color:var(--r-ci)!important;box-shadow:3px 3px 0 var(--r-cs)!important;transform:rotate(.5deg)}
-html[data-chat-style="riso"] .cr-room .xc-opt i{flex:none;width:24px;height:24px;border-radius:0;background:currentColor;clip-path:var(--r-burst)}
-html[data-chat-style="riso"] .cr-room .xc-opt i{font-size:0}
+html[data-chat-style="riso"] .cr-room .xc-opt i{flex:none;width:30px;height:30px;margin:-3px 0;border-radius:0;background:var(--r-bi)!important;color:var(--r-b)!important;clip-path:var(--r-burst);font:800 13px/1 var(--r-mo)}
+html[data-chat-style="riso"] .cr-room .xc-opt:nth-child(3n+1) i{background:var(--r-ai)!important;color:var(--r-a)!important}
+html[data-chat-style="riso"] .cr-room .xc-opt:nth-child(3n) i{background:var(--r-ci)!important;color:var(--r-c)!important}
 html[data-chat-style="riso"] .cr-room .xc-opt span{font-size:14px;font-weight:700}
 html[data-chat-style="riso"] .cr-room .xc-opt.on{transform:none;outline:3px solid var(--c-acc);outline-offset:3px}
 html[data-chat-style="riso"] .cr-room .xc-ft > span{color:var(--c-ink-2)!important}
@@ -268,6 +269,9 @@ html[data-chat-style="riso"] .cr-room .xw-card{margin:18px 0 0!important;border:
 html[data-chat-style="riso"] .cr-room .xw-ic{border-radius:3px;background:var(--r-c);color:var(--r-ci)}
 html[data-chat-style="riso"] .cr-room .xw-cite{border-radius:2px;background:var(--c-fill)!important;box-shadow:inset 3px 0 0 var(--c-acc)}
 html[data-chat-style="riso"] .cr-room .xw-c .xw-it i{border-radius:2px;background:var(--c-acc);color:var(--c-on-acc)}
+html[data-chat-style="riso"] .cr-room .cr-list .in:has(> span > span > .mcard){gap:14px!important;margin-top:18px!important}
+html[data-chat-style="riso"] .cr-room .cr-list .in:has(> span > span > .mcard) > span:last-child:not(:has(.mcard)),html[data-chat-style="riso"] .cr-room span:has(+ .mcard){display:none!important}
+html[data-chat-style="riso"] .cr-room .cr-list .in:has(> span > span > .mcard) > span > .sf{border-radius:5px!important;box-shadow:0 0 0 2.5px var(--r-edge),3px 3px 0 2.5px var(--r-as);transform:rotate(-4deg)}
 html[data-chat-style="riso"] .cr-room .mcard{border-radius:3px!important;box-shadow:0 0 0 1.5px var(--c-ink),4px 4px 0 1.5px var(--r-as)!important}
 html[data-chat-style="riso"] .cr-room :is(.xa-hd,.xa-body,.xmf,.kc-card,.cr-pay,.cr-inv,.xe-card){border-radius:3px!important}
 /* 輸入中：紙片上三個網點由小到大 */
