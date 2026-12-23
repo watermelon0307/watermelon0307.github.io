@@ -156,7 +156,7 @@ html[data-chat-style="ribbon"] .cs-nav .ic svg{width:20px;height:20px;stroke-wid
 html[data-chat-style="ribbon"] .cs-nav [data-wx-tab].on{font-weight:700}
 html[data-chat-style="ribbon"] .cs-nav :is([data-wx-tab].on:not(.wk-cap-cur),.wk-cap){background:none!important;box-shadow:none!important}
 html[data-chat-style="ribbon"] .cs-nav [data-wx-tab].on .ic{background:var(--r-gum);box-shadow:var(--r-gum-sh);color:var(--r-gum-ink)}
-html[data-chat-style="ribbon"] .cs-nav .bd{top:-1px;left:25px;font-weight:700;box-shadow:0 0 0 2px var(--c-nav-solid)}
+html[data-chat-style="ribbon"] .cs-nav .bd{top:-1px;left:calc(50% + 8px);font-weight:700;box-shadow:0 0 0 2px var(--c-nav-solid)}
 
 /* ===== 聊天室 ===== */
 /* 頂欄一整塊；返回與好感在左、名字置中、三顆圓鈕在右 */
