@@ -5,7 +5,7 @@
 import { h, icon, paint } from '../social/kit.mjs';
 import { APPS, kindName } from '../mini/apps.mjs';
 
-const CARDS = { calendar: () => import('../mini/calendar-card.mjs'), poll: () => import('../mini/poll-card.mjs') };
+const CARDS = { calendar: () => import('../mini/calendar-card.mjs'), poll: () => import('../mini/poll-card.mjs'), todo: () => import('../mini/todo-card.mjs') };
 
 export default function (X) {
   let host = null, css = null;
@@ -14,7 +14,7 @@ export default function (X) {
     const { MiniHost } = await import('../mini/host.mjs'); if (X.S.chat !== C) return null;
     await style();
     // 頻道裡的小程式屬於整個群組
-    return (stage) => (host && host.stage === stage ? host : (host = new MiniHost({ stage, room: C.id, info: C.info, chat: { sent: () => C.watcher?.now() } })));
+    return (stage) => (host && host.stage === stage ? host : (host = new MiniHost({ stage, room: C.id, info: C.info, chat: { sent: () => C.watcher?.now(), jump: (msg, room) => { X.over.close(true); if (room !== C.id) { X.openRoom(room); X.S.chat.want = { msg }; } else X.locate(msg).catch(X.fail); } } })));
   };
   /** 聊天裡直接用的那一份資料：開一次，之後都是同一個；離開聊天室就關掉 */
   X.miniLive = (key) => {
@@ -58,6 +58,16 @@ export default function (X) {
   // 長按一則訊息：貼到這個聊天室共用的便利貼（文字、網址、圖片）
   X.menu(({ C, m, push }) => {
     if (m.room !== C.id || m.pending || m.recalled || !(m.kind === 'text' && m.body && !m.meta?.to_guest || m.kind === 'image' || m.kind === 'asset' && /^image\//.test(m.meta?.mime || '')) || C.info?.kind === 'direct' && C.info.peer && !C.info.peer.friend) return;
-    push('貼到便利貼', async () => { X.toast('正在貼…'); try { await (await import('../mini/board-paste.mjs')).paste(X, C, m); } catch (e) { X.fail(e); } }, { id: 'stick', icon: 'sticky-note' });
+    push('貼到便利貼', async () => { try { await (await import('../mini/board-paste.mjs')).paste(X, C, m); } catch (e) { X.sheets().fail(e); } }, { id: 'stick', icon: 'sticky-note' });
+  });
+  // 長按一則訊息：轉成共同待辦，帶著出處（點了跳回那一則）
+  X.menu(({ C, m, push }) => {
+    const text = m.kind === 'text' && !m.meta?.to_guest ? String(m.body || '').replace(/\s+/g, ' ').trim() : ''; if (!text || !m.id || m.pending || m.recalled || C.info?.kind === 'direct' && C.info.peer && !C.info.peer.friend) return;
+    push('轉成待辦', async () => { try { await (await import('../mini/todo-from.mjs')).toTodo(X, C, m, text); } catch (e) { X.fail(e); } }, { id: 'todo', icon: 'list-checks' });
+  });
+  // 長按一則訊息：存到這個聊天室的筆記、收藏夾或檔案庫
+  X.menu(({ C, m, push }) => {
+    if (m.room !== C.id || m.pending || m.recalled || !m.id || !(m.kind === 'text' && m.body && !m.meta?.to_guest || m.kind === 'image' || m.kind === 'asset') || C.info?.kind === 'direct' && C.info.peer && !C.info.peer.friend) return;
+    push('存到…', async () => { try { await (await import('../mini/keep.mjs')).keep(X, C, m); } catch (e) { X.fail(e); } }, { id: 'keep', icon: 'archive' });
   });
 }

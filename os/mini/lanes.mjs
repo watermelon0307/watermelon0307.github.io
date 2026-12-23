@@ -66,15 +66,16 @@ export class Lanes {
     p.card.classList.add('lifted'); this.el.classList.add('dragging'); this.v.el.classList.add('ln-busy'); this.#place(); requestAnimationFrame(() => ghost.classList.add('up'));
     this.#tick();
   }
-  #place() { const d = this.drag, p = this.p; if (!p) return; d.gx = (p.nx - d.host.left) / d.z - d.ox; d.gy = (p.ny - d.host.top) / d.z - d.oy; d.ghost.style.transform = `translate3d(${d.gx}px,${d.gy}px,0)`; }
+  #place() { const d = this.drag, p = this.p; if (!p) return; d.gx = (p.nx - d.host.left) / d.z - d.ox; d.gy = (p.ny - d.host.top) / d.z - d.oy; d.ghost.style.transform = d.aim ? `translate3d(${d.gx + d.ox - 40}px,${d.gy + d.oy + 26}px,0) scale(.5)` : `translate3d(${d.gx}px,${d.gy}px,0)`; }   // 指著欄名的時候縮小、躲到手指下面，才看得到要放進哪一欄
   #tick = () => {
     const d = this.drag, p = this.p; if (!d || !p) return; this.#place();
     const { k } = this.#frame(), z = d.z, x = (p.nx - k.left) / z, y = (p.ny - k.top) / z, W = this.box.clientWidth, H = this.box.clientHeight, S = this.strip.getBoundingClientRect();
     const onStrip = d.moved && p.ny > S.top - 14 * z && p.ny < S.bottom + 4 * z, push = (a, size) => (a < EDGE ? -(((EDGE - Math.max(0, a)) / EDGE) ** 1.6) : a > size - EDGE ? ((Math.min(size, a) - size + EDGE) / EDGE) ** 1.6 : 0);
+    if (onStrip !== !!d.aim) { d.aim = onStrip; d.ghost.classList.toggle('aim', onStrip); this.#place(); }
     let lane = null, at = null;
     if (onStrip) { const b = [...this.strip.children].find((q) => { const r = q.getBoundingClientRect(); return p.nx >= r.left && p.nx <= r.right; }); lane = d.lanes.find((l) => l.id === b?.dataset.l) || null; if (lane) at = 'end'; const sx = push((p.nx - S.left) / z, S.width / z); if (sx) this.strip.scrollLeft += sx * 10; }
     else if (d.moved) {
-      const vx = push(x, W), vy = push(y - 40, H - 40); if (vx) this.box.scrollLeft += vx * 15; if (vy) this.box.scrollTop += vy * 14;
+      const vx = push(x, W), vy = push(y - 40, H - 40); if (vx) this.box.scrollLeft += vx * 9; if (vy) this.box.scrollTop += vy * 11;
       const cx = x + this.box.scrollLeft, cy = y - d.oy + (d.h - GAP) / 2 + this.box.scrollTop; lane = d.lanes.reduce((b, l) => { const far = Math.max(l.x - cx, cx - l.x - l.w, 0); return !b || far < b.far ? { l, far } : b; }, null)?.l || null;
       if (lane) at = this.s.ordered === false ? 'end' : lane.cards.filter((c, i) => c.y - (lane.id === d.from && i >= lane.i ? d.h : 0) + c.h / 2 < cy).length;
     }

@@ -20,8 +20,14 @@ export class Grid {
     const c = e.target.closest('[data-c]'), r = e.target.closest('.tb-row'); if (r) { if (c) this.o.onpick(r.dataset.r, c.dataset.c, c); return; }
     const g = e.target.closest('.tb-group'); if (g) this.o.ongroup?.(g.dataset.g);
   }
+  /** 數字不能只看到一半（會看成別的金額）：欄寬跟著最長的那個數字 */
+  #wide(c, s) {
+    const base = M.width(c); if (!['num', 'calc'].includes(c.t)) return base; let n = 0; const bare = { ...c, f: c.f === '%' ? '%' : '' }, long = (v) => { if (typeof v === 'number') n = Math.max(n, M.num(v, bare).length); };
+    for (const r of s.rows) long(c.t === 'calc' ? M.calc(r, c, s.ctx) : M.raw(r, c)); if (c.s && s.rows.length) long(M.summarize(s.rows, c, c.s, s.ctx));
+    return Math.max(base, Math.min(210, Math.ceil(n * 8.7) + 24));
+  }
   set(s) {
-    this.s = s; const vw = this.box.clientWidth, w = s.cols.map(M.width), plus = s.locked ? 20 : 56, pad = s.pad || 0, all = w.reduce((a, b) => a + b, 0) + plus + pad * 2;
+    this.s = s; const vw = this.box.clientWidth, w = s.cols.map((c) => this.#wide(c, s)), plus = s.locked ? 20 : 56, pad = s.pad || 0, all = w.reduce((a, b) => a + b, 0) + plus + pad * 2;
     w[0] += 8; if (vw < 600) w[0] = Math.min(w[0], Math.max(132, Math.round(vw * .4))); if (all + 8 < vw) { const room = vw - all - 8; if (s.cols.length > 1) { w[0] += Math.round(room * .55); const rest = room - Math.round(room * .55); for (let i = 1; i < w.length; i++) w[i] += Math.floor(rest / (w.length - 1)); } else w[0] += room; }
     this.w = w; this.total = w.reduce((a, b) => a + b, 0) + plus + pad * 2;
     const sig = JSON.stringify([w, pad, s.cols.map((c) => [c.id, c.t, c.f, c.d, c.opts, c.e]), !!s.picking, s.locked, s.look]); if (sig !== this.sig) { this.sig = sig; this.nodes.clear(); }

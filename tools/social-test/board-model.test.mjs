@@ -1,0 +1,14 @@
+// 參考板的計算：空位、吸附、對齊、整理、箭頭、取色。node --test tools/social-test/board-model.test.mjs
+import test from 'node:test'; import assert from 'node:assert/strict';
+import * as M from '../../os/mini/board-model.mjs';
+const P = (id, x, y, o = {}) => ({ id, body: '', title: '', made: 0, data: { t: 'color', w: 100, x, y, ...o } }), R = (id, x, y, w = 100, h = 80) => ({ id, x, y, w, h });
+test('空位：不壓到別張、附近沒位子就往外找', () => { const all = [R('a', -50, -40)]; for (let i = 0; i < 60; i++) { const q = M.spot(all, 180, 120, { x: 0, y: 0 }); assert.ok(!all.some((r) => M.touch(q, r, 0)), '第 ' + i + ' 張'); all.push({ ...q, id: 'n' + i }); } });
+test('吸附：邊對邊、中間對中間，太遠不動', () => { const s = M.snapTo(R('m', 103, 200), [R('a', 100, 0)], 6); assert.equal(s.dx, -3); assert.equal(s.dy, 0); assert.equal(s.lines.length, 1); assert.equal(M.snapTo(R('m', 160, 300), [R('a', 100, 0)], 6).dx, 0); });
+test('對齊與等距', () => { const l = [R('a', 0, 0), R('b', 40, 100), R('c', 300, 200)]; assert.deepEqual([...M.align(l, 'left').entries()], [['b', [0, 100]], ['c', [0, 200]]]); assert.deepEqual(M.align([R('a', 0, 0), R('b', 110, 0), R('c', 400, 0)], 'across').get('b'), [200, 0]); assert.equal(M.align([R('a', 0, 0)], 'left').size, 0); });
+test('整理：不重疊、寬度一樣、順序照原本看起來的', () => {
+  const pins = Array.from({ length: 24 }, (_, i) => ({ id: 'p' + i, body: '字'.repeat(i * 9), title: '', data: i % 3 ? { t: 'note', x: (i % 5) * 50, y: Math.floor(i / 5) * 160, w: 180 } : { t: 'pic', r: 1.4, x: (i % 5) * 50, y: Math.floor(i / 5) * 160, w: 300 } })), t = M.tidy(pins, null), by = new Map(t.put.map((o) => [o.id, o]));
+  const rects = pins.map((p) => M.rect({ ...p, data: { ...p.data, ...by.get(p.id) } })); for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) assert.ok(!M.touch(rects[i], rects[j], 0), rects[i].id + ' ' + rects[j].id); assert.equal(t.put[0].id, 'p0');
+});
+test('箭頭碰到邊、疊在一起不畫', () => { const a = M.arrow(R('a', 0, 0), R('b', 400, 0)), x = +/M([\d.-]+)/.exec(a.d)[1]; assert.ok(x > 100 && x < 125, String(x)); assert.equal(M.arrow(R('a', 0, 0), R('b', 20, 20)), null); });
+test('取色：挑得出三種主要的顏色', () => { const px = []; for (const [c, n] of [[[200, 40, 40], 500], [[30, 60, 180], 400], [[240, 240, 230], 900]]) for (let i = 0; i < n; i++) px.push(...c, 255); const got = M.palette(px, 3); assert.equal(got.length, 3); assert.ok(got.includes('#C82828')); assert.equal(M.hex('abc'), '#AABBCC'); assert.equal(M.hex('xyz'), null); });
+test('框裡面有誰、便利貼分欄', () => { assert.deepEqual(M.within(R('f', 0, 0, 300, 300), [R('a', 10, 10), R('b', 280, 10), R('f', 0, 0, 300, 300)]), ['a']); const c = M.columns([1, 2, 3, 4].map((i) => ({ ...P('' + i, 0, 0, { t: 'note' }), body: '字' })), 2); assert.deepEqual(c.map((x) => x.length), [2, 2]); assert.deepEqual(M.freshFirst([{ id: 'a', made: 1, data: { top: true } }, { id: 'b', made: 5, data: {} }]).map((x) => x.id), ['a', 'b']); });

@@ -75,6 +75,8 @@ export class MiniStore {
     for (const x of this.items.values()) { const t = x.sealed === 'until' ? x.opens : x.sealed === 'close' ? Date.parse(this.items.get(x.parent)?.data.until || '') : NaN; if (t > this.now() && t < next) next = t; }
     if (next - this.now() < 20 * 36e5) this.ripeT = setTimeout(() => this.sync().catch(() => {}), next - this.now() + 900);
   }
+  /** 自己的 RPC 回傳了改好的東西（寵物、農場的數字由伺服器算）：直接收下，不用再拿一次 */
+  absorb(items) { for (const x of items || []) this.#take(x); this.#tell(); }
   /** 重新拿這幾個（一次最多 60 個） */
   async refresh(ids) { const r = await rpc('mini_get', { p_ids: ids.slice(0, 60) }); for (const x of r.items) this.#take(x); this.#tell(); }
 
