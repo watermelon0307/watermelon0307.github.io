@@ -285,3 +285,5 @@ html.wos-wide[data-chat-style="sky"] .cr-room .cr-inbar::before{left:max(18px,ca
 [data-cs-pv="sky"] .pr{background:var(--k-img) 60% 11%/130% auto no-repeat,var(--cr-dim)}
 [data-cs-pv="sky"] .pr .bt,[data-cs-pv="sky"] .pr .bm{border-radius:6px}
 [data-cs-pv="sky"] .pr .bm{box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+html[data-chat-style="sky"] .wx-pane.wx-pane .wf-tabs button:not([aria-pressed="true"]){color:#33475E}
+html.wk-night[data-chat-style="sky"] .wx-pane.wx-pane .wf-tabs button:not([aria-pressed="true"]){color:#F1F5FF;text-shadow:0 0 5px rgba(16,24,60,.75),0 1px 1px rgba(16,24,60,.6)}
