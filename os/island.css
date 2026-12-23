@@ -254,7 +254,7 @@
    精簡時用深色版、中間全黑，左右帶一點這一款的底色，看起來是從挖孔長出來的；高的狀態內容排在挖孔下面 */
 .isk[data-hw] .isl.big .isl-v { top: 37px; height: calc(100% - 37px); }
 .isk[data-hw] .isl.big .isl-e { padding-top: 8px; } .isk[data-hw] .isl.big .isl-x { padding-top: 0; padding-bottom: 6px; }
-.isk[data-hw][data-state="compact"] .isl-c { padding: 0 6px 0 6px; } .isk[data-hw][data-state="compact"] .isl-trail { font-size: 10.8px; letter-spacing: -.03em; }
+.isk[data-hw][data-state="compact"] .isl-c { padding: 0 6px 0 6px; } .isk[data-hw][data-state="compact"] .isl-trail { font-size: 10.8px; letter-spacing: -.03em; } .isk[data-skin][data-hw][data-state="compact"] .isl-trail { letter-spacing: -.05em; }
 .isk[data-hw][data-state="compact"] .isl-mid { visibility: hidden; } .isk[data-hw][data-state="compact"] .isl-usew { font-size: 10.5px !important; }
 .isk[data-skin][data-hw][data-state="compact"] .isl { background: linear-gradient(90deg, var(--isk-hw), #000 24%, #000 76%, var(--isk-hw)); }
 .isk[data-skin][data-hw][data-state="compact"] .isl-b { background: var(--isk-hw); }
