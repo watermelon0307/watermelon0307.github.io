@@ -767,7 +767,7 @@ async function checkChat(expected) {
       else {
         report.chatActive=loadedApps;
         report.chatFiles=await chatApps.verifyFiles(page,build);
-        pass('換版立即斷網，八個聊天擴充都掛載，封檔腳本已換新，題庫依使用狀態保留');
+        pass('換版立即斷網，九個聊天擴充都掛載，捲動與封檔腳本符合新版，題庫依使用狀態保留');
       }
     }
     const input=chat.locator('#draft');
