@@ -75,12 +75,12 @@ try {
   });
   await page.goto(origin+'/os/Connect.html#mobile');
   await $('.cn-p-mobile').waitFor();
-  await $('#cnrelay.wait').waitFor();
+  await $('#cnrelay.wait').waitFor({state:'attached'}); // Relay chip is hidden in the tablet sidebar layout.
   const target = $('.cn-readers [data-id="wechat-moments"]');
   await target.focus();
   const pressed = await target.elementHandle();
   releaseProbe();
-  await $('#cnrelay.ok').waitFor();
+  await $('#cnrelay.ok').waitFor({state:'attached'}); // Relay chip is hidden in the tablet sidebar layout.
   assert(await pressed.evaluate(el => el.isConnected && el === document.activeElement),
     'relay readiness must preserve the focused phone tool');
   await pressed.dispose();
