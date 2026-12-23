@@ -75,14 +75,14 @@ try {
     const facts='星槐圖書館是星期五的讀書會地點';
     const todo='閱讀筆記還要裝訂';
     const tune=app.data.tuning.inner.thoughts;
-    const modes=['active','off','ignored','recalled','sealed','foreign','pending','archived','outdated','dream','deleted','visit','broken','wrongBranch'];
+    const modes=['active','off','ignored','recalled','sealed','sealedKeep','foreign','pending','archived','outdated','dream','deleted','visit','broken','wrongBranch'];
     const seed=(role,mode)=>{
       const source='src_'+role,room='r_'+role;
       const at=now-60000;
       db.run("INSERT INTO characters(id,name,data,created_at,updated_at) VALUES(?,?,?,?,?)",role,'閱讀者',
         JSON.stringify({proactiveOff:true,memoryPrefs:{longTerm:mode!=='off'}}),at,at);
       db.run("INSERT INTO conversations(id,type,members,settings,created_at) VALUES(?,'direct',?,?,?)",room,
-        JSON.stringify([mode==='foreign'?'someone_else':role]),JSON.stringify(mode==='sealed'?{sealAt:now}:{}),at);
+        JSON.stringify([mode==='foreign'?'someone_else':role]),JSON.stringify(mode==='sealed'?{sealAt:now}:mode==='sealedKeep'?{sealAt:now,sealMem:true}:{}),at);
       const meta=mode==='broken'?'{':JSON.stringify(({ignored:{noMem:at},recalled:{recalled:true},visit:{visit:'elsewhere'}})[mode]||{});
       db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at,deleted_at) VALUES(?,?,'user','text',?,?,?,?)",
         source,room,facts,meta,at,mode==='deleted'?now:null);
@@ -175,6 +175,8 @@ try {
         document.dispatchEvent(new CustomEvent('yw:writer-paused'));
         return;
       }
+      // 封檔有兩種：那段的長期記憶一起收起來（seal），或還想得起來（sealKeep，畫面上的預設）。
+      if(kind==='seal'||kind==='sealKeep')return request('/api/messages/src_'+id+'/seal',{mem:kind==='sealKeep'});
       return request('/api/messages/src_'+id+'/'+kind);
     };
     const prepare=async(id,kind)=>{
@@ -251,7 +253,7 @@ try {
     db.run("UPDATE memories SET content='讀書會已改到校園' WHERE id=?",'fact_'+inspect);
     await f.QRA(app,inspect,day,saved);
     checks.edited=!f.thought(app,inspect,pool1)&&calls.length===1&&!calls[0].fact;
-    for(const state of ['active','flag','off','seal','variant']){
+    for(const state of ['active','flag','off','seal','sealKeep','variant']){
       const id='apply_'+state;
       await prepare(id,state);
       const plan=await f.ywTidyPlan(app,id);
@@ -260,7 +262,7 @@ try {
       const done=f.ywTidyApply(app,id,plan.planId,plan.items.map(x=>x.id));
       const row=db.get("SELECT kind FROM memories WHERE character_id=?",id);
       const closed=db.get("SELECT closed_at FROM unresolved WHERE character_id=?",id);
-      checks['apply_'+state]=plan.items.length===2 && (state==='active'
+      checks['apply_'+state]=plan.items.length===2 && (state==='active'||state==='sealKeep'
         ? done.done===2 && row.kind==='event' && !!closed.closed_at
         : done.done===0 && done.skipped.length===2 && row.kind==='fact' && !closed.closed_at);
     }
@@ -328,15 +330,16 @@ try {
   console.log(JSON.stringify({browser:browser.version(),...result,errors}));
   assert.deepEqual(errors,[]);
   for(const [mode,row] of Object.entries(result.scope)){
-    const yes=mode==='active';
+    // 封檔但記憶留著（sealedKeep）：和平常一樣想得起來，只有當天日記不再讀那段原文。
+    const yes=mode==='active'||mode==='sealedKeep';
     const loop=yes||mode==='dream';
     assert.deepEqual(row,{recall:yes,visit:yes,tidy:yes,hook:loop,tidyHook:loop,calendar:loop,thought:yes,reminder:loop,
-      dream:yes,self:yes,diary:yes,entry:yes||mode==='dream',checked:true},mode);
+      dream:yes,self:yes,diary:yes,entry:mode==='active'||mode==='dream',checked:true},mode);
   }
   assert.ok(Object.values(result.cache).every(Boolean),JSON.stringify(result.cache));
   assert.equal(result.late.length,49);
   assert.ok(result.late.every(x=>x.started&&x.once&&x.aborted&&!x.saved),JSON.stringify(result.late));
-  console.log('✓ 14 種來源狀態下，主動話題、待辦、夢境、自我描述、日記和整理建議只使用可用內容');
+  console.log('✓ 15 種來源狀態下，主動話題、待辦、夢境、自我描述、日記和整理建議只使用可用內容');
   console.log('✓ 角色或出處不符時不重用舊話題和舊問題，保留無關興趣，恢復權限後可重新使用');
   console.log('✓ 夢境停用時不引用、不增加次數。變更帳號後不送出工作，關閉待辦時中斷舊行程');
   console.log('✓ 七種讀取工作 × 七種權限或來源變更，每次只送出一次，晚到回覆不會寫入，日記不會解鎖或扣次');
