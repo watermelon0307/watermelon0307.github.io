@@ -63,6 +63,8 @@ for (const [kit, ids] of Object.entries(kits)) {
     const got = new Set(hit(at, '').flatMap((r) => [...vars(r.body)])), miss = want(night).filter((v) => !got.has(v));
     assert.deepEqual(miss, [], id + (night ? ' 夜裡' : ' 白天') + '少了變數（會漏出預設的霧藍）');
     assert.ok(hit(pv, ' ').some((r) => r.body.includes('--cr-mine:')), id + ' 的小預覽要共用同一組' + (night ? '夜裡' : '白天') + '變數');
+    /* 夜裡的預設組 html.wk-night [data-cs-pv] 比 html [data-cs-kit] 強：寫在共用那組的 --cr-* 夜裡要再掛一次，不然小預覽會變回預設的深藍 */
+    if (night) assert.ok(rs.some((r) => r.sel && r.body.includes('--cr-mine:') && parts(r.sel).some((p) => pv.some((x) => p === 'html.wk-night ' + x))), id + ' 的夜裡小預覽會被預設那組蓋掉');
   }
   const mine = [...ids.flatMap((id) => ['[data-chat-style="' + id + '"]', '[data-cs-pv="' + id + '"]']), '[data-chat-kit="' + kit + '"]', '[data-cs-kit="' + kit + '"]'];
   for (const r of rs) {
@@ -70,6 +72,16 @@ for (const [kit, ids] of Object.entries(kits)) {
     for (const p of parts(r.sel)) assert.ok(mine.some((x) => p.includes(x)), file + ' 的規則會影響別的排版：' + p.slice(0, 120));
     if (/(?:^|[;\s-])(?:backdrop-)?filter\s*:(?!\s*none)/.test(r.body)) assert.ok(parts(r.sel).every((p) => /\.(cr-top|cr-inbar|cr-foot|cs-nav|cs-top)\b/.test(p)), file + ' 模糊與濾鏡只能用在固定的頂欄、輸入列、分頁列：' + r.sel.slice(0, 120));
   }
+}
+/* 藍印、黑糖自己的約定：預設紅包／轉帳卡跟著主題走、使用者挑的卡面不動；空聊天室有自己的記號；低階機不做遮罩 */
+for (const kit of ['riso', 'onyx']) {
+  const css = read('os/chat-styles/' + kit + '.css'), rs = rules(css).filter((r) => r.sel);
+  const skin = rs.filter((r) => /\.mcard/.test(r.sel) && /background\s*:/.test(r.body) && !/::/.test(r.sel));
+  for (const c of ['251, 123, 92', '248, 176, 103']) assert.ok(skin.some((r) => r.sel.includes(c)), kit + ' 的預設紅包、轉帳卡要有主題的顏色：' + c);
+  for (const r of skin) assert.ok(parts(r.sel).every((p) => !/\.mcard$/.test(p)), kit + ' 不能把使用者挑的卡面蓋掉：' + r.sel.slice(0, 120));
+  for (const r of rs) if (/\.cr-tool-ic[^ ]*$/.test(r.sel) && /[;{]?color\s*:/.test(r.body)) assert.match(r.sel, /(?:\.cr-tool-ic){3}$/, kit + ' 的「更多」圖示顏色要壓得過共用的淡字規則，不然「寫信」會看不見：' + r.sel);
+  assert.ok(rs.some((r) => /\.cr-hello/.test(r.sel)), kit + ' 的空聊天室要有主題的樣子');
+  for (const r of rs) if (/\.cr-list$/.test(parts(r.sel)[0]) && /mask-image\s*:(?!\s*none)|mask\s*:(?!\s*none)/.test(r.body)) assert.ok(r.sel.includes(':not(.wk-lite)'), kit + ' 的訊息淡出在低階機要關掉：' + r.sel.slice(0, 120));
 }
 let pics = []; try { pics = readdirSync(ROOT + 'os/chat-styles/img'); } catch { /* 沒有底圖 */ }
 assert.deepEqual(pics.filter((x) => !used.has('img/' + x)), [], '沒有人用的底圖要刪掉');

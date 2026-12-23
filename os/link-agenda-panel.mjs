@@ -8,6 +8,7 @@ const states = {
   done: '你已完成這筆個人待辦，這次不會再新增。',
 }
 const problems = {
+  guest_unavailable: '暫時無法比對角色。請確認全員同意使用 AI，角色生活已開啟，也能查看角色的手機與行程。仍可只比對自己的行程。',
   calendar_unavailable: '暫時無法讀完整行事曆，請稍後再比對。',
   plan_unavailable: '目前無法連上群組，請稍後重新核對。',
   plan_missing: '揪團已結束、取消或你目前無法查看。',
@@ -216,7 +217,7 @@ export function appointmentPanel({
 
 // Read-only before a poll exists. An alternative changes only the local
 // form. A subsequent create uses the normal review and audience checks.
-export function proposalPanel({ W, room, el, button, acts, lead, text, form, latest, now, live, draw, warn, wake }) {
+export function proposalPanel({ W, room, el, button, acts, lead, text, guest = () => null, form, latest, now, live, draw, warn, wake }) {
   let current
   const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
   function stop() {
@@ -235,6 +236,10 @@ export function proposalPanel({ W, room, el, button, acts, lead, text, form, lat
   function compatible() {
     const op = current
     if (!op) return true
+    if (op.guest && JSON.stringify(guest()) !== JSON.stringify(op.guest)) {
+      back('帶來的角色或分享權限有變動，請重新比對。')
+      return false
+    }
     if (latest()?.audienceVersion !== op.version || !form() || op.zone !== zone()) {
       back('成員或時區有變動，請重新比對。')
       return false
@@ -253,8 +258,16 @@ export function proposalPanel({ W, room, el, button, acts, lead, text, form, lat
     back(message + ' 未送出投票。')
     wake()
   }
-  async function start() {
+  const request = (op) => W.api('/api/link/agenda', {
+    method: 'POST',
+    body: { action: op.guest ? 'suggestGuest' : 'suggest', room, audienceVersion: op.version,
+      starts: op.starts, minutes: op.minutes, ...(op.guest ? { guest: op.guest } : {}) },
+    signal: op.controller.signal,
+  })
+  async function start(invited = null) {
     if (!live() || !form() || current) return
+    if (invited && JSON.stringify(guest()) !== JSON.stringify(invited))
+      return draw('帶來的角色或分享權限有變動，請重新比對。')
     if (latest().audience < 2) return warn('需要另一位可接收邀請的真人群友才能發起。')
     let input
     try {
@@ -264,17 +277,13 @@ export function proposalPanel({ W, room, el, button, acts, lead, text, form, lat
     }
     const op = {
       controller: new AbortController(), version: latest().audienceVersion,
-      zone: zone(), time: performance.now(), ...input,
+      zone: zone(), time: performance.now(), guest: invited, ...input,
     }
     current = op
     op.timer = setTimeout(() => failed(op), 18000)
     draw()
     try {
-      const reply = await W.api('/api/link/agenda', {
-        method: 'POST',
-        body: { action: 'suggest', room, audienceVersion: op.version, ...input },
-        signal: op.controller.signal,
-      })
+      const reply = await request(op)
       if (!valid(op)) return
       clearTimeout(op.timer)
       const starts = op.starts
@@ -282,13 +291,18 @@ export function proposalPanel({ W, room, el, button, acts, lead, text, form, lat
       if (
         !Number.isSafeInteger(reply?.now) || !options ||
         reply.minutes !== op.minutes || reply.zone !== op.zone ||
+        (op.guest && (typeof reply.revision !== 'string' || !/^[0-9a-f]{64}$/.test(reply.revision))) ||
         !Array.isArray(reply.rows) || reply.rows.length !== starts.length ||
         !reply.rows.every((row, i) =>
           row?.at === starts[i] && typeof row.day === 'boolean' && typeof row.overlap === 'boolean' &&
+          (!op.guest || (typeof row.mine === 'boolean' &&
+            ['busy', 'routine', 'saved'].includes(row.guest) && row.overlap === (row.mine || row.guest === 'busy'))) &&
           Array.isArray(row.alternatives) && row.alternatives.length <= (row.overlap ? 2 : 0) &&
+          (!op.guest || row.alternatives.every(item => ['saved', 'routine'].includes(item?.guest))) &&
           row.alternatives.every(item => options[i].includes(item?.start) && typeof item.day === 'boolean')
         )
       ) throw Error('calendar_unavailable')
+      op.revision = reply.revision
       op.rows = reply.rows
       op.selected = starts.slice()
       op.timer = setTimeout(() => {
@@ -299,10 +313,27 @@ export function proposalPanel({ W, room, el, button, acts, lead, text, form, lat
       failed(op, e)
     }
   }
-  function apply(op) {
-    if (!valid(op)) return
+  async function apply(op) {
+    if (!valid(op) || op.applying) return
     if (performance.now() - op.time >= 120000) return back('結果已過期，請重新比對。')
     if (new Set(op.selected).size !== op.selected.length) return warn('有兩個時段改到了同一時間，請另選一個。')
+    if (op.guest) {
+      // A changed schedule, grant, seat or roster must not silently make
+      // an old alternative appear current. Nothing here creates a poll.
+      op.applying = true
+      clearTimeout(op.timer)
+      op.timer = setTimeout(() => failed(op), Math.min(18000, Math.max(0, 120000 - (performance.now() - op.time))))
+      draw()
+      try {
+        const fresh = await request(op)
+        if (!valid(op)) return
+        if (performance.now() - op.time >= 120000 || fresh?.minutes !== op.minutes ||
+          fresh.zone !== op.zone || fresh.revision !== op.revision || JSON.stringify(fresh.rows) !== JSON.stringify(op.rows))
+          return back('比對結果有變動，請重新比對。原本填的時段已保留。')
+      } catch (e) {
+        return failed(op, e)
+      }
+    }
     // Map by the original timestamp. The user's fields can be out of
     // chronological order, whereas comparisons are always sorted.
     const original = form().starts
@@ -318,31 +349,36 @@ export function proposalPanel({ W, room, el, button, acts, lead, text, form, lat
   }
   function view() {
     const op = current
-    if (!op.rows) return [
-      text('正在確認群組並比對這部裝置的餘溫行程⋯'),
+    if (!op.rows || op.applying) return [
+      text(op.applying ? '正在重新核對角色和時段⋯' : '正在確認群組並比對這部裝置的餘溫行程⋯'),
       acts(button('back', '取消比對', () => back())),
     ]
     const count = op.rows.filter(row => row.overlap).length
     const fields = [
       lead(count ? count + ' 個時段有衝突' : '目前沒有撞期', op.zone + ' · 每次 ' + op.minutes + ' 分鐘'),
       text('結果只有你看得到。全天事項只作提醒。行程可能改變，這裡不會預約時間。'),
+      ...(op.guest ? [text('同時比對「' + op.guest.name + '」的當地作息。沒有存下日程的那天會依平日安排推估。這裡不查社團報名，也不替角色答應出席。')] : []),
     ]
     const use = button('use-times', '套用到草稿', () => apply(op), 'wk-btn', true)
     const day = flag => flag ? ' · 有全天事項' : ''
+    const source = g => !op.guest ? '' : g === 'routine' ? ' · 作息推估' :
+      g === 'saved' ? ' · 已存日程' : ''
     let editable = false
-    op.rows.forEach(({ at, day: allDay, overlap, alternatives }, i) => {
+    op.rows.forEach(({ at, day: allDay, overlap, alternatives, guest: state, mine }, i) => {
+      const why = !op.guest ? '有衝突' : state !== 'busy' ? '我的行程有衝突' :
+        mine ? '我和角色都有衝突' : '角色作息有衝突'
       const when = describe(at, op.minutes)
       if (!alternatives.length) {
         fields.push(el('div.lk-plan-card', null, [
           el('b', {text:when}),
-          el('span.lk-plan-meta', {text:(overlap?'有衝突，附近找不到替代時段':'沒有撞期') + day(allDay)}),
+          el('span.lk-plan-meta', {text:(overlap ? why + '，附近找不到替代時段' : '沒有撞期') + day(allDay) + source(state)}),
         ]))
         return
       }
       editable = true
-      const label = '時段 ' + (form().starts.findIndex(s => minute(s) === at) + 1) + ' 有衝突'
+      const label = '時段 ' + (form().starts.findIndex(s => minute(s) === at) + 1) + ' ' + why
       const group = el('div', { role: 'radiogroup', 'aria-label': label }, [el('h3', {text:label})])
-      const choices = [{ start: at, day: allDay }, ...alternatives]
+      const choices = [{ start: at, day: allDay, guest: state }, ...alternatives]
       choices.forEach(({ start, day: all }, j) => {
         const input = el('input', { type:'radio', name:'proposed-' + i, 'data-option':i + '-' + j })
         input.checked = start === op.selected[i]
@@ -357,7 +393,7 @@ export function proposalPanel({ W, room, el, button, acts, lead, text, form, lat
         group.append(el('label.lk-plan-choice', null, [
           input, el('span', null, [
             el('b', { text: describe(start, op.minutes) }),
-            el('small', { text: offset + day(all) }),
+            el('small', { text: offset + day(all) + source(choices[j].guest) }),
           ]),
         ]))
       })
@@ -367,5 +403,8 @@ export function proposalPanel({ W, room, el, button, acts, lead, text, form, lat
     fields.push(editable ? acts(exit, use) : acts(exit))
     return fields
   }
-  return { start, back, stop, compatible, view, active:()=>!!current, busy:()=>!!current && !current.rows }
+  function revoke() {
+    if (current?.guest) back('分享權限有變動，請重新比對。原本填的時段已保留。')
+  }
+  return { start, back, stop, compatible, revoke, view, together:()=>!!current?.guest, active:()=>!!current, busy:()=>!!current && (!current.rows || !!current.applying) }
 }

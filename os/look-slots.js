@@ -1,11 +1,11 @@
 /* 整套方案與美化碼（window.YWLookSlots）：把整支手機現在的樣子存成一格，點一下就換過去；美化碼可以貼給別人。
  *
- * 存什麼：os/market-kit.js 的 SNAP_KEYS（主題、桌布、圖示、聊天排版與氣泡、播放器、狀態欄、面板透明度…）＋「所有聊天」的照片背景。
+ * 存什麼：os/market-kit.js 的 SNAP_KEYS（主題、桌布、圖示、聊天排版與氣泡、播放器、狀態欄、面板透明度、元件樣式…）＋「所有聊天」的照片背景。
  *   各位 TA 的專屬設定（聊天的 bub／wall／deco、工作室的 binds、成品的 who）不放進方案，換方案時照現在的留著。
  * 存在哪裡：localStorage['warmth.look.slots'] ＝ { v: 1, list: [{ id, n, at, k: { 鍵: 值 }, pv }], prev, cur }，最多 12 格；
  *   照片（data:image…）抽出來放 IndexedDB（warmth-look-slots／img），格子裡只留「yw-img:編號」。照片只在這台裝置，換手機時會說明。
  * 換方案前一定先把現在的樣子存成 prev（「剛才的樣子」），一鍵換回去；空間不夠就整份退回，不會一半新一半舊。
- * 美化碼：WL1:<校驗 6 碼>:<base64url(JSON)>。內容 { v, t: YWMarket.currentTheme(), x: 聊天／播放器等工作室欄位, b: 給所有聊天的氣泡, l: 排版, o: 配色, s: 面板, w }。
+ * 美化碼：WL1:<校驗 6 碼>:<base64url(JSON)>。內容 { v, t: YWMarket.currentTheme(), x: 聊天／播放器等工作室欄位, b: 給所有聊天的氣泡, l: 排版, o: 配色, s: 面板, p: 元件, w }。
  *   t 走市場的 clean() 白名單，x 走 look-kit 的 sanitize()，b 走 cleanBubble()；網址、CSS、照片都進不來。先預覽再套用。
  * 舊方案（warmth.schemes，只有介面主題）照舊由介面工作室讀寫，這裡不動。 */
 (function () {
@@ -143,6 +143,7 @@
   function quickOut(L) {
     L = L || {}; var o = {}, w = (L.wall && L.wall.all) || {}, id = function (v) { return typeof v === 'string' && ID.test(v); }, pair = function (p) { return Array.isArray(p) && p.length === 2 && PAINT.test(p[0]) && PAINT.test(p[1]); };
     ['shape', 'mine', 'theirs', 'theme', 'pk', 'avs'].forEach(function (k) { if (id(L[k])) o[k] = L[k]; });
+    if (/^s_/.test(o.shape || '') && K().SHAPES.indexOf(o.shape.slice(2)) < 0) delete o.shape;   // 造型庫的代號（s_＋名字）：不認得的當作沒設
     if (pair(L.pkM)) o.pkM = L.pkM.slice(); else if (o.mine === 'pk') delete o.mine;
     if (pair(L.pkT)) o.pkT = L.pkT.slice(); else if (o.theirs === 'pk') delete o.theirs;
     if (w.k !== 'custom') { var n = function (v, m) { v = Math.round(+v); return v > 0 ? Math.min(m, v) : 0; }; o.wall = { k: id(w.k) ? w.k : 'theme', blur: n(w.blur, 20), dim: n(w.dim, 80) }; if (o.wall.k === 'lib' && typeof w.id === 'string' && /^[\w-]{1,40}$/.test(w.id)) o.wall.id = w.id; }
@@ -158,13 +159,14 @@
   function encode() {
     var cur = M().currentTheme(), c = M().clean('theme', cur), tok = parse(get('warmth.tokens')) || {}, L = parse(get('warmth.chat.look')) || {}, wp = parse(get('warmth.wallpaper')), sk = parse(get('warmth.os.skin')), notes = [];
     if (!c.ok) return { ok: false, msg: '現在的外觀有讀不懂的地方：' + c.errors.join('；') };
-    var o = { v: 1, t: c.content, x: {} }; if (!get('warmth.tokens') && !get('warmth.theme')) o.n = 1;   // 沒在工作室套過主題：對方也回到原本的介面
+    var o = { v: 1, t: c.content, x: {} }; if (!get('warmth.theme') && (parse(get('warmth.tokens')) || { tpl: 'warmth' }).tpl === 'warmth') o.n = 1;   // 沒在工作室套過主題：對方也回到原本的介面
     ['chat', 'chatFont', 'bubble', 'player', 'wBlur'].forEach(function (k) { if (tok[k] !== undefined) o.x[k] = tok[k]; });
     if (L.bub && L.bub.all && L.bub.all.b && !L.bub.all.off) o.b = { b: L.bub.all.b, n: L.bub.all.n };
     if (!(sk && sk.chat && sk.chat.active)) o.q = quickOut(L);   // 聊天室用的是「快速美化」給大家的樣子
     var lay = window.YWPreferences && window.YWPreferences.chat.layout(); if (lay && lay !== 'warmth') o.l = lay;
     var tone = get('warmth.ui.tone'); if (tone && tone !== 'mist') o.o = tone;
     var sf = parse(get('warmth.ui.surface')); if (sf) o.s = sf;
+    var pt = K().partsOf(parse(get('warmth.ui.parts'))); if (pt) o.p = pt;
     if (wp && /^studio:/.test(String(wp.id || ''))) { if (/url\(/i.test(String(wp.bg))) notes.push('photo'); else o.w = 1; } else if (wp && /url\(/i.test(String(wp.bg || '')) && !/^dream:/.test(String(wp.id || ''))) notes.push('photo');   // dream:＝系統預設的夜景，對方換成夜就會有
     if (L.wall && L.wall.all && L.wall.all.k === 'custom') notes.push('photo');
     var body = b64(JSON.stringify(o)), code = 'WL1:' + sum(body) + ':' + body;
@@ -197,12 +199,14 @@
     if (typeof o.l === 'string' && /^[a-z]{2,16}$/.test(o.l)) r.layout = o.l;
     r.tone = typeof o.o === 'string' && /^[a-z0-9]{2,12}$/.test(o.o) ? o.o : c.content.tone || 'mist';
     if (window.YWSurface && o.s) r.surface = window.YWSurface.clean(o.s);
+    r.parts = K().partsOf(o.p);
     return r;
   }
   function describe(d) {
     var out = d.none ? ['介面回到系統配色原本的樣子'] : ['介面配色與字體'], t = d.theme; if (!d.none || d.quick || d.bub) out.push('聊天室與氣泡');
     if (d.wall || t.wallpaper) out.push('主畫面桌布'); if (t.icons) out.push('圖示'); if (t.statusbar) out.push('狀態欄'); if (d.tok.player && !d.none) out.push('播放器');
     if (d.surface && (d.surface.op != null || d.surface.blur != null || d.surface.acc)) out.push('面板與強調色');
+    if (d.parts) out.push('按鈕、開關、卡片等元件');
     return out;
   }
   function preview(d) {
@@ -228,6 +232,7 @@
       if (d.quick || d.bub || get(own)) ok = set(own, JSON.stringify(L)) && ok;
       if (window.YWPreferences) ok = window.YWPreferences.chat.setLayout(d.layout || (d.theme.bubble && d.theme.bubble.style) || 'warmth') && ok;
       ok = set('warmth.ui.surface', d.surface ? JSON.stringify(d.surface) : null) && ok;
+      ok = set('warmth.ui.parts', d.parts ? JSON.stringify(Object.assign({ v: 1 }, d.parts)) : null) && ok;
       if (!ok) return fail();
       ks.forEach(function (k) { if (get(k) !== before[k]) poke(k); });
       sweep();

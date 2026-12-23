@@ -7,6 +7,10 @@ import {join} from 'node:path';
 // Newest first to preserve the old flag precedence when more than one
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
+  ['STATION_GARDEN','station-garden','v1674'],
+  ['TURN_SPEED','turn-speed','v1673'],
+  ['STATION_MEET','station-meet','v1672'],
+  ['FLOW_TIMING','flow-timing','v1670'],
   ['SAVED_MEMORY','saved-memory','v1667'],
   ['SAVED_TEXT','saved-text','v1665'],
   ['MOOD_LOG','mood-log','v1663'],
@@ -15,6 +19,13 @@ const guides=[
   ['FREE_TIME','free-time','v1660'],
   ['SOUL_REVIEW','soul-review','v1658'],
   ['MEMORY_REVIEW','memory-review','v1657'],
+  ['SAVED_BOOK','saved-book','v1684'],
+  ['ASK_TWO','ask-two','v1682'],
+  ['SHARED_TIME','shared-time','v1681'],
+  ['TRY_GROUP','try-group','v1680'],
+  ['CALENDAR_CHECK','calendar-check','v1678'],
+  ['CALENDAR_MONTH','calendar-month','v1677'],
+  ['CALENDAR_SERIES','calendar-series','v1669'],
   ['CALENDAR_IMPORT','calendar-import','v1656'],
   ['CALENDAR_FIND','calendar-find','v1654'],
   ['KITCHEN','kitchen','v1653'],

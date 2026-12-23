@@ -1,4 +1,4 @@
-/* 整套方案與美化碼（os/look-slots.js）：放在介面工作室「創作者 › 方案」最上面。顏色只用 os/skin/kit.css 的變數。 */
+/* 整套方案與美化碼（os/look-slots.js）：放在介面工作室「更多 › 我的方案」最上面。顏色只用 os/skin/kit.css 的變數。 */
 .ls-host { color: var(--wk-ink); }
 .ls-host button, .ls button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
 .ls-host button:focus-visible, .ls button:focus-visible, .ls textarea:focus-visible, .ls input:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: 2px; }

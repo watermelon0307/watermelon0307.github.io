@@ -10,6 +10,7 @@
 <script src="bridge.js" data-page="Percept"></script>
 <link rel="stylesheet" href="liquid-glass.css">
 <style>
+  #locPanel{ padding:6px 18px 14px; }
   :root{ box-sizing:border-box; --ink:#1C1A18; --mut:rgba(28,26,24,.56); --faint:rgba(28,26,24,.38); --ac:#FF7A3D; --ac-ink:#C8501C;
     --sep:rgba(28,26,24,.09); --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC",system-ui,sans-serif;
     --disp:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang TC","Noto Sans TC",system-ui,sans-serif; }
@@ -256,6 +257,7 @@
       </label>
     </section>
     <p class="pc-scope" id="scope"></p>
+    <section class="sec pc-loc" id="loc"><div class="panel lg" data-lg="panel" id="locPanel"></div></section>
     <div id="filters" role="group" aria-label="篩選感知項目">
       <button type="button" data-filter="all" aria-pressed="true">全部</button>
       <button type="button" data-filter="here" aria-pressed="false">此裝置</button>
@@ -268,6 +270,7 @@
       <div class="pc-info">
         <p>感知啟用時，所選項目的近況摘要和角色查閱的細節會提供給你在餘溫選用的 AI 模型。下方可以查看紙條和查閱紀錄。</p>
         <p>開啟天氣時，餘溫會將四捨五入至小數一位的約略經緯度傳給 Open-Meteo 查詢天氣。常去地點的判斷在本機進行。</p>
+        <p>「自動定位」只存城市名和同樣約 10 公里的大概位置，留在這台裝置，不進雲端存檔。開放給角色的只有城市名。</p>
         <p>新版雲端存檔會略過感知設定、感知紀錄、常去地點和裝置備註。舊備份和對話中提過的資訊仍可能保留。</p>
         <p>暫停後會保留你的選擇和紀錄，恢復時不會補送舊紙條。要移除本機感知紀錄，請使用頁底的清除按鈕。</p>
       </div>
@@ -329,6 +332,7 @@
   <div class="toast lg" data-lg="pill" id="toast" role="status" aria-live="polite"></div>
 </div>
 <script src="liquid-glass.js"></script>
+<script src="locate-panel.js"></script>
 <script>
 (function () {
   'use strict';
@@ -340,11 +344,12 @@
   function boot() {
     if (!P) {   // 單獨打開這一頁：自己載核心（同一個 localStorage）
       var s = document.createElement('script'); s.src = '../yw-percept.js';
-      s.onload = function () { P = window.YWPercept; render(); P.on(function () { render(); }); };
+      s.onload = function () { P = window.YWPercept; render(); P.on(function () { render(); }); window.YWLocatePanel.mount($('locPanel')); };
       document.head.appendChild(s);
       return;
     }
     render();
+    window.YWLocatePanel.mount($('locPanel'));   // 自動定位：和天氣、主畫面同一個開關
     warmBT();
     var off = P.on(function (t) { if (t !== 'read') render(); else renderReads(); });
     window.addEventListener('pagehide', off);   // 這一頁關掉就不再聽（核心在外層視窗）

@@ -679,7 +679,7 @@ html :is(.gls, .blur, .cbtn, .cpt, .emop, .stkp, .cr-lb, .hint) { -webkit-backdr
 #msglist.cr-list { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 
 /* 共用的小零件（新舊主題都用） */
-.cr-hd, .cr-im, .cr-tick { display: none; }
+.cr-hd, .cr-hdd, .cr-im, .cr-tick { display: none; }
 .cr-meta { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cr-row:not(.g-last) > .cr-col > .cr-meta { display: none; }
 .cr-rd:not(:empty)::after { content: " ·"; }

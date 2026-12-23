@@ -69,6 +69,8 @@ jobs:
           node tools/percept-test/percept.test.mjs
           node tools/percept-test/percept-wake.test.mjs
           node tools/percept-test/collect.test.mjs
+          # 自動定位：沒打開不碰定位、30 分鐘、拒絕不重問、關掉清空、精確座標不留、城市表
+          node tools/percept-test/auto-locate.test.mjs
           node tools/percept-test/chat-tools.test.mjs
           node tools/pay-test/pay-ask.test.mjs
           node tools/check/diary-vault.test.mjs
@@ -167,6 +169,15 @@ jobs:
           node tools/look-test/look.test.mjs
           node tools/look-test/look.e2e.mjs
           node tools/look-test/look-safe.e2e.mjs
+          node --check os/chat-cover.js
+          node tools/check/chat-cover.e2e.mjs
+          node tools/look-test/bubble-shapes.test.mjs
+          node tools/look-test/bubble-shapes.e2e.mjs
+          # 介面工作室：舊連結、點預覽跳轉、聊天主題同一個設定；元件樣式真的換到各 App、沒選過零影響
+          node tools/look-test/studio-links.test.mjs
+          node tools/look-test/studio.e2e.mjs
+          node tools/look-test/studio-back.e2e.mjs
+          node tools/look-test/parts.e2e.mjs
           for test in shared-ui preferences character-theme chat-styles recovery-panel card-recovery chat-import-recovery help-review; do node "tools/check/$test.e2e.mjs"; done
           node --check os/app-switcher.js
           node --check os/notify-center.js
@@ -266,6 +277,8 @@ jobs:
         run: |
           node tools/percept-test/devices.e2e.mjs
           node tools/percept-test/locate.e2e.mjs
+          # 自動定位：三處同一個開關、天氣跟著走、開放的 TA 直接用、其他照舊先問
+          node tools/percept-test/auto-locate.e2e.mjs
           node tools/pay-test/pay-ask.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
         run: |

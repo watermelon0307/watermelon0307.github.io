@@ -186,7 +186,7 @@
   // ---------- 套用 ----------
   const chatPrefs = window.YWPreferences.chat;
   var SNAP_KEYS = ['warmth.theme', 'warmth.tokens', 'warmth.ui.tone', 'warmth.wallpaper', 'warmth.icons', 'warmth.wxtheme', chatPrefs.keys.layout, SBCUR,
-    'warmth.os.skin', 'warmth.chat.look', 'warmth.player', 'warmth.bubbles', 'warmth.ui.surface'];   // 後五個：算好的成品、聊天室自己的外觀、播放器、氣泡原稿（os/look-kit.js 套用時會一起換）、面板透明度與強調色（os/surface.js）
+    'warmth.os.skin', 'warmth.chat.look', 'warmth.player', 'warmth.bubbles', 'warmth.ui.surface', 'warmth.ui.parts'];   // 後六個：算好的成品、聊天室自己的外觀、播放器、氣泡原稿（os/look-kit.js 套用時會一起換）、面板透明度與強調色（os/surface.js）
   function snapshot(label) {
     var o = { at: Date.now(), label: label, keys: {} }, n = 0;
     SNAP_KEYS.forEach(function (k) { var v = lsGet(k); o.keys[k] = v; n += v ? v.length : 0; });
@@ -268,7 +268,8 @@
   // ---------- 把「現在的樣子」做成可以上傳的內容 ----------
   function currentTheme() {
     var tok = parse(lsGet('warmth.tokens'), null), th = lsGet('warmth.theme') || '';
-    if (!tok || typeof tok !== 'object') tok = { tpl: TPL.indexOf(th) >= 0 ? th : 'star-glass' };
+    if (tok && typeof tok === 'object') tok = window.YWLook.shareTok(tok);
+    if (!tok || typeof tok !== 'object') tok = TPL.indexOf(th) >= 0 ? { tpl: th } : window.YWLook.shareTok(window.YWLook.fromTpl('warmth'));   // 沒套過主題：分享的就是原本的霧白，不是星夜玻璃
     var o = { schema: 'warmth.theme', schemaVersion: 1, name: '我的主題', base: TPL.indexOf(tok.tpl) >= 0 ? tok.tpl : 'star-glass', tokens: tok };
     var tone = lsGet('warmth.ui.tone') || 'mist'; if (TONES.indexOf(tone) >= 0) o.tone = tone;
     var w = currentWallpaper(); if (w && w.type === 'gradient') o.wallpaper = { type: 'gradient', colors: w.colors, angle: w.angle };

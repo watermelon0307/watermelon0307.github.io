@@ -5,6 +5,7 @@
  *   bub.all       ＝ 氣泡實驗室套給「所有聊天」的那一套；off: true ＝ 先收著（選了角色固定主題時），改回來就恢復
  * 誰說了算（前面的優先）：
  *   這位自己的 bub → 介面工作室「專屬設定」（warmth.os.skin 的 who）→ 角色固定主題／大正通信帖 → bub.all → 介面工作室給大家的氣泡 → 快速美化給大家的
+ * 造型（郵票、撕紙、雲朵……）：b.shape／成品的 shape，快速美化是 shape: 's_<代號>'；輪廓與裝飾在 os/bubble-shapes.css，有人用到才載。
  * 畫法：在 .cr-room 加 class，顏色放在一條 CSS 規則的變數裡（os/chat-look.css），二十四種排版與角色主題都蓋得過；不在每則訊息上加東西。
  */
 (function () {
@@ -12,6 +13,8 @@
   var W = window.WOS, SKIN = 'warmth.os.skin';
   if (!W || !W.adapt || window.YWChatLook) return;
   var CT_DARK = /\bct-(velvet|trial|film|metro)\b/, PHOTO = { curtain: 1, snow: 1, street: 1, grove: 1, chapel: 1, tide: 1 }, TAILS = { dot: 1, sharp: 1, corner: 1, beak: 1 };
+  // 造型 → 種類：1＝有自己的輪廓（氣泡原本的底收起來）、0＝照氣泡原本的方框再加線條裝飾；後面是可以配的尾巴。跟 os/bubble-shapes.js 同一份（tools/look-test 會對）
+  var SHAPE = { pill: '0 dot sharp', leaf: '0 dot sharp', pillow: '1 dot', bevel: '1 dot', frame: '0 dot', stamp: '1', torn: '1', sticky: '1', stitch: '0 dot sharp', coupon: '0', lace: '1', tag: '1', sketch: '0 dot', misprint: '1', double: '0 dot', comic: '1', pixel: '1', ticket: '1', film: '1', window: '0', cloud: '1', drop: '0', jelly: '0 dot sharp', ribbon: '0', star: '0', ears: '0' };
 
   function json(k) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } }
   var skinRaw = '', skinVal = null;
@@ -51,6 +54,7 @@
     r = recOf(L, 'all');
     if (r && r.s) return { kind: 's', s: r.s, from: 'all' };
     if (k && k.chat && k.chat.active && k.chat.own) return { kind: 's', s: { l: k.chat }, from: 'all' };
+    if (L && qShape(L.shape)) return { kind: 'q', q: { shape: L.shape, mine: L.mine, theirs: L.theirs, pkM: L.pkM, pkT: L.pkT }, from: 'all' };   // 快速美化給大家的造型
     return null;
   }
 
@@ -65,6 +69,24 @@
     Object.keys(vars).forEach(function (k) { if (!/url\s*\(|image|src\s*\(|[<>\\"'@;{}]/i.test(String(vars[k]))) st.setProperty('--ob-' + k, String(vars[k])); });
     last = key;
   }
+  // 造型的樣式：第一次用到才載，載好再畫一次（那之前先是一般的圓角）
+  var shapeCss = 0;
+  function needShapes(inst) {
+    var l = document.getElementById('bsh-css'); if (l && l.sheet) return true;
+    if (!l) { l = document.createElement('link'); l.id = 'bsh-css'; l.rel = 'stylesheet'; l.href = 'bubble-shapes.css'; l.onerror = function () { l.remove(); shapeCss = 0; }; document.head.appendChild(l); shapeCss = 0; }
+    if (inst && !shapeCss) { shapeCss = 1; l.addEventListener('load', function () { l.dataset.ok = '1'; try { inst.setState({}); } catch (e) { /* 還沒掛上 */ } }); }
+    return false;
+  }
+  function shapeCls(id, tail, line, inst) {
+    if (!has(SHAPE, id) || !needShapes(inst)) return '';
+    var d = SHAPE[id].split(' ');
+    return ' ob-s ob-s-' + id + (d[0] === '1' ? ' ob-sk' : '') + (line ? ' ob-sl' : '') + (d.indexOf(tail) > 0 ? ' ob-st-' + tail : '');
+  }
+  function qShape(v) { return /^s_/.test(v || '') && (has(SHAPE, v.slice(2)) || v === 's_round') ? v.slice(2) : ''; }
+  function anyShape(L) {
+    var k = skin(), used = function (s) { return !!s && has(SHAPE, s.shape); }, B = (L && L.bub) || {};
+    return !!qShape(L && L.shape) || Object.keys(B).some(function (w) { var r = B[w] || {}; return (r.q && qShape(r.q.shape)) || (r.s && used(r.s.l)); }) || !!k && (used(k.chat) || Object.keys(k.who || {}).some(function (w) { return used(k.who[w]); }));
+  }
   function sh(v) { return !v || v === 'none' ? '0 0 #0000' : v; }
 
   function paint(inst, v, who) {
@@ -76,9 +98,10 @@
       var big = Math.max(2, Math.min(28, +c.r || 18)), sm = Math.max(2, Math.min(28, +c.cr || 6)), tail = TAILS[c.tail] ? c.tail : 'none', pad = Math.max(5, Math.min(18, +c.pad || 10));
       rule({ tb: c.thBg, ti: c.thInk, ts: sh(c.thSh), tl: c.thOl && c.thOl !== 'none' ? c.thOl : '0', tt: c.thTail || 'transparent', mb: c.miBg, mi: c.miInk, ms: sh(c.miSh), ml: c.miOl && c.miOl !== 'none' ? c.miOl : '0', mt: c.miTail || 'transparent',
         r: big + 'px', c: (tail === 'corner' || tail === 'sharp' ? Math.min(big, 8) : sm) + 'px', e: (tail === 'corner' ? 5 : tail === 'sharp' ? 3 : big) + 'px', pv: Math.round(pad * 0.9) + 'px', ph: Math.round(pad * 1.4) + 'px' });
-      cls = ' ob-on ob-m ob-t ob-r ob-p' + (tail === 'dot' || tail === 'sharp' ? ' ob-x-' + tail : '') + (o.from === 'all' ? ' ob-g' : '');
+      var sc = shapeCls(c.shape, tail, c.miBg === 'rgba(0,0,0,0)', inst);
+      cls = ' ob-on ob-m ob-t ob-r ob-p' + (sc ? sc : tail === 'dot' || tail === 'sharp' ? ' ob-x-' + tail : '') + (o.from === 'all' ? ' ob-g' : '');
     } else {
-      var q = o.q, sp = (inst.BSHAPE || []).filter(function (x) { return x[0] === q.shape; })[0] || inst.BSHAPE[0], shaped = sp[0] !== 'soft';
+      var q = o.q, lib = qShape(q.shape), sp = lib ? ['soft', '', 18, 18, ''] : (inst.BSHAPE || []).filter(function (x) { return x[0] === q.shape; })[0] || inst.BSHAPE[0], shaped = !!lib || sp[0] !== 'soft';
       var csId = (window.WCS && window.WCS.get()) || 'warmth', th = csId !== 'warmth' || !inst.THEMES[inst.state.theme] ? 'mist' : inst.state.theme;
       var t = inst.lookTheme(inst.THEMES[th], who, sp[0], { look: Object.assign({}, L, q), theme: th });
       if (q.theirs === 'frost' && ground(v, form) !== 'd') t.theirsText = t.text;   // 霧白是透明的白底，淺色背景上白字看不到
@@ -87,7 +110,7 @@
       var m = shaped || gs || gm || (q.mine && q.mine !== 'theme'), r = shaped || gs || gt || (q.theirs && q.theirs !== 'theme'), form2 = shaped || (gs && csId === 'warmth');
       if (!shaped && csId !== 'warmth') { if ((q.mine || 'theme') === 'theme') m = false; if ((q.theirs || 'theme') === 'theme') r = false; }   // 排版自己的規則就會畫
       rule({ tb: t.theirs, ti: t.theirsText, ts: sh(t.theirsSh), tl: t.theirsBd, tt: t.theirsTail, mb: t.mine, mi: t.mineText, ms: sh(t.mineSh), ml: t.mineBd, mt: t.mineTail, r: sp[2] + 'px', c: sp[3] + 'px', e: sp[2] + 'px' });
-      cls = ' ob-on' + (m ? ' ob-m' : '') + (r ? ' ob-t' : '') + (form2 ? ' ob-r' + (sp[4] === 'leaf' ? ' ob-leaf' : sp[4] === 'tail' ? ' ob-x-beak' : '') : '') + (shaped ? '' : ' ob-def');
+      cls = ' ob-on' + (m ? ' ob-m' : '') + (r ? ' ob-t' : '') + (form2 ? ' ob-r' + (sp[4] === 'leaf' ? ' ob-leaf' : sp[4] === 'tail' ? ' ob-x-beak' : '') : '') + (shaped ? '' : ' ob-def') + (lib ? shapeCls(lib, '', false, inst) : '') + (o.from === 'all' ? ' ob-g' : '');
     }
     return cls;
   }
@@ -95,6 +118,7 @@
   W.adapt('Main', function (inst) {
     if (!inst || typeof inst.renderVals !== 'function') return;
     var prev = inst.renderVals;
+    try { if (anyShape(inst.state && inst.state.look)) needShapes(inst); } catch (e) { /* 略過 */ }
     inst.renderVals = function () {
       var v = prev.apply(this, arguments);
       try {
@@ -113,7 +137,7 @@
   });
 
   window.YWChatLook = {
-    resolve: resolve, whoSkin: whoSkin, skin: skin,
+    shapes: SHAPE, qShape: qShape, resolve: resolve, whoSkin: whoSkin, skin: skin,
     /** 這位有沒有自己的氣泡／背景（不含收起來的） */
     own: function (L, who) {
       var w = whoSkin(who), wl = (L && L.wall || {})[who];
