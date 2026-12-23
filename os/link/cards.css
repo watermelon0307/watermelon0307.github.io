@@ -1,0 +1,4 @@
+/* 聊天裡的卡片：同一家的尺寸。.lk-c＝標準外框；各家自己的類別在下面一起對齊（寬、圓角、內距、標題、頁尾、按鈕）。 */
+#lkroot { --lkc-w: 240px; --lkc-r: 18px; --lkc-p: 14px; }
+#lkroot .lk-c { display: grid; align-content: start; width: var(--lkc-w); max-width: 100%; padding: var(--lkc-p); border: 0; border-radius: var(--lkc-r); background: var(--solid); box-shadow: var(--edge), var(--shadow); color: var(--ink); text-align: left; }
+#lkroot .lk-c > b { font: 600 16px/1.45 var(--serif); overflow-wrap: anywhere; } #lkroot .lk-c.gone { opacity: .62; box-shadow: var(--edge); } #lkroot .lk-c:disabled { cursor: default; }

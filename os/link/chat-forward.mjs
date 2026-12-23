@@ -43,6 +43,7 @@ export default function (X) {
     const items = [['轉發', 'forward', go(false)], ['合併轉發', 'layers', go(true)],
       ['收藏', 'star', async () => { const ids = chosen(C).map((m) => m.id); try { await rpc('favorite', { p_ids: ids }); X.toast('已收藏 ' + ids.length + ' 則'); X.reloadMine(C); stop(C); } catch (e) { X.fail(e); } }],
       ['複製', 'copy', () => { const t = chosen(C).filter((m) => m.body && ['text', 'bot', 'voice'].includes(m.kind)).map((m) => (m.kind === 'bot' ? m.meta.name : X.memName(m.sender)) + '：' + m.body).join('\n'); if (!t) return X.toast('選到的訊息沒有文字'); X.copyText(t); stop(C); }]];
+    if (X.shotOf) items.push(['長圖', 'image', () => { const ms = chosen(C); stop(C); X.shotOf(C, ms); }]);
     C.pickBar.replaceChildren(...items.map(([label, ic, fn]) => h('button', { disabled: !n, onclick: fn }, icon(ic, 22), h('span', label))));
   }
   X.onBack(() => { if (!S.chat?.picking) return null; stop(S.chat); return true; });

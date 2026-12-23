@@ -45,7 +45,6 @@
 .lk-col > .lk-quote { position: relative; } #lkroot .lk-quote { overflow: clip; overflow-clip-margin: 8px; } .lk-quote::after { content: ""; position: absolute; inset: -7px 0; height: 44px; }
 #lkroot .lkc-redo { margin-left: 4px; min-height: 44px; margin-block: -12px; padding: 0 6px; font-size: 12px; font-weight: 600; color: var(--sel); }
 .lk-sys:has(> .lkc-redo) { display: flex; align-items: center; justify-content: center; }
-.lkc-tr { display: block; margin-top: 7px; padding-top: 7px; font-size: 13.5px; line-height: 1.55; opacity: .82; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 #lkroot .lk-bub.lkc-voice { padding: 4px 6px; min-width: 210px; } .lkc-voice > div { background: none !important; color: inherit !important; padding: 0 8px 0 0 !important; --i: 19px; } .lkc-voice > div span { color: inherit !important; }
 .lkc-voice .so-ib { color: inherit; width: 40px; height: 40px; } .lkc-voice p { margin: 2px 8px 6px; padding-top: 7px; font-size: 14px; line-height: 1.6; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); }
 
@@ -74,7 +73,7 @@ html[data-chat-style="pixel"] .gkr.cr-room .stkbtn.lkc-quick { --pi: url("data:i
 .lkc-pickhead b { flex: 1; text-align: center; font: 700 17px/1.4 var(--serif); letter-spacing: .04em; }
 #lkroot .lkc-pickhead .so-tb { width: 60px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--sel); text-align: center; }
 .lkc-picking :is(.lk-comp, .lk-strip, .lkc-later, .lk-direct, .lkc-note) { display: none !important; }
-.lkc-pickbar { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 12px calc(env(safe-area-inset-bottom, 0px) + 22px); background: var(--solid); box-shadow: inset 0 1px 0 var(--line); }
+.lkc-pickbar { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px 12px calc(env(safe-area-inset-bottom, 0px) + 22px); background: var(--solid); box-shadow: inset 0 1px 0 var(--line); }
 #lkroot .lkc-pickbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 58px; font-size: 12.5px; text-align: center; color: var(--ink); } .lkc-pickbar .so-i { color: var(--ink2); } .lkc-pickbar button:disabled { opacity: .4; }
 .lkc-picking .lk-msg { position: relative; padding-left: 36px; } .lkc-picking .lk-msg * { pointer-events: none; }
 .lkc-check { position: absolute; left: 4px; top: 8px; } .lkc-check.no { visibility: hidden; }

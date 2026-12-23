@@ -1,0 +1,35 @@
+/* 一則訊息的內文：排版、收起、譯文、排版工具（rich*.mjs）。類別以 lkr- 開頭。 */
+.lk-bub .lkr-t.md { white-space: normal; } .lk-bub > .lkr-t { display: block; min-width: 0; }
+.lkr-a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); word-break: break-all; }
+.lk-msg:has(.md-tbl, .md-code, .md-math) .lk-col { max-width: 86%; }
+.lk-bub .md.chat { --md-ink2: currentColor; --md-ink3: currentColor; --md-line: color-mix(in srgb, currentColor 20%, transparent); --md-hair: var(--md-line); --md-link: currentColor; }
+.lk-bub .md.chat del { opacity: .7; } .lk-bub .md.chat .md-code { border-radius: 12px; }
+#lkroot .lk-bub .md-code button { min-height: 44px; margin-block: -6px; }
+.lk-bub.lkr-cut > .lkr-t { max-height: 294px; overflow: hidden; -webkit-mask-image: linear-gradient(#000 calc(100% - 56px), transparent); mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }
+#lkroot .lkr-more { display: block; width: 100%; min-height: 44px; margin: 0 0 -9px; font-size: 13.5px; font-weight: 600; text-align: left; color: inherit; }
+
+/* 譯文 */
+.lk-bub > .lkc-tr { display: block; margin-top: 8px; padding-top: 7px; border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent); opacity: 1; }
+.lkc-tr > p { margin: 0; font-size: 14px; line-height: 1.6; white-space: pre-wrap; opacity: .86; }
+#lkroot .lkc-tr > button { position: relative; display: inline-flex; align-items: center; gap: 3px; min-height: 26px; margin-bottom: -4px; font-size: 11.5px; line-height: 1.4; color: inherit; opacity: .72; } #lkroot .lkc-tr > button::after { content: ""; position: absolute; inset: -8px -14px -10px; }
+
+/* 排版工具 */
+.lkr-bar { flex: none; background: var(--solid); box-shadow: inset 0 1px 0 var(--line); } .lkr-bar + .lk-comp { box-shadow: none; }
+.lkr-tools { display: flex; align-items: center; height: 48px; padding: 0 6px 0 0; }
+.lkr-tools > .row { flex: 1; min-width: 0; display: flex; overflow-x: auto; padding-left: 10px; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); } .lkr-tools > .row::-webkit-scrollbar { display: none; } .lkr-tools > .row::after { content: ""; flex: none; width: 20px; }
+#lkroot .lkr-tools button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; color: var(--ink2); }
+#lkroot .lkr-tools .lkr-eye { width: auto; padding: 0 12px; font-size: 14px; font-weight: 600; color: var(--sel); } #lkroot .lkr-tools .lkr-eye[aria-pressed="true"] { background: var(--acc-soft); height: 34px; border-radius: 17px; position: relative; } .lkr-eye::after { content: ""; position: absolute; inset: -5px 0; }
+#lkroot .lkr-tools .x { color: var(--ink3); }
+.lkr-see { max-height: 34vh; overflow-y: auto; padding: 14px 14px 10px; background: var(--wk-bg0, var(--surface2)); box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); } .lkr-see > p { margin: 6px 0 8px; text-align: center; font-size: 13px; color: var(--ink2); } .lkr-see .lk-msg { margin-top: 0; }
+.lkr-grid { display: grid; grid-template-columns: repeat(var(--n), minmax(92px, 1fr)); overflow-x: auto; border-radius: 16px; background: var(--solid); box-shadow: inset 0 0 0 1px var(--line2, var(--line)); }
+.so .lkr-grid input { min-width: 0; height: 48px; padding: 0 12px; border: 0; border-radius: 0; background: none; font-size: 16px; color: var(--ink); box-shadow: inset -1px -1px 0 var(--line); } .so .lkr-grid input.top { font-weight: 600; background: var(--surface2); } .so .lkr-grid input:focus-visible { outline: 2px solid var(--wk-acc); outline-offset: -2px; border-radius: 8px; }
+.lkr-gridacts { display: flex; gap: 8px; margin-top: 14px; }
+.lkr-math { display: grid; place-items: center; min-height: 92px; margin-bottom: 14px; padding: 14px; overflow-x: auto; font-size: 20px; border-radius: 16px; background: var(--surface2); } .lkr-math.none { font-size: 13px; color: var(--ink3); }
+.lkr-chips { display: flex; gap: 8px; margin: 14px -20px 0; padding: 4px 20px; overflow-x: auto; scrollbar-width: none; } .lkr-chips::-webkit-scrollbar { display: none; }
+.lk-bub .md.chat pre code { background: none; }
+.lk-bub .md.chat .md-box > span { color: inherit; } .lk-bub .md.chat .md-task:not(.on) .md-box svg { visibility: hidden; } #lkroot .lk-bub .md.chat .md-box svg { width: .8em; height: .8em; stroke-width: 2.4; }
+#lkroot :is(.mx-rs, .mx-p) > svg { width: 100%; height: 100%; stroke-width: 1.1; }   /* link.css 把沒有 data-so 的圖都設成 20px，根號和大括號要跟著內容長 */
+
+/* 語音字幕 */
+#lkroot .lkc-voice .lkr-say { margin: 2px 9px 7px; } .lkr-say[hidden] { display: none; } .lkr-say.cues > span { display: block; transition: opacity .25s; } .lkr-say.cues.run > span { opacity: .46; } .lkr-say.cues.run > .on { opacity: 1; }
+.lkr-hearing > div { width: 280px; } .lkr-hear { min-height: 46px; margin: 14px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } .lkr-hint { margin: 10px 2px 0; font-size: 13px; color: var(--ink2); } .lkr-hearing { display: grid; justify-items: center; margin-bottom: 16px; }
