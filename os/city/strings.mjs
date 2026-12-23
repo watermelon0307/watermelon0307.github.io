@@ -321,6 +321,15 @@ const rows=`
 請先抵達指定地點。|请先抵达指定地点。|先に指定の場所へ移動してください。|지정된 장소로 먼저 이동하세요.|Reach the marked place first.
 場次已更新，請重新選擇。|场次已更新，请重新选择。|状況が変わりました。もう一度選んでください。|현황이 변경되었어요. 다시 선택하세요.|The outing has changed. Choose again.
 你已入場，請從原分頁離開，或等候四十秒。|你已入场，请从原标签页离开，或等候四十秒。|すでに参加中です。元のタブで退出するか40秒お待ちください。|이미 참여 중이에요. 기존 탭에서 나가거나 40초 기다리세요.|You're already in. Leave from your original tab or wait 40 seconds.
+同區可見|同区可见|同じエリア|같은 구역|In view
+全場上限|全场上限|全体の上限|전체 정원|Total limit
+同時入場人數|同时入场人数|同時参加人数|동시 입장 정원|Places
+最多 8 人|最多 8 人|最大8人|최대 8명|Up to 8
+最多 16 人|最多 16 人|最大16人|최대 16명|Up to 16
+十六個名額已滿，請等有人離場再試。|十六个名额已满，请等有人离场再试。|16人で満員です。空きが出たらお試しください。|16명이 모두 입장했어요. 빈자리가 생기면 다시 시도하세요.|All 16 places are taken. Try again when someone leaves.
+只有開場時已在群組的成員可以加入。|只有开场时已在群组的成员可以加入。|開始時点のグループメンバーだけが参加できます。|시작할 때 이미 그룹에 있던 사람만 참여할 수 있어요.|Only members already in the group at the start can join.
+海岸和列島共用名額。開場後無法更改上限。|海岸和列岛共用名额。开场后无法更改上限。|海岸と諸島の合計人数です。開始後に上限は変更できません。|해안과 섬의 정원을 합산해요. 시작한 후에는 바꿀 수 없어요.|The coast and islands share these places. You can’t change the limit after opening.
+十六人場需要新版餘溫。|十六人场需要新版餘溫。|16人での参加には最新版が必要です。|16인 모임에는 최신 버전이 필요해요.|Everyone needs an updated app to join a 16-person outing.
 本場已有八人。|本场已有八人。|8人が参加中で満員です。|8명이 모두 참여 중이에요.|All eight places are taken.
 需要至少一位可邀請的群友。|需要至少一位可邀请的群友。|招待できるメンバーが1人以上必要です。|초대할 수 있는 멤버가 한 명 이상 필요해요.|You need at least one eligible group member.
 已離場或同行已結束。|已离场或同行已结束。|退出したか、お出かけが終了しました。|퇴장했거나 동행이 끝났어요.|You left or the outing ended.

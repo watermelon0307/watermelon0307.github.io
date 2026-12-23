@@ -43,6 +43,7 @@ const code={
   LINK_COAST_OPEN:'場次已更新，請重新選擇。',
   LINK_COAST_SEAT:'你已入場，請從原分頁離開，或等候四十秒。',
   LINK_COAST_FULL:'本場已有八人。',
+  LINK_COAST_PARTY_FULL:'十六個名額已滿，請等有人離場再試。',
   LINK_COAST_EMPTY:'需要至少一位可邀請的群友。',
   LINK_COAST_GONE:'已離場或同行已結束。',
   LINK_COAST_ACCESS:'已離場或同行已結束。',
