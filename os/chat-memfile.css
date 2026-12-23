@@ -1,0 +1,31 @@
+/* 聊天室：記憶檔案的確認卡（os/chat-memfile.js；模板在 Main.dc.html 的 m.xMf 區塊）。顏色跟著聊天主題的變數走 */
+.xmf { align-self: flex-start; display: flex; flex-direction: column; gap: 10px; width: min(330px, calc(100% - 38px)); max-width: calc(100% - 38px); margin-left: 38px; padding: 14px 14px 12px; border-radius: 22px; box-sizing: border-box; }
+.xmf.xm-rise { animation: xl-rise .45s cubic-bezier(.18, 1.1, .32, 1) both; }
+.xmf-hd { display: flex; align-items: center; gap: 9px; }
+.xmf-hd > i { flex: none; width: 30px; height: 30px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+.xmf-hd b { min-width: 0; font-size: 14.5px; line-height: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.xmf p { margin: 0; }
+.xmf-why, .xmf-note { font-size: 12px; line-height: 17px; opacity: .78; }
+.xmf-old { padding: 8px 11px; border-radius: 12px; font-size: 12.5px; line-height: 18px; opacity: .72; text-decoration: line-through; text-decoration-thickness: 1px; overflow-wrap: anywhere; }
+.xmf-tx { padding: 11px 13px; border-radius: 14px; font-size: 15px; line-height: 23px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.xmf-tx b { display: block; margin-bottom: 1px; font-size: 12px; line-height: 17px; font-weight: 700; opacity: .75; }
+.xmf-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.xmf-tags span { padding: 3px 9px; border-radius: 10px; font-size: 11.5px; line-height: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.xmf-act { display: flex; gap: 8px; }
+.xmf-act button { flex: 1; min-width: 0; min-height: 42px; padding: 0 6px; border: 0; border-radius: 21px; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s, opacity .2s; }
+.xmf-act button.p { flex: 1.25; }
+.xmf-act button:active { transform: scale(.97); }
+.xmf button:focus-visible { outline: 2px solid #6F93E8; outline-offset: 2px; }
+.xmf-busy .xmf-act button { opacity: .55; cursor: default; }
+.xmf-see { align-self: flex-start; min-height: 40px; margin: -6px 0 -8px; padding: 0 2px; border: 0; background: none; color: inherit; font: inherit; font-size: 12.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.xmf-err { font-size: 12.5px; line-height: 18px; font-weight: 600; color: #C2384F; overflow-wrap: anywhere; }
+html.wk-night .xmf-err { color: #FFB4C0; }
+/* 沒有記：收成一行，不佔位置 */
+.xmf-no { gap: 4px; opacity: .72; }
+.xmf-no .xmf-tx { padding: 0 0 0 39px; background: none !important; font-size: 12.5px; line-height: 18px; }
+.xmf-no .xmf-hd > i { opacity: .6; }
+/* 抽屜裡的欄位 */
+.xmf-ta { display: block; min-height: 92px; resize: vertical; line-height: 1.55; }
+.xmf-q { margin: 0; padding: 10px 13px; border-radius: 14px; background: rgba(127, 150, 200, .14); font-size: 14px; line-height: 21px; overflow-wrap: anywhere; }
+.xmf-er { margin: 12px 4px 0; font-size: 13px; line-height: 19px; color: #FFB4C0; }
+@media (prefers-reduced-motion: reduce) { .xmf.xm-rise { animation: none !important; } .xmf-act button { transition: none; } }

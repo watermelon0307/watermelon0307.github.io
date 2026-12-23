@@ -401,6 +401,8 @@
     HALLS.forEach(function (x, i) {
       h += '<button class="mm-hall' + (x.v === 'art' || x.v === 'fav' ? ' wide' : '') + '" data-m="go" data-v="' + x.v + '"><svg class="g" viewBox="0 0 24 24">' + x.g + '</svg><span class="zh">' + esc(x.zh) + '</span><span class="meta">' + esc(metas[x.v]) + '</span></button>';
     });
+    // 記憶檔案（os/MemFile.html）：不是 TA 記的，是你一條一條寫、一條一條決定給誰看的
+    h += '<button class="mm-hall wide" data-m="memfile"><svg class="g" viewBox="0 0 24 24"><path d="M6 3.5h9l3.5 3.5v13.5H6zM14.5 3.5V7.5h4M9 11.5h6.5M9 15h4.5"/></svg><span class="zh">記憶檔案</span><span class="meta">你想讓 TA 知道的事，一條一條由你決定</span></button>';
     h += '</div>';
     if (S.pending.length) {
       h += '<div class="mm-secthead"><h2>等你同意才保存</h2></div><div class="mm-list">' + S.pending.slice(0, 3).map(card).join('') + '</div>';
@@ -1098,6 +1100,7 @@
     var periods = order.slice(S.periodPage*PAGE_SIZE,(S.periodPage+1)*PAGE_SIZE);
     if (!periods.includes(S.tlSel)) { S.tlSel=periods[0] || null; S.timePage=0; }
     var h = tabs() + head('04', 'Fragments of Time', '時光切片', '把相處的時間切成一格一格的膠卷：日、週、月、年，往回翻就能看到你們走過的路。');
+    h += '<button class="mm-revline" data-m="memsum"><span class="tx">選一段時間的聊天，整理成記憶（看過再存）</span>' + svg('<path d="M9 5l7 7-7 7"/>') + '</button>';
     h += '<div class="mm-tabs wk-cap-soft" data-wk-capsule="mm-tl" style="position:static;padding-top:16px">' + [['day', '日'], ['week', '週'], ['month', '月'], ['year', '年']].map(function (x) { return '<button class="mm-chip' + (S.tl === x[0] ? ' on' : '') + '" data-m="tl" data-v="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
     if (!order.length) return h + emptyBox();
     h += pager('period-page',S.periodPage,order.length,PAGE_SIZE,'日期');
@@ -1637,6 +1640,7 @@
       case 'next': step(1); return;
       case 'who': pickChar(); return;
       case 'pick-char': closeSheet(); setChar(S.chars.filter(function (c) { return c.id === id; })[0]); return;
+      case 'memfile': case 'memsum': window.WOS.go('MemFile.html#' + (a === 'memsum' ? 'sum&' : '') + 'c=' + encodeURIComponent(S.ch ? S.ch.id : '')); return;
       case 'go': if (v === 'art') { toGallery(); return; } if (v === 'fav') { window.WOS.go('Favorites.html'); return; } if (S.view === 'core') S.back = ['core']; go(v, false); return;
       case 'go-control': closeSheet(); go('control'); return;
       case 'star-page':
