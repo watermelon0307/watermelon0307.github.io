@@ -81,6 +81,7 @@
           }
           if (n.sig !== undefined) n.sig = s.show ? (s.deco ? s.deco + ' ' : '') + s.t : '';
           v.npc = n;
+          if ((c.rk || c.nick) && /^傳訊息給 .+…$/.test(v.ph || '')) v.ph = '傳訊息給 ' + name + '…';
         }
       } catch (e) { console.warn('[quick] 名字與簽名', e); }
       later();

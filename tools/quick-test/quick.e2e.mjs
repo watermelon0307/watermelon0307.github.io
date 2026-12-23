@@ -91,7 +91,8 @@ try {
   const go = async (x, y) => { b = await F.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(b.x + (x - b.x) * i / 6, b.y + (y - b.y) * i / 6); await page.mouse.up(); await sleep(500); };
   await go(3, 400); assert.match(await F.getAttribute('class'), /dock.*s-l/); assert.ok((await F.boundingBox()).x < 2); b = await F.boundingBox(); await page.mouse.click(b.x + 5, b.y + 30); await sleep(450); assert.match(await F.getAttribute('class'), /full/);
   await go(330, 300); b = await F.boundingBox(); assert.ok(b.x + b.width > 370, '放手貼到右邊'); await page.mouse.dblclick(b.x + 20, b.y + 20); await sleep(400); assert.equal(await page.locator('.yq-bal').count(), 1, '雙擊開小錢包'); await shut(page);
-  m = await r.chatWith(0); await m.focus('#draft'); await sleep(500); b = await F.boundingBox(); assert.ok(b.y < 300, '打字時讓開');
+  m = await r.chatWith(0); await sleep(500); await tap(m, '.cr-look'); await sleep(500); assert.equal(await F.isVisible(), false, '聊天裡開面板時浮球退開'); await shut(m); await until(() => F.isVisible(), '面板關掉浮球回來');
+  await m.focus('#draft'); await sleep(500); b = await F.boundingBox(); assert.ok(b.y < 300, '打字時讓開');
   await m.evaluate(() => document.activeElement.blur()); await go(200, 835); assert.equal(await F.count(), 0, '拖到底部收起來'); assert.equal(await page.evaluate(() => YWQuick.cfg().float.on), false);
   ok('Rainbow Float：餘額同步、三種狀態、貼邊、雙擊錢包、打字避讓、拖到底關掉');
 

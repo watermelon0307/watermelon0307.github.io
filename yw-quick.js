@@ -334,11 +334,19 @@
   }
   function bump(n) { if (!F || F.hidden || fc().priv || fc().disp === 'priv') return; var b = document.createElement('em'), r = F.getBoundingClientRect(); b.className = 'yq yq-bump' + (n > 0 ? ' in' : ''); b.textContent = (n > 0 ? '+' : '−') + Q.num(Math.abs(n)); b.style.left = Math.min(innerWidth - 90, Math.max(8, r.left + r.width / 2 - 30)) + 'px'; b.style.top = r.top - 6 + 'px'; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 1900); }
   function visible() { var f = fc(), c = H.classList; return f.on && !(f.full && (document.fullscreenElement || c.contains('wos-dreaming') || /^(Stage|Abyss|Vapor|Dream|Isles)$/.test(OS().current || ''))) && (f.pages || onChat()) && !document.querySelector('.call, #wos-lock'); }
+  /** 頁面裡有面板或確認視窗開著：浮球先退開，不壓在上面 */
+  function covered() {
+    return Array.prototype.some.call(document.querySelectorAll('iframe'), function (f) {
+      try { return f.getClientRects().length && Array.prototype.some.call(f.contentDocument.querySelectorAll('.yq-s.in, .xm-sheet.in, [aria-modal="true"]'), function (n) { return n.getClientRects().length && f.contentWindow.getComputedStyle(n).visibility !== 'hidden' && !n.closest('[aria-hidden="true"]'); }); } catch (e) { return false; }
+    });
+  }
+  function soon() { if (F) { setTimeout(check, 60); setTimeout(check, 420); } }
   function check() {
     if (!fc().on) { if (F) { F.remove(); F = null; } clearInterval(tick); tick = 0; return; }
     if (!F) make();
     if (posK !== pk()) { posK = pk(); pos = getPos(); st = pos.m || 'full'; draw(); }
     var v = visible(); if (F.hidden === v) { F.hidden = !v; if (v) draw(); }
+    F.toggleAttribute('data-tuck', covered());
   }
   function make() {
     pos = getPos(); posK = pk(); st = pos.m || 'full';
@@ -392,7 +400,7 @@
   function hook(fr) {
     try {
       var d = fr.contentDocument; if (!d || d.__yqk) return; d.__yqk = 1;
-      d.addEventListener('keydown', onKey, true); d.addEventListener('focusin', focusCheck); d.addEventListener('focusout', focusCheck);
+      d.addEventListener('keydown', onKey, true); d.addEventListener('pointerup', soon); d.addEventListener('click', soon); d.addEventListener('keyup', soon); d.addEventListener('focusin', focusCheck); d.addEventListener('focusout', focusCheck);
     } catch (e) { /* 別的來源的頁面 */ }
   }
   document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IFRAME') { hook(e.target); if (F) check(); } }, true);
