@@ -45228,7 +45228,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   const ywMn = ywMinorCheck(e, t);
   const ywFlowCmd = xm2?.composer && a.type==="direct" && !r && !ywMn && !n && !tc2 && !wh2 && !xm2.fwd && !xm2.more && i==="text" &&
     /^\/(?:工作流|執行流程|建立流程)\s+\S/.test(t) && typeof globalThis.YWMcpAgent?.runFlow==="function";
-  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...ywFlowCmd ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {}, ...xm2?.more ?? {} }, ywPk = n && xm2?.batch?.length ? xm2.batch : null, ywGrp = ywPk && ywPk.length > 1 ? { id: Ze("g_"), n: ywPk.length } : null, ywPm = (x, k) => ({ ...x.ocr ? { ocr: x.ocr } : {}, ...x.video ? { video: x.video } : {}, ...x.album ? { album: x.album } : {}, ...ywGrp ? { grp: { id: ywGrp.id, i: k + 1, n: ywGrp.n } } : {} });
+  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...ywFlowCmd ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {}, ...xm2?.call ? ywGcMeta(e, xm2.call) : {}, ...xm2?.more ?? {} }, ywPk = n && xm2?.batch?.length ? xm2.batch : null, ywGrp = ywPk && ywPk.length > 1 ? { id: Ze("g_"), n: ywPk.length } : null, ywPm = (x, k) => ({ ...x.ocr ? { ocr: x.ocr } : {}, ...x.video ? { video: x.video } : {}, ...x.album ? { album: x.album } : {}, ...ywGrp ? { grp: { id: ywGrp.id, i: k + 1, n: ywGrp.n } } : {} });
   // 一次傳好幾張：前面幾張各自成一則，最後一張帶著說的話、引用和操作編號；下面只跑一次回覆
   const ywPre = ywPk ? ywPk.slice(0, -1).map((x, k) => Et(e, { conversationId: A, sender: "user", content: x.url, kind: "image", meta: ywPm(x, k) })) : [];
   const C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...ywPk ? ywPm(ywPk.at(-1), ywPk.length - 1) : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: xm2?.body ?? t.slice(0, 4e3), kind: i, meta: I });
@@ -45236,7 +45236,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   if (a.type === "group") {
     if (xm2?.fwdMore && !r) return C;   // 合併轉發分成好幾張：等最後一張到了再回
     if (r) for (const m of a.members) await T3(e, m, "", { crisis: true }).catch((p) => console.error("[emotion]", p));
-    return bQ(e, a, null, {sourceId:C.id}).catch((m) => console.error("[group]", m)), C;
+    return bQ(e, a, null, {sourceId:C.id,call:xm2?.call}).catch((m) => console.error("[group]", m)), C;
   }
   const B = zA(e.db, a.members[0]);
   if (!B) return C;
@@ -46054,6 +46054,12 @@ ${o10.join("\n")}` : "";
 }
 function ywPick(e, A, actors, text, roster, mode, options) {
   const cfg=A.settings||{}, tuning=e.data.tuning.group;
+  if (options.call) return options.callRules.pick({call:options.call,cfg,actors,text,roster,history:options.history,retryIds:options.retryIds,
+    // 群通話（os/group-call.mjs）：導演排的順序、點名與「先不說話」
+    prior:options.turnId?e.db.get("SELECT sender FROM messages WHERE turn_id=? AND sender NOT IN ('system','user') ORDER BY created_at LIMIT 1",options.turnId)?.sender||"":undefined,
+    advance:k=>ywConvSet(e,A.id,{turnIdx:k}),
+    choose:(list,said,max)=>ONA(list.map(m=>({id:m.id,name:m.name,humor:m.data.personality.humor,candor:m.data.personality.candor,
+      clingy:m.data.personality.clingy})),said,max,e.rand).map(x=>list.find(m=>m.id===x.id))});
   const active = actors.filter(x=>!(Array.isArray(cfg.muted)&&cfg.muted.includes(x.id)));
   if (!active.length) return [];
   const max = mode === "shared" ? tuning.maxResponders : Math.min(5,tuning.maxLines);
@@ -46092,6 +46098,8 @@ function ywPick(e, A, actors, text, roster, mode, options) {
 }
 
 const ywGroupQueues=new WeakMap();
+// 群通話裡的每一句：標上是哪一通；「記住你說過的話」關著時不納入記憶（和一對一通話同一個開關）
+const ywGcMeta=(e,call)=>({gcall:call.id,...globalThis.localStorage?.getItem("yw_call_memory")==="off"?{noMem:+e.now()}:{}});
 // 聯機群只讀角色卡的公開人設和性格強弱。私人稱呼、關係與說話範例
 // 必須由邀請者在本群的角色卡中選擇後，才可當作群聊的補充。
 function ywGuestTone(data) {
@@ -46808,14 +46816,17 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   const history=ywSealCut(A,ta(e.db,A.id,options.historyBefore??(seed?seed.created_at+1:null),plan.history))
     .filter(m=>m.sender!=="system"&&!["tool","system","thinking"].includes(m.kind)&&!m.meta?.visit&&!m.meta?.recalled);
   const lastUser=[...history].reverse().find(m=>m.sender==="user");
-  const text=lastUser?.content||"",crisis=!!lastUser?.meta?.crisis&&!options.directorNote;
   const engine=await import("./os/group-turns.mjs");
+  const call=options.call||null,callRules=call?await import("./os/group-call.mjs"):null;
   if(signal.aborted||owner!==ywSessionOwner())return [];
+  if(call)options={...options,callRules,history};
+  const callCrisis=call?callRules.crisisIn(e,A.id,call.id):"";
+  const text=lastUser?.content||"",crisis=!!(callCrisis||lastUser?.meta?.crisis)&&!options.directorNote;
   const roster=engine.roster(listed,cfg.nicknames,user);
   const {mode,limit}=engine.strategy(cfg,provider,options.opening||options.directorNote||crisis);
   const picks=ywPick(e,A,actors,text,roster,mode,options);
   if(!picks.length)return [];
-  const strict=options.opening||options.retryIds||(!options.directorNote&&(["mention","turns"].includes(cfg.speakMode)||/[@＠]/.test(text)));
+  const strict=!!call||options.opening||options.retryIds||(!options.directorNote&&(["mention","turns"].includes(cfg.speakMode)||/[@＠]/.test(text)));
   const members=mode==="shared"&&!strict?actors.filter(m=>!(Array.isArray(cfg.muted)&&cfg.muted.includes(m.id))&&
     (picks.includes(m)||!(Array.isArray(cfg.quietMembers)&&cfg.quietMembers.includes(m.id)))):picks;
   const audience=engine.sharedHistory(A,members.map(m=>m.id));
@@ -46896,8 +46907,9 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
   const group=ywGI(audience,actors,user,e.db,engine,naturalText),transcript=ywGroupTranscript(e,audience,visible,user,roster);
   const scene=cfg.chapterId?e.data.story.chapters.find(ch=>ch.id===cfg.chapterId)?.scene:null;
   const clock=`【情境】現在是 ${Ye(when)}（${SJ[when.getDay()]}）${String(when.getHours()).padStart(2,"0")}:${String(when.getMinutes()).padStart(2,"0")}${scene?`\n【故事場景】${scene}`:""}`;
-  const safety=crisis&&lastUser===visibleUser?`\n${ywCrisisNote(lastUser.meta.crisisKind)}\n（成員要放下玩笑，認真回應。）`:"";
-  const style={face:"自然對話，可用括號簡短描述動作。",novel:"以連續的小說段落描寫場景、感受及動作。",long:"充分交代原因與細節，依完整語意自然分段。"}[cfg.mode]||"簡潔自然的群組對話，一次表達一個重點。";
+  const safety=callCrisis?`\n${ywCrCall(callCrisis)}\n（只由一位成員問重點，其他人簡短陪著，都要放下玩笑。）`:
+    crisis&&lastUser===visibleUser?`\n${ywCrisisNote(lastUser.meta.crisisKind)}\n（成員要放下玩笑，認真回應。）`:"";
+  const style=call?callRules.STYLE:{face:"自然對話，可用括號簡短描述動作。",novel:"以連續的小說段落描寫場景、感受及動作。",long:"充分交代原因與細節，依完整語意自然分段。"}[cfg.mode]||"簡潔自然的群組對話，一次表達一個重點。";
   const budget=TpA(tuning.personaBudgetChars,tuning.personaMaxChars,mode==="shared"?members.length:1);
   const state=new Map(), globalRules=new Set();
   const completed=new Set();
@@ -46944,6 +46956,8 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
     const instruction=mode!=="shared"||strict?`本次只能由 ${names} 發言，不可扮演任何其他成員。`:
       `主要由 ${names} 回應。其他列有角色設定的成員可以自然接話。`;
     const cues=selected.map(m=>ywGroupVoice(state.get(m.id).role,roster.label(m.id),user,crisis)).filter(Boolean);
+    if(call)return [...cues,instruction,callRules.note({call,user,crisis,names:selected.map(m=>roster.label(m.id)),
+      first:!history.some(m=>m.meta?.gcall===call.id),cut:visible.some(m=>m.meta?.gcall===call.id&&m.meta.cut)})].join("\n");
     return [...cues,instruction+(cfg.speakMode==="story"?" 兼顧情節推進，場景與動作用括號表示。":"")].join("\n");
   };
   const request=async (cast,index,jobSignal)=>{
@@ -46954,7 +46968,7 @@ async function ywGroupTurn(e,A,options,ctrl,owner){
     const selected=mode==="shared"?picks.filter(m=>allowed.has(m.id)):live;
     if(!selected.length)return;
     const personal=live.map(m=>state.get(m.id)),names=live.map(m=>roster.label(m.id));
-    const cap=options.opening?1:mode==="shared"?tuning.maxLines:Math.floor(tuning.maxLines/picks.length)+(index<tuning.maxLines%picks.length?1:0);
+    const cap=options.opening?1:call?selected.length:mode==="shared"?tuning.maxLines:Math.floor(tuning.maxLines/picks.length)+(index<tuning.maxLines%picks.length?1:0);
     const system=`你在扮演群組聊天成員。群組名稱：「${A.title}」。成員：${actors.map(m=>roster.label(m.id)).join("、")}，以及使用者（${user}）。${group}
 
 ## 成員設定
@@ -46977,21 +46991,23 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
     world?.apply(prompt);
     const last={};
     let lines=0,truncated=false,ended=false;
+    const spoke=new Set();
     const buffer=engine.lines((raw,partial)=>{
-      if(!raw.trim())return;
+      if(!raw.trim()||call&&(signal.aborted||jobSignal.aborted))return;
       const sub=ywNL.gl(e,last,raw,pa);
       if(sub){if(current(last.last?.sid))sub();return;}
       const parsed=roster.parse(raw,allowed);
       last.last=null;
       if(!parsed||lines>=cap||lineCount>=tuning.maxLines||!current(parsed.id))return;
       const {id}=parsed;
+      if(call&&spoke.has(id))return;   // 通話一輪每人一句
       const s=ywNL.cut(parsed.text,{ctx:e,sender:id});
       const value=ywPMFix(state.get(id)?.style,rf(s.text)).trim();
       if(!value||seen(id,value))return;
       const slot=ywNL.gk(last,id,s,value);
       const m=Et(e,{conversationId:A.id,sender:id,content:value,turnId:turn,variant,
-        meta:{...(s.sub?{sub:s.sub}:{}),...(partial?{partial:true}:{}),...(mode==="shared"?{}:{speakerOrder:mode})}});
-      slot.msg=m;messages.push(m);lines++;lineCount++;
+        meta:{...(s.sub?{sub:s.sub}:{}),...(partial?{partial:true}:{}),...(mode==="shared"?{}:{speakerOrder:mode}),...(call?ywGcMeta(e,call):{})}});
+      spoke.add(id);slot.msg=m;messages.push(m);lines++;lineCount++;
       if(options.opening&&cfg.speakMode==="turns")ywConvSet(e,A.id,{turnIdx:1});
     });
     for(const m of selected)setTyping(m.id,true);
@@ -47036,7 +47052,8 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
   if(signal.aborted)return messages;
   if(failures.length) {
     const error=failures[0].error;
-    const ids=mode==="shared"?null:jobs.flatMap((cast,j)=>completed.has(j)?[]:cast.map(m=>m.id)).filter(current);
+    const said=call?new Set([...(options.retained||[]),...messages].map(m=>m.sender)):null;
+    const ids=call?picks.map(m=>m.id).filter(id=>!said.has(id)&&current(id)):mode==="shared"?null:jobs.flatMap((cast,j)=>completed.has(j)?[]:cast.map(m=>m.id)).filter(current);
     if(ids&&!ids.length)return messages;
     const detail=error.groupFormat?{
       kind:error.truncated?"cut":"format",title:error.truncated?"群組回覆中斷":"模型沒有傳回可辨識的發言者",
@@ -47044,7 +47061,7 @@ ${note(selected)}${ywKinGrpEnd(actors)}`}];
     }:ywErrOf(error,{official:!!provider?.ywSrc?.official});
     const prefix=ids?ids.map(roster.label).join("、")+" · ":"";
     const meta={...ywErrMeta({...detail,title:prefix+detail.title},turn),
-      groupRetry:{ids,sourceId:sourceId||null,mode,directorNote:options.directorNote||null,
+      ...(call?{gcall:call.id}:{}),groupRetry:{ids,sourceId:sourceId||null,mode,directorNote:options.directorNote||null,...(call?{call}:{}),
         cast:JSON.stringify([A.members,cfg.joinedAt]),
         ...(options.opening?{opening:options.opening}:{})}};
     messages.push(Et(e,{conversationId:A.id,sender:"system",kind:"system",
@@ -47069,7 +47086,7 @@ function ywRetryGroup(e,turnId,messageId){
     return {status:409,error:"這一輪之後已有新訊息"};
   const retained=e.db.all("SELECT sender,content FROM messages WHERE turn_id=? AND variant=? AND deleted_at IS NULL AND sender!='system'",turnId,row.variant);
   bQ(e,conversation,null,{turnId,variant:row.variant,sourceId:retry.sourceId,retryCard:messageId,retained,
-    retryIds:retry.ids,directorNote:retry.directorNote,opening:retry.opening}).catch(err=>console.error("[群組重試]",err));
+    retryIds:retry.ids,directorNote:retry.directorNote,opening:retry.opening,call:retry.call}).catch(err=>console.error("[群組重試]",err));
   return {ok:true};
 }
 
@@ -56100,6 +56117,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (ywMute) E.text = ywVaNoText;
     if (ywFl) E.kind = "text", E.text = String(E.text ?? "").trim().slice(0, 4e3);
     if (!E.text?.trim() && !d && !ywFl) return c.json({ error: "空訊息" }, 400);
+    let ywGc;
+    if (E.call !== void 0) {
+      // 群通話：同一條送訊息的路，只多帶導演設定（os/group-call.mjs）
+      const cv = Xn(A.db, c.req.param("id"));
+      if (d || ywFl || ywFw || ywVa || cv?.type !== "group" || !(ywGc = (await import("./os/group-call.mjs")).callOf(E.call, cv.members))) return c.json({ error: "這通群通話的資料不對" }, 400);
+    }
     {
       const ywCv = Xn(A.db, c.req.param("id"));
       if (!ywCv) return c.json({error:"找不到對話"},404);
@@ -56136,7 +56159,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     // 存檔案要等：等的時候同一則可能已經由重送收下，或對話被刪掉
     const ywLate = ywFl && (ywPrior() || !Xn(A.db, c.req.param("id")) && c.json({ error: "找不到對話" }, 404));
     if (ywLate) return ywUpHeld(ywMore), ywUpSweep(A), ywLate;
-    return c.json(await nnA(A, c.req.param("id"), ywMute ? "" : (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), { fwd:ywFw?.meta, fwdMore:!!ywFw?.meta.part && ywFw.meta.part[0] < ywFw.meta.part[1], operationId:op, cid:ywCid, composer:true, batch:ywPx?.items, more:ywMore, body:ywFl ? ywFdContent(ywFl, E.text) : ywMute ? ywVaNoText : void 0 }));   // whisper：悄悄話（只影響 TA 這一次的回覆）
+    return c.json(await nnA(A, c.req.param("id"), ywMute ? "" : (E.text ?? "").trim(), E.kind ?? "text", d, f, d && typeof E.ocr == "string" ? E.ocr.trim() : "", ywTouchCtx(E.touch), ywWhOf(E.whisper), { fwd:ywFw?.meta, fwdMore:!!ywFw?.meta.part && ywFw.meta.part[0] < ywFw.meta.part[1], operationId:op, cid:ywCid, composer:true, batch:ywPx?.items, more:ywMore, call:ywGc, body:ywFl ? ywFdContent(ywFl, E.text) : ywMute ? ywVaNoText : void 0 }));   // whisper：悄悄話（只影響 TA 這一次的回覆）
   }), i.get("/api/chat-videos", (c) => c.json({
     // 哪些影片還有訊息在用（影片本體只在這台裝置，chat-pics.js 清理時對照；刪掉還能復原的也算）
     keys: A.db.all("SELECT DISTINCT json_extract(meta,'$.video.key') k FROM messages WHERE kind = 'image' AND json_valid(meta) AND json_extract(meta,'$.video.key') IS NOT NULL").map((r) => String(r.k))
@@ -56184,6 +56207,27 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       if (cv.type === "direct" && zA(A.db, cv.members[0])?.data.blocked) return c.json({ error: "你已經把 TA 拉黑了，解除拉黑後才能傳位置" }, 403);
     }
     return await ZSA(A, c.req.param("id"), E), c.json({ ok: true });
+  }), i.post("/api/conversations/:id/group-call/:act", async (c) => {
+    // 群通話：round 沒有新的話、請大家接著聊｜cut 使用者插話｜end 掛斷留卡（os/group-call.mjs）
+    const cv = Xn(A.db, c.req.param("id")), act = c.req.param("act"), body = await c.req.json().catch(() => null);
+    if (cv?.type !== "group") return c.json({ error: "找不到這個群組" }, 404);
+    const rules = await import("./os/group-call.mjs");
+    if (act === "round") {
+      const call = rules.callOf(body?.call, cv.members);
+      if (!call) return c.json({ error: "這通群通話的資料不對" }, 400);
+      if (ywGroupQueues.get(A)?.has(cv.id)) return c.json({ error: "大家還在說話" }, 409);
+      bQ(A, cv, null, { call: { ...call, auto: true } }).catch((x) => console.error("[group call]", x));
+      return c.json({ ok: true });
+    }
+    if (!rules.validId(body?.id)) return c.json({ error: "這通群通話的資料不對" }, 400);
+    if (act === "cut") return ywStopConversation(cv.id), c.json({ ok: true, ...rules.cut(A, cv.id, body.id, body, { pa, pY }) });
+    if (act === "end") return ywStopConversation(cv.id), c.json({ ok: true, ...rules.finish(A, cv, body.id, body, { Et, ea }) });
+    return c.json({ error: "not found" }, 404);
+  }), i.get("/api/conversations/:id/group-call/:call", async (c) => {
+    const cv = Xn(A.db, c.req.param("id")), id = c.req.param("call"), rules = await import("./os/group-call.mjs");
+    if (cv?.type !== "group" || !rules.validId(id)) return c.json({ error: "找不到這通電話" }, 404);
+    const kind = rules.crisisIn(A, cv.id, id);
+    return c.json({ lines: rules.transcript(A, cv.id, id), crisis: kind ? { kind, help: ywCrisisRes(kind) } : null });
   }), i.post("/api/turns/:id/retry-group", async c=>{
     const body=await c.req.json().catch(()=>null);
     if(typeof body?.messageId!=="string")return c.json({error:"請指定群組訊息"},400);
