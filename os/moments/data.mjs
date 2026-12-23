@@ -38,12 +38,18 @@ export async function recall() {
   S.me = old.me; await learn(old.people); if (S.ids.length) return;
   old.rows.forEach((m) => S.rows.set(m.id, m)); S.ids = old.rows.map((m) => m.id); S.badge = old.badge || S.badge; S.state = 'old'; tell();
 }
+// 讀到一半自己改了東西（發布、讚、留言、刪除）：回來的那一份是改之前的，放上去會把剛做的事蓋掉。改動都從 send 走，讀的人就知道要重讀
+let edits = 0; const doing = new Set();
+const send = (fn, args) => { edits++; const p = rpc(fn, args).finally(() => { doing.delete(p); edits++; }); doing.add(p); return p; };
+const settled = () => Promise.allSettled([...doing]);
 /** 最新的一頁。拿到的範圍裡少了的，就是被刪掉或不給看了 */
-export async function pull() {
+export async function pull(again = 0) {
   const me = uid(), known = await faces.known(); if (!pid()) await window.WarmthLink?.ready?.().catch(() => {});
+  const at = edits;
   try {
     const [r, st, b] = await Promise.all([rpc('moments', { p_known: known }), maybe(rpc('moment_stories', { p_known: known }), { list: [], people: {} }), maybe(rpc('moment_badge'), S.badge), maybe(rpc('moment_desk'), null).then((x) => { S.desk = x; }).catch(() => {})]);
-    if (me !== uid()) return; await learn(r.people); await learn(st.people);
+    if (me !== uid()) return; if ((at !== edits || doing.size) && !(again > 3)) { await settled(); return pull((+again || 0) + 1); }
+    await learn(r.people); await learn(st.people);
     const got = r.list.map(keep).map((m) => m.id), low = r.next ?? 0;
     const rest = r.next ? S.ids.filter((id) => id < low) : [];
     S.ids.filter((id) => !got.includes(id) && !rest.includes(id)).forEach((id) => S.rows.delete(id));
@@ -71,36 +77,36 @@ const page = async (r) => { await learn(r.people); return { ...r, list: r.list.m
 export const of = async (user, before) => page(await rpc('moments', { p_who: user, p_before: before ?? null, p_known: await faces.known() }));
 export const kept = async (before) => page(await rpc('moment_kept', { p_before: before ?? null, p_known: await faces.known() }));
 export const old = async (before) => { const r = await rpc('moment_old', { p_before: before ?? null }); await learn(r.people); return r; };
-export async function one(id, msg) { const r = await rpc('moment', { p_id: Number(id), p_msg: msg ?? null, p_known: await faces.known() }); await learn(r.people); const { people, ...m } = r; keep(m); tell(); return S.rows.get(m.id); }
+export async function one(id, msg, again) { const known = await faces.known(), at = edits, r = await rpc('moment', { p_id: Number(id), p_msg: msg ?? null, p_known: known }); if (at !== edits && !again) { await settled(); return one(id, msg, true); } await learn(r.people); const { people, ...m } = r; keep(m); tell(); return S.rows.get(m.id); }
 export async function notes(before) { const r = await rpc('moment_notes', { p_before: before ?? null, p_known: await faces.known() }); await learn(r.people); return r; }
 export async function views(id) { const r = await rpc('moment_views', { p_id: id, p_known: await faces.known() }); await learn(r.people); return r.list; }
-export async function read(feed, note) { if (note != null) S.badge = { ...S.badge, notes: 0 }; if (feed != null) S.badge = { ...S.badge, feed: null }; tell(); await maybe(rpc('moment_read', { p_feed: feed ?? null, p_note: note ?? null }), null).catch(() => {}); }
-export function seen(ids) { const fresh = S.stories.filter((x) => ids.includes(x.id) && !x.seen); if (!fresh.length) return; fresh.forEach((x) => { x.seen = true; }); S.badge = { ...S.badge, stories: S.stories.some((x) => !x.seen) }; tell(); rpc('moment_seen', { p_ids: fresh.map((x) => x.id) }).catch(() => {}); }
+export async function read(feed, note) { if (note != null) S.badge = { ...S.badge, notes: 0 }; if (feed != null) S.badge = { ...S.badge, feed: null }; tell(); await maybe(send('moment_read', { p_feed: feed ?? null, p_note: note ?? null }), null).catch(() => {}); }
+export function seen(ids) { const fresh = S.stories.filter((x) => ids.includes(x.id) && !x.seen); if (!fresh.length) return; fresh.forEach((x) => { x.seen = true; }); S.badge = { ...S.badge, stories: S.stories.some((x) => !x.seen) }; tell(); send('moment_seen', { p_ids: fresh.map((x) => x.id) }).catch(() => {}); }
 
 // ---------- 改變 ----------
 const both = (id, fn) => { const m = S.rows.get(id); if (m) S.rows.set(id, { ...m, ...fn(m) }); S.stories = S.stories.map((x) => (x.id === id ? { ...x, ...fn(x) } : x)); tell(); };
 export async function like(id, onNow) {
   const m = row(id); if (!m) return; const me = meId(), was = { liked: m.liked, likes: m.likes }, want = onNow ?? !m.liked;
   both(id, (x) => ({ liked: want, likes: want ? [...x.likes.filter((k) => k !== me), me] : x.likes.filter((k) => k !== me) }));
-  try { const r = await rpc('moment_like', { p_id: id, p_on: want }); both(id, () => ({ liked: r.liked, likes: r.likes })); } catch (e) { both(id, () => was); throw e; }
+  try { const r = await send('moment_like', { p_id: id, p_on: want }); both(id, () => ({ liked: r.liked, likes: r.likes })); } catch (e) { both(id, () => was); throw e; }
 }
 /** 留言。to＝回覆哪一則留言（編號） */
 export async function say(id, text, to) {
   const tmp = -Date.now(), src = row(id)?.comments.find((c) => c.id === to), key = uuid();
   both(id, (x) => ({ comments: [...x.comments, { id: tmp, by: meId(), to: src && src.by !== meId() ? src.by : undefined, text, at: new Date().toISOString(), wait: true }] }));
-  try { const c = await rpc('moment_say', { p_id: id, p_text: text, p_to: to ?? null, p_key: key }); both(id, (x) => ({ comments: x.comments.filter((y) => y.id !== c.id).map((y) => (y.id === tmp ? c : y)) })); return c; } catch (e) { both(id, (x) => ({ comments: x.comments.filter((y) => y.id !== tmp) })); throw e; }
+  try { const c = await send('moment_say', { p_id: id, p_text: text, p_to: to ?? null, p_key: key }); both(id, (x) => ({ comments: x.comments.filter((y) => y.id !== c.id).map((y) => (y.id === tmp ? c : y)) })); return c; } catch (e) { both(id, (x) => ({ comments: x.comments.filter((y) => y.id !== tmp) })); throw e; }
 }
-export async function unsay(id, comment) { const was = row(id)?.comments; both(id, (x) => ({ comments: x.comments.filter((y) => y.id !== comment) })); try { await rpc('moment_unsay', { p_comment: comment }); } catch (e) { if (was) both(id, () => ({ comments: was })); throw e; } }
-export async function keepIt(id, yes) { both(id, () => ({ kept: yes })); try { await rpc('moment_keep', { p_id: id, p_on: yes }); } catch (e) { both(id, () => ({ kept: !yes })); throw e; } }
+export async function unsay(id, comment) { const was = row(id)?.comments; both(id, (x) => ({ comments: x.comments.filter((y) => y.id !== comment) })); try { await send('moment_unsay', { p_comment: comment }); } catch (e) { if (was) both(id, () => ({ comments: was })); throw e; } }
+export async function keepIt(id, yes) { both(id, () => ({ kept: yes })); try { await send('moment_keep', { p_id: id, p_on: yes }); } catch (e) { both(id, () => ({ kept: !yes })); throw e; } }
 const lift = (id) => { S.ids = S.ids.filter((x) => x !== id); S.stories = S.stories.filter((x) => x.id !== id); tell(); };
-export async function hide(id, yes = true) { await rpc('moment_hide', { p_id: id, p_on: yes }); if (yes) lift(id); else await pull(); }
-export async function drop(id, back = false) { await rpc('moment_drop', { p_id: id, p_back: back }); if (back) await pull(); else { lift(id); save(); } }
-export async function report(id, reason, note, comment) { await rpc('moment_report', { p_id: id, p_reason: reason, p_note: note || '', p_comment: comment ?? null }); if (comment) both(id, (x) => ({ comments: x.comments.filter((y) => y.id !== comment) })); else lift(id); }
+export async function hide(id, yes = true) { await send('moment_hide', { p_id: id, p_on: yes }); if (yes) lift(id); else await pull(); }
+export async function drop(id, back = false) { await send('moment_drop', { p_id: id, p_back: back }); if (back) await pull(); else { lift(id); save(); } }
+export async function report(id, reason, note, comment) { await send('moment_report', { p_id: id, p_reason: reason, p_note: note || '', p_comment: comment ?? null }); if (comment) both(id, (x) => ({ comments: x.comments.filter((y) => y.id !== comment) })); else lift(id); }
 /** 發布。key 讓斷線重送不會變兩則 */
-export async function post(p) { const m = await rpc('moment_post', { p }); await self(); if (m.until) S.stories = [...S.stories.filter((x) => x.id !== m.id), { ...m, seen: true }]; else { keep(m); S.ids = [m.id, ...S.ids.filter((x) => x !== m.id)]; } save(); tell(); return m; }
-export async function edit(id, p) { const m = await rpc('moment_edit', { p_id: id, p }); keep(m); save(); tell(); return m; }
+export async function post(p) { const m = await send('moment_post', { p }); await self(); if (m.until) S.stories = [...S.stories.filter((x) => x.id !== m.id), { ...m, seen: true }]; else { keep(m); S.ids = [m.id, ...S.ids.filter((x) => x !== m.id)]; } save(); tell(); return m; }
+export async function edit(id, p) { const m = await send('moment_edit', { p_id: id, p }); keep(m); save(); tell(); return m; }
 /** 會改到一則動態的其他動作（投票、回答…）：伺服器回傳那一則，直接換上。put=false＝回傳的不是動態 */
-export async function call(fn, args, put = true) { const r = await rpc(fn, args); if (!put || !r?.id || !r.type) return r; await learn(r.people); const { people, ...m } = r; keep(m); save(); tell(); return S.rows.get(m.id); }
+export async function call(fn, args, put = true) { const r = await (/^joints?$/.test(fn) ? rpc : send)(fn, args); if (!put || !r?.id || !r.type) return r; await learn(r.people); const { people, ...m } = r; keep(m); save(); tell(); return S.rows.get(m.id); }
 export const url = (f) => mediaURL(f.id);
 async function self() { const me = window.WarmthLink?.me?.(); if (me && !S.people.get(me.id)) S.people.set(me.id, { id: me.id, nickname: me.nickname, remark: '', avatar: me.avatar || '' }); }
 

@@ -9,7 +9,7 @@ export const LOOKS = ['生活冊', '月曆', '底片', '信', '借閱卡', '路�
 const CN = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'], EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const mon = (x) => +x.d.slice(5, 7) - 1, date = (x) => +x.d.slice(8), md = (x) => mon(x) + 1 + '.' + String(date(x)).padStart(2, '0');
 const cut = (s, n) => { const a = [...String(s || '')]; return a.length > n ? a.slice(0, n - 1).join('') + '…' : a.join(''); };
-const say = (x, n = 60) => cut(x.t && x.s ? x.t + '。' + x.s : x.t || x.s, n).replace(/\n+/g, ' ');
+const say = (x, n = 60) => cut(x.t && x.s ? x.t + (/[。！？…」』!?.~]\s*$/.test(x.t) ? '' : '。') + x.s : x.t || x.s, n).replace(/\n+/g, ' ');
 const loaded = new Map();
 export const picURL = (p) => (p.data ? Promise.resolve(p.data) : p.id ? mediaURL(p.id) : Promise.resolve(p.src?.()));
 const im = (x, cls = '') => h('span.r-im', { class: cls }, h('img', { alt: '', draggable: 'false', ref: (el) => { const k = x.id; if (loaded.has(k)) el.src = loaded.get(k); else picURL(x.pic).then((u) => { loaded.set(k, u); el.src = u; }, () => { el.parentNode?.classList.add('no'); }); } }));

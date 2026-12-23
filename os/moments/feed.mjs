@@ -17,13 +17,23 @@ const pid = () => D.meId(), key = (id) => (id === pid() ? 'me' : 'u_' + id);
 const HUES = [['#C9D6E4', '#38506B'], ['#D9CFE2', '#554468'], ['#E4D3CC', '#6B4A3E'], ['#CFDDD2', '#3C5A47'], ['#E3DAC4', '#665631'], ['#CBDCE0', '#35575F'], ['#E3CDD6', '#6B4156'], ['#D3D5E4', '#434A70']];
 const hash = (s) => { let n = 0; for (const c of String(s)) n = (n * 31 + c.codePointAt(0)) >>> 0; return n; };
 
+const fenced = new WeakSet();
+/** 朋友圈那一頁自己有很多短類名（badge、pin、fr、gl、cov、act…），會打到疊在上面的小窩、坑單、好友頁。
+    最後一段是類名的規則補上「不在那一層裡」（:where，權重不變）；只寫標籤的共用底（按鈕、輸入框歸零）照舊。不支援的瀏覽器會略過，跟原本一樣。 */
+function fence() {
+  const OUT = ':where(:not(.mvx-over *))', cut = (t, sep) => { const r = ['']; let d = 0; for (const c of t) { if (c === '(' || c === '[') d++; if (c === ')' || c === ']') d--; if (!d && sep.includes(c)) r.push(''); else r[r.length - 1] += c; } return r; };
+  const keep = (t) => (cut(t.trim(), ' >+~').at(-1).includes('.') ? t.trim().replace(/(::[\w-]+(\([^)]*\))?|:(before|after))?$/, (e) => OUT + e) : t);
+  const walk = (rules) => { for (const r of rules) { if (r.selectorText) { if (r.selectorText.includes('.')) r.selectorText = cut(r.selectorText, ',').map(keep).join(','); } else if (r.cssRules) walk(r.cssRules); } };
+  for (const sh of document.styleSheets) { if (fenced.has(sh) || !(sh.href ? /\/skin\/Moments\.css/.test(sh.href) : /\.MM[,{]/.test(sh.ownerNode?.textContent || ''))) continue; try { walk(sh.cssRules); fenced.add(sh); } catch { /* 還沒載完，下一次再補 */ } }
+}
+
 export async function install(inst, W, openOld) {
   const L = window.WarmthLink; if (!L?.session?.()) return;   // 沒登入：朋友圈照舊只有 AI 角色
   let stage = null, box = null;
   // ---------- 疊在朋友圈上面的一層 ----------
   const root = () => document.getElementById('mroot');
   const shut = (r) => { if (!stage) return; if (r?.id && r?.type && r?.by) inst.flash(r.held ? '審核後顯示' : r.edited ? '已儲存' : '已發布'); const b = box, s = stage; stage = box = null; b.classList.add('out'); b.inert = true; setTimeout(() => { s.destroy(); b.remove(); }, 240); };
-  const over = (fn) => { if (!stage) { box = h('div.mvx-over'); root().append(box); try { document.activeElement?.blur?.(); } catch { /* 沒有焦點 */ } stage = new Stage(box, { embedded: true, exit: shut }); } fn(stage); return stage; };
+  const over = (fn) => { if (!stage) { fence(); box = h('div.mvx-over'); root().append(box); try { document.activeElement?.blur?.(); } catch { /* 沒有焦點 */ } stage = new Stage(box, { embedded: true, exit: shut }); } fn(stage); return stage; };
   /** 只有面板、沒有整頁的時候（選單、確認）：關掉面板就把這一層收走 */
   const brief = async (fn) => { const fresh = !stage; let s = stage; if (fresh) { over(() => {}); s = stage; box.classList.add('bare'); } try { return await fn(s); } catch (e) { s.fail(e); if (fresh) await new Promise((r) => setTimeout(r, 2400)); } finally { if (fresh && stage === s && !s.views.length && !s.layers.length) shut(); else box?.classList.remove('bare'); } };
   const prevBack = W.handleBack;
@@ -101,10 +111,10 @@ export async function install(inst, W, openOld) {
   inst.pvm = (p, o) => {
     const v = orig.pvm(p, o); if (!p.real) return v;
     const m = p.x, own = p.by === 'me', tap = (c) => () => (c.li != null ? (c.by === 'me' ? inst.setState({ sheet: 'delcm', arg: { id: p.lid, ci: c.li } }) : reply(p, c)) : c.by === 'me' ? menuSay(p, c) : reply(p, c));
-    const cs = o?.compact ? p.comments.slice(-2) : p.comments;
+    const cs = p.comments.slice(o?.compact ? -2 : -5), at = v.comments.length - cs.length;   // 時間線只放最近幾則，不然一張卡會有好幾個畫面高
     return Object.assign(v, { x: m, hasX: m.type !== 'text', hasImgs: false, isImg: false, place: m.data?.place || '', hasPlace: !!m.data?.place, hasVis: own ? m.see !== 'friends' || m.held : !!m.called || m.open, visTxt: own ? (m.held ? '審核中' : D.SEE[m.see]) : m.called ? '提醒你看' : '公開',
       time: v.time + (m.edited ? '・已編輯' : ''), menu: () => menu(p), face: () => person(m.by), share: () => share(p), saved: !!m.kept, savedOn: String(!!m.kept), cm: () => reply(p, null),
-      comments: cs.map((c, i) => ({ ...v.comments[i], tap: tap(c) })), ...(own ? mineFace() : {}), ...(m.co?.length ? { who: joined(m) } : {}), avc: own ? '' : 'mvx-real',
+      comments: cs.map((c, i) => ({ ...v.comments[at + i], tap: tap(c) })), cmMore: p.comments.length > cs.length, cmAll: () => open('moment', { id: m.id }), ...(own ? mineFace() : {}), ...(m.co?.length ? { who: joined(m) } : {}), avc: own ? '' : 'mvx-real',
       ibg: p.imgs[0]?.url ? 'url("' + p.imgs[0].url + '") center / cover no-repeat' : m.type === 'mood' ? 'linear-gradient(165deg,' + m.data.a + ',' + m.data.b + ')' : v.ibg });
   };
   /** 共同動態：名字寫每一位作者 */

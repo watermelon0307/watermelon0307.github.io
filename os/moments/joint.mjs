@@ -73,7 +73,7 @@ function openOne(stage, id) {
     const decline = async () => { if (!await stage.confirm({ title: '不參加？', text: '你在這裡加入的內容會刪除，發起人會看到你不參加。', ok: '不參加' })) return; await act('joint_part', { p_id: id, p: { ok: false } }); v.ask = null; stage.toast('已回覆'); v.close(); };
     const say = async () => { if (busy) return; busy = true; foot(); try { const media = await upload(my.files, () => {}); const r = await act('joint_part', { p_id: id, p: { text: my.text.trim(), media, see: aim.see, see_ids: aim.see_ids, ok: true, rev: j.rev } }); dirty = false; await D.meet(r.people); take(r); stage.toast('已同意，等待發布'); } catch (e) { stage.fail(e); await load(); } busy = false; foot(); };
     const publish = stage.run(async () => {
-      const wait = j.people.filter((p) => p.state === 'asked'); if (wait.length && !await stage.confirm({ title: '先發布？', text: names(wait) + '尚未同意，不會出現在這則動態裡，也無法再加入。', ok: '發布' })) return;
+      const wait = j.people.filter((p) => p.state === 'asked'); if (wait.length && !await stage.confirm({ title: '先發布？', text: names(wait) + ' 尚未同意，不會出現在這則動態裡，也無法再加入。', ok: '發布' })) return;
       const m = await D.call('joint_send', { p_id: id, p_now: wait.length > 0 }); stage.toast('已發布'); D.soon(); w.stop?.(); v.ask = null; await go(stage, 'moment', { id: m.id }); stage.pop(v);
     });
     const ready = () => j.people.filter((p) => p.state === 'in' && p.id !== D.meId()).length;

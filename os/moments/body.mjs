@@ -74,9 +74,9 @@ function mood(m) {
 }
 // ---------- 遊戲成績 ----------
 function game(m, o) {
-  const d = m.data || {}, c = m.media[0], long = String(d.score).length > 7;
-  return h('div.mvx-game', c && shot(c, o, { ratio: 1.9, onclick: see(m, o, 0) }), h('div.mvx-gh', h('b', d.game), d.best && h('span', '新紀錄')),
-    h('div.mvx-score', { class: long && 'long' }, h('b', { 'data-no-hans': '' }, /^\d+$/.test(d.score) ? num(d.score) : d.score), d.unit && h('span', d.unit)), d.note && h('p', d.note),
+  const d = m.data || {}, c = m.media[0], long = String(d.score).length > 7, word = !/\d/.test(String(d.score ?? ''));
+  return h('div.mvx-game', c && shot(c, o, { ratio: c.w && c.h ? Math.max(.9, Math.min(1.9, c.w / c.h)) : 1.9, onclick: see(m, o, 0) }), h('div.mvx-gh', h('b', d.game), d.best && h('span', '新紀錄')),
+    h('div.mvx-score', { class: [long && 'long', word && 'word'] }, h('b', { 'data-no-hans': '' }, /^\d+$/.test(d.score) ? num(d.score) : d.score), d.unit && h('span', d.unit)), d.note && h('p', d.note),
     d.board?.length > 0 && h('ol', d.board.map((x, i) => h('li', { class: x.me && 'me' }, h('i', String(i + 1)), name(x.n), h('b', /^\d+$/.test(x.s) ? num(x.s) : x.s)))), d.from !== 'app' && h('small', '自己填的成績'));
 }
 // ---------- 原創角色 ----------

@@ -23,9 +23,10 @@ export function poll(m, o) {
     const tap = (i) => stop(() => { if (!d.multi) return send([i]); set.has(i) ? set.delete(i) : set.add(i); pick.set(m.id, { ...P, set }); draw(); });
     paint(box, h('b.mvx-q', m.text || '投票'), h('div.opts', { class: choose ? 'ask' : 'sum', role: choose ? 'group' : null }, opts.map((t, i) => {
       if (choose) return h(live ? 'button.opt' : 'div.opt', { key: 'a' + i, role: live ? (d.multi ? 'checkbox' : 'radio') : null, 'aria-checked': live ? set.has(i) : null, onclick: live ? tap(i) : null }, h('i', { class: [d.multi && 'sq', set.has(i) && 'on'] }, set.has(i) && icon('check', 14)), h('span', t));
-      const n = d.sum?.[i], p = d.n && n != null ? n / d.n * 100 : 0, who = d.who?.[i] || [], see = o.full && who.length > 0 && o.act;
+      const n = d.sum?.[i], p = d.n && n != null ? n / d.n * 100 : 0, who = d.who?.[i] || [], see = who.length > 0 && o.act;   // 記名的投票，時間線上也看得到誰投了
+     
       return h(see ? 'button.opt' : 'div.opt', { key: 'b' + i, class: [n != null && n === top && n > 0 && 'top', mine.includes(i) && 'mine'], onclick: see ? stop(() => o.act((s) => voters(s, t, who, n))) : null, 'aria-label': n != null ? t + '，' + n + ' 票' : t },
-        h('span', h('em', t), mine.includes(i) && icon('check', 15)), see && h('span.fs', who.slice(0, 4).map((k) => face(k, 20))), n != null && h('b', o.full ? n + ' 票' : full(p)), n != null && h('u', h('s', { style: { width: Math.max(p, n ? 2 : 0) + '%' } })));
+        h('span', h('em', t), mine.includes(i) && icon('check', 15)), see && h('span.fs', who.slice(0, o.full ? 4 : 3).map((k) => face(k, 20))), n != null && h('b', o.full ? n + ' 票' : full(p)), n != null && h('u', h('s', { style: { width: Math.max(p, n ? 2 : 0) + '%' } })));
     })),
     h('div.mvx-ft', h('small', [d.n ? d.n + ' 人投票' : '還沒有人投票', pollState(m)].filter(Boolean).join('・')),
       live && choose && d.multi && h('button.gb', { disabled: !set.size, onclick: stop(() => send([...set])) }, '投票'), live && P.again && h('button', { onclick: stop(() => { pick.delete(m.id); draw(); }) }, '取消'),
@@ -34,7 +35,10 @@ export function poll(m, o) {
   };
   draw(); return box;
 }
-const voters = (s, title, ids, n) => s.sheet({ title, body: [list(ids.map((k) => row({ key: k, person: D.who(k), size: 40, title: name(nameOf(D.who(k))), chevron: false, onclick: () => go(s, 'person', { id: k }) }))), n > ids.length && h('p.so-note', '另有 ' + (n - ids.length) + ' 位不是你的好友')] });
+async function voters(s, title, ids, n) {
+  const l = s.sheet({ title, body: [list(ids.map((k) => row({ key: k, person: D.who(k), size: 40, title: name(nameOf(D.who(k))), chevron: false, onclick: () => l.close(k) }))), n > ids.length && h('p.so-note', '另有 ' + (n - ids.length) + ' 位不是你的好友')] });
+  const k = await l.done; if (ids.includes(k)) await go(s, 'person', { id: k });   // 等到底，時間線那一層才知道什麼時候可以收走
+}
 
 // ---------- 問答 ----------
 /** 還沒有回答的問答：旁邊一個手寫的問號，一眼看得出是在等人問 */

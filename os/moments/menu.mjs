@@ -21,7 +21,7 @@ export async function momentMenu(s, m, o = {}) {
   if (k === 'keep') { await D.keepIt(m.id, !m.kept); s.toast(m.kept ? '已取消收藏' : '已收藏'); }
   if (k === 'hide') { await D.hide(m.id); o.gone?.(); s.toast('不再顯示這則', { action: { label: '復原', run: () => D.hide(m.id, false).catch((e) => s.fail(e)) } }); await wait(s); }
   if (k === 'report') { if (await reportMoment(s, m)) o.gone?.(); }
-  if (k === 'drop' && await s.confirm({ title: '刪除這則動態？', text: '讚與留言會一起刪除。一天後無法復原。', ok: '刪除', danger: true })) { await D.drop(m.id); o.local?.(); o.gone?.(); s.toast('已刪除', { action: { label: '復原', run: () => D.drop(m.id, true).catch((e) => s.fail(e)) } }); await wait(s); }
+  if (k === 'drop' && await s.confirm({ title: '刪除這則動態？', text: '讚與留言會一起刪除，幾秒內可以復原。', ok: '刪除', danger: true })) { await D.drop(m.id); o.local?.(); o.gone?.(); s.toast('已刪除', { action: { label: '復原', run: () => D.drop(m.id, true).catch((e) => s.fail(e)) } }); await wait(s); }
   return k;
 }
 const wait0 = (s) => (s.views.length ? null : new Promise((r) => setTimeout(r, 2000)));
