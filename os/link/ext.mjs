@@ -23,7 +23,12 @@ import over from './over.mjs';
 const MODULES = [
   () => import('./tools.mjs'),      // ＋面板
   () => import('./mini.mjs'),       // 小程式：抽屜、卡片
+  () => import('./dates.mjs'),      // 說到的約定：加到共同日程
   () => import('./person.mjs'),     // 名片卡片、點頭像看名片
+  () => import('./bond.mjs'),       // 關係卡、共同暱稱、一起留下；專屬鈴聲
+  () => import('./profile.mjs'),    // 自我介紹卡、自介問卷的卡片
+  () => import('./list.mjs'),       // 坑單卡片
+  () => import('./moment.mjs'),     // 動態卡片
   () => import('./chat.mjs'),       // 引用轉發、書籤、提醒、翻譯、訊息串、定時、搜尋
   () => import('./rich.mjs'),       // Markdown、表格、公式、語音字幕、長截圖
   () => import('./group.mjs'),      // 頻道、角色、公告、審核、機器人

@@ -7,8 +7,8 @@
 // 用哪一段：prefs 'ring:<好友編號>' → 沒設就 'ring:default' → 都沒設就水滴（訊息）、琴鍵（來電）。
 //   值是 { msg, call }，各自是內建的名字、'none'（靜音）或 'm:<媒體編號>'。上傳的清單在 prefs 'rings'：[{ id, name, secs }]。
 // 免打擾、靜音訊息、隱藏的聊天要不要響，由呼叫的人先判斷。瀏覽器還不准出聲（使用者沒碰過畫面）時安靜跳過，不會之後才突然響。
-import { prefs } from './net.mjs';
-import { mediaURL } from './media.mjs';
+import { rpc, prefs } from './net.mjs';
+import { mediaURL, faces } from './media.mjs';
 
 const RATE = 44100, BASE = { msg: 'drop', call: 'keys' };
 /** 內建的：[名字, 顯示的字] */
@@ -75,9 +75,11 @@ export function sound(tone, kind = 'msg') {
 }
 /** 音量的輪廓（0–1），畫小波形用 */
 export async function peaks(tone, kind = 'msg', n = 28) {
-  const d = (await sound(tone, kind)).getChannelData(0), step = Math.max(1, Math.floor(d.length / n)), out = [];
-  for (let i = 0; i < n; i++) { let top = 0; for (let j = i * step; j < (i + 1) * step && j < d.length; j += 4) top = Math.max(top, Math.abs(d[j])); out.push(top); }
-  const max = Math.max(...out, .001); return out.map((x) => x / max);
+  const d = (await sound(tone, kind)).getChannelData(0), out = []; let end = d.length;
+  while (end > n * 4 && Math.abs(d[end - 1]) < .012) end--;   // 尾巴聽不見的那一段不畫
+  const step = Math.max(1, Math.floor(end / n));
+  for (let i = 0; i < n; i++) { let top = 0; for (let j = i * step; j < (i + 1) * step && j < end; j += 4) top = Math.max(top, Math.abs(d[j])); out.push(top); }
+  const max = Math.max(...out, .001); return out.map((x) => Math.pow(x / max, .6));   // 耳朵聽到的大小不是線性的
 }
 const quiet = () => {};
 /** 放一段。回傳 { stop, secs, ended }；瀏覽器不准出聲時回 null */
@@ -102,4 +104,19 @@ export const ringName = (friend) => { const x = prefs.peek('ring:' + friend); re
 /** 響一下（訊息）或一直響（來電）。回傳停止的函式 */
 export async function ring(friend, kind = 'msg') {
   try { const s = await play(ringOf(friend, kind), kind, { loop: kind === 'call' }); return s ? s.stop : quiet; } catch { return quiet; }   // 檔案不見了也不能影響收訊息
+}
+
+// ---------- 聊天列表：有新訊息時響一下 ----------
+const news = (after) => rpc('news', { p_after: after }).catch(() => null);
+let seen = null, rang = 0, last = null;   // last：問過伺服器的最後一則（warmth_link_news）
+/** 聊天列表每次更新時叫一次（os/friends.js）。第一次只記下來，不補響以前的。免打擾的不響，特別關注除外；隱藏的一律不響 */
+export async function heard(rooms) {
+  const old = seen; seen = new Map(rooms.map((r) => [r.id, r.unread || 0])); if (!old) { prefs.get('ring:default').catch(quiet); news(null).then((r) => { last = r?.last ?? null; }); return; }
+  const hits = rooms.filter((r) => (r.unread || 0) > (old.get(r.id) || 0) && r.last && !r.last.mine && r.last.kind !== 'system'); if (!hits.length) return;
+  // 該不該響由伺服器判斷（靜音傳送、免打擾、特別關注、隱藏、封鎖、訊息串）；伺服器還沒更新才用下面的
+  const r = last == null ? null : await news(last); if (r) { last = r.last; const x = r.items[0]; if (!x || Date.now() - rang < 1500) return; rang = Date.now(); ring(x.group ? '' : x.from, 'msg'); return; }
+  // rooms 裡沒有「隱藏」「特別關注」，問通訊錄；問不到就當隱藏，寧可不響
+  const book = hits.some((r) => r.peer) ? await faces.known().then((k) => rpc('contacts', { p_known: k })).catch(() => null) : null;
+  const hit = hits.find((r) => { if (!r.peer) return !r.muted; const f = book?.friends?.find((x) => x.id === r.peer.id); return !!f && !f.hidden && (!r.muted || f.special); });
+  if (!hit || Date.now() - rang < 1500) return; rang = Date.now(); ring(hit.peer?.id || '', 'msg');
 }

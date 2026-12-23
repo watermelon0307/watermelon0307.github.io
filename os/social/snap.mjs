@@ -24,6 +24,7 @@ function defaults(tag, ns) {
 const styleOf = (cs, base) => { const out = []; for (const p of cs) { if (DROP.test(p)) continue; const v = cs.getPropertyValue(p); if (v !== base[p]) out.push([p, v]); } return out; };
 const write = async (pairs) => { let s = ''; for (const [p, v] of pairs) s += p + ':' + (v.includes('url(') ? await urls(v) : v) + ';'; return s; };
 
+const INHERIT = ['stroke', 'fill', 'stroke-width', 'color', 'font-weight', 'font-style', 'letter-spacing', 'text-align', 'text-anchor', 'text-indent', 'text-transform', 'white-space', 'line-height', 'word-break', 'font-variant-numeric', 'visibility'];
 async function copy(el, ctx) {
   if (el.nodeType === 3) return document.createTextNode(el.data);
   if (el.nodeType !== 1 || SKIP.has(el.tagName) || el.dataset?.snap === 'off') return null;
@@ -41,6 +42,8 @@ async function copy(el, ctx) {
   for (const a of [...to.attributes]) if (a.name.startsWith('on')) to.removeAttribute(a.name);
   if (el.id && el.namespaceURI !== XHTML) to.setAttribute('id', el.id);   // SVG 的漸層要靠 id
   const pairs = styleOf(cs, defaults(tag === 'canvas' || tag === 'video' ? 'img' : tag, el.namespaceURI));
+  // 會繼承的：值等於預設就不會寫出來，結果吃到上一層的（粗體裡的細字、有描邊的郵戳裡的字）。跟上一層不同就補寫
+  if (el !== ctx.root && el.parentElement) { const up = getComputedStyle(el.parentElement), has = new Set(pairs.map((x) => x[0])); for (const k of INHERIT) { const v = cs.getPropertyValue(k); if (!has.has(k) && v !== up.getPropertyValue(k)) pairs.push([k, v]); } }
   if (tag === 'canvas' || tag === 'video') pairs.push(['width', cs.width], ['height', cs.height]);
   if (tag === 'input' || tag === 'select') pairs.push(['line-height', cs.height], ['white-space', 'nowrap']);
   to.setAttribute('style', await write(pairs));

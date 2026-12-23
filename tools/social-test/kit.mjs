@@ -49,7 +49,7 @@ export async function open(a, { width = 390, height = 844, scale = 1, seed, redu
   }, { API, session: a.session, seed });
   a.p = p; a.ctx = ctx;
   await p.addInitScript(() => { if (window === window.top) addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '#ywclt,#ywn,.wos-beta{display:none!important}'; document.head.appendChild(s); }); });
-  await p.goto(WEB + '/index.html?from=intro');
+  await p.goto(WEB + '/index.html?from=intro', { timeout: 45000 });
   await p.waitForFunction(() => window.WarmthOS && window.__yuwenLocal && window.YowenID?.session()?.id, null, { timeout: 45000 });
   await p.waitForSelector('iframe[src*="Home.dc.html"]');
   await sleep(900);

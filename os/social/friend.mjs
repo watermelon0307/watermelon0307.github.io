@@ -1,10 +1,11 @@
 // 好友頁：這個人、關係卡、認識時間軸，往下是備註、聊天、權限、解除關係。
-//   openFriend(stage, { id })      id＝對方在好友系統的編號
+//   openFriend(stage, { id, ask })      id＝對方在好友系統的編號；ask 'nick'＝打開後直接看共同暱稱
 // 資料：通訊錄快取（share.mjs contacts）先畫，再用 rpc('bond') 補關係卡；設定存在伺服器（friend_set、room_update）。
 // 一定要成立的事：
 // · 備註、標籤、分組、權限只有自己看得到；要給對方看的東西（關係卡、卡片）一律用暱稱。
 // · 不是好友就換成名片頁，不留在這裡。
 // · 刪除好友、加入黑名單之前，把會消失的東西一次講清楚，並且可以先匯出。
+import { cardPeek } from '../profile/brief.mjs';
 import { h, icon, btn, iconBtn, avatar, row, list, section, switchRow, field, area, input, chips, waiting, broken, empty, name, nameOf, time, copy } from './kit.mjs';
 import { rpc, uid, minor, watch, cache, prefs } from './net.mjs';
 import { contacts, shareCard, sendCard } from './share.mjs';
@@ -33,21 +34,23 @@ export function nextDay(days) {
 }
 const inDays = (n) => (n === 0 ? '就是今天' : n === 1 ? '明天' : '還有 ' + n + ' 天');
 
-export function openFriend(stage, { id } = {}) {
-  let all = box.get(), f = all?.friends.find((x) => x.id === id) || null, b = bonds.get()?.[id] || null, error = null, soon = false;
+export function openFriend(stage, { id, ask } = {}) {
+  let first = ask, all = box.get(), f = all?.friends.find((x) => x.id === id) || null, b = bonds.get()?.[id] || null, error = null, soon = false, lost = false;
   return stage.push((v) => {
     v.el.classList.add('big'); v.body.addEventListener('scroll', () => v.el.classList.toggle('stuck', v.body.scrollTop > 60), { passive: true });
     const bind = () => { v.title(f ? name(nameOf(f)) : '好友'); if (f) v.right(iconBtn('star', f.starred ? '取消星標' : '設為星標', stage.run(() => set({ starred: !f.starred })), { on: f.starred, fill: f.starred })); };
-    const leave = () => { if (!v.alive) return; dropFriend(id); openPerson(stage, { id }); v.close(); };
+    // 上面還疊著別的頁（剛送出檢舉）就先不動，等回到這一頁再換成名片
+    const leave = () => { if (!v.alive || stage.top !== v) return; dropFriend(id); openPerson(stage, { id }); v.close(); };
     const load = async () => {
       error = null;
       const [c, x] = await Promise.all([contacts().catch((e) => { error = e; return null; }), rpc('bond', { p_friend: id }).catch((e) => ({ e }))]);
       if (!v.alive) return;
       if (c) { all = c; f = c.friends.find((y) => y.id === id) || null; if (!f && !error) return leave(); }
       if (x.e?.code === 'LINK_NOT_FRIEND') return leave();
-      if (x.e) soon = x.e.code === 'MISSING'; else { b = x; soon = false; keepBond(id, x); }
+      if (x.e) { soon = x.e.code === 'MISSING'; lost = !soon; } else { b = x; soon = lost = false; keepBond(id, x); }
       if (f) error = null;
       bind(); v.redraw();
+      if (first === 'nick' && f && b) { first = null; openNick(stage, f, b, load); }   // 從聊天裡的共同暱稱卡片點進來
     };
     /** 先改畫面再送出，失敗就改回來 */
     const set = async (patch, sent = patch) => {
@@ -72,19 +75,20 @@ export function openFriend(stage, { id } = {}) {
     v.draw(() => {
       if (!f) return error ? broken(error, load) : waiting();
       const days = b?.days || [], near = nextDay(days), nick = b?.nick || {}, mood = f.mood;
-      const ask = [nick.want && !nick.mine && ['heart-handshake', ['共同暱稱「', name(nick.want), '」'], () => openNick(stage, f, b, load)],
-        ...days.filter((d) => d.shared && d.state === 'wait' && !d.mine).map((d) => ['calendar', ['一起留下「', name(d.title), '」'], () => go(stage, 'line', { id, open: d.id })])].filter(Boolean);
+      const ask = [nick.want && !nick.mine && ['heart-handshake', name(nick.want), '共同暱稱提議', () => openNick(stage, f, b, load)],
+        ...days.filter((d) => d.shared && d.state === 'wait' && !d.mine).map((d) => ['calendar', name(d.title), '邀請你一起留下', () => go(stage, 'line', { id, open: d.id })])].filter(Boolean);
       return [
         h('header.fr-top', { key: 'top' },
-          h('div.fr-id', h('h2', name(nameOf(f))), nick.nick && h('p.fr-pair', name(nick.nick)),
+          h('div.fr-id', h('h2', name(nameOf(f))),
             h('dl.fr-facts', nameOf(f) !== f.nickname && [h('dt', '暱稱'), h('dd', name(f.nickname))],
               f.handle && [h('dt', '虹信號'), h('dd', h('button', { 'aria-label': '複製虹信號', onclick: async () => stage.toast((await copy(f.handle)) ? '已複製虹信號' : '複製不了，請長按選取') }, h('span.so-clip', name(f.handle)), icon('copy')))])),
           h('button.fr-face', { 'aria-label': '看名片', onclick: () => go(stage, 'home', { user: id }) }, avatar(f, 88, { dot: f.online }))),
         mood && h('div.fr-say', { key: 'mood' }, moodTag(mood)), f.sign && h('p.fr-sign', { key: 'sign', 'data-no-hans': '' }, f.sign),
-        ask.length > 0 && section(null, { key: 'ask' }, list(ask.map(([glyph, title, fn], i) => row({ key: i, icon: glyph, tone: 't3', title, value: '待你同意', onclick: fn })))),
+        ask.length > 0 && section(null, { key: 'ask' }, list(ask.map(([glyph, title, sub, fn], i) => row({ key: i, icon: glyph, tone: 't3', title, sub, value: '待回覆', onclick: fn })))),
 
+        cardPeek(stage, id),
         section('關係卡', { key: 'bond' }, b ? [bondCard(card()), h('div.fr-tools', h('button.so-tb', { onclick: shot }, icon('download'), '存成圖片'), h('button.so-tb', { onclick: post }, icon('send'), '傳給對方'))]
-          : h('div.so-card.fb-wait', soon ? empty({ small: true, icon: 'hourglass', title: '關係卡尚未開通' }) : waiting())),
+          : h('div.so-card.fb-wait', soon ? empty({ small: true, icon: 'hourglass', title: '關係卡尚未開通' }) : lost ? empty({ small: true, icon: 'cloud-off', title: '關係卡未載入', action: { label: '再試一次', kind: 'text', onclick: stage.run(load) } }) : waiting())),
         b && (b.groups.length > 0 || b.mutual > 0 || b.likes.length > 0) && list(
           b.likes.length > 0 && row({ key: 'likes', title: '共同興趣', value: b.likes.length + ' 個', onclick: () => stage.sheet({ title: '共同興趣', body: h('div.so-chips', b.likes.map((x) => h('span.so-chip', name(x)))) }) }),
           b.groups.length > 0 && row({ key: 'groups', title: '共同群聊', value: b.groups.length + ' 個', onclick: () => openShared(stage, b.groups) }),
@@ -95,9 +99,9 @@ export function openFriend(stage, { id } = {}) {
         section('關於對方', { key: 'about' }, list(
           row({ key: 'remark', title: '備註與標籤', value: f.tags.length > 2 ? f.tags.length + ' 個標籤' : f.tags.length ? f.tags.map((t) => all.tags.find((x) => x.id === t)?.name).filter(Boolean).join('、') : f.remark || f.memo ? '已設定' : '未設定', onclick: () => openRemark(stage, f, all, set) }),
           b && row({ key: 'nick', title: '共同暱稱', value: nick.want ? (nick.mine ? '待對方同意' : '待你同意') : nick.nick ? name(nick.nick) : '未設定', onclick: () => openNick(stage, f, b, load) }),
-          b && row({ key: 'days', title: '紀念日', value: near ? inDays(near.days) : '未設定', onclick: () => go(stage, 'days', { id }) }))),
+          b && row({ key: 'days', title: '紀念日', value: near ? inDays(near.days) : '未設定', onclick: () => go(stage, 'days', { id }) }), row({ key: 'wall', title: '動態', onclick: () => go(stage, 'wall', { user: id }) }))),
 
-        section('聊天', { key: 'chat' }, h('div.fr-quick', { role: 'group' },
+        section('聊天', { key: 'chat' }, h('div.fr-quick', { role: 'group', class: !b && 'two' },
           b && quick('pin', '置頂', b.pinned, (on) => roomSet({ pinned: on })), b && quick('bell-off', '免打擾', b.muted, (on) => roomSet({ muted: on })),
           quick('heart', '特別關注', f.special, async (on) => { await set({ special: on }); if (on) stage.toast('免打擾時仍會提醒'); }), quick('eye-off', '隱藏聊天', f.hidden, async (on) => { await set({ hidden: on }); if (on) stage.toast('不顯示聊天，也不通知'); })),
         list(row({ key: 'ring', title: '專屬鈴聲', value: ringName(id), onclick: () => go(stage, 'rings', { id }) }),
