@@ -1,16 +1,17 @@
 import {h} from '../shared/markup.mjs';
 import {t} from './strings.mjs';
-import {pins,loop} from './grid.mjs';
+import {areas,pins,loop} from './grid.mjs';
 import {mark,chip,name} from './controls.mjs';
 import {self,timer} from './relay.mjs';
-import {waiting,hasStamp,activeSign,platform,invitations,peer,action} from './meet-model.mjs';
+import {waiting,hasStamp,activeSign,platform,invitations,peer,action,districtCard} from './meet-model.mjs';
 
 const station=area=>pins[area*8];
 const direction=(at,to)=>at===to?'':at===null?
   chip('walk','步行前往',to*8,'','walk'):chip('ride','搭車',to,'','rail');
-const card=d=>h`<div class="ct-list">${loop.map(area=>h`<div class="ct-item" data-stamp="${area}">
-    <span class="grow">${name(station(area))}</span>
-    <small>${hasStamp(d,area)?t('已集到'):t('尚未集到')}</small>
+const card=(d,allow)=>h`<div class="ct-list">${loop.map(area=>h`<div class="ct-item" data-stamp="${area}">
+    <span class="grow">${name(station(area))}
+      <small>${hasStamp(d,area)?t('已集到'):t('尚未集到')}</small></span>
+    ${allow&&hasStamp(d,area)?chip('district-preview','帶回手帳',area,'','log'):''}
   </div>`)}</div>`;
 function sign(d,p,now,review=false){
   const q=p.meet,mine=p.id===d.me,at=platform(self(d)),here=at===q.area;
@@ -24,8 +25,18 @@ function sign(d,p,now,review=false){
       <small>${t(station(q.area).name)} · ${timer(q.until)}</small>
     </span>${button}</div>`;
 }
-export function stationPanel(d,now,f){
+export function stationPanel(d,now,f,allow=false){
   if(!d.meet)return {title:'六站會合',body:t('同行服務尚未提供，請稍後再試。')};
+  if(f.action==='district-preview'){
+    if(!allow||!districtCard(d,f.area,f.mask))return {title:'帶回手帳',body:t('站章已更新，請返回並重新預覽。')};
+    const i=Number(f.area);
+    return {title:'帶回手帳',body:h`<div class="ct-note">
+        <b>${t(station(i).name)} · ${t(areas[i].name)}</b>
+        <p>${t('離場後，兩分鐘內選一條世界線，再確認收藏地區章。')}</p>
+      </div><p>${t('只帶回這個地區，不含群名、成員或會合紀錄。原有印章和短記不會被覆蓋。')}</p>
+      <small>${t('離場會收回邀請和訊號。回到本場需重新入場。')}</small>`,
+      actions:[chip('back','返回'),chip('district-leave','離場並選世界線',f.area,'strong','seal')]};
+  }
   if(f.action==='file-stamps')return {title:'另存到檔案',
     body:h`<p>${t('只另存下方站章文字，不含群組或旅人資料。副本在本場結束後仍會保留。')}</p>
       <div class="ct-note"><bdi>${f.doc.title}</bdi></div><pre class="ti-log">${f.doc.text}</pre>`,
@@ -52,7 +63,7 @@ export function stationPanel(d,now,f){
       ${direction(at,next)}</div>`:''}
     <small>${t('同一張地圖的旅人都能看到邀請。最長九十秒，移動或離場即收回。')}</small>
     ${count?h`<div class="ct-actions">${chip('file-stamps','另存到檔案','','','log')}</div>`:''}
-    ${card(d)}
+    ${card(d,allow)}
     <small>${t('只有你能查看自己的站章。站章只在本場有效。')}</small>`,
     actions:!own&&at!==null&&waiting(d,now)?
       h`<small data-sign-until="${d.meet.readyAt}">${t('下次可邀請')} · ${timer(d.meet.readyAt)}</small>`:
