@@ -274,6 +274,8 @@ async function directEntry(){
     locale:'zh-TW',reducedMotion:'no-preference',serviceWorkers:'block'});
   try{
     const p=await ctx.newPage();
+    const music=[];
+    p.on('request',r=>{if(new URL(r.url()).pathname.endsWith('.mp3'))music.push(r.url())});
     p.on('pageerror',e=>errors.push(e.message));
     p.setDefaultTimeout(25000);
     await p.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
@@ -307,8 +309,64 @@ async function directEntry(){
     assert.equal(await p.locator('#agree').isChecked(),false);
     await p.locator('#emailInput').tap();
     await p.waitForFunction(()=>document.activeElement===document.getElementById('emailInput'));
+    assert.deepEqual(music,[],'Skipping the intro should not read a soundtrack');
     console.log('✓ Cold start offers the normal, quiet and direct paths on 5 sizes. Direct entry still requires login.');
   }finally{await ctx.close()}
+}
+// Observe the real media element. A missing soundtrack must not block login.
+// Check the play call as well as the requests, since the codec is optional
+// on some headless WebKit runners and byte ranges vary between browsers.
+async function openingAudio(){
+  for(const quiet of [true,false]){
+    const ctx=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,
+      locale:'zh-TW',reducedMotion:'no-preference',serviceWorkers:'block'});
+    try{
+      const p=await ctx.newPage(), music=[];
+      p.setDefaultTimeout(25000);
+      p.on('pageerror',e=>errors.push(e.message));
+      await p.route('**/*',r=>{
+        const url=new URL(r.request().url());
+        if(url.origin!==base)return r.abort();
+        if(url.pathname.endsWith('.mp3')){
+          music.push(url.pathname);
+          return r.fulfill({status:404,body:''});
+        }
+        return r.continue();
+      });
+      await p.addInitScript(()=>{
+        window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',Plugins:{}};
+        window.playedTracks=[];
+        const play=HTMLMediaElement.prototype.play;
+        HTMLMediaElement.prototype.play=function(){
+          if(this instanceof HTMLAudioElement && this.src)window.playedTracks.push(new URL(this.src).pathname);
+          return play.call(this);
+        };
+      });
+      await p.goto(base+launch,{waitUntil:'commit'});
+      await p.locator('#app[data-state="gate"] #gateSound:not(.wait)').waitFor();
+      assert.deepEqual(music,[]);
+      if(quiet){
+        await p.locator('#gateQuiet').tap();
+        await p.locator('#app[data-state="intro"]').waitFor();
+        assert.equal(await p.locator('#soundBtn').getAttribute('aria-pressed'),'false');
+        assert.deepEqual(await p.evaluate(()=>window.playedTracks),[]);
+        assert.deepEqual(music,[]);
+        await p.locator('#soundBtn').tap();
+      }else{
+        await p.locator('#gateSound').tap();
+      }
+      await p.waitForFunction(()=>window.playedTracks?.length);
+      const tracks=await p.evaluate(()=>window.playedTracks);
+      assert.equal(tracks.length,1);
+      assert.match(tracks[0],/^\/os\/abyss-(?:music|vapor|christmas|valentine|gothic)\.mp3$/);
+      assert.equal(await p.locator('#soundBtn').getAttribute('aria-pressed'),'true');
+      await p.locator('#skipBtn').tap();
+      await p.locator('#app[data-state="auth"] #emailInput').waitFor();
+      assert.equal(await p.locator('#agree').isChecked(),false);
+      assert(music.every(url=>url===tracks[0]));
+    }finally{await ctx.close()}
+  }
+  console.log('✓ 靜音與跳過開場不讀取配樂，開啟聲音才播放，音檔失效仍可登入');
 }
 async function sharedDevice(){
   for(const {motion,stale,skip} of [{motion:true},{motion:false,stale:true},{motion:false,skip:true}]){
@@ -401,6 +459,7 @@ async function run(){
   await sharedDevice();
   await launchRoutes();
   await directEntry();
+  await openingAudio();
   const fallback=await open('ios',{email:true,google:true,apple:false});
   const {p}=fallback;
   assert.equal(await fallback.social.isVisible(),false);
