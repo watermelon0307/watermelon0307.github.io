@@ -42205,7 +42205,7 @@ async function nRA(e, A, t) {
     }
     if (!s) return { content: "不知道對方在哪個城市。先問一句再查，不要自己猜。", isError: true, chip: "想查天氣，但不知道你在哪個城市" };
     try {
-      if (at) globalThis.YWPercept?.look?.(["city"], A.name, A.id);   // 用了開放的城市：記進角色查閱紀錄
+      if (at) globalThis.YWPercept?.used?.("city", A.name, A.id);   // 用了開放的城市：記進角色查閱紀錄
       return { content: await iRA(s, at), chip: `查了${at?.name === "對方那裡" ? "你那裡" : s}的天氣` };
     } catch {
       return { content: "天氣服務暫時連不上", isError: true, chip: `查${s}天氣沒成功` };

@@ -196,7 +196,7 @@
     var s = L.state();
     if (!L.openTo(by)) return { ok: false, code: "off", text: "對方現在沒有開放所在城市" };
     if (!s.city) return { ok: false, code: s.err || "error", text: "自動定位還沒拿到位置，說不出在哪個城市" };
-    try { P().look(["city"], name, by); } catch (e) { /* 略過 */ }
+    try { P().used("city", name, by); } catch (e) { /* 略過 */ }
     return { ok: true, coarse: { lat: s.city.lat, lon: s.city.lon }, city: s.city.vague ? "" : s.city.name.replace(/附近$/, ""), when: s.ago };
   }
   async function locateFor(by, opt) {
@@ -376,9 +376,13 @@
     if (!P()) return setTimeout(boot, 800);
     checkReturn();
     kick();
+    var cityOn = on("city");
     P().on(function (type) {
       if (type !== "settings") return;
       generation++;
+      var now = on("city");
+      if (now && !cityOn && located()) W.YWLocate.share();   // 在感知的清單裡打開「換了城市」：手上這座馬上給，不必等下次更新
+      cityOn = now;
       if (!on("return")) seen();
       kick();
     });

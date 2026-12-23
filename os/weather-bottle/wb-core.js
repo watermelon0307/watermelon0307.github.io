@@ -305,6 +305,7 @@
   /** 存回去用的設定：不含自動定位的城市 */
   function savedCfg(o) {
     var c = {}, k; for (k in CFG0) c[k] = CFG0[k];
+    if (o && o.city && o.city.located) o = Object.assign({}, o, { city: null });
     if (!o || typeof o !== 'object') { c.own = {}; c.residents = ['house']; c.city = deviceRegionCity(); return c; }
     c.city = cleanCity(o.city); c.city2 = cleanCity(o.city2);
     if (!c.city || c.city.auto) c.city = deviceRegionCity() || null;   // 沒自己選過：跟著手機的國家／地區
@@ -603,7 +604,8 @@
         }
         if (env.online && !env.online()) return Promise.resolve(fail(null));
         var request = flying[key] = getJson(forecastUrl(city));
-        function active() { return flying[key] === request && profile(); }
+        // 自動定位的城市：關掉或已經到別的城市之後才回來的不收，不然那座城市的約略座標又會被存下來
+        function active() { return flying[key] === request && profile() && (!city.located || !env.located || env.located() === key); }
         request.promise = request.result.then(function (j) {
           if (!active()) return W.view(city, iv);
           var t = env.now(), data = parseForecast(j, t);

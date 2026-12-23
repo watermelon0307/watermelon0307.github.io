@@ -584,6 +584,14 @@
       return { ok: true, text: lines.join("\n"), ids: seen };
     }
 
+    /* 沒經過 look 但用了開放的東西（例如拿自動定位的城市查天氣）：一樣記進角色查閱紀錄 */
+    function used(id, who, characterId) {
+      var d = load();
+      if (!BY_ID[id] || !mayRead(d, characterId) || !srcOn(d, id)) return false;
+      d.reads.push({ at: nowFn(), who: str(who, 40), ids: [id] }); save(); emit("read", { who: who, ids: [id] });
+      return true;
+    }
+
     /* 這位角色現在翻得到哪些項目：她開著、有開放給這位、而且真的有還算新的資料（聊天裡的「看近況」工具用） */
     function readable(characterId) {
       var d = load(), now = nowFn();
@@ -704,7 +712,7 @@
           d.set.src[id] = cur;
           if (!cur.on && id === "city") delete d.cityAnchor;
           if (!cur.on && id === "headphones") d.devices = d.devices.filter(function (x) { return x.by === "user"; }).map(function (x) { return { id: x.id, name: x.name, raw: x.raw || "", note: x.note, tell: x.tell, by: "user", on: false, at: 0 }; });   // 自動記下的清掉，她自己寫的名字和備註留著
-          if (!cur.on) { delete d.cur[id]; delete d.hist[id]; d.out = d.out.filter(function (e) { return e.source !== id; }); }   // 關掉＝把這一項的資料也刪掉
+          if (!cur.on) { delete d.cur[id]; delete d.hist[id]; d.out = d.out.filter(function (e) { return e.source !== id; }); Object.keys(d.keys).forEach(function (k) { if (k.indexOf(id + ":") === 0) delete d.keys[k]; }); }   // 關掉＝把這一項的資料也刪掉（去重的記號一起清，馬上再打開才收得到）
         }
       }
       save();
@@ -738,7 +746,7 @@
       VERSION: 2, SOURCES: SOURCES.map(function (s) { return { id: s.id, name: s.name, eg: s.eg, group: s.group, wake: s.wake }; }),
       report: report, position: position, setPlace: setPlace, removePlace: removePlace, places: places,
       devices: devices, setDevice: setDevice, removeDevice: removeDevice, keepDevices: keepDevices,
-      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, cityFor: cityFor, readable: readable, near: near, note: now1,
+      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, used: used, cityFor: cityFor, readable: readable, near: near, note: now1,
       settings: settings, configure: configure, deviceChanged: deviceChanged, enabled: enabled, allows: allows, status: status, wipe: wipe, on: on,
     };
   }

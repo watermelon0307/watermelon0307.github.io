@@ -120,14 +120,66 @@ for(const [at,name,lat,lon] of [['beijing','北京',39.9,116.4],['chengdu','成�
   assert.deepEqual(lib.clean({v:1,on:true,city:{lat:999,lon:'x'},at:'x'}),{v:1,on:true,follow:true,hintOff:false});
   assert.equal(lib.clean('壞掉').on,false);
 }
-// 城市表：中國大陸每個地級行政區都認得到，補充表沒有重複、沒有放錯地方
+// 位置拿到了、城市表卡住：也會放手，載到了照樣收
 {
-  const list=await geo.cities(),base=(await geo.places()).length,more=list.slice(base);
-  assert.equal(new Set(list.map(p=>p.id)).size,list.length); assert.ok(more.length>80);
-  for(const p of more){assert.match(p.iso,/^(CN|TW)$/); assert.ok(p.lat>16&&p.lat<51&&p.lng>73&&p.lng<125,p.zh); assert.ok(!list.slice(0,base).some(q=>q.zh===p.zh&&q.iso===p.iso),p.zh+' 重複');}
-  for(const zh of ['中山','咸陽','延安','曲靖','舟山','康定','馬爾康','凱里','景洪','鄂爾多斯','巴彥淖爾','慶陽','酒泉','德令哈','阿圖什','儋州','三沙','恩施','吉首'])assert.ok(list.some(p=>p.zh===zh),zh);
-  for(const [lat,lng,zh] of [[22.52,113.39,'中山'],[31.38,120.98,'蘇州'],[23.03,113.14,'佛山'],[22.3,114.2,'香港'],[22.2,113.5,'澳門'],[31.2,121.5,'上海'],[35.7,139.7,'東京'],[37.6,127,'首爾']])assert.equal(geo.nearest(list,{lat,lng}).place.zh,zh);
+  const f=fixture(); let go; const g=lib.create({storage:f.storage,now:()=>f.now,cities:()=>new Promise(r=>{go=()=>r(geo.cities());}),nearest:geo.nearest,guard:20,geo:{getCurrentPosition:ok=>ok({coords:{latitude:30.57,longitude:104.06}})}});
+  assert.equal((await g.enable()).code,'timeout'); assert.equal(g.state().busy,false); go(); await new Promise(r=>setTimeout(r,20)); assert.equal(g.state().city.name,'成都'); assert.equal(g.state().err,'');
 }
+// 定位途中換了身分、按了「全部暫停」：晚到的結果不寫
+for(const k of ['current','paused']) {
+  const f=fixture(); f.hold=[]; const r=f.L.enable(); if(k==='current')f.current=false; else f.paused=true; f.hold[0](); assert.equal((await r).ok,false); assert.equal(f.raw().city,undefined,k);
+}
+// 天氣：關掉或換了城市之後才回來的不存（鍵就是約略座標）；自己選的城市不受影響；定位的城市混不進會同步的設定
+{
+  const f=fixture(),store=C.makeStore(f.storage),jobs=[],t=Math.floor(f.now/1000);
+  const sky={current:{time:t,temperature_2m:9,weather_code:2,is_day:1},hourly:{time:[t],temperature_2m:[9],weather_code:[2],is_day:[1]},daily:{time:[t],weather_code:[2],temperature_2m_max:[9],temperature_2m_min:[1]}};
+  const wx=C.makeWeather({store,now:()=>f.now,located:()=>{const c=C.locatedCity(f.storage);return c?C.locKey(c):'';},fetch:u=>new Promise(r=>jobs.push(()=>r({ok:true,json:async()=>/air-quality/.test(u)?{}:sky})))});
+  await f.L.enable(); const here=store.cfg().city; let r=wx.refresh(here,{}); await new Promise(setImmediate); jobs.shift()(); await r; assert.ok(JSON.parse(f.data.get(C.WX_KEY))[C.locKey(here)],'開著時照存');
+  wx.cancel(); jobs.length=0; f.L.disable(); wx._reset(); assert.doesNotMatch(f.data.get(C.WX_KEY),/39\.90/);
+  await f.L.enable(); r=wx.refresh(here,{force:true}); await new Promise(setImmediate); f.L.disable(); jobs.shift()(); await r; assert.doesNotMatch(f.data.get(C.WX_KEY),/39\.90/,'關掉後晚到的天氣不存');
+  const mine=C.cleanCity({name:'東京',lat:35.68,lon:139.69}); r=wx.refresh(mine,{}); await new Promise(setImmediate); jobs.shift()(); await r; assert.match(f.data.get(C.WX_KEY),/35\.68/);
+  store.update({city:here}); assert.doesNotMatch(f.data.get(C.CFG_KEY)||'',/located|39\.9/);
+}
+// 用了開放的城市就記一筆，紀錄裡沒有城市名；沒開放的角色記不了也拿不到
+{
+  const f=fixture(); await f.L.enable(); f.P.configure({on:true,who:['a'],src:{city:{on:true}}}); f.L.share();
+  assert.deepEqual([f.P.used('city','沈硯','a'),f.P.used('city','小雨','b')],[true,false]); assert.deepEqual(f.P.status().reads.map(r=>r.who),['沈硯']);
+}
+// iPhone App：走原生定位，不碰內嵌網頁的定位；看權限不會跳詢問；舊版 App 沒有這個方法就用網頁的
+for(const fresh of [true,false]) {
+  const f=fixture(); let web=0,state='granted'; const calls=[],on={};
+  const N={locate:async o=>{calls.push(o);return o.check?{state}:state==='granted'?{lat:39.9,lon:116.41}:{code:'denied'};}};
+  const W={localStorage:f.storage,setTimeout(){},setInterval(){},addEventListener(){},dispatchEvent(){},YWPercept:f.P,
+    document:{baseURI:new URL('../../index.html',import.meta.url).href,readyState:'complete',visibilityState:'visible',addEventListener:(k,g)=>{on[k]=g;}},
+    navigator:{onLine:true,geolocation:{getCurrentPosition:ok=>{web++;ok({coords:{latitude:39.9,longitude:116.41}});}}},
+    Capacitor:{isNativePlatform:()=>true,PluginHeaders:[{name:'WarmthPercept',methods:[{name:'configure'},...(fresh?[{name:'locate'}]:[])]}],Plugins:{WarmthPercept:N}}};
+  const L=lib.browser(W); on.visibilitychange(); assert.equal(calls.length+web,0,'沒打開不問');
+  await L.enable(); assert.equal(L.state().city.name,'北京'); assert.deepEqual([calls.length,web],fresh?[1,0]:[0,1]);
+  if(fresh){state='denied'; await L.refresh({user:true}); assert.equal(L.state().err,'denied'); f.now=Date.now(); const d=f.raw(); d.at-=HOUR; f.data.set(lib.KEY,JSON.stringify(d)); await L.maybe('back'); assert.deepEqual(calls.slice(2),[{check:true}],'拒絕後只看權限'); state='granted'; await L.maybe('back'); assert.equal(L.state().err,'');}
+}
+// 城市表：中國大陸每個地級行政區都認得到，補充表沒有重複、沒有放錯地方
+const list=await geo.cities(),base=await geo.places(),named=(lat,lng)=>{const r=geo.nearest(list,{lat,lng});return r?r.place.zh+(r.km>60?'附近':''):'';};
+{
+  const more=list.filter(p=>!p.spot&&p.id>=base.length);
+  assert.equal(new Set(list.filter(p=>!p.spot).map(p=>p.id)).size,list.filter(p=>!p.spot).length); assert.ok(more.length>80);
+  for(const p of list.filter(p=>p.spot||p.id>=base.length)){assert.match(p.iso,/^(CN|TW|HK|MO)$/); assert.ok(p.lat>16&&p.lat<54&&p.lng>73&&p.lng<135,p.zh);}
+  for(const p of more)assert.ok(!base.some(q=>q.zh===p.zh&&q.iso===p.iso),p.zh+' 重複');
+  // 參考點離自己那座城市不能太遠（防手誤）
+  for(const p of list.filter(p=>p.spot))assert.ok(geo.km(p,list.find(q=>q.zh===p.zh&&q.iso===p.iso))<130,p.zh+' '+p.lat);
+  for(const zh of ['中山','咸陽','延安','曲靖','舟山','康定','馬爾康','凱里','景洪','鄂爾多斯','巴彥淖爾','慶陽','酒泉','德令哈','阿圖什','儋州','三沙','恩施','吉首'])assert.ok(list.some(p=>p.zh===zh),zh);
+}
+// 抽查各地，邊界兩側不能說成對面
+for(const line of `北京 39.904,116.407 39.91,116.66 40.22,116.23
+天津 39.02,117.65|廊坊 39.95,116.82|保定 38.98,116.10|上海 31.375,121.265 31.62,121.40 30.90,121.93|蘇州 31.385,120.98 31.458,121.13|無錫 31.92,120.285 31.361,119.82|常州 31.811,119.974
+杭州 30.18,120.26|金華 29.306,120.075|寧波 30.17,121.27|南京 32.06,118.797|成都 30.99,103.647|重慶 29.557,106.577|西安 34.343,108.94|武漢 30.593,114.305|鄭州 34.52,113.84|拉薩 29.65,91.14|喀什 39.47,75.99
+廣州 23.125,113.36 22.80,113.525 23.295,113.825|佛山 22.805,113.29|東莞 22.80,113.81 23.02,113.75|中山 22.52,113.39
+深圳 22.545,114.125 22.54,114.055 22.555,113.88|香港 22.281,114.158 22.445,114.03 22.505,114.128 22.31,113.93
+珠海 22.27,113.576 22.22,113.55 22.13,113.53|澳門 22.195,113.545 22.145,113.56
+廈門 24.48,118.09 24.64,118.24|金門 24.43,118.32 24.43,118.24|泉州 24.575,118.597|福州 26.075,119.30 26.28,119.79|馬祖 26.16,119.95 26.22,119.99
+台北 25.033,121.565|新北 25.012,121.463 25.17,121.44|桃園 24.953,121.225 25.08,121.232|基隆 25.128,121.74|台中 24.147,120.674|高雄 22.627,120.301|馬公 23.565,119.566
+丹東 40.125,124.39 40.04,124.335|新義州 40.1,124.4|黑河 50.244,127.49|海蘭泡 50.27,127.54|琿春 42.862,130.366|綏芬河 44.396,131.152|滿洲里 49.598,117.378|二連浩特 43.653,111.977|東興 21.547,107.97|河口 22.529,103.944|瑞麗 24.013,97.852
+東京 35.68,139.76|首爾 37.566,126.978|新加坡 1.35,103.82`.split(/[|\n]/)){const [zh,...at]=line.split(' ');for(const q of at)assert.equal(named(...q.split(',').map(Number)),zh,q);}
+for(const at of [[10,114],[28,125],[35.5,91],[38.9,83]])assert.equal(named(...at),'','太遠不亂說');
 const src=readFileSync(new URL('../../yw-locate.js',import.meta.url),'utf8');
 assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\//g,''),/watchPosition|enableHighAccuracy: true/);
 console.log('✓ 自動定位：沒開不碰定位、共用一次、30 分鐘、拒絕不重問、逾時離線沿用上次、關掉清空、不蓋掉自己選的城市、TA 只在開放後知道');

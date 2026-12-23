@@ -76,7 +76,7 @@ try{
   await context.clearPermissions(); await back(90); await back(90); assert.equal(await asked(),n+1,'被拒絕後不自己重問');
   await context.grantPermissions(['geolocation'],{origin:new URL(base).origin}); await mode('');
   // 兩個地方同時按，也只有一個請求
-  await mode('hold'); await page.evaluate(()=>{YWLocate.refresh({user:true});YWLocate.refresh({user:true});YWLocate.maybe('back');}); assert.equal(await asked(),n+2); await page.evaluate(()=>{geoMode='';geoHeld();}); await until(async()=>!(await state()).busy&&!(await state()).err,'拿到');
+  await mode('hold'); await page.evaluate(()=>{YWLocate.refresh({user:true});YWLocate.refresh({user:true});YWLocate.maybe('back');for(let i=0;i<6;i++)document.dispatchEvent(new Event('visibilitychange'));}); assert.equal(await asked(),n+2,'連續回前景也只有一個'); await page.evaluate(()=>{geoMode='';geoHeld();}); await until(async()=>!(await state()).busy&&!(await state()).err,'拿到');
 
   // 4. 自己選城市：固定那座、不被蓋；一鍵跟回去、一鍵換回
   wx=await go('Weather.html'); if(!await wx.locator('#wx-q').isVisible())await wx.locator('#wx-place').click();
@@ -111,6 +111,9 @@ try{
   await page.waitForTimeout(800); k=sent.length; await page.evaluate(()=>{T.tool=['get_weather',{}];T.got=null;}); await send('r_shen','天氣如何'); await until(()=>page.evaluate(()=>T.got),'get_weather');
   assert.match(await page.evaluate(()=>JSON.stringify(T.got)),/北京/); assert.ok(sent.slice(k).every(x=>!/geocoding/.test(x)),'有座標就不用查地名');
   assert.equal(await asked(),before,'開放的角色用同一份結果，不另外定位');
+  assert.ok(await page.evaluate(()=>YWPercept.status().reads.filter(r=>r.who==='沈硯').length)>=3,'每次用都記進角色查閱紀錄');
+  await page.evaluate(()=>{YWPercept.configure({src:{city:{on:false}}});}); assert.equal(await page.evaluate(()=>YWLocate.openTo('shen')||YWPercept.cityFor('shen')),'','在感知關掉就收回');
+  await page.evaluate(()=>YWPercept.configure({src:{city:{on:true}}})); assert.equal(await page.evaluate(()=>YWPercept.cityFor('shen')),'北京','在感知的清單裡打開也一樣');
   // 沒開放的小雨、完全隔離的聊天室：照舊每次先問
   await page.waitForTimeout(800); await turn('r_yu','在哪呀？[[手機 定位]]','嗨'); await until(()=>card.isVisible(),'小雨要先問'); assert.doesNotMatch(await texts(),/北京/); await card.getByText('不用了').click(); await until(async()=>await cards()===0||!(await card.isVisible()),'小卡收起');
   await page.waitForTimeout(800); await turn('r_iso','在哪呀？[[手機 定位]]','嗨'); await until(()=>card.isVisible(),'隔離的聊天室要先問'); assert.doesNotMatch(await texts(),/北京/,'隔離的聊天室不帶進去'); await card.getByText('不用了').click(); await page.waitForTimeout(600);
@@ -139,6 +142,12 @@ try{
   assert.ok(!/"39\.90,116\.40"/.test(await page.evaluate(()=>localStorage.getItem('warmth.bottle.wx')||'')),'那座城市的天氣快取也清掉');
   wx=await go('Weather.html'); await until(async()=>/東京/.test(await wx.locator('#wx-place').innerText()),'回到東京');
   const last=await asked(); await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(400); assert.equal(await asked(),last,'關了就不再定位');
+  // 9. 打開又馬上關：還沒回來的位置和天氣都不留。拿不到位置時，主畫面照實寫城市是用時區猜的
+  await page.evaluate(()=>{geoMode='hold';YWLocate.enable();}); await page.evaluate(()=>{YWLocate.disable();geoMode='';geoHeld();}); await page.waitForTimeout(1200);
+  assert.deepEqual([(await state()).on,(await state()).city],[false,null]); assert.ok(!/"39\.90,116\.40"/.test(await page.evaluate(()=>localStorage.getItem('warmth.bottle.wx')||'')));
+  await mode('deny'); await page.evaluate(()=>{const d=JSON.parse(localStorage.getItem('warmth.bottle.v1'));d.city=null;localStorage.setItem('warmth.bottle.v1',JSON.stringify(d));return YWLocate.enable();});
+  await page.evaluate(()=>WarmthOS.goHome?WarmthOS.goHome():WarmthOS.nav('Home.dc.html',{})); home=await frame('Home.dc');
+  await until(async()=>/^北京 · 依時區/.test(await home.locator('.wxct').first().innerText()),'拿不到位置時標明是猜的'); assert.equal(await home.locator('.wxlh').count(),0);
   assert.deepEqual(errors,[]);
   console.log('✓ 自動定位：沒打開不碰；一次點開三處同步；30 分鐘；拒絕／逾時／離線沿用上次；自己選的不被蓋；開放的 TA 直接用、其他照舊問；隔離與換身分不外流；關掉清空');
 }catch(e){ if(SHOT)await page.screenshot({path:SHOT+'/_fail.png'}).catch(()=>{}); console.error('頁面錯誤',errors); throw e; }

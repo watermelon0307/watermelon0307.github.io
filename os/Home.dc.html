@@ -178,7 +178,7 @@ html[data-wos-tone="mint"] .wml svg rect{fill:#9ED7C1}html[data-wos-tone="mint"]
 /* 城市還是用時區猜的：一行小提示，按一下就打開自動定位；字小，按得到的範圍有 50（320 寬整頁縮小後仍有 40） */
 .wxlh{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;height:22px;margin:-2px -8px 0 -3px}.wxlh button{position:relative;display:flex;align-items:center;gap:4px;height:22px;padding:0;border:0;background:none;color:var(--wa);font-size:12px;font-weight:600;line-height:1;font-family:inherit;white-space:nowrap}
 .wxlh button::after{content:"";position:absolute;inset:-14px 0}.wxlh .wxlx{width:40px;justify-content:center;color:var(--ws)}
-.wgt.m .wxlh{grid-column:1;grid-row:2;align-self:end}
+.wxe .wxlh{margin:3px -8px -4px -3px}.wgt.m .wxlh{grid-column:1;grid-row:2;align-self:end}
 .wxf .wxfn{grid-column:1 / -1;display:block;text-align:center;font-size:12px}
 /* mail */
 .wml{align-items:flex-start}.mlh{width:100%;display:flex;justify-content:flex-end;align-items:center;min-height:8px}.mld{width:8px;height:8px;border-radius:4px;background:var(--wk-acc);box-shadow:none}
@@ -1048,7 +1048,7 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
                 <sc-if value="{{x.wx.hint}}" hint-placeholder-val="{{false}}"><div class="wxlh" style="pointer-events: {{x.pe}}"><button type="button" data-nog="1" sc-camel-on-click="{{x.wx.locOn}}" aria-label="{{x.wx.hintLabel}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z"></path></svg>{{x.wx.hintText}}</button><button type="button" data-nog="1" class="wxlx" sc-camel-on-click="{{x.wx.locNo}}" aria-label="不用自動定位，不再提示"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if>
                 <div class="wxb"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{x.wx.d}}"></path></svg><div><b>{{x.wx.name}}</b><span class="wsub">{{x.wx.sub}}</span></div></div>
                 <sc-if value="{{x.m}}" hint-placeholder-val="{{false}}"><div class="wxf"><sc-for list="{{x.wx.fc}}" as="q" hint-placeholder-count="4"><span><i class="wsub">{{q.t}}</i><svg aria-hidden="true" width="20" height="20" sc-camel-view-box="0 0 24 24" fill="none" stroke="#FFD98A" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{q.d}}"></path></svg><b>{{q.n}}</b></span></sc-for><sc-if value="{{x.wx.fcNone}}" hint-placeholder-val="{{false}}"><span class="wsub wxfn">{{x.wx.fcNote}}</span></sc-if></div></sc-if></sc-if>
-                <sc-if value="{{x.wx.none}}" hint-placeholder-val="{{true}}"><div class="wxe"><svg class="wxei" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2.2 2.4"><path d="M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z"></path></svg><b>{{x.wx.et}}</b><span class="wsub">{{x.wx.es}}</span></div></sc-if>
+                <sc-if value="{{x.wx.none}}" hint-placeholder-val="{{true}}"><div class="wxe"><svg class="wxei" aria-hidden="true" width="44" height="44" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2.2 2.4"><path d="M7 18a4.5 4.5 0 0 1 .7-9 6 6 0 0 1 11.3 1.8A3.6 3.6 0 0 1 18 18z"></path></svg><b>{{x.wx.et}}</b><sc-if value="{{x.wx.esOn}}" hint-placeholder-val="{{true}}"><span class="wsub">{{x.wx.es}}</span></sc-if><sc-if value="{{x.wx.hint}}" hint-placeholder-val="{{false}}"><div class="wxlh" style="pointer-events: {{x.pe}}"><button type="button" data-nog="1" sc-camel-on-click="{{x.wx.locOn}}" aria-label="{{x.wx.hintLabel}}"><svg aria-hidden="true" width="14" height="14" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11zM12 12.4a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8z"></path></svg>{{x.wx.hintText}}</button><button type="button" data-nog="1" class="wxlx" sc-camel-on-click="{{x.wx.locNo}}" aria-label="不用自動定位，不再提示"><svg aria-hidden="true" width="12" height="12" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div></sc-if></div></sc-if>
               </div></sc-if>
               <sc-if value="{{x.isMail}}" hint-placeholder-val="{{false}}"><div class="wbody wml">
                 <div class="mlh"><i class="mld"></i></div>
@@ -2109,7 +2109,8 @@ class Component extends DCLogic {
     // 定位拿不到、沿用上次的城市：照實標多久以前
     const old = at && loc.err && now - at > 18e5 ? ' · ' + (now - at < 36e5 ? Math.round((now - at) / 6e4) + ' 分鐘前' : now - at < 864e5 ? Math.round((now - at) / 36e5) + ' 小時前' : Math.round((now - at) / 864e5) + ' 天前') : '', city = (C.cityLabel(cfg.city) || '天氣') + old;
     const hint = !!cfg.city.auto && !loc.on && !loc.hintOff;   // 城市還是用時區猜的
-    if (!v.snap) return { st: 'empty', src: 'real', city, canSync: true, et: v.status === 'empty' ? C.statusLine(v, now) : '天氣資料太舊了', es: '點右上角重新整理，或打開天氣瓶' };
+    const guess = !!cfg.city.auto;
+    if (!v.snap) return { st: 'empty', src: 'real', city, guess, hint, canSync: true, et: v.status === 'empty' ? C.statusLine(v, now) : '天氣資料太舊了', es: '點右上角重新整理，或打開天氣瓶' };
     const sn = v.snap, off = typeof v.off === 'number' ? v.off * 1000 : null;
     const dayNo = (t) => Math.floor((t + (off == null ? -new Date(t).getTimezoneOffset() * 60000 : off)) / 864e5);
     const wdOf = (t) => (off == null ? new Date(t).getDay() : new Date(t + off).getUTCDay());
@@ -2118,7 +2119,7 @@ class Component extends DCLogic {
     const temp = sn.temp == null ? null : Math.round(sn.temp), live = v.status === 'live';
     const hl = today ? '高 ' + Math.round(today.hi) + '° 低 ' + Math.round(today.lo) + '°' : '';
     const fc = (v.daily || []).filter((q) => dayNo(q.t) > n0).slice(0, 4).map((q) => { const dd = dayNo(q.t) - n0; return { t: dd === 1 ? '明天' : dd === 2 ? '後天' : '週' + wd[wdOf(q.t)], d: this.WXG[C.wmoGlyph(q.code, true)] || this.WXG.cloud, n: Math.round(q.hi) + '°' }; });
-    return { st: 'ok', src: 'real', city, hint, canSync: true, temp, big: temp == null ? '—' : temp + '°', name: (v.state && C.STATE_NAME[v.state.id]) || C.wmoName(sn.code), glyph: C.wmoGlyph(sn.code, isDay),
+    return { st: 'ok', src: 'real', city, guess, hint, canSync: true, temp, big: temp == null ? '—' : temp + '°', name: (v.state && C.STATE_NAME[v.state.id]) || C.wmoName(sn.code), glyph: C.wmoGlyph(sn.code, isDay),
       sub: live ? hl || C.statusLine(v, now) : '離線 · ' + (v.source === 'forecast' ? '那時的預報' : C.stamp(v.at, now)), fc, line: C.statusLine(v, now) };
   }
   // 重新整理：跟天氣瓶用同一份天氣資料層（weather-bottle/wb.js 的 WeatherBottle.weather()），真的去問天氣服務；太頻繁或剛失敗時照天氣瓶的規則等一下
@@ -2216,7 +2217,7 @@ class Component extends DCLogic {
       isClock: x.k === 'clock', isDate: x.k === 'date', isWx: x.k === 'wx', isMail: x.k === 'mail', ml: this.wosMail || { t: window.WOS?.live ? '正在讀取信箱' : '信箱', s: '開啟信箱查看' }, isMusic: x.k === 'music', isNote: x.k === 'note', isPhoto: x.k === 'photo', isCount: x.k === 'count', isTodo: x.k === 'todo', isSms: x.k === 'sms', isWallet: x.k === 'wallet', isNeon: x.k === 'neon', isGacha: x.k === 'gacha', ga: x.k === 'gacha' ? this.gaInfo() : { n: '', t: '', sub: '', num: false }, isStatus: x.k === 'status', isMood: x.k === 'mood', isCycle: x.k === 'cycle', cy: { bg: 'none', ink: '', title: '', name: '月汐', moon: '', acc: '', track: '', da: '0 999', pOp: 0, emS: '', emF: '', line: '', btn: '', btnInk: '', btnT: '記錄今日' }, isListen: x.k === 'listen', isQuote: x.k === 'quote',
       ck: { hm: '', ss: '', date: '', digital: false, analog: false, flip: false, word: false, ha: 0, ma: 0, sa: 0, sec: false, secOp: 0, h1: '', h2: '', wtxt: '', ap: '', city: '', hasCity: false },
       dt: { dd: '', wd: '', ym: '', week: [], days: [], mon: '' },
-      wx: { has: false, none: true, cls: 'wxz', city: '', big: '', bigCls: 'wxn', d: '', name: '', sub: '', fc: [], fcNone: false, fcNote: '', et: '', es: '', canSync: false, busy: 'false', anim: 'none', syncLabel: '', sync: () => {}, guess: false, hint: false, hintText: '', hintLabel: '', locOn: () => {}, locNo: () => {} },
+      wx: { has: false, none: true, cls: 'wxz', city: '', big: '', bigCls: 'wxn', d: '', name: '', sub: '', fc: [], fcNone: false, fcNote: '', et: '', es: '', canSync: false, busy: 'false', anim: 'none', syncLabel: '', sync: () => {}, guess: false, hint: false, esOn: true, hintText: '', hintLabel: '', locOn: () => {}, locNo: () => {} },
       mu: { on: false, t: '', a: '', ps: 'paused', c: '#9D8CFF' },
       nt: { text: '', cls: 'np-line', tape: false, pc: '' },
       ph: { bg: '', cap: '', hasCap: false, cls: 'pf-none' },
@@ -2252,7 +2253,7 @@ class Component extends DCLogic {
         fc: V.fc || [], fcNone: has && !(V.fc && V.fc.length), fcNote: V.src === 'neon' ? '新霓市沒有預報' : '還沒有預報資料',
         et: V.et || (V.st === 'load' ? '讀取中…' : '天氣讀不到'), es: V.es || (V.st === 'load' ? '正在讀天氣瓶的資料' : '稍後再試一次'),
         canSync: !!V.canSync, busy: busy ? 'true' : 'false', anim: busy ? 'spin .8s linear infinite' : 'none', syncLabel: busy ? '正在更新天氣' : '重新整理天氣', sync: () => this.wxSync(),
-        guess: !!V.hint, hint: has && !!V.hint && x.id === (s.wl.find((w) => w.k === 'wx') || {}).id, hintText: V.granted ? '用目前城市' : '開自動定位', hintLabel: '現在的城市是用時區猜的。' + (V.granted ? '已經允許定位，按一下就用目前城市' : '按一下打開自動定位'), locOn: () => this.locOn(), locNo: () => this.locNo() });
+        guess: !!V.guess, hint: !!V.hint && x.id === (s.wl.find((w) => w.k === 'wx') || {}).id, esOn: has || !V.hint, hintText: V.granted ? '用目前城市' : '開自動定位', hintLabel: '現在的城市是用時區猜的。' + (V.granted ? '已經允許定位，按一下就用目前城市' : '按一下打開自動定位'), locOn: () => this.locOn(), locNo: () => this.locNo() });
       base.aria = '天氣，' + (has ? V.city + ' ' + V.name + (V.temp != null ? ' ' + V.temp + ' 度' : '') + '，' + (V.line || V.sub || '') : base.wx.et + '，' + base.wx.es) + (s.edit ? '，點一下編輯' : '，打開天氣瓶');
     } else if (x.k === 'music' || x.k === 'listen') {
       const np = s.np, age = np ? now - (np.at || 0) : 1e12, fresh = !!(np && np.t && age < 3 * 3600000), Wn = np && np.with ? this.WHO[np.with] : null, li = ext.listen, Lw = li && li.who && this.WHO[li.who] && now - (li.at || 0) < 6 * 3600000 ? this.WHO[li.who] : null;

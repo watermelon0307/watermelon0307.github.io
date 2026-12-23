@@ -40,6 +40,7 @@
           // 只送經緯度（兩位小數）出去：不帶 cookie、不帶來源頁
           current: current,
           fetch: function (url, options) { return window.fetch(url, { signal: options?.signal, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' }); },
+          located: function () { const c = C.locatedCity(window.localStorage); return c ? C.locKey(c) : ''; },
           now: function () { return Date.now(); }, store: store, online: function () { return navigator.onLine !== false; }
         });
         // 別的頁面（例如主畫面和 App 是兩個 iframe）更新了設定或天氣 → 這邊也跟上

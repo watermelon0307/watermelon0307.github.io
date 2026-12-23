@@ -126,14 +126,14 @@
       function live() { return mine === turn && read().on && yes(env.current, true) !== false; }
       function fail(code) {
         if (!live()) return { ok: false, code: "off" };
+        if (typeof code !== "string") code = "error";
         if (code === "error" && yes(env.online, true) === false) code = "offline";
         var d = read(); d.err = code; d.errAt = now(); write(d);
         return { ok: false, code: code, city: d.city || null };
       }
       if (!env.geo) return Promise.resolve(fail("unsupported"));
-      // 有些瀏覽器關掉詢問後兩個回呼都不叫：等太久就先放手，之後真的回來了還是收
+      // 有些瀏覽器關掉詢問後兩個回呼都不叫，城市表也可能卡在很慢的網路：等太久就先放手，之後真的回來了還是收
       var got = ask(!!opt.user).then(async function (pos) {
-        clearTimeout(guard);
         if (!live() || yes(env.paused, false) === true) return { ok: false, code: "off" };
         var c = spot(Object.assign({ lat: pos.lat, lon: pos.lon }, await name(pos)));
         pos = null;
@@ -145,9 +145,9 @@
         if (old && (old.lat !== c.lat || old.lon !== c.lon)) forgetWeather(old);
         speak(value);
         return { ok: true, code: "ok", city: c };
-      }, function (code) { clearTimeout(guard); return fail(code); });
+      }, fail);
       var run = Promise.race([got, new Promise(function (ok) { guard = setTimeout(function () { ok(fail("timeout")); }, env.guard || 60e3); })]);
-      function over(r) { if (mine === turn) inflight = null; tell(); return r; }
+      function over(r) { clearTimeout(guard); if (mine === turn) inflight = null; tell(); return r; }
       inflight = run.then(over, function () { return over({ ok: false, code: "error" }); });
       tell();
       return inflight;
@@ -198,7 +198,7 @@
       follow: function (yesNo) { var d = read(); if (!d.on) return; d.follow = yesNo === true; write(d); },
       hideHint: function () { var d = read(); d.hintOff = true; write(d); },
       /** 剛開放給 TA：把手上這座城市告訴感知，不算「換了城市」 */
-      share: function () { var d = read(); if (!d.on || !d.city) return; delete d.told; var v = report(d); write(d); speak(v); },
+      share: function () { var d = read(); if (!d.on || !d.city || yes(env.current, true) === false) return; delete d.told; var v = report(d); write(d); speak(v); },
       /** 這位 TA 能不能直接用自動定位的城市：開著、有城市、感知開放了「換了城市」而且名單上有這位 */
       openTo: function (id) {
         var d = read(), p = P();
@@ -213,10 +213,29 @@
     function table() {
       return loading = loading || import(new URL("travel/geo.mjs", osBase(W)).href).then(function (m) { return mod = m; }, function (e) { loading = null; throw e; });
     }
+    /* iPhone／iPad 的 App：走原生定位（PerceptPlugin.swift 的 locate），系統只問一次。內嵌網頁自己的定位會在重開 App 後再跳一次詢問。
+       沒有這個方法的舊版 App、Android 與一般瀏覽器用網頁的定位。 */
+    function native() {
+      try {
+        var C = W.Capacitor, has = C.isNativePlatform() && (C.PluginHeaders || []).some(function (h) { return h.name === "WarmthPercept" && (h.methods || []).some(function (m) { return m.name === "locate"; }); });
+        return has && C.Plugins.WarmthPercept || null;
+      } catch (e) { return null; }
+    }
+    function geo() {
+      var N = native();
+      if (!N) return W.navigator.geolocation || null;
+      return { getCurrentPosition: function (ok, no) {
+        N.locate({}).then(function (r) { if (r && isFinite(r.lat) && isFinite(r.lon)) ok({ coords: { latitude: r.lat, longitude: r.lon } }); else no({ code: r && r.code === "denied" ? 1 : 2 }); }, function () { no({ code: 2 }); });
+      } };
+    }
     function store() { try { return W.localStorage; } catch (e) { return { getItem: function () { return null; }, setItem: function () { throw Error("storage"); }, removeItem: function () {} }; } }
-    function granted() { try { return Promise.resolve(W.navigator.permissions.query({ name: "geolocation" })).then(function (s) { return s.state === "granted"; }, function () { return false; }); } catch (e) { return Promise.resolve(false); } }
+    function granted() {
+      var N = native();
+      if (N) return N.locate({ check: true }).then(function (r) { return !!r && r.state === "granted"; }, function () { return false; });
+      try { return Promise.resolve(W.navigator.permissions.query({ name: "geolocation" })).then(function (s) { return s.state === "granted"; }, function () { return false; }); } catch (e) { return Promise.resolve(false); }
+    }
     var L = create({
-      storage: store(), geo: W.navigator.geolocation || null, granted: granted,
+      storage: store(), geo: geo(), granted: granted,
       online: function () { return W.navigator.onLine !== false; },
       visible: function () { return W.document.visibilityState === "visible"; },
       paused: function () { return !!(W.YWDevice && W.YWDevice.privacy && W.YWDevice.privacy.paused); },

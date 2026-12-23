@@ -149,7 +149,7 @@
     function stop() { picking = resume = false; P.configure({ src: { city: { on: false } } }); render(); }
     function act(b) {
       var k = b.dataset.yl, S = sharing(), s = L.state();
-      if (k === 'on') { if (s.on) { L.disable(); picking = resume = false; toast('自動定位關了，存的城市已清掉'); } else L.enable(); }
+      if (k === 'on') { if (s.on) { L.disable(); picking = resume = false; toast('自動定位關了，存的城市已清掉'); } else L.enable().then(function () { if (!L.state().on && !dead) toast('這次沒存成功，稍後再試'); }); }
       else if (k === 'again') L.refresh({ user: true });
       else if (k === 'mine') { L.follow(false); toast('天氣換回「' + ownCity() + '」'); }
       else if (k === 'follow') L.follow(true);
