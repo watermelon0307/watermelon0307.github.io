@@ -14,6 +14,9 @@ const el = () => ({ setAttribute() {}, getAttribute: () => null, classList: { co
 const w = { YWPreferences: { chat: { keys: { layout: 'k' }, layout: () => 'warmth', setLayout: () => true } }, addEventListener() {}, dispatchEvent() {} };
 vm.runInNewContext(read('os/chat-styles.js'), { window: w, localStorage: { getItem: () => null }, document: { documentElement: el(), currentScript: { src: 'http://x/os/chat-styles.js' }, readyState: 'loading', addEventListener() {}, querySelectorAll: () => [], write() {} }, CustomEvent: class {}, console });
 const list = Array.from(w.WCS.list), kits = {}; for (const s of list) if (s.css) (kits[s.css === true ? s.id : s.css] ||= []).push(s.id);
+/* own: true：共用一份版面（kit），再各自疊一個自己的檔 */
+const own = list.filter((s) => s.own).map((s) => s.id), files = [...Object.keys(kits).map((k) => [k, k, kits[k]]), ...own.map((id) => [id, list.find((s) => s.id === id).css, [id]])];
+for (const id of own) assert.ok(typeof list.find((s) => s.id === id).css === 'string', id + ' 有自己的檔時，css 要寫共用的那一份');
 
 assert.equal(new Set(list.map((s) => s.id)).size, list.length, '排版代號不能重複');
 for (const s of list) {
@@ -22,7 +25,7 @@ for (const s of list) {
   assert.ok(['float', 'bar', 'rail'].includes(s.nav.kind), s.id + ' 的分頁列樣式');
   for (const k of ['inbox', 'hub', 'contacts', 'discover']) assert.ok(s.nav.tabs.some((t) => t[0] === k), s.id + ' 少了分頁 ' + k);
 }
-assert.deepEqual(readdirSync(ROOT + 'os/chat-styles').filter((x) => x !== 'img').sort(), Object.keys(kits).map((x) => x + '.css').sort(), 'os/chat-styles/ 的檔案要跟登記表一致');
+assert.deepEqual(readdirSync(ROOT + 'os/chat-styles').filter((x) => x !== 'img').sort(), files.map((x) => x[0] + '.css').sort(), 'os/chat-styles/ 的檔案要跟登記表一致');
 
 /* 把樣式檔拆成一條一條的規則（會進 @media／@supports 裡面） */
 function rules(css) {
@@ -51,22 +54,22 @@ const vars = (body) => new Set([...body.matchAll(/(?:^|[;{\s])(--c[r]?-[\w-]+)\s
 const art = rules(read('os/chat-styles-art.css')), SW = read('sw.js');
 const want = (night) => { const r = art.find((x) => x.sel && x.sel.startsWith((night ? 'html.wk-night' : 'html') + '[data-chat-style="mono"]') && x.body.includes('--c-ink:')); return [...vars(r.body)]; };
 const used = new Set();
-for (const [kit, ids] of Object.entries(kits)) {
-  const file = 'os/chat-styles/' + kit + '.css', css = read(file), rs = rules(css);
-  assert.ok(new RegExp('\\[[^\\]]*"' + kit + '"[^\\]]*\\]\\.map\\(id => "os/chat-styles/"').test(SW), file + ' 要在 sw.js 的離線清單裡');
+for (const [name, kit, ids] of files) {
+  const file = 'os/chat-styles/' + name + '.css', css = read(file), rs = rules(css), shared = name === kit && ids.some((id) => own.includes(id)), all = name === kit ? rs : [...rules(read('os/chat-styles/' + kit + '.css')), ...rs];
+  assert.ok(new RegExp('\\[[^\\]]*"' + name + '"[^\\]]*\\]\\.map\\(id => "os/chat-styles/"').test(SW), file + ' 要在 sw.js 的離線清單裡');
   assert.ok(statSync(ROOT + file).size <= 49152, file + " 超過 48KB");
   assert.doesNotMatch(css, /@import|url\(\s*["']?(?:https?:)?\/\//, file + ' 不能連外');
   for (const m of css.matchAll(/url\(\s*["']?(?!data:|#)([^"')]+)/g)) { used.add(m[1]); assert.ok(m[1].startsWith('img/') && statSync(ROOT + 'os/chat-styles/' + m[1]).size <= 153600, file + ' 的底圖要在 img/ 裡、每張不超過 150KB：' + m[1]); }
-  for (const id of ids) for (const night of [false, true]) {
+  if (!shared) for (const id of ids) for (const night of [false, true]) {   // 共用版面自己不算一種，跟各自的檔合起來才查變數
     const pre = night ? 'html.wk-night' : 'html', at = ['[data-chat-style="' + id + '"]', '[data-chat-kit="' + kit + '"]'], pv = ['[data-cs-pv="' + id + '"]', '[data-cs-kit="' + kit + '"]'];
-    const hit = (list, sp) => rs.filter((r) => r.sel && parts(r.sel).some((p) => list.some((x) => p === pre + sp + x || (night && p === 'html' + sp + x))));
+    const hit = (list, sp) => all.filter((r) => r.sel && parts(r.sel).some((p) => list.some((x) => p === pre + sp + x || (night && p === 'html' + sp + x))));
     const got = new Set(hit(at, '').flatMap((r) => [...vars(r.body)])), miss = want(night).filter((v) => !got.has(v));
     assert.deepEqual(miss, [], id + (night ? ' 夜裡' : ' 白天') + '少了變數（會漏出預設的霧藍）');
     assert.ok(hit(pv, ' ').some((r) => r.body.includes('--cr-mine:')), id + ' 的小預覽要共用同一組' + (night ? '夜裡' : '白天') + '變數');
     /* 夜裡的預設組 html.wk-night [data-cs-pv] 比 html [data-cs-kit] 強：寫在共用那組的 --cr-* 夜裡要再掛一次，不然小預覽會變回預設的深藍 */
-    if (night) assert.ok(rs.some((r) => r.sel && r.body.includes('--cr-mine:') && parts(r.sel).some((p) => pv.some((x) => p === 'html.wk-night ' + x))), id + ' 的夜裡小預覽會被預設那組蓋掉');
+    if (night) assert.ok(all.some((r) => r.sel && r.body.includes('--cr-mine:') && parts(r.sel).some((p) => pv.some((x) => p === 'html.wk-night ' + x))), id + ' 的夜裡小預覽會被預設那組蓋掉');
   }
-  const mine = [...ids.flatMap((id) => ['[data-chat-style="' + id + '"]', '[data-cs-pv="' + id + '"]']), '[data-chat-kit="' + kit + '"]', '[data-cs-kit="' + kit + '"]'];
+  const mine = [...ids.flatMap((id) => ['[data-chat-style="' + id + '"]', '[data-cs-pv="' + id + '"]']), ...(name === kit ? ['[data-chat-kit="' + kit + '"]', '[data-cs-kit="' + kit + '"]'] : [])];   // 自己的檔只能寫自己，不能動到共用的
   for (const r of rs) {
     if (r.at) { assert.match(r.at, /^@keyframes|^@property/, file + ' 不支援的規則 ' + r.at); continue; }
     for (const p of parts(r.sel)) assert.ok(mine.some((x) => p.includes(x)), file + ' 的規則會影響別的排版：' + p.slice(0, 120));
@@ -85,4 +88,4 @@ for (const kit of ['riso', 'onyx']) {
 }
 let pics = []; try { pics = readdirSync(ROOT + 'os/chat-styles/img'); } catch { /* 沒有底圖 */ }
 assert.deepEqual(pics.filter((x) => !used.has('img/' + x)), [], '沒有人用的底圖要刪掉');
-console.log('聊天排版：' + list.length + ' 種（' + Object.keys(kits).length + ' 份獨立樣式檔、' + pics.length + ' 張底圖），檢查通過');
+console.log('聊天排版：' + list.length + ' 種（' + files.length + ' 份獨立樣式檔、' + pics.length + ' 張底圖），檢查通過');

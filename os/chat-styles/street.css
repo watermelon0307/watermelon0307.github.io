@@ -1,0 +1,86 @@
+/* 夜街 street（疊在 scene.css 上面）：雨後的街角，一塊霓虹招牌倒映在濕馬路上。
+   招牌細節：泡泡底下一抹霓虹倒影；大頭像是一圈燈管；泡泡切成俐落的小圓角、尾巴是直角轉折；玻璃是店面的厚煙燻玻璃，上緣亮、下緣吃到櫥窗的暖光。
+   白天是日落後的黃昏，天邊還有橙粉色的光；夜裡店快打烊，只剩櫥窗與霓虹。 */
+html[data-chat-style="street"], html [data-cs-pv="street"] {
+  --s-v: 44 32 46; --s-t: 255 236 226; --s-sh: 22 10 22; --s-mid: 0;
+  --s-base: linear-gradient(180deg, #6C6488 0%, #A87A86 34%, #D79A78 50%, #4A3440 72%, #2A1E2B 100%); --s-solid: #3A2B3A; --s-sheet: #43333F;
+  --s-ink: #FFF6F0; --s-ink2: #F4E6E0; --s-ink3: #D2BDB9;
+  --s-card: linear-gradient(180deg, rgba(120,88,108,.5), rgba(64,44,62,.66) 34%, rgba(46,32,46,.74)); --s-edge: inset 0 0 0 1px rgba(255,226,206,.17), inset 0 1px 0 rgba(255,238,224,.5), inset 0 -14px 22px -18px rgba(255,170,106,.75);
+  --s-cap: linear-gradient(180deg, rgba(132,100,116,.82), rgba(72,50,68,.86) 56%, rgba(94,62,68,.86)); --s-cap-solid: #6B4C5C; --s-cap-ink: #FFF8F3; --s-cap-ink2: #F3E1DA;
+  --s-their: #FBF1E9; --s-their-ink: #241519; --s-mine: #8A5A50; --s-mine-ink: #fff;
+  --s-sub: #7A3B34; --s-subbg: rgba(196,96,70,.12); --s-deep: #8A4A3C; --s-fog: .56; --s-lab: #FFF6F0; --s-line: rgba(255,226,206,.14);
+  --s-acc: #FFC59E; --s-on-acc: #34170F; --s-badge: #FF8F86; --s-badge-ink: #34100F; --s-btn: linear-gradient(180deg, #FFE0C6, #F5B28C); --s-btn-ink: #351A14; --s-send: linear-gradient(180deg, #FFE0C6, #F5B28C); --s-send-ink: #351A14;
+  --s-go: #FFC59E; --s-go-ink: #34170F; --s-heart: #FFA9A9; --c-scrim: rgba(18,9,16,.58); --c-ok: #A6D8B4; --c-love: #FFB3BC; --c-bad: #FFB0A6;
+  --s-haze: linear-gradient(180deg, rgb(var(--s-v) / .78) 0, rgb(var(--s-v) / .42) 80px, rgb(var(--s-v) / 0) 200px), linear-gradient(0deg, rgb(var(--s-v) / .9) 0, rgb(var(--s-v) / .5) 62px, rgb(var(--s-v) / 0) 170px), linear-gradient(rgb(var(--s-v) / var(--s-mid)), rgb(var(--s-v) / var(--s-mid)));
+  --s-r: 14px; --s-neon: 255 92 108; --s-neon2: 255 190 140; --s-on: 0 0 16px -3px rgba(255,186,132,.8), inset 0 1px 0 rgba(255,255,255,.7);
+  --s-ava: inset 0 0 0 1px rgba(255,255,255,.25), 0 0 0 1.5px rgba(255,206,176,.75), 0 0 12px -2px rgba(255,150,110,.7);
+  --s-tail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Cpath d='M0 0H24V1L23.4 12.2C23.3 13.8 21.6 14.4 20.5 13.3L8 1.6Q6.2 0 0 0Z'/%3E%3C/svg%3E");
+  --s-img: url("img/street-day-p.webp"); --s-soft: url("img/street-day-b.webp"); --s-pv: url("img/street-pv.webp");
+}
+html.wk-night[data-chat-style="street"], html.wk-night [data-cs-pv="street"] {
+  --s-v: 14 13 19; --s-t: 246 234 236; --s-sh: 0 0 0; --s-mid: .1;
+  --s-base: radial-gradient(42% 14% at 52% 46%, rgba(232,120,112,.3), transparent 72%), linear-gradient(180deg, #171823 0%, #100F16 44%, #1D181D 72%, #0C0B0F 100%); --s-solid: #15131A; --s-sheet: #221E27;
+  --s-ink: #F7F1F1; --s-ink2: #D3C9CC; --s-ink3: #B5A9AF;
+  --s-card: linear-gradient(180deg, rgba(92,80,104,.4), rgba(38,33,45,.66) 34%, rgba(22,19,27,.76)); --s-edge: inset 0 0 0 1px rgba(255,232,236,.12), inset 0 1px 0 rgba(255,238,240,.34), inset 0 -14px 22px -18px rgba(255,92,108,.75);
+  --s-cap: linear-gradient(180deg, rgba(92,82,102,.84), rgba(44,38,52,.88) 56%, rgba(62,42,52,.88)); --s-cap-solid: #453A48; --s-cap-ink: #FFF7F6; --s-cap-ink2: #E2D7DB;
+  --s-their: #E9E1DE; --s-their-ink: #1B1417; --s-mine: #6E4A47; --s-mine-ink: #fff;
+  --s-sub: #6E2F32; --s-subbg: rgba(170,56,66,.12); --s-deep: #7E3F3E; --s-fog: .56; --s-lab: #F7F1F1; --s-line: rgba(255,232,236,.11);
+  --s-acc: #FF9D9A; --s-on-acc: #330E12; --s-badge: #FF8088; --s-badge-ink: #330A10; --s-btn: linear-gradient(180deg, #FFC9C2, #F28B8C); --s-btn-ink: #360F14; --s-send: linear-gradient(180deg, #FFC9C2, #F28B8C); --s-send-ink: #360F14;
+  --s-go: #FF9D9A; --s-go-ink: #330E12; --s-heart: #FF9DA6; --c-scrim: rgba(5,4,8,.62); --c-ok: #93C9AA; --c-love: #F0B2BC; --c-bad: #F7A09A;
+  --s-neon2: 255 128 138; --s-on: 0 0 18px -2px rgba(255,96,110,.75), inset 0 1px 0 rgba(255,255,255,.6);
+  --s-ava: inset 0 0 0 1px rgba(255,255,255,.18), 0 0 0 1.5px rgba(255,140,146,.7), 0 0 13px -2px rgba(255,80,98,.75);
+  --s-img: url("img/street-night-p.webp"); --s-soft: url("img/street-night-b.webp"); --s-pv: url("img/street-pv-night.webp");
+}
+@media (min-aspect-ratio: 1/1) {
+  html[data-chat-style="street"] { --s-img: url("img/street-day-w.webp"); }
+  html.wk-night[data-chat-style="street"] { --s-img: url("img/street-night-w.webp"); }
+}
+
+/* ---------- 列表 ---------- */
+html[data-chat-style="street"] .cs-title { font-weight: 600; font-size: 33px; letter-spacing: .04em; }
+/* 標題底下一小段燈管 */
+html[data-chat-style="street"] .cs-title > span { position: relative; overflow: visible; padding-bottom: 4px; }
+html[data-chat-style="street"] .cs-title > span::after { content: ""; position: absolute; left: 1px; right: 5px; bottom: 0; height: 2.5px; border-radius: 2px; background: linear-gradient(90deg, rgb(var(--s-neon)), rgb(var(--s-neon2))); box-shadow: 0 0 9px 1px rgb(var(--s-neon) / .75), inset 0 0 0 .6px rgba(255,240,236,.8); }
+html[data-chat-style="street"] .cs-on.cs-on.cs-on :is(.cs-list, .cs-group, .cs-prof, .wx-sres .wx-cur) { border-radius: 20px; }
+html[data-chat-style="street"] .cs-on .cs-list { margin-top: 16px; }
+html[data-chat-style="street"] .cs-on .wx-search, html[data-chat-style="street"][data-chat-style] .wx-pane .wf-tabs { border-radius: 16px; }
+html[data-chat-style="street"][data-chat-style] .wx-pane .wf-tabs button { border-radius: 12px; }
+html[data-chat-style="street"] .cs-nav[data-kind="float"] { border-radius: 24px; }
+html[data-chat-style="street"] .cs-nav [data-wx-tab], html[data-chat-style="street"] .cs-nav [data-wx-tab].on:not(.wk-cap-cur), html[data-chat-style="street"] .cs-nav > .wk-cap { border-radius: 17px; }
+html[data-chat-style="street"] .cs-list .cs-badge, html[data-chat-style="street"] .cs-nav .bd { background: var(--s-badge); color: var(--s-badge-ink); box-shadow: 0 0 10px -1px rgb(var(--s-neon) / .8); }
+
+/* ---------- 聊天室 ---------- */
+/* 大頭像：一圈燈管 */
+html[data-chat-style="street"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 1px rgba(20,10,16,.6), 0 0 0 3px rgb(var(--s-neon2)), inset 0 0 0 .8px rgba(255,255,255,.5), 0 0 20px 1px rgb(var(--s-neon) / .75) !important; }
+/* 泡泡：上緣一道亮邊、下緣吃到招牌的光 */
+html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: linear-gradient(180deg, #fff, var(--s-their) 46%, #F1DFD3) !important; box-shadow: inset 0 0 0 .8px rgba(255,255,255,.8), inset 0 -1.5px 0 rgb(var(--s-neon2) / .85), 0 10px 20px -12px rgb(var(--s-sh) / .9) !important; }
+html.wk-night[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: linear-gradient(180deg, #F6F0EE, var(--s-their) 46%, #D5C8C5) !important; }
+html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice), html.wk-night[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: linear-gradient(180deg, rgba(255,226,206,.24), rgba(255,226,206,0) 48%, rgb(var(--s-neon) / .16)), var(--s-mine) !important; box-shadow: inset 0 0 0 .8px rgba(255,226,206,.3), inset 0 1px 0 rgba(255,240,228,.55), inset 0 -1.5px 0 rgb(var(--s-neon) / .9), 0 10px 20px -12px rgb(var(--s-sh) / .9) !important; }
+html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { bottom: -10px; width: 19px; height: 12px; background: #F1DFD3; }
+html.wk-night[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { background: #D5C8C5; }
+html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::before { right: 9px; background: color-mix(in srgb, var(--s-mine) 82%, rgb(var(--s-neon))); }
+html.wk-night[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::before { background: color-mix(in srgb, var(--s-mine) 82%, rgb(var(--s-neon))); }
+html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { left: 9px; }
+/* 濕馬路上的倒影：一組最後一則底下，一抹被水紋切開的光（漸層畫的，沒有濾鏡） */
+html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice)::after { content: ""; position: absolute; left: 3%; right: 3%; top: auto; bottom: -21px; height: 20px; border: 0; opacity: .8; pointer-events: none;
+  background: radial-gradient(48% 60% at 50% 0, rgb(var(--s-neon2) / .8), rgb(var(--s-neon2) / .24) 60%, transparent 100%); -webkit-mask: repeating-linear-gradient(180deg, #000 0 3px, rgba(0,0,0,.25) 4.5px 5.5px, #000 7px); mask: repeating-linear-gradient(180deg, #000 0 3px, rgba(0,0,0,.25) 4.5px 5.5px, #000 7px); }
+html[data-chat-style="street"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::after { background: radial-gradient(48% 60% at 50% 0, rgb(var(--s-neon) / .9), rgb(var(--s-neon) / .3) 60%, transparent 100%); }
+html[data-chat-style="street"] .cr-room .cr-row.g-last .cr-meta { position: relative; margin-top: 11px; }
+html[data-chat-style="street"] .cr-room .cr-mine .cr-meta { margin-right: 34px; }
+/* 日期：兩段燈管夾著 */
+html[data-chat-style="street"] .cr-room .cr-div span { position: relative; max-width: none; padding: 1px 10px; font-weight: 500; }
+html[data-chat-style="street"] .cr-room .cr-div span::before, html[data-chat-style="street"] .cr-room .cr-div span::after { content: ""; position: absolute; top: 50%; width: 26px; height: 2px; margin-top: -1px; border-radius: 2px; background: rgb(var(--s-neon2)); box-shadow: 0 0 7px 1px rgb(var(--s-neon) / .7); }
+html[data-chat-style="street"] .cr-room .cr-div span::before { right: calc(100% + 6px); }
+html[data-chat-style="street"] .cr-room .cr-div span::after { left: calc(100% + 6px); }
+html[data-chat-style="street"] .cr-room :is(.xc-opt, .xw-card, .xt-body, .xz-os, .xq-out) { border-radius: 14px; }
+html[data-chat-style="street"] .cr-room :is(.cr-chip, .cr-fbtn, .xt-hd) { border-radius: 11px !important; }
+html[data-chat-style="street"] .cr-room .cr-inbar::before { border-radius: 18px; }
+html[data-chat-style="street"] .cr-room .cr-plus { border-radius: 18px !important; }
+html[data-chat-style="street"] .cr-room .cr-send { border-radius: 13px !important; }
+html[data-chat-style="street"] .cr-room :is(.cr-back, .cr-look, .cr-call, .cr-video) { border-radius: 16px !important; }
+html[data-chat-style="street"] .cr-room .cr-who > span:last-child { border-radius: 14px; }
+
+/* ---------- 小預覽 ---------- */
+[data-cs-pv="street"] .pr :is(.bt, .bm) { border-radius: 4px; box-shadow: inset 0 -1px 0 rgb(var(--s-neon2)), 0 4px 6px -3px rgb(var(--s-neon) / .8); }
+[data-cs-pv="street"] .pr .t::before { box-shadow: 0 0 0 1px rgb(var(--s-neon2)), 0 0 6px 1px rgb(var(--s-neon) / .8); }
+[data-cs-pv="street"] .pl .t { background: var(--s-ink); box-shadow: 0 6px 0 -4px rgb(var(--s-neon)); opacity: 1; }
