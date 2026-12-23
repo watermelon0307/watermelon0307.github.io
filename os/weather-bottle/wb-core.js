@@ -7,7 +7,8 @@
    ・連不上時用上次存下來的那一份，並標明「離線 · 最後更新 HH:MM」；太舊（超過 STALE_MS）就只用那一份裡「這個小時的預報」，連預報也沒有就顯示空瓶。
    ・預覽（晴天／雨天／雪天／星夜…）一定標「示意預覽，非即時氣象資料」，時間到自動回到即時天氣。
    ・新霓市是餘溫裡的虛構城市：來源是 warmth.neon.save，一律標「新霓市」，沒有溫度就不顯示溫度。
-   ・位置只存在這台裝置（localStorage warmth.bottle.v1），座標取到小數兩位（約 1 公里）；查天氣時只把這組座標傳給 Open-Meteo。 */
+   ・位置只存在這台裝置（localStorage warmth.bottle.v1），座標取到小數兩位（約 1 公里）；查天氣時只把這組座標傳給 Open-Meteo。
+   ・打開「自動定位」時城市改讀 warmth.local.locate.v1（小數一位，約 10 公里），使用者自己選的城市原封不動留著。 */
 (function (root, factory) {
   var C = factory();
   if (typeof module === 'object' && module.exports) module.exports = C;
@@ -239,6 +240,7 @@
     if (!(lat >= -90 && lat <= 90) || !(lon >= -180 && lon <= 180)) return null;
     var o = { name: String(c.name || '').slice(0, 40) || '我的城市', admin: String(c.admin || '').slice(0, 40), country: String(c.country || '').slice(0, 40), lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, here: !!c.here };
     if (c.auto) o.auto = true;
+    if (c.located) o.located = true;
     return o;
   }
   /* ───── 還沒選城市時：依手機設定的國家／地區（時區，其次是語言）帶一座城市 ─────
@@ -284,8 +286,26 @@
     try { var N = typeof navigator !== 'undefined' ? navigator : null; if (N) langs = (N.languages && N.languages.length ? N.languages : [N.language]).filter(Boolean); } catch (e) { /* 略過 */ }
     return regionCity(tz, langs);
   }
-  function cleanCfg(o) {
+  /* ───── 自動定位（yw-locate.js）打開、而且天氣跟著走時的那座城市 ─────
+     只讀不寫：這份資料跟身分走、只留在這台裝置，不能混進會同步的 warmth.bottle.v1。 */
+  var LOCATE_KEY = 'warmth.local.locate.v1';
+  function locatedCity(ls) {
+    try {
+      var d = JSON.parse((ls || window.localStorage).getItem(LOCATE_KEY) || 'null');
+      if (!d || d.v !== 1 || d.on !== true || d.follow === false || !d.city) return null;
+      return cleanCity({ name: d.city.name, lat: d.city.lat, lon: d.city.lon, located: true });
+    } catch (e) { return null; }
+  }
+  /** 畫面用的設定：城市先看自動定位，再看使用者自己選的，最後是手機地區 */
+  function cleanCfg(o, ls) {
+    var c = savedCfg(o), at = locatedCity(ls);
+    if (at) { c.mine = c.city; c.city = at; }
+    return c;
+  }
+  /** 存回去用的設定：不含自動定位的城市 */
+  function savedCfg(o) {
     var c = {}, k; for (k in CFG0) c[k] = CFG0[k];
+    if (o && o.city && o.city.located) o = Object.assign({}, o, { city: null });
     if (!o || typeof o !== 'object') { c.own = {}; c.residents = ['house']; c.city = deviceRegionCity(); return c; }
     c.city = cleanCity(o.city); c.city2 = cleanCity(o.city2);
     if (!c.city || c.city.auto) c.city = deviceRegionCity() || null;   // 沒自己選過：跟著手機的國家／地區
@@ -351,14 +371,14 @@
       }
     }
     var S = {
-      cfg: function () { return cleanCfg(read(CFG_KEY)); },
+      cfg: function () { return cleanCfg(read(CFG_KEY), active() ? ls : {getItem: () => null}); },
       update: function (patch) {
         try {
           if (!active()) return {ok:false, err:'profile'};
           const before = ls.getItem(CFG_KEY), data = config(before);
-          const cfg = cleanCfg({...cleanCfg(data), ...patch});
+          const cfg = savedCfg({...savedCfg(data), ...patch});
           const result = commit([[CFG_KEY,before,encode(data,cfg)]]);
-          return result.ok ? {ok:true,cfg} : result;
+          return result.ok ? {ok:true,cfg:S.cfg()} : result;
         } catch { return {ok:false,err:'format'}; }
       },
       set: function (patch) { return S.update(patch).cfg || S.cfg(); },
@@ -371,7 +391,7 @@
         if (!skin) return {ok:false,err:'unknown'};
         try {
           if (!active()) return {ok:false,err:'profile'};
-          const prior = ls.getItem(CFG_KEY), data = config(prior), cfg = cleanCfg(data);
+          const prior = ls.getItem(CFG_KEY), data = config(prior), cfg = savedCfg(data);
           const saved = ls.getItem(balanceKey), coins = balance(saved), price = skin[3];
           if (coins == null) return {ok:false,err:'format'};
           if (price === 0 || cfg.own[id]) {
@@ -584,7 +604,8 @@
         }
         if (env.online && !env.online()) return Promise.resolve(fail(null));
         var request = flying[key] = getJson(forecastUrl(city));
-        function active() { return flying[key] === request && profile(); }
+        // 自動定位的城市：關掉或已經到別的城市之後才回來的不收，不然那座城市的約略座標又會被存下來
+        function active() { return flying[key] === request && profile() && (!city.located || !env.located || env.located() === key); }
         request.promise = request.result.then(function (j) {
           if (!active()) return W.view(city, iv);
           var t = env.now(), data = parseForecast(j, t);
@@ -766,11 +787,11 @@
 
   return {
     STATES: STATES, STATE_NAME: STATE_NAME, SIGNATURE: SIGNATURE, SKINS: SKINS, BIOMES: BIOMES, RESIDENTS: RESIDENTS, REFRESH_CHOICES: REFRESH_CHOICES,
-    LOOKS: LOOKS, NUM_KEYS: NUM_KEYS, COL_KEYS: COL_KEYS, CFG_KEY: CFG_KEY, WX_KEY: WX_KEY, STALE_MS: STALE_MS, MIN_GAP_MS: MIN_GAP_MS, PREVIEW_MS: PREVIEW_MS,
+    LOOKS: LOOKS, NUM_KEYS: NUM_KEYS, COL_KEYS: COL_KEYS, CFG_KEY: CFG_KEY, WX_KEY: WX_KEY, LOCATE_KEY: LOCATE_KEY, STALE_MS: STALE_MS, MIN_GAP_MS: MIN_GAP_MS, PREVIEW_MS: PREVIEW_MS,
     clamp: clamp, lerp: lerp, sstep: sstep, rgb: rgb, hex: hex, mix3: mix3,
     wmoName: wmoName, wmoGlyph: wmoGlyph, moon: moon, sun: sun, deriveState: deriveState, tip: tip,
     lookFor: lookFor, neutralLook: neutralLook, blendLook: blendLook, cloneLook: cloneLook,
-    cleanCfg: cleanCfg, cleanCity: cleanCity, regionCity: regionCity, makeStore: makeStore, makeWeather: makeWeather, makePreview: makePreview, makeShots: makeShots,
+    cleanCfg: cleanCfg, savedCfg: savedCfg, locatedCity: locatedCity, cleanCity: cleanCity, regionCity: regionCity, makeStore: makeStore, makeWeather: makeWeather, makePreview: makePreview, makeShots: makeShots,
     locKey: locKey, forecastUrl: forecastUrl, airUrl: airUrl, geoUrl: geoUrl, parseForecast: parseForecast, parseGeo: parseGeo, parseDust: parseDust,
     view: view, shouldRefresh: shouldRefresh, sunTimes: sunTimes, neonView: neonView, statusLine: statusLine, stamp: stamp, hhmm: hhmm, cityLabel: cityLabel
   };
