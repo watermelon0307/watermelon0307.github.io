@@ -292,6 +292,9 @@ html.wos-dreaming #wos-pets, html.wos-dreaming #wos-pet-menu, html.wos-dreaming 
   visibility: hidden !important; opacity: 0 !important; pointer-events: none !important;
 }
 
+/* 鎖屏（os/lock-screen.js）：鎖著時，底下除了來電、鬧鐘與打不開時的說明，全部看不見也按不到。沒開鎖屏的人不會有這個 class */
+html.wos-locked body > *:not(#wos-island, #wos-isl-scrim, .isl-live, #ywp-root, #wos-splash, #wos-stuck, #ywlock, #wos-reload, .yw-captcha) { opacity: 0 !important; pointer-events: none !important; }
+
 /* 通話畫面：底部全是通話按鈕與打字列，回桌面的膠囊改到右上角 */
 html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bottom: auto; height: 40px; }
 

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>鎖屏</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="LockScreen"></script>
+<link rel="stylesheet" href="lock-screen.css">
+<link rel="stylesheet" href="lock-setup.css">
+</head>
+<body>
+<div id="lsroot" data-wos-root>
+  <header class="ls-bar">
+    <button type="button" class="back" data-act="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+    <h1>鎖屏</h1>
+    <span aria-hidden="true"></span>
+  </header>
+  <main id="lsmain" class="ls-scroll" tabindex="-1"><p class="ls-load" role="status">讀取中…</p></main>
+  <div id="lsflow" class="ls-flow" hidden></div>
+  <div id="lstoast" class="ls-toast" role="status" aria-live="polite"></div>
+</div>
+<script src="tone-text.js"></script>
+<script src="lock-screen.js"></script><!-- 只用裡面的核心、圖案板、數字鍵和時鐘；這一頁不會被它鎖住 -->
+<script src="lock-setup.js"></script>
+</body>
+</html>

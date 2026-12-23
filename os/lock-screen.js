@@ -307,6 +307,7 @@
     var css = wallOf(), night = nightNow();
     function put(c) { var lite = !night && c.l > .56; el.style.setProperty('--lk-h', c.h); el.style.setProperty('--lk-s', Math.round(Math.min(.62, Math.max(c.s, .04)) * 100) + '%'); el.classList.toggle('lite', lite); }
     if (wallEl) wallEl.style.background = css || (night ? 'radial-gradient(80% 46% at 78% 8%, #3A4B66, transparent 72%), linear-gradient(180deg, #232B39, #141924)' : 'radial-gradient(80% 46% at 78% 8%, #C6D7EA, transparent 72%), linear-gradient(180deg, #F0F4F8, #D8E2EC)');
+    if (wallEl && /url\(/.test(css) && !/\b(cover|contain|repeat-[xy])\b|\/\s*[\d.]/.test(css.replace(/url\([^)]*\)/g, ''))) { wallEl.style.backgroundSize = 'cover'; wallEl.style.backgroundPosition = 'center'; }
     put(css ? toneOf(cssColors(css)) : { h: 212, s: .34, l: night ? .15 : .9 });
     return css ? tint(css).then(put) : Promise.resolve();
   }
@@ -334,18 +335,25 @@
   root.WarmthLock = API;
 
   // ============================================================ 以下只在外殼（最上層視窗）用
-  var html = doc && doc.documentElement, el = null, pad = null, mode = '', tick = 0, seq = 0, locked = false, hidAt = 0, sheet = null, busy = false, note = '', back = null;
-  function onCall() { return html.classList.contains('wos-oncall'); }
+  var html = doc && doc.documentElement, el = null, pad = null, mode = '', tick = 0, seq = 0, locked = false, shown = false, hidAt = 0, hidT = 0, going = false, sheet = null, busy = false, note = '', back = null;
+  function has(c) { return html.classList.contains(c); }
+  /** 通話畫面真的在最上面（縮小之後網址還停在通話，wos-oncall 不會拿掉；桌面回來了就不算） */
+  function onCall() { return has('wos-oncall') && !has('wos-on'); }
   function flag(v) { try { if (v) root.sessionStorage.setItem(OPEN, '1'); else root.sessionStorage.removeItem(OPEN); } catch (e) { /* 略過 */ } }
-  function tell(on) { try { root.dispatchEvent(new root.CustomEvent('wos:lock', { detail: { on: on } })); } catch (e) { /* 略過 */ } }
+  function tell(on) { try { root.dispatchEvent(new root.CustomEvent('wos:lock', { detail: { on: on, locked: locked } })); } catch (e) { /* 略過 */ } }
   /** 通話畫面開著時整片讓開；離開通話畫面（掛斷或縮小）再蓋回來 */
   function cover() {
-    var show = locked && !onCall(), was = html.classList.contains('wos-locked');
-    html.classList.toggle('wos-locked', show);
+    var show = locked && !onCall(), was = shown;
+    shown = show; if (has('wos-locked') !== show) html.classList.toggle('wos-locked', show);
     if (el) el.hidden = !show;
-    ['wos-layer', 'root'].forEach(function (id) { var n = doc.getElementById(id); if (!n) return; if (show && !n.hasAttribute('inert')) { n.setAttribute('inert', ''); n.setAttribute('data-lk-inert', ''); } else if (!show && n.hasAttribute('data-lk-inert')) { n.removeAttribute('inert'); n.removeAttribute('data-lk-inert'); } });
-    if (show !== was || show) tell(show);
+    seal(show);
+    if (show !== was) tell(show);
     if (show && !was && el) grab();
+  }
+  /** 底下的畫面不能用鍵盤或讀屏操作。外殼的視窗層開機後才建好，所以每一秒也會再看一次 */
+  function seal(on) {
+    ['wos-layer', 'root'].forEach(function (id) { var n = doc.getElementById(id); if (!n) return; if (on && !n.hasAttribute('inert')) { n.setAttribute('inert', ''); n.setAttribute('data-lk-inert', ''); } else if (!on && n.hasAttribute('data-lk-inert')) { n.removeAttribute('inert'); n.removeAttribute('data-lk-inert'); } });
+    if (on) { var a = doc.activeElement; if (a && a.tagName === 'IFRAME' && !(el && el.contains(a))) grab(); }
   }
   function grab() { try { var a = doc.activeElement; if (a && a !== doc.body && a.blur && !(el && el.contains(a))) a.blur(); (el.querySelector('.lk-panel') || el).focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }
   function msg(s, tone) { var m = el && el.querySelector('.lk-msg'); if (!m) return; if (m.textContent !== s) m.textContent = s; m.className = 'lk-msg' + (tone ? ' ' + tone : ''); }
@@ -359,11 +367,11 @@
       '<footer class="lk-foot"><button type="button" data-k="help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4.5h3l1.5 4-2 1.6a11 11 0 0 0 5.4 5.4l1.6-2 4 1.5v3A1.8 1.8 0 0 1 17.6 20 14 14 0 0 1 4 6.4 1.8 1.8 0 0 1 6 4.5z"/></svg><span>' + esc(t('help')) + '</span></button><span class="lk-asked" hidden></span><button type="button" data-k="forgot"><span>' + esc(t('forgot')) + '</span></button></footer></div>';
     html.appendChild(el);   // 放在 <html> 底下：角色鎖機（os/phone-agent.js）會把 body 裡其他東西設成不能按
     el.addEventListener('click', onClick);
-    el.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-    doc.addEventListener('keydown', onKey, true);
-    // 焦點只留在鎖屏、來電與鬧鐘
-    doc.addEventListener('focusin', function (e) { if (!locked || onCall() || !el || el.hidden) return; if (el.contains(e.target) || (e.target.closest && e.target.closest('#wos-island,#ywp-root,[class*="captcha" i],[id*="captcha" i]'))) return; grab(); });
+    el.addEventListener('submit', onSubmit);
+    ['pointerdown', 'keydown'].forEach(function (k) { el.addEventListener(k, function (e) { e.stopPropagation(); }); });
   }
+  var ABOVE = '#wos-island,#ywp-root,#wos-stuck,#ywlock,[class*="captcha" i],[id*="captcha" i]';   // 鎖著時還露在上面的：來電與計時、鬧鐘、打不開時的說明、人機驗證
+  function above(n) { return !!(n && n.closest && n.closest(ABOVE)); }
   function setMode(m) {
     var r = read(); if (!r) return; var L = modes(r); if (L.indexOf(m) < 0) m = L.indexOf(r.main) >= 0 ? r.main : L[0]; mode = m; seq++; busy = false;
     var host = el.querySelector('.lk-pad'); host.className = 'lk-pad ' + m;
@@ -375,7 +383,7 @@
   }
   function paint() {
     if (!el || !locked) return;
-    paintClock(el.querySelector('.lk-face'));
+    paintClock(el.querySelector('.lk-face')); if (shown) seal(true);
     var r = read(); if (!r) { release(); return; }
     var w = waitLeft(mode), a = askLeft(), ask = el.querySelector('.lk-asked');
     ask.hidden = a < 0; if (a >= 0) { var at = a ? t('asked', { t: dur(a) }) : ''; if (a) { if (ask.textContent !== at) ask.textContent = at; } else if (!ask.querySelector('button')) ask.innerHTML = '<button type="button" data-k="askopen">' + esc(t('askopen')) + '</button>'; }
@@ -401,7 +409,7 @@
   function opened() { patch({ n: null, u: null, ask: null, seen: Date.now() }); flag(true); syncAccount(); release(); }
   function release() {
     if (!locked) return; locked = false; seq++; busy = false; clearInterval(tick); tick = 0; flag(true);
-    var gone = el, quick = calm() || !gone || gone.hidden; close(); el = null; pad = null; doc.removeEventListener('keydown', onKey, true);
+    var gone = el, quick = calm() || !gone || gone.hidden; close(); el = null; pad = null;
     if (gone) { gone.classList.add('out'); gone.setAttribute('inert', ''); setTimeout(function () { gone.remove(); }, quick ? 0 : 420); }
     cover();
   }
@@ -474,24 +482,35 @@
         .then(function () { if (sheet !== box) return; err(t('sent')); setTimeout(function () { b.disabled = false; }, 60000); }, function (x) { if (sheet !== box) return; b.disabled = false; err(x && x.message && !/fetch|network/i.test(x.message) ? x.message : t('net')); }); }
   }
   function onKey(e) {
-    if (!locked || !el || el.hidden) return; var inside = el.contains(e.target), up = e.target.closest && e.target.closest('#wos-island,#ywp-root'); if (up) return;
+    if (!locked || !el || el.hidden || above(e.target)) return;
+    var inside = el.contains(e.target); if (!inside) e.stopImmediatePropagation();   // 外殼的快速鍵在鎖著時不作用
     if (e.key === 'Tab') { var L = Array.prototype.filter.call((sheet || el).querySelectorAll('button:not([disabled]),a[href],input'), function (n) { return n.offsetParent !== null; }), i = L.indexOf(doc.activeElement); if (!inside || i < 0 || (e.shiftKey ? i === 0 : i === L.length - 1)) { e.preventDefault(); if (L.length) L[e.shiftKey ? L.length - 1 : 0].focus(); } return; }
     if (sheet) { if (e.key === 'Escape' && /help|forgot|qa|acct|wait/.test(sheet.getAttribute('data-s'))) { e.preventDefault(); close(); } return; }
-    if (mode === 'pin' && pad && pad.key) pad.key(e);
+    if (mode === 'pin' && pad && pad.key && !e.isComposing) pad.key(e);
   }
 
   // ---------- 三種時機 ----------
   function limit() { var r = read(), a = r ? +r.away : -1; return a < 0 || !isFinite(a) ? Infinity : a * 60000; }
-  function onHide() { if (locked || !read()) return; hidAt = Date.now(); patch({ seen: hidAt }); if (limit() === 0 && !onCall()) engage(); }
-  function onShow() { if (!read()) { if (locked) release(); return; } if (locked) { paint(); return; } var at = hidAt; hidAt = 0; if (at && Date.now() - at >= limit()) engage(); }
+  function onHide() {
+    if (locked || !read()) return; hidAt = Date.now(); patch({ seen: hidAt });
+    if (going) return;   // 整頁重新整理：下一頁自己判斷（warmth-os.js 的 screenLock）
+    // 時間一到就在背景先鎖好，回來時不會先閃一下內容
+    clearTimeout(hidT); var n = limit(); if (n <= 0) { if (!onCall()) engage(); } else if (n < 864e5) hidT = setTimeout(function () { if (doc.hidden && !onCall()) engage(); }, n);
+  }
+  function onShow() {
+    clearTimeout(hidT); going = false; if (!read()) { if (locked) release(); return; } if (locked) { paint(); return; } var at = hidAt; hidAt = 0; if (at && Date.now() - at >= limit()) engage();
+  }
   function start() {
-    if (!html || root !== topWin()) return;
+    if (!html || root !== topWin() || API.shell) return;
+    root.addEventListener('keydown', onKey, true);
+    // 焦點只留在鎖屏、來電與鬧鐘
+    doc.addEventListener('focusin', function (e) { if (!locked || onCall() || !el || el.hidden || el.contains(e.target) || above(e.target)) return; grab(); });
     doc.addEventListener('visibilitychange', function () { if (doc.hidden) onHide(); else onShow(); });
-    root.addEventListener('pagehide', function () { if (!locked && read()) patch({ seen: Date.now() }); });
+    root.addEventListener('pagehide', function () { going = true; if (!locked && read()) { hidAt = Date.now(); patch({ seen: hidAt }); } });
     root.addEventListener('pageshow', function (e) { if (e.persisted) onShow(); });
     root.addEventListener('storage', function (e) { if (e.key === KEY && locked && !read()) release(); });   // 另一個分頁關掉了鎖屏
-    new root.MutationObserver(function () { if (locked && html.classList.contains('wos-locked') === onCall()) cover(); }).observe(html, { attributes: true, attributeFilter: ['class'] });
-    doc.addEventListener('wos:night', function () { if (locked && el) dress(el, el.querySelector('.lk-wall')); });
+    new root.MutationObserver(function () { if (locked && has('wos-locked') === onCall()) cover(); }).observe(html, { attributes: true, attributeFilter: ['class'] });
+    ['wos:night', 'wos:home-ready'].forEach(function (k) { doc.addEventListener(k, function () { if (!locked || !el) return; dress(el, el.querySelector('.lk-wall')); el.querySelector('time').removeAttribute('data-t'); paint(); }); });   // 主畫面好了才讀得到它真正的底
     API.shell = { engage: engage, get locked() { return locked; } };
     if (html.classList.contains('wos-locked')) { if (!engage()) html.classList.remove('wos-locked'); } else flag(true);
   }
