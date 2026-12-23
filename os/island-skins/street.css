@@ -1,0 +1,19 @@
+/* 靈動島造型「夜街」：打烊前的小店。上緣一截可可色與奶白相間的遮陽棚，棚子底下漏出櫥窗的暖光，下緣是濕掉的路面反著光 */
+.isk[data-skin="street"] {
+  --isk-surface: linear-gradient(180deg, #414B66, #262C3D 62%, #1F2432); --isk-ink: #F6F3F0; --isk-ink-2: #E2DEDC; --isk-dim: #DAD6D8; --isk-line: #FFFFFF2B;
+  --isk-font: "WarmthSans", -apple-system, "PingFang TC", "PingFang SC", "Noto Sans TC", sans-serif;
+  --isk-accent: #F1CFA8; --isk-timer: #F6D3A6; --isk-timer-soft: #E2C3AE; --isk-timer-track: #F6D3A633; --isk-green: #9ADBB5; --isk-red: #FFB6AE; --isk-red-soft: #7A635966;
+  --isk-btn: #C8C8CE; --isk-btn-ink: #131316; --isk-btn-r: 14px; --isk-pill-r: 9px; --isk-bar: #FFFFFF2B; --isk-bar-fg: linear-gradient(90deg, #B98E6C, #F6D3A6); --isk-r: 7px 7px 11px 11px; --isk-b-r: 10px; --isk-av-r: 13px; --isk-ring-w: 2.8; --isk-focus: #E2C3AE; --isk-hw: #1A1714;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line), inset 0 -2px 0 -.5px var(--s-wet); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 8px 16px -9px #000;
+  --s-glow: #F2BE7C47; --s-wet: #F2BE7C8C; --s-drop: #05070CE6; --s-dark: .001;
+}
+.isk[data-skin="street"][data-night], .isk[data-skin="street"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #2E2A2B, #19181B 62%, #131215); --isk-ink: #F3EEEA; --isk-ink-2: #DDD8D5; --isk-dim: #BFB9B8; --isk-line: #FFFFFF21; --isk-accent: #E9C39C; --isk-timer: #EFC796; --isk-timer-soft: #D9B49C; --isk-btn: #AEACAF; --s-glow: #E8B07047; --s-wet: #E8B07080; --s-dark: .2;
+}
+/* 櫥窗的光，和路面上拉長的倒影 */
+.isk[data-skin="street"] .isl::before { content: ""; position: absolute; inset: 0; background: radial-gradient(90px 44px at 34% 0, var(--s-glow), #0000), linear-gradient(90deg, #0000 14%, var(--s-glow) 22% 26%, #0000 40%, var(--s-glow) 58%, #0000 66%) 0 100% / 100% 5px no-repeat; }
+.isk[data-skin="street"] .bk { box-shadow: 0 12px 22px -11px var(--s-drop); }
+/* 遮陽棚 */
+.isk[data-skin="street"] .ft::before { content: ""; position: absolute; left: -2px; right: -2px; top: -3px; height: 10px; background: linear-gradient(rgb(10 8 8 / var(--s-dark)) 0 0) 0 0 / 100% 5px no-repeat, url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='22' height='10'><path d='M0 3H22V6.500a5.5 3.5 0 0 1-11 0 5.5 3.5 0 0 1-11 0z' fill='%23000' fill-opacity='.35'/><path d='M0 0H11V5a5.5 3.5 0 0 1-11 0z' fill='%238A6A5B'/><path d='M11 0H22V5a5.5 3.5 0 0 1-11 0z' fill='%23EDE4DA'/><path d='M0 .6H22' stroke='%23fff' stroke-opacity='.45' stroke-width='1.2'/></svg>") 0 0 / 22px 10px round; border-radius: 3px 3px 0 0; }
+.isk[data-skin="street"] .isl-pill.orange { color: #2A1B13 !important; }
+.isk[data-skin="street"] :is(.isl-av, .isl-cv) { box-shadow: 0 0 0 1.5px #F2BE7C80; }

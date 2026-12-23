@@ -1,0 +1,23 @@
+/* 靈動島造型「蕾絲」：一枚粉色的蕾絲名牌。外圈是一朵一朵有小孔的花邊，裡面一圈縫線，左上角釘著小愛心 */
+.isk[data-skin="lace"] {
+  --isk-surface: linear-gradient(180deg, #FFF4F8, #FFDDE8); --isk-ink: #573543; --isk-ink-2: #6B4454; --isk-dim: #7E5667; --isk-line: #CE628A8C;
+  --isk-accent: #B8436D; --isk-timer: #A8436A; --isk-timer-soft: #B8436D; --isk-timer-track: #D4628A38; --isk-green: #2E6B4C; --isk-red: #A83A34; --isk-red-soft: #fff;
+  --isk-btn: #fff; --isk-bar: #fff; --isk-bar-fg: #D5628B; --isk-bar-r: 5px; --isk-r: 19px; --isk-ring-w: 2.8; --isk-eq-r: 3px; --isk-focus: #C4547C; --isk-hw: #331E29;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), inset 0 0 0 3px var(--p-in), 0 8px 16px -9px var(--p-drop);
+  --p-in: #fff; --p-stitch: #E08AAC; --p-drop: #BE547CB2; --p-on: #fff; --p-heart: #D5628B;
+  --p-lace: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='66.2' height='66.2' fill='none' stroke-linecap='round' stroke-dasharray='.01 9.99'><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23E9A3BD' stroke-width='8'/><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23fff' stroke-width='6.6'/><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23E08AAC' stroke-width='1.7'/></svg>");
+}
+.isk[data-skin="lace"][data-night], .isk[data-skin="lace"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #5A2E44, #3F2031); --isk-ink: #FCEFF4; --isk-ink-2: #F3DCE5; --isk-dim: #DDB7C6; --isk-line: #F29BBA80; --isk-accent: #F8BDD2; --isk-timer: #F8BDD2; --isk-timer-soft: #F29BBA; --isk-timer-track: #F29BBA3D; --isk-green: #A3DDBD; --isk-red: #FFB9B2; --isk-red-soft: #FFD2E01F;
+  --isk-btn: #FFD2E02B; --isk-bar: #FFD2E02E; --isk-bar-fg: #F29BBA; --isk-focus: #F29BBA; --p-in: #F29BBA29; --p-stitch: #F8BDD299; --p-drop: #000; --p-on: #2A1420; --p-heart: #F29BBA;
+  --p-lace: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='66.2' height='66.2' fill='none' stroke-linecap='round' stroke-dasharray='.01 9.99'><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23B9728F' stroke-width='8'/><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23331E29' stroke-width='6.4'/><rect x='4' y='4' width='58.2' height='58.2' rx='19.1' stroke='%23F29BBA' stroke-width='1.7'/></svg>");
+}
+/* 花邊：往外 4px 一圈，直的地方照整朵重複，不會切到一半 */
+.isk[data-skin="lace"] .bk { box-shadow: 0 12px 20px -10px var(--p-drop); }
+.isk[data-skin="lace"] .bk::before { content: ""; position: absolute; inset: -4px; border: 23.1px solid transparent; border-image: var(--p-lace) 23.1 / 23.1px round; }
+.isk[data-skin="lace"] .isl::before { content: ""; position: absolute; inset: 3.5px; border: 1.2px dashed var(--p-stitch); border-radius: 15px; }
+/* 小愛心 */
+.isk[data-skin="lace"] .ft::before { content: ""; position: absolute; left: 1px; top: -6px; width: 15px; height: 14px; rotate: -14deg; background: var(--p-heart); clip-path: path("M7.5 13C3.4 10 1 7.6 1 4.8 1 2.6 2.7 1 4.7 1c1.2 0 2.2.6 2.8 1.6C8.1 1.6 9.1 1 10.3 1 12.3 1 14 2.6 14 4.8 14 7.6 11.6 10 7.5 13z"); }
+.isk[data-skin="lace"] .isl-pill.orange { color: var(--p-on) !important; }
+.isk[data-skin="lace"] .isl-av { box-shadow: 0 0 0 2px var(--p-in), 0 0 0 3px var(--isk-line); }
+.isk[data-skin="lace"] .isl-pill { box-shadow: inset 0 0 0 1px var(--isk-line); }

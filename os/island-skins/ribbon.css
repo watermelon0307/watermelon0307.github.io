@@ -1,0 +1,23 @@
+/* 靈動島造型「緞帶」：一個綁好蝴蝶結的藍色小枕頭。鼓鼓的緞面、裡面一圈虛線縫邊，左上角一個打好的緞帶結 */
+.isk[data-skin="ribbon"] {
+  --isk-surface: linear-gradient(180deg, #E8F2FF 0%, #C6DDFA 46%, #AFCFF6 74%, #CDE2FB 100%); --isk-surface-big: linear-gradient(180deg, #F4F9FF 0%, #DCEAFC 62%, #C3DAF8 100%); --isk-ink: #1E3659; --isk-ink-2: #2B456B; --isk-dim: #3A5377; --isk-line: #4687DE80;
+  --isk-font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Yuanti TC", "Yuanti SC", "PingFang TC", sans-serif;
+  --isk-accent: #2A62AA; --isk-timer: #1F57A3; --isk-timer-soft: linear-gradient(180deg, #A6CEFA, #78AEF0); --isk-timer-track: #FFFC; --isk-green: #1B6448; --isk-red: #A62F36; --isk-red-soft: linear-gradient(180deg, #fff, #E6EEFA);
+  --isk-btn: linear-gradient(180deg, #fff, #E1EAF8); --isk-bar: #fff; --isk-bar-fg: linear-gradient(180deg, #8CC0FA, #4687DE); --isk-bar-r: 5px; --isk-radius-k: .84; --isk-b-r: 13px; --isk-av-r: 32%; --isk-ring-w: 3.4; --isk-eq-r: 3px; --isk-focus: #3E7CCB; --isk-hw: #15223F;
+  --isk-shadow: inset 0 0 0 .7px var(--isk-line), inset 0 2px 2px var(--r-hi), inset 0 -4px 6px -2px var(--r-lo); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), 0 6px 10px -6px var(--r-drop);
+  --r-hi: #fff; --r-lo: #2C5EA673; --r-drop: #2C5EA6D9; --r-stitch: #3E7CCBBF; --r-pill: inset 0 -3px 4px -1px #6491CD8C, 0 2px 4px -1px #2C5EA680; --r-on: #0E2B55;
+ 
+}
+.isk[data-skin="ribbon"][data-night], .isk[data-skin="ribbon"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(180deg, #3C5389 0%, #2A3A66 50%, #22305A 76%, #324674 100%); --isk-surface-big: linear-gradient(180deg, #34456F, #263456); --isk-ink: #EEF3FF; --isk-ink-2: #D8E2F7; --isk-dim: #B9C6E4; --isk-line: #A6BEEE66; --isk-accent: #BDD6FF; --isk-timer: #BDD6FF; --isk-timer-track: #A6BEEE42; --isk-green: #97E3C1; --isk-red: #FFB9BD; --isk-red-soft: linear-gradient(180deg, #46588A, #2B3A66);
+  --isk-btn: linear-gradient(180deg, #46588A, #2B3A66); --isk-bar: #16203F; --isk-focus: #9CC1FA; --r-hi: #C8D8FF66; --r-lo: #060C20BF; --r-drop: #000; --r-stitch: #BDD6FF80; --r-pill: inset 0 1px 0 #C8D8FF4C, 0 2px 4px -1px #0009;
+}
+.isk[data-skin="ribbon"] .bk { box-shadow: 0 10px 18px -9px var(--r-drop); }
+/* 縫線 */
+.isk[data-skin="ribbon"] .isl::before { content: ""; position: absolute; inset: 3px; border: 1.1px dashed var(--r-stitch); border-radius: calc(var(--isl-r) * .84 - 3px); }
+/* 蝴蝶結 */
+.isk[data-skin="ribbon"] .ft::before { content: ""; position: absolute; left: -4px; top: -7px; width: 19px; height: 14px; rotate: -9deg; background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 44'><g fill='%23BCD9FB' stroke='%233F78C4' stroke-width='1.6' stroke-linejoin='round'><path d='M27 20C22 28 17 34 9 41l8-1 3 4c6-6 9-13 11-21zM33 20c4 9 9 15 17 21l-8-1-3 4c-6-6-8-13-10-21z'/><path d='M27 16C20 5 10 1 4 4 0 9 1 22 5 27c7 2 16-2 22-8zM33 16C40 5 50 1 56 4c4 5 3 18-1 23-7 2-16-2-22-8z'/><rect x='24.5' y='11' width='11' height='12' rx='4'/></g><path d='M26 15C20 10 14 9 9 11M34 15c6-5 12-6 17-4M26 19c-5 3-9 4-14 4M34 19c5 3 9 4 14 4' stroke='%233F78C4' stroke-width='1.5' fill='none' stroke-linecap='round'/></svg>") center / contain no-repeat; }
+.isk[data-skin="ribbon"]:not([data-state="compact"]) .ft::before { width: 25px; height: 18.5px; }
+.isk[data-skin="ribbon"] .isl-pill { box-shadow: var(--r-pill); } .isk[data-skin="ribbon"] .isl-pill.orange { color: var(--r-on) !important; }
+.isk[data-skin="ribbon"] .isl-acts .isl-btn { box-shadow: inset 0 2px 2px #FFF9, inset 0 -4px 5px -2px #00000047, 0 4px 7px -3px #143264B2; }
+.isk[data-skin="ribbon"] .isl-av { box-shadow: 0 0 0 2px var(--r-hi); }

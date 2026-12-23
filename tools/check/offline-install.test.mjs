@@ -521,7 +521,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       'yw-events.js','os/Universe.html','os/universe.js','os/universe.css','os/soul-day.js','os/soul-day.css'];
     for(const asset of [...controls,'yw-stage.js','yw-files.js','yw-living-soul.js','yw-ring.js','yw-phone-tools.js','os/remote-link.js','os/phone-agent.js','yw-taphone.js','os/dream-store.js',
       'yowen-supabase.js','os/link-api.js','os/link-guests.js','os/mcp-vault.js','os/mcp.js','os/ocr.js','yw-locate.js','os/locate-panel.js','yw-percept-collect.js','yw-device-android.js','yw-device-ios.js',
-      'yw-device-iphone.js','yw-device-web.js','os/island.js','os/call-pill.js']){
+      'yw-device-iphone.js','yw-device-web.js','os/island.js','os/island-skins.js','os/call-pill.js']){
       assert.ok(REOPEN.includes(scope+asset),asset);
       assert.ok(WARM_LIST.includes(scope+asset),asset);
     }
@@ -950,6 +950,17 @@ for(const [i,group] of [...chatFiles,topics,render2D,render3D,cityTable].entries
   await keepGroups(t,[...chatFiles,topics]);
   assert.equal(t.network.filter(p=>p===topics[1]).length,1);
   console.log('✓ shared topic script and data use one copy');
+}
+// 靈動島造型：主程式一定留著；各款樣式不整批下載，換版時只重取這台裝置存過的那幾款。
+{
+  const t=fixture('ok'), used='os/island-skins/riso.css';
+  t.stores.get(t.previous).set(scope+used,resource(used,'old'));
+  await keepGroups(t,[[used]]);
+  assert.deepEqual(t.network.filter(p=>p.startsWith('os/island-skins/')),[used]);
+  const w=fixture('ok');
+  await w.dispatch('message',{type:'yw-warm'});
+  assert.deepEqual(w.network.filter(p=>p.startsWith('os/island-skins/')),[],'do not warm island skins');
+  console.log('✓ only the island skins already used on this device are kept');
 }
 const path='os/chat-tidy.js';
 for(const [kind,make] of [
