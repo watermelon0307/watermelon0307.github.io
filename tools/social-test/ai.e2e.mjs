@@ -43,6 +43,16 @@ await back(); await press(/翻譯官/, false); await f.getByRole('switch', { nam
 assert.ok(!(await model()).seen.some((x) => JSON.stringify(x).includes('おはよう')), '對方沒同意，原文不能送出去'); await scope(B, room, 'translate', true); await f.evaluate(() => WarmthLinkExt.over.close(true)); await f.locator('.lkc-tr', { hasText: '今天也好冷' }).waitFor({ timeout: 20000 }); assert.equal(coins(A), 600); assert.equal(await g.locator('.lkc-tr').count(), 0);
 ok('翻譯官：對方同意前不送出，同意後自動翻');
 
+// 5b 單則翻譯：關掉自動翻譯，長按一則外語訊息選「翻譯」。對方撤回同意時原文不送出、可以邀請；同意後譯文出現在那一則下面
+const pick = async (t, name) => {
+  await until(async () => { if (!await f.locator('.lkc-menu[open]').count()) await f.evaluate((t) => { const m = [...document.querySelectorAll('#lkroot .lk-msg')].reverse().find((x) => x.textContent.includes(t)), e = m?.querySelector('[data-menu]') || m; if (!e) return; const r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 10 })); }, t); await sleep(400); return await f.locator('.lkc-menu[open]').count(); }, '長按選單');
+  await f.locator('.lkc-menu[open]').getByText(name, { exact: true }).click();
+};
+await home(); await press(/翻譯官/, false); await f.getByRole('switch', { name: '自動翻譯' }).click(); await sleep(400); await scope(B, room, 'translate', false); await f.evaluate(() => WarmthLinkExt.over.close(true)); await say(B, room, '駅で待ってるよ');
+await f.locator('.lk-msg', { hasText: '駅で待ってるよ' }).waitFor(); await sleep(600); await pick('駅で待ってるよ', '翻譯'); await f.getByText('對方尚未同意雲端翻譯').waitFor(); assert.ok(!(await model()).seen.some((x) => JSON.stringify(x).includes('駅で')), '沒同意就不能送出原文');
+await press('邀請同意'); await g.locator('.lk-msg', { hasText: '翻譯' }).last().waitFor(); await scope(B, room, 'translate', true); await sleep(500); await pick('駅で待ってるよ', '翻譯'); await f.locator('.lkc-tr', { hasText: '我在車站等你' }).waitFor({ timeout: 20000 }); assert.equal(coins(A), 600);
+await pick('駅で待ってるよ', '收起譯文'); await f.locator('.lkc-tr', { hasText: '我在車站等你' }).waitFor({ state: 'detached' }); ok('單則翻譯：對方沒同意就不送出，可以邀請；同意後譯文在那一則下面，能收起');
+
 // 6 AI 主持人：免費題庫由真人主持；AI 主持一局 500，之後問答不再扣，真相結束才公開
 await f.evaluate(() => WarmthLinkExt.mini('host')); await f.locator('.hg-games button', { hasText: '海龜湯' }).click(); await press('開局'); await f.locator('.hg-face h2').waitFor(); assert.equal(coins(A), 600);
 await g.evaluate(() => WarmthLinkExt.mini('host')); await g.locator('.so-list .so-row').first().click(); await g.locator('.hg-bar textarea').fill('是晚上發生的嗎'); await g.locator('.hg-bar .go').click(); assert.equal(await g.locator('.hg-truth').count(), 0, '玩家看不到謎底');

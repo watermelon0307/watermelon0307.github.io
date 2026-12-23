@@ -1,10 +1,10 @@
 // 聽與讀：語音訊息的播放與轉文字、錄音時產生字幕、單則翻譯。
-// 翻譯先用這台裝置上的（瀏覽器 Translator，內容不出門）；沒有才問要不要用雲端，而且要聊天室裡的人都同意（actions.mjs 的 askConsent）。
+// 翻譯先用這台裝置上的（瀏覽器 Translator，內容不出門）；沒有才問要不要用雲端，而且只翻同意的人說的話（../social/translate.mjs）。
 // 譯文與字幕展開的狀態只在這次打開的畫面裡，不改原訊息、不存到伺服器。字幕是錄音的人送出前看過的字，跟著語音一起送。
 import { h, icon, list, row } from '../social/kit.mjs';
-import { prefs } from '../social/net.mjs';
+import { prefs, rpc, uuid } from '../social/net.mjs';
 import { voice, record } from '../social/media.mjs';
-import { askConsent, runAction } from '../social/actions.mjs';
+import { guess, mine, translateMessage } from '../social/translate.mjs';
 
 const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
 const lang = () => { let l = ''; try { l = localStorage.getItem('warmth.lang') || ''; } catch { /* 讀不到就用網頁的 */ } return l || document.documentElement.lang || navigator.language || 'zh-Hant'; };
@@ -41,21 +41,16 @@ export default function (X) {
   X.act('captions', (b) => { const on = b.getAttribute('aria-checked') !== 'true'; b.setAttribute('aria-checked', String(on)); prefs.set('captions', on); });
 
   // ---------- 翻譯 ----------
-  async function local(text, to) {
-    const T = self.Translator, D = self.LanguageDetector; if (!T || !D) return null;
-    const from = (await (await D.create()).detect(text))[0]?.detectedLanguage; if (!from || from === 'und') return null; if (base(from) === to) return { same: true };
-    if (await T.availability({ sourceLanguage: from, targetLanguage: to }) === 'unavailable') return null;
-    const slow = setTimeout(() => X.toast('準備翻譯…'), 700);   // 第一次要下載語言包，才需要說
-    try { const t = await T.create({ sourceLanguage: from, targetLanguage: to }); return { text: await t.translate(text) }; } finally { clearTimeout(slow); }
-  }
-  async function translate(C, m) {
+  async function show(C, m) {
     if (C.tr?.has(m.id)) { C.tr.delete(m.id); X.touch(m); return; }
-    let r = await local(m.body, base(lang())).catch(() => null);
+    const to = mine(), g = guess(m.body); if (g !== 'latin' && g === to.split('-')[0]) return X.toast('已經是你的語言了');   // 拉丁字母看不出是哪種語言，交給翻譯判斷
+    const slow = setTimeout(() => X.toast('準備翻譯…'), 700);   // 第一次要下載語言包，才需要說
+    let r = null; const stage = X.sheets(); try { r = await translateMessage(stage, { room: C.id, id: m.id, text: m.body, by: m.sender, to }); } finally { clearTimeout(slow); }
     if (r?.same) return X.toast('已經是你的語言了');
-    if (!r) { const stage = X.sheets(), ok = await askConsent(stage, { room: C.id, feature: 'translate' }); if (!ok) return; if (!ok.ok) return X.toast('還有人沒有同意，暫時不能用雲端翻譯'); r = await runAction(stage, 'translate', { scope: C.id, title: '翻譯', about: '這一則訊息', payload: { room: C.id, ids: [m.id], to: base(lang()) } }); }
+    if (r?.wait) { if (await stage.confirm({ title: '對方尚未同意雲端翻譯', text: '雲端只翻譯已同意成員的訊息。', ok: '邀請同意', cancel: '取消' })) { await rpc('send', { p_room: C.id, p_kind: 'card', p_body: '', p_meta: { card: { t: 'consent', feature: 'translate' } }, p_client_id: uuid() }); X.toast('已發到聊天'); } return; }
     if (!r?.text || S.chat !== C) return; (C.tr ||= new Map()).set(m.id, r.text); X.touch(m);
   }
-  X.menu(({ C, m, push }) => { if (['text', 'bot'].includes(m.kind) && m.body && !X.isMine(m)) push(C.tr?.has(m.id) ? '收起譯文' : '翻譯', () => translate(C, m), { id: 'translate', icon: 'languages' }); });
+  X.menu(({ C, m, push }) => { if (['text', 'bot'].includes(m.kind) && m.body && !X.isMine(m)) push(C.tr?.has(m.id) ? '收起譯文' : '翻譯', () => show(C, m).catch(X.fail), { id: 'translate', icon: 'languages' }); });
   X.salt((m, C) => (C.tr?.has(m.id) ? 't' : ''));
   X.look((node, m, C) => { const t = C.tr?.get(m.id), b = t && node.querySelector('.lk-bub'); if (b) b.append(h('span.lkc-tr', { 'data-no-hans': '' }, t)); });
 }

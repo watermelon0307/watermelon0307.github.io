@@ -1,7 +1,7 @@
 // 翻譯：先用這台裝置上的（瀏覽器 Translator，內容不出門），沒有才用雲端（要說話的人同意，由伺服器拿原文）。
 //   await translate(文字, { to })                     → { text, from, by:'device' } · { same:true } · null（這台不會翻）
 //   await cloud(stage, room, [訊息編號], to)          → Map(編號 → 譯文)；沒開通、沒同意、用完了是 null（已經跟使用者說過）
-//   await translateMessage(stage, { room, id, text, to })  上面兩個接起來：裝置 → 問同意 → 雲端
+//   await translateMessage(stage, { room, id, text, by, to })  上面兩個接起來：裝置 → 問同意 → 雲端
 import { askConsent, runAction } from './actions.mjs';
 
 export const LANGS = [['zh-Hant', '繁體中文'], ['zh-Hans', '简体中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어']];
@@ -42,8 +42,10 @@ export async function cloud(stage, room, ids, to = mine()) {
   const r = await runAction(stage, 'translate', { scope: room, title: '翻譯', payload: { room, ids: ids.slice(0, 20), to } });
   return r && Array.isArray(r.data?.list) ? new Map(r.data.list.map((x) => [Number(x.id), x.text])) : null;
 }
-export async function translateMessage(stage, { room, id, text, to = mine() }) {
+/** by＝說這句話的人。雲端只翻同意的人說的話；對方還沒同意時回 { wait:true }，由畫面決定怎麼說 */
+export async function translateMessage(stage, { room, id, text, by = '', to = mine() }) {
   const r = await translate(text, { to }); if (r) return r;
-  if (!await askConsent(stage, { room, feature: 'translate' })) return null;
+  const s = await askConsent(stage, { room, feature: 'translate' }); if (!s) return null;
+  if (by && !s.people.find((p) => p.id === by)?.on) return { wait: true };
   const t = (await cloud(stage, room, [id], to))?.get(Number(id)); return t ? { text: t, from: '', by: 'cloud' } : null;
 }
