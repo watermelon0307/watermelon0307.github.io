@@ -315,6 +315,23 @@
     }
     return urls[key].href;
   }
+  // The storage event may still be in the other renderer's queue. Validate
+  // a whole travel page in one read, without releasing private rows or blobs.
+  async function travelLinks(ids) {
+    const visible=new Set(),keys=unique(ids);
+    if(!keys.length)return visible;
+    await guarded(['photos','kv'],'readonly',['gone'],(_t,get,meta)=>{
+      for(const id of keys){
+        if(typeof id!=='string'||!id||meta.gone?.[id])continue;
+        get('photos',id,p=>{
+          if(p?.id===id&&p.src==='travel'&&!p.del&&!p.priv)visible.add(id);
+        });
+      }
+    });
+    check(current());
+    return visible;
+  }
+
   // Capture the exact rows when a user starts an action. Recheck after
   // each conversion, confirmation or file picker, before releasing bytes.
   function permission(ids) {
@@ -949,7 +966,7 @@
   }
 
   window.WarmthAlbum = {
-    permission,prepareVisibleCopy, cloud:{historyAccess,snapshot:cloudSnapshot,validate:cloudValidate,source:cloudSource,stage:stageCloud,
+    permission,travelLinks,prepareVisibleCopy, cloud:{historyAccess,snapshot:cloudSnapshot,validate:cloudValidate,source:cloudSource,stage:stageCloud,
       discard:discardStaged,clean:cleanStaged,apply:applyCloud,stamp}, stillPage: stillPage, stillSource: stillSource,
     archiveThumb: archiveThumb, all: all, byId: byId, markViewed: markViewed, add: add, put: put, patch: patch, url: url, blob: blob, fullBlob: fullBlob, saveEdit: saveEdit, replaceImage: replaceImage, revert: revert,
     trash: trash, restore: restore, destroy: destroy, albums: albums, saveAlbums: saveAlbums, mkAlbum: mkAlbum, prefs: prefs, setPrefs: setPrefs,

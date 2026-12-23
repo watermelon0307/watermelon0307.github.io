@@ -1,7 +1,7 @@
 // Signs are short-lived and scoped to a single server projection.
 // No participant history, exact routes or identities enter the stamp card.
 import {id} from '../shared/link-room.mjs';
-import {near,valid} from './grid.mjs';
+import {areas,near,valid} from './grid.mjs';
 
 export const meetingAction=op=>op==='offer'||op==='withdraw'||op==='meet';
 export function platform(p){
@@ -32,6 +32,13 @@ export const waiting=(d,now)=>Date.parse(d.meet?.readyAt)>now;
 export const activeSign=(p,now)=>p?.meet&&Date.parse(p.meet.until)>now?p.meet:null;
 export const invitations=(d,now)=>d.meet?d.players.filter(p=>activeSign(p,now)):[];
 export const hasStamp=(d,area)=>!!(d.meet?.stamps&(1<<area));
+// A receipt in this party lets its owner take one district stamp into
+// the journal. Carry no other field from the multiplayer view.
+export function districtCard(d,key,mask){
+  if(d?.harbor?.inside||d?.meet?.version!==1||!valid(mask,63)||d.meet.stamps!==mask||
+    typeof key!=='string'||!/^[0-5]$/.test(key)||!hasStamp(d,+key))return;
+  return areas[+key].key;
+}
 export const peer=(d,now,turn)=>invitations(d,now).find(p=>p.id!==d.me&&p.meet.turn===turn);
 
 // Each command is bound to a specific rendered station or turn. A refresh

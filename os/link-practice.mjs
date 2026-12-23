@@ -32,11 +32,12 @@ const codes = [
   'guestName',
 ]
 function validate(d) {
-  const optional = ['brief', 'against'].filter((k) => d && Object.hasOwn(d, k))
+  const optional = ['brief', 'against', 'variant'].filter((k) => d && Object.hasOwn(d, k))
   if (
     !exact(d, [...codes, 'message', 'style', 'mine', 'tie', 'includeBook', ...optional]) ||
     (Object.hasOwn(d, 'against') && (!text(d.against, 80) || !/^[a-f0-9-]{32,80}$/i.test(d.against))) ||
     (Object.hasOwn(d, 'brief') && !text(d.brief, 240)) ||
+    (Object.hasOwn(d, 'variant') && (d.variant !== 'brief' || !d.against || !d.brief)) ||
     !codes.every((k) => text(d[k], k.endsWith('Key') ? 260 : 96)) ||
     d.guestKey.length > 80 ||
     !/^[a-zA-Z0-9_-]{1,96}$/.test(d.characterId) ||
@@ -99,7 +100,7 @@ function names(d, roster, scope, parse) {
 }
 
 export function open(host) {
-  // A second speaker is a new, separately authorized rehearsal. Retain
+  // Changing speaker or short bio needs a separately approved rehearsal. Retain
   // only an opaque, short-lived handle and a device-local fingerprint.
   // No prior question, answer, credential or member list is in the handle.
   let recent = null
@@ -110,7 +111,16 @@ export function open(host) {
     if (!d.against) return
     const now = host.clock()
     if (recent && (now < recent.start || now >= recent.until)) recent = null
-    check(recent?.id === d.against && recent.mine !== (d.ownerKey === d.targetKey), 'comparison_ended')
+    check(recent?.id === d.against, 'comparison_ended')
+    if (d.variant === 'brief') {
+      // Only the short bio can change. Neither a blank field nor a switch
+      // to the full character profile is a valid second version.
+      check(recent.brief && recent.brief !== host.hash(d.brief.trim()) &&
+        recent.speaker === host.hash(JSON.stringify([d.targetKey, d.tie])), 'comparison_ended')
+    } else {
+      check(recent.mine !== (d.ownerKey === d.targetKey) &&
+        recent.brief === (d.brief ? host.hash(d.brief.trim()) : null), 'comparison_ended')
+    }
   }
   function comparison(d, source, roster, owner, target, book) {
     const enabled = !target.bot && roster.some((p) => !p.bot && !p.me && p.id && p.key)
@@ -120,11 +130,14 @@ export function open(host) {
     const route = host.route(source)
     const same = host.hash(JSON.stringify([
       d.roomId, d.ownerId, d.guestKey, d.characterId, d.epoch, d.ownerKey, source.local,
-      d.message, d.style, d.mine, d.brief || '', d.includeBook, book, route?.key, host.policy?.(),
+      d.message, d.style, d.mine, d.includeBook, book, route?.key, host.policy?.(),
       roster.map((p) => [p.key, p.label, !!p.bot, !!p.me, !!p.host, p.by]),
     ]))
     if (d.against) check(recent.same === same, 'comparison_ended')
-    return { same, mine: owner === target, against: d.against }
+    return { same, mine: owner === target, against: d.against,
+      speaker: host.hash(JSON.stringify([d.targetKey, d.tie])),
+      brief: d.brief ? host.hash(d.brief.trim()) : null,
+    }
   }
   function remember(pair) {
     if (pair?.against) {
@@ -135,7 +148,8 @@ export function open(host) {
     recent = null
     if (!pair) return {}
     const start = host.clock(), until = start + 180000, id = host.uuid()
-    recent = { id, start, until, same: pair.same, mine: pair.mine }
+    recent = { id, start, until, same: pair.same, mine: pair.mine,
+      speaker: pair.speaker, brief: pair.brief }
     return { comparison: { id, until } }
   }
   function local(d, signal) {
