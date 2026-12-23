@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { randomUUID as uuid } from 'node:crypto';
 import { account, befriend, open, sleep, done } from './kit.mjs';
 const T = '.so-view:nth-last-child(1 of .so-view) ', ok = (t) => console.log('✓ ' + t);
-const until = async (fn, what, n = 60) => { for (let i = 0; i < n; i++) { const r = await Promise.resolve(fn()).catch(() => false); if (r) return r; await sleep(200); } assert.fail('等不到：' + what); };
+const until = async (fn, what, n = (+process.env.WAIT || 12000) / 200) => { for (let i = 0; i < n; i++) { const r = await Promise.resolve(fn()).catch(() => false); if (r) return r; await sleep(200); } assert.fail('等不到：' + what); };
 // 假的 YouTube 播放器：只做這個功能用到的訊息（listening、playVideo、pauseVideo、seekTo、infoDelivery）
 const YT = `<!doctype html><meta charset=utf-8><body style="margin:0;background:#152038;color:#cdd8ee;font:14px sans-serif"><p id=t style="padding:20px">假的播放器</p><script>
 let t=+(new URLSearchParams(location.search).get('start')||0),at=0,on=false,on2=false;const now=()=>on?t+(performance.now()-at)/1000:t,D=212,send=(event,info)=>parent.postMessage(JSON.stringify({event,info,id:'warmth'}),'*');

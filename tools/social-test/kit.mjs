@@ -34,7 +34,7 @@ export async function befriend(a, b) { await a.rpc('request', { p_code: b.me.cod
 export async function open(a, { width = 390, height = 844, scale = 1, seed, reduced = false } = {}) {
   await launch();
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, isMobile: width < 700, hasTouch: true, serviceWorkers: 'block', locale: 'zh-TW', reducedMotion: reduced ? 'reduce' : 'no-preference', permissions: ['clipboard-read', 'clipboard-write'] });
-  const p = await ctx.newPage(); p.setDefaultTimeout(7000); a.errors = [];
+  const p = await ctx.newPage(); p.setDefaultTimeout(+process.env.WAIT || 7000); a.errors = [];
   p.on('pageerror', (e) => { a.errors.push(e.message); console.log('[pageerror ' + a.nick + ']', e.message.slice(0, 200), (e.stack || '').split('\n').slice(1, 3).join(' | ').slice(0, 260)); });
   p.on('console', (m) => { if (m.type() === 'warning' && /^\[(mini|social|link|profile|den|moments)/.test(m.text())) console.log('[warn ' + a.nick + ']', m.text().slice(0, 500)); if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) console.log('[console ' + a.nick + ']', m.text().slice(0, 300)); });
   await ctx.route('**/*', (route) => { const u = route.request().url(); if (a.cutOff && u.startsWith(API + '/')) return route.abort('internetdisconnected'); return u.startsWith(WEB + '/') || u.startsWith(API + '/') || u.startsWith('blob:') || u.startsWith('data:') ? route.continue() : route.abort(); });
