@@ -3090,7 +3090,7 @@
     if (!page) return false;
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile" || page === "Voice") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp" || page === "Link" || page === "Social" || page === "Profile" || page === "Mini" || page === "Moments") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {

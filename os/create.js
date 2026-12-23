@@ -315,7 +315,7 @@
     if (d.voice !== 'auto' && d.vsel && d.vsel.provider) return JSON.parse(JSON.stringify(d.vsel));
     var pre = d.voice !== 'auto' ? presetEntry(d) : null;
     if (pre) return P.fromLib(pre, {});
-    var m = P.match(personaOfDraft(d), 1)[0];
+    var m = P.match(personaOfDraft(d), 1, P.pool(S.vcaps))[0];   // 連上了哪幾家，就從那幾家挑
     return m ? P.fromLib(m.e, {}) : { provider: 'browser', rate: 1, pitch: 1 };
   }
   /** 存進角色的 data.voice */
@@ -335,10 +335,12 @@
     if (!P) return '<p class="cr-hint">建好之後可以到「設定 → 聲音與通話」替 TA 挑聲音。</p>';
     var v = draftVoice(d), L = P.label(v), e = L.entry, auto = isAutoVoice(d), ready = P.hasPersona(personaOfDraft(d));
     var p = v.provider || 'browser', keyed = p === 'browser' || !!(S.vcaps && S.vcaps[p]), tuned = d.vt && Object.keys(d.vt).length;
+    // 這兩家沒有試聽檔、花的是使用者自己的額度，自動配到時先講清楚
+    var pays = keyed && (p === 'siliconflow' || p === 'bailian') ? '・說話時用你' + P.PROV[p] + '的額度' : '';
     var src = auto ? (ready ? 'AI 照性別、年齡和個性挑的' : '先照語言挑一個；填好性別、年齡和個性標籤，AI 會再挑一次') : '你挑的・' + L.src;
     return '<div class="cr-vsum"><button type="button" class="cr-vplay" data-act="vplay" data-vpk="vsum" aria-label="試聽「' + esc(L.name) + '」">' + svg(IC.play) + '<span class="sp" aria-hidden="true"></span></button>' +
-      '<span class="t"><b>' + esc(L.name) + '</b>' + (e ? '<small>' + esc(e.t.join('、')) + '・' + esc(P.entryLine(e)) + '</small>' : '<small>' + esc(L.src) + '</small>') + '<small class="src">' + esc(src) + (tuned ? '・調過聲' : '') + '</small></span></div>' +
-      (!keyed ? '<p class="cr-hint cr-vnote">' + esc(P.PROV[p] || '雲端聲音') + ' 還沒連上：TA 先用這台裝置最接近的聲音說話，連上之後就會換成這個聲音。<button type="button" class="cr-lnk" data-act="vsvc">連接聲音服務</button></p>' : '') +
+      '<span class="t"><b>' + esc(L.name) + '</b>' + (e ? '<small>' + esc(e.t.join('、')) + '・' + esc(P.entryLine(e)) + '</small>' : '<small>' + esc(L.src) + '</small>') + '<small class="src">' + esc(src) + esc(pays) + (tuned ? '・調過聲' : '') + '</small></span></div>' +
+      (!keyed ? '<p class="cr-hint cr-vnote">' + esc(P.PROV[p] ? P.nm(p, true) : '雲端聲音') + '還沒連上：TA 先用這台裝置最接近的聲音說話，連上之後就會換成這個聲音。<button type="button" class="cr-lnk" data-act="vsvc">連接聲音服務</button></p>' : '') +
       (embedded ? '' : '<div class="cr-vbtns"><button type="button" class="cr-btn sm" data-act="vpick">換聲音</button><button type="button" class="cr-btn sm" data-act="vtune">調聲</button></div>') +
       (!auto ? '<button type="button" class="cr-lnk" data-act="vauto">改回 AI 自動匹配</button>' : '');
   }

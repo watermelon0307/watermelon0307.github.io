@@ -12,6 +12,13 @@
      d   一句話描述（我們寫的）
      o   1＝餘溫原創（作者自己在 ElevenLabs 做的聲音；清單裡排最前面、加「原創」標記）
      pv  供應商公開的試聽檔網址（不用金鑰、不花額度；網址裡帶著代碼，所以只用 new Audio() 播，不放進 DOM）
+     w   口音／方言（有寫才有；畫面上蓋過 l 的語言名稱，自動匹配時會往後排）
+
+   cloud（另一份清單，格式一樣、沒有 pv）
+     硅基流動（CosyVoice2，8 個）和阿里雲百煉（千問 TTS，36 個）的內建聲音。這兩家在國內可以直接連，
+     但沒有現成的試聽檔，要連上之後才能用自己的額度唸來聽，所以連上那一家之後才出現在「精選」裡（os/voice-pick.js 的 pool）。
+     名字：硅基流動沿用原本的英文名，百煉用官方的中文名（轉繁體）；描述、音色標籤是我們照官方說明寫的，沒有逐一試聽過。
+     沒有放進來的：像小孩的聲音、只適合俄／西／義／德／法文的聲音。
 
    怎麼挑出來的（2026-12-05）
    ・ElevenLabs：只用免費的清單端點 GET /v1/shared-voices（language=zh／ja／en，accent=cantonese，gender、age 篩選，
@@ -136,5 +143,52 @@
   ];
   // 舊的六個預設（只調瀏覽器的語速、音高）→ 聲音庫裡最像的那一個
   var PRESETS = { cool: 'steven', soft: 'evan', bright: 'yu', sweet: 'stacy', calm: 'haoran', clear: 'adriansun' };
-  root.YWVoiceLib = { rev: '2026-12-06b', TAGS: TAGS, list: LIST, presets: PRESETS };
+  // 國內可以直接連的兩家（連上之後才出現）：硅基流動 8 個、阿里雲百煉 36 個
+  var CLOUD = [
+    {"k": "sf-alex", "n": "Alex", "p": "siliconflow", "id": "alex", "g": "m", "a": "adult", "l": "zh-CN", "t": ["低沉", "成熟"], "d": "沉穩的男聲，說話不急不徐。"},
+    {"k": "sf-benjamin", "n": "Benjamin", "p": "siliconflow", "id": "benjamin", "g": "m", "a": "adult", "l": "zh-CN", "t": ["低沉", "磁性"], "d": "低沉的男聲，適合深夜慢慢聊。"},
+    {"k": "sf-charles", "n": "Charles", "p": "siliconflow", "id": "charles", "g": "m", "a": "adult", "l": "zh-CN", "t": ["磁性", "成熟"], "d": "有磁性的男聲，咬字從容。"},
+    {"k": "sf-david", "n": "David", "p": "siliconflow", "id": "david", "g": "m", "a": "young", "l": "zh-CN", "t": ["元氣", "清亮"], "d": "輕快的男聲，像心情很好的朋友。"},
+    {"k": "sf-anna", "n": "Anna", "p": "siliconflow", "id": "anna", "g": "f", "a": "adult", "l": "zh-CN", "t": ["知性", "成熟"], "d": "沉穩的女聲，說話有條理。"},
+    {"k": "sf-bella", "n": "Bella", "p": "siliconflow", "id": "bella", "g": "f", "a": "young", "l": "zh-CN", "t": ["元氣", "清亮"], "d": "情緒飽滿的女聲，很有感染力。"},
+    {"k": "sf-claire", "n": "Claire", "p": "siliconflow", "id": "claire", "g": "f", "a": "young", "l": "zh-CN", "t": ["溫柔"], "d": "溫柔的女聲，輕聲細語。"},
+    {"k": "sf-diana", "n": "Diana", "p": "siliconflow", "id": "diana", "g": "f", "a": "young", "l": "zh-CN", "t": ["元氣", "甜"], "d": "開朗的女聲，聽起來在笑。"},
+    {"k": "bl-cherry", "n": "芊悅", "p": "bailian", "id": "Cherry", "g": "f", "a": "young", "l": "zh-CN", "t": ["元氣", "清亮"], "d": "陽光、親切自然的年輕女聲。"},
+    {"k": "bl-serena", "n": "蘇瑤", "p": "bailian", "id": "Serena", "g": "f", "a": "young", "l": "zh-CN", "t": ["溫柔"], "d": "溫柔的年輕女聲，輕輕地說。"},
+    {"k": "bl-ethan", "n": "晨煦", "p": "bailian", "id": "Ethan", "g": "m", "a": "young", "l": "zh-CN", "t": ["元氣", "溫柔"], "d": "溫暖有朝氣的男聲，帶一點北方口音。"},
+    {"k": "bl-chelsie", "n": "千雪", "p": "bailian", "id": "Chelsie", "g": "f", "a": "young", "l": "zh-CN", "t": ["甜", "清亮"], "d": "輕巧甜美，像動畫裡的女主角。"},
+    {"k": "bl-momo", "n": "茉兔", "p": "bailian", "id": "Momo", "g": "f", "a": "young", "l": "zh-CN", "t": ["甜", "元氣"], "d": "愛撒嬌又愛搞笑，逗你開心。"},
+    {"k": "bl-vivian", "n": "十三", "p": "bailian", "id": "Vivian", "g": "f", "a": "young", "l": "zh-CN", "t": ["清亮", "清冷"], "d": "跩跩的、有點小脾氣，其實很可愛。"},
+    {"k": "bl-moon", "n": "月白", "p": "bailian", "id": "Moon", "g": "m", "a": "young", "l": "zh-CN", "t": ["清亮", "少年感"], "d": "率性帥氣的年輕男聲。"},
+    {"k": "bl-maia", "n": "四月", "p": "bailian", "id": "Maia", "g": "f", "a": "adult", "l": "zh-CN", "t": ["知性", "溫柔"], "d": "知性和溫柔剛剛好的女聲。"},
+    {"k": "bl-kai", "n": "凱", "p": "bailian", "id": "Kai", "g": "m", "a": "adult", "l": "zh-CN", "t": ["慵懶", "磁性"], "d": "放鬆、舒服的男聲，很適合睡前聽。"},
+    {"k": "bl-nofish", "n": "不吃魚", "p": "bailian", "id": "Nofish", "g": "m", "a": "young", "l": "zh-CN", "t": ["少年感", "慵懶"], "d": "不太捲舌的男生，隨性好聊。"},
+    {"k": "bl-ryan", "n": "甜茶", "p": "bailian", "id": "Ryan", "g": "m", "a": "young", "l": "zh-CN", "t": ["清亮", "少年感"], "d": "節奏明快、很有戲的男聲。"},
+    {"k": "bl-katerina", "n": "卡捷琳娜", "p": "bailian", "id": "Katerina", "g": "f", "a": "adult", "l": "zh-CN", "t": ["成熟", "磁性"], "d": "御姐聲線，越聽越有味道。"},
+    {"k": "bl-bellona", "n": "燕錚鶯", "p": "bailian", "id": "Bellona", "g": "f", "a": "adult", "l": "zh-CN", "t": ["清亮", "成熟"], "d": "聲音洪亮、字字清楚，很有氣勢。"},
+    {"k": "bl-vincent", "n": "田叔", "p": "bailian", "id": "Vincent", "g": "m", "a": "adult", "l": "zh-CN", "t": ["沙啞", "磁性"], "d": "沙啞的煙嗓，有江湖味。"},
+    {"k": "bl-neil", "n": "阿聞", "p": "bailian", "id": "Neil", "g": "m", "a": "adult", "l": "zh-CN", "t": ["知性", "清亮"], "d": "字正腔圓，像新聞主播。"},
+    {"k": "bl-elias", "n": "墨講師", "p": "bailian", "id": "Elias", "g": "f", "a": "adult", "l": "zh-CN", "t": ["知性"], "d": "條理清楚的女講師，難的事也講得明白。"},
+    {"k": "bl-sage", "n": "滄明子", "p": "bailian", "id": "Eldric Sage", "g": "m", "a": "adult", "l": "zh-CN", "t": ["沙啞", "成熟"], "d": "沉穩睿智的老者，像一棵老松。"},
+    {"k": "bl-arthur", "n": "徐大爺", "p": "bailian", "id": "Arthur", "g": "m", "a": "adult", "l": "zh-CN", "t": ["沙啞", "成熟"], "d": "質樸的老人家，慢慢把故事講給你聽。"},
+    {"k": "bl-nini", "n": "鄰家妹妹", "p": "bailian", "id": "Nini", "g": "f", "a": "young", "l": "zh-CN", "t": ["甜", "溫柔"], "d": "又軟又黏的甜嗓，很會撒嬌。"},
+    {"k": "bl-seren", "n": "小婉", "p": "bailian", "id": "Seren", "g": "f", "a": "young", "l": "zh-CN", "t": ["溫柔", "慵懶"], "d": "溫和舒緩，適合哄睡。"},
+    {"k": "bl-stella", "n": "少女阿月", "p": "bailian", "id": "Stella", "g": "f", "a": "teen", "l": "zh-CN", "t": ["甜", "元氣"], "d": "甜甜的、有點迷糊的少女音。"},
+    {"k": "bl-andre", "n": "安德雷", "p": "bailian", "id": "Andre", "g": "m", "a": "adult", "l": "zh-CN", "t": ["磁性", "低沉"], "d": "自然舒服、沉穩有磁性的男聲。"},
+    {"k": "bl-dylan", "n": "曉東", "p": "bailian", "id": "Dylan", "g": "m", "a": "young", "l": "zh-CN", "t": ["元氣", "少年感"], "d": "胡同裡長大的北京小夥子。", "w": "北京話"},
+    {"k": "bl-jada", "n": "阿珍", "p": "bailian", "id": "Jada", "g": "f", "a": "adult", "l": "zh-CN", "t": ["清亮", "成熟"], "d": "風風火火的上海阿姐。", "w": "上海話"},
+    {"k": "bl-li", "n": "老李", "p": "bailian", "id": "Li", "g": "m", "a": "adult", "l": "zh-CN", "t": ["成熟", "溫柔"], "d": "很有耐心的南京男聲。", "w": "南京話"},
+    {"k": "bl-marcus", "n": "秦川", "p": "bailian", "id": "Marcus", "g": "m", "a": "adult", "l": "zh-CN", "t": ["低沉", "沙啞"], "d": "話不多、聲音厚實的老陝。", "w": "陝西話"},
+    {"k": "bl-roy", "n": "阿傑", "p": "bailian", "id": "Roy", "g": "m", "a": "young", "l": "zh-CN", "t": ["元氣", "少年感"], "d": "爽朗風趣，講閩南語。", "w": "閩南語"},
+    {"k": "bl-peter", "n": "李彼得", "p": "bailian", "id": "Peter", "g": "m", "a": "adult", "l": "zh-CN", "t": ["元氣", "成熟"], "d": "像天津相聲裡幫腔的那一位。", "w": "天津話"},
+    {"k": "bl-sunny", "n": "晴兒", "p": "bailian", "id": "Sunny", "g": "f", "a": "young", "l": "zh-CN", "t": ["甜", "元氣"], "d": "甜到心裡的四川妹子。", "w": "四川話"},
+    {"k": "bl-eric", "n": "程川", "p": "bailian", "id": "Eric", "g": "m", "a": "young", "l": "zh-CN", "t": ["元氣", "清亮"], "d": "活潑愛聊的成都男生。", "w": "四川話"},
+    {"k": "bl-rocky", "n": "阿強", "p": "bailian", "id": "Rocky", "g": "m", "a": "young", "l": "zh-HK", "t": ["元氣"], "d": "幽默愛講笑的粵語男聲。"},
+    {"k": "bl-kiki", "n": "阿清", "p": "bailian", "id": "Kiki", "g": "f", "a": "young", "l": "zh-HK", "t": ["甜", "元氣"], "d": "甜美的粵語女聲，像你的好閨蜜。"},
+    {"k": "bl-jennifer", "n": "詹妮弗", "p": "bailian", "id": "Jennifer", "g": "f", "a": "adult", "l": "en-US", "t": ["知性", "成熟"], "d": "電影感的美式英文女聲。"},
+    {"k": "bl-aiden", "n": "艾登", "p": "bailian", "id": "Aiden", "g": "m", "a": "young", "l": "en-US", "t": ["元氣", "少年感"], "d": "開朗的美式英文男聲，像鄰居大男孩。"},
+    {"k": "bl-sohee", "n": "素熙", "p": "bailian", "id": "Sohee", "g": "f", "a": "young", "l": "ko-KR", "t": ["溫柔", "元氣"], "d": "溫柔開朗、情緒豐富的韓語女聲。"},
+    {"k": "bl-ono", "n": "小野杏", "p": "bailian", "id": "Ono Anna", "g": "f", "a": "young", "l": "ja-JP", "t": ["元氣", "甜"], "d": "鬼靈精怪的日語女聲，像一起長大的朋友。"}
+  ];
+  root.YWVoiceLib = { rev: '2026-12-24', TAGS: TAGS, list: LIST, cloud: CLOUD, presets: PRESETS };
 })(typeof window !== 'undefined' ? window : globalThis);

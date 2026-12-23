@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-23z-chapter";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-24a-voices";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -517,7 +517,7 @@ const SOCIAL_VIEWS = [
   ["os/social/phones.mjs","os/social/add.mjs","os/social/person.mjs","os/social/go.mjs","os/social/add.css","vendor/qrcode-generator/qrcode.js","os/social/media.mjs","os/social/person.css"],
   ["os/social/privacy.mjs","os/social/mood.mjs","os/social/friendexport.mjs","os/social/go.mjs","os/social/friend.css","os/social/share.mjs","os/social/person.mjs","os/social/media.mjs","os/social/person.css"],
   ["os/social/quiet.mjs"],
-  ["os/social/report.mjs","os/social/friend.css"],
+  ["os/social/report.mjs","os/social/person.mjs","os/social/friend.css","os/social/media.mjs","os/social/go.mjs","os/social/person.css"],
   ["os/social/requests.mjs","os/social/person.mjs","os/social/go.mjs","os/social/requests.css","os/social/media.mjs","os/social/person.css"],
   ["os/social/ringpage.mjs","os/social/media.mjs","os/social/rings.mjs","os/social/friend.css"],
   ["os/social/rings.mjs","os/social/media.mjs"],
@@ -970,7 +970,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-23z-chapter";
+const STARTUP_VERSION = "2026-12-24a-voices";
 const STARTUP_COPIES = [
   ["os/char-plus.js",15629,"3e9223fd0e0328a22b0f133461a1833ae3e3fd6030b222a2e04b5b4bc09d8225"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -979,8 +979,8 @@ const STARTUP_COPIES = [
   ["os/fx.css",4018,"d6114bb96e80d82d7f4d9b045dfcac610251f50165820ebc34088cf9443a43dd"],
   ["os/fx.js",23175,"a5819ad65650423dd9f813121e047ca8d4d0076c3528718cd96a5ecb866b8a1a"],
   ["os/vn.css",65414,"643c58712a458e549fae87cef0fa7dffbe28232e937ed83426bca9ae62032dce"],
-  ["os/tutorial.json",25073,"09a2eb1e9860e2ae660862f8a711b3232ad08d6f2dd88811f192334ba1d26689"],
-  ["yw-hans.js",38638,"db9d251f44eb5e42784d6040fddd961a2c0d91c49de5874174d88e42fe50be83"],
+  ["os/tutorial.json",25142,"6015ce16be46486e0446be777ceb31bf8a2266bcce2476957bfe38f9b4dab9fe"],
+  ["yw-hans.js",39742,"5318418f518b794878608bd3405f349839b18882d1575752e62444e2404e489d"],
   ["os/chat-sing.css",11638,"60ec1638311ee3b8701c01d310c765a4b991c9df91f38746ae40ec9cfddadf4e"],
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
   ["os/sing-client.js",11604,"e84a8e5dbc6ad60dfe37138853013a2cbb337835a8a89a2671ac4c5a0c74f938"],
@@ -991,13 +991,13 @@ const STARTUP_COPIES = [
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
   ["yw-call-monitor.css",15392,"73072d15fcd4335978b86cf59e5bd99e2af70d7e58c6023d53797b5771f0c8bd"],
   ["yw-call-monitor.js",102814,"8e84b5499850d96dcd4492f5613d8ac02f2a4f3a57c31eeee29c9f0a46eb0192"],
-  ["yw-call-turn.js",25538,"db4a59e7e69b346330e48bd29cdcd47971e9e5ff023fca37c0cb1c66a2b484f7"],
+  ["yw-call-turn.js",25768,"c1693a5d174ee92b0df0fb4f3569f9c2a0e73c74701681ef49b30db036c58912"],
   ["yw-say.js",33508,"7683aa90b7c12dd20f24e7f730eb1b320daf6223028721c70cca7749cce0827d"],
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",92725,"56afdf89e4b7dc22d2096f90fb1eda55a7fe294d59ef06b98764b7ba1f580ff2"],
   ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
   ["yw-stt.js",69520,"9d93404a8c0af4ab3987dcb8865238dad5c198ba875737c17fa3177357b405b7"],
-  ["yw-voice-api.js",24797,"560efd84755ef16daa26fe454224fca80be7aaefb603ac3ff45b6936f899d22d"],
+  ["yw-voice-api.js",43065,"eb98e5a08434e345c4059b99799ef9ede2170586a5225d875d211f3142f3e4c1"],
   ["yw-voice-form.js",8133,"705c0e344bd6ccae03cc14fb2476f9f1b3652bdc5cfb8dcd63168a46238f5ca3"],
   ["yw-voice-out.js",57514,"ab3fa11530f19aa0844d930e3b2c54df9b4ad9d24aee550ba25eb0935974156b"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],
@@ -1074,8 +1074,8 @@ const STARTUP_COPIES = [
   ["yw-theme-tokens.css",32550,"212dac55da91e0d2647d1fa804fef30cfad17f8482356532a09974f1a0916892"],
   ["yw-timelab.js",69220,"4f5e8cd26e6884e5486464544c42ec6802fbd1bf0f43f0ee67a7e4acf40883b4"],
   ["yw-tutorial.css",15968,"6e0550d0d416f0b816cbfde3eb4ee27886c82720866f6a88e5da78d524905fa4"],
-  ["yw-tutorial.js",39801,"9b690178058003e048ceea54a6e4b6ea22ed6b9c31e5ef2fa31363fc327a6b39"],
-  ["yw-vfx.js",21126,"884d4fc432de1005597cf343df8a08c50219b45f0cfdb670f75cfeb55103a303"],
+  ["yw-tutorial.js",40762,"89a248b0f17d72a5cc569d5d7c4b9ffce0766db9863e9864f31e6bbd15d34bae"],
+  ["yw-vfx.js",24434,"0980d7dd43596246b178ae7bdf7175396016e4e7aac553c99d5b67897d9e6b76"],
   ["yw-visit.js",5246,"6d5a1f443403adf0e1134d3985600707b960ea7d277afd0e3cece24bd39c1d4e"],
   ["yw-visual.css",9338,"c1b7dcecb34cc90586de8677b69c683731f33a9565d6a29be07e27a58007843f"],
   ["yw-websearch.js",6177,"c5f14418adecf232aa90f572a9385e0a9723ed71c843ff6388a15abb1c3360dc"]
