@@ -2812,7 +2812,8 @@
       for (const x of [22 * ds, 52 * ds, 80 * ds]) {
         const el = doc && doc.elementFromPoint(x, y);
         // 聊天「角色」分頁的標題、返回鍵在內層文件，外層只能命中它的 iframe。
-        if (el && el.closest && el.closest("button, a[href], [role=button], input, textarea, select, label, iframe.wos-hubfr")) { hit = true; break; }
+        // 原生對話框的背景也會攔住點擊。外殼的返回鍵不該蓋在核對畫面上。
+        if (el && el.closest && el.closest("button, a[href], [role=button], input, textarea, select, label, iframe.wos-hubfr, dialog[open]")) { hit = true; break; }
       }
     } catch { hit = false; }
     if (hit !== !!w.clash) { w.clash = hit; relabel(); }

@@ -190,7 +190,7 @@
     // display name. Return offsets only. An unknown key has no room tie.
     const roster = Array.isArray(guests) ? guests.map(g => peers.findIndex(p =>
       p.bot && p.owner === g?.owner && p.id === g?.key)) : [];
-    return { key: R.mine.key, cast, roster, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
+    return { key: R.mine.key, group: R.info?.kind === 'group', cast, roster, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
   }
   function typingMs(text, cfg) {
     const rate = cfg?.groupRole?.wpm;
