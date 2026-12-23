@@ -15,7 +15,7 @@ export async function withInference(run,{maxTokens=120}={}){
   const requests=[],answers=[],errors=[];
   const model=await llama.loadModel({modelPath});
   const cors={'access-control-allow-origin':'*','access-control-allow-methods':'*','access-control-allow-headers':'*'};
-  let gate=null,release=null;
+  let gate=null,release=null,observe=null;
   async function infer(body,signal,onChunk){
     requests.push(body);
     const system=body.messages.filter(x=>x.role==='system').map(x=>x.content).join('\n');
@@ -25,12 +25,17 @@ export async function withInference(run,{maxTokens=120}={}){
       await gate();
       return null;
     }
+    const start=performance.now();
     const ctx=await model.createContext({contextSize:4096,threads:2,batchSize:128});
     let text,emitted=false;
     const chunk=(delta,finish_reason=null)=>'data: '+JSON.stringify({id:'local',object:'chat.completion.chunk',
       model:body.model,choices:[{index:0,delta,finish_reason}]})+'\n\n';
-    const onTextChunk=body.stream&&onChunk?content=>{
+    let first;
+    const output=body.stream&&onChunk;
+    const onTextChunk=output||observe?content=>{
       if(!content||signal?.aborted)return;
+      if(first===undefined&&content.trim())first=Math.round(performance.now()-start);
+      if(!output)return;
       emitted=true;
       onChunk(chunk({content}));
     }:undefined;
@@ -42,6 +47,11 @@ export async function withInference(run,{maxTokens=120}={}){
       throw err;
     }finally{await ctx.dispose();}
     if(signal?.aborted)return null;
+    if(observe)observe({
+      first,elapsed:Math.round(performance.now()-start),
+      input:model.tokenize(system).length+model.tokenize(user).length,
+      output:Array.from(text).length
+    });
     answers.push(text);
     if(release)await release();
     if(body.stream)return {type:'text/event-stream',body:(emitted?'':chunk({content:text}))+chunk({},'stop')+'data: [DONE]\n\n'};
@@ -75,7 +85,7 @@ export async function withInference(run,{maxTokens=120}={}){
     if(info?.route?.mode!=='own'||info.route.provider!=='Local Lab')throw Error('local route unavailable');
   },{origin,modelName});
   try{
-    await run({requests,answers,infer,intercept,connect,block:fn=>{gate=fn;},hold:fn=>{release=fn;}});
+    await run({requests,answers,infer,intercept,connect,observe:fn=>{observe=fn;},block:fn=>{gate=fn;},hold:fn=>{release=fn;}});
     assert.deepEqual(errors,[]);
   }finally{await llama.dispose();}
 }
