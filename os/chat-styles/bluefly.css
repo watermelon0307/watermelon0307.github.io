@@ -134,6 +134,7 @@ html[data-chat-style="bluefly"] .cs-stin *{height:40px}
 html[data-chat-style="bluefly"] .cs-stin input{background:none;box-shadow:inset 0 -1px 0 var(--f-r)}
 html[data-chat-style="bluefly"] .cs-seg{padding:0;border-radius:0;background:none;box-shadow:inset 0 0 0 1px var(--f-r2)}
 html[data-chat-style="bluefly"] .cs-seg button[aria-selected="true"]{background:var(--c-btn);color:var(--c-btn-ink)}
+html[data-chat-style="bluefly"] .cs-seg > .wk-cap{background:var(--c-btn)!important;box-shadow:none!important}
 html[data-chat-style="bluefly"] .cs-empty{padding:64px 22px 34px;background:linear-gradient(var(--f-blk),var(--f-blk)) 50% 34px/64px 8px no-repeat}
 html[data-chat-style="bluefly"] .cs-empty b{letter-spacing:.2em;font-size:23px}
 html[data-chat-style="bluefly"] .cs-empty-go{border-radius:0;background:var(--c-btn);color:var(--c-btn-ink);box-shadow:none;letter-spacing:.12em}
