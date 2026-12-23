@@ -2,7 +2,8 @@
 --   測驗：答案和解釋由伺服器收著（vault），交卷才批改、才看得到；成績只有出題的人和作答的人看得到。
 --   自習室：同一個計時器，到點的通知由伺服器排（手機鎖著也收得到）；暫停、跳過時一起改。
 --   學習計畫：多一種 study/plan。
--- 旅行手帳、觀影清單、閱讀清單的資料沿用 20270407 的規則表。
+--   觀影清單：多一個標記 at（自己補到第幾集）。seen 只在看完時放，足跡和回顧靠它算「一起看完」。
+-- 旅行手帳、閱讀清單的資料沿用 20270407 的規則表。
 -- 需要 20270404_warmth_link_base、20270407_warmth_link_mini。可以重複執行。
 begin;
 set local lock_timeout = '5s';
@@ -10,6 +11,7 @@ set local lock_timeout = '5s';
 /* ---------- 規則 ---------- */
 insert into public.warmth_mini_kinds(app, kind, post, edit, lose, hide, marks, agree, history, most, body, data) values
   ('travel', 'trip', 'any', 'any',    'lead',   'no', '{"star":{}}',                       false, false, 80,   4000, 16000),   -- 每天的標題、匯率都放在 data
+  ('watch',  'film', 'any', 'any',    'lead',   'no', '{"score":{"size":400},"seen":{"size":100},"at":{"size":120},"want":{}}', false, false, 2000, 2000, 6000),
   ('study',  'log',  'any', 'author', 'author', 'no', '{"like":{}}',                       false, false, 5000, 500,  1500),    -- 一個人一個月一筆，日子當鍵
   ('study',  'quiz', 'any', 'author', 'lead',   'no', '{"star":{}}',                       false, false, 500,  2000, 40000),   -- 成績不放標記（標記全群看得到），放 warmth_study_tries
   ('study',  'plan', 'any', 'any',    'lead',   'no', '{"tick":{"size":1200},"like":{}}',  false, false, 100,  2000, 6000)     -- 每個人自己打勾的次數記在自己的標記

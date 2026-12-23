@@ -20,7 +20,7 @@ export function openTrip(app, id, item = null) {
   return app.push((v) => {
     const eye = see(v.body), q = uploads(app.room.id); v.on(eye.stop); v.el.classList.add('tv-trip'); let at = null, panes = [], near = new Set(), late = false, first = true;
     // 每一折拿到的東西
-    const t = { app, s, id, v, eye, q, name, get trip() { return s.get(id); }, get lock() { return locked(app); }, get days() { const d = s.get(id)?.data || {}; return daysOf(d.from, d.to); }, stops: (day) => s.list('stop', { parent: id }).filter((x) => (day ? x.data.day === day : !x.data.day)), get crew() { return crew(app, s.get(id)); }, go: (k, o) => go(k, o), fail: oops(app, () => v.redraw()) };
+    const t = { app, s, id, v, eye, q, name, get trip() { return s.get(id); }, get lock() { return locked(app); }, get days() { const d = s.get(id)?.data || {}; return daysOf(d.from, d.to); }, stops: (day) => s.list('stop', { parent: id }).filter((x) => (day ? x.data.day === day : !x.data.day)), get crew() { return crew(app, s.get(id)); }, go: (k, o) => go(k, o), get at() { return at; }, fail: oops(app, () => v.redraw()) };
     const strip = h('nav.tv-tabs', { 'aria-label': '目錄' }), leaf = h('div.tv-leaf', { onpointerdown: (e) => carry.down(e), ontouchmove: (e) => carry.hold(e), onscroll: () => { raf ||= requestAnimationFrame(here); }, oncontextmenu: (e) => { if (e.target.closest('[data-i]')) e.preventDefault(); } }); let raf = 0;
     leaf.addEventListener('click', (e) => { if (carry.eat) { e.stopPropagation(); e.preventDefault(); } }, true);
 
@@ -83,7 +83,7 @@ export function openTrip(app, id, item = null) {
 function coverPage(t, trip) {
   const { app, name } = t, d = trip.data, w = when(d), people = t.crew, stops = t.s.list('stop', { parent: trip.id });
   return h('div.tv-cov', { key: 'cov' }, face(trip, { eye: t.eye, big: true }),
-    h('div.tv-cov-x', h('div.tv-cov-top', h('b', span(d) || '還沒定日期'), h('span', w.k === 'soon' ? w.n + ' 天後' : w.k === 'now' ? '第 ' + w.n + ' 天' : w.b)),
+    h('div.tv-cov-x', h('div.tv-cov-top', h('b', span(d) || '還沒定日期'), w.k !== 'none' && h('span', w.k === 'soon' ? w.n + ' 天後' : w.k === 'now' ? '第 ' + w.n + ' 天' : w.b)),
       h('div.tv-cov-who', avatars(people.map((id) => app.room.person(id)), 26, 6), h('span', { 'data-no-hans': '' }, people.length > 3 ? people.length + ' 人' : people.map(name).join('、'))),
       trip.body && h('p.tv-note', { 'data-no-hans': '' }, trip.body),
       t.days.length > 0 && h('ol.tv-toc', t.days.map((day) => { const x = new Date(time.fromKey(day)), list = stops.filter((y) => y.data.day === day), done = list.length && list.every((y) => y.state); return h('li', { key: day }, h('button', { onclick: () => t.go(day), class: done && 'done' }, h('b', x.getMonth() + 1 + '.' + x.getDate()), h('span.so-clip', { 'data-no-hans': '' }, d.days?.[day] || list.map((y) => y.title).slice(0, 3).join('、') || '還沒安排'), done ? icon('check', 15) : list.length ? h('small', String(list.length)) : null)); }))));
@@ -101,7 +101,7 @@ function dayPage(t, trip, day, i) {
     h('div.tv-list', { data: { list: day } }, list.map((x) => { const bad = x.data.t && last && x.data.t < last; if (x.data.t) last = x.data.t; return stopRow(t, x, bad); })),
     !list.length && h('div.tv-none', { key: 'none' }, h('p', '這天還沒安排')),
     pocket.length && !t.lock ? h('div.tv-from', { key: 'from' }, h('small', '從口袋拿'), h('div', pocket.slice(0, 8).map((x) => h('button', { key: x.id, onclick: () => s.save(x.id, { pos: s.after(t.stops(day)), data: { day } }, { force: true }).catch(t.fail), 'data-no-hans': '' }, icon('plus', 14), h('span.so-clip', x.title))), pocket.length > 8 && textBtn('全部', () => t.go('pocket')))) : null,
-    shots.length ? h('div.tv-shots', { key: 'shots' }, shots.slice(0, 3).map((x, n) => { const img = h('img', { alt: '' }); t.eye.put(img, x.data.id); return h('button', { key: x.id, keep: true, onclick: () => viewPhoto(t, x.id, shots), 'aria-label': '看照片' }, img, n === 2 && shots.length > 3 ? h('span', '+' + (shots.length - 3)) : null); })) : null);
+    shots.length ? h('div.tv-shots', { key: 'shots' }, shots.slice(0, 3).map((x, n) => { const img = h('img', { alt: '' }); t.eye.put(img, x.data.blob); return h('button', { key: x.id, keep: true, onclick: () => viewPhoto(t, x.id, shots), 'aria-label': '看照片' }, img, n === 2 && shots.length > 3 ? h('span', '+' + (shots.length - 3)) : null); })) : null);
 }
 function stopRow(t, x, bad) {
   const d = x.data, sub = [d.mins && (d.mins >= 60 ? Math.floor(d.mins / 60) + ' 小時' + (d.mins % 60 ? ' ' + (d.mins % 60) + ' 分' : '') : d.mins + ' 分鐘'), x.body].filter(Boolean).join('　');

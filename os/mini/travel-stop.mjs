@@ -16,7 +16,7 @@ const stay = (m) => (m >= 60 ? Math.floor(m / 60) + ' 小時' + (m % 60 ? ' ' + 
 
 export function openStop(t, id) {
   const { app, s } = t; let off = () => {};
-  const l = app.stage.sheet({ title: '', onClose: () => off(), body: () => {
+  const l = app.stage.sheet({ title: s.get(id)?.title || '', onClose: () => off(), body: (l) => {
     const x = s.get(id); if (!x) return h('p.so-lead', '這個行程已經刪除了'); const d = x.data, mine = myMark(x, 'like') != null; l.title?.(h('span', { 'data-no-hans': '' }, x.title));
     const act = (glyph, text, run, on) => h('button', { key: glyph, onclick: run, 'aria-pressed': on, class: on && 'on' }, icon(glyph, 21), h('span', text));
     return [h('p.tv-meta', [d.day ? t.label(d.day) : '口袋名單', d.t, d.mins && '停留 ' + stay(d.mins)].filter(Boolean).join('　')),

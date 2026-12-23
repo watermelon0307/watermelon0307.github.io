@@ -5,6 +5,8 @@ import { shares, divide, settle, fewest, money, toMinor } from '../../os/mini/tr
 import { step, finish } from '../../os/mini/pace.mjs'
 import { ics, fold, daysOf } from '../../os/mini/travel-ics.mjs'
 import * as M from '../../os/mini/study-model.mjs'
+import * as W from '../../os/mini/watch-core.mjs'
+import * as B from '../../os/mini/books-core.mjs'
 
 const ok = (t) => console.log('✓ ' + t), sum = (m) => [...m.values()].reduce((a, b) => a + b, 0)
 const cost = (id, amt, by, who, more = {}) => ({ id, data: { amt, by, for: who, ...more } })
@@ -85,3 +87,32 @@ const file = ics({ trip, now: T, stops: [{ id: 's1', title: '清水寺', body: '
 assert.ok(file.includes('DTSTART:20270312T233000\r\nDTEND:20270313T003000'), '跨過半夜也對'); assert.ok(file.includes('DTEND;VALUE=DATE:20270315')); assert.ok(file.includes('SUMMARY:京都\\, 奈良 嵐山')); assert.ok(!file.includes('還沒排')); assert.ok(!/\d{6}Z\r\nDTEND/.test(file))
 for (const l of file.split('\r\n')) assert.ok(Buffer.byteLength(l) <= 75, l); assert.equal(fold('字'.repeat(60)).replace(/\r\n /g, ''), '字'.repeat(60)); assert.deepEqual(daysOf('2027-02-27', '2027-03-01'), ['2027-02-27', '2027-02-28', '2027-03-01']); assert.deepEqual([daysOf(null), daysOf('2027-01-01', '2026-01-01'), daysOf('2027-01-01', '2028-01-01').length], [[], [], 60])
 ok('行事曆檔：當地時間、整天、跨夜、折行都對')
+
+// ---------- 座位的分鐘 ----------
+{
+  const run = { f: 25, r: 5, l: 15, k: 2, t0: T }, day = (s) => Date.parse(s + 'T00:00:00+08:00')
+  const born = { ...M.turnTo({}, M.start, T) }; assert.deepEqual([born.t0, born.on, born.was], [T, T, undefined])
+  const paused = { ...run, ...M.turnTo(run, M.pause, T + 20 * m) }; assert.deepEqual(M.earn(paused, T + 5 * m, T + 90 * m), [['2026-12-23', 15 * m, 0]], '暫停之後才回來的人，暫停前那一段照樣算')
+  const again = { ...paused, ...M.turnTo(paused, M.resume, T + 60 * m) }; assert.deepEqual(M.earn(again, T, T + 70 * m), [['2026-12-23', 25 * m, 1]], '暫停的四十分鐘不算')
+  const stopped = { ...run, ...M.turnTo(run, M.stop, T + 12 * m) }; assert.deepEqual(M.earn(stopped, T, T + 999 * m), [['2026-12-23', 12 * m, 0]])
+  const late = { f: 60, r: 5, l: 15, k: 4, t0: day('2026-12-24') - 20 * m }; assert.deepEqual(M.earn(late, late.t0, late.t0 + 60 * m), [['2026-12-23', 20 * m, 0], ['2026-12-24', 40 * m, 1]], '跨過半夜分成兩天')
+  let total = 0; for (let i = 0; i < 100; i += 3) total += M.earn(again, T + i * m, T + Math.min(100, i + 3) * m).reduce((a, x) => a + x[1], 0); assert.equal(total, M.earn(again, T, T + 100 * m).reduce((a, x) => a + x[1], 0), '分幾次存加起來一樣')
+  assert.deepEqual([M.streak(new Set(['2026-12-23', '2026-12-22', '2026-12-20']), T), M.streak(new Set(['2026-12-22', '2026-12-21']), T), M.streak(new Set(['2026-12-20']), T)], [2, 2, 0], '今天還沒學不算斷')
+}
+ok('座位：暫停、結束、跨夜都不會多算也不會漏')
+
+// ---------- 觀影、閱讀：分堆與防雷 ----------
+{
+  const mk = (p, k, v = true) => ({ p, k, v }), film = (data = {}, marks = [], state = '') => ({ id: 'f', state, data, marks }), show = film({ type: 'show', eps: 12 }, [mk('a', 'at', { e: 3 }), mk('b', 'at', { e: 7 })])
+  assert.deepEqual([W.ep(show, 'a'), W.ep(show, 'b'), W.ep(show, 'c')], [3, 7, 0]); assert.equal(W.ep(film({ type: 'show', eps: 12 }, [mk('a', 'seen', { d: '2026-12-01' }), mk('a', 'at', { e: 5 })]), 'a'), 12)
+  assert.deepEqual([W.pile(show, 'c', false), W.pile(show, 'c', true), W.pile(show, 'a', false), W.pile(film(), 'a', true), W.pile(film({}, [mk('a', 'score', { n: 8 })]), 'a', true), W.pile(film({}, [mk('a', 'score', { n: 8 })]), 'b', true), W.pile(film({}, [], 'done'), 'a', true), W.pile(film({}, [], 'done'), 'a', false)], ['want', 'now', 'now', 'want', 'done', 'want', 'done', 'want'])
+  const note = (author, e) => ({ author, data: { e } }); assert.deepEqual([W.spoils(show, note('b', 3), 'a'), W.spoils(show, note('b', 4), 'a'), W.spoils(show, note('b', null), 'a'), W.spoils(show, note('a', 9), 'a')], [false, true, true, false])
+  assert.equal(W.average(film({}, [mk('a', 'score', { n: 8 }), mk('b', 'score', { n: 9 }), mk('c', 'score', { t: '沒打分' })])), 8.5)
+  const pool = ['x', 'y', 'z'].map((id) => ({ id, marks: id === 'x' ? [mk('a', 'want'), mk('b', 'want')] : [] })), hit = { x: 0, y: 0, z: 0 }; for (let i = 0; i < 5000; i++) hit[W.draw(pool, new Set(), rand).id]++; assert.ok(hit.x > hit.y * 2.4 && hit.y > 700 && hit.z > 700, JSON.stringify(hit)); assert.equal(W.draw(pool, new Set(['x', 'y'])).id, 'z'); assert.ok(W.draw(pool, new Set(['x', 'y', 'z']))); assert.equal(W.draw([]), null)
+  const book = { id: 'b', state: '', data: { pages: 300 }, marks: [mk('a', 'page', { n: 120 }), mk('b', 'page', { n: 300, d: '2026-12-01' })] }, bn = (author, p, made = 1) => ({ id: author + p, author, made, data: { p } })
+  assert.deepEqual([B.page(book, 'a'), B.page(book, 'b'), B.finished(book, 'b'), B.pile(book, 'a', true), B.pile(book, 'b', true), B.pile(book, 'c', false)], [120, 300, true, 'now', 'done', 'want'])
+  assert.deepEqual([B.spoils(book, bn('b', 120), 'a'), B.spoils(book, bn('b', 121), 'a'), B.spoils(book, bn('a', 299), 'a'), B.spoils(book, bn('a', 299), 'b')], [false, true, false, false])
+  assert.deepEqual(B.axis(book, [bn('b', 200), bn('a', 120), bn('b', 10)], [{ id: 'a' }, { id: 'b' }]).map((x) => (x.who ? '|' + x.who.id : x.n.id)), ['b10', 'a120', '|a', 'b200'], '讀完的人不夾書籤')
+  assert.deepEqual([B.spot(book, 9), B.spot({ data: {} }, 9), B.total({ data: {} })], ['p.9', '9%', 100])
+}
+ok('觀影、閱讀：分堆、抽一部、還沒看到的先蓋住')

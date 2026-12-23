@@ -19,7 +19,7 @@ export function turn(d, now) {
   for (let i = 0; i < b.k; i++) for (const [phase, m] of [['focus', b.f], [i === b.k - 1 ? 'long' : 'rest', i === b.k - 1 ? b.l : b.r]]) { const total = m * MIN; if (x < total) return { on: true, paused: d.hold != null, phase, round: i + 1, rounds: b.k, left: total - x, total, past: x }; x -= total; }
   return null;
 }
-export const start = (now) => ({ t0: now, hold: null });
+export const start = (d, now) => ({ t0: now, hold: null });
 export const pause = (d, now) => ({ t0: null, hold: gone(d, now) || 0 });
 export const resume = (d, now) => ({ t0: now - (d.hold || 0), hold: null });
 export const stop = () => ({ t0: null, hold: null });
@@ -32,6 +32,15 @@ function focused(b, e) {
 }
 /** 從 a 到 b（時間）之間，專注了幾毫秒、完成幾輪。暫停中沒有在走，算 0 */
 export function credit(d, a, b) { if (!d?.t0 || d.hold != null || b <= a) return { ms: 0, n: 0 }; const x = beat(d), [m1, n1] = focused(x, a - d.t0), [m2, n2] = focused(x, b - d.t0); return { ms: Math.max(0, m2 - m1), n: Math.max(0, n2 - n1) }; }
+/** 計時器被按了什麼 → 要存的 data。on＝這一段從什麼時候開始走（繼續的時候 t0 會往前推，前面那段不能再算一次）；was＝上一段跑到哪，手機鎖著的人回來還算得到 */
+export const turnTo = (d, fn, now) => ({ ...fn(d, now), on: now, ...(d?.t0 && d.hold == null ? { was: { ...beat(d), t0: d.t0, end: now } } : {}) });
+/** 從 a 到 b 我專注了多少，照日期分開 → [['2026-12-23', 毫秒, 輪數]] */
+export function earn(d, a, b) {
+  const out = new Map(), add = (x, p, q) => { for (let t = p; t < q;) { const z = new Date(t), m = Math.min(q, new Date(z.getFullYear(), z.getMonth(), z.getDate() + 1).getTime()), c = credit(x, t, m), k = dayKey(t); if (c.ms || c.n) { const o = out.get(k) || [0, 0]; out.set(k, [o[0] + c.ms, o[1] + c.n]); } t = m; } };
+  if (d?.was && d.was.end > a) { add(d.was, a, Math.min(b, d.was.end)); a = d.was.end; } add(d, Math.max(a, d?.on || 0), b); return [...out].map(([k, [ms, n]]) => [k, ms, n]);
+}
+/** 連續幾天：今天還沒學不算斷，從昨天往回數 */
+export function streak(days, now = Date.now()) { const at = (i) => { const d = new Date(now); return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - i)); }; let i = days.has(at(0)) ? 0 : 1, n = 0; while (days.has(at(i))) { n++; i++; } return n; }
 /** 接下來第 n 個轉折是什麼時候 */
 export function ends(d, now, n = 1) { let t = now, at = null; for (let i = 0; i < n; i++) { const s = turn(d, t); if (!s.on || s.paused) return null; at = t + s.left; t = at; } return at; }
 

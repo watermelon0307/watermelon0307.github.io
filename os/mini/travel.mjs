@@ -2,15 +2,16 @@
 //
 // 資料（app.store）
 //   trip   一趟：title 地點、body 備註
-//          data { from, to 日期（可以沒有）, scene 封面風景, cover 封面照片的檔案編號, tone 色調 0–7, cur 主要幣別, rates { JPY: 0.213 }, budget 預算（最小單位）, who 同行的人（沒有＝全部）, days { 日期: 那天的標題 } }
+//          data { from, to 日期（可以沒有）, scene 封面風景, cover 封面照片的檔案編號, tone 色調 0–7, cur 主要幣別, rates { JPY: 0.213 }, budget 預算（最小單位）, who 同行的人（沒有＝全部）, days { 日期: 那天的標題 }, end 最後一天（足跡與好友紀念用） }；due＝出發那天（年度回顧、週報用）
 //   stop   一個地方：parent＝trip、pos 順序、state 'done'＝去過、body 備註；data { day（沒有＝口袋名單）, t '09:30', mins 停留, type, how 怎麼過去, addr, url }；標記 like＝想去
 //   cost   一筆花費：parent＝trip、title；data 見 travel-split.mjs
-//   photo  一張照片：parent＝trip、body 說明；data { id 檔案編號, w, h, at, day }；標記 like
+//   photo  一張照片：parent＝trip、body 說明；data { blob 檔案編號, w, h, at, day }；標記 like
 //   pack   要帶的：parent＝trip、title、duty 誰帶（沒有＝各自帶）；標記 done＝準備好了
 // 一定要成立的事：地點只是使用者寫的字，不取定位、不嵌地圖；分帳在 travel-split.mjs 用整數算，每支手機看到的一樣。
 import { h, svg, css, icon, btn, field, input, area, avatars, tone, time } from '../social/kit.mjs';
 import { SCENES, pickScene, scene } from './travel-scene.mjs';
-import { pickPhotos, see } from './album-photos.mjs';
+import { see } from './album-photos.mjs';
+import { pickCover } from './pick-cover.mjs';
 import { locked, lockBar, oops, pickPeople } from './parts.mjs';
 import { addDays, daysOf } from './travel-ics.mjs';
 await css(import.meta.url, './travel.css');
@@ -20,7 +21,7 @@ export const toneOf = (trip) => (trip.data.tone != null ? 't' + trip.data.tone :
 export const sceneOf = (trip) => trip.data.scene || pickScene(trip.id);
 export const nameFor = (app) => (id) => (id === app.me ? '我' : app.room.nameOf(id));
 /** 同行的人：沒有指定就是整個聊天室 */
-export const crew = (app, trip) => (trip.data.who?.length ? trip.data.who : app.room.people.map((p) => p.id));
+export const crew = (app, trip) => (trip.data.who?.length ? [...trip.data.who] : app.room.people.map((p) => p.id)).sort((a, b) => (b === app.me) - (a === app.me));
 const dot = (key) => { const d = new Date(time.fromKey(key)); return d.getMonth() + 1 + '.' + d.getDate(); };
 /** '3.12 – 3.15' */
 export const span = (d) => (!d.from ? '' : !d.to || d.to === d.from ? dot(d.from) : dot(d.from) + ' – ' + dot(d.to));
@@ -29,7 +30,8 @@ export function when(d) {
   if (!d.from) return { k: 'none', b: '未定' }; const a = time.dayGap(time.fromKey(d.from)), z = time.dayGap(time.fromKey(d.to || d.from));
   return a > 0 ? { k: 'soon', n: a, b: '天後' } : z >= 0 ? { k: 'now', n: 1 - a, a: '第', b: '天' } : { k: 'past', b: new Date(time.fromKey(d.from)).getFullYear() + ' 年' };
 }
-const long = (t) => { const n = [...t].length; return n > 12 ? 'xl' : n > 7 ? 'l' : n > 4 ? 'm' : ''; };
+/** 字級；太長的、整串拉丁字母的橫著寫，不然會一路壓到底下的房子 */
+const long = (t) => { const n = [...t].length, wide = /[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(t); return n > (wide ? 9 : 5) ? (n > 16 ? 'flat xl' : 'flat') : n > 7 ? 'l' : n > 4 ? 'm' : ''; };
 /** 封面：風景或照片，上面直著寫地名。eye＝album-photos 的 see() */
 export function face(trip, { eye, big = false, name = true } = {}) {
   const d = trip.data, kind = sceneOf(trip); let art;
@@ -87,7 +89,7 @@ export async function editTrip(app, trip) {
     field('地點', input({ value: form.title, max: 40, placeholder: '輸入地名', oninput: (x) => { form.title = x; if (err) { err = ''; l.redraw(); } }, onenter: () => save() }), { error: err }),
     h('div.tv-two', { key: 'when' }, field('出發', input({ type: 'date', value: form.from, onchange: (x) => { form.from = x; if (x && (!form.to || form.to < x)) form.to = x; l.redraw(); } })), field('回來', input({ type: 'date', value: form.to, min: form.from || undefined, onchange: (x) => { form.to = x; if (x && (!form.from || form.from > x)) form.from = x; l.redraw(); } }))),
     h('div.so-fld', { key: 'art' }, h('div.lb', '封面'), h('div.tv-arts', { role: 'radiogroup', 'aria-label': '封面' }, SCENES.map(([k, label]) => h('button', { key: k, role: 'radio', 'aria-checked': !form.cover && form.scene === k, 'aria-label': label, onclick: () => { form.scene = k; form.cover = null; l.redraw(); } }, small({ scene: k }))),
-      h('button.pic', { key: 'pic', role: 'radio', 'aria-checked': !!form.cover, 'aria-label': '照片', onclick: async () => { const r = await pickPhotos(app, { title: '封面', max: 1, ok: '用這張' }); if (r?.[0]) { form.cover = r[0].id; l.redraw(); } } }, form.cover ? small({ cover: form.cover }) : [icon('image-plus', 20), h('small', '照片')])),
+      h('button.pic', { key: 'pic', role: 'radio', 'aria-checked': !!form.cover, 'aria-label': '照片', onclick: async () => { const r = await pickCover(app, l); if (r) { form.cover = r; l.redraw(); } } }, form.cover ? small({ cover: form.cover }) : [icon('image-plus', 20), h('small', '照片')])),
       !form.cover && h('div.tv-tones', { role: 'radiogroup', 'aria-label': '色調' }, [0, 1, 2, 3, 4, 5, 6, 7].map((n) => h('button', { key: n, class: 't' + n, role: 'radio', 'aria-checked': form.tone === n, 'aria-label': '色調 ' + (n + 1), onclick: () => { form.tone = n; l.redraw(); } }, h('i'))))),
     !app.room.direct && h('div.so-fld', { key: 'who' }, h('div.lb', '同行', h('i', form.who ? form.who.length + ' 位' : '全部')), pickPeople(app.room, form.who || people.map((p) => p.id), (x) => { form.who = x.length && x.length < people.length ? x : null; l.redraw(); })),
     trip && field('備註', area({ value: form.body, max: 1000, rows: 3, placeholder: '航班、訂房編號', oninput: (x) => { form.body = x; } }))
@@ -95,9 +97,9 @@ export async function editTrip(app, trip) {
   const save = async () => {
     const title = form.title.replace(/\s+/g, ' ').trim(); if (!title) { err = '還沒寫地點'; l.redraw(); return; }
     if (daysOf(form.from, form.to).length >= 60 && addDays(form.from, 59) < form.to) { app.toast('一本最多 60 天'); return; }
-    const data = { from: form.from || null, to: form.to || null, scene: form.scene, cover: form.cover, tone: form.tone, who: form.who };
-    if (!trip) { const p = s.add('trip', { title, data: { ...data, cur: 'TWD' } }); p.catch(() => {}); try { await p; l.close(p.id); } catch (e) { oops(app)(e); } return; }
-    await s.save(trip.id, { title, body: form.body.trim(), data });
+    const day = form.to || form.from || null, due = form.from ? time.fromKey(form.from) : null, data = { from: form.from || null, to: form.to || null, end: day, scene: form.scene, cover: form.cover, tone: form.tone, who: form.who };
+    if (!trip) { const p = s.add('trip', { title, due, data: { ...data, cur: 'TWD' } }); p.catch(() => {}); try { await p; l.close(p.id); } catch (e) { oops(app)(e); } return; }
+    await s.save(trip.id, { title, due, body: form.body.trim(), data });
     // 出發日改了：排好的行程整個跟著平移，日子的標題也是
     if (d.from && form.from && d.from !== form.from) await shift(app, s.get(trip.id), Math.round((time.fromKey(form.from) - time.fromKey(d.from)) / 864e5));
     l.close(trip.id);
