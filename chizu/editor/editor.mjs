@@ -267,5 +267,5 @@ function Live(props) {
     ${!props.compact && html`<div class="ed-tail" onPointerDown=${(e) => { e.preventDefault(); if (M.isEmptyText(last) || (parent && M.isText(last))) ed.focus(last.id); else ed.run(M.insertAfter(ed.blocks, null, [M.paragraph()])); }} />`}
   </div></${EdCtx.Provider}>`;
 }
-function TopBar({ ed }) { const [B, set] = useLazy(() => import('./bar.mjs').then((m) => m.DockBar)); return B ? html`<${B} ed=${ed} />` : html`<div class="ed-dock" />`; }
+function TopBar({ ed }) { const [B] = useLazy(() => import('./bar.mjs').then((m) => m.DockBar)); return B ? html`<${B} ed=${ed} />` : html`<div class="ed-dock" />`; }
 function useLazy(load) { const s = useMemo(() => signal(null), []); useEffect(() => { load().then((v) => { s.value = { v }; }); }, []); return [s.value?.v]; }

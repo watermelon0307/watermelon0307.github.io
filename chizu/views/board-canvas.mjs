@@ -1,0 +1,30 @@
+// 畫布：同一批資料隨意擺，位置記在視圖裡。可以另外畫便利貼、框和箭頭，那些只屬於這個視圖。
+import { html, render, useRef, useEffect, useMemo } from '../core/lib.mjs';
+import { store } from '../core/store.mjs';
+import { loadCSS, useLatest, isTouch, IconBtn, Icon, cx, toast } from '../core/ui.mjs';
+import { createSurface, applyPatches } from '../canvas/surface.mjs';
+import { colorOf, Facts, factLines, isDone } from './card.mjs';
+
+const W = 220, GAP = 24;
+export default function CanvasView(props) {
+  const { source, view, data, add, size } = props, host = useRef(), sf = useRef(), p = useLatest(props), o = view.opts || {}, mine = useRef(null), H = 46 + factLines(source, view.show || [], W - 28) * 28, Hh = useLatest(H);
+  const ids = useMemo(() => new Set(data.items.map((x) => x.id)), [data.items]);
+  // 沒有擺過的排成一格一格，放在已經擺好的下面
+  const doc = useMemo(() => { const pos = o.pos || {}, nodes = [], left = []; let bottom = 0; for (const x of data.items) { const q = pos[x.id]; if (q) { nodes.push({ id: x.id, type: 'item', x: q[0], y: q[1], w: q[2] || W, h: q[3] || H, z: q[4] || 1, data: {}, style: {} }); bottom = Math.max(bottom, q[1] + (q[3] || H) + GAP * 2); } else left.push(x); } const k = Math.max(2, Math.round(Math.sqrt(left.length * ({ narrow: 0.5, mid: 1 }[size] || 1.7) * ((H + GAP) / (W + GAP))))); left.slice(0, 2000).forEach((x, i) => nodes.push({ id: x.id, type: 'item', x: (i % k) * (W + GAP), y: bottom + Math.floor(i / k) * (H + GAP), w: W, h: H, z: 1, data: {}, style: {} })); const all = new Set([...nodes, ...(o.draw || [])].map((n) => n.id)); return { nodes: [...nodes, ...(o.draw || [])], edges: (o.lines || []).filter((e) => (!e.from.node || all.has(e.from.node)) && (!e.to.node || all.has(e.to.node))), view: o.cam }; }, [data.items, o.pos, o.draw, o.lines, H, size]);
+  const last = useRef(doc); last.current = doc;
+  const paint = (id, el, ctx) => { const { source: s, view: v } = p.current, x = s.item(id); if (!x) { render(null, el); return; } el.className = cx(el.className.replace(/ ?(vw-cv-i|[tc]-[a-z]+|has-tone)/g, ''), 'vw-cv-i', colorOf(s, v, x), v.color && 'has-tone'); render(html`<h4 class=${isDone(s, x) ? 'is-done' : ''}>${x.icon && html`<${Icon} n=${x.icon} />`}<span>${s.title(x)}</span></h4><${Facts} source=${s} o=${x} show=${v.show || []} live=${false} />`, el); return ctx; };
+  const save = (next) => { const pos = { ...(p.current.view.opts?.pos || {}) }, draw = []; for (const n of next.nodes) { if (n.type === 'item') pos[n.id] = [n.x, n.y, n.w, n.h, n.z].map(Math.round); else draw.push(n); } const opts = { ...p.current.view.opts, pos, draw, lines: next.edges, cam: undefined }; mine.current = opts; p.current.onView({ opts }); };
+  useEffect(() => {
+    let s, dead = false; loadCSS(new URL('../canvas/canvas.css', import.meta.url).href).then(() => {
+      if (dead) return; s = sf.current = createSurface(host.current, { doc: last.current, label: source.name, readOnly: !source.set, grid: { type: 'dots', size: 24 }, insets: { top: 16, right: 16, bottom: 72, left: 16 }, freeEdges: false,
+        nodeTypes: { item: { label: '資料', title: (n) => p.current.source.title(p.current.source.item(n.id) || {}), w: W, h: Hh.current, minW: 140, minH: 52, rotate: false, editable: false, render: (n, el, ctx) => { paint(n.id, el, ctx); return () => render(null, el); }, draw: (n, pen, ctx) => { pen.rect?.(0, 0, ctx.w, ctx.h, { r: 14, fill: 'surface', stroke: 'line' }); pen.text?.(ctx.title, 14, 14, { w: ctx.w - 28, size: 15, bold: true }); } } },
+        onChange: (patches) => { const cur = last.current, gone = patches.filter((x) => x.op === 'del' && x.kind === 'node' && ids_().has(x.id)).map((x) => x.id); const next = applyPatches({ ...cur, nodes: cur.nodes, edges: cur.edges }, patches); store.tx(gone.length ? `刪除 ${gone.length} 筆` : '擺放', () => { save(next); if (gone.length) { p.current.source.remove?.(gone); toast(`${gone.length} 筆移到垃圾桶了`, { undo: true, icon: 'trash-2' }); } }); },
+        onOpen: (n) => { const x = p.current.source.item(n.id); if (x) p.current.open(x); }, onContext: ({ node, clientX, clientY }) => { const x = node && p.current.source.item(node.id || node); if (x) p.current.itemMenu(x, { x: clientX, y: clientY }); }, onBlank: ({ x, y }) => fresh(x, y), onUndo: () => store.undo(), onRedo: () => store.redo() });
+      s.zoomBar(); if (!isTouch.peek()) s.minimap?.(); if (!last.current.view) requestAnimationFrame(() => s.fit(null, { maxZoom: 1, minZoom: 0.55 }));
+    }); const ids_ = () => new Set(p.current.data.items.map((x) => x.id)); return () => { dead = true; s?.destroy(); sf.current = null; };
+  }, []);
+  const fresh = (x, y) => { const a = p.current.add?.(null, {}, { quiet: true }); if (!a) return; const v = p.current.view.opts || {}; p.current.onView({ opts: { ...v, pos: { ...v.pos, [a.id]: [Math.round(x - W / 2), Math.round(y - 24), W, Hh.current, 9] } } }); setTimeout(() => p.current.open(p.current.source.item(a.id)), 60); };
+  useEffect(() => { const s = sf.current; if (!s) return; if (mine.current && mine.current === view.opts) { s.refresh(); return; } s.setDoc({ ...doc, view: s.view }, { keepView: true }); s.refresh(); }, [doc, source, view.show, view.color]);
+  const center = () => { const v = sf.current?.view || { x: 0, y: 0 }; return [v.x, v.y]; }, put = (n) => { const [x, y] = center(); sf.current.add({ ...n, x: x - n.w / 2, y: y - n.h / 2 }, { select: true, edit: true }); };
+  return html`<div class="vw-cv"><div class="vw-cv-h" ref=${host} />${source.set && html`<div class="vw-cv-t" role="toolbar" aria-label="畫布工具">${add && html`<${IconBtn} n="plus" label="新增一筆" onClick=${() => fresh(...center())} />`}<${IconBtn} n="sticky-note" label="便利貼" onClick=${() => put({ type: 'sticky', w: 180, h: 140, data: { text: '' } })} /><${IconBtn} n="frame" label="框起來" onClick=${() => sf.current.setTool('frame')} /><${IconBtn} n="move-up-right" label="拉一條線" onClick=${() => { sf.current.setTool('connect'); toast('從一張卡片拉到另一張'); }} /><${IconBtn} n="layout-grid" label="排整齊" onClick=${() => { sf.current.selectAll(); sf.current.tidy(); sf.current.clear(); sf.current.fit(); }} /></div>`}${!ids.size && html`<p class="vw-none is-over">點兩下空白處就新增一筆</p>`}</div>`;
+}

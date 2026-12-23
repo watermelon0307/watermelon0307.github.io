@@ -37,7 +37,7 @@ export function measure(node, depth, look, theme, textScale = 1) {
   if (node.icon) { lead.push({ kind: 'icon', x: x + small * 0.55, s: small * 1.1 }); x += small * 1.1 + gap; }
   const textX = x; x += textW;
   if (node.note) { tail.push({ kind: 'note', x: x + gap + small * 0.45, s: small * 0.9 }); x += gap + small * 0.9; }
-  if (node.link) { tail.push({ kind: 'link', x: x + gap + small * 0.45, s: small * 0.9 }); x += gap + small * 0.9; }
+  if (node.link && !node.plain) { tail.push({ kind: 'link', x: x + gap + small * 0.45, s: small * 0.9 }); x += gap + small * 0.9; }
   const h = lines.length * lh + padY * 2, w = Math.max(x + padX, look === 'bubble' ? h : 0);
   return { w: Math.ceil(w), h: Math.ceil(h), lines, size, lh, weight, family, textX, textW, padX, padY, marks: [...lead, ...tail], round: Math.min(kind.round[d] * k, h / 2) };
 }

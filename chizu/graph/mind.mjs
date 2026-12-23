@@ -4,7 +4,7 @@
 //   html`<${MindMap} value=${大綱文字} onChange=${(文字) => 存起來} options=${{ structure: 'both', look: 'soft' }} handle=${ref} />`
 //   元件會填滿外層容器，外層要有高度（建議至少 320px）。樣式檔（graph.css）會自己載入。
 //
-//   value　大綱文字，或根節點物件 { id?, text, children, color?, icon?, note?, link?, done?, side?, collapsed? }。給什麼就回什麼
+//   value　大綱文字，或根節點物件 { id?, text, children, color?, icon?, note?, link?, plain?, done?, side?, collapsed? }。給什麼就回什麼（plain：有連結但不畫小圖示）
 //   onChange(next, { tree, outline })　每次改完就叫（打字是離開那個節點才算一次）。沒有接回 value 也能用，元件自己記得
 //   options（全部可省略）：
 //     structure 'both' 左右|'right'|'left'|'org' 組織圖|'up'|'radial' 放射|'fishbone' 魚骨|'timeline' 時間軸　　look 'soft' 柔色|'card' 卡片|'line' 底線|'bubble' 湯圓|'hand' 手寫|'box' 方格

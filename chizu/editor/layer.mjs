@@ -1,7 +1,7 @@
 // 打字時浮在最上面的東西：「/」「[[」「#」「@」選單、選字格式列、觸控時鍵盤上方的工具列、連結與算式的小視窗。
 // 全站只有一份，看 surface.mjs 的 active／trigger 決定要不要出現；不搶焦點，打字不會中斷。
-import { html, render, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../core/lib.mjs';
-import { cx, isTouch, copyText } from '../core/ui/hooks.mjs';
+import { html, render, useState, useLayoutEffect, useRef, useMemo } from '../core/lib.mjs';
+import { isTouch, copyText } from '../core/ui/hooks.mjs';
 import { Icon } from '../core/ui/base.mjs';
 import { popover, toast, menu } from '../core/ui/overlay.mjs';
 import { allTags } from '../core/ui/pickers.mjs';

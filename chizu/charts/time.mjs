@@ -91,7 +91,7 @@ function tickText(t, prev, unit, style, wide) {
   const md = style === 'long' ? `${p.m}月${p.d}日` : `${p.m}/${p.d}`;
   if (unit === 'minute' || unit === 'hour') return wide && (!q || p.d !== q.d || p.m !== q.m) && p.h === 0 && p.n === 0 ? md : clock;
   if (unit === 'day' || unit === 'week') return !q || p.m !== q.m ? md : style === 'long' ? `${p.d}日` : String(p.d);
-  if (unit === 'month') return q && p.y !== q.y && p.m === 1 ? (style === 'long' ? `${p.y}年` : String(p.y)) : `${p.m}月`;
+  if (unit === 'month') return q && p.y !== q.y && p.m === 1 ? (style === 'long' ? `${p.y}年1月` : String(p.y)) : `${p.m}月`;
   return style === 'long' ? `${p.y}年` : String(p.y);
 }
 

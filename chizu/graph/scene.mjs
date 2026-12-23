@@ -1,6 +1,6 @@
 // 圖譜資料 → 畫面要畫的東西：篩選（局部、孤立、未建立）、大小、顏色分格、分群、時間、平行的線要怎麼錯開。純函式。
 //   buildScene(nodes, edges, options, 上一份) → Scene（給 paint.mjs、view.mjs 用；欄位見最下面的 return）
-//   options 只用到：colorBy sizeBy focus depth orphans ghosts filter kindNames groupNames hulls cluster
+//   options 只用到：colorBy sizeBy focus depth orphans ghosts filter kindNames groupNames groupTones hulls cluster
 import { neighborhood, communities } from './network.mjs';
 import { TONES } from './color.mjs';
 
@@ -67,13 +67,14 @@ function categories(list, cluster, o, old) {
   });
   const count = new Map();
   key.forEach((k, i) => { if (!list[i].ghost) count.set(k, (count.get(k) || 0) + 1); });
-  const order = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || byText(a, b)), slot = assign(order, by, old?.by === by ? old.slot : null);
+  const order = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || byText(a, b)), slot = assign(order, by, old?.by === by ? old.slot : null, by === 'group' ? o.groupTones : null);
   return { by, key, slot, legend: order.map((k) => ({ key: k, name: names.get(k), count: count.get(k), slot: slot.get(k) })) };
 }
 // 顏色跟著項目走，不跟著名次走：上次用哪一格就沿用，換了篩選條件也不會變色。超過八種的歸到「其他」
-function assign(order, by, was) {
+function assign(order, by, was, tones) {
   const slot = new Map(), used = new Set(), take = (k, s) => { if (s >= 0 && !used.has(s)) { slot.set(k, s); used.add(s); return true; } return false; };
-  for (const k of order) if (k === '' && by !== 'auto' && by !== 'kind') slot.set(k, OTHER); else if (was?.get(k) >= 0) take(k, was.get(k));
+  if (tones) for (const k of order) take(k, TONES.indexOf(tones[k]));                                             // 呼叫端說好的顏色先給
+  for (const k of order) if (k === '' && by !== 'auto' && by !== 'kind') slot.set(k, OTHER); else if (!slot.has(k) && was?.get(k) >= 0) take(k, was.get(k));
   for (const k of order) if (!slot.has(k) && by !== 'group' && by !== 'tag') take(k, TONES.indexOf(KIND_TONE[k]));
   for (const k of order) if (!slot.has(k)) { let s = 0; while (s < TONES.length && used.has(s)) s++; if (!take(k, s < TONES.length ? s : OTHER)) slot.set(k, OTHER); }
   return slot;
