@@ -104,6 +104,26 @@
 #panel .wide {margin-top:17px;width:100%}
 #panel #alert:not(:empty) {padding-top:12px}
 #panel .sr {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+#panel .revision {margin-top:10px}
+#panel .revision button {color:var(--accent);width:100%}
+#panel .compare .pair,#panel .compare .outcome {
+  border:1px solid var(--line);padding:12px;border-radius:16px;margin-top:16px
+}
+#panel .compare .outcome {background:var(--ice)}
+#panel .compare .piece {display:inline-block;max-width:100%;margin-right:4px}
+#panel .compare b {display:block;font-size:13px}
+#panel .compare p+b {margin-top:12px}
+#panel .compare b+p {margin-top:3px}
+#panel .compare fieldset {padding:0;margin:14px 0 0;border:0}
+#panel .compare legend {font-weight:600;font-size:15px}
+#panel .compare label {
+  display:flex;align-items:center;gap:8px;min-height:44px;padding:7px 8px;
+  margin-top:5px;border:1px solid var(--line);border-radius:13px;cursor:pointer
+}
+#panel .compare label:has(:checked){border-color:var(--accent)}
+#panel .compare input {margin:0;flex-shrink:0;width:17px;height:17px;accent-color:var(--accent)}
+#panel .compare .actions {flex-wrap:wrap}
+#panel .compare .actions button {flex:1 1 100px}
 @media(max-width:500px) {
   #panel #grid {gap:9px}
   #panel article {padding:13px 11px;border-radius:20px}
