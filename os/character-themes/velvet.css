@@ -8,6 +8,7 @@
   --ct-their-sh: inset 0 0 0 3px #fdf4e1, inset 0 0 0 4px rgba(185, 141, 67, .65), 0 9px 18px -11px rgba(25, 2, 9, .9); --ct-mine-sh: inset 0 0 0 3px #74213a, inset 0 0 0 4px rgba(233, 196, 122, .55), 0 9px 18px -11px rgba(25, 2, 9, .9); --ct-lift: 0 12px 24px -16px rgba(20, 0, 6, .95);
   --ct-av-sh: 0 0 0 2px #4a1424, 0 0 0 3.5px #e3bd74, 0 4px 9px -2px rgba(0, 0, 0, .5); --ct-dot: #521528; --ct-sheet-r: 26px 26px 0 0; --ct-tool: radial-gradient(circle at 34% 26%, #fffaf0, #f3e3c3); --ct-tool-2: radial-gradient(circle at 34% 26%, #fbe9dd, #ecc9bd); --ct-tool-sh: inset 0 0 0 1px #b98d43, inset 0 0 0 4px #fdf4e1, inset 0 0 0 5px rgba(185, 141, 67, .5);
   --ct-top-sh: inset 0 0 0 3px #5c192d, inset 0 0 0 4px rgba(233, 196, 122, .75), 0 14px 26px -16px rgba(20, 0, 6, .95); --ct-send-sh: inset 0 1px 0 rgba(255, 246, 222, .8), 0 6px 12px -7px #000; --ct-gold: linear-gradient(160deg, #fbe7b4, #cf9d48 58%, #e9c47a); --ct-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26' %3E%3Cg fill='none' stroke='%23e3bd74' stroke-width='1.100'%3E%3Cpath d='M25 .600H8C4 .600 .600 4 .600 8v17'/%3E%3Cpath d='M6 6c5-1 9 1 10 5-4 1-8-1-10-5zm0 0c-1 5 1 9 5 10 1-4-1-8-5-10z'/%3E%3Ccircle cx='6' cy='6' r='1.400' fill='%23e3bd74'/%3E%3C/g%3E%3C/svg%3E");
+  --ct-rp: #8a1c34; --ct-rp-ink: #ffeac6; --ct-rp-art: radial-gradient(120% 90% at 50% -30%, rgba(255, 214, 160, .2) 0 59%, transparent 60%); --ct-tf: #f1dcab; --ct-tf-ink: #43202b;
 }
 :is(html.wk-night[data-ct="velvet"], html.wk-night .ct-active.ct-velvet) {
   --ct-img: url(img/velvet-np.webp); --ct-img-w: url(img/velvet-nw.webp);
@@ -16,6 +17,7 @@
   --ct-ok: #a9ddb8; --ct-bad: #ffabab; --ct-their-sh: inset 0 0 0 3px #2d1a37, inset 0 0 0 4px rgba(201, 163, 92, .5), 0 9px 18px -10px #000; --ct-mine-sh: inset 0 0 0 3px #ecd49b, inset 0 0 0 4px rgba(122, 78, 24, .45), 0 9px 18px -10px #000; --ct-lift: 0 12px 24px -16px #000;
   --ct-av-sh: 0 0 0 2px #1f1029, 0 0 0 3.5px #d8b068, 0 4px 9px -2px #000; --ct-dot: #1f1029; --ct-tool: radial-gradient(circle at 34% 26%, #4a2e58, #2c1937); --ct-tool-2: radial-gradient(circle at 34% 26%, #5f2f49, #3a1a30); --ct-tool-sh: inset 0 0 0 1px #c9a35c, inset 0 0 0 4px #2d1a37, inset 0 0 0 5px rgba(201, 163, 92, .45);
   --ct-top-sh: inset 0 0 0 3px #281533, inset 0 0 0 4px rgba(201, 163, 92, .6), 0 14px 26px -16px #000; --ct-corner: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='26' viewBox='0 0 26 26' %3E%3Cg fill='none' stroke='%23c9a35c' stroke-width='1.100'%3E%3Cpath d='M25 .600H8C4 .600 .600 4 .600 8v17'/%3E%3Cpath d='M6 6c5-1 9 1 10 5-4 1-8-1-10-5zm0 0c-1 5 1 9 5 10 1-4-1-8-5-10z'/%3E%3Ccircle cx='6' cy='6' r='1.400' fill='%23c9a35c'/%3E%3C/g%3E%3C/svg%3E");
+  --ct-rp: #7b1c3b; --ct-tf: #e6cb8d; --ct-tf-ink: #331c14;
 }
 .ct-active.ct-velvet.ct-mini { --ct-img: url(img/velvet-d-pv.webp); --ct-img-w: url(img/velvet-d-pv.webp); }
 html.wk-night .ct-active.ct-velvet.ct-mini { --ct-img: url(img/velvet-n-pv.webp); --ct-img-w: url(img/velvet-n-pv.webp); }
@@ -45,3 +47,5 @@ html body .cr-room.ct-velvet:not(#ct) .xp-pic { --ct-pic-b: 6px solid var(--ct-p
 html body .cr-room.ct-velvet:not(#ct) .xc-opt { padding-block: 11px; }
 @media (prefers-reduced-motion: no-preference) { .cr-room.ct-velvet .cr-top { animation: ct-reveal .38s ease-in-out; } }
 @keyframes ct-reveal { from { opacity: 0; transform: scale(.97); } }
+/* 紅包、轉帳：內側一圈金線 */
+html body .cr-room.ct-velvet:not(#ct) .mcard:is([style*="(251, 123, 92)"], [style*="(248, 176, 103)"]) { box-shadow: inset 0 0 0 3px var(--ct-m), inset 0 0 0 4px rgba(214, 170, 90, .75), 0 9px 18px -11px rgba(25, 2, 9, .9) !important; }

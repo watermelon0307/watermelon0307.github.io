@@ -8,6 +8,7 @@
   --ct-their-sh: 0 10px 18px -12px rgba(10, 11, 34, .85); --ct-mine-sh: 0 10px 18px -12px rgba(10, 11, 34, .85); --ct-lift: 0 12px 22px -14px rgba(10, 11, 34, .9);
   --ct-av-sh: 0 0 0 2px #fffbee; --ct-dot: #1d1e3a; --ct-sheet-r: 4px 34px 0 0; --ct-tool: #e4e6f4; --ct-tool-2: #ffe88b; --ct-tool-sh: none; --ct-top-sh: 0 14px 24px -16px rgba(10, 11, 34, .95); --ct-bar-sh: 0 14px 24px -16px rgba(10, 11, 34, .95); --ct-send-r: 4px 22px 22px 4px;
   --ct-line: #ffd945;
+  --ct-rp: #c22c5c; --ct-rp-ink: #fff; --ct-rp-art: radial-gradient(circle at 100% 100%, #9c1d47 0 62px, transparent 63px), radial-gradient(circle at 100% 0, #ffd945 0 17px, transparent 18px); --ct-tf: #1d1e3a; --ct-tf-ink: #fff9e2; --ct-tf-art: radial-gradient(circle at 100% 0, #343969 0 62px, transparent 63px), linear-gradient(90deg, #ffd945 0 5px, transparent 5px);
 }
 :is(html.wk-night[data-ct="trial"], html.wk-night .ct-active.ct-trial) {
   --ct-img: url(img/trial-np.webp); --ct-img-w: url(img/trial-nw.webp);
@@ -15,6 +16,7 @@
   --ct-acc: #ffd945; --ct-on-acc: #1b1530; --ct-bar: #17122b; --ct-bar-ink: #fff8e2; --ct-field: #2a2447; --ct-field-ink: #fff8e2; --ct-wall: #130f26; --ct-wall-ink: #fff8e2; --ct-chip: rgba(24, 18, 46, .88);
   --ct-ok: #9fe0c0; --ct-bad: #ffa5b8; --ct-their-sh: inset 0 1px 0 rgba(255, 255, 255, .1), 0 10px 18px -12px #000; --ct-mine-sh: inset 0 1px 0 rgba(255, 255, 255, .16), 0 10px 18px -12px #000; --ct-lift: 0 12px 22px -14px #000;
   --ct-av-sh: 0 0 0 2px #ffd945; --ct-dot: #17122b; --ct-tool: #372f5c; --ct-tool-2: #55264a; --ct-top-sh: 0 14px 24px -16px #000; --ct-bar-sh: 0 14px 24px -16px #000;
+  --ct-rp: #a92553; --ct-tf: #ffd945; --ct-tf-ink: #1b1530; --ct-tf-art: radial-gradient(circle at 100% 0, #f0bf1f 0 62px, transparent 63px);
 }
 .ct-active.ct-trial.ct-mini { --ct-img: url(img/trial-d-pv.webp); --ct-img-w: url(img/trial-d-pv.webp); }
 html.wk-night .ct-active.ct-trial.ct-mini { --ct-img: url(img/trial-n-pv.webp); --ct-img-w: url(img/trial-n-pv.webp); }

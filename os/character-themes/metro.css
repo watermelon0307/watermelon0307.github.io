@@ -7,6 +7,7 @@
   --ct-font: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-title: "WarmthSans", system-ui, "Noto Sans TC", "PingFang TC", sans-serif; --ct-track: .08em; --ct-pill: 2px 11px 2px 11px; --ct-chip-r: 2px 10px; --ct-card-r: 3px 16px; --ct-ring-r: 4px 28px; --ct-field-r: 3px 14px; --ct-tool-r: 4px 18px; --ct-av-r: 12px 3px;
   --ct-their-sh: 0 10px 18px -12px rgba(6, 34, 42, .85); --ct-mine-sh: 0 10px 18px -12px rgba(26, 14, 70, .9); --ct-lift: 0 12px 20px -14px rgba(6, 34, 42, .9);
   --ct-av-sh: 0 0 0 2px #103d4b, 0 0 0 3px #46d8cb; --ct-dot: #103d4b; --ct-sheet-r: 4px 28px 0 0; --ct-tool: #dcf0ee; --ct-tool-2: #e6e0fb; --ct-tool-sh: inset 0 0 0 1px rgba(79, 155, 163, .55); --ct-top-sh: 0 14px 24px -16px rgba(6, 34, 42, .95); --ct-send-r: 4px 16px;
+  --ct-rp: #b32a5c; --ct-rp-ink: #fff; --ct-rp-art: linear-gradient(115deg, transparent 0 74%, rgba(255, 255, 255, .14) 74% 79%, transparent 79% 83%, rgba(255, 255, 255, .14) 83% 88%, transparent 88%); --ct-tf: #103d4b; --ct-tf-ink: #e9fffa; --ct-tf-art: linear-gradient(115deg, transparent 0 74%, rgba(70, 216, 203, .26) 74% 79%, transparent 79% 83%, rgba(169, 145, 255, .34) 83% 88%, transparent 88%);
 }
 :is(html.wk-night[data-ct="metro"], html.wk-night .ct-active.ct-metro) {
   --ct-img: url(img/metro-np.webp); --ct-img-w: url(img/metro-nw.webp);
@@ -14,6 +15,7 @@
   --ct-acc: #5fe6d8; --ct-on-acc: #04211f; --ct-bar: #0a1828; --ct-bar-ink: #dcfff8; --ct-bar-love: #ffb0d2; --ct-field: #112a3e; --ct-field-ink: #dcfff8; --ct-field-ln: #2f9b95; --ct-focus: #5fe6d8; --ct-wall: #0a1528; --ct-wall-ink: #dcfff8; --ct-chip: rgba(8, 21, 36, .86); --ct-neon: #4df0df; --ct-neon-2: #cf9bff;
   --ct-ok: #8df0c4; --ct-bad: #ffa3b6; --ct-their-sh: inset 0 0 16px -8px rgba(77, 240, 223, .55), 0 0 14px -6px rgba(77, 240, 223, .55); --ct-mine-sh: inset 0 0 16px -8px rgba(207, 155, 255, .7), 0 0 14px -6px rgba(207, 155, 255, .6); --ct-lift: 0 12px 20px -14px #000;
   --ct-av-sh: 0 0 0 2px #0a1828, 0 0 0 3px #4df0df, 0 0 10px rgba(77, 240, 223, .5); --ct-dot: #0a1828; --ct-tool: #17354c; --ct-tool-2: #33285f; --ct-tool-sh: inset 0 0 0 1px rgba(77, 240, 223, .45); --ct-top-sh: 0 10px 26px -12px rgba(77, 240, 223, .5);
+  --ct-rp: #4a1236; --ct-rp-ink: #ffc6dd; --ct-tf: #0c2b3c; --ct-tf-ink: #a7f7ec;
 }
 .ct-active.ct-metro.ct-mini { --ct-img: url(img/metro-d-pv.webp); --ct-img-w: url(img/metro-d-pv.webp); }
 html.wk-night .ct-active.ct-metro.ct-mini { --ct-img: url(img/metro-n-pv.webp); --ct-img-w: url(img/metro-n-pv.webp); }
@@ -36,3 +38,5 @@ html body .cr-room.ct-metro:not(#ct) .xc-opt > i { border-radius: 8px 2px; }
 html body .cr-room.ct-metro:not(#ct) .xp-pic { --ct-pic-b: 3px solid var(--ct-paper); --ct-pic-r: 3px 16px; }
 @media (prefers-reduced-motion: no-preference) { .cr-room.ct-metro .cr-top { animation: ct-scan .28s linear; } }
 @keyframes ct-scan { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+/* 夜裡的紅包、轉帳：燈管框 */
+html.wk-night body .cr-room.ct-metro:not(#ct) .mcard:is([style*="(251, 123, 92)"], [style*="(248, 176, 103)"]) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ct-m-ink) 55%, transparent), 0 0 14px -5px var(--ct-m-ink) !important; }

@@ -52,6 +52,25 @@ try {
       console.log('✓',theme,night?'夜':'日',width);
     }
   }
+  /* 紅包、轉帳：預設卡面跟著主題、字看得清楚；使用者自己挑的卡面原封不動 */
+  await page.setContent(`<!doctype html><body><main class="cr-room"><section class="cr-list"><div class="in"><span class="sf">雪</span><span><span><span aria-hidden="true"></span>
+    <button class="mcard" data-k="rp" style="background: linear-gradient(135deg, rgb(251, 123, 92), rgb(232, 80, 62)); color: #fff"><span></span><b>紅包</b><span>領取</span></button></span></span></div>
+    <button class="mcard" data-k="tf" style="background: linear-gradient(135deg, rgb(248, 176, 103), rgb(238, 148, 64)); color: #fff"><span></span><b>轉帳</b><span>領取</span></button>
+    <button class="mcard" data-k="own" style="background: rgb(12, 90, 60); color: rgb(250, 240, 200); box-shadow: rgb(1, 2, 3) 0px 0px 4px 0px"><span></span><b>自己挑的</b><span>領取</span></button></section></main>`);
+  for (const name of LOOKS) await page.addStyleTag({path:asset(name)});
+  for (const theme of THEMES) for (const night of [false,true]) {
+    const got=await page.evaluate(([theme,night])=>{
+      document.documentElement.classList.toggle('wk-night',night);
+      document.querySelector('main').className='cr-room ct-active ct-'+theme;
+      const cv=document.createElement('canvas').getContext('2d');
+      const lum=c=>{cv.fillStyle=c;cv.fillRect(0,0,1,1);return [...cv.getImageData(0,0,1,1).data].slice(0,3).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0)};
+      return Object.fromEntries([...document.querySelectorAll('.mcard')].map(e=>{const c=getComputedStyle(e),a=lum(c.color),b=lum(c.backgroundColor);return [e.dataset.k,{k:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),bg:c.backgroundColor,ink:c.color,sh:c.boxShadow}]}));
+    },[theme,night]);
+    for (const k of ['rp','tf']) assert.ok(got[k].bg!=='rgba(0, 0, 0, 0)' && got[k].k>=4.5,theme+(night?' 夜 ':' 日 ')+k+' '+JSON.stringify(got[k]));
+    assert.notEqual(got.rp.bg,got.tf.bg,theme+' 紅包和轉帳要分得出來');
+    assert.deepEqual([got.own.bg,got.own.ink,got.own.sh],['rgb(12, 90, 60)','rgb(250, 240, 200)','rgb(1, 2, 3) 0px 0px 4px 0px'],theme+' 使用者挑的卡面被蓋掉');
+    console.log('✓ 紅包轉帳',theme,night?'夜':'日');
+  }
   await page.setContent('<!doctype html><main class="call"><div class="top"><h2>來電</h2></div><div class="ctrls"><div class="typebox"><input></div><div class="row3"><button class="cbtn"><span class="c red"></span>掛斷</button><button class="cbtn"><span class="c green"></span>接聽</button></div></div></main>');
   for (const name of LOOKS) await page.addStyleTag({path:asset(name)});
   await page.addStyleTag({path:asset('../index.app.css')});

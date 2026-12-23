@@ -9,6 +9,7 @@
   --ct-their-sh: 2px 3px 0 var(--ct-print); --ct-mine-sh: 2px 3px 0 var(--ct-print-2); --ct-lift: 0 2px 0 var(--ct-print);
   --ct-av-sh: 0 0 0 2px #fdf9ff, 0 0 0 3.5px #8e72d0; --ct-dot: #f4eeff; --ct-sheet-r: 30px 30px 0 0; --ct-tool: #e3d9fb; --ct-tool-2: #cdeafc; --ct-tool-sh: inset 0 0 0 1.5px #8e72d0, inset 0 0 0 4px #fdf9ff; --ct-top-sh: 0 3px 0 var(--ct-print); --ct-send-sh: inset 0 0 0 3px #7440b8, inset 0 0 0 4.5px #e6d6ff;
   --ct-mark: radial-gradient(circle, transparent 0 2.7px, #8e72d0 3.2px 4.6px, transparent 5.1px);
+  --ct-rp: #bf3a83; --ct-rp-ink: #fff; --ct-rp-art: radial-gradient(circle at 100% 0, #d768a5 0 46px, transparent 47px), linear-gradient(rgba(255, 255, 255, .85) 0 0) 16px 5px / 26px 2px no-repeat; --ct-tf: #6a3cb0; --ct-tf-ink: #fff; --ct-tf-art: radial-gradient(circle at 100% 0, #8a5fce 0 46px, transparent 47px), linear-gradient(rgba(255, 255, 255, .85) 0 0) 16px 5px / 26px 2px no-repeat;
 }
 :is(html.wk-night[data-ct="y2k"], html.wk-night .ct-active.ct-y2k) {
   --ct-img: url(img/y2k-np.webp); --ct-img-w: url(img/y2k-nw.webp);
@@ -17,6 +18,7 @@
   --ct-ok: #a4f0d2; --ct-bad: #ffb3c4; --ct-lip: rgba(214, 190, 255, .42); --ct-print: #150833; --ct-print-2: #6f4fc0;
   --ct-av-sh: 0 0 0 2px #24104c, 0 0 0 3.5px #c9a8ff; --ct-dot: #241348; --ct-tool: #45307c; --ct-tool-2: #6a357a; --ct-tool-sh: inset 0 0 0 1.5px #9d7be2, inset 0 0 0 4px #33215f; --ct-send-sh: inset 0 0 0 3px #f3a3dc, inset 0 0 0 4.5px #6a357a;
   --ct-mark: radial-gradient(circle, transparent 0 2.7px, #c9a8ff 3.2px 4.6px, transparent 5.1px);
+  --ct-rp: #a92f77;
 }
 .ct-active.ct-y2k.ct-mini { --ct-img: url(img/y2k-d-pv.webp); --ct-img-w: url(img/y2k-d-pv.webp); }
 html.wk-night .ct-active.ct-y2k.ct-mini { --ct-img: url(img/y2k-n-pv.webp); --ct-img-w: url(img/y2k-n-pv.webp); }
