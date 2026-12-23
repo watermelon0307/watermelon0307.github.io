@@ -20,6 +20,8 @@ const EVIL = '<img src=x onerror="window.pwned=1"><b>粗</b> & <script>window.pw
 const MATH = '2*3*4 還有 a*b*c，單獨一個 * 也不能不見';
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei' }), errs = []; page.on('pageerror', (e) => errs.push(e.message));
+  // 固定台北深夜的日期，避免測試途中跨日。保留真正的計時器和逐字動畫。
+  await page.clock.setFixedTime(new Date('2028-03-01T23:30:00+08:00'));
   await page.goto('http://127.0.0.1:' + srv.address().port + '/os/Main.dc.html');
   await page.waitForFunction(() => window.WOS && window.WCS && WOS.instance && WOS.instance(), null, { timeout: 60000 });
 
@@ -29,9 +31,9 @@ try {
 
   // 二、放一段對話：前天一則、今天幾則
   await page.evaluate(({ LONG, EVIL, MATH }) => {
-    const I = WOS.instance(), who = Object.keys(I.state.threads)[0], n = Date.now(), D = new Date(n), noon = n - new Date(D.getFullYear(), D.getMonth(), D.getDate() - 2, 12).getTime(); let id = 88000;   // 前天中午：寫「48 小時前、47 小時前」的話，晚上 11 點多跑會分屬兩天
+    const I = WOS.instance(), who = Object.keys(I.state.threads)[0], n = Date.now(), M = 60000; let id = 88000;
     const g = (from, text, ago) => ({ id: ++id, sid: 'pz' + id, srv: true, from, text, ts: n - ago });
-    window.src = [g('npc', '前天說過的話', noon), g('me', '好。', noon - 36e5), g('npc', LONG, 4), g('me', EVIL, 3), g('npc', MATH, 2), g('npc', '明天見。', 1)];
+    window.src = [g('npc', '前天說過的話', 49 * 60 * M), g('me', '好。', 48 * 60 * M), g('npc', LONG, 4), g('me', EVIL, 3), g('npc', MATH, 2), g('npc', '明天見。', 1)];
     I.setState((s) => ({ who, view: 'chat', typing: null, threads: Object.assign({}, s.threads, { [who]: window.src }) }));
     WCS.set('crystal');
   }, { LONG, EVIL, MATH });
@@ -56,6 +58,27 @@ try {
   const heads = () => page.evaluate(() => [...document.querySelectorAll('.cp-head')].map((e) => ({ today: e.classList.contains('is-today'), d: e.querySelector('.cp-dd').textContent, t: e.querySelector('.cp-dt').textContent, sky: (e.querySelector('.is-sky') || {}).textContent || null, sign: (e.querySelector('.is-sign') || {}).textContent || null })));
   let h = await heads(); const day = await page.evaluate(() => [String(new Date(src[0].ts).getDate()), String(new Date(src[2].ts).getDate())]);
   assert.deepEqual(h.map((x) => [x.today, x.d, x.sky]), [[false, day[0], null], [true, day[1], null]], '一天一張信頭，沒有天氣就不寫'); assert.ok(h.every((x) => /\d/.test(x.t)));
+  // 2 月 28 日 22:30 和 23:30 共用一張。把第二則改到 2 月 29 日
+  // 00:30，必須多出一張。換回原時間之後才能繼續驗證今天的天氣。
+  assert.deepEqual(day, ['28', '1']);
+  const moveSecond = async (across) => {
+    await page.evaluate((across) => {
+      const I = WOS.instance(), who = I.state.who;
+      const rows = src.slice();
+      if (across) rows[1] = { ...src[1], ts: src[1].ts + 3600000 };
+      I.setState((s) => ({ threads: { ...s.threads, [who]: rows } }));
+    }, across);
+    await page.waitForFunction(n => document.querySelectorAll('.cp-head').length === n, across ? 3 : 2);
+    const dates = (await heads()).map(x => [x.today, x.d, x.sky]);
+    assert.deepEqual(dates, across
+      ? [[false, '28', null], [false, '29', null], [true, '1', null]]
+      : [[false, '28', null], [true, '1', null]]);
+    assert.deepEqual(await texts(), want);
+    assert.deepEqual(await saved(), want);
+  };
+  await moveSecond(true);
+  await moveSecond(false);
+  console.log('✓ 台北深夜同日兩則共用信頭，跨閏日分開，回復後沒有多餘信頭');
   await page.evaluate(() => {
     localStorage.setItem('warmth.bottle.v1', JSON.stringify({ v: 1, city: { name: '淡水', lat: 25.17, lon: 121.44 } }));
     localStorage.setItem('warmth.bottle.wx', JSON.stringify({ '25.17,121.44': { at: Date.now() - 6e5, data: { cur: { code: 61, temp: 17.3 } } } })); WOS.instance().setState({});
