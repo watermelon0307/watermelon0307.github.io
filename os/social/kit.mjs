@@ -148,6 +148,8 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || do
 const leave = (el, ms = 240) => { el.classList.add('out'); el.inert = true; const end = () => el.remove(); if (still()) end(); else { el.addEventListener('animationend', (e) => e.target === el && end()); setTimeout(end, ms); } };
 const focusable = 'button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]';
 
+/** 這一頁畫不出來時先問 v.mend(fn, e)：小程式會找出是哪一筆怪資料並收起來（os/mini/store.mjs 的 heal）。修不好就照原樣丟出去 */
+const mended = (v, fn) => { try { return fn(); } catch (e) { const out = v?.mend?.(fn, e); if (out === undefined) throw e; return out; } };
 class View {
   constructor(stage, make, params) {
     this.stage = stage; this.params = params || {}; this.offs = []; this.shows = []; this.hides = [];
@@ -174,7 +176,7 @@ class View {
   /** 右上角：最多兩個圖示，或一個文字按鈕 */
   right(...nodes) { paint(this.r, ...nodes); return this; }
   /** 給一個回傳內容的函式；資料變了叫 v.redraw() */
-  draw(fn) { if (this.making) { this.first = fn; return this; } this.redraw.stop(); this.redraw = live(this.inner, fn); return this; }
+  draw(fn) { if (this.making) { this.first = fn; return this; } this.redraw.stop(); this.redraw = live(this.inner, () => mended(this, fn)); return this; }
   /** 固定在底下的按鈕列（不給就拿掉） */
   foot(...nodes) { const list = nodes.flat().filter(Boolean); if (!list.length) { this.f?.remove(); this.f = null; return this; } if (!this.f) this.el.append(this.f = h('footer.so-foot')); paint(this.f, list); return this; }
   /** 關掉這一頁時要停的東西（監聽、計時器…） */
@@ -255,7 +257,7 @@ export class Stage {
     el.append(top, box);
     l.body = box; l.title = (t) => paint(head, t);
     l.foot = (...n) => { const kids = n.flat().filter(Boolean); if (!kids.length) { l.f?.remove(); l.f = null; return; } if (!l.f) el.append(l.f = h('footer.so-sf')); paint(l.f, kids); };
-    if (typeof body === 'function') { const inner = h('div.so-in'); box.append(inner); l.redraw = live(inner, () => body(l)); } else { l.redraw = () => {}; box.append(...[body].flat(9).filter(Boolean)); }
+    if (typeof body === 'function') { const inner = h('div.so-in'); box.append(inner); const at = this.top; l.redraw = live(inner, () => mended(at, () => body(l))); } else { l.redraw = () => {}; box.append(...[body].flat(9).filter(Boolean)); }
     if (foot) l.foot(typeof foot === 'function' ? foot(l) : foot);
     l.dim = h('div.so-dim', { onclick: () => l.close() });
     if (this.top) this.top.el.inert = true;

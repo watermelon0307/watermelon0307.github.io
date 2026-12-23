@@ -13,7 +13,7 @@
 //   app.share(item, title)  發一張卡片到聊天    app.more(items) 右上角的「⋯」
 //   app.config / app.setConfig(patch)  這個聊天室對這個小程式的設定（管理者才能改）
 //   app.on(off) 關掉小程式時要停的東西
-import { h, icon, btn, iconBtn, row, list, section, empty, waiting, broken, avatars, time } from '../social/kit.mjs';
+import { h, icon, btn, iconBtn, row, list, section, empty, waiting, broken, avatars, time, name } from '../social/kit.mjs';
 import { rpc, uid, pid, uuid, cache } from '../social/net.mjs';
 import { vault } from '../social/media.mjs';
 import { APPS, GROUPS, kindName } from './apps.mjs';
@@ -41,7 +41,7 @@ class MiniApp {
   get me() { return pid(); }
   get lead() { return this.store.lead || this.room.lead; }
   on(off) { this.offs.push(off); return this; }
-  push(make, params, o) { this.views++; const v = this.stage.push(make, params, o); v.on(() => { if (--this.views <= 0) this.close(); }); return v; }
+  push(make, params, o) { this.views++; const v = this.stage.push((x, p) => { x.mend = (fn, e) => this.heal(fn, e); make(x, p); }, params, o); v.on(() => { if (--this.views <= 0) this.close(); }); return v; }
   /** 畫面跟著資料走：v.draw() 加上「資料變了就重畫」 */
   page(make, params) { return this.push((v, p) => { make(v, p); v.on(this.store.on(() => v.redraw?.())); }, params); }
   toast(...a) { this.stage.toast(...a); } run(fn) { return this.stage.run(fn); }
@@ -53,6 +53,7 @@ class MiniApp {
   more(items = [], o = {}) {
     const inner = 'share' in o;
     return iconBtn('more', '更多', (e) => this.stage.menu(e.currentTarget, [...(typeof items === 'function' ? items() : items), o.share !== null && { icon: 'send', label: '發到聊天', run: () => this.share(o.share?.() || null).catch((x) => this.stage.fail(x)) },
+      this.store.broken().length > 0 && { icon: 'alert', label: '打不開的內容', sub: this.store.broken().length + ' 筆', run: () => this.broken() },
       !inner && this.room.lead && { icon: 'x', label: '收起這個小程式', sub: '內容會留著，重新打開就看得到', run: async () => { if (await this.stage.confirm({ title: '收起「' + this.meta.name + '」？', text: '只是從抽屜拿掉，裡面的內容都還在。', ok: '收起' })) { try { await rpc('mini_apps', { p_room: this.room.id, p_action: 'remove', p_app: this.key }); this.leave(); } catch (x) { this.stage.fail(x); } } } }]));
   }
   async setConfig(patch) { const r = await rpc('mini_apps', { p_room: this.room.id, p_action: 'config', p_app: this.key, p_data: patch }); this.config = r.apps.find((a) => a.app === this.key)?.config || {}; return this.config; }
@@ -61,6 +62,16 @@ class MiniApp {
   jump(msg, chan) { const room = chan || this.host.at; if (this.host.chat?.jump) this.host.chat.jump(+msg, room); else window.WOS?.go?.('Link.html#room=' + room + '&msg=' + msg); }
   /** 離開這個小程式：回到抽屜，或回到聊天 */
   leave() { const s = this.stage; while (this.views > 1) s.pop(); s.pop(); }
+  /** 有一筆怪資料讓畫面畫不出來：先把那幾筆收起來，其他照常（store.heal） */
+  heal(fn, e) {
+    const r = this.store.heal(fn); if (!r) return undefined;
+    if (r.n) { console.warn('[mini] 收起打不開的內容', this.key, r.n, e); setTimeout(() => this.toast(r.n + ' 筆內容打不開，已收起', { action: { label: '查看', run: () => this.broken() } })); }
+    return r.out;
+  }
+  broken() {
+    this.stage.sheet({ title: '打不開的內容', body: (l) => { const all = this.store.broken(); return all.length ? list(all.map((x) => row({ key: x.id, title: name(typeof x.title === 'string' && x.title.slice(0, 60) || kindName(x.app, x.kind)), sub: [name(this.room.person(x.author).name), ' · ' + time.ago(x.changed)],
+      end: btn('刪除', this.run(async () => { await this.store.drop(x.id); l.redraw(); }), { small: true, kind: 'ghost' }) }))) : empty({ title: '都處理好了', small: true }); } });
+  }
   close() { this.offs.splice(0).forEach((f) => { try { f(); } catch (e) { console.warn('[mini]', e); } }); this.store.close(); if (this.host.live === this) this.host.live = null; }
 }
 

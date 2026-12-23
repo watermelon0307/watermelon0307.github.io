@@ -60,7 +60,7 @@ export function see(root) {
   const show = (img, u) => { img.onload = () => img.classList.add('ok'); img.src = u; };
   const load = (img) => { const j = jobs.get(img); if (!j) return; thumb(j.id).then((u) => { if (jobs.get(img) !== j) return; show(img, u); if (j.big) photo(j.id).then((full) => { if (jobs.get(img) === j && img.isConnected) img.src = full; }, () => {}); }, () => { if (jobs.get(img) === j) img.closest('button,span,div')?.classList.add('lost'); }); };
   return {
-    put(img, id, big = false) { const had = jobs.get(img); if (had?.id === id && had.big === big) return; jobs.set(img, { id, big }); if (had) img.classList.remove('ok'); if (mem.has(id) && !big) { show(img, mem.get(id)); return; } if (io) io.observe(img); else load(img); },
+    put(img, id, big = false) { const had = jobs.get(img); if (had && had.id === id && had.big === big) return; jobs.set(img, { id, big }); if (had) img.classList.remove('ok'); if (mem.has(id) && !big) { show(img, mem.get(id)); return; } if (io) io.observe(img); else load(img); },
     stop() { io?.disconnect(); }
   };
 }

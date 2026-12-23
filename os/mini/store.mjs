@@ -33,6 +33,7 @@ export class MiniStore {
     this.ops = new Map();     // id → 還在路上的動作
     this.line = new Map();    // id → 排隊用的 promise：同一個東西的修改一個接一個送
     this.subs = new Set(); this.cacheKey = 'mini:' + uid() + ':' + room + ':' + app;
+    this.bad = new Set(); this.hide = this.bad;   // 內容怪到畫不出來、先收起來的（heal）
   }
   /** 資料變了就叫 fn；回傳取消的函式 */
   on(fn) { this.subs.add(fn); return () => this.subs.delete(fn); }
@@ -66,7 +67,7 @@ export class MiniStore {
       } catch (e) { this.error = e; throw e; } finally { this.busy = null; this.#tell(); }
     })());
   }
-  #take(x) { if (x.gone) { this.items.delete(x.id); return; } const old = this.items.get(x.id); if (!old || old.rev <= x.rev || x.room) this.items.set(x.id, read(x)); }
+  #take(x) { this.bad.delete(x.id); if (x.gone) { this.items.delete(x.id); return; } const old = this.items.get(x.id); if (!old || old.rev <= x.rev || x.room) this.items.set(x.id, read(x)); }
   // 時間到了、但伺服器沒有「變更」可以通知的東西：時間膠囊開封、投票截止後公開
   #ripe() { const t = this.now(), out = []; for (const x of this.items.values()) if (x.sealed === 'until' ? x.opens <= t : x.sealed === 'close' && Date.parse(this.items.get(x.parent)?.data.until || '') <= t) out.push(x.id); return out.slice(0, 60); }
   // 最近一個「到時間才打開」的東西：到點自己去拿，不用等下一次輪詢
@@ -82,6 +83,7 @@ export class MiniStore {
 
   // ---------- 讀 ----------
   #shown(id) {
+    if (this.hide.has(id)) return null;
     const s = this.items.get(id), ops = this.ops.get(id); if (!ops?.length) return s;
     let x = s ? { ...s, busy: true } : null;
     for (const o of ops) {
@@ -103,6 +105,24 @@ export class MiniStore {
     if (o.where) out = out.filter(o.where);
     return o.sort ? [...out].sort(o.sort) : out === all ? [...out] : out;
   }
+
+  // ---------- 有怪資料 ----------
+  /** 一筆壞掉的內容（別人用改過的程式放進來、舊版本留下的）不能讓整頁打不開。draw 畫不出來時叫這個：
+      找出是哪幾筆、先收起來，回傳 { out: 畫好的內容, n: 這次收了幾筆 }；跟內容無關（一筆都沒有也畫不出來）就回 null */
+  heal(draw) {
+    const t0 = performance.now(), before = this.bad.size, deep = (x) => { let n = 0; for (; x?.parent && n < 9; n++) x = this.items.get(x.parent); return n; }, all = [...this.items.values()].filter((x) => !this.bad.has(x.id)).sort((a, b) => deep(a) - deep(b)), up = (id, out) => { for (let x = this.items.get(id); x && !out.has(x.id); x = this.items.get(x.parent)) out.add(x.id); return out; };
+    const draws = (hide) => { this.hide = hide; this.memo = null; try { return { out: draw() }; } catch { return null; } finally { this.hide = this.bad; this.memo = null; } };
+    const only = (part) => { const see = new Set(); for (const x of part) up(x.id, see); return draws(new Set(all.filter((x) => !see.has(x.id)).map((x) => x.id).concat([...this.bad]))); };
+    if (!draws(new Set(this.items.keys()))) return null;
+    // 一半一半找：只放這一半（和它們的上層）畫不畫得出來
+    const find = (part) => { if (!part.length || only(part)) return; if (part.length === 1) { this.bad.add(part[0].id); return; } if (performance.now() - t0 > 2500) { for (const x of part) if (x.author !== pid()) this.bad.add(x.id); return; } const m = part.length >> 1; find(part.slice(0, m)); find(part.slice(m)); };
+    find(all); let now = draws(this.bad);
+    // 單獨都沒事、放在一起才壞：從最近改的開始收，最多二十筆
+    for (const x of [...all].sort((a, b) => b.changed - a.changed)) { if (now || this.bad.size - before > 20) break; if (!this.bad.has(x.id)) { this.bad.add(x.id); now = draws(this.bad); } }
+    return now && { ...now, n: this.bad.size - before };
+  }
+  /** 收起來的那幾筆：[{ id, kind, title, author, changed }] */
+  broken() { return [...this.bad].map((id) => this.items.get(id)).filter(Boolean); }
 
   // ---------- 寫 ----------
   #queue(id, op, run) {
