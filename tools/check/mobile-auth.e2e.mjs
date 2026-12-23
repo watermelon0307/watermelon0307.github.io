@@ -104,6 +104,9 @@ async function open(platform,external,{shell=false,account=false}={}) {
     if(u.pathname==='/auth/v1/verify'){
       const {type,email,token}=req.postDataJSON();
       trace.verified.push([type,email,token]);
+      if(token==='000000')return r.fulfill({status:403,headers:{'x-supabase-api-version':'2024-01-01'},
+        json:{code:'otp_expired',error_code:'otp_expired',msg:'Token has expired or is invalid'}});
+      if(trace.holdVerification)await trace.holdVerification;
       return r.fulfill({json:session});
     }
     if(u.pathname==='/auth/v1/user/identities/authorize'){
@@ -303,11 +306,46 @@ async function run(){
   await p.locator('#sendCode').click();
   await p.locator('#pane-code.on').waitFor();
   assert.deepEqual(fallback.trace.otp,[user.email]);
-  await p.locator('#otpInput').fill('123456');
+  const otp=p.locator('#otpInput');
+  await otp.fill('000000');
+  await p.locator('#otp.bad').waitFor();
+  assert.ok((await p.locator('#codeError').textContent()).trim());
+  assert.equal(await otp.getAttribute('aria-invalid'),'true');
+  assert.equal(await otp.inputValue(),'');
+  assert.equal(await otp.isEditable(),true);
+  assert.equal(await p.locator('#changeEmail').isEnabled(),true);
+  assert.equal(await p.evaluate(()=>localStorage.getItem('yowen_supabase_auth_v1')),null);
+
+  // A quick correction can arrive before the original error animation ends.
+  // The pending request must keep its own six digits even after a second submit.
+  let finish;
+  fallback.trace.holdVerification=new Promise(resolve=>{finish=resolve;});
+  try{
+    await otp.fill('123456');
+    await p.locator('#otp[aria-busy=true]').waitFor();
+    await otp.blur();
+    await p.locator('#pane-code').evaluate(form=>form.requestSubmit());
+    assert.equal(await otp.isEditable(),false);
+    assert.equal(await p.locator('#changeEmail').isDisabled(),true);
+    assert.equal(await p.locator('#verifyBtn').isDisabled(),true);
+    assert.equal(await otp.getAttribute('aria-invalid'),null);
+    assert.equal(await p.locator('#codeError').textContent(),'');
+    // Hold the local response past the old 560 ms clear timer.
+    await new Promise(resolve=>setTimeout(resolve,680));
+    assert.equal(await otp.inputValue(),'123456');
+    const feedback=await p.locator('#otp .otp-cells').evaluate(el=>({
+      text:el.textContent,
+      stable:[...el.children].every(cell=>{
+        const style=getComputedStyle(cell);
+        return style.animationName==='none' && style.filter==='none' && style.transitionDuration==='0s';
+      })
+    }));
+    assert.deepEqual(feedback,{text:'123456',stable:true});
+  }finally{finish();}
   await checkSession(fallback);
-  assert.deepEqual(fallback.trace.verified,[['email',user.email,'123456']]);
+  assert.deepEqual(fallback.trace.verified,[['email',user.email,'000000'],['email',user.email,'123456']]);
   await fallback.ctx.close();
-  console.log('✓ Gmail completion, consent, verification code, account storage and signed-in relaunch');
+  console.log('✓ Gmail completion, consent, OTP retry, single submission, account storage and signed-in relaunch');
   const a=await open('ios',{email:true,google:true,apple:true});
   await a.social.click();
   assert.match(await a.p.locator('#socialError').textContent(),/同意/);
