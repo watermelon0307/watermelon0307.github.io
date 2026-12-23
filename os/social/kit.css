@@ -81,6 +81,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-h > :first-child { flex: 1; min-width: 0; font: inherit; }
 .so-h button { position: relative; margin: -12px -4px -12px 8px; min-height: 44px; padding: 0 4px; color: var(--sel); font-weight: 500; }
 .so-note { margin: 10px 4px 0; font-size: 12.5px; line-height: 1.65; color: var(--ink2); }
+.so-safe { display: flex; align-items: center; gap: 6px; --i: 15px; }   /* 授權、收回的那一句，前面一個小盾牌 */
 .so-list, .so-card { border-radius: var(--r); background: var(--surface); box-shadow: var(--edge), var(--shadow); }
 .so-list { overflow: hidden; }
 .so-card { padding: 20px; }
@@ -88,10 +89,13 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-list.flat { overflow: visible; border-radius: 0; background: none; box-shadow: none; margin-left: calc(-1 * var(--pad)); margin-right: calc(-1 * var(--pad)); }
 .so-list.flat > .so-row { padding-left: var(--pad); padding-right: var(--pad); }
 .so-card > .so-list.flat { margin-left: -20px; margin-right: -20px; }
-.so-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left; --lead: 40px; }
+/* 列高（使用者 2026-12-23）：單行 52、雙行 62、有頭像的 56／64 */
+.so-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 6px 16px; text-align: left; --lead: 36px; }
+.so-row:has(> .so-row-x > small) { min-height: 62px; }
 .so-row + .so-row::before { content: ""; position: absolute; left: calc(16px + var(--lead) + 14px); right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
 .so-row.bare { --lead: -14px; }
-.so-row.person { min-height: 68px; --lead: 44px; }
+.so-row.person { min-height: 56px; --lead: 44px; }
+.so-row.person:has(> .so-row-x > small) { min-height: 64px; }
 .so-row-x { flex: 1; min-width: 0; display: block; }
 .so-row-x > b { display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 500; line-height: 1.45; }
 .so-row-x > small { display: block; margin-top: 1px; font-size: 12.5px; line-height: 1.5; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -100,7 +104,7 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-row-v { flex: none; max-width: 50%; font-size: 14px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .so-row > .so-i.chev { --i: 16px; color: var(--ink3); margin-left: -6px; }
 .so-row > .so-i.mark { --i: 20px; color: var(--acc); }
-.so-tile { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--ink2); background: var(--surface2); --i: 21px; }
+.so-tile { flex: none; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: var(--ink2); background: var(--surface2); --i: 20px; }
 .so-tile.t0, .so-tile.t1, .so-tile.t2, .so-tile.t3, .so-tile.t4, .so-tile.t5, .so-tile.t6, .so-tile.t7 { color: color-mix(in srgb, var(--tone) 62%, var(--ink)); background: color-mix(in srgb, var(--tone) 22%, var(--solid)); }
 .t0 { --tone: #7F9CC4; } .t1 { --tone: #C9A96B; } .t2 { --tone: #82AE95; } .t3 { --tone: #C78FA0; } .t4 { --tone: #9C93C9; } .t5 { --tone: #C98F73; } .t6 { --tone: #6FA8AE; } .t7 { --tone: #97A0AB; }
 .so-badge { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; display: inline-grid; place-items: center; font: 600 11.5px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--solid); background: var(--acc-fill); }
@@ -201,6 +205,7 @@ html.wos-wide .so-sheet { left: max(0px, calc((100% - 560px) / 2)); right: max(0
 .so-sheet .so-find { margin-left: 0; margin-right: 0; }
 .so-sf { flex: none; display: flex; gap: 12px; padding: 8px 24px calc(env(safe-area-inset-bottom, 0px) + 32px); } .so-sf > * { flex: 1; } .so-sf > .fit { flex: none; }
 .so-sheet:has(> .so-sf) > .so-sb { padding-bottom: 16px; }
+.so-lead + :is(.so-list, .so-card, .so-fld) { margin-top: 16px; }
 .so-lead { font-size: 15px; line-height: 1.7; color: var(--ink2); overflow-wrap: anywhere; white-space: pre-line; }
 
 /* ── 右上角的小選單 ── */

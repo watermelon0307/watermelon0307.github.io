@@ -1,7 +1,7 @@
 // 好友中心 os/Social.html：#路徑 → 畫面。每個畫面是一個 open(stage, 參數) 函式，別的頁也能直接拿去用
 // （例如聊天室：X.over.open((stage) => import('../social/person.mjs').then((m) => m.openPerson(stage, { id })))）。
 //
-//   #（空的）通訊錄   #add 添加好友（#add=邀請碼）   #u=<編號> 名片   #friend=<編號> 好友資料   #requests 新的朋友   #strangers 陌生訊息
+//   #（空的）通訊錄   #add 新增好友（#add=邀請碼）   #u=<編號> 名片   #friend=<編號> 好友資料   #requests 新的朋友   #strangers 陌生訊息
 //   #scan #meet #invite #phones #members=<群組>   #tags #folders #groups #blocked #mood
 //   #search=<聊天室> #favorites #bookmarks=<聊天室> #group=<群組>
 //   #privacy 隱私   #ai AI 權限中心   #notify 通知   #safety 登入裝置與兩步驟驗證   #export 匯出   #close 註銷帳號
@@ -12,7 +12,7 @@ import { go } from './go.mjs';
 const same = () => undefined, room = (v) => (v ? { room: v } : {});
 /** 路徑 → [標題, go.mjs 裡的名字, 路徑後面的字變成參數] */
 export const ROUTES = {
-  '': ['通訊錄', 'contacts', same], add: ['添加好友', 'add', (v) => v], u: ['名片', 'person', (v) => ({ id: v })], friend: ['好友', 'friend', (v) => ({ id: v })],
+  '': ['通訊錄', 'contacts', same], add: ['新增好友', 'add', (v) => v], u: ['名片', 'person', (v) => ({ id: v })], friend: ['好友', 'friend', (v) => ({ id: v })],
   requests: ['新的朋友', 'requests', same], strangers: ['陌生訊息', 'strangers', same], scan: ['掃一掃', 'scan', same], meet: ['面對面添加', 'meet', same], invite: ['邀請連結', 'invites', same],
   phones: ['手機聯絡人', 'phones', same], members: ['群聊好友', 'members', room], tags: ['好友標籤', 'tags', same], folders: ['好友分組', 'folders', same], groups: ['群聊', 'groups', same],
   mood: ['我的狀態', 'mood', same], search: ['查找聊天記錄', 'search', room], favorites: ['我的收藏', 'favorites', same], bookmarks: ['書籤', 'bookmarks', room], group: ['群組', 'group', room],

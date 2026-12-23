@@ -15,12 +15,12 @@ const hit = (q, ...t) => t.some((x) => x && String(x).toLowerCase().includes(q))
 /** 挑好友。回傳 [id…]，取消是 null。o：{ title, value, max, one, ok, only:(f)=>bool, allowEmpty } */
 export async function pickFriends(stage, o = {}) {
   let data = null, error = null, q = '', on = new Set(o.value || []);
-  const s = stage.sheet({ title: o.title || '選朋友', body: () => {
-    if (!data) return error ? empty({ icon: 'refresh', title: '通訊錄沒有載入', text: error.message, action: { label: '再試一次', onclick: load } }) : waiting();
+  const s = stage.sheet({ title: o.title || '選好友', body: () => {
+    if (!data) return error ? empty({ icon: 'refresh', title: '通訊錄未載入', text: error.message, action: { label: '再試一次', onclick: load } }) : waiting();
     const key = q.trim().toLowerCase(), all = data.friends.filter((f) => !o.only || o.only(f)), list = all.filter((f) => !key || hit(key, nameOf(f), f.nickname, f.handle, ...f.tags.map((t) => data.tags.find((x) => x.id === t)?.name)));
-    if (!all.length) return empty({ icon: 'users', title: '還沒有朋友', text: '加了好友之後，就能在這裡選。' });
-    return [all.length > FEW && finder({ value: q, placeholder: '名字、虹信號或標籤', oninput: (t) => { q = t; s.redraw(); } }),
-      list.length ? h('div.so-list.flat', list.map((f) => row({ key: f.id, person: f, title: name(nameOf(f)), sub: f.handle, checked: on.has(f.id), onclick: () => { if (o.one) { s.close([f.id]); return; } if (on.has(f.id)) on.delete(f.id); else if (o.max && on.size >= o.max) { stage.toast('最多選 ' + o.max + ' 位'); return; } else on.add(f.id); s.redraw(); foot(); } }))) : h('p.so-note', '沒有符合的朋友。')];
+    if (!all.length) return empty({ icon: 'users', title: '還沒有好友' });
+    return [all.length > FEW && finder({ value: q, placeholder: '搜尋好友', oninput: (t) => { q = t; s.redraw(); } }),
+      list.length ? h('div.so-list.flat', list.map((f) => row({ key: f.id, person: f, title: name(nameOf(f)), sub: f.handle, checked: on.has(f.id), onclick: () => { if (o.one) { s.close([f.id]); return; } if (on.has(f.id)) on.delete(f.id); else if (o.max && on.size >= o.max) { stage.toast('最多選 ' + o.max + ' 位'); return; } else on.add(f.id); s.redraw(); foot(); } }))) : h('p.so-note', '沒有符合的好友')];
   } });
   const foot = () => { if (!o.one) s.foot(btn((o.ok || '選好了') + (on.size ? '（' + on.size + '）' : ''), () => s.close([...on]), { kind: 'main', block: true, disabled: !on.size && !o.allowEmpty })); };
   const load = () => contacts((d) => { data = d; roomy(s, d.friends.filter((f) => !o.only || o.only(f)).length); s.redraw(); }).catch((e) => { error = e; s.redraw(); });
@@ -32,12 +32,12 @@ export async function pickRooms(stage, o = {}) {
   let rooms = null, error = null, q = '', note = ''; const on = new Map(), max = o.max || 9;
   const label = (r) => (r.kind === 'group' ? r.name || '群聊' : nameOf(r.peer));
   const s = stage.sheet({ title: o.title || '傳給', body: () => {
-    if (!rooms) return error ? empty({ icon: 'refresh', title: '聊天列表沒有載入', text: error.message, action: { label: '再試一次', onclick: load } }) : waiting();
+    if (!rooms) return error ? empty({ icon: 'refresh', title: '聊天列表未載入', text: error.message, action: { label: '再試一次', onclick: load } }) : waiting();
     const key = q.trim().toLowerCase(), list = rooms.filter((r) => !key || hit(key, label(r), r.peer?.nickname));
-    if (!rooms.length) return empty({ icon: 'messages', title: '還沒有聊天', text: '先加一個好友，才有地方可以傳。' });
-    return [rooms.length > FEW && finder({ value: q, placeholder: '找聊天', oninput: (t) => { q = t; s.redraw(); } }),
+    if (!rooms.length) return empty({ icon: 'messages', title: '還沒有聊天' });
+    return [rooms.length > FEW && finder({ value: q, placeholder: '搜尋聊天', oninput: (t) => { q = t; s.redraw(); } }),
       h('div.so-list.flat', list.map((r) => row({ key: r.id, person: r.kind === 'group' ? { id: r.id, nickname: label(r), avatar: r.avatar } : r.peer, group: r.kind === 'group', title: name(label(r)), sub: r.kind === 'group' ? r.n + ' 位成員' : '', checked: on.has(r.id), onclick: () => { if (on.has(r.id)) on.delete(r.id); else if (on.size >= max) { stage.toast('一次最多傳給 ' + max + ' 個'); return; } else on.set(r.id, label(r)); s.redraw(); foot(); } }))),
-      o.note && on.size ? h('div', { style: { padding: '16px 0 0' } }, field('附一句話', area({ value: note, max: 200, rows: 1, placeholder: '可以不寫', oninput: (t) => { note = t; } }))) : null];
+      o.note && on.size ? h('div', { style: { padding: '16px 0 0' } }, field('附一句話', area({ value: note, max: 200, rows: 1, placeholder: '選填', oninput: (t) => { note = t; } }))) : null];
   } });
   const foot = () => s.foot(btn('傳送' + (on.size > 1 ? '（' + on.size + '）' : ''), () => s.close('ok'), { kind: 'main', block: true, disabled: !on.size }));
   const load = () => rpc('rooms').then((r) => { rooms = r.rooms.filter((x) => !x.parent && (x.kind === 'group' || x.peer?.friend)); roomy(s, rooms.length); s.redraw(); }).catch((e) => { error = e; s.redraw(); });

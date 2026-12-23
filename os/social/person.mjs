@@ -20,16 +20,16 @@ export function hero(p, { stage, size = 88 } = {}) {
 
 /** 送好友申請：驗證訊息、備註、標籤、權限。person.ask 是對方設的驗證問題。成功回傳 { state, room } */
 export async function apply(stage, person, { invite } = {}) {
-  const f = { note: '', remark: '', answer: '', see_me: true, tags: [] }, mine = cache('contacts').get(), tags = mine?.tags || [], nick = mine?.me?.nickname || ''; let wrong = '';
-  const s = stage.sheet({ title: invite?.auto ? '加為好友' : '申請加好友', focus: true, body: () => [
-    person.ask && !invite && field(person.ask, input({ value: f.answer, max: 60, placeholder: '寫下你的答案', oninput: (t) => { f.answer = t; } }), { error: wrong, hint: '這是對方設的驗證問題。' }),
-    !invite?.auto && field('驗證訊息', area({ value: f.note, max: 60, rows: 2, placeholder: nick ? '我是' + nick : '讓對方知道你是誰', oninput: (t) => { f.note = t; } }), { hint: '對方通過之前，只看得到這句話和你的名片。' }),
-    field('備註', input({ value: f.remark, max: 24, placeholder: person.nickname, oninput: (t) => { f.remark = t; } }), { hint: '只有你看得到。' }),
+  const f = { note: '', remark: '', answer: '', see_me: false, tags: [] }, mine = cache('contacts').get(), tags = mine?.tags || []; let wrong = '';
+  const s = stage.sheet({ title: invite?.auto ? '加好友' : '好友申請', focus: true, body: () => [
+    person.ask && !invite && field(person.ask, input({ value: f.answer, max: 60, placeholder: '輸入答案', oninput: (t) => { f.answer = t; } }), { error: wrong }),
+    !invite?.auto && field('驗證訊息', area({ value: f.note, max: 60, rows: 2, placeholder: '介紹一下自己', oninput: (t) => { f.note = t; } }), { hint: '申請時僅顯示訊息與名片' }),
+    field('備註（僅自己可見）', input({ value: f.remark, max: 24, placeholder: person.nickname, oninput: (t) => { f.remark = t; } })),
     tags.length > 0 && h('div.so-fld', h('div.lb', '標籤'), chips(tags.map((t) => [t.id, t.name]), f.tags, (v) => { f.tags = v; s.redraw(); }, { multi: true, label: '標籤' })),
-    h('div', { style: { margin: '4px calc(-1 * var(--pad))' } }, switchRow({ title: '讓對方看我的動態', on: f.see_me, onchange: (v) => { f.see_me = v; } }))
-  ], foot: btn(invite?.auto ? '加為好友' : '送出申請', stage.run(async () => {
+    h('div.so-list.flat', switchRow({ title: '允許查看動態', on: f.see_me, onchange: (v) => { f.see_me = v; } }))
+  ], foot: btn(invite?.auto ? '加好友' : '送出申請', stage.run(async () => {
     const r = await rpc('apply', { p_user: person.id, p_note: f.note.trim(), p_opts: { answer: f.answer.trim(), remark: f.remark.trim(), tags: f.tags, see_me: f.see_me } });
-    if (r.state === 'wrong') { wrong = '答案不對，再想一想。'; s.redraw(); return; }
+    if (r.state === 'wrong') { wrong = '答案不正確'; s.redraw(); return; }
     if (r.state === 'ask') { person.ask = r.question; s.redraw(); return; }
     s.close(r);
   }), { kind: 'main', block: true }) });
@@ -53,21 +53,21 @@ export function openPerson(stage, o = {}) {
     const add = async () => {
       const r = await apply(stage, p, { invite }); if (!r) return;
       p = { ...p, state: r.state === 'not_found' ? 'none' : r.state }; v.redraw();
-      if (r.state === 'friend') { stage.toast('你們是好友了'); if (r.room) chat(r.room); } else stage.toast(r.state === 'not_found' ? '對方現在不接受好友申請。' : '申請送出了，等對方通過。');
+      if (r.state === 'friend') { stage.toast('你們是好友了'); if (r.room) chat(r.room); } else stage.toast(r.state === 'not_found' ? '對方暫不接受申請' : '申請已送出');
     };
     const accept = stage.run(async () => {
-      const q = (await rpc('requests')).incoming.find((x) => x.from.id === p.id); if (!q) throw new Error('這個申請已經處理過了。');
+      const q = (await rpc('requests')).incoming.find((x) => x.from.id === p.id); if (!q) throw new Error('申請已處理過');
       const r = await rpc('respond', { p_id: q.id, p_accept: true, p_opts: {} }); p = { ...p, state: 'friend' }; v.redraw(); stage.toast('你們是好友了'); if (r.room) chat(r.room);
     });
     const talk = stage.run(async () => chat(await rpc('direct', { p_friend: p.id })));
     const unblock = stage.run(async () => { await rpc('unblock', { p_user: p.id }); p = { ...p, state: 'none' }; v.redraw(); });
     v.draw(() => {
       if (error) return broken(error, load);
-      if (gone) return empty({ icon: 'user-x', title: gone === 'gone' ? '這個邀請已經失效' : gone === 'closed' ? '對方沒有開放這個方式' : '找不到這個人', text: gone === 'gone' ? '可能用完了，或超過期限。請對方再給你一個新的。' : gone === 'closed' ? '可以向對方要虹信號或邀請連結。' : '確認一下號碼有沒有打錯。' });
+      if (gone) return empty({ icon: 'user-x', title: gone === 'gone' ? '邀請已失效' : gone === 'closed' ? '對方未開放此方式' : '找不到這個人', text: gone === 'gone' ? '請對方重新分享' : gone === 'closed' ? '可改用邀請連結' : '請確認號碼' });
       if (!p) return waiting();
       const me = p.id === pid() || p.state === 'self';
       v.foot(me ? null : p.state === 'friend' ? btn('傳訊息', talk, { kind: 'main', block: true, icon: 'message' }) : p.state === 'pending_in' ? btn('通過驗證', accept, { kind: 'main', block: true })
-        : p.state === 'pending_out' ? btn('等對方通過', null, { block: true, disabled: true }) : p.state === 'blocked' ? btn('解除封鎖', unblock, { block: true }) : btn('添加到通訊錄', add, { kind: 'main', block: true, icon: 'user-plus' }));
+        : p.state === 'pending_out' ? btn('等對方通過', null, { block: true, disabled: true }) : p.state === 'blocked' ? btn('解除封鎖', unblock, { block: true }) : btn('加好友', add, { kind: 'main', block: true, icon: 'user-plus' }));
       return [hero(p, { stage }),
         list(p.mutual != null && !me && row({ title: '共同好友', value: p.mutual + ' 位', chevron: false }), row({ title: '個人空間', icon: null, onclick: () => window.WOS.go('Profile.html#u=' + p.id) }), invite?.title && row({ title: '邀請', value: invite.title, chevron: false }))];
     });

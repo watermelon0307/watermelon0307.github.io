@@ -8,7 +8,7 @@
 const S = {
   // ---- 好友（os/social）----
   contacts: () => import('./contacts.mjs').then((m) => m.openContacts),        // 通訊錄
-  add: () => import('./add.mjs').then((m) => m.openAdd),                        // 添加好友（參數：邀請碼字串或不給）
+  add: () => import('./add.mjs').then((m) => m.openAdd),                        // 新增好友（參數：邀請碼字串或不給）
   person: () => import('./person.mjs').then((m) => m.openPerson),               // { person | id | by, key }：名片；是好友就會帶到 friend
   friend: () => import('./friend.mjs').then((m) => m.openFriend),               // { id }：好友資料與設定、關係卡、時間軸
   requests: () => import('./requests.mjs').then((m) => m.openRequests),

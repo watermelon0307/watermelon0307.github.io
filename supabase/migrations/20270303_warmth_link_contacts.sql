@@ -225,7 +225,7 @@ alter table public.warmth_link_friends
   add column if not exists ring text not null default '',
   add column if not exists memo text not null default '',
   add column if not exists source jsonb not null default '{}'::jsonb,
-  add column if not exists see_me boolean not null default true,
+  add column if not exists see_me boolean not null default false,
   add column if not exists see_them boolean not null default true;
 
 create table if not exists public.warmth_link_folders (
