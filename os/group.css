@@ -461,3 +461,29 @@
 .g-first select:disabled{opacity:.86}
 .g-form .g-sw small,.g-note{overflow-wrap:anywhere}
 #gview[aria-busy="true"]{cursor:progress}
+
+/* 群通話：還沒掛斷的提示、通話紀錄卡、逐字稿（group-call-card.js） */
+.g-callbar { display: flex; align-items: center; gap: 9px; min-height: 48px; padding: 4px 6px 4px 14px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-bd); font-size: 13px; }
+.g-callbar > svg { width: 17px; height: 17px; color: var(--acc); }
+.g-callbar > span { flex: 1; min-width: 0; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.g-callbar b { margin-right: 8px; font-weight: 600; color: var(--ink); }
+#groot .g-callbar button { flex: none; min-height: 40px; padding: 0 10px; border-radius: 12px; font-weight: 600; color: var(--acc); }
+#groot .g-callbar .bad { color: var(--wk-bad, #E29990); }
+.g-call { display: flex; justify-content: center; margin: 14px 0; }
+#groot .g-call > button { display: flex; align-items: center; gap: 12px; width: min(300px, 88%); min-height: 60px; padding: 10px 16px 10px 10px; border-radius: 20px; text-align: left; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-bd); }
+#groot .g-call > button[disabled] { opacity: 1; }
+.g-call .ic { flex: none; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; color: var(--acc); background: var(--wk-acc-soft, rgba(169, 194, 242, .14)); }
+.g-call .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.g-call .t b { font-size: 14.5px; font-weight: 600; }
+.g-call .t small { font-size: 12.5px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.g-call em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; color: var(--acc); }
+.g-calls { list-style: none; margin: 0; padding: 0; }
+.g-calls li { padding: 12px 2px; }
+.g-calls li + li { border-top: 1px solid var(--line); }
+.g-calls b { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; font-weight: 600; color: var(--sub); }
+.g-calls .me b { color: var(--acc); }
+.g-calls time { font-weight: 400; color: var(--dim); font-variant-numeric: tabular-nums; }
+.g-calls p { margin: 3px 0 0; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.g-calls small { display: block; margin-top: 2px; font-size: 13px; color: var(--sub); }
+.g-roombar .g-title small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 400px) { .g-roombar { gap: 6px; padding-inline: 10px; } }

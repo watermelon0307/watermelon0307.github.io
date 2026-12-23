@@ -428,8 +428,10 @@
       // AI 回覆沒送出：錯誤卡（chat-err.js）—— 原因、怎麼辦、詳細、重試／去設定
       var xe = window.YWChatErr ? YWChatErr.of(m) : null;
       if (xe) return head + '<div class="g-errw">' + YWChatErr.html(xe, { id: m.id, retry: errCanRetry(m), busy: !!ERR.busy[m.id], open: !!ERR.open[m.id] }) + '</div>';
+      if (meta.groupCall && window.YWGroupCall) return head + YWGroupCall.card(m, g.id);   // 群通話結束的卡（group-call-card.js）
       return head + '<div class="g-sys"><span>' + esc(m.content) + '</span></div>';
     }
+    if (meta.gcall && (!prev || !prev.meta || prev.meta.gcall !== meta.gcall)) head += '<div class="g-sys"><span>群通話中</span></div>';
     var mine = m.sender === 'user';
     if (meta.recalled) return head + '<div class="g-sys"><span>' + esc(mine ? '你' : nameOf(m.sender)) + '撤回了一則訊息</span></div>';
     var c = S.byId[m.sender], same = !head && prev && prev.sender === m.sender && prev.kind !== 'system' && !(prev.meta && prev.meta.recalled) && m.createdAt - prev.createdAt < 300000;
@@ -578,10 +580,11 @@
     var g = S.conv, s = st(g), aiN = g.members.length;
     var h = '<header class="g-bar g-roombar">' + '<button type="button" class="g-ic" data-g="list" aria-label="返回群聊列表">' + ico(I.back) + '</button>' +
       '<button type="button" class="g-title" data-g="info" aria-label="群組資訊">' + gIcon(g, 38) + '<span><b>' + esc(g.title || '群組') + (s.dnd ? ico(I.mute, 'g-dndi') : '') + '</b><small>' + (aiN + 1) + ' 位成員 · ' + aiN + ' 位 AI 角色</small></span></button>' +
-      '<button type="button" class="g-ic" data-g="search" aria-label="搜尋聊天紀錄">' + ico(I.search) + '</button><button type="button" class="g-ic" data-g="info" aria-label="群組設定">' + ico(I.more) + '</button></header>';
+      '<button type="button" class="g-ic" data-g="search" aria-label="搜尋聊天紀錄">' + ico(I.search) + '</button>' + (window.YWGroupCall ? YWGroupCall.button() : '') + '<button type="button" class="g-ic" data-g="info" aria-label="群組設定">' + ico(I.more) + '</button></header>';
     var a = annTop(g), chainOpen = (s.chains || []).filter(function (c) { return !c.closed; })[0], pin = (s.pins || [])[0];
     var strip = '';
     if (S.mock) strip += '<div class="g-warn"><span>目前是<b>示範回覆</b>：還沒設定 AI，群裡的回覆是固定的。</span><button type="button" data-g="ai">去設定</button></div>';
+    if (window.YWGroupCall) strip += YWGroupCall.strip(g.id);
     if (a) strip += '<button type="button" class="g-ann" data-g="ann">' + ico(I.ann) + '<span><b>群公告</b>' + esc(a.text) + '</span>' + ico(I.chev, 'ch') + '</button>';
     if (pin) strip += '<button type="button" class="g-pinbar" data-g="pins">' + ico(I.pin) + '<span><b>' + esc(pin.sender === 'user' ? '你' : nameOf(pin.sender)) + '</b>' + esc(pin.text) + '</span>' + ((s.pins || []).length > 1 ? '<em>' + s.pins.length + '</em>' : '') + '</button>';
     if (chainOpen) strip += '<button type="button" class="g-chainbar" data-g="chain" data-id="' + esc(chainOpen.id) + '">' + ico(I.chain) + '<span><b>接龍</b>' + esc(chainOpen.title) + ' · ' + chainOpen.items.length + ' 人</span>' + ico(I.chev, 'ch') + '</button>';
@@ -1373,7 +1376,7 @@
       var m = ev.message; if (m.kind === 'tool' || m.kind === 'thinking') return;
       if (S.msgs.some(function (x) { return x.id === m.id; })) return;
       if (m.sender === 'user') { var li = -1; S.msgs.forEach(function (x, i) { if (x.local && x.content === m.content) li = i; }); if (li >= 0) { S.msgs[li] = m; if (S.view === 'room') repaintMsgs(); return; } }
-      if (m.sender !== 'user') { S.typing[m.sender] = false; if (m.sender !== 'system' && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
+      if (m.sender !== 'user') { S.typing[m.sender] = false; if (m.sender !== 'system' && !(m.meta && m.meta.gcall) && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
       S.msgs.push(m); if (S.view === 'room') { if (STK && m.sender !== 'user') STK.added(1); appendLine(m); }
     } else if (ev.type === 'message_update' && ev.message) {
       S.msgs = S.msgs.map(function (x) { return x.id === ev.message.id ? ev.message : x; }); if (S.view === 'room') repaintMsgs();
@@ -1382,6 +1385,17 @@
       S.typing[ev.sender] = !!ev.on; if (S.view === 'room') repaintMsgs(true);
     } else if (ev.type === 'messages_removed') loadMsgs().then(function () { if (S.view === 'room') repaintMsgs(); });
   });
+  // 從群通話回來：「還沒掛斷」的提示跟著換
+  function refreshCall() {
+    const html=YWGroupCall.strip(S.conv.id),old=$('.g-callbar'),room=$('.g-roombar');
+    if(old)old.outerHTML=html;
+    else if(html&&room){
+      const box=$('.g-strip');
+      if(box)box.insertAdjacentHTML('afterbegin',html);
+      else room.insertAdjacentHTML('afterend','<div class="g-strip">'+html+'</div>');
+    }
+    const box=$('.g-strip');if(box&&!box.children.length)box.remove();
+  }
   W.onVisibility(show=>{
     visible=show;
     if(!show){
@@ -1391,6 +1405,7 @@
       return;
     }
     if(S.loading||S.view==='retired')return;
+    if(S.view==='room'&&S.conv&&window.YWGroupCall)refreshCall();
     const token=pending||W.findIntent?.take();
     pending=null;
     if(token)visitResult(token);

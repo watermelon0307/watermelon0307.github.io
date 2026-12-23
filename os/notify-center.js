@@ -171,7 +171,7 @@
     if (!m || !current() || m.sender === "user" || m.sender === "system" || !m.conversationId) return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
-    if (meta.visit || m.deletedAt) return;   // 串門（角色之間聊天）不算通知
+    if (meta.visit || meta.gcall || m.deletedAt) return;   // 串門（角色之間聊天）不算通知；群通話裡的話你正在聽
     const P = prefs(), full = P.preview === "full";
     load();
     const e = S.list.find((x) => x.kind === "msg" && x.key === "msg:" + m.conversationId);
