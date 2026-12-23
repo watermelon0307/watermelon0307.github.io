@@ -149,14 +149,12 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   await a.put(group, 'tacit', 'round', { state: 'done' }, { id: round.id, ver: 1 })
   assert.deepEqual((await b.sync(group, 'tacit')).items.find((x) => x.kind === 'answer').data, { a: [0, 1] }, '結束之後大家都看得到')
   await fails(b.put(group, 'tacit', 'answer', { parent: round.id, data: { a: [0, 1] } }), 'LINK_TOO_LATE')
-  const year = (await a.put(group, 'ranking', 'year', { title: '2026 年度榜單' })).item
-  await a.put(group, 'ranking', 'ballot', { parent: year.id, data: { top: ['葬送的芙莉蓮'] } })
-  await b.put(group, 'ranking', 'ballot', { parent: year.id, data: { top: ['魔法少女小圓'] } })
-  assert.equal((await c.sync(group, 'ranking')).items.filter((x) => x.sealed === 'close').length, 2)
-  const r1 = (await c.sync(group, 'ranking')).rev
-  await a.put(group, 'ranking', 'year', { state: 'done' }, { id: year.id, ver: 1 })
-  assert.equal((await c.sync(group, 'ranking', r1)).items.filter((x) => x.kind === 'ballot' && !x.sealed).length, 2)
-  ok('默契問答要自己答完、榜單要等結束才公開')
+  const year = (await a.put(group, 'ranking', 'year', { title: '2026 年度榜單', data: { awards: [{ id: 'best', n: '年度動畫' }] } })).item   // 提名、投票、揭曉的細節在 mini-club.sql.test.mjs
+  const pick = (await a.put(group, 'ranking', 'pick', { title: '葬送的芙莉蓮', parent: year.id, slot: 'best' })).item
+  await a.put(group, 'ranking', 'year', { state: 'vote' }, { id: year.id, ver: 1 })
+  for (const p of [a, b]) await p.put(group, 'ranking', 'ballot', { parent: year.id, slot: 'best', data: { v: pick.id } })
+  assert.equal((await c.sync(group, 'ranking')).items.filter((x) => x.kind === 'ballot' && x.sealed).length, 2)
+  ok('默契問答要自己答完才看得到別人的、榜單投票時看不到別人的票')
 
   // ---------- 謎底 ----------
   await fails(a.put(group, 'host', 'game', { title: '海龜湯', body: '湯面' }), 'LINK_BAD')   // 0416 起一局只能從 host_deal 開，不能直接寫
