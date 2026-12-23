@@ -109,7 +109,8 @@ async function table(claims, role, name, url) {
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'Access-Control-Expose-Headers': '*' };
 const read = (req) => new Promise((ok) => { const b = []; req.on('data', (d) => b.push(d)); req.on('end', () => ok(Buffer.concat(b))); });
 let functions = {};
-const FN = join(process.cwd(), 'functions.mjs');
+// 假的 Edge Function：export default { llm: async ({ path, body, auth, send, rpc, pool }) => … }。檔案存檔就生效
+const FN = process.env.LOCAL_FUNCTIONS || join(process.cwd(), 'functions.mjs');
 export const calls = [];
 const api = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:' + API), path = url.pathname;
