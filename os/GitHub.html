@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>GitHub 倉庫 · WARMTH OS</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="GitHub" data-fit="flex"></script>
+<script src="i18n.js"></script>
+<script src="mcp-vault.js"></script>
+<link rel="stylesheet" href="github.css">
+</head>
+<body>
+<div id="gh" data-wos-root>
+  <header><button type="button" id="back" aria-label="返回"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+    <div><small id="over">WARMTH OS</small><h1 id="title">GitHub 倉庫</h1></div><button type="button" id="reload" aria-label="重新整理"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-1 5"/></svg></button>
+  </header>
+  <p role="status" id="feedback"></p>
+  <main tabindex="-1" id="view"></main>
+  <footer id="bar" hidden></footer>
+  <dialog aria-labelledby="task"><div id="modal"></div><p id="failure" role="alert"></p></dialog>
+</div>
+<script type="module" src="github.mjs"></script>
+</body>
+</html>

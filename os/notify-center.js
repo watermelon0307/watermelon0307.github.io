@@ -171,7 +171,7 @@
     if (!m || !current() || m.sender === "user" || m.sender === "system" || !m.conversationId) return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
-    if (meta.visit || m.deletedAt) return;   // 串門（角色之間聊天）不算通知
+    if (meta.visit || meta.gcall || m.deletedAt) return;   // 串門（角色之間聊天）不算通知；群通話裡的話你正在聽
     const P = prefs(), full = P.preview === "full";
     load();
     const e = S.list.find((x) => x.kind === "msg" && x.key === "msg:" + m.conversationId);
@@ -375,6 +375,7 @@
     bell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 1.8H4.4z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg>',
     chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18.5V6.8A2.3 2.3 0 0 1 7.3 4.5h9.4A2.3 2.3 0 0 1 19 6.8v6.9a2.3 2.3 0 0 1-2.3 2.3H9z"/></svg>',
     phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 4.5h2.4l1.3 3.6-1.8 1.3a10 10 0 0 0 5.5 5.5l1.3-1.8 3.6 1.3v2.4a1.8 1.8 0 0 1-1.9 1.8A14.6 14.6 0 0 1 5.4 6.4a1.8 1.8 0 0 1 1.8-1.9z"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 10.5h11v9.5h-11zM8.7 10.5V8a3.3 3.3 0 0 1 6.6 0v2.5M12 14.2v2"/></svg>',
     todo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>',
     timer: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.2 1.6M9.8 3.5h4.4"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6.5v11M15 6.5v11"/></svg>',
@@ -546,6 +547,7 @@
     const msgs = [pause.note, dndNote, pause.err && ps ? pause.err : ""].filter(Boolean);
     if (msgs.length) h += '<div class="wos-nc-status">' + msgs.map((t) => "<p>" + esc(t) + "</p>").join("") + "</div>";
     h += '<h3 class="wos-nc-h">更多設定</h3><div class="wos-nc-links">' +
+      (O && O.screenLock && O.screenLock.on ? '<button type="button" data-a="lock"><span class="wos-nc-li" aria-hidden="true">' + SVG.lock + '</span><span><b>現在鎖上</b><small>馬上蓋住餘溫的畫面，要解鎖才看得到</small></span>' + SVG.chev + "</button>" : "") +
       '<button type="button" data-a="proactive"><span class="wos-nc-li" aria-hidden="true">' + SVG.heart + '</span><span><b>誰可以主動找你</b><small>每位 TA 的主動聯絡、今天的背景 AI 用量</small></span>' + SVG.chev + "</button>" +
       '<button type="button" data-a="settings"><span class="wos-nc-li" aria-hidden="true">' + SVG.bell + '</span><span><b>通知與聲音</b><small>訊息通知、通知預覽、勿擾時段（在「設定」裡）</small></span>' + SVG.chev + "</button>" +
       '<button type="button" data-a="fx"><span class="wos-nc-li" aria-hidden="true">' + SVG.spark + '</span><span><b>動效、靈動島與開場</b><small>靈動島要顯示的內容、介面效果、開場動畫</small></span>' + SVG.chev + "</button></div>" +
@@ -610,6 +612,7 @@
     }
     else if (a === "pause") { if (pause.st) setPause(!pause.st.paused); }
     else if (a === "dnd") setDnd();
+    else if (a === "lock") { close(true); OS()?.screenLock?.now().catch(() => OS()?.toast("鎖屏沒有載入，等有網路再試")); }
     else if (a === "theme") { themeOpen = !themeOpen; paint(); }
     else if (a === "pick") {
       const O = OS();
@@ -716,7 +719,7 @@
     if (after) animTo.t = setTimeout(after, still ? 0 : 430);
   }
   function snapOpen() { animTo(0, () => { if (ui) { ui.sheet.style.transition = ""; ui.sheet.style.transform = ""; } }); }
-  function canOpen() { const O = OS(); return !!O && O.visible && !html.classList.contains("wos-boot") && !html.classList.contains("wos-legacy") && current(); }
+  function canOpen() { const O = OS(); return !!O && O.visible && !html.classList.contains("wos-boot") && !html.classList.contains("wos-legacy") && !html.classList.contains("wos-locked") && current(); }
   // 底下的視窗暫時點不到、Tab 不進去（從主畫面往下拉時，放手之後才鎖，免得拉到一半的手指被中斷）
   function lockBehind() {
     if (!ui || !openNow || inertSet.length) return;

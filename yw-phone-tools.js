@@ -70,6 +70,8 @@
     T("file.select", "選檔案", "選一個檔案", "create", "sensitive", {}, { gesture: true, wait: true }),
     T("photo.select", "選照片", "選一張照片", "create", "sensitive", {}, { gesture: true, wait: true }),
     T("message.draft", "草稿", "擬一則訊息草稿", "create", "sensitive", { text: { type: "string", max: 500 }, via: { type: "enum", of: ["分享", "簡訊", "郵件"], optional: true }, to: { type: "string", max: 80, optional: true } }, { nativeOn: ["android", "ios"], gesture: true }),
+    T("location.get", "定位", "看你大概在哪個城市", "device", "sensitive", {}, { blind: true, wait: true }),
+    T("weather.here", "當地天氣", "查你那裡現在的天氣", "device", "sensitive", {}, { blind: true, wait: true }),
     T("task.stop", "停止", "停止這件事", "task", "read", {}, { blind: true }),
   ];
   var BY_ID = {}; TOOLS.forEach(function (t) { BY_ID[t.id] = t; });
@@ -82,6 +84,8 @@
     key = String(key || "").trim(); value = String(value == null ? "" : value).trim(); rest = rest || {};
     switch (key) {
       case "裝置資訊": return { tool: "device.getInfo", params: {} };
+      case "定位": return { tool: "location.get", params: {} };
+      case "當地天氣": return { tool: "weather.here", params: {} };
       case "電量": return { tool: "device.getBattery", params: {} };
       case "複製": return { tool: "clipboard.writeText", params: { text: value } };
       case "文字檔": return { tool: "file.saveText", params: { text: value } };
@@ -159,6 +163,8 @@
     switch (tool.id) {
       case "device.getInfo": return "看這台裝置的型號與系統";
       case "device.getBattery": return "看這台裝置的電量";
+      case "location.get": return "看你大概在哪裡（不留座標）";
+      case "weather.here": return "用你大概的位置查當地天氣（約 10 公里精度，座標不存）";
       case "clipboard.writeText": return "取代剪貼簿內容";
       case "file.saveText": return "下載 warmth-note.txt";
       case "display.awake": return p.minutes ? "保持螢幕亮起 " + p.minutes + " 分鐘" : "結束餘溫的螢幕常亮";
@@ -388,6 +394,12 @@
       switch (id) {
         case "device.getInfo": return ST("ready", "只有瀏覽器願意說的：系統、瀏覽器、螢幕大小（看不到型號與序號）", { via: "web" });
         case "device.getBattery": return typeof n.getBattery === "function" ? ST("ready", "", { via: "web" }) : ST("no", ios ? "iPhone／iPad 的瀏覽器不提供電量；裝 App 版才看得到" : "這個瀏覽器不提供電量");
+        case "location.get": case "weather.here": {
+          var col = env.YWPerceptCollect;
+          if (!col || !col.locateFor) return ST("no", "這一頁拿不到位置（請從餘溫主畫面打開）");
+          if (!col.canLocate()) return ST("no", "這台裝置不提供位置");
+          return ST("ready", id === "location.get" ? spotSay(col) : "你按了可以才拿一次大概的位置，向 Open-Meteo 查現在的天氣", { via: "web" });
+        }
         case "app.open": {
           if (!d) return ST("no", "這一頁沒有接上「這台手機」");
           if (inf.os === "desktop" || inf.os === "harmony") return ST("no", "電腦上沒有手機 App 可以開；可以改開網頁版");
@@ -532,6 +544,8 @@
           return ok("電量 " + pct + "%" + (b.charging ? "，充電中" : "，沒有在充電"), { level: pct, charging: !!b.charging });
         }, function () { return fail("unsupported", "這個瀏覽器不提供電量"); });
       },
+      "location.get": function (p, ctx) { return env.YWPerceptCollect.locateFor(ctx.by); },
+      "weather.here": function (p, ctx) { return env.YWPerceptCollect.weatherFor(ctx.by); },
       "app.open": function (p, ctx) {
         var d = D();
         return d.apps.open(p.app, { by: ctx.by, byName: ctx.byName }).then(function (r) {
@@ -678,6 +692,12 @@
     }
     function appAllowed(id) { var s = store().apps; if (id in s) return !!s[id]; var a = appFind(id); return !!a && a.kind !== "shop"; }
 
+    /* 同意之前要說清楚 TA 會知道什麼：開放了「常去的地方」，才會多說是不是在那裡、離家多遠 */
+    function spotSay(col) {
+      var more = false; try { more = !!(col.sharesPlace && col.sharesPlace()); } catch (e) { more = false; }
+      return "你按了可以才拿一次。TA 只會知道靠近哪個城市" + (more ? "、是不是在你記下的地方，或離家大約多遠" : "");
+    }
+
     /* --- 權限閘門：這一步能不能做、要不要先問她 --- */
     function setting(id) { var t = BY_ID[id], v = store().tools[id] || "ask"; if (t && v === "auto" && (t.risk === "sensitive" || t.gesture)) v = "ask"; return v; }
     /** req：{ tool, params, by, origin:'ta'|'user', authorized（這位角色有沒有被授權操作真手機）, observation }
@@ -808,7 +828,7 @@
         // 同一個動作第二次還是沒成功：不讓模型一直試，到此為止
         var again = !res.ok && !final && t.steps.some(function (s) { return s !== step && s.tool === step.tool && s.line === step.line && s.state !== "ok"; });
         if (again) final = true;
-        logAdd({ by: by, byName: byName, tool: req.tool, line: step.line, ok: !!res.ok, code: res.code, text: res.text, task: t.id });
+        logAdd({ by: by, byName: byName, tool: req.tool, line: step.line, ok: !!res.ok, code: res.code, text: res.log || res.text, task: t.id });
         emit("task");
         var fb = feedback(t, step, res, obs, final);
         if (again) endTask(t, "stopped", "同一個動作試了兩次都沒成功，先停在這裡");
@@ -847,7 +867,7 @@
           }
           step.state = "running"; emit("task");
           return exec(g.tool, g.params, { by: by, byName: byName }).then(function (res) {
-            if (!alive() || original !== owner() || (req.stillAllowed && !req.stillAllowed(true))) { logAdd({ by: by, byName: byName, tool: req.tool, line: g.line, ok: !!res.ok, code: "stopped", text: "授權失效或停止之後才回來的結果，沒有交給 TA：" + String(res.text || ""), task: t.id }); return dropped(); }
+            if (!alive() || original !== owner() || (req.stillAllowed && !req.stillAllowed(true))) { logAdd({ by: by, byName: byName, tool: req.tool, line: g.line, ok: !!res.ok, code: "stopped", text: "授權失效或停止之後才回來的結果，沒有交給 TA：" + String(res.log || res.text || ""), task: t.id }); return dropped(); }
             // 做完再看一眼：有分享畫面的話，把動作之後的畫面一起交回去（驗證用）
             return Promise.resolve(g.tool.blind ? null : observe()).then(function (after) {
               if (!alive()) return dropped();
@@ -882,7 +902,7 @@
       var g = gate({ tool: id, params: params, origin: "user" });
       if (!g.ok) return Promise.resolve(g);
       return exec(g.tool, g.params, { by: "", byName: "" }).then(function (res) {
-        logAdd({ by: "", byName: "妳", tool: id, line: g.line, ok: !!res.ok, code: res.code, text: res.text });
+        logAdd({ by: "", byName: "妳", tool: id, line: g.line, ok: !!res.ok, code: res.code, text: res.log || res.text });
         if (usesNative(g.tool, platform())) refresh(true);
         return res;
       });
@@ -894,6 +914,8 @@
       var inf = platform(), L = [], ready = function (id) { return setting(id) !== "off" && status(id).state === "ready"; };
       var sysAlarm = function (id) { var st = status(id); return setting(id) !== "off" && st.state === "ready" && st.via !== "warmth"; };
       if (ready("device.getBattery")) L.push("看電量：[[手機 電量]]");
+      if (ready("weather.here")) L.push("查對方那裡現在的天氣（會先問對方，拿一次大概的位置）：[[手機 當地天氣]]");
+      if (ready("location.get")) L.push("問對方大概在哪個城市（會先問對方；拿不到就別猜）：[[手機 定位]]");
       if (ready("file.saveText")) L.push("下載純文字（最多 800 字）：[[手機 文字檔=今天的讀書清單]]");
       if (ready("clipboard.writeText")) L.push("複製純文字（最多 800 字）：[[手機 複製=要複製的文字]]");
       if (ready("display.awake")) L.push("餘溫在前景時保持螢幕亮起 1–30 分鐘，0 結束：[[手機 常亮=10]]");

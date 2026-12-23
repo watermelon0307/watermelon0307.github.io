@@ -108,13 +108,15 @@
     'border-radius:14px;background:rgba(255,255,255,.62);color:#1C2330;box-shadow:0 0 0 .5px rgba(28,35,48,.22),0 4px 14px -6px rgba(28,35,48,.45);' +
     '-webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);font:700 12px/1 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;' +
     'font-variant-numeric:tabular-nums;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:opacity .25s,transform .25s}' +
-    '.ync.left{left:14px;transform:none}.ync[hidden]{display:none}' +
+    '.ync.left{transform:none}.ync[hidden]{display:none}' +
     '.ync-b{position:relative;display:flex;align-items:center;justify-content:center;gap:4px;height:28px;min-width:44px;margin:0;padding:0 12px;border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:14px;touch-action:none}' +
     '.ync-b::before{content:"";position:absolute;left:0;right:0;top:-8px;bottom:-8px}' +
     '.ync-b+.ync-b::after{content:"";position:absolute;left:0;top:8px;bottom:8px;width:1px;background:rgba(28,35,48,.18)}' +
     '.ync-b svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
     '.ync-b b{display:none;min-width:16px;height:16px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#C2453E;color:#fff;font-size:10.5px;line-height:16px;text-align:center}' +
     '.ync.has .ync-n b{display:inline-block}' +
+    '.ync.left{left:8px}.ync.left .ync-b{min-width:36px;padding:0 10px}.ync.left .ync-n::before{left:-8px}.ync.left .ync-c::before{right:-6px}' +
+    '.ync.left .ync-n b{position:absolute;right:1px;top:-5px;min-width:15px;height:15px;line-height:15px;padding:0 3px;font-size:9.5px}' +
     '.ync-b:active{background:rgba(255,255,255,.55)}.ync-b:focus-visible{outline:2px solid #557DA6;outline-offset:2px}' +
     '@media (prefers-reduced-motion:reduce){.ync{transition:none}}';
   var BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 1.8H4.4z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg>';
@@ -217,6 +219,7 @@
       if (!im) return;
       plObs.observe(ir, { attributes: true, attributeFilter: ['hidden'] });
       plObs.observe(im, { attributes: true, attributeFilter: ['class'] });
+      im.addEventListener('transitionend', queueFree);   // 展開動畫走完再量一次，半路的寬度不準
       plIsl = im;
     } catch (e) { /* 外殼不同來源就不管 */ }
   }
@@ -236,8 +239,8 @@
       if (ib && ib.b > r.top && ib.l < r.right && ib.r > r.left) {
         if (slot !== 'c' || !leftFree()) { pl.hidden = true; return; }
         pl.classList.add('left');
-        r = pl.getBoundingClientRect();
-        if (ib.l < r.right + 6) { pl.hidden = true; return; }
+        r = { left: pl.offsetLeft, right: pl.offsetLeft + pl.offsetWidth, top: pl.offsetTop, width: pl.offsetWidth, height: pl.offsetHeight };   // 自己也有移動動畫，看停下來的位置
+        if (ib.l < r.right + 4) { pl.hidden = true; return; }
       }
       pl.hidden = !homeFree(r.left + r.width / 2, r.top + r.height / 2);
     });

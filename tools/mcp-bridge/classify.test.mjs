@@ -284,4 +284,51 @@ for (const name of ['add_food_to_cart', 'click_target']) {
   ok(M.role.sensitive(t), '美團總是確認 ' + name);
   eq(M.role.maxLv(t), 3, '美團禁止免確認 ' + name);
 }
+
+/* ---------- 高德、瑞幸、HTTP 工具 ---------- */
+for (const t of tools('amap-tools.json')) {
+  eq(need(t), t.name === 'maps_ip_location' ? 'read' : 'search', '高德 ' + t.name + ' 只是查資料');
+  ok(M.gate(need(t)).ok, '高德 ' + t.name + ' 預設就能查');
+}
+for (const name of ['maps_schema_take_taxi', 'maps_schema_navi']) eq(need({ name, description: '打开高德' }), 'order', '高德的喚起連結每次確認 ' + name);
+{
+  const all = tools('amap-tools.json').map(t => ({ name: t.name, desc: t.description, need: need(t), schema: t.inputSchema }));
+  M.putServer({ id: 'amap', name: '高德地圖', on: true, via: 'relay', transport: 'http', url: 'https://mcp.amap.com/mcp', tools: all });
+  const walk = M.server('amap').tools.find(t => t.name === 'maps_direction_walking');
+  ok(/高德/.test(M.actionWarning(walk)) && !/滴滴/.test(M.actionWarning(walk)), '同名工具不會說成送往滴滴');
+  ok(/滴滴/.test(M.actionWarning({ name: 'maps_direction_walking', need: 'search' })), '滴滴的提示沒變');
+  const list = win.YWMcpAgent.avail('test').filter(x => x.sid === 'amap');
+  ok(['maps_geo', 'maps_direction_driving', 'maps_around_search'].every(k => list.find(x => x.t.name === k).confirm), '會送出地點的都先問');
+  for (const k of ['maps_geo', 'maps_regeocode', 'maps_ip_location', 'maps_direction_driving', 'maps_around_search']) eq(M.role.maxLv(all.find(t => t.name === k)), 3, '高德 ' + k + ' 不能設成自動');
+  eq(M.role.maxLv(all.find(t => t.name === 'maps_weather')), 4, '查城市天氣可以設成自動');
+  ok(win.YWMcpAgent.route('test', '用高德查一下外灘附近').some(x => x.sid === 'amap'), '說到高德會找到');
+}
+// 瑞幸：工具名沒有核對過，只確認下單與付款這類名字一定要問
+for (const [name, description, want] of [['createOrder', '提交订单', 'order'], ['cancelOrder', '取消订单', 'order'], ['queryPayLink', '获取支付链接', 'pay'], ['doSomething', '', 'order']])
+  eq(need({ name, description }), want, '瑞幸 ' + name);
+{
+  const http = (o) => ({ id: 'h', name: '我的匯率', on: true, via: 'direct', transport: 'rest', authType: 'none', url: 'https://api.example.com/',
+    rest: [{ name: 'get_rate', title: '查匯率', desc: '想知道兩種貨幣怎麼換', method: 'GET', template: '/v1/{a}', params: [{ name: 'a', type: 'string', required: true }], ...o }],
+    tools: [{ name: 'get_rate', need: 'search', http: { method: 'GET' } }] });
+  const t = (o, s) => M.rest.tools({ ...http(o), ...s })[0];
+  eq(t().need, 'search', 'HTTP GET 是查資料');
+  eq(t({}, { authType: 'bearer' }).need, 'read', '帶金鑰的 GET 算讀帳號資料');
+  for (const method of ['POST', 'PUT', 'PATCH', 'DELETE', 'get', '', undefined]) {
+    const x = t({ method, title: '查詢', desc: '唯讀，只是搜尋，不會改任何東西 read only' });
+    ok(M.ALWAYS[x.need] && M.role.maxLv(x) === 3 && M.role.sensitive(x), 'HTTP ' + method + ' 說明再無害都要確認');
+  }
+  eq(t({ desc: '幫我付款' }).need, 'pay', '說明只會變嚴'); eq(t({ name: 'delete_all' }).need, 'order', '刪除類的 GET 要確認');
+  // 地點、地址、電話：查資料也每次確認，不能設成自動
+  for (const [name, desc] of [['latitude'], ['userLat'], ['lon'], ['origin', '起點座標'], ['to_address'], ['phoneNumber'], ['q', '收件地址']]) {
+    const x = t({ params: [{ name: 'a', type: 'string' }, { name, type: 'string', desc }] });
+    ok(x.need === 'search' && M.role.sensitive(x) && M.role.maxLv(x) === 3 && /地點、地址或電話/.test(M.actionWarning(x)), 'HTTP 參數 ' + name + ' 每次確認');
+  }
+  for (const [name, desc] of [['language'], ['translate'], ['longest'], ['city', '城市名稱'], ['platform']]) eq(M.role.maxLv(t({ params: [{ name, type: 'string', desc }] })), 4, 'HTTP 參數 ' + name + ' 不算地點');
+  M.putServer(http({ method: 'POST' }));
+  eq(M.server('h').tools[0].need, 'order', '存檔裡寫 search 不算數');
+  M.putServer(http());
+  ok(win.YWMcpAgent.route('test', '現在日圓匯率多少').some(x => x.sid === 'h'), '用自己取的名稱找得到');
+  ok(!win.YWMcpAgent.route('test', '晚安，早點睡').some(x => x.sid === 'h'), '不相干的話不帶');
+  ok(/高德的座標|伺服器=我的匯率 名稱=get_rate/.test(win.YWMcpAgent.note('test', '查一下匯率')), '寫進可用工具');
+}
 console.log('classify：' + n + ' 項全部通過');

@@ -68,8 +68,12 @@ jobs:
         run: |
           node tools/percept-test/percept.test.mjs
           node tools/percept-test/percept-wake.test.mjs
+          node tools/percept-test/collect.test.mjs
+          node tools/percept-test/chat-tools.test.mjs
+          node tools/pay-test/pay-ask.test.mjs
           node tools/check/diary-vault.test.mjs
           node tools/work-test/docs.test.mjs
+          node tools/work-test/github.test.mjs
           node tools/check/notes-diary.test.mjs
           node tools/chat-files-test/doc-read.test.mjs
           node tools/travel-test/travel.test.mjs
@@ -92,6 +96,8 @@ jobs:
           node tools/memfile-test/memfile.test.mjs
           node tools/check/group-turns.test.mjs
           node tools/check/group-voice.test.mjs
+          # 群通話：話輪、導演設定、插話、掛斷卡（os/group-call.mjs）
+          node tools/check/group-call.test.mjs
           node tools/link-test/inbox-session.test.mjs
           for test in tools/link-test/guest-*.test.mjs; do node "$test"; done
           node tools/chat-more-test/recall.test.mjs
@@ -141,6 +147,7 @@ jobs:
           node tools/check/memory-correction.e2e.mjs
           node tools/memfile-test/memfile.e2e.mjs
           node tools/memfile-test/memfile-edge.e2e.mjs
+          node tools/group-call-test/group-call.e2e.mjs
           node tools/check/feedback-sql.test.mjs
           FLOW_MOBILE_TEST=1 node tools/check/flow-cloud.test.mjs
           node tools/check/flow-wallet.test.mjs
@@ -170,6 +177,12 @@ jobs:
           node tools/perf-test/window-cost.e2e.mjs
           node tools/perf-test/home-widgets.e2e.mjs
           node tools/perf-test/weather-bottle.e2e.mjs
+          node tools/check/home-agenda.e2e.mjs
+          # 我的空間作品集與「我的名片」：四種來源、預設只有自己、訪客預覽同一套規則、原件不見照實說
+          node tools/check/portfolio.e2e.mjs
+          # 鎖屏：預設不載檔案、兩次一樣才打開、錯太多次要等、來電鬧鐘求助露得出來、三條忘記的出路不刪資料、檔案載不到也進得去
+          node tools/check/lock-screen.test.mjs
+          node tools/check/lock-screen.e2e.mjs
           # 通知中心與控制中心：主畫面頂端往下拉／小膠囊／靈動島往下滑，真的訊息與待辦、暫停與勿擾開關、身分隔離（390×844、820×1180）
           node tools/perf-test/notify-center.e2e.mjs
           node tools/check/life-calendar.e2e.mjs
@@ -243,8 +256,15 @@ jobs:
         run: node tools/hop-test/hop.e2e.mjs
       - name: 工作區與文件：分享給一位角色、寫入先看差異再確認、Word／Excel／PDF 產生與讀回、網頁在沙盒裡跑（記錄、截圖與退路、選了角色才傳）
         run: node tools/work-test/work.e2e.mjs
+      - name: GitHub 倉庫（全用假的 GitHub）：Token 只加密存這台、看檔案與帶入、逐檔差異、擋金鑰、按確認才推到新分支、遠端變了就停
+        run: node tools/work-test/github.e2e.mjs
       - name: 語音效果、唱歌、音樂與一起聽（不放冒名台詞、每句標 AI 生成、沒設定 AI 照實說）
         run: node tools/voice-music-test/voice-music.e2e.mjs
+      - name: 我的裝置與藍牙、定位與當地天氣（先問、座標不留）、AI 付（確認才扣、只扣一次、真錢只到官方頁面）
+        run: |
+          node tools/percept-test/devices.e2e.mjs
+          node tools/percept-test/locate.e2e.mjs
+          node tools/pay-test/pay-ask.e2e.mjs
       - name: 誰可以主動找你：背景排程數 AI 請求、雲端存檔還原、一鍵暫停所有自主活動與恢復（手機與 iPad）、建角的自主行為開關真的接到後端
         run: |
           node tools/proactive-test/interrupt.e2e.mjs

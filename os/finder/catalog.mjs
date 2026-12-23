@@ -97,7 +97,8 @@ function numberDuplicates(entries,title){
 }
 function rooms(db,people,primaryOnly=false){
   const found=new Map(),main=new Set()
-  for(const row of db.all(`SELECT id,members,created_at,title,
+  // Primary-room history checks do not need conversation titles, including hidden ones.
+  for(const row of db.all(`SELECT id,members,created_at,${primaryOnly?'NULL':'title'} AS title,
       CASE WHEN json_type(CASE WHEN json_valid(settings) THEN settings END)='object' THEN
         json_extract(settings,'$.branchOf','$.quiet','$.sealAt','$.hidden','$.locked','$.archived','$.deleted','$.mode')
       END AS flags
@@ -251,7 +252,7 @@ function acrossRooms(db,channels,term,start){
 // Keep hidden action payloads out of excerpts, full-card reads and quotes.
 // Treat a truncated action at the end as private as well.
 export function displayed(source){
-  const control=/\[\[\s*(?:手機|手机|記帳|记账|查崗|查岗|代購|代购|美團|美团|工具|工作區|工作区)/gu
+  const control=/\[\[\s*(?:手機|手机|記帳|记账|付款|查崗|查岗|代購|代购|美團|美团|工具|工作區|工作区)/gu
   let text='',start=0,match
   while((match=control.exec(source))){
     text+=source.slice(start,match.index)

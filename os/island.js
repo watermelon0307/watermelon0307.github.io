@@ -165,6 +165,7 @@
     const O = OS();
     return built && enabled() && !!O && O.visible && !html.classList.contains("wos-boot") && !html.classList.contains("wos-legacy");
   }
+  const screenLocked = () => html.classList.contains("wos-locked");
   function visibleActs() {
     const O = OS(), cur2 = O ? O.current : "";
     const list = [];
@@ -172,6 +173,7 @@
       if (a.kind === "music" && (!musicHere() || (O && O.music && O.music.state.open))) continue;
       if (a.kind === "timer" && (!srcOn("timer") || cur2 === "Clock")) continue;
       if (a.kind === "call" && !srcOn("call")) continue;
+      if (a.kind === "music" && screenLocked()) continue;   // 鎖屏上只露來電、計時與麥克風燈
       if (a.kind === "media") continue;   // 小燈另外畫
       list.push(a);
     }
@@ -551,6 +553,7 @@
   // ---------- 提示 ----------
   function pushAlert(n) {
     if (!enabled() || n.kind === "msg" && window.YWPhoneAgent?.locked) return;
+    if (screenLocked() && !/^(timerdone|power)$/.test(n.kind)) return;   // 鎖屏上不露訊息內容（未讀還在聊天列表）
     n.id = n.id || n.kind + ":" + Date.now() + ":" + Math.random().toString(36).slice(2, 6);
     n.born = Date.now();
     if (n.key) {
@@ -721,7 +724,7 @@
     if (window.YWPhoneAgent?.locked || !m || !current() || !enabled() || !srcOn("msg") || m.sender === "user" || m.sender === "system") return;
     if (!/^(text|voice|image|sticker)$/.test(String(m.kind))) return;
     const meta = m.meta || {};
-    if (meta.visit) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段
+    if (meta.visit || meta.gcall) return;   // 串門（角色之間聊天）的每一句不跳通知，到聊天裡看整段；群通話裡的話你正在聽
     if (upd) { if (!subWait.has(m.id) || !meta.sub) return; clearTimeout(subWait.get(m.id)); subWait.delete(m.id); }
     else if (!late && !meta.sub && (m.kind === "text" || m.kind === "voice") && !subWait.has(m.id)) {
       // 僅核對這位發訊者的字幕偏好。字幕先到時，讓更新事件取代原文。
@@ -842,7 +845,7 @@
 
   // ---------- 麥克風／相機 ----------
   const media = new Set();
-  const NAMES = { Main: "聊天", Messages: "短信", Home: "主畫面", Music: "音樂", Moments: "朋友圈", NeonCity: "新霓市", Settings: "設定", Photos: "相簿", Notes: "備忘錄", Clock: "時鐘" };
+  const NAMES = { Main: "聊天", Messages: "短信", Home: "主畫面", Music: "音樂", Moments: "朋友圈", NeonCity: "新霓市", Settings: "設定", Photos: "相簿", Notes: "備忘錄", Clock: "時鐘", GroupCall: "群通話" };
   function wrapMedia(win, page) {
     try {
       const md = win && win.navigator && win.navigator.mediaDevices;
@@ -1041,6 +1044,11 @@
       hush();
       for (const timer of subWait.values()) clearTimeout(timer);
       subWait.clear();
+    });
+    window.addEventListener("wos:lock", (e) => {   // 鎖上的當下，正在跳或排隊中的訊息預覽一起收掉
+      if (retired) return;
+      if (e.detail?.on) { if (live) live.textContent = ""; expandedId = null; hush(); for (const timer of subWait.values()) clearTimeout(timer); subWait.clear(); }
+      render();
     });
     document.addEventListener("yw:owner-leaving",()=>{
       retired=true;

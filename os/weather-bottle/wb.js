@@ -52,15 +52,32 @@
       });
     return deps;
   }
+  // 有些瀏覽器連載入失敗的模組也會記住。只替失敗的那份換模組識別，
+  // # 後面的字串不會送上網，仍沿用原有的離線檔與版本檢查。
+  var missing = new Map(), loadError = null;
+  function part(name) {
+    var attempt = missing.get(name) || 0;
+    return import(BASE + name + (attempt ? '#wb-' + attempt : '')).catch(function (err) {
+      missing.set(name, attempt + 1);
+      throw err;
+    });
+  }
   function load3d() {
     if (w3p) return w3p;
-    w3p = import(BASE + 'wb-3d.js').then(function (m) {
-      W3 = m.default || window.WB3D;
+    loadError = null;
+    w3p = Promise.all([part('wb-3d.js'), part('../../vendor/three/three.min.js'),
+      part('wb-3d-glsl.js'), part('wb-3d-parts.js')]).then(function (mods) {
+      W3 = mods[0].initialize(mods[1], mods[2], mods[3]);
       W3.onLost(function () { all.forEach(function (b) { b.lost(); }); });
       return W3;
     });
-    w3p.catch(function () { w3p = null; });   // 沒載到（多半是斷線）：下次再要的時候重新載
+    w3p.catch(function (err) { loadError = err; w3p = null; });
     return w3p;
+  }
+  function thumbnailEngine() {
+    // 斷線時避免每款小圖各重送一次。主瓶重試後再一起補圖。
+    if (loadError) throw loadError;
+    return load3d();
   }
   /* 外觀商店的小圖：同一個 3D 引擎，一款畫一格就收掉。排隊畫、一格一款，不會卡住畫面；畫過的留著 */
   var thumbs = new Map(), thumbQ = Promise.resolve();
@@ -68,7 +85,7 @@
     var key = [o.skin, o.biome, (o.residents || []).join('+'), o.dark ? 1 : 0, o.look || 'clear', cv.width, cv.height].join('|');
     var put = function (src) { var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); x.drawImage(src, 0, 0); return true; };
     if (thumbs.has(key)) return Promise.resolve(put(thumbs.get(key)));
-    var run = thumbQ.then(ready).then(load3d).then(function () { return new Promise(function (r) { setTimeout(r, 16); }); }).then(function () {
+    var run = thumbQ.then(ready).then(thumbnailEngine).then(function () { return new Promise(function (r) { setTimeout(r, 16); }); }).then(function () {
       if (thumbs.has(key)) return put(thumbs.get(key));
       if (!cv.isConnected || document.hidden || parked || away) return false;
       var r = W3.create({ skin: o.skin, biome: o.biome, residents: o.residents, tier: 'eco', dark: !!o.dark }); if (!r) return false;
@@ -206,7 +223,9 @@
       var w = this.el.clientWidth, h = this.el.clientHeight; if (w < 4 || h < 4) return;
       var cap = W3.TIERS[this.tier].dpr, d = Math.min(window.devicePixelRatio || 1, cap), pw = Math.round(w * d), ph = Math.round(h * d);
       if (!force && pw === this.cv.width && ph === this.cv.height) return;
-      this.cv.width = pw; this.cv.height = ph; this.r.size(pw, ph);
+      if (this.cv.width !== pw) this.cv.width = pw;
+      if (this.cv.height !== ph) this.cv.height = ph;
+      this.r.size(pw, ph);
       this.gap = this.reduced ? 100 : !this.o.interactive && window.WarmthFluid?.policy.lowQuality ? 83 : W3.soft ? 200 : this.tier === 'high' && !this.o.maxTier ? 16 : 33;
       this.draw(0);
     },
@@ -452,6 +471,7 @@
       snapshot: function (maxW) {
         if (!b.r) throw new Error('not ready');   // 瓶子還沒畫出來：不存一張空白的
         b.draw(0);
+        if (!b.r) throw new Error('not ready');  // 這一格剛好失去顯示卡
         // 瓶子在畫布正中間；畫布比較寬的時候（App 裡的大瓶子）只留中間直立的那一塊，小圖裡的瓶子才不會縮得小小的
         var w = b.cv.width, h = b.cv.height, cw = Math.min(w, Math.round(h * 0.88)), k = Math.min(1, (maxW || 300) / cw), c = document.createElement('canvas'); c.width = Math.round(cw * k); c.height = Math.round(h * k);
         c.getContext('2d').drawImage(b.cv, Math.round((w - cw) / 2), 0, cw, h, 0, 0, c.width, c.height);

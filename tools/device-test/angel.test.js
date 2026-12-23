@@ -812,7 +812,7 @@ module.exports = async function (t) {
     D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, created_at) VALUES('px','c_a','post','別人的','ai','{}','public',?)", T0);
     D.db.run("INSERT INTO an_posts(id, author, kind, text, gen, basis, vis, expires_at, created_at) VALUES('pst','me','story','我的限時動態','user','{}','public',?,?)", T0 + 864e5, T0);
     let sp = A.space(D.db);
-    t.eq([sp.pins, sp.blocks.map((b) => b.id + ':' + b.on)], [[], ['favs:true', 'comms:true', 'events:true', 'recent:true']], '沒寫過：沒有置頂，四個區塊照預設順序都開著');
+    t.eq([sp.pins, sp.blocks.map((b) => b.id + ':' + b.on)], [[], ['works:true', 'favs:true', 'comms:true', 'events:true', 'recent:true']], '沒寫過：沒有置頂，五個區塊照預設順序都開著');
     t.eq(A.spaceView(D).pinned, [], '沒有置頂');
     let r = A.pinPost(D, { post: p[0] });
     t.ok(r.pinned && !r.error, '置頂第 1 則');
@@ -852,29 +852,66 @@ module.exports = async function (t) {
     t.ok(!r.error && A.space(D.db).pins.length === 1 && A.spaceView(D).pinsGone === 0, '「從置頂拿掉」：照畫面上看得到的存回去');
     // 區塊
     sp = A.space(D.db);
-    const want = [{ id: 'recent', on: true }, { id: 'favs', on: false }, { id: 'events', on: true }, { id: 'comms', on: true }];
+    const want = [{ id: 'works', on: true }, { id: 'recent', on: true }, { id: 'favs', on: false }, { id: 'events', on: true }, { id: 'comms', on: true }];
     t.ok(!A.setSpace(D, { rev: sp.rev, blocks: want }).error, '存區塊順序和開關');
     t.eq(A.space(D.db).blocks, want, '讀回來一樣');
     sp = A.space(D.db);
     const badB = (blocks, why) => t.eq(A.setSpace(D, { rev: sp.rev, blocks }).status, 400, why);
-    badB(want.slice(0, 3), '少一個區塊被拒');
+    badB(want.slice(0, 4), '少一個區塊被拒');
     badB(want.concat([{ id: 'favs', on: true }]), '重複的區塊被拒');
-    badB([{ id: 'posts', on: true }].concat(want.slice(1)), '不認得的區塊被拒');
+    badB([{ id: 'zzz', on: true }].concat(want.slice(1)), '不認得的區塊被拒');
     badB(want.map((b) => ({ id: b.id, on: 1 })), 'on 不是 true／false 被拒');
     t.eq(A.space(D.db).blocks, want, '被拒時沒有改');
     A.setSpace(D, { rev: sp.rev, bio: '只改簡介' });
     t.eq([A.space(D.db).blocks, A.space(D.db).pins.length], [want, 1], '改簡介不會動到置頂和區塊');
     A.sync(D);
     t.eq(A.space(D.db).pins.length, 1, '整理帳號（sync）不動置頂');
-    t.ok(Array.isArray(A.exportAll(D.db).space.pins) && A.exportAll(D.db).space.blocks.length === 4, '匯出帶置頂和區塊');
+    t.ok(Array.isArray(A.exportAll(D.db).space.pins) && A.exportAll(D.db).space.blocks.length === 5, '匯出帶置頂和區塊');
     // 讀取補預設：舊版存的（沒有 pins／blocks）、壞掉的
     const raw = D.db.getSetting('an:space', {});
     D.db.setSetting('an:space', Object.assign({}, raw, { pins: ['ok_1', 5, 'ok_1', '<x>', 'a', 'b', 'c'], blocks: [{ id: 'comms', on: false }, { id: 'zzz' }] }));
     sp = A.space(D.db);
-    t.eq([sp.pins, sp.blocks], [['ok_1', 'a', 'b'], [{ id: 'comms', on: false }, { id: 'favs', on: true }, { id: 'events', on: true }, { id: 'recent', on: true }]], '壞掉的欄位讀取時整理（沒寫過的區塊補在最後、開著）');
+    t.eq([sp.pins, sp.blocks], [['ok_1', 'a', 'b'], [{ id: 'comms', on: false }, { id: 'works', on: true }, { id: 'favs', on: true }, { id: 'events', on: true }, { id: 'recent', on: true }]], '壞掉的欄位讀取時整理（沒寫過的區塊補在最後、開著）');
     A.rollbackSpace(D.db);
     t.eq([D.db.getSetting('an:space', null), A.space(D.db).pins], [null, []], '回滾我的空間：置頂、區塊一起拿掉（貼文本身都還在）');
     t.ok(cnt(D.db, "SELECT COUNT(*) n FROM an_posts WHERE author = 'me'") >= 5, '貼文沒有被回滾刪掉');
+  }
+
+  t.section('我的空間：作品集只記代號、順序和誰看得到；最多 12 件；預設只有自己；預覽照同一套 visFor；不進提示詞');
+  {
+    const D = mkD();
+    A.sync(D); A.follow(D, 'c_b', false);
+    let sp = A.space(D.db);
+    t.eq([sp.works, A.spaceView(D).limits.works], [{ vis: 'private', items: [] }, 12], '沒寫過：空的、只有自己');
+    const items = [{ k: 'photo', id: 'p1' }, { k: 'paint', id: 'w1' }, { k: 'note', id: 'n1' }, { k: 'app', id: 'app1' }];
+    t.ok(!A.setSpace(D, { rev: sp.rev, works: { items } }).error, '存四種');
+    t.eq(A.space(D.db).works, { vis: 'private', items }, '順序照存、範圍還是只有自己');
+    const pv = (as) => A.spacePreview(D, { as }).works;
+    t.eq([pv('public'), pv('friends')], [{ on: true, vis: 'private', items: [], hidden: 4 }, { on: true, vis: 'private', items: [], hidden: 4 }], '只有自己：訪客、熟人都拿不到代號，只說 4 件');
+    sp = A.space(D.db);
+    A.setSpace(D, { rev: sp.rev, works: { vis: 'friends' } });
+    t.eq([A.space(D.db).works.items.length, pv('public').items.length, pv('friends').items.length, pv('c_a').items.length, pv('c_b').items.length], [4, 0, 4, 4, 0], '熟人：互相追蹤的看得到，其他看不到；只改範圍不動作品');
+    A.block(D, 'c_a', 'block');
+    t.eq(pv('c_a').items, [], '封鎖的看不到');
+    A.block(D, 'c_a', 'none');
+    sp = A.space(D.db);
+    A.setSpace(D, { rev: sp.rev, blocks: sp.blocks.map((b) => ({ id: b.id, on: b.id !== 'works' })) });
+    t.eq([pv('friends').on, pv('friends').items, A.space(D.db).works.items.length], [false, [], 4], '關掉區塊：預覽不給，作品還在');
+    sp = A.space(D.db);
+    const bad = (works, why) => t.eq(A.setSpace(D, { rev: sp.rev, works }).status, 400, why);
+    bad({ items: Array.from({ length: 13 }, (_, i) => ({ k: 'photo', id: 'x' + i })) }, '13 件被拒');
+    bad({ items: [items[0], items[0]] }, '重複被拒');
+    bad({ items: [{ k: 'chat', id: 'x' }] }, '不認得的種類被拒');
+    bad({ items: [{ k: 'photo', id: '<img>' }] }, '代號格式不對被拒');
+    bad({ vis: 'all' }, '不認得的範圍被拒');
+    bad([], '格式不對被拒');
+    t.eq(A.setSpace(D, { rev: sp.rev - 1, works: { items: [] } }).status, 409, '別處改過：409');
+    A.setSpace(D, { rev: sp.rev, bio: '改簡介' });
+    t.eq(A.space(D.db).works.items, items, '改別的欄位不動作品集');
+    t.ok(!JSON.stringify(A.ctxFor(D, 'c_a') || '').includes('app1'), '和角色聊天時不帶作品集');
+    t.eq(A.exportAll(D.db).space.works.items.length, 4, '匯出帶得到');
+    A.rollbackSpace(D.db);
+    t.eq(A.space(D.db).works.items, [], '回滾一起清掉');
   }
 
   t.section('我的空間：最近互動只列 AI 帳號真的按讚和留言；沒有紀錄就是空的；收藏、社群、活動區塊');

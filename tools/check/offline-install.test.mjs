@@ -77,11 +77,11 @@ const playFiles=[play,'os/play/app.mjs','os/play/session.mjs','os/play/views.mjs
   'os/play/game.mjs','os/play/kitchen.mjs','os/play/kitchen-view.mjs','os/play/strings.mjs','os/play/styles.css','os/play/valley.svg','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive];
 const museumFiles=["os/Memory.html","os/memory.css","os/memory-tidy.css","os/skin/Memory.css","os/memory.js","os/memory-shore.js","os/image-memory.js","os/memory-eyes.js","os/memory-vec.js","os/memory-tidy.js","os/memory-3d.js","os/memory-3d-lite.js"],museum=museumFiles[0];
 const linkApp='os/Link.html',linkClient=[linkApp,'os/link.css','os/link.js','os/link-call.js','os/link-media.js','os/link-together.js','os/link-practice-panel.mjs','os/link-practice.mjs','os/link-plans-panel.mjs','os/link-plans.mjs','os/link-agenda-panel.mjs','os/link-agenda.mjs','os/link-correction.mjs','os/link-correction-panel.mjs','os/link-book.mjs','os/link-book-panel.mjs','os/link-profile-review.mjs','os/finder/link.mjs','os/finder/link-panel.mjs','vendor/qrcode-generator/qrcode.js','os/shared/private-model.mjs'];
-const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/finder/group.mjs','os/skin/Group.css'];
+const groups='os/Group.html', groupFiles=[groups,'os/group.css','os/group.js','os/group-info.js','os/group-call-card.js','os/finder/group.mjs','os/skin/Group.css'];
 const air='os/Air.html', sharedAudio='os/shared/voice.mjs';
 const radioFiles=[air,'os/air/app.mjs','os/air/styles.css','os/air/dusk.svg','os/air/music.mjs','os/air/program.mjs',
   'os/air/script.mjs','os/air/poll.mjs','os/air/audition.mjs','os/air/replay.mjs','os/air/bookmarks.mjs', 'os/air/questions.mjs','os/air/session.mjs','os/air/strings.mjs','os/air/views.mjs','os/air/program-file.mjs','os/shared/markup.mjs','os/shared/uuid.mjs',sharedLive,sharedAudio,'os/stage/cast.mjs'];
-const table='os/Table.html',trpg='os/TrpgClub.html',documents='os/Files.html';
+const table='os/Table.html',trpg='os/TrpgClub.html',documents='os/Files.html',github='os/GitHub.html';
 const music='os/OST.html';
 const audioFiles=[music,'os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
 const shortcuts='os/Shortcuts.html';
@@ -89,7 +89,7 @@ const shortcutFiles=[shortcuts,'os/shortcuts-page.js','os/shortcuts.css','os/ski
 const weather='os/weather-bottle/wb-core.js';
 const bottle=['os/weather-bottle/wb.js',weather,'os/weather-bottle/wb-shapes.js'];
 const dedicated=[workspace,'os/workspace.js','os/workspace.css','os/skin/Workspace.css'];
-const routine='os/Schedule.html',life='os/LifeFile.html',memfile='os/MemFile.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html',nocturne='os/Nocturne.html',read='os/Read.html';
+const routine='os/Schedule.html',life='os/LifeFile.html',memfile='os/MemFile.html',groupCall='os/GroupCall.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html',nocturne='os/Nocturne.html',read='os/Read.html';
 const chatFiles=[
   ['os/chat-tidy.js','os/chat-tidy.css'],
   ['os/chat-travel.js','os/travel-steps.js'],
@@ -105,7 +105,7 @@ const chatFiles=[
 ];
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const retained={
-  'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-text-outage':[],'picker-notes-outage':[],'notebook-outage':[],
+  'picker-markup-outage':[],'picker-sheet-outage':[],'picker-merge-outage':[],'picker-text-outage':[],'picker-memory-outage':[],'picker-notes-outage':[],'notebook-outage':[],
   designer:[designer],art:[art],skin:[skin],'all-art':[art,skin,designer],
   'art-outage':[art],'skin-outage':[skin],'css-outage':[designer],'editor-outage':[designer],
   music:[music],'music-outage':[music],'music-style-outage':[music],
@@ -139,7 +139,7 @@ const retained={
   'link-book':[linkApp],'link-topics':[linkApp],'link-profile':[linkApp],'link-finder':[linkApp],'link-finder-panel':[linkApp],
   groups:[groups],'groups-script':[groups],'groups-style':[groups],'groups-info':[groups],'groups-finder':[groups],'groups-skin':[groups],'groups-vn':[groups],
   air:[air],'air-with-table':[air,table,stage],'air-outage':[air],'air-voice-outage':[trpg],'air-cast-outage':[air],
-  table:[table],trpg:[trpg],documents:[documents],both:[trpg,table,workspace,documents],
+  table:[table],trpg:[trpg],documents:[documents],github:[github],both:[trpg,table,workspace,documents],
   'table-outage':[trpg],'shared-outage':[table],'documents-outage':[workspace],'files-core-outage':[],
   'finder-outage':[],'finder-ui-outage':[],
   workspace:[workspace],'workspace-shell':[workspace],'workspace-outage':[workspace],
@@ -157,7 +157,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
-  'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-text-outage':'yw-cloud-text.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
+  'picker-markup-outage':'os/shared/markup.mjs','picker-sheet-outage':'yw-cloud-choice.mjs','picker-merge-outage':'yw-cloud-merge.mjs','picker-text-outage':'yw-cloud-text.mjs','picker-memory-outage':'yw-cloud-memory.mjs','picker-notes-outage':'yw-cloud-notes.mjs','notebook-outage':'os/notes/book.mjs',
   'story-outage':'os/stage/picture.mjs','stage-outage':'os/stage/app.mjs','wardrobe-outage':'os/wardrobe.js?v=20261221looks','stage-core-outage':'yw-stage.js',
   'viewer-outage':'os/avatar-stage.js?v=20261221role',
   'art-outage':'theme-studio/boards.mjs','skin-outage':'theme-studio/persistence.mjs',
@@ -214,7 +214,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js','ocr-outage':'os/ocr.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['museum','groups','link','school','course','casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','coast','company','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['museum','groups','link','school','course','casebook','casebook-all','knowledge','knowledge-files','isles','isles-3d','isles-score','isles-all','sdk','sdk-lab','sdk-run','quill','quill-workshop','festival','festival-troupe','voyage','coast','company','cottage','play','play-together','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','theater','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -366,6 +366,7 @@ function fixture(mode,crypto,source=src){
       }
       if(entries.has(voyage))entries.add(dream);
       if(entries.has(workspace)||entries.has(documents)){entries.add(workspace);entries.add(documents);}
+      if(entries.has(github))entries.add(documents);   // 看完改動會到虛擬檔案，工作空間不必一起裝
       // A previously used social app also needs its workspace receipt.
       // This alone must not install the optional Files app.
       if(entries.has(angel))entries.add(workspace);
@@ -406,14 +407,14 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     // The shared escaping helper is also a direct dependency of the cloud
     // selection dialog. No other optional view or renderer should warm.
     const pickerHelper='os/shared/markup.mjs';
-    for(const path of [pickerHelper,'yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
+    for(const path of [pickerHelper,'yw-cloud-choice.mjs','yw-cloud-merge.mjs','yw-cloud-text.mjs','yw-cloud-memory.mjs','yw-cloud-notes.mjs','os/notes/book.mjs','yw-cloud-save.js','yw-files.js']){
       assert.ok(WARM_LIST.includes(scope+path)&&REOPEN.includes(scope+path),'cloud picker requires '+path);
     }
     const usedNotes=APP_REOPEN.find(b=>b[0]===notes);
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,memfile,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,trips,cottage,street,company,table,trpg,documents,stage,theater,avatar,viewer,art,skin,designer,widgets,flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[museum,groups,linkApp,academy,...lessons,casebook,knowledge,isles,isles3d,islesMusic,...sdkEntries,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,play,quill,festival,voyage,trips,cottage,street,company,table,trpg,documents,github,stage,theater,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -487,6 +488,8 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
         assert.ok(group.includes(path),entry+' needs '+path);
       for (const engine of [...render2D,...render3D])assert.ok(!group.includes(engine),'no unused engines');
     }
+    for(const path of [github,'os/github.mjs','os/github-api.js','os/github-files.mjs','os/github.css','os/mcp-vault.js',documents,'os/files.mjs','os/work-files.js'])
+      assert.ok(APP_REOPEN.find(b=>b[0]===github).includes(path),'GitHub page missing '+path);
     for(const entry of [table,trpg,workspace,documents]){
       const app=APP_REOPEN.find(b=>b[0]===entry);
       const files=[...dedicated,documents,'os/files.mjs','os/files.css','os/shared/markup.mjs','os/shared/uuid.mjs'];

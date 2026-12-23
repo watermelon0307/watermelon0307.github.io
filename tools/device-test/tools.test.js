@@ -7,7 +7,7 @@ module.exports = async function (t) {
   const L = require(path.join(t.root, 'yw-phone-tools.js'));
   const SPEC = ['device.getInfo', 'device.getBattery', 'app.open', 'app.openPage', 'screen.analyze', 'screen.translate', 'screen.explain',
     'media.play', 'media.pause', 'media.next', 'media.previous', 'media.setVolume', 'system.vibrate', 'system.openSettings', 'system.flashlight',
-    'alarm.create', 'timer.start', 'calendar.create', 'notification.create', 'navigation.open', 'camera.open', 'file.select', 'photo.select', 'message.draft', 'task.stop'];
+    'alarm.create', 'timer.start', 'calendar.create', 'notification.create', 'navigation.open', 'camera.open', 'file.select', 'photo.select', 'message.draft', 'location.get', 'weather.here', 'task.stop'];
   const mk = (o = {}, extra = {}) => {
     const env = t.env(o);
     t.boot(env, o.adapters || []);
@@ -236,6 +236,34 @@ module.exports = async function (t) {
     await P('media.pause'); const again = await P('media.pause');
     t.eq([again.ok, T.task.state], [false, 'stopped'], '同一個動作失敗兩次就停');
     t.ok(/到這裡為止/.test(sent[sent.length - 1].body.text), '告訴模型不要再試');
+  }
+
+  t.section('定位、當地天氣：每次都先問，紀錄裡沒有城市也沒有座標');
+  {
+    const asked = [], calls = [], sent = [];
+    const here = { canLocate: () => true, locateFor: async (by) => { calls.push(['loc', by]); return { ok: true, code: 'ok', text: '妳現在在「家」，台北附近（只是大概，沒有給座標）', log: '拿了一次大概的位置，座標沒有留下', verified: true }; }, weatherFor: async (by) => { calls.push(['wx', by]); return { ok: false, code: 'denied', text: '沒有允許定位，所以沒有拿到位置' }; } };
+    const { T } = mk({ ua: 'androidXiaomi' }, { YWPerceptCollect: here, __feedback: async (conv, body) => { sent.push(body); return true; } });
+    t.eq(mk({ ua: 'iphone' }).T.status('location.get').state, 'no', '沒有接上感知就不能說可以定位');
+    T.setTool('location.get', 'auto'); T.setTool('weather.here', 'auto');
+    t.eq([T.setting('location.get'), T.setting('weather.here')], ['ask', 'ask'], '設成自動也一樣每次問');
+    t.ok(T.noteLines().some((x) => /當地天氣/.test(x)) && T.noteLines().some((x) => /\[\[手機 定位\]\]/.test(x)), '清單裡有');
+    let yes = false;
+    const go = (mark) => T.propose(Object.assign({ by: 'c1', byName: '小雨', conv: 'v1', authorized: true, ui: { confirm: (o) => { asked.push(o.line); return Promise.resolve(yes); } } }, T.fromMark(mark, '', {})));
+    const r1 = await go('定位');
+    t.eq([r1.code, calls.length, asked.length], ['declined', 0, 1], '她說不用：完全沒有拿位置');
+    t.ok(/不留座標/.test(asked[0]), '確認卡寫清楚不留座標');
+    t.ok(!/記下的地方/.test(T.status('location.get').reason), '沒開放常去的地方：只說會知道城市');
+    here.sharesPlace = () => true;
+    t.ok(/記下的地方.*離家/.test(T.status('location.get').reason), '有開放：同意前就說清楚還會知道什麼');
+    yes = true;
+    const r2 = await go('定位');
+    t.eq([r2.ok, calls[0]], [true, ['loc', 'c1']], '同意了才拿一次');
+    t.ok(/台北附近/.test(sent[sent.length - 1].text), 'TA 知道城市');
+    t.ok(T.log.every((x) => !/台北|「家」|\d+\.\d/.test(x.text)), '操作紀錄裡沒有城市、地點或座標');
+    const r3 = await go('當地天氣');
+    t.eq([r3.ok, r3.code], [false, 'denied'], '系統不給位置就照實說');
+    T.setTool('location.get', 'off');
+    t.ok(!T.noteLines().some((x) => /手機 定位/.test(x)), '關掉就不列');
   }
 
   t.section('行事曆檔、給模型的清單');

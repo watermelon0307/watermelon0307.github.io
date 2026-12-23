@@ -212,3 +212,19 @@ textarea.py-in { height: auto; min-height: 76px; padding: 10px 14px; resize: non
 .py-img img { width: 84px; height: 84px; object-fit: cover; border-radius: 12px; box-shadow: 0 0 0 1px var(--line); }
 .py-link { font-size: 13.5px; font-weight: 700; color: var(--gold); cursor: pointer; padding: 8px 0; }
 .py-sh span button { font-size: 13px; font-weight: 700; color: var(--gold); margin-left: 8px; }
+
+/* 夜間：同一組變數換成深色；卡面本身不變 */
+html.wk-night #pyroot {
+  --ink: #ECEFF5; --sub: #B4BCCB; --dim: #939CAE; --line: rgba(255, 255, 255, .1); --card: rgba(255, 255, 255, .065); --solid: #39404F; --well: rgba(255, 255, 255, .08);
+  --gold: #D3B67F; --gold-soft: rgba(211, 182, 127, .16); --in: #74CDA6; --out: #F0958C; --btn: #E9DCC1; --btn-ink: #22242C; color-scheme: dark;
+  background: radial-gradient(80% 40% at 85% 0%, rgba(150, 120, 74, .26), transparent 70%), radial-gradient(70% 40% at 0% 100%, rgba(64, 88, 124, .34), transparent 70%), linear-gradient(180deg, #161A23, #12151D);
+}
+html.wk-night #pyroot :is(.py-ic, .py-box, .py-act, .py-list) { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+html.wk-night #pyroot .py-alert { background: linear-gradient(135deg, #40282A, #35232A); }
+html.wk-night #pyroot .py-alert.bill { background: linear-gradient(135deg, #22332C, #1D2B29); }
+html.wk-night #pyroot .py-tabs { background: rgba(32, 37, 48, .88); box-shadow: 0 16px 32px -20px #000, inset 0 0 0 1px rgba(255, 255, 255, .1); }
+html.wk-night #pyroot .py-tabs button[aria-selected="true"] { background: rgba(211, 182, 127, .18); }
+html.wk-night #pyroot .py-sheet { background: #1B1F29; }
+html.wk-night #pyroot .py-grab { background: rgba(255, 255, 255, .2); }
+html.wk-night #pyroot .py-btn.red { color: #fff; }
+html.wk-night #pyroot .py-sacts .go.red { color: #fff; }

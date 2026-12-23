@@ -24,7 +24,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","Group","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","Casebook","CatPanic","ChessClub","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","Isles","Knowledge","Ledger","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Play","Proactive","Quill","Read","RoundTable","Schedule","Scripts","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","Theater","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Voyage","Wander","Watch","Weather","Werewolf","Widgets","Workspace","World","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -54,6 +54,7 @@
   // 試唱實驗（唱歌第三階段 Phase 0）：不放主畫面，從網址 ?singlab 或語音設定進來
   NAMES.SingLab = "試唱實驗";
   NAMES.WorldBook = "世界書";
+  NAMES.LockScreen = "鎖屏";   // 設定 › 這台裝置與資料 › 鎖屏（os/LockScreen.html）
   NAMES.Atlas = "主題地圖";
   NAMES.Manor = "餘溫宅邸";
   NAMES.Wander = "平行漫遊";   // 平行漫遊 WANDER（os/Wander.html）：3D 微縮城市＋角色自主旅行
@@ -62,6 +63,7 @@
   NAMES.Help = "使用指南與幫助";   // 使用指南與幫助（os/Help.html）：新手教學（yw-tutorial.js）的章節、清單、搜尋、小幫手、獎勵紀錄
   NAMES.Universe = "事件簿與權限";
   NAMES.Files = "虛擬檔案";
+  NAMES.GitHub = "GitHub 倉庫";   // os/GitHub.html：看倉庫、勾選帶進虛擬檔案、看差異後由使用者自己推回去
   NAMES.Widgets = "桌面小組件";
   NAMES.Workspace = "工作空間";   // 個人工作空間（os/Workspace.html）：今天、待辦、TA 的提醒、日記、心情、釘選、檔案索引、布局，都讀既有資料
   NAMES.Guide = "新手引導";   // 新手引導（os/Guide.html）：一步一步介紹功能、虹幣與儲值；第一次登入的歡迎卡與設定 › 幫助與關於會連過去
@@ -73,6 +75,7 @@
   NAMES.Theater = "小劇場";   // 小劇場（os/Theater.html）：照角色和你們的聊天寫番外短篇；存在 localStorage 的 warmth.theater.v1，後端 /api/theater/gate＋/api/ai/design
   NAMES.TaPhone = "TA 的手機";   // TA 的手機（os/TaPhone.html）：從聊天室資料卡進來，看角色手機裡的日程、聊天、相簿、軌跡；後端 /api/characters/:id/phone*
   NAMES.Nocturne = "琴譜";   // 琴譜（os/Nocturne.html）：TA 寫的鋼琴小品；譜與琴聲 os/nocturne.js、五線譜 os/nocturne-staff.js，收藏在 localStorage 的 warmth.nocturnes.v1
+  NAMES.GroupCall = "群通話";   // 群通話（os/GroupCall.html）：從群聊右上角進來；話輪 os/group-call.mjs，台詞留在同一份群聊紀錄
   NAMES.MemFile = "記憶檔案";   // 記憶檔案（os/MemFile.html）：使用者寫給角色看的檔案，也在這裡把過去的聊天整理成記憶；後端 /api/memfile（yw-memfile.js）
   NAMES.LifeFile = "生命檔案";   // 角色生命檔案（os/LifeFile.html）：人生故事、成長、經歷、興趣與目標、夢；從聊天室資料卡、角色搜尋、記憶館進來；後端 GET /api/characters/:id/life（只讀）
   NAMES.Alts = "TA 的小號";   // TA 的小號（os/Alts.html）：角色的分身帳號（朋友圈、論壇出沒、「我知道是你」）；資料 os/char-alts.js（localStorage warmth.charalts）
@@ -170,6 +173,63 @@
     el.classList.add("out");
     setTimeout(() => el.remove(), 520);
   }
+
+  // ---------- 鎖屏（os/lock-screen.js；在設定 › 這台裝置與資料 › 鎖屏打開） ----------
+  // 預設關閉：沒開的人這裡只讀一次 localStorage，不載任何檔案。開著時先蓋住畫面（html.wos-locked，樣式在 warmth-os.css）再載鎖屏；
+  // 只有「剛剛還開著的這一頁重新整理」（換身分、更新版本也是）而且沒超過離開時間才不鎖
+  const screenLock = (() => {
+    const json = (k) => { try { const o = JSON.parse(localStorage.getItem("warmth.local.screenlock." + k) || "null"); return o && typeof o === "object" ? o : null; } catch { return null; } };
+    const good = (x) => !!(x && x.s && x.h);
+    const armed = () => { const r = json("v1"); return r && r.on === true && (good(r.pat) || good(r.pin)) ? r : null; };
+    let loading = null, fails = 0, introLater = false;
+    function stay(r) {
+      const seen = +(json("st") || {}).seen || 0, gone = Date.now() - seen, away = +r.away;
+      if (!seen || gone < 0) return false;
+      let open = false, again = false;
+      try { open = sessionStorage.getItem("warmth.lock.open") === "1"; } catch { /* 略過 */ }
+      try { again = performance.getEntriesByType("navigation")[0].type === "reload"; } catch { /* 略過 */ }
+      return (open && (away < 0 || gone < away * 60000)) || (again && gone < 15000);
+    }
+    const put = (tag, at) => new Promise((ok, no) => { const n = Object.assign(document.createElement(tag), at); n.onload = ok; n.onerror = () => { n.remove(); no(new Error(at.src || at.href)); }; document.head.appendChild(n); });
+    function load() {
+      if (window.WarmthLock?.shell) return Promise.resolve(window.WarmthLock);
+      return loading || (loading = Promise.all([put("link", { rel: "stylesheet", href: OS_BASE + "lock-screen.css" }), window.WarmthLock || put("script", { src: OS_BASE + "lock-screen.js" })])
+        .then(() => { window.WarmthLock.start(); document.getElementById("wos-lockfail")?.remove(); return window.WarmthLock; }, (e) => { loading = null; throw e; }));
+    }
+    /** 鎖屏的檔案載不到：說清楚、可以重試；一直載不到就讓人進去（這一層只是遮住畫面，不能反過來把人關在外面） */
+    function failed() {
+      fails++;
+      const draw = () => {
+        document.getElementById("wos-lockfail")?.remove();
+        const box = document.createElement("div"); box.id = "wos-lockfail"; box.setAttribute("role", "alert");
+        const line = (c, s) => { const p = document.createElement("p"); p.className = c; p.textContent = s; box.appendChild(p); };
+        line("t", "鎖屏沒有載入"); line("s", fails > 1 ? "還是載不到。可以先進去，資料都在；下次打開會再鎖上。" : "可能是網路不好。再試一次通常就好，你的資料都還在。");
+        const row = document.createElement("div"); row.className = "r";
+        const btn = (s, go, f) => { const b = document.createElement("button"); b.type = "button"; b.textContent = s; if (go) b.className = "go"; b.addEventListener("click", f); row.appendChild(b); };
+        if (fails > 1) btn("先進去", false, () => { box.remove(); html.classList.remove("wos-locked"); intro(); });
+        btn("再試一次", true, () => { box.remove(); load().catch(failed); });
+        box.appendChild(row); document.body.appendChild(box);
+      };
+      if (document.body) draw(); else document.addEventListener("DOMContentLoaded", draw, { once: true });
+    }
+    /** 開場等解鎖之後才播（不然會在鎖屏底下播完，誰也沒看到） */
+    function intro() {
+      if (!introLater) return; introLater = false;
+      const h = wins[0];
+      if (!h || wins.length !== 1 || dreamFront || !visible || !introDue()) return;
+      dropDream(); h.el.classList.add("wos-held"); makeDream(true);
+    }
+    window.addEventListener("wos:lock", (e) => { if (e.detail && !e.detail.locked) intro(); });
+    const r = armed();
+    if (r) { if (!stay(r)) html.classList.add("wos-locked"); load().catch(failed); }
+    return {
+      get on() { return !!armed(); },
+      get locked() { return html.classList.contains("wos-locked"); },
+      load,
+      now: () => load().then((L) => L.shell.engage()),
+      holdIntro() { if (!html.classList.contains("wos-locked")) return false; introLater = true; return true; },
+    };
+  })();
 
   // ---------- 載入太久：「載入中」超過 STUCK_MS 還沒好，說清楚卡在哪一步，給兩個出口 ----------
   // 以前只有外殼本身沒載到時才有「重新整理」（index.html 開頭），外殼載到了、但主程式或主畫面卡住時會一直停在遮罩
@@ -417,7 +477,7 @@
       if (!betaDue() || ++tries > 480) return;   // 最多看 20 分鐘；下次打開再說
       let busyNow = !visible || !booted || html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") || dreamFront || html.classList.contains("wos-dreaming") ||
         wins.length !== 1 || !(wins[0] && wins[0].ready) || busy > 0 || instSheet || instCard || CALL_RE.test(location.hash) || document.hidden ||
-        !!document.querySelector("#ywn, #wos-stuck, #ywlock, .yid-gate, .wos-opening.front") || !!(window.YWTutorial && window.YWTutorial.running);   // 新手教學正在跑：歡迎卡會蓋住提示卡，等教學停了再說
+        !!document.querySelector("#ywn, #wos-stuck, #wos-lockfail, #ywlock, .yid-gate, .wos-opening.front") || !!(window.YWTutorial && window.YWTutorial.running);   // 新手教學正在跑：歡迎卡會蓋住提示卡，等教學停了再說
       if (!busyNow) { try { const id = window.YowenID, se = id && id.session ? id.session() : null; if (id && !(se && se.id)) busyNow = true; } catch { busyNow = true; } }   // 還沒登入
       if (busyNow) { betaClear = 0; betaT = setTimeout(tryBeta, 2500); return; }
       if (!betaClear) betaClear = Date.now();
@@ -3029,6 +3089,7 @@
     if (busy) { interrupt(() => nav(url, opts)); return true; }
     if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "MemFile") into = new URL(url, OS_BASE).hash;
     if (page === "Store" && /#(?:usage|wallet-chat-bill)$/.test(url)) into = new URL(url, OS_BASE).hash;
+    if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
       u.pathname = u.pathname.replace(/[^/]*$/, pageFile(to));
@@ -3351,7 +3412,7 @@
       const hp = homeName(), h = makeWin(hp, urlOf(hp), true);
       applySkin();
       // 這個分頁第一次打開：開場在最上面播（手機主畫面先藏著），平板之後留著當背景
-      const due = introDue();
+      const due = introDue() && !screenLock.holdIntro();
       if (due) h.el.classList.add("wos-held");
       else if (introAutoOff() || introLite()) { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } }   // 之後才載的桌布場景不要自己播起開場
       wins.push(h);
@@ -4518,6 +4579,8 @@
       w.ready = false;
       w.el.classList.remove("ready");
     },
+    /** 鎖屏：on（有沒有開）、locked、load()（設定頁剛打開時載進來）、now()（現在鎖上） */
+    screenLock,
     toast(msg) { try { topWin()?.WOS?.toast(msg); } catch { /* 略過 */ } },
     /** 「加入主畫面」說明（設定裡的按鈕呼叫）；installed＝現在是不是從主畫面打開的 */
     installGuide() { installGuide(); },

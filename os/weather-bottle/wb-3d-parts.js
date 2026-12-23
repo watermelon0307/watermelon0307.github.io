@@ -1,9 +1,13 @@
 /* WEATHER BOTTLE｜天氣瓶 — 瓶子裡的小世界與瓶外的配件，全部用程式搭出來（os/weather-bottle/wb-3d-parts.js，ES module）
    沒有下載任何模型：地形、樹、草、花、小屋、兔子、小熊、微縮城市、雲，還有軟木塞、麻繩吊牌、水晶瓶塞、小熊蓋、風鈴的短冊、沙漏的架子。
    每個零件是一個幾何體，頂點上帶顏色（aCol）與三個數字（aFx：夜裡發光、隨風擺動、會不會積雪），最後併成少數幾個網格，一次畫完。 */
-import * as T from '../../vendor/three/three.min.js';
-
-const M4 = new T.Matrix4(), Q = new T.Quaternion(), E = new T.Euler(), P3 = new T.Vector3(), S3 = new T.Vector3();
+let T, M4, Q, E, P3, S3;
+export function initialize(three) {
+  if (T === three) return;
+  T = three;
+  M4 = new T.Matrix4(); Q = new T.Quaternion(); E = new T.Euler();
+  P3 = new T.Vector3(); S3 = new T.Vector3();
+}
 export function rgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; }
 export function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function h2(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }

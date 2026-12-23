@@ -398,6 +398,7 @@
       } catch (e) { /* 略過 */ }
       try { TOP.indexedDB.deleteDatabase('anima'); } catch (e) { /* 略過 */ }
       try { TOP.indexedDB.deleteDatabase('warmth-chat-video'); } catch (e) { /* 略過 */ }   // 聊天裡傳過的影片本體（chat-pics.js）
+      try { TOP.WMCPVault.wipe(); } catch (e) { /* 略過 */ }   // 萬物互聯的金鑰與 GitHub Token（mcp-vault.js）
       try { TOP.indexedDB.deleteDatabase('warmth-look-slots'); } catch (e) { /* 略過 */ }   // 外觀方案裡的照片（look-slots.js）
     });
   }

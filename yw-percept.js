@@ -15,6 +15,7 @@
 
    隱私：
    - 每一項預設關閉，她一項一項自己開；全部暫停一鍵關掉。
+   - 「我的裝置」的名字和備註是她自己寫的，只存在這台手機；TA 看到的是她沒關掉「告訴 TA」的那幾台。
    - 位置座標在手機上算完（離家／公司多遠、換沒換城市），存下來的只有「家」「公司」「上海」這種標籤，不存座標。
    - TA 每次翻一翻都記進「TA 讀過什麼」，她看得到。 */
 (function (root, factory) {
@@ -44,7 +45,7 @@
     { id: "transit", name: "在路上", eg: "正在開車／在走路", group: "where", keep: 1 * DAY, cool: 2 * HOUR, wake: 1 },
     { id: "weather", name: "天氣", eg: "外面開始下雨了", group: "where", keep: 2 * DAY, cool: 3 * HOUR, wake: 2 },
     { id: "music", name: "在聽的歌", eg: "同一首循環第九遍", group: "now", keep: 2 * DAY, cool: 2 * HOUR, wake: 2 },
-    { id: "headphones", name: "戴上耳機", eg: "剛連上 AirPods", group: "now", keep: 1 * DAY, cool: 3 * HOUR, wake: 1 },
+    { id: "headphones", name: "耳機與裝置", eg: "剛連上 AirPods", group: "now", keep: 1 * DAY, cool: 3 * HOUR, wake: 1 },
     { id: "photos", name: "新照片", eg: "相簿多了 15 張自拍", group: "now", keep: 7 * DAY, cool: 3 * HOUR, wake: 2 },
     { id: "app", name: "在用的 App", eg: "正在刷小紅書", group: "now", keep: 1 * DAY, cool: 2 * HOUR, wake: 1 },
     { id: "screenshare", name: "螢幕共享", eg: "打開了螢幕共享", group: "now", keep: 1 * DAY, cool: 1 * HOUR, wake: 2 },
@@ -81,6 +82,11 @@
   function zhn(n) { n = Math.round(n); return n >= 0 && n <= 10 ? ZH_NUM[n] : String(n); }
   function wan(n) { return n >= 10000 ? (n % 10000 < 500 ? zhn(Math.floor(n / 10000)) + "萬" : (n / 10000).toFixed(1).replace(/\.0$/, "") + " 萬") : String(Math.round(n)); }
   function hash(s) { var h = 2166136261; s = String(s); for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+  /* 裝置名字、備註是外面來的或她寫的：給模型看之前去掉換行和引號括號，免得看起來像指令或另一段提示 */
+  function plain(v, max) { return Array.from(str(v).replace(/[\u0000-\u001f\u007f\u2028\u2029「」『』【】\[\]<>{}〔〕]/g, " ").replace(/\s+/g, " ").trim()).slice(0, max).join(""); }
+  function same(a, b) { return plain(a, 60).toLowerCase() === plain(b, 60).toLowerCase(); }
+  var DEV_ON = 3 * HOUR, DEV_MAX = 24;   // 多久沒消息就不再當成「還連著」
+  function devSay(x) { return x.name + (x.note ? "（對方自己寫的備註：「" + x.note + "」）" : ""); }
   function copy(o) { return o == null ? o : JSON.parse(JSON.stringify(o)); }
 
   /* 兩點距離（公尺）：只在手機上用，算完就丟 */
@@ -109,7 +115,7 @@
     transit: function (v) { var m = str(v.mode, 12); if (!(m in MODES)) return null; return { mode: m, minutes: num(v.minutes, 0) }; },
     weather: function (v) { var c = str(v.cond, 12); if (!(c in WEATHER)) return null; return { cond: c, temp: num(v.temp, undefined), place: str(v.place, 30) }; },
     music: function (v) { var t = str(v.title, 80); if (!t) return null; return { title: t, artist: str(v.artist, 60), playing: v.playing !== false }; },
-    headphones: function (v) { return { on: !!v.on, name: str(v.name, 40) }; },
+    headphones: function (v) { var b = num(v.battery, NaN), o = { on: !!v.on, name: plain(v.name, 40) }; if (b >= 0 && b <= 100) o.battery = Math.round(b); if (v.via === "ble") o.via = "ble"; if (v.seen === true) o.seen = true; return o; },
     photos: function (v) { var a = num(v.added, NaN); if (!(a >= 0)) return null; return { added: Math.round(a), selfies: Math.round(num(v.selfies, 0)), screenshots: Math.round(num(v.screenshots, 0)) }; },
     app: function (v) { var n = str(v.app, 30); if (!n) return null; return { app: n, minutes: Math.round(num(v.minutes, 0)) }; },
     screenshare: function (v) { return { on: !!v.on }; },
@@ -190,7 +196,7 @@
       return null;
     },
     headphones: function (p, c, h, at) {
-      if (c.on && (!p || !p.on)) return { text: "剛連上" + (c.name || "耳機"), strength: 1, key: "hp:" + Math.floor(at / (5 * MIN)) };
+      if (c.on && (!p || !p.on || !same(p.name, c.name))) return { text: (c.seen ? "正連著" : "剛連上") + (c.name || "耳機"), strength: 1, key: "hp:" + hash(c.name) + ":" + Math.floor(at / (5 * MIN)) };
       return null;
     },
     photos: function (p, c, h, at) {
@@ -245,7 +251,7 @@
     transit: function (c) { return "正在" + MODES[c.mode] + (c.minutes ? "，大約 " + c.minutes + " 分鐘了" : ""); },
     weather: function (c) { return (c.place ? c.place + " " : "") + WEATHER[c.cond] + (c.temp != null ? "，" + Math.round(c.temp) + "°C" : ""); },
     music: function (c, h) { var n = 0, id = c.title + "|" + c.artist; for (var i = h.length - 1; i >= 0 && h[i].v.title + "|" + h[i].v.artist === id; i--) n++; return "《" + c.title + "》" + (c.artist ? " — " + c.artist : "") + (n > 1 ? "，連續第 " + n + " 遍" : "") + (c.playing ? "" : "（暫停中）"); },
-    headphones: function (c) { return c.on ? "戴著" + (c.name || "耳機") : "沒戴耳機"; },
+    headphones: function (c) { return c.on ? "連著" + (c.name || "耳機") + (c.battery != null ? "（電量 " + c.battery + "%）" : "") : "沒有連著耳機或音響"; },
     photos: function (c) { return "最近新增 " + c.added + " 張" + (c.selfies ? "（自拍 " + c.selfies + "）" : "") + (c.screenshots ? "（截圖 " + c.screenshots + "）" : "") + "；TA 看不到照片內容"; },
     app: function (c) { return "正在用 " + c.app + (c.minutes ? "，" + c.minutes + " 分鐘" : ""); },
     screenshare: function (c) { return c.on ? "螢幕共享開著" : "沒在共享螢幕"; },
@@ -264,7 +270,7 @@
     var listeners = [];
     var mem = null;
 
-    function blank() { return { v: 2, set: copy(DEFAULTS), cur: {}, hist: {}, keys: {}, out: [], wakes: [], lastWake: 0, lastBy: {}, reads: [], places: [] }; }
+    function blank() { return { v: 2, set: copy(DEFAULTS), cur: {}, hist: {}, keys: {}, out: [], wakes: [], lastWake: 0, lastBy: {}, reads: [], places: [], devices: [] }; }
     function recipients(value) {
       if (value==="auto") return value;
       if (!Array.isArray(value) || !value.length || value.length>6 ||
@@ -288,6 +294,7 @@
         if (!who) closePending(mem);
       }
       mem.set.who=who || "auto";
+      if (!Array.isArray(mem.devices)) mem.devices = [];
       return mem;
     }
     function save() { try { if (store) store.setItem(LS_KEY, JSON.stringify(mem)); } catch (e) { /* 存不下就算了：下次重開從頭 */ } }
@@ -309,6 +316,84 @@
     function srcOn(d, id) { var s = d.set.src[id]; return !!(d.set.on && !paused() && s && s.on===true); }
     function wakeAllowed(d, id) { var s = d.set.src[id]; return s && typeof s.wake === "boolean" ? s.wake : BY_ID[id].wake >= 2; }
     function wakeLevel(d, id) { return wakeAllowed(d, id) ? Math.max(2, BY_ID[id].wake) : 1; }
+
+    /* 她在「我的裝置」寫了備註、也沒關掉「告訴 TA」的那台：連上時可以敲門（她把整項設成「只記錄」就不敲） */
+    function eventWakes(d, e) {
+      if (wakeAllowed(d, e.source)) return true;
+      var s = d.set.src[e.source];
+      return !!(e.dev && !(s && s.wake === false) && d.devices.some(function (x) { return x.id === e.dev && x.note && x.tell !== false; }));
+    }
+
+    /* ---------- 我的裝置（耳機、車機、音響） ---------- */
+    function devOn(x, now) { return !!x.on && now - x.at <= DEV_ON; }
+    function devFind(d, name) { return d.devices.filter(function (x) { return x.raw && same(x.raw, name) || same(x.name, name); })[0] || null; }
+    function devTouch(d, v, at) {   // 連線狀態記到那一台；回傳這台，和它之前是不是就連著
+      if (!v.on) {
+        var gone = v.name ? devFind(d, v.name) : null;
+        if (v.name && !gone) return { dev: null, was: false };   // 說得出名字但清單裡沒有（例如剛刪掉）：別的裝置不受影響
+        d.devices.forEach(function (x) { if (gone ? x === gone : v.via === "ble" ? x.via === "ble" : x.via !== "ble") { if (x.on) x.at = at; x.on = false; } });
+        return { dev: gone, was: false };
+      }
+      var name = v.name || "耳機", x = devFind(d, name), was = !!x && devOn(x, at);
+      if (!x) {
+        x = { id: "d" + hash(name + at) + at.toString(36), name: name, note: "", tell: true, by: "auto" };
+        d.devices.push(x);
+        while (d.devices.length > DEV_MAX) {   // 只清自動記下、沒有備註的；她寫過的一台都不丟
+          var old = d.devices.filter(function (y) { return y !== x && y.by === "auto" && !y.note; }).sort(function (a, b) { return a.at - b.at; })[0];
+          if (!old) break;
+          d.devices.splice(d.devices.indexOf(old), 1);
+        }
+      }
+      x.raw = name; x.on = true; x.at = at; x.via = v.via || "sys";
+      if (v.battery != null) x.battery = v.battery; else if (!was) delete x.battery;
+      return { dev: x, was: was };
+    }
+    /* 採集端定時說「這幾台還連著」：只更新時間，不成事件；不然連著超過三小時會被當成斷了 */
+    function keepDevices(names) {
+      var d = load(), now = nowFn(), hit = false;
+      if (!srcOn(d, "headphones")) return;
+      (names || []).forEach(function (n) { var x = devFind(d, n); if (x && (!x.on || now - x.at > 10 * MIN)) { x.on = true; x.at = now; hit = true; } });
+      if (hit && d.cur.headphones && d.cur.headphones.v.on) d.cur.headphones.at = now;
+      if (hit) save();
+    }
+    function devLine(d, now) {
+      var on = d.devices.filter(function (x) { return devOn(x, now) && x.tell !== false; });
+      return on.map(function (x) { return devSay(x) + (x.battery != null ? "，電量 " + x.battery + "%" : ""); }).join("、");
+    }
+    function devices() {
+      var d = load(), now = nowFn();
+      return d.devices.slice().sort(function (a, b) { return (devOn(b, now) - devOn(a, now)) || (b.at || 0) - (a.at || 0); }).map(function (x) {
+        return { id: x.id, name: x.name, raw: x.raw || "", note: x.note || "", tell: x.tell !== false, on: devOn(x, now), battery: devOn(x, now) && x.battery != null ? x.battery : null, via: x.via || "", by: x.by, ago: x.at ? ago(now - x.at) : "" };
+      });
+    }
+    function setDevice(p) {   // 新增或修改；回傳那一台的 id，寫不進去回空字串
+      var d = load();
+      p = p || {};
+      var x = p.id ? d.devices.filter(function (y) { return y.id === p.id; })[0] : null, name = plain(p.name != null ? p.name : x && x.name, 40);
+      if (!name || p.id && !x) return "";
+      var other = devFind(d, name);
+      if (other && other !== x) return "";
+      if (!x) {
+        if (d.devices.length >= DEV_MAX) return "";
+        x = { id: "d" + hash(name + nowFn()) + nowFn().toString(36), by: "user", tell: true, note: "", on: false, at: 0 };
+        d.devices.push(x);
+      }
+      x.name = name; x.by = "user";
+      if ("note" in p) x.note = plain(p.note, 80);
+      if ("tell" in p) x.tell = p.tell !== false;
+      if (x.tell === false) d.out = d.out.filter(function (e) { return e.dev !== x.id || e.state === "sent"; });   // 還沒說出去的就不說了
+      save();
+      emit("devices", null);
+      return x.id;
+    }
+    function removeDevice(id) {
+      var d = load(), n = d.devices.length;
+      d.devices = d.devices.filter(function (x) { return x.id !== id; });
+      d.out = d.out.filter(function (e) { return e.dev !== id || e.state === "sent"; });
+      save();
+      emit("devices", null);
+      return d.devices.length < n;
+    }
 
     function prune(d, now) {
       SOURCES.forEach(function (s) {
@@ -343,8 +428,12 @@
         return { ok: true, code: "late" };
       }
       var hist = d.hist[id] = d.hist[id] || [];
-      var ev = null;
-      try { ev = RULES[id](curr ? curr.v : null, v, hist, at); } catch (e) { ev = null; }
+      var ev = null, touched = id === "headphones" ? devTouch(d, v, at) : null;
+      try { ev = RULES[id](touched ? touched.was ? v : null : curr ? curr.v : null, v, hist, at); } catch (e) { ev = null; }
+      if (touched && touched.dev && ev) {
+        if (touched.dev.tell === false || v.seen && !touched.dev.note) ev = null;   // 她說這台不用告訴 TA：紙條上也不寫；打開餘溫前就連著的，有寫備註才提
+        else ev.text = (v.seen ? "正連著" : "剛連上") + devSay(touched.dev);
+      }
       hist.push({ at: at, v: v });                         // 先落庫，再派送
       d.cur[id] = { at: at, v: v, origin: str(r.origin, 12) || "app" };
       var res = { ok: true };
@@ -356,6 +445,7 @@
         else if (wl === 3 && lvl >= 2) lvl = 3;                 // 要緊的：不等合併間隔
         else if (wl === 2 && d.set.src[id] && d.set.src[id].wake === true) lvl = Math.max(lvl, 2);   // 她特別打開「可以敲門」
         var e = { id: "e" + hash(ev.key + now) + now.toString(36), source: id, at: at, text: ev.text, was: ev.was || "", strength: lvl, state: "new" };
+        if (touched && touched.dev) { e.dev = touched.dev.id; if (eventWakes(d, e)) e.strength = Math.max(2, e.strength); }
         d.out.push(e);
         res.event = e;
       } else res.code = "quiet";
@@ -373,7 +463,7 @@
       var fresh = d.out.filter(function (e) { return e.state === "new"; });
       if (!fresh.length) return null;
       var waking = fresh.filter(function (e) {
-        if (e.strength < 2 || !srcOn(d,e.source) || !wakeAllowed(d,e.source)) return false;
+        if (e.strength < 2 || !srcOn(d,e.source) || !eventWakes(d,e)) return false;
         var last = d.lastBy[e.source] || 0;
         return now - last >= BY_ID[e.source].cool;
       });
@@ -438,7 +528,7 @@
       if (!w || !validLease(w,now)) return null;
       var events = d.out.filter(function (e) { return e.wake === id; });
       if (!events.length || events.some(function (e) { return !BY_ID[e.source] || !srcOn(d,e.source); })) return null;
-      if (!events.some(function (e) { return e.strength >= 2 && wakeAllowed(d,e.source); })) return null;
+      if (!events.some(function (e) { return e.strength >= 2 && eventWakes(d,e); })) return null;
       return wakeView(d,w,now);
     }
     function done(id, outcome, info) {
@@ -476,22 +566,38 @@
     /* 翻一翻：TA 自己去查細節。who＝哪個角色在看（記進「TA 讀過什麼」） */
     function look(ids, who, characterId) {
       var d = load(), now = nowFn();
-      if (!d.set.on || paused() || !mayRead(d,characterId)) return { ok: false, code: "off", text: "她把感知整個關掉了" };
+      if (!d.set.on || paused() || !mayRead(d,characterId)) return { ok: false, code: "off", text: "對方把感知整個關掉了" };
       if (!ids || ids === "all") ids = SOURCES.map(function (s) { return s.id; });
       if (typeof ids === "string") ids = [ids];
       var lines = [], seen = [];
       ids.forEach(function (id) {
         if (!BY_ID[id]) return;
-        if (!srcOn(d, id)) { lines.push(BY_ID[id].name + "：她沒有開放"); return; }
+        if (!srcOn(d, id)) { lines.push(BY_ID[id].name + "：對方沒有開放"); return; }
         var c = d.cur[id];
         if (!c || now - c.at > BY_ID[id].keep) { lines.push(BY_ID[id].name + "：最近沒有資料"); return; }
         var t;
-        try { t = DETAIL[id](c.v, d.hist[id] || [], now); } catch (e) { t = "（讀不出來）"; }
+        try { t = id === "headphones" ? "現在連著：" + (devLine(d, now) || "沒有") : DETAIL[id](c.v, d.hist[id] || [], now); } catch (e) { t = "（讀不出來）"; }
         lines.push(BY_ID[id].name + "：" + t + "〔" + ago(now - c.at) + "〕");
         seen.push(id);
       });
       if (seen.length) { d.reads.push({ at: now, who: str(who, 40), ids: seen }); save(); emit("read", { who: who, ids: seen }); }
       return { ok: true, text: lines.join("\n"), ids: seen };
+    }
+
+    /* 這位角色現在翻得到哪些項目：她開著、有開放給這位、而且真的有還算新的資料（聊天裡的「看近況」工具用） */
+    function readable(characterId) {
+      var d = load(), now = nowFn();
+      if (!d.set.on || paused() || !mayRead(d, characterId)) return [];
+      return SOURCES.filter(function (s) { var c = d.cur[s.id]; return srcOn(d, s.id) && c && now - c.at <= Math.min(s.keep, s.id === "weather" ? 3 * HOUR : s.keep); }).map(function (s) { return { id: s.id, name: s.name }; });
+    }
+    /* 「定位」工具用：在手機上比對這個座標是不是她記下的地方、離「家」大概多遠。只回標籤和公里數；沒開放「常去的地方」或沒開放給這位就什麼都不回 */
+    function near(pos, characterId) {
+      var d = load(), out = { label: "", homeKm: null };
+      if (!mayRead(d, characterId) || !srcOn(d, "place") || !pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return out;
+      var best = null;
+      d.places.forEach(function (p) { var m = meters(pos, p); if (m <= p.r && (!best || m < best.m)) best = { label: p.label, m: m }; if (p.label === "家") out.homeKm = Math.round(m / 1000); });
+      if (best) out.label = best.label;
+      return out;
     }
 
     /* 對方現在在哪個城市（查天氣用）：沒開放、沒資料、只知道「換了城市」都回空字串 */
@@ -516,7 +622,8 @@
       pick("music", 15 * MIN, function (v) { return v.playing ? "在聽《" + v.title + "》" : ""; });
       pick("cycle", 5 * DAY, function (v) { return v.phase === "period" ? "生理期中" : ""; });
       pick("calendar", 90 * MIN, function (v) { var m = Math.round((v.startsAt - now) / MIN); return m >= 0 && m <= 90 ? m + " 分鐘後要" + v.title : ""; });
-      return out.length ? "她現在：" + out.join("、") + "（感知到的，自然放在心上就好，不必提起）" : "";
+      if (srcOn(d, "headphones")) { var hp = devLine(d, now); if (hp) out.push("連著" + hp); }
+      return out.length ? "對方現在：" + out.join("、") + "（感知到的，自然放在心上就好，不必提起）" : "";
     }
 
     /* ---------- 常去的地方：座標只在這台手機上，存的是半徑內的「標籤」判斷 ---------- */
@@ -595,6 +702,7 @@
           if ("wake" in p) cur.wake = p.wake===true;
           d.set.src[id] = cur;
           if (!cur.on && id === "city") delete d.cityAnchor;
+          if (!cur.on && id === "headphones") d.devices = d.devices.filter(function (x) { return x.by === "user"; }).map(function (x) { return { id: x.id, name: x.name, raw: x.raw || "", note: x.note, tell: x.tell, by: "user", on: false, at: 0 }; });   // 自動記下的清掉，她自己寫的名字和備註留著
           if (!cur.on) { delete d.cur[id]; delete d.hist[id]; d.out = d.out.filter(function (e) { return e.source !== id; }); }   // 關掉＝把這一項的資料也刪掉
         }
       }
@@ -627,7 +735,8 @@
     return {
       VERSION: 2, SOURCES: SOURCES.map(function (s) { return { id: s.id, name: s.name, eg: s.eg, group: s.group, wake: s.wake }; }),
       report: report, position: position, setPlace: setPlace, removePlace: removePlace, places: places,
-      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, cityFor: cityFor, note: now1,
+      devices: devices, setDevice: setDevice, removeDevice: removeDevice, keepDevices: keepDevices,
+      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, cityFor: cityFor, readable: readable, near: near, note: now1,
       settings: settings, configure: configure, deviceChanged: deviceChanged, enabled: enabled, status: status, wipe: wipe, on: on,
     };
   }

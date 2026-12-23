@@ -2033,7 +2033,23 @@
   var HANDLE = /^[a-z0-9_.]{3,16}$/, UPLOAD = /^\/uploads\/(?!\.)[\w.-]{1,180}$/;
   // 置頂（N5）：最多 PIN_MAX 則你自己的動態或引用（id 照存，刪掉的在畫面上拿掉並說明，不默默清）。
   // 區塊：BLOCKS 這幾個可以排序、開關（存成 [{id, on}]），讀取時補上沒寫過的（預設開著，排在最後）。
-  var PIN_MAX = 3, PIN_ID = /^[A-Za-z0-9_.:-]{1,80}$/, BLOCKS = ['favs', 'comms', 'events', 'recent'];
+  var PIN_MAX = 3, PIN_ID = /^[A-Za-z0-9_.:-]{1,80}$/, BLOCKS = ['works', 'favs', 'comms', 'events', 'recent'];
+  // 作品集：你自己挑的相簿照片、畫室作品、筆記、我的 App。這裡只記「哪一種、哪一個、第幾個」和誰看得到（預設只有自己）；
+  // 內容留在原本的地方，畫面顯示時才去那台裝置讀（os/angel/an-works.js），所以原件改了、上鎖或刪掉都會跟著。
+  // 不進任何提示詞：ctxFor、promptFor 都不讀 an:space.works。舊程式看不懂這個欄位，會略過。
+  var WORK_MAX = 12, WORK_KIND = { photo: 1, paint: 1, note: 1, app: 1 };
+  function workItems(v) {
+    var out = [], seen = {};
+    (Array.isArray(v) ? v : []).forEach(function (x) {
+      if (!x || typeof x !== 'object' || !Object.prototype.hasOwnProperty.call(WORK_KIND, x.k) || typeof x.id !== 'string' || !PIN_ID.test(x.id) || seen[x.k + ' ' + x.id]) return;
+      seen[x.k + ' ' + x.id] = 1; out.push({ k: x.k, id: x.id });
+    });
+    return out;
+  }
+  function worksOf(w) {
+    w = w && typeof w === 'object' && !Array.isArray(w) ? w : {};
+    return { vis: VIS_ALL.indexOf(w.vis) >= 0 ? w.vis : 'private', items: workItems(w.items).slice(0, WORK_MAX) };
+  }
   function pinsOf(v) {
     var out = [];
     (Array.isArray(v) ? v : []).forEach(function (x) { if (typeof x === 'string' && PIN_ID.test(x) && out.indexOf(x) < 0) out.push(x); });
@@ -2083,7 +2099,7 @@
       photo: typeof s.photo === 'string' && UPLOAD.test(s.photo) ? s.photo : '',   // 上次用過的照片：換成純色後還能點回來
       accent: palIdx(s.accent) ? s.accent : -1,
       legacy: s.legacy === 'done' || s.legacy === 'skip' ? s.legacy : '',
-      pins: pinsOf(s.pins), blocks: blocksOf(s.blocks),
+      pins: pinsOf(s.pins), blocks: blocksOf(s.blocks), works: worksOf(s.works),
       rev: Number(s.rev) > 0 ? Math.floor(Number(s.rev)) : 0,
       at: Number(s.at) || 0
     };
@@ -2096,7 +2112,7 @@
     var db = D.db, now = D.now();
     sp.rev = sp.rev + 1; sp.at = now;
     if (sp.cover.kind === 'image') sp.photo = sp.cover.url;
-    db.setSetting(K.space, { v: 1, bio: sp.bio, handle: sp.handle, interests: sp.interests, cover: sp.cover, photo: sp.photo || '', accent: sp.accent, legacy: sp.legacy, pins: sp.pins || [], blocks: sp.blocks || blocksOf(null), rev: sp.rev, at: sp.at });
+    db.setSetting(K.space, { v: 1, bio: sp.bio, handle: sp.handle, interests: sp.interests, cover: sp.cover, photo: sp.photo || '', accent: sp.accent, legacy: sp.legacy, pins: sp.pins || [], blocks: sp.blocks || blocksOf(null), works: worksOf(sp.works), rev: sp.rev, at: sp.at });
     applyMe(db, sp, now);
     return sp;
   }
@@ -2122,7 +2138,7 @@
     if (!a) return null;
     var sp = space(db), c = cfg(db), fv = favs(D), pin = pinned(D, sp);
     return {
-      space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: Object.assign({ pins: PIN_MAX }, SPACE_LIM), defaultHandle: handleOf(ME),
+      space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: Object.assign({ pins: PIN_MAX, works: WORK_MAX }, SPACE_LIM), defaultHandle: handleOf(ME),
       pinned: pin.posts, pinsGone: pin.gone,
       // 區塊的內容（一次回齊，手機不用來回）：收藏只有你看得到；最近互動只列 AI 帳號真的按的讚和寫的留言
       favs: { total: fv.length, items: fv.slice(0, 3), cap: FAV_CAP },
@@ -2160,6 +2176,9 @@
       following: Number((db.get("SELECT COUNT(*) n FROM an_ties WHERE a = 'me' AND follow = 1") || {}).n) || 0,
       pinned: pin.posts, pinsHidden: pin.hidden, feed: f.posts, more: f.more, moreId: f.moreId
     };
+    // 作品集照同一套 visFor()；你關掉這個區塊、或那位看的人看不到時，只回幾件，不回是哪幾件
+    var wOn = sp.blocks.some(function (x) { return x.id === 'works' && x.on; }), wSee = wOn && vs.indexOf(sp.works.vis) >= 0;
+    out.works = { on: wOn, vis: sp.works.vis, items: wSee ? sp.works.items : [], hidden: wSee ? 0 : sp.works.items.length };
     if (who) { var cx = ctxLines(db, as, now, D); out.chat = { off: cx.off, items: cx.items }; }
     return out;
   }
@@ -2280,6 +2299,22 @@
         return bad;
       })) return { error: '區塊的格式不對：要列出全部 ' + BLOCKS.length + ' 個區塊，各一次', status: 400, field: 'blocks' };
       next.blocks = bl.map(function (b) { return { id: b.id, on: b.on }; });
+    }
+    if (p.works !== undefined) {
+      var wk = p.works;
+      if (!wk || typeof wk !== 'object' || Array.isArray(wk)) return { error: '作品集的格式不對', status: 400, field: 'works' };
+      var nw = { vis: sp.works.vis, items: sp.works.items };
+      if (wk.vis !== undefined) {
+        if (VIS_ALL.indexOf(wk.vis) < 0) return { error: '可見範圍只能是公開、熟人或只有自己', status: 400, field: 'works' };
+        nw.vis = wk.vis;
+      }
+      if (wk.items !== undefined) {
+        var wi = workItems(wk.items);
+        if (!Array.isArray(wk.items) || wi.length !== wk.items.length) return { error: '作品集裡有重複或不認得的項目', status: 400, field: 'works' };
+        if (wi.length > WORK_MAX) return { error: '作品集最多 ' + WORK_MAX + ' 件（現在選了 ' + wi.length + ' 件）', status: 400, field: 'works' };
+        nw.items = wi;
+      }
+      next.works = nw;
     }
     putSpace(D, next);
     return { space: next, crisis: hurt };

@@ -1237,6 +1237,17 @@
     vGestures();
     $('#al-nav').classList.add('away');
   }
+  // #photo=<代號>：從「我的空間」的作品集過來，直接看那一張。私密、刪掉的照原本的規則不開
+  function openLinked() {
+    var m = /^#photo=([\w.%:-]{1,120})$/.exec(location.hash), id = '';
+    try { id = m ? decodeURIComponent(m[1]) : ''; } catch (e) { id = ''; }
+    if (!id) return;
+    var p = DB.byId(id);
+    if (!p || p.del || !allowedPhoto(p)) { toast('這張照片不在這台裝置，或已經移除、上鎖了'); return; }
+    if (V) closeViewer();
+    openViewer([id], 0);
+  }
+  window.addEventListener('hashchange', function () { if (S.ready) openLinked(); });
   function closeViewer() {
     if (!V) return;
     var el = V.el; fxStop(); el.classList.remove('on'); V = null;
@@ -2446,6 +2457,7 @@
     // 網址帶 #ai／#import／#album=… 直接打開
     var h = location.hash.slice(1);
     if (h === 'ai') aiSheet(); else if (h === 'import') importPick(); else if (/^album=/.test(h)) push('album:' + h.slice(6));
+    else openLinked();
   }
   if (W && W.onVisibility) { var auT = 0; W.onVisibility(function (on) { clearTimeout(auT); if (on && S.ready) auT = setTimeout(function () { autoRun(true); }, 1200); }); }
   var initial = loadAlbum(false);
