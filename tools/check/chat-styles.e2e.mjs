@@ -53,7 +53,7 @@ try {
   assert.deepEqual(hits, [pair[1]], '換到同組的另一種只多載它自己'); const o = await order(); assert.ok(o.indexOf(sheet[pair[1]][0]) < o.indexOf(pair[1]) && o.at(-1) === 'chat-err.css', '疊層順序');
   // 抓不到：不會卡住，回到可用的預設配色；網路恢復再選一次就載得到
   await page.evaluate(() => localStorage.clear()); await page.goto(url); broken = true; hits.length = 0;
-  const selected = ids.at(-1), file = sheet[selected];
+  const selected = ids.filter((x) => sheet[x].length === 1).at(-1), [file] = sheet[selected];
   const failedLinks = await page.evaluate((id) => new Promise((ok, fail) => {
     const unsubscribe = WCS.on(() => {
       unsubscribe();
@@ -67,7 +67,7 @@ try {
   assert(!failedLinks.includes(file), '切換失敗後，通知訂閱者不能重複載入同一檔案');
   assert.equal(hits.filter((f) => f === file).length, 1);
   assert.equal(await ink(), base, '抓不到樣式時退回預設配色，字還是看得見');
-  broken = false; assert.equal(await page.evaluate((id) => WCS.need(id), ids.at(-1)), true, '之後會再試一次'); assert.notEqual(await ink(), base);
+  broken = false; assert.equal(await page.evaluate((id) => WCS.need(id), selected), true, '之後會再試一次'); assert.notEqual(await ink(), base);
   assert.equal(hits.filter((f) => f === file).length, 2);
   // The parser-inserted startup link must follow the same rules as late selection.
   broken = true; hits.length = 0;
@@ -104,6 +104,13 @@ try {
   }), [1, true]);
   assert.deepEqual(hits, [file, file]);
   assert.notEqual(await ink(), base);
+  // 共用版面已經載好、只有自己那一份失敗：網路恢復也要補上
+  await page.evaluate(() => localStorage.clear()); await page.goto(url);
+  await page.evaluate((id) => WCS.need(id), pair[1]);
+  broken = true; await page.evaluate((id) => new Promise((ok) => { WCS.on(ok); WCS.set(id); }), pair[0]);
+  broken = false; hits.length = 0;
+  await page.evaluate(() => { window.dispatchEvent(new Event('online')); return WCS.need(WCS.get()); });
+  assert.deepEqual(hits, [pair[0]], '只補失敗的那一份');
   // A stale completion must neither undo nor notify twice about the last choice.
   hits.length = 0;
   const raced = await page.evaluate(async (id) => {
@@ -116,7 +123,7 @@ try {
     return [WCS.get(), document.documentElement.dataset.chatStyle, changes];
   }, ids[0]);
   assert.deepEqual(raced, [ids[0], ids[0], ['warmth', ids[0]]]);
-  assert.deepEqual(hits, [sheet[ids[0]]]);
+  assert.deepEqual(hits, sheet[ids[0]]);
   // Do not bring back a failed style after someone has switched away.
   broken = true; hits.length = 0;
   await page.reload();
@@ -127,6 +134,6 @@ try {
     return document.querySelectorAll('link[data-wcs]').length;
   }), 0);
   assert.equal(await ink(), base);
-  assert.deepEqual(hits, [sheet[ids[0]]]);
+  assert.deepEqual(hits, sheet[ids[0]]);
   console.log('聊天排版載入與恢復共 ' + ids.length + ' 種，通過');
 } finally { await browser.close(); srv.close(); }
