@@ -101,5 +101,8 @@ C.join(cs, readText('看過鬼滅、巨人第二季，沒看過咒術，想看�
 assert.deepEqual(C.live(cs).map((c) => C.toRow(c).state), ['wait', 'wait']); C.join(cs, readText('鬼滅棄了').items.map((i) => C.make(i)), mineNow); assert.equal(cs.length, 4); assert.equal(cs[0].said.state, 'drop'); assert.equal(cs[0].state, null);
 assert.equal(C.follow(cs, 'anime').length, 2); assert.deepEqual(cs.map((c) => c.state), ['drop', null, null, 'want']); cs[1].state = 'drop'; cs[1].out = ''; assert.deepEqual(C.toPatch(cs[1], mineNow[0]).vers.map((v) => [v.name, v.state]), [['第二季', 'drop']]);
 assert.equal(C.hintOf(C.make({ title: 'x', said: { text: '棄坑', state: 'drop' } }), 'seiyuu'), null);
+// 周邊：同名但不同天、不同價、退過款的是兩筆；再匯入同一份檔案，坑單裡已經有的不會再來一次
+const { billOf } = await import('../../os/den/kinds.mjs'), buy = (o) => C.make({ title: '盲抽徽章', ...o, extra: o }, { bill: billOf(o) }), two = [], box = [{ id: 'g1', title: '盲抽徽章', cat: '', key: '', state: 'done', since: '2026-12-01', f: { cost: 120 }, x: {}, alt: [], vers: [] }];
+C.join(two, [buy({ since: '2026-12-01', 'f.cost': 120 }), buy({ since: '2026-12-09', 'f.cost': 120 }), buy({ since: '2026-12-01', f: { cost: 120 }, 'x.back': 120 }), buy({ since: '2026-12-09', 'f.cost': 120 })], box); assert.deepEqual(two.map((c) => c.out), ['had', '', '']);
 assert.deepEqual(fromAI('我看過小圓', { works: [{ from: '小圓', title: '魔法少女小圓' }, { from: '沒寫的', title: '海賊王' }, { from: '', title: 'x' }, null] }).map((i) => i.work?.id), ['madoka']); assert.throws(() => fromAI('x', null), /讀不懂/);
 console.log('✓ 候選的狀態永遠從空的開始；只有「照原文」會用到他寫的；AI 編的進不來');

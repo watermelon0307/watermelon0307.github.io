@@ -85,16 +85,16 @@ export function openList(stage, { id, code, state = '' } = {}) {
     const sheet = () => {
       const l = data.list, uniq = (fn) => [...new Set(data.items.flatMap(fn).filter(Boolean))], has = uniq(group), own = l.fields.filter((c) => ['choice', 'check'].includes(c.type)).map((c) => [c, c.type === 'check' ? (data.items.some((i) => i.f[c.id]) ? [true] : []) : uniq((i) => [].concat(i.f[c.id] ?? []).map(String)).slice(0, 24)]).filter(([, x]) => x.length), years = uniq((i) => i.year).sort((a, b) => b - a), tags = uniq((i) => i.tags).slice(0, 40), states = uniq((i) => i.state), rated = l.rate !== 'off' && data.items.some((i) => i.score != null);
       const keep = () => { if (my()) den.putList({ id: l.id, view: { ...den.list(l.id)?.view, ...look } }); reset(); v.redraw(); s.redraw(); foot(); };
-      const set = (k) => (x) => { f[k] = f[k] === x ? blank()[k] : x; reset(); v.redraw(); s.redraw(); foot(); };
+      const off = { off: true }, set = (k) => (x) => { f[k] = x ?? blank()[k]; reset(); v.redraw(); s.redraw(); foot(); };   // off＝再點一次就取消
       const s = stage.sheet({ title: '篩選與版面', full: true, body: () => [
         section('版面', segmented(LAYOUTS, look.layout, (x) => { look.layout = x; keep(); }, { name: 'dn-layout', label: '版面' })),
         section('排序', chips(SORTED.filter(([k]) => (k !== 'score' || rated) && (k !== 'year' || years.length)), look.sort, (x) => { look.sort = x; keep(); }, { label: '排序' })),
-        section('狀態', chips(statesOf(l.kind).filter(([k]) => states.includes(k)), f.state, set('state'), { label: '狀態' })),
-        has.length > 1 && section('分類', chips(ownCats(l.kind) ? has.sort((a, b) => a.localeCompare(b)).slice(0, 40).map((c) => [c, c]) : CATS.filter((c) => has.includes(c[0])).map((c) => [c[0], c[1]]), f.cat, set('cat'), { label: '分類' })),
-        ...own.map(([c, xs]) => section(c.name, { key: 'own' + c.id }, chips(xs.map((x) => [x, x === true ? '有' : x]), f.own[c.id], (x) => { if (f.own[c.id] === x) delete f.own[c.id]; else f.own[c.id] = x; reset(); v.redraw(); s.redraw(); foot(); }, { label: c.name }))),
-        rated && section('評分', chips([[60, 60], [80, 80], [100, 100]].map(([k]) => [k, scoreName(k, l.rate) + (k < 100 ? '以上' : '')]), f.score, set('score'), { label: '評分' })),
-        years.length > 1 && section('年份', chips(years.map((y) => [y, String(y)]), f.year, set('year'), { label: '年份' })),
-        tags.length > 0 && section('標籤', chips(tags.map((t) => [t, t]), f.tag, set('tag'), { label: '標籤' }))
+        section('狀態', chips(statesOf(l.kind).filter(([k]) => states.includes(k)), f.state, set('state'), { ...off, label: '狀態' })),
+        has.length > 1 && section('分類', chips(ownCats(l.kind) ? has.sort((a, b) => a.localeCompare(b)).slice(0, 40).map((c) => [c, c]) : CATS.filter((c) => has.includes(c[0])).map((c) => [c[0], c[1]]), f.cat, set('cat'), { ...off, label: '分類' })),
+        ...own.map(([c, xs]) => section(c.name, { key: 'own' + c.id }, chips(xs.map((x) => [x, x === true ? '有' : x]), f.own[c.id], (x) => { f.own[c.id] = x; reset(); v.redraw(); s.redraw(); foot(); }, { ...off, label: c.name }))),
+        rated && section('評分', chips([[60, 60], [80, 80], [100, 100]].map(([k]) => [k, scoreName(k, l.rate) + (k < 100 ? '以上' : '')]), f.score, set('score'), { ...off, label: '評分' })),
+        years.length > 1 && section('年份', chips(years.map((y) => [y, String(y)]), f.year, set('year'), { ...off, label: '年份' })),
+        tags.length > 0 && section('標籤', chips(tags.map((t) => [t, t]), f.tag, set('tag'), { ...off, label: '標籤' }))
       ] });
       const foot = () => s.foot(btn('清除', () => { Object.assign(f, blank()); reset(); v.redraw(); s.redraw(); foot(); }), btn('看 ' + items().length + ' ' + kindOf(l.kind).unit, () => s.close(), { kind: 'main' })); foot();
     };
