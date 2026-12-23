@@ -38,6 +38,11 @@ function refs(file) {
   for (const m of c.matchAll(/(?:^|[\s;}])import\s*['"]([^'"]+)['"]/g)) push(now, m[1]);
   for (const m of c.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) push(live, m[1]);
   for (const m of c.matchAll(/\bimport\(\s*new URL\(\s*['"]([^'"]+)['"]\s*,\s*document\.baseURI/g)) push(live, m[1], 'os');
+  for (const m of c.matchAll(/\blazy\(\s*['"]([^'"]+\.m?js)['"]/g)) push(live, m[1]);
+  // new URL('./data/' + 名字 + '.json', import.meta.url)：那個資料夾裡同副檔名的全部
+  for (const m of c.matchAll(/new URL\(\s*['"](\.{1,2}\/[\w./-]*\/)['"]\s*\+[^,)]*\+\s*['"](\.[a-z0-9]{2,5})['"]\s*,\s*import\.meta\.url/g)) { const dir = at(file, m[1]); if (existsSync(join(ROOT, dir))) for (const f of readdirSync(join(ROOT, dir))) if (f.endsWith(m[2])) now.push(join(dir, f).replace(/\\/g, '/')); }
+  // 舊寫法：link.href = 'moments/nest.css'（相對於 os/ 裡的頁面）
+  for (const m of c.matchAll(/\.(?:href|src)\s*=\s*['"]([\w./-]+\.(?:css|m?js|json|svg|webp|png))['"]/g)) if (existsSync(join(ROOT, 'os', m[1]))) now.push(at(file, m[1], 'os'));
   for (const m of c.matchAll(/\bcss\(\s*import\.meta\.url\s*,\s*['"]([^'"]+)['"]/g)) push(now, m[1]);
   for (const m of c.matchAll(/new URL\(\s*['"]([^'"]+\.[a-z0-9]{2,5})['"]\s*,\s*import\.meta\.url\s*\)/g)) push(now, m[1]);
   return { now, later };
