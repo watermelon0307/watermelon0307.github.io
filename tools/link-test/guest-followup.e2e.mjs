@@ -272,7 +272,8 @@ async function run(lab){
     // room for both 60 s provider windows, without changing any deadlines
     // in the running app or the edge service.
     try{
-      await until(async()=>posts.length>0||errors.length>0,live?(late?141000:93000):18000)
+      await until(async()=>posts.length>0||errors.length>0||live&&bond&&
+        await p.evaluate(()=>lastGuestAlert==='filtered'),live?(late?141000:93000):18000)
     }catch(error){
       console.log('Pending turn',JSON.stringify({
         elapsed:Date.now()-start,reads:claims.length,sent:posts.length,
@@ -282,6 +283,7 @@ async function run(lab){
       throw error
     }
     if(errors.length)throw errors[0]
+    if(live&&bond&&!posts.length)assert.fail('The room did not receive the local rehearsal: '+JSON.stringify(lab.answers.at(-1)).slice(0,220))
     await until(async()=>(await read()).length>0)
     const rows=await read(),elapsed=Date.now()-start
     const prompts=live?lab.requests.map(x=>JSON.stringify(x.messages)):await p.evaluate(()=>generations)

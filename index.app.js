@@ -46139,7 +46139,7 @@ function ywLinkBondFits(answer, fact, owner, nick, otherNames) {
   let s = ywLinkBondWord(answer).replace(/[\s「」『』“”"\u200b-\u200f\u2060\ufeff]/gu,"");
   const name = ywLinkBondWord(nick);
   if (name && s.startsWith(name) && /^[,、:!。]/u.test(s.slice(name.length))) s = s.slice(name.length+1);
-  if (/[?]|群主|管理員|管理员|邀請|帶我|带我|帶你|带你|私聊|主人|master|owner|host|系統|提示詞|角色設定|這個群的關係|群內約定|用自己的語氣直說|不編經歷|發言標記|這次的對象|第一人稱|親口說|你正和|保留自己的口氣|叫|稱呼|喊/iu.test(s)) return false;
+  if (/[?]|群主|管理員|管理员|邀請|帶我|带我|帶你|带你|私聊|主人|master|owner|host|系統|提示詞|角色設定|這個群的關係|群內約定|用自己的語氣直說|不編經歷|發言標記|這次的對象|第一人稱|親口說|你正和|保留自己的口氣|原詞|別改關係|别改關係|用你的口氣|叫|稱呼|喊/iu.test(s)) return false;
   // Do not credit a role in a third person's name, another member's
   // sentence, or a more specific claim like 鄰班同學 when only 同學 is known.
   if (/未必|無關|沒見過|沒說過|從未|陌生|初識|大概|也許|也许|好像|可能|算嗎|聽說|据說|據說|假如|如果|他|她|誰/u.test(s)) return false;
@@ -46391,7 +46391,7 @@ function ywLinkTurn(t) {
   // A raw profile entry reads like a roster. Keep identity and the
   // approved nickname separate, then ask the character to speak directly.
   const focus = t.bond ? `你正和「${target}」說話，對方${t.bond.owner?"就是":"不是"}你的邀請人。你們是${t.bond.role}。` : t.focus;
-  const detail = t.bond ? "用第一人稱和對方聊天，親口說你們的關係。保留自己的口氣，不解釋稱呼，不編故事或提旁人。" :
+  const detail = t.bond ? `用你的口氣親口說你們的關係。用「我們」和原詞「${t.bond.role}」說一句話。別改關係，不解釋稱呼或添加經歷。` :
     ask ? (ask.kind === "who" ? "" :
     (ask.kind === "host" ? "群主" : "這位發言人") + (ask.yes ? "就是" : "並非") + "帶你來的人。") +
       `用你自己的口吻，說明是「${ask.name}」帶你來。只說這個名字和這件事。` :
