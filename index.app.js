@@ -46356,7 +46356,7 @@ function ywGuestScene(lines,scope,ctx,self) {
     return previous?"（引用"+actors.get(previous.id)+"「"+quote(previous,60)+"」）":"";
   };
   const speech=x=>actors.get(x.id)+(x.to_me===false&&!(x.me&&x.bot)?"（另一段問答）":x.to_me?"（點名你）":"")+reference(x)+"："+quote(x,300);
-  const focus=x=>{
+  const focus=(x,standalone=false)=>{
     const p=verified.get(x.id);
     const role=x.me?"邀請人"+(p?.host?"、群主":""):x.bot?(p?.by?"由「"+p.by+"」帶來的 AI":"另一位 AI"):
       p?.host?"管理這個群的真人":"其他真人";
@@ -46365,9 +46365,13 @@ function ywGuestScene(lines,scope,ctx,self) {
     return "這次的對象是「"+actors.get(x.id)+"」，"+role+"。"+
       (tie?"關係與稱呼"+JSON.stringify(tie)+"。":
         x.me?"用平常的語氣。":"初識，別叫對方主人。")+
-      (ref?"接引用的話題，回覆發言者。":"");
+      (ref&&!standalone?"接引用的話題，回覆發言者。":"");
   };
   const same=(x,y)=>!!verified.get(x.id)&&verified.get(x.id)===verified.get(y.id);
+  // The roster intentionally excludes our own guest. The scoped RPC
+  // supplies me from the sender id and guest from the current card join.
+  const ownLine=x=>!!inviter && x?.bot===true && x.me===true && !!x.member && !!x.guest &&
+    x.guest===ctx?.key && x.who===self;
   // Only the context that matched both member identities can provide
   // the inviter for a short question. Never equate a host with a sender.
   const invitationFor=x=>{
@@ -46384,7 +46388,7 @@ function ywGuestScene(lines,scope,ctx,self) {
     if(!ctx?.group || !p || p.bot || !inviter || p.me!==(p===inviter))return;
     return {owner:p.me, tie:p.tie};
   };
-  return {mine,people,roles,invitationFor,peerFor,others:[...bots],speaker:x=>actors.get(x.id),speech,focus,reference,cited,same,
+  return {mine,people,roles,invitationFor,peerFor,others:[...bots],speaker:x=>actors.get(x.id),speech,focus,reference,cited,same,ownLine,
     quote,nickname:x=>ywLinkNickname(clean(verified.get(x.id)?.tie,80)),
     otherNames:[...cast].map(p=>ywLinkNickname(clean(p.tie,80))),style:clean(ctx?.style,180)};
 }
@@ -46406,7 +46410,7 @@ function ywLinkNickname(tie) {
 
 // Limit a self-contained name question to the verified relationship.
 // Never infer a tie from the speaker's words or use a clipped question.
-// Callers pass the full text only for a direct, unquoted human invitation.
+// Callers verify the speaker and pass the full, unmodified question.
 function ywLinkNameQuestion(self, text) {
   if (!self || typeof text !== "string" || text.length > 100 || /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text)) return false;
   return ywLinkIsNameRequest(ywLinkVocative(self,text));
@@ -46664,6 +46668,20 @@ function ywLinkReask(self, text) {
 // identities reconstructed from names or authored text.
 function ywLinkHistory   (lines, opts) {
   const { target, ahead, quote, speech, directName } = opts;
+  // Quoting our own line can be the entire address. The two readers
+  // validate the invitation key and the human independently of labels.
+  // Only a complete question about this speaker may omit the quote.
+  const own = opts.quotedSelf;
+  if (own?.peer && typeof own.peer.owner==="boolean" && !directName && !opts.previousName &&
+      !opts.quotedAsk && !opts.crisis && !ahead && lines.at(-1)===target &&
+      opts.anchors.every(x=>x===undefined || x===target) && !opts.ours(target) &&
+      own.first!==target && lines.includes(own.first) && opts.ours(own.first) &&
+      quote(target)===own.first && !opts.parallel?.(own.first)) {
+    const nameOnly=!!own.nickname && ywLinkNameQuestion(own.self,own.text);
+    const bond=nameOnly?undefined:ywLinkBondQuestion(own.self,own.text,own.peer);
+    if (nameOnly || bond) return {history:[],used:new Set([target]),
+      omitted:new Set(lines.slice(0,-1)),nameOnly,bond};
+  }
   const ref = opts.quotedAsk;
   if (ref?.peer && typeof ref.peer.owner==="boolean" && !directName && !opts.previousName &&
       !opts.crisis && !ahead && lines.at(-1)===target &&
@@ -47310,12 +47328,15 @@ async function ywGuestReply(A,c,E,d,L) {
     const humans=lines.filter(x=>!x.bot), writer=context?.authors[target.id];
     const last=humans.filter(x=>x.id>target.id&&x.to_me!==false&&((!asked&&context?.every) ||
       !target.bot&&(x.me&&target.me || writer!==undefined&&context.authors[x.id]===writer))).at(-1)||target;
-    const {mine,people,roles,invitationFor,peerFor,others,speaker,speech,quote,style,focus,reference,cited,same,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
+    const {mine,people,roles,invitationFor,peerFor,others,speaker,speech,quote,style,focus,reference,cited,same,ownLine,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
     const ahead = lines.filter(x => x.id > last.id && x.bot && !x.me && x.to_me!==false).at(-1);
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
     const nick=nickname(last);
     const sourceQuestion=cited(last),peer=peerFor(last);
     const {history,used,omitted,nameOnly,previousQuestion,invitation,bond,taste,clock,reask}=ywLinkHistory(lines,{
+      quotedSelf:claimed && peer && last.bot===false && last.to_me==null && !!last.member &&
+        sourceQuestion?.id===last.reply && ownLine(sourceQuestion)
+        ? {self,nickname:nick,text:last.text,first:sourceQuestion,peer} : undefined,
       quotedAsk:claimed && peer && last.to_me===true && !!last.member && sourceQuestion &&
         sourceQuestion.id===last.reply && sourceQuestion.to_me===true && !sourceQuestion.reply &&
         !context?.replies?.[sourceQuestion.id] && !!sourceQuestion.member && sourceQuestion.member!==last.member &&
@@ -47350,7 +47371,7 @@ async function ywGuestReply(A,c,E,d,L) {
       // room and invitation. Never concatenate the private character bio.
       persona:context?.group&&context.brief?context.brief:String(d.data?.persona||"").slice(0,1200),book:groupBook,
       voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly||invitation||bond?"":roles(used,last,omitted,taste)].filter(Boolean).join("\n"),
-      focus:focus(last), target:speaker(last), message:quote(last,300), quote:reask?"":reference(last),
+      focus:focus(last,nameOnly||bond||reask), target:speaker(last), message:quote(last,300), quote:reask||nameOnly||bond?"":reference(last),
       history,
       after:ahead ? `${speaker(ahead)}已經先接了「${quote(ahead,300)}」，補充你的觀點。` : "",
       crisis:ck ? ywCrisisNote(ck) : ""

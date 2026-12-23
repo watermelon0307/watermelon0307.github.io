@@ -769,10 +769,7 @@
         // disappears. Only this tab's still-pending, exact receipt can
         // wake a role. Loading old messages on another device never does.
         const pending=C.pend.find(p=>p.cid===m.cid);
-        if(pending?.destination && directReceipt(pending,m) && !pending.notified) {
-          pending.notified=true;
-          guestNudge(C,m);
-        }
+        notifyReceipt(C,pending,m,true);
         C.pend = C.pend.filter(function (p) { return p.cid !== m.cid; });
       }
       C.msgs.push(m); have[m.id] = m; added.push(m);
@@ -1091,6 +1088,29 @@
       closeSheet();setPanel('');C.dom.inp.focus();
     };
   }
+  // The subscription can win the race with the HTTP response. Only use
+  // this tab's original, unedited text and the exact quoted line. A replay,
+  // a different destination or a receipt received after clearing is inert.
+  function groupTextReceipt(C,p,m) {
+    if (C.info?.kind!=='group' || p.kind!=='text' || p.destination || !p.cid ||
+        !Number.isSafeInteger(m?.id) || m.id<1 || m.id<=(C.cleared||0) ||
+        m.kind!=='text' || m.recalled || m.edited || m.meta?.to_guest!=null || m.meta?.answered!=null ||
+        m.room!==C.id || p.room!==C.id || m.cid!==p.cid || m.sender!==p.sender ||
+        !p.body || m.body!==p.body) return false;
+    const quote=p.meta?.reply??null;
+    return (m.reply??null)===quote && (quote===null ||
+      Number.isSafeInteger(quote) && quote>(C.cleared||0) && quote<m.id);
+  }
+  function notifyReceipt(C,p,m,fromFeed) {
+    if (!p || p.notified || p.sender!==S.me?.id || !C.pend.includes(p)) return;
+    if (p.destination) {
+      if (!directReceipt(p,m)) return;
+    } else if (C.info?.kind==='group' && p.kind==='text') {
+      if (!groupTextReceipt(C,p,m)) return;
+    } else if (fromFeed) return;
+    p.notified=true;
+    guestNudge(C,m);
+  }
   function directReceipt(p,m) {
     const to=p.destination,sent=m?.meta?.to_guest;
     return !!m?.id && !m.recalled && m.kind==='text' && m.room===p.room && m.sender===p.sender && m.cid===p.cid &&
@@ -1137,11 +1157,11 @@
     var C = S.chat; if (!C || C.id !== p.room) return;
     p.state = 'sending'; p.err = ''; p.restore=false; paintList();
     (p.destination?sendDirect(p):L.send(p.room, p.kind, p.body, p.meta, p.cid)).then(function (m) {
-      if (S.chat !== C) { if(!p.notified)guestNudge(C, m); return; }        // 送出前就離開了這個聊天室：角色照樣接話
+      notifyReceipt(C,p,m,false);
+      if (S.chat !== C) return;   // 離開聊天室後收到同一則回執，角色仍可接話
       C.pend = C.pend.filter(function (x) { return x !== p; });
       onIncoming([m], false); C.atBottom = true; paintList(true); markRead();
       if (C.watcher) C.watcher.now();
-      if(!p.notified)guestNudge(C, m);
     }, function (e) {
       if (S.chat !== C) { if (p.paid && /^LINK_/.test(e.code || '')) payTx('in', p.paid, '聯機紅包沒送出，退回'); return; }
       if (e.code==='NET' && !p.paid && (p.tries||0)<2 && C.pend.includes(p)) {
@@ -1324,8 +1344,22 @@
   /** 自己剛送出一句：叫外殼決定要不要接（自己帶來的角色，或主人不在、要請官方模型代說的別人的角色）。引用的是角色說的話：附上是哪個角色 */
   function guestNudge(C, m) {
     var G = guests(); if (!G || !m) return;
-    var q = m.reply ? C.msgs.filter(function (x) { return x.id === m.reply && x.kind === 'bot' && x.meta && x.meta.key; })[0] : null;
-    G.nudge(C.id, m, q ? { replyKey: q.meta.key, replyOwner: q.sender } : null);
+    const q=m.reply && C.msgs.find(x=>x.id===m.reply && x.kind==='bot' && !x.recalled && x.meta?.key);
+    let hint=q?{replyKey:q.meta.key,replyOwner:q.sender}:null;
+    // A group can have two identically named roles, even with the same
+    // key. Only nominate the visible seats actually addressed. No roster,
+    // avatar, local remark or role profile goes to the receipt checker.
+    if (C.info?.kind==='group' && m.kind==='text' && m.meta?.to_guest==null) {
+      const text=String(m.body||'').toLowerCase(),calls=[];
+      for (const g of C.info.guests||[]) {
+        if (g.mine || g.owner===m.sender || !g.name || !g.key || C.mem?.[g.owner]?.blocked) continue;
+        const source=q && q.sender===g.owner && q.meta.key===g.key && q.meta.name===g.name ? q.id : null;
+        if (source || text.includes(g.name.toLowerCase()))
+          calls.push({owner:g.owner,key:g.key,name:g.name,source});
+      }
+      if (calls.length || q) hint={...hint,calls};
+    }
+    G.nudge(C.id,m,hint);
   }
   function guestTyping(C) { var G = guests(), n = G && C ? G.typing(C.id) : ''; return n ? n + ' 正在輸入…' : ''; }
   if (TOPW) (function () {
@@ -2670,19 +2704,22 @@
     }
     await Promise.all([worker(),worker()]);
   }
-  function applyChanges(page,data,nodes) {
+  function applyChanges(page,data,nodes,retire) {
     let changed=false;
     for (const {m,edited,reactions} of page) {
       if (m.recalled) continue;
       const row=data[m.id];
       let dirty=false;
       if (!row) {
-        // Hidden or recalled. Never let an older response restore the text.
+        // Revisions may arrive before the recall event. Stop a pending
+        // reply as soon as the original becomes unavailable.
+        retire?.(m.id);
         Object.assign(m,{recalled:true,body:'',meta:{},reactions:[]});
         dirty=true;
       } else {
         // Respect an edit or reaction acknowledged locally after we read.
         if (row.edited && m.edited===edited && m.edited!==row.edited && typeof row.body==='string') {
+          retire?.(m.id);
           m.edited=row.edited;m.body=row.body;dirty=true;
         }
         if (m.reactions===reactions && Array.isArray(row.reactions) &&
@@ -2747,7 +2784,9 @@
       else if (top().v==='info') render();
       if (C.nameVer!==version) {paintReply(C);paintList();}
       await readChanges(pages,read,current,(page,data)=>{
-        if (applyChanges(page,data,C.nodes)) {paintReply(C);paintList();}
+        if (applyChanges(page,data,C.nodes,id=>TOPW?.WarmthGuests?.retract?.(C.id,id))) {
+          paintReply(C);paintList();
+        }
       });
       const failed=await permission;
       if (failed) throw failed;
@@ -2788,6 +2827,7 @@
     });
     if (m.kind==='text' && isMine(m)) push('編輯',()=>editSheet('編輯訊息',m.body,{multi:true,max:2000},async v=>{
       const next=await manage(m.id,'edit',v);
+      TOPW?.WarmthGuests?.retract?.(C.id,m.id);
       if (valid()) {Object.assign(m,next);delete C.nodes['m'+m.id];paintReply(C);paintList();}
     }));
     push('表情回應',()=>reactions(C,m));

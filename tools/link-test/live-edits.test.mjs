@@ -96,3 +96,15 @@ test('a changed speaker or invitation invalidates cached labels, a room revision
     assert(!sameRoomLabels(data,{...next,...patch}));
   }
 });
+
+test('a revision retires only a newly edited or withdrawn invitation',()=>{
+  const rows=[1,2,3,4].map(id=>message(id)),[page]=changePages(rows)
+  const retired=[]
+  rows[3].edited='local edit'
+  const changes={...edited(1),3:{reactions:[{emoji:'📚',n:1}]},...edited(4)}
+  assert(applyChanges(page,changes,{},id=>retired.push(id)))
+  assert.deepEqual(retired.sort(),[1,2])
+  assert.equal(rows[3].edited,'local edit')
+  assert(!applyChanges(page,changes,{},id=>retired.push(id)))
+  assert.deepEqual(retired,[1,2])
+})
