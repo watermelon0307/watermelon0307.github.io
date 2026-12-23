@@ -141,7 +141,7 @@ begin
   -- 出處：真的是這個聊天室（或它的頻道）裡、寫的人看得到的那一則；是誰說的由伺服器查
   if d -> 'msg' is distinct from o -> 'msg' or d -> 'from' is distinct from o -> 'from' then
     d := d - 'from' - 'chan';
-    if coalesce(d ->> 'msg', '') ~ '^\d{1,18}$' then
+    if coalesce(d ->> 'msg', '') ~ '^[0-9]{1,18}$' then
       select * into m from public.warmth_link_messages where id = (d ->> 'msg')::bigint;
       if m.id is null or new.editor is null or not public.warmth_link__sees(m, new.editor) or (public.warmth_link__top(m.room_id)).id <> new.room_id
         and (public.warmth_link__top(m.room_id)).parent is distinct from new.room_id then raise exception 'LINK_GONE: 找不到原本那則訊息'; end if;
@@ -437,7 +437,7 @@ begin
       x := jsonb_build_object('t', 'word', 'w', txt);
     when 'time' then
       begin
-        if coalesce(w ->> 'at', '') !~ '^([01]\d|2[0-3]):[0-5]\d$' then raise exception 'x'; end if;
+        if coalesce(w ->> 'at', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'x'; end if;
         x := jsonb_build_object('t', 'time', 'at', w -> 'at', 'tz', public.warmth_link__cal_zone(w ->> 'tz'));
         if w ? 'date' then x := x || jsonb_build_object('date', ((w ->> 'date')::date)::text);
         else
@@ -457,7 +457,7 @@ begin
     when 'say' then x := jsonb_build_object('t', 'say', 'loud', t -> 'loud' = 'true'::jsonb);
     when 'todo' then x := jsonb_strip_nulls(jsonb_build_object('t', 'todo', 'days', public.warmth_link__int(t, 'days', 0, 60)));
     when 'event' then
-      if coalesce(t ->> 'at', '') !~ '^([01]\d|2[0-3]):[0-5]\d$' then raise exception 'LINK_BAD: 活動要有時間'; end if;
+      if coalesce(t ->> 'at', '') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'LINK_BAD: 活動要有時間'; end if;
       x := jsonb_build_object('t', 'event', 'days', coalesce(public.warmth_link__int(t, 'days', 1, 60), 7), 'at', t -> 'at');
     when 'news' then if direct then raise exception 'LINK_BAD: 兩個人的聊天沒有公告'; end if; x := '{"t":"news"}';
     else raise exception 'LINK_BAD: 沒有這種動作';

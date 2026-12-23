@@ -182,7 +182,7 @@ begin
   if t = '' then raise exception 'LINK_BAD: 請輸入內容'; end if;
   perform public.warmth_link__safe(t);
   s := lower(translate(t, '０１２３４５６７８９．：／＠', '0123456789.:/@'));
-  if s ~ '(https?:|www\.|://|[a-z0-9-]+\.(com|net|org|tw|cn|hk|io|me|gg|cc|jp|kr|link|xyz|app|shop|top|vip|info|co|ly|site|online)\M|@[a-z0-9_.]{3,}|(line|wechat|telegram|discord|whatsapp|ig|qq|微信|加賴|飛機)\s*(id|號)?\s*[:=])' or regexp_replace(s, '[\s().+_-]', '', 'g') ~ '\d{8,}' then
+  if s ~ '(https?:|www\.|://|[a-z0-9-]+\.(com|net|org|tw|cn|hk|io|me|gg|cc|jp|kr|link|xyz|app|shop|top|vip|info|co|ly|site|online)(?![a-z0-9_])|@[a-z0-9_.]{3,}|(line|wechat|telegram|discord|whatsapp|ig|qq|微信|加賴|飛機)\s*(id|號)?\s*[:=])' or regexp_replace(s, '[\s().+_-]', '', 'g') ~ '[0-9]{8,}' then
     raise exception 'LINK_BAD: 匿名訊息不能放連結、電話或帳號'; end if;
   return t;
 end $$;
@@ -269,7 +269,7 @@ declare me uuid := public.warmth_link__me(); k uuid := public.warmth_link__momen
 begin
   perform pg_advisory_xact_lock(hashtextextended(me::text, 1));
   if k is not null then select * into a from public.warmth_link_asks where sender = me and ckey = k; if a.id is not null then return jsonb_build_object('id', a.id, 'anon', a.anon); end if; end if;
-  if p ->> 'moment' ~ '^\d{1,18}$' then
+  if p ->> 'moment' ~ '^[0-9]{1,18}$' then
     m := public.warmth_link__moment_get(me, (p ->> 'moment')::bigint, true);
     if m.type <> 'ask' then raise exception 'LINK_BAD: 這則不收提問'; end if;
     if m.owner = me then raise exception 'LINK_BAD: 不能向自己提問'; end if;

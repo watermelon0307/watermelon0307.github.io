@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { join } from 'node:path';
+import { initLocaleSync } from '../relay-test/pg-locale.mjs';
 
 const HERE = new URL('./', import.meta.url).pathname, bin = process.env.PG_BIN || '', want = process.argv.slice(2);
 const files = readdirSync(HERE).filter((f) => (/\.sql\.test\.mjs$/.test(f) || f === 'parity.test.mjs' || f === 'friends-upgrade.test.mjs') && (!want.length || want.some((w) => f.startsWith(w)))).sort();
@@ -18,7 +19,7 @@ const stop = () => { server?.kill('SIGINT'); if (dir) rmSync(dir, { recursive: t
 process.on('exit', stop); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(130));
 if (shared.length) {
   dir = mkdtempSync('/tmp/warmth-sql-'); const data = join(dir, 'data');
-  const made = spawnSync(join(bin, 'initdb'), ['-D', data, '--no-sync', '-U', 'warmth', '--auth-local=trust', '--auth-host=reject', '--locale=C', '--encoding=UTF8'], { encoding: 'utf8' });
+  const made = initLocaleSync((flags) => { rmSync(data, { recursive: true, force: true }); return spawnSync(join(bin, 'initdb'), ['-D', data, '--no-sync', '-U', 'warmth', '--auth-local=trust', '--auth-host=reject', ...flags], { encoding: 'utf8' }); });
   if (made.status !== 0) { console.error('PostgreSQL 開不起來：' + (made.stderr || made.error?.message || '')); process.exit(1); }
   server = spawn(join(bin, 'postgres'), ['-D', data, '-k', dir, '-h', '', '-p', '54419', '-c', 'fsync=off', '-c', 'max_connections=120'], { stdio: ['ignore', 'ignore', 'pipe'] });
   await new Promise((ok, no) => { let out = ''; const t = setTimeout(() => no(new Error('PostgreSQL 沒有開起來：' + out)), 20000); server.stderr.setEncoding('utf8'); server.stderr.on('data', (d) => { out = (out + d).slice(-4000); if (/ready to accept connections/.test(out)) { clearTimeout(t); ok(); } }); server.once('exit', () => { clearTimeout(t); no(new Error(out)); }); });

@@ -156,7 +156,7 @@ create trigger warmth_link_adds_guard before insert or update of kind on public.
 create or replace function public.warmth_link__on_day(p text) returns date
 language plpgsql immutable set search_path = '' as $$
 begin
-  return case when p ~ '^\d{4}-\d{2}-\d{2}$' then p::date end;
+  return case when p ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then p::date end;
 exception when others then return null;
 end $$;
 

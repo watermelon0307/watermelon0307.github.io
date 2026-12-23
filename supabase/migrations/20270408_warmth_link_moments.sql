@@ -276,8 +276,8 @@ begin
   perform public.warmth_link__moment_files(p_me, p_media, array['audio', 'image']);
   if s is null or s > 62 then raise exception 'LINK_TOO_BIG: 錄音最長 60 秒'; end if;
   select jsonb_agg(least(100, greatest(0, round(x::numeric)::integer)) order by i) into w
-    from jsonb_array_elements_text(case when jsonb_typeof(d -> 'wave') = 'array' then d -> 'wave' else '[]'::jsonb end) with ordinality z(x, i) where i <= 64 and x ~ '^\d{1,3}(\.\d+)?$';
-  return jsonb_strip_nulls(jsonb_build_object('secs', s, 'wave', w, 'time', case when d ->> 'time' ~ '^([01]\d|2[0-3]):[0-5]\d$' then d ->> 'time' end,
+    from jsonb_array_elements_text(case when jsonb_typeof(d -> 'wave') = 'array' then d -> 'wave' else '[]'::jsonb end) with ordinality z(x, i) where i <= 64 and x ~ '^[0-9]{1,3}(\.[0-9]+)?$';
+  return jsonb_strip_nulls(jsonb_build_object('secs', s, 'wave', w, 'time', case when d ->> 'time' ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then d ->> 'time' end,
     'title', nullif(public.warmth_link__line(d ->> 'title', 30), '')));
 end $$;
 create or replace function public.warmth_link__mtype_music(p_me uuid, p jsonb, p_media uuid[]) returns jsonb
@@ -351,7 +351,7 @@ begin
   b := regexp_replace(b, E'```.*?```', ' ', 'g');
   b := regexp_replace(b, '!\[[^\]]*\]\([^)]*\)', ' ', 'g');
   b := regexp_replace(b, '\[([^\]]*)\]\([^)]*\)', '\1', 'g');
-  b := regexp_replace(b, '^[ \t]*(#{1,6}|>+|[-*+]( \[[ xX]\])?|\d{1,3}[.)])[ \t]+', '', 'gn');
+  b := regexp_replace(b, '^[ \t]*(#{1,6}|>+|[-*+]( \[[ xX]\])?|[0-9]{1,3}[.)])[ \t]+', '', 'gn');
   b := btrim(regexp_replace(regexp_replace(b, '[*_`~|#]+|-{3,}', '', 'g'), '\s+', ' ', 'g'));
   return jsonb_strip_nulls(jsonb_build_object('title', t, 'cover', case when c = any (p_media) then c end, 'lead', left(b, 120), 'chars', char_length(replace(b, ' ', ''))));
 end $$;
@@ -824,7 +824,7 @@ create or replace function public.warmth_link__card_moment(p_me uuid, p_room uui
 language plpgsql stable security definer set search_path = '' as $$
 declare m public.warmth_link_moments; i bigint; line text; pic uuid; who text;
 begin
-  i := case when p_card ->> 'id' ~ '^\d{1,18}$' then (p_card ->> 'id')::bigint end;
+  i := case when p_card ->> 'id' ~ '^[0-9]{1,18}$' then (p_card ->> 'id')::bigint end;
   if i is null then raise exception 'LINK_BAD: 找不到動態'; end if;
   m := public.warmth_link__moment_get(p_me, i);
   if m.owner <> p_me and (m.see <> 'public' or (m.co <> '{}' and m.data ->> 'open' is distinct from 'true')) then raise exception 'LINK_FORBIDDEN: 僅好友可見的動態無法轉傳'; end if;

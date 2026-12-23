@@ -214,10 +214,10 @@ export class FakeLink {
         muted: m.muted, pinned: m.pinned, unread: this.unread(r, me, Math.max(m.read, m.cleared)),
         last: L && L.id > m.cleared ? { id: L.id, kind: L.kind, text: L.text, at: new Date(L.at).toISOString(), mine: L.sender === me,
           by: r.kind === 'group' && L.kind !== 'system' && L.sender && L.sender !== me ? (rm(L.sender) || (r.members.get(L.sender) || { nick: '' }).nick || this.name(L.sender)) : '' } : null,
-        at: new Date(L ? L.at : r.at).toISOString(), _t: L ? L.at : r.at,
+        at: new Date(L ? L.at : r.at).toISOString(), _t: L ? L.at : r.at, _n: L ? L.id : 0,
         peer: peer ? { ...this.pj(peer), remark: rm(peer), friend: this.isFriend(me, peer) } : null });
     }
-    out.sort((x, y) => (y.pinned - x.pinned) || (y._t - x._t)); out.forEach((x) => { delete x._t; });
+    out.sort((x, y) => (y.pinned - x.pinned) || (y._t - x._t) || (y._n - x._n)); out.forEach((x) => { delete x._t; delete x._n; });   // 同一毫秒的兩則照編號（資料庫的時間到微秒，不會同時）
     return { rooms: out };
   }
   fixOwner(r) {

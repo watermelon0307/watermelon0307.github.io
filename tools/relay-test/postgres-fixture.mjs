@@ -6,6 +6,7 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {strict as assert} from 'node:assert';
 import {once} from 'node:events';
+import {initLocale} from './pg-locale.mjs';
 
 export async function withPostgres(migrations, test) {
   const {Client}=await import(process.env.PG_MODULE || 'pg');
@@ -16,8 +17,11 @@ export async function withPostgres(migrations, test) {
   const clients=[];
   let server,exit;
   try {
-    await promisify(execFile)(join(bin,'initdb'),['-D',data,'--no-sync','-U',user,
-      '--auth-local=trust','--auth-host=reject','--locale=C','--encoding=UTF8'],{env,timeout:30000});
+    await initLocale(async(flags)=>{
+      await rm(data,{recursive:true,force:true});
+      await promisify(execFile)(join(bin,'initdb'),['-D',data,'--no-sync','-U',user,
+        '--auth-local=trust','--auth-host=reject',...flags],{env,timeout:30000});
+    });
     server=spawn(join(bin,'postgres'),['-D',data,'-k',sock,'-h','','-p',String(port),
       '-c','statement_timeout=12000','-c','unix_socket_permissions=0700','-c','max_connections=35'],
       {env,stdio:['ignore','ignore','pipe']});

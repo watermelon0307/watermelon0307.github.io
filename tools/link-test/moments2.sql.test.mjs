@@ -67,7 +67,7 @@ await withRoomDatabase('20270427_warmth_link_moments_more.sql', async ({ db, per
 
   // 防騷擾
   await rest(); await db.query('delete from public.warmth_link_asks where sender = $1', [b.id])
-  for (const t of ['看這個 https://a.test', 'abc.com 很好用', '加我 line: haru', '打 0912-345-678', '＠someone_x']) await fails(say(b, t), 'LINK_BAD')
+  for (const t of ['看這個 https://a.test', 'abc.com 很好用', '加我 line: haru', '打 0912-345-678', '打０９１２３４５６７８', '看abc.com看看', '＠someone_x']) await fails(say(b, t), 'LINK_BAD')
   await rest(); await say(b, '你是白 癡嗎'); await a.call('box', J({ words: ['前任'] })); await say(b, '你跟前任怎麼樣'); await rest(); await say(b, '一'); await rest(); await fails(say(b, '二'), 'LINK_LIMIT'); await arrive()
   got = await box(a); assert.ok(!find(got.list, '你是白 癡嗎') && !find(got.list, '你跟前任怎麼樣')); assert.equal(got.n.cut, 2); assert.equal((await box(a, 'cut')).list.length, 2); assert.ok((await b.call('asks_out')).list.every((x) => !('cut' in x)), '投的人不知道被過濾')
   await db.query("update public.warmth_link_asks set at = now() - interval '2 days'"); await rest(); await say(b, '間隔 1'); await say(b, '間隔 2'); await fails(say(b, '間隔 3'), 'LINK_RATE')

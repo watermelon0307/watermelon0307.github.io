@@ -77,7 +77,7 @@ begin
       size_ := jsonb_array_length(o);
       if size_ not between 2 and 8 or exists (select from jsonb_array_elements(o) x where jsonb_typeof(x) <> 'string' or length(btrim(x #>> '{}')) not between 1 and 200) then raise exception 'LINK_BAD: 第 % 題要有 2 到 8 個選項', n; end if;
       if jsonb_typeof(a) is distinct from 'array' or jsonb_array_length(a) not between 1 and size_
-        or exists (select from jsonb_array_elements(a) x where jsonb_typeof(x) <> 'number' or x::text !~ '^\d$' or x::text::integer >= size_)
+        or exists (select from jsonb_array_elements(a) x where jsonb_typeof(x) <> 'number' or x::text !~ '^[0-9]$' or x::text::integer >= size_)
         or (select count(distinct x) from jsonb_array_elements(a) x) <> jsonb_array_length(a) then raise exception 'LINK_BAD: 第 % 題還沒選正確答案', n; end if;
     elsif t = 'yes' then
       if jsonb_typeof(a) is distinct from 'boolean' then raise exception 'LINK_BAD: 第 % 題還沒選對或錯', n; end if;
@@ -176,9 +176,9 @@ create or replace function public.warmth_link__study_next(d jsonb, p_now bigint)
 language plpgsql immutable set search_path = '' as $$
 declare f integer; r integer; l integer; k integer; t0 bigint; one bigint; base bigint; t bigint; n integer; i integer;
 begin
-  if coalesce(d ->> 't0', '') !~ '^\d{12,14}$' or d ? 'hold' then return; end if;
-  f := case when d ->> 'f' ~ '^\d{1,3}$' then greatest(1, (d ->> 'f')::integer) else 25 end; r := case when d ->> 'r' ~ '^\d{1,3}$' then greatest(1, (d ->> 'r')::integer) else 5 end;
-  l := case when d ->> 'l' ~ '^\d{1,3}$' then greatest(1, (d ->> 'l')::integer) else 15 end; k := case when d ->> 'k' ~ '^\d{1,2}$' then greatest(1, (d ->> 'k')::integer) else 4 end;
+  if coalesce(d ->> 't0', '') !~ '^[0-9]{12,14}$' or d ? 'hold' then return; end if;
+  f := case when d ->> 'f' ~ '^[0-9]{1,3}$' then greatest(1, (d ->> 'f')::integer) else 25 end; r := case when d ->> 'r' ~ '^[0-9]{1,3}$' then greatest(1, (d ->> 'r')::integer) else 5 end;
+  l := case when d ->> 'l' ~ '^[0-9]{1,3}$' then greatest(1, (d ->> 'l')::integer) else 15 end; k := case when d ->> 'k' ~ '^[0-9]{1,2}$' then greatest(1, (d ->> 'k')::integer) else 4 end;
   t0 := (d ->> 't0')::bigint; if p_now < t0 then return; end if;
   one := (k * f + (k - 1) * r + l) * 60000::bigint; base := t0 + ((p_now - t0) / one) * one; n := 0; t := base;
   for i in 1..(2 * k + 2) loop
@@ -199,7 +199,7 @@ begin
   rid := public.warmth_link__mini_room(i.room_id, me, true);
   perform public.warmth_link__hit(me, 'bell', 60, interval '10 minutes', '按得太快了，休息一下');
   select coalesce(array_agg(m.pid order by m.pid), '{}') into there from public.warmth_mini_marks m where m.item = i.id and m.kind = 'here' and (p_who = 'all' or m.pid = me)
-    and case when m.value ->> 'until' ~ '^\d{12,14}$' then (m.value ->> 'until')::bigint > now_ else false end;
+    and case when m.value ->> 'until' ~ '^[0-9]{12,14}$' then (m.value ->> 'until')::bigint > now_ else false end;
   foreach p in array (case when me = any (there) then there else there || me end) loop
     for j in 1..2 loop perform public.warmth_link__push_off(p, 'study:' || i.id || ':' || j); end loop;
   end loop;

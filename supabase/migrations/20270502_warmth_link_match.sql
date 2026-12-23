@@ -180,7 +180,7 @@ language plpgsql immutable set search_path = '' as $$
 declare s text := public.warmth_link__line(p, p_max);
 begin
   perform public.warmth_link__safe(s);
-  if s ~* '(https?://|www\.|[a-z0-9._-]+@[a-z0-9-]+\.|\.(com|tw|net|me|cc)\y|[0-9][0-9 -]{6,}[0-9]|(line|ig|instagram|telegram|discord|微信|賴|薇信|wechat|qq)[[:space:]]*(id)?[[:space:]]*[:：@])' then
+  if normalize(s, nfkc) ~* '(https?://|www\.|[a-z0-9._-]+@[a-z0-9-]+\.|\.(com|tw|net|me|cc)(?![a-z0-9_])|[0-9][0-9 -]{6,}[0-9]|(line|ig|instagram|telegram|discord|微信|賴|薇信|wechat|qq)[[:space:]]*(id)?[[:space:]]*[:：@])' then
     raise exception 'LINK_SAFETY: 這裡不能放聯絡方式，成為好友之後再交換';
   end if;
   return s;

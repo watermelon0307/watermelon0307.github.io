@@ -202,7 +202,7 @@ begin
     if n > 0 then d := d || jsonb_build_object('l', l); end if;
   end if;
   if t = 'count' then
-    if m #>> '{d,d}' ~ '^\d{4}-\d{2}-\d{2}$' then begin d := d || jsonb_build_object('d', (m #>> '{d,d}')::date); exception when others then null; end; end if;
+    if m #>> '{d,d}' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then begin d := d || jsonb_build_object('d', (m #>> '{d,d}')::date); exception when others then null; end; end if;
   end if;
   if d ? 'snd' then
     select * into f from public.warmth_link_media where id = (d ->> 'snd')::uuid and owner = p_me;

@@ -7,6 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer } from 'node:net';
+import { initLocaleSync } from '../relay-test/pg-locale.mjs';
 const HERE = new URL('./', import.meta.url).pathname, REPO = join(HERE, '../..'), bin = process.env.PG_BIN || '', want = process.argv.slice(2).filter((x) => !/^\d+\/\d+$/.test(x)), [part, parts] = (process.argv.slice(2).find((x) => /^\d+\/\d+$/.test(x)) || '1/1').split('/').map(Number);
 const free = () => new Promise((ok) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)); }); });
 const files = readdirSync(HERE).filter((f) => f.endsWith('.e2e.mjs') && (!want.length || want.some((w) => f.startsWith(w)))).sort().filter((_, i) => i % parts === part - 1);
@@ -16,7 +17,7 @@ const stop = () => { web?.kill(); if (db) { db.kill('SIGINT'); } if (dir) setTim
 process.on('exit', stop); for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(130));
 if (!env.PGHOST) {
   dir = mkdtempSync('/tmp/warmth-social-'); const data = join(dir, 'data');
-  const made = spawnSync(join(bin, 'initdb'), ['-D', data, '--no-sync', '-U', 'warmth', '--auth-local=trust', '--auth-host=reject', '--locale=C', '--encoding=UTF8'], { encoding: 'utf8' }); if (made.status) throw new Error(made.stderr || String(made.error));
+  const made = initLocaleSync((flags) => { rmSync(data, { recursive: true, force: true }); return spawnSync(join(bin, 'initdb'), ['-D', data, '--no-sync', '-U', 'warmth', '--auth-local=trust', '--auth-host=reject', ...flags], { encoding: 'utf8' }); }); if (made.status) throw new Error(made.stderr || String(made.error));
   Object.assign(env, { PGHOST: dir, PGPORT: '54418', PGUSER: 'warmth' });
   db = spawn(join(bin, 'postgres'), ['-D', data, '-k', dir, '-h', '', '-p', '54418', '-c', 'fsync=off', '-c', 'synchronous_commit=off', '-c', 'full_page_writes=off', '-c', 'max_connections=120'], { stdio: ['ignore', 'ignore', 'pipe'] });
   await new Promise((ok, no) => { let out = ''; const t = setTimeout(() => no(new Error('PostgreSQL 沒有開起來：' + out)), 20000); db.stderr.setEncoding('utf8'); db.stderr.on('data', (d) => { out = (out + d).slice(-3000); if (/ready to accept connections/.test(out)) { clearTimeout(t); ok(); } }); db.once('exit', () => { clearTimeout(t); no(new Error(out)); }); });

@@ -173,7 +173,7 @@ begin
   select * into p from public.warmth_mini_items where id = new.parent;
   if new.kind = 'entry' then
     if p.kind is distinct from 'book' then raise exception 'LINK_BAD: 先選要寫在哪一本'; end if;
-    if new.slot !~ '^\d{4}-(0\d|1[0-2])-([0-2]\d|3[01])(~[0-9a-z]{1,8})?$' or (p.data ->> 'mode' = 'swap' and strpos(new.slot, '~') > 0) then raise exception 'LINK_BAD: 日期不對，重新整理一下再寫'; end if;
+    if new.slot !~ '^[0-9]{4}-(0[0-9]|1[0-2])-([0-2][0-9]|3[01])(~[0-9a-z]{1,8})?$' or (p.data ->> 'mode' = 'swap' and strpos(new.slot, '~') > 0) then raise exception 'LINK_BAD: 日期不對，重新整理一下再寫'; end if;
     if tg_op = 'INSERT' and p.data ->> 'mode' = 'swap' and btrim(new.title) = '' and btrim(new.body) = '' and not (jsonb_typeof(new.data -> 'pics') = 'array' and new.data -> 'pics' <> '[]') then raise exception 'LINK_BAD: 先寫一點，或放一張照片'; end if;   -- 空的一頁不能換到對方那一頁
   elsif new.kind = 'note' then
     if p.kind is distinct from 'entry' then raise exception 'LINK_BAD: 回覆要寫在某一頁旁邊'; end if;
@@ -237,7 +237,7 @@ end $$;
 create or replace function public.warmth_link__day_of(p text) returns date
 language plpgsql immutable set search_path = '' as $$
 begin
-  return case when p ~ '^\d{4}-\d{2}-\d{2}' then left(p, 10)::date end;
+  return case when p ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' then left(p, 10)::date end;
 exception when others then return null;
 end $$;
 

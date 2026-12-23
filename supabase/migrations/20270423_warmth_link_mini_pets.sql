@@ -110,7 +110,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare n integer; bad integer; own jsonb; k_ text; c integer;
 begin
   select count(*), count(*) filter (where jsonb_typeof(e.value) <> 'object' or coalesce(e.value ->> 'k', '') !~ '^[a-z][a-z0-9]{1,23}$' or octet_length(e.value::text) > 400
-      or coalesce(e.value ->> 'x', '') !~ '^-?\d{1,3}(\.\d+)?$' or coalesce(e.value ->> 'y', '') !~ '^-?\d{1,3}(\.\d+)?$' or coalesce(e.value ->> 'r', '0') !~ '^[0-3]$')
+      or coalesce(e.value ->> 'x', '') !~ '^-?[0-9]{1,3}(\.[0-9]+)?$' or coalesce(e.value ->> 'y', '') !~ '^-?[0-9]{1,3}(\.[0-9]+)?$' or coalesce(e.value ->> 'r', '0') !~ '^[0-3]$')
     into n, bad from jsonb_each(d) e where e.key like 'f\_%';
   if n > 90 then raise exception 'LINK_LIMIT: 一間房間最多放 90 件'; end if;
   if bad > 0 then raise exception 'LINK_BAD: 有一件家具的位置不對'; end if;

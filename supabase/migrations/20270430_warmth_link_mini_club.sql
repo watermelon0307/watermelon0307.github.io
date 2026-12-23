@@ -164,7 +164,7 @@ begin
       raise exception 'LINK_ALREADY: 這部作品已經有討論室了'; end if;
 
   elsif new.app = 'talk' and new.kind = 'ep' then
-    if up.id is null or up.kind <> 'topic' or new.slot !~ '^[1-9]\d{0,3}$' then raise exception 'LINK_BAD: 找不到這一集'; end if;
+    if up.id is null or up.kind <> 'topic' or new.slot !~ '^[1-9][0-9]{0,3}$' then raise exception 'LINK_BAD: 找不到這一集'; end if;
     if fresh and exists (select from public.warmth_mini_items x where x.parent = new.parent and x.kind = 'ep' and x.slot = new.slot and not x.gone) then raise exception 'LINK_ALREADY: 這一集已經有標題了'; end if;
     if btrim(new.body) = '' then raise exception 'LINK_BAD: 還沒寫標題'; end if;
     if not fresh and public.warmth_link__club_seal(old, new.editor) is not null then raise exception 'LINK_FORBIDDEN: 看到這一集之後才能改'; end if;
@@ -205,7 +205,7 @@ begin
 
   elsif new.app = 'swap' and new.kind = 'note' then
     if up.id is null or up.kind <> 'pick' or public.warmth_link__club_seal(up, new.author) is not null or up.author = new.author then raise exception 'LINK_FORBIDDEN: 還不能打開'; end if;
-    if new.slot !~ '^\d$' or new.slot::integer >= jsonb_array_length(up.data -> 'w') then raise exception 'LINK_BAD: 找不到這一部'; end if;
+    if new.slot !~ '^[0-9]$' or new.slot::integer >= jsonb_array_length(up.data -> 'w') then raise exception 'LINK_BAD: 找不到這一部'; end if;
     select public.warmth_link__club_ids(r.data -> 'who') into ids from public.warmth_mini_items r where r.id = up.parent;
     n := array_position(ids, up.author);
     if ids[n % cardinality(ids) + 1] is distinct from new.author then raise exception 'LINK_FORBIDDEN: 這一份是給別人的'; end if;

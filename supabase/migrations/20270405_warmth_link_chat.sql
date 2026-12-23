@@ -431,7 +431,7 @@ end $$;
 create index if not exists warmth_link_messages_files on public.warmth_link_messages (sender_id) where kind = 'asset';
 create or replace function public.warmth_link__sent_bytes(p_me uuid) returns bigint
 language sql stable security definer set search_path = '' as $$
-  select coalesce(sum(case when meta ->> 'size' ~ '^\d{1,9}$' then (meta ->> 'size')::bigint else 0 end), 0)::bigint from public.warmth_link_messages where sender_id = p_me and kind = 'asset' and recalled_at is null;
+  select coalesce(sum(case when meta ->> 'size' ~ '^[0-9]{1,9}$' then (meta ->> 'size')::bigint else 0 end), 0)::bigint from public.warmth_link_messages where sender_id = p_me and kind = 'asset' and recalled_at is null;
 $$;
 
 create or replace function public.warmth_link__send(p_me uuid, p_room uuid, p_kind text, p_body text, p_meta jsonb, p_client_id text) returns public.warmth_link_messages

@@ -65,13 +65,13 @@ begin
   -- 字與對話框：t 內容、b 樣子、x y 中心、w 字的大小、q 尾巴指向哪裡
   if o ->> 'k' = 't' then
     return coalesce(o ->> 'l', '') ~ '^[0-2]$' and coalesce(o ->> 'c', '') ~ '^#[0-9a-f]{6}$' and o ->> 'b' in ('plain', 'say', 'think', 'shout', 'box') and jsonb_typeof(o -> 't') = 'string' and length(btrim(o ->> 't')) between 1 and 80
-      and coalesce(o ->> 'x', '') ~ '^\d{1,4}$' and coalesce(o ->> 'y', '') ~ '^\d{1,4}$' and coalesce(o ->> 'w', '') ~ '^\d{2,3}$' and coalesce(o ->> 'q', '0') ~ '^[0-4]$' and coalesce(o ->> 'v', '0') ~ '^[01]$'
+      and coalesce(o ->> 'x', '') ~ '^[0-9]{1,4}$' and coalesce(o ->> 'y', '') ~ '^[0-9]{1,4}$' and coalesce(o ->> 'w', '') ~ '^[0-9]{2,3}$' and coalesce(o ->> 'q', '0') ~ '^[0-4]$' and coalesce(o ->> 'v', '0') ~ '^[01]$'
       and o - array['k', 'i', 'l', 'c', 'b', 't', 'x', 'y', 'w', 'q', 'v'] = '{}'::jsonb;
   end if;
-  if coalesce(o ->> 'l', '') !~ '^[0-2]$' or coalesce(o ->> 'p', '') !~ '^[A-Za-z0-9+/]{4,}={0,2}$' or coalesce(o ->> 'o', '1') !~ '^(1|0?\.\d{1,3})$' then return false; end if;
+  if coalesce(o ->> 'l', '') !~ '^[0-2]$' or coalesce(o ->> 'p', '') !~ '^[A-Za-z0-9+/]{4,}={0,2}$' or coalesce(o ->> 'o', '1') !~ '^(1|0?\.[0-9]{1,3})$' then return false; end if;
   if o ->> 'k' = 'f' then return coalesce(o ->> 'c', '') ~ '^#[0-9a-f]{6}$' and o - array['k', 'i', 'l', 'c', 'o', 'p'] = '{}'::jsonb; end if;
   return o ->> 'k' = 's' and o ->> 'b' in ('pencil', 'ink', 'marker', 'glow', 'soft', 'eraser') and coalesce(o ->> 'c', '#000000') ~ '^#[0-9a-f]{6}$'
-    and coalesce(o ->> 'w', '') ~ '^\d{1,3}(\.\d{1,2})?$' and (o ->> 'w')::numeric between 0.5 and 400 and o - array['k', 'i', 'l', 'b', 'c', 'w', 'o', 'p'] = '{}'::jsonb;
+    and coalesce(o ->> 'w', '') ~ '^[0-9]{1,3}(\.[0-9]{1,2})?$' and (o ->> 'w')::numeric between 0.5 and 400 and o - array['k', 'i', 'l', 'b', 'c', 'w', 'o', 'p'] = '{}'::jsonb;
 end $$;
 
 -- p_since：我已經有到第幾批。p_ops＋p_batch：我新畫的。p_here：我也在這張紙前面 { cast: 連得上即時頻道, live: 正在畫的那一筆, bye: 離開 }
@@ -215,8 +215,8 @@ begin
       elsif o ->> 'k' = 'text' then
         if jsonb_typeof(v) <> 'string' or length(btrim(v #>> '{}')) not between 1 and 200 then raise exception 'LINK_BAD: 還有題目沒有作答'; end if;
       else
-        if jsonb_typeof(v) <> 'number' or v::text !~ '^\d$' or v::text::integer >= m then raise exception 'LINK_BAD: 還有題目沒有作答'; end if;
-        if o ->> 'k' = 'guess' and (jsonb_typeof(g -> n) is distinct from 'number' or (g -> n)::text !~ '^\d$' or (g -> n)::text::integer >= m) then raise exception 'LINK_BAD: 還有題目沒有猜'; end if;
+        if jsonb_typeof(v) <> 'number' or v::text !~ '^[0-9]$' or v::text::integer >= m then raise exception 'LINK_BAD: 還有題目沒有作答'; end if;
+        if o ->> 'k' = 'guess' and (jsonb_typeof(g -> n) is distinct from 'number' or (g -> n)::text !~ '^[0-9]$' or (g -> n)::text::integer >= m) then raise exception 'LINK_BAD: 還有題目沒有猜'; end if;
       end if;
     end loop;
     if skip > 2 or skip >= jsonb_array_length(q) then raise exception 'LINK_BAD: 最多跳過兩題，其他的寫完才能交'; end if;
@@ -226,7 +226,7 @@ begin
     perform public.warmth_link__safe(a::text);
 
   elsif new.app = 'draw' and new.kind = 'canvas' then
-    if coalesce(new.data ->> 'w', '') !~ '^\d{3,4}$' or coalesce(new.data ->> 'h', '') !~ '^\d{3,4}$' then raise exception 'LINK_BAD: 紙的大小不對'; end if;
+    if coalesce(new.data ->> 'w', '') !~ '^[0-9]{3,4}$' or coalesce(new.data ->> 'h', '') !~ '^[0-9]{3,4}$' then raise exception 'LINK_BAD: 紙的大小不對'; end if;
     if (new.data ->> 'w')::integer not between 256 and 4096 or (new.data ->> 'h')::integer not between 256 and 4096 or (new.data ->> 'w')::bigint * (new.data ->> 'h')::bigint > 4600000 then raise exception 'LINK_BAD: 紙的大小不對'; end if;
     if not fresh and (new.data -> 'w', new.data -> 'h') is distinct from (old.data -> 'w', old.data -> 'h') then raise exception 'LINK_BAD: 開始畫之後不能改紙的大小'; end if;
 
@@ -250,7 +250,7 @@ begin
     if not fresh and up.data ->> 't' = 'story' and new.author is distinct from new.editor then raise exception 'LINK_FORBIDDEN: 只有寫這一段的人可以改'; end if;
     if up.data ->> 't' = 'story' then
       if btrim(new.body) = '' then raise exception 'LINK_BAD: 還沒寫內容'; end if;
-      if (fresh or new.body is distinct from old.body) and up.data ->> 'max' ~ '^\d{2,4}$' and length(regexp_replace(new.body, '\s', '', 'g')) > (up.data ->> 'max')::integer then raise exception 'LINK_TOO_BIG: 說好一段最多 % 字', up.data ->> 'max'; end if;
+      if (fresh or new.body is distinct from old.body) and up.data ->> 'max' ~ '^[0-9]{2,4}$' and length(regexp_replace(new.body, '\s', '', 'g')) > (up.data ->> 'max')::integer then raise exception 'LINK_TOO_BIG: 說好一段最多 % 字', up.data ->> 'max'; end if;
       if new.data ->> 'prev' is not null and (new.data ->> 'prev' !~ '^[0-9a-f-]{36}$' or not exists (select from public.warmth_mini_items x where x.id = (new.data ->> 'prev')::uuid and x.parent = new.parent and x.kind = 'part')) then raise exception 'LINK_BAD: 接不上前面那一段'; end if;
       if not fresh and new.data -> 'prev' is distinct from old.data -> 'prev' then raise exception 'LINK_BAD: 接在哪一段後面不能改'; end if;
       -- 說好輪流：接在最後面的那一段要輪到才能寫；「另一種寫法」（前面那一段已經有人接了）誰都可以

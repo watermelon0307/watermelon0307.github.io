@@ -129,7 +129,7 @@ begin
   z := public.warmth_link__cal_zone(d ->> 'tz'); d := d || jsonb_build_object('tz', z);
   begin
     if d ->> 'allDay' = 'true' then
-      if coalesce(d ->> 'start', '') !~ '^\d{4}-\d{2}-\d{2}$' or coalesce(d ->> 'end', '2000-01-01') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'x'; end if;
+      if coalesce(d ->> 'start', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or coalesce(d ->> 'end', '2000-01-01') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'x'; end if;
       s := (d ->> 'start')::date; e := coalesce((d ->> 'end')::date, s);
       if e < s or e > s + 366 then raise exception 'x'; end if;
       if e = s then d := d - 'end'; end if;
@@ -137,7 +137,7 @@ begin
     else
       d := d - 'allDay' - 'start';
       if d ? 'end' then
-        if d ->> 'end' !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$' then raise exception 'x'; end if;
+        if d ->> 'end' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?Z$' then raise exception 'x'; end if;
         t := (d ->> 'end')::timestamptz;
         if t <= new.due or t > new.due + interval '32 days' then raise exception 'x'; end if;
       end if;
@@ -145,9 +145,9 @@ begin
     if new.due is null or new.due < now() - interval '80 years' or new.due > now() + interval '80 years' then raise exception 'x'; end if;
   exception when others then raise exception 'LINK_BAD: 開始和結束的時間不對，再選一次'; end;
   if coalesce(d ->> 'repeat', '') not in ('week', 'month', 'year') then d := d - 'repeat' - 'stop' - 'skip'; end if;
-  if coalesce(d ->> 'stop', '') !~ '^\d{4}-\d{2}-\d{2}$' then d := d - 'stop'; end if;
+  if coalesce(d ->> 'stop', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then d := d - 'stop'; end if;
   if jsonb_typeof(d -> 'skip') = 'array' then
-    d := d || jsonb_build_object('skip', (select coalesce(jsonb_agg(x order by x), '[]'::jsonb) from (select distinct x from jsonb_array_elements_text(d -> 'skip') x where x ~ '^\d{4}-\d{2}-\d{2}$' order by x desc limit 120) q));
+    d := d || jsonb_build_object('skip', (select coalesce(jsonb_agg(x order by x), '[]'::jsonb) from (select distinct x from jsonb_array_elements_text(d -> 'skip') x where x ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' order by x desc limit 120) q));
   else d := d - 'skip'; end if;
   if public.warmth_link__int(d, 'remind', -1439, 40320) is null then d := d - 'remind'; end if;
   n := public.warmth_link__int(d, 'cap', 2, 999);
@@ -160,7 +160,7 @@ begin
   end if;
   if public.warmth_link__line(d ->> 'place', 80) = '' then d := d - 'place';
   else d := d || jsonb_build_object('place', public.warmth_link__line(d ->> 'place', 80)); perform public.warmth_link__safe(d ->> 'place'); end if;
-  if coalesce(d ->> 'msg', '') !~ '^\d{1,19}$' then d := d - 'msg';
+  if coalesce(d ->> 'msg', '') !~ '^[0-9]{1,19}$' then d := d - 'msg';
   elsif exists (select from public.warmth_mini_items x where x.room_id = new.room_id and x.app = 'calendar' and x.kind = 'event' and not x.gone and x.data ->> 'msg' = d ->> 'msg' and x.id <> new.id) then
     raise exception 'LINK_ALREADY: 這句話已經加過了';
   end if;
@@ -248,13 +248,13 @@ begin
   x := jsonb_build_object('s', v -> 's');
   if v ->> 's' = 'alt' then
     begin
-      if v ->> 't' !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?Z$' or (v ->> 't')::timestamptz not between now() - interval '1 day' and now() + interval '5 years' then raise exception 'x'; end if;
+      if v ->> 't' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?Z$' or (v ->> 't')::timestamptz not between now() - interval '1 day' and now() + interval '5 years' then raise exception 'x'; end if;
     exception when others then raise exception 'LINK_BAD: 想改成什麼時候，再選一次'; end;
     x := x || jsonb_build_object('t', v -> 't');
   end if;
   if public.warmth_link__int(v, 'r', -1439, 40320) is not null or v -> 'r' = 'false'::jsonb then x := x || jsonb_build_object('r', v -> 'r'); end if;
   if i.data ? 'repeat' and jsonb_typeof(v -> 'not') = 'array' then
-    x := x || jsonb_build_object('not', (select coalesce(jsonb_agg(d order by d), '[]'::jsonb) from (select distinct d from jsonb_array_elements_text(v -> 'not') d where d ~ '^\d{4}-\d{2}-\d{2}$' and d >= to_char(now() - interval '2 days', 'YYYY-MM-DD') order by d limit 20) q));
+    x := x || jsonb_build_object('not', (select coalesce(jsonb_agg(d order by d), '[]'::jsonb) from (select distinct d from jsonb_array_elements_text(v -> 'not') d where d ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' and d >= to_char(now() - interval '2 days', 'YYYY-MM-DD') order by d limit 20) q));
   end if;
   new.value := x;
   if tg_op = 'UPDATE' and old.value ->> 's' = 'yes' and x ->> 's' = 'yes' then new.at := old.at; end if;   -- 重新確認、改提醒，都不會掉到候補後面

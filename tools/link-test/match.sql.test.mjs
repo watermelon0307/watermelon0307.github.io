@@ -50,7 +50,7 @@ await withRoomDatabase('20270502_warmth_link_match.sql', async ({ db, person, se
   await b.call('match_set', JSON.stringify({ show: [] }))
   // 冷門的共同作品比熱門的有分量
   const w = async (n, m) => (await db.query('select public.warmth_link__match_w($1,$2) v', [n, m])).rows[0].v; assert.ok(await w(1000, 3) > 2 * await w(1000, 600))
-  for (const bad of ['加我 line: abc123', '0912 345 678 找我', 'me@mail.com', 'https://x.y', 'IG：haru']) await fails(b.call('match_set', JSON.stringify({ lines: { anime: bad } })), 'LINK_SAFETY')
+  for (const bad of ['加我 line: abc123', '0912 345 678 找我', 'me@mail.com', 'https://x.y', 'IG：haru', '看abc.com看看', '０９１２３４５６７８']) await fails(b.call('match_set', JSON.stringify({ lines: { anime: bad } })), 'LINK_SAFETY')
   ok('只有代號、共同作品與本人打開的欄位；資料不夠是空的；自介不收聯絡方式')
 
   // ---------- 關掉立刻消失 ----------

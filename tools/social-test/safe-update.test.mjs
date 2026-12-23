@@ -1,5 +1,7 @@
 // 正式站的連線開著 safeupdate：函式裡沒有 WHERE 的 UPDATE／DELETE 會整個失敗（"UPDATE requires a WHERE clause"），
 // 本機與 CI 的 PostgreSQL 沒有這個限制，所以跑得過不代表上線會動。這裡直接讀 SQL 找出來。
+// 另一個差別是文字規則：正式站是 ICU en-US，本機與 CI 是 C。正式站的 \d 也認全形數字（接著轉成數字就出錯），
+// \m \M \y \w 把中文字和英文字母當成同一個字（「看abc.com看」抓不到連結）。一律寫明 [0-9]、(?<![a-z0-9_])、(?![a-z0-9_])。
 import { strict as assert } from 'node:assert'
 import { readdirSync, readFileSync } from 'node:fs'
 
@@ -52,9 +54,15 @@ assert.equal(loose('insert into public.a values (1) on conflict (id) do update s
 assert.equal(loose('create trigger t after insert or update or delete on public.a for each row execute function public.f(); -- delete from public.a;').length, 0)
 assert.equal(loose("raise exception 'update set';").length, 0)
 
+/** 在正式站和本機意思不同的寫法：[位置, 寫法] */
+export const uneven = (sql) => [...sql.replace(/--[^\n]*/g, (x) => ' '.repeat(x.length)).matchAll(/\\[dDwWmMyY]|\[\[:(?:digit|alnum|alpha|upper|lower|word):\]\]/g)].map((m) => [m.index, m[0]])
+assert.deepEqual(uneven("select a ~ '^\\d+$' or b ~ '\\.com\\M'; -- \\w").map((x) => x[1]), ['\\d', '\\M'])
+assert.deepEqual(uneven("select a ~ '^[0-9]+\\.[[:space:]]\\s$'"), [])
+
 let files = 0
 for (const f of readdirSync(DIR).filter((x) => x.endsWith('.sql') && x >= FROM).sort()) {
   const sql = readFileSync(new URL(f, DIR), 'utf8'), bad = loose(sql); files++
   assert.deepEqual(bad.map(([at, s]) => sql.slice(0, at).split('\n').length + ' 行：' + s), [], f + ' 有沒寫條件的 UPDATE／DELETE，正式站會擋下來')
+  assert.deepEqual(uneven(sql).map(([at, x]) => sql.slice(0, at).split('\n').length + ' 行：' + x), [], f + ' 的文字比對在正式站意思不同，改寫成 [0-9]、(?<![a-z0-9_])、(?![a-z0-9_])')
 }
-console.log('✓ ' + files + ' 支資料庫更新：每一個 UPDATE／DELETE 都有條件（正式站開著 safeupdate）')
+console.log('✓ ' + files + ' 支資料庫更新：每一個 UPDATE／DELETE 都有條件（正式站開著 safeupdate），文字比對在正式站意思一樣')

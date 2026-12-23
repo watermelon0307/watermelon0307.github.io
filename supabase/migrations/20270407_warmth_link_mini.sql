@@ -233,7 +233,7 @@ create or replace function public.warmth_link__mini_closed(i public.warmth_mini_
 language plpgsql stable set search_path = '' as $$
 begin
   if i.state in ('done', 'closed') then return true; end if;
-  if coalesce(i.data ->> 'until', '') !~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}' then return false; end if;
+  if coalesce(i.data ->> 'until', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}' then return false; end if;
   begin return (i.data ->> 'until')::timestamptz <= now(); exception when others then return false; end;   -- 沒有這一天（2 月 30 日）：當作沒有截止，不能讓整個聊天室都讀不到
 end $$;
 
@@ -486,7 +486,7 @@ begin
     if p_kind = 'vote' then
       n := case when jsonb_typeof(i.data -> 'options') = 'array' then jsonb_array_length(i.data -> 'options') else 0 end;
       if jsonb_typeof(p_value -> 'o') is distinct from 'array' or jsonb_array_length(p_value -> 'o') not between 1 and greatest(1, case when i.data ->> 'many' = 'true' then n else 1 end)
-        or exists (select from jsonb_array_elements(p_value -> 'o') x where jsonb_typeof(x) <> 'number' or x::text !~ '^\d{1,3}$' or x::text::integer >= n)
+        or exists (select from jsonb_array_elements(p_value -> 'o') x where jsonb_typeof(x) <> 'number' or x::text !~ '^[0-9]{1,3}$' or x::text::integer >= n)
         or (select count(distinct x) from jsonb_array_elements(p_value -> 'o') x) <> jsonb_array_length(p_value -> 'o') then raise exception 'LINK_BAD: 選項不對，重新整理一下再投'; end if;
       p_value := jsonb_build_object('o', p_value -> 'o');
     end if;

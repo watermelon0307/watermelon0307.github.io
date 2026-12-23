@@ -132,6 +132,8 @@ await withRoomDatabase('20270413_warmth_link_groups.sql', async ({ db, person, l
   const age = () => db.query(`update public.warmth_link_messages set created_at = created_at - interval '5 minutes'`); await age()   // 測試傳得太快，會被當成洗版
   const w1 = await say(d, g, '找代 購嗎'); assert.ok(!(await texts(c, g)).some((x) => x.includes('代 購')), '中間加空白也擋得住')
   await say(d, g, '看 evil.xyz/abc'); assert.ok(!(await texts(c, g)).some((x) => x.includes('evil'))); await say(d, g, '看 https://a.example.com/1'); assert.ok((await texts(c, g)).some((x) => x.includes('a.example.com')))
+  for (const [t, want] of [['看evil.xyz看看', 'link'], ['點https://evil.xyz。', 'link'], ['看a.example.com看', null], ['看v1.2看', null]])   // 貼在中文字旁邊也要認得（正式站的文字規則把中文當成同一個字）
+    assert.equal((await db.query('select public.warmth_link__bot_catch($1, true, $2) v', [J({ on: true, links: 'new', words: [], hosts: ['example.com'] }), t])).rows[0].v, want, t)
   await say(a, g, '群主可以貼 evil.xyz'); assert.ok((await texts(c, g)).some((x) => x.includes('evil')))
   await say(d, g, 'v1.2 版本 3.5 分'); assert.ok((await texts(c, g)).some((x) => x.includes('v1.2')), '數字不當連結'); assert.ok(w1.id)
   await db.query(`update public.warmth_link_members set joined_at = now() - interval '3 days' where user_id=$1`, [d.id]); await age(); await say(d, g, '老成員貼 evil.xyz'); assert.ok((await texts(c, g)).some((x) => x.includes('老成員')))

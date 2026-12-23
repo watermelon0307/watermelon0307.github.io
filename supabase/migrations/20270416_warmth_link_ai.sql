@@ -208,7 +208,7 @@ $$;
 
 /* ---------- 主持人：題庫、投票 ---------- */
 create table if not exists public.warmth_link_host_bank (
-  id text primary key check (id ~ '^[a-z]{2,6}-\d{2}$'),
+  id text primary key check (id ~ '^[a-z]{2,6}-[0-9]{2}$'),
   t text not null check (t in ('soup', 'word', 'lies', 'spy', 'talk')),
   title text not null default '',
   body text not null default '',

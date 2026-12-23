@@ -517,10 +517,10 @@ begin
   if p_bot -> 'on' is distinct from 'true'::jsonb or t = '' then return null; end if;
   if exists (select from jsonb_array_elements_text(coalesce(p_bot -> 'words', '[]'::jsonb)) w where strpos(t, public.warmth_link__plain(w)) > 0) then return 'word'; end if;
   if mode = 'all' or (mode = 'new' and p_fresh) then
-    for host in select lower(x[1]) from regexp_matches(lower(coalesce(p_body, '')), '(?:https?://|www\.|\m)((?:[a-z0-9-]+\.)+(?:com|net|org|io|cn|tw|hk|jp|kr|me|app|xyz|top|cc|link|club|shop|site|vip|info|biz|co|gg|tv|ly|gl|be|dev|page|live|store|online|fun|ru|us|uk|eu|ai|sh|to|la))\M', 'g') x loop
+    for host in select lower(x[1]) from regexp_matches(lower(coalesce(p_body, '')), '(?:https?://|www\.|(?<![a-z0-9_])(?=[a-z0-9]))((?:[a-z0-9-]+\.)+(?:com|net|org|io|cn|tw|hk|jp|kr|me|app|xyz|top|cc|link|club|shop|site|vip|info|biz|co|gg|tv|ly|gl|be|dev|page|live|store|online|fun|ru|us|uk|eu|ai|sh|to|la))(?![a-z0-9_])', 'g') x loop
       if not exists (select from jsonb_array_elements_text(coalesce(p_bot -> 'hosts', '[]'::jsonb)) h where host = h or host like '%.' || h) then return 'link'; end if;
     end loop;
-    if lower(coalesce(p_body, '')) ~ 'https?://(\d{1,3}\.){3}\d{1,3}' then return 'link'; end if;
+    if lower(coalesce(p_body, '')) ~ 'https?://([0-9]{1,3}\.){3}[0-9]{1,3}' then return 'link'; end if;
   end if;
   return null;
 end $$;
