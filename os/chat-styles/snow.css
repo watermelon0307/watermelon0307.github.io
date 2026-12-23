@@ -1,0 +1,76 @@
+/* 雪站 snow（疊在 scene.css 上面）：雪後的月台。
+   招牌細節：自己每一組的第一顆泡泡、大頭像與列表卡片的上緣積著一小撮雪；尾巴是兩顆滾下來的小雪球；玻璃是結了霜的，下緣有細細的雪粒。
+   白天雪白冷灰配晴空藍，夜裡藍調雪夜、一盞站燈的暖光落在玻璃邊上。 */
+html[data-chat-style="snow"], html [data-cs-pv="snow"] {
+  --s-v: 240 245 251; --s-t: 28 48 78; --s-sh: 48 74 112; --s-mid: .02;
+  --s-base: linear-gradient(180deg, #F4F8FC 0%, #D9E3EE 34%, #A6B4C6 52%, #E1E9F2 74%, #F3F7FB 100%); --s-solid: #EAF0F7; --s-sheet: #F6FAFD;
+  --s-ink: #14202F; --s-ink2: #35465C; --s-ink3: #4A5B72;
+  --s-card: linear-gradient(180deg, rgba(255,255,255,.88), rgba(244,249,254,.72)); --s-edge: inset 0 0 0 1px rgba(255,255,255,.92), inset 0 1px 0 #fff, inset 0 -10px 18px -14px rgba(108,160,214,.5), 0 0 0 .5px rgba(70,110,160,.16);
+  --s-cap: linear-gradient(180deg, rgba(255,255,255,.96), rgba(236,244,252,.84)); --s-cap-solid: #F5F9FD; --s-cap-ink: #101B2A; --s-cap-ink2: #42536A;
+  --s-their: #FBFDFF; --s-their-ink: #101B2A; --s-mine: #7CC0F7; --s-mine-ink: #04203D;
+  --s-sub: #1A4F86; --s-subbg: rgba(92,160,224,.12); --s-deep: #1C67AE; --s-fog: .74; --s-lab: #26364B; --s-line: rgba(70,110,160,.14);
+  --s-acc: #1C67AE; --s-on-acc: #fff; --s-badge: #1C67AE; --s-badge-ink: #fff; --s-btn: #17283E; --s-btn-ink: #fff; --s-send: #17283E; --s-send-ink: #fff;
+  --c-scrim: rgba(20,34,56,.36); --c-ok: #2F8362; --c-love: #B24668; --c-bad: #B03A3E;
+  --s-cap1: #fff; --s-cap2: #C3D8EE; --s-r: 18px;
+  --s-ava: inset 0 0 0 1px rgba(255,255,255,.9), 0 0 0 2.5px #fff, 0 0 0 3.2px rgba(108,160,214,.45), 0 8px 16px -9px rgb(var(--s-sh) / .7);
+  --s-flake: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='156' height='14' fill='%23fff'%3E%3Ccircle cx='96' cy='11.7' r='1.4' fill-opacity='.9'/%3E%3Ccircle cx='7' cy='6.0' r='0.7' fill-opacity='.6'/%3E%3Ccircle cx='100' cy='10.6' r='0.7' fill-opacity='.6'/%3E%3Ccircle cx='60' cy='11.0' r='0.5' fill-opacity='.6'/%3E%3Ccircle cx='5' cy='11.4' r='1.4' fill-opacity='.8'/%3E%3Ccircle cx='27' cy='9.3' r='1.1' fill-opacity='.6'/%3E%3Ccircle cx='96' cy='10.3' r='1.5' fill-opacity='.5'/%3E%3Ccircle cx='34' cy='11.4' r='0.5' fill-opacity='.6'/%3E%3Ccircle cx='134' cy='9.9' r='0.8' fill-opacity='.6'/%3E%3Ccircle cx='30' cy='3.6' r='1.5' fill-opacity='.6'/%3E%3Ccircle cx='148' cy='9.8' r='0.6' fill-opacity='.6'/%3E%3Ccircle cx='143' cy='10.2' r='0.5' fill-opacity='.7'/%3E%3Ccircle cx='48' cy='11.8' r='1.0' fill-opacity='.7'/%3E%3Ccircle cx='13' cy='11.8' r='0.6' fill-opacity='.7'/%3E%3Ccircle cx='75' cy='10.4' r='1.0' fill-opacity='.5'/%3E%3Ccircle cx='41' cy='8.4' r='1.4' fill-opacity='.7'/%3E%3Ccircle cx='130' cy='6.1' r='0.6' fill-opacity='.9'/%3E%3Ccircle cx='129' cy='11.3' r='0.7' fill-opacity='.6'/%3E%3Ccircle cx='97' cy='10.4' r='0.5' fill-opacity='.8'/%3E%3Ccircle cx='55' cy='11.5' r='0.6' fill-opacity='.9'/%3E%3Ccircle cx='41' cy='7.6' r='1.1' fill-opacity='.7'/%3E%3Ccircle cx='132' cy='11.0' r='0.5' fill-opacity='.5'/%3E%3Ccircle cx='34' cy='8.8' r='0.5' fill-opacity='.7'/%3E%3Ccircle cx='142' cy='11.7' r='0.8' fill-opacity='.7'/%3E%3Ccircle cx='106' cy='9.9' r='0.9' fill-opacity='.7'/%3E%3Ccircle cx='153' cy='6.3' r='0.5' fill-opacity='.5'/%3E%3Ccircle cx='15' cy='5.8' r='0.5' fill-opacity='.9'/%3E%3Ccircle cx='55' cy='7.4' r='0.5' fill-opacity='.8'/%3E%3Ccircle cx='25' cy='7.2' r='1.2' fill-opacity='.7'/%3E%3Ccircle cx='129' cy='11.4' r='0.5' fill-opacity='.9'/%3E%3Ccircle cx='145' cy='7.9' r='0.5' fill-opacity='.8'/%3E%3Ccircle cx='59' cy='7.6' r='0.5' fill-opacity='.8'/%3E%3Ccircle cx='131' cy='8.2' r='1.5' fill-opacity='.8'/%3E%3C/svg%3E");
+  --s-drift: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14'%3E%3Cpath d='M1 11.4C5 11.2 5.6 5.6 11 5.4 14 5.2 15.4 7 17.4 6.4 21 5.2 22.4 1.2 29 1.2 35.4 1.2 37 5 40.6 5.4 43.6 5.7 44.8 4.6 47.6 5 52 5.6 53 11.2 59 11.4 54 13.6 50 11.6 46 12.2 41 13 37 11.4 31 12.2 25 13 21 11.6 16 12.4 11 13.2 6 13.2 1 11.4Z' fill='%23fff'/%3E%3Cpath d='M1 11.4C6 13.2 11 13.2 16 12.4 21 11.6 25 13 31 12.2 37 11.4 41 13 46 12.2 50 11.6 54 13.6 59 11.4 54 11.6 51 9.6 46 10.2 41 10.8 37 9.4 31 10.2 25 11 21 9.6 16 10.4 11 11.2 6 11.6 1 11.4Z' fill='%23B9D2EC'/%3E%3C/svg%3E");
+  --s-img: url("img/snow-day-p.webp"); --s-soft: url("img/snow-day-b.webp"); --s-pv: url("img/snow-pv.webp");
+}
+html.wk-night[data-chat-style="snow"], html.wk-night [data-cs-pv="snow"] {
+  --s-v: 16 25 44; --s-t: 220 234 254; --s-sh: 2 6 16; --s-mid: .06;
+  --s-base: radial-gradient(60% 24% at 62% 42%, rgba(240,190,120,.28), transparent 70%), linear-gradient(180deg, #16203A 0%, #243450 48%, #3A4C6C 74%, #1B2740 100%); --s-solid: #18223A; --s-sheet: #222F49;
+  --s-ink: #F1F6FC; --s-ink2: #CAD6E8; --s-ink3: #AEBDD3;
+  --s-card: linear-gradient(180deg, rgba(120,152,204,.34), rgba(52,72,112,.42) 42%, rgba(34,48,78,.58)); --s-edge: inset 0 0 0 1px rgba(206,226,255,.16), inset 0 1px 0 rgba(224,238,255,.42), inset 0 -12px 20px -16px rgba(250,196,124,.42);
+  --s-cap: linear-gradient(180deg, rgba(98,126,174,.84), rgba(54,75,116,.88)); --s-cap-solid: #425880; --s-cap-ink: #F8FBFF; --s-cap-ink2: #E8F0FA;
+  --s-their: #E3EBF5; --s-their-ink: #111B2B; --s-mine: #3A6CAB; --s-mine-ink: #fff;
+  --s-sub: #1F4C82; --s-subbg: rgba(50,106,172,.14); --s-deep: #2F5F9C; --s-fog: .52; --s-lab: #F1F6FC; --s-line: rgba(206,226,255,.13);
+  --s-acc: #F5CC96; --s-on-acc: #2C1C08; --s-badge: #F5CC96; --s-badge-ink: #2C1C08; --s-btn: linear-gradient(180deg, #FBE3BF, #EDBE82); --s-btn-ink: #2F1F0C; --s-send: #F2C68E; --s-send-ink: #2C1C08;
+  --s-heart: #F6B6C9; --c-scrim: rgba(4,8,18,.6); --c-ok: #8CCBB0; --c-love: #F2ABC0; --c-bad: #F79C9C;
+  --s-ava: inset 0 0 0 1px rgba(255,255,255,.28), 0 0 0 2.5px rgba(222,236,255,.3), 0 8px 16px -9px #01040B;
+  --s-img: url("img/snow-night-p.webp"); --s-soft: url("img/snow-night-b.webp"); --s-pv: url("img/snow-pv-night.webp");
+}
+@media (min-aspect-ratio: 1/1) {
+  html[data-chat-style="snow"] { --s-img: url("img/snow-day-w.webp"); }
+  html.wk-night[data-chat-style="snow"] { --s-img: url("img/snow-night-w.webp"); }
+}
+
+/* ---------- 列表：卡片上緣一道積雪、下緣雪粒 ---------- */
+html[data-chat-style="snow"] .cs-title { font-weight: 500; letter-spacing: .1em; }
+html[data-chat-style="snow"] .cs-on.cs-on.cs-on :is(.cs-list, .cs-group) { position: relative; overflow: visible; border-radius: 24px; }
+html[data-chat-style="snow"] .cs-on .cs-list { margin-top: 20px; }
+html[data-chat-style="snow"] .cs-on .cs-list::before { content: ""; position: absolute; z-index: 1; left: 26px; right: 26px; top: -8px; height: 14px; background: var(--s-drift) 0 3px / 44px 11px no-repeat, var(--s-drift) 100% 0 / 74px 14px no-repeat; pointer-events: none; }
+html[data-chat-style="snow"] .cs-on .cs-list::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 2px; height: 14px; background: var(--s-flake) 0 0 / 156px 14px; pointer-events: none; }
+html[data-chat-style="snow"] .cs-row:first-child { border-radius: 24px 24px 0 0; } html[data-chat-style="snow"] .cs-row:last-child { border-radius: 0 0 24px 24px; }
+html[data-chat-style="snow"] .cs-list .cs-badge, html[data-chat-style="snow"] .cs-nav .bd { background: var(--s-badge); color: var(--s-badge-ink); }
+html[data-chat-style="snow"] .cs-prof .cs-av-xl { position: relative; overflow: visible; }
+
+/* ---------- 聊天室 ---------- */
+html[data-chat-style="snow"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 2.5px #fff, 0 0 0 3.4px rgba(108,160,214,.55), 0 14px 24px -12px rgb(var(--s-sh) / .8) !important; }
+html.wk-night[data-chat-style="snow"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 2.5px rgba(214,230,252,.5), 0 14px 24px -12px #01040B, 0 0 22px -2px rgba(248,198,128,.4) !important; }
+html[data-chat-style="snow"] .cr-room .cr-who-av::after { content: ""; position: absolute; z-index: 2; left: 50%; top: -7px; width: 48px; height: 13px; margin-left: -25px; background: var(--s-drift) center / 100% 100% no-repeat; transform: rotate(-4deg); pointer-events: none; }
+/* 泡泡：結霜的玻璃；自己的第一顆上面積一小撮雪（對方是白泡泡，白上加白只會糊） */
+html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #fff, var(--s-their) 58%, #E6F0FA) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.95), 0 0 0 .6px rgba(70,110,160,.2), 0 12px 24px -16px rgb(var(--s-sh) / .85) !important; }
+html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #98D0FB, var(--s-mine) 52%, #69B2F0) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.42), inset 0 1px 0 rgba(255,255,255,.7), 0 12px 24px -16px rgba(20,84,150,.9) !important; }
+html.wk-night[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #EEF4FB, var(--s-their) 58%, #CFDBEA) !important; box-shadow: inset 0 0 0 1px rgba(255,255,255,.5), 0 12px 24px -14px #01040B !important; }
+html.wk-night[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-flake) 0 100% / 156px 14px repeat-x, linear-gradient(180deg, #4274B4, var(--s-mine) 52%, #2F5C96) !important; box-shadow: inset 0 0 0 1px rgba(200,224,255,.24), inset 0 1px 0 rgba(224,238,255,.5), 0 12px 24px -14px #01040B !important; }
+html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-first :is(.xp-bub, .xp-voice)::after { content: ""; position: absolute; z-index: 1; top: -7px; left: auto; right: 16px; bottom: auto; width: min(38px, 52%); height: 10px; border: 0; background: var(--s-drift) center / 100% 100% no-repeat; opacity: 1; pointer-events: none; }
+/* 尾巴：滾下來的兩顆雪球 */
+html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { bottom: -5px; width: 12px; height: 12px; border-radius: 50%; -webkit-mask: none; mask: none; }
+html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::before { right: 2px; background: #6FB6F2; box-shadow: inset 0 1px 0 rgba(255,255,255,.65), 10px 8px 0 -3px #6FB6F2; }
+html[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { left: 2px; transform: none; background: #EDF4FB; box-shadow: inset 0 1px 0 #fff, 0 0 0 .6px rgba(70,110,160,.18), -10px 8px 0 -3px #EDF4FB, -10px 8px 0 -2.4px rgba(70,110,160,.18); }
+html.wk-night[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::before { background: #32619C; box-shadow: inset 0 1px 0 rgba(224,238,255,.45), 10px 8px 0 -3px #32619C; }
+html.wk-night[data-chat-style="snow"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { background: #D3DEEC; box-shadow: inset 0 1px 0 #fff, -10px 8px 0 -3px #D3DEEC; }
+html[data-chat-style="snow"] .cr-room .cr-their .cr-meta { margin-left: 26px; }
+html[data-chat-style="snow"] .cr-room :is(.xc-opt, .xw-card) { border-radius: 18px; background: linear-gradient(180deg, #fff, var(--s-their) 58%, #E6F0FA) !important; }
+html.wk-night[data-chat-style="snow"] .cr-room :is(.xc-opt, .xw-card) { background: linear-gradient(180deg, #EEF4FB, var(--s-their) 58%, #CFDBEA) !important; }
+html[data-chat-style="snow"] .cr-room .xc-opt.on, html.wk-night[data-chat-style="snow"] .cr-room .xc-opt.on { background: var(--s-mine) !important; }
+/* 日期：站牌一樣的小圓角牌，兩側細線 */
+html[data-chat-style="snow"] .cr-room.cr-room.cr-room .cr-div span { max-width: none; padding: 3px 14px; border-radius: 13px; background: var(--s-cap); box-shadow: var(--s-edge); color: var(--s-cap-ink) !important; font-weight: 500; font-size: 11.5px; }
+
+/* ---------- 小預覽 ---------- */
+[data-cs-pv="snow"] .pr :is(.bt, .bm) { border-radius: 5px; box-shadow: inset 0 1px 0 rgba(255,255,255,.7); }
+[data-cs-pv="snow"] .pr .bm::before, [data-cs-pv="snow"] .pr .bt.s::before { bottom: -2px; width: 4px; height: 4px; border-radius: 50%; -webkit-mask: none; mask: none; }
+[data-cs-pv="snow"] .pr :is(.bt, .bm)::after { content: ""; position: absolute; top: -3px; right: 3px; width: 17px; height: 5px; background: var(--s-drift) center / 100% 100% no-repeat; }
+/* 使用者換了淺色桌布：夜裡的小牌子改用不透的底，數字和日期才讀得清楚 */
+html.wk-night[data-chat-style="snow"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-cap: linear-gradient(180deg, #56729F, #3B5180); }

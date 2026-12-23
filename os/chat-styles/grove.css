@@ -1,0 +1,75 @@
+/* 綠影 grove（疊在 scene.css 上面）：楓枝垂在水面上。
+   招牌細節：泡泡是葉子的輪廓，一組最後一則的葉尖點到水，漾開兩圈漣漪；自己的泡泡裡有很淡的波光；大頭像外面也是兩圈水紋。
+   白天是正午前的陽光穿過葉縫，水面亮、玻璃是奶油白，字是深綠；夜裡月光落在水面上，玻璃沉到水底的墨綠。 */
+html[data-chat-style="grove"], html [data-cs-pv="grove"] {
+  --s-v: 236 241 226; --s-veil: linear-gradient(180deg, rgb(var(--s-v) / .62), rgb(var(--s-v) / .16) 32%, rgb(var(--s-v) / .42)); --s-t: 30 54 38; --s-sh: 24 52 32; --s-mid: 0;
+  --s-base: radial-gradient(70% 34% at 34% 22%, rgba(255,250,206,.6), transparent 72%), linear-gradient(200deg, #DCE8CC 0%, #A9C6A2 46%, #6F9A78 100%); --s-solid: #DFE8D3; --s-sheet: #F4F7EC;
+  --s-ink: #16291C; --s-ink2: #33493A; --s-ink3: #455C4C;
+  --s-card: linear-gradient(180deg, rgba(255,255,246,.88), rgba(244,249,234,.72)); --s-edge: inset 0 0 0 1px rgba(255,255,250,.78), inset 0 1px 0 #fff, inset 0 -14px 22px -18px rgba(98,140,88,.6), 0 0 0 .5px rgba(48,86,58,.18);
+  --s-cap: linear-gradient(180deg, rgba(255,255,248,.95), rgba(238,245,226,.84)); --s-cap-solid: #F3F7E9; --s-cap-ink: #12241A; --s-cap-ink2: #3C5344;
+  --s-their: #FCFDF6; --s-their-ink: #15241B; --s-mine: #456F56; --s-mine-ink: #fff;
+  --s-sub: #2F6242; --s-subbg: rgba(98,150,104,.13); --s-deep: #3B6A4D; --s-fog: .74; --s-lab: #1E3427; --s-line: rgba(48,86,58,.14);
+  --s-acc: #356647; --s-on-acc: #fff; --s-badge: #356647; --s-badge-ink: #fff; --s-btn: linear-gradient(180deg, #3E6E51, #27503A); --s-btn-ink: #fff; --s-send: #2C573F; --s-send-ink: #fff;
+  --s-heart: #B4405F; --c-scrim: rgba(16,32,22,.4); --c-ok: #2F7A4C; --c-love: #AE4462; --c-bad: #A83A34;
+  --s-r: 22px; --s-on: inset 0 1px 0 rgba(255,255,255,.35), 0 5px 12px -7px rgba(20,50,32,.8);
+  --s-ava: inset 0 0 0 1px rgba(255,255,255,.75), 0 0 0 1.4px rgba(60,104,74,.5), 0 0 0 4px rgba(255,255,248,.42), 0 0 0 4.8px rgba(60,104,74,.26);
+  --s-rip: 46 92 62;
+  --s-caust: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='70' fill='none' stroke='%23fff' stroke-linecap='round'%3E%3Cpath stroke-width='1.6' stroke-opacity='.075' d='M-4 16C10 8 16 22 30 16S48 2 62 12s20 12 34 4 18-8 28 0M30 16c2 12-8 16-6 28s-14 14-28 8M62 12c-2 14 10 16 8 28S56 54 58 74M96 16c0 12 10 14 6 26s-18 10-32-2M102 42c8 8 14 4 22 10M24 44c12 4 20-6 34 4M24 44c0 12 8 16 6 30'/%3E%3Cpath stroke-width='3.6' stroke-opacity='.045' d='M-4 16C10 8 16 22 30 16S48 2 62 12s20 12 34 4 18-8 28 0M30 16c2 12-8 16-6 28s-14 14-28 8M62 12c-2 14 10 16 8 28S56 54 58 74M96 16c0 12 10 14 6 26s-18 10-32-2'/%3E%3C/svg%3E");
+  --s-img: url("img/grove-day-p.webp"); --s-soft: url("img/grove-day-b.webp"); --s-pv: url("img/grove-pv.webp");
+}
+html.wk-night[data-chat-style="grove"], html.wk-night [data-cs-pv="grove"] {
+  --s-v: 8 18 17; --s-t: 224 244 236; --s-sh: 0 4 3; --s-mid: 0; --s-glow: radial-gradient(70% 34% at 56% 42%, rgba(176,214,206,.12), rgba(150,196,186,.06) 60%, transparent);
+  --s-base: radial-gradient(44% 18% at 60% 30%, rgba(196,220,214,.28), transparent 72%), linear-gradient(190deg, #1C302C 0%, #101C1A 50%, #0A1211 100%); --s-solid: #101D1B; --s-sheet: #1C2B28;
+  --s-ink: #EFF6F2; --s-ink2: #C6D5CF; --s-ink3: #A8BAB3;
+  --s-card: linear-gradient(180deg, rgba(120,162,150,.3), rgba(38,62,56,.56) 36%, rgba(18,34,31,.7)); --s-edge: inset 0 0 0 1px rgba(214,244,234,.13), inset 0 1px 0 rgba(226,250,242,.42), inset 0 -14px 22px -18px rgba(150,214,196,.55);
+  --s-cap: linear-gradient(180deg, rgba(112,146,136,.8), rgba(44,68,62,.86) 56%, rgba(58,88,80,.86)); --s-cap-solid: #3E5C55; --s-cap-ink: #F6FCF9; --s-cap-ink2: #D6E5DF;
+  --s-their: #DCE5E0; --s-their-ink: #121B18; --s-mine: #3F6857; --s-mine-ink: #fff;
+  --s-sub: #1F4F3B; --s-subbg: rgba(48,104,82,.15); --s-deep: #386350; --s-fog: .5; --s-lab: #EFF6F2; --s-line: rgba(214,244,234,.12);
+  --s-acc: #A9D8C4; --s-on-acc: #0F241B; --s-badge: #A9D8C4; --s-badge-ink: #0F241B; --s-btn: linear-gradient(180deg, #D8F0E5, #9CCDB9); --s-btn-ink: #10261D; --s-send: #A9D8C4; --s-send-ink: #0F241B;
+  --s-go: #A9D8C4; --s-go-ink: #0F241B; --s-heart: #F4AEBB; --c-scrim: rgba(3,9,7,.6); --c-ok: #A2D5B0; --c-love: #F0B4BE; --c-bad: #F7A49A;
+  --s-on: inset 0 1px 0 rgba(255,255,255,.6), 0 0 16px -5px rgba(170,226,204,.8);
+  --s-ava: inset 0 0 0 1px rgba(255,255,255,.2), 0 0 0 1.4px rgba(176,222,204,.55), 0 0 0 4px rgba(120,170,152,.16), 0 0 0 4.8px rgba(176,222,204,.26);
+  --s-rip: 196 232 218;
+  --s-img: url("img/grove-night-p.webp"); --s-soft: url("img/grove-night-b.webp"); --s-pv: url("img/grove-pv-night.webp");
+}
+@media (min-aspect-ratio: 1/1) {
+  html[data-chat-style="grove"] { --s-img: url("img/grove-day-w.webp"); }
+  html.wk-night[data-chat-style="grove"] { --s-img: url("img/grove-night-w.webp"); }
+}
+
+/* ---------- 列表：卡片對角是葉形 ---------- */
+html[data-chat-style="grove"] .cs-title { font-weight: 500; letter-spacing: .1em; }
+html[data-chat-style="grove"] .cs-on.cs-on.cs-on :is(.cs-list, .cs-group, .cs-prof) { border-radius: 34px 14px 34px 14px; }
+html[data-chat-style="grove"] .cs-row { padding-left: 17px; }
+html[data-chat-style="grove"] .cs-row + .cs-row::before { left: 84px; }
+html[data-chat-style="grove"] .cs-list .cs-badge, html[data-chat-style="grove"] .cs-nav .bd { border-radius: 10px 10px 10px 3px; background: var(--s-badge); color: var(--s-badge-ink); }
+html[data-chat-style="grove"] .cs-sect { border-radius: 13px 13px 13px 4px; }
+
+/* ---------- 聊天室 ---------- */
+html[data-chat-style="grove"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 2px rgba(255,255,248,.8), 0 0 0 5px rgb(var(--s-rip) / .16), 0 0 0 6px rgb(var(--s-rip) / .5), 0 0 0 10px rgb(var(--s-rip) / .08), 0 0 0 10.8px rgb(var(--s-rip) / .28) !important; }
+html.wk-night[data-chat-style="grove"] .cr-room .cr-who-av .sf { box-shadow: 0 0 0 2px rgba(216,240,230,.5), 0 0 0 5px rgb(var(--s-rip) / .1), 0 0 0 6px rgb(var(--s-rip) / .45), 0 0 0 10px rgb(var(--s-rip) / .05), 0 0 0 10.8px rgb(var(--s-rip) / .24) !important; }
+/* 泡泡：水光在葉面上 */
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: linear-gradient(180deg, #fff, var(--s-their) 50%, #EEF4E4) !important; box-shadow: inset 0 0 0 .8px rgba(255,255,255,.9), 0 0 0 .6px rgba(48,86,58,.18), 0 12px 24px -16px rgb(var(--s-sh) / .95) !important; }
+html.wk-night[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] :is(.xp-bub, .xp-voice, .cr-tybub) { background: linear-gradient(180deg, #EAF1ED, var(--s-their) 50%, #C6D4CD) !important; box-shadow: inset 0 0 0 .8px rgba(255,255,255,.5), 0 12px 24px -14px #000 !important; }
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice), html.wk-night[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine :is(.xp-bub, .xp-voice) { background: var(--s-caust) right calc(100% + 47px) / 120px 70px repeat-x, linear-gradient(180deg, rgba(222,250,226,.1), rgba(222,250,226,0) 52%, rgba(0,20,8,.14)), var(--s-mine) !important; box-shadow: inset 0 0 0 .8px rgba(226,250,232,.24), inset 0 1px 0 rgba(236,255,240,.5), 0 12px 24px -14px rgb(var(--s-sh) / .95) !important; }
+/* 葉形：收尾那一則的外側下角收成葉尖，尖端底下兩圈漣漪 */
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice) { border-radius: 22px 22px 3px 22px !important; }
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last :is(.xp-bub, .xp-voice, .cr-tybub) { border-radius: 22px 22px 22px 3px !important; }
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-row.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { z-index: -1; bottom: -8px; width: 44px; height: 16px; border-radius: 50%; -webkit-mask: none; mask: none; transform: none; box-shadow: none;
+  background: radial-gradient(closest-side, rgb(var(--s-rip) / .5) 0 14%, transparent 17% 42%, rgb(var(--s-rip) / .62) 48% 52%, transparent 58% 84%, rgb(var(--s-rip) / .36) 90% 94%, transparent 100%); }
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-mine.g-last :is(.xp-bub, .xp-voice)::before { right: -20px; }
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last :is(.xp-bub, .xp-voice, .cr-tybub)::before { left: -20px; }
+html[data-chat-style="grove"] .cr-room .cr-row.g-last .cr-meta { margin-top: 10px; }
+html[data-chat-style="grove"] .cr-room .cr-list[data-shape="def"] .cr-their.g-last .xs-sub { border-radius: 0 0 22px 3px; }
+html[data-chat-style="grove"] .cr-room :is(.xc-opt, .xw-card) { border-radius: 24px 10px 24px 10px; }
+html[data-chat-style="grove"] .cr-room .xc-opt.on { background: var(--s-caust) right calc(100% + 47px) / 120px 70px repeat-x, var(--s-mine) !important; }
+html[data-chat-style="grove"] .cr-room :is(.xt-body, .xz-os, .xq-out) { border-radius: 17px 17px 17px 5px; }
+html[data-chat-style="grove"] .cr-room .cr-div span { max-width: none; padding: 0 9px; border-radius: 9px 9px 9px 3px; font-weight: 500; }
+
+/* ---------- 小預覽 ---------- */
+[data-cs-pv="grove"] .pr .bm { border-radius: 6px 6px 1px 6px; }
+[data-cs-pv="grove"] .pr .bt { border-radius: 6px 6px 6px 1px; }
+[data-cs-pv="grove"] .pr .bm::before, [data-cs-pv="grove"] .pr .bt.s::before { -webkit-mask: none; mask: none; width: 14px; height: 5px; bottom: -3px; border-radius: 50%; background: none; box-shadow: 0 0 0 .8px rgb(var(--s-rip) / .7); }
+[data-cs-pv="grove"] .pr .bm::before { right: -6px; } [data-cs-pv="grove"] .pr .bt.s::before { left: -6px; }
+/* 使用者換了淺色桌布：夜裡的小牌子改用不透的底，數字才讀得清楚 */
+html.wk-night[data-chat-style="grove"] .cr-room:has(> div[aria-hidden][style*="opacity: 1"]) { --s-cap: linear-gradient(180deg, #56786D, #2F4841 56%, #3C5A52); }
