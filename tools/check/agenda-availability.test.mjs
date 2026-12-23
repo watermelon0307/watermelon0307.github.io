@@ -1,8 +1,8 @@
-// Two callers share this contract. No contact, calendar title, room ID,
+// Multiple callers share this contract. No contact, calendar title, room ID,
 // member name or note may be returned to the planning renderer.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {availability} from '../../os/agenda-availability.mjs'
+import {availability, compareStarts} from '../../os/agenda-availability.mjs'
 
 const minute = 60000
 const at = s => Date.parse(s)
@@ -49,6 +49,50 @@ test('both folds of a repeated clock time have distinct conflicts',()=>{
   assert.deepEqual(results,[{overlap:0,day:0},{overlap:1,day:0}])
 })
 
+test('Import checks use real minutes, preserve source order and avoid reading the gaps between years', t=>{
+  const old = process.env.TZ
+  process.env.TZ='America/New_York'
+  t.after(()=>{if(old==null) delete process.env.TZ; else process.env.TZ=old})
+  const spring=at('2028-03-12T01:50:00-05:00')
+  const autumn=at('2028-11-05T01:30:00-04:00')
+  const later=at('2034-02-01T23:50:00-05:00')
+  const reads=[]
+  const entries=[
+    {src:'todo',id:'first',at:at('2028-03-12T03:05:00-04:00')},
+    {src:'date',id:'midnight',at:at('2034-02-02T00:00:00-05:00'),allDay:true},
+    {src:'plan',id:'second',at:at('2028-11-05T01:30:00-05:00')},
+  ]
+  // A second 01:30 follows the first by exactly one hour in autumn.
+  const times=[autumn+60*minute, later, spring, autumn]
+  const q=({from,to})=>{reads.push([from,to]);return read(entries)()}
+  assert.deepEqual(compareStarts(q, times, 60), [
+    {overlap:1,day:0,peers:0},{overlap:0,day:1,peers:0},
+    {overlap:1,day:0,peers:0},{overlap:0,day:0,peers:0}
+  ])
+  assert.deepEqual(reads,[
+    ['2028-03-11','2028-03-12'],['2028-11-04','2028-11-05'],['2034-01-31','2034-02-02']
+  ])
+  assert.deepEqual(compareStarts(read(entries), times, 120).at(-1),{overlap:1,day:0,peers:1})
+})
+test('Start minute compares the entire minute, longer check windows respect seconds', ()=>{
+  const a=at('2030-02-14T06:00:00Z')
+  const entries=read([{src:'reminder',at:a,id:'a'},{src:'todo',at:a+minute,id:'b'},
+    {src:'todo',at:a+minute,id:'b'}])
+  assert.deepEqual(compareStarts(entries,[a+59999,a+minute,a+4],1),[
+    {overlap:1,day:0,peers:1},{overlap:1,day:0,peers:0},{overlap:1,day:0,peers:1}
+  ])
+  assert.deepEqual(compareStarts(entries,[a+59999,a+minute,a+4],30),[
+    {overlap:1,day:0,peers:2},{overlap:1,day:0,peers:2},{overlap:1,day:0,peers:2}
+  ])
+  let reads=0
+  const q=()=>{reads++;return read([])()}
+  for (const points of [[],[Infinity],[NaN],[a,''],Array(21).fill(a)])
+    assert.throws(()=>compareStarts(q,points,1),closed)
+  assert.throws(()=>compareStarts(q,[a],15),closed)
+  assert.equal(reads,0)
+  assert.equal(compareStarts(q,Array(20).fill(a),1)[0].peers,19)
+  assert.equal(reads,1)
+})
 test('invalid candidates do not open a calendar and valid upper bounds use one read',()=>{
   let calls=0
   const query=()=>{calls++;return read([])()}
