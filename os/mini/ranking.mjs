@@ -82,7 +82,7 @@ export function openYear(app, id) {
       clearTimeout(tick); if (y.state === 'vote' && !end && y.data.until) tick = setTimeout(() => v.redraw(), Math.min(6e4, Date.parse(y.data.until) - s.now() + 400));
       v.title(end ? '' : y.title, end ? {} : { sub: about(app, y) });
       if (end) {
-        if (!res) { v.foot(null); if (!err) { load(); return waiting(4); } return broken(err, () => { err = null; v.redraw(); }); }
+        if (!res) { v.foot(null); if (y.busy) return waiting(4); if (!err) { load(); return waiting(4); } return broken(err, () => { err = null; v.redraw(); }); }
         const seen = (shown.get() || {})[id]; if (!seen) { v.foot(btn('開始揭曉', () => reveal(app, y, res, () => { shown.set({ ...(shown.get() || {}), [id]: 1 }); v.redraw(); }), { kind: 'main', block: true, key: 'go' })); return h('div.rk-gate', { key: 'gate' }, h('i', { 'aria-hidden': 'true' }, yearOf(y)), h('h2', { 'data-no-hans': '' }, nameOf(y)), h('p', res.voters + ' 人投票・' + y.data.awards.length + ' 個獎'), h('button', { onclick: () => { shown.set({ ...(shown.get() || {}), [id]: 1 }); v.redraw(); } }, '直接看結果')); }
         v.foot(btn('存成圖片', keep, { icon: 'image', block: true, key: 'k' })); return [lockBar(app), poster(app, y, res, of)];
       }

@@ -99,6 +99,7 @@ export class MiniStore {
     }
     return x;
   }
+  /** 帶著 busy 的那一筆還有改動沒存到伺服器：畫面已經是新的，伺服器還是舊的。要跟伺服器拿結果的（例如揭曉），等它沒有 busy 再問 */
   get(id) { return (id && this.#shown(id)) || null; }
   /** list('task')、list('task', { parent, state, where: x => …, sort: (a,b) => … }) */
   list(kind, o = {}) {
