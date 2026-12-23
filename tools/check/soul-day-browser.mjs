@@ -218,6 +218,22 @@ export async function verifyOffline(page,reboot,profile=true){
     await file.locator('[data-part=now] > summary').click()
     await file.locator('[data-part=week] > summary').click()
     assert.equal(await inspect(file,file.locator('[data-a=soul-review][data-day="'+info.day+'"]')),actual)
+    if(process.env.OFFLINE_DAY_PAIR==='1'){
+      await file.locator('[data-a=soul-pair]').click()
+      const sheet=panel(file)
+      const columns=sheet.locator('.sd-day strong')
+      await sheet.locator('.sd-compare').waitFor()
+      const values=[120-info.minutes,info.minutes].map(n=>n+' 分鐘')
+      assert.deepEqual(await columns.allInnerTexts(),values)
+      await button(file,'swap').click()
+      await sheet.locator('.sd-compare').waitFor()
+      assert.deepEqual(await columns.allInnerTexts(),values.reverse())
+      assert.equal(await page.evaluate(()=>navigator.onLine),false)
+      await button(file,'close').click()
+      await sheet.waitFor({state:'detached'})
+      assert.deepEqual(await savedLife(),saved)
+      console.log('✓ Offline recovery of both day totals, reversed dates and unchanged saved activity')
+    }
     if(process.env.OFFLINE_READINGS==='1'){
       const {readingsOffline}=await import('./soul-readings.mjs')
       await readingsOffline(page,file,actor,reboot,info.now)
