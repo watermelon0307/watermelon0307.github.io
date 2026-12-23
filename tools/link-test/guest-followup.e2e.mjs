@@ -12,21 +12,23 @@ assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)
 const live=process.env.LOCAL_GENERATION==='1',mode=process.env.PRACTICE_MODE||'peer'
 const late=['late','prefill','buffered','noOutput','drain','lateOwner','lateMore','lateAbort','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode),book=mode==='book'
 const streamChunks=process.env.LOCAL_STREAM==='1'
+const invite=['inviter','inviterSelf','inviterPeer','inviterHost','inviterOtherHost','inviterSame'].includes(mode)
 const split=['nameSplit','nameReverse'].includes(mode)
 const naming=split||['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
 const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
 assert.ok(!live||!late||mode==='late','Controlled drain tests use a counting adapter')
 const name='阿澄',key='followup-seat',charId='test_sail'
-assert(late||naming||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
+assert(late||naming||invite||['peer','owner','several','recall','revoke','elsewhere','twin','late','initialGone','solo','book','again','overlap','concurrent'].includes(mode))
 
 async function run(lab){
-  const a=await account('小文'),b=await account('小文'),c=await account('小文')
-  for(const account of [b,c]){
-    await a.rpc('request',{p_code:account.me.code})
+  const a=await account(invite && mode!=='inviterSame'?'小麥':'小文'),b=await account('小文'),c=await account('小文')
+  const host=mode==='inviterOtherHost'?b:a,guests=host===a?[b,c]:[a,c]
+  for(const account of guests){
+    await host.rpc('request',{p_code:account.me.code})
     const list=await account.rpc('requests')
     await account.rpc('respond',{p_id:list.incoming[0].id,p_accept:true})
   }
-  const {room}=await a.rpc('group_create',{p_name:'三個人的手作社',p_ids:[b.me.id,c.me.id]})
+  const {room}=await host.rpc('group_create',{p_name:'三個人的手作社',p_ids:guests.map(u=>u.me.id)})
   const args={p_room:room}
   for(const u of [a,c])await u.rpc('guest_set',{...args,p_key:key,p_name:name})
   let {epoch}=await a.rpc('ai',args)
@@ -67,7 +69,7 @@ async function run(lab){
     p.on('request',r=>{
       if(r.method()==='POST' && r.url().endsWith('/rpc/warmth_link_send_checked'))posts.push(r.postDataJSON())
     })
-    const user=['owner','lateOwner','nameOwner'].includes(mode)?a:b
+    const user=['owner','lateOwner','nameOwner','inviterSelf'].includes(mode)?a:b
     const secondAsk=['again','overlap','concurrent'].includes(mode)
     const tie=secondAsk?'文仔':user===a?'文姐':'阿文'
     await p.evaluate(async ({room,key,name,charId,id,second,live,tie,late,mode})=>{
@@ -97,6 +99,7 @@ async function run(lab){
           if(mode==='noOutput')throw Error('upstream_timeout')
           if(mode==='drain')return '絕對不能送出的舊稿。'
         }
+        if(mode.startsWith('inviter'))return mode==='inviterSame'?'是小文帶我來的。':'是小麥帶我來的。'
         if(['nameTopic','nameSplit','nameReverse'].includes(mode))return tie+'，南門集合。'
         return /怎麼叫我/.test(generations.at(-1))?tie:'我喜歡用藍紙摺船。'
       }})
@@ -136,13 +139,15 @@ async function run(lab){
     const say=(u,p_body)=>u.rpc('send',{...args,p_kind:'text',p_body,p_client_id:randomUUID()})
     const read=async()=> (await user.rpc('messages',{...args,p_after:first.id})).messages.filter(x=>x.kind==='bot')
     const arrived=m=>p.waitForFunction(([r,c,e,id])=>Number.isInteger(WarmthGuests.roomContext(r,c,e,[])?.authors[id]),[room,charId,epoch,m.id],{timeout:18000})
-    if(naming){
-      // Three members use exactly the same screen name. The history is
-      // authorized, but irrelevant to a standalone form-of-address query.
+    if(naming||invite){
+      // The authorized earlier turns are unrelated to the direct question.
+      // For ambiguous inviters the entire context should still be retained.
       for(let i=1;i<=6;i++)await say(i%2?c:a,'社團輪值第'+i+'組，聯展集合地點在南門，請把週末的器材清單帶去簽到處。')
     }
-    const direct=naming&&!split&&mode!=='nameMore'
-    first=await directed(a,split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
+    const direct=invite||naming&&!split&&mode!=='nameMore'
+    const identity=['inviterSelf','inviterPeer'].includes(mode)?'阿澄，我是你的邀請人嗎？':
+      ['inviterHost','inviterOtherHost'].includes(mode)?'阿澄，群主是你的主人嗎？':'阿澄，誰帶你來的？'
+    first=await directed(a,invite?identity:split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
     await until(()=>waiting||errors.length>0)
     if(errors.length)throw errors[0]
     let last=first,invitation=first
@@ -271,6 +276,22 @@ async function run(lab){
       assert.match(prompt,/週六在美術室/)
       assert.match(prompt,/手作社的旗子是淺紫色/)
       assert.doesNotMatch(prompt,/向日葵/)
+    }
+    if(invite){
+      const usable=mode!=='inviterSame'
+      assert(prompt.includes(identity))
+      assert.equal(prompt.includes('聯展集合地點'),!usable,'skip old turns only after a match')
+      assert.equal(prompt.includes('只說這個名字和這件事'),usable)
+      if(usable){
+        assert.doesNotMatch(prompt,/鄰班同學|文仔/)
+        if(mode==='inviterSelf')assert.match(prompt,/這位發言人就是帶你來的人/)
+        else assert.match(prompt,/新同學/)
+        if(mode==='inviterHost')assert.match(prompt,/群主就是帶你來的人/)
+        if(mode==='inviterOtherHost')assert.match(prompt,/群主並非帶你來的人/)
+        if(mode==='inviterPeer')assert.match(prompt,/這位發言人並非帶你來的人/)
+        assert.match(rows[0].body,/小麥/)
+      }
+      console.log('Inviter prompt characters',Array.from(prompt).length,live?rows[0].body:'')
     }
     if(naming){
       const focused=mode==='name'||mode==='nameOwner'
