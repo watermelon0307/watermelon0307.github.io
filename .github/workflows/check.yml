@@ -163,6 +163,10 @@ jobs:
           ROADMAP_EXHAUSTIVE=1 node tools/check/roadmap.e2e.mjs
           node tools/check/review-2027.e2e.mjs
           node tools/check/chat-styles.test.mjs
+          # 其他聊天室（群聊、好友聊天）跟著聊天主題：六種主題 × 日夜、即時換、自己選色的群不變、自己的氣泡
+          node --check os/group-look.js
+          node tools/check/group-look.test.mjs
+          node tools/check/group-look.e2e.mjs
           node tools/look-test/look.test.mjs
           node tools/look-test/look.e2e.mjs
           node tools/look-test/look-safe.e2e.mjs

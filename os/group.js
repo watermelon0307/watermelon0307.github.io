@@ -230,7 +230,7 @@
       '<div class="cs-top" data-k="inbox"><button type="button" class="cs-ib cs-home" data-g="exit" aria-label="返回聊天">' + ico(I.back) + '</button>' +
       '<h1 class="cs-title"><span>' + esc(W3.t('groups')) + '</span>' + (n ? '<small>' + esc(W3.t('nUnread', n)) + '</small>' : '') + '</h1><span class="cs-acts"><button type="button" class="cs-ib cs-add g-new" data-g="new" aria-label="發起群聊">' + ico(I.plus) + '</button></span></div>';
     if (S.loading) return h + W.ui.loading('讀取中…', 'cs-empty') + '</main></div></div>';
-    h += '<section class="g-hero gk-hero"><p>拉幾位角色進同一個群，每個人用自己的個性說話、彼此接話。</p></section>';
+    if (S.groups.length < 4) h += '<section class="g-hero gk-hero"><p>拉幾位角色進同一個群，每個人用自己的個性說話、彼此接話。</p></section>';
     if (S.groups.length > 3) h += '<div class="wx-sbox"><label class="wx-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label></div>';
     if (!S.groups.length) return h + '<div class="cs-empty"><b>還沒有群組</b><p>先挑兩位以上的角色，名字之後再取也可以。</p><button type="button" class="cs-empty-go" data-g="new">發起第一個群聊</button></div></main></div></div>';
     var list = S.groups.filter(function (g) { return !S.q || String(g.title).indexOf(S.q) >= 0; });
