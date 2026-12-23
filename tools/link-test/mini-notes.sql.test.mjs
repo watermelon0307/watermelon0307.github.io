@@ -80,9 +80,11 @@ await withRoomDatabase(null, async ({ db, person, session }) => {
   ok('切塊上傳、下載一模一樣；重送、半途、大小不符、太大、外人都擋對')
 
   // ---------- 空間 ----------
-  let room = await a.rpc('mini_files', { p_room: ab }); assert.equal(room.most, 314572800); assert.equal(room.used, buf.length + 100 + 3)
-  const [{ id: ghost }] = await run(`insert into warmth_mini_files(id, room_id, author, size, parts, have) select gen_random_uuid(), $1, $2, 20000000, 38, 38 from generate_series(1, 15) returning id`, ab, b.id)
+  let room = await a.rpc('mini_files', { p_room: ab }); assert.equal(room.most, 104857600, '上限寫在 warmth_link_limits'); assert.equal(room.used, buf.length + 100 + 3)
+  const [{ id: ghost }] = await run(`insert into warmth_mini_files(id, room_id, author, size, parts, have) select gen_random_uuid(), $1, $2, 20000000, 38, 38 from generate_series(1, 5) returning id`, ab, b.id)
   await fails(a.up(ab, randomBytes(20), {}, { size: 14000000 }), 'LINK_LIMIT'); await a.up(ab, Buffer.from('小的'))
+  await run("update warmth_link_limits set mb = 200 where name = 'files'"); assert.equal((await a.rpc('mini_files', { p_room: ab })).most, 209715200, '改了表，馬上照新的算')
+  await run("update warmth_link_limits set mb = 1 where name = 'database'"); await fails(a.up(ab, Buffer.from('再一個')), 'LINK_FULL'); await run("update warmth_link_limits set mb = case name when 'database' then 400 else 100 end where name in ('database', 'files')")
   await db.query('delete from warmth_mini_files where size = 20000000')
   const item = await a.put(ab, 'files', 'file', { title: '練團', data: { file: up.file, size: buf.length } })
   assert.equal((await b.rpc('mini_file_drop', { p_ids: [up.file] })).n, 0, '還有人在用，不能刪')

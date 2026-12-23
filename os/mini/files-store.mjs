@@ -1,4 +1,4 @@
-// 檔案庫的大檔案（伺服器 warmth_mini_files，一塊一塊存；每檔 20 MB、每個聊天室 300 MB）。
+// 檔案庫的大檔案（伺服器 warmth_mini_files，一塊一塊存；每檔 20 MB；總量在 warmth_link_limits）。
 //
 //   const up = sendFile(room, file, (p) => …);  await up.done → { id, size, mime }；up.stop() 取消並把傳到一半的收掉
 //   await fileBlob(id) → Blob    await fileURL(id) → blob: 網址    dropFiles([id…]) 真的刪掉、把空間還回來

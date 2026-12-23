@@ -1,5 +1,5 @@
 -- 共享筆記（含 Wiki、FAQ、設定集三種書架）、檔案庫、收藏夾：規則，與大檔案的存放。
---   warmth_mini_files／warmth_mini_file_parts：檔案庫的檔案，切成一塊一塊存；每檔 20 MB、每個聊天室 300 MB、每個人 1 GB。
+--   warmth_mini_files／warmth_mini_file_parts：檔案庫的檔案，切成一塊一塊存；每檔 20 MB；每個聊天室與每個人的總量寫在 warmth_link_limits（files、files_person，0404），店主可以改。
 --   照片、錄音照舊走 warmth_mini_blobs（每張 720 KB 以內）；這裡收任何種類的檔案，內容原樣收、原樣還，能不能預覽由客戶端判斷。
 -- 權限、好友已解除就唯讀，都沿用 20270407 的規則表。需要 20270407_warmth_link_mini。可以重複執行。
 begin;
@@ -79,8 +79,8 @@ begin
     perform public.warmth_link__hit(me, 'file', 200, interval '1 day', '今天放的檔案已經到上限，明天再放');
     insert into public.warmth_mini_rooms(room_id) values (rid) on conflict do nothing;
     perform 1 from public.warmth_mini_rooms where room_id = rid for update;   -- 同一個聊天室排隊，兩個人同時放也不會超過上限
-    if (select coalesce(sum(size), 0) from public.warmth_mini_files where room_id = rid) + v_size > 314572800 then raise exception 'LINK_LIMIT: 檔案庫滿了（300 MB），先刪掉一些舊檔案'; end if;
-    if (select coalesce(sum(size), 0) from public.warmth_mini_files where author = me) + v_size > 1073741824 then raise exception 'LINK_LIMIT: 你放的檔案已經有 1 GB，先刪掉一些舊檔案'; end if;
+    perform public.warmth_link__fits('files', (select coalesce(sum(size), 0) from public.warmth_mini_files where room_id = rid), v_size::bigint, '檔案庫滿了（%s MB），先刪掉一些舊檔案');
+    perform public.warmth_link__fits('files_person', (select coalesce(sum(size), 0) from public.warmth_mini_files where author = me), v_size::bigint, '你放的檔案已經有 %s MB，先刪掉一些舊檔案');
     insert into public.warmth_mini_files(id, room_id, author, name, mime, size, parts) values (p_id, rid, me, public.warmth_link__line(p_info ->> 'name', 160), v_mime, v_size::integer, v_of) returning * into f;
   elsif f.author <> me or f.room_id <> rid then raise exception 'LINK_BAD: 檔案編號衝突，重新選一次';
   end if;
@@ -117,7 +117,7 @@ create or replace function public.warmth_link_mini_files(p_room uuid) returns js
 language plpgsql stable security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); rid uuid := public.warmth_link__mini_room(p_room, me);
 begin
-  return (select jsonb_build_object('used', coalesce(sum(size), 0), 'n', count(*), 'most', 314572800, 'one', 20971520) from public.warmth_mini_files where room_id = rid);
+  return (select jsonb_build_object('used', coalesce(sum(size), 0), 'n', count(*), 'most', (select mb::bigint * 1048576 from public.warmth_link_limits where name = 'files'), 'one', 20971520) from public.warmth_mini_files where room_id = rid);
 end $$;
 
 -- 真的刪掉內容、把空間還回來。還有別的地方在用的不刪
