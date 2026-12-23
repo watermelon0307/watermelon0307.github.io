@@ -190,11 +190,39 @@
     // display name. Return offsets only. An unknown key has no room tie.
     const roster = Array.isArray(guests) ? guests.map(g => peers.findIndex(p =>
       p.bot && p.owner === g?.owner && p.id === g?.key)) : [];
-    return { key: R.mine.key, cast, roster, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
+    return { key: R.mine.key, group: R.info?.kind === 'group', cast, roster, authors, replies, addressed, every: !!cfg.every, style: clip(profile.style, 180) };
   }
   function typingMs(text, cfg) {
     const rate = cfg?.groupRole?.wpm;
     return [60, 70, 80].includes(rate) ? Math.round(Array.from(String(text || '').trim()).length * 12000 / rate) : 0;
+  }
+  // Only after a successful post. Keep five anonymous measurements in
+  // the active room, with no message, identifiers, timestamps or lengths.
+  function recordPace(R,P,m,total){
+    // Legacy servers can acknowledge without echoing a body. Do not
+    // pair a newer time breakdown with an earlier reply's word rate.
+    const count=own(R,m)&&typeof m.body==='string'&&m.body===P.text?Array.from(m.body.trim()).length:0;
+    if(!Number.isSafeInteger(total)||total<=0||!count){
+      R.recentPace=null;
+      return;
+    }
+    const sample={wpm:Math.round(count*120000/total)/10,total,
+      model:P.model,first:P.first,rate:P.rate,revised:!!P.revised};
+    R.recentPace=[sample,...(R.recentPace||[]).slice(0,4)];
+  }
+  function paceRoom(room,member,key){
+    const R=rooms[room];
+    if(!R||!active(R)||!member||member!==me?.id||R.checking||!permitted(R.scope)||!key||
+      R.mine?.owner!==member||cfgOf(R)?.key!==key)return null;
+    return R;
+  }
+  function paceSummary(room,member,key){
+    const rows=paceRoom(room,member,key)?.recentPace;
+    if(!rows?.length)return null;
+    const totals=rows.map(v=>v.total).sort((a,b)=>a-b);
+    const i=totals.length>>1;
+    return {...rows[0],count:rows.length,
+      median:rows.length%2?totals[i]:Math.round((totals[i-1]+totals[i])/2)};
   }
   function own(R, m) { return m.kind === 'bot' && m.sender === me?.id && (!m.meta?.key || m.meta.key === R.mine?.key); }
   /** 代說貼出的那一則（client_id 'away:觸發的那則:模型看到哪一則'）：回傳模型看到的最後一則，不是代說的就是 0 */
@@ -320,12 +348,14 @@
       speak(R);
     }
   }
-  /** 你不在時官方模型已經替 TA 回到 seen 那一則：那之前的不回了，正在寫、正在打的那句也不送 */
+  /** 清空訊息時同步移除本分頁的送達時間。 */
   function cleared(R, upto) {
     if (!active(R) || !Number.isFinite(upto) || upto <= 0) return;
     R.msgs = R.msgs.filter(function (m) { return m.id > upto; });
+    resetPace(R);
     covered(R, upto);
   }
+  /** 代答等情況已處理到 seen 那一則，之前的舊稿不再送出。 */
   function covered(R, seen) {
     if (seen > R.done) R.done = seen;
     if (R.want && R.want <= R.done) R.want = 0;
@@ -420,14 +450,25 @@
       var seen = Math.max(Number(r.seen) || 0, target);
       if (seen > R.done) R.done = seen;                      // 模型已經看過的話（例如剛好先到的其他角色那句）算回過了
       if (R.want && R.want <= R.done) R.want = 0;
-      var P = R.pending = { job: job, target: target, text: String(r.text).slice(0, 2000), epoch: r.epoch, seen: seen, revised: revised, t: 0,
+      const first=Number.isSafeInteger(r.firstOutputMs)&&r.firstOutputMs>=0&&r.firstOutputMs<=model?r.firstOutputMs:null;
+      const rate=[60,70,80].includes(cfg.groupRole?.wpm)?cfg.groupRole.wpm:0;
+      var P = R.pending = { job: job, target: target, model, first, rate, text: String(r.text).slice(0, 2000), epoch: r.epoch, seen: seen, revised: revised, t: 0,
         stamp: L.sendChecked && typeof r.stamp === 'string' && Number(r.seen) === seen && /^[0-9a-f]{64}$/.test(r.stamp) ? r.stamp : null };
       // The server may already have returned a newer explicit question
       // than the one that opened this read. Keep the original guard,
       // and point the checked answer at the question it actually used.
       if (P.stamp && Number.isSafeInteger(r.directId) && r.directId>target && r.directId<=seen) P.target=r.directId;
+      // A buffered answer can finish just before the next sentence
+      // arrives. Only keep the first read's verified speaker and span.
+      if(P.stamp && P.target===R.origin && draft?.seen===seen && !revised)
+        P.continuation={job,seen,member:draft.member};
       if (!revised && fresher(R, seen)) return revise(R, P);  // 寫的時候就有人先說了
-      P.t = setTimeout(function () { ready(R, P); }, Math.max(typingMs(P.text, cfg) - (Date.now() - t0), R.at + (P.stamp ? 6000 : BOT_GAP) - Date.now(), 0));
+      // A checked continuation by the same speaker gets just one typing
+      // interval. A different speaker or a change in the speaking order
+      // still starts a fresh interval. Never skip the room's cooldown.
+      const now=Date.now(),began=P.stamp&&replaceAfter!==undefined?R.timing.start+R.timing.queue:t0;
+      const pace=typingMs(P.text,cfg)-Math.max(0,now-began);
+      P.t = setTimeout(function () { ready(R, P); },Math.max(pace,R.at+(P.stamp?6000:BOT_GAP)-now,0));
     }, function (e) {
       if (R.job !== job || R.reader !== reader) return;
       if (active(R) && e && /找不到這個角色|拉黑/.test(e.message || '')) note(R, 'err', g.name + ' 沒辦法回話：' + e.message);
@@ -495,7 +536,10 @@
     }};
   }
   function nextSentence(R, draft) {
-    if(!draft || R.draft!==draft || R.skip || R.checking || document.hidden ||
+    return draft&&R.draft===draft?continuation(R,draft):0;
+  }
+  function continuation(R, draft) {
+    if(!draft || R.skip || R.checking || document.hidden ||
        !authorized(R,draft.job) || R.pending || R.posting || R.jobTarget!==R.origin ||
        !R.reader || R.reader.signal.aborted)return 0;
     const added=R.msgs.filter(m=>m.id>draft.seen);
@@ -511,7 +555,8 @@
     clearTimeout(P.t); if (R.pending === P) R.pending = null;
     var to = followUp(R,P.seen)?.id || P.target;
     if (R.msgs.some(function (m) { return m.id === to && m.kind === 'bot'; }) && botRun(R) >= BOT_RUN) return finish(R, P.job);   // 角色們已經說夠多了
-    write(R, P.job, to, true);
+    const after=continuation(R,P.continuation)===to?P.seen:undefined;
+    write(R, P.job, to, true, after);
   }
   function authorized(R, job) {
     if (!job || job !== R.job || !permitted(R.scope) || R.jobEpoch !== R.scope.epoch) return false;
@@ -552,8 +597,13 @@
     setTyping(R, '');
     if (R.want) soon(R);
   }
+  function resetPace(R){
+    const had=!!R.lastTiming||!!R.recentPace;
+    R.lastTiming=R.recentPace=null;
+    if(had)emit('pace-clear',{room:R.id});
+  }
   function abandon(R) {
-    clearTimeout(R.t); R.want = 0; R.lastTiming = null;
+    clearTimeout(R.t); R.want = 0; resetPace(R);
     finish(R, R.job);
   }
   // 新資料庫會在聊天室寫入鎖內核對這份草稿。只有明確缺少
@@ -607,7 +657,10 @@
       const total=R.at-start, wait=total-queue-model-prepare-post;
       // 只有本人目前的聊天室能查看最後一次成功送出的分段耗時。
       // 不記錄對話、服務商、身份、時間點，不寫入備份或送往伺服器。
-      if (wait>=0 && total<=BOT_STALE) R.lastTiming={queue,prepare,model,wait,post,total};
+      if (wait>=0 && total<=BOT_STALE) {
+        R.lastTiming={queue,prepare,model,wait,post,total};
+        recordPace(R,P,m,total);
+      }
       incoming(R, [m]);
       emit('sent', { room: R.id, msg: m });
       if (active(R)) awayCheck(R.id, m);
@@ -999,9 +1052,15 @@
       return {name:R.mine.name,profile:profileKey(cfg)};
     },
     timing(room, member, guestKey) {
-      const R=rooms[room];
-      return R && active(R) && member===me?.id && !R.checking && permitted(R.scope) &&
-        cfgOf(R)?.key===guestKey && R.lastTiming ? {...R.lastTiming} : null;
+      const R=paceRoom(room,member,guestKey);
+      return R?.lastTiming?{...R.lastTiming}:null;
+    },
+    pace:paceSummary,
+    clearPace(room,member,key) {
+      const R=paceRoom(room,member,key);
+      if(!R)return false;
+      resetPace(R);
+      return true;
     },
     sync: sync,
     // 聊天頁有時先收到新訊息。只拿序號喚醒這一群，仍由外殼在

@@ -26,6 +26,42 @@ const before = await history(),
 const shots = process.env.PRACTICE_SHOTS
 const platform = process.env.TABLE_WEBKIT === '1' ? 'w' : 'c'
 const actions = []
+// Only the test owner has this local character. The two other accounts
+// consent to a group AI, never to receipt of a private calendar.
+const own = { key: 'gclock42', charId: 'time_PRIVATE_', name: '阿澄', every: false, away: false, reviewed: true }
+const roleStart = (Math.floor(Date.now() / 86400000) + 2) * 86400000 + 11 * 3600000
+const appointments = [roleStart, roleStart + 86400000]
+const roleDays = appointments.map(at => new Date(at).toISOString().slice(0, 10))
+const routine = [
+  { time: '08:00', activity: '閱讀_PRIVATE_' },
+  { time: '19:00', activity: '上課_PRIVATE_' },
+  { time: '20:00', activity: '散步_PRIVATE_' },
+  { time: '23:00', activity: '睡覺' },
+]
+async function addRole(page) {
+  const { epoch } = await host.rpc('ai', args)
+  await page.evaluate(async ({ room, own, days, routine, id }) => {
+    const { db } = YWVecMemApp, now = Date.now()
+    db.setSetting('yw:initMode', 'all')
+    db.setSetting('angel:sim', false)
+    db.run(
+      "INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",
+      own.charId, own.name, JSON.stringify({
+        timezone: 'Asia/Taipei', persona: 'PRIVATE_PERSONA', proactiveOff: false,
+        activeness: 50, privacyLock: { phone: false }, growth: { enabled: false },
+      }), now, now,
+    )
+    for (const d of days) db.run(
+      "INSERT INTO daily(date,kind,ref,data) VALUES(?,'schedule',?,?)",
+      d, own.charId, JSON.stringify(d === days[0] ? routine : [routine[0], routine[3]]),
+    )
+    localStorage.setItem('warmth.link.guest.' + id, JSON.stringify({ [room]: own }))
+    await WarmthGuests.sync()
+  }, { room, own, days: roleDays, routine, id: host.me.id })
+  await page.waitForFunction(({ room, own, id, epoch }) =>
+    WarmthGuests.practiceSeat(room, id, own.charId, own.key, epoch)?.name === own.name,
+  { room, own, id: host.me.id, epoch }, { timeout: 16000 })
+}
 async function launch(user, info = false, size = width) {
   const page = await openPeer(user, size, { exactViewport: true })
   const frame = page.frameLocator('iframe[src*="Link.html"]').last(),
@@ -89,6 +125,7 @@ async function launch(user, info = false, size = width) {
     )
       actions.push([user, { p_action: 'unexpected' }])
   })
+  if (mode.startsWith('guest') && user === host) await addRole(page)
   await page.evaluate(() => WarmthOS.nav('Link.html', {}))
   await q('#lk-home .lk-row.room[data-id="' + room + '"]').tap()
   await q('[data-a=info]').waitFor()
@@ -449,6 +486,139 @@ async function proposalAudience() {
   console.log('✓ a group change during verification prevented any local calendar read or vote')
 }
 
+async function guestProposal() {
+  await host.rpc('guest_set', { ...args, p_key: own.key, p_name: own.name })
+  const { epoch } = await host.rpc('ai', args)
+  for (const u of [host, alice, bob]) await u.rpc('ai', { ...args, p_consent: true, p_expected: epoch })
+  assert.equal((await host.rpc('ai', args)).enabled, true)
+  // Inviting a guest has its own system message. Compare from this point.
+  const invited = await history()
+  const { tap, stage, area, op, q, page, shot } = await launch(host)
+  await tap('new')
+  const dates = area.locator('input[type=datetime-local]')
+  // Deliberately enter the later field first. These two slots are at
+  // 19:00 for the guest, regardless of the caller's device time zone.
+  const fields = await page.evaluate(starts => starts.map(t => {
+    const a = new Date(t)
+    return new Date(t - a.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+  }), appointments)
+  await dates.first().fill(fields[1])
+  await dates.last().fill(fields[0])
+  await q('#lk-plan-title').fill(title)
+  await q('#lk-plan-title').blur()
+  await q('#lkroot').evaluate(async (_, starts) => {
+    for (const due of [starts[0] + 75 * 60000, starts[1] + 5 * 60000])
+      await WOS.api('/api/todos', { method: 'POST', body: { title: '會議_PRIVATE_', due } })
+  }, appointments)
+  const requests = []
+  page.on('request', r => {
+    if (r.method() === 'POST') requests.push([new URL(r.url()).pathname, r.postData() || ''])
+  })
+  const hidden = actions.length
+  const choose = () => area.locator('[data-option="0-1"]').check()
+  const initial = async () => assert.deepEqual(await dates.evaluateAll(all => all.map(el => el.value)), fields.slice().reverse())
+  await op('suggest-guest').scrollIntoViewIfNeeded()
+  await shot('draft')
+  await tap('suggest')
+  await stage('alternatives')
+  assert.match(await area.innerText(), /1 個時段有衝突/)
+  assert.doesNotMatch(await area.innerText(), /阿澄|作息|PRIVATE/)
+  await shot('mine')
+  await tap('back')
+  await stage('compose')
+  const compare = async () => {
+    await tap('suggest-guest')
+    await stage('alternatives')
+    const body = await area.innerText()
+    assert.match(body, /2 個時段有衝突/)
+    assert.match(body, /阿澄/)
+    assert.match(body, /角色作息有衝突/)
+    assert.match(body, /我的行程有衝突/)
+    assert.match(body, /已存日程/)
+    assert.doesNotMatch(body, /PRIVATE/)
+  }
+  await compare()
+  await shot('both')
+  await choose()
+  await shot('picked')
+  if (mode === 'guestRevoke') {
+    await page.evaluate(({ id }) => {
+      const { db } = YWVecMemApp
+      const value = JSON.parse(db.get('SELECT data FROM characters WHERE id=?', id).data)
+      value.privacyLock.phone = true
+      db.run('UPDATE characters SET data=? WHERE id=?', JSON.stringify(value), id)
+      dispatchEvent(new CustomEvent('yw:phone-permission', { detail: id }))
+    }, { id: own.charId })
+    await stage('compose')
+    await initial()
+    assert.equal(await op('use-times').count(), 0)
+    await tap('suggest-guest')
+    await area.getByText(/暫時無法比對角色/).first().waitFor({ timeout: 9000 })
+    await initial()
+    await shot('locked')
+    await tap('suggest')
+    await stage('alternatives')
+    assert.match(await area.innerText(), /1 個時段有衝突/)
+  } else if (mode === 'guestStage') {
+    // Same permission as a new role with relationship growth on.
+    // An unlocked phone is insufficient on its own.
+    await page.evaluate(({ id }) => {
+      const { db } = YWVecMemApp
+      const value = JSON.parse(db.get('SELECT data FROM characters WHERE id=?', id).data)
+      value.growth.enabled = true
+      db.run('UPDATE characters SET data=? WHERE id=?', JSON.stringify(value), id)
+    }, { id: own.charId })
+    await tap('use-times')
+    await stage('compose')
+    await initial()
+    assert.match(await area.innerText(), /暫時無法比對角色/)
+    assert.equal(await op('use-times').count(), 0)
+  } else if (mode === 'guestConsent') {
+    await alice.rpc('ai', { ...args, p_consent: false, p_expected: epoch })
+    if (await op('use-times').isVisible()) await op('use-times').evaluate(el => el.click()).catch(() => {})
+    await stage('compose')
+    await initial()
+    assert.equal(await op('use-times').count(), 0)
+    assert.doesNotMatch(await area.innerText(), /已更新草稿|已存日程/)
+  } else if (mode === 'guestChange' || mode === 'guestReplaced') {
+    if (mode === 'guestReplaced')
+      await page.evaluate(id => YWVecMemApp.db.run('UPDATE characters SET created_at=created_at+1 WHERE id=?', id), own.charId)
+    else await page.evaluate(({ id, date, data }) => {
+      YWVecMemApp.db.run("UPDATE daily SET data=? WHERE kind='schedule' AND date=? AND ref=?",
+        JSON.stringify(data), date, id)
+    }, { id: own.charId, date: roleDays[0], data: [routine[0], routine[3]] })
+    await tap('use-times')
+    await stage('compose')
+    await initial()
+    assert.match(await area.innerText(), /比對結果有變動/)
+    await shot('stale')
+  } else {
+    await tap('use-times')
+    await stage('compose')
+    assert.match(await area.innerText(), /已更新草稿/)
+    const revised = await dates.evaluateAll(all => all.map(el => new Date(el.value).getTime()))
+    assert.deepEqual(revised, [appointments[1], appointments[0] - 60 * 60000])
+    await shot('applied')
+    await tap('preview')
+    await stage('review')
+    await shot('review')
+    assert.doesNotMatch(await area.innerText(), /PRIVATE|作息|已存日程/)
+  }
+  const remote = actions.slice(hidden).map(([, v]) => v)
+  assert.ok(remote.some(v => v.p_action === 'list'))
+  assert.ok(remote.every(v => ['list', 'counts'].includes(v.p_action) && Object.keys(v.p_input || {}).length === 0))
+  for (const [url, body] of requests) {
+    assert(!url.endsWith('/api/link/agenda'))
+    assert.doesNotMatch(body, /PRIVATE|overlap|alternatives|suggestGuest|一起做手工書/)
+    assert(![...appointments, appointments[0] - 60 * 60000].some(at => body.includes(String(at))), url)
+  }
+  assert.equal((await rpc(alice)).items.length, 0)
+  assert.equal((await rpc(bob)).items.length, 0)
+  assert.deepEqual(await history(), invited)
+  // The two recipients are RPC clients. Only the organiser opens a page.
+  assert.equal(host.errors, 0)
+  console.log('✓ ' + mode + ' consent, local guest schedule, unsorted drafts, no publication or private data in RPCs')
+}
 async function proposal() {
   const { tap, stage, area, op, q, page, shot } = await launch(host)
   await tap('new')
@@ -730,6 +900,7 @@ async function lostAccess(block) {
 }
 try {
   if (mode === 'cancelled' || mode === 'removed') await lostAccess(mode === 'removed')
+  else if (['guest', 'guestChange', 'guestConsent', 'guestRevoke', 'guestStage', 'guestReplaced'].includes(mode)) await guestProposal()
   else if (mode === 'proposal') await proposal()
   else if (mode === 'network') await proposalInterrupt()
   else if (mode === 'audience') await proposalAudience()

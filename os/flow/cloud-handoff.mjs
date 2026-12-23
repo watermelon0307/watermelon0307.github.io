@@ -84,13 +84,15 @@ export function auditReceipt(trace) {
 
 const timingLabels = {
   scheduled: '到期至首次派送', delivery: '派送至雲端接收', processing: '接收至完成',
-  overall: '本次派送至完成', handoff: '裝置接手至完成', retryWait: '等候再次派送',
+  overall: '本次派送至完成', handoff: '裝置接手至完成', retryWait: '登記重試至再次派送',
+  dueToResult: '到期至結果寫回', recovery: '首次派送至重試成功',
 }
 function elapsed(ms) {
   if (ms < 1000) return ms + ' 毫秒'
-  if (ms < 60000) return +(ms / 1000).toFixed(2) + ' 秒'
-  if (ms < 3600000) return +(ms / 60000).toFixed(1) + ' 分鐘'
-  return +(ms / 3600000).toFixed(1) + ' 小時'
+  const hours = Math.floor(ms / 3600000)
+  const minutes = Math.floor(ms / 60000) % 60
+  const seconds = ms % 60000 / 1000
+  return [hours && hours + ' 小時', minutes && minutes + ' 分', seconds && seconds + ' 秒'].filter(Boolean).join(' ')
 }
 function timingNote(note) {
   const parts = Object.entries(timingLabels).filter(([key]) => note[key] != null)
@@ -99,7 +101,18 @@ function timingNote(note) {
   if (note.resumed) parts.push('已手動恢復，不計入首次派送延遲')
   return parts.length ? '<small>' + esc(parts.join(' · ')) + '</small>' : ''
 }
-function timingSummary(id, report) {
+function breakdown(report, longest) {
+  if (!longest) return ''
+  const title = report.intervals.dueToResult.count === 1 ? '這次排程' : '耗時最久的排程'
+  const retry = longest.retries
+    ? '先前嘗試與等待重試（' + longest.retries + ' 次） · ' + elapsed(longest.beforeSuccess) + '<br>'
+    : ''
+  return `<p data-breakdown><b>${title} · 共 ${elapsed(longest.total)}</b><br>
+    等待首次派送 · ${elapsed(longest.scheduled)}<br>
+    ${retry}成功派送到接收 · ${elapsed(longest.delivery)}<br>
+    接收到寫回結果 · ${elapsed(longest.processing)}</p>`
+}
+function timingSummary(id, report, longest) {
   if (!report.actions) return ''
   const c = report.counts
   const samples = Object.entries(report.intervals).filter(([, s]) => s.count)
@@ -113,24 +126,27 @@ function timingSummary(id, report) {
     裝置接手 ${c.taken} 次 · 完成 ${c.deviceDone} 次 · 逾時 ${c.expired} 次 · 收回 ${c.recalled} 次</p>
     ${report.coverage === 'partial' ? '<p>只保留了部分過程，統計可能缺少先前動作。</p>' : ''}
     <details><summary>查看耗時與下載統計</summary>
+      ${breakdown(report, longest)}
       ${samples || '<p>還沒有能核對的時間區間。</p>'}
+      ${report.intervals.dueToResult?.count ? `<p class="muted">到期至結果寫回包含等待派送與自動重試。暫停、手動恢復、裝置接手或過程缺漏的回合不列入。${report.intervals.recovery.count ? '等待上一次派送逾時的時間計在先前嘗試內，登記重試後才開始計算再次派送的等待時間。' : ''}</p>` : ''}
       <p class="muted">依伺服器收據計算。首次派送延遲排除重試與手動恢復。滿 20 筆才顯示 P95，表示至少 95% 的紀錄在該時間內。統計檔只含次數、涵蓋範圍和耗時，不含接手編號與日期。</p>
       <div class="actions">${btn('cloudTiming', '下載耗時統計', '', 'secondary', id)}</div>
     </details></article>`
 }
 
 export function historyView(id, trace) {
-  const { report, notes } = analyze(trace)
+  const { report, notes, finishes, longest } = analyze(trace)
   const rows = trace.events.map((r, index) => `<li>
     <b>${esc(label[r.event] || r.event)}</b> · ${esc(source[r.source] || r.source)}
+    ${index === longest?.index && report.intervals.dueToResult.count > 1 ? '<small>耗時最久的排程</small>' : ''}
     <small>第 ${esc(r.revision)} 版紀錄 · ${stamp(r.at)}</small>
-    ${esc(remaining(r))}${timingNote(notes[index])}
+    ${esc(remaining(r))}${timingNote({ ...notes[index], ...finishes[index] })}
     ${r.receipt ? '<small>接手編號 ' + esc(r.receipt) + '</small>' : ''}</li>`).reverse()
   return `<p>流程 v${esc(trace.version)} · ${esc(states[trace.state])}<br>${esc(remaining(trace))}</p>
     <div class="actions">${back}${btn('cloudJournal', '重新整理', '', 'secondary', id)}
       ${btn('cloudExport', '匯出收據', '', 'secondary', id)}</div>
     <p class="muted">以此裝置時區顯示最近 96 個動作。收據使用 UTC，含接手編號，不含原始輸入與輸出。舊版工作從升級後的下一個動作開始記錄。</p>
-    ${timingSummary(id, report)}
+    ${timingSummary(id, report, longest)}
     <ol class="cloudTrace">${rows.join('') || '<li>目前還沒有紀錄。</li>'}</ol>`
 }
 

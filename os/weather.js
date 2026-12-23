@@ -28,6 +28,16 @@
   }
   function walletLabel() { return store.coins() ?? '無法讀取'; }
 
+  function host(k) { try { if (window.top !== window && window.top[k]) return window.top[k]; } catch (e) { /* 跨來源 */ } return window[k] || null; }
+  /* 這座城市是怎麼來的：自動定位（多久前）、定位不到沿用上次、還是用時區猜的 */
+  function locLine() {
+    var L = host('YWLocate'), s = L && L.state();
+    if (!s || !s.on) return cfg.city.auto ? '城市是用時區猜的' : '';
+    if (!s.follow) return '自動定位對天氣暫停';
+    if (!s.city) return s.err ? '定位不到，先用' + (cfg.city.auto ? '時區猜的城市' : '你選的城市') : '正在找你的城市…';
+    return s.err ? '定位不到，沿用 ' + s.ago + '的城市' : '自動定位・' + s.ago;
+  }
+
   /* ───────── 主畫面：大瓶子旁的那幾行字 ───────── */
   function renderRead() {
     var i = info1; if (!i) return;
@@ -43,6 +53,7 @@
     txt('wx-sub', sub.join(' · '));
     txt('wx-tip', i.preview ? '這是這種天氣在瓶子裡的樣子' : empty ? '' : neon ? '這裡的天氣跟著新霓市的遊戲進度，不是真實氣象' : i.tip);
     txt('wx-status', noCity || i.preview ? '' : i.statusText + (!neon && !empty && i.status === 'offline' && i.err === 'limit' ? ' · 今天的查詢額度用完了' : ''));
+    txt('wx-loc', neon || i.preview || noCity ? '' : locLine());
     show('wx-pick', noCity);
     show('wx-note', !!i.preview);
     $('wx-stage').dataset.dual = cfg.dual && b2 ? '1' : '';
@@ -295,13 +306,12 @@
 
   /* ───────── 選城市 ───────── */
   var citySlot = 1, searchT = 0, searchSeq = 0, query = null, found = [], sheetEpoch = 0;
-  var locating = null, searchParked = false, searchCovered = false, searchAway = false;
+  var locate = null, searchParked = false, searchCovered = false, searchAway = false;
   function searchActive() {
     return sheet === 'city' && !document.hidden && !searchParked && !searchCovered && !searchAway &&
       (window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) !== false;
   }
   function stopSearch() {
-    if (locating) { locating.disabled = false; locating = null; }
     ++searchSeq;
     clearTimeout(searchT);
     if (query) query.abort();
@@ -327,9 +337,11 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) suspendSearch(); });
   function openCity(slot) {
     citySlot = slot || 1;
-    openSheet('city', citySlot === 2 ? '第二座城市' : '選擇城市', '<div class="wx-cityp"><input class="wk-input" id="wx-q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="輸入城市名，例如 台北、Tokyo" aria-label="城市名">' +
+    openSheet('city', citySlot === 2 ? '第二座城市' : '選擇城市', '<div class="wx-cityp">' + (citySlot === 1 ? '<div class="wx-loc-panel" id="wx-loc-panel"></div>' : '') +
+      '<input class="wk-input" id="wx-q" type="search" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="輸入城市名，例如 台北、Tokyo" aria-label="城市名">' +
       '<ul class="wx-results" id="wx-results" aria-live="polite"></ul>' +
-      (citySlot === 1 ? (function () { var a = C.regionCity(tzNow(), langsNow()); if (!a) return ''; var on = cfg.city && cfg.city.auto; return '<button type="button" class="wk-btn-ghost wx-here" data-act="auto"' + (on ? ' aria-pressed="true"' : '') + '><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>依國家／地區自動：' + esc(a.name) + (on ? '（目前）' : '') + '</button>'; })() : '') + (citySlot === 1 ? '<button type="button" class="wk-btn-ghost wx-here" data-act="here"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.4"/></svg>用目前位置</button><p class="wx-fine">只有按下這顆按鈕時才會定位一次。座標會四捨五入到大約一公里，只存在這台裝置，查天氣時送給 Open-Meteo 的也是這個約略位置。</p>' : '') + '</div>');
+      (citySlot === 1 ? '<button type="button" class="wk-btn-ghost wx-here" id="wx-auto" data-act="auto" hidden></button>' : '') + '</div>');
+    if (citySlot === 1) { locate = window.YWLocatePanel.mount($('wx-loc-panel'), { onChange: renderAuto }); renderAuto(); }
     var q = $('wx-q');
     var composing = false;
     function queue(immediate) {
@@ -348,7 +360,8 @@
         queue(true);
       }
     });
-    requestAnimationFrame(function () {
+    // 第一座城市的抽屜最上面是自動定位：不先跳鍵盤把它推走
+    if (citySlot === 2) requestAnimationFrame(function () {
       if (sheet === 'city' && q === $('wx-q')) try { q.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
     });
   }
@@ -376,10 +389,30 @@
       box.removeAttribute('aria-busy');
     });
   }
+  /* 自動定位開著、天氣也跟著走時，「依國家／地區」用不到，收起來 */
+  function renderAuto() {
+    var b = $('wx-auto'); if (!b) return;
+    var a = C.regionCity(tzNow(), langsNow()), on = !!(cfg.city && cfg.city.auto);
+    b.hidden = !a || !!(cfg.city && cfg.city.located);
+    if (a) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17"/></svg>依國家／地區自動：' + esc(a.name) + (on ? '（目前）' : ''); }
+  }
+  /* 自動定位的設定變了（這一頁、別的頁面、或外層更新了位置） */
+  function relocated() {
+    if (!store || (window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) === false) return;
+    cfg = store.cfg(); renderAuto(); renderRead();
+  }
+  /* 她自己選了城市：自動定位對天氣暫停，不關掉；位置照樣更新給有開放的 TA */
+  function pin() {
+    var L = host('YWLocate'), s = L && L.state();
+    if (!s || !s.on || !s.follow) return false;
+    L.follow(false); cfg = store.cfg();
+    return true;
+  }
   function chooseCity(c) {
     if (!c) return;
     if (citySlot === 2) { if (!setCfg({ city2: c, dual: true })) return; closeSheet(); renderDual(); if (b2) { b2.update({}); b2.refresh(true); } return; }
     if (!setCfg({ city: c, src: 'real' })) return;
+    if (pin()) toast('天氣固定在「' + c.name + '」，自動定位對天氣暫停');
     closeSheet(); renderSrc();
     if (b1) { b1.update({}); b1.refresh(true); }
   }
@@ -387,38 +420,12 @@
   function langsNow() { return (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).filter(Boolean); }
   // 回到「依國家／地區自動」：把自己選的城市清掉，設定會自動帶回地區的城市
   function useAuto() { if (!setCfg({ city: null, src: 'real' })) return; closeSheet(); renderSrc(); if (b1) { b1.update({}); b1.refresh(true); } }
-  function useHere() {
-    if (!searchActive() || locating || citySlot !== 1) return;
-    if (!navigator.geolocation) { toast('這台裝置沒有定位功能'); return; }
-    stopSearch();
-    var seq = searchSeq;
-    var button = $('wx-sheet-b').querySelector('[data-act="here"]');
-    if (!button) return;
-    locating = button; button.disabled = true;
-    // getCurrentPosition cannot be aborted. Discard late coordinates when
-    // the sheet, query, account or foreground state has changed.
-    function finish() {
-      if (seq !== searchSeq || button !== locating) return false;
-      locating = null; button.disabled = false;
-      return searchActive() && citySlot === 1;
-    }
-    function fail(e) {
-      if (finish()) toast(e && e.code === 1 ? '沒有拿到定位的允許，可以改用搜尋城市' : '定位不到，可以改用搜尋城市');
-    }
-    toast('定位中…');
-    try {
-      navigator.geolocation.getCurrentPosition(function (p) {
-        if (!finish()) return;
-        chooseCity(C.cleanCity({ name: '目前位置', lat: p.coords.latitude, lon: p.coords.longitude, here: true }));
-      }, fail, { enableHighAccuracy: false, timeout: 12000, maximumAge: 600000 });
-    } catch (e) { fail(e); }
-  }
 
   /* ───────── 天氣來源 ───────── */
   function renderSrc() {
     var bs = $('wx-src').querySelectorAll('button[data-v]'), k;
     for (k = 0; k < bs.length; k++) { var on = bs[k].dataset.v === cfg.src; bs[k].setAttribute('aria-checked', on ? 'true' : 'false'); bs[k].classList.toggle('on', on); }
-    txt('wx-src-note', cfg.src === 'neon' ? '新霓市是餘溫裡的虛構城市。瓶子會跟著遊戲裡的時間與天氣，畫面上一律標示「虛構的城市」，不會顯示成真實氣象。' : '跟著你選的城市走：天氣代碼、降水、風速、氣溫、日出日落和月相，都來自那一刻的資料。');
+    txt('wx-src-note', cfg.src === 'neon' ? '新霓市是餘溫裡的虛構城市。瓶子會跟著遊戲裡的時間與天氣，畫面上一律標示「虛構的城市」，不會顯示成真實氣象。' : '跟著你選的城市或自動定位走：天氣代碼、降水、風速、氣溫、日出日落和月相，都來自那一刻的資料。');
   }
 
   /* ───────── 設定 ───────── */
@@ -460,6 +467,7 @@
   /* ───────── 抽屜 ───────── */
   function openSheet(kind, title, html) {
     if (sheet === 'city') stopSearch();
+    if (locate) { locate.destroy(); locate = null; }
     pendingShot = null;
     var epoch = ++sheetEpoch;
     sheet = kind; last['wx-sheet-t'] = null; txt('wx-sheet-t', title); $('wx-sheet-b').innerHTML = html; $('wx-sheet').dataset.kind = kind;
@@ -471,6 +479,7 @@
     if (!sheet) return false;
     ++sheetEpoch; pendingShot = null;
     if (sheet === 'city') stopSearch();
+    if (locate) { locate.destroy(); locate = null; }
     sheet = null; $('wx-sheet').classList.remove('on'); $('wx-scrim').classList.remove('on'); last['wx-tipline'] = null; last['wx-mode'] = null;
     setTimeout(function () { if (!sheet) { show('wx-sheet', false); show('wx-scrim', false); $('wx-sheet-b').innerHTML = ''; } }, 260);
     if (b1) b1.resume(); if (b2) b2.resume();
@@ -506,7 +515,7 @@
     $('wx-sheet-b').addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return;
       var act = t.dataset.act;
-      if (act === 'close') closeSheet(); else if (act === 'buy') buy(t); else if (act === 'city') chooseCity(found[+t.dataset.k]); else if (act === 'here') useHere(); else if (act === 'auto') useAuto();
+      if (act === 'close') closeSheet(); else if (act === 'buy') buy(t); else if (act === 'city') chooseCity(found[+t.dataset.k]); else if (act === 'auto') useAuto();
       else if (act === 'del-shot') deleteShot(t);
       else if (act === 'replace' && sheet === 'replace' && pendingShot) saveShot(pendingShot.item,pendingShot.id);
       else if (t.dataset.sw) setSw(t.dataset.sw, t);
@@ -519,9 +528,12 @@
     // 別的頁面花了虹幣 → 餘額跟上
     window.addEventListener('storage', function (e) {
       if (e.key === 'warmth.coins') txt('wx-coins', '虹幣 ' + walletLabel());
+      if (e.key === C.LOCATE_KEY || e.key === null) relocated();
       if (e.key !== C.CFG_KEY || (window.WOS?.isCurrentProfile?.() ?? window.YWIdn?.isCurrent?.()) === false) return;
       cfg = store.cfg(); renderShop(); renderDual(); renderWorld(); renderSrc();
     });
+    window.addEventListener('yw:locate', relocated);
+    setInterval(function () { if (!document.hidden && !sheet) renderRead(); }, 60e3);
   }
 
   WB.ready().then(function (core) {
