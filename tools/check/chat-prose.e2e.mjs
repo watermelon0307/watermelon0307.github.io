@@ -1,5 +1,5 @@
 /* 長文排版（瀏覽器裡開真的一對一聊天）：node tools/check/chat-prose.e2e.mjs
-   訊息一個字都不可以變：畫面上的 textContent、存著的 text、長按複製拿到的都等於原文；訊息裡的 HTML 只能是字；
+   訊息一個字都不可以變：畫面上的 textContent、存著的 text（長按複製、搜尋、朗讀讀的都是它）都等於原文；訊息裡的 HTML 只能是字；
    逐字顯示時每一步都和目前的字一樣、版面不閃出星號；信頭只有真的資料（沒有就沒有那一行）；換到別的排版要拿得乾乾淨淨。 */
 import { strict as assert } from 'node:assert';
 import { createServer } from 'node:http';
