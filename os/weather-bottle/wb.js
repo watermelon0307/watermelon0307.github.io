@@ -46,7 +46,11 @@
         window.addEventListener('storage', function (e) {
           if (e.key === C.WX_KEY || e.key === null) { wx._reset(); all.forEach(function (b) { b.compute(); }); }
           if (e.key === C.CFG_KEY || e.key === 'warmth.lowpower' || e.key === 'warmth.neon.save') all.forEach(function (b) { b.applyCfg(); });
+          if (e.key === C.LOCATE_KEY) relocate();
         });
+        // 自動定位換了城市（yw-locate.js）：跟過去，那座城市還沒有天氣就查一次
+        var relocate = function () { all.forEach(function (b) { b.applyCfg(); b.refresh(false); }); };
+        window.addEventListener('yw:locate', relocate);
         wx.on(function () { all.forEach(function (b) { b.compute(); }); });
         return C;
       });

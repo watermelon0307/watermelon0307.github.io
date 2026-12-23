@@ -39,6 +39,11 @@ export function parsePlaces(text) {
 }
 let table;
 export const places=()=>table||=import('./places.mjs').then(m=>parsePlaces(m.default)).catch(e=>{table=null;throw e;});
+let known;
+/** 認「現在在哪個城市」用的表：places 加上 places-cn.mjs 補的地級市。旅行頁的地圖仍只用 places。 */
+export const cities=()=>known||=Promise.all([places(),import('./places-cn.mjs')])
+  .then(([list,more])=>list.concat(parsePlaces(more.default).map(p=>({...p,id:list.length+p.id}))))
+  .catch(e=>{known=null;throw e;});
 
 export const fold=s=>String(s||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[\s·・'’.\-（）()]/g,'').replace(/臺/g,'台').replace(/[市]$/,'');
 

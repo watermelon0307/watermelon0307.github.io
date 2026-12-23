@@ -24,6 +24,8 @@
   function P() { return W.YWPercept || null; }
   function on(id) { var p = P(); return !!(p && p.enabled(id)); }
   function rep(source, value, at, origin) { var p = P(); if (!p) return null; try { return p.report({ source: source, value: value, at: at, origin: origin || "web" }); } catch (e) { return null; } }
+  /* 自動定位（yw-locate.js）開著時，城市和天氣都用它那一份，這裡不再另外開定位 */
+  function located() { var L = W.YWLocate, s = L && L.state(); return s && s.on ? s : null; }
   function paused() { try { return !!(W.YWDevice && W.YWDevice.privacy && W.YWDevice.privacy.paused); } catch (e) { return false; } }
   function native() { try { var C = W.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.WarmthPercept ? C.Plugins.WarmthPercept : null; } catch (e) { return null; } }
 
@@ -34,9 +36,10 @@
       if (!r || !r.source) return;
       if (r.source === "geo") {                       // 原生端算好的位置結果：{ place?, state?, city? }
         if (r.value && r.value.place && on("place")) rep("place", { label: r.value.place, state: r.value.state || "arrive" }, r.at, "ios");
-        if (r.value && r.value.city && on("city")) rep("city", { city: r.value.city }, r.at, "ios");
+        if (r.value && r.value.city && on("city") && !located()) rep("city", { city: r.value.city }, r.at, "ios");
         return;
       }
+      if (r.source === "city" && located()) return;
       if (on(r.source)) rep(r.source, r.value || {}, r.at, r.origin || "ios");
     });
   }
@@ -132,8 +135,9 @@
       .finally(function () { clearTimeout(timer); if (wxRequest === request) wxRequest = null; });
   }
   function geo() {
-    var want = !paused() && (on("weather") || !NAT && (on("place") || on("city")));
+    var auto = located(), want = !paused() && (on("weather") && !auto || !NAT && (on("place") || on("city") && !auto));
     if (!on("weather") || paused()) stopWeather();
+    else if (auto && auto.city && document.visibilityState === "visible") weather(auto.city);
     if (!want || !navigator.geolocation) {
       if (geoWatch != null && navigator.geolocation) navigator.geolocation.clearWatch(geoWatch);
       geoWatch = null;
@@ -143,8 +147,9 @@
     var got = function (p) {
       if (paused() || geoWatch !== watch) return;
       var pos = { lat: p.coords.latitude, lon: p.coords.longitude };
-      if (!NAT && (on("place") || on("city"))) { try { P().position(pos); } catch (e) { /* 略過 */ } }
-      weather(pos);
+      var auto = located();
+      if (!NAT && (on("place") || on("city"))) { try { P().position(pos, auto ? false : undefined); } catch (e) { /* 略過 */ } }
+      if (!auto) weather(pos);
     };
     var watch = geoWatch = navigator.geolocation.watchPosition(got, function () { /* 她拒絕或拿不到：不吵 */ }, { enableHighAccuracy: false, maximumAge: 10 * MIN, timeout: 30e3 });
   }
@@ -162,7 +167,7 @@
   }
   async function cityNear(coarse) {   // 用內建的城市座標表比對，不連外
     try {
-      var g = await import(new URL("os/travel/geo.mjs", document.baseURI).href), r = g.nearest(await g.places(), { lat: coarse.lat, lng: coarse.lon });
+      var g = await import(new URL("os/travel/geo.mjs", document.baseURI).href), r = g.nearest(await g.cities(), { lat: coarse.lat, lng: coarse.lon });
       return r ? r.place.zh : "";
     } catch (e) { return ""; }
   }
@@ -182,27 +187,47 @@
     if (!w.label && w.homeKm >= 1) t += (t ? "，" : "") + "離「家」大約 " + w.homeKm + " 公里";
     return t;
   }
-  async function locateFor(by) {
+  /* 她把城市開放給這位 TA 了：直接用自動定位的那一份，不另外拿位置，也記進感知的「角色查閱紀錄」。
+     太久沒更新就先更新一次；拿不到就用上次的，並說清楚是多久以前 */
+  async function shared(by, name) {
+    var L = W.YWLocate;
+    if (!L || !L.openTo(by)) return { ok: false, code: "off", text: "對方現在沒有開放所在城市" };
+    await L.maybe("ask");
+    var s = L.state();
+    if (!L.openTo(by)) return { ok: false, code: "off", text: "對方現在沒有開放所在城市" };
+    if (!s.city) return { ok: false, code: s.err || "error", text: "自動定位還沒拿到位置，說不出在哪個城市" };
+    try { P().look(["city"], name, by); } catch (e) { /* 略過 */ }
+    return { ok: true, coarse: { lat: s.city.lat, lon: s.city.lon }, city: s.city.vague ? "" : s.city.name.replace(/附近$/, ""), when: s.ago };
+  }
+  async function locateFor(by, opt) {
+    if (opt && opt.open) {
+      var o = await shared(by, opt.name);
+      if (!o.ok) return o;
+      if (!o.city) return { ok: false, code: "error", text: "拿到位置了，但附近沒有認得的城市，說不出是哪裡" };
+      return { ok: true, code: "ok", text: "你現在在" + o.city + "附近（自動定位，" + o.when + "更新；只有城市，沒有座標）", log: "看了自動定位的城市", data: { city: o.city }, verified: true };
+    }
     var w = await where(by);
     if (!w.ok) return w;
     var t = spotText(w);
     if (!t) return { ok: false, code: "error", text: "拿到位置了，但附近沒有認得的城市，說不出是哪裡" };
     return { ok: true, code: "ok", text: "你現在" + t + "（只是大概，沒有給座標）", log: "拿了一次大概的位置，座標沒有留下", data: { city: w.city, label: w.label }, verified: true };
   }
-  async function weatherFor(by) {
-    var w = await where(by);
+  async function weatherFor(by, opt) {
+    var w = await (opt && opt.open ? shared(by, opt.name) : where(by));
     if (!w.ok) return w;
     var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 10e3), r = null;
     try { r = await askWeather(w.coarse, stop.signal); } catch (e) { r = null; } finally { clearTimeout(timer); }
     if (!r) return { ok: false, code: "error", text: "拿到大概的位置了，但天氣服務現在連不上" };
     if (on("weather")) rep("weather", r);
-    return { ok: true, code: "ok", text: (w.city ? w.city + "附近" : "你那裡") + "現在" + WX[r.cond] + "，" + Math.round(r.temp) + "°C（Open-Meteo 的即時天氣，沒有預報）", log: "查了一次當地天氣，座標沒有留下", data: { city: w.city, cond: r.cond, temp: Math.round(r.temp) }, verified: true };
+    return { ok: true, code: "ok", text: (w.city ? w.city + "附近" : "你那裡") + "現在" + WX[r.cond] + "，" + Math.round(r.temp) + "°C（Open-Meteo 的即時天氣，沒有預報）", log: opt && opt.open ? "用自動定位的城市查了天氣" : "查了一次當地天氣，座標沒有留下", data: { city: w.city, cond: r.cond, temp: Math.round(r.temp) }, verified: true };
   }
 
   /* 感知頁「把現在的位置設成家／公司」用：座標只交給核心（四捨五入到約 100 公尺存在這台手機） */
   W.YWPerceptCollect = {
     locateFor: locateFor, weatherFor: weatherFor, cityNear: cityNear,
     canLocate: function () { return !!navigator.geolocation; },
+    sharesCity: function () { return !!located() && on("city"); },
+    openTo: function (by) { return !!(W.YWLocate && W.YWLocate.openTo(by)); },
     sharesPlace: function () { return on("place") && !!P().places && P().places().length > 0; },
     markPlace: function (label) {
       return new Promise(function (res) {
@@ -212,7 +237,7 @@
         navigator.geolocation.getCurrentPosition(function (p) {
           if (paused() || !on("place") || turn !== generation) return res({ ok: false, text: "設定已變更，沒有儲存位置" });
           var ok = P() && P().setPlace(label, { lat: p.coords.latitude, lon: p.coords.longitude });
-          if (ok) { try { P().position({ lat: p.coords.latitude, lon: p.coords.longitude }); } catch (e) { /* 略過 */ } nativeSync(); }
+          if (ok) { try { P().position({ lat: p.coords.latitude, lon: p.coords.longitude }, located() ? false : undefined); } catch (e) { /* 略過 */ } nativeSync(); }
           res({ ok: !!ok, text: ok ? "記好了：這裡是「" + label + "」" : "沒記成功" });
         }, function (e) { res({ ok: false, text: e && e.code === 1 ? "要先允許定位" : "暫時拿不到位置" }); }, { enableHighAccuracy: true, timeout: 20e3 });
       });
@@ -346,6 +371,7 @@
     else seen();
   });
   W.addEventListener("pagehide", seen);
+  W.addEventListener("yw:locate", function () { if (P()) geo(); });
   function boot() {
     if (!P()) return setTimeout(boot, 800);
     checkReturn();

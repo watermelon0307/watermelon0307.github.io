@@ -111,7 +111,7 @@
     cycle: function (v) { var p = str(v.phase, 12); if (!(p in CYCLE)) return null; return { phase: p, day: num(v.day, undefined) }; },
     mood: function (v) { var l = str(v.label, 40); if (!l) return null; return { label: l, valence: clamp(num(v.valence, 0), -1, 1), id: str(v.id, 64) }; },
     place: function (v) { var l = str(v.label, 16); if (!l) return null; var s = v.state === "leave" ? "leave" : "arrive"; return { label: l, state: s }; },
-    city: function (v) { var c = str(v.city, 30); if (!c) return null; return { city: c }; },
+    city: function (v) { var c = str(v.city, 30); if (!c) return null; return v.quiet === true ? { city: c, quiet: true } : { city: c }; },   // quiet：自動定位安靜更新，不算換城市
     transit: function (v) { var m = str(v.mode, 12); if (!(m in MODES)) return null; return { mode: m, minutes: num(v.minutes, 0) }; },
     weather: function (v) { var c = str(v.cond, 12); if (!(c in WEATHER)) return null; return { cond: c, temp: num(v.temp, undefined), place: str(v.place, 30) }; },
     music: function (v) { var t = str(v.title, 80); if (!t) return null; return { title: t, artist: str(v.artist, 60), playing: v.playing !== false }; },
@@ -169,7 +169,7 @@
       if (c.state === "leave") return { text: "離開" + c.label + "了", strength: 1, key: "place:" + c.label + ":leave:" + Math.floor(at / (10 * MIN)) };
       return { text: (c.label === "家" ? "到家了" : "到" + c.label + "了"), strength: 2, key: "place:" + c.label + ":" + Math.floor(at / (10 * MIN)) };
     },
-    city: function (p, c) { if (!p || p.city === c.city) return null; return { text: "人已經在" + c.city + "了", was: p.city, strength: 3, key: "city:" + c.city + ":" + p.city }; },
+    city: function (p, c) { if (c.quiet || !p || p.city === c.city) return null; return { text: "人已經在" + c.city + "了", was: p.city, strength: 3, key: "city:" + c.city + ":" + p.city }; },
     transit: function (p, c, h, at) {
       if (c.mode === "still") return null;
       if (p && p.mode === c.mode) return null;
@@ -639,7 +639,8 @@
     }
     function removePlace(label) { var d = load(); d.places = d.places.filter(function (p) { return p.label !== label; }); save(); }
     function places() { return load().places.map(function (p) { return { label: p.label, r: p.r }; }); }
-    /* 採集端給一個座標：在手機上算出「到了哪個常去的地方」「換沒換城市」，座標本身不存 */
+    /* 採集端給一個座標：在手機上算出「到了哪個常去的地方」「換沒換城市」，座標本身不存。
+       cityName＝false：城市由自動定位（yw-locate.js）負責，這裡只判斷地點 */
     function position(pos, cityName) {
       var d = load();
       if (!srcOn(d,"place") && !srcOn(d,"city") || !pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return null;
@@ -653,7 +654,7 @@
         if (!was || meters(pos, was) > was.r * 1.5) res.place = report({ source: "place", value: { label: curPlace.label, state: "leave" }, origin: "geo" });
       }
       // 城市：有名字就用名字（iOS 在手機上反查）；沒有就只看離上次的「城市錨點」是否超過 40 公里
-      if (!srcOn(d,"city")) return res;
+      if (cityName === false || !srcOn(d,"city")) return res;
       var anchor = d.cityAnchor;
       if (cityName) res.city = report({ source: "city", value: { city: cityName }, origin: "geo" });
       if (!anchor || meters(pos, anchor) > 40000) {
@@ -711,6 +712,7 @@
       return settings();
     }
     function enabled(id) { return srcOn(load(), id); }
+    function allows(characterId) { return !!characterId && mayRead(load(), characterId); }
 
     /* 她看的狀態（感知頁用） */
     function status() {
@@ -737,7 +739,7 @@
       report: report, position: position, setPlace: setPlace, removePlace: removePlace, places: places,
       devices: devices, setDevice: setDevice, removeDevice: removeDevice, keepDevices: keepDevices,
       take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, cityFor: cityFor, readable: readable, near: near, note: now1,
-      settings: settings, configure: configure, deviceChanged: deviceChanged, enabled: enabled, status: status, wipe: wipe, on: on,
+      settings: settings, configure: configure, deviceChanged: deviceChanged, enabled: enabled, allows: allows, status: status, wipe: wipe, on: on,
     };
   }
 
