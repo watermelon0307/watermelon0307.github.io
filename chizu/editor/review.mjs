@@ -14,10 +14,13 @@ import { BlockView } from './view.mjs';
 export function applyDiff(list, no) {
   const out = []; list.forEach((x, i) => { const skip = no.has(i); if (x.op === 'add') { if (!skip) out.push(x.b); } else if (x.op === 'del') { if (skip) out.push(x.a); } else out.push(skip && x.op === 'edit' ? x.a : { ...x.b, id: x.a.id }); }); return out;
 }
+// 逐字差異。粗體、連結的符號不給人看，只看字
+const bare = (s) => s.replace(/\*\*|\[\[|\]\]|~~|==|`/g, '');
+export const Words = ({ list }) => html`<p>${list.map((w, i) => { const t = bare(w.text); return !t ? null : w.op === 'del' ? html`<del key=${i}>${t}</del>` : w.op === 'add' ? html`<ins key=${i}>${t}</ins>` : html`<span key=${i}>${t}</span>`; })}</p>`;
 const NAME = { edit: '改寫', add: '新增', del: '刪掉', move: '移動' };
 function Change({ x, on, set }) {
   const kind = x.a && x.b && x.a.type !== x.b.type ? `${typeOf(x.a).name} → ${typeOf(x.b).name}` : NAME[x.op];
-  return html`<li class=${cx('ed-rv-i is-' + x.op, !on && 'is-off')}><${Check} on=${on} label=${`${NAME[x.op]}：${on ? '採用' : '保留原本'}`} onChange=${set} /><div><small>${kind}${!on && '・保留原本'}</small>${x.words ? html`<p>${x.words.map((w, i) => (w.op === 'del' ? html`<del key=${i}>${w.text}</del>` : w.op === 'add' ? html`<ins key=${i}>${w.text}</ins>` : html`<span key=${i}>${w.text}</span>`))}</p>` : html`<${BlockView} blocks=${[{ ...(x.op === 'del' ? x.a : x.b), indent: 0 }]} compact />`}</div></li>`;
+  return html`<li class=${cx('ed-rv-i is-' + x.op, !on && 'is-off')}><${Check} on=${on} label=${`${NAME[x.op]}：${on ? '採用' : '保留原本'}`} onChange=${set} /><div><small>${kind}${!on && '・保留原本'}</small>${x.words ? html`<${Words} list=${x.words} />` : html`<${BlockView} blocks=${[{ ...(x.op === 'del' ? x.a : x.b), indent: 0 }]} compact />`}</div></li>`;
 }
 function Review({ list, close }) {
   const [no, set] = useState(new Set()), hits = list.map((x, i) => i).filter((i) => !['same', 'move'].includes(list[i].op)), flip = (i) => { const n = new Set(no); if (n.has(i)) n.delete(i); else n.add(i); set(n); }, all = !no.size;

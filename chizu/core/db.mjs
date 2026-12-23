@@ -50,6 +50,7 @@ export const db = {
   kvDel: (key) => wrap(['kv'], 'readwrite', (t) => { t.objectStore('kv').delete(key); }, (m) => { m.kv.delete(key); }),
   versionsOf: (obj) => wrap(['versions'], 'readonly', (t) => t.objectStore('versions').index('obj').getAll(obj), (m) => [...m.versions.values()].filter((v) => v.obj === obj)),
   addVersion: (v) => wrap(['versions'], 'readwrite', (t) => t.objectStore('versions').add(v), (m) => { const key = ++m.n; m.versions.set(key, { ...v, key }); return key; }),
+  putVersion: (v) => wrap(['versions'], 'readwrite', (t) => t.objectStore('versions').put(v), (m) => { m.versions.set(v.key, v); return v.key; }),
   delVersions: (keys) => wrap(['versions'], 'readwrite', (t) => { keys.forEach((k) => t.objectStore('versions').delete(k)); }, (m) => { keys.forEach((k) => m.versions.delete(k)); }),
   // 執行紀錄由新到舊一批一批讀；keep(紀錄) 決定要不要
   runs: ({ before = '\uffff', limit = 50, keep = () => true } = {}) => wrap(['runs'], 'readonly', (t) => { const out = []; t.objectStore('runs').index('at').openCursor(IDBKeyRange.upperBound(before, true), 'prev').onsuccess = (e) => { const c = e.target.result; if (!c || out.length >= limit) return; if (keep(c.value)) out.push(c.value); c.continue(); }; return out; }, (m) => [...m.runs.values()].filter((r) => r.startedAt < before && keep(r)).sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, limit)),

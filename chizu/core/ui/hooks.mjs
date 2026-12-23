@@ -15,6 +15,8 @@ export function useSize(ref) {
 }
 // 每 ms 更新一次的現在時間（畫面不在前景時自動停）
 export function useNow(ms = 60000) { const [n, set] = useState(() => new Date()); useEffect(() => { let t; const tick = () => { set(new Date()); t = setTimeout(tick, ms - (Date.now() % ms)); }; const vis = () => { clearTimeout(t); if (!document.hidden) tick(); }; t = setTimeout(tick, ms - (Date.now() % ms)); document.addEventListener('visibilitychange', vis); return () => { clearTimeout(t); document.removeEventListener('visibilitychange', vis); }; }, [ms]); return n; }
+// 停下來一會兒之後才跟上的值（打字搜尋、算字數）
+export function useSettled(v, ms = 200) { const [x, set] = useState(v); useEffect(() => { const t = setTimeout(() => set(v), ms); return () => clearTimeout(t); }, [v, ms]); return x; }
 export function useDebounced(fn, ms = 300) { const r = useRef(fn), t = useRef(0); r.current = fn; useEffect(() => () => clearTimeout(t.current), []); return useCallback((...a) => { clearTimeout(t.current); t.current = setTimeout(() => r.current(...a), ms); }, [ms]); }
 export function useLatest(v) { const r = useRef(v); r.current = v; return r; }
 export function useOutside(ref, fn, on = true) { const f = useLatest(fn); useEffect(() => { if (!on) return; const h = (e) => { if (ref.current && !ref.current.contains(e.target)) f.current(e); }; document.addEventListener('pointerdown', h, true); return () => document.removeEventListener('pointerdown', h, true); }, [on]); }

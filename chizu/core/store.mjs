@@ -148,6 +148,12 @@ export const store = {
     emit({ type: 'destroy', ids: list }); return list.length;
   },
 
+  // 忘掉這個物件以前的樣子：復原步驟和快照都清掉（筆記上鎖後，不能從「復原」又看到內容）
+  async forget(id) {
+    for (const s of [undoStack, redoStack]) { for (const e of s) e.changes = e.changes.filter((c) => c.id !== id); for (let i = s.length - 1; i >= 0; i--) if (!s[i].changes.length) s.splice(i, 1); }
+    undoSig.value++; const v = await db.versionsOf(id); if (v.length) await db.delVersions(v.map((x) => x.key));
+  },
+
   // ---- 關聯 ----
   link(a, b, rel = '相關', opts = {}) { const o = map.get(a); if (!o || a === b || !map.has(b)) return null; if (o.links?.some((l) => l.to === b && l.rel === rel)) return o; return store.update(a, { links: [...(o.links || []), { to: b, rel }] }, { label: '建立關聯', ...opts }); },
   unlink(a, b, rel, opts = {}) { return tx('移除關聯', () => { for (const [x, y] of [[a, b], [b, a]]) { const o = map.get(x); if (o?.links?.some((l) => l.to === y && (!rel || l.rel === rel))) store.update(x, { links: o.links.filter((l) => !(l.to === y && (!rel || l.rel === rel))) }); } }, opts); },

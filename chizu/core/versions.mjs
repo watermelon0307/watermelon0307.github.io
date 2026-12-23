@@ -21,3 +21,5 @@ export async function restoreVersion(id, key) {
   return store.update(id, data, { label: '回到之前的版本' });
 }
 export const dropVersion = (key) => db.delVersions([key]);
+// 取了名字的版本不會被自動清掉
+export async function nameVersion(id, key, label) { const v = (await db.versionsOf(id)).find((x) => x.key === key); if (v) await db.putVersion({ ...v, label }); }

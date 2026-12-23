@@ -41,7 +41,9 @@ export const routeOf = (o) => (o ? kindInfo(o.kind).route(o) : null);
 export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
 // 這個物件的內容能不能給 AI 看（設了密碼的、私密種類、使用者關掉的種類都不行）
 export function canShareWithAI(o) { if (!o || o.secret) return false; const own = settings.peek('ai.kinds', {})[o.kind]; return own === undefined ? !kindInfo(o.kind).private : !!own; }
-export const titleOf = (o) => (o?.title || '').trim() || `未命名的${kindInfo(o?.kind).name}`;
+// 沒有標題的：種類有 bare（內容）就用第一句話當名字
+const first = (s) => String(s || '').replace(/\s+/g, ' ').trim().split(/[。！？!?]/)[0].slice(0, 28);
+export const titleOf = (o) => (o?.title || '').trim() || first(kindInfo(o?.kind).bare?.(o)) || `未命名的${kindInfo(o?.kind).name}`;
 
 // ---------- 工具 ----------
 export const PERMS = { read: '讀取', create: '建立', update: '修改', delete: '刪除', share: '分享', external: '外部連線' };

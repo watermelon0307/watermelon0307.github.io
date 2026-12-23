@@ -11,9 +11,9 @@ import { settings } from '../settings.mjs';
 // 每一頁標題列最右邊都有的東西（外殼放「問芝芝」）
 export const headEnd = signal(null);
 // title 大標；note 標題旁的小字；sub 一行說明；actions 右上按鈕；tabs 標題下的分頁列；back 顯示返回（函式或 true）；more 三點選單項目；end=false 不放「問芝芝」（右邊還有一格細節時，放在細節那邊）
-export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, wide, flush, class: c, children, headless, end = true, scrollRef, onScroll }) {
+export function Page({ title, note, sub, icon, actions, more, tabs, back, foot, wide, flush, class: c, style, children, headless, end = true, scrollRef, onScroll }) {
   const pane = usePane(), r = useRef(), sr = scrollRef || r, [stuck, set] = useState(false);
-  return html`<div class=${cx('cz-page', wide && 'is-wide', flush && 'is-flush', foot && 'has-foot', c)}>
+  return html`<div class=${cx('cz-page', wide && 'is-wide', flush && 'is-flush', foot && 'has-foot', c)} style=${style}>
     ${!headless && html`<header class=${cx('cz-ph', stuck && 'is-stuck')}>${back && html`<${IconBtn} n="caret-left" label="返回" class="cz-ph-back" onClick=${typeof back === 'function' ? back : pane.back} />`}<div class="cz-ph-t">${typeof title === 'string' ? html`<h1>${icon && html`<${Icon} n=${icon} />`}${title}</h1>` : title}${note && html`<span class="cz-side">${note}</span>`}${sub && html`<p>${sub}</p>`}</div><div class="cz-ph-a">${actions}${more && html`<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, typeof more === 'function' ? more() : more)} />`}${end && headEnd.value && html`<${headEnd.value} />`}</div></header>`}
     ${tabs && html`<div class="cz-ph-tabs">${tabs}</div>`}
     <div class="cz-pb" ref=${sr} onScroll=${(e) => { const s = e.currentTarget.scrollTop > 6; if (s !== stuck) set(s); onScroll?.(e); }}>${children}</div>
@@ -29,9 +29,10 @@ export function Duo({ list, detail, open, id = 'duo', min = 240, width = 320, ma
 }
 // 左邊一欄清單（rail）＋主內容＋右邊細節（detail）。寬的時候並排；不夠寬時清單收成標題下面的一排；窄的時候一次只看一格，主內容留著不重畫。
 // children 是函式：(side)=>畫面，side 是現在左邊那一欄有沒有出現（沒有的話自己把 <Rail row> 放進 Page 的 tabs）
-export function Cols({ rail, children, detail, id = 'cols', width = 420, min = 320, max = 680, class: c }) {
-  const pane = usePane(), one = pane.size === 'narrow', side = !!rail && pane.size === 'wide' && (!detail || pane.width >= 1100), [w, setW] = useState(settings.peek('cols.' + id, width)), g = useRef(null), fit = (v) => Math.max(min, Math.min(max, pane.width * 0.6, v)), save = (v) => { setW(v); settings.set('cols.' + id, v); };
-  return html`<div class=${cx('cz-cols', side && 'has-r', detail && !one && 'has-d', c)} style=${{ '--dw': fit(w) + 'px' }}>${side && html`<div class="cz-cols-r cz-scroll" key="r">${rail}</div>`}<div class="cz-cols-m" key="m" hidden=${one && !!detail}>${children(side)}</div>${detail && !one && html`<div class="cz-duo-s" key="s" role="separator" aria-orientation="vertical" aria-label="調整寬度" tabindex="0" onKeyDown=${(e) => { const d = { ArrowLeft: 16, ArrowRight: -16 }[e.key]; if (d) save(fit(w + d)); }} onPointerDown=${(e) => { g.current = { x: e.clientX, w: fit(w) }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove=${(e) => { if (g.current) setW(fit(g.current.w - e.clientX + g.current.x)); }} onPointerUp=${() => { if (g.current) save(w); g.current = null; }} onDblClick=${() => save(width)} />`}${detail && html`<div class="cz-cols-d" key="d">${detail}</div>`}</div>`;
+// lead：主內容是固定寬的清單、細節才是寬的那邊（筆記、信件、聯絡人）；width 這時是清單的寬度
+export function Cols({ rail, children, detail, id = 'cols', lead, solo, width = lead ? 304 : 420, min = lead ? 240 : 320, max = lead ? 420 : 680, class: c }) {
+  const pane = usePane(), dir = lead ? 1 : -1, one = pane.size === 'narrow' || (!!solo && !!detail), side = !!rail && pane.size === 'wide' && !(solo && detail) && (!detail || pane.width >= (lead ? 980 : 1100)), [w, setW] = useState(settings.peek('cols.' + id, width)), g = useRef(null), fit = (v) => Math.max(min, Math.min(max, pane.width * 0.6, v)), save = (v) => { setW(v); settings.set('cols.' + id, v); };
+  return html`<div class=${cx('cz-cols', side && 'has-r', detail && !one && 'has-d', lead && 'is-lead', c)} style=${{ '--dw': fit(w) + 'px' }}>${side && html`<div class="cz-cols-r cz-scroll" key="r">${rail}</div>`}<div class="cz-cols-m" key="m" hidden=${one && !!detail}>${children(side)}</div>${detail && !one && html`<div class="cz-duo-s" key="s" role="separator" aria-orientation="vertical" aria-label="調整寬度" tabindex="0" onKeyDown=${(e) => { const d = { ArrowLeft: -16, ArrowRight: 16 }[e.key]; if (d) save(fit(w + d * dir)); }} onPointerDown=${(e) => { g.current = { x: e.clientX, w: fit(w) }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove=${(e) => { if (g.current) setW(fit(g.current.w + (e.clientX - g.current.x) * dir)); }} onPointerUp=${() => { if (g.current) save(w); g.current = null; }} onDblClick=${() => save(width)} />`}${detail && html`<div class="cz-cols-d" key="d">${detail}</div>`}</div>`;
 }
 // 清單欄。items：{ id, label, icon, count, dot:'cheese'|'#色碼', depth, open, onOpen, menu()→選單項目, drop:{ accept, onDrop }, sub:true＝窄的時候收進「更多」 }、{ head:'專案', action }、'-'
 // row：橫的一排（窄的時候用）

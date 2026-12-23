@@ -1,8 +1,9 @@
 // 唯讀顯示一份區塊（卡片、預覽、分享、差異比較）。摺疊可以打開，但只在這個畫面，不會改到內容。
 import { html, useMemo, signal } from '../core/lib.mjs';
-import { cx } from '../core/ui/hooks.mjs';
+import { cx, loadCSS } from '../core/ui/hooks.mjs';
 import { listNumbers, hiddenIds } from '../fmt/blocks.mjs';
 import { RowView, setRows } from './rows.mjs';
+loadCSS(new URL('./editor.css', import.meta.url).href);   // 只用唯讀的（小工具、版本比較）也要有樣式
 
 function Rows({ blocks, view }) {
   const nums = useMemo(() => listNumbers(blocks), [blocks]), hid = hiddenIds(blocks);
