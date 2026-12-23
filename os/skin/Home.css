@@ -47,6 +47,7 @@ html.wk .hroot.lt .hatmo i {
   to { transform: translate3d(var(--dx), 880px, 0); }
 }
 html.wk.wk-lite .hatmo i { display: none; }
+html.wk[data-wos-home-rest] .hatmo i { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { html.wk .hatmo i { display: none; } }
 
 /* 夜的預設桌布上，沒有自訂圖示的 App 用霧白細線（原本是彩色漸層線），跟雪夜同一個顏色；有插畫的圖示、Icon 工坊的圖不動 */

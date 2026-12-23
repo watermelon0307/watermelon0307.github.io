@@ -1,16 +1,27 @@
 // Disposable browser profiles, GoTrue, PostgREST, PG and the Deno Edge
 // handler on loopback. Intercept the pinned host, never contact it.
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { readFile } from 'node:fs/promises'
-import { account } from '../link-test/isolated.mjs'
-const { chromium, webkit } = createRequire(import.meta.url)('playwright')
+import { randomUUID } from 'node:crypto'
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const front = process.env.LOCAL_WEB_URL, api = process.env.LOCAL_SUPABASE_URL
 for (const base of [front, api]) assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/)
 const endpoint='/functions/v1/flow'
 const workers=[], errors=[]
 const shots=process.env.HANDOFF_SHOTS
+// Handoff needs actual Auth sessions but no social profile or Link RPC.
+async function account(nick) {
+  const response=await fetch(api+'/auth/v1/signup',{
+    method:'POST',redirect:'error',
+    headers:{'content-type':'application/json',apikey:process.env.LOCAL_ANON_KEY},
+    body:JSON.stringify({email:randomUUID()+'@example.invalid',password:randomUUID(),data:{nick}})
+  })
+  assert(response.ok,'Local account could not sign up')
+  const session=await response.json()
+  assert(session.access_token && session.user?.id,'Test Auth requires local email auto-confirm')
+  return {session}
+}
 const first=await account('小滿')
 const second=await account('小春')
 const text='市場調查 12 筆 <img src=x onerror=alert(1)>'
@@ -20,7 +31,7 @@ const latch=()=>{
   return {promise,resolve}
 }
 async function open(width, safari=false, user=first) {
-  const browser = safari ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROME_PATH})
+  const browser = safari ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROMIUM_PATH || process.env.CHROME_PATH})
   workers.push(browser)
   const ctx = await browser.newContext({viewport:{width,height:844},isMobile:width<700,hasTouch:true,
     serviceWorkers:'block',locale:'zh-TW',reducedMotion:'reduce'})
@@ -97,7 +108,7 @@ try {
   await a.tap('cloudPause')
   await a.btn('cloudReview').waitFor()
   await a.size('paused')
-  const b=await open(390,!!process.env.TABLE_WEBKIT)
+  const b=await open(390,!!(process.env.TABLE_WEBKIT || process.env.CHECK_WEBKIT==='1'))
   await b.p.evaluate(()=>{location.hash='tasks'})
   await b.e('#taskFind').waitFor()
   await b.tap('cloud')
@@ -136,9 +147,9 @@ try {
   await b.size('trace')
   await b.e('[data-timing] summary').click()
   assert.match(await b.e('[data-timing]').textContent(),/裝置接手至完成/)
-  assert.doesNotMatch(await b.e('[data-timing]').textContent(),/派送至雲端接收/)
+  assert.doesNotMatch(await b.e('[data-timing]').textContent(),/派送至雲端接收|到期至結果寫回|首次派送至重試成功|成功派送到接收/)
   await b.size('timing')
-  if(!process.env.TABLE_WEBKIT){
+  if(!process.env.TABLE_WEBKIT && process.env.CHECK_WEBKIT!=='1'){
     const delivery=b.p.waitForEvent('download')
     await b.tap('cloudExport')
     const file=await delivery
@@ -157,6 +168,8 @@ try {
     assert.equal(report.counts.cloudDone,0)
     assert.equal(report.coverage,'complete')
     assert.equal(report.intervals.handoff.count,1)
+    assert.equal(report.intervals.dueToResult.count,0)
+    assert.equal(report.intervals.recovery.count,0)
     assert.doesNotMatch(data,/ticket|lease|receipt|payload|outputs|access_token|[0-9a-f]{8}-|T\d{2}:\d{2}:/)
     for(const key of [text,first.session.user.id,receipt.events.at(-1).receipt])assert.ok(!data.includes(key))
     for(const key of [text,first.session.user.id,'lease','ticket','payload','outputs','access_token'])assert.ok(!raw.includes(key))
