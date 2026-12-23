@@ -8,6 +8,9 @@
 --   room()、messages()、history() 都回「你不在這個聊天裡」，不會透露有這個頻道。
 -- · 身分組沒設定過就沒有任何一列，照內建的規則走。小群不會多出任何東西。
 --
+-- · rooms.parent 有兩種用法：頻道（chan 有值，parent＝主群）和訊息串（kind='thread'，見 0405，parent＝它在的聊天室或頻道）。
+--   數頻道一律要加 chan is not null；從訊息串找主群用 warmth_link__top_id。
+--
 -- 一定要成立的事：
 -- · 能不能做，一律問 warmth_link__may(聊天室, 我, 權限)。算法只有 warmth_link__grant 一份，「照這個身分預覽」用的也是它。
 -- · 只能管比自己低的人，也不能給出自己沒有的權限。
@@ -25,7 +28,7 @@ alter table public.warmth_link_rooms add column if not exists topic text not nul
 alter table public.warmth_link_rooms add column if not exists tags text[] not null default '{}';
 do $$ begin
   if not exists (select from pg_constraint where conrelid = 'public.warmth_link_rooms'::regclass and conname = 'warmth_link_rooms_chan_ck') then
-    alter table public.warmth_link_rooms add constraint warmth_link_rooms_chan_ck check ((chan is null) = (parent is null) and (chan is null or (kind = 'group' and chan in ('text', 'voice', 'forum', 'event'))) and char_length(topic) <= 120);
+    alter table public.warmth_link_rooms add constraint warmth_link_rooms_chan_ck check ((chan is null) = (parent is null or kind = 'thread') and (chan is null or (kind = 'group' and chan in ('text', 'voice', 'forum', 'event'))) and char_length(topic) <= 120);
   end if;
 end $$;
 create index if not exists warmth_link_rooms_parent on public.warmth_link_rooms (parent) where parent is not null;
@@ -223,7 +226,7 @@ language sql immutable set search_path = '' as $$
 $$;
 create or replace function public.warmth_link__top_id(p_room uuid) returns uuid
 language sql stable security definer set search_path = '' as $$
-  select coalesce(parent, id) from public.warmth_link_rooms where id = p_room
+  select coalesce(q.parent, q.id) from public.warmth_link_rooms r join public.warmth_link_rooms q on q.id = case when r.kind = 'thread' then r.parent else r.id end where r.id = p_room
 $$;
 
 -- 有這些身分組的人，在這裡能做什麼。p_chan 是 null＝整個群（大廳）。只看身分，不看禁言與須知
@@ -369,7 +372,7 @@ create or replace function public.warmth_link__bump(p_top uuid) returns void
 language plpgsql volatile security definer set search_path = '' as $$
 begin
   update public.warmth_link_rooms set rev = rev + 1 where id = p_top;
-  update public.warmth_link_rooms set rev = rev + 1 where parent = p_top;
+  update public.warmth_link_rooms set rev = rev + 1 where parent = p_top and chan is not null;
 end $$;
 create or replace function public.warmth_link__staff(p_top uuid, p_right text) returns uuid[]
 language sql stable security definer set search_path = '' as $$
@@ -381,11 +384,11 @@ create or replace function public.warmth_link__chan_sync(p_top uuid, p_user uuid
 language plpgsql volatile security definer set search_path = '' as $$
 declare boss uuid; rs uuid[]; us uuid[];
 begin
-  if not exists (select from public.warmth_link_rooms where parent = p_top) then return; end if;
+  if not exists (select from public.warmth_link_rooms where parent = p_top and chan is not null) then return; end if;
   select owner_id into boss from public.warmth_link_rooms where id = p_top;
   select coalesce(array_agg(c.id), '{}'), coalesce(array_agg(m.user_id), '{}') into rs, us
     from public.warmth_link_rooms c join public.warmth_link_members m on m.room_id = p_top
-   where c.parent = p_top and (p_user is null or m.user_id = p_user)
+   where c.parent = p_top and c.chan is not null and (p_user is null or m.user_id = p_user)
      and 'view' = any (public.warmth_link__grant(p_top, c.id, public.warmth_link__role_ids(p_top, m.user_id), boss is not distinct from m.user_id));
   delete from public.warmth_link_members x using public.warmth_link_rooms c
    where c.parent = p_top and x.room_id = c.id and (p_user is null or x.user_id = p_user)
@@ -398,7 +401,7 @@ create or replace function public.warmth_link__chan_follow() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if tg_table_name = 'warmth_link_rooms' then            -- 換了群主：頻道跟著換，看得到的東西也重算
-    update public.warmth_link_rooms set owner_id = new.owner_id where parent = new.id;
+    update public.warmth_link_rooms set owner_id = new.owner_id where parent = new.id and chan is not null;
     perform public.warmth_link__chan_sync(new.id);
   elsif tg_op = 'DELETE' then                             -- 離開主群＝離開所有頻道
     delete from public.warmth_link_members x using public.warmth_link_rooms c where c.parent = old.room_id and x.room_id = c.id and x.user_id = old.user_id;
@@ -491,8 +494,10 @@ language plpgsql volatile security definer set search_path = '' as $$
 begin
   update public.warmth_link_messages set recalled_at = clock_timestamp(), body = '', meta = '{}'::jsonb where id = m.id;
   delete from public.warmth_friend_assets where id = m.id;
+  delete from public.warmth_link_thumbs where mid = m.id;
   delete from public.warmth_friend_reactions where mid = m.id;
   update public.warmth_link_rooms set pin = case when pin = m.id then null else pin end, rev = rev + 1 where id = m.room_id;
+  update public.warmth_link_rooms set rev = rev + 1 where id = (select parent from public.warmth_link_rooms where id = m.room_id and kind = 'thread');   -- 「幾則回覆」少一則
   perform public.warmth_link__sys(m.room_id, p_actor, p_text, coalesce(p_meta, '{}'::jsonb) || jsonb_build_object('recall', m.id), false);
 end $$;
 
@@ -559,33 +564,37 @@ begin
   if p_kind in ('image', 'asset') then perform public.warmth_link__need(p_room, p_me, 'media'); end if;
   if p_kind = 'bot' then perform public.warmth_link__need(p_room, p_me, 'ai'); end if;
 end $$;
--- 存好之後：先讓管家看過（收回了就不通知），再通知不在線上的人
+-- 存好之後：先讓管家看過（收回了就不通知），其他跟 0405 的那一支一樣（改那邊的通知規則時，這裡要一起改）
 create or replace function public.warmth_link__sent(m public.warmth_link_messages, p_silent boolean default false) returns void
 language plpgsql volatile security definer set search_path = '' as $$
-declare r public.warmth_link_rooms; ids uuid[]; home text;
+declare r public.warmth_link_rooms; ids uuid[]; who text := public.warmth_link__name(m.sender_id); home text;
 begin
   if m.sender_id is null or m.kind = 'system' then return; end if;
-  select * into r from public.warmth_link_rooms where id = m.room_id;
+  r := public.warmth_link__top(m.room_id);
   if r.kind = 'group' and public.warmth_link__bot_guard(r, m) then return; end if;
   if p_silent then return; end if;
-  select array_agg(x.user_id) into ids from public.warmth_link_members x where x.room_id = m.room_id and x.user_id <> m.sender_id and not x.muted
-    and not exists (select from public.warmth_link_blocks b where b.user_id = x.user_id and b.blocked_id = m.sender_id)
-    and not exists (select from public.warmth_link_friends f where f.user_id = x.user_id and f.friend_id = m.sender_id and f.hidden);
-  if ids is null then return; end if;
-  if r.parent is not null then select name || '・' || r.name into home from public.warmth_link_rooms where id = r.parent; end if;
-  perform public.warmth_link__push(ids, 'message', case when r.kind = 'group' then coalesce(home, r.name) else public.warmth_link__name(m.sender_id) end,
-    case when r.kind = 'group' then public.warmth_link__name(m.sender_id) || ' 傳了一則訊息' else '傳了一則訊息' end, '/link/room/' || m.room_id, 'room:' || m.room_id);
+  -- 頻道的通知寫「群名・頻道」
+  home := case when r.kind <> 'group' then who when r.parent is null then r.name else (select name from public.warmth_link_rooms where id = r.parent) || '・' || r.name end;
+  if r.id = m.room_id then
+    select array_agg(x.user_id) into ids from public.warmth_link_members x where x.room_id = r.id and x.user_id <> m.sender_id and public.warmth_link__loud(x, m.sender_id);
+    perform public.warmth_link__push(ids, 'message', home, case when r.kind = 'group' then who || ' 傳了一則訊息' else '傳了一則訊息' end, '/link/room/' || r.id, 'room:' || r.id);
+  else   -- 訊息串：只通知有在跟的人
+    select array_agg(x.user_id) into ids from public.warmth_link_threads f join public.warmth_link_members x on x.room_id = r.id and x.user_id = f.pid
+     where f.room_id = m.room_id and f.follow and x.user_id <> m.sender_id and public.warmth_link__loud(x, m.sender_id);
+    perform public.warmth_link__push(ids, 'message', home, case when r.kind = 'group' then who || ' 在訊息串回覆' else '在訊息串回覆你' end, '/link/room/' || r.id || '/' || m.room_id, 'room:' || m.room_id);
+  end if;
 end $$;
 
 -- 有些功能不經過 send 就寫入（分享小程式卡片、一起玩的邀請、修改訊息、小程式內容、帶角色）：在寫進表格的時候再問一次
 create or replace function public.warmth_link__group_gate() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare rid uuid; b jsonb; who uuid; what_ text;
+declare rid uuid; b jsonb; who uuid; what_ text; home public.warmth_link_rooms;
 begin
   if tg_table_name = 'warmth_link_messages' then
-    if new.sender_id is null or new.kind = 'system' or not exists (select from public.warmth_link_rooms where id = new.room_id and kind = 'group')
-      or not exists (select from public.warmth_link_members where room_id = new.room_id and user_id = new.sender_id) then return new; end if;
-    perform public.warmth_link__need(new.room_id, new.sender_id, case when new.kind = 'bot' then 'ai' else 'talk' end);
+    if new.sender_id is null or new.kind = 'system' then return new; end if;
+    home := public.warmth_link__top(new.room_id);   -- 訊息串照它在的聊天室
+    if home.kind is distinct from 'group' or not exists (select from public.warmth_link_members where room_id = home.id and user_id = new.sender_id) then return new; end if;
+    perform public.warmth_link__need(home.id, new.sender_id, case when new.kind = 'bot' then 'ai' else 'talk' end);
     if tg_op = 'UPDATE' then
       rid := public.warmth_link__top_id(new.room_id);
       select bot into b from public.warmth_groups where room_id = rid and bot -> 'on' = 'true'::jsonb;
@@ -593,7 +602,7 @@ begin
         what_ := public.warmth_link__bot_catch(b, public.warmth_link__fresh(rid, new.sender_id, b), new.body);
         if what_ is not null then raise exception 'LINK_FORBIDDEN: %', case what_ when 'word' then '這段話有這個群不能用的字' else '現在不能在這個群傳這個連結' end; end if;
       end if;
-    elsif new.kind = 'activity' and new.meta ->> 'type' = 'mini' then perform public.warmth_link__need(new.room_id, new.sender_id, 'mini'); end if;
+    elsif new.kind = 'activity' and new.meta ->> 'type' = 'mini' then perform public.warmth_link__need(home.id, new.sender_id, 'mini'); end if;
     return new;
   end if;
   if tg_table_name = 'warmth_link_guests' then rid := new.room_id; who := new.owner_id; what_ := 'ai';
@@ -637,7 +646,7 @@ begin
         'muted', m.muted, 'pinned', m.pinned,
         'unread', public.warmth_link__unread(r.id, me, greatest(m.last_read_id, m.cleared_before_id))
           + case when r.kind = 'group' then coalesce((select sum(public.warmth_link__unread(c.id, me, greatest(cm.last_read_id, cm.cleared_before_id)))::integer from public.warmth_link_rooms c
-              join public.warmth_link_members cm on cm.room_id = c.id and cm.user_id = me where c.parent = r.id and not cm.muted and c.last_id > greatest(cm.last_read_id, cm.cleared_before_id)), 0) else 0 end,
+              join public.warmth_link_members cm on cm.room_id = c.id and cm.user_id = me where c.parent = r.id and c.chan is not null and not cm.muted and c.last_id > greatest(cm.last_read_id, cm.cleared_before_id)), 0) else 0 end,
         'last', case when l.fine then jsonb_build_object('id', l.last_id, 'kind', l.last_kind, 'text', l.last_text, 'at', l.last_at,
                   'mine', coalesce(l.last_sender = me, false),
                   'by', case when r.kind = 'group' and l.last_kind <> 'system' and l.last_sender is not null and l.last_sender <> me then
@@ -659,7 +668,7 @@ begin
           from (select r.last_id, r.last_kind, r.last_text, r.last_at, r.last_sender, null::text chan_name, m.cleared_before_id cut
             union all
             select c.last_id, c.last_kind, c.last_text, c.last_at, c.last_sender, c.name, cm.cleared_before_id from public.warmth_link_rooms c
-              join public.warmth_link_members cm on cm.room_id = c.id and cm.user_id = me where r.kind = 'group' and c.parent = r.id and c.last_id > cm.cleared_before_id and not cm.muted) s
+              join public.warmth_link_members cm on cm.room_id = c.id and cm.user_id = me where r.kind = 'group' and c.parent = r.id and c.chan is not null and c.last_id > cm.cleared_before_id and not cm.muted) s
          order by 8 desc, s.last_id desc limit 1) l
      where m.user_id = me and r.parent is null) x;
   return jsonb_build_object('rooms', out);
@@ -678,7 +687,7 @@ begin
           and not exists (select from public.warmth_group_topic_seen s where s.topic = p.id and s.user_id = p_me and s.at >= p.last_at)
           and not exists (select from public.warmth_link_blocks b where b.user_id = p_me and b.blocked_id = p.last_by)), 0) end,
       'live', case when c.chan = 'voice' then (select jsonb_agg(v.user_id order by v.at) from public.warmth_group_voice v where v.room_id = c.id and v.until_at > now()) end)) order by c.pos, c.created_at), '[]'::jsonb) into chans
-    from public.warmth_link_rooms c join public.warmth_link_members m on m.room_id = c.id and m.user_id = p_me where c.parent = t;
+    from public.warmth_link_rooms c join public.warmth_link_members m on m.room_id = c.id and m.user_id = p_me where c.parent = t and c.chan is not null;
   select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', id, 'kind', kind, 'name', name, 'tone', tone, 'pos', pos)) order by pos, at), '[]'::jsonb) into roles_ from public.warmth_group_roles where room_id = t;
   select jsonb_build_object('id', n.id, 'title', n.title, 'body', left(n.body, 120), 'at', n.at, 'seen', exists (select from public.warmth_group_news_seen s where s.news = n.id and s.user_id = p_me)) into news_
     from public.warmth_group_news n where n.room_id = t and n.top order by n.at desc limit 1;
@@ -1028,7 +1037,7 @@ begin
   ids := case when g.id is null then '{}' else array[g.id] end; boss := coalesce(g.kind, p_role) = 'owner';
   return jsonb_build_object('rights', to_jsonb(case when g.id is null then public.warmth_link__role_rights(p_role) else public.warmth_link__grant(t, null, ids, boss) end),
     'chans', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'chan', c.chan, 'rights', to_jsonb(public.warmth_link__grant(t, c.id, ids, boss))) order by c.pos, c.created_at), '[]'::jsonb)
-      from public.warmth_link_rooms c where c.parent = t));
+      from public.warmth_link_rooms c where c.parent = t and c.chan is not null));
 end $$;
 
 /* ---------- 頻道 ---------- */
@@ -1038,17 +1047,17 @@ declare me uuid := public.warmth_link__me(); r public.warmth_link_rooms := publi
 begin
   perform public.warmth_link__hit(me, 'group_admin', 200, interval '10 minutes', '改得太快了，等一下再試');
   if fresh then
-    if (select count(*) from public.warmth_link_rooms where parent = r.id) >= 30 then raise exception 'LINK_LIMIT: 一個群最多 30 個頻道'; end if;
+    if (select count(*) from public.warmth_link_rooms where parent = r.id and chan is not null) >= 30 then raise exception 'LINK_LIMIT: 一個群最多 30 個頻道'; end if;
     if coalesce(p_patch ->> 'chan', '') not in ('text', 'voice', 'forum', 'event') then raise exception 'LINK_BAD: 選一種頻道'; end if;
     c.chan := p_patch ->> 'chan';
   else
-    select * into c from public.warmth_link_rooms where id = p_id and parent = r.id for update;
+    select * into c from public.warmth_link_rooms where id = p_id and parent = r.id and chan is not null for update;
     if c.id is null then raise exception 'LINK_NOT_FOUND: 找不到這個頻道'; end if;
   end if;
   if fresh or p_patch ? 'name' then
     v := public.warmth_link__line(p_patch ->> 'name', 20); perform public.warmth_link__safe(v);
     if v = '' then raise exception 'LINK_BAD: 頻道要有名字'; end if;
-    if exists (select from public.warmth_link_rooms where parent = r.id and name = v and id is distinct from c.id) then raise exception 'LINK_ALREADY: 已經有叫這個名字的頻道了'; end if;
+    if exists (select from public.warmth_link_rooms where parent = r.id and chan is not null and name = v and id is distinct from c.id) then raise exception 'LINK_ALREADY: 已經有叫這個名字的頻道了'; end if;
     c.name := v;
   end if;
   c.topic := case when p_patch ? 'topic' then public.warmth_link__line(p_patch ->> 'topic', 120) else coalesce(c.topic, '') end; perform public.warmth_link__safe(c.topic);
@@ -1057,7 +1066,7 @@ begin
     perform public.warmth_link__safe(array_to_string(c.tags, ' '));
   elsif fresh then c.tags := case when c.chan = 'forum' then array['討論', '提問', '分享'] else '{}' end; end if;
   if fresh then
-    insert into public.warmth_link_rooms(kind, parent, chan, name, topic, tags, owner_id, pos) values ('group', r.id, c.chan, c.name, c.topic, c.tags, r.owner_id, (select coalesce(max(pos), 0) + 1 from public.warmth_link_rooms where parent = r.id)) returning * into c;
+    insert into public.warmth_link_rooms(kind, parent, chan, name, topic, tags, owner_id, pos) values ('group', r.id, c.chan, c.name, c.topic, c.tags, r.owner_id, (select coalesce(max(pos), 0) + 1 from public.warmth_link_rooms where parent = r.id and chan is not null)) returning * into c;
   else update public.warmth_link_rooms set name = c.name, topic = c.topic, tags = c.tags where id = c.id; end if;
   if jsonb_typeof(p_patch -> 'over') = 'array' then
     if c.chan = 'event' and exists (select from jsonb_array_elements(p_patch -> 'over') x where x -> 'deny' ? 'view') then raise exception 'LINK_BAD: 活動頻道所有成員都看得到'; end if;
@@ -1085,7 +1094,7 @@ create or replace function public.warmth_link_chan_drop(p_room uuid, p_id uuid) 
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); r public.warmth_link_rooms := public.warmth_link__desk(p_room, me, 'manage'); c public.warmth_link_rooms;
 begin
-  select * into c from public.warmth_link_rooms where id = p_id and parent = r.id;
+  select * into c from public.warmth_link_rooms where id = p_id and parent = r.id and chan is not null;
   if c.id is null then return jsonb_build_object('gone', true); end if;
   delete from public.warmth_link_rooms where id = c.id;
   perform public.warmth_link__log(r.id, me, null, 'chan_drop', jsonb_build_object('name', c.name, 'chan', c.chan));
@@ -1096,7 +1105,7 @@ create or replace function public.warmth_link_chan_sort(p_room uuid, p_ids uuid[
 language plpgsql volatile security definer set search_path = '' as $$
 declare me uuid := public.warmth_link__me(); r public.warmth_link_rooms := public.warmth_link__desk(p_room, me, 'manage');
 begin
-  update public.warmth_link_rooms c set pos = x.n from unnest(p_ids[1:40]) with ordinality x(id, n) where c.parent = r.id and c.id = x.id;
+  update public.warmth_link_rooms c set pos = x.n from unnest(p_ids[1:40]) with ordinality x(id, n) where c.parent = r.id and c.chan is not null and c.id = x.id;
   perform public.warmth_link__bump(r.id);
   return jsonb_build_object('ok', true);
 end $$;
@@ -1136,7 +1145,7 @@ begin
       'mail', (select coalesce(jsonb_object_agg(x.app, x.n), '{}'::jsonb) from (select app, count(*) n from public.warmth_mini_items where room_id = t and not gone group by app) x),
       'roles', case when boss or run_ then (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'rights', to_jsonb(x.rights), 'n', (select count(*) from public.warmth_group_people p where p.role_id = x.id)) order by x.pos, x.at), '[]'::jsonb) from public.warmth_group_roles x where x.room_id = t) end,
       'chans', case when boss then (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'n', (select count(*) from public.warmth_link_members m where m.room_id = c.id),
-          'over', (select coalesce(jsonb_agg(jsonb_build_object('role', o.role_id, 'allow', to_jsonb(o.allow), 'deny', to_jsonb(o.deny))), '[]'::jsonb) from public.warmth_group_over o where o.room_id = c.id)) order by c.pos, c.created_at), '[]'::jsonb) from public.warmth_link_rooms c where c.parent = t) end)));
+          'over', (select coalesce(jsonb_agg(jsonb_build_object('role', o.role_id, 'allow', to_jsonb(o.allow), 'deny', to_jsonb(o.deny))), '[]'::jsonb) from public.warmth_group_over o where o.room_id = c.id)) order by c.pos, c.created_at), '[]'::jsonb) from public.warmth_link_rooms c where c.parent = t and c.chan is not null) end)));
 end $$;
 
 create or replace function public.warmth_link__clean_hosts(p jsonb) returns jsonb
@@ -1395,7 +1404,8 @@ declare me uuid := public.warmth_link__me(); m public.warmth_link_messages; r pu
 begin
   perform pg_advisory_xact_lock(hashtextextended(me::text, 1));
   m := public.warmth_link__visible(p_id, me);
-  select * into r from public.warmth_link_rooms where id = m.room_id for update;
+  r := public.warmth_link__top(m.room_id);
+  perform 1 from public.warmth_link_rooms where id = r.id for update;
   if r.kind <> 'group' then raise exception 'LINK_BAD: 私聊只能撤回自己的訊息'; end if;
   t := coalesce(r.parent, r.id);
   perform public.warmth_link__need(r.id, me, 'clean');
@@ -1641,6 +1651,78 @@ begin
     from (select s.* from public.warmth_group_signals s join public.warmth_group_voice v on v.room_id = s.room_id and v.sid = s.sender
       where s.room_id = p_room and s.peer = p_session and s.id > p_after and not public.warmth_link__is_blocked(me, v.user_id) order by s.id limit 16) q;
   return jsonb_build_object('id', p_session, 'peers', peers_, 'pending', mail, 'lease', 35);
+end $$;
+
+-- 通話中繼的短期憑證：跟 0125 的那一支一樣，多認得群組的語音頻道（p_kind＝'room'）。改那邊的規則時，這裡要一起改
+create or replace function public.warmth_link_voice_route(
+  p_kind text,p_room uuid,p_session uuid default null
+) returns jsonb language plpgsql volatile security definer set search_path='' as $$
+declare
+  who uuid:=public.warmth_link__me();
+  at0 timestamptz;
+  allowed boolean:=false;
+begin
+  if p_room is null or p_kind is null or p_kind not in('direct','air','table','room')
+      or (p_kind='direct')<>(p_session is null) then
+    raise exception 'LINK_ROUTE_INPUT: 請確認通話類型與連線編號';
+  end if;
+  if public.warmth_link__minor(who) then
+    raise exception 'LINK_CALL_PROTECTED: 帳號保護已限制即時通話';
+  end if;
+  at0:=clock_timestamp();
+  if p_kind='direct' then
+    -- Only during initial call setup. The caller needs to make an offer
+    -- first. Only the original invited friend may subsequently answer.
+    select exists(
+      select from public.warmth_friend_activities a
+      join public.warmth_link_rooms r on r.id=a.room_id and r.kind='direct'
+      join public.warmth_link_messages m on m.id=a.invite and m.room_id=r.id
+      join public.warmth_link_friends f on f.user_id=a.host and f.friend_id=case when a.host=r.a_id then r.b_id else r.a_id end
+      join public.warmth_link_friends b on b.user_id=f.friend_id and b.friend_id=a.host
+      left join public.warmth_friend_calls c on c.id=a.id
+      where a.id=p_room and a.kind in ('voicecall','videocall') and a.phase='lobby'
+        and m.created_at+interval '2 minutes'>at0
+        and f.created_at<=m.created_at and b.created_at<=m.created_at
+        and not public.warmth_link__minor(a.host) and not public.warmth_link__minor(f.friend_id)
+        and warmth_link_private.pair_visible(who,a.host,f.friend_id,f.created_at,b.created_at,a.room_id,a.invite,a.kind,a.id)
+        and ((who=a.host and c.id is null) or
+          (who=f.friend_id and c.offer is not null and c.answer is null and c.expires_at>at0))
+    ) into allowed;
+  elsif p_kind='table' then
+    select exists(
+      select from warmth_table_private.games g
+      join warmth_table_private.voice v on v.game=g.id and v.pid=who
+      where g.id=p_room and g.phase<>'finished' and v.sid=p_session and v.until_at>at0
+        and warmth_table_private.ok_member(g.id,who,g.gm)
+        and exists(select from warmth_table_private.voice p where p.game=g.id
+          and p.pid<>who and p.until_at>at0 and not public.warmth_link__minor(p.pid)
+          and warmth_table_private.ok_member(g.id,p.pid,g.gm))
+    ) into allowed;
+  elsif p_kind='room' then
+    select exists(
+      select from public.warmth_group_voice v join public.warmth_link_members m on m.room_id=v.room_id and m.user_id=who
+      where v.room_id=p_room and v.user_id=who and v.sid=p_session and v.until_at>at0
+        and public.warmth_link__may(p_room,who,'talk')
+        and exists(select from public.warmth_group_voice p where p.room_id=v.room_id and p.user_id<>who and p.until_at>at0
+          and not public.warmth_link__minor(p.user_id) and not public.warmth_link__is_blocked(who,p.user_id))
+    ) into allowed;
+  else
+    select exists(
+      select from warmth_air_private.shows s
+      join warmth_air_private.line v on v.show_id=s.id and v.pid=who
+      where s.id=p_room and v.sid=p_session and v.until_at>at0
+        and warmth_air_private.phase(s)='live' and s.started+interval '3 hours'>at0
+        and warmth_air_private.may_stream(s,who,v.speaks)
+        and exists(select from warmth_air_private.line p where p.show_id=s.id
+          and p.pid<>who and p.until_at>at0 and (v.speaks or p.speaks)
+          and not public.warmth_link__is_blocked(who,p.pid)
+          and warmth_air_private.may_stream(s,p.pid,p.speaks))
+    ) into allowed;
+  end if;
+  if allowed is not true then raise exception 'LINK_ROUTE_DENIED: 通話已結束或授權已失效';end if;
+  perform public.warmth_link__hit(who,'voice_route',12,interval '10 minutes','請稍後再連線');
+  perform public.warmth_link__hit(who,'voice_route_day',120,interval '1 day','今日中繼連線已達上限');
+  return jsonb_build_object('v',1,'ticket',gen_random_uuid(),'issued',floor(extract(epoch from clock_timestamp()))::bigint);
 end $$;
 
 /* ---------- 匯出我的資料、每天清理 ---------- */

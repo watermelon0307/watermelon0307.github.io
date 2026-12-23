@@ -107,7 +107,7 @@ export class VoiceChannel {
       const ids=new Set(result.peers.map(p=>p.id));
       for (const p of this.peers.values()) if (!ids.has(p.id)) this.drop(p);
       if (result.peers.some(p=>!this.peers.has(p.id)) && !(call.route?.until>Date.now())) {
-        const kind=this.adapter.directional?'air':'table';
+        const kind=this.adapter.kind||(this.adapter.directional?'air':'table');
         const route=await reserve(this.session.L,kind,call.room,call.id,call.only,call.controller.signal);
         if (!this.valid(call)) return result;
         this.session.check();

@@ -1,0 +1,151 @@
+/* 群組：群資料頁、頻道、公告、身分組、審核、論壇、語音、備份。共用的在 kit.css。
+   類別 gr- 群資料與管理 · gc- 頻道與聊天室裡 · gf- 論壇 · gv- 語音 */
+.gr-top { display: flex; align-items: flex-start; gap: 20px; padding: 8px 24px 0; }
+.gr-id { flex: 1; min-width: 0; }
+.gr-id h2 { font: 700 30px/1.28 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.gr-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 10px; font-size: 13px; line-height: 1.75; color: var(--ink2); }
+.gr-facts > span, .gr-roles > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.gr-face { flex: none; margin-top: 2px; }
+.gr-about { padding: 14px 24px 0; font: 400 15.5px/1.75 var(--serif); overflow-wrap: anywhere; white-space: pre-line; }
+.gr-gap { padding: 20px var(--pad) 0; }
+.gr-pad { padding: 0 var(--pad) 14px; }
+.gr-long { font: 400 16px/1.9 var(--serif); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* 身分色：名字旁邊一顆小點，別的地方不上色 */
+.gr-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--tone, var(--ink3)) 82%, var(--ink)); }
+.gr-dot.none { background: none; box-shadow: inset 0 0 0 1.5px var(--ink3); }
+.gr-roles { display: flex; gap: 12px; overflow: hidden; } .gr-roles > span { flex: 0 1 auto; white-space: nowrap; }
+.gr-lead { flex: none; width: 36px; display: grid; place-items: center; } .gr-lead .gr-dot { width: 12px; height: 12px; }
+
+/* 成員 */
+.gr-wall { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px 4px; padding: 18px 10px 16px; }
+.gr-man { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.gr-man > span { position: relative; display: block; }
+.gr-man > b { max-width: 100%; padding: 0 2px; font: 400 12px/1.4 var(--sans); color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-crown { position: absolute; right: -4px; bottom: -3px; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; color: var(--warn); background: var(--solid); box-shadow: 0 0 0 1px var(--line); }
+.gr-crown.off { color: var(--ink2); }
+.gr-add { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; color: var(--ink2); box-shadow: inset 0 0 0 1.4px var(--line2); --i: 20px; }
+
+/* 常用工具：一張卡，十二格 */
+.gr-tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 6px; }
+.gr-tools > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 72px; color: var(--ink2); --i: 23px; border-radius: var(--r-sm); }
+.gr-tools b { font: 500 12.5px/1.2 var(--sans); color: var(--ink); }
+.gr-tools .new { position: absolute; left: calc(50% + 11px); top: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--acc-fill); box-shadow: 0 0 0 2px var(--solid); }
+
+/* 面板裡的成員 */
+.gr-who { display: flex; align-items: center; gap: 14px; width: 100%; padding: 2px 0 16px; text-align: left; }
+.gr-who > span:nth-child(2) { flex: 1; min-width: 0; } .gr-who b { display: block; font: 700 20px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr-who small, .gr-who .gr-roles { font-size: 13px; line-height: 1.6; color: var(--ink2); } .gr-who > .chev { color: var(--ink3); --i: 18px; }
+.gr-hush { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 10px 14px; border-radius: 14px; font-size: 14px; color: var(--ink); background: var(--surface2); --i: 18px; } .gr-hush small { display: block; font-size: 12.5px; color: var(--ink2); overflow-wrap: anywhere; }
+.gr-quiet { color: var(--ink3); }
+
+/* 頻道的一列（清單與聊天室抽屜共用） */
+.gc-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 12px; border-radius: var(--r-sm); text-align: left; color: var(--ink2); --i: 19px; }
+.gc-row > b { flex: 1; min-width: 0; font: 500 15.5px/1.4 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-row.new > b, .gc-row.on > b { color: var(--ink); font-weight: 600; } .gc-row.on { background: var(--acc-soft); color: var(--ink); }
+.gc-row .lock { color: var(--ink3); --i: 15px; } .gc-row .so-badge.quiet { background: var(--surface2); color: var(--ink2); }
+.gc-card { padding: 8px; }
+.gc-edit { position: relative; display: flex; align-items: center; } .gc-edit > .so-row { flex: 1; min-width: 0; }
+.gc-edit.held { z-index: 3; border-radius: var(--r-sm); background: var(--solid); box-shadow: var(--shadow); }
+.gc-grip { flex: none; display: grid; place-items: center; width: 44px; height: 52px; color: var(--ink3); touch-action: none; cursor: grab; }
+.gc-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 4px var(--pad) 22px; }
+.gc-kinds > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 82px; border-radius: 20px; color: var(--ink2); background: var(--surface); box-shadow: var(--edge); --i: 22px; }
+.gc-kinds b { font: 500 13.5px/1.2 var(--sans); } .gc-kinds > [aria-checked="true"] { color: var(--ink); background: var(--acc-soft); box-shadow: inset 0 0 0 1.6px var(--acc); } .gc-kinds > [aria-checked="true"] b { font-weight: 600; }
+
+/* ---------- 聊天室裡 ---------- */
+#lkroot .gc-title { display: block; width: 100%; min-height: 44px; padding: 0 10px; border-radius: 16px; text-align: center; }
+.gc-title h1 { font: 700 17px/1.3 var(--serif); letter-spacing: .04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-title small { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; line-height: 1.4; color: var(--ink2); --i: 13px; }
+.gc-title small b { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gc-title .new { width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: var(--acc-fill); }
+.gc-news { flex: none; display: flex; align-items: center; width: calc(100% - 24px); margin: 0 12px 8px; border-radius: 16px; background: var(--surface); box-shadow: var(--edge); }
+.gc-news > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 0 0 14px; text-align: left; color: var(--acc); --i: 18px; }
+.gc-news b { min-width: 0; font: 600 14px/1.4 var(--sans); color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-news > button:last-child { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink3); --i: 17px; }
+.gc-gate { flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; margin: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 6px 6px 6px 16px; border-radius: 24px; font-size: 14px; line-height: 1.45; color: var(--ink2); background: var(--surface); box-shadow: var(--edge); --i: 18px; }
+.gc-gate > span { flex: 1; min-width: 0; } .gc-gate small { display: block; font-size: 12.5px; color: var(--ink3); overflow-wrap: anywhere; }
+.gc-gated > .lk-comp, .gc-gated > .lk-panel { display: none !important; }
+.lk-who .gr-dot { display: inline-block; width: 7px; height: 7px; margin: 0 0 1px 6px; vertical-align: middle; }
+
+.gc-dim { position: absolute; z-index: 12; inset: 0; background: var(--scrim); animation: gcFade .22s ease both; }
+.gc-draw { position: absolute; z-index: 13; inset: 0 auto 0 0; width: min(318px, 84%); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 14px) 0 calc(env(safe-area-inset-bottom, 0px) + 12px); border-radius: 0 28px 28px 0; background: var(--bg); box-shadow: 18px 0 50px rgba(20, 28, 45, .18); animation: gcIn .3s cubic-bezier(.2, .8, .2, 1) both; }
+.gc-draw.out { animation: gcOut .2s ease-in both; } .gc-dim.out { animation: gcFade .2s ease reverse both; }
+@keyframes gcIn { from { transform: translateX(-102%); } } @keyframes gcOut { to { transform: translateX(-102%); } } @keyframes gcFade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gc-draw, .gc-draw.out, .gc-dim, .gc-dim.out { animation-duration: .01s; } }
+.gc-top { flex: none; display: flex; align-items: center; gap: 14px; margin: 0 12px; padding: 8px; border-radius: 20px; text-align: left; }
+.gc-top > span:nth-child(2) { flex: 1; min-width: 0; } .gc-top b { display: block; font: 700 19px/1.4 var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gc-top small { font-size: 12.5px; color: var(--ink2); }
+.gc-top .chev { color: var(--ink3); --i: 17px; }
+.gc-in { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px; display: flex; flex-direction: column; gap: 2px; }
+.gc-in > hr { flex: none; height: 1px; margin: 8px 12px; border: 0; background: var(--line); }
+.gc-draw > footer { flex: none; display: flex; justify-content: space-around; padding: 4px 16px 0; } .gc-draw > footer .so-ib { color: var(--ink2); }
+
+/* ---------- 公告 ---------- */
+.gn-one { display: flex; gap: 16px; width: calc(100% - 2 * var(--pad)); margin: 0 var(--pad); padding: 18px; text-align: left; border-bottom: 1px solid var(--line); } .gn-one:last-child { border: 0; }
+.gn-one.top { width: calc(100% - 2 * var(--pad)); margin-bottom: 8px; padding: 18px 18px 16px; border: 0; border-radius: var(--r); background: var(--surface); box-shadow: var(--edge), var(--shadow); }
+.gn-day { flex: none; width: 44px; text-align: center; } .gn-day b { display: block; font: 500 30px/1 var(--latin); font-variant-numeric: lining-nums; } .gn-day i { display: block; margin-top: 5px; font: 400 12.5px/1.3 var(--sans); color: var(--ink2); }
+.gn-x { flex: 1; min-width: 0; } .gn-x > b { display: block; font: 700 17px/1.45 var(--serif); overflow-wrap: anywhere; }
+.gn-x > p { margin-top: 4px; font-size: 14px; line-height: 1.65; color: var(--ink2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.gn-x > small { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 12.5px; color: var(--ink2); } .gn-x .pin { display: inline-flex; align-items: center; gap: 3px; color: var(--acc); --i: 13px; } .gn-x .new { color: var(--acc); font-weight: 600; }
+.gn-page { padding: 6px 24px 20px; } .gn-page h2 { font: 700 26px/1.45 var(--serif); letter-spacing: .02em; overflow-wrap: anywhere; }
+.gn-page .by { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 12px; font-size: 13px; color: var(--ink2); } .gn-page .by > i { width: 3px; height: 3px; border-radius: 50%; background: var(--ink3); }
+.gn-body { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); font: 400 17px/1.95 var(--serif); white-space: pre-line; overflow-wrap: anywhere; }
+.gn-n { display: flex; align-items: center; gap: 7px; margin-top: 28px; font-size: 13px; color: var(--ink2); --i: 16px; }
+
+/* ---------- 身分組 ---------- */
+.gr-tones { padding: 12px 8px 8px; } .gr-tones > b { display: block; padding: 0 10px; font: 500 15.5px/1.4 var(--sans); } .gr-tones > span { display: flex; justify-content: space-between; margin-top: 2px; }
+.gr-tones button { position: relative; display: grid; place-items: center; flex: 0 1 44px; height: 44px; } .gr-tones .gr-dot { width: 17px; height: 17px; } .gr-tones [aria-checked="true"]::after { content: ''; position: absolute; width: 27px; height: 27px; border-radius: 50%; box-shadow: inset 0 0 0 1.6px var(--ink); }
+.gr-fix { color: var(--ink2); } .gr-yes { color: var(--acc); } .gr-no { color: var(--ink3); }
+.gr-none, .gr-note { padding: 0 24px; font-size: 14px; color: var(--ink2); } .gr-dimmed { opacity: .62; }
+
+/* ---------- 加入與審核 ---------- */
+.gj-one { margin-bottom: 14px !important; padding: 18px 18px 6px; } .gj-one .gr-who { padding-bottom: 12px; } .gj-one .gr-who b { font: 600 16.5px/1.4 var(--sans); } .gj-one .so-tag { flex: none; }
+.gj-note { padding-bottom: 12px; font: 400 15.5px/1.7 var(--serif); overflow-wrap: anywhere; } .gj-qa { padding-bottom: 12px; } .gj-qa dt { font-size: 13px; color: var(--ink2); } .gj-qa dd { margin-top: 2px; font-size: 15px; line-height: 1.6; overflow-wrap: anywhere; }
+.gj-one .so-btns { padding: 2px 0 0; } .gj-ban { display: block; margin: 0 auto; font-size: 13px; font-weight: 400; color: var(--ink2); }
+.gj-top { display: flex; flex-direction: column; align-items: center; padding: 26px 32px 0; text-align: center; } .gj-top h2 { margin-top: 20px; font: 700 27px/1.4 var(--serif); overflow-wrap: anywhere; } .gj-top p { display: flex; align-items: center; gap: 9px; margin-top: 8px; font-size: 14px; color: var(--ink2); } .gj-top p > i { width: 3px; height: 3px; border-radius: 50%; background: var(--ink3); }
+.gj-about { padding: 18px 40px 26px; text-align: center; font: 400 16px/1.85 var(--serif); white-space: pre-line; overflow-wrap: anywhere; } .gj-top + .so-fld { margin-top: 26px; }
+.gj-state { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 26px 32px; font-size: 15px; color: var(--ink2); --i: 18px; }
+
+/* ---------- 管理紀錄 ---------- */
+.gr-log { padding: 4px 18px; } .gr-log > div { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 1px 12px; padding: 13px 0; --i: 18px; } .gr-log > div + div { border-top: 1px solid var(--line); } .gr-log .so-i { margin-top: 3px; color: var(--ink3); }
+.gr-log p { font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; } .gr-log small { grid-column: 2; display: flex; gap: 10px; font-size: 12.5px; color: var(--ink2); }
+
+/* ---------- 論壇 ---------- */
+.gf-tags { padding-bottom: 4px; } .gf-list { padding: 0 var(--pad); }
+.gf-one { display: flex; gap: 14px; width: 100%; padding: 17px 4px 15px; text-align: left; } .gf-one + .gf-one { border-top: 1px solid var(--line); }
+.gf-one .x { flex: 1; min-width: 0; } .gf-one .x > b { display: block; font: 700 17.5px/1.45 var(--serif); overflow-wrap: anywhere; } .gf-one .x > b .so-i { margin: 0 5px -1px 0; color: var(--acc); }
+.gf-one p { margin-top: 3px; font-size: 14px; line-height: 1.6; color: var(--ink2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.gf-one small { display: flex; flex-wrap: wrap; gap: 0 11px; margin-top: 8px; font-size: 12.5px; line-height: 1.6; color: var(--ink2); } .gf-one small > span { display: inline-flex; align-items: center; gap: 3px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gf-one .ok { color: var(--ok); }
+.gf-one .y { flex: none; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 8px; } .gf-one .y .so-pic { width: 62px; height: 62px; border-radius: 14px; }
+.gf-one .n { display: inline-flex; align-items: center; gap: 4px; margin-top: auto; font-size: 13px; line-height: 20px; color: var(--ink2); font-variant-numeric: tabular-nums; } .gf-one .n.new { color: var(--acc); font-weight: 600; }
+.gf-top { padding: 4px 24px 0; } .gf-top h2 { font: 700 25px/1.5 var(--serif); overflow-wrap: anywhere; }
+.gf-top .by { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 10px; font-size: 14px; } .gf-top .by > span:last-child { font-size: 12.5px; color: var(--ink2); }
+.gf-md { font-size: 15.5px; line-height: 1.75; overflow-wrap: anywhere; } .gf-md.big { margin-top: 12px; font-size: 16.5px; line-height: 1.85; }
+.gf-pics { display: grid; gap: 6px; margin-top: 14px; } .gf-pics.n2 { grid-template-columns: 1fr 1fr; } .gf-pics.n3 { grid-template-columns: repeat(3, 1fr); } .gf-pics > .so-pic { width: 100%; aspect-ratio: 1; } .gf-pics.n1 > .so-pic { aspect-ratio: auto; min-height: 120px; max-height: 420px; } .gf-pics.n1 > .so-pic > img { height: auto; } .gf-pics.small { max-width: 230px; margin-top: 8px; }
+.gf-say { display: flex; gap: 12px; padding: 14px 0; } .gf-say + .gf-say { border-top: 1px solid var(--line); } .gf-say > button { flex: none; align-self: flex-start; position: relative; } .gf-say > button::after { content: ''; position: absolute; inset: -4px; } .gf-say > div { flex: 1; min-width: 0; }
+.gf-say header { display: flex; align-items: center; gap: 8px; height: 24px; font-size: 13px; color: var(--ink2); } .gf-say header b { min-width: 0; font-size: 14px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gf-say header .so-ib { margin: -10px -10px -10px auto; color: var(--ink3); } .gf-say .host { flex: none; color: var(--acc); font-weight: 600; } .gf-say time { flex: none; }
+.gf-say .to { margin: 4px 0 6px; padding-left: 10px; border-left: 2px solid var(--line2); font-size: 13px; color: var(--ink2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gf-say small { font-size: 12px; color: var(--ink3); }
+.gf-comp { width: 100%; } .gf-comp .ln { display: flex; align-items: flex-end; gap: 4px; padding: 4px; border-radius: 26px; background: var(--surface); box-shadow: var(--edge), var(--shadow); } .gf-comp textarea.so-area { flex: 1; min-width: 0; min-height: 44px; padding: 10px 8px; border: 0; background: none; box-shadow: none; outline: none; resize: none; line-height: 24px; }
+.gf-comp .go { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--btn-ink); background: var(--btn); } .gf-comp .ref { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 0 14px; font-size: 13.5px; color: var(--ink2); } .gf-comp .ref > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gf-comp .up, .gf-add { display: flex; flex-wrap: wrap; gap: 10px; } .gf-comp .up { padding: 0 4px 10px; } .gf-add { padding: 18px var(--pad) 22px; }
+:is(.gf-comp .up, .gf-add) > * { position: relative; width: 64px; height: 64px; } .gf-add > * { width: 76px; height: 76px; } :is(.gf-comp .up, .gf-add) :is(img, .so-pic) { width: 100%; height: 100%; border-radius: 14px; object-fit: cover; } :is(.gf-comp .up, .gf-add) > span > button { position: absolute; right: -8px; top: -8px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: var(--solid); box-shadow: var(--edge), var(--shadow); } :is(.gf-comp .up, .gf-add) > span > button::after { content: ''; position: absolute; width: 44px; height: 44px; }
+.gf-add > .new { display: grid; place-items: center; border-radius: 14px; color: var(--ink2); box-shadow: inset 0 0 0 1.4px var(--line2); } .gf-shut { min-height: 44px; display: grid; place-items: center; font-size: 14px; color: var(--ink2); text-align: center; }
+
+/* ---------- 語音 ---------- */
+.gv-top { display: flex; flex-direction: column; align-items: center; padding: 18px 32px 0; text-align: center; } .gv-top > .so-i { color: var(--ink2); } .gv-top h2 { margin-top: 10px; font: 700 30px/1.35 var(--serif); letter-spacing: .04em; overflow-wrap: anywhere; } .gv-top p { margin-top: 6px; font-size: 14px; color: var(--ink2); }
+.gv-people { display: flex; flex-wrap: wrap; justify-content: center; gap: 30px 26px; max-width: 460px; margin: 44px auto 0; padding: 0 24px; } .gv-people.many { gap: 26px 20px; }
+.gv-people > div { display: flex; flex-direction: column; align-items: center; width: 100px; } .gv-people.many > div { width: 84px; } .gv-people > div > span { position: relative; border-radius: 50%; transition: box-shadow .16s; } .gv-people > .loud > span { box-shadow: 0 0 0 4px var(--bg0, transparent), 0 0 0 4px var(--acc-fill), 0 0 0 10px var(--acc-soft); } .gv-people > .wait > span { opacity: .5; } .gv-people > .fail > span { opacity: .35; }
+.gv-people > div > span > i { position: absolute; right: -2px; bottom: -2px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--ink2); background: var(--solid); box-shadow: 0 0 0 1px var(--line); } .gv-people b { max-width: 100%; margin-top: 12px; font: 500 14px/1.4 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gv-people small { font-size: 12px; color: var(--bad); }
+.gv-bar { display: flex; justify-content: center; gap: 44px; } .gv-bar > button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 72px; } .gv-bar .so-i { box-sizing: content-box; padding: 20px; border-radius: 50%; background: var(--solid); box-shadow: var(--edge), var(--shadow); } .gv-bar .off .so-i { color: var(--btn-ink); background: var(--btn); } .gv-bar .bye .so-i { color: #fff; background: var(--bad); } .gv-bar b { font: 500 13px/1.3 var(--sans); color: var(--ink2); }
+.gc-live { flex: none; display: flex; align-items: center; width: calc(100% - 24px); min-height: 46px; margin: 0 12px 8px; border-radius: 16px; color: var(--btn-ink); background: var(--btn); } .gc-live > button:first-child { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 46px; padding-left: 14px; font: 600 14px/1.4 var(--sans); --i: 18px; } .gc-live > button:last-child { width: 48px; height: 46px; display: grid; place-items: center; --i: 19px; }
+.gr-top ~ .so-sec .so-h button, .so-sec .so-h button { min-width: 44px; text-align: right; }
+.gr-low { padding-bottom: 14px; }
+.gf-comp .ln:focus-within { box-shadow: inset 0 0 0 1.6px var(--acc), var(--shadow); } .gf-comp textarea.so-area:focus-visible { outline: none; box-shadow: none; }
+/* 備份 */
+.gb-run { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 22vh 48px 0; text-align: center; } .gb-run > b { font: 700 64px/1 var(--serif); font-variant-numeric: tabular-nums; } .gb-run > b small { margin-left: 4px; font-size: 22px; color: var(--ink2); } .gb-run .so-prog { width: 100%; max-width: 300px; } .gb-run p { font-size: 14px; color: var(--ink2); }
+.gb-done { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 12vh var(--pad) 0; padding: 38px 24px 30px; border-radius: 26px; text-align: center; background: var(--surface); box-shadow: var(--edge), var(--shadow); } .gb-done > .so-i { color: var(--ink2); margin-bottom: 8px; } .gb-done h2 { font: 700 21px/1.45 var(--serif); overflow-wrap: anywhere; } .gb-done p { font-size: 14px; color: var(--ink2); } .gb-done .warn { color: var(--bad); } .gb-done small { margin-top: 14px; font-size: 13px; color: var(--ink2); }
+/* 三人小群 */
+.gt-top { display: flex; align-items: center; justify-content: center; padding: 26px 0 0; } .gt-top > * { flex: none; } .gt-top > .mid { position: relative; z-index: 1; display: grid; place-items: center; width: 100px; height: 100px; margin: 0 -14px; border-radius: 50px; color: var(--ink2); background: var(--bg); } .gt-top > .mid.none { background: linear-gradient(var(--surface2), var(--surface2)), var(--wk-bg0, #EEF2F7); box-shadow: 0 0 0 4px var(--wk-bg0, #EEF2F7), inset 0 0 0 1.5px var(--line); }
+.gt-names { margin: 18px var(--pad) 30px; font: 700 19px/1.5 var(--serif); text-align: center; overflow-wrap: anywhere; }
+.gt-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 2px; margin: 0 calc(var(--pad) - 6px); } .gt-grid button { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; padding: 12px 4px 10px; border-radius: 20px; } .gt-grid button[aria-checked=true] { background: var(--acc-soft); box-shadow: inset 0 0 0 1.5px var(--acc); } .gt-grid b { max-width: 100%; font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gt-note { margin: 24px calc(var(--pad) + 4px) 0; font-size: 13px; line-height: 1.7; color: var(--ink2); }
+.lk-notice.gt-ask { color: var(--ink2); font-size: 13px; } .lk-notice.gt-ask b { color: var(--ink); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .lk-notice.gt-ask em { margin-left: auto; font: 600 13px var(--sans); color: var(--sel); }
+/* 授權面板裡「尚未設定」這種沒有箭頭的一行：跟下面那列對齊 */ .lk-sec > .lk-list > .lk-p { margin: 0; padding: 14px 16px; }
