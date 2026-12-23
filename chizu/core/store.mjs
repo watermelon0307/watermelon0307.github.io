@@ -54,7 +54,7 @@ function put(id, next) {
 const alive = (o) => !o.deletedAt;
 
 // ---------- 交易與復原 ----------
-let cur = null;
+let cur = null, steps = 0;
 const undoStack = [], redoStack = [], extra = new Map();
 const LIMIT = 200;
 function record(id) { if (cur && !cur.before.has(id)) cur.before.set(id, map.get(id) || null); }
@@ -78,7 +78,7 @@ function tx(label, fn, opts = {}) {
     if (opts.merge && top?.merge === opts.merge && Date.now() - top.t < 1600) {     // 連續打字、拖拉滑桿：併成同一步
       for (const c of changes) { const h = top.changes.find((x) => x.id === c.id); if (h) h.after = c.after; else top.changes.push(c); }
       top.t = Date.now();
-    } else { undoStack.push({ ...entry, merge: opts.merge, t: Date.now() }); if (undoStack.length > LIMIT) undoStack.shift(); }
+    } else { undoStack.push({ ...entry, n: ++steps, merge: opts.merge, t: Date.now() }); if (undoStack.length > LIMIT) undoStack.shift(); }
     redoStack.length = 0; undoSig.value++;
   }
   emit({ type: 'change', ...entry });
@@ -170,6 +170,15 @@ export const store = {
   // ---- 復原 ----
   undo() { const e = undoStack.pop(); if (!e) return null; revert(e, 'undo'); redoStack.push(e); undoSig.value++; return e.label; },
   redo() { const e = redoStack.pop(); if (!e) return null; revert(e, 'redo'); undoStack.push(e); undoSig.value++; return e.label; },
+  // 好幾步（中間可以等待）併成一步：整理一整疊、跑完一個自動化，按一次復原就全部回去。回傳 { out, undoId }
+  async gather(label, fn) {
+    const from = steps, done = () => {
+      const part = undoStack.filter((e) => e.n > from); if (!part.length) return null; for (const e of part) undoStack.splice(undoStack.indexOf(e), 1);
+      const m = new Map(); for (const e of part) for (const c of e.changes) { const h = m.get(c.id); if (h) h.after = c.after; else m.set(c.id, { ...c }); }
+      const end = part[part.length - 1]; undoStack.push({ id: end.id, label: label || end.label, source: end.source, at: end.at, changes: [...m.values()].filter((c) => c.before !== c.after), n: ++steps, t: Date.now() }); undoSig.value++; tx.last = end.id; return end.id;
+    };
+    let out; try { out = await fn(); } catch (e) { done(); throw e; } return { out, undoId: done() };
+  },
   // 指定某一步復原（提示訊息上的「復原」、AI 操作紀錄用），不影響其他步
   undoStep(id) { const x = extra.get(id); if (x) { extra.delete(id); undoSig.value++; x.run(); return x.label; } const i = undoStack.findIndex((e) => e.id === id); if (i < 0) return null; const [e] = undoStack.splice(i, 1); revert(e, 'undo'); redoStack.push(e); undoSig.value++; return e.label; },
   // 不是物件的改動（例如切換外觀）也能復原：登記一個復原的函式，回傳的 id 和一般步驟一樣交給 undoStep。不排進 ⌘Z，免得人在寫筆記時按復原，換掉的卻是外觀

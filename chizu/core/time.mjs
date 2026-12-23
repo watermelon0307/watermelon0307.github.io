@@ -55,7 +55,7 @@ export function fmtRelDay(v) {
   const n = diffDays(today(), v), d = toDate(v);
   if (n === 0) return '今天'; if (n === 1) return '明天'; if (n === 2) return '後天'; if (n === -1) return '昨天'; if (n === -2) return '前天';
   if (n > 0 && n < 7) return (weekday(v) > weekday(today()) ? '週' : '下週') + WEEK[d.getDay()];
-  if (d.getFullYear() === new Date().getFullYear()) return `${d.getMonth() + 1}月${d.getDate()}日`;
+  if (d.getFullYear() === new Date().getFullYear() || Math.abs(n) < 150) return `${d.getMonth() + 1}月${d.getDate()}日`;
   return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
 }
 export function fmtAgo(v) {

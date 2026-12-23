@@ -122,6 +122,8 @@ class Splitter {
     // 「…開會，兩點半提醒我」：只有時間加「提醒我」，是前一件事的提醒
     if (full && cur.w && next?.t === 'M' && next.mod.kind === 'remindMe' && !fresh && !this.isBare(cur)) { cur.mods.push({ kind: 'remindAt', from: w.from, to: next.mod.to, w }); next.mod = { ...next.mod, kind: 'used' }; return; }
     if (full && fresh && this.joinMeeting(cur, w, parts, k)) return;
+    // 「12/30 高鐵 08:21 台北到左營」：車次後面接著的是從哪裡到哪裡，還是同一班車
+    if (full && fresh && !this.gap && cur.w && !cur.w.clock && w.clock && !w.date && cur.parts.some((x) => RIDE.test(this.plain.slice(x.from, x.to))) && ROUTE.test(this.plain.slice(parts[k + 1].from, parts[k + 1].to))) { const one = mergeWhen(cur.w, w, this.key); if (one) { cur.w = one; cur.last = 'when'; return; } }
     // 「四點家教 兩小時 數學」：中間只補了多久，還是同一件
     if (full && fresh && !this.gap && w.length && w.toks.length === 1 && cur.w?.clock && !cur.w.length && !cur.w.endClock) { cur.w = mergeWhen(cur.w, w, this.key) ?? cur.w; cur.last = 'when'; return; }
     if (full && fresh && (this.gap || cur.w) && !(w.only === 'end' && !w.endDateTok)) { this.open({ w }); this.askedTo(this.cur); return; }
@@ -265,6 +267,7 @@ const NEXT_WORD = /\s(?=\S)/g, CARRY_HEAD = Y`(?:帶|攜帶|自備)(?:上|著|�
 const GIVE_BACK = R`^\s*(?:要)?還\s*$`;
 const GIFT = R`^(.*(?:生日|紀念日|滿月|婚禮|喜酒|喬遷|入厝|聚餐|派對))[要得](?=買|訂|包|送|預約|預訂|準備)`;
 const MEETING = R`^(?:準時)?(?:集合|起跑|開跑|開賽|開打|開播|開唱|鳴槍|見面?|碰面|會合|出發|出門|開始|入場|進場|開場|開演|報到|抵達|到場|上車|搭車)$`;
+const RIDE = R`(?:高鐵|台鐵|臺鐵|火車|自強號|普悠瑪|太魯閣號|新幹線|電車|飛機|班機|航班|客運|巴士|接駁車|渡輪|搭船|train|flight|bus)`, ROUTE = R`^\s*[^\s,。]{1,8}\s*(?:到|至|往|→|->|－|-|~|飛)\s*[^\s,。]{1,8}\s*$`;
 const SHOPPING = R`^\s*(?:要|請|記得|幫我|順便|順路|下班|(?:去|到)[^,。、]{0,8}?)*(?:買|採買|採購|購買|帶|攜帶|準備|拿|領|訂購|buy\b|get\b|order\b|pick up\b|bring\b)`;
 export const isShopping = (s) => SHOPPING.test(s);
 
