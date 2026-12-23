@@ -84,9 +84,9 @@
       set('--gw', Math.round(bw) + 'px'); set('--gh', Math.round(bh) + 'px'); set('--gox', box.x + 'px'); set('--goy', box.y + 'px');
       return true;
     }
-    function measure() {
-      var r = room.getBoundingClientRect(), top = list.scrollTop, old = new Map(); items.forEach(function (o) { old.set(o.el, o); });
-      items = Array.prototype.map.call(list.querySelectorAll(SEL), function (el) { var b = el.getBoundingClientRect(), o = old.get(el) || {}; return { el: el, x: b.left - r.left, y: b.top - r.top + top, h: b.height, px: o.px, py: o.py }; }).filter(function (o) { return o.h > 0; });
+    function measure() {   // iPad 會整頁放大（zoom）：量到的是放大後的像素，除回來才跟捲動距離、背景同一個單位
+      var r = room.getBoundingClientRect(), k = r.width / room.offsetWidth || 1, top = list.scrollTop, old = new Map(); items.forEach(function (o) { old.set(o.el, o); });
+      items = Array.prototype.map.call(list.querySelectorAll(SEL), function (el) { var b = el.getBoundingClientRect(), o = old.get(el) || {}; return { el: el, x: (b.left - r.left) / k, y: (b.top - r.top) / k + top, h: b.height / k, px: o.px, py: o.py }; }).filter(function (o) { return o.h > 0; });
       height = list.scrollHeight; stale = false;
     }
     function paint() {
