@@ -10,7 +10,7 @@
 // 畫面先照自己的動作變（樂觀更新），伺服器不同意就退回去並丟出錯誤。
 // 別人同時改了別的欄位會自動合在一起；改到同一欄才丟 { code:'CONFLICT', item }。
 // 時間欄位（due、opens、made、changed、標記的 at）在這裡一律是毫秒。
-import { rpc, uuid, uid, watch } from '../social/net.mjs';
+import { rpc, uuid, uid, pid, watch } from '../social/net.mjs';
 import { vault } from '../social/media.mjs';
 
 const ms = (t) => (t == null ? null : typeof t === 'number' ? t : Date.parse(t));
@@ -82,10 +82,10 @@ export class MiniStore {
     const s = this.items.get(id), ops = this.ops.get(id); if (!ops?.length) return s;
     let x = s ? { ...s, busy: true } : null;
     for (const o of ops) {
-      if (o.t === 'new') x = { id, app: this.app, kind: o.kind, author: uid(), made: Date.now(), changed: Date.now(), ver: 0, rev: 0, marks: [], title: '', body: '', data: {}, state: '', slot: '', pos: 0, due: null, opens: null, busy: true, fresh: true, ...o.patch, data: mixed({}, o.patch.data) };
+      if (o.t === 'new') x = { id, app: this.app, kind: o.kind, author: pid(), made: Date.now(), changed: Date.now(), ver: 0, rev: 0, marks: [], title: '', body: '', data: {}, state: '', slot: '', pos: 0, due: null, opens: null, busy: true, fresh: true, ...o.patch, data: mixed({}, o.patch.data) };
       else if (!x) continue;
       else if (o.t === 'put') x = { ...x, ...o.patch, data: o.patch.data ? mixed(x.data, o.patch.data) : x.data };
-      else if (o.t === 'mark') { const rest = x.marks.filter((m) => !(m.p === uid() && m.k === o.kind)); x = { ...x, marks: o.value == null ? rest : [...rest, { p: uid(), k: o.kind, v: o.value, at: Date.now() }] }; if (x.hush?.[o.kind]) x.hush = { ...x.hush, [o.kind]: { ...x.hush[o.kind], mine: o.value ?? undefined } }; } else if (o.t === 'drop') return null;
+      else if (o.t === 'mark') { const rest = x.marks.filter((m) => !(m.p === pid() && m.k === o.kind)); x = { ...x, marks: o.value == null ? rest : [...rest, { p: pid(), k: o.kind, v: o.value, at: Date.now() }] }; if (x.hush?.[o.kind]) x.hush = { ...x.hush, [o.kind]: { ...x.hush[o.kind], mine: o.value ?? undefined } }; } else if (o.t === 'drop') return null;
     }
     return x;
   }
@@ -143,5 +143,5 @@ export class MiniStore {
 
 // ---------- 標記 ----------
 export const marks = (x, kind) => (x?.marks || []).filter((m) => m.k === kind);
-export const myMark = (x, kind, me = uid()) => x?.hush?.[kind] ? x.hush[kind].mine ?? null : (x?.marks || []).find((m) => m.k === kind && m.p === me)?.v ?? null;
+export const myMark = (x, kind, me = pid()) => x?.hush?.[kind] ? x.hush[kind].mine ?? null : (x?.marks || []).find((m) => m.k === kind && m.p === me)?.v ?? null;
 export const markCount = (x, kind) => x?.hush?.[kind]?.n ?? marks(x, kind).length;

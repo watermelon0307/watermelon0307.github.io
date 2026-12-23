@@ -82,6 +82,10 @@ html.wos-wide .so-view > .so-foot { padding-left: max(28px, calc((100% - 664px) 
 .so-list, .so-card { border-radius: var(--r); background: var(--surface); box-shadow: var(--edge), var(--shadow); }
 .so-list { overflow: hidden; }
 .so-card { padding: 20px; }
+/* 面板與卡片裡的清單：不再包一層底，分隔線與按下的範圍一路到邊 */
+.so-list.flat { overflow: visible; border-radius: 0; background: none; box-shadow: none; margin-left: calc(-1 * var(--pad)); margin-right: calc(-1 * var(--pad)); }
+.so-list.flat > .so-row { padding-left: var(--pad); padding-right: var(--pad); }
+.so-card > .so-list.flat { margin-left: -20px; margin-right: -20px; }
 .so-row { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px; text-align: left; --lead: 40px; }
 .so-row + .so-row::before { content: ""; position: absolute; left: calc(16px + var(--lead) + 14px); right: 0; top: 0; height: 1px; background: var(--line); transform: scaleY(.6); }
 .so-row.bare { --lead: -14px; }
@@ -191,7 +195,7 @@ html.wos-wide .so-sheet { left: max(0px, calc((100% - 560px) / 2)); right: max(0
 .so-sh h2 { flex: 1; min-width: 0; font: 700 19px/1.4 var(--serif); letter-spacing: .03em; outline: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .so-sb { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 8px 24px calc(env(safe-area-inset-bottom, 0px) + 36px); } .so-sb::-webkit-scrollbar { display: none; }
 .so-sb > .so-sec, .so-sb > .so-in > .so-sec { margin-left: 0; margin-right: 0; }
-.so-sheet .so-list { background: var(--solid2); box-shadow: none; } .so-sb .so-note, .so-sb .so-h { margin-left: 4px; margin-right: 4px; }
+.so-sheet .so-list:not(.flat) { background: var(--solid2); box-shadow: none; } .so-sb .so-note, .so-sb .so-h { margin-left: 4px; margin-right: 4px; }
 .so-sheet .so-find { margin-left: 0; margin-right: 0; }
 .so-sf { flex: none; display: flex; gap: 12px; padding: 8px 24px calc(env(safe-area-inset-bottom, 0px) + 32px); } .so-sf > * { flex: 1; } .so-sf > .fit { flex: none; }
 .so-sheet:has(> .so-sf) > .so-sb { padding-bottom: 16px; }

@@ -14,7 +14,7 @@
 //   app.config / app.setConfig(patch)  這個聊天室對這個小程式的設定（管理者才能改）
 //   app.on(off) 關掉小程式時要停的東西
 import { h, icon, btn, iconBtn, row, list, section, empty, waiting, broken, avatars, time } from '../social/kit.mjs';
-import { rpc, uid, uuid, cache } from '../social/net.mjs';
+import { rpc, pid, uuid, cache } from '../social/net.mjs';
 import { APPS, GROUPS, kindName } from './apps.mjs';
 import { MiniStore } from './store.mjs';
 
@@ -22,7 +22,7 @@ export class MiniRoom {
   constructor(id, info) { this.id = id; if (info) this.set(info); }
   set(info) {
     this.info = info; this.direct = info.kind === 'direct'; this.people = (info.members || []).filter((m) => !m.blocked); this.map = new Map((info.members || []).map((m) => [m.id, m]));
-    this.me = uid() && this.people.find((m) => m.me); this.others = this.people.filter((m) => !m.me);
+    this.me = this.people.find((m) => m.me); this.others = this.people.filter((m) => !m.me);
     this.title = this.direct ? this.nameOf(info.peer?.id || this.others[0]?.id) : info.name || '群聊';
     this.lead = this.direct || !!info.me?.owner; return this;
   }
@@ -35,7 +35,7 @@ export class MiniRoom {
 
 class MiniApp {
   constructor(host, key, mod, store, config) { Object.assign(this, { host, key, mod, store, config: config || {}, meta: APPS[key], stage: host.stage, room: host.room, offs: [] }); this.views = 0; }
-  get me() { return uid(); }
+  get me() { return pid(); }
   get lead() { return this.store.lead || this.room.lead; }
   on(off) { this.offs.push(off); return this; }
   push(make, params, o) { this.views++; const v = this.stage.push(make, params, o); v.on(() => { if (--this.views <= 0) this.close(); }); return v; }

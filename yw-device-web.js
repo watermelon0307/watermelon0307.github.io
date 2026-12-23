@@ -465,6 +465,12 @@
     if (!O || typeof O.nav !== "function") return false;
     var u = String(url || "");
     if (idnElsewhere(u)) return true;   // 別的身分排的通知：不在這個身分裡開聊天（見上面的多重身分）
+    var L = /^\/link\/(room|social|moment|mini)\/([\w\/=-]+)$/.exec(u);   // 真人好友的通知：網址由伺服器的 warmth_link__push 給
+    if (L) {
+      var a = L[2].split("/"), hash = L[1] === "room" ? "Link.html#room=" + a[0] : L[1] === "social" ? "Social.html#" + a[0] : L[1] === "moment" ? "Moments.dc.html#m=" + a[0] : "Mini.html#room=" + a[0] + (a[1] ? "&app=" + a[1] : "") + (a[2] ? "&item=" + a[2] : "");
+      try { O.nav(new URL("os/" + hash, document.baseURI).href, {}); } catch (e) { return false; }
+      return true;
+    }
     var m = /^\/chat\/([\w-]+)/.exec(u);
     var page = m ? "Main" : u === "chat" ? "Main" : u === "watch" ? "Watch" : u === "device" ? "Device" : "";
     if (!page) return true;

@@ -3,7 +3,7 @@
 //   openPerson(stage, { id })                只有編號：群成員、好友
 //   openPerson(stage, { by: 'invite', key }) 從邀請碼、好友碼、名片卡片
 import { h, icon, btn, iconBtn, avatar, row, list, section, field, area, input, chips, switchRow, empty, waiting, broken, nameOf, name, tag, time } from './kit.mjs';
-import { rpc, uid, cache } from './net.mjs';
+import { rpc, pid, cache } from './net.mjs';
 
 export const SOURCE = { handle: '虹信號', uid: 'UID', phone: '手機號碼', code: '好友碼', qr: '二維碼', invite: '邀請連結', member: '群聊', group: '群聊', card: '名片分享', meet: '面對面', name: '暱稱搜尋', talk: '陌生訊息' };
 export const sourceText = (s) => (s?.by ? '透過' + (SOURCE[s.by] || '好友碼') + (s.ref ? (s.by === 'member' || s.by === 'group' ? '「' + s.ref + '」' : '（' + s.ref + '）') : '') : '');
@@ -65,7 +65,7 @@ export function openPerson(stage, o = {}) {
       if (error) return broken(error, load);
       if (gone) return empty({ icon: 'user-x', title: gone === 'gone' ? '這個邀請已經失效' : gone === 'closed' ? '對方沒有開放這個方式' : '找不到這個人', text: gone === 'gone' ? '可能用完了，或超過期限。請對方再給你一個新的。' : gone === 'closed' ? '可以向對方要虹信號或邀請連結。' : '確認一下號碼有沒有打錯。' });
       if (!p) return waiting();
-      const me = p.id === uid() || p.state === 'self';
+      const me = p.id === pid() || p.state === 'self';
       v.foot(me ? null : p.state === 'friend' ? btn('傳訊息', talk, { kind: 'main', block: true, icon: 'message' }) : p.state === 'pending_in' ? btn('通過驗證', accept, { kind: 'main', block: true })
         : p.state === 'pending_out' ? btn('等對方通過', null, { block: true, disabled: true }) : p.state === 'blocked' ? btn('解除封鎖', unblock, { block: true }) : btn('添加到通訊錄', add, { kind: 'main', block: true, icon: 'user-plus' }));
       return [hero(p, { stage }),

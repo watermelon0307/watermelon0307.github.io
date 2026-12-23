@@ -206,6 +206,7 @@ const layout = (fr) => fr.evaluate(() => {
   const root = document.getElementById('lkroot'), rw = root.clientWidth, rr = root.getBoundingClientRect(), k = rr.width / rw || 1, bad = [], small = [];
   root.querySelectorAll('*').forEach((el) => {
     if (!el.offsetParent || el.closest('.lk-guests') || el.closest('[hidden]') || el.id === 'lkfile') return;
+    if (el.closest('.lk-pages')) { const p = el.closest('.lk-pages'); if (p !== el && !(el.closest('.lk-grid') === p.children[Math.round(p.scrollLeft / p.clientWidth)])) return; }   // ＋面板左右滑：只看現在這一頁
     const r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
     if ((r.right - rr.left) / k > rw + 1 || (r.left - rr.left) / k < -1) bad.push((el.className && el.className.baseVal !== undefined ? 'svg' : el.className || el.tagName) + ' ' + Math.round((r.left - rr.left) / k) + '~' + Math.round((r.right - rr.left) / k));
@@ -331,7 +332,7 @@ async function run() {
 
   console.log('\n私聊：語音、表情、圖片');
   await panel(fa, 'plus');
-  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '圖片|錄音|檔案|邀請 AI|遊戲中心|雙人創作室|霧港調查社|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|語音通話|視訊通話|文字朗讀|紅包|轉帳', '核對現行私聊功能');
+  eq((await texts(fa, '#lk-panel .lk-tool b')).join('|'), '相簿|拍攝|視訊通話|語音通話|一起玩|檔案|名片|AI 助手|共同日程|一起聽|共同畫板|虛擬禮物|小程式|錄音|邀請 AI|遊戲中心|雙人創作室|霧港調查社|好友聯機|一起畫畫|一起學習|一起聽歌|一起看片|文字朗讀|紅包|轉帳', '核對現行私聊功能');
   await lay(fa, '＋面板'); await shot2(A, 'chat-plus-panel');
   await act(fa, 'voice-new'); await sheetOpen(fa);
   ok(/不是錄你的聲音/.test(await text(fa, '#lksheet')), '語音面板老實寫：是把字念出來，不是錄音');
@@ -598,7 +599,7 @@ async function run() {
   ok(await until(async () => /阿澈/.test(await text(fb, '#lk-chead .lk-guests')) && /由 .* 帶來/.test(await text(fb, '#lk-chead .lk-guests')), 9000), '別人那邊看到「阿澈 · 由 … 帶來」', await text(fb, '#lk-chead'));
   ok(/帶了角色「阿澈」進來/.test((await sysLines(fb)).join()), '聊天裡有一行「… 帶了角色「阿澈」進來」');
   await fb.click('#lk-chead .lk-guest'); await sheetOpen(fb);
-  ok(/開著 WARMTH 時，叫「阿澈」的名字 TA 才會回/.test(await text(fb, '#lksheet')) && /對方沒開 App，TA 就不會說話/.test(await text(fb, '#lksheet')), '別人點角色：說明要帶 TA 來的人在線上才會回', await text(fb, '#lksheet'));
+  ok(await until(async () => /開著餘溫時，角色可以從對方的裝置接話/.test(await text(fb, '#lksheet')), 6000), '別人點角色：說明 TA 是從帶 TA 來的人那台裝置接話', await text(fb, '#lksheet'));
   await closeSheet(fb);
   const botN = () => G.msgs.filter((m) => m.kind === 'bot').length;
   const aiScope=(user,opts={})=>srv(user,'ai',{p_room:G.id,...opts});

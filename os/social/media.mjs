@@ -40,6 +40,33 @@ export async function putBlob(room, data, name = '') {
 }
 export async function dropBlob(id) { await rpc('mini_blob_drop', { p_id: id }); memo.delete(id); vault.del('blob', id); }
 
+// ---------- 個人媒體（名片、主頁、朋友圈）：warmth_link_media ----------
+// 跟聊天室的共享空間分開：東西屬於放的人，存內容的時候伺服器會記下「這份內容用到哪些檔案」，沒人用的兩天後清掉。
+const PART = 540000;   // 一段幾個位元組
+/** 放一個檔案。input：data URL 或 Blob／File；info：{ name, w, h, secs }；onpart(0–1) 進度。回傳 id */
+export async function putMedia(input, info = {}, onpart) {
+  const b = typeof input === 'string' ? toBlob(input) : input, id = uuid(), mime = (b.type || 'application/octet-stream').split(';')[0], of = Math.max(1, Math.ceil(b.size / PART));
+  for (let i = 0; i < of; i++) {
+    const data = 'data:' + mime + ';base64,' + (await readData(b.slice(i * PART, (i + 1) * PART))).split(',')[1];
+    for (let n = 0; ; n++) { try { await rpc('media_put', { p_id: id, p_data: data, p_info: { ...info, name: String(info.name || '').slice(0, 120), part: i, of } }); break; } catch (e) { if (e.code !== 'NET' || n >= 2) throw e; await new Promise((r) => setTimeout(r, 900 * (n + 1))); } }
+    onpart?.((i + 1) / of);
+  }
+  vault.set('blob', id, { b, at: Date.now() }); remember(id, Promise.resolve(URL.createObjectURL(b))); return id;
+}
+/** 個人媒體的網址（給 <img>、<audio>、<video>） */
+export function mediaURL(id) {
+  if (!id) return Promise.reject(new Error('沒有檔案'));
+  const hit = memo.get(id); if (hit) return remember(id, hit);
+  const p = (async () => {
+    const old = await vault.get('blob', id); if (old?.b) return URL.createObjectURL(old.b);
+    const r = await rpc('media', { p_id: id }), bits = [toBlob(r.data)];
+    for (let i = 1; i < r.parts; i++) bits.push(toBlob((await rpc('media', { p_id: id, p_part: i })).data));
+    const b = new Blob(bits, { type: r.mime }); vault.set('blob', id, { b, at: Date.now() }).then(() => vault.trim('blob', 400)); return URL.createObjectURL(b);
+  })();
+  p.catch(() => memo.delete(id)); return remember(id, p);
+}
+export async function dropMedia(ids) { await rpc('media_drop', { p_ids: ids }); for (const id of ids) { memo.delete(id); vault.del('blob', id); } }
+
 // ---------- 頭像：伺服器只給沒看過的那幾張 ----------
 /** fill(people)：缺照片的從這台裝置補上；有新照片的存起來。known() 給 contacts(p_known) 用 */
 export const faces = {
