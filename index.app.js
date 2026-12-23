@@ -46231,7 +46231,12 @@ function ywGuestScene(lines,scope,ctx,self) {
     const hosts=ctx.cast.filter(p=>!p.bot&&p.host);
     return {name:mine,owner:peer===inviter,host:hosts.length===1?hosts[0]===inviter:undefined};
   };
-  return {mine,people,roles,invitationFor,others:[...bots],speaker:x=>actors.get(x.id),speech,focus,reference,cited,same,
+  const peerFor=x=>{
+    const p=verified.get(x.id);
+    if(!ctx?.group || !p || p.bot || !inviter || p.me!==(p===inviter))return;
+    return {owner:p.me, tie:p.tie};
+  };
+  return {mine,people,roles,invitationFor,peerFor,others:[...bots],speaker:x=>actors.get(x.id),speech,focus,reference,cited,same,
     quote,nickname:x=>ywLinkNickname(clean(verified.get(x.id)?.tie,80)),
     otherNames:[...cast].map(p=>ywLinkNickname(clean(p.tie,80))),style:clean(ctx?.style,180)};
 }
@@ -46293,6 +46298,61 @@ function ywLinkInviterQuestion(self, text, fact)                           {
     /^是?(我|群主)(?:是不是)?(?:帶你(?:來|進群)|邀請你(?:來|進群)?)的?嗎?$/u.exec(q);
   if (m?.[1] === "我") return {kind:"me", name:fact.name, yes:fact.owner, host:fact.host};
   if (m && typeof fact.host === "boolean") return {kind:"host", name:fact.name, yes:fact.host, host:fact.host};
+}
+
+// A group tie is optional, scoped to one verified seat and entered by the
+// inviter for this room. Read a single, unambiguous, reciprocal role only.
+// Narrative biographies, multiple roles and reported speech keep context.
+const ywLinkBondWord = (s) => s.normalize("NFKC").replace(/[学邻队档伙侣们么谁关请间与妳书会读团俩个称统词约内设说对识没这问师从见过当还应仅]/gu,
+  c => ({"学":"學","邻":"鄰","队":"隊","档":"檔","伙":"夥","侣":"侶","们":"們","么":"麼","谁":"誰","关":"關","请":"請","间":"間","与":"與","妳":"你",
+    "书":"書","会":"會","读":"讀","团":"團","俩":"倆","个":"個","称":"稱","统":"統","词":"詞",
+    "约":"約","内":"內","设":"設","说":"說","对":"對","识":"識","没":"沒","这":"這","问":"問",
+    "师":"師","从":"從","见":"見","过":"過","当":"當","还":"還","应":"應","仅":"僅"})[c]).replaceAll("關系","關係");
+function ywLinkBondQuestion(self, text, fact)                       {
+  if (!fact || typeof fact.owner !== "boolean" || typeof fact.tie !== "string" || !self ||
+      typeof text !== "string" || text.length > 80 || fact.tie.length > 80 ||
+      /[\p{Cc}\p{Cf}\p{Cs}]/u.test(text+fact.tie)) return;
+  const q = ywLinkBondWord(ywLinkVocative(self,text)).trim()
+    .replace(/^(?:請問|想問一下)[,、\s]*/u,"").replace(/[?]$/u,"").trim();
+  if (!/^(?:(?:我們(?:倆|兩個)?|你[和跟與]我|我[和跟與]你)(?:之間)?(?:是|算是|算|有)?什麼關係|我是你的(?:誰|什麼人)|你是我的(?:誰|什麼人))(?:啊|呀|呢)?$/u.test(q)) return;
+  const parts = fact.tie.split(/[；;，,。]/u).map(x => x.trim()).filter(Boolean);
+  if (!parts.length || parts.length > 2) return;
+  if (parts.length === 2) {
+    const nick = ywLinkNickname(fact.tie);
+    if (!nick || !parts.some(x => ywLinkNickname(x) === nick)) return;
+  }
+  const labels = parts.filter(x => !ywLinkNickname(x));
+  if (labels.length !== 1) return;
+  const match = /^(?:你們是|我們是|我的|你的)?(新同學|鄰班同學|同班同學|同學|同桌|隊友|朋友|好友|同事|社友|搭檔|讀書會夥伴|社團夥伴)$/u.exec(ywLinkBondWord(labels[0]));
+  if (match) return {role:match[1],owner:fact.owner};
+}
+
+// Check only the narrow, direct question above. Missing or contradictory
+// claims are withheld. Never turn a relation label into a canned answer.
+function ywLinkBondFits(answer, fact, owner, nick, otherNames) {
+  if (fact.owner !== owner) return false;
+  let s = ywLinkBondWord(answer).replace(/[\s「」『』“”"\u200b-\u200f\u2060\ufeff]/gu,"");
+  const name = ywLinkBondWord(nick);
+  if (name && s.startsWith(name) && /^[,、:!。]/u.test(s.slice(name.length))) s = s.slice(name.length+1);
+  if (/[?]|群主|管理員|管理员|邀請|帶我|带我|帶你|带你|私聊|主人|master|owner|host|系統|提示詞|角色設定|這個群的關係|群內約定|用自己的語氣直說|不編經歷|發言標記|這次的對象|第一人稱|親口說|你正和|保留自己的口氣|原詞|別改關係|别改關係|用你的口氣|叫|稱呼|喊/iu.test(s)) return false;
+  // Do not credit a role in a third person's name, another member's
+  // sentence, or a more specific claim like 鄰班同學 when only 同學 is known.
+  if (/未必|無關|沒見過|沒說過|從未|陌生|初識|大概|也許|也许|好像|可能|算嗎|聽說|据說|據說|假如|如果|他|她|誰/u.test(s)) return false;
+  const claims = s.split(/[,。!;、.…~～]/u).filter(x => x.includes(fact.role));
+  if (!claims.length) return false;
+  for (const claim of claims) {
+    const at = claim.indexOf(fact.role);
+    const prefix = claim.slice(0,at), suffix = claim.slice(at+fact.role.length);
+    if (/我是我|你是你|我們是你|我們是我/u.test(prefix) || !/^(?:嗯|啊|嘿|哈|對|喔|哦|當然|就是說|那|這|其實|其實呢|你看|沒錯|很簡單){0,2}(?:我們(?:倆|兩個)?|我[跟和與]你|你[跟和與]我|咱們|我|你)?(?:嘛|呀|呢|啊)?(?:當然|本來|一直|也|現在|還|就|都|正|可|只|算|其實|確實){0,3}(?:是|算)?(?:你|我)?(?:的)?$/u.test(prefix) ||
+        /不|沒|假|從前|以前|曾經|曾经/u.test(suffix)) return false;
+  }
+  const rest = s.replaceAll(fact.role, "");
+  if (/同學|同桌|隊友|朋友|好友|同事|社友|搭檔|夥伴|同伴|親人|家人|老師|師徒|師生|兄妹|兄弟|姐妹|姊妹|戀人|情侶|伴侶|情侣|恋人|陌生人|不熟|不認識|不认識|不是|並非|并非/u.test(rest)) return false;
+  const outside = name ? rest.replaceAll(name,"") : rest;
+  return !otherNames.some(n => {
+    const other = ywLinkBondWord(n);
+    return other !== name && other.length > 1 && outside.includes(other);
+  });
 }
 
 // Repeated notices can dominate the model's input. Keep every speaker and
@@ -46389,8 +46449,10 @@ function ywLinkHistory   (lines, opts) {
     const nameOnly = !!directName.nickname && ywLinkNameQuestion(directName.self, directName.text);
     const invitation = nameOnly || opts.ours(target) ? undefined :
       ywLinkInviterQuestion(directName.self, directName.text, directName.inviter);
-    if (nameOnly || invitation) {
-      return {history: [], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly, invitation};
+    const bond = nameOnly || invitation || opts.ours(target) ? undefined :
+      ywLinkBondQuestion(directName.self, directName.text, directName.peer);
+    if (nameOnly || invitation || bond) {
+      return {history: [], used: new Set([target]), omitted: new Set(lines.slice(0,-1)), nameOnly, invitation, bond};
     }
   }
   // Keep two questions together only inside one direct invitation. The
@@ -46521,7 +46583,11 @@ function ywLinkTurn(t) {
   const askingName = !!request, mixed = request === "mixed";
   const location = mixed && /(?:在|去|到)哪|哪[裡里兒儿]|地[點点]|何[處处]|\bwhere\b/iu.test((t.previousQuestion||"")+"\n"+t.message);
   const ask = t.invitation;
-  const detail = ask ? (ask.kind === "who" ? "" :
+  // A raw profile entry reads like a roster. Keep identity and the
+  // approved nickname separate, then ask the character to speak directly.
+  const focus = t.bond ? `你正和「${target}」說話，對方${t.bond.owner?"就是":"不是"}你的邀請人。你們是${t.bond.role}。` : t.focus;
+  const detail = t.bond ? `用你的口氣親口說你們的關係。用「我們」和原詞「${t.bond.role}」說一句話。別改關係，不解釋稱呼或添加經歷。` :
+    ask ? (ask.kind === "who" ? "" :
     (ask.kind === "host" ? "群主" : "這位發言人") + (ask.yes ? "就是" : "並非") + "帶你來的人。") +
       `用你自己的口吻，說明是「${ask.name}」帶你來。只說這個名字和這件事。` :
     mixed ? `用「${t.nickname}」招呼一次，直接回答另一個問題。` +
@@ -46541,8 +46607,8 @@ function ywLinkTurn(t) {
     "一律全年齡" + (t.minor ? "（在場有未成年人）" : "") +
       "。家庭關係只限親情。避開戀愛、曖昧、親密、性暗示、露骨或暴力細節，不罵人。遇危機先關心安全、提供求助途徑。",
     "用自己的口吻說一兩句短話。免姓名、旁白、動作、分析。不複述、不背人設、不重複口頭禪。",
-    t.focus,
-    t.nickname && (askingName || !t.focus.includes(t.nickname)) ? `對方是「${t.nickname}」。` : ""
+    focus,
+    t.nickname && (askingName || !focus.includes(t.nickname)) ? `對方是「${t.nickname}」。` : ""
   ].filter(Boolean).join("\n");
   const pr = [
     t.history.length ? "【先前對話，勿重複】\n" + t.history.join("\n") : "",
@@ -46554,7 +46620,7 @@ function ywLinkTurn(t) {
     t.crisis || detail,
     `${self}：`
   ].filter(Boolean).join("\n");
-  return { sys, pr, address: {nickname:t.nickname, target, asked:askingName, mixed, invitation:ask} };
+  return { sys, pr, address: {nickname:t.nickname, target, asked:askingName, mixed, invitation:ask, bond:t.bond} };
 }
 
 // The model can choose its own wording. For a direct identity question,
@@ -46742,6 +46808,7 @@ function ywLinkText(raw, self, people, owner, history, address = null) {
       .replace(/的/gu, "").replace(/么/gu, "麼").replace(/[嗎吗呢啊呀嘛啦]+$/u, "");
   };
   if (address?.invitation && !ywLinkInvitationFits(result, address.invitation, owner, names)) return "";
+  if (address?.bond && !ywLinkBondFits(result, address.bond, owner, address.nickname, address.otherNames)) return "";
   const ask = question(result);
   if (Array.from(ask).length >= 7 && recent.some(x => question(x.text) === ask)) return "";
   return result;
@@ -46883,17 +46950,17 @@ async function ywGuestReply(A,c,E,d,L) {
     const humans=lines.filter(x=>!x.bot), writer=context?.authors[target.id];
     const last=humans.filter(x=>x.id>target.id&&x.to_me!==false&&((!asked&&context?.every) ||
       !target.bot&&(x.me&&target.me || writer!==undefined&&context.authors[x.id]===writer))).at(-1)||target;
-    const {mine,people,roles,invitationFor,others,speaker,speech,quote,style,focus,reference,cited,same,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
+    const {mine,people,roles,invitationFor,peerFor,others,speaker,speech,quote,style,focus,reference,cited,same,nickname,otherNames}=ywGuestScene(lines,scope,context,self);
     const ahead = lines.filter(x => x.id > last.id && x.bot && !x.me && x.to_me!==false).at(-1);
     const ck = ywCrisisKind(humans.slice(-3).map(x => x.text).join("\n")), tone=ywGuestTone(d.data);
     const nick=nickname(last);
-    const {history,used,omitted,nameOnly,previousQuestion,invitation}=ywLinkHistory(lines,{
+    const {history,used,omitted,nameOnly,previousQuestion,invitation,bond}=ywLinkHistory(lines,{
       previousName:claimed && initial.to_me===true && !initial.bot && !last.bot &&
         !!initial.member && initial.member===last.member && !!initial.me===!!last.me &&
         !initial.reply && !context?.replies?.[initial.id] && !last.reply && !context?.replies?.[last.id]
         ? {self,nickname:nick,first:initial,text:initial.text} : undefined,
       directName:claimed && !last.bot && last.to_me===true && !!last.member &&
-        !last.reply && !context?.replies?.[last.id] ? {self,nickname:nick,text:last.text,inviter:invitationFor(last)} : undefined,
+        !last.reply && !context?.replies?.[last.id] ? {self,nickname:nick,text:last.text,inviter:invitationFor(last),peer:peerFor(last)} : undefined,
       target:last,ahead,anchors:[initial,trig,asked],crisis:!!ck,quote:cited,speech,
       parallel:initial.to_me===true||target.to_me===true||last.to_me===true?
         x=>x.to_me===false || refreshedDirect && !x.bot && x.id>last.id : undefined,
@@ -46912,9 +46979,9 @@ async function ywGuestReply(A,c,E,d,L) {
     } catch { return bookFailure(); }
     if (!current() || signal.aborted) return skip();
     const {sys,pr,address}=ywLinkTurn({
-      self, mine, others:nameOnly||invitation?[]:others, nickname:nick, nameOnly, previousQuestion, invitation, away:false, minor:ywMinorOn(A), run,
+      self, mine, others:nameOnly||invitation||bond?[]:others, nickname:nick, nameOnly, previousQuestion, invitation, bond, away:false, minor:ywMinorOn(A), run,
       persona:String(d.data?.persona||"").slice(0,1200),book:groupBook,
-      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly||invitation?"":roles(used,last,omitted)].filter(Boolean).join("\n"),
+      voices:[tone&&"你的說話傾向："+tone, style&&"本群語氣："+JSON.stringify(style), nameOnly||invitation||bond?"":roles(used,last,omitted)].filter(Boolean).join("\n"),
       focus:focus(last), target:speaker(last), message:quote(last,300), quote:reference(last),
       history,
       after:ahead ? `${speaker(ahead)}已經先接了「${quote(ahead,300)}」，補充你的觀點。` : "",
