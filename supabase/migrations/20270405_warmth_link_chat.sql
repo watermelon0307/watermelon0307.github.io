@@ -327,6 +327,8 @@ create or replace function public.warmth_link__gist(m public.warmth_link_message
 language sql stable security definer set search_path = '' as $$
   select left(btrim(regexp_replace(case m.kind
     when 'text' then m.body when 'bot' then m.body when 'card' then m.body
+    when 'activity' then m.body when 'system' then m.body
+    when 'redpacket' then '[紅包] ' || m.body when 'transfer' then '[轉帳] ' || m.body
     when 'voice' then '[語音] ' || m.body
     when 'sticker' then '[表情] ' || coalesce(m.meta ->> 'name', '')
     when 'image' then '[圖片]'

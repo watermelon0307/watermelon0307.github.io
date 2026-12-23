@@ -15,7 +15,7 @@ export default {
     const s = app.store;
     app.push((v) => {
       v.el.classList.add('ci'); v.title('一起看', { sub: app.room.title }); const fail = oops(app, () => v.redraw()); let shown = 20;
-      v.on(s.on(() => v.redraw())); const plan = () => arrange(app).then((x) => x && room(app, x.id), fail);
+      v.on(s.on(() => v.redraw())); const plan = (e, name) => arrange(app, name).then((x) => x && room(app, x.id), fail);
       v.draw(() => {
         const all = s.list('show'), t = s.now(), live = all.filter((x) => x.state !== 'done' && (x.state === 'play' || !x.due || x.due > t - 12 * 36e5)).sort((a, b) => (b.state === 'play') - (a.state === 'play') || (a.due || a.made) - (b.due || b.made)), old = all.filter((x) => !live.includes(x)).sort((a, b) => (b.due || b.made) - (a.due || a.made));
         v.foot(lockOf() || !all.length ? null : btn('排一場', plan, { kind: 'main', block: true, icon: 'plus' }));
@@ -25,15 +25,16 @@ export default {
           old.length ? section('票根', { key: 'old' }, h('div.ci-list', old.slice(0, shown).map((x) => { const r = score(x); return ticket(x, { torn: true, onclick: () => room(app, x.id), sub: r ? r.n + ' 人打分' : x.state === 'done' ? '還沒打分' : '沒有開演', end: r ? h('em', String(r.avg)) : null }); })), old.length > shown ? btn('更早的票根', () => { shown += 40; v.redraw(); }, { block: true }) : null) : null];
       });
       const lockOf = () => locked(app);
-      if (item && s.get(item)) queueMicrotask(() => room(app, item)); v.right(app.more(() => []));
+      // 從觀影清單過來帶的是片名：直接排一場；從卡片過來帶的是那一場的編號
+      if (item?.title) queueMicrotask(() => { if (!lockOf()) plan(null, item.title); }); else if (item && s.get(item)) queueMicrotask(() => room(app, item)); v.right(app.more(() => []));
     });
   },
   brief(app) { const t = app.store.now(), x = app.store.list('show').filter((q) => q.state === 'play' || q.state === '' && q.due > t).sort((a, b) => (a.due || 0) - (b.due || 0))[0]; return x ? (x.state === 'play' ? '放映中' : time.at(x.due)) + '・' + x.title : ''; }
 };
 
-/** 排一場。回傳新的那一場 */
-async function arrange(app) {
-  const s = app.store; let tab = 'link', own = false, file = null, dur = 0, title = '', ok = false, link = '', got = null, bad = '', when = 'now', due = null, up = null, part = 0, busy = false;
+/** 排一場。name：先填好的片名。回傳新的那一場 */
+async function arrange(app, name = '') {
+  const s = app.store; let tab = 'link', own = false, file = null, dur = 0, title = name.slice(0, 100), ok = false, link = '', got = null, bad = '', when = 'now', due = null, up = null, part = 0, busy = false;
   const l = app.stage.sheet({ title: '排一場', full: true, onClose: () => up?.stop(), body: () => [
     segmented([['link', '影片網址'], ['file', '檔案']], tab, (k) => { if (up) return; tab = k; bad = ''; draw(); }, { label: '片源', key: 'tab' }),
     tab === 'link' && h('div.ci-sec', { key: 'link' }, field('網址', input({ id: 'ci-u', type: 'url', mode: 'url', value: link, placeholder: 'YouTube 或 bilibili', oninput: (t) => { link = t; got = readLink(t); bad = got?.bad || ''; got = got?.ref ? got : null; draw(); if (got?.src === 'yt') ytTitle(got.ref).then((q) => { if (q && l.open && !title.trim()) { title = q.title; draw(); } }); } }), { error: link.trim() ? bad : '', hint: got?.src === 'bili' ? 'bilibili 不能自動同步，會倒數三秒一起按' : '' })),
