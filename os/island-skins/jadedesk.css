@@ -1,2 +1,22 @@
-/* jadedesk：製作中 */
-.isk[data-skin="jadedesk"] { --isk-accent: #7FB4FF; }
+/* 靈動島造型「墨綠手稿」：書桌上那盞燈的綠玻璃燈罩。上緣圓、下緣平，一條黃銅邊往兩側多出一點，右邊垂著拉鍊；夜裡燈是亮的，光從底下漏出來 */
+.isk[data-skin="jadedesk"] {
+  --isk-surface: linear-gradient(#174D38 0 6px, #1F5E45 6px calc(100% - 11px), #2A7052 0); --isk-ink: #FBF6E8; --isk-ink-2: #EFEBD9; --isk-dim: #D3E2CD; --isk-line: #0F3626;
+  --isk-font: Georgia, "Noto Serif TC", "Songti TC", "Songti SC", "Hiragino Mincho ProN", "Noto Serif KR", serif;
+  --isk-accent: #F0D9A4; --isk-timer: #F3DFB0; --isk-timer-soft: #FBF6E8; --isk-timer-track: #F3DFB038; --isk-green: #BDF0CB; --isk-red: #FFD6CC; --isk-red-soft: #0F2A2059;
+  --isk-btn: #0F2A2059; --isk-btn-r: 14px; --isk-pill-r: 3px; --isk-bar: #0F2A2073; --isk-bar-fg: #E2C27E; --isk-bar-r: 0; --isk-r: 17px 17px 3px 3px; --isk-b-r: 17px 17px 3px 3px; --isk-av-r: 50%; --isk-ring-w: 2.4; --isk-ring-cap: butt; --isk-eq-r: 0; --isk-focus: #1F5A41; --isk-hw: #0D2C20;
+  --isk-shadow: inset 0 0 0 1px var(--isk-line); --isk-shadow-big: var(--isk-shadow); --isk-shadow-b: var(--isk-shadow), inset 0 -3px 0 #B08B4A; --j-lamp: #0000; --j-drop: #14281EB3; --j-br: #8F6A2A;
+}
+.isk[data-skin="jadedesk"][data-night], .isk[data-skin="jadedesk"][data-hw][data-state="compact"] {
+  --isk-surface: linear-gradient(#0B2A1D 0 6px, #113C2A 6px calc(100% - 13px), #1B573B 0 calc(100% - 7px), #2F7E55 0); --isk-dim: #C0D6BF; --isk-line: #3F7A5B; --isk-focus: #E2C27E; --j-lamp: #E9F0B0D9; --j-drop: #0008; --j-br: #E2C27E;
+}
+.isk[data-skin="jadedesk"]:not([data-state="compact"]) { --isk-r: 26px 26px 4px 4px; }
+.isk[data-skin="jadedesk"] .bk { box-shadow: 0 13px 18px -11px var(--j-drop); }
+/* 漏下來的光 */
+.isk[data-skin="jadedesk"] .bk::before { content: ""; position: absolute; left: 4%; right: 4%; bottom: -9px; height: 18px; background: radial-gradient(50% 50%, var(--j-lamp), #0000); }
+/* 黃銅邊、拉鍊 */
+.isk[data-skin="jadedesk"] .ft::before { content: ""; position: absolute; left: -3px; right: -3px; bottom: -1.5px; height: 4px; border-radius: 1.5px; background: linear-gradient(#D9BB78 0 1.5px, #A9833F 1.5px); }
+.isk[data-skin="jadedesk"] .ft::after { content: ""; position: absolute; right: 20px; bottom: -8px; width: 5px; height: 8px; background: radial-gradient(circle at 50% 1.3px, var(--j-br) 1px, #0000 1.4px), radial-gradient(circle at 50% 5.6px, var(--j-br) 2px, #0000 2.5px), linear-gradient(var(--j-br) 0 0) 50% 0 / 1px 4px no-repeat; }
+.isk[data-skin="jadedesk"] .isl-av { background: #FBF6E8; color: #17362B; border-radius: 0; clip-path: polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%); }
+.isk[data-skin="jadedesk"] .isl-cv { border-radius: 2px; } .isk[data-skin="jadedesk"] span.isl-cv::after { background: #174D38; }
+.isk[data-skin="jadedesk"] .isl-pill { box-shadow: inset 0 0 0 1px #E2C27E8C; }
+.isk[data-skin="jadedesk"] .isl-pill.orange { color: #17362B !important; }
