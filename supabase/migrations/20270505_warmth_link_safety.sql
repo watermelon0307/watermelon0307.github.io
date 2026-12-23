@@ -415,6 +415,46 @@ create trigger warmth_link_room_left after delete on public.warmth_link_members 
 drop trigger if exists warmth_link_room_back on public.warmth_link_members;
 create trigger warmth_link_room_back before insert on public.warmth_link_members for each row execute function public.warmth_link__room_back();
 
+-- 本來沒有限次的三種打擾：反覆改群名或換角色洗出系統訊息、一直提共同暱稱、一直邀請一起留下紀念日
+create or replace function public.warmth_link__pester() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v uuid;
+begin
+  if auth.uid() is null then return new; end if;   -- 伺服器自己寫的（註銷通知、下架）不算
+  select id into v from public.warmth_link_profiles where user_id = auth.uid();
+  if v is null then return new; end if;
+  if tg_argv[0] = 'sys' then perform public.warmth_link__hit(v, 'sys_line', 60, interval '10 minutes', '操作太頻繁，請稍後再試');
+  elsif tg_argv[0] = 'pair' then perform public.warmth_link__hit(v, 'pair_offer', 20, interval '1 day', '今天提議太多次了，明天再試');
+  else perform public.warmth_link__hit(v, 'day_ask', 40, interval '1 day', '今天邀請太多次了，明天再試'); end if;
+  return new;
+end $$;
+drop trigger if exists warmth_link_pester on public.warmth_link_messages;
+create trigger warmth_link_pester before insert on public.warmth_link_messages for each row when (new.kind = 'system') execute function public.warmth_link__pester('sys');
+do $$ begin
+  if to_regclass('public.warmth_link_pairs') is not null then
+    drop trigger if exists warmth_link_pester on public.warmth_link_pairs;
+    create trigger warmth_link_pester before update of want on public.warmth_link_pairs for each row when (new.want <> '' and new.want is distinct from old.want) execute function public.warmth_link__pester('pair');
+  end if;
+  if to_regclass('public.warmth_link_days') is not null then
+    drop trigger if exists warmth_link_pester on public.warmth_link_days;
+    create trigger warmth_link_pester before insert or update of title, day, shared on public.warmth_link_days for each row when (new.shared and new.state = 'wait') execute function public.warmth_link__pester('day');
+  end if;
+end $$;
+
+-- 帳號刪除時自己當群主的群：交給管理員或最早加入的人；只剩自己的群一起刪掉，不留沒人進得去的群
+create or replace function public.warmth_link__room_pass() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare r uuid;
+begin
+  for r in select id from public.warmth_link_rooms where owner_id = old.id and kind = 'group' and parent is null order by id loop
+    delete from public.warmth_link_members where room_id = r and user_id = old.id;
+    perform public.warmth_link__fix_owner(r);
+  end loop;
+  return old;
+end $$;
+drop trigger if exists warmth_link_room_pass on public.warmth_link_profiles;
+create trigger warmth_link_room_pass before delete on public.warmth_link_profiles for each row execute function public.warmth_link__room_pass();
+
 /* ---------- 官方通知與帳號狀態 ---------- */
 create or replace function public.warmth_link__letter(p uuid, p_kind text, p_title text, p_body text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -597,6 +637,37 @@ language sql stable security definer set search_path = '' as $$
     from public.warmth_link_members m join public.warmth_link_rooms r on r.id = m.room_id where m.user_id = p_me and r.last_id > m.cleared_before_id))
 $$;
 
+-- 不屬於哪一組的零碎互動：表情回應、紅包與轉帳、聊天背景、一起錄音與電台
+create or replace function public.warmth_link__export_play(p_me uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare o jsonb; x jsonb;
+begin
+  select coalesce(jsonb_agg(jsonb_build_object('emoji', e.emoji, 'text', left(m.body, 80), 'room', public.warmth_link__room_called(p_me, m.room_id), 'at', m.created_at) order by m.id), '[]'::jsonb) into x
+    from public.warmth_friend_reactions e join public.warmth_link_messages m on m.id = e.mid join public.warmth_link_members b on b.room_id = m.room_id and b.user_id = p_me
+   where e.pid = p_me and m.recalled_at is null and m.id > b.cleared_before_id;
+  o := jsonb_build_object('reactions', x);
+  select coalesce(jsonb_agg(jsonb_build_object('kind', case p.kind when 'transfer' then '轉帳' else '紅包' end, 'to', case when p.to_id is null then null else public.warmth_link__called(p_me, p.room_id, p.to_id) end,
+      'room', public.warmth_link__room_called(p_me, p.room_id), 'total', p.total, 'claimed', p.claimed_total, 'refunded', p.refunded, 'note', p.note, 'at', p.created_at) order by p.id), '[]'::jsonb) into x
+    from public.warmth_link_packets p where p.sender_id = p_me;
+  o := o || jsonb_build_object('packets', x);
+  select coalesce(jsonb_agg(jsonb_build_object('kind', case p.kind when 'transfer' then '轉帳' else '紅包' end, 'from', case when p.sender_id is null then null else public.warmth_link__called(p_me, p.room_id, p.sender_id) end, 'amount', c.amount, 'at', c.created_at) order by c.created_at), '[]'::jsonb) into x
+    from public.warmth_link_claims c join public.warmth_link_packets p on p.id = c.packet_id where c.user_id = p_me;
+  o := o || jsonb_build_object('claims', x);
+  if to_regclass('public.warmth_link_backdrops') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''room'', public.warmth_link__room_called($1, room_id), ''bg'', bg, ''at'', at) order by at), ''[]''::jsonb) from public.warmth_link_backdrops where owner = $1' into x using p_me;
+    o := o || jsonb_build_object('backdrops', x);
+  end if;
+  if to_regclass('warmth_studio_private.projects') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''title'', title, ''at'', created_at) order by created_at), ''[]''::jsonb) from warmth_studio_private.projects where $1 in (host, guest)' into x using p_me;
+    o := o || jsonb_build_object('recordings', x);
+  end if;
+  if to_regclass('warmth_air_private.shows') is not null then
+    execute 'select coalesce(jsonb_agg(jsonb_build_object(''title'', title, ''at'', created) order by created), ''[]''::jsonb) from warmth_air_private.shows where owner = $1' into x using p_me;
+    o := o || jsonb_build_object('shows', x);
+  end if;
+  return o;
+end $$;
+
 -- 不帶 p_part：開始一次匯出，回傳有哪些部分；之後六小時內一份一份拿
 create or replace function public.warmth_link_export(p_part text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -645,7 +716,7 @@ begin
     'warmth_link__quiet_set', 'warmth_link__quiet_keep', 'warmth_link__is_quiet', 'warmth_link__can', 'warmth_link__moment_lets', 'warmth_link__fading',
     'warmth_link__brief', 'warmth_link_fading', 'warmth_link__room_called', 'warmth_link_ai_center', 'warmth_link_ai_stop', 'warmth_link__ai_noted',
     'warmth_link_ai_read', 'warmth_link__session', 'warmth_link_devices', 'warmth_link_device_drop', 'warmth_link__rest', 'warmth_link__push',
-    'warmth_link__room_new', 'warmth_link__room_left', 'warmth_link__room_back', 'warmth_link__letter', 'warmth_link_standing', 'warmth_link__take',
+    'warmth_link__room_new', 'warmth_link__pester', 'warmth_link__room_pass', 'warmth_link__export_play', 'warmth_link__room_left', 'warmth_link__room_back', 'warmth_link__letter', 'warmth_link_standing', 'warmth_link__take',
     'warmth_link__desk_rows', 'warmth_link_desk', 'warmth_link__desk_who', 'warmth_link_desk_do', 'warmth_link_safety_sweep', 'warmth_link__export_me',
     'warmth_link__export_safety', 'warmth_link__export_rooms', 'warmth_link_export', 'warmth_link_export_read']) loop
     execute format('revoke all on function %s from public, anon, authenticated, service_role', f.sig);

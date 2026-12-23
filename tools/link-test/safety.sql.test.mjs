@@ -87,9 +87,10 @@ await withRoomDatabase('20270505_warmth_link_safety.sql', async ({ db, person, s
   ok('檢舉：下架、暫停發言、停用、解除都生效；雙方收到結果、不透露是誰；證據到期清掉')
 
   // ---------- 匯出 ----------
-  const parts = (await a.call('export')).parts; assert.ok(['me', 'friend', 'chat', 'moments', 'safety', 'rooms', 'ai'].every((x) => parts.includes(x)), J(parts))
+  const parts = (await a.call('export')).parts; assert.ok(['me', 'friend', 'chat', 'play', 'moments', 'safety', 'rooms', 'ai'].every((x) => parts.includes(x)), J(parts))
   for (const p of parts) { const x = J(await a.call('export', p)); assert.ok(!/@test\.invalid|user_id/.test(x), p + ' 不含別人的信箱與登入編號') }
   for (const p of ['me(uuid)', 'nope', '_x', "me'; drop"]) await fails(a.call('export', p), 'LINK_NOT_FOUND')
+  assert.ok(parts.includes('play')); assert.deepEqual(parts, (await one("select jsonb_agg(substr(proname,21) order by proname) v from pg_proc where pronamespace='public'::regnamespace and proname ~ '^warmth_link__export_'")), '每一組寫的匯出都有列進來')
   await fails(z.call('export', 'me'), 'LINK_BAD', '要先開始一次'); await fails(z.call('export_read', 'messages', J({ room: ab })), 'LINK_BAD', '要先開始一次'); await z.call('export'); await assert.rejects(z.call('export_read', 'messages', J({ room: ab })), /LINK_/, '別人的聊天拿不到'); await fails(a.call('export_read', 'nope', '{}'), 'LINK_NOT_FOUND'); for (let i = 1; i < 6; i++) await a.call('export'); await fails(a.call('export'), 'LINK_RATE')
   ok('匯出：每一份都拿得到、只有自己的；不能亂叫別的函式')
 
@@ -104,22 +105,25 @@ await withRoomDatabase('20270505_warmth_link_safety.sql', async ({ db, person, s
   assert.deepEqual(await one('select public.warmth_account_due() v'), []); assert.equal((await one('select public.warmth_account_begin($1) v', a.uid)).reason, 'not_due')
   await db.query('select public.warmth_account_keep($1)', [a.uid]); assert.equal((await lines()).length, 2); assert.equal(await one('select searchable and requests_on v from warmth_link_profiles where id=$1', a.id), true, '撤回後恢復原本的設定')
   // 到期：留下雜湊、好友那邊的聊天消失、群裡的留言變成已離開的成員
-  const grp = (await a.call('group_create', '週末', [b.id, c.id])).room; await say(a, grp, '群裡的話')
+  const grp = (await a.call('group_create', '週末', [b.id, c.id])).room; await say(a, grp, '群裡的話'); const solo = (await a.call('group_create', '只剩我', [c.id])).room; await c.call('leave', solo)
   await db.query('select public.warmth_account_close($1)', [a.uid]); await db.query("update warmth_account_closings set due_at=now()-interval '1 minute'")
   assert.deepEqual(await one('select public.warmth_account_due() v'), [a.uid]); assert.deepEqual(await one('select public.warmth_account_due() v'), [], '同時只有一個在刪')
   assert.equal((await one('select public.warmth_account_begin($1,$2) v', a.uid, ['m:abcdefgh1234', 'bad'])).ok, true); assert.equal((await one('select public.warmth_account_keep($1) v', a.uid)).reason, 'started')
   await db.query('delete from auth.users where id=$1', [a.uid])
   assert.equal(await one("select public.warmth_gone_hit(array['m:abcdefgh1234']) v"), true); assert.equal(await one("select public.warmth_gone_hit(array['m:zzzzzzzz1234']) v"), false)
   await fails(b.call('messages', ab), 'LINK_'); const left = (await b.call('messages', grp)).messages.find((m) => m.body === '群裡的話'); assert.equal(left.sender, null, '群裡的話留著，但不再連到任何人')
+  assert.ok([b.id, c.id].includes(await one('select owner_id v from warmth_link_rooms where id=$1', grp)), '群主交給還在的人'); assert.equal(await one('select count(*)::int v from warmth_link_rooms where id=$1', solo), 0, '沒有人的群不留著')
   assert.equal((await b.call('contacts')).friends.length, 0); assert.equal(await one('select count(*)::int v from warmth_account_closings'), 0)
   ok('註銷：等十天、可撤回、好友會先知道、到期才刪；刪完只留雜湊')
 
   // ---------- 騷擾防護 ----------
   const bc = await pal(b, c), g2 = (await b.call('group_create', '硬拉群', [c.id])).room
   await c.call('leave', g2); assert.equal((await b.call('invite', g2, [c.id])).added, 1); await c.call('leave', g2); await fails(b.call('invite', g2, [c.id]), 'LINK_FORBIDDEN', '退出後不能一直被拉回去')
+  for (let i = 0; i < 20; i++) await b.call('pair_nick', c.id, 'offer', '名字' + i); await fails(b.call('pair_nick', c.id, 'offer', '再一個'), 'LINK_RATE', '共同暱稱不能一直提')
+  let flood = 0; for (let i = 0; i < 70 && !flood; i++) await b.call('guest_set', bc, '角色' + i).catch((e) => { assert.match(e.message, /^LINK_RATE/); flood = i }); assert.ok(flood > 20, '一直換角色會停'); assert.equal((await b.call('send', bc, 'text', '說話不受影響')).id > 0, true)
   await c.call('block', b.id)
   assert.equal((await b.call('request', c.code, '')).state, 'pending_out', '被封鎖不會說破'); assert.equal((await c.call('requests')).incoming.length, 0)
   await fails(b.call('send', bc, 'text', '喂'), 'LINK_'); await fails(b.call('group_create', '再拉', [c.id]), 'LINK_'); await fails(b.call('direct', c.id), 'LINK_')
   await fails(b.call('moments', null, c.id), 'LINK_'); await fails(b.call('box_of', c.id), 'LINK_'); await fails(b.call('create_activity', bc, 'voicecall', id()), 'LINK_'); assert.deepEqual((await b.call('den_of', c.id)).lists, [])
-  ok('封鎖後：訊息、通話、拉群、動態、提問箱、坑單全部擋住，對方看不出來')
+  ok('共同暱稱、角色進出都有限次；封鎖後：訊息、通話、拉群、動態、提問箱、坑單全部擋住，對方看不出來')
 })

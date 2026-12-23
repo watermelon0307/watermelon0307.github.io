@@ -37,3 +37,5 @@
 .sf-go { display: flex; align-items: baseline; gap: 4px; margin: 2px 24px 12px; } .sf-go b { font: 600 46px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; } .sf-go small { font: 600 18px/1 var(--serif); color: var(--ink2); } .sf-go + .so-prog { margin: 0 24px; } .sf-step { margin: 12px 24px 0; font-size: 14px; color: var(--ink2); }
 @media (prefers-reduced-motion: reduce) { .sf-box .up { transition: none; } }
 .sf-note { margin: 0 24px 6px; font-size: 13.5px; line-height: 1.7; color: var(--ink2); } .sf-note.bad { color: var(--bad); }
+/* 平板：圖不跟著放大，文字與卡片同一條左邊線 */
+@media (min-width: 700px) { .sf-head { margin: 4px calc(var(--pad) + 4px) 26px; } .sf-head svg { width: 380px; margin: 0 auto 10px; } .sf-warn { margin-left: var(--pad); margin-right: var(--pad); } .sf-dev, .sf-note, .sf-go, .sf-step, .sf-go + .so-prog { margin-left: calc(var(--pad) + 4px); margin-right: calc(var(--pad) + 4px); } }

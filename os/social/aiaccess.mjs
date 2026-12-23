@@ -27,7 +27,7 @@ export function openAccess(stage) {
     const rooms = () => { const m = new Map(), at = (x) => m.get(x.room) || m.set(x.room, { room: x.room, name: x.name, kind: x.kind, use: [], who: null }).get(x.room); d.scopes.forEach((s) => at(s).use.push(s)); d.chars.forEach((c) => { at(c).who = c.who; }); return [...m.values()]; };
     async function room(r) {
       const items = [...r.use.map((s) => ({ id: s.feature, title: what(s.feature), sub: from(s) })), r.who && { id: 'chars', title: r.who.join('、') || 'AI 角色', sub: '讀取新訊息並回覆' }].filter(Boolean);
-      const s = stage.sheet({ title: h('bdi', r.name || '聊天'), body: () => [h('p.so-lead', '關閉後，AI 立即無法讀取你在這裡的訊息。'), list(items.map((x) => switchRow({ key: x.id, title: x.title, sub: x.sub, on: !x.off, onchange: async (on) => {
+      const s = stage.sheet({ title: h('bdi', r.name || '聊天'), body: () => [h('p.so-lead', '關閉後，AI 立即無法讀取你在這裡的訊息。'), list(items.map((x) => switchRow({ key: x.id, title: x.title, sub: x.off ? '已收回' : x.sub, on: !x.off, onchange: async (on) => {
         if (on) { stage.toast('請到聊天室重新授權'); throw Object.assign(new Error(), { code: 'CANCEL' }); }
         await rpc('ai_stop', { p_room: r.room, p_feature: x.id }); x.off = true; s.redraw(); await load();
       } })))] });

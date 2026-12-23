@@ -29,7 +29,7 @@ export function openExport(stage) {
       const pic = h('div.sf-head', { key: 'h' }, box(run ? run.at : got ? 1 : 0, run || got), !run && h('h2', got ? '整理好了' : '帶走你的資料'), !run && h('p', got ? [got.talk && got.talk + ' 則訊息', got.pics && got.pics + ' 個檔案', mb(got.size)].filter(Boolean).join('・') : '整理成一個檔案，可用瀏覽器打開。'));
       if (run) return [pic, h('div.sf-go', { key: 'g' }, h('b', String(Math.floor(run.at * 100))), h('small', '%')), progress(run.at, 1, { label: '匯出進度' }), h('p.sf-step', { key: 's', role: 'status' }, name(run.text))];
       if (got) return [pic, h('div', { key: 'n' }, got.miss > 0 && h('p.sf-note.bad', got.miss + ' 個檔案沒有放進來，已刪除或超過 200 MB。'), h('p.sf-note', '檔案沒有加密，請妥善保管。')), h('div.sf-gap', { key: 'g' }), list(got.list.map(([t, n]) => row({ key: t, title: name(t), value: n }))), h('div.sf-gap', { key: 'gap' })];
-      return [pic, section('內容', { key: 'c', note: '一定包含個人資料、好友、動態、名片、訂單與紀錄。聊天含對方的訊息，請妥善保管；撤回與已清空的不會出現。' }, list(
+      return [pic, section('內容', { key: 'c', note: '一定包含個人資料、好友、動態、名片、訂單與紀錄。聊天含對方的訊息，請妥善保管。' }, list(
         switchRow({ key: 't', title: '聊天記錄', on: o.talk, onchange: (x) => { o.talk = x; v.redraw(); } }), switchRow({ key: 'p', title: '圖片與檔案', on: o.pics, onchange: (x) => { o.pics = x; v.redraw(); } }))),
       section('本機資料', { key: 'l' }, list(row({ key: 'b', icon: 'archive', title: '備份角色與聊天', sub: '僅存在這台裝置', onclick: stage.run(local) }))), h('div.sf-gap', { key: 'gap' })];
     }); draw();

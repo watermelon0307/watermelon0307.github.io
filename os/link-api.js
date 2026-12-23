@@ -71,6 +71,7 @@
           if (!current()) throw stale();
           if (r.ok) return j;
           var raw = String((j && (j.message || j.msg || j.error_description || j.error)) || ''), m = /^(LINK_[A-Z_]+)\s*:?\s*([\s\S]*)$/.exec(raw);
+          if (m && m[1] === 'LINK_AUTH') dropped();
           if (m) throw err(m[1], tidy(m[2]) || m[1]);
           var pg = String((j && j.code) || '');
           // Only an explicit PostgREST "function missing" permits using
@@ -85,6 +86,13 @@
         });
       }, function () { throw err('NET', '連不上伺服器，請檢查網路後再試'); });
     });
+  }
+
+  // 這台被別台登出了：權杖還沒到期，畫面自己不會知道。請登入元件確認一次，真的失效就顯示「重新登入」
+  let droppedAt = 0;
+  function dropped() {
+    if (Date.now() - droppedAt < 30000) return; droppedAt = Date.now();
+    try { (window.top.YowenID || window.YowenID).dropped().catch(function () { /* 下次再試 */ }); } catch (e) { /* 略過 */ }
   }
 
   // Same account and login generation as signalling. No caching a bearer

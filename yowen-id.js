@@ -744,6 +744,7 @@
     network: ["目前離線：先用這台裝置上的資料，連上網路後雲端功能會自動恢復。", "目前离线：先用这台设备上的数据，连上网络后云端功能会自动恢复。", "オフラインです。この端末のデータで動いています。ネットにつながると自動で戻ります。", "오프라인이에요. 이 기기의 데이터로 쓰는 중이고, 인터넷에 연결되면 자동으로 돌아와요.", "You're offline. Using what's on this device; cloud features come back when you reconnect."],
     library: ["登入元件沒有載入完成：先用這台裝置上的資料。", "登录组件没有加载完成：先用这台设备上的数据。", "ログイン部品を読み込めませんでした。この端末のデータで動いています。", "로그인 구성 요소를 불러오지 못했어요. 이 기기의 데이터로 쓰는 중이에요.", "The sign-in component didn't load. Using what's on this device for now."],
     closing: ["帳號將在 {n} 天後刪除", "账号将在 {n} 天后删除", "アカウントは{n}日後に削除されます。今なら取り消せます。", "계정이 {n}일 후 삭제됩니다. 지금 취소할 수 있습니다.", "Your account will be deleted in {n} days. You can still cancel."],
+    soon: ["帳號即將刪除", "账号即将删除", "アカウントはまもなく削除されます。", "계정이 곧 삭제됩니다.", "Your account is about to be deleted."],
     see: ["查看", "查看", "確認", "보기", "View"],
     retry: ["重試", "重试", "再試行", "다시 시도", "Retry"],
     checking: ["正在確認登入…連線慢的話會先用這台裝置上的資料打開。", "正在确认登录…连接慢的话会先用这台设备上的数据打开。", "ログインを確認中…接続が遅いときは、この端末のデータで先に開きます。", "로그인 확인 중… 연결이 느리면 이 기기의 데이터로 먼저 열어요.", "Checking your sign-in… If the connection is slow, we'll open with what's on this device."],
@@ -776,7 +777,7 @@
     if (bannerEl.dataset.kind !== kind) {
       bannerEl.dataset.kind = kind;
       const act = kind === "expired" ? ["relogin", bt("relogin")] : kind === "closing" ? ["see", bt("see")] : ["retry", bt("retry")];
-      bannerEl.innerHTML = `<span class="yid-banner-dot" aria-hidden="true"></span><span class="yid-banner-tx">${esc(bt(kind).replace("{n}", String(Math.max(0, Math.ceil((status.closing - Date.now()) / 864e5)))))}</span>` +
+      bannerEl.innerHTML = `<span class="yid-banner-dot" aria-hidden="true"></span><span class="yid-banner-tx">${esc(kind === "closing" && status.closing <= Date.now() ? bt("soon") : bt(kind).replace("{n}", String(Math.ceil((status.closing - Date.now()) / 864e5))))}</span>` +
         `<button type="button" class="yid-banner-go" data-yb="${act[0]}">${esc(act[1])}</button>` +
         `<button type="button" class="yid-banner-x" data-yb="close" aria-label="${esc(bt("close"))}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
     }
@@ -790,21 +791,33 @@
     paintBanner();
     try { window.dispatchEvent(new CustomEvent("yowen:status", { detail: { ...status } })); } catch { /* 略過 */ }
   }
-  // 註銷中（10 天）：打開 App 時說一聲。6 小時內問過就不再問伺服器
+  // 註銷中（10 天）：打開 App 時說一聲。6 小時內問過、而且沒有在註銷，就不再問伺服器
   async function checkClosing(account) {
     const key = "warmth.acct.closing", kept = readJson(key, null);
-    if (kept?.u === account.id && Date.now() - kept.t < 6 * 36e5) { setStatus({ closing: (kept.due ? Date.parse(kept.due) : 0) }); return; }
+    if (kept?.u === account.id && !kept.due && Date.now() - kept.t < 6 * 36e5) { setStatus({ closing: 0 }); return; }   // 說有在註銷的一定再問：可能已經在別台取消
     try {
       const token = await (await cloudProvider()).accessToken(); if (!token) return;
       const r = await fetch(String(configured.supabaseUrl).replace(/\/+$/, "") + "/rest/v1/rpc/warmth_account_state", { method: "POST", headers: { apikey: configured.supabasePublishableKey, Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: "{}" });
       if (cloudAccount?.id === account.id && (r.ok || r.status === 404)) closingIs(r.ok ? (await r.json())?.closing : null, account.id);   // 404＝伺服器還沒更新
-    } catch { /* 沒問到就下次再問 */ }
+      else if (kept?.u === account.id && kept.due) setStatus({ closing: Date.parse(kept.due) || 0 });
+    } catch { if (kept?.u === account.id && kept.due && cloudAccount?.id === account.id) setStatus({ closing: Date.parse(kept.due) || 0 }); }   // 沒問到：先照上次的，下次再問
   }
   function closingIs(c, id = cloudAccount?.id) {
     try { localStorage.setItem("warmth.acct.closing", JSON.stringify({ u: id, t: Date.now(), due: c?.due || null })); } catch { /* 略過 */ }
     setStatus({ closing: (c?.due ? Date.parse(c.due) : 0) });
   }
   window.addEventListener("yowen:closing", (event) => { closingIs(event.detail); if (event.detail) { bannerShut = "closing"; paintBanner(); } });
+
+  // 伺服器說這台已經被別台登出（權杖還沒到期，SDK 不會自己發現）：換證確認一次，真的失效才收掉登入、請他重新登入
+  async function dropped() {
+    const was = cloudAccount; if (!supabase || !was) return;
+    const p = await cloudProvider(); if ((await p.refreshSessionResult()).status !== "expired" || was !== cloudAccount) return;
+    const previous = session();
+    try { sessionStorage.setItem("yowen_expired", "1"); } catch { /* 略過 */ }   // 登入頁會說明為什麼要重新登入
+    try { await p.logout(); } catch { /* 伺服器那邊本來就沒有這筆了 */ }
+    if (cloudAccount === was) { clearSession(); emitLogout(previous); }
+    setStatus({ offline: "", expired: true });
+  }
 
   function relogin() {
     try { sessionStorage.setItem("yowen_expired", "1"); } catch { /* 略過 */ }
@@ -936,6 +949,7 @@
     /** { expired, offline: ''|'network'|'library'|'server', signedIn, mode } */
     status: () => ({ ...status, signedIn: Boolean(session()), mode: authMode }),
     retry: () => retryRestore(true),
+    dropped,
     session: () => ({ ...session() }),
     /** 呼叫自己的後端（Supabase Edge Function）時帶的登入憑證；沒登入回空字串 */
     accessToken: async () => {

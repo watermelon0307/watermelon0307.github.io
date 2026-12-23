@@ -414,6 +414,13 @@
 .yid-banner-go { flex: none; min-height: 34px; padding: 0 14px; border: 0; border-radius: 17px; font: 600 13px/1 inherit; color: #14192A; background: #EEF2FA; cursor: pointer; }
 .yid-banner-x { flex: none; width: 34px; height: 34px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 17px; background: none; color: rgba(238, 242, 250, .7); cursor: pointer; }
 .yid-banner-x svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* 開著 App 時往下移，不蓋住那一頁的返回鈕；註銷倒數只出現在主畫面 */
+body:has(.wos-win.top:not([data-page="Home"])) .yid-banner { top: calc(env(safe-area-inset-top, 0px) + 62px); }
+body:has(.wos-win.top:not([data-page="Home"])) .yid-banner[data-kind="closing"] { display: none; }
+.yid-banner[data-kind="closing"] { top: calc(env(safe-area-inset-top, 0px) + 84px); color: var(--wk-ink, #27313D); background: var(--wk-surface-solid, #FBFCFE); box-shadow: inset 0 0 0 1px rgba(120, 140, 165, .2), 0 14px 34px -20px rgba(30, 45, 70, .5); }
+.yid-banner[data-kind="closing"] .yid-banner-dot { background: var(--wk-bad, #B4534A); box-shadow: none; }
+.yid-banner[data-kind="closing"] .yid-banner-go { color: var(--wk-btn-ink, #1F3650); background: var(--wk-btn, #AFC6DD); }
+.yid-banner[data-kind="closing"] .yid-banner-x { color: var(--wk-ink-2, #5D6B7B); }
 .yid-banner button:focus-visible { outline: 2px solid #9DC4FF; outline-offset: 2px; }
 @keyframes yid-banner-in { from { opacity: 0; transform: translate(-50%, -8px); } }
 @media (prefers-reduced-motion: reduce) { .yid-banner { animation: none; } }
