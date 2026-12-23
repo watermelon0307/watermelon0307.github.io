@@ -210,3 +210,36 @@ for (const kind of ['master','source','device','wipe']) {
   assert.equal((await B.pick()).ok,false);
   console.log('✓ 連藍牙：她按了才開清單、只讀名字和電量、沒有電量照實說、暫停就斷開');
 }
+
+// 手機工具「定位」「當地天氣」：座標先降到約 10 公里，不出現在結果、紀錄和儲存裡
+{
+  const {W,P,D,C,requests,positions,store}=fixture();
+  const at=async(job,p=pos)=>{await setImmediate();positions.at(-1)(p);await setImmediate();await setImmediate();return job;};
+  const seen=[];
+  C.cityNear=async c=>{seen.push(c);return '台北';};
+  P.configure({on:true,src:{place:{on:true}}});
+  P.setPlace('家',{lat:25.034,lon:121.569});
+  const r=await at(C.locateFor('c1'));
+  assert.equal(r.ok,true);
+  assert.match(r.text,/在「家」，台北附近/);
+  assert.deepEqual(JSON.parse(JSON.stringify(seen)),[{lat:25,lon:121.6}]);
+  assert.ok(!/\d\d\.\d/.test(JSON.stringify(r)),'結果裡沒有座標');
+  assert.ok(!/台北|家/.test(r.log),'紀錄不寫地點');
+  const job=C.weatherFor('c1');
+  await at(Promise.resolve());
+  assert.ok(requests.at(-1).url.includes('latitude=25&longitude=121.6&'));
+  requests.at(-1).finish();
+  const w=await job;
+  assert.match(w.text,/台北附近現在下雨，21°C/);
+  assert.ok(![...store.values()].some(v=>/25\.0345|121\.5694/.test(v)),'精確座標沒有存下來');
+  C.cityNear=async()=>'';
+  const far=await at(C.locateFor('c1'),{coords:{latitude:1,longitude:1}});
+  assert.match(far.text,/離「家」大約/);
+  P.configure({src:{place:{on:false}}});
+  assert.equal((await at(C.locateFor('c1'))).ok,false,'說不出是哪裡就照實說，不猜');
+  W.navigator.geolocation.getCurrentPosition=(_ok,no)=>no({code:1});
+  assert.match((await C.locateFor('c1')).text,/沒有允許定位/);
+  D.privacy.pauseAll(true);
+  assert.equal((await C.weatherFor('c1')).code,'off');
+  console.log('✓ 定位與當地天氣：同意才拿一次、降精度、不留座標、拿不到照實說');
+}

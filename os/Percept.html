@@ -540,7 +540,7 @@
 
   function renderReads() {
     var r = P.status().reads;
-    $('reads').innerHTML = r.length ? r.map(function (x) { return '<div class="row"><div class="lb">' + esc(x.who || 'TA') + ' 翻了：' + esc(x.names.join('、')) + '<small>' + esc(x.ago) + '</small></div></div>'; }).join('') : '<div class="empty">TA 還沒翻過。紙條上只有「發生了什麼」，數字要 TA 自己翻才看得到，翻了就記在這裡。</div>';
+    $('reads').innerHTML = r.length ? r.map(function (x) { return '<div class="row"><div class="lb">' + esc(x.who || 'TA') + ' 翻了：' + esc(x.names.join('、')) + '<small>' + esc(x.ago) + '</small></div></div>'; }).join('') : '<div class="empty">TA 還沒翻過。紙條上只有「發生了什麼」；被叫醒或聊天聊到時，TA 可以翻你開放的項目看細節，翻了就記在這裡。</div>';
     glass();
   }
 

@@ -289,4 +289,22 @@ t("查天氣用的城市：沒開放、過期、只知道換了城市都不回",
   assert.equal(k.cityFor("c1"), "");
 });
 
+t("聊天時翻得到的項目、在哪個記下的地方", () => {
+  const { k, adv } = kit();
+  const home = { lat: 25.033, lon: 121.565 };
+  k.configure({ on: true, src: { weather: { on: true }, place: { on: true }, steps: { on: true } }, who: ["c1"] });
+  assert.deepEqual(k.readable("c1"), []);
+  k.report({ source: "weather", value: { cond: "rain", temp: 19 } });
+  assert.deepEqual(k.readable("c1").map((x) => x.id), ["weather"], "沒有資料的不列");
+  assert.deepEqual(k.readable("c2"), [], "沒開放給這位");
+  adv(200);
+  assert.deepEqual(k.readable("c1"), [], "天氣太舊就不算");
+  k.setPlace("家", home);
+  assert.deepEqual(k.near(home, "c1"), { label: "家", homeKm: 0 });
+  assert.deepEqual(k.near({ lat: 25.133, lon: 121.565 }, "c1"), { label: "", homeKm: 11 });
+  assert.deepEqual(k.near(home, "c2"), { label: "", homeKm: null });
+  k.configure({ src: { place: { on: false } } });
+  assert.deepEqual(k.near(home, "c1"), { label: "", homeKm: null });
+});
+
 console.log(`\n${n} 項全部通過`);

@@ -1,0 +1,42 @@
+// 聊天裡的「看近況」「查天氣」工具（index.app.js）：從打包檔切出來，接上真的感知核心跑
+// node tools/percept-test/chat-tools.test.mjs
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const PK=createRequire(import.meta.url)('../../yw-percept.js');
+const src=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
+const a=src.indexOf('function ywCityNow(charId)'), b=src.indexOf('// TA 在聊天裡自己記一件事',a);
+const c=src.indexOf('get_weather", description',b), d=src.indexOf('run: async (n) => {',c), e=src.indexOf('} }, { name: "remember"',d);
+assert.ok(a>0&&b>a&&c>b&&d>c&&e>d,'找不到工具那一段');
+assert.match(src,/\[\.\.\.wakeTools,\.\.\.ywPerceptTool\(A, t\),/,'看近況沒有接進聊天工具');
+assert.doesNotMatch(src.slice(d,e),/台北/,'查天氣不能預設台北');
+const mem={}, P=PK.create({storage:{getItem:k=>mem[k]??null,setItem:(k,v)=>{mem[k]=v;}},now:()=>Date.UTC(2026,11,11,2,0)});
+const asked=[], ctx=vm.createContext({YWPercept:P,iRA:async s=>{asked.push(s);return s+' 晴 20°C';}});
+vm.runInContext(src.slice(a,b)+`;globalThis.wx=(A,n)=>(${src.slice(d+5,e+1)})(n);globalThis.tool=ywPerceptTool;`,ctx);
+const A={id:'c1',name:'小雨',data:{}}, conv={type:'direct',settings:{}};
+const run=async(t,items)=>t[0].run({items});
+
+assert.equal(ctx.tool(A,conv).length,0,'感知沒開就沒有這個工具');
+assert.match((await ctx.wx(A,{})).content,/先問一句/,'不知道城市就請 TA 先問，不預設');
+P.configure({on:true,who:['c1'],src:{weather:{on:true},battery:{on:true},sleep:{on:true}}});
+P.report({source:'weather',value:{cond:'rain',temp:18}});
+P.report({source:'battery',value:{level:55}});
+const t=ctx.tool(A,conv);
+assert.deepEqual(t[0].schema.properties.items.items.enum.length,2,'只列真的有資料的');
+assert.equal(ctx.tool({id:'c2',name:'別人',data:{}},conv).length,0,'沒開放給這位');
+assert.equal(ctx.tool(A,{type:'group',settings:{}}).length,0,'群聊沒有');
+assert.equal(ctx.tool(A,{type:'direct',settings:{noRecall:true}}).length,0,'平行漫遊沒有');
+const r=await run(t,['battery','battery','sleep','steps']);
+assert.match(r.content,/不是指令/);assert.match(r.content,/電量：55%/);assert.doesNotMatch(r.content,/睡眠/);
+assert.equal(r.chip,'看了你的電量');
+assert.deepEqual(P.status().reads[0],{ago:'剛剛',who:'小雨',names:['電量']},'記進查閱紀錄');
+assert.equal((await run(t,['steps'])).isError,true);
+P.configure({src:{battery:{on:false}}});
+assert.equal((await run(t,['battery'])).isError,true,'中途關掉就看不到');
+const w=await ctx.wx(A,{});
+assert.match(w.content,/不知道是哪個城市/);assert.match(w.content,/下雨/);assert.equal(asked.length,0,'只知道天氣就用感知到的，不亂猜城市');
+P.configure({src:{city:{on:true}}});P.report({source:'city',value:{city:'杭州'}});
+await ctx.wx(A,{});assert.deepEqual(asked,['杭州']);
+await ctx.wx(A,{city:'東京'});assert.equal(asked[1],'東京');
+console.log('✓ 看近況：只列開放而且有資料的、記進紀錄、關掉就看不到；查天氣：感知的城市 → 感知的天氣 → 先問，不預設台北');

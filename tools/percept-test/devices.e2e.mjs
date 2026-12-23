@@ -90,6 +90,8 @@ try {
   await f.locator('#gear .row',{hasText:'車上音響'}).locator('[data-gedit]').click();
   await f.locator('[data-gdel]').click();
   assert.equal(await page.evaluate(()=>YWPercept.devices().length),2);
+  // 城市用內建的座標表比對：不連外（這個測試擋掉了所有外部網址）
+  assert.deepEqual(await page.evaluate(async()=>[await YWPerceptCollect.cityNear({lat:30.3,lon:120.2}),await YWPerceptCollect.cityNear({lat:0,lon:-30})]),['杭州','']);
   assert.deepEqual(errors,[]);
   console.log('✓ 我的裝置：備註、連上叫醒、藍牙挑選與電量、斷開、不告訴 TA、刪除、320px 版面');
 } finally { await browser.close(); srv.close(); }

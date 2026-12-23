@@ -575,6 +575,22 @@
       return { ok: true, text: lines.join("\n"), ids: seen };
     }
 
+    /* 這位角色現在翻得到哪些項目：她開著、有開放給這位、而且真的有還算新的資料（聊天裡的「看近況」工具用） */
+    function readable(characterId) {
+      var d = load(), now = nowFn();
+      if (!d.set.on || paused() || !mayRead(d, characterId)) return [];
+      return SOURCES.filter(function (s) { var c = d.cur[s.id]; return srcOn(d, s.id) && c && now - c.at <= Math.min(s.keep, s.id === "weather" ? 3 * HOUR : s.keep); }).map(function (s) { return { id: s.id, name: s.name }; });
+    }
+    /* 「定位」工具用：在手機上比對這個座標是不是她記下的地方、離「家」大概多遠。只回標籤和公里數；沒開放「常去的地方」或沒開放給這位就什麼都不回 */
+    function near(pos, characterId) {
+      var d = load(), out = { label: "", homeKm: null };
+      if (!mayRead(d, characterId) || !srcOn(d, "place") || !pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return out;
+      var best = null;
+      d.places.forEach(function (p) { var m = meters(pos, p); if (m <= p.r && (!best || m < best.m)) best = { label: p.label, m: m }; if (p.label === "家") out.homeKm = Math.round(m / 1000); });
+      if (best) out.label = best.label;
+      return out;
+    }
+
     /* 對方現在在哪個城市（查天氣用）：沒開放、沒資料、只知道「換了城市」都回空字串 */
     function cityFor(characterId) {
       var d = load(), c = d.cur.city;
@@ -711,7 +727,7 @@
       VERSION: 2, SOURCES: SOURCES.map(function (s) { return { id: s.id, name: s.name, eg: s.eg, group: s.group, wake: s.wake }; }),
       report: report, position: position, setPlace: setPlace, removePlace: removePlace, places: places,
       devices: devices, setDevice: setDevice, removeDevice: removeDevice,
-      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, cityFor: cityFor, note: now1,
+      take: take, leased: leased, done: done, defer: defer, tryWake: tryWake, glance: glance, look: look, cityFor: cityFor, readable: readable, near: near, note: now1,
       settings: settings, configure: configure, deviceChanged: deviceChanged, enabled: enabled, status: status, wipe: wipe, on: on,
     };
   }

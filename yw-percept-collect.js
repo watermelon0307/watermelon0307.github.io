@@ -111,6 +111,13 @@
     if (c >= 51 && c <= 57) return "drizzle"; if ((c >= 61 && c <= 67) || (c >= 80 && c <= 82)) return "rain"; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
     if (c >= 95) return "storm"; return "cloudy";
   };
+  /* 問天氣：只送四捨五入到小數一位（約 10 公里）的座標，不帶來源網址。感知和「當地天氣」工具共用 */
+  function askWeather(pos, signal) {
+    var lat = Math.round(pos.lat * 10) / 10, lon = Math.round(pos.lon * 10) / 10;
+    return fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code&timezone=auto", { signal: signal, referrerPolicy:"no-referrer" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { var c = j && j.current; return c && isFinite(c.temperature_2m) ? { cond: WMO(c.weather_code), temp: c.temperature_2m } : null; });
+  }
   function weather(pos) {
     if (!on("weather")) return;
     var lat = Math.round(pos.lat * 10) / 10, lon = Math.round(pos.lon * 10) / 10, k = lat + "," + lon;
@@ -119,12 +126,8 @@
     wxAt = Date.now(); wxKey = k;
     var request = wxRequest = new AbortController();
     var timer = setTimeout(function () { request.abort(); }, 8e3);
-    fetch("https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon + "&current=temperature_2m,weather_code&timezone=auto", { signal: request.signal, referrerPolicy:"no-referrer" })
-      .then(function (r) { return r.json(); })
-      .then(function (j) {
-        var c = j && j.current;
-        if (!request.signal.aborted && c && on("weather")) rep("weather", { cond: WMO(c.weather_code), temp: c.temperature_2m });
-      })
+    askWeather(pos, request.signal)
+      .then(function (w) { if (!request.signal.aborted && w && on("weather")) rep("weather", w); })
       .catch(function () { if (wxRequest === request) wxAt = 0; })
       .finally(function () { clearTimeout(timer); if (wxRequest === request) wxRequest = null; });
   }
@@ -145,8 +148,61 @@
     };
     var watch = geoWatch = navigator.geolocation.watchPosition(got, function () { /* 她拒絕或拿不到：不吵 */ }, { enableHighAccuracy: false, maximumAge: 10 * MIN, timeout: 30e3 });
   }
+  /* ---------- 手機工具「定位」「當地天氣」：她在確認卡按了可以，才拿一次 ----------
+     座標先降到約 10 公里才往下用，不存、不寫進紀錄、也不給 TA：TA 只會知道靠近哪個城市、是不是在你記下的地方。 */
+  var WX = { clear: "晴", cloudy: "多雲", overcast: "陰天", fog: "起霧", drizzle: "毛毛雨", rain: "下雨", storm: "雷雨", snow: "下雪", hail: "冰雹", wind: "颳大風" };
+  function isAndroidApp() { try { return W.Capacitor.isNativePlatform() && W.Capacitor.getPlatform() === "android"; } catch (e) { return false; } }
+  function getPos() {
+    return new Promise(function (ok, no) {
+      if (!navigator.geolocation) return no({ code: "unsupported", text: "這台裝置拿不到位置" });
+      navigator.geolocation.getCurrentPosition(function (p) { ok({ lat: p.coords.latitude, lon: p.coords.longitude }); },
+        function (e) { no(e && e.code === 1 ? { code: "denied", text: isAndroidApp() ? "App 沒有位置權限。到系統設定允許「約略位置」；設定裡沒有這一項的話，要更新 App 才有" : "沒有允許定位，所以沒有拿到位置" } : { code: "error", text: e && e.code === 3 ? "等太久，沒有拿到位置" : "暫時拿不到位置" }); },
+        { enableHighAccuracy: false, maximumAge: 5 * MIN, timeout: 25e3 });
+    });
+  }
+  async function cityNear(coarse) {   // 用內建的城市座標表比對，不連外
+    try {
+      var g = await import(new URL("os/travel/geo.mjs", document.baseURI).href), r = g.nearest(await g.places(), { lat: coarse.lat, lng: coarse.lon });
+      return r ? r.place.zh : "";
+    } catch (e) { return ""; }
+  }
+  async function where(by) {
+    if (paused()) return { ok: false, code: "off", text: "「這台手機」的全部暫停開著" };
+    var pos;
+    try { pos = await getPos(); } catch (e) { return { ok: false, code: e.code || "error", text: e.text || "暫時拿不到位置" }; }
+    if (paused()) return { ok: false, code: "off", text: "剛剛按了全部暫停，沒有用這次的位置" };
+    var spot = P() && P().near ? P().near(pos, by) : { label: "", homeKm: null };
+    var coarse = { lat: Math.round(pos.lat * 10) / 10, lon: Math.round(pos.lon * 10) / 10 };
+    pos = null;
+    return { ok: true, coarse: coarse, label: spot.label, homeKm: spot.homeKm, city: await W.YWPerceptCollect.cityNear(coarse) };
+  }
+  function spotText(w) {
+    var t = w.label ? "在「" + w.label + "」" : "";
+    if (w.city) t += (t ? "，" : "") + w.city + "附近";
+    if (!w.label && w.homeKm >= 1) t += (t ? "，" : "") + "離「家」大約 " + w.homeKm + " 公里";
+    return t;
+  }
+  async function locateFor(by) {
+    var w = await where(by);
+    if (!w.ok) return w;
+    var t = spotText(w);
+    if (!t) return { ok: false, code: "error", text: "拿到位置了，但附近沒有認得的城市，說不出是哪裡" };
+    return { ok: true, code: "ok", text: "妳現在" + t + "（只到城市，沒有給座標）", log: "拿了一次大概的位置（只到城市），座標沒有留下", data: { city: w.city, label: w.label }, verified: true };
+  }
+  async function weatherFor(by) {
+    var w = await where(by);
+    if (!w.ok) return w;
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 10e3), r = null;
+    try { r = await askWeather(w.coarse, stop.signal); } catch (e) { r = null; } finally { clearTimeout(timer); }
+    if (!r) return { ok: false, code: "error", text: "拿到大概的位置了，但天氣服務現在連不上" };
+    if (on("weather")) rep("weather", r);
+    return { ok: true, code: "ok", text: (w.city ? w.city + "附近" : "妳那裡") + "現在" + WX[r.cond] + "，" + Math.round(r.temp) + "°C（Open-Meteo 的即時天氣，沒有預報）", log: "查了一次當地天氣，座標沒有留下", data: { city: w.city, cond: r.cond, temp: Math.round(r.temp) }, verified: true };
+  }
+
   /* 感知頁「把現在的位置設成家／公司」用：座標只交給核心（四捨五入到約 100 公尺存在這台手機） */
   W.YWPerceptCollect = {
+    locateFor: locateFor, weatherFor: weatherFor, cityNear: cityNear,
+    canLocate: function () { return !!navigator.geolocation; },
     markPlace: function (label) {
       return new Promise(function (res) {
         if (paused() || !on("place")) return res({ ok: false, text: "請先允許地點感知" });

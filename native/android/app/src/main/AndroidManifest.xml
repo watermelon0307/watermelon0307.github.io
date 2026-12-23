@@ -151,6 +151,10 @@
     <!-- WARMTH Remote（device/PhoneControl.java）：震動一下；請系統的「時鐘」設鬧鐘、計時（一般權限，安裝時就有，不會跳視窗）。
          手電筒用 CameraManager.setTorchMode，不需要相機權限；媒體音量、媒體按鍵、行事曆新增畫面、地圖、訊息草稿都不需要權限。 -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 大概的位置（感知的天氣、換城市、常去的地方；WARMTH Remote 的「定位」「當地天氣」）：系統會先問她，只要約略位置，不要精確位置。
+         這一行要重新打包 App 才會生效；已經裝好的舊版 App 拿不到位置，畫面會照實說。 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- 本機通知外掛（@capacitor/local-notifications）會合併進「精確鬧鐘」權限：我們不需要（晚幾分鐘可以接受；
          yw-device-android.js 排通知時也標了 isExactNotification:false），拿掉 -->
